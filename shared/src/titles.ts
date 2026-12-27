@@ -23,7 +23,9 @@ export type TitleRule =
   /** Player.mineDeepest. */
   | { kind: 'mine'; min: number }
   /** Tavern renown rank (renownRankOf). */
-  | { kind: 'renown'; min: number };
+  | { kind: 'renown'; min: number }
+  /** Player level (LEVEL GIFTS: the four milestone titles 25 / 50 / 75 / 100). */
+  | { kind: 'level'; min: number };
 
 export interface PlayerTitle {
   id: string;
@@ -63,6 +65,8 @@ export function titleProgress(state: GameState, rule: TitleRule): number {
       return FISH_IDS.reduce((a, id) => a + countOf(seen, id), 0);
     case 'book':
       return bookTotal(seen, p.splicesFound ?? []).percent;
+    case 'level':
+      return Number.isFinite(p.level) ? p.level : 0;
     case 'mine':
       return Number.isFinite(p.mineDeepest) ? p.mineDeepest : 0;
     case 'renown': {

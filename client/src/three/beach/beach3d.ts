@@ -3,11 +3,12 @@
 // dig, scoop or break it; walk over what the tide washed up; swap at Nella's stall; read the bottle on the pier, climb the lighthouse and light
 // its lamp; then the sea cave opens at low water. Tap the sea to fish. Rules: shared southBeach.ts and beach.ts, all through the GameAPI
 // (craft 'beach:...' behind this scene's gate, beachFish). No rules here.
+import { BEACH_LOOK_AHEAD } from '../outdoors/arrivalView.ts';
 import type * as THREE from 'three';
 import {
   AXE_COOLDOWN_MS, BEACH_TIDE_MS, bodyFits, beachBarDist, beachCast, beachDay, beachEvent, beachEventReady, beachHint, beachIsland, beachLampLit, beachSea, beachSecretFound, beachSpotReady, beachSpotTool, beachStands,
   beachTide, beachTideSpots, beachWaterAt, beyondTide, castToward, getFurnitureType, inBeachCave, onSouthBeachExit, SOUTH_BEACH, SOUTH_BEACH_CAST_PX, SOUTH_BEACH_HITS, SOUTH_BEACH_REACH, SOUTH_BEACH_STRONGBOX_HITS,
-  SOUTH_BEACH_TOWER_H, southBeachArrival, southBeachExit, southBeachGrid, southBeachScene, stickGoal, STICK_LOOK_PX, stormBottleProgress, walkPathSafe, woodsLookup,
+  SOUTH_BEACH_TOWER_H, beachCell, southBeachArrival, southBeachExit, southBeachGrid, southBeachScene, stickGoal, STICK_LOOK_PX, stormBottleProgress, walkPathSafe, woodsLookup,
   type BeachSecretId, type FurnitureItem, type GameAPI, type NavGrid, type Point, type Room, type SeenMap,
 } from '@pixel-hotel/shared';
 import { registerBeachGate } from '../../api/beachGate.ts';
@@ -421,7 +422,7 @@ export function setupBeach3d(h: Beach3dHooks) {
     shade: true,
     focus() {
       if (glance < 0) return null;
-      const a = { x: at().x, z: at().y };
+      const a = { x: at().x, z: at().y + BEACH_LOOK_AHEAD }; // from and back to the arrival's own picture: the sea above you
       const total = GLANCE.out + GLANCE.stay + GLANCE.back;
       if (glance > total) {
         endGlance();
@@ -579,6 +580,8 @@ export function setupBeach3d(h: Beach3dHooks) {
         void refresh();
       }
       if (beachDay(now) !== day) newDay(now);
+      const ground = beachCell(Math.floor(p.x), Math.floor(p.z));
+      audio3d.underfoot(ground === 'pier' ? 'wood' : ground === 'quay' || ground === 'tower' || ground === 'cave' ? 'stone' : null);
       // The surf you hear is the wave you see.
       const w = waveAt(SHORE, now / 1000, p.x);
       if (w.k !== wave) {

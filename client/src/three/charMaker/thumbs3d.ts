@@ -10,6 +10,7 @@ import { type Crop, cropFor, THUMB_YAW } from './thumbCrops.ts';
 
 export type { Crop };
 const SIZE = 96;
+let sizeNow = SIZE;
 
 let r: { renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.OrthographicCamera } | null = null;
 const cache = new Map<string, string>();
@@ -19,6 +20,7 @@ function setup(): NonNullable<typeof r> {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(1);
   renderer.setSize(SIZE, SIZE, false);
+  sizeNow = SIZE;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
   const scene = new THREE.Scene();
@@ -31,17 +33,18 @@ function setup(): NonNullable<typeof r> {
   return r;
 }
 
-/** A data URL of the look seen from the front-left, cropped to the part that matters for the choice. */
-export function thumbOf(look: AvatarLook, crop: Crop, yaw = THUMB_YAW): string {
-  return thumbOfLook(lookOf(look), crop, yaw);
+/** A data URL of the look seen from the front-left, cropped to the part that matters for the choice (`px` = the picture's side). */
+export function thumbOf(look: AvatarLook, crop: Crop, yaw = THUMB_YAW, px = SIZE): string {
+  return thumbOfLook(lookOf(look), crop, yaw, px);
 }
 
 /** The same picture for a ready 3D look (an NPC role: the castle square's seller portraits). */
-export function thumbOfLook(l: Look, crop: Crop, yaw = THUMB_YAW): string {
-  const k = `${lookKey(l)}#${crop}${yaw === THUMB_YAW ? '' : `@${yaw.toFixed(2)}`}`;
+export function thumbOfLook(l: Look, crop: Crop, yaw = THUMB_YAW, px = SIZE): string {
+  const k = `${lookKey(l)}#${crop}${yaw === THUMB_YAW ? '' : `@${yaw.toFixed(2)}`}${px === SIZE ? '' : `*${px}`}`;
   const hit = cache.get(k);
   if (hit) return hit;
   const { renderer, scene, camera } = setup();
+  if (sizeNow !== px) renderer.setSize((sizeNow = px), px, false);
   const c = new Character(l, { x: 0, y: 0 }, 0, 3);
   // WINGS 10 DEC: yaw = the piece's own view (thumbCrops.ts pieceView: back pieces from behind over the shoulder)
   c.face(yaw);

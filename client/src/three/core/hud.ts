@@ -44,6 +44,8 @@ export interface HudHooks {
   catalog(): void;
   /** The player chip: the Avatar panel. */
   avatar(): void;
+  /** The level beside it: the level card (LEVEL GIFTS). */
+  level(): void;
 }
 
 export interface Hud {
@@ -57,6 +59,8 @@ export interface Hud {
   setTradeGold(gold: number): void;
   /** Level and the share (0..1) of the way to the next one; `title` = the xp line for the tooltip. */
   setLevel(level: number, part: number, title: string): void;
+  /** LEVEL GIFTS: the red dot on the level (a gift waits). */
+  setLevelGift(waits: boolean): void;
   /** The head picture (a data URL) on the player chip. */
   setPortrait(url: string): void;
   setOpen(open: boolean): void;
@@ -112,7 +116,14 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   head.draggable = false;
   chip.append(head);
   chip.addEventListener('click', h.avatar);
-  const lv = el('span', 'hud3d-lv', 'Lv 1');
+  const lv = el('button', 'hud3d-lv');
+  lv.type = 'button';
+  const lvText = el('span', '', 'Lv 1');
+  const lvDot = el('span', 'new-dot');
+  lvDot.hidden = true;
+  lv.append(lvText, lvDot);
+  lv.addEventListener('click', h.level);
+  const lvLabel = (): void => lv.setAttribute('aria-label', `${lvText.textContent}${lvDot.hidden ? '' : ', a gift is waiting'}: your level`);
   info.append(chip, lv);
 
   // Top-right: sign, gems, gold, Menu.
@@ -410,9 +421,14 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
       gold.b.hidden = g <= 0;
     },
     setLevel(level, part, title) {
-      lv.textContent = `Lv ${level}`;
+      lvText.textContent = `Lv ${level}`;
+      lvLabel();
       chip.style.setProperty('--xp', String(Math.min(1, Math.max(0, part))));
       lv.title = title;
+    },
+    setLevelGift(waits) {
+      lvDot.hidden = !waits;
+      lvLabel();
     },
     setPortrait(url) {
       head.src = url;

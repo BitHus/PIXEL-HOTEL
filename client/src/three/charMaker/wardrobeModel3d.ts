@@ -82,6 +82,14 @@ export function wearOwnedSet(look: AvatarLook, set: ClothingSet, wardrobe: Reado
   return next;
 }
 
+/** The figure in this whole set and nothing else, owned or not: the picture of the set (a look to draw, never saved). */
+export function lookInSet(look: AvatarLook, set: ClothingSet): AvatarLook {
+  let next: AvatarLook = { ...look };
+  for (const f of WORN_FIELDS) next[f] = UNDERCLOTHES;
+  for (const id of set.pieces) next = wearPiece(next, id) ?? next;
+  return next;
+}
+
 /** The look with this slot emptied: a top or bottoms falls back to the bound underclothes, the rest to nothing. */
 export function takeOff(look: AvatarLook, slot: WardrobeSlot): AvatarLook {
   return { ...look, [fieldOf(slot)]: UNDERCLOTHES };

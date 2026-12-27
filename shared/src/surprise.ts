@@ -4,13 +4,14 @@
 // pick at gold and diamond, then ONE theme roll (SURPRISE_THEME_ROLL). The odds sheet is computed from the SAME data,
 // so it cannot drift from the roll. Never gems, gold, tickets or tokens. Every trigger returns null and draws no
 // random number while the kill switch (SURPRISES_ENABLED or the source's switch) is off.
-// In play: V3 mine pouches and the mine chest in a vault (dungeon/minePouch.ts), V4 the crypt run chest (dungeon/runChest.ts), V5 the chest on the fishing line (fishChest.ts); V8 tavern and V9 land follow. surpriseGrant.ts
+// In play: V3 mine pouches and the mine chest in a vault (dungeon/minePouch.ts), V4 the crypt run chest (dungeon/runChest.ts), V5 the chest on the fishing line (fishChest.ts), V8 the tavern pouch and evening chest (tavernGifts.ts); V9 land follows. surpriseGrant.ts
 // pays the loot through the ledger with an existing reason.
 
 import lootData from '../data/loot.json';
 import surpriseData from '../data/surprises.json';
 import {
   SURPRISES_ENABLED,
+  SURPRISE_SET_ENABLED,
   SURPRISE_SOURCE_ENABLED,
   SURPRISE_THEME_ROLL,
   SURPRISE_TIERS,
@@ -52,6 +53,8 @@ export interface SetPiece {
 export interface SurpriseTheme {
   mode: SurpriseMode;
   name: string;
+  /** The Book's title while the set is switched off (SURPRISE_SET_ENABLED). */
+  bookName?: string;
   decor: string[];
   pieces: SetPiece[];
 }
@@ -122,6 +125,9 @@ export function surpriseOn(id: SurpriseSourceId, master: boolean = SURPRISES_ENA
   return master && SURPRISE_SOURCE_ENABLED[id] !== false;
 }
 
+/** True when the five set pieces of a theme can be given (config SURPRISE_SET_ENABLED). */
+export const surpriseSetOn = (theme: string): boolean => SURPRISE_SET_ENABLED[theme] !== false;
+
 // ---------- tiers ----------
 
 /** Rolls a tier from odds in percent (one rng draw). */
@@ -142,7 +148,8 @@ export function bandOdds(source: SurpriseSource, depth = 1): TierOdds {
   const bands = source.tiers ?? [];
   const band = bands.find((b) => b.depthTo === undefined || depth <= b.depthTo) ?? bands[bands.length - 1];
   if (!band) throw new Error(`source ${source.id} has no tier bands`);
-  return band.odds;
+  // No set = nothing a diamond could give: its chance counts as gold.
+  return surpriseSetOn(source.theme) ? band.odds : [band.odds[0], band.odds[1], band.odds[2] + band.odds[3], 0];
 }
 
 /** How a crypt run ended: fell (died) on floor n, left after clearing floor n, or the Bone King beaten. */
@@ -165,7 +172,7 @@ export function runChestOdds(end: RunEnd): TierOdds {
   return oneTierLower(end.floor >= 3 ? o.left_2! : o.left_1!);
 }
 
-/** The night crate's tier from the guests served in the night (8 / 14 / 20); under 8 = no crate. */
+/** The night crate's tier from the guests who paid in the night (3 / 6 / 10); under 3 = no crate. */
 export function nightCrateTier(served: number): SurpriseTier | null {
   const steps = getSurpriseSource('night_crate').trigger.servedFor as number[];
   let tier: SurpriseTier | null = null;
@@ -186,6 +193,12 @@ export function tavernPouch(happyStreak: number, rng: Rng, master?: boolean): Su
   const s = getSurpriseSource('tavern_pouch');
   if (happyStreak < (s.trigger.streak as number)) return null;
   return make('tavern_pouch', rollTier(bandOdds(s), rng));
+}
+
+/** The very first tavern pouch comes sooner (`firstAfterGuests`, 5) and is always bronze (fixed contents, no rng). */
+export function firstTavernPouch(happyStreak: number, master?: boolean): Surprise | null {
+  if (!surpriseOn('tavern_pouch', master)) return null;
+  return happyStreak >= (getSurpriseSource('tavern_pouch').trigger.firstAfterGuests as number) ? make('tavern_pouch', 'bronze') : null;
 }
 
 /** The night crate at the end of a Tavern Night (fixed tier from the guests served; no rng). */
@@ -308,6 +321,9 @@ function themeOf(table: LadderTable): SurpriseTheme {
   return t;
 }
 
+/** While a theme's set is switched off: the chance per tier of one decor piece in place of the theme roll. */
+const decorChance = (tier: SurpriseTier): number => (tier === 'bronze' || tier === 'silver' ? SURPRISE_THEME_ROLL[tier].set : 1);
+
 const piecesAt = (theme: SurpriseTheme, tier: SurpriseTier): SetPiece[] => theme.pieces.filter((p) => p.tier === tier);
 
 /**
@@ -347,7 +363,9 @@ export function openSurprise(s: Pick<Surprise, 'mode' | 'tier'>, rng: Rng, opts:
     add(out, d.item, rngInt(rng, d.min, d.max), 'floor');
   }
   const one = <T>(list: readonly T[]): T => list[Math.min(list.length - 1, Math.floor(rng() * list.length))]!;
-  if (s.tier === 'bronze') {
+  if (!surpriseSetOn(table.theme)) {
+    if (rng() < decorChance(s.tier)) add(out, one(theme.decor), 1, 'decor');
+  } else if (s.tier === 'bronze') {
     if (rng() < SURPRISE_THEME_ROLL.bronze.set) add(out, one(piecesAt(theme, 'bronze')).id, 1, 'set');
   } else if (s.tier === 'silver') {
     if (rng() < SURPRISE_THEME_ROLL.silver.set) add(out, one(piecesAt(theme, 'silver')).id, 1, 'set');
@@ -365,7 +383,8 @@ export function openSurprise(s: Pick<Surprise, 'mode' | 'tier'>, rng: Rng, opts:
 /** The FIRST container of a mode: bronze, fixed contents with the bronze set piece (no rng). */
 export function firstSurprise(mode: SurpriseMode): { tier: SurpriseTier; loot: SurpriseLoot[] } {
   const t = ladderTable(mode, 'first');
-  return { tier: t.tier, loot: (t.fixed ?? []).map((f) => ({ item: f.item, qty: f.qty, kind: setPieceOf(f.item) ? 'set' : 'floor' })) };
+  const on = surpriseSetOn(t.theme);
+  return { tier: t.tier, loot: (t.fixed ?? []).map((f) => (!setPieceOf(f.item) ? { ...f, kind: 'floor' } : on ? { ...f, kind: 'set' } : { item: themeOf(t).decor[0]!, qty: f.qty, kind: 'decor' })) };
 }
 
 // ---------- the odds sheet (the same data as the roll) ----------
@@ -409,7 +428,8 @@ export function containerSheet(mode: SurpriseMode, tier: SurpriseTier, opts: Ope
       hit(id, p / list.length, p / list.length, 1, 1);
     }
   };
-  if (tier === 'bronze') each(piecesAt(theme, 'bronze'), SURPRISE_THEME_ROLL.bronze.set);
+  if (!surpriseSetOn(table.theme)) each(theme.decor, decorChance(tier));
+  else if (tier === 'bronze') each(piecesAt(theme, 'bronze'), SURPRISE_THEME_ROLL.bronze.set);
   else if (tier === 'silver') each(piecesAt(theme, 'silver'), SURPRISE_THEME_ROLL.silver.set);
   else if (tier === 'gold') {
     const g = SURPRISE_THEME_ROLL.gold;

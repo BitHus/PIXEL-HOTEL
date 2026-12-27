@@ -14,7 +14,8 @@ import { chainHit, chainPitch, newChain } from './chainPitch.ts';
 import { blockMaterial, blockVoice, HOLD_GAP_MS, variation, type BlockMaterial, type BlockSound } from './blockVoice.ts';
 import { blockSfx,fishSfx, musicFor3d, SFX3D, STEP_EVERY_S, tavernSfx, type Sfx3d } from './audioMap3d.ts';
 import { ambienceGain, scaleParts, type BedWeather } from '../../audio/ambienceMix.ts';
-import { AmbienceClock, ambienceScene, type AmbientCue } from './ambience3d.ts';
+import { ACT_GAP_MS, actCue, landing, ORGAN_BAR_MS, organBar, organLevel, type ActCue } from './actionCues3d.ts';
+import { AmbienceClock, ambienceScene, sceneBed, type AmbientCue } from './ambience3d.ts';
 import { areaSoundOn } from './areaSoundFlag.ts';
 import { lifeFlags } from '../../api/lifeFlags.ts';
 import { realmSkyNow } from '../realm/realmSkyNow.ts';
@@ -23,7 +24,7 @@ import { ceremonyTone, drumRoll, fightCue, rankBangCue, type FightCue } from './
 import { surpriseCue } from './surpriseCues3d.ts';
 import { bungPop, caskFill, caskKnock, caskPlop, tapOpen, tapShut, tapSputter } from './barCues3d.ts';
 import { DAY_GAP_MS, dayParts, type DayCue } from './dayCues3d.ts';
-import { bubble, crowCaw, frogVoice, sizzle, toastClink, frogCroak, gullCry, millCreak, stoneHum, birdChirp, callBellDing, guestYay, ripeChime, songChime, springBoing, toyDoor, ballKick, cheer, partyCheer, chatter, cricket, errorBuzz, fanfare, fireCrackle, coinShower, kaChing, laugh, mugClink, nightBell, pillClink, pourGurgle, toastChime, uiTick, whoosh, windGust, type CuePart } from './cues3d.ts';
+import { bubble, caveDrip, crowCaw, deepRumble, frogVoice, sizzle, toastClink, frogCroak, gullCry, millCreak, stoneHum, birdChirp, callBellDing, guestYay, ripeChime, songChime, springBoing, toyDoor, ballKick, cheer, partyCheer, chatter, cricket, errorBuzz, fanfare, fireCrackle, coinShower, kaChing, laugh, mugClink, nightBell, pillClink, pourGurgle, toastChime, uiTick, whoosh, windGust, type CuePart } from './cues3d.ts';
 import { bitePlunge, fishSplash, landedFlourish, lineZing, nibblePlip, rodCreak, strikeZing } from './fishCues3d.ts';
 import { footstep, placeSurface, type Surface } from './surfaces3d.ts';
 import { toastCue, watchToasts } from './uiCues3d.ts';
@@ -270,18 +271,20 @@ class Audio3d {
   /** The looping bed of the place (tavern: rumble, hearth, murmur; outdoors incl. the realm: wind), while Ambience is on and above 0. */
   private applyAmbience(): void {
     this.bedNight = this.isNight();
-    const scene = ambienceScene(this.place);
-    this.sound?.setAmbience(this.ambience && scene !== 'cellar' ? scene : null, zoneCrowd(this.indoor, this.crowd()), this.bedNight, this.zone, this.weather);
+    const { bed, zone } = sceneBed(ambienceScene(this.place), this.zone);
+    this.sound?.setAmbience(this.ambience ? bed : null, zoneCrowd(this.indoor, this.crowd()), this.bedNight, zone, this.weather);
   }
   private bedNight = false;
   private weather: BedWeather | null = null;
 
-  /** The place now: 'title', a room kind, 'mine', 'crypt' (or 'dungeon'). Music crossfades; the tavern adds its murmur. A change of room knocks the door. */
+  /** The place now: 'title', a roomSound (audioMap3d.ts), 'mine', 'crypt' (or 'dungeon'). Music crossfades; the tavern adds its murmur. A change of room knocks the door. */
   /** `fadeS` (WG3 seamless door): a shorter music crossfade for this change only. */
   setPlace(kind: string, fadeS?: number): void {
     if (kind === this.place) return;
     const before = this.place;
     this.place = kind;
+    this.ground = null;
+    this.mineDepth = 1;
     this.sound?.setMusic(musicFor3d(kind), fadeS);
     if (ambienceScene(kind) !== 'tavern') this.roomMusic.update(null);
     this.applyAmbience();
@@ -312,10 +315,15 @@ class Audio3d {
         return this.cue(whoosh(name === 'uiOpen'), { key: 'whoosh', gapMs: CUE_GAP_MS.whoosh });
       case 'step':
         return this.step();
+      case 'chop':
+        return this.act('axe');
+      case 'treeFall':
+        return this.act('treeFall');
       default: {
         if (!this.voices.tryStart(performance.now(), PLAIN_SFX_MS)) return;
         const s = SFX3D[name];
-        this.sound?.play(s.sound, s.rank ?? 'common', pitch ?? s.pitch ?? 0);
+        const own = name === 'hurt' ? 0.05 + Math.random() * 0.95 : s.pitch; // a blow never sounds the same twice
+        this.sound?.play(s.sound, s.rank ?? 'common', pitch ?? own ?? 0);
       }
     }
   }
@@ -323,9 +331,54 @@ class Audio3d {
   /** A footstep on the surface under the feet. */
   private step(): void {
     this.stepFlip = !this.stepFlip;
-    const surface = this.townSteps ?? this.surfaceAt() ?? placeSurface(this.place);
-    this.cue(footstep(surface, this.stepFlip, Math.random), { key: 'step', gapMs: CUE_GAP_MS.step });
+    this.cue(footstep(this.surfaceNow(), this.stepFlip, Math.random), { key: 'step', gapMs: CUE_GAP_MS.step });
   }
+
+  private surfaceNow(): Surface {
+    return this.townSteps ?? this.surfaceAt() ?? this.ground ?? placeSurface(this.place);
+  }
+
+  /** The ground under the feet in a place that knows it (the beach's pier and quay); null = the place's own. Forgotten on a change of place. */
+  underfoot(s: Surface | null): void {
+    this.ground = s;
+  }
+  private ground: Surface | null = null;
+
+  /** The mine's depth now: deeper sounds deeper (ambience3d.ts). */
+  depth(n: number): void {
+    this.mineDepth = n;
+  }
+  private mineDepth = 1;
+
+  /** R22-AUDIO-1: an action with a sound of its own (actionCues3d.ts); `k` moves its pitch. */
+  act(kind: ActCue, k = 1): void {
+    this.cue(actCue(kind, Math.random, k), { key: `act_${kind}`, gapMs: ACT_GAP_MS[kind] });
+  }
+
+  /** Both feet come down after a jump or a drop, on the ground that is there. */
+  land(): void {
+    this.cue(landing(this.surfaceNow(), Math.random), { key: 'land', gapMs: 160 });
+  }
+
+  /** Every frame on the OPEN carnival, `dist` = cells to the carousel: its barrel organ plays (actionCues3d.ts), louder close by. It is
+   *  music, so it follows the Music slider; it waits while a panel is open (the games have their own tunes) and stops with the frames. */
+  carnival(dist: number): void {
+    const now = performance.now();
+    this.fairAt = now;
+    if (now < this.organNext - 120) return;
+    const late = now > this.organNext + 250; // just arrived, or the frames stood still
+    const start = late ? now + 40 : this.organNext;
+    this.organNext = start + ORGAN_BAR_MS;
+    const gain = Math.min(1.6, ((this.prefs?.musicVolume ?? 0.4) / 0.4) ** 2) * organLevel(dist);
+    if (this.panelWas || document.hidden || gain <= 0) return;
+    const parts = organBar(this.organBarN++);
+    if (parts.length === 0) return;
+    const lead = Math.max(0, start - now) / 1000;
+    this.cue(scaleParts(parts, gain).map((p) => (p.t === 'tone' ? { ...p, delay: (p.delay ?? 0) + lead } : p)), { key: 'organ', priority: 'ambient' });
+  }
+  private organNext = 0;
+  private organBarN = 0;
+  private fairAt = -Infinity;
 
   /** A toast's sound (uiCues3d toastCue). */
   private toastSound(text: string): void {
@@ -347,7 +400,7 @@ class Audio3d {
   private ambient(c: AmbientCue): void {
     const parts =
       c === 'crackle' ? fireCrackle(Math.random)
-      : c === 'chatter' ? chatter(this.crowd(), Math.random)
+      : c === 'chatter' ? chatter(this.place === 'carnival' ? 0.5 : this.crowd(), Math.random)
       : c === 'laugh' ? laugh(Math.random)
       : c === 'wind' ? windGust(this.isNight() ? 0.6 : 0.4, Math.random)
       : c === 'bird' ? birdChirp(Math.random)
@@ -361,6 +414,9 @@ class Audio3d {
       : c === 'embers' ? emberTick(Math.random)
       : c === 'drip' ? caskDrip(Math.random)
       : c === 'woodcreak' ? woodCreak(Math.random)
+      : c === 'cavedrip' ? caveDrip(Math.random)
+      : c === 'draft' ? windGust(0, Math.random)
+      : c === 'deep' ? deepRumble(Math.random)
       : cricket(Math.random);
     const factor = ambienceGain(this.prefs?.ambienceVolume ?? AMBIENCE_DEFAULT_VOLUME);
     if (factor <= 0) return;
@@ -683,7 +739,7 @@ class Audio3d {
     if (this.ambience && this.sound && !document.hidden) {
       this.updateZone(dt);
       if (this.isNight() !== this.bedNight) this.applyAmbience(); // dusk and dawn change the wind
-      const due = this.clock.tick({ scene: ambienceScene(this.place), crowd: zoneCrowd(this.indoor, this.crowd()), night: this.isNight(), zone: this.zone, kitchen: this.kitchenNow, indoor: this.indoor }, Math.min(dt, 0.25) * 1000, Math.random);
+      const due = this.clock.tick({ scene: ambienceScene(this.place), crowd: zoneCrowd(this.indoor, this.crowd()), night: this.isNight(), zone: this.zone, kitchen: this.kitchenNow, indoor: this.indoor, depth: this.mineDepth, fair: performance.now() - this.fairAt < TOWN_STALE_MS }, Math.min(dt, 0.25) * 1000, Math.random);
       for (const c of due) this.ambient(c);
     }
   }

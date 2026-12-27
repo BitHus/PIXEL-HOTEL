@@ -34,6 +34,7 @@ import {
   runChestOdds,
   seedPouch,
   spliceChest,
+  surpriseSetOn,
   tavernPouch,
   type RunEnd,
   type SurpriseMode,
@@ -112,20 +113,21 @@ describe('every container has its floor', () => {
     expect(th.pieces.find((p) => p.tier === 'gold')?.id).toBe('lanternfish_hood');
   });
 
-  it('the first container of every mode is bronze with fixed contents and the bronze set piece', () => {
+  it('the first container of every mode is bronze with fixed contents and the bronze set piece (a set that is switched off: a decor piece)', () => {
     for (const m of MODES) {
       const a = firstSurprise(m);
       expect(a.tier).toBe('bronze');
       expect(firstSurprise(m)).toEqual(a);
       const theme = SURPRISE_THEMES[ladderTable(m, 'first').theme]!;
-      const bronze = theme.pieces.find((p) => p.tier === 'bronze')!.id;
-      expect(a.loot.find((l) => l.item === bronze)?.kind).toBe('set');
+      const on = surpriseSetOn(ladderTable(m, 'first').theme);
+      const piece = on ? theme.pieces.find((p) => p.tier === 'bronze')!.id : theme.decor[0]!;
+      expect(a.loot.find((l) => l.item === piece)?.kind).toBe(on ? 'set' : 'decor');
       expect(a.loot.filter((l) => l.kind === 'floor').length).toBeGreaterThan(0);
     }
     expect(firstSurprise('tavern').loot).toEqual([
       { item: 'turnip_seed', qty: 2, kind: 'floor' },
       { item: 'cloth', qty: 1, kind: 'floor' },
-      { item: 'bar_towel', qty: 1, kind: 'set' },
+      { item: 'mug_shelf', qty: 1, kind: 'decor' },
     ]);
   });
 });
@@ -210,6 +212,19 @@ describe('sources', () => {
     for (const c of n.values()) expect(Math.abs(c / 3000 - 1 / 3)).toBeLessThan(0.03);
   });
 
+  it('LAST CALL is not clothing yet: no tavern container gives a piece of it, no diamond pouch, gold always one tavern piece', () => {
+    expect(surpriseSetOn('last_call')).toBe(false);
+    expect(bandOdds(SURPRISE_SOURCES.find((s) => s.id === 'tavern_pouch')!)).toEqual([72, 21, 7, 0]);
+    for (const tier of SURPRISE_TIERS) {
+      expect(containerSheet('tavern', tier).some((l) => SURPRISE_THEMES.last_call!.pieces.some((p) => p.id === l.item))).toBe(false);
+      for (let seed = 1; seed <= 300; seed++) {
+        const loot = openSurprise({ mode: 'tavern', tier }, seededRng(seed));
+        expect(loot.some((l) => l.kind === 'set')).toBe(false);
+        if (tier === 'gold') expect(loot.filter((l) => l.kind === 'decor')).toHaveLength(1);
+      }
+    }
+  });
+
   it('deeper mine bands give better odds', () => {
     const mine = SURPRISE_SOURCES.find((s) => s.id === 'mine_pouch')!;
     expect(bandOdds(mine, 1)).toEqual([82, 16, 2, 0]);
@@ -220,8 +235,8 @@ describe('sources', () => {
   it('tavern pouch after 12 happy guests, night crate by guests served, splice chest silver, buried chest fixed by the seed', () => {
     expect(tavernPouch(11, seededRng(1))).toBeNull();
     expect(tavernPouch(12, seededRng(1))?.carrier).toBe('pouch');
-    expect([nightCrateTier(7), nightCrateTier(8), nightCrateTier(14), nightCrateTier(20), nightCrateTier(40)]).toEqual([null, 'bronze', 'silver', 'gold', 'gold']);
-    expect(nightCrate(3)).toBeNull();
+    expect([2, 3, 5, 6, 9, 10, 40].map(nightCrateTier)).toEqual([null, 'bronze', 'bronze', 'silver', 'silver', 'gold', 'gold']);
+    expect(nightCrate(2)).toBeNull();
     const tiers = [1, 2, 5, 10, 20, 25, 30, 50, 60, 100, 110].map(spliceMilestoneTier);
     expect(tiers).toEqual(['silver', null, 'silver', 'silver', 'silver', 'gold', 'silver', 'gold', 'silver', 'gold', 'silver']);
     expect(spliceChest(25)?.tier).toBe('gold');

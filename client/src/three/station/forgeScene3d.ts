@@ -10,7 +10,7 @@ import { Craft } from '../models/craft.ts';
 import { ANVIL, FIRE } from '../square/stallMarks.ts';
 import { CloseLook3d, END, shader } from '../tavern/closeLook3d.ts';
 import { easeGlide } from '../tavern/closeShot.ts';
-import { ARMS, BAR, barSize, forgeView, HAMMER, headAt, SMITH, swingAt, TONGS, TOP, type Beat, type Swing } from './forgeShot.ts';
+import { ARMS, BAR, barSize, forgeView, HAMMER, headAt, inTheWay, SMITH, swingAt, TONGS, TOP, type Beat, type Swing } from './forgeShot.ts';
 
 export interface ForgePicture {
   /** The close look is wanted. */
@@ -23,6 +23,7 @@ export interface ForgePicture {
 const V = new THREE.Vector3();
 const [X, Y, Z] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
 const V2 = new THREE.Vector3();
+const V3 = new THREE.Vector3();
 export const ASIDE = new THREE.Vector3(-1.5, 0, -0.3);
 const M = new THREE.Matrix4();
 const Q = new THREE.Quaternion();
@@ -112,10 +113,12 @@ export class ForgeScene3d extends CloseLook3d {
   private sparkT = 9;
   private readonly jaw = new THREE.Vector3();
 
-  constructor(scene: THREE.Scene) {
+  constructor(scene: THREE.Scene, own: () => THREE.Object3D) {
     super('forgeSet', forgeView, 1.5);
     // The town's sparks and puffs are balls for the view from far away.
-    this.away = (o) => o.name === 'wordSign' || o.name === 'particles3d';
+    // 27 DEC (play test: a passer-by's hat filled the picture): who walks between the lens and the anvil is not drawn meanwhile.
+    this.away = (o) => o.name === 'wordSign' || o.name === 'particles3d'
+      || (o.userData.doll === true && o !== own() && o.name !== 'seller_square_anvil' && inTheWay(this.root.worldToLocal(o.getWorldPosition(V3))));
     this.bar = new THREE.Mesh(new RoundedBoxGeometry(1, 1, 1, 3, 0.12).translate(0, 0.5, 0), shader({ uC: { value: new THREE.Color() }, uHot: { value: 0 } }, `
       uniform vec3 uC; uniform float uHot;
       void main() {

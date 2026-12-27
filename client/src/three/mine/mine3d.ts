@@ -221,7 +221,7 @@ export function setupMine3d(h: Mine3dHooks) {
       // M2: in every move mode, because the button shows the pickaxe then.
       // 27 DEC: the hand decides: with the weapon it only hits, with the pickaxe it digs and still hits who stands in reach.
       if (r && !armed() && !enemyInReach(r)) {
-        const cell = aheadDig(r, map.viewSeen(r, fog.seen, { x: disp.x / U, z: disp.y / U }), r.player, thumbs ? aim.facing : aimDir); // what is drawn, a tap's reach
+        const cell = nextDig(r);
         if (cell === null) {
           if (clockS - noTargetAt > 1.5) toast('No rock near. Walk up to one.');
           noTargetAt = clockS;
@@ -356,6 +356,10 @@ export function setupMine3d(h: Mine3dHooks) {
     void api.dungeonInput(i).then((u) => u && handle(u));
   }
 
+  /** The rock the Dig button takes now: what is drawn, in a tap's reach. */
+  const nextDig = (r: DungeonRun): number | null =>
+    aheadDig(r, map.viewSeen(r, fog.seen, { x: disp.x / U, z: disp.y / U }), r.player, (h.thumbs?.() ?? false) ? aim.facing : aimDir);
+
   /** tap (D4 M1) = a fresh press: only it can be a timed tap (a held repeat never is). */
   function sendDig(cell: number, tap = false): void {
     if (!run) return;
@@ -386,6 +390,7 @@ export function setupMine3d(h: Mine3dHooks) {
     if (look) lantern.color.lerp(new THREE.Color(hex(look.lamp)), look.pull);
     calmLight(lantern.color, MINE_LIGHT_KEEP);
     depthLook.set(r.floor, look);
+    audio3d.depth(r.floor);
     hazardSeen.clear();
     announced.clear();
     // MINE 10 Dec: going down the ladder: the screen comes up out of black with the new depth's name.
@@ -707,11 +712,14 @@ export function setupMine3d(h: Mine3dHooks) {
         toast(chest?.t === 'pouch_drop' ? `The cracked wall gives way: a hidden vault with a ${containerTitle(chest.tier, 'chest')}!` : 'The cracked wall gives way: a hidden vault!');
       } else if (e.t === 'gas_hiss') {
         finds.gas(e.cell, r.map.cols);
+        audio3d.act('gas');
         shake = Math.max(shake, 0.08);
         haptic('hurt');
         toast('Gas! Step away!');
       } else if (e.t === 'gas_burst') {
+        audio3d.act('gasBurst');
         if (e.damage > 0) {
+          audio3d.sfx('hurt');
           flashScreen(h.ui, 160, 'hurt');
           shake = Math.max(shake, 0.2);
         }
@@ -794,13 +802,16 @@ export function setupMine3d(h: Mine3dHooks) {
           if (e.crumbled.length > 0) shake = Math.max(shake, 0.12);
         });
       } else if (e.t === 'cave_crack') {
+        audio3d.act('crack');
         if (!gearToast(e)) toast(e.roof ? 'The roof cracks! Step back.' : 'The floor cracks! Step away.');
         if (e.roof) shake = Math.max(shake, 0.08);
       } else if (e.t === 'cave_in') {
+        audio3d.act('caveIn');
         shake = 0.25;
         flashScreen(h.ui, 160, 'hurt');
         gearToast(e);
       } else if (e.t === 'enemy_hit') {
+        audio3d.sfx('hurt');
         flashScreen(h.ui, 120, 'hurt');
         haptic('hurt');
         // AF10: pushed away from the enemy that hit (unknown = the old shake).
@@ -810,6 +821,7 @@ export function setupMine3d(h: Mine3dHooks) {
       } else if (e.t === 'hit') {
         aim.hit(e.enemyId, r.timeMs);
         mobs.hit(e.enemyId, { x: disp.x / U, z: disp.y / U });
+        audio3d.fight('hit');
         playSwing(me.c, 'swing');
         // AF10: freeze the enemies a beat, nudge toward the blow, a faint tick (a killing hit buzzes as the kill).
         hitStopUntil = Math.max(hitStopUntil, clockS + hitStopS('hit', prefersReducedMotion()));
@@ -847,6 +859,7 @@ export function setupMine3d(h: Mine3dHooks) {
         sayOnce('beetle', 'The beetle sits by a rich vein.');
       }
       else if (e.t === 'dodge') {
+        audio3d.act('roll');
         rollAt = clockS;
         me.c.face(Math.atan2(e.dx, e.dy));
       } else if (e.t === 'no_target' || e.t === 'no_use') {
@@ -855,6 +868,7 @@ export function setupMine3d(h: Mine3dHooks) {
       }
       else if (e.t === 'kill') {
         mobs.kill(e.enemyId);
+        audio3d.fight('kill');
         hitStopUntil = Math.max(hitStopUntil, clockS + hitStopS('kill', prefersReducedMotion()));
         nudge = nextNudge(nudge, 'kill', hitDir.x, hitDir.z, clockS, prefersReducedMotion());
         haptic('break');
@@ -1098,6 +1112,7 @@ export function setupMine3d(h: Mine3dHooks) {
     press = null;
     // RUN 3D-4 #12: carried out at 0 hp: the knock-down pose plays before the screen.
     if (result.status === 'dead') {
+      audio3d.act('fallen');
       me.c.gesture('death');
       await new Promise((ok) => window.setTimeout(ok, 900));
     }
@@ -1153,6 +1168,14 @@ export function setupMine3d(h: Mine3dHooks) {
     // RUN 3D-3 #3: the target is the WORLD block picked at the press (or the last real finger move). When it breaks the hold waits:
     // it never re-picks under a still finger (the camera follows the avatar into the hole, so the finger points somewhere else).
     if (press.via !== null && !r.dig?.kinds[press.via]) press.via = null;
+    // 27 DEC (play test: 6 s of holding Dig did nothing after the first rock): the BUTTON points at no spot, so its hold goes on with the
+    // next rock at hand, as a fresh press would.
+    if (actionDig && press.cell !== null && !r.dig?.kinds[press.cell]) {
+      const next = nextDig(r);
+      if (next === null) return;
+      press.cell = next;
+      press.via = null;
+    }
     const aim = press.cell;
     if (aim === null || !r.dig?.kinds[aim]) return;
     const cell = press.via ?? aim;

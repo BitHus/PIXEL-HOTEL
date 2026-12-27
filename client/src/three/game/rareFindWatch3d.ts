@@ -1,8 +1,6 @@
-// RF-2 RARE FINDS DISCOVERY (docs/PLAN-RARE-FINDS-10DEC.md section 4): the first time one of the 12 rare finds enters the bag a toast
-// says the workshop can make something of it (or, while the workshop is still locked by staged discovery, to keep it safe), once per find
-// (the rule is shared/src/rareFinds.ts newRareFindLines on Player.seen: no flag, no save change); the Workshop Menu tile carries its
-// small dot while you hold the star of a piece you never made. No rules here, never opens a panel.
-import { newRareFindLines, rareFindsReady, type Player, type SeenMap } from '@pixel-hotel/shared';
+// RF-2 RARE FINDS DISCOVERY (docs/PLAN-RARE-FINDS-10DEC.md section 4): the Workshop Menu tile carries its small dot while you hold the star
+// of a piece you never made. The line at the first find itself is game/findUse3d.ts (every find, not only these 12). No rules here.
+import { rareFindsReady, type Player } from '@pixel-hotel/shared';
 import { stageOpen } from './stageStore.ts';
 
 export interface RareFindWatch {
@@ -10,13 +8,9 @@ export interface RareFindWatch {
   onPlayer(p: Player): void;
 }
 
-export function createRareFindWatch(toast: (text: string) => void, tile: HTMLElement | null): RareFindWatch {
-  let seen: SeenMap | null = null;
+export function createRareFindWatch(tile: HTMLElement | null): RareFindWatch {
   return {
     onPlayer(p) {
-      // The first refresh only learns what was already seen (an old save never speaks for finds it holds).
-      if (seen !== null) for (const l of newRareFindLines(seen, p.seen, stageOpen('workshop'))) toast(l.line);
-      seen = p.seen;
       const dot = tile?.querySelector<HTMLElement>('.new-dot');
       if (dot) dot.hidden = !(stageOpen('workshop') && rareFindsReady(p.materials, p.seen).length > 0);
     },

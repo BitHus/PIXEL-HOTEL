@@ -15,7 +15,7 @@ import { mergeGains,
   catchUpTavern, stepTavern, collectBrew, upgradeRoom,
   feedDucks,
   configForChoice, SAVE_BACKUP_KEY, START_CROPS, applyChange, cleanChatText, createNewPlayer, pickUpItem, readSave,
-  saveKey, saveSummary, arrangeState, learnDue, type PotResult, type RecipeBookView, type StepsClaimed, hotbarToBag, moveSlot, toSaveText, type BookClaim, type TrophyRow, type QuestBoard, type SurveyBoard, type SkillsView, type GainList, type BarId, type GearId, type MineGearId,
+  levelCard, type LevelCard, saveKey, saveSummary, arrangeState, learnDue, type PotResult, type RecipeBookView, type StepsClaimed, hotbarToBag, moveSlot, toSaveText, type BookClaim, type TrophyRow, type QuestBoard, type SurveyBoard, type SkillsView, type GainList, type BarId, type GearId, type MineGearId,
   type PackOpenResult, type BlockResult, type ToyResult, type CastPlan, type FishBait, type ChopUpdate, type FishInput, type FishSession,
   type FishUpdate, type FishChestMemo, type LakesideView, type BookTab, type FarmView, type FoodId, type StirGrade, type SeedId, type DungeonInput,
   type DungeonRun, type DailyCryptView, type RunUpdate, type RunView, type ShopGearId, type MaterialId, type TavernClientEvent,
@@ -51,7 +51,7 @@ import { lakesideApi } from './lakesideApi.ts';
 import { packsApi } from './packsApi.ts';
 import { goldApi } from './goldApi.ts';
 import type { GoldExchangeView, UndoCell } from '@pixel-hotel/shared';
-import type { SignatureView } from '@pixel-hotel/shared';
+import type { GrantedSurprise, SignatureView } from '@pixel-hotel/shared';
 import { progressApi } from './progressApi.ts';
 import { surveyApi } from './surveyApi.ts';
 import type { DogPlace, DogProblem, DogView } from '@pixel-hotel/shared';
@@ -486,6 +486,8 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async buyRecipe(id: string): Promise<boolean> { return recipesApi.buyRecipe(this, id); }
   async seeRecipeNews(): Promise<void> { recipesApi.seeRecipeNews(this); }
   async getTavernCalendar(): ReturnType<GameAPI['getTavernCalendar']> { return tavernApi.getTavernCalendar(this); }
+  async openTavernGift(id: number): Promise<GrantedSurprise | null> { return tavernApi.openTavernGift(this, id); }
+
   async wipeCrumbs(key: string): Promise<boolean> { return tavernApi.wipeCrumbs(this, key); }
   async renameSignature(): Promise<SignatureView | null> { return tavernApi.renameSignature(this); }
   async getSquare(): Promise<SquareView> { return squareView(this.state, this.now(), this.seasonForce); }
@@ -567,6 +569,9 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async buySkill(id: string): Promise<SkillsView | null> { return progressApi.buySkill(this, id); }
   async unlearnSkill(id: string): Promise<SkillsView | null> { return progressApi.unlearnSkill(this, id); }
   async respecSkills(): Promise<SkillsView | null> { return progressApi.respecSkills(this); }
+  async getLevelCard(): Promise<LevelCard> { return levelCard(this.state); }
+  async claimLevelGifts(): Promise<GainList | null> { return progressApi.claimLevelGifts(this); }
+  async pickLevelGift(level: number, id: string): Promise<GainList | null> { return progressApi.pickLevelGift(this, level, id); }
   async getQuestBoard(tzOffsetMin: number): Promise<QuestBoard> { return progressApi.getQuestBoard(this, tzOffsetMin); }
   async claimQuest(claimId: string, tzOffsetMin: number): Promise<{ gems: number; tickets?: number } | null> { return progressApi.claimQuest(this, claimId, tzOffsetMin); }
   async getSurveyBoard(unlocked: boolean): Promise<SurveyBoard | null> { return surveyApi.getSurveyBoard(this, unlocked); }

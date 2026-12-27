@@ -221,14 +221,24 @@
 
 .toast.ui-hud .toast-action {
   min-height: var(--touch);
-  background: rgba(32, 18, 17, 0.7);
   border: 0;
   border-image: none;
-  box-shadow: 0 0 0 1px var(--ui-lit);
-  color: var(--ui-accent);
-  text-shadow: none;
-  padding: 0 10px;
+  padding: 0 14px;
 }
+/* 27 DEC: the button in a message is the panels' gold button (woodwork.css), no longer a bare dark box. */
+#ui .toast.toast.ui-hud .toast-action {
+  justify-self: start; /* only as wide as its word */
+  margin-bottom: 4px;
+  min-height: var(--touch);
+  min-width: 72px;
+  border-radius: 9px;
+  background: var(--btn-gold);
+  box-shadow: var(--btn-gold-sh);
+  color: #3a1a0c;
+  text-shadow: 0 1px 0 rgba(255, 240, 190, 0.55);
+}
+#ui .toast.toast.ui-hud .toast-action:active { background: var(--btn-gold-down); }
+@supports (corner-shape: bevel) { #ui .toast.toast.ui-hud .toast-action { corner-shape: bevel; } }
 
 /* In from the left (the centring transform stays): stepped, 4 steps. */
 @keyframes toast-in-left {

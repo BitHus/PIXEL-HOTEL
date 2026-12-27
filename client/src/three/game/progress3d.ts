@@ -3,6 +3,8 @@
 // Skills, Packs (the catalog's Packs tab), the first-steps guide card with replay, and level / xp / gems + the level-up toast in the HUD.
 // No rules here: the guide steps tick from API events and a light poll of what the API shows (as game/guideWorld.ts does in 2D).
 import { levelToast } from '../tavern/renownText.ts';
+import { createLevelPanel } from '../../ui/levelPanel.ts';
+import { giftName, thingText, withGiftLine } from '../../ui/levelText.ts';
 import { pageSearch } from '../../api/pageQuery.ts';
 import { recordFirstPour, recordGuideSteps } from './stepTimings3d.ts';
 import '../../ui/quests.css';
@@ -15,7 +17,7 @@ import './progress3d.css';
 import '../../ui/surveyCard.css';
 import * as THREE from 'three';
 import {
-  CATCH_TYPES, LAND_DOOR_TARGET, FIRST_TEN_STEPS, GEMS_GAIN_ID, GUIDE_V2_KEY, bonusGuideV2, guideV2Current, guideV2ForPlayer, guideV2Forced, guideV2Step, parseGuideV2, serializeGuideV2, skipGuideV2, skipGuideV2Forced, skipGuideV2All,
+  CATCH_TYPES, tapCards, LAND_DOOR_TARGET, FIRST_TEN_STEPS, GEMS_GAIN_ID, GUIDE_V2_KEY, bonusGuideV2, guideV2Current, guideV2ForPlayer, guideV2Forced, guideV2Step, parseGuideV2, serializeGuideV2, skipGuideV2, skipGuideV2Forced, skipGuideV2All,
   starterSeedsFor, tickGuideV2, replayGuideV2, guideV2Finished, brewCards, type GuideV2State, LEVEL_TOTAL_XP, MINE_UNLOCK_LEVEL, firstTenGoal, getFurnitureType, isBasicTool, getMaterialType, rodUpgradeCost, pickUpgradeCost, mineGearCost, mineGearName, surveyUnlocked, guestsTrayCanServe, guidePointerKind,
   guideAutoEvents, guideBrewWait, brewWaitPoints, type BrewWait, guideStock, guideWaiting, newEntries, pointsFree, travelGuide, squarePointerAt, xpForNextLevel,
   barrelStateEvents, barrelStepsAside, BREW_STILL_LINE, brewClock, GUIDE_COLLECT_STEP, guideV2CurrentAside, LAND_DEED_KEY, GUIDE_TURN_STEP, skipTurnStep, turnAdd, turnedEnough, turnStepLapses, guideV2CanDoNow, landDeedDue, onOwnLand, isDrinkId, isFoodId,
@@ -35,6 +37,7 @@ import { guidePopupGains } from './guideReward.ts';
 import { inOtherWorld } from './worldsLinks.ts';
 import { createDeedCard3d } from './deedCard3d.ts';
 import { createRareFindWatch } from './rareFindWatch3d.ts';
+import { wireFindUse3d } from './findUse3d.ts';
 import { createHighlight3d, findTarget, hudButtonEl } from './highlight3d.ts';
 import { createFrogNavigator } from './frogPath.ts';
 import { frogCrowds, type XZ } from './guideFrog.ts';
@@ -98,6 +101,8 @@ export interface Progress3dHooks {
   info: HTMLElement;
   /** The top bar: level + xp share (the ring on the player chip) and the rare trade gold pill. */
   setLevel(level: number, part: number, title: string): void;
+  /** LEVEL GIFTS: the red dot on the level. */
+  setLevelGift(waits: boolean): void;
   setTradeGold(gold: number): void;
   /** A labelled tile in the one menu (core/gameMenu3d.ts); returns it (its .new-dot shows on the Menu button too). */
   addToMenu(icon: HudIcon, label: string, title: string, on: () => void): HTMLButtonElement;
@@ -466,8 +471,9 @@ export function setupProgress3d(h: Progress3dHooks) {
   // LF6 (review 4 Dec #8, Menu 14 -> 10): no Packs tile (the Catalog disc has the packs) and no First steps tile (the replay sits at the
   // foot of the Try next card, which sends 'guide-replay').
   const workshopBtn = h.addToMenu('workshop', 'Workshop', 'Workshop: crafting, the Blacksmith and the forge', () => panels.toggle('workshop'));
-  // RF-2: the first-find toast of a rare find and the Workshop tile's dot (game/rareFindWatch3d.ts).
-  const rareFinds = createRareFindWatch(toast, workshopBtn);
+  // RF-2: the Workshop tile's dot (game/rareFindWatch3d.ts); R21-LOOP-3: what a first find is for (game/findUse3d.ts).
+  const rareFinds = createRareFindWatch(workshopBtn);
+  wireFindUse3d(ui, popups, toast, () => api.getPlayer());
   const bookBtn = h.addToMenu('book', 'Book', 'Book: everything you found', () => panels.toggle('book'));
   const skillsBtn = h.addToMenu('skills', 'Skills', 'Skills: spend your skill points', () => panels.toggle('skills'));
   window.addEventListener('guide-replay', () => {
@@ -480,6 +486,45 @@ export function setupProgress3d(h: Progress3dHooks) {
 
   // ---------- Level and xp (the ring on the player chip) and (ECON-1) the rare trade gold pill: core/hud.ts ----------
   let levelSeen = 0;
+  // LEVEL GIFTS (ui/levelPanel.ts): the card behind the level. The dot shows while more waits than when the card was last open.
+  const giftHint = { waiting: 0, seen: 0 };
+  const giftDot = (): void => h.setLevelGift(giftHint.waiting > giftHint.seen);
+  async function refreshLevel(): Promise<void> {
+    const card = await api.getLevelCard();
+    giftHint.waiting = card.ready.length + card.picks.length;
+    const open = panels.open === 'level';
+    giftHint.seen = open ? giftHint.waiting : Math.min(giftHint.seen, giftHint.waiting);
+    giftDot();
+    if (open) levelPanel.refresh(card);
+  }
+  /** After a take: the card first (the next thing on it), then the bag and the dot. */
+  const gave = async (gains: GainList | null): Promise<string | null> => {
+    if (gains) haptic('buy');
+    await refreshLevel();
+    if (!gains) return null;
+    void after();
+    const g = gains.length === 1 ? gains[0]! : null;
+    return g ? `${thingText({ id: g.itemId, n: g.count, name: giftName(g.itemId) })}: in your bag.` : 'Your gifts are in your bag.';
+  };
+  const levelPanel = createLevelPanel(ui, async () => gave(await api.claimLevelGifts()), async (level, id) => gave(await api.pickLevelGift(level, id)));
+  panels.add('level', levelPanel.el, () => {
+    levelPanel.opened();
+    void refreshLevel();
+  });
+  /** A level reached while the bag, a panel or an item card is open is told once the view is free (Bouwlijst 91). */
+  let levelNews: { from: number; to: number; free: number } | null = null;
+  const tellLevel = (): void => {
+    if (!levelNews) return;
+    const run = h.runOn() !== null;
+    if (!run && (panels.open !== null || h.menuOpen() || ui.classList.contains('inv3d-on') || [...document.querySelectorAll<HTMLElement>('.confirm-shade, .item-card')].some((e) => e.getClientRects().length > 0))) return;
+    const { from, to, free } = levelNews;
+    levelNews = null;
+    const line = levelToast(from, to, free);
+    // In a run nothing points at the gift: the dot waits until you are back. While the first guest is taught the line has no button.
+    if (run || giftHint.waiting === 0) toast(line);
+    else if (ui.classList.contains('g2-focus')) toast(withGiftLine(line, true));
+    else toast(withGiftLine(line, true), { label: 'Open', run: () => panels.show('level') });
+  };
   /** RUN 3D-5 #18: set once the guide v2 state exists (below); an untouched guide of a returning player becomes done. */
   let guideVeteran: ((level: number) => void) | null = null;
 
@@ -490,9 +535,10 @@ export function setupProgress3d(h: Progress3dHooks) {
       const free = pointsFree(p);
       haptic('levelUp'); // HF1 (a big moment: never swallowed by the buzz gap)
       // T14-8: the points are named only once Skills is open (a staged save hides the Skills tile until its New card).
-      toast(levelToast(levelSeen, p.level, free > 0 && stageOpen('skills') ? free : 0));
+      levelNews = { from: levelNews?.from ?? levelSeen, to: p.level, free: free > 0 && stageOpen('skills') ? free : 0 };
     }
     levelSeen = p.level;
+    void refreshLevel().then(tellLevel);
     guideVeteran?.(p.level);
     const next = xpForNextLevel(p.level);
     const prev = LEVEL_TOTAL_XP[p.level - 1] ?? 0;
@@ -855,6 +901,8 @@ export function setupProgress3d(h: Progress3dHooks) {
   /** DRY TAPS (guideFocus.ts restockStep), polled. */
   let v2Taps: TavernView['taps'] | null = null;
   let v2DrinkInBag = false;
+  /** Mugs from the bag fit on a tap here. */
+  let v2CanLoad = false;
   let v2BrewAts: number[] = [];
   /** LAND MARKS: a seed is in the bag (the plant step's mark needs one; polled). */
   let v2HasSeed = false;
@@ -935,6 +983,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     v2Brews = t.brews;
     v2Taps = t.taps;
     v2DrinkInBag = drinksInBag;
+    v2CanLoad = drinksInBag && kind === 'shop' && tapCards(h.roomItems().filter((i) => getFurnitureType(i.typeId).taps).map((i) => i.uid), t.taps, inv.materials).some((c) => c.options.length > 0);
     v2Cooks = t.cooks;
     // T15B-1 (tester 15 Dec B): the decorate step looped for a player who bought from First buys (no wall piece there). In the TAVERN any
     // new piece placed ticks it (decorateTarget.ts tavernPieceCount); elsewhere only a wall piece counts, as before.
@@ -1158,7 +1207,8 @@ export function setupProgress3d(h: Progress3dHooks) {
     const restock = v2On() ? restockStep({
       inTavern: h.roomKind() === 'shop' && !h.inRealm?.() && h.runOn() === null,
       brewed: v2.done.includes('brew'), taps: v2Taps, drinkInBag: v2DrinkInBag, brewReady: v2Brews.some((b) => b.readyAt <= Date.now()),
-      busy: placingDecor || v2Dish || v2Cooks.length > 0,
+      // A dish on the stove is only in the way while it is being cooked for the lesson (27 Dec: one left standing hid the empty taps).
+      busy: placingDecor || v2Dish || (v2Cooks.length > 0 && v2Lead === 'cook'), lesson: v2CanLoad && guideV2CanDoNow(v2, 'load_tap'),
     }) : null;
     const step = v2On() ? ((v2Picked ? guideV2Step(v2Picked) : null) ?? guideV2Forced(v2) ?? (restock ? guideV2Step(restock) : null) ?? (keep ? guideV2Step(keep) : null) ?? guideV2CurrentAside(v2, aside)) : null;
     v2Lead = step?.id ?? null;
@@ -1410,7 +1460,9 @@ export function setupProgress3d(h: Progress3dHooks) {
     // ready mark, waitStep) never does, so a filled barrel or any ready station can no longer lock the camera.
     // VERIFY 20 DEC: while guests wait to be served first (the pill says 'Serve guests') nothing peeks: the garden door took the view and
     // left the avatar off screen with two guests waiting.
-    const explicit = v2ServeFirst ? null : (there?.target ?? decorateTarget(step?.id ?? null, own, decPh ?? 'buy', inTavernDeco) ?? null);
+    // 27 DEC (play test: at every step for the land the view swung off to the garden door, away from the player): the door shows itself once a
+    // visit; after that its arrow at the edge points the way.
+    const explicit = v2ServeFirst || (landDoorRing && doorShown) ? null : (there?.target ?? decorateTarget(step?.id ?? null, own, decPh ?? 'buy', inTavernDeco) ?? null);
     // OW-2: each cook phase is a fresh peek (the dish turning ready brings the stove back into view once, then the hatch).
     const peekKey = explicit ? `${step?.id ?? ''}:${cookPh ?? ''}:${JSON.stringify(explicit)}` : null;
     const s = h.toScreen(top.set(spot.x, spot.y + 0.6, spot.z));
@@ -1439,8 +1491,11 @@ export function setupProgress3d(h: Progress3dHooks) {
     const zoomF = inTavernNow && zoomKey !== null && peekZoomKey !== zoomKey && h.zoomOut ? (landDoorRing ? peekZoomDoor : peekZoom)(s, avatarScreen(), peekRect(cardBottom, pad)) : 1;
     // CAM 13 DEC: a target already in view (no shift, no zoom) does not use up its one peek (guidePeek.ts peekStep `needed`).
     const offScreen = s.x < 0 || s.y < 0 || s.x > innerWidth || s.y > innerHeight;
-    const pk = peekStep(peekV2, peekKey, now, h.walking() || pressAt > 0, zoomF < 1 || Math.abs(dx) + Math.abs(dy) > 1, offScreen && v2Walked);
+    // A message with a button asks something here: the view stays.
+    const asks = ui.querySelector('.toast:not([hidden]) .toast-action') !== null;
+    const pk = peekStep(peekV2, peekKey, now, h.walking() || pressAt > 0 || asks, zoomF < 1 || Math.abs(dx) + Math.abs(dy) > 1, offScreen && v2Walked);
     peekV2 = pk.state;
+    if (landDoorRing && pk.state.done) doorShown = true;
     // The second peek is for a walk that carried the target off the screen, not for the zoom that went home after the first.
     v2Walked = h.walking() || (v2Walked && !pk.allow);
     if (!pk.allow) {
@@ -1463,6 +1518,8 @@ export function setupProgress3d(h: Progress3dHooks) {
   let turnShownMs = 0;
   /** The hearth step turned the view back to the hearth: 1 = at its start, 2 = also when the player was stuck. */
   let hearthTurn = 0;
+  /** The view went to the garden door already. */
+  let doorShown = false;
   /** R2-2: the peek key that already had its zoom-out (one per target). */
   let peekZoomKey: string | null = null;
   /** The avatar walked since the last peek. */
@@ -1477,6 +1534,7 @@ export function setupProgress3d(h: Progress3dHooks) {
   void refreshQuests();
   void refreshHint();
   const questsDue = everyMs(5000, performance.now());
+  const levelDue = everyMs(300, performance.now());
   // STAGED DISCOVERY (game/staging3d.ts): hides the Menu tiles of things not open yet; a New card only when the guide is done and nothing is open.
   /** TESTER 22 DEC #5: the staged place on screen now; being there means no New card for it later. */
   const stagePlaceNow = (): StageId | null => {
@@ -1503,6 +1561,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     if (pollDue(now)) void poll();
     if (pollV2Due(now)) void pollV2();
     if (questsDue(now)) void refreshQuests();
+    if (levelNews && levelDue(now)) tellLevel();
   };
   /** CS3: The Square Anvil on the castle square opens the same Workshop panel on its Forge tab (same rules and fees). */
   const openForge = (): void => {

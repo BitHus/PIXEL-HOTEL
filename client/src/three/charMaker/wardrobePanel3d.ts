@@ -4,7 +4,10 @@
 // piece (rank, copies, spares). Bottom: the outfit sets with owned / worn progress. No rules here: wardrobeModel3d.ts decides the
 // look, the caller saves it through api.setLook and answers with the look that was SAVED (a refused look comes back unchanged).
 // T15D-13 (18 Dec): the panel covered the room, so a wear / take off showed nothing. A fixed DRESSING ROW above the scrolling list:
-// a live figure (preview3d.ts, made on open, freed on close) beside the four outfit cards (2 x 2) and the line about the last piece.
+// a live figure (preview3d.ts, made on open, freed on close), the outfits and the line about the last piece.
+// R21-LOOK-W7 (27 Dec) THE DOLL IS THE STAR: the figure has the whole width (about 200 px tall, swipe to turn); under it ONE row of round
+// outfit buttons, each the doll in that outfit (tap = wear, a free one = save what you wear, Save then a round = replace it); a set is
+// one doll wearing all of it. The how-to-earn lines moved below the pieces.
 // 19 Dec: a calm SPARES view (toggle above the pieces: only pieces held more than once, the cell count = spares; nothing is sold) and
 // a MINE GEAR line (the worn forge pieces and what each does on the next mine visit; also on the tap line of such a piece).
 import './charMaker3d.css';
@@ -13,17 +16,18 @@ import { CLOTHING_SETS, TIDY_ENABLED, TRAY_MAX, getClothing, lastTableProgress, 
 import { el } from '../../ui/dom.ts';
 import { mineGearLine } from '../../ui/itemCard.ts';
 import { clothingIconUrl } from '../../ui/itemIcon.ts';
+import { dyeClothes } from './clothingDye.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import { buildSlot } from '../../ui/slot.ts';
 import { rarityNameEl } from '../../ui/rarityName.ts';
 import { createLookPreview, type LookPreview } from './preview3d.ts';
-import { applyOutfit, captureOutfit, OUTFIT_SLOTS, outfitPieceCount, setLines, spareGroups, spareTotal, togglePiece, wardrobeGroups, wearOwnedSet, wornMineGear, type Outfit } from './wardrobeModel3d.ts';
+import { pieceView } from './thumbCrops.ts';
+import { disposeThumbs, thumbOf } from './thumbs3d.ts';
+import { applyOutfit, captureOutfit, lookInSet, OUTFIT_SLOTS, outfitPieceCount, setLines, spareGroups, spareTotal, togglePiece, wardrobeGroups, wearOwnedSet, wornMineGear, type Outfit } from './wardrobeModel3d.ts';
 
 const RANK_WORD: Readonly<Record<Rank, string>> = { common: 'common', rare: 'rare', ultra_rare: 'ultra rare', legendary: 'legendary' };
-/** A second Save tap on a filled card within this time overwrites it. */
-const SAVE_CONFIRM_MS = 3000;
-/** The figure fills its narrow box (1 = full body plus the whole stage disc, which leaves it small in a 104 px column). */
-const FIGURE_ZOOM = 1.4;
+/** The doll pictures are drawn at twice their size on screen (sharp on a phone). */
+const THUMB_PX = 192;
 
 export interface WardrobePanel3d {
   readonly el: HTMLElement;
@@ -63,18 +67,16 @@ export function createWardrobePanel3d(parent: HTMLElement, d: WardrobeDeps): War
   // The dressing row stays put above the scrolling body (inside the frame, like the header purse), so the figure is always in sight.
   const figure = el('div', 'wd3d-figure');
   figure.setAttribute('aria-hidden', 'true');
-  const side = el('div', 'wd3d-side');
-  side.append(outfitsRow, info);
   const head = el('div', 'wd3d-head');
-  head.append(figure, side);
+  head.append(figure, outfitsRow, info);
   shell.frame.insertBefore(head, shell.body);
-  shell.body.append(deed, route, mine, viewBar, pieces, sets);
+  shell.body.append(mine, viewBar, pieces, deed, route, sets);
   let preview: LookPreview | null = null;
 
   let wardrobe: Readonly<Record<string, number>> = {};
   let look: AvatarLook | null = null;
-  let armed = -1;
-  let armedAt = 0;
+  /** Save was tapped: the next round button keeps what you wear. */
+  let saving = false;
   let busy = false;
   /** The spares view is on (reset to the full view on every open). */
   let sparesOnly = false;
@@ -92,6 +94,7 @@ export function createWardrobePanel3d(parent: HTMLElement, d: WardrobeDeps): War
       const saved = await d.wear(next);
       const ok = sameLook(saved, tidyLook(next));
       look = saved;
+      await dyeClothes(saved); // a kept outfit can bring other cloth colours
       preview?.setLook(saved);
       if (ok) preview?.cheer();
       done(ok);
@@ -101,19 +104,54 @@ export function createWardrobePanel3d(parent: HTMLElement, d: WardrobeDeps): War
     }
   };
 
+  // The doll pictures are made one per frame, so opening the panel never stalls; the small renderer goes once all are done.
+  let jobs: { img: HTMLImageElement; make: () => string }[] = [];
+  let jobFrame = 0;
+  const work = (): void => {
+    jobFrame = 0;
+    const job = jobs.shift();
+    if (!job) return disposeThumbs();
+    if (job.img.isConnected) job.img.src = job.make();
+    jobFrame = requestAnimationFrame(work);
+  };
+  const dollPic = (l: AvatarLook): HTMLImageElement => {
+    const img = el('img', 'wd3d-doll');
+    img.alt = '';
+    img.draggable = false;
+    const wide = wornClothing(l).some((id) => pieceView(getClothing(id)?.slot ?? '', id).crop === 'wide');
+    jobs.push({ img, make: () => thumbOf(l, wide ? 'wide' : 'full', undefined, THUMB_PX) });
+    if (!jobFrame) jobFrame = requestAnimationFrame(work);
+    return img;
+  };
+
+  const keepAs = (i: number): void => {
+    if (!look) return;
+    const next = d.loadOutfits();
+    next[i] = captureOutfit(look);
+    d.saveOutfits(next);
+    saving = false;
+    say(`Saved as outfit ${i + 1}.`);
+    drawOutfits();
+  };
+
   const drawOutfits = (): void => {
     const list = d.loadOutfits();
     outfitsRow.replaceChildren();
+    outfitsRow.classList.toggle('saving', saving);
     for (let i = 0; i < OUTFIT_SLOTS; i++) {
       const o = list[i] ?? null;
-      const card = el('div', `wd3d-outfit${o ? '' : ' empty'}`);
-      const wearBtn = el('button', 'btn small wd3d-wear', `${i + 1}`);
-      wearBtn.type = 'button';
-      wearBtn.disabled = o === null;
-      wearBtn.setAttribute('aria-label', o ? `Wear outfit ${i + 1} (${outfitPieceCount(o)} pieces)` : `Outfit ${i + 1}: empty`);
-      wearBtn.append(el('span', 'wd3d-outfit-n', o ? `${outfitPieceCount(o)} pcs` : 'empty'));
-      wearBtn.addEventListener('click', () => {
-        if (!o || !look) return;
+      const put1 = o && look ? applyOutfit(look, o, wardrobe) : null;
+      const on = put1 !== null && put1.missing.length === 0 && look !== null && JSON.stringify(captureOutfit(put1.look)) === JSON.stringify(captureOutfit(look));
+      const b = el('button', `wd3d-round${o ? '' : ' empty'}${on ? ' on' : ''}`);
+      b.type = 'button';
+      b.setAttribute('aria-label', !o ? `Save what you wear as outfit ${i + 1}` : saving ? `Replace outfit ${i + 1} with what you wear` : `Wear outfit ${i + 1} (${outfitPieceCount(o)} pieces)`);
+      if (o && !saving) b.setAttribute('aria-pressed', String(on));
+      if (put1) b.append(dollPic(put1.look), el('span', 'wd3d-round-n', `${i + 1}`));
+      else b.append(el('span', 'wd3d-round-add', '+'));
+      b.addEventListener('click', () => {
+        if (busy) return;
+        if (!o || saving) return keepAs(i);
+        if (!look) return;
         const { look: next, missing } = applyOutfit(look, o, wardrobe);
         void put(next, (ok) => {
           if (!ok) say(`Outfit ${i + 1} could not be put on.`);
@@ -121,29 +159,17 @@ export function createWardrobePanel3d(parent: HTMLElement, d: WardrobeDeps): War
           else say(`Outfit ${i + 1} on.`);
         });
       });
-      const saveBtn = el('button', 'btn small wd3d-save', armed === i ? 'Sure?' : 'Save');
-      saveBtn.type = 'button';
-      saveBtn.setAttribute('aria-label', o ? `Save what you wear over outfit ${i + 1}` : `Save what you wear as outfit ${i + 1}`);
-      saveBtn.addEventListener('click', () => {
-        if (!look) return;
-        const now = performance.now();
-        if (o && !(armed === i && now - armedAt < SAVE_CONFIRM_MS)) {
-          armed = i;
-          armedAt = now;
-          say(`Tap Sure? to replace outfit ${i + 1}.`);
-          drawOutfits();
-          return;
-        }
-        armed = -1;
-        const next = d.loadOutfits();
-        next[i] = captureOutfit(look);
-        d.saveOutfits(next);
-        say(`Saved as outfit ${i + 1}.`);
-        drawOutfits();
-      });
-      card.append(wearBtn, saveBtn);
-      outfitsRow.append(card);
+      outfitsRow.append(b);
     }
+    const save = el('button', 'btn small wd3d-save', saving ? 'Cancel' : 'Save');
+    save.type = 'button';
+    if (!saving) save.setAttribute('aria-label', 'Save what you wear as an outfit');
+    save.addEventListener('click', () => {
+      saving = !saving;
+      say(saving ? 'Tap a round to keep what you wear there.' : 'Tap a piece to wear it or take it off.');
+      drawOutfits();
+    });
+    outfitsRow.append(save);
   };
 
   const drawMine = (): void => {
@@ -216,7 +242,6 @@ export function createWardrobePanel3d(parent: HTMLElement, d: WardrobeDeps): War
     sets.replaceChildren();
     if (!look || CLOTHING_SETS.length === 0) return;
     sets.append(el('h3', 'wd3d-group-title', 'Sets'));
-    const worn = new Set(wornClothing(look));
     for (const { set, progress } of setLines(wardrobe, look)) {
       const row = el('div', `wd3d-set${progress.complete ? ' complete' : ''}`);
       row.style.setProperty('--set-color', paletteColor(set.color));
@@ -224,21 +249,13 @@ export function createWardrobePanel3d(parent: HTMLElement, d: WardrobeDeps): War
       const fill = el('span', 'wd3d-set-fill');
       fill.style.width = `${Math.round((progress.owned / Math.max(1, progress.total)) * 100)}%`;
       bar.append(fill);
-      const text = progress.complete ? 'worn: full set' : `${progress.owned}/${progress.total} owned, ${progress.worn} worn`;
+      const text = progress.complete ? 'worn: full set' : `${progress.owned}/${progress.total} ${progress.worn > 0 ? `owned, ${progress.worn} on` : 'owned'}`;
       row.append(el('span', 'wd3d-set-name', set.name), el('span', 'wd3d-set-text', text), bar);
-      const kit = el('div', 'wd3d-kit');
-      const missing: string[] = [];
-      for (const id of set.pieces) {
-        const name = getClothing(id)?.name ?? id;
-        const owned = (wardrobe[id] ?? 0) > 0;
-        if (!owned) missing.push(name);
-        const icon = el('img', owned ? '' : 'missing');
-        icon.src = clothingIconUrl(id);
-        icon.alt = icon.title = name + (worn.has(id) ? ' (worn)' : owned ? '' : ' (missing)');
-        const piece = el('span', worn.has(id) ? 'wd3d-on' : '');
-        piece.append(icon);
-        kit.append(piece);
-      }
+      const missing = set.pieces.filter((id) => (wardrobe[id] ?? 0) <= 0).map((id) => getClothing(id)?.name ?? id);
+      const pic = el('div', 'wd3d-set-pic');
+      pic.append(dollPic(lookInSet(look, set)));
+      row.prepend(pic);
+      if (missing.length) row.append(el('div', 'wd3d-missing', 'Missing ' + missing.join(', ')));
       if (progress.owned > progress.worn) {
         const wear = el('button', 'btn small wd3d-kit-wear', missing.length ? 'Wear owned' : 'Wear set');
         wear.type = 'button';
@@ -249,15 +266,14 @@ export function createWardrobePanel3d(parent: HTMLElement, d: WardrobeDeps): War
             say(ok ? set.name + ' on. Other slots unchanged.' : 'Could not wear ' + set.name + '.');
           });
         });
-        kit.append(wear);
+        row.append(wear);
       }
-      row.append(kit);
-      if (missing.length) row.append(el('div', 'wd3d-missing', 'Missing ' + missing.join(', ')));
       sets.append(row);
     }
   };
 
   const draw = (): void => {
+    jobs = [];
     drawOutfits();
     drawMine();
     drawPieces();
@@ -279,17 +295,19 @@ export function createWardrobePanel3d(parent: HTMLElement, d: WardrobeDeps): War
       route.open = false;
       wardrobe = w;
       look = { ...l };
-      armed = -1;
+      saving = false;
       sparesOnly = false;
       say('Tap a piece to wear it or take it off.');
       preview?.dispose();
-      preview = createLookPreview('wd3d-preview', look, FIGURE_ZOOM);
+      preview = createLookPreview('wd3d-preview', look, 1, true);
       figure.replaceChildren(preview.el);
       draw();
+
     },
     closed() {
       preview?.dispose();
       preview = null;
+      jobs = [];
     },
   };
 }

@@ -1,7 +1,7 @@
 {
   "sources": [
-    { "id": "tavern_pouch", "carrier": "pouch", "mode": "tavern", "theme": "last_call", "trigger": { "streak": 12, "firstAfterGuests": 5 }, "tiers": [ { "odds": [72, 21, 6, 1] } ] },
-    { "id": "night_crate", "carrier": "chest", "mode": "tavern", "theme": "last_call", "trigger": { "servedFor": [8, 14, 20] } },
+    { "id": "tavern_pouch", "carrier": "pouch", "mode": "tavern", "theme": "last_call", "book": { "name": "Thanks pouch", "where": "Left on a table after happy guests in a row" }, "trigger": { "streak": 12, "firstAfterGuests": 5 }, "tiers": [ { "odds": [72, 21, 6, 1] } ] },
+    { "id": "night_crate", "carrier": "chest", "mode": "tavern", "theme": "last_call", "book": { "name": "Evening chest", "where": "After a tavern night, for the guests who paid" }, "trigger": { "servedFor": [3, 6, 10] } },
     { "id": "fish_chest", "carrier": "chest", "mode": "fish", "theme": "old_mooring", "book": { "name": "Fishing chest", "where": "Bites now and then while you fish" }, "trigger": { "perCast": 0.0333 }, "tiers": [ { "odds": [60, 28, 10, 2] } ] },
     { "id": "mine_pouch", "carrier": "pouch", "mode": "mine", "theme": "lodestar", "book": { "name": "Mine pouch", "where": "Falls out of ore and rock in the mine" }, "trigger": { "ore": 0.0357, "stone": 0.025, "capPerFloor": 2, "firstWithinOre": 12 }, "tiers": [ { "depthTo": 3, "odds": [82, 16, 2, 0] }, { "depthTo": 7, "odds": [70, 23, 6, 1] }, { "depthTo": 10, "odds": [58, 28, 11, 3] } ] },
     { "id": "mine_chest", "carrier": "chest", "mode": "mine", "theme": "lodestar", "book": { "name": "Mine chest", "where": "Behind a cracked mine wall, from depth 4" }, "trigger": { "inVault": true, "extraFloorRoll": true }, "tiers": [ { "depthTo": 7, "odds": [45, 38, 14, 3] }, { "depthTo": 10, "odds": [30, 42, 22, 6] } ] },
@@ -11,7 +11,7 @@
     { "id": "buried_chest", "carrier": "chest", "mode": "realm", "theme": "groundbreaker", "trigger": { "perPlot": 0.1667 }, "tiers": [ { "odds": [70, 22, 7, 1] } ] }
   ],
   "themes": {
-    "last_call": { "mode": "tavern", "name": "Last Call", "decor": ["mug_shelf", "keg_rack", "menu_board"], "pieces": [
+    "last_call": { "mode": "tavern", "name": "Last Call", "bookName": "Tavern gifts", "decor": ["mug_shelf", "keg_rack", "menu_board"], "pieces": [
       { "id": "bar_towel", "name": "Bar towel", "slot": "hand", "tier": "bronze" },
       { "id": "cellarmans_cap", "name": "Cellarman's cap", "slot": "hat", "tier": "silver" },
       { "id": "cask_stave_apron", "name": "Cask-stave apron", "slot": "outer", "tier": "silver" },

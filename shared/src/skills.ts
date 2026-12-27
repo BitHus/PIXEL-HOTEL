@@ -12,7 +12,9 @@ import {
   SKILL_BOOK_MAX,
   SKILL_FIRST_LEVEL,
   SKILL_RESPEC_FREE,
+  SKILL_RESPEC_BONUS_EVERY,
   SKILL_RESPEC_GOLD_PER_LEVEL,
+  SKILL_RESPEC_MAX,
   SKILL_RING_GATE,
   SKILL_UNLEARN_GOLD_PER_RING,
 } from './config.ts';
@@ -262,21 +264,37 @@ export function unlearnSkill(state: GameState, id: string, at: number, undo = fa
   return { ...paid, player: { ...paid.player, skills: { ...skills, ranks } } };
 }
 
-/** What a full respec costs now: 0 with the free reset or for the first SKILL_RESPEC_FREE, then SKILL_RESPEC_GOLD_PER_LEVEL x the level. */
-export function respecCost(p: Pick<Player, 'skills' | 'level'>): number {
-  if (p.skills?.freeReset) return 0;
-  return (p.skills?.respecs ?? 0) < SKILL_RESPEC_FREE ? 0 : SKILL_RESPEC_GOLD_PER_LEVEL * p.level;
+const respecClaimId = (level: number): string => `respec:${level}`;
+
+/**
+ * LEVEL GIFTS: the milestone levels (20, 40, 60, 80, 100) whose free respec is still there. A used one is noted as 'respec:<level>' in
+ * GameState.quests.claimed (no save field), apart from Player.skills.respecs: that counter also holds PAID respecs, so counting on in it
+ * would cost a player who paid before level 20 the promised free one.
+ */
+export function bonusRespecs(level: number, claimed: readonly string[]): number[] {
+  const out: number[] = [];
+  for (let l = SKILL_RESPEC_BONUS_EVERY; l <= level; l += SKILL_RESPEC_BONUS_EVERY) if (!claimed.includes(respecClaimId(l))) out.push(l);
+  return out;
 }
 
-/** Takes every rank back. The free reset (SAVE 43) goes first and does not count; then the SKILL_RESPEC_FREE free ones, then gold ('respec'). Null without ranks or gold. */
+/** What a full respec costs now: 0 with the free reset, for the first SKILL_RESPEC_FREE and for a milestone one, then SKILL_RESPEC_GOLD_PER_LEVEL x the level, at most SKILL_RESPEC_MAX. `claimed` = GameState.quests.claimed. */
+export function respecCost(p: Pick<Player, 'skills' | 'level'>, claimed: readonly string[]): number {
+  if (p.skills?.freeReset || (p.skills?.respecs ?? 0) < SKILL_RESPEC_FREE || bonusRespecs(p.level, claimed).length > 0) return 0;
+  return Math.min(SKILL_RESPEC_MAX, SKILL_RESPEC_GOLD_PER_LEVEL * p.level);
+}
+
+/** Takes every rank back. The free reset (SAVE 43) goes first and does not count; then the SKILL_RESPEC_FREE free ones, then the milestone ones, then gold ('respec'). Null without ranks or gold. */
 export function respecSkills(state: GameState, at: number): GameState | null {
   if (pointsSpent(state.player) === 0) return null;
-  const cost = respecCost(state.player);
+  const claimed = state.quests?.claimed ?? [];
+  const cost = respecCost(state.player, claimed);
   const paid = cost > 0 ? applyChange(state, { reason: 'respec', gems: -cost, note: 'skill respec' }, at) : state;
   if (!paid) return null;
   const old = skillsOf(state.player);
-  const respecs = old.freeReset ? old.respecs : old.respecs + 1;
-  return { ...paid, player: { ...paid.player, skills: { ranks: {}, respecs, tree: 2 } } };
+  const bonus = old.freeReset || old.respecs < SKILL_RESPEC_FREE ? undefined : bonusRespecs(state.player.level, claimed)[0];
+  const respecs = old.freeReset || bonus !== undefined ? old.respecs : old.respecs + 1;
+  const quests = bonus === undefined ? paid.quests : { ...paid.quests, claimed: [...claimed, respecClaimId(bonus)] };
+  return { ...paid, quests, player: { ...paid.player, skills: { ranks: {}, respecs, tree: 2 } } };
 }
 
 /** The bonuses the owned ranks give (every effect capped); empty without ranks. */
@@ -377,8 +395,8 @@ export interface SkillsView {
   nodes: SkillNodeView[];
 }
 
-/** The view for the panel. `achieved` = achievements claimed; `undo` = node ids bought since the panel opened (each one rank, a free undo). */
-export function skillsView(p: SkillsOwner, opts: { achieved?: number; undo?: readonly string[] } = {}): SkillsView {
+/** The view for the panel. `achieved` = achievements claimed; `claimed` = GameState.quests.claimed (the used milestone respecs); `undo` = node ids bought since the panel opened (each one rank, a free undo). */
+export function skillsView(p: SkillsOwner, opts: { achieved?: number; claimed?: readonly string[]; undo?: readonly string[] } = {}): SkillsView {
   const earned = pointsEarned(p.level, p.bookRewards.length, opts.achieved ?? 0);
   const spent = pointsSpent(p);
   const respecs = p.skills?.respecs ?? 0;
@@ -390,8 +408,8 @@ export function skillsView(p: SkillsOwner, opts: { achieved?: number; undo?: rea
     spent,
     free: Math.max(0, earned - spent),
     respecs,
-    respecFree: Math.max(0, SKILL_RESPEC_FREE - respecs),
-    respecCost: respecCost(p),
+    respecFree: Math.max(0, SKILL_RESPEC_FREE - respecs) + bonusRespecs(p.level, opts.claimed ?? []).length,
+    respecCost: respecCost(p, opts.claimed ?? []),
     freeReset: p.skills?.freeReset === true,
     level: p.level,
     branchSpent: branchSpentAll,

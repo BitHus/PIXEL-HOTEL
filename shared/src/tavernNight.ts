@@ -11,6 +11,8 @@ import { addClawTokens, clawTokensOver } from './claw.ts';
 import { HOUSE_CHEER_ENABLED } from './config/houseCheer.ts';
 import { cheerOf } from './houseCheer.ts';
 import { renownRankOf } from './renown.ts';
+import type { SurpriseTier } from './config/surprise.ts';
+import { giveNightCrate } from './tavernGifts.ts';
 import type { GameState } from './gameState.ts';
 import type { TavernState } from './tavern.ts';
 
@@ -56,6 +58,8 @@ export interface TavernNight {
   cheer?: number;
   /** AD7 #9: claw tokens the night earned that the full pouch could not hold (set at the end, only when > 0). Optional, no SAVE bump. */
   tokensLost?: number;
+  /** V8: the evening chest the night earned (set at the end; the chest itself waits in TavernState.gifts). Absent = none. */
+  crate?: SurpriseTier;
   /** Set once the night is over: the card shows until the player closes it (dismissNightCard). */
   ended?: NightEnd;
 }
@@ -130,9 +134,12 @@ function closeNight(t: TavernState, ended: TavernNight): TavernState {
   // D-TR2: the card keeps how the house cheer stood at the end (only when some guest left a mark).
   const cheered = HOUSE_CHEER_ENABLED && (t.cheer?.length ?? 0) > 0 ? { ...ended, cheer: cheerOf(t.cheer) } : ended;
   if (ended.served <= 0) return { ...t, night: cheered };
+  // V8: the evening chest waits in the tavern, also after the card is closed.
+  const gave = giveNightCrate(t, ended.served);
+  const card = gave.tier ? { ...cheered, crate: gave.tier } : cheered;
   // AD7 #9: a full pouch keeps the card honest: the tokens it could not hold are noted for the card's line.
   const lost = clawTokensOver(t.claw, CLAW_TOKENS_NIGHT);
-  return addClawTokens({ ...t, night: lost > 0 ? { ...cheered, tokensLost: lost } : cheered }, CLAW_TOKENS_NIGHT);
+  return addClawTokens({ ...gave.tavern, night: lost > 0 ? { ...card, tokensLost: lost } : card }, CLAW_TOKENS_NIGHT);
 }
 
 /** The phase change a night step made (for the 'night' event), or null. */
@@ -227,6 +234,8 @@ export interface NightCard {
   leftUnhappy?: Partial<Record<UnhappyWhy, number>>;
   /** C6: songs joined (song.ts nightSongLine makes the line). Absent = none. */
   songs?: number;
+  /** V8: the evening chest that waits (its tier). Absent = none. */
+  crate?: SurpriseTier;
   /** D-TR2: the house cheer when the night ended (the why line). Absent = no guest left a mark. */
   cheer?: number;
 }
@@ -239,6 +248,7 @@ export function nightCard(t: Pick<TavernState, 'night'>): NightCard | null {
     ...(n.tokensLost ? { tokensLost: n.tokensLost } : {}),
     sold: n.sold ?? {}, ranOut: n.ranOut ?? [], leftUnhappy: n.leftUnhappy ?? {},
     ...(n.songs ? { songs: n.songs } : {}),
+    ...(n.crate ? { crate: n.crate } : {}),
     ...(n.cheer !== undefined ? { cheer: n.cheer } : {}),
   };
 }

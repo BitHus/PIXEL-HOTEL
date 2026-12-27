@@ -18,6 +18,7 @@ import type { PanelName, Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { frontCue } from '../core/cueShapes.ts';
 import type { Cue } from '../core/nearCue.ts';
+import { audio3d } from '../audio/audio3d.ts';
 import { YAW } from '../core/facing.ts';
 import { U } from '../kit.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
@@ -30,6 +31,7 @@ import { registerShapeWorld } from '../world.ts';
 import { setupCarnivalDarts3d } from './carnivalDarts3d.ts';
 import { createCarnivalFolk, type CarnivalFolk } from './carnivalFolk3d.ts';
 import { BIG_TENT } from './carnivalTents3d.ts';
+import { CAROUSEL } from './carnivalRides3d.ts';
 import { buildBoothHits, type BoothHits } from './carnivalHits3d.ts';
 import { createCarnivalPanels } from './carnivalPanels3d.ts';
 import { buildCarnivalWorld, setCarnivalLook } from './carnivalWorld3d.ts';
@@ -245,6 +247,7 @@ export function setupCarnival3d(h: Carnival3dHooks) {
       if (!scene) return;
       clock += dt;
       folk?.update(dt, clock);
+      if (scene.open) audio3d.carnival(Math.hypot(me.pos.x / U - CAROUSEL.x, me.pos.y / U - CAROUSEL.z));
       h.sunFollow?.({ x: me.pos.x / U, z: me.pos.y / U });
       const on = onCarnivalExit(me.pos);
       if (on && exitArmed) {

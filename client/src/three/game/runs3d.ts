@@ -13,6 +13,7 @@ import { lakeName } from '../square/parkFlag.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
+import { roomSound } from '../audio/audioMap3d.ts';
 import type { CameraRig } from '../core/cameraRig.ts';
 import { NO_STICK, type MoveMode, type StickVec } from '../core/moveMode.ts';
 import type { Stage } from '../core/stage.ts';
@@ -100,7 +101,7 @@ export function setupRuns3d(h: Runs3dHooks) {
   /** Where a run's Leave goes back to (the Worlds name of the room under it). */
   const backTo = (): string => runBackTo(places.keyNow(), lakeName());
   const done = async (): Promise<void> => {
-    audio3d.setPlace(view.room.kind);
+    audio3d.setPlace(roomSound(view.room));
     h.barChanged?.();
     places.beat.arrive(places.titleNow()); // P1: back from a run, the room's name
     await h.refresh();
@@ -221,7 +222,7 @@ export function setupRuns3d(h: Runs3dHooks) {
     left: async () => {
       setOtherWorld(false);
       worldsLinks()?.look();
-      audio3d.setPlace(view.room.kind, doorFade());
+      audio3d.setPlace(roomSound(view.room), doorFade());
       h.showOpenSign(view.room.kind === 'shop');
       const tool = realm.e2e.tool;
       if (view.room.kind !== 'lakeside') h.blocks.select(tool && (isBlockId(tool) || isSeedId(tool)) ? tool : null);

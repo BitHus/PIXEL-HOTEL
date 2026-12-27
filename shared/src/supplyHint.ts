@@ -17,7 +17,7 @@ export interface SupplyInput {
   who?: RecipeKnower;
 }
 
-export type SupplyHintKind = 'brew' | 'cook' | 'plant' | 'grow' | 'buy';
+export type SupplyHintKind = 'tap' | 'counter' | 'brew' | 'cook' | 'plant' | 'grow' | 'buy';
 
 export interface SupplyHint {
   kind: SupplyHintKind;
@@ -108,14 +108,19 @@ export function supplyGoal(materials: Partial<Record<MaterialId, number>>, landO
   return { crop: main, go: buy.length > 0 ? 'square' : 'land', title, why: parts.join(' ') };
 }
 
+/** The goods are there, they only have to go on the tap or the counter: one press away, so the line stays until it is done. */
+export const isRestock = (h: SupplyHint | null): boolean => h?.kind === 'tap' || h?.kind === 'counter';
+
 /** THE RULE: the one supply line for now, or null. */
 export function supplyHint(i: SupplyInput): SupplyHint | null {
   const t = i.tavern;
   if (t.brews.length > 0 || t.cooks.length > 0) return null; // on its way
   const stock = guideStock({ gems: 0, materials: i.materials, bagFurniture: [], tavern: t, ...(i.who ? { who: i.who } : {}) });
-  if (stock.mugs > 0) return null;
-  if (t.stash.some((s) => s.plates > 0)) return null;
-  if (Object.entries(i.materials).some(([id, n]) => (n ?? 0) > 0 && isFoodId(id))) return null;
+  if (t.taps.some((x) => x.mugs > 0) || (t.tray?.length ?? 0) > 0 || t.stash.some((s) => s.plates > 0)) return null;
+  // 27 DEC (play test: seven ales in the bag, both taps dry, no guest came and nothing said why): what is only in the bag serves nobody
+  // (serveReady.ts canServeSoon), so the line says where it goes.
+  if (stock.mugs > 0) return { kind: 'tap', item: null, line: 'Taps are empty, nobody comes. Tap to refill' };
+  if (Object.entries(i.materials).some(([id, n]) => (n ?? 0) > 0 && isFoodId(id))) return { kind: 'counter', item: null, line: 'Food counter is empty. Tap to fill it' };
   if (stock.canBrew) return { kind: 'brew', item: null, line: 'Nothing to pour: brew ale at the barrel' };
   if (stock.canCook) return { kind: 'cook', item: null, line: 'Nothing to serve: cook at the stove' };
   const crop = missingCrop(i.materials, i.who);

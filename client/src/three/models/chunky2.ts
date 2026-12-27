@@ -3,8 +3,10 @@
 // (models/chunky.ts): fat rounded parts, 3 tones, no black surfaces, props at 1.3x. Ids, footprints, surface heights unchanged.
 import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
-import { mat, matLook } from '../kit.ts';
+import { mat } from '../kit.ts';
 import { brass, bx, cy, fire, glass, glow, iron, ring, rod, type Build, type C } from './common.ts';
+import { stallTableCraft } from './hearthCraft.ts';
+import { copperStillCraft, gildedCaskCraft } from './rewardCraft.ts';
 import { fatBarrel, fatCandle, legs, rb, sph, tankard } from './chunky.ts';
 
 const WALL = -0.06; // the wall plane (models/wall.ts W)
@@ -157,20 +159,6 @@ function coffinTable(g: THREE.Group, w: number, d: number): void {
   for (const [x, len] of [[-w * 0.2, d * 0.6], [w * 0.2, d * 0.5]] as const) bx(g, 0.09, 0.03, len, 'gold', x, 0.715, 0, 0);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) cy(g, 0.08, 0.12, 0.56, 'night', sx * (w / 2 - 0.22), 0, sz * (d / 2 - 0.2), 8);
   for (const sx of [-1, 1]) sph(g, 0.06, iron('steel'), sx * w * 0.3, 0.63, d * 0.41);
-}
-
-function stallTable(g: THREE.Group, w: number, d: number): void {
-  rb(g, w * 0.96, 0.14, d * 0.62, 'sand', 0, 0.68, d * 0.1, 0.055);
-  rb(g, w * 0.92, 0.62, 0.1, 'oak', 0, 0.08, d * 0.36, 0.04);
-  for (let i = 0; i < 3; i++) rb(g, w * 0.26, 0.4, 0.04, 'clay', (i - 1) * w * 0.3, 0.2, d * 0.36 + 0.055, 0.03);
-  for (const s of [-1, 1]) for (const z of [d * 0.38, -d * 0.4]) rb(g, 0.13, z > 0 ? 1.86 : 2.2, 0.13, 'oak', s * (w / 2 - 0.1), 0, z, 0.04);
-  for (let i = 0; i < 4; i++) {
-    const s = rb(g, w / 4 + 0.01, 0.09, d * 0.98, i % 2 ? 'cream' : 'crimson', -w / 2 + (w / 4) * (i + 0.5), 1.98, -0.02, 0.04);
-    s.rotation.x = 0.16;
-    bx(g, w / 4 - 0.02, 0.18, 0.05, i % 2 ? 'cream' : 'crimson', -w / 2 + (w / 4) * (i + 0.5), 1.72, d * 0.48, 0);
-  }
-  for (const [x, c] of [[-1, 'orange'], [-0.62, 'red'], [-0.24, 'green'], [0.62, 'butter'], [1, 'plum']] as const) sph(g, 0.14, c, x * w * 0.4, 0.95, d * 0.12);
-  rb(g, 0.46, 0.22, 0.32, 'tan', w * 0.07, 0.82, -0.02, 0.04);
 }
 
 // ---------- 3. benches ----------
@@ -382,51 +370,6 @@ function swingSign(g: THREE.Group): void {
     for (const y of [0.64, 1.02]) bx(g, 0.04, 0.05, 0.62, 'gold', s * 0.09, y, 0.35, 0);
     bx(g, 0.04, 0.035, 0.62, 'cream', s * 0.088, 0.85, 0.35, 0);
   }
-}
-
-/** Copper showpiece still (2 x 1): a fat copper pot on a brick hearth, a swan neck into a coiled condenser barrel, a brass tap. */
-function copperStill(g: THREE.Group, w: number): void {
-  const copper = iron('orange');
-  rb(g, w * 0.5, 0.3, 0.84, 'rust', -w * 0.22, 0, 0, 0.05);
-  rb(g, w * 0.34, 0.16, 0.06, 'night', -w * 0.22, 0.06, 0.4, 0.05);
-  rb(g, w * 0.26, 0.1, 0.03, glow('orange', 1.4), -w * 0.22, 0.08, 0.43, 0.03);
-  sph(g, 0.4, copper, -w * 0.22, 0.68, 0).scale.set(1, 0.95, 1);
-  cy(g, 0.2, 0.3, 0.26, copper, -w * 0.22, 0.98, 0, 14);
-  sph(g, 0.2, copper, -w * 0.22, 1.3, 0);
-  for (const y of [0.52, 0.98]) ring(g, y < 0.6 ? 0.39 : 0.3, 0.03, brass(), -w * 0.22, y, 0, 16);
-  rod(g, [-w * 0.22, 1.44, 0], [w * 0.05, 1.6, 0], 0.06, copper, 8);
-  rod(g, [w * 0.05, 1.6, 0], [w * 0.26, 1.02, 0], 0.06, copper, 8);
-  sph(g, 0.075, copper, w * 0.05, 1.6, 0);
-  fatBarrel(g, w * 0.26, 0, 0, 1.05, 'oak', brass(), 'tan');
-  for (const y of [0.3, 0.5, 0.7]) ring(g, 0.46, 0.028, copper, w * 0.26, y, 0, 16);
-  rb(g, 0.3, 0.14, 0.03, brass(), -w * 0.22, 0.62, 0.395, 0.015);
-}
-
-/** Gilded landmark cask (2 x 1): one huge lying cask on a carved cradle, gold hoops, plain heads and a fat tap. */
-function gildedCask(g: THREE.Group, w: number): void {
-  for (const x of [-w * 0.3, w * 0.3]) {
-    rb(g, 0.2, 0.36, 0.86, 'walnut', x, 0, 0, 0.06);
-    rb(g, 0.24, 0.1, 0.92, 'oak', x, 0, 0, 0.04);
-  }
-  rb(g, w * 0.62, 0.1, 0.12, 'walnut', 0, 0.1, 0, 0.03);
-  // R4: lighter at night: a clay body (was oak) and softly glowing gold hoops (brass metal read black away from a light).
-  const gold = matLook('gold', { rough: 0.45, metal: 0.15, glow: 0.35 });
-  const L = w * 0.86;
-  cyX(g, 0.5, L * 0.44, 'clay', 0, 0.72, 0, 16);
-  for (const s of [-1, 1]) {
-    const end = cy(g, 0.5, 0.4, L * 0.28, 'clay', 0, 0, 0, 16);
-    end.rotation.z = s * (Math.PI / 2);
-    end.position.set(s * L * 0.36, 0.72, 0);
-    cyX(g, 0.47, 0.07, gold, s * L * 0.3, 0.72, 0, 16);
-    cyX(g, 0.425, 0.07, gold, s * L * 0.455, 0.72, 0, 16);
-  }
-  cyX(g, 0.515, 0.08, gold, 0, 0.72, 0, 16);
-  // The tap on the front belly.
-  const tap = cy(g, 0.055, 0.055, 0.2, gold, 0, 0, 0, 8);
-  tap.rotation.x = Math.PI / 2;
-  tap.position.set(w * 0.3, 0.42, 0.5);
-  rb(g, 0.08, 0.15, 0.08, gold, w * 0.3, 0.44, 0.58, 0.025);
-  sph(g, 0.09, gold, 0, 1.26, 0);
 }
 
 // ---------- 5. claw prizes: real plush toys and toys ----------
@@ -706,7 +649,7 @@ export const CHUNKY2_MODELS: Record<string, Build> = {
   feast_table: feastTable,
   honey_table: honeyTable,
   coffin_table: coffinTable,
-  stall_table: stallTable,
+  stall_table: (g, w) => stallTableCraft(g, w),
   vine_bench: (g, w) => vineBench(g, w),
   driftwood_bench: (g, w) => driftwoodBench(g, w),
   ember_lamp: emberLamp,
@@ -720,8 +663,8 @@ export const CHUNKY2_MODELS: Record<string, Build> = {
   antler_mount: antlerMount,
   renown_tally_board: (g, w) => tallyBoard(g, w),
   renown_swing_sign: swingSign,
-  renown_copper_still: (g, w) => copperStill(g, w),
-  renown_gilded_cask: (g, w) => gildedCask(g, w),
+  renown_copper_still: (g) => copperStillCraft(g),
+  renown_gilded_cask: (g) => gildedCaskCraft(g),
   claw_plush_mouse: mousePlush,
   claw_plush_frog: frogPlush,
   claw_plush_cat: catPlush,

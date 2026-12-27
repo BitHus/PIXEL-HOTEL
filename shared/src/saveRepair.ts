@@ -23,7 +23,7 @@ const HOME_GENS: readonly number[] = [1, 2];
 
 type Obj = Record<string, unknown>;
 const isObj = (x: unknown): x is Obj => typeof x === 'object' && x !== null && !Array.isArray(x);
-const TAVERN_LISTS = ['guests', 'mess', 'brews', 'cooks', 'works', 'casks', 'taps', 'stash', 'tray', 'commissions'] as const;
+const TAVERN_LISTS = ['guests', 'mess', 'brews', 'cooks', 'works', 'casks', 'taps', 'stash', 'tray', 'commissions', 'gifts'] as const;
 
 /**
  * `layers` = also check the room layers (blocks, plants): only for a state in the CURRENT shape (after the migrations; old block

@@ -3,7 +3,8 @@
 // always gives its FLOOR (fixed rolls on useful materials of its mode) and then ONE theme roll (a set piece or decor).
 // The ladder never pays gems, gold, tickets or tokens. Sources and odds: shared/data/surprises.json; loot tables:
 // shared/data/loot.json (ids ladder_<mode>_<tier>, field "ladder": true). Rules: shared/src/surprise.ts.
-// In play: the mine pouches (V3), the mine chest in a vault (R21-CHEST-1c), the crypt run chest (V4), the chest on the fishing line (V5). Still to wire: V8 tavern, V9 land.
+// In play: the mine pouches (V3), the mine chest in a vault (R21-CHEST-1c), the crypt run chest (V4), the chest on the fishing line (V5), the tavern
+// pouch and evening chest (V8, tavernGifts.ts). Still to wire: V9 land.
 
 /** The four tiers, lowest first. Player text: Bronze, Silver, Gold, Diamond. */
 export const SURPRISE_TIERS = ['bronze', 'silver', 'gold', 'diamond'] as const;
@@ -27,6 +28,13 @@ export const SURPRISE_SOURCE_ENABLED: Record<string, boolean> = {
   splice_chest: true,
   buried_chest: true,
 };
+
+/**
+ * One switch per theme SET: false = its five pieces are not clothing yet (no model, no picture), so nothing may give one. The theme roll then gives
+ * a decor piece instead, the first container holds the theme's first decor piece and a rolled diamond counts as gold. The roll, the odds sheet and
+ * the Book read the same switch. Missing = on.
+ */
+export const SURPRISE_SET_ENABLED: Record<string, boolean> = { last_call: false };
 
 /**
  * The theme roll per tier (spec section 2), the same for every mode:

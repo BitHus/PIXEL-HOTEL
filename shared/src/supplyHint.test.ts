@@ -28,10 +28,15 @@ describe('supplyHint', () => {
     expect(supplyHint(inp({}, { taps: [{ standUid: 1, slot: 0, drink: 'root_ale', mugs: 3 }] }))).toBeNull();
     expect(supplyHint(inp({}, { tray: [{ item: 'root_ale' }] }))).toBeNull();
     expect(supplyHint(inp({}, { stash: [{ pieceUid: 1, slot: 0, dish: 'roasted_turnip', plates: 1 }] }))).toBeNull();
-    expect(supplyHint(inp({ root_ale: 1 }))).toBeNull();
-    expect(supplyHint(inp({ roasted_turnip: 2 }))).toBeNull();
     expect(supplyHint(inp({}, { brews: [{ barrelUid: 1, drink: 'root_ale', readyAt: 9 }] }))).toBeNull();
     expect(supplyHint(inp({}, { cooks: [{ stoveUid: 1, food: 'roasted_turnip', qty: 1, readyAt: 9 }] }))).toBeNull();
+  });
+  it('27 Dec: ale or a dish that is only in the bag serves nobody: the line sends it to the tap or the counter', () => {
+    expect(supplyHint(inp({ root_ale: 7 }))?.kind).toBe('tap');
+    expect(supplyHint(inp({ roasted_turnip: 2 }))?.kind).toBe('counter');
+    expect(supplyHint(inp({ root_ale: 1, roasted_turnip: 2 }))?.kind).toBe('tap');
+    expect(supplyHint(inp({ root_ale: 7 }, { taps: [{ standUid: 1, slot: 0, drink: 'root_ale', mugs: 1 }] }))).toBeNull();
+    expect(supplyHint(inp({ root_ale: 7 }, { brews: [{ barrelUid: 1, drink: 'root_ale', readyAt: 9 }] }))).toBeNull();
   });
   it('can brew = start a brew; seeds in the bag = plant them; land not open = the seed stall', () => {
     expect(supplyHint(inp({ turnip: 2, potato: 1 }))?.kind).toBe('brew');
@@ -39,7 +44,7 @@ describe('supplyHint', () => {
     expect(supplyHint(inp({}, {}, false))).toEqual({ kind: 'buy', item: 'turnip', line: 'Out of turnips: buy seeds in the square' });
   });
   it('every line is at most 8 words', () => {
-    for (const m of [{}, { turnip: 1 }, { turnip: 2, potato: 1 }, { turnip_seed: 1 }]) for (const land of [true, false]) {
+    for (const m of [{}, { root_ale: 1 }, { roasted_turnip: 1 }, { turnip: 1 }, { turnip: 2, potato: 1 }, { turnip_seed: 1 }]) for (const land of [true, false]) {
       const h = supplyHint(inp(m, {}, land));
       if (h) expect(h.line.split(' ').length).toBeLessThanOrEqual(8);
     }

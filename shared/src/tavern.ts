@@ -48,6 +48,7 @@ import { mugsOnTaps, pourStop, setTap, stockFor, tapFor, tapOf, type Tap } from 
 import { decide, validPrice } from './prices.ts';
 import { riddleOpen, type Riddle } from './riddle.ts';
 import { tripOnLoad } from './wholeRound.ts';
+import type { TavernGift } from './tavernGifts.ts';
 import { addNightSale, noteNightRanOut, type TavernNight } from './tavernNight.ts';
 import type { Facing, FurnitureItem, FurnitureType, MaterialId, Point, Reaction, Rect, Rng } from './types.ts';
 
@@ -243,6 +244,10 @@ export interface TavernState {
   critic?: CriticReview;
   /** D-TR2 HOUSE CHEER (houseCheer.ts): how the last CHEER_RING guests left (0 unhappy, 1 paid, 2 delighted). Missing = empty (optional, no SAVE bump). */
   cheer?: CheerMark[];
+  /** V8 THANKS POUCH (tavernGifts.ts): happy guests in a row. Missing = 0 (optional, no SAVE bump). */
+  happyStreak?: number;
+  /** V8: pouches and evening chests that wait to be opened, oldest first; never thrown away. Missing = none (optional, no SAVE bump). */
+  gifts?: TavernGift[];
   /** D-TR15 PACKED HOUSE (packedHouse.ts): marks earned, the best seated count, the full-house clock. Missing = nothing yet (optional, no SAVE bump). */
   packed?: PackedState;
   /** D-TR4 WIPE-DOWN (tableTidy.ts): crumbs per seat, fresh (wiped) seats, last bonus per seat. Missing = none (optional, no SAVE bump). */

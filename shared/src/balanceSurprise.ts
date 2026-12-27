@@ -26,6 +26,7 @@ import {
   setPieceOf,
   sourceExtraRoll,
   spliceMilestoneTier,
+  surpriseSetOn,
   type RunEnd,
   type SurpriseMode,
   type SurpriseSourceId,
@@ -48,10 +49,10 @@ export const MINE_DEPTH: Record<Stage, number> = { new: 0, level3: 2, level8: 5 
 export const FOOD_HARVEST_SHARE = 0.5;
 /** Tavern Nights in a focused tavern hour (a night is 6 min + 20 min rest: back to back) and the crate tier they reach per stage. */
 export const NIGHTS_PER_FOCUSED_HOUR = 60 / 26;
-// The flow model of balance.ts serves only about 3 to 5 guests in a 6-minute night (supply-limited: guestGoldPerHour with
-// NIGHT_ARRIVAL_MULT); the crate's 8 / 14 / 20 need mugs stocked on the taps before the bell. Assumed: a stocked
-// tavern reaches bronze, a later one silver; gold stays the exception (not modelled as the usual night).
-export const NIGHT_TIER: Record<Stage, SurpriseTier> = { new: 'bronze', level3: 'silver', level8: 'silver' };
+// The flow model of balance.ts serves about 3 to 5 guests in a 6-minute night (supply-limited: guestGoldPerHour with
+// NIGHT_ARRIVAL_MULT); the crate asks 3 / 6 / 10, so silver needs some mugs stocked before the bell and gold full taps.
+// Assumed (not measured), percent of the nights per tier: a new tavern 80 / 20, a later one 40 / 45 / 15.
+export const NIGHT_TIERS: Record<Stage, TierOdds> = { new: [80, 20, 0, 0], level3: [40, 45, 15, 0], level8: [40, 45, 15, 0] };
 /** Crypt: how runs end per stage (shares add up to 1). */
 export const RUN_ENDS: Record<Stage, { end: RunEnd; share: number }[]> = {
   new: [
@@ -156,10 +157,6 @@ export interface SourceRow {
   value: number;
 }
 
-function fixedOdds(tier: SurpriseTier): TierOdds {
-  return SURPRISE_TIERS.map((t) => (t === tier ? 100 : 0)) as unknown as TierOdds;
-}
-
 /** Happy guests needed on average for a streak of n happy in a row (each guest happy with p). */
 export function guestsPerStreak(n: number, p: number = HAPPY_SHARE): number {
   return (1 - p ** n) / ((1 - p) * p ** n);
@@ -179,7 +176,7 @@ export function sourceRows(stage: Stage): SourceRow[] {
   const streak = getSurpriseSource('tavern_pouch').trigger.streak as number;
   const pouchOdds = bandOdds(getSurpriseSource('tavern_pouch'));
   rows.push({ id: 'tavern_pouch', mode: 'tavern', activity: 'tavern', focused: sold / guestsPerStreak(streak), mixed: (sold * TAVERN_ATTENTION_BY_STAGE[stage]) / guestsPerStreak(streak), odds: pouchOdds, value: oddsValue('tavern', pouchOdds) });
-  const nightOdds = fixedOdds(NIGHT_TIER[stage]);
+  const nightOdds = NIGHT_TIERS[stage];
   rows.push({ id: 'night_crate', mode: 'tavern', activity: 'tavern', focused: NIGHTS_PER_FOCUSED_HOUR, mixed: NIGHTS_PER_FOCUSED_HOUR * TAVERN_ATTENTION_BY_STAGE[stage], odds: nightOdds, value: oddsValue('tavern', nightOdds) });
   // Fishing: catches of the lake activity.
   const fish = getSurpriseSource('fish_chest');
@@ -236,10 +233,10 @@ export function focusedPerActivity(stage: Stage): Map<string, number> {
   return out;
 }
 
-/** Focused hours (expected) to the first GOLD top piece of a mode's set, from its hourly sources. */
+/** Focused hours (expected) to the first GOLD top piece of a mode's set, from its hourly sources (a mode whose set is switched off has none). */
 export function hoursToTopPiece(stage: Stage): Map<SurpriseMode, number> {
   const rate = new Map<SurpriseMode, number>();
-  for (const r of sourceRows(stage)) rate.set(r.mode, (rate.get(r.mode) ?? 0) + r.focused * topPieceChance(r.odds));
+  for (const r of sourceRows(stage)) if (surpriseSetOn(getSurpriseSource(r.id).theme)) rate.set(r.mode, (rate.get(r.mode) ?? 0) + r.focused * topPieceChance(r.odds));
   return new Map([...rate].map(([m, x]) => [m, x > 0 ? 1 / x : Infinity]));
 }
 

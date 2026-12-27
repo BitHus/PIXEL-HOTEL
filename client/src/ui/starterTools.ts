@@ -29,7 +29,7 @@ export function starterTool(id: string): StarterTool | undefined {
  *  row (its icon and line), shown only while the basic tier is owned; with TOOLS_REQUIRED off every starter row shows as before. */
 export function starterTools(gear: readonly string[], required: boolean = TOOLS_REQUIRED) {
   const upgraded = new Set(GEAR_PIECES.filter(g => gear.includes(g.id) && !isBasicTool(g.id)).map(g => g.slot));
-  const owned = (t: StarterTool): boolean => !required || t.slot === 'weapon' || gear.includes(BASIC_TOOL[t.slot]);
+  const owned = (t: StarterTool): boolean => !required || gear.includes(BASIC_TOOL[t.slot]);
   return starters.filter(t => !upgraded.has(t.slot) && owned(t)).map(t => ({
     id: t.id, name: t.name, icon: starterIconUrl(t.id, t.iconId), title: t.line,
   }));

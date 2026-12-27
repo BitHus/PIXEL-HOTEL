@@ -1,9 +1,8 @@
 // RF RARE FINDS (docs/PLAN-RARE-FINDS-10DEC.md): the 12 rare finds that had no use (crypt bat / skeleton / mimic / Bone King drops,
 // the mine's rough jewel, gold nugget and diamond, the legendary tree's golden acorn) are each the STAR ingredient of one crafted decor
 // piece (shared/data/furniture/rareFinds.json, recipes.json; Workshop Crafting tab, under its own "Rare finds" header). Decor only: no
-// piece pays coins, gold, tokens, xp or items. This file holds the list and the FIRST-FIND line (pure, reads Player.seen: a find's own
-// seen entry appears the first time it enters the bag, so no extra flag and no SAVE bump).
-import { getMaterialType } from './materials.ts';
+// piece pays coins, gold, tokens, xp or items. This file holds the list and the Workshop dot rule. The line at the first find
+// ('Night pearl: for Nightpearl orrery') is client/src/ui/findUse.ts, the same for every find.
 import { getFurnitureType } from './furniture.ts';
 import type { MaterialId, SeenMap } from './types.ts';
 
@@ -42,28 +41,6 @@ export function isRareFindPiece(id: string): boolean {
 /** The piece a rare find is the star of, or null. */
 export function rareFindPiece(findId: string): string | null {
   return BY_FIND.get(findId) ?? null;
-}
-
-/** "a night pearl" / "an ancient skull": the find's name in lower case with its article. */
-function aName(findId: MaterialId): string {
-  const n = getMaterialType(findId).name.toLowerCase();
-  return `${/^[aeiou]/.test(n) ? 'an' : 'a'} ${n}`;
-}
-
-/** The toast line for the first find of one rare find (workshopOpen = the Workshop is shown by staged discovery). */
-export function rareFindLine(findId: MaterialId, workshopOpen: boolean): string {
-  const a = aName(findId);
-  const first = a.charAt(0).toUpperCase() + a.slice(1);
-  return workshopOpen ? `${first}! The workshop can make something of this.` : `${first}! Keep it safe: the workshop will know what to do.`;
-}
-
-/**
- * THE FIRST-FIND RULE: the rare finds that are new in `next` (no Player.seen entry in `prev`, one in `next`) and their toast lines, in
- * RARE_FINDS order. A find seen before (also on an old save) never speaks again. Pure.
- */
-export function newRareFindLines(prev: SeenMap, next: SeenMap, workshopOpen: boolean): { find: MaterialId; piece: string; line: string }[] {
-  if (prev === next) return [];
-  return RARE_FINDS.filter((r) => prev[r.find] === undefined && next[r.find] !== undefined).map((r) => ({ find: r.find, piece: r.piece, line: rareFindLine(r.find, workshopOpen) }));
 }
 
 /** The rare-find pieces whose star find the player holds right now and that were never made (the Workshop tile's dot and the row

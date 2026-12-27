@@ -11,6 +11,7 @@ import { wireChat3d } from '../core/chatWire3d.ts';
 import { setupCloud3d } from '../core/cloud3d.ts';
 import { trialEnv } from '../core/plateTrial.ts';
 import { createHud } from '../core/hud.ts';
+import type { OpenRequest } from '../fx/surpriseOpen3d.ts';
 import type { Particles3d } from '../core/particles3d.ts';
 import type { Stage } from '../core/stage.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
@@ -48,6 +49,8 @@ export interface TavernHud3dHooks {
   toScreen(p: import('three').Vector3): { x: number; y: number };
   /** The gems the tavern store reported (the HUD pill is already set). */
   gems(g: number): void;
+  /** V8: a thanks pouch or evening chest opens with the shared opening (main.ts). */
+  surprise(r: OpenRequest): void;
   /** Keg racks (tavern/casks3d.ts): mugs moved into or out of a cask change the bag. */
   bagChanged(): void;
 }
@@ -68,6 +71,7 @@ export async function setupTavernHud3d(h: TavernHud3dHooks) {
     worlds: () => panels.toggle(worldsPanel()),
     catalog: () => panels.toggle('catalog'),
     avatar: () => panels.toggle('avatar'),
+    level: () => panels.toggle('level'),
   });
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && panels.open !== null) panels.close();
@@ -82,6 +86,7 @@ export async function setupTavernHud3d(h: TavernHud3dHooks) {
       h.gems(g);
     },
     bagChanged: h.bagChanged,
+    surprise: h.surprise,
     nightChip: (ms, last, rush) => hud.setNight(ms, last, rush),
     addSignButton: (b) => hud.addSignButton(b),
     // OWNER 1 DEC: chat = online players only; guest talk stays bubbles over heads, never a chat line.

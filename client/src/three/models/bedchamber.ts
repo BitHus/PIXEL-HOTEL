@@ -11,16 +11,16 @@
 // Every lie seat's mattress top is in BED_TOP (the avatar lies on it).
 import { nightstandCraft } from './homeCraft.ts';
 import { blanketChestCraft, linenPressCraft, washstandCraft } from './homeCraft2.ts';
+import { starcanopyCraft } from './hearthCraft.ts';
 import { boxBedCraft } from './setCraft.ts';
 import * as THREE from 'three';
 import { matLook } from '../kit.ts';
-import { brass, bx, cy, fire, glass, glow, iron, rod, type Build } from './common.ts';
+import { brass, bx, cy, fire, iron, rod, type Build } from './common.ts';
 import { rb, sph } from './chunky.ts';
 import { disc, dot, ex } from './chunky2.ts';
 
 const WALL = -0.06; // the wall plane (models/wall.ts W)
 const SKY_TRIM = 'sky'; // rare trim (world rank colour)
-const ORCHID_TRIM = 'orchid'; // ultra rare trim
 
 /** How a bedchamber live part moves (room/bedchamberLife3d.ts reads it from userData). */
 export interface BedLive {
@@ -179,44 +179,10 @@ function warmingPan(g: THREE.Group): void {
 // room/bedchamberLife3d.ts hides it while the own avatar lies inside, so the sleeper shows from every side. ----
 const boxBed = (g: THREE.Group): void => boxBedCraft(g, live(g, 0, 0, 0, 'lid'));
 
-// ---- STARCANOPY BED (ultra rare): a moon-silver bed with white sheets and a buttoned quilt, four gilded posts with bead finials, a
-// navy canopy with gold buttons, orchid drapes tied at the posts, a soft glow pool, and five little lights that DRIFT in a slow ring
-// under the canopy (a live part). ----
+// ---- STARCANOPY BED (ultra rare): the oak four-poster of the sheet oudmodel1 (models/hearthCraft.ts). Its wool canopy covers the head half only, so the
+// sleeper shows from above; under it hangs a brass ring with five glass lamps that DRIFTS in a slow turn (a live part). ----
 function starcanopyBed(g: THREE.Group, w: number, d: number): void {
-  const back = -d / 2;
-  const H = 3.2;
-  const navy = matLook('navy', { rough: 0.6 });
-  // A soft glow pool on the floor (ultra rare).
-  cy(g, w * 0.46, w * 0.46, 0.01, glass('sky', 0.22), 0, 0.005, 0, 14).scale.set(1, 1, d / w);
-  rb(g, w * 0.94, 0.34, d * 0.92, 'silver', 0, 0.04, 0.02, 0.07);
-  bx(g, w * 0.96, 0.05, d * 0.94, ORCHID_TRIM, 0, 0.06, 0.02, 0.01);
-  rb(g, w * 0.86, 0.18, d * 0.84, 'white', 0, 0.36, 0.02, 0.08);
-  // The sky-blue quilt over the foot two thirds, gold buttons on it (dots, not stars: owner, no symbols).
-  rb(g, w * 0.9, 0.08, d * 0.56, 'sky', 0, 0.52, d * 0.16, 0.04);
-  for (const [x, z] of [[-0.45, 0.1], [0.3, 0.45], [-0.1, 0.9], [0.5, 1.15], [-0.55, 1.2]] as const) dot(g, 0.04, brass(), x, 0.6, z);
-  for (const x of [-w * 0.2, w * 0.2]) rb(g, w * 0.34, 0.15, 0.4, 'white', x, 0.52, back + 0.42, 0.07);
-  // The headboard: a silver board with two gold rails.
-  rb(g, w * 0.86, 1.2, 0.1, 'silver', 0, 0.3, back + 0.08, 0.05);
-  for (const y of [0.98, 1.26]) rb(g, w * 0.7, 0.05, 0.04, brass(), 0, y, back + 0.13, 0.015);
-  // Four gilded posts, glowing bead finials.
-  for (const sx of [-1, 1]) for (const z of [back + 0.07, d / 2 - 0.07]) {
-    cy(g, 0.055, 0.065, H, brass(), sx * (w / 2 - 0.12), 0, z, 8);
-    dot(g, 0.075, glow('butter', 1.3), sx * (w / 2 - 0.12), H + 0.1, z);
-  }
-  // The canopy: a navy cloth roof with a scalloped front valance and gold buttons, orchid drapes tied at the four posts.
-  rb(g, w * 0.98, 0.08, d * 0.98, navy, 0, H - 0.02, 0, 0.03);
-  for (let i = 0; i < 5; i++) dot(g, 0.1, navy, -w * 0.4 + (i * w * 0.8) / 4, H - 0.04, d / 2 - 0.06).scale.set(1.2, 0.8, 0.5);
-  for (const [x, z] of [[-0.4, -0.8], [0.35, 0.2], [-0.2, 0.9], [0.5, -0.3]] as const) dot(g, 0.045, brass(), x, H + 0.07, z);
-  for (const sx of [-1, 1]) for (const z of [back + 0.16, d / 2 - 0.16]) {
-    cy(g, 0.08, 0.12, H - 0.6, ORCHID_TRIM, sx * (w / 2 - 0.2), 0.55, z, 7);
-    cy(g, 0.13, 0.13, 0.06, brass(), sx * (w / 2 - 0.2), 1.2, z, 7);
-  }
-  // The drifting lights (live): five glowing beads on a ring under the canopy.
-  const L = live(g, 0, H - 0.75, 0.1, 'drift');
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2;
-    dot(L, 0.045, glow('butter', 1.8), Math.cos(a) * 0.5, (i % 2) * 0.16, Math.sin(a) * 0.8);
-  }
+  starcanopyCraft(g, w, d, live(g, 0, 2.32, -0.17, 'drift'));
 }
 
 /** The 12 pieces by furniture type id (registered in models.ts HAND_MADE). */
