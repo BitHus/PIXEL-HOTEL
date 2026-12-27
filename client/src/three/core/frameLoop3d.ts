@@ -102,6 +102,11 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
     }
   });
   function frame(now: number): void {
+    // FIRST LOAD 4: the tavern waits for the square behind the title's picture: nothing to move or draw, and no start yet for SAFE LOAD below.
+    if (view.held && !mine.active && !crypt.active && !realm.active) {
+      last = now;
+      return;
+    }
     // SAFE LOAD: a second frame means the first one ran through: the game started, so the save it came from becomes the backup.
     h.stats.frame(now);
     if (++frames === 2) {

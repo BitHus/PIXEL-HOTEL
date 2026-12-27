@@ -10,7 +10,7 @@
 //   tavern = RETURNING player (a save made in a setup run): Play tapped at once, the HUD top bar is on screen and one frame drawn;
 //   playable = the same player: the first frame of the tavern is drawn (mark pb-playable, core/crashGuard3d.ts) = the tavern can be used;
 //   all    = bytes + requests in total 4 s after the tavern (the lazy pictures and chunks of the start).
-// The service worker is blocked (a first visit has none). --profile <file.cpuprofile> = also one CPU profile of the returning player's start, from Play to playable, with the pb- marks. Options: --square (a player who opens on the castle square: also its name ribbon), --size 360x780 (screen), --strip <dir> (a picture every 0.5 s of the first visit). Results: median over the runs, printed as a table.
+// The service worker is blocked (a first visit has none). --profile <file.cpuprofile> = also one CPU profile of the returning player's start, from Play to playable, with the pb- marks. Options: --warm (the returning player has the files of an earlier visit in the browser's cache), --square (a player who opens on the castle square: also its name ribbon), --size 360x780 (screen), --strip <dir> (a picture every 0.5 s of the first visit). Results: median over the runs, printed as a table.
 import { createServer } from 'node:http';
 import { readFileSync, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { extname, join, normalize, resolve } from 'node:path';
@@ -30,6 +30,7 @@ const SIZE = arg('size', '412x915').split('x').map(Number);
 const STRIP = arg('strip', '');
 const PROFILE = arg('profile', '');
 const SQUARE = process.argv.includes('--square');
+const WARM = process.argv.includes('--warm');
 const DIST = resolve(arg('dist', 'client/dist'));
 if (!existsSync(join(DIST, 'index.html'))) throw new Error(`no build in ${DIST}: run npm run build first`);
 
@@ -147,6 +148,14 @@ for (let r = 0; r < RUNS; r++) {
   {
     const context = await browser.newContext({ ...PHONE, storageState: saved });
     const page = await context.newPage();
+    if (WARM) {
+      const earlier = await context.newPage();
+      await earlier.goto(URL0);
+      await pressPlay(earlier);
+      await earlier.waitForFunction(() => performance.getEntriesByName('pb-playable').length > 0, undefined, { timeout: 120_000 });
+      await earlier.waitForTimeout(3000);
+      await earlier.close();
+    }
     await page.addInitScript(MARKS);
     await throttled(context, page);
     await page.goto(URL0, { waitUntil: 'commit' });

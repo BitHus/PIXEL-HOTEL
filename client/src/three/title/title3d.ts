@@ -52,7 +52,15 @@ export function runTitle3d(parent: HTMLElement = document.body, ready?: Promise<
 
 /** The game has something to show (the character maker, the first frame of the tavern): the title's last picture fades away. */
 let leave: (() => void) | null = null;
+let stayTimer = 0;
+/** The first picture takes longer to come (a start on the castle square): the last picture may stay this much longer from now, ms. */
+export function titleStay(ms: number): void {
+  if (!leave) return;
+  window.clearTimeout(stayTimer);
+  stayTimer = window.setTimeout(titleGone, ms);
+}
 export function titleGone(): void {
+  window.clearTimeout(stayTimer);
   leave?.();
   leave = null;
 }
@@ -330,7 +338,7 @@ function showTitle3d(parent: HTMLElement, ready?: Promise<unknown>): Promise<voi
         root.classList.add('coming');
         setTimeout(() => root.remove(), GONE_FADE_MS);
       };
-      setTimeout(titleGone, STAY_MAX_MS);
+      titleStay(STAY_MAX_MS);
       setTimeout(resolve, SETTLE_MS);
     };
 
