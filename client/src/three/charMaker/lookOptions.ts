@@ -21,7 +21,7 @@ export interface TabDef {
 export const TABS: readonly TabDef[] = [
   { id: 'body', label: 'Body', color: { field: 'skin', list: LOOK_COLORS.skin, label: 'Skin' } },
   { id: 'top', label: 'Top', slot: 'top', color: { field: 'shirt', list: LOOK_COLORS.top, label: 'Top colour' } },
-  { id: 'bottoms', label: 'Legs', slot: 'bottoms', color: { field: 'legs', list: LOOK_COLORS.bottoms, label: 'Legs colour' } },
+  { id: 'bottoms', label: 'Bottoms', slot: 'bottoms', color: { field: 'legs', list: LOOK_COLORS.bottoms, label: 'Bottoms colour' } },
   // EI-R2: the Shoes tab also shows owned shoe PIECES (None = the plain coloured boots); the colour row is always there.
   { id: 'shoes', label: 'Shoes', slot: 'shoes', optional: true, color: { field: 'shoes', list: LOOK_COLORS.shoes, label: 'Shoes colour' } },
   { id: 'hat', label: 'Hat', slot: 'hat', optional: true },

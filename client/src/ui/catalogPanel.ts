@@ -260,8 +260,8 @@ export function createCatalogPanel(parent: HTMLElement, hooks: CatalogHooks, opt
     }
     if (tab === 'blocks') note.textContent = 'Pick a block in the hotbar: tap a free cell to place, a block to punch. Punching drops more kinds.';
     if (tab === 'packs') note.textContent = `Packs cost ${moneyWords()}, earned only by playing. Odds and contents are on each card. Duplicates are possible.`;
-    if (tab === 'seeds') note.textContent = `Plant in farm soil, punch when grown. ${getCropType('glowcap').name} only drops in the dungeon.`;
-    if (tab === 'clothes') note.textContent = 'Wear hats from the Avatar panel. Rarer hats are found, not bought. Tops, legs and shoes come from clothes packs.';
+    if (tab === 'seeds') note.textContent = `Plant in farm soil, punch when grown. ${getCropType('glowcap').name} spores come from the crypt and the mine.`;
+    if (tab === 'clothes') note.textContent = 'Wear hats from Menu, Wardrobe. Rarer hats are found, not bought. Tops, bottoms and shoes come from clothes packs.';
     addCards(tab);
   };
 

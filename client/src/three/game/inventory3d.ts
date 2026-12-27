@@ -443,7 +443,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
           return toast(putAwayNotice.text);
         }
         if ((inv.materials[id] ?? 0) === 0) return toast(['No ', { name, rank: rankOf(id) }, ' left.']);
-        if (!h.selectMaterial(id)) return toast([{ name, rank: rankOf(id) }, ': blocks and seeds are not in the 3D rooms yet.']); // refused: the hand stays
+        if (!h.selectMaterial(id)) return toast([{ name, rank: rankOf(id) }, ': blocks and seeds cannot be used in this room.']); // refused: the hand stays
         swapTool(id);
         takeMaterial(id);
         const tryKeys = couldTry().get(id as never) ?? [];

@@ -142,11 +142,11 @@ describe('the Book (step 9e)', () => {
     expect(sourceOf('kings_heart')).toBe("Drops from: Bone King, Makes: King's heart bell jar"); // RF: a rare find names its piece
     expect(sourceOf('chair')).toBe('Catalog');
     expect(sourceOf('beacon_bottle')).toBe('South Beach · Trade with Nella after lighting the tower');
-    expect(sourceOf('bone_chair')).toBe('Dungeon chests, Crafted');
+    expect(sourceOf('bone_chair')).toBe('Crypt chests, Crafted');
     expect(sourceOf('slime_jar')).toBe('Crafted');
     expect(sourceOf('turnip')).toBe('Farm');
     expect(sourceOf('turnip_seed')).toBe('Catalog');
-    expect(sourceOf('glowcap_spore')).toBe('Dungeon chests, Splicing');
+    expect(sourceOf('glowcap_spore')).toBe('Crypt chests, Splicing');
     expect(sourceOf('potato_stew')).toBe('Cooked');
     expect(sourceOf('renown_tally_board')).toBe('Tavern renown');
     expect(sourceOf('iron_ore')).toBe('Mine');
@@ -235,7 +235,7 @@ describe('the Book (step 9e)', () => {
     for (const id of ['wood', 'resin', 'amber', 'golden_acorn']) expect(mats).toContain(id);
     expect(sourceOf('resin')).toBe('Woodcutting');
     expect(sourceOf('golden_acorn')).toBe('Woodcutting, Makes: Golden oak'); // RF
-    expect(sourceOf('wood')).toBe('Dungeon chests, Woodcutting');
+    expect(sourceOf('wood')).toBe('Crypt chests, Woodcutting');
     expect(sourceOf('mudfin')).toBe('Fishing');
     expect(sourceOf('fish_tank')).toBe('Crafted');
     expect(sourceOf('grilled_perch')).toBe('Cooked');

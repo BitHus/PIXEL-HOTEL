@@ -101,11 +101,11 @@ export interface WorkshopPanel {
 }
 
 const SLOT_ICON: Record<GearSlot, IconName> = { weapon: 'sword', armor: 'armor', pickaxe: 'pickaxe', axe: 'axe', shovel: 'shovel', hoe: 'shovel', rod: 'rod', bucket: 'glass' };
-const SLOT_NAME: Record<GearSlot, string> = { weapon: 'Sword', armor: 'Armor', pickaxe: 'Pickaxe', axe: 'Axe', shovel: 'Shovel', hoe: 'Hoe', rod: 'Fishing rod', bucket: 'Bucket' };
+const SLOT_NAME: Record<GearSlot, string> = { weapon: 'Sword', armor: 'Armour', pickaxe: 'Pickaxe', axe: 'Axe', shovel: 'Shovel', hoe: 'Hoe', rod: 'Fishing rod', bucket: 'Bucket' };
 /** What you have before the first tier of each slot. */
 const START_PIECE: Record<GearSlot, [string, string]> = {
   weapon: ['Starting sword', 'Hits for 4 to 6.'],
-  armor: ['No armor', 'Every hit counts in full.'],
+  armor: ['No armour', 'Every hit counts in full.'],
   pickaxe: ['Basic pickaxe', 'Mines copper and iron.'],
   axe: ['Basic axe', 'Each swing counts 1.'],
   shovel: ['No shovel', 'Soil breaks by hand.'],
@@ -146,7 +146,7 @@ export function recipeName(r: Recipe): string {
 }
 
 export function gearEffect(g: GearType): string {
-  return `Heals ${g.heal} hp at once (Q in the dungeon). Carry up to ${g.carryMax}.`;
+  return `Heals ${g.heal} hp at once (Q in the crypt). Carry up to ${g.carryMax}.`;
 }
 
 /** What a forge piece does, in words. */
@@ -463,7 +463,7 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       list.append(el('div', 'panel-info', 'Boil crops into dye, then tint clear glass with it: 4 glass and 1 dye make 4 stained glass blocks you can see through.'));
       for (const r of recipesAt('dye')) list.append(recipeRow(r, p));
     } else if (tab === 'blacksmith') {
-      list.append(el('div', 'panel-info', 'Health potions go with you into the dungeon and the mine. Swords and armor are made at the Forge tab.'));
+      list.append(el('div', 'panel-info', 'Health potions go with you into the crypt and the mine. Swords and armour are made at the Forge tab.'));
       for (const g of GEAR_TYPES) list.append(gearRow(g, p));
     } else {
       if (pressed?.there(p)) {

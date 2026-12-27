@@ -67,7 +67,7 @@ const item = (id: string, note?: string): LinkLine => ({ id, text: itemName(id),
 const inputsNote = (inputs: Partial<Record<string, number>>): string =>
   Object.entries(inputs).map(([k, n]) => `${n} ${itemName(k)}`).join(', ');
 const prettyTable = (id: string): string => {
-  const names: Record<string, string> = { wooden_chest: 'Wooden chests', golden_chest: 'Gold chests', boss: 'The Bone King', bone_king: 'The Bone King' };
+  const names: Record<string, string> = { wooden_chest: 'Wooden chests', golden_chest: 'Golden chests', boss: 'The Bone King', bone_king: 'The Bone King' };
   return names[id] ?? `${itemName(id)} drops`.replace(/^./, (c) => c.toUpperCase());
 };
 

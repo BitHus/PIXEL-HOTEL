@@ -78,7 +78,7 @@
       { "text": "A lantern by the door and folk find you in the dark." },
       { "text": "That clock keeps better time than the bell tower. Don't tell them." },
       { "text": "Brass wants a rub now and then. Then it shines for years." },
-      { "text": "A {rank} needs light enough to count the coins by.", "when": "renown" }
+      { "text": "A {rank} needs light enough to count the gems by.", "when": "renown" }
     ],
     "bolt_bobbin": [
       { "text": "Cloth by the bolt: rugs, runners, banners, curtains." },

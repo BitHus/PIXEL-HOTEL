@@ -11,7 +11,7 @@ function preparation(id: MaterialId, kitchen: PairingKitchen, hints: string[]): 
   const name = getMaterialType(id).name;
   const drink = isDrinkId(id);
   if ((kitchen.materials[id] ?? 0) > 0) {
-    hints.push(drink ? `Put ${name} on tap.` : `Stock ${name} in the food stash.`);
+    hints.push(drink ? `Put ${name} on tap.` : `Put ${name} on the food counter.`);
   } else if (kitchen.tray.some(t => t.item === id)) {
     hints.push(`${name} is on the tray.`);
   } else {
@@ -36,7 +36,7 @@ export function pairingBoard(seen: SeenMap, rows: readonly Row[], kitchen?: Pair
       const name = getMaterialType(id as MaterialId).name;
       if (!row?.stock) {
         if (kitchen) return preparation(id as MaterialId, kitchen, hints);
-        hints.push(id === pair.drink ? `Put ${name} on tap.` : `Stock ${name} in the food stash.`);
+        hints.push(id === pair.drink ? `Put ${name} on tap.` : `Put ${name} on the food counter.`);
       } else if (!row.on) hints.push(`Switch on ${name}.`);
       return {};
     };

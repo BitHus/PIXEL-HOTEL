@@ -4,7 +4,7 @@ import type { SkillBranch, SkillEffect, SkillNodeView, SkillsView } from '@pixel
 import { moneyWords } from './moneyWord.ts';
 
 export const BRANCH_NAMES: Record<SkillBranch, string> = {
-  tavern: 'Tavern', kitchen: 'Kitchen', farm: 'Farm', fishing: 'Fishing', mining: 'Mining', dungeon: 'Dungeon', home: 'Home',
+  tavern: 'Tavern', kitchen: 'Kitchen', farm: 'Farm', fishing: 'Fishing', mining: 'Mining', dungeon: 'Crypt', home: 'Home',
 };
 
 const sign = (v: number): string => (v > 0 ? `+${v}` : String(v));
@@ -26,9 +26,9 @@ const STAT_TEXT: Record<string, (v: number) => string> = {
   gemTipPct: (v) => `Gem tip chance ${pct(v)}`,
   secondOrderPct: (v) => `${v}% chance a guest orders a second drink`,
   maxHpPlus: (v) => `${sign(v)} max hp`,
-  runBagPlus: (v) => `${sign(v)} dungeon bag slots`,
+  runBagPlus: (v) => `${sign(v)} crypt bag slots`,
   attackPlus: (v) => `${sign(v)} attack`,
-  runSpeedPct: (v) => `${pct(v)} dungeon walking speed`,
+  runSpeedPct: (v) => `${pct(v)} crypt walking speed`,
   potionHealPct: (v) => `Potions heal ${pct(v)} more`,
   enemyMissMs: (v) => `Enemy wind-up ${sign(v)} ms longer`,
   chestGlintBlocks: (v) => `Chests glint ${sign(v)} blocks farther`,
