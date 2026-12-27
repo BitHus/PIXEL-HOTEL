@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import baked from '../../assets/blocks/faces.json';
 import { PAINTED } from '../realm/realmMeshCore.ts';
 import { blockLook } from './blockLooks.ts';
 import { faceSlot, ROOM_FACES, SHEET_H, SHEET_W, tileAt } from './faceAtlas.ts';
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe('the baked block faces', () => {
   const ids = [...PAINTED, ...ROOM_FACES];
@@ -22,6 +24,25 @@ describe('the baked block faces', () => {
       expect(x >= 0 && x < SHEET_W && y >= 0 && y < SHEET_H).toBe(true);
     }
     expect(faceSlot('toy_door')).toBe(-1);
+  });
+
+  it('are fetched once, and only when a face is needed', async () => {
+    const made: { src?: string; onload?: () => void }[] = [];
+    vi.stubGlobal('document', {});
+    vi.stubGlobal('Image', class { src?: string; onload?: () => void; constructor() { made.push(this); } });
+    vi.resetModules();
+    const atlas = await import('./faceAtlas.ts');
+    expect(atlas.faceSheet()).toBe(null);
+    expect(made).toHaveLength(0);
+    let drawn = 0;
+    atlas.onFaceSheet(() => drawn++);
+    atlas.onFaceSheet(() => drawn++);
+    atlas.loadFaceSheet();
+    expect(made).toHaveLength(1);
+    expect(made[0]!.src).toContain('faces.webp');
+    made[0]!.onload!();
+    expect(drawn).toBe(2);
+    expect(atlas.faceSheet()).toBe(made[0]);
   });
 
   it('stay a light download', () => {

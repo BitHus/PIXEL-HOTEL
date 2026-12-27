@@ -487,7 +487,7 @@ export function finishParts(parts: readonly FinishPart[], o: FinishOpts = {}): v
     const s = shellsOf(pos, p.geo.attributes.normal!.array);
     const count = pos.length / 3;
     const fin = new Float32Array(count * 4);
-    const coat = new Float32Array(count * 4);
+    const coat = o.lean ? null : new Float32Array(count * 4);
     const col = Float32Array.from(p.geo.attributes.color!.array);
     const place = p.place ?? id;
     const [a, b, c, n, g, u, v] = Array.from({ length: 7 }, () => new THREE.Vector3()) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3];
@@ -523,7 +523,7 @@ export function finishParts(parts: readonly FinishPart[], o: FinishOpts = {}): v
       for (let k = 0; k < 3; k++) {
         const i = t * 3 + k;
         q.fromArray(pos, i * 3);
-        if (p.coat) {
+        if (coat && p.coat) {
           p.coat.color.toArray(coat, i * 4);
           coat[i * 4 + 3] = p.coat.at(q.x, q.y, q.z);
         }
@@ -539,23 +539,25 @@ export function finishParts(parts: readonly FinishPart[], o: FinishOpts = {}): v
     p.geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     p.geo.setAttribute('aFin', new THREE.BufferAttribute(fin, 4));
     p.geo.setAttribute('aEdge', new THREE.BufferAttribute(s.edges, 4));
-    p.geo.setAttribute('aCoat', new THREE.BufferAttribute(coat, 4));
+    if (coat) p.geo.setAttribute('aCoat', new THREE.BufferAttribute(coat, 4));
     for (let i = 0; i < count; i++) box.expandByPoint(q.fromArray(pos, i * 3).applyMatrix4(place));
     return { part: p, place, turn: new THREE.Matrix3().getNormalMatrix(place) };
   });
   if (!work.length) return;
   const size = box.getSize(new THREE.Vector3());
+  const strength = o.ao ?? 1;
+  let total = 0;
+  for (const w of work) total += w.part.geo.attributes.position!.array.length / 9;
+  let spare = (o.budget ?? total * 1.6) - total;
+  /** Without a shadow to draw or to cut by, nobody asks how open a point is. */
+  const shaded = strength !== 0 || spare > 0;
   const grid = new Grid(box, Math.max(o.lean ? 0.03 : 0.02, Math.max(size.x, size.y, size.z) / (o.lean ? 44 : 64)), foot > 0);
   const [A, B, C] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
-  let total = 0;
-  for (const w of work) {
+  if (shaded) for (const w of work) {
     const p = w.part.geo.attributes.position!.array;
-    total += p.length / 9;
     for (let i = 0; i < p.length; i += 9) grid.fill(A.fromArray(p, i).applyMatrix4(w.place), B.fromArray(p, i + 3).applyMatrix4(w.place), C.fromArray(p, i + 6).applyMatrix4(w.place));
   }
-  let spare = (o.budget ?? total * 1.6) - total;
   const lights = (o.lights ?? []).map((l) => ({ ...l, at: new THREE.Vector3(...l.at), color: new THREE.Color(l.color) }));
-  const strength = o.ao ?? 1;
   const glow = new THREE.Vector3();
   for (const w of work) {
     const geo = w.part.geo;
@@ -581,7 +583,7 @@ export function finishParts(parts: readonly FinishPart[], o: FinishOpts = {}): v
         P.push(x, y, z);
         M.push(a / l, b / l, c / l);
         seat.push(place);
-        ao.push(open(grid, p.set(x, y, z).applyMatrix4(w.place), n.set(a, b, c).applyMatrix3(w.turn).normalize(), reach));
+        ao.push(!shaded ? 1 : open(grid, p.set(x, y, z).applyMatrix4(w.place), n.set(a, b, c).applyMatrix3(w.turn).normalize(), reach));
       }
       return v;
     };
@@ -589,8 +591,10 @@ export function finishParts(parts: readonly FinishPart[], o: FinishOpts = {}): v
     let at: number[] = [];
     let from: number[] = [];
     let share: number[] = [];
+    const cuts = spare > 0;
     for (let i = 0; i < pos0.length; i += 3) {
       at.push(point(pos0[i]!, pos0[i + 1]!, pos0[i + 2]!, nor0[i]!, nor0[i + 1]!, nor0[i + 2]!));
+      if (!cuts) continue;
       from.push(Math.floor(i / 9));
       const c = (i / 3) % 3;
       share.push(+(c === 0), +(c === 1), +(c === 2));
@@ -644,7 +648,8 @@ export function finishParts(parts: readonly FinishPart[], o: FinishOpts = {}): v
       const old = geo.attributes[k]!;
       const d = old.itemSize;
       const out = new Float32Array(total2 * d);
-      for (let i = 0; i < total2; i++) {
+      if (!cuts) for (let i = 0; i < out.length; i++) out[i] = old.array[i]! + 0;
+      else for (let i = 0; i < total2; i++) {
         const o = from[i]! * 3 * d;
         for (let q = 0; q < d; q++) out[i * d + q] = old.array[o + q]! * share[i * 3]! + old.array[o + d + q]! * share[i * 3 + 1]! + old.array[o + 2 * d + q]! * share[i * 3 + 2]!;
       }
@@ -652,24 +657,31 @@ export function finishParts(parts: readonly FinishPart[], o: FinishOpts = {}): v
     }
     const col = geo.attributes.color!.array;
     const fin = geo.attributes.aFin!.array;
-    const coat = geo.attributes.aCoat!.array;
+    const coat = geo.attributes.aCoat?.array;
     const nor = geo.attributes.normal!.array;
-    const lit = new Float32Array(total2 * 3);
+    const lit = o.lean ? null : new Float32Array(total2 * 3);
+    // Wax lets light through: its cracks turn amber instead of black.
+    const wax = w.part.mat === 'wax';
+    // The shadow's tint of each point. 0.86 open is a plain outer wall over a floor: that stays the given colour; a crack goes nearly black, and a little warm.
+    const tint = new Float64Array(ao.length * 3);
+    for (let i = 0; i < ao.length; i++) {
+      const k = Math.min(1.12, Math.max(0.22, (Math.max(0, ao[i]!) / 0.86) ** (1.5 * strength)));
+      tint[i * 3] = wax ? 0.3 + 0.7 * k : 0.08 + 0.92 * k;
+      tint[i * 3 + 1] = wax ? 0.15 + 0.85 * k : 0.05 + 0.95 * k ** 1.1;
+      tint[i * 3 + 2] = wax ? 0.04 + 0.96 * k : 0.06 + 0.94 * k ** 1.08;
+    }
     for (let i = 0; i < total2; i++) {
       const o = at[i]!;
       p.set(P[o * 3]!, P[o * 3 + 1]!, P[o * 3 + 2]!).applyMatrix4(w.place);
       n.set(M[o * 3]!, M[o * 3 + 1]!, M[o * 3 + 2]!);
       n.toArray(nor, i * 3);
-      n.applyMatrix3(w.turn).normalize();
-      // 0.86 open is a plain outer wall over a floor: that stays the given colour; a crack goes nearly black, and a little warm.
-      const k = Math.min(1.12, Math.max(0.22, (Math.max(0, ao[o]!) / 0.86) ** (1.5 * strength)));
-      // Wax lets light through: its cracks turn amber instead of black.
-      const dark = Math.round(fin[i * 4 + 2]!) === FINISH_MATS.wax ? [0.3 + 0.7 * k, 0.15 + 0.85 * k, 0.04 + 0.96 * k] : [0.08 + 0.92 * k, 0.05 + 0.95 * k ** 1.1, 0.06 + 0.94 * k ** 1.08];
       for (let c = 0; c < 3; c++) {
-        col[i * 3 + c]! *= dark[c]!;
-        coat[i * 4 + c]! *= dark[c]!;
+        col[i * 3 + c]! *= tint[o * 3 + c]!;
+        if (coat) coat[i * 4 + c]! *= tint[o * 3 + c]!;
       }
       fin[i * 4 + 2]! += foot > 0 ? 0.9 * (1 - step(foot * 0.12, foot, p.y)) : 0;
+      if (!lit) continue;
+      n.applyMatrix3(w.turn).normalize();
       for (const l of lights) {
         glow.copy(l.at).sub(p);
         const d = glow.length();
@@ -679,8 +691,7 @@ export function finishParts(parts: readonly FinishPart[], o: FinishOpts = {}): v
         lit[i * 3 + 2]! += l.color.b * f;
       }
     }
-    if (o.lean) {
-      geo.deleteAttribute('aCoat');
+    if (!lit) {
       geo.setAttribute('aFin', new THREE.BufferAttribute(Int16Array.from(fin, (v) => Math.round((v / FIN_MAX) * 32767)), 4, true));
       geo.setAttribute('aEdge', new THREE.BufferAttribute(Uint16Array.from(geo.attributes.aEdge!.array, (v) => Math.round((v / (FAR * 2)) * 65535)), 4, true));
     } else geo.setAttribute('aLamp', new THREE.BufferAttribute(lit, 3));

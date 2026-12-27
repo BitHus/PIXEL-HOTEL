@@ -166,8 +166,9 @@ function bake(raw: THREE.Group): THREE.Group {
   const byMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
   // HOTEL 10 DEC: the same parts with one-segment rounding (room/mergeStatic.ts liteLook), kept on the merged geometry as
   // userData.lite so a lite room batch draws the light look of a BAKED model too (before, only loose rounded boxes got it).
+  // Made only for a material where a part really has a lighter look.
   const liteByMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
-  let liteDiffers = false;
+  const liteDiffers = new Set<THREE.Material>();
   const parts: LeanPart[] = [];
   const partsByMat = new Map<THREE.Material, LeanPart[]>();
   const fires: { x: number; y: number; z: number; size: number; light: number; range: number }[] = [];
@@ -190,8 +191,8 @@ function bake(raw: THREE.Group): THREE.Group {
     };
     const geo = prep(src);
     const liteSrc = liteLook(src);
-    if (liteSrc !== src) liteDiffers = true;
-    const liteGeo = liteSrc !== src ? prep(liteSrc) : geo.clone();
+    if (liteSrc !== src) liteDiffers.add(o.material as THREE.Material);
+    const liteGeo = liteSrc !== src ? prep(liteSrc) : geo; // the same one: merging only reads it
     src.dispose();
     const list = byMat.get(o.material as THREE.Material) ?? [];
     list.push(geo);
@@ -211,7 +212,7 @@ function bake(raw: THREE.Group): THREE.Group {
     const merged = mergeGeometries(geos, false);
     for (const g of geos) g.dispose();
     const liteGeos = liteByMat.get(material) ?? [];
-    if (merged && liteDiffers) {
+    if (merged && liteDiffers.has(material)) {
       const liteMerged = mergeGeometries(liteGeos, false);
       if (liteMerged && liteMerged.attributes.position!.count < merged.attributes.position!.count) merged.userData.lite = liteMerged;
     }

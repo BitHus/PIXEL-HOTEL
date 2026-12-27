@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { FINISH_MATS, finishMaterial, finishObject, finishParts, finishTexel, type FinishPart } from './finish.ts';
+import { FINISH_MATS, finishMaterial, finishObject, finishParts, finishTexel, type FinishOpts, type FinishPart } from './finish.ts';
 
 const box = (w: number, h: number, d: number, x = 0, y = 0, z = 0): FinishPart => {
   const geo = new THREE.BoxGeometry(w, h, d).translate(x, y, z);
@@ -95,5 +95,36 @@ describe('finish: the shared last step of a code-built model', () => {
     expect(glass.material).not.toBe(finishMaterial());
     expect(lamp.material).not.toBe(finishMaterial());
     for (const a of ['aFin', 'aEdge', 'aCoat', 'aLamp', 'color']) expect(Array.from(wood.geometry.attributes[a]!.array).every(Number.isFinite), a).toBe(true);
+  });
+
+  // SHORT WAY (27 Dec): what nobody looks at is not worked out. The numbers below were written by the code from before it: same corners, same colours.
+  it.each<[string, string, FinishOpts]>([
+    ['a craft model: lean, nothing cut', '216 aEdge,aFin,color,normal,position,uv -1378573181', { foot: 0.3, budget: 0, lean: true }],
+    ['a flat plate: lean, no shadow, no foot', '216 aEdge,aFin,color,normal,position,uv 1824255496', { foot: 0, ao: 0, budget: 0, lean: true }],
+    ['lean, but cut where the shadow asks for it', '1050 aEdge,aFin,color,normal,position,uv -1154536076', { budget: 500, lean: true }],
+    ['the full finish, nothing cut', '216 aCoat,aEdge,aFin,aLamp,color,normal,position,uv -1550507706', { budget: 0, lights: [{ at: [0.4, 0.9, 0.5], color: '#ffb050', reach: 2, power: 1 }] }],
+    ['the full finish with coat, lamp and cuts', '342 aCoat,aEdge,aFin,aLamp,color,normal,position,uv 1664896143', { lights: [{ at: [0.4, 0.9, 0.5], color: '#ffb050', reach: 2, power: 1 }] }],
+    ['no shadow, but still cut', '1128 aCoat,aEdge,aFin,aLamp,color,normal,position,uv -699838482', { ao: 0, budget: 500 }],
+  ])('gives the same geometry as ever: %s', (_name, sum, opts) => {
+    const wax = box(0.2, 0.3, 0.2, 0.3, 0.85, 0);
+    const pot = new THREE.CylinderGeometry(0.2, 0.3, 0.5, 9).translate(-0.4, 0.95, 0.1);
+    pot.setAttribute('color', new THREE.BufferAttribute(new Float32Array(pot.attributes.position!.count * 3).fill(0.4), 3));
+    const parts: FinishPart[] = [
+      { ...box(1.6, 0.1, 0.9, 0, 0.65, 0), grain: [1, 0, 0], coat: { color: new THREE.Color('#4060a0'), at: (x) => x } },
+      { ...box(0.1, 0.6, 0.1, 0, 0.3, 0), place: new THREE.Matrix4().makeRotationY(0.4).setPosition(0.5, 0, 0.2) },
+      { ...wax, mat: 'wax' },
+      { geo: pot, mat: 'iron' },
+    ];
+    const normals = parts.map((p) => p.geo.attributes.normal!.array.slice());
+    const given = parts.map((p) => p.geo.attributes.normal!.array);
+    finishParts(parts, opts);
+    given.forEach((a, i) => expect(a, 'the given arrays are not written in').toEqual(normals[i]));
+    let h = 0;
+    let corners = 0;
+    for (const p of parts) {
+      corners += p.geo.attributes.position!.count;
+      for (const k of Object.keys(p.geo.attributes).sort()) for (const v of p.geo.attributes[k]!.array) h = (Math.imul(h, 31) + Math.round(v * 1e4)) | 0;
+    }
+    expect(`${corners} ${Object.keys(parts[0]!.geo.attributes).sort().join()} ${h}`).toBe(sum);
   });
 });
