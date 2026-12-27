@@ -24,6 +24,11 @@ describe('START IN THE TOWN (square start)', () => {
     expect(startsOnSquare('classic', false)).toBe(false);
   });
 
+  it('a reload during a mine or crypt run does not enter the square under it', () => {
+    expect(startsOnSquare(null, true, true, true)).toBe(false);
+    expect(startsOnSquare(null, true, true, false)).toBe(true);
+  });
+
   it('the walk step and HUD buttons stay as they are on the square', () => {
     expect(squareGuideTarget({ kind: 'cell', where: 'near_avatar' }, false)).toEqual({ target: { kind: 'cell', where: 'near_avatar' }, pin: null });
     expect(squareGuideTarget({ kind: 'hudButton', button: 'menu' }, false).target).toEqual({ kind: 'hudButton', button: 'menu' });

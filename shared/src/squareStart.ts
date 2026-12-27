@@ -42,9 +42,10 @@ export function doorstepTapWins(ground: { x: number; y: number } | null): boolea
  * is an explicit opt-in to start behind the bar, so it keeps the bar; an older save opens on the square too (owner 3 Dec late).
  * CR2 (cold reader 8 Dec, real people got lost between the square and the tavern): a player who has never served a guest (servedAny
  * false: a NEW game, or one reloaded before the first serve) opens INSIDE the tavern; the square comes later as its own guide step.
+ * A saved mine or crypt run (savedRun) owns the screen: the tavern waits under it, the square is never entered underneath.
  */
-export function startsOnSquare(fresh: StartVariant | null, squareOn: boolean, servedAny = true): boolean {
-  return squareOn && fresh === null && servedAny;
+export function startsOnSquare(fresh: StartVariant | null, squareOn: boolean, servedAny = true, savedRun = false): boolean {
+  return squareOn && fresh === null && servedAny && !savedRun;
 }
 
 /**
