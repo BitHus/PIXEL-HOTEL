@@ -60,6 +60,8 @@ export interface ToastAction {
   guarded?: boolean;
   /** Optional guide target. Keep the selector independent of translated button text. */
   guideTarget?: 'carry-hatch';
+  /** The gold button of the panels (levelPanel.css .toast-gold). */
+  gold?: boolean;
   run: () => void;
 }
 
@@ -304,7 +306,7 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid, opts: Toast
     words.append(...toastNodes(input));
     box.replaceChildren(icon, words);
     if (action) {
-      const b = el('button', 'btn toast-action', action.label);
+      const b = el('button', `btn toast-action${action.gold ? ' toast-gold' : ''}`, action.label);
       if (action.guideTarget) b.dataset.guideTarget = action.guideTarget;
       b.type = 'button';
       let pressOk = !action.guarded;

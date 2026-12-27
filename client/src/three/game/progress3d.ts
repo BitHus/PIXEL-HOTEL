@@ -521,7 +521,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     // In a run nothing points at the gift: the dot waits until you are back. While the first guest is taught the line has no button.
     if (run || giftHint.waiting === 0) toast(line);
     else if (ui.classList.contains('g2-focus')) toast(withGiftLine(line, true));
-    else toast(withGiftLine(line, true), { label: 'Open', run: () => panels.show('level') });
+    else toast(withGiftLine(line, true), { label: 'Open', gold: true, run: () => panels.show('level') });
   };
   /** RUN 3D-5 #18: set once the guide v2 state exists (below); an untouched guide of a returning player becomes done. */
   let guideVeteran: ((level: number) => void) | null = null;
