@@ -115,3 +115,12 @@ describe('GameAPI buyAtStall (CS4: the stall seam for P5)', () => {
     }
   });
 });
+
+it('AUDIT 27 DEC: the first buy stays the first when its ledger entry was folded away', async () => {
+  const s = fresh(500);
+  expect((await open(s).buyCatalog('chair'))?.first).toBe(true);
+  for (const reason of ['catalog', 'style']) {
+    const old = open({ ...s, quests: { ...s.quests, folded: { [reason]: { n: 1, made: 0 } } } });
+    expect((await old.buyCatalog('chair'))?.first).toBe(false);
+  }
+});

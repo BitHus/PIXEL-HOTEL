@@ -73,7 +73,12 @@ export function confirmBuy(parent: HTMLElement, q: BuyQuestion): Promise<boolean
     };
     const short = (price: number | null): boolean => price !== null && q.gold !== undefined && q.gold < price;
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key !== 'Escape' && e.key !== 'Enter') return;
+      if (e.key !== 'Escape' && e.key !== 'Enter') {
+        // No game key (1 to 8, I, B, walking) works behind the question; the browser still does its own (Tab, Space, typing).
+        const at = e.target as HTMLElement | null;
+        if (!(at?.tagName === 'INPUT' && box.contains(at))) e.stopImmediatePropagation();
+        return;
+      }
       // Ours only: no panel closing, no chat opening behind the question.
       e.preventDefault();
       e.stopImmediatePropagation();

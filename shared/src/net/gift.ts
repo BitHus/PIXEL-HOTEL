@@ -74,7 +74,12 @@ export function giftBlocked(item: GiftItem): GiftBlock | null {
 const giftsOf = (s: GameState): PlayerGifts => s.player.gifts ?? { claimed: [], out: [] };
 const withGifts = (s: GameState, g: PlayerGifts): GameState => ({ ...s, player: { ...s.player, gifts: g } });
 
-/** Everything in the bag that may be sent now (one line per kind; furniture only from the inventory, not placed). */
+/** Machines that hold something (an ageing cask, a brew, a dish or a batch hangs on the piece's uid, in the bag too): never given away. */
+function heldUids({ tavern: t }: GameState): Set<number> {
+  return new Set([...t.casks.map((c) => c.rackUid), ...t.brews.map((b) => b.barrelUid), ...t.cooks.map((c) => c.stoveUid), ...t.works.map((w) => w.uid)]);
+}
+
+/** Everything in the bag that may be sent now (one line per kind; furniture only from the inventory, not placed, and empty). */
 export function giftableItems(state: GameState): GiftItem[] {
   const out: GiftItem[] = [];
   for (const [id, n] of Object.entries(state.player.materials)) {
@@ -83,8 +88,9 @@ export function giftableItems(state: GameState): GiftItem[] {
     if (!giftBlocked(item)) out.push(item);
   }
   const seen = new Set<string>();
+  const held = heldUids(state);
   for (const it of state.items) {
-    if (it.roomId !== null || it.ownerId !== state.player.id || seen.has(it.typeId)) continue;
+    if (it.roomId !== null || it.ownerId !== state.player.id || seen.has(it.typeId) || held.has(it.uid)) continue;
     seen.add(it.typeId);
     const item: GiftItem = { kind: 'furniture', typeId: it.typeId };
     if (!giftBlocked(item)) out.push(item);
@@ -109,7 +115,8 @@ export function takeGift(state: GameState, item: GiftItem, to: string, key: stri
   let next: GameState | null;
   if (item.kind === 'material') next = applyChange(state, { reason: 'gift', materials: { [item.id]: -1 }, note: 'gift_out' }, at);
   else {
-    const piece = state.items.find((i) => i.typeId === item.typeId && i.roomId === null && i.ownerId === state.player.id);
+    const held = heldUids(state);
+    const piece = state.items.find((i) => i.typeId === item.typeId && i.roomId === null && i.ownerId === state.player.id && !held.has(i.uid));
     next = piece ? applyChange(state, { reason: 'gift', removeFurniture: [piece.uid], note: 'gift_out' }, at) : null;
   }
   if (!next) return null;

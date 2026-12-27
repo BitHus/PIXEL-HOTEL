@@ -39,7 +39,7 @@ export function createBuildMode(parent: HTMLElement, hooks: BuildModeHooks): Bui
   window.addEventListener(
     'keydown',
     (e) => {
-      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(e) || document.querySelector('.confirm-shade')) return; // a question on screen owns the keys
       if (e.key === 'b' || e.key === 'B') {
         if (hooks.escapeTaken()) return;
         set(!on);
