@@ -250,6 +250,7 @@ async function start(): Promise<void> {
       if (changed) walletChanged();
     },
     bagChanged: () => void invRef?.refresh(),
+    surprise: (r) => (showSurprise ? showSurprise(r) : void earlySurprises.push(r)),
   });
 
   performance.mark('pb-hud-done');
@@ -672,7 +673,7 @@ async function start(): Promise<void> {
       const at = me.c.root.position;
       return {
         key: `${view.room.id}:${view.room.kind}`, scene: stage.scene, toScreen, me: { x: at.x, z: at.z }, walking: me.c.walking,
-        cues: () => places.current.cues?.() ?? (places.own ? roomCues() : []),
+        cues: () => places.current.cues?.() ?? (places.own ? [...roomCues(), ...tavern.gifts.cues()] : []),
       };
     },
     busy: () => panels.open !== null || hud.menu.isOpen || inventory.drawer.isOpen || build.busy || paint.active || chat.isOpen || lake.fishing || tavern.pour.waiting || tavern.closeUp || me.c.seated

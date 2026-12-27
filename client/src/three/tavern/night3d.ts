@@ -18,7 +18,8 @@ import { hatchStocked } from './hatchStocked.ts';
 import { catchSupper } from '../game/catchSupper.ts';
 import { hex, U } from '../kit.ts';
 import type { RoomView3d } from '../room/roomView.ts';
-import { bellLine, bellRefusedText, clockText, nightCardRows, nightEndText, nightWhyRows, whyFixLabel, whyRefillText } from './nightText.ts';
+import { type IconName, pixelIconUrl } from '../../ui/pixelIcons.ts';
+import { crateLine, bellLine, bellRefusedText, clockText, nightCardRows, nightEndText, nightWhyRows, whyFixLabel, whyRefillText } from './nightText.ts';
 import type { TavernStore } from './tavernStore.ts';
 import { MIXED_MS, mixedOffer, mixedServed, mixedStep, matchesInvitation, type MixedRound } from './mixedRound.ts';
 import { nightGoals } from './nightGoals.ts';
@@ -144,6 +145,17 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
     row.append(el('div', 'night-k', 'Best sold tonight'), items);
     return row;
   };
+  /** V8: the evening chest this night earned, and where it waits. */
+  const crateRow = (tier: NightCard['crate']): HTMLElement | null => {
+    if (!tier) return null;
+    const row = el('div', 'night-crate');
+    const img = el('img', 'night-crate-icon');
+    img.src = pixelIconUrl(`surprise_chest_${tier}` as IconName);
+    img.alt = '';
+    img.draggable = false;
+    row.append(img, el('span', '', crateLine(tier)));
+    return row;
+  };
   /** R22-TAV-1: the card opens with one guest of tonight (face, name, their line, what they had); a night without guests gets one mild line. */
   const guestRow = (card: NightCard): HTMLElement | null => {
     const g = nightGuest(card, plates);
@@ -196,10 +208,12 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
     }
     const guest = guestRow(card);
     const bestSold = bestSoldRow(card.sold);
+    const crate = crateRow(card.crate);
     // PLAN-TAVERN-FEEL Slice A (quiet shift): no rush, mixed-round or signature rows on the card; three lines and the why lines.
     // R22-TAV-1: a person first, then what sold, then the numbers, then at most one tip.
     list.replaceChildren(
       ...(guest ? [guest] : []),
+      ...(crate ? [crate] : []),
       ...(bestSold ? [bestSold] : []),
       end,
       summary,

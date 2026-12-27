@@ -5,6 +5,7 @@
 import type { PotResult, RecipeBookView, StepsClaimed } from './recipes.ts';
 import type { QuestBoard } from './questBoard.ts';
 import type { LevelCard } from './levelGifts.ts';
+import type { TavernGiftView } from './tavernGiftSpots.ts';
 import type { SurveyBoard } from './realm/surveyor.ts';
 import type { PondCharm, PondRenownGain } from './realm/pondCharm.ts';
 import type { SkillsView } from './skills.ts';
@@ -208,6 +209,8 @@ export interface TavernView {
   house?: HouseView;
   /** D-TR4 WIPE-DOWN: the live crumb marks (seat key + world px; tableTidy.ts). Optional (missing = none). */
   crumbs?: Crumb[];
+  /** V8: the thanks pouch and the evening chest that wait to be opened (at most one of each; tavernGiftSpots.ts). Optional (missing = none). */
+  gifts?: TavernGiftView[];
   /** D-TR6 HOUSE SIGNATURE: the current signature dish, or null while none (signature.ts). Optional (missing = none). */
   signature?: SignatureView | null;
 }
@@ -690,6 +693,8 @@ export interface GameAPI extends RealmGameAPI {
    * Refused: 'closed' (the sign), 'nothing' (nothing orderable), 'rest' (restMs left), 'running', 'away' (not in the tavern).
    */
   ringBell(): Promise<{ ok: true } | { ok: false; reason: NightRefusal | 'away'; restMs: number }>;
+  /** V8: opens a waiting thanks pouch or evening chest (in the tavern only); its things are paid through the ledger in the same step. Null = not there, opened already, or away. */
+  openTavernGift(id: number): Promise<GrantedSurprise | null>;
   /** K1 slice 3: the player closed the night card (the ended night is forgotten). */
   closeNightCard(): Promise<void>;
   /** K1 slice 4: collects a reached renown rank (its gift item into the bag once, ledger 'renown'); the gift's furniture id (null = no gift), or null when refused. */

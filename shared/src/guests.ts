@@ -17,6 +17,7 @@
 
 import { walkAvatar, type Avatar } from './avatar.ts';
 import { grantXp } from './xp.ts';
+import type { SurpriseTier } from './config/surprise.ts';
 import { noteCheer, paidMark, pushCheer } from './houseCheer.ts';
 import { isFresh, leaveCrumbs, takeFresh } from './tableTidy.ts';
 import { signatureRenown } from './signature.ts';
@@ -119,6 +120,7 @@ import {
 } from './tavern.ts';
 import { activeCravings, cravingBonus, cravingOffers, isCraved } from './cravings.ts';
 import { orderHouseBonus } from './houseBonus.ts';
+import { breakHappyRow, giftsOf, noteHappyGuest, type TavernGiftSource } from './tavernGifts.ts';
 import { endNight, lastRound, nightActive, nightInterval, noteNightServed, noteNightUnhappy, stepNight } from './tavernNight.ts';
 import { seatGems } from './seatComfort.ts';
 import { addRenown, orderRenownBonus, renownFor } from './renown.ts';
@@ -191,6 +193,8 @@ export type TavernEvent =
   | { t: 'unhappy'; guestId: number }
   /** K1 slice 3: the tavern night started (the bell), reached its last round, or ended (the card is ready: TavernView.night). */
   | { t: 'night'; phase: 'start' | 'last_round' | 'end' }
+  /** V8: a thanks pouch or an evening chest now waits in the tavern (TavernView.gifts). */
+  | { t: 'gift'; source: TavernGiftSource; tier: SurpriseTier }
   /** D-TR15: a packed house mark was earned (xp only), or a full-house party starts (confetti). */
   | PackedEvent
   /** C6 / GT9 / FH3: a named visitor left (signed the Visitors' Book, gave a notebook page, wrote a review; visitorsLive.ts). */
@@ -308,7 +312,9 @@ function leaveMess(state: GameState, g: Guest, seat: TavernSeat | undefined, rng
   const o = g.order;
   const extra = (o.extra?.menu ?? 0) + (o.extra?.seat ?? 0) + (o.extra?.regular ?? 0);
   const mess: Mess = { id: t.nextMessId, seatUid, seatIndex, x: at.x, y: at.y, coins: o.coins, gems: guestTip(g, o.item, rng, bonusesOf(state.player)), dish: o.item, ...(o.tip ? { tip: o.tip } : {}), ...(extra > 0 ? { extra } : {}), ...(o.perfect ? { perfect: true } : {}) };
-  return { state: withTavern(state, { mess: [...t.mess, mess], nextMessId: t.nextMessId + 1, history: recordOrder(t.history, g.order.item, g.order.price), cheer: pushCheer(t.cheer, paidMark(mess)) }), mess }; // D-TR2: a paying guest marks the house cheer
+  const paid = withTavern(state, { mess: [...t.mess, mess], nextMessId: t.nextMessId + 1, history: recordOrder(t.history, g.order.item, g.order.price), cheer: pushCheer(t.cheer, paidMark(mess)) }); // D-TR2: a paying guest marks the house cheer
+  // V8: a happy guest; a full row leaves a thanks pouch at this seat.
+  return { state: withTavern(paid, noteHappyGuest(paid.tavern, state.player.seen, { uid: seatUid, index: seatIndex }, rng)), mess };
 }
 
 /** RG2: one more request served in Player.seen when this guest is a regular who ordered their request. */
@@ -870,7 +876,7 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
       }
       if (c.patienceMs <= 0) {
         s = giveBack(s, c, at);
-        s = withTavern(s, noteCheer(noteNightUnhappy(s.tavern, 'wait'), 0)); // 2.7; D-TR2: an unhappy leave marks the cheer 0
+        s = withTavern(s, breakHappyRow(noteCheer(noteNightUnhappy(s.tavern, 'wait'), 0))); // 2.7; D-TR2: an unhappy leave marks the cheer 0
         events.push({ t: 'unhappy', guestId: c.id });
         sayOut(c, 'unhappy', 'always');
         c = { ...leave(c), reaction: 'frown' };
@@ -956,7 +962,7 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
       } else if (lineGivesUp(lineMs) || !spot) {
         // Gave up (or the line got shorter: a bench was taken away): out, unhappy, no money either way.
         sayOut(c, 'leave_unhappy', 'leave');
-        s = withTavern(s, noteCheer(noteNightUnhappy(s.tavern, 'seat'), 0));
+        s = withTavern(s, breakHappyRow(noteCheer(noteNightUnhappy(s.tavern, 'seat'), 0)));
         c = { ...leave(c), reaction: 'frown' };
         lineGone++;
         lineCount--;
@@ -974,7 +980,7 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
       if (c.waitMs <= 0) {
         sayOut(c, 'leave_unhappy', 'leave'); // 3g: no seat, or nothing they wanted at that price
         // 2.7: why they left (no seat; a refused price shows a reaction; else nothing was in stock).
-        s = withTavern(s, noteCheer(noteNightUnhappy(s.tavern, c.phase === 'no_seat' ? 'seat' : c.reaction ? 'price' : 'stock'), 0));
+        s = withTavern(s, breakHappyRow(noteCheer(noteNightUnhappy(s.tavern, c.phase === 'no_seat' ? 'seat' : c.reaction ? 'price' : 'stock'), 0)));
         c = leave(c);
         changed = true;
       } else if (c.phase === 'no_menu' && c.reaction === null && c.kind2 !== 'bar') {
@@ -1019,6 +1025,7 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
     if (wish.done) events.push({ t: 'wish_group', ...wish.done });
   }
   if (changed) events.unshift({ t: 'guests', guests: out });
+  for (const n of giftsOf(s.tavern).slice(giftsOf(state.tavern).length)) events.push({ t: 'gift', source: n.source, tier: n.tier });
   // D-TR15: packed house marks and the full-house party (packedHouse.ts; xp only, no money).
   if (PACKED_HOUSE_ENABLED) {
     const n = s.tavern.night;

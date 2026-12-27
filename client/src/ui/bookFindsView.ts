@@ -22,6 +22,8 @@ import { rarityNameEl } from './rarityName.ts';
 import { contentRows, pct, TIER_WORD } from './surpriseCardText.ts';
 import './bookFinds.css';
 
+const TIERS = Object.keys(TIER_WORD);
+
 export interface FindsHooks {
   icon(url: string, seen: boolean): HTMLElement;
   nameOf(id: string): string;
@@ -52,12 +54,15 @@ export function findsSets(page: readonly FindsSet[], h: FindsHooks): HTMLElement
     c.setAttribute('aria-label', `${title}, ${t.opened > 0 ? `opened ${t.opened}` : 'not found yet'}`);
     h.tappable(c, `finds:${s.id}:${t.tier}`, () => {
       const inside = el('div', 'finds-inside');
+      const steps = s.source.trigger.servedFor as number[] | undefined;
       for (const r of findsInside(s, t, pieces, h.nameOf)) inside.append(el('span', '', r.name), el('span', '', r.chance));
       return [
         h.sheetHead(url, title, t.opened > 0),
         h.factList([{ label: 'Opened', value: t.opened > 0 ? String(t.opened) : 'Not yet' }, ...(t.at > 0 ? [{ label: 'First', value: dateLabel(t.at) }] : []), { label: 'Where', value: s.where }]),
-        el('div', 'finds-sub', `How often it is ${TIER_WORD[t.tier]}`),
-        h.factList(findsTierChances(s.source, t.tier).filter((l) => l.p > 0).map((l) => ({ label: l.label, value: pct(l.p) }))),
+        // The evening chest has no luck in its tier: the guests who paid that night decide.
+        ...(steps
+          ? [el('div', 'finds-sub', `When it is ${TIER_WORD[t.tier]}`), h.factList([{ label: 'Guests who paid', value: `${steps[TIERS.indexOf(t.tier)]} or more` }])]
+          : [el('div', 'finds-sub', `How often it is ${TIER_WORD[t.tier]}`), h.factList(findsTierChances(s.source, t.tier).filter((l) => l.p > 0).map((l) => ({ label: l.label, value: pct(l.p) })))]),
         el('div', 'finds-sub', 'Chance to be inside'),
         inside,
       ];
@@ -80,7 +85,7 @@ export function findsSets(page: readonly FindsSet[], h: FindsHooks): HTMLElement
   return page.map((set) => {
     const box = el('section', 'finds-set');
     const title = el('div', 'finds-title');
-    title.append(el('span', '', set.name), el('span', '', `${set.pieces.filter((p) => p.found).length} / ${set.pieces.length}`));
+    title.append(el('span', '', set.name), el('span', '', set.pieces.length > 0 ? `${set.pieces.filter((p) => p.found).length} / ${set.pieces.length}` : ''));
     box.append(title);
     for (const s of set.sources) {
       const src = el('div', 'finds-source');

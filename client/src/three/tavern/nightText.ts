@@ -61,6 +61,9 @@ export function nightCardRows(card: NightCard): [string, string][] {
   return rows;
 }
 
+/** V8: the evening chest on the card. */
+export const crateLine = (tier: NonNullable<NightCard['crate']>): string => `A ${tier} chest for a good evening. It waits in your tavern.`;
+
 /** 2.7 WHY LINES for the card (shared nightWhyLines); the regulars line and the best seller are left out because the rows above already show them. */
 export function nightWhyRows(card: NightCard): NightWhyLine[] {
   return nightWhyLines(card).filter((l) => l.kind !== 'regulars' && l.kind !== 'best');

@@ -51,7 +51,7 @@ import { lakesideApi } from './lakesideApi.ts';
 import { packsApi } from './packsApi.ts';
 import { goldApi } from './goldApi.ts';
 import type { GoldExchangeView, UndoCell } from '@pixel-hotel/shared';
-import type { SignatureView } from '@pixel-hotel/shared';
+import type { GrantedSurprise, SignatureView } from '@pixel-hotel/shared';
 import { progressApi } from './progressApi.ts';
 import { surveyApi } from './surveyApi.ts';
 import type { DogPlace, DogProblem, DogView } from '@pixel-hotel/shared';
@@ -486,6 +486,8 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async buyRecipe(id: string): Promise<boolean> { return recipesApi.buyRecipe(this, id); }
   async seeRecipeNews(): Promise<void> { recipesApi.seeRecipeNews(this); }
   async getTavernCalendar(): ReturnType<GameAPI['getTavernCalendar']> { return tavernApi.getTavernCalendar(this); }
+  async openTavernGift(id: number): Promise<GrantedSurprise | null> { return tavernApi.openTavernGift(this, id); }
+
   async wipeCrumbs(key: string): Promise<boolean> { return tavernApi.wipeCrumbs(this, key); }
   async renameSignature(): Promise<SignatureView | null> { return tavernApi.renameSignature(this); }
   async getSquare(): Promise<SquareView> { return squareView(this.state, this.now(), this.seasonForce); }
