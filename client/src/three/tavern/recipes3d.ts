@@ -78,7 +78,7 @@ export function setupRecipes3d(h: Recipes3dHooks): { tick(now: number): void } {
     panels.show('recipes');
     book.el.querySelector('.panel-body')!.scrollTop = 0; // setting it while the panel is hidden does nothing
   };
-  for (const [panel, tab] of [['.cooking-panel', 'food'], ['.brewing-panel', 'drinks'], ['.book-panel', 'food']] as const) {
+  for (const [panel, tab] of [['.cooking-panel', 'food'], ['.brew-row', 'drinks'], ['.book-panel', 'food']] as const) {
     const b = textButton('Recipe book', () => void open({ tab }), 'recipe-book-btn');
     b.style.minHeight = '44px';
     ui.querySelector(`${panel} .panel-strip`)?.append(b);
