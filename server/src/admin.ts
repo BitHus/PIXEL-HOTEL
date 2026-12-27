@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { GIFT_FORMER_GIVER } from '@pixel-hotel/shared';
 import { passwordProblem } from './accounts.ts';
 import type { Db } from './db.ts';
+import { forgetInReports } from './moderation.ts';
 
 export type SetPasswordResult = { ok: true } | { ok: false; error: 'no_such_user' | 'username_type' | NonNullable<ReturnType<typeof passwordProblem>> };
 
@@ -53,13 +54,14 @@ export function setBan(db: Db, username: unknown, days: unknown, reason: unknown
 
 /**
  * Deletes an account and everything it owns (sessions, save, backups, shared rooms, blocks, its gift box; reports keep the row with a
- * NULL account). AU-5 gifts it SENT: handled rows go; a gift still in someone's box stays theirs but loses the giver's name
+ * NULL account, without its name and lines: forgetInReports). AU-5 gifts it SENT: handled rows go; a gift still in someone's box stays theirs but loses the giver's name
  * (GIFT_FORMER_GIVER) and its giver (SET NULL), so nothing of the deleted player is kept.
  */
 export function deleteAccount(db: Db, username: unknown): { ok: true } | { ok: false; error: 'no_such_user' | 'username_type' } {
   const id = accountId(db, username);
   if (typeof id !== 'number') return { ok: false, error: id };
   db.transaction(() => {
+    forgetInReports(db, id);
     db.prepare("DELETE FROM gifts WHERE giver_id = ? AND state IN ('done', 'refused')").run(id);
     db.prepare('UPDATE gifts SET giver_name = ? WHERE giver_id = ?').run(GIFT_FORMER_GIVER, id);
     db.prepare('DELETE FROM accounts WHERE id = ?').run(id);

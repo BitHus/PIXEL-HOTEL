@@ -95,6 +95,7 @@ describe('moderation storage', () => {
     const db = openDb(':memory:');
     const t = await acc(db, 'Troll');
     const [r1, r2, r3] = [await acc(db, 'Rep1'), await acc(db, 'Rep2'), await acc(db, 'Rep3')];
+    db.prepare('UPDATE accounts SET created_at = ?').run(NOW - 2 * 86_400_000); // S5: brand new accounts do not count
     const rep = (by: number) => addChatReport(db, { reporterId: by, targetId: t, space: 'square', kind: 'rude', note: 'x', context: [] }, NOW);
     rep(r1);
     rep(r1);
@@ -105,7 +106,7 @@ describe('moderation storage', () => {
     expect(chatMutedUntil(db, t, NOW + LIVE_AUTOMUTE_MS)).toBeNull();
     // A longer admin mute is never shortened by an auto mute.
     adminChatMute(db, 'Troll', 600, NOW);
-    rep(r3);
+    expect(rep(r3).autoMutedUntil).toBeNull();
     expect(chatMutedUntil(db, t, NOW)).toBe(NOW + 600 * 60_000);
     expect(adminChatMute(db, 'Troll', 0, NOW)).toEqual({ ok: true, until: null });
     expect(adminChatMute(db, 'Troll', -1, NOW)).toEqual({ ok: false, error: 'bad_minutes' });

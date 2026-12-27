@@ -7,7 +7,7 @@ import { randomInt } from 'node:crypto';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import type { Db } from './db.ts';
 import { buildRoomView, VISITABLE_KINDS, type RoomView } from './roomView.ts';
-import { getSave } from './saves.ts';
+import { getSave, hugeRoom, parseFile } from './saves.ts';
 
 /** No 0/O, 1/I/L: 31 characters, 31^6 = about 887 million codes. */
 export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -62,7 +62,7 @@ interface DbShare {
 
 export function loadState(db: Db, accountId: number): { state: GameState; savedAt: number } | null {
   const s = getSave(db, accountId);
-  if (!s) return null;
+  if (!s || hugeRoom(parseFile(s.text))) return null;
   const r = readSave(s.text);
   return r.ok && r.state.playerCreated ? { state: r.state, savedAt: s.meta.savedAt } : null;
 }

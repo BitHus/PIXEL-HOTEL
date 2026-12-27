@@ -7,7 +7,7 @@
 
 import { checkedLook, readSave, type AvatarLook } from '@pixel-hotel/shared';
 import type { Db } from '../db.ts';
-import { getSave, getSaveMeta } from '../saves.ts';
+import { getSave, getSaveMeta, hugeRoom, parseFile } from '../saves.ts';
 
 /** At most this many wardrobes stay in the cache (a full cache is emptied). */
 const CACHE_MAX = 500;
@@ -28,7 +28,7 @@ export function createLookCheck(db: Db): LookCheck {
     const hit = cache.get(accountId);
     if (hit && hit.revision === meta.revision) return hit.wardrobe;
     const s = getSave(db, accountId);
-    const r = s ? readSave(s.text) : null;
+    const r = s && !hugeRoom(parseFile(s.text)) ? readSave(s.text) : null;
     const wardrobe = r?.ok && r.state.playerCreated ? { ...r.state.player.wardrobe } : null;
     if (cache.size >= CACHE_MAX) cache.clear();
     cache.set(accountId, { revision: s?.meta.revision ?? meta.revision, wardrobe });

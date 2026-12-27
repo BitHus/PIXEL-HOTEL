@@ -41,7 +41,7 @@ import { clientIp } from '../clientIp.ts';
 import type { ServerConfig } from '../config.ts';
 import type { Db } from '../db.ts';
 import { isOn } from '../flags.ts';
-import { clearOnline, liveSessionCheck, loadMutes, markOffline, markOnline, markSpace, pruneChat, tokenHashOf } from '../moderation.ts';
+import { clearOnline, liveSessionCheck, loadMutes, markOffline, markOnline, markSpace, pruneChat, pruneReports, tokenHashOf } from '../moderation.ts';
 import { RateLimiter } from '../rateLimit.ts';
 import { getPublicName } from '../rooms.ts';
 import { isTester } from '../testers.ts';
@@ -436,6 +436,7 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
     if (t - lastPrune >= LIVE_PRUNE_MS) {
       lastPrune = t;
       pruneChat(db, t);
+      pruneReports(db, t);
       upgradesPerIp.sweep(t);
       chat.sweep(t); // AU-11: the chat report limiter
     }

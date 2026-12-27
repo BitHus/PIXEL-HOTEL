@@ -53,7 +53,7 @@ export function chatRefusedText(reason: ChatFilterReason | null): string {
     case 'link':
       return 'Links are not allowed in chat.';
     case 'contact':
-      return 'No e-mail, phone numbers or @names in chat.';
+      return 'Keep personal details to yourself: no names on other apps, numbers, ages or addresses.';
     default:
       return 'That cannot be sent.';
   }

@@ -8,7 +8,7 @@
 // - Smoothing: a waypoint is removed when the straight line between its neighbours does not
 //   touch a blocked cell. The result is a list of world points.
 
-import { NAV_CELL, NAV_STEP_MAX } from './config.ts';
+import { NAV_CELL, NAV_CELLS_MAX, NAV_STEP_MAX } from './config.ts';
 import { MinHeap } from './minHeap.ts';
 import { stepOk } from './stairs.ts';
 import { rectInsideFloor, rectsOverlap, type Room } from './room.ts';
@@ -62,6 +62,7 @@ export function inflateRect(rect: Rect, r: number): Rect {
 export function buildNavGrid(room: Room, blockers: readonly Rect[], radius = 0, cell = NAV_CELL): NavGrid {
   const cols = Math.ceil(room.w / cell);
   const rows = Math.ceil(room.h / cell);
+  if (cols * rows > NAV_CELLS_MAX) throw new RangeError('room too large for a walk grid');
   const grown = blockers.map((b) => inflateRect(b, radius));
   const blocked: boolean[] = [];
   for (let r = 0; r < rows; r++) {

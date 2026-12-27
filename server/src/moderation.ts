@@ -3,7 +3,7 @@
 // typed is UNTRUSTED: the admin views print it through plainForAdmin (control, bidi and zero-width characters gone, length capped).
 
 import {
-  LIVE_AUTOMUTE_MS, LIVE_AUTOMUTE_REPORTS, LIVE_AUTOMUTE_WINDOW_MS, LIVE_CHAT_LOG_MS, LIVE_MUTES_MAX, newPublicNameProblem, plainForAdmin,
+  LIVE_AUTOMUTE_MS, LIVE_AUTOMUTE_REPORTS, LIVE_AUTOMUTE_WINDOW_MS, LIVE_CHAT_LOG_MS, LIVE_MUTES_MAX, LIVE_REPORT_DONE_KEEP_MS, LIVE_REPORTER_AGE_MS, newPublicNameProblem, plainForAdmin,
   publicNameSkeleton, type ChatReportKind,
 } from '@pixel-hotel/shared';
 import { sha256 } from './accounts.ts';
@@ -90,29 +90,115 @@ export interface ContextLine {
   target?: boolean;
 }
 
+/** S6: the text of a logged line when that account really said it in that place, else null. */
+export function chatLine(db: Db, lineId: number, space: string, accountId: number): string | null {
+  const row = db.prepare('SELECT text FROM chat_log WHERE id = ? AND space = ? AND account_id = ?').get(lineId, space, accountId) as { text: string } | undefined;
+  return row?.text ?? null;
+}
+
+/** S6: that line and the ones said just before it in the same place (at most `max`, oldest first). */
+export function chatContext(db: Db, lineId: number, space: string, targetId: number, max: number): ContextLine[] {
+  const rows = db.prepare('SELECT id AS lineId, name, text, at, account_id AS who FROM chat_log WHERE space = ? AND id <= ? ORDER BY id DESC LIMIT ?').all(space, lineId, max) as (ContextLine & { who: number | null })[];
+  return rows.reverse().map(({ who, ...l }) => ({ ...l, ...(who === targetId ? { target: true } : {}) }));
+}
+
 /**
- * Stores a chat / avatar report with the context lines. AUTO-MUTE: LIVE_AUTOMUTE_REPORTS chat reports from different accounts about
- * the same target within LIVE_AUTOMUTE_WINDOW_MS mute it for LIVE_AUTOMUTE_MS (a longer mute is never shortened). Returns the new mute end, if any.
+ * Stores a chat / avatar report with the context lines. S6: while this reporter's last report about the target is open and in the window,
+ * a new one is ADDED to it (the lines joined, 'unsafe' wins, the newest context with a line). AUTO-MUTE: every LIVE_AUTOMUTE_REPORTS
+ * NEW reporters within LIVE_AUTOMUTE_WINDOW_MS mute the target for LIVE_AUTOMUTE_MS (a longer mute is never shortened). S5: a reporter
+ * counts once per target, only with a line the target said, and only from an account older than LIVE_REPORTER_AGE_MS.
+ * Returns the new mute end, if any.
  */
 export function addChatReport(
   db: Db,
   r: { reporterId: number; targetId: number; space: string; kind: ChatReportKind; note: string; context: ContextLine[] },
   now: number,
 ): { reportId: number; autoMutedUntil: number | null } {
-  return db.transaction(() => {
-    const reportId = Number(
+  const counted = (): number =>
+    (
       db
-        .prepare("INSERT INTO reports (reporter_id, target_id, room_id, kind, note, created_at, status, space, context) VALUES (?, ?, 0, ?, ?, ?, 'open', ?, ?)")
-        .run(r.reporterId, r.targetId, `chat:${r.kind}`, r.note.slice(0, 300), now, r.space, JSON.stringify(r.context)).lastInsertRowid,
-    );
-    const n = (
-      db.prepare("SELECT COUNT(DISTINCT reporter_id) AS n FROM reports WHERE target_id = ? AND kind LIKE 'chat:%' AND created_at > ?").get(r.targetId, now - LIVE_AUTOMUTE_WINDOW_MS) as { n: number }
+        .prepare(
+          `SELECT COUNT(DISTINCT r.reporter_id) AS n FROM reports r JOIN accounts a ON a.id = r.reporter_id
+            WHERE r.target_id = ? AND r.kind LIKE 'chat:%' AND r.note != '' AND r.created_at > ? AND a.created_at <= r.created_at - ?`,
+        )
+        .get(r.targetId, now - LIVE_AUTOMUTE_WINDOW_MS, LIVE_REPORTER_AGE_MS) as { n: number }
     ).n;
-    if (n < LIVE_AUTOMUTE_REPORTS) return { reportId, autoMutedUntil: null };
+  return db.transaction(() => {
+    const before = counted();
+    const note = r.note.slice(0, 300);
+    const kind = `chat:${r.kind}`;
+    const open = db
+      .prepare("SELECT id, kind, note FROM reports WHERE reporter_id = ? AND target_id = ? AND status = 'open' AND kind LIKE 'chat:%' AND created_at > ? ORDER BY id DESC LIMIT 1")
+      .get(r.reporterId, r.targetId, now - LIVE_AUTOMUTE_WINDOW_MS) as { id: number; kind: string; note: string } | undefined;
+    let reportId: number;
+    if (open) {
+      reportId = open.id;
+      const known = open.note.split(' | ').includes(note);
+      if (note !== '' && !known) {
+        db.prepare('UPDATE reports SET note = ?, space = ?, context = ? WHERE id = ?').run((open.note ? `${open.note} | ${note}` : note).slice(0, 300), r.space, JSON.stringify(r.context), open.id);
+      }
+      if (kind === 'chat:unsafe' && open.kind !== kind) db.prepare('UPDATE reports SET kind = ? WHERE id = ?').run(kind, open.id);
+    } else {
+      reportId = Number(
+        db
+          .prepare("INSERT INTO reports (reporter_id, target_id, room_id, kind, note, created_at, status, space, context) VALUES (?, ?, 0, ?, ?, ?, 'open', ?, ?)")
+          .run(r.reporterId, r.targetId, kind, note, now, r.space, JSON.stringify(r.context)).lastInsertRowid,
+      );
+    }
+    const n = counted();
+    if (n <= before || n % LIVE_AUTOMUTE_REPORTS !== 0) return { reportId, autoMutedUntil: null };
     const until = now + LIVE_AUTOMUTE_MS;
     db.prepare('UPDATE accounts SET chat_muted_until = ? WHERE id = ? AND (chat_muted_until IS NULL OR chat_muted_until < ?)').run(until, r.targetId, until);
     return { reportId, autoMutedUntil: until };
   })();
+}
+
+// ---------- S9: deleted players and old reports ----------
+
+/** The name a deleted player's lines keep in a report. */
+export const FORMER_PLAYER = 'Former player';
+
+function contextOf(json: string | null): ContextLine[] {
+  try {
+    const v: unknown = json ? JSON.parse(json) : [];
+    return Array.isArray(v) ? (v as ContextLine[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Before an account is deleted (admin.ts deleteAccount, in its transaction): its name and everything it said leave the reports, as
+ * the reported player, a bystander or the reporter. The row, its kind and the lines of others stay. A line said under an older name is
+ * known by its id while the chat log has it (7 days), or by the target mark.
+ */
+export function forgetInReports(db: Db, accountId: number): void {
+  const name = (db.prepare('SELECT public_name AS n FROM accounts WHERE id = ?').get(accountId) as { n: string | null } | undefined)?.n ?? null;
+  const said = new Set((db.prepare('SELECT id FROM chat_log WHERE account_id = ?').all(accountId) as { id: number }[]).map((r) => r.id));
+  const nameRe = name ? new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu') : null;
+  const clean = (s: string): string => (nameRe ? s.replace(nameRe, FORMER_PLAYER) : s);
+  const rows = db.prepare('SELECT id, target_id AS target, kind, note, space, context FROM reports').all() as
+    { id: number; target: number | null; kind: string; note: string; space: string | null; context: string | null }[];
+  const put = db.prepare('UPDATE reports SET note = ?, space = ?, context = ? WHERE id = ?');
+  for (const r of rows) {
+    // The note of a chat report is the target's own line; of a room report it is the reporter's words about somebody else (they stay).
+    const own = r.kind.startsWith('chat:') && r.target === accountId;
+    const note = own ? '' : clean(r.note);
+    const space = r.space === null ? null : clean(r.space);
+    const context = r.context === null ? null : JSON.stringify(
+      contextOf(r.context).map((l) =>
+        said.has(l.lineId) || (l.target === true && r.target === accountId) || (name !== null && l.name === name)
+          ? { ...l, name: FORMER_PLAYER, text: '' }
+          : { ...l, name: String(l.name), text: clean(String(l.text)) },
+      ),
+    );
+    if (note !== r.note || space !== r.space || context !== r.context) put.run(note, space, context, r.id);
+  }
+}
+
+/** The texts of handled reports older than LIVE_REPORT_DONE_KEEP_MS go (the row stays, for the count). Returns how many. */
+export function pruneReports(db: Db, now: number): number {
+  return db.prepare("UPDATE reports SET note = '', context = NULL WHERE status = 'done' AND created_at < ? AND (note != '' OR context IS NOT NULL)").run(now - LIVE_REPORT_DONE_KEEP_MS).changes;
 }
 
 // ---------- admin ----------
@@ -194,13 +280,7 @@ export function listReports(db: Db, opts: { all?: boolean; limit?: number } = {}
     )
     .all(limit) as { id: number; at: number; kind: string; status: string; space: string | null; note: string; context: string | null; roomId: number; reporter: string | null; target: string | null; targetPublic: string | null }[];
   return rows.map((r) => {
-    let context: ContextLine[] = [];
-    try {
-      const v: unknown = r.context ? JSON.parse(r.context) : [];
-      if (Array.isArray(v)) context = v as ContextLine[];
-    } catch {
-      context = [];
-    }
+    const context = contextOf(r.context);
     return { id: r.id, at: r.at, kind: r.kind, status: r.status, space: r.space ?? (r.roomId ? `room #${r.roomId}` : null), reporter: r.reporter, target: r.target, targetPublic: r.targetPublic, note: r.note, context };
   });
 }
