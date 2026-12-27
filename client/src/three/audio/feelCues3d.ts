@@ -38,7 +38,7 @@ export function rankBangCue(rank: Rank): CuePart[] {
 /** C1 FIGHT 2: the crypt's four own fight sounds (was the block 'punch' / 'break'). `step` 1..3 = the combo step: the pitch climbs.
  *  swing = the blade through the air, hit = steel on the body, finisher = a heavy blow with a low thud and a ring, kill = a crack and a falling tone. */
 /** C5 / C4: wake = a pack wakes (a low stir and a sharp tick), clear = the room is clear (three rising notes), open = a roll opened the enemy (one bright ping). */
-export type FightCue = 'swing' | 'hit' | 'finisher' | 'kill' | 'wake' | 'clear' | 'open' | 'block' | 'bell' | 'burrow';
+export type FightCue = 'swing' | 'hit' | 'finisher' | 'kill' | 'wake' | 'clear' | 'open' | 'block' | 'bell' | 'burrow' | 'toll' | 'ring';
 export function fightStepPitch(step: number): number {
   return 2 ** ((Math.max(1, Math.min(3, Math.round(step))) - 1) / 6); // two semitones a step
 }
@@ -79,6 +79,23 @@ export function fightCue(kind: FightCue, step = 1): CuePart[] {
       { t: 'tone' as const, wave: 'sine' as const, f0: 880, f1: 874, s: 0.9, g: 0.055, delay: at },
       { t: 'tone' as const, wave: 'triangle' as const, f0: 2110, f1: 2090, s: 0.35, g: 0.022, delay: at },
     ]);
+  }
+  // The Bell Keeper's blow (S27v-2). Beat one: ONE low strike, the crook on the floor with a big dark bell under it.
+  if (kind === 'toll') {
+    return [
+      { t: 'tone', wave: 'sine', f0: 120, f1: 62, s: 0.16, g: 0.08 },
+      { t: 'hiss', s: 0.05, g: 0.04, filter: 'lowpass', freq: 800 },
+      { t: 'tone', wave: 'sine', f0: 196, f1: 194, s: 0.7, g: 0.07 },
+      { t: 'tone', wave: 'triangle', f0: 470, f1: 466, s: 0.35, g: 0.025 },
+    ];
+  }
+  // Beat two: higher and open, a clang that runs outward like the ring on the floor.
+  if (kind === 'ring') {
+    return [
+      { t: 'tone', wave: 'triangle', f0: 587, f1: 580, s: 0.55, g: 0.055 },
+      { t: 'tone', wave: 'sine', f0: 1420, f1: 1390, s: 0.3, g: 0.022 },
+      { t: 'hiss', s: 0.4, g: 0.035, filter: 'bandpass', freq: 1100 },
+    ];
   }
   // Something digs through the ground: a low grind.
   if (kind === 'burrow') {

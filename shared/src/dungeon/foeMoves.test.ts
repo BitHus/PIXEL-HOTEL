@@ -186,6 +186,28 @@ describe('blows in a row', () => {
     }
   });
 
+  it('every hop leaves time to see it first: 0.2 s standing still, then walking out at 72 px/s is enough', () => {
+    for (const [foe, hops] of [[twin(), 2], [mimic(), 3]] as const) {
+      let r = c6([foe]);
+      let since = 0;
+      let was: unknown;
+      let landings = 0;
+      const rng = seededRng(3);
+      for (let t = 0; t < 9000 && landings < hops; t += 100) {
+        const m = r.enemies[0]!.move;
+        const key = m ? `${landings}` : null;
+        if (key !== was) since = 0;
+        was = key;
+        if (m && since >= 200) r = { ...r, player: { ...r.player, y: r.player.y + (landings % 2 ? -7.2 : 7.2) } };
+        since += 100;
+        r = step(r, [], 100, rng);
+        landings += r.events.filter(landed).length;
+        expect(r.events.some((x) => x.t === 'enemy_hit')).toBe(false);
+      }
+      expect(landings).toBe(hops);
+    }
+  });
+
   it('a hop that hits ends the row: never two hits from one row', () => {
     for (const foe of [twin(), mimic()]) {
       const got = lands(foe, 1);

@@ -15,7 +15,7 @@
 import {
   ATTACK_REACH, DIVE_HIT_PX, DIVE_PAST_PX, DIVE_RANGE_PX, DIVE_SPEED_PX_S, DUNGEON_TICK_MS, ENEMIES, FOE_BITE_FROM_LEVEL, FOE_BITE_MAX, FOE_BITE_PER_LEVEL, FOE_BITE_PLUS, HOP_REST_MS, LEAP_AIR_MS, LEAP_RADIUS_BIT_PX, LEAP_RADIUS_MIMIC_PX, LEAP_RADIUS_PX,
   LEAP_RADIUS_TWIN_PX, LEAP_RANGE_PX, MIMIC_HOPS_MS, MIMIC_RANGE_PX, MISS_OPEN_NEAR_PX, MISS_OPEN_STAGGER_MS, PACK_WINDUP_WAIT_MS, QUAKE_HIT_PX, QUAKE_LEN_PX, QUAKE_LOCK_MS, QUAKE_RANGE_PX,
-  SWEEP_ARC_DEG, SWEEP_LOCK_MS, SWEEP_REACH_PX, TOLL_RADIUS_PX, TOLL_RING_MS, TOLL_RING_PX, TWIN_HOPS_MS, type EnemyKind,
+  SWEEP_ARC_DEG, SWEEP_LOCK_MS, SWEEP_REACH_PX, TOLL_RADIUS_PX, TOLL_RING_MS, TOLL_RING_PX, TWIN_FIRST_PLUS_MS, TWIN_HOPS_MS, type EnemyKind,
 } from '../config.ts';
 import { lineOfSight, type NavGrid } from '../nav.ts';
 import { rngInt } from '../rng.ts';
@@ -203,8 +203,8 @@ export function foeMoveTick(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng, h:
     if (!windupSlotFree(r) || (kind === 'leap' && !leapSpotFree(r, p))) e.cooldownMs = PACK_WINDUP_WAIT_MS;
     else {
       // A later blow has a wind-up of its own; what Parry or the floor adds to the first counts for it too.
-      const ms = e.hops ? rowOf(e)[e.hops - 1]! + Math.max(0, h.windupMs - ENEMIES[e.kind].windupMs) : h.windupMs;
-      e.move = { ...start(r, e, next, grid), ...(e.hops ? { ms } : {}) };
+      const ms = e.hops ? rowOf(e)[e.hops - 1]! + Math.max(0, h.windupMs - ENEMIES[e.kind].windupMs) : h.windupMs + (e.kind === 'twin_ooze' ? TWIN_FIRST_PLUS_MS : 0);
+      e.move = { ...start(r, e, next, grid), ...(ms !== h.windupMs ? { ms } : {}) };
       e.windupMs = ms;
       e.path = [];
       r.events.push({ t: 'windup', enemyId: e.id, ms: e.windupMs });

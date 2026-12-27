@@ -67,6 +67,7 @@ import { GateCard3d } from './gateCard3d.ts';
 import { DUO_TEXT, elderFelledText, elderFloorText, floorCardText, gatePickText, moodHudWord, runesDoneText, runesIntro, wardKeptText } from './cryptDepthText.ts';
 import { boonToast } from './shrineCards.ts';
 import { FoeTells3d } from './foeTells3d.ts';
+import { CrackFx3d } from './crackFx3d.ts';
 import { WardFx3d } from './wardFx3d.ts';
 import { knockOffset, playSlash, playSwing, rollSquash, ROLL_ANIM_S } from './runFeel3d.ts';
 import { CAM_FOE_BLOCKS, CAM_ZOOM, CAM_ZOOM_PHONE, camK, FIGHT_CAM_OFF, fightOn, foeAsleep, foesNear, type Focus, easeFocus, framePair, pairNear, stepFightCam } from './fightCam.ts';
@@ -190,6 +191,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   const slash = createSlashFx3d(scene, PLAYER_ATTACK_REACH / U, FINISHER_REACH / U);
   // C6: the danger shapes of the enemies' own blows, the skeleton's sweep, the ward you carry.
   const tells = new FoeTells3d(scene);
+  const cracks = new CrackFx3d(scene);
   const foeSlash = createSlashFx3d(scene, SWEEP_REACH_PX / U, SWEEP_REACH_PX / U, FOE_BANDS);
   let foeSlashAt = { x: 0, z: 0 };
   const wardFx = new WardFx3d(scene);
@@ -369,6 +371,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     fx.clear();
     slash.clear();
     tells.clear();
+    cracks.clear();
     foeSlash.clear();
     wardFx.clear();
     life.setFloor(r);
@@ -654,12 +657,13 @@ export function setupCrypt3d(h: Crypt3dHooks) {
             foeSlash.play(3, at.x, at.z, e.dx, e.dy, clockS);
             audio3d.fight('swing', 1);
           } else if (e.move === 'quake') {
-            // The crack runs away from the maul: dust along the line, up to where it stops.
+            // The crack runs away from the maul: the floor splits up to where the line stops, with dust along it.
+            if (shape) cracks.play(shape.x, shape.z, e.dx, e.dy, shape.len, clockS);
             for (const k of [0.25, 0.6, 0.95]) fx.puff({ x: at.x + e.dx * (shape?.len ?? 1) * k, z: at.z + e.dy * (shape?.len ?? 1) * k }, '#8b9bb4', prefersReducedMotion());
             h.sfx?.('punch', 0.1);
             shake = Math.max(shake, 0.12);
           } else if (e.move === 'toll' || e.move === 'ring') {
-            audio3d.fight('bell');
+            audio3d.fight(e.move); // the hand bell (fight 'bell') only calls a room
             shake = Math.max(shake, 0.05);
           }
           break;
@@ -1035,6 +1039,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     fx.clear();
     slash.clear();
     tells.clear();
+    cracks.clear();
     foeSlash.clear();
     wardFx.clear();
     life.clear();
@@ -1336,6 +1341,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       slash.update(t, ax, az);
       tells.update(dt, t, r, (id) => mobs.shown(id), (id) => mobTrails.at(id, rt), prefersReducedMotion());
       foeSlash.update(t, foeSlashAt.x, foeSlashAt.z);
+      cracks.update(t, prefersReducedMotion());
       wardFx.update(dt, t, r.player.ward === true, { x: ax, z: az }, prefersReducedMotion());
       shrine.update(t, r, fog.seen, calm);
       runes.update(t, r, fog.seen, prefersReducedMotion());
