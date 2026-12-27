@@ -6,7 +6,9 @@ import { AnimalHerd } from '../animals/animalHerd.ts';
 import { animalGeometry, type AnimalKind } from '../animals/animals3d.ts';
 import { box, cyl } from '../kit.ts';
 import { softMat } from '../models/softBake.ts';
+import { shade } from '../square/stallKit3d.ts';
 import { bake, bakedGlow, bakedPlain, freeTemplate } from '../square/squareBake.ts';
+import { boat, RED } from './beachKit3d.ts';
 
 export function baked(parent: THREE.Object3D, build: (g: THREE.Group) => void): THREE.Group {
   const template = new THREE.Group();
@@ -28,7 +30,7 @@ const GULL_HOMES = [[12.6, 29.4], [25, 19], [36, 16.8], [50, 17.6], [66.5, 18.6]
 const SCARE = 2.1;
 const CRABS = [[28.5, 21.6], [56, 21.4], [64.2, 23.2]] as const;
 /** Where smoke rises: the smoke hut's chimney and the fire bowl. */
-const SMOKE = [[36.3, 3.2, 7.1], [39.5, 0.5, 18.5]] as const;
+const SMOKE = [[36.22, 3.4, 6.88], [39.5, 0.5, 18.5]] as const;
 
 /** An animal of animals/animals3d.ts as a still part (baked with the things round it), its front to +x like the beach's other models. */
 export function stillAnimal(g: THREE.Group, kind: AnimalKind, scale = 1): void {
@@ -46,16 +48,11 @@ export function createBeachLife(root: THREE.Group, snow: boolean) {
   root.add(group);
 
   // A small rowboat tied up beside the pier head.
-  const boat = baked(group, (g) => {
-    box(g, 1.7, 0.3, 0.7, 'oak', 0, 0, 0, 0);
-    box(g, 1.5, 0.06, 0.52, 'walnut', 0, 0.26, 0, 0);
-    box(g, 1.76, 0.07, 0.76, snow ? 'white' : 'rust', 0, 0.27, 0, 0);
-    box(g, 0.42, 0.24, 0.5, 'oak', 0.95, 0.02, 0, 0).rotation.y = 0.78;
-    box(g, 0.16, 0.05, 0.56, 'tan', -0.15, 0.3, 0, 0);
-    box(g, 1.4, 0.04, 0.07, 'walnut', 0.1, 0.34, 0.22, 0).rotation.y = 0.12;
+  const moored = baked(group, (g) => {
+    boat(g, { hull: shade('#e6e0d4'), strake: RED, snow, high: 0.78, floor: 0.5 });
   });
-  boat.position.set(17.3, -0.35, 39.6);
-  boat.rotation.y = 0.12;
+  moored.position.set(17.3, -0.58, 39.6);
+  moored.rotation.y = 0.12;
 
   // A little sail far out on the water, drifting across.
   const sail = baked(group, (g) => {
@@ -89,9 +86,9 @@ export function createBeachLife(root: THREE.Group, snow: boolean) {
     update(t: number, px: number, pz: number) {
       const dt = Math.min(0.1, Math.max(0, t - last));
       last = t;
-      boat.position.y = -0.35 + Math.sin(t * 1.3) * 0.04;
-      boat.rotation.z = Math.sin(t * 1.1 + 0.6) * 0.05;
-      boat.rotation.x = Math.sin(t * 0.8) * 0.03;
+      moored.position.y = -0.58 + Math.sin(t * 1.3) * 0.04;
+      moored.rotation.z = Math.sin(t * 1.1 + 0.6) * 0.05;
+      moored.rotation.x = Math.sin(t * 0.8) * 0.03;
       sail.position.x = ((t * 0.35 + 60) % 140) - 20;
       sail.position.y = -0.35 + Math.sin(t * 0.9) * 0.05;
       sail.rotation.z = Math.sin(t * 0.7) * 0.04;

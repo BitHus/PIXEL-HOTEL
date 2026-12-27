@@ -6,6 +6,12 @@ import { beachSandHeight, SOUTH_BEACH, SOUTH_BEACH_TOWER_H, TOWER, type BeachSol
 import { ball, box as roundBox, cyl, mat } from '../kit.ts';
 import { painted } from '../nature/paint3d.ts';
 import { shade } from '../nature/plants3d.ts';
+import { shade as shade3 } from '../square/stallKit3d.ts';
+import { poly } from '../square/townPieces3d.ts';
+import { boathouse, fishStall, keeperCottage, nellaStall, netRack, quayGoods, smokeHut } from './beachHouses3d.ts';
+import {
+  ballish, BARK, BLUE, boat, box3, cask, coil, DARK, DRIFT, DRIFT_D, DRIFT_L, flameDrop, HEMP, IRON, lampPost, logSeat, PALE, pole, RED, rnd, ROPE, SAIL, sailRoof, sheet, shingles, SNOW, snowPad, stone, stump, TIMBER, TIMBER_L, windings,
+} from './beachKit3d.ts';
 
 type P = THREE.Object3D;
 type Tone = PaletteName | THREE.Material;
@@ -25,17 +31,8 @@ export const tone = (a: PaletteName, b: PaletteName, t: number): THREE.MeshStand
   if (!m) tones.set(k, (m = new THREE.MeshStandardMaterial({ color: shade(a, b, t) })));
   return m;
 };
-const PLASTER = (): THREE.Material => tone('cream', 'white', 0.3);
 const ROCK = (): THREE.Material => tone('slate', 'steel', 0.45);
 const DARKROCK = (): THREE.Material => tone('slate', 'dusk', 0.35);
-/** Lit glass: warm white (butter was a hard yellow block). */
-const LAMP_GLASS = new THREE.MeshStandardMaterial({ color: '#ffe4bd', emissive: '#ffe4bd', emissiveIntensity: 0.8 });
-const LAMP = (): THREE.Material => LAMP_GLASS;
-
-const rnd = (seed: number): number => {
-  const s = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
-  return s - Math.floor(s);
-};
 /** A rounded boulder. */
 export function boulder(p: P, x: number, y: number, z: number, r: number, seed: number, c: Tone = ROCK(), tall = 0.8): THREE.Mesh {
   const b = painted(ball(p, r, c, x, y, z, 1), 'stone');
@@ -43,98 +40,42 @@ export function boulder(p: P, x: number, y: number, z: number, r: number, seed: 
   b.rotation.y = rnd(seed + 9) * 6;
   return b;
 }
-/** A gable roof: two slopes and closed ends, ridge along x. y = the eaves. */
-function roof(p: P, w: number, h: number, d: number, c: Tone, y: number, gable: Tone, snow = false): void {
-  const s = Math.hypot(h, d / 2) + 0.16;
-  const a = Math.atan2(h, d / 2);
-  for (const k of [-1, 1]) {
-    const m = slab(p, w, 0.12, s, c, 0, 0, 0);
-    m.position.set(0, y + h / 2 + 0.03, k * (d / 4 + 0.03));
-    m.rotation.x = k * a;
-    if (!snow) for (let i = 0; i < 3; i++) { // the battens lie under the winter snow (P24-5)
-      const row = slab(p, w + 0.04, 0.05, 0.07, tone('walnut', 'outline', 0.3), 0, 0, 0);
-      const t = (i + 0.5) / 3;
-      row.position.set(0, y + h * (1 - t) + 0.125, k * (d / 2) * t);
-      row.rotation.x = k * a;
-    }
-  }
-  const tri = new THREE.Shape([new THREE.Vector2(-d / 2 + 0.1, 0), new THREE.Vector2(d / 2 - 0.1, 0), new THREE.Vector2(0, h - 0.05)]);
-  for (const k of [-1, 1]) {
-    const g = new THREE.Mesh(new THREE.ShapeGeometry(tri), typeof gable === 'string' ? mat(gable) : gable);
-    g.rotation.y = (k * Math.PI) / 2;
-    g.position.set(k * (w / 2 - 0.14), y, 0);
-    p.add(g);
-  }
-}
-export function lanternPost(p: P, x: number, y: number, z: number, h = 1.7): void {
-  cyl(p, 0.06, 0.08, h, 'walnut', x, y, z, 6);
-  slab(p, 0.26, 0.05, 0.26, 'outline', x, y + h, z);
-  slab(p, 0.18, 0.24, 0.18, LAMP(), x, y + h + 0.05, z);
-  cyl(p, 0.02, 0.2, 0.16, 'outline', x, y + h + 0.29, z, 4);
-}
-export function barrel(p: P, x: number, y: number, z: number, s = 1): void {
-  cyl(p, 0.27 * s, 0.24 * s, 0.34 * s, 'oak', x, y, z, 9);
-  cyl(p, 0.23 * s, 0.27 * s, 0.34 * s, 'oak', x, y + 0.34 * s, z, 9);
-  for (const h of [0.1, 0.52]) cyl(p, 0.275 * s, 0.275 * s, 0.06 * s, 'dusk', x, y + h * s, z, 9);
-}
-export function crate(p: P, x: number, y: number, z: number, s = 0.7, yaw = 0): THREE.Group {
-  const g = at(p, x, y, z, yaw);
-  slab(g, s, s, s, 'tan');
-  for (const k of [-1, 1]) {
-    slab(g, s + 0.05, s * 0.16, 0.04, 'oak', 0, 0.02, (k * s) / 2);
-    slab(g, s + 0.05, s * 0.16, 0.04, 'oak', 0, s * 0.82, (k * s) / 2);
-    slab(g, 0.04, s * 0.16, s + 0.05, 'oak', (k * s) / 2, 0.02, 0);
-    slab(g, 0.04, s * 0.16, s + 0.05, 'oak', (k * s) / 2, s * 0.82, 0);
-  }
-  return g;
-}
-function awning(p: P, w: number, d: number, y: number, z: number, a: PaletteName, b: PaletteName): void {
-  const n = Math.round(w / 0.5);
-  for (let i = 0; i < n; i++) {
-    const m = slab(p, w / n, 0.07, d, i % 2 ? b : a, -w / 2 + (w / n) * (i + 0.5), 0, 0);
-    m.position.set(m.position.x, y, z);
-    m.rotation.x = 0.32;
-    painted(m, 'none');
-    slab(p, w / n - 0.04, 0.2, 0.05, i % 2 ? b : a, -w / 2 + (w / n) * (i + 0.5), y - 0.16 * d - 0.2, z + d / 2 - 0.03);
-  }
-}
-/** Little flags on a sagging line between two points. */
+/** The shore's barrel and crate (beachKit3d.ts). */
+export const barrel = (p: P, x: number, y: number, z: number, s = 1, snow = false): void => cask(p, x, y, z, s, snow);
+export const crate = box3;
+/** Cloth flags on a real line that sags between two points. */
 export function bunting(p: P, a: readonly [number, number, number], b: readonly [number, number, number], n = 8): void {
-  const cols: PaletteName[] = ['red', 'cream', 'sky', 'gold'];
+  const cols = [RED, SAIL, BLUE, shade3('#d9a548')];
+  const g = at(p, a[0], 0, a[2], -Math.atan2(b[2] - a[2], b[0] - a[0]));
+  const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
+  const pt = (t: number): [number, number, number] => [len * t, a[1] + (b[1] - a[1]) * t - Math.sin(t * Math.PI) * 0.45, 0];
   for (let i = 0; i < n; i++) {
-    const t = (i + 0.5) / n;
-    const sag = Math.sin(t * Math.PI) * 0.45;
-    const m = painted(cyl(p, 0.12, 0.01, 0.26, cols[i % 4]!, 0, 0, 0, 3), 'none');
-    m.scale.z = 0.2;
-    m.position.set(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag, a[2] + (b[2] - a[2]) * t);
-    m.rotation.y = -Math.atan2(b[2] - a[2], b[0] - a[0]);
+    const [p0, p1] = [pt(i / n), pt((i + 1) / n)];
+    const [q0, q1] = [pt((i + 0.16) / n), pt((i + 0.84) / n)];
+    const tip: [number, number, number] = [(q0[0] + q1[0]) / 2, (q0[1] + q1[1]) / 2 - 0.36, 0];
+    for (const s of [1, -1] as const) {
+      const z = s * 0.006;
+      poly(g, ROPE, [[p0[0], p0[1] + 0.018, z], [p1[0], p1[1] + 0.018, z], [p1[0], p1[1] - 0.018, z], [p0[0], p0[1] - 0.018, z]], [0, 0, s]);
+      poly(g, cols[i % 4]!, [[q0[0], q0[1], z * 1.6], [q1[0], q1[1], z * 1.6], [tip[0], tip[1], z * 1.6]], [0, 0, s]);
+    }
   }
 }
-export function rowboat(p: P, x: number, y: number, z: number, yaw: number, hull: PaletteName, over = false): void {
+/** A boat in the water: deep enough to lie in it at every tide (SEA_LOWEST to SEA_HIGH), its keel at -0.58. */
+export const AFLOAT = { high: 0.78, floor: 0.5 } as const;
+/** A rowing boat on the water (its keel at y). `over` = keel up, propped at one side: something could lie under it. */
+export function rowboat(p: P, x: number, y: number, z: number, yaw: number, hull: Tone, over = false, snow = false): void {
   const g = at(p, x, y, z, yaw);
-  if (over) {
-    // Keel up on the sand, propped at one side: something could lie under it.
-    g.rotation.z = 0.12;
-    for (const [r, h, c] of [[1, 0.32, hull], [0.78, 0.24, hull], [0.5, 0.14, 'walnut']] as const) {
-      const m = cyl(g, 0.55 * r, 0.62 * r, h, c, 0, 0.1 + (r === 1 ? 0 : r === 0.78 ? 0.32 : 0.56), 0, 8);
-      m.scale.x = 1.75;
-    }
-    slab(g, 1.9, 0.07, 0.08, 'oak', 0, 0.7, 0);
-    slab(g, 0.12, 0.34, 0.12, 'oak', 0.85, 0, 0.42);
-    return;
-  }
-  const m = cyl(g, 0.52, 0.36, 0.38, hull, 0, 0, 0, 8);
-  m.scale.x = 1.8;
-  const rim = cyl(g, 0.55, 0.55, 0.06, 'tan', 0, 0.36, 0, 8);
-  rim.scale.x = 1.8;
-  const inn = cyl(g, 0.45, 0.45, 0.03, tone('walnut', 'outline', 0.35), 0, 0.41, 0, 8);
-  inn.scale.x = 1.8;
-  for (const k of [-0.4, 0.35]) slab(g, 0.2, 0.05, 0.86, 'oak', k, 0.42, 0);
-  slab(g, 1.6, 0.05, 0.07, 'tan', 0.1, 0.48, 0.2).rotation.y = 0.12;
+  const strake = hull === RED ? shade3('#a83440') : shade3('#4d82b5');
+  if (!over) return boat(g, { hull, strake, snow, ...AFLOAT });
+  const b = at(g, 0, 0.66, 0);
+  b.rotation.set(Math.PI - 0.16, 0, 0.1);
+  boat(b, { hull, strake, over: true, len: 2.2 });
+  pole(g, [0.35, 0, 0.66], [0.35, 0.5, 0.6], 0.1, 0.09, BARK, PALE, 0, 1, 7);
+  if (snow) snowPad(g, -0.05, 0.62, 0.0, 1.5, 0.5, 0.16, 4);
 }
 
 /** The way back to town: the town's own wall with a gatehouse arch, and the road through it. */
-export function gate(p: P): void {
+export function gate(p: P, snow = false): void {
   const x0 = SOUTH_BEACH.exit.c + 1.5;
   const stone = painted(at(p, x0, 0, 0.2), 'stone');
   const wall = (x: number, w: number): void => {
@@ -147,8 +88,13 @@ export function gate(p: P): void {
   for (const k of [-1, 1]) {
     painted(slab(stone, 1.3, 3.7, 1.7, 'silver', k * 2.25, 0, -1), 'stone');
     painted(slab(stone, 1.5, 0.3, 1.9, 'steel', k * 2.25, 3.7, -1), 'stone');
-    const top = cyl(stone, 0.02, 1.25, 1.2, tone('crimson', 'rust', 0.3), k * 2.25, 4, -1, 4);
-    top.rotation.y = Math.PI / 4;
+    // Four stepped courses of tiles with a hanging eave and a knob.
+    for (let i = 0; i < 4; i++) {
+      const [lo, hi] = [[1.36, 1.0], [1.06, 0.72], [0.78, 0.42], [0.48, 0.05]][i]!;
+      const top = painted(cyl(stone, hi!, lo!, 0.3 + i * 0.07, snow && i > 1 ? SNOW : shade3(i % 2 ? '#b4494b' : '#a63c42'), k * 2.25, 3.96 + i * 0.27 + (i > 2 ? 0.06 : 0), -1, 4), snow && i > 1 ? 'none' : 'tiles');
+      top.rotation.y = Math.PI / 4;
+    }
+    ballish(stone, k * 2.25, 5.36, -1, 0.11, TIMBER_L);
     // a plain cloth on its rod: a broad hem over a forked end (no emblem)
     slab(stone, 0.64, 0.08, 0.1, 'walnut', k * 2.25, 3.0, -0.09);
     slab(stone, 0.5, 0.85, 0.06, 'navy', k * 2.25, 2.15, -0.1);
@@ -162,8 +108,8 @@ export function gate(p: P): void {
   painted(slab(stone, 3.4, 0.75, 1.2, 'silver', 0, 2.75, -1), 'stone');
   slab(stone, 3.2, 0.14, 1.25, 'walnut', 0, 2.66, -1);
   for (let i = 0; i < 6; i++) slab(stone, 3, 0.03, 0.36, i % 2 ? 'oak' : 'tan', 0, 0.01, -1.4 + i * 0.4);
-  lanternPost(p, x0 - 2.5, 0, 2.6);
-  lanternPost(p, x0 + 2.5, 0, 2.6);
+  lampPost(p, x0 - 2.5, 0, 2.6, 2.1, -0.4, snow);
+  lampPost(p, x0 + 2.5, 0, 2.6, 2.1, Math.PI + 0.4, snow);
 }
 
 export function harbour(p: P, snow = false): void {
@@ -174,32 +120,26 @@ export function harbour(p: P, snow = false): void {
   }
   painted(slab(p, q.w, 2.3, 0.3, 'steel', q.c + q.w / 2, -2.25, q.r + q.h - 0.02), 'stone');
   for (const x of [4.5, 7.5, 14.5, 18.5]) {
-    cyl(p, 0.15, 0.13, 0.42, 'dusk', x, 0, q.r + q.h - 0.45, 8);
-    cyl(p, 0.2, 0.2, 0.09, 'dusk', x, 0.42, q.r + q.h - 0.45, 8);
+    cyl(p, 0.15, 0.13, 0.42, IRON, x, 0, q.r + q.h - 0.45, 8);
+    cyl(p, 0.2, 0.2, 0.09, IRON, x, 0.42, q.r + q.h - 0.45, 8);
   }
-  // The boathouse: open doors to the water, a half-built boat inside.
-  const b = at(p, 5.5, 0, 9);
-  painted(slab(b, 4.7, 1.9, 0.18, 'walnut', 0, 0, -1.75), 'planks');
-  for (const k of [-1, 1]) painted(slab(b, 0.18, 1.9, 3.6, 'walnut', k * 2.3, 0, 0), 'planks');
-  for (const k of [-1, 1]) painted(slab(b, 1.35, 1.9, 0.16, 'oak', k * 1.65, 0, 1.75), 'planks');
-  slab(b, 2.1, 0.3, 0.2, 'walnut', 0, 1.6, 1.75);
-  roof(b, 5.1, 1.35, 4.2, tone('navy', 'slate', 0.45), 1.85, 'walnut', snow);
-  rowboat(b, 0, 0.2, 0.6, Math.PI / 2, 'tan');
-  slab(b, 0.9, 0.5, 0.05, 'cream', 0, 2.25, 2.02).rotation.z = 0;
-  slab(b, 0.5, 0.1, 0.07, 'navy', 0, 2.38, 2.05);
-  // Goods on the quay.
-  crate(p, 5.5, 0, 16.5, 0.8, 0.2);
-  crate(p, 6.4, 0, 16.6, 0.7, -0.15);
-  crate(p, 5.9, 0.8, 16.5, 0.6, 0.5);
-  barrel(p, 5.4, 0, 17.4);
-  barrel(p, 6.2, 0, 17.5, 0.9);
-  // The crane: a post, an arm over the water, a net of goods.
+  boathouse(p, 5.5, 9, snow);
+  quayGoods(p, snow);
+  // The crane: a stout post in stones, an arm over the water with a brace, a net of goods on a rope.
   const c = at(p, 16.5, 0, 17.5, -0.5);
-  cyl(c, 0.12, 0.17, 3.1, 'walnut', 0, 0, 0, 7);
-  slab(c, 2.7, 0.16, 0.16, 'oak', 1, 2.85, 0);
-  slab(c, 0.1, 1.35, 0.1, 'walnut', 0.5, 1.9, 0).rotation.z = -0.72;
-  cyl(c, 0.018, 0.018, 1.5, 'sand', 2.2, 1.35, 0, 4);
-  ball(c, 0.36, tone('tan', 'oak', 0.4), 2.2, 1.05, 0, 1);
+  for (let k = 0; k < 4; k++) stone(c, Math.cos(k * 1.571 + 0.8) * 0.24, 0, Math.sin(k * 1.571 + 0.8) * 0.24, 0.42, 0.28, 0.4, 70 + k, k, undefined, 0.85);
+  pole(c, [0, 0.05, 0], [0, 3.1, 0], 0.19, 0.14, TIMBER, TIMBER_L, 0.02, 3, 8);
+  pole(c, [-0.5, 2.78, 0], [2.4, 3.05, 0], 0.12, 0.09, TIMBER, TIMBER_L, 0, 1, 7);
+  pole(c, [0.05, 1.7, 0], [1.05, 2.84, 0], 0.09, 0.08, TIMBER, TIMBER_L, 0, 1, 7);
+  windings(c, 0, 2.58, 0, 0.165, 3);
+  windings(c, 0, 0.5, 0, 0.18, 2);
+  slab(c, 0.045, 1.45, 0.045, HEMP, 2.2, 1.55, 0);
+  slab(c, 0.1, 0.16, 0.1, IRON, 2.2, 1.5, 0);
+  ballish(c, 2.2, 1.18, 0, 0.36, DRIFT_L, 1, 0.95, 1);
+  for (let k = 0; k < 3; k++) {
+    const r = at(c, 2.2, 1.18, 0, (k * Math.PI) / 3);
+    for (let i = 0; i < 6; i++) pole(r, [Math.sin((i / 6) * Math.PI) * 0.355, 0.36 - (1 - Math.cos((i / 6) * Math.PI)) * 0.35, 0], [Math.sin(((i + 1) / 6) * Math.PI) * 0.355, 0.36 - (1 - Math.cos(((i + 1) / 6) * Math.PI)) * 0.35, 0], 0.026, 0.026, ROPE, ROPE, 0, 1, 4);
+  }
   // The tide post: a striped measure with a brass bell on top (tap = when low water comes).
   const t = at(p, 14.5, 0, 14.5);
   for (let i = 0; i < 6; i++) painted(cyl(t, 0.13, 0.13, 0.3, i % 2 ? 'white' : 'red', 0, i * 0.3, 0, 8), 'none');
@@ -207,10 +147,10 @@ export function harbour(p: P, snow = false): void {
   painted(slab(t, 0.5, 0.09, 0.11, 'sky', 0, 1.96, 0), 'none');
   painted(slab(t, 0.32, 0.09, 0.11, 'white', 0, 2.14, 0), 'none');
   // Nets hung to dry beside the boathouse, coils of rope.
-  for (const [x, z] of [[8.3, 14.6], [17.6, 15.7]] as const) for (let i = 0; i < 3; i++) cyl(p, 0.26 - i * 0.03, 0.27 - i * 0.03, 0.09, 'sand', x, 0.03 + i * 0.09, z, 9);
+  for (const [x, z] of [[8.3, 14.6], [17.6, 15.7]] as const) coil(p, x, 0, z, 0.24, 3, HEMP, 0.06);
 }
 
-export function pier(p: P): void {
+export function pier(p: P, snow = false): void {
   const decks = [SOUTH_BEACH.pier, ...SOUTH_BEACH.decks];
   for (const d of decks) {
     for (let i = 0; i < d.h * 2; i++) painted(slab(p, d.w - 0.04 + (rnd(i + d.c) - 0.5) * 0.14, 0.1, 0.46, i % 3 ? 'oak' : tone('oak', 'tan', 0.4), d.c + d.w / 2, -0.09, d.r + i * 0.5 + 0.25), 'planks');
@@ -219,88 +159,86 @@ export function pier(p: P): void {
       cyl(p, 0.15, 0.15, 0.08, 'sand', x, 0.18, z, 6);
     }
   }
-  // Lanterns on the way out, a shelter and a bench on the head.
-  for (const [x, z] of [[10.15, 22.6], [12.85, 26.6], [10.15, 34], [7.3, 38.4], [15.7, 38.4]] as const) lanternPost(p, x, 0, z);
-  const s = at(p, 8.2, 0, 40.6);
-  for (const [x, z] of [[-0.9, -0.9], [0.9, -0.9]] as const) cyl(s, 0.06, 0.06, 1.7, 'walnut', x, 0, z, 5);
-  const top = slab(s, 2.2, 0.08, 1.2, 'red', 0, 1.7, -0.75);
-  top.rotation.x = 0.2;
-  slab(s, 1.6, 0.08, 0.4, 'tan', 0, 0.42, -0.6);
-  for (const k of [-0.6, 0.6]) slab(s, 0.1, 0.42, 0.34, 'walnut', k, 0, -0.6);
-  barrel(p, 15.2, 0, 41.3, 0.9);
-  rowboat(p, 13.9, -0.35, 24.6, 1.45, 'navy');
-  rowboat(p, 9.1, -0.35, 33.8, 1.7, 'crimson');
+  // Lanterns on the way out; on the head a bench under a small sailcloth.
+  for (const [x, z, yaw] of [[10.15, 22.6, 0], [12.85, 26.6, Math.PI], [10.15, 34, 0], [7.3, 38.4, -0.6], [15.7, 38.4, Math.PI + 0.6]] as const) lampPost(p, x, 0, z, 1.9, yaw, snow, true);
+  shelter(p, 8.2, 40.6, snow);
+  barrel(p, 15.2, 0, 41.3, 0.9, snow);
+  rowboat(p, 13.9, -0.58, 24.6, 1.45, BLUE, false, snow);
+  rowboat(p, 9.1, -0.58, 33.8, 1.7, RED, false, snow);
 }
 
 export function market(p: P, snow = false): void {
-  // Nella's stall: a broad counter under a striped awning, shells and nets on show.
-  const n = at(p, 27, 0, 7.5);
-  painted(slab(n, 3.7, 0.86, 0.6, 'oak', 0, 0, 1.1), 'planks');
-  slab(n, 3.9, 0.09, 0.78, 'tan', 0, 0.86, 1.1);
-  painted(slab(n, 3.8, 2, 0.14, 'walnut', 0, 0, -1.35), 'planks');
-  for (const x of [-1.85, 1.85]) for (const z of [-1.3, 1.45]) cyl(n, 0.07, 0.07, z < 0 ? 2.65 : 1.95, 'walnut', x, 0, z, 6);
-  awning(n, 4.2, 3.2, 2.35, 0.15, 'red', 'cream');
-  for (const [x, c] of [[-1.4, 'rose'], [-1, 'cream'], [-0.7, 'clay']] as const) painted(ball(n, 0.13, c, x, 1, 1.15, 1), 'none').scale.y = 0.6;
-  slab(n, 0.5, 0.16, 0.36, 'walnut', 1.15, 0.95, 1.1);
-  painted(slab(n, 0.42, 0.05, 0.28, 'sky', 1.15, 1.09, 1.1), 'none');
-  for (const [x, y, c] of [[-1.2, 1.35, 'gold'], [-0.4, 1.4, 'red'], [0.5, 1.35, 'sky'], [1.3, 1.4, 'gold']] as const) painted(ball(n, 0.15, c, x, y, -1.2, 1), 'none');
-  // The fish stall beside it: crates of ice and fish.
-  const f = at(p, 20.5, 0, 7);
-  painted(slab(f, 2.8, 0.7, 0.9, 'walnut', 0, 0, 0.4), 'planks');
-  for (const k of [-0.9, 0, 0.9]) {
-    slab(f, 0.8, 0.16, 0.8, 'tan', k, 0.7, 0.4);
-    painted(slab(f, 0.7, 0.06, 0.7, 'white', k, 0.84, 0.4), 'none');
-    for (const j of [-0.15, 0.15]) painted(ball(f, 0.13, k ? 'steel' : 'orange', k, 0.93, 0.4 + j, 1), 'none').scale.set(1.9, 0.5, 0.7);
-  }
-  for (const x of [-1.35, 1.35]) for (const z of [-0.8, 0.8]) cyl(f, 0.06, 0.06, z < 0 ? 2.3 : 1.85, 'walnut', x, 0, z, 6);
-  awning(f, 3.2, 2.1, 2.05, 0.05, 'sky', 'cream');
-  // Net rack and smoke hut.
-  const r = at(p, 31.5, 0, 9.5);
-  for (const z of [-1.3, 0, 1.3]) cyl(r, 0.06, 0.07, 1.7, 'walnut', 0, 0, z, 5);
-  slab(r, 0.08, 0.08, 2.9, 'oak', 0, 1.62, 0);
-  for (let i = 0; i < 9; i++) slab(r, 0.025, 1.15, 0.035, 'sand', 0, 0.45, -1.2 + i * 0.3);
-  for (let i = 0; i < 4; i++) slab(r, 0.03, 0.035, 2.5, 'sand', 0, 0.5 + i * 0.3, 0);
-  for (const z of [-0.9, 0.2, 1]) painted(ball(r, 0.12, 'orange', 0.05, 0.45, z, 1), 'none');
-  const h = at(p, 35.5, 0, 7.5);
-  painted(slab(h, 2.6, 1.7, 2.5, 'walnut', 0, 0, 0), 'planks');
-  slab(h, 0.8, 1.3, 0.06, 'outline', 0, 0, 1.26);
-  painted(slab(h, 0.7, 1.24, 0.08, 'oak', 0, 0, 1.28), 'planks');
-  roof(h, 3, 1.05, 3, tone('clay', 'rust', 0.6), 1.65, 'walnut', snow);
-  painted(slab(h, 0.5, 1.3, 0.5, 'steel', 0.8, 1.9, -0.4), 'stone');
-  // Tables with stools round them, and flags from stall to stall.
+  nellaStall(p, 27, 7.5, snow);
+  fishStall(p, 20.5, 7, snow);
+  netRack(p, 31.5, 9.5, snow);
+  smokeHut(p, 35.5, 7.5, snow);
+  // Tables made of cask lids, sawn stumps round them, and flags from post to post.
   for (const [x, z] of [[23.4, 13.8], [30.3, 14.6]] as const) {
-    cyl(p, 0.08, 0.13, 0.5, 'walnut', x, 0, z, 6);
-    cyl(p, 0.52, 0.52, 0.08, 'tan', x, 0.5, z, 10);
-    painted(cyl(p, 0.09, 0.08, 0.2, 'gold', x + 0.1, 0.58, z, 6), 'none');
-    for (const a of [0.4, 2.5, 4.6]) cyl(p, 0.2, 0.17, 0.32, 'oak', x + Math.cos(a) * 0.85, 0, z + Math.sin(a) * 0.85, 7);
+    pole(p, [x, 0, z], [x, 0.54, z], 0.24, 0.15, BARK, TIMBER, 0, 1, 8);
+    cyl(p, 0.55, 0.55, 0.1, TIMBER_L, x, 0.52, z, 12);
+    painted(cyl(p, 0.575, 0.575, 0.075, IRON, x, 0.53, z, 12), 'none');
+    painted(cyl(p, 0.5, 0.5, 0.02, PALE, x, 0.615, z, 12), 'planks');
+    cyl(p, 0.085, 0.08, 0.2, TIMBER, x + 0.12, 0.63, z - 0.05, 8);
+    painted(cyl(p, 0.09, 0.09, 0.04, IRON, x + 0.12, 0.67, z - 0.05, 8), 'none');
+    slab(p, 0.09, 0.03, 0.04, TIMBER, x + 0.23, 0.76, z - 0.05);
+    slab(p, 0.09, 0.03, 0.04, TIMBER, x + 0.23, 0.67, z - 0.05);
+    slab(p, 0.03, 0.12, 0.04, TIMBER, x + 0.27, 0.67, z - 0.05);
+    if (snow) snowPad(p, x - 0.16, 0.62, z + 0.08, 0.62, 0.66, 0.11, x);
+    for (const a of [0.4, 2.5, 4.6]) stump(p, x + Math.cos(a) * 0.95, z + Math.sin(a) * 0.95, 0.22, 0.36, x + a, snow);
   }
-  for (const [x, z] of [[18.6, 9.2], [24, 10.6], [31.5, 11.6], [38.4, 10.4]] as const) lanternPost(p, x, 0, z, 2.3);
-  bunting(p, [18.6, 2.6, 9.2], [24, 2.6, 10.6], 10);
-  bunting(p, [24, 2.6, 10.6], [31.5, 2.6, 11.6], 13);
-  bunting(p, [31.5, 2.6, 11.6], [38.4, 2.6, 10.4], 12);
+  for (const [x, z, yaw] of [[18.6, 9.2, -0.7], [24, 10.6, -0.8], [31.5, 11.6, -0.8], [38.4, 10.4, -2.2]] as const) lampPost(p, x, 0, z, 2.6, yaw, snow);
+  bunting(p, [18.6, 2.5, 9.2], [24, 2.5, 10.6], 10);
+  bunting(p, [24, 2.5, 10.6], [31.5, 2.5, 11.6], 13);
+  bunting(p, [31.5, 2.5, 11.6], [38.4, 2.5, 10.4], 12);
+}
+/** The bench on the pier's head: four posts, a small red and cream cloth. */
+function shelter(p: P, x: number, z: number, snow: boolean): void {
+  const s = at(p, x, 0, z);
+  for (const k of [-1, 1]) {
+    for (const [d, h] of [[-1.05, 2.15], [-0.1, 1.85]] as const) {
+      slab(s, 0.3, 0.12, 0.3, DRIFT_D, k, 0, d);
+      pole(s, [k, 0.05, d], [k, h, d], 0.095, 0.085, DRIFT, DRIFT_L, 0.03, k + d, 7);
+      windings(s, k, h - 0.28, d, 0.095, 2);
+      if (snow) snowPad(s, k, h, d, 0.22, 0.22, 0.09, k + d);
+    }
+    slab(s, 0.14, 0.4, 0.4, DRIFT_D, k * 0.6, 0, -0.68);
+  }
+  pole(s, [-1.2, 2.02, -1.03], [1.2, 2.02, -1.03], 0.07, 0.07, DRIFT, DRIFT_L, 0.02, 3, 7);
+  pole(s, [-1.12, 1.7, -0.1], [1.12, 1.7, -0.1], 0.06, 0.06, DRIFT, DRIFT_L, 0.02, 4, 7);
+  sailRoof(s, 1.86, [0, 2.12, -1.05], [0, 1.88, 0.06], 6, RED, SAIL, snow, 3);
+  for (const d of [-0.81, -0.56]) painted(slab(s, 1.7, 0.1, 0.23, TIMBER_L, 0, 0.4, d), 'planks');
+  for (const h of [0.72, 0.98]) painted(slab(s, 1.9, 0.17, 0.07, TIMBER, 0, h, -1.0), 'planks');
 }
 
 export function cove(p: P, snow: boolean): void {
-  // The fire bowl with log seats, striped sun sails and mats: a place to sit.
-  painted(cyl(p, 0.46, 0.36, 0.28, 'steel', 39.5, 0, 18.5, 9), 'stone');
-  for (let i = 0; i < 6; i++) ball(p, 0.1, mat(i % 2 ? 'orange' : 'gold', 1.4), 39.5 + Math.sin(i * 2) * 0.2, 0.32, 18.5 + Math.cos(i * 2) * 0.2, 0);
-  for (const [a, d] of [[0.6, 1.7], [2.7, 1.8], [4.9, 1.7]] as const) {
-    const l = cyl(p, 0.2, 0.2, 1.4, 'oak', 0, 0, 0, 7);
-    l.rotation.set(Math.PI / 2, 0, a + Math.PI / 2, 'YXZ');
-    l.rotation.y = -a;
-    l.position.set(39.5 + Math.cos(a) * d, 0.18, 18.5 + Math.sin(a) * d);
+  // The fire: a ring of worn stones, charred logs that lean together, three flames; fat log seats round it, sun shades and mats.
+  const f = at(p, 39.5, 0, 18.5);
+  for (let i = 0; i < 9; i++) stone(f, Math.cos((i / 9) * 6.283) * 0.5, 0, Math.sin((i / 9) * 6.283) * 0.5, 0.36, 0.3 + rnd(i) * 0.06, 0.32, 80 + i, -(i / 9) * 6.283 + 1.57, undefined, 0.75);
+  painted(cyl(f, 0.42, 0.42, 0.1, DARK, 0, 0.02, 0, 9), 'none');
+  for (let i = 0; i < 4; i++) pole(f, [Math.cos(i * 1.571 + 0.5) * 0.3, 0.1, Math.sin(i * 1.571 + 0.5) * 0.3], [Math.cos(i * 1.571 + 0.7) * -0.04, 0.42, Math.sin(i * 1.571 + 0.7) * -0.04], 0.09, 0.075, DARK, shade3('#7a4a34'), 0, i, 6);
+  for (const [x, z, r, h, c] of [[0, 0, 0.19, 0.72, '#ff7a2a'], [-0.17, 0.13, 0.12, 0.44, '#f2542b'], [0.18, 0.06, 0.12, 0.5, '#f2542b'], [0.02, 0.17, 0.1, 0.36, '#ffb347']] as const) flameDrop(f, x, 0.26, z, r, h, shade3(c, 1.2));
+  for (const [a, d] of [[0.6, 1.7], [2.7, 1.8], [4.9, 1.7]] as const) logSeat(at(p, 39.5 + Math.cos(a) * d, 0, 18.5 + Math.sin(a) * d, -a + Math.PI / 2), 1.45, a, snow);
+  if (!snow) for (const [x, z, c] of [[34.6, 20.4, RED], [44.2, 19.4, BLUE], [52.6, 18.2, shade3('#d9a548')]] as const) {
+    stone(p, x, 0, z, 0.5, 0.17, 0.5, x, 0, undefined, 0.85);
+    pole(p, [x, 0.05, z], [x, 2.35, z], 0.06, 0.05, TIMBER, TIMBER_L, 0, 1, 7);
+    parasol(p, x, 2.28, z, c);
+    painted(slab(p, 1.6, 0.05, 0.8, c, x + 1.0, 0.0, z + 0.65), 'none');
+    for (const k of [-0.62, 0.62]) painted(slab(p, 0.2, 0.055, 0.8, SAIL, x + 1.0 + k, 0.0, z + 0.65), 'none');
+    ballish(p, x + 0.42, 0.12, z + 0.65, 0.17, SAIL, 0.75, 0.7, 1.6);
   }
-  if (!snow) for (const [x, z, a, b] of [[34.6, 20.4, 'red', 'cream'], [44.2, 19.4, 'sky', 'cream'], [52.6, 18.2, 'gold', 'cream']] as const) {
-    cyl(p, 0.05, 0.05, 2, 'walnut', x, 0, z, 5);
-    for (let i = 0; i < 8; i++) {
-      const w = new THREE.Mesh(new THREE.ConeGeometry(1.15, 0.5, 2, 1, true, (i * Math.PI) / 4, Math.PI / 4), mat(i % 2 ? b : a));
-      w.position.set(x, 2.05, z);
-      p.add(painted(w, 'none'));
-    }
-    painted(slab(p, 1.5, 0.03, 0.75, a, x + 0.95, 0.005, z + 0.6), 'none');
-    painted(slab(p, 0.24, 0.035, 0.75, b, x + 0.6, 0.007, z + 0.6), 'none');
-  }
-  rowboat(p, 48, 0, 21, 0.35, 'crimson', true);
+  rowboat(p, 48, 0, 21, 0.35, RED, true, snow);
+}
+/** A sun shade: eight bent panels by turns coloured and cream, a scalloped hem, closed underneath. */
+function parasol(p: P, x: number, y: number, z: number, c: Tone): void {
+  const ringAt = (r: number, h: number, cut = 0): [number, number, number][] => Array.from({ length: 17 }, (_, k) => {
+    const a = (k / 16) * Math.PI * 2;
+    const q = r * (k % 2 ? 1 : 0.985);
+    return [x + Math.cos(a) * q, y + h - (k % 2 ? cut : 0), z + Math.sin(a) * q];
+  });
+  const rows = [ringAt(0, 0.12), ringAt(0.45, 0.02), ringAt(0.9, -0.2), ringAt(1.2, -0.46), ringAt(1.23, -0.58, 0.1)];
+  sheet(p, rows, (_r, k) => ((k >> 1) % 2 ? SAIL : c), (m) => [m.x - x, m.y - y + 1.4, m.z - z]);
+  sheet(p, rows.map((r) => r.map(([a, b, d]): [number, number, number] => [x + (a - x) * 0.985, b - 0.025, z + (d - z) * 0.985])), shade3('#d8d0c4'), (m) => [x - m.x, y - m.y - 1.4, z - m.z]);
+  ballish(p, x, y + 0.16, z, 0.08, TIMBER_L);
 }
 
 /** Slat fences that hold the dunes and driftwood the storms left: along the way up to the bell and above the pools. */
@@ -312,63 +250,90 @@ export function duneBits(p: P): void {
       const t = i / n;
       const [x, z] = [x0 + (x1 - x0) * t, z0 + (z1 - z0) * t + Math.sin(t * 5) * 0.25];
       if (rnd(i + x0) < 0.1) continue;
-      const s = slab(p, 0.1, 0.62 + rnd(i) * 0.2, 0.05, i % 3 ? 'tan' : tone('oak', 'silver', 0.35), x, y(x, z) - 0.05, z);
+      const s = slab(p, 0.1, 0.62 + rnd(i) * 0.2, 0.05, i % 3 ? DRIFT_L : DRIFT, x, y(x, z) - 0.05, z);
       s.rotation.set((rnd(i + 4) - 0.5) * 0.2, -Math.atan2(z1 - z0, x1 - x0), (rnd(i + 7) - 0.5) * 0.24);
     }
   }
   for (const [x, z, len, a] of [[30.6, 20.6, 2.2, 0.3], [54.6, 18.8, 2.6, -0.4], [69.6, 23.4, 1.9, 0.7], [59.4, 6.2, 1.6, 1.1], [23.4, 17.6, 1.8, 0.2]] as const) {
     const g = at(p, x, y(x, z), z, a);
-    const l = cyl(g, 0.14, 0.2, len, tone('tan', 'silver', 0.35), 0, 0, 0, 7);
+    const l = cyl(g, 0.14, 0.2, len, DRIFT_L, 0, 0, 0, 7);
     l.rotation.z = Math.PI / 2 - 0.05;
     l.position.set(0, 0.14, 0);
-    const twig = cyl(g, 0.05, 0.09, 0.8, tone('tan', 'silver', 0.35), 0, 0, 0, 5);
+    const twig = cyl(g, 0.05, 0.09, 0.8, DRIFT_L, 0, 0, 0, 5);
     twig.rotation.set(0.5, 0, 0.7);
     twig.position.set(len * 0.2, 0.42, 0.12);
   }
 }
 
 /** The bell on the highest dune: a frame, and once mended a brass bell in it. */
-export function bellFrame(p: P, y: number): void {
+export function bellFrame(p: P, y: number, snow = false): void {
   const g = at(p, SOUTH_BEACH.secrets.bell.x, y, SOUTH_BEACH.secrets.bell.y, 0.35);
-  for (const k of [-0.5, 0.5]) cyl(g, 0.08, 0.1, 1.75, 'walnut', k, 0, 0, 6);
-  slab(g, 1.4, 0.14, 0.18, 'oak', 0, 1.7, 0);
-  const cap = cyl(g, 0.02, 0.95, 0.4, tone('navy', 'slate', 0.4), 0, 1.84, 0, 4);
-  cap.rotation.y = Math.PI / 4;
-  cap.scale.z = 0.6;
+  for (const k of [-0.55, 0.55]) {
+    for (const s of [-1, 1]) stone(g, k, -0.06, s * 0.13, 0.36, 0.26, 0.28, 95 + k + s, s, undefined, 0.8);
+    pole(g, [k * 1.1, 0, 0], [k, 1.9, 0], 0.115, 0.1, DRIFT, DRIFT_L, 0.03, k + 4, 7);
+    windings(g, k, 1.5, 0, 0.105, 2);
+  }
+  pole(g, [-0.8, 1.72, 0], [0.8, 1.72, 0], 0.08, 0.08, TIMBER, TIMBER_L, 0, 1, 7);
+  const tiles = [shade3('#486a92'), shade3('#53769f'), shade3('#405f86')] as const;
+  shingles(g, { half: 0.72, splay: 0.08, run: 0.6, ridge: 2.36, eave: 1.84, bell: 0.1, tiles, under: shade3('#31415e'), courses: 2, seed: 5 }, snow);
 }
 
-/** A curved row of ship's planks from (x0, z0) to (x1, z1), bowed out by `bow`, broken off at a ragged height. */
+/** One side of the broken hull from (x0, z0) to (x1, z1), bowed out by `bow`: long strakes bent over ribs, broken off at a ragged height. */
 function hullSide(p: P, x0: number, z0: number, x1: number, z1: number, bow: number, h: number, seed: number): void {
-  const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.95);
-  const pt = (t: number): [number, number] => [x0 + (x1 - x0) * t, z0 + (z1 - z0) * t + Math.sin(t * Math.PI) * bow];
-  for (let i = 0; i < n; i++) {
-    const [a, b] = [pt(i / n), pt((i + 1) / n)];
-    const yaw = -Math.atan2(b[1] - a[1], b[0] - a[0]);
-    const g = at(p, (a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2, yaw);
-    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) + 0.05;
-    const rows = Math.max(1, Math.round((h + (rnd(seed + i) - 0.5) * 1.1) / 0.3));
-    for (let r = 0; r < rows; r++) painted(slab(g, len, 0.27, 0.13, r === 3 ? tone('crimson', 'walnut', 0.45) : (r + i) % 3 ? 'walnut' : tone('walnut', 'oak', 0.4), 0, r * 0.3, (r * 0.05) * Math.sign(bow || 1)), 'planks');
-    if (i % 2 === 0) {
-      const rib = slab(g, 0.16, h + 0.75, 0.2, tone('oak', 'tan', 0.3), -len / 2, 0, -0.12 * Math.sign(bow || 1));
-      rib.rotation.x = 0.1 * Math.sign(bow || 1);
-    }
+  const len = Math.hypot(x1 - x0, z1 - z0);
+  const n = Math.max(3, Math.ceil(len / 0.8));
+  const [ux, uz] = [(x1 - x0) / len, (z1 - z0) / len];
+  const o = Math.sign(bow || 1); // the side the hull bellies out to
+  const [nx, nz] = [-uz * o, ux * o];
+  const strakes = Math.round(h / 0.3) + 1;
+  /** A point of the hull: t along it, k strakes up, `out` off its skin. */
+  const pt = (t: number, k: number, out = 0): [number, number, number] => {
+    const belly = Math.abs(Math.sin(t * Math.PI) * bow) + 0.2 * Math.sin(Math.min(1, k / strakes) * 2.2) + out;
+    return [x0 + (x1 - x0) * t + nx * belly, k * 0.3 - 0.05, z0 + (z1 - z0) * t + nz * belly];
+  };
+  const tones = [TIMBER, shade3('#7f5640'), shade3('#8c6048')];
+  for (let k = 0; k < strakes; k++) {
+    // The higher the strake, the more of it broke away.
+    const lost = Math.max(0, k - strakes + 3);
+    const from = lost ? Math.floor(rnd(seed + k) * lost * 0.9) : 0;
+    const to = n - (lost ? Math.floor(rnd(seed + k * 3) * lost * 1.1) : 0);
+    const c = k === strakes - 3 ? shade3('#a5434a') : tones[k % 3]!;
+    const cols = Array.from({ length: to - from + 1 }, (_, i) => (from + i + (i === to - from && to < n ? rnd(seed + k) * 0.5 - 0.6 : 0)) / n);
+    const face = (out: number, up: number): [number, number, number][] => cols.map((t) => pt(t, k + up, out));
+    sheet(p, [face(0.09, 0), face(0.03, 1.02)], c, () => [nx, 0, nz]);
+    sheet(p, [face(-0.05, 0), face(-0.08, 1.02)], shade3(k % 2 ? '#6d4c3c' : '#77543f'), () => [-nx, 0, -nz]);
+    sheet(p, [face(0.03, 1.02), face(-0.08, 1.02)], shade3('#a5805f'), () => [0, 1, 0]);
+    sheet(p, [face(0.09, 0), face(-0.05, 0)], DARK, () => [0, -1, 0]);
+    for (const [i, s] of [[0, -1], [cols.length - 1, 1]] as const) sheet(p, [[face(0.09, 0)[i]!, face(0.03, 1.02)[i]!], [face(-0.05, 0)[i]!, face(-0.08, 1.02)[i]!]], PALE, () => [ux * s, 0, uz * s]);
+  }
+  for (let i = 0; i <= n; i += 2) {
+    const top = strakes + 0.4 + rnd(seed + i) * 1.6;
+    const [a, b, c] = [pt(i / n, 0, -0.16), pt(i / n, strakes * 0.55, -0.16), pt(i / n, top, -0.1 - (top - strakes) * 0.12)];
+    pole(p, a, b, 0.12, 0.115, DRIFT, DRIFT_L, 0, i, 6);
+    pole(p, b, c, 0.115, 0.08, DRIFT, DRIFT_L, 0, i, 6);
   }
 }
 export function wreck(p: P): void {
-  hullSide(p, 74, 20.7, 82, 21, -0.35, 1.9, 3);
-  hullSide(p, 75, 25.3, 80, 25.4, 0.25, 0.9, 20);
-  hullSide(p, 82, 21, 81.4, 23, 0.1, 2.1, 31);
-  // The stern board that slid into the sand, the figurehead's post and the broken mast with its torn sail.
-  const bow = at(p, 82.1, 0, 21.4, 0.5);
-  slab(bow, 0.3, 3, 0.3, 'walnut').rotation.z = -0.35;
-  painted(ball(bow, 0.26, 'gold', 1.05, 2.95, 0, 1), 'none');
+  hullSide(p, 74, 20.7, 82, 20.9, -0.2, 1.9, 3);
+  hullSide(p, 75, 25.3, 80, 25.4, 0.15, 0.9, 20);
+  hullSide(p, 81.7, 21, 81.4, 23, -0.1, 1.9, 31);
+  // The stem: a stout timber that rises and curls over, two iron bands round it.
+  const bow = at(p, 82, 0, 21.1, 0.35);
+  const stem = [[-0.1, 0], [0.2, 1.1], [0.62, 2.1], [1.12, 2.75], [1.6, 2.86], [1.82, 2.58], [1.62, 2.4]] as const;
+  for (let i = 0; i + 1 < stem.length; i++) pole(bow, [stem[i]![0], stem[i]![1], 0], [stem[i + 1]![0], stem[i + 1]![1], 0], 0.2 - i * 0.018, 0.185 - i * 0.018, TIMBER, TIMBER_L, 0, 1, 7);
+  windings(bow, 0.1, 0.72, 0, 0.21, 3);
   const m = at(p, 72, 0, 26.5, 0.12);
   const spar = cyl(m, 0.14, 0.2, 5.4, 'oak', 0, 0, 0, 7);
   spar.rotation.z = Math.PI / 2 - 0.16;
   spar.position.set(0.4, 0.42, 0);
   slab(m, 0.12, 0.12, 2.6, 'oak', -0.9, 0.35, 0);
-  const sail = painted(slab(m, 1.7, 0.05, 1.5, tone('cream', 'silver', 0.35), -0.4, 0.4, 0.75), 'none');
-  sail.rotation.x = 0.3;
+  // The sail slid off it on the land side: a rumpled cloth with a torn edge.
+  const cloth = Array.from({ length: 6 }, (_, i) => Array.from({ length: 8 }, (_, k): [number, number, number] => {
+    const [u, v] = [k / 7, i / 5];
+    const torn = i === 5 ? (rnd(k + 5) - 0.5) * 0.5 : 0;
+    return [-1.3 + u * 2.1 + Math.sin(v * 4) * 0.08, (v < 0.05 ? 0.46 : 0.07 + 0.06 * Math.sin(u * 11 + v * 5) + 0.3 * Math.max(0, 0.3 - v)) + (i === 5 ? -0.04 : 0), -v * 1.55 + torn];
+  }));
+  sheet(m, cloth, (_r, k) => (k % 4 < 2 ? SAIL : shade3('#d9d2c5')), () => [0, 1, 0]);
   // Loose planks and a deck floor half under the sand.
   for (let i = 0; i < 9; i++) painted(slab(p, 1.4 + rnd(i) * 1.2, 0.05, 0.26, i % 2 ? 'walnut' : 'oak', 75.6 + rnd(i + 3) * 4.2, 0.005, 21.9 + i * 0.36), 'planks').rotation.y = (rnd(i + 8) - 0.5) * 0.35;
   barrel(p, 82.8, 0, 24.4, 0.9);
@@ -414,21 +379,21 @@ export function cave(p: P, roofGroup: P): void {
   }
 }
 
-/** The keeper's hut and his garden wall. */
+/** The keeper's cottage, his rain barrel and his bench. */
 export function keeperHut(p: P, snow = false): void {
-  const h = at(p, 77.5, 0, 11.5);
-  painted(slab(h, 2.8, 1.85, 2.7, PLASTER(), 0, 0, 0), 'plaster');
-  painted(slab(h, 2.9, 0.35, 2.8, 'steel', 0, 0, 0), 'stone');
-  roof(h, 3.2, 1.2, 3.2, tone('crimson', 'rust', 0.35), 1.8, PLASTER(), snow);
-  painted(slab(h, 0.75, 1.35, 0.1, 'navy', 0.4, 0, 1.36), 'planks');
-  slab(h, 0.5, 0.5, 0.06, LAMP(), -0.75, 0.85, 1.36);
-  slab(h, 0.62, 0.08, 0.14, 'oak', -0.75, 0.78, 1.38);
-  slab(h, 0.06, 0.5, 0.5, LAMP(), 1.4, 0.85, 0);
-  painted(slab(h, 0.5, 1.2, 0.5, 'steel', -0.8, 2.1, -0.5), 'stone');
-  barrel(p, 75.6, 0, 13.2, 0.85);
-  slab(p, 1.4, 0.08, 0.4, 'tan', 79.2, 0.4, 13.4);
-  for (const k of [-0.5, 0.5]) slab(p, 0.1, 0.4, 0.34, 'walnut', 79.2 + k, 0, 13.4);
+  keeperCottage(p, 77.5, 11.5, snow);
+  barrel(p, 75.6, 0, 13.2, 0.95, snow);
+  for (const d of [-0.13, 0.13]) painted(slab(p, 1.5, 0.1, 0.24, TIMBER_L, 78.85, 0.4, 13.4 + d), 'planks');
+  for (const k of [-0.5, 0.5]) stone(p, 78.85 + k, 0, 13.4, 0.3, 0.42, 0.42, 90 + k, 0, undefined, 0.6);
+  if (snow) snowPad(p, 78.75, 0.49, 13.4, 1.2, 0.42, 0.12, 5, 0, 0.6);
 }
+
+/** Things that wear their own snow: the general snowfall (beachScene3d.ts snowTops) leaves what stands within r of (x, z) alone. */
+export const OWN_SNOW: readonly { x: number; z: number; r: number }[] = [
+  [9.25, -0.8, 1.35], [13.75, -0.8, 1.35], [5.5, 9, 3.7], [20.5, 7, 2.2], [27, 7.5, 2.75], [31.5, 9.5, 1.8], [35.5, 7.5, 2.4], [77.5, 11.5, 2.6], [78.85, 13.4, 0.85], [75.6, 13.2, 0.4], [5.9, 16.9, 1.5], [8.2, 40, 1.5], [15.2, 41.3, 0.5], [39.5, 18.5, 2.6], [48, 21, 1.5], [62.5, 6.5, 1.2],
+  [13.9, 24.6, 1.5], [9.1, 33.8, 1.5], [23.4, 13.8, 1.35], [30.3, 14.6, 1.35], [9, 2.6, 0.7], [14, 2.6, 0.7], [18.6, 9.2, 0.7], [24, 10.6, 0.7], [31.5, 11.6, 0.7], [38.4, 10.4, 0.7],
+  [10.15, 22.6, 0.6], [12.85, 26.6, 0.6], [10.15, 34, 0.6], [7.3, 38.4, 0.6], [15.7, 38.4, 0.6],
+].map(([x, z, r]) => ({ x: x!, z: z!, r: r! }));
 
 const rad = (u: number): number => ((TOWER.footDeg - u) * Math.PI) / 180;
 const STEPS = 30;
@@ -569,7 +534,7 @@ export function lighthouse(p: P): void {
     const u = 17 + (i / 33) * 312;
     boulder(g, Math.cos(rad(u)) * (6 + rnd(i) * 0.4), 0.05, Math.sin(rad(u)) * (6 + rnd(i) * 0.4), 0.66 + rnd(i + 40) * 0.26, i + 60, i % 3 ? ROCK() : DARKROCK());
   }
-  for (const u of [-13, 13]) lanternPost(p, x + Math.cos(rad(u)) * 6.5, 0, z + Math.sin(rad(u)) * 6.5);
+  for (const u of [-13, 13]) lampPost(p, x + Math.cos(rad(u)) * 6.5, 0, z + Math.sin(rad(u)) * 6.5, 2.1, 1.2);
 }
 /** Every solid of the data has something standing on it: beachBudget.test.ts checks this list against it. */
 export const BUILT: readonly BeachSolid['id'][] = ['boathouse', 'stall', 'fishstall', 'netrack', 'smokehut', 'quaycrates', 'crane', 'tidepost', 'fire', 'rowboat', 'bell', 'hullnorth', 'hullsouth', 'mast', 'bow', 'keeperhut'];
