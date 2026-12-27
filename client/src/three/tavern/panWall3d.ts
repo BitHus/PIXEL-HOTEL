@@ -37,8 +37,8 @@ export function panWall(time: THREE.IUniform<number>): THREE.Group {
   c.board(sw, 0.06, 0.27, 'oak', sx, shelf.y - 0.06, 0.135, { edge: 0.016, streaks: 3 });
   for (const s of [-1, 1]) c.sawn([[0, 0], [0.2, 0], [0.2, -0.045], [0.12, -0.075], [0.085, -0.17], [0, -0.17]], 0.075, 'chestnut', sx + s * (sw / 2 - 0.15), shelf.y - 0.06, 0, { rot: [0, -Math.PI / 2, 0], edge: 0.014 });
   crock(c, 0.02, 0.14, 0.095, 0.21, 'cream', 'cream');
-  crock(c, 0.255, 0.135, 0.115, 0.285, 'pewter', 'pewter');
-  crock(c, 0.49, 0.14, 0.095, 0.2, 'cast', 'castLit');
+  crock(c, 0.255, 0.135, 0.115, 0.285, 'stone', 'stone');
+  crock(c, 0.49, 0.14, 0.095, 0.2, 'ashlarJoint', 'ashlarJoint');
   // The candle: a stub in an iron dish.
   c.turn([[0, 0], [0.05, 0], [0.082, 0.022], [0.074, 0.026], [0.04, 0.012], [0, 0.012]], 14, 'cast', candle.x, candle.y, 0.15);
   c.turn([[0, 0], [0.037, 0], [0.034, 0.1], [0.028, 0.11], [0, 0.104]], 12, 'wax', candle.x, candle.y + 0.012, 0.15);
