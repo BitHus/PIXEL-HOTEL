@@ -11,7 +11,8 @@ import { reducedMotion } from '../kit.ts';
 import { Craft } from '../models/craft.ts';
 import { CloseLook3d, END, shader } from './closeLook3d.ts';
 import { easeGlide } from './closeShot.ts';
-import { COOK, EARS, fistAt, PAN, panDeg, panPoint, panView, SPOON_LONG, SPOON_R, spoonHome } from './panShot.ts';
+import { ARMS, COOK, EARS, fistAt, PAN, panDeg, panPoint, panView, SPOON_LONG, SPOON_R, spoonHome } from './panShot.ts';
+import { bareWall, panWall } from './panWall3d.ts';
 import { STIR_GREEN } from './stirPlan.ts';
 
 export interface PanPicture {
@@ -46,9 +47,7 @@ function panAndStep(): THREE.Group {
   }
   // A red cloth over the ear at the free hand: iron on a fire is hot.
   c.at([PAN.x, foot + h - 0.055, PAN.z], [0, -EARS[0] * RAD, 0], 1, () => {
-    c.tube([[r + 0.118, 0.034, -0.065], [r + 0.128, 0.038, 0], [r + 0.118, 0.034, 0.065]], 0.045, 'russet', 8);
-    c.board(0.022, 0.16, 0.13, 'russet', r + 0.165, -0.13, 0, { edge: 0.008, taper: [1, 0.92], rot: [0, 0, 0.1] });
-    c.board(0.02, 0.1, 0.12, 'russetLit', r + 0.08, -0.07, 0, { edge: 0.008 });
+    c.fleece(r + 0.09, [[-0.2, -0.2, 0.1], [-0.1, -0.185, 0.115], [0.0, -0.155, 0.12], [0.06, -0.09, 0.125], [0.08, 0, 0.125], [0.05, 0.1, 0.12], [-0.06, 0.15, 0.11]], 0.022, 8, 'oxblood');
   });
   // The step: two sawn sides and two boards.
   for (const s of [-1, 1]) c.board(0.05, COOK.step - 0.05, 0.36, 'chestnut', COOK.x + s * 0.24, 0, COOK.z, { edge: 0.012 });
@@ -87,6 +86,8 @@ export class PanScene3d extends CloseLook3d {
   private readonly disc = new THREE.CylinderGeometry(0.6, 0.66, 0.32, 16, 1);
   private readonly green: Mesh;
   private readonly steam: Mesh<THREE.PlaneGeometry>;
+  /** The wall behind it, where a bare one stands. */
+  private readonly wall: THREE.Group;
   private readonly turned = BITS.map((b) => b.a);
   private food: Cook['food'] | null = null;
   private wet = true;
@@ -104,7 +105,9 @@ export class PanScene3d extends CloseLook3d {
     super('panSet', panView, 1.75);
     // The room's steam puffs are balls for a view from far away; the pan has its own steam.
     this.away = (o) => o.name === 'wordSign' || o.name === 'particles3d';
+    this.mood = { white: 0.55, lamp: 0.55, sky: 0.8, fill: 0.95 };
     const time = { value: 0 };
+    this.wall = panWall(time);
     this.broth = new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), shader({ uC: { value: new THREE.Color() }, uL: { value: new THREE.Color() }, uTime: time, uSpin: { value: 0 }, uTip: { value: new THREE.Vector2() }, uMove: { value: 0 }, uWet: { value: 1 } }, `
       uniform vec3 uC; uniform vec3 uL; uniform float uTime; uniform float uSpin; uniform vec2 uTip; uniform float uMove; uniform float uWet;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -175,27 +178,34 @@ export class PanScene3d extends CloseLook3d {
       }`, { transparent: true, depthWrite: false }));
     this.steam.position.set(PAN.x + 0.03, PAN.stew + 0.02, PAN.z - 0.06);
     this.steam.renderOrder = 3;
-    this.root.add(panAndStep(), this.broth, this.bits, this.green, this.spoon, this.steam);
+    this.root.add(panAndStep(), this.broth, this.bits, this.green, this.spoon, this.steam, this.wall);
     this.root.traverse((x) => { x.castShadow = x.receiveShadow = false; x.raycast = () => {}; });
     scene.add(this.root);
   }
 
   /** Puts the set on the range that stands at `at`: seen from the long side the doll is at (`front` = which way the range looks). */
-  place(at: THREE.Vector3, front: THREE.Vector3, doll: THREE.Vector3): void {
+  place(at: THREE.Vector3, front: THREE.Vector3, doll: THREE.Vector3, room: THREE.Object3D): void {
     const near = (doll.x - at.x) * front.x + (doll.z - at.z) * front.z >= -0.2 ? 1 : -1;
     this.yaw = Math.atan2(front.x * near, front.z * near);
     this.put(at);
+    const wall = bareWall(room, at, { x: Math.sin(this.yaw), z: Math.cos(this.yaw) });
+    this.wall.visible = wall !== null;
+    this.wall.position.z = -(wall ?? 0);
   }
   /** Where the doll stands on its step (world), and which way it looks. */
   cook(out: THREE.Vector3): THREE.Vector3 {
     return this.root.localToWorld(out.set(COOK.x, COOK.step, COOK.z));
   }
   look(): number {
-    return this.yaw + Math.PI + 0.06;
+    return this.yaw + Math.PI + COOK.turn;
   }
   /** How far the doll is there, 0..1. */
   get there(): number {
     return easeGlide(this.k);
+  }
+  /** How big and how long the arms are now: they grow with the glide. */
+  arms(at: 'spoon' | 'cloth'): [stretch: number, girth: number] {
+    return [1 + (ARMS[at] - 1) * this.there, 1 + (ARMS.girth - 1) * this.there];
   }
   /** Where the fist goes (world), and the free hand: at the cloth on the ear. */
   fist(out: THREE.Vector3): THREE.Vector3 {

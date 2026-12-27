@@ -22,8 +22,6 @@ import './stir3d.css';
 const LEARNED_KEY = 'pb_stir_learned';
 const POP_MS = 1_100;
 const EDGE = 120;
-/** How much the short arms may grow to be on the work. */
-const ARM = 1.45;
 const [AT, FRONT] = [new THREE.Vector3(), new THREE.Vector3()];
 
 export interface Stir3dHooks {
@@ -92,7 +90,7 @@ export function setupStir3d(h: Stir3dHooks) {
     const batch = openNow(stove);
     if (!model || !batch) return;
     cook = batch;
-    if (look === null && !scene.on) scene.place(model.getWorldPosition(AT), FRONT.set(0, 0, 1).transformDirection(model.matrixWorld), h.me.c.root.position);
+    if (look === null && !scene.on) scene.place(model.getWorldPosition(AT), FRONT.set(0, 0, 1).transformDirection(model.matrixWorld), h.me.c.root.position, h.room.group);
     look = stove;
     result = null;
   };
@@ -282,8 +280,8 @@ export function setupStir3d(h: Stir3dHooks) {
     c.face(scene.look());
     c.root.position.lerp(scene.cook(AT), scene.there);
     c.root.updateMatrixWorld(true);
-    c.reachTo('L', scene.fist(AT), 1, Infinity, ARM);
-    c.reachTo('R', scene.ear(AT), 1, Infinity, ARM);
+    c.reachTo('L', scene.fist(AT), 1, Infinity, ...scene.arms('spoon'));
+    c.reachTo('R', scene.ear(AT), 1, Infinity, ...scene.arms('cloth'));
     c.root.updateMatrixWorld(true);
     scene.grab(c.socket('palmL').getWorldPosition(AT));
     h.me.trayGroup.position.lerp(c.root.worldToLocal(scene.tray(AT)), scene.there);
