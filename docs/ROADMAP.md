@@ -1,6 +1,6 @@
 # PocketBarrel 3D roadmap
 
-> 23 Dec evening: LIVE is 412a1ca1 (server and site, SAVE 71; check 13385 green, release playtest GO, database backup first). What runs next: vault 06 Team/Nu bezig and Bouwlijst. The current state and THE ONE ORDERED BACKLOG are under NOW below. Everything under it is detail per id.
+> 27 Dec: LIVE is ee2a91bf3 (client; server fb4a552b7, SAVE 79). The bundle release after it is running, see vault 06 Team/Nu bezig. The ordered backlog under NOW below dates from 23 Dec.
 
 **ORDER:** see 'Top 10' under NOW (23 Dec). The order line of 22 Dec is in ROADMAP-DONE.md.
 
@@ -31,9 +31,10 @@ Source of order: Game vault `06 Team/Bouwlijst.md` (kept by the manager; grows a
 - Team size, models and prompts: pixel-hotel-team/AREA-QUEUE.md. The old NOW block and round rules are word for word in ROADMAP-DONE.md, 'OLD NOW BLOCK, moved 22 Dec'.
 
 **NOW** (docs run 23 Dec; the live SERVER build was read from /api/health, that the site is the same commit comes from the manager; the listed ideas were searched for in the code and git log, nothing was played)
-- LIVE: 412a1ca1 (server and site, SAVE 71, deployed 23 Dec ~22:30). Before it: 4e861ed4 (22 Dec). In it: everything of 7c5e4846 (mine M1 to M4, kitchen K1, crypt C1 to C5 with new monsters and halls, fishing F1 to F4, market M0 to M2, land look, the tavern of your own, the village town) plus the woodland (woods1) and the cheaper, richer tavern drawing (draw1). GitHub main is the same commit.
-- IN THE BUNDLE, NOT LIVE, NOT CHECKED: claude/bundle-21dec (1966b014): the food counter on the bar (SAVE 71) and the woodland polish (seasons, low trees near the camera).
-- RUNNING 23 Dec: finishing that bundle together with story chapter 1 with the frog (claude/story1-23dec).
+- LIVE 27 Dec: ee2a91bf3 (client only; server fb4a552b7, SAVE 79). Older live history: docs/NEWS.md.
+- IN THE BUNDLE, NOT LIVE (27 Dec, release running): drag into stations and forge hammering, one control scheme with taupe buttons, pouring over your own shoulder, whole walls in mine and crypt, faster start (straight on the square), calmer HUD, run-exit and button fixes, small leftovers.
+- NOT IN THIS RELEASE: the one warm market on the square (reverted, a cosier square picture first) and the cooking pan view (being improved).
+- RUNNING 27 Dec: pan view improvement, forge close view, cosier square picture, release of the bundle.
 - PARKED: claude/loop1-cheese-wip (5dc00034), half a ripening cheese: cheese.ts, ripeChoice.ts and houseGlance.ts are missing, and it still claims SAVE 70, which the woodland now uses. Take over the numbers, not the branch.
 - SHIP ORDER for the SAVE 71 bundle: full `npm run check` on the final head, migration 70 -> 71 tested, short play test, database backup, deploy with DEPLOY_SERVER=1 (server first), /api/health says 71, push main, load the site.
 
@@ -62,8 +63,8 @@ Source of order: Game vault `06 Team/Bouwlijst.md` (kept by the manager; grows a
   - [ ] A travelling Caller with a three-step ask. M. BIG-TAV-2 (slice 1 is built).
   - [ ] A hidden back room in the cellar with special recipes. M-L. R21-TAV-2.
 - KITCHEN AND CELLAR
-  - [x] Pantry, sink, cellar ledger, tasting at the cask and a new cask card all do something. R22-KITCHEN-2 (built 23 Dec, not live).
-  - [~] Stir the pan yourself: built 23 Dec, not live (GameAPI stirCook). Open: coal makes the fire hotter (a choice on startCook). S. R22-KITCHEN-3.
+  - [x] Pantry, sink, cellar ledger, tasting at the cask and a new cask card all do something. R22-KITCHEN-2 (built 23 Dec, live).
+  - [~] Stir the pan yourself: built 23 Dec, live (GameAPI stirCook). Open: coal makes the fire hotter (a choice on startCook). S. R22-KITCHEN-3.
   - [ ] Mine spores in the cellar: caps give them and they grow there; left is saying so on the cards. S. R22-KITCHEN-4.
 - CRYPT
   - [ ] Each enemy its own attack with a sign you can learn. L. R22-FIGHT-6.

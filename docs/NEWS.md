@@ -1,18 +1,28 @@
-- 26 Dec (bundle, not live): put dishes on the food counter and ore in the forge straight from your bag: tap it and it goes in.
-- 26 Dec (bundle, not live): tools, mugs, lanterns and buckets sit properly in your hand, and you wave with your free one.
-- 26 Dec (bundle, not live): every crypt run is different (six floor shapes, stronger moods, sometimes a find; foes stay hidden in the dark).
-- 26 Dec (bundle, not live): the title picture shows at once; the Midwinter board at the fountain is gone.
-- 26 Dec (bundle, not live): every mine run is different (five moods, six floor shapes, special floors, two shafts to two maps).
-- 26 Dec (bundle, not live): tools must be in your hand, one tap takes or holds them; a ring and bubble on usable things; a new tap turns a swimmer at once; the dog corner is in view outside your tavern.
-25 Dec 2026 (not live yet): crypt: monsters no longer stand inside each other, so you can see who is about to strike.
+- 27 Dec (bundle, not live yet): coming out of the mine or crypt always puts you in a real place; the loose potion button is gone, the hotbar follows your hand and Roll says its name.
+- 27 Dec (bundle, not live yet): a calmer screen: the place name sits at the top, the held item's name beside the round buttons, a quieter Midwinter button and fewer 'new' words.
+- 27 Dec (bundle, not live yet): you pour over your own doll's shoulder, with a big cask and glass and the green band in the glass.
+- 27 Dec (bundle, not live yet): one hand button, one second button and the bar everywhere; the tool in your hand only changes when you choose it.
+- 27 Dec (bundle, not live yet): drag things into stations and out again; your doll hammers the bar at the forge in full view, and a tap on the anvil or fire opens it.
+- 27 Dec (bundle, not live yet): walls in the mine and crypt sink and rise whole, nothing blinks in or out.
+- 27 Dec (bundle, not live yet): you open straight on the square when that is where you left off, and the tavern opens before the other places load.
+- 27 Dec (bundle, not live yet): your stick rounds corners, the fishing rod sits solid in your hands, the town dog is easier to see and hot dishes steam.
+- 27 Dec (bundle, not live yet): small things: Escape leaves the pour view, a tap on a park tree chops when you arrive, no telling-off for a guest lost while you were away.
+- 27 Dec: LIVE ee2a91bf3 (client only, SAVE 79): the 26 Dec lines below.
+- 26 Dec (live 27 Dec): put dishes on the food counter and ore in the forge straight from your bag: tap it and it goes in.
+- 26 Dec (live 27 Dec): tools, mugs, lanterns and buckets sit properly in your hand, and you wave with your free one.
+- 26 Dec (live 27 Dec): every crypt run is different (six floor shapes, stronger moods, sometimes a find; foes stay hidden in the dark).
+- 26 Dec (live 27 Dec): the title picture shows at once; the Midwinter board at the fountain is gone.
+- 26 Dec (live 27 Dec): every mine run is different (five moods, six floor shapes, special floors, two shafts to two maps).
+- 26 Dec (live 27 Dec): tools must be in your hand, one tap takes or holds them; a ring and bubble on usable things; a new tap turns a swimmer at once; the dog corner is in view outside your tavern.
+25 Dec 2026 (live): crypt: monsters no longer stand inside each other, so you can see who is about to strike.
 - 26 Dec: LIVE 6d93aa92f (client only, SAVE 77): less yellow, playtest fixes, the catch wall and the night work.
-25 Dec 2026 (not live yet): the mine waits while you read a question, lamps and candles give calm light, trees in the park stay whole, heath and moss get grass and flowers.
-25 Dec 2026 (not live yet): your land: streams and ponds have a soft shore, wild stones are drawn, and no round hole in the water when you stand at the side.
-25 Dec 2026 (not live yet): true colours: no yellow wash over the beach, your land, the park, the town and the carnival; lamps are small and warm white.
-25 Dec 2026 (not live yet): now and then a small group leaves a note at your tavern door; get ready what they ask for and let them come when it suits you.
-25 Dec 2026 (not live yet): South Beach has new palms with snow on their leaves in winter; the keg rack, brew vat, stove and bar piece have clear new pictures.
-25 Dec 2026 (not live yet): no more speckled see-through in the park and on your land; you shine through instead.
-25 Dec 2026 (not live yet): the carnival has a big striped tent, different stalls and lies in the fields outside town; mugs, plates, brooms, rods and cans are big enough to see in your hand.
+25 Dec 2026 (live): the mine waits while you read a question, lamps and candles give calm light, trees in the park stay whole, heath and moss get grass and flowers.
+25 Dec 2026 (live): your land: streams and ponds have a soft shore, wild stones are drawn, and no round hole in the water when you stand at the side.
+25 Dec 2026 (live): true colours: no yellow wash over the beach, your land, the park, the town and the carnival; lamps are small and warm white.
+25 Dec 2026 (live): now and then a small group leaves a note at your tavern door; get ready what they ask for and let them come when it suits you.
+25 Dec 2026 (live): South Beach has new palms with snow on their leaves in winter; the keg rack, brew vat, stove and bar piece have clear new pictures.
+25 Dec 2026 (live): no more speckled see-through in the park and on your land; you shine through instead.
+25 Dec 2026 (live): the carnival has a big striped tent, different stalls and lies in the fields outside town; mugs, plates, brooms, rods and cans are big enough to see in your hand.
 25 Dec 2026 (live 25 Dec): great hall: the fire is in full view, the hearth is wider, the light is clean and it is evening outside again.
 25 Dec 2026 (live 25 Dec): outside your tavern it is day when it is day; the crypt waits while you answer a question; the guide shows what to do when your taps run dry.
 25 Dec 2026 (live 25 Dec): the great hall has dressed stone walls, a big stone hearth, oak feast tables and carved thrones.
