@@ -18,7 +18,7 @@ import { faceTiles } from './faceVariants.ts';
 import { sidePick, streamPick } from '../realm/realmMeshCore.ts';
 import { addGemShimmer, addStream, updateGemShimmer } from './gemShimmer3d.ts';
 import { HEARTS, JEWEL_LIGHT_SHARE } from './gemHearts.ts';
-import { findModel } from './findModels3d.ts';
+import { findMaterial, findModel } from './findModels3d.ts';
 import { doorSwing, flameFlicker, toyBodyMaterial, toyFlameMaterial, toyModel, type ToyKind } from './toyModels3d.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { duskGlow } from '../fx/duskGlow.ts';
@@ -205,7 +205,7 @@ export class BlockLayer3d {
     const looks = new Map([...lookOf.values()].map((l) => [l.key, l]));
     this.apply(this.ids, byLook, (key) => {
       if (key.startsWith(TOY)) return { geo: toyModel(key.slice(TOY.length) as ToyKind).body, mat: toyBodyMaterial(), shadow: true };
-      if (key.startsWith(FIND)) return { geo: findModel(key.slice(FIND.length)) ?? geo, mat: toyBodyMaterial(), shadow: true };
+      if (key.startsWith(FIND)) return { geo: findModel(key.slice(FIND.length)) ?? geo, mat: findMaterial(key.slice(FIND.length)), shadow: true };
       const gemmed = GEM_SHAPED.exec(key);
       if (gemmed) return { geo: gemShapeCached(gemmed[1] as GemShapeKind), mat: materialsOf(looks.get(key.slice(0, gemmed.index))!), shadow: true };
       const streamed = STREAMED.exec(key);

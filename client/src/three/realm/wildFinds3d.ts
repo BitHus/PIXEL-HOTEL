@@ -10,6 +10,8 @@ import { getMaterialType, getWildFindDef, type GameAPI, type GainList, type Mate
 import type { Toast } from '../../ui/toast.ts';
 import type { Screen } from '../core/input.ts';
 import { hex } from '../kit.ts';
+import { finishMaterialLean } from '../models/finish.ts';
+import { pearlShellGeo } from '../models/pearlShell.ts';
 import { nearestFinds, type PlacedFind, placedFindsNear, pickWildOnScreen, RING_MUSHROOM, RING_MUSHROOMS_MAX, ringGlow, WILD_BUDGET, WILD_MODELS, WILD_PARTS_MAX, WILD_POLL_MS, WILD_SEE, wildPhase, wildPose, wildTakeLine } from './wildFindsPlan.ts';
 
 export interface WildFindsHooks {
@@ -40,6 +42,8 @@ interface Shown {
 
 const GLOW_K = 1.7;
 const SPARK_K = 1.6;
+/** The open side of a pearl shell looks at the camera's resting corner. */
+const SHELL_TURN = Math.PI / 4;
 const WHITE = new THREE.Color(1, 1, 1);
 
 export function createWildFinds3d(h: WildFindsHooks) {
@@ -64,6 +68,21 @@ export function createWildFinds3d(h: WildFindsHooks) {
   mesh.visible = false;
   mesh.setColorAt(0, new THREE.Color(1, 1, 1)); // makes instanceColor
   group.add(mesh);
+  // PEARL SHELL (27 Dec): a shell with a real pearl, one mesh of its own that is made and drawn only while such a shell stands near.
+  let shells: THREE.InstancedMesh | null = null;
+  function putShells(at: readonly { id: string; x: number; y: number; z: number }[]): void {
+    if (at.length && !shells) {
+      shells = new THREE.InstancedMesh(pearlShellGeo(), finishMaterialLean(), WILD_BUDGET.shown);
+      shells.frustumCulled = false;
+      group.add(shells);
+    }
+    if (!shells) return;
+    shells.visible = at.length > 0;
+    shells.count = Math.min(at.length, WILD_BUDGET.shown);
+    if (!at.length) return;
+    at.slice(0, shells.count).forEach((s, i) => shells!.setMatrixAt(i, m4.compose(pos.set(s.x + 0.5, s.y, s.z + 0.5), q.setFromEuler(e.set(0, SHELL_TURN, 0)), sc.set(1, 1, 1))));
+    shells.instanceMatrix.needsUpdate = true;
+  }
 
   let all: WildFindView[] = [];
   let ring: MushroomRing | null = null;
@@ -258,6 +277,7 @@ export function createWildFinds3d(h: WildFindsHooks) {
           put(n++, pt, f.x + 0.5, f.y, f.z + 0.5, pose.sway, 1, pt.glow ? GLOW_K : 1);
         }
       }
+      putShells([...shown.filter((s) => s.view.spot.kind === 'pearl_shell').map(({ view: { spot: s } }) => ({ id: s.id, x: s.x, y: s.y + 1, z: s.z })), ...placed.slice(0, room).filter((f) => f.kind === 'pearl_shell')]);
       if (ring) {
         const me = h.avatar();
         if (Math.hypot(ring.x + 0.5 - me.x, ring.z + 0.5 - me.z) <= 24) {
@@ -287,6 +307,7 @@ export function createWildFinds3d(h: WildFindsHooks) {
       lastPoll = -Infinity;
       mesh.count = 0;
       mesh.visible = false;
+      putShells([]);
     },
     /** e2e / perf: finds standing, drawn, instances, draw calls, the ring, the drawn spots. */
     stats(): { placed: { kind: string; x: number; y: number; z: number }[]; finds: number; shown: number; parts: number; calls: number; ring: MushroomRing | null; inRing: boolean; spots: { id: string; kind: string; x: number; y: number; z: number }[] } {
@@ -295,7 +316,7 @@ export function createWildFinds3d(h: WildFindsHooks) {
         finds: all.length,
         shown: shown.length,
         parts: mesh.count,
-        calls: mesh.visible ? 1 : 0,
+        calls: (mesh.visible ? 1 : 0) + (shells?.visible ? 1 : 0),
         ring,
         inRing,
         spots: shown.map((s) => ({ id: s.view.spot.id, kind: s.view.spot.kind, x: s.view.spot.x, y: s.view.spot.y, z: s.view.spot.z })),

@@ -1,7 +1,7 @@
 // THE ONE SKULL (27 Dec, owner: "de skelethoofden zijn nog wel echt lelijk"; sheet schedel-parel, variant A): a big round brain case, fat brows, deep
 // hollow sockets, a nose notch, cheekbones, a jaw and four square teeth. Grown in Blender (art-src/blender/build_skull.py), read from skullData.ts.
-// Every skull on furniture and in the crypt is this one. Three sizes: 'big' (434 triangles, the eye-catcher), 'small' (208) and 'far' (124, heaps and
-// walls), with 32, 48 and 40 more for the teeth and the nose. Looks along +z, its chin at y = 0; at scale r it is 2r wide and 2.02r high.
+// Every skull on furniture and in the crypt is this one. Four sizes: 'big' (434 triangles, the eye-catcher), 'small' (202), 'far' (122, heaps and
+// walls) and 'face' (about 294, the crypt's walking dead: the net is fine in the face and coarse where the helmet sits), with 32 to 48 more for the teeth and the nose. Looks along +z, its chin at y = 0; at scale r it is 2r wide and 2.02r high.
 import * as THREE from 'three';
 import { type Craft, TONE } from './craft.ts';
 import { SKULL_DATA } from './skullData.ts';

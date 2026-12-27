@@ -6,8 +6,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hex } from '../kit.ts';
+import { finishMaterialLean } from '../models/finish.ts';
+import { pearlShellGeo } from '../models/pearlShell.ts';
 import { WILD_MODELS } from '../realm/wildFindsPlan.ts';
 import { BLOCK_H, BLOCK_W } from './blockLayout.ts';
+import { toyBodyMaterial } from './toyModels3d.ts';
 
 /** How much brighter a rare find's glow parts are drawn (as on the land, wildFinds3d GLOW_K). */
 const GLOW_K = 1.7;
@@ -17,6 +20,13 @@ const cache = new Map<string, THREE.BufferGeometry | null>();
 export function findModel(kind: string, sparkle = true): THREE.BufferGeometry | null {
   const key = sparkle ? kind : kind + ' plain'; // the bag icon leaves the sparkle out: it is an effect, not a piece of the thing
   if (cache.has(key)) return cache.get(key)!;
+  if (kind === 'pearl_shell') {
+    // A grown net with a real pearl; it keeps its shape (no squeeze to the box) and needs no sparkle in a calm room.
+    const g = pearlShellGeo(!sparkle).clone().rotateY(Math.PI / 4).scale(BLOCK_W, BLOCK_W, BLOCK_W).translate(0, -BLOCK_H / 2, 0);
+    g.computeBoundingSphere();
+    cache.set(key, g);
+    return g;
+  }
   const parts = WILD_MODELS[kind]?.filter((pt) => sparkle || !pt.spark);
   let out: THREE.BufferGeometry | null = null;
   if (parts && parts.length > 0) {
@@ -50,3 +60,6 @@ export function findModel(kind: string, sparkle = true): THREE.BufferGeometry | 
   cache.set(key, out);
   return out;
 }
+
+/** The material of a placed find: the pearl shell is finished (its pearl shines), the others are plain coloured boxes. */
+export const findMaterial = (kind: string): THREE.Material => (kind === 'pearl_shell' ? finishMaterialLean() : toyBodyMaterial());

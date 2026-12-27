@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { glow, iron, rod, type Build } from './common.ts';
 import { rb, sph } from './chunky.ts';
 import { dot } from './chunky2.ts';
+import { skullGeo, skullMat } from './skull.ts';
 
 /** A crypt shard: a tall glowing eight-sided crystal (stretch = height / width). */
 function shard(g: THREE.Group, r: number, x: number, y: number, z: number, stretch = 1.7, tilt = 0): THREE.Mesh {
@@ -33,10 +34,12 @@ function shardReliquary(g: THREE.Group): void {
   rb(g, 0.84, 0.46, 0.7, 'slate', 0, 0, 0, 0.08);
   rb(g, 0.9, 0.08, 0.76, 'cream', 0, 0.46, 0, 0.03);
   rb(g, 0.7, 0.04, 0.56, 'plum', 0, 0.54, 0, 0.02);
-  // Bone studs on the front and a small skull plate in the middle.
+  // Bone studs on the front and a small skull in the middle.
   for (const x of [-0.3, 0.3]) dot(g, 0.04, 'cream', x, 0.24, 0.36);
-  sph(g, 0.08, 'cream', 0, 0.26, 0.34).scale.set(1, 0.9, 0.6);
-  for (const x of [-0.03, 0.03]) dot(g, 0.018, 'dusk', x, 0.27, 0.4);
+  // 27 Dec: the shared skull (models/skull.ts), half sunk in the wood.
+  const skull = new THREE.Mesh(skullGeo('far', 0.09), skullMat);
+  skull.position.set(0, 0.16, 0.33);
+  g.add(skull);
   shard(g, 0.12, 0, 0.78, 0, 1.9);
   shard(g, 0.08, -0.2, 0.68, 0.05, 1.7, 0.25);
   shard(g, 0.08, 0.2, 0.68, -0.05, 1.7, -0.25);
