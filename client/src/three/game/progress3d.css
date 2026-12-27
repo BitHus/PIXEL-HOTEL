@@ -283,3 +283,6 @@
 @media (max-width: 680px) {
   :root #ui .panel > .panel-tabs { margin-top: 6px; }
 }
+
+/* ONE AT A TIME (27 Dec): while the level news shows, the guests' order cards wait behind it (progress3d.ts tellLevel). */
+#ui.level-news:has(.toast:not([hidden])) .orders-strip, #ui.level-news:has(.toast:not([hidden])) .orders-strip * { visibility: hidden; pointer-events: none; }

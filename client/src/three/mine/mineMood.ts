@@ -9,10 +9,10 @@ export const MOOD_LOOKS: Readonly<Record<MineMoodId, ShaftLook>> = {
   mushroom: { piece: 'bigcap', count: 14, light: 'lime', lamp: 'lime', pull: 0.4, speck: 'lime' },
   crystal: { piece: 'cluster', count: 14, light: 'orchid', lamp: 'orchid', pull: 0.45, speck: 'rose' },
   works: { piece: 'scaffold', count: 9, light: 'butter', lamp: 'butter', pull: 0.45, speck: null },
-  dark: { piece: 'lantern', count: 12, light: 'clay', lamp: 'butter', pull: 0.4, speck: null, dim: 0.42 },
+  dark: { piece: 'lantern', count: 12, light: 'clay', lamp: 'butter', pull: 0.4, speck: null, dim: 0.68 },
 };
 /** The pitch-dark floor: darker still, with more lanterns to walk by. */
-const PITCH: ShaftLook = { ...MOOD_LOOKS.dark, count: 18, dim: 0.26 };
+const PITCH: ShaftLook = { ...MOOD_LOOKS.dark, count: 18, dim: 0.45 };
 
 /** The look of the floor a run is on (null = the plain cave of its depth). */
 export function floorLook(run: DungeonRun): ShaftLook | null {
