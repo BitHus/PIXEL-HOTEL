@@ -39,7 +39,7 @@ describe('the forge (section 10c)', () => {
     expect(getPiece('leather_armor')).toMatchObject({ damageReduction: 1, needs: null, bars: { copper_bar: 3 } });
     expect(getPiece('iron_armor')).toMatchObject({ damageReduction: 2, needs: 'leather_armor', bars: { iron_bar: 5 } });
     expect(getPiece('mithril_armor')).toMatchObject({ damageReduction: 3, needs: 'iron_armor', bars: { mithril_bar: 5 } });
-    expect(getPiece('steel_pickaxe')).toMatchObject({ hitsPerSwing: 2, minesMithril: true, bars: { iron_bar: 5, copper_bar: 2 } });
+    expect(getPiece('steel_pickaxe')).toMatchObject({ hitsPerSwing: 2.5, minesMithril: true, bars: { iron_bar: 5, copper_bar: 2 } });
     expect(FORGE.smelting).toEqual([
       { bar: 'copper_bar', ore: 'copper_ore', fee: 2 },
       { bar: 'iron_bar', ore: 'iron_ore', fee: 4 },

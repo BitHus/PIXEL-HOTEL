@@ -5,6 +5,7 @@
 // take a hit is the job of the hit rules (sweepHit.ts, realm/sweepHit.ts): a line stops at the first cell that is not a plain block.
 import { AXE_TIER_OF_AXE, AXE_TREE_HITS, HOE_ENABLED, HOE_ROW, SWEEP_ENABLED, SWEEP_HIT_FACTOR, SWEEP_LINE, SWEEP_TIER_OF_PICKAXE, type SweepTier } from './config/sweep.ts';
 import { ownedAxe, ownedHoe, ownedPickaxe, type AxeType, type PickaxeType } from './gear.ts';
+import { ironSwings } from './nextPick.ts';
 import type { RealmCell } from './realm/grid.ts';
 import type { GearId } from './types.ts';
 
@@ -66,7 +67,7 @@ export function pickaxeEffect(p: PickaxeType): string {
   const tier = SWEEP_TIER_OF_PICKAXE[p.id] ?? 'hand';
   const less = Math.round((1 - SWEEP_HIT_FACTOR[tier]) * 100);
   const blocks = less > 0 ? `Stone and metal blocks break in ${less}% fewer hits. ` : ''; // WG10: the pickaxe is the stone + metal tool
-  return `${blocks}Each swing counts ${p.hitsPerSwing} in the mine.${p.minesMithril ? ' Mines mithril.' : ''}`;
+  return `${blocks}In the mine iron ore takes ${ironSwings(p)} swings.${p.minesMithril ? ' Mines mithril.' : ''}`;
 }
 
 /** Workshop text of an axe: the swings a tree takes (hand = AXE_TREE_HITS.hand). */

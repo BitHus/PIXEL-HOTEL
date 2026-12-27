@@ -9,7 +9,7 @@ export type MineBlockId = 'stone' | 'dirt' | 'clay' | 'coal' | 'copper' | 'iron'
 export interface MineBlockType {
   id: MineBlockId;
   name: string;
-  /** Pickaxe hits to break it (a steel pickaxe swing is 2 hits). */
+  /** Pickaxe hits to break it (a swing counts the pickaxe's hitsPerSwing, forge.json). */
   hits: number;
   /** What it drops (min to max of one item), or null (bedrock). */
   drop: { item: MaterialId; min: number; max: number } | null;

@@ -137,8 +137,9 @@ const HORN: readonly (readonly [number, number])[] = [[1, -0.8], [1, 0.8], [0.36
 const POINT: readonly (readonly [number, number, number, number, number])[] = [
   [44, 199, 44, 276, 31], [77, 203.5, 80, 277, 30], [108, 212, 106, 281.5, 28], [136, 225.5, 129, 288, 25.5], [161, 243, 150, 294, 23], [181, 262.5, 169, 300.5, 20.5], [198, 284.5, 185, 307, 17.5], [209, 304, 202, 313.5, 14.5],
 ];
-/** How each metal pulls the drawn head: reach of the points, droop of the tips, size of the eye. */
-const PICK_SIZE: Readonly<Record<PickTier, readonly [number, number, number]>> = { starter: [1, 1, 1], copper: [1.01, 1.06, 1], iron: [1.03, 1, 1.01], steel: [1.07, 0.94, 1.03] };
+/** How each metal pulls the drawn head: reach of the points, droop of the tips, size of the eye. MINE LADDER 27 DEC: far enough apart to
+ *  tell on a phone's doll: copper short and hooked, iron with a heavy block for an eye, steel long and flat (longer and it scrapes the floor at rest: grip.test.ts). */
+const PICK_SIZE: Readonly<Record<PickTier, readonly [number, number, number]>> = { starter: [1, 1, 1], copper: [0.94, 1.22, 0.98], iron: [1.1, 1, 1.2], steel: [1.13, 0.78, 1.1] };
 
 /** The drawn pickaxe: two curved points out of a bevelled eye, the wedge of the haft on top. Every metal is the same tool, like the sheet's row. */
 export function pickParts(tier: PickTier): ToolPart[] {

@@ -1,4 +1,4 @@
-import { bagMaterials, barLead, barLeadLine, FORGE, getMaterialType, maxSmelts, type Player, type RunBag } from '@pixel-hotel/shared';
+import { bagMaterials, barLead, barLeadLine, FORGE, getMaterialType, maxSmelts, nextPick, nextPickLine, type Player, type RunBag } from '@pixel-hotel/shared';
 import { moneyText } from '../../ui/moneyWord.ts';
 
 /** The result is already banked. Use it to filter recipes, never to add to the player's totals. */
@@ -23,6 +23,18 @@ export async function forgeHint(banked: RunBag, workshopOpen: boolean, readPlaye
   if (missing > 0) return `Workshop → Forge · ${bar} needs ${missing} more ${ore}. Smelting costs ${cost}.`;
   if (!ready) return `Workshop → Forge · ${bar} costs ${cost}. You need ${moneyText(recipe.fee - wallet.gems)} more.`;
   return `Workshop → Forge · ${bar} ready to smelt for ${FORGE.orePerBar} ${ore} and ${cost}.`;
+}
+
+/** MINE LADDER: the next pickaxe (one card line, for every trip once the forge is open); with the best one, or read failure, null. */
+export async function nextPickNote(workshopOpen: boolean, readPlayer: () => Promise<Pick<Player, 'materials' | 'gear'>>): Promise<string | null> {
+  if (!workshopOpen) return null;
+  try {
+    const p = await readPlayer();
+    const next = nextPick(p.gear, (id) => p.materials[id] ?? 0);
+    return next && nextPickLine(next);
+  } catch {
+    return null;
+  }
 }
 
 /** BAR LEAD: what the bar of the best-stocked smeltable haul is FOR (one more card line; reads the bag, changes nothing). */
