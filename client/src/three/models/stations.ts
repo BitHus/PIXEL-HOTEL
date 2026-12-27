@@ -8,7 +8,7 @@ import { rb } from './chunky.ts';
 import { Craft, type Tone } from './craft.ts';
 
 export type StationPart =
-  | 'pot' | 'lid' | 'chunk' | 'bubble' | 'spoon' | 'foam' | 'drop' | 'knife' | 'whole' | 'cut' | 'lever' | 'water' | 'door' | 'hammer' | 'bar' | 'needle' | 'level' | 'flame' | 'stone' | 'meal';
+  | 'lid' | 'chunk' | 'bubble' | 'spoon' | 'foam' | 'drop' | 'knife' | 'whole' | 'cut' | 'lever' | 'water' | 'door' | 'hammer' | 'bar' | 'needle' | 'level' | 'flame' | 'stone' | 'meal';
 type P3 = readonly [number, number, number];
 
 /** The range: where the stew stands (steam and bubbles rise here, tavern/stir3d.ts stirs here). */
@@ -42,7 +42,7 @@ function part(g: THREE.Object3D, work: StationPart, p: P3, make: (c: Craft) => v
   l.userData = { live: true, work, order: o.order ?? 0 };
   if (o.tall) l.scale.y = o.tall; // a level in a glass
   l.visible = !o.hidden;
-  const c = new Craft(0, work === 'pot' || work === 'lid' || work === 'door' || work === 'cut' ? 1 : 0);
+  const c = new Craft(0, work === 'lid' || work === 'door' || work === 'cut' ? 1 : 0);
   make(c);
   c.finish(l);
   g.add(l);
@@ -119,7 +119,11 @@ function stove(g: THREE.Group, w: number): void {
   const [dy, dz] = [DIAL[1], face(3) - 0.02];
   c.turn([[0, 0], [0.142, 0], [0.142, 0.05], [0.118, 0.056], [0.114, 0.04], [0, 0.04]], 12, 'brass', 0, dy, dz, { rot: [Math.PI / 2, 0, 0], trim: true, tones: [undefined, undefined, undefined, undefined, 'cream'] });
   for (const a of [1.6, 2.0]) c.board(0.036, 0.034, 0.006, 'go', Math.sin(a) * 0.09, dy + Math.cos(a) * 0.09 - 0.017, dz + 0.041, { edge: 0, trim: true, rot: [0, 0, -a] });
+  // The pot: fat belly, thick rim, two ears; the stew stands in it.
   const [px, py, pz] = POT;
+  c.turn([[0, 0], [0.2, 0], [0.29, 0.08], [0.31, 0.19], [0.285, 0.3], [0.32, 0.317], [0.32, 0.362], [0.262, 0.362], [0.255, 0.312], [0, 0.312]], 10, 'cast', px, 0.938, pz,
+    { tones: ['cast', 'cast', 'cast', 'cast', 'castLit', 'castLit', 'castLit', 'soot', 'stew'] });
+  for (const s of [-1, 1]) c.tube([[px + s * 0.29, 1.21, pz - 0.09], [px + s * 0.4, 1.225, pz - 0.075], [px + s * 0.4, 1.225, pz + 0.075], [px + s * 0.29, 1.21, pz + 0.09]], 0.03, 'castLit', 5);
   c.finish(g);
   // Banked coals: they stay when the fire sleeps.
   for (const [dx, s] of [[-0.12, 0.09], [0.02, 0.11], [0.14, 0.08]] as const) rb(g, s, 0.045, 0.07, glow('orange', 1.1), dx, 0.0, 0.38, 0);
@@ -128,12 +132,6 @@ function stove(g: THREE.Group, w: number): void {
     q.board(0.022, 0.108, 0.01, 'oxblood', 0, -0.02, 0, { edge: 0 });
     q.turn([[0, 0], [0.02, 0], [0, 0.014]], 6, 'castLit', 0, 0, 0, { rot: [Math.PI / 2, 0, 0] });
   }, { rot: [0, 0, DIAL_AT.cold] });
-  // The pot: fat belly, thick rim, two ears; the stew stands in it. A part of its own: while you stir close by, the wide pan stands there (tavern/panScene3d.ts).
-  part(g, 'pot', [px, 0.938, pz], (q) => {
-    q.turn([[0, 0], [0.2, 0], [0.29, 0.08], [0.31, 0.19], [0.285, 0.3], [0.32, 0.317], [0.32, 0.362], [0.262, 0.362], [0.255, 0.312], [0, 0.312]], 10, 'cast', 0, 0, 0,
-      { tones: ['cast', 'cast', 'cast', 'cast', 'castLit', 'castLit', 'castLit', 'soot', 'stew'] });
-    for (const s of [-1, 1]) q.tube([[s * 0.29, 0.272, -0.09], [s * 0.4, 0.287, -0.075], [s * 0.4, 0.287, 0.075], [s * 0.29, 0.272, 0.09]], 0.03, 'castLit', 5);
-  });
   // The lid: on the pot at rest, leaning on it while it cooks. Roots and bubbles ride the stew.
   part(g, 'lid', [px, 1.3, pz], (q) => {
     q.turn([[0, 0], [0.32, 0], [0.32, 0.035], [0.24, 0.075], [0.08, 0.1], [0, 0.1]], 10, 'cast', 0, 0, 0, { tones: ['cast', 'castLit'] });

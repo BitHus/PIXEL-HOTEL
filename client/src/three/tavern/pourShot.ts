@@ -1,7 +1,6 @@
 // THE POURING VIEW (owner 27 Dec, sheet Bladen/tapscherm.png, proposal B): pure numbers of the close look over your own doll's shoulder: how the room's
 // view glides into it and back, where the mug stands and how the glass, foam and stream stand at a fill. No three.js objects, no DOM; tested in
 // pourShot.test.ts. Drawn by pourScene3d.ts, the numbers of the pour itself come from pour3d.ts (shared/src/pour.ts).
-import type { View } from './closeShot.ts';
 
 /** The set stands on the bar where the tap stand is: x to the right on screen, y from the bar's top, +z toward the doll (cells). */
 export const MUG = { x: 0.22, z: 0.6, r: 0.172, h: 0.42, foot: 0.045 } as const;
@@ -18,12 +17,21 @@ export const NOZZLE_Y = 0.53;
 /** Where the hand holds the handle, from the mug's foot. */
 export const GRIP = { out: 0.3, y: 0.17, turn: -1.05 } as const;
 
-/** The view at rest. */
+/** The view at rest (cells, in the set's own frame) and its lens. */
+export interface View { eye: readonly [number, number, number]; look: readonly [number, number, number]; fov: number }
 export function viewOf(w: number, h: number): View {
   // A tall phone sees a narrow slice: the mug to the right of the shoulder. A wide screen shows the whole doll and more of the hall.
   const wide = Math.max(0, Math.min(1, (w / h - 0.6) / 0.9));
   return { eye: [0.95, 0.98, 3], look: [0.04 - 0.09 * wide, 0.25, MUG.z], fov: 40 };
 }
+
+/** The glide in and out (s): in is quick (the finger may already hold), out a touch calmer. */
+export const GLIDE_IN_S = 0.3;
+export const GLIDE_OUT_S = 0.26;
+/** How far the glide is after `dt` more seconds, and its eased place. */
+export const glide = (k: number, open: boolean, dt: number, still: boolean): number =>
+  still ? (open ? 1 : 0) : Math.max(0, Math.min(1, k + (open ? dt / GLIDE_IN_S : -dt / GLIDE_OUT_S)));
+export const easeGlide = (k: number): number => 1 - (1 - k) ** 3;
 
 /** The height of the drink in the glass (from the mug's foot) at a level 0..1. */
 export const drinkY = (level: number): number => MUG.foot + INNER_H * Math.max(0, Math.min(1, level));

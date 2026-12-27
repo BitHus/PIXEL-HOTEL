@@ -1,38 +1,36 @@
 // STIR THE PAN (R22-KITCHEN-3, vault 'Keuken en kelder opnieuw' K3). While a dish cooks, one round spoon button floats over the nearest pan
 // (in place of its timer ring): press and hold, the spoon goes round, let go in the green and the dish is ready sooner. Voluntary, once per
-// batch, a miss costs nothing. The rule is shared cooking.ts stirCook through GameAPI; this file shows it.
-// OVER YOUR OWN SHOULDER (owner 27 Dec, sheet poppetje-aan-het-werk.png, panel 1): the press on the spoon stirs at once, as before, while the view glides
-// behind your doll to the pan (panScene3d.ts); its spoon is the pointer. After a miss, or after a walk to the range, the view stays with the same low panel as
-// the pouring (closePanel.ts): Hold, a way back, and the dish. A press anywhere on the picture stirs too. A good stir, a walk or a panel ends it.
+// batch, a miss costs nothing. The rule is shared cooking.ts stirCook through GameAPI; this file shows it: the gauge, the close look (stirPicture.ts), the arm, the spoon
+// and swirl in the pot, steam, sound and a grade word in the pour gauge's style.
 import * as THREE from 'three';
-import { cookYield, getMaterialType, STOVE_REACH_PX, stirGrade, stirOpen, stirTurn, type Cook, type FurnitureItem, type GameAPI, type StirGrade } from '@pixel-hotel/shared';
+import { STIR_TURN_MS, STOVE_REACH_PX, stirGrade, stirTurn, type FurnitureItem, type GameAPI } from '@pixel-hotel/shared';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { haptic } from '../core/haptics3d.ts';
+import { itemColor } from '../core/itemColor.ts';
+import type { Particles3d } from '../core/particles3d.ts';
+import { hex, U } from '../kit.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
-import { materialIconUrl } from '../../ui/itemIcon.ts';
-import { buildSlot } from '../../ui/slot.ts';
-import { createClosePanel } from './closePanel.ts';
-import { PanScene3d } from './panScene3d.ts';
-import { STIR_CUE, STIR_GREEN, stirDeg, stirPhase, stirPop, stirTarget, type StirPhase } from './stirPlan.ts';
+import { POT } from '../models/stations.ts';
+import { createStirPicture } from './stirPicture.ts';
+import { STIR_GREEN, stirDeg, stirPop, stirTarget } from './stirPlan.ts';
 import type { TavernStore } from './tavernStore.ts';
 import './stir3d.css';
 
 const LEARNED_KEY = 'pb_stir_learned';
+/** The mouth of the stove's pot in the model's own space. */
+const MOUTH = new THREE.Vector3(...POT);
 const POP_MS = 1_100;
 const EDGE = 120;
-/** How much the short arms may grow to be on the work. */
-const ARM = 1.45;
-const [AT, FRONT] = [new THREE.Vector3(), new THREE.Vector3()];
 
 export interface Stir3dHooks {
   api: GameAPI;
-  scene: THREE.Scene;
   ui: HTMLElement;
   store: TavernStore;
   room: RoomView3d;
   me: OwnAvatar3d;
+  particles?: Particles3d | undefined;
   storage?: SaveStorage | undefined;
   toScreen(p: THREE.Vector3): { x: number; y: number };
   /** True while something else owns the screen or the hand (a panel, a pour, another place). */
@@ -60,14 +58,20 @@ export function setupStir3d(h: Stir3dHooks) {
   pop.append(word, sub);
   h.ui.append(button, pop);
 
-  const scene = new PanScene3d(h.scene);
-  const panel = createClosePanel(h.ui, { word: 'Hold', label: 'Hold to stir the pan', press: () => press(), release: () => release(), lost: () => letGo(), leave: () => (look = null) });
-  panel.box.classList.add('stir3d-look');
-  // A press anywhere on the picture stirs; it lies under the HUD, so the player, the gems and the Menu keep their taps.
-  const field = document.createElement('div');
-  field.className = 'stir3d-field';
-  field.hidden = true;
-  h.ui.prepend(field);
+  // In the pot: a wooden spoon and a pale swirl on the broth, only while stirring.
+  const inPot = new THREE.Group();
+  inPot.userData.dynamic = true;
+  const spoon = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.03, 0.5, 6).translate(0, 0.2, 0), new THREE.MeshStandardMaterial({ color: hex('tan'), roughness: 0.8 }));
+  spoon.position.set(0.1, 0, 0);
+  spoon.rotation.z = -0.32;
+  const swirl = new THREE.Mesh(new THREE.RingGeometry(0.07, 0.11, 18, 1, 0, 4.4).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: hex('cream'), transparent: true, opacity: 0.55, depthWrite: false }));
+  swirl.position.y = 0.02;
+  inPot.add(spoon, swirl);
+  inPot.traverse((o) => (o.raycast = () => {}));
+
+  const picture = createStirPicture(h.ui);
+  /** A quick touch is not a stir yet: the close look opens after this. */
+  const LOOK_MS = 90;
 
   let uid: number | null = null;
   let since: number | null = null;
@@ -76,25 +80,11 @@ export function setupStir3d(h: Stir3dHooks) {
   let green = false;
   let popTimer = 0;
   const head = new THREE.Vector3();
-  /** The range you look at close by, the batch on it (it stays for the result), and until when the result has the picture. */
-  let look: number | null = null;
-  let cook: Cook | null = null;
-  let result: StirGrade | null = null;
-  let until = 0;
-  let phase: StirPhase = 'idle';
-  let ourArm = false;
-  let slotKey = '';
+  const pot = new THREE.Vector3();
 
-  const openNow = (stove: number): Cook | null => h.store.view.cooks.find((c) => c.stoveUid === stove && stirOpen(c, Date.now(), h.store.skills)) ?? null;
-  /** The view goes to the pan. */
-  const lookAt = (stove: number): void => {
+  const potAt = (stove: number): THREE.Vector3 | null => {
     const model = h.room.model(stove);
-    const batch = openNow(stove);
-    if (!model || !batch) return;
-    cook = batch;
-    if (look === null && !scene.on) scene.place(model.getWorldPosition(AT), FRONT.set(0, 0, 1).transformDirection(model.matrixWorld), h.me.c.root.position);
-    look = stove;
-    result = null;
+    return model ? model.localToWorld(pot.copy(MOUTH)) : null;
   };
   const near = (stove: number): boolean => {
     const c = h.room.centreOf(stove);
@@ -102,7 +92,11 @@ export function setupStir3d(h: Stir3dHooks) {
   };
   const letGo = (): void => {
     since = null;
-    button.classList.remove('holding');
+    inPot.removeFromParent();
+    button.classList.remove('holding', 'green', 'over');
+    button.style.setProperty('--turn', '0deg');
+    if (h.me.c.gestureNow === 'stir') h.me.c.gesture(null);
+    picture.wait();
   };
   const say = (grade: Parameters<typeof stirPop>[0], savedMs: number, at: { x: number; y: number }): void => {
     const p = stirPop(grade, savedMs);
@@ -122,66 +116,51 @@ export function setupStir3d(h: Stir3dHooks) {
     if (since === null || uid === null || sending) return;
     const held = performance.now() - since;
     const stove = uid;
+    const box = button.getBoundingClientRect();
     letGo();
-    result = stirGrade(held);
-    until = performance.now() + POP_MS;
     sending = true;
     void h.api.stirCook(stove, held).then(async (r) => {
       if (!r) return;
-      const at = h.toScreen(scene.rim(head));
-      say(r.grade, r.savedMs, { x: at.x, y: Math.max(150, at.y) });
+      say(r.grade, r.savedMs, picture.result(r.grade) ?? { x: box.left + box.width / 2, y: box.top });
       if (r.grade !== 'good') return audio3d.sfx('click');
       audio3d.sfx('perfect');
       haptic('perfect');
+      const p = potAt(stove);
+      if (p) h.particles?.burst('steam', p.x, p.y + 0.1, p.z, 10);
       cue.hidden = true;
       h.storage?.set(LEARNED_KEY, '1');
       await h.store.refresh();
     }).finally(() => { sending = false; });
   };
   const press = (): void => {
-    const stove = look ?? uid;
-    if (stove === null || since !== null || sending) return;
+    if (uid === null || since !== null || sending) return;
+    const stove = uid;
     if (!near(stove)) {
       const item = h.room.items.find((i) => i.uid === stove);
-      if (item) h.walkTo(item, () => { if (!h.busy()) lookAt(stove); });
+      if (item) h.walkTo(item, () => {});
       return;
     }
-    if (!openNow(stove)) return;
-    uid = stove;
-    lookAt(stove);
-    pop.hidden = true;
     since = performance.now();
     lap = 0;
     green = false;
     button.classList.add('holding');
+    const p = potAt(stove);
+    if (p) h.me.c.face(Math.atan2(p.x - h.me.pos.x / U, p.z - h.me.pos.y / U));
+    h.me.c.gesture('stir');
+    h.room.model(stove)?.add(inPot);
+    inPot.position.copy(MOUTH);
     audio3d.sfx('scoop');
   };
-  for (const el of [button, field] as HTMLElement[]) {
-    el.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return;
-      e.preventDefault();
-      el.setPointerCapture(e.pointerId);
-      press();
-    });
-    el.addEventListener('pointerup', release);
-    el.addEventListener('pointercancel', letGo);
-    el.addEventListener('lostpointercapture', () => { if (since !== null) letGo(); });
-    el.addEventListener('contextmenu', (e) => e.preventDefault());
-  }
-  // While the view is close the space bar is the hand on the spoon; Escape goes back.
-  addEventListener('keydown', (e) => {
-    if (look === null || (e.key !== ' ' && e.key !== 'Escape')) return;
-    // The Menu lies over it, or you type: not ours.
-    if (panel.panel.offsetWidth === 0 || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+  button.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
     e.preventDefault();
-    e.stopImmediatePropagation();
-    if (e.key === 'Escape') { letGo(); look = null; } else if (!e.repeat) press();
-  }, true);
-  addEventListener('keyup', (e) => {
-    if (e.key !== ' ' || since === null) return;
-    e.stopImmediatePropagation();
-    release();
-  }, true);
+    button.setPointerCapture(e.pointerId);
+    press();
+  });
+  button.addEventListener('pointerup', release);
+  button.addEventListener('pointercancel', letGo);
+  button.addEventListener('lostpointercapture', () => { if (since !== null) letGo(); });
+  button.addEventListener('contextmenu', (e) => e.preventDefault());
   button.addEventListener('keydown', (e) => {
     if ((e.key !== ' ' && e.key !== 'Enter') || e.repeat) return;
     e.preventDefault();
@@ -198,109 +177,59 @@ export function setupStir3d(h: Stir3dHooks) {
     get uid(): number | null {
       return button.hidden ? null : uid;
     },
-    /** The close look: its lens and its set (the frame loop draws with it while it is on). */
-    scene,
-    /** The view is, or goes, to the pan. */
-    get close(): boolean {
-      return look !== null;
-    },
-    /** The range whose own pot gives way to the wide pan. */
-    get panOn(): number | null {
-      return scene.on ? uid : null;
-    },
     hide(): void {
       if (since !== null) letGo();
-      look = uid = null;
-      panel.show(false);
-      field.hidden = button.hidden = pop.hidden = true;
+      picture.hide();
+      uid = null;
+      button.hidden = true;
+      pop.hidden = true;
     },
-    update(dt: number): void {
-      const now = performance.now();
-      // The hold and the look end when a panel opens or the avatar walks off.
-      if (h.busy() || h.me.c.walking) {
-        if (since !== null) letGo();
-        look = null;
-      }
-      if (look !== null) {
-        const batch = openNow(look);
-        if (batch) cook = batch;
-        // A good stir (or a dish that is nearly done) has nothing left to stir: the room comes back after the word.
-        else if (since === null && !sending && now > until) look = null;
-      }
-      const held = since === null ? null : now - since;
-      const grade = held === null ? null : stirGrade(held);
-      phase = stirPhase(grade);
-      if (now > until) result = null;
-      scene.update(dt, { open: look !== null, food: cook?.food ?? null, dial: held === null ? null : stirDeg(stirTurn(held)), phase, result });
-      cookPose();
-      panel.show(look !== null);
-      field.hidden = look === null;
-      if (look !== null) drawPanel(now);
+    update(): void {
+      picture.update();
       if (h.busy()) {
-        button.hidden = true;
+        picture.hide();
+        if (!button.hidden || since !== null) {
+          if (since !== null) letGo();
+          button.hidden = true;
+        }
         return;
       }
-      if (since === null && !scene.on) uid = stirTarget(h.store.view.cooks, Date.now(), h.store.player.seen, h.me.pos, (u) => h.room.centreOf(u), h.store.skills)?.stoveUid ?? null;
-      const top = uid === null || (look !== null && since === null) ? null : h.room.topOf(uid);
+      // A held pan stays the pan; the hold ends when the avatar walks off.
+      if (since !== null && h.me.c.walking) letGo();
+      if (since === null) uid = stirTarget(h.store.view.cooks, Date.now(), h.store.player.seen, h.me.pos, (u) => h.room.centreOf(u), h.store.skills)?.stoveUid ?? null;
+      const top = uid === null ? null : h.room.topOf(uid);
       if (!top) {
         button.hidden = true;
         return;
       }
-      // The button under a holding finger stays where it is (out of sight, stir3d.css): the view moves, the finger does not.
-      if (since === null) {
-        const s = h.toScreen(head.copy(top));
-        // On a phone the stove beside you can stand just past the edge: the spoon waits at the edge then.
-        button.hidden = scene.on || s.x < -EDGE || s.x > innerWidth + EDGE || s.y < -EDGE || s.y > innerHeight;
-        button.style.left = `${Math.max(44, Math.min(s.x, innerWidth - 96))}px`;
-        button.style.top = `${Math.max(120, s.y)}px`;
-        return;
-      }
+      const s = h.toScreen(head.copy(top));
+      // On a phone the stove beside you can stand just past the edge: the spoon waits at the edge then.
+      button.hidden = s.x < -EDGE || s.x > innerWidth + EDGE || s.y < -EDGE || s.y > innerHeight;
+      button.style.left = `${Math.max(44, Math.min(s.x, innerWidth - 96))}px`;
+      button.style.top = `${Math.max(120, s.y)}px`;
+      if (since === null) return;
+      const held = performance.now() - since;
+      const turn = stirTurn(held);
+      const grade = stirGrade(held);
+      const angle = (held / STIR_TURN_MS) * Math.PI * 2;
+      const food = h.store.view.cooks.find((c) => c.stoveUid === uid)?.food;
+      if (food && held > LOOK_MS) picture.turn(food, stirDeg(turn), grade === 'good' ? 'good' : grade === 'long' ? 'over' : 'plain');
+      inPot.rotation.y = -angle;
+      button.style.setProperty('--turn', `${stirDeg(turn)}deg`);
+      button.style.setProperty('--spoon', `${(angle * 180) / Math.PI}deg`);
+      button.classList.toggle('green', grade === 'good');
+      button.classList.toggle('over', grade === 'long');
       if (grade === 'good' && !green) {
         green = true;
         haptic('window');
       }
-      const turn = stirTurn(held!);
       if (Math.floor(turn * 3) > lap) {
         lap = Math.floor(turn * 3);
         audio3d.sfx('scoop', 0.9 + lap * 0.08);
+        const p = potAt(uid!);
+        if (p) h.particles?.burst('steam', p.x, p.y + 0.05, p.z, 2, new THREE.Color(itemColor(h.store.view.cooks.find((c) => c.stoveUid === uid)?.food ?? 'roasted_turnip')).lerp(new THREE.Color('#fff'), 0.6).toArray() as [number, number, number]);
       }
     },
   };
-
-  /** The doll stands on its step behind the pan: the hand at our side (the doll's L bone) on the spoon, the other at the cloth. After its own update of this frame. */
-  function cookPose(): void {
-    const c = h.me.c;
-    if (!scene.on || c.walking || (c.gestureNow !== null && c.gestureNow !== 'stir')) {
-      if (ourArm && c.gestureNow === 'stir') c.gesture(null);
-      ourArm = false;
-      return;
-    }
-    if (c.gestureNow === null) {
-      c.gesture('stir');
-      ourArm = true;
-    }
-    c.face(scene.look());
-    c.root.position.lerp(scene.cook(AT), scene.there);
-    c.root.updateMatrixWorld(true);
-    c.reachTo('L', scene.fist(AT), 1, Infinity, ARM);
-    c.reachTo('R', scene.ear(AT), 1, Infinity, ARM);
-    c.root.updateMatrixWorld(true);
-    scene.grab(c.socket('palmL').getWorldPosition(AT));
-    h.me.trayGroup.position.lerp(c.root.worldToLocal(scene.tray(AT)), scene.there);
-  }
-  function drawPanel(now: number): void {
-    panel.box.dataset.phase = phase;
-    if (panel.cue.textContent !== STIR_CUE[phase]) panel.cue.textContent = STIR_CUE[phase];
-    // One text at a time: the grade word speaks while the result shows.
-    panel.cue.classList.toggle('off', since === null && now < until);
-    panel.hold.classList.toggle('down', since !== null);
-    panel.back.classList.toggle('off', since !== null);
-    const key = cook ? `${cook.food}:${cookYield(cook)}` : '';
-    if (cook && key !== slotKey) {
-      slotKey = key;
-      const name = getMaterialType(cook.food).name;
-      panel.slot.replaceChildren(buildSlot({ icon: materialIconUrl(cook.food), count: cookYield(cook), alwaysCount: true, label: `${cookYield(cook)} ${name} in the pan` }));
-    }
-  }
 }
 export type Stir3d = ReturnType<typeof setupStir3d>;

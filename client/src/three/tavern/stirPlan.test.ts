@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cookMs, getFoodType, STIR_MAX_TURN, type Cook, type SeenMap } from '@pixel-hotel/shared';
-import { STIR_CUE, STIR_GREEN, STIR_SHOW_PX, stirDeg, stirPhase, stirPop, stirTarget } from './stirPlan.ts';
+import { STIR_GREEN, STIR_SHOW_PX, stirDeg, stirPop, stirTarget } from './stirPlan.ts';
 
 const LEN = cookMs(getFoodType('potato_stew'));
 const pan = (stoveUid: number, more: Partial<Cook> = {}): Cook => ({ stoveUid, food: 'potato_stew', qty: 1, readyAt: LEN, ...more });
@@ -37,8 +37,4 @@ describe('the gauge', () => {
     expect(stirPop('short', 0).word).toBe('Hold longer');
     expect(stirPop('long', 0).word).toBe('Let go sooner');
   });
-});
-
-it('one line says what to do now, for every state of the hold', () => {
-  expect([null, 'short', 'good', 'long'].map((g) => STIR_CUE[stirPhase(g as Parameters<typeof stirPhase>[0])])).toEqual(['Hold to stir', 'Let go in the green', 'Let go!', 'Too long!']);
 });

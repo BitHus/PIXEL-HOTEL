@@ -49,12 +49,6 @@
 
 # NOTES
 
-## THE PAN CLOSE BY 27 DEC (coder, branch claude/pan-27dec): stirring over your own shoulder, and the parts a next close look takes
-- A next station (forge, casks) = three small files: numbers (`xxShot.ts`: a `View` and where things stand), a set (`class XxScene3d extends CloseLook3d`, tavern/closeLook3d.ts: lens, glide, softer light, `shader` for things with their own light) and `createClosePanel` (closePanel.ts: line, Hold, back, slot; it keeps `#ui.pour-close`). Add the scene to `closeLook()` in tavernLife3d.ts.
-- The room's own pot gives way through a hook of the workstations (`stirring`, room/stationWork3d.ts: live parts are one batch, hiding one costs nothing); so the pot is a live part of the range now.
-- Seen from behind, the doll's `L` bones are at the RIGHT of the screen. `reachTo(..., stretch)` lets the short arm grow so that the hand is really on the work; hang the tool on `socket('palmL')` after it.
-- Room particles are balls meant for the far view: a close look can leave them out (`away`). Play it: `node e2e/tools/pan-view-27dec.mjs <port> <outdir>` (VP, FOOD, COOKMS, SLOW).
-
 ## A CLOSE LOOK WITH ITS OWN LENS 27 DEC (coder, branch claude/tapscherm-27dec): pouring over your own shoulder
 - frameLoop3d hooks `eye` / `eyeGround` / `drawEye`: a place may give its own PerspectiveCamera for a while (tavern/pourScene3d.ts). It starts as a very long lens that matches the room's orthographic view and glides in, so there is no cut. main.ts sends taps and marks through the same lens (`closeEye`).
 - Never add or remove a light for such a look (every material is built again): drawEye changes colour and power for that one draw and puts them back. A set stands OVER the furniture instead of hiding it (view.setHidden builds the room's meshes again, 14 ms).

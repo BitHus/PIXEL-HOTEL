@@ -23,11 +23,6 @@ export const stirDeg = (turn: number): number => (Math.min(STIR_MAX_TURN, Math.m
 /** The green part of the ring, degrees. */
 export const STIR_GREEN = [stirDeg(STIR_GOOD[0]), stirDeg(STIR_GOOD[1])] as const;
 
-/** What to do NOW, one line in the panel while you stand at the pan (the phases of pourLook.ts). */
-export type StirPhase = 'idle' | 'filling' | 'window' | 'over';
-export const stirPhase = (grade: StirGrade | null): StirPhase => (grade === null ? 'idle' : grade === 'short' ? 'filling' : grade === 'good' ? 'window' : 'over');
-export const STIR_CUE: Readonly<Record<StirPhase, string>> = { idle: 'Hold to stir', filling: 'Let go in the green', window: 'Let go!', over: 'Too long!' };
-
 /** The word that pops after a stir. */
 export function stirPop(grade: StirGrade, savedMs: number): { word: string; sub: string; tone: 'perfect' | 'plain' } {
   if (grade === 'good') return { word: 'Well stirred!', sub: savedMs >= 1_000 ? `Ready ${Math.round(savedMs / 1000)} s sooner` : 'Ready now', tone: 'perfect' };
