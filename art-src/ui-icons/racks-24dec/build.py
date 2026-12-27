@@ -1,3 +1,4 @@
+# SUPERSEDED 27 Dec by ../pixel-24dec/build.py (own colours, at most 20). Do not run: it would write the old look back.
 # The 32 px pictures of the last racks and the big casks (24 Dec): the way of fittings-24dec/build.py, no hand touches. Endesga 32 only.
 # First: node e2e/tools/icon-bake.mjs --set=furnall --ids=<IDS with commas> <port>   then: python art-src/ui-icons/racks-24dec/build.py
 import subprocess, sys

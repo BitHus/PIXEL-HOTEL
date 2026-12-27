@@ -8,6 +8,23 @@ import { FAMILY_ITEM_ICONS, familyIconUrls, installFamilyIcons } from './familyI
 
 const PAL = new Set([...readFileSync(new URL('../../../../shared/src/palette.ts', import.meta.url), 'utf8').matchAll(/'(#[0-9a-fA-F]{6})'/g)].slice(0, 32).map((m) => m[1]!.toLowerCase()));
 
+/** Pictures the pixel filter makes from a 3D model (owner 27 Dec): the model's own colours, at most 20 with the dark rim. Drawn ones stay Endesga 32. */
+const FROM_MODEL = new Set(readFileSync(new URL('../../../../art-src/ui-icons/pixel-24dec/model-ids.txt', import.meta.url), 'utf8').split(/\s+/).filter(Boolean));
+
+/** What is wrong with a 32 px item picture, or null. */
+function pixelFault(id: string): string | null {
+  const png = PNG.sync.read(readFileSync(new URL(`../../assets/sprites/icons/${id}.png`, import.meta.url)));
+  if (png.width !== 32 || png.height !== 32) return `${png.width} x ${png.height}, not 32 x 32`;
+  const colours = new Set<string>();
+  for (let i = 0; i < png.data.length; i += 4) {
+    const a = png.data[i + 3]!;
+    if (a === 255) colours.add(`#${png.data.toString('hex', i, i + 3)}`);
+    else if (a > 0) return 'soft pixels';
+  }
+  if (FROM_MODEL.has(id)) return colours.size > 20 ? `${colours.size} colours, more than 20` : colours.has('#181425') ? null : 'no dark rim';
+  return [...colours].every((c) => PAL.has(c)) ? null : 'a drawn picture with a colour outside Endesga 32';
+}
+
 describe('3D family item icons', () => {
   it('has a PNG for every listed id (the glob pattern follows the list)', () => {
     expect([...familyIconUrls().keys()].sort()).toEqual([...FAMILY_ITEM_ICONS].sort());
@@ -59,19 +76,20 @@ describe('3D family item icons', () => {
     for (const b of BLOCK_TYPES) for (const id of b.seedId ? [b.id, b.seedId] : [b.id]) {
       if (!urls.has(id) || materialIconUrl(id, b.rank) !== urls.get(id)) { wrong.push(`${id}: no baked icon`); continue; }
       const png = PNG.sync.read(readFileSync(new URL(`../../assets/sprites/icons/${id}.png`, import.meta.url)));
-      if (png.width !== 32 || png.height !== 32) wrong.push(`${id}: ${png.width} x ${png.height}, not 32 x 32`);
       const twin = seen.get(png.data.toString('base64'));
       if (twin && id === b.id) wrong.push(`${id}: the same picture as ${twin}`);
       if (id === b.id) seen.set(png.data.toString('base64'), id);
-      const colours = new Set<string>();
-      let soft = 0;
-      for (let i = 0; i < png.data.length; i += 4) {
-        const a = png.data[i + 3]!;
-        if (a === 255) colours.add(`#${png.data.toString('hex', i, i + 3)}`);
-        else if (a > 0) soft++;
-      }
-      if (soft || [...colours].some((c) => !PAL.has(c))) wrong.push(`${id}: not real pixels (art-src/ui-icons/pixel-24dec/build.py)`);
+      const fault = pixelFault(id);
+      if (fault) wrong.push(`${id}: ${fault} (art-src/ui-icons/pixel-24dec/build.py)`);
     }
     expect(wrong).toEqual([]);
+  });
+  it('every picture baked from a 3D model is hard pixels, at most 20 colours, with the dark rim', () => {
+    expect(FROM_MODEL.size).toBeGreaterThan(800);
+    expect([...FROM_MODEL].flatMap((id) => pixelFault(id) ?? []).slice(0, 10)).toEqual([]);
+    for (const id of ['stove', 'keg_rack', 'brewing_barrel', 'bar', 'straw_bale', 'stair_runner']) {
+      expect(FROM_MODEL.has(id), id).toBe(false); // drawn by hand
+      expect(pixelFault(id), id).toBeNull();
+    }
   });
 });

@@ -1,120 +1,79 @@
-# Every bag / shop picture as REAL pixels (24 Dec, owner): furniture, materials, blocks, seeds and fish join food, clothes and tools.
-# 32 px, one size (28 + rim), hard alpha, Endesga 32, 1 px dark rim, no lone pixels. Source = the 128 px bake of art-src/ui-icons/charms-r1 (same camera)
-# when it still matches the shipped picture, else the shipped 32 px one. Gems stay as they are. Tools and clothes: ../gear-24dec.
-#   python art-src/ui-icons/pixel-24dec/build.py            every soft item picture (already pixel = left alone)
-#   python art-src/ui-icons/pixel-24dec/build.py id ...     these ids, just baked (e2e/tools/*icon-bake.mjs call this)
-import colorsys, re, sys
-from collections import Counter
+# Every bag / shop picture that comes from a 3D MODEL: the pixel filter over the model (27 Dec, owner chose B; before that Endesga 32, which
+# turned the grain of the new models into specks). 32 px, 28 + the rim, hard alpha, the model's own colours (at most 20, the rim included),
+# more contrast, 1 px dark rim. Source = the 128 px bake in ../charms-r1. Hand-drawn pictures (Endesga 32) are never touched: HAND.
+#   python art-src/ui-icons/pixel-24dec/build.py            every id of model-ids.txt again (after a change here)
+#   python art-src/ui-icons/pixel-24dec/build.py id ...     these ids, just baked (e2e/tools/icon-bake.mjs and block-icon-bake.mjs call this)
+import sys
 from pathlib import Path
-from PIL import Image, ImageChops, ImageEnhance, ImageStat
+from PIL import Image, ImageEnhance, ImageFilter
 
-ROOT = Path(__file__).resolve().parents[3]
-ICONS = ROOT / 'client/src/assets/sprites/icons'
-BIG = ROOT / 'art-src/ui-icons/charms-r1'
-cols = re.findall(r"'#([0-9a-fA-F]{6})'", (ROOT / 'shared/src/palette.ts').read_text(encoding='utf-8'))[:32]
-PAL = [tuple(int(c[i:i + 2], 16) for i in (0, 2, 4)) for c in cols]
+HERE = Path(__file__).resolve().parent
+ICONS = HERE.parents[2] / 'client/src/assets/sprites/icons'
+BIG = HERE.parent / 'charms-r1'
+LIST = HERE / 'model-ids.txt'
 DARK = (0x18, 0x14, 0x25)
-# Dark oak and iron that sank into the dark bag slot: baked a step lighter (the hues stay).
-LIFT = {i: 1.16 for i in ('market_stall market_crate_stack market_price_easel market_scales market_trade_sign market_barrel_seat market_banner_pole '
-                         'market_lantern_sign step_block claw_cabinet scarecrow brass_post').split()}
-LIFT['moonveil_screen'] = 0.74
-LIFT['starcanopy_bed'] = 1.3  # its night-blue cloth sank into the dark slot
-LIFT |= {'heartwood_throne': 1.4, 'gilded_chair': 1.3, 'hunters_table': 1.12, 'vine_bench': 1.15}  # dark heartwood, blue velvet and smoked oak: the gold must stay gold
-# A pale lit colour that would fall to grey: more colour before the palette is chosen (27 Dec, the ultra rare veil must stay blue).
-VIVID = {'moonveil_screen': 2.7, 'heartwood_throne': 1.3, 'gilded_chair': 1.3, 'honey_table': 1.2}
-KEEP = {'gem', 'gems'}  # owner: the gem icon stays
+COLOURS = 20
+# Drawn by hand (stations-25dec, brouwvat-27dec, shop-25dec) or kept by the owner (the gem).
+HAND = {'keg_rack', 'brewing_barrel', 'stove', 'bar', 'straw_bale', 'stair_runner', 'gem', 'gems'}
+LIFT = {'seaglass_heart': 0.8}  # id: brighter (1.2) when it sinks into the dark slot, darker when it fades on the cream card
 N4 = ((1, 0), (-1, 0), (0, 1), (0, -1))
-N8 = N4 + ((1, 1), (-1, -1), (1, -1), (-1, 1))
 
-def hsv(p):
-    return colorsys.rgb_to_hsv(p[0] / 255, p[1] / 255, p[2] / 255)
+def tone(im, lift):
+    """A dark model a step lighter, a light one as it is; then contrast, colour and crisper edges."""
+    a = im.getchannel('A')
+    rgb = im.convert('RGB')
+    h = rgb.convert('L').histogram(a.point(lambda v: 255 if v > 200 else 0))
+    n, top = sum(h), 255
+    while top > 1 and sum(h[top:]) < .04 * n:
+        top -= 1
+    k = max(1, min(1.25, 200 / top)) * lift
+    rgb = rgb.point(lambda v: round(255 * min(1, v / 255 * k) ** (1 / 1.13)))
+    mean = Image.new('RGB', im.size, (128, 128, 128))  # contrast round the middle of the THING, not of the empty square
+    mean.paste(rgb, mask=a)
+    rgb = ImageEnhance.Color(ImageEnhance.Contrast(mean).enhance(1.2)).enhance(1.35)
+    rgb = rgb.filter(ImageFilter.UnsharpMask(2.4, 70, 0))
+    rgb.putalpha(a)
+    return rgb
 
-GREEN = [c for c in PAL if c[1] > c[0] and c[1] > c[2]]
-WARM = [c for c in PAL if c[0] > c[2] and c != DARK]  # browns, reds, skin, yellow: wood never turns navy or slate
-
-def near(p):
-    h, s, v = hsv(p)
-    use = PAL
-    if 0.19 < h < 0.42 and s > 0.3:
-        use = GREEN
-    elif (h < 0.14 or h > 0.97) and s > 0.28 and v > 0.16:
-        use = WARM
-    def d(q):
-        rm = (p[0] + q[0]) / 2
-        return (2 + rm / 256) * (p[0] - q[0]) ** 2 + 4 * (p[1] - q[1]) ** 2 + (2 + (255 - rm) / 256) * (p[2] - q[2]) ** 2
-    return min(use, key=d)
-
-def lum(p):
-    return 0.3 * p[0] + 0.59 * p[1] + 0.11 * p[2]
-
-def shrink(im, w, h):
-    return im.convert('RGBa').resize((w, h), Image.BOX).convert('RGBA')
-
-def body(src, side, alpha):
-    """The picture fitted (never stretched) so its longest side is `side`, centred on 32 x 32, soft."""
-    box = src.getchannel('A').point(lambda a: 255 if a > 24 else 0).getbbox()
-    cut = src.crop(box)
-    k = side / max(cut.size)
-    small = shrink(cut, max(1, round(cut.width * k)), max(1, round(cut.height * k)))
-    out = Image.new('RGBA', (32, 32))
-    out.paste(small, ((32 - small.width) // 2, (32 - small.height) // 2))
-    return out, {(x, y) for y in range(32) for x in range(32) if out.getpixel((x, y))[3] >= alpha}
-
-def pixels(src, lift=1.0, vivid=1.08):
+def pixels(src, lift=1.0, side=28):
     src = src.convert('RGBA')
-    side = 28  # one size for every picture: 28 + the rim = 30 of 32
-    im, inside = body(src, side, 128)
-    soft_n = sum(1 for p in im.getdata() if p[3] > 60)
-    if len(inside) < 0.9 * soft_n:  # thin lines (nets, chimes, rails): keep the faint pixels too
-        inside = {(x, y) for y in range(32) for x in range(32) if im.getpixel((x, y))[3] >= 72}
-    faint = {(x, y) for y in range(32) for x in range(32) if im.getpixel((x, y))[3] >= 30}
-    if len(faint - inside) > 0.3 * len(inside):  # a glass body (the bottle round the ship): it is part of the shape
-        inside = faint
-    light = sum(lum(im.getpixel(p)) for p in inside) / len(inside)
-    rgb = ImageEnhance.Color(ImageEnhance.Contrast(ImageEnhance.Brightness(im.convert('RGB')).enhance(lift * (0.95 if light > 165 else 1.04))).enhance(1.12)).enhance(vivid)
-    col = {p: near(rgb.getpixel(p)) for p in inside}
-    # no lone pixels: a colour with no like neighbour takes the commonest one beside it, unless it is a real accent (eye, glint, gem)
-    for p in sorted(col):
-        x, y = p
-        around = [col[q] for a, c in N8 if (q := (x + a, y + c)) in col]
-        if len(around) >= 5 and col[p] not in around:
-            best = Counter(col[q] for a, c in N4 if (q := (x + a, y + c)) in col).most_common(1)[0][0]
-            if abs(lum(col[p]) - lum(best)) < 70:
-                col[p] = best
+    box = src.getchannel('A').point(lambda v: 255 if v > 40 else 0).getbbox()
+    cut = src.crop(box)
+    soft = tone(cut, lift)
+    k = side / max(cut.size)
+    w, h = max(1, round(cut.width * k)), max(1, round(cut.height * k))
+    s = soft.convert('RGBa').resize((w, h), Image.BOX).convert('RGBA')
+    at = lambda alpha: {(x, y) for y in range(h) for x in range(w) if s.getpixel((x, y))[3] >= alpha}
+    body = at(120)
+    if len(body) < .9 * len(at(60)):  # thin lines (nets, rods, rails): the faint pixels too
+        body = at(64)
+    if len(at(30)) > 1.3 * len(body):  # a glass body is part of the shape
+        body = at(30)
+    line = Image.new('RGB', (len(body), 1))
+    keys = sorted(body)
+    line.putdata([s.getpixel(p)[:3] for p in keys])
+    n = COLOURS - 1  # the rim is one of them
+    few = line.quantize(n, Image.Quantize.MAXCOVERAGE, kmeans=8, dither=Image.Dither.NONE).convert('RGB')
+    col = dict(zip(keys, few.get_flattened_data()))
+    ox, oy = (32 - w) // 2, (32 - h) // 2
     out = Image.new('RGBA', (32, 32))
-    for p, c in col.items():
-        out.putpixel(p, c + (255,))
+    for (x, y), c in col.items():
+        out.putpixel((x + ox, y + oy), c + (255,))
     for x, y in col:
-        for a, c in N4:
-            q = (x + a, y + c)
-            if q not in col and 0 <= q[0] < 32 and 0 <= q[1] < 32:
-                out.putpixel(q, DARK + (255,))
-    cut = out.crop(out.getbbox())  # centred on what is really left
+        for a, b in N4:
+            q = (x + a, y + b)
+            if q not in col and 0 <= q[0] + ox < 32 and 0 <= q[1] + oy < 32:
+                out.putpixel((q[0] + ox, q[1] + oy), DARK + (255,))
+    b = out.getbbox()  # centred on what is really left
+    cut = out.crop(b)
     out = Image.new('RGBA', (32, 32))
     out.paste(cut, ((32 - cut.width) // 2, (32 - cut.height) // 2))
     return out
 
-def is_pixel(im):
-    return im.size == (32, 32) and all(a == 0 or (a == 255 and (r, g, b) in PAL) for r, g, b, a in im.convert('RGBA').getdata())
-
-def source(i, shipped):
-    f = BIG / f'sprites__icons__{i}-128.png'
-    if f.exists():
-        big = Image.open(f).convert('RGBA')
-        if sum(ImageStat.Stat(ImageChops.difference(shrink(big, 32, 32), shipped)).mean) / 4 < 6:
-            return big
-    return shipped
-
 if __name__ == '__main__':
-    ids = sys.argv[1:] or sorted(f.stem for f in ICONS.glob('*.png'))
-    n = 0
+    known = set(LIST.read_text().split()) if LIST.exists() else set()
+    ids = [i for i in (sys.argv[1:] or sorted(known)) if i not in HAND]
     for i in ids:
-        f = ICONS / f'{i}.png'
-        if i in KEEP or not f.exists():
-            continue
-        shipped = Image.open(f).convert('RGBA')
-        if is_pixel(shipped):
-            continue
-        pixels(source(i, shipped), LIFT.get(i, 1.0), VIVID.get(i, 1.08)).save(f)
-        n += 1
-    print(f'{n} pictures made pixel')
+        pixels(Image.open(BIG / f'sprites__icons__{i}-128.png'), LIFT.get(i, 1.0)).save(ICONS / f'{i}.png')
+    LIST.write_text('\n'.join(sorted(known | set(ids))) + '\n', newline='\n')
+    print(f'{len(ids)} pictures made pixel')
