@@ -1,3 +1,4 @@
+- 27 Dec (bundle, not live yet): the rest of the sweet set is rebuilt from its sheet: table for two, gumdrop lamp, lollipop lamp, sugar vase, double lantern, gumball chair, spinning rug and jelly throne.
 - 27 Dec (bundle, not live yet): South Beach is rebuilt from the sheets (boathouse, smoke hut, cottage, stalls, boats, small things; first pass).
 - 27 Dec (bundle, not live yet): a new smith's hearth and anvil, the forge seen over your doll's shoulder (still being improved), tools carried arm down, and a tap on a tool in the bar always takes it or puts it away.
 - 27 Dec (bundle, not live yet): the doll stays inside the lighthouse rope, the pan view shows the stove you walked to, and a reload during a mine or crypt run no longer enters the square underneath.

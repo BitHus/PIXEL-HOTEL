@@ -8,21 +8,21 @@ import { Craft, type Tone } from './craft.ts';
 import { planks } from './homeCraft.ts';
 import { skin } from './shopCraft.ts';
 
-type V3 = readonly [number, number, number];
-const TAU = Math.PI * 2;
-const OAKS: readonly Tone[] = ['setOak', 'setOakLit', 'setOak', 'setOakDeep', 'setOakLit'];
+export type V3 = readonly [number, number, number];
+export const TAU = Math.PI * 2;
+export const OAKS: readonly Tone[] = ['setOak', 'setOakLit', 'setOak', 'setOakDeep', 'setOakLit'];
 
 // ---------- parts ----------
 
 /** An iron shoe round a square post: a block a little wider than the post, a rivet on each side that is seen (`faces` = the ways it looks). */
-function shoe(c: Craft, x: number, y: number, z: number, w: number, h: number, faces: readonly V3[], d = w, edge = 0.014): void {
+export function shoe(c: Craft, x: number, y: number, z: number, w: number, h: number, faces: readonly V3[], d = w, edge = 0.014): void {
   c.board(w, h, d, 'setIron', x, y, z, { edge, grain: 'y' });
   for (const f of faces) c.stud([x + (f[0] * w) / 2, y + h / 2, z + (f[2] * d) / 2], f, 0.03, 'setIronLit');
 }
-const out = (sx: number, sz: number): readonly V3[] => [[sx, 0, 0], [0, 0, sz]];
+export const out = (sx: number, sz: number): readonly V3[] => [[sx, 0, 0], [0, 0, sz]];
 
 /** A round body along z through `line` = [radius, z] (radius 0 closes an end), its stripes turning `twist` rounds; the last rings may be gathered in folds. */
-function wrapped(g: THREE.Object3D, place: THREE.Matrix4, line: readonly (readonly [number, number, number?])[], sides: number, twist: number, tone: (u: number) => Tone): void {
+export function wrapped(g: THREE.Object3D, place: THREE.Matrix4, line: readonly (readonly [number, number, number?])[], sides: number, twist: number, tone: (u: number) => Tone): void {
   const rows = line.length - 1;
   const v3 = new THREE.Vector3();
   const [z0, z1] = [line[0]![1], line[rows]![1]];
@@ -34,13 +34,16 @@ function wrapped(g: THREE.Object3D, place: THREE.Matrix4, line: readonly (readon
     return [v3.x, v3.y, v3.z];
   }, sides, rows, tone, { shade: (_, j) => (line[j]![0] > 0 && line[j]![0] < 0.4 * Math.max(...line.map((l) => l[0])) ? 0.72 : 1) });
 }
-const at = (p: V3, rot: V3 = [0, 0, 0]): THREE.Matrix4 => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rot)).setPosition(...p);
+export const at = (p: V3, rot: V3 = [0, 0, 0]): THREE.Matrix4 => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rot)).setPosition(...p);
 
 /** A wrapped sweet lying along x: a striped or plain ball, both paper ends twisted and fanned out. r = the ball. */
-function sweet(g: THREE.Object3D, p: V3, r: number, tones: readonly [Tone, Tone], long = 1): void {
+export function sweet(g: THREE.Object3D, p: V3, r: number, tones: readonly [Tone, Tone], long = 1): void {
   const l = r * long;
   wrapped(g, at(p, [0, Math.PI / 2, 0]), [[0, -l * 1.86], [r * 0.72, -l * 1.9, 0.12], [r * 0.24, -l * 1.04], [r * 0.82, -l * 0.68], [r, -l * 0.25], [r, l * 0.25], [r * 0.82, l * 0.68], [r * 0.24, l * 1.04], [r * 0.72, l * 1.9, 0.12], [0, l * 1.86]], 8, tones[0] === tones[1] ? 0 : 0.5, (u) => tones[Math.floor(u * 4) % 2]!);
 }
+
+/** A fat striped arm roll along z, its paper end twisted at the front: [radius, z, folds]. */
+export const ROLL: readonly (readonly [number, number, number?])[] = [[0, -0.27], [0.1, -0.27], [0.14, -0.23], [0.15, -0.12], [0.15, 0.02], [0.15, 0.16], [0.13, 0.27], [0.055, 0.325], [0.115, 0.4, 0.14], [0.1, 0.44, 0.2], [0, 0.4]];
 
 // ---------- 1. the box bed (2 x 3) ----------
 
@@ -172,35 +175,32 @@ function settle(g: THREE.Group, w: number, cushion: Tone, stripes: readonly [Ton
   for (const i of [2, 6, 10]) b.turn([[0, 0], [0.042, 0], [0.036, 0.022], [0, 0.03]], 7, cushion, ((i / cols) * 2 - 1) * half, 0.512, 0.15);
   b.finish(g);
   // The arms: a fat striped roll, its paper end twisted at the front.
-  for (const s of [-1, 1]) wrapped(g, at([s * (k - 0.03), 0.74, 0]), [[0, -0.27], [0.1, -0.27], [0.14, -0.23], [0.15, -0.12], [0.15, 0.02], [0.15, 0.16], [0.13, 0.27], [0.055, 0.325], [0.115, 0.4, 0.14], [0.1, 0.44, 0.2], [0, 0.4]], 12, s * 0.45, (u) => stripes[Math.floor(u * 6) % 2]!);
+  for (const s of [-1, 1]) wrapped(g, at([s * (k - 0.03), 0.74, 0]), ROLL, 12, s * 0.45, (u) => stripes[Math.floor(u * 6) % 2]!);
 }
 export const sweetSettleCraft = (g: THREE.Group, w: number): void => settle(g, w, 'wine', ['oxblood', 'cream']);
 export const jellySettleCraft = (g: THREE.Group, w: number): void => settle(g, w, 'sageDark', ['sage', 'cream']);
 
 // ---------- 3. the sugar-glazed table (2 x 1) ----------
 
-/** Two splayed trestles in iron shoes, a stretcher, and a thick coat of white sugar that runs over the edge in drops. */
-export function glazedTableCraft(g: THREE.Group, w: number, d: number): void {
-  const c = new Craft();
-  const lx = 0.62;
+/** Two splayed legs of three boards in iron shoes, their middles at x = -lx and lx. */
+export function trestles(c: Craft, lx: number): void {
   for (const s of [-1, 1]) {
     for (const i of [-1, 0, 1]) c.board(0.42, 0.56, 0.235, i ? 'setOakLit' : 'setOak', s * lx, 0.03, i * 0.235, { edge: 0.018, grain: 'y', cuts: 2, streaks: 2, taper: [0.72, 0.84], lean: [0, -i * 0.038] });
     c.board(0.47, 0.15, 0.76, 'setIron', s * lx, 0, 0, { edge: 0.016, taper: [0.94, 0.96] });
     for (const f of [-1, 1]) for (const x of [-0.13, 0.13]) c.stud([s * lx + x, 0.075, f * 0.376], [0, 0, f], 0.026, 'setIronLit');
     for (const z of [-0.22, 0.22]) c.stud([s * (lx + 0.23), 0.075, z], [s, 0, 0], 0.026, 'setIronLit');
   }
-  c.board(1.0, 0.14, 0.13, 'setOak', 0, 0.23, 0, { edge: 0.02, streaks: 2, cuts: 2 });
-  c.board(w * 0.9, 0.13, d * 0.78, 'setOak', 0, 0.57, 0, { edge: 0.02, streaks: 3, cuts: 3 });
-  const [hx, hz] = [0.93, 0.44];
-  c.strip(1.3, 0.04, 'foam', 0, 0.777, 0); // under the closing line of the sugar
-  c.finish(g);
+}
+
+/** A coat of white sugar over a rectangle: its top height, the straight half sides ix and iz with a corner of radius r, steps along a long and a short side
+ * (2 * (a + b) + 8 must divide by 4), and the half sizes it may not pass. */
+interface Sugar { top: number; ix: number; iz: number; r: number; flat: readonly [number, number]; hx: number; hz: number }
+export function sugarCoat(g: THREE.Object3D, { top, ix, iz, r, flat, hx, hz }: Sugar): void {
   // The sugar is one skin, closed along its middle line: a flat top, a round shoulder and a hem of round drops, no two next to each other as long, tucked back under against the wood.
   const drop = [0.13, 0.05, 0.2, 0.09, 0.16, 0.04, 0.11];
   const bow = [0, 0.82, 1, 0.82]; // one drop is four steps wide
-  const flat = [21, 9]; // steps along a long and a short side
   const round = 2;
   const per = 2 * (flat[0]! + flat[1]!) + 4 * round;
-  const [ix, iz, r] = [0.81, 0.32, 0.12];
   /** A walk round the top: [x, z, out x, out z], counter-clockwise seen from below, so the skin looks outward. */
   const ring: [number, number, number, number][] = [];
   for (let q = 0; q < 4; q++) {
@@ -216,11 +216,24 @@ export function glazedTableCraft(g: THREE.Group, w: number, d: number): void {
     const i = Math.round(u * per) % per;
     const j = Math.round(v * 5);
     const [x, z, ox, oz] = ring[i]!;
-    if (j === 0) return [(x + ox * r) * 0.6, 0.78, (z + oz * r) * 0.0002];
+    if (j === 0) return [(x + ox * r) * 0.6, top, (z + oz * r) * 0.0002];
     const long = 0.02 + drop[(i >> 2) % drop.length]! * bow[i % 4]!;
-    const [e, y] = ([[r - 0.045, 0.78], [r - 0.01, 0.765], [r, 0.73], [r - 0.004, 0.675 - long], [r - 0.06, 0.685 - long * 0.9]] as const)[j - 1]!;
+    const [e, y] = ([[r - 0.045, top], [r - 0.01, top - 0.015], [r, top - 0.05], [r - 0.004, top - 0.105 - long], [r - 0.06, top - 0.095 - long * 0.9]] as const)[j - 1]!;
     return [Math.max(-hx, Math.min(hx, x + ox * e)), y, Math.max(-hz, Math.min(hz, z + oz * e))];
   }, per, 5, () => 'foam', { shade: (_, j) => (j === 5 ? 0.7 : j === 4 ? 0.92 : 1) });
+}
+
+/** Two splayed trestles in iron shoes, a stretcher, and a thick coat of white sugar that runs over the edge in drops. */
+export function glazedTableCraft(g: THREE.Group, w: number, d: number): void {
+  const c = new Craft();
+  const lx = 0.62;
+  trestles(c, lx);
+  c.board(1.0, 0.14, 0.13, 'setOak', 0, 0.23, 0, { edge: 0.02, streaks: 2, cuts: 2 });
+  c.board(w * 0.9, 0.13, d * 0.78, 'setOak', 0, 0.57, 0, { edge: 0.02, streaks: 3, cuts: 3 });
+  const [hx, hz] = [0.93, 0.44];
+  c.strip(1.3, 0.04, 'foam', 0, 0.777, 0); // under the closing line of the sugar
+  c.finish(g);
+  sugarCoat(g, { top: 0.78, ix: 0.81, iz: 0.32, r: 0.12, flat: [21, 9], hx, hz });
   // A sweet on every outward face of the legs.
   for (const s of [-1, 1]) {
     sweet(g, [s * lx, 0.34, 0.35], 0.078, ['oxblood', 'cream']);
