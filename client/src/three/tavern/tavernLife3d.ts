@@ -880,6 +880,13 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   };
   store.onChange(redraw);
   redraw();
+  // Serving pays xp at the table, the gems come later: a level reached shows on the chip at once, not when the guest pays.
+  let levelShown = store.player.level;
+  store.onChange(() => {
+    if (store.player.level === levelShown) return;
+    levelShown = store.player.level;
+    h.bagChanged?.();
+  });
   // PACE 23 Dec: the first guests are served, the second table is the next goal (shared secondTable.ts). Said once, when it happens in this session,
   // and only when nobody is walking in or choosing (the first regular sits first: one thing at a time).
   let goalOpen = secondTableOpen(store.player.seen);

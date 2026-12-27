@@ -33,6 +33,8 @@ export interface LevelGift {
 
 export const LEVEL_GIFTS: readonly LevelGift[] = (data as unknown as { gifts: LevelGift[] }).gifts;
 export const LEVEL_GIFT_NOTE = 'level:';
+/** Beside the claim of a choice: which of the three it was ('level-pick:<n>:<id>'), only so the card can name it. */
+const pickNote = (level: number): string => `level-pick:${level}:`;
 export const levelGiftClaimId = (level: number): string => `${LEVEL_GIFT_NOTE}${level}`;
 
 /** ahead = not reached; ready = take it; pick = choose it; taken; later = reached, but still being built. */
@@ -42,6 +44,8 @@ export interface LevelGiftRow extends LevelGift {
   milestone: boolean;
   /** The title this level gives. */
   title?: string;
+  /** The piece chosen at a choice level that was taken. */
+  chosen?: string;
   /** This level gives a free skill reset. */
   freeReset: boolean;
 }
@@ -66,7 +70,9 @@ const titleOfLevel = (level: number): string | undefined => TITLES.find((t) => t
 function rowOf(g: LevelGift, level: number, claimed: ReadonlySet<string>): LevelGiftRow {
   const state: LevelGiftState = claimed.has(levelGiftClaimId(g.level)) ? 'taken' : g.level > level ? 'ahead' : g.later ? 'later' : g.pick ? 'pick' : 'ready';
   const title = titleOfLevel(g.level);
-  return { ...g, state, milestone: g.milestone === true || !!g.pick || !!g.later || !!g.opens, ...(title ? { title } : {}), freeReset: g.level % SKILL_RESPEC_BONUS_EVERY === 0 };
+  const note = state === 'taken' && g.pick ? pickNote(g.level) : null;
+  const chosen = note && [...claimed].find((c) => c.startsWith(note))?.slice(note.length);
+  return { ...g, ...(chosen && g.pick!.includes(chosen) ? { chosen } : {}), state, milestone: g.milestone === true || !!g.pick || !!g.later || !!g.opens, ...(title ? { title } : {}), freeReset: g.level % SKILL_RESPEC_BONUS_EVERY === 0 };
 }
 
 export function levelGiftRows(state: Pick<GameState, 'player' | 'quests'>): LevelGiftRow[] {
@@ -107,5 +113,6 @@ export function claimLevelGifts(state: GameState, at: number): GameState | null 
 export function pickLevelGift(state: GameState, level: number, id: string, at: number): GameState | null {
   const g = levelGiftRows(state).find((r) => r.level === level);
   if (g?.state !== 'pick' || !g.pick!.includes(id)) return null;
-  return give(state, level, { furniture: [id] }, at);
+  const next = give(state, level, { furniture: [id] }, at);
+  return next && { ...next, quests: { ...next.quests, claimed: [...next.quests.claimed, pickNote(level) + id] } };
 }

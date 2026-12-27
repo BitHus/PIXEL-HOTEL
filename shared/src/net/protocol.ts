@@ -228,11 +228,13 @@ export type BlockRequest =
   | { username: string; blocked: boolean }
   /** SEND OUT (27 Dec): by PUBLIC NAME, the only name a client knows of another player. 404 no_player = nobody has that name. */
   | { publicName: string; blocked: boolean }
-  /** Let back in by the row id of the list (works after a name reset too). */
-  | { id: number; blocked: false };
+  /** Let back in by the list's row, its id and time (works after a name reset too). 404 not_found = the list was old. */
+  | { id: number; at: number; blocked: false };
 /** GET rooms/blocks row: `name` = the player's public name now, null after a reset. */
 export interface SentOutPlayer {
   id: number;
+  /** When they were sent out (ms): with the id it names this one row. */
+  at: number;
   name: string | null;
 }
 export type ReportKind = 'room' | 'name' | 'title' | 'other';

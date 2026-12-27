@@ -518,10 +518,13 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       // T18-1: a player turn that settled (not dragging, at its goal) with the avatar standing: show the room, not the sky beside it.
       // fix/first-view 18 Dec: the same when the avatar comes to rest in a room (after a serve the lower third was often empty sky).
       const turned = settleTurn && !yawCtl.dragging && yawCtl.spinning === 0 && Math.abs(yawCtl.goal - yawCtl.yaw) < 1e-3;
-      if (turned) settleTurn = false;
+      // The open bag lifts the picture (setLift): a rest found now would be wrong by that lift once it closes. It waits for the bag.
+      const lifted = lift > 0 || liftGoal > 0;
       const stopped = wasMoving && !avatar && here !== undefined;
+      if (lifted) settleTurn ||= stopped;
+      else if (turned) settleTurn = false;
       wasMoving = avatar !== null && here !== undefined;
-      if ((turned || stopped) && here && !here.hold && !avatar && !look.on && !recentring) settleAt = settleGoal(here.at, interest());
+      if (!lifted && (turned || stopped) && here && !here.hold && !avatar && !look.on && !recentring) settleAt = settleGoal(here.at, interest());
       if (settleAt && (avatar || look.on || recentring)) settleAt = null;
       if (settleAt) {
         target = { ...settleAt };

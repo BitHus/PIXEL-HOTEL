@@ -35,6 +35,8 @@ interface Job {
   cutting: boolean;
   /** The route the doll takes to the table: another one means you went elsewhere. */
   route: unknown;
+  /** The doll set off on `route`. */
+  going: boolean;
   /** How long each sweep had run at its tap (ms). */
   cuts: number[];
   /** When the sweep over the next cut begins. */
@@ -147,14 +149,17 @@ export function setupChop3d(h: Chop3dHooks) {
       if (!item || !table) return [];
       finish(null);
       return new Promise((end) => {
-        const j: Job = { table: table.uid, food, item, cutting: false, route: null, cuts: [], sweep: Infinity, tapped: -Infinity, end };
+        const j: Job = { table: table.uid, food, item, cutting: false, route: null, going: false, cuts: [], sweep: Infinity, tapped: -Infinity, end };
         job = j;
         const was = h.me.c.route;
         j.route = was;
         void h.walkTo(table, () => arrived(j)).then((ok) => {
           if (job !== j) return;
           if (!ok) finish([]);
-          else j.route = h.me.c.route;
+          else {
+            j.route = h.me.c.route;
+            j.going = true;
+          }
         });
       });
     },
@@ -169,7 +174,8 @@ export function setupChop3d(h: Chop3dHooks) {
     },
     update(dt: number): void {
       const now = performance.now();
-      if (job && !job.cutting && job.route !== h.me.c.route && h.me.c.walking) finish(null); // you walked somewhere else
+      // You walked somewhere else, or the walk was cut off (the stick into a wall, a seat): stopping replaces the route, arriving does not.
+      if (job && !job.cutting && job.route !== h.me.c.route && (job.going || h.me.c.walking)) finish(null);
       if (job?.cutting) {
         if (h.busy() || h.me.c.walking) finish(job.cuts.length >= CHOP_CUTS ? job.cuts : null);
         else if (job.cuts.length >= CHOP_CUTS && now - job.tapped > LINGER_MS) finish(job.cuts);

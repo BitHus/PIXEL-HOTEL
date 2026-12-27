@@ -38,7 +38,7 @@ import { inOtherWorld } from './worldsLinks.ts';
 import { createDeedCard3d } from './deedCard3d.ts';
 import { createRareFindWatch } from './rareFindWatch3d.ts';
 import { wireFindUse3d } from './findUse3d.ts';
-import { createHighlight3d, findTarget, hudButtonEl } from './highlight3d.ts';
+import { createHighlight3d, findTarget, HEARTH_RING_DX, hudButtonEl, RING_TAP_R } from './highlight3d.ts';
 import { createFrogNavigator } from './frogPath.ts';
 import { frogCrowds, type XZ } from './guideFrog.ts';
 import { createGuideFrog3d } from './guideFrog3d.ts';
@@ -1090,6 +1090,13 @@ export function setupProgress3d(h: Progress3dHooks) {
     h.walkTo({ x: at.x + 1.3, z: at.z }, strike);
   };
   const hearthBox = new THREE.Box3();
+  const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const onFloor = new THREE.Vector3();
+  /** A tap in the ring the guide draws before the hearth: a bench under the finger does not take it. */
+  const inHearthRing = (ray: THREE.Ray, hearth: { x: number; z: number }): boolean => {
+    const p = ray.intersectPlane(floor, onFloor);
+    return p !== null && Math.hypot(p.x - hearth.x - HEARTH_RING_DX, p.z - hearth.z) < RING_TAP_R;
+  };
   /** A tap on the cold hearth lights it (walking there first); a tap on the frog at home gives a word. True = the tap is taken. */
   const storyTap = (at: { x: number; y: number }, ray: THREE.Ray): boolean => {
     const hearth = hearthSpot();
@@ -1098,7 +1105,7 @@ export function setupProgress3d(h: Progress3dHooks) {
       hearthBox.min.set(hearth.x - 0.4, 0, hearth.z - 1.2);
       hearthBox.max.set(hearth.x + 1, 1.9, hearth.z + 1.2);
       const s = h.toScreen(top.set(hearth.x + 0.2, 0.7, hearth.z));
-      if (ray.intersectsBox(hearthBox) || Math.hypot(s.x - at.x, s.y - at.y) < HEARTH_TAP_PX) {
+      if (ray.intersectsBox(hearthBox) || inHearthRing(ray, hearth) || Math.hypot(s.x - at.x, s.y - at.y) < HEARTH_TAP_PX) {
         lightHearth(hearth);
         return true;
       }

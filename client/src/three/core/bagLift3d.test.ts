@@ -48,4 +48,28 @@ describe('bagLiftPx (T15-6)', () => {
     expect(bagOwnsView(ui, rig)).toBe(false);
     expect(rig.toScreen(feet).y).toBeCloseTo(home.y);
   });
+
+  it('a turn while the bag is open does not leave the view shifted once it closes (speeltest 27 Dec)', () => {
+    const at = { x: 6, z: 9 };
+    const feet = new Vector3(at.x, 0, at.z);
+    const end = (bag: boolean): { x: number; y: number } => {
+      const rig = createCameraRig(at);
+      rig.setSize(1280, 800);
+      rig.setBounds(18, 13, 3);
+      const run = (n: number): void => {
+        for (let i = 0; i < n; i++) rig.update(1 / 60, null, undefined, { at, hold: false });
+      };
+      run(5);
+      if (bag) rig.setLift(260);
+      run(60);
+      rig.rotate(0.9);
+      rig.rotateEnd();
+      run(120);
+      rig.setLift(0);
+      run(180);
+      return { ...rig.toScreen(feet) };
+    };
+    const [open, shut] = [end(true), end(false)];
+    expect(Math.hypot(open.x - shut.x, open.y - shut.y)).toBeLessThan(4);
+  });
 });
