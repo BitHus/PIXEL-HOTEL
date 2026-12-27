@@ -18,7 +18,7 @@ describe('ambience scenes', () => {
     expect(ambienceScene('farm')).toBe('outdoor');
     expect(ambienceScene('lakeside')).toBe('outdoor');
     expect(ambienceScene('hotel')).toBeNull();
-    expect(ambienceScene('mine')).toBeNull();
+    expect(ambienceScene('mine')).toBe('mine'); // R22-AUDIO-1: drops and draught (actionCues3d.test.ts)
   });
   it('an empty tavern only crackles; guests chatter, a fuller room laughs', () => {
     expect(cuesFor({ scene: 'tavern', crowd: 0, night: false })).toEqual(['crackle']);

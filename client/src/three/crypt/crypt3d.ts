@@ -565,6 +565,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           break;
         }
         case 'enemy_hit': {
+          audio3d.sfx('hurt');
           hud.hurt();
           hud.float(`-${e.damage}`, 'hurt', avatarAt(1.9));
           flashScreen(h.ui, 120, 'hurt');
@@ -612,6 +613,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           bellSaid ||= e.called > 0;
           break;
         case 'dodge':
+          audio3d.act('roll');
           rollAt = clockS;
           me.c.face(Math.atan2(e.dx, e.dy));
           break;
@@ -728,7 +730,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         }
         case 'chest': {
           map.openChest(e.chestId);
-          h.sfx?.('collect');
+          audio3d.sfx('chestOpen');
           const c = map.chestAt(e.chestId);
           if (c) {
             burst(c, 8);
@@ -749,6 +751,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           break;
         }
         case 'mimic':
+          audio3d.act('mimic');
           map.removeChest(e.chestId);
           hud.float('a mimic!', 'hurt', avatarAt(2.2));
           shake = Math.max(shake, 0.18);
@@ -890,6 +893,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           if (e.move !== 'melee') hud.float(e.move === 'slam' ? 'slam!' : bossLookOf(r).rain, 'hurt', enemyPoint(e.enemyId));
           break;
         case 'boss_land':
+          if (e.move !== 'melee') audio3d.act('slam', e.move === 'slam' ? 1 : 1.4);
           if (e.move !== 'melee') shake = Math.max(shake, e.move === 'slam' ? 0.16 : 0.08);
           break;
         case 'trap_fire':
@@ -902,6 +906,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           h.sfx?.('door');
           break;
         case 'died':
+          audio3d.act('fallen');
           flashScreen(h.ui, 400, 'hurt');
           shake = 0.3;
           break;

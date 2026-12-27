@@ -73,6 +73,7 @@ import {
   type SeedId,
 } from '@pixel-hotel/shared';
 import type { Toast } from '../../ui/toast.ts';
+import { audio3d } from '../audio/audio3d.ts';
 import { ripeBed } from './ripeBed.ts';
 import { ripeBeside } from './ripeBeside.ts';
 import { nextBedCell } from './cropBed.ts';
@@ -649,6 +650,8 @@ export function createRealmInput3d(h: RealmInputHooks) {
     motion = res.m;
     if (res.bounce) h.bounced?.(res.bounce);
     const to = bodyOfMotion(motion);
+    if (res.jumped && !res.bounce) audio3d.act('hop');
+    if (res.landed && !swimming(g, to)) audio3d.land(); // into water: the splash (swim3d)
     const stand = motion.grounded ? standCell(g, to) : feetCell(to);
     if (Math.hypot(to.x - from.x, to.z - from.z) > 1e-4) w.moveFree(to, stand);
     else {

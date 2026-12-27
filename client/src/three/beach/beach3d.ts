@@ -7,7 +7,7 @@ import type * as THREE from 'three';
 import {
   AXE_COOLDOWN_MS, BEACH_TIDE_MS, bodyFits, beachBarDist, beachCast, beachDay, beachEvent, beachEventReady, beachHint, beachIsland, beachLampLit, beachSea, beachSecretFound, beachSpotReady, beachSpotTool, beachStands,
   beachTide, beachTideSpots, beachWaterAt, beyondTide, castToward, getFurnitureType, inBeachCave, onSouthBeachExit, SOUTH_BEACH, SOUTH_BEACH_CAST_PX, SOUTH_BEACH_HITS, SOUTH_BEACH_REACH, SOUTH_BEACH_STRONGBOX_HITS,
-  SOUTH_BEACH_TOWER_H, southBeachArrival, southBeachExit, southBeachGrid, southBeachScene, stickGoal, STICK_LOOK_PX, stormBottleProgress, walkPathSafe, woodsLookup,
+  SOUTH_BEACH_TOWER_H, beachCell, southBeachArrival, southBeachExit, southBeachGrid, southBeachScene, stickGoal, STICK_LOOK_PX, stormBottleProgress, walkPathSafe, woodsLookup,
   type BeachSecretId, type FurnitureItem, type GameAPI, type NavGrid, type Point, type Room, type SeenMap,
 } from '@pixel-hotel/shared';
 import { registerBeachGate } from '../../api/beachGate.ts';
@@ -579,6 +579,8 @@ export function setupBeach3d(h: Beach3dHooks) {
         void refresh();
       }
       if (beachDay(now) !== day) newDay(now);
+      const ground = beachCell(Math.floor(p.x), Math.floor(p.z));
+      audio3d.underfoot(ground === 'pier' ? 'wood' : ground === 'quay' || ground === 'tower' || ground === 'cave' ? 'stone' : null);
       // The surf you hear is the wave you see.
       const w = waveAt(SHORE, now / 1000, p.x);
       if (w.k !== wave) {

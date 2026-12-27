@@ -215,8 +215,9 @@ export class Sound {
         this.hiss(1.4, 0.05, 'lowpass', 380);
         break;
       case 'hurt':
-        this.tone('sawtooth', 300, 110, 0.2, 0.12);
-        this.hiss(0.1, 0.12, 'lowpass', 900);
+        // `pitch` above 0 = the 3D game: softer, and 0.9 to 1.1 of the pitch so a row of blows varies (0 = the old 2D sound).
+        this.tone('sawtooth', 300 * (pitch > 0 ? 0.9 + 0.2 * pitch : 1), 110 * (pitch > 0 ? 0.9 + 0.2 * pitch : 1), 0.2, pitch > 0 ? 0.065 : 0.12);
+        this.hiss(0.1, pitch > 0 ? 0.08 : 0.12, 'lowpass', 900);
         break;
       case 'kill':
         // A dull burst: a low thump that drops, and a soft rush of noise.
@@ -357,6 +358,7 @@ export class Sound {
     const t = ctx.currentTime;
     const src = ctx.createBufferSource();
     src.buffer = this.noise;
+    src.loop = seconds > 0.2; // the buffer is half a second and starts up to 0.3 s in: without a loop a wave or a gust was cut off
     const f = ctx.createBiquadFilter();
     f.type = filter;
     f.frequency.value = freq;

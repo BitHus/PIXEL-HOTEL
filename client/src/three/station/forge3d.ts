@@ -123,7 +123,7 @@ export function setupForge3d(h: Forge3dHooks) {
   panels.add('forge', bag.el, undefined, stop);
 
   function work(b: BarId, n: number): void {
-    if (!h.here() || panels.open !== 'forge') return audio3d.sfx('chop');
+    if (!h.here() || panels.open !== 'forge') return audio3d.act('anvil');
     for (let i = 0; i < n && queue.length < WAIT_MAX; i++) queue.push(b);
   }
   /** One bar after the other while there are any; on the way to the anvil they wait. */
@@ -145,7 +145,7 @@ export function setupForge3d(h: Forge3dHooks) {
     } else if (beat) beat = { ...beat, blow: null, there: 1, done: true };
     if (beat && beat.hits > heard && since > 0) {
       heard = beat.hits;
-      audio3d.sfx('chop', heard === 1 ? 1 : 1.12);
+      audio3d.act('anvil', heard === 1 ? 1 : 1.12);
       haptic('tap');
     }
   }

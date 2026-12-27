@@ -302,6 +302,21 @@ export function millCreak(rng: Rng): CuePart[] {
   ];
 }
 
+/** MINE and CRYPT: a drop falls far away and rings twice off the rock. */
+export function caveDrip(rng: Rng): CuePart[] {
+  const hz = 1100 + rng() * 700;
+  return [0, 0.19, 0.38].map((delay, i) => ({ t: 'tone' as const, wave: 'sine' as const, f0: hz, f1: hz * 0.62, s: 0.07 + i * 0.03, g: 0.018 / 2.2 ** i, delay }));
+}
+
+/** DEEP MINE: the rock shifts far off, a long low grumble. */
+export function deepRumble(rng: Rng): CuePart[] {
+  const hz = 62 + rng() * 16;
+  return [
+    { t: 'hiss', s: 1.1, g: 0.035, filter: 'lowpass', freq: 170 },
+    { t: 'tone', wave: 'triangle', f0: hz * 1.2, f1: hz, s: 1.2, g: 0.022, delay: 0.1 },
+  ];
+}
+
 /** LW4 standing stones: a low humming chord that swells and fades (fifth apart, slow). */
 export function stoneHum(rng: Rng): CuePart[] {
   const hz = 110 * (rng() < 0.5 ? 1 : 1.125);
