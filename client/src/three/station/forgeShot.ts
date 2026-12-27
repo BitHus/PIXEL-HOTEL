@@ -14,9 +14,9 @@ export const TOP = 0.86;
 export const BAR = { x: 0.1, z: 0.0, w: 0.36, h: 0.085, d: 0.15 } as const;
 export const LUMP = { w: 0.25, h: 0.135, d: 0.135 } as const;
 /** Where the doll stands (on a step, else its chin is at the anvil) and how far it turns from straight ahead. */
-export const SMITH = { x: -0.5, z: 0.78, step: 0.3, turn: -0.3 } as const;
+export const SMITH = { x: -0.5, z: 0.78, step: 0.3, turn: -0.42 } as const;
 /** How much bigger the arms are here, and how much longer they may grow on top of it. */
-export const ARMS = { girth: 1.25, hammer: 1.7, tongs: 2.4 } as const;
+export const ARMS = { girth: 1.25, hammer: 2.5, tongs: 2.6 } as const;
 /** From the fist to the middle of the hammer's head, and half its head (from the middle to the face that strikes). */
 export const HAMMER = { long: 0.44, face: 0.13 } as const;
 /** The tongs: from the bar's end to the hand. */

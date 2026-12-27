@@ -10,7 +10,7 @@ import { Craft } from '../models/craft.ts';
 import { ANVIL, FIRE } from '../square/stallMarks.ts';
 import { CloseLook3d, END, shader } from '../tavern/closeLook3d.ts';
 import { easeGlide } from '../tavern/closeShot.ts';
-import { ARMS, BAR, barSize, forgeView, HAMMER, SMITH, swingAt, TONGS, TOP, type Beat, type Swing } from './forgeShot.ts';
+import { ARMS, BAR, barSize, forgeView, HAMMER, headAt, SMITH, swingAt, TONGS, TOP, type Beat, type Swing } from './forgeShot.ts';
 
 export interface ForgePicture {
   /** The close look is wanted. */
@@ -137,7 +137,7 @@ export class ForgeScene3d extends CloseLook3d {
         return (1.0 - smoothstep(0.8, 1.0, abs(x) / (w * (1.0 - y * y) + 0.0001))) * step(y, 0.98);
       }
       float blaze(vec2 p, float k) {
-        float f = 1.0 + 0.4 * uK;
+        float f = 1.0 + 0.16 * uK;
         float a = tongue(p, 0.0, 0.13 * k, (0.30 + 0.035 * sin(uTime * 8.0)) * k * f, 0.0);
         a = max(a, tongue(p, -0.115, 0.085 * k, (0.2 + 0.04 * sin(uTime * 9.7 + 1.0)) * k * f, 2.0));
         return max(a, tongue(p, 0.12, 0.085 * k, (0.22 + 0.04 * sin(uTime * 7.3 + 4.0)) * k * f, 4.0));
@@ -195,11 +195,13 @@ export class ForgeScene3d extends CloseLook3d {
   }
   /** Hammer and tongs lie in the hands, wherever the arms have brought them (world). */
   grab(hammer: THREE.Vector3, tongs: THREE.Vector3): void {
-    const [u, a] = [this.swing.up * RAD, this.swing.side * RAD];
-    Y.set(-Math.sin(a) * Math.cos(u), Math.sin(u), -Math.cos(a) * Math.cos(u));
-    X.set(Math.cos(a), 0, -Math.sin(a));
+    // The head goes exactly where the blow lands; the handle runs from it through the fist.
+    const a = this.swing.side * RAD;
+    const head = this.hammer.position.set(...headAt(this.swing));
+    Y.copy(head).sub(this.root.worldToLocal(V.copy(hammer))).normalize();
+    X.set(Math.cos(a), 0, -Math.sin(a)).addScaledVector(Y, -X.dot(Y)).normalize();
     this.hammer.quaternion.setFromRotationMatrix(M.makeBasis(X, Y, Z.crossVectors(X, Y)));
-    this.root.worldToLocal(this.hammer.position.copy(hammer));
+    head.addScaledVector(Y, -HAMMER.long);
     this.root.worldToLocal(V.copy(tongs));
     X.copy(this.jaw).sub(V).normalize();
     Z.crossVectors(X, UP).normalize();
