@@ -30,6 +30,9 @@ import { setupPhoto3d } from './photo/photo3d.ts';
 import { runCharMaker3d } from './charMaker/charMaker3d.ts';
 import { addOldHandSetting } from './game/oldHand3d.ts';
 import { openGame3d } from './core/boot.ts';
+import { showOtherTabCard } from './core/otherTab3d.ts';
+import { browserTabDeps, takeOverTab } from '../api/tabGuard.ts';
+import { previewName } from '../api/previewStorage.ts';
 import { showBootError, showNoWebgl } from './core/bootError.ts';
 import { webglAvailable } from './core/webglCheck.ts';
 import { installCrashGuard } from './core/crashGuard3d.ts';
@@ -149,10 +152,15 @@ async function start(): Promise<void> {
   // LAND PLATE TRIAL (?plate=1, core/plateTrial.ts): the game reads the real save but writes only to memory; cloud and online stay off.
   const plateTrial = plateTrialOn();
   const storage3d = plateTrial ? sandboxStorage(prefixedStorage(browserStorage())) : prefixedStorage(browserStorage());
+  // TWO TABS (api/tabGuard.ts): another tab with the game writes its last changes and stops, before this one reads the save.
+  if (!plateTrial) await takeOverTab(() => opened?.giveWay(), browserTabDeps(previewName(location.pathname) ?? ''));
+  const stillOurs = (): void => void opened?.ownsSave();
+  window.addEventListener('storage', stillOurs);
+  document.addEventListener('visibilitychange', stillOurs);
   runWorldEpoch(storage3d, pageSearch(), Date.now()); // GREAT RESET (api/epoch.ts): an old-world save moves to an archive key, then a new game
   startStepTimings(storage3d, performance.now()); // 2.1
   performance.mark('pb-open');
-  const game = await openGame3d(storage3d, Date.now, Math.random, () => { const made = runCharMaker3d(ui); titleGone(); return made; }, (a) => (opened = a), startChoice(storage3d));
+  const game = await openGame3d(storage3d, Date.now, Math.random, () => { const made = runCharMaker3d(ui); titleGone(); return made; }, (a) => { opened = a; a.onTakenOver(showOtherTabCard); }, startChoice(storage3d));
   // START BEHIND YOUR BAR (trial, game/startBar3d.ts): a new bar-start game begins its guide at the tap and its first evening.
   if (game.fresh === 'bar') beginBarStart(storage3d);
   else if (game.fresh) clearBarStart(storage3d);

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FURNITURE_TYPES, MATERIAL_TYPES, SAVE_VERSION, applyChange, arrangeState, createNewPlayer, deviceSecretFromBytes, toSaveText } from '@pixel-hotel/shared';
 import { openDb, type Db } from './db.ts';
 import { createGuest } from './guests.ts';
-import { getSave, getSaveMeta, putSave } from './saves.ts';
+import { getSave, getSaveMeta, listBackups, putSave, backupsToDrop } from './saves.ts';
 
 const NOW = 1_800_000_000_000;
 const textAt = (at: number, version = SAVE_VERSION, gold = 100): string => {
@@ -48,5 +48,50 @@ describe('OLD CLIENT GUARD: a lower save version never replaces a newer one', ()
     expect(putSave(db, id, textAt(NOW - 4000, SAVE_VERSION - 1), NOW, 2).ok).toBe(true);
     expect(putSave(db, id, textAt(NOW - 3000, SAVE_VERSION), NOW, 2).ok).toBe(true);
     expect(getSaveMeta(db, id)?.version).toBe(SAVE_VERSION);
+  });
+});
+
+describe('27 DEC: the backups are spread over time (ten uploads in a row used to push out every older one)', () => {
+  const HOUR = 3_600_000;
+  const DAY = 24 * HOUR;
+  let db: Db;
+  let id: number;
+  beforeEach(() => {
+    db = openDb(':memory:');
+    const r = createGuest(db, { device: deviceSecretFromBytes(Array.from({ length: 32 }, (_, i) => (i * 7) & 255)) as string, age13: undefined }, { needAge: false, max: 100 }, NOW);
+    if (!r.ok) throw new Error(r.error);
+    id = r.accountId;
+  });
+  afterEach(() => db.close());
+  const ages = (now: number): number[] => listBackups(db, id).map((b) => now - b.savedAt);
+
+  it('a busy minute keeps the last hour, yesterday and last week', () => {
+    const now = NOW + 40 * DAY + HOUR / 2;
+    for (const back of [30 * DAY, 9 * DAY, DAY, 2 * HOUR]) expect(putSave(db, id, textAt(now - back), now - back, 10).ok).toBe(true);
+    for (let i = 0; i < 30; i++) expect(putSave(db, id, textAt(now + i * 5000), now + i * 5000, 10).ok).toBe(true);
+    expect(ages(now).slice(-4)).toEqual([2 * HOUR, DAY, 9 * DAY, 30 * DAY]);
+    expect(listBackups(db, id)).toHaveLength(14); // the 10 newest and those 4
+  });
+  it('rows of the old rule stay, and coming back after a year drops nothing', () => {
+    for (let i = 0; i < 11; i++) putSave(db, id, textAt(NOW + i * 5000), NOW + i * 5000, 10);
+    const before = listBackups(db, id).map((b) => b.revision);
+    const later = NOW + 365 * DAY;
+    for (let i = 0; i < 12; i++) putSave(db, id, textAt(later + i * 5000), later + i * 5000, 10);
+    expect(listBackups(db, id).map((b) => b.revision)).toContain(11);
+    expect(before).toHaveLength(10);
+  });
+  it('the rule: always the newest ones, at most 24 hours, 14 days and 8 weeks more', () => {
+    let rows: { revision: number; savedAt: number }[] = [];
+    for (let k = 1; k <= 6000; k++) {
+      rows = [{ revision: k, savedAt: NOW + k * 20 * 60_000 }, ...rows];
+      const gone = new Set(backupsToDrop(rows, 10));
+      rows = rows.filter((r) => !gone.has(r.revision));
+    }
+    const now = rows[0]!.savedAt;
+    expect(rows.slice(0, 10).map((r) => r.revision)).toEqual(Array.from({ length: 10 }, (_, i) => 6000 - i));
+    expect(rows.length).toBeLessThanOrEqual(10 + 24 + 14 + 8);
+    for (const age of [3 * HOUR, 20 * HOUR]) expect(rows.some((r) => Math.abs(now - r.savedAt - age) <= HOUR)).toBe(true);
+    for (const days of [2, 7, 12]) expect(rows.some((r) => Math.abs(now - r.savedAt - days * DAY) <= DAY)).toBe(true);
+    for (const weeks of [3, 6]) expect(rows.some((r) => Math.abs(now - r.savedAt - weeks * 7 * DAY) <= 7 * DAY)).toBe(true);
   });
 });

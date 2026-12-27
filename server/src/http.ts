@@ -276,7 +276,7 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
     if (path === '/api/save' && method === 'PUT') {
       if (!savePerAccount.take(String(who.accountId), t)) throw new HttpError(429, 'rate_limited');
       const text = await readBody(req, config.saveMaxBytes);
-      const r = putSave(db, who.accountId, text, t, who.guest ? config.guestBackupsKept : config.backupsKept);
+      const r = putSave(db, who.accountId, text, t, who.guest ? config.guestBackupsKept : config.backupsKept, !who.guest);
       if (r.ok) {
         refreshShares(db, who.accountId, t);
         deps.saveStored?.(who.accountId);

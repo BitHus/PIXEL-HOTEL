@@ -39,6 +39,7 @@ export function clearDoorSpots(state: GameState, roomId: number, at: number): Do
   let next: GameState = { ...state, items };
   const blocks: Record<string, number> = {};
   const seeds: Record<string, number> = {};
+  let plantsGone = 0;
   const blockLayer = { ...room.blocks };
   const counted = new Set<string>();
   const plantLayer = { ...room.plants };
@@ -53,7 +54,9 @@ export function clearDoorSpots(state: GameState, roomId: number, at: number): Do
     for (const p of plantsOverlapping(room, spot)) {
       if (!plantLayer[`${p.c},${p.r}`]) continue;
       delete plantLayer[`${p.c},${p.r}`];
+      plantsGone++;
       seeds[p.seed] = (seeds[p.seed] ?? 0) + 1;
+      if (p.with) seeds[p.with] = (seeds[p.with] ?? 0) + 1;
       moved++;
     }
   }
@@ -62,7 +65,7 @@ export function clearDoorSpots(state: GameState, roomId: number, at: number): Do
   if (Object.keys(back).length > 0) {
     const given = applyChange(next, { reason: 'door_spot', materials: back, notFound: back, note: `room ${roomId}: Inn door spots` }, at);
     // The bag could not take them: leave blocks and plants where they are (nothing is lost).
-    if (!given) return { state: next, moved: moved - Object.values(back).reduce((a, n) => a + n, 0) };
+    if (!given) return { state: next, moved: moved - Object.values(blocks).reduce((a, n) => a + n, 0) - plantsGone };
     next = given;
   }
   const changed: Room = { ...room, blocks: blockLayer, plants: plantLayer };

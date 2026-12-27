@@ -89,7 +89,7 @@ describe('receive: exactly once per save', () => {
   });
   it('a blocked item is never added even if a server sent it', () => {
     const r = receiveGift(fresh(), 8, { kind: 'material', id: 'crystal' }, 5)!;
-    expect(r.added).toBe(false);
+    expect(r).toMatchObject({ added: false, unknown: true }); // so it is not acknowledged either
   });
   it('property: any order of repeated hand-outs adds each id once', () => {
     fc.assert(

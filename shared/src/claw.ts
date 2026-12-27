@@ -13,6 +13,7 @@
 // expiry), never bought, never gems, gold or gear. LEGENDARY prizes only lie in the SPECIAL pile, open once CLAW_SPECIAL_AFTER_FINDS different
 // claw prizes are in the Book. Pure: the day key and time are passed in.
 
+import { latestDayKey } from './clockBack.ts';
 import prizeData from '../data/clawPrizes.json';
 import {
   CLAW_BLOCK_GRIP,
@@ -128,10 +129,7 @@ export function clawPouchFullText(lost: number): string {
 /** The day that counts: today, or a later day already seen (a clock moved back never refills the free tries or the pile). */
 export function clawDayKey(state: Pick<GameState, 'tavern'>, todayKey: string): string {
   const c = clawOf(state);
-  let d = todayKey;
-  if (c.freeDay > d) d = c.freeDay;
-  if (c.pile && c.pile.day > d) d = c.pile.day;
-  return d;
+  return latestDayKey(todayKey, [c.freeDay, c.pile?.day]);
 }
 
 /** Different claw prizes in the Book (Player.seen). */

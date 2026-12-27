@@ -57,10 +57,16 @@ export function farmBoxesDone(seen: SeenMap): number {
   return Object.keys(seen).filter((k) => k.startsWith(PREFIX) && (seen[k]?.count ?? 0) > 0).length;
 }
 
-/** The latest week a box was handed in (-1 = never). */
-function lastWeek(seen: SeenMap): number {
+/** A handed-in week at most this many weeks ahead closes this week too (a clock moved back never opens it again); further ahead = a wrong clock. */
+const WEEKS_AHEAD = 2;
+
+/** The latest believable week a box was handed in (-1 = never). */
+function lastWeek(seen: SeenMap, now: number): number {
   let w = -1;
-  for (const k of Object.keys(seen)) if (k.startsWith(PREFIX)) w = Math.max(w, Number(k.slice(PREFIX.length)) || -1);
+  for (const k of Object.keys(seen)) {
+    const week = k.startsWith(PREFIX) ? Number(k.slice(PREFIX.length)) || -1 : -1;
+    if (week <= now + WEEKS_AHEAD) w = Math.max(w, week);
+  }
   return w;
 }
 
@@ -78,7 +84,7 @@ export type FarmBoxRefusal = 'closed' | 'done' | 'short';
 
 function refusal(state: GameState, at: number): FarmBoxRefusal | null {
   if (!farmBoxOpen(state)) return 'closed';
-  if (lastWeek(state.player.seen) >= weekIndexOf(at)) return 'done';
+  if (lastWeek(state.player.seen, weekIndexOf(at)) >= weekIndexOf(at)) return 'done';
   const box = farmBoxOf(weekIndexOf(at));
   for (const [id, n] of Object.entries(box.ask)) if ((state.player.materials[id as MaterialId] ?? 0) < n) return 'short';
   return null;

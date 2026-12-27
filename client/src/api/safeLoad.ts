@@ -14,6 +14,13 @@ export const ALL_FAILED_NOTICE = 'Your save could not be read. A new game was st
 export const NEWER_SAVE_NOTICE = 'This device has a save from a newer version of the game. This version cannot read it: it is kept, and it comes back when the game is updated.';
 export const DROPPED_NOTICE = 'Some things in your save could not be read and were left out. Your old save is kept on this device.';
 
+export const OTHER_TAB_NOTICE = 'The game is open in another tab. Your progress is safe there; this one has stopped.';
+/** TWO TABS: which tab opened the game last (LocalGameAPI.ownsSave). A device mark, not part of the save. */
+export const SAVE_TAB_KEY = 'pixel-hotel.save.tab';
+let tabCount = 0;
+/** A fresh mark, always the same length: writing it over an old one needs no extra room in a full storage. */
+export const newTabMark = (): string => `t${[...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('')}${String(++tabCount % 1000).padStart(3, '0')}`;
+
 /** How many versions above ours are looked for (a website rolled back to an older build). */
 const NEWER_LOOK = 20;
 const DAMAGED_SLOTS = ['.damaged', '.damaged2', '.damaged3'] as const;

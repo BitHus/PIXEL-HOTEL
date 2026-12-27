@@ -160,6 +160,8 @@ function shuffled(pool: readonly QuestDef[], key: string): QuestDef[] {
 
 /** Days are chained in blocks of this many: a block's first day has nothing to avoid, every later day avoids the two days before it (one rule, no hidden state). */
 export const DAILY_BLOCK_DAYS = 30;
+/** Dated daily claims stay in the save this many days. */
+export const CLAIM_KEEP_DAYS = 14;
 const dayIndex = (key: string): number => Math.floor(Date.parse(`${key}T00:00:00Z`) / 86_400_000);
 
 function pickDay(pool: readonly QuestDef[], dayKey: string, recent: ReadonlySet<string>): QuestDef[] {
@@ -390,12 +392,12 @@ export function claimQuest(state: GameState, claimId: string, day: DayInfo, at: 
   const tickets = carnivalTicketsForQuest(carnival);
   const paid = applyChange(state, { reason: 'quest', gems: target.gems, ...(tickets > 0 ? { materials: { carnival_ticket: tickets } } : {}), note: claimId }, at);
   if (!paid) return null;
-  // Only dated claims three or more days older than today are dropped (day indices; a clock or zone flip back to a recent day finds its claim
-  // kept; AD7 #7: three, as yesterday's rows are claimable today and the board of the day after still lists them).
+  // Only dated claims CLAIM_KEEP_DAYS or more days older than today are dropped (day indices; a clock or zone flip back to a recent day finds
+  // its claim kept. 27 DEC: two weeks, it was three days: four days ahead, one claim and back paid the old day again).
   const today = dayIndex(day.key);
   const keep = (id: string): boolean => {
     const m = /^daily:(\d{4}-\d{2}-\d{2}):/.exec(id);
-    return !m || dayIndex(m[1]!) > today - 3;
+    return !m || dayIndex(m[1]!) > today - CLAIM_KEEP_DAYS;
   };
   // SK-2: xp for every quest or achievement reward taken.
   return grantXp({ ...paid, quests: { ...paid.quests, claimed: [...claimedOf(paid).filter(keep), claimId] } }, { t: 'claim' }, at);

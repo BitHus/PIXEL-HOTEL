@@ -153,7 +153,7 @@ late.avatarPanel = avatarPanel;
       if (document.visibilityState === 'hidden') void auto.flush();
     });
     window.addEventListener('pagehide', () => void auto.flush());
-    const account = createAccountPanel(ui, { cloud, localSaveText: () => storage.get(saveKey()), importCloudSave: importSaveText, now: () => Date.now() });
+    const account = createAccountPanel(ui, { cloud, localSaveText: () => storage.get(saveKey()), importCloudSave: importSaveText, keepLocal: () => void api.save(), now: () => Date.now() });
     panels.add('account', account.el, () => account.refresh());
   }
   cross.visible = false;

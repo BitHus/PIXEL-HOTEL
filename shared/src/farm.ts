@@ -345,15 +345,15 @@ export function harvestToState(state: GameState, plant: Plant, roll: HarvestRoll
   return done;
 }
 
-/** The plants of a room whose cells overlap a rectangle (the door zone after an upgrade). */
-export function plantsOverlapping(room: Room, rect: { x: number; y: number; w: number; h: number }): { c: number; r: number; seed: SeedId }[] {
+/** The plants of a room whose cells overlap a rectangle (the door zone after an upgrade). `with` = a spliced plant's second seed: give BOTH back. */
+export function plantsOverlapping(room: Room, rect: { x: number; y: number; w: number; h: number }): { c: number; r: number; seed: SeedId; with?: SeedId }[] {
   return plantList(room)
     .filter((p) => {
       const x = p.c * BUILD_CELL;
       const y = p.r * BUILD_CELL;
       return x < rect.x + rect.w && x + BUILD_CELL > rect.x && y < rect.y + rect.h && y + BUILD_CELL > rect.y;
     })
-    .map((p) => ({ c: p.c, r: p.r, seed: p.plant.seed }));
+    .map((p) => ({ c: p.c, r: p.r, seed: p.plant.seed, ...(p.plant.with ? { with: p.plant.with } : {}) }));
 }
 
 // ---------- The shop of seeds, the travel card ----------

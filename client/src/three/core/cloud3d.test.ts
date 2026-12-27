@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { SAVE_PROMPT_RECORD_KEY, saveKey } from '@pixel-hotel/shared';
-import { CLOUD_DEVICE_KEY, CLOUD_SESSION_KEY } from '../../api/cloudSave.ts';
+import { CLOUD_DEVICE_KEY, CLOUD_LASTSYNC_KEY, CLOUD_SESSION_KEY } from '../../api/cloudSave.ts';
 import { memoryStorage } from '../../api/saveStorage.ts';
 import { cloudConfig2d } from '../../game/cloudFlag2d.ts';
-import { quietGuest, savePromptNow, wireCloud3d } from './cloud3d.ts';
+import { loadCloudText, quietGuest, savePromptNow, wireCloud3d } from './cloud3d.ts';
 import { prefixedStorage } from './storage3d.ts';
 
 const ON = { VITE_CLOUD_SAVE: '1', VITE_SERVER_URL: 'https://server.example' };
@@ -156,5 +156,18 @@ describe('L8 guests on the 3D page', () => {
     storage.set(SAVE_PROMPT_RECORD_KEY, JSON.stringify({ lastAt: NOW, shown: 1 }));
     expect(savePromptNow(true, storage, lvl3, NOW + DAY - 1)).toBeNull();
     expect(savePromptNow(true, storage, lvl3, NOW + DAY)).toBe('level');
+  });
+});
+
+describe('loadCloudText (27 Dec)', () => {
+  it('a cloud save that cannot be loaded forgets the sync time, so the next push asks instead of writing over it', () => {
+    const storage = memoryStorage({ [CLOUD_LASTSYNC_KEY]: '500' });
+    const said: string[] = [];
+    let reloads = 0;
+    const load = (ok: boolean) => loadCloudText('x', { importSave: () => ({ ok }) }, { storage, toast: (t) => void said.push(t) }, () => reloads++);
+    load(true);
+    expect([storage.get(CLOUD_LASTSYNC_KEY), reloads, said.length]).toEqual(['500', 1, 0]);
+    load(false);
+    expect([storage.get(CLOUD_LASTSYNC_KEY), reloads, said.length]).toEqual([null, 1, 1]);
   });
 });
