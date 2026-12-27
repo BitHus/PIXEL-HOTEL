@@ -1578,7 +1578,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     return kind === 'lakeside' ? 'lake' : kind === 'cellar' ? 'cellar' : null;
   };
   // FH-B: the guide's land chapter teaches the land itself: no "Your land" New card while it runs or once its land_walk step was done.
-  const staging = setupStaging3d({ api, ui, store: v2Store, busy: () => panels.open !== null || h.menuOpen() || h.runOn() !== null || deed.shown, guideOn: () => v2On() || endAt !== null, guideStepAgeMs: () => v2StuckMs, guideStepActive: () => v2StepOn, placeNow: stagePlaceNow, worldsShown: () => !ui.classList.contains('g2-hide-worlds'), taught: () => guideTaught(v2) }); // T14-3
+  const staging = setupStaging3d({ api, ui, store: v2Store, busy: () => panels.open !== null || h.menuOpen() || h.runOn() !== null || deed.shown, guideOn: () => v2On() || endAt !== null, guideStepAgeMs: () => v2StuckMs, guideStepActive: () => v2StepOn, placeNow: stagePlaceNow, inTavern: () => h.roomKind() === 'shop' && !h.inRealm?.() && h.runOn() === null, worldsShown: () => !ui.classList.contains('g2-hide-worlds'), taught: () => guideTaught(v2) }); // T14-3
   /**
    * One step of the guides, called by the one frame loop (core/frameLoop3d.ts) every frame, also during a run (code health 8: was two
    * permanent requestAnimationFrame loops and three setIntervals): the pointer + peek, the V2 mark, the polls at 250 / 400 / 5000 ms.

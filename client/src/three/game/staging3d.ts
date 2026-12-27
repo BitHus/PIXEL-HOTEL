@@ -40,6 +40,9 @@ export interface Staging3dHooks {
   worldsShown?(): boolean;
   /** FH-B: staged things the first-steps guide teaches itself (shared guideTaught: the land chapter): no New card for them. Absent = none. */
   taught?(): readonly StageId[];
+  /** 27 DEC: true while the player stands in the own tavern. Orders and visitors there hold a card back only then: elsewhere patience does not
+   *  run (guests.ts), an order left open would keep every card away for good. Absent = in the tavern. */
+  inTavern?(): boolean;
   /** The device clock (ms); tests pass their own. Default Date.now. */
   clock?(): number;
 }
@@ -78,6 +81,7 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
   let guestBusy = false;
   let guestsIn = false;
   let guestRevision = 0;
+  const home = (): boolean => h.inTavern?.() ?? true;
   // Regulars speak on arrival and departure too. Other visitors need the space for their order.
   const needsSpace = (guests: readonly Guest[]) => guests.some(g => g.regular || (g.phase === 'order' && g.order !== null));
 
@@ -149,7 +153,7 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
     guestRevision++;
     guestBusy = needsSpace(e.guests);
     guestsIn = atTable(e.guests);
-    if (guestBusy && showing !== null) card.hidden = true;
+    if (guestBusy && home() && showing !== null) card.hidden = true;
   });
 
   /** The one next thing at the foot of the Menu's tiles: its name, how far, and how to earn more. Not while the guide still leads. */
@@ -216,7 +220,7 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
 
   const canShow = (fresh = false): boolean => {
     const age = fresh ? h.guideStepAgeMs?.() : undefined;
-    return stageCardNow({ now: clock(), lastAt, guideOn: h.guideOn?.() ?? false, served, orderWaiting: guestBusy, guestsSeated: fresh && guestsIn, busy: h.busy(), ...(age !== undefined ? { guideStepAgeMs: age } : {}), ...(fresh ? { guideStepActive: h.guideStepActive?.() ?? false } : {}) });
+    return stageCardNow({ now: clock(), lastAt, guideOn: h.guideOn?.() ?? false, served, orderWaiting: home() && guestBusy, guestsSeated: fresh && home() && guestsIn, busy: h.busy(), ...(age !== undefined ? { guideStepAgeMs: age } : {}), ...(fresh ? { guideStepActive: h.guideStepActive?.() ?? false } : {}) });
   };
 
   // Leave the beds tappable during a garden visit. Keep other discoveries unread until the player returns.
