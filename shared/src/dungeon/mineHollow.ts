@@ -80,12 +80,12 @@ export function hollowLit(dig: Pick<DigState, 'kinds' | 'hollow'>): boolean[] {
   return (dig.hollow?.lanterns ?? []).map((cell) => dig.kinds[cell] === 'lantern_lit');
 }
 
-/** The lantern count line for the HUD: 'lanterns 3/5' ('chest open' once solved; null = not the hollow). */
+/** The lantern count line for the HUD: 'lanterns 3/5' ('dig the chest' once solved; null = not the hollow). */
 export function hollowLabel(dig: Pick<DigState, 'kinds' | 'hollow'> | undefined): string | null {
   if (!dig?.hollow) return null;
   // RT5: a pocket stays a surprise until a lantern is tapped, and gives the HUD back (the tally) once its chest is taken.
   if (dig.hollow.pocket && (!dig.hollow.touched || dig.kinds[dig.hollow.chest] === '')) return null;
-  if (dig.hollow.open) return 'chest open';
+  if (dig.hollow.open) return dig.kinds[dig.hollow.chest] === '' ? 'chest empty' : 'dig the chest';
   const lit = hollowLit(dig);
   return `lanterns ${lit.filter(Boolean).length}/${lit.length}`;
 }

@@ -37,6 +37,7 @@ import { createDeedCard3d } from './deedCard3d.ts';
 import { createRareFindWatch } from './rareFindWatch3d.ts';
 import { createHighlight3d, findTarget, hudButtonEl } from './highlight3d.ts';
 import { createFrogNavigator } from './frogPath.ts';
+import { frogCrowds, type XZ } from './guideFrog.ts';
 import { createGuideFrog3d } from './guideFrog3d.ts';
 import { createFrogTalk } from './frogTalk3d.ts';
 import { guideSpeaksUntil } from './guideVoice.ts';
@@ -122,6 +123,10 @@ export interface Progress3dHooks {
   bagOwnsView(): boolean;
   /** R2-2: zooms out by factor f so the avatar and a tavern station fit; it goes back to the player's zoom by itself (core/zoomVisit.ts). */
   zoomOut?(f: number): void;
+  /** HUD 27 DEC: each frame while the thing it shows is still the one thing to do: that zoom stays out. */
+  holdZoom?(): void;
+  /** Where the tavern's guests are on the floor (world units): the frog keeps clear of them. */
+  guestSpots?(): readonly { x: number; z: number }[];
   /** TURN STEP (13 Dec): the room camera's yaw now (radians); missing = the turn step only lapses. */
   yaw?(): number;
   /** Turns the room back to its first view (the hearth's wall shows from there). */
@@ -161,6 +166,9 @@ const DOOR_PEEK_PAD = 40;
 /** R3 L3: the pour step's line once the mug is poured (the guest waits for it). FIRST MINUTES 20 DEC: it names the glowing card (the
  *  guide's mark), not the guest. */
 const POUR_SERVE_LINE = 'Tap the glowing order card to serve';
+/** HUD 27 DEC (S27-7: the view went back after 2.6 s and the barrel was off the screen again): these first steps keep the view that shows
+ *  you and the thing to tap until it is tapped, you walk or you zoom. */
+const HOLD_VIEW_STEPS: readonly string[] = [GUIDE_HEARTH_STEP, 'brew'];
 /** STORY 23 DEC: on these steps the frog shows the thing at once, not only to a stuck player (chapter 1 is his). */
 const FROG_AT_ONCE: readonly string[] = ['walk', GUIDE_HEARTH_STEP, 'brew'];
 /** This close to the hearth (units) it is lit from where you stand; a tap this near its mouth on screen (px) still counts. */
@@ -1063,6 +1071,12 @@ export function setupProgress3d(h: Progress3dHooks) {
       guideSpeaksUntil(now + 600); // banners and chatter wait for him
     }
   };
+  /** HUD 27 DEC: would the frog at this spot cover you or a guest in the picture? */
+  const frogCrowded = (p: XZ): boolean => {
+    const yaw = h.yaw?.() ?? 0;
+    const cam = { x: Math.sin(yaw), z: Math.cos(yaw) };
+    return frogCrowds(p, h.avatar(), cam) || (h.guestSpots?.() ?? []).some((g) => frogCrowds(p, g, cam));
+  };
   let hlDom: HTMLElement | null = null;
   let glowDom: HTMLElement | null = null;
   /** TESTER 4 DEC DAY 2 #2: where the edge arrow points this frame (an off-screen world target of the V2 guide), null = none. */
@@ -1374,7 +1388,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     const fire = storyOn ? hearthSpot() : null;
     const frogMs = storyOn && step && FROG_AT_ONCE.includes(step.id) ? 0 : GUIDE_FROG_MS;
     const frogTo = talkAt ?? (spot?.kind === 'world' && v2StuckMs >= frogMs ? { x: spot.x, z: spot.z } : null);
-    frog.update(now, frogTo, h.avatar(), h.avatar().y ?? 0, indoors, stillBrewing || cookPh === 'cooking' || v2Garden === 'growing' || harvestWaits || fgWait !== null, fire ? { x: fire.x + 1, z: fire.z + 1.5 } : null);
+    frog.update(now, frogTo, h.avatar(), h.avatar().y ?? 0, indoors, stillBrewing || cookPh === 'cooking' || v2Garden === 'growing' || harvestWaits || fgWait !== null, fire ? { x: fire.x + 1, z: fire.z + 1.5 } : null, frogCrowded);
     if (spot?.kind !== 'world') return hl.hide();
     if (station !== null) hl.hide();
     else hl.place(spot.x, spot.y, spot.z, spot.box, 'frame' in spot ? spot.frame : undefined);
@@ -1404,7 +1418,9 @@ export function setupProgress3d(h: Progress3dHooks) {
     const cardBottom = v2Card.isOpen ? card.bottom : 0;
     // SERVE 17 DEC: the garden door may take the view on its own for its one peek (the avatar comes back by FREE LOOK's ease-back).
     // TESTER 19 DEC R3 M7: the garden door is a wide frame round its ring: it keeps DOOR_PEEK_PAD more from the side edges (it sat half off the right edge).
-    const pad = landDoorRing ? DOOR_PEEK_PAD : 0;
+    // HUD 27 DEC: the hearth's mouth is a cell further than its ring, so it gets the same room.
+    const pad = landDoorRing || step?.id === GUIDE_HEARTH_STEP ? DOOR_PEEK_PAD : 0;
+    if (explicit && step && HOLD_VIEW_STEPS.includes(step.id)) h.holdZoom?.();
     const { dx, dy } = peekFrame(s, cardBottom, !landDoorRing, pad);
     // The player asked for it (a tap on the edge arrow): the view goes to the target, whoever else leaves the screen.
     if (now < v2LookUntil && !h.walking() && pressAt === 0) {

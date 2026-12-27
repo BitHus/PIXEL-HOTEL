@@ -8,6 +8,9 @@ import { frogHops, frogLeave, frogSeat, frogStart, type XZ } from './guideFrog.t
 // At scale 1.5 the lamp sweeps a radius of 0.702 during the widest crouch.
 export const FROG_RADIUS = 0.72;
 const STEP = 0.25;
+/** How far from the thing he may sit (units), and when every seat that near would cover a doll. */
+const SEAT_RANGE = 2.25;
+const SEAT_RANGE_CROWDED = 3.75;
 const dist = (a: XZ, b: XZ) => Math.hypot(a.x - b.x, a.z - b.z);
 const point = (p: XZ): Point => ({ x: p.x, y: p.z });
 
@@ -18,7 +21,8 @@ export interface FrogRoute {
 }
 
 export interface FrogPath {
-  route(player: XZ, target: XZ, from?: XZ): FrogRoute | null;
+  /** `crowded` (HUD 27 DEC): spots where he would cover a doll; the nearest seat without one wins, else the nearest seat. */
+  route(player: XZ, target: XZ, from?: XZ, crowded?: (p: XZ) => boolean): FrogRoute | null;
   leave(at: XZ, target: XZ): XZ[];
   clear(a: XZ, b: XZ): boolean;
 }
@@ -77,14 +81,19 @@ export function frogPath(room: Room, items: readonly FurnitureItem[], radius = F
     return out.sort((i, j) => dist(pos(i), wish) - dist(pos(j), wish));
   };
 
-  function route(player: XZ, target: XZ, from?: XZ): FrogRoute | null {
+  function route(player: XZ, target: XZ, from?: XZ, crowded?: (p: XZ) => boolean): FrogRoute | null {
     const wish = frogSeat(target, player);
-    const seats = nearby(target, 2.25, wish).filter(i => {
+    const seatsWithin = (range: number) => nearby(target, range, wish).filter(i => {
       const a = point(pos(i)), b = point(target);
       // The target may be a table or a wall. Do not sit on the other side of a different obstacle.
       return !obstacles.some(r => segmentTouchesRect(a, b, r) && !segmentTouchesRect(b, b, r));
     });
-    if (!seats.length) return null;
+    const all = seatsWithin(SEAT_RANGE);
+    if (!all.length) return null;
+    let free = crowded ? all.filter(i => !crowded(pos(i))) : all;
+    // You fill the nook by the hearth yourself: a little further off is better than on your toes.
+    if (crowded && !free.length) free = seatsWithin(SEAT_RANGE_CROWDED).filter(i => !crowded(pos(i)));
+    const seats = free.length ? free : all;
     const seat = pos(seats[0]!);
     const still = { start: seat, seat, hops: [] };
     const previous = from && clear(from, from) ? from : undefined;

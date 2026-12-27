@@ -13,12 +13,12 @@ export const TOOL_NEED_TEXT: Readonly<Record<NeededTool, string>> = {
   weapon: 'You need a sword. An old one stands by the crypt door: take it, it is free.',
 };
 
-/** What the toast and its button say when the tool is yours but not in your hand. */
+/** What the toast and its button say when the tool is yours but not in your hand (true in the bag and on the bar: tester 27 Dec). */
 export const TOOL_HOLD_TEXT: Readonly<Record<NeededTool, readonly [line: string, button: string]>> = {
-  rod: ['Your fishing rod is in your bag.', 'Hold rod'],
-  axe: ['Your axe is in your bag.', 'Hold axe'],
-  pickaxe: ['Your pickaxe is in your bag.', 'Hold pickaxe'],
-  weapon: ['Your sword is in your bag.', 'Hold sword'],
+  rod: ['You need your fishing rod in your hand.', 'Hold rod'],
+  axe: ['You need your axe in your hand.', 'Hold axe'],
+  pickaxe: ['You need your pickaxe in your hand.', 'Hold pickaxe'],
+  weapon: ['You need your sword in your hand.', 'Hold sword'],
 };
 
 /** What the toast says once the tool is yours. */

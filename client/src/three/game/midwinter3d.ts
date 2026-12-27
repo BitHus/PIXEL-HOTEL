@@ -62,6 +62,8 @@ export function midwinterLandLine(w: MidwinterView['landWaits']): string {
 const WARN_KEY = 'pb-midwinter-warned-2026';
 const ENDED_KEY = 'pb-midwinter-ended-2026';
 const STALL_WARN_KEY = 'pb-midwinter-stall-warned-2026';
+/** HUD 27 DEC: the card was opened once on this device: the disc stops glowing and stays on the square, where the stall is. */
+const MET_KEY = 'pb-midwinter-met-2026';
 function once(key: string): boolean {
   try {
     if (localStorage.getItem(key) === '1') return false;
@@ -110,6 +112,11 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
   const pillDays = el('span', 'mw-pill-days');
   pill.append(el('span', 'mw-pill-icon'), el('span', 'mw-pill-words', 'Midwinter'), pillDays);
   pill.addEventListener('click', () => open());
+  try {
+    pill.classList.toggle('mw-met', localStorage.getItem(MET_KEY) === '1');
+  } catch {
+    // no storage: it glows until it is opened this session
+  }
   (h.ui.querySelector('.hud3d-col') ?? h.ui).append(pill);
 
   let wasOpen: boolean | null = null;
@@ -311,6 +318,12 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
   }
 
   function open(): void {
+    pill.classList.add('mw-met');
+    try {
+      localStorage.setItem(MET_KEY, '1');
+    } catch {
+      // no storage: met this session only
+    }
     void refresh().then(() => panels.show('midwinter'));
   }
 

@@ -1,7 +1,7 @@
 // 3D camera rig (owner 29 Nov): an ORTHOGRAPHIC camera at the fixed isometric tilt (isoCamera.ts). FREE ROTATION (owner 2 Dec): the yaw turns
 // freely (drag, two-finger twist, rotate buttons, keys; yawCtl.ts), eased; 'Snap to quarters' (cameraPrefs.ts) is an option. Zoom is free
 // between ISO_ZOOM_MIN and ISO_ZOOM_MAX, and the camera follows the avatar only as far as needed.
-import { startZoomVisit, zoomVisitStep, type ZoomVisit } from './zoomVisit.ts';
+import { holdZoomVisit, startZoomVisit, zoomVisitStep, type ZoomVisit } from './zoomVisit.ts';
 import * as THREE from 'three';
 import { cameraSnap, followShared, rememberYaw, sessionYaw, yawSync } from './cameraPrefs.ts';
 import { cameraOffset, clampZoom, DRAG_TURN_RAD_PER_PX, FOLLOW_DEADZONE, followTarget, frameZoom, ISO_DISTANCE, ISO_VIEW_H, ISO_YAW0, panGround, spanZoomFloor, turnAbout } from './isoCamera.ts';
@@ -72,6 +72,8 @@ export interface CameraRig {
   showPair(own: readonly THREE.Vector3[], other: readonly THREE.Vector3[], free: { x: number; y: number; w: number; h: number }, minZoom: number, closer?: number, visit?: boolean): void;
   /** Zooms out by `f` to show something and comes back by itself (core/zoomVisit.ts); showPair does the same with `visit`. */
   zoomVisit(f: number): void;
+  /** Called each frame while what the visit shows is still needed: it does not go home yet (a walk or a pinch ends it as always). */
+  holdVisit(): void;
   /** The zoom the view rests at: the one a running visit goes back to, else zoomGoal. */
   readonly restZoom: number;
   /** SQ2 (per place): the lowest zoom spans at most this many world units of ground (isoCamera spanZoomFloor); null = plain ISO_ZOOM_MIN. */
@@ -590,6 +592,9 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       zoomGoal = visit.to;
       zoomSmooth = SHOT_SMOOTH_S;
       shotOwnZoom = true;
+    },
+    holdVisit() {
+      visit = holdZoomVisit(visit);
     },
     get restZoom() {
       return visit && Math.abs(visit.to - zoomGoal) < 1e-6 ? visit.from : zoomGoal;

@@ -21,6 +21,9 @@ const FROG_SIZE = 1.5;
 const FROG_FAR = 6;
 /** How long a happy reaction (a step done, a guest served) plays before it hops off (ms). */
 const JOY_MS = 1100;
+/** HUD 27 DEC: how often he looks if he sits in front of a doll, and how long after a hop aside he stays put (ms). */
+const CROWD_LOOK_MS = 350;
+const CROWD_REST_MS = 2000;
 
 /** STORY 23 DEC: half his width and his height (units) for a tap; a little generous on a phone. */
 const TAP_HALF = 0.55;
@@ -30,7 +33,7 @@ type Phase = 'off' | 'hop' | 'sit' | 'leave';
 
 export interface GuideFrog3d {
   /** Each frame: `target` = where the thing to tap is (null = nothing to point at, the frog leaves); `player` = the avatar's feet. */
-  update(now: number, target: XZ | null, player: XZ, floorY: number, indoors: boolean, waiting: boolean, home?: XZ | null): void;
+  update(now: number, target: XZ | null, player: XZ, floorY: number, indoors: boolean, waiting: boolean, home?: XZ | null, crowded?: (p: XZ) => boolean): void;
   /** STORY 23 DEC: true when this ray hits the frog while he sits at home (on his way or beside a thing to tap he never takes the tap). */
   hit(ray: THREE.Ray): boolean;
   dispose(): void;
@@ -77,6 +80,8 @@ export function createGuideFrog3d(parent: THREE.Object3D, paths: () => FrogPath)
   let satAt = 0;
   let lastPuff = -1;
   let shrink = 1;
+  let crowdAt = 0; // the next look round
+  let crowdSeen = false;
   let baseY = 0; // the floor under the player (the tavern floor is raised)
 
   const box = new THREE.Box3();
@@ -102,7 +107,7 @@ export function createGuideFrog3d(parent: THREE.Object3D, paths: () => FrogPath)
   const changed = (a: XZ | null, b: XZ) => !a || Math.hypot(a.x - b.x, a.z - b.z) > 0.3;
 
   return {
-    update(now, pointed, player, floorY, indoors, waiting, home = null) {
+    update(now, pointed, player, floorY, indoors, waiting, home = null, crowded) {
       const target = pointed ?? home;
       const toHome = pointed === null && home !== null;
       if (!indoors) {
@@ -127,10 +132,19 @@ export function createGuideFrog3d(parent: THREE.Object3D, paths: () => FrogPath)
       const still = reducedMotion();
       // Far from home he does not hop across the whole room: he hops off here and sits there the next moment.
       const farHome = toHome && phase !== 'off' && Math.hypot(at.x - target!.x, at.z - target!.z) > FROG_FAR;
-      if (target && !farHome && (phase === 'off' || (phase === 'leave' && !toHome) || (phase !== 'leave' && changed(goal, target)) || (still && phase === 'hop'))) {
+      // Two looks in a row on or in front of a doll (you came to stand there, a guest sat down): he hops aside.
+      let aside = false;
+      if (phase === 'sit' && crowded && now >= crowdAt) {
+        const on = crowded(at);
+        // No better seat in reach: he stays where he is.
+        aside = on && crowdSeen && goal !== null && !crowded(path.route(player, goal, at, crowded)?.seat ?? at);
+        crowdAt = now + (on && crowdSeen ? CROWD_REST_MS : CROWD_LOOK_MS);
+        crowdSeen = on && !aside;
+      }
+      if (target && !farHome && (aside || phase === 'off' || (phase === 'leave' && !toHome) || (phase !== 'leave' && changed(goal, target)) || (still && phase === 'hop'))) {
         if (!changed(unreachable, target)) return;
         const fresh = phase === 'off' || Math.hypot(at.x - target.x, at.z - target.z) > FROG_FAR;
-        const plan = path.route(toHome ? { x: target.x + 2.5, z: target.z + 0.6 } : player, target, fresh ? undefined : at);
+        const plan = path.route(toHome ? { x: target.x + 2.5, z: target.z + 0.6 } : player, target, fresh ? undefined : at, crowded);
         if (!plan) {
           hide();
           unreachable = target;

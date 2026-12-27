@@ -68,6 +68,16 @@ describe('aheadDig (CONTROLS BY PLACE)', () => {
     (run.dig!.kinds as string[])[3 * 5 + 3] = 'lantern_dark';
     expect(aheadDig(run, all, at, { x: -1, y: 0 })).toBeNull();
   });
+  it('HUD 27 DEC: the lantern chest is picked off the line only once it is open', () => {
+    const floor = Array.from({ length: 25 }, (_, i) => [i % 5, Math.floor(i / 5)] as [number, number]);
+    const run = cave(floor.filter(([c, r]) => !(c === 3 && r === 3)));
+    const chest = 3 * 5 + 3;
+    (run.dig!.kinds as string[])[chest] = 'hollow_chest';
+    run.dig!.hollow = { lanterns: [], chest, note: 0, pocket: true };
+    expect(aheadDig(run, all, at, { x: -1, y: 0 })).toBeNull();
+    run.dig!.hollow = { ...run.dig!.hollow, open: true };
+    expect(aheadDig(run, all, at, { x: -1, y: 0 })).toBe(chest);
+  });
 });
 
 describe('digFate (S27-3: "dig a way to it first" while standing beside the locked chest)', () => {

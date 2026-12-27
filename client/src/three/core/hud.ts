@@ -241,7 +241,9 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   const worlds = iconButton(HUD_ICON.worlds, 'Worlds: travel', h.worlds);
   const slot = el('span', 'hud3d-slot');
   const catalog = iconButton(HUD_ICON.shop, 'Catalog', h.catalog);
-  col.append(slot, catalog, worlds);
+  // HUD 27 DEC (S27-4: the globe hung at 106, 129 or 156 px, by how many discs the place had above it): Worlds is always first, right
+  // under Menu; what comes and goes per place (Build, Recipes, Midwinter) hangs below it.
+  col.append(worlds, slot, catalog);
   menu.addTile('shop', 'Catalog', 'Catalog: furniture, styles and packs', h.catalog);
   ui.append(info, top, col);
   setupHudBadges(ui); // HI4: red dot = collect, gold glow = guide, at most 2 dots, counts cap 9+

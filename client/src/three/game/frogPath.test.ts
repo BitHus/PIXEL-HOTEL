@@ -3,7 +3,7 @@ import {
   BUILD_CELL, createRoom, createNewPlayer, OPENING_BEFORE_22DEC, doorPoint, footprintRect, furnishInn, rectInsideFloor, rectsOverlap,
   roomBlockers, type FurnitureItem, type Room,
 } from '@pixel-hotel/shared';
-import { FROG_HOP_MAX, hopPose, type XZ } from './guideFrog.ts';
+import { FROG_HOP_MAX, frogCrowds, hopPose, type XZ } from './guideFrog.ts';
 import { createFrogNavigator, frogPath, FROG_RADIUS, type FrogRoute } from './frogPath.ts';
 
 const room = () => createRoom(1, 'hotel', 1, 1, 'square');
@@ -40,6 +40,18 @@ describe('guide frog floor routes', () => {
     expect(trip.hops.length).toBeGreaterThan(0);
     expect(nav.clear(trip.start, trip.seat)).toBe(false);
     checkTrip(r, items, trip);
+  });
+
+  it('HUD 27 DEC: never sits on, in front of or behind you or the guest beside you, from any of eight views', () => {
+    const me = { x: 8, z: 8 }, guest = { x: 9.5, z: 8 };
+    const nav = frogPath(room(), []);
+    for (let k = 0; k < 8; k++) {
+      const cam = { x: Math.sin((k * Math.PI) / 4), z: Math.cos((k * Math.PI) / 4) };
+      const crowded = (p: XZ): boolean => frogCrowds(p, me, cam) || frogCrowds(p, guest, cam);
+      expect(crowded(nav.route(me, me, undefined, crowded)!.seat)).toBe(false);
+    }
+    // No free seat at all: the nearest one, as before.
+    expect(nav.route(me, me, undefined, () => true)!.seat).toEqual(nav.route(me, me)!.seat);
   });
 
   it('rejects a short hop clipping a corner even though both endpoints fit', () => {
