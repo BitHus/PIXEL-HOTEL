@@ -31,9 +31,9 @@ Source of order: Game vault `06 Team/Bouwlijst.md` (kept by the manager; grows a
 - Team size, models and prompts: pixel-hotel-team/AREA-QUEUE.md. The old NOW block and round rules are word for word in ROADMAP-DONE.md, 'OLD NOW BLOCK, moved 22 Dec'.
 
 **NOW** (docs run 23 Dec; the live SERVER build was read from /api/health, that the site is the same commit comes from the manager; the listed ideas were searched for in the code and git log, nothing was played)
-- LIVE 27 Dec ~03:52: 44ae1cbad (14464 tests green, site 200): drag into stations and forge hammering, one control scheme with taupe buttons, pouring over your own shoulder, whole walls in mine and crypt, faster start, calmer HUD, run-exit and button fixes, small leftovers. Older live history: docs/NEWS.md.
-- IN THE BUNDLE, NOT LIVE: the improved cooking pan close view (reverted out of the 44ae1cbad release, since improved) and the new square floor (owner said yes, 27 Dec).
-- OPEN: the forge close view is not good enough yet (arm stretched, hammer). The tool resting pose (arm down, tool pointing forward) is being built.
+- LIVE 27 Dec ~03:52: 44ae1cbad (14464 tests green, site 200): drag into stations and forge hammering, one control scheme with taupe buttons, pouring over your own shoulder, whole walls in mine and crypt, faster start, calmer HUD, run-exit and button fixes. Older live history: docs/NEWS.md.
+- IN THE BUNDLE, NOT LIVE (762ca4337, full check still to be confirmed): [x] improved cooking pan close view · [x] new square floor (owner yes, 27 Dec) · [x] small leftovers · [x] tools carried arm down · [x] tool tap in the bar · [x] smith's hearth and anvil · [x] lighthouse rope and edge · [x] reload during a run · [x] South Beach rebuilt (first pass).
+- OPEN: the forge close view (second round is in the bundle; last judged not good enough: arm, hammer). Not merged: claude/vijanden-27dec (crypt attacks, being tested), claude/setmeubels-27dec (first shape), claude/sneeuwdak-27dec (WIP), claude/speeltest-27dec (findings and a failing test).
 - PARKED: claude/loop1-cheese-wip (5dc00034), half a ripening cheese: cheese.ts, ripeChoice.ts and houseGlance.ts are missing, and it still claims SAVE 70, which the woodland now uses. Take over the numbers, not the branch.
 - SHIP ORDER for the SAVE 71 bundle: full `npm run check` on the final head, migration 70 -> 71 tested, short play test, database backup, deploy with DEPLOY_SERVER=1 (server first), /api/health says 71, push main, load the site.
 
