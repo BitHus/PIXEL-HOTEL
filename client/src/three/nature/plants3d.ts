@@ -315,8 +315,11 @@ export function fence(p: P, x0: number, z0: number, x1: number, z1: number, look
   for (let i = 0; i <= n; i++) {
     const [px, pz] = [g[0] * ((len * i) / n), g[2] * ((len * i) / n)];
     limb(m, [px, 0, pz], [px, 0.62, pz], 0.075, 0.065, 4, low, high);
-    m.v(px - 0.06, 0.62, pz - 0.06, 0, 1, 0, high); m.v(px - 0.06, 0.62, pz + 0.06, 0, 1, 0, high); m.v(px + 0.06, 0.62, pz + 0.06, 0, 1, 0, high);
-    m.v(px - 0.06, 0.62, pz - 0.06, 0, 1, 0, high); m.v(px + 0.06, 0.62, pz + 0.06, 0, 1, 0, high); m.v(px + 0.06, 0.62, pz - 0.06, 0, 1, 0, high);
+    // The post's end; in winter a little cone of snow on it.
+    const [r, up] = look.snow ? [0.11, 0.12] : [0.06, 0];
+    const c = (k: number): [number, number, number] => [px + (k === 1 || k === 2 ? r : -r), 0.62, pz + (k > 1 ? r : -r)];
+    if (up) for (let k = 0; k < 4; k++) { const [a, b] = [c(k), c((k + 1) % 4)]; m.v(px, 0.62 + up, pz, 0, 1, 0, WHITE); for (const q of [b, a]) m.v(...q, (q[0] - px) * 6, 0.5, (q[2] - pz) * 6, WHITE); }
+    else for (const k of [0, 3, 2, 0, 2, 1]) m.v(...c(k), 0, 1, 0, high);
   }
   for (const [y0, dip] of [[0.28, 0.02], [0.5, -0.02]] as const) limb(m, [0, y0 + dip, 0], [g[0] * len, y0 - dip, g[2] * len], 0.04, 0.04, 4, low, high);
   m.mesh(p, 'planks', x0, 0, z0);

@@ -17,7 +17,8 @@ import { painted } from '../nature/paint3d.ts';
 import { gabledHood, post } from './buildingParts3d.ts';
 import { SAILS, shapedHouse } from './townShapes3d.ts';
 import { boxFaces, cone, disc, openBox, plate, poly, scallop, shell, tint, tube, wallLantern, type Tone } from './townPieces3d.ts';
-import { chimney, chimneyLocal, dormer, plasterOf, roof, tileTone, WALL_GAP, type HouseDims } from './townRoofs3d.ts';
+import { pillow } from './snowCap3d.ts';
+import { chimney, chimneyLocal, dormer, littleSnow, plasterOf, roof, tileTone, WALL_GAP, type HouseDims } from './townRoofs3d.ts';
 
 export { openBox, plate, type PlateFace } from './townPieces3d.ts';
 
@@ -139,7 +140,7 @@ function windowBox(p: THREE.Object3D, x: number, y: number, z: number, blooms: r
 }
 
 /** A plank door on the plane z with its frame, a brass knob, two stone steps and (when `hood`) a little gabled roof on two struts. */
-function doorAt(p: THREE.Object3D, x: number, z: number, wood: PaletteName, timber: PaletteName, hood: Tone | null, wide = false): void {
+function doorAt(p: THREE.Object3D, x: number, z: number, wood: PaletteName, timber: PaletteName, hood: Tone | null, wide = false, snow = false): void {
   const w = wide ? 1.0 : 0.6;
   plate(p, w + 0.12, 1.12, timber, x, 0.08, z);
   plate(p, w, 1.04, wood, x, 0.08, z + 0.01);
@@ -148,7 +149,8 @@ function doorAt(p: THREE.Object3D, x: number, z: number, wood: PaletteName, timb
   plate(p, 0.07, 0.07, 'gold', x + w / 3, 0.58, z + 0.02);
   openBox(p, w + 0.46, 0.06, 0.34, 'steel', x, 0, z + 0.17);
   openBox(p, w + 0.26, 0.06, 0.18, 'silver', x, 0.06, z + 0.09);
-  if (hood) gabledHood(p, x, 1.16, z, w / 2 + 0.26, 0.42, hood, timber, 'cream', hood === 'white');
+  if (hood) gabledHood(p, x, 1.16, z, w / 2 + 0.26, 0.42, hood, timber, 'cream');
+  if (hood && snow) littleSnow(p, x, z + 0.46, z, w / 2 + 0.26, 1.16 + (w / 2 + 0.26) * 0.72 + 0.02, 1.18);
 }
 
 /** A striped cloth AWNING over a ground-floor window: four stripes sloping out over the street and a valance along the front. */
@@ -252,8 +254,7 @@ function tavernGable(p: THREE.Object3D, h: HouseDims, look: FacadeLook, snow: bo
   for (const s of [-1, 1] as const) {
     // Two courses, the lower one flatter (a bell-cast roof); each ends in the valley where it meets the main roof.
     const up: [number, number, number] = [s, 1, 0];
-    const a = snow ? 'white' : tint(t0, t1, 0.05);
-    painted(poly(p, a, [[0, peak, out], [0, peak, zAt(peak) - 0.05], [s * mx, mid + 0.05, zAt(mid) - 0.05], [s * mx, mid + 0.05, out]], up), snow ? 'none' : 'tiles');
+    if (!snow) painted(poly(p, tint(t0, t1, 0.05), [[0, peak, out], [0, peak, zAt(peak) - 0.05], [s * mx, mid + 0.05, zAt(mid) - 0.05], [s * mx, mid + 0.05, out]], up), 'tiles');
     painted(poly(p, tint(t0, t1, 0.35), [[s * (mx - 0.04), mid + 0.02, out - 0.01], [s * (mx - 0.04), mid + 0.02, zAt(mid) - 0.05], [s * lx, low, zAt(low) - 0.05], [s * lx, low, out - 0.01]], up), 'tiles');
     // The barge boards: a deep face and the lower edge's end.
     const face = (x0: number, y0: number, x1: number, y1: number): void => void poly(p, wood, [[s * x0, y0 + 0.05, out + 0.01], [s * x1, y1 + 0.05, out + 0.01], [s * x1, y1 - 0.2, out + 0.01], [s * x0, y0 - 0.24, out + 0.01]], [0, 0, 1]);
@@ -264,7 +265,8 @@ function tavernGable(p: THREE.Object3D, h: HouseDims, look: FacadeLook, snow: bo
   painted(poly(p, plasterOf(look), [[-lx + 0.12, low - 0.12, front], [lx - 0.12, low - 0.12, front], [0, peak - 0.05, front]], [0, 0, 1]), 'plaster');
   // The tie beam over the plaque, the ridge beam with its head.
   openBox(p, lx * 2 - 0.1, 0.15, 0.14, wood, 0, low - 0.16, front + 0.06);
-  shell(p, 0.17, 0.13, out - zAt(peak) + 0.1, snow ? 'white' : look.ridge, 0, peak - 0.02, (out + zAt(peak)) / 2);
+  if (snow) littleSnow(p, 0, out + 0.04, zAt(peak) - 0.05, lx, peak + 0.02, low, { small: false, lobe: 1, thick: 0.17, mid: mx / lx, notch: 0.7, tip: 0.86, yAt: (u) => (u < mx ? peak + ((mid + 0.05 - peak) * u) / mx : mid + 0.05 + ((low - mid - 0.05) * (u - mx)) / (lx - mx)) + 0.03 });
+  else shell(p, 0.17, 0.13, out - zAt(peak) + 0.1, look.ridge, 0, peak - 0.02, (out + zAt(peak)) / 2);
   shell(p, 0.24, 0.4, 0.2, wood, 0, peak - 0.28, out + 0.02);
   // The hoop window: an iron band, the oak ring, the lit glass behind a cross.
   const y = low + 0.56;
@@ -440,8 +442,8 @@ function frameOf(g: THREE.Object3D, h: HouseDims, look: FacadeLook, floors: numb
   }
 }
 
-/** One HOUSE of the town (never entered) in its look, on its footprint, facing its street. `snow` = deep snow on the roof. */
-export function houseFacade(p: THREE.Object3D, b: TownBuilding, look: FacadeLook, snow = false): void {
+/** One HOUSE of the town (never entered) in its look, on its footprint, facing its street. `snow` = deep snow on the roof; `far` = never seen close: plainer snow. */
+export function houseFacade(p: THREE.Object3D, b: TownBuilding, look: FacadeLook, snow = false, far = false): void {
   const h = dims(b, look.jetty);
   const g = new THREE.Group();
   g.position.set(b.col + b.w / 2, 0, b.row + b.d / 2);
@@ -463,15 +465,15 @@ export function houseFacade(p: THREE.Object3D, b: TownBuilding, look: FacadeLook
   // The body: the ground floor, and the upper floors (standing out over the street when jettied). The ground floor's own sides are
   // hidden by the rest, so it is a box without its bottom (the bake drops it anyway); upper floors are shells.
   if (h.jut > 0) {
-    painted(boxFaces(g, W - 0.06, FLOOR_H0, D - 0.06, plaster, 0, 0, 0, [0, 1, 2, 4, 5]), 'plaster');
+    painted(boxFaces(g, W - 0.06, FLOOR_H0, D - 0.06, plaster, 0, 0, 0, [0, 1, 4, 5]), 'plaster');
     for (let f = 1; f < b.floors; f++) {
       const j = JETTY * f;
       painted(shell(g, W - 0.04, FLOOR_H - (f === b.floors - 1 ? WALL_GAP : 0), D - 0.06 + j, plaster, 0, FLOOR_H0 + (f - 1) * FLOOR_H, j / 2), 'plaster');
       // Two brackets under the jetty's beam (frameOf).
       for (const sx of [-W / 2 + 0.25, W / 2 - 0.25]) openBox(g, 0.1, 0.22, JETTY, tim, sx, FLOOR_H0 + (f - 1) * FLOOR_H - 0.28, D / 2 + j - JETTY / 2);
     }
-  } else painted(shell(g, W - 0.06, wallH - (look.tavern ? 0 : WALL_GAP), D - 0.06, plaster, 0, 0, 0), 'plaster');
-  roof(g, h, look, seed, snow);
+  } else painted(boxFaces(g, W - 0.06, wallH - (look.tavern ? 0 : WALL_GAP), D - 0.06, plaster, 0, 0, 0, [0, 1, 4, 5]), 'plaster');
+  roof(g, h, look, seed, snow, far);
   if (!look.tavern) frameOf(g, h, look, b.floors);
   if (look.tavern) {
     tavernFoot(g, h);
@@ -495,7 +497,8 @@ export function houseFacade(p: THREE.Object3D, b: TownBuilding, look: FacadeLook
   // A lean-to shed against the left side: a low box under one sloping roof.
   if (look.shed) {
     openBox(g, 0.9, 0.9, D * 0.55, 'oak', 0, 0, 0).position.set(-W / 2 - 0.4, 0.45, -D * 0.1);
-    const lid = box(g, 1.1, 0.06, D * 0.55 + 0.2, snow ? 'white' : tileTone(look.tiles[0], 0.2), 0, 0, 0, 0);
+    const lid = box(g, 1.1, 0.06, D * 0.55 + 0.2, tileTone(look.tiles[0], 0.2), 0, 0, 0, 0);
+    if (snow) pillow(lid, 1.0, D * 0.55 + 0.1, 0.18, 0.02, 0.04, 0);
     lid.position.set(-W / 2 - 0.42, 1.02, -D * 0.1);
     lid.rotation.z = 0.32;
   }
@@ -516,7 +519,7 @@ export function houseFacade(p: THREE.Object3D, b: TownBuilding, look: FacadeLook
     else windowAt(g, -W / 3.2, 0.6, lo, 0.4, 0.4, 'navy', null, tim);
   }
   if (b.floors === 1) plate(g, W, 0.12, tim, 0, FLOOR_H0 - 0.06, lo);
-  doorAt(g, doorX, lo, built ? 'walnut' : 'oak', tim, look.hood && !look.landmark ? (snow ? 'white' : tileTone(look.tiles[0], 0.12)) : null, !!look.landmark);
+  doorAt(g, doorX, lo, built ? 'walnut' : 'oak', tim, look.hood && !look.landmark ? tileTone(look.tiles[0], 0.12) : null, !!look.landmark, snow);
   windowAt(g, winX, 0.62, lo + 0.004, 0.52, 0.44, lit(0), look.awning ? null : look.shutters, tim);
   if (look.boxes[0]) windowBox(g, winX, 0.62, lo - 0.01, look.boxes[0]);
   if (look.awning) awning(g, winX, lo, 0.92, look.awning);

@@ -8,6 +8,7 @@ import { buildStall, STALL_MODELS } from './stallModels3d.ts';
 import { canalHole, wheelPose, WATER_Y } from './townCanal3d.ts';
 import { ARCH_FADE_AVATAR_CELLS, archFade, blockHides, FADE_OPACITY, followTownBlock, setTownAvatar, stepTownFade, townBlocks, type FadeBlock } from './townFade3d.ts';
 import { townGroundGeometry } from './townGround3d.ts';
+import { PAT } from '../nature/paint3d.ts';
 import { chimneyTop, facadeBox, houseBounds, houseFacade } from './townHouses3d.ts';
 import { hazeAt, LAND_REACH, LAND_Y, townLandGeometry } from './townBackdrop3d.ts';
 import { PROP_KINDS, washingLine } from './townProps3d.ts';
@@ -118,16 +119,25 @@ describe('TM7 real houses', () => {
     expect(total / TOWN.buildings.length).toBeLessThan(450); // 330 before the thick tiled roofs (owner 4 Dec)
   });
 
-  it('deep snow adds a slab per slope; a chimney stands on its own roof', () => {
+  it('deep snow lies over the ridge as one soft thick skin (27 Dec); a chimney stands on its own roof', () => {
     const b = TOWN.buildings[0]!;
-    const count = (snow: boolean): number => {
+    const skins = (snow: boolean): THREE.Mesh[] => {
       const g = new THREE.Group();
       houseFacade(g, b, looks[0]!, snow);
-      let n = 0;
-      g.traverse((o) => void ((o as THREE.Mesh).isMesh && n++));
-      return n;
+      const out: THREE.Mesh[] = [];
+      g.traverse((o) => void ((o as THREE.Mesh).isMesh && o.userData.pat === PAT.snow && out.push(o as THREE.Mesh)));
+      return out;
     };
-    expect(count(true)).toBeGreaterThanOrEqual(count(false) + 2);
+    expect(skins(false)).toEqual([]);
+    const [roof] = skins(true);
+    // It covers both slopes, looks up, and is really thick (never a flat sheet again).
+    const box = new THREE.Box3().setFromObject(roof!, true);
+    expect(box.max.z - box.min.z).toBeGreaterThan(b.d * 0.7);
+    const nor = roof!.geometry.getAttribute('normal');
+    const ups = new Set<number>();
+    for (let i = 0; i < nor.count; i++) ups.add(Math.round(nor.getY(i) * 10));
+    expect(Math.min(...ups)).toBeGreaterThan(-3);
+    expect(ups.size).toBeGreaterThan(5);
     TOWN.buildings.forEach((x) => {
       const c = chimneyTop(x);
       expect(c.x).toBeGreaterThan(x.col);

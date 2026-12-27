@@ -10,7 +10,8 @@ import { crown, leafDome, leafTone, type LeafTone, type Soup } from '../nature/f
 import { painted } from '../nature/paint3d.ts';
 import { windingLine } from '../nature/groundPaint.ts';
 import { IRON, WOOD, WOOD_LIGHT } from './streetPieces3d.ts';
-import { boxFaces, cone, plate, poly, shell, tube } from './townPieces3d.ts';
+import { boxFaces, cone, plate, poly, shell, tube, STRAW } from './townPieces3d.ts';
+import { pillow } from './snowCap3d.ts';
 import { seasonLeaf, seasonTint, townSeason } from './townSeason3d.ts';
 
 type P = THREE.Object3D;
@@ -138,20 +139,21 @@ export const NATURE_KINDS: Readonly<Record<string, Kind>> = {
     }
     shell(p, 1.24, 0.08, 0.74, 'walnut', x0 + 0.72, 0.52, z);
     for (const s of [-1, 1]) shell(p, 0.05, 0.26, 0.74, 'oak', x0 + 0.72 + s * 0.6, 0.6, z);
-    painted(shell(p, 0.62, 0.36, 0.6, snow ? 'white' : 'butter', x0 + 0.42, 0.6, z), 'thatch');
+    painted(shell(p, 0.62, 0.36, 0.6, STRAW, x0 + 0.42, 0.6, z), 'thatch');
+    if (snow) pillow(p, 0.66, 0.64, 0.18, x0 + 0.42, 0.96, z);
     for (const [dx, dz, c] of [[0.88, -0.14, 'sand'], [1.1, 0.14, 'tan'], [0.94, 0.18, 'cream']] as const) {
       painted(tube(p, 0.1, 0.17, 0.3, c, x0 + dx, 0.6, z + dz, 6), 'none');
       painted(cone(p, 0.12, 0.12, c, x0 + dx, 0.88, z + dz, 5), 'none');
     }
   },
   /** A grey donkey nosing at its hay, two baskets on its back. */
-  donkey(p, x, z, _w, _d, seed, snow) {
+  donkey(p, x, z, _w, _d, seed) {
     // The donkey itself: townBeasts.
     for (const s of [-1, 1]) {
       painted(shell(p, 0.32, 0.26, 0.16, 'oak', x - 0.3, 0.46, z + s * 0.22), 'thatch');
       plate(p, 0.26, 0.12, seed % 2 ? 'lime' : 'orange', x - 0.3, 0.73, z + s * 0.22, 'y');
     }
-    painted(cone(p, 0.26, 0.24, snow ? 'white' : 'butter', x + 0.68, 0, z, 6), 'thatch');
+    painted(cone(p, 0.26, 0.24, STRAW, x + 0.68, 0, z, 6), 'thatch');
   },
 };
 

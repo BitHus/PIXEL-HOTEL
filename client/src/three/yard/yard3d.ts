@@ -8,10 +8,12 @@ import { facadeLook, type FacadeLook, TOWN_SEASON_TINTS, townLeaf, type PaletteN
 import { mat } from '../kit.ts';
 import { windingLine } from '../nature/groundPaint.ts';
 import { natureMaterial, painted } from '../nature/paint3d.ts';
-import { bush, fence, flowers, grass, type NatureLook, rock, shade, tree } from '../nature/plants3d.ts';
+import { leafDome, leafTone, leafyDome, type Soup } from '../nature/foliage.ts';
+import { addSoup, bush, fence, flowers, grass, type NatureLook, rock, shade, tree } from '../nature/plants3d.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
 import { windmillSails, SAILS } from '../square/townShapes3d.ts';
 import { chimneyTop, houseFacade } from '../square/townHouses3d.ts';
+import { gableSnow, pillow, ringSnow, spire } from '../square/snowCap3d.ts';
 import { cone, disc, plate, shell, tint, type Tone, tube } from '../square/townPieces3d.ts';
 import { townProp } from '../square/townProps3d.ts';
 import { setTownSeason } from '../square/townSeason3d.ts';
@@ -44,14 +46,33 @@ export function meltAway<M extends THREE.Material>(m: M, key: string, line: stri
     Object.assign(s.uniforms, meltUniforms);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vYard;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvYard = (modelMatrix * vec4(position, 1.0)).xz;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uSky;\nuniform vec2 uMid;\nuniform vec3 uGain;\nvarying vec2 vYard;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 uSky;\nuniform vec2 uMid;\nuniform vec3 uGain;\nvarying vec2 vYard;' + (key === 'yard-solid' ? SNOW_GLSL : ''))
       // The lamps and the kitchen fire inside do not colour the land outside (owner 24 Dec: no orange wash); it is lighter work for a phone too.
       .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('( NUM_POINT_LIGHTS > 0 )', '( 0 > 1 )'))
-      .replace('#include <tonemapping_fragment>', `${key === 'yard-solid' ? 'gl_FragColor.rgb *= uGain;\n' : ''}#include <tonemapping_fragment>\nfloat yardFar = smoothstep(${FADE[0].toFixed(1)}, ${FADE[1].toFixed(1)}, distance(vYard, uMid));\n${line}`);
+      .replace('#include <tonemapping_fragment>', `${key === 'yard-solid' ? `gl_FragColor.rgb *= uGain;\n${SNOW_LOOK}` : ''}#include <tonemapping_fragment>\nfloat yardFar = smoothstep(${FADE[0].toFixed(1)}, ${FADE[1].toFixed(1)}, distance(vYard, uMid));\n${line}`);
   };
   m.customProgramCacheKey = () => key;
   return m;
 }
+/**
+ * WINTER GARDEN (27 Dec, owner: "a plain grey floor"): the snow outside a room. Everything painted 'snow' keeps a cool white (the evening lamps turned
+ * it beige), and the ground carries wind-blown drifts: a lit crest and a blue hollow, laid in world size, so no tile repeats and no triangle is added.
+ */
+const SNOW_GLSL = `
+float ySn(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  vec4 h = fract(sin(vec4(dot(i, vec2(12.7, 31.1)), dot(i + vec2(1.0, 0.0), vec2(12.7, 31.1)), dot(i + vec2(0.0, 1.0), vec2(12.7, 31.1)), dot(i + 1.0, vec2(12.7, 31.1)))) * 437.58);
+  return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
+float yDrift(vec2 p) { return ySn(p * vec2(0.34, 0.5) + ySn(p * 0.21) * 1.6) * 0.72 + ySn(p * 1.1 + 9.0) * 0.28; }`;
+const SNOW_LOOK = `vec3 yc = diffuseColor.rgb / max(diffuse, vec3(0.01));
+if (vPat > 7.5 || min(yc.r, min(yc.g, yc.b)) > 0.62) {
+  float yl = dot(gl_FragColor.rgb, vec3(0.3, 0.55, 0.15));
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, yl * vec3(0.93, 1.0, 1.14), clamp((gl_FragColor.r * 1.2 / max(gl_FragColor.b, 0.001) - 1.0) * 6.0, 0.0, 1.0));
+  if (vPat > 7.5 && vNatP.y < ${(YARD_Y + 0.02).toFixed(2)}) {
+    float d = yDrift(vNatP.xz) - yDrift(vNatP.xz + vec2(0.42, -0.3));
+    gl_FragColor.rgb *= mix(vec3(1.0), vec3(0.8, 0.87, 0.97), smoothstep(0.03, 0.12, -d)) * (1.0 + 0.1 * smoothstep(0.03, 0.1, d));
+  }
+}
+`;
 const solidMat = meltAway(natureMaterial({ ground: YARD_Y }), 'yard-solid', 'gl_FragColor.rgb = mix(gl_FragColor.rgb, uSky, yardFar);');
 const glowMat = meltAway(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), 'yard-glow', 'gl_FragColor.rgb *= 1.0 - yardFar;');
 const VILLAGE_TONE = new THREE.Color(1.15, 1.13, 1.04);
@@ -107,9 +128,10 @@ const lantern = (): THREE.Material => mat('gold', 1.6);
 
 /** The plain ground: soft patches, a little darker by the woods. */
 function ground(p: P, cx: number, cz: number, snow: boolean, leaf: (n: PaletteName) => PaletteName): void {
-  const rings = [0, 10, 13, 16, 19, 22, 26, 31, FADE[1] + 1];
-  const N = 32;
-  const [a, b, c] = snow ? [new THREE.Color('#a3a8b2'), new THREE.Color('#8790a4'), new THREE.Color('#b6b8bc')] : [new THREE.Color('#56965a'), shade(leaf('forest'), 'pine', 0.3), shade(leaf('green'), leaf('lime'), 0.25)];
+  // Under snow the drifts are drawn by the shader (SNOW_LOOK): a coarse disc will do.
+  const rings = snow ? [0, 16, 27, FADE[1] + 1] : [0, 10, 13, 16, 19, 22, 26, 31, FADE[1] + 1];
+  const N = snow ? 16 : 32;
+  const [a, b, c] = snow ? [new THREE.Color('#cbd3e0'), new THREE.Color('#bcc7d9'), new THREE.Color('#d8dee8')] : [new THREE.Color('#56965a'), shade(leaf('forest'), 'pine', 0.3), shade(leaf('green'), leaf('lime'), 0.25)];
   const pos: number[] = [];
   const col: number[] = [];
   const at = (r: number, k: number): void => {
@@ -129,7 +151,7 @@ function ground(p: P, cx: number, cz: number, snow: boolean, leaf: (n: PaletteNa
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_v, i) => (i % 3 === 1 ? 1 : 0)), 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  p.add(painted(new THREE.Mesh(g, own), 'plaster'));
+  p.add(painted(new THREE.Mesh(g, own), snow ? 'snow' : 'plaster'));
 }
 
 /** A lane: an uneven strip along a winding line. */
@@ -209,29 +231,42 @@ export function rampart(p: P, x0: number, z0: number, x1: number, z1: number, sn
 export function tower(p: P, x: number, z: number, h: number, snow: boolean): void {
   painted(tube(p, 1.05, 1.15, h, STONE, x, 0, z, 10), 'stone');
   painted(tube(p, 1.25, 1.25, 0.18, STONE_LIGHT, x, h, z, 10), 'none');
-  painted(cone(p, 1.35, 1.7, snow ? paint(shade('white', 'sky', 0.16)) : tint('slate', 'navy', 0.3), x, h + 0.18, z, 10), 'none');
+  painted(cone(p, 1.35, 1.7, tint('slate', 'navy', 0.3), x, h + 0.18, z, 10), snow ? 'tiles' : 'none');
+  if (snow) ringSnow(p, { sides: 8, seed: Math.round(x + z * 3), thick: 0.16, tip: 0.88, notch: 0.66, at: spire(x, z, 1.35, h + 0.18, h + 1.88, 8, 0.4) });
 }
 
-/** A clipped hedge with a softer top edge, snow along it in winter. */
+/** A clipped hedge of round leafy bunches in two greens (27 Dec sheet); in winter the snow lies on it as one soft roll. */
 function hedge(p: P, x0: number, z0: number, x1: number, z1: number, snow: boolean, leaf: (n: PaletteName) => PaletteName): void {
-  const [w, d] = [Math.abs(x1 - x0) + 0.6, Math.abs(z1 - z0) + 0.6];
-  const [x, z] = [(x0 + x1) / 2, (z0 + z1) / 2];
-  painted(shell(p, w, 0.5, d, paint(shade(leaf('green'), leaf('lime'), 0.5)), x, 0, z), 'leaves');
-  const top = paint(snow ? shade('white', 'sky', 0.12) : shade(leaf('forest'), leaf('green'), 0.55));
-  painted(shell(p, w - 0.16, 0.14, d - 0.16, top, x, 0.5, z), snow ? 'none' : 'leaves');
-  plate(p, w - 0.16, d - 0.16, top, x, 0.64, z, 'y');
+  const len = Math.hypot(x1 - x0, z1 - z0) + 0.7;
+  const g = new THREE.Group();
+  g.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
+  g.rotation.y = -Math.atan2(z1 - z0, x1 - x0);
+  p.add(g);
+  const n = Math.max(1, Math.round(len / 1.15));
+  const tones = [1.5, 1.9].map((k, i) => { const t = leafTone(leaf('forest'), leaf('green'), leaf(i ? 'lime' : 'green')); return { ...t, hi: t.hi.clone().multiplyScalar(k - i * 0.5) }; });
+  const s: Soup = { pos: [], nrm: [], col: [] };
+  for (let i = 0; i < n; i++) leafyDome(s, ((i + 0.5) / n - 0.5) * (len - 0.4), 0.32, 0, 0.7, 0.48, i * 1.7, tones[(i * 7 + (n % 3)) % 3 ? 0 : 1]!, true);
+  addSoup(g, s);
+  if (snow) gableSnow(g, { len: len - 0.1, run: 0.42, yAt: (u) => 0.76 - 1.1 * u * u, seed: Math.round(len * 10 + x0), thick: 0.16, lobe: 1.6, small: true, tip: 0.95, notch: 0.72 });
 }
 
-/** A vegetable garden asleep under the snow: a fence and smooth white beds (its snowed-in cabbages read as tiny trees). */
+/** A vegetable garden asleep in the snow (27 Dec sheet): dark planks, a soft heap on every row and a few winter cabbages that look out. */
 function winterBeds(p: P, w: number, d: number, look: NatureLook): void {
   const [x0, x1, z0, z1] = [0.12, w - 0.12, 0.12, d - 0.12];
   for (const f of [[x0, z0, x1, z0], [x0, z0, x0, z1], [x1, z0, x1, z1], [x0, z1, x1 - 0.95, z1]] as const) fence(p, ...f, look);
-  const n = Math.round((d - 0.5) / 0.75);
+  const n = Math.max(1, Math.round((d - 0.5) / 1.15));
+  const s: Soup = { pos: [], nrm: [], col: [] };
+  const green = leafTone('forest', 'green', 'lime');
   for (let i = 0; i < n; i++) {
-    const z = 0.55 + (i * (d - 1.1)) / Math.max(1, n - 1);
-    painted(shell(p, w - 0.7, 0.13, 0.42, WOOD_DARK, w / 2, 0, z), 'planks');
-    painted(plate(p, w - 0.66, 0.46, paint(new THREE.Color('#bcc0c8')), w / 2, 0.14, z, 'y'), 'none');
+    const z = n === 1 ? d / 2 : 0.66 + (i * (d - 1.32)) / (n - 1);
+    painted(shell(p, w - 0.6, 0.16, 0.6, WOOD_DARK, w / 2, 0, z), 'planks');
+    const heap = new THREE.Group();
+    heap.position.set(w / 2, 0, z);
+    p.add(heap);
+    gableSnow(heap, { len: w - 0.74, run: 0.3, yAt: (u) => 0.2 - 0.5 * u * u, seed: i * 5 + 2, small: true, thick: 0.12, lobe: 0.95, tip: 0.96, notch: 0.8 });
+    for (let k = 0; k < 2; k++) leafDome(s, w * (0.3 + 0.42 * k + 0.08 * (i % 2)), 0.26, z, { rx: 0.24, ry: 0.24, n: 4, yaw: i + k * 2, seed: i + k, open: true, droop: 0.2 }, green);
   }
+  addSoup(p, s);
 }
 
 /** The garden's basin: a round stone pool with a column and a bowl; the water stands still, frozen in winter. */
@@ -252,8 +287,8 @@ function festiveTree(p: P, x: number, z: number, look: NatureLook): void {
   tree(p, 'pine', x, z, s, 5, look);
   if (!look.snow) return;
   const tones = ['gold', 'red', 'cyan', 'orange'] as const;
-  for (let i = 0; i < 22; i++) {
-    const t = i / 22;
+  for (let i = 0; i < 18; i++) {
+    const t = i / 18;
     const y = (0.62 + t * 1.75) * s;
     const r = (0.92 - t * 0.78) * s;
     const a = i * 1.13;
@@ -305,9 +340,9 @@ export function yardPieces(plan: YardPlan, room: YardRoom, dress: WoodsDress): T
   t.add(under);
   const { w, h } = room;
   ground(under, w / 2, h / 2, snow, leaf);
-  const foot = snow ? new THREE.Color('#6d6b76') : shade('pine', 'forest', 0.45);
-  const soil = snow ? new THREE.Color('#9ba0ab') : new THREE.Color('#4f8d56');
-  const bank = snow ? new THREE.Color('#c3c6cb') : shade('forest', 'oak', 0.3);
+  const foot = snow ? new THREE.Color('#8f9ab2') : shade('pine', 'forest', 0.45);
+  const soil = snow ? new THREE.Color('#c6cedc') : new THREE.Color('#4f8d56');
+  const bank = snow ? new THREE.Color('#e4e9f1') : shade('forest', 'oak', 0.3);
   const cobble = snow ? new THREE.Color('#827d84') : new THREE.Color('#9b8a77');
   for (const r of plan.roads) strip(under, r.pts, r.w + 0.5, 0.012, bank, 'none', 4, 0.3);
   for (const r of plan.roads) strip(under, r.pts, r.w, 0.022, cobble, 'stone', 4, 0.14);
@@ -332,7 +367,7 @@ export function yardPieces(plan: YardPlan, room: YardRoom, dress: WoodsDress): T
     const base = facadeLook(b, i);
     // The hotel's wings are one house: cream walls on a stone foot, the same red roof and blue shutters.
     const wing: Partial<FacadeLook> = room.theme === 'garden' && b.roof === 'crimson' ? { plaster: 'cream', wash: null, timber: 'walnut', base: 'stone', shutters: 'navy', awning: null, shed: false } : {};
-    houseFacade(g, b, { ...base, ...wing }, snow);
+    houseFacade(g, b, { ...base, ...wing }, snow, b.name.startsWith('Yard far'));
     if (b.shape === 'windmill') {
       const sails = new THREE.Group();
       const yaw = -Math.PI / 2;
@@ -348,11 +383,12 @@ export function yardPieces(plan: YardPlan, room: YardRoom, dress: WoodsDress): T
     t.add(g);
     f(g);
   };
-  plan.trees.forEach((q, i) => piece(`tree ${q.kind}`, (g) => {
+  // Farther out a tree has melted into the sky for more than two thirds (meltAway): not built.
+  plan.trees.forEach((q, i) => Math.hypot(q.x - w / 2, q.z - h / 2) < 34.5 && piece(`tree ${q.kind}`, (g) => {
     tree(g, q.kind, q.x, q.z, q.s, i + 3, look, q.far);
     treeFoot(under, q.x + 0.15, q.z - 0.1, 1.1 * q.s, foot, soil, q.far ? 5 : 8);
   }));
-  plan.bushes.forEach((q, i) => piece('bush', (g) => bush(g, q.x, q.z, q.s, i, look, i % 2 === 0)));
+  plan.bushes.forEach((q, i) => piece('bush', (g) => bush(g, q.x, q.z, q.s, i, look, !snow && i % 2 === 0)));
   plan.props.forEach((q, i) => piece(`prop ${q.kind}`, (g) => {
     if (snow && q.kind === 'posy') return; // no blooms in the snow: white balls in a box read as tiny trees
     g.position.set(q.x, 0, q.z);
@@ -378,7 +414,7 @@ export function yardPieces(plan: YardPlan, room: YardRoom, dress: WoodsDress): T
       const { x, z } = plan.snowman;
       const white = paint(new THREE.Color('#d9dde4'));
       for (const [y, q] of [[0.3, 0.36], [0.78, 0.26], [1.14, 0.18]] as const) {
-        const m = new THREE.Mesh(new THREE.SphereGeometry(q, 8, 5), white);
+        const m = new THREE.Mesh(new THREE.SphereGeometry(q, 7, 5), white);
         m.position.set(x, y, z);
         g.add(painted(m, 'none'));
       }
@@ -399,7 +435,7 @@ export function yardPieces(plan: YardPlan, room: YardRoom, dress: WoodsDress): T
     if (plan.homes.some((b) => x > b.col - 0.3 && x < b.col + b.w + 0.3 && z > b.row - 0.3 && z < b.row + b.d + 0.3)) continue;
     if (i % 9 === 0) piece('rock', (g) => rock(g, x, z, 0.55, i, look));
     else if (i % 3 === 0 && !snow) flowers(under, x, z, 0.4, i, look, 4);
-    else grass(under, x, z, 1, i, look, 5);
+    else if (!snow) grass(under, x, z, 1, i, look, 5);
   }
   return t;
 }

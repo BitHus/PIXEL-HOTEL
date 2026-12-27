@@ -135,3 +135,5 @@ export function tint(a: PaletteName, b: PaletteName | null, t: number): THREE.Ma
   }
   return m;
 }
+/** Dry straw: a pale beige-brown (27 Dec, owner: the hay was bright yellow). */
+export const STRAW = new THREE.MeshStandardMaterial({ color: '#dccb9f', roughness: 0.95 });

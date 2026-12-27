@@ -11,7 +11,8 @@ import { painted } from '../nature/paint3d.ts';
 import { bush } from '../nature/plants3d.ts';
 import { arrowBoard, bellyBarrel, framedCrate, IRON, STONE, STONE_LIGHT, tileRoof, timberBench, timberPost, WOOD, WOOD_DARK, WOOD_LIGHT } from './streetPieces3d.ts';
 import { ivy, NATURE_KINDS, natureLook, posyLeaves, wheel } from './townNature3d.ts';
-import { boxFaces, cone, material, plate, shell, tint, type Tone, tube } from './townPieces3d.ts';
+import { boxFaces, cone, material, plate, poly, shell, STRAW, tint, type Tone, tube } from './townPieces3d.ts';
+import { pillow } from './snowCap3d.ts';
 import { seasonLeaf, seasonTint, townSeason } from './townSeason3d.ts';
 
 type P = THREE.Object3D;
@@ -70,6 +71,25 @@ const SUMMER_BLOOMS: readonly PaletteName[] = ['red', 'butter', 'orchid', 'white
 /** SQ6: the blooms of this visit's season (summer = as drawn). */
 const blooms = (): readonly PaletteName[] => (townSeason() === 'summer' ? SUMMER_BLOOMS : seasonTint().blooms);
 
+/** A straw bale (l along x) on its foot at (x, y, z): full round edges, two ropes that press into it. 58 triangles. */
+export function bale(p: P, l: number, h: number, d: number, x: number, y: number, z: number): void {
+  const c = 0.13;
+  // Three rings of eight corners: the foot, the shoulder, the top.
+  const ring = (inset: number, up: number): [number, number, number][] => {
+    const [a, b] = [l / 2 - inset, d / 2 - inset];
+    return [[a - c, b], [a, b - c], [a, -b + c], [a - c, -b], [-a + c, -b], [-a, -b + c], [-a, b - c], [-a + c, b]].map(([px, pz]) => [x + px!, y + up, z + pz!]);
+  };
+  const rows = [ring(0.05, 0), ring(0, 0.16), ring(0, h - 0.14), ring(0.11, h)];
+  for (let r = 0; r + 1 < rows.length; r++)
+    for (let i = 0; i < 8; i++) {
+      const [q0, q1, q2, q3] = [rows[r]![i]!, rows[r]![(i + 1) % 8]!, rows[r + 1]![(i + 1) % 8]!, rows[r + 1]![i]!];
+      painted(poly(p, STRAW, [q0, q1, q2, q3], [q0[0] + q1[0] - 2 * x, r === 2 ? 0.6 : 0, q0[2] + q1[2] - 2 * z]), 'thatch');
+    }
+  const t = rows[3]!;
+  for (const q of [[0, 1, 2, 3], [0, 3, 4, 7], [4, 5, 6, 7]] as const) painted(poly(p, STRAW, q.map((i) => t[i]!), [0, 1, 0]), 'thatch');
+  for (const s of [-1, 1]) painted(boxFaces(p, 0.07, h + 0.015, d + 0.03, tint('walnut', 'tan', 0.45), x + s * l * 0.22, y, z, [2, 4, 5]), 'none');
+}
+
 const BUILD: Record<string, (p: P, x: number, z: number, w: number, d: number, seed: number, snow: boolean) => void> = {
   // VILLAGE 22 DEC: trees, gardens, flower beds, the horse cart and the donkey (townNature3d.ts, from the shared nature kit).
   ...NATURE_KINDS,
@@ -123,7 +143,8 @@ const BUILD: Record<string, (p: P, x: number, z: number, w: number, d: number, s
   woodpile(p, x, z, _w, _d, seed, snow) {
     for (const s of [-1, 1]) box(p, 0.06, 0.7, 0.06, 'walnut', x + s * 0.4, 0, z, 0);
     for (let k = 0; k < 3; k++) box(p, 0.72, 0.17, 0.42 - k * 0.03, k % 2 ? 'tan' : 'oak', x, k * 0.18, z, 0);
-    box(p, 0.72, 0.04, 0.44, snow ? 'white' : (seed % 2 ? 'sand' : 'tan'), x, 0.54, z, 0);
+    box(p, 0.72, 0.04, 0.44, seed % 2 ? 'sand' : 'tan', x, 0.54, z, 0);
+    if (snow) pillow(p, 0.8, 0.5, 0.17, x, 0.57, z, seed);
   },
   /** A small round tavern table with two mugs and a stool. */
   table(p, x, z) {
@@ -140,20 +161,26 @@ const BUILD: Record<string, (p: P, x: number, z: number, w: number, d: number, s
   },
   /** A low bush at a wall's foot. */
   shrub: (p, x, z, _w, _d, seed, snow) => bush(p, x - 0.08, z - 0.05, 0.78, seed, natureLook(snow)),
-  /** A stack of straw bales tied with rope, and a pitchfork. */
+  /** Three tied straw bales (27 Dec sheet): two side by side, one across them, snow on the top one; a pitchfork leans on them. */
   hay(p, x, z, w, d, _seed, snow) {
-    const straw = tint('gold', 'butter', 0.4);
-    const bale = (bx: number, by: number, bz: number): void => {
-      painted(shell(p, 0.9, 0.48, 0.78, straw, bx, by, bz), 'thatch');
-      for (const s of [-1, 1]) painted(boxFaces(p, 0.06, 0.5, 0.81, tint('walnut', 'tan', 0.4), bx + s * 0.2, by, bz, [2, 4, 5]), 'none');
-    };
-    const cols = Math.max(1, Math.round(w));
-    for (let i = 0; i < cols; i++) for (let k = 0; k < Math.max(1, Math.round(d)); k++) bale(x - w / 2 + 0.5 + i, 0, z - d / 2 + 0.5 + k);
-    bale(x - 0.15, 0.48, z + 0.1);
-    if (snow) box(p, 0.94, 0.06, 0.84, 'white', x - 0.15, 0.97, z + 0.1, 0);
-    const fork = box(p, 0.05, 1.3, 0.05, 'walnut', 0, 0, 0, 0);
-    fork.position.set(x + w / 2 - 0.2, 0.65, z - d / 2 + 0.2);
-    fork.rotation.z = -0.25;
+    const long = w >= d;
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    if (!long) g.rotation.y = Math.PI / 2;
+    p.add(g);
+    const wide = Math.min(w, d) >= 2;
+    const [L, W, H] = [Math.min(1.5, Math.max(w, d) - 0.2), 0.86, 0.6];
+    if (wide) for (const s of [-1, 1]) bale(g, L, H, W, 0, 0, s * 0.45);
+    else bale(g, L, H, W, 0, 0, 0);
+    const top = new THREE.Group();
+    top.position.set(0.05, H - 0.02, 0);
+    top.rotation.y = wide ? 1.35 : 0.12;
+    g.add(top);
+    bale(top, L * 0.9, H, W * 0.95, 0, 0, 0);
+    if (snow) pillow(top, L * 0.98, W * 1.04, 0.28, 0, H - 0.02, 0, 4);
+    const fork = box(g, 0.05, 1.3, 0.05, 'walnut', 0, 0, 0, 0);
+    fork.position.set(Math.max(w, d) / 2 - 0.2, 0.65, -Math.min(w, d) / 2 + 0.2);
+    fork.rotation.z = 0.2;
   },
   /** The gate yard's hand cart with sacks. */
   handcart(p, x, z) {

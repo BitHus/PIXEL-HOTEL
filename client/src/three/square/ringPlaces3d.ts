@@ -252,7 +252,7 @@ function terraces(b: RingBuilder, t: RingTones, rnd: () => number): void {
   terrace(33.4, 38.6, 3, 2);
   for (const [x, z] of [[21.8, 40.6], [52, 44]] as const) {
     b.at(x, z);
-    b.tube(0.5, 0.5, 0.8, 8, t.snow ? mix('gold', 'white', 0.5) : 'gold', x - 0.4, 0.5, z, rnd(), -Math.PI / 2, true);
+    b.tube(0.5, 0.5, 0.8, 8, t.snow ? mix('sand', 'white', 0.45) : mix('sand', 'oak', 0.3), x - 0.4, 0.5, z, rnd(), -Math.PI / 2, true);
   }
 }
 
