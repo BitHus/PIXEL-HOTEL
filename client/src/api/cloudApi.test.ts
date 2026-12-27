@@ -68,6 +68,7 @@ describe('cloudApi (visits, read only)', () => {
       'GET /api/rooms/public': { status: 200, body: { rooms: [], page: 2, more: false } },
       'POST /api/visit/report': { status: 200, body: { ok: true } },
       'POST /api/rooms/block': { status: 200, body: { ok: true } },
+      'GET /api/rooms/blocks': { status: 200, body: { players: [{ id: 4, name: 'Cy Inn' }, { id: 2, name: null }] } },
     });
     const api = createCloudApi(cfg, signedIn(), f.fn);
     expect(await api.share({ roomId: 1, visibility: 'open' })).toEqual({ ok: true, value: row });
@@ -77,6 +78,9 @@ describe('cloudApi (visits, read only)', () => {
     expect(await api.report({ code: 'K7QX2M', kind: 'room' })).toEqual({ ok: true, value: true });
     expect(await api.block({ username: 'Cy', blocked: true })).toEqual({ ok: true, value: true });
     expect(JSON.parse(f.calls[0]?.body ?? '')).toEqual({ roomId: 1, visibility: 'open' });
+    expect(await api.sentOut()).toEqual({ ok: true, value: [{ id: 4, name: 'Cy Inn' }, { id: 2, name: null }] });
+    // An older server without the list.
+    expect((await createCloudApi(cfg, signedIn(), fakeFetch({ 'GET /api/rooms/blocks': { status: 404, body: { error: 'not_found' } } }).fn).sentOut())).toEqual({ ok: false, error: 'not_found' });
   });
 
   it('O4: visit by name encodes the name; the public name is read and claimed once', async () => {

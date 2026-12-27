@@ -21,6 +21,8 @@ export interface VisitPanelDeps {
   status?: () => string;
   /** ON-NAME: the own public name (null = none yet) and the card to choose it; absent = no name row. */
   name?: { get(): Promise<string | null>; choose(): void };
+  /** SEND OUT (online/sendOut3d.ts): fills the 'Kept out' box under the door (empty = nobody). */
+  sentOut?: (box: HTMLElement) => void;
   /** JOB 6: opens the open doors list; false = not usable now (the button then hides). Absent = no button. */
   openDoors?: () => boolean;
 }
@@ -87,6 +89,7 @@ export function createVisitPanel3d(d: VisitPanelDeps): VisitPanel3d {
       <button type="button" class="btn online-door-pick" data-door="open" aria-pressed="false"><span class="online-door-name">Open, name only</span><span class="online-door-hint">Only players who know your public name</span></button>
       <button type="button" class="btn online-door-pick" data-door="closed" aria-pressed="false"><span class="online-door-name">Closed</span><span class="online-door-hint">Nobody can come in</span></button>
       <span class="online-visit-door-now"></span>
+      <div class="online-out"></div>
     </div>`;
   d.ui.appendChild(el);
   const q = <T extends HTMLElement>(s: string): T => el.querySelector(s) as T;
@@ -125,6 +128,7 @@ export function createVisitPanel3d(d: VisitPanelDeps): VisitPanel3d {
     refresh();
     void showDoor();
     void showName();
+    d.sentOut?.(q<HTMLElement>('.online-out'));
   };
   const meRow = q<HTMLElement>('.online-visit-me');
   const meText = q<HTMLElement>('.online-visit-me-text');

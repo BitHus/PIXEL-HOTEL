@@ -383,6 +383,27 @@ describe('S2 visited rooms are live spaces room:<public name key>', () => {
     expect(hub.spaceSize('room:ann pub')).toBe(1);
   });
 
+  it('SEND OUT over http ejects at once (no sweep) and only the one sent out; the way back in is shut', async () => {
+    await start();
+    const ann = await player('Ann');
+    const bob = await player('Bob');
+    const cat = await player('Cat');
+    door(ann.id, 'open');
+    const a = await signedIn(ann.token);
+    const b = await signedIn(bob.token);
+    const c = await signedIn(cat.token);
+    for (const p of [a, b, c]) {
+      join(p.c, 'room:ann pub');
+      await p.c.next('space_state');
+    }
+    const r = await fetch(`http://127.0.0.1:${port}/api/rooms/block`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${ann.token}` }, body: JSON.stringify({ publicName: 'Bob Pub', blocked: true }) });
+    expect(r.status).toBe(200);
+    expect(await errorOf(b.c)).toBe('door_closed');
+    expect(hub.spaceSize('room:ann pub')).toBe(2);
+    join(b.c, 'room:ann pub');
+    expect(await errorOf(b.c)).toBe('no_space');
+  });
+
   it('a room holds 12 (LIVE_ROOM_MAX); the 13th gets space_full; an empty room space is dropped', async () => {
     await start();
     const ann = await player('Ann');

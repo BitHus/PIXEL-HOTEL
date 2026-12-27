@@ -4,7 +4,7 @@
 // Shapes: shared/src/net/protocol.ts. No UI is wired yet (P2 VisitView, ON-10).
 
 import {
-  API_PATHS, isVisitResponse, type ApiErrorCode, type BlockRequest, type PublicRoomsPage, type ReportRequest, type ShareRequest,
+  API_PATHS, isVisitResponse, type ApiErrorCode, type BlockRequest, type PublicRoomsPage, type ReportRequest, type SentOutPlayer, type ShareRequest,
   type ShareRow, type VisitResponse, type GiftItem, type GiftView, parseBigCatchView, type BigCatchView,
 } from '@pixel-hotel/shared';
 import { CLOUD_SESSION_KEY, type CloudConfig } from './cloudSave.ts';
@@ -29,6 +29,8 @@ export interface CloudApi {
   claimPublicName(name: string): Promise<CloudApiResult<string>>;
   report(req: ReportRequest): Promise<CloudApiResult<true>>;
   block(req: BlockRequest): Promise<CloudApiResult<true>>;
+  /** SEND OUT: the players kept out of the own rooms (an older server answers 'not_found'). */
+  sentOut(): Promise<CloudApiResult<SentOutPlayer[]>>;
   /** L20 GIFTS (server/src/gifts.ts): the own box (on = the server switch PB_GIFTS), send with a once-only key, open, acknowledge, refuse, switch. */
   giftBox(): Promise<CloudApiResult<{ on: boolean; gifts: GiftView[]; off: boolean; sentToday: number }>>;
   giftSend(to: string, item: GiftItem, key: string): Promise<CloudApiResult<number>>;
@@ -112,6 +114,11 @@ export function createCloudApi(cfg: CloudConfig, storage: SaveStorage, fetchFn: 
     async block(req) {
       const r = await call(API_PATHS.roomsBlock, 'POST', req, isOk);
       return r.ok ? { ok: true, value: true } : r;
+    },
+    async sentOut() {
+      const r = await call(API_PATHS.roomsBlocks, 'GET', undefined, (b): b is { players: SentOutPlayer[] } =>
+        isObj(b) && Array.isArray(b.players) && b.players.every((p) => isObj(p) && typeof p.id === 'number' && (p.name === null || typeof p.name === 'string')));
+      return r.ok ? { ok: true, value: r.value.players } : r;
     },
     giftBox: () =>
       call('/api/gifts', 'GET', undefined, (b): b is { on: boolean; gifts: GiftView[]; off: boolean; sentToday: number } =>

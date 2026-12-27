@@ -315,3 +315,25 @@
 }
 
 #ui .od3d-host { color: var(--ui-accent, #feae34); overflow-wrap: anywhere; }
+
+/* SEND OUT: the players kept out of your room, under Your door (nothing at all while nobody is). */
+#ui .online-visit .online-out {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 30vh;
+  overflow-y: auto;
+}
+#ui .online-visit .online-out:empty { display: none; }
+#ui .online-visit .online-out-row {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 2px 2px 8px;
+  border-radius: 6px;
+  background: var(--ui-cell, #181425);
+}
+#ui .online-visit .online-people-out:disabled { opacity: 0.55; cursor: default; }
+/* The cards sit above the question sheet (z-index 40): they step aside while one is asked, or its buttons cannot be tapped. */
+#ui:has(.confirm-shade) :is(.pc3d-card, .od3d, .online-visit) { visibility: hidden; }

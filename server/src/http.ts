@@ -1,6 +1,6 @@
 // The HTTP API (node:http, no framework): /api/health, /api/register, /api/login, /api/logout, /api/save (GET, PUT), /api/save/meta,
 // the guest-first accounts of L8 behind PB_GUEST_ACCOUNTS (/api/guest, /api/guest/session, /api/guest/upgrade, /api/recover; docs/PLAN-GUEST-ACCOUNTS.md),
-// and the visits of PLAN-ONLINE P2: /api/rooms/mine, /api/rooms/share, /api/rooms/public, /api/rooms/block, /api/visit/<code>, /api/visit/name/<name>, /api/visit/report, /api/account/public-name (O4), /api/account/delete (the player deletes the own account; the password again).
+// and the visits of PLAN-ONLINE P2: /api/rooms/mine, /api/rooms/share, /api/rooms/public, /api/rooms/block, /api/rooms/blocks, /api/visit/<code>, /api/visit/name/<name>, /api/visit/report, /api/account/public-name (O4), /api/account/delete (the player deletes the own account; the password again).
 // Every input is validated, bodies are size-limited, rate limits follow docs/PLAN-ONLINE.md section 4, CORS allows only the configured origins.
 
 import { API_PATHS, GUEST_PATHS, SAVE_VERSION, type ApiErrorCode, type GiftError } from '@pixel-hotel/shared';
@@ -19,7 +19,7 @@ import { RateLimiter } from './rateLimit.ts';
 import { clientIp as realClientIp } from './clientIp.ts';
 import { attachLiveHub, type LiveHub } from './ws/hub.ts';
 import { listedHostsFor, roomOpenFor, roomSpaceFor } from './ws/roomSpace.ts';
-import { addReport, claimPublicName, getPublicName, listMyRooms, listPublic, normalizeCode, PUBLIC_PAGE_MAX, refreshShares, setBlock, setShare, visitByCode, visitByName } from './rooms.ts';
+import { addReport, claimPublicName, getPublicName, listBlocks, listMyRooms, listPublic, normalizeCode, PUBLIC_PAGE_MAX, refreshShares, setBlock, setBlockByPublicName, setShare, unblockById, visitByCode, visitByName } from './rooms.ts';
 import { getSave, getSaveMeta, putSave } from './saves.ts';
 
 const SMALL_BODY_MAX = 4096;
@@ -31,6 +31,8 @@ export interface AppDeps {
   now: () => number;
   /** AD6: a cloud save of this account was stored (the live hub re-checks the look that account is seen in). */
   saveStored?: (accountId: number) => void;
+  /** SEND OUT: a player was sent out of somebody's rooms (the live hub ejects at once, not at the next sweep). */
+  roomsChanged?: () => void;
 }
 
 /** Slow or stuck clients are cut off (slowloris): whole request 30 s (a 1 MB save on a slow phone fits), headers 10 s, idle keep-alive 5 s. */
@@ -333,9 +335,18 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
     if (path === '/api/rooms/block' && method === 'POST') {
       if (!sharePerAccount.take(me, t)) throw new HttpError(429, 'rate_limited');
       const body = parseJson(await readBody(req, SMALL_BODY_MAX));
-      if (!setBlock(db, who.accountId, body.username, body.blocked, t)) throw new HttpError(400, 'bad_request');
+      // SEND OUT (27 Dec): by public name, or back in by the list's row id; the username form stays for older callers.
+      if (body.id !== undefined) {
+        if (body.blocked !== false || !unblockById(db, who.accountId, body.id)) throw new HttpError(400, 'bad_request');
+      } else if (body.publicName !== undefined) {
+        const r = setBlockByPublicName(db, who.accountId, body.publicName, body.blocked, t);
+        if (r !== 'ok') throw new HttpError(r === 'no_player' ? 404 : 400, r);
+      } else if (!setBlock(db, who.accountId, body.username, body.blocked, t)) throw new HttpError(400, 'bad_request');
+      if (body.blocked === true) deps.roomsChanged?.();
       return send(res, 200, { ok: true }, origin);
     }
+
+    if (path === '/api/rooms/blocks' && method === 'GET') return send(res, 200, { players: listBlocks(db, who.accountId) }, origin);
 
     // L20 GIFTS (flag PB_GIFTS, server/src/gifts.ts). Off: the box answers off; a send replay and an ack still finish what was begun.
     if (path.startsWith('/api/gifts')) {
@@ -477,7 +488,7 @@ export const liveHubOf = (server: Server): LiveHub | undefined => hubs.get(serve
 export function createApiServer(deps: AppDeps): Server {
   // AD6: the hub is made after the app; a stored save reaches it late-bound.
   let hubRef: LiveHub | null = null;
-  const app = createApp({ ...deps, saveStored: (id) => hubRef?.saveStored(id) });
+  const app = createApp({ ...deps, saveStored: (id) => hubRef?.saveStored(id), roomsChanged: () => hubRef?.checkRooms() });
   const server = createServer({ requestTimeout: HTTP_TIMEOUTS.requestMs, headersTimeout: HTTP_TIMEOUTS.headersMs, keepAliveTimeout: HTTP_TIMEOUTS.keepAliveMs }, app.handle);
   server.maxConnections = HTTP_MAX_CONNECTIONS;
   // S2: a visited suite is a live space room:<public name key> (ws/roomSpace.ts); a test may pass its own hooks.
