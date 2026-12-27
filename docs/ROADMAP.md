@@ -14,6 +14,26 @@
 
 **GAMEPLAY PER AREA (owner 22 Dec: it must be clear for everything):** for every area the player sees what to do, what the choice is and what it gives, and each area feeds another (vault 03 Ontwerp/Spelen per onderdeel.md). A feature is done only when that is visible without explanation.
 
+## 27 DEC: ORDER (owner: "do what you think is good for the roadmap"; nothing removed)
+
+Top ten, in this order as builders come free (small first):
+level rewards; one colour per drink on the taps (R21-TR-2); order card shows ingredients; guest pouch and good-night crate;
+every find says what it is for (R21-LOOP-3); light pillar on rare loot (R22-FIGHT-7); seed pouches and buried chests on the land;
+missing sounds (R22-AUDIO-1); no black void around places (R22-PLACE-4); large turning doll in the wardrobe (R21-LOOK-W7).
+
+Added (was missing):
+- Max level 100; skip the cook / tap / cut games from 40; first helper at 50, second at 60; something to wear at 100.
+- A short chopping game at the cutting board.
+- Fitting room (doll beside every model, scale check) and one-tap brewing.
+- Replace the remaining old models.
+- The owner's dog (cocker) as an unlockable pet.
+
+Parked (stays listed below, do not build now):
+trade drill, drop party, house clubs and town cask, player-hosted events, guestbook stamps, room stars, featured places,
+museum corner, moving jewel blocks and jeweller's saw, Steam / Windows release.
+
+To do: check every open line against the code and tick what is already built (tick only after checking).
+
 ## BUILD LIST after the 21 Dec bundle (manager, 23 Dec; owner: build it all)
 
 Source of order: Game vault `06 Team/Bouwlijst.md` (kept by the manager; grows after every research round).
