@@ -229,7 +229,7 @@ export class CaveDress3d {
   private readonly shaftLight = new THREE.PointLight(0xffffff, 0, 5, 1.4);
   private shaftShown: DressPiece[] = [];
   /** The warm pools under the lanterns of a dark floor. */
-  private readonly pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(4.6, 4.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: hex('clay'), map: glowTexture(), transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }), DRESS_MAX);
+  private readonly pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(4.6, 4.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: hex('clay'), map: glowTexture(), transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }), DRESS_MAX);
   private readonly tint = new THREE.Color();
   private readonly m = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();

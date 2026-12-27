@@ -8,7 +8,7 @@
 - [ ] S27b-6 (low) "Dirt block x19" lies over the jump and hand buttons at 360. Shot la.
 - [x] S27b-7 (low) At the taps the hand button "Pour" shows a red potion. Shot t6. FIXED (nearCue3d.ts, handButton3d.ts) CAUSE: the button knew only the general icon of the action, not the picture of the bubble. It now shows the same picture.
 - [x] S27b-8 (low) The roll button is a round blue arrow without a word (reads as refresh, see M-2). Shot n1. FIXED (handButton3d.css) CAUSE: the new look hid the word of every second button. Roll shows it again.
-- [ ] S27b-9 (low) Mine: the floor beside a lantern burns out to white-pink. Shot wa-mine1.
+- [x] S27b-9 (low) Mine: the floor beside a lantern burns out to white-pink. Shot wa-mine1. CHANGED (mine/caveDress3d.ts: the lantern posts' floor pool 0.55 -> 0.35); NOT SEEN in a browser.
 
 ## TESTER RUN 24 DEC PLAY24 (LOCAL production build of 7954f308, vite preview; headless Chromium touch emulation 360x780, short look 1280x800; shots Game vault Beelden/Speeltest-24dec-*.png)
 No blocker found. SAVE 73 made with the origin/main build loads as 74 with nothing lost.

@@ -91,6 +91,15 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
     },
   });
   const { box, cue, panel, hold, back, slot: chip } = close;
+  // Escape is the way back, like the pan's close view (stir3d.ts).
+  addEventListener('keydown', (e) => {
+    // Hidden, under the Menu, or you type: not ours.
+    if (e.key !== 'Escape' || panel.offsetWidth === 0 || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    // While the finger is down there is no way back, as with the button.
+    if (!control.pressing) back.click();
+  }, true);
   const kegNow = () => (waitFor ? kegLook(h.store.view.taps, waitFor.standUid, waitFor.item, tapCapOf(h.store.skills), waitFor.slot) : null);
   const setLevel = (frac: number): void => void (level = frac);
   /** An empty glass under the tap. */

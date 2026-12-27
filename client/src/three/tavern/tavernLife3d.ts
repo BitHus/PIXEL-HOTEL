@@ -12,6 +12,7 @@ import {
   NO_GUEST, TRAY_MAX, tapCards, tapOf, OVEN_UID, BARREL_REACH_PX, barrels, stoves, type DrinkId, type FoodId, type CropId, bagDishes, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestPatience, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
   tapCapOf, stashPieces, stashPoint, houseGlance, innDoorSpots, supplyGoal, supplyHint, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, firstGuestsPatient, secondTableOpen, tavernSeats, kitchenZone, type FurnitureItem, type GameAPI, type MaterialId, type MenuRowView, type Point, type Room,
   paletteColor,
+  BAR_PATIENCE_WARN_MS,
 } from '@pixel-hotel/shared';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -100,6 +101,7 @@ import { moneyFly } from '../fx/moneyFly3d.ts';
 import { loadPrefs } from '../../api/prefs.ts';
 import { flyCarryArc } from './carryArc3d.ts';
 import { autoCarryOn, autoCarryTarget, secondStopHint, spareTrayHint } from './serveLoop.ts';
+import { createPresence } from './presence.ts';
 import { pourArrived } from './pourArrive.ts';
 import { reducedMotion, U } from '../kit.ts';
 import { pageSearch } from '../../api/pageQuery.ts';
@@ -1029,6 +1031,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   // The hatch runs dry on pickup. Wait for the plate to reach its guest before offering a walk.
   let lastPlate: DrySlot | undefined;
   let serveLine: { normal: string; reward: string } | undefined;
+  const presence = createPresence();
+  const inTavernNow = (): boolean => roomNow().id === store.view.roomId && !h.ui.classList.contains('away-from-tavern') && !document.body.classList.contains('in-realm3d');
   api.onTavern((e) => {
     audio3d.tavern(e);
     house.onEvent(e);
@@ -1127,8 +1131,9 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         break;
       case 'unhappy': {
         // T18-3 (tester 18 Dec): only while the player is in the tavern (it popped up on the land and in the square, where no card can be tapped).
-        const inTavern = roomNow().id === store.view.roomId && !h.ui.classList.contains('away-from-tavern') && !document.body.classList.contains('in-realm3d');
-        if (!inTavern) break;
+        const inTavern = inTavernNow();
+        // 27 Dec: nor for a guest whose wait ran out while you were elsewhere and you have only just walked back in.
+        if (!inTavern || presence.look(performance.now(), true) < BAR_PATIENCE_WARN_MS) break;
         const hint = spareTrayHint(e.guestId, { guests: previousGuests, tray: store.view.tray });
         if (hint) {
           toast(hint);
@@ -1499,6 +1504,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       return true;
     },
     update(dt: number, t: number, cameraYaw: number): void {
+      presence.look(performance.now(), inTavernNow());
       guests.update(dt, t, me.pos, me.c.gestureNow === 'toast');
       if (t - kitchenSoundAt >= KITCHEN_SOUND_S) {
         kitchenSoundAt = t;
