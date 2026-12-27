@@ -240,6 +240,8 @@ export const FURNITURE_ICONS: readonly string[] = [
   // MI-15 Hearth Supper (models/hearthSupper.ts; bake: --set=furniture --ids=<the 8>)
   'log_basket', 'spice_rack', 'herb_swag', 'cheese_board', 'pewter_rack', 'copper_kettle', 'mulling_cauldron', 'ember_punch_bowl',
   'grain_mill',
+  // The gift of level 75 (models/greatHearth.ts; bake: --set=furniture --ids=great_hearth)
+  'great_hearth',
 ];
 /** ICONS R11 kept 43 pieces on their old picture; ICONS R12 moved all of them to FURNITURE_ICONS (27 Dec: gold_ingot
  *  too, it shows its bar on the cushion). A piece whose world model loses its identity at 32 px goes back here, with the reason in a comment. */
@@ -250,7 +252,7 @@ export const ICON_CROP_BOTTOM = (id: string): number => (id.startsWith('trophy_'
 /** ICONS R12: own bake turn (rotation y, radians) for a model whose identifying face is not its +z front at the stand turn (-0.12):
  *  0.45 = the +z face nearly square to the camera (yaw 45 deg - 0.33: anchor, coins, scarecrow arms); -0.45 = the +x face (swing sign board). */
 export const ICON_TURN: Readonly<Record<string, number>> = {
-  renown_swing_sign: -0.45, pot_belly_stove: 0.6, skull_lamp: 0.6, gold_ingot: 0.2,
+  renown_swing_sign: -0.45, pot_belly_stove: 0.6, skull_lamp: 0.6, gold_ingot: 0.2, great_hearth: 0.45,
   box_bed: 0.65, net_hammock: -0.4, // the bed through the open doors; the net from the side, not its end
 };
 /** 27 Dec (owner chose the pixel filter over the model): every standing piece shows its front, a little of its side. */

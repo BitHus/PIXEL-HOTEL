@@ -46,6 +46,8 @@ interface GarmentView {
   roll?: number;
   /** WINGS 10 DEC: leave the motes and glints out (moving effects: in a still they are stray specks that shrink the piece). */
   noFx?: boolean;
+  /** Clearer shades for the picture only: the icon has 32 colours, and a dark in-between shade falls to the wrong one. */
+  dye?: Partial<Record<PaletteName, string>>;
 }
 export const GARMENT_VIEWS: Readonly<Record<string, GarmentView>> = {
   // CLOTH 24 DEC: the burning cape and the night-blue overskirt are read from behind (their open front shows the plain layer under them)
@@ -113,6 +115,10 @@ export const GARMENT_VIEWS: Readonly<Record<string, GarmentView>> = {
   hollow_mask: { turn: 0, lift: -0.5, noFx: true },
   pearlscale_mantle: { turn: PI, lift: -0.45, noFx: true },
   vigil_cloak: { turn: PI - 0.45, lift: -0.3, noFx: true },
+  hearthkeeper_boots: { turn: 1.1, lift: -0.25 },
+  hearthkeeper_hat: { turn: 0.25, lift: -0.35 },
+  hearthkeeper_shirt: { dye: { crimson: '#a22a3a', plum: '#8a1f38', walnut: '#d9915a' } },
+  hearthkeeper_mantle: { turn: PI - 0.3, lift: -0.35, noFx: true },
   ore_sling_pack: { turn: PI - 0.35, lift: -0.25 },
   starseam_lantern: { turn: 0.2, noFx: true },
   geode_pauldrons: { turn: 0.12, lift: -0.4, noFx: true },
@@ -187,8 +193,8 @@ export function garmentPieces(id: string): BlockyBuilder | null {
   const skinOn = new Set<string>(a.pieces.filter((p, i) => p.color !== b.pieces[i]!.color).map((p) => p.bone));
   // a bare leg is left out, so a sock or cuff on its shin would float under the hem: a shin goes too when its leg showed skin
   const floats = (bone: string): boolean => /^shin[LR]$/.test(bone) && (skinOn.has(bone) || skinOn.has(`thigh${bone.slice(4)}`));
-  const fx = (kind: string): boolean => !!view?.noFx && (kind === 'ember' || kind === 'spark');
-  const keep = a.pieces.filter((p, i) => p.color === b.pieces[i]!.color && !floats(p.bone) && !fx(p.kind));
+  const fx = (kind: string, bone: string): boolean => !!view?.noFx && (kind === 'ember' || kind === 'spark' || (kind === 'sky' && bone === 'hips')); // hips: the mantle's loose clouds
+  const keep = a.pieces.filter((p, i) => p.color === b.pieces[i]!.color && !floats(p.bone) && !fx(p.kind, p.bone));
   a.pieces.length = 0;
   a.pieces.push(...keep);
   return a.pieces.length ? a : null;
@@ -459,6 +465,7 @@ export function garmentModel(id: string): THREE.Group | null {
   else {
     const f = garmentPieces(id);
     if (!f) return null;
+    f.dye(0, GARMENT_VIEWS[id]?.dye ?? {});
     const { geo, mats: kinds } = f.bake();
     const own = kinds.map((k) => matFor(k === BLOCKY_MATS.metal ? 'metal' : k === BLOCKY_MATS.glow ? 'glow' : k === BLOCKY_MATS.wing ? 'wing' : 'matte'));
     mesh = new THREE.Mesh(geo, own.length === 1 ? own[0]! : own);

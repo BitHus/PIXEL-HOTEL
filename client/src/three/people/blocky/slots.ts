@@ -20,6 +20,7 @@ import { cape, clasp, mantle } from './garments.ts';
 import { flatPoly, oval, ring } from './shapes.ts';
 import { buildLanternWings } from './wings.ts';
 import { SET_BACK, SET_HAND } from './setPieces.ts';
+import { cloudMantle } from './cloudMantle.ts';
 import { FACE_PIECES } from './facePieces.ts';
 import { SHOES } from './shoes.ts';
 
@@ -51,6 +52,8 @@ export const BACK: Record<string, Piece> = {
   ...BACK_PIECES,
   // SURPRISE LADDER V6 (setPieces.ts): pearlscale mantle, vigil cloak
   ...SET_BACK,
+  // the gift of level 100 (cloudMantle.ts)
+  hearthkeeper_mantle: (f) => cloudMantle(f),
 };
 
 // ---------- HAND ----------

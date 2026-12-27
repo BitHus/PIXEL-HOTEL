@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PALETTE_NAMES, type FurnitureType, type PaletteName } from '@pixel-hotel/shared';
+import type { FlameLook } from '../fx/flame3d.ts';
 import { flame, mat, matLook, U } from '../kit.ts';
 import { liteLook } from '../room/mergeStatic.ts';
 import { finishNeeds, holdFinish, runSteps, type Steps } from './finish.ts';
@@ -117,12 +118,14 @@ export function candle(p: THREE.Object3D, x: number, y: number, z: number, h = 0
 }
 
 /** A flame placeholder: each placed model gets a real kit flame() here (light 0 = no point light). */
-export function fire(p: THREE.Object3D, x: number, y: number, z: number, size: number, light = 0, range = 3.5): void {
+export function fire(p: THREE.Object3D, x: number, y: number, z: number, size: number, light = 0, range = 3.5, look?: FlameLook): void {
   const o = new THREE.Object3D();
   o.position.set(x, y, z);
-  o.userData.fire = { size, light, range };
+  o.userData.fire = { size, light, range, ...(look ? { look } : {}) };
   p.add(o);
 }
+
+interface Fire { x: number; y: number; z: number; size: number; light: number; range: number; look?: FlameLook }
 
 /** True when `a` is `o` or one of its parents. */
 function under(o: THREE.Object3D, a: THREE.Object3D): boolean {
@@ -173,7 +176,7 @@ function* bakeSteps(raw: THREE.Group): Steps<THREE.Group> {
   const liteDiffers = new Set<THREE.Material>();
   const parts: LeanPart[] = [];
   const partsByMat = new Map<THREE.Material, LeanPart[]>();
-  const fires: { x: number; y: number; z: number; size: number; light: number; range: number }[] = [];
+  const fires: Fire[] = [];
   const v = new THREE.Vector3();
   const all: THREE.Object3D[] = [];
   raw.traverse((o) => void all.push(o));
@@ -283,8 +286,8 @@ export function instance(key: string, build: (g: THREE.Group) => void): THREE.Gr
   }
   unused.delete(key);
   const g = t.clone();
-  for (const f of t.userData.fires as { x: number; y: number; z: number; size: number; light: number; range: number }[]) {
-    flame(g, f.x, f.y, f.z, f.size, f.light, f.range);
+  for (const f of t.userData.fires as Fire[]) {
+    flame(g, f.x, f.y, f.z, f.size, f.light, f.range, f.look);
   }
   return g;
 }

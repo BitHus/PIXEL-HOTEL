@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { PALETTE, PALETTE_NAMES, type PaletteName } from '@pixel-hotel/shared';
-import { flameMesh } from './fx/flame3d.ts';
+import { type FlameLook, flameMesh } from './fx/flame3d.ts';
 
 export const U = 32;
 
@@ -93,9 +93,9 @@ export function flameFactor(phase: number, t: number, reduced = false): number {
 /** TRUE COLOURS 25 DEC: what a candle or a lamp gives the things round it. The flame itself is orange; its light is a warm white (pure orange made white cloth and grey stone orange). */
 export const FLAME_LIGHT = '#ffc08a';
 
-export function flame(p: THREE.Object3D, x: number, y: number, z: number, size: number, light = 0, range = 4): void {
+export function flame(p: THREE.Object3D, x: number, y: number, z: number, size: number, light = 0, range = 4, look?: FlameLook): void {
   // A chunky layered flame (fx/flame3d.ts: tongues, core, embers, glow; it animates itself), base at (x, y, z).
-  const mesh = flameMesh(size);
+  const mesh = flameMesh(size, look);
   mesh.position.set(x, y, z);
   p.add(mesh);
   let l: THREE.PointLight | null = null;

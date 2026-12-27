@@ -18,7 +18,7 @@ export const HAT_IDS = [
   'jester_cap', // EI-A3 (frozen 2D team page: plain boxes)
   'candle_crown', // MI-15 (frozen 2D team page: plain boxes)
   'glowcap_helm', // M-E mine gear (frozen 2D team page: plain boxes)
-  'lanternfish_hood', 'candle_brim_helm', 'wardens_cowl', // SURPRISE LADDER V6 (frozen 2D team page: plain boxes)
+  'lanternfish_hood', 'candle_brim_helm', 'wardens_cowl', 'hearthkeeper_hat', // SURPRISE LADDER V6 (frozen 2D team page: plain boxes)
 ] as const;
 export type HatId = (typeof HAT_IDS)[number];
 
@@ -104,7 +104,7 @@ function build(id: HatId, f: Facing3): Part[] {
     case 'miner_lamp_cap':
       return [[x0, -64, w, 7, c(9)], [x0 + 1, -65, w - 2, 2, c(10)], [x0 - 1, -58, w + 2, 2, c(1)],
         ...(back ? [] : side ? [[fr - 3, -65, 4, 4, c(22)] as Part, [fr, -64, 2, 2, c(11)] as Part] : [[cx - 2, -66, 5, 5, c(22)] as Part, [cx - 1, -65, 3, 3, c(11)] as Part])];
-    case 'pointed_hat':
+    case 'pointed_hat': case 'hearthkeeper_hat':
       // EI-R2: a wide brim and a tall point bent back, a gold band.
       return [[x0 - 3, -58, w + 6, 2, c(23)], [x0 + 1, -63, w - 2, 5, c(23)], [x0 + 3, -68, w - 6, 5, c(23)], [cx - 1, -72, 3, 4, c(23)], [cx + 1, -74, 2, 2, c(23)], [x0 + 1, -61, w - 2, 1, c(10)]];
     case 'woodsman_cap':

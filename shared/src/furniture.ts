@@ -33,6 +33,7 @@ import trophyFurnitureData from '../data/furniture/trophies.json';
 import regularsFurnitureData from '../data/furniture/regulars.json';
 import rareFindsFurnitureData from '../data/furniture/rareFinds.json';
 import bedchamberFurnitureData from '../data/furniture/bedchamber.json';
+import levelRewardFurnitureData from '../data/furniture/levelRewards.json';
 import minerLodgeFurnitureData from '../data/furniture/minerLodge.json';
 import fishersRestFurnitureData from '../data/furniture/fishersRest.json';
 import bardsCornerFurnitureData from '../data/furniture/bardsCorner.json';
@@ -92,6 +93,8 @@ export const FURNITURE_TYPES = [
   ...(bloomsCuriosFurnitureData as FurnitureType[]),
   // MI-15 HEARTH SUPPER: 8 winter-supper tavern pieces (4 at the stalls, 4 workshop; recipesHearthSupper.json; models/hearthSupper.ts).
   ...(hearthSupperFurnitureData as FurnitureType[]),
+  // LEVEL REWARDS: pieces only a level gift gives (levelGifts.json; no stall, no recipe). great_hearth = level 75 (models/greatHearth.ts).
+  ...(levelRewardFurnitureData as FurnitureType[]),
 ];
 
 const TYPES_BY_ID = new Map(FURNITURE_TYPES.map((t) => [t.id, t]));

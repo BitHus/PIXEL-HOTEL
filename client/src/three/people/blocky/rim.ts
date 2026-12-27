@@ -3,7 +3,7 @@
 // once (setPeopleRim) without new materials or draw calls. Soft by design: it only lifts the silhouette edge, never a hard outline.
 import * as THREE from 'three';
 import { AVATAR_MATS } from '../rig3d.ts';
-import { addSheen, addWingGlow, FX_MATS } from './rarityFx.ts';
+import { addSheen, addSky, addWingGlow, FX_MATS } from './rarityFx.ts';
 
 /** Rim colours by place feel (warm indoors, cool in the crypt and mine). */
 export const RIM_WARM = '#ffd9a0';
@@ -50,14 +50,14 @@ function rimmed(base: THREE.Material, extra?: typeof addSheen, extraKey = 'sheen
   return m;
 }
 
-function wingMat(base: THREE.Material): THREE.Material {
-  const m = rimmed(base, undefined, 'wing');
+function litMat(base: THREE.Material, add: typeof addSky, key: string): THREE.Material {
+  const m = rimmed(base);
   const rim = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     rim.call(m, sh, r);
-    addWingGlow(sh);
+    add(sh);
   };
-  m.customProgramCacheKey = () => 'peopleWing2';
+  m.customProgramCacheKey = () => key;
   return m;
 }
 
@@ -72,5 +72,6 @@ export const BLOCKY_MATS: typeof AVATAR_MATS = {
   ember: FX_MATS.ember,
   // WINGS 10 DEC: the moth wings carry their own light (rarityFx.ts addWingGlow), applied AFTER the rim so the people rim and the
   // warm fills do not wash their colours out to pink under the tavern lamps; their own bones move them.
-  wing: wingMat(AVATAR_MATS.wing),
+  wing: litMat(AVATAR_MATS.wing, addWingGlow, 'peopleWing2'),
+  sky: litMat(AVATAR_MATS.sky, addSky, 'peopleSky1'),
 };

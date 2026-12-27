@@ -11,9 +11,10 @@ describe('GameAPI level gifts', () => {
     const open = () => LocalGameAPI.open(storage, () => 1000, () => 0.5).api;
     const api = open();
     api.confirmStarted();
-    expect((await api.getLevelCard()).ready.length).toBe(24);
+    expect((await api.getLevelCard()).ready.length).toBe(25);
     const gains = (await api.claimLevelGifts())!;
     expect(gains.find((g) => g.itemId === 'iron_bar')!.count).toBe(5);
+    expect(gains.find((g) => g.itemId === 'hearthkeeper_boots')).toMatchObject({ count: 1 });
     expect(await api.claimLevelGifts()).toBeNull();
     expect(await api.pickLevelGift(5, 'music_box')).toBeNull();
     expect(await api.pickLevelGift(5, 'rug')).toMatchObject([{ itemId: 'rug', count: 1 }]);

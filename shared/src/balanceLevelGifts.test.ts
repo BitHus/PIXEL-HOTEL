@@ -5,6 +5,7 @@ import { mixedGemsPerHour } from './balance.ts';
 import { hoursToLevel } from './balanceXp.ts';
 import { BLOCK_DROPS } from './config.ts';
 import { isBlockId } from './blockTypes.ts';
+import { getClothing } from './clothing.ts';
 import { getFurnitureType } from './furniture.ts';
 import { LEVEL_GIFTS, type LevelGift } from './levelGifts.ts';
 import { LEVEL_TOTAL_XP, MAX_LEVEL } from './levels.ts';
@@ -36,6 +37,12 @@ describe('level gifts stay one-offs', () => {
     const sum = (upTo: number): number => LEVEL_GIFTS.filter((g) => g.level <= upTo).reduce((v, g) => v + worth(g), 0);
     expect(sum(9)).toBeLessThanOrEqual(mixedGemsPerHour('new'));
     expect(sum(MAX_LEVEL)).toBeLessThanOrEqual(0.05 * hours(MAX_LEVEL) * mixedGemsPerHour('level8'));
+  });
+  // Not in `worth`: a garment is looks only and never turns into gems. What keeps it a gift: one copy, given once, and to be had nowhere else.
+  it('gift clothes come from their level alone: one copy each, in no pack', () => {
+    const ids = LEVEL_GIFTS.flatMap((g) => g.clothing ?? []);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const id of ids) expect(getClothing(id), id).toMatchObject({ source: 'level', pack: false, free: false });
   });
   it('breaking every gift block in a room pays under one hour of play, over all hundred levels', () => {
     const gems = mats.filter((m) => isBlockId(m.id)).reduce((v, m) => {

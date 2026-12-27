@@ -528,6 +528,8 @@ export class Character {
   /** SWIM 26 DEC: in the water up to the chest (own land); the stroke follows whether it moves. */
   swim = false;
   private swimMix = 0;
+  /** 0..1: how far the wide mantle is drawn in. */
+  private capeIn = 0;
 
   private bone(n: BoneName): THREE.Bone {
     return this.bones[BONE_INDEX[n]]!;
@@ -627,6 +629,15 @@ export class Character {
     // Tipped up in front it hinges at the front of the waist, so it stays under the belt.
     this.bone('skirt').position.y = SKIRT_Y - Math.max(0, Math.sin(-this.cur.rot.skirt.x)) * (BLOCKY.torsoD / 2) * (1 - this.cur.lap);
     this.bone('skirt').scale.set(1, 1 - (1 - LAP_FLAT) * this.cur.lap, 1 + 0.05 * this.cur.lap + this.cur.stretch);
+    // The wide mantle of level 100: seated or lying it falls closer behind the back, clear of the chair.
+    // Its front hangs far before its hinge: it swings back less than a cape, streams out longer and lifts, so no hem goes through the floor.
+    if (this.look.back === 'hearthkeeper_mantle') {
+      this.capeIn += ((this.state === 'lie' ? 1 : this.cur.lap) - this.capeIn) * k;
+      const cape = this.bone('cape');
+      const swing = Math.max(0, this.cur.rot.cape.x) * (1 - this.capeIn);
+      cape.rotation.x = this.cur.rot.cape.x - swing * 0.62;
+      cape.scale.set(1 - 0.06 * this.capeIn, 1 - swing * 0.32, 1 - 0.66 * this.capeIn + swing * 0.55);
+    }
     // The angler's wide stance: the cloth is taken up where the hem would go through the floor.
     if (this.gest !== null && ROD_GESTURES.has(this.gest) && this.state === 'idle') {
       const skirt = this.bone('skirt');

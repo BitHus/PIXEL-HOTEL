@@ -513,6 +513,13 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   // 72 -> 73 (OWN WORLDS, 23 Dec): GameState.worlds, empty (worlds.ts). The home land stays GameState.realm, untouched. One block (world_lock,
   // no seed): an older build would drop it and the worlds (OLD CLIENT GUARD, saveIds.test.ts).
   72: (state) => (isObject(state) && state.worlds === undefined ? { ...state, worlds: emptyWorlds() } : state),
+  // 80 -> 81 (THE HEARTHKEEPER SET, 27 Dec): no shape change. Four clothing ids (hearthkeeper_boots, _shirt, _hat, _mantle: the gifts of levels
+  // 30, 55, 80 and 100): an older build does not know them, so it must not save over a wardrobe or a look that holds them. A player past such
+  // a level finds the gift waiting: it was never marked as taken.
+  80: (state) => state,
+  // 79 -> 80 (THE GREAT HEARTH, 27 Dec): no shape change. One furniture type (great_hearth, the gift of level 75): an older build would drop
+  // the piece (OLD CLIENT GUARD, saveIds.test.ts). A player past level 75 finds the gift waiting: it was never marked as taken.
+  79: (state) => state,
   // 78 -> 79 (THE DOG, 26 Dec): Player.dog = null (nobody adopted yet; dog.ts). Nothing an older save holds changes; an older build would keep
   // the field but not know the dog, so it must not save over it.
   78: (state) => (isObject(state) && isObject(state.player) && state.player.dog === undefined ? { ...state, player: { ...state.player, dog: null } } : state),

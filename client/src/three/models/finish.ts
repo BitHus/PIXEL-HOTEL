@@ -500,6 +500,12 @@ export function settleFinish(): void {
   for (const s of held?.splice(0) ?? []) runSteps(s);
 }
 
+/** Whole numbers for the graphics card. A plain loop: TypedArray.from with a function walks an iterator, much slower in a first build. */
+function packed<T extends Int16Array | Uint16Array>(from: ArrayLike<number>, to: T, k: number): T {
+  for (let i = 0; i < to.length; i++) to[i] = Math.round(from[i]! * k);
+  return to;
+}
+
 /** Writes the finish into the parts (see the top of this file). Every geometry leaves without an index. */
 export function finishParts(parts: readonly FinishPart[], o: FinishOpts = {}): void {
   if (held && o.lean) held.push(finishSteps(parts, o));
@@ -525,7 +531,7 @@ function* finishSteps(parts: readonly FinishPart[], o: FinishOpts): Steps {
     const count = pos.length / 3;
     const fin = new Float32Array(count * 4);
     const coat = o.lean ? null : new Float32Array(count * 4);
-    const col = Float32Array.from(p.geo.attributes.color!.array);
+    const col = new Float32Array(p.geo.attributes.color!.array);
     const place = p.place ?? id;
     const [a, b, c, n, g, u, v] = Array.from({ length: 7 }, () => new THREE.Vector3()) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3];
     const q = new THREE.Vector3();
@@ -733,8 +739,8 @@ function* finishSteps(parts: readonly FinishPart[], o: FinishOpts): Steps {
       }
     }
     if (!lit) {
-      geo.setAttribute('aFin', new THREE.BufferAttribute(Int16Array.from(fin, (v) => Math.round((v / FIN_MAX) * 32767)), 4, true));
-      geo.setAttribute('aEdge', new THREE.BufferAttribute(Uint16Array.from(geo.attributes.aEdge!.array, (v) => Math.round((v / (FAR * 2)) * 65535)), 4, true));
+      geo.setAttribute('aFin', new THREE.BufferAttribute(packed(fin, new Int16Array(fin.length), 32767 / FIN_MAX), 4, true));
+      geo.setAttribute('aEdge', new THREE.BufferAttribute(packed(geo.attributes.aEdge!.array, new Uint16Array(total2 * 4), 65535 / (FAR * 2)), 4, true));
     } else geo.setAttribute('aLamp', new THREE.BufferAttribute(lit, 3));
     geo.boundingBox = null;
     geo.boundingSphere = null;

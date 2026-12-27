@@ -454,6 +454,25 @@ export const TOPS: Record<string, Part> = {
     f.hemFront = Math.max(f.hemFront ?? 0, D + 0.07);
     belt(f, 'walnut', 'gold', 'sheen');
   },
+  // level 55, rare, SHEEN (sheet haardset): wine red linen that widens to the hem, thick rolled sleeves, a flat collar, three big wooden
+  // buttons with a polish on them
+  hearthkeeper_shirt: (f, L) => {
+    const h = f.P.torsoH;
+    const from = f.pieces.length;
+    const r = body(f, 'crimson', { grow: 0.016, low: -0.075, flare: 0.075 });
+    const a = f.P.armW / 2;
+    skinArms(f, L.skin[1]);
+    for (const s of SIDES) {
+      const sx = sideOf(s);
+      const q = (y: number, g: number, sh = 1): Ring => ({ y, rx: a + g, rz: a + g + 0.004, x: sx * g * 0.45, sh });
+      shell(f, `arm${s}`, [{ y: 0.066, rx: a * 0.5, rz: a * 0.6, x: -sx * 0.02, sh: 0.9 }, q(0.03, 0.012), q(-0.085, 0.034, 0.92), q(-0.087, 0.06, 0.8), q(-0.1, 0.085), q(-0.15, 0.085, 0.92), q(-0.168, 0.058, 0.8), q(-0.15, 0.0, 0.45)], (_i, j) => (j >= 3 ? 'plum' : 'crimson'), { cols: 9, turn: 0.5 });
+    }
+    vNeck(f, r, L.skin[1], 0.1, 0.055);
+    for (const sx of [-1, 1]) sew(f, 'chest', r, raised(sx > 0 ? [[-0.05, -0.06], [0.075, -0.035], [0.085, 0.035], [0.02, 0.04]] : [[0.05, -0.06], [-0.02, 0.04], [-0.085, 0.035], [-0.075, -0.035]], 0.02, 0.012), 'plum', sx * 0.082, h - 0.062, { out: 0.008 });
+    shell(f, 'chest', [{ ...r[1]!, y: h + 0.012, rx: r[1]!.rx * 0.76, rz: r[1]!.rz * 0.86, sh: 0.8 }, { ...r[1]!, y: h + 0.008, rx: r[1]!.rx * 0.98, rz: r[1]!.rz + 0.01 }, { ...r[1]!, y: h - 0.05, rx: r[1]!.rx + 0.022, rz: r[1]!.rz + 0.026, sh: 0.9 }], 'plum', { cols: 8, arc: () => [0.95, PI * 2 - 0.95] });
+    buttons(f, r, 'walnut', 0, [h * 0.58, h * 0.27, -0.015], 0.046, 'sheen');
+    f.dye(from, { crimson: '#6d2440', plum: '#5c1c35', walnut: '#83502f' });
+  },
   // D24 Last Table, rare: a plum waistcoat with navy lapels and gold edges over a cream shirt, a folded service cloth over the arm
   last_table_waistcoat: (f) => {
     const h = f.P.torsoH;

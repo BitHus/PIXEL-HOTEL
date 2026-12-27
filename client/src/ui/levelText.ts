@@ -1,5 +1,5 @@
 // LEVEL GIFTS: the words of the level card (pure, tested). No rules: the rows come from the GameAPI (shared levelGifts.ts).
-import { getFurnitureType, getMaterialType, isMaterialId, type LevelGift, type LevelGiftRow } from '@pixel-hotel/shared';
+import { getClothing, getFurnitureType, getMaterialType, isMaterialId, type LevelGift, type LevelGiftRow } from '@pixel-hotel/shared';
 
 export interface GiftThing {
   id: string;
@@ -17,12 +17,12 @@ export function giftThings(gifts: readonly LevelGift[]): GiftThing[] {
   };
   for (const g of gifts) {
     for (const [id, n] of Object.entries(g.materials ?? {})) add(id, n ?? 0);
-    for (const id of [...(g.furniture ?? []), ...(g.pick ?? [])]) add(id, 1);
+    for (const id of [...(g.furniture ?? []), ...(g.clothing ?? []), ...(g.pick ?? [])]) add(id, 1);
   }
   return [...out.values()];
 }
 
-export const giftName = (id: string): string => (isMaterialId(id) ? getMaterialType(id).name : getFurnitureType(id).name);
+export const giftName = (id: string): string => (isMaterialId(id) ? getMaterialType(id).name : getClothing(id)?.name ?? getFurnitureType(id).name);
 
 export const thingText = (t: GiftThing): string => (t.n > 1 ? `${t.n} × ${t.name}` : t.name);
 

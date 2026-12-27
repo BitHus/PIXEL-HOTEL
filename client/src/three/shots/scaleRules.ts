@@ -10,6 +10,7 @@ const RULES: Readonly<Record<string, ScaleRule>> = {
   keg_rack: { h: [1.9, 2.5], w: [1.9, 2.1], why: 'three big casks on two cells' },
   brick_oven: { h: [1.4, 2.4], why: 'oven: a little higher than the doll' },
   stove: { h: [1.2, 1.9], why: 'range: hot plate at the chest' },
+  great_hearth: { h: [2.5, 2.7], w: [2.9, 3], d: [0.9, 1], why: 'great hearth: three cells wide (2.3 dolls), two dolls high' },
   bed: { d: [1.9, 3.1], why: 'bed: the doll fits in it' },
 };
 export const ruleOf = (id: string): ScaleRule | undefined => RULES[id];

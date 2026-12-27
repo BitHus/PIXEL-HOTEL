@@ -144,3 +144,7 @@ wardens_cowl
 ashcloth_wraps
 hollow_mask
 vigil_cloak
+hearthkeeper_boots
+hearthkeeper_shirt
+hearthkeeper_hat
+hearthkeeper_mantle

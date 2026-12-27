@@ -13,6 +13,7 @@ import { glintGeo } from './rarityFx.ts';
 import { flatPoly, oval } from './shapes.ts';
 import { blade, bow, button, feather, patch, raised, ringPoint, shell, type Paint, type Ring, type ShellOpts } from './clothKit.ts';
 import { hood } from './garments.ts';
+import { bentCone } from './cloudMantle.ts';
 import type { MatKind } from '../rig3d.ts';
 
 type F = BlockyBuilder;
@@ -354,6 +355,21 @@ HATS.pointed_hat = { hides: 'front', fallback: ['plum', 'gold'], build: (f, a, b
   const br = brimRings(h, 0.185, 0.075);
   h.shell([br[0]!, br[1]!, h.r(-0.055, 0.155, { e: 0.6 }), br[2]!, br[3]!, br[4]!], [a, a, [b, 'sheen'], [b, 'metal'], a], { cols: 16 });
   h.shell([h.r(0.1, -0.05, { e: 0.66, sh: 0.8 }), h.r(0.092, -0.022, { e: 0.66 }), h.r(0.02, 0.012, { e: 0.6 }), h.r(0.0, 0.0, { sh: 0.7 })], [b, 'sheen']);
+} };
+
+// level 80, rare, SHEEN (sheet haardset): soft taupe felt, a full crown whose tip folds over to one side, a drooping brim, a broad cream band
+HATS.hearthkeeper_hat = { hides: 'front', fallback: ['walnut', 'cream'], build: (f, a, b) => {
+  const from = f.pieces.length;
+  const h = hat(f, -0.1);
+  const dip = (th: number): { dy: number } => ({ dy: -0.022 * Math.sin(th) ** 2 });
+  const br = brimRings(h, 0.165, 0.05, 0.03, dip);
+  h.shell([h.r(0.12, -0.03, { e: 0.62 }), h.r(0.02, -0.004, { sh: 0.85 }), ...br.slice(1)], a, { cols: 16 });
+  // [x, y, half width, half depth] along the crown
+  h.put(bentCone([[0, 0.1, h.hw - 0.03, h.hd - 0.03], [0, 0.19, h.hw - 0.045, h.hd - 0.04], [0.005, 0.28, h.hw - 0.1, h.hd - 0.08], [0.01, 0.34, h.hw - 0.18, h.hd - 0.14], [0.02, 0.38, 0.1, 0.1], [0.02, 0.388, 0.01, 0.01]]), a, 0, 0, -0.02);
+  // the tip is a horn of its own that grows out of the crown (one tube round so tight a bend tears open on its inner side)
+  h.put(bentCone([[0.0, 0.25, 0.22, 0.19], [0.08, 0.36, 0.18, 0.17], [0.185, 0.405, 0.125, 0.13], [0.27, 0.372, 0.09, 0.096], [0.313, 0.306, 0.066, 0.07], [0.316, 0.272, 0.01, 0.01]]), a, 0, 0, -0.02);
+  h.shell([h.r(0.125, -0.036, { e: 0.6, sh: 0.8 }), h.r(0.12, -0.008, { e: 0.6 }), h.r(0.032, 0.014, { e: 0.56 }), h.r(0.022, -0.004, { sh: 0.7 })], [b, 'sheen'], { cols: 16 });
+  f.dye(from, { walnut: '#7a645c', cream: '#ecd3a8' });
 } };
 
 // rare, SHEEN: a trapper's cap: rust wool in gores, a thick turned-up fur brim and fur ear flaps past the cheeks

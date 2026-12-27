@@ -12,7 +12,7 @@ import { BONE_INDEX, BONES, type BoneName, type MatKind } from '../rig3d.ts';
 import { BLOCKY, faceLines, type Proportions } from './proportions.ts';
 import { prism, roundedBox, spike, type RoundSpec } from './shapes.ts';
 
-const KINDS: MatKind[] = ['matte', 'metal', 'glow', 'sheen', 'spark', 'ember', 'wing'];
+const KINDS: MatKind[] = ['matte', 'metal', 'glow', 'sheen', 'spark', 'ember', 'wing', 'sky'];
 
 /** Rest position of every bone relative to its parent. */
 export function restPositions(P: Proportions = BLOCKY): Record<BoneName, [number, number, number]> {
@@ -105,6 +105,8 @@ export interface PartOpts {
   rz?: number;
   kind?: MatKind;
   bone2?: BoneName;
+  /** A colour of its own instead of the palette name's (in-between shades are allowed on 3D cloth). */
+  hex?: string;
 }
 /** Box options: rotation and kind, `r` = the corner radius, plus the shape (rx and rz here are ROTATIONS). */
 export type BoxOpts = PartOpts & {
@@ -126,6 +128,7 @@ interface Piece {
   kind: MatKind;
   /** CLOTH 24 DEC: a second bone the cloth hangs on: the geometry's `w2` attribute is its share per vertex (a sleeve over the elbow). */
   bone2?: BoneName;
+  hex?: string;
 }
 
 const geoCache = new Map<string, THREE.BufferGeometry>();
@@ -200,7 +203,12 @@ export class BlockyBuilder {
   add(bone: BoneName, geo: THREE.BufferGeometry, color: PaletteName, x: number, y: number, z: number, o: PartOpts = {}): void {
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q.setFromEuler(e.set(o.rx ?? 0, o.ry ?? 0, o.rz ?? 0)), one);
     if (this.lean < 0.55 && geo.userData.top) geo = geo.userData.top as THREE.BufferGeometry;
-    this.pieces.push({ geo, m, bone, color, kind: o.kind ?? 'matte', bone2: o.bone2 });
+    this.pieces.push({ geo, m, bone, color, kind: o.kind ?? 'matte', bone2: o.bone2, hex: o.hex });
+  }
+
+  /** Gives the parts drawn since `from` (pieces.length then) their own shade per palette name. */
+  dye(from: number, shades: Partial<Record<PaletteName, string>>): void {
+    for (const p of this.pieces.slice(from)) p.hex = shades[p.color] ?? p.hex;
   }
 
   /** A rounded box CENTRED at (x, y, z). Without a radius it is a third of the smallest side. */
@@ -258,7 +266,7 @@ export class BlockyBuilder {
       const g = p.geo.clone();
       g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(bones[bi]!.matrixWorld, p.m));
       const n = g.getAttribute('position').count;
-      col.set((this.plain.has(p) ? undefined : CLOTH_TONES[p.color]) ?? hex(p.color));
+      col.set(p.hex ?? (this.plain.has(p) ? undefined : CLOTH_TONES[p.color]) ?? hex(p.color));
       const shade = p.geo.getAttribute('color'); // the tools and the cloth shells carry a baked shade (fx/toolGeo.ts, clothKit.ts)
       const w2 = p.bone2 ? g.getAttribute('w2') : undefined;
       const b2 = p.bone2 ? BONE_INDEX[p.bone2] : 0;
@@ -268,7 +276,7 @@ export class BlockyBuilder {
       const sw = new Float32Array(n * 4);
       for (let i = 0; i < n; i++) {
         col.toArray(c, i * 3);
-        if (shade) for (let k = 0; k < 3; k++) c[i * 3 + k]! *= shade.getX(i);
+        if (shade) for (let k = 0; k < 3; k++) c[i * 3 + k]! *= shade.getComponent(i, k);
         else if (soft) for (let k = 0; k < 3; k++) c[i * 3 + k]! *= soft[i]!;
         si[i * 4] = bi;
         sw[i * 4] = 1;

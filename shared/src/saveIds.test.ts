@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SAVE_VERSION, WOODS_NODES, applyChange, buildCellar, fillCask, stashPieces, craft, createNewPlayer, getRecipe, readSave, toSaveText } from './index.ts';
+import { SAVE_VERSION, WOODS_NODES, applyChange, buildCellar, claimLevelGifts, fillCask, LEVEL_TOTAL_XP, stashPieces, craft, createNewPlayer, getRecipe, readSave, toSaveText } from './index.ts';
 import { idsFingerprint, repairKnownIds } from './saveIds.ts';
 
 /**
@@ -32,9 +32,11 @@ const KNOWN_IDS_AT: Record<number, string> = {
   77: '924:b300ff56', // THE BIG CELLAR: a shape bump (Room.plan, the 12 x 8 cellar), no new repair ids
   78: '925:792a60be', // + BIG CASKS: 1 furniture type (cellar_cask)
   79: '925:792a60be', // THE DOG: a shape bump (Player.dog), no new repair ids
+  80: '926:78cd059c', // + THE GREAT HEARTH: 1 furniture type (great_hearth, the gift of level 75)
+  81: '926:78cd059c', // THE HEARTHKEEPER SET: 4 clothing ids (repair never drops clothing), no new repair ids
 };
 /** Bumps for a changed GameState shape only: these repeat the id list of the version before them. */
-const SHAPE_ONLY = [70, 72, 74, 76, 77, 79];
+const SHAPE_ONLY = [70, 72, 74, 76, 77, 79, 81];
 
 describe('old client guard', () => {
   it('the ids save repair keeps are pinned for this SAVE_VERSION (a new id needs a bump)', () => {
@@ -47,6 +49,42 @@ describe('old client guard', () => {
     const lines = Object.entries(KNOWN_IDS_AT).filter(([v]) => !SHAPE_ONLY.includes(Number(v))).map(([, ids]) => ids);
     expect(new Set(lines).size).toBe(lines.length);
     expect(Math.max(...Object.keys(KNOWN_IDS_AT).map(Number))).toBe(SAVE_VERSION);
+  });
+
+  it('THE HEARTHKEEPER SET: a SAVE 80 save at level 100 loads at 81 unchanged, its four gifts wait, and what is worn survives repair', () => {
+    const SET = { shoesStyle: 'hearthkeeper_boots', top: 'hearthkeeper_shirt', hat: 'hearthkeeper_hat', back: 'hearthkeeper_mantle' };
+    const base = createNewPlayer(undefined, 1_000);
+    const s = { ...base, player: { ...base.player, level: 100, xp: LEVEL_TOTAL_XP[99]! } };
+    const file = JSON.parse(toSaveText(s, 2_000)) as { version: number };
+    file.version = 80;
+    const r = readSave(JSON.stringify(file));
+    expect(r).toMatchObject({ ok: true, migrated: true, dropped: 0 });
+    if (!r.ok) return;
+    expect(r.state).toEqual(s);
+    const got = claimLevelGifts(r.state, 3_000)!;
+    for (const id of Object.values(SET)) expect(got.player.wardrobe[id], id).toBe(1);
+    expect(claimLevelGifts(got, 4_000)).toBeNull();
+    const worn = { ...got, player: { ...got.player, look: { ...got.player.look, ...SET } } };
+    const again = readSave(toSaveText(worn, 5_000));
+    expect(again).toMatchObject({ ok: true, migrated: false, dropped: 0 });
+    expect(again.ok && [again.state.player.look, again.state.player.wardrobe]).toEqual([worn.player.look, worn.player.wardrobe]);
+  });
+
+  it('THE GREAT HEARTH: a SAVE 79 save past level 75 loads at 80 unchanged, its gift waits, and the piece survives repair', () => {
+    const base = createNewPlayer(undefined, 1_000);
+    const s = { ...base, player: { ...base.player, level: 76, xp: LEVEL_TOTAL_XP[75]! } };
+    const file = JSON.parse(toSaveText(s, 2_000)) as { version: number };
+    file.version = 79;
+    const r = readSave(JSON.stringify(file));
+    expect(r).toMatchObject({ ok: true, migrated: true, dropped: 0 });
+    if (!r.ok) return;
+    expect(r.state).toEqual(s);
+    const got = claimLevelGifts(r.state, 3_000)!;
+    expect(got.items.filter((i) => i.typeId === 'great_hearth')).toHaveLength(1);
+    expect(claimLevelGifts(got, 4_000)).toBeNull();
+    const again = readSave(toSaveText(got, 5_000));
+    expect(again).toMatchObject({ ok: true, migrated: false, dropped: 0 });
+    expect(again.ok && again.state.items).toEqual(got.items);
   });
 
   it('a SAVE 56 save with the new blocks and seeds loads at 57 with nothing dropped', () => {
