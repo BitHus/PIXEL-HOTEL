@@ -4,7 +4,7 @@ import { checkForUpdate, latestVersion, runningBuild, setupPwa, type PwaDeps } f
 const build = '1111111111ab1234';
 const newer = '2222222222222222';
 
-function game(worker = false) {
+function game(worker = false, firstShown?: Promise<unknown>) {
   vi.useFakeTimers();
   const buttons = new Map<string, EventTarget>();
   const settings = new Map<string, () => void>();
@@ -37,7 +37,7 @@ function game(worker = false) {
     return {};
   } };
   const ui = { append(node: typeof chip) { Object.defineProperty(chip, 'hidden', { get: () => node.hidden }); } };
-  setupPwa({ ui, menu, prod: true, saveBeforeReload: save, quiet, toast } as unknown as PwaDeps);
+  setupPwa({ ui, menu, prod: true, saveBeforeReload: save, firstShown, quiet, toast } as unknown as PwaDeps);
   const click = (id: string) => buttons.get(`btn small pwa-update-${id}`)!.dispatchEvent(new Event('click'));
   return { chip, click, doc, quiet, reload, remote, request, save, settings, sw, toast, waiting };
 }
@@ -108,4 +108,14 @@ it('never forces another tab to reload and handles a worker change and fallback 
   await vi.advanceTimersByTimeAsync(5000);
   expect(g.save).toHaveBeenCalledTimes(1);
   expect(g.reload).toHaveBeenCalledTimes(1);
+});
+
+it('registers the worker (which fetches the whole game) only after the first place is shown', async () => {
+  let shown = (): void => {};
+  const g = game(true, new Promise<void>((done) => (shown = done)));
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(g.sw.register).not.toHaveBeenCalled();
+  shown();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(g.sw.register).toHaveBeenCalledTimes(1);
 });

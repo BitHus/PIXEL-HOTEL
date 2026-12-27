@@ -21,7 +21,5 @@ export const THUMB_NUDGE_WINDOW_MS = 10_000;
 export const STICK_HINT_DONE_MS = 2000;
 /** ...or after it showed on this many run entries. */
 export const STICK_HINT_MAX_RUNS = 3;
-/** The hint line ("Left thumb: move. Right thumb: tap or hold.") stays this long (ms). */
-export const STICK_HINT_LINE_MS = 4000;
 /** The chevron glyph's centre lies this many CSS px in from the left edge (mirrored for the left hand). */
 export const STICK_HINT_X = 76;

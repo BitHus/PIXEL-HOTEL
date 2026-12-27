@@ -7,7 +7,7 @@
 // (fightButtons3d.ts): the Attack button / F hits the nearest enemy in reach and HOLDING repeats at the weapon pace; Dodge / Space
 // rolls (toward the steering finger, else the rule's choice) with a squash; 'dodged!' floats when the roll's safe window saved you. The exit choice, Resume and the result (death) use the 2D run screens. No rule here.
 import * as THREE from 'three';
-import { worldCovered } from '../drawn/cover.ts';
+import { worldCovered, worldResting } from '../drawn/cover.ts';
 import type { RunArrive } from '../core/unseenSwap3d.ts';
 import {
   ATTACK_AUTO_REACH, CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, RUN_BAG_SLOTS, FINISHER_REACH, PLAYER_ATTACK_REACH, SWEEP_REACH_PX, steerCellChange,
@@ -1435,7 +1435,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       }
       h.popups.update(rig.toScreen(new THREE.Vector3(ax, floatAbove(me.c.headTopY()), az))); // DOLL HEIGHTS
       hud.update(dt);
-      if (!worldCovered()) h.stage.renderer.render(scene, rig.camera);
+      if (!worldCovered() && !worldResting()) h.stage.renderer.render(scene, rig.camera);
     },
     calls: () => h.stage.renderer.info.render.calls,
     get run(): DungeonRun | null {

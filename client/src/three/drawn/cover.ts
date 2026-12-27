@@ -5,3 +5,7 @@ export function setWorldCovered(by: string, on: boolean): void {
   else over.delete(by);
 }
 export const worldCovered = (): boolean => over.size > 0;
+// A side panel fills the screen (core/framePace.ts panelRest, asked by the frame loop): this frame the world behind it is not drawn.
+let resting = false;
+export const setWorldResting = (on: boolean): void => void (resting = on);
+export const worldResting = (): boolean => resting;
