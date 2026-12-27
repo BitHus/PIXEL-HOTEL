@@ -72,7 +72,11 @@ export function leapRadiusPx(e: Pick<Enemy, 'kind'> & Partial<Pick<Enemy, 'mimic
 export function foeMoveReaches(e: Pick<Enemy, 'kind' | 'x' | 'y'> & Partial<Pick<Enemy, 'mimic'>>, m: FoeMove, p: Point): boolean {
   if (m.kind === 'leap') return dist(m, p) <= leapRadiusPx(e);
   if (m.kind === 'dive') return distToSegment(p, e.x, e.y, m.x, m.y) <= DIVE_HIT_PX;
-  if (m.kind === 'quake') return distToSegment(p, e.x, e.y, m.x, m.y) <= QUAKE_HIT_PX;
+  if (m.kind === 'quake') {
+    // Square ends, exactly the lane foeTells3d.ts draws: nothing past its end or behind the warden.
+    const ahead = (p.x - e.x) * m.dx + (p.y - e.y) * m.dy;
+    return ahead >= 0 && ahead <= dist(e, m) && Math.abs((p.x - e.x) * m.dy - (p.y - e.y) * m.dx) <= QUAKE_HIT_PX;
+  }
   const d = dist(e, p);
   if (m.kind === 'toll') return d <= TOLL_RADIUS_PX;
   if (m.kind === 'ring') return d > TOLL_RADIUS_PX && d <= TOLL_RING_PX;
@@ -186,7 +190,9 @@ export function foeMoveTick(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng, h:
     return done(e);
   }
 
-  if (m) delete e.move; // broken off (a finisher, a lost head)
+  // Broken off (a finisher, a lost head), or a wind-up without a blow from a run an older build saved: nothing counts that one down.
+  delete e.move;
+  e.windupMs = 0;
   e.cooldownMs = Math.max(0, e.cooldownMs - TICK);
   if (e.hops && e.cooldownMs > 0) return; // between two blows of a row it stands still
   const next = e.hops && kind === 'toll' ? 'ring' : kind;

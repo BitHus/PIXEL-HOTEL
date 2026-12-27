@@ -31,6 +31,9 @@ describe('foeTell: the shape on the floor is where the rule hits', () => {
     const crack = foeTell(foe('lid_warden'), move('quake'), foe('lid_warden'), 1)!;
     expect(crack).toMatchObject({ shape: 2, fixed: false });
     expect(foeTell(foe('lid_warden'), move('quake', { locked: true }), foe('lid_warden'), 1)!.fixed).toBe(true);
+    // Its ends too: no damage past the drawn end, none behind the warden.
+    const end = 100 + crack.len * U;
+    for (const [x, inside] of [[end - 1, true], [end + 1, false], [101, true], [99, false]] as const) expect(foeMoveReaches(foe('lid_warden'), move('quake'), { x, y: 100 })).toBe(inside);
     const toll = foeTell(foe('bell_keeper'), move('toll'), foe('bell_keeper'), 1)!;
     const ring = foeTell(foe('bell_keeper'), move('ring'), foe('bell_keeper'), 1)!;
     expect([toll.shape, ring.shape]).toEqual([0, 3]);

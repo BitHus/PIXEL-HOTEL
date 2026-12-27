@@ -227,6 +227,13 @@ describe('the Lid Warden cracks the floor', () => {
 
 describe('the Bell Keeper tolls in two beats', () => {
   const foe = (): Enemy[] => [{ ...enemyAt(1, at.x + 34, at.y, 'bell_keeper', 500), rang: true }];
+
+  it('a wind-up without a blow (a run saved by an older build) does not hang: it walks on and tolls', () => {
+    const old = c6([{ ...enemyAt(1, at.x + 120, at.y, 'bell_keeper', 500), rang: true, windupMs: 500 }]);
+    expect(step(old, [], 100, seededRng(1)).enemies[0]!.windupMs).toBe(0);
+    expect(play(old, landed).ev.some((e) => e.t === 'foe_land' && e.move === 'toll')).toBe(true);
+  });
+
   /** Where you stand during the first and the second beat (px left of it). */
   const beats = (one: number, two: number) => play(c6(foe()), (e) => e.t === 'opened' || e.t === 'enemy_hit' || e.t === 'enemy_miss', (x) => {
     const e = x.enemies[0]!;
