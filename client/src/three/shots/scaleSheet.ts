@@ -49,12 +49,13 @@ async function entries(): Promise<Entry[]> {
 function boxOf(o: THREE.Object3D): THREE.Box3 {
   const box = new THREE.Box3();
   o.updateMatrixWorld(true);
-  const visit = (n: THREE.Object3D): void => {
-    if (!n.visible) return;
-    if (n instanceof THREE.Mesh) box.union(new THREE.Box3().setFromBufferAttribute(n.geometry.getAttribute('position') as THREE.BufferAttribute).applyMatrix4(n.matrixWorld));
-    n.children.forEach(visit);
-  };
-  visit(o);
+  const v = new THREE.Vector3();
+  // Corner by corner: the box of a turned round lid would come out too wide.
+  o.traverseVisible((n) => {
+    if (!(n instanceof THREE.Mesh)) return;
+    const p = n.geometry.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) box.expandByPoint(v.fromBufferAttribute(p, i).applyMatrix4(n.matrixWorld));
+  });
   return box;
 }
 
