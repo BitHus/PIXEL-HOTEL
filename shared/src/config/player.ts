@@ -48,7 +48,7 @@ export const CELLAR_RACK_MAX_BY_LEVEL: readonly [number, number, number] = [2, 3
  * SKILL_BOOK_MAX), plus one per SKILL_ACHIEVE_PER_POINT achievements claimed (at most SKILL_ACHIEVE_MAX). Earned by playing only, never bought; unspent points are derived
  * (earned minus spent), never stored. A node on ring r needs SKILL_RING_GATE[r - 1] points spent on the LOWER rings of its branch (bridges and the hub have no gate).
  * Respec: undo of a rank bought since the panel opened is free; unlearning a leaf costs SKILL_UNLEARN_GOLD_PER_RING x its ring; a full respec: the first SKILL_RESPEC_FREE
- * are free (and the one free reset of the SAVE 43 migration), then SKILL_RESPEC_GOLD_PER_LEVEL x the player level. All gold through the ledger ('respec').
+ * are free (and the one free reset of the SAVE 43 migration), then the milestone ones (levels 20, 40 ...), then SKILL_RESPEC_GOLD_PER_LEVEL x the player level, at most SKILL_RESPEC_MAX. All gold through the ledger ('respec').
  */
 export const SKILL_FIRST_LEVEL = 2;
 export const SKILL_BOOK_MAX = 4;
@@ -57,6 +57,9 @@ export const SKILL_ACHIEVE_MAX = 5;
 export const SKILL_RING_GATE: readonly number[] = [0, 3, 7, 10, 14];
 export const SKILL_RESPEC_FREE = 3;
 export const SKILL_RESPEC_GOLD_PER_LEVEL = 25;
+/** LEVEL GIFTS (27 Dec): a full respec never costs more than this (reached at level 20), and every SKILL_RESPEC_BONUS_EVERY levels give one more free one. */
+export const SKILL_RESPEC_MAX = 500;
+export const SKILL_RESPEC_BONUS_EVERY = 20;
 export const SKILL_UNLEARN_GOLD_PER_RING = 10;
 /** The ledger is folded into per-reason counters (GameState.quests.folded) when it passes LEDGER_TRIM_AT entries: the newest LEDGER_KEEP stay. */
 export const LEDGER_KEEP = 2000;

@@ -536,6 +536,8 @@ export type LedgerReason =
   | 'carnival'
   // TP1 TROPHIES (trophies.ts claimTrophy): a full set's trophy piece taken in the Book (one furniture item, no gems or gold, no xp).
   | 'trophy'
+  // LEVEL GIFTS (levelGifts.ts): the gift of one level (things only, never gems or gold), note 'level:<n>'.
+  | 'level_gift'
   // RG2 REGULARS (regularsStory.ts): a regular's keepsake at the end of their story (one bound furniture piece, no gems or gold, no xp).
   | 'keepsake'
   // C5 SHOWCASE (showcase.ts): one thing moved from the bag onto a curio shelf and back (nothing is found, lost or paid).

@@ -12,7 +12,9 @@ import {
   MINE_HINT,
   MINE_UNLOCK_LEVEL,
   claimBookReward,
+  claimLevelGifts,
   claimTrophy,
+  pickLevelGift,
   trophyList,
   type TrophyRow,
   claimQuest,
@@ -103,7 +105,7 @@ export const progressApi = {
   },
 
   skillsNow(h: LocalGameAPI): SkillsView {
-    return skillsView(h.state.player, { achieved: achievementsClaimed(h.state), undo: h.skillUndo });
+    return skillsView(h.state.player, { achieved: achievementsClaimed(h.state), claimed: h.state.quests.claimed, undo: h.skillUndo });
   },
 
   async buySkill(h: LocalGameAPI, id: string): Promise<SkillsView | null> {
@@ -132,6 +134,17 @@ export const progressApi = {
     h.commit(next);
     h.skillUndo = [];
     return progressApi.skillsNow(h);
+  },
+
+  // LEVEL GIFTS
+  async claimLevelGifts(h: LocalGameAPI): Promise<GainList | null> {
+    const next = claimLevelGifts(h.state, h.now());
+    return next && h.commitGains(next);
+  },
+
+  async pickLevelGift(h: LocalGameAPI, level: number, id: string): Promise<GainList | null> {
+    const next = pickLevelGift(h.state, level, id, h.now());
+    return next && h.commitGains(next);
   },
 
   async getQuestBoard(h: LocalGameAPI, tzOffsetMin: number): Promise<QuestBoard> {
