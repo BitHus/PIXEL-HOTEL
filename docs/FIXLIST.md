@@ -4,8 +4,15 @@ Open, het meest zichtbaar voor de speler:
 1. Midwinter: de grond rond de herberg is nog groen (ROADMAP EVENTS; niet in beeld nagekeken). Moet voor 5 januari live. FIXED 27 dec (claude/sneeuwdak-27dec: witte sneeuwgrond, wintertuin, heg; in beeld nagekeken op 360 x 780; nog niet live).
 2. Smidse van dichtbij en gereedschap in rust: tweede ronde net in de bundel (f5eb72c99, 941582b5d), niet live en nog niet goedgekeurd.
 3. Herladen in mijn of crypte laadt het plein onder de run (main.ts, squareFirst / runPlace; tak claude/runherlaad-27dec bestaat).
-4. Vuurtoren: op de rand van het bordes zakt de pop naar de grond en staat in de toren (SPEELTEST3-25dec 4; southBeach.ts sinds 24 dec niet veranderd). FIXED 27 dec (claude/klein2-27dec, beachHeight gaat per vak; test, niet gespeeld).
-5. Vijanden in de crypte vallen allemaal hetzelfde aan (ROADMAP R22-FIGHT-6).
+4. Vuurtoren: op de rand van het bordes zakt de pop naar de grond en staat in de toren (SPEELTEST3-25dec 4; southBeach.ts sinds 24 dec niet veranderd).
+5. OPGELOST op tak claude/vijanden-27dec (nog niet in een browser gezien): slijm, skelet en vleermuis hadden al een eigen aanval; de dubbele slijm, de kistmimiek, de schilddrager en de klokkenluider nu ook (R22-FIGHT-6).
+
+## TESTER RUN 27 DEC VIJANDEN (LOCAL production build of 45e0a1665, own preview; headless Chromium touch emulation 360x780, no real phone, not live; duels placed with the ?e2e state hook; shots pixel-hotel-team/speeltest-27dec-vijanden)
+- [x] S27v-1 (MEDIUM) Double slime and mimic: stopping after the first dodge = the next hop hits (one try each, both hit). Mimic bites 2 and 3: 500 ms, 30 px to walk at about 72 px/s = about 0.42 s. Never letting go of the stick works on open floor (one try each, all hops missed, just outside the circle); in a 3 x 3 spot the script ran into a wall and was hit (3 of 3 rows). 360-mimic-early.png, 360-mimic-turn.png, 360-twin_ooze-early.png. FIXED (config/foeMoves.ts): mimic bites 2 and 3 500 -> 700 ms, twin ooze first hop 900 -> 1000, second 700 -> 900.
+- [x] S27v-2 (MEDIUM, sound not heard, read from code) The keeper's call and both beats of its blow play the same cue (crypt3d.ts, fight('bell')), itself two strokes: beat one already sounds like ding-dong. The wind-up of the blow has no sound. 360-bell-call.png. FIXED (feelCues3d.ts 'toll' and 'ring'): one low strike, then a higher clang; the hand bell only calls. Recorded in the replay below.
+- [x] S27v-3 (SMALL) Lid Warden: no crack is seen, only a white lane for about 0.1 s and two or three grey puffs. 360-warden-after.png. FIXED (crypt/crackFx3d.ts): a split in the floor that fades in 1.1 s. Seen in the replay below.
+- TESTER RUN 27 Dec, replay of 8786e5935 (local production build, 360 x 780, phone emulation, foes set in place by script; e2e/tools/foes-27dec.mjs --wav --after): crack seen, tears open and fades in about 1.1 s. Bell recorded, not listened to: toll 193 Hz and ring 585 + 1418 Hz, each on its landing. In a 5 x 5 room every hop of twin ooze and mimic was walked out of. No page errors.
+- [ ] S27v-4 (SMALL) Twin ooze in a 3 x 3 spot: walking away 280 ms after the sign still got hit against the wall (41 px from the middle, circle 44 px), one try. The roll was not tried there.
 
 ## TESTER RUN 27 DEC C (LOCAL production build of 1ec9a6bcf, own preview; headless Chromium touch emulation 360x780; no real phone, not live; shots pixel-hotel-team/speeltest-27dec-c)
 - plainstart27: 13 of 13 passed (log plainstart.log in the shots folder).

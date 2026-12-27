@@ -1,3 +1,4 @@
+- 27 Dec (bundle, not live yet): four more crypt foes got a blow of their own: the double slime hops twice, the chest snaps after you three times, the shield bearer cracks the floor in a line, the bell keeper strikes in two beats (step out, then back in).
 - 27 Dec (bundle, not live yet): South Beach is rebuilt from the sheets (boathouse, smoke hut, cottage, stalls, boats, small things; first pass).
 - 27 Dec (bundle, not live yet): a new smith's hearth and anvil, the forge seen over your doll's shoulder (still being improved), tools carried arm down, and a tap on a tool in the bar always takes it or puts it away.
 - 27 Dec (bundle, not live yet): the doll stays inside the lighthouse rope, the pan view shows the stove you walked to, and a reload during a mine or crypt run no longer enters the square underneath.

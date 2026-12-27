@@ -25,7 +25,7 @@ function passes(e: Enemy): boolean {
 
 /** It keeps its place; the others go round it. */
 function stands(r: DungeonRun, e: Enemy): boolean {
-  if (e.windupMs > 0 || e.kind === 'bone_king' || e.kind === 'laser_sentinel' || e.head) return true;
+  if (e.windupMs > 0 || e.hops || e.kind === 'bone_king' || e.kind === 'laser_sentinel' || e.head) return true;
   if (r.life && e.kind === 'bat' && !e.awake) return true;
   return packAsleep(r, e);
 }

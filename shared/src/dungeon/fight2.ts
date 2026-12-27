@@ -103,6 +103,7 @@ export function stagger(r: Pick<DungeonRun, 'bossPhases'>, e: Enemy): void {
   e.staggerMs = e.kind === 'bone_king' ? Math.max(ms, e.staggerMs ?? 0) : ms; // a finisher never cuts the king's opening short
   e.path = [];
   delete e.move; // C6: out of the air, off its line
+  delete e.hops;
   if (e.kind !== 'bone_king') e.windupMs = 0;
 }
 

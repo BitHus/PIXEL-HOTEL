@@ -1,10 +1,10 @@
 // C6 EVERY KIND ITS OWN BLOW (23 Dec; the rule is shared foeMoves.ts): the danger drawn on the floor, exactly where the blow lands.
-// THREE SHAPES, never colour only: a leap = a CIRCLE on the landing spot, a sweep = a CONE in front of the skeleton, a dive = a LANE with
-// arrow heads running along it. In all three the red fills from the enemy's side outward and lands when it is full; the sweep's rim is
-// dashed while it still turns with you and closes when its way is fixed. The blow itself = one white blink (a leap also throws a ring).
+// FOUR SHAPES, never colour only: a leap = a CIRCLE on the landing spot, a sweep = a CONE in front of the skeleton, a dive = a LANE with
+// arrow heads running along it (a wider one = the warden's crack), the bell's second beat = a RING with a safe middle. In all of them the red fills from the enemy's side outward and lands when it is full; the rim of a sweep
+// or a crack is dashed while it still turns with you and closes when its way is fixed. The blow itself = one white blink (a leap also throws a ring).
 // Reduced motion: no running arrow heads, no ring. Perf: one quad and one draw call per blow (the rule allows two at once), pooled.
 import * as THREE from 'three';
-import { DIVE_HIT_PX, DUNGEON_BLOCK, leapRadiusPx, SWEEP_ARC_DEG, SWEEP_REACH_PX, windupProgressOf, type DungeonRun, type Enemy, type FoeMove } from '@pixel-hotel/shared';
+import { DIVE_HIT_PX, DUNGEON_BLOCK, leapRadiusPx, QUAKE_HIT_PX, SWEEP_ARC_DEG, SWEEP_REACH_PX, TOLL_RADIUS_PX, TOLL_RING_PX, windupProgressOf, type DungeonRun, type Enemy, type FoeMove } from '@pixel-hotel/shared';
 
 const U = DUNGEON_BLOCK;
 /** How long the landing blinks (s), and how long a leap's ring runs out (s). */
@@ -12,21 +12,21 @@ export const TELL_BLINK_S = 0.1;
 export const TELL_RING_S = 0.3;
 
 export interface FoeTell {
-  shape: 0 | 1 | 2;
+  shape: 0 | 1 | 2 | 3;
   /** Where the quad hangs (world units) and which way it looks (rad). */
   x: number;
   z: number;
   yaw: number;
-  /** Half width and length (units): circle and cone = the radius twice, lane = half its width and its length. */
+  /** Half width and length (units): circle, cone and ring = the radius twice, lane = half its width and its length. */
   w: number;
   len: number;
-  /** 0..1 filled; false = the sweep still turns. */
+  /** 0..1 filled; false = it still turns with you. */
   k: number;
   fixed: boolean;
 }
 
 /** Pure: the shape on the floor of an enemy's blow at its drawn place (px), or null (no blow of its own, or it is in its dive). */
-export function foeTell(e: Pick<Enemy, 'kind' | 'windupMs' | 'hp'>, m: FoeMove | undefined, at: { x: number; y: number }, k: number): FoeTell | null {
+export function foeTell(e: Pick<Enemy, 'kind' | 'windupMs' | 'hp'> & Partial<Pick<Enemy, 'mimic'>>, m: FoeMove | undefined, at: { x: number; y: number }, k: number): FoeTell | null {
   if (!m || e.hp <= 0 || (e.windupMs <= 0 && m.leftPx === undefined)) return null;
   const yaw = Math.atan2(m.dx, m.dy);
   if (m.kind === 'leap') {
@@ -34,7 +34,12 @@ export function foeTell(e: Pick<Enemy, 'kind' | 'windupMs' | 'hp'>, m: FoeMove |
     return { shape: 0, x: m.x / U, z: m.y / U, yaw, w: r, len: r, k, fixed: true };
   }
   if (m.kind === 'sweep') return { shape: 1, x: at.x / U, z: at.y / U, yaw, w: SWEEP_REACH_PX / U, len: SWEEP_REACH_PX / U, k, fixed: m.locked === true };
-  return { shape: 2, x: at.x / U, z: at.y / U, yaw, w: DIVE_HIT_PX / U, len: Math.hypot(m.x - at.x, m.y - at.y) / U, k: m.leftPx === undefined ? k : 1, fixed: true };
+  if (m.kind === 'toll' || m.kind === 'ring') {
+    const r = (m.kind === 'toll' ? TOLL_RADIUS_PX : TOLL_RING_PX) / U;
+    return { shape: m.kind === 'toll' ? 0 : 3, x: at.x / U, z: at.y / U, yaw, w: r, len: r, k, fixed: true };
+  }
+  const crack = m.kind === 'quake';
+  return { shape: 2, x: at.x / U, z: at.y / U, yaw, w: (crack ? QUAKE_HIT_PX : DIVE_HIT_PX) / U, len: Math.hypot(m.x - at.x, m.y - at.y) / U, k: m.leftPx === undefined ? k : 1, fixed: !crack || m.locked === true };
 }
 
 const VERT = 'varying vec2 vP; void main() { vP = position.xz; vec4 c = modelViewMatrix * vec4(position, 1.0); c.z += 0.55; gl_Position = projectionMatrix * c; }';
@@ -59,10 +64,18 @@ void main() {
     if (uFixed < 0.5) rim *= step(0.5, fract((a / half1 + r) * 5.0));
     fill = 1.0 - step(uK, r);
     mark = (1.0 - smoothstep(0.02, 0.05, abs(r - uK * 0.95))) * 0.5;
+  } else if (uShape > 2.5) {
+    float hole = ${(TOLL_RADIUS_PX / TOLL_RING_PX).toFixed(4)};
+    in1 = (1.0 - smoothstep(0.98, 1.0, r)) * smoothstep(hole - 0.01, hole + 0.01, r);
+    rim = max(smoothstep(0.93, 0.95, r), 1.0 - smoothstep(hole + 0.04, hole + 0.06, r));
+    float edge = mix(hole, 1.0, uK);
+    fill = 1.0 - step(edge, r);
+    mark = (1.0 - smoothstep(0.01, 0.03, abs(r - edge))) * 0.5;
   } else {
     float ax = abs(vP.x);
     in1 = 1.0;
     rim = max(smoothstep(0.78, 0.86, ax), step(1.0 - 0.06 / uLen, vP.y));
+    if (uFixed < 0.5) rim *= step(0.5, fract(vP.y * uLen * 2.0));
     fill = 1.0 - step(uK, vP.y);
     float s = fract(vP.y * uLen * 1.6 + ax * 0.45 - uT);
     mark = step(0.72, s) * step(ax, 0.62) * 0.55;
@@ -113,10 +126,11 @@ export class FoeTells3d {
     return s;
   }
 
-  /** The blow of enemy `id` came down (its shape blinks white once). */
-  land(id: number, t: number): void {
+  /** The blow of enemy `id` came down (its shape blinks white once). Hands back that shape. */
+  land(id: number, t: number): FoeTell | null {
     const s = this.slots.find((x) => x.id === id);
     if (s?.last) s.landAt = t;
+    return s?.last ?? null;
   }
 
   update(dtS: number, t: number, run: DungeonRun, shown: (id: number) => boolean, pos: (id: number) => { x: number; y: number } | null, reduced: boolean): void {

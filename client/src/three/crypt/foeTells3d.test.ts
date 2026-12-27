@@ -6,7 +6,7 @@ import { WardFx3d } from './wardFx3d.ts';
 
 const U = DUNGEON_BLOCK;
 const move = (kind: FoeMove['kind'], more: Partial<FoeMove> = {}): FoeMove => ({ kind, dx: 1, dy: 0, x: 200, y: 100, ...more });
-const foe = (kind: 'slime' | 'skeleton' | 'bat') => ({ kind, windupMs: 300, hp: 5, x: 100, y: 100 });
+const foe = (kind: 'slime' | 'skeleton' | 'bat' | 'lid_warden' | 'bell_keeper') => ({ kind, windupMs: 300, hp: 5, x: 100, y: 100 });
 
 describe('foeTell: the shape on the floor is where the rule hits', () => {
   it('a circle on the landing spot, a cone at the enemy, a lane from it to its end', () => {
@@ -24,6 +24,24 @@ describe('foeTell: the shape on the floor is where the rule hits', () => {
       expect(foeMoveReaches(foe('slime'), move('leap'), { x: 200 + slime.w * U + d, y: 100 })).toBe(inside);
       expect(foeMoveReaches(foe('bat'), move('dive'), { x: 150, y: 100 + bat.w * U + d })).toBe(inside);
       expect(foeMoveReaches(foe('skeleton'), move('sweep'), { x: 100 + bone.len * U + d, y: 100 })).toBe(inside);
+    }
+  });
+
+  it('the crack, the toll and its ring too; the ring has a safe middle', () => {
+    const crack = foeTell(foe('lid_warden'), move('quake'), foe('lid_warden'), 1)!;
+    expect(crack).toMatchObject({ shape: 2, fixed: false });
+    expect(foeTell(foe('lid_warden'), move('quake', { locked: true }), foe('lid_warden'), 1)!.fixed).toBe(true);
+    // Its ends too: no damage past the drawn end, none behind the warden.
+    const end = 100 + crack.len * U;
+    for (const [x, inside] of [[end - 1, true], [end + 1, false], [101, true], [99, false]] as const) expect(foeMoveReaches(foe('lid_warden'), move('quake'), { x, y: 100 })).toBe(inside);
+    const toll = foeTell(foe('bell_keeper'), move('toll'), foe('bell_keeper'), 1)!;
+    const ring = foeTell(foe('bell_keeper'), move('ring'), foe('bell_keeper'), 1)!;
+    expect([toll.shape, ring.shape]).toEqual([0, 3]);
+    for (const [d, inside] of [[-1, true], [1, false]] as const) {
+      expect(foeMoveReaches(foe('lid_warden'), move('quake'), { x: 150, y: 100 + crack.w * U + d })).toBe(inside);
+      expect(foeMoveReaches(foe('bell_keeper'), move('toll'), { x: 100 + toll.w * U + d, y: 100 })).toBe(inside);
+      expect(foeMoveReaches(foe('bell_keeper'), move('ring'), { x: 100 + ring.w * U + d, y: 100 })).toBe(inside);
+      expect(foeMoveReaches(foe('bell_keeper'), move('ring'), { x: 100 + toll.w * U + d, y: 100 })).toBe(!inside);
     }
   });
 
