@@ -32,6 +32,10 @@ export const LIVE_PING_MS = 25_000;
 export const LIVE_SILENCE_MS = 60_000;
 /** The first message must be `auth` within this time. */
 export const LIVE_AUTH_MS = 5_000;
+/** Close codes (4000+ = ours); an `error` message with the reason goes first. `silent` with 'unauthorized' = no sign in within LIVE_AUTH_MS (a slow phone), not a bad session. */
+export const LIVE_CLOSE = { policy: 4001, breach: 4002, silent: 4003, replaced: 4004, off: 4005, idle: 4006 } as const;
+/** Other clothes while in a space: at most one 'look' message per this long (ms); a faster one is dropped. */
+export const LIVE_LOOK_GAP_MS = 500;
 /** Reconnect waits (ms), the last one repeats. */
 export const LIVE_BACKOFF_MS: readonly number[] = [1_000, 2_000, 5_000, 10_000, 30_000];
 /** Walking speed in a shared space (px per second), the same as in every room (CLAUDE.md 6). */
@@ -144,6 +148,8 @@ export type LiveClientMessage =
   /** WATCH (PB_WATCH): instead of auth as the FIRST message (no token), or later to change the watched space. Read-only. */
   | { t: 'watch'; space: LiveWatchSpace; v: number; look?: AvatarLook }
   | { t: 'join'; space: LiveSpaceId; look: AvatarLook }
+  /** 27 Dec: other clothes, without leaving the space. Only to a server whose hello says look: true. */
+  | { t: 'look'; look: AvatarLook }
   | { t: 'leave' }
   | { t: 'walk'; x: number; y: number }
   | { t: 'sit'; uid: number; index: number }
@@ -176,7 +182,7 @@ export type LiveErrorCode =
 
 export type LiveServerMessage =
   /** watch: true = a read-only watch socket (no member, no requests but watch / leave / ping). */
-  | { t: 'hello'; you: number; v: number; watch?: true; newcomer?: true }
+  | { t: 'hello'; you: number; v: number; watch?: true; newcomer?: true; look?: true }
   | { t: 'space_state'; space: LiveSpaceId; members: LiveMember[]; at: number }
   | { t: 'joined'; member: LiveMember }
   | { t: 'left'; sid: number }
@@ -252,6 +258,10 @@ export function parseClientMessage(text: string): LiveClientMessage | null {
       const space = parseSpaceId(v.space);
       const look = parseLook(v.look);
       return space && look ? { t: 'join', space, look } : null;
+    }
+    case 'look': {
+      const look = parseLook(v.look);
+      return look ? { t: 'look', look } : null;
     }
     case 'leave':
       return { t: 'leave' };

@@ -1,0 +1,300 @@
+// BUG HUNT ONLINE 27 DEC (audit points 2, 3, 7, 8, 12, 13, 19, 20, 24): the ways one save could be written over another one without a
+// question. Real CloudSave / CloudApi / autosync on memory storage against a small server that knows accounts (no network).
+import { SAVE_VERSION } from '@pixel-hotel/shared';
+import { describe, expect, it } from 'vitest';
+import { createCloudApi } from './cloudApi.ts';
+import { createCloudAutoSync, CLOUD_AUTOSYNC_MS, CLOUD_AUTOSYNC_RETRY_MS } from './cloudAutoSync.ts';
+import { CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_OWNER_KEY, CLOUD_SESSION_KEY, createCloudSave } from './cloudSave.ts';
+import { memoryStorage } from './saveStorage.ts';
+
+const cfg = { baseUrl: 'https://server.test' };
+const save = (savedAt: number, tag: string, version = SAVE_VERSION) => JSON.stringify({ version, savedAt, state: { tag } });
+const tagOf = (text: string | undefined) => (text === undefined ? null : (JSON.parse(text) as { state: { tag: string } }).state.tag);
+
+/** `base: true` = a server of 27 Dec or later (compares ?base=); false = the live server before it. */
+function world(o: { base?: boolean } = {}) {
+  const saves: Record<string, string> = {};
+  const calls: { method: string; path: string; who: string | null; signal: boolean }[] = [];
+  const w = {
+    saves,
+    calls,
+    /** Runs before an answer is made (a login or another device in between). */
+    before: null as ((path: string, method: string) => void | Promise<void>) | null,
+    /** The server did the work but its answer is lost. */
+    loseAnswer: null as ((path: string, method: string) => boolean) | null,
+    raw: null as ((path: string, method: string) => Response | null) | null,
+    dead: new Set<string>(),
+    fetch: (async (url: string, init?: RequestInit) => {
+      const u = new URL(url);
+      const method = init?.method ?? 'GET';
+      const path = u.pathname;
+      const token = ((init?.headers ?? {}) as Record<string, string>).authorization?.slice(7) ?? null;
+      calls.push({ method, path, who: token, signal: init?.signal instanceof AbortSignal });
+      await w.before?.(path, method);
+      const forced = w.raw?.(path, method);
+      if (forced) return forced;
+      const json = (status: number, body: unknown) => {
+        if (w.loseAnswer?.(path, method)) throw new TypeError('lost');
+        return new Response(JSON.stringify(body), { status });
+      };
+      if (path === '/api/login') return json(200, { token: (JSON.parse(String(init?.body)) as { username: string }).username, username: (JSON.parse(String(init?.body)) as { username: string }).username });
+      if (path === '/api/logout') return json(200, { ok: true });
+      if (token === null || w.dead.has(token)) return json(401, { error: 'unauthorized' });
+      const mine = saves[token];
+      const at = mine === undefined ? null : (JSON.parse(mine) as { savedAt: number }).savedAt;
+      const version = mine === undefined ? null : (JSON.parse(mine) as { version: number }).version;
+      if (path === '/api/save/meta') return at === null ? json(404, { error: 'no_save' }) : json(200, { revision: 1, savedAt: at, version, ...(o.base ? { base: true } : {}) });
+      if (path === '/api/save' && method === 'GET') return at === null ? json(404, { error: 'no_save' }) : json(200, { savedAt: at, save: JSON.parse(mine!) });
+      if (path === '/api/save' && method === 'PUT') {
+        const text = String(init?.body);
+        const f = JSON.parse(text) as { savedAt: number; version: number };
+        const base = u.searchParams.get('base');
+        if (o.base && base !== null && Number(base) !== (at ?? 0)) return json(409, { error: 'newer_on_server' });
+        if (at !== null && (at > f.savedAt || version! > f.version)) return json(409, { error: 'newer_on_server' });
+        saves[token] = text;
+        return json(200, { savedAt: f.savedAt });
+      }
+      return json(404, { error: 'not_found' });
+    }) as unknown as typeof fetch,
+  };
+  return w;
+}
+const session = (name: string, last: number | null = null) => ({
+  [CLOUD_SESSION_KEY]: JSON.stringify({ token: name, username: name }),
+  ...(last === null ? {} : { [CLOUD_LASTSYNC_KEY]: String(last), [CLOUD_LASTSYNC_USER_KEY]: name.toLowerCase() }),
+});
+
+describe('2: a cloud save counts as synced only when it is really loaded', () => {
+  it('a download or a chosen cloud save that never loads: the next automatic save sends nothing over it', async () => {
+    for (const how of ['sync', 'resolve'] as const) {
+      const w = world();
+      w.saves.Ann = save(200, 'phone');
+      const c = createCloudSave(cfg, memoryStorage(session('Ann', 100)), w.fetch);
+      const r = how === 'sync' ? await c.syncNow(save(100, 'old')) : await c.resolve('cloud', save(100, 'old'), 300);
+      expect(r).toMatchObject({ ok: true, action: 'download' });
+      // The import failed (storage full): the old game plays on and saves itself.
+      expect(await c.pushIfAhead(save(300, 'old'))).toEqual({ ok: true, action: 'behind' });
+      expect(tagOf(w.saves.Ann)).toBe('phone');
+    }
+  });
+  it('loaded for real = synced, and playing on uploads again', async () => {
+    const w = world();
+    w.saves.Ann = save(200, 'phone');
+    const c = createCloudSave(cfg, memoryStorage(session('Ann', 100)), w.fetch);
+    await c.syncNow(save(100, 'old'));
+    c.markLoaded(w.saves.Ann);
+    expect(c.lastSyncedAt()).toBe(200);
+    expect(await c.pushIfAhead(save(300, 'phone'))).toEqual({ ok: true, action: 'uploaded' });
+  });
+  it('a cloud save of a newer version is told as such, everywhere the player can end up', async () => {
+    const w = world();
+    w.saves.Ann = save(200, 'new', SAVE_VERSION + 1);
+    const c = createCloudSave(cfg, memoryStorage(session('Ann', 100)), w.fetch);
+    const no = { ok: false, error: 'cloud_too_new' };
+    expect(await c.syncNow(save(300, 'old'))).toEqual(no);
+    expect(await c.checkCloud(100)).toEqual(no);
+    expect(await c.resolve('local', save(300, 'old'), 400)).toEqual(no);
+    expect(await c.pushIfAhead(save(300, 'old'))).toEqual({ ok: true, action: 'behind' });
+    expect(tagOf(w.saves.Ann)).toBe('new');
+  });
+});
+
+describe('2b: an answer that is not one never reads as "no cloud save"', () => {
+  it('a wifi login page (200, no save time) or a bare 404 of a proxy uploads nothing', async () => {
+    for (const status of [200, 404]) {
+      const w = world();
+      w.saves.Ann = save(200, 'phone');
+      w.raw = (path) => (path === '/api/save/meta' ? new Response('<html>', { status }) : null);
+      const c = createCloudSave(cfg, memoryStorage(session('Ann', 100)), w.fetch);
+      expect((await c.pushIfAhead(save(300, 'old'))).ok).toBe(false);
+      expect((await c.syncNow(save(300, 'old'))).ok).toBe(false);
+      expect((await c.checkCloud(100)).ok).toBe(false);
+      expect((await c.resolve('local', save(300, 'old'), 400)).ok).toBe(false);
+      expect(tagOf(w.saves.Ann)).toBe('phone');
+    }
+  });
+});
+
+describe('3: another account on the device', () => {
+  const afterLogout = async (w: ReturnType<typeof world>) => {
+    const storage = memoryStorage(session('Ann', 100));
+    const c = createCloudSave(cfg, storage, w.fetch);
+    await c.logout();
+    await c.login('Bob', 'pw');
+    return c;
+  };
+  it('says whose game it is, and asks also when the new account has no cloud save yet', async () => {
+    const w = world();
+    const c = await afterLogout(w);
+    expect(await c.syncNow(save(150, 'ann'))).toEqual({ ok: true, action: 'conflict', localAt: 150, remoteAt: null, owner: 'ann' });
+    expect(await c.checkCloud(150)).toEqual({ ok: true, action: 'conflict', remoteAt: null, owner: 'ann' });
+    expect(await c.pushIfAhead(save(160, 'ann'))).toEqual({ ok: true, action: 'behind' });
+    expect(w.saves).toEqual({});
+    // The yes: from then on it is Bob's game.
+    expect(await c.resolve('local', save(160, 'ann'), 170)).toMatchObject({ ok: true, action: 'kept' });
+    expect(c.otherOwner()).toBeNull();
+    expect(await c.pushIfAhead(save(400, 'bob'))).toEqual({ ok: true, action: 'uploaded' });
+  });
+  it('the same person signing in again, a first account, and a deleted account ask nothing extra', async () => {
+    const w = world();
+    const c = createCloudSave(cfg, memoryStorage(session('Ann', 100)), w.fetch);
+    await c.logout();
+    await c.login('Ann', 'pw');
+    expect(c.otherOwner()).toBeNull();
+    const fresh = createCloudSave(cfg, memoryStorage(), w.fetch);
+    await fresh.login('Bob', 'pw');
+    expect(await fresh.syncNow(save(10, 'bob'))).toEqual({ ok: true, action: 'uploaded' });
+  });
+  it('a device from before this change still knows its last owner', async () => {
+    const w = world();
+    const storage = memoryStorage(session('Ann', 100));
+    const c = createCloudSave(cfg, storage, w.fetch);
+    await c.login('Bob', 'pw'); // no log out first
+    expect(storage.get(CLOUD_OWNER_KEY)).toBe('ann');
+    expect(c.otherOwner()).toBe('ann');
+  });
+});
+
+describe('8: a tab that played on in the background is not "another device"', () => {
+  it('the cloud holding what THIS device sent last is nothing to ask', async () => {
+    const w = world();
+    const c = createCloudSave(cfg, memoryStorage(session('Ann', 100)), w.fetch);
+    await c.pushIfAhead(save(200, 'ann'));
+    expect(await c.checkCloud(100)).toMatchObject({ ok: true, action: 'none' }); // 100 = the save time when the tab was hidden
+  });
+});
+
+describe('12 and 13: slow, lost and closing uploads', () => {
+  it('every request has a time limit', async () => {
+    const w = world();
+    const storage = memoryStorage(session('Ann', 100));
+    const c = createCloudSave(cfg, storage, w.fetch);
+    await c.syncNow(save(200, 'a'));
+    await createCloudApi(cfg, storage, w.fetch).publicName();
+    expect(w.calls.length).toBeGreaterThan(2);
+    expect(w.calls.every((x) => x.signal)).toBe(true);
+  });
+  it('an upload whose answer got lost is recognised later: no false "two saves"', async () => {
+    for (const base of [false, true]) {
+      const w = world({ base });
+      const storage = memoryStorage(session('Ann', 100));
+      const c = createCloudSave(cfg, storage, w.fetch);
+      w.loseAnswer = (path, method) => path === '/api/save' && method === 'PUT';
+      expect(await c.pushIfAhead(save(200, 'ann'))).toEqual({ ok: false, error: 'network' });
+      expect(tagOf(w.saves.Ann)).toBe('ann');
+      w.loseAnswer = null;
+      const next = createCloudSave(cfg, storage, w.fetch); // the page was closed; the game opens again
+      expect(await next.pushIfAhead(save(300, 'later'))).toEqual({ ok: true, action: 'uploaded' });
+      expect(tagOf(w.saves.Ann)).toBe('later');
+    }
+  });
+  it('a server that compares gets ONE request per upload, and still never loses another device\'s save', async () => {
+    const w = world({ base: true });
+    w.saves.Ann = save(100, 'ann');
+    const c = createCloudSave(cfg, memoryStorage(session('Ann', 100)), w.fetch);
+    await c.pushIfAhead(save(200, 'ann'));
+    w.calls.length = 0;
+    expect(await c.pushIfAhead(save(300, 'ann'))).toEqual({ ok: true, action: 'uploaded' });
+    expect(w.calls.map((x) => `${x.method} ${x.path}`)).toEqual(['PUT /api/save']);
+    w.saves.Ann = save(350, 'phone');
+    expect(await c.pushIfAhead(save(400, 'ann'))).toEqual({ ok: true, action: 'behind' });
+    expect(tagOf(w.saves.Ann)).toBe('phone');
+  });
+  it('the live server of before: always the time check first', async () => {
+    const w = world();
+    w.saves.Ann = save(100, 'ann');
+    const c = createCloudSave(cfg, memoryStorage(session('Ann', 100)), w.fetch);
+    await c.pushIfAhead(save(200, 'ann'));
+    w.saves.Ann = save(350, 'phone');
+    expect(await c.pushIfAhead(save(400, 'ann'))).toEqual({ ok: true, action: 'behind' });
+    expect(tagOf(w.saves.Ann)).toBe('phone');
+  });
+});
+
+describe('19 and 20: an account switch while a request is under way', () => {
+  it('Ann\'s upload never lands in Bob\'s account and never marks Bob as synced', async () => {
+    for (const at of ['/api/save/meta', '/api/save']) {
+      const w = world();
+      w.saves.Bob = save(50, 'bob');
+      const storage = memoryStorage(session('Ann', 100));
+      const c = createCloudSave(cfg, storage, w.fetch);
+      w.before = async (path) => {
+        if (path !== at) return;
+        w.before = null;
+        await c.login('Bob', 'pw');
+      };
+      await c.pushIfAhead(save(200, 'ann'));
+      expect(tagOf(w.saves.Bob)).toBe('bob');
+      expect(c.username()).toBe('Bob');
+      expect(c.lastSyncedAt()).toBeNull();
+      expect(await c.pushIfAhead(save(210, 'ann'))).toEqual({ ok: true, action: 'behind' });
+    }
+  });
+  it('a 401 on the old session leaves the new one alone (save client and rooms client)', async () => {
+    for (const which of ['save', 'rooms'] as const) {
+      const w = world();
+      w.dead.add('Ann');
+      const storage = memoryStorage(session('Ann', 100));
+      const c = createCloudSave(cfg, storage, w.fetch);
+      w.before = async (path) => {
+        if (path === '/api/login') return;
+        w.before = null;
+        await c.login('Bob', 'pw');
+      };
+      if (which === 'save') await c.checkCloud(1);
+      else await createCloudApi(cfg, storage, w.fetch).publicName();
+      expect(c.username()).toBe('Bob');
+    }
+  });
+});
+
+describe('7, 23, 24: the player hears that nothing is saved online', () => {
+  const clock = () => {
+    const timers: { fn: () => void; ms: number }[] = [];
+    return { timers, setTimer: (fn: () => void, ms: number) => (timers.push({ fn, ms }), timers.at(-1)), clearTimer: (h: unknown) => void timers.splice(timers.indexOf(h as never), 1) };
+  };
+  it('a session that ended while the online part asked something: told once at the next save, also after a reload', async () => {
+    const w = world();
+    w.dead.add('Ann');
+    const storage = memoryStorage(session('Ann', 100));
+    await createCloudApi(cfg, storage, w.fetch).publicName();
+    for (let load = 0; load < 2; load++) {
+      const c = createCloudSave(cfg, storage, w.fetch);
+      const said: string[] = [];
+      const a = createCloudAutoSync({ cloud: c, localText: () => save(200, 'a'), ...clock(), onNotSaving: (e) => said.push(e), ended: () => c.sessionEnded() !== null });
+      a.changed();
+      a.changed();
+      expect(said).toEqual(['unauthorized']);
+      expect(a.trouble).toBe('unauthorized');
+    }
+    const c = createCloudSave(cfg, storage, w.fetch);
+    expect(c.sessionEnded()).toBe('Ann');
+    w.dead.clear();
+    await c.login('Ann', 'pw');
+    expect(c.sessionEnded()).toBeNull();
+    await c.logout();
+    expect(c.sessionEnded()).toBeNull(); // signed out by choice
+  });
+  it('a change during a failing upload keeps the longer wait', async () => {
+    const t = clock();
+    const a: ReturnType<typeof createCloudAutoSync> = createCloudAutoSync({
+      cloud: { username: () => 'Ann', pushIfAhead: async () => (a.changed(), { ok: false, error: 'network' }) },
+      localText: () => 'x',
+      ...t,
+    });
+    await a.flush();
+    expect(t.timers.map((x) => x.ms)).toEqual([CLOUD_AUTOSYNC_RETRY_MS]);
+    expect(CLOUD_AUTOSYNC_MS).toBeLessThan(CLOUD_AUTOSYNC_RETRY_MS);
+  });
+  it('"behind" stays marked until an upload works again', async () => {
+    let action: 'behind' | 'uploaded' = 'behind';
+    const seen: (string | null)[] = [];
+    const a = createCloudAutoSync({ cloud: { username: () => 'Ann', pushIfAhead: async () => ({ ok: true, action }) }, localText: () => 'x', ...clock(), onTrouble: (t) => seen.push(t) });
+    await a.flush();
+    await a.flush();
+    expect(a.trouble).toBe('behind');
+    action = 'uploaded';
+    await a.flush();
+    expect(seen).toEqual(['behind', null]);
+  });
+});

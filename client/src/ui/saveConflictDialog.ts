@@ -14,6 +14,8 @@ export interface ConflictDetails {
   local: SaveSummary | null;
   cloud: SaveSummary | null;
   now: number;
+  /** The game on this device belongs to this OTHER account (a shared phone or PC). */
+  owner?: string;
 }
 
 let open: ((c: ConflictChoice) => void) | null = null;
@@ -62,7 +64,52 @@ function sideCard(title: string, at: number, sum: SaveSummary | null, now: numbe
   return c;
 }
 
-export function askSaveConflict(parent: HTMLElement, localAt: number, remoteAt: number, details?: ConflictDetails): Promise<ConflictChoice> {
+/**
+ * ANOTHER ACCOUNT'S GAME is on this device: nobody 'changed both sides', so the words and the default differ. The account's own cloud save
+ * leads; putting this game over it asks once more. No cloud save yet (remoteAt null) = use this game for the new account, or not.
+ */
+async function askOtherOwner(parent: HTMLElement, localAt: number, remoteAt: number | null, details: ConflictDetails, owner: string): Promise<ConflictChoice> {
+  const card = (title: string, note: string, no: [string, ConflictChoice], others: [string, ConflictChoice][], sides: HTMLElement[]): Promise<ConflictChoice> =>
+    modal(parent, (box, finish) => {
+      const lead = textButton(no[0], () => finish(no[1]));
+      lead.classList.add('primary', 'confirm-yes');
+      const buttons = el('div', 'confirm-buttons conflict-buttons');
+      buttons.append(...others.map(([label, c]) => {
+        const b = textButton(label, () => finish(c));
+        b.classList.add('quiet');
+        return b;
+      }), lead);
+      box.append(el('h2', 'panel-title plate', title), el('p', 'panel-note', note), ...sides, buttons);
+      return lead;
+    });
+  const here = sideCard(`${owner}'s game (this device)`, localAt, details.local, details.now, null, false);
+  if (remoteAt === null) return card(`This is ${owner}'s game`, `The game on this device was played as ${owner}. Your account has no game online yet. Use this one for your account?`, ['Not now', null], [['Use this game', 'local']], [here]);
+  const c = await card(`This is ${owner}'s game`, `The game on this device was played as ${owner}. Your own game is in the cloud.`, ['Load my game', 'cloud'], [['Decide later', null], [`Use ${owner}'s game`, 'local']], [
+    sideCard('Your game (the cloud)', remoteAt, details.cloud, details.now, null, true),
+    here,
+  ]);
+  if (c !== 'local') return c;
+  return card('Replace your own game?', `Your game in the cloud is replaced by ${owner}'s game.`, ['Keep my game', null], [['Replace it', 'local']], [sideCard('Your game (the cloud)', remoteAt, details.cloud, details.now, 'Will be replaced', false)]);
+}
+
+/** The cloud save is from a newer version of the game: this page is an old one. True = reload now. */
+export async function askReload(parent: HTMLElement): Promise<boolean> {
+  const c = await modal(parent, (box, finish) => {
+    const yes = textButton('Reload', () => finish('cloud'));
+    yes.classList.add('primary', 'confirm-yes');
+    const no = textButton('Not now', () => finish(null));
+    no.classList.add('quiet');
+    const buttons = el('div', 'confirm-buttons conflict-buttons');
+    buttons.append(no, yes);
+    box.append(el('h2', 'panel-title plate', 'The game was updated'), el('p', 'panel-note', 'Your cloud save is from a newer version of the game. Reload to get that version. Until then this game is saved on this device only.'), buttons);
+    return yes;
+  });
+  return c === 'cloud';
+}
+
+export function askSaveConflict(parent: HTMLElement, localAt: number, remote: number | null, details?: ConflictDetails): Promise<ConflictChoice> {
+  if (details?.owner !== undefined) return askOtherOwner(parent, localAt, remote, details, details.owner);
+  const remoteAt = remote ?? 0;
   return modal(parent, (box, finish) => {
     const newest = newestSide(localAt, remoteAt);
     const now = details?.now ?? null;
@@ -86,7 +133,7 @@ export function askSaveConflict(parent: HTMLElement, localAt: number, remoteAt: 
 }
 
 /**
- * O1: only the cloud moved on (another device played). One card: Load (the game reloads with it; this device's save becomes the backup)
+ * O1: only the cloud moved on (another device played). One card: Load (the game reloads with it; this device's game is kept, api/beforeCloud.ts)
  * or Not now (nothing changes). True = load.
  */
 export async function askLoadCloud(parent: HTMLElement, localAt: number | null, remoteAt: number, details: ConflictDetails): Promise<boolean> {
@@ -99,7 +146,7 @@ export async function askLoadCloud(parent: HTMLElement, localAt: number | null, 
     buttons.append(notNow, load);
     box.append(el('h2', 'panel-title plate', 'Played on another device'), el('p', 'panel-note', 'You played on with this account somewhere else. Load that save here?'));
     box.append(sideCard('The cloud (newer)', remoteAt, details.cloud, details.now, null, true));
-    if (localAt !== null) box.append(sideCard('This device', localAt, details.local, details.now, 'Kept as the backup if you load', false));
+    if (localAt !== null) box.append(sideCard('This device', localAt, details.local, details.now, 'Kept: Settings, Account can bring it back', false));
     box.append(buttons);
     return load;
   });

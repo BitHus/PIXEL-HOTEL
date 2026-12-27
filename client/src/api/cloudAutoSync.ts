@@ -30,6 +30,10 @@ export interface AutoSyncDeps {
    * unauthorized ..., or the server unreachable for a while): say so once with the error code, until an upload works again.
    */
   onNotSaving?(error: string): void;
+  /** The server ended the session (not a log out): nothing is saved online any more, so it is told like any other stop. */
+  ended?(): boolean;
+  /** `trouble` changed (the mark on the Account tile). */
+  onTrouble?(trouble: string | null): void;
 }
 
 export interface CloudAutoSync {
@@ -37,6 +41,8 @@ export interface CloudAutoSync {
   changed(): void;
   /** Push now (tab hidden, page closing). */
   flush(): Promise<void>;
+  /** Why nothing is saved online now: 'behind' (the cloud has a save to choose), an error code, or null = fine. The toasts say it once; this stays. */
+  readonly trouble: string | null;
 }
 
 export function createCloudAutoSync(deps: AutoSyncDeps): CloudAutoSync {
@@ -47,7 +53,21 @@ export function createCloudAutoSync(deps: AutoSyncDeps): CloudAutoSync {
   let warnedTooNew = false;
   let warnedStopped = false;
   let fails = 0;
+  let trouble: string | null = null;
+  const mark = (t: string | null): void => {
+    if (t === trouble) return;
+    trouble = t;
+    deps.onTrouble?.(t);
+  };
+  /** Signed out: nothing to push; an ended session is told. */
+  const signedOut = (): boolean => {
+    if (deps.cloud.username() !== null) return false;
+    if (deps.ended?.()) stopped('unauthorized');
+    else mark(null);
+    return true;
+  };
   const stopped = (error: string): void => {
+    mark(error);
     if (!warnedStopped) deps.onNotSaving?.(error);
     warnedStopped = true;
   };
@@ -61,7 +81,7 @@ export function createCloudAutoSync(deps: AutoSyncDeps): CloudAutoSync {
   };
 
   async function flush(): Promise<void> {
-    if (deps.cloud.username() === null) return;
+    if (signedOut()) return;
     if (busy) {
       again = true;
       return;
@@ -96,7 +116,11 @@ export function createCloudAutoSync(deps: AutoSyncDeps): CloudAutoSync {
       if (r.action === 'behind') {
         if (!warned) deps.onBehind?.();
         warned = true;
-      } else if (r.action === 'uploaded') {
+        mark('behind');
+        return;
+      }
+      mark(null);
+      if (r.action === 'uploaded') {
         warned = false;
         warnedTooNew = false;
         warnedStopped = false;
@@ -105,7 +129,7 @@ export function createCloudAutoSync(deps: AutoSyncDeps): CloudAutoSync {
       busy = false;
       if (again) {
         again = false;
-        schedule(CLOUD_AUTOSYNC_MS);
+        if (timer === null) schedule(CLOUD_AUTOSYNC_MS); // a longer wait after a failure stays
       }
     }
   }
@@ -113,7 +137,7 @@ export function createCloudAutoSync(deps: AutoSyncDeps): CloudAutoSync {
   return {
     changed() {
       // A pending push is kept (not pushed back): the game saves often while playing, so a plain debounce would never fire.
-      if (deps.cloud.username() === null || timer !== null) return;
+      if (signedOut() || timer !== null) return;
       if (busy) {
         again = true;
         return;
@@ -121,5 +145,8 @@ export function createCloudAutoSync(deps: AutoSyncDeps): CloudAutoSync {
       schedule(CLOUD_AUTOSYNC_MS);
     },
     flush,
+    get trouble() {
+      return trouble;
+    },
   };
 }

@@ -39,6 +39,7 @@ export function peekSavedGame(storage: SaveStorage): SavePeek {
   return peekSave((key) => storage.get(key));
 }
 
+const NOT_WRITTEN = 'That save could not be stored on this device (storage is full or blocked), so nothing was changed.';
 const NOT_KEPT = 'Your current game could not be backed up (storage is full or blocked), so nothing was changed.';
 
 /**
@@ -65,8 +66,14 @@ export const savesApi = {
     if (!r.ok) return { ok: false, message: problemMessage(r.problem) };
     if (!h.canStart(r.state)) return { ok: false, message: problemMessage('invalid') };
     if (!keepCurrent(h)) return { ok: false, message: NOT_KEPT };
+    const before = h.state;
     worldsApi.leaveWorld(h);
     h.commit(r.state);
+    // Only a save that is really on the device counts: the caller reloads, and would open the old game believing it is the new one.
+    if (!h.save()) {
+      h.state = before;
+      return { ok: false, message: NOT_WRITTEN };
+    }
     h.runPaused = r.state.run !== null;
     return { ok: true };
   },

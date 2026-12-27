@@ -152,6 +152,25 @@ describe('AD6 server-checked look', () => {
     expect((await seenBy(c.sid)).look).toEqual(plain);
   });
 
+  it('27 DEC other clothes in place: the others see them at once, still only what the stored wardrobe holds; too fast is dropped', async () => {
+    await start();
+    const ann = await player('Annuser', { gold_crown: 1 });
+    const a = await inSpace(ann.token, START_LOOK);
+    expect(a.c.msgs[0]).toMatchObject({ t: 'hello', look: true });
+    const { bob } = await seenBy(a.sid);
+    a.c.send({ t: 'look', look: CROWNED });
+    const j = (await bob.next('joined')) as Extract<LiveServerMessage, { t: 'joined' }>;
+    expect(j.member).toMatchObject({ sid: a.sid, look: { ...START_LOOK, top: CHECKED_TOP, bottoms: CHECKED_BOTTOMS, hat: 'gold_crown' } });
+    a.c.send({ t: 'look', look: START_LOOK }); // within LIVE_LOOK_GAP_MS
+    a.c.send({ t: 'ping' });
+    await a.c.next('pong');
+    now += 1_000;
+    a.c.send({ t: 'look', look: START_LOOK });
+    const back = (await bob.next('joined')) as Extract<LiveServerMessage, { t: 'joined' }>;
+    expect(back.member.look).toEqual(START_LOOK);
+    expect(bob.msgs.filter((m) => m.t === 'joined')).toHaveLength(2);
+  });
+
   it('a save that lags the client: the next stored upload re-sends the member with the piece on (not to the member itself)', async () => {
     await start();
     const ann = await player('Annuser', null);

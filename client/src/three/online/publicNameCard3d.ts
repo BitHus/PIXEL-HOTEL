@@ -113,6 +113,7 @@ export function createPublicNameCard(d: PublicNameCardDeps): PublicNameCard {
           }
           msg.textContent = 'Saving...';
           const r = await d.cloud.claimPublicName(c.name);
+          if (shade !== s) return; // closed meanwhile (another account signed in): the name is not this one's
           if (r.ok) {
             close();
             d.claimed(r.value);
@@ -121,6 +122,7 @@ export function createPublicNameCard(d: PublicNameCardDeps): PublicNameCard {
           if (r.error === 'public_name_set') {
             // Claimed before (another device): use that one.
             const now = await d.cloud.publicName();
+            if (shade !== s) return;
             if (now.ok && now.value) {
               close();
               d.claimed(now.value);

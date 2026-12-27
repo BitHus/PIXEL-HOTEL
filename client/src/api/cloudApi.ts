@@ -7,7 +7,7 @@ import {
   API_PATHS, isVisitResponse, type ApiErrorCode, type BlockRequest, type PublicRoomsPage, type ReportRequest, type SentOutPlayer, type ShareRequest,
   type ShareRow, type VisitResponse, type GiftItem, type GiftView, parseBigCatchView, type BigCatchView,
 } from '@pixel-hotel/shared';
-import { CLOUD_SESSION_KEY, type CloudConfig } from './cloudSave.ts';
+import { CLOUD_SESSION_KEY, CLOUD_TIMEOUT_MS, endCloudSession, timeLimit, type CloudConfig } from './cloudSave.ts';
 import type { SaveStorage } from './saveStorage.ts';
 
 export type CloudApiError = ApiErrorCode | 'network' | 'bad_answer' | `http_${number}`;
@@ -66,7 +66,7 @@ export function createCloudApi(cfg: CloudConfig, storage: SaveStorage, fetchFn: 
     if (body !== undefined) headers['content-type'] = 'application/json';
     let res: Response;
     try {
-      res = await fetchFn(cfg.baseUrl + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+      res = await fetchFn(cfg.baseUrl + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: timeLimit(CLOUD_TIMEOUT_MS) });
     } catch {
       return { ok: false, error: 'network' };
     }
@@ -76,7 +76,7 @@ export function createCloudApi(cfg: CloudConfig, storage: SaveStorage, fetchFn: 
     } catch {
       // the status alone tells
     }
-    if (res.status === 401) storage.remove(CLOUD_SESSION_KEY); // the session ended: sign in again
+    if (res.status === 401) endCloudSession(storage, t); // the session ended: sign in again
     if (res.status < 200 || res.status >= 300) {
       const e = (parsed as { error?: unknown } | null)?.error;
       return { ok: false, error: typeof e === 'string' ? (e as ApiErrorCode) : `http_${res.status}` };

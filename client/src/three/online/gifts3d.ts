@@ -46,6 +46,8 @@ export interface Gifts3d {
   openBox(): void;
   close(): void;
   tick(now: number): void;
+  /** Another account (or none) on this device: the box, the count and the switch of the last one go. */
+  reset(): void;
   /** JOB 6: gifts waiting in the box (looks once if not looked yet; waits up to WAIT_READY_MS for the sign in); null = no gifts here. */
   waiting(): Promise<number | null>;
   /** e2e: the last box seen. */
@@ -186,15 +188,24 @@ export function createGifts3d(d: Gifts3dDeps): Gifts3d {
 
   /** One look at a time (the poll, a tap and the welcome card's ask share it). */
   let looking: Promise<void> | null = null;
+  /** The last look got no answer: the box says so. */
+  let offline = false;
+  /** Counts the accounts (reset): an answer for the last one is dropped. */
+  let account = 0;
   function refresh(now: number): Promise<void> {
-    looking ??= refreshNow(now).finally(() => {
-      looking = null;
+    if (looking) return looking;
+    const mine: Promise<void> = refreshNow(now).finally(() => {
+      if (looking === mine) looking = null;
     });
-    return looking;
+    looking = mine;
+    return mine;
   }
   async function refreshNow(now: number): Promise<void> {
     polledAt = now;
+    const mine = account;
     const r = await d.cloud.giftBox();
+    if (mine !== account) return;
+    offline = !r.ok;
     if (!r.ok) return;
     serverOn = r.value.on;
     giftsOff = r.value.off;
@@ -204,6 +215,7 @@ export function createGifts3d(d: Gifts3dDeps): Gifts3d {
     for (const g of box.filter((x) => x.state === 'opened')) await open(g, true);
     if (box.some((g) => g.state === 'opened')) {
       const again = await d.cloud.giftBox();
+      if (mine !== account) return;
       if (again.ok) box = again.value.gifts;
     }
     const fresh = newGiftIds(seen, box);
@@ -216,7 +228,8 @@ export function createGifts3d(d: Gifts3dDeps): Gifts3d {
 
   function renderBox(): void {
     const p = frame('Gift box');
-    if (box.length === 0) p.append(el('div', 'gf3d-note', EMPTY_LINES.giftBox));
+    if (offline) p.append(el('div', 'gf3d-note', 'No connection right now. Try again in a moment.'));
+    else if (box.length === 0) p.append(el('div', 'gf3d-note', EMPTY_LINES.giftBox));
     for (const g of box) {
       const row = el('div', 'gf3d-row');
       row.append(line(g.item, giftLine(g)));
@@ -267,6 +280,18 @@ export function createGifts3d(d: Gifts3dDeps): Gifts3d {
     pickFor: (name) => void pickFor(name),
     openBox,
     close,
+    reset() {
+      account++;
+      looking = null;
+      box = [];
+      serverOn = giftsOff = offline = false;
+      sentToday = 0;
+      seen.clear();
+      firstLook = true;
+      polledAt = -Infinity;
+      close();
+      syncTile();
+    },
     tick(now) {
       if (!d.ready()) {
         if (tile.style.display !== 'none') showTile(false);

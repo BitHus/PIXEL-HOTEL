@@ -78,6 +78,7 @@ function rig(o: {
     offerLoad: async (s) => (asked.load.push(s), o.load ?? false),
     chooseSide: async (s) => (asked.choose.push(s), o.choose ?? null),
     importSave: (t) => void imported.push(t),
+    tooNew: () => void said.push('RELOAD'),
     say: (t) => void said.push(t),
   });
   return { w, storage, imported, asked, said, clock, pull };
@@ -182,6 +183,7 @@ describe('O1 nothing to ask', () => {
       offerLoad: async () => ((r.w.down = true), true),
       chooseSide: async () => null,
       importSave: (t) => void imported.push(t),
+      tooNew: () => {},
       say: (t) => void said.push(t),
     });
     expect(await pull.start()).toBe('failed');

@@ -94,7 +94,7 @@ describe('CloudSave with a fake server', () => {
     const none = createCloudSave(cfg, storage, fakeFetch({ 'GET /api/save/meta': { status: 404, body: { error: 'no_save' } }, 'PUT /api/save': { status: 200 } }).fn);
     expect(await none.syncNow(local(10))).toEqual({ ok: true, action: 'uploaded' });
     expect(await none.syncNow(null)).toEqual({ ok: true, action: 'unchanged' });
-    const race = createCloudSave(cfg, storage, fakeFetch({ 'GET /api/save/meta': { status: 404 }, 'PUT /api/save': { status: 409, body: { error: 'newer_on_server' } } }).fn);
+    const race = createCloudSave(cfg, storage, fakeFetch({ 'GET /api/save/meta': { status: 404, body: { error: 'no_save' } }, 'PUT /api/save': { status: 409, body: { error: 'newer_on_server' } } }).fn);
     expect(await race.syncNow(local(10))).toEqual({ ok: false, error: 'newer_on_server' });
   });
 
@@ -128,11 +128,13 @@ describe('sync conflicts', () => {
     expect(await first.syncNow(local(2000))).toMatchObject({ action: 'conflict' });
   });
 
-  it('choosing the cloud save fetches it and remembers the sync time', async () => {
+  it('choosing the cloud save fetches it; the sync time counts from the moment it is really loaded', async () => {
     const storage = memoryStorage(session);
     const c = createCloudSave(cfg, storage, fakeFetch(answers).fn);
     const r = await c.resolve('cloud', local(2000), 9000);
     expect(r).toMatchObject({ ok: true, action: 'download', savedAt: 1500 });
+    expect(c.lastSyncedAt()).toBeNull();
+    c.markLoaded((r as { text: string }).text);
     expect(c.lastSyncedAt()).toBe(1500);
   });
 
@@ -317,7 +319,7 @@ describe('L8 guest (docs/PLAN-GUEST-ACCOUNTS.md)', () => {
     const storage = memoryStorage();
     const { fn, calls } = fakeFetch({
       'POST /api/guest': guestOk,
-      'GET /api/save/meta': { status: 404 },
+      'GET /api/save/meta': { status: 404, body: { error: 'no_save' } },
       'PUT /api/save': { status: 200 },
       'POST /api/guest/upgrade': { status: 200, body: { username: 'Mira', recoveryCode: 'ABCDEFGHJKMNPQRSTUVW' } },
     });

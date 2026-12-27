@@ -38,6 +38,9 @@ export interface LiveChat3dDeps {
 /** O3: the log line for an own line that could not go out. */
 export const UNSENT_LINE = 'Not sent: you are offline for a moment. Only you saw that line.';
 
+/** A health check that failed is tried again after this (ms). */
+const HEALTH_AGAIN_MS = 10_000;
+
 export interface LiveChat3d {
   readonly on: boolean;
   /** Every server message (from the socket listener). */
@@ -65,7 +68,8 @@ export function createLiveChat3d(d: LiveChat3dDeps): LiveChat3d {
     const text = l.text;
     if (!d.rules) return d.socket.chat(text);
     void d.rules.ensure().then((ok) => {
-      if (ok) d.socket.chat(text);
+      if (ok && !d.socket.ready) markUnsent(text); // the connection went while the rules were read
+      else if (ok) d.socket.chat(text);
       else d.toast('Only you saw that. Agree to the house rules to chat.');
     });
   });
@@ -100,8 +104,7 @@ export function createLiveChat3d(d: LiveChat3dDeps): LiveChat3d {
     unsentBubble = null;
   }
 
-  function askHealth(): void {
-    const ask = ++healthAsk;
+  function askHealth(ask = ++healthAsk): void {
     void d.health().then(
       (body) => {
         if (ask !== healthAsk) return;
@@ -110,7 +113,8 @@ export function createLiveChat3d(d: LiveChat3dDeps): LiveChat3d {
         if (!model.on) clearBubbles();
         if (was !== model.on) d.changed();
       },
-      () => {},
+      // No answer: chat stays as it was, and is asked again (it used to stay away until the next reconnect).
+      () => void setTimeout(() => ask === healthAsk && askHealth(ask), HEALTH_AGAIN_MS),
     );
   }
   function clearBubbles(): void {
@@ -119,7 +123,10 @@ export function createLiveChat3d(d: LiveChat3dDeps): LiveChat3d {
   }
 
   function apply(m: LiveServerMessage, now: number): void {
-    if (m.t === 'hello') return askHealth();
+    if (m.t === 'hello') {
+      model.apply(m, null, now);
+      return askHealth();
+    }
     const was = model.on;
     if (m.t === 'left') model.noteLeft(m.sid, d.store.avatars(now).find((a) => a.sid === m.sid)?.name ?? null, now); // AU-3
     const said = model.apply(m, d.store.you, now);

@@ -259,7 +259,7 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
     if (path === '/api/save/meta' && method === 'GET') {
       const meta = getSaveMeta(db, who.accountId);
       if (!meta) throw new HttpError(404, 'no_save');
-      return send(res, 200, meta, origin);
+      return send(res, 200, { ...meta, base: true }, origin); // base: this server compares ?base= below
     }
 
     if (path === '/api/save' && method === 'GET') {
@@ -270,7 +270,13 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
 
     if (path === '/api/save' && method === 'PUT') {
       if (!savePerAccount.take(String(who.accountId), t)) throw new HttpError(429, 'rate_limited');
+      const baseText = url.searchParams.get('base');
+      if (baseText !== null && !/^\d{1,16}$/.test(baseText)) throw new HttpError(400, 'bad_request');
       const text = await readBody(req, config.saveMaxBytes);
+      // ?base= (27 Dec): the savedAt of the cloud save this upload replaces (0 = none). Another one is there now = another device was
+      // first: refused, so the client asks the player. No await between this look and the write. An older client sends none.
+      const there = baseText === null ? null : getSaveMeta(db, who.accountId);
+      if (baseText !== null && (there?.savedAt ?? 0) !== Number(baseText)) return send(res, 409, { error: 'newer_on_server', ...(there ? { current: there } : {}) }, origin);
       const r = putSave(db, who.accountId, text, t, who.guest ? config.guestBackupsKept : config.backupsKept);
       if (r.ok) {
         refreshShares(db, who.accountId, t);

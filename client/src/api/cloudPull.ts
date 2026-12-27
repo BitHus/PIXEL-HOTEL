@@ -14,6 +14,8 @@ export interface PullSides {
   cloud: SaveSummary | null;
   localAt: number | null;
   remoteAt: number | null;
+  /** The other account whose game this device holds (absent = the player's own); remoteAt null = this account has no cloud save yet. */
+  owner?: string;
 }
 
 export interface CloudPullDeps {
@@ -29,6 +31,8 @@ export interface CloudPullDeps {
   chooseSide(sides: PullSides): Promise<'local' | 'cloud' | null>;
   /** Loads the chosen text (the game reloads). Only called after a yes. */
   importSave(text: string): void;
+  /** The cloud save is from a newer version of the game: only a reload (the new version) can open it. */
+  tooNew(): void;
   /** A short line (a failure after a yes, a kept save). */
   say(text: string): void;
 }
@@ -54,28 +58,33 @@ export function createCloudPull(d: CloudPullDeps): CloudPull {
   let hiddenAt: number | null = null;
   let hiddenLocalAt: number | null = null;
   /** The cloud save time the player already said 'not now' to (asked again only when the cloud moves on). */
-  let declinedAt: number | null = null;
+  let declinedAt: number | null | undefined;
 
   async function check(localAt: number | null): Promise<PullOutcome> {
     if (busy || !d.cloud.signedIn()) return 'skipped';
     busy = true;
     try {
       const r = await d.cloud.checkCloud(localAt);
-      if (!r.ok || r.action === 'none') return r.ok ? 'none' : 'failed';
-      if (r.remoteAt !== null && r.remoteAt === declinedAt) return 'declined';
+      if (!r.ok) {
+        if (r.error === 'cloud_too_new') d.tooNew();
+        return 'failed';
+      }
+      if (r.action === 'none') return 'none';
+      if (r.remoteAt === declinedAt) return 'declined';
       const peek = await d.cloud.peekCloud();
       const sides: PullSides = {
         local: saveSummary(d.localText()),
         cloud: peek.ok ? saveSummary(peek.text) : null,
         localAt: savedAtOf(d.localText()),
         remoteAt: r.remoteAt,
+        ...(r.owner === undefined ? {} : { owner: r.owner }),
       };
       const choice: 'local' | 'cloud' | null = r.action === 'offer_load' ? ((await d.offerLoad(sides)) ? 'cloud' : null) : await d.chooseSide(sides);
       if (choice === null) {
         declinedAt = r.remoteAt;
         return 'declined';
       }
-      // The yes: resolve fetches the cloud save (or re-stamps and uploads this device's) and sets the sync time; then the game loads it.
+      // The yes: resolve fetches the cloud save (or re-stamps and uploads this device's) ); then the game loads it.
       const done = await d.cloud.resolve(choice, d.localText(), d.now());
       if (!done.ok) {
         d.say('The cloud could not be reached. Nothing was changed; try Menu > Account > Sync now.');

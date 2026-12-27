@@ -18,6 +18,12 @@ export interface AccountHooks {
   localSaveText(): string | null;
   /** Loads a cloud save or a re-stamped local one (the game reloads). */
   importCloudSave(text: string): void;
+  /** The cloud save needs a newer version of the game: offers the reload. */
+  cloudTooNew?(): void;
+  /** Sends the last changes before a log out; false = they could not be saved online. */
+  lastSync?(): Promise<boolean>;
+  /** Why the automatic save stands still (CloudAutoSync.trouble), or null. */
+  trouble?(): string | null;
   /** The clock (passed in). */
   now(): number;
   /** Opens the Delete account sheet (3D page); the button shows only when signed in. Omitted = no button. */
@@ -98,8 +104,14 @@ export function createAccountPanel(parent: HTMLElement, hooks: AccountHooks): Ac
   const show = (): void => {
     const user = cloud.username();
     const guest = hooks.guest !== undefined && cloud.isGuest();
+    const ended = cloud.sessionEnded();
+    const trouble = user === null ? null : (hooks.trouble?.() ?? null);
+    const other = cloud.otherOwner();
+    const why = trouble === null ? '' : trouble !== 'behind' ? ` Not saving online now: ${accountMessage(trouble)}` : other ? ` This device holds ${other}'s game. Tap Sync now to choose.` : ` ${accountMessage('newer_on_server')}`;
     note.textContent = user
-      ? `Signed in as ${user}. Last synced: ${saveTime(cloud.lastSyncedAt())}.`
+      ? `Signed in as ${user}. Last synced: ${saveTime(cloud.lastSyncedAt())}.${why}`
+      : ended
+        ? `You were signed out, ${ended}. Log in again to keep saving online. Your game is safe on this device.`
       : guest
         ? `Playing as a guest. Your game is saved online for THIS DEVICE only (last: ${saveTime(cloud.lastSyncedAt())}). Save it with a name to keep it for good.`
         : 'Not signed in. Your game is only on this device.';
@@ -130,7 +142,10 @@ export function createAccountPanel(parent: HTMLElement, hooks: AccountHooks): Ac
 
   /** Applies a finished sync: download = import (reload), conflict = ask, else a status line. */
   async function handleSync(r: SyncResult): Promise<void> {
-    if (!r.ok) return say(accountMessage(r.error));
+    if (!r.ok) {
+      if (r.error === 'cloud_too_new') hooks.cloudTooNew?.();
+      return say(accountMessage(r.error));
+    }
     if (r.action === 'download') {
       say('Loading the cloud save...');
       hooks.importCloudSave(r.text);
@@ -140,7 +155,7 @@ export function createAccountPanel(parent: HTMLElement, hooks: AccountHooks): Ac
       say('Two different saves. Choose one.');
       // O2: both sides' contents (the cloud one read for showing only; a failed read shows the times alone).
       const peek = await cloud.peekCloud();
-      const details = { local: saveSummary(hooks.localSaveText()), cloud: peek.ok ? saveSummary(peek.text) : null, now: hooks.now() };
+      const details = { local: saveSummary(hooks.localSaveText()), cloud: peek.ok ? saveSummary(peek.text) : null, now: hooks.now(), ...(r.owner === undefined ? {} : { owner: r.owner }) };
       const choice = await askSaveConflict(parent, r.localAt, r.remoteAt, details);
       if (choice === null) return say('Nothing changed. Tap Sync now to choose later.');
       const done = await cloud.resolve(choice, hooks.localSaveText(), hooks.now());
@@ -167,8 +182,10 @@ export function createAccountPanel(parent: HTMLElement, hooks: AccountHooks): Ac
   );
   loginBtn.onclick = enter(() => cloud.login(name.value.trim(), pass.value), 'Signed in.');
   logoutBtn.onclick = guard(async () => {
+    say('Saving your last changes...');
+    const sent = (await hooks.lastSync?.()) ?? true;
     await cloud.logout();
-    say('Signed out. Your game stays on this device.');
+    say(sent ? 'Signed out. Your game stays on this device.' : 'Signed out. Your last changes could not be saved online: they are on this device only.');
   });
   syncBtn.onclick = guard(async () => handleSync(await cloud.syncNow(hooks.localSaveText())));
 

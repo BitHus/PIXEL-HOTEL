@@ -44,6 +44,15 @@ describe('live chat model (S3 client)', () => {
     expect(m.reported(4)).toBe(true);
   });
 
+  it('27 DEC: a new connection forgets who was muted and reported by number (after a server restart the numbers belong to others)', () => {
+    const m = new LiveChatModel();
+    m.apply({ t: 'mute_state', sid: 2, on: true }, 1, 0);
+    m.apply({ t: 'reported', sid: 3 }, 1, 0);
+    m.apply({ t: 'hello', you: 9, v: 1 }, null, 0);
+    expect([m.isMuted(2), m.reported(3)]).toEqual([false, false]);
+    expect(m.apply(line(2, 12, 'hi'), 9, 0)?.text).toBe('hi');
+  });
+
   it('refusal texts and every report kind has a label', () => {
     expect(chatRefusalText('muted', 5 * 60_000, 0)).toMatch(/5 more minutes/);
     expect(chatRefusalText('muted', undefined, 0)).toMatch(/a while/);

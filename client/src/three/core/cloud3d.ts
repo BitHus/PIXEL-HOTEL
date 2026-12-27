@@ -5,7 +5,8 @@
 import { cloudConfig, createCloudSave, type CloudSave } from '../../api/cloudSave.ts';
 import { createCloudAutoSync, type CloudAutoSync } from '../../api/cloudAutoSync.ts';
 import { createCloudPull } from '../../api/cloudPull.ts';
-import { askLoadCloud, askSaveConflict } from '../../ui/saveConflictDialog.ts';
+import { backBeforeCloud, hasBeforeCloud, replaceKeeping } from '../../api/beforeCloud.ts';
+import { askLoadCloud, askReload, askSaveConflict } from '../../ui/saveConflictDialog.ts';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import { SAVE_PROMPT_LINES, SAVE_PROMPT_RECORD_KEY, guestFlags, parseSavePromptRecord, saveKey, savePromptDue, savePromptFacts, savePromptShown, type SavePromptReason } from '@pixel-hotel/shared';
 import { guestCardOpen, showAgeLine, showSavePrompt } from '../../ui/accountGuestPrompt.ts';
@@ -41,6 +42,8 @@ export interface Cloud3d {
   guest: { on: boolean; ageAtStart: boolean };
   /** L8: called after every successful write of the game save (the save prompt and the quiet guest sign-in hang here). */
   onSaved: ((text: string) => void) | null;
+  /** The automatic save got stuck or runs again (the mark on the Account tile). */
+  onTrouble: (() => void) | null;
   /** O1: true while the pull on start / return is checking or its card is open. */
   pullBusy: () => boolean;
 }
@@ -81,8 +84,11 @@ export function wireCloud3d(env: CloudEnv, d: Cloud3dDeps): Cloud3d | null {
     clearTimer: d.clearTimer ?? ((h) => window.clearTimeout(h as number)),
     // O1: quiet while the pull card asks the same question.
     onBehind: () => {
-      if (!c.pullBusy()) d.toast('Newer cloud save: Menu, Account, Sync now.');
+      const other = cloud.otherOwner();
+      if (!c.pullBusy()) d.toast(other ? `This device holds ${other}'s game: Menu, Account, Sync now.` : 'Newer cloud save: Menu, Account, Sync now.');
     },
+    ended: () => cloud.sessionEnded() !== null,
+    onTrouble: () => c.onTrouble?.(),
     onTooNew: () => d.toast('Server updating. Saved on this device.'),
     onNotSaving: (error) => d.toast(cloudNotSavingText(error)), // AU-4
   });
@@ -95,7 +101,7 @@ export function wireCloud3d(env: CloudEnv, d: Cloud3dDeps): Cloud3d | null {
     }
     return ok;
   };
-  const c: Cloud3d = { cloud, auto, guest: guestFlags(env), onSaved: null, pullBusy: () => false };
+  const c: Cloud3d = { cloud, auto, guest: guestFlags(env), onSaved: null, onTrouble: null, pullBusy: () => false };
   return c;
 }
 
@@ -115,16 +121,54 @@ export async function quietGuest(c: Cloud3d): Promise<'no' | 'ok' | 'failed'> {
 export interface Cloud3dUi {
   ui: HTMLElement;
   panels: Panels;
-  addToMenu(icon: HudIcon, label: string, tip: string, on: () => void): unknown;
-  importSave(text: string): { ok: boolean };
+  addToMenu(icon: HudIcon, label: string, tip: string, on: () => void): HTMLElement;
+  importSave(text: string): { ok: boolean; message?: string };
+  /** Writes the running game to the device now (LocalGameAPI.save). */
+  saveNow(): void;
   /** The one Menu: Settings > Account gets 'Delete account' (only while signed in). */
   menu: Pick<GameMenu, 'addSetting' | 'close'>;
   /** O1: the savedAt of the save the game was opened from (LocalGameAPI.openedSavedAt); null = a new game. */
   bootLocalAt?: number | null;
 }
 
+function offerReload(ui: HTMLElement): void {
+  void askReload(ui).then((yes) => yes && window.location.reload());
+}
+
 /** O1: the start check waits this long after the HUD is up, so the first frame and the opening cards come first (ms). */
 export const PULL_START_DELAY_MS = 1_500;
+
+/** A log out waits at most this long for the last changes to go up (ms). */
+export const LAST_SYNC_MS = 8_000;
+/** The server takes one upload per 2 s: a last push refused for that is tried once more after this (ms). */
+const LAST_SYNC_AGAIN_MS = 2_200;
+
+/**
+ * Loads a cloud save after a yes: this device's game is kept first (api/beforeCloud.ts), and only a save that is really stored here counts as
+ * synced. Refused (storage full) = nothing changed, and the next push still sees the cloud as newer.
+ */
+export function loadCloudText(text: string, h: Pick<Cloud3dUi, 'importSave' | 'saveNow'>, d: Pick<Cloud3dDeps, 'storage' | 'toast'>, cloud: Pick<CloudSave, 'markLoaded'>, reload: () => void = () => window.location.reload()): void {
+  h.saveNow();
+  const r = replaceKeeping(d.storage, text, h.importSave);
+  if (!r.ok) return d.toast(r.message);
+  cloud.markLoaded(text);
+  h.saveNow(); // stamped after the sync time, so it is this device's newer play
+  reload();
+}
+
+/** The last changes go up before a log out. False = they could not (too slow, no network, a choice still open). */
+export async function lastSync(cloud: Pick<CloudSave, 'pushIfAhead'>, saveNow: () => void, text: () => string | null, wait: (ms: number) => Promise<void>): Promise<boolean> {
+  saveNow();
+  const send = async (): Promise<boolean> => {
+    let r = await cloud.pushIfAhead(text());
+    if (!r.ok && r.error === 'rate_limited') {
+      await wait(LAST_SYNC_AGAIN_MS);
+      r = await cloud.pushIfAhead(text());
+    }
+    return r.ok && r.action !== 'behind';
+  };
+  return Promise.race([send(), wait(LAST_SYNC_MS).then(() => false)]);
+}
 
 /** O1 + O2: the pull on start and on return (api/cloudPull.ts) with its two cards; nothing loads without the player's yes. */
 function wirePull(c: Cloud3d, d: Cloud3dDeps, h: Cloud3dUi): void {
@@ -134,10 +178,9 @@ function wirePull(c: Cloud3d, d: Cloud3dDeps, h: Cloud3dUi): void {
     bootLocalAt: h.bootLocalAt ?? null,
     now: () => Date.now(),
     offerLoad: (s) => askLoadCloud(h.ui, s.localAt, s.remoteAt ?? 0, { local: s.local, cloud: s.cloud, now: Date.now() }),
-    chooseSide: (s) => askSaveConflict(h.ui, s.localAt ?? 0, s.remoteAt ?? 0, { local: s.local, cloud: s.cloud, now: Date.now() }),
-    importSave: (text) => {
-      if (h.importSave(text).ok) window.location.reload();
-    },
+    chooseSide: (s) => askSaveConflict(h.ui, s.localAt ?? 0, s.remoteAt, { local: s.local, cloud: s.cloud, now: Date.now(), ...(s.owner === undefined ? {} : { owner: s.owner }) }),
+    importSave: (text) => loadCloudText(text, h, d, c.cloud),
+    tooNew: () => offerReload(h.ui),
     say: d.toast,
   });
   c.pullBusy = () => pull.busy;
@@ -201,13 +244,32 @@ export function setupCloud3d(env: CloudEnv, d: Cloud3dDeps, h: Cloud3dUi): Cloud
       : undefined,
     cloud: c.cloud,
     localSaveText: () => d.storage.get(saveKey()),
-    importCloudSave: (text) => {
-      if (h.importSave(text).ok) window.location.reload();
-    },
+    importCloudSave: (text) => loadCloudText(text, h, d, c.cloud),
+    cloudTooNew: () => offerReload(h.ui),
+    lastSync: () => lastSync(c.cloud, h.saveNow, () => d.storage.get(saveKey()), (ms) => new Promise((r) => window.setTimeout(r, ms))),
+    trouble: () => c.auto.trouble,
     now: () => Date.now(),
   });
   h.panels.add('account', account.el, () => account.refresh());
-  h.addToMenu('account', 'Account', 'Account: keep your game in the cloud', () => h.panels.toggle('account'));
+  const tile = h.addToMenu('account', 'Account', 'Account: keep your game in the cloud', () => h.panels.toggle('account'));
+  // The red dot stays while nothing is saved online (a session that ended, a choice waiting): the toast says it only once.
+  c.onTrouble = () => {
+    const dot = tile.querySelector<HTMLElement>('.new-dot');
+    if (dot) dot.hidden = c.auto.trouble === null;
+  };
+  h.menu.addSetting(
+    () => 'Back to the game from before the cloud save',
+    () => {
+      if (!window.confirm('Swap this game with the one this device had before the cloud save was loaded? You can swap back. The cloud save stays as it is until you choose.')) return;
+      h.saveNow();
+      const r = backBeforeCloud(d.storage, h.importSave);
+      if (r.ok) window.location.reload();
+      else d.toast(r.message);
+    },
+    'Loading a cloud save put your game of this device aside. This brings it back',
+    'Account',
+    () => hasBeforeCloud(d.storage),
+  );
   h.menu.addSetting(
     () => DELETE_TEXT.row,
     () => {

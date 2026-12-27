@@ -7,9 +7,12 @@ import { el } from '../../ui/dom.ts';
 import { DOORS_EMPTY_TEXT } from './openDoorsModel.ts';
 import './onlineCards3d.css';
 
+/** No answer this long = no connection (ms). */
+const DOORS_WAIT_MS = 5_000;
+
 export interface OpenDoors3dDeps {
   ui: HTMLElement;
-  /** The rows known now (null = not asked yet). */
+  /** The rows known now (null = not asked yet, or no connection). */
   rows(): OpenDoor[] | null;
   /** Ask the server again (as soon as it allows). */
   ask(): void;
@@ -44,9 +47,18 @@ export function createOpenDoors3d(d: OpenDoors3dDeps): OpenDoors3d {
   d.ui.appendChild(card);
   let isOpen = false;
   let busy = false;
+  /** Runs while there are no rows to show; over = say so instead of 'Looking...' for ever. */
+  let wait: ReturnType<typeof setTimeout> | null = null;
+  let waited = false;
+  const stopWait = (): void => {
+    if (wait !== null) clearTimeout(wait);
+    wait = null;
+    waited = false;
+  };
 
   const close = (): void => {
     isOpen = false;
+    stopWait();
     card.style.display = 'none';
   };
   x.addEventListener('click', close);
@@ -54,7 +66,14 @@ export function createOpenDoors3d(d: OpenDoors3dDeps): OpenDoors3d {
   function refresh(): void {
     if (!isOpen) return;
     const rows = d.rows();
-    if (rows === null) return list.replaceChildren(el('div', 'od3d-note', 'Looking...'));
+    if (rows === null) {
+      wait ??= setTimeout(() => {
+        waited = true;
+        refresh();
+      }, DOORS_WAIT_MS);
+      return list.replaceChildren(el('div', 'od3d-note', waited ? 'No connection right now. The list comes back by itself.' : 'Looking...'));
+    }
+    stopWait();
     if (rows.length === 0) return list.replaceChildren(el('div', 'od3d-note', DOORS_EMPTY_TEXT));
     const last = d.visitAgain();
     const recent = last && rows.find(r => r.name === last.name);

@@ -43,8 +43,12 @@ function rig(token: string | null = null) {
       sockets.push(s);
       return s;
     },
-    setTimer: (fn, ms) => timers.push({ fn, ms }),
-    clearTimer: () => {},
+    setTimer: (fn, ms) => {
+      const t = { fn, ms };
+      timers.push(t);
+      return t;
+    },
+    clearTimer: (t) => void timers.splice(timers.indexOf(t as (typeof timers)[number]) >>> 0, 1),
   });
   return { live, sockets, timers };
 }

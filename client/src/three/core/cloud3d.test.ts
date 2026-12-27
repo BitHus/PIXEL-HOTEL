@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { SAVE_PROMPT_RECORD_KEY, saveKey } from '@pixel-hotel/shared';
-import { CLOUD_DEVICE_KEY, CLOUD_SESSION_KEY } from '../../api/cloudSave.ts';
+import { backBeforeCloud, hasBeforeCloud } from '../../api/beforeCloud.ts';
+import { CLOUD_DEVICE_KEY, CLOUD_LASTSYNC_KEY, CLOUD_OWNER_KEY, CLOUD_SESSION_KEY, type PushResult } from '../../api/cloudSave.ts';
+import { LocalGameAPI } from '../../api/localGameAPI.ts';
 import { memoryStorage } from '../../api/saveStorage.ts';
 import { cloudConfig2d } from '../../game/cloudFlag2d.ts';
-import { quietGuest, savePromptNow, wireCloud3d } from './cloud3d.ts';
+import { LAST_SYNC_MS, lastSync, loadCloudText, quietGuest, savePromptNow, wireCloud3d } from './cloud3d.ts';
 import { prefixedStorage } from './storage3d.ts';
 
 const ON = { VITE_CLOUD_SAVE: '1', VITE_SERVER_URL: 'https://server.example' };
@@ -42,7 +44,7 @@ describe('3D cloud save wiring', () => {
   it('a save write schedules a push; signed out does nothing', async () => {
     const s = setup({
       'POST /api/login': { status: 200, body: { token: 't', username: 'Ann' } },
-      'GET /api/save/meta': { status: 404 },
+      'GET /api/save/meta': { status: 404, body: { error: 'no_save' } },
       'PUT /api/save': { status: 200 },
     });
     s.storage.set(saveKey(), file(10));
@@ -58,7 +60,7 @@ describe('3D cloud save wiring', () => {
   it('too_new says Server updating once (TEXT TRIM 15 Dec: shorter toast) and retries later', async () => {
     const s = setup({
       'POST /api/login': { status: 200, body: { token: 't', username: 'Ann' } },
-      'GET /api/save/meta': { status: 404 },
+      'GET /api/save/meta': { status: 404, body: { error: 'no_save' } },
       'PUT /api/save': { status: 409, body: { error: 'too_new', saveVersion: 40 } },
     });
     await s.c.cloud.login('Ann', 'pw123456');
@@ -90,7 +92,7 @@ describe('L8 guests on the 3D page', () => {
     const c = wireCloud3d(env, { storage, toast: () => {}, fetchFn, setTimer: (fn) => timers.push(fn), clearTimer: () => {} })!;
     return { base, storage, calls, timers, c };
   }
-  const guestOk = { 'POST /api/guest': { status: 201, body: { token: 'G', guest: true } }, 'GET /api/save/meta': { status: 404 }, 'PUT /api/save': { status: 200 } };
+  const guestOk = { 'POST /api/guest': { status: 201, body: { token: 'G', guest: true } }, 'GET /api/save/meta': { status: 404, body: { error: 'no_save' } }, 'PUT /api/save': { status: 200 } };
 
   it('guests are off unless VITE_GUEST_ACCOUNTS=1: nothing is asked of the server', async () => {
     const s = guestSetup(ON, guestOk);
@@ -156,5 +158,59 @@ describe('L8 guests on the 3D page', () => {
     storage.set(SAVE_PROMPT_RECORD_KEY, JSON.stringify({ lastAt: NOW, shown: 1 }));
     expect(savePromptNow(true, storage, lvl3, NOW + DAY - 1)).toBeNull();
     expect(savePromptNow(true, storage, lvl3, NOW + DAY)).toBe('level');
+  });
+});
+
+describe('27 DEC: loading a cloud save, and logging out', () => {
+  const at = (savedAt: number, tag: string) => JSON.stringify({ version: 1, savedAt, tag });
+  it('a refused load changes nothing; a good one keeps the old game, marks the sync and reloads; going back swaps and forgets the sync', () => {
+    const storage = memoryStorage({ [saveKey()]: at(1, 'here'), [CLOUD_LASTSYNC_KEY]: '5', [CLOUD_OWNER_KEY]: 'Ann' });
+    const did: string[] = [];
+    const h = { saveNow: () => void did.push('save'), importSave: (t: string) => (storage.set(saveKey(), t), { ok: true }) };
+    const d = { storage, toast: (t: string) => void did.push(t) };
+    const cloud = { markLoaded: () => void did.push('marked') };
+    const load = (ok: boolean) => loadCloudText(at(9, 'cloud'), ok ? h : { ...h, importSave: () => ({ ok: false, message: 'full' }) }, d, cloud, () => did.push('reload'));
+    load(false);
+    expect(did).toEqual(['save', 'full']);
+    expect(hasBeforeCloud(storage)).toBe(false);
+    did.length = 0;
+    load(true);
+    expect(did).toEqual(['save', 'marked', 'save', 'reload']);
+    storage.set(CLOUD_OWNER_KEY, 'Bob');
+    expect(backBeforeCloud(storage, h.importSave)).toEqual({ ok: true });
+    expect(storage.get(saveKey())).toBe(at(1, 'here'));
+    expect([storage.get(CLOUD_LASTSYNC_KEY), storage.get(CLOUD_OWNER_KEY)]).toEqual([null, 'Ann']);
+    expect(backBeforeCloud(storage, h.importSave)).toEqual({ ok: true }); // and back again
+    expect([storage.get(saveKey()), storage.get(CLOUD_OWNER_KEY)]).toEqual([at(9, 'cloud'), 'Bob']);
+  });
+  it('no room to keep the game of this device = it is not replaced', () => {
+    const storage = memoryStorage({ [saveKey()]: at(1, 'here') });
+    let loads = 0;
+    const full = { ...storage, set: () => false };
+    loadCloudText(at(9, 'cloud'), { saveNow: () => {}, importSave: () => (loads++, { ok: true }) }, { storage: full, toast: () => {} }, { markLoaded: () => loads++ }, () => loads++);
+    expect(loads).toBe(0);
+  });
+  it('a real game: a save that cannot be written is refused and the game stays', () => {
+    const storage = memoryStorage();
+    const { api } = LocalGameAPI.open(storage, () => 1000);
+    const other = LocalGameAPI.open(memoryStorage(), () => 1000).api.exportSave();
+    const before = storage.get(saveKey());
+    const state = api.state;
+    const set = storage.set;
+    storage.set = (k, v) => (k === saveKey() ? false : set(k, v));
+    expect(api.importSave(other).ok).toBe(false);
+    expect(storage.get(saveKey())).toBe(before);
+    expect(api.state).toBe(state);
+    storage.set = set;
+    expect(api.importSave(other).ok).toBe(true);
+  });
+  it('log out: the last changes go up first; a busy server is asked twice; a dead one is given up', async () => {
+    const never = () => new Promise<void>(() => {});
+    const now = () => Promise.resolve();
+    const push = (...a: PushResult[]) => ({ pushIfAhead: async () => a.shift()! });
+    expect(await lastSync(push({ ok: true, action: 'uploaded' }), () => {}, () => 'x', never)).toBe(true);
+    expect(await lastSync(push({ ok: false, error: 'rate_limited' }, { ok: true, action: 'uploaded' }), () => {}, () => 'x', (ms) => (ms < LAST_SYNC_MS ? now() : never()))).toBe(true);
+    expect(await lastSync(push({ ok: true, action: 'behind' }), () => {}, () => 'x', never)).toBe(false);
+    expect(await lastSync({ pushIfAhead: () => new Promise(() => {}) }, () => {}, () => 'x', now)).toBe(false);
   });
 });

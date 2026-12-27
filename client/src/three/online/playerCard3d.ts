@@ -21,6 +21,9 @@ import { REPORT_KINDS, REPORT_LABELS } from './liveChatModel.ts';
 import type { LiveSocket } from './liveSocket.ts';
 import type { PresenceStore } from './presence.ts';
 
+const PROFILE_AGAIN_MS = 3_000;
+const PROFILE_TRIES = 4;
+
 export interface PlayerCardDeps {
   ui: HTMLElement;
   socket: Pick<LiveSocket, 'profile' | 'mute' | 'report' | 'onMessage' | 'ready'>;
@@ -74,6 +77,9 @@ export function createPlayerCard3d(d: PlayerCardDeps): PlayerCard3d {
   let preview: LookPreview | null = null;
   let shown: number | null = null;
   let profile: PublicProfile | null = null;
+  /** The name the card was opened for: after a server restart the same number is somebody else. */
+  let shownName = '';
+  let asking: ReturnType<typeof setTimeout> | null = null;
   let dollKey = '';
   const muted = new Set<number>();
   const reported = new Set<number>();
@@ -99,6 +105,8 @@ export function createPlayerCard3d(d: PlayerCardDeps): PlayerCard3d {
     parts = null;
     shown = null;
     profile = null;
+    if (asking !== null) clearTimeout(asking);
+    asking = null;
     window.removeEventListener('keydown', onKey, true);
   }
 
@@ -164,8 +172,17 @@ export function createPlayerCard3d(d: PlayerCardDeps): PlayerCard3d {
     shown = sid;
     profile = null;
     parts?.kinds.replaceChildren();
+    shownName = m.name;
     fill(m.name, m.look);
+    askProfile(sid);
+  }
+  /** The answer can get lost or be refused ('busy'): asked again a few times while the card waits for it. */
+  function askProfile(sid: number, left = PROFILE_TRIES): void {
+    if (asking !== null) clearTimeout(asking);
+    asking = null;
+    if (shown !== sid || profile || left === 0) return;
     d.socket.profile(sid);
+    asking = setTimeout(() => askProfile(sid, left - 1), PROFILE_AGAIN_MS);
   }
 
   function build(look: AvatarLook): void {
@@ -236,7 +253,11 @@ export function createPlayerCard3d(d: PlayerCardDeps): PlayerCard3d {
       muted.clear();
       reported.clear();
       lastLine.clear();
-      if (shown !== null && !m.members.some((x) => x.sid === shown)) return close();
+      if (shown !== null) {
+        if (!m.members.some((x) => x.sid === shown && x.name === shownName)) return close();
+        profile = null;
+        askProfile(shown);
+      }
     } else if (m.t === 'profile' && m.sid === shown) {
       profile = parsePublicProfile(m.profile);
     } else if (m.t === 'error' && shown !== null && m.code === 'no_member') return close();

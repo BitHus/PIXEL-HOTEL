@@ -88,6 +88,12 @@ export class LiveChatModel {
    */
   apply(m: LiveServerMessage, you: number | null, now: number): { who: string; text: string; sid: number } | null {
     switch (m.t) {
+      case 'hello':
+        // Members are known by connection number, and those start again with the server: never carry them into a new connection.
+        // The server sends the own mutes again after each join.
+        this.muted.clear();
+        this.reportedSids.clear();
+        return null;
       case 'space_state':
         this.said.clear();
         this.gone.clear();

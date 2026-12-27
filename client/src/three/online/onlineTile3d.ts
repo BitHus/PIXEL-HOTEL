@@ -18,7 +18,7 @@ import {
   DOORS_POLL_MS, liveRoomKey, liveRoomSpace, liveSpaceDef, pondWirePoint, roomArrival, type AvatarLook, type FurnitureItem, type GameAPI, type LiveSpaceDef, type LiveSpaceId, type LiveWatchSpace, type Point, type Room,
 } from '@pixel-hotel/shared';
 import { createCloudApi } from '../../api/cloudApi.ts';
-import { CLOUD_SESSION_KEY, sessionToken } from '../../api/cloudSave.ts';
+import { CLOUD_SESSION_KEY, CLOUD_TIMEOUT_MS, sessionToken, timeLimit } from '../../api/cloudSave.ts';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import { askHouseRules } from '../../ui/houseRulesCard.ts';
 import { houseRulesGate } from '../../ui/houseRulesGate.ts';
@@ -43,7 +43,7 @@ import { createVisit3d, type Visit3d } from './visit3d.ts';
 import { createVisitPanel3d, type VisitPanel3d } from './visitPanel3d.ts';
 import { createWatchOffer3d } from './watchOffer3d.ts';
 import { createGifts3d, type Gifts3d } from './gifts3d.ts';
-import { mayWatch, newcomerSends, newcomersOnByHealth, WATCH_HOLD_MS, watchHealthDue, watchOfferDue, watchOnByHealth, watchWanted } from './watchSquare.ts';
+import { mayWatch, newcomerSends, newcomersOnByHealth, WATCH_HEALTH_MS, WATCH_HOLD_MS, watchHealthDue, watchOfferDue, watchOnByHealth, watchWanted } from './watchSquare.ts';
 import { createOpenDoors3d, type OpenDoors3d } from './openDoors3d.ts';
 import { refreshReception, setOnlineLinks } from './onlineLinks.ts';
 import { applyDoors, doorsAskDue, doorsSpace, listedHere, newDoorsState, todayExtrasOf, visitAgain as recentDoor } from './openDoorsModel.ts';
@@ -58,6 +58,10 @@ const SESSION_READ_MS = 500;
 const STOP_SEND_PX = 4;
 /** L2e S2: /api/health is asked for PB_PARK at most this often while in the park (ms); a park refusal holds the park this long. */
 const PARK_HEALTH_MS = 60_000;
+/** A health check without a good answer changes nothing and is tried again after this (ms). */
+const HEALTH_AGAIN_MS = 10_000;
+/** Other clothes are sent this long after the last change (trying things on is not a message per tap). */
+const LOOK_SEND_MS = 1_500;
 /** The own public name is asked again at most this often while unknown (ms). */
 const OWN_NAME_RETRY_MS = 15_000;
 
@@ -195,6 +199,12 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
   };
   const phone = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   const cloud = createCloudApi({ baseUrl: cfg.baseUrl }, d.storage);
+  /** /api/health; throws without a good answer (a busy server's 429 has no flags: that is not 'switched off'). */
+  const health = async (): Promise<unknown> => {
+    const r = await fetch(`${cfg.baseUrl}/api/health`, { signal: timeLimit(CLOUD_TIMEOUT_MS) });
+    if (!r.ok) throw new Error(`health ${r.status}`);
+    return r.json();
+  };
   /** S2: the own public name key (the own suite's live space room:<key>); null until the server told it. */
   let ownKey: string | null = null;
   let ownName: string | null = null;
@@ -227,7 +237,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
   // Session polling runs every 500 ms. Check the stored session too on a visit or a shortcut tap.
   const member = (): string | null => gate() === 'ready' && sessionToken(d.storage) === session.token ? ownName : null;
   const visit = v
-    ? createVisit3d({ api: v.api, cloud, me: d.me, shownRoom: () => d.shown().room, seats: v.seats, show: v.show, openSuite: v.openSuite, attach: v.attach, toast: d.toast, member })
+    ? createVisit3d({ api: v.api, cloud, me: d.me, shownRoom: () => d.shown().room, away: d.away, seats: v.seats, show: v.show, openSuite: v.openSuite, attach: v.attach, toast: d.toast, member })
     : null;
   /** The space def a room space draws and seats against: built from the room shown now (the visited view or the own live suite). */
   let roomDef: { room: Room; items: readonly FurnitureItem[]; def: LiveSpaceDef } | null = null;
@@ -258,7 +268,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     remote,
     toScreen: d.toScreen,
     bus: d.chat,
-    health: async () => (await fetch(`${cfg.baseUrl}/api/health`)).json(),
+    health,
     inSpace: () => joined !== null && store.space === joined,
     toast: d.toast,
     rules,
@@ -296,19 +306,15 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     if (hold) watchHeldUntil = performance.now() + WATCH_HOLD_MS;
   }
   function askWatchHealth(now: number): void {
-    const base = cfg?.baseUrl;
-    if (!base) return;
     watchAsking = true;
     watchAskedAt = now;
-    void fetch(`${base}/api/health`)
-      .then((r) => r.json())
+    void health()
       .then((h: unknown) => {
         watchServerOn = watchOnByHealth(h);
         newcomersServerOn = newcomersOnByHealth(h);
       })
       .catch(() => {
-        watchServerOn = false;
-        newcomersServerOn = false;
+        watchAskedAt = now - WATCH_HEALTH_MS + HEALTH_AGAIN_MS;
       })
       .finally(() => {
         watchAsking = false;
@@ -457,10 +463,16 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     const uid = def ? seatUidAt(def, at) : null;
     if (uid !== null && typeof at.index === 'number') socket.sit(uid, at.index);
   };
+  let lookTimer: ReturnType<typeof setTimeout> | null = null;
   const setLook = d.me.setLook.bind(d.me);
   d.me.setLook = (l) => {
     look = l;
     setLook(l);
+    if (lookTimer !== null) clearTimeout(lookTimer);
+    lookTimer = setTimeout(() => {
+      lookTimer = null;
+      socket.setLook(look);
+    }, LOOK_SEND_MS);
   };
   // The emote wheel logs 'emote' lines as You (core/chatWire3d.ts); the label names the emote.
   d.chat.on((l) => {
@@ -506,17 +518,15 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
   let parkHeldUntil = 0;
   const parkShown = (): boolean => parkOn() && !d.away() && d.shown().room.kind === 'lakeside';
   function askParkHealth(now: number): void {
-    const base = cfg?.baseUrl;
-    if (!base || parkAsking || now - parkAskedAt < PARK_HEALTH_MS || !parkShown()) return;
+    if (parkAsking || now - parkAskedAt < PARK_HEALTH_MS || !parkShown()) return;
     parkAsking = true;
     parkAskedAt = now;
-    void fetch(`${base}/api/health`)
-      .then((r) => r.json())
+    void health()
       .then((h: unknown) => {
         parkServerOn = parkOnByHealth(h);
       })
       .catch(() => {
-        parkServerOn = false;
+        parkAskedAt = now - PARK_HEALTH_MS + HEALTH_AGAIN_MS;
       })
       .finally(() => {
         parkAsking = false;
@@ -576,7 +586,8 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     nameKnown = 'unknown';
     nameOffered = false;
     ownAskedAt = -Infinity;
-    if (!s.token) nameCard.close();
+    nameCard.close();
+    gifts?.reset();
     doorsState = newDoorsState();
     doorsCard?.close();
     syncTile();
@@ -602,6 +613,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     }
   }
 
+  let wasReady = false;
   function tick(now: number): void {
     readSession(now);
     gifts?.tick(now);
@@ -609,7 +621,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     const ready = gate() === 'ready';
     if (ready) askOwnName(now);
     const want = ready && nameKnown !== 'none' && !idleOut ? liveSpaceNow() : null;
-    dot.set(onlineDotOf({ gate: gate(), named: nameKnown === 'set', status: socket.status, watchOnly: socket.watchOnly, wanted: want !== null }));
+    dot.set(onlineDotOf({ gate: gate(), named: nameKnown === 'set', status: socket.joinRefused ? 'stopped' : socket.status, watchOnly: socket.watchOnly, wanted: want !== null }));
     // Entering the square or the lobby without a public name: the card opens once (the only thing that stands between you and the others).
     if (ready && nameKnown === 'none' && !nameOffered && liveSpaceNow() !== null && !nameCard.isOpen) {
       nameOffered = true;
@@ -625,6 +637,8 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
       syncTile();
     }
     if (!joined) return watchTick(now);
+    if (doorsCard?.isOpen && socket.ready !== wasReady) doorsCard.refresh();
+    wasReady = socket.ready;
     if (peopleDoorsUntil && (now >= peopleDoorsUntil || !socket.ready)) {
       peopleDoorsUntil = 0;
       panel?.refresh();
@@ -701,21 +715,35 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
         rules,
         toast: d.toast,
         people: (box) => chat.renderPeople(box, performance.now()),
-        status: () => onlineStatusText(gate(), socket.status, ownName, socket.lastError, joined !== null && store.space === joined),
+        status: () =>
+          gate() === 'ready' && joined && socket.joinRefused
+            ? `${onlineErrorText(socket.joinRefused)}. You join by yourself as soon as it can.`
+            : onlineStatusText(gate(), socket.status, ownName, socket.lastError, joined !== null && store.space === joined),
         // ON-NAME: the own public name (asked fresh when the card opens) and the way to choose it.
         name: {
           get: async () => {
             if (ownName === null) {
+              const asked = session.token;
               const r = await cloud.publicName();
-              if (r.ok && r.value) {
+              if (!r.ok || asked !== session.token) return undefined; // no answer, or one for the account of before
+              if (r.value) {
                 ownName = r.value;
                 ownKey = liveRoomKey(r.value);
                 nameKnown = 'set';
-              } else if (r.ok) nameKnown = 'none';
+              } else nameKnown = 'none';
             }
             return ownName;
           },
           choose: () => nameCard.open(),
+        },
+        // Online went on in another tab or on another device: taking it back is the player's choice (never by itself: the two would keep throwing each other out).
+        resume: {
+          due: () => gate() === 'held' && socket.lastError === 'replaced',
+          go: () => {
+            heldFor = null;
+            leaveSpace();
+            syncTile();
+          },
         },
         openDoors: () => openDoorsNow(),
         sentOut: (box) => void sendOut.renderList(box),
@@ -726,7 +754,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
   doorsCard = v && visit
     ? createOpenDoors3d({
         ui: v.ui,
-        rows: () => (doorsState.on === null ? null : doorsState.rows),
+        rows: () => (doorsState.on === null || !socket.ready ? null : doorsState.rows),
         ask: () => askDoors(performance.now(), true),
         visit: (name) => visitDoor(name),
         visitAgain,

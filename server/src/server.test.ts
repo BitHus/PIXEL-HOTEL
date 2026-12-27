@@ -168,7 +168,7 @@ describe('cloud save', () => {
     expect(got.save.version).toBe(SAVE_VERSION);
     expect(got.save.state.player.wallet.gold).toBe(250);
     const meta = await (await fetch(`${base}/api/save/meta`, { headers: auth(token) })).json();
-    expect(meta).toEqual({ revision: 1, version: SAVE_VERSION, savedAt: now - 1000 });
+    expect(meta).toEqual({ revision: 1, version: SAVE_VERSION, savedAt: now - 1000, base: true });
   });
 
   it('the newest savedAt wins: an older upload is refused with the server meta, an equal or newer one is taken', async () => {
@@ -184,6 +184,26 @@ describe('cloud save', () => {
     const got = (await (await fetch(`${base}/api/save`, { headers: auth(token) })).json()) as { revision: number; save: { state: { player: { wallet: { gold: number } } } } };
     expect(got.revision).toBe(2);
     expect(got.save.state.player.wallet.gold).toBe(400);
+  });
+
+  it('27 DEC ?base=: an upload replaces only the save it knows; without it everything is as before', async () => {
+    const token = await register();
+    const send = (base: string, at: number) => {
+      now += 2_100;
+      return fetch(`${base_()}/api/save${base}`, { method: 'PUT', headers: { ...auth(token), 'content-type': 'application/json' }, body: saveText(at) });
+    };
+    const base_ = () => base;
+    const t0 = now;
+    expect((await send('?base=5', t0)).status).toBe(409); // it thinks there is one
+    expect((await send('?base=0', t0)).status).toBe(200);
+    const meta = await fetch(`${base}/api/save/meta`, { headers: auth(token) });
+    expect(await meta.json()).toMatchObject({ savedAt: t0, base: true });
+    expect((await send(`?base=${t0}`, t0 + 10)).status).toBe(200);
+    const late = await send(`?base=${t0}`, t0 + 20); // another device was first
+    expect(late.status).toBe(409);
+    expect(await late.json()).toMatchObject({ error: 'newer_on_server', current: { savedAt: t0 + 10 } });
+    expect((await send('?base=x', t0 + 30)).status).toBe(400);
+    expect((await send('', t0 + 30)).status).toBe(200); // an older client
   });
 
   it('keeps backups of replaced saves, at most the configured number', async () => {

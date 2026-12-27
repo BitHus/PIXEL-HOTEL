@@ -21,12 +21,12 @@ function open(state: GameState, seed = 4) {
 }
 
 describe('blocks through the GameAPI', () => {
-  it.each(['granite', 'granite_seed'] as const)('keeps %s local until the server knows it', async id => {
+  it.each(['granite', 'granite_seed'] as const)('%s can be given away (the live server knows it since 20 Dec)', async id => {
     const { api } = open(applyChange(fresh(), { reason: 'debug', materials: { [id]: 1 } }, 0)!);
     const gift = { kind: 'material', id } as const;
-    expect(await api.giftable()).not.toContainEqual(gift);
-    expect(await api.giftTake(gift, 'Mabel', 'mabel123')).toBe(false);
-    expect((await api.getInventory()).materials[id]).toBe(1);
+    expect(await api.giftable()).toContainEqual(gift);
+    expect(await api.giftTake(gift, 'Mabel', 'mabel123')).toBe(true);
+    expect((await api.getInventory()).materials[id] ?? 0).toBe(0);
   });
 
   it('buys blocks for baseValue * 3 and puts them in the bag', async () => {
@@ -45,10 +45,7 @@ describe('blocks through the GameAPI', () => {
     const { api } = open(s);
     await api.enterRoom(s.player.hotelRoomId);
     expect(await api.buyBlocks(id, 1)).toMatchObject([{ itemId: id, count: 1 }]);
-    const gift = { kind: 'material', id } as const;
-    expect(await api.giftable()).not.toContainEqual(gift);
-    expect(await api.giftTake(gift, 'Mabel', 'mabel123')).toBe(false);
-    expect((await api.getInventory()).materials[id]).toBe(1);
+    expect(await api.giftable()).toContainEqual({ kind: 'material', id });
     expect(await api.placeBlock(9, 9, id)).toMatchObject({ kind: 'placed' });
     expect((await api.getInventory()).materials[id] ?? 0).toBe(0);
     for (let i = 0; i < 4; i++) {

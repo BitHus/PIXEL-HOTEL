@@ -6,7 +6,7 @@
 // hello says newcomer, walk and sit go out on the watch socket (nothing else ever does). The WebSocket class and the
 // timers are passed in, so it runs in tests without a network. It only sends requests and hands server messages on; it draws nothing.
 import {
-  backoffJitterMs, backoffMs, LIVE_PING_MS, LIVE_PROTOCOL_VERSION, type AvatarLook, type ChatReportKind, type EmoteId, type LiveErrorCode, type LiveServerMessage, type LiveSpaceId, type LiveWatchSpace,
+  backoffJitterMs, backoffMs, LIVE_CLOSE, LIVE_PING_MS, LIVE_PROTOCOL_VERSION, type AvatarLook, type ChatReportKind, type EmoteId, type LiveErrorCode, type LiveServerMessage, type LiveSpaceId, type LiveWatchSpace,
 } from '@pixel-hotel/shared';
 
 /** The part of the browser WebSocket this uses. */
@@ -37,22 +37,25 @@ export type LiveStatus = 'off' | 'connecting' | 'open' | 'waiting' | 'stopped';
 export const FINAL_ERRORS: readonly LiveErrorCode[] = ['unauthorized', 'guest_not_allowed', 'not_tester', 'no_public_name', 'too_old', 'replaced', 'idle'];
 
 const OPEN = 1;
+/** No message at all this long after a ping = the connection is dead (a phone that changed networks keeps it 'open' for minutes). */
+const PONG_MS = 10_000;
+/** The same after the page came back on screen: somebody is looking. */
+const PONG_NUDGE_MS = 5_000;
+/** From the first try to the server's hello. */
+const HELLO_MS = 15_000;
+/** A place that was full or closed is asked again this often while you stand there. */
+export const JOIN_RETRY_MS = 20_000;
+const JOIN_RETRY: readonly LiveErrorCode[] = ['space_full', 'space_closed', 'no_space'];
 
-/** Server 41dd9640 and older profile readers reject a whole look for one unknown item.
- * Only adapt the join message until both know the MI-10 and Last Table pieces. */
+/** The server takes no empty top or bottoms (bare linen): those go as the start clothes. */
 function joinLook(look: AvatarLook): AvatarLook {
-  const out = { ...look };
-  if (!out.top || ['check_overshirt', 'motley_doublet', 'patch_coat', 'leaf_jerkin', 'last_table_waistcoat'].includes(out.top)) out.top = 't_shirt';
-  if (!out.bottoms || out.bottoms === 'vine_wrap') out.bottoms = 'trousers';
-  if (out.hat && ['sailor_cap', 'last_table_cap', 'woodsman_cap', 'plumed_beret', 'peddler_hat'].includes(out.hat)) delete out.hat;
-  if (out.outer === 'rope_sash' || out.outer === 'coin_purse') delete out.outer;
-  if (out.hand === 'lute') delete out.hand;
-  if (out.back === 'peddler_pack') delete out.back;
-  return out;
+  return { ...look, top: look.top || 't_shirt', bottoms: look.bottoms || 'trousers' };
 }
 
 export class LiveSocket {
   status: LiveStatus = 'off';
+  /** The place you stand in did not let you in (full, closed): it is asked again by itself. */
+  joinRefused: LiveErrorCode | null = null;
   /** The last refusal (for the tile: 'Not in the test', 'Claim a public name first', ...). */
   lastError: LiveErrorCode | null = null;
   private sock: SocketLike | null = null;
@@ -60,6 +63,13 @@ export class LiveSocket {
   private retry: unknown = null;
   private ping: unknown = null;
   private hello = false;
+  /** Runs out when the server says nothing (HELLO_MS while connecting, PONG_MS after a ping). */
+  private silence: unknown = null;
+  private rejoin: unknown = null;
+  /** 'unauthorized' before the hello: the close code says whether the session is bad or the sign in was only too slow. */
+  private refusedAuth = false;
+  /** The server knows the 'look' message. */
+  private lookOk = false;
   private wanted: { space: LiveSpaceId; look: AvatarLook } | null = null;
   /** WATCH: the space watched read-only (no token sent); null = a member socket. */
   private watching: LiveWatchSpace | null = null;
@@ -84,14 +94,31 @@ export class LiveSocket {
       this.status = 'off';
       return;
     }
+    this.clearTimers(); // a reconnect that was still waiting would open a second socket, and the server keeps one per account
     this.status = 'connecting';
     this.hello = false;
+    this.refusedAuth = false;
     const s = this.deps.makeSocket(this.deps.url);
     this.sock = s;
     s.onopen = () => s.send(JSON.stringify(watching ? this.watchMsg(watching) : { t: 'auth', token, v: LIVE_PROTOCOL_VERSION }));
-    s.onmessage = (e) => this.receive(e.data);
+    s.onmessage = (e) => {
+      if (s === this.sock) this.receive(e.data);
+    };
     s.onerror = () => {};
-    s.onclose = () => this.dropped(s);
+    s.onclose = (e) => this.dropped(s, e.code);
+    this.expect(HELLO_MS);
+  }
+
+  /** The server has to say something within `ms`, else the connection counts as dropped. */
+  private expect(ms: number): void {
+    if (this.silence !== null) this.deps.clearTimer(this.silence);
+    const s = this.sock;
+    this.silence = this.deps.setTimer(() => {
+      this.silence = null;
+      if (!s || s !== this.sock) return;
+      s.close();
+      this.dropped(s, 0); // a dead socket may take minutes to report its own close
+    }, ms);
   }
 
   /** Closes for good (Leave, sign out); no reconnect. */
@@ -112,8 +139,22 @@ export class LiveSocket {
   join(space: LiveSpaceId, look: AvatarLook): void {
     if (this.watching) this.stop(); // a watch socket never becomes a member: a fresh socket with auth
     this.wanted = { space, look: joinLook(look) };
+    this.stopRejoin();
     if (this.hello) this.raw({ t: 'join', ...this.wanted });
     else this.start();
+  }
+
+  /** Other clothes: the others see them at once (a server that knows 'look'), and every later join takes them along. */
+  setLook(look: AvatarLook): void {
+    if (!this.wanted) return;
+    this.wanted = { ...this.wanted, look: joinLook(look) };
+    if (this.lookOk && this.canAct()) this.raw({ t: 'look', look: this.wanted.look });
+  }
+
+  private stopRejoin(): void {
+    if (this.rejoin !== null) this.deps.clearTimer(this.rejoin);
+    this.rejoin = null;
+    this.joinRefused = null;
   }
 
   /** WATCH (owner L20): see a space read-only, without an account (a new socket, or a space change on the open watch socket). */
@@ -146,6 +187,7 @@ export class LiveSocket {
 
   leave(): void {
     this.wanted = null;
+    this.stopRejoin();
     if (this.hello) this.raw({ t: 'leave' });
   }
 
@@ -199,7 +241,10 @@ export class LiveSocket {
       this.tries = 0;
       this.status = 'off';
       this.start();
-    } else if (this.status === 'open' && this.hello) this.raw({ t: 'ping' });
+    } else if (this.status === 'open' && this.hello) {
+      this.raw({ t: 'ping' });
+      this.expect(PONG_NUDGE_MS);
+    }
   }
 
   /** True after the server's hello (requests are sent). */
@@ -220,17 +265,35 @@ export class LiveSocket {
       return;
     }
     if (!m || typeof m !== 'object' || typeof m.t !== 'string') return;
+    if (m.t === 'error' && m.code === 'unauthorized' && !this.hello && !this.watching) {
+      this.refusedAuth = true; // dropped() decides, on the close code
+      return;
+    }
+    if (this.silence !== null) this.deps.clearTimer(this.silence);
+    this.silence = null;
+    if (m.t === 'space_state') this.stopRejoin();
     if (m.t === 'hello') {
       this.hello = true;
       this.status = 'open';
       this.tries = 0;
       this.lastError = null;
       this.granted = this.watching !== null && this.watchLook !== null && m.newcomer === true;
+      this.lookOk = m.look === true;
       this.schedulePing();
       if (this.wanted) this.raw({ t: 'join', ...this.wanted });
     } else if (m.t === 'error') {
       this.lastError = m.code;
       if (FINAL_ERRORS.includes(m.code) || this.watching) this.status = 'stopped';
+      else if (this.wanted && JOIN_RETRY.includes(m.code)) {
+        const said = this.joinRefused === m.code;
+        this.stopRejoin();
+        this.joinRefused = m.code;
+        this.rejoin = this.deps.setTimer(() => {
+          this.rejoin = null;
+          if (this.hello && this.wanted) this.raw({ t: 'join', ...this.wanted });
+        }, JOIN_RETRY_MS);
+        if (said) return; // the same answer again is no news
+      }
     }
     for (const fn of this.listeners) fn(m);
   }
@@ -242,18 +305,28 @@ export class LiveSocket {
       if (!this.hello) return;
       this.raw({ t: 'ping' });
       this.schedulePing();
+      this.expect(PONG_MS);
     }, LIVE_PING_MS);
   }
 
   private clearTimers(): void {
     if (this.retry !== null) this.deps.clearTimer(this.retry);
     if (this.ping !== null) this.deps.clearTimer(this.ping);
+    if (this.silence !== null) this.deps.clearTimer(this.silence);
     this.retry = null;
     this.ping = null;
+    this.silence = null;
+    this.stopRejoin();
   }
 
-  private dropped(s: SocketLike): void {
+  private dropped(s: SocketLike, code: number): void {
     if (s !== this.sock) return;
+    if (this.refusedAuth && code === LIVE_CLOSE.policy) {
+      this.status = 'stopped';
+      this.lastError = 'unauthorized';
+      for (const fn of this.listeners) fn({ t: 'error', code: 'unauthorized' });
+      if (s !== this.sock) return; // a listener closed or restarted it
+    }
     this.sock = null;
     this.hello = false;
     this.clearTimers();

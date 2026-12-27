@@ -28,7 +28,7 @@
 // member as 'joined' when the shown look changed (a save that lagged the client by a sync interval heals within seconds).
 
 import {
-  LIVE_AUTH_MS, LIVE_BREACHES_CLOSE, LIVE_IDLE_MS, LIVE_MSG_MAX_BYTES, LIVE_MSG_PER_S, LIVE_PROTOCOL_VERSION, LIVE_ROOM_MAX, LIVE_SILENCE_MS, LIVE_SOCKETS_MAX,
+  LIVE_AUTH_MS, LIVE_CLOSE, LIVE_LOOK_GAP_MS, LIVE_BREACHES_CLOSE, LIVE_IDLE_MS, LIVE_MSG_MAX_BYTES, LIVE_MSG_PER_S, LIVE_PROTOCOL_VERSION, LIVE_ROOM_MAX, LIVE_SILENCE_MS, LIVE_SOCKETS_MAX,
   LIVE_SPACE_MAX, LIVE_WATCH_GAP_MS, LIVE_WATCH_IDLE_MS, LIVE_WS_PATH, liveSpaceDef, newChatGate, parseClientMessage, watcherView, type ChatGateState,
   LIVE_DOORS_GAP_MS, liveRoomId, pickOpenDoors, type DoorHost,
   takeToken, LIVE_NEWCOMER_SPACE_MAX, type AvatarLook, type LiveBucket, type LiveClientMessage, type LiveErrorCode, type LiveServerMessage, type LiveSpaceDef, type LiveSpaceId,
@@ -50,8 +50,6 @@ import { createLookCheck } from './lookCheck.ts';
 import { createLiveProfiles } from './profile.ts';
 import { LiveSpace } from './space.ts';
 
-/** Close codes (4000+ = ours); an `error` message with the reason goes first. */
-export const LIVE_CLOSE = { policy: 4001, breach: 4002, silent: 4003, replaced: 4004, off: 4005, idle: 4006 } as const;
 export const LIVE_SWEEP_MS = 5_000;
 /** The chat log prune runs this often (inside the sweep). */
 export const LIVE_PRUNE_MS = 3_600_000;
@@ -96,6 +94,7 @@ interface Conn {
   newcomerIn: boolean;
   /** AD6: the look this member asked to wear at its last join (null = not a member); others see lookCheck's version of it. */
   askedLook: AvatarLook | null;
+  lookAt: number;
 }
 
 export interface LiveHub {
@@ -266,6 +265,16 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
     send(c, { t: 'doors', on: true, rows: pickOpenDoors(hosts, accountId) });
   };
 
+  /** Shows a member in the look it asked for (as far as its stored wardrobe goes); the others hear of a real change only. */
+  const showLook = (c: Conn): void => {
+    const member = c.space?.members.get(c.sid);
+    if (!c.space || !member || !c.askedLook || c.accountId === null) return;
+    const look = looks.forAccount(c.accountId, c.askedLook);
+    if (JSON.stringify(look) === JSON.stringify(member.look)) return;
+    member.look = look;
+    broadcast(c.space, { t: 'joined', member: c.space.view(member) }, c.sid);
+  };
+
   const handle = (c: Conn, m: LiveClientMessage, t: number): void => {
     if (c.accountId === null) {
       if (c.watcher) {
@@ -297,7 +306,7 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
       c.tokenHash = tokenHashOf(m.token);
       c.mutes = loadMutes(db, who.accountId);
       markOnline(db, who.accountId, c.sid, name, t);
-      return send(c, { t: 'hello', you: c.sid, v: LIVE_PROTOCOL_VERSION });
+      return send(c, { t: 'hello', you: c.sid, v: LIVE_PROTOCOL_VERSION, look: true });
     }
     switch (m.t) {
       case 'auth':
@@ -318,6 +327,11 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
         broadcast(s, { t: 'joined', member: r.member }, c.sid);
         return chat.joined(c);
       }
+      case 'look':
+        if (!c.space || t - c.lookAt < LIVE_LOOK_GAP_MS) return;
+        c.lookAt = t;
+        c.askedLook = m.look;
+        return showLook(c);
       case 'leave':
         return leaveSpace(c);
       case 'walk': {
@@ -354,7 +368,7 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
     const c: Conn = {
       ws, sid: nextSid++, accountId: null, name: '', bucket: { tokens: LIVE_MSG_PER_S, at: t }, breaches: 0, heard: t, opened: t, space: null,
       ip: ipKeyOf(req), tokenHash: '', acted: t, mutes: new Set(), gate: newChatGate(), watcher: false, watch: null, watchedAt: t, doorsAt: -Infinity,
-      newcomerLook: null, newcomerIn: false, askedLook: null,
+      newcomerLook: null, newcomerIn: false, askedLook: null, lookAt: -Infinity,
     };
     conns.add(c);
     ws.on('message', (data, isBinary) => {
@@ -476,15 +490,7 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
     },
     newcomers: (id) => spaces.get(id)?.newcomers ?? 0,
     saveStored: (accountId) => {
-      for (const c of conns) {
-        if (c.accountId !== accountId || !c.space || !c.askedLook) continue;
-        const member = c.space.members.get(c.sid);
-        if (!member) continue;
-        const look = looks.forAccount(accountId, c.askedLook);
-        if (JSON.stringify(look) === JSON.stringify(member.look)) continue;
-        member.look = look;
-        broadcast(c.space, { t: 'joined', member: c.space.view(member) }, c.sid);
-      }
+      for (const c of conns) if (c.accountId === accountId) showLook(c);
     },
   };
 }

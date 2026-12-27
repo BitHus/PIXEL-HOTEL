@@ -98,15 +98,14 @@ describe('LiveSocket', () => {
     r.fire(25_000);
     expect(s.sent[3]).toEqual({ t: 'ping' });
   });
-  it('queues a compatible outfit and reconnects with it without changing the local outfit', () => {
+  it('sends the real outfit, now and after a reconnect; only bare linen goes as the start clothes (the server takes no empty slot)', () => {
     const r = rig();
-    const local = Object.freeze({ ...look, hat: 'last_table_cap', outer: 'cloak', top: 'last_table_waistcoat', bottoms: 'vine_wrap', hand: 'lute', back: 'peddler_pack' });
-    const joined = { t: 'join', space: 'square', look: { ...look, top: 't_shirt', bottoms: 'trousers', outer: 'cloak' } };
-    r.live.join('square', local);
+    const worn = { ...look, hat: 'last_table_cap', top: 'last_table_waistcoat', bottoms: '', hand: 'lute', back: 'peddler_pack' };
+    const joined = { t: 'join', space: 'square', look: { ...worn, bottoms: 'trousers' } };
+    r.live.join('square', worn);
     for (const i of [0, 1]) {
       const sock = r.sockets[i]!;
       sock.open();
-      expect(sock.sent).toHaveLength(1);
       sock.server({ t: 'hello', you: i + 1, v: 1 });
       expect(sock.sent[1]).toEqual(joined);
       expect(parseClientMessage(JSON.stringify(sock.sent[1]))).toEqual(joined);
@@ -114,32 +113,6 @@ describe('LiveSocket', () => {
         sock.drop();
         r.fire(1_000);
       }
-    }
-    expect(local.hat).toBe('last_table_cap');
-    expect(local.top).toBe('last_table_waistcoat');
-  });
-
-  it('keeps supported pieces on immediate joins and covers the previous clothing release and linen', () => {
-    const r = rig();
-    r.live.start();
-    const sock = r.sockets[0]!;
-    sock.open();
-    sock.server({ t: 'hello', you: 1, v: 1 });
-    const supported = { ...look, hat: 'wool_cap', outer: 'belt', hand: 'landing_net', back: 'fish_basket' };
-    r.live.join('hotel', supported);
-    expect(sock.sent.at(-1)).toEqual({ t: 'join', space: 'hotel', look: supported });
-    for (const [hat, top, outer] of [
-      ['woodsman_cap', 'check_overshirt', 'rope_sash'],
-      ['plumed_beret', 'motley_doublet', 'coin_purse'],
-      ['peddler_hat', 'leaf_jerkin', 'rope_sash'],
-      ['last_table_cap', 'patch_coat', 'coin_purse'],
-      ['last_table_cap', 'last_table_waistcoat', 'rope_sash'],
-      ['last_table_cap', '', 'coin_purse'],
-    ] as const) {
-      r.live.join('hotel', { ...look, hat, top, outer, bottoms: '' });
-      const joined = { t: 'join', space: 'hotel', look: { ...look, top: 't_shirt', bottoms: 'trousers' } };
-      expect(sock.sent.at(-1)).toEqual(joined);
-      expect(parseClientMessage(JSON.stringify(sock.sent.at(-1)))).toEqual(joined);
     }
   });
 
@@ -219,7 +192,112 @@ describe('LiveSocket', () => {
     const sock = new FakeSocket();
     live.start();
     sock.drop();
-    expect(waits).toEqual([500]); // 0.5 x 1 s
+    expect(waits.at(-1)).toBe(500); // 0.5 x 1 s
+  });
+});
+
+describe('27 DEC bug hunt: the connection', () => {
+  const online = (r: ReturnType<typeof rig>, extra: { look?: true } = {}) => {
+    r.live.join('square', look);
+    const s = r.sockets.at(-1)!;
+    s.open();
+    s.server({ t: 'hello', you: 1, v: 1, ...extra });
+    return s;
+  };
+  it('walking to another place while a reconnect waits opens ONE new socket (it used to open two and lock itself out as "replaced")', () => {
+    const r = rig();
+    online(r).drop();
+    const wait = r.timers.find((t) => t.ms === 1_000)!;
+    r.live.leave();
+    r.live.join('hotel', look);
+    expect(r.sockets).toHaveLength(2);
+    expect(r.timers).not.toContain(wait);
+    r.sockets[1]!.open();
+    r.sockets[1]!.server({ t: 'hello', you: 2, v: 1 });
+    expect(r.live.status).toBe('open');
+  });
+  it('a message of a socket that was let go changes nothing', () => {
+    const r = rig();
+    const s = online(r);
+    r.live.stop();
+    r.live.join('hotel', look);
+    s.server({ t: 'error', code: 'replaced' });
+    expect(r.live.status).toBe('connecting');
+    expect(r.live.lastError).toBeNull();
+  });
+  it('no answer to a ping = the connection is dead: it closes and reconnects; any message counts as an answer', () => {
+    const r = rig();
+    const s = online(r);
+    r.fire(25_000);
+    s.server({ t: 'pong', at: 1 });
+    expect(r.timers.some((t) => t.ms === 10_000)).toBe(false);
+    r.fire(25_000);
+    r.fire(10_000);
+    expect(s.readyState).toBe(3);
+    expect(r.live.status).toBe('waiting');
+    r.fire(1_000);
+    expect(r.sockets).toHaveLength(2);
+  });
+  it('back on screen a dead connection is noticed sooner; a socket that never gets through is given up', () => {
+    const r = rig();
+    online(r);
+    r.live.nudge();
+    r.fire(5_000);
+    expect(r.live.status).toBe('waiting');
+    r.fire(1_000);
+    r.fire(15_000); // never said hello
+    expect(r.live.status).toBe('waiting');
+    expect(r.timers).toHaveLength(1);
+  });
+  it('too slow with the sign in (close 4003) tries again; a session the server does not know stays final', () => {
+    const r = rig();
+    const heard: string[] = [];
+    r.live.onMessage((m) => void (m.t === 'error' && heard.push(m.code)));
+    r.live.join('square', look);
+    r.sockets[0]!.open();
+    r.sockets[0]!.server({ t: 'error', code: 'unauthorized' });
+    r.sockets[0]!.onclose?.({ code: 4003 });
+    expect([r.live.status, heard]).toEqual(['waiting', []]);
+    r.fire(1_000);
+    r.sockets[1]!.open();
+    r.sockets[1]!.server({ t: 'error', code: 'unauthorized' });
+    r.sockets[1]!.onclose?.({ code: 4001 });
+    expect([r.live.status, r.live.lastError, heard]).toEqual(['stopped', 'unauthorized', ['unauthorized']]);
+    expect(r.timers).toHaveLength(0);
+  });
+  it('a full place is asked again every 20 s while you stand there, and said once', () => {
+    const r = rig();
+    const s = online(r);
+    const heard: string[] = [];
+    r.live.onMessage((m) => void (m.t === 'error' && heard.push(m.code)));
+    const joins = () => s.sent.filter((m) => (m as { t: string }).t === 'join').length;
+    s.server({ t: 'error', code: 'space_full' });
+    expect(r.live.joinRefused).toBe('space_full');
+    r.fire(20_000);
+    expect(joins()).toBe(2);
+    s.server({ t: 'error', code: 'space_full' });
+    expect(heard).toEqual(['space_full']);
+    r.fire(20_000);
+    s.server({ t: 'space_state', space: 'square', members: [], at: 0 });
+    expect(r.live.joinRefused).toBeNull();
+    expect(r.timers.some((t) => t.ms === 20_000)).toBe(false);
+    s.server({ t: 'error', code: 'space_full' });
+    r.live.leave();
+    expect(r.timers.some((t) => t.ms === 20_000)).toBe(false);
+  });
+  it('other clothes: a server that knows the message hears it at once, an older one never gets it; a reconnect has the new look', () => {
+    for (const knows of [true, false]) {
+      const r = rig();
+      const s = online(r, knows ? { look: true } : {});
+      const hat = { ...look, hat: 'wool_cap' };
+      r.live.setLook(hat);
+      expect(s.sent.at(-1)).toEqual(knows ? { t: 'look', look: hat } : { t: 'join', space: 'square', look });
+      s.drop();
+      r.fire(1_000);
+      r.sockets[1]!.open();
+      r.sockets[1]!.server({ t: 'hello', you: 2, v: 1 });
+      expect(r.sockets[1]!.sent.at(-1)).toEqual({ t: 'join', space: 'square', look: hat });
+    }
   });
 });
 

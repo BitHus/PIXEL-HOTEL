@@ -19,8 +19,10 @@ export interface VisitPanelDeps {
   people?: (box: HTMLElement) => void;
   /** The status line (online as ..., connecting, a refusal); absent = no line. */
   status?: () => string;
-  /** ON-NAME: the own public name (null = none yet) and the card to choose it; absent = no name row. */
-  name?: { get(): Promise<string | null>; choose(): void };
+  /** ON-NAME: the own public name (null = none yet, undefined = no answer) and the card to choose it; absent = no name row. */
+  name?: { get(): Promise<string | null | undefined>; choose(): void };
+  /** Online went to another tab or device: true = offer to take it back here. */
+  resume?: { due(): boolean; go(): void };
   /** SEND OUT (online/sendOut3d.ts): fills the 'Kept out' box under the door (empty = nobody). */
   sentOut?: (box: HTMLElement) => void;
   /** JOB 6: opens the open doors list; false = not usable now (the button then hides). Absent = no button. */
@@ -69,6 +71,7 @@ export function createVisitPanel3d(d: VisitPanelDeps): VisitPanel3d {
       <button type="button" class="btn online-visit-x" aria-label="Close">×</button>
     </div>
     <p class="online-visit-status"></p>
+    <button type="button" class="btn oc-primary online-visit-resume" style="display:none">Play online here</button>
     <div class="online-people"></div>
     <div class="online-visit-me" style="display:none">
       <span class="online-visit-me-text"></span>
@@ -99,9 +102,12 @@ export function createVisitPanel3d(d: VisitPanelDeps): VisitPanel3d {
   let isOpen = false;
   const statusEl = q<HTMLElement>('.online-visit-status');
   const peopleEl = q<HTMLElement>('.online-people');
+  const resumeBtn = q<HTMLButtonElement>('.online-visit-resume');
+  resumeBtn.addEventListener('click', () => d.resume?.go());
   const refresh = (): void => {
     if (!isOpen) return;
     if (d.status) statusEl.textContent = d.status();
+    resumeBtn.style.display = d.resume?.due() ? '' : 'none';
     // Not while a Report reason is being chosen (a redraw would drop it).
     if (d.people && !peopleEl.querySelector('.online-report-kinds')) d.people(peopleEl);
   };
@@ -137,8 +143,8 @@ export function createVisitPanel3d(d: VisitPanelDeps): VisitPanel3d {
     if (!d.name) return;
     const name = await d.name.get();
     meRow.style.display = 'flex';
-    meText.textContent = name ? `Your public name: ${name}` : 'No public name yet';
-    chooseBtn.style.display = name ? 'none' : '';
+    meText.textContent = name ? `Your public name: ${name}` : name === null ? 'No public name yet' : 'No connection: your public name comes back with it.';
+    chooseBtn.style.display = name === null ? '' : 'none';
     refresh();
   }
   chooseBtn.addEventListener('click', () => d.name?.choose());

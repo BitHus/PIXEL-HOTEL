@@ -9,7 +9,7 @@
 // shared sync time is a planSync 'ask' (the save choice), never a silent overwrite either way. The guest device secret stays (it is the
 // only key to a guest's cloud save). No server call, no SAVE bump.
 import { FIRST_TEN_KEY, GUIDE_FIRST_SEED_KEY, GUIDE_V2_KEY, LAND_DEED_KEY, START_TRIAL_KEY } from '@pixel-hotel/shared';
-import { CLOUD_GUEST_OFF_KEY, CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_SESSION_KEY } from './cloudSave.ts';
+import { CLOUD_ENDED_KEY, CLOUD_GUEST_OFF_KEY, CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_OWNER_KEY, CLOUD_SENT_KEY, CLOUD_SESSION_KEY } from './cloudSave.ts';
 import { EPOCH_NOTE_KEY, PLAYER_RESET_MARK, archiveForPlayerReset } from './epoch.ts';
 import type { SaveStorage } from './saveStorage.ts';
 
@@ -73,7 +73,7 @@ export const FIRST_HOUR_KEYS: readonly string[] = [
 /** First-hour marks kept in the plain browser storage (no 3D prefix): the hotel shape hint and the land arrival. */
 export const RAW_FIRST_HOUR_KEYS: readonly string[] = ['pb_shape_hint', 'pb_realm_arrival', 'pb_realm_punchglow', 'pb_land_lastvisit'];
 /** The cloud keys dropped (signed out on this device); CLOUD_DEVICE_KEY (guest secret) and the age-13 tick stay. */
-export const RESET_CLOUD_KEYS: readonly string[] = [CLOUD_SESSION_KEY, CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY];
+export const RESET_CLOUD_KEYS: readonly string[] = [CLOUD_SESSION_KEY, CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_OWNER_KEY, CLOUD_SENT_KEY, CLOUD_ENDED_KEY];
 
 export interface ResetResult {
   ok: boolean;

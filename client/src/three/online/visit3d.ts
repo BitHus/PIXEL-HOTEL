@@ -20,6 +20,8 @@ export interface Visit3dDeps {
   me: OwnAvatar3d;
   /** The room shown now (the door zone check). */
   shownRoom(): Room;
+  /** On the land or in a run (the room is not on screen). */
+  away(): boolean;
   /** The default seats place (sit / lie through the guarded api). */
   seats: Place3d;
   /** places3d.showData: fade, the view, the avatar at `at`. False = busy. */
@@ -57,6 +59,10 @@ export function createVisit3d(d: Visit3dDeps): Visit3d {
   const doorWatch = createDoorWatch();
   const DOOR: DoorHere = { key: 'visit-door', out: OUT_DOWN, label: 'Leave the room', go: () => void leave() };
   let going = false;
+  /** The visit that waits for the server's answer (a newer step makes it void); null = none. */
+  let asking: symbol | null = null;
+  /** Puts the guard of the room shown now back (a next visit that could not open took its place). */
+  let guardHere: (() => void) | null = null;
 
   function walkTo(to: Point, then: (() => void) | null = null): void {
     void d.api.walk(to).then((path) => {
@@ -90,18 +96,25 @@ export function createVisit3d(d: Visit3dDeps): Visit3d {
 
   const exit = (): void => {
     guard.exit();
+    guardHere = null;
     key = null;
   };
 
   async function visit(name: string): Promise<boolean> {
-    if (going) return false;
+    if (going || asking) return false;
     const typed = name.trim();
     if (!typed) return false;
     const started = generation;
     const member = d.member?.() ?? null;
-    going = true;
+    const from = { room: d.shownRoom().id, away: d.away() };
+    const mine = Symbol('visit');
+    asking = mine;
     try {
       const r = await d.cloud.visitByName(typed);
+      // Left the room, or walked on to the land or into a run, while the answer was under way: it no longer counts.
+      if (asking !== mine || d.shownRoom().id !== from.room || d.away() !== from.away) return false;
+      asking = null;
+      going = true;
       if (!r.ok) {
         d.toast(visitErrorText(r.error));
         return false;
@@ -112,11 +125,16 @@ export function createVisit3d(d: Visit3dDeps): Visit3d {
         return false;
       }
       const at = roomArrival(made.room);
-      guard.enter(made, () => d.me.pos, { lookup: getFurnitureType, viewItems: made.items, anchor: at, showcases: visitShowcases(r.value.view, made.items) });
+      const guardIt = (): void => guard.enter(made, () => d.me.pos, { lookup: getFurnitureType, viewItems: made.items, anchor: at, showcases: visitShowcases(r.value.view, made.items) });
+      const before = guardHere;
+      guardIt();
       if (!(await d.show(made.room, made.items, at))) {
-        guard.exit();
+        // Still in another visited room: its guard has to stay, else building there would reach the player's own save.
+        if (key && before) before();
+        else guard.exit();
         return false;
       }
+      guardHere = guardIt;
       key = liveRoomKey(typed);
       owner = r.value.view.owner.name;
       // A sign-out during the request or the fade must not restore the previous account's visit.
@@ -125,12 +143,14 @@ export function createVisit3d(d: Visit3dDeps): Visit3d {
       d.toast(`${owner}'s room. To leave: door mat, Leave the room.`);
       return true;
     } finally {
+      if (asking === mine) asking = null;
       going = false;
     }
   }
 
   async function leave(): Promise<void> {
     if (!key || going) return;
+    asking = null; // a visit still waiting for its answer never holds the door
     going = true;
     try {
       await d.openSuite();
