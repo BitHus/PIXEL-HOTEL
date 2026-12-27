@@ -272,7 +272,8 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
   if (glows.length > 0) {
     const merged = new THREE.Mesh(glows.length === 1 ? glows[0]! : mergeAll(glows), bakedGlow);
     group.add(merged);
-    fire = forgeFire(merged.geometry);
+    merged.name = 'stallGlow'; // the close look puts these flames out while it shows its own (station/forgeScene3d.ts, userData.low)
+    fire = forgeFire(merged);
     owned.push(merged.geometry);
   }
 
@@ -398,17 +399,17 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
 }
 
 /** The smith's fire moves: the tips of its flames in the one glow mesh dance (a few dozen corners, no draw call more). */
-function forgeFire(g: THREE.BufferGeometry): ((t: number) => void) | null {
+function forgeFire(m: THREE.Mesh): ((t: number) => void) | null {
   const at = getStall('square_anvil')?.cell;
   if (!at) return null;
-  const p = g.getAttribute('position') as THREE.BufferAttribute;
+  const p = m.geometry.getAttribute('position') as THREE.BufferAttribute;
   const tips: { i: number; x: number; up: number }[] = [];
   for (let i = 0; i < p.count; i++) if (inFire(p.getX(i) - at.c, p.getY(i), p.getZ(i) - at.r)) tips.push({ i, x: p.getX(i) - at.c, up: p.getY(i) - FIRE.y });
   if (tips.length === 0) return null;
   p.setUsage(THREE.DynamicDrawUsage);
   const [a, b] = [tips[0]!.i, tips[tips.length - 1]!.i];
   return (t) => {
-    for (const c of tips) p.setY(c.i, FIRE.y + flicker(c.up, c.x, t));
+    for (const c of tips) p.setY(c.i, FIRE.y + (m.userData.low ? 0 : flicker(c.up, c.x, t)));
     p.clearUpdateRanges();
     p.addUpdateRange(a * 3, (b - a + 1) * 3);
     p.needsUpdate = true;

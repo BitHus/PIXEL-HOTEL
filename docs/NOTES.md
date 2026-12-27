@@ -22048,6 +22048,7 @@ The earth band's floor is dark and cool under warm walls (mineBand.ts), so finds
 - square/stallBake.ts bakes an open stall and drops the triangles no camera can see; the list is client/src/three/square/stallHidden.json. After ANY change to stallModels3d.ts / stallKit3d.ts: start Vite and run `node e2e/tools/stall-alone.mjs <port> --hidden` (stallTris.test.ts fails until then; the game itself then just keeps every triangle).
 - `node e2e/tools/stall-alone.mjs <port> <outDir> <tag> --ref=<folder with kraam-<id>.png>` puts every stall beside its drawing.
 - Rounded timber without triangles: block / stick / beam lean their normals out to the corners (stallKit3d.ts soften). chunk() is the bevelled block for feet, joints and cap stones.
+- THE SMITH'S HEARTH 27 DEC (sheet Bladen/smidshaard.png) exists twice: light in stallModels3d.ts hearth(), stone by stone in assets/models/forge.glb (art-src/blender/build_forge.py) for the close look, which closes round the light one. Change a size in both, then run stall-alone.mjs --hidden. squareTris.test.ts has almost no room left.
 - The forge fire (FIRE), the anvil (ANVIL) and the smith's chimney live in square/stallMarks.ts; fire flickers inside the one glow mesh.
 
 ## Bag and shop pictures are real pixels (24 Dec)

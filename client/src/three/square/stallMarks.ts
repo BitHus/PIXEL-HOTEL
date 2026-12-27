@@ -11,14 +11,15 @@ export const STAND = [0.65, -0.43] as const;
 export const STAND_YAW = -1.25;
 /** Where the player walks to for the forge, from the middle of the anvil (cells): before it, so the close look (station/forgeScene3d.ts) is one step on. */
 export const FRONT = [-0.3, 0.75] as const;
-/** The foot of the forge fire in the stall's frame: the middle of its mouth. */
-export const FIRE = { x: 2.38, y: 0.83, z: 1.4 } as const;
+/** The foot of the forge fire in the stall's frame: on the hearth's floor, inside the mouth (its front: MOUTH). */
+export const FIRE = { x: 2.38, y: 0.83, z: 1.17 } as const;
+export const MOUTH = 1.395;
 /** What counts as a tap on the forge itself (stall's frame): the anvil and the stone body with the fire, not the counter or the smith beside it. */
 export const FORGE_BOX = new THREE.Box3(new THREE.Vector3(2.0, 0, 0.45), new THREE.Vector3(2.85, 1.6, 2.1));
 /** The top of the smith's chimney in the town: it smokes with the houses (townSmoke3d.ts). */
 export function smithChimney(): { x: number; y: number; z: number; s: number }[] {
   const at = getStall('square_anvil')?.cell;
-  return at ? [{ x: at.c + 2.38, y: 3.55, z: at.r + 0.9, s: 1.25 }] : [];
+  return at ? [{ x: at.c + 2.38, y: 3.55, z: at.r + 0.88, s: 1.25 }] : [];
 }
 
 /** The forge's flames: how high a corner that stands `up` over the coals reaches now (its tips dance, its foot stays). Pure. */

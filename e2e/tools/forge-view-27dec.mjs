@@ -1,5 +1,5 @@
 // THE FORGE OVER THE SHOULDER (27 Dec), played with real touches (or the mouse from 1000 px wide).
-// node e2e/tools/forge-view-27dec.mjs <port> <outdir>   (VP=WxH, HOUR=0..23, LOOK=json of the doll's clothes, SLOW=1: processor 4x slower, ONLY=look, CALM=1, OLD=1: the version before)
+// node e2e/tools/forge-view-27dec.mjs <port> <outdir>   (VP=WxH, HOUR=0..23, LOOK=json of the doll's clothes, SLOW=1: processor 4x slower, ONLY=look, CALM=1, OLD=1: the version before, TURN=1: round the smithy on the square, DPR=2)
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 
@@ -8,7 +8,7 @@ mkdirSync(out, { recursive: true });
 const [vw, vh] = (process.env.VP ?? '360x780').split('x').map(Number);
 const touch = vw < 1000;
 const browser = await chromium.launch({ args: ['--use-angle=d3d11', '--ignore-gpu-blocklist'] });
-const page = await (await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: touch, isMobile: touch, reducedMotion: process.env.CALM ? 'reduce' : 'no-preference' })).newPage();
+const page = await (await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: touch, isMobile: touch, deviceScaleFactor: Number(process.env.DPR ?? 1), reducedMotion: process.env.CALM ? 'reduce' : 'no-preference' })).newPage();
 const cdp = await page.context().newCDPSession(page);
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
@@ -70,6 +70,10 @@ try {
   await page.waitForFunction(() => !window.__ph3d.me.c.walking, null, { timeout: 40000 });
   await wait(1200);
   await shot('square');
+  if (process.env.TURN) { // all round the smithy on the square (C held = a turn)
+    for (let i = 1; i < 6; i++) { await page.keyboard.down('c'); await wait(620); await page.keyboard.up('c'); await wait(800); log('yaw', await page.evaluate(() => +((window.__ph3d.rig.yaw * 180) / Math.PI).toFixed(0))); await shot(`turn${i}`); }
+    throw new Error('only');
+  }
   const spot = () => page.evaluate(() => { const { rig } = window.__ph3d; const V = rig.camera.position.constructor; return rig.toScreen(new V(window.__anvil.c + 2.36, 0.75, window.__anvil.r + 1.9)); });
   if (process.env.SLOW) await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   const gaps = frames(110);

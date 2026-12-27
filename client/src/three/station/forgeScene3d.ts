@@ -1,8 +1,8 @@
 // THE FORGE OVER YOUR OWN SHOULDER (owner 27 Dec: 'zoveel mogelijk het poppetje erin', sheet Bladen/poppetje-aan-het-werk.png, panel 6): the view glides
 // down behind your doll at the smith's own forge on the square. It holds the bar with the tongs and beats it: the lump comes glowing out of the fire,
 // gets longer and flatter with every blow and cools to the metal's own colour. Look only: what is made is forge3d.ts's, the numbers are forgeShot.ts's.
-// Built in code, not in Blender: an anvil, tongs and a hammer are sawn, forged and turned shapes from models/craft.ts, in the town's own iron and wood. The
-// set stands OVER the town's small anvil; the forge, its fire and the smith behind it are the real ones.
+// The hearth and the anvil are made in Blender (round stones, a forged waist); tongs, hammer and stump are turned shapes from models/craft.ts. The set stands OVER
+// the town's light copies; the smith behind it is the real one.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { reducedMotion } from '../kit.ts';
@@ -31,7 +31,7 @@ const RAD = Math.PI / 180;
 /** From the bar's end to the hand. */
 const TONGS_WAY = new THREE.Vector3(-0.8, 0.3, 0.36).normalize();
 /** Where the bar comes from: the mouth of the fire. */
-const FROM_FIRE = new THREE.Vector3(-0.06, 0.16, FIRE.z - ANVIL.z + 0.12);
+const FROM_FIRE = new THREE.Vector3(-0.06, 0.16, FIRE.z - ANVIL.z + 0.24);
 /** How hot the bar is after 0, 1 and 2 blows, and how long it takes to cool down after the last (s). */
 const HEAT = [1, 0.62, 0.34] as const;
 const COOL_S = 1.6;
@@ -41,11 +41,13 @@ const SPARK_S = 0.42;
 /** Smooth forged iron: so near, the worn flecks of the shared finish (made for the view from far away) read as marble. */
 const IRON = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.08 });
 IRON.name = 'forgeIron';
+const STONE = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94 });
+STONE.name = 'forgeStone';
 const smooth = (g: THREE.Group): THREE.Group => {
   g.traverse((o) => { if (o instanceof THREE.Mesh) o.material = IRON; });
   return g;
 };
-/** What stands still: the stump and the step (wood), and the anvil on it. */
+/** What stands still in wood: the stump with its iron band, and the step. */
 function stumpAndStep(): THREE.Group {
   const g = new THREE.Group();
   const c = new Craft(0);
@@ -54,27 +56,26 @@ function stumpAndStep(): THREE.Group {
   // The step.
   for (const s of [-1, 1]) c.board(0.06, SMITH.step - 0.06, 0.4, 'chestnut', SMITH.x + s * 0.24, 0, SMITH.z, { edge: 0.012 });
   for (const [i, s] of [-1, 1].entries()) c.board(0.64, 0.06, 0.22, i ? 'castleOak' : 'chestnut', SMITH.x, SMITH.step - 0.06, SMITH.z + s * 0.114, { edge: 0.014, grain: 'x', streaks: 2 });
+  c.band(0.386, 0.25, 0.32, 0.014, 14, 'ironDark');
   c.finish(g);
   return g;
 }
-function anvil(): THREE.Group {
-  const g = new THREE.Group();
-  const c = new Craft(0);
-  c.band(0.386, 0.25, 0.32, 0.014, 14, 'ironDark');
-  // The anvil: a broad foot, a narrow waist, the block with its hard face, the horn to the right.
-  c.board(0.62, 0.075, 0.36, 'cast', 0, 0.42, 0, { edge: 0.02 });
-  c.sawn([[-0.29, 0.49], [-0.2, 0.505], [-0.15, 0.53], [-0.145, 0.555], [-0.19, 0.585], [-0.33, 0.615], [-0.46, 0.655], [-0.46, 0.8], [0.33, 0.8], [0.32, 0.66], [0.27, 0.615], [0.17, 0.585], [0.145, 0.555], [0.15, 0.53], [0.2, 0.505], [0.29, 0.49]], 0.275, 'cast', 0, 0, 0, { edge: 0.03 });
-  c.board(0.84, 0.105, 0.31, 'castLit', -0.065, TOP - 0.105, 0, { edge: 0.018 });
-  c.turn([[0, 0], [0.115, 0], [0.108, 0.07], [0.088, 0.17], [0.055, 0.27], [0.022, 0.33], [0, 0.335]], 14, 'castLit', 0.345, TOP - 0.118, 0, { rot: [0, 0, -Math.PI / 2 + 0.13] });
-  c.finish(g);
-  return smooth(g);
+/** THE HEARTH AND THE ANVIL (27 Dec, sheet Bladen/smidshaard.png), made in Blender stone by stone (art-src/blender/build_forge.py): the hearth closes round the
+ *  town's own light copy (stallModels3d.ts), the anvil stands on the stump. Until it is in, the town's stay. */
+async function hearthAndAnvil(ember: THREE.Material): Promise<THREE.Group> {
+  const [{ GLTFLoader }, { default: url }] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('../../assets/models/forge.glb?url')]);
+  const { scene } = await new GLTFLoader().loadAsync(url);
+  const looks: Record<string, THREE.Material> = { forgeStone: STONE, forgeIron: IRON, forgeEmber: ember };
+  scene.traverse((o) => { if (o instanceof THREE.Mesh) o.material = looks[o.name] ?? STONE; });
+  scene.position.set(-ANVIL.x, 0, -ANVIL.z); // it is made in the stall's frame
+  return scene;
 }
 /** The hammer: the fist at 0, the handle up, the head's two faces along z. */
 function hammerModel(): THREE.Group {
   const g = new THREE.Group();
   const c = new Craft(0, 0);
   const l = HAMMER.long;
-  c.turn([[0, -0.13], [0.026, -0.125], [0.033, -0.09], [0.027, 0], [0.024, l - 0.1], [0.028, l + 0.09], [0, l + 0.1]], 12, 'honey');
+  c.turn([[0, -0.13], [0.026, -0.125], [0.033, -0.09], [0.027, 0], [0.024, l - 0.1], [0.024, l + 0.04], [0, l + 0.05]], 12, 'honey');
   c.finish(g);
   const head = new THREE.Group();
   const f = HAMMER.face;
@@ -131,29 +132,35 @@ export class ForgeScene3d extends CloseLook3d {
         gl_FragColor = vec4(c, 1.0);
         ${END}
       }`));
-    this.fire = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.4).translate(0, 0.2, 0), shader({ uTime: { value: 0 }, uK: { value: 0 } }, `
+    this.fire = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.42).translate(0, 0.21, 0), shader({ uTime: { value: 0 }, uK: { value: 0 } }, `
       uniform float uTime; uniform float uK;
+      // One tongue: narrow at the coals, a belly low down, a tip that leans and sways. Below 1 = inside.
       float tongue(vec2 p, float at, float w, float h, float s) {
         float y = p.y / h;
-        float x = p.x - at - 0.035 * sin(p.y * 13.0 - uTime * 7.0 + s) * y;
-        return (1.0 - smoothstep(0.8, 1.0, abs(x) / (w * (1.0 - y * y) + 0.0001))) * step(y, 0.98);
+        if (y < 0.0 || y > 1.0) return 9.0;
+        float x = p.x - at - (0.022 * sin(p.y * 15.0 - uTime * 6.5 + s) + 0.012 * sin(s * 3.0)) * y * 1.6;
+        float half_ = w * (0.62 + 1.55 * y) * pow(1.0 - y, 0.85) * 0.98;
+        return abs(x) / max(half_, 0.0005);
       }
       float blaze(vec2 p, float k) {
-        float f = 1.0 + 0.16 * uK;
-        float a = tongue(p, 0.0, 0.13 * k, (0.30 + 0.035 * sin(uTime * 8.0)) * k * f, 0.0);
-        a = max(a, tongue(p, -0.115, 0.085 * k, (0.2 + 0.04 * sin(uTime * 9.7 + 1.0)) * k * f, 2.0));
-        return max(a, tongue(p, 0.12, 0.085 * k, (0.22 + 0.04 * sin(uTime * 7.3 + 4.0)) * k * f, 4.0));
+        float f = 1.0 + 0.18 * uK;
+        float a = tongue(p, 0.0, 0.092 * k, (0.33 + 0.03 * sin(uTime * 7.0)) * k * f, 0.0);
+        a = min(a, tongue(p, -0.098, 0.066 * k, (0.215 + 0.03 * sin(uTime * 8.7 + 1.0)) * k * f, 2.0));
+        a = min(a, tongue(p, 0.1, 0.07 * k, (0.24 + 0.03 * sin(uTime * 7.9 + 4.0)) * k * f, 4.0));
+        a = min(a, tongue(p, -0.17, 0.04 * k, (0.11 + 0.02 * sin(uTime * 9.9 + 2.0)) * k * f, 5.0));
+        return min(a, tongue(p, 0.175, 0.04 * k, (0.12 + 0.02 * sin(uTime * 9.1 + 3.0)) * k * f, 1.0));
       }
+      float in_(float d) { return 1.0 - smoothstep(1.0 - fwidth(d), 1.0 + fwidth(d) * 0.5, d); }
       void main() {
-        vec2 p = vec2((vUv.x - 0.5) * 0.46, vUv.y * 0.4);
-        float a = blaze(p, 1.0);
+        vec2 p = vec2((vUv.x - 0.5) * 0.5, vUv.y * 0.42);
+        float a = in_(blaze(p, 1.0));
         if (a < 0.02) discard;
-        vec3 c = mix(vec3(0.80, 0.13, 0.02), vec3(1.0, 0.33, 0.05), blaze(p, 0.78));
-        c = mix(c, vec3(1.0, 0.66, 0.25), blaze(p, 0.5));
+        vec3 c = mix(vec3(0.84, 0.17, 0.02), vec3(1.0, 0.40, 0.07), in_(blaze(p, 0.8)));
+        c = mix(c, vec3(1.0, 0.72, 0.30), in_(blaze(p, 0.52)));
         gl_FragColor = vec4(c, a);
         ${END}
       }`, { transparent: true, depthWrite: false }));
-    this.fire.position.set(FIRE.x - ANVIL.x, FIRE.y + 0.03, FIRE.z - ANVIL.z + 0.06);
+    this.fire.position.set(FIRE.x - ANVIL.x, FIRE.y + 0.05, FIRE.z - ANVIL.z + 0.03);
     this.sparks = new THREE.InstancedMesh<THREE.BufferGeometry, THREE.ShaderMaterial>(new THREE.OctahedronGeometry(1, 0), shader({ uK: { value: 0 } }, `
       uniform float uK;
       void main() {
@@ -163,9 +170,13 @@ export class ForgeScene3d extends CloseLook3d {
     this.sparks.frustumCulled = false;
     this.sparks.visible = this.bar.visible = false;
     this.tongs.add(...this.halves);
-    this.root.add(stumpAndStep(), anvil(), this.hammer, this.tongs, this.bar, this.fire, this.sparks);
+    this.root.add(stumpAndStep(), this.hammer, this.tongs, this.bar, this.fire, this.sparks);
     this.root.traverse((x) => { x.castShadow = x.receiveShadow = false; x.raycast = () => {}; });
     scene.add(this.root);
+    void hearthAndAnvil(this.ember).then((m) => {
+      m.traverse((x) => { x.raycast = () => {}; });
+      this.root.add(m);
+    }).catch((e: unknown) => console.warn('[forge] forge.glb did not load, the town\'s hearth stays', e));
   }
 
   /** The set on the town's anvil (its middle, on the ground). The forge has its back to the wall: there is one side to stand at. */
@@ -211,9 +222,12 @@ export class ForgeScene3d extends CloseLook3d {
     this.tongs.position.copy(this.jaw);
   }
 
+  private readonly ember = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+  private townFire: THREE.Object3D | null = null;
   private smithDoll: THREE.Object3D | null = null;
   /** The smith gives you room: he stands a step back and aside, only in this picture (as the light: moved for the one draw and put back). */
   override draw(scene: THREE.Scene, render: () => void): void {
+    if (!this.townFire?.parent) this.townFire = scene.getObjectByName('stallGlow') ?? null;
     if (!this.smithDoll?.parent) this.smithDoll = scene.getObjectByName('seller_square_anvil') ?? null;
     const p = this.smithDoll?.position;
     const was = p && V2.copy(p);
@@ -226,6 +240,7 @@ export class ForgeScene3d extends CloseLook3d {
   update(dt: number, p: ForgePicture): void {
     const still = reducedMotion();
     this.glideTo(p.open, dt, still);
+    if (this.townFire) this.townFire.userData.low = this.k > 0.35;
     if (!this.on) {
       this.metal = null;
       this.heat = this.hits = this.give = 0;
@@ -267,6 +282,8 @@ export class ForgeScene3d extends CloseLook3d {
 
     this.fire.material.uniforms.uTime!.value = still ? 1 : this.t;
     this.fire.material.uniforms.uK!.value = still ? 0 : this.flare;
+    // The hollow and the coals breathe with the fire that lights them.
+    this.ember.color.setScalar(still ? 1 : 1 + 0.07 * Math.sin(this.t * 7.3) + 0.05 * Math.sin(this.t * 11.9) + 0.22 * this.flare);
     this.fly(dt);
   }
 
