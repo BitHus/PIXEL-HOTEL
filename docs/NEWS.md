@@ -1,3 +1,4 @@
+- 27 Dec (bundle, not live yet): mine and crypt: holding Attack keeps hitting while you walk, Dig takes the rock in front of you, nothing hits you while the app was away, and a run whose place did not load opens again with Resume.
 - 27 Dec (bundle, not live yet): Crest, Plait and Shawlknot seeds grow clothes you can wear instead of hair, every level gift has a use, and the crypt furniture asks and is worth what its rank says.
 - 27 Dec (bundle, not live yet): Midwinter Lights comes back every year with fresh tasks, stall and chest; what you did not take yet keeps waiting. The frostfin char also bites all year in snowmelt water (ring a pond with snow blocks or frost brick).
 - 27 Dec (bundle, not live yet): eight Grand Hotel residents open their furnished room; tap a piece to see its name and how to get it.

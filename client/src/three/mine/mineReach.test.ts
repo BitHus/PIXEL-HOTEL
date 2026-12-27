@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { digCellCenter, DUNGEON_BLOCK, type DungeonRun, newCaveRun, seededRng, step } from '@pixel-hotel/shared';
-import { aheadDig, digFate, stepToward } from './mineReach.ts';
+import { aheadDig, digFate, digRefused, stepToward } from './mineReach.ts';
 
 /** A 5 x 5 cave: all stone except the avatar's cell (2, 2). */
 function cave(open: [number, number][] = []): DungeonRun {
@@ -61,6 +61,21 @@ describe('aheadDig (CONTROLS BY PLACE)', () => {
     const run = cave(floor.filter(([c, r]) => !(c === 4 && r === 3)));
     expect(aheadDig(run, all, at, { x: -1, y: 0 })).toBe(3 * 5 + 4);
     expect(aheadDig(cave(floor), all, at, { x: 1, y: 0 })).toBeNull();
+  });
+  it('a HELD button passes over what cannot break, straight ahead and beside you; a fresh press may still say why', () => {
+    const run = cave();
+    const kinds = run.dig!.kinds as string[];
+    kinds[2 * 5 + 3] = 'mithril';
+    kinds[2 * 5 + 4] = 'lantern_dark';
+    expect(aheadDig(run, all, at, { x: 1, y: 0 })).toBe(2 * 5 + 3);
+    const held = aheadDig(run, all, at, { x: 1, y: 0 }, true)!;
+    expect(kinds[held]).toBe('stone');
+  });
+  it('knows a refusal from a swing', () => {
+    expect(digRefused([{ t: 'dig_too_hard', cell: 4 }])).toBe(4);
+    expect(digRefused([{ t: 'guardian_blocks', cell: 5 }])).toBe(5);
+    expect(digRefused([{ t: 'hollow_locked', cell: 6 }])).toBe(6);
+    expect(digRefused([{ t: 'dig', cell: 7, hits: 1 }])).toBeNull();
   });
   it('never picks a lantern by itself off the line', () => {
     const floor = Array.from({ length: 25 }, (_, i) => [i % 5, Math.floor(i / 5)] as [number, number]);

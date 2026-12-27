@@ -80,6 +80,7 @@ describe('stop point', () => {
   it('crypt news: the king before the mood, the gate floor by name', () => {
     const r = crypt();
     expect(cryptNews(r, 3)).toContain('The Bone King');
+    expect(cryptNews(r, 3, 'The Last Pour')).toMatch(/^The Last Pour\./);
     expect(cryptNews({ ...r, runeFloor: 2 }, 2)).toContain('rune keys');
     expect(cryptNews({ ...r, runeFloor: 1 }, 2)).toContain(floorMoodOf(r.seed, 2).name);
   });

@@ -31,9 +31,25 @@ export function enemyInReach(run: Pick<DungeonRun, 'player' | 'enemies'>): boole
 /** How far (px, to the block's middle) the Dig button still walks up to a block by itself. */
 export const DIG_STEP_PX = 3 * DUNGEON_BLOCK;
 
+/** A held button can break this block: not a lantern, the locked chest, mithril without a steel pickaxe or the ladder a warden guards. */
+export function canBreak(run: DungeonRun, cell: number): boolean {
+  const dig = run.dig!;
+  const kind = dig.kinds[cell]!;
+  if (kind === '' || kind === 'lantern_dark' || kind === 'lantern_lit' || (kind === 'hollow_chest' && !dig.hollow?.open)) return false;
+  if (getMineBlock(kind).hard && !run.player?.minesMithril) return false;
+  return !(dig.cave && cell === dig.ladder && dig.guardian && run.enemies.some((e) => e.id === dig.guardian!.id && e.hp > 0));
+}
+
+/** The block that answered a dig with 'not like this' (a hold must not ask again), or null. */
+export function digRefused(events: DungeonRun['events']): number | null {
+  for (const e of events) if (e.t === 'dig_too_hard' || e.t === 'hollow_locked' || e.t === 'guardian_blocks') return e.cell;
+  return null;
+}
+
 /** CONTROLS BY PLACE: the action button's dig target = the first diggable block ahead of the avatar (px position) along `dir` (world px, any length; none = down), within about 1.7 blocks; else the block nearest at hand: what a tap could reach (DIG_REACH_PX, diagonals too), then one the avatar walks a
- *  last step or two to (DIG_STEP_PX; the dig rule walks). Null = nothing near. */
-export function aheadDig(run: DungeonRun, seen: ReadonlySet<number>, from: { x: number; y: number }, dir: { x: number; y: number }): number | null {
+ *  last step or two to (DIG_STEP_PX; the dig rule walks). Null = nothing near.
+ *  `held` = the button is kept down: only what can break (a fresh press may hit the rest once, to hear why not). */
+export function aheadDig(run: DungeonRun, seen: ReadonlySet<number>, from: { x: number; y: number }, dir: { x: number; y: number }, held = false): number | null {
   const l = Math.hypot(dir.x, dir.y);
   const d = l > 0 ? { x: dir.x / l, y: dir.y / l } : { x: 0, y: 1 };
   for (const k of [0.7, 1.7]) {
@@ -41,7 +57,7 @@ export function aheadDig(run: DungeonRun, seen: ReadonlySet<number>, from: { x: 
     const r = Math.floor((from.y + d.y * k * DUNGEON_BLOCK) / DUNGEON_BLOCK);
     if (c < 0 || r < 0 || c >= run.map.cols || r >= run.map.rows) continue;
     const cell = diggableCell(run, r * run.map.cols + c, seen);
-    if (cell !== null) return cell;
+    if (cell !== null && (!held || canBreak(run, cell))) return cell;
   }
   // Nothing straight ahead: the neighbour block (4 sides) that points most the way of the stick.
   const ac = Math.floor(from.x / DUNGEON_BLOCK);
@@ -53,7 +69,7 @@ export function aheadDig(run: DungeonRun, seen: ReadonlySet<number>, from: { x: 
     const r = ar + dr;
     if (c < 0 || r < 0 || c >= run.map.cols || r >= run.map.rows) continue;
     const cell = diggableCell(run, r * run.map.cols + c, seen);
-    if (cell !== null && !heartGuarded(run.dig, cell)) return cell;
+    if (cell !== null && !heartGuarded(run.dig, cell) && (!held || canBreak(run, cell))) return cell;
   }
   // 23 Dec (playtest: a tap cracked the rock, Dig said 'Nothing to dig ahead'): the same reach as a tap, the way you face first; then the
   // nearest rock a step or two away. Never a lantern or a rock the pickaxe cannot break (those take a tap of your own).
@@ -64,8 +80,7 @@ export function aheadDig(run: DungeonRun, seen: ReadonlySet<number>, from: { x: 
     for (let c = Math.max(0, ac - span); c <= Math.min(run.map.cols - 1, ac + span); c++) {
       const cell = diggableCell(run, r * run.map.cols + c, seen);
       if (cell === null) continue;
-      const kind = run.dig!.kinds[cell]!;
-      if (kind === 'lantern_dark' || kind === 'lantern_lit' || (kind === 'hollow_chest' && !run.dig!.hollow?.open) || (kind !== '' && getMineBlock(kind).hard && !run.player?.minesMithril)) continue;
+      if (!canBreak(run, cell)) continue;
       const x = (c + 0.5) * DUNGEON_BLOCK - from.x;
       const y = (r + 0.5) * DUNGEON_BLOCK - from.y;
       const far = Math.hypot(x, y);

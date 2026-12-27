@@ -45,6 +45,8 @@ export interface RunSteerHooks {
   send: (p: Point) => void;
   /** The stick and keys may steer now (run live, no panel open). */
   enabled: () => boolean;
+  /** A pressed blow still has to land: no goal goes out, it would wipe the blow. */
+  wait?: () => boolean;
 }
 
 export interface RunSteer {
@@ -52,6 +54,8 @@ export interface RunSteer {
   /** The ground direction (world px axes) while steering, else null: the dodge aims along it. */
   readonly dir: Point | null;
   readonly steering: boolean;
+  /** The walk was cut short (a blow): the next update sends the goal at once. */
+  again(): void;
   /** Forget a steer without sending anything (the run ended). */
   reset(): void;
 }
@@ -75,7 +79,7 @@ export function createRunSteer(h: RunSteerHooks): RunSteer {
     steering = false;
     dir = null;
     lastSend = -Infinity;
-    h.send({ ...h.pos() });
+    if (!h.wait?.()) h.send({ ...h.pos() });
   };
   return {
     get dir() {
@@ -83,6 +87,9 @@ export function createRunSteer(h: RunSteerHooks): RunSteer {
     },
     get steering() {
       return steering;
+    },
+    again() {
+      lastSend = -Infinity;
     },
     reset() {
       steering = false;
@@ -100,6 +107,7 @@ export function createRunSteer(h: RunSteerHooks): RunSteer {
         if (steering) stop();
         return;
       }
+      if (h.wait?.()) return;
       h.camera().getWorldDirection(toCam).negate();
       const g = groundDir(v.x, v.y, toCam.x, toCam.z);
       const d = { x: g.x, y: g.z };

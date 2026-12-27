@@ -367,6 +367,12 @@ export interface WayDownHooks {
   toast: Toast;
   /** Leaves the realm (after a yes, before the run starts). */
   leaveRealm(): Promise<void>;
+  /** Gets the place's code early and quietly, while the question is up. */
+  warm(place: 'mine' | 'crypt'): void;
+  /** The place's code is in, else false (said to the player): asked BEFORE the run starts, so a dropped line costs nothing. */
+  ready(place: 'mine' | 'crypt'): Promise<boolean>;
+  /** The one way in (game/savedRun.ts): a run still in the save opens first. */
+  door(leave: () => Promise<void>, go: () => Promise<void>): Promise<void>;
   mine: { readonly active: boolean; enter(r: DungeonRun, paused: boolean): Promise<void> };
   crypt: { readonly active: boolean; enter(r: DungeonRun, paused: boolean): Promise<void> };
 }
@@ -407,8 +413,9 @@ export function createWayDownSlot(h: WayDownHooks): WayDownSlot {
     const lock = mineLockText(p.level);
     if (lock) return h.toast(`The mine: ${lock}`);
     if (await needsTool({ api: h.api, toast: h.toast, afterTake: () => void goMine() }, 'pickaxe')) return; // the pickaxe in the hand first
+    h.warm('mine');
     const depth = await askMineEntry(h.ui, p);
-    if (depth === null) return;
+    if (depth === null || !(await h.ready('mine'))) return;
     await h.leaveRealm();
     const r = await h.api.mineStart(depth);
     if (!r) return h.toast('The mine cannot be entered now.');
@@ -418,7 +425,8 @@ export function createWayDownSlot(h: WayDownHooks): WayDownSlot {
   /** The crypt steps: the key (free under its cost) and the lunch box, as crypt3d askEnter; a yes leaves the realm and starts the run. */
   async function goCrypt(): Promise<void> {
     if (await needsTool({ api: h.api, toast: h.toast, afterTake: () => void goCrypt() }, 'weapon')) return;
-    const asked = await askCryptRun(h.api, h.ui, h.toast, h.leaveRealm);
+    h.warm('crypt');
+    const asked = await askCryptRun(h.api, h.ui, h.toast, async () => (await h.ready('crypt')) && (await h.leaveRealm(), true));
     if (!asked) return;
     if (!asked.run) return h.toast('The crypt cannot be entered now.');
     await h.crypt.enter(asked.run, false);
@@ -427,7 +435,7 @@ export function createWayDownSlot(h: WayDownHooks): WayDownSlot {
   function ask(go: () => Promise<void>): void {
     if (asking || h.mine.active || h.crypt.active) return;
     asking = true;
-    void go().finally(() => {
+    void h.door(h.leaveRealm, go).finally(() => {
       asking = false;
     });
   }

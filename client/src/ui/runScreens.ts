@@ -19,6 +19,8 @@ export interface CryptCard {
   safe?: boolean;
   /** What the trip is for. */
   goal: TripProgress | null;
+  /** The boss's name this trip (he has two looks). */
+  boss?: string;
 }
 
 function modal(parent: HTMLElement, title: string, cls = ''): { shade: HTMLElement; box: HTMLElement } {
@@ -200,7 +202,7 @@ export function showRunResult(parent: HTMLElement, r: RunResult, backTo: string,
       box.append(list('Brought home', r.banked));
       if (r.lost.slots.length) box.append(list('Lost or left behind', r.lost));
     } else if (dead) {
-      if (r.lastHitBy && !abandoned) box.append(el('div', 'panel-info', `${KILLER[r.lastHitBy] ?? 'Something'} dealt the last hit.`));
+      if (r.lastHitBy && !abandoned) box.append(el('div', 'panel-info', `${(r.lastHitBy === 'bone_king' && card?.boss) || (KILLER[r.lastHitBy] ?? 'Something')} dealt the last hit.`));
       box.append(list('Lost', r.lost, !!card));
       if (r.banked.gold > 0 || r.banked.gems > 0 || r.banked.slots.length > 0) box.append(list('Kept', r.banked, !!card));
     } else {
