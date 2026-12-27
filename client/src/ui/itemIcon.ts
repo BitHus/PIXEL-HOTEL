@@ -85,8 +85,16 @@ export function materialIconUrl(id: MaterialId, rank?: Rank): string {
   return spriteIcon(id, 'icons', 'blocks') ?? iconDataUrl(getMaterialType(id).icon, rank);
 }
 
-/** A clothing item's inventory icon (hair, top or bottoms). */
-export function clothingIconUrl(id: string): string {
+/** The pieces that take the player's own cloth colour, in that colour (three/charMaker/clothingDye.ts). */
+let dyed: ReadonlyMap<string, string> = new Map();
+export function useClothingDye(urls: ReadonlyMap<string, string>): void {
+  dyed = urls;
+}
+
+/** A clothing item's inventory icon (hair, top or bottoms); `plain` = as drawn, not in the player's colour. */
+export function clothingIconUrl(id: string, plain = false): string {
+  const own = plain ? undefined : dyed.get(id);
+  if (own) return own;
   const c = getClothing(id);
   if (!c) throw new Error(`unknown clothing ${id}`);
   return spriteIcon(id, 'icons') ?? iconDataUrl(c.icon);

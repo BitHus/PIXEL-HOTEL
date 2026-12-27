@@ -315,6 +315,10 @@ describe('restockStep (speeltest 25 Dec: dry taps, seven ales in the bag, the gu
   const dry = { inTavern: true, brewed: true, taps: [{ mugs: 0 }], drinkInBag: true, brewReady: false, busy: false };
   it('dry taps: the ale in the bag goes to the tap, else a finished brew is fetched', () => {
     expect(restockStep(dry)).toBe('load_tap');
+    // 27 Dec: the first ale from the barrel goes to the tap at once, also with mugs still on another tap.
+    expect(restockStep({ ...dry, taps: [{ mugs: 2 }], lesson: true })).toBe('load_tap');
+    expect(restockStep({ ...dry, taps: [{ mugs: 2 }] })).toBeNull();
+    expect(restockStep({ ...dry, busy: true, lesson: true })).toBeNull();
     expect(restockStep({ ...dry, taps: [] })).toBe('load_tap');
     expect(restockStep({ ...dry, drinkInBag: false, brewReady: true })).toBe('collect_brew');
   });

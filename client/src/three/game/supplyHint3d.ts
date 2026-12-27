@@ -118,7 +118,7 @@ export function setupSupplyHint3d(h: SupplyHint3dHooks): SupplyHint3d {
         }
         if (here !== visit) return;
         hint = plantingLine(base, p.materials, here.plants);
-      } else hint = base;
+      } else hint = isRestock(base) && tv.guests?.some((g) => g.phase === 'order') ? null : base; // a waiting guest's own card says the next step
       if (hint === null) dismissed = null; // stock came back: the next shortage may speak again
     } catch {
       hint = null;

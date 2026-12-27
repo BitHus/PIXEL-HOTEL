@@ -3,6 +3,7 @@
 // dig, scoop or break it; walk over what the tide washed up; swap at Nella's stall; read the bottle on the pier, climb the lighthouse and light
 // its lamp; then the sea cave opens at low water. Tap the sea to fish. Rules: shared southBeach.ts and beach.ts, all through the GameAPI
 // (craft 'beach:...' behind this scene's gate, beachFish). No rules here.
+import { BEACH_LOOK_AHEAD } from '../outdoors/arrivalView.ts';
 import type * as THREE from 'three';
 import {
   AXE_COOLDOWN_MS, BEACH_TIDE_MS, bodyFits, beachBarDist, beachCast, beachDay, beachEvent, beachEventReady, beachHint, beachIsland, beachLampLit, beachSea, beachSecretFound, beachSpotReady, beachSpotTool, beachStands,
@@ -421,7 +422,7 @@ export function setupBeach3d(h: Beach3dHooks) {
     shade: true,
     focus() {
       if (glance < 0) return null;
-      const a = { x: at().x, z: at().y };
+      const a = { x: at().x, z: at().y + BEACH_LOOK_AHEAD }; // from and back to the arrival's own picture: the sea above you
       const total = GLANCE.out + GLANCE.stay + GLANCE.back;
       if (glance > total) {
         endGlance();

@@ -57,10 +57,13 @@ export function serveBeforeLeaving(stepId: string | null, inTavern: boolean, ser
 /**
  * DRY TAPS (SPEELTEST 25 DEC: seven ales in the bag, both taps empty, the guide sent the player to the garden and no guest came any more):
  * in the tavern the ale goes to the tap first. The mugs in the bag lead to the tap, else a finished brew to its barrel; null = the path
- * order goes on. `busy` = something else is in the hands (a dish on its way, a piece being placed, a batch on the fire).
+ * order goes on. `lesson` = loading a tap is the open lesson and there is room for the mugs in the bag. `busy` = something else is in the hands (a dish on its way, a piece being placed, a batch on the fire).
  */
-export function restockStep(o: { inTavern: boolean; brewed: boolean; taps: readonly { mugs: number }[] | null; drinkInBag: boolean; brewReady: boolean; busy: boolean }): 'load_tap' | 'collect_brew' | null {
-  if (!o.inTavern || !o.brewed || o.busy || o.taps === null || o.taps.some((t) => t.mugs > 0)) return null;
+export function restockStep(o: { inTavern: boolean; brewed: boolean; taps: readonly { mugs: number }[] | null; drinkInBag: boolean; brewReady: boolean; busy: boolean; lesson?: boolean }): 'load_tap' | 'collect_brew' | null {
+  if (!o.inTavern || !o.brewed || o.busy || o.taps === null) return null;
+  // 27 DEC (play test: 'Walk through the garden door' over 'Carry to tap'): the first ale you took from the barrel goes to the tap at once.
+  if (o.lesson) return 'load_tap';
+  if (o.taps.some((t) => t.mugs > 0)) return null;
   return o.drinkInBag ? 'load_tap' : o.brewReady ? 'collect_brew' : null;
 }
 
