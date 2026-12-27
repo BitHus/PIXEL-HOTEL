@@ -12,6 +12,8 @@ import {
 import { RoomView3d } from './roomView.ts';
 import { staticMeshes } from './mergeStatic.ts';
 
+vi.mock('../world.ts', async (original) => (await import('./testWorlds.ts')).keepWorlds(await original()));
+
 // The building paints a few canvas textures; in node a do-nothing canvas is enough (as in roomFade.test.ts).
 const ctx: unknown = new Proxy({}, { get: (_t, p) => (p === 'canvas' ? undefined : () => ({ data: new Uint8ClampedArray(64 * 64 * 4), width: 64 })), set: () => true });
 vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => ctx }) });

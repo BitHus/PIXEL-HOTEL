@@ -68,8 +68,9 @@ describe('TWO SHAFTS: the floor', () => {
           // What is rock stays rock, what is open stays open: only the kind of a node changes.
           f.dig.kinds.forEach((k, i) => {
             const was = base.dig.kinds[i]!;
-            expect(k === '').toBe(was === '');
-            expect(k === 'bedrock').toBe(was === 'bedrock');
+            // An expect only for a wrong cell: millions of them take seconds.
+            if ((k === '') !== (was === '')) expect(k === '', `seed ${seed} depth ${depth} cell ${i}`).toBe(was === '');
+            if ((k === 'bedrock') !== (was === 'bedrock')) expect(k === 'bedrock', `seed ${seed} depth ${depth} cell ${i}`).toBe(was === 'bedrock');
           });
           for (const i of [...(base.dig.seam ?? []), base.dig.ladder!, ...(base.dig.walls ?? []).map((v) => v.trunk[0]!)]) expect(f.dig.kinds[i]).toBe(base.dig.kinds[i]);
           for (const [i, find] of Object.entries(base.dig.finds ?? {})) expect(f.dig.finds?.[Number(i)]).toEqual(find);

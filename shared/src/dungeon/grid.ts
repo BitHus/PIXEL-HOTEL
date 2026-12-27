@@ -39,13 +39,11 @@ export function dungeonNavGrid(map: DungeonMap): NavGrid {
   const rows = map.rows * per;
   const solid = new Set<number>();
   for (const d of map.decor ?? []) if (d.solid) solid.add(d.r * map.cols + d.c);
+  const shut = map.blocks.map((b, i) => b !== 'floor' || solid.has(i));
   const blocked: boolean[] = [];
   for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const bc = Math.floor(c / per);
-      const br = Math.floor(r / per);
-      blocked.push(!isFloorBlock(map, bc, br) || solid.has(br * map.cols + bc));
-    }
+    const row = Math.floor(r / per) * map.cols;
+    for (let c = 0; c < cols; c++) blocked.push(shut[row + Math.floor(c / per)]!);
   }
   const grid = { cols, rows, cell: DUNGEON_NAV_CELL, blocked };
   GRIDS.set(map.blocks, grid);
@@ -60,28 +58,32 @@ export function solidPropAt(map: Pick<DungeonMap, 'decor'>, c: number, r: number
 /** Flood fill over floor blocks that hold no solid prop (keys r * cols + c): true when every one of them is reachable from `start`. */
 export function floorStaysConnected(map: Pick<DungeonMap, 'cols' | 'rows' | 'blocks'>, solids: ReadonlySet<number>, start: { c: number; r: number }): boolean {
   const { cols, rows, blocks } = map;
+  // 1 = open and not reached yet. Plain indexes, no pairs: a new crypt floor asks this about 50 times.
+  const open = new Uint8Array(cols * rows);
   let total = 0;
-  for (let i = 0; i < blocks.length; i++) if (blocks[i] === 'floor' && !solids.has(i)) total++;
-  const seen = new Uint8Array(cols * rows);
+  for (let i = 0; i < blocks.length; i++) {
+    if (blocks[i] !== 'floor' || solids.has(i)) continue;
+    open[i] = 1;
+    total++;
+  }
   const si = start.r * cols + start.c;
-  if (blocks[si] !== 'floor' || solids.has(si)) return false;
+  if (!open[si]) return false;
   const stack = [si];
-  seen[si] = 1;
+  open[si] = 0;
   let n = 0;
+  const visit = (j: number): void => {
+    if (!open[j]) return;
+    open[j] = 0;
+    stack.push(j);
+  };
   while (stack.length > 0) {
     const i = stack.pop()!;
     n++;
     const c = i % cols;
-    const r = (i - c) / cols;
-    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-      const nc = c + dc;
-      const nr = r + dr;
-      if (nc < 0 || nr < 0 || nc >= cols || nr >= rows) continue;
-      const j = nr * cols + nc;
-      if (seen[j] || blocks[j] !== 'floor' || solids.has(j)) continue;
-      seen[j] = 1;
-      stack.push(j);
-    }
+    if (c + 1 < cols) visit(i + 1);
+    if (c > 0) visit(i - 1);
+    visit(i + cols);
+    visit(i - cols);
   }
   return n === total;
 }

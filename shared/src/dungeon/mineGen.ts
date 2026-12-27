@@ -107,6 +107,9 @@ export function pickWeighted<T extends { weight: number }>(rng: Rng, list: reado
   return list[list.length - 1]!;
 }
 
+/** The heap's order: the lower cost first, then the lower cell. */
+const before = (x: readonly [number, number], y: readonly [number, number]): boolean => x[0] < y[0] || (x[0] === y[0] && x[1] < y[1]);
+
 /** A tiny binary heap of [cost, cell] pairs for the route search. */
 class MinHeap {
   private readonly a: [number, number][] = [];
@@ -129,19 +132,16 @@ class MinHeap {
     const top = a[0]!;
     const last = a.pop()!;
     if (a.length > 0) {
-      a[0] = last;
       let i = 0;
       for (;;) {
-        const l = 2 * i + 1;
-        const r = l + 1;
-        let m = i;
-        const less = (x: number, y: number): boolean => a[x]![0] < a[y]![0] || (a[x]![0] === a[y]![0] && a[x]![1] < a[y]![1]);
-        if (l < a.length && less(l, m)) m = l;
-        if (r < a.length && less(r, m)) m = r;
-        if (m === i) break;
-        [a[m], a[i]] = [a[i]!, a[m]!];
+        let m = 2 * i + 1;
+        if (m >= a.length) break;
+        if (m + 1 < a.length && before(a[m + 1]!, a[m]!)) m++;
+        if (!before(a[m]!, last)) break;
+        a[i] = a[m]!;
         i = m;
       }
+      a[i] = last;
     }
     return top;
   }

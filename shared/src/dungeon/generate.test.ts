@@ -4,6 +4,7 @@ import { findPath } from '../nav.ts';
 import { blockDistances, blocksFromRect, chestSpotOk, enemyHp, generateFloor } from './generate.ts';
 import { blockAt, blockCenter, dungeonNavGrid, isFloorBlock } from './grid.ts';
 import type { BlockRect } from './run.ts';
+import { floorOf } from './testFloors.ts';
 
 const SEEDS = Array.from({ length: 60 }, (_, i) => i * 7919 + 13);
 const center = (r: BlockRect) => ({ c: r.x + Math.floor(r.w / 2), r: r.y + Math.floor(r.h / 2) });
@@ -19,7 +20,7 @@ describe('generateFloor (section 10)', () => {
   it('is 40 x 40 blocks with rooms of 4 to 8 blocks that never overlap', () => {
     for (const round of [1, 2] as const) {
       for (const seed of SEEDS) {
-        const { map } = generateFloor(seed, 1, round);
+        const { map } = floorOf(seed, 1, round);
         expect(map.cols).toBe(DUNGEON_BLOCKS_W);
         expect(map.rows).toBe(DUNGEON_BLOCKS_H);
         expect(map.blocks).toHaveLength(40 * 40);
@@ -48,11 +49,11 @@ describe('generateFloor (section 10)', () => {
     for (const round of [1, 2] as const) {
       for (const seed of SEEDS) {
         for (const n of [1, 2, 3]) {
-          const { map } = generateFloor(seed, n, round);
+          const { map } = floorOf(seed, n, round);
           const s = blockAt(map.spawn);
           const dist = blockDistances(map, s.c, s.r);
           for (const room of map.rooms) {
-            for (let r = room.y; r < room.y + room.h; r++) for (let c = room.x; c < room.x + room.w; c++) if (isFloorBlock(map, c, r)) expect(dist[r * map.cols + c]).toBeGreaterThanOrEqual(0);
+            for (let r = room.y; r < room.y + room.h; r++) for (let c = room.x; c < room.x + room.w; c++) if (isFloorBlock(map, c, r) && !(dist[r * map.cols + c]! >= 0)) expect(dist[r * map.cols + c]).toBeGreaterThanOrEqual(0);
           }
           expect(isFloorBlock(map, map.exit.c, map.exit.r)).toBe(true);
           const exit = blockCenter(map.exit.c, map.exit.r);
@@ -66,7 +67,7 @@ describe('generateFloor (section 10)', () => {
 
   it('round 1 has only slimes, no mimics and no boss', () => {
     for (const seed of SEEDS) {
-      const plan = generateFloor(seed, 1, 1);
+      const plan = floorOf(seed, 1, 1);
       for (const e of plan.enemies) expect(e.kind).toBe('slime');
       for (const c of plan.chests) expect(c.mimic).toBe(false);
     }
@@ -77,11 +78,11 @@ describe('generateFloor (section 10)', () => {
     let mimics = 0;
     for (const seed of SEEDS) {
       for (const n of [1, 2]) {
-        const plan = generateFloor(seed, n, 2);
+        const plan = floorOf(seed, n, 2);
         for (const e of plan.enemies) kinds.add(e.kind);
         mimics += plan.chests.filter((c) => c.mimic).length;
       }
-      const boss = generateFloor(seed, 3, 2);
+      const boss = floorOf(seed, 3, 2);
       expect(boss.enemies.filter((e) => e.kind === 'bone_king')).toHaveLength(1);
       const king = boss.enemies.find((e) => e.kind === 'bone_king')!;
       expect(king.hp).toBe(BOSS_HP_FLOOR_SCALING ? 90 : 60);
@@ -100,7 +101,7 @@ describe('generateFloor (section 10)', () => {
     let golden = 0;
     const floors = 400;
     for (let seed = 0; seed < floors; seed++) {
-      const plan = generateFloor(seed, 1, 2);
+      const plan = floorOf(seed, 1, 2);
       const [spawnRoom, ...others] = plan.map.rooms;
       for (const e of plan.enemies) expect(inRoom(spawnRoom!, blockAt(e))).toBe(false);
       for (const c of plan.chests) expect(inRoom(spawnRoom!, blockAt(c))).toBe(false);
@@ -121,7 +122,7 @@ describe('generateFloor (section 10)', () => {
   it('enemies never start on the player or near the spawn block', () => {
     for (const seed of SEEDS) {
       for (const round of [1, 2] as const) {
-        const { map, enemies } = generateFloor(seed, 1, round);
+        const { map, enemies } = floorOf(seed, 1, round);
         for (const e of enemies) expect(Math.hypot(e.x - map.spawn.x, e.y - map.spawn.y)).toBeGreaterThan(64);
       }
     }
@@ -142,7 +143,7 @@ describe('generateFloor (section 10)', () => {
     for (const round of [1, 2] as const) {
       for (let seed = 1; seed <= 150; seed++) {
         for (let n = 1; n <= (round === 1 ? 1 : 3); n++) {
-          const plan = generateFloor(seed, n, round);
+          const plan = floorOf(seed, n, round);
           const blocks = plan.chests.map((c) => blockAt(c));
           for (const b of blocks) expect(blocksFromRect(b, plan.map.rooms[0]!)).toBeGreaterThanOrEqual(2);
           total++;

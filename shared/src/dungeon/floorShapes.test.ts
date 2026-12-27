@@ -8,14 +8,14 @@ import { floorShapeOf, readPiece, SET_PIECES, turnRows } from './floorShapes.ts'
 import { generateFloor } from './generate.ts';
 import { blockAt, dungeonNavGrid, floorStaysConnected } from './grid.ts';
 import { floorLandmark } from './landmarkWake.ts';
-import type { LayoutStats } from './layout.ts';
 import { routeBetween } from './pacing.ts';
 import { newRun, type DungeonRun } from './run.ts';
 import { step } from './step.ts';
+import { floorOf, floorWork } from './testFloors.ts';
 import { ROOM_THEMES } from './themes.ts';
 
 const SEEDS = Array.from({ length: 200 }, (_, i) => i * 7919 + 13);
-const varied = (seed: number, n: number, stats?: LayoutStats) => generateFloor(seed, n, 2, stats, true);
+const varied = (seed: number, n: number) => floorOf(seed, n, 2, true);
 const LIVE = { round: 2 as const, xp: 0, gear: [], potions: 0, dodge: true, mobs: true, life: true, runes: true, runeOneFloor: true, moodRules: true, elders: true, fight2: true, foeMoves: true, mobs2: true, duos: true };
 const down = (r: DungeonRun): DungeonRun => step({ ...r, status: 'exit_choice', runes: undefined }, [{ t: 'choose_exit', choice: 'deeper' }], 0, () => 0.5);
 
@@ -55,12 +55,10 @@ describe('varied crypt floors', () => {
   });
 
   it('ALWAYS REACHABLE: 200 seeds x 3 floors: all floor is one piece, the exit, every chest and foe can be walked to, the way out is 25 to 70 blocks', () => {
-    const stats: LayoutStats = { attempts: 0, placeRetries: 0, legacy: false, fallback: false };
     let fallbacks = 0;
     for (const seed of SEEDS) {
       for (const n of [1, 2, 3]) {
-        Object.assign(stats, { legacy: false, fallback: false });
-        const { map, chests, enemies } = varied(seed, n, stats);
+        const { plan: { map, chests, enemies }, stats } = floorWork(seed, n, 2, true);
         const tag = `${seed} ${n} ${map.shape}`;
         expect(stats.legacy, tag).toBe(false);
         if (stats.fallback) fallbacks++;

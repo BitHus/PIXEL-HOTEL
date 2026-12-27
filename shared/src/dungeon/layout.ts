@@ -137,6 +137,25 @@ function cellsFree(blocks: readonly DungeonBlock[], cells: readonly Cell[], allo
   return true;
 }
 
+/** The eight blocks round a block, clockwise from the north. */
+const RING = [-COLS, -COLS + 1, 1, COLS + 1, COLS, COLS - 1, -1, -COLS - 1] as const;
+
+/**
+ * True when the open blocks beside floor block k also meet each other round it: filling k then never cuts a floor that is one piece.
+ * False = not sure (they may still meet further on): ask floorStaysConnected.
+ */
+function ringHolds(blocks: readonly DungeonBlock[], solids: ReadonlySet<number>, k: number): boolean {
+  const open = RING.map((d) => blocks[k + d] === 'floor' && !solids.has(k + d));
+  let sides = 0;
+  let ends = 0;
+  for (let i = 0; i < 8; i += 2) {
+    if (!open[i]) continue;
+    sides++;
+    if (!open[i + 1] || !open[(i + 2) % 8]) ends++;
+  }
+  return sides > 0 && ends <= 1;
+}
+
 interface LinkPlan {
   cells: Cell[];
   lo: Cell[];
@@ -550,20 +569,32 @@ export function generateCryptLayout(seed: number, n: number, round: DungeonRound
   // DG-P: solid props. One block (the anchor); never on the main route, never beside a door, the floor must stay one piece.
   const routeKeys = new Set(route.map((p) => key(p)));
   const solids = new Set<number>();
+  /** The floor as it is now is one piece (null = not looked yet since the last dig): then most props need only a look at the blocks round them. */
+  let whole: boolean | null = null;
+  /** The answers of the full look, good until a block is dug or a solid prop is put down. */
+  const looked = new Map<number, boolean>();
   const canBeSolid = (p: Cell): boolean => {
     const k = p.r * COLS + p.c;
     if (solids.has(k) || routeKeys.has(key(p))) return false;
     if (rooms.some((room) => room.doors.some((d) => cheb(p, d) <= 1))) return false;
+    whole ??= floorStaysConnected(map, solids, spawn);
+    if (whole && ringHolds(map.blocks, solids, k)) return true;
+    const known = looked.get(k);
+    if (known !== undefined) return known;
     solids.add(k);
     const ok = floorStaysConnected(map, solids, spawn);
     solids.delete(k);
+    looked.set(k, ok);
     return ok;
   };
   /** A prop kind that may stand on p: solid kinds only where they can be solid. */
   const kindOk = (kind: string, p: Cell): boolean => !isSolidProp(kind) || canBeSolid(p);
   const addDecor = (kind: string, p: Cell): void => {
     const solid = isSolidProp(kind) && canBeSolid(p);
-    if (solid) solids.add(p.r * COLS + p.c);
+    if (solid) {
+      solids.add(p.r * COLS + p.c);
+      looked.clear();
+    }
     decor.push({ id: decor.length + 1, kind, c: p.c, r: p.r, solid });
     used.add(key(p));
   };
@@ -576,6 +607,8 @@ export function generateCryptLayout(seed: number, n: number, round: DungeonRound
   const roomAttach = (ri: number): Attach[] => attachPoints(map, allRoomCells[ri]!).filter((a) => !isDoor({ c: a.c, r: a.r }));
   const carveExtra = (cells: Cell[], rects: BlockRect[]): void => {
     carve(map.blocks, cells);
+    whole = null;
+    looked.clear();
     extras.push(...rects);
   };
   const bigNook = (a: Attach, side: number): { cells: Cell[]; mouth: Cell; pocket: Cell[] } | null => {
