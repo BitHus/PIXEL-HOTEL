@@ -531,10 +531,10 @@ export const STALL_MODELS: Readonly<Record<StallId, StallModel>> = {
       lid(t, 0.21, WOOD_L, ANVIL.x, 0.426, ANVIL.z, 9);
       chunk(t, 0.36, 0.1, 0.26, IRON, ANVIL.x, 0.42, ANVIL.z, 0.04);
       stick(t, 0.2, 0.12, 0.16, IRON, ANVIL.x, 0.51, ANVIL.z);
-      block(t, 0.5, 0.17, 0.25, STEEL, ANVIL.x + 0.05, 0.62, ANVIL.z);
+      block(t, 0.5, 0.17, 0.25, STEEL, ANVIL.x - 0.05, 0.62, ANVIL.z);
       const horn = tube(t, 0.015, 0.1, 0.26, STEEL, 0, 0, 0, 6);
-      horn.rotation.z = Math.PI / 2;
-      horn.position.set(ANVIL.x - 0.32, 0.71, ANVIL.z);
+      horn.rotation.z = -Math.PI / 2;
+      horn.position.set(ANVIL.x + 0.32, 0.71, ANVIL.z);
       // Left: a low bench, on it the leaning rack: two picks above, three hammers below; boarded at the back.
       painted(boxFaces(t, 0.96, 0.42, 0.5, WOOD, 0.54, 0, 1.55, [0, 1, 4, 5]), 'planks');
       block(t, 1.04, 0.1, 0.62, WOOD_L, 0.53, 0.42, 1.54);

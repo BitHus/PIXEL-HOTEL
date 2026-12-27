@@ -9,6 +9,8 @@ export const STAND = [0.65, -0.43] as const;
 /** Which way it looks there (the way along the counter): the anvil lies before the hammer's shoulder, not before the face, so on the camera's side
  *  the blow is never behind the head or the arm. */
 export const STAND_YAW = -1.25;
+/** Where the player walks to for the forge, from the middle of the anvil (cells): before it, so the close look (station/forgeScene3d.ts) is one step on. */
+export const FRONT = [-0.3, 0.75] as const;
 /** The foot of the forge fire in the stall's frame: the middle of its mouth. */
 export const FIRE = { x: 2.38, y: 0.83, z: 1.4 } as const;
 /** What counts as a tap on the forge itself (stall's frame): the anvil and the stone body with the fire, not the counter or the smith beside it. */

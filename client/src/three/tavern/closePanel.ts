@@ -16,6 +16,12 @@ export interface ClosePanelHooks {
 }
 
 const open = new Set<object>();
+/** What belongs to the walk through the place steps away while a close look has the screen (pour3d.css); `who` = the panel that asks. */
+export function closeLookOn(ui: HTMLElement, who: object, on: boolean): void {
+  if (on) open.add(who);
+  else open.delete(who);
+  ui.classList.toggle('pour-close', open.size > 0);
+}
 
 export function createClosePanel(ui: HTMLElement, h: ClosePanelHooks) {
   const box = document.createElement('div');
@@ -62,9 +68,7 @@ export function createClosePanel(ui: HTMLElement, h: ClosePanelHooks) {
     show(on: boolean): void {
       if (box.hidden !== on) return;
       box.hidden = !on;
-      if (on) open.add(box);
-      else open.delete(box);
-      ui.classList.toggle('pour-close', open.size > 0);
+      closeLookOn(ui, box, on);
     },
   };
 }

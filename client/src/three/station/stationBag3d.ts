@@ -63,6 +63,10 @@ export interface StationBagHooks {
   need?(): StationLine | null;
   /** Small buttons in the head ('All casks'); null = not now. */
   extra?(): { label: string; run(): void } | null;
+  /** OVER YOUR OWN SHOULDER (27 Dec, the forge): the low quiet panel of the close looks (tavern/closePanel.ts): the slots stand in it, a way back at their left. */
+  low?(): boolean;
+  /** What of the bag is shown while it is low (default all). */
+  shows?(id: string): boolean;
   /** The station on screen (CSS px): the slots stand over it. */
   anchor(): { x: number; y: number } | null;
 }
@@ -162,7 +166,7 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
     if (flying > 0 && !landed) return; // the picture lands first, then the numbers change
     const slots = h.slots();
     if (picked !== null && !slots.some((s) => s.slot === picked && s.icon === null)) picked = null;
-    const all = inventoryEntries(h.inventory());
+    const all = inventoryEntries(h.inventory()).filter((e) => !root.classList.contains('low') || (h.shows?.(e.id) ?? true));
     entries = inOrder(all);
     const lit = entries.map(fits);
     const l = lineText();
@@ -503,7 +507,7 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
   });
 
   const frame = (): void => {
-    if (root.hidden) return;
+    if (root.hidden || root.classList.contains('low')) return;
     const at = h.anchor() ?? { x: innerWidth / 2, y: innerHeight * 0.35 };
     const [w, hh] = [slotsEl.offsetWidth, slotsEl.offsetHeight];
     const low = sheet.getBoundingClientRect().top - hh - 14;
@@ -525,6 +529,11 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
       said = '';
       drawn = '';
       grid.scrollTop = 0;
+      const low = h.low?.() ?? false;
+      root.classList.toggle('low', low);
+      if (low) line.after(slotsEl);
+      else sheet.before(slotsEl);
+      slotsEl.style.transform = '';
       update();
     },
     tap: (id) => putIn(id, false),

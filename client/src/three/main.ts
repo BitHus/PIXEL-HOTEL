@@ -595,7 +595,6 @@ async function start(): Promise<void> {
   forge = setupForge3d({
     api, ui, panels, me, scene: stage.scene, toScreen,
     here: () => (places.square()?.inSquare ?? false) && !places.away(),
-    sparks: (delays) => townSparks(particles, delays),
     bagChanged: () => {
       void inventory.refresh();
       void tavern.store.refresh();
@@ -774,9 +773,9 @@ async function start(): Promise<void> {
     painting: () => paint.active,
     viewFocus: () => lake.focus(),
     fishShot: () => lake.shot(),
-    eye: () => (closeEye = tavern.eye(rig.camera)),
-    eyeGround: tavern.eyeGround,
-    drawEye: tavern.drawEye,
+    eye: () => (closeEye = forge?.eye(rig.camera) ?? tavern.eye(rig.camera)),
+    eyeGround: () => (forge?.scene.on ? forge.scene.ground() : tavern.eyeGround()),
+    drawEye: (render) => (forge?.scene.on ? forge.scene.draw(stage.scene, render) : tavern.drawEye(render)),
     pondHand: () => lake.pond.inHand,
     ticks: [bagLift, (now) => forge?.tick(now), (now) => nearCue.update(now), () => roomHand.update(), (now) => dog?.tick(now), recipes.tick, (now) => first.serving(now, mugFor()), (now) => first.orders(now, tavern.store.view.guests.filter((g) => g.phase === 'order' && g.order !== null), !roomAway() && !tavern.closeUp && !me.c.walking && !rig.freeLooking && !build.busy && panels.open === null), (now) => placedMark.update(now), usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => stationWork.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now), (now) => companion?.tick(now), (now) => dowsing.tick(now), (now) => surprise.update(now)],
   });
@@ -785,7 +784,9 @@ async function start(): Promise<void> {
   const showFirst = (): void => void requestAnimationFrame(() => requestAnimationFrame(() => {
     titleGone();
     void fetchPlaces();
-    tavern.warmPour((o) => void stage.renderer.compileAsync(o, rig.camera, stage.scene).catch(() => undefined));
+    const warm = (o: THREE.Object3D): void => void stage.renderer.compileAsync(o, rig.camera, stage.scene).catch(() => undefined);
+    tavern.warmPour(warm);
+    if (forge) warm(forge.scene.root);
   }));
   if (squareFirst) {
     const home = (): void => {
