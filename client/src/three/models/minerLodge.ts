@@ -15,6 +15,7 @@ import { brass, bx, cy, fire, glass, glow, iron, ring, rod, type Build } from '.
 import { rb, sph } from './chunky.ts';
 import { disc, dot } from './chunky2.ts';
 import type { LiveRecipe } from './rareFinds.ts';
+import { splitGeodeCraft } from './treasureCraft.ts';
 
 const WALL = -0.06; // the wall plane (models/wall.ts W)
 
@@ -153,20 +154,9 @@ function deepLamp(g: THREE.Group): void {
 // ---- SPLIT GEODE (rare, on a surface): a plain grey stone broken open, orchid and cyan crystals inside, a glint that crosses (live,
 // stops while switched off). ----
 function splitGeode(g: THREE.Group): void {
-  cy(g, 0.2, 0.2, 0.03, 'tan', 0, 0, 0, 12);
-  for (const s of [-1, 1]) {
-    const half = sph(g, 0.25, 'steel', s * 0.13, 0.23, 0);
-    half.scale.set(0.55, 0.85, 0.9);
-    const inside = sph(g, 0.19, 'plum', s * 0.09, 0.23, 0.05);
-    inside.scale.set(0.35, 0.75, 0.7);
-  }
-  for (const [x, y, h, c] of [[-0.06, 0.14, 0.17, 'orchid'], [0.05, 0.16, 0.15, 'cyan'], [0, 0.25, 0.12, 'orchid'], [0.08, 0.3, 0.1, 'cyan']] as const) {
-    const k = new THREE.Mesh(new THREE.ConeGeometry(0.03, h, 5), glow(c, 1.5));
-    k.position.set(x, y + h / 2, 0.1);
-    g.add(k);
-  }
-  const L = live(g, 0, 0.36, 0.16, { glint: [0.12, 2.8], offStill: true });
-  dot(L, 0.025, glow('white', 2.2), 0, 0, 0);
+  splitGeodeCraft(g);
+  const L = live(g, 0, 0.3, 0.2, { glint: [0.12, 2.8], offStill: true });
+  dot(L, 0.016, glow('white', 2.2), 0, 0, 0);
 }
 
 // ---- CANARY CAGE (rare, on a surface): a round brass cage on a walnut foot, a perch with a butter canary that hops (live), a hook on top.

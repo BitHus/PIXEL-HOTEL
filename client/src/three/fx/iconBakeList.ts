@@ -54,7 +54,7 @@ const ORES: readonly [string, string, Ramp][] = [
   ['copper_ore', 'mt_ore', { d: C.slate, m: C.clay, l: C.sand, a: C.lime }], ['iron_ore', 'mt_ore', { d: C.slate, m: C.silver, l: C.white, a: C.rust }],
   ['mithril_ore', 'mt_ore', { d: C.dusk, m: C.sky, l: C.cyan }],
   ['coal', 'mt_coal', { d: C.dusk, m: C.slate, l: C.white, a: C.orange }], ['gold_nugget', 'mt_nugget', { ...METALS.gold!, a: C.white }],
-  ['copper_bar', 'ingot', METALS.copper!], ['iron_bar', 'ingot', METALS.iron!], ['mithril_bar', 'ingot', METALS.mithril!], ['gold_ingot', 'ingot', METALS.gold!],
+  ['copper_bar', 'ingot', METALS.copper!], ['iron_bar', 'ingot', METALS.iron!], ['mithril_bar', 'ingot', METALS.mithril!],
 ];
 /** MATERIAL ICON FAMILY R10: the loose materials (fx/materialCharms3d.ts): 3 tones of one ramp + ONE accent each. */
 export const MATERIAL_CHARMS: Readonly<Record<string, readonly [string, Ramp]>> = {
@@ -194,7 +194,7 @@ export const FURNITURE_ICONS: readonly string[] = [
   // ICONS R12 (4 Dec): the 42 R11 keep-old pieces, after their world models got the identifying prop (cat in the basket, pips, quill,
   // antlers, coffin lid, skull faces, rope, snow, flake, ...; docs/ART-FURNITURE-3D.md round 6).
   'anchor', 'bone_chair', 'bone_throne', 'coin_bronze', 'coin_silver', 'coin_gold', 'coin_bag', 'claw_gold_tankard', 'coat_rack',
-  'coffin_table', 'gold_stack', 'grand_jelly_throne', 'gumball_chair', 'lantern_post', 'midwinter_lantern_post',
+  'coffin_table', 'gold_ingot', 'gold_stack', 'grand_jelly_throne', 'gumball_chair', 'lantern_post', 'midwinter_lantern_post',
   'skull_trophy', 'skull_lamp', 'sunken_throne', 'tap_stand', 'twin_lanterns', 'table_for_two', 'renown_swing_sign', 'scarecrow',
   'brass_post', 'kings_banner', 'midwinter_banner', 'brass_wall_lantern', 'glass_lamp', 'heartwood_throne', 'stair_runner', 'pet_basket',
   'dice_cup', 'spice_bundle', 'writing_desk', 'hunters_table', 'shell_lamp', 'gumdrop_lamp', 'vine_bench', 'tankard_rack', 'stove',
@@ -241,8 +241,8 @@ export const FURNITURE_ICONS: readonly string[] = [
   'log_basket', 'spice_rack', 'herb_swag', 'cheese_board', 'pewter_rack', 'copper_kettle', 'mulling_cauldron', 'ember_punch_bowl',
   'grain_mill',
 ];
-/** ICONS R11 kept 43 pieces on their old picture; ICONS R12 moved all of them to FURNITURE_ICONS (gold_ingot is an ORES charm, not a
- *  furniture bake). A piece whose world model loses its identity at 32 px goes back here, with the reason in a comment. */
+/** ICONS R11 kept 43 pieces on their old picture; ICONS R12 moved all of them to FURNITURE_ICONS (27 Dec: gold_ingot
+ *  too, it shows its bar on the cushion). A piece whose world model loses its identity at 32 px goes back here, with the reason in a comment. */
 export const FURNITURE_KEEP_OLD: readonly string[] = [];
 /** TP5: share of a model's visible height cut off the BOTTOM of its icon (the fit then frames the rest): a trophy's wide plinth
  *  took half the picture, so the topper is the read; the plinth's top and name plate still show. */
@@ -250,7 +250,7 @@ export const ICON_CROP_BOTTOM = (id: string): number => (id.startsWith('trophy_'
 /** ICONS R12: own bake turn (rotation y, radians) for a model whose identifying face is not its +z front at the stand turn (-0.12):
  *  0.45 = the +z face nearly square to the camera (yaw 45 deg - 0.33: anchor, coins, scarecrow arms); -0.45 = the +x face (swing sign board). */
 export const ICON_TURN: Readonly<Record<string, number>> = {
-  anchor: 0.45, scarecrow: 0.45, coin_bronze: 0.45, coin_silver: 0.45, coin_gold: 0.45, renown_swing_sign: -0.45, bone_throne: 0.42, bone_chair: 0.5,
+  anchor: 0.45, scarecrow: 0.45, coin_bronze: 0.45, coin_silver: 0.45, coin_gold: 0.45, split_geode: 0.45, gold_ingot: 0.2, rose_arch: 0.45, wheelbarrow: 0.5, hay_cart: 0.45, garden_well: 0.35, renown_swing_sign: -0.45, bone_throne: 0.42, bone_chair: 0.5,
   skull_lamp: 0.45, skull_trophy: 0.45, market_trade_sign: 0.45, market_price_easel: 0.3, market_stall: 0.3, claw_cabinet: 0.3, box_bed: 0.5, // MI-1: its open front (the bed inside) is the read, not the closed side
   bonbon_shelf: 0.42, sweetheart_settle: 0.3, jelly_settle: 0.3, // 27 Dec: the sweets and the seat are the read
   register: 0.4, shelf: 0.42, pantry: 0.42, wine_rack: 0.42, linen_press: 0.42, display_case: 0.4, pot_belly_stove: 0.55, // 24 Dec: the front is the read at 32 px
