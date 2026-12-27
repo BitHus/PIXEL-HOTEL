@@ -5,13 +5,13 @@
 import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { matLook } from '../kit.ts';
-import { bl, bx, cy, iron, rod, type Build } from './common.ts';
+import { bl, bx, cy, rod, type Build } from './common.ts';
 import { sph } from './chunky.ts';
+import { vaultChestCraft } from './rewardCraft.ts';
 
 /** Polished metal: one shared material per palette step. */
 const metal = (c: PaletteName): THREE.Material => matLook(c, { rough: 0.32, metal: 0.55 });
 const GOLD = (): THREE.Material => metal('gold');
-const GOLD_DARK = (): THREE.Material => metal('orange');
 
 interface CoinLook {
   face: PaletteName;
@@ -109,32 +109,6 @@ const goldStack: Build = (m, w, d) => {
   flatCoin(m, 0.06, GOLDEN, W * 0.42, 0.08, W * 0.32);
 };
 
-/** The vault chest: iron-banded oak, the lid thrown back, heaped with gold coins. */
-const vaultChest: Build = (m, w, d) => {
-  const W = w * 0.84;
-  const D = d * 0.62;
-  const H = 0.42;
-  bx(m, W, H, D, 'oak', 0, 0, 0, 0.03);
-  bx(m, W * 1.02, 0.05, D * 1.02, 'walnut', 0, 0, 0, 0.01);
-  // Iron bands round the body and the corners.
-  for (const x of [-W * 0.32, W * 0.32]) bx(m, 0.06, H + 0.01, D + 0.02, iron('slate'), x, 0, 0, 0.01);
-  bx(m, W + 0.02, 0.05, D + 0.02, iron('slate'), 0, H - 0.08, 0, 0.01);
-  // Lock plate and keyhole.
-  bx(m, 0.14, 0.14, 0.03, GOLD_DARK(), 0, H - 0.22, D / 2 + 0.01, 0.01);
-  bx(m, 0.03, 0.06, 0.02, 'outline', 0, H - 0.19, D / 2 + 0.025, 0);
-  // The heap of coins: a low gold dome with loose coins on it.
-  const heap = bl(m, 0.3, GOLD(), 0, H - 0.04, 0.02, 2);
-  heap.scale.set(W / 0.66, 0.42, D / 0.66);
-  for (const [x, z, y] of [[-0.18, 0.06, 0.08], [0.12, -0.04, 0.1], [0.24, 0.1, 0.05], [-0.05, 0.12, 0.1]] as const) flatCoin(m, 0.06, GOLDEN, x, H + y, z);
-  // The lid, open and leaning back on its hinge.
-  const lid = new THREE.Group();
-  lid.position.set(0, H, -D / 2);
-  lid.rotation.x = -1.95;
-  bx(lid, W, 0.07, D, 'oak', 0, 0, D / 2, 0.025);
-  for (const x of [-W * 0.32, W * 0.32]) bx(lid, 0.06, 0.09, D + 0.02, iron('slate'), x, -0.01, D / 2, 0.01);
-  m.add(lid);
-};
-
 export const GOLD_MODELS: Record<string, Build> = {
   coin_bronze: coinOnStand(BRONZE, 0.175),
   coin_silver: coinOnStand(SILVER, 0.185),
@@ -142,5 +116,5 @@ export const GOLD_MODELS: Record<string, Build> = {
   coin_bag: coinBag,
   gold_ingot: goldIngot,
   gold_stack: goldStack,
-  vault_chest: vaultChest,
+  vault_chest: (g) => vaultChestCraft(g),
 };

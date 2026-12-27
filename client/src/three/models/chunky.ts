@@ -4,6 +4,7 @@
 // Ids, footprints, surface heights (TAVERN_SURFACES ...) and seat heights (tavern/guestPose.ts SEAT_HEIGHT) are unchanged.
 // models.ts spreads CHUNKY_MODELS over the older builds; the dev gallery shows the old ones with ?old=1.
 import * as THREE from 'three';
+import { glassLampCraft, lanternPostCraft } from './rewardCraft.ts';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { mat } from '../kit.ts';
@@ -195,48 +196,12 @@ function sink(g: THREE.Group): void {
 
 // ---------- outdoor lamps ----------
 
-/** A standing lamp: a fat turned post and a big glowing glass shade under a wooden cap. */
-function glassLamp(g: THREE.Group): void {
-  // ICONS R12: a fat post and a 1.4x glass chimney with a brass band and a wide cap (it read as a bare pole at 32 px).
-  cy(g, 0.26, 0.3, 0.1, 'oak', 0, 0, 0, 12);
-  cy(g, 0.1, 0.13, 1.0, 'oak', 0, 0.1, 0, 8);
-  sph(g, 0.15, 'walnut', 0, 0.6, 0);
-  cy(g, 0.22, 0.12, 0.1, brass(), 0, 1.06, 0, 10);
-  cy(g, 0.26, 0.3, 0.38, glow('butter', 0.6), 0, 1.14, 0, 12);
-  for (const s of [-1, 1]) for (const t of [-1, 1]) rod(g, [s * 0.21, 1.15, t * 0.21], [s * 0.18, 1.52, t * 0.18], 0.019, 'dusk', 5);
-  cy(g, 0.31, 0.31, 0.06, brass(), 0, 1.26, 0, 12);
-  cy(g, 0.1, 0.34, 0.16, 'oak', 0, 1.52, 0, 12);
-  sph(g, 0.07, brass(), 0, 1.71, 0);
-  fire(g, 0, 1.28, 0, 0.05, 1.8, 3.5);
-}
-
 /** Shorten only the shaft. Bake the whole head at its new height, including flame anchors. */
 function standTop(base: THREE.Group, drop: number): THREE.Group {
   const top = new THREE.Group();
   top.position.y = -drop;
   base.add(top);
   return top;
-}
-
-/** Midwinter adds its snow and bow to the same lowered head. */
-export function lanternPost(base: THREE.Group): THREE.Group {
-  const drop = 0.26;
-  rb(base, 0.5, 0.12, 0.5, 'slate', 0, 0, 0, 0.04);
-  rb(base, 0.34, 0.14, 0.34, 'steel', 0, 0.1, 0, 0.04);
-  rb(base, 0.19, 2.2 - drop, 0.19, 'oak', 0, 0.2, 0, 0.05);
-  const g = standTop(base, drop);
-  rb(g, 0.26, 0.1, 0.26, 'walnut', 0, 2.36, 0, 0.03);
-  // ICONS R12: a 1.5x box lantern (fat corner bars, a pointed roof, a foot) on a thicker bracket: at 32 px it read as a bare pole.
-  rod(g, [0, 2.3, 0], [0, 2.32, 0.42], 0.055, iron('dusk'), 6);
-  rod(g, [0, 1.9, 0.09], [0, 2.3, 0.34], 0.045, iron('dusk'), 6);
-  rod(g, [0, 2.32, 0.4], [0, 2.22, 0.4], 0.03, iron('dusk'), 6);
-  cy(g, 0.04, 0.3, 0.18, brass(), 0, 2.06, 0.4, 4).rotation.y = Math.PI / 4;
-  rb(g, 0.32, 0.36, 0.32, glow('butter', 1.1), 0, 1.72, 0.4, 0.05);
-  rb(g, 0.4, 0.06, 0.4, brass(), 0, 1.68, 0.4, 0.025);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx(g, 0.05, 0.36, 0.05, iron('dusk'), sx * 0.16, 1.72, 0.4 + sz * 0.16, 0.012);
-  cy(g, 0.06, 0.1, 0.1, iron('dusk'), 0, 1.58, 0.4, 6);
-  fire(g, 0, 1.92, 0.4, 0.05, 2.2, 4.5);
-  return g;
 }
 
 // ---------- round 1b: the thin stands, the trestle set, desks, grand chairs, wall lights ----------
@@ -329,8 +294,8 @@ export const CHUNKY_MODELS: Record<string, Build> = {
   stove: (g, w) => stove(g, w),
   prep_table: prepTable,
   sink,
-  glass_lamp: glassLamp,
-  lantern_post: lanternPost,
+  glass_lamp: glassLampCraft,
+  lantern_post: (g) => lanternPostCraft(g),
   gilded_chair: gildedChair,
   lord_chair: (g) => grandChair(g, 'oak', 'crimson', 1.1),
   banner_stand: bannerStand,
