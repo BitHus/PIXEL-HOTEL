@@ -283,13 +283,14 @@ export function createRealmInput3d(h: RealmInputHooks) {
     return v.sub(toCam.multiplyScalar(t)).length() < CUT_RADIUS - 0.25;
   }
 
-  function pick(at: Screen): Face | null {
+  /** The block face under a screen point. `through` = cells the eye may look past (the blocks this drag just laid). */
+  function pick(at: Screen, through?: ReadonlySet<string>): Face | null {
     const g = h.grid();
     if (!g) return null;
     ray.setFromCamera(new THREE.Vector2((at.x / innerWidth) * 2 - 1, -(at.y / innerHeight) * 2 + 1), h.camera.camera);
     const o = ray.ray.origin;
     const d = ray.ray.direction;
-    const block = rayBlock(g, [o.x, o.y, o.z], [d.x, d.y, d.z], 400, cutAway);
+    const block = rayBlock(g, [o.x, o.y, o.z], [d.x, d.y, d.z], 400, through ? (x, y, z) => through.has(realmKey({ x, y, z })) || cutAway(x, y, z) : cutAway);
     // A tap on a plant's crown or trunk means that plant, not the ground behind it (fist and seeds only).
     const kind = toolKind(tool);
     if (kind !== 'fist' && kind !== 'seed') return block;
@@ -540,13 +541,15 @@ export function createRealmInput3d(h: RealmInputHooks) {
       // TESTER 18 DEC H2: a press that starts on a ripe crop harvests it (pickCrop clears `held`), but the press stays a sweep: dragging
       // on over other ripe crops or placed blocks takes them too. The crop itself is pickCrop's job, so the sweep starts after it.
       const sweeping = held?.kind === 'punch' && held.sweep ? held : null;
-      if (pickCrop(hit, true)) {
-        if (sweeping && held === null) {
-          sweeping.sweep!.current = null;
-          sweeping.sweep!.currentLook = null;
-          held = sweeping;
-        }
-      } else void h.act(kind, { x: hit.x, y: hit.y, z: hit.z }, null, quiet);
+      // AUDIT 27 DEC: also from a ripe block-seed or spliced crop (one punch takes it); a young plant still ends the press.
+      const ripe = ripePlantOn(hit);
+      const picked = pickCrop(hit, true);
+      if (sweeping && held === null && (picked || ripe)) {
+        sweeping.sweep!.current = null;
+        sweeping.sweep!.currentLook = null;
+        held = sweeping;
+      }
+      if (!picked) void h.act(kind, { x: hit.x, y: hit.y, z: hit.z }, null, quiet);
     }
   }
 
@@ -918,7 +921,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     },
     clearMatch: () => match.clear(),
     /** The block face under a screen point (e2e, the same pick a press uses). */
-    pick,
+    pick: (at: Screen) => pick(at),
     select(id: string | null): void {
       if (tool !== id) {
         picking = null;
@@ -1033,7 +1036,8 @@ export function createRealmInput3d(h: RealmInputHooks) {
         run('place', held.face, false);
         return;
       }
-      const hit = pick(at);
+      // A placing drag looks past its own new blocks: a row stays on the ground instead of climbing onto the block it just laid.
+      const hit = pick(at, held.kind === 'place' ? held.placed : undefined);
       const f = feet();
       if (held.kind === 'punch' && held.sweep && hit) {
         // HOLD AND SWEEP: every block or ripe crop the finger passes joins the queue (reach is the hold's job: it walks closer).

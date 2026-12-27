@@ -16,10 +16,11 @@ import { placeRealmBlock, writeRealmCell } from './place.ts';
 import { plantRealmSeed } from './plants.ts';
 import { seededPlot, tavernPlot } from './plots.ts';
 import { hitRealmBlock } from './punch.ts';
+import { realmKey } from './state.ts';
 import { groundAt } from './terrain.ts';
 import { always, realmKit } from './testKit.ts';
 import { giveBasicTools } from '../toolNeed.ts';
-import { chopRealmTree, plantRealmTree, plantedTreeCount, realmTreeAt, realmTrees, realmTreeTrunkAt, wildTreesOf } from './trees.ts';
+import { chopRealmTree, plantRealmTree, plantedTreeCount, realmRegrowMs, realmTreeAt, realmTrees, realmTreeTrunkAt, realmTreeTrunkCells, wildTreesOf } from './trees.ts';
 
 const swing = (s: GameState, g: Parameters<typeof chopRealmTree>[1], host: { x: number; y: number; z: number }, at: number, rng: Rng = always(0.5)) =>
   chopRealmTree(giveBasicTools(s, 'axe'), g, host, at, at - AXE_COOLDOWN_MS, rng, null, false); // TOOLS 21 DEC: chopping needs an axe
@@ -224,6 +225,33 @@ describe('saplings (seed items that grow tree entities)', () => {
     expect(placeRealmBlock(s, g, { x: t.x + 1, y: t.y + 1, z: t.z, n: [-1, 0, 0] }, 'dirt', 0, null)).toEqual({ ok: false, problem: 'tree' });
     expect(hitRealmBlock(s, g, t, 1000, 0, always(0.5), null)).toEqual({ ok: false, problem: 'tree' });
     expect(plantRealmSeed(s, g, t, 'turnip_seed', 0, null)).toEqual({ ok: false, problem: 'tree' });
+  });
+});
+
+describe('AUDIT 27 DEC', () => {
+  it('a stump on a land with many trees blocks one cell until it really regrows, not after the plain stump time', () => {
+    const { s: s0, g } = realmKit({ dirt: 5 }, 2);
+    const t = wildTreesOf(s0.realm)[0]!;
+    const s: GameState = { ...s0, realm: { ...s0.realm, trees: { [realmKey(t)]: { kind: t.kind, hits: 0, felledAt: 0 } } } };
+    const regrow = realmRegrowMs(s);
+    const at = REALM_TREE_REGROW_MS + 1;
+    expect(regrow).toBeGreaterThan(at);
+    expect(realmTreeAt(s.realm, g, t, at, regrow)!.stage).toBe('stump');
+    const over = { x: t.x, y: t.y + 2, z: t.z };
+    expect(realmTreeTrunkAt(s.realm, g, over, at, regrow)).toBeNull();
+    expect(realmTreeTrunkCells(s.realm, g, at, regrow).has(realmKey(over))).toBe(false);
+    const realm = writeRealmCell(s.realm, g, { x: t.x + 1, y: t.y + 2, z: t.z }, 'stone');
+    expect(placeRealmBlock({ ...s, realm }, g, { x: t.x + 1, y: t.y + 2, z: t.z, n: [-1, 0, 0] }, 'dirt', at, null).ok).toBe(true);
+  });
+
+  it('a wild tree never comes back through a plant on its spot; it does once the plant is gone', () => {
+    const { s, g } = realmKit({});
+    const t = wildTreesOf(s.realm)[0]!;
+    const plants = { [realmKey(t)]: { seed: 'dirt_seed' as const, plantedAt: 0, readyAt: 9 } };
+    const realm = { ...s.realm, plants };
+    expect(realmTreeAt(realm, g, t, 0)).toBeNull();
+    expect(realmTrees(realm, g, 0).some((v) => v.key === realmKey(t))).toBe(false);
+    expect(realmTreeAt({ ...realm, plants: {} }, g, t, 0)).not.toBeNull();
   });
 });
 

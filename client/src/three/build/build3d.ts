@@ -28,6 +28,7 @@ import { screenRectOf, type RoomView3d } from '../room/roomView.ts';
 import { wallCentreFromHit, bandOf } from '../room/itemPose.ts';
 import { Grid3d } from './grid3d.ts';
 import { Placer3d } from './placer3d.ts';
+import { dropPiece } from './dropPiece.ts';
 import { AlignGuides3d, alignGuides, wallCentreAt } from './alignGuides3d.ts';
 import { createPiecesList } from './piecesList3d.ts';
 import { seatLineFor } from './seatLine.ts';
@@ -577,14 +578,7 @@ export function setupBuild3d(h: Build3dHooks) {
         if (!cancelled && !d.held) selectItem(d.uid);
         return;
       }
-      if (d.uid !== null && d.moved) {
-        // A dragged item goes down where it is let go, or back where it stood.
-        if (placer.valid) void placer.place();
-        else {
-          placer.cancel();
-          toast('Does not fit: it stays put.');
-        }
-      }
+      if (d.uid !== null && d.moved) void dropPiece(placer, d.uid, cancelled, toast);
     },
     /** A tap that nothing claimed; true = building used it (never walks while building). */
     tap(s: Screen): boolean {

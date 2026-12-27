@@ -8,7 +8,7 @@ import {
   isPreciousBlock, jewelPlaceLine, PLANT_REFUSALS, PRECIOUS_HOLD_MS, roomBlocksProblem, roomSweepPreview, sweepTierOf, type SweepTier, HAND_KIT, toolKitOf, kitInHand, type ToolKit, roomSongNote, roomToyAt, isTapToy, roomTapToyAt, TOY_BREAK_HOLD_MS, type ToyResult, splice, splicePreciousAsk, isTurnableId, placeFacingFrom, shapeOf as blockShapeOf, topTurnable, turnFacing, type BlockProblem, type BlockResult, type FurnitureItem, type GameAPI, type Point, type Room,
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
-import { HoldControl, type HoldResult, type HoldTarget } from '../../input/holdControl.ts';
+import { HoldControl, holdCooldown, type HoldResult, type HoldTarget } from '../../input/holdControl.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { spliceSuccess } from '../realm/spliceSuccess.ts';
@@ -267,32 +267,54 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
   };
 
   // W-B5 DC12 INSTANT FEEL: a tap on a block during the swing or the cooldown waits (at most HIT_QUEUE_MAX) and fires when it is due.
-  const waiting: { c: number; r: number }[] = [];
+  // AUDIT 27 DEC: every press is a hold, and a hold asks again by itself while the finger is down. `owed` = this press met only the
+  // cooldown so far: letting go then puts its one hit in the queue. `seed` = the plant that was meant (null = the block).
+  interface WaitingHit { c: number; r: number; seed: string | null }
+  const waiting: WaitingHit[] = [];
+  let owed: WaitingHit | null = null;
+  /** The press that is down already landed a hit: letting go owes nothing. */
+  let pressHit = false;
   let lastHitAt: number | null = null;
-  let inFlight = false;
+  /** Hits whose answer and impact are not in yet. */
+  let hitsBusy = 0;
+  const seedIn = (c: number, r: number): string | null => (room ? plantInCell(room, c, r)?.seed ?? null : null);
+  /** The top block here breaks only by a long press (a precious one, a door, ball or fire): no late or queued tap may hit it. */
+  const longPressOnly = (c: number, r: number): boolean => {
+    const top = room && seedIn(c, r) === null ? blockInCell(room, c, r) : null;
+    return top !== null && (isPreciousBlock(top.id) || isTapToy(top.id));
+  };
+  const queueTap = (w: WaitingHit): void => {
+    if (queueHit(waiting.length, HIT_QUEUE_MAX).queued) waiting.push(w);
+    drainSoon();
+  };
+  /** The cooldown was not over: a finger still down asks again next frame, a tap that is over waits in the queue. */
+  const tooEarly = (c: number, r: number): HoldResult => {
+    const w = { c, r, seed: seedIn(c, r) };
+    if (holdAt === null) queueTap(w);
+    else if (!pressHit) owed = w;
+    return 'retry';
+  };
+  const dueIn = (): number => hitDueIn(lastHitAt, performance.now(), holdCooldown({ kind: 'block', c: 0, r: 0 }));
   let drainTimer: ReturnType<typeof setTimeout> | null = null;
   const drainSoon = (): void => {
     if (drainTimer !== null || waiting.length === 0) return;
     drainTimer = setTimeout(() => {
       drainTimer = null;
-      if (inFlight || hitDueIn(lastHitAt, performance.now(), BLOCK_HIT_COOLDOWN_MS) > 0) return drainSoon();
+      if (hitsBusy > 0 || dueIn() > 0) return drainSoon();
       const next = waiting.shift();
-      if (next && room) void doBlock('hit', next.c, next.r, null, { hold: true });
-    }, inFlight ? 30 : hitDueIn(lastHitAt, performance.now(), BLOCK_HIT_COOLDOWN_MS));
+      // Only what the tap meant: not the soil after its crop was picked, not a precious block that came free.
+      if (next && room && seedIn(next.c, next.r) === next.seed && (next.seed !== null || blockInCell(room, next.c, next.r)) && !longPressOnly(next.c, next.r))
+        void doBlock('hit', next.c, next.r, null, { hold: true });
+      else drainSoon();
+    }, Math.max(dueIn(), hitsBusy > 0 ? 30 : 0));
   };
   const doBlock = async (kind: 'place' | 'hit', c: number, r: number, id: string | null, o: { tries?: number; line?: boolean; hold?: boolean } = {}): Promise<HoldResult> => {
     if (!room) return 'stop';
-    const plain = kind === 'hit' && !o.hold && !o.line && !o.tries && !plantInCell(room, c, r);
-    if (plain && (inFlight || hitDueIn(lastHitAt, performance.now(), BLOCK_HIT_COOLDOWN_MS) > 0)) {
-      if (queueHit(waiting.length, HIT_QUEUE_MAX).queued) waiting.push({ c, r });
-      drainSoon();
-      return 'stop';
-    }
-    inFlight = kind === 'hit';
+    if (kind === 'hit') hitsBusy++;
     try {
       return await doBlockNow(kind, c, r, id, o);
     } finally {
-      inFlight = false;
+      if (kind === 'hit') hitsBusy--;
       drainSoon();
     }
   };
@@ -329,6 +351,9 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       }
       toyWait = null;
     }
+    // The rule would refuse it: no swing, sound or request yet (within a frame's rounding the API decides).
+    if (kind === 'hit' && !wasSeed && dueIn() > 2) return tooEarly(c, r);
+    const press = pressNo;
     // C3: a toy on top of the stack speaks when punched (its note from the room before the hit).
     const toy = kind === 'hit' && !wasSeed ? roomToyAt(room, c, r) : null;
     const toyNote = toy === 'song' ? roomSongNote(room, c, r) : null;
@@ -364,15 +389,27 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     if (res.kind === 'walk') {
       if (o.line) return 'go';
       const tries = o.tries ?? 0;
-      // Too far: walk closer first, then once more (a hold goes on by itself after arriving).
-      me.follow(res.path, o.hold || tries >= 2 ? null : () => void doBlock(kind, c, r, id, { tries: tries + 1 }), !o.hold);
+      // Too far: walk closer first, then once more. A finger still down goes on by itself after arriving; a tap that was let go on the way
+      // gets its one hit then, unless a new press came or only a long press may break it.
+      const again = (): void => {
+        if (!o.hold) return void doBlock(kind, c, r, id, { tries: tries + 1 });
+        if (pressNo === press && holdAt === null && pressCell === `${c},${r}` && !longPressOnly(c, r)) void doBlock(kind, c, r, id, { tries: tries + 1 });
+      };
+      me.follow(res.path, tries >= 2 ? null : again, !o.hold);
       return 'walk';
     }
     if (res.kind === 'refused') {
-      if (res.problem === 'cooldown') return 'retry';
+      if (res.problem === 'cooldown') {
+        lastHitAt = performance.now() - holdCooldown({ kind: 'block', c, r }) + 30; // another swing (a crop, a skill) set the clock: ask again soon
+        return tooEarly(c, r);
+      }
       // W4: a hold-line that meets 'not_here' says it once and stops (every next cell would answer the same).
       if (!o.line || res.problem === 'not_here') refuse(res.problem);
       return o.line && res.problem !== 'not_here' ? 'go' : 'stop';
+    }
+    if (kind === 'hit' && press === pressNo) {
+      pressHit = true;
+      owed = null;
     }
     if (res.kind === 'harvested') {
       plants.harvestFx(c, r);
@@ -514,6 +551,10 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
   });
   /** LR1: when the current press went down (a precious block waits PRECIOUS_HOLD_MS from here), and whether it was still waiting at release. */
   let pressAt = 0;
+  /** Counts the presses: a walk that ends after a new press does nothing for the old one. */
+  let pressNo = 0;
+  /** The cell that press went down on, '' once it slid to another. */
+  let pressCell = '';
   let preciousWait = false;
   /** LR1: the one clear question before a precious block goes down. */
   const askPrecious = (id: string): Promise<boolean> => askPreciousPlace(h.ui, id);
@@ -660,6 +701,8 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     if (!room || room.id !== next.id) {
       label.hide();
       undo.clear();
+      waiting.length = 0;
+      owed = null;
     }
     room = next;
     const now = Date.now();
@@ -712,6 +755,10 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       if (!t) return false;
       holdAt = s;
       pressAt = performance.now();
+      pressNo++;
+      pressCell = 'c' in t ? `${t.c},${t.r}` : '';
+      pressHit = false;
+      owed = null;
       preciousWait = false;
       toyWait = null;
       hold.start(t);
@@ -724,11 +771,16 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       const t = holdTargetAt(s);
       // D7: sliding off the toy is no use of it.
       if (toyWait && !(t?.kind === 'block' && t.c === toyWait.c && t.r === toyWait.r)) toyWait = null;
+      if (t && !('c' in t && `${t.c},${t.r}` === pressCell)) pressCell = '';
+      if (owed && !(t && 'c' in t && t.c === owed.c && t.r === owed.r)) owed = null;
       if (t) hold.retarget(t);
     },
-    release(): void {
+    /** `cancelled` = a second finger or the system ended the press: a hit that still waited is dropped. */
+    release(cancelled = false): void {
       holdAt = null;
       hold.stop();
+      if (owed && !cancelled) queueTap(owed);
+      owed = null;
       if (toyWait) {
         const at = toyWait;
         toyWait = null;
