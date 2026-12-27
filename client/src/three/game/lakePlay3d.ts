@@ -248,10 +248,10 @@ export function setupLake3d(h: Lake3dHooks) {
   };
 
   let axeUntil = 0;
-  const walkTo = async (p: Point): Promise<boolean> => {
+  const walkTo = async (p: Point, then: (() => void) | null = null): Promise<boolean> => {
     const path = await api.walk(p);
     if (!path) return false;
-    me.follow(path, null, false);
+    me.follow(path, then, false);
     return true;
   };
   const near = (i: number): boolean => {
@@ -300,7 +300,8 @@ export function setupLake3d(h: Lake3dHooks) {
   };
   const holdSwing = async (i: number): Promise<'go' | 'stop' | 'walk'> => {
     if (near(i)) return swing(i);
-    const ok = await walkTo(treeStand(i));
+    // A quick tap (the finger is up again): one swing on arrival. A held press swings by itself.
+    const ok = await walkTo(treeStand(i), () => { if (active && !hold.repeating && near(i)) void swing(i); });
     if (!ok) {
       toast('There is no way to that tree.');
       return 'stop';

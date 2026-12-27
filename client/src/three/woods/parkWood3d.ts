@@ -87,19 +87,19 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
 
   const takeHooks = { api, toast, afterTake: () => h.bagChanged() };
   const near = (n: WoodsNode): boolean => Math.hypot(me.pos.x - n.x, me.pos.y - n.y) <= WOODS_REACH_PX - 6;
-  const walkTo = async (p: Point): Promise<boolean> => {
+  const walkTo = async (p: Point, then: (() => void) | null = null): Promise<boolean> => {
     const path = await api.walk(p);
     if (!path) return false;
-    me.follow(path, null, false);
+    me.follow(path, then, false);
     return true;
   };
   /** Walks to the nearest free cell beside a thing. */
-  const walkBeside = async (n: WoodsNode): Promise<boolean> => {
+  const walkBeside = async (n: WoodsNode, then: (() => void) | null = null): Promise<boolean> => {
     // Nearest first, but rather not behind the thing as the camera sees it: you want to see your own swing.
     const cam = woodsView3d()?.uniforms.uToCam.value;
     const hides = (s: Point): number => (cam ? Math.max(0, (n.x - s.x) * cam.x + (n.y - s.y) * cam.z) * 1.6 : 0);
     const far = (s: Point): number => Math.hypot(s.x - me.pos.x, s.y - me.pos.y) + hides(s);
-    for (const s of woodsStands(n, me.pos).sort((a, b) => far(a) - far(b)).slice(0, 4)) if (await walkTo(s)) return true;
+    for (const s of woodsStands(n, me.pos).sort((a, b) => far(a) - far(b)).slice(0, 4)) if (await walkTo(s, then)) return true;
     return false;
   };
 
@@ -109,7 +109,8 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
     const my = visit;
     if (!n || !nodes?.ready(i)) return 'stop';
     if (!near(n)) {
-      if (await walkBeside(n)) {
+      // A quick tap (the finger is up again): one swing or pick on arrival. A held press goes on by itself.
+      if (await walkBeside(n, () => { if (my === visit && !hold.repeating && near(n)) void use(i); })) {
         tellKind(n.tree);
         return 'walk';
       }

@@ -35,7 +35,9 @@ export function mountEventPennant(ui: HTMLElement, flags: HTMLElement, onMenuRea
     // FIRST MINUTES + CALM PLACES 20 DEC (one text at a time): a new pennant waits while the guide teaches a hands-on step
     // (#ui.g2-teach) or the 'This land is yours' card shows; its clock starts when it is first seen. COMING HOME 23 DEC: also while toasts
     // are held back (the frog's welcome, a catch card).
-    if (toastsHeld() || ui.querySelector('.deed3d.deed3d-on:not([hidden])')) {
+    // 27 Dec: nor over a mine or crypt run; a waiting one starts when you are out again.
+    const inRun = document.body.classList.contains('in-mine3d') || document.body.classList.contains('in-crypt3d');
+    if (inRun || toastsHeld() || ui.querySelector('.deed3d.deed3d-on:not([hidden])')) {
       flag.hidden = true;
       raf = requestAnimationFrame(frame);
       return;
