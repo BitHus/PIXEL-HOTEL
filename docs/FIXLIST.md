@@ -7,6 +7,14 @@ Open, het meest zichtbaar voor de speler:
 4. Vuurtoren: op de rand van het bordes zakt de pop naar de grond en staat in de toren (SPEELTEST3-25dec 4; southBeach.ts sinds 24 dec niet veranderd). FIXED 27 dec (claude/klein2-27dec, beachHeight gaat per vak; test, niet gespeeld).
 5. Vijanden in de crypte vallen allemaal hetzelfde aan (ROADMAP R22-FIGHT-6).
 
+## TESTER RUN 27 DEC C (LOCAL production build of 1ec9a6bcf, own preview; headless Chromium touch emulation 360x780; no real phone, not live; shots pixel-hotel-team/speeltest-27dec-c)
+- plainstart27: 13 of 13 passed (log plainstart.log in the shots folder).
+- Seen and good: pan (short / long / good / back), forge (tap, drag, too little, three quick, back), pickaxe / axe / shovel / rod / sword in the hand on the land from four sides and walking (_pan, _forge, _hand-realm.png).
+- Seen and good: reload during a mine run > Resume > Climb out = the tavern, whole; reload during a crypt run > Resume = same floor. Leaving the crypt after that reload NOT played (the script only reached the Abandon question).
+- [ ] S27c-1 (medium, not new: inventory3d.ts is the same as live) A tool on the bar that does not work in this place opens a full item card instead of going into the hand, and that card says "Tap it on the hotbar to hold it". Shovel in the park; axe and shovel on the square and in the tavern. Steps: travel, tap the tool on the bar. Shots bar/02, bar/06, bar/12. The card itself is meant ("Go there", TOOLS 21 DEC); the text contradicts it.
+- [ ] S27c-2 (low, not new) Come to the square with the rod in the hand: it stays in the hand with the green ring, but a tap on that slot opens the card, so it cannot be put away there. Shot bar/08. In the tavern the same tap does put it away.
+- [ ] S27c-3 (low, measured once) Opening the forge view: one frame of 250 ms on this PC, the rest 16.7 ms. The pan view had 33 ms at worst.
+
 ## TESTER RUN 27 DEC B (LOCAL production builds of a38b81d24, 7fc2c0178 and 3ef8b12b1, own preview; headless Chromium touch emulation 360x780, short look 1280x800; no real phone, not live; shots pixel-hotel-team/speeltest-27dec-b)
 - [x] S27b-0 (BLOCKER, a38b81d24) The game did not start on the plain address: "lazyPart: 'bar' was asked before the part was loaded". Hidden by ?e2e. Fixed in 7fc2c0178, confirmed on 7fc2c0178 and 3ef8b12b1. Test: e2e/plainstart27.spec.ts (fails on the old code).
 - [x] S27b-3 (high, also in ee2a91bf3) Square > Your land > mine or crypt > out: you stand in a dark town without stalls, label "Grand Hotel" (view room 'hotel', square not active). 3 of 3 times at 360. Way out: Worlds. Shots s-ho, live1. Test in the spec, fails. FIXED (places3d.ts emptyDataPlace / groundUnder, runBackTo.ts) CAUSE: entering the land ends the square but the view keeps its room; leaving the land for a run then left you in it with nobody running it. The square now comes back in before the run asks; the button says "Back to the square".
