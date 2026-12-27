@@ -84,7 +84,7 @@ export function bossPhaseOf(hp: number, maxHp: number): BossPhase {
 const MIX: readonly BossMoveId[] = ['slam', 'rain', 'melee'];
 
 /** The move he makes next in his phase (phase 1: the old blow). `mixSeed` (crypt tier IV and up): any of his blows, never one twice in a row. */
-export function bossNextMove(b: Pick<BossState, 'phase' | 'n'> | undefined, mixSeed?: number): BossMoveId {
+export function bossNextMove(b: BossState | undefined, mixSeed?: number): BossMoveId {
   if (!b || b.phase === 1) return 'melee';
   if (mixSeed !== undefined) {
     const rng = seededRng((mixSeed ^ (b.phase * 0x51ed27)) >>> 0);

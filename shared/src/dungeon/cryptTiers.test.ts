@@ -81,7 +81,7 @@ describe('crypt tiers', () => {
     for (const phase of [2, 3] as const) {
       const orders = new Set<string>();
       for (let seed = 1; seed <= 40; seed++) {
-        const moves = Array.from({ length: 12 }, (_, n) => bossNextMove({ phase, n }, seed));
+        const moves = Array.from({ length: 12 }, (_, n) => bossNextMove({ phase, n, staggerMs: 0, off: [] }, seed));
         moves.forEach((m, i) => i > 0 && expect(m).not.toBe(moves[i - 1]));
         expect(new Set(moves).size).toBe(3);
         orders.add(moves.slice(0, 5).join());
