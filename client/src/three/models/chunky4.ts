@@ -7,6 +7,7 @@ import { brass, bx, cy, fire, glass, glow, iron, ring, rod, type Build } from '.
 import { rb, sph } from './chunky.ts';
 import { cyX, dot, ex } from './chunky2.ts';
 import { gumballChairCraft, lollipopLampCraft } from './setSweets.ts';
+import { stonePlanterCraft } from './stageCraft.ts';
 
 const WALL = -0.06; // the wall plane (models/wall.ts W)
 
@@ -137,13 +138,6 @@ function skullTrophy(g: THREE.Group): void {
 }
 
 /** Stone planter: a fat slate tub with a steel rim, soil and a round bush with butter flowers. */
-function stonePlanter(g: THREE.Group): void {
-  rb(g, 0.78, 0.52, 0.78, 'slate', 0, 0, 0, 0.1);
-  rb(g, 0.86, 0.1, 0.86, 'steel', 0, 0.5, 0, 0.05);
-  rb(g, 0.64, 0.05, 0.64, 'walnut', 0, 0.58, 0, 0.02);
-  for (const [x, z, r, y, c] of [[0, 0, 0.32, 0.9, 'green'], [0.2, 0.14, 0.22, 0.72, 'forest'], [-0.2, 0.14, 0.2, 0.7, 'forest'], [-0.12, -0.18, 0.22, 0.76, 'forest'], [0.18, -0.12, 0.2, 0.74, 'green']] as const) sph(g, r, c, x, y, z);
-  for (const [x, y, z] of [[0.1, 0.84, 0.3], [-0.24, 0.8, 0.06], [0.04, 1.2, 0.04]] as const) dot(g, 0.06, 'butter', x, y, z);
-}
 
 /** Mimic chest: a fat oak chest with brass straps, a wide open lid, a red mouth with big teeth and glowing eyes. */
 function mimicChest(g: THREE.Group): void {
@@ -176,6 +170,6 @@ export const CHUNKY4_MODELS: Record<string, Build> = {
   lollipop_lamp: lollipopLampCraft,
   gumball_chair: gumballChairCraft,
   skull_trophy: skullTrophy,
-  stone_planter: stonePlanter,
+  stone_planter: (g) => stonePlanterCraft(g),
   mimic_chest: mimicChest,
 };

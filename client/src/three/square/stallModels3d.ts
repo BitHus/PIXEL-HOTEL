@@ -118,12 +118,14 @@ function parcel(t: T, w: number, h: number, d: number, x: number, y: number, z: 
   block(g, w + 0.016, h + 0.008, 0.05, CLOTH, 0, 0, 0);
   t.add(g);
 }
+/** Sides of what must read as round next to a doll (27 Dec: eight looked like a nut). */
+const CASK_N = 12;
 /** A cask standing up with two iron hoops. */
 function cask(t: T, x: number, y: number, z: number, r: number, h: number): void {
-  tube(t, r * 1.06, r * 0.94, h / 2, WOOD, x, y, z, 8);
-  tube(t, r * 0.94, r * 1.06, h / 2, WOOD, x, y + h / 2, z, 8);
-  lid(t, r * 0.93, WOOD_L, x, y + h, z);
-  for (const k of [0.14, 0.72]) tube(t, r * 1.08, r * 1.08, h * 0.12, IRON, x, y + h * k, z, 8);
+  tube(t, r * 1.06, r * 0.94, h / 2, WOOD, x, y, z, CASK_N);
+  tube(t, r * 0.94, r * 1.06, h / 2, WOOD, x, y + h / 2, z, CASK_N);
+  lid(t, r * 0.93, WOOD_L, x, y + h, z, CASK_N);
+  for (const k of [0.14, 0.72]) tube(t, r * 1.08, r * 1.08, h * 0.12, IRON, x, y + h * k, z, CASK_N);
 }
 /** A brass tap: a stem, a spout and a cross handle, its spout to the front. */
 function tap(t: T, x: number, y: number, z: number, s = 1): void {
@@ -150,10 +152,9 @@ function folded(t: T, x: number, y: number, z: number, tones: readonly Tone[], w
 }
 /** A roll of cloth lying front to back; its wound end looks to the front (1) or the back (-1), where you stand. */
 function roll(t: T, x: number, y: number, z: number, c: Tone, side: 1 | -1, r = 0.15): void {
-  lying(t, r, 0.44, c, x, y + r, z, 'z', 8);
-  const e = disc(t, r * 0.62, CLOTH, x, y + r, z + side * 0.226, 7);
-  const h = disc(t, r * 0.3, c, x, y + r, z + side * 0.232, 6);
-  if (side < 0) e.rotation.y = h.rotation.y = Math.PI;
+  lying(t, r, 0.44, c, x, y + r, z, 'z', 12);
+  lid(t, r * 0.62, CLOTH, x, y + r, z + side * 0.226, 9).rotation.x = (side * Math.PI) / 2;
+  lid(t, r * 0.3, c, x, y + r, z + side * 0.232, 7).rotation.x = (side * Math.PI) / 2;
 }
 
 const GABLE_RISE = 3.02;
@@ -390,17 +391,17 @@ export const STALL_MODELS: Readonly<Record<StallId, StallModel>> = {
       round(t, 0.08, 0.08, 0.62, IRON, 2.46, TOP + 0.6, 1.42, 7);
       // Behind: three casks lying on their side.
       for (const x of [0.78, 1.5, 2.22]) {
-        lying(t, 0.25, 0.5, WOOD, x, BENCH_TOP + 0.26, 0.14, 'z', 9, WOOD_L);
+        lying(t, 0.25, 0.5, WOOD, x, BENCH_TOP + 0.26, 0.14, 'z', 12, WOOD_L);
         for (const z of [0.0, 0.28]) {
-          const h = tube(t, 0.262, 0.262, 0.06, IRON, 0, 0, 0, 9);
+          const h = tube(t, 0.262, 0.262, 0.06, IRON, 0, 0, 0, 12);
           h.rotation.x = Math.PI / 2;
           h.position.set(x, BENCH_TOP + 0.26, z);
         }
       }
       // The yard: a cask, new staves and three hoops against it.
       cask(t, 3.52, 0, 0.62, 0.32, 0.8);
-      hoop(t, 0.33, IRON, 3.44, 0.32, 1.18, 0.28, 0.09, 8);
-      hoop(t, 0.26, STONE_D, 3.6, 0.25, 1.36, 0.28, 0.09, 8);
+      hoop(t, 0.33, IRON, 3.44, 0.32, 1.18, 0.28, 0.09, 12);
+      hoop(t, 0.26, STONE_D, 3.6, 0.25, 1.36, 0.28, 0.09, 12);
       postLantern(t);
     },
     snow(t) {
@@ -839,9 +840,9 @@ export const STALL_MODELS: Readonly<Record<StallId, StallModel>> = {
       round(t, 0.24, 0.24, 0.09, WOOD, 2.52, 0.48, 1.54, 9);
       // Behind: two kegs with taps, a stack of plates.
       for (const x of [0.66, 1.32]) {
-        lying(t, 0.26, 0.5, WOOD, x, BENCH_TOP + 0.27, 0.14, 'z', 9, WOOD_L);
+        lying(t, 0.26, 0.5, WOOD, x, BENCH_TOP + 0.27, 0.14, 'z', 12, WOOD_L);
         for (const zz of [0.0, 0.28]) {
-          const h = tube(t, 0.272, 0.272, 0.06, IRON, 0, 0, 0, 9);
+          const h = tube(t, 0.272, 0.272, 0.06, IRON, 0, 0, 0, 12);
           h.rotation.x = Math.PI / 2;
           h.position.set(x, BENCH_TOP + 0.27, zz);
         }
@@ -960,7 +961,7 @@ export const STALL_MODELS: Readonly<Record<StallId, StallModel>> = {
       plate(t, 0.42, 0.34, CLOTH, 0.6, 0.44, 1.878);
       plate(t, 0.28, 0.22, ROSE_D, 0.6, 0.5, 1.882);
       ([SKY_D, CLOTH, GOLD] as const).forEach((c, i) => {
-        round(t, 0.09, 0.09, 0.46 + (i % 2) * 0.1, c, 0.4 + i * 0.21, TOP + 0.02, 1.46 + (i % 2) * 0.08, 7);
+        round(t, 0.09, 0.09, 0.46 + (i % 2) * 0.1, c, 0.4 + i * 0.21, TOP + 0.02, 1.46 + (i % 2) * 0.08, 10);
       });
       // A curtain gathered to the right front post.
       skin(t, [[2.12, 2.14, 0.04], [2.42, 1.86, 0.06], [2.72, 1.5, 0.04], [2.62, 1.3, 0.03]].map(([x, y, w]) => [[x!, y!, 1.22], [(x! + 2.8) / 2, y! - 0.02, 1.22 + w! * 2], [2.8, y!, 1.22]] as V3[]), (_r, c) => (c ? CLOTH_D : CLOTH), [2.4, 1.8, 0.4]);
@@ -971,13 +972,13 @@ export const STALL_MODELS: Readonly<Record<StallId, StallModel>> = {
         if (i % 2 === 0 && i < 4) roll(t, x + 0.165, BENCH_TOP + 0.26, 0.14, [CLOTH_D, violet, ROSE_D][i / 2]!, -1);
       });
       // The yard: a giant bobbin of thread, a crate of bolts.
-      round(t, 0.42, 0.42, 0.11, WOOD_L, 3.5, 0, 1.4, 10);
-      tube(t, 0.32, 0.32, 0.56, ROSE, 3.5, 0.11, 1.4, 10);
-      for (const y of [0.24, 0.4, 0.55]) tube(t, 0.328, 0.328, 0.025, ROSE_D, 3.5, y, 1.4, 10);
-      round(t, 0.42, 0.42, 0.11, WOOD_L, 3.5, 0.67, 1.4, 10);
-      lid(t, 0.12, DARK, 3.5, 0.786, 1.4, 7);
+      round(t, 0.42, 0.42, 0.11, WOOD_L, 3.5, 0, 1.4, 16);
+      tube(t, 0.32, 0.32, 0.56, ROSE, 3.5, 0.11, 1.4, 14);
+      for (const y of [0.24, 0.4, 0.55]) tube(t, 0.328, 0.328, 0.025, ROSE_D, 3.5, y, 1.4, 14);
+      round(t, 0.42, 0.42, 0.11, WOOD_L, 3.5, 0.67, 1.4, 16);
+      lid(t, 0.12, DARK, 3.5, 0.786, 1.4, 10);
       crate(t, 0.62, 0.34, 0.48, 3.5, 0, 0.52);
-      for (const [x, c, h] of [[3.32, CLOTH, 0.62], [3.52, violet, 0.72], [3.7, GOLD, 0.56]] as const) round(t, 0.09, 0.09, h, c, x, 0.12, 0.52, 7);
+      for (const [x, c, h] of [[3.32, CLOTH, 0.62], [3.52, violet, 0.72], [3.7, GOLD, 0.56]] as const) round(t, 0.09, 0.09, h, c, x, 0.12, 0.52, 10);
       postLantern(t);
     },
     snow(t) {

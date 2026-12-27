@@ -12,9 +12,9 @@ import { cheese, cloth, skin } from './shopCraft.ts';
 
 // ---------- masonry ----------
 
-type P2 = readonly [number, number];
+export type P2 = readonly [number, number];
 /** Keeps the part of a convex outline where a x + b y >= k. */
-function clip(poly: readonly P2[], a: number, b: number, k: number): P2[] {
+export function clip(poly: readonly P2[], a: number, b: number, k: number): P2[] {
   const side = (p: P2): number => a * p[0] + b * p[1] - k;
   return poly.flatMap((p, i) => {
     const q = poly[(i + 1) % poly.length]!;
@@ -27,10 +27,10 @@ const noise = (a: number, b: number): number => { const s = Math.sin(a * 91.7 + 
 const FIELD: readonly Tone[] = ['field', 'fieldPale', 'field', 'fieldDark', 'field', 'fieldPale', 'fieldDark'];
 /**
  * Field stones on a wall of w x h (x round 0, y from 0, looking along +z): every stone takes the room nearest to it, so they always fit with one joint
- * between them. `mouth` = [half width, where its round part begins]: no stone comes inside that arch.
+ * between them. `mouth` = [half width, where its round part begins]: no stone comes inside that arch. `look` = other shades, a flatter face, a thinner joint.
  */
-function fieldStones(c: Craft, w: number, h: number, cols: number, rows: number, seed: number, mouth?: P2): void {
-  const gap = 0.013;
+export function fieldStones(c: Craft, w: number, h: number, cols: number, rows: number, seed: number, mouth?: P2, look: { tones?: readonly Tone[]; proud?: number; gap?: number } = {}): void {
+  const { tones = FIELD, proud = 0.034, gap = 0.013 } = look;
   const spots: P2[] = [];
   for (let r = 0; r < rows; r++) for (let i = 0; i < cols + (r % 2); i++) {
     const n = r * 17 + i + seed;
@@ -64,7 +64,7 @@ function fieldStones(c: Craft, w: number, h: number, cols: number, rows: number,
       const t = Math.min(0.05, lu * 0.3, lv * 0.3);
       return [[p[0] + (u[0] / lu) * t, p[1] + (u[1] / lu) * t], [p[0] + (v[0] / lv) * t, p[1] + (v[1] / lv) * t]];
     });
-    c.pillow(round, 0.034, 0.03, FIELD[(k * 3 + seed) % FIELD.length]!);
+    c.pillow(round, proud, proud * 0.88, tones[(k * 3 + seed) % tones.length]!);
   });
 }
 

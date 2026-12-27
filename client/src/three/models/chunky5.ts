@@ -9,6 +9,7 @@ import { rb } from './chunky.ts';
 import { brickPillarCraft, fireplaceCraft } from './hearthCraft.ts';
 import { glazedTableCraft, jellySettleCraft, sweetSettleCraft } from './setCraft.ts';
 import { spinningRugCraft, tableForTwoCraft } from './setSweets.ts';
+import { reedMatCraft } from './stageCraft.ts';
 
 // ---- rugs ----
 // The narrow runner lies lengthwise. Keep its wool fringe on the short ends, inside the 1x3 footprint.
@@ -27,11 +28,6 @@ function rugRunner(g: THREE.Group, w: number, d: number): void {
     bx(g, 0.62, 0.01, 0.08, 'crimson', 0, 0.05, end * 1.15, 0);
     for (let i = -2; i <= 2; i++) bx(g, 0.1, 0.025, 0.12, 'cream', i * 0.16, 0, end * (d * 0.46 + 0.05), 0);
   }
-}
-function thatchRug(g: THREE.Group, w: number, d: number): void {
-  const n = 5;
-  for (let i = 0; i < n; i++) rb(g, w * 0.92, 0.05, (d * 0.9) / n - 0.025, i % 2 ? 'sand' : 'butter', 0, 0, -d * 0.45 + ((d * 0.9) / n) * (i + 0.5), 0.02);
-  for (const x of [-0.3, 0, 0.3]) rb(g, 0.1, 0.07, d * 0.92, 'tan', x * w, 0, 0, 0.03);
 }
 // ---- the sign of the claw's close-up panel (tavern/claw3d.ts) ----
 /** Claw redesign 9 Dec: the marquee face, hand-set PIXEL letters CLAW (no font needed) in candle gold on plum, a ring of painted
@@ -90,6 +86,6 @@ export const CHUNKY5_MODELS: Record<string, Build> = {
   // 21 Dec look round (point 7): the hearth rug is the runner's weave in a second dye: a muted navy field, crimson centre, gold edge.
   // BIG-TAV-0 slice D (20 Dec): the tavern rug's field is forest wool, not bright green (madder centre, gold border and coin stay).
   rug_runner: rugRunner,
-  thatch_rug: thatchRug,
+  thatch_rug: (g, w) => reedMatCraft(g, w),
   swirl_rug: spinningRugCraft,
 };
