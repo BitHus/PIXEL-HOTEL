@@ -147,6 +147,19 @@ describe('C6: the bat dives through you', () => {
     expect(ev.some((e) => e.t === 'opened')).toBe(true);
   });
 
+  it('hurts only where the lane is drawn: square ends, nothing past its end or behind its start', () => {
+    const first = play(c6(foe()), (e) => e.t === 'windup').r;
+    const e = first.enemies[0]!;
+    const m = e.move!;
+    const end = Math.hypot(m.x - e.x, m.y - e.y);
+    for (const [ahead, side, inside] of [[1, 0, true], [end - 1, 16, true], [-1, 0, false], [end + 1, 0, false], [end / 2, 18, false]] as const) {
+      const p = { x: e.x + m.dx * ahead - m.dy * side, y: e.y + m.dy * ahead + m.dx * side };
+      expect(foeMoveReaches(e, m, p)).toBe(inside);
+      // The flight itself too: you stand there once it has taken off.
+      expect(hurt(play(c6(foe()), landed, (x) => (x.enemies[0]!.move?.leftPx !== undefined ? p : null)).ev)).toBe(inside ? 1 : 0);
+    }
+  });
+
   it('the line ends at the first wall', () => {
     const map = openMap(12, 12);
     const near = { x: 48, y: at.y };

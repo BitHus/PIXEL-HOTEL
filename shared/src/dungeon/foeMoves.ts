@@ -68,15 +68,16 @@ export function leapRadiusPx(e: Pick<Enemy, 'kind'> & Partial<Pick<Enemy, 'mimic
   return e.mimic ? LEAP_RADIUS_MIMIC_PX : e.kind === 'twin_ooze' ? LEAP_RADIUS_TWIN_PX : e.kind === 'ooze_bit' ? LEAP_RADIUS_BIT_PX : LEAP_RADIUS_PX;
 }
 
+/** The lane foeTells3d.ts draws for a dive or a crack: from `a` along the move's way, `len` long, square ends. */
+function inLane(p: Point, a: Point, m: FoeMove, len: number, half: number): boolean {
+  const ahead = (p.x - a.x) * m.dx + (p.y - a.y) * m.dy;
+  return ahead >= 0 && ahead <= len && Math.abs((p.x - a.x) * m.dy - (p.y - a.y) * m.dx) <= half;
+}
+
 /** True when a player at `p` stands where this blow lands (a dive: on the line it still has to fly). The simulation's bot reads it too. */
 export function foeMoveReaches(e: Pick<Enemy, 'kind' | 'x' | 'y'> & Partial<Pick<Enemy, 'mimic'>>, m: FoeMove, p: Point): boolean {
   if (m.kind === 'leap') return dist(m, p) <= leapRadiusPx(e);
-  if (m.kind === 'dive') return distToSegment(p, e.x, e.y, m.x, m.y) <= DIVE_HIT_PX;
-  if (m.kind === 'quake') {
-    // Square ends, exactly the lane foeTells3d.ts draws: nothing past its end or behind the warden.
-    const ahead = (p.x - e.x) * m.dx + (p.y - e.y) * m.dy;
-    return ahead >= 0 && ahead <= dist(e, m) && Math.abs((p.x - e.x) * m.dy - (p.y - e.y) * m.dx) <= QUAKE_HIT_PX;
-  }
+  if (m.kind === 'dive' || m.kind === 'quake') return inLane(p, e, m, dist(e, m), m.kind === 'dive' ? DIVE_HIT_PX : QUAKE_HIT_PX);
   const d = dist(e, p);
   if (m.kind === 'toll') return d <= TOLL_RADIUS_PX;
   if (m.kind === 'ring') return d > TOLL_RADIUS_PX && d <= TOLL_RING_PX;
@@ -143,10 +144,10 @@ export function foeMoveTick(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng, h:
   // The dive itself: small enough steps, one hit in passing.
   if (m && m.leftPx !== undefined) {
     const run = Math.min(m.leftPx, (DIVE_SPEED_PX_S * TICK) / 1000);
-    const ax = e.x;
-    const ay = e.y;
+    const from = { x: e.x, y: e.y };
     slide(e, m.dx, m.dy, run, grid);
-    if (!m.hit && distToSegment(p, ax, ay, e.x, e.y) <= DIVE_HIT_PX) {
+    // It only HURTS in the drawn lane. A roll still counts just off its ends too: rolling through a near bat ends behind where it started.
+    if (!m.hit && (inLane(p, from, m, dist(from, e), DIVE_HIT_PX) || (isDodgeSafe(p, r.timeMs) && distToSegment(p, from.x, from.y, e.x, e.y) <= DIVE_HIT_PX))) {
       if (!land(r, e, m, true, rng, h)) return done(e); // rolled through: it tumbles down beside you
       e.move = { ...m, leftPx: m.leftPx - run, hit: true };
     } else e.move = { ...m, leftPx: m.leftPx - run };
