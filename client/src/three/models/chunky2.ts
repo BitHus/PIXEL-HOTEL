@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { mat } from '../kit.ts';
 import { brass, bx, cy, fire, glass, glow, iron, ring, rod, type Build, type C } from './common.ts';
+import { boneChairCraft, boneThroneCraft, coffinTableCraft, driftwoodBenchCraft, sunkenThroneCraft } from './boneCraft.ts';
 import { stallTableCraft } from './hearthCraft.ts';
 import { copperStillCraft, gildedCaskCraft } from './rewardCraft.ts';
 import { fatBarrel, fatCandle, legs, rb, sph, tankard } from './chunky.ts';
@@ -147,19 +148,7 @@ function honeyTable(g: THREE.Group, w: number, d: number): void {
   dot(g, 0.05, 'gold', 0.42, 0.95, 0);
 }
 
-/** ICONS R12: a coffin outline (x = length, y = width): narrow head and foot, wide shoulders a third from the head end. */
-const coffinPts = (L: number, W: number): [number, number][] => [[-L / 2, -W * 0.3], [-L / 2 + L * 0.3, -W / 2], [L / 2, -W * 0.34], [L / 2, W * 0.34], [-L / 2 + L * 0.3, W / 2], [-L / 2, W * 0.3]];
 
-function coffinTable(g: THREE.Group, w: number, d: number): void {
-  // ICONS R12: the top IS a coffin (six-sided lid, plum inlay, two gold bands; it read as a plain table). Lid top stays 0.72 (OUTDOOR_SURFACES).
-  const body = ex(g, coffinPts(w * 0.94, d * 0.86), 0.12, 'dusk', 0, 0.56, 0, 0.03);
-  body.rotation.x = -Math.PI / 2;
-  const lid = ex(g, coffinPts(w * 0.78, d * 0.64), 0.02, 'plum', 0, 0.69, 0, 0.01);
-  lid.rotation.x = -Math.PI / 2;
-  for (const [x, len] of [[-w * 0.2, d * 0.6], [w * 0.2, d * 0.5]] as const) bx(g, 0.09, 0.03, len, 'gold', x, 0.715, 0, 0);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) cy(g, 0.08, 0.12, 0.56, 'night', sx * (w / 2 - 0.22), 0, sz * (d / 2 - 0.2), 8);
-  for (const sx of [-1, 1]) sph(g, 0.06, iron('steel'), sx * w * 0.3, 0.63, d * 0.41);
-}
 
 // ---------- 3. benches ----------
 
@@ -179,15 +168,6 @@ function vineBench(g: THREE.Group, w: number): void {
   for (const x of [-0.62, 0.12, 0.7]) sph(g, 0.075, 'rose', x * w / 2, 1.02, -0.06);
 }
 
-function driftwoodBench(g: THREE.Group, w: number): void {
-  for (const x of [-w / 2 + 0.32, w / 2 - 0.32]) sph(g, 0.26, 'slate', x, 0.195, 0).scale.set(1, 0.75, 0.95);
-  const log = cyX(g, 0.21, w * 0.94, 'tan', 0, 0.34, 0, 10);
-  log.scale.set(1, 1, 0.85);
-  for (const s of [-1, 1]) cyX(g, 0.15, 0.02, 'sand', s * w * 0.472, 0.34, 0, 10).scale.set(1, 1, 0.85);
-  bx(g, w * 0.78, 0.03, 0.26, 'sand', 0, 0.52, 0, 0);
-  rod(g, [w * 0.3, 0.42, 0.1], [w * 0.4, 0.7, 0.18], 0.05, 'tan', 6);
-  sph(g, 0.07, 'forest', w * 0.4, 0.74, 0.18);
-}
 
 // ---------- 4. small surface props (one fat shape each) ----------
 
@@ -575,83 +555,20 @@ function anvil(g: THREE.Group): void {
   rb(g, 0.14, 0.11, 0.11, iron('dusk'), 0.08, 0.84, 0.17, 0.03);
 }
 
-function boneChair(g: THREE.Group): void {
-  rb(g, 0.72, 0.14, 0.68, 'sand', 0, 0.38, 0.02, 0.06, 2);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    cy(g, 0.065, 0.065, 0.4, 'cream', sx * 0.26, 0, sz * 0.24, 8);
-    sph(g, 0.09, 'cream', sx * 0.26, 0.09, sz * 0.24);
-  }
-  for (const sx of [-1, 1]) {
-    cy(g, 0.065, 0.065, 0.86, 'cream', sx * 0.27, 0.5, -0.26, 8);
-    sph(g, 0.09, 'cream', sx * 0.27, 1.38, -0.26);
-  }
-  // ICONS R12: crossed bones on the back and a big skull crest between the post tops (a plain chair at 32 px before).
-  cyX(g, 0.055, 0.54, 'cream', 0, 0.62, -0.26, 6);
-  for (const s of [-1, 1]) {
-    rod(g, [-0.2 * s, 0.66, -0.2], [0.2 * s, 1.06, -0.2], 0.05, 'cream', 6);
-    for (const e of [-1, 1]) dot(g, 0.065, 'cream', e * 0.2 * s, e > 0 ? 1.06 : 0.66, -0.2);
-  }
-  skull(g, 0, 1.0, -0.22, 0.28);
-}
 
-function boneThrone(g: THREE.Group, w: number, d: number): void {
-  rb(g, w * 0.92, 0.16, d * 0.92, 'slate', 0, 0, 0, 0.05);
-  rb(g, w * 0.62, 0.42, d * 0.52, 'sand', 0, 0.14, 0.02, 0.08);
-  rb(g, w * 0.5, 0.1, d * 0.44, 'plum', 0, 0.54, 0.04, 0.045, 2);
-  for (let i = 0; i < 5; i++) {
-    const x = -w * 0.32 + (i * w * 0.64) / 4;
-    const h = 1.55 + (2 - Math.abs(i - 2)) * 0.235; // 2.28 including the centre finial
-    cy(g, 0.085, 0.1, h, 'cream', x, 0.14, -d * 0.28, 8);
-    dot(g, 0.12, 'cream', x, 0.14 + h, -d * 0.28);
-  }
-  for (const s of [-1, 1]) {
-    rod(g, [s * w * 0.33, 0.52, -d * 0.2], [s * w * 0.33, 0.88, d * 0.2], 0.075, 'cream', 6);
-    skull(g, s * w * 0.33, 0.84, d * 0.2, 0.15);
-  }
-  // ICONS R12: a dark slate back slab behind the bone pipes (the throne silhouette) and the crown skull IN FRONT of the middle pipe
-  // (it sat inside it), bigger, with glowing eyes.
-  rb(g, w * 0.78, 1.5, 0.14, 'dusk', 0, 0.14, -d * 0.36, 0.08, 2);
-  skull(g, 0, 1.5, -d * 0.1, 0.36, glow('cyan', 1.5));
-}
 
 // ---------- 9. keg stack, the green throne ----------
 
-function sunkenThrone(g: THREE.Group): void {
-  rb(g, 0.86, 0.14, 0.84, 'slate', 0, 0, 0, 0.05);
-  rb(g, 0.72, 0.36, 0.64, 'forest', 0, 0.12, 0.02, 0.08, 2);
-  rb(g, 0.56, 0.1, 0.5, 'pine', 0, 0.44, 0.06, 0.045, 2);
-  rb(g, 0.74, 1.62, 0.18, 'forest', 0, 0.12, -0.3, 0.1, 2);
-  for (let i = 0; i < 3; i++) {
-    cy(g, 0.085, 0.11, 0.4, 'forest', (i - 1) * 0.25, 1.68, -0.3, 8);
-    sph(g, 0.09, 'gold', (i - 1) * 0.25, 2.14, -0.3);
-  }
-  for (const s of [-1, 1]) {
-    rb(g, 0.15, 0.32, 0.6, 'forest', s * 0.33, 0.44, 0.02, 0.06);
-    sph(g, 0.08, 'gold', s * 0.33, 0.78, 0.28);
-  }
-  for (const [x, y, c] of [[-0.24, 0.82, 'cyan'], [0.22, 1.2, 'white'], [-0.08, 1.46, 'rose'], [0.26, 0.4, 'sky']] as const) sph(g, 0.075, c, x, y, -0.2);
-  // ICONS R12: what makes it SUNKEN at 32 px: a big rose scallop crest on the back, lime seaweed fronds up both sides.
-  scallop(g, 0, 1.6, -0.17, 0.3, 'rose', 'cream', 0.08);
-  for (const s of [-1, 1]) {
-    let prev: [number, number, number] = [s * 0.42, 0.14, -0.1];
-    for (let i = 1; i <= 4; i++) {
-      // The frond has a radius of 0.05. Its outer bends must stay inside the half-cell.
-      const p: [number, number, number] = [s * (i % 2 ? 0.445 : 0.4), 0.14 + i * 0.32, -0.1 + (i % 2) * 0.05];
-      rod(g, prev, p, 0.05, 'lime', 5);
-      prev = p;
-    }
-  }
-}
 
 /** Round 2 (2 Dec): the rebuilt pieces by furniture type id. */
 export const CHUNKY2_MODELS: Record<string, Build> = {
   hunters_table: huntersTable,
   feast_table: feastTable,
   honey_table: honeyTable,
-  coffin_table: coffinTable,
+  coffin_table: (g) => coffinTableCraft(g),
   stall_table: (g, w) => stallTableCraft(g, w),
   vine_bench: (g, w) => vineBench(g, w),
-  driftwood_bench: (g, w) => driftwoodBench(g, w),
+  driftwood_bench: (g) => driftwoodBenchCraft(g),
   ember_lamp: emberLamp,
   skull_lamp: skullLamp,
   shell_lamp: shellLamp,
@@ -684,7 +601,7 @@ export const CHUNKY2_MODELS: Record<string, Build> = {
   claw_sticker_moon: stickerMoon,
   anchor,
   anvil,
-  bone_chair: boneChair,
-  bone_throne: boneThrone,
-  sunken_throne: sunkenThrone,
+  bone_chair: (g) => boneChairCraft(g),
+  bone_throne: (g) => boneThroneCraft(g),
+  sunken_throne: (g) => sunkenThroneCraft(g),
 };

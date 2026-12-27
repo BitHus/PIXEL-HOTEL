@@ -5,7 +5,7 @@
 // Rank look (owner L19: rare things must LOOK rare):
 //   common     driftwood, rope and tarred oak, one sea-blue or green accent; the shell chime sways;
 //   rare       a gilded part and a trim + a small motion (the boat's name plate glints, the hammock swings, the ship rocks, the tide hand turns);
-//   ultra rare that + a light (data light row) + an orchid trim + MOTION (two glints cross the mother-of-pearl top, the inlay pearl breathes).
+//   ultra rare that + a light (data light row) + MOTION (two glints cross the mother-of-pearl top, the inlay pearl breathes).
 // MOVING PARTS are live groups with a rareFinds LiveRecipe: models/common.ts keeps them dynamic, room/rareFindLife3d.ts moves them (it also
 // takes FISHERS_REST_PIECES). Budget per piece (fishersRest.test.ts): <= 10 calls, <= 2,400 triangles.
 import * as THREE from 'three';
@@ -15,10 +15,9 @@ import { rb, sph } from './chunky.ts';
 import { disc, dot, ex } from './chunky2.ts';
 import * as racks from './racks.ts';
 import type { LiveRecipe } from './rareFinds.ts';
+import { baitBarrelCraft, netHammockCraft, pearlOf, pearlTableCraft } from './shoreCraft.ts';
 
 const WALL = -0.06; // the wall plane (models/wall.ts W)
-const SKY_TRIM = 'sky'; // rare trim
-const ORCHID_TRIM = 'orchid'; // ultra rare trim
 const drift = (): THREE.Material => matLook('tan', { rough: 0.95 }); // sun-bleached driftwood
 const rope = (): THREE.Material => matLook('sand', { rough: 0.95 });
 const brushedBrass = (): THREE.Material => matLook('gold', { rough: 0.55, metal: 0.4 });
@@ -93,20 +92,6 @@ function bootPlanter(g: THREE.Group): void {
   }
 }
 
-// ---- BAIT BARREL (common): a tarred oak half barrel with steel hoops, a lid pushed aside, silver fish heads and a scoop. ----
-function baitBarrel(g: THREE.Group, w: number): void {
-  cy(g, w * 0.34, w * 0.3, 0.86, 'oak', 0, 0, 0, 12);
-  for (const y of [0.12, 0.72]) cy(g, w * 0.355, w * 0.355, 0.05, iron('steel'), 0, y, 0, 12);
-  cy(g, w * 0.3, w * 0.3, 0.02, 'pine', 0, 0.85, 0, 12); // dark water
-  for (const [x, z, r] of [[-0.06, 0.04, 0.4], [0.07, -0.05, -0.6], [0, 0.1, 1.2]] as const) {
-    const f = sph(g, 0.05, iron('silver'), x, 0.88, z);
-    f.scale.set(1.8, 0.6, 0.8);
-    f.rotation.y = r;
-  }
-  const lid = cy(g, w * 0.3, w * 0.3, 0.05, drift(), w * 0.16, 0.92, -w * 0.08, 12);
-  lid.rotation.z = 0.35;
-  rod(g, [-w * 0.18, 0.7, -0.05], [-w * 0.3, 1.05, -0.12], 0.02, 'walnut', 5);
-}
 
 function smokeRack(g: THREE.Group, w: number, d: number): void {
   racks.smokeRack(g, w, d);
@@ -147,35 +132,6 @@ function boatShelf(g: THREE.Group, w: number, d: number): void {
   dot(L, 0.03, glow('white', 2.2), 0, 0, 0);
 }
 
-// ---- NET HAMMOCK (rare, lie): two driftwood posts on feet at the ends, a rope line, a sand net slung between them that swings gently
-// (live sway along its length), a cream pillow at the head (-z), a sky trim on the feet; the net top is FISHER_LIE_TOP. ----
-function netHammock(g: THREE.Group, w: number, d: number): void {
-  for (const s of [-1, 1]) {
-    rb(g, w * 0.8, 0.08, 0.3, drift(), 0, 0, s * d * 0.44, 0.03);
-    bx(g, w * 0.82, 0.03, 0.32, SKY_TRIM, 0, 0.08, s * d * 0.44, 0.01);
-    rb(g, 0.14, 1.2, 0.14, 'oak', 0, 0.06, s * d * 0.44, 0.04);
-    sph(g, 0.06, brass(), 0, 1.28, s * d * 0.44);
-  }
-  // T13C-6: no ridge line from post to post any more: at 1.12 it ran THROUGH the lying head (the head's top is about 1.17) and across
-  // the face from the camera; the sling hangs from the two post tops, like a real hammock.
-  const L = live(g, 0, 1.12, 0, { sway: [0.05, 0.3] });
-  // The net bed: a long shallow sling under the line, its ends rising to the posts.
-  rb(L, w * 0.7, 0.1, d * 0.62, rope(), 0, -0.6, 0, 0.05, 2);
-  // The foot end: three ropes fan up to the line.
-  for (const x of [-w * 0.3, 0, w * 0.3]) rod(L, [x, -0.52, d * 0.3], [0, 0, d * 0.42], 0.012, rope(), 4);
-  // T13C-6 (tester 13 Dec C): at the head end a fanned rope ran across the sleeping face. There the net hangs from a SPREADER BAR above
-  // and behind the pillow: the ropes rise straight at the net's sides (clear of the head), only the bar's short ropes meet the line.
-  const hz = -d * 0.36;
-  for (const x of [-w * 0.32, w * 0.32]) {
-    rod(L, [x, -0.52, -d * 0.3], [x, -0.06, hz], 0.012, rope(), 4);
-    rod(L, [x, -0.06, hz], [0, 0, -d * 0.42], 0.012, rope(), 4);
-  }
-  bx(L, w * 0.68, 0.03, 0.03, 'walnut', 0, -0.075, hz, 0);
-  for (let i = -3; i <= 3; i++) bx(L, w * 0.72, 0.02, 0.02, 'tan', 0, -0.5, i * d * 0.09, 0);
-  bx(L, 0.02, 0.02, d * 0.6, 'tan', -w * 0.18, -0.5, 0, 0);
-  bx(L, 0.02, 0.02, d * 0.6, 'tan', w * 0.18, -0.5, 0, 0);
-  rb(L, w * 0.5, 0.1, 0.3, 'cream', 0, -0.5, -d * 0.24, 0.05, 2);
-}
 
 // South Beach reward. The same striped tower stands on a tiny island in the bottle.
 export const beaconBottle: Build = (g) => {
@@ -259,31 +215,18 @@ function tideClock(g: THREE.Group, w: number): void {
   scallop(g, 0.045, 'rose', 0, 0.14, WALL + 0.075);
 }
 
-// ---- MOTHER-OF-PEARL TABLE (ultra rare): driftwood legs, a walnut apron with an orchid trim, a top inlaid with nacre tiles (white,
-// cyan, orchid sheen), a pearl in the middle that breathes (live) and two glints that cross the top (live); a soft pearl light. ----
+// ---- MOTHER-OF-PEARL TABLE (ultra rare): driftwood legs, a brass rim, a top laid with large quiet pieces of shell (white,
+// pale blue, pink and green), a pearl in the middle that breathes (live) and two glints that cross the top (live); a soft pearl light. ----
 function pearlTable(g: THREE.Group, w: number, d: number): void {
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    rod(g, [sx * w * 0.36, 0, sz * d * 0.28], [sx * w * 0.36, 0.74, sz * d * 0.28], 0.06, drift(), 6);
-  }
-  for (const s of [-1, 1]) rod(g, [-w * 0.36, 0.22, s * d * 0.28], [w * 0.36, 0.22, s * d * 0.28], 0.03, drift(), 5);
-  rb(g, w * 0.86, 0.1, d * 0.7, 'walnut', 0, 0.7, 0, 0.03);
-  bx(g, w * 0.88, 0.03, d * 0.72, ORCHID_TRIM, 0, 0.74, 0, 0.01);
-  rb(g, w * 0.94, 0.06, d * 0.84, drift(), 0, 0.8, 0, 0.03);
-  // The moving pearl and its two glints carry the sheen over the matte inlay.
-  const tones = ['white', 'cyan', 'orchid'] as const;
-  for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) {
-    bx(g, w * 0.13, 0.02, d * 0.33, tones[(i + j * 2) % 3]!, (i - 2.5) * w * 0.145, 0.86, (j - 0.5) * d * 0.36, 0.005);
-  }
-  bx(g, w * 0.92, 0.02, 0.03, brushedBrass(), 0, 0.86, d * 0.41, 0);
-  bx(g, w * 0.92, 0.02, 0.03, brushedBrass(), 0, 0.86, -d * 0.41, 0);
-  // The breathing pearl in a brass cup.
-  cy(g, 0.07, 0.05, 0.03, brushedBrass(), 0, 0.88, 0, 10);
-  const P = live(g, 0, 0.94, 0, { bob: [0.012, 0.5] });
-  sph(P, 0.055, glow('white', 1.4), 0, 0, 0);
-  const A = live(g, 0, 0.9, d * 0.12, { glint: [w * 0.4, 3.1] });
-  dot(A, 0.03, glow('white', 2.2), 0, 0, 0);
-  const B = live(g, 0, 0.9, -d * 0.14, { glint: [w * 0.38, 4.7] });
-  dot(B, 0.025, glow('cyan', 2.2), 0, 0, 0);
+  pearlTableCraft(g);
+  // The breathing pearl in its cup, and two glints that cross the shell.
+  pearlOf(live(g, 0, 0.965, 0, { bob: [0.012, 0.5] }));
+  dot(live(g, 0, 0.9, d * 0.14, { glint: [w * 0.4, 3.1] }), 0.026, glow('white', 2.2), 0, 0, 0);
+  dot(live(g, 0, 0.9, -d * 0.16, { glint: [w * 0.38, 4.7] }), 0.022, glow('white', 2.2), 0, 0, 0);
+}
+/** The hammock hangs from its two frames and sways about the line between them. */
+function netHammock(g: THREE.Group): void {
+  netHammockCraft(g, live(g, 0, 1.17, 0, { sway: [0.05, 0.3] }), 1.17);
 }
 
 /** The 12 pieces by furniture type id (registered in models.ts HAND_MADE). */
@@ -292,11 +235,11 @@ export const FISHERS_REST_MODELS: Record<string, Build> = {
   rope_stool: (g, w) => ropeStool(g, w),
   buoy_lamp: (g) => buoyLamp(g),
   boot_planter: (g) => bootPlanter(g),
-  bait_barrel: (g, w) => baitBarrel(g, w),
+  bait_barrel: (g) => baitBarrelCraft(g),
   smoke_rack: smokeRack,
   shell_chime: (g, w) => shellChime(g, w),
   boat_shelf: boatShelf,
-  net_hammock: netHammock,
+  net_hammock: (g) => netHammock(g),
   ship_in_bottle: (g) => shipInBottle(g),
   tide_clock: (g, w) => tideClock(g, w),
   pearl_table: pearlTable,

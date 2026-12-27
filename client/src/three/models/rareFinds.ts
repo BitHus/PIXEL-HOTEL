@@ -15,6 +15,8 @@ import { brass, bx, cy, fire, glass, glow, iron, ring, rod, type Build, type C }
 import { rb, sph } from './chunky.ts';
 import { cyX, disc, dot, ex } from './chunky2.ts';
 
+import { moonveilCraft } from './stageCraft.ts';
+
 const WALL = -0.06; // the wall plane (models/wall.ts W)
 const brushed = (): THREE.Material => matLook('gold', { rough: 0.55, metal: 0.4 });
 const m = (c: C): THREE.Material => (typeof c === 'string' ? mat(c) : c);
@@ -110,39 +112,6 @@ function bone(g: THREE.Object3D, a: [number, number, number], b: [number, number
   for (const p of [va, vb]) for (const s of [-1, 1]) dot(g, r * 1.45, c, p.x + side.x * s, p.y + side.y * s, p.z + side.z * s);
 }
 
-// ---- 1 MOONVEIL SCREEN (bat, ultra rare): a three-panel folding screen, warm rounded oak with silver studs; the panels are thin
-// navy panes with dusk lead lines and a silver slot in the
-// middle one, a dark trim on each foot rail. ----
-function moonveilScreen(g: THREE.Group): void {
-  const skin = matLook('navy', { opacity: 0.62, rough: 0.8 });
-  const stud = mithril();
-  const trim = 'dusk';
-  const frame = 'oak'; // warm oak: walnut sank into the dark tavern floor (threeValues.test.ts R6)
-  const panels: [number, number, number][] = [[-0.6, -0.05, 0.34], [0, 0.07, 0], [0.6, -0.05, -0.34]];
-  panels.forEach(([x, z, yaw], i) => {
-    const p = new THREE.Group();
-    p.position.set(x, 0, z);
-    p.rotation.y = yaw;
-    g.add(p);
-    for (const s of [-1, 1]) bx(p, 0.12, 0.08, 0.26, frame, s * 0.25, 0, 0, 0);
-    for (const s of [-1, 1]) rb(p, 0.08, 1.82, 0.09, frame, s * 0.25, 0.06, 0, 0.03);
-    bx(p, 0.44, 0.08, 0.09, frame, 0, 0.24, 0, 0);
-    bx(p, 0.44, 0.035, 0.1, trim, 0, 0.17, 0, 0);
-    bx(p, 0.58, 0.1, 0.1, frame, 0, 1.8, 0, 0);
-    // The rounded top arch and its silver finial.
-    ex(p, archPts(0.29, 0.2), 0.08, frame, 0, 1.89, -0.04, 0);
-    dot(p, 0.05, stud, 0, 2.22, 0);
-    // The dark panes keep the silver slot visible.
-    bx(p, 0.42, 1.48, 0.02, skin, 0, 0.32, 0, 0);
-    rod(p, [-0.17, 0.5, 0.025], [0.12, 1.55, 0.025], 0.009, 'dusk', 4);
-    rod(p, [0.16, 0.62, 0.025], [-0.04, 1.25, 0.025], 0.008, 'dusk', 4);
-    rod(p, [0.03, 1.12, 0.025], [0.18, 1.66, 0.025], 0.008, 'dusk', 4);
-    // Silver studs at the four corners.
-    for (const sx of [-1, 1]) for (const y of [0.32, 1.78]) dot(p, 0.032, stud, sx * 0.25, y, 0.05);
-    // The slot cut in the middle panel: the light behind shows through it.
-    if (i === 1) bx(p, 0.035, 0.62, 0.012, glow('silver', 1.1), 0, 1.06, 0.02, 0);
-  });
-}
 
 // ---- 2 NIGHTPEARL ORRERY (bat, legendary): a fluted column of pale mithril; three thin brass rings with star dots turn round the
 // night pearl, big as a fist, deep night blue with a white glint, FLOATING above the column. A piece of the night sky indoors. ----
@@ -504,7 +473,7 @@ function goldenOak(g: THREE.Group): void {
 
 /** The 12 pieces by furniture type id (registered in models.ts HAND_MADE). */
 export const RARE_FIND_MODELS: Record<string, Build> = {
-  moonveil_screen: moonveilScreen,
+  moonveil_screen: (g) => moonveilCraft(g),
   nightpearl_orrery: nightpearlOrrery,
   ringbearer_hand: ringbearerHand,
   ancestor_shrine: ancestorShrine,
