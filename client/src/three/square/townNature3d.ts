@@ -3,6 +3,7 @@
 // donkey (props of stalls.json square.town.props; each blocks its cells), tufts and flowers strewn over the open grass (looks only, you walk
 // through them) and the FOREST RING just outside the walls, open where the roads run out. All baked with the town. No rules here.
 import * as THREE from 'three';
+import { inMarket } from './townGround3d.ts';
 import { isCanalWater, isStallType, squareScene, BUILD_CELL, TOWN, TOWN_ROADS, townGround, squareLookup, type PaletteName, type TownProp } from '@pixel-hotel/shared';
 import { hash2 } from '../outdoors/outdoorKit.ts';
 import { addSoup, bloomsOn, bush, fence, flowers, footBlot, grass, log, rock, shade, stump, tree, type NatureLook, type TreeKind } from '../nature/plants3d.ts';
@@ -184,7 +185,7 @@ export function townGreens(p: P, props: readonly TownProp[] = TOWN.props, snow =
   for (let r = 1; r < 36; r++)
     for (let c = 0; c < 48; c++) {
       const k = townGround(c, r);
-      if (k === 'street' || k === 'plaza' || k === 'bridge' || k === 'water' || taken.has(`${c},${r}`)) continue;
+      if (k === 'street' || k === 'plaza' || k === 'bridge' || k === 'water' || taken.has(`${c},${r}`) || inMarket(c + 0.5, r + 0.5) > 0.1) continue;
       const h = hash2(c, r, 77);
       const strewn = snow ? 0 : 0.14; // 24 DEC: loose blades in the open snow read as splinters: in winter only the canal's bank has them
       const [x, z] = [c + 0.25 + hash2(r, c, 78) * 0.5, r + 0.25 + hash2(c + 3, r, 79) * 0.5];

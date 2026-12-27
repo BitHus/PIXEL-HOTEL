@@ -1,5 +1,5 @@
 // THE TOWN MARKET (27 Dec): the castle square in the real game at 360 x 780 with a real touch.
-//   node e2e/tools/market-town-27dec.mjs shots <port> <outDir> <tag> [--hours=12] [--only=heart,east] [--yaws=0,90,180,270] [--query=season=none]
+//   node e2e/tools/market-town-27dec.mjs shots <port> <outDir> <tag> [--hours=12] [--only=heart,east] [--yaws=0,90,180,270] [--query=weather=clear] [--date=2027-07-15]
 //   node e2e/tools/market-town-27dec.mjs taps  <port> <outDir>      taps every seller and its goods at four camera angles: the right panel must open
 // Start your own dev server first. One headless browser with the GPU; it closes itself.
 import { createRequire } from 'node:module';
@@ -23,6 +23,8 @@ async function open(browser, hour) {
   page.on('pageerror', (e) => console.error('page error', e.message));
   await page.routeWebSocket(/.*/, (ws) => ws.close());
   await page.addInitScript(() => localStorage.setItem('ph3d:updateLettersOff', '1'));
+  // --date=2027-07-15: the same town on another day (summer: no snow, no festival).
+  if (flag('date', '')) await page.addInitScript((ms) => { const D = Date; const off = ms - D.now(); globalThis.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + off); } static now() { return D.now() + off; } }; }, Date.parse(`${flag('date', '')}T12:00:00`));
   await page.goto(`http://127.0.0.1:${port}/three.html?notitle&e2e&stage=0&hour=${hour}${flag('query', '') ? `&${flag('query', '')}` : ''}`, { timeout: 120_000 });
   const name = page.getByLabel('Display name');
   await Promise.race([name.waitFor({ timeout: 90_000 }), page.waitForFunction(() => window.__ph3d?.api, null, { timeout: 90_000 })]).catch(() => {});
@@ -74,6 +76,26 @@ try {
     }
     fs.writeFileSync(`${out}/${tag}-numbers.json`, JSON.stringify(numbers, null, 1));
     console.log(JSON.stringify(numbers));
+  } else if (mode === 'buy') {
+    // Buying asks first: a tap on the first ware of three stalls opens the buy card and the purse stays as it was. And the town map.
+    const { page } = await open(browser, 12);
+    for (const id of ['tinker_rack', 'hook_kettle', 'plank_peg']) {
+      const gems = () => page.evaluate(async () => (await window.__ph3d.api.getPlayer()).wallet.gems);
+      const before = await gems();
+      await page.evaluate((x) => void window.__ph3d.places.square().talk(x), id);
+      await page.waitForSelector('.stall-panel .stall-shelf .shop-card', { state: 'visible', timeout: 40_000 });
+      await page.waitForTimeout(600);
+      await page.locator('.stall-panel .stall-shelf .shop-card').first().tap();
+      await page.waitForSelector('.confirm-panel', { state: 'visible', timeout: 5000 });
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: `${out}/buy-${id}.png` });
+      console.log(id, 'asks first', (await page.locator('.confirm-panel').innerText()).split('\n').slice(0, 3).join(' | '), 'gems', before, await gems());
+      await page.evaluate(() => { document.querySelector('.confirm-panel .panel-close')?.click(); window.__ph3d.panels.close(); });
+      await page.waitForTimeout(500);
+    }
+    await page.evaluate(() => window.__ph3d.places.square().openTownMap());
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: `${out}/town-map.png` });
   } else if (mode === 'taps') {
     // Every seller (head, chest) and its goods (spots spread over its real mesh), a real touch each, at four camera angles.
     const { page } = await open(browser, 12);
@@ -112,6 +134,8 @@ try {
             const seen = goods.filter(free).sort((a, b) => a.x - b.x);
             if (seen.length) for (const k of [0.08, 0.5, 0.92]) o.push({ what: `goods ${k}`, ...seen[Math.floor((seen.length - 1) * k)] });
           }
+          // The smith's own work: the anvil and the coals open the forge itself (stallMarks.ts ANVIL, FIRE).
+          if (s.id === 'square_anvil') o.push({ what: 'anvil', ...on(12 + 4.36, 0.7, 12 + 3.82) }, { what: 'fire', ...on(12 + 3.95, 0.95, 12 + 2.16) });
           return o.map((p) => ({ ...p, free: free(p) }));
         }, s);
         const names = (await spots()).map((x) => x.what);
@@ -127,6 +151,7 @@ try {
           }
           n++;
           const right = got.includes(s.sign) || (s.id === 'square_anvil' && got.startsWith('forge')) || (s.event && got.startsWith('midwinter'));
+          if (what === 'anvil' || what === 'fire') console.log('  forge', yaw, what, got);
           if (!right) { bad.push([s.id, yaw, what, p.x, p.y, got]); console.log('  WRONG', s.id, yaw, what, p.x, p.y, got || 'nothing'); await page.screenshot({ path: `${out}/wrong-${s.id}-${yaw}-${what.replace(' ', '')}.png` }); }
           // A new save's seed stall goes straight on to the buy card: that is "buying asks first"; close it too.
           await page.waitForTimeout(250);

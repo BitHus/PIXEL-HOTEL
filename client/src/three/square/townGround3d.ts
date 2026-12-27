@@ -60,7 +60,7 @@ export function trodden(buildings: readonly TownBuilding[] = TOWN.buildings): { 
 /** TOWN MARKET 27 DEC: the heart of the market is paved in one piece from the quay to the rug of the greengrocer, so the stalls stand on ONE floor with
  * the plaza instead of each in its own patch of snow. Round patches (x, y, r in cells) that run into each other: no ring, no rectangle. */
 const MARKET: readonly (readonly [number, number, number])[] = [
-  [8.6, 24.8, 2.6], [11.5, 24.6, 3.6], [15, 25.2, 4.1], [18.5, 27, 4], [22.5, 27.6, 4.2], [26.5, 27, 4.1], [30, 26.4, 4], [32.4, 22.6, 3], [32, 19.4, 2.4],
+  [8.6, 24.8, 2.6], [11.5, 24.6, 3.6], [15, 25.2, 4.1], [18.5, 27, 4], [22.5, 27.6, 4.2], [26.5, 27, 4.1], [30, 26.4, 4], [32.4, 22.6, 3], [32, 19.4, 2.4], [16.6, 22.4, 2.6], [17.6, 23.6, 2.6],
 ];
 /** How surely a spot is paved market (0 to 1, a loose edge about a cell wide). Pure. */
 export function inMarket(x: number, y: number): number {
