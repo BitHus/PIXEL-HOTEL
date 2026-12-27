@@ -1,6 +1,6 @@
 // TESTER 27 Dec: the four new crypt blows, played with a real touch stick at 360x780 against a production preview.
 // node e2e/tools/foes-27dec.mjs <port> <outdir> [--pc] [--only=twin_ooze,mimic,lid_warden,bell_keeper] [--modes=stand,late,early]
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
 const port = process.argv[2], out = process.argv[3];
@@ -15,6 +15,28 @@ await ctx.addInitScript(() => {
   localStorage.setItem('ph3d:updateLettersOff', '1');
   localStorage.setItem('ph3d:pixel-hotel.guide-v2', JSON.stringify({ active: false, legacyDone: true, done: [], skipped: [], bonus: [] }));
 });
+// --wav: everything the game sends to the speakers is also recorded (one wav per foe and mode), with the wall clock of its first sample.
+const wav = process.argv.includes('--wav');
+if (wav) await ctx.addInitScript(() => {
+  const real = AudioNode.prototype.connect, rec = (window.__rec = { on: false, t0: 0, rate: 0, parts: [] });
+  AudioNode.prototype.connect = function (to, ...a) {
+    if (to instanceof AudioDestinationNode && !(this instanceof ScriptProcessorNode)) {
+      const c = this.context;
+      if (!c.__tap) { c.__tap = c.createScriptProcessor(1024, 1, 1); c.__tap.onaudioprocess = (e) => { if (!rec.on) return; if (!rec.parts.length) { rec.t0 = performance.timeOrigin + performance.now(); rec.rate = c.sampleRate; } rec.parts.push(e.inputBuffer.getChannelData(0).slice()); }; real.call(c.__tap, c.destination); }
+      real.call(this, c.__tap);
+    }
+    return real.call(this, to, ...a);
+  };
+});
+const recStart = () => wav && page.evaluate(() => { window.__rec.parts = []; window.__rec.on = true; });
+const recSave = async (name) => {
+  if (!wav) return;
+  const r = await page.evaluate(() => { const q = window.__rec; q.on = false; const n = q.parts.length * 1024, b = new Int16Array(n); q.parts.forEach((p, i) => p.forEach((v, k) => { b[i * 1024 + k] = Math.max(-1, Math.min(1, v)) * 32767; })); let s = ''; const u = new Uint8Array(b.buffer); for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return { t0: q.t0, rate: q.rate, d: btoa(s) }; });
+  const d = Buffer.from(r.d, 'base64'), h = Buffer.alloc(44);
+  h.write('RIFF', 0); h.writeUInt32LE(36 + d.length, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(r.rate, 24); h.writeUInt32LE(r.rate * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(d.length, 40);
+  writeFileSync(`${out}/${W}-${name}.wav`, Buffer.concat([h, d]));
+  console.log('wav', name, 't0', Math.round(r.t0), 'rate', r.rate, 'sec', (d.length / 2 / (r.rate || 1)).toFixed(2));
+};
 const page = await ctx.newPage();
 page.on('pageerror', (e) => errors.push('PAGE ' + e));
 page.on('console', (m) => (m.type() === 'error' || /shader/i.test(m.text())) && errors.push(m.text()));
@@ -150,6 +172,7 @@ for (const kind of arg('only', 'twin_ooze,mimic,lid_warden,bell_keeper').split('
   const react = mode === 'late' ? 500 : 280;
   const hops = kind === 'mimic' ? 3 : kind === 'lid_warden' ? 1 : 2;
   await page.evaluate(() => { window.__ev.length = 0; });
+  await recStart();
   if (mode === 'walk') { // one steady walk round the middle of the room, begun 350 ms after the first sign
     const c = await now(); await waitMove(0); await page.waitForTimeout(350);
     const m = { x: c.px, y: c.py + 34 }; const end = Date.now() + (kind === 'mimic' ? 2600 : 2400);
@@ -171,7 +194,9 @@ for (const kind of arg('only', 'twin_ooze,mimic,lid_warden,bell_keeper').split('
     await stop();
   } else await waitMove(0).then(() => page.waitForTimeout(3200));
   await page.waitForTimeout(900);
+  await recSave(`${kind}-${mode}`);
   const bl = await blows();
+  if (wav) console.log('landed at', bl.map((b) => Math.round(b.t1)).join(' '));
   console.log(kind, mode, 'room', room.join('x'), JSON.stringify(bl.slice(0, 4).map(({ t0, t1, ...b }) => b)));
   console.log('   ', (await page.evaluate(() => window.__ev.slice(0, 12))).join(' | '));
   await strip(`${kind}-${mode}`, bl);
@@ -181,11 +206,11 @@ await page.screenshot({ path: `${out}/${W}-last.png` });
 const cells = async (name, ts) => { const imgs = []; for (const t of ts) { const f = frames.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a)); imgs.push(await sharp(Buffer.from(f.d, 'base64')).extract({ left: 0, top: 130, width: 360, height: 460 }).toBuffer()); } await sharp({ create: { width: 1820, height: Math.ceil(ts.length / 5) * 464, channels: 3, background: '#fff' } }).composite(imgs.map((input, i) => ({ input, left: (i % 5) * 364, top: Math.floor(i / 5) * 464 }))).png().toFile(`${out}/${W}-${name}.png`); };
 if (process.argv.includes('--after')) {
   await stage('lid_warden', 58); await page.waitForFunction(() => window.__log.length > 5); frames.length = 0;
-  await waitMove(0); await page.waitForTimeout(1500); let b = (await blows())[0];
-  await cells('warden-after', [20, 80, 140, 220, 400].map((d) => b.t1 + d));
+  await waitMove(0); await page.waitForTimeout(280); await go(...(await away('lid_warden', 0))); await page.waitForTimeout(900); await stop(); await page.waitForTimeout(1200); const b = (await blows())[0];
+  await cells('warden-after', [20, 80, 140, 220, 400, 550, 700, 850, 1000, 1200].map((d) => b.t1 + d));
   await stage('bell_keeper', 80);
   await page.evaluate(() => { const st = window.__ph3d.api.state, r = st.run, k = r.enemies[0], m = r.map; const c = Math.floor(k.x / 32), q = Math.floor(k.y / 32); const far = m.rooms.findIndex((o) => !(c >= o.x && c < o.x + o.w && q >= o.y && q < o.y + o.h)); st.run = { ...r, enemies: [{ ...k, rang: undefined, cooldownMs: 0 }, { ...k, id: k.id + 500, kind: 'slime', x: k.x + 64, rang: undefined, cooldownMs: 99999 }], packs: [{ room: far, ids: [k.id + 500] }] }; window.__ev.length = 0; });
-  frames.length = 0; const t0 = Date.now(); await page.waitForTimeout(9000);
+  frames.length = 0; await recStart(); const t0 = Date.now(); await page.waitForTimeout(9000); await recSave('bell-call'); if (wav) console.log('call t0', t0);
   await cells('bell-call', [300, 900, 1500, 2100, 2700, 3300, 4200, 5200, 6200, 7200].map((d) => t0 + d));
   console.log('call', (await page.evaluate(() => window.__ev)).join(' | '));
 }
