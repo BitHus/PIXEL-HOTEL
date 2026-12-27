@@ -11,7 +11,7 @@
 
 import blockData from '../../data/chatBlock.json';
 import { CHAT_PHONE_DIGITS, CHAT_SPACED_RUN_MAX, CHAT_TEXT_MAX } from '../config.ts';
-import { personalTalk } from './personalTalk.ts';
+import { personalTalk, withoutGameNumbers } from './personalTalk.ts';
 
 export type ChatFilterReason = 'type' | 'empty' | 'too_long' | 'link' | 'contact' | 'blocked';
 
@@ -124,13 +124,20 @@ function wordBlocked(norm: string): boolean {
 }
 
 const URL_RE = /(?:\b(?:https?|ftp):\/\/|\bwww\.)/i;
-const DOMAIN_RE = /[\p{L}\p{N}-]+(?:\.|\s*[([]\s*dot\s*[)\]]\s*|\s+dot\s+)(?:com|net|org|nl|be|de|uk|eu|io|gg|co|tv|xyz|info|app|dev|ly|ru|link|site|online|shop|live|gl|club|tech)\b/iu;
+const DOMAIN_RE = /[\p{L}\p{N}-]+(?:\.|\s*[([]\s*dot\s*[)\]]\s*|\s+dot\s+)(?:com|net|org|nl|uk|eu|io|gg|co|tv|xyz|dev|ly|ru|site|online|gl|tech)\b/iu;
+/** Endings that are also words: a missing space after a full stop ("klaar.de gasten komen") is no link, so only at the end of the line, after "visit" or "site", or with (dot). */
+const SOFT_TLD = '(?:de|be|info|app|link|shop|live|club|me|fr)';
+const SOFT_DOMAIN_RE = new RegExp(
+  `[\\p{L}\\p{N}-]+(?:\\.|\\s+dot\\s+)${SOFT_TLD}[^\\p{L}\\p{N}]*$|[\\p{L}\\p{N}-]+\\s*[([]\\s*dot\\s*[)\\]]\\s*${SOFT_TLD}\\b|\\b(?:visit|see|check|check out|go to|site|website|kijk op|ga naar)[\\s:]+(?:is\\s+)?[\\p{L}\\p{N}-]+\\.${SOFT_TLD}\\b`,
+  'iu',
+);
 /** "kayla punt nl": only endings that are no Dutch words after "punt". */
 const DUTCH_DOT_RE = /[\p{L}\p{N}-]+\s+punt\s+(?:nl|com|net|org|be)\b/iu;
 /** Any word.word/... is a link, whatever its ending (t.me/abc). */
 const PATH_LINK_RE = /[\p{L}\p{N}-]+\.\p{L}{2,}\/\S/iu;
 const EMAIL_RE = /[^\s@]+@[^\s@]+\.[a-z]{2,}/i;
-const HANDLE_RE = /(?:^|\s)@[\p{L}\p{N}_]/u;
+/** "@kayla", not a price: "hops @5 gems". */
+const HANDLE_RE = /(?:^|\s)@(?!\d{1,6}(?:[.,]\d+)?(?:k|g|gems?|gold|xp)?(?![\p{L}\p{N}_]))[\p{L}\p{N}_]/iu;
 const PHONE_RUN_RE = /\+?\d[\d\s().-]*\d/g;
 
 /** Clean one free text (see the file head). ok = the cleaned text in `text`; the block list is not applied here. */
@@ -151,8 +158,8 @@ export function sanitizeText(v: unknown, max: number = CHAT_TEXT_MAX): ChatFilte
   if (EMAIL_RE.test(s) || HANDLE_RE.test(s)) return no('contact');
   // Full-width and other digits and marks read as plain ones.
   const flat = s.normalize('NFKC');
-  if ([s, flat].some((x) => URL_RE.test(x) || DOMAIN_RE.test(x) || DUTCH_DOT_RE.test(x) || PATH_LINK_RE.test(x))) return no('link');
-  for (const m of flat.matchAll(PHONE_RUN_RE)) if (m[0].replace(/\D/g, '').length >= CHAT_PHONE_DIGITS) return no('contact');
+  if ([s, flat].some((x) => URL_RE.test(x) || DOMAIN_RE.test(x) || SOFT_DOMAIN_RE.test(x) || DUTCH_DOT_RE.test(x) || PATH_LINK_RE.test(x))) return no('link');
+  for (const m of withoutGameNumbers(flat.toLowerCase()).matchAll(PHONE_RUN_RE)) if (m[0].replace(/\D/g, '').length >= CHAT_PHONE_DIGITS) return no('contact');
   if (personalTalk(foldLookalikes(flat), normalizeWord)) return no('contact');
   return { ok: true, text: s, reason: null };
 }
@@ -162,8 +169,10 @@ export function blockedWords(text: string): number[] {
   const words = text.split(' ');
   const norms = words.map(normalizeWord);
   const hit = new Set<number>();
+  // "pik een stoel": the Dutch verb.
+  const verb = (i: number): boolean => norms[i] === 'pik' && /^(een|de|het|maar)$/.test(norms[i + 1] ?? '') && !/^(mijn|je|jouw|zijn|een|de)$/.test(norms[i - 1] ?? '');
   norms.forEach((n, i) => {
-    if (wordBlocked(n)) hit.add(i);
+    if (wordBlocked(n) && !verb(i)) hit.add(i);
   });
   // Spaced-out words: runs of 1-2 letter pieces joined ("f u c k", "fu ck").
   for (let i = 0; i < norms.length; i++) {
@@ -172,7 +181,7 @@ export function blockedWords(text: string): number[] {
       const n = norms[j] ?? '';
       if (n.length === 0 || n.length > 2) break;
       joined += n;
-      if (j > i && wordBlocked(joined)) for (let k = i; k <= j; k++) hit.add(k);
+      if (j > i && !(norms[i] === 'ho' && norms[j] === 'er') && wordBlocked(joined)) for (let k = i; k <= j; k++) hit.add(k);
     }
   }
   // Phrases: the squashed words joined, a match must start at a word start and end at a word end.
