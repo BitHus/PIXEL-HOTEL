@@ -465,7 +465,7 @@ async function start(): Promise<void> {
   const names = setupNameplates3d({
     scene: stage.scene, camera: rig.camera, api, storage: storage3d, roomId: () => view.room.id,
     own: () => ({ x: me.c.root.position.x, z: me.c.root.position.z }),
-    away: () => mine.active || crypt.active || realm.active || panels.open === 'forge' || panels.open === 'stash' || panels.open === 'taps' || panels.open === 'casks', // no name through a station's slots
+    away: () => mine.active || crypt.active || realm.active || panels.open === 'forge' || forge?.scene.on === true || panels.open === 'stash' || panels.open === 'taps' || panels.open === 'casks', // no name through a station's slots
     viewH: () => stage.canvas.clientHeight || innerHeight,
   });
   chatBus.on((l) => { if (l.who) names.plates.noteSaid(l.who, performance.now()); });

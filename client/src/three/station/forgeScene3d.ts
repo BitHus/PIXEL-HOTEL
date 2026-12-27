@@ -119,13 +119,13 @@ export class ForgeScene3d extends CloseLook3d {
         vec3 n = normalize(vN);
         // Clean metal: a light top, a darker front, a shine along the upper edge.
         float l = 0.5 + 0.5 * dot(n, normalize(vec3(0.25, 0.85, 0.45)));
-        vec3 c = uC * mix(0.42, 1.12, smoothstep(0.25, 0.98, l));
-        c += vec3(0.32) * pow(max(0.0, dot(n, normalize(vec3(0.1, 0.72, 0.68)))), 22.0);
+        vec3 c = uC * mix(0.3, 0.86, smoothstep(0.25, 0.98, l));
+        c += vec3(0.2) * pow(max(0.0, dot(n, normalize(vec3(0.1, 0.72, 0.68)))), 22.0);
         // Glowing: the middle longest, the ends go first.
         float core = 1.0 - smoothstep(0.1, 0.62, abs(vP.x));
         float h = clamp(uHot * 1.25 - 0.3 * (1.0 - core), 0.0, 1.0);
         vec3 ember = mix(vec3(0.62, 0.055, 0.012), vec3(1.0, 0.36, 0.1), h) * mix(0.74, 1.12, l);
-        c = mix(c, ember, smoothstep(0.02, 0.55, h));
+        c = mix(c, ember, smoothstep(0.0, 0.16, h)); // a dull red to the end, never pink
         gl_FragColor = vec4(c, 1.0);
         ${END}
       }`));

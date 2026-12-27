@@ -49,6 +49,13 @@
 
 # NOTES
 
+## THE FORGE CLOSE BY 27 DEC (coder, branch claude/smidzicht-27dec): the anvil on the square over your own shoulder
+- Files: station/forgeShot.ts (numbers, the swing, one bar = fetch 200 ms + two blows), forgeScene3d.ts (set), forge3d.ts (slots, queue, pose). main.ts asks `forge.eye` before `tavern.eye`: a close look outside the tavern plugs in there.
+- The slots stay stationBag3d.ts: `low()` puts them in the low panel of the close looks and `shows()` keeps only what goes in; tap, hold and drag are the same code. `closeLookOn` (closePanel.ts) puts the walk's HUD away for a panel that is not createClosePanel.
+- Aim the TOOL, not the hand: the hammer's head is set where the blow lands and the handle runs back through the fist, so a short arm never makes it miss. `__ph3d.forge.off` = how far the fists are off.
+- So near, the shared finish (finish.ts) on iron reads as marble: the set's iron has a plain material. frameLoop3d: no see-through doll in a close look on the square, else the far hand shows through the anvil.
+- Play it: `node e2e/tools/forge-view-27dec.mjs <port> <outdir>` (VP, HOUR, SLOW, CALM, ONLY=look, OLD=1).
+
 ## THE PAN CLOSE BY 27 DEC (coder, branch claude/pan-27dec): stirring over your own shoulder, and the parts a next close look takes
 - A next station (forge, casks) = three small files: numbers (`xxShot.ts`: a `View` and where things stand), a set (`class XxScene3d extends CloseLook3d`, tavern/closeLook3d.ts: lens, glide, softer light, `shader` for things with their own light) and `createClosePanel` (closePanel.ts: line, Hold, back, slot; it keeps `#ui.pour-close`). Add the scene to `closeLook()` in tavernLife3d.ts.
 - The room's own pot gives way through a hook of the workstations (`stirring`, room/stationWork3d.ts: live parts are one batch, hiding one costs nothing); so the pot is a live part of the range now.

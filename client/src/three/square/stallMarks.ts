@@ -4,7 +4,7 @@ import { getStall } from '@pixel-hotel/shared';
 
 /** The smith's anvil in the stall's frame (its top is at 0.79; room/stationWork3d.ts townSparks strikes it). */
 export const ANVIL = { x: 2.36, z: 1.82, top: 0.79 } as const;
-/** Where the player's doll stands to hammer, from the middle of the anvil (cells): the reach of people/pose3d.ts HAMMER_STRIKE (grip.test.ts). */
+/** Where a doll with the small hammer in its right hand would stand (the player itself works in the close look, FRONT), from the middle of the anvil (cells): the reach of people/pose3d.ts HAMMER_STRIKE (grip.test.ts). */
 export const STAND = [0.65, -0.43] as const;
 /** Which way it looks there (the way along the counter): the anvil lies before the hammer's shoulder, not before the face, so on the camera's side
  *  the blow is never behind the head or the arm. */
