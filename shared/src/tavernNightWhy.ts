@@ -71,7 +71,7 @@ export function nightWhyLines(n: NightWhyInput): NightWhyLine[] {
   const taps = ran.filter((r) => r.where === 'tap').map((r) => nameOf(r.item));
   const stash = ran.filter((r) => r.where === 'stash').map((r) => nameOf(r.item));
   if (taps.length > 0) out.push({ kind: 'ran_out', text: `${listText(taps)} ran dry on the taps: refill them before the rush.`, fix: 'refill_taps' });
-  if (stash.length > 0) out.push({ kind: 'ran_out', text: `${listText(stash)} ran out in the food stash: refill it before the rush.`, fix: 'refill_stash' });
+  if (stash.length > 0) out.push({ kind: 'ran_out', text: `${listText(stash)} ran out on the food counter: refill it before the rush.`, fix: 'refill_stash' });
   // Who left unhappy: ONE line per reason (most first, a tie by WHY_ORDER) with the count and one tip.
   const left = n.leftUnhappy ?? {};
   WHY_ORDER.filter((w) => (left[w] ?? 0) > 0)

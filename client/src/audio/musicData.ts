@@ -17,6 +17,10 @@ export interface Voice {
   pattern: string;
 }
 
+/** What plays in four bars of an arranged track: 'intro' pad and bass, 'tune' the melody over them, 'full' everything, 'high' everything with the
+ *  melody an octave up, 'breath' no melody and no drums: soft chords and the plucked strings. */
+export type Scene = 'intro' | 'tune' | 'full' | 'high' | 'breath';
+
 export interface Track {
   id: TrackId;
   /** Beats per minute; a beat = stepsPerBeat steps. */
@@ -35,6 +39,9 @@ export interface Track {
   kit?: DrumKit;
   /** Reverb: tail seconds, damping 0..1 (higher = darker), wet scale. */
   reverb: { seconds: number; damp: number; mix: number };
+  /** What each next four bars play, over and over (musicForm.ts); without it every 16 bars build up the same way. Longer than the tune, so
+   *  the tune comes back in another dress. */
+  plan?: readonly Scene[];
   /** Late second eighth, fraction of a step (straight-eighth tracks only). */
   swing?: number;
 }
@@ -43,17 +50,30 @@ export interface Track {
 const rep = (s: string, n: number): string => Array<string>(n).fill(s).join(' ');
 const bars = (...b: string[]): string => b.join(' ');
 
-// TAVERN: a cosy folk jig in D, 6/8 (one step = an eighth, a beat = a dotted quarter), 100 bpm, 16 bars (two 8-bar tunes).
+/** Root and fifth of a jig bar, per chord (a split bar has two roots). */
+const JIG_BASS: Record<string, string> = { D: 'D3:3 A3:3', G: 'G2:3 D3:3', A: 'A2:3 E3:3', Bm: 'B2:3 F#3:3', Em: 'E2:3 B2:3', 'F#m': 'F#2:3 C#3:3' };
+const jigBass = (chords: string): string => chords.split(' ').map((c) => JIG_BASS[c]!).join(' ');
+const TAVERN_2 = 'G D Em A G D A D Bm G D A G A A D';
+const TAVERN_3 = 'Bm Bm A A G G F#m Bm Em Em D D G A Bm A';
+
+// TAVERN: a cosy folk set in D, 6/8 (one step = an eighth, a beat = a dotted quarter), 100 bpm, 48 bars: three tunes of 16 (the jig, a rounder
+// one round G, a quiet one in B minor that leads back). The plan dresses them differently four times round: nothing repeats for 3 min 50.
 const tavern: Track = {
   id: 'tavern',
   bpm: 100,
   stepsPerBeat: 3,
   stepsPerBar: 6,
-  bars: 16,
-  chords: 'D G D A D G D+A D+A Bm D G A Bm A A D',
+  bars: 48,
+  chords: `D G D A D G D+A D+A Bm D G A Bm A A D ${TAVERN_2} ${TAVERN_3}`,
   pad: 0.8,
   arp: { style: 'repeat', every: 1, octave: 4, gain: 0.5 },
   kit: 'jig',
+  plan: [
+    'intro', 'tune', 'full', 'full', 'tune', 'tune', 'full', 'full', 'breath', 'tune', 'tune', 'tune',
+    'full', 'full', 'high', 'high', 'breath', 'tune', 'tune', 'full', 'tune', 'full', 'tune', 'breath',
+    'tune', 'tune', 'full', 'high', 'full', 'high', 'full', 'tune', 'tune', 'breath', 'breath', 'tune',
+    'full', 'tune', 'breath', 'full', 'high', 'full', 'tune', 'full', 'breath', 'tune', 'full', 'breath',
+  ],
   reverb: { seconds: 1.0, damp: 0.8, mix: 1 },
   voices: [
     {
@@ -64,6 +84,14 @@ const tavern: Track = {
         'D5:2 A4 F#4:2 A4', 'G4 B4 D5 B4 G4 B4', 'A4 F#4 D4 E4 F#4 G4', 'A4:4 -:2',
         'B4:2 F#4 B4:2 D5', 'A4:2 F#4 A4:3', 'G4:2 B4 D5:2 B4', 'A4:3 F#4:3',
         'B4:2 F#4 B4:2 D5', 'E5:2 D5 B4:3', 'A4 B4 A4 F#4 E4 F#4', 'D4:5 -:1',
+        'B4:3 D5:2 B4', 'A4:3 F#4:3', 'G4 F#4 E4 G4:2 B4', 'A4:5 -:1',
+        'B4:2 D5 E5:2 D5', 'A4:2 F#4 D4:3', 'E4 F#4 G4 A4 B4 C#5', 'D5:4 -:2',
+        'D5:2 C#5 B4:3', 'B4:2 A4 G4:3', 'F#4 G4 A4 D5:2 A4', 'E5:3 C#5:3',
+        'D5:2 B4 G4:2 B4', 'C#5:2 A4 E4:3', 'G4 F#4 E4 C#4:2 E4', 'D4:5 -:1',
+        'B4:3 F#4:3', 'B4 C#5 D5 C#5:2 B4', 'A4:3 E4:3', 'C#5:2 B4 A4:3',
+        'G4:2 A4 B4:3', 'D5:2 B4 G4:3', 'A4:2 G4 F#4:3', 'B4:5 -:1',
+        'E5:3 B4:3', 'G4:2 B4 E5:3', 'D5:2 A4 F#4:3', 'A4:4 -:2',
+        'B4:2 C#5 D5:2 B4', 'C#5:2 B4 A4:2 E4', 'D5:2 C#5 B4:3', 'A4:4 -:2',
       ),
     },
     {
@@ -74,9 +102,10 @@ const tavern: Track = {
         'D3:3 A3:3', 'G2:3 D3:3', 'D3:3 A2:3', 'D3:3 A2:3',
         'B2:3 F#3:3', 'D3:3 A3:3', 'G2:3 D3:3', 'A2:3 E3:3',
         'B2:3 F#3:3', 'A2:3 E3:3', 'A2:3 A2:3', 'D3:5 -:1',
+        jigBass(TAVERN_2), jigBass(TAVERN_3),
       ),
     },
-    { role: 'drums', wave: 'noise', gain: 0.35, pattern: rep('k -:1 h s -:1 h', 16) },
+    { role: 'drums', wave: 'noise', gain: 0.35, pattern: rep('k -:1 h s -:1 h', 48) },
   ],
 };
 

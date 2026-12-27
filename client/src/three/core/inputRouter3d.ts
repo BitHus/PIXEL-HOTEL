@@ -402,7 +402,7 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       if (owner === 'pour') h.pour.up(tap ? at : undefined);
       if (owner === 'paint') cancelled ? paint.cancel() : paint.release(at, tap);
       if (owner === 'build') build.release(at, tap, cancelled);
-      if (owner === 'blocks') blocks.release();
+      if (owner === 'blocks') blocks.release(cancelled);
       if (owner === 'lake') lake.release();
       if (owner === 'place') places.current.hands?.release();
       owner = null;

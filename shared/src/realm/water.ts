@@ -38,7 +38,7 @@ import { protectedPlot, tavernPlot } from './plots.ts';
 import { inRealmReach } from './reach.ts';
 import { realmKey, type RealmState } from './state.ts';
 import { feetCell, openCellProblem } from './target.ts';
-import { realmTreeTrunkAt } from './trees.ts';
+import { realmRegrowMs, realmTreeTrunkAt } from './trees.ts';
 import { bodyCells, standable, type RealmBody } from './walk.ts';
 import { realmWaterFlow } from './waterFlow.ts';
 
@@ -278,7 +278,7 @@ export function pourProblem(state: Pick<GameState, 'player' | 'realm'>, g: Realm
   if (open) return open;
   if (getCell(g, cell.x, cell.y, cell.z) !== R_AIR) return 'taken';
   if (state.realm.plants[realmKey({ x: cell.x, y: cell.y - 1, z: cell.z })]) return 'taken';
-  if (realmTreeTrunkAt(state.realm, g, cell, at)) return 'tree';
+  if (realmTreeTrunkAt(state.realm, g, cell, at, realmRegrowMs(state))) return 'tree';
   // BIG-LAND-1b: on gen 2 a pour on open ground is a finite spring (waterFlow.ts); gen 1 keeps the basin rule.
   if (!islandGen(g.gen) && !basinOf(g, cell).ok) return 'leaks';
   if (getCell(g, cell.x, cell.y - 1, cell.z) === R_LAVA) return 'leaks';

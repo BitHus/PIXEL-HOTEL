@@ -8,7 +8,7 @@ import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { createAvatarPanel3d } from './avatarPanel3d.ts';
 import { dyeClothes, dyeKey } from './clothingDye.ts';
 import { createWardrobePanel3d } from './wardrobePanel3d.ts';
-import { OUTFITS_KEY, togglePiece, parseOutfits, storeOutfits } from './wardrobeModel3d.ts';
+import { OUTFITS_KEY, togglePiece, parseOutfits, keepOutfits } from './wardrobeModel3d.ts';
 import { disposeThumbs, thumbOf } from './thumbs3d.ts';
 
 export interface Avatar3dDeps {
@@ -83,13 +83,7 @@ export function setupAvatar3d(d: Avatar3dDeps): BagOutfit {
         return saved;
       },
       loadOutfits: () => parseOutfits(store()?.getItem(OUTFITS_KEY) ?? null),
-      saveOutfits: (list) => {
-        try {
-          store()?.setItem(OUTFITS_KEY, storeOutfits(list));
-        } catch {
-          // storage full or blocked: the outfit is not kept
-        }
-      },
+      saveOutfits: (list) => keepOutfits(store(), list),
     });
     d.panels.add(
       'wardrobe',

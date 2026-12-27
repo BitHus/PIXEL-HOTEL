@@ -304,7 +304,7 @@ describe('TP1 trophies: state and claim', () => {
 });
 
 // 12. S3 reachability: every member of an open set has a real source in the shipped game; a set that fails must be `open: false`.
-const LIVE = ['Mine', 'Woodcutting', 'Fishing', 'Forge', 'Catalog', 'Punching blocks', 'Felling trees', 'Splicing', 'Farm', 'Dungeon chests', 'Your tavern', 'Tavern renown', 'Notable guests', "Today's crypt"];
+const LIVE = ['Mine', 'Woodcutting', 'Fishing', 'Forge', 'Catalog', 'Punching blocks', 'Felling trees', 'Splicing', 'Farm', 'Crypt chests', 'Your tavern', 'Tavern renown', 'Notable guests', "Today's crypt"];
 function obtainable(id: string, path: readonly string[] = []): boolean {
   if (path.includes(id) || path.length > 6) return false;
   const next = [...path, id];

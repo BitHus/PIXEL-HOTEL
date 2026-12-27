@@ -16,6 +16,7 @@ import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { glintGeo } from '../people/blocky/rarityFx.ts';
 import { groundY, WATER_Y } from './lakeScene.ts';
 import type { Cell2 } from './parkLife.ts';
+import { createWalkUp } from './walkUp.ts';
 import {
   FROG_AWAY_S, FROG_HOP_S, FROG_PAD, FROG_PLOP, PILE_PICK_R, pileGlint, rollSkips, SKIP_AIM, SKIP_BEST_KEY, SKIP_MAX, SKIP_PILE, SKIP_REACH, SKIP_STAND, skipLine, skipTouches,
 } from './pondJoys.ts';
@@ -139,7 +140,7 @@ export function addPondJoys(place: Place3d & { readonly fishing?: boolean }, h: 
   let flight: { pts: THREE.Vector3[]; leg: number; k: number; skips: number } | null = null;
   /** The frog: 'pad' sitting, 'hop' into the water (k 0..1), 'away' under water (s left), 'back' climbing up (k 0..1). */
   let frogState: { s: 'pad' | 'hop' | 'away' | 'back'; k: number } = { s: 'pad', k: 0 };
-  let busy = false;
+  const walkUp = createWalkUp({ walk: (to) => h.api.walk(to), follow: (path, arrive) => h.me.follow(path, arrive, true) });
   let shown = false;
   const tmp = new THREE.Vector3();
 
@@ -254,17 +255,10 @@ export function addPondJoys(place: Place3d & { readonly fishing?: boolean }, h: 
       return true;
     }
     if (!shown || !near(ray, pileAt, PILE_PICK_R)) return tap.call(place, ray, ground);
-    if (busy || flight) return true;
-    busy = true;
-    void (async () => {
-      const p = h.me.pos;
-      if (Math.hypot(p.x / U - SKIP_STAND.x, p.y / U - SKIP_STAND.z) > SKIP_REACH) {
-        const path = await h.api.walk({ x: SKIP_STAND.x * U, y: SKIP_STAND.z * U });
-        if (!path) return void h.toast('You cannot reach the pebbles from here.');
-        await new Promise<void>((done) => h.me.follow(path, () => done(), true));
-      }
-      throwStone();
-    })().finally(() => (busy = false));
+    if (flight) return true;
+    const p = h.me.pos;
+    if (Math.hypot(p.x / U - SKIP_STAND.x, p.y / U - SKIP_STAND.z) > SKIP_REACH) void walkUp.go({ x: SKIP_STAND.x * U, y: SKIP_STAND.z * U }, throwStone, () => h.toast('You cannot reach the pebbles from here.'));
+    else throwStone();
     return true;
   };
 
@@ -292,6 +286,7 @@ export function addPondJoys(place: Place3d & { readonly fishing?: boolean }, h: 
   place.leave = (): void => {
     leave?.call(place);
     shown = false;
+    walkUp.cancel();
     flight = null;
     stone.visible = false;
     for (const x of rings) {

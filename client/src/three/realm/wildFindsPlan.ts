@@ -48,6 +48,9 @@ const SPARKLE: WildPart[] = [
   p('white', 0, WILD_SPARK_Y - 0.09, 0, 0.05, 0.22, 0.05, Math.PI / 4, 0, { spark: true }),
 ];
 
+/** Finds whose body is a grown net and not boxes: WILD_MODELS holds only their sparkle. */
+export const SHAPED_FINDS: ReadonlySet<string> = new Set(['pearl_shell']);
+
 /** The models of the 15 wild finds (fairy_cap is the ring's gift: never stands wild, drawn when it drops only as a block). */
 export const WILD_MODELS: Readonly<Record<string, readonly WildPart[]>> = {
   // MEADOW: a round green bush, a darker bush with red berries, a low clover patch, a tuft of wild flowers, a golden clover (rare).
@@ -134,14 +137,7 @@ export const WILD_MODELS: Readonly<Record<string, readonly WildPart[]>> = {
     p('silver', -0.12, 0.1, 0.14, 0.08, 0.2, 0.08, 0.5, 0.6),
     p('steel', 0.3, 0.02, -0.2, 0.06, 0.12, 0.18, 0.5),
   ],
-  pearl_shell: [
-    p('rose', 0, 0, 0, 0.36, 0.08, 0.3, 0.2, 0, g),
-    p('cream', 0, 0.06, -0.04, 0.3, 0.18, 0.06, 0.2, 0, g),
-    p('rose', -0.1, 0.06, 0, 0.06, 0.16, 0.24, 0.2, 0.3, g),
-    p('rose', 0.1, 0.06, 0, 0.06, 0.16, 0.24, 0.2, -0.3, g),
-    p('white', 0.02, 0.08, 0.06, 0.08, 0.08, 0.08, 0.6, 0, g),
-    ...SPARKLE,
-  ],
+  pearl_shell: [...SPARKLE], // the shell and its pearl are a grown net (SHAPED_FINDS, models/pearlShell.ts)
   // HIGHLAND (the cold pine heights): a small snowy pine, a frosted fern, a frosted stone, an ice crystal (rare).
   pine_shrub: [
     // a little fir: three skirts that get smaller, snow on each shoulder and a white tip

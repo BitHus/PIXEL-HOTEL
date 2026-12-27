@@ -159,6 +159,12 @@ describe('PK1 a run', () => {
     expect(slow.events.at(-1)).toEqual({ kind: 'quit', why: 'time' });
   });
 
+  it('a run that ends by its time while you stand on the banner does not start again by itself', () => {
+    const { g, start } = course();
+    const r = play(g, [[start, true, 0], [start, true, COURSE_MAX_MS + 1], [start, true, COURSE_MAX_MS + 100]]);
+    expect(r.events.map((e) => e.kind)).toEqual(['start', 'quit']);
+  });
+
   it('property: a finish only ever follows a start, its time is the clock since the last (re)start, checkpoints count once', () => {
     const { g, start, check, finish } = course();
     const spots: RealmCell[] = [start, check, finish, { x: 2, y: 4, z: 1 }, { x: 6, y: 4, z: 1 }];

@@ -67,7 +67,7 @@ n = np.array([46, 80, 91])
 ax = [lo[i] + np.arange(n[i]) * H for i in range(3)]
 P = np.stack(np.meshgrid(*ax, indexing='ij'), -1)
 
-def thin(target):
+def thin(target, face=False):
     """Half the skull (x >= 0), thinned out alone and mirrored: both halves are always alike and no fold can cross the middle."""
     f0 = np.clip(field(P), -0.2, 0.2)
     f0 = np.concatenate([f0[:0:-1], f0], 0)  # the whole one, so that the net runs through x = 0
@@ -87,6 +87,14 @@ def thin(target):
     bpy.context.collection.objects.link(ob)
     m = ob.modifiers.new('d', 'DECIMATE')
     m.ratio = target / 2 / count
+    if face:  # under a helmet: the pieces go to the brow, the sockets and the cheeks, the crown and the back make do with less
+        vg = ob.vertex_groups.new(name='far')
+        for q in me.vertices:
+            x, y, z = q.co
+            front = min(1, max(0, (z - 0.25) / 0.3)) * min(1, max(0, (y - 0.4) / 0.15)) * min(1, max(0, (1.5 - y) / 0.15))
+            vg.add([q.index], 1 - 0.9 * front, 'REPLACE')
+        m.vertex_group = 'far'
+        m.vertex_group_factor = 1.0
     dg = bpy.context.evaluated_depsgraph_get()
     ev = ob.evaluated_get(dg).to_mesh()
     ev.calc_loop_triangles()
@@ -108,7 +116,7 @@ def thin(target):
 def pack(name, target):
     global MOUTH
     MOUTH = name == 'big'
-    v, f = thin(target)
+    v, f = thin(target, name == 'face')
     a, b, c = v[f[:, 0]], v[f[:, 1]], v[f[:, 2]]
     fn = np.cross(b - a, c - a)
     area = np.linalg.norm(fn, axis=-1)
@@ -136,8 +144,8 @@ import base64
 def text(rows):
     a = np.array(rows, dtype=np.int8)
     return base64.b64encode(a.tobytes()).decode()
-sizes = {'big': 440, 'small': 210, 'far': 130}
-lines = ['// MADE BY art-src/blender/build_skull.py, do not edit. Three sizes of the one skull (models/skull.ts reads them): 8 int8 a corner = place x 100 (y less 1),',
+sizes = {'big': 440, 'small': 210, 'far': 130, 'face': 300}
+lines = ['// MADE BY art-src/blender/build_skull.py, do not edit. The sizes of the one skull (models/skull.ts reads them): 8 int8 a corner = place x 100 (y less 1),',
          '// normal x 100, how open the spot is x 100, 1 = inside a hollow. Looks along +z, chin at y 0, half width 1.',
          'export const SKULL_DATA = {']
 for k, t in sizes.items(): lines.append("  %s: '%s'," % (k, text(pack(k, t))))
@@ -145,7 +153,7 @@ lines.append('} as const;')
 open(OUT, 'w', encoding='utf-8', newline='\n').write('\n'.join(lines) + '\n')
 print('wrote', os.path.getsize(OUT))
 
-# `-- <png>` = a look at the three sizes (front, from above, side), without the teeth.
+# `-- <png>` = a look at the sizes (front, from above, side), without the teeth.
 if '--' in sys.argv:
     sc = bpy.context.scene
     for o in list(sc.objects): bpy.data.objects.remove(o)
@@ -166,7 +174,7 @@ if '--' in sys.argv:
                 at.data[m].color = (*[c * w for c in g], 1)
             sc.collection.objects.link(bpy.data.objects.new('p', me))
     cam = bpy.data.objects.new('c', bpy.data.cameras.new('c'))
-    cam.data.type = 'ORTHO'; cam.data.ortho_scale = 7.8; cam.location = (2.5, -10, -2.5); cam.rotation_euler = (math.pi / 2, 0, 0)
+    cam.data.type = 'ORTHO'; cam.data.ortho_scale = 10.2; cam.location = (2.5, -10, -3.7); cam.rotation_euler = (math.pi / 2, 0, 0)
     sc.collection.objects.link(cam); sc.camera = cam
     sc.render.engine = 'BLENDER_WORKBENCH'
     sc.display.shading.color_type = 'VERTEX'; sc.display.shading.light = 'STUDIO'

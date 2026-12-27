@@ -4,6 +4,7 @@
 // tone, an orange flame). Baked like the other charms (fx/iconBake.ts, e2e/tools/icon-bake.mjs). Ids are 'sk_<object>'.
 import * as THREE from 'three';
 import { C, arc, ca, co, cy, ext, ic, line, rb, sp, star, to, xf, type Part, type Ramp, type Shape, type V3 } from './charmGeo.ts';
+import { skullParts } from './lootCharms3d.ts';
 
 type Pt = readonly [number, number];
 const A = (k: Ramp): string => k.a ?? C.red;
@@ -675,15 +676,7 @@ export const SKILL_SHAPES: Record<string, Shape> = {
     { geo: to(0.21, 0.05), c: k.m, p: [0, 0.3, 0], r: [PI / 2, 0, 0] },
     { geo: sp(0.16), c: k.l, p: [-0.28, -0.08, 0.42], s: [0.8, 1.1, 0.5] },
   ] },
-  sk_skull: { pose: 'stand', turn: 0.55, parts: (k) => [
-    { geo: sp(0.62), c: k.l, p: [0, 0.15, 0] },
-    { geo: rb(0.7, 0.4, 0.6, 0.15), c: k.l, p: [0, -0.35, 0.08] },
-    { geo: sp(0.17), c: A(k), p: [-0.22, 0.08, 0.5], s: [1, 1.1, 0.5] },
-    { geo: sp(0.17), c: A(k), p: [0.22, 0.08, 0.5], s: [1, 1.1, 0.5] },
-    { geo: co(0.07, 0.14, 3), c: k.d, p: [0, -0.15, 0.6], r: [PI, 0, 0] },
-    ...[-0.18, 0, 0.18].map((x): Part => ({ geo: rb(0.05, 0.16, 0.05, 0.02), c: k.d, p: [x, -0.42, 0.38] })),
-    { geo: rb(0.05, 0.3, 0.04, 0.02), c: k.m, p: [0.25, 0.5, 0.45], r: [0.5, 0, 0.4] },
-  ] },
+  sk_skull: { pose: 'stand', turn: 0.5, parts: (k) => skullParts({ ...k, m: k.l }) }, // the shared skull (models/skull.ts)
   sk_swords2: { pose: 'face', parts: (k) => [
     ...[1, -1].flatMap((sgn): Part[] => {
       const rz = sgn * -0.785;

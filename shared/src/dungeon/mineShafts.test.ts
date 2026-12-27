@@ -5,6 +5,7 @@ import {
 } from '../config.ts';
 import { seededRng } from '../rng.ts';
 import { CAVE_GATE_MS, CAVE_GATE_SEEDS, simulateMine } from './caveSim.ts';
+import { withSteadyGems } from './steadyGems.ts';
 import { blockAt, blockCenter } from './grid.ts';
 import { getMineBlock } from './mineBlocks.ts';
 import { isCalmShaft, shaftOffers, shaftsTo, shaftWords, withShaft, type MineShaft } from './mineShafts.ts';
@@ -164,7 +165,7 @@ describe('TWO SHAFTS: going down', () => {
 describe('TWO SHAFTS: the balance gate', () => {
   it(`every side pays the plain floor's ore and ore gems within ${CAVE_ORE_BAND * 100}%, and never more than ${CAVE_ORE_BAND * 100}% more value`, () => {
     const run = (shaft?: 'calm' | 'bold' | 'turns') => {
-      const all = CAVE_GATE_SEEDS.map((seed) => simulateMine({ mode: 'cave', seed, ms: CAVE_GATE_MS, ...(shaft ? { shaft } : {}) }));
+      const all = CAVE_GATE_SEEDS.map((seed) => withSteadyGems(() => simulateMine({ mode: 'cave', seed, ms: CAVE_GATE_MS, ...(shaft ? { shaft } : {}) })));
       const per = (f: (x: (typeof all)[number]) => number): number => all.reduce((a, x) => a + f(x), 0);
       return { ore: per((x) => x.ore), gems: per((x) => x.oreGems), value: per((x) => x.value) };
     };

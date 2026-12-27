@@ -5,6 +5,7 @@
 // secrets, the cave, the event of the day). Tide finds, Nella's swaps and the storm bottle stay in beach.ts. Nothing here pays gems.
 // Memory: markers 'beach:...' in Player.seen, like the tide's own (no new save shape). Pure: the time is passed in, every item goes
 // through applyChange. The look is client three/beach/.
+import { dayUsed } from './clockBack.ts';
 import data from '../data/southBeach.json';
 import { BUILD_CELL } from './config.ts';
 import { SEA_EBB, SEA_FLOOD, SEA_LOW, SOUTH_BEACH_CAST_PX, SOUTH_BEACH_ROOM_ID, SOUTH_BEACH_TOWER_H } from './config/southBeach.ts';
@@ -207,10 +208,10 @@ export const beachDay = (now: number): number => Math.floor(now / DAY_MS);
 const mark = (id: string): string => `beach:find:${id}`;
 const secretMark = (id: BeachSecretId): string => `beach:secret:${id}`;
 const CAVE_FIRST = 'beach:cave';
-/** A marker from the future (a clock that ran back) counts as today: nothing pays twice. */
+/** A marker from the near future (a clock that ran back) counts as today: nothing pays twice. One far ahead was a wrong clock (clockBack.ts). */
 const usedToday = (seen: SeenMap, id: string, now: number): boolean => {
   const at = seen[mark(id)]?.firstSeenAt;
-  return at !== undefined && beachDay(at) >= beachDay(now);
+  return at !== undefined && dayUsed(beachDay(at), beachDay(now));
 };
 export const beachSpotReady = (seen: SeenMap, id: string, now: number): boolean => !usedToday(seen, id, now);
 export const beachSecretFound = (seen: SeenMap, id: BeachSecretId): boolean => seen[secretMark(id)] !== undefined;

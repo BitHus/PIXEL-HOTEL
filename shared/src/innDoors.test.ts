@@ -293,6 +293,12 @@ describe('clearing door spots', () => {
     expect(ledgerMaterials(out2.state)).toEqual(ledgerMaterials(s0) && { ...ledgerMaterials(s0), planks: 1, turnip_seed: (s0.player.materials.turnip_seed ?? 0) + 1 });
     // Nothing more to clear the second time.
     expect(clearDoorSpots(out2.state, farm.id, 7).moved).toBe(0);
+    // 27 DEC: a spliced plant gives both its seeds back.
+    const key = `${fs.col},${fs.row}`;
+    const mixed: GameState = { ...out2.state, rooms: out2.state.rooms.map((r) => (r.id === farm.id ? { ...r, plants: { [key]: { seed: 'turnip_seed', with: 'potato_seed', plantedAt: 0, readyAt: 100 } } } : r)) };
+    const out3 = clearDoorSpots(mixed, farm.id, 8).state.player.materials;
+    expect(out3.turnip_seed).toBe((mixed.player.materials.turnip_seed ?? 0) + 1);
+    expect(out3.potato_seed).toBe((mixed.player.materials.potato_seed ?? 0) + 1);
   });
 
   it('a room upgrade keeps working with door spots (the spots of the new level stay free)', () => {

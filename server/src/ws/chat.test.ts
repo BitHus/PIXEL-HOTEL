@@ -174,6 +174,7 @@ describe('S3 chat on the hub', () => {
     await start();
     const a = await joined('Alice');
     const reporters = [await joined('Rep1x'), await joined('Rep2x'), await joined('Rep3x')];
+    db.prepare('UPDATE accounts SET created_at = ?').run(now - 2 * 86_400_000); // S5: brand new accounts do not count
     await say(reporters[0]!.c, 'hi there');
     await say(a.c, 'you are all silly');
     const line = await chatOf(reporters[0]!.c, 'you are all silly');
@@ -183,13 +184,52 @@ describe('S3 chat on the hub', () => {
     expect(rep).toMatchObject({ kind: 'chat:rude', space: 'square', reporter: 'Rep1x', target: 'Alice', note: 'you are all silly' });
     expect(rep!.context.map((c) => [c.text, c.target === true])).toEqual([['hi there', false], ['you are all silly', true]]);
     for (const r of reporters.slice(1)) {
-      r.c.send({ t: 'report', sid: a.sid, kind: 'rude' });
+      r.c.send({ t: 'report', sid: a.sid, kind: 'rude', lineId: line.lineId });
       await r.c.next('reported');
     }
     await say(a.c, 'and again');
     const muted = await refusedOf(a.c);
     expect(muted.reason).toBe('muted');
     expect(muted.until).toBe(now - 2_000 + 10 * 60_000); // from the 3rd report (say() moved the clock 2 s after it)
+  });
+
+  it('S6: a line that scrolled by in a busy square is still found; a flood of reports stays one row and 20 a day', async () => {
+    await start();
+    const a = await joined('Alice');
+    const b = await joined('Bobby');
+    await say(a.c, 'you are all silly');
+    const line = await chatOf(b.c, 'you are all silly');
+    for (let i = 0; i < 12; i++) {
+      await say(b.c, `line ${i}`);
+      await chatOf(b.c, `line ${i}`);
+    }
+    let answered = 0;
+    for (let i = 0; i < 25; i++) {
+      now += 30_000;
+      b.c.send({ t: 'report', sid: a.sid, kind: 'rude', lineId: line.lineId });
+      b.c.send({ t: 'ping' });
+      await b.c.next('pong');
+      answered = b.c.msgs.filter((m) => m.t === 'reported').length;
+    }
+    expect(answered).toBe(20);
+    const reps = listReports(db);
+    expect(reps).toHaveLength(1);
+    expect(reps[0]!.note).toBe('you are all silly');
+    expect(reps[0]!.context.at(-1)).toMatchObject({ text: 'you are all silly', target: true });
+  });
+
+  it('S9: a report made after a bystander deleted the account does not bring that name back', async () => {
+    await start();
+    const a = await joined('Alice');
+    const b = await joined('Bobby');
+    const c = await joined('Carla');
+    await say(c.c, 'carla speaks');
+    await say(a.c, 'rude words');
+    const line = await chatOf(b.c, 'rude words');
+    deleteAccount(db, 'Carla');
+    b.c.send({ t: 'report', sid: a.sid, kind: 'rude', lineId: line.lineId });
+    await b.c.next('reported');
+    expect(listReports(db)[0]!.context.map((l) => l.text)).toEqual(['rude words']);
   });
 
   it('AU-3: a speaker who LEFT can still be reported and muted by its old sid for 5 minutes, then no_member', async () => {

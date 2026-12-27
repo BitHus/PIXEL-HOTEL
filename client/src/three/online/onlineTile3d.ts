@@ -40,6 +40,7 @@ import { createPublicNameCard } from './publicNameCard3d.ts';
 import { createTogether, HIGH_FIVE_MS, SELF, togetherLine, type Meeter } from './together.ts';
 import { createSendOut3d } from './sendOut3d.ts';
 import { createVisit3d, type Visit3d } from './visit3d.ts';
+import type { Panels } from '../../ui/panels.ts';
 import { createVisitPanel3d, type VisitPanel3d } from './visitPanel3d.ts';
 import { createWatchOffer3d } from './watchOffer3d.ts';
 import { createGifts3d, type Gifts3d } from './gifts3d.ts';
@@ -111,6 +112,8 @@ export interface Online3dDeps {
   visits?: {
     api: GameAPI;
     ui: HTMLElement;
+    /** The one-panel system: the Online and Open doors panels join it. */
+    panels: Panels;
     seats: Place3d;
     show(room: Room, items: FurnitureItem[], at: Point, swapped?: () => void): Promise<boolean>;
     playing?(): boolean;
@@ -696,6 +699,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
   panel = v && visit
     ? createVisitPanel3d({
         ui: v.ui,
+        panels: v.panels,
         api: v.api,
         cloud,
         visit,
@@ -727,6 +731,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
   doorsCard = v && visit
     ? createOpenDoors3d({
         ui: v.ui,
+        panels: v.panels,
         rows: () => (doorsState.on === null ? null : doorsState.rows),
         ask: () => askDoors(performance.now(), true),
         visit: (name) => visitDoor(name),

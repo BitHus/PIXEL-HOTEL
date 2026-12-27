@@ -115,7 +115,7 @@ export function sourceOf(id: string): string {
   const enemies = droppedBy(id);
   if (enemies.length > 0) parts.push(`Drops from: ${enemies.map((e) => ENEMY_NAMES[e]).join(', ')}`);
   if (id === 'throne_piece') parts.push(`Drops from: ${ENEMY_NAMES.bone_king}`);
-  if (id === 'glowcap_spore' || LOOT_TABLES.some((t) => (t.id === 'wooden_chest' || t.id === 'golden_chest') && t.drops.some((d) => d.item === id))) parts.push('Dungeon chests');
+  if (id === 'glowcap_spore' || LOOT_TABLES.some((t) => (t.id === 'wooden_chest' || t.id === 'golden_chest') && t.drops.some((d) => d.item === id))) parts.push('Crypt chests');
   if (ORES.includes(id)) parts.push('Mine');
   if (TREE_DROPS.includes(id)) parts.push('Woodcutting');
   if (isCatchId(id)) parts.push(fishingSource(id));
@@ -199,7 +199,7 @@ function buildBookEntries(tab: BookTab): BookEntry[] {
     return [...special, ...pool];
   }
   if (tab === 'enemies') {
-    return ENEMY_TABLES.map((t) => ({ key: enemyKey(t), id: t, kind: 'enemy' as const, name: ENEMY_NAMES[t], rank: ENEMY_RANKS[t], source: t === 'mimic' ? 'Dungeon chests' : 'Dungeon', drops: getLootTable(t).drops.map((d) => d.item) }));
+    return ENEMY_TABLES.map((t) => ({ key: enemyKey(t), id: t, kind: 'enemy' as const, name: ENEMY_NAMES[t], rank: ENEMY_RANKS[t], source: t === 'mimic' ? 'Crypt chests' : 'Crypt', drops: getLootTable(t).drops.map((d) => d.item) }));
   }
   // GOLD AS FURNITURE: coin pieces are money, not finds (minted from wallet gold, off until the server owns it): never in the Book. TP1: nor are trophies.
   if (tab === 'furniture') return FURNITURE_TYPES.filter((f) => f.id !== RETIRED_TABLE && !RETIRED_BAR_TYPES.includes(f.id) && !isGoldPiece(f.id) && !isTrophy(f.id) && !isKeepsake(f.id)).map((f) => ({ key: f.id, id: f.id, kind: 'furniture' as const, name: f.name, rank: f.rank, source: sourceOf(f.id) }));

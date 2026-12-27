@@ -2,6 +2,7 @@
 // free text other players can see (chat lines, display names, room titles). No network, no clock.
 // 1. sanitizeText: trim, one space between words, strip control, format (zero-width, bidi), private-use and stray combining characters,
 //    at most `max` characters; links, e-mail addresses, phone-like digit runs and '@' handles are refused (no masking: the line is dropped).
+//    So are contact swaps and personal questions (S3, personalTalk.ts: "add me on ...", age, home, school, photo), reason 'contact'.
 // 2. The block list (shared/data/chatBlock.json) is checked on a normalized copy of each word: look-alike letters (Cyrillic, Greek,
 //    full-width, accents) and leetspeak become plain a-z, repeated letters count once, runs of 1-2 letter pieces are joined
 //    ("f u c k"), and phrases are matched across spaces from a word start to a word end. The ALLOW list keeps words such as
@@ -10,6 +11,7 @@
 
 import blockData from '../../data/chatBlock.json';
 import { CHAT_PHONE_DIGITS, CHAT_SPACED_RUN_MAX, CHAT_TEXT_MAX } from '../config.ts';
+import { personalTalk } from './personalTalk.ts';
 
 export type ChatFilterReason = 'type' | 'empty' | 'too_long' | 'link' | 'contact' | 'blocked';
 
@@ -122,7 +124,11 @@ function wordBlocked(norm: string): boolean {
 }
 
 const URL_RE = /(?:\b(?:https?|ftp):\/\/|\bwww\.)/i;
-const DOMAIN_RE = /[\p{L}\p{N}-]+(?:\.|\s*[([]\s*dot\s*[)\]]\s*|\s+dot\s+)(?:com|net|org|nl|be|de|uk|eu|io|gg|co|tv|xyz|info|app|dev|ly|ru|link|site|online|shop|live)\b/iu;
+const DOMAIN_RE = /[\p{L}\p{N}-]+(?:\.|\s*[([]\s*dot\s*[)\]]\s*|\s+dot\s+)(?:com|net|org|nl|be|de|uk|eu|io|gg|co|tv|xyz|info|app|dev|ly|ru|link|site|online|shop|live|gl|club|tech)\b/iu;
+/** "kayla punt nl": only endings that are no Dutch words after "punt". */
+const DUTCH_DOT_RE = /[\p{L}\p{N}-]+\s+punt\s+(?:nl|com|net|org|be)\b/iu;
+/** Any word.word/... is a link, whatever its ending (t.me/abc). */
+const PATH_LINK_RE = /[\p{L}\p{N}-]+\.\p{L}{2,}\/\S/iu;
 const EMAIL_RE = /[^\s@]+@[^\s@]+\.[a-z]{2,}/i;
 const HANDLE_RE = /(?:^|\s)@[\p{L}\p{N}_]/u;
 const PHONE_RUN_RE = /\+?\d[\d\s().-]*\d/g;
@@ -143,8 +149,11 @@ export function sanitizeText(v: unknown, max: number = CHAT_TEXT_MAX): ChatFilte
   if (s === '') return no('empty');
   if ([...s].length > max) return no('too_long');
   if (EMAIL_RE.test(s) || HANDLE_RE.test(s)) return no('contact');
-  if (URL_RE.test(s) || DOMAIN_RE.test(s)) return no('link');
-  for (const m of s.matchAll(PHONE_RUN_RE)) if (m[0].replace(/\D/g, '').length >= CHAT_PHONE_DIGITS) return no('contact');
+  // Full-width and other digits and marks read as plain ones.
+  const flat = s.normalize('NFKC');
+  if ([s, flat].some((x) => URL_RE.test(x) || DOMAIN_RE.test(x) || DUTCH_DOT_RE.test(x) || PATH_LINK_RE.test(x))) return no('link');
+  for (const m of flat.matchAll(PHONE_RUN_RE)) if (m[0].replace(/\D/g, '').length >= CHAT_PHONE_DIGITS) return no('contact');
+  if (personalTalk(foldLookalikes(flat), normalizeWord)) return no('contact');
   return { ok: true, text: s, reason: null };
 }
 

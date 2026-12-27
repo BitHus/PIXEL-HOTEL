@@ -8,7 +8,7 @@ import { Craft } from './craft.ts';
 import { skullEyes, skullOn } from './skull.ts';
 import { brass, bx, cy, fire, glass, glow, iron, ring, rod, type Build, type C } from './common.ts';
 import { boneChairCraft, boneThroneCraft, coffinTableCraft, driftwoodBenchCraft, sunkenThroneCraft } from './boneCraft.ts';
-import { honeyTableCraft, huntersTableCraft, vineBenchCraft } from './preciousCraft.ts';
+import { feastTableCraft, honeyTableCraft, huntersTableCraft, vineBenchCraft } from './preciousCraft.ts';
 import { stallTableCraft } from './hearthCraft.ts';
 import { copperStillCraft, gildedCaskCraft } from './rewardCraft.ts';
 import { fatBarrel, fatCandle, legs, rb, sph, tankard } from './chunky.ts';
@@ -86,26 +86,6 @@ function jar(p: THREE.Object3D, x: number, y: number, z: number, fill: PaletteNa
 // ---------- 1. shelving ----------
 
 // ---------- 2. tables ----------
-
-function feastTable(g: THREE.Group, w: number, d: number): void {
-  rb(g, w * 0.98, 0.15, d * 0.94, 'oak', 0, 0.71, 0, 0.06, 2);
-  legs(g, w * 0.94, d * 0.9, 0.72, 0.2, 'walnut', 0.02);
-  for (const s of [-1, 1]) rb(g, 0.18, 0.72, 0.18, 'walnut', 0, 0, s * (d / 2 - 0.13), 0.05);
-  bx(g, w * 0.96, 0.014, d * 0.62, 'crimson', 0, 0.86, 0, 0);
-  for (const s of [-1, 1]) bx(g, w * 0.98, 0.018, 0.05, 'gold', 0, 0.86, s * d * 0.29, 0);
-  // Fewer, bigger: six plates, a roast on a silver dish, two candle sticks, two goblets.
-  for (const x of [-1.3, 0, 1.3]) for (const s of [-1, 1]) cy(g, 0.17, 0.13, 0.035, 'cream', x === 0 ? s * 0.62 : x, 0.87, s * 0.5, 12);
-  cy(g, 0.3, 0.22, 0.08, iron('silver'), 0, 0.87, 0, 14);
-  sph(g, 0.2, 'rust', 0, 1.02, 0).scale.set(1.2, 0.8, 0.95);
-  for (const x of [-0.9, 0.9]) {
-    cy(g, 0.055, 0.075, 0.18, brass(), x, 0.87, 0, 8);
-    fatCandle(g, x, 1.03, 0, 0.16);
-  }
-  for (const x of [-1.6, 1.6]) for (const s of [-1, 1]) {
-    cy(g, 0.07, 0.035, 0.1, brass(), x, 0.95, s * 0.22, 8);
-    cy(g, 0.03, 0.06, 0.09, brass(), x, 0.87, s * 0.22, 8);
-  }
-}
 
 // ---------- 3. benches ----------
 
@@ -497,7 +477,7 @@ function anvil(g: THREE.Group): void {
 /** Round 2 (2 Dec): the rebuilt pieces by furniture type id. */
 export const CHUNKY2_MODELS: Record<string, Build> = {
   hunters_table: (g) => huntersTableCraft(g),
-  feast_table: feastTable,
+  feast_table: feastTableCraft,
   honey_table: honeyTableCraft,
   coffin_table: (g) => coffinTableCraft(g),
   stall_table: (g, w) => stallTableCraft(g, w),

@@ -7,7 +7,7 @@ const seen = recordPairing(recordPairing({}, stew, 1), stew, 2);
 
 it('only lists discovered pairings and distinguishes taps from the stash', () => {
   expect(pairingBoard({}, [])).toEqual([]);
-  expect(pairingBoard(seen, [])).toEqual([{ ...stew, count: 2, hints: ['Put Root ale on tap.', 'Stock Potato stew in the food stash.'] }]);
+  expect(pairingBoard(seen, [])).toEqual([{ ...stew, count: 2, hints: ['Put Root ale on tap.', 'Put Potato stew on the food counter.'] }]);
 });
 
 it('lists stocked pairs first and respects switches and empty stock', () => {
@@ -46,7 +46,7 @@ it('recalculates after either job starts and collects ready batches first', () =
 
 it('uses finished items, tray and menu stock before asking for ingredients', () => {
   expect(pairingBoard(roast, [], { ...kitchen, materials: { root_ale: 1, roasted_turnip: 1 } })[0]!.hints)
-    .toEqual(['Put Root ale on tap.', 'Stock Roasted turnip in the food stash.']);
+    .toEqual(['Put Root ale on tap.', 'Put Roasted turnip on the food counter.']);
   expect(pairingBoard(roast, [{ id: 'root_ale', on: true, stock: 1 }], { ...kitchen, materials: {} })[0]!.hints)
     .toEqual(['Cook Roasted turnip.', 'Dish needs 1 turnip · have 0.']);
   expect(pairingBoard(roast, [{ id: 'roasted_turnip', on: false, stock: 1 }], { ...kitchen, tray: [{ item: 'root_ale' }] })[0]!.hints)

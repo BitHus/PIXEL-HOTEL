@@ -102,6 +102,7 @@ import type { Screen } from '../core/input.ts';
 import type { MoveMode, StickVec } from '../core/moveMode.ts';
 import { withTimeout } from '../core/placeBeat.ts';
 import type { Stage } from '../core/stage.ts';
+import { worldResting } from '../drawn/cover.ts';
 import { HAZE } from '../blocks/heightReads.ts';
 import { RIM_WARM, setPeopleRim } from '../people/blocky/rim.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
@@ -338,6 +339,14 @@ export function setupRealm3d(h: Realm3dHooks) {
   sun.shadow.bias = -0.0008;
   sun.shadow.normalBias = 0.04;
   scene.add(hemi, sun, sun.target);
+  // The land follows the quality tier like the rooms (core/quality3d.ts): Low has no sun shadow, Medium redraws it every other frame.
+  let shadowTurn = 0;
+  const landShadows = (): void => {
+    sun.castShadow = h.stage.quality.settings.shadows;
+    shadowTurn = 0;
+  };
+  landShadows();
+  h.stage.quality.onChange(landShadows);
   createSkyBackdrop(scene, -22); // LOOK 21 DEC point 3: sky gradient, mist sea and night stars behind the land (1 triangle, colour from scene.background)
   const lavaLights: THREE.PointLight[] = [];
   /** ST3-1: the outdoor season look of this visit (null = plain); api.getSeason() on entering and preloading. */
@@ -706,6 +715,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   // PK1: a course from a Banner block to a Call bell (lanterns = checkpoints); a miss puts you back on the last checkpoint.
   const course = createLandCourse3d(scene, {
     ui: h.ui,
+    world: () => worldId,
     toast,
     respawnAt(at) {
       if (!walker) return;
@@ -2020,6 +2030,10 @@ export function setupRealm3d(h: Realm3dHooks) {
       const c = walker.cell;
       return { gen: grid.gen, seed: grid.seed, x: c.x, z: c.z };
     },
+    /** How dark the land's sky is now, 0..1 (soundWire3d: birds or crickets), null when not here or without the sky clock. */
+    skyDark(): number | null {
+      return active && skyNow ? skyNow.look.dark : null;
+    },
     /** RB6 DOWSING: the live land grid and the avatar's cell while on the land (game/dowsing3d.ts reads it, never writes), else null. */
     dowseProbe(): { grid: RealmGrid; cell: { x: number; y: number; z: number } } | null {
       if (!active || !grid || !walker) return null;
@@ -2265,7 +2279,11 @@ export function setupRealm3d(h: Realm3dHooks) {
       lastFeet.z = feet.z;
       const r = h.stage.renderer;
       plate?.frame(cam.camera, scene.background as THREE.Color);
-      r.render(scene, cam.camera);
+      if (!worldResting()) {
+        r.shadowMap.autoUpdate = shadowTurn++ % h.stage.quality.settings.shadowEvery === 0;
+        r.render(scene, cam.camera);
+        r.shadowMap.autoUpdate = true; // the renderer is shared with the other places
+      }
       if (statsOn) hud.stats(`realm\ndraw calls ${r.info.render.calls}\ntriangles ${r.info.render.triangles}\nchunk meshes ${chunks.shown} / ${chunks.meshCount}\nwater meshes ${water?.stats().shown ?? 0} / ${water?.stats().meshes ?? 0}\nculled ${view.asked - view.kept} of ${view.asked}\nrebuild last ${chunks.buildMs.last.toFixed(2)} ms\nrebuild max ${chunks.buildMs.max.toFixed(2)} ms`);
     },
     /** Draw calls of the last frame and the chunk rebuild times (perf check, e2e). */

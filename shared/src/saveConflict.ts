@@ -13,7 +13,9 @@ export function planSync(localAt: number | null, remoteAt: number | null, lastSy
   if (localAt === null) return 'download';
   if (localAt === remoteAt) return 'none';
   if (lastSyncAt === null) return 'ask'; // two different saves and no shared past: never overwrite one silently
-  const localChanged = localAt > lastSyncAt;
+  // A local save BELOW the last sync was written after it by a device whose clock runs behind (every sync leaves both sides at lastSyncAt):
+  // played here, never 'older'. The API stamps above the last sync since 27 Dec; this heals a device that was already stuck.
+  const localChanged = localAt > lastSyncAt || (localAt < lastSyncAt && remoteAt >= lastSyncAt);
   const remoteChanged = remoteAt > lastSyncAt;
   if (localChanged && remoteChanged) return 'ask';
   if (localChanged) return 'upload';

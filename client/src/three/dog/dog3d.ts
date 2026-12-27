@@ -280,7 +280,7 @@ export function setupDog3d(h: Dog3dHooks) {
 
   function pet(): true {
     body!.pat();
-    h.sfx('order');
+    h.sfx('woof');
     h.toast(`${name} leans into your hand.`, { label: 'Rename', run: () => void rename() });
     return true;
   }

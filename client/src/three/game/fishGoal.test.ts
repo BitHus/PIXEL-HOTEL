@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BASE_CATCH_TYPES, baitOffers } from '@pixel-hotel/shared';
+import { baitOffers, weekIndexOf, WEIGH_IN_POOL, weighInTarget } from '@pixel-hotel/shared';
 import { goalCatch, goalComparison, goalHint, goalHook, knownTargets, startGoal, weeklyFish } from './fishGoal.ts';
 
 describe('hook for the chosen fishing goal', () => {
@@ -37,12 +37,11 @@ describe('weekly fish', () => {
     expect(records[before.id]).toBe(16);
   });
 
-  it('features every base fish once per cycle and excludes conditional species and objects', () => {
-    const ids = BASE_CATCH_TYPES.filter(f => f.kind === 'fish').map(f => f.id);
+  it('is the fish the weigh-in pays for, every week, so each one comes once a cycle', () => {
     const at = Date.UTC(2026, 11, 16);
-    const rotation = ids.map((_, i) => weeklyFish(at + i * 7 * 86_400_000).id);
-    expect(new Set(rotation)).toEqual(new Set(ids));
-    expect(weeklyFish(at + ids.length * 7 * 86_400_000).id).toBe(rotation[0]);
+    const weeks = WEIGH_IN_POOL.map((_, i) => at + i * 7 * 86_400_000);
+    for (const t of weeks) expect(weeklyFish(t).id).toBe(weighInTarget(weekIndexOf(t)).id);
+    expect(new Set(weeks.map((t) => weeklyFish(t).id))).toEqual(new Set(WEIGH_IN_POOL.map((f) => f.id)));
   });
 });
 

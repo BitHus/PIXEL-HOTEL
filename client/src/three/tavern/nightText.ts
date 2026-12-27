@@ -24,7 +24,7 @@ export function bellRefusedText(reason: NightRefusal | 'away', restMs: number): 
     case 'closed':
       return 'The tavern is shut: open it first, then ring the bell.';
     case 'nothing':
-      return 'Nothing to order: load a tap or the food stash first.';
+      return 'Nothing to order: load a tap or the food counter first.';
     case 'rest':
       return `The bell rests a while: ring again in ${Math.max(1, Math.ceil(restMs / 60_000))} min.`;
     case 'unknown':
@@ -54,7 +54,7 @@ export function nightCardRows(card: NightCard): [string, string][] {
   ];
   if (card.tokens > 0) rows.push(['Claw tries', `+${card.tokens}`]);
   // AD7 #9: a full token pouch is said, never dropped silently.
-  else if ((card.tokensLost ?? 0) > 0) rows.push(['Claw tries', `pouch full (${CLAW_TOKEN_CAP})`]);
+  else if ((card.tokensLost ?? 0) > 0) rows.push(['Claw tries', `full (${CLAW_TOKEN_CAP})`]);
   // G4 REGULARS: who of the locals came in tonight.
   const regs = (card.regulars ?? []).map((id) => regularOf(id)?.name).filter((n): n is string => !!n);
   if (regs.length > 0) rows.push(['Regulars', regs.join(', ')]);
@@ -75,7 +75,7 @@ export function whyFixLabel(fix: NightFix): string {
     case 'refill_taps':
       return 'Refill taps';
     case 'refill_stash':
-      return 'Refill stash';
+      return 'Refill counter';
     case 'add_seats':
       return 'Add seats';
     case 'menu':
@@ -85,8 +85,8 @@ export function whyFixLabel(fix: NightFix): string {
 
 /** The toast after a refill fix: how many mugs or plates moved (0 = nothing in the bag to put in). */
 export function whyRefillText(fix: 'refill_taps' | 'refill_stash', moved: number): string {
-  const what = fix === 'refill_taps' ? 'taps' : 'food stash';
-  if (moved <= 0) return fix === 'refill_taps' ? 'Nothing to refill the taps with: brew more first.' : 'Nothing to refill the food stash with: cook more first.';
+  const what = fix === 'refill_taps' ? 'taps' : 'food counter';
+  if (moved <= 0) return fix === 'refill_taps' ? 'Nothing to refill the taps with: brew more first.' : 'Nothing to refill the food counter with: cook more first.';
   return `Refilled the ${what}: ${moved} ${fix === 'refill_taps' ? (moved === 1 ? 'mug' : 'mugs') : moved === 1 ? 'plate' : 'plates'}.`;
 }
 

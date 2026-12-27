@@ -175,7 +175,7 @@ export function createWorkshopBench(hooks: BenchHooks): WorkshopBench {
   return {
     draw(list, p) {
       clamp(p);
-      list.append(el('div', 'panel-info', `Put up to ${BENCH_SLOTS} things from your bag on the bench and press Try. A right set shows what it makes; a wrong one tells you how close you are. Nothing is used until you craft.`));
+      list.append(el('div', 'panel-info', `Put up to ${BENCH_SLOTS} things on the bench and press Try. Nothing is used until you craft.`));
       const tools = el('div', 'bench-tools');
       const go = textButton('Try', tryNow, 'bench-try');
       go.disabled = busy || slots.length === 0;

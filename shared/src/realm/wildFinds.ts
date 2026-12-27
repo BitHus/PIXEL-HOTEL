@@ -7,6 +7,7 @@
 // while its ground block and the cell above are as the seed made them (dig or build there: it is gone, like a wild flower).
 // THE MUSHROOM RING: one ring of mushrooms per island; standing in its middle glows (client) and, once a UTC day, may leave the ring's gift
 // (RealmState.ringDay = the last day it was asked). Never gems or gold. Pure: time and rng passed in. Gen 1 lands have none.
+import { dayUsed } from '../clockBack.ts';
 import {
   WILD_FINDS_CLEARANCE,
   WILD_FINDS_DOOR_GAP,
@@ -290,7 +291,7 @@ export function visitMushroomRing(state: GameState, body: { x: number; y: number
   const ring = mushroomRing(state.realm.gen ?? 1, state.realm.seed);
   if (!inMushroomRing(ring, body)) return { state, inRing: false, gift: null };
   const day = utcDay(at);
-  if (state.realm.ringDay === day) return { state, inRing: true, gift: null };
+  if (dayUsed(state.realm.ringDay, day)) return { state, inRing: true, gift: null };
   const asked: GameState = { ...state, realm: { ...state.realm, ringDay: day } };
   if (rng() >= WILD_RING.chance) return { state: asked, inRing: true, gift: null };
   const logged = applyChange(asked, { reason: 'wild_find', note: `mushroom ring ${WILD_RING.gift} @realm@${ring!.x},${ring!.z}` }, at);

@@ -9,7 +9,7 @@ import { queueMaxOf, showTray } from './pitcher3d.ts';
 import { ORDERS_LEARN_RENOWN } from '../../ui/ordersStripLogic.ts';
 import { RAMP_START_TOAST } from './renownText.ts';
 import {
-  NO_GUEST, TRAY_MAX, tapCards, tapOf, OVEN_UID, BARREL_REACH_PX, barrels, stoves, type DrinkId, type FoodId, type CropId, bagDishes, brewOf, brewReady, brewReadyInMs, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestPatience, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
+  NO_GUEST, TRAY_MAX, trayFull, tapCards, tapOf, OVEN_UID, BARREL_REACH_PX, barrels, stoves, type DrinkId, type FoodId, type CropId, bagDishes, brewOf, brewReady, brewReadyInMs, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestPatience, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
   standPointFor, tapCapOf, stashPieces, stashPoint, houseGlance, innDoorSpots, supplyGoal, supplyHint, isRestock, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, firstGuestsPatient, secondTableOpen, tavernSeats, kitchenZone, type FurnitureItem, type GameAPI, type MaterialId, type MenuRowView, type Point, type Room,
   paletteColor,
   BAR_PATIENCE_WARN_MS,
@@ -97,6 +97,7 @@ import { setupMugTower3d } from './mugTower3d.ts';
 import { setupBests3d } from './bests3d.ts';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import { setupClaw3d } from './claw3d.ts';
+import { collectGuard } from './collectGuard.ts';
 import { setupOnTheHouse3d } from './onTheHouse3d.ts';
 import { setupRiddle3d } from './riddle3d.ts';
 import { setupRegulars3d } from './regulars3d.ts';
@@ -385,7 +386,9 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     else {
       // R3-6: an empty tap / stash already said so by its own event toast (tap_empty / stash_empty): no second, wrong toast.
       emptySaid = false;
-      if (!(await api.serveGuest(guestId)) && !emptySaid) toast('There is no way to the bar.');
+      if (await api.serveGuest(guestId)) {
+        if (trayFull(store.view, store.view.trayMax)) toast('Your tray is full. Serve a guest first.'); // the order waits its turn
+      } else if (!emptySaid) toast('There is no way to the bar.');
     }
     await store.refresh();
   }
@@ -982,40 +985,44 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   const supperPlan = (dry: Parameters<typeof hatchSupper>[0]) => hatchSupper(dry, room.items, store.view, store.inv.materials, Date.now());
   type Supper = { dry: Parameters<typeof hatchSupper>[0]; readyAt: number | null; here(): boolean };
   const hatchAction = (here: () => boolean) => ({ label: 'Food counter', run: () => { if (here()) panels.openStash(); } });
-  const stoveArrived = async (uid: number, tableUid?: number, supper?: Supper): Promise<void> => {
+  const stoveArrived = async (uid: number, tableUid?: number, supper?: Supper): Promise<boolean> => {
     const expected = cookOf(store.view.cooks, uid);
     const collecting = expected && cookReady(expected, Date.now());
     await store.refresh();
-    if (roomNow().id !== store.view.roomId || h.ui.classList.contains('away-from-tavern')) return;
-    if (tableUid !== undefined && readPrep().get(tableUid)?.stove.uid !== uid) return;
+    if (roomNow().id !== store.view.roomId || h.ui.classList.contains('away-from-tavern')) return false;
+    if (tableUid !== undefined && readPrep().get(tableUid)?.stove.uid !== uid) return false;
     if (supper) {
-      if (!supper.here()) return;
+      if (!supper.here()) return false;
       const current = supperPlan(supper.dry);
       if (!current || current.stove.uid !== uid || current.readyAt !== supper.readyAt) {
-        return toast('Kitchen stock changed.', hatchAction(supper.here));
+        toast('Kitchen stock changed.', hatchAction(supper.here));
+        return false;
       }
-      if (current.readyAt === null) return panels.openCooking(uid, current.food);
+      if (current.readyAt === null) {
+        panels.openCooking(uid, current.food);
+        return false;
+      }
     }
     const cook = cookOf(store.view.cooks, uid);
-    if (collecting && (!cook || cook.readyAt !== expected?.readyAt)) return;
+    if (collecting && (!cook || cook.readyAt !== expected?.readyAt)) return false;
     if (cook && cookReady(cook, Date.now())) {
       const r = await api.collectCook(uid);
       if (r) {
         catchSupper.collected(r.food, uid);
         audio3d.sfx('collect');
         panels.collected(r);
-        return store.refresh();
+        await store.refresh();
+        return true;
       }
     }
     panels.openCooking(uid);
+    return false;
   };
   // All entry points share one collection path and its existing Carry to hatch action.
-  let openingStove = false;
+  const oneCollect = collectGuard();
   const visitStove = (stove: FurnitureItem, tableUid?: number, supper?: Supper): void => {
     walkNear(stove, STOVE_REACH_PX, 'stove', () => {
-      if (openingStove) return;
-      openingStove = true;
-      void stoveArrived(stove.uid, tableUid, supper).finally(() => { openingStove = false; });
+      void oneCollect.run(stove.uid, () => stoveArrived(stove.uid, tableUid, supper));
     });
   };
   const offerSupper = (dry: DrySlot, served?: string): void => {
@@ -1031,7 +1038,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     } } : hatchAction(here));
   };
   /** At the barrel: ready = into the bag, still at work = one line, free = the row of drinks (`drink` = what you came for). */
-  const barrelArrived = async (uid: number, drink?: DrinkId, from?: 'regulars'): Promise<void> => {
+  const barrelArrived = (uid: number, drink?: DrinkId, from?: 'regulars'): Promise<void> => oneCollect.run(uid, async () => {
     await store.refresh();
     const brew = brewOf(store.view.brews, uid);
     if (brew && brewReady(brew, Date.now())) {
@@ -1039,12 +1046,15 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       if (r) {
         audio3d.sfx('collect');
         panels.collected(r);
-        return store.refresh();
+        await store.refresh();
+        return true;
       }
     }
-    if (brew) return toast(`${getMaterialType(brew.drink).name} is brewing: ready in ${cookTimeText(brewReadyInMs(brew, Date.now()))}.`);
-    panels.openBrewing(uid, drink, from);
-  };
+    const now = brewOf(store.view.brews, uid);
+    if (now) toast(`${getMaterialType(now.drink).name} is brewing: ready in ${cookTimeText(brewReadyInMs(now, Date.now()))}.`);
+    else panels.openBrewing(uid, drink, from);
+    return false;
+  });
 
   const sitOn = (item: FurnitureItem, tap: Point | null): void => {
     void api.sit(item.uid, tap ?? undefined).then((r) => {

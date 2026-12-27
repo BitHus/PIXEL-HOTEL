@@ -22,7 +22,7 @@ export function chatRefusalText(reason: ChatRefusal, until: number | undefined, 
     case 'not_in_space':
       return 'Go to the castle square or the Grand Hotel to chat with others.';
     case 'filtered':
-      return 'That line cannot be sent.';
+      return 'Not sent. Keep it friendly, and keep personal details and links to yourself.';
     case 'slow':
       return 'Slow down a little.';
     case 'repeat':

@@ -207,3 +207,13 @@ export function parseOutfits(text: string | null): (Outfit | null)[] {
 export function storeOutfits(list: readonly (Outfit | null)[]): string {
   return JSON.stringify(list.slice(0, OUTFIT_SLOTS));
 }
+
+/** Writes them to this device; false = it could not (no storage, full or blocked). */
+export function keepOutfits(store: Pick<Storage, 'setItem'> | null, list: readonly (Outfit | null)[]): boolean {
+  try {
+    store?.setItem(OUTFITS_KEY, storeOutfits(list));
+    return store !== null;
+  } catch {
+    return false;
+  }
+}

@@ -16,8 +16,12 @@ export const giftsApi = {
     if (!serverKnowsGift(item)) return false;
     const next = takeGift(h.state, item, to, key, h.now());
     if (!next) return false;
+    // Only a gift the save really let go of may be sent (a full storage, or a second tab: else it is given AND kept).
+    const before = h.state;
     h.commit(next);
-    return true;
+    if (h.save()) return true;
+    h.adopt(before);
+    return false;
   },
   async giftsOut(h: LocalGameAPI): Promise<GiftOut[]> {
     return [...(h.state.player.gifts?.out ?? [])];
@@ -26,11 +30,12 @@ export const giftsApi = {
     const next = delivered ? giftDelivered(h.state, key) : refundGift(h.state, key, h.now());
     if (next !== h.state) h.commit(next);
   },
-  async giftReceive(h: LocalGameAPI, id: number, item: GiftItem): Promise<'added' | 'had' | 'not_saved'> {
+  async giftReceive(h: LocalGameAPI, id: number, item: GiftItem): Promise<'added' | 'had' | 'not_saved' | 'unknown'> {
     const r = receiveGift(h.state, id, item, h.now());
     if (!r) return 'not_saved';
-    if (!r.added) return 'had';
-    h.commit(r.state);
-    return h.save() ? 'added' : 'not_saved';
+    if (r.unknown) return 'unknown';
+    if (r.added) h.commit(r.state);
+    // 'had' may be in memory only (the write failed the first time): the server hears of it only when the save holds it.
+    return h.save() ? (r.added ? 'added' : 'had') : 'not_saved';
   },
 };

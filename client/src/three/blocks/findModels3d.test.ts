@@ -31,7 +31,7 @@ describe('placed finds in rooms (FARM 19 DEC B)', () => {
       expect(b.min.y, kind).toBeGreaterThanOrEqual(-BLOCK_H / 2 - 0.05);
       expect(b.max.y, kind).toBeLessThanOrEqual(BLOCK_H / 2 + 0.1); // the rare sparkle may peek a hair over the box
       expect(Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z), kind).toBeLessThanOrEqual(BLOCK_W / 2 + 0.1);
-      expect(g.attributes.position!.count / 3, kind).toBeLessThanOrEqual(WILD_PARTS_MAX * 12); // at most WILD_PARTS_MAX boxes of 12 triangles
+      expect(g.attributes.position!.count / 3, kind).toBeLessThanOrEqual(kind === 'pearl_shell' ? 500 : WILD_PARTS_MAX * 12); // the pearl shell is a grown net (27 Dec), the rest at most WILD_PARTS_MAX boxes of 12 triangles
       expect(findModel(kind)).toBe(g);
     }
     expect(findModel('dirt')).toBeNull();

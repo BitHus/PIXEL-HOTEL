@@ -1,9 +1,9 @@
 // The bones of the crypt's upright dead (24 Dec: Rattlebones, the Bone King, the Lid Warden): soft round chalk-white bones round a dark
 // hollow, so the shape reads as a skeleton at phone size without a cage of thin ribs. Joints: pose > hips > chest > head / arms; the legs hang
 // on pose and stand on the floor by themselves (mobRig.ts). Each of them builds its own clothes and weapon on top.
-import type * as THREE from 'three';
-import type { Lump } from './blob.ts';
-import { clamp01, ease, fling, lerp, type MobKit, type PartOpts, type Tint } from './mobKit.ts';
+import * as THREE from 'three';
+import { skullGeo, type SkullSize, type SkullTones } from '../models/skull.ts';
+import { clamp01, ease, fling, lerp, tint, type MobKit, type PartOpts, type Tint } from './mobKit.ts';
 import { limb, lowest, reach, type Limb } from './mobRig.ts';
 
 /** Chalk, not tan: bone is a neutral pale grey-white with a cool shade. */
@@ -22,22 +22,53 @@ export const bone: PartOpts = { mat: 'wax', to: BONE_LIT, outline: false };
 export const iron: PartOpts = { mat: 'iron', to: IRON_LIT, outline: false };
 
 /** One bone hanging from its joint: thick ends, a waist. 30 triangles. */
-export function longBone(k: MobKit, j: THREE.Group, len: number, r: number, o: PartOpts = {}): void {
+export function longBone(k: MobKit, j: THREE.Group, len: number, r: number, o: PartOpts & { sides?: number } = {}): void {
   k.tube(j, [[0, r * 0.4, 0], [0, -len * 0.5, 0], [0, -len, 0]], [r * 1.25, r * 0.8, r * 1.2], BONE, { ...bone, sides: 5, ...o });
 }
 
-/** The skull is the star (sheet crypte.png): a round brain case that runs into the cheeks, two big black sockets with nothing in them, a nose notch and
- * a few square teeth. `s` = its width; everything follows. Origin = the neck. About 380 triangles. */
-export function skull(k: MobKit, parent: THREE.Group, at: readonly [number, number, number], s: number, seg: readonly [number, number] = [14, 9]): { head: THREE.Group; jaw: THREE.Group } {
+const css = (t: Tint): string => `#${tint(t).getHexString()}`;
+export const skullTones = (): SkullTones => ({ bone: css([['cream', 'silver', 0.25], 'white', 0.18]), hollow: css(['ink', 'oak', 0.3]), tooth: css(BONE_LIT) });
+/** Where the mouth opens: just under the teeth (at r = 1). */
+const MOUTH = 0.215;
+
+/** The part of a loose net above (`up`) or below the height y; the triangles on the line are cut, so both edges are straight. */
+export function cutAt(geo: THREE.BufferGeometry, y: number, up: boolean): THREE.BufferGeometry {
+  const names = ['position', 'normal', 'color'] as const;
+  const src = names.map((n) => geo.attributes[n]!.array);
+  const out: number[][] = [[], [], []];
+  type P = readonly (readonly number[])[];
+  const high = (p: P): number => (up ? 1 : -1) * (p[0]![1]! - y);
+  for (let i = 0; i < src[0]!.length; i += 9) {
+    const tri = [0, 3, 6].map((k): P => src.map((a) => [a[i + k]!, a[i + k + 1]!, a[i + k + 2]!]));
+    const keep: P[] = [];
+    tri.forEach((a, k) => {
+      const b = tri[(k + 1) % 3]!;
+      const [ha, hb] = [high(a), high(b)];
+      if (ha >= 0) keep.push(a);
+      if (ha * hb < 0) keep.push(a.map((v, n) => v.map((q, c) => lerp(q, b[n]![c]!, ha / (ha - hb)))));
+    });
+    for (let k = 1; k + 1 < keep.length; k++) for (const p of [keep[0]!, keep[k]!, keep[k + 1]!]) p.forEach((v, n) => out[n]!.push(...v));
+  }
+  const g = new THREE.BufferGeometry();
+  names.forEach((n, i) => g.setAttribute(n, new THREE.Float32BufferAttribute(out[i]!, 3)));
+  return g;
+}
+
+/** The skull is the star: the shared one (models/skull.ts, 27 Dec; the old one had flat black stickers for sockets). `s` = its width; everything
+ * follows. Origin = the neck. The lower jaw is cut loose under the teeth and hangs on its own hinge, so it still rattles; the dark of the mouth lies behind. */
+export function skull(k: MobKit, parent: THREE.Group, at: readonly [number, number, number], s: number, size: SkullSize = 'face'): { head: THREE.Group; jaw: THREE.Group } {
   const head = k.joint(parent, 'head', ...at);
-  const l: Lump = { balls: [[0, 0.54 * s, -0.01 * s, 0.52 * s, 0.45 * s, 0.49 * s], [0, 0.22 * s, 0.17 * s, 0.35 * s, 0.22 * s, 0.29 * s]], melt: 0.12 * s, from: [0, 0.42 * s, 0.03 * s] };
-  k.blob(head, l, BONE, { ...bone, seg, outline: true });
-  const eyes = k.joint(head, 'eyes', 0, 0.45 * s, 0);
-  k.ovals(eyes, 0, 0, 0.2 * s, 0.25 * s, 0.34 * s, { ...l, balls: l.balls.map(([x, y, z, ...r]) => [x, y - 0.45 * s, z, ...r] as const), from: [0, 0, 0] }, false);
-  k.spike(head, 0.05 * s, 0.09 * s, HOLLOW, 0, 0.21 * s, 0.445 * s, { sides: 3 });
-  for (const x of [-0.17, -0.057, 0.057, 0.17]) k.box(head, 0.1 * s, 0.12 * s, 0.06 * s, BONE_LIT, x * s, 0.035 * s, (0.41 - Math.abs(x) * 0.25) * s, { r: 0 });
-  const jaw = k.joint(head, 'jaw', 0, 0.1 * s, -0.04 * s);
-  k.lump(jaw, 0.52 * s, 0.17 * s, 0.42 * s, BONE_DEEP, 0, -0.16 * s, 0.24 * s, { ...bone, to: BONE, n: 2.8, seg: [8, 5] });
+  const r = 0.54 * s;
+  const low = -0.1 * s;
+  const net = skullGeo(size, r, skullTones());
+  const cut = MOUTH * r;
+  k.grown(head, cutAt(net, cut, true).translate(0, low, 0), { mat: 'plain' }, { balls: [[0, 0.54 * s, -0.01 * s, 0.52 * s, 0.45 * s, 0.49 * s], [0, 0.22 * s, 0.17 * s, 0.35 * s, 0.22 * s, 0.29 * s]], melt: 0.12 * s, from: [0, 0.42 * s, 0.03 * s] });
+  // The hinge: at the back of the jaw, under the cheekbones.
+  const hinge = [0.34 * r, -0.1 * r] as const;
+  const jaw = k.joint(head, 'jaw', 0, low + hinge[0], hinge[1]);
+  k.grown(jaw, cutAt(net, cut, false).translate(0, -hinge[0], -hinge[1]), { mat: 'plain' });
+  k.lump(jaw, 1.1 * r, 0.42 * r, 1.04 * r, HOLLOW, 0, cut - hinge[0], 0.4 * r - hinge[1], { n: 3.2, seg: [6, 4], outline: false });
+  net.dispose();
   return { head, jaw };
 }
 

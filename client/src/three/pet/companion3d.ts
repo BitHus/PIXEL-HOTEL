@@ -35,6 +35,8 @@ export interface Companion3dHooks {
 export function setupCompanion3d(h: Companion3dHooks) {
   let outId: string | null = null;
   let pet: { id: string; parts: CompanionParts; shadow: THREE.Mesh; yaw: number; speed: number } | null = null;
+  /** Each pet is built once and kept: there are only a few, and most come back. */
+  const built = new Map<string, CompanionParts>();
   const trail: TrailPoint[] = [];
   const at = new THREE.Vector3();
   let last = -1;
@@ -71,8 +73,9 @@ export function setupCompanion3d(h: Companion3dHooks) {
   }
 
   function make(id: string): void {
-    const parts = buildCompanion(id);
+    const parts = built.get(id) ?? buildCompanion(id);
     if (!parts) return;
+    built.set(id, parts);
     const shadow = contactShadow();
     shadow.scale.setScalar(parts.kind === 'walk' ? 0.42 : 0.32);
     const p = h.me.c.root.position;

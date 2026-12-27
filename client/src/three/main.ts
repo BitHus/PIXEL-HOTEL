@@ -30,6 +30,9 @@ import { setupPhoto3d } from './photo/photo3d.ts';
 import { runCharMaker3d } from './charMaker/charMaker3d.ts';
 import { addOldHandSetting } from './game/oldHand3d.ts';
 import { openGame3d } from './core/boot.ts';
+import { showOtherTabCard } from './core/otherTab3d.ts';
+import { browserTabDeps, takeOverTab } from '../api/tabGuard.ts';
+import { previewName } from '../api/previewStorage.ts';
 import { showBootError, showNoWebgl } from './core/bootError.ts';
 import { webglAvailable } from './core/webglCheck.ts';
 import { installCrashGuard } from './core/crashGuard3d.ts';
@@ -109,6 +112,7 @@ import { RoomView3d } from './room/roomView.ts';
 import { runTitle3d, titleGone, titleStay } from './title/title3d.ts';
 import { playArrival3d } from './title/arrival3d.ts';
 import { registerShapeWorld, registerWorld } from './world.ts';
+import { townDark } from './square/hourGrade.ts';
 import { askGoSquare, squareEnabled } from './square/squareFlag.ts';
 import { createHomeGo } from './game/homeGo3d.ts';
 import { setupNameplates3d } from './people/nameplateWire3d.ts';
@@ -148,10 +152,15 @@ async function start(): Promise<void> {
   // LAND PLATE TRIAL (?plate=1, core/plateTrial.ts): the game reads the real save but writes only to memory; cloud and online stay off.
   const plateTrial = plateTrialOn();
   const storage3d = plateTrial ? sandboxStorage(prefixedStorage(browserStorage())) : prefixedStorage(browserStorage());
+  // TWO TABS (api/tabGuard.ts): another tab with the game writes its last changes and stops, before this one reads the save.
+  if (!plateTrial) await takeOverTab(() => opened?.giveWay(), browserTabDeps(previewName(location.pathname) ?? ''));
+  const stillOurs = (): void => void opened?.ownsSave();
+  window.addEventListener('storage', stillOurs);
+  document.addEventListener('visibilitychange', stillOurs);
   runWorldEpoch(storage3d, pageSearch(), Date.now()); // GREAT RESET (api/epoch.ts): an old-world save moves to an archive key, then a new game
   startStepTimings(storage3d, performance.now()); // 2.1
   performance.mark('pb-open');
-  const game = await openGame3d(storage3d, Date.now, Math.random, () => { const made = runCharMaker3d(ui); titleGone(); return made; }, (a) => (opened = a), startChoice(storage3d));
+  const game = await openGame3d(storage3d, Date.now, Math.random, () => { const made = runCharMaker3d(ui); titleGone(); return made; }, (a) => { opened = a; a.onTakenOver(showOtherTabCard); }, startChoice(storage3d));
   // START BEHIND YOUR BAR (trial, game/startBar3d.ts): a new bar-start game begins its guide at the tap and its first evening.
   if (game.fresh === 'bar') beginBarStart(storage3d);
   else if (game.fresh) clearBarStart(storage3d);
@@ -465,8 +474,8 @@ async function start(): Promise<void> {
   realm.onActive((on) => {
     respawnTile.style.display = on ? '' : 'none';
   });
-  // THE LIVING TAVERN SOUND (game/soundWire3d.ts): night for birds / crickets, the realm block under the feet for footsteps.
-  setupSoundWire3d({ night: () => stage.night, blockUnderFeet: () => realm.blockUnderFeet(), areaProbe: () => realm.areaProbe() });
+  // THE LIVING TAVERN SOUND (game/soundWire3d.ts): the hour's darkness for birds / crickets, the realm block under the feet for footsteps.
+  setupSoundWire3d({ dark: () => realm.skyDark() ?? townDark(stage.night), blockUnderFeet: () => realm.blockUnderFeet(), areaProbe: () => realm.areaProbe() });
   // KITCHEN APART step 2 (tavern/apartZones3d.ts): the brewhouse / kitchen / hall sound bed by where the avatar stands (D19 zone beds).
   audio3d.setIndoorSource(() => (roomAway() ? null : apartZoneAt(view.room, me.c.root.position.x, me.c.root.position.z)));
   // ST3-3 NAMEPLATES: depth-tested plates over named people (people/nameplateWire3d.ts); the own avatar never has one.
@@ -480,11 +489,15 @@ async function start(): Promise<void> {
   const rows = addSettingsRows3d({ stuck: () => void (realm.active ? realm.respawn() : places.toEntrance().then((ok) => ok || toast('One moment, then try again.'))), names, menu: hud.menu, storage: storage3d, toast, particles, welcome, letter, worldMode, modes, releaseStick: () => input.stick.release(), thumbsChanged: () => stickHint.sync(), snapNow: () => rig.snapNow() });
   // F5-10 OLD-HAND START: Settings > Controls 'First-hour guide' (skip / bring back). Owner 18 Dec: a new game always starts the guide, no question.
   addOldHandSetting({ api, menu: hud.menu, ui, toast });
+  let placesIn = (): void => {};
+  /** The first place stands and the other places' code is in: the offline worker may fetch the whole game now. */
+  const firstShown = new Promise<void>((done) => (placesIn = done));
   // A1 INSTALLABLE APP (pwa/pwaClient.ts): the service worker (production only), the 'New version' chip, Settings > App rows.
   // U1: the chip names the new Quill letter and waits while the player is busy (a run, a pour, a panel, the menu, building).
   setupPwa({
     ui, menu: hud.menu, toast, prod: import.meta.env.PROD && !plateTrial,
     saveBeforeReload: () => api.save(),
+    firstShown,
     quiet: () => !mine.active && !crypt.active && !realm.active && !tavern.pour.waiting && !tavern.closeUp && panels.open === null && !hud.menu.isOpen && !build.busy && !ui.querySelector('.letter-card:not([hidden])'),
     placeKey: () => (mine.active ? 'mine' : crypt.active ? 'crypt' : realm.active ? 'realm' : `room:${view.room.id}`),
   });
@@ -647,7 +660,7 @@ async function start(): Promise<void> {
     shown: () => ({ room: view.room, items: view.items }),
     wave: () => emotes.play('wave'),
     sparkle: (x, y, z) => particles.burst('dust', x, y, z, 14, [1, 0.83, 0.35]),
-    visits: { api, ui, seats: places.seats, show: places.showData, openSuite: places.openSuite, attach: places.attachVisit, playing: () => panels.open === null && !places.switching },
+    visits: { api, ui, panels, seats: places.seats, show: places.showData, openSuite: places.openSuite, attach: places.attachVisit, playing: () => panels.open === null && !places.switching },
   });
   if (online) chatLive.on = () => online.chatOn;
   // L2e S3 THE BIG CATCH (outdoors/bigCatchWire3d.ts; flag OFF, ?bigcatch=1): the park card, the Old One in the pond, the Today board line.
@@ -797,7 +810,7 @@ async function start(): Promise<void> {
   // The first frame is drawn: the title's last picture goes, and the other places' code comes in behind the tavern.
   const showFirst = (): void => void requestAnimationFrame(() => requestAnimationFrame(() => {
     titleGone();
-    void fetchPlaces();
+    void fetchPlaces().finally(placesIn);
     const warm = (o: THREE.Object3D): void => void stage.renderer.compileAsync(o, rig.camera, stage.scene).catch(() => undefined);
     tavern.warmPour(warm);
     if (forge) warm(forge.scene.root);

@@ -6,7 +6,7 @@
 // the Attack button / F hits the nearest enemy in reach, holding repeats; Dodge / Space rolls. Two fingers zoom
 // and turn. The exit choice and the result use the 2D run screens. No rule here: the run is only drawn and fed inputs.
 import * as THREE from 'three';
-import { worldCovered } from '../drawn/cover.ts';
+import { worldCovered, worldResting } from '../drawn/cover.ts';
 import type { RunArrive } from '../core/unseenSwap3d.ts';
 import {
   ATTACK_AUTO_REACH, DIG_REACH_PX, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, RUN_BAG_SLOTS, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, steerCellChange,
@@ -1476,7 +1476,7 @@ export function setupMine3d(h: Mine3dHooks) {
       hud.prospectHint(r, fog.lit, fog.seen, rig, from, t);
       const ropeAt = r.player.ropeUpAt;
       hud.rope(ropeAt != null ? Math.max(0, Math.min(1, 1 - (ropeAt - r.timeMs) / ROPE_UP_MS)) : null);
-      if (!worldCovered()) h.stage.renderer.render(scene, rig.camera);
+      if (!worldCovered() && !worldResting()) h.stage.renderer.render(scene, rig.camera);
     },
     /** Draw calls of the last frame (perf check). */
     calls: () => h.stage.renderer.info.render.calls,

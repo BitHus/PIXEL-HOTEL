@@ -206,7 +206,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
           catchSupper.cooking(food.id, stoveUid);
         }
         await after();
-        if (!ok) return toast('You need more crops.');
+        if (!ok) return toast(cookOf(store.view.cooks, stoveUid) ? 'The stove is busy.' : h.items().some((i) => i.uid === stoveUid) ? 'You need more crops.' : 'The stove is gone.');
         const batch = cookOf(store.view.cooks, stoveUid);
         if (batch?.food !== food.id) return;
         const walk = drink && harvestDrink === drink ? h.brewTrip?.(drink, stoveEvent) : undefined;

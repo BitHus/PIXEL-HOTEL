@@ -26,8 +26,8 @@ export const rattlebones: MobBuilder = (k) => {
   k.grade = k.round = true;
   const j = deadJoints(k, { hip: HIP, wide: 0.11, thigh: 0.125, shin: 0.12, leg: 0.045, ankle: 0.07, toe: 0.14, waist: 0.07, shoulder: [0.205, 0.215, 0.01], upper: 0.15, fore: 0.14 });
   for (const l of j.legs) {
-    longBone(k, l.top, l.a, 0.046);
-    longBone(k, l.mid, l.b, 0.044);
+    longBone(k, l.top, l.a, 0.046, { sides: 4 });
+    longBone(k, l.mid, l.b, 0.044, { sides: 4 });
     k.lump(l.end, 0.16, 0.13, 0.22, BONE_DEEP, 0, -0.01, 0.035, { ...bone, to: BONE, n: 2.5, seg: [7, 4] });
   }
   // The belt: a rag of leather, a buckle and a pouch at his side.
@@ -38,23 +38,23 @@ export const rattlebones: MobBuilder = (k) => {
   k.lump(j.chest, 0.26, 0.3, 0.18, HOLLOW, 0, 0.115, 0, { seg: [6, 4], outline: false });
   for (const [y, w, d] of [[0.045, 0.27, 0.2], [0.125, 0.34, 0.24], [0.21, 0.38, 0.25]] as const) k.lump(j.chest, w, 0.062, d, BONE, 0, y, 0, { ...bone, n: 2.6, seg: [8, 4], rot: [0.08, 0, 0] });
   k.box(j.chest, 0.05, 0.19, 0.035, BONE, 0, 0.13, 0.12, { ...bone, r: 0, rot: [-0.12, 0, 0] });
-  const f: Dead = { ...j, ...skull(k, j.chest, [0, 0.255, 0.03], 0.58, [12, 7]) };
+  const f: Dead = { ...j, ...skull(k, j.chest, [0, 0.255, 0.03], 0.58) };
 
   // ---- the helmet: a dented pot, rust, a riveted band with a seam plate over the brow
   // 24 Dec, seen from the crypt's camera (above): lower, smaller and pushed to the back of his head, so the brow, both sockets and the teeth are free.
   const helm = k.joint(f.head, 'helm', 0, 0.4, -0.06);
   const pot: Lump = { balls: [[0, 0, 0, 0.3, 0.215, 0.295]], melt: 0.05, from: [0, 0, 0] };
-  k.lump(helm, 0.6, 0.43, 0.59, STEEL, 0, 0, 0, { ...iron, to: STEEL_LIT, n: 2, seg: [13, 6], cut: 0.56, outline: true });
+  k.lump(helm, 0.6, 0.43, 0.59, STEEL, 0, 0, 0, { ...iron, to: STEEL_LIT, n: 2, seg: [11, 5], cut: 0.56, outline: true });
   for (const [dir, size, turn] of [[[0.7, 0.6, 0.4], [0.2, 0.14], 0.4], [[-0.6, 0.6, -0.6], [0.2, 0.22], 1.1]] as const) k.patch(helm, pot, dir, size, DULL, { to: DULL_LIT, turn, n: 3, ragged: 0.2, lift: 0.01 });
-  k.turn(helm, [[0.25, -0.045], [0.312, -0.05], [0.316, 0.025], [0.28, 0.045]], DULL, 0, 0, 0, { sides: 13, to: DULL_LIT, outline: false });
+  k.turn(helm, [[0.25, -0.045], [0.312, -0.05], [0.316, 0.025], [0.28, 0.045]], DULL, 0, 0, 0, { sides: 11, to: DULL_LIT, outline: false });
   // The nose guard over the brow and the ridge from front to back: a helmet, not a hat.
   k.box(helm, 0.07, 0.13, 0.045, STEEL_LIT, 0, -0.045, 0.312, { ...iron, r: 0.02 });
   k.lump(helm, 0.075, 0.5, 0.64, STEEL_LIT, 0, 0, 0, { ...iron, cut: 0.56, n: 2, seg: [6, 5] }); // it follows the dome, just proud of it
   for (const a of [-0.75, 0.75, 3.14]) k.gem(helm, 0.026, IRON_LIT, Math.sin(a) * 0.316, -0.008, Math.cos(a) * 0.316, { mat: 'iron' });
 
   for (const a of j.arms) {
-    longBone(k, a.top, a.a, 0.04);
-    longBone(k, a.mid, a.b, 0.04);
+    longBone(k, a.top, a.a, 0.04, { sides: 4 });
+    longBone(k, a.mid, a.b, 0.04, { sides: 4 });
     fist(k, a.end, 0.066);
   }
   // The cleaver runs along +z out of the fist; its edge looks down.

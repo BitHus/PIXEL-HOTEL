@@ -619,11 +619,20 @@ export class MobKit {
     this.put(j, new THREE.OctahedronGeometry(r, 0), color, o.layer ?? 'lit', [x, y, z], o.rot, o);
   }
 
-  /** Loose triangles with their own colours (positions and rgb, three corners each): flat faces, the same form shade as the other parts. */
-  raw(j: THREE.Group, pos: readonly number[], rgb: readonly number[], o: PartOpts = {}): void {
+  /** A ready grown shape (models/skull.ts: positions, normals and colours, no index) on a joint; `hull` = the lump its elite outline follows. */
+  grown(j: THREE.Group, geo: THREE.BufferGeometry, o: PartOpts = {}, hull?: Lump): void {
+    const [p, n, c] = ['position', 'normal', 'color'].map((k) => geo.attributes[k]!.array) as unknown as [number[], number[], number[]];
+    this.raw(j, p, c, o, n);
+    geo.dispose();
+    if (this.elite && hull) this.put(j, blobGeo(hull, 12, 8, HULL), 'orange', 'hull', [0, 0, 0]);
+  }
+
+  /** Loose triangles with their own colours (positions and rgb, three corners each): flat faces (or the `normals` given), the same form shade as the other parts. */
+  raw(j: THREE.Group, pos: ArrayLike<number>, rgb: ArrayLike<number>, o: PartOpts = {}, normals?: ArrayLike<number>): void {
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute([...pos], 3));
-    geo.computeVertexNormals();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(Float32Array.from(pos), 3));
+    if (normals) geo.setAttribute('normal', new THREE.Float32BufferAttribute(Float32Array.from(normals), 3));
+    else geo.computeVertexNormals();
     const nr = geo.attributes.normal as THREE.BufferAttribute;
     const col = Float32Array.from(rgb);
     if (this.grade) for (let i = 0; i < col.length; i++) col[i]! *= 0.88 + 0.18 * nr.getY(Math.floor(i / 3));

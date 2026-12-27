@@ -7,6 +7,7 @@ import {
   learnBardTune,
   gradeLastPour,
   trayMaxFor,
+  trayFull,
   serveStandPoint,
   TALK_CHANCE,
   sayFrom,
@@ -242,8 +243,9 @@ export const tavernApi = {
     const room = state.rooms.find((r) => r.id === state.tavern.roomId);
     if (!room) throw new Error('tavern room missing');
     h.tavernGrid ??= buildNavGrid(room, roomBlockers(room, state.items));
-    // The own avatar's seat in the tavern (guests do not sit there).
-    const seated = state.currentRoomId === room.id ? h.walkState.seated : null;
+    // The own avatar's seat in the tavern, or the one it is walking to (guests do not sit there).
+    const { seated: on, sitOn } = h.walkState;
+    const seated = state.currentRoomId !== room.id ? null : on ?? (sitOn && { uid: sitOn.uid, index: sitOn.seat.index });
     return { room, items: state.items, attached: attachedRooms(state), grid: h.tavernGrid, playerHere: state.currentRoomId === room.id, seatsTaken: seated ? [seated] : [], barGuests: h.barGuests, guestRamp: h.guestRamp };
   },
 
@@ -285,15 +287,17 @@ export const tavernApi = {
       h.emitTavern({ t: 'stash_empty', guestId, item: order.item });
       return false;
     }
+    // Asked for already: the avatar is on it, or it goes on now (a full tray keeps it waiting).
+    if (order && h.state.tavern.serveQueue.includes(guestId)) {
+      endFreePour(h);
+      return h.errand || tavernApi.goOn(h);
+    }
     const next = requestServe(h.state, guestId);
     if (!next) return false;
     endFreePour(h);
     h.commit(next);
     h.emitTavern({ t: 'queue', queue: [...next.tavern.serveQueue] });
-    if (h.errand) return true; // The queue is worked off after the walk or the pour the avatar is busy with.
-    if (h.nextServe()) return true;
-    h.dropServe();
-    return false;
+    return h.errand || tavernApi.goOn(h); // With an errand the queue is worked off after the walk or the pour the avatar is busy with.
   },
 
   /** 2.13 RIDDLE ORDERS: the menu things the player can guess for this guest (empty = no unguessed riddle). */
@@ -739,7 +743,7 @@ export const tavernApi = {
       h.commit(r.state);
       h.emitTavern({ t: 'tap_empty', guestId: r.guestId, item: r.item });
       h.emitTavern({ t: 'queue', queue: [...r.state.tavern.serveQueue] });
-      if (!h.nextServe()) h.dropServe();
+      tavernApi.goOn(h);
       return false;
     }
     // One pour = ONE mug: the one just put on the tray carries the grade (D22: a pitcher = all its mugs, one hold).
@@ -749,7 +753,8 @@ export const tavernApi = {
     tavernApi.emitRanDry(h, r.item, r);
     h.emitTavern({ t: 'tray', mugs: tray.map((m) => ({ ...m })) });
     h.emitTavern({ t: 'queue', queue: [...r.state.tavern.serveQueue] });
-    tavernApi.armNextPour(h); // more queued and room on the tray: the avatar stays at the taps for the next mug
+    // More drinks queued and room on the tray: the avatar stays at the taps for the next mug; a dish is next: off to the food counter.
+    if (!tavernApi.armNextPour(h)) tavernApi.goOn(h);
     return true;
   },
 
@@ -778,6 +783,7 @@ export const tavernApi = {
     h.commit(r.state);
     h.emitTavern({ t: 'tray', mugs: r.state.tavern.tray.map((m) => ({ ...m })) });
     h.emitTavern({ t: 'treat', guestId, item: r.item, renown: r.renown });
+    if (!h.errand) tavernApi.goOn(h); // room on the tray again
     return true;
   },
 
@@ -802,6 +808,7 @@ export const tavernApi = {
     if (!next) return false;
     h.commit(next);
     h.emitTavern({ t: 'tray', mugs: [] });
+    if (!h.errand) tavernApi.goOn(h); // an order that waited for room on the tray
     return true;
   },
 
@@ -833,10 +840,7 @@ export const tavernApi = {
     endFreePour(h);
     h.commit(r.state);
     h.emitTavern({ t: 'queue', queue: [...r.state.tavern.serveQueue] });
-    if (h.errand) return true;
-    if (h.nextServe()) return true;
-    h.dropServe();
-    return false;
+    return h.errand || tavernApi.goOn(h);
   },
 
   /** TF-5 SERVE ALL: the tray's tour (bar guests first, then tables by distance), one delivery after the other. */
@@ -857,7 +861,7 @@ export const tavernApi = {
       const id = h.serveTour.shift()!;
       if (guestsTrayCanServe(h.state.tavern).includes(id) && tavernApi.startCarry(h, id)) return;
     }
-    if (!h.nextServe()) h.dropServe();
+    tavernApi.goOn(h);
   },
 
   /** Starts the carry or hand-over errand for one guest (no await, used by the tour). */
@@ -879,9 +883,22 @@ export const tavernApi = {
     return (stand !== null && h.startErrand(stand, task)) || h.startErrand(table, task);
   },
 
-  /** Starts the next queued order: to the bar. False when nobody waits any more or there is no way. */
+  /**
+   * Works on through the queue. With a full tray the orders keep their place until a mug is delivered or put back (audit 27 Dec: the
+   * avatar walked to the bar for nothing, over and over, and every other tap was refused). False = nothing left to do: the queue is dropped.
+   */
+  goOn(h: LocalGameAPI): boolean {
+    if (h.nextServe()) return true;
+    const t = h.state.tavern;
+    if (trayFull(t, trayMaxFor(h.state)) && openOrders(t).some((g) => t.serveQueue.includes(g.id))) return true;
+    h.dropServe();
+    return false;
+  },
+
+  /** Starts the next queued order: to the bar. False when nobody waits any more, the tray is full or there is no way. */
   nextServe(h: LocalGameAPI): boolean {
     const t = h.state.tavern;
+    if (trayFull(t, trayMaxFor(h.state))) return false;
     const open = openOrders(t).map((g) => g.id);
     const id = t.serveQueue.find((i) => open.includes(i));
     if (id === undefined) return false;
@@ -947,14 +964,14 @@ export const tavernApi = {
     if (task.stage === 'bar') {
       const r = pourOrder(h.state);
       if (!r) {
-        if (!h.nextServe()) h.dropServe();
+        tavernApi.goOn(h);
         return;
       }
       if (r.empty) {
         h.commit(r.state);
         h.emitTavern(isDrinkId(r.item) ? { t: 'tap_empty', guestId: r.guestId, item: r.item } : { t: 'stash_empty', guestId: r.guestId, item: r.item });
         h.emitTavern({ t: 'queue', queue: [...r.state.tavern.serveQueue] });
-        if (!h.nextServe()) h.dropServe();
+        tavernApi.goOn(h);
         return;
       }
       h.commit(r.state);

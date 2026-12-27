@@ -128,7 +128,7 @@ describe('the Blacksmith and crafting', () => {
 
   it('crafts into the bag and fails without the materials', async () => {
     const s = stateWith(0);
-    const { api } = open({ ...s, player: { ...s.player, materials: { bone: 6, wood: 2 } } });
+    const { api } = open({ ...s, player: { ...s.player, materials: { bone: 10, wood: 2, rusty_buckle: 2 } } });
     expect(await api.craft('skull_lamp')).toBeNull();
     expect(await api.craft('bone_chair')).toEqual([{ itemId: 'bone_chair', count: 1, rank: expect.any(String) }]);
     const inv = await api.getInventory();
@@ -142,12 +142,12 @@ describe('the Blacksmith and crafting', () => {
     expect(await api.benchTry([{ id: 'bone', n: 7 }])).toBeNull();
     expect(await api.benchTry([])).toBeNull();
     expect(await api.benchTry([{ id: 'bone', n: 5 }, { id: 'wood', n: 2 }])).toMatchObject({ hint: 'count', fresh: [] });
-    expect((await api.getPlayer()).benchMisses).toEqual({ bone_chair: 1 });
-    expect(await api.benchTry([{ id: 'bone', n: 6 }, { id: 'wood', n: 2 }])).toMatchObject({ hint: 'match', fresh: ['bone_chair', 'antler_mount'] });
+    expect((await api.getPlayer()).benchMisses).toEqual({ antler_mount: 1 });
+    expect(await api.benchTry([{ id: 'bone', n: 6 }, { id: 'wood', n: 2 }])).toMatchObject({ hint: 'match', fresh: ['antler_mount'] });
     const p = await api.getPlayer();
     expect(p.materials).toEqual({ bone: 6, wood: 2 });
-    expect(p.benchFound).toEqual(['bone_chair', 'antler_mount']);
-    expect(await LocalGameAPI.open(storage, clock, seededRng(1)).api.getPlayer()).toMatchObject({ benchFound: ['bone_chair', 'antler_mount'] });
+    expect(p.benchFound).toEqual(['antler_mount']);
+    expect(await LocalGameAPI.open(storage, clock, seededRng(1)).api.getPlayer()).toMatchObject({ benchFound: ['antler_mount'] });
   });
 });
 

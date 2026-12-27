@@ -29,7 +29,7 @@ export function createTownClock(h: TownClockHooks) {
       if (forced || prev === null) return null;
       const hour = hourStruck(prev, t, east());
       if (hour === null) return null;
-      audio3d.joy('clock', clockStrikes(hour));
+      audio3d.strikeHour(clockStrikes(hour));
       h.say(clockLine(hour));
       return hour;
     },

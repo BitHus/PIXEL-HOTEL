@@ -3,6 +3,10 @@ import fc from 'fast-check';
 import { SAVE_VERSION } from './config.ts';
 import { fuzzParams } from './fuzz.ts';
 import { createNewPlayer } from './newPlayer.ts';
+import { REALM_CHUNK } from './config/realm.ts';
+import { decodeRealm } from './realm/codec.ts';
+import { kindOf } from './realm/grid.ts';
+import { writeRealmCell } from './realm/place.ts';
 import { readSave, toSaveText } from './save.ts';
 import type { GameState } from './gameState.ts';
 import { giveBasicTools } from './toolNeed.ts';
@@ -135,5 +139,38 @@ describe('CLAW 10 DEC: placed pieces nothing can draw come back to the bag, uids
   });
   it('a good save comes back unchanged', () => {
     expect(loaded(toSaveText(base(), 1000)).state).toEqual(base());
+  });
+});
+
+describe('27 DEC: one damaged piece of the home land never costs the whole land', () => {
+  const land = (change: (r: any) => void): string => // eslint-disable-line @typescript-eslint/no-explicit-any
+    broken((s) => {
+      const g = decodeRealm(s.realm);
+      const a = { x: 2, y: 20, z: 2 };
+      const b = { x: REALM_CHUNK + 2, y: 20, z: 2 };
+      s.realm = writeRealmCell(writeRealmCell(s.realm, g, a, 'planks'), g, b, 'planks');
+      s.realm.plants = { '2,20,2': { seed: 'turnip_seed', plantedAt: 0, readyAt: 1 } };
+      change(s.realm);
+    });
+  const at = (r: ReturnType<typeof loaded>, x: number) => kindOf(decodeRealm(r.state.realm), x, 20, 2);
+
+  it('a chunk that cannot be read goes back to bare ground; the other chunks, the plants and the seed stay', () => {
+    const good = loaded(land(() => {}));
+    expect([good.dropped, at(good, 2), at(good, REALM_CHUNK + 2)]).toEqual([0, 'planks', 'planks']);
+    for (const bad of ['nonsense!', '.5', 7, null]) {
+      const r = loaded(land((realm) => (realm.chunks['1,0'] = bad)));
+      expect(at(r, 2)).toBe('planks');
+      expect(r.state.realm.plants['2,20,2']?.seed).toBe('turnip_seed');
+      expect(r.state.realm.seed).toBe(good.state.realm.seed);
+      expect(r.dropped).toBe(1); // counted: the loader keeps the old text
+    }
+    expect(at(loaded(land((realm) => (realm.chunks['99,0'] = '.5'))), 2)).toBe('planks');
+  });
+  it('damaged cracks or a damaged spawn cost only themselves', () => {
+    for (const key of ['cracks', 'spawn']) {
+      const r = loaded(land((realm) => (realm[key] = 5)));
+      expect(at(r, 2)).toBe('planks');
+      expect(r.dropped).toBe(1);
+    }
   });
 });

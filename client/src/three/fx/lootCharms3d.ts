@@ -195,7 +195,7 @@ function graveRing(k: Ramp): Part[] {
 }
 
 /** ANCIENT SKULL: the shared skull (models/skull.ts): bone (k.m), dark hollows (k.d), pale teeth (k.l), moss on the crown (accent). */
-function ancientSkull(k: Ramp): Part[] {
+export function skullParts(k: Ramp): Part[] {
   const net = skullGeo('big', 0.78, { bone: '#ff0000', hollow: '#00ff00', tooth: '#0000ff' });
   const [pos, nor, col] = ['position', 'normal', 'color'].map((n) => net.attributes[n]!.array) as unknown as [ArrayLike<number>, ArrayLike<number>, ArrayLike<number>];
   const only = (ch: number): THREE.BufferGeometry => {
@@ -204,8 +204,11 @@ function ancientSkull(k: Ramp): Part[] {
     for (const [name, a] of [['position', pos], ['normal', nor]] as const) g.setAttribute(name, new THREE.Float32BufferAttribute(at.flatMap((t) => Array.from({ length: 9 }, (_, i) => a[t * 9 + i]!)), 3));
     return g;
   };
+  return ([k.m, k.d, k.l] as const).map((c, i): Part => ({ geo: only(i), c, p: [0, -0.8, 0] }));
+}
+function ancientSkull(k: Ramp): Part[] {
   return [
-    ...([k.m, k.d, k.l] as const).map((c, i): Part => ({ geo: only(i), c, p: [0, -0.8, 0] })),
+    ...skullParts(k),
     { geo: sp(0.24), c: k.a ?? C.green, p: [0.3, 0.68, -0.05], s: [1.3, 0.5, 1.1] },
     { geo: sp(0.15), c: k.a ?? C.green, p: [0.58, 0.44, 0.1], s: [1, 0.6, 1] },
   ];

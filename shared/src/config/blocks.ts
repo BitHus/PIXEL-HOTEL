@@ -127,8 +127,11 @@ export const GEMS = {
   mimic: { chance: 0.9, min: 1, max: 2 },
   /** The Bone King always drops. */
   boss: { chance: 1, min: 2, max: 3 },
-  /** A broken mine rock (the rock's rank: ROCK_GEM_RANK). */
-  rock: { chance: 0.6, min: 1, max: 1 },
+  /**
+   * A broken mine rock (the rock's rank: ROCK_GEM_RANK). 0.6 -> 0.2 (27 Dec): the chance dated from 40 rocks an hour, the caves give 700 to 900.
+   * The pile keeps its size, so a hit stays worth seeing. A steel pickaxe hour pays 65 to 70% of a real tavern hour (balance.ts MINE_HOUR, gate: balance.test.ts).
+   */
+  rock: { chance: 0.2, min: 1, max: 1 },
   /** A felled tree (the rank the tree rolled for its extra drop). */
   chop: { chance: 0.45, min: 1, max: 1 },
   /** A fish or fished-up thing (its own rank). 0.6 -> 0.58 (F4 22 Dec): common reels are shorter, a mixed hour pays the same. */

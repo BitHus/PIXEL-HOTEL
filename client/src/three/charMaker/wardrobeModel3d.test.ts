@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { CLOTHING_SETS, lookAllowed, mineWearOf, ownedClothing, START_LOOK, STARTER_WARDROBE, wornClothing, type AvatarLook } from '@pixel-hotel/shared';
-import { applyOutfit, captureOutfit, lookInSet, OUTFIT_SLOTS, outfitPieceCount, parseOutfits, setLines, spareGroups, spareTotal, storeOutfits, takeOff, togglePiece, wardrobeGroups, wearOwnedSet, wearPiece, wornMineGear } from './wardrobeModel3d.ts';
+import { applyOutfit, captureOutfit, keepOutfits, lookInSet, OUTFIT_SLOTS, outfitPieceCount, parseOutfits, setLines, spareGroups, spareTotal, storeOutfits, takeOff, togglePiece, wardrobeGroups, wearOwnedSet, wearPiece, wornMineGear } from './wardrobeModel3d.ts';
 
 const starter = (): Record<string, number> => Object.fromEntries(STARTER_WARDROBE.map((id) => [id, 1]));
 
@@ -150,4 +150,12 @@ describe('19 Dec spares view + mine gear worn', () => {
     expect(wornMineGear(START_LOOK)).toEqual([]);
     expect(wornMineGear(look, false)).toEqual([]);
   });
+});
+
+it('a full or blocked device says the outfit was not kept', () => {
+  const kept: string[] = [];
+  expect(keepOutfits({ setItem: (_k, v) => void kept.push(v) }, [captureOutfit(START_LOOK)])).toBe(true);
+  expect(parseOutfits(kept[0]!)[0]).toEqual(captureOutfit(START_LOOK));
+  expect(keepOutfits({ setItem: () => { throw new Error('quota'); } }, [])).toBe(false);
+  expect(keepOutfits(null, [])).toBe(false);
 });

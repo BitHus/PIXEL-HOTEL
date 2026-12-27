@@ -5,7 +5,7 @@ import { moneyWords } from '../../ui/moneyWord.ts';
 
 const nameOf = (id: string): string => getMaterialType(id as MaterialId).name;
 
-export const BOARD_HOW = 'Requests stay until you fill them. A filled request is replaced the next day. Hand-ins come from your bag, never from the taps or the food stash.';
+export const BOARD_HOW = 'Requests stay until you fill them. A filled request is replaced the next day. Hand-ins come from your bag, never from the taps or the food counter.';
 
 /** "The board opens at renown rank 1 (Known door)." */
 export function boardClosedText(fromRank: number): string {

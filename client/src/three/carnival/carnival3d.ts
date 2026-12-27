@@ -34,6 +34,7 @@ import { BIG_TENT } from './carnivalTents3d.ts';
 import { CAROUSEL } from './carnivalRides3d.ts';
 import { buildBoothHits, type BoothHits } from './carnivalHits3d.ts';
 import { createCarnivalPanels } from './carnivalPanels3d.ts';
+import { clawBlock } from './carnivalText.ts';
 import { buildCarnivalWorld, setCarnivalLook } from './carnivalWorld3d.ts';
 import { hasMinigame, offerPaidAgain, onMinigame, openMinigame, setPaidRound } from './minigameBus.ts';
 
@@ -130,9 +131,8 @@ export function setupCarnival3d(h: Carnival3dHooks) {
     if (!booth || round || starting) return;
     if (!hasMinigame(booth.game)) return toast('This booth is still setting up.');
     if (booth.game === 'claw') {
-      // The claw keeps its own rule (its free tries of the day, then tavern tokens): no ticket is taken when it has no try to give.
-      const c = await api.getClaw(tz());
-      if (!c.enabled || c.free + c.tokens <= 0) return toast('The claw has no tries left for today.');
+      const no = clawBlock(await api.getClaw(tz()));
+      if (no) return toast(no);
     }
     starting = true;
     const r = await api.startCarnivalGame(boothId).finally(() => (starting = false));
