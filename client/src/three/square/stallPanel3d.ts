@@ -272,7 +272,7 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
     const out: HTMLElement[] = [];
     if (v.opens === 'forge') {
       const forge = textButton('Open the forge', () => h.buys.openForge(), 'primary stall-forge');
-      out.push(forge, el('p', 'stall-next', 'Smelt ore into bars and make weapons, armor and tools: the same forge, the same fees.'));
+      out.push(forge, el('p', 'stall-next', 'Smelt ore into bars and make weapons, armour and tools: the same forge, the same fees.'));
     }
     if (v.opens === 'packs') {
       // The catalog's own pack cards: every possible thing and the rank odds in percent, before buying (CLAUDE.md 13).

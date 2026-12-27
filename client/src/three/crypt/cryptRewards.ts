@@ -22,5 +22,5 @@ export function skullTrophyHint(banked: RunBag, stock: Player['materials']): str
   });
   return missing.length
     ? `Workshop · ${name} still needs ${missing.join(' and ')}.`
-    : `Make a ${name} for your inn in Workshop → Crafting.`;
+    : `Make a ${name} for your tavern in Workshop → Crafting.`;
 }

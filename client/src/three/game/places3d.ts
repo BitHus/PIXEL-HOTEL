@@ -672,7 +672,7 @@ export function setupPlaces3d(h: Places3dHooks) {
       if (run) return [{ place, status: run.status, locked: run.locked(), here: (run.pinHere ?? run.here)?.() ?? false }];
       if (place === 'realm') return [];
       const ready = kind === 'hotel' || kind === 'shop' || (kind !== undefined && places.has(kind));
-      return [{ place, status: place === 'shop' ? 'Earn by serving food and drinks' : place === 'hotel' ? 'Your own room' : '', locked: ready ? null : 'Not in 3D yet', here: kind === view.room.kind && away() === null && !isPublicRoomId(view.room.id) }];
+      return [{ place, status: place === 'shop' ? 'Earn by serving food and drinks' : place === 'hotel' ? 'Your own room' : '', locked: ready ? null : 'Opens later', here: kind === view.room.kind && away() === null && !isPublicRoomId(view.room.id) }];
     });
 
   return {
