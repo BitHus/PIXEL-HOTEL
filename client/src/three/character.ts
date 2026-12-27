@@ -9,7 +9,7 @@ import { U } from './kit.ts';
 import { prefersReducedMotion } from './core/drawer3d.ts';
 import { figureOf } from './people/figure3d.ts';
 import { bodyMesh, loadBody, onBody } from './people/body3d.ts';
-import { fistOf, HELD_REST, HELD_TIP, heldModel, HOLD_FIST, holdOf, isSword, lowRestOf, ROD_CRANK, ROD_CRANK_GRIP, ROD_JOINT, ROD_SEGS, STRIKE_TOOLS, type ToolShapes } from './people/held3d.ts';
+import { fistOf, HELD_REST, HELD_TIP, heldModel, HOLD_FIST, holdOf, isSword, lowRestOf, type LowRest, ROD_CRANK, ROD_CRANK_GRIP, ROD_JOINT, ROD_SEGS, STRIKE_TOOLS, type ToolShapes } from './people/held3d.ts';
 /** Scratch for Character.bendHeld. */
 const BEND_V = new THREE.Vector3();
 const BEND_AXIS = new THREE.Vector3();
@@ -27,7 +27,7 @@ import type { HeldId, Look } from './people/look3d.ts';
 import { faceFor, gestureBlend, JOINTS, poseFor, putsAway, usesHeld, WORN_HOLDS, type BodyState, type Gesture, type JointName, type Mood, type Pose } from './people/pose3d.ts';
 import { BONE_INDEX, HIP_Y, skinnedFigure, type BoneName } from './people/rig3d.ts';
 import { BLOCKY_BROW_Y, BLOCKY_HIP_Y, hemStep, acquireBlockyFigure, blockySkinnedFigure } from './people/blocky/figure.ts';
-import { attachPoints, type AttachName } from './people/blocky/attach.ts';
+import { attachPoints, PALM, type AttachName } from './people/blocky/attach.ts';
 import { BLOCKY_CHARACTERS } from './people/blocky/flag.ts';
 import { DEFAULT_BED_Y, DEFAULT_SEAT_Y } from './people/blocky/seatDefaults.ts';
 import { headTopAt, lieHip, sitHipLift } from './people/blocky/heights.ts';
@@ -60,6 +60,9 @@ const LOW_DOWN_S = 0.48;
 const LEVEL_Q = new THREE.Quaternion();
 const TURN_Q = new THREE.Quaternion();
 const TURN_E = new THREE.Euler();
+const LEAN_Q = new THREE.Quaternion();
+const AHEAD = new THREE.Vector3(0, 0, 1);
+const PALM_AT = new THREE.Vector3(...PALM);
 /** Out of the hand; the angler's rod has a skeleton of its own (held3d.ts ownRod). */
 function dropHeld(o: THREE.Object3D): void {
   o.removeFromParent();
@@ -124,6 +127,7 @@ export class Character {
   /** HAND 25 DEC: how the thing sits in the fist of a working arm, and 0..1 how much it hangs in its own rest turn instead (HELD_REST). */
   private readonly heldGrip = new THREE.Quaternion();
   private heldLevel = 1;
+  private lowRest?: LowRest;
   /** REST 27 DEC: 0 = up for work, 1 = lowered to its rest (held3d.ts lowRestOf); and until when it stays up (s). */
   private low = 1;
   private workUntil = 0;
@@ -356,6 +360,7 @@ export class Character {
     if (this.heldObj) dropHeld(this.heldObj);
     this.heldObj = id ? heldModel(this.shapes[id] ?? id, bend) : null;
     this.heldId = id;
+    this.lowRest = lowRestOf(id && (this.shapes[id] ?? id));
     this.heldBend = bend;
     // TOOLS 24 DEC: a thick haft vanished the mitten; round a tool the fist closes bigger, as on the design sheet (the tool keeps its own size)
     if (this.heldObj) {
@@ -382,7 +387,7 @@ export class Character {
 
   /** REST 27 DEC: a blow raises the tool within its wind-up, the rest lowers it calmly once the work is done. Returns the eased 0..1. */
   private lowHeld(dt: number, t: number): number {
-    const rest = lowRestOf(this.heldId);
+    const rest = this.lowRest;
     if (!rest) return 0;
     if (this.gest && usesHeld(this.gest)) this.workUntil = t + rest.stay;
     this.low = Math.min(1, Math.max(0, this.low + (t < this.workUntil ? -dt / LOW_UP_S : dt / LOW_DOWN_S)));
@@ -391,15 +396,17 @@ export class Character {
 
   /** What is carried keeps its own turn (a mug never tips over), whatever the arm does; a broom or rod follows the arm while it works. */
   private levelHeld(dt: number, lute: boolean, low: number): void {
-    const down = lowRestOf(this.heldId);
+    const down = this.lowRest;
     if (this.heldObj && down) {
-      // Two halves: rest to straight ahead, straight ahead to the working grip. So it always swings up in front, never through the body.
       LEVEL_Q.copy(this.bone('hips').quaternion).multiply(this.bone('chest').quaternion);
       LEVEL_Q.multiply(TURN_Q.setFromEuler(TURN_E.set(0, -this.bone('chest').rotation.y, 0))); // it turns with the body, but its lean does not tip it
       LEVEL_Q.multiply(this.bone('armR').quaternion).multiply(this.bone('foreR').quaternion).multiply(this.bone('handR').quaternion).invert();
-      TURN_Q.copy(LEVEL_Q).multiply(down.via);
-      if (low <= 0.5) this.heldObj.quaternion.copy(this.heldGrip).slerp(TURN_Q, low * 2);
-      else this.heldObj.quaternion.copy(TURN_Q).slerp(LEVEL_Q.multiply(down.turn), low * 2 - 1);
+      this.heldObj.quaternion.copy(this.heldGrip).slerp(TURN_Q.copy(LEVEL_Q).multiply(down.turn), low);
+      // Halfway it leans out, so a broad head passes beside the doll's own.
+      const out = 0.7 * 4 * low * (1 - low);
+      if (out > 0.001) this.heldObj.quaternion.premultiply(TURN_Q.copy(LEVEL_Q).invert()).premultiply(LEAN_Q.setFromAxisAngle(AHEAD, -out)).premultiply(LEVEL_Q);
+      // The palm stays where it is; the handle slides through it to the rest grip.
+      this.heldObj.position.copy(down.at).multiplyScalar(-low * this.heldObj.scale.x).applyQuaternion(this.heldObj.quaternion).add(PALM_AT);
     }
     const rest = this.heldId && !this.heldBend ? HELD_REST[this.heldId] : undefined;
     if (this.heldObj && rest) {

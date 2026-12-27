@@ -345,26 +345,36 @@ export const HELD_REST: Partial<Record<HeldId, { readonly turn: THREE.Quaternion
   hammer: { turn: turned(2.0, 0, 0).multiply(turned(0, Math.PI / 2, 0)) },
   rod: { turn: turned(-0.2, 0.75, -0.32).multiply(turned(-ROD_TILT, 0, 0)) },
 };
-/** REST 27 DEC (owner: "the shovel is bad"): nobody stands about with a shovel up beside the face. A long tool at rest is carried like a walking staff,
- *  its working end down by the feet, and only comes up to work (Character.lowHeld). `turn` = how it stands beside the doll (as HELD_REST), `via` = the
- *  way up and down: out in front, clear of the head and the legs; `stay` = seconds it stays up after the last blow, so a row of blows never dips. */
-export interface LowRest { readonly turn: THREE.Quaternion; readonly via: THREE.Quaternion; readonly stay: number }
-const DOWN = new THREE.Vector3(0, -1, 0);
-/** A tool built along +y, turned so its end points along (x, y, z) and rolled by `roll` about its own length. */
-const along = (x: number, y: number, z: number, roll: number): THREE.Quaternion =>
-  new THREE.Quaternion().setFromUnitVectors(DOWN, new THREE.Vector3(x, y, z).normalize()).multiply(turned(0, 0, Math.PI)).multiply(turned(0, roll, 0));
-const STAFF_VIA = [0.55, 0, 1] as const;
-const LOW: Partial<Record<HeldId, LowRest>> = {
-  shovel: { turn: along(0.18, -1, 0.68, 0.35), via: along(...STAFF_VIA, 0.35), stay: 0.7 },
-  pickaxe: { turn: along(0.18, -1, 0.6, 0.9), via: along(...STAFF_VIA, 0.9), stay: 0.7 },
-  axe: { turn: along(0.18, -1, 0.6, -0.9), via: along(...STAFF_VIA, -0.9), stay: 0.7 },
-  sword: { turn: along(0.4, -1, 1.95, 1.2), via: along(...STAFF_VIA, 1.2), stay: 2.5 },
+/** REST 27 DEC (owner: "your arm beside you and the axe pointing forward"): a tool at rest is held low, the arm hanging, the handle about level
+ *  and the head out in front. It comes up only to work (Character.lowHeld). `turn` = how it lies beside the doll (as HELD_REST); `at` = its REST
+ *  GRIP: where the fist closes then, up the handle from GRIP.at (the hand slides, as on a real handle); `stay` = seconds it stays up after the last
+ *  blow, so a row of blows never dips. */
+export interface LowRest { readonly turn: THREE.Quaternion; readonly at: THREE.Vector3; readonly stay: number }
+/** A tool built along +y with its head pointing along (x, y, z); `down` = which of its own sides (+1 / -1 its x, 0 = flat, its z) faces the ground. */
+const ahead = (x: number, y: number, z: number, down: -1 | 0 | 1): THREE.Quaternion => {
+  const f = new THREE.Vector3(x, y, z).normalize();
+  const up = new THREE.Vector3(0, 1, 0).addScaledVector(f, -f.y).normalize();
+  const m = down === 0
+    ? new THREE.Matrix4().makeBasis(up.clone().cross(f), f, up.clone().negate())
+    : new THREE.Matrix4().makeBasis(up.clone().multiplyScalar(-down), f, up.clone().multiplyScalar(-down).cross(f));
+  return new THREE.Quaternion().setFromRotationMatrix(m);
 };
-/** TRIAL (the owner chooses): the same low rest for these too. `?rest=sword,pickaxe,axe` on a local host. */
+const REST_AT = new THREE.Vector3(0, 0.07, 0);
+const LOW: Partial<Record<HeldId, LowRest>> = {
+  // The point of the pick hangs down as far as the arm is long: its head a little higher.
+  pickaxe: { turn: ahead(0.1, 0.24, 1, 1), at: REST_AT, stay: 0.7 },
+  // The town's light pick is broader: rolled over, or its point would scrape the floor.
+  pickaxe_lite: { turn: ahead(0.1, 0.3, 1, 1).multiply(turned(0, -0.75, 0)), at: REST_AT, stay: 0.7 },
+  axe: { turn: ahead(0.1, 0.24, 1, 1), at: REST_AT, stay: 0.7 },
+  shovel: { turn: ahead(0.1, 0.06, 1, 0), at: REST_AT, stay: 0.7 },
+  sword: { turn: ahead(0.12, -0.18, 1, -1).multiply(turned(0, 0.35, 0)), at: new THREE.Vector3(), stay: 2.5 },
+};
+/** TRIAL (the owner chooses): the sword held low the same way. `?rest=sword` on a local host. */
 export const lowTrial = new Set<string>((new URLSearchParams(pageSearch()).get('rest') ?? '').split(','));
+/** `id` = the shape in the hand (a tier rests like its base). */
 export const lowRestOf = (id: HeldId | null): LowRest | undefined => {
-  const base = isSword(id) ? 'sword' : id;
-  return base === 'shovel' || (base !== null && lowTrial.has(base)) ? LOW[base] : undefined;
+  if (id === null) return undefined;
+  return isSword(id) ? (lowTrial.has('sword') ? LOW.sword : undefined) : (LOW[id] ?? LOW[id.split('_')[0] as HeldId]);
 };
 /** The arm pose that goes with it. */
 export const holdOf = (id: HeldId | null): HoldId | undefined => (id === 'bucket_full' ? 'bucket' : id !== null && id in HOLDS ? (id as HoldId) : undefined);
