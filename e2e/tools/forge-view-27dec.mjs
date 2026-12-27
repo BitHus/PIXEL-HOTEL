@@ -105,6 +105,8 @@ try {
   await wait(200);
   log('too little silver', (await state()).line);
   await shot('refused');
+  await wait(3000);
+  await shot('cold');
   const c = await ore('copper_ore');
   for (let i = 0; i < 3; i++) { await tap(c, 30); await wait(60); }
   const g = await frames(60);
