@@ -1,7 +1,7 @@
 // TM6 TOWN CITY helper (docs/PLAN-TOWN-CITY.md): prints the town's cell map from the data (shared townMap.ts / square.ts) and checks
 // that every stall front, door, pin and exit is reachable from the arrival. Run: npx tsx tools/town-ascii.ts
 import {
-  BUILD_CELL, isCanalWater, onBridge, onPlaza, onStreet, SQUARE_H, SQUARE_W, squareArrival, squareGrid, squarePath, squareScene, squareLookup, STALLS, stallCells, stallFront, TOWN, townPins, townExits, exitWalk, folkStops, districtAt,
+  BUILD_CELL, isCanalWater, onBridge, onPlaza, onStreet, SQUARE_H, SQUARE_W, squareArrival, squareGrid, squarePath, squareScene, squareLookup, STALLS, STALL_D, STALL_W, stallFront, stallYard, TOWN, townPins, townExits, exitWalk, folkStops, districtAt,
 } from '../shared/src/index.ts';
 
 const g: string[][] = Array.from({ length: SQUARE_H }, (_r, r) =>
@@ -21,8 +21,9 @@ TOWN.buildings.forEach((b, i) => {
   for (let dc = 0; dc < b.w; dc++) for (let dr = 0; dr < b.d; dr++) put(b.col + dc, b.row + dr, ch, b.name);
 });
 STALLS.forEach((s, i) => {
-  const { w, d } = stallCells(s);
-  for (let dc = 0; dc < w; dc++) for (let dr = 0; dr < d; dr++) if (s.afloat) g[s.cell.r + dr]![s.cell.c + dc] = 'x'; else put(s.cell.c + dc, s.cell.r + dr, String(i % 10), s.id);
+  for (let dc = 0; dc < STALL_W; dc++) for (let dr = 0; dr < STALL_D; dr++) put(s.cell.c + dc, s.cell.r + dr, String(i % 10), s.id);
+  const y = stallYard(s);
+  if (y) for (let dr = 0; dr < 2; dr++) put(y.c, y.r + dr, '%', `${s.id} yard`);
 });
 for (const p of TOWN.props) for (let dc = 0; dc < (p.w ?? 1); dc++) for (let dr = 0; dr < (p.d ?? 1); dr++) put(p.col + dc, p.row + dr, p.kind === 'planter' ? '@' : '&', p.kind);
 const sc = squareScene();

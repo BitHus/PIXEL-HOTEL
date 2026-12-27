@@ -1,30 +1,33 @@
 import { describe, expect, it } from 'vitest';
 import { GUIDE_V2_TEXT_MAX_WORDS, SQUARE_TRAVEL, STALLS, TOWN, townExits, townMap, townPins } from '@pixel-hotel/shared';
 import { turnipPrompt } from '../game/guideFocus.ts';
-import { createGuideWay, exitWay, pastFountain, pinWay, STALL_WORDS, townRows } from './townWay.ts';
+import { STALL_SIGNS } from './stallSigns.ts';
+import { createGuideWay, exitWay, pastFountain, pinWay, SIGN_WORDS, townRows } from './townWay.ts';
 
 const GATE = { col: 24, row: 29 }; // the arrival by the south arch
 const DOOR = { col: 36, row: 4 }; // just out of your tavern
 const pin = (id: string) => townPins().find((p) => p.id === id)!;
 
 describe('the way in words', () => {
-  it('names every stall by what you see of it, each one different, in a few short words', () => {
+  it('names every stall by the colour and the shape of its own sign, each one different', () => {
+    const colour: Record<string, string> = {
+      green: 'green', crimson: 'red', orange: 'orange', slate: 'grey', plum: 'purple', navy: 'blue', cyan: 'light blue', gold: 'yellow', sky: 'blue', rust: 'orange', rose: 'pink',
+    };
     for (const s of STALLS) {
-      expect(STALL_WORDS[s.id], s.id).toBeTruthy();
-      expect(STALL_WORDS[s.id].length, s.id).toBeLessThanOrEqual(20);
-      expect(STALL_WORDS[s.id], s.id).not.toMatch(/sign/); // no boards on the stalls since 27 Dec
+      const words = SIGN_WORDS[s.id];
+      const c = colour[s.awning]!;
+      expect(words, s.id).toBe(`${c} ${STALL_SIGNS[s.id]} sign`);
     }
-    expect(new Set(Object.values(STALL_WORDS)).size).toBe(STALLS.length);
+    expect(new Set(Object.values(SIGN_WORDS)).size).toBe(STALLS.length);
   });
 
   it('says past the fountain only when the fountain stands between', () => {
-    expect(pinWay(GATE, pin('chip_chisel'))).toBe('Past the fountain, the pale stone blocks');
-    expect(pinWay(DOOR, pin('seed_barrow'))).toBe('Around the fountain, the green striped rug'); // the seed walk's line (tryNext3d.ts)
-    expect(pinWay(GATE, pin('hook_kettle'))).toBe('By the notice board, the blue striped roof'); // the board stands by the plaza's south-west since 22 Dec
-    expect(pinWay({ col: 28, row: 22 }, pin('seed_barrow'))).toBe('Close by, the green striped rug');
-    expect(pinWay(GATE, pin('hoop_stave'))).toBe('By the canal, the boat of barrels');
-    expect(pinWay(GATE, pin('board'))).toBe('On this side of the fountain, under a red roof');
-    expect(pinWay(GATE, pin('tinker_rack'))).toBe('On this side of the fountain, the rack of lanterns');
+    expect(pinWay(GATE, pin('seed_barrow'))).toBe('Past the fountain, the green arched sign');
+    expect(pinWay(DOOR, pin('seed_barrow'))).toBe('On this side of the fountain, the green arched sign');
+    expect(pinWay(GATE, pin('tinker_rack'))).toBe('By the notice board, the orange arched sign'); // the board stands by the plaza's south-west since 22 Dec
+    expect(pinWay({ col: 28, row: 10 }, pin('seed_barrow'))).toBe('Close by, the green arched sign');
+    expect(pinWay(GATE, pin('hook_kettle'))).toBe('By the canal, the blue round sign');
+    expect(pinWay(GATE, pin('bolt_bobbin'))).toBe('On this side of the fountain, the pink square sign');
     expect(pinWay(GATE, pin('tavern'))).toBe('Past the fountain, the lit door');
     // Both ways round, and never for a place on your own side of it.
     for (const p of townPins()) for (const from of [GATE, DOOR]) {
@@ -75,7 +78,7 @@ describe('the guide card names the landmark while it is true', () => {
   });
   it('the seed line names the barrow by its sign, short enough for the card', () => {
     const l = turnipPrompt({ count: 0, held: false, open: false }, false, false)!.line;
-    expect(l).toContain(STALL_WORDS.seed_barrow.split(' ')[0]);
+    expect(l).toContain(SIGN_WORDS.seed_barrow.split(' ')[0]);
     expect(l.split(/\s+/).length).toBeLessThanOrEqual(GUIDE_V2_TEXT_MAX_WORDS);
   });
 });

@@ -63,7 +63,7 @@ export const CHIMNEY_KINDS: readonly ChimneyKind[] = ['brick', 'stone', 'tall'];
 /** The town's LANDMARKS (owner 4 Dec): the town hall (a clock gable and a bell turret on the ridge), the bell tower (a belfry rising over
  * the roof) and the guild house (a cross gable with a crest and banners). Picked by the house's name in the town data. */
 export type Landmark = 'hall' | 'tower' | 'guild';
-export const TOWN_LANDMARKS: Readonly<Record<string, Landmark>> = { 'Weigh house': 'hall', 'Watch house': 'tower', 'Dye house': 'guild' };
+export const TOWN_LANDMARKS: Readonly<Record<string, Landmark>> = { 'Weigh house': 'hall', 'Watch house': 'tower', "Dyers' hall": 'guild' };
 
 const PLASTERS: readonly PaletteName[] = ['cream', 'skin', 'cream', 'white', 'sand', 'cream'];
 /** Limewashes mixed into the plaster (a third of the way): warm pastels, now and then a cool one; null = plain. */

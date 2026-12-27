@@ -9,7 +9,7 @@ import { Character } from '../character.ts';
 import { thingCue } from '../core/cueShapes.ts';
 import type { Cue } from '../core/nearCue.ts';
 import { cyl, mat, reducedMotion } from '../kit.ts';
-import { bake, bakedSolid, bakeHide } from '../square/squareBake.ts';
+import { mergeStatic } from '../room/mergeStatic.ts';
 import { cullDolls } from '../square/squareQuadrants.ts';
 import { IRON, slab, tileRoof, timberPost, WOOD, WOOD_DARK, WOOD_LIGHT } from '../square/streetPieces3d.ts';
 import { townLook3d } from '../square/townDress3d.ts';
@@ -104,10 +104,8 @@ export function createDogCorner(h: DogCornerHooks, parent: THREE.Object3D, snow:
   const group = new THREE.Group();
   group.name = 'dog-corner';
   group.position.set(DOG_CORNER.col, 0, DOG_CORNER.row);
-  // One vertex-coloured mesh like the rest of the town (27 Dec: ten meshes by material before, and the square ran out of draw calls).
-  const still = new THREE.Mesh(bake(bakeHide(corner(snow), 'down')).solid!, bakedSolid);
-  still.castShadow = true;
-  still.receiveShadow = true;
+  const still = corner(snow);
+  mergeStatic(still);
   const maud = new Character(townLook3d(guestLook(MAUD), MAUD, snow), { x: 0, y: 0 }, 0, 910);
   maud.root.position.set(MAUD_AT.x, 0, MAUD_AT.z);
   const looks = Math.atan2(-0.4, 1);

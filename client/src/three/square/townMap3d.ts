@@ -546,7 +546,8 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     return btn;
   };
 
-  /** A stall's map pin is a plain board in the stall's own colour and shape (stallSigns.ts), nothing drawn on it. One picture per stall, made once. */
+  /** A stall's map pin is the stall's own plain sign board (stallSigns.ts: its awning colour and shape), nothing drawn on it: the same words
+   * ("the green arched sign") fit the pin and the stall. One picture per stall, made once. */
   const boardUrls = new Map<StallId, string>();
   const boardUrl = (id: StallId, awning: PaletteName): string => {
     let url = boardUrls.get(id);
