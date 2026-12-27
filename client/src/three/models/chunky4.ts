@@ -3,10 +3,10 @@
 // fat parts (>= 0.12 structure), rounded, 3 tones, no black, ids / footprints / fire spots / seat height unchanged.
 import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
-import { mat, matLook } from '../kit.ts';
 import { brass, bx, cy, fire, glass, glow, iron, ring, rod, type Build } from './common.ts';
 import { rb, sph } from './chunky.ts';
-import { cyX, disc, dot, ex } from './chunky2.ts';
+import { cyX, dot, ex } from './chunky2.ts';
+import { gumballChairCraft, lollipopLampCraft } from './setSweets.ts';
 
 const WALL = -0.06; // the wall plane (models/wall.ts W)
 
@@ -120,43 +120,6 @@ function pearlChandelier(g: THREE.Group): void {
   fire(g, 0, 1.08, 0.32, 0.05, 1.8, 3.5);
 }
 
-/** Lollipop lamp: an oak plinth, a turned stem, a big lit sugar globe with a swirl ring and a bow. */
-function lollipopLamp(g: THREE.Group): void {
-  rb(g, 0.6, 0.14, 0.6, 'oak', 0, 0, 0, 0.06);
-  for (let i = 0; i < 5; i++) cy(g, 0.075, 0.075, 0.25, i % 2 ? 'walnut' : 'tan', 0, 0.12 + i * 0.25, 0, 8);
-  sph(g, 0.4, matLook('butter', { rough: 0.8, opacity: 0.6, glow: 0.6 }), 0, 1.8, 0);
-  const swirl = new THREE.Mesh(new THREE.TorusGeometry(0.417, 0.043, 5, 18), matLook('gold', { rough: 0.55, metal: 0.4 }));
-  swirl.position.set(0, 1.8, 0);
-  swirl.rotation.y = 0.25;
-  g.add(swirl);
-  const sw2 = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.05, 5, 14), mat('walnut'));
-  sw2.position.set(0, 1.8, 0.3);
-  g.add(sw2);
-  for (const s of [-1, 1]) { const b = rb(g, 0.2, 0.13, 0.08, 'crimson', 0, 0, 0, 0.04); b.rotation.z = s * 0.5; b.position.set(s * 0.1, 1.38, 0.06); }
-  dot(g, 0.07, 'forest', 0, 1.38, 0.12);
-  fire(g, 0, 1.72, 0, 0.07, 1.8, 4);
-}
-
-/** Confectioner's chair: five boiled sweets on a round oak back, a wool cushion and brass pins. */
-function gumballChair(g: THREE.Group): void {
-  const pin = matLook('gold', { rough: 0.55, metal: 0.4 });
-  rb(g, 0.64, 0.16, 0.62, 'oak', 0, 0.36, 0.02, 0.08);
-  rb(g, 0.5, 0.07, 0.48, 'forest', 0, 0.5, 0.04, 0.03);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    cy(g, 0.075, 0.075, 0.3, 'tan', sx * 0.24, 0.1, sz * 0.22, 8);
-    dot(g, 0.11, 'walnut', sx * 0.24, 0.11, sz * 0.22);
-  }
-  for (const sx of [-1, 1]) {
-    cy(g, 0.06, 0.06, 0.4, 'walnut', sx * 0.17, 0.5, -0.26, 8);
-    dot(g, 0.04, pin, sx * 0.21, 0.44, 0.32);
-  }
-  disc(g, 0.34, 0.14, 'oak', 0, 1.06, -0.26, 20);
-  const dots: [number, number, PaletteName][] = [[-0.15, 0.1, 'crimson'], [0.1, 0.15, 'cream'], [0.16, -0.08, 'forest'], [-0.1, -0.13, 'cream']];
-  for (const [x, y, c] of dots) sph(g, 0.095, c, x, 1.06 + y, -0.17).scale.z = 0.6;
-  disc(g, 0.11, 0.035, matLook('steel', { rough: 0.65, metal: 0.3 }), 0, 1.06, -0.16, 12);
-  sph(g, 0.085, pin, 0, 1.06, -0.117).scale.z = 0.6;
-}
-
 /** Skull trophy: a fat slate plinth with a steel cap, a big skull with two thick horns. */
 function skullTrophy(g: THREE.Group): void {
   rb(g, 0.56, 0.32, 0.56, 'slate', 0, 0, 0, 0.08);
@@ -210,8 +173,8 @@ export const CHUNKY4_MODELS: Record<string, Build> = {
   fishing_net: (g, w) => fishingNet(g, w),
   iron_chandelier: (g, w) => ironChandelier(g, w),
   pearl_chandelier: pearlChandelier,
-  lollipop_lamp: lollipopLamp,
-  gumball_chair: gumballChair,
+  lollipop_lamp: lollipopLampCraft,
+  gumball_chair: gumballChairCraft,
   skull_trophy: skullTrophy,
   stone_planter: stonePlanter,
   mimic_chest: mimicChest,

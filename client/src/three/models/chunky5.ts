@@ -4,13 +4,10 @@
 import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { matLook } from '../kit.ts';
-import { bl, brass, bx, cy, fire, glow, rod, type Build } from './common.ts';
+import { brass, bx, cy, fire, glow, type Build } from './common.ts';
 import { fatCandle, rb, sph, tankard } from './chunky.ts';
 import { glazedTableCraft, jellySettleCraft, sweetSettleCraft } from './setCraft.ts';
-import { cyX, disc, dot, ex, starPts } from './chunky2.ts';
-
-const WALL = -0.06;
-
+import { spinningRugCraft, tableForTwoCraft } from './setSweets.ts';
 
 function fireplace(g: THREE.Group, w: number): void {
   // Hearth slab, two fat brick piers, a firebox, a walnut mantel and a chimney breast.
@@ -47,31 +44,6 @@ function brickPillar(g: THREE.Group): void {
   for (const s of [-1, 1]) sph(g, 0.07, brass(), s * 0.2, 0.84, 0.41);
 }
 
-// ---- candy line ----
-function tableForTwo(g: THREE.Group, w: number, d: number): void {
-  const W = w * 0.92, D = d * 0.86;
-  const gilt = matLook('gold', { rough: 0.55, metal: 0.4 });
-  for (const s of [-1, 1]) {
-    rb(g, 0.46, 0.12, 0.62, 'walnut', s * W * 0.28, 0, 0, 0.06);
-    cy(g, 0.12, 0.16, 0.5, 'oak', s * W * 0.28, 0.1, 0, 10);
-  }
-  rb(g, W, 0.15, D, 'oak', 0, 0.6, 0, 0.07, 2);
-  rb(g, 0.4, 0.04, D, 'sand', 0, 0.72, 0, 0.012);
-  bx(g, W * 0.9, 0.04, 0.02, 'crimson', 0, 0.65, D / 2, 0);
-  // Candle in its turned holder. The flame keeps the original height and light.
-  cy(g, 0.11, 0.09, 0.08, 'walnut', 0, 0.75, 0, 10);
-  cy(g, 0.084, 0.096, 0.04, gilt, 0, 0.8, 0, 10);
-  cy(g, 0.04, 0.043, 0.12, 'cream', 0, 0.84, 0, 8);
-  fire(g, 0, 0.96, 0, 0.065, 1.4, 3);
-  // A small vase with two blooms behind the candle.
-  cy(g, 0.06, 0.09, 0.17, 'cream', 0, 0.75, -0.22, 8);
-  for (const s of [-1, 1]) {
-    rod(g, [0, 0.9, -0.22], [s * 0.08, 1.05, -0.22], 0.012, 'forest', 4);
-    dot(g, 0.065, 'crimson', s * 0.08, 1.08, -0.22);
-  }
-  for (const s of [-1, 1]) cy(g, 0.15, 0.13, 0.03, 'cream', s * W * 0.3, 0.75, 0, 12);
-}
-
 // ---- rugs ----
 // The narrow runner lies lengthwise. Keep its wool fringe on the short ends, inside the 1x3 footprint.
 function rugRunner(g: THREE.Group, w: number, d: number): void {
@@ -94,26 +66,6 @@ function thatchRug(g: THREE.Group, w: number, d: number): void {
   const n = 5;
   for (let i = 0; i < n; i++) rb(g, w * 0.92, 0.05, (d * 0.9) / n - 0.025, i % 2 ? 'sand' : 'butter', 0, 0, -d * 0.45 + ((d * 0.9) / n) * (i + 0.5), 0.02);
   for (const x of [-0.3, 0, 0.3]) rb(g, 0.1, 0.07, d * 0.92, 'tan', x * w, 0, 0, 0.03);
-}
-function swirlRug(g: THREE.Group, w: number, d: number): void {
-  const R = Math.min(w, d) * 0.46;
-  cy(g, R, R, 0.05, 'sand', 0, 0, 0, 24);
-  cy(g, R * 0.86, R * 0.86, 0.018, 'crimson', 0, 0.043, 0, 24);
-  // A continuous cream yarn spiral, two turns from the centre to the border.
-  const band: [number, number][] = [];
-  for (let i = 0; i <= 56; i++) {
-    const a = i * Math.PI / 14, r = (0.12 + 0.65 * i / 56) * R;
-    const x = Math.cos(a), y = Math.sin(a);
-    band.push([x * (r + 0.06), y * (r + 0.06)]);
-    band.unshift([x * (r - 0.06), y * (r - 0.06)]);
-  }
-  ex(g, band, 0.015, 'cream', 0, 0.057, 0, 0).rotation.x = -Math.PI / 2;
-  cy(g, 0.136, 0.136, 0.028, matLook('steel', { rough: 0.65, metal: 0.3 }), 0, 0.052, 0, 12);
-  cy(g, 0.086, 0.086, 0.015, matLook('gold', { rough: 0.55, metal: 0.4 }), 0, 0.075, 0, 10);
-  for (let i = 0; i < 10; i++) {
-    const a = i * Math.PI / 5;
-    dot(g, 0.07, i % 2 ? 'cream' : 'crimson', Math.cos(a) * R, 0.039, Math.sin(a) * R).scale.y = 0.55;
-  }
 }
 // ---- the sign of the claw's close-up panel (tavern/claw3d.ts) ----
 /** Claw redesign 9 Dec: the marquee face, hand-set PIXEL letters CLAW (no font needed) in candle gold on plum, a ring of painted
@@ -168,10 +120,10 @@ export const CHUNKY5_MODELS: Record<string, Build> = {
   jelly_settle: jellySettleCraft,
   sweetheart_settle: sweetSettleCraft,
   glazed_table: glazedTableCraft,
-  table_for_two: tableForTwo,
+  table_for_two: tableForTwoCraft,
   // 21 Dec look round (point 7): the hearth rug is the runner's weave in a second dye: a muted navy field, crimson centre, gold edge.
   // BIG-TAV-0 slice D (20 Dec): the tavern rug's field is forest wool, not bright green (madder centre, gold border and coin stay).
   rug_runner: rugRunner,
   thatch_rug: thatchRug,
-  swirl_rug: swirlRug,
+  swirl_rug: spinningRugCraft,
 };
