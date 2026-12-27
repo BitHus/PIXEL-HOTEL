@@ -13,7 +13,8 @@ import { toolRack } from './racks.ts';
 import { matLook } from '../kit.ts';
 import { brass, bx, cy, glass, glow, iron, ring, rod, type Build } from './common.ts';
 import { rb, sph } from './chunky.ts';
-import { disc, dot } from './chunky2.ts';
+import { dot } from './chunky2.ts';
+import { ARCH_TOP, gardenWellCraft, hayCartCraft, petalsCraft, rainBarrelCraft, roseArchCraft, WELL, wellBucketCraft, wheelbarrowCraft } from './gardenCraft.ts';
 import type { LiveRecipe } from './rareFinds.ts';
 
 const SKY_TRIM = 'sky'; // rare trim
@@ -30,57 +31,12 @@ function live(p: THREE.Object3D, x: number, y: number, z: number, r: Omit<LiveRe
   return l;
 }
 
-/** A spoked wheel facing +z, centred at (x, y, z). */
-function wheel(p: THREE.Object3D, r: number, x: number, y: number, z: number): void {
-  disc(p, r, 0.07, 'walnut', x, y, z, 14);
-  disc(p, r * 0.84, 0.08, 'oak', x, y, z, 14);
-  for (let i = 0; i < 3; i++) {
-    const s = bx(p, r * 1.5, 0.04, 0.09, 'walnut', x, y - 0.02, z, 0);
-    s.rotation.z = (i * Math.PI) / 3;
-  }
-  disc(p, r * 0.22, 0.12, iron('steel'), x, y, z, 8);
-}
-
 /** A turnip lying in a heap: cream bulb, plum shoulder, two green leaves. */
 function turnip(p: THREE.Object3D, x: number, y: number, z: number, s = 1): void {
   sph(p, 0.11 * s, 'cream', x, y, z).scale.set(1, 0.9, 1);
   dot(p, 0.08 * s, 'plum', x, y + 0.05 * s, z);
   bx(p, 0.03, 0.12 * s, 0.06, 'green', x - 0.02, y + 0.08 * s, z, 0).rotation.z = 0.4;
   bx(p, 0.03, 0.1 * s, 0.06, 'green', x + 0.02, y + 0.08 * s, z, 0).rotation.z = -0.4;
-}
-
-// ---- WHEELBARROW (common, 2 x 1): a tan tray on a spoked wheel, two walnut handles and legs, heaped with turnips. ----
-function wheelbarrow(g: THREE.Group, w: number): void {
-  const hw = w / 2;
-  wheel(g, 0.22, -hw + 0.3, 0.23, 0);
-  rb(g, 1.0, 0.3, 0.72, 'tan', 0.05, 0.3, 0, 0.06);
-  bx(g, 0.9, 0.02, 0.62, 'oak', 0.05, 0.6, 0, 0.01); // the inside
-  bx(g, 1.04, 0.05, 0.76, 'oak', 0.05, 0.58, 0, 0.02); // the rim
-  for (const z of [-0.26, 0.26]) {
-    rod(g, [-hw + 0.3, 0.22, z * 0.5], [0.5, 0.36, z], 0.03, 'walnut', 5);
-    rod(g, [0.5, 0.36, z], [hw - 0.06, 0.5, z], 0.03, 'walnut', 5); // the handles
-    rod(g, [0.36, 0.32, z], [0.4, 0.03, z], 0.028, 'walnut', 5); // the legs
-    rb(g, 0.1, 0.05, 0.06, 'cream', hw - 0.1, 0.47, z, 0.02); // grips
-  }
-  turnip(g, -0.2, 0.68, -0.1);
-  turnip(g, 0.06, 0.7, 0.14);
-  turnip(g, 0.28, 0.68, -0.12);
-  turnip(g, 0.06, 0.8, -0.04, 0.9);
-  sph(g, 0.09, 'orange', -0.12, 0.7, 0.18).scale.set(1.4, 0.7, 0.7); // a carrot or two
-}
-
-// ---- RAIN BARREL (common): a squat oak barrel with steel hoops on two walnut blocks, brim-full of sky water, a brass tap at the front. ----
-function rainBarrel(g: THREE.Group): void {
-  for (const x of [-0.18, 0.18]) rb(g, 0.16, 0.1, 0.6, 'walnut', x, 0, 0, 0.03);
-  cy(g, 0.34, 0.31, 0.95, 'oak', 0, 0.1, 0, 14);
-  for (const y of [0.22, 0.56, 0.92]) ring(g, y > 0.5 && y < 0.6 ? 0.355 : 0.335, 0.022, iron('steel'), 0, y, 0, 14);
-  cy(g, 0.3, 0.3, 0.02, glass('sky', 0.75), 0, 1.0, 0, 14);
-  ring(g, 0.32, 0.03, 'walnut', 0, 1.06, 0, 14);
-  rod(g, [0, 0.3, 0.3], [0, 0.3, 0.4], 0.03, brass(), 6);
-  dot(g, 0.04, brass(), 0, 0.34, 0.4);
-  // A tin dipper hooked on the rim.
-  bx(g, 0.03, 0.2, 0.03, iron('steel'), 0.24, 0.92, 0.2, 0);
-  cy(g, 0.06, 0.05, 0.08, iron('steel'), 0.24, 0.84, 0.23, 8);
 }
 
 /** One slatted crate (y = its bottom) with produce peeking over the top. */
@@ -107,34 +63,6 @@ function cropCrates(g: THREE.Group): void {
   crate(g, -0.22, 0, 0.04, 0.4, 0.62, 'turnip');
   crate(g, 0.22, 0, -0.02, 0.4, 0.62, 'carrot');
   crate(g, 0.02, 0.42, 0.0, 0.46, 0.56, 'cabbage');
-}
-
-// ---- HAY CART (common, 2 x 1): an oak cart bed on two big spoked wheels, rails and stakes, a heaped load of straw, two shafts. ----
-function hayCart(g: THREE.Group, w: number): void {
-  const hw = w / 2;
-  for (const z of [-0.41, 0.41]) wheel(g, 0.3, -0.1, 0.31, z);
-  rod(g, [-0.1, 0.3, -0.38], [-0.1, 0.3, 0.38], 0.035, iron('steel'), 6); // the axle
-  rb(g, 1.4, 0.1, 0.7, 'oak', -0.1, 0.38, 0, 0.03);
-  for (const z of [-0.33, 0.33]) {
-    bx(g, 1.4, 0.06, 0.05, 'walnut', -0.1, 0.62, z, 0.01);
-    for (const x of [-0.72, -0.3, 0.1, 0.52]) bx(g, 0.05, 0.26, 0.05, 'walnut', x, 0.42, z, 0.01);
-  }
-  for (const z of [-0.2, 0.2]) {
-    rod(g, [0.55, 0.42, z], [hw - 0.05, 0.3, z * 0.6], 0.03, 'walnut', 5); // the shafts
-    rod(g, [hw - 0.1, 0.3, z * 0.6], [hw - 0.1, 0, z * 0.6], 0.025, 'walnut', 5); // the prop leg
-  }
-  // The heap of straw: a soft loaf, three lumps and loose stalks.
-  rb(g, 1.3, 0.36, 0.6, straw(), -0.1, 0.48, 0, 0.16, 2);
-  for (const [x, z, r] of [[-0.45, 0.05, 0.24], [-0.05, -0.06, 0.28], [0.3, 0.06, 0.22]] as const) sph(g, r, straw(), x, 0.86, z).scale.set(1.2, 0.8, 1);
-  for (let i = 0; i < 6; i++) {
-    // two loose stalks stick out of each lump
-    const [lx, lz, lr] = ([[-0.45, 0.05, 0.24], [-0.05, -0.06, 0.28], [0.3, 0.06, 0.22]] as const)[i >> 1]!;
-    const s = bx(g, 0.02, 0.22, 0.02, 'gold', lx + (i % 2 ? -0.08 : 0.08), 0.78 + lr * 0.8, lz + (i % 2 ? 0.05 : -0.05), 0);
-    s.rotation.z = i % 2 ? 0.6 : -0.5;
-  }
-  // A pitchfork stuck in the load.
-  rod(g, [0.35, 0.8, 0.12], [0.5, 1.32, 0.2], 0.018, 'walnut', 5);
-  bx(g, 0.14, 0.02, 0.02, iron('steel'), 0.33, 0.78, 0.12, 0);
 }
 
 // ---- PICKET FENCE (common): a walnut post at each end, two oak rails, five cream pickets with pointed tops. ----
@@ -218,44 +146,10 @@ function sundial(g: THREE.Group): void {
   dot(G, 0.022, glow('white', 2.2), 0, 0, 0);
 }
 
-// ---- GARDEN WELL (rare, 2 x 2, toggle): a round stone well with a silver rim and dark water, two oak posts, a shingled gable roof, a crank
-// with a brass handle and a sky pennant; while the well is ON the rope and bucket ride up and down (live bob, still when off). ----
+// ---- GARDEN WELL (rare, 2 x 2, toggle; models/gardenCraft.ts): while the well is ON the bucket rides up and down (live bob, still when off). ----
 function gardenWell(g: THREE.Group): void {
-  cy(g, 0.66, 0.7, 0.7, stone(), 0, 0, 0, 14);
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * Math.PI * 2 + 0.3;
-    rb(g, 0.24, 0.14, 0.06, darkStone(), Math.cos(a) * 0.69, 0.2 + (i % 2) * 0.22, Math.sin(a) * 0.69, 0.02).rotation.y = -a + Math.PI / 2;
-  }
-  ring(g, 0.66, 0.06, darkStone(), 0, 0.72, 0, 16);
-  cy(g, 0.58, 0.58, 0.02, glass('navy', 0.85), 0, 0.56, 0, 14);
-  const roofY = 1.88;
-  for (const s of [-1, 1]) rb(g, 0.12, roofY + 0.16, 0.12, 'oak', s * 0.78, 0.0, 0, 0.03);
-  // The gable roof: two shingled slopes and a ridge beam.
-  for (const s of [-1, 1]) {
-    const slope = rb(g, 1.84, 0.08, 0.62, 'rust', 0, 0, 0, 0.02);
-    slope.position.set(0, roofY, s * 0.26);
-    slope.rotation.x = s * 0.62;
-    for (let k = 0; k < 3; k++) {
-      const row = bx(g, 1.86, 0.03, 0.05, 'walnut', 0, 0, 0, 0);
-      row.position.set(0, roofY - 0.07 + k * 0.107, s * (0.44 - k * 0.15));
-      row.rotation.x = s * 0.62;
-    }
-  }
-  bx(g, 1.9, 0.08, 0.08, 'walnut', 0, roofY + 0.15, 0, 0.02);
-  // The crank: an axle across, a brass handle at the right.
-  rod(g, [-0.78, 1.45, 0], [0.92, 1.45, 0], 0.045, 'walnut', 8);
-  cy(g, 0.09, 0.09, 0.32, 'oak', 0, 1.29, 0, 10).rotation.z = Math.PI / 2;
-  rod(g, [0.92, 1.45, 0], [0.92, 1.3, 0.16], 0.02, brass(), 5);
-  dot(g, 0.04, brass(), 0.92, 1.28, 0.18);
-  // A sky pennant on the ridge (the rare trim).
-  rod(g, [0.8, roofY + 0.18, 0], [0.8, roofY + 0.4, 0], 0.012, 'walnut', 4);
-  bx(g, 0.16, 0.08, 0.01, SKY_TRIM, 0.89, roofY + 0.3, 0, 0);
-  // The rope and bucket ride up and down while the well is on.
-  const L = live(g, 0, 0.98, 0.0, { bob: [0.18, 0.22], offStill: true });
-  rod(L, [0, 0.3, 0], [0, -0.04, 0], 0.014, 'walnut', 4);
-  cy(L, 0.13, 0.11, 0.2, 'oak', 0, -0.24, 0, 10);
-  ring(L, 0.13, 0.015, 'walnut', 0, -0.08, 0, 10);
-  ring(L, 0.12, 0.015, 'walnut', 0, -0.2, 0, 10);
+  gardenWellCraft(g);
+  wellBucketCraft(live(g, 0, WELL.bucket, 0, { bob: [0.095, 0.22], offStill: true }));
 }
 
 // ---- PUMPKIN SCARECROW (rare, toggle + light): an oak post and crossbar in a patched green coat with straw cuffs, a carved pumpkin head
@@ -290,66 +184,19 @@ function pumpkinScarecrow(g: THREE.Group): void {
   cy(H, 0.172, 0.172, 0.04, iron('gold'), 0.015, 0.05, 0, 12).rotation.z = 0.15;
 }
 
-/** A rose bloom: a red ball with a rose heart (glowing when `lit`). */
-function rose(p: THREE.Object3D, x: number, y: number, z: number, c: 'red' | 'crimson' | 'rose', lit?: THREE.Material): void {
-  dot(p, 0.09, c, x, y, z);
-  if (lit) dot(p, 0.05, lit, x, y + 0.02, z + 0.065);
-}
-
-// ---- ROSE ARCH (ultra rare, 2 x 1, light): two oak trellis posts in walnut planters and a round arch over them, wound with leaves and
-// heavy with red, crimson and rose blooms; some blooms GLOW, petals drift down and a glint crosses (live). ----
-function roseArch(g: THREE.Group, w: number): void {
-  const hw = w / 2 - 0.2;
-  const leaf = 'forest';
-  for (const s of [-1, 1]) {
-    rb(g, 0.36, 0.26, 0.4, 'walnut', s * hw, 0, 0, 0.04);
-    bx(g, 0.3, 0.02, 0.34, 'forest', s * hw, 0.26, 0, 0.01); // moss over the soil
-    for (const dz of [-0.1, 0.1]) bx(g, 0.08, 1.55, 0.08, 'oak', s * hw, 0.2, dz, 0.01);
-    for (let k = 0; k < 4; k++) bx(g, 0.1, 0.04, 0.26, 'oak', s * hw, 0.5 + k * 0.32, 0, 0.01);
-  }
-  // Keep the trellis tall and the opening wide. Follow a shallow arch with joined beams.
-  const spring = 1.68;
-  const rise = 0.41;
-  const N = 7;
-  for (let i = 0; i < N; i++) {
-    const a = i * Math.PI / N;
-    const b = (i + 1) * Math.PI / N;
-    const x = hw * Math.cos(a), y = spring + rise * Math.sin(a);
-    const dx = hw * Math.cos(b) - x, dy = spring + rise * Math.sin(b) - y;
-    const beam = bx(g, Math.hypot(dx, dy), 0.07, 0.24, 'oak', x + dx / 2, y + dy / 2 - 0.035, 0, 0.01);
-    beam.rotation.z = Math.atan2(dy, dx);
-  }
-  // Leaves wound up the posts and over the arch.
-  const lit = glow('rose', 1.6);
-  for (const s of [-1, 1]) {
-    for (let k = 0; k < 3; k++) {
-      dot(g, 0.13, leaf, s * hw + (k % 2 ? 0.06 : -0.06), 0.55 + k * 0.36, k % 2 ? 0.1 : -0.06).scale.set(1, 0.8, 0.8);
-      rose(g, s * hw + (k % 2 ? -0.1 : 0.1), 0.62 + k * 0.36, 0.15, k % 2 === 0 ? 'red' : 'crimson', k === 1 ? lit : undefined);
-    }
-  }
-  for (let i = 0; i < N; i++) {
-    const a = ((i + 0.5) / N) * Math.PI;
-    const x = Math.cos(a) * hw;
-    const y = spring + Math.sin(a) * rise;
-    sph(g, 0.15, leaf, x, y + 0.04, 0).scale.set(1.1, 0.8, 1);
-    rose(g, x + 0.04, y + 0.1, 0.14, i % 3 === 0 ? 'rose' : i % 3 === 1 ? 'red' : 'crimson', i % 2 === 0 ? lit : undefined);
-  }
-  // Petals drift down (live bob + sway) and a glint crosses the arch.
-  for (const [x, y, z, t] of [[-0.3, 1.5, 0.22, 0.3], [0.35, 1.3, 0.2, 0.22]] as const) {
-    const P = live(g, x, y, z, { bob: [0.16, t], sway: [0.5, t * 1.6] });
-    bx(P, 0.06, 0.012, 0.05, 'rose', 0, 0, 0, 0).rotation.z = 0.4;
-    bx(P, 0.05, 0.012, 0.04, 'rose', 0.08, -0.1, 0.02, 0).rotation.z = -0.3;
-  }
-  const A = live(g, 0, spring + rise + 0.06, 0.2, { glint: [0.6, 3.8] });
-  dot(A, 0.03, glow('white', 2.2), 0, 0, 0);
+// ---- ROSE ARCH (ultra rare, 2 x 1, light; models/gardenCraft.ts): petals drift down and a glint crosses (live). ----
+function roseArch(g: THREE.Group): void {
+  roseArchCraft(g);
+  for (const [x, y, z, t] of [[-0.3, 1.5, 0.22, 0.3], [0.35, 1.3, 0.2, 0.22]] as const) petalsCraft(live(g, x, y, z, { bob: [0.16, t], sway: [0.5, t * 1.6] }));
+  dot(live(g, 0, ARCH_TOP + 0.06, 0.2, { glint: [0.6, 3.8] }), 0.03, glow('white', 2.2), 0, 0, 0);
 }
 
 /** The 12 pieces by furniture type id (registered in models.ts HAND_MADE). */
 export const GARDEN_BARN_MODELS: Record<string, Build> = {
-  wheelbarrow: (g, w) => wheelbarrow(g, w),
-  rain_barrel: (g) => rainBarrel(g),
+  wheelbarrow: (g) => wheelbarrowCraft(g),
+  rain_barrel: (g) => rainBarrelCraft(g),
   crop_crates: (g) => cropCrates(g),
-  hay_cart: (g, w) => hayCart(g, w),
+  hay_cart: (g) => hayCartCraft(g),
   picket_fence: (g, w) => picketFence(g, w),
   bird_bath: (g) => birdBath(g),
   tool_rack: (g, w) => toolRack(g, w),
@@ -357,5 +204,5 @@ export const GARDEN_BARN_MODELS: Record<string, Build> = {
   sundial: (g) => sundial(g),
   garden_well: (g) => gardenWell(g),
   pumpkin_scarecrow: (g) => pumpkinScarecrow(g),
-  rose_arch: (g, w) => roseArch(g, w),
+  rose_arch: (g) => roseArch(g),
 };

@@ -35,6 +35,10 @@ export const TONE = {
   bone: '#dcd5c6', boneShade: '#b9b09f', hide: '#5f4136', graveOak: '#786c63', graveOakLit: '#8a7d73', graveOakDark: '#62574f', drift: '#a39d95', driftLit: '#b7b1a8', driftDark: '#847d76',
   sea: '#7c9095', seaPale: '#90a3a6', seaDark: '#667a80', shell: '#e6c3c6', shellPale: '#f1e2e0', pearl: '#f0eef0', nightPearl: '#3d56a0', kelp: '#44703f', kelpDark: '#35592f', starfish: '#cf6f42', seaWool: '#33705f', plumWool: '#6a2a55',
   reed: '#bda67d', reedPale: '#ccb88f', reedGrey: '#9a8c79', cord: '#6f503d', cordLit: '#87654e', madder: '#8f2a38', madderDark: '#6f1f2c', silver: '#b4bec9', silverLit: '#d5dce4', moonBlue: '#4a7fc4',
+  // The garden and the gold pieces (models/gardenCraft.ts and treasureCraft.ts, from the sheets tuin1, tuin2 and goud1).
+  shingle: '#5a6a86', shingleLit: '#6f809b', pool: '#2f7fae', limed: '#e4dfd6', bark: '#6b4a35', soil: '#4a352b', roseLeaf: '#5c9138', roseRed: '#b3202f', roseCrimson: '#8d1a2e', rosePink: '#e07a90', turnipTop: '#93498f',
+  hay: '#cfa964', hayLit: '#dcbc7a', hayPale: '#e6cc92', hayDark: '#9c7a45', linen: '#cdb791', bronze: '#bd6c45', bronzeLit: '#d38560', goldBright: '#ecb646',
+  geodeRock: '#85766b', geodeRockLit: '#98887b', geodeRockDark: '#6d6058', amethyst: '#9a5ae0', amethystLit: '#b884f0', amethystDeep: '#4c2a86', aqua: '#36a5d6', aquaLit: '#66c4ea', aquaDeep: '#1d5f8c', crust: '#e2dde6',
   nacre: '#eceff2', nacreBlue: '#cddbe8', nacrePink: '#ecd8de', nacreGreen: '#d3e4dd', seaBlue: '#5d86a0', tide: '#2f5a66',
 } as const;
 export type Tone = keyof typeof TONE;
@@ -46,6 +50,7 @@ const MADE_OF: Partial<Record<Tone, FinishMat>> = {
   iron: 'iron', ironPale: 'iron', ironDark: 'iron', copper: 'brass', copperLit: 'brass', copperShine: 'brass', vatStave: 'wood', cast: 'iron', castLit: 'iron', castTop: 'iron', vatOak: 'wood', vatOakDark: 'wood', brickRed: 'stone', brickRedLit: 'stone', brickDeep: 'stone', joint: 'stone', brick: 'stone', brickPale: 'stone', clay: 'stone', clayPale: 'stone', stone: 'stone', stonePale: 'stone',
   ashlar: 'stone', ashlarPale: 'stone', ashlarDark: 'stone', ashlarJoint: 'stone', castleOak: 'wood', castleOakLit: 'wood', castleOakDark: 'wood', setOak: 'wood', setOakLit: 'wood', setOakDark: 'wood', setOakDeep: 'wood', setIron: 'iron', setIronLit: 'iron',
   field: 'stone', fieldPale: 'stone', fieldDark: 'stone', dressed: 'stone', mortar: 'stone', brickSmoked: 'stone', gold: 'gold', goldLit: 'gold', copperRose: 'brass',
+  shingle: 'stone', shingleLit: 'stone', pool: 'glass', bark: 'wood', bronze: 'gold', bronzeLit: 'gold', goldBright: 'gold', amethyst: 'gem', amethystLit: 'gem', aqua: 'gem', aquaLit: 'gem',
   graveOak: 'wood', graveOakLit: 'wood', graveOakDark: 'wood', drift: 'wood', driftLit: 'wood', driftDark: 'wood', sea: 'stone', seaPale: 'stone', seaDark: 'stone', pearl: 'pearl', nightPearl: 'pearl', silver: 'silver', silverLit: 'silver', reed: 'wood', reedPale: 'wood', reedGrey: 'wood', cord: 'wood', cordLit: 'wood',
 };
 const matOf = (t: Tone): FinishMat => MADE_OF[t] ?? 'plain';
