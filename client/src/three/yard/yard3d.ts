@@ -8,7 +8,7 @@ import { facadeLook, type FacadeLook, TOWN_SEASON_TINTS, townLeaf, type PaletteN
 import { mat } from '../kit.ts';
 import { windingLine } from '../nature/groundPaint.ts';
 import { natureMaterial, painted } from '../nature/paint3d.ts';
-import { leafDome, leafTone, leafyDome, type Soup } from '../nature/foliage.ts';
+import { crown, leafDome, leafTone, type Soup } from '../nature/foliage.ts';
 import { addSoup, bush, fence, flowers, grass, type NatureLook, rock, shade, tree } from '../nature/plants3d.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
 import { windmillSails, SAILS } from '../square/townShapes3d.ts';
@@ -235,19 +235,22 @@ export function tower(p: P, x: number, z: number, h: number, snow: boolean): voi
   if (snow) ringSnow(p, { sides: 8, seed: Math.round(x + z * 3), thick: 0.16, tip: 0.88, notch: 0.66, at: spire(x, z, 1.35, h + 0.18, h + 1.88, 8, 0.4) });
 }
 
-/** A clipped hedge of round leafy bunches in two greens (27 Dec sheet); in winter the snow lies on it as one soft roll. */
+/** A hedge of round leafy bunches that grow into each other, light and mid green by turns; in winter the snow lies in soft pillows on their
+ * tops (27 Dec: the painted clumps of the town's bushes; the six-sided domes under one long roll read as dark cut stones). */
 function hedge(p: P, x0: number, z0: number, x1: number, z1: number, snow: boolean, leaf: (n: PaletteName) => PaletteName): void {
   const len = Math.hypot(x1 - x0, z1 - z0) + 0.7;
   const g = new THREE.Group();
   g.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
   g.rotation.y = -Math.atan2(z1 - z0, x1 - x0);
   p.add(g);
-  const n = Math.max(1, Math.round(len / 1.15));
-  const tones = [1.5, 1.9].map((k, i) => { const t = leafTone(leaf('forest'), leaf('green'), leaf(i ? 'lime' : 'green')); return { ...t, hi: t.hi.clone().multiplyScalar(k - i * 0.5) }; });
-  const s: Soup = { pos: [], nrm: [], col: [] };
-  for (let i = 0; i < n; i++) leafyDome(s, ((i + 0.5) / n - 0.5) * (len - 0.4), 0.32, 0, 0.7, 0.48, i * 1.7, tones[(i * 7 + (n % 3)) % 3 ? 0 : 1]!, true);
+  const n = Math.max(1, Math.round(len / 1.3));
+  const tones = [leafTone(leaf('forest'), leaf('green'), leaf('green')), leafTone(leaf('forest'), leaf('green'), leaf('lime'))];
+  const s: Soup = { pos: [], nrm: [], col: [], uv: [] };
+  crown(s, Array.from({ length: n }, (_v, i) => {
+    const k = hash2(i + 1, n, Math.round(x0 * 7 + z0));
+    return { x: ((i + 0.5) / n - 0.5) * (len - 0.5), y: 0.4 + k * 0.05, z: (i % 2 ? 0.05 : -0.05), r: 0.78 + k * 0.08, h: 0.52 + k * 0.06, n: 6, tone: tones[i % 2]! };
+  }), tones[0]!, { snow, seed: n });
   addSoup(g, s);
-  if (snow) gableSnow(g, { len: len - 0.1, run: 0.42, yAt: (u) => 0.76 - 1.1 * u * u, seed: Math.round(len * 10 + x0), thick: 0.16, lobe: 1.6, small: true, tip: 0.95, notch: 0.72 });
 }
 
 /** A vegetable garden asleep in the snow (27 Dec sheet): dark planks, a soft heap on every row and a few winter cabbages that look out. */
