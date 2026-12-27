@@ -105,6 +105,8 @@ export function round(t: T, rTop: number, rBottom: number, h: number, c: Tone, x
 /** A flat round top at height y. */
 export function lid(t: T, r: number, c: Tone, x: number, y: number, z: number, sides = 8): THREE.Mesh {
   const geo = new THREE.CircleGeometry(r, sides, Math.PI / 4).rotateX(-Math.PI / 2);
+  // A fan from its first corner instead of from the middle: two triangles fewer, the same flat face.
+  geo.setIndex(Array.from({ length: sides - 2 }, (_, i) => [1, i + 2, i + 3]).flat());
   const m = new THREE.Mesh(geo, typeof c === 'string' ? shade(c) : c);
   m.position.set(x, y, z);
   t.add(m);

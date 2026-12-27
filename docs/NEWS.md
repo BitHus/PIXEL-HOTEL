@@ -1,3 +1,6 @@
+- 27 Dec (bundle, not live yet): every level from 2 to 100 now gives a gift (tap your level); happy guests leave a thanks pouch and a good evening a chest.
+- 27 Dec (bundle, not live yet): new sounds (getting hit, mine fights, jumping, beach, carnival, caves) and 25 old furniture pieces made again in real wood, stone and metal.
+- 27 Dec (bundle, not live yet): the doll is large in the wardrobe, a first find says what it is for, empty taps now tell you so, the beach opens on the sea, and clothes in your bag show your own colours.
 - 27 Dec (bundle, not live yet): four more crypt foes got a blow of their own: the double slime hops twice, the chest snaps after you three times, the shield bearer cracks the floor in a line, the bell keeper strikes in two beats (step out, then back in).
 - 27 Dec (bundle, not live yet): the rest of the sweet set is rebuilt from its sheet: table for two, gumdrop lamp, lollipop lamp, sugar vase, double lantern, gumball chair, spinning rug and jelly throne.
 - 27 Dec (bundle, not live yet): South Beach is rebuilt from the sheets (boathouse, smoke hut, cottage, stalls, boats, small things; first pass).

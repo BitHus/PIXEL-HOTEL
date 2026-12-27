@@ -7,7 +7,7 @@ const row = (level: number) => levelGiftRows(createNewPlayer(undefined, 0)).find
 
 describe('level card words', () => {
   it('names a fixed gift, a choice and a milestone that comes later', () => {
-    expect(giftText(gift(2))).toBe('3 × Carrot seeds');
+    expect(giftText(gift(2))).toBe('3 × Carrot seeds, Prep table');
     expect(giftText(gift(5))).toMatch(/^Choose 1: .+, .+ or .+$/);
     expect(giftText(gift(100))).toBe("The hearthkeeper's cloak");
     for (const g of LEVEL_GIFTS) expect(giftText(g).length, `level ${g.level}`).toBeGreaterThan(2);

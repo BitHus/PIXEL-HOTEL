@@ -112,11 +112,28 @@ export function sideRoadAhead(at: { x: number; y: number }): { x: number; z: num
 
 /** THE PARK: how near the camera stands (the path, the next clearing and the trees round you). */
 export const WOODS_ZOOM = 0.92;
-/** The park's (and South Beach's) arrival frame: you in the middle of the free area at WOODS_ZOOM. */
+/** The park's arrival frame: you in the middle of the free area at WOODS_ZOOM. */
 export function frameWoods(rig: CameraRig, at: { x: number; y: number }, free: FreeArea): void {
   const me: THREE.Vector3[] = [];
   corners(me, at.x / U - AV_PAD, at.y / U - AV_PAD, 2 * AV_PAD, AV_H);
   rig.frame(me, free, WOODS_ZOOM);
+}
+
+/** 27 DEC (play test: you came to the beach and saw a shed and the town wall): onto South Beach you look at the sea (south). */
+export const BEACH_ARRIVAL_YAW = Math.PI;
+/** How far out (units past you) the beach's first view reaches, and the least it zooms out for it. */
+const BEACH_AHEAD = 17;
+const BEACH_ZOOM = 0.8;
+/** Where that view's middle lies (units past you): the first look along the beach starts and ends there too (beach/beach3d.ts). */
+export const BEACH_LOOK_AHEAD = 7;
+/** You low in the picture, the sand and the water above you. */
+export function frameBeach(rig: CameraRig, at: { x: number; y: number }, free: FreeArea): void {
+  const pts: THREE.Vector3[] = [];
+  const x = at.x / U;
+  const z = at.y / U;
+  corners(pts, x - AV_PAD, z - AV_PAD, 2 * AV_PAD, AV_H);
+  pts.push(new THREE.Vector3(x, 0, z + BEACH_AHEAD));
+  rig.frame(pts, free, BEACH_ZOOM);
 }
 
 /** True when the arrival frame of `room` is the whole picture: no phone zoom-in to the avatar after it (the square shows its stalls,

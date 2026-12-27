@@ -51,7 +51,7 @@ export function setupForge3d(h: Forge3dHooks) {
     return at ? { x: at.c + ANVIL.x, z: at.r + ANVIL.z } : null;
   };
 
-  const scene = new ForgeScene3d(h.scene);
+  const scene = new ForgeScene3d(h.scene, () => me.c.root);
   let last = 0;
   /** At the anvil: the view is, or goes, behind the doll. */
   let look = false;
@@ -152,6 +152,7 @@ export function setupForge3d(h: Forge3dHooks) {
   /** The doll on its step before the anvil: the hammer in the hand at our side (the doll's L bone), the tongs in the other. After its own update of this frame. */
   function smithPose(): void {
     const c = me.c;
+    c.handsBusy = scene.on;
     if (!scene.on || c.walking) {
       if (ourArm && c.gestureNow === 'hammer') c.gesture(null);
       ourArm = false;

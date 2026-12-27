@@ -17,7 +17,7 @@ import './progress3d.css';
 import '../../ui/surveyCard.css';
 import * as THREE from 'three';
 import {
-  CATCH_TYPES, LAND_DOOR_TARGET, FIRST_TEN_STEPS, GEMS_GAIN_ID, GUIDE_V2_KEY, bonusGuideV2, guideV2Current, guideV2ForPlayer, guideV2Forced, guideV2Step, parseGuideV2, serializeGuideV2, skipGuideV2, skipGuideV2Forced, skipGuideV2All,
+  CATCH_TYPES, tapCards, LAND_DOOR_TARGET, FIRST_TEN_STEPS, GEMS_GAIN_ID, GUIDE_V2_KEY, bonusGuideV2, guideV2Current, guideV2ForPlayer, guideV2Forced, guideV2Step, parseGuideV2, serializeGuideV2, skipGuideV2, skipGuideV2Forced, skipGuideV2All,
   starterSeedsFor, tickGuideV2, replayGuideV2, guideV2Finished, brewCards, type GuideV2State, LEVEL_TOTAL_XP, MINE_UNLOCK_LEVEL, firstTenGoal, getFurnitureType, isBasicTool, getMaterialType, rodUpgradeCost, pickUpgradeCost, mineGearCost, mineGearName, surveyUnlocked, guestsTrayCanServe, guidePointerKind,
   guideAutoEvents, guideBrewWait, brewWaitPoints, type BrewWait, guideStock, guideWaiting, newEntries, pointsFree, travelGuide, squarePointerAt, xpForNextLevel,
   barrelStateEvents, barrelStepsAside, BREW_STILL_LINE, brewClock, GUIDE_COLLECT_STEP, guideV2CurrentAside, LAND_DEED_KEY, GUIDE_TURN_STEP, skipTurnStep, turnAdd, turnedEnough, turnStepLapses, guideV2CanDoNow, landDeedDue, onOwnLand, isDrinkId, isFoodId,
@@ -524,7 +524,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     // In a run nothing points at the gift: the dot waits until you are back. While the first guest is taught the line has no button.
     if (run || giftHint.waiting === 0) toast(line);
     else if (ui.classList.contains('g2-focus')) toast(withGiftLine(line, true));
-    else toast(withGiftLine(line, true), { label: 'Open', gold: true, run: () => panels.show('level') });
+    else toast(withGiftLine(line, true), { label: 'Open', run: () => panels.show('level') });
   };
   /** RUN 3D-5 #18: set once the guide v2 state exists (below); an untouched guide of a returning player becomes done. */
   let guideVeteran: ((level: number) => void) | null = null;
@@ -902,6 +902,8 @@ export function setupProgress3d(h: Progress3dHooks) {
   /** DRY TAPS (guideFocus.ts restockStep), polled. */
   let v2Taps: TavernView['taps'] | null = null;
   let v2DrinkInBag = false;
+  /** Mugs from the bag fit on a tap here. */
+  let v2CanLoad = false;
   let v2BrewAts: number[] = [];
   /** LAND MARKS: a seed is in the bag (the plant step's mark needs one; polled). */
   let v2HasSeed = false;
@@ -982,6 +984,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     v2Brews = t.brews;
     v2Taps = t.taps;
     v2DrinkInBag = drinksInBag;
+    v2CanLoad = drinksInBag && kind === 'shop' && tapCards(h.roomItems().filter((i) => getFurnitureType(i.typeId).taps).map((i) => i.uid), t.taps, inv.materials).some((c) => c.options.length > 0);
     v2Cooks = t.cooks;
     // T15B-1 (tester 15 Dec B): the decorate step looped for a player who bought from First buys (no wall piece there). In the TAVERN any
     // new piece placed ticks it (decorateTarget.ts tavernPieceCount); elsewhere only a wall piece counts, as before.
@@ -1205,7 +1208,8 @@ export function setupProgress3d(h: Progress3dHooks) {
     const restock = v2On() ? restockStep({
       inTavern: h.roomKind() === 'shop' && !h.inRealm?.() && h.runOn() === null,
       brewed: v2.done.includes('brew'), taps: v2Taps, drinkInBag: v2DrinkInBag, brewReady: v2Brews.some((b) => b.readyAt <= Date.now()),
-      busy: placingDecor || v2Dish || v2Cooks.length > 0,
+      // A dish on the stove is only in the way while it is being cooked for the lesson (27 Dec: one left standing hid the empty taps).
+      busy: placingDecor || v2Dish || (v2Cooks.length > 0 && v2Lead === 'cook'), lesson: v2CanLoad && guideV2CanDoNow(v2, 'load_tap'),
     }) : null;
     const step = v2On() ? ((v2Picked ? guideV2Step(v2Picked) : null) ?? guideV2Forced(v2) ?? (restock ? guideV2Step(restock) : null) ?? (keep ? guideV2Step(keep) : null) ?? guideV2CurrentAside(v2, aside)) : null;
     v2Lead = step?.id ?? null;
@@ -1457,7 +1461,9 @@ export function setupProgress3d(h: Progress3dHooks) {
     // ready mark, waitStep) never does, so a filled barrel or any ready station can no longer lock the camera.
     // VERIFY 20 DEC: while guests wait to be served first (the pill says 'Serve guests') nothing peeks: the garden door took the view and
     // left the avatar off screen with two guests waiting.
-    const explicit = v2ServeFirst ? null : (there?.target ?? decorateTarget(step?.id ?? null, own, decPh ?? 'buy', inTavernDeco) ?? null);
+    // 27 DEC (play test: at every step for the land the view swung off to the garden door, away from the player): the door shows itself once a
+    // visit; after that its arrow at the edge points the way.
+    const explicit = v2ServeFirst || (landDoorRing && doorShown) ? null : (there?.target ?? decorateTarget(step?.id ?? null, own, decPh ?? 'buy', inTavernDeco) ?? null);
     // OW-2: each cook phase is a fresh peek (the dish turning ready brings the stove back into view once, then the hatch).
     const peekKey = explicit ? `${step?.id ?? ''}:${cookPh ?? ''}:${JSON.stringify(explicit)}` : null;
     const s = h.toScreen(top.set(spot.x, spot.y + 0.6, spot.z));
@@ -1486,8 +1492,11 @@ export function setupProgress3d(h: Progress3dHooks) {
     const zoomF = inTavernNow && zoomKey !== null && peekZoomKey !== zoomKey && h.zoomOut ? (landDoorRing ? peekZoomDoor : peekZoom)(s, avatarScreen(), peekRect(cardBottom, pad)) : 1;
     // CAM 13 DEC: a target already in view (no shift, no zoom) does not use up its one peek (guidePeek.ts peekStep `needed`).
     const offScreen = s.x < 0 || s.y < 0 || s.x > innerWidth || s.y > innerHeight;
-    const pk = peekStep(peekV2, peekKey, now, h.walking() || pressAt > 0, zoomF < 1 || Math.abs(dx) + Math.abs(dy) > 1, offScreen && v2Walked);
+    // A message with a button asks something here: the view stays.
+    const asks = ui.querySelector('.toast:not([hidden]) .toast-action') !== null;
+    const pk = peekStep(peekV2, peekKey, now, h.walking() || pressAt > 0 || asks, zoomF < 1 || Math.abs(dx) + Math.abs(dy) > 1, offScreen && v2Walked);
     peekV2 = pk.state;
+    if (landDoorRing && pk.state.done) doorShown = true;
     // The second peek is for a walk that carried the target off the screen, not for the zoom that went home after the first.
     v2Walked = h.walking() || (v2Walked && !pk.allow);
     if (!pk.allow) {
@@ -1510,6 +1519,8 @@ export function setupProgress3d(h: Progress3dHooks) {
   let turnShownMs = 0;
   /** The hearth step turned the view back to the hearth: 1 = at its start, 2 = also when the player was stuck. */
   let hearthTurn = 0;
+  /** The view went to the garden door already. */
+  let doorShown = false;
   /** R2-2: the peek key that already had its zoom-out (one per target). */
   let peekZoomKey: string | null = null;
   /** The avatar walked since the last peek. */

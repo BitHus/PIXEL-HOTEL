@@ -157,7 +157,7 @@ export class GuestViews3d {
   private mapAt: ReturnType<typeof tableMapSpot> = null;
   private map: THREE.Mesh | null = null;
   private readonly views = new Map<number, GuestView>();
-  private readonly root = new THREE.Group();
+  private readonly root = Object.assign(new THREE.Group(), { name: 'guests3d' });
   /** The height of the seat with this item uid (set by the tavern, which knows the room's items). */
   seatY: (uid: number) => number | undefined = () => undefined;
   /** Midwinter Lights: some guests come in warm clothes (set by the tavern while the season is on; guests already shown keep their look). */

@@ -160,6 +160,7 @@ export class Character {
     this.seed = seed;
     this.look = look;
     this.root.add(this.shadow);
+    this.root.userData.doll = true; // a close look finds who walks through its picture (station/forgeScene3d.ts)
     this.setLook(look);
     this.place();
     // The connected body (people/body3d.ts) loads once; figures made before it swap to it when it arrives.
@@ -347,8 +348,10 @@ export class Character {
     if (this.heldObj) this.heldObj.visible = on;
     this.bone('handR').scale.setScalar(on ? fistOf(this.heldId) : 1);
   }
+  /** FORGE 27 DEC: the hands are busy with what a close look draws itself: the tool from the bag waits out of sight (`hold(null)` gives it back, not away). */
+  handsBusy = false;
   private get handFull(): boolean {
-    return this.heldId !== null && !this.carrying && this.state !== 'lie' && !putsAway(this.gest, holdOf(this.heldId)) && !(this.gest === 'cheer' && this.heldBend);
+    return this.heldId !== null && !this.handsBusy && !this.carrying && this.state !== 'lie' && !putsAway(this.gest, holdOf(this.heldId)) && !(this.gest === 'cheer' && this.heldBend);
   }
 
   /** Something in the right hand (null = empty). */

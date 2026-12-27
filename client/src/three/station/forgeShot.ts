@@ -30,6 +30,14 @@ export function forgeView(w: number, h: number): View {
   return { eye: VIEW.eye, look: [VIEW.look[0] - 0.2 * wide, VIEW.look[1], VIEW.look[2]], fov: VIEW.fov - 4 * wide };
 }
 
+/** Somebody at `p` (the set's own frame) would stand in the picture: between the eye and the anvil, or up against your doll. */
+const CLEAR = 1.15;
+export function inTheWay(p: { x: number; z: number }): boolean {
+  const [ex, , ez] = VIEW.eye;
+  const t = Math.max(0, Math.min(1, (p.x * ex + p.z * ez) / (ex * ex + ez * ez)));
+  return Math.hypot(p.x - ex * t, p.z - ez * t) < CLEAR || Math.hypot(p.x - SMITH.x, p.z - SMITH.z) < CLEAR;
+}
+
 // ---- THE WORK: one bar after the other. The bar comes out of the fire on the tongs, two blows, done.
 export const FETCH_MS = 200;
 export const BLOWS = 2;

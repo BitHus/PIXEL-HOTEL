@@ -25,7 +25,7 @@ export interface ChopPicture {
   done: boolean;
 }
 
-const V = new THREE.Vector3();
+const [V, BY] = [new THREE.Vector3(), new THREE.Vector3()];
 const AROUND = 26;
 
 /** A piece of it from `u0` to `u1`, its middle on x 0 and its foot on y 0. uv.y = 0 on the skin, 1 (middle) to 2 (rim) on a cut face; uv.x = the place along it. */
@@ -132,7 +132,8 @@ export class ChopScene3d extends CloseLook3d {
 
   constructor(scene: THREE.Scene) {
     super('chopSet', chopView, 1.75);
-    this.away = (o) => o.name === 'wordSign' || o.name === 'particles3d';
+    // A table in the taproom: a guest who walks between the lens and the board is not drawn; behind the board they are.
+    this.away = (o) => o.name === 'wordSign' || o.name === 'particles3d' || (o.parent?.name === 'guests3d' && this.root.worldToLocal(o.getWorldPosition(BY)).z > -0.3);
     this.mood = { white: 0.7, lamp: 0.55, sky: 0.8, fill: 1.05 };
     this.wall = panWall({ value: 1 });
     this.shade = new THREE.Mesh(new THREE.PlaneGeometry(0.035, 1).rotateX(-Math.PI / 2), shader({}, `

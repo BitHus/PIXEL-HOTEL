@@ -16,6 +16,7 @@ import { CLOTHING_SETS, TIDY_ENABLED, TRAY_MAX, getClothing, lastTableProgress, 
 import { el } from '../../ui/dom.ts';
 import { mineGearLine } from '../../ui/itemCard.ts';
 import { clothingIconUrl } from '../../ui/itemIcon.ts';
+import { dyeClothes } from './clothingDye.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import { buildSlot } from '../../ui/slot.ts';
 import { rarityNameEl } from '../../ui/rarityName.ts';
@@ -93,6 +94,7 @@ export function createWardrobePanel3d(parent: HTMLElement, d: WardrobeDeps): War
       const saved = await d.wear(next);
       const ok = sameLook(saved, tidyLook(next));
       look = saved;
+      await dyeClothes(saved); // a kept outfit can bring other cloth colours
       preview?.setLook(saved);
       if (ok) preview?.cheer();
       done(ok);
@@ -300,6 +302,7 @@ export function createWardrobePanel3d(parent: HTMLElement, d: WardrobeDeps): War
       preview = createLookPreview('wd3d-preview', look, 1, true);
       figure.replaceChildren(preview.el);
       draw();
+
     },
     closed() {
       preview?.dispose();

@@ -1,5 +1,5 @@
 // THE CHOPPING GAME and the skip (27 Dec), played with real touches (or the mouse from 1000 px wide).
-// node e2e/tools/chop-view-27dec.mjs <port> <outdir>   (VP=WxH, FOOD=id, LEVEL=n, LOOK=json of the clothes, ONLY=look|skip|soak, SLOW=1: processor 4x slower)
+// node e2e/tools/chop-view-27dec.mjs <port> <outdir>   (VP=WxH, FOOD=id, LEVEL=n, LOOK=json of the clothes, ONLY=look|skip|soak|spots, SLOW=1: processor 4x slower)
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 
@@ -52,6 +52,7 @@ const start = async () => {
   await page.locator(`.cooking-panel [data-food="${food}"] button.primary`).first().click();
 };
 
+if (process.env.DBG) page.on('console', (m) => { if (m.text().startsWith('WALLDBG')) log(m.text()); });
 try {
   await page.goto(`http://127.0.0.1:${port}/three.html?e2e&stage=0`, { timeout: 90000 });
   await page.getByLabel('Display name').fill('Tess', { timeout: 60000 });
@@ -82,6 +83,44 @@ try {
   await page.waitForFunction(() => !window.__ph3d.me.c.walking, null, { timeout: 40000 });
   log("frames per s", await page.evaluate(() => new Promise((d) => { let n = 0; const t = performance.now(); const f = () => { n++; performance.now() - t < 1000 ? requestAnimationFrame(f) : d(n); }; f(); })));
   await shot("room");
+  if (only === 'spots') {
+    // Every place the rules allow for the table (32 px apart, each way round); SPOTS="x,y,facing ..." = a picture of the board from there.
+    const all = await page.evaluate(async () => {
+      const { api, view, build } = window.__ph3d;
+      const out = [];
+      await api.pickUpItem(90001);
+      for (const facing of ['down', 'right', 'up', 'left']) for (let y = 0; y <= 320; y += 16) for (let x = 0; x <= 640; x += 32) {
+        const r = await api.placeItem(90001, { center: { x, y }, facing, snap: true });
+        if (!r) continue;
+        const t = api.state.items.find((i) => i.uid === 90001);
+        out.push(`${t.x},${t.y},${t.facing}`);
+        await api.pickUpItem(90001);
+      }
+      view.setItems(api.state.items); build.setItems(api.state.items);
+      return [...new Set(out)];
+    });
+    log(all.length, 'spots', all.join(' '));
+    for (const spot of (process.env.SPOTS ?? '').split(' ').filter(Boolean)) {
+      const ok = await page.evaluate(async (spot) => {
+        const { api, view, build, tavern } = window.__ph3d;
+        const [x, y, facing] = spot.split(',');
+        await api.pickUpItem(90001);
+        const r = await api.placeItem(90001, { center: { x: Number(x), y: Number(y) - (facing === 'down' ? 16 : 32) }, facing, snap: true });
+        view.setItems(api.state.items); build.setItems(api.state.items);
+        await tavern.store.refresh();
+        return !!r;
+      }, spot);
+      if (!ok) { log(spot, 'refused'); continue; }
+      await start();
+      const came = await page.waitForFunction(() => window.__ph3d.tavern.chopping()?.ready, null, { timeout: 15000 }).then(() => true, () => false);
+      log(spot, came ? 'board' : 'NO BOARD', await state());
+
+      await shot(spot.replaceAll(',', '_'));
+      await page.keyboard.press('Escape');
+      await wait(1200);
+    }
+    throw new Error('only');
+  }
   if (process.env.SLOW) await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   await start();
   await page.locator('.chop3d-look').waitFor({ timeout: 15000 });

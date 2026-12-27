@@ -10,7 +10,7 @@ import { ORDERS_LEARN_RENOWN } from '../../ui/ordersStripLogic.ts';
 import { RAMP_START_TOAST } from './renownText.ts';
 import {
   NO_GUEST, TRAY_MAX, tapCards, tapOf, OVEN_UID, BARREL_REACH_PX, barrels, stoves, type DrinkId, type FoodId, type CropId, bagDishes, brewOf, brewReady, brewReadyInMs, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestPatience, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
-  standPointFor, tapCapOf, stashPieces, stashPoint, houseGlance, innDoorSpots, supplyGoal, supplyHint, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, firstGuestsPatient, secondTableOpen, tavernSeats, kitchenZone, type FurnitureItem, type GameAPI, type MaterialId, type MenuRowView, type Point, type Room,
+  standPointFor, tapCapOf, stashPieces, stashPoint, houseGlance, innDoorSpots, supplyGoal, supplyHint, isRestock, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, firstGuestsPatient, secondTableOpen, tavernSeats, kitchenZone, type FurnitureItem, type GameAPI, type MaterialId, type MenuRowView, type Point, type Room,
   paletteColor,
   BAR_PATIENCE_WARN_MS,
 } from '@pixel-hotel/shared';
@@ -176,11 +176,12 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   const { api, me, room, toast } = h;
   // T14-2 (tester 14 Dec: the tavern ran dry at the end of the first hour and nothing said where turnips and potatoes come from).
   const TRY_NEXT_ACTION = { label: 'Try next', run: () => window.dispatchEvent(new CustomEvent('trynext-open')) };
-  /** The out-of-supply line (shared supplyHint.ts) when the crops are gone (buy / plant / grow), else null. */
+  /** The out-of-supply line (shared supplyHint.ts) when the crops are gone (buy / plant / grow), '' = said elsewhere, else null. */
   async function supplyLine(): Promise<string | null> {
     try {
       const [p, tv] = await Promise.all([api.getPlayer(), api.getTavern()]);
       const hint = supplyHint({ materials: p.materials, tavern: tv, landOpen: stageOpen('land'), who: p });
+      if (isRestock(hint) && tv.open !== false) return ''; // the line at the top says it, and stays (game/supplyHint3d.ts)
       return hint !== null && (hint.kind === 'buy' || hint.kind === 'plant' || hint.kind === 'grow') ? `${hint.line}.` : null;
     } catch {
       return null;
@@ -1186,7 +1187,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         // Owner 4 Dec: nothing to serve = nobody comes (shared serveReady.ts); once per quiet spell. T14-2 (tester 14 Dec): with nothing
         // left to brew or cook either, the toast says where the crops come from (shared supplyHint.ts) and opens Try next.
         void supplyLine().then((line) =>
-          line !== null ? toast(line, TRY_NEXT_ACTION) : toast('Restock for new guests. Load a tap or cook.', { label: 'Taps', run: () => panels.openTaps() }),
+          line === '' ? undefined : line !== null ? toast(line, TRY_NEXT_ACTION) : toast('Restock for new guests. Load a tap or cook.', { label: 'Taps', run: () => panels.openTaps() }),
         );
         break;
       case 'ran_dry': {

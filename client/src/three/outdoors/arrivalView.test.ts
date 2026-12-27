@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { BUILD_CELL, squareArrival, squareArrivalSpots, squareRoom, squareScene, squareTavernArrival, squareTavernDoorSpot, TOWN } from '@pixel-hotel/shared';
+import { beachCoast, BUILD_CELL, squareArrival, squareArrivalSpots, squareRoom, squareScene, squareTavernArrival, squareTavernDoorSpot, TOWN } from '@pixel-hotel/shared';
 import { createCameraRig } from '../core/cameraRig.ts';
+import { freeArea } from '../core/freeArea.ts';
 import { U } from '../kit.ts';
-import { arrivalFree, arrivalKeepsZoom, arrivalPoints, frameArrival, frameSquareSelf, frameTavernDoor, sideKeep, SQUARE_ARRIVAL_YAW, SQUARE_PHONE_YAW, squareArrivalYaw, squarePhoneFree, squareZoomSpan } from './arrivalView.ts';
+import { BEACH_ARRIVAL_YAW, frameBeach, arrivalFree, arrivalKeepsZoom, arrivalPoints, frameArrival, frameSquareSelf, frameTavernDoor, sideKeep, SQUARE_ARRIVAL_YAW, SQUARE_PHONE_YAW, squareArrivalYaw, squarePhoneFree, squareZoomSpan } from './arrivalView.ts';
 
 describe('square arrival view (SQ2 FIRST VIEW; was FIXLIST tester 3 Dec evening #7)', () => {
   const room = squareRoom();
@@ -182,4 +183,20 @@ describe('S27-5: the square opens on you, also with a turned camera or out of a 
       }
     });
   }
+});
+
+describe('27 Dec: onto South Beach you see the sea', () => {
+  it('at 360 x 780 you and the water in front of you are both in the free area', () => {
+    const at = { x: 11.5 * BUILD_CELL, y: 5 * BUILD_CELL };
+    const rig = createCameraRig({ x: at.x / U, z: at.y / U });
+    rig.setSize(360, 780);
+    rig.faceYaw(BEACH_ARRIVAL_YAW);
+    frameBeach(rig, at, freeArea(360, 780));
+    const me = rig.toScreen(new THREE.Vector3(at.x / U, 1, at.y / U));
+    const sea = rig.toScreen(new THREE.Vector3(at.x / U, 0, ((beachCoast(11.5) + 1) * BUILD_CELL) / U));
+    expect(Math.abs(me.x - 180)).toBeLessThan(30);
+    expect(me.y).toBeLessThan(700);
+    expect(sea.y).toBeGreaterThan(110);
+    expect(sea.y).toBeLessThan(me.y - 200);
+  });
 });

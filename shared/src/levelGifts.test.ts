@@ -61,11 +61,12 @@ describe('level gifts: taking them', () => {
     expect(got.player).toEqual(up.player);
     expect(levelCard(got).rows.find((r) => r.level === 40)!.state).toBe('taken');
   });
-  it('level 1 has nothing to take; level 2 has its seeds, once', () => {
+  it('level 1 has nothing to take; level 2 has its seeds and a prep table, once', () => {
     expect(claimLevelGifts(at(1), 1)).toBeNull();
     const s = at(2);
     const got = claimLevelGifts(s, 7)!;
     expect(count(got, 'carrot_seed') - count(s, 'carrot_seed')).toBe(3);
+    expect(count(got, 'prep_table') - count(s, 'prep_table')).toBe(1);
     expect(got.ledger.at(-1)).toMatchObject({ reason: 'level_gift', note: 'level:2', goldDelta: 0, at: 7 });
     expect(got.player.wallet).toEqual(s.player.wallet);
     expect(claimLevelGifts(got, 8)).toBeNull();
