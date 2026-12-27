@@ -66,12 +66,12 @@ interface Base {
 /** Per material: the body note, and the noise colour. */
 export const BASE: Record<BlockMaterial, Base> = {
   wood: { wave: 'triangle', hz: 210, s: 0.07, g: 0.1, filter: 'bandpass', noiseHz: 900, noiseG: 0.06 },
-  stone: { wave: 'square', hz: 150, s: 0.06, g: 0.06, filter: 'bandpass', noiseHz: 2200, noiseG: 0.12 },
+  stone: { wave: 'square', hz: 150, s: 0.06, g: 0.06, filter: 'bandpass', noiseHz: 2200, noiseG: 0.08 },
   soil: { wave: 'sine', hz: 100, s: 0.09, g: 0.12, filter: 'lowpass', noiseHz: 500, noiseG: 0.12 },
   sand: { wave: 'sine', hz: 130, s: 0.08, g: 0.07, filter: 'bandpass', noiseHz: 1200, noiseG: 0.1 },
-  glass: { wave: 'sine', hz: 1500, s: 0.12, g: 0.07, filter: 'highpass', noiseHz: 5000, noiseG: 0.04 },
-  leaf: { wave: 'sine', hz: 300, s: 0.05, g: 0.03, filter: 'highpass', noiseHz: 3000, noiseG: 0.08 },
-  metal: { wave: 'triangle', hz: 700, s: 0.16, g: 0.07, filter: 'bandpass', noiseHz: 3500, noiseG: 0.05 },
+  glass: { wave: 'sine', hz: 1500, s: 0.12, g: 0.036, filter: 'highpass', noiseHz: 5000, noiseG: 0.02 },
+  leaf: { wave: 'sine', hz: 300, s: 0.05, g: 0.03, filter: 'highpass', noiseHz: 3000, noiseG: 0.045 },
+  metal: { wave: 'triangle', hz: 700, s: 0.16, g: 0.045, filter: 'bandpass', noiseHz: 3500, noiseG: 0.04 },
 };
 
 /** The parts of one block sound. `progress` only matters for 'hit'. */
@@ -96,7 +96,7 @@ export function blockVoice(material: BlockMaterial, kind: BlockSound, progress: 
       { t: 'tone', wave: b.wave, f0: hz * 1.3, f1: hz * 0.7, s: b.s * 2, g: b.g * 1.3 * vol },
       { t: 'hiss', s: 0.16, g: b.noiseG * 1.8 * vol, filter: b.filter, freq: b.noiseHz },
     ];
-    if (material === 'glass') parts.push({ t: 'tone', wave: 'sine', f0: 2400 * v.pitch, f1: 3200 * v.pitch, s: 0.14, g: 0.04 * vol, delay: 0.03 });
+    if (material === 'glass') parts.push({ t: 'tone', wave: 'sine', f0: 1600 * v.pitch, f1: 2100 * v.pitch, s: 0.14, g: 0.02 * vol, delay: 0.03 });
     return parts;
   }
   const hz = b.hz * progressPitch(progress) * v.pitch;

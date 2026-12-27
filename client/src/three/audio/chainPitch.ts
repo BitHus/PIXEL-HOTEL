@@ -14,4 +14,6 @@ export function chainHit(c: Chain, now: number): Chain {
   return { step: inside ? Math.min(CHAIN_MAX_STEPS - 1, c.step + 1) : 0, at: now };
 }
 
-export const chainPitch = (step: number): number => Math.pow(CHAIN_STEP_RATIO, Math.max(0, Math.min(CHAIN_MAX_STEPS - 1, step)));
+/** Glass and metal start high already: they climb two steps at most, or a quick row turns shrill. */
+export const CHAIN_BRIGHT_TOP = 2;
+export const chainPitch = (step: number, top = CHAIN_MAX_STEPS - 1): number => Math.pow(CHAIN_STEP_RATIO, Math.max(0, Math.min(top, step)));

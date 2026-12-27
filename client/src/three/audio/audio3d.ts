@@ -10,7 +10,7 @@ import { browserStorage } from '../../api/saveStorage.ts';
 import { reelTickPitch, reelTickStep } from '../../lakeside/lakeFeel.ts';
 import { Sound } from '../../audio/sound.ts';
 import { findEffectsOn, setFindEffects, setFindSound } from '../../ui/findMoment.ts';
-import { chainHit, chainPitch, newChain } from './chainPitch.ts';
+import { CHAIN_BRIGHT_TOP, chainHit, chainPitch, newChain } from './chainPitch.ts';
 import { blockMaterial, blockVoice, HOLD_GAP_MS, variation, type BlockMaterial, type BlockSound } from './blockVoice.ts';
 import { blockSfx,fishSfx, musicFor3d, SFX3D, STEP_EVERY_S, tavernSfx, type Sfx3d } from './audioMap3d.ts';
 import { ambienceGain, scaleParts, type BedWeather } from '../../audio/ambienceMix.ts';
@@ -24,7 +24,7 @@ import { ceremonyTone, drumRoll, fightCue, rankBangCue, rareDropCue, type FightC
 import { surpriseCue } from './surpriseCues3d.ts';
 import { bungPop, caskFill, caskKnock, caskPlop, tapOpen, tapShut, tapSputter } from './barCues3d.ts';
 import { DAY_GAP_MS, dayParts, type DayCue } from './dayCues3d.ts';
-import { bubble, caveDrip, crowCaw, deepRumble, frogVoice, sizzle, toastClink, frogCroak, gullCry, millCreak, stoneHum, birdChirp, callBellDing, guestYay, ripeChime, songChime, springBoing, toyDoor, ballKick, cheer, partyCheer, chatter, cricket, errorBuzz, fanfare, fireCrackle, coinShower, kaChing, laugh, mugClink, nightBell, pillClink, pourGurgle, toastChime, uiTick, whoosh, windGust, type CuePart } from './cues3d.ts';
+import { ballKick, birdChirp, bubble, callBellDing, catPurr, caveDrip, chatter, cheer, coinShower, cricket, crowCaw, type CuePart, deepRumble, dogWoof, errorBuzz, fanfare, fireCrackle, frogCroak, frogVoice, guestYay, gullCry, kaChing, laugh, millCreak, mugClink, nightBell, orderKnock, partyCheer, pillClink, pourGurgle, ripeChime, setDown, shatter, sizzle, songChime, springBoing, squish, stoneHum, toastChime, toastClink, toyDoor, uiTick, whoosh, windGust } from './cues3d.ts';
 import { bitePlunge, fishSplash, landedFlourish, lineZing, nibblePlip, rodClick, rodCreak, strikeZing } from './fishCues3d.ts';
 import { footstep, placeSurface, type Surface } from './surfaces3d.ts';
 import { toastCue, watchToasts } from './uiCues3d.ts';
@@ -38,8 +38,8 @@ import type { RodTier } from '../fx/toolTiers3d.ts';
 import type { SweepTier } from '@pixel-hotel/shared';
 import { chipLookOf } from '../fx/moneyChips.ts';
 import { CampfireLoop, campfireLevel, FIRE_LOOP_GAIN, popGapMs } from './campfireLoop3d.ts';
-import { anvilTaps, canalPlop, surfWash, tavernSpill, townBell, waterDrop } from './townCues.ts';
-import { HourBell, TOWN_PANEL_DUCK, TownClock, townCues, townHearing, townLoopTargets, type TownCue, type TownSoundMap } from './townMix.ts';
+import { anvilTaps, canalPlop, surfWash, tavernSpill, waterDrop } from './townCues.ts';
+import { TOWN_PANEL_DUCK, TownClock, townCues, townHearing, townLoopTargets, type TownCue, type TownSoundMap } from './townMix.ts';
 
 /** Device key of the Settings > Sound 'Ambience' toggle ('0' = off; default on). */
 const AMBIENCE_KEY = 'pixelhotel.ambience3d';
@@ -49,13 +49,13 @@ const BARD_MUSIC_DUCK = 0.4;
 const PLAIN_SFX_MS = 250;
 /** SQ8: no town frame for this long = the square is gone (a run or the land opened over it): silence. */
 const TOWN_STALE_MS = 600;
-/** SQ8: between two strokes of the hour bell. */
-const BELL_GAP_MS = 1600;
+/** The town clock at night: this much of its daytime strength. */
+const CLOCK_NIGHT = 0.45;
 
 /** FISHING FEEL 17 DEC cue throttle gaps in ms (fishCues3d.ts). */
 const FISH_CUE_GAP_MS = { nibble: 150, plunge: 300, strike: 300, zing: 380, creak: 700, leap: 250, landed: 800 } as const;
 /** THE LIVING TAVERN cue names (cues3d.ts) with their throttle gap in ms. */
-const CUE_GAP_MS = { gurgle: 70, clink: 120, kaching: 180, yay: 600, cheer: 900, party: 3000, laugh: 1500, bell: 1500, tick: 40, whoosh: 120, toast: 350, fanfare: 1200, error: 250, step: 110, pill: 90, ripe: 700, buy: 300, quest: 1500, unhappy: 2500, empty: 1200, dry: 800, ready: 1500, kitchenOne: 250, crows: 2500 } as const;
+const CUE_GAP_MS = { order: 250, pop: 60, pet: 600, gurgle: 70, clink: 120, kaching: 180, yay: 600, cheer: 900, party: 3000, laugh: 1500, bell: 1500, tick: 40, whoosh: 120, toast: 350, fanfare: 1200, error: 250, step: 110, pill: 90, ripe: 700, buy: 300, quest: 1500, unhappy: 2500, empty: 1200, dry: 800, ready: 1500, kitchenOne: 250, crows: 2500 } as const;
 
 class Audio3d {
   private sound: Sound | null = null;
@@ -81,18 +81,17 @@ class Audio3d {
   private readonly zoneHold = new ZoneHold();
   private zone: SoundZone | null = null;
   private zoneT = 0;
-  /** Day or night outdoors (soundWire3d sets it from the stage; default day). */
-  private isNight: () => boolean = () => false;
+  /** How dark it is outdoors, 0 day .. 1 night (soundWire3d: the clock that lights the world; default day). */
+  private darkness: () => number = () => 0;
+  private readonly isNight = (): boolean => this.darkness() > 0.5;
   /** The surface under the feet when a place knows it (the realm's block), else null = the place's own (surfaces3d placeSurface). */
   private surfaceAt: () => Surface | null = () => null;
 
-  /** SQ8 TOWN SOUND: the square's loops, one-shots and hour bell, and the ground under the feet there. */
+  /** SQ8 TOWN SOUND: the square's loops, one-shots, and the ground under the feet there. */
   private readonly townBed = new TownBed();
   private readonly townClock = new TownClock();
-  private readonly hourBell = new HourBell();
   private townSteps: Surface | null = null;
   private townStale = 0;
-  private bellTimer = 0;
 
   /** The town smith strikes: the delays (s) of his strokes (main.ts throws the sparks). */
   onAnvil: ((delays: readonly number[]) => void) | null = null;
@@ -104,19 +103,17 @@ class Audio3d {
     this.townSteps = surface;
     const gain = this.ambience ? ambienceGain(this.prefs?.ambienceVolume ?? AMBIENCE_DEFAULT_VOLUME) : 0;
     const out = this.sound?.output();
-    const night = this.isNight();
+    const dark = this.darkness();
     const hearing = townHearing(map, x, y);
     // The clock runs with the sound off too: the smith's sparks follow his strokes (onAnvil).
-    const cues = document.hidden ? [] : this.townClock.tick(townCues(hearing, night), Math.min(dt, 0.25) * 1000, Math.random).map(({ cue, level }) => ({ cue, level, parts: this.townVoice(cue) }));
+    const cues = document.hidden ? [] : this.townClock.tick(townCues(hearing, dark), Math.min(dt, 0.25) * 1000, Math.random).map(({ cue, level }) => ({ cue, level, parts: this.townVoice(cue) }));
     for (const c of cues) if (c.cue === 'anvil') this.onAnvil?.([...new Set(c.parts.map((p) => ('delay' in p && p.delay) || 0))]);
     if (!out || gain <= 0 || document.hidden) return this.townHush();
-    this.townBed.set(out.ctx, out.master, townLoopTargets(hearing, night, panelOpen), gain);
+    this.townBed.set(out.ctx, out.master, townLoopTargets(hearing, dark, panelOpen), gain);
     const duck = panelOpen ? TOWN_PANEL_DUCK : 1;
     for (const { cue, level, parts } of cues) {
       this.cue(scaleParts(parts, level * gain * duck), { key: `town_${cue}`, priority: 'ambient' });
     }
-    const strokes = this.hourBell.tick(new Date().getHours());
-    if (strokes > 0) this.ringHour(strokes, gain * duck);
   }
 
   /** D19 CAMPFIRE: every room frame (game/blockPlay3d.ts) with the campfire cells and the avatar (cells): a roar + crackles by distance.
@@ -146,17 +143,15 @@ class Audio3d {
   private fireStale = 0;
   private firePopAt = 0;
 
-  /** Leaving the square: the loops fade out, waiting bell strokes are dropped. */
+  /** Leaving the square: the loops fade out. */
   townStop(): void {
     window.clearTimeout(this.townStale);
     this.townSteps = null;
-    this.hourBell.reset();
     this.townClock.reset();
     this.townHush();
   }
 
   private townHush(): void {
-    window.clearTimeout(this.bellTimer);
     this.townBed.stop();
   }
 
@@ -173,9 +168,10 @@ class Audio3d {
     }
   }
 
-  private ringHour(strokes: number, gain: number): void {
-    this.cue(scaleParts(townBell(), gain), { key: 'town_bell', priority: 'ambient' });
-    if (strokes > 1) this.bellTimer = window.setTimeout(() => this.ringHour(strokes - 1, gain), BELL_GAP_MS);
+  /** The town clock strikes the hour (square/townClock3d.ts, the only hour bell there is). A town sound: it follows the Ambience slider. */
+  strikeHour(strokes: number): void {
+    const gain = this.ambience ? Math.min(1, ambienceGain(this.prefs?.ambienceVolume ?? AMBIENCE_DEFAULT_VOLUME)) : 0;
+    if (gain > 0) this.cue(scaleParts(nightBell(Math.max(1, Math.min(12, strokes))), gain * (this.isNight() ? CLOCK_NIGHT : 1)), { key: 'clock', gapMs: 2000 });
   }
 
   /** Makes the sound (once) and listens for the first tap; call before the title. */
@@ -204,9 +200,9 @@ class Audio3d {
     watchToasts((text) => this.toastSound(text));
   }
 
-  /** soundWire3d: day or night outdoors (birds or crickets). */
-  setNightSource(f: () => boolean): void {
-    this.isNight = f;
+  /** soundWire3d: how dark it is outdoors, 0..1 (birds or crickets, the market or a quiet square). */
+  setDarkSource(f: () => number): void {
+    this.darkness = f;
   }
 
   /** soundWire3d: the surface under the feet (realm blocks), null = the place's own. */
@@ -318,6 +314,19 @@ class Audio3d {
         return this.cue(whoosh(name === 'uiOpen'), { key: 'whoosh', gapMs: CUE_GAP_MS.whoosh });
       case 'step':
         return this.step();
+      case 'order':
+        return this.cue(orderKnock(Math.random), { key: 'order', gapMs: CUE_GAP_MS.order });
+      case 'place':
+        return this.cue(setDown(pitch ?? 0, Math.random), { key: 'place', gapMs: CUE_GAP_MS.pop });
+      case 'break':
+        return this.cue(shatter(pitch ?? 0.3, Math.random), { key: 'break', gapMs: CUE_GAP_MS.pop });
+      case 'purr':
+        return this.cue(catPurr(Math.random), { key: 'purr', gapMs: CUE_GAP_MS.pet });
+      case 'woof':
+        return this.cue(dogWoof(Math.random), { key: 'woof', gapMs: CUE_GAP_MS.pet });
+      case 'squish':
+      case 'squishSplit':
+        return this.cue(squish(name === 'squishSplit', Math.random), { key: name, gapMs: CUE_GAP_MS.pop });
       case 'chop':
         return this.act('axe');
       case 'treeFall':
@@ -437,7 +446,7 @@ class Audio3d {
     else this.cue(callBellDing(), { key: 'callbell', gapMs: 150 });
   }
 
-  /** D27 SMALL JOYS 2: 'clock' = the town clock strikes `v` times (square/townClock3d.ts); 'frog' = the park frog croaks as it plops. */
+  /** D27 SMALL JOYS 2: 'clock' = a bell struck `v` times (a race start); 'frog' = the park frog croaks as it plops. */
   joy(kind: 'clock' | 'frog', v = 1): void {
     if (kind === 'clock') this.cue(nightBell(Math.max(1, Math.min(12, v))), { key: 'clock', gapMs: 2000 });
     else this.cue(frogCroak(Math.random), { key: 'joyfrog', gapMs: 400 });
@@ -681,7 +690,7 @@ class Audio3d {
     if (gap < 70) return; // never a machine-gun
     this.blockAt = now;
     const v = variation(Math.random);
-    if (kind === 'break') { this.chain = chainHit(this.chain, now); v.pitch *= chainPitch(this.chain.step); } // GP3-6
+    if (kind === 'break') { this.chain = chainHit(this.chain, now); v.pitch *= chainPitch(this.chain.step, m === 'glass' || m === 'metal' ? CHAIN_BRIGHT_TOP : undefined); } // GP3-6
     this.sound?.playParts(blockVoice(m, kind, progress, v, gap < HOLD_GAP_MS && kind !== 'break'));
   }
 

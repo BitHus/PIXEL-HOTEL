@@ -45,12 +45,12 @@ export interface AmbienceState {
 
 /** Gap between two of a cue in ms [min, max] (the random gap is drawn in between). Chatter gaps shrink with the crowd. */
 export const AMBIENT_GAP_MS: Record<AmbientCue, readonly [number, number]> = {
-  crackle: [250, 1400],
+  crackle: [800, 4000],
   chatter: [2500, 6500],
   laugh: [9000, 22000],
   wind: [4000, 9000],
   bird: [1800, 7000],
-  cricket: [700, 2600],
+  cricket: [2000, 6000],
   frog: [1500, 5000],
   gull: [5000, 14000],
   creak: [6000, 15000],

@@ -54,10 +54,10 @@ export function actCue(kind: ActCue, rng: Rng, k = 1): CuePart[] {
       return [
         ...[0, 0.06, 0.12, 0.18].map((at) => ({ t: 'hiss' as const, s: 0.03, g: 0.03, filter: 'bandpass' as const, freq: 2300 * v, ...(at ? { at } : {}) })),
         { t: 'tone', wave: 'triangle', f0: 82, f1: 110, s: 0.55, g: 0.045, delay: 0.24 },
-        { t: 'tone', wave: 'sine', f0: 1047, f1: 1047, s: 0.6, g: 0.035, delay: 0.82 },
+        { t: 'tone', wave: 'sine', f0: 1047, f1: 1047, s: 0.6, g: 0.022, delay: 0.82 },
       ];
     case 'gas': // the warning: a hiss that swells for a second (GAS_TELL_MS 1200), before it bursts
-      return [0, 0.17, 0.34, 0.51, 0.68, 0.85].map((at, i) => ({ t: 'hiss' as const, s: 0.2, g: 0.012 + i * 0.006, filter: 'bandpass' as const, freq: 3600 + i * 260, ...(at ? { at } : {}) }));
+      return [0, 0.17, 0.34, 0.51, 0.68, 0.85].map((at, i) => ({ t: 'hiss' as const, s: 0.2, g: 0.02 + i * 0.01, filter: 'bandpass' as const, freq: 3600 + i * 260, a: 0.06, ...(at ? { at } : {}) }));
     case 'gasBurst': // a soft, round puff
       return [
         { t: 'tone', wave: 'sine', f0: 150, f1: 55, s: 0.2, g: 0.08 },
@@ -70,11 +70,13 @@ export function actCue(kind: ActCue, rng: Rng, k = 1): CuePart[] {
         { t: 'hiss', s: 0.04, g: 0.07, filter: 'bandpass', freq: 1900 * v, at: 0.13 },
         { t: 'tone', wave: 'triangle', f0: 610 * v, f1: 330 * v, s: 0.05, g: 0.05, delay: 0.13 },
       ];
-    case 'caveIn': // rock comes down: a low boom, then grit
+    case 'caveIn': // rock comes down: a low boom, the crash a phone can let you hear (300 to 800 Hz), then grit
       return [
         { t: 'tone', wave: 'sine', f0: 95, f1: 42, s: 0.4, g: 0.095 },
-        { t: 'hiss', s: 0.2, g: 0.08, filter: 'lowpass', freq: 600 },
-        ...[0.16, 0.27, 0.36, 0.5].map((at, i) => ({ t: 'hiss' as const, s: 0.07, g: 0.036 - i * 0.007, filter: 'bandpass' as const, freq: 1500 + rng() * 900, at })),
+        { t: 'hiss', s: 0.45, g: 0.1, filter: 'bandpass', freq: 620 },
+        { t: 'hiss', s: 0.3, g: 0.1, filter: 'bandpass', freq: 950 },
+        { t: 'tone', wave: 'square', f0: 310, f1: 120, s: 0.3, g: 0.075 },
+        ...[0.16, 0.27, 0.36, 0.5].map((at, i) => ({ t: 'hiss' as const, s: 0.07, g: 0.06 - i * 0.01, filter: 'bandpass' as const, freq: 1500 + rng() * 900, at })),
       ];
     case 'roll': // a dodge: cloth over the floor, lower than a sword
       return [
@@ -88,10 +90,12 @@ export function actCue(kind: ActCue, rng: Rng, k = 1): CuePart[] {
         { t: 'tone', wave: 'triangle', f0: 320 * v, f1: 160 * v, s: 0.08, g: 0.07, delay: 0.14 },
         { t: 'tone', wave: 'sawtooth', f0: 95, f1: 140, s: 0.32, g: 0.03, delay: 0.16 },
       ];
-    case 'slam': // the boss comes down: deeper than the finisher
+    case 'slam': // the boss comes down: deeper than the finisher, with a crack over it that a phone does not lose
       return [
         { t: 'tone', wave: 'sine', f0: 92 * v, f1: 40 * v, s: 0.36, g: 0.1 },
-        { t: 'hiss', s: 0.18, g: 0.07, filter: 'lowpass', freq: 620 * v },
+        { t: 'hiss', s: 0.26, g: 0.1, filter: 'bandpass', freq: 700 * v },
+        { t: 'hiss', s: 0.12, g: 0.1, filter: 'bandpass', freq: 1300 * v },
+        { t: 'tone', wave: 'square', f0: 420 * v, f1: 130 * v, s: 0.26, g: 0.085 },
         { t: 'hiss', s: 0.09, g: 0.03, filter: 'bandpass', freq: 1400, at: 0.12 },
       ];
     case 'fallen': // knocked out: three soft notes going down
