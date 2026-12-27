@@ -18,10 +18,10 @@ export const ROD_DAMP = 14;
 export const ROD_MAX = 1.5;
 export const ROD_MIN = -0.5;
 
-/** One step of the rod spring toward `target` (dtMs is capped, so a slow frame never throws it). */
-export function springStep(s: RodSpring, target: number, dtMs: number): RodSpring {
+/** One step of the rod spring toward `target` (dtMs is capped, so a slow frame never throws it); `rod` = this rod's own spring (rodFeel.ts). */
+export function springStep(s: RodSpring, target: number, dtMs: number, rod: { stiff: number; damp: number } = { stiff: ROD_STIFF, damp: ROD_DAMP }): RodSpring {
   const dt = Math.min(50, Math.max(0, dtMs)) / 1000;
-  const a = (target - s.x) * ROD_STIFF - s.v * ROD_DAMP;
+  const a = (target - s.x) * rod.stiff - s.v * rod.damp;
   const v = s.v + a * dt;
   const x = Math.max(ROD_MIN, Math.min(ROD_MAX, s.x + v * dt));
   return { x, v: x === ROD_MAX || x === ROD_MIN ? 0 : v };

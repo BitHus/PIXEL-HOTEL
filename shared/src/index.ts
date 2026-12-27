@@ -361,3 +361,5 @@ export * from './pickUpgrades.ts';
 export * from './mineGear.ts';
 export * from './barLead.ts';
 export * from './nextPick.ts';
+export * from './nextRod.ts';
+export { pullHoldS } from './fishFight.ts';

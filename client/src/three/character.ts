@@ -114,6 +114,10 @@ export class Character {
   }
   /** Bouwlijst 67: which model draws the pickaxe, sword and rod (the best one owned, held3d.ts toolShapesOf). */
   private shapes: ToolShapes = {};
+  /** The model that draws this held thing now. */
+  shapeOf(id: HeldId): HeldId {
+    return this.shapes[id] ?? id;
+  }
   setToolShapes(shapes: ToolShapes): void {
     const id = this.heldId;
     const redraw = id !== null && (shapes[id] ?? id) !== (this.shapes[id] ?? id);

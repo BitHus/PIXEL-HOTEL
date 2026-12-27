@@ -248,10 +248,11 @@ export interface RodLook {
   /** The light on the tip, or none. */
   readonly tip: string | null;
 }
+/** FISHING LADDER 27 DEC: far enough apart to tell on a phone's doll: a thin stick with a small reel, a stout pole with a drum, a heavy pole with a big open wheel. */
 export const ROD_LOOKS: Readonly<Record<RodTier, RodLook>> = {
-  starter: { pole: C.oak, wrap: LEATHER, band: C.slate, thick: 1.75, reel: { r: 0.13, rim: C.slate, hub: C.slate, knob: C.walnut, open: false }, tip: null },
-  copper: { pole: C.walnut, wrap: LEATHER, band: C.amber, thick: 1.85, reel: { r: 0.145, rim: C.amber, hub: C.clay, knob: LEATHER, open: false }, tip: null },
-  mithril: { pole: C.navy, wrap: LEATHER, band: C.silver, thick: 1.95, reel: { r: 0.17, rim: C.silver, hub: C.sky, knob: LEATHER, open: true }, tip: C.cyan },
+  starter: { pole: C.oak, wrap: LEATHER, band: C.slate, thick: 1.6, reel: { r: 0.115, rim: C.slate, hub: C.slate, knob: C.walnut, open: false }, tip: null },
+  copper: { pole: C.walnut, wrap: LEATHER, band: C.amber, thick: 1.95, reel: { r: 0.16, rim: C.amber, hub: C.clay, knob: LEATHER, open: false }, tip: null },
+  mithril: { pole: C.navy, wrap: LEATHER, band: C.silver, thick: 2.2, reel: { r: 0.2, rim: C.silver, hub: C.sky, knob: LEATHER, open: true }, tip: C.cyan },
 };
 /** Where the line rings sit (share of the pole's length) and the reel (length units from the butt). */
 export const ROD_RINGS = [0.42, 0.66, 0.9] as const;

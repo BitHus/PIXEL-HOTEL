@@ -1,6 +1,7 @@
 // PURE (fishCues3d.test.ts): FISHING FEEL 17 DEC sound cues, built as tone and noise parts (cues3d.ts CuePart) that audio3d.fishCue plays.
 // All synthesised. Random variation comes in as rng, so every cue is testable. Gains stay small (the master volume does the rest).
 import type { Rank } from '@pixel-hotel/shared';
+import type { RodTier } from '../fx/toolTiers3d.ts';
 import type { CuePart, Rng } from './cues3d.ts';
 
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
@@ -67,4 +68,15 @@ export function landedFlourish(rank: Rank): CuePart[] {
   const parts: CuePart[] = [{ t: 'hiss', s: 0.22, g: 0.05, filter: 'lowpass', freq: 1600 }];
   for (let i = 0; i < n; i++) parts.push({ t: 'tone', wave: 'triangle', f0: base * steps[i]!, f1: base * steps[i]!, s: 0.16 + (i === n - 1 ? 0.2 : 0), g: 0.05, delay: 0.12 + i * 0.075 });
   return parts;
+}
+
+/** FISHING LADDER: one tick of the reel's ratchet: the basic one a dull wooden tock, copper a warm click, mithril a fine bright tick. */
+export function rodClick(tier: RodTier, rng: Rng): CuePart[] {
+  const v = 0.96 + rng() * 0.08;
+  if (tier === 'starter') return [{ t: 'tone', wave: 'triangle', f0: 230 * v, f1: 150 * v, s: 0.035, g: 0.022 }];
+  if (tier === 'copper') return [
+    { t: 'tone', wave: 'triangle', f0: 760 * v, f1: 620 * v, s: 0.028, g: 0.016 },
+    { t: 'hiss', s: 0.012, g: 0.012, filter: 'bandpass', freq: 2600 },
+  ];
+  return [{ t: 'tone', wave: 'sine', f0: 2350 * v, f1: 2250 * v, s: 0.04, g: 0.01 }, { t: 'hiss', s: 0.008, g: 0.008, filter: 'highpass', freq: 5200 }];
 }

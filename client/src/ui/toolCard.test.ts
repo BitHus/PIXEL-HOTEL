@@ -43,6 +43,10 @@ describe('tool card', () => {
     expect(c.tiers.every((t) => t.owned)).toBe(true);
     expect(c.next).toContain('best');
   });
+  it('a rod says what the next one gives; after the best rod its fittings follow', () => {
+    expect(toolCard('starter_rod', ['basic_rod'], stock({}))!.next).toBe('Next: Copper-reel rod, 4 copper bars (you have 0). The line holds a hard pull 2.2 s instead of 1.8, and rare fish bite more often.');
+    expect(toolCard('mithril_rod', ['mithril_rod'], stock({}))!.next).toContain('Next: Whisper line');
+  });
   it('an empty slot points at the free one', () => {
     expect(toolCard('copper_axe', [], stock({}))!.next).toContain('free');
   });
