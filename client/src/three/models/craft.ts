@@ -42,7 +42,7 @@ export const TONE = {
   nacre: '#eceff2', nacreBlue: '#cddbe8', nacrePink: '#ecd8de', nacreGreen: '#d3e4dd', seaBlue: '#5d86a0', tide: '#2f5a66',
   // Velvet, cut stones, honey, straw and vine (models/preciousCraft.ts, from the sheets oudmodel9 and 10).
   heartwood: '#713630', heartwoodLit: '#87443a', heartwoodDark: '#532924', velvetRed: '#8c1528', velvetBlue: '#24386f', ruby: '#d3163f', sapphire: '#1f52d6', ash: '#cbb189', ashLit: '#dcc8a6', straw: '#c4a058', glaze: '#8a4630', honeyGlass: '#f7a81f', comb: '#f2b235', combDark: '#c9862a', greyOak: '#8b8179', greyOakLit: '#9b9189', greyOakDark: '#79706a',
-  vineStem: '#7d5340', vineLeaf: '#4f8f39', vineLeafLit: '#79b045', grape: '#5c2f7e', grapeLit: '#74409a', smoked: '#775142', smokedLit: '#86604e', smokedDark: '#614236', forestWool: '#2f5a37', crust: '#b87a48', pewterLit: '#a2a9b3',
+  vineStem: '#7d5340', vineLeaf: '#4f8f39', vineLeafLit: '#79b045', grape: '#5c2f7e', grapeLit: '#74409a', smoked: '#775142', smokedLit: '#86604e', smokedDark: '#614236', forestWool: '#2f5a37', loaf: '#b87a48', pewterLit: '#a2a9b3',
 } as const;
 export type Tone = keyof typeof TONE;
 type Axis = 'x' | 'y' | 'z';

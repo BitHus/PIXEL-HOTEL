@@ -4,7 +4,7 @@
 // Ids, footprints, surface heights (TAVERN_SURFACES ...) and seat heights (tavern/guestPose.ts SEAT_HEIGHT) are unchanged.
 // models.ts spreads CHUNKY_MODELS over the older builds; the dev gallery shows the old ones with ?old=1.
 import * as THREE from 'three';
-import { gildedChairCraft } from './preciousCraft.ts';
+import { gildedChairCraft, lordChairCraft } from './preciousCraft.ts';
 import { glassLampCraft, lanternPostCraft } from './rewardCraft.ts';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { PaletteName } from '@pixel-hotel/shared';
@@ -207,22 +207,6 @@ function standTop(base: THREE.Group, drop: number): THREE.Group {
 
 // ---------- round 1b: the thin stands, the trestle set, desks, grand chairs, wall lights ----------
 
-function grandChair(g: THREE.Group, frame: PaletteName, cushion: PaletteName, backH: number, trim: PaletteName = 'gold'): void {
-  const dark: PaletteName = frame === 'gold' ? 'orange' : 'walnut';
-  legs(g, 0.7, 0.68, 0.36, 0.16, dark, 0.02);
-  rb(g, 0.76, 0.14, 0.72, frame, 0, 0.32, 0.02, 0.06, 2);
-  rb(g, 0.56, 0.1, 0.54, cushion, 0, 0.42, 0.06, 0.05, 2);
-  rb(g, 0.72, backH + 0.06, 0.15, frame, 0, 0.44, -0.28, 0.12, 2);
-  rb(g, 0.48, backH - 0.2, 0.05, cushion, 0, 0.56, -0.2, 0.05);
-  for (const s of [-1, 1]) {
-    rb(g, 0.13, 0.26, 0.6, frame, s * 0.32, 0.44, 0.03, 0.05);
-    sph(g, 0.08, trim, s * 0.32, 0.72, 0.3);
-    sph(g, 0.08, trim, s * 0.3, 0.5 + backH + 0.03, -0.28);
-  }
-  sph(g, 0.1, trim, 0, 0.5 + backH + 0.07, -0.28).scale.y = 1.3;
-}
-
-
 function bannerStand(base: THREE.Group): void {
   const drop = 0.2;
   rb(base, 0.6, 0.1, 0.34, 'walnut', 0, 0, -0.05, 0.04);
@@ -289,7 +273,7 @@ export const CHUNKY_MODELS: Record<string, Build> = {
   glass_lamp: glassLampCraft,
   lantern_post: (g) => lanternPostCraft(g),
   gilded_chair: gildedChairCraft,
-  lord_chair: (g) => grandChair(g, 'oak', 'crimson', 1.1),
+  lord_chair: lordChairCraft,
   banner_stand: bannerStand,
   candelabra,
   iron_brazier: brazier,

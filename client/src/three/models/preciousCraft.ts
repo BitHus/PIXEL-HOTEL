@@ -1,9 +1,10 @@
 // PRECIOUS AND GREEN (27 Dec, sheets oudmodel9 and oudmodel10): the heartwood throne, the gilded chair, the honey table, the vine bench and the hunter's
 // table, which were smooth orange toys. Built on the bench of the set pieces (models/craft.ts). Boards and beams are straight work from there; what is cast,
 // stuffed, cut or grown (gold rims, velvet, gems, straw, honey, vine) is a round shape of its own below, with soft normals, because the polished materials
-// (models/shineGlsl.ts) read the way a surface looks. Ids, footprints, seats and table tops are the old ones. No marks on any piece.
+// (models/shineGlsl.ts) read the way a surface looks. The lord's chair and the feast table (6 and 7, sheet zaal) are the great hall's family. Ids, footprints, seats and table tops are the old ones. No marks on any piece.
 import * as THREE from 'three';
 import { Craft, TONE, type Tone } from './craft.ts';
+import { fire } from './common.ts';
 import { TAU, type V3 } from './setCraft.ts';
 import { cloth } from './shopCraft.ts';
 
@@ -15,7 +16,7 @@ type Shade = (i: number, j: number) => number;
 const hash = (a: number, b: number): number => { const s = Math.sin(a * 91.7 + b * 47.3) * 9631.7; return s - Math.floor(s); };
 
 /** A sheet of cols x rows corners with soft normals; `wrap` joins the last column to the first. Its front looks along du x dv. */
-function sheet(at: (i: number, j: number) => V3, cols: number, rows: number, tone: Tone, wrap: boolean, shade: Shade = () => 1): THREE.BufferGeometry {
+export function sheet(at: (i: number, j: number) => V3, cols: number, rows: number, tone: Tone, wrap: boolean, shade: Shade = () => 1): THREE.BufferGeometry {
   const c = new THREE.Color(TONE[tone]);
   const n = wrap ? cols : cols + 1;
   const p = Array.from({ length: n * (rows + 1) }, (_, k) => new THREE.Vector3(...at(k % n, Math.floor(k / n))));
@@ -370,7 +371,7 @@ export function huntersTableCraft(g: THREE.Group, icon = false): void {
   // A loaf on its board, the knife stuck in beside it.
   c.turn([[0, 0], [0.235, 0], [0.25, 0.015], [0.25, 0.035], [0.235, 0.05], [0, 0.05]], 14, 'chestnut', -0.95, top, 0, { boards: 3, grain: 'x' });
   c.at([-0.98, top + 0.045, 0], [0, 0.3, 0], 1, () => {
-    lathe(c, [[0, 0], [0.15, 0], [0.19, 0.05], [0.165, 0.11], [0.09, 0.15], [0, 0.16]], 12, 'crust', 0, 0, 0, { flat: 0.82, shade: (_, j) => [0.7, 0.72, 0.95, 1.12, 1.25, 1.3][j]! });
+    lathe(c, [[0, 0], [0.15, 0], [0.19, 0.05], [0.165, 0.11], [0.09, 0.15], [0, 0.16]], 12, 'loaf', 0, 0, 0, { flat: 0.82, shade: (_, j) => [0.7, 0.72, 0.95, 1.12, 1.25, 1.3][j]! });
     for (const x of [-0.07, 0, 0.07]) c.board(0.026, 0.02, 0.16, 'flour', x, 0.146 - Math.abs(x) * 0.3, 0, { edge: 0, trim: true, rot: [0, 0.35, -x * 2.2] });
   });
   c.at([-0.75, top + 0.03, 0.02], [0.12, 0.35, -0.3], 1, () => {
@@ -393,5 +394,124 @@ function runner(g: THREE.Group, top: number, hz: number): void {
   cloth(g, (u, v) => { const [y, z] = path[Math.round(v * 8)]!; return [(0.5 - u) * 2 * W2, y, z]; }, 4, 8, () => 'forestWool', 0.012);
   const k = new Craft(0, 0);
   for (const s of [-1, 1]) vine(k, path.map(([y, z]): V3 => [s * W2, y + (y > top ? 0.004 : 0), z]), 0.02, 20, 5, 'gold', { shade: (i, j) => ((i + j) % 3 ? 1.1 : 0.72) });
+  k.finish(g);
+}
+
+// ---------- 6. the lord's chair (1 x 1) ----------
+
+/** One carved leaf on a board: a ridge down its middle, its foot at (x, y), pointing along `turn` (0 = up); `dir` = the way the board looks. */
+function carved(c: Craft, x: number, y: number, z: number, turn: number, len: number, wide: number, dir: 1 | -1 = 1): void {
+  const line: readonly P2[] = [[0.04, 0], [0.42, 0.28], [0.46, 0.55], [0.26, 0.82], [0, 1]];
+  c.at([x, y, z], [0, dir > 0 ? 0 : Math.PI, 0], 1, () => c.at([0, 0, 0], [0, 0, turn], 1, () =>
+    c.shape(sheet((i, j) => [(i - 1) * line[j]![0] * wide, line[j]![1] * len, i === 1 ? 0.034 * Math.sin(0.35 + line[j]![1] * 2.4) : -0.004], 2, 4, 'castleOakLit', false, (i, j) => (i === 1 ? 1.22 : i ? 0.98 : 0.74) * (j ? 1 : 0.7)), 'castleOakLit', 0, 0, 0, undefined, true)));
+}
+
+export function lordChairCraft(g: THREE.Group): void {
+  const c = new Craft(0.1);
+  const [hx, zb, zf] = [0.355, -0.33, 0.3];
+  for (const s of [-1, 1]) {
+    // Four posts on heavy foot blocks; the back pair climbs to a gold collar and a ball.
+    for (const z of [zb, zf]) c.board(0.19, 0.12, 0.2, 'castleOakDark', s * hx, 0, z, { edge: 0 });
+    c.board(0.135, 0.56, 0.14, 'castleOak', s * hx, 0.11, zf, { edge: 0 });
+    c.board(0.135, 1.27, 0.14, 'castleOak', s * hx, 0.11, zb, { edge: 0.018 });
+    lathe(c, [[0.075, 0], [0.1, 0.014], [0.1, 0.05], [0.06, 0.066]], 8, 'gold', s * hx, 1.372, zb, { trim: true });
+    orb(c, s * hx, 1.505, zb, 0.092, 'castleOakLit', 8, 5);
+    // The side: a sunk panel between two rails.
+    c.board(0.05, 0.4, 0.5, 'castleOakDark', s * hx, 0.18, -0.01, { edge: 0, grain: 'y', trim: true });
+    c.board(0.1, 0.1, 0.5, 'castleOak', s * hx, 0.13, -0.01, { edge: 0 });
+    c.board(0.1, 0.08, 0.5, 'castleOak', s * hx, 0.54, -0.01, { edge: 0, trim: true });
+    // The arm: a thick rail that rolls over its front end.
+    c.board(0.165, 0.085, 0.6, 'castleOakLit', s * hx, 0.655, 0.005, { edge: 0.026 });
+    lathe(c, [[0, -0.092], [0.075, -0.09], [0.094, -0.07], [0.094, 0.07], [0.075, 0.09], [0, 0.092]], 9, 'castleOakLit', s * hx, 0.655, zf + 0.055, { rot: [0, 0, Math.PI / 2] });
+    lathe(c, [[0.05, 0], [0.036, 0.018], [0, 0.024]], 7, 'castleOakDark', s * (hx + 0.088), 0.655, zf + 0.055, { rot: [0, 0, (-s * Math.PI) / 2], trim: true });
+  }
+  // The seat: a front board with a sunk field, the frame, a fat wool cushion on gold piping.
+  c.board(0.6, 0.27, 0.06, 'castleOakDark', 0, 0.14, zf - 0.01, { edge: 0, trim: true });
+  c.board(0.6, 0.085, 0.1, 'castleOak', 0, 0.13, zf, { edge: 0, trim: true });
+  c.board(0.6, 0.085, 0.1, 'castleOakLit', 0, 0.33, zf, { edge: 0, trim: true });
+  c.board(0.6, 0.06, 0.6, 'castleOakDark', 0, 0.335, -0.02, { edge: 0, trim: true });
+  seatPad(c, 0, 0.035, 0.288, 0.315, 0.395, 0.535, 'wool');
+  vine(c, [[-0.285, 0.43, 0.24], [-0.27, 0.43, 0.335], [0, 0.428, 0.36], [0.27, 0.43, 0.335], [0.285, 0.43, 0.24]], 0.014, 4, 3, 'gold', { trim: true });
+  // The back: one board under a round crest with a thick rolled rim.
+  const [R, spring] = [0.3, 1.37];
+  const arc = (r: number, n: number, up = 0.86): P2[] => Array.from({ length: n + 1 }, (_, i): P2 => { const a = (i / n) * Math.PI; return [Math.cos(a) * r, spring + Math.sin(a) * r * up]; });
+  c.sawn([[-R, 0.28], [R, 0.28], ...arc(R, 10)], 0.09, 'castleOak', 0, 0, zb, { edge: 0 });
+  vine(c, [[R, spring - 0.02, zb], ...arc(R, 6).map(([x, y]): V3 => [x, y, zb]), [-R, spring - 0.02, zb]], 0.052, 9, 5, 'castleOakLit', { flat: 1.3, trim: true });
+  c.board(0.6, 0.08, 0.15, 'castleOakLit', 0, 1.3, zb, { edge: 0, trim: true });
+  backPad(c, () => 0.262, 0.5, 1.3, zb + 0.044, 0.085, 'wool', [[2, 3], [4, 3], [2, 6], [4, 6]], 0.021);
+  // The carving: a fan of five leaves in the crest, front and back; three pairs on a stem behind.
+  for (const d of [1, -1] as const) for (const [t, l, w] of [[1.12, 0.19, 0.11], [-1.12, 0.19, 0.11], [0.56, 0.2, 0.12], [-0.56, 0.2, 0.12], [0, 0.21, 0.13]] as const) carved(c, -Math.sin(t) * 0.02, 1.385, zb + d * (0.049 + (1.2 - Math.abs(t)) * 0.006), t, l, w, d);
+  c.board(0.6, 0.085, 0.12, 'castleOakLit', 0, 0.28, zb - 0.005, { edge: 0, trim: true });
+  c.board(0.042, 0.86, 0.03, 'castleOakLit', 0, 0.4, zb - 0.055, { edge: 0, trim: true });
+  for (let i = 0; i < 3; i++) for (const s of [-1, 1]) carved(c, 0, 0.44 + i * 0.26, zb - 0.05, s * 0.92, 0.32, 0.19, -1);
+  c.finish(g);
+}
+
+// ---------- 7. the feast table (4 x 2) ----------
+
+/** What lies on the feast table: [x, z, radius] of each piece; the middle stays free for a vase or the season's candles, the rim for the plates of the guests. */
+export const FEAST_PROPS = [[-0.62, 0, 0.36], [0.62, 0, 0.27], [-1.3, 0, 0.12], [1.3, 0, 0.12]] as const;
+
+export function feastTableCraft(g: THREE.Group): void {
+  const c = new Craft(0.16);
+  const top = 0.86;
+  const [hx, hz] = [1.95, 0.95];
+  // The top: three thick slabs end to end, each of three boards, on a dark frame.
+  const long = (hx * 2) / 3;
+  const W: readonly Tone[] = ['castleOak', 'castleOakLit', 'castleOak'];
+  for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) c.board(long - 0.008, 0.13, hz / 1.5 - 0.004, W[(i + k * 2) % 3]!, (i - 1) * long, top - 0.13, (k - 1) * (hz / 1.5), { grain: 'x', edge: 0.022 });
+  const [lx, lz] = [1.62, 0.7];
+  for (const s of [-1, 1]) c.board(3.3, 0.12, 0.08, 'castleOakDark', 0, top - 0.24, s * lz, { edge: 0 });
+  c.board(3.7, 0.08, 1.7, 'castleOakDark', 0, top - 0.17, 0, { edge: 0, trim: true });
+  // Legs of a hand thick on iron-shod blocks; a panel closes each end.
+  for (const x of [-lx, 0, lx]) for (const s of [-1, 1]) {
+    c.board(0.23, top - 0.13, 0.23, 'castleOak', x, 0, s * lz, { edge: x ? 0.028 : 0, grain: 'y' });
+    c.board(0.29, 0.14, 0.29, 'setIron', x, 0, s * lz, { edge: 0 });
+    c.stud([x, 0.075, s * (lz + 0.145)], [0, 0, s], 0.03, 'setIronLit');
+    if (x) c.stud([x + Math.sign(x) * 0.145, 0.075, s * lz], [Math.sign(x), 0, 0], 0.03, 'setIronLit');
+  }
+  for (const s of [-1, 1]) {
+    c.board(0.07, 0.42, lz * 2 - 0.1, 'castleOakDark', s * lx, 0.22, 0, { edge: 0, grain: 'y' });
+    c.board(0.13, 0.1, lz * 2 - 0.1, 'castleOak', s * lx, 0.18, 0, { edge: 0 });
+    c.board(0.13, 0.1, lz * 2 - 0.1, 'castleOak', s * lx, top - 0.24, 0, { edge: 0 });
+  }
+  c.board(0.13, 0.1, lz * 2 - 0.1, 'castleOak', 0, 0.18, 0, { edge: 0 });
+  c.board(lx * 2, 0.1, 0.15, 'castleOakDark', 0, 0.19, 0, { edge: 0 });
+  c.finish(g);
+  // The roast on its silver dish, greens round it. (Loose pieces: a bench of their own without joint shadows builds much faster.)
+  const p = new Craft(0, 0);
+  const y = top + 0.012;
+  const [rx] = [FEAST_PROPS[0][0]];
+  lathe(p, [[0.2, 0], [0.33, 0.035], [0.345, 0.052], [0.32, 0.055], [0.2, 0.028], [0, 0.028]], 12, 'silver', rx, y, 0, { flat: 0.78 });
+  p.at([rx, y + 0.02, 0], [0, 0.25, 0], 1, () => {
+    lathe(p, [[0, 0], [0.13, 0.01], [0.2, 0.08], [0.185, 0.16], [0.11, 0.225], [0, 0.245]], 9, 'loaf', 0, 0, 0, { flat: 0.72, shade: (_, j) => [0.6, 0.66, 0.84, 1.02, 1.2, 1.26][j]! });
+    for (const s of [-1, 1]) {
+      // The legs fold back along the body, a pale bone end out of each.
+      vine(p, [[0.05, 0.1, s * 0.115], [0.15, 0.12, s * 0.135], [0.235, 0.15, s * 0.1]], (t) => 0.062 - t * 0.032, 4, 6, 'loaf', { shade: () => 0.94 });
+      vine(p, [[0.215, 0.145, s * 0.105], [0.285, 0.172, s * 0.082]], 0.018, 2, 4, 'bone');
+    }
+    for (const [a, r] of [[1.2, 0.25], [2.6, 0.25], [3.5, 0.26]] as const) orb(p, Math.cos(a) * r, 0.03, Math.sin(a) * r * 0.8, 0.045, 'leaf', 5, 3);
+  });
+  // A bowl of apples and grapes.
+  const bx = FEAST_PROPS[1][0];
+  lathe(p, [[0.1, 0], [0.105, 0.03], [0.19, 0.1], [0.25, 0.17], [0.225, 0.172], [0.15, 0.11], [0, 0.1]], 9, 'castleOakLit', bx, y, 0);
+  for (const [i, [x, z, h]] of ([[0.1, 0.06, 0.165], [-0.09, 0.09, 0.165], [-0.05, -0.1, 0.165]] as const).entries()) orb(p, bx + x, y + h, z, 0.078, i === 1 ? 'vineLeafLit' : 'velvetRed', 7, 4, (_, j) => (j > 2 ? 1.25 : 1));
+  for (const [x, z, h] of [[0.08, -0.05, 0.215], [0.15, -0.04, 0.18], [0.1, -0.12, 0.18]] as const) orb(p, bx + x, y + h, z, 0.042, 'grape', 5, 3);
+  // Two gold candlesticks.
+  for (const x of [FEAST_PROPS[2][0], FEAST_PROPS[3][0]]) {
+    lathe(p, [[0.115, 0], [0.12, 0.02], [0.045, 0.05], [0.05, 0.13], [0.082, 0.225], [0, 0.225]], 7, 'gold', x, y, 0);
+    lathe(p, [[0.048, 0], [0.046, 0.17], [0, 0.185]], 7, 'wax', x, y + 0.22, 0);
+  }
+  p.finish(g);
+  for (const x of [FEAST_PROPS[2][0], FEAST_PROPS[3][0]]) fire(g, x, y + 0.405, 0, 0.065, 0, 3);
+  // The runner: deep red wool along the middle and over both ends, a gold cord on its sides.
+  const [w2, xe, low] = [0.4, hx + 0.014, 0.5];
+  const path: readonly P2[] = [[-xe - 0.008, low], [-xe - 0.012, 0.66], [-xe, top - 0.025], [-hx + 0.02, top + 0.011], [0, top + 0.011], [hx - 0.02, top + 0.011], [xe, top - 0.025], [xe + 0.012, 0.66], [xe + 0.008, low]];
+  cloth(g, (u, v) => { const [x, h] = path[Math.round(u * 8)]!; return [x, h, (0.5 - v) * 2 * w2]; }, 8, 1, () => 'wool', 0.01);
+  const k = new Craft(0, 0);
+  for (const s of [-1, 1]) {
+    k.tube(path.map(([x, h]): V3 => [x, h + 0.004, s * w2]), 0.017, 'gold', 3);
+    vine(k, [[s * (xe + 0.008), low, -w2], [s * (xe + 0.01), low - 0.004, 0], [s * (xe + 0.008), low, w2]], 0.02, 2, 3, 'gold', { trim: true });
+  }
   k.finish(g);
 }

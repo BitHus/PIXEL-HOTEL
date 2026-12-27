@@ -250,7 +250,7 @@ export const ICON_CROP_BOTTOM = (id: string): number => (id.startsWith('trophy_'
 /** ICONS R12: own bake turn (rotation y, radians) for a model whose identifying face is not its +z front at the stand turn (-0.12):
  *  0.45 = the +z face nearly square to the camera (yaw 45 deg - 0.33: anchor, coins, scarecrow arms); -0.45 = the +x face (swing sign board). */
 export const ICON_TURN: Readonly<Record<string, number>> = {
-  anchor: 0.45, scarecrow: 0.45, coin_bronze: 0.45, coin_silver: 0.45, coin_gold: 0.45, split_geode: 0.45, gold_ingot: 0.2, rose_arch: 0.45, wheelbarrow: 0.5, hay_cart: 0.45, garden_well: 0.35, renown_swing_sign: -0.45, bone_throne: 0.42, bone_chair: 0.5,
+  anchor: 0.45, scarecrow: 0.45, coin_bronze: 0.45, coin_silver: 0.45, coin_gold: 0.45, split_geode: 0.45, gold_ingot: 0.2, rose_arch: 0.45, wheelbarrow: 0.5, hay_cart: 0.45, garden_well: 0.35, renown_swing_sign: -0.45, bone_throne: 0.42, bone_chair: 0.5, lord_chair: 0.5,
   skull_lamp: 0.45, skull_trophy: 0.45, market_trade_sign: 0.45, market_price_easel: 0.3, market_stall: 0.3, claw_cabinet: 0.3, box_bed: 0.5, // MI-1: its open front (the bed inside) is the read, not the closed side
   heartwood_throne: 0.5, gilded_chair: 0.5, vine_bench: 0.3, honey_table: 0.2, // 27 Dec: the stone in the crest and the vine are the read
   bonbon_shelf: 0.42, sweetheart_settle: 0.3, jelly_settle: 0.3, // 27 Dec: the sweets and the seat are the read

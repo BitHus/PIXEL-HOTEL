@@ -8,6 +8,7 @@ import {
   RING_MUSHROOM,
   RING_MUSHROOMS_MAX,
   ringGlow,
+  SHAPED_FINDS,
   WILD_BUDGET,
   WILD_MODELS,
   WILD_PARTS_MAX,
@@ -34,7 +35,7 @@ describe('wild find models', () => {
   it('rare things LOOK rare: every rare find glows and sparkles; no common one does', () => {
     for (const f of WILD_FIND_DEFS) {
       const m = WILD_MODELS[f.id]!;
-      const special = m.some((pt) => pt.spark) && m.some((pt) => pt.glow);
+      const special = m.some((pt) => pt.spark) && (SHAPED_FINDS.has(f.id) || m.some((pt) => pt.glow)); // a shaped one shines by its material (the pearl)
       expect(special, f.id).toBe(f.rank !== 'common');
     }
   });
