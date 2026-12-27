@@ -1,6 +1,13 @@
 # OWNER-BESLISSINGEN (30 nov 2026, 1 lijst, kort antwoord)
 
 
+## 27 Dec 2026 (owner): highest level 100, and what the high levels bring
+- The highest player level is 100 (was 30). Levels 1 to 30 keep their xp; past 30 each step is 10 xp bigger than the one before, hp and skill points come once per 5 levels. No SAVE bump.
+- From level 40: skip the cook, tap and cut games. NOT BUILT YET.
+- Level 50: the first helper (serving). NOT BUILT YET.
+- Level 60: the second helper (tap and cook). NOT BUILT YET.
+- Level 100: a wearable. NOT BUILT YET.
+
 ## 24 Dec 2026: the player doll becomes variant D
 Owner chose D from Desktop\Bladen\doll-keuze.png: rounded-cube head as now, slightly taller, separate arms and real boots, so clothing shows better. Still no hair, no eyebrows, never naked; clothing ids never change; every clothing piece must fit. Replaces "the dolls stay as they are".
 

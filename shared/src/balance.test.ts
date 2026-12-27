@@ -423,7 +423,7 @@ describe('SG2 splice gate: every pair of the general rule', () => {
   });
 });
 
-// SK-2 (docs/PLAN-SKILLTREE.md 2.1, 2.2): xp from every loop and the level 30 curve.
+// SK-2 (docs/PLAN-SKILLTREE.md 2.1, 2.2): xp from every loop and the level curve (top 100).
 describe('XP: every loop gives xp, no loop dominates, the curve is a long goal', () => {
   it('no xp source is more than 40% of a mixed hour, at every stage', () => {
     for (const s of XP_STAGES) expect(biggestXpShare(s).share, s).toBeLessThanOrEqual(BALANCE_TARGETS.maxSourceShare);
@@ -437,9 +437,14 @@ describe('XP: every loop gives xp, no loop dominates, the curve is a long goal',
   it('pace: level 2 within 15 minutes, level 12 within 12 hours, level 30 after 50 to 90 hours of mixed play (plan: about 67)', () => {
     expect(hoursToLevel(2, LEVEL_TOTAL_XP) * 60).toBeLessThanOrEqual(15);
     expect(hoursToLevel(12, LEVEL_TOTAL_XP)).toBeLessThanOrEqual(12);
-    const top = hoursToLevel(MAX_LEVEL, LEVEL_TOTAL_XP);
+    const top = hoursToLevel(30, LEVEL_TOTAL_XP);
     expect(top).toBeGreaterThanOrEqual(50);
     expect(top).toBeLessThanOrEqual(90);
+  });
+  it('level 100, the top, is a goal of several hundred hours', () => {
+    const top = hoursToLevel(MAX_LEVEL, LEVEL_TOTAL_XP);
+    expect(top).toBeGreaterThanOrEqual(400);
+    expect(top).toBeLessThanOrEqual(700);
   });
 });
 
