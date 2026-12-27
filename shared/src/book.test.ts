@@ -55,7 +55,7 @@ describe('the seen list (Player.seen, step 9e)', () => {
   });
 
   it('crafting counts what is made', () => {
-    let s = applyChange(fresh(), { reason: 'debug', materials: { bone: 6 } }, 2000)!;
+    let s = applyChange(fresh(), { reason: 'debug', materials: { bone: 10, rusty_buckle: 2 } }, 2000)!;
     s = craft(getRecipe('bone_chair'), s, 5000)!;
     expect(s.player.seen.bone_chair).toEqual({ count: 1, firstSeenAt: 5000 });
     // Things that only come back (step S1: goods taken off a stall by the old-save migration) are no new finds.

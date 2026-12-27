@@ -2,15 +2,19 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { GUEST_RAMP_LEVELS, SAVE_VERSION, SKIP_GAMES_LEVEL, SKILL_RESPEC_FREE, SKILL_RESPEC_MAX } from './config.ts';
+import { RECIPES } from './crafting.ts';
 import { getFurnitureType } from './furniture.ts';
+import { GEAR_PIECES } from './gear.ts';
 import type { GameState } from './gameState.ts';
 import { claimLevelGifts, LEVEL_GIFTS, levelCard, levelGiftClaimId, levelGiftRows, pickLevelGift } from './levelGifts.ts';
 import { LEVEL_TOTAL_XP, MAX_LEVEL } from './levels.ts';
-import { getMaterialType, isMaterialId } from './materials.ts';
+import { DRINK_TYPES, FIXED_FOOD_TYPES, getMaterialType, isMaterialId } from './materials.ts';
 import { createNewPlayer } from './newPlayer.ts';
 import { claimQuest, dayInfo, questBoard } from './questBoard.ts';
+import { isNewRecipe } from './recipeKnown.ts';
 import { readSave, toSaveText } from './save.ts';
 import { buySkill, respecCost, respecSkills, SKILL_NODES, skillsView } from './skills.ts';
+import { STATION_RECIPES } from './stations.ts';
 import { bestTitle } from './titles.ts';
 
 const at = (level: number, base = createNewPlayer(undefined, 0)): GameState => ({ ...base, playerCreated: true, player: { ...base.player, level, xp: LEVEL_TOTAL_XP[level - 1]! } });
@@ -42,6 +46,15 @@ describe('level gifts: data', () => {
       }
       for (const id of [...(g.furniture ?? []), ...(g.pick ?? [])]) expect(getFurnitureType(id).rank, id).not.toBe('legendary');
     }
+  });
+  it('every material you get has a use today: a block, a seed, or an ingredient of something you can make', () => {
+    const used = new Set<string>([
+      ...RECIPES.flatMap((r) => Object.keys(r.inputs)),
+      ...[...FIXED_FOOD_TYPES, ...DRINK_TYPES].filter((d) => !isNewRecipe(d.id)).flatMap((d) => Object.keys(d.inputs)),
+      ...STATION_RECIPES.flatMap((r) => Object.keys(r.inputs)),
+      ...GEAR_PIECES.flatMap((g) => Object.keys(g.bars)),
+    ]);
+    for (const g of LEVEL_GIFTS) for (const id of Object.keys(g.materials ?? {})) expect(used.has(id) || ['block', 'seed'].includes(getMaterialType(id as never).group), `level ${g.level} ${id}`).toBe(true);
   });
   it('the notes on the card match the rules they name', () => {
     expect(LEVEL_GIFTS.filter((g) => /guest/.test(g.note ?? '')).map((g) => g.level)).toEqual([...GUEST_RAMP_LEVELS]);
