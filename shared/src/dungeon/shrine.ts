@@ -28,6 +28,7 @@ import {
 import type { Rng } from '../types.ts';
 import { floorLandmark } from './landmarkWake.ts';
 import { floorRng, type FloorPlan } from './layoutCommon.ts';
+import { tierStairsMult } from './cryptTiers.ts';
 import type { DungeonRun, Enemy, SmashState } from './run.ts';
 import { getTheme } from './themes.ts';
 
@@ -168,9 +169,9 @@ export function shrineInput(r: DungeonRun, pick: BoonId): void {
   r.events.push({ t: 'shrine_pick', boon: pick, healed });
 }
 
-/** The share of max hp the stairs heal ('stair_heal' adds SHRINE_STAIR_HEAL_PLUS). */
-export function stairsHealShare(r: Pick<DungeonRun, 'boons'>): number {
-  return STAIRS_HEAL + (hasBoon(r, 'stair_heal') ? SHRINE_STAIR_HEAL_PLUS : 0);
+/** The share of max hp the stairs heal ('stair_heal' adds SHRINE_STAIR_HEAL_PLUS; crypt tier II and up halves the whole). */
+export function stairsHealShare(r: Pick<DungeonRun, 'boons' | 'tier'>): number {
+  return (STAIRS_HEAL + (hasBoon(r, 'stair_heal') ? SHRINE_STAIR_HEAL_PLUS : 0)) * tierStairsMult(r);
 }
 
 /** 'iron_skin': the first enemy hit on this floor is cut (rounded up, at least 1; event 'iron_skin'); later hits pass unchanged. */

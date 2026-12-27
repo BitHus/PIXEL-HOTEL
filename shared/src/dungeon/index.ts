@@ -53,6 +53,7 @@ export { cacheLabel, type CacheState } from './caches.ts';
 export { floorRunes, noRunes, planRunes, runeLabel, runesSealed, runeTick, type RuneKey, type RuneState } from './runeGate.ts';
 export * from './gateChoice.ts';
 export * from './elders.ts';
+export * from './cryptTiers.ts';
 export { tallyBonus, tallyBonusFor, tallyCount, tallyLabel, type MineTally } from './mineTally.ts';
 export { MINE_MOODS, MINE_SPECIAL_LINES, mineMoodOf, runMood, type MineDay, type MineMoodId, type MineSpecial, type MineSpecialId } from './mineVariety.ts';
 export { nodeHits, oreSizeAt, type OreSize } from './oreSize.ts';

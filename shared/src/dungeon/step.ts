@@ -81,6 +81,7 @@ import { packFight, spreadFight, type PackPlan } from './cryptFight.ts';
 import { pairUp } from './duos.ts';
 import { foeMoveKind, foeMoveTick } from './foeMoves.ts';
 import { clonePacks, openBoss, openFoe, packAfterKill, packFlush, packAsleep, packMark, packTouched, packWakeTick, startPacks, windupSlotFree } from './fight2Packs.ts';
+import { tierHitPlus, withKingGuards } from './cryptTiers.ts';
 import { firstStrikePlus, floorShrine, ironSkinCut, shrineInput, stairsHealShare } from './shrine.ts';
 import { spreadFoes } from './spacing.ts';
 import { applySmash, batAsleep, headOff, headTick, landmarkInput, smashAfterWalk, smashInput, smashNearest, wardEats, type SmashHooks } from './cryptLife.ts';
@@ -915,6 +916,7 @@ function deeper(r: DungeonRun, shaft: MineShaft | null = null): void {
   // SET PAIRS: every kind is known now, so the packs become pairs (a run started with them).
   if (packs && r.duos) ({ plan, packs } = pairUp(plan, packs, r.seed, r.floor + 1));
   if (packs) r.packs = startPacks(packs);
+  if (r.tier && !digPlan && r.place === 'crypt') plan = withKingGuards(plan, r.floor + 1, r.tier); // CRYPT TIER V: in no pack, they wake with him
   // D2 C3: the next floor's breakables (one wooden chest carved into them); the landmark's ward ends with the floor.
   if (r.life && !digPlan && r.place === 'crypt') {
     const s = applySmash(plan, r.seed, r.floor + 1);
@@ -927,7 +929,7 @@ function deeper(r: DungeonRun, shaft: MineShaft | null = null): void {
     if (shrine) r.shrine = shrine;
     else delete r.shrine;
     // D17: the next floor's traps (a run started with them; their own rng).
-    if (r.traps) r.traps = floorTraps(r.seed, r.floor + 1, plan, r.smash, shrine ?? undefined);
+    if (r.traps) r.traps = floorTraps(r.seed, r.floor + 1, plan, r.smash, shrine ?? undefined, r.tier);
     // Counted caches: the next floor's count (the kept items stay).
     if (r.caches) r.caches = startCacheFloor(r.caches, r.floor + 1, plan.chests, r.smash.stash);
     // C5 RUNE GATE: the next floor's rune keys (a run started with them; their own rng).
@@ -1111,7 +1113,7 @@ function hurtPlayer(r: DungeonRun, raw: number, by: string, enemyId: number): vo
   const p = r.player;
   packTouched(r); // C6: this room is no longer clean
   if (wardEats(r, enemyId)) return; // D2 M10: the landmark's ward
-  const damage = ironSkinCut(r, enemyId, damageTakenOf(Math.max(p.minDamage, raw - p.damageReduction), p.minDamage, p.skill)); // D23 'iron_skin'
+  const damage = ironSkinCut(r, enemyId, damageTakenOf(Math.max(p.minDamage, raw + tierHitPlus(r) - p.damageReduction), p.minDamage, p.skill)); // D23 'iron_skin'
   p.hp -= damage;
   // Last stand: the first lethal hit of a run leaves 1 hp instead.
   if (p.hp <= 0 && (p.skill?.lastStand ?? 0) > 0 && !p.lastStandUsed) {

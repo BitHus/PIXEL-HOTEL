@@ -88,6 +88,72 @@
   object-fit: contain;
 }
 
+/* CRYPT TIERS: the strip picks, the button under it goes in. */
+.crypt-tiers {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.crypt-tier-strip {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+
+.crypt-tier-strip .crypt-tier {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  font-size: 15px;
+}
+
+.crypt-tier-strip .crypt-tier.cleared {
+  color: var(--ui-accent);
+}
+
+.crypt-tier-strip .crypt-tier.closed {
+  opacity: 0.55;
+}
+
+.crypt-tier-strip .crypt-tier[aria-pressed='true'] {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: -2px;
+  opacity: 1;
+}
+
+.crypt-tiers .crypt-run {
+  display: grid;
+  grid-template-columns: 1fr 44px;
+  gap: 2px 8px;
+  align-items: center;
+  min-height: 84px; /* the same height for every tier: nothing jumps under the finger */
+  padding: 6px 12px;
+  text-align: left;
+}
+
+/* A tier still closed: the same wood, dimmer; its words stay readable. */
+.confirm-panel.crypt-entry .crypt-tiers .crypt-run:disabled {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--ui-muted);
+}
+
+.crypt-tier-top {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: baseline;
+}
+
+.crypt-tiers .crypt-tier-win {
+  color: var(--ui-text, #ead4aa);
+}
+
+.crypt-tiers .crypt-tier-prize {
+  width: 44px;
+  height: 44px;
+  image-rendering: pixelated;
+}
+
 /* Quiet: words only, no frame, still 44 px to touch. */
 .confirm-panel.crypt-entry.ui-panel .crypt-more-btn {
   min-height: 44px;

@@ -1,7 +1,7 @@
 // RT2 TODAY'S CRYPT, the render side: which light the crypt is drawn with and the name on the run HUD chip. The "dark floor" twist is a
 // LOOK only (dailyTwists.json `dark`): the same floors, the same enemies, the same reveal radius; the torches just burn low, so the
 // world is lit in a tight circle around you and falls off into a deeper blue. A plain run is one step lighter than RT1 since C2. Pure.
-import { getDailyTwist, type DungeonRun } from '@pixel-hotel/shared';
+import { getCryptTier, getDailyTwist, type DungeonRun } from '@pixel-hotel/shared';
 
 export interface CryptLook {
   dark: boolean;
@@ -60,8 +60,9 @@ export function cryptLook(run: Pick<DungeonRun, 'daily'>): Readonly<CryptLook> {
   return run.daily && getDailyTwist(run.daily.twist)?.dark ? CRYPT_DARK_LOOK : CRYPT_LOOK;
 }
 
-/** The run HUD chip: "Today: Low torches" on a daily run, null on a random one. */
-export function twistChip(run: Pick<DungeonRun, 'daily'>): string | null {
+/** The run HUD chip: "Today: Low torches" on a daily run, "Tier II" on a harder one, null on a random one. */
+export function twistChip(run: Pick<DungeonRun, 'daily' | 'tier'>): string | null {
+  if (run.tier) return `Tier ${getCryptTier(run.tier)?.mark ?? run.tier}`;
   const t = run.daily ? getDailyTwist(run.daily.twist) : null;
   return t ? `Today: ${t.name}` : null;
 }
