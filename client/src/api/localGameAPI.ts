@@ -447,6 +447,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async learnBardTune(tuneId: string): Promise<boolean> { return tavernApi.learnBardTune(this, tuneId); }
   async pourAt(standUid: number, slot: number): Promise<boolean> { return tavernApi.pourAt(this, standUid, slot); }
   async pourHeld(heldMs: number, pick?: { standUid: number; slot: number }): Promise<boolean> { return tavernApi.pourHeld(this, heldMs, pick); }
+  async skipPour(pick?: { standUid: number; slot: number }): Promise<boolean> { return tavernApi.skipPour(this, pick); }
   async carryHeld(guestId: number): Promise<boolean> { return tavernApi.carryHeld(this, guestId); }
   async riddleChoices(guestId: number): Promise<MaterialId[]> { return tavernApi.riddleChoices(this, guestId); }
   async guessRiddle(guestId: number, item: MaterialId): Promise<{ hit: boolean; tip: number; queued: boolean } | null> { return tavernApi.guessRiddle(this, guestId, item); }
@@ -534,7 +535,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async addToStash(dish: FoodId): Promise<number> { return tavernApi.addToStash(this, dish); }
   async unloadStash(pieceUid: number, slot: number, qty: number | 'all'): Promise<boolean> { return tavernApi.unloadStash(this, pieceUid, slot, qty); }
   async refillAll(kind: 'taps' | 'stash'): Promise<number> { return tavernApi.refillAll(this, kind); }
-  async startCook(stoveUid: number, food: FoodId, qty: number): Promise<boolean> { return tavernApi.startCook(this, stoveUid, food, qty); }
+  async startCook(stoveUid: number, food: FoodId, qty: number, cuts?: readonly number[]): Promise<boolean> { return tavernApi.startCook(this, stoveUid, food, qty, cuts); }
   async stirCook(stoveUid: number, heldMs: number): Promise<{ grade: StirGrade; savedMs: number } | null> { return tavernApi.stirCook(this, stoveUid, heldMs); }
   async collectCook(stoveUid: number): Promise<{ food: FoodId; qty: number; gains: GainList } | null> { return tavernApi.collectCook(this, stoveUid); }
   async startWork(uid: number, recipe: string, qty: number): Promise<boolean> { return tavernApi.startWork(this, uid, recipe, qty); }

@@ -148,6 +148,8 @@ export class YieldBatch {
     mesh.castShadow = false;
     mesh.receiveShadow = true;
     mesh.userData.shellYield = true;
+    // Taps go through it, so a look at the wall (tavern/panWall3d.ts) asks for what hangs there now.
+    mesh.userData.hangs = (): YieldBox[] => this.ranges.filter((r) => !this.items.some((b) => overlaps(r.box, b, 0.04))).map((r) => r.box);
     mesh.raycast = () => {};
     into.add(mesh);
     this.mesh = mesh;

@@ -117,6 +117,8 @@ import {
   rankGuestAdds,
   renownView,
   pourHeldClamp,
+  canSkipGames,
+  type PourGrade,
   GUEST_SERVE_REACH_PX,
   findPath,
   tavernAppeal,
@@ -616,9 +618,9 @@ export const tavernApi = {
     }
   },
 
-  async startCook(h: LocalGameAPI, stoveUid: number, food: FoodId, qty: number): Promise<boolean> {
+  async startCook(h: LocalGameAPI, stoveUid: number, food: FoodId, qty: number, cuts?: readonly number[]): Promise<boolean> {
     if (!h.inWork()) return false;
-    const next = startCook(h.state, stoveUid, food, qty, h.now(), h.rng);
+    const next = startCook(h.state, stoveUid, food, qty, h.now(), h.rng, cuts);
     if (!next) return false;
     h.commit(next);
     return true;
@@ -716,6 +718,16 @@ export const tavernApi = {
 
   /** G2: the player held the pour for heldMs at the taps. The mug comes off the tap; perfect = a small tip on delivery. */
   async pourHeld(h: LocalGameAPI, heldMs: number, pick?: { standUid: number; slot: number }): Promise<boolean> {
+    return tavernApi.pourWaiting(h, pourGrade(pourHeldClamp(heldMs), bonusesOf(h.state.player)), pick);
+  },
+
+  /** SKIP (level 40): the same mug without the hold: never perfect, so no tip and nothing else a perfect pour gives. */
+  async skipPour(h: LocalGameAPI, pick?: { standUid: number; slot: number }): Promise<boolean> {
+    return canSkipGames(h.state.player) && tavernApi.pourWaiting(h, 'under', pick, true);
+  },
+
+  /** The mug of the pour that waits comes off the tap with this grade. */
+  async pourWaiting(h: LocalGameAPI, grade: PourGrade, pick?: { standUid: number; slot: number }, skipped = false): Promise<boolean> {
     const w = h.walkState;
     if (!h.inTavern() || !h.errand || w.task?.stage !== 'pourwait' || w.path.length > 0) return false;
     const free = w.task.guestId === NO_GUEST ? w.task.tap : undefined;
@@ -730,11 +742,10 @@ export const tavernApi = {
       if (!h.nextServe()) h.dropServe();
       return false;
     }
-    const grade = pourGrade(pourHeldClamp(heldMs), bonusesOf(h.state.player));
     // One pour = ONE mug: the one just put on the tray carries the grade (D22: a pitcher = all its mugs, one hold).
     const tray = gradeLastPour(r.state.tavern.tray, r.pitcher?.length ?? 1, grade === 'perfect');
     h.commit({ ...r.state, tavern: { ...r.state.tavern, tray } });
-    h.emitTavern({ t: 'poured', grade });
+    h.emitTavern({ t: 'poured', grade, ...(skipped ? { skipped } : {}) });
     tavernApi.emitRanDry(h, r.item, r);
     h.emitTavern({ t: 'tray', mugs: tray.map((m) => ({ ...m })) });
     h.emitTavern({ t: 'queue', queue: [...r.state.tavern.serveQueue] });

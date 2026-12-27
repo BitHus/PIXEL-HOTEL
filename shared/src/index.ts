@@ -127,6 +127,7 @@ export * from './farmRipe.ts';
 export * from './fieldCard.ts';
 export * from './seedFamily.ts';
 export * from './cooking.ts';
+export * from './chopping.ts';
 export * from './stations.ts';
 export * from './slotRecipes.ts';
 export * from './houseBonus.ts';

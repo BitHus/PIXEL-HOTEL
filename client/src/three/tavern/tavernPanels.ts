@@ -90,6 +90,8 @@ export interface TavernPanelHooks {
   /** CR5: a press on an order chip; true = the pour took it (hold to pour on the card). chipRelease ends it. */
   chipPress?(guestId: number): boolean;
   chipRelease?(): void;
+  /** THE CHOPPING GAME (chop3d.ts) before this dish goes on; null = nothing to cut. Else the taps ([] = skipped), or null: the player went away, nothing is cooked. */
+  chopFirst?(stoveUid: number, food: FoodId): Promise<readonly number[] | null> | null;
   /** A placed station on screen (CSS px, its top), or null. */
   stationAt?(uid: number): { x: number; y: number } | null;
   /** The food counter opened: the doll walks to it. */
@@ -197,8 +199,8 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       };
     },
     ingredientHint: (id) => ingredientHint(id, store.player.materials, stageOpen('land')),
-    start: (stoveUid, food, qty, drink) =>
-      void api.startCook(stoveUid, food.id, qty).then(async (ok) => {
+    start: (stoveUid, food, qty, drink) => {
+      const put = (cuts?: readonly number[]): void => void (cuts?.length ? api.startCook(stoveUid, food.id, qty, cuts) : api.startCook(stoveUid, food.id, qty)).then(async (ok) => {
         if (ok) {
           harvestDrink = drink;
           catchSupper.cooking(food.id, stoveUid);
@@ -208,10 +210,14 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
         const batch = cookOf(store.view.cooks, stoveUid);
         if (batch?.food !== food.id) return;
         const walk = drink && harvestDrink === drink ? h.brewTrip?.(drink, stoveEvent) : undefined;
-        const notice = `Cooking ${cookYield(batch)} × ${food.name}: ready in ${cookTimeText(cookMs(food, store.skills))}.`;
+        const notice = `Cooking ${cookYield(batch)} × ${food.name}: ready in ${cookTimeText(cuts?.length ? Math.max(0, batch.readyAt - Date.now()) : cookMs(food, store.skills))}.`;
         if (walk && drink) toast(notice + ' Next: ' + getDrinkType(drink).name + '.', { label: 'Walk to barrel', run: walk });
         else toast(notice);
-      }),
+      });
+      const chopping = h.chopFirst?.(stoveUid, food.id);
+      if (!chopping) return put();
+      void chopping.then((cuts) => (cuts ? put(cuts) : toast('Not cooked: everything is still in your bag.')));
+    },
     collect: (stoveUid) =>
       void api.collectCook(stoveUid).then(async (r) => {
         if (r) {

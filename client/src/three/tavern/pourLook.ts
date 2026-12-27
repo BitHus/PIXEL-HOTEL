@@ -42,6 +42,9 @@ export function pourGradePop(grade: 'under' | 'perfect' | 'over'): { word: strin
   return { word: grade === 'under' ? 'Hold longer' : 'Release sooner', sub: 'No tip', tone: 'plain' };
 }
 
+/** SKIP (level 40): a plain full mug. */
+export const SKIP_POP = { word: 'Poured', sub: 'No tip', tone: 'plain' } as const;
+
 /** The screen point the gauge's words hang from (their bottom centre), kept inside the view: `half` = half its width, `height` = its
  *  height, `top` = the HUD band it must stay under. */
 export function clampAnchor(x: number, y: number, w: number, h: number, half: number, height: number, top: number): { x: number; y: number } {

@@ -7,7 +7,7 @@ const row = (level: number) => levelGiftRows(createNewPlayer(undefined, 0)).find
 
 describe('level card words', () => {
   it('names a fixed gift, a choice and a milestone that comes later', () => {
-    expect(giftText(gift(2))).toBe('3 × Carrot seeds');
+    expect(giftText(gift(2))).toBe('3 × Carrot seeds, Prep table');
     expect(giftText(gift(5))).toMatch(/^Choose 1: .+, .+ or .+$/);
     expect(giftText(gift(100))).toBe("The hearthkeeper's cloak");
     for (const g of LEVEL_GIFTS) expect(giftText(g).length, `level ${g.level}`).toBeGreaterThan(2);
@@ -21,6 +21,7 @@ describe('level card words', () => {
     expect(giftExtras(row(3))).toBe('');
   });
   it('the toast gets one short line more, only while something waits', () => {
+    expect(giftText({ level: 40, opens: 'Skip pouring' })).toBe('Skip pouring');
     expect(withGiftLine('Level 33!', true)).toBe('Level 33! A gift is waiting.');
     expect(withGiftLine('Level 4! 1 skill point', true)).toBe('Level 4! 1 skill point. A gift is waiting.');
     expect(withGiftLine('Level 30!', false)).toBe('Level 30!');

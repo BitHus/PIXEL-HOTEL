@@ -243,7 +243,7 @@ export type TavernClientEvent =
   /** G2: the avatar stands at the taps and waits for the player to hold the pour (pourHeld). */
   | { t: 'pour_ready'; /** NO_GUEST (0) = the player chose the tap, the mug is for the tray (pourAt). */ guestId: number; item: MaterialId; standUid: number; slot: number }
   /** G2: the pour was released: the grade of the fill (a perfect one pays a tip on delivery). */
-  | { t: 'poured'; grade: 'under' | 'perfect' | 'over' }
+  | { t: 'poured'; grade: 'under' | 'perfect' | 'over'; /** The player skipped the pour: a plain full mug. */ skipped?: true }
   /** The order was put on the guest's table spot. */
   | { t: 'served'; guestId: number; item: MaterialId; spot: Point; /** The mug was a perfect pour (the guest raises it). */ perfect?: boolean; /** MW2: what the serve did for Midwinter Lights (absent outside it). */ midwinter?: MidwinterServeNote }
   /** GP2 THE WHOLE ROUND: a table group got all its orders on one tray trip and raises a toast (`tip` = the group tip in total). */
@@ -639,6 +639,8 @@ export interface GameAPI extends RealmGameAPI {
   pourAt(standUid: number, slot: number): Promise<boolean>;
   /** G2: the avatar waits at the taps (event 'pour_ready'); the player held the pour for heldMs (capped) on the tap `pick` (default: the first tap holding the drink). Takes the mug; false = nothing to pour. */
   pourHeld(heldMs: number, pick?: { standUid: number; slot: number }): Promise<boolean>;
+  /** SKIP (from SKIP_GAMES_LEVEL): the waiting pour is done at once: a full mug, no tip. False = level too low, or nothing to pour. */
+  skipPour(pick?: { standUid: number; slot: number }): Promise<boolean>;
   /** COD-1: the player taps a guest who waits for something on the tray: the avatar carries exactly ONE matching mug to their table (a dish goes by itself). False = no matching mug or no way. */
   carryHeld(guestId: number): Promise<boolean>;
   /** 2.13 RIDDLE ORDERS: what the player can guess for this guest's riddle (empty = no unguessed riddle). */
@@ -875,9 +877,9 @@ export interface GameAPI extends RealmGameAPI {
   /**
    * Starts a batch on an empty stove in the tavern (step K1): `qty` dishes (1 to STOVE_BATCH_MAX) of one recipe; the
    * crops leave the bag and the batch cooks in real time, also while the game is closed. False = refused (not a free
-   * stove in the tavern, unknown recipe, bad count, crops short).
+   * stove in the tavern, unknown recipe, bad count, crops short). `cuts` = the taps of the chopping game played first (chopping.ts): neat = ready sooner.
    */
-  startCook(stoveUid: number, food: FoodId, qty: number): Promise<boolean>;
+  startCook(stoveUid: number, food: FoodId, qty: number, cuts?: readonly number[]): Promise<boolean>;
   /**
    * STIR THE PAN (R22-KITCHEN-3): the player held the spoon of a cooking stove for heldMs and let go. 'good' = the batch is ready sooner by
    * savedMs (once per batch, time only); 'short' / 'long' = nothing changed, try again. Null = nothing to stir there now (cooking.ts stirOpen).

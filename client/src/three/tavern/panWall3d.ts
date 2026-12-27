@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { Craft, type Tone } from '../models/craft.ts';
 import { mergeStatic } from '../room/mergeStatic.ts';
+import type { YieldBox } from '../room/shell/shellKit.ts';
 import { END, shader } from './closeLook3d.ts';
 
 /** Its size on the wall (cells from the range's middle and from the floor): the boards, the rail on them and the shelf. */
@@ -111,11 +112,22 @@ export class WallScout {
     else this.bare = false;
     return false;
   }
+  /** True when the kitchen's own shelves or herbs hang where the wall piece would: no ray meets those (shellKit.ts YieldBatch). */
+  private hung(deep: number): boolean {
+    const { at, front } = this;
+    const mine = new THREE.Box3().setFromPoints([-1, 1].flatMap((s) => [0.25, deep + 0.05].map((d, i) => new THREE.Vector3(at.x + front.z * s * WALL.half - front.x * d, at.y + (i ? WALL.top : WALL.foot), at.z - front.x * s * WALL.half - front.z * d))));
+    let hit = false;
+    this.room.traverse((o) => {
+      const boxes = (o.userData.hangs as (() => YieldBox[]) | undefined)?.() ?? [];
+      for (const b of boxes) hit ||= mine.intersectsBox(new THREE.Box3(new THREE.Vector3(b.minX, b.minY, b.minZ), new THREE.Vector3(b.maxX, b.maxY, b.maxZ)).applyMatrix4(o.matrixWorld));
+    });
+    return hit;
+  }
   /** How far behind the range the bare wall stands; null = there is none, or something hangs, opens or stands there. */
   depth(): number | null {
     while (!this.step());
     if (!this.bare) return null;
     const [near, deep] = [Math.min(...this.far), Math.max(...this.far)];
-    return near >= NEAR && deep - near <= FLAT ? deep : null;
+    return near >= NEAR && deep - near <= FLAT && !this.hung(deep) ? deep : null;
   }
 }

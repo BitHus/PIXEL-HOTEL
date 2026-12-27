@@ -21,7 +21,9 @@ export interface LevelGift {
   pick?: string[];
   /** A milestone that is not built yet, in words. */
   later?: string;
-  /** The UI icon of a `later` milestone. */
+  /** Something this level lets you do from now on, in words (the rule itself reads the level: chopping.ts canSkipGames). */
+  opens?: string;
+  /** The UI icon of a `later` or `opens` milestone. */
   icon?: string;
   /** What the level itself opens, in words. */
   note?: string;
@@ -64,7 +66,7 @@ const titleOfLevel = (level: number): string | undefined => TITLES.find((t) => t
 function rowOf(g: LevelGift, level: number, claimed: ReadonlySet<string>): LevelGiftRow {
   const state: LevelGiftState = claimed.has(levelGiftClaimId(g.level)) ? 'taken' : g.level > level ? 'ahead' : g.later ? 'later' : g.pick ? 'pick' : 'ready';
   const title = titleOfLevel(g.level);
-  return { ...g, state, milestone: g.milestone === true || !!g.pick || !!g.later, ...(title ? { title } : {}), freeReset: g.level % SKILL_RESPEC_BONUS_EVERY === 0 };
+  return { ...g, state, milestone: g.milestone === true || !!g.pick || !!g.later || !!g.opens, ...(title ? { title } : {}), freeReset: g.level % SKILL_RESPEC_BONUS_EVERY === 0 };
 }
 
 export function levelGiftRows(state: Pick<GameState, 'player' | 'quests'>): LevelGiftRow[] {
