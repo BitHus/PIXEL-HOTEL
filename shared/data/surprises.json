@@ -8,7 +8,8 @@
     { "id": "run_chest", "carrier": "chest", "mode": "crypt", "theme": "gravewarden", "book": { "name": "Crypt chest", "where": "At the end of a crypt run" }, "trigger": { "everyRun": true }, "outcomes": { "fell_1": [100, 0, 0, 0], "left_1": [80, 18, 2, 0], "left_2": [55, 35, 9, 1], "boss": [0, 50, 42, 8] } },
     { "id": "seed_pouch", "carrier": "pouch", "mode": "farm", "theme": "seedkeeper", "trigger": { "perFoodHarvest": 0.0125 }, "tiers": [ { "odds": [70, 22, 7, 1] } ] },
     { "id": "splice_chest", "carrier": "chest", "mode": "farm", "theme": "seedkeeper", "trigger": { "silverAt": [1, 5, 10], "silverEvery": 10, "goldAt": [25, 50, 100] } },
-    { "id": "buried_chest", "carrier": "chest", "mode": "realm", "theme": "groundbreaker", "trigger": { "perPlot": 0.1667 }, "tiers": [ { "odds": [70, 22, 7, 1] } ] }
+    { "id": "buried_chest", "carrier": "chest", "mode": "realm", "theme": "groundbreaker", "trigger": { "perPlot": 0.1667 }, "tiers": [ { "odds": [70, 22, 7, 1] } ] },
+    { "id": "event_chest", "carrier": "chest", "mode": "event", "theme": "festival", "book": { "name": "Midwinter chest", "where": "Beside the Midwinter stall, once your three tasks are done" }, "trigger": { "perEvent": 1 }, "fixedTier": "gold" }
   ],
   "themes": {
     "last_call": { "mode": "tavern", "name": "Last Call", "bookName": "Tavern gifts", "decor": ["mug_shelf", "keg_rack", "menu_board"], "pieces": [
@@ -46,6 +47,7 @@
       { "id": "mole_goggles", "name": "Mole goggles", "slot": "face", "tier": "silver" },
       { "id": "spade_pack", "name": "Spade pack", "slot": "back", "tier": "silver" },
       { "id": "sod_cap", "name": "Sod cap", "slot": "hat", "tier": "gold" },
-      { "id": "skyroot_cloak", "name": "Skyroot cloak", "slot": "outer", "tier": "diamond" } ] }
+      { "id": "skyroot_cloak", "name": "Skyroot cloak", "slot": "outer", "tier": "diamond" } ] },
+    "festival": { "mode": "event", "name": "Midwinter Lights", "decor": ["midwinter_candle_stand", "midwinter_pine_sprigs", "midwinter_snowberry_pot"], "pieces": [] }
   }
 }

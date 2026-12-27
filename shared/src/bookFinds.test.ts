@@ -11,19 +11,19 @@ import { grantSurprise } from './surpriseGrant.ts';
 const fresh = () => createNewPlayer(undefined, 0);
 
 describe('SURPRISE LADDER V7: the Book Finds page', () => {
-  it('shows the containers in play per set: fishing chest, mine pouch and chest, crypt run chest, then the tavern gifts (no set yet); all grey on a new game', () => {
+  it('shows the containers in play per set: fishing chest, mine pouch and chest, crypt run chest, then the event chest (no set), and nothing from the tavern; all grey on a new game', () => {
     const page = bookFinds(fresh().player);
     expect(page.map((s) => [s.name, s.sources.map((x) => x.id)])).toEqual([
       ['Old Mooring', ['fish_chest']],
       ['Lodestar', ['mine_pouch', 'mine_chest']],
       ['Gravewarden', ['run_chest']],
-      ['Tavern gifts', ['tavern_pouch', 'night_crate']],
+      ['Midwinter Lights', ['event_chest']],
     ]);
     for (const s of page) {
       const on = surpriseSetOn(s.theme);
       expect(s.pieces).toHaveLength(on ? 5 : 0);
       expect(s.pieces.some((p) => p.found)).toBe(false);
-      for (const src of s.sources) expect(src.tiers.map((t) => t.opened)).toEqual(on ? [0, 0, 0, 0] : [0, 0, 0]);
+      for (const src of s.sources) expect(src.tiers.map((t) => t.opened)).toEqual(on ? [0, 0, 0, 0] : [0]);
     }
   });
 

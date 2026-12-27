@@ -148,6 +148,18 @@
     ]
   },
   {
+    "id": "ladder_event_gold", "ladder": true, "theme": "festival", "tier": "gold", "rolls": 3,
+    "floor": [
+      {"item": "cloth", "min": 2, "max": 3, "weight": 3},
+      {"item": "berry", "min": 1, "max": 2, "weight": 2},
+      {"item": "wood", "min": 3, "max": 4, "weight": 2}
+    ],
+    "sure": [
+      {"item": "crystal", "min": 1, "max": 2, "weight": 2},
+      {"item": "amber", "min": 1, "max": 1, "weight": 1}
+    ]
+  },
+  {
     "id": "ladder_fish_first", "ladder": true, "theme": "old_mooring", "tier": "bronze", "rolls": 0,
     "fixed": [{"item": "driftwood", "qty": 2}, {"item": "cork_float", "qty": 2}, {"item": "mooring_net", "qty": 1}],
     "floor": []

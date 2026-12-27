@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SAVE_VERSION } from './config.ts';
-import { SURPRISE_TIERS } from './config/surprise.ts';
+import { SURPRISE_SOURCE_ENABLED, SURPRISE_TIERS } from './config/surprise.ts';
 import { footprintRect, getFurnitureType, roomBlockers } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { innDoorSpotRects } from './innDoors.ts';
@@ -27,6 +27,29 @@ const happy = (s: GameState, n: number, rng: Rng = seededRng(1), seen: SeenMap =
 };
 const night = (served: number): TavernNight => ({ startedAt: 0, leftMs: 1000, served, gems: 0, tips: 0, extra: 0, perfect: 0, seats: {}, bestSeat: null });
 const things = (s: GameState): number => s.items.length + Object.values(s.player.materials).reduce((a, n) => a + (n ?? 0), 0);
+
+/** The owner switched both off (27 Dec 2026): the rules below are tested with the switches on. */
+const setOn = (on: boolean): void => void Object.assign(SURPRISE_SOURCE_ENABLED, { tavern_pouch: on, night_crate: on });
+beforeAll(() => setOn(true));
+afterAll(() => setOn(false));
+
+describe('switched off, as the game ships (owner: no pouches or chests in the tavern)', () => {
+  it('nothing is counted, given, shown or opened', () => {
+    setOn(false);
+    try {
+      const s = happy(fresh(), 30);
+      expect(s.tavern).toEqual(fresh().tavern);
+      const e = endNight({ ...s, tavern: { ...s.tavern, night: night(40) } }, 'done');
+      expect(giftsOf(e.tavern)).toEqual([]);
+      expect(nightCard(e.tavern)).not.toHaveProperty('crate');
+      const old = withGifts(fresh(), [{ id: 1, source: 'night_crate', tier: 'gold' }]);
+      expect(tavernGiftViews(old)).toEqual([]);
+      expect(openTavernGift(old, 1, seededRng(1), 1)).toBeNull();
+    } finally {
+      setOn(true);
+    }
+  });
+});
 
 describe('thanks pouch', () => {
   it('the first comes after 5 happy guests in a row and is bronze, the next ones after 12; no rng is drawn for the first', () => {

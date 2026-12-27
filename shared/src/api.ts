@@ -693,6 +693,8 @@ export interface GameAPI extends RealmGameAPI {
    * Refused: 'closed' (the sign), 'nothing' (nothing orderable), 'rest' (restMs left), 'running', 'away' (not in the tavern).
    */
   ringBell(): Promise<{ ok: true } | { ok: false; reason: NightRefusal | 'away'; restMs: number }>;
+  /** The event chest beside the Midwinter stall (events/midwinterChest.ts): opens it once your three tasks are done; paid in the same step. Null = not there. */
+  openMidwinterChest(): Promise<GrantedSurprise | null>;
   /** V8: opens a waiting thanks pouch or evening chest (in the tavern only); its things are paid through the ledger in the same step. Null = not there, opened already, or away. */
   openTavernGift(id: number): Promise<GrantedSurprise | null>;
   /** K1 slice 3: the player closed the night card (the ended night is forgotten). */

@@ -1,9 +1,13 @@
 // V8 through the GameAPI: a waiting pouch and chest are in the view, open once, and a reload remembers what is left.
-import { describe, expect, it } from 'vitest';
-import { createNewPlayer, saveKey, toSaveText, type GameState } from '@pixel-hotel/shared';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createNewPlayer, saveKey, SURPRISE_SOURCE_ENABLED, toSaveText, type GameState } from '@pixel-hotel/shared';
 import { crateLine } from '../three/tavern/nightText.ts';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage } from './saveStorage.ts';
+
+// Off in the game (owner 27 Dec): tested with the switches on.
+beforeAll(() => void Object.assign(SURPRISE_SOURCE_ENABLED, { tavern_pouch: true, night_crate: true }));
+afterAll(() => void Object.assign(SURPRISE_SOURCE_ENABLED, { tavern_pouch: false, night_crate: false }));
 
 describe('GameAPI tavern gifts', () => {
   it('opens each once, in the tavern only, and survives a reload', async () => {

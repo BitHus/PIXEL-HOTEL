@@ -75,7 +75,7 @@ Source of order: Game vault `06 Team/Bouwlijst.md` (kept by the manager; grows a
   - [ ] Hired staff, seen as people with a character, take over serving, the bar and the kitchen; helping by hand always stays possible. L. SAVE. staff1, D-TR10, R21-TR-9.
   - [ ] An order card shows the ingredients, so you see from the bar what you still need. S-M. (owner references 22 Dec)
   - [ ] You build the tavern out yourself: more rooms, walls to fill, showpieces you earned. L, needs a short design first; the shape stays one fixed tavern, so say how the two fit.
-  - [x] A pouch from a thankful guest and a crate after a good night (V8). BUILT 27 Dec (claude/buidel28-27dec): first pouch after 5 paying guests in a row, then every 12; evening chest at 3 / 6 / 10 paid guests; no SAVE bump. Open: the five Last Call pieces need sheets, models and icons (SURPRISE_SET_ENABLED.last_call stays off until then); a tester decides whether 10 for gold is right (a bot with full taps and four seats gets gold in most nights).
+  - [-] A pouch from a thankful guest and a crate after a good night (V8). DROPPED BY THE OWNER 27 Dec 2026: no pouches or chests in the tavern; they belong to mining, fishing, the crypt and events. Built, then switched off (SURPRISE_SOURCE_ENABLED tavern_pouch / night_crate = false). In its place: ONE gold chest beside the Midwinter stall once the three Midwinter tasks are done (events/midwinterChest.ts).
   - [x] You see which tap holds what by its colour. S. R21-TR-2. (built: a glass tube in the drink's colour on every tap, client/src/three/tavern/barLooks3d.ts)
   - [ ] A lit hearth makes the guests near it happy faster. S-M. R21-TAV-1.
   - [ ] Friends among the regulars talk to each other over several evenings. S per pair. R22-GUEST-2. (part done: two lines per friend pair, shared/data/regulars.json)
@@ -104,7 +104,7 @@ Source of order: Game vault `06 Team/Bouwlijst.md` (kept by the manager; grows a
 - LAND, BLOCKS, FARM
   - [ ] The old farm merges into your land. OWNER for the save move (FH-C C3), M. Until then only wording and signs. R22-PLACE-2, BIG-LAND-6.
   - [ ] Finds stand in groups, with one thing to walk to on arrival. M. Rest of R22-PLACE-1, BIG-LAND-4.
-  - [ ] Seed pouches, buried chests and a splice chest on the land. M. V9: data exists, not wired. With R21-CC-B. (part done: rules only, shared/src/surprise.ts, not wired)
+  - [ ] Seed pouches, buried chests and a splice chest on the land. [27 Dec: the owner wants pouches and chests only in mining, fishing, the crypt and events: ask before building this.] M. V9: data exists, not wired. With R21-CC-B. (part done: rules only, shared/src/surprise.ts, not wired)
   - [ ] The rest of the 21 common blocks and the worked blocks get their own look. M + L. R21-BLOCKART-B4, B7.
   - [ ] A scarecrow keeps the crows off your field (the crows are built). S. FV10.
   - [ ] Moving jewel blocks, and jewel stairs and slabs. M + M. RB9 before RB8.

@@ -3,8 +3,8 @@
 // always gives its FLOOR (fixed rolls on useful materials of its mode) and then ONE theme roll (a set piece or decor).
 // The ladder never pays gems, gold, tickets or tokens. Sources and odds: shared/data/surprises.json; loot tables:
 // shared/data/loot.json (ids ladder_<mode>_<tier>, field "ladder": true). Rules: shared/src/surprise.ts.
-// In play: the mine pouches (V3), the mine chest in a vault (R21-CHEST-1c), the crypt run chest (V4), the chest on the fishing line (V5), the tavern
-// pouch and evening chest (V8, tavernGifts.ts). Still to wire: V9 land.
+// In play: the mine pouches (V3), the mine chest in a vault (R21-CHEST-1c), the crypt run chest (V4), the chest on the fishing line (V5), the event
+// chest (events/midwinterChest.ts). Built but switched off by the owner: the tavern pouch and evening chest (V8, tavernGifts.ts).
 
 /** The four tiers, lowest first. Player text: Bronze, Silver, Gold, Diamond. */
 export const SURPRISE_TIERS = ['bronze', 'silver', 'gold', 'diamond'] as const;
@@ -18,8 +18,9 @@ export const SURPRISES_ENABLED = true;
 
 /** One switch per source (ids in surprises.json); false = that source never drops a container. */
 export const SURPRISE_SOURCE_ENABLED: Record<string, boolean> = {
-  tavern_pouch: true,
-  night_crate: true,
+  // OWNER 27 DEC 2026: no pouches or chests in the tavern; they belong to the mine, fishing, the crypt and events.
+  tavern_pouch: false,
+  night_crate: false,
   fish_chest: true,
   mine_pouch: true,
   mine_chest: true,
@@ -27,6 +28,7 @@ export const SURPRISE_SOURCE_ENABLED: Record<string, boolean> = {
   seed_pouch: true,
   splice_chest: true,
   buried_chest: true,
+  event_chest: true,
 };
 
 /**
@@ -34,7 +36,7 @@ export const SURPRISE_SOURCE_ENABLED: Record<string, boolean> = {
  * a decor piece instead, the first container holds the theme's first decor piece and a rolled diamond counts as gold. The roll, the odds sheet and
  * the Book read the same switch. Missing = on.
  */
-export const SURPRISE_SET_ENABLED: Record<string, boolean> = { last_call: false };
+export const SURPRISE_SET_ENABLED: Record<string, boolean> = { last_call: false, festival: false };
 
 /**
  * The theme roll per tier (spec section 2), the same for every mode:
