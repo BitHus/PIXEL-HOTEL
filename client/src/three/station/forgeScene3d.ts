@@ -75,7 +75,7 @@ function hammerModel(): THREE.Group {
   const g = new THREE.Group();
   const c = new Craft(0, 0);
   const l = HAMMER.long;
-  c.turn([[0, -0.13], [0.026, -0.125], [0.033, -0.09], [0.027, 0], [0.024, l - 0.1], [0.028, l + 0.09], [0, l + 0.1]], 12, 'honey');
+  c.turn([[0, -0.13], [0.026, -0.125], [0.033, -0.09], [0.027, 0], [0.024, l - 0.1], [0.024, l + 0.04], [0, l + 0.05]], 12, 'honey');
   c.finish(g);
   const head = new THREE.Group();
   const f = HAMMER.face;

@@ -25,7 +25,7 @@ AX, AZ = 2.36, 1.82           # the anvil's middle (stallMarks.ts ANVIL)
 def lin(h):
     v = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
     return Vector([c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in v])
-STONES = [lin(c) for c in ('#8b8f96', '#969aa0', '#83878f', '#9fa2a6', '#8f9298')]
+STONES = [lin(c) for c in ('#7d8189', '#8c9097', '#73777f', '#969a9f', '#84878e')]
 PALE, SLAB, MORTAR = [lin(c) for c in ('#b3b0ac', '#aaa7a3', '#bcbbb6')], lin('#b9b6b1'), lin('#a5a39f')
 IRON, OAK, OAK_D, LEATHER = lin('#565a63'), lin('#96683f'), lin('#7b5334'), lin('#713236')
 
@@ -169,7 +169,7 @@ SOOT, WARM = lin('#2a1a18'), lin('#c9501c')
 def heat(p, k=1.0):
     d = (Vector(p) - FIRE).length
     t = k * max(0.0, 1 - d / 0.42) ** 1.7
-    return SOOT.lerp(WARM, min(0.42, .55 * t))
+    return SOOT.lerp(WARM, min(0.34, .5 * t))
 N = 14
 def outline(z, r):
     pts = [(FX - r, FLOOR - 0.012, z)]
@@ -195,7 +195,7 @@ def coal(x, y, z, r, hot):
     def c(p, n=None):
         up = 0.5 + 0.5 * (n.y if n else 0)
         toward = max(0.0, 1 - (Vector(p) - FIRE).length / 0.30)
-        cold = base * (0.55 + 0.75 * up) + WARM * 0.42 * toward * (1 - up * .4)
+        cold = base * (0.55 + 0.75 * up) + WARM * 0.13 * toward * (1 - up * .4)
         glow = red.lerp(orange, up) * (0.8 + 0.3 * up)
         return cold.lerp(glow, hot)
     put('forgeEmber', pts, [[w.index for w in fc.verts] for fc in bm.faces], c, smooth=False)
@@ -207,7 +207,7 @@ for ring, n, r, lift, hot in ((0, 1, .088, .092, 1), (.10, 5, .078, .066, .9), (
         coal(FX + math.sin(a) * ring * 1.05 + random.uniform(-.006, .006), FLOOR + lift, FIRE.z + math.cos(a) * ring * 0.92, r * random.uniform(.88, 1.12), h)
 
 # ---------- the bellows on the back bench, its nozzle in the hearth's side ----------
-B0, B1 = Vector((1.30, 0.99, 0.30)), Vector((2.02, 0.95, 0.60))   # the handle's end, the nozzle's tip
+B0, B1 = Vector((1.30, 0.99, 0.21)), Vector((2.08, 0.95, 0.55))   # the handle's end, the nozzle's tip
 ax = (B1 - B0).normalized(); up = (Vector((0, 1, 0)) - ax * ax.y).normalized(); sd = ax.cross(up).normalized()
 place = lambda l, s, h: B0 + ax * l + sd * s + up * h
 def pear(t):   # the half width along the boards, 0 = the round end, 1 = the nozzle
@@ -225,7 +225,7 @@ def slab_of(h0, h1, k, col, e=0.010):
     f = [tuple(reversed(q)) for q in f] + [tuple(range(n)), tuple(reversed(range(3 * n, 4 * n)))]
     put('forgeStone', v, f, col, sharp=.6)
 fan = lambda h: (lambda l: h * (0.35 + 0.65 * (1 - (l - L0) / (L1 - L0))))
-v, rows_ = [], [(-.082, .9), (-.062, 1.0), (-.04, .84), (-.02, 1.02), (0.0, .84), (.02, 1.02), (.04, .84), (.062, 1.0), (.082, .9)]
+v, rows_ = [], [(-.082, .8), (-.054, 1.02), (-.027, .74), (0.0, 1.03), (.027, .74), (.054, 1.02), (.082, .8)]
 for h, k in rows_: v += [place(l, s, h) for l, s in rim(k)]
 n = len(rim(1)); f = [((j + 1) * n + a, (j + 1) * n + (a + 1) % n, j * n + (a + 1) % n, j * n + a) for j in range(len(rows_) - 1) for a in range(n)]
 put('forgeStone', v, f, LEATHER, sharp=1.2)
@@ -237,7 +237,7 @@ def rod(a, b, r0, r1, col, n=10, group='forgeStone', caps=True):
     f = [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(3) for i in range(n)]
     put(group, v, f + [tuple(reversed(range(n))), tuple(range(3 * n, 4 * n))], col)
 rod(place(.0, 0, .10), place(.17, 0, .10), .026, .022, OAK)
-rod(place(.59, 0, 0), place(.80, 0, 0), .058, .034, IRON)
+rod(place(.59, 0, 0), place(.88, 0, 0), .058, .034, IRON)
 # The trestle: two splayed pairs of legs and a cross bar, on the bench (its top at 0.62).
 for l in (.22, .46):
     foot = place(l, 0, 0)
@@ -257,7 +257,7 @@ def ring(y, hx, hz, p, dx=0.0, n=24):
 def loft(rs, col, sharp=.75):
     n = len(rs[0]); f = [((j + 1) * n + i, (j + 1) * n + (i + 1) % n, j * n + (i + 1) % n, j * n + i) for j in range(len(rs) - 1) for i in range(n)]
     put('forgeIron', [p for r in rs for p in r], f + [tuple(reversed(range((len(rs) - 1) * n, len(rs) * n)))], col, sharp=sharp)
-loft([ring(.418, .30, .17, 6), ring(.435, .315, .182, 6), ring(.475, .315, .182, 6), ring(.495, .295, .166, 5), ring(.525, .215, .132, 4), ring(.56, .165, .110, 3.4), ring(.60, .152, .104, 3.2), ring(.64, .175, .112, 3.4, -.01), ring(.68, .245, .128, 4, -.03), ring(.72, .335, .142, 5, -.05), ring(.75, .375, .146, 7, -.06), ring(.77, .39, .147, 8, -.062)], C, 1.3)
+loft([ring(.418, .305, .172, 8), ring(.43, .318, .184, 8), ring(.462, .318, .184, 8), ring(.474, .305, .172, 8), ring(.478, .272, .150, 7), ring(.508, .262, .144, 6), ring(.528, .205, .128, 4.5), ring(.56, .165, .110, 3.4), ring(.60, .152, .104, 3.2), ring(.64, .175, .112, 3.4, -.01), ring(.68, .245, .128, 4, -.03), ring(.72, .335, .142, 5, -.05), ring(.75, .375, .146, 7, -.06), ring(.77, .39, .147, 8, -.062)], C, 1.3)
 loft([ring(.752, .385, .146, 9, -.063), ring(.766, .405, .157, 9, -.063), ring(.842, .405, .157, 9, -.063), ring(.86, .387, .142, 9, -.063)], CL, .55)
 v, f, K = [], [], 14
 horn = [(.30, .098, .770), (.36, .098, .770), (.44, .087, .780), (.52, .070, .793), (.60, .048, .811), (.665, .024, .829), (.69, .008, .839)]
@@ -301,7 +301,7 @@ for g, ps in parts.items():
                 else:
                     k = v.index
                     if k not in cache: cache[k] = shade_at(v.co, v.normal)
-                    a = cache[k]; c = c * ((0.66 + 0.34 * a) if p['c'] is MORTAR else (0.46 + 0.56 * a))
+                    a = cache[k]; c = c * ((0.66 + 0.34 * a) if p['c'] is MORTAR else (0.30 + 0.72 * a))
                     # The fire's light, only on what looks into it: the inside of the arch and the slab before the coals.
                     d = FIRE + Vector((0, .1, 0)) - v.co; near = max(0.0, 1 - d.length / .42)
                     if near > 0 and g == 'forgeStone': c = c.lerp(WARM, min(.55, .9 * near * max(0.0, x.normal.dot(d.normalized()))))
