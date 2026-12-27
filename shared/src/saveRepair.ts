@@ -150,6 +150,24 @@ function repairLayers(room: Obj, count: (n: number) => void): Obj {
   return out;
 }
 
+/** The saved chunks of a land that can be read (`kinds` = the palette's length); the others go back to the bare terrain, counted in `bad`. */
+function readableChunks(chunks: Obj, gen: number, kinds: number): { chunks: Obj; bad: number } {
+  const blank = new Uint8Array(REALM_CHUNK * REALM_H * REALM_CHUNK); // the base does not matter for the check, so no terrain is generated here
+  const { nx, nz } = chunksOf(gen);
+  const all = Object.entries(chunks);
+  const good = all.filter(([key, diff]) => {
+    const [cx, cz] = key.split(',').map(Number) as [number, number];
+    if (typeof diff !== 'string' || !(cx >= 0 && cz >= 0 && cx < nx && cz < nz) || key !== `${cx},${cz}`) return false;
+    try {
+      decodeChunk(diff, blank, kinds);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  return { chunks: Object.fromEntries(good), bad: all.length - good.length };
+}
+
 /**
  * OWN WORLDS (SAVE 73): every world is checked on its own, so damage never reaches the home land or another world. A chunk that cannot be
  * read goes back to the bare terrain and the rest of the world stays; the same for the world's other parts (repairRealm). A kept world
@@ -166,28 +184,9 @@ function repairWorlds(worlds: unknown): { worlds: unknown; dropped: number } {
       return null;
     }
     used.add(w.id as number);
-    let realm: Obj = w.realm;
-    let bad = 0;
-    if (isObj(realm.chunks) && Array.isArray(realm.palette)) {
-      const blank = new Uint8Array(REALM_CHUNK * REALM_H * REALM_CHUNK);
-      const { nx, nz } = chunksOf(REALM_GEN_WORLD);
-      const kinds = realm.palette.length;
-      const good = Object.entries(realm.chunks).filter(([key, diff]) => {
-        const [cx, cz] = key.split(',').map(Number) as [number, number];
-        if (typeof diff !== 'string' || !(cx >= 0 && cz >= 0 && cx < nx && cz < nz) || key !== `${cx},${cz}`) return false;
-        try {
-          decodeChunk(diff, blank, kinds);
-          return true;
-        } catch {
-          return false;
-        }
-      });
-      bad = Object.keys(realm.chunks).length - good.length;
-      if (bad > 0) realm = { ...realm, chunks: Object.fromEntries(good) };
-    }
-    const r = repairRealm(realm, null, [REALM_GEN_WORLD]);
+    const r = repairRealm(w.realm, null, [REALM_GEN_WORLD]);
     let land = r.realm as RealmState;
-    bad += r.dropped;
+    const bad = r.dropped;
     dropped += bad;
     const out: Obj = { ...w };
     if (typeof w.foundAt !== 'number') out.foundAt = 0;
@@ -219,8 +218,9 @@ function repairWorlds(worlds: unknown): { worlds: unknown; dropped: number } {
 }
 
 /**
- * REALM S2: a realm that cannot be read (wrong shape, a chunk the codec refuses, a palette that does not start with the base kinds) is
- * reset to a fresh one with the same seed (counted as 1 dropped); unknown plants and non-object drops are dropped one by one. A missing
+ * REALM S2: a realm that cannot be read (no size, a palette that does not start with the base kinds: no block can be told then) is
+ * reset to a fresh one with the same seed (counted as 1 dropped). 27 DEC: a chunk the codec refuses goes back to the bare terrain ALONE,
+ * damaged cracks or a damaged spawn are emptied; unknown plants and non-object drops are dropped one by one. A missing
  * realm (a damaged file) gets a fresh one from the player's id and name, also counted.
  */
 function repairRealm(realm: unknown, player: unknown, gens: readonly number[] = HOME_GENS): { realm: unknown; dropped: number } {
@@ -228,6 +228,8 @@ function repairRealm(realm: unknown, player: unknown, gens: readonly number[] = 
   const fresh = (seed: number): unknown => newRealm(seed, undefined, gens === HOME_GENS ? REALM_GEN : gens[0]);
   if (!isObj(realm)) return { realm: fresh(realmSeedFrom(typeof p.id === 'number' ? p.id : 0, typeof p.name === 'string' ? p.name : '')), dropped: 1 };
   const seed = typeof realm.seed === 'number' && Number.isInteger(realm.seed) ? realm.seed >>> 0 : realmSeedFrom(typeof p.id === 'number' ? p.id : 0, typeof p.name === 'string' ? p.name : '');
+  let dropped = 0;
+  const out: Obj = { ...realm };
   try {
     const palette = realm.palette;
     const ok =
@@ -236,25 +238,22 @@ function repairRealm(realm: unknown, player: unknown, gens: readonly number[] = 
       Array.isArray(palette) &&
       palette.length <= 256 &&
       palette.every((k) => typeof k === 'string') &&
-      basePaletteOf(realm.gen as number).every((k, i) => palette[i] === k) &&
-      isObj(realm.chunks) &&
-      Object.values(realm.chunks).every((c) => typeof c === 'string') &&
-      isObj(realm.cracks) &&
-      (realm.spawn === null || isObj(realm.spawn));
+      basePaletteOf(realm.gen as number).every((k, i) => palette[i] === k);
     if (!ok || realm.seed !== seed) return { realm: fresh(seed), dropped: 1 };
-    // Each saved chunk must decode (the codec throws on damage); the base does not matter for that, so no terrain is generated here.
-    const blank = new Uint8Array(REALM_CHUNK * REALM_H * REALM_CHUNK);
-    const { nx, nz } = chunksOf(realm.gen as number);
-    for (const [key, diff] of Object.entries(realm.chunks as Record<string, string>)) {
-      const [cx, cz] = key.split(',').map(Number) as [number, number];
-      if (!Number.isInteger(cx) || !Number.isInteger(cz) || cx < 0 || cz < 0 || cx >= nx || cz >= nz) throw new Error('bad chunk key');
-      decodeChunk(diff, blank, palette.length);
-    }
+    const read = readableChunks(isObj(realm.chunks) ? realm.chunks : {}, realm.gen as number, palette.length);
+    out.chunks = read.chunks;
+    dropped += read.bad + (isObj(realm.chunks) ? 0 : 1);
   } catch {
     return { realm: fresh(seed), dropped: 1 };
   }
-  let dropped = 0;
-  const out: Obj = { ...realm };
+  if (!isObj(realm.cracks)) {
+    out.cracks = {};
+    dropped++;
+  }
+  if (realm.spawn !== null && !isObj(realm.spawn)) {
+    out.spawn = null;
+    dropped++;
+  }
   const plants: Obj = {};
   for (const [key, pl] of Object.entries(isObj(realm.plants) ? realm.plants : {})) {
     if (isObj(pl) && typeof pl.seed === 'string' && isSeedId(pl.seed)) plants[key] = pl;

@@ -169,7 +169,7 @@ export async function setupTavernHud3d(h: TavernHud3dHooks) {
   const welcome = setupWelcomeBack3d({ api, storage, ui, panels, gifts: async () => (await onlineLinks()?.giftsWaiting()) ?? 0 });
   // O2 3D CLOUD SAVE: Account tile + autosync on the prefixed 3D storage; nothing without VITE_CLOUD_SAVE=1 + VITE_SERVER_URL.
   setupCloud3d(trialEnv(import.meta.env) as { VITE_CLOUD_SAVE?: string; VITE_SERVER_URL?: string }, // LAND PLATE TRIAL: no cloud
-    { storage, toast }, { ui, panels, addToMenu: hud.addToMenu, importSave: (t) => api.importSave(t), menu: hud.menu, bootLocalAt: api.openedSavedAt });
+    { storage, toast }, { ui, panels, addToMenu: hud.addToMenu, importSave: (t) => api.importSave(t), saveNow: () => void api.save(), menu: hud.menu, bootLocalAt: api.openedSavedAt });
   // TRADE WINDOW (docs/PLAN-TRADE.md): debug only (?tradetest), against a local test partner; nothing changes hands.
   if (new URLSearchParams(pageSearch()).has('tradetest')) {
     const trade = setupTrade3d({ api, ui, panels, toast });

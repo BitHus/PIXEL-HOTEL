@@ -1,0 +1,179 @@
+// SAVE SAFETY (27 Dec, audit saves-en-geld.md): two tabs, a slow device clock, gifts that could not be stored. Nothing owned may go.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { applyChange, createNewPlayer, readSave, saveKey, toSaveText, type GiftItem, type MaterialId } from '@pixel-hotel/shared';
+import { CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_SESSION_KEY, createCloudSave } from './cloudSave.ts';
+import { LocalGameAPI } from './localGameAPI.ts';
+import { SAVE_TAB_KEY } from './safeLoad.ts';
+import { memoryStorage } from './saveStorage.ts';
+
+const start = (gems = 0): string => {
+  const s = { ...createNewPlayer(undefined, 0), playerCreated: true };
+  return toSaveText(gems ? applyChange(s, { reason: 'debug', gems }, 1)! : s, 1000);
+};
+const earn = (api: LocalGameAPI, n = 1, id = 'turnip'): void => api.commit(applyChange(api.state, { reason: 'debug', materials: { [id]: n } }, 2)!);
+const stored = (st: ReturnType<typeof memoryStorage>) => {
+  const r = readSave(st.data.get(saveKey())!);
+  if (!r.ok) throw new Error(r.problem);
+  return r.state;
+};
+const turnips = (s: { player: { materials: Partial<Record<MaterialId, number>> } }): number => s.player.materials.turnip ?? 0;
+
+describe('two tabs on one save', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+  const two = () => {
+    const st = memoryStorage({ [saveKey()]: start() });
+    const a = LocalGameAPI.open(st, () => 5000, () => 0.5).api;
+    earn(a, 3);
+    const b = LocalGameAPI.open(st, () => 6000, () => 0.5).api;
+    return { st, a, b };
+  };
+
+  it('the old tab never writes over what the new tab earned, now or later', () => {
+    const { st, a, b } = two();
+    const had = turnips(b.state);
+    earn(b, 5);
+    earn(a, 1);
+    a.saveSoon();
+    vi.advanceTimersByTime(5000);
+    a.confirmStarted();
+    expect(turnips(stored(st))).toBe(had + 5);
+    expect(a.save()).toBe(false);
+    earn(b, 1);
+    expect(turnips(stored(st))).toBe(had + 6);
+  });
+
+  it('a thing given away in one tab does not come back from the other', async () => {
+    const { st, a, b } = two();
+    const had = turnips(b.state);
+    expect(await b.giftTake({ kind: 'material', id: 'turnip' }, 'Anna', 'abcdefgh12')).toBe(true);
+    a.save();
+    expect(turnips(stored(st))).toBe(had - 1);
+    // and the stopped tab cannot send its old copy either
+    expect(await a.giftTake({ kind: 'material', id: 'turnip' }, 'Anna', 'abcdefgh13')).toBe(false);
+  });
+
+  it('asked to give way, the old tab first writes what was still waiting, then stops and says so once', () => {
+    const st = memoryStorage({ [saveKey()]: start() });
+    const a = LocalGameAPI.open(st, () => 5000, () => 0.5).api;
+    let told = 0;
+    a.onTakenOver(() => told++);
+    a.commitSoon(applyChange(a.state, { reason: 'debug', materials: { turnip: 4 } }, 2)!);
+    a.giveWay();
+    a.giveWay();
+    expect(told).toBe(1);
+    expect(turnips(stored(st))).toBe(turnips(a.state));
+    const b = LocalGameAPI.open(st, () => 6000, () => 0.5).api;
+    expect(turnips(b.state)).toBe(turnips(a.state));
+    b.giveWay();
+    expect(told).toBe(1);
+  });
+
+  it('a cleared mark or a full storage never stops a lone tab', () => {
+    const st = memoryStorage({ [saveKey()]: start(), [SAVE_TAB_KEY]: 'an-old-tab' });
+    const set = st.set;
+    st.set = (k, v) => k !== SAVE_TAB_KEY && set(k, v);
+    const a = LocalGameAPI.open(st, () => 5000, () => 0.5).api;
+    expect(a.save()).toBe(true);
+    st.remove(SAVE_TAB_KEY);
+    expect(a.save()).toBe(true);
+  });
+
+  it('the save tools of the old tab change nothing', () => {
+    const { st, a, b } = two();
+    earn(b, 5);
+    b.confirmStarted();
+    const before = new Map(st.data);
+    expect(a.importSave(start(50)).ok).toBe(false);
+    expect(a.restoreBackup().ok).toBe(false);
+    a.newGame();
+    expect(st.data).toEqual(before);
+  });
+});
+
+describe('a device clock that runs behind', () => {
+  const T = 2_000_000;
+  /** A server that keeps the newest savedAt (server/src/saves.ts). */
+  function server(text: string) {
+    const w = { at: (JSON.parse(text) as { savedAt: number }).savedAt, text };
+    const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+    const fetchFn = (async (url: string, init?: RequestInit) => {
+      const path = new URL(url).pathname;
+      if (path === '/api/save/meta') return json(200, { savedAt: w.at });
+      if (init?.method !== 'PUT') return json(200, { savedAt: w.at, save: JSON.parse(w.text) });
+      const at = (JSON.parse(String(init.body)) as { savedAt: number }).savedAt;
+      if (at < w.at) return json(409, { error: 'newer_on_server' });
+      w.at = at;
+      w.text = String(init.body);
+      return json(200, { savedAt: at });
+    }) as unknown as typeof fetch;
+    return { w, fetchFn };
+  }
+  const session = { [CLOUD_SESSION_KEY]: JSON.stringify({ token: 'T', username: 'Tester' }), [CLOUD_LASTSYNC_KEY]: String(T), [CLOUD_LASTSYNC_USER_KEY]: 'tester' };
+  const at = (n: number): string => JSON.stringify({ ...(JSON.parse(start()) as object), savedAt: n });
+
+  it('keeps saving online after a cloud save from a later clock was loaded', async () => {
+    const st = memoryStorage({ ...session, [saveKey()]: at(T) });
+    const { w, fetchFn } = server(at(T));
+    const cloud = createCloudSave({ baseUrl: 'https://server.test' }, st, fetchFn);
+    const api = LocalGameAPI.open(st, () => T - 3_600_000, () => 0.5).api;
+    for (let i = 1; i <= 3; i++) {
+      earn(api);
+      expect(await cloud.pushIfAhead(st.get(saveKey()))).toEqual({ ok: true, action: 'uploaded' });
+      const up = readSave(w.text);
+      expect(up.ok && turnips(up.state)).toBe(turnips(api.state));
+    }
+  });
+
+  it('a device that is already stuck is not offered its own older cloud save, and heals', async () => {
+    const st = memoryStorage({ ...session, [saveKey()]: at(T - 3_000_000 + 2_000_000) });
+    const { fetchFn } = server(at(T));
+    const cloud = createCloudSave({ baseUrl: 'https://server.test' }, st, fetchFn);
+    const api = LocalGameAPI.open(st, () => T - 900_000, () => 0.5).api;
+    expect(await cloud.checkCloud(api.openedSavedAt)).toMatchObject({ ok: true, action: 'none' });
+    expect(await cloud.pushIfAhead(st.get(saveKey()))).toEqual({ ok: true, action: 'uploaded' });
+  });
+
+  it('a clock that once ran ahead leaves no future stamp behind (the server refuses those)', () => {
+    const st = memoryStorage({ ...session, [saveKey()]: at(T + 9_000_000) });
+    LocalGameAPI.open(st, () => T + 77, () => 0.5).api.save();
+    expect(JSON.parse(st.data.get(saveKey())!).savedAt).toBe(T + 77);
+  });
+
+  it('a normal clock is stamped as it is', () => {
+    const st = memoryStorage({ ...session, [saveKey()]: at(T) });
+    LocalGameAPI.open(st, () => T + 77, () => 0.5).api.save();
+    expect(JSON.parse(st.data.get(saveKey())!).savedAt).toBe(T + 77);
+  });
+});
+
+describe('an opened gift is only confirmed when it is really kept', () => {
+  const turnip: GiftItem = { kind: 'material', id: 'turnip' };
+  it('storage full: every try says not_saved until the write works, and it is added once', async () => {
+    const st = memoryStorage({ [saveKey()]: start() });
+    const api = LocalGameAPI.open(st, () => 5000, () => 0.5).api;
+    const had = turnips(api.state);
+    const set = st.set;
+    st.set = () => false;
+    expect(await api.giftReceive(9, turnip)).toBe('not_saved');
+    expect(await api.giftReceive(9, turnip)).toBe('not_saved');
+    st.set = set;
+    expect(await api.giftReceive(9, turnip)).toBe('had');
+    expect(turnips(stored(st))).toBe(had + 1);
+  });
+  it('a thing this build does not know is not confirmed', async () => {
+    const api = LocalGameAPI.open(memoryStorage({ [saveKey()]: start() }), () => 5000, () => 0.5).api;
+    expect(await api.giftReceive(9, { kind: 'material', id: 'from_a_newer_build' as MaterialId })).toBe('unknown');
+    expect(await api.giftReceive(10, { kind: 'furniture', typeId: 'from_a_newer_build' })).toBe('unknown');
+  });
+  it('a gift that cannot be written as taken is not sent', async () => {
+    const st = memoryStorage({ [saveKey()]: start() });
+    const api = LocalGameAPI.open(st, () => 5000, () => 0.5).api;
+    earn(api);
+    const had = turnips(api.state);
+    st.set = () => false;
+    expect(await api.giftTake(turnip, 'Anna', 'abcdefgh12')).toBe(false);
+    expect(turnips(api.state)).toBe(had);
+    expect(await api.giftsOut()).toEqual([]);
+  });
+});

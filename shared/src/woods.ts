@@ -45,12 +45,12 @@ export function woodsState(state: Pick<GameState, 'woods'>): WoodsState {
   return { nodes, ...(Number.isFinite(o.readyAt) ? { readyAt: o.readyAt! } : {}) };
 }
 
-/** ms until a used thing is back (0 = whole). A clock that ran back never locks a thing for longer than its own time. */
+/** ms until a used thing is back (0 = whole). Used further ahead than its own time = a clock that ran back: whole again (it used to stay locked until that day). */
 export function woodsLeftMs(w: WoodsState, n: Pick<WoodsNode, 'id' | 'kind'>, now: number): number {
   const at = w.nodes[n.id]?.at;
   if (at === undefined) return 0;
   const full = woodsRegrowMs(n.kind);
-  return Math.max(0, Math.min(full, at + full - now));
+  return at - now > full ? 0 : Math.max(0, Math.min(full, at + full - now));
 }
 
 export interface WoodsNodeView extends WoodsNode {

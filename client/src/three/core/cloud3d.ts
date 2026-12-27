@@ -2,7 +2,7 @@
 // 3D page's PREFIXED storage: the session and last-sync keys live under 'ph3d:' too, so the 3D page and the 2D page never share a
 // session or a sync time and never push different saves into one account (the 2D page keeps cloud OFF, game/cloudFlag2d.ts).
 // Behind the build flag (VITE_CLOUD_SAVE=1 + VITE_SERVER_URL, default OFF): without it nothing here runs and no tile shows.
-import { cloudConfig, createCloudSave, type CloudSave } from '../../api/cloudSave.ts';
+import { CLOUD_LASTSYNC_KEY, cloudConfig, createCloudSave, type CloudSave } from '../../api/cloudSave.ts';
 import { createCloudAutoSync, type CloudAutoSync } from '../../api/cloudAutoSync.ts';
 import { createCloudPull } from '../../api/cloudPull.ts';
 import { askLoadCloud, askSaveConflict } from '../../ui/saveConflictDialog.ts';
@@ -117,6 +117,8 @@ export interface Cloud3dUi {
   panels: Panels;
   addToMenu(icon: HudIcon, label: string, tip: string, on: () => void): unknown;
   importSave(text: string): { ok: boolean };
+  /** Writes the running game to the device now (LocalGameAPI.save). */
+  saveNow(): void;
   /** The one Menu: Settings > Account gets 'Delete account' (only while signed in). */
   menu: Pick<GameMenu, 'addSetting' | 'close'>;
   /** O1: the savedAt of the save the game was opened from (LocalGameAPI.openedSavedAt); null = a new game. */
@@ -125,6 +127,16 @@ export interface Cloud3dUi {
 
 /** O1: the start check waits this long after the HUD is up, so the first frame and the opening cards come first (ms). */
 export const PULL_START_DELAY_MS = 1_500;
+
+/**
+ * Loads a cloud save after a yes. When it cannot be loaded (storage full), the sync time is forgotten: this device does NOT hold that save, so
+ * its next push must ask, not quietly write over the newer one in the cloud.
+ */
+export function loadCloudText(text: string, h: Pick<Cloud3dUi, 'importSave'>, d: Pick<Cloud3dDeps, 'storage' | 'toast'>, reload: () => void = () => window.location.reload()): void {
+  if (h.importSave(text).ok) return reload();
+  d.storage.remove(CLOUD_LASTSYNC_KEY);
+  d.toast('The cloud save could not be loaded here. Nothing was changed.');
+}
 
 /** O1 + O2: the pull on start and on return (api/cloudPull.ts) with its two cards; nothing loads without the player's yes. */
 function wirePull(c: Cloud3d, d: Cloud3dDeps, h: Cloud3dUi): void {
@@ -135,9 +147,8 @@ function wirePull(c: Cloud3d, d: Cloud3dDeps, h: Cloud3dUi): void {
     now: () => Date.now(),
     offerLoad: (s) => askLoadCloud(h.ui, s.localAt, s.remoteAt ?? 0, { local: s.local, cloud: s.cloud, now: Date.now() }),
     chooseSide: (s) => askSaveConflict(h.ui, s.localAt ?? 0, s.remoteAt ?? 0, { local: s.local, cloud: s.cloud, now: Date.now() }),
-    importSave: (text) => {
-      if (h.importSave(text).ok) window.location.reload();
-    },
+    importSave: (text) => loadCloudText(text, h, d),
+    keepLocal: () => h.saveNow(),
     say: d.toast,
   });
   c.pullBusy = () => pull.busy;
@@ -201,9 +212,8 @@ export function setupCloud3d(env: CloudEnv, d: Cloud3dDeps, h: Cloud3dUi): Cloud
       : undefined,
     cloud: c.cloud,
     localSaveText: () => d.storage.get(saveKey()),
-    importCloudSave: (text) => {
-      if (h.importSave(text).ok) window.location.reload();
-    },
+    importCloudSave: (text) => loadCloudText(text, h, d),
+    keepLocal: () => h.saveNow(),
     now: () => Date.now(),
   });
   h.panels.add('account', account.el, () => account.refresh());

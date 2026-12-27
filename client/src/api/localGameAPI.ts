@@ -37,9 +37,10 @@ import type { ActiveEmote, UseResult, DropItemReply, RoomDropsView, RoomKind, Ni
 import { bankExpiredDrops, roomDropsHere, ROOM_DROPS_ENABLED, realmSeedFrom, retireDigRun, DIG_RUN_RETIRED_NOTICE, SAVE_COALESCE_MS, foldWorld, lensWorld, WORLDS_ENABLED, type LockResult, type NameResult, type SeekResult, type WorldsView } from '@pixel-hotel/shared';
 import { memoryStorage, type SaveStorage } from './saveStorage.ts';
 import {
-  ALL_FAILED_NOTICE, DROPPED_NOTICE, FROM_BACKUP_NOTICE, FROM_OLDER_NOTICE, NEWER_SAVE_NOTICE, SAVE_TROUBLE_NOTICE,
-  cleanupOldSaves, hasNewerSave, keepCopy, migratedNotice, olderSaves, writeBackup,
+  ALL_FAILED_NOTICE, DROPPED_NOTICE, FROM_BACKUP_NOTICE, FROM_OLDER_NOTICE, NEWER_SAVE_NOTICE, OTHER_TAB_NOTICE, SAVE_TAB_KEY, SAVE_TROUBLE_NOTICE,
+  cleanupOldSaves, hasNewerSave, keepCopy, migratedNotice, newTabMark, olderSaves, writeBackup,
 } from './safeLoad.ts';
+import { CLOUD_LASTSYNC_KEY } from './cloudSave.ts';
 import { type SaveResult, type TavernTask, type WalkState } from './apiShared.ts';
 import { walkApi } from './walkApi.ts';
 import { roomsApi } from './roomsApi.ts';
@@ -114,6 +115,13 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   /** True when a save this build cannot use could not be copied away: nothing is written over it. */
   writeLocked = false;
   private halted = false;
+  /** TWO TABS: the tab mark (SAVE_TAB_KEY) as this game left it when it opened; another mark = the game was opened somewhere else since. */
+  private tabMark: string | null = null;
+  /** True once another tab opened this save: this one stopped and writes nothing any more. */
+  takenOver = false;
+  private readonly takenOverListeners = new Set<() => void>();
+  /** How many saves were stamped above the last cloud sync because the device clock is behind it (stamp()). */
+  private stampBump = 0;
   /** True after a write failed (told once per session). */
   private saveTrouble = false;
   private readonly troubleListeners = new Set<(message: string) => void>();
@@ -169,6 +177,9 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     now: () => number = Date.now,
     rng: Rng = Math.random,
   ): { api: LocalGameAPI; notice: string | null } {
+    const mark = newTabMark();
+    storage.set(SAVE_TAB_KEY, mark);
+    const tabMark = storage.get(SAVE_TAB_KEY); // read back: a full storage keeps the old mark, and then that one counts
     const current = storage.get(saveKey());
     const older = olderSaves(storage).map((o) => o.text);
     const backup = storage.get(SAVE_BACKUP_KEY);
@@ -186,6 +197,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     };
     const finish = (api: LocalGameAPI, ...notices: (string | null)[]): { api: LocalGameAPI; notice: string | null } => {
       api.writeLocked = locked;
+      api.tabMark = tabMark;
       // MINE CAVES slice 3: an OLD dig-mine visit in the save ends safely here, before any Resume screen (bag banked, nothing lost).
       const retired = api.retireOldDigRun();
       api.save();
@@ -364,7 +376,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async giftTake(item: GiftItem, to: string, key: string): Promise<boolean> { return giftsApi.giftTake(this, item, to, key); }
   async giftsOut(): Promise<GiftOut[]> { return giftsApi.giftsOut(this); }
   async giftSettle(key: string, delivered: boolean): Promise<void> { return giftsApi.giftSettle(this, key, delivered); }
-  async giftReceive(id: number, item: GiftItem): Promise<'added' | 'had' | 'not_saved'> { return giftsApi.giftReceive(this, id, item); }
+  async giftReceive(id: number, item: GiftItem): Promise<'added' | 'had' | 'not_saved' | 'unknown'> { return giftsApi.giftReceive(this, id, item); }
   async getShowcase(uid: number): Promise<ShowcaseView | null> { return roomsApi.getShowcase(this, uid); }
   async setShown(uid: number, slot: number, id: string | null): Promise<{ view: ShowcaseView; items: FurnitureItem[] } | null> { return roomsApi.setShown(this, uid, slot, id); }
   async paintFloor(roomId: number, from: { c: number; r: number }, to: { c: number; r: number }, id: string): Promise<Room | null> { return roomsApi.paintFloor(this, roomId, from, to, id); }
@@ -718,15 +730,60 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     this.clock = 0;
   }
 
-  /** Writes the save. False = it is not on the device (full or blocked storage, or a locked old save): told once. */
+  /**
+   * TWO TABS (27 Dec): the tab that opened the game last owns the save. False = that is another tab: this one stops for good (its next write
+   * would wipe what the other earned, or bring back what it gave away). A missing mark (storage cleared) is no other tab.
+   */
+  ownsSave(): boolean {
+    if (this.takenOver) return false;
+    const mark = this.storage.get(SAVE_TAB_KEY);
+    if (mark === null || mark === this.tabMark) return true;
+    this.stopForOtherTab();
+    return false;
+  }
+
+  /** Another tab is about to open the game (tabGuard.ts): the last changes are written first, then this one stops. */
+  giveWay(): void {
+    if (!this.takenOver && this.ownsSave()) {
+      this.flushSave();
+      this.stopForOtherTab();
+    }
+  }
+
+  private stopForOtherTab(): void {
+    if (this.takenOver) return;
+    this.takenOver = true;
+    this.halt();
+    if (this.takenOverListeners.size === 0) for (const l of this.troubleListeners) l(OTHER_TAB_NOTICE);
+    for (const l of this.takenOverListeners) l();
+  }
+
+  /** Told once when another tab took the game over; a listener that comes later still hears it. */
+  onTakenOver(listener: () => void): void {
+    this.takenOverListeners.add(listener);
+    if (this.takenOver) listener();
+  }
+
+  /**
+   * The time a save is stamped with: the clock, but always above the last cloud sync. With a clock that runs behind, every later save would
+   * look older than the cloud's: nothing went up any more and the old cloud save was offered. (Only the sync time counts, which the server
+   * checked: a local time from a clock that once ran ahead must not stick, the server refuses the future.)
+   */
+  stamp(): number {
+    const now = this.now();
+    const sync = Number(this.storage.get(CLOUD_LASTSYNC_KEY));
+    return !(sync > 0) || now > sync + this.stampBump ? now : sync + ++this.stampBump;
+  }
+
+  /** Writes the save. False = it is not on the device (full or blocked storage, a locked old save, or another tab has the game): told once. */
   save(): boolean {
     this.saveDirty = false;
     if (this.saveTimer !== null) {
       clearTimeout(this.saveTimer);
       this.saveTimer = null;
     }
-    if (this.halted) return false;
-    const ok = !this.writeLocked && this.storage.set(saveKey(), toSaveText(this.state, this.now()));
+    if (this.halted || !this.ownsSave()) return false;
+    const ok = !this.writeLocked && this.storage.set(saveKey(), toSaveText(this.state, this.stamp()));
     if (!ok) this.reportSaveTrouble();
     return ok;
   }

@@ -16,8 +16,10 @@ export interface AccountHooks {
   cloud: CloudSave;
   /** The stored save file text of this device (with its real savedAt), or null. */
   localSaveText(): string | null;
-  /** Loads a cloud save or a re-stamped local one (the game reloads). */
+  /** Loads a cloud save (the game reloads). */
   importCloudSave(text: string): void;
+  /** This device's game was kept: write it now (cloudPull.ts keepLocal). */
+  keepLocal(): void;
   /** The clock (passed in). */
   now(): number;
   /** Opens the Delete account sheet (3D page); the button shows only when signed in. Omitted = no button. */
@@ -145,7 +147,11 @@ export function createAccountPanel(parent: HTMLElement, hooks: AccountHooks): Ac
       if (choice === null) return say('Nothing changed. Tap Sync now to choose later.');
       const done = await cloud.resolve(choice, hooks.localSaveText(), hooks.now());
       if (!done.ok) return say(accountMessage(done.error));
-      say(choice === 'cloud' ? 'Loading the cloud save...' : 'Keeping this device. Saved to the cloud.');
+      if (choice === 'local') {
+        hooks.keepLocal();
+        return say('Keeping this device. Saved to the cloud.');
+      }
+      say('Loading the cloud save...');
       hooks.importCloudSave(done.text);
       return;
     }

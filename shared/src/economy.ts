@@ -177,7 +177,7 @@ export function returnBlocks(state: GameState, roomId: number, cells: { c: numbe
 }
 
 /** Takes plants out of a room and gives their seeds back (ledger 'block_return'): they stood where the door is now. */
-export function returnPlants(state: GameState, roomId: number, cells: { c: number; r: number; seed: string }[], at: number): GameState {
+export function returnPlants(state: GameState, roomId: number, cells: { c: number; r: number; seed: string; with?: string }[], at: number): GameState {
   if (cells.length === 0) return state;
   const room = state.rooms.find((r) => r.id === roomId);
   if (!room) return state;
@@ -187,6 +187,7 @@ export function returnPlants(state: GameState, roomId: number, cells: { c: numbe
     if (!plants[`${p.c},${p.r}`]) continue;
     delete plants[`${p.c},${p.r}`];
     back[p.seed] = (back[p.seed] ?? 0) + 1;
+    if (p.with) back[p.with] = (back[p.with] ?? 0) + 1;
   }
   const given = applyChange(state, { reason: 'block_return', materials: back, notFound: back, note: `room ${roomId} changed` }, at);
   if (!given) return state;

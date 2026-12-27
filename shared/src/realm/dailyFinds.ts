@@ -7,6 +7,7 @@
 // screen. RealmState.dailyFinds (optional, no SAVE bump) keeps the day's taken spots and the count ever. Pure: time passed in, the seed is
 // the rng. Gen 1 lands have none. LW5 FIRST FIND: on the realm's first find day (isFirstFindDay) one find is firstFindSpot, the free
 // path-side column nearest the door (the claim is never a spot, so it lies just outside the claim: 27 to 29 columns out over 200 seeds).
+import { dayUsed } from '../clockBack.ts';
 import data from '../../data/dailyFinds.json';
 import {
   DAILY_FINDS_CLEARANCE,
@@ -247,6 +248,9 @@ export function findsTaken(realm: { dailyFinds?: { day: number; taken: string[] 
   return f && f.day === day ? f.taken : [];
 }
 
+/** True when finds of a (little) later day were already dug up: the clock ran back, and this day must not pay again (only one day is remembered). */
+const findsDayPast = (realm: GameState['realm'], day: number): boolean => realm.dailyFinds !== undefined && realm.dailyFinds.day !== day && dayUsed(realm.dailyFinds.day, day);
+
 /** What the client draws: today's finds that are still in the ground (the taken ones are gone until tomorrow's new spots). */
 export interface DailyFindView {
   spot: FindSpot;
@@ -259,6 +263,7 @@ export function realmDayFinds(realm: GameState['realm'], day: number): FindSpot[
 
 export function dailyFindsView(state: Pick<GameState, 'realm'>, at: number): DailyFindView[] {
   const day = utcDay(at);
+  if (findsDayPast(state.realm, day)) return [];
   const taken = findsTaken(state.realm, day);
   return realmDayFinds(state.realm, day)
     .filter((p) => !taken.includes(p.id))
@@ -281,7 +286,7 @@ export type DailyFindResult =
 export function claimDailyFind(state: GameState, spotId: string, at: number): DailyFindResult {
   const day = utcDay(at);
   const spot = realmDayFinds(state.realm, day).find((p) => p.id === spotId);
-  if (!spot) return { ok: false, problem: 'no_find' };
+  if (!spot || findsDayPast(state.realm, day)) return { ok: false, problem: 'no_find' };
   const taken = findsTaken(state.realm, day);
   if (taken.includes(spot.id)) return { ok: false, problem: 'taken' };
   const count = (state.realm.dailyFinds?.count ?? 0) + 1;

@@ -63,10 +63,12 @@ describe('chopping, breaking, picking', () => {
     }
   });
 
-  it('a clock that ran back never locks a thing for longer than its own time', () => {
+  it('a clock that ran back never locks a thing: far ahead = whole again, a little ahead = its own time at most', () => {
     const t = first('tree');
     const s = { ...start(), woods: { nodes: { [t.id]: { at: NOW + 9e9 } }, readyAt: NOW + 9e9 } };
-    expect(woodsView(s, NOW).find((n) => n.id === t.id)!.leftMs).toBe(WOODS_TREE_REGROW_MS);
+    expect(woodsView(s, NOW).find((n) => n.id === t.id)!.leftMs).toBe(0);
+    const near = { ...s, woods: { nodes: { [t.id]: { at: NOW + 1000 } } } };
+    expect(woodsView(near, NOW).find((n) => n.id === t.id)!.leftMs).toBe(WOODS_TREE_REGROW_MS);
     const other = WOODS_NODES.filter((n) => n.kind === 'tree')[1]!;
     expect(hitWoods(s, other.id, at(other), NOW, rng()).result.kind).toBe('hit');
   });

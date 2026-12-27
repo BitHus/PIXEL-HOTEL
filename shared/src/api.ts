@@ -537,8 +537,9 @@ export interface GameAPI extends RealmGameAPI {
   giftsOut(): Promise<GiftOut[]>;
   /** L20: the server answered a send: delivered = the record goes; refused = the thing goes back into the bag. */
   giftSettle(key: string, delivered: boolean): Promise<void>;
-  /** L20: an opened gift into the bag, once per server id. 'had' = already in this save; 'not_saved' = storage failed. The bag always has room. */
-  giftReceive(id: number, item: GiftItem): Promise<'added' | 'had' | 'not_saved'>;
+  /** L20: an opened gift into the bag, once per server id. 'had' = already in this save; 'not_saved' = storage failed; 'unknown' = this build does
+   * not know the thing (reload the game). Acknowledge only 'added' and 'had'. The bag always has room. */
+  giftReceive(id: number, item: GiftItem): Promise<'added' | 'had' | 'not_saved' | 'unknown'>;
   /** C5 SHOWCASE: what a placed showcase piece (curio shelf, best-catch plaque) shows and may show. Null = not a placed showcase piece. */
   getShowcase(uid: number): Promise<ShowcaseView | null>;
   /** C5: puts a bag thing (shelf; ONE moves out of the bag, ledger display) or a recorded fish species (plaque) on a slot, or takes it off with null. Null = refused. */

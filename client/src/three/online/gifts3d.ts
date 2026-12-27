@@ -180,6 +180,7 @@ export function createGifts3d(d: Gifts3dDeps): Gifts3d {
     }
     const r = await d.api.giftReceive(c.value.id, c.value.item);
     if (r === 'not_saved') return quiet ? undefined : d.toast('The game could not save. Try again');
+    if (r === 'unknown') return quiet ? undefined : d.toast('This gift is newer than your game. Reload the game to open it');
     await d.cloud.giftAck(c.value.id);
     if (!quiet || r === 'added') d.toast(`${giftName(c.value.item)} is in your bag`);
   }

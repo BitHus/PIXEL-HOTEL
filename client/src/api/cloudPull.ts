@@ -27,8 +27,10 @@ export interface CloudPullDeps {
   offerLoad(sides: PullSides): Promise<boolean>;
   /** The two-sided choice: null = decide later. */
   chooseSide(sides: PullSides): Promise<'local' | 'cloud' | null>;
-  /** Loads the chosen text (the game reloads). Only called after a yes. */
+  /** Loads the cloud's text (the game reloads). Only called after a yes. */
   importSave(text: string): void;
+  /** This device's game was kept: write it now (stamped above the new sync time). It is never loaded again: what was played during the upload stays. */
+  keepLocal(): void;
   /** A short line (a failure after a yes, a kept save). */
   say(text: string): void;
 }
@@ -81,9 +83,13 @@ export function createCloudPull(d: CloudPullDeps): CloudPull {
         d.say('The cloud could not be reached. Nothing was changed; try Menu > Account > Sync now.');
         return 'failed';
       }
-      if (choice === 'local') d.say('Keeping this device. Saved to the cloud.');
+      if (choice === 'local') {
+        d.keepLocal();
+        d.say('Keeping this device. Saved to the cloud.');
+        return 'kept';
+      }
       d.importSave(done.text);
-      return choice === 'cloud' ? 'loaded' : 'kept';
+      return 'loaded';
     } finally {
       busy = false;
     }

@@ -6,6 +6,7 @@
 // level; every request is rolled to fit the cap and never underpays (a hand-in over what is left of today's cap waits for tomorrow).
 // The day key ('YYYY-MM-DD', questBoard.ts dayInfo) is passed in; a clock moved back never refills early (the latest day seen counts). Pure.
 
+import { keyTooFarAhead, latestDayKey } from './clockBack.ts';
 import { knowsRecipe, type RecipeKnower } from './recipeKnown.ts';
 import { carnivalTicketsForCommission } from './carnival.ts';
 import {
@@ -99,13 +100,10 @@ export function commissionsOpen(renown: number | undefined): boolean {
   return renownRankOf(renown ?? 0) >= COMMISSION_FROM_RANK;
 }
 
-/** The day that counts: today, or a later day already seen (a clock moved back never refills early or resets the cap). */
+/** The day that counts: today, or a later day already seen (a clock moved back never refills early or resets the cap; one far ahead was a wrong clock). */
 export function commissionDayKey(state: GameState, todayKey: string): string {
-  let d = todayKey;
   const t = state.tavern;
-  if ((t.commissionDay?.key ?? '') > d) d = t.commissionDay!.key;
-  for (const c of t.commissions ?? []) if (c.filledDay !== undefined && c.filledDay > d) d = c.filledDay;
-  return d;
+  return latestDayKey(todayKey, [t.commissionDay?.key, ...(t.commissions ?? []).map((c) => c.filledDay)]);
 }
 
 /** Today's count (a new day starts at 0). */
@@ -126,7 +124,7 @@ export function refreshBoard(state: GameState, todayKey: string, rng: Rng): Game
   let changed = false;
   for (let slot = 0; slot < COMMISSION_SLOTS; slot++) {
     const c = old.find((x) => x.slot === slot);
-    if (c && (c.filledDay === undefined || c.filledDay >= day)) {
+    if (c && (c.filledDay === undefined || (c.filledDay >= day && !keyTooFarAhead(c.filledDay, todayKey)))) {
       next.push(c);
       continue;
     }
