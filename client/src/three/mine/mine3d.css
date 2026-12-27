@@ -3,7 +3,6 @@ body.in-mine3d .hud3d-col:not(.run3d-corner),
 body.in-mine3d .hud3d-top,
 body.in-mine3d .gm3d-back,
 body.in-mine3d .hud3d-info,
-body.in-mine3d .hotbar,
 body.in-mine3d .orders-strip,
 body.in-mine3d .pour-hint,
 body.in-mine3d .first-ten,
@@ -118,34 +117,6 @@ body.in-mine3d .guide-pointer {
 
 .mine3d-counts:empty {
   display: none;
-}
-
-/* The bag: the same row as the depth line, at the right; its 12 slots open under it. No money pill while there is none. */
-body.in-mine3d #ui .run-bar.ui-hud {
-  left: auto;
-  right: calc(8px + env(safe-area-inset-right));
-  top: calc(8px + env(safe-area-inset-top));
-  bottom: auto;
-  transform: none;
-  padding: 0;
-  z-index: 5;
-}
-
-body.in-mine3d #ui .run-bar .run-side {
-  min-width: 0;
-  padding-right: 10px;
-}
-
-body.in-mine3d #ui .run-bar.no-money .run-side {
-  display: none;
-}
-
-body.in-mine3d #ui .run-bar .run-drawer {
-  left: auto;
-  right: 0;
-  top: calc(100% + 6px);
-  bottom: auto;
-  transform: none;
 }
 
 .mine3d-hp,
@@ -398,20 +369,6 @@ body.in-mine3d #ui .run-bar .run-drawer {
   width: 16px;
   height: 16px;
   image-rendering: pixelated;
-}
-
-/* Match the exit named in the ore goal, including on touch screens without tooltips. */
-#ui .run3d-mine .mine3d-climb {
-  position: absolute;
-  bottom: -14px;
-  right: -2px;
-  padding: 2px 5px;
-  border: 1px solid #996a32;
-  border-radius: 9px;
-  color: #fff1bd;
-  background: var(--ui-cell);
-  font: var(--fs-xs) / 1.15 var(--font), sans-serif;
-  white-space: nowrap;
 }
 
 #ui .mine3d-trace:not([hidden]) {

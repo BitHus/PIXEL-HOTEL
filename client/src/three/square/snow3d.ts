@@ -7,8 +7,6 @@
 // Cost (only in the season, only on the square): pile + snowman 2 meshes, the ball 1, the aim dots 1 and the splat 1 instanced mesh.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import '../crypt/fightButtons3d.css';
-import '../realm/realm3d.css';
 import './snow3d.css';
 import {
   BUILD_CELL, getClothing, gridSolid, ownedClothing, snowArc, snowArcAt, snowCanThrow, snowCharge, snowFlight, snowmanHat, snowmanTap, snowPileSpot, snowThrown,
@@ -16,7 +14,7 @@ import {
   type GameAPI, type PaletteName, type Point, type SnowArc, type SnowHit, type SnowmanStage, type SquareScene,
 } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
-import { pixelIcon } from '../../ui/pixelIcons.ts';
+import { secondFace } from '../core/handButton3d.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { hex, reducedMotion, U } from '../kit.ts';
@@ -116,16 +114,14 @@ export function createSnowPlay3d(h: SnowPlayHooks) {
   for (const m of [man, ball, dots, puffs]) m.raycast = () => {};
   group.add(man, ball, dots, puffs);
 
-  // The Snowball button (the realm's round action look: crypt/fightButtons3d.css + realm/realm3d.css).
-  const wrap = el('div', 'rl3d sn3d');
+  // The Snowball button (core/handButton3d.css).
+  const wrap = el('div', 'hb3d sn3d');
   wrap.hidden = true;
-  const btn = el('button', 'fb3d-btn rl3d-jump sn3d-throw');
+  const btn = el('button', 'sn3d-throw');
   btn.type = 'button';
   btn.title = 'Snowball: hold to throw further, let go to throw';
   btn.setAttribute('aria-label', 'Snowball');
-  const ball2d = pixelIcon('snowball');
-  ball2d.classList.add('rl3d-icon');
-  btn.append(ball2d, el('span', 'rl3d-label', 'Snow'));
+  secondFace(btn, 'snowball', 'Snow'); // the second button's place: the hand button beside it stays free for what you stand at
   wrap.append(btn);
   h.ui.append(wrap);
 

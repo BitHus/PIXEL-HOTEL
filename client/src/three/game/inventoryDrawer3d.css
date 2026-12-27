@@ -403,7 +403,7 @@
   height: 48px;
 }
 /* Same wells and selection on the 3D hotbar with the drawer open or closed.
-   The responsive slot widths and touch targets stay in hotbarFit3d.css. */
+   The responsive slot widths and touch targets stay in core/handButton3d.css. */
 #ui .hotbar .slot.is-empty:not(:focus-visible) { outline: none; }
 #ui .hotbar .slot.hotbar-slot,
 #ui .hotbar .hotbar-bag,

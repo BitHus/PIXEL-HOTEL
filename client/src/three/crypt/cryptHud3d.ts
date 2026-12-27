@@ -28,6 +28,8 @@ export interface CryptHud3d {
   wisps(text: string): void;
   wing: { root: HTMLElement; line: HTMLElement; select: HTMLButtonElement; retreat: HTMLButtonElement };
   refresh(run: DungeonRun): void;
+  /** Opens or closes the run bag (the Bag button of the bar). */
+  bag(): void;
   /** Floating text over a world point (`at` gives its screen point each frame; null = it is gone). */
   float(text: string, kind: FloatKind, at: () => { x: number; y: number } | null): void;
   update(dtS: number): void;
@@ -157,6 +159,7 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
 
   return {
     wing,
+    bag: () => bar.el.querySelector<HTMLButtonElement>('.run-bag-pill')?.click(),
     wisps(text) {
       if (wisps.textContent === text) return;
       wisps.textContent = text;

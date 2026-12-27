@@ -1,12 +1,13 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { OrthographicCamera, Vector3 } from 'three';
 import { baseCell, breakable, getCell, kindIndex, newGrid, R_AIR, R_WATER, REALM_MAX, realmPlaceProblem, setCell, type Plant, type RealmCell } from '@pixel-hotel/shared';
-import { AIM_LIFT_PX, AIM_MS, aimPoint, createRealmInput3d, REPEAT_MS, type RealmInputHooks } from './realmInput3d.ts';
+import { AIM_LIFT_PX, AIM_MS, aimPoint, createRealmInput3d, PICK_REST_S, REPEAT_MS, type RealmInputHooks } from './realmInput3d.ts';
 
 vi.mock('../blocks/ghost3d.ts', () => ({ Ghost3d: class {}, GhostTag: class {} }));
 afterEach(() => { vi.unstubAllGlobals(); });
 
-function controls(planted: { kind: 'planted' } | null = null, pond?: { fishing: boolean }) {
+function controls(planted: { kind: 'planted' } | null = null, pond?: { fishing: boolean; tap?: unknown }, rod = false) {
+  const label = vi.fn(), toast = vi.fn();
   vi.stubGlobal('addEventListener', vi.fn());
   vi.stubGlobal('innerWidth', 360);
   vi.stubGlobal('innerHeight', 640);
@@ -29,11 +30,11 @@ function controls(planted: { kind: 'planted' } | null = null, pond?: { fishing: 
     realm: () => ({ plants }), fx: () => null, clock: () => time, bonus: () => 0,
     moveMode: () => 'both', harvest: { now: () => 5, pick: async () => { actions.push('pick'); } },
     stick: () => ({ x: 0, y: 0, m: 0 }), camera: look,
-    busy: () => false, hopPaused: () => false, moved() {}, stopped() {}, label() {}, ...(pond ? { pond } : {}),
+    busy: () => false, hopPaused: () => false, moved() {}, stopped() {}, label, toast, rod: () => rod, walkArrive: vi.fn(), ...(pond ? { pond } : {}),
     act: async (kind: string) => { actions.push(kind); return kind === 'plant' ? planted : null; },
   } as unknown as RealmInputHooks);
   const tick = (ms: number) => { time += ms / 1000; input.frame(ms / 1000); };
-  return { input, actions, tick, plants, grid, camera: look };
+  return { label, input, actions, tick, plants, grid, camera: look };
 }
 
 it('ends a mining drag at a ripe crop and never repeats into its soil', () => {
@@ -427,4 +428,37 @@ it.each(['press', 'tapWalk'] as const)('SWIM 26 DEC: %s on water swims there whe
   if (method === 'press') { input.press(at); input.release(at, true); } else input.tapWalk(at);
   expect(act).not.toHaveBeenCalled();
   expect(walkTo).toHaveBeenCalledWith({ ...deck, y: deck.y - 1 });
+});
+
+it('KNOPPEN 27 DEC: after the last crop a fast tapper digs nothing up, and a moment later the button is the hand again without a step', async () => {
+  const { input, actions, tick, plants, label } = controls();
+  plants['5,3,4'] = { seed: 'turnip_seed', plantedAt: 1, readyAt: 4 };
+  input.action(true);
+  input.action(false);
+  delete plants['5,3,4'];
+  tick(100);
+  input.action(true);
+  input.action(false);
+  expect(actions).toEqual(['pick']);
+  tick(100);
+  expect(label.mock.lastCall?.[0]).toBe('Done');
+  await new Promise(r => setTimeout(r, 0)); // the pick is answered
+  tick(PICK_REST_S * 1000);
+  tick(16);
+  expect(label.mock.lastCall?.[0]).toBe('Punch');
+});
+
+it('KNOPPEN 27 DEC: with the rod in the hand the button says Fish, casts on near water and never punches', () => {
+  const tap = vi.fn();
+  const { input, actions, tick, grid, label } = controls(null, { fishing: false, tap }, true);
+  tick(16);
+  expect(label.mock.lastCall?.slice(0, 2)).toEqual(['Fish', false]);
+  input.action(true);
+  input.action(false);
+  setCell(grid, 6, 3, 4, R_WATER);
+  tick(16);
+  expect(label.mock.lastCall?.slice(0, 2)).toEqual(['Fish', true]);
+  input.action(true);
+  expect(actions).toEqual([]);
+  expect(tap).toHaveBeenCalledOnce();
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { handTool, hotbarToolTaps } from './inventory3d.ts';
+import { barTakesHand, handTool, hotbarToolTaps, slotToGive, toolNow } from './inventory3d.ts';
 
 describe('tools in hand', () => {
   it.each([
@@ -33,5 +33,27 @@ describe('tools in hand', () => {
     expect(tap('starter_axe', 1000)).toBe(true);
     expect(tap(null, 1050)).toBe(false);
     expect(tap('starter_axe', 1100)).toBe(true);
+  });
+});
+
+describe('the hand stays (owner 27 Dec)', () => {
+  it('a stack that lands on the bar only fills an empty hand; a double tap always takes it', () => {
+    expect(barTakesHand(false, null, null)).toBe(true);
+    expect(barTakesHand(false, 'starter_axe', null)).toBe(false);
+    expect(barTakesHand(false, null, 'dirt')).toBe(false);
+    expect(barTakesHand(true, 'starter_axe', null)).toBe(true);
+  });
+
+  it('a full bar never pushes off what is in the hand', () => {
+    expect(slotToGive(['dirt', 'stone', 'turnip_seed'], 'turnip_seed')).toBe(1);
+    expect(slotToGive(['dirt', 'stone', 'turnip_seed'], null)).toBe(2);
+    expect(slotToGive([null, 'dirt'], 'dirt')).toBeNull();
+  });
+
+  it('a newly forged tool takes over from the one in the hand', () => {
+    const rows = [{ id: 'copper_axe', kind: 'tool' }, { id: 'starter_pickaxe', kind: 'tool' }];
+    expect(toolNow('starter_axe', rows)).toBe('copper_axe');
+    expect(toolNow('starter_pickaxe', rows)).toBe('starter_pickaxe');
+    expect(toolNow('starter_rod', rows)).toBe('starter_rod');
   });
 });

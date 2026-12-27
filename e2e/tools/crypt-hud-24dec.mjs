@@ -30,7 +30,7 @@ try {
   await page.evaluate(() => { document.querySelector('.crypt3d-hp').classList.add('low'); for (const k of ['fill', 'lag']) document.querySelector(`.crypt3d-hp-${k}`).style.width = '24%'; const b = document.querySelector('.crypt3d-boss'); b.style.cssText = 'display: block !important'; b.querySelector('.crypt3d-boss-name').textContent = 'Bone King'; b.querySelector('.crypt3d-boss-fill').style.width = '64%'; });
   await page.waitForTimeout(500);
   await shot('boss');
-  await page.locator('.run-bag-pill:visible').click();
+  await page.locator('.hotbar-bag:visible').click();
   await page.waitForTimeout(400);
   await shot('bag');
   console.log('parts', JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('.crypt3d-hp-row,.crypt3d-boss,.crypt3d-floor,.run-bag-pill,.fb3d-btn,.run3d-corner,.run-drawer')].filter((e) => e.checkVisibility()).map((e) => { const r = e.getBoundingClientRect(); return [e.className.slice(0, 30), ...[r.left, r.top, r.right, r.bottom].map(Math.round)]; }))));

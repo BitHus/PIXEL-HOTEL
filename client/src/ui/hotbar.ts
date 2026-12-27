@@ -21,6 +21,8 @@ export interface HotbarSlotView {
   count: number;
   /** False when it cannot be placed now (none left, or wrong room). */
   usable: boolean;
+  /** Shown at 0 too (the potions and the lunch box of a run). */
+  keep?: boolean;
   name: string;
 }
 
@@ -97,7 +99,7 @@ export function createHotbar(parent: HTMLElement, hooks: HotbarHooks): Hotbar {
     el: bar,
     refresh(views) {
       views.forEach((view, i) => {
-        const v = view.count > 0 ? view : { ...view, typeId: null };
+        const v = view.count > 0 || view.keep ? view : { ...view, typeId: null };
         const s = slots[i];
         if (!s) return;
         s.img.hidden = v.typeId === null;
@@ -107,7 +109,7 @@ export function createHotbar(parent: HTMLElement, hooks: HotbarHooks): Hotbar {
           if (selected === i) { selected = null; s.root.classList.remove('selected', 'just-selected'); }
         }
         // Every stack shows its count: seeds always (also 1), furniture from 2.
-        s.count.textContent = v.typeId !== null && (v.count > 1 || (isMaterialId(v.typeId) && v.count > 0)) ? String(v.count) : '';
+        s.count.textContent = v.typeId !== null && (v.count > 1 || (isMaterialId(v.typeId) && v.count > 0) || (view.keep && v.typeId.startsWith('@'))) ? String(v.count) : '';
         s.root.classList.toggle('dim', v.typeId !== null && !v.usable);
         setRank(s.root, v.typeId);
         s.root.title = v.typeId === null ? 'Empty slot' : `${v.name} (${v.count})`;

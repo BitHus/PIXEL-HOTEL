@@ -50,8 +50,9 @@ export interface Runs3dHooks {
   blocks: BlockPlay3d;
   /** The bag, wallet and HUD follow (inventory3d refresh). */
   refresh(): Promise<void>;
-  /** Back from a run or your land: a tool with no use here leaves the hand. */
-  settleHand?(): void;
+  /** THE HAND and THE BAR in a run (inventory3d.ts). */
+  hand?(): 'pickaxe' | 'weapon' | null;
+  barChanged?(): void;
   pinHarvest(id: string): Promise<void>;
   visitKitchen(crop: CropId): void;
   showOpenSign(on: boolean): void;
@@ -99,7 +100,7 @@ export function setupRuns3d(h: Runs3dHooks) {
   const backTo = (): string => runBackTo(view.room.kind, lakeName());
   const done = async (): Promise<void> => {
     audio3d.setPlace(view.room.kind);
-    h.settleHand?.();
+    h.barChanged?.();
     places.beat.arrive(places.titleNow()); // P1: back from a run, the room's name
     await h.refresh();
   };
@@ -132,6 +133,8 @@ export function setupRuns3d(h: Runs3dHooks) {
     askEnter: async () => void ((await here(minePart)) && (await mine.askEnter())),
   }, async () => softened((await placeCode.mine()).setupMine3d({
     api, ui, stage, me, toast, popups, backTo, done,
+    hand: () => h.hand?.() ?? null,
+    barChanged: () => h.barChanged?.(),
     stick: () => (h.runStick() ? NO_STICK : h.stick()),
     steerOk: h.steerOk,
     sfx: (n) => audio3d.sfx(n),
@@ -153,6 +156,8 @@ export function setupRuns3d(h: Runs3dHooks) {
     askEnter: async () => void ((await here(cryptPart)) && (await crypt.askEnter())),
   }, async () => softened((await placeCode.crypt()).setupCrypt3d({
     api, ui, stage, me, toast, popups, backTo, done,
+    hand: () => h.hand?.() ?? null,
+    barChanged: () => h.barChanged?.(),
     stick: () => (h.runStick() ? NO_STICK : h.stick()),
     steerOk: h.steerOk,
     sfx: (n, pitch) => audio3d.sfx(n, pitch),
@@ -209,7 +214,6 @@ export function setupRuns3d(h: Runs3dHooks) {
       if (h.oneWorld) h.rig.zoomBy(realm.camera.zoom / h.rig.camera.zoom);
       h.rig.jumpTo({ x: me.pos.x / U, z: me.pos.y / U });
       await h.refresh();
-      h.settleHand?.();
     },
     roomZoom: () => Math.max(h.rig.camera.zoom, LAND_ZOOM_MIN),
     bagChanged: () => void h.refresh(),

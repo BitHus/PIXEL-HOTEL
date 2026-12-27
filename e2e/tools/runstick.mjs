@@ -66,7 +66,7 @@ for (const [name, w, h, touch] of [['phone', 360, 780, true], ['desk', 1280, 800
   // Overlap check: the stick zone (left 40%, portrait only below 55%) against the discs, the corner stack and the hud buttons.
   const boxes = await page.evaluate(() => {
     const r = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.offsetParent !== null).map((e) => { const b = e.getBoundingClientRect(); return { sel, x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) }; });
-    return [...r('.fb3d-btn'), ...r('.run3d-corner'), ...r('.st3d-rest')];
+    return [...r('.hb3d > button'), ...r('.run3d-corner'), ...r('.st3d-rest')];
   });
   const zone = { x: 0, y: w > h ? 0 : h * 0.55, w: w * 0.4, h: w > h ? h : h * 0.45 };
   const hit = boxes.filter((b) => !b.sel.startsWith('.st3d') && b.x < zone.x + zone.w && b.x + b.w > zone.x && b.y < zone.y + zone.h && b.y + b.h > zone.y);

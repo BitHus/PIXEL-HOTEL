@@ -1826,6 +1826,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       }),
     scene,
     ui: h.ui,
+    rod: () => me.c.heldBagTool === 'rod',
     label: (text, has, facing) => hud.label(text, has, facing),
     // C3 SPRING CUSHION: the boing, the squash, a puff of dust.
     bounced: (b) => {

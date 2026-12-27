@@ -1,10 +1,9 @@
 // REALM HUD (B1 S3): the ACTION button (Punch / Place / Plant, on the one highlighted target; holding repeats; PC: E or F held) and the
-// JUMP button (PC: Space), bottom-right above the hotbar, left of the corner stack; the body class that hides the room-only HUD. The
+// JUMP button (PC: Space): the shared hand button and second button (core/handButton3d.ts); the body class that hides the room-only HUD. The
 // stick is core/stick3d.ts (left thumb). Draw + input only.
-import '../crypt/fightButtons3d.css';
 import './realm3d.css';
 import { el } from '../../ui/dom.ts';
-import { pixelIcon, type IconName } from '../../ui/pixelIcons.ts';
+import { handFace, secondFace } from '../core/handButton3d.ts';
 
 export interface RealmHudHooks {
   /** The Action button (or E / F) went down (true) or up (false). */
@@ -21,37 +20,27 @@ export interface RealmHud3d {
   stats(text: string | null): void;
 }
 
-// OWNER PHONE 2 DEC #6: the buttons were word-only grey discs; now an icon (the hotbar tool's action) with a small word under it.
-const ACT_ICON: Record<string, IconName> = { Punch: 'punch', Pick: 'sprout', Done: 'sprout', Place: 'stack', Plant: 'sprout', Scoop: 'pot', Pour: 'pot' };
-const icon = (name: IconName): SVGSVGElement => {
-  const s = pixelIcon(name);
-  s.classList.add('rl3d-icon');
-  return s;
-};
-
 const typing = (e: KeyboardEvent): boolean => {
   const t = e.target as HTMLElement | null;
   return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
 };
 
 export function createRealmHud3d(ui: HTMLElement, h: RealmHudHooks): RealmHud3d {
-  const wrap = el('div', 'rl3d');
+  const wrap = el('div', 'hb3d rl3d');
   wrap.hidden = true;
   const act = el('button', 'fb3d-btn rl3d-act');
   act.type = 'button';
   act.title = 'Act on the yellow block (hold to repeat) [E]';
-  const actText = el('span', 'rl3d-label', 'Punch');
-  let actIcon = icon('punch');
-  act.append(actIcon, actText);
+  const face = handFace(act, 'Punch');
   const jump = el('button', 'fb3d-btn rl3d-jump');
-  jump.append(icon('jump'), el('span', 'rl3d-label', 'Jump'));
+  secondFace(jump, 'jump', 'Jump');
   jump.type = 'button';
   jump.title = 'Jump [Space]';
-  const turn = el('button', 'fb3d-btn rl3d-roof-turn');
+  const turn = el('button', 'hb3d-extra rl3d-roof-turn');
   turn.type = 'button';
   turn.hidden = true;
-  const rise = el('span', 'rl3d-label');
-  turn.append(el('span', 'rl3d-label', 'Turn'), rise);
+  const rise = el('span', 'rl3d-rise');
+  turn.append(el('span', '', 'Turn'), rise);
   turn.addEventListener('click', () => h.rotateRoof());
   wrap.append(turn, jump, act);
   let shownFacing: number | undefined;
@@ -65,7 +54,7 @@ export function createRealmHud3d(ui: HTMLElement, h: RealmHudHooks): RealmHud3d 
   const up = (): void => {
     if (down === null) return;
     down = null;
-    act.classList.remove('rl3d-btn-down');
+    act.classList.remove('down');
     h.action(false);
   };
   act.addEventListener('pointerdown', (e) => {
@@ -77,7 +66,7 @@ export function createRealmHud3d(ui: HTMLElement, h: RealmHudHooks): RealmHud3d 
       // A pointer the browser no longer tracks: the button still works, it just does not capture.
     }
     down = e.pointerId;
-    act.classList.add('rl3d-btn-down');
+    act.classList.add('down');
     h.action(true);
   });
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) act.addEventListener(t, up);
@@ -132,13 +121,8 @@ export function createRealmHud3d(ui: HTMLElement, h: RealmHudHooks): RealmHud3d 
           turn.setAttribute('aria-label', turn.title);
         }
       }
-      if (actText.textContent !== text) {
-        actText.textContent = text;
-        const next = icon(ACT_ICON[text] ?? 'punch');
-        actIcon.replaceWith(next);
-        actIcon = next;
-      }
-      act.classList.toggle('none', !has);
+      face.set(text);
+      act.classList.toggle('dim', !has);
     },
     stats(text) {
       statsEl.hidden = text === null;

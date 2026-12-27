@@ -11,120 +11,9 @@ body.in-realm3d .em3d-btn {
 /* I2 FIRST 10 MINUTES: the guide card (.g2) stays on the land: its seed and splice steps are done HERE.
    TESTER 3 DEC 3: the player chip (.hud3d-info, head + level) stays too: it is part of the top bar everywhere. */
 
-/* HUD CENTRE R1 (owner 3 Dec): the corner stack hangs at the top right now, so Punch / Jump own the bottom-right corner (thumb reach). */
-#ui .rl3d {
-  position: absolute;
-  right: calc(var(--edge, 10px) + env(safe-area-inset-right));
-  bottom: calc(var(--bottom-clear, 64px) + 4px);
-  display: flex;
-  align-items: flex-end;
-  gap: 12px;
-  z-index: 3;
-  pointer-events: none;
-}
-#ui .rl3d[hidden] {
-  display: none;
-}
-#ui .rl3d .fb3d-btn {
-  font-family: var(--font);
-  font-size: 13px;
-  text-shadow: 1px 1px 0 #181425, -1px 1px 0 #181425, 1px -1px 0 #181425, -1px -1px 0 #181425;
-}
-#ui .rl3d-act {
-  width: 68px;
-  height: 68px;
-  margin-bottom: 26px;
-}
-#ui .rl3d-act.none {
-  opacity: 0.55;
-}
-#ui .rl3d-jump {
-  width: 52px;
-  height: 52px;
-}
-#ui .rl3d .rl3d-roof-turn {
-  width: 62px;
-  height: 54px;
-  border-radius: 16px;
-}
-#ui .rl3d .rl3d-roof-turn[hidden] {
-  display: none;
-}
-#ui .rl3d-roof-turn .rl3d-label:last-child {
+/* Punch / Plant / Place, Jump and Turn: core/handButton3d.css (one look, size and place everywhere). */
+#ui .rl3d .rl3d-rise {
   color: #ffce75;
-}
-/* OWNER PHONE 2 DEC #6: icon + small word in each disc; Jump sits ABOVE Action (one column left of the corner stack), so neither
-   comes near the stick zone on the left half of a phone. */
-#ui .rl3d {
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-}
-#ui .rl3d .rl3d-act {
-  margin-bottom: 0;
-}
-#ui .rl3d .fb3d-btn {
-  grid-template-rows: auto auto;
-  align-content: center;
-  gap: 0;
-  font-size: var(--fs-2xs);
-  line-height: 13px;
-}
-#ui .rl3d .rl3d-icon {
-  width: 28px;
-  height: 28px;
-  image-rendering: pixelated;
-  pointer-events: none;
-}
-#ui .rl3d-act .rl3d-icon {
-  width: 36px;
-  height: 36px;
-}
-#ui .rl3d .rl3d-label {
-  pointer-events: none;
-}
-#ui .rl3d .rl3d-btn-down {
-  transform: translateY(2px) scale(0.95);
-  background: rgba(190, 74, 47, 0.85);
-}
-/* TWO THUMBS (body.thumbs-on, docs/PLAN-PHONE-CONTROLS-RUNS.md): the realm uses the run cluster places instead of the column above:
-   ACTION 68 px at 50 / 114 and JUMP 52 px at 126 / 96 (centres from right / bottom at 360x780, bottom-clear 64), measured from the
-   hotbar top (--bottom-clear) so a taller hotbar lifts both; left-handed mirrors. Placement only (the look stays above). */
-body.thumbs-on #ui .rl3d {
-  inset: 0;
-  display: block;
-}
-body.thumbs-on #ui .rl3d[hidden] {
-  display: none;
-}
-body.thumbs-on #ui .rl3d .fb3d-btn {
-  position: absolute;
-  margin: 0;
-  pointer-events: auto;
-}
-body.thumbs-on #ui .rl3d .rl3d-act {
-  right: calc(16px + env(safe-area-inset-right));
-  bottom: calc(var(--bottom-clear, 64px) + 16px);
-}
-body.thumbs-on #ui .rl3d .rl3d-jump {
-  right: calc(100px + env(safe-area-inset-right));
-  bottom: calc(var(--bottom-clear, 64px) + 6px);
-}
-body.thumbs-on #ui .rl3d .rl3d-roof-turn {
-  right: calc(19px + env(safe-area-inset-right));
-  bottom: calc(var(--bottom-clear, 64px) + 94px);
-}
-body.thumbs-on.hand-left #ui .rl3d .rl3d-roof-turn {
-  right: auto;
-  left: calc(19px + env(safe-area-inset-left));
-}
-body.thumbs-on.hand-left #ui .rl3d .rl3d-act {
-  right: auto;
-  left: calc(16px + env(safe-area-inset-left));
-}
-body.thumbs-on.hand-left #ui .rl3d .rl3d-jump {
-  right: auto;
-  left: calc(100px + env(safe-area-inset-left));
 }
 .rl3d-stats {
   position: fixed;
@@ -140,12 +29,6 @@ body.thumbs-on.hand-left #ui .rl3d .rl3d-jump {
 }
 .rl3d-stats[hidden] {
   display: none;
-}
-
-/* FIXLIST 2 Dec 4: the Punch / Jump buttons keep out of an open side panel (they covered the Crypt card). */
-#ui:has(.panel:not([hidden]):not(.panel-leaving)) .rl3d,
-#ui.inv3d-on .rl3d {
-  visibility: hidden;
 }
 
 /* REALM WATER 3D: the bucket in the hotbar's last empty slot (game/inventory3d.ts paintTool). A small water gauge on its bottom edge:
