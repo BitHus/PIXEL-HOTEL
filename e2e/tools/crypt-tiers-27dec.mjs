@@ -15,7 +15,7 @@ const page = await ctx.newPage();
 page.on('pageerror', (e) => console.error('pageerror', e.message));
 page.on('console', (m) => m.type() === 'error' && console.error('console', m.text().slice(0, 300)));
 await page.routeWebSocket(/.*/, () => {});
-const shot = async (n) => { await page.screenshot({ path: `${OUT}/${n}.png` }); console.log(n); };
+const shot = async (n) => { await page.screenshot({ path: `${OUT}/${n}.png`, timeout: 120000 }); console.log(n); };
 try {
   await page.goto(`http://localhost:${PORT}/three.html?notitle&e2e&square=0&stage=0`, { timeout: 150000 });
   await page.waitForFunction(() => !!window.__ph3d || !!document.querySelector('input'), null, { timeout: 120000 });
@@ -71,6 +71,11 @@ try {
   });
   await page.waitForTimeout(1800);
   await shot('5-king-and-guards');
+  // Tiers I to IV are cleared here: the scene must hold the blue arc (its band 0x2ce8f5) and not the plain one (0xfee761).
+  console.log(await page.evaluate(() => {
+    const has = (r, g, b) => { let hit = false; window.__ph3d.crypt.scene.traverse((m) => { const c = m.renderOrder === 21 && m.geometry?.attributes.color?.array; if (!c) return; const C = m.material.color.clone().setHex((r << 16) | (g << 8) | b); for (let i = 0; i < c.length; i += 3) if (Math.abs(c[i] - C.r) + Math.abs(c[i + 1] - C.g) + Math.abs(c[i + 2] - C.b) < 0.01) hit = true; }); return hit; };
+    return `slash blue ${has(0x2c, 0xe8, 0xf5)}, plain ${has(0xfe, 0xe7, 0x61)}`;
+  }));
   // The king one blow from falling: the real fall, then the way out and the card.
   await page.evaluate(() => { const { api } = window.__ph3d; const r = api.state.run; api.state = { ...api.state, run: { ...r, enemies: r.enemies.filter((e) => e.kind === 'bone_king').map((e) => ({ ...e, hp: 1 })) } }; });
   await page.evaluate(() => { const { api } = window.__ph3d; const k = api.state.run.enemies[0]; return api.dungeonInput({ t: 'attack', id: k.id, hold: true }); });
@@ -82,35 +87,31 @@ try {
   await page.waitForTimeout(700);
   await shot('6-result');
   console.log(await page.evaluate(() => JSON.stringify([window.__ph3d.api.state.player.wardrobe.vigil_cloak, window.__ph3d.api.state.player.seen['crypttier:5']])));
-  // The earned slashes, held still for the picture.
   await page.locator('.confirm-yes').first().tap();
-  await page.waitForTimeout(3000);
-  for (const [n, look] of [[2, 'silver'], [4, 'moon'], [5, 'ghost']]) {
-    await page.evaluate(() => { const { api } = window.__ph3d; const seen = { ...api.state.player.seen }; for (let i = 1; i <= 5; i++) delete seen[`crypttier:${i}`]; api.state = { ...api.state, run: null, player: { ...api.state.player, seen } }; });
-    for (let k = 0; k < 6 && (await page.locator('.confirm-panel, .panel-close').count()); k++) await close();
-    await door(n);
-    await page.locator('[data-run="tier"]').tap();
-    await page.waitForFunction(() => window.__ph3d.crypt.active, null, { timeout: 30000 });
-    await page.waitForTimeout(4500);
-    await page.evaluate(async () => {
-      const { api, crypt } = window.__ph3d;
-      const r = api.state.run, p = r.player;
-      const foe = { id: 9001, kind: 'skeleton', mimic: false, hp: 90, maxHp: 90, x: p.x + 26, y: p.y + 20, windupMs: 0, cooldownMs: 99999, path: [], repathMs: 99999, awake: true, elder: true };
-      api.state = { ...api.state, run: { ...r, packs: [], enemies: [foe] } };
-      crypt.scene.traverse((m) => {
-        if (!m.isMesh || !(m.renderOrder === 21 || m.renderOrder === 20) || !m.material.vertexColors || m.geometry.index?.count > 400) return;
-        let vis = false;
-        Object.defineProperty(m, 'visible', { get: () => vis, set: (v) => { if (v) vis = true; } });
-        Object.defineProperty(m.material, 'opacity', { get: () => (m.renderOrder === 20 ? 0.45 : 1), set: () => {} });
-      });
-      await api.dungeonInput({ t: 'attack', id: 9001, hold: false });
-    });
-    await page.waitForTimeout(600);
-    await shot(`7-slash-${look}`);
-    await page.reload();
-    await page.waitForFunction(() => window.__ph3d?.api, null, { timeout: 90000 });
-    await page.waitForTimeout(3000);
-  }
+  // The four slashes side by side: the real module on the crypt's floor colour, plain step above, finisher below.
+  await page.evaluate(async () => {
+    const THREE = await import('/node_modules/three/build/three.module.js').catch(() => import('/@id/three'));
+    const { createSlashFx3d, SLASH_LOOKS } = await import('/src/three/crypt/slashFx3d.ts');
+    const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    r.setSize(720, 360);
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#4a4550');
+    const cam = new THREE.OrthographicCamera(-8, 8, 4, -4, 0.1, 50);
+    cam.position.set(0, 14, 10);
+    cam.lookAt(0, 0, 0);
+    Object.values(SLASH_LOOKS).forEach(({ bands, echo }, i) => [1, 3].forEach((step, row) => {
+      const fx = createSlashFx3d(scene, 1.25, 1.5, bands, echo);
+      const x = -6 + i * 4, z = -3 + row * 4.4;
+      fx.play(step, x, z, 0, 1, 1);
+      fx.update(1.095, x, z);
+    }));
+    r.render(scene, cam);
+    r.domElement.style.cssText = 'position:fixed;inset:0 auto auto 0;width:360px;height:180px;z-index:99999';
+    r.domElement.id = 'slashes';
+    document.body.append(r.domElement);
+  });
+  await page.locator('#slashes').screenshot({ path: `${OUT}/7-slashes.png` });
+  console.log('7-slashes');
 } catch (e) {
   console.error('FAILED', e.message.slice(0, 600));
   await shot('failed');
