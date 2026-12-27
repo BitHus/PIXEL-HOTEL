@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BAR, BAR_MS, BLOW_MS, BLOWS, barSize, beatAt, FETCH_MS, HAMMER, headAt, HIT_MS, LUMP, SMITH, swingAt, TOP } from './forgeShot.ts';
+import { BAR, BAR_MS, BLOW_MS, BLOWS, barSize, beatAt, FETCH_MS, HAMMER, headAt, HIT_MS, inTheWay, LUMP, SMITH, swingAt, TOP } from './forgeShot.ts';
 
 describe('the forge close by', () => {
   it('a bar comes out of the fire, gets its two blows and is done', () => {
@@ -10,6 +10,14 @@ describe('the forge close by', () => {
     expect(beatAt(FETCH_MS + BLOW_MS + HIT_MS).hits).toBe(BLOWS);
     expect(beatAt(BAR_MS - 1).done).toBe(false);
     expect(beatAt(BAR_MS)).toEqual({ there: 1, blow: null, hits: BLOWS, done: true });
+  });
+  it('who walks between the eye and the anvil is not drawn; who passes further off is', () => {
+    expect(inTheWay({ x: 0.6, z: 1.6 })).toBe(true);
+    expect(inTheWay({ x: 1, z: 2.8 })).toBe(true);
+    expect(inTheWay({ x: SMITH.x, z: SMITH.z + 0.9 })).toBe(true);
+    expect(inTheWay({ x: -3, z: 1 })).toBe(false);
+    expect(inTheWay({ x: 0.5, z: 5 })).toBe(false);
+    expect(inTheWay({ x: 3, z: 0 })).toBe(false);
   });
   it('the lump gets longer and flatter with every blow and ends as the bar', () => {
     expect(barSize(0)).toEqual(LUMP);

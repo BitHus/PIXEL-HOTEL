@@ -3,9 +3,10 @@
 // shared/src/supplyHint.ts; this file only asks the API every POLL_MS and shows the line. Quiet while a panel, the menu, a run, the
 // first-steps guide card or a New card is on screen. A tap, or its reading time running out (OP-2), hides that same line until the missing
 // thing changes or you walk into the tavern again. No save, no money.
+// 27 DEC: goods in the bag while the taps or the counter are empty (nobody comes then): that line stays until they are filled.
 import { recipeViewer } from '../../api/recipeViewer.ts';
 import './supplyHint3d.css';
-import { CROP_TYPES, readingMs, supplyGoal, supplyHint, type GameAPI, type Plant, type Player, type SupplyHint } from '@pixel-hotel/shared';
+import { CROP_TYPES, readingMs, supplyGoal, supplyHint, isRestock, type GameAPI, type Plant, type Player, type SupplyHint } from '@pixel-hotel/shared';
 import { squareEnabled } from '../square/squareFlag.ts';
 import { afterHarvest } from './plantedSupply.ts';
 import { el, setHidden } from '../../ui/dom.ts';
@@ -20,6 +21,8 @@ export interface SupplyHint3dHooks {
   busy(): boolean;
   /** After walking back from the seed stall. No travel until the player chooses it. */
   seedWalk?(): (() => void) | null;
+  /** 27 DEC: the line says the taps or the food counter are empty while the goods are in the bag: a tap on it opens that station. */
+  restock?(kind: 'tap' | 'counter'): void;
   /** Optional: true while the first-steps guide runs (else the guide card on screen counts). */
   guideOn?(): boolean;
 }
@@ -87,6 +90,7 @@ export function setupSupplyHint3d(h: SupplyHint3dHooks): SupplyHint3d {
       walk();
       return;
     }
+    if (hint && isRestock(hint)) return h.restock?.(hint.kind as 'tap' | 'counter');
     if (hint) dismissed = keyOf(hint);
     setHidden(line, true);
   });
@@ -95,7 +99,7 @@ export function setupSupplyHint3d(h: SupplyHint3dHooks): SupplyHint3d {
     const e = h.ui.querySelector<HTMLElement>(sel);
     return !!e && !e.hidden && e.offsetParent !== null;
   };
-  const quiet = (): boolean => !h.inTavern() || h.busy() || (h.guideOn ? h.guideOn() : visible('.g2.ui-panel')) || visible('.stage3d.ui-panel');
+  const quiet = (): boolean => !h.inTavern() || h.busy() || (h.guideOn ? h.guideOn() : visible('.g2.ui-panel')) || visible('.stage3d.ui-panel') || visible('.toast .toast-action');
 
   async function ask(): Promise<void> {
     if (asking || !visit) return;
@@ -104,7 +108,7 @@ export function setupSupplyHint3d(h: SupplyHint3dHooks): SupplyHint3d {
     try {
       const [p, tv] = await Promise.all([h.api.getPlayer(), h.api.getTavern()]);
       if (here !== visit) return;
-      const base = supplyHint({ materials: p.materials, tavern: tv, landOpen: stageOpen('land'), who: p });
+      const base = tv.open === false ? null : supplyHint({ materials: p.materials, tavern: tv, landOpen: stageOpen('land'), who: p });
       if (base?.kind === 'grow' || base?.kind === 'plant') {
         if (!here.plants) {
           here.plants = [];
@@ -160,7 +164,7 @@ export function setupSupplyHint3d(h: SupplyHint3dHooks): SupplyHint3d {
       shownSince ??= now;
       // OP-2 (owner 17 Dec: "Out of turnips" stayed on screen in three shots): the line shows for its reading time, then goes away
       // like a tap would; the same shortage speaks again only after the stock changed or the next time you walk into the tavern.
-      if (!garden && hint && now - shownSince >= supplyLineMs(text)) {
+      if (!garden && hint && !isRestock(hint) && now - shownSince >= supplyLineMs(text)) {
         dismissed = keyOf(hint);
         setHidden(line, true);
         shownSince = null;

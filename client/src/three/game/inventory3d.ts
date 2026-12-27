@@ -404,7 +404,12 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       if (r) return runTap(r, rendered[index] ?? null);
       if (browsing() && rendered[index]?.kind !== 'tool') {
         const entry = rendered[index];
-        if (entry && !h.ui.querySelector('dialog[open]')) showCard(entry.id);
+        // 27 DEC (play test: the pickaxe stayed in the hand on the square): an empty slot is the fist, in every place.
+        if (!entry) {
+          dropTool();
+          putAway();
+          select(index);
+        } else if (!h.ui.querySelector('dialog[open]')) showCard(entry.id);
         return;
       }
       const shortcut = index === quickSlot ? quickId : toolAt.get(index);

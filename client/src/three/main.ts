@@ -756,6 +756,7 @@ async function start(): Promise<void> {
   const supply = setupSupplyHint3d({ api, ui,
     inTavern: () => view.room.kind === 'shop' && runOn() === null && !(places.square()?.inSquare ?? false),
     busy: () => panels.open !== null || hud.menu.isOpen || inventory.drawer.isOpen || build.busy || paint.active,
+    restock: (kind) => (kind === 'tap' ? tavern.panels.openTaps() : tavern.panels.openStash()),
     seedWalk: () => places.seedAtEntrance(inventory.inventory.materials) && places.realmDoorSpot() !== null ? walkToGarden : null,
   });
   function walkToGarden(): void { places.walkToDoor(REALM_DOOR_ID); }

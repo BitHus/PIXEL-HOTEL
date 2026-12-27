@@ -221,7 +221,7 @@ export function setupMine3d(h: Mine3dHooks) {
       // M2: in every move mode, because the button shows the pickaxe then.
       // 27 DEC: the hand decides: with the weapon it only hits, with the pickaxe it digs and still hits who stands in reach.
       if (r && !armed() && !enemyInReach(r)) {
-        const cell = aheadDig(r, map.viewSeen(r, fog.seen, { x: disp.x / U, z: disp.y / U }), r.player, thumbs ? aim.facing : aimDir); // what is drawn, a tap's reach
+        const cell = nextDig(r);
         if (cell === null) {
           if (clockS - noTargetAt > 1.5) toast('No rock near. Walk up to one.');
           noTargetAt = clockS;
@@ -355,6 +355,10 @@ export function setupMine3d(h: Mine3dHooks) {
     if (!run || halted || questionOpen()) return;
     void api.dungeonInput(i).then((u) => u && handle(u));
   }
+
+  /** The rock the Dig button takes now: what is drawn, in a tap's reach. */
+  const nextDig = (r: DungeonRun): number | null =>
+    aheadDig(r, map.viewSeen(r, fog.seen, { x: disp.x / U, z: disp.y / U }), r.player, (h.thumbs?.() ?? false) ? aim.facing : aimDir);
 
   /** tap (D4 M1) = a fresh press: only it can be a timed tap (a held repeat never is). */
   function sendDig(cell: number, tap = false): void {
@@ -1153,6 +1157,14 @@ export function setupMine3d(h: Mine3dHooks) {
     // RUN 3D-3 #3: the target is the WORLD block picked at the press (or the last real finger move). When it breaks the hold waits:
     // it never re-picks under a still finger (the camera follows the avatar into the hole, so the finger points somewhere else).
     if (press.via !== null && !r.dig?.kinds[press.via]) press.via = null;
+    // 27 DEC (play test: 6 s of holding Dig did nothing after the first rock): the BUTTON points at no spot, so its hold goes on with the
+    // next rock at hand, as a fresh press would.
+    if (actionDig && press.cell !== null && !r.dig?.kinds[press.cell]) {
+      const next = nextDig(r);
+      if (next === null) return;
+      press.cell = next;
+      press.via = null;
+    }
     const aim = press.cell;
     if (aim === null || !r.dig?.kinds[aim]) return;
     const cell = press.via ?? aim;

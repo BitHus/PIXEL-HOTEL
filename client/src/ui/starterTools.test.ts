@@ -14,16 +14,16 @@ it('shows only built-in tools for missing slots, including after a later upgrade
   expect(starterTools(['leather_armor', 'bucket', 'steel_shovel'], false).map(t => t.id)).toEqual(ids);
   expect(starterTools(['steel_pickaxe', 'iron_sword'], false).map(t => t.id)).toEqual(['starter_rod', 'starter_axe']);
   expect(starterTools(['copper_reel_rod', 'copper_sword', 'copper_pickaxe', 'copper_axe'], false)).toEqual([]);
-  // TOOLS 21 DEC: with tools required, a rod, pickaxe or axe row shows only while its basic tier is owned (the sword stays)
-  expect(starterTools([], true).map(t => t.id)).toEqual(['starter_sword']);
-  expect(starterTools(['basic_rod', 'basic_pickaxe', 'basic_axe'], true).map(t => t.id)).toEqual(ids);
-  expect(starterTools(['basic_rod', 'copper_axe'], true).map(t => t.id)).toEqual(['starter_rod', 'starter_sword']);
+  // TOOLS 21 DEC: with tools required, a row shows only while its basic tier is owned (27 Dec: the sword too, the crypt's door hands it out)
+  expect(starterTools([], true)).toEqual([]);
+  expect(starterTools(['basic_rod', 'basic_sword', 'basic_pickaxe', 'basic_axe'], true).map(t => t.id)).toEqual(ids);
+  expect(starterTools(['basic_rod', 'copper_axe'], true).map(t => t.id)).toEqual(['starter_rod']);
   expect(starterTool('starter_shovel')).toBeUndefined();
 });
 
 it('shares starter artwork and facts with the card without granting any real items or prices', () => {
   useFamilyIcons(new Map(ids.map(id => [id, 'wood/' + id])));
-  const tools = starterTools(['basic_rod', 'basic_pickaxe', 'basic_axe']);
+  const tools = starterTools(['basic_rod', 'basic_sword', 'basic_pickaxe', 'basic_axe']);
   expect(tools.map(t => t.name)).toEqual(['Fishing rod', 'Starting sword', 'Basic pickaxe', 'Basic axe']);
   expect(tools.map(t => starterTool(t.id)?.slot)).toEqual(['rod', 'weapon', 'pickaxe', 'axe']);
   for (const { id, name, icon, title } of tools) {
