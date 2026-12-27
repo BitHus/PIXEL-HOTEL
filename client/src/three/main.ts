@@ -104,7 +104,7 @@ import type { Realm3d } from './realm/realm3d.ts';
 import { setupDowsing3d } from './game/dowsing3d.ts';
 import { setupPlacedMark3d } from './game/placedMark3d.ts';
 import { RoomView3d } from './room/roomView.ts';
-import { runTitle3d, titleGone } from './title/title3d.ts';
+import { runTitle3d, titleGone, titleStay } from './title/title3d.ts';
 import { playArrival3d } from './title/arrival3d.ts';
 import { registerShapeWorld, registerWorld } from './world.ts';
 import { askGoSquare, squareEnabled } from './square/squareFlag.ts';
@@ -123,6 +123,9 @@ const e2eAll = (): boolean => {
   const q = new URLSearchParams(pageSearch());
   return q.has('e2e') && !q.has('lazy');
 };
+
+/** The square may take this long to come at a start; then the tavern is shown (the square follows as soon as it can), ms. */
+const SQUARE_WAIT_MS = 20_000;
 
 async function start(): Promise<void> {
   const host = document.getElementById('game');
@@ -159,6 +162,9 @@ async function start(): Promise<void> {
   const servedAny = game.fresh === null && squareEnabled() && (await api.getTavern()).renown.renown > 0;
   let toSquare = startsOnSquare(game.fresh, squareEnabled(), servedAny);
   if (toSquare) placeCode.town().catch(() => undefined);
+  // FIRST LOAD 4: that player sees the square first, so his tavern is built when he walks in, and the title's picture stays until the square stands.
+  const squareFirst = toSquare && !runPlace && !e2eAll();
+  if (squareFirst) titleStay(SQUARE_WAIT_MS);
   if (plateTrial) api.commit(plateTrialState(api.state)); // the plate replaces the realm in memory (sandbox: never on the device)
   api.startClock();
   setCameraSnap(loadPrefs(storage3d).cameraSnap); // FREE ROTATION: Free (default) / Snap to quarters, read before any camera exists
@@ -175,7 +181,7 @@ async function start(): Promise<void> {
   const own = await api.getPlayer();
   setTavernName(own.innName.trim() || defaultTavernName(own.name));
   performance.mark('pb-room');
-  const view = new RoomView3d(stage.scene, room, items);
+  const view = new RoomView3d(stage.scene, room, items, squareFirst);
   /** Window glass and the world's own night pieces follow night and day (also after every room redraw). */
   // The lit glass (lanterns, sconces, windows) wakes with the hall fire.
   const lightGlass = (): void => void (view.world.windowGlass.emissiveIntensity = (stage.night ? 1.3 : 0.15) * warmShare(stage.warmth, 0.25));
@@ -748,8 +754,23 @@ async function start(): Promise<void> {
   });
   performance.mark('pb-wired');
   // The first frame is drawn: the title's last picture goes, and the other places' code comes in behind the tavern.
-  requestAnimationFrame(() => requestAnimationFrame(() => (titleGone(), void fetchPlaces())));
-  if (toSquare) askGoSquare();
+  const showFirst = (): void => void requestAnimationFrame(() => requestAnimationFrame(() => (titleGone(), void fetchPlaces())));
+  if (squareFirst) {
+    const home = (): void => {
+      view.release();
+      showFirst();
+    };
+    const late = window.setTimeout(home, SQUARE_WAIT_MS);
+    void places.startOnSquare().catch(() => false).then((there) => {
+      window.clearTimeout(late);
+      if (there) return showFirst();
+      toSquare = false; // the welcome no longer waits for the square
+      home();
+    });
+  } else {
+    showFirst();
+    if (toSquare) askGoSquare();
+  }
   // COMING HOME (game/welcomeBack3d.ts, homeGo3d.ts): the frog's welcome comes at the first calm moment where the player stands.
   welcome.start(createHomeGo({
     places, tavern, realm, roomKind: () => view.room.kind,

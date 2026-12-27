@@ -326,8 +326,8 @@ export function setupPlaces3d(h: Places3dHooks) {
   /** The away place the player is in now (the realm), if any. */
   const away = (): RunPlace3d | null => [...runs.values()].find((r) => r.here?.()) ?? null;
   /** P1: out of the away place (the land) under the dusk cover, then the next switch takes the cover over (its watchdog lifts it if none). */
-  const leaveThen = (there: RunPlace3d, next: () => unknown): void =>
-    void beat
+  const leaveThen = (there: RunPlace3d, next: () => unknown): Promise<unknown> =>
+    beat
       .dark()
       .then(() => there.leave?.())
       .then(next);
@@ -369,11 +369,11 @@ export function setupPlaces3d(h: Places3dHooks) {
     panels.close();
     const there = away();
     const enter = async (): Promise<void> => void ((await townHere()) && (await hotel?.enterLobby()));
-    if (there) return leaveThen(there, enter);
+    if (there) return void leaveThen(there, enter);
     void enter();
   };
   /** Onto the castle square by its south arch (leaves the realm first). */
-  const goSquareFrom = (from: 'arch' | 'tavern', lookFor?: 'beach' | 'carnival'): void => {
+  const goSquareFrom = async (from: 'arch' | 'tavern', lookFor?: 'beach' | 'carnival'): Promise<void> => {
     panels.close();
     const there = away();
     // On the way to the beach or the carnival: once in town, the town map shows the road there.
@@ -382,12 +382,11 @@ export function setupPlaces3d(h: Places3dHooks) {
       await square?.enter(from);
       if (lookFor && square?.inSquare && panels.open === null) square.openTownMap(lookFor);
     };
-    if (there) return leaveThen(there, enter);
-    void enter();
+    await (there ? leaveThen(there, enter) : enter());
   };
-  const goSquare = (lookFor?: 'beach' | 'carnival'): void => goSquareFrom('arch', lookFor);
+  const goSquare = (lookFor?: 'beach' | 'carnival'): void => void goSquareFrom('arch', lookFor);
   // CS4: Find it in the Shop and the Build pieces list ask for the square (squareFlag askGoSquare); R3-7: the tavern front door arrives at the facade.
-  if (h.square) globalThis.addEventListener?.(SQUARE_GO_EVENT, (e) => goSquareFrom(squareGoFrom(e)));
+  if (h.square) globalThis.addEventListener?.(SQUARE_GO_EVENT, (e) => void goSquareFrom(squareGoFrom(e)));
   /** BIG-LAND-6: the old farm room still has plants (its Travel pin shows); false for every new save. */
   let farmInUse = false;
   /** GUEST OF THE EVENING: the last known wish line per place (read when the sheet opens). */
@@ -408,7 +407,7 @@ export function setupPlaces3d(h: Places3dHooks) {
       panels.close();
       const there = away();
       const show = async (): Promise<void> => void ((await townHere()) && (await hotel?.showDoor(id)));
-      if (there) return leaveThen(there, show);
+      if (there) return void leaveThen(there, show);
       void show();
     },
     grand: { status: () => hotel?.status() ?? '', here: () => (hotel?.inHotel ?? false) && away() === null, go: goGrand },
@@ -708,6 +707,11 @@ export function setupPlaces3d(h: Places3dHooks) {
     /** L2e TOWN PARK (null while the park or the square is off): the park's gate back to the square; e2e walks the road with enterPark. */
     leavePark: (): (() => void) | null => (parkOn() && h.square ? leavePark : null),
     enterPark,
+    /** The game opens on the castle square: resolves when you stand there; false = it did not come. */
+    async startOnSquare(): Promise<boolean> {
+      await goSquareFrom('arch');
+      return square?.inSquare ?? false;
+    },
     /** Sets the town up now (?e2e wants every part at once). */
     loadTown,
     /** TESTER 7 DEC H1: a data place (square, carnival, Grand Hotel room, visit) is in now; e2e and tests read it. */

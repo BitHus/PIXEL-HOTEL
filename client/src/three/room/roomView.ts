@@ -107,7 +107,7 @@ function occluderPartsOf(model: THREE.Object3D): Box3u[] {
  * FIRST LOAD 3 (27 Dec): the shell of an indoor room is laid out round its things (shellYield), so it is built once, when those stand: until
  * then an empty one whose key fits no plan. Before, the tavern was built twice at every start and every way in.
  */
-const firstWorld = (room: Room): World => (ownGround(room) ? buildWorld(room) : ({ group: new THREE.Group(), shellKey: '' } as unknown as World));
+const firstWorld = (room: Room): World => (ownGround(room) ? buildWorld(room) : { group: new THREE.Group(), floor: [], cutaway() {}, animate() {}, windowGlass: new THREE.MeshStandardMaterial(), shellKey: '' });
 
 export class RoomView3d {
   readonly group = new THREE.Group();
@@ -231,6 +231,8 @@ export class RoomView3d {
     scene: THREE.Scene,
     public room: Room,
     items: readonly FurnitureItem[],
+    /** FIRST LOAD 4: known but not built (the game opens on the castle square): setRoom() or release() ends it. */
+    private waiting = false,
   ) {
     this.world = firstWorld(room);
     this.doors = buildDoors(room);
@@ -239,9 +241,25 @@ export class RoomView3d {
     this.setItems(items);
   }
 
+  /** True while the room is known but nothing of it is built or drawn. */
+  get held(): boolean {
+    return this.waiting;
+  }
+
+  /** Builds the room that waited after all (the square did not come). */
+  release(): void {
+    if (!this.waiting) return;
+    this.waiting = false;
+    this.items = [...this.items]; // who looked at the empty room looks again (the dog's place by the fire)
+    this.syncModels();
+    if (this.vases.size) this.onTableLayout?.();
+    this.onWorldRebuilt?.();
+  }
+
   /** Swaps in another room (or the same room after an upgrade or new style): the building is rebuilt, the items follow. */
   setRoom(room: Room, items: readonly FurnitureItem[]): void {
     const sameRoom = room.id === this.room.id;
+    this.waiting = false;
     this.still.release();
     this.group.remove(this.world.group, this.doors);
     disposeGeometry(this.world.group);
@@ -284,6 +302,7 @@ export class RoomView3d {
   }
 
   private syncModels(): void {
+    if (this.waiting) return;
     this.settingKey = undefined;
     const keep = new Set<number>();
     // RUG STACK 19 DEC: a rug laid over an older rug lies on top of it (no z-fighting); its lift is part of the model key.
@@ -465,6 +484,7 @@ export class RoomView3d {
 
   /** Rebuilds all merged item meshes (after items or the hidden set change; never per frame). */
   private rebuildBatch(): void {
+    if (this.waiting) return;
     this.clearBatch();
     this.group.updateMatrixWorld(true);
     this.steps = barSteps(this.room, this.items, this.hidden);
