@@ -209,7 +209,8 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
     // Only behind the service partition. Stop before the counter so legs stay hidden behind the bar.
     const partition = me.carryingBatch && g.z > 0 ? roomApart(view.room) : null;
     const behind = partition !== null && me.pos.y < partition.shift;
-    const through = places.current.shade === true || townAvatar() !== null || view.avatarBehind;
+    // Not in a close look at the forge (station/forgeScene3d.ts): the doll's far hand must stay behind the anvil.
+    const through = (eye === rig.camera && (places.current.shade === true || townAvatar() !== null)) || view.avatarBehind;
     xray.update(me.c.root, (through || behind) && me.c.root.visible, through ? 'through' : false);
     view.world.cull?.(eye); // SQ3: the square's tight box cull (after every camera move of this frame)
     const draw = (): void => stage.renderer.render(stage.scene, eye);

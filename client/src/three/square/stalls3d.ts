@@ -243,6 +243,7 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
       c.root.traverse((o) => void (o.castShadow = false));
       group.add(c.root);
       cullDolls(c.root); // TM3: a seller out of view is not drawn
+      c.root.name = `seller_${s.id}`; // the forge's close look asks its smith to step aside (station/forgeScene3d.ts)
       sellers.set(s.id, c);
     } catch (e) {
       console.warn('stall seller look', s.seller.role, e);
