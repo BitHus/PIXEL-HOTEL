@@ -18,7 +18,7 @@ import { chunk, stick } from '../square/stallKit3d.ts';
 import { boxFaces, shell, tint } from '../square/townPieces3d.ts';
 import { woodsDress } from '../woods/woodsSeason.ts';
 import type { World } from '../world.ts';
-import { meltAway, meltUniforms, tiled } from '../yard/yard3d.ts';
+import { FADE, meltAway, meltUniforms, tiled } from '../yard/yard3d.ts';
 import { beam, BLUE, bulbString, clothOf, CORAL, CREAM, fairFence, fairLantern, IRON, type P, pennants, post, Sheet, SNOW, STONE, STONE_LIGHT, turnedThing, type V3, WOOD, WOOD_LIGHT } from './carnivalKit3d.ts';
 import { backField, groundGeometries, groundTexture, surroundings, tufts, YARD } from './carnivalLand3d.ts';
 import { carouselFoot, CAROUSEL, createRides, WHEEL, wheelFoot } from './carnivalRides3d.ts';
@@ -293,6 +293,7 @@ export function buildCarnivalWorld(_room: Room): World {
     THREE.BatchedMesh.prototype.onBeforeRender.call(this, r, scene, ...rest);
     if (scene.background instanceof THREE.Color) meltUniforms.uSky.value.copy(scene.background);
     meltUniforms.uMid.value.set(w / 2, h / 2);
+    meltUniforms.uFade.value.set(...FADE);
   };
   group.add(landMesh);
   if (land.glow) group.add(new THREE.Mesh(land.glow, bakedGlow));

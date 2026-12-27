@@ -239,18 +239,18 @@ export function lanternPostCraft(g: THREE.Group, winter = false): void {
 
 export function glassLampCraft(g: THREE.Group): void {
   const c = new Craft();
-  c.turn([[0, 0], [0.3, 0], [0.305, 0.1], [0.27, 0.13], [0.2, 0.14], [0.2, 0.2], [0.13, 0.25], [0.1, 0.36], [0.105, 0.5], [0.15, 0.56], [0.15, 0.64], [0.1, 0.69], [0.13, 0.78], [0, 0.78]], 14, 'setOak', 0, 0, 0, { tones: ['setOakDark', 'setOakDark', 'setOak', 'setOak', 'setOakLit', 'setOakLit', 'setOak', 'setOak', 'setOakLit', 'setOakLit', 'setOakLit', 'setOak', 'setOak'] });
-  c.turn([[0, 0], [0.17, 0], [0.21, 0.03], [0.21, 0.09], [0.17, 0.1], [0, 0.09]], 14, 'brass', 0, 0.77, 0);
+  c.turn([[0, 0], [0.3, 0], [0.305, 0.1], [0.27, 0.13], [0.2, 0.14], [0.2, 0.2], [0.13, 0.25], [0.1, 0.36], [0.105, 0.5], [0.15, 0.56], [0.15, 0.64], [0.1, 0.69], [0.13, 0.78], [0, 0.78]], 12, 'setOak', 0, 0, 0, { tones: ['setOakDark', 'setOakDark', 'setOak', 'setOak', 'setOakLit', 'setOakLit', 'setOak', 'setOak', 'setOakLit', 'setOakLit', 'setOakLit', 'setOak', 'setOak'] });
+  c.turn([[0, 0], [0.17, 0], [0.21, 0.03], [0.21, 0.09], [0.17, 0.1], [0, 0.09]], 12, 'brass', 0, 0.77, 0);
   for (const [x, z] of [[1, 0], [0, 1], [-1, 0], [0, -1]] as const) c.stud([x * 0.205, 0.83, z * 0.205], [x, 0, z], 0.024, 'plate');
   c.turn([[0, 0], [0.09, 0], [0.085, 0.17], [0, 0.165]], 9, 'wax', 0, 0.85, 0);
   const R = [[0.18, 0.86], [0.255, 0.98], [0.285, 1.12], [0.26, 1.28], [0.17, 1.42]] as const;
   for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + Math.PI / 4; c.tube(R.map(([r, y]): V3 => [Math.cos(a) * (r + 0.008), y, Math.sin(a) * (r + 0.008)]), 0.018, 'brass', 5); }
-  c.turn([[0, 0], [0.225, 0], [0.22, 0.04], [0.14, 0.12], [0.05, 0.155], [0, 0.155]], 14, 'brass', 0, 1.4, 0);
+  c.turn([[0, 0], [0.225, 0], [0.22, 0.04], [0.14, 0.12], [0.05, 0.155], [0, 0.155]], 12, 'brass', 0, 1.4, 0);
   c.turn([[0, 0], [0.04, 0.015], [0.055, 0.055], [0.035, 0.1], [0, 0.11]], 9, 'brass', 0, 1.545, 0);
   c.finish(g);
   // The globe: three bent rings of one pale, lit glass.
   const pale = matLook('silver', { rough: 0.12, opacity: 0.26, glow: 0.3 });
-  for (let i = 0; i + 1 < R.length; i++) cy(g, R[i + 1]![0], R[i]![0], R[i + 1]![1] - R[i]![1], pale, 0, R[i]![1], 0, 14);
+  for (let i = 0; i + 1 < R.length; i++) cy(g, R[i + 1]![0], R[i]![0], R[i + 1]![1] - R[i]![1], pale, 0, R[i]![1], 0, 12);
   fire(g, 0, 1.025, 0, 0.065, 1.8, 3.5);
 }
 

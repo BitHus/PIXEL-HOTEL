@@ -255,7 +255,7 @@ export function reedMatCraft(g: THREE.Group, w: number): void {
   const c = new Craft(0, 0.6);
   c.board(H * 2, 0.014, H * 2, 'cord', 0, 0, 0, { edge: 0 });
   // The edge: short twists laid over each other, like a plait.
-  const m = 12;
+  const m = 10;
   for (let q = 0; q < 4; q++) c.at([0, 0, 0], [0, (q * Math.PI) / 2, 0], 1, () => {
     for (let i = 0; i < m; i++) c.board((H * 2) / m + 0.05, i % 2 ? 0.057 : 0.051, 0.062, i % 2 ? 'cord' : 'cordLit', ((i + 0.5) / m - 0.5) * H * 2, 0, H + 0.004, { edge: 0, grain: 'x', rot: [0, 0.42, 0] });
     c.board(0.13, 0.063, 0.13, 'cord', H + 0.004, 0, H + 0.004, { edge: 0.018 });
@@ -267,15 +267,15 @@ export function reedMatCraft(g: THREE.Group, w: number): void {
     const k = along ? j : i;
     const tone: Tone = k === 1 || k === 4 ? 'reedGrey' : k % 2 ? 'reed' : 'reedPale';
     const [long, wide] = [cell * 1.04, cell * 0.88];
-    c.board(along ? long : wide, 0.034, along ? wide : long, tone, (i + 0.5 - n / 2) * cell, 0.01, (j + 0.5 - n / 2) * cell, { edge: 0, streaks: 3, grain: along ? 'x' : 'z', taper: along ? [0.84, 0.95] : [0.95, 0.84] });
+    c.board(along ? long : wide, 0.034, along ? wide : long, tone, (i + 0.5 - n / 2) * cell, 0.01, (j + 0.5 - n / 2) * cell, { edge: 0, streaks: 2, grain: along ? 'x' : 'z', taper: along ? [0.84, 0.95] : [0.95, 0.84] });
   }
   c.finish(g);
 }
 
 // ---------- 7. the stone planter (1 x 1) ----------
 
-/** One leaf folded along its middle: base, tip, half its width; seen from both sides. */
-function leafOf(out: { p: number[]; n: number[]; c: number[] }, base: V3, tip: V3, half: number, tone: Tone, fold = 0.3): void {
+/** One leaf folded along its middle: base, tip, half its width; seen from both sides (`one`: only from above, for a leaf that hangs out over the rim). */
+function leafOf(out: { p: number[]; n: number[]; c: number[] }, base: V3, tip: V3, half: number, tone: Tone, fold = 0.3, one = false): void {
   const [a, t] = [new THREE.Vector3(...base), new THREE.Vector3(...tip)];
   const d = t.clone().sub(a);
   const side = new THREE.Vector3(0, 1, 0).cross(d).normalize();
@@ -286,7 +286,7 @@ function leafOf(out: { p: number[]; n: number[]; c: number[] }, base: V3, tip: V
   for (const [tri, k] of [[[a, l, mid], 0.86], [[l, t, mid], 0.94], [[a, mid, r], 1.02], [[mid, t, r], 1.12]] as const) {
     const m = tri[1].clone().sub(tri[0]).cross(tri[2].clone().sub(tri[0])).normalize();
     const flip = m.dot(up) < 0;
-    for (const s of [1, -1]) for (const q of (s > 0) === flip ? [0, 2, 1] : [0, 1, 2]) {
+    for (const s of one ? [1] : [1, -1]) for (const q of (s > 0) === flip ? [0, 2, 1] : [0, 1, 2]) {
       const v = tri[q as 0 | 1 | 2];
       out.p.push(v.x, v.y, v.z);
       const o = m.clone().multiplyScalar(flip ? -s : s);
@@ -296,16 +296,17 @@ function leafOf(out: { p: number[]; n: number[]; c: number[] }, base: V3, tip: V
   }
 }
 
+/** Ten of them stand in the Grand Hotel's lobby (hotel/lobbyBudget.test.ts): 27 Dec trimmed from 1,915 to 1,100 triangles, same shape and colours. */
 export function stonePlanterCraft(g: THREE.Group): void {
   const c = new Craft();
   const [W, h] = [0.76, 0.56];
   c.board(W, h, W, 'mortar', 0, 0, 0, { edge: 0 });
   for (let q = 0; q < 4; q++) c.at([0, 0, 0], [0, (q * Math.PI) / 2, 0], 1, () => {
-    c.at([0, 0.005, W / 2], [0, 0, 0], 1, () => fieldStones(c, W, h, 2, 3, 4 + q * 7, undefined, { proud: 0.036 }));
+    c.at([0, 0.005, W / 2], [0, 0, 0], 1, () => fieldStones(c, W, h, 2, 2, 4 + q * 7, undefined, { proud: 0.036 }));
     c.board(0.72, 0.14, 0.15, q % 2 ? 'dressed' : 'fieldPale', -0.075, h - 0.005, 0.36, { edge: 0.024, grain: 'x' });
   });
   c.board(0.62, 0.1, 0.62, 'dark', 0, h, 0, { edge: 0 });
-  c.turn([[0.34, 0.63], [0.36, 0.76], [0.27, 0.94], [0.12, 1.03], [0, 1.05]], 9, 'leafDark'); // the shade inside the bush
+  c.turn([[0.35, 0.66], [0.27, 0.94], [0.12, 1.03], [0, 1.05]], 8, 'leafDark'); // the shade inside the bush
   // Flowers: five round petals and a small heart, on the crown and on the sides.
   const heads: readonly (readonly [number, number, number, number])[] = [[0.1, 1.18, 0.1, 0], [-0.2, 1.08, 0.2, 1], [0.22, 0.99, 0.29, 1], [-0.12, 1.14, -0.17, 0], [0.31, 1.03, -0.1, 1], [-0.34, 0.94, -0.12, 0]];
   const all = { p: [] as number[], n: [] as number[], c: [] as number[] };
@@ -316,17 +317,17 @@ export function stonePlanterCraft(g: THREE.Group): void {
       const a = ((i + ring * 0.37) / n) * TAU + (i % 3) * 0.07;
       const k = 1 - (i % 3) * 0.07;
       const low = ring === 0 && i % 4 === 1 ? -0.14 : 0;
-      leafOf(all, [Math.cos(a) * r0, y0, Math.sin(a) * r0], [Math.cos(a) * r1 * k, y1 + low + (i % 2) * 0.045, Math.sin(a) * r1 * k], half, greens[(i * 2 + ring) % greens.length]!);
+      leafOf(all, [Math.cos(a) * r0, y0, Math.sin(a) * r0], [Math.cos(a) * r1 * k, y1 + low + (i % 2) * 0.045, Math.sin(a) * r1 * k], half, greens[(i * 2 + ring) % greens.length]!, 0.3, ring < 3);
     }
   }
   for (const [x, y, z, pink] of heads) {
     const out = new THREE.Vector3(x, 0.34, z).normalize();
     const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), out));
-    c.beam([x * 0.5, y - 0.26, z * 0.5], [x, y, z], 0.022, 0.022, 'leafDark', { edge: 0, trim: true });
     c.at([x, y, z], [e.x, e.y, e.z], 1, () => {
-      for (let i = 0; i < 5; i++) c.at([0, 0, 0], [0, (i / 5) * TAU, 0], 1, () => c.turn([[0.044, 0], [0.036, 0.014], [0, 0.012]], 6, pink ? 'nacrePink' : 'foam', 0.05, 0.004, 0, { rot: [0, 0, 0.25], trim: true }));
-      c.turn([[0.032, 0], [0.026, 0.024], [0, 0.034]], 6, 'sun', 0, 0.006, 0, { trim: true });
-      c.turn([[0, -0.012], [0.075, 0.004], [0, 0.004]], 6, 'leaf', 0, 0, 0, { trim: true });
+      c.turn([[0.012, -0.2], [0.012, -0.004]], 3, 'leafDark', 0, 0, 0, { trim: true });
+      for (let i = 0; i < 5; i++) c.at([0, 0, 0], [0, (i / 5) * TAU, 0], 1, () => c.turn([[0.044, 0], [0, 0.014]], 5, pink ? 'nacrePink' : 'foam', 0.05, 0.004, 0, { rot: [0, 0, 0.25], trim: true }));
+      c.turn([[0.032, 0], [0, 0.034]], 6, 'sun', 0, 0.006, 0, { trim: true });
+      c.turn([[0, -0.012], [0.085, 0.004]], 6, 'leaf', 0, 0, 0, { trim: true });
     });
   }
   c.finish(g);

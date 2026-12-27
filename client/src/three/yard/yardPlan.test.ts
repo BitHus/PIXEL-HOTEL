@@ -12,6 +12,7 @@ const ROOMS: [string, YardRoom][] = [
   ['room 1', { theme: 'garden', w: 18, h: 12, doorX: 9, inside: () => true }],
   ['room 2', { theme: 'garden', w: 22, h: 15, doorX: 11, inside: () => true }],
   ['room 3', { theme: 'garden', w: 26, h: 18, doorX: 13, inside: () => true }],
+  ['hotel lobby', { theme: 'garden', w: 18, h: 14, doorX: 9, inside: () => true }],
 ];
 
 describe.each(ROOMS)('the yard of %s', (_n, room) => {
