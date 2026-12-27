@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FurnitureItem, MachineState } from '@pixel-hotel/shared';
 import { furnitureModel } from '../models.ts';
+import { BREW_RIM } from '../models/stations.ts';
 import { dripAt, POKE_HITS, POKE_S, pumpFlow, pumpStroke, strike, swell, toward } from './stationWork.ts';
 import { StationWork3d } from './stationWork3d.ts';
 
@@ -37,6 +38,7 @@ describe('the curves of a workstation', () => {
       if (d) expect(d.drop).toBeLessThan(0.2);
     }
     expect(toward(0.95, 1, 0.1, 0.5, false)).toBe(1);
+    expect(toward(1, 1, 0.1, 0.5, false)).toBe(1);
     expect(toward(0, 1, 0, 0.5, true)).toBe(1);
   });
 });
@@ -59,24 +61,32 @@ function room(types: string[]) {
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe('the stations of a room', () => {
-  it('a stove and a vat have three states: shut, open at work, ready', () => {
+  it('a stove and a tub have three states each: the tub open, shut at work, foaming when ready', () => {
     const r = room(['stove', 'brewing_barrel']);
     r.run(0.5);
     const rest = r.parts(0, 'lid')[0]!.position.clone();
     expect(r.parts(0, 'bubble').every((b) => !b.visible)).toBe(true);
+    r.run(1);
+    // An empty tub: the lid stands on the floor beside it, no airlock, nothing in the fill band.
+    const tubLid = r.parts(1, 'lid')[0]!;
+    expect(tubLid.position.y).toBeLessThan(0.5);
+    expect(r.parts(1, 'airlock')[0]!.visible).toBe(false);
+    expect(r.parts(1, 'level')[0]!.scale.y).toBeLessThan(0.15);
     r.states.set(0, 'cooking').set(1, 'cooking');
     r.run(2);
     expect(r.parts(0, 'lid')[0]!.position.distanceTo(rest)).toBeGreaterThan(0.3);
-    expect(r.parts(1, 'lid')[0]!.rotation.x).toBeLessThan(-1);
-    expect(r.parts(1, 'foam').every((f) => f.visible)).toBe(true);
+    expect(tubLid.position.y).toBeCloseTo(BREW_RIM, 5);
+    expect(r.parts(1, 'airlock')[0]!.visible).toBe(true);
+    expect(r.parts(1, 'foam').some((f) => f.visible)).toBe(false);
     r.states.set(0, 'ready').set(1, 'ready');
     r.run(2);
     // The stew stands open and still, the spoon in it.
     expect(r.parts(0, 'lid')[0]!.position.distanceTo(rest)).toBeGreaterThan(0.3);
     expect(r.parts(0, 'spoon')[0]!.visible).toBe(true);
     expect(r.parts(0, 'bubble').some((b) => b.visible)).toBe(false);
-    expect(r.parts(1, 'lid')[0]!.rotation.x).toBeCloseTo(0, 6);
-    expect(r.parts(1, 'foam').some((f) => f.visible)).toBe(false);
+    expect(tubLid.position.y).toBeLessThan(0.5);
+    expect(r.parts(1, 'foam').every((f) => f.visible)).toBe(true);
+    expect(r.parts(1, 'level')[0]!.scale.y).toBeGreaterThan(0.9);
     r.states.clear();
     r.run(2);
     expect(r.parts(0, 'lid')[0]!.position.distanceTo(rest)).toBeLessThan(1e-6);

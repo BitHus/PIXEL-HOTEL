@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BREW_HEAD } from '../models/stations.ts';
+import { BREW_MUG } from '../models/stations.ts';
 import { expect, it } from 'vitest';
 import { DRINK_TYPES, type FurnitureItem } from '@pixel-hotel/shared';
 import { staticMeshes } from '../room/mergeStatic.ts';
@@ -29,7 +29,7 @@ it('shows one ready plate per stove, outside the static furniture batch, until c
   expect(room.model().children).toHaveLength(0);
 });
 
-it('shows a single ready drink on the matching barrel lid and clears it on collection', () => {
+it('shows a single ready drink on the stool of the matching tub and clears it on collection', () => {
   const room = station('brewing_barrel');
   const dishes = new KitchenDishes3d();
   const batch = { barrelUid: 3, drink: 'root_ale' as const, readyAt: 1000 };
@@ -42,8 +42,8 @@ it('shows a single ready drink on the matching barrel lid and clears it on colle
   expect(drawCalls(mug)).toEqual({ main: 1, shadow: 0 });
   expect(staticMeshes(room.model())).toHaveLength(0);
   const bounds = new THREE.Box3().setFromObject(mug);
-  expect(bounds.min.y).toBeCloseTo(BREW_HEAD, 2);
-  expect(bounds.max.y).toBeGreaterThan(1.25);
+  expect(bounds.min.y).toBeCloseTo(BREW_MUG[1], 2);
+  expect(bounds.max.y).toBeGreaterThan(BREW_MUG[1] + 0.2);
   dishes.sync(room, view, 1001);
   expect(room.model().children[0]).toBe(mug);
   dishes.sync(room, { ...view, brews: [other] }, 1002);

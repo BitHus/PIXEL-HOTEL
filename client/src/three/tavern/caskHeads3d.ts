@@ -79,7 +79,7 @@ function parts(look: CaskLook, spots: readonly CaskSpot[]): THREE.Object3D[] {
     const k = new Craft(0);
     k.at([EXTRA.x, EXTRA.y, EXTRA.z - 0.905 * EXTRA.s], [Math.PI / 2, 0, 0], EXTRA.s, () => caskOf(k, 'oak', true, undefined, 'cast'));
     // A chock on the big cask below keeps it in its hollow.
-    k.sawn([[0.66, 1.06], [0.9, 0.89], [0.86, 1.15]], 0.24, 'vatOak', 0, 0, EXTRA.z - 0.2, { edge: 0, grain: 'x' });
+    k.sawn([[0.66, EXTRA.y - 0.218], [0.9, EXTRA.y - 0.388], [0.86, EXTRA.y - 0.128]], 0.24, 'vatOak', 0, 0, EXTRA.z - 0.2, { edge: 0, grain: 'x' });
     k.turn([[0.05, 0], [0.042, 0.05], [0, 0.05]], 8, 'vatOak', EXTRA.x, EXTRA.y + 0.18, 0.1);
     k.finish(g);
   }

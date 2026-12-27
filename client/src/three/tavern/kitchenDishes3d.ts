@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { COUNTER_STEP } from '../models/shopCraft.ts';
-import { BREW_LID, STOVE_DISH } from '../models/stations.ts';
+import { BREW_MUG, STOVE_DISH } from '../models/stations.ts';
 import { brewReady, cookReady, getFurnitureType, recalled, STASH_SLOTS, stationRecipe, workReady, type MaterialId, type TavernView } from '@pixel-hotel/shared';
 import type { RoomView3d } from '../room/roomView.ts';
 import { bakedCarryModel, mergeBaked } from './carryModels3d.ts';
@@ -128,8 +128,8 @@ export class KitchenDishes3d {
           else plate.position.set(0.44, 0.56, 0.12);
           plate.scale.setScalar(1.25);
         } else if (barrel) {
-          // On the vat's flat lid, before its grip.
-          plate.position.set(BREW_LID[0], BREW_LID[1] + 0.002, BREW_LID[2]);
+          // On the step stool before the tub (its lid is off and foam stands over the rim).
+          plate.position.set(BREW_MUG[0], BREW_MUG[1] + 0.002, BREW_MUG[2]);
           plate.rotation.y = Math.PI;
           plate.scale.setScalar(1.24);
         } else if (stove) {

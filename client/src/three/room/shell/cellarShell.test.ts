@@ -105,9 +105,9 @@ describe('CELLAR 13 DEC cellar shell', () => {
     const at = shell.board!;
     const piece = (maxY: number) => ({ minX: at.x - 0.9, maxX: at.x + 0.9, minY: 0, maxY, minZ: 0.015, maxZ: 1.2, floor: true });
     expect(shell.yields.covered(at)).toBe(false);
-    shell.yields.yieldTo([piece(1.15)]);
+    shell.yields.yieldTo([piece(1.33)]);
     expect(shell.yields.covered(at)).toBe(false);
-    shell.yields.yieldTo([piece(2.01)]);
+    shell.yields.yieldTo([piece(2.17)]);
     expect(shell.yields.covered(at)).toBe(true);
   });
 });
