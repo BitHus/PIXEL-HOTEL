@@ -59,6 +59,10 @@ export interface Place3d {
   /** True when the EXACT tap ray hits something this place owns (a market stall): the router then skips tap forgiveness, so a piece
    * near it (a bench in front of a stall) never steals the tap. A real hit wins (CLAUDE.md INPUT). */
   claims?(ray: THREE.Raycaster): boolean;
+  /** A tap this place answers before the pieces' own uses (a resident's room: a lamp says what it is, it does not switch). True = done. */
+  tapFirst?(ray: THREE.Raycaster): boolean;
+  /** A hold or a right-click: says what is under it. True = said. */
+  inspect?(ray: THREE.Raycaster): boolean;
   /** NEAR CUE (core/nearCue.ts): the things a tap can use here, now. The nearest lights up; a tapped one flashes. */
   cues?(): Cue[];
   /** The camera follows the feet up here (dunes, the lighthouse stairs), not the ground under them. */
@@ -190,7 +194,7 @@ export function setupPlaces3d(h: Places3dHooks) {
   /** The place the view shows now (after a switch): its ribbon words. */
   const keyNow = (): PlaceKey =>
     visit?.inside ? 'visit' : view.room.id === SOUTH_BEACH_ROOM_ID ? 'beach' : carnival?.inGrounds ? 'carnival' : castle?.inHall ? 'castle' : square?.inSquare ? 'square' : hotel && isPublicRoomId(view.room.id) ? 'grand' : view.room.kind;
-  const titleNow = (): string => (keyNow() === 'lakeside' ? lakeName() : placeTitle(keyNow()));
+  const titleNow = (): string => (keyNow() === 'lakeside' ? lakeName() : (keyNow() === 'grand' && hotel?.roomName) || placeTitle(keyNow()));
 
   /** A data place (no saved room under it) is in now: the castle square, the carnival grounds, a Grand Hotel public room, a visit. */
   const dataPlaceIn = (): boolean => (visit?.inside ?? false) || (beach?.inBeach ?? false) || (carnival?.inGrounds ?? false) || (castle?.inHall ?? false) || (square?.inSquare ?? false) || (hotel?.inHotel ?? false);
@@ -430,7 +434,7 @@ export function setupPlaces3d(h: Places3dHooks) {
     visit: (id) => {
       panels.close();
       const there = away();
-      const show = async (): Promise<void> => void ((await townHere()) && (await hotel?.showDoor(id)));
+      const show = async (): Promise<void> => void ((await townHere()) && (await hotel?.visitRoom(id)));
       if (there) return void leaveThen(there, show);
       void show();
     },

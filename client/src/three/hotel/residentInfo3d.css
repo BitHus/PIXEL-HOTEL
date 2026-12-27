@@ -1,0 +1,17 @@
+/* A RESIDENT'S ROOM (residentInfo3d.ts): the small tag with whose room it is, and the one line about the piece you tapped (Lantern Dark). */
+#ui .resident-tag {
+  position: absolute; left: 50%; bottom: calc(var(--bottom-clear, 72px) + 18px); transform: translateX(-50%); z-index: 5; pointer-events: none;
+  display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 12px; border-radius: 16px; white-space: nowrap;
+  font-family: var(--font); font-size: 14px; line-height: 18px; color: var(--ui-text); background: var(--ui-bg, rgba(32, 18, 17, 0.88));
+}
+#ui .resident-kind { padding: 2px 8px; border-radius: 12px; font-size: 13px; color: #ead4aa; background: #68386c; }
+#ui .resident-line {
+  position: absolute; left: 50%; bottom: calc(var(--bottom-clear, 72px) + 8px); transform: translateX(-50%); z-index: 6; pointer-events: auto;
+  display: flex; flex-direction: column; align-items: center; gap: 2px; box-sizing: border-box; min-height: 52px; max-width: calc(100vw - 32px);
+  padding: 7px 18px 8px; border: 1px solid var(--ui-line, #3a4466); border-radius: 14px; cursor: pointer;
+  font-family: var(--font); color: var(--ui-text); background: var(--ui-bg, rgba(32, 18, 17, 0.92));
+}
+#ui .resident-line.plain { cursor: default; }
+#ui .resident-line .rk-name { font-size: 16px; line-height: 19px; }
+#ui .resident-how { font-size: 14px; line-height: 17px; color: var(--ui-cream, #ead4aa); white-space: nowrap; }
+#ui .resident-tag[hidden], #ui .resident-line[hidden], #ui.inv3d-on .resident-line { display: none; }

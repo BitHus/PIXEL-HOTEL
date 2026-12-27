@@ -1,6 +1,6 @@
 // DOOR PLATES of a landing (GH3, docs/PLAN-GRAND-HOTEL.md 2.3): ONE canvas atlas per landing (7 plates, one draw call), drawn by code: a brass
-// plate, the name on one or two lines, the stars in words and a plum 'Townsfolk' ribbon; your own plate has a
-// gold rim and says 'Your room'. Pixel-crisp (nearest filter). The plate data comes from shared grandHotel.ts plateOf / landingOf.
+// plate, the name on one or two lines, and a plum 'Townsfolk' ribbon with what kind of
+// room it is (never stars: they are residents, not players); your own plate has its stars in words, a gold rim and says 'Your room'. Pixel-crisp (nearest filter). The plate data comes from shared grandHotel.ts plateOf / landingOf.
 import * as THREE from 'three';
 import { PALETTE, PALETTE_NAMES, type LandingDoor, type PaletteName, type Plate } from '@pixel-hotel/shared';
 
@@ -37,6 +37,11 @@ function drawPlate(g: CanvasRenderingContext2D, p: Plate, x: number, y: number):
     g.fillStyle = pal('crimson');
     g.font = "9px 'Pixelify Sans', monospace";
     g.fillText(p.stars === 1 ? '1 star' : `${p.stars} stars`, tx, y + 30, 44);
+  }
+  if (p.room) {
+    g.fillStyle = pal('crimson');
+    g.font = "9px 'Pixelify Sans', monospace";
+    g.fillText(p.room, tx, y + 30, 74);
   }
   if (p.townsfolk) {
     g.fillStyle = pal('plum');

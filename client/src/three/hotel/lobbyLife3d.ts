@@ -3,8 +3,9 @@
 // (they trade a line now and then, bubbles over the head). Staff turn to you when you come close; a tap on anyone = they face you, wave and
 // say their next line; the desk bell makes the keeper answer. Who, where and what they say is data (shared/data/hotelRooms.json lobby.life,
 // grandHotel.ts LOBBY_LIFE, lobbyLine, porterRound). Looks only: nobody sells, pays or asks for anything; nothing is saved.
+// 27 Dec: a resident at home in the own example room is the same kind of figure (buildFigures with one staff figure, hotel3d.ts).
 import * as THREE from 'three';
-import { BUILD_CELL, LOBBY_LIFE, readingMs, lobbyLine, porterRound, type LobbyFigure, type LobbyLook, type PaletteName, type Point, type PublicScene } from '@pixel-hotel/shared';
+import { BUILD_CELL, LOBBY_LIFE, readingMs, lobbyLine, porterRound, type LobbyFigure, type LobbyLife, type LobbyLook, type PaletteName, type Point, type PublicScene } from '@pixel-hotel/shared';
 import { Character, type Look } from '../character.ts';
 import { YAW } from '../core/facing.ts';
 import { reducedMotion, U } from '../kit.ts';
@@ -69,7 +70,12 @@ export interface LobbyLife3d {
 const yawTo = (from: Point, to: Point): number => Math.atan2(to.x - from.x, to.y - from.y);
 const cellPt = (c: number, r: number): Point => ({ x: c * BUILD_CELL + BUILD_CELL / 2, y: r * BUILD_CELL + BUILD_CELL / 2 });
 
-export function buildLobbyLife(parent: THREE.Object3D, scene: PublicScene): LobbyLife3d {
+/** Who is in a scene: the lobby has them all, a resident's room only its resident. */
+export type FigureCast = Pick<LobbyLife, 'staff' | 'pairs'> & { porter?: LobbyLife['porter'] };
+
+export const buildLobbyLife = (parent: THREE.Object3D, scene: PublicScene): LobbyLife3d => buildFigures(parent, scene, LOBBY_LIFE);
+
+export function buildFigures(parent: THREE.Object3D, scene: PublicScene, cast: FigureCast): LobbyLife3d {
   const group = new THREE.Group();
   group.name = 'lobbyLife';
   parent.add(group);
@@ -100,8 +106,8 @@ export function buildLobbyLife(parent: THREE.Object3D, scene: PublicScene): Lobb
     return f;
   };
 
-  for (const s of LOBBY_LIFE.staff) add(s, cellPt(s.col, s.row), YAW[s.face ?? 'down'], true);
-  const pairs = LOBBY_LIFE.pairs.map((p, i) => {
+  for (const s of cast.staff) add(s, cellPt(s.col, s.row), YAW[s.face ?? 'down'], true);
+  const pairs = cast.pairs.map((p, i) => {
     const pa = cellPt(p.a.col, p.a.row);
     const pb = cellPt(p.b.col, p.b.row);
     const a = add(p.a, pa, yawTo(pa, pb), false);
@@ -110,9 +116,9 @@ export function buildLobbyLife(parent: THREE.Object3D, scene: PublicScene): Lobb
   });
 
   // The porter: walks his round leg by leg (a rest at each waypoint), broom in hand.
-  const round = porterRound(scene);
-  const route = LOBBY_LIFE.porter.route.map(([c, r]) => cellPt(c, r));
-  const porter = add(LOBBY_LIFE.porter, route[0]!, YAW.down, false, PORTER_SPEED);
+  const route = (cast.porter?.route ?? []).map(([c, r]) => cellPt(c, r));
+  const round = cast.porter ? porterRound(scene, cast.porter.route) : null;
+  const porter = cast.porter ? add(cast.porter, route[0]!, YAW.down, false, PORTER_SPEED) : null;
   let leg = 0;
   let rest = PORTER_REST_MS;
   const legPath = (i: number): Point[] => {
@@ -181,7 +187,7 @@ export function buildLobbyLife(parent: THREE.Object3D, scene: PublicScene): Lobb
         // The answer waits until the first line has been read (two bubbles never stack).
         pending.push({ at: now + readingMs(la) + ANSWER_MS, f: p.b, text: lb });
       }
-      if (round && !porter.c.walking) {
+      if (round && porter && !porter.c.walking) {
         rest -= dt * 1000;
         if (rest <= 0) {
           rest = PORTER_REST_MS;

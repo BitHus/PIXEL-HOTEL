@@ -6,7 +6,7 @@ import { canPlace, footprintRect, getFurnitureType, wallItemRect } from './furni
 import {
   HOTEL_TYPES, LOBBY_LANES, LOBBY_POSTS, LOBBY_ZONE_IDS, NEIGHBOURS, OWN_SLOT, PLATE_LINE_MAX, PUBLIC_REFUSED_CALLS, doorOfNeighbour, hotelDoorTarget,
   hotelLookup, isHotelType, isPublicRoomId, landingOf, landingRoomId, landingScene, liftButtons, liftSpotRect, lobbyScene, lobbySeats, lobbyZone,
-  neighbourRows, onMainDoor, plateLines, publicArrival, publicGrid, publicPath, publicScene, publicSpotAt, suiteArrival, type HotelFloor, type PublicScene,
+  onMainDoor, residentRoomName, residentRows, plateLines, publicArrival, publicGrid, publicPath, publicScene, publicSpotAt, suiteArrival, type HotelFloor, type PublicScene,
   LOBBY_LIFE, LOBBY_LINE_MAX, lobbyLine, porterRound,
 } from './grandHotel.ts';
 import { cellAt, isCellFree, nearestFreeCell } from './nav.ts';
@@ -172,10 +172,7 @@ describe('landings and door plates (GH3)', () => {
     for (const n of NEIGHBOURS) {
       if (n.hat) expect(hats.has(n.hat), n.hat).toBe(true);
       expect(isPaletteName(n.top), n.top).toBe(true);
-      expect(n.starsTarget).toBeGreaterThanOrEqual(1);
-      expect(n.starsTarget).toBeLessThanOrEqual(5);
     }
-    expect(NEIGHBOURS.map((n) => n.starsTarget).sort().join('')).toBe('122233344455');
   });
 
   it('plate text fits: at most two lines of PLATE_LINE_MAX characters; townsfolk wear the ribbon, your plate says Your room', () => {
@@ -185,6 +182,8 @@ describe('landings and door plates (GH3)', () => {
         expect(d.plate.lines.length).toBeLessThanOrEqual(2);
         for (const l of d.plate.lines) expect(l.length).toBeLessThanOrEqual(PLATE_LINE_MAX);
         expect(d.plate.townsfolk).toBe(d.kind === 'townsfolk');
+        if (d.kind !== 'own') expect(d.plate.stars, 'residents have no stars').toBe(0);
+        expect(d.plate.room).toBe(d.neighbour ? (residentRoomName(d.neighbour.id) ?? '') : '');
         if (d.kind === 'own') expect(d.plate).toMatchObject({ lines: ['Your room'], own: true, stars: 3, hat: 'wool_cap', mat: 'green' });
       }
     }
@@ -201,7 +200,8 @@ describe('landings and door plates (GH3)', () => {
     expect(hotelDoorTarget({ from: 'lobby', spot: 'door' })).toEqual({ go: 'map' });
     for (const f of [1, 2] as HotelFloor[]) expect(hotelDoorTarget({ from: 'landing', floor: f, spot: 'lift' })).toEqual({ go: 'lift', current: f });
     for (const n of NEIGHBOURS) {
-      expect(hotelDoorTarget({ from: 'landing', floor: n.floor, slot: n.slot })).toEqual({ go: 'knock', id: n.id });
+      expect(hotelDoorTarget({ from: 'landing', floor: n.floor, slot: n.slot })).toEqual({ go: residentRoomName(n.id) ? 'room' : 'knock', id: n.id });
+      expect(hotelDoorTarget({ from: 'resident', id: n.id })).toEqual({ go: 'landing', floor: n.floor, slot: n.slot });
       expect(doorOfNeighbour(n.id)).toEqual({ floor: n.floor, slot: n.slot });
     }
     expect(hotelDoorTarget({ from: 'landing', floor: 2, slot: 6 })).toEqual({ go: 'tolet' });
@@ -234,10 +234,10 @@ describe('landings and door plates (GH3)', () => {
     expect(liftButtons('lobby')[0]!.current).toBe(true);
   });
 
-  it('the neighbours fill the Rooms rows, all labelled Townsfolk', () => {
-    const rows = neighbourRows();
-    expect(rows).toHaveLength(12);
-    expect(rows.every((r) => r.townsfolk && r.stars >= 1 && r.stars <= 5)).toBe(true);
+  it('the furnished rooms fill the Rooms rows, all labelled Townsfolk, without stars', () => {
+    const rows = residentRows();
+    expect(rows).toHaveLength(8);
+    expect(rows.every((r) => r.townsfolk && r.owner !== '' && !('stars' in r))).toBe(true);
   });
 });
 

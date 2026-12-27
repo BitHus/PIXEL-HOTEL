@@ -1,0 +1,285 @@
+[
+  {
+    "resident": "jory_nettle", "name": "First room", "w": 10, "h": 8, "door": 5, "floorStyle": "wood_planks", "wallStyle": "plaster",
+    "stand": { "col": 3, "row": 5, "face": "down" },
+    "lines": ["My first room! Bed, light, done.","All of it from the square. Not much!","Start small. I did, and I sleep fine."],
+    "items": [
+      {"typeId":"straw_pallet","col":1,"row":0,"facing":"down"},
+      {"typeId":"nightstand","col":2,"row":0,"facing":"down"},
+      {"typeId":"blanket_chest","col":4,"row":0,"facing":"down"},
+      {"typeId":"plant","col":9,"row":0,"facing":"down"},
+      {"typeId":"patchwork_rug","col":1,"row":2,"facing":"down"},
+      {"typeId":"crate","col":0,"row":5,"facing":"down"},
+      {"typeId":"table","col":6,"row":3,"facing":"down"},
+      {"typeId":"chair","col":5,"row":3,"facing":"right"},
+      {"typeId":"chair","col":8,"row":3,"facing":"left"}
+    ],
+    "on": [
+      {"typeId":"night_candle","on":1},
+      {"typeId":"lamp","on":5},
+      {"typeId":"potted_flowers","on":6}
+    ],
+    "wall": [
+      {"typeId":"window_curtains","x":160,"y":-6},
+      {"typeId":"wall_clock","x":256,"y":-10}
+    ]
+  },
+  {
+    "resident": "tibb_candlewick", "name": "Snug bedroom", "w": 12, "h": 9, "door": 6, "floorStyle": "basket_oak", "wallStyle": "wood_panels",
+    "stand": { "col": 9, "row": 6, "face": "down" },
+    "look": {"skin":"cream","top":"smock","topColor":"walnut","bottoms":"trousers","legs":"slate","shoes":"outline","hat":"skull_cap","outer":"long_scarf"},
+    "lines": ["Three corners: sleep, sit, write.","Four candles. I light them for a living.","Hang a lantern low, then a room feels warm."],
+    "items": [
+      {"typeId":"bed","col":1,"row":0,"facing":"down"},
+      {"typeId":"nightstand","col":0,"row":0,"facing":"down"},
+      {"typeId":"nightstand","col":3,"row":0,"facing":"down"},
+      {"typeId":"linen_press","col":4,"row":0,"facing":"down"},
+      {"typeId":"washstand","col":8,"row":0,"facing":"down"},
+      {"typeId":"plant","col":11,"row":0,"facing":"down"},
+      {"typeId":"patchwork_rug","col":1,"row":3,"facing":"down"},
+      {"typeId":"pet_basket","col":0,"row":4,"facing":"down"},
+      {"typeId":"writing_desk","col":11,"row":3,"facing":"left"},
+      {"typeId":"chair","col":10,"row":3,"facing":"right"},
+      {"typeId":"rug","col":5,"row":3,"facing":"down"},
+      {"typeId":"sofa","col":5,"row":2,"facing":"down"}
+    ],
+    "on": [
+      {"typeId":"night_candle","on":1},
+      {"typeId":"lamp","on":2},
+      {"typeId":"night_candle","on":8}
+    ],
+    "wall": [
+      {"typeId":"brass_wall_lantern","x":144,"y":-10},
+      {"typeId":"wall_mirror","x":272,"y":-10},
+      {"typeId":"window_curtains","x":224,"y":-6},
+      {"typeId":"brass_wall_lantern","x":336,"y":-10}
+    ]
+  },
+  {
+    "resident": "garrick_stump", "name": "Woodcutter's hut", "w": 12, "h": 10, "door": 6, "floorStyle": "wood_planks", "wallStyle": "plank_batten",
+    "stand": { "col": 4, "row": 6, "face": "down" },
+    "look": {"skin":"tan","top":"check_overshirt","topColor":"crimson","bottoms":"overalls","legs":"navy","shoes":"walnut","hat":"woodsman_cap"},
+    "lines": ["Made it myself. Planks, mostly.","Chop a tree and you're halfway to a chair.","Sit. The fire does the talking."],
+    "items": [
+      {"typeId":"bed","col":0,"row":1,"facing":"down"},
+      {"typeId":"log_basket","col":4,"row":0,"facing":"down"},
+      {"typeId":"stone_fireplace","col":5,"row":0,"facing":"down"},
+      {"typeId":"barrel","col":10,"row":0,"facing":"down"},
+      {"typeId":"barrel","col":11,"row":0,"facing":"down"},
+      {"typeId":"thatch_rug","col":5,"row":2,"facing":"down"},
+      {"typeId":"plank_bench","col":5,"row":4,"facing":"up"},
+      {"typeId":"plank_table","col":9,"row":4,"facing":"down"},
+      {"typeId":"plank_stool","col":8,"row":4,"facing":"right"},
+      {"typeId":"plank_stool","col":8,"row":5,"facing":"right"},
+      {"typeId":"plank_stool","col":11,"row":4,"facing":"left"},
+      {"typeId":"plank_stool","col":11,"row":5,"facing":"left"},
+      {"typeId":"coat_rack","col":0,"row":7,"facing":"down"},
+      {"typeId":"stone_planter","col":11,"row":9,"facing":"down"},
+      {"typeId":"stone_planter","col":0,"row":9,"facing":"down"},
+      {"typeId":"lantern_post","col":3,"row":1,"facing":"down"}
+    ],
+    "on": [
+      {"typeId":"clay_jug","on":7}
+    ],
+    "wall": [
+      {"typeId":"herb_swag","x":80,"y":-10},
+      {"typeId":"brass_wall_lantern","x":272,"y":-10},
+      {"typeId":"mounted_fish","x":336,"y":-10}
+    ]
+  },
+  {
+    "resident": "hugo_brindle", "name": "Tasting room", "w": 12, "h": 10, "door": 6, "floorStyle": "stone_tiles", "wallStyle": "fieldstone",
+    "stand": { "col": 3, "row": 7, "face": "down" },
+    "look": {"skin":"skin","top":"doublet","topColor":"oak","bottoms":"breeches","legs":"walnut","shoes":"outline","hat":"tavern_keeper_hat","outer":"mason_apron"},
+    "lines": ["Good casks need a good table.","Half of this grew from seeds. True story!","Cross two seeds and see what comes up."],
+    "items": [
+      {"typeId":"brick_pillar","col":0,"row":0,"facing":"down"},
+      {"typeId":"brick_pillar","col":11,"row":0,"facing":"down"},
+      {"typeId":"barrel","col":1,"row":0,"facing":"down"},
+      {"typeId":"barrel","col":2,"row":0,"facing":"down"},
+      {"typeId":"wine_rack","col":4,"row":0,"facing":"down"},
+      {"typeId":"wine_rack","col":7,"row":0,"facing":"down"},
+      {"typeId":"crate","col":10,"row":0,"facing":"down"},
+      {"typeId":"hunters_table","col":4,"row":3,"facing":"down"},
+      {"typeId":"trestle_bench","col":4,"row":2,"facing":"down"},
+      {"typeId":"trestle_bench","col":4,"row":4,"facing":"up"},
+      {"typeId":"lord_chair","col":7,"row":3,"facing":"left"},
+      {"typeId":"rug_runner","col":5,"row":5,"facing":"down"},
+      {"typeId":"cask_table","col":10,"row":4,"facing":"down"},
+      {"typeId":"hearth_stool","col":9,"row":4,"facing":"right"},
+      {"typeId":"hearth_stool","col":10,"row":5,"facing":"up"},
+      {"typeId":"cask_table","col":1,"row":5,"facing":"down"},
+      {"typeId":"hearth_stool","col":2,"row":5,"facing":"left"},
+      {"typeId":"hearth_stool","col":1,"row":6,"facing":"up"},
+      {"typeId":"banner_stand","col":0,"row":8,"facing":"down"},
+      {"typeId":"barrel","col":11,"row":9,"facing":"down"},
+      {"typeId":"barrel","col":11,"row":8,"facing":"down"}
+    ],
+    "on": [
+      {"typeId":"candelabra","on":7},
+      {"typeId":"candle_stand","on":12},
+      {"typeId":"candle_stand","on":15},
+      {"typeId":"claw_mini_keg","on":2}
+    ],
+    "wall": [
+      {"typeId":"pewter_rack","x":208,"y":-10},
+      {"typeId":"brass_wall_lantern","x":80,"y":-10},
+      {"typeId":"brass_wall_lantern","x":304,"y":-10}
+    ]
+  },
+  {
+    "resident": "fenna_reedwhistle", "name": "Fisher's hut", "w": 14, "h": 10, "door": 7, "floorStyle": "lake_pebbles", "wallStyle": "reed_wall",
+    "stand": { "col": 10, "row": 6, "face": "down" },
+    "look": {"skin":"sand","top":"striped_shirt","topColor":"steel","bottoms":"trousers","legs":"navy","shoes":"walnut","hat":"fisher_hat","outer":"oilskin_slicker"},
+    "lines": ["The sea brought me nearly all of this.","That table? One pearl and a lot of shells.","Mind the anchor. Everyone finds it once."],
+    "items": [
+      {"typeId":"net_hammock","col":0,"row":1,"facing":"down"},
+      {"typeId":"bait_barrel","col":2,"row":0,"facing":"down"},
+      {"typeId":"smoke_rack","col":3,"row":0,"facing":"down"},
+      {"typeId":"boat_shelf","col":6,"row":0,"facing":"down"},
+      {"typeId":"fish_tank","col":9,"row":0,"facing":"down"},
+      {"typeId":"anchor","col":13,"row":0,"facing":"down"},
+      {"typeId":"thatch_rug","col":6,"row":3,"facing":"down"},
+      {"typeId":"pearl_table","col":6,"row":3,"facing":"down"},
+      {"typeId":"driftwood_bench","col":6,"row":2,"facing":"down"},
+      {"typeId":"rope_stool","col":5,"row":3,"facing":"right"},
+      {"typeId":"rope_stool","col":8,"row":3,"facing":"left"},
+      {"typeId":"driftwood_bench","col":6,"row":4,"facing":"up"},
+      {"typeId":"driftwood_bench","col":12,"row":4,"facing":"left"},
+      {"typeId":"boat_shelf","col":0,"row":6,"facing":"right"},
+      {"typeId":"bait_barrel","col":13,"row":8,"facing":"down"}
+    ],
+    "on": [
+      {"typeId":"ship_in_bottle","on":3},
+      {"typeId":"shell_lamp","on":7},
+      {"typeId":"buoy_lamp","on":13}
+    ],
+    "wall": [
+      {"typeId":"rod_rack","x":64,"y":-10},
+      {"typeId":"fishing_net","x":168,"y":-10},
+      {"typeId":"best_catch_plaque","x":272,"y":-10,"fish":{"id":"stripe_pike","cm":84}},
+      {"typeId":"mounted_fish","x":344,"y":-10},
+      {"typeId":"tide_clock","x":400,"y":-10}
+    ]
+  },
+  {
+    "resident": "posy_underhill", "name": "Indoor garden", "w": 14, "h": 11, "door": 7, "floorStyle": "garden_pavers", "wallStyle": "ivy_brick",
+    "stand": { "col": 8, "row": 6, "face": "left" },
+    "look": {"skin":"oak","top":"kirtle","topColor":"lime","bottoms":"bell_skirt","legs":"forest","shoes":"walnut","hat":"straw_hat"},
+    "lines": ["Rain stays out, roses stay in.","The bees are polite. Mostly.","The arch comes first, then the rest follows."],
+    "items": [
+      {"typeId":"rose_arch","col":6,"row":0,"facing":"down"},
+      {"typeId":"stone_planter","col":5,"row":0,"facing":"down"},
+      {"typeId":"stone_planter","col":8,"row":0,"facing":"down"},
+      {"typeId":"garden_well","col":1,"row":1,"facing":"down"},
+      {"typeId":"bee_skep","col":12,"row":1,"facing":"down"},
+      {"typeId":"bee_skep","col":11,"row":0,"facing":"down"},
+      {"typeId":"sundial","col":6,"row":4,"facing":"down"},
+      {"typeId":"vine_bench","col":2,"row":5,"facing":"down"},
+      {"typeId":"vine_bench","col":10,"row":5,"facing":"down"},
+      {"typeId":"lantern_post","col":1,"row":5,"facing":"down"},
+      {"typeId":"lantern_post","col":12,"row":5,"facing":"down"},
+      {"typeId":"bird_bath","col":9,"row":2,"facing":"down"},
+      {"typeId":"wheelbarrow","col":0,"row":8,"facing":"down"},
+      {"typeId":"pumpkin_scarecrow","col":13,"row":3,"facing":"down"},
+      {"typeId":"picket_fence","col":0,"row":10,"facing":"down"},
+      {"typeId":"picket_fence","col":1,"row":10,"facing":"down"},
+      {"typeId":"picket_fence","col":2,"row":10,"facing":"down"},
+      {"typeId":"picket_fence","col":3,"row":10,"facing":"down"},
+      {"typeId":"picket_fence","col":10,"row":10,"facing":"down"},
+      {"typeId":"picket_fence","col":11,"row":10,"facing":"down"},
+      {"typeId":"picket_fence","col":12,"row":10,"facing":"down"},
+      {"typeId":"picket_fence","col":13,"row":10,"facing":"down"},
+      {"typeId":"stone_planter","col":4,"row":10,"facing":"down"},
+      {"typeId":"stone_planter","col":9,"row":10,"facing":"down"},
+      {"typeId":"rain_barrel","col":0,"row":0,"facing":"down"},
+      {"typeId":"crop_crates","col":13,"row":8,"facing":"down"}
+    ],
+    "on": [],
+    "wall": [
+      {"typeId":"curio_acorn_garland","x":64,"y":-10},
+      {"typeId":"pressed_sunmelon","x":160,"y":-10},
+      {"typeId":"pressed_hedge_plum","x":288,"y":-10},
+      {"typeId":"curio_acorn_garland","x":384,"y":-10}
+    ]
+  },
+  {
+    "resident": "dulcie_marrowby", "name": "Feast hall", "w": 16, "h": 12, "door": 8, "floorStyle": "rush_matting", "wallStyle": "green_wainscot",
+    "stand": { "col": 11, "row": 8, "face": "left" },
+    "lines": ["Ten seats, and never enough jam.","Come hungry, leave singing.","A big table makes a big evening."],
+    "items": [
+      {"typeId":"iron_brazier","col":0,"row":0,"facing":"down"},
+      {"typeId":"linen_press","col":1,"row":0,"facing":"down"},
+      {"typeId":"mulling_cauldron","col":5,"row":0,"facing":"down"},
+      {"typeId":"stone_fireplace","col":7,"row":0,"facing":"down"},
+      {"typeId":"log_basket","col":6,"row":0,"facing":"down"},
+      {"typeId":"log_basket","col":9,"row":0,"facing":"down"},
+      {"typeId":"iron_brazier","col":15,"row":0,"facing":"down"},
+      {"typeId":"feast_table","col":6,"row":4,"facing":"down"},
+      {"typeId":"cushion_bench","col":6,"row":3,"facing":"down"},
+      {"typeId":"cushion_bench","col":8,"row":3,"facing":"down"},
+      {"typeId":"cushion_bench","col":6,"row":6,"facing":"up"},
+      {"typeId":"cushion_bench","col":8,"row":6,"facing":"up"},
+      {"typeId":"lord_chair","col":5,"row":4,"facing":"right"},
+      {"typeId":"lord_chair","col":10,"row":4,"facing":"left"},
+      {"typeId":"rug","col":1,"row":6,"facing":"down"},
+      {"typeId":"jelly_settle","col":1,"row":5,"facing":"down"},
+      {"typeId":"cask_table","col":2,"row":7,"facing":"down"},
+      {"typeId":"rocking_chair","col":13,"row":5,"facing":"left"},
+      {"typeId":"patchwork_rug","col":12,"row":5,"facing":"down"},
+      {"typeId":"banner_stand","col":5,"row":10,"facing":"down"},
+      {"typeId":"banner_stand","col":10,"row":10,"facing":"down"},
+      {"typeId":"stone_planter","col":0,"row":11,"facing":"down"},
+      {"typeId":"stone_planter","col":15,"row":11,"facing":"down"},
+      {"typeId":"wine_rack","col":12,"row":0,"facing":"down"}
+    ],
+    "on": [
+      {"typeId":"ember_punch_bowl","on":7,"col":7,"row":4},
+      {"typeId":"candelabra","on":7,"col":9,"row":4},
+      {"typeId":"cheese_board","on":7,"col":8,"row":5},
+      {"typeId":"potted_flowers","on":16}
+    ],
+    "wall": [
+      {"typeId":"pewter_rack","x":80,"y":-10},
+      {"typeId":"spice_rack","x":160,"y":-10},
+      {"typeId":"herb_swag","x":352,"y":-10},
+      {"typeId":"wall_clock","x":432,"y":-10}
+    ]
+  },
+  {
+    "resident": "coralie_vane", "name": "Moon hall", "w": 18, "h": 12, "door": 9, "floorStyle": "red_carpet", "wallStyle": "night_sky_plaster",
+    "stand": { "col": 9, "row": 5, "face": "down" },
+    "lines": ["Yes, it is a throne. Yes, you may sit.","Touch nothing. Admire everything.","A rare thing wants room around it."],
+    "items": [
+      {"typeId":"heartwood_throne","col":8,"row":0,"facing":"down"},
+      {"typeId":"golden_oak","col":6,"row":1,"facing":"down"},
+      {"typeId":"nightpearl_orrery","col":11,"row":1,"facing":"down"},
+      {"typeId":"starcanopy_bed","col":1,"row":0,"facing":"down"},
+      {"typeId":"nightstand","col":3,"row":0,"facing":"down"},
+      {"typeId":"rug","col":7,"row":2,"facing":"down"},
+      {"typeId":"moonveil_screen","col":4,"row":3,"facing":"down"},
+      {"typeId":"diamond_prism","col":13,"row":0,"facing":"down"},
+      {"typeId":"honey_table","col":13,"row":6,"facing":"down"},
+      {"typeId":"gilded_chair","col":12,"row":6,"facing":"right"},
+      {"typeId":"gilded_chair","col":15,"row":6,"facing":"left"},
+      {"typeId":"iron_brazier","col":6,"row":4,"facing":"down"},
+      {"typeId":"iron_brazier","col":11,"row":4,"facing":"down"},
+      {"typeId":"cushion_bench","col":2,"row":7,"facing":"down"},
+      {"typeId":"coat_rack","col":0,"row":4,"facing":"down"},
+      {"typeId":"coat_rack","col":0,"row":5,"facing":"down"},
+      {"typeId":"twin_lanterns","col":5,"row":10,"facing":"down"},
+      {"typeId":"twin_lanterns","col":12,"row":10,"facing":"down"},
+      {"typeId":"banner_stand","col":7,"row":1,"facing":"down"},
+      {"typeId":"banner_stand","col":10,"row":1,"facing":"down"}
+    ],
+    "on": [
+      {"typeId":"ember_lamp","on":4},
+      {"typeId":"candelabra","on":8}
+    ],
+    "wall": [
+      {"typeId":"jewel_window","x":288,"y":-2},
+      {"typeId":"jewel_window","x":96,"y":-2},
+      {"typeId":"wall_mirror","x":464,"y":-10}
+    ]
+  }
+]

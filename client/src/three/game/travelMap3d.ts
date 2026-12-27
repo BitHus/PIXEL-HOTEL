@@ -4,7 +4,7 @@
 // 'You' pointer. DOOR INTENT: one tap PICKS a place (the card under the board says what it is), Go there or a second tap travels through
 // go(place), the same entry as before (places3d.ts). The park (pond, lawn and wood in one) is the spot 'Park'.
 // South Beach and the carnival are reached through the town, so their card leads to the square. Under it every place as a row and
-// the Grand Hotel's Rooms list (My room, Popular, New, Search by name). Pins come from the pure travelPins(); rooms from roomsView().
+// the Grand Hotel's Rooms list (My room, the residents' example rooms, Search). Pins come from the pure travelPins(); rooms from roomsView().
 import { el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Place, PlaceCard } from '../../ui/travelPanel.ts';
@@ -115,17 +115,14 @@ export function travelPins(cards: readonly PlaceCard[], oneWorld: boolean, grand
 
 // ---------- ROOMS tab ----------
 
-export type RoomsSort = 'mine' | 'popular' | 'new';
-
 export interface RoomRow {
   id: string;
+  /** What the room is: "Fisher's hut". */
   name: string;
-  /** 1 to 5. */
-  stars: number;
-  /** Ghost rooms of the hotel's townsfolk (always labelled, never shown as players). */
+  /** Who lives there. */
+  owner: string;
+  /** An example room of the hotel's townsfolk (always labelled, never shown as a player's: no stars, no counts). */
   townsfolk: boolean;
-  /** Days since it was made; smaller = newer. */
-  ageDays: number;
 }
 
 export interface RoomsView {
@@ -136,12 +133,10 @@ export interface RoomsView {
 
 export const ROOMS_EMPTY = EMPTY_LINES.rooms;
 
-/** Filters, searches by name (case, spaces ignored at the ends) and sorts. Offline `all` is empty until the townsfolk rooms exist (H3). */
-export function roomsView(all: readonly RoomRow[], sort: RoomsSort, query: string): RoomsView {
+/** Searches by room or resident (case, spaces ignored at the ends); the order stays the ladder of the data (cheap first). `all` is empty until the town's code is in. */
+export function roomsView(all: readonly RoomRow[], query: string): RoomsView {
   const q = query.trim().toLowerCase();
-  let rows = all.filter((r) => q === '' || r.name.toLowerCase().includes(q));
-  if (sort === 'popular') rows = [...rows].sort((a, b) => b.stars - a.stars || a.name.localeCompare(b.name));
-  else if (sort === 'new') rows = [...rows].sort((a, b) => a.ageDays - b.ageDays || a.name.localeCompare(b.name));
+  const rows = all.filter((r) => q === '' || r.name.toLowerCase().includes(q) || r.owner.toLowerCase().includes(q));
   if (rows.length > 0) return { rows, empty: null };
   return { rows, empty: q !== '' ? `No room named "${query.trim()}".` : ROOMS_EMPTY };
 }
@@ -154,7 +149,7 @@ export interface TravelMapOptions {
   myRoom(): void;
   /** The rooms of others (townsfolk now, listed rooms online later). Optional: none = the empty state. */
   rooms?(): RoomRow[];
-  /** Opens a listed room read-only (H3); offline: travels to that neighbour's door on its landing. */
+  /** Opens a listed room, read-only. */
   visit?(id: string): void;
   visitAgain?(): string | null;
   revisit?(name: string): Promise<boolean>;
@@ -175,7 +170,7 @@ export interface TravelMapOptions {
 export interface TravelMap {
   readonly el: HTMLElement;
   refresh(cards: readonly PlaceCard[]): void;
-  /** Opens on the Rooms tab, Popular first (the hotel desk, the lift's Find a room). */
+  /** Opens on the Rooms list (the hotel desk, the lift's Find a room). */
   showRooms(): void;
   refreshVisits(): void;
 }
@@ -228,7 +223,6 @@ export function pickLine(p: Pick<Pin, 'here' | 'locked' | 'status'>): { line: st
 export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): TravelMap {
   const shell = panelShell(parent, 'travel-panel worlds-panel travel-map', TRAVEL_SHEET_TITLE);
   let view: View = 'map';
-  let sort: RoomsSort = 'mine';
   let query = '';
   let lastCards: readonly PlaceCard[] = [];
   /** The place picked on the board (one tap picks, Go there or a second tap travels: door intent). */
@@ -455,6 +449,7 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
     roomsBtn.addEventListener('click', () => {
       view = 'rooms';
       render();
+      shell.body.scrollTop = 0; // the button sits at the foot of the map page
     });
     townNote = (line) => {
       if (pins.some((p) => p.id === 'square')) sel = 'square';
@@ -475,19 +470,9 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
       view = 'map';
       render();
     });
-    const bar = el('div', 'tm-sorts');
-    for (const [id, label] of [['mine', 'My room'], ['popular', 'Popular'], ['new', 'New']] as const) {
-      const b = el('button', `btn tm-sort${sort === id ? ' on' : ''}`, label);
-      b.type = 'button';
-      b.addEventListener('click', () => {
-        sort = id;
-        render();
-      });
-      bar.appendChild(b);
-    }
     const search = el('input', 'tm-search');
     search.type = 'search';
-    search.placeholder = 'Search by name';
+    search.placeholder = 'Search rooms';
     search.maxLength = 24;
     search.value = query;
     search.setAttribute('aria-label', 'Search rooms by name');
@@ -496,7 +481,7 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
     const fill = (): void => {
       shown = opts.visitAgain?.() ?? null;
       const items: HTMLElement[] = [];
-      if (sort === 'mine') {
+      if (query.trim() === '') {
         const mine = el('button', 'tm-room mine');
         mine.type = 'button';
         mine.append(el('span', 'tm-row-name', 'My room'), el('span', 'tm-row-sub', 'Your own hotel room'));
@@ -517,16 +502,17 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
         });
         items.push(again);
       }
-      const v = roomsView(opts.rooms?.() ?? [], sort === 'mine' ? 'popular' : sort, query);
-      for (const r of sort === 'mine' && query === '' ? [] : v.rows) {
+      // The residents apart, under a heading of their own: example rooms, not players.
+      const v = roomsView(opts.rooms?.() ?? [], query);
+      if (v.rows.length > 0) items.push(el('p', 'tm-rooms-title', 'Townsfolk rooms: see what you can get'));
+      for (const r of v.rows) {
         const b = el('button', 'tm-room');
         b.type = 'button';
-        b.append(el('span', 'tm-row-name', r.name), el('span', 'tm-row-sub', `${'*'.repeat(Math.max(1, Math.min(5, r.stars)))}${r.townsfolk ? ' Townsfolk' : ''}`));
+        b.append(el('span', 'tm-row-name', r.name), el('span', 'tm-row-sub', `${r.owner}${r.townsfolk ? ' · Townsfolk' : ''}`));
         b.addEventListener('click', () => opts.visit?.(r.id));
         items.push(b);
       }
-      if (items.length === 0 || (sort === 'mine' && query !== '' && items.length === 1)) items.push(el('p', 'tm-empty', v.empty ?? ROOMS_EMPTY));
-      else if (sort === 'mine' && items.length === 1 && (opts.rooms?.().length ?? 0) === 0) items.push(el('p', 'tm-empty', ROOMS_EMPTY));
+      if (v.empty !== null) items.push(el('p', 'tm-empty', v.empty));
       list.replaceChildren(...items);
     };
     refreshVisits = () => {
@@ -537,7 +523,7 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
       fill();
     });
     fill();
-    return [back, el('p', 'tm-rooms-title', 'Rooms in the Grand Hotel'), bar, search, list];
+    return [back, search, list];
   }
 
   function render(): void {
@@ -572,7 +558,6 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
     },
     showRooms() {
       view = 'rooms';
-      sort = 'popular';
       query = '';
       render();
     },

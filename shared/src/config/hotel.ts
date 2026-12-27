@@ -19,3 +19,5 @@ export const LOBBY_SEATS = 30;
 /** Public room ids: the lobby, then one per landing (HOTEL_LANDING_ID_BASE - floor). Every public id is below 0. */
 export const HOTEL_LOBBY_ID = -1;
 export const HOTEL_LANDING_ID_BASE = -10;
+/** The residents' example rooms (residentRooms.ts): HOTEL_RESIDENT_ID_BASE - index, up to 60 of them (-100 is the castle square). */
+export const HOTEL_RESIDENT_ID_BASE = -40;

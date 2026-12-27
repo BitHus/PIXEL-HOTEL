@@ -1,11 +1,11 @@
-// THE GRAND HOTEL in 3D (H2 = GH1-GH3, docs/PLAN-GRAND-HOTEL.md 1, 2.3, 3, 8): the lobby and the two offline landings as read-only public
-// rooms drawn in the one RoomView3d. This module is the hotel's Place3d (taps, walk-on spots, the lift plate) plus the suite's main door,
+// THE GRAND HOTEL in 3D (H2 = GH1-GH3, docs/PLAN-GRAND-HOTEL.md 1, 2.3, 3, 8): the lobby, the two offline landings and the residents'
+// furnished example rooms (27 Dec, shared residentRooms.ts: walk, sit, look, tap a piece = how to get it) as read-only public rooms drawn in the one RoomView3d. This module is the hotel's Place3d (taps, walk-on spots, the lift plate) plus the suite's main door,
 // which now opens onto Lantern Landing. Travel: Travel map pin -> lobby (front door) -> lift -> landing -> your door -> suite, and back.
 // The room switch itself (fade, view, camera) is places3d.ts; the read-only guard is publicGuard.ts; who lives where is hotelSource.ts.
-// Not here yet (next slices): residents and staff walking (GH7), the visit scene behind a door (GH6), the gift and the greeter (GH8).
+// Not here yet: the gift and the greeter (GH8).
 import type * as THREE from 'three';
 import {
-  TO_LET_TAP, doorOfNeighbour, hotelDoorTarget, landingOf, landingScene, liftButtons, liftSpotRect, lobbyScene, neighbourById,
+  TO_LET_TAP, hotelDoorTarget, landingOf, landingScene, liftButtons, liftSpotRect, lobbyScene, howToGet, howToGetStyle, getFurnitureType, getStyle, residentScene, suiteArrival, type ResidentScene,
   onMainDoor, publicArrival, publicSpotAt, type GameAPI, type HotelFloor, type HotelTarget, type LandingDoor, type LiftButton, type Point,
   type PublicScene, type PublicSpot, PALETTE_NAMES, roomScore, type AvatarLook, type OwnDoor, doorZoneRect,
 } from '@pixel-hotel/shared';
@@ -20,8 +20,9 @@ import type { RoomView3d } from '../room/roomView.ts';
 import { localHotelSource, type HotelSource } from './hotelSource.ts';
 import { buildHotelProps, type HotelHit, type HotelProps } from './hotelScene3d.ts';
 import { createLiftSheet } from './lift3d.ts';
-import { buildLobbyLife, type LobbyLife3d } from './lobbyLife3d.ts';
+import { buildFigures, buildLobbyLife, type LobbyLife3d } from './lobbyLife3d.ts';
 import { createPublicGuard } from './publicGuard.ts';
+import { createResidentInfo } from './residentInfo3d.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { onlineLinks } from '../online/onlineLinks.ts';
 import { createDoorWatch, type DoorHere, matMiddle, OUT_DOWN, OUT_UP, tapsDoorway } from '../game/doorIntent.ts';
@@ -54,6 +55,8 @@ const HOTEL_CUES: Readonly<Record<string, { act: CueAct; quiet?: boolean }>> = {
   lift_gate: { act: 'down', quiet: true }, grand_stair: { act: 'down', quiet: true }, upper_arch: { act: 'down', quiet: true }, fire_bowl: { act: 'light', quiet: true },
   hotel_notice_board: { act: 'read', quiet: true }, portrait_frame: { act: 'look', quiet: true }, welcome_chest: { act: 'open', quiet: true }, welcome_lectern: { act: 'book', quiet: true },
 };
+
+const isHome = (s: PublicScene): s is ResidentScene => s.place !== 'lobby' && 'resident' in s.place;
 
 const spotKey = (s: PublicSpot): string => (s ? (s.at === 'landingDoor' ? `door:${s.slot}` : s.at) : '');
 
@@ -88,17 +91,21 @@ export function setupHotel3d(h: Hotel3dHooks) {
     return { stars: suiteStars, hat: look?.hat || null, top: (look ? PALETTE_NAMES[look.shirt] : undefined) ?? 'crimson' };
   };
 
-  const floorOf = (s: PublicScene | null): 'lobby' | HotelFloor => (s === null || s.place === 'lobby' ? 'lobby' : s.place.landing);
+  const floorOf = (s: PublicScene | null): 'lobby' | HotelFloor => (s === null || s.place === 'lobby' || isHome(s) ? 'lobby' : (s.place as { landing: HotelFloor }).landing);
+  const info = createResidentInfo(h.ui);
+  /** The resident's room shown now, else null. */
+  const home = (): ResidentScene | null => (scene && isHome(scene) ? scene : null);
   const lift = createLiftSheet(h.ui, (id) => void liftPick(id));
 
   async function enter(next: PublicScene, at: Point): Promise<void> {
     lift.close();
-    const own = next.place === 'lobby' ? null : ownDoor();
-    const nextDoors = next.place === 'lobby' ? [] : landingOf(next.place.landing, source.neighbours(), own);
-    guard.enter(next, () => me.pos, { anchor: at });
+    const visit = isHome(next) ? next : null;
+    const nextDoors = next.place === 'lobby' || visit ? [] : landingOf(floorOf(next) as HotelFloor, source.neighbours(), ownDoor());
+    const guarded = (s: PublicScene, anchor?: Point): void => guard.enter(s, () => me.pos, { ...(anchor ? { anchor } : {}), ...(isHome(s) ? { showcases: s.showcases } : {}) });
+    guarded(next, at);
     if (!(await h.show(next, at))) {
       // Busy (another switch runs): the room on screen keeps its own guard state.
-      if (scene) guard.enter(scene, () => me.pos);
+      if (scene) guarded(scene);
       else guard.exit();
       return;
     }
@@ -107,15 +114,22 @@ export function setupHotel3d(h: Hotel3dHooks) {
     doors = nextDoors;
     props = buildHotelProps(view.group.parent ?? view.group, next, doors);
     dropMats();
-    mats = matsMesh([...(next.place === 'lobby' ? [{ ...stepMat('square', doorZoneRect(next.room), 'down'), ground: 0.04 /* over the woven doormat */ }] : []), stepMat('landing', liftSpotRect(), 'up')]);
+    mats = matsMesh(visit ? [stepMat('landing', doorZoneRect(next.room), 'down')] : [...(next.place === 'lobby' ? [{ ...stepMat('square', doorZoneRect(next.room), 'down'), ground: 0.04 /* over the woven doormat */ }] : []), stepMat('landing', liftSpotRect(), 'up')]);
     if (mats) (view.group.parent ?? view.group).add(mats);
-    life = next.place === 'lobby' ? buildLobbyLife(view.group.parent ?? view.group, next) : null;
+    life = next.place === 'lobby' ? buildLobbyLife(view.group.parent ?? view.group, next) : visit ? buildFigures(view.group.parent ?? view.group, next, { staff: [visit.host], pairs: [] }) : null;
+    if (visit) info.enter(visit.host.name);
     lastSpot = spotKey(publicSpotAt(next, at));
     doorWatch.reset();
   }
 
   const goLobby = (from: 'door' | 'lift'): Promise<void> => enter(lobbyScene(), publicArrival('lobby', from));
   const goLanding = (floor: HotelFloor, from: 'lift' | { slot: number }): Promise<void> => enter(landingScene(floor), publicArrival({ landing: floor }, from));
+
+  /** Into a resident's furnished room, from their door or from the Rooms list. */
+  async function goRoom(id: string): Promise<void> {
+    const s = residentScene(id);
+    if (s) await enter(s, suiteArrival(s.room));
+  }
 
   async function liftPick(id: LiftButton['id']): Promise<void> {
     if (id === 'find') return h.showTravel(true);
@@ -130,9 +144,9 @@ export function setupHotel3d(h: Hotel3dHooks) {
     if (!d) return;
     if (d.kind === 'own') return void h.openSuite();
     if (d.kind === 'tolet' || !d.neighbour) return toast(TO_LET_TAP);
-    const n = d.neighbour;
     audio3d.act('knock');
-    toast(`Knock knock. ${n.name}, ${n.role} . ${'*'.repeat(d.plate.stars)} . Townsfolk. Visits open soon.`);
+    if (d.plate.room) return void goRoom(d.neighbour.id);
+    toast(`Knock knock. ${d.neighbour.name} is not home.`);
   }
 
   /** Acts on a target of the shared hotel table. */
@@ -142,20 +156,18 @@ export function setupHotel3d(h: Hotel3dHooks) {
     if (t.go === 'map') return h.outside ? h.outside() : h.showTravel(false);
     if (t.go === 'suite') return void h.openSuite();
     if (t.go === 'landing') return void goLanding(t.floor, { slot: t.slot });
-    if (t.go === 'knock') {
-      const d = doorOfNeighbour(t.id);
-      if (d) knock(d.slot);
-      return;
-    }
+    if (t.go === 'room') return void goRoom(t.id);
     toast(TO_LET_TAP);
   }
 
   /** What stepping onto a spot of the current public room does. */
   function onSpot(s: PublicSpot): void {
     if (!scene || !s) return;
+    const visit = home();
+    if (visit) return act(hotelDoorTarget({ from: 'resident', id: visit.place.resident }));
     const floor = floorOf(scene);
     if (floor === 'lobby') return act(hotelDoorTarget({ from: 'lobby', spot: s.at === 'door' ? 'door' : 'lift' }));
-    if (s.at === 'landingDoor') return act(hotelDoorTarget({ from: 'landing', floor, slot: s.slot }, source.neighbours()));
+    if (s.at === 'landingDoor') return knock(s.slot);
     act(hotelDoorTarget({ from: 'landing', floor, spot: 'lift' }));
   }
 
@@ -205,10 +217,11 @@ export function setupHotel3d(h: Hotel3dHooks) {
   /** DOOR INTENT: the door the avatar stands on in a public room (the lift spot is no door here). */
   function doorAt(s: PublicSpot): DoorHere | null {
     if (!scene || !s || s.at === 'lift') return null;
+    if (home()) return { key: 'resident-door', out: OUT_DOWN, label: 'Out to the landing', go: () => onSpot(s) };
     if (s.at === 'door') return { key: 'lobby-door', out: OUT_DOWN, label: h.outside ? 'Out to the square' : 'Outside', go: () => onSpot(s) };
     const d = doors[s.slot];
     if (!d) return null;
-    return { key: `landing-door:${s.slot}`, out: OUT_UP, label: d.kind === 'own' ? 'Into your room' : 'Knock', go: () => onSpot(s) };
+    return { key: `landing-door:${s.slot}`, out: OUT_UP, label: d.kind === 'own' ? 'Into your room' : d.plate.room ? `Into the ${d.plate.room.toLowerCase()}` : 'Knock', go: () => onSpot(s) };
   }
 
   /** A tap on a hotel piece. */
@@ -248,11 +261,9 @@ export function setupHotel3d(h: Hotel3dHooks) {
         return upTo(hit.uid, () => {
           if (!onlineLinks()?.openDoors()) toast('House rules: be kind, wave back, no selling.');
         });
-      case 'portrait_frame': {
-        const ids = source.portraits(Math.floor(Date.now() / 86_400_000));
-        const n = neighbourById(ids[0] ?? '');
-        return upTo(hit.uid, () => toast(n ? `Rooms worth seeing: ${ids.map((id) => neighbourById(id)?.name ?? '').filter(Boolean).join(', ')}. Visits open soon.` : 'Rooms worth seeing hang here.'));
-      }
+      case 'portrait_frame':
+        // The rooms worth seeing: the list of them, one tap to walk in.
+        return upTo(hit.uid, () => h.showTravel(true));
       case 'welcome_chest':
         return upTo(hit.uid, () => toast('A welcome gift: opens soon.'));
       case 'welcome_lectern':
@@ -260,6 +271,25 @@ export function setupHotel3d(h: Hotel3dHooks) {
       default:
         return;
     }
+  }
+
+  /** A resident's room: what is under the ray, in one line (name and how to get it). A seat is sat on too; a rug lets you walk on. */
+  function look(ray: THREE.Raycaster, floorToo: boolean): 'piece' | 'rug' | 'shell' | null {
+    const s = home();
+    if (!s) return null;
+    const item = view.pick(ray);
+    if (item) {
+      const type = getFurnitureType(item.typeId);
+      info.show({ id: type.id, name: type.name, rank: type.rank, how: howToGet(type.id) });
+      return type.blocks || type.wall || type.onSurface ? 'piece' : 'rug';
+    }
+    const kind = view.floorPoint(ray) ? 'floor' : view.wallHit(ray) ? 'wall' : null;
+    if (!kind || (kind === 'floor' && !floorToo)) return null;
+    const ground = view.groundPoint(ray);
+    if (kind === 'wall' && ground && tapsDoorway(s.room, ground)) return null; // the way out
+    const id = kind === 'floor' ? s.room.floorStyle : s.room.wallStyle;
+    info.show({ id: null, name: `${getStyle(kind, id).name} ${kind}`.replace(/(floor|wall) \1$/i, '$1'), rank: 'common', how: howToGetStyle(kind, id) });
+    return 'shell';
   }
 
   /** The hotel's place (taps, walk-on spots): current while a public room is shown. */
@@ -275,6 +305,17 @@ export function setupHotel3d(h: Hotel3dHooks) {
       for (const p of life?.people() ?? []) out.push(personCue(`lobby:${p.id}`, p.at, 'talk', { quiet: true }));
       return out;
     },
+    // A resident's room is for looking: the exact piece under the finger answers, before its own use (a lamp, a shelf).
+    // On a landing a real hit on a door wins from the forgiveness (the wall mirrors beside Posy's and Garrick's doors took it).
+    claims: (ray) => home() !== null || (props?.pick(ray) ?? null) !== null,
+    tapFirst(ray) {
+      if (!home()) return false;
+      if (life?.pick(ray)) return place.tap(ray, null); // the resident talks
+      const met = look(ray, false);
+      if (met === 'piece') h.seats.tap(ray, view.groundPoint(ray));
+      return met === 'piece' || met === 'shell';
+    },
+    inspect: (ray) => look(ray, true) !== null,
     tap(ray: THREE.Raycaster, ground: Point | null): boolean {
       if (!scene) return false;
       if (lift.isOpen) {
@@ -297,7 +338,7 @@ export function setupHotel3d(h: Hotel3dHooks) {
       if (!ground) return true;
       // DB-5: a tap on the lobby's front doorway itself (past the mat) is a tap on the door, as in the tavern, suite and great hall:
       // onto the mat, then out (standing on the mat already = out now).
-      if (scene.place === 'lobby' && tapsDoorway(scene.room, ground)) {
+      if ((scene.place === 'lobby' || home()) && tapsDoorway(scene.room, ground)) {
         goSpot(matMiddle(scene.room), { at: 'door' });
         return true;
       }
@@ -331,6 +372,7 @@ export function setupHotel3d(h: Hotel3dHooks) {
       dropMats();
       life?.dispose();
       life = null;
+      info.leave();
       scene = null;
       doors = [];
     },
@@ -396,16 +438,11 @@ export function setupHotel3d(h: Hotel3dHooks) {
       place.leave?.();
       guard.exit();
     },
-    /** Rooms tab: travel to the landing of that neighbour and stand in front of their door. */
-    async showDoor(id: string): Promise<void> {
-      const d = doorOfNeighbour(id);
-      if (!d) return;
-      await goLanding(d.floor, { slot: d.slot });
-      const door = doors[d.slot];
-      if (door) {
-        me.mark(centre(door.spot));
-        toast(`${door.neighbour?.name ?? 'Their'} door, ${door.floor === 1 ? 'Lantern' : 'Kettle'} Landing. Visits open soon.`);
-      }
+    /** The Rooms list: straight into that resident's room. */
+    visitRoom: goRoom,
+    /** What the resident's room shown now is called (the arrival ribbon), else null. */
+    get roomName(): string | null {
+      return home()?.name ?? null;
     },
     /** The Travel pin's status line. */
     status: (): string => (scene ? 'You are in the Grand Hotel' : 'Lobby, lift and your door'),

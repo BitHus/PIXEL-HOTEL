@@ -478,7 +478,7 @@ export class RoomView3d {
     // HOTEL 13 DEC: the Grand Hotel (lobby, landings) also merges LEAN (hidden faces gone, part-by-part shadows; same picture).
     // CELLAR 13 DEC: the tavern's furniture merges lean too, untiled (its budget is short of draw calls, not triangles).
     const tavern = (this.room.kind === 'shop' || this.room.kind === 'cellar') && tavernLeanOn();
-    const lean = this.room.shape === 'grand_lobby' || this.room.shape === 'grand_landing' || tavern;
+    const lean = this.room.shape.startsWith('grand_') || tavern;
     return lite ? { lite, lean, chunk: ROOM_CHUNK, untiled: tavern, house: this.room.kind === 'shop', ...(this.room.kind === 'shop' ? { paint: 'furniture' as const } : {}) } : { lite };
   }
 

@@ -303,6 +303,8 @@ export * from './stickWalk.ts';
 export * from './fuzz.ts';
 export * from './trade.ts';
 export * from './grandHotel.ts';
+export * from './residentRooms.ts';
+export * from './howToGet.ts';
 export * from './updateLetter.ts';
 export * from './seasons.ts';
 export * from './events/midwinter.ts';

@@ -118,16 +118,16 @@ describe('the painted board (24 Dec)', () => {
 
 describe('roomsView', () => {
   const rows: RoomRow[] = [
-    { id: 'a', name: 'Old Oak', stars: 2, townsfolk: true, ageDays: 30 },
-    { id: 'b', name: 'Hearth Hall', stars: 5, townsfolk: true, ageDays: 3 },
+    { id: 'a', name: 'First night', owner: 'Old Oak', townsfolk: true },
+    { id: 'b', name: 'Moon hall', owner: 'Ann Hearth', townsfolk: true },
   ];
-  it('empty offline list gives the empty state', () => {
-    expect(roomsView([], 'popular', '')).toEqual({ rows: [], empty: ROOMS_EMPTY });
+  it('an empty list gives the empty state', () => {
+    expect(roomsView([], '')).toEqual({ rows: [], empty: ROOMS_EMPTY });
   });
-  it('sorts by stars and by newest, searches by name', () => {
-    expect(roomsView(rows, 'popular', '').rows[0]?.id).toBe('b');
-    expect(roomsView(rows, 'new', '').rows[0]?.id).toBe('b');
-    expect(roomsView(rows, 'new', ' oak ').rows.map((r) => r.id)).toEqual(['a']);
-    expect(roomsView(rows, 'new', 'zzz').empty).toContain('zzz');
+  it('keeps the order of the ladder, searches by room and by resident', () => {
+    expect(roomsView(rows, '').rows.map((r) => r.id)).toEqual(['a', 'b']);
+    expect(roomsView(rows, ' oak ').rows.map((r) => r.id)).toEqual(['a']);
+    expect(roomsView(rows, 'MOON').rows.map((r) => r.id)).toEqual(['b']);
+    expect(roomsView(rows, 'zzz').empty).toContain('zzz');
   });
 });

@@ -17,8 +17,6 @@
 /* Away from town the Town tab still shows (one Map screen, two pages): a tap explains how to get there. */
 #ui .travel-map .tm-tab.away { opacity: 0.75; }
 #ui .tm-tab .tm-tab-pic { flex: none; }
-#ui .travel-map .tm-sort { flex: 1; min-height: 44px; font-family: var(--font), sans-serif; }
-#ui .travel-map .tm-sort.on { border-color: var(--ui-accent, #feae34); color: var(--ui-accent, #feae34); }
 #ui .travel-map .tm-content { display: flex; flex-direction: column; gap: 8px; flex: none; }
 
 /* Shared by both maps: the cream name plaque with its dark pixel frame, and the red 'You' pointer. */
@@ -113,7 +111,6 @@
 #ui .travel-map .tm-rooms-open, #ui .travel-map .tm-back { min-height: 44px; font-family: var(--font), sans-serif; }
 #ui .travel-map .tm-rooms-title { margin: 2px 4px 0; font-family: var(--font), sans-serif; font-size: 15px; color: var(--ui-text, #ead4aa); }
 
-#ui .travel-map .tm-sorts { display: flex; gap: 6px; }
 #ui .travel-map .tm-search {
   min-height: 44px; box-sizing: border-box; width: 100%; padding: 0 10px; font-family: var(--font), sans-serif; font-size: 15px;
   color: var(--ui-text, #ead4aa); background: rgba(32, 18, 17, 0.85); border: 1px solid var(--ui-lit); border-radius: var(--r-s, 6px);

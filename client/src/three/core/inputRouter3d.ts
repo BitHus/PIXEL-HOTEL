@@ -325,6 +325,7 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       standUp();
       return true;
     }
+    if (places.current.tapFirst?.(r)) return true;
     if (usables.tap(r)) return true;
     if (h.showcase?.tap(r)) return true;
     if (places.current.tap(r, ground)) return true;
@@ -408,7 +409,7 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
     },
     blocked: () => panels.open !== null,
     own: (e) => !(panels.open === null && !h.runOn() && !build.busy && view.room.kind === 'shop' && h.pour.onStand?.({ x: e.clientX, y: e.clientY })) && stick.own(e),
-    alt: (at) => void (panels.open === null && !h.runOn() && !build.busy && !h.glass?.on() && h.slotsAt?.(at)),
+    alt: (at) => void (panels.open === null && !h.runOn() && !build.busy && !h.glass?.on() && (places.current.inspect?.(rayAt(at)) || h.slotsAt?.(at))),
     // REVIEW M4: two thumbs that land together twist / pinch: the stick lets go of the first one (nobody walks).
     disown: () => stick.release(),
     // REVIEW M5: a second finger never places a dragged piece at the half-way cell, nor ends a held pour (gestures.ts).
@@ -436,7 +437,7 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       if (build.busy || h.glass?.on() || panels.open !== null) return;
       const fresh = holdFresh;
       holdFresh = false;
-      if (fresh && !h.runOn() && h.slotsAt?.(at)) return;
+      if (fresh && !h.runOn() && (places.current.inspect?.(rayAt(at)) || h.slotsAt?.(at))) return;
       // A press on the pond never hold-walks (a tap casts); with a block selected a hold places a line.
       if (view.room.kind === 'lakeside' && lake.waterAt(view.groundPoint(rayAt(at)))) return;
       if (places.current.hands?.holdBlocked(view.groundPoint(rayAt(at)))) return;
