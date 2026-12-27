@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hex } from '../kit.ts';
+import { skullGeo } from '../models/skull.ts';
 import { lumpGeo, tubeGeo } from '../mobs/mobKit.ts';
 import { fadeToFog, type FadeUniforms } from './cryptGround3d.ts';
 import { hungDrop, SIDES } from './cryptLayout.ts';
@@ -58,10 +59,9 @@ class Pile {
   disc(r: number, d: number, color: string, x: number, y: number, z: number): void {
     this.put(new THREE.CylinderGeometry(r, r, d, 10).rotateX(Math.PI / 2), color, x, y, z);
   }
-  skull(x: number, y: number, z: number, s: number, tone: PaletteName = 'cream'): void {
-    this.lump(0.2 * s, 0.18 * s, 0.19 * s, hex(tone), x, y, z, { seg: [6, 4] });
-    this.box(0.11 * s, 0.06 * s, 0.08 * s, hex('sand'), x, y - 0.09 * s, z + 0.045 * s);
-    for (const e of [-1, 1]) this.box(0.05 * s, 0.055 * s, 0.03 * s, hex('outline'), x + e * 0.045 * s, y - 0.005, z + 0.09 * s);
+  /** The shared skull (models/skull.ts); y = the middle of its brain case. */
+  skull(x: number, y: number, z: number, s: number, tone?: PaletteName): void {
+    this.lit.push(skullGeo('far', 0.1 * s, { bone: tone ? hex(tone) : '#cfc6b4', hollow: hex('outline'), tooth: hex('cream') }).translate(x, y - 0.105 * s, z));
   }
   /** Three candles of uneven height in a pool of wax. */
   candles(x: number, y: number, z: number): void {

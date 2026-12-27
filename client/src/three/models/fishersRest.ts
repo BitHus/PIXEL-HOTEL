@@ -219,8 +219,8 @@ function tideClock(g: THREE.Group, w: number): void {
 // pale blue, pink and green), a pearl in the middle that breathes (live) and two glints that cross the top (live); a soft pearl light. ----
 function pearlTable(g: THREE.Group, w: number, d: number): void {
   pearlTableCraft(g);
-  // The breathing pearl in its cup, and two glints that cross the shell.
-  pearlOf(live(g, 0, 0.965, 0, { bob: [0.012, 0.5] }));
+  // The breathing pearl in its dish, and two glints that cross the shell.
+  pearlOf(live(g, 0, 1.034, 0, { bob: [0.012, 0.5] }));
   dot(live(g, 0, 0.9, d * 0.14, { glint: [w * 0.4, 3.1] }), 0.026, glow('white', 2.2), 0, 0, 0);
   dot(live(g, 0, 0.9, -d * 0.16, { glint: [w * 0.38, 4.7] }), 0.022, glow('white', 2.2), 0, 0, 0);
 }

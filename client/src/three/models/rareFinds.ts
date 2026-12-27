@@ -11,6 +11,9 @@
 import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { hex, mat, matLook } from '../kit.ts';
+import { Craft } from './craft.ts';
+import { pearlBall } from './shine.ts';
+import { skullEyes, skullOn } from './skull.ts';
 import { brass, bx, cy, fire, glass, glow, iron, ring, rod, type Build, type C } from './common.ts';
 import { rb, sph } from './chunky.ts';
 import { cyX, disc, dot, ex } from './chunky2.ts';
@@ -114,7 +117,7 @@ function bone(g: THREE.Object3D, a: [number, number, number], b: [number, number
 
 
 // ---- 2 NIGHTPEARL ORRERY (bat, legendary): a fluted column of pale mithril; three thin brass rings with star dots turn round the
-// night pearl, big as a fist, deep night blue with a white glint, FLOATING above the column. A piece of the night sky indoors. ----
+// night pearl, big as a fist, deep night blue with the shine of a pearl, FLOATING above the column. A piece of the night sky indoors. ----
 function nightpearlOrrery(g: THREE.Group): void {
   const mith = mithril();
   cy(g, 0.36, 0.4, 0.1, 'slate', 0, 0, 0, 12);
@@ -127,11 +130,9 @@ function nightpearlOrrery(g: THREE.Group): void {
   }
   cy(g, 0.24, 0.16, 0.14, brass(), 0, 1.32, 0, 12);
   cy(g, 0.11, 0.2, 0.12, mith, 0, 1.46, 0, 10);
-  // The pearl floats and turns slowly; its glint rides on it.
+  // The pearl floats.
   const P = live(g, 0, 1.94, 0, { bob: [0.05, 0.3], spin: 0.5, offStill: true });
-  sph(P, 0.26, glow('night', 1.0), 0, 0, 0);
-  dot(P, 0.06, glow('white', 1.8), -0.1, 0.1, 0.21);
-  dot(P, 0.03, glow('white', 1.8), 0.1, -0.08, 0.22);
+  pearlBall(P, 0.26, 0, 0, 0, 18, 'nightPearl');
   // Three rings round it, each with a star.
   const R = live(g, 0, 1.94, 0, { spin: 0.32, offStill: true });
   const rings: [number, number, number][] = [[0.42, 0.45, 0], [0.37, -0.55, 1.1], [0.32, 1.15, 2.2]];
@@ -203,17 +204,15 @@ function ancestorShrine(g: THREE.Group): void {
   bx(g, 0.66, 0.06, 0.3, 'slate', 0, base, nz, 0);
   // Gold trim along the top step's front edge (legendary).
   bx(g, 1.0, 0.035, 0.03, brass(), 0, 0.98, 0.09, 0);
-  // THE ANCIENT SKULL: a big smooth cream dome, jaw, cyan flame eyes, a dusk nose and tooth line with one gold tooth, a gold circlet.
+  // THE ANCIENT SKULL: a big smooth cream dome, jaw, cyan flame eyes, one gold tooth, a gold circlet.
   const sx = 0;
   const sy = base + 0.06;
   const sz = nz + 0.03;
   const r = 0.27;
-  sph(g, r, 'cream', sx, sy + r * 1.05, sz).scale.set(1, 0.95, 1);
-  rb(g, r * 1.12, r * 0.58, r * 0.95, 'cream', sx, sy, sz + r * 0.2, r * 0.2);
-  for (const s of [-1, 1]) dot(g, r * 0.3, glow('cyan', 2.0), sx + s * r * 0.38, sy + r * 0.98, sz + r * 0.9).scale.set(1, 1.15, 0.55);
-  dot(g, r * 0.1, 'dusk', sx, sy + r * 0.66, sz + r * 0.95).scale.set(1, 1, 0.5);
-  bx(g, r * 0.62, r * 0.1, 0.03, 'dusk', sx, sy + r * 0.3, sz + r * 0.67, 0);
-  bx(g, r * 0.12, r * 0.14, 0.035, brass(), sx + r * 0.12, sy + r * 0.27, sz + r * 0.7, 0);
+  const sk = new Craft(0, 0);
+  skullOn(sk, sx, sy, sz, r, 'big');
+  skullEyes(g, sx, sy, sz, r, glow('cyan', 2.0));
+  bx(g, r * 0.17, r * 0.24, 0.045, brass(), sx + r * 0.09, sy + r * 0.215, sz + r * 0.92, 0);
   const circ = new THREE.Mesh(new THREE.TorusGeometry(r * 0.97, 0.028, 4, 14), brass());
   circ.position.set(sx, sy + r * 1.38, sz);
   circ.rotation.x = Math.PI / 2 - 0.12;
@@ -222,9 +221,10 @@ function ancestorShrine(g: THREE.Group): void {
   // Fat cream candles of three heights on the steps (their flames are the 'fire' that use switches).
   const candles: [number, number, number, number][] = [[-0.62, 0.68, 0.06, 0.36], [0.64, 0.68, 0.06, 0.24], [0.8, 0.34, 0.27, 0.16]];
   for (const [x, y, z, h] of candles) {
-    cy(g, 0.07, 0.075, h, 'cream', x, y, z, 8);
+    sk.turn([[0, 0], [0.075, 0], [0.07, h], [0, h]], 10, 'wax', x, y, z);
     fire(g, x, y + h, z, 0.065, 0, 3);
   }
+  sk.finish(g);
 }
 
 // ---- 5 GILDED VAULT DOOR (mimic, ultra rare, wall): a round iron vault door in a stone ring: fat rivets, three gold spokes on a hub,
