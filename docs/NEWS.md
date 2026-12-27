@@ -1,3 +1,10 @@
+- 27 Dec (bundle, not live yet): Midwinter Lights comes back every year with fresh tasks, stall and chest; what you did not take yet keeps waiting. The frostfin char also bites all year in snowmelt water (ring a pond with snow blocks or frost brick).
+- 27 Dec (bundle, not live yet): eight Grand Hotel residents open their furnished room; tap a piece to see its name and how to get it.
+- 27 Dec (bundle, not live yet): throne, gilded chair, honey table, vine bench, hunter's table, the garden set, coins, gold and the split geode are rebuilt from their sheets; one shared skull, real pearls and one shine material.
+- 27 Dec (bundle, not live yet): you can send a visitor out of your own room, keep them out and let them back in (needs the server).
+- 27 Dec (bundle, not live yet): the mine pickaxe ladder is clear: the next pickaxe in one line, each one needs fewer swings and has its own shape and ring.
+- 27 Dec (bundle, not live yet): rare crypt loot stands in a pillar of light with its own chime, and xp sparks fly to you.
+- 27 Dec (bundle, not live yet): play-test fixes: the hearth ring, the level button with gold, the bag and turn camera, chopping and the send-out list.
 - 27 Dec (bundle, not live yet): reach level 2 and you get your own prep table, and you can chop vegetables on it (or skip).
 - 27 Dec (bundle, not live yet): every level from 2 to 100 now gives a gift (tap your level); finishing the three Midwinter tasks leaves a gold chest beside the Midwinter stall.
 - 27 Dec (bundle, not live yet): new sounds (getting hit, mine fights, jumping, beach, carnival, caves) and 25 old furniture pieces made again in real wood, stone and metal.

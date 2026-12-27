@@ -716,6 +716,8 @@ export interface DungeonRun {
   elders?: true;
   /** THE ELDER CRYPT (elders.ts elderTierOpen, a run started with elderTier and elders): every enemy with an elder type is an elder, on every floor. */
   elderTier?: true;
+  /** CRYPT TIERS (cryptTiers.ts): the harder crypt chosen at the door, 1 to 5 (always with elderTier; missing = none, or an Elder crypt run saved before). */
+  tier?: number;
   /** RT3 TODAY'S SEAM (mineSeam.ts): the seam of the day the mine visit began (its depth's cave floor gets the vein); missing = none. */
   seam?: { day: number; depth: number; kind: MineBlockId };
   /** RT5 PUZZLE POCKET (minePocket.ts): a cave visit started with pockets lays one on some depths (missing = none, as before). */
@@ -858,6 +860,8 @@ export interface NewRunOptions {
   elders?: boolean;
   /** THE ELDER CRYPT (with elders): every enemy with an elder type becomes one, on every floor. Missing = the normal elders. */
   elderTier?: boolean;
+  /** CRYPT TIERS (with elderTier): 1 to 5. */
+  tier?: number;
   /** C1 FIGHT 2 (crypt only): true = the new hit rules (bank.ts startRun passes FIGHT2_ENABLED; missing = the old hit, so tests and the simulation's old columns play as before). */
   fight2?: boolean;
   /** C6 (with fight2): true = every plain kind its own blow (bank.ts startRun passes FOE_MOVES_ENABLED; missing = the circle blow). */
@@ -912,7 +916,7 @@ export function newRun(o: NewRunOptions): DungeonRun {
     const p = o.elders ? applyElders(p0, o.seed, 1, tier) : p0;
     return paired(more ? applyCryptMobs(p, o.seed, 1) : p);
   };
-  const mobs = { ...(o.mobs ? { mobs: true as const } : {}), ...(o.elders ? { elders: true as const } : {}), ...(tier ? { elderTier: true as const } : {}), ...(more ? { mobs2: true as const } : {}) };
+  const mobs = { ...(o.mobs ? { mobs: true as const } : {}), ...(o.elders ? { elders: true as const } : {}), ...(tier ? { elderTier: true as const, ...(o.tier ? { tier: o.tier } : {}) } : {}), ...(more ? { mobs2: true as const } : {}) };
   const daily = o.daily && twist ? { daily: { day: o.daily.day, twist: twist.id } } : {};
   if (!o.dodge) return packed(withLife({ ...runFrom(o, elderOf1(mobbed), round, 'crypt'), ...daily, ...mobs }, o));
   // L7: the same floor, then some enemies become bowmen / sentinels and one room gets wall eyes (its own rng: the layout's rolls stay as they are).
@@ -930,7 +934,7 @@ function withLife(run0: DungeonRun, o: NewRunOptions): DungeonRun {
   const shrine = floorShrine(o.seed, 1, s.plan, s.smash, []);
   // D17 CRYPT 3: the king's phases and floor 1's traps (their own rng; not solid, so nothing else moves).
   const phases = BOSS_PHASES_ENABLED && o.bossPhases !== false ? { bossPhases: true as const } : {};
-  const traps = TRAPS_ENABLED && o.traps !== false ? { traps: floorTraps(o.seed, 1, s.plan, s.smash, shrine ?? undefined) } : {};
+  const traps = TRAPS_ENABLED && o.traps !== false ? { traps: floorTraps(o.seed, 1, s.plan, s.smash, shrine ?? undefined, run.tier) } : {};
   // Counted caches: floor 1's chests + the carved stash (no rng).
   const caches = CACHES_ENABLED && o.caches !== false ? { caches: startCacheFloor(undefined, 1, s.plan.chests, s.smash.stash) } : {};
   // C5 RUNE GATE: floor 1's rune keys (their own rng; not solid, so nothing else moves).

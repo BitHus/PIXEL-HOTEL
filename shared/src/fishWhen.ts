@@ -21,6 +21,8 @@ export interface FishWhen {
   weather?: FishWeather[];
   /** Local hours [from, to): wraps past midnight when from > to ([21, 5] = 21:00 to 04:59). */
   hours?: [number, number];
+  /** Another set that will do as well (the frostfin char: falling snow, or snowmelt water all year). */
+  or?: Omit<FishWhen, 'or'>;
 }
 
 /** The conditions of one cast. */
@@ -39,6 +41,7 @@ export function inHours(hour: number, [from, to]: readonly [number, number]): bo
 
 /** True when every given field of `w` holds for `c`. */
 export function whenHolds(w: FishWhen, c: FishConditions): boolean {
+  if (w.or && whenHolds(w.or, c)) return true;
   if (w.biomes && !w.biomes.includes(c.biome)) return false;
   if (w.weather && !w.weather.includes(c.weather)) return false;
   if (w.hours && !inHours(c.hour, w.hours)) return false;
@@ -58,7 +61,7 @@ export function catchFavoured(t: Pick<CatchType, 'when'>, c?: FishConditions | n
 
 const RANK_ORDER: readonly Rank[] = ['common', 'rare', 'ultra_rare', 'legendary'];
 /** A weather or hour condition is news ("rain brings ..."); a place is always there. */
-const newsOf = (w: FishWhen): number => (w.weather ? 2 : w.hours ? 1 : 0);
+const newsOf = ({ or, ...w }: FishWhen, c: FishConditions): number => (or && !whenHolds(w, c) ? newsOf(or, c) : w.weather ? 2 : w.hours ? 1 : 0);
 
 /**
  * The cast hint of a water now: the `hint` line of the catch the conditions favour most (weather first, then hour, then place; the
@@ -66,7 +69,7 @@ const newsOf = (w: FishWhen): number => (w.weather ? 2 : w.hours ? 1 : 0);
  */
 export function castHintOf(types: readonly CatchType[], c: FishConditions, ranks?: readonly Rank[]): string | null {
   let best: CatchType | null = null;
-  const score = (t: CatchType): number => newsOf(t.when!) * 10 + RANK_ORDER.indexOf(t.rank);
+  const score = (t: CatchType): number => newsOf(t.when!, c) * 10 + RANK_ORDER.indexOf(t.rank);
   for (const t of types) {
     if (!t.hint || !catchFavoured(t, c)) continue;
     if (ranks && !ranks.includes(t.rank)) continue;
@@ -82,7 +85,8 @@ export function whenLabel(w: FishWhen | undefined): string | null {
   if (w.biomes) parts.push(w.biomes.map((b) => BIOME_WATER_NAME[b]).join(' or '));
   if (w.weather) parts.push(`in ${w.weather.join(' or ')}`);
   if (w.hours) parts.push(hoursName(w.hours));
-  return parts.length > 0 ? parts.join(', ') : null;
+  const other = whenLabel(w.or);
+  return parts.length > 0 ? parts.join(', ') + (other ? `, or in ${other}` : '') : null;
 }
 
 /** How a biome's water reads in a line. */

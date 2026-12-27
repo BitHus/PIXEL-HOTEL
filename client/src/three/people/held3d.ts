@@ -501,6 +501,7 @@ function ownRod(rod: THREE.Group): THREE.Group {
 const bendRods = new Map<RodTier, THREE.Group>();
 /** The held things that are a rod, and their tier. */
 const ROD_TIERS: Partial<Record<HeldId, RodTier>> = { rod: 'starter', rod_copper: 'copper', rod_mithril: 'mithril' };
+export const rodTierOf = (id: HeldId): RodTier => ROD_TIERS[id] ?? 'starter';
 
 /** WHAT YOU FORGED IS WHAT YOU CARRY (Bouwlijst 67): the shape of the pickaxe, sword and rod in the hand for this gear. The hand still
  *  holds 'pickaxe', 'sword' or 'rod' for every rule and pose; only its model changes (Character.setToolShapes). */

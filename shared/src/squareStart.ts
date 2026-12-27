@@ -22,6 +22,10 @@ export const WORLDS_TARGET: GuideV2Target = { kind: 'hudButton', button: 'worlds
  */
 export const SQUARE_TAVERN_DOOR_TARGET: GuideV2Target = { kind: 'cell', where: 'square_tavern_door' };
 
+/** FIRST HOUR 27 DEC: the tavern's own front door, from the inside (the guide's last step: a reason to go to the town). */
+const FRONT_DOOR_WHERE = 'front_door';
+export const isFrontDoorTarget = (t: GuideV2Target): boolean => t.kind === 'cell' && t.where === FRONT_DOOR_WHERE;
+
 /** Where the door mark stands, in cells (world units): the middle of the tavern door strip (squareTavernDoorRect). */
 export function squareTavernDoorSpot(): { x: number; z: number } {
   const r = squareTavernDoorRect();
@@ -62,6 +66,7 @@ export function squareGuideTarget(t: GuideV2Target, oneWorld: boolean): { target
       return { target: t, pin: null };
     case 'cell':
       if (t.where === 'near_avatar') return { target: t, pin: null };
+      if (t.where === FRONT_DOOR_WHERE) return { target: WORLDS_TARGET, pin: null };
       return via(t.where === 'water_edge' ? 'lakeside' : land);
     case 'building':
       return via(t.building === 'tavern' ? 'tavern' : land);
@@ -142,6 +147,8 @@ export interface GuideHere {
   inRealm: boolean;
   /** In the town park (the lakeside room): the garden door is not here. */
   inPark?: boolean;
+  /** In the tavern's own room (its front door is here). */
+  inTavern?: boolean;
 }
 
 function loadLandLine(raw: unknown, key: string): SquareTravelLine {
@@ -166,6 +173,11 @@ export const LAND_DOOR_WHY: Readonly<Record<string, SquareTravelLine>> = Object.
 /** The same for a player in the town park: the way back to the tavern first (guideV2.json landPark). */
 export const LAND_PARK_LINE: SquareTravelLine = loadLandLine((guideV2Data as { landPark?: unknown }).landPark, 'landPark');
 
+/** The front door step (the last one) while the player is not in the tavern: Worlds is the way (guideV2.json townDoorAway). */
+export const TOWN_DOOR_AWAY_LINE: SquareTravelLine = loadLandLine((guideV2Data as { townDoorAway?: unknown }).townDoorAway, 'townDoorAway');
+/** The same step in the tavern when a potato or its seed is in the bag already: no reason to buy seeds (guideV2.json townDoorStocked). */
+export const TOWN_DOOR_STOCKED_LINE: SquareTravelLine = loadLandLine((guideV2Data as { townDoorStocked?: unknown }).townDoorStocked, 'townDoorStocked');
+
 /** True for a step whose target lives on the land (the realm): its blocks, cells, plants and plots. */
 export function isLandStep(step: Pick<GuideV2Step, 'target'>): boolean {
   return squareGuideTarget(step.target, false).pin === 'realm';
@@ -181,6 +193,7 @@ export function isLandStep(step: Pick<GuideV2Step, 'target'>): boolean {
 export function travelGuide(step: (Pick<GuideV2Step, 'target'> & { id?: string }) | null, here: GuideHere, oneWorld: boolean): SquareGuide | null {
   if (!step) return null;
   if (here.onSquare) return squareGuide(step, true, oneWorld);
+  if (isFrontDoorTarget(step.target)) return here.inTavern ? null : { target: WORLDS_TARGET, pin: null, line: TOWN_DOOR_AWAY_LINE };
   if (here.inRealm || !isLandStep(step)) return null;
   if (oneWorld && here.inPark) return { target: WORLDS_TARGET, pin: 'tavern', line: LAND_PARK_LINE };
   if (oneWorld) return { target: LAND_DOOR_TARGET, pin: null, line: LAND_DOOR_WHY[step.id ?? ''] ?? LAND_DOOR_LINE };

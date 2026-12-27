@@ -64,6 +64,8 @@ export interface RodType extends PieceBase {
   boxBonus: number;
   /** ...and falls this much as fast (1 = the basic rod; less = a better drag). */
   gravityScale: number;
+  /** FISHING LADDER: the line holds this many times as long under a hard pull before it snaps (1 = the basic rod). */
+  lineHold: number;
 }
 /** WG4: the bucket carries water in the realm (shared/src/realm/water.ts; how much: config REALM_BUCKET_CAP). */
 export interface BucketType extends PieceBase {

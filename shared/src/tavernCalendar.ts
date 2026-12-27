@@ -1,12 +1,12 @@
 // D-TR7 + EE6 + EV2 TAVERN CALENDAR WALL + WEEKLY ROUND-UP (ROADMAP WAVE D; docs/NOTES.md TAVERN CALENDAR WALL). Pure, read only, no payout.
 // The wall shows CALENDAR_WEEKS weeks (Monday 00:00 UTC, as cravings.ts): each week's craved drink + dish and the festivals that touch it
-// (the dated events: Midwinter Lights from config MIDWINTER_START_MS / END_MS behind MIDWINTER_ENABLED, plus every season of seasons.json that
+// (the dated events: Midwinter Lights every year, midwinterOpen, plus every season of seasons.json that
 // has no event of its own). The round-up line (Monday recap) reads last week from the ledger: tables paid (reason 'tavern', the folded hours
 // wholly inside the week count too) and the coins of the live entries, and names last week's and this week's cravings.
 import { type RecipeKnower } from './recipeKnown.ts';
-import { CALENDAR_WEEKS, FOLD_BUCKET_MS, MIDWINTER_ENABLED, MIDWINTER_END_MS, MIDWINTER_START_MS } from './config.ts';
+import { CALENDAR_WEEKS, FOLD_BUCKET_MS, MIDWINTER_ENABLED } from './config.ts';
 import { cravings, weekIndexOf, weekStartMs, type WeekCravings } from './cravings.ts';
-import { MIDWINTER } from './events/midwinter.ts';
+import { MIDWINTER, midwinterOpen } from './events/midwinter.ts';
 import type { GameState } from './gameState.ts';
 import { MATERIAL_TYPES } from './materials.ts';
 import { SEASONS, inSeasonWindow } from './seasons.ts';
@@ -32,7 +32,7 @@ export interface Festival {
 /** The festivals the wall knows: the dated events (switched on) and the seasons without an event of their own. */
 export function festivals(): Festival[] {
   const out: Festival[] = [];
-  if (MIDWINTER_ENABLED) out.push({ id: MIDWINTER.id, name: MIDWINTER.name, onDay: (d) => d + DAY_MS > MIDWINTER_START_MS && d < MIDWINTER_END_MS });
+  if (MIDWINTER_ENABLED) out.push({ id: MIDWINTER.id, name: MIDWINTER.name, onDay: (d) => midwinterOpen(d) });
   for (const s of SEASONS) if (!s.event) out.push({ id: `season:${s.id}`, name: s.name, onDay: (d) => inSeasonWindow(s, d) });
   return out;
 }

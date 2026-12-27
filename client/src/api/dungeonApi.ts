@@ -48,6 +48,8 @@ import {
   type RunResult,
   type RunUpdate,
   type RunView,
+  cryptTierCleared,
+  runTier,
   type ShopGearId,
   tryBench,
   type BenchSlot,
@@ -69,13 +71,13 @@ export const dungeonApi = {
     return dailyCryptView(h.state.player, h.now());
   },
 
-  async dungeonStart(h: LocalGameAPI, lunch: readonly FoodId[] = [], opts: { daily?: boolean; elderTier?: boolean } = {}): Promise<DungeonRun | null> {
+  async dungeonStart(h: LocalGameAPI, lunch: readonly FoodId[] = [], opts: { daily?: boolean; tier?: number } = {}): Promise<DungeonRun | null> {
     if (h.state.run) return null;
     if (toolProblem(h.state.player, 'weapon')) return null; // SAVE 72: the sword in the hand (only while HAND_REQUIRED is on)
     // RT2 TODAY'S CRYPT: that day's seed and twist (null while the kill switch is off); never the L7 trial (the same floors for everyone).
     const r = opts.daily
       ? startDailyRun(h.state, h.now(), lunch)
-      : startRun(h.state, rngInt(h.rng, 1, 2 ** 31 - 1), h.now(), undefined, lunch, dodgeRunOption(), undefined, newMobsRunOption(), opts.elderTier === true); // L7 ?dodge=1, 3.2b ?mobs=1 trials (off = a run as always)
+      : startRun(h.state, rngInt(h.rng, 1, 2 ** 31 - 1), h.now(), undefined, lunch, dodgeRunOption(), undefined, newMobsRunOption(), opts.tier); // L7 ?dodge=1, 3.2b ?mobs=1 trials (off = a run as always)
     if (!r) return null;
     // The dungeon hint is done once the player goes in.
     h.commit({ ...h.hintDone(r.state, DUNGEON_HINT), run: r.run });
@@ -193,6 +195,7 @@ export const dungeonApi = {
       const banked = chest.state;
       const opened = chest.opened ? [...pouches.opened, chest.opened] : pouches.opened;
       h.commit(banked);
+      const cleared = runTier(next);
       const result: RunResult = {
         status: next.status,
         place: next.place,
@@ -206,6 +209,7 @@ export const dungeonApi = {
         floor: next.floor,
         lastHitBy: next.lastHitBy,
         ...(daily.shards > 0 ? { shards: daily.shards } : {}),
+        ...(next.place === 'crypt' && next.bossDefeated && cleared > 0 && !cryptTierCleared(before.seen, cleared) ? { tierCleared: cleared } : {}),
       };
       const shardGain = daily.shards > 0 ? [gain(CRYPT_SHARD, daily.shards)] : [];
       return { run: next, result, gains: [...gainsFromRunEvents(next.events), ...shardGain], ...(opened.length > 0 ? { surprises: opened } : {}) };

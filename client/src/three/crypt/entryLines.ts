@@ -1,8 +1,8 @@
 // The words of the crypt door card (dailyCryptCard.ts) and which run it starts on. Words only; the rules live in shared/.
-import { DUNGEON_KEY_COST, ELDER_XP_MULT, type DailyCryptView, type SeenMap } from '@pixel-hotel/shared';
+import { DUNGEON_KEY_COST, cryptTierCleared, cryptTierOpen, getCryptTier, tierPrizeText, type CryptTier, type DailyCryptView, type SeenMap } from '@pixel-hotel/shared';
 import { moneyWords } from '../../ui/moneyWord.ts';
 
-export type RunKind = 'random' | 'daily' | 'elders';
+export type RunKind = 'random' | 'daily' | 'tier';
 
 /** What a run button says about the key. */
 export function keyPrice(free: boolean): string {
@@ -21,9 +21,9 @@ export function defaultRun(v: Pick<DailyCryptView, 'enabled' | 'claimed' | 'twis
   return v.enabled && !v.claimed && !v.twist.dark && fought ? 'daily' : 'random';
 }
 
-/** THE ELDER CRYPT row on the crypt door question (shown only once the tier is open: shared elders.ts elderTierOpen). */
-export const ELDER_TIER_TITLE = 'The Elder crypt';
-/** Its one short line on the card. */
-export function elderTierShort(): string {
-  return `Tougher · ${ELDER_XP_MULT} times the xp`;
+/** What clearing the tier gives, or that it is done, or what must come first. */
+export function tierPrizeLine(t: CryptTier, seen: SeenMap): string {
+  if (cryptTierCleared(seen, t.n)) return 'Cleared, prize earned';
+  if (!cryptTierOpen(seen, t.n)) return `First clear tier ${getCryptTier(t.n - 1)?.mark ?? ''}`;
+  return `Win ${tierPrizeText(t)}`;
 }

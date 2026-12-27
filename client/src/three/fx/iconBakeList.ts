@@ -9,7 +9,7 @@
 import { BRANCH_RAMPS, C, METALS, type Ramp } from './iconCharms3d.ts';
 import { DRINK_CHARMS, drinkShapeId } from './drinkCharms3d.ts';
 import { FISH_CHARMS, fishShapeId } from './fishCharms3d.ts';
-import { CLOTHING, FOOD_TYPES, MATERIAL_TYPES, SURPRISE_TIERS, type SurpriseCarrier } from '@pixel-hotel/shared';
+import { CLOTHING, FOOD_TYPES, MATERIAL_TYPES, SURPRISE_TIERS, getFurnitureType, type SurpriseCarrier } from '@pixel-hotel/shared';
 
 export interface BakeItem {
   /** Path under client/src/assets, e.g. 'ui/icons/pickaxe.png'. */
@@ -250,12 +250,17 @@ export const ICON_CROP_BOTTOM = (id: string): number => (id.startsWith('trophy_'
 /** ICONS R12: own bake turn (rotation y, radians) for a model whose identifying face is not its +z front at the stand turn (-0.12):
  *  0.45 = the +z face nearly square to the camera (yaw 45 deg - 0.33: anchor, coins, scarecrow arms); -0.45 = the +x face (swing sign board). */
 export const ICON_TURN: Readonly<Record<string, number>> = {
-  anchor: 0.45, scarecrow: 0.45, coin_bronze: 0.45, coin_silver: 0.45, coin_gold: 0.45, split_geode: 0.45, gold_ingot: 0.2, rose_arch: 0.45, wheelbarrow: 0.5, hay_cart: 0.45, garden_well: 0.35, renown_swing_sign: -0.45, bone_throne: 0.42, bone_chair: 0.5, lord_chair: 0.5,
-  skull_lamp: 0.45, skull_trophy: 0.45, market_trade_sign: 0.45, market_price_easel: 0.3, market_stall: 0.3, claw_cabinet: 0.3, box_bed: 0.5, // MI-1: its open front (the bed inside) is the read, not the closed side
-  heartwood_throne: 0.5, gilded_chair: 0.5, vine_bench: 0.3, honey_table: 0.2, // 27 Dec: the stone in the crest and the vine are the read
-  bonbon_shelf: 0.42, sweetheart_settle: 0.3, jelly_settle: 0.3, // 27 Dec: the sweets and the seat are the read
-  register: 0.4, shelf: 0.42, pantry: 0.42, wine_rack: 0.42, linen_press: 0.42, display_case: 0.4, pot_belly_stove: 0.55, // 24 Dec: the front is the read at 32 px
+  renown_swing_sign: -0.45, pot_belly_stove: 0.6, skull_lamp: 0.6, gold_ingot: 0.2,
+  box_bed: 0.65, net_hammock: -0.4, // the bed through the open doors; the net from the side, not its end
 };
+/** 27 Dec (owner chose the pixel filter over the model): every standing piece shows its front, a little of its side. */
+export const ICON_FRONT = 0.42;
+/** The bake's camera pitch per furniture model (radians): a low piece from higher (its top is the read), the rest near the game's 30 degrees. */
+export function iconPitch(id: string): number {
+  if (id === 'skull_lamp' || id === 'skull_trophy') return 0.35;
+  const t = getFurnitureType(id);
+  return !t.wall && t.height < 40 && t.height > 6 ? 0.6 : 0.5;
+}
 /** ICON AUDIT R5: a furniture icon built by fx/objectCharms3d.ts instead of the bare world model (the model stays as it is): the
  *  Best-Catch Plaque's model is empty (the room mounts the record fish live), so its picture mounts a fish (fx/showcaseCharm3d.ts). */
 export const ICON_OBJ: Readonly<Record<string, string>> = { best_catch_plaque: 'plaque:best_catch_plaque', hunters_table: 'short:hunters_table' };

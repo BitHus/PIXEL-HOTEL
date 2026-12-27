@@ -65,13 +65,13 @@ describe('task 1: warm serves', () => {
     expect(isWarmServe('root_ale')).toBe(false);
     let s = fresh();
     s = noteMidwinterServe(s, 'root_ale', IN);
-    expect(midwinterOf(s).served).toBe(0);
+    expect(midwinterOf(s, IN).served).toBe(0);
     s = noteMidwinterServe(s, 'roasted_turnip', BEFORE);
-    expect(midwinterOf(s).served).toBe(0);
+    expect(midwinterOf(s, IN).served).toBe(0);
     s = noteMidwinterServe(s, 'roasted_turnip', BEFORE, true);
-    expect(midwinterOf(s).served).toBe(1);
+    expect(midwinterOf(s, IN).served).toBe(1);
     for (let i = 0; i < 10; i++) s = noteMidwinterServe(s, 'sweetmead', IN);
-    expect(midwinterOf(s).served).toBe(MIDWINTER_SERVE_GOAL);
+    expect(midwinterOf(s, IN).served).toBe(MIDWINTER_SERVE_GOAL);
   });
 });
 
@@ -114,7 +114,7 @@ describe('task 3: pine boughs', () => {
     expect(r.boughs).toBe(1);
     expect(r.state.player.materials.pine_bough).toBe(1);
     expect(r.state.ledger.at(-1)?.reason).toBe('event');
-    expect(midwinterOf(r.state).boughs).toBe(1);
+    expect(midwinterOf(r.state, IN).boughs).toBe(1);
   });
 });
 
@@ -133,7 +133,7 @@ describe('the reward (limited, earned in play only)', () => {
     expect(c.player.materials.midwinter_stamp_2026).toBe(1);
     expect(c.player.wallet.gems).toBe(gems);
     expect(c.player.wallet.gold).toBe(gold);
-    expect(midwinterOf(c).claimed).toBe(true);
+    expect(midwinterOf(c, IN).claimed).toBe(true);
     expect(claimMidwinter(c, IN)).toBeNull();
     // A finished card never expires: the reward can be taken after the window too.
     expect(claimMidwinter(s, MIDWINTER_END_MS + 86_400_000)).not.toBeNull();
@@ -169,10 +169,10 @@ describe('save', () => {
   it('the optional progress survives a save round trip; an old save without it reads as nothing done', () => {
     const s = finished();
     const back = readSave(toSaveText(s, 0));
-    expect(back.ok ? midwinterOf(back.state) : null).toEqual(midwinterOf(s));
+    expect(back.ok ? midwinterOf(back.state, IN) : null).toEqual(midwinterOf(s, IN));
     const old = { ...fresh() };
     delete old.events;
-    expect(midwinterOf(old)).toEqual({ served: 0, lit: [], boughs: 0, claimed: false });
+    expect(midwinterOf(old, IN)).toEqual({ served: 0, lit: [], boughs: 0, claimed: false });
   });
 });
 

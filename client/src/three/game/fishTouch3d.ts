@@ -16,6 +16,7 @@ import SHADE from '../../assets/ui/painted/reel_shade.webp';
 import { el, textButton, typing } from '../../ui/dom.ts';
 import { pixelIcon, type IconName } from '../../ui/pixelIcons.ts';
 import { reducedMotion } from '../kit.ts';
+import type { RodTier } from '../fx/toolTiers3d.ts';
 import type { ReelLook } from './fishReel.ts';
 
 /** The reel's radius unit in css px (its brass ring is 2.02 wide: about 110 px), and how far the knobs ride from the middle. */
@@ -198,6 +199,10 @@ export function createFishTouch(ui: HTMLElement, h: { onHold(on: boolean): void;
       slide(false);
       if (landed) calmTimer = window.setTimeout(() => ui.classList.remove('fishing'), CARD_WAIT_MS);
       else ui.classList.remove('fishing');
+    },
+    /** FISHING LADDER: the reel in the metal of the rod in the hand (fishTouch3d.css). */
+    rod(tier: RodTier): void {
+      root.dataset.rod = tier;
     },
     /** Asked every step: only a change is written. */
     set(p: FishPhase): void {

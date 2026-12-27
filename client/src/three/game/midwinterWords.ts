@@ -8,7 +8,7 @@ export const localEnd = (ms: number): string =>
   new Date(ms).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 /** MW4: what is left in the bag once the stall is shut too. */
-export const MIDWINTER_LEFTOVER_LINE = 'Left-over Midwinter tickets and pine boughs stay in your bag as keepsakes of Midwinter Lights 2026.';
+export const MIDWINTER_LEFTOVER_LINE = 'Left-over Midwinter tickets and pine boughs stay in your bag for the next Midwinter Lights.';
 
 /** The one warning on the festival's last day. */
 export function endsSoonLine(endMs: number, stallEndMs: number): string {

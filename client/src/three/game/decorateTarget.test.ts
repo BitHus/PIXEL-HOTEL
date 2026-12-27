@@ -95,6 +95,14 @@ describe('T15B-1 the decorate step cannot loop on a First buys piece', () => {
     expect(decorPieceInBag(['bed', 'lamp'], t)).toBe('lamp');
     expect(decorPieceInBag(['bed'], t)).toBeNull();
   });
+  it('27 DEC: the prep table of the level 2 gift is no new piece: not pointed at in the bag, and placing it does not end the step', () => {
+    const real = (id: string) => getFurnitureType(id);
+    expect(decorPieceInBag(['prep_table'], real)).toBeNull();
+    expect(decorPieceInBag(['prep_table', 'chair'], real)).toBe('chair');
+    const n = (...ids: string[]) => tavernPieceCount('shop', ids.map((typeId) => ({ typeId })), () => false);
+    expect(n('table', 'prep_table')).toBe(n('table'));
+    expect(n('table', 'chair')).toBe(n('table') + 1);
+  });
   it('in the tavern every placed piece counts (a candle stand rises it); elsewhere only wall pieces', () => {
     const before = [{ typeId: 'bar_stool' }, { typeId: 'mug_shelf' }];
     const after = [...before, { typeId: 'lamp' }];

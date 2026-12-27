@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PALETTE_NAMES, type FurnitureType, type PaletteName } from '@pixel-hotel/shared';
 import { flame, mat, matLook, U } from '../kit.ts';
 import { liteLook } from '../room/mergeStatic.ts';
-import { finishNeeds } from './finish.ts';
+import { finishNeeds, holdFinish, runSteps, type Steps } from './finish.ts';
 import { type LeanPart, registerLean } from './leanTwin.ts';
 
 export type C = PaletteName | THREE.Material;
@@ -136,12 +136,13 @@ function under(o: THREE.Object3D, a: THREE.Object3D): boolean {
  * model with userData.dynamic = true: every clone shares its buffers, the room batch never merges it (mergeStatic.ts), and
  * room/rareFindLife3d.ts moves it. Its userData (the motion recipe) is kept. Flames never go inside a live part.
  */
-function takeLive(raw: THREE.Group): THREE.Group[] {
+function* takeLive(raw: THREE.Group): Steps<THREE.Group[]> {
   const lives: THREE.Object3D[] = [];
   raw.traverse((o) => {
     if (o !== raw && o.userData.live && !lives.some((l) => under(o, l))) lives.push(o);
   });
-  return lives.map((l) => {
+  const out: THREE.Group[] = [];
+  for (const l of lives) {
     const m = l.matrixWorld.clone();
     l.removeFromParent();
     l.position.set(0, 0, 0);
@@ -151,18 +152,19 @@ function takeLive(raw: THREE.Group): THREE.Group[] {
     l.userData = {}; // (the inner bake must not take it again)
     const inner = new THREE.Group();
     inner.add(l);
-    const b = bake(inner);
+    const b = yield* bakeSteps(inner);
     b.userData = { ...data, dynamic: true };
     m.decompose(b.position, b.quaternion, b.scale);
     b.visible = l.visible; // a part that only shows while the piece works (models/stations.ts)
-    return b;
-  });
+    out.push(b);
+  }
+  return out;
 }
 
 /** Merges a built group into one mesh per material and lists its flames. */
-function bake(raw: THREE.Group): THREE.Group {
+function* bakeSteps(raw: THREE.Group): Steps<THREE.Group> {
   raw.updateMatrixWorld(true);
-  const live = takeLive(raw);
+  const live = yield* takeLive(raw);
   const byMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
   // HOTEL 10 DEC: the same parts with one-segment rounding (room/mergeStatic.ts liteLook), kept on the merged geometry as
   // userData.lite so a lite room batch draws the light look of a BAKED model too (before, only loose rounded boxes got it).
@@ -173,13 +175,16 @@ function bake(raw: THREE.Group): THREE.Group {
   const partsByMat = new Map<THREE.Material, LeanPart[]>();
   const fires: { x: number; y: number; z: number; size: number; light: number; range: number }[] = [];
   const v = new THREE.Vector3();
-  raw.traverse((o) => {
+  const all: THREE.Object3D[] = [];
+  raw.traverse((o) => void all.push(o));
+  for (const [i, o] of all.entries()) {
+    if (i % 6 === 5) yield;
     if (o.userData.fire) {
       o.getWorldPosition(v);
       fires.push({ x: v.x, y: v.y, z: v.z, ...o.userData.fire });
-      return;
+      continue;
     }
-    if (!(o instanceof THREE.Mesh)) return;
+    if (!(o instanceof THREE.Mesh)) continue;
     const src = o.geometry as THREE.BufferGeometry;
     const keepColor = (o.material as THREE.MeshStandardMaterial).vertexColors === true; // softBake parts (trophies) carry their tones as vertex colours
     const needs = finishNeeds(o.material as THREE.Material);
@@ -206,13 +211,15 @@ function bake(raw: THREE.Group): THREE.Group {
     const own = partsByMat.get(o.material as THREE.Material) ?? [];
     own.push(part);
     partsByMat.set(o.material as THREE.Material, own);
-  });
+  }
   const out = new THREE.Group();
   for (const [material, geos] of byMat) {
+    yield;
     const merged = mergeGeometries(geos, false);
     for (const g of geos) g.dispose();
     const liteGeos = liteByMat.get(material) ?? [];
     if (merged && liteDiffers.has(material)) {
+      yield;
       const liteMerged = mergeGeometries(liteGeos, false);
       if (liteMerged && liteMerged.attributes.position!.count < merged.attributes.position!.count) merged.userData.lite = liteMerged;
     }
@@ -231,16 +238,50 @@ function bake(raw: THREE.Group): THREE.Group {
 }
 
 const templates = new Map<string, THREE.Group>();
+/** BUILT AHEAD (models/prebuild.ts): the models half built now, and the finished ones nobody has used yet. */
+const underWay = new Map<string, Steps<THREE.Group>>();
+const unused = new Set<string>();
+
+function* templateSteps(key: string, build: (g: THREE.Group) => void): Steps<THREE.Group> {
+  try {
+    const raw = new THREE.Group();
+    const finishing = holdFinish(() => build(raw));
+    yield;
+    for (const f of finishing) yield* f;
+    const t = yield* bakeSteps(raw);
+    templates.set(key, t);
+    unused.add(key);
+    return t;
+  } finally {
+    underWay.delete(key); // also when it threw: the first real use then builds it the plain way
+  }
+}
+/** The steps that build a model ahead of its first use (null = it is there). Asked for halfway, instance() does the rest at once. */
+export function instanceAhead(key: string, build: (g: THREE.Group) => void): Steps<unknown> | null {
+  if (templates.has(key)) return null;
+  let s = underWay.get(key);
+  if (!s) underWay.set(key, (s = templateSteps(key, build)));
+  return s;
+}
+/** Lets go of every model built (or half built) ahead whose key is not in `keep`. One that was used stays, as always. It was never drawn, so the card holds nothing of it. */
+export function dropUnused(keep: ReadonlySet<string>): void {
+  for (const key of [...underWay.keys()]) if (!keep.has(key)) underWay.delete(key);
+  for (const key of [...unused]) if (!keep.has(key)) unused.delete(key), templates.delete(key);
+}
 
 /** One model instance: the first call per key builds and bakes, later calls clone (shared buffers). */
 export function instance(key: string, build: (g: THREE.Group) => void): THREE.Group {
   let t = templates.get(key);
   if (!t) {
-    const raw = new THREE.Group();
-    build(raw);
-    t = bake(raw);
-    templates.set(key, t);
+    const half = underWay.get(key);
+    if (half) t = runSteps(half);
+    else {
+      const raw = new THREE.Group();
+      build(raw);
+      templates.set(key, (t = runSteps(bakeSteps(raw))));
+    }
   }
+  unused.delete(key);
   const g = t.clone();
   for (const f of t.userData.fires as { x: number; y: number; z: number; size: number; light: number; range: number }[]) {
     flame(g, f.x, f.y, f.z, f.size, f.light, f.range);

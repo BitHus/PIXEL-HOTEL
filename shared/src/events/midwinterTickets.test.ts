@@ -52,7 +52,7 @@ describe('EV3 Midwinter tickets: earned by serving', () => {
     expect(tickets(r.state)).toBe(2);
     expect(r.state.ledger.at(-1)?.reason).toBe('event');
     expect(r.state.player.wallet).toEqual(s.player.wallet);
-    expect(midwinterShopOf(r.state).earned).toBe(2);
+    expect(midwinterShopOf(r.state, T0).earned).toBe(2);
   });
 
   it('a streak of quick serves pays a bonus every N; a long pause starts a new streak', () => {
@@ -165,6 +165,6 @@ describe('EV3 Midwinter stall: limited decor for tickets only', () => {
   it('progress survives a save round trip (optional field, no SAVE bump)', () => {
     const r = earnMidwinterTickets(fresh(), 'root_ale', T0);
     const back = readSave(toSaveText(r.state, 0));
-    expect(back.ok ? midwinterShopOf(back.state).earned : -1).toBe(1);
+    expect(back.ok ? midwinterShopOf(back.state, T0).earned : -1).toBe(1);
   });
 });

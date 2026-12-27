@@ -14,7 +14,6 @@ import {
   MIDWINTER_SERVE_GOAL,
   midwinterStallView,
   midwinterView,
-  MIDWINTER,
   noteMidwinterServe,
   openMidwinterChest,
   recipeOpen,
@@ -50,8 +49,8 @@ export const eventsApi = {
     const counted = noteMidwinterServe(s, item, h.now(), forced(h));
     const paid = earnMidwinterTickets(counted, item, h.now(), forced(h));
     // MW2: what the serve did, for the serve toast (absent when it did nothing for the event).
-    const before = midwinterOf(s).served;
-    const after = midwinterOf(counted).served;
+    const before = midwinterOf(s, h.now()).served;
+    const after = midwinterOf(counted, h.now()).served;
     const warm = after > before ? after : null;
     // MW3: a new staged save before its land opens sees no Midwinter card yet, so the serve says nothing about it (tickets still pay).
     if ((paid.tickets === 0 && warm === null) || midwinterLandWaits(paid.state) !== null) return { state: paid.state };
@@ -99,9 +98,10 @@ export const eventsApi = {
   },
 
   async claimMidwinter(h: LocalGameAPI): Promise<{ furniture: string[]; materials: Record<string, number> } | null> {
+    const { rewards } = midwinterView(h.state, h.now());
     const next = claimMidwinter(h.state, h.now());
     if (!next) return null;
     h.commit(next);
-    return { furniture: [...MIDWINTER.rewards.furniture], materials: { ...MIDWINTER.rewards.materials } };
+    return rewards;
   },
 };

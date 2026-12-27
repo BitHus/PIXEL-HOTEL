@@ -1,5 +1,5 @@
 # The buttons as REAL pixels (26 Dec, owner: pixel pictures in the whole UI): Menu tiles, right column, panel tabs, skill pictures.
-# 32 px, hard alpha, Endesga 32, 1 px dark rim, no lone pixels: the converter of ../pixel-24dec, the same as every bag picture.
+# 32 px, hard alpha, Endesga 32, 1 px dark rim, no lone pixels: the converter ../pixel-24dec/endesga.py.
 # Source: sheet.png (Desktop\Bladen\menuplaatjes.png, twelve Menu pictures) and, for the rest, the 128 px bakes of ../charms-r1.
 # The hand work on top (a face, a tag, a window) is in TIDY: rows of pixels laid over the converted picture.
 #   python art-src/ui-icons/knoppen-26dec/build.py     (run it again after e2e/tools/icon-bake.mjs --live has written ui/icons)
@@ -9,7 +9,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter
 
 HERE = Path(__file__).resolve().parent
-spec = importlib.util.spec_from_file_location('px', HERE.parent / 'pixel-24dec/build.py')
+spec = importlib.util.spec_from_file_location('px', HERE.parent / 'pixel-24dec/endesga.py')
 px = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(px)
 UI = px.ROOT / 'client/src/assets/ui'

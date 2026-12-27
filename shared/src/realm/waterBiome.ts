@@ -15,7 +15,7 @@ export type BankClass = 'sand' | 'soil' | 'rock' | 'snow' | 'other';
 const SAND = new Set(['sand', 'sandstone']);
 const SOIL = new Set(['grass', 'dirt', 'moss', 'heath', 'tilled', 'path', 'rich_soil', 'hay_bale', 'thatch']);
 const ROCK = new Set(['stone', 'cobble', 'mossy_stone', 'cinder_block', 'marble', 'obsidian', 'quartz', 'rune_stone', 'brick', 'bedrock']);
-const SNOW = new Set(['frost_brick', 'snow']);
+const SNOW = new Set(['frost_brick', 'snow', 'snow_block']);
 
 /** The bank class of a realm kind ("t:sand", "grass", "stone@2", ...). */
 export function bankClassOf(kind: string): BankClass {

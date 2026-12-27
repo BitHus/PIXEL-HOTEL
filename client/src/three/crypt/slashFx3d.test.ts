@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { ACTION_CONE_DEG } from '@pixel-hotel/shared';
-import { createSlashFx3d, SLASH_ARC_DEG, SLASH_MS, slashMs, slashShape } from './slashFx3d.ts';
+import { createSlashFx3d, SLASH_ARC_DEG, SLASH_ECHO_MS, SLASH_LOOKS, SLASH_MS, slashMs, slashShape } from './slashFx3d.ts';
 
 describe('C1 slash arc: the time shape', () => {
   it('starts full, fades without ever growing back, and is gone at the end', () => {
@@ -51,6 +51,21 @@ describe('C1 slash arc: the time shape', () => {
     fx.update(10 + slashMs(3) / 1000 + 0.01, 2.5, 3);
     expect(mesh.visible).toBe(false);
     expect(scene.children).toHaveLength(1);
+    fx.dispose();
+    expect(scene.children).toHaveLength(0);
+  });
+
+  it('CRYPT TIERS: the ghost slash has an echo that comes a moment later and goes with it', () => {
+    const scene = new THREE.Group();
+    const fx = createSlashFx3d(scene, 1.25, 1.5, SLASH_LOOKS.ghost.bands, SLASH_LOOKS.ghost.echo);
+    const shown = (): number => scene.children.filter((c) => c.visible).length;
+    fx.play(1, 0, 0, 0, 1, 1);
+    fx.update(1.01, 0, 0);
+    expect(shown()).toBe(1);
+    fx.update(1 + (SLASH_ECHO_MS + 20) / 1000, 0, 0);
+    expect(shown()).toBe(2);
+    fx.update(1 + (SLASH_ECHO_MS + SLASH_MS + 5) / 1000, 0, 0);
+    expect(shown()).toBe(0);
     fx.dispose();
     expect(scene.children).toHaveLength(0);
   });

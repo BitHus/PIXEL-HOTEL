@@ -76,7 +76,7 @@ export interface Inventory3dHooks {
   /** A tool went into the hand (its id) or was put away (null). */
   pickTool?(id: string | null): void;
   /** The bag's furniture as the GameAPI just returned it (every refresh): the build side keeps its own item list in step with it. */
-  bagItems?(items: Inventory['furniture']): void | Promise<void>;
+  bagItems?(items: Inventory['furniture'], hotbar: Inventory['hotbar']): void | Promise<void>;
   /** L2c THE CARNIVAL PET (pet/companion3d.ts): which pet follows you, and let one out / put it away. */
   companion?: { out(): string | null; toggle(id: string): Promise<void> };
 }
@@ -677,7 +677,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   async function refresh(): Promise<void> {
     applyMode(); // Realm entry and exit can change the mode even when the square remains mounted.
     inv = await api.getInventory();
-    await h.bagItems?.(inv.furniture);
+    await h.bagItems?.(inv.furniture, inv.hotbar);
     await autoFill();
     const p = await api.getPlayer();
     gearNow = p.gear;

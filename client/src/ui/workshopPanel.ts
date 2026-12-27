@@ -46,6 +46,7 @@ import {
   recipeQty,
   maxSmelts,
   rodUpgradesFor,
+  pullHoldS,
   rodUpgradeCost,
   ROD_UPGRADES_ENABLED,
   type RodUpgrade,
@@ -157,7 +158,7 @@ export function pieceEffect(g: GearPiece): string {
   if (g.slot === 'shovel') return shovelEffect(g); // WG10
   if (g.slot === 'hoe') return 'Retired: one seed per tap.';
   if (g.slot === 'bucket') return 'Carries water on your land: fill it at any water, pour it into a closed hole to make a pond.';
-  if (g.slot === 'rod') return `The catch box is ${g.boxBonus} wider and falls ${Math.round((1 - g.gravityScale) * 100)}% slower. Better odds for rare fish: ${rodOdds(g.rankMultiplier)}.`;
+  if (g.slot === 'rod') return `The catch box is ${g.boxBonus} wider and falls ${Math.round((1 - g.gravityScale) * 100)}% slower. The line holds a hard pull ${pullHoldS(g.lineHold).toFixed(1)} s. Better odds for rare fish: ${rodOdds(g.rankMultiplier)}.`;
   return pickaxeEffect(g);
 }
 

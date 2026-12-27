@@ -896,11 +896,13 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       goalOpen = true;
       rampToast = true;
     }
-    if (rampToast && !store.view.guests.some((g) => g.phase === 'enter' || g.phase === 'to_seat' || g.phase === 'settle' || g.phase === 'line')) {
+    // 27 Dec: not while the first steps lead (no Try next in the Menu then); their end opens Try next, which shows this goal itself.
+    if (rampToast && !h.ui.classList.contains('g2-lead') && !store.view.guests.some((g) => g.phase === 'enter' || g.phase === 'to_seat' || g.phase === 'settle' || g.phase === 'line')) {
       rampToast = false;
-      toast(RAMP_START_TOAST);
+      if (secondTableOpen(store.player.seen)) toast(RAMP_START_TOAST, TRY_NEXT_ACTION);
     }
   });
+  window.addEventListener('trynext-open', () => (rampToast = false));
   // D6 A2: a guest notices a newly placed piece and says so, once per piece (guestNotice3d.ts; the watermark is a device key).
   const notice = setupGuestNotice3d({
     storage: h.storage,
@@ -1135,8 +1137,10 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         {
           // MW2: a serve that pays Midwinter tickets or ticks the warm task says so in the same toast (reading pace by the toast itself).
           const mixed = night.served(e.guestId, e.item) ?? '';
-          const mw = e.midwinter ? ticketLine(e.midwinter, e.item) : '';
-          const learn = store.view.renown.renown < ORDERS_LEARN_RENOWN ? (isDrinkId(e.item) ? 'Served! Your guest pays after the drink.' : 'Served! Your guest pays after the dish.') : '';
+          // 27 Dec: the first guests' words are about the guest; the tickets go into the bag without a word until then.
+          const learning = store.view.renown.renown < ORDERS_LEARN_RENOWN;
+          const mw = e.midwinter && !learning ? ticketLine(e.midwinter, e.item) : '';
+          const learn = learning ? (isDrinkId(e.item) ? 'Served! Your guest pays after the drink.' : 'Served! Your guest pays after the dish.') : '';
           const supper = catchSupper.served(e.item) ? 'Catch supper complete!' : '';
           const say = [mixed, supper, (mixed || supper) && learn ? 'Gems after dining.' : learn, mw].filter((s) => s !== '').join(' ');
           // Pitcher deliveries share a refresh. Keep the last nonempty line and show a single toast.

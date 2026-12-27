@@ -11,8 +11,8 @@
 // Pure: time is passed in. State: GameState.events.midwinter.shop (optional, no SAVE bump).
 import {
   MIDWINTER_ENABLED,
-  MIDWINTER_END_MS,
-  MIDWINTER_STALL_END_MS,
+  MIDWINTER_STALL_EXTRA_MS,
+  MIDWINTER_START_MS,
   MIDWINTER_STREAK_BONUS,
   MIDWINTER_STREAK_EVERY,
   MIDWINTER_STREAK_GAP_MS,
@@ -20,24 +20,25 @@ import {
   MIDWINTER_TICKETS_PER_SERVE,
   MIDWINTER_TICKETS_WARM_BONUS,
   MIDWINTER_WARN_MS,
+  midwinterWindow,
 } from '../config.ts';
 import { getClothing } from '../clothing.ts';
 import { getFurnitureType } from '../furniture.ts';
 import type { GameState } from '../gameState.ts';
 import { applyChange } from '../ledger.ts';
 import type { MaterialId, Rank } from '../types.ts';
-import { isWarmServe, MIDWINTER, midwinterOf, midwinterOpen, type MidwinterShopProgress } from './midwinter.ts';
+import { isWarmServe, MIDWINTER, midwinterLabel, midwinterOf, midwinterOpen, midwinterYear, type MidwinterShopProgress } from './midwinter.ts';
 
 export const MIDWINTER_TICKET = MIDWINTER.ticket as MaterialId;
 
 const EMPTY_SHOP: MidwinterShopProgress = { streak: 0, lastAt: 0, earned: 0, bought: {} };
 
-export function midwinterShopOf(state: Pick<GameState, 'events'>): MidwinterShopProgress {
-  return midwinterOf(state).shop ?? EMPTY_SHOP;
+export function midwinterShopOf(state: Pick<GameState, 'events'>, at: number): MidwinterShopProgress {
+  return midwinterOf(state, at).shop ?? EMPTY_SHOP;
 }
 
-function withShop(state: GameState, shop: MidwinterShopProgress): GameState {
-  const p = midwinterOf(state);
+function withShop(state: GameState, shop: MidwinterShopProgress, at: number): GameState {
+  const p = midwinterOf(state, at);
   return { ...state, events: { ...state.events, midwinter: { ...p, shop } } };
 }
 
@@ -49,8 +50,11 @@ export function midwinterTicketsOpen(at: number, force = false): boolean {
 /** True while the stall TRADES: as long as tickets are earned, and the left-over week after the event. Both kill switches shut it. */
 export function midwinterStallOpen(at: number, force = false): boolean {
   if (midwinterTicketsOpen(at, force)) return true;
-  return MIDWINTER_ENABLED && MIDWINTER_TICKETS_ENABLED && at >= MIDWINTER_END_MS && at < MIDWINTER_STALL_END_MS;
+  return MIDWINTER_ENABLED && MIDWINTER_TICKETS_ENABLED && at >= MIDWINTER_START_MS && at < stallEndMs(at);
 }
+
+/** The first ms the stall is shut in the event year of `at`. */
+const stallEndMs = (at: number): number => midwinterWindow(midwinterYear(at)).endMs + MIDWINTER_STALL_EXTRA_MS;
 
 /** Tickets one serve pays, given the streak count AFTER it (pure maths, no state). */
 export function ticketsForServe(item: string, streakAfter: number): number {
@@ -65,12 +69,12 @@ export function ticketsForServe(item: string, streakAfter: number): number {
  */
 export function earnMidwinterTickets(state: GameState, item: string, at: number, force = false): { state: GameState; tickets: number; streak: number } {
   if (!midwinterTicketsOpen(at, force)) return { state, tickets: 0, streak: 0 };
-  const shop = midwinterShopOf(state);
+  const shop = midwinterShopOf(state, at);
   const streak = shop.streak > 0 && at - shop.lastAt <= MIDWINTER_STREAK_GAP_MS ? shop.streak + 1 : 1;
   const n = ticketsForServe(item, streak);
   const paid = applyChange(state, { reason: 'event', materials: { [MIDWINTER_TICKET]: n } as Partial<Record<MaterialId, number>>, note: `${MIDWINTER.id}:tickets` }, at);
   if (!paid) return { state, tickets: 0, streak: shop.streak };
-  return { state: withShop(paid, { ...shop, streak, lastAt: at, earned: shop.earned + n }), tickets: n, streak };
+  return { state: withShop(paid, { ...shop, streak, lastAt: at, earned: shop.earned + n }, at), tickets: n, streak };
 }
 
 export interface MidwinterStallRow {
@@ -121,16 +125,16 @@ function stallPiece(id: string): { kind: 'furniture' | 'clothing'; name: string;
 export function midwinterStallView(state: GameState, at: number, force = false): MidwinterStallView {
   const open = midwinterStallOpen(at, force);
   const earning = midwinterTicketsOpen(at, force);
-  const shop = midwinterShopOf(state);
+  const shop = midwinterShopOf(state, at);
   const tickets = state.player.materials[MIDWINTER_TICKET] ?? 0;
   return {
     open,
     earning,
     leftover: open && !earning && tickets > 0,
-    endMs: MIDWINTER_STALL_END_MS,
-    endsSoon: open && !earning && MIDWINTER_STALL_END_MS - at <= MIDWINTER_WARN_MS,
+    endMs: stallEndMs(at),
+    endsSoon: open && !earning && stallEndMs(at) - at <= MIDWINTER_WARN_MS,
     seller: { ...MIDWINTER.shop.seller },
-    label: MIDWINTER.label,
+    label: midwinterLabel(midwinterYear(at)),
     tickets,
     earned: shop.earned,
     streak: shop.streak,
@@ -150,7 +154,7 @@ export function buyMidwinterStall(state: GameState, id: string, at: number, forc
   if (!midwinterStallOpen(at, force)) return { ok: false, problem: 'closed' };
   const row = MIDWINTER.shop.rows.find((r) => r.id === id);
   if (!row) return { ok: false, problem: 'unknown' };
-  const shop = midwinterShopOf(state);
+  const shop = midwinterShopOf(state, at);
   const bought = shop.bought[id] ?? 0;
   if (bought >= row.stock) return { ok: false, problem: 'sold_out' };
   if ((state.player.materials[MIDWINTER_TICKET] ?? 0) < row.price) return { ok: false, problem: 'tickets' };
@@ -160,7 +164,7 @@ export function buyMidwinterStall(state: GameState, id: string, at: number, forc
     at,
   );
   if (!paid) return { ok: false, problem: 'tickets' };
-  return { ok: true, state: withShop(paid, { ...shop, bought: { ...shop.bought, [id]: bought + 1 } }) };
+  return { ok: true, state: withShop(paid, { ...shop, bought: { ...shop.bought, [id]: bought + 1 } }, at) };
 }
 
 /** The most tickets the stall can ever take from one player this event (sum of price x stock): the hidden limit the gate checks. */

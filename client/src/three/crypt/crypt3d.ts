@@ -11,7 +11,7 @@ import { worldCovered } from '../drawn/cover.ts';
 import type { RunArrive } from '../core/unseenSwap3d.ts';
 import {
   ATTACK_AUTO_REACH, CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, RUN_BAG_SLOTS, FINISHER_REACH, PLAYER_ATTACK_REACH, SWEEP_REACH_PX, steerCellChange,
-  dungeonNavGrid, stopPoint, firstSurprisePending, getSurpriseSource, runChestLine, runChestOdds, type RunSurprise, floorLandmark, landmarkNear, landmarkWhisper, runesSealed, smashInReach, torchMult, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type DuoId, type GameAPI, type Player, type RunResult, type RunUpdate, PALETTE, RANK_COLORS,
+  dungeonNavGrid, stopPoint, firstSurprisePending, getSurpriseSource, runChestLine, runChestOdds, type RunSurprise, slashLookOf, type SlashLook, floorLandmark, landmarkNear, landmarkWhisper, runesSealed, smashInReach, torchMult, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type DuoId, type GameAPI, type Player, type RunResult, type RunUpdate, PALETTE, RANK_COLORS,
 } from '@pixel-hotel/shared';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { ActionAim, actionLabel } from './actionAim.ts';
@@ -45,7 +45,7 @@ import { moodFog, moodOf } from './cryptMood.ts';
 import { calmLight, MOOD_LIGHT_KEEP } from './moodCalm.ts';
 import { CryptMotes3d } from './cryptMotes3d.ts';
 import { createFightButtons3d } from './fightButtons3d.ts';
-import { createSlashFx3d, FOE_BANDS } from './slashFx3d.ts';
+import { createSlashFx3d, FOE_BANDS, SLASH_LOOKS } from './slashFx3d.ts';
 import { canSee, nearestOnScreen } from './cryptLayout.ts';
 import { buildCoin } from './cryptModels.ts';
 import { CryptMap3d } from './cryptMap3d.ts';
@@ -188,7 +188,18 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   /** CRYPT 10 DEC: kill shards + dust, chest / landmark light pillars (cryptFx3d.ts). */
   const fx = new CryptFx3d(scene);
   // C1 FIGHT 2: the visible slash arc of your hit (one mesh; its sizes are the rule's reaches).
-  const slash = createSlashFx3d(scene, PLAYER_ATTACK_REACH / U, FINISHER_REACH / U);
+  let slash = createSlashFx3d(scene, PLAYER_ATTACK_REACH / U, FINISHER_REACH / U);
+  let slashLook: SlashLook = 'plain';
+  /** The line about elders on this floor; in a tier you chose them yourself, so nothing is said. */
+  const elderNews = (r: DungeonRun): string => (r.tier ? '' : elderFloorText(r.enemies));
+  /** CRYPT TIERS: the slash this player earned (built again only when it changed). */
+  function wearSlash(look: SlashLook): void {
+    if (look === slashLook) return;
+    slashLook = look;
+    slash.dispose();
+    const { bands, echo } = SLASH_LOOKS[look];
+    slash = createSlashFx3d(scene, PLAYER_ATTACK_REACH / U, FINISHER_REACH / U, bands, echo);
+  }
   // C6: the danger shapes of the enemies' own blows, the skeleton's sweep, the ward you carry.
   const tells = new FoeTells3d(scene);
   const cracks = new CrackFx3d(scene);
@@ -459,8 +470,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   function show(r: DungeonRun, paused: boolean): void {
     // No floor card on arrival (owner 24 Dec), but one short line that names the place (manager 26 Dec: every run must feel different).
     if (!paused && r.varied) say(floorCardText(r));
-    if (!paused && elderFloorText(r.enemies) !== '') say(elderFloorText(r.enemies));
-    if (!paused && elderFloorText(r.enemies) !== '') audio3d.day('elderRise'); // 19 DEC SOUND
+    if (!paused && elderNews(r) !== '') say(elderNews(r));
+    if (!paused && elderNews(r) !== '') audio3d.day('elderRise'); // 19 DEC SOUND
     // C5 RUNE GATE: a floor with keys says once what the glowing stones are for (BIG-CRYPT-1: the one gate floor says so).
     const intro = runesIntro(r);
     if (!paused && intro) say(intro);
@@ -476,6 +487,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       if (!active || !p) return;
       if (r.fight2) me.c.hold(toolShapesOf(p.gear).sword!); // C2: the weapon you carry, in its own shape
       entryPlayer = { wardrobe: p.wardrobe, seen: p.seen };
+      wearSlash(slashLookOf(p.seen));
       trip = tripCard(p, 'crypt');
       if (run) trip.hudUpdate(cryptTripBag(run), hud.trip);
     });
@@ -772,9 +784,9 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           // RT4: the new floor's mood line, then the heal.
           {
             // C-C: a floor with an elder says so after the mood line.
-            const card = [floorCardText(r, e.floor), elderFloorText(r.enemies)].filter((s) => s !== '').join(' ');
+            const card = [floorCardText(r, e.floor), elderNews(r)].filter((s) => s !== '').join(' ');
             say(e.healed > 0 ? `${card} The stairs healed ${e.healed} hp.` : card);
-            if (elderFloorText(r.enemies) !== '') audio3d.day('elderRise'); // 19 DEC SOUND
+            if (elderNews(r) !== '') audio3d.day('elderRise'); // 19 DEC SOUND
           }
           {
             const intro = runesIntro(r); // BIG-CRYPT-1: arriving on the rune gate floor
@@ -1340,8 +1352,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       const boss = bossBar(r, (id) => mobs.shown(id));
       if (boss && !bossSeen) {
         bossSeen = true;
-        hud.bossHint([`${boss.name} rises! Leave the red circle, then strike.`, elderFloorText(r.enemies)].filter((t) => t !== '').join(' ')); // the Elder on the boss floor is named too
-        if (elderFloorText(r.enemies) !== '') audio3d.day('elderRise'); // 19 DEC SOUND
+        hud.bossHint([`${boss.name} rises! Leave the red circle, then strike.`, elderNews(r)].filter((t) => t !== '').join(' ')); // the Elder on the boss floor is named too
+        if (elderNews(r) !== '') audio3d.day('elderRise'); // 19 DEC SOUND
         shake = Math.max(shake, 0.24);
         flashScreen(h.ui, 160, 'hurt');
         haptic('hurt');

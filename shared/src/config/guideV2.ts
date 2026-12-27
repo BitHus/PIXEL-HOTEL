@@ -13,7 +13,7 @@ export const GUIDE_V2_SKIP_HOLD_MS = 700;
 /** FIXLIST tester 3 Dec evening #4: the hold-open (I2d) shows the card unfolded this long per new step, then it folds itself
  *  (also at once when the player acts in the world); the next step unfolds it again until the first pour (client reads it). */
 export const GUIDE_V2_AUTO_FOLD_MS = 5000;
-/** TURN STEP (owner 13 Dec: "you can tap to walk, but also turn with the screen"): the guide step right after the walk. */
+/** TURN STEP (owner 13 Dec: "you can tap to walk, but also turn with the screen"): 27 Dec: after the first brew, before the garden door in the back wall. */
 export const GUIDE_TURN_STEP = 'turn';
 /** The view must turn this far in all (radians, about 30 degrees) to tick the turn step. */
 export const GUIDE_TURN_RAD = Math.PI / 6;
@@ -30,8 +30,10 @@ export const GUIDE_LOAD_STEP = 'load_tap';
 /** FH-B LAND CHAPTER (15 Dec, docs/PLAN-FIRST-HOUR-13DEC.md B2): the steps that fill the brew wait on your land, in path order: out the
  *  garden door, plant the turnip seeds, punch a dirt block, punch the grown turnips. They wait for the brew step (guideV2.json needs). */
 export const GUIDE_LAND_STEPS: readonly string[] = ['land_walk', 'plant_turnip', 'punch', 'harvest_land'];
-/** FIRST HOUR A5: this long after the guide ends (its cheer and toast first), the Try next panel opens by itself if nothing else is open (client). */
-export const GUIDE_END_TRYNEXT_MS = 1800;
+/** FIRST HOUR A5: this long after the guide ends (27 Dec: a look round the square first), the Try next panel opens by itself once nothing else is open (client). */
+export const GUIDE_END_TRYNEXT_MS = 6000;
+/** Never a quiet moment for the panel: after this long a toast offers it instead. */
+export const GUIDE_END_GIVE_UP_MS = 45_000;
 /** The bar's top value. */
 export const GUIDE_V2_PERCENT_MAX = 100;
 /** RUN 3D-5 #18: a player at this level or above whose guide has not moved at all (no step done or skipped: the device had no guide

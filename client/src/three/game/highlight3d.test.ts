@@ -1,7 +1,7 @@
 // F7 (tester 4 Dec night #1): on the castle square a tavern step's mark stands on YOUR TAVERN'S DOOR (shared squareStart.ts), in the world.
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { BUILD_CELL, createNewPlayer, innDoorSpots, LAND_DOOR_TARGET, onSquareTavernDoor, SQUARE_TAVERN_DOOR_TARGET, squareGuide, squareScene, skipTurnStep, tickGuideV2, GUIDE_V2_NEW, GUIDE_V2_STEPS, guideV2Current } from '@pixel-hotel/shared';
+import { BUILD_CELL, createNewPlayer, innDoorSpots, LAND_DOOR_TARGET, onMainDoor, onSquareTavernDoor, SQUARE_TAVERN_DOOR_TARGET, squareGuide, squareScene, skipTurnStep, tickGuideV2, GUIDE_V2_NEW, GUIDE_V2_STEPS, guideV2Current } from '@pixel-hotel/shared';
 import { cookTarget } from './guideFocus.ts';
 import { findTarget, gardenDoorFrame } from './highlight3d.ts';
 
@@ -51,6 +51,20 @@ describe('guide highlight: FH-B the garden door to your land', () => {
     // The frame stands on the doorway's edge of the doorstep, beside the ring.
     expect(Math.hypot(f!.x - at.x / BUILD_CELL, f!.z - at.y / BUILD_CELL)).toBeLessThan(1.5);
     expect(gardenDoorFrame(s.rooms.find((r) => r.kind === 'hotel')!)).toBeNull();
+  });
+});
+
+describe('guide highlight: 27 DEC the front door, the last step', () => {
+  it('rings the mat of the tavern\'s front door; no mark in another room', () => {
+    const s = createNewPlayer(undefined, 7);
+    const target = GUIDE_V2_STEPS.find((x) => x.id === 'square')!.target;
+    const at = (kind: string) => {
+      const room = s.rooms.find((r) => r.kind === kind)!;
+      return { room, spot: findTarget(target, { room, items: [], avatar: { x: 4, z: 8 }, lastPunched: null, itemTop: () => null }) };
+    };
+    const { room, spot } = at('shop');
+    expect(spot?.kind === 'world' && onMainDoor(room, { x: spot.x * BUILD_CELL, y: spot.z * BUILD_CELL })).toBe(true);
+    expect(at('hotel').spot).toBeNull();
   });
 });
 

@@ -1,6 +1,6 @@
 // TOOLS 21 DEC packages B + C (vault 03 Ontwerp 'Toolsysteem, spec' R5 to R7): where a tool works, and the words of its card (the tiers, the
 // next piece at the forge with what you have of it). Pure: the bag (three/game/inventory3d.ts) adds the buttons.
-import { GEAR_PIECES, getMaterialType, nextPiece, type GearId, type MaterialId, type RoomKind, type ToolSlot } from '@pixel-hotel/shared';
+import { GEAR_PIECES, getMaterialType, nextPick, nextPiece, nextRod, nextRodLine, type GearId, type MaterialId, type RoomKind, type ToolSlot } from '@pixel-hotel/shared';
 import { starterTool } from './starterTools.ts';
 
 /** Where the hand is now: a room kind, your land, or a public place where nothing in the bag is used. */
@@ -82,9 +82,14 @@ export function toolCard(id: string, gear: readonly GearId[], stock: (id: Materi
   const have = pieces.reduce((top, g, i) => (gear.includes(g.id) ? i : top), -1);
   const tiers = pieces.map((g, i) => ({ name: g.id[0]!.toUpperCase() + g.id.slice(1).split('_')[0]!, owned: i <= have }));
   const up = nextPiece(gear, slot);
+  // FISHING LADDER: after the best rod its fittings are the next step.
+  const rod = slot === 'rod' ? nextRod(gear, stock) : null;
+  if (!up && rod) return { tiers, where: use.where, next: nextRodLine(rod), ready: null };
   if (!up) return { tiers, where: use.where, next: 'This is the best one there is.', ready: null };
   const bars = Object.entries(up.bars) as [MaterialId, number][];
   if (bars.length === 0) return { tiers, where: use.where, next: 'Your first one is free: take it at the place itself.', ready: null };
   const cost = bars.map(([b, n]) => `${n} ${getMaterialType(b).name.toLowerCase()}${n === 1 ? '' : 's'} (you have ${stock(b)})`).join(', ');
-  return { tiers, where: use.where, next: `Next: ${up.name}, ${cost}.`, ready: bars.every(([b, n]) => stock(b) >= n) ? up.id : null };
+  const gives = slot === 'pickaxe' ? nextPick(gear, stock)?.gives : undefined;
+  const more = gives ? ` It breaks ${gives}.` : rod ? ` ${rod.gives[0]!.toUpperCase()}${rod.gives.slice(1)}.` : '';
+  return { tiers, where: use.where, next: `Next: ${up.name}, ${cost}.${more}`, ready: bars.every(([b, n]) => stock(b) >= n) ? up.id : null };
 }

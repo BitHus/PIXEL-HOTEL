@@ -3,9 +3,9 @@
 // centered panels in the frame style over a dim shade (like "Buy this?").
 
 import { rankName } from './rank.ts';
-import { getClothing, getFurnitureType, getMaterialType, type RunBag, type RunResult, type StopPoint, type TripProgress } from '@pixel-hotel/shared';
+import { getClothing, getCryptTier, getFurnitureType, getMaterialType, tierPrizeText, type RunBag, type RunResult, type StopPoint, type TripProgress } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
-import { clothingIconUrl, gemIconUrl } from './itemIcon.ts';
+import { clothingIconUrl, furnitureIconUrl, gemIconUrl } from './itemIcon.ts';
 import { appendNotes } from './hintLine.ts';
 import { hpBar, stopLines } from './stopLines.ts';
 import { moneyText, moneyWords } from './moneyWord.ts';
@@ -224,6 +224,18 @@ export function showRunResult(parent: HTMLElement, r: RunResult, backTo: string,
       info.append(el('strong', '', 'Unlocked · ' + names.join(', ')), el('span', 'run-trip-note', 'Double-tap in your bag to wear.'));
       row.append(info);
       if (names.length) box.append(row);
+    }
+    const tier = r.tierCleared ? getCryptTier(r.tierCleared) : null;
+    if (tier) {
+      const row = el('div', 'confirm-what run-wearables run-tier-won');
+      const img = el('img');
+      img.src = tier.prize.kind === 'clothing' ? clothingIconUrl(tier.prize.id) : furnitureIconUrl(tier.prize.id);
+      img.alt = '';
+      img.width = img.height = 48;
+      const info = el('div', 'confirm-info');
+      info.append(el('strong', '', `Tier ${tier.mark} cleared`), el('span', 'run-trip-note', `${tierPrizeText(tier)}. In your bag at home.`));
+      row.append(img, info);
+      box.append(row);
     }
     if (card?.goal) box.append(goalBar(card.goal));
     appendNotes(box, notes, (n) => el('div', 'panel-info run-trip-note', n));

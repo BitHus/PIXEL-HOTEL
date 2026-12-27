@@ -25,7 +25,7 @@ import { surpriseCue } from './surpriseCues3d.ts';
 import { bungPop, caskFill, caskKnock, caskPlop, tapOpen, tapShut, tapSputter } from './barCues3d.ts';
 import { DAY_GAP_MS, dayParts, type DayCue } from './dayCues3d.ts';
 import { bubble, caveDrip, crowCaw, deepRumble, frogVoice, sizzle, toastClink, frogCroak, gullCry, millCreak, stoneHum, birdChirp, callBellDing, guestYay, ripeChime, songChime, springBoing, toyDoor, ballKick, cheer, partyCheer, chatter, cricket, errorBuzz, fanfare, fireCrackle, coinShower, kaChing, laugh, mugClink, nightBell, pillClink, pourGurgle, toastChime, uiTick, whoosh, windGust, type CuePart } from './cues3d.ts';
-import { bitePlunge, fishSplash, landedFlourish, lineZing, nibblePlip, rodCreak, strikeZing } from './fishCues3d.ts';
+import { bitePlunge, fishSplash, landedFlourish, lineZing, nibblePlip, rodClick, rodCreak, strikeZing } from './fishCues3d.ts';
 import { footstep, placeSurface, type Surface } from './surfaces3d.ts';
 import { toastCue, watchToasts } from './uiCues3d.ts';
 import { cueMs, VoiceLimiter, type StartOpts } from './voiceLimiter.ts';
@@ -33,6 +33,9 @@ import { TownBed } from './townBed.ts';
 import { barrelReady, BurstLadder, buyChime, caskDrip, caskThunk, clickCue, cropPluck, Ducker, emberTick, emptyTapKnock, gemTick, lastDrip, panClank, pickupClink, pluckSizeOf, potBurble, questDone, stationOf, stoveReady, unhappyHuff, woodCreak, type DuckKind, type PluckSize } from './eventCues3d.ts';
 import { zoneCrowd, type IndoorZone } from './indoorZones3d.ts';
 import { RoomMusicPlayer } from './roomMusicPlayer.ts';
+import { pickRing } from './pickRing.ts';
+import type { RodTier } from '../fx/toolTiers3d.ts';
+import type { SweepTier } from '@pixel-hotel/shared';
 import { chipLookOf } from '../fx/moneyChips.ts';
 import { CampfireLoop, campfireLevel, FIRE_LOOP_GAIN, popGapMs } from './campfireLoop3d.ts';
 import { anvilTaps, canalPlop, surfWash, tavernSpill, townBell, waterDrop } from './townCues.ts';
@@ -572,6 +575,12 @@ class Audio3d {
     if (s) this.sfx(s);
   }
 
+  /** MINE LADDER: the metal of the pickaxe rings over the rock's own voice. */
+  pick(tier: SweepTier): void {
+    const parts = pickRing(tier, Math.random);
+    if (parts.length) this.cue(parts, { key: 'pick', gapMs: 70 });
+  }
+
   private readonly harvestLadder = new BurstLadder(4, 300, 1500);
   /** FV18: a plant pulled out of the ground, pitched by size (a giant is one deep event, no ladder step). */
   pluck(size: PluckSize): void {
@@ -701,6 +710,11 @@ class Audio3d {
     const parts = kind === 'nibble' ? nibblePlip(Math.random) : kind === 'plunge' ? bitePlunge() : kind === 'strike' ? strikeZing() : kind === 'zing' ? lineZing(x, Math.random)
       : kind === 'creak' ? rodCreak(Math.random) : kind === 'leap' ? fishSplash(x, Math.random) : landedFlourish(rank);
     this.cue(parts, { key: `fish_${kind}`, gapMs: FISH_CUE_GAP_MS[kind] });
+  }
+
+  /** FISHING LADDER: one tick of this rod's reel (the crank decides when: game/rodFeel.ts). */
+  rodClick(tier: RodTier): void {
+    this.cue(rodClick(tier, Math.random), { key: 'rod_click', gapMs: 45 });
   }
 
   /** The catch bar while reeling: a tick each time it passes another tenth, higher as it fills. */

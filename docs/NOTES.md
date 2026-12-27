@@ -1511,6 +1511,7 @@ types, with round 2), 9i (questline), then step 6 (art), then step 10.
     every 0.1 / 0.25 / 0.4 s: a common fish is landed by everyone, a legendary one with the basic
     rod by about 40% of sharp players and almost nobody slow; the mithril rod makes a legendary
     about as easy as an ultra rare one with the basic rod (tested).
+  - FISHING LADDER (27 Dec): nextRod.ts = the next rod, then the mithril rod's fittings, in one line (rod's item card; once a park visit on a catch card). forge.json lineHold 1 / 1.2 / 1.4 (tension rises that much slower), boxBonus 6 -> 5 and 12 -> 10 to hold the win bands. Feel per rod: client game/rodFeel.ts (bend spring, reel clicks, line, float ring); see-through copies share their part's colour (sameColour), else a colour change does not show.
   - GameAPI: getLakeside, chopTree (the avatar must stand within CHOP_REACH_PX), castAt (the cast
     plan: path, spot, bobber), fishStart, fishStep(inputs, dtMs) (a catch is banked at once),
     fishStop. A cast line is not saved (a reload loses it, nothing is lost with it).
@@ -21792,6 +21793,13 @@ START-UP AUDIT (L9, 3 Dec, code reading): first load = main.ts start(): webgl ch
   - SIM 19 Dec D `npx tsx tools/simulate-dungeon.ts 300 2 elders-only` (without vs with elders): dead L1 4 / 4%, L3 2 / 4%, L5 2 / 3%, L8 1 / 0%, L12 0 / 0% (gate +5 points: ok); value per run all levels 430 / 431 = x1.002 (gate <= 1.15: ok); elders felled per run 0.41-0.52 (was 0.09-0.17: the bot meets the ranged elders more often); xp +2 to +3. `elder-tier-only` (normal vs tier): dead L5 3 / 3%, L8 0 / 2%, L12 0 / 1%; value 423 / 464 (x1.098), 449 / 479 (x1.065), 450 / 502 (x1.117) (was x1.005-1.061); elders felled per tier run 7.6-8.4 (was 3.2-3.6); xp +36 to +41. No gate on the tier (opt-in, harder on purpose); no multiplier tuned, no gem or gold number changed. OWNER OPEN: all numbers.
   - Look: node e2e/tools/crypt-elders-19dec-d.mjs <port> (dev server) -> docs/art-sheets/crypt-elders-19dec-d/ (412 + 360: an Elder crypt run, Cinder Elder + Watcher Elder names over their bars, elite outline + embers, a plain bowman without a name), 0 page errors.
 
+## CRYPT TIERS (coder 27 Dec, branch claude/tiers29-27dec; no SAVE bump, no server change, no new id)
+- Rule shared/src/dungeon/cryptTiers.ts, numbers shared/src/config/cryptTiers.ts, tests cryptTiers.test.ts. Replaces the one Elder crypt choice: tier I is that run, II to V each add one rule. Design and numbers: vault 'Crypte - blijven spelen'.
+- Kept in Player.seen as 'crypttier:<n>' (like 'elder:'); finishRun marks it and pays the one-time prize (ledger 'deed'). DungeonRun.tier is optional; a saved run with only elderTier counts as tier I.
+- GameAPI: dungeonStart opts.elderTier (boolean) became opts.tier (1 to 5); RunResult.tierCleared is new and optional.
+- Your slash follows the highest cleared tier (slashFx3d.ts SLASH_LOOKS, slashLookOf). Never red or orange: danger colours.
+- `npm run simulate:dungeon -- 30 2 tiers-only 8,20`; look: PORT=<port> node e2e/tools/crypt-tiers-27dec.mjs.
+
 ## M-C PICK FITTINGS (coder 18 Dec, branch feat/depth-18dec-b; RESEARCH-PIXELWORLDS-NETHER-FISH-MINE M-C; no SAVE bump, no new GameAPI method, no server change, never a gem; numbers PROPOSAL, OWNER OPEN)
 - Data shared/data/pickUpgrades.json, rule shared/src/pickUpgrades.ts (+ pickUpgrades.test.ts), config shared/src/config/pickUpgrades.ts (PICK_UPGRADES_ENABLED kill switch, finds 3-10, caps, gate PICK_UPGRADE_ORE_GAIN_MAX 0.05). Ids PickUpgradeId (part of GearId), kept in Player.gear like the F-A rod fittings.
 - A fitting is made for a pickaxe TIER (`pick`) and works on that pickaxe and every better one (pickFits; unlike rod fittings it never goes inert). Built: Pry wedge (copper: 2 iron bar, 3 bone, 2 marble; findHitsLess 2 = crates and cracked vault walls), Geode chisel (iron: 2 iron bar, 3 crystal, 2 quartz; geodeTapsLess 1), Beat grip (steel: 1 mithril bar, 2 crystal, 2 obsidian; rhythmLateMs 80 on the M1 beat).
@@ -22052,7 +22060,7 @@ The earth band's floor is dark and cool under warm walls (mineBand.ts), so finds
 - The forge fire (FIRE), the anvil (ANVIL) and the smith's chimney live in square/stallMarks.ts; fire flickers inside the one glow mesh.
 
 ## Bag and shop pictures are real pixels (24 Dec)
-Every `sprites/icons` picture: 32 px, Endesga 32, hard alpha, dark rim, one size (28 + rim). After a bake the icon-bake tools call `art-src/ui-icons/pixel-24dec/build.py` (tools and clothes: `gear-24dec`). `installSharpIcons` (ui/sharpIcon.ts) draws every 32 px img at whole screen pixels. Gems stay smooth.
+Every `sprites/icons` picture: 32 px, hard alpha, dark rim, one size (28 + rim). Hand-drawn = Endesga 32. From a 3D model (`art-src/ui-icons/pixel-24dec/model-ids.txt`) = the pixel filter of `pixel-24dec/build.py` over the 128 px bake: the model's own colours, at most 20, more contrast, front turned to the camera (owner 27 Dec; snapping each pixel to Endesga 32 turned the new models' grain into specks). The icon-bake tools call it; it never touches the drawn ones (HAND in that file). `pixel-24dec/endesga.py` is only for UI buttons. `installSharpIcons` (ui/sharpIcon.ts) draws every 32 px img at whole screen pixels. Gems stay smooth.
 
 ## Crypt: set pairs (26 Dec)
 shared/src/dungeon/duos.ts `pairUp` is the LAST pass over a crypt floor (newRun and step.ts deeper): any new pass that changes a kind or a place goes before it. Pairs and numbers: config/duos.ts. None, one or two pairs a floor (DUO_COUNT_PERCENT), else loners and now and then three. The camera keeps player and pair in the picture: fightCam.ts framePair. A bell pair (PackState.bell / seen) sleeps until its keeper rings or one of it is struck. Film: `node e2e/tools/crypt-duos-26dec.mjs <port> <outdir> [--yaw=2]`; before / after: `npm run simulate:dungeon -- 200 2 fight2-only 1,3,5,8 5,6`.

@@ -5,6 +5,7 @@
 // the cleave reach, higher and brighter, so the arc shows what the blow really reaches. Red is danger only: this is never red.
 // Perf: 1 draw call while an arc shows (none otherwise), 2 small geometries built once (about 100 triangles together).
 import * as THREE from 'three';
+import type { SlashLook } from '@pixel-hotel/shared';
 
 /** How long one arc shows (ms). */
 export const SLASH_MS = 150; // 24 Dec: was 200 and 290, over everything: the doll went lost behind its own blow
@@ -54,6 +55,17 @@ export function slashShape(step: number, k: number): SlashShape {
 export type SlashBands = readonly (readonly [number, number])[];
 const BANDS: SlashBands = [[0xffffff, 0.3], [0xfee761, 0.66], [0xfeae34, 1]];
 
+/** CRYPT TIERS: your own slash gets a new look with a cleared tier (shared cryptTiers.ts slashLookOf). Never red: that is danger. */
+export const SLASH_LOOKS: Readonly<Record<SlashLook, { bands: SlashBands; echo?: boolean }>> = {
+  plain: { bands: BANDS },
+  silver: { bands: [[0xffffff, 0.42], [0xc0cbdc, 0.74], [0x8b9bb4, 1]] },
+  moon: { bands: [[0xffffff, 0.24], [0x2ce8f5, 0.62], [0x0099db, 1]] },
+  ghost: { bands: [[0xffffff, 0.2], [0x2ce8f5, 0.5], [0xb55088, 1]], echo: true },
+};
+/** The ghost slash's echo: a fainter arc this long (ms) behind the first. */
+export const SLASH_ECHO_MS = 70;
+const ECHO_OPACITY = 0.45;
+
 /** C6: a skeleton's sweep: bone white to blood red (red = danger, it is his blow). */
 export const FOE_BANDS: SlashBands = [[0xffffff, 0.22], [0xf6757a, 0.55], [0xe43b44, 1]];
 
@@ -101,7 +113,7 @@ export interface SlashFx3d {
 }
 
 /** reachU = the player's hit reach, cleaveU = the finisher's reach (world units, from the rule's numbers). */
-export function createSlashFx3d(parent: THREE.Object3D, reachU: number, cleaveU: number, bands: SlashBands = BANDS): SlashFx3d {
+export function createSlashFx3d(parent: THREE.Object3D, reachU: number, cleaveU: number, bands: SlashBands = BANDS, echo = false): SlashFx3d {
   const plain = fanGeo(SLASH_ARC_DEG.plain, reachU * 0.68, reachU, 12, bands);
   const wide = fanGeo(SLASH_ARC_DEG.finisher, cleaveU * 0.62, cleaveU, 18, bands);
   const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false }); // depth-tested: it goes round the bodies, never over a face
@@ -111,6 +123,20 @@ export function createSlashFx3d(parent: THREE.Object3D, reachU: number, cleaveU:
   mesh.frustumCulled = false;
   mesh.raycast = () => {};
   parent.add(mesh);
+  const ghostMat = echo ? mat.clone() : null;
+  const ghost = ghostMat ? new THREE.Mesh(plain, ghostMat) : null;
+  if (ghost) {
+    ghost.visible = false;
+    ghost.renderOrder = 20; // under the arc itself
+    ghost.frustumCulled = false;
+    ghost.raycast = () => {};
+    parent.add(ghost);
+  }
+  const lay = (m: THREE.Mesh, sh: SlashShape, x: number, z: number): void => {
+    m.position.set(x, sh.y, z);
+    m.rotation.set(0, aim + sh.yaw, 0);
+    m.scale.set(sh.scale * sh.side, 1, sh.scale);
+  };
   let at = -9;
   let step = 1;
   let aim = 0;
@@ -122,8 +148,21 @@ export function createSlashFx3d(parent: THREE.Object3D, reachU: number, cleaveU:
       mesh.geometry = step === 3 ? wide : plain;
       mesh.position.set(x, 0.8, z);
       mesh.visible = true;
+      if (ghost) {
+        ghost.geometry = mesh.geometry;
+        ghost.visible = false; // it starts SLASH_ECHO_MS later (update)
+      }
     },
     update(t, x, z) {
+      if (ghost && ghostMat) {
+        const e = ((t - at) * 1000 - SLASH_ECHO_MS) / slashMs(step);
+        ghost.visible = e >= 0 && e < 1;
+        if (ghost.visible) {
+          const sh = slashShape(step, e);
+          lay(ghost, sh, x, z);
+          ghostMat.opacity = sh.opacity * ECHO_OPACITY;
+        }
+      }
       if (!mesh.visible) return;
       const k = ((t - at) * 1000) / slashMs(step);
       if (k >= 1 || k < 0) {
@@ -131,16 +170,18 @@ export function createSlashFx3d(parent: THREE.Object3D, reachU: number, cleaveU:
         return;
       }
       const sh = slashShape(step, k);
-      mesh.position.set(x, sh.y, z);
-      mesh.rotation.set(0, aim + sh.yaw, 0);
-      mesh.scale.set(sh.scale * sh.side, 1, sh.scale);
+      lay(mesh, sh, x, z);
       mat.opacity = sh.opacity;
     },
     clear() {
       mesh.visible = false;
+      at = -9;
+      if (ghost) ghost.visible = false;
     },
     dispose() {
       parent.remove(mesh);
+      if (ghost) parent.remove(ghost);
+      ghostMat?.dispose();
       plain.dispose();
       wide.dispose();
       mat.dispose();

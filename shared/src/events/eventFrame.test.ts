@@ -203,7 +203,7 @@ describe('EF10 event frame: Midwinter Lights is row 1 and matches the live event
     for (let t = Date.UTC(2025, 0, 1); t < Date.UTC(2029, 0, 1); t += HOUR) {
       if (eventActive(mw, t, { frame: true }) !== midwinterOpen(t)) throw new Error(`frame and live Midwinter differ at ${new Date(t).toISOString()}`);
     }
-    expect(eventWindowAt(mw, Date.UTC(2027, 11, 20))).toBeNull(); // 2027 is not in the live code: the frame stays shut too
+    expect(eventWindowAt(mw, Date.UTC(2027, 11, 20))?.year).toBe(2027); // it comes back every year
   });
 
   it('a forced override opens it like ?season=midwinter does (and never past the kill switch)', () => {

@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import {
   atJetty, AXE_COOLDOWN_MS, bandOdds, getSurpriseSource, escapeText, BASE_CATCH_TYPES, FISH_REEL_FULL, FISH_REEL_START, bobberState, dragRoom, fishTopSpeed, FISH_STREAK_N, CHOP_REACH_PX, FISH_NIBBLE_PULSE_MS, FISH_TICK_MS, PALETTE, RANK_COLORS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, weighInTalkLine, weighInView, type WeighInView,
   isPaletteName, nearestPondCast, pondRoom, onParkGate, paletteColor, pondBobberCell, pondOf, REALM_POND_WATER_TOP, treeAnchor, treeAt, treeStand, type FishInput, type FishUpdate, type FishBait, type FishSession, type GameAPI, type LakesideView, type MaterialId, type Point, type RealmCell, type RealmGrid, type Room,
+  nextRod, nextRodLine,
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
 import { topMark } from '../audio/dayCues3d.ts';
@@ -34,7 +35,8 @@ import { WATER_Y } from '../outdoors/lakeScene.ts';
 import { PIER_BOARD } from '../outdoors/pierBoard.ts';
 import { personCue, thingCue } from '../core/cueShapes.ts';
 import { cloneWithSnow, parkWinter, snowCover } from '../outdoors/parkWinter3d.ts';
-import { heldModel } from '../people/held3d.ts';
+import { heldModel, rodTierOf } from '../people/held3d.ts';
+import type { RodTier } from '../fx/toolTiers3d.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { CAST_LOOSE_MS } from '../people/pose3d.ts';
 import { buildFish3d, hangs, heldScale, setupCatchShow3d } from './catchShow3d.ts';
@@ -65,6 +67,8 @@ import {
 } from './fishLook.ts';
 import { CARD_H, CATCH_MAX_ZOOM, catchPoints, crownHides, linePoints, SHOT_MAX_ZOOM, shotFree, stripH, type FishShot } from './fishShot.ts';
 import { CATCH_LEAP_MS } from './fishFeel.ts';
+import { reelClicks, ROD_FEEL } from './rodFeel.ts';
+import { stageOpen } from './stageStore.ts';
 import { setLakeSee } from '../outdoors/lakeSee3d.ts';
 import { ISO_PITCH } from '../core/isoCamera.ts';
 import { sessionYaw } from '../core/cameraPrefs.ts';
@@ -326,6 +330,13 @@ export function setupLake3d(h: Lake3dHooks) {
   cap.position.y = 0.03;
   bobber.add(cap);
   cyl(bobber, 0.009, 0.014, 0.1, 'red', 0, 0.11, 0, 8);
+  // FISHING LADDER: a better rod has its own float: a bright ring round its middle and a bead on the stick.
+  const ringMat = new THREE.MeshStandardMaterial({ roughness: 0.35, emissiveIntensity: 0.35 });
+  const floatRing = new THREE.Group();
+  floatRing.add(new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.015, 8, 20).rotateX(Math.PI / 2), ringMat));
+  floatRing.children[0]!.position.y = 0.036;
+  ball(floatRing, 0.024, ringMat, 0, 0.215, 0, 1);
+  bobber.add(floatRing);
   const splash = createSplash();
   const rings = createRings();
   const water = createFishWater();
@@ -370,10 +381,25 @@ export function setupLake3d(h: Lake3dHooks) {
     if (o.userData.xray) bobberGhosts.push(o);
   });
   showHeld(line, LINE_THROUGH);
+  /** The see-through copies draw over their own part: they take its colour along (the line stayed cream under a hard pull, found 27 Dec). */
+  const sameColour = (root: THREE.Object3D, own: THREE.MeshBasicMaterial | THREE.MeshStandardMaterial): void => root.traverse((o) => {
+    if (!(o instanceof THREE.Mesh) || !o.userData.xray) return;
+    for (const m of [o.material].flat() as (typeof own)[]) {
+      m.color = own.color;
+      if ('emissive' in m && 'emissive' in own) m.emissive = own.emissive;
+    }
+  });
+  sameColour(line, thread.material);
+  sameColour(floatRing, ringMat);
   // FISHING FEEL 17 DEC: the fish breaking the surface (fight leaps, the catch flying out to the angler) and the rod's bend spring.
   const leap = createFishLeap();
   fishGroup.add(leap.group);
   let rod: RodSpring = { x: 0, v: 0 };
+  /** FISHING LADDER: the rod of this cast (rodFeel.ts), and the one line about the next step: told once a visit, on a catch card with room. */
+  let tier: RodTier = 'starter';
+  let feel = ROD_FEEL.starter;
+  let rodNext: string | null = null;
+  let rodTold = false;
   // SURPRISE LADDER V5: the chest on this line, riding under the bobber in the reel (its tier shows before it opens).
   let chest3d: Carrier3d | null = null;
   let chestAge = 0;
@@ -385,7 +411,7 @@ export function setupLake3d(h: Lake3dHooks) {
   };
   let lastLeapAt = -1e9;
   let wakeMs = 0;
-  const LINE_CALM = new THREE.Color(0xead4aa);
+  const LINE_CALM = new THREE.Color(ROD_FEEL.starter.line);
   const LINE_TAUT = new THREE.Color(0xe43b44);
   /** How tight the line is (fishCue.ts lineTight: the body's lean, eased for the eye), how red the line is (the rule's tension, as on the panel), and the held press. */
   let tight = 0;
@@ -596,6 +622,8 @@ export function setupLake3d(h: Lake3dHooks) {
     const p = await api.getPlayer();
     pondFound = pondTally(p.seen);
     weighView = weighInView(p.seen, Date.now());
+    const next = stageOpen('workshop') ? nextRod(p.gear, (id) => p.materials[id] ?? 0) : null;
+    rodNext = next && nextRodLine(next);
     bestCm = {};
     for (const [id, cm] of Object.entries(p.biggest ?? {})) bestCm[id] = cm;
     for (const [id, r] of Object.entries(p.fishRecords ?? {})) bestCm[id] = Math.max(bestCm[id] ?? 0, r.cm);
@@ -661,6 +689,12 @@ export function setupLake3d(h: Lake3dHooks) {
     bar.show(true);
     me.c.hold('rod', true); // FISHING FEEL 17 DEC: the bendable rod
     if (me.c.heldModel) showHeld(me.c.heldModel);
+    tier = rodTierOf(me.c.shapeOf('rod'));
+    feel = ROD_FEEL[tier];
+    LINE_CALM.set(feel.line);
+    bar.rod(tier);
+    floatRing.visible = feel.ring !== null;
+    if (feel.ring !== null) ringMat.emissive.copy(ringMat.color.set(feel.ring));
     audio3d.sfx('cast');
     return my;
   }
@@ -957,13 +991,15 @@ export function setupLake3d(h: Lake3dHooks) {
         : caught.recordKind === 'first' && !inPond && !river && inBase && pondFound ? `New in your Book (${Math.min(pondFound.total, pondFound.found + 1)} of ${pondFound.total} here)`
         : caught.recordKind === 'first' ? 'New in your Book!' : moment.closeLine ?? (badge && old > 0 ? `Your best: ${old} cm` : '');
       recordBagCatch(caught.id, caught.cm, old);
+      const step = !round && !extra && !rodTold ? rodNext : null;
+      if (step) rodTold = true;
       if (caught.cm !== null) bestCm[caught.id] = Math.max(old, caught.cm);
       // F2 THE CATCH IS ONE MOMENT: the fish flies in, the angler turns to the camera and holds it up, and one card says everything.
       const recast = again;
       const fish = type.kind === 'fish';
       const add = nowShow().show({
         id: caught.id, badge, rank: caught.rank, cm: caught.cm, record: caught.record, ...(caught.recordKind ? { recordKind: caught.recordKind } : {}),
-        ...(extra ? { extra } : {}), ...(round ? { note: threeCastText(round) } : {}), stars: moment.stars, holdMs: moment.holdMs,
+        ...(extra ? { extra } : {}), ...(round ? { note: threeCastText(round) } : step ? { note: step } : {}), stars: moment.stars, holdMs: moment.holdMs,
         delayMs: caught.cm !== null ? CATCH_LEAP_MS[caught.rank] : 0,
         ...(recast ? { again: recast } : {}),
         ...(active && !inPond && fish && h.toTavern ? {
@@ -1062,7 +1098,7 @@ export function setupLake3d(h: Lake3dHooks) {
       halo.visible = false;
       if (landing && leap.busy) {
         // The fish comes flying on the line, the rod still loaded.
-        rod = springStep(rod, 0.8, dtMs);
+        rod = springStep(rod, 0.8 * feel.bend, dtMs, feel);
         me.c.bendHeld(fishGroup.localToWorld(BEND_TO.copy(leap.group.position)), rod.x);
         thread.material.color.copy(LINE_CALM);
         drawLine(rodTip(), leap.group.position, 0.02);
@@ -1071,7 +1107,7 @@ export function setupLake3d(h: Lake3dHooks) {
         homing.age += dtMs;
         const k = Math.min(1, homing.age / HOME_MS);
         const e = k * k * (3 - 2 * k);
-        rod = springStep(rod, 0, dtMs);
+        rod = springStep(rod, 0, dtMs, feel);
         me.c.bendHeld(fishGroup.localToWorld(BEND_TO.copy(bobber.position)), rod.x);
         const tip = rodTip();
         bobber.position.lerpVectors(homing.from, tip, e);
@@ -1124,7 +1160,9 @@ export function setupLake3d(h: Lake3dHooks) {
       red += (lineRed(r?.tension ?? 0) - red) * (1 - Math.exp(-dtMs / 90));
       strain = tight;
       const winding = pressing && !reducedMotion();
+      const wound = me.c.wind;
       me.c.wind += (dtMs / 1000) * (winding ? WIND_RATE * (1 - 0.65 * tight) : reducedMotion() ? 0 : -WIND_RATE * 0.3 * Math.min(1, Math.abs(s.fishVel) / 40));
+      if (reelClicks(wound, me.c.wind, feel.clickEvery) > 0) audio3d.rodClick(tier);
       // The catch bar is the way in: the fish comes to the bank as it fills and takes line when it empties.
       const fill = ((r?.fill ?? FISH_REEL_START) - FISH_REEL_START) / (FISH_REEL_FULL - FISH_REEL_START);
       inFrac += (Math.max(-0.4, fill) - inFrac) * (1 - Math.exp(-dtMs / 160));
@@ -1163,7 +1201,7 @@ export function setupLake3d(h: Lake3dHooks) {
     bobber.rotation.z = st.look === 'reel' ? Math.sin(t * 7) * (0.15 + 0.25 * strain) : Math.sin(t * 1.7) * 0.06 + pose.tilt + sink.x * 0.5;
     bobber.visible = true;
     // FISHING FEEL 17 DEC: the rod bends toward the line by its load (a spring: twitches, yanks and the strike's whip ease out).
-    rod = springStep(rod, castAge !== null ? 0 : rodLoad(st.look, strain, s.fishMood), dtMs);
+    rod = springStep(rod, castAge !== null ? 0 : rodLoad(st.look, strain, s.fishMood) * feel.bend, dtMs, feel);
     if (st.look === 'reel' && strain > 0.7) audio3d.fishCue('creak');
     // The body fishes along; another gesture (an emote, the catch) goes first.
     const doing = me.c.gestureNow;
@@ -1384,6 +1422,7 @@ export function setupLake3d(h: Lake3dHooks) {
       active = true;
       parkRoom = room;
       gateWatch.reset();
+      rodTold = false;
       document.body.classList.add('in-lake3d'); // the letter envelope waits out of sight here (updateLetter3d.css)
       h.scene.add(group);
       // L2e S2: the park's life (townsfolk, ducks, sittable benches) while the park is on (the gate hook says so).

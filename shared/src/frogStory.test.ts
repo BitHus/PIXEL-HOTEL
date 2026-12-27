@@ -42,7 +42,7 @@ describe("the frog's story: chapter 1 in play", () => {
     };
     listen();
     expect(hearthCold(s)).toBe(true);
-    for (const e of ['walk', 'view_turned', 'hearth_lit', 'guest_served', 'brew_started']) {
+    for (const e of ['walk', 'hearth_lit', 'guest_served', 'brew_started', 'view_turned']) {
       s = tick(s, e);
       listen();
     }
@@ -52,7 +52,7 @@ describe("the frog's story: chapter 1 in play", () => {
     expect(parseGuideV2(serializeGuideV2(s), null)).toEqual(s);
   });
   it('a guest served before the fire: the hearth talk still leads, then only the newest talk', () => {
-    const s = tellFrogBeat(['walk', 'view_turned', 'guest_served'].reduce(tick, GUIDE_V2_NEW), 'ch1_hello');
+    const s = tellFrogBeat(['walk', 'guest_served'].reduce(tick, GUIDE_V2_NEW), 'ch1_hello');
     expect(due(s)).toBe('ch1_ember');
     const lit = tick(tellFrogBeat(s, 'ch1_ember'), 'hearth_lit');
     expect(due(lit)).toBe('ch1_guest');
@@ -63,7 +63,7 @@ describe("the frog's story: chapter 1 in play", () => {
 describe("the frog's story: existing players", () => {
   it('a stored run past the walk skips the hearth step, hears nothing and keeps its step and progress', () => {
     const s = stored({ done: ['walk', 'turn', 'pour'], bonus: ['pour'] });
-    expect(s.done).toEqual(['walk', 'turn', 'pour']);
+    expect(s.done).toEqual(['walk', 'pour', 'turn']);
     expect(s.skipped).toEqual(['light_hearth']);
     expect(currentStep(s)?.id).toBe('brew');
     expect(hearthCold(s)).toBe(false);
