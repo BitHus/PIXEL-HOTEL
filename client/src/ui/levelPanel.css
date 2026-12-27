@@ -33,6 +33,9 @@
 #ui .lvl-gives { font-size: 15px; line-height: 1.25; color: #fff6e0; overflow-wrap: anywhere; }
 #ui .lvl-extra, #ui .lvl-soon { font-size: 13px; line-height: 1.25; }
 #ui .lvl-soon { color: #feae34; }
-#ui .lvl-row.taken { opacity: 0.6; }
-#ui .lvl-stamp { flex: none; font-size: 13px; }
+/* A taken row is quiet by its flat dark ground; its words stay readable. */
+#ui .lvl-row.taken { background: #2f1f20; }
+#ui .lvl-row.taken .lvl-gives { color: var(--ui-cream); }
+#ui .lvl-row.taken .lvl-face img { opacity: 0.75; }
+#ui .lvl-stamp { flex: none; font-size: 14px; color: #9be36f; }
 #ui .lvl-more { width: 100%; margin: 6px 0 4px; }

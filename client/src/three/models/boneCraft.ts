@@ -224,7 +224,7 @@ export function sunkenThroneCraft(g: THREE.Group): void {
   c.at([0.12, 0.236, 0.34], [0.12, 0.5, 0], 1, () => { for (let i = 0; i < 5; i++) c.at([0, 0, 0], [0, (i / 5) * TAU, 0], 1, () => c.board(0.055, 0.03 + i * 0.002, 0.1, 'starfish', 0, 0, 0.04, { edge: 0.01, trim: true, grain: 'z' })); });
   c.finish(g);
   pad(g, 0, 0.09, 0.262, 0.27, 0.45, 0.54, 'seaWool');
-  // The great shell: nine ribs from the hinge behind the seat to a scalloped rim, dished to the front.
+  // The great shell: nine ribs from a hinge as wide as the back, sunk in its top course, to a scalloped rim, dished to the front.
   const ribs = 9;
   const rim = (u: number): readonly [number, number] => {
     const a = (u - 0.5) * 2 * 2.3;
@@ -237,7 +237,8 @@ export function sunkenThroneCraft(g: THREE.Group): void {
     const j = Math.round(v * 3);
     const out = [0, 0.36, 0.74, 1][j]!;
     const rib = [-0.022, 0.018, 0.018][Math.round(u * ribs * 3) % 3]! * (j === 0 ? 0 : 0.5 + v * 0.5);
-    return [x * out, 0.74 + (y - 0.74) * out, dish[j]! - rib];
+    const foot = (u - 0.5) * 0.74;
+    return [foot + (x - foot) * out, 0.74 + (y - 0.74) * out, dish[j]! - rib];
   };
   skin(g, at, ribs * 3, 3, () => 'shell', { thick: 0.045, shade: (i, j) => [0.9, 0.98, 1.08, 1.16][j]! * (i % 3 ? 1.04 : 0.8) });
   const k = new Craft(0, 0);

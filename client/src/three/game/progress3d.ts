@@ -511,12 +511,17 @@ export function setupProgress3d(h: Progress3dHooks) {
     levelPanel.opened();
     void refreshLevel();
   });
+  /** How long the level news lets the open orders go first. */
+  const LEVEL_WAIT_MS = 15_000;
   /** A level reached while the bag, a panel or an item card is open is told once the view is free (Bouwlijst 91). */
-  let levelNews: { from: number; to: number; free: number } | null = null;
+  let levelNews: { from: number; to: number; free: number; since: number } | null = null;
   const tellLevel = (): void => {
     if (!levelNews) return;
     const run = h.runOn() !== null;
     if (!run && (panels.open !== null || h.menuOpen() || ui.classList.contains('inv3d-on') || [...document.querySelectorAll<HTMLElement>('.confirm-shade, .item-card')].some((e) => e.getClientRects().length > 0))) return;
+    // ONE AT A TIME (27 Dec): a guest's order goes first; in a busy evening the news comes after a while and the orders step aside for it
+    // (#ui.level-news, progress3d.css).
+    if (!run && performance.now() - levelNews.since < LEVEL_WAIT_MS && [...ui.querySelectorAll('.orders-strip:not([hidden]) .orders-chip')].some((e) => e.getClientRects().length > 0)) return;
     const { from, to, free } = levelNews;
     levelNews = null;
     const line = levelToast(from, to, free);
@@ -524,6 +529,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     if (run || giftHint.waiting === 0) toast(line);
     else if (ui.classList.contains('g2-focus')) toast(withGiftLine(line, true));
     else toast(withGiftLine(line, true), { label: 'Open', run: () => panels.show('level') });
+    ui.classList.toggle('level-news', !run);
   };
   /** RUN 3D-5 #18: set once the guide v2 state exists (below); an untouched guide of a returning player becomes done. */
   let guideVeteran: ((level: number) => void) | null = null;
@@ -535,7 +541,7 @@ export function setupProgress3d(h: Progress3dHooks) {
       const free = pointsFree(p);
       haptic('levelUp'); // HF1 (a big moment: never swallowed by the buzz gap)
       // T14-8: the points are named only once Skills is open (a staged save hides the Skills tile until its New card).
-      levelNews = { from: levelNews?.from ?? levelSeen, to: p.level, free: free > 0 && stageOpen('skills') ? free : 0 };
+      levelNews = { from: levelNews?.from ?? levelSeen, to: p.level, free: free > 0 && stageOpen('skills') ? free : 0, since: levelNews?.since ?? performance.now() };
     }
     levelSeen = p.level;
     void refreshLevel().then(tellLevel);
@@ -1561,7 +1567,10 @@ export function setupProgress3d(h: Progress3dHooks) {
     if (pollDue(now)) void poll();
     if (pollV2Due(now)) void pollV2();
     if (questsDue(now)) void refreshQuests();
-    if (levelNews && levelDue(now)) tellLevel();
+    if (levelDue(now)) {
+      if (levelNews) tellLevel();
+      else if (ui.classList.contains('level-news') && ui.querySelector('.toast:not([hidden])') === null) ui.classList.remove('level-news');
+    }
   };
   /** CS3: The Square Anvil on the castle square opens the same Workshop panel on its Forge tab (same rules and fees). */
   const openForge = (): void => {
