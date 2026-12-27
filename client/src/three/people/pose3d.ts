@@ -480,10 +480,10 @@ export const usesHeld = (g: Gesture, id?: HoldId): boolean => WITH_HELD.has(g) |
 /** The thing in the hand is out of sight during this gesture. */
 export const putsAway = (g: Gesture | null, id?: HoldId): boolean => g !== null && EMPTY_HANDS.has(g) && !(g === 'stir' && id === 'ladle');
 
-/** REST 27 DEC: the arm with a lowered tool (the fist high on the staff) and a lowered sword (the arm hanging, the blade along the leg). */
+/** REST 27 DEC: the arm hangs down beside the body, the tool (or sword) out ahead of it (held3d.ts LOW). */
 export const LOW_HOLD = {
-  tool: { armR: [-1.0, 0, 1.05], foreR: [-0.8, 0, 0] },
-  sword: { armR: [-0.3, 0, 0.7], foreR: [-0.75, 0, 0] },
+  tool: { armR: [0.05, 0, 0.3], foreR: [-0.12, 0, 0] },
+  sword: { armR: [0.05, 0, 0.42], foreR: [-0.12, 0, 0] },
 } as const;
 /** Lowers (or, while a blow starts, still raises) the arm by p.low. */
 function lowArm(r: Pose['rot'], p: PoseIn, w: number): void {
@@ -492,8 +492,9 @@ function lowArm(r: Pose['rot'], p: PoseIn, w: number): void {
   const L = p.sword ? LOW_HOLD.sword : LOW_HOLD.tool;
   const s = w > 0 ? Math.sin(p.phase) * w : 0;
   const mix = (a: Joint, x: number, y: number, z: number): Joint => j(a.x + (x - a.x) * k, a.y + (y - a.y) * k, a.z + (z - a.z) * k);
-  r.armR = mix(r.armR, L.armR[0] - s * 0.05, L.armR[1], L.armR[2]);
+  r.armR = mix(r.armR, L.armR[0] - s * 0.16, L.armR[1], L.armR[2]);
   r.foreR = mix(r.foreR, L.foreR[0], L.foreR[1], L.foreR[2]);
+  r.handR = mix(r.handR, 0, 0, 0);
 }
 
 /** The arms round what they hold, standing, walking or seated. */

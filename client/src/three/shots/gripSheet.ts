@@ -11,7 +11,7 @@ import { Sheet, SPOT, tile, type LightId } from './shotKit.ts';
 
 const DT = 1 / 60;
 /** 'pickaxe_steel' is the hand's 'pickaxe' in the steel shape, as in the game (Character.setToolShapes). */
-const baseOf = (id: HeldId): HeldId => (/^(pickaxe|axe|shovel|rod)_(?!lite)/.exec(id)?.[1] as HeldId | undefined) ?? (id.startsWith('fight_sword') ? 'sword' : id);
+const baseOf = (id: HeldId): HeldId => (/^(pickaxe|axe|shovel|rod)_/.exec(id)?.[1] as HeldId | undefined) ?? (id.startsWith('fight_sword') ? 'sword' : id);
 
 /** The states of a thing, as [name, the gesture, its time in ms, the moments shown in ms]. */
 function useOf(id: HeldId): readonly [Gesture, number, readonly number[]] | null {
@@ -38,10 +38,10 @@ export function gripSheet(ids: readonly string[], light: LightId, size = 170): s
   ids.forEach((title, n) => {
     const y0 = n * high;
     sheet.text(title, 6, y0 + 18, '#fff6e0', 16);
-    // 'low:axe' = the trial rest (held3d.ts lowTrial)
+    // 'low:sword' = the trial rest (held3d.ts lowTrial)
     const name = title.replace(/^low:/, '');
     lowTrial.clear();
-    if (name !== title) for (const k of ['sword', 'pickaxe', 'axe']) lowTrial.add(k);
+    if (name !== title) lowTrial.add('sword');
     const worn = name.startsWith('worn:') ? name.slice(5) : null;
     const id = (worn ? 'mug' : name) as HeldId;
     // a fair skin and a dark coat: the fist stays apart from leather, wood and iron

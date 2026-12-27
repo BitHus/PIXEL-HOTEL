@@ -8,7 +8,7 @@ import { BlockyBuilder } from './blocky/builder.ts';
 import { PALM } from './blocky/attach.ts';
 import { buildBlocky } from './blocky/figure.ts';
 import { BLOCKY } from './blocky/proportions.ts';
-import { fistOf, GRIP, heldModel, lowTrial } from './held3d.ts';
+import { fistOf, GRIP, heldModel, lowRestOf, lowTrial } from './held3d.ts';
 import { lookOf, type HeldId, type Look } from './look3d.ts';
 import { strikeTiming } from './strike.ts';
 import { ACTION_MS, WORN_HOLDS, type Gesture } from './pose3d.ts';
@@ -95,8 +95,10 @@ describe('one grip point per thing, one hand anchor', () => {
       const d = doll(id);
       const hand = d.c.root.getObjectByName('handR')!;
       const a = new THREE.Vector3();
+      // the point of the thing that lies in the palm: its grip, or at rest its rest grip (held3d.ts LowRest.at)
+      const at = lowRestOf(id)?.at ?? new THREE.Vector3();
       const on = (): void => {
-        expect(hand.worldToLocal(d.held.getWorldPosition(a)).distanceTo(palm), id).toBeLessThan(1e-4);
+        expect(d.held.worldToLocal(hand.localToWorld(a.copy(palm))).distanceTo(at), id).toBeLessThan(1e-4);
         expect(hand.scale.x * d.held.scale.x, id).toBeCloseTo(1, 4);
         expect(hand.scale.x, id).toBeCloseTo(fistOf(d.c.held), 4);
       };
@@ -159,53 +161,70 @@ describe('one grip point per thing, one hand anchor', () => {
     });
     return o;
   };
+  /** REST 27 DEC (owner: "your arm beside you and the axe pointing forward"). */
   const restsLow = (id: HeldId, move: Gesture): void => {
     const d = doll(id);
-    const head = (): number => d.c.root.getObjectByName('head')!.getWorldPosition(new THREE.Vector3()).y;
+    const bone = (n: string): THREE.Vector3 => d.c.root.getObjectByName(n)!.getWorldPosition(new THREE.Vector3());
+    const hand = d.c.root.getObjectByName('handR')!;
+    const { at, stay } = lowRestOf(id)!;
+    const inPalm = (): THREE.Vector3 => d.held.worldToLocal(hand.localToWorld(palm.clone()));
     const resting = (): void => {
       const s = span(d);
-      expect(s.low, `${id} off the floor`).toBeGreaterThan(-0.02);
-      expect(s.low, `${id} by the feet`).toBeLessThan(move === 'slash1' ? 0.5 : 0.22);
-      expect(s.top, `${id} never up beside the face`).toBeLessThan(head() + BLOCKY.headH * 0.55);
+      const tool = new THREE.Vector3(0, 1, 0).transformDirection(d.held.matrixWorld);
+      const front = new THREE.Vector3(0, 0, 1).transformDirection(d.c.root.matrixWorld);
+      expect(inPalm().distanceTo(at), `${id} in its rest grip`).toBeLessThan(1e-4);
+      expect(tool.dot(front), `${id} points ahead`).toBeGreaterThan(0.9);
+      expect(Math.abs(tool.y), `${id} about level`).toBeLessThan(0.35);
+      expect(s.low, `${id} off the floor`).toBeGreaterThan(0.01);
+      expect(s.top, `${id} below the eyes`).toBeLessThan(bone('head').y + 0.15);
       expect(s.body, `${id} clear of the body`).toBeLessThan(0.02);
+      const arm = bone('armR').sub(bone('handR'));
+      expect(arm.y / arm.length(), `${id} the arm hangs`).toBeGreaterThan(0.9);
     };
     d.run(0.5, resting);
     d.c.walk([{ x: 0, y: 0 }, { x: 0, y: 1e5 }]);
     d.run(1.2, resting);
+    // the free hand waves, this one stays as it was
+    d.c.stop();
     d.c.gesture('wave');
     d.run(0.5);
     resting();
-    // it comes up inside the wind-up, swings in front of the body, and goes down again without a jump
+    // the hand slides to the working grip inside the wind-up, the tool goes up in front of the body, and down again without a jump
     d.c.gesture(null);
-    d.c.stop();
     d.run(0.5);
     const tip = new THREE.Vector3();
     let was: THREE.Vector3 | null = null;
     let up = false;
+    const hits = strikeTiming(400).hitMs;
+    let t = 0;
     d.c.gesture(move, 400);
-    d.run(0.4, () => { up ||= span(d).top > head() + 0.2; expect(span(d).low, `${id} through the floor on the way`).toBeGreaterThan(-0.03); });
+    d.run(0.4, () => {
+      up ||= span(d).top > bone('head').y + 0.2;
+      // the broad pick of the townsfolk dips for one frame in the hit itself, as before
+      if (!id.endsWith('_lite') || t < hits - 20) expect(span(d).low, `${id} through the floor on the way`).toBeGreaterThan(-0.03);
+      expect(inHead(d), `${id} clear of the head on the way`).toBeLessThan(0.06);
+      if ((t += DT * 1000) >= hits) expect(inPalm().length(), `${id} strikes from its working grip`).toBeLessThan(1e-4);
+    });
     expect(up, `${id} raised to work`).toBe(true);
     let jump = 0;
-    d.run(3.5, () => {
+    d.run(stay + 1.5, () => {
       d.held.localToWorld(tip.set(0, 0.7, 0));
       if (was) jump = Math.max(jump, tip.distanceTo(was));
       was = tip.clone();
+      expect(inHead(d), `${id} clear of the head on the way down`).toBeLessThan(0.06);
     });
     expect(jump, `${id} lowered smoothly`).toBeLessThan(0.16);
     resting();
   };
-  it('REST 27 DEC (owner: the shovel was bad): a shovel at rest is a staff, blade by the feet; up only to dig', () => {
-    for (const id of ['shovel', 'shovel_copper', 'shovel_steel'] as const) restsLow(id, 'chop');
+  it('at rest the arm hangs and the pickaxe, axe or shovel points ahead, about level; up only to work', () => {
+    for (const id of IDS.filter((i) => /^(pickaxe|axe|shovel)/.test(i))) restsLow(id, 'chop');
   });
-  it('the trial rests (?rest=sword,pickaxe,axe) keep the same rules', () => {
-    const was = [...lowTrial];
-    for (const k of ['sword', 'pickaxe', 'axe']) lowTrial.add(k);
+  it('the sword on trial (?rest=sword) keeps the same rules', () => {
+    lowTrial.add('sword');
     try {
-      for (const id of ['pickaxe', 'pickaxe_copper', 'pickaxe_iron', 'pickaxe_steel', 'axe', 'axe_copper', 'axe_iron', 'axe_steel'] as const) restsLow(id, 'chop');
       for (const id of ['sword', 'fight_sword', 'fight_sword_copper', 'fight_sword_iron', 'fight_sword_mithril'] as const) restsLow(id, 'slash1');
     } finally {
-      lowTrial.clear();
-      for (const k of was) lowTrial.add(k);
+      lowTrial.delete('sword');
     }
   });
 
