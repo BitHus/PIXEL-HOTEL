@@ -201,7 +201,7 @@ describe('sync conflicts', () => {
   it('delete account: asks with the password and the session; success signs this device out and leaves the local save alone', async () => {
     const storage = memoryStorage();
     storage.set('pixel-hotel-save', local(10));
-    const f = fakeFetch({ 'POST /api/login': { status: 200, body: { token: 'T1', username: 'Ann' } }, 'GET /api/save/meta': { status: 200, body: { savedAt: 10 } }, 'POST /api/account/delete': { status: 200, body: { ok: true } } });
+    const f = fakeFetch({ 'POST /api/login': { status: 200, body: { token: 'T1', username: 'Ann' } }, 'GET /api/save/meta': { status: 200, body: { savedAt: 10 } }, 'GET /api/save': { status: 200, body: { savedAt: 10, save: JSON.parse(local(10)) } }, 'POST /api/account/delete': { status: 200, body: { ok: true } } });
     const c = createCloudSave(cfg, storage, f.fn);
     await c.login('Ann', 'pw123456');
     await c.syncNow(local(10));

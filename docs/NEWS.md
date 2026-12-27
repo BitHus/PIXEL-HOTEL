@@ -1,3 +1,4 @@
+- 27 Dec (bundle, not live yet): cloud save safety: a device that could not open the newer cloud save asks which game to keep, the question comes back when another device saved meanwhile, and a third open tab never costs your last seconds.
 - 27 Dec (bundle, not live yet): level 75 gives your own great hearth, three cells wide, and levels 30, 55, 80 and 100 give the Hearthkeeper's boots, shirt, hat and cloud mantle; past that level already? The gift waits for you (SAVE 81).
 - 27 Dec (bundle, not live yet): the chat filter refuses asking for numbers, socials, age, pictures and secrets (English and Dutch), and lets prices, levels and game talk pass.
 - 27 Dec (bundle, not live yet): a full cask, brew or stove never leaves as a gift, number keys rest while a question is open, and the gift box answers each tap once.

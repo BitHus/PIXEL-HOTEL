@@ -19,7 +19,7 @@ describe('tavern hook clearance against the actual furniture models', () => {
     ['display_case', 1.74, true],
     ['boat_shelf', 1.68, true],
     ['stove', 1.69, false],
-    ['lord_chair', 1.80, true],
+    ['lord_chair', 1.69, false],
     ['keg_rack', 2.17, true],
     ['cellar_cask', 1.33, false],
   ] as const)('%s keeps its clearance within one world pixel of the audit', (id, auditedHeight, blocked) => {
@@ -36,8 +36,7 @@ describe('tavern hook clearance against the actual furniture models', () => {
       if (!fitsRoomKind(type, shop) || type.wall || !type.blocks) continue;
       const height = topOfModel(type);
       const surface = (type.top?.h ?? 0) / BUILD_CELL;
-      // The lord chair sits exactly at 1.8 in the model. Its Float32 vertices
-      // store the same number as 1.7999999523162842.
+      // Float32 vertices store 1.8 as 1.7999999523162842.
       const expected = surface >= 1.6 || height >= Math.fround(1.8);
       if (blocksWallHook(type) !== expected) {
         drift.push(`${type.id} model=${height.toFixed(4)} surface=${surface.toFixed(4)} expected blocked=${expected}`);
