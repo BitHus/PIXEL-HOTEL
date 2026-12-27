@@ -35,6 +35,18 @@ export function rankBangCue(rank: Rank): CuePart[] {
   return [];
 }
 
+/** C7: a rare or better drop appears: a short rising chime on a soft knock (not the block bang, not the pickup clink); each rank up
+ *  adds one higher note and a longer ring. Common = nothing. */
+export function rareDropCue(rank: Rank): CuePart[] {
+  const extra = rank === 'rare' ? 0 : rank === 'ultra_rare' ? 1 : rank === 'legendary' ? 2 : -1;
+  if (extra < 0) return [];
+  const notes = [988, 1319, 1976, 2637, 3136].slice(0, 3 + extra);
+  return [
+    { t: 'tone', wave: 'sine', f0: 220, f1: 165, s: 0.1, g: 0.05 },
+    ...notes.map((f, i): CuePart => ({ t: 'tone', wave: 'triangle', f0: f, f1: f, s: i === notes.length - 1 ? 0.35 + extra * 0.2 : 0.12, g: 0.038, delay: 0.1 + i * 0.065 })),
+  ];
+}
+
 /** C1 FIGHT 2: the crypt's four own fight sounds (was the block 'punch' / 'break'). `step` 1..3 = the combo step: the pitch climbs.
  *  swing = the blade through the air, hit = steel on the body, finisher = a heavy blow with a low thud and a ring, kill = a crack and a falling tone. */
 /** C5 / C4: wake = a pack wakes (a low stir and a sharp tick), clear = the room is clear (three rising notes), open = a roll opened the enemy (one bright ping). */

@@ -103,6 +103,37 @@ export function lootLightLook(rank: Rank, up: number, fight: boolean): { h: numb
   return fight ? { h: Math.min(h, FIGHT_H), glow: 0.3 * up } : { h, glow: 0.42 * up };
 }
 
+/** C7: a rare or better drop holds the beat this long (s): the enemies freeze and the drop hangs before it hops. Never your doll. */
+export const RARE_HOLD_S = 0.12;
+export function rareHoldS(rank: Rank, reduced: boolean): number {
+  return reduced || rank === 'common' ? 0 : RARE_HOLD_S;
+}
+
+/** C7: xp sparks: how long one flies, the wait between two, how many at once. */
+export const XP_LIFE_S = 0.55;
+const XP_STAGGER_S = 0.035;
+const XP_MAX = 30;
+/** Where they land: the doll's chest (units). */
+const XP_TO_Y = 0.85;
+const XP_COLOR = '#2ce8f5';
+
+/** Sparks for a kill's xp: 3 to 6, none for no xp and none under reduced motion (the "+xp" tick says it). */
+export function xpSparkCount(xp: number, reduced: boolean): number {
+  return reduced || xp <= 0 ? 0 : Math.min(6, 3 + Math.floor(xp / 8));
+}
+
+/** Pure: a spark at share `k` (0 to 1) of its flight from the body to you (`to` = where you are NOW): first out to the side
+ *  (`a` = its angle) and up, then faster and faster into your chest. */
+export function xpSparkAt(from: { x: number; y: number; z: number }, to: { x: number; z: number }, a: number, k: number): { x: number; y: number; z: number } {
+  const t = k * k;
+  const out = Math.sin(Math.PI * k) * (1 - k) * 1.1;
+  return {
+    x: from.x + (to.x - from.x) * t + Math.cos(a) * out,
+    y: from.y + (XP_TO_Y - from.y) * t + Math.sin(Math.PI * k) * 0.45,
+    z: from.z + (to.z - from.z) * t + Math.sin(a) * out,
+  };
+}
+
 interface Pillar {
   col: THREE.Mesh;
   ring: THREE.Mesh;
@@ -140,6 +171,8 @@ export class CryptFx3d {
   private readonly mesh: THREE.InstancedMesh;
   private readonly lights: THREE.InstancedMesh;
   private readonly tint = new THREE.Color();
+  private readonly motes: THREE.InstancedMesh;
+  private readonly xps: { x: number; y: number; z: number; a: number; age: number }[] = [];
   private readonly dust: { mesh: THREE.Mesh; age: number }[] = [];
   private readonly pillars: Pillar[] = [];
   private readonly m = new THREE.Matrix4();
@@ -165,6 +198,13 @@ export class CryptFx3d {
     this.lights.renderOrder = 3;
     this.lights.setColorAt(0, this.tint);
     parent.add(this.lights);
+    // C7: the xp sparks: one unlit instanced mesh (1 draw call while they fly, none otherwise).
+    this.motes = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.1), new THREE.MeshBasicMaterial({ color: XP_COLOR, fog: false, toneMapped: false }), XP_MAX);
+    this.motes.name = 'xpSparks';
+    this.motes.count = 0;
+    this.motes.visible = false;
+    this.motes.frustumCulled = false;
+    parent.add(this.motes);
     const geo = pillarGeo();
     const ringGeo = new THREE.RingGeometry(0.3, 0.62, 28).rotateX(-Math.PI / 2);
     for (let i = 0; i < 3; i++) {
@@ -234,6 +274,15 @@ export class CryptFx3d {
     }
   }
 
+  /** C7: a kill's xp leaves the body (units) as small sparks that fly to you. */
+  xp(at: { x: number; y: number; z: number }, amount: number, reduced: boolean): void {
+    const n = xpSparkCount(amount, reduced);
+    for (let i = 0; i < n; i++) {
+      if (this.xps.length >= XP_MAX) this.xps.shift();
+      this.xps.push({ x: at.x, y: Math.max(0.3, at.y * 0.7), z: at.z, a: (i / n) * Math.PI * 2 + 0.5, age: -i * XP_STAGGER_S });
+    }
+  }
+
   /** D11 D2-ART: a puff of dust at a floor point: a few soft balls that rise, swell and fade (one ball under reduced motion). */
   puff(at: { x: number; z: number }, color: string, reduced: boolean): void {
     const n = reduced ? 1 : PUFF_BALLS;
@@ -278,6 +327,9 @@ export class CryptFx3d {
 
   clear(): void {
     this.loot([]);
+    this.xps.length = 0;
+    this.motes.count = 0;
+    this.motes.visible = false;
     this.shards.length = 0;
     this.mesh.count = 0;
     for (const d of this.dust) {
@@ -296,7 +348,26 @@ export class CryptFx3d {
     }
   }
 
-  update(dt: number): void {
+  /** `you` = where your doll stands (units): the xp sparks home in on it. */
+  update(dt: number, you: { x: number; z: number } = { x: 0, z: 0 }): void {
+    let m = 0;
+    for (let i = this.xps.length - 1; i >= 0; i--) {
+      const s = this.xps[i]!;
+      s.age += dt;
+      if (s.age >= XP_LIFE_S) {
+        this.xps.splice(i, 1);
+        continue;
+      }
+      if (s.age < 0) continue;
+      const k = s.age / XP_LIFE_S;
+      const p = xpSparkAt(s, you, s.a, k);
+      const sz = 1 - k * 0.5;
+      this.m.makeScale(sz, sz, sz).setPosition(p.x, p.y, p.z);
+      this.motes.setMatrixAt(m++, this.m);
+    }
+    this.motes.count = m;
+    this.motes.visible = m > 0;
+    if (m > 0) this.motes.instanceMatrix.needsUpdate = true;
     let n = 0;
     for (let i = this.shards.length - 1; i >= 0; i--) {
       const s = this.shards[i]!;

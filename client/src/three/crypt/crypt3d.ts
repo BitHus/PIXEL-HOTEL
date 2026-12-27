@@ -50,7 +50,7 @@ import { canSee, nearestOnScreen } from './cryptLayout.ts';
 import { buildCoin } from './cryptModels.ts';
 import { CryptMap3d } from './cryptMap3d.ts';
 import { CryptMobs3d } from './cryptMobs3d.ts';
-import { CryptFx3d } from './cryptFx3d.ts';
+import { CryptFx3d, rareHoldS } from './cryptFx3d.ts';
 import { GroundShade3d } from './groundShade3d.ts';
 import { bossLookOf } from './bossLook.ts';
 import { bossBar } from './cryptBeats.ts';
@@ -196,8 +196,12 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   let foeSlashAt = { x: 0, z: 0 };
   const wardFx = new WardFx3d(scene);
   // DIG + FIGHT FEEL: every drop hops out of the fallen enemy (cryptMobs3d + fx/lootPop.ts); rare loot adds a puff in its rank colour.
+  // C7: with its own chime and a short hold of the enemies (never of your doll).
   mobs.onPop = (x, z, rank) => {
-    if (rank !== 'common') fx.puff({ x, z }, PALETTE[RANK_COLORS[rank]] ?? '#ffffff', prefersReducedMotion());
+    if (rank === 'common') return;
+    fx.puff({ x, z }, PALETTE[RANK_COLORS[rank]] ?? '#ffffff', prefersReducedMotion());
+    audio3d.rareDrop(rank);
+    hitStopUntil = Math.max(hitStopUntil, clockS + rareHoldS(rank, prefersReducedMotion()));
   };
   /** D2 CRYPT LIFE (cryptLife3d.ts): breakables, the lost skull, the slime blobs, the landmark's gift card. */
   const life = new CryptLife3d(scene, h.ui, { pick: (pick) => input({ t: 'landmark', pick }) });
@@ -719,6 +723,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           if (r.packs?.some((p) => p.bell === e.enemyId && !p.woke)) hud.float('they sleep on', 'clear', enemyPoint(e.enemyId)); // SET PAIRS: felled before its bell
           mobs.kill(e.enemyId);
           hud.xp(e.xp);
+          if (body) fx.xp(body, e.xp, prefersReducedMotion());
           if (e.elder) { say(elderFelledText(e.kind)); audio3d.day('elderFelled'); } // C-C + 19 DEC SOUND
           if (r.fight2) audio3d.fight('kill');
           else h.sfx?.('break');
@@ -1343,7 +1348,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       }
       hud.boss(bossSeen ? bossBar(r, () => true) : null);
       fx.loot(mobs.rareDrops(t, prefersReducedMotion()));
-      fx.update(dt);
+      fx.update(dt, { x: ax, z: az });
       slash.update(t, ax, az);
       tells.update(dt, t, r, (id) => mobs.shown(id), (id) => mobTrails.at(id, rt), prefersReducedMotion());
       foeSlash.update(t, foeSlashAt.x, foeSlashAt.z);
