@@ -3,9 +3,10 @@ import { gzipSync } from 'node:zlib';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
-  buildNavGrid, createNewPlayer, createRoom, LIVE_AUTOMUTE_MS, LIVE_CHAT_LOG_MS, LIVE_REPORT_DONE_KEEP_MS, LIVE_REPORTER_AGE_MS, roomFromView, ROOM_SIDE_MAX, toSaveText, type GameState, type Room,
+  buildNavGrid, createNewPlayer, createRoom, LIVE_AUTOMUTE_MS, LIVE_CHAT_LOG_MS, LIVE_REPORT_DONE_KEEP_MS, LIVE_REPORTER_AGE_MS, liveSpaceDef, newRealm, roomFromView, ROOM_SIDE_MAX, SAVE_VERSION, START_LOOK, toSaveText,
+  type GameState, type LiveServerMessage, type Room,
 } from '@pixel-hotel/shared';
-import { registerAccount } from './accounts.ts';
+import { createSession, registerAccount } from './accounts.ts';
 import { deleteAccount } from './admin.ts';
 import { loadConfig } from './config.ts';
 import { openDb, type Db } from './db.ts';
@@ -13,7 +14,9 @@ import { createApiServer } from './http.ts';
 import { addChatReport, chatContext, chatLine, chatMutedUntil, closeReports, FORMER_PLAYER, listReports, logChat, pruneReports } from './moderation.ts';
 import { claimPublicName, loadState } from './rooms.ts';
 import { buildRoomView, VIEW_ITEMS_MAX } from './roomView.ts';
-import { putSave } from './saves.ts';
+import { putSave, timeLimited } from './saves.ts';
+import { createLiveProfiles } from './ws/profile.ts';
+import { LiveSpace } from './ws/space.ts';
 
 const T0 = 1_800_000_000_000;
 const DAY = 86_400_000;
@@ -63,6 +66,86 @@ describe('S2: a made-up save cannot freeze the server', () => {
       const s = withHotel(player(), { shape, level: l, w: r.w, h: r.h });
       expect(buildRoomView(s, hotelOf(s).id, 1)!.room).toMatchObject({ w: r.w, h: r.h, level: l, shape }); // a real room looks as before
     }
+  });
+  it('D1: a small file with thousands of worlds, rooms, pieces or guests is refused before it is read', async () => {
+    const id = await acc('Alice');
+    const many = (n: number, x: object = {}): object[] => Array.from({ length: n }, (_, i) => ({ id: i + 1, uid: i + 1, ...x }));
+    const p = player();
+    const land = { lock: { x: 1, y: 1, z: 1 }, realm: { seed: 1, gen: 4 } };
+    const bad: object[] = [
+      { worlds: { wild: null, kept: many(6000, land), nextId: 1, sought: 0 } },
+      { rooms: many(9000) },
+      { items: many(12_000, { typeId: 'stove' }) },
+      { tavern: { ...p.tavern, guests: many(9000) } },
+      { rooms: p.rooms.map((r) => ({ ...r, drops: many(9000) })) },
+    ];
+    const began = performance.now();
+    for (const b of bad) expect(putSave(db, id, JSON.stringify({ version: SAVE_VERSION, savedAt: T0, state: { ...p, ...b } }), T0, 3), Object.keys(b)[0]).toEqual({ ok: false, error: 'bad_state' });
+    expect(performance.now() - began).toBeLessThan(2000);
+    // From before there were cloud saves: no client ever sent one, and those migrations are the slowest.
+    expect(putSave(db, id, JSON.stringify({ version: 13, savedAt: T0, state: { ...p, items: many(2000, { typeId: 'stove' }) } }), T0, 3)).toEqual({ ok: false, error: 'too_old' });
+    expect(db.prepare('SELECT 1 FROM saves').get()).toBeUndefined();
+  });
+  it('D1: a big honest save still goes in: 3 worlds, 2,500 pieces', async () => {
+    const id = await acc('Alice');
+    const p = player();
+    const items = [...p.items, ...Array.from({ length: 2500 }, (_, i) => ({ uid: 9000 + i, typeId: 'stove', x: 0, y: 0, facing: 'down', roomId: null, onItemUid: null }))];
+    const kept = [1, 2, 3].map((n) => ({ id: n, foundAt: 1, keptAt: 1, realm: newRealm(n, undefined, 4) }));
+    const s = { ...p, items, nextUid: 20_000, worlds: { wild: null, kept, nextId: 4, sought: 3 } } as unknown as GameState;
+    expect(putSave(db, id, toSaveText(s, T0), T0, 3).ok).toBe(true);
+    expect(loadState(db, id)!.state.items).toHaveLength(items.length);
+    expect(loadState(db, id)!.state.worlds.kept).toHaveLength(3);
+  });
+  /** An old version whose migration searches the whole floor for each of 300 stoves: 8 s of work in 33 kB, under every count. */
+  const slowText = (at: number): string => {
+    const p = player();
+    const stoves = Array.from({ length: 300 }, (_, i) => ({ uid: 9000 + i, typeId: 'stove', x: 40, y: 40, facing: 'down', roomId: p.player.shopRoomId, onItemUid: null }));
+    return JSON.stringify({ version: 40, savedAt: at, state: { ...p, items: [...p.items, ...stoves] } });
+  };
+  it('D1: a save that is slow in a way nobody counted is stopped, also when it was stored before', async () => {
+    const id = await acc('Alice');
+    let began = performance.now();
+    expect(putSave(db, id, slowText(T0), T0, 3)).toEqual({ ok: false, error: 'bad_state', slow: true });
+    db.prepare('INSERT INTO saves (account_id, revision, version, saved_at, blob) VALUES (?, 1, 40, 1, ?)').run(id, gzipSync(slowText(T0)));
+    expect(loadState(db, id)).toBeNull();
+    expect(performance.now() - began).toBeLessThan(6000);
+    began = performance.now();
+    expect(timeLimited(() => { for (;;) try { for (;;); } catch { /* cannot hold it */ } }, 50)).toBeNull();
+    expect(performance.now() - began).toBeLessThan(2000);
+    expect(timeLimited(() => 7, 50)).toEqual({ value: 7 });
+    expect(() => timeLimited(() => { throw new Error('own'); }, 50)).toThrow('own');
+    // The next honest save is read as before.
+    expect(putSave(db, id, toSaveText(player(), T0), T0, 3).ok).toBe(true);
+  });
+  it('D7: the player card reads a stored save through the same check', async () => {
+    const id = await acc('Alice');
+    db.prepare('INSERT INTO saves (account_id, revision, version, saved_at, blob) VALUES (?, 1, 79, 1, ?)').run(id, gzipSync(slowText(T0)));
+    const space = new LiveSpace(liveSpaceDef('square')!);
+    const conn = { sid: 1, accountId: id, name: 'Alice Pub', space };
+    space.join({ sid: 1, accountId: id, name: 'Alice Pub', look: START_LOOK }, T0);
+    const out: LiveServerMessage[] = [];
+    const began = performance.now();
+    createLiveProfiles({ db, conns: () => [conn], send: (_c, m) => out.push(m) }).profile(conn, 1, T0);
+    expect(performance.now() - began).toBeLessThan(4000); // 8 s when it was read straight
+    expect(out).toHaveLength(1);
+  });
+  it('D1: an account that keeps sending slow saves has to wait; others and its own reading go on', async () => {
+    const session = async (name: string): Promise<{ authorization: string }> => ({ authorization: `Bearer ${createSession(db, await acc(name), 'ip', 30, now)}` });
+    const a = await session('Alice');
+    const b = await session('Bobby');
+    const put = async (headers: Record<string, string>, text: string): Promise<number> => {
+      now += 2100;
+      return (await fetch(`${base}/api/save`, { method: 'PUT', headers, body: text })).status;
+    };
+    expect(await put(a, toSaveText(player(), T0))).toBe(200);
+    for (let i = 0; i < 20; i++) expect(await put(a, slowText(T0))).toBe(429);
+    const began = performance.now();
+    expect(await put(a, slowText(T0))).toBe(429);
+    expect(performance.now() - began).toBeLessThan(500); // not read any more
+    expect(await put(b, toSaveText(player(), T0))).toBe(200);
+    expect((await fetch(`${base}/api/save`, { headers: a })).status).toBe(200);
+    now += 3_600_000;
+    expect(await put(a, toSaveText(player(), T0 + 1))).toBe(200);
   });
   it('one that was stored before the check is not read either', async () => {
     const id = await acc('Alice');

@@ -96,6 +96,8 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
   const loginPerNameIp = new RateLimiter(10, 3_600_000);
   const loginMissPerName = new RateLimiter(100, 3_600_000);
   const savePerAccount = new RateLimiter(1, 2_000);
+  /** D1: uploads that were slow to read (saves.ts SAVE_READ_HEAVY_MS), 20 an hour per account; a real save never is. */
+  const heavySavePerAccount = new RateLimiter(20, 3_600_000);
   const generalPerIp = new RateLimiter(50, 10_000);
   // Visits (PLAN-ONLINE section 4): 10 wrong codes per minute (per account and per IP), 30 room views per minute, 5 reports per minute.
   const visitMissPerAccount = new RateLimiter(10, 60_000);
@@ -274,7 +276,7 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
     }
 
     if (path === '/api/save' && method === 'PUT') {
-      if (!savePerAccount.take(String(who.accountId), t)) throw new HttpError(429, 'rate_limited');
+      if (heavySavePerAccount.blocked(String(who.accountId), t) || !savePerAccount.take(String(who.accountId), t)) throw new HttpError(429, 'rate_limited');
       const baseText = url.searchParams.get('base');
       if (baseText !== null && !/^\d{1,16}$/.test(baseText)) throw new HttpError(400, 'bad_request');
       const text = await readBody(req, config.saveMaxBytes);
@@ -283,6 +285,8 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
       const there = baseText === null ? null : getSaveMeta(db, who.accountId);
       if (baseText !== null && (there?.savedAt ?? 0) !== Number(baseText)) return send(res, 409, { error: 'newer_on_server', ...(there ? { current: there } : {}) }, origin);
       const r = putSave(db, who.accountId, text, t, who.guest ? config.guestBackupsKept : config.backupsKept, !who.guest);
+      if (r.ok ? r.heavy : r.slow) heavySavePerAccount.take(String(who.accountId), t);
+      if (!r.ok && r.slow) throw new HttpError(429, 'rate_limited'); // the client tries again later without a word (it may have been the server)
       if (r.ok) {
         refreshShares(db, who.accountId, t);
         deps.saveStored?.(who.accountId);
@@ -476,7 +480,7 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
 
   const sweep = (): void => {
     const t = now();
-    for (const l of [registerAll, registerPerIp, loginPerIp, loginPerNameIp, loginMissPerName, savePerAccount, generalPerIp, visitMissPerAccount, visitMissPerIp, visitPerAccount, reportPerAccount, sharePerAccount, nameClaimPerAccount, nameClaimPerIp, deletePerIp, deletePerAccount, guestCreatePerIp, guestCreatePerIpDay, guestSessionPerIp, guestSessionPerDevice, upgradePerAccount, upgradePerIp, recoverPerIp, recoverPerName]) l.sweep(t);
+    for (const l of [registerAll, registerPerIp, loginPerIp, loginPerNameIp, loginMissPerName, savePerAccount, heavySavePerAccount, generalPerIp, visitMissPerAccount, visitMissPerIp, visitPerAccount, reportPerAccount, sharePerAccount, nameClaimPerAccount, nameClaimPerIp, deletePerIp, deletePerAccount, guestCreatePerIp, guestCreatePerIpDay, guestSessionPerIp, guestSessionPerDevice, upgradePerAccount, upgradePerIp, recoverPerIp, recoverPerName]) l.sweep(t);
     db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(t);
     bigCatchPerAccount.sweep(t);
     pruneBigCatch(db, t); // L2e S3: big catch rows older than a week

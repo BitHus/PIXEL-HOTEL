@@ -2,12 +2,12 @@
 // 6-character visit code; 'public' also lists the room on the Rooms board. A visitor only ever gets the stored ROOM VIEW (roomView.ts), which the
 // server builds from the host's accepted save, never from anything a client says about a room. Block and report are stored for later moderation.
 
-import { newPublicNameProblem, publicNameAllowed, publicNameSkeleton, readSave, type GameState, type SentOutPlayer } from '@pixel-hotel/shared';
+import { newPublicNameProblem, publicNameAllowed, publicNameSkeleton, type GameState, type SentOutPlayer } from '@pixel-hotel/shared';
 import { randomInt } from 'node:crypto';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import type { Db } from './db.ts';
 import { buildRoomView, VISITABLE_KINDS, type RoomView } from './roomView.ts';
-import { getSave, hugeRoom, parseFile } from './saves.ts';
+import { getSave, readSaveSafely } from './saves.ts';
 
 /** No 0/O, 1/I/L: 31 characters, 31^6 = about 887 million codes. */
 export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -62,9 +62,8 @@ interface DbShare {
 
 export function loadState(db: Db, accountId: number): { state: GameState; savedAt: number } | null {
   const s = getSave(db, accountId);
-  if (!s || hugeRoom(parseFile(s.text))) return null;
-  const r = readSave(s.text);
-  return r.ok && r.state.playerCreated ? { state: r.state, savedAt: s.meta.savedAt } : null;
+  const r = s ? readSaveSafely(s.text) : null;
+  return s && r?.ok && r.state.playerCreated ? { state: r.state, savedAt: s.meta.savedAt } : null;
 }
 
 const pack = (view: RoomView): Buffer => gzipSync(Buffer.from(JSON.stringify(view), 'utf8'));
