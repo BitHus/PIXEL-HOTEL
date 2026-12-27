@@ -128,7 +128,7 @@ export function buildSouthBeachWorld(_room: Room, snow = woodsDress().snow): Wor
   market(root, snow);
   cove(root, snow);
   duneBits(root);
-  bellFrame(root, groundY(b.secrets.bell.x, b.secrets.bell.y));
+  bellFrame(root, groundY(b.secrets.bell.x, b.secrets.bell.y), snow);
   tidePools(root);
   wreck(root);
   cave(root, roof);

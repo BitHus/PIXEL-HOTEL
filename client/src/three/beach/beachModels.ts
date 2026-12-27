@@ -10,7 +10,7 @@ import { shade as shade3 } from '../square/stallKit3d.ts';
 import { poly } from '../square/townPieces3d.ts';
 import { boathouse, fishStall, keeperCottage, nellaStall, netRack, quayGoods, smokeHut } from './beachHouses3d.ts';
 import {
-  ballish, BARK, BLUE, boat, box3, cask, coil, DARK, DRIFT, DRIFT_D, DRIFT_L, flameDrop, HEMP, IRON, lampPost, logSeat, PALE, pole, RED, rnd, ROPE, SAIL, sailRoof, sheet, SNOW, snowPad, stone, stump, TIMBER, TIMBER_L, windings,
+  ballish, BARK, BLUE, boat, box3, cask, coil, DARK, DRIFT, DRIFT_D, DRIFT_L, flameDrop, HEMP, IRON, lampPost, logSeat, PALE, pole, RED, rnd, ROPE, SAIL, sailRoof, sheet, shingles, SNOW, snowPad, stone, stump, TIMBER, TIMBER_L, windings,
 } from './beachKit3d.ts';
 
 type P = THREE.Object3D;
@@ -266,13 +266,16 @@ export function duneBits(p: P): void {
 }
 
 /** The bell on the highest dune: a frame, and once mended a brass bell in it. */
-export function bellFrame(p: P, y: number): void {
+export function bellFrame(p: P, y: number, snow = false): void {
   const g = at(p, SOUTH_BEACH.secrets.bell.x, y, SOUTH_BEACH.secrets.bell.y, 0.35);
-  for (const k of [-0.5, 0.5]) cyl(g, 0.08, 0.1, 1.75, 'walnut', k, 0, 0, 6);
-  slab(g, 1.4, 0.14, 0.18, 'oak', 0, 1.7, 0);
-  const cap = cyl(g, 0.02, 0.95, 0.4, tone('navy', 'slate', 0.4), 0, 1.84, 0, 4);
-  cap.rotation.y = Math.PI / 4;
-  cap.scale.z = 0.6;
+  for (const k of [-0.55, 0.55]) {
+    for (const s of [-1, 1]) stone(g, k, -0.06, s * 0.13, 0.36, 0.26, 0.28, 95 + k + s, s, undefined, 0.8);
+    pole(g, [k * 1.1, 0, 0], [k, 1.9, 0], 0.115, 0.1, DRIFT, DRIFT_L, 0.03, k + 4, 7);
+    windings(g, k, 1.5, 0, 0.105, 2);
+  }
+  pole(g, [-0.8, 1.72, 0], [0.8, 1.72, 0], 0.08, 0.08, TIMBER, TIMBER_L, 0, 1, 7);
+  const tiles = [shade3('#486a92'), shade3('#53769f'), shade3('#405f86')] as const;
+  shingles(g, { half: 0.72, splay: 0.08, run: 0.6, ridge: 2.36, eave: 1.84, bell: 0.1, tiles, under: shade3('#31415e'), courses: 2, seed: 5 }, snow);
 }
 
 /** One side of the broken hull from (x0, z0) to (x1, z1), bowed out by `bow`: long strakes bent over ribs, broken off at a ragged height. */
@@ -387,7 +390,7 @@ export function keeperHut(p: P, snow = false): void {
 
 /** Things that wear their own snow: the general snowfall (beachScene3d.ts snowTops) leaves what stands within r of (x, z) alone. */
 export const OWN_SNOW: readonly { x: number; z: number; r: number }[] = [
-  [9.25, -0.8, 1.35], [13.75, -0.8, 1.35], [5.5, 9, 3.7], [20.5, 7, 2.2], [27, 7.5, 2.75], [31.5, 9.5, 1.8], [35.5, 7.5, 2.4], [77.5, 11.5, 2.6], [78.85, 13.4, 0.85], [75.6, 13.2, 0.4], [5.9, 16.9, 1.5], [8.2, 40, 1.5], [15.2, 41.3, 0.5], [39.5, 18.5, 2.6], [48, 21, 1.5],
+  [9.25, -0.8, 1.35], [13.75, -0.8, 1.35], [5.5, 9, 3.7], [20.5, 7, 2.2], [27, 7.5, 2.75], [31.5, 9.5, 1.8], [35.5, 7.5, 2.4], [77.5, 11.5, 2.6], [78.85, 13.4, 0.85], [75.6, 13.2, 0.4], [5.9, 16.9, 1.5], [8.2, 40, 1.5], [15.2, 41.3, 0.5], [39.5, 18.5, 2.6], [48, 21, 1.5], [62.5, 6.5, 1.2],
   [13.9, 24.6, 1.5], [9.1, 33.8, 1.5], [23.4, 13.8, 1.35], [30.3, 14.6, 1.35], [9, 2.6, 0.7], [14, 2.6, 0.7], [18.6, 9.2, 0.7], [24, 10.6, 0.7], [31.5, 11.6, 0.7], [38.4, 10.4, 0.7],
   [10.15, 22.6, 0.6], [12.85, 26.6, 0.6], [10.15, 34, 0.6], [7.3, 38.4, 0.6], [15.7, 38.4, 0.6],
 ].map(([x, z, r]) => ({ x: x!, z: z!, r: r! }));
