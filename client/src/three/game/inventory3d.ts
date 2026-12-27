@@ -143,6 +143,9 @@ export function toolNow(id: string, rows: readonly { id: string; kind: string }[
   return (slot && rows.find(r => r.kind === 'tool' && toolSlotOf(r.id) === slot)?.id) || id;
 }
 
+/** A tool the doll can hold: a tap on its bar slot takes it or puts it away in every place (S27c-1); only the can and bucket need land. */
+export const holdableTool = (id: string): boolean => !!handTool(id) || id === 'bucket' || id === 'watering_can';
+
 export async function setupInventory3d(h: Inventory3dHooks) {
   const { api, toast, panels } = h;
   let placing = false;
@@ -294,9 +297,10 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     if (equipped(e.id)) return 'Put away';
     return toolWorksAt(e.id, spot()) ? 'Equip' : null; // TOOLS 21 DEC: elsewhere a double-tap opens its card ('Go there')
   };
-  async function equip(e: InvEntry): Promise<void> {
+  /** `bar` = a tap on the hotbar: a tool goes in the hand or away also where it does no work (the card's button stays 'Go there'). */
+  async function equip(e: InvEntry, bar = false): Promise<void> {
     if (reserving) await reserving;
-    if (equipping || !action(e)) return;
+    if (equipping || !(action(e) || (bar && e.kind === 'tool' && holdableTool(e.id)))) return;
     if (e.kind === 'clothes') {
       equipping = true;
       try {
@@ -318,6 +322,8 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       return;
     }
     const key = toolKey(e.id);
+    const water = key === '@bucket' || key === '@can';
+    if (water && toolHeld !== key && !h.toolSlots?.().some(t => t.id === key)) return toast('Use this tool on your land.');
     // Putting a hand-only tool away moves no stack.
     if (toolHeld !== key && quickId !== e.id && ![...toolAt.values()].includes(key)) await pinQuick(e.id);
     // Pinning may have awaited an inventory refresh that replaced this starter with an upgrade.
@@ -327,8 +333,6 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       select(null);
       paintBar();
     } else {
-      const water = key === '@bucket' || key === '@can';
-      if (water && !h.toolSlots?.().some(t => t.id === key)) return toast('Use this tool on your land.');
       grip(e);
       if (!water) toast(toolReadyText(e.id, e.name, spot()));
     }
@@ -398,7 +402,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       if (h.ui.querySelector('.confirm-shade .item-card')) return;
       const r = run();
       if (r) return runTap(r, rendered[index] ?? null);
-      if (browsing() && !beachTool(rendered[index])) {
+      if (browsing() && rendered[index]?.kind !== 'tool') {
         const entry = rendered[index];
         if (entry && !h.ui.querySelector('dialog[open]')) showCard(entry.id);
         return;
@@ -408,11 +412,8 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       if (shortcut) {
         const e = stacks.find(s => s.id === gearId(shortcut));
         if (e) {
-          if (action(e)) {
-            if (e.kind === 'tool' && !accept) return;
-            void equip(e);
-          }
-          else showCard(e.id);
+          if (!holdableTool(e.id)) showCard(e.id);
+          else if (accept) void equip(e, true);
         }
         return;
       }
