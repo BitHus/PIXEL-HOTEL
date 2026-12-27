@@ -12,7 +12,7 @@ import { cobbleField, coursesField, CRISP_GLSL, type Field, flagsField, planksFi
 import { hex } from '../kit.ts';
 import { leafTexture } from './foliage.ts';
 
-export const PAT = { none: 0, planks: 1, stone: 2, tiles: 3, thatch: 4, plaster: 5, leaves: 6, brick: 7 } as const;
+export const PAT = { none: 0, planks: 1, stone: 2, tiles: 3, thatch: 4, plaster: 5, leaves: 6, brick: 7, /** Snow: plain here; the yard's shader draws drifts on it (yard/yard3d.ts). */ snow: 8 } as const;
 export type Pattern = keyof typeof PAT;
 
 const N = 64;
@@ -160,7 +160,7 @@ export function natureMaterial(o: NatureMaterialOpts = {}): THREE.MeshStandardMa
         ${cut ? 'if ((vNatP.z < 1.0 || (vNatP.z < 2.2 && vNatP.y > 1.3 && abs(vNatP.x - 24.0) < 6.0)) && vNatP.y > (vNatP.z < -1.3 ? uCut - 0.65 : uCut)) discard;' : ''}
         {
           int natL = int(vPat + 0.5);
-          if (natL > 0) {
+          if (natL > 0 && natL < 8) {
             vec3 natN = normalize(vNatN);
             vec2 natUv;
             if (natL == 6) natUv = vec2(vNatP.x + vNatP.z * 0.6, vNatP.y + (vNatP.x - vNatP.z) * 0.35);

@@ -7,7 +7,8 @@
 import * as THREE from 'three';
 import type { FacadeLook } from '@pixel-hotel/shared';
 import { cone, disc, plate, poly, shell, tube, type Tone } from './townPieces3d.ts';
-import { plasterOf, roofAt, tileTone, type HouseDims } from './townRoofs3d.ts';
+import { ringSnow, spire as spireAt } from './snowCap3d.ts';
+import { littleSnow, plasterOf, roofAt, tileTone, type HouseDims } from './townRoofs3d.ts';
 import { painted } from '../nature/paint3d.ts';
 
 /** The highest point a crown may reach (the town test keeps every house under 7). */
@@ -26,10 +27,11 @@ function belfry(p: THREE.Object3D, x: number, z: number, w: number, y0: number, 
   plate(p, ow, oh, 'night', x + half, oy, z, 'x+');
   plate(p, ow, oh, 'night', x - half, oy, z, 'x-');
   tube(p, w * 0.12, w * 0.17, oh * 0.5, 'gold', x, oy + oh * 0.35, z, 6);
-  shell(p, w + 0.14, 0.09, w + 0.14, snow ? 'white' : 'steel', x, y1, z);
+  shell(p, w + 0.14, 0.09, w + 0.14, 'steel', x, y1, z);
   const fin = 0.2;
   const sh = Math.max(0.4, CROWN_TOP - fin - (y1 + 0.09));
-  cone(p, ((w + 0.1) / 2) * Math.SQRT2, sh, snow ? 'white' : spire, x, y1 + 0.09, z);
+  cone(p, ((w + 0.1) / 2) * Math.SQRT2, sh, spire, x, y1 + 0.09, z);
+  if (snow) ringSnow(p, { sides: 4, seed: 4, thick: 0.08, tip: 0.86, notch: 0.6, at: spireAt(x, z, ((w + 0.1) / 2) * Math.SQRT2, y1 + 0.09, y1 + 0.09 + sh, 4, Math.PI / 4) });
   cone(p, 0.06, fin, 'gold', x, y1 + 0.09 + sh - 0.02, z);
 }
 
@@ -84,12 +86,13 @@ function guild(p: THREE.Object3D, h: HouseDims, look: FacadeLook, snow: boolean)
   const plaster = plasterOf(look);
   poly(p, plaster, [[-gw / 2, y0, zf], [gw / 2, y0, zf], [gw / 2, eaveY, zf], [-gw / 2, eaveY, zf]], [0, 0, 1]);
   poly(p, plaster, [[-gw / 2, eaveY, zf], [gw / 2, eaveY, zf], [0, peak, zf]], [0, 0, 1]);
-  const roofTone: Tone = snow ? 'white' : tileTone(look.tiles[0]);
+  const roofTone: Tone = tileTone(look.tiles[0]);
   const zAt = (y: number): number => h.jut / 2 + roofAt(h, y) - 0.05;
   for (const s of [-1, 1] as const) {
-    painted(poly(p, roofTone, [[0, peak + 0.06, zf + 0.14], [0, peak + 0.06, zAt(peak + 0.06)], [s * (gw / 2 + 0.16), eaveY - 0.06, zAt(eaveY - 0.06)], [s * (gw / 2 + 0.16), eaveY - 0.06, zf + 0.14]], [s, 1, 0]), snow ? 'none' : 'tiles');
-    poly(p, snow ? 'white' : 'walnut', [[0, peak + 0.1, zf + 0.15], [s * (gw / 2 + 0.18), eaveY - 0.04, zf + 0.15], [s * (gw / 2 + 0.18), eaveY - 0.16, zf + 0.15], [0, peak - 0.04, zf + 0.15]], [0, 0, 1]);
+    painted(poly(p, roofTone, [[0, peak + 0.06, zf + 0.14], [0, peak + 0.06, zAt(peak + 0.06)], [s * (gw / 2 + 0.16), eaveY - 0.06, zAt(eaveY - 0.06)], [s * (gw / 2 + 0.16), eaveY - 0.06, zf + 0.14]], [s, 1, 0]), 'tiles');
+    poly(p, 'walnut', [[0, peak + 0.1, zf + 0.15], [s * (gw / 2 + 0.18), eaveY - 0.04, zf + 0.15], [s * (gw / 2 + 0.18), eaveY - 0.16, zf + 0.15], [0, peak - 0.04, zf + 0.15]], [0, 0, 1]);
   }
+  if (snow) littleSnow(p, 0, zf + 0.18, zAt(peak + 0.06), gw / 2 + 0.16, peak + 0.07, eaveY - 0.05, { small: false, lobe: 1.2, thick: 0.17 });
   cone(p, 0.08, 0.42, 'gold', 0, peak + 0.06, zf + 0.06);
   plate(p, 0.5, 0.4, look.timber, 0, y0 + 0.06, zf + 0.006);
   plate(p, 0.4, 0.32, 'navy', 0, y0 + 0.1, zf + 0.012);

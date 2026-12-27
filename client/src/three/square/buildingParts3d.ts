@@ -150,11 +150,11 @@ export function forkedBanner(p: THREE.Object3D, x: number, top: number, z: numbe
 }
 
 /** A small GABLED HOOD over a door on two struts: tiles, a plaster front, barge boards. (x, y) = the middle of its eaves on the wall plane z. */
-export function gabledHood(p: THREE.Object3D, x: number, y: number, z: number, half: number, out: number, tiles: Tone, wood: Tone, front: Tone, snow: boolean): void {
+export function gabledHood(p: THREE.Object3D, x: number, y: number, z: number, half: number, out: number, tiles: Tone, wood: Tone, front: Tone): void {
   const peak = y + half * 0.72;
   const zf = z + out;
   for (const s of [-1, 1] as const) {
-    painted(poly(p, snow ? 'white' : tiles, [[x, peak, zf], [x, peak, z], [x + s * half, y, z], [x + s * half, y, zf]], [s, 1, 0]), snow ? 'none' : 'tiles');
+    painted(poly(p, tiles, [[x, peak, zf], [x, peak, z], [x + s * half, y, z], [x + s * half, y, zf]], [s, 1, 0]), 'tiles');
     poly(p, wood, [[x, peak + 0.04, zf + 0.01], [x + s * half, y + 0.04, zf + 0.01], [x + s * half, y - 0.09, zf + 0.01], [x, peak - 0.11, zf + 0.01]], [0, 0, 1]);
     for (const side of [-1, 1]) poly(p, wood, [[x + s * (half - 0.08), y, z], [x + s * (half - 0.08), y - 0.3, z], [x + s * (half - 0.08), y, zf - 0.06]], [side, 0, 0]);
   }
