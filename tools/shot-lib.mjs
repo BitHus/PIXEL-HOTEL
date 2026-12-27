@@ -1,5 +1,6 @@
 // Shared by tools/model-shot.mjs and tools/anim-shot.mjs: arguments, one Vite server on 127.0.0.1 and one GPU browser, both closed at the end.
-import { mkdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
@@ -30,6 +31,20 @@ export function outFile(flags, fallback) {
   const f = resolve(flags.out ?? resolve(OUT, fallback));
   mkdirSync(dirname(f), { recursive: true });
   return f;
+}
+
+/** The tree of an old commit under tools/out, with today's shots pages in it. The newest three stay. */
+export function oldTree(sha) {
+  const all = resolve(ROOT, 'tools/out/shot-old');
+  const dir = resolve(all, sha);
+  if (!existsSync(resolve(dir, 'client/src'))) {
+    mkdirSync(dir, { recursive: true });
+    const tar = execFileSync('git', ['archive', sha, 'client/src', 'shared/src', 'shared/data', 'shared/package.json'], { cwd: ROOT, maxBuffer: 1 << 28 });
+    execFileSync('tar', ['-xf', '-'], { cwd: dir, input: tar });
+    for (const f of readdirSync(all).filter((d) => d !== sha).slice(0, -2)) rmSync(resolve(all, f), { recursive: true, force: true });
+  }
+  for (const f of ['client/three-shots.html', 'client/src/three/shots', 'client/src/three/models/geometryCheck.ts', 'client/src/three/models/geometryFamilies.ts']) cpSync(resolve(ROOT, f), resolve(dir, f), { recursive: true });
+  return dir;
 }
 
 const open = [];
