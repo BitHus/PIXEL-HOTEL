@@ -12,8 +12,9 @@ import { giveBasicTools } from './toolNeed.ts';
 import type { Point } from './types.ts';
 import {
   beachBlocked, beachCast, beachCell, beachEvent, beachFind, beachHeight, beachSea, beachStands, beachTideSpots, beachWaterAt, beyondTide, inBeachCave, onSouthBeachExit, SOUTH_BEACH,
-  southBeachArrival, southBeachGrid, southBeachScene, towerAt, type BeachSecretId,
+  southBeachArrival, southBeachGrid, southBeachScene, towerAt, TOWER, TOWER_RAIL_R, type BeachSecretId,
 } from './southBeach.ts';
+import { stickGoal } from './stickWalk.ts';
 
 const DAY = 86_400_000;
 const NOW = Date.UTC(2026, 11, 24, 12);
@@ -90,6 +91,38 @@ describe('the lie of South Beach', () => {
     }
     expect(last).toBe(SOUTH_BEACH_TOWER_H);
     expect(top).toBe(SOUTH_BEACH_TOWER_H);
+  });
+
+  it('keeps the doll inside the rope on the lighthouse stairs and landing, and the stick still climbs it', () => {
+    const t = SOUTH_BEACH.tower;
+    const polar = (x: number, y: number) => ({
+      r: Math.hypot(x - t.x, y - t.y),
+      u: (((TOWER.footDeg - (Math.atan2(y - t.y, x - t.x) * 180) / Math.PI) % 360) + 360) % 360,
+    });
+    const at = (r: number, u: number): Point => px(t.x + r * Math.cos(((TOWER.footDeg - u) * Math.PI) / 180), t.y + r * Math.sin(((TOWER.footDeg - u) * Math.PI) / 180));
+    for (let i = 0; i < shut.blocked.length; i++) {
+      if (shut.blocked[i]) continue;
+      const mid = polar((((i % shut.cols) + 0.5) * shut.cell) / BUILD_CELL, ((Math.floor(i / shut.cols) + 0.5) * shut.cell) / BUILD_CELL);
+      if (mid.r >= TOWER.stairs + 0.5) continue; // the sand round the rock the tower stands on
+      for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) {
+        const { r, u } = polar((((i % shut.cols) + dx) * shut.cell) / BUILD_CELL, ((Math.floor(i / shut.cols) + dy) * shut.cell) / BUILD_CELL);
+        if (r > TOWER.wall + 0.75 && r < TOWER.rocks && u > TOWER.climb0 + 8 && u < TOWER.foot0 - 8) {
+          expect(r).toBeLessThanOrEqual(TOWER_RAIL_R);
+          expect(u).toBeLessThan(TOWER.land1);
+        }
+      }
+    }
+    // The stick still takes her up round the tower to the landing, and pushing straight out never passes the posts.
+    let p = at(4.6, 0);
+    for (let n = 0; n < 400 && polar(p.x / BUILD_CELL, p.y / BUILD_CELL).u < 305; n++) {
+      const to = at(4.5, polar(p.x / BUILD_CELL, p.y / BUILD_CELL).u + 12);
+      p = stickGoal(shut, p, { x: to.x - p.x, y: to.y - p.y }, 4);
+      const out = at(9, polar(p.x / BUILD_CELL, p.y / BUILD_CELL).u);
+      const edge = polar(...((q: Point) => [q.x / BUILD_CELL, q.y / BUILD_CELL] as const)(stickGoal(shut, p, { x: out.x - p.x, y: out.y - p.y }, 96)));
+      if (edge.u > 20 && edge.u < 320) expect(edge.r).toBeLessThanOrEqual(TOWER_RAIL_R);
+    }
+    expect(polar(p.x / BUILD_CELL, p.y / BUILD_CELL).u).toBeGreaterThanOrEqual(305);
+    expect(reach(shut, p, from)).toBeTruthy();
   });
 
   it('keeps every step on the open beach a gentle one, and the shore and market level', () => {

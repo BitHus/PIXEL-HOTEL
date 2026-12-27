@@ -295,7 +295,38 @@ export function southBeachScene(caveOpen: boolean): SouthBeachScene {
   const room = southBeachRoom();
   return { place: 'beach', room, items: cellBlockers(room.id, SOUTH_BEACH.w, SOUTH_BEACH.h, -7000, (c, r) => beachBlocked(c, r, caveOpen)) };
 }
-export const southBeachGrid = (s: SouthBeachScene): NavGrid => buildNavGrid(s.room, roomBlockers(s.room, s.items, woodsLookup));
+/** S27c-4: how far out from the tower's middle (cells) the doll's feet go on the stairs and landing. The rope posts stand at 5.34. */
+export const TOWER_RAIL_R = 5.05;
+/** The rope across the end of the landing stands this far (cells) before `land1`, and the doll keeps the same room from it. */
+const END_ROPE = 0.39;
+/** A walk cell (px) that would let the doll stand in the outer rope or past it: the walk squares are square, the tower is round. */
+function inRail(x: number, y: number, size: number): boolean {
+  const mx = (x + size / 2) / BUILD_CELL;
+  const my = (y + size / 2) / BUILD_CELL;
+  const t = SOUTH_BEACH.tower;
+  const r = Math.hypot(mx - t.x, my - t.y);
+  const u = towerAngle(mx, my);
+  if (r <= TOWER.wall || r >= TOWER.rocks || u < TOWER.climb0 || u >= TOWER.foot0) return false;
+  return [[x, y], [x + size, y], [x, y + size], [x + size, y + size]].some(([px_, py_]) => {
+    const cx = px_! / BUILD_CELL;
+    const cy = py_! / BUILD_CELL;
+    const cr = Math.hypot(cx - t.x, cy - t.y);
+    return cr > TOWER_RAIL_R || towerAngle(cx, cy) > TOWER.land1 - ((END_ROPE / cr) * 180) / Math.PI;
+  });
+}
+/** The beach's walk grid: the room's cells cut in four, so the lighthouse rail can follow the round tower. */
+export function southBeachGrid(s: SouthBeachScene): NavGrid {
+  const whole = buildNavGrid(s.room, roomBlockers(s.room, s.items, woodsLookup));
+  const cell = whole.cell / 2;
+  const cols = whole.cols * 2;
+  const rows = whole.rows * 2;
+  const blocked = Array.from({ length: cols * rows }, (_, i) => {
+    const c = i % cols;
+    const r = (i - c) / cols;
+    return whole.blocked[(r >> 1) * whole.cols + (c >> 1)]! || inRail(c * cell, r * cell, cell);
+  });
+  return { cols, rows, cell, blocked };
+}
 
 const px = (p: Pos): Point => ({ x: p.x * BUILD_CELL, y: p.y * BUILD_CELL });
 export const southBeachArrival = (): Point => px(SOUTH_BEACH.arrival);

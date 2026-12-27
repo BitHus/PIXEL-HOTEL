@@ -5,7 +5,7 @@
 // (craft 'beach:...' behind this scene's gate, beachFish). No rules here.
 import type * as THREE from 'three';
 import {
-  AXE_COOLDOWN_MS, BEACH_TIDE_MS, beachBarDist, beachCast, beachDay, beachEvent, beachEventReady, beachHint, beachIsland, beachLampLit, beachSea, beachSecretFound, beachSpotReady, beachSpotTool, beachStands,
+  AXE_COOLDOWN_MS, BEACH_TIDE_MS, bodyFits, beachBarDist, beachCast, beachDay, beachEvent, beachEventReady, beachHint, beachIsland, beachLampLit, beachSea, beachSecretFound, beachSpotReady, beachSpotTool, beachStands,
   beachTide, beachTideSpots, beachWaterAt, beyondTide, castToward, getFurnitureType, inBeachCave, onSouthBeachExit, SOUTH_BEACH, SOUTH_BEACH_CAST_PX, SOUTH_BEACH_HITS, SOUTH_BEACH_REACH, SOUTH_BEACH_STRONGBOX_HITS,
   SOUTH_BEACH_TOWER_H, southBeachArrival, southBeachExit, southBeachGrid, southBeachScene, stickGoal, STICK_LOOK_PX, stormBottleProgress, walkPathSafe, woodsLookup,
   type BeachSecretId, type FurnitureItem, type GameAPI, type NavGrid, type Point, type Room, type SeenMap,
@@ -159,13 +159,20 @@ export function setupBeach3d(h: Beach3dHooks) {
         if (trading || !Number.isFinite(to.x) || !Number.isFinite(to.y)) return null;
         const from = me.pos;
         const d = Math.hypot(to.x - from.x, to.y - from.y);
+        const stick = d >= 1 && d <= STICK_LOOK_PX + 6;
+        const dir = { x: (to.x - from.x) / d, y: (to.y - from.y) / d };
+        // The way is simply clear (nearly always): no search over the whole walk grid for a step of the stick.
+        if (stick && bodyFits(g, from, from)) {
+          const clear = stickGoal(g, from, dir, d);
+          if (Math.hypot(clear.x - to.x, clear.y - to.y) < 0.5) return [{ x: from.x, y: from.y }, clear];
+        }
         const path = walkPathSafe(g, from, to, southBeachArrival());
-        if (d > STICK_LOOK_PX + 6 || d < 1) return path;
+        if (!stick) return path;
         let len = 0;
         path?.forEach((p, i) => (len += i ? Math.hypot(p.x - path[i - 1]!.x, p.y - path[i - 1]!.y) : 0));
         const end = path?.[path.length - 1];
         if (end && len < d * 1.7 && Math.hypot(end.x - to.x, end.y - to.y) < 4) return path;
-        const slide = stickGoal(g, from, { x: (to.x - from.x) / d, y: (to.y - from.y) / d }, STICK_LOOK_PX);
+        const slide = stickGoal(g, from, dir, STICK_LOOK_PX);
         return walkPathSafe(g, from, slide, southBeachArrival());
       },
     });
