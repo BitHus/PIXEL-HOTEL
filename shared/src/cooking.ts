@@ -10,6 +10,7 @@ import type { Bonuses } from './stats.ts';
 import { COOK_MS, STIR_ENABLED, STIR_GOOD, STIR_MAX_TURN, STIR_OPEN, STIR_SAVES, STIR_TURN_MS, STOVE_BATCH_MAX } from './config.ts';
 import { getFurnitureType } from './furniture.ts';
 import { inRooms, kitchenRoomIds } from './workRooms.ts';
+import { chopSavedMs } from './chopping.ts';
 import { prepBonus } from './kitchen.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
@@ -90,9 +91,9 @@ export function maxBatchWith(materials: Partial<Record<MaterialId, number>>, foo
 /**
  * Starts a batch on an empty stove that stands in the tavern: the crops leave the bag. Null if it is not such a
  * stove, it is in use, the recipe is unknown or not learned yet (recipeKnown.ts), qty is not a whole number from 1 to STOVE_BATCH_MAX, or the inputs
- * are short.
+ * are short. `cuts` = the chopping game played for this batch (chopping.ts); neat ones make it ready sooner.
  */
-export function startCook(state: GameState, stoveUid: number, food: string, qty: number, at: number, rng?: () => number): GameState | null {
+export function startCook(state: GameState, stoveUid: number, food: string, qty: number, at: number, rng?: () => number, cuts?: readonly number[]): GameState | null {
   if (!isFoodId(food) || getFoodType(food).at === 'oven' || !Number.isInteger(qty) || qty < 1 || qty > stoveBatchMaxOf(bonusesOf(state.player))) return null;
   if (!knowsRecipe(state.player, food) || !placedStove(state, stoveUid) || cookOf(state.tavern.cooks, stoveUid)) return null;
   const type = getFoodType(food);
@@ -104,7 +105,7 @@ export function startCook(state: GameState, stoveUid: number, food: string, qty:
   for (const [id, n] of Object.entries(kept)) used[id as MaterialId] = (used[id as MaterialId] ?? 0) + n;
   const paid = applyChange(state, { reason: 'cook', materials: used, note: `cooking ${qty} x ${food}` }, at);
   const bonus = prepBonus(state.items, state.rooms.find((r) => r.id === state.items.find((i) => i.uid === stoveUid)?.roomId), stoveUid, b);
-  return paid && withCooks(paid, [...paid.tavern.cooks, { stoveUid, food, qty, ...(bonus > 0 ? { bonus } : {}), readyAt: at + cookMs(type, b) }]);
+  return paid && withCooks(paid, [...paid.tavern.cooks, { stoveUid, food, qty, ...(bonus > 0 ? { bonus } : {}), readyAt: at + cookMs(type, b) - chopSavedMs(state, stoveUid, food, cuts) }]);
 }
 
 /** How far the spoon went round after `heldMs` of holding: 0..STIR_MAX_TURN, 1 = one full turn. */

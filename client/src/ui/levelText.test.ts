@@ -21,6 +21,7 @@ describe('level card words', () => {
     expect(giftExtras(row(3))).toBe('');
   });
   it('the toast gets one short line more, only while something waits', () => {
+    expect(giftText({ level: 40, opens: 'Skip pouring' })).toBe('Skip pouring');
     expect(withGiftLine('Level 33!', true)).toBe('Level 33! A gift is waiting.');
     expect(withGiftLine('Level 4! 1 skill point', true)).toBe('Level 4! 1 skill point. A gift is waiting.');
     expect(withGiftLine('Level 30!', false)).toBe('Level 30!');

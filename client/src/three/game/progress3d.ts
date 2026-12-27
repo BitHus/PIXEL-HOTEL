@@ -503,6 +503,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     await refreshLevel();
     if (!gains) return null;
     void after();
+    if (gains.length === 0) return 'Yours from now on.';
     const g = gains.length === 1 ? gains[0]! : null;
     return g ? `${thingText({ id: g.itemId, n: g.count, name: giftName(g.itemId) })}: in your bag.` : 'Your gifts are in your bag.';
   };

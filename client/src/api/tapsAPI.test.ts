@@ -1,7 +1,7 @@
 // Taps through the GameAPI (step T1): loading, the pour step in the serving chain, an empty tap, the menu, a save.
 
 import { describe, expect, it } from 'vitest';
-import { POUR_FULL_MS, pourTip, TAP_CAP, applyChange, createNewPlayer, OPENING_BEFORE_22DEC, saveKey, toSaveText, type Rng, type TavernClientEvent } from '@pixel-hotel/shared';
+import { POUR_FULL_MS, pourTip, TAP_CAP, applyChange, createNewPlayer, OPENING_BEFORE_22DEC, saveKey, toSaveText, type GameState, type Rng, type TavernClientEvent } from '@pixel-hotel/shared';
 import { ledgerMaterials } from '../../../shared/src/testState.ts';
 import { withStartTap } from '../../../shared/src/tavernTest.ts';
 import { LocalGameAPI } from './localGameAPI.ts';
@@ -80,6 +80,26 @@ describe('taps through the GameAPI (step T1)', () => {
     expect(kinds.slice(0, 6)).toEqual(['walk', 'pour_ready', 'poured', 'tray', 'walk', 'served']);
     const end = api.snapshot();
     expect(end.player.materials).toEqual(ledgerMaterials(end));
+  });
+
+  it('SKIP (level 40): the waiting pour is done at once, a full mug and no tip; below 40 it is refused', async () => {
+    const { api, events, until, mugs, firstOrder } = await openTavern();
+    const guest = await firstOrder();
+    expect(await api.serveGuest(guest.id)).toBe(true);
+    expect(await until(() => events.some((x) => x.e.t === 'pour_ready'))).toBe(true);
+    const inside = api as unknown as { state: GameState };
+    const level = (n: number) => { inside.state = { ...inside.state, player: { ...inside.state.player, level: n } }; };
+    level(39);
+    expect(await api.skipPour()).toBe(false);
+    expect(await mugs()).toBe(7);
+    level(40);
+    expect(await api.skipPour()).toBe(true);
+    expect(await mugs()).toBe(6);
+    expect(events.find((x) => x.e.t === 'poured')!.e).toEqual({ t: 'poured', grade: 'under', skipped: true });
+    const tray = (await api.getTavern()).tray;
+    expect(tray).toHaveLength(1);
+    expect(tray[0]!.perfect).not.toBe(true);
+    expect(await api.skipPour()).toBe(false); // nothing waits any more
   });
 
   it('COD-1: two guests, two pours, ONE mug each: the avatar stays at the taps between pours, then each tap on a guest carries exactly one mug', async () => {

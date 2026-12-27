@@ -1,5 +1,5 @@
 {
-  "_note": "LEVEL GIFTS (design note Level-beloningen, package B1): one gift for every level 2 to 100. materials / furniture = fixed; pick = choose 1 of 3; later = a milestone that is not built yet (it shows as Coming later, is never marked as taken, and is given once it exists: replace `later` by the gift). Titles come from titles.json (rule level), the free skill resets from SKILL_RESPEC_BONUS_EVERY. Never gems, gold, tickets, tokens or legendary things.",
+  "_note": "LEVEL GIFTS (design note Level-beloningen, package B1): one gift for every level 2 to 100. materials / furniture = fixed; pick = choose 1 of 3; later = a milestone that is not built yet (it shows as Coming later, is never marked as taken, and is given once it exists: replace `later` by the gift). opens = the level itself opens this (a rule reads the level; taking it only ticks it off). Titles come from titles.json (rule level), the free skill resets from SKILL_RESPEC_BONUS_EVERY. Never gems, gold, tickets, tokens or legendary things.",
   "gifts": [
     {"level":2,"materials":{"carrot_seed":3}},
     {"level":3,"materials":{"wood":5}},
@@ -39,7 +39,7 @@
     {"level":37,"materials":{"granite":8}},
     {"level":38,"furniture":["iron_chandelier"]},
     {"level":39,"materials":{"sunmelon_seed":2}},
-    {"level":40,"later":"Skip pouring, cooking and chopping with one tap","icon":"firststeps"},
+    {"level":40,"opens":"Skip pouring, cooking and chopping with one tap","icon":"firststeps"},
     {"level":41,"materials":{"leaded_window":4}},
     {"level":42,"materials":{"gold_bar":3}},
     {"level":43,"furniture":["writing_desk"]},
