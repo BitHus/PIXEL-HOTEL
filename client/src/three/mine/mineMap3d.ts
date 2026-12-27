@@ -1,7 +1,7 @@
 // 3D dig mine map: the cave of a run (DungeonRun.map + run.dig) as INSTANCED blocks, one InstancedMesh per kind with the data-driven
 // look (mineLooks.ts, the room blocks' textures), floor tiles, crack overlays per stage, the rare-block glint, cave-in tiles (the crack
 // tell, the rubble), the portal arch and the cave lights (mineCaves.json light hint). M1 22 DEC: a cave floor shows the whole cave round the avatar and rock fills the rest of the screen, in the depth band's stone (mineBand.ts).
-// Walls between the avatar and the camera are drawn low. MINE CAVES (slice 2, run.dig.cave): a CAVE MODE: floor on floor and node cells,
+// Walls between the avatar and the camera sink into the floor in whole pieces, eased (mineLayout.ts lowRocks, core/riseFall.ts). MINE CAVES (slice 2, run.dig.cave): a CAVE MODE: floor on floor and node cells,
 // rock walls round the floor (two blocks tall where they hide nothing), nodes = low rocks / ore / crystals (caveNodes.ts), the LADDER instead of the portal,
 // a glint on the ladder rock while the hint is on, a warm pool of light at the avatar. Draws only: the rules are in shared/.
 import * as THREE from 'three';
@@ -22,13 +22,14 @@ import { boulderGeometry, rockPropGeometry, wallStoneGeometry } from './rockShap
 import { HurtNodes3d } from './hurtNodes3d.ts';
 import { mineBandAt, toneHex, type MineBandLook } from './mineBand.ts';
 import { mist, setMistView, worldRock } from './mineMist3d.ts';
-import { CUT_H, ROCK_H, boulders, caveFloorCells, cellHash, cutsView, isCaveRun, isRock, waterCells, kindCounts, ladderOpen, MASS_ACROSS, MASS_ALONG, massCells, clearHeight, nodeCells, nodeCounts, nodeLook, nodeState, rimCells, rockFace, rockHeight, rockTimber, seenCells, viewCells, WALL_H, ROCK_PROP_H, rockFeatures, type RockPropKind } from './mineLayout.ts';
+import { CUT_H, ROCK_LOW_H, boulders, lowRocks, rockFull, type Boulder, type RockFeature, caveFloorCells, cellHash, cutsView, isCaveRun, isRock, waterCells, kindCounts, ladderOpen, MASS_ACROSS, MASS_ALONG, massCells, clearHeight, nodeCells, nodeCounts, nodeLook, nodeState, rimCells, rockFace, rockTimber, seenCells, viewCells, WALL_H, ROCK_PROP_H, rockFeatures, type RockPropKind } from './mineLayout.ts';
 import { ladderHintAfterGuardian, lodeGlowCells, seamGlintCells } from './mineGuardian.ts';
 import { caveLightLook, mineBlockLook } from './mineLooks.ts';
 import { wallNodes, type WallNode } from './wallVeins.ts';
 import { HeartTrail3d } from './heartTrail3d.ts';
 import { floorLook } from './mineMood.ts';
 import { MineWater3d, WATER_BED } from './mineWater3d.ts';
+import { Cast, inView, RiseFall, type ViewHalf } from '../core/riseFall.ts';
 import { isPocketProp, pocketGeometry, pocketMaterials, pocketPropH } from './pocketModels.ts';
 
 /** How much of a mood's colour the floor takes, and how light it is against the plain floor. */
@@ -62,6 +63,8 @@ const PROP_KINDS: RockPropKind[] = ['spire', 'beams', 'cart', 'lamp', 'crystal']
 /** Seconds in which a rock takes most of its new height (no popping while you walk). */
 const EASE_S = 0.14;
 const MAX_PROPS = 48;
+/** Room round the picture (units): a thing this near its edge still shows (it is tall, and the view leans into the cave). */
+const PAD_VIEW = 6;
 /** M1 22 DEC: room for the rock mass (an ellipse round the avatar, mineLayout.ts massCells) and the ore flecks in the walls. */
 const MASS_MAX = Math.ceil(Math.PI * (MASS_ACROSS + 1) * (MASS_ALONG + 1));
 const MAX_FLECKS = 48;
@@ -173,8 +176,6 @@ export class MineMap3d {
    *  ONE instanced draw call; timber shoring frames on some cave faces (one more). */
   private rocks: THREE.InstancedMesh;
   private band: MineBandLook = mineBandAt(1);
-  /** The wall cut low (in front of the cave and round the avatar): one stone each, not two squashed courses. */
-  private lows: THREE.InstancedMesh;
   /** The band's piece in some tall walls (timber, marble rib, crystal, shards; bandStone3d.ts), one draw call. */
   private timbers: THREE.InstancedMesh;
   private readonly timberMat = decorMaterial();
@@ -208,7 +209,15 @@ export class MineMap3d {
   private run: DungeonRun | null = null;
   private seen: ReadonlySet<number> = new Set();
   private cutKey = '';
-  /** The heights now drawn of rocks and the things on them (25 DEC): they glide to a new height. */
+  /** 27 Dec: how far up every wall rock stands (key = its cell), the boulders and the things on them. All of them sink and rise whole, never blink. */
+  private readonly rise = new RiseFall();
+  private readonly up = new Map<number, number>();
+  private rims: number[] = [];
+  private low: ReadonlySet<number> = new Set();
+  private readonly mounds = new Cast<Boulder>();
+  private readonly features = new Cast<RockFeature>();
+  private half: ViewHalf = { across: 9, along: 14 };
+  /** The heights now drawn of the boulders (25 DEC): they glide to a new height. */
   private readonly shownH = new Map<number, number>();
   private easing = false;
   private easeAt = 0;
@@ -279,8 +288,6 @@ export class MineMap3d {
     this.pool.visible = false;
     const stone = bandStone(this.band);
     this.rocks = instanced(rockGeo, stone.rim, 1);
-    this.lows = instanced(massGeo, stone.rim, 1);
-    this.group.add(this.lows);
     this.timbers = instanced(stone.decor, this.timberMat, 1);
     this.mass = instanced(massGeo, stone.mass, MASS_MAX);
     this.mass.name = 'mine-mass';
@@ -304,8 +311,7 @@ export class MineMap3d {
     for (const k of this.kinds.values()) this.group.remove(k.mesh);
     this.kinds.clear();
     this.cave = isCaveRun(run);
-    this.group.remove(this.rocks, this.timbers, this.lows);
-    this.lows.dispose();
+    this.group.remove(this.rocks, this.timbers);
     this.rocks.dispose();
     this.timbers.dispose();
     const cells = this.cave ? run.map.cols * run.map.rows : 1;
@@ -313,13 +319,15 @@ export class MineMap3d {
     this.band = mineBandAt(run.floor);
     const stone = bandStone(this.band);
     this.rocks = instanced(rockGeo, stone.rim, cells);
-    this.lows = instanced(massGeo, stone.rim, cells);
-    this.group.add(this.lows);
     this.setProps(this.band);
     this.crevice.material = stone.crevice;
     this.crevice.visible = this.cave;
     this.lampGlow.count = 0;
     this.shownH.clear();
+    this.rise.clear();
+    this.up.clear();
+    this.mounds.clear();
+    this.features.clear();
     this.easing = false;
     this.timbers = instanced(stone.decor, this.timberMat, Math.ceil(cells / 3));
     this.mass.material = stone.mass;
@@ -438,16 +446,17 @@ export class MineMap3d {
   }
 
   /** Redraws when the cave changed (dig.rev), the shown cells grew, or the avatar / camera moved to another cut. */
-  refresh(run: DungeonRun, seen: ReadonlySet<number>, seenSize: number, avatar: { x: number; z: number }, g: { x: number; z: number }): void {
+  refresh(run: DungeonRun, seen: ReadonlySet<number>, seenSize: number, avatar: { x: number; z: number }, g: { x: number; z: number }, half: ViewHalf): void {
     this.run = run;
+    this.half = half;
     this.seen = seen;
     setMistView(avatar.x, avatar.z, g);
     this.lastAvatar = avatar;
     this.lastG = g;
     const key = `${run.dig?.rev}|${seenSize}|${run.map.n}`;
-    const cutKey = `${Math.floor(avatar.x * 2)},${Math.floor(avatar.z * 2)},${g.x.toFixed(1)},${g.z.toFixed(1)}`;
+    const cutKey = `${Math.floor(avatar.x * 2)},${Math.floor(avatar.z * 2)},${g.x.toFixed(1)},${g.z.toFixed(1)},${half.along.toFixed(0)},${half.across.toFixed(0)}`;
     if (key === this.key && cutKey === this.cutKey) {
-      if (this.easing) this.updateRocks(run, seen, avatar, g);
+      if (this.easing || this.rise.moving || this.mounds.moving || this.features.moving) this.drawRocks(run, seen, g);
       return;
     }
     this.key = key;
@@ -502,7 +511,8 @@ export class MineMap3d {
       }
       this.rocks.boundingSphere = null;
       open = caveFloorCells(run, seen);
-      this.updateRocks(run, seen, avatar, g);
+      this.planRocks(run, seen, avatar, g);
+      this.drawRocks(run, seen, g);
     } else {
       const sc = seenCells(run, seen);
       open = sc.open;
@@ -582,60 +592,15 @@ export class MineMap3d {
   }
 
   /**
-   * Cave mode (WALLS 17 DEC): the shown bedrock next to the cave as chunky rock blocks (rockHeight: low where it would hide floor, else two
-   * blocks tall), a little size per rock so no two read alike; the band's wall piece on the cave face of about one tall rock in six.
-   * M1 22 DEC: behind them the ROCK MASS fills the screen (massCells), one instanced mesh that sinks into the mist.
+   * Cave mode: what stands where, judged when the avatar, the view or the cave changed (drawRocks then moves everything there). WALLS 17 DEC: the
+   * shown bedrock next to the cave is the wall. M1 22 DEC: behind it the ROCK MASS fills the screen (massCells) and sinks into the mist.
    */
-  private updateRocks(run: DungeonRun, seen: ReadonlySet<number>, avatar: { x: number; z: number }, g: { x: number; z: number }): void {
+  private planRocks(run: DungeonRun, seen: ReadonlySet<number>, avatar: { x: number; z: number }, g: { x: number; z: number }): void {
     const { cols, rows } = run.map;
-    const kinds = run.dig?.kinds ?? [];
-    const now = performance.now();
-    this.easeK = 1 - Math.exp(-Math.min(0.05, (now - this.easeAt) / 1000) / EASE_S);
-    this.easeAt = now;
-    this.easing = false;
-    let n = 0;
-    let m = 0;
-    let t = 0;
-    const rims = new Set(rimCells(run, seen));
-    for (const cell of rims) {
-      if (n >= this.rocks.instanceMatrix.count) break;
-      const h = this.ease(-cell - 1, rockHeight(run, cell, avatar.x, avatar.z, g));
-      const x = (cell % cols) + 0.5;
-      const z = Math.floor(cell / cols) + 0.5;
-      const w = 1.02 + cellHash(cell, 23) * 0.06;
-      // A quarter turn each, so no two stretches of wall look alike.
-      this.q.setFromAxisAngle(UP, Math.floor(cellHash(cell, 26) * 4) * (Math.PI / 2));
-      const low = h < 0.7;
-      this.m.compose(this.v.set(x, -0.03, z), this.q, this.s.set(low ? w * 1.08 : w, h, low ? w * 1.08 : w));
-      this.q.identity();
-      const into = low ? this.lows : this.rocks;
-      const at = low ? m++ : n++;
-      into.setMatrixAt(at, this.m);
-      into.setColorAt(at, this.tint.setScalar(0.88 + cellHash(cell, 24) * 0.18));
-      const face = h >= ROCK_H * 0.8 && rockTimber(cell) ? rockFace(run, cell) : -1;
-      if (face >= 0 && t < this.timbers.instanceMatrix.count) {
-        this.q.setFromAxisAngle(UP, FACE_YAW[face]!);
-        // A frame spans the wall; ribs, crystals and shards stand at its foot, each its own size.
-        const k = this.band.decor === 'timber' ? h * 0.82 : 1.1 + cellHash(cell, 25) * 0.5;
-        this.m.compose(this.v.set(x, -0.03, z), this.q, this.s.set(1, k, 1));
-        this.timbers.setMatrixAt(t++, this.m);
-        this.q.identity();
-      }
-    }
-    // M3: ore in the wall: the wall stands on behind it (half as deep, at the back of the cell), so it reads as rock with a vein, never a gap.
-    this.wallRocks.clear();
-    for (const w of this.inWall.values()) {
-      if (n >= this.rocks.instanceMatrix.count) break;
-      const h = rockHeight(run, w.cell, avatar.x, avatar.z, g);
-      this.m.compose(this.v.set((w.cell % cols) + 0.5 - w.dc * 0.24, -0.03, Math.floor(w.cell / cols) + 0.5 - w.dr * 0.24), this.q, this.s.set(w.dc !== 0 ? 0.58 : 1.05, h, w.dr !== 0 ? 0.58 : 1.05));
-      this.rocks.setMatrixAt(n, this.m);
-      this.wallRocks.set(n, w.cell);
-      this.rocks.setColorAt(n++, this.tint.setScalar(1));
-    }
-    this.rocks.count = n;
-    this.lows.count = m;
-    this.timbers.count = t;
-    // The rock mass: off the map counts as rock too.
+    this.rims = rimCells(run, seen);
+    const rims = new Set(this.rims);
+    this.low = lowRocks(run, new Set([...rims, ...this.inWall.keys()]), avatar.x, avatar.z, g);
+    // Off the map counts as rock too.
     const cellOf = (c: number, r: number): number => (c < 0 || r < 0 || c >= cols || r >= rows ? -1 : r * cols + c);
     const hinted = new Set(this.hint);
     const isCave = (c: number, r: number): boolean => {
@@ -643,41 +608,104 @@ export class MineMap3d {
       return i >= 0 && !isRock(run, i) && (seen.has(i) || hinted.has(i));
     };
     const cellsOut = massCells(avatar.x, avatar.z, g, (c, r) => isCave(c, r) || rims.has(cellOf(c, r)), isCave);
-    let k = 0;
-    let lamps = 0;
-    const counts = PROP_KINDS.map(() => 0);
     const rocks = boulders(cellsOut, avatar.x, avatar.z, g);
-    for (const b of rocks) {
-      if (k >= MASS_MAX) break;
-      b.h = this.ease(b.id * 2 + (b.w > 1.8 ? 1 : 0), b.h);
+    const shows = (b: Boulder): boolean => inView(b.x - avatar.x, b.z - avatar.z, g, this.half, PAD_VIEW);
+    this.mounds.plan(rocks.map((b) => [this.moundKey(b), b, true] as const), shows);
+    // Here and there something lies or stands on the rock, only where it hides neither cave nor avatar.
+    this.features.plan(rockFeatures(rocks, this.band.prop.kinds, isCave, avatar.x, avatar.z, g).map((f) => [f.at.id, f, f.fits] as const), (f) => shows(f.at));
+  }
+
+  private readonly moundKey = (b: Boulder): number => b.id * 2 + (b.w > 1.8 ? 1 : 0);
+
+  /** One frame of the rock on its way to the plan: a wall piece, a boulder or a thing on it goes down into the ground and comes up out of it. */
+  private drawRocks(run: DungeonRun, seen: ReadonlySet<number>, g: { x: number; z: number }): void {
+    const { cols, rows } = run.map;
+    const kinds = run.dig?.kinds ?? [];
+    const now = performance.now();
+    const dtS = Math.min(1 / 30, (now - this.easeAt) / 1000); // a hitch never makes a rock jump
+    this.easeK = 1 - Math.exp(-dtS / EASE_S);
+    this.easeAt = now;
+    this.easing = false;
+    this.rise.begin();
+    const first = this.up.size === 0;
+    const sink = (cell: number, up: number): number => (1 - up) * (rockFull(cell) - ROCK_LOW_H);
+    /** What is fixed to a wall goes the last bit deeper, so nothing of it is left on the low rock. */
+    const hung = (cell: number, up: number): number => sink(cell, up) + 0.5 * (1 - up) ** 2;
+    const stand = (cell: number): number => {
+      const x = (cell % cols) + 0.5 - this.lastAvatar.x;
+      const z = Math.floor(cell / cols) + 0.5 - this.lastAvatar.z;
+      const up = this.rise.step(cell, !this.low.has(cell), dtS, first || this.up.has(cell) || !inView(x, z, g, this.half, PAD_VIEW) ? undefined : 0);
+      this.up.set(cell, up);
+      return up;
+    };
+    let n = 0;
+    let t = 0;
+    for (const cell of this.rims) {
+      if (n >= this.rocks.instanceMatrix.count) break;
+      const up = stand(cell);
+      const x = (cell % cols) + 0.5;
+      const z = Math.floor(cell / cols) + 0.5;
+      const w = 1.02 + cellHash(cell, 23) * 0.06;
+      // A quarter turn each, so no two stretches of wall look alike.
+      this.q.setFromAxisAngle(UP, Math.floor(cellHash(cell, 26) * 4) * (Math.PI / 2));
+      this.m.compose(this.v.set(x, -0.03 - sink(cell, up), z), this.q, this.s.set(w, rockFull(cell), w));
+      this.rocks.setMatrixAt(n, this.m);
+      this.rocks.setColorAt(n++, this.tint.setScalar(0.88 + cellHash(cell, 24) * 0.18));
+      const face = up > 0 && rockTimber(cell) ? rockFace(run, cell) : -1;
+      if (face >= 0 && t < this.timbers.instanceMatrix.count) {
+        this.q.setFromAxisAngle(UP, FACE_YAW[face]!);
+        // A frame spans the wall; ribs, crystals and shards stand at its foot, each its own size.
+        const k = this.band.decor === 'timber' ? rockFull(cell) * 0.82 : 1.1 + cellHash(cell, 25) * 0.5;
+        this.m.compose(this.v.set(x, -0.03 - hung(cell, up), z), this.q, this.s.set(1, k, 1));
+        this.timbers.setMatrixAt(t++, this.m);
+      }
+    }
+    this.q.identity();
+    // M3: ore in the wall: the wall stands on behind it (half as deep, at the back of the cell), so it reads as rock with a vein, never a gap.
+    this.wallRocks.clear();
+    for (const w of this.inWall.values()) {
+      if (n >= this.rocks.instanceMatrix.count) break;
+      const y = -0.03 - sink(w.cell, stand(w.cell));
+      this.m.compose(this.v.set((w.cell % cols) + 0.5 - w.dc * 0.24, y, Math.floor(w.cell / cols) + 0.5 - w.dr * 0.24), this.q, this.s.set(w.dc !== 0 ? 0.58 : 1.05, rockFull(w.cell), w.dr !== 0 ? 0.58 : 1.05));
+      this.rocks.setMatrixAt(n, this.m);
+      this.wallRocks.set(n, w.cell);
+      this.rocks.setColorAt(n++, this.tint.setScalar(1));
+    }
+    this.rocks.count = n;
+    this.timbers.count = t;
+    let k = 0;
+    this.mounds.each(dtS, (b, up, key) => {
+      if (k >= MASS_MAX) return;
+      const h = this.ease(key, b.h);
       this.q.setFromAxisAngle(UP, cellHash(b.id, 40) * Math.PI * 2);
-      this.m.compose(this.v.set(b.x, -0.05, b.z), this.q, this.s.set(b.w, b.h, b.w));
+      this.m.compose(this.v.set(b.x, -0.05 - (1 - up) * (h + 0.1), b.z), this.q, this.s.set(b.w, h, b.w));
       this.mass.setMatrixAt(k, this.m);
       // Two stones in broad patches, warm brown and cool slate, each boulder a little its own.
       const warm = cellHash((Math.floor(b.z / 5) + 40) * 200 + Math.floor(b.x / 5) + 40, 46) > 0.5;
       const light = 0.76 + cellHash(b.id, 41) * 0.45;
       this.mass.setColorAt(k++, this.tint.setRGB(warm ? 1.2 : 0.8, warm ? 1.02 : 0.93, warm ? 0.84 : 1.12).multiplyScalar(light));
-      this.q.identity();
-    }
-    // Here and there something lies or stands on the rock, only where it hides neither cave nor avatar.
-    for (const f of rockFeatures(rocks, this.band.prop.kinds, isCave, avatar.x, avatar.z, g)) {
+    });
+    let lamps = 0;
+    const counts = PROP_KINDS.map(() => 0);
+    this.features.each(dtS, (f, up) => {
       const b = f.at;
-      const up = this.ease(10_000_000 + b.id, f.fits ? 1 : 0);
       const kind = PROP_KINDS.indexOf(f.kind);
-      if (up < 0.05 || counts[kind]! >= MAX_PROPS) continue;
-      // It sinks into the rock when its room goes (moved down, never squashed).
-      const y = b.h - 0.1 - (1 - up) * ROCK_PROP_H[f.kind] * f.size;
+      if (counts[kind]! >= MAX_PROPS) return;
+      const top = this.shownH.get(this.moundKey(b)) ?? b.h;
+      // It sinks into the rock when its room goes (moved down, never squashed), and with its boulder into the ground.
+      const y = top - 0.1 - (1 - up) * (ROCK_PROP_H[f.kind] * f.size + top + 0.1);
       this.q.setFromAxisAngle(UP, (cellHash(b.id, 45) - 0.5) * (f.kind === 'beams' ? 1.2 : 6) + (f.kind === 'beams' ? Math.PI / 4 : 0));
       this.m.compose(this.v.set(b.x, y, b.z), this.q, this.s.setScalar(f.size));
       this.props[kind]!.setMatrixAt(counts[kind]!++, this.m);
       this.q.identity();
-      if (f.kind === 'lamp' && up > 0.95 && lamps < MAX_PROPS) {
-        this.m.compose(this.v.set(b.x, b.h + 0.02, b.z), this.q, this.s.setScalar(1.3));
+      if (f.kind === 'lamp' && lamps < MAX_PROPS) {
+        this.m.compose(this.v.set(b.x, y + 0.12, b.z), this.q, this.s.setScalar(1.3 * up));
         this.lampGlow.setMatrixAt(lamps++, this.m);
       }
-    }
+    });
+    this.q.identity();
     this.mass.count = k;
-    this.crevice.position.set(avatar.x, run.dig?.water ? WATER_BED : -0.06, avatar.z);
+    this.crevice.position.set(this.lastAvatar.x, run.dig?.water ? WATER_BED : -0.06, this.lastAvatar.z);
     this.props.forEach((mesh, i) => {
       mesh.count = counts[i]!;
       mesh.instanceMatrix.needsUpdate = true;
@@ -690,28 +718,30 @@ export class MineMap3d {
       const c = cell % cols;
       const r = Math.floor(cell / cols);
       for (const [dc, dr, yaw] of [[0, -1, 0], [0, 1, Math.PI], [-1, 0, Math.PI / 2], [1, 0, -Math.PI / 2]] as const) {
-        const wall = cellOf(c + dc, r + dr);
-        if (f >= MAX_FLECKS || wall < 0 || !isRock(run, wall) || rockHeight(run, wall, avatar.x, avatar.z, g) < ROCK_H * 0.8) continue;
+        const wall = c + dc < 0 || r + dr < 0 || c + dc >= cols || r + dr >= rows ? -1 : (r + dr) * cols + c + dc;
+        const up = this.up.get(wall) ?? 0;
+        if (f >= MAX_FLECKS || wall < 0 || !isRock(run, wall) || up <= 0) continue;
         this.q.setFromAxisAngle(UP, yaw);
-        this.m.compose(this.v.set(c + dc + 0.5, 0.35, r + dr + 0.5), this.q, this.s.set(1.2, 1.3, 1));
+        this.m.compose(this.v.set(c + dc + 0.5, 0.35 - hung(wall, up), r + dr + 0.5), this.q, this.s.set(1.2, 1.3, 1));
         this.flecks.setMatrixAt(f, this.m);
         this.flecks.setColorAt(f++, this.tint.set(fleckColour(kinds[cell] as MineBlockId)));
       }
     }
     // M3: the vein climbs the wall above its ore (a heart in double measure).
     for (const w of this.inWall.values()) {
-      if (rockHeight(run, w.cell, avatar.x, avatar.z, g) < ROCK_H * 0.8) continue;
+      const up = this.up.get(w.cell) ?? 0;
+      if (up <= 0) continue;
       this.q.setFromAxisAngle(UP, Math.atan2(w.dc, w.dr));
-      for (const [y, k] of w.heart ? [[0.55, 1.5], [1.0, 1.2]] : [[0.75, 1.25]]) {
+      for (const [y, size] of w.heart ? [[0.55, 1.5], [1.0, 1.2]] : [[0.75, 1.25]]) {
         if (f >= MAX_FLECKS) break;
-        this.m.compose(this.v.set((w.cell % cols) + 0.5 - w.dc * 0.44, y!, Math.floor(w.cell / cols) + 0.5 - w.dr * 0.44), this.q, this.s.set(k!, k!, 1));
+        this.m.compose(this.v.set((w.cell % cols) + 0.5 - w.dc * 0.44, y! - hung(w.cell, up), Math.floor(w.cell / cols) + 0.5 - w.dr * 0.44), this.q, this.s.set(size!, size!, 1));
         this.flecks.setMatrixAt(f, this.m);
         this.flecks.setColorAt(f++, this.tint.set(fleckColour(kinds[w.cell] as MineBlockId)));
       }
     }
     this.q.identity();
     this.flecks.count = f;
-    for (const mesh of [this.rocks, this.lows, this.timbers, this.mass, this.flecks]) {
+    for (const mesh of [this.rocks, this.timbers, this.mass, this.flecks]) {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
@@ -1000,7 +1030,7 @@ export class MineMap3d {
 
   /** Draw calls of the map (for the perf check). */
   calls(): number {
-    const rocks = [this.rocks, this.lows, this.mass, ...this.props, this.lampGlow].filter((m) => m.count > 0).length + (this.crevice.visible ? 1 : 0) + (this.timbers.count > 0 ? 1 : 0) + (this.flecks.count > 0 ? 1 : 0) + (this.beam.visible ? 1 : 0) + this.trail.calls();
+    const rocks = [this.rocks, this.mass, ...this.props, this.lampGlow].filter((m) => m.count > 0).length + (this.crevice.visible ? 1 : 0) + (this.timbers.count > 0 ? 1 : 0) + (this.flecks.count > 0 ? 1 : 0) + (this.beam.visible ? 1 : 0) + this.trail.calls();
     return [...this.kinds.values()].filter((k) => k.mesh.count > 0).length + (this.floor.count > 0 ? 1 : 0) + (this.hurt.mesh.visible ? 1 : 0) + this.cracks.filter((c) => c.count > 0).length + rocks + (this.ladder.parts.visible ? 3 : 0);
   }
 }

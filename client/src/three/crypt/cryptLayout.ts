@@ -238,6 +238,17 @@ export function evenLowRuns(low: Set<number>, drawn: ReadonlySet<number>, cols: 
   }
 }
 
+/** Closes the gaps in what is low (evenLowRuns), and leaves no block standing alone between low ones (also the mine's rock, mineLayout.ts lowRocks). */
+export function joinLow(low: Set<number>, drawn: ReadonlySet<number>, cols: number): void {
+  evenLowRuns(low, drawn, cols);
+  // The corner between two low walls, or the last block of one: never a lone tower.
+  for (const k of drawn) {
+    if (low.has(k)) continue;
+    const next = [k - cols, k + cols, k - 1, k + 1].filter((n) => drawn.has(n));
+    if (next.length > 0 && next.every((n) => low.has(n))) low.add(k);
+  }
+}
+
 /**
  * Which drawn walls are out of the way now (27 Dec, owner: walls came up half): every front wall, every wall between the camera and the avatar
  * (wallCut), and then WHOLE walls: when one block of a straight wall face goes, the face goes with it from corner to corner, and no block is left
@@ -275,13 +286,7 @@ export function lowWalls(m: DungeonMap, drawn: ReadonlySet<number>, avatar: { x:
       }
     }
   }
-  evenLowRuns(low, drawn, cols);
-  // The corner between two low walls, or the last block of one: never a lone tower.
-  for (const k of drawn) {
-    if (low.has(k)) continue;
-    const next = [k - cols, k + cols, k - 1, k + 1].filter((n) => drawn.has(n));
-    if (next.length > 0 && next.every((n) => low.has(n))) low.add(k);
-  }
+  joinLow(low, drawn, cols);
   return low;
 }
 

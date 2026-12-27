@@ -218,6 +218,7 @@ export class CryptMap3d {
   private lit = new Map<number, number>();
   private dawning: { i: number; cell: number; shade: number }[] = [];
   private fresh = true;
+  private solid: ReadonlySet<number> = new Set();
   private lastAt = 0;
   private lamps: (FireSpot | null)[] = [];
   private readonly brackets = instanced(bracketGeo, new THREE.MeshStandardMaterial({ color: hex('dusk'), roughness: 0.6, metalness: 0.4 }), 64);
@@ -258,6 +259,8 @@ export class CryptMap3d {
   private ghosts = instanced(wallGeo, new THREE.MeshBasicMaterial(), 1);
   private ghostAt: number[] = [];
   private ghostNow: ReadonlySet<number> = new Set();
+  /** The walls beside a seen cell: the ones that are drawn. */
+  private wallsSeen: ReadonlySet<number> = new Set();
   /** WT1: still seep-water puddles on seen floor cells (cryptPuddles3d.ts, the shared water look; 1 draw call). */
   private readonly puddles = new CryptPuddles3d(this.group);
   /** RT2 DARK FLOOR (cryptLook.ts): floor and walls sink into the fog around you (off on a plain floor: max 0, uniforms only). */
@@ -384,6 +387,7 @@ export class CryptMap3d {
     this.lit = new Map();
     this.dawning = [];
     this.fresh = true;
+    this.solid = new Set(propFloorCells(m).map((p) => p.r * m.cols + p.c));
     this.wallBanners = [];
     this.torches = torchCells(m);
     this.lamps = [];
@@ -648,6 +652,7 @@ export class CryptMap3d {
         if (near) drawn.add(w.r * cols + w.c);
       }
       // Rock the light reached goes down into the ground like the walls (27 Dec: it was gone in one frame).
+      this.wallsSeen = drawn;
       const now = ghostCells(run.map, seen, drawn);
       this.ghostNow = new Set(now);
       this.ghostAt = [...now, ...this.ghostAt.filter((k) => !this.ghostNow.has(k) && !drawn.has(k))];
@@ -657,12 +662,7 @@ export class CryptMap3d {
     if (cutKey !== this.cutKey || this.rise.moving || this.reveal.moving) {
       const cols = this.cols;
       const shows = (x: number, z: number, pad = PAD_WALL): boolean => inView(x - avatar.x, z - avatar.z, g, half, pad);
-      const walls = new Set<number>();
-      for (const w of this.wallsAt) {
-        let near = false;
-        for (let dr = -1; dr <= 1 && !near; dr++) for (let dc = -1; dc <= 1 && !near; dc++) if (seen.has((w.r + dr) * cols + w.c + dc)) near = true;
-        if (near) walls.add(w.r * cols + w.c);
-      }
+      const walls = this.wallsSeen;
       // Which walls are out of the way: judged on the whole seen floor, so the edge of the picture never decides about half a wall.
       if (cutKey !== this.cutKey) this.low = lowWalls(run.map, walls, avatar, g);
       this.cutKey = cutKey;
@@ -680,8 +680,8 @@ export class CryptMap3d {
         if (!shows(c + 0.5, r + 0.5)) continue;
         this.up.set(k, up);
         // A wall is as light as the lightest floor beside it.
-        let light = 0;
-        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) if (seen.has(k + dr * cols + dc)) light = Math.max(light, this.litAt(k + dr * cols + dc));
+        let light = this.lit.size > 0 ? 0 : 1;
+        if (light === 0) for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) if (seen.has(k + dr * cols + dc)) light = Math.max(light, this.litAt(k + dr * cols + dc));
         const full = CRYPT_WALL_H + (cellHash(c, r, 4) % 3) * 0.04;
         if (this.pillarSet.has(k)) {
           // A lone pillar: a column at full height; out of the way it sinks and its stump stays (never a flat tile); hashed quarter turn.
@@ -714,9 +714,8 @@ export class CryptMap3d {
       for (const ch of this.chunks) if (ch.group) ch.group.visible = shows(ch.x, ch.z, PAD_CHUNK);
       this.bays3d.layout(seen, cols, this.upAt, shows, this.litAt, wt);
       // WALLS 17 DEC: the pale S-2 lips are gone: low walls are the same chunky stone as the full ones, their chamfer marks the edge.
-      const solid = new Set(propFloorCells(run.map).map((p) => p.r * cols + p.c));
       // Pillars carry no rims, chains, sconces or webs (they hung off a square face that a round column does not have).
-      this.dressing.layout(run.map, heights, this.low, (k) => (this.pillarSet.has(k) ? 0 : this.upAt(k)), seen, solid);
+      this.dressing.layout(run.map, heights, this.low, (k) => (this.pillarSet.has(k) ? 0 : this.upAt(k)), seen, this.solid);
       // RT1: dim rock: behind and beside you a dim step above the walls (GHOST_H); on the camera side none at all (two rows of dark low
       // tops read as a black slab again: the rubble ground shows there instead). It rises and sinks like the walls.
       let gn = 0;

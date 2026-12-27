@@ -50,6 +50,7 @@ import { HitLabel } from '../blocks/hitLabel.ts';
 import { createMineHud3d } from './mineHud3d.ts';
 import { tripCard, type TripCard } from '../core/tripCard3d.ts';
 import { mineBlockLook } from './mineLooks.ts';
+import { viewHalf } from '../core/riseFall.ts';
 import { MineMap3d } from './mineMap3d.ts';
 import { mineBandAt } from './mineBand.ts';
 import { MineMobs3d } from './mineMobs3d.ts';
@@ -1307,7 +1308,7 @@ export function setupMine3d(h: Mine3dHooks) {
       fog.update(r.map, disp, lightPx);
       const g = rig.ground();
       const shown = map.viewSeen(r, fog.seen, { x: ax, z: az });
-      map.refresh(r, shown, shown.size, { x: ax, z: az }, g);
+      map.refresh(r, shown, shown.size, { x: ax, z: az }, g, viewHalf(rig.camera));
       const hint = ladderHintAfterGuardian(r); // a cave floor: the ladder hint; an old dig run: the portal hint
       map.setView(rig.camera.quaternion);
       map.update(dt, t, { x: ax, z: az }, hint?.near ?? 0);

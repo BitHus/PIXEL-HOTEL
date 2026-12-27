@@ -2,6 +2,7 @@
 // are cut low so it never hides behind them, and the cell under a world point. 1 block = 1 world unit (DUNGEON_BLOCK px).
 import { DUNGEON_BLOCK, digHitProgress, type DungeonRun, type MineBlockId } from '@pixel-hotel/shared';
 import { wallKindCounts } from './wallVeins.ts';
+import { joinLow } from '../crypt/cryptLayout.ts';
 
 /** Height of a mine wall block (world units) and of a wall cut low in front of the avatar. */
 export const WALL_H = 0.9;
@@ -214,8 +215,22 @@ export function rockHeight(run: DungeonRun, cell: number, ax: number, az: number
   const r = Math.floor(cell / cols);
   if (cutsView(c, r, ax, az, g)) return ROCK_CUT_H;
   const h = Math.min(clearHeight((cc, rr) => caveAt(run, cc, rr), c, r, g), dollCeiling(c + 0.5, r + 0.5, 0.5, ax, az, g));
-  return h < ROCK_H ? h : ROCK_H * (0.86 + cellHash(cell, 21) * 0.28);
+  return h < ROCK_H ? h : rockFull(cell);
 }
+
+/** What still stands of a cave wall that is out of the way (27 Dec: every rock stopped at its own height, so walls stood there half). */
+export const ROCK_LOW_H = 0.42;
+
+/** The cave wall rocks that must go down now: every one that cannot stand at full height without hiding cave or the avatar (rockHeight), joined into whole pieces. */
+export function lowRocks(run: DungeonRun, rocks: ReadonlySet<number>, ax: number, az: number, g: { x: number; z: number }): Set<number> {
+  const low = new Set<number>();
+  for (const cell of rocks) if (rockHeight(run, cell, ax, az, g) < ROCK_H * 0.8) low.add(cell);
+  joinLow(low, rocks, run.map.cols);
+  return low;
+}
+
+/** The full height of a cave wall rock: a ragged top. */
+export const rockFull = (cell: number): number => ROCK_H * (0.86 + cellHash(cell, 21) * 0.28);
 
 /** The height of a stone right beside or before the avatar: below the knees. */
 const DOLL_FOOT_H = 0.3;
@@ -290,10 +305,10 @@ export interface RockFeature {
 export function rockFeatures(rocks: readonly Boulder[], kinds: readonly RockPropKind[], isCave: (c: number, r: number) => boolean, ax: number, az: number, g: { x: number; z: number }): RockFeature[] {
   const blocks = new Map<number, Boulder[]>();
   for (const b of rocks) {
-    // Only round what the screen can show (so the triangles go where they are seen).
+    // Only round what the screen can show, wide screens too (so the triangles go where they are seen).
     const along = (b.x - ax) * g.x + (b.z - az) * g.z;
     const across = (b.x - ax) * g.z - (b.z - az) * g.x;
-    if (b.w < 1.8 || Math.hypot(across / 7, along / 13) > 1) continue;
+    if (b.w < 1.8 || Math.hypot(across / 11, along / 17) > 1) continue;
     const k = (Math.floor(b.z / 3) + 60) * 200 + Math.floor(b.x / 3) + 60;
     const list = blocks.get(k);
     if (list) list.push(b);

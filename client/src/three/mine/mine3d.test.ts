@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { DUNGEON_BLOCK, MINE_BLOCKS, MINE_CAVES, MINE_DEEP_BANDS, generateCaveFloor, generateDigMine, type DungeonRun } from '@pixel-hotel/shared';
 import { caveFloorCells, cellAtPx, clearHeight, cutsView, diggableCell, isCaveRun, kindCounts, ladderOpen, massCells, MASS_ACROSS, MASS_ALONG, nodeCells, nodeCounts, nodeLook, nodeState, rimCells, rimChunkOf, RIM_CHUNK, ROCK_CUT_H, ROCK_FRONT_H, ROCK_H, rockFace, rockHeight, rockTimber, seenCells, viewCells, VIEW_STEPS } from './mineLayout.ts';
-import { boulders, caveFocus, dollCeiling, ROCK_PROP_H, rockFeatures } from './mineLayout.ts';
+import { boulders, caveFocus, dollCeiling, lowRocks, ROCK_LOW_H, ROCK_PROP_H, rockFeatures, rockFull } from './mineLayout.ts';
 import { bandDressKind, MINE_BAND_LOOKS, mineBandAt, mistHex } from './mineBand.ts';
 import { nodeGeometry } from './caveNodes.ts';
 import { HurtNodes3d } from './hurtNodes3d.ts';
@@ -136,6 +136,24 @@ describe('3D cave rock walls (WALLS 17 DEC)', () => {
       const h = rockHeight(run, r, -100, -100, g);
       expect(h).toBeGreaterThanOrEqual(ROCK_FRONT_H);
       expect(h).toBeLessThanOrEqual(ROCK_H * 1.14 + 1e-9);
+    }
+  });
+  it('27 Dec: a cave wall stands whole or goes down, never half: what hides cave or the avatar is low, and no rock is left alone between low ones', () => {
+    const all = new Set(rims);
+    for (let a = 0.1; a < 6.28; a += 0.5) {
+      const g = { x: Math.sin(a), z: Math.cos(a) };
+      const at = caveFloorCells(run, new Set(run.dig!.kinds.map((_, i) => i)))[Math.floor(a * 20)]!;
+      const x = (at % cols) + 0.5;
+      const z = Math.floor(at / cols) + 0.5;
+      const low = lowRocks(run, all, x, z, g);
+      expect(low.size).toBeGreaterThan(0);
+      expect(low.size).toBeLessThan(all.size);
+      for (const r of all) {
+        if (rockHeight(run, r, x, z, g) < ROCK_H * 0.8) expect(low.has(r)).toBe(true);
+        const next = [r - 1, r + 1, r - cols, r + cols].filter((n) => all.has(n));
+        if (!low.has(r) && next.length > 0) expect(next.some((n) => !low.has(n))).toBe(true);
+        expect(rockFull(r)).toBeGreaterThan(ROCK_LOW_H * 3);
+      }
     }
   });
   it('a front rock has cave on its far side from the camera; the face points at cave; timber is stable and rare', () => {

@@ -1,7 +1,7 @@
 // WALLS WHILE YOU TURN AND WALK (27 Dec, owner's phone: walls came up half and vanished). Turns a full circle and walks, in the crypt or the
 // mine, at 360x780, and measures every frame how high each big block and each thing on a wall stands. Prints what JUMPED on screen (a height
 // change faster than an eased one can be) and saves film strips of the same turn, so before and after can lie side by side.
-// node e2e/tools/walls-turn-27dec.mjs <port> <outdir> <crypt|mine> [--seed=5] [--strip=8] [--no-metric]
+// node e2e/tools/walls-turn-27dec.mjs <port> <outdir> <crypt|mine> [--seed=5] [--varied] [--cells=14] [--strip=8] [--fine=24] [--slow=4]
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 const [port, out, place] = process.argv.slice(2);
@@ -40,13 +40,13 @@ for (let i = 0; i < 8 && !(await page.evaluate((p) => window.__ph3d[p].active, p
 await page.waitForFunction((p) => window.__ph3d[p].active, place, { timeout: 20000 });
 await page.waitForTimeout(1500);
 // The same floor every time: a fixed seed, no foes.
-await page.evaluate(async ({ place, root, seed }) => {
+await page.evaluate(async ({ place, root, seed, varied }) => {
   const { newRun, newCaveRun } = await import(/* @vite-ignore */ `/@fs/${root}/shared/src/dungeon/run.ts`);
   const r0 = window.__ph3d.api.state.run;
-  const o = { seed, round: 2, xp: 0, gear: [], potions: 0, dodge: true, mobs: true, life: true, fight2: true, varied: false };
+  const o = { seed, round: 2, xp: 0, gear: [], potions: 0, dodge: true, mobs: true, life: true, fight2: true, varied };
   const r = place === 'crypt' ? newRun(o) : newCaveRun({ ...o, depth: 2 });
   window.__ph3d.api.state.run = { ...r, seed, map: { ...r.map, n: 77 }, traps: undefined, enemies: [], packs: undefined, player: { ...r0.player, hp: 200, maxHp: 200, path: [], targetEnemyId: null, x: r.player.x, y: r.player.y } };
-}, { place, root: arg('root', root), seed: Number(arg('seed', 5)) });
+}, { place, root: arg('root', root), seed: Number(arg('seed', 5)), varied: process.argv.includes('--varied') });
 await page.waitForTimeout(2500);
 await page.evaluate((place) => {
   // Every drawn frame: key (place on the ground) -> top height, for blocks; mesh + place for the smaller things.
@@ -65,24 +65,24 @@ await page.evaluate((place) => {
       let b = box.get(o.geometry);
       if (!b) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); b = o.geometry.boundingBox; box.set(o.geometry, b); }
       const e = o.instanceMatrix.array;
-      const tall = b.max.y - b.min.y, wide = b.max.x - b.min.x;
+      const tall = b.max.y - b.min.y, wide = Math.min(b.max.x - b.min.x, b.max.z - b.min.z);
       if (!ids.has(o.uuid)) ids.set(o.uuid, ids.size);
       for (let i = 0; i < o.count; i++) {
         const k = i * 16, sy = Math.hypot(e[k + 4], e[k + 5], e[k + 6]), sx = Math.hypot(e[k], e[k + 1], e[k + 2]);
         if (tall * sy < 0.12) continue;
-        const block = wide * sx > 0.85 && wide * sx < 3.5;
+        const block = wide * sx > 0.7 && wide * sx < 3.5;
         const x = e[k + 12], z = e[k + 14], top = e[k + 13] + b.max.y * sy;
         // Something wholly under the floor is not seen.
         const key = block ? `B${x.toFixed(1)},${z.toFixed(1)}` : `s${ids.get(o.uuid)}:${o.name}:${x.toFixed(1)},${z.toFixed(1)}`;
         const was = big.get(key);
-        if (!was || was.top < top) big.set(key, { top: Math.max(0, top), x, z });
+        if (!was || was.top < top) big.set(key, { top: Math.max(0, top), x, z, what: `${o.name}#${o.geometry.attributes.position.count}` });
       }
     });
     rec.frames++; rec.ms.push(dt); rec.calls = Math.max(rec.calls, ren.info.render.calls); rec.tris = Math.max(rec.tris, ren.info.render.triangles);
     if (!prev) for (const k of big.keys()) known.add(k);
     if (prev) {
       const near = (p) => { const v = new V(p.x, 0.6, p.z).project(cam); return Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.95; };
-      const judge = (key, a, b) => { const d = Math.abs((a?.top ?? 0) - (b?.top ?? 0)); if (!a && !known.has(key)) { known.add(key); if (near(b) && b.top > 0.35) rec.born++; return; } if (d > 0.35 && d / Math.max(dt, 16) > 0.02 && near(a ?? b)) rec.jumps.push([key, +(a?.top ?? 0).toFixed(2), +(b?.top ?? 0).toFixed(2), rec.frames]); };
+      const judge = (key, a, b) => { const d = Math.abs((a?.top ?? 0) - (b?.top ?? 0)); if (!a && !known.has(key)) { known.add(key); if (near(b) && b.top > 0.35) rec.born++; return; } if (d > 0.35 && d / Math.max(dt, 16) > 0.02 && near(a ?? b)) rec.jumps.push([key, +(a?.top ?? 0).toFixed(2), +(b?.top ?? 0).toFixed(2), rec.frames, (a ?? b).what]); };
       for (const [k, b] of big) judge(k, prev.get(k), b);
       for (const [k, a] of prev) if (!big.has(k)) judge(k, a, undefined);
     }
@@ -94,24 +94,25 @@ const report = async (name) => {
   console.log(place, name, JSON.stringify(r));
 };
 await page.waitForTimeout(500);
+if (Number(arg('slow', 1)) > 1) await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: Number(arg('slow', 1)) }); // a slow phone's processor, more or less
 await report('still');
 // A slow full turn, as two fingers do it: 2 degrees a frame.
 await page.evaluate((place) => new Promise((done) => { let i = 0; const f = () => { window.__ph3d[place].rotate(Math.PI / 90); if (++i < 180) requestAnimationFrame(f); else { window.__ph3d[place].rotateEnd(); done(); } }; requestAnimationFrame(f); }), place);
 await page.waitForTimeout(700);
 await report('turn');
 // A walk to the farthest floor and back.
-const walk = async () => page.evaluate(async (place) => {
+const walk = async () => page.evaluate(async ({ place, cells }) => {
   const a = window.__ph3d.api, r = a.state.run, C = r.map.cols, U = 32;
   const kinds = r.dig?.kinds;
   const open = (k) => r.map.blocks[k] === 'floor' && !(kinds && kinds[k]);
   const from = Math.floor(r.player.y / U) * C + Math.floor(r.player.x / U), d = new Map([[from, 0]]), q = [from];
   for (const k of q) for (const s of [1, -1, C, -C]) if (!d.has(k + s) && open(k + s)) { d.set(k + s, d.get(k) + 1); q.push(k + s); }
-  const to = q.filter((k) => d.get(k) <= 14).at(-1);
+  const to = q.filter((k) => d.get(k) <= cells).at(-1);
   await a.dungeonInput({ t: 'click_point', x: ((to % C) + 0.5) * U, y: (Math.floor(to / C) + 0.5) * U });
   return d.get(to);
-}, place);
+}, { place, cells: Number(arg('cells', 14)) });
 console.log('walk cells', await walk());
-await page.waitForTimeout(4500);
+await page.waitForTimeout(Number(arg('cells', 14)) * 320);
 await report('walk');
 // Film strip: the same turn in stills.
 const n = Number(arg('strip', 8));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inView, RISE_S, RiseFall, viewHalf } from './riseFall.ts';
+import { Cast, inView, RISE_S, RiseFall, viewHalf } from './riseFall.ts';
 
 describe('rise and fall', () => {
   it('never jumps: every frame a small step, all the way in RISE_S, also when the turn goes back halfway', () => {
@@ -25,6 +25,27 @@ describe('rise and fall', () => {
     expect(r.step(1, true, 0, 0)).toBe(0);
     r.clear();
     expect(r.step(1, true, 0)).toBe(1);
+  });
+  it('a thing that leaves the plan sinks first, a new one comes up, and out of sight both change at once', () => {
+    const c = new Cast<{ x: number }>();
+    const seen = (t: { x: number }): boolean => t.x < 10;
+    const show = (dt: number): Map<number, number> => {
+      const m = new Map<number, number>();
+      c.each(dt, (_, up, key) => m.set(key, up));
+      return m;
+    };
+    c.plan([[1, { x: 1 }, true], [2, { x: 20 }, true]], seen);
+    expect([...show(0.016)]).toEqual([[1, 1], [2, 1]]);
+    c.plan([[3, { x: 2 }, true], [4, { x: 30 }, true]], seen);
+    const m = show(0.016);
+    expect(m.get(1)).toBeGreaterThan(0.9);
+    expect(m.get(3)).toBeLessThan(0.1);
+    expect(m.get(4)).toBe(1);
+    expect(m.has(2)).toBe(false);
+    expect(c.moving).toBe(true);
+    for (let i = 0; i < 30; i++) show(0.016);
+    expect([...show(0.016).keys()]).toEqual([3, 4]);
+    expect(c.moving).toBe(false);
   });
   it('leaves out only what lies outside the picture, at every angle', () => {
     const half = viewHalf({ left: -3.2, right: 3.2, top: 7, bottom: -7, zoom: 1 });
