@@ -395,8 +395,9 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
     socket.destroy();
   };
 
-  server.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
-    const path = new URL(req.url ?? '/', 'http://x').pathname;
+  const upgrade = (req: IncomingMessage, socket: Duplex, head: Buffer): void => {
+    // S1 (audit 27 Dec): never parsed as a URL (a malformed one throws); anything but the exact path is refused.
+    const path = (req.url ?? '').split('?')[0];
     if (path !== LIVE_WS_PATH || !on('PB_WS')) return reject(socket, 404, 'Not Found');
     const origin = req.headers.origin;
     if (typeof origin !== 'string' || !config.allowedOrigins.includes(origin)) return reject(socket, 403, 'Forbidden');
@@ -407,6 +408,16 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
     for (const c of conns) if (c.ip === ip) fromIp++;
     if (fromIp >= config.wsPerIp || !upgradesPerIp.take(ip, now())) return reject(socket, 429, 'Too Many Requests');
     wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
+  };
+  // Runs before any login: a throw or a socket error here would end the whole server for everyone.
+  server.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
+    socket.on('error', () => socket.destroy());
+    try {
+      upgrade(req, socket, head);
+    } catch (e) {
+      console.error('upgrade error', e instanceof Error ? e.message : 'unknown');
+      socket.destroy();
+    }
   });
 
   /** S2: the host closed the door (or sent this visitor out): out of the room, the socket stays. */

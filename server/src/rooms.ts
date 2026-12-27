@@ -291,9 +291,9 @@ export function claimPublicName(db: Db, accountId: number, v: unknown): ClaimRes
 
 /** The hotel room of the player with this public name, if its door is open or listed and the visitor is not blocked. All other cases look the same (null). */
 export function visitByName(db: Db, visitorId: number, rawName: unknown): VisitResult | null {
-  const name = cleanPublicName(rawName);
-  if (!name) return null;
-  const acc = db.prepare('SELECT id FROM accounts WHERE public_name_key = ?').get(publicNameKey(name)) as { id: number } | undefined;
+  // Straight on the stored key: a name claimed before a stricter filter must stay visitable.
+  if (typeof rawName !== 'string' || rawName.length > PUBLIC_NAME_MAX * 4) return null;
+  const acc = db.prepare('SELECT id FROM accounts WHERE public_name_key = ?').get(publicNameKey(rawName.trim().replace(/\s+/g, ' '))) as { id: number } | undefined;
   if (!acc) return null;
   const row = db.prepare("SELECT code FROM room_shares WHERE account_id = ? AND kind = 'hotel' AND visibility IN ('open', 'listed') ORDER BY room_id LIMIT 1").get(acc.id) as { code: string } | undefined;
   return row ? visitByCode(db, visitorId, row.code) : null;
