@@ -7,7 +7,7 @@ import { barGeometry, metalMaterial } from '../models/metals3d.ts';
 import { STALL_W, type StallId } from '@pixel-hotel/shared';
 import { painted } from '../nature/paint3d.ts';
 import { boxFaces, disc, plate, poly, tube, type Tone } from './townPieces3d.ts';
-import { ANVIL, FIRE } from './stallMarks.ts';
+import { ANVIL, FIRE, MOUTH } from './stallMarks.ts';
 import { roofLook, type RoofLook } from './stallRoofs3d.ts';
 import {
   beam, BENCH_TOP, block, BRASS, BURLAP, chunk, CLAY, CLAY_D, CLOTH, CLOTH_D, COUNTER_TOP as TOP, crate, DARK, frame, GLASS, hoop, IRON, lantern, LEAF, LEAF_D, lid, lobes, lump, lying,
@@ -74,12 +74,15 @@ const PLUM_D = shade('#663565');
 const NAVY = shade('#2f528a');
 const NAVY_D = shade('#213c6b');
 const NAVY_L = shade('#3f68a4');
-const FORGE = shade('#908b8c');
-const FORGE_L = shade('#aaa4a2');
-const FORGE_D = shade('#7a7577');
+const FORGE = shade('#8f9399');
+const FORGE_L = shade('#b5b2ae');
+const FORGE_D = shade('#858990');
+const ANVIL_TOP = shade('#8f949e');
+const STONE_PALE = shade('#a7a5a4');
+const HOLLOW = shade('#2c1b19');
+const LEATHER = shade('#7c3b3f');
 const BRICK = shade('#b0583f');
 const STEEL = shade('#a0a8b8');
-const SOOT = shade('#2c1d1f');
 const EMBER = shade('#f07a2c', 0.6);
 const FLAME = shade('#ffd06a', 0.6);
 const COAL_HOT = shade('#c8432a');
@@ -160,6 +163,74 @@ function truss(t: T, rise: number, x0: number, x1: number, zr: number): void {
     beam(t, [x, 2.2, EDGE - 0.1], [x, rise - 0.04, zr], 0.11, WOOD);
     stick(t, 0.12, rise - 2.2, 0.12, WOOD_L, x, 2.14, zr);
   }
+}
+
+/** THE SMITH'S HEARTH (27 Dec, sheet Bladen/smidshaard.png): a plinth, a thick slab, a beehive of stone that runs into a square neck, an iron collar, the brick
+ * chimney; in front a deep mouth under an arch of pale wedges, with a heap of coals; on the back bench the bellows. The same shape stands stone by stone in the
+ * close look (art-src/blender/build_forge.py) and closes round this one: every size here is a hair smaller. */
+function hearth(t: T): void {
+  const [fx, fz] = [FIRE.x, 0.88];
+  painted(chunk(t, 0.79, 0.71, 0.86, FORGE_D, fx, 0, fz, 0.02, 0.012), 'stone');
+  chunk(t, 0.93, 0.125, 1.05, FORGE_L, fx, 0.7, fz + 0.035, 0.035);
+  // The beehive: twelve sides, open where the mouth is.
+  const p = (a: number, r: number, y: number, sq: number): V3 => {
+    const [s, c] = [Math.sin(a), Math.cos(a)];
+    const k = r * (Math.abs(s) ** sq + Math.abs(c) ** sq) ** (-1 / sq);
+    return [fx + s * k, y, fz + c * k];
+  };
+  const row = (r: number, y: number, sq: number, half = 0, n = 12): V3[] => steps(n, half, Math.PI * 2 - half).map((a) => p(a, r, y, sq));
+  skin(t, [row(0.425, 0.82, 2.5, 0.7, 10), row(0.435, 1.02, 2.4, 0.7, 10), row(0.415, 1.17, 2.3, 0.62, 10), row(0.355, 1.33, 2.4, 0.3, 10)], () => FORGE, [fx, 1, fz], 'stone');
+  skin(t, [row(0.36, 1.32, 2.4), row(0.245, 1.48, 3.4), row(0.205, 1.62, 6)], () => FORGE, [fx, 1.2, fz], 'stone');
+  block(t, 0.49, 0.105, 0.5, IRON, fx, 1.612, fz);
+  painted(stick(t, 0.42, 1.7, 0.42, BRICK, fx, 1.71, fz), 'brick');
+  chunk(t, 0.56, 0.17, 0.56, FORGE_L, fx, 3.4, fz, 0.05);
+  lid(t, 0.15, DARK, fx, 3.576, fz, 6);
+  // The mouth: a stone on each side and five wedges, their inner faces running back into the dark.
+  const [y0, foot, ri, ro] = [FIRE.y, FIRE.y + 0.15, 0.285, 0.385];
+  const q = (k: number, r: number, z: number): V3 => [fx - Math.cos((k / 5) * Math.PI) * r, foot + Math.sin((k / 5) * Math.PI) * r, z];
+  const [z1, z2] = [MOUTH, MOUTH - 0.3];
+  const row2 = (r: number, z: number): V3[] => [[fx - r, y0 - 0.01, z], ...steps(5, 0, 5).map((k) => q(k, r, z)), [fx + r, y0 - 0.01, z]];
+  const [front, rim, back] = [row2(ri, z1), row2(ro, z1), row2(ro, z2)];
+  for (let i = 0; i < 7; i++) {
+    const c = i % 2 ? FORGE_L : STONE_PALE;
+    poly(t, c, [front[i]!, front[i + 1]!, rim[i + 1]!, rim[i]!], [0, 0, 1]);
+    const out: V3 = [rim[i]![0] + rim[i + 1]![0] - 2 * fx, i === 0 || i === 6 ? 0 : 0.4, 0];
+    poly(t, c, [rim[i]!, rim[i + 1]!, back[i + 1]!, back[i]!], out);
+    // Its inside: soot, seen from below the crown.
+    const [a, b] = [row2(ri, 0.83)[i]!, row2(ri, 0.83)[i + 1]!];
+    poly(t, HOLLOW, [front[i]!, front[i + 1]!, b, a], [-out[0], -out[1], 0]);
+  }
+  poly(t, HOLLOW, [[fx - ri, y0, 0.83], [fx + ri, y0, 0.83], [fx + ri, foot + 0.12, 0.83], [fx - ri, foot + 0.12, 0.83]], [0, 0, 1]);
+  poly(t, HOLLOW, [[fx - ri, foot + 0.12, 0.83], [fx + ri, foot + 0.12, 0.83], [fx + 0.12, foot + ri, 0.83], [fx - 0.12, foot + ri, 0.83]], [0, 0, 1]);
+  poly(t, HOLLOW, [[fx - ri, y0, 0.83], [fx + ri, y0, 0.83], [fx + ri, y0, z1 - 0.03], [fx - ri, y0, z1 - 0.03]], [0, 1, 0]);
+  // The heap of coals, hot in the middle, and three tongues of fire on it (stalls3d.ts lets them flicker).
+  for (const [x, z, r, c] of [[-0.17, 0.05, 0.075, DARK], [0.17, 0.04, 0.075, DARK], [-0.05, 0.12, 0.07, DARK], [0.08, 0.09, 0.07, COAL_HOT], [-0.09, 0.03, 0.075, COAL_HOT]] as const) lump(t, r, c, fx + x, y0 + 0.035, FIRE.z + z, 0.8);
+  const tongue = (x: number, w: number, h: number, z: number, c: Tone): void => {
+    const v = (dx: number, up: number): V3 => [x + dx * w, y0 + 0.03 + up * h, z];
+    poly(t, c, [v(-0.6, 0), v(0.6, 0), v(1, 0.34), v(-1, 0.34)], [0, 0, 1]);
+    poly(t, c, [v(-1, 0.34), v(1, 0.34), v(0.12, 1)], [0, 0, 1]);
+  };
+  tongue(fx - 0.13, 0.08, 0.23, FIRE.z + 0.004, EMBER);
+  tongue(fx + 0.13, 0.08, 0.25, FIRE.z + 0.004, EMBER);
+  tongue(fx, 0.12, 0.35, FIRE.z + 0.008, EMBER);
+  tongue(fx, 0.07, 0.22, FIRE.z + 0.014, FLAME);
+  // The bellows: two pear-shaped boards, red leather between, the nozzle in the hearth's side, on two trestles on the bench.
+  const b = new THREE.Group();
+  b.position.set(1.33, 0.98, 0.3);
+  b.rotation.y = -0.39;
+  t.add(b);
+  const pear: [number, number][] = [[0.12, -0.05], [0.12, 0.05], [0.22, 0.15], [0.34, 0.155], [0.6, 0.045], [0.6, -0.045], [0.34, -0.155], [0.22, -0.15], [0.12, -0.05]];
+  const edge = (y: number, k: number): V3[] => pear.map(([x, z]) => [x, y, z * k]);
+  skin(b, [edge(-0.075, 1), edge(-0.0, 0.84), edge(0.075, 1)], () => LEATHER, [0.33, 0, 0]);
+  const rim2 = edge(0.075, 1.04);
+  const top = edge(0.11, 1.04);
+  skin(b, [rim2, top], () => WOOD, [0.33, 0.09, 0]);
+  skin(b, [[top[0]!, top[7]!, top[6]!, top[5]!], [top[1]!, top[2]!, top[3]!, top[4]!]], () => WOOD_L, [0.33, 0, 0]);
+  block(b, 0.2, 0.045, 0.045, WOOD_L, 0.05, 0.08, 0);
+  const pipe = tube(b, 0.032, 0.05, 0.2, IRON, 0, 0, 0, 5);
+  pipe.rotation.z = -Math.PI / 2;
+  pipe.position.set(0.67, 0, 0);
+  for (const x of [0.22, 0.44]) stick(b, 0.05, 0.29, 0.2, WOOD_D, x, -0.36, 0);
 }
 
 export const STALL_MODELS: Readonly<Record<StallId, StallModel>> = {
@@ -493,48 +564,17 @@ export const STALL_MODELS: Readonly<Record<StallId, StallModel>> = {
     },
     body(t) {
       frame(t, { counter: [1.0, 2.12] });
-      // Right: the forge. A squared foot, a hearth stone, a round body that narrows into its stack, the brick chimney up through the roof.
-      const fx = 2.38;
-      const fz = 0.92;
-      painted(chunk(t, 0.84, 0.74, 0.9, FORGE_D, fx, 0, fz), 'stone');
-      chunk(t, 0.92, 0.12, 1.02, FORGE_L, fx, 0.7, fz + 0.02, 0.04);
-      painted(tube(t, 0.42, 0.47, 0.5, FORGE, fx, 0.8, fz - 0.02, 8), 'brick');
-      tube(t, 0.27, 0.42, 0.22, FORGE_L, fx, 1.3, fz - 0.02, 8);
-      painted(stick(t, 0.38, 0.32, 0.38, FORGE_D, fx, 1.5, fz - 0.02), 'brick');
-      painted(stick(t, 0.42, 1.62, 0.42, BRICK, fx, 1.8, fz - 0.02), 'brick');
-      chunk(t, 0.56, 0.17, 0.56, FORGE_L, fx, 3.4, fz - 0.02, 0.05);
-      lid(t, 0.15, DARK, fx, 3.576, fz - 0.02, 6);
-      // Its mouth: seven cut stones in an arch, a dark hollow, coals and three tongues of fire (stalls3d.ts lets them flicker).
-      const mz = FIRE.z;
-      const my = FIRE.y;
-      const p = (k: number, r: number, z: number): V3 => [fx - Math.cos((k / 5) * Math.PI) * r, my + 0.1 + Math.sin((k / 5) * Math.PI) * r, z];
-      for (let k = 0; k < 5; k++) {
-        const c = k % 2 ? FORGE : FORGE_L;
-        const g = k + 0.07;
-        poly(t, c, [p(g, 0.24, mz + 0.03), p(k + 0.93, 0.24, mz + 0.03), p(k + 0.93, 0.4, mz), p(g, 0.4, mz)], [0, 0, 1]);
-        poly(t, c, [p(k, 0.4, mz), p(k + 1, 0.4, mz), p(k + 1, 0.4, mz - 0.24), p(k, 0.4, mz - 0.24)], [0, 1, 0]);
-      }
-      for (const s of [-1, 1]) block(t, 0.16, 0.12, 0.26, FORGE_L, fx + s * 0.32, my - 0.02, mz - 0.11);
-      poly(t, SOOT, [[fx - 0.25, my, mz - 0.01], [fx + 0.25, my, mz - 0.01], [fx + 0.25, my + 0.16, mz - 0.01], [fx - 0.25, my + 0.16, mz - 0.01]], [0, 0, 1]);
-      poly(t, SOOT, [[fx - 0.25, my + 0.16, mz - 0.01], [fx + 0.25, my + 0.16, mz - 0.01], [fx + 0.15, my + 0.32, mz - 0.01], [fx - 0.15, my + 0.32, mz - 0.01]], [0, 0, 1]);
-      const tongue = (x: number, w: number, h: number, z: number, c: Tone): void => {
-        poly(t, c, [[x - w, my + 0.01, z], [x + w, my + 0.01, z], [x + w * 0.8, my + h * 0.45, z], [x - w * 0.8, my + h * 0.45, z]], [0, 0, 1]);
-        poly(t, c, [[x - w * 0.8, my + h * 0.45, z], [x + w * 0.8, my + h * 0.45, z], [x + w * 0.1, my + h, z]], [0, 0, 1]);
-      };
-      tongue(fx - 0.12, 0.09, 0.22, mz + 0.004, EMBER);
-      tongue(fx + 0.12, 0.09, 0.2, mz + 0.004, EMBER);
-      tongue(fx, 0.13, 0.35, mz + 0.008, EMBER);
-      tongue(fx - 0.01, 0.085, 0.23, mz + 0.014, FLAME);
-      for (const x of [-0.17, -0.02, 0.14]) block(t, 0.12, 0.05, 0.1, x < 0 && x > -0.1 ? COAL_HOT : DARK, fx + x, my, mz + 0.04);
-      // Before it: the anvil on its stump (stationWork3d.ts townSparks strikes here).
+      hearth(t);
+      // Before it: the anvil on its stump (stationWork3d.ts townSparks strikes here): a broad foot, a waist, the face, the horn to the right as close by.
       round(t, 0.25, 0.3, 0.42, WOOD, ANVIL.x, 0, ANVIL.z, 9);
       lid(t, 0.21, WOOD_L, ANVIL.x, 0.426, ANVIL.z, 9);
-      chunk(t, 0.36, 0.1, 0.26, IRON, ANVIL.x, 0.42, ANVIL.z, 0.04);
-      stick(t, 0.2, 0.12, 0.16, IRON, ANVIL.x, 0.51, ANVIL.z);
-      block(t, 0.5, 0.17, 0.25, STEEL, ANVIL.x + 0.05, 0.62, ANVIL.z);
-      const horn = tube(t, 0.015, 0.1, 0.26, STEEL, 0, 0, 0, 6);
-      horn.rotation.z = Math.PI / 2;
-      horn.position.set(ANVIL.x - 0.32, 0.71, ANVIL.z);
+      chunk(t, 0.24, 0.13, 0.16, IRON, ANVIL.x, 0.42, ANVIL.z, 0.05, 0.07);
+      const waist = tube(t, 0.23, 0.1, 0.12, IRON, ANVIL.x - 0.04, 0.53, ANVIL.z, 4);
+      waist.scale.z = 0.62;
+      block(t, 0.52, 0.15, 0.24, ANVIL_TOP, ANVIL.x - 0.07, 0.64, ANVIL.z);
+      const horn = tube(t, 0.012, 0.085, 0.26, ANVIL_TOP, 0, 0, 0, 6);
+      horn.rotation.z = -Math.PI / 2;
+      horn.position.set(ANVIL.x + 0.32, 0.72, ANVIL.z);
       // Left: a low bench, on it the leaning rack: two picks above, three hammers below; boarded at the back.
       painted(boxFaces(t, 0.96, 0.42, 0.5, WOOD, 0.54, 0, 1.55, [0, 1, 4, 5]), 'planks');
       block(t, 1.04, 0.1, 0.62, WOOD_L, 0.53, 0.42, 1.54);
