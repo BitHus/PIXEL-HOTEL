@@ -240,6 +240,8 @@ export const FURNITURE_ICONS: readonly string[] = [
   // MI-15 Hearth Supper (models/hearthSupper.ts; bake: --set=furniture --ids=<the 8>)
   'log_basket', 'spice_rack', 'herb_swag', 'cheese_board', 'pewter_rack', 'copper_kettle', 'mulling_cauldron', 'ember_punch_bowl',
   'grain_mill',
+  // The gift of level 75 (models/greatHearth.ts; bake: --set=furniture --ids=great_hearth)
+  'great_hearth',
 ];
 /** ICONS R11 kept 43 pieces on their old picture; ICONS R12 moved all of them to FURNITURE_ICONS (gold_ingot is an ORES charm, not a
  *  furniture bake). A piece whose world model loses its identity at 32 px goes back here, with the reason in a comment. */
@@ -251,7 +253,7 @@ export const ICON_CROP_BOTTOM = (id: string): number => (id.startsWith('trophy_'
  *  0.45 = the +z face nearly square to the camera (yaw 45 deg - 0.33: anchor, coins, scarecrow arms); -0.45 = the +x face (swing sign board). */
 export const ICON_TURN: Readonly<Record<string, number>> = {
   anchor: 0.45, scarecrow: 0.45, coin_bronze: 0.45, coin_silver: 0.45, coin_gold: 0.45, renown_swing_sign: -0.45, bone_throne: 0.3,
-  skull_lamp: 0.45, skull_trophy: 0.45, market_trade_sign: 0.45, market_price_easel: 0.3, market_stall: 0.3, claw_cabinet: 0.3, box_bed: 0.5, // MI-1: its open front (the bed inside) is the read, not the closed side
+  skull_lamp: 0.45, skull_trophy: 0.45, market_trade_sign: 0.45, market_price_easel: 0.3, market_stall: 0.3, claw_cabinet: 0.3, box_bed: 0.5, great_hearth: 0.45, // MI-1: its open front (the bed inside) is the read, not the closed side
   bonbon_shelf: 0.42, sweetheart_settle: 0.3, jelly_settle: 0.3, // 27 Dec: the sweets and the seat are the read
   register: 0.4, shelf: 0.42, pantry: 0.42, wine_rack: 0.42, linen_press: 0.42, display_case: 0.4, pot_belly_stove: 0.55, // 24 Dec: the front is the read at 32 px
 };

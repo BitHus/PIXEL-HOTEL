@@ -74,7 +74,7 @@
     {"level":72,"materials":{"amber":2}},
     {"level":73,"furniture":["copper_kettle"]},
     {"level":74,"materials":{"starcore_seed":1}},
-    {"level":75,"later":"The great hearth, three cells wide","icon":"house"},
+    {"level":75,"furniture":["great_hearth"],"note":"Your own great hearth, three cells wide","milestone":true},
     {"level":76,"materials":{"tidestone":4}},
     {"level":77,"materials":{"mithril_bar":2}},
     {"level":78,"furniture":["pewter_rack"]},

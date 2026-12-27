@@ -52,8 +52,7 @@ const NO_EMBER: [number, number, number, number] = [0, 0, 0, -1];
 const NO_HALO: [number, number, number] = [0, 0, 0];
 
 /** One tongue: a 6-sided lathe of PROFILE, r x h, at (x, z), leaning by tilt (radians, around z then x). */
-function tongue(b: Buf, r: number, h: number, x: number, z: number, tiltZ: number, tiltX: number, ramp: Ramp, ph: number): void {
-  const SEG = 6;
+function tongue(b: Buf, r: number, h: number, x: number, z: number, tiltZ: number, tiltX: number, ramp: Ramp, ph: number, SEG = 6): void {
   const rot = new THREE.Euler(tiltX, 0, tiltZ);
   const ring = (i: number): { p: THREE.Vector3; t: number }[] => {
     const [rs, hs] = PROFILE[i]!;
@@ -105,18 +104,28 @@ const geos = new Map<string, THREE.BufferGeometry>();
 /** CH6 'props at 1.3x': a flame of the old size param is drawn 1.4x as big (the cone was too small to read on a phone). */
 export const FLAME_SCALE = 1.4;
 
-/** The flame of size s (the old cone was 0.55 s wide and 1.8 s tall), base at y = 0. Cached per size; never dispose it. */
-export function flameGeometry(size: number): THREE.BufferGeometry {
-  const key = size.toFixed(4);
+/** 'tongues' = the common flame; 'hearth' = three fat drops side by side on a wide bed of logs (the great hearth). Both one draw call. */
+export type FlameLook = 'tongues' | 'hearth';
+const DROP: Ramp = [[0, 'gold'], [0.3, 'orange'], [0.6, 'orange'], [1, 'red']];
+
+/** The flame of size s (the old cone was 0.55 s wide and 1.8 s tall), base at y = 0. Cached per size and look; never dispose it. */
+export function flameGeometry(size: number, look: FlameLook = 'tongues'): THREE.BufferGeometry {
+  const key = `${look}${size.toFixed(4)}`;
   let g = geos.get(key);
   if (g) return g;
   const s = size * FLAME_SCALE;
   const b: Buf = { pos: [], col: [], sway: [], ph: [], ember: [], halo: [] };
   halo(b, 1.7 * s, 0.75 * s); // first: drawn under the tongues (one mesh draws in index order)
-  tongue(b, 0.34 * s, 1.15 * s, -0.3 * s, 0.04 * s, 0.32, 0.05, SIDE, 2.1);
-  tongue(b, 0.3 * s, 1.0 * s, 0.3 * s, -0.05 * s, -0.36, -0.05, SIDE, 4.2);
-  tongue(b, 0.3 * s, 1.25 * s, 0.04 * s, -0.24 * s, 0, -0.3, SIDE, 5.3);
-  tongue(b, 0.52 * s, 2.0 * s, 0, 0.02 * s, 0, 0, MAIN, 0);
+  if (look === 'hearth') {
+    tongue(b, 0.4 * s, 1.55 * s, -1.24 * s, 0.1 * s, 0.06, 0, DROP, 2.1, 5);
+    tongue(b, 0.36 * s, 1.4 * s, 1.18 * s, 0.1 * s, -0.06, 0, DROP, 4.2, 5);
+    tongue(b, 0.62 * s, 2.45 * s, 0, 0, 0, 0, DROP, 0);
+  } else {
+    tongue(b, 0.34 * s, 1.15 * s, -0.3 * s, 0.04 * s, 0.32, 0.05, SIDE, 2.1);
+    tongue(b, 0.3 * s, 1.0 * s, 0.3 * s, -0.05 * s, -0.36, -0.05, SIDE, 4.2);
+    tongue(b, 0.3 * s, 1.25 * s, 0.04 * s, -0.24 * s, 0, -0.3, SIDE, 5.3);
+    tongue(b, 0.52 * s, 2.0 * s, 0, 0.02 * s, 0, 0, MAIN, 0);
+  }
   ember(b, 0.075 * s, -0.22 * s, 1.0 * s, 0.1 * s, 0.0, 2.2 * s);
   ember(b, 0.06 * s, 0.2 * s, 1.2 * s, -0.05 * s, 0.37, 2.0 * s);
   ember(b, 0.065 * s, 0.02 * s, 1.5 * s, 0.12 * s, 0.71, 2.4 * s);
@@ -196,8 +205,8 @@ export function flameMaterial(): THREE.MeshBasicMaterial {
 }
 
 /** A ready flame mesh of size s (base at its origin): one draw call, animates itself, never merged, casts no shadow. */
-export function flameMesh(s: number): THREE.Mesh {
-  const mesh = new THREE.Mesh(flameGeometry(s), flameMaterial());
+export function flameMesh(s: number, look?: FlameLook): THREE.Mesh {
+  const mesh = new THREE.Mesh(flameGeometry(s, look), flameMaterial());
   mesh.userData.dynamic = true;
   mesh.castShadow = false;
   mesh.receiveShadow = false;

@@ -68,7 +68,9 @@ describe('lights from furniture data', () => {
       // MI-11 Garden and Barn (shared/data/furniture/gardenBarn.json)
       'pumpkin_scarecrow', 'rose_arch',
       // MI-15 Hearth Supper (shared/data/furniture/hearthSupper.json)
-      'mulling_cauldron', 'ember_punch_bowl'].sort());
+      'mulling_cauldron', 'ember_punch_bowl',
+      // The gift of level 75 (shared/data/furniture/levelRewards.json)
+      'great_hearth'].sort());
     for (const t of FURNITURE_TYPES) {
       if (!t.light) continue;
       expect(PALETTE[t.light.color]).toBeDefined();

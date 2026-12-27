@@ -15,6 +15,7 @@ import { RETIRED_TABLE } from './retireRoundTable.ts';
 import { RETIRED_BAR_TYPES } from './modularBar.ts';
 import rewardData from '../data/bookRewards.json';
 import midwinterData from '../data/midwinter.json';
+import levelGiftData from '../data/levelGifts.json';
 import { applyChange } from './ledger.ts';
 import { RECIPES } from './crafting.ts';
 import { getCatchType, isCatchId, CATCH_TYPES } from './fish.ts';
@@ -165,6 +166,9 @@ export function sourceOf(id: string): string {
   if (id === RETIRED_TABLE || RETIRED_BAR_TYPES.includes(id)) parts.push('Retired (old saves)');
   if (isTrophy(id)) parts.push('Trophies'); // TP1: a full set's trophy (never a Book entry)
   if (isKeepsake(id)) parts.push("A regular's story"); // RG2: the end of a regular's story (shown on their Regulars page, never a Furniture entry)
+  // A piece ONLY a level gives says which level; anything with another source keeps its own line.
+  const level = parts.length > 0 ? undefined : (levelGiftData.gifts as { level: number; furniture?: string[] }[]).find((g) => g.furniture?.includes(id))?.level;
+  if (level !== undefined) parts.push(`Gift for level ${level}`);
   return parts.length > 0 ? parts.join(', ') : 'Unknown';
 }
 

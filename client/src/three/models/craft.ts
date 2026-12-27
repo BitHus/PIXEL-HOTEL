@@ -30,7 +30,7 @@ export const TONE = {
   // The set pieces (models/setCraft.ts, from the sheet setmeubels): dark neutral oak, blue-grey iron.
   setOak: '#8a6349', setOakLit: '#9a735a', setOakDark: '#6b5041', setOakDeep: '#7d5a45', setIron: '#6c7a8a', setIronLit: '#93a0ae',
   // Field stone, brick, copper and gold in their own colours (models/hearthCraft.ts and rewardCraft.ts, from the sheets oudmodel1 to 3).
-  field: '#85898f', fieldPale: '#9da0a3', fieldDark: '#6d7178', dressed: '#94979b', mortar: '#b9b4a9', brickSmoked: '#75504b', nightWool: '#2c3c66', nightWoolLit: '#3a4d7d', gold: '#cf9a3c', goldLit: '#e6bb5e', copperRose: '#b0694f',
+  field: '#85898f', fieldPale: '#9da0a3', fieldDark: '#6d7178', dressed: '#94979b', mortar: '#b9b4a9', brickSmoked: '#75504b', nightWool: '#2c3c66', nightWoolLit: '#3a4d7d', gold: '#cf9a3c', goldLit: '#e6bb5e', copperRose: '#b0694f', stoneware: '#8d6048',
   // Bone, bleached wood, sea stone, reed, silver and shell (models/boneCraft.ts, stageCraft.ts, shoreCraft.ts, from the sheets oudmodel4 to 8).
   bone: '#dcd5c6', boneShade: '#b9b09f', hide: '#5f4136', graveOak: '#786c63', graveOakLit: '#8a7d73', graveOakDark: '#62574f', drift: '#a39d95', driftLit: '#b7b1a8', driftDark: '#847d76',
   sea: '#7c9095', seaPale: '#90a3a6', seaDark: '#667a80', shell: '#e6c3c6', shellPale: '#f1e2e0', pearl: '#f0eef0', kelp: '#44703f', kelpDark: '#35592f', starfish: '#cf6f42', seaWool: '#33705f', plumWool: '#6a2a55',
@@ -45,7 +45,7 @@ const MADE_OF: Partial<Record<Tone, FinishMat>> = {
   tarn: 'wood', amber: 'wood', russet: 'wood', wainscot: 'wood', russetLit: 'wood', pewter: 'iron', honey: 'wood', oak: 'wood', chestnut: 'wood', walnut: 'wood', pale: 'wood', dark: 'wood', plum: 'wood', petrol: 'iron', steel: 'iron', brass: 'brass', brassDark: 'brass', wax: 'wax',
   iron: 'iron', ironPale: 'iron', ironDark: 'iron', copper: 'brass', copperLit: 'brass', copperShine: 'brass', vatStave: 'wood', cast: 'iron', castLit: 'iron', castTop: 'iron', vatOak: 'wood', vatOakDark: 'wood', brickRed: 'stone', brickRedLit: 'stone', brickDeep: 'stone', joint: 'stone', brick: 'stone', brickPale: 'stone', clay: 'stone', clayPale: 'stone', stone: 'stone', stonePale: 'stone',
   ashlar: 'stone', ashlarPale: 'stone', ashlarDark: 'stone', ashlarJoint: 'stone', castleOak: 'wood', castleOakLit: 'wood', castleOakDark: 'wood', setOak: 'wood', setOakLit: 'wood', setOakDark: 'wood', setOakDeep: 'wood', setIron: 'iron', setIronLit: 'iron',
-  field: 'stone', fieldPale: 'stone', fieldDark: 'stone', dressed: 'stone', mortar: 'stone', brickSmoked: 'stone', gold: 'brass', goldLit: 'brass', copperRose: 'brass',
+  field: 'stone', fieldPale: 'stone', fieldDark: 'stone', dressed: 'stone', mortar: 'stone', brickSmoked: 'stone', gold: 'brass', goldLit: 'brass', copperRose: 'brass', stoneware: 'stone',
   graveOak: 'wood', graveOakLit: 'wood', graveOakDark: 'wood', drift: 'wood', driftLit: 'wood', driftDark: 'wood', sea: 'stone', seaPale: 'stone', seaDark: 'stone', silver: 'brass', silverLit: 'brass', reed: 'wood', reedPale: 'wood', reedGrey: 'wood', cord: 'wood', cordLit: 'wood',
 };
 const matOf = (t: Tone): FinishMat => MADE_OF[t] ?? 'plain';
@@ -81,6 +81,8 @@ export interface BoardOpts {
   rot?: V3;
   /** Casts no shadow of its own (thin trim). */
   trim?: boolean;
+  /** Faces nobody can ever see (against another part or the floor), left out: '-y', '+z' ... */
+  open?: readonly `${'-' | '+'}${Axis}`[];
 }
 export interface TurnOpts {
   rot?: V3;
@@ -188,7 +190,7 @@ export class Craft {
         const out = [0, 0, 0];
         out[a] = s;
         // The cut end of a board is a shade darker than its face.
-        for (let i = 0; i + 1 < lb.length; i++) for (let j = 0; j + 1 < le.length; j++)
+        if (!o.open?.includes(`${s < 0 ? '-' : '+'}${'xyz'[a] as Axis}`)) for (let i = 0; i + 1 < lb.length; i++) for (let j = 0; j + 1 < le.length; j++)
           face([point(a, s * half[a]!, b, lb[i]!, e, le[j]!), point(a, s * half[a]!, b, lb[i + 1]!, e, le[j]!), point(a, s * half[a]!, b, lb[i + 1]!, e, le[j + 1]!), point(a, s * half[a]!, b, lb[i]!, e, le[j + 1]!)], out, a === grain ? 0.86 : 1);
         if (c <= 0) continue;
         // The worn edges along axis e, between the faces of a and b.
@@ -363,7 +365,7 @@ export class Craft {
 
   /**
    * A half-round arch standing on (x, y), its front at z: rIn to rOut, `depth` deep. With `fill` = [half width, height] its outside is a
-   * rectangle: the board an arch is sawn from.
+   * rectangle: the board an arch is sawn from. rOut = rIn without `fill` = only the inside, a lining.
    */
   arch(rIn: number, rOut: number, depth: number, tone: Tone, x: number, y: number, z: number, segs = 8, fill?: readonly [number, number]): this {
     const c = toneOf(tone);
@@ -379,9 +381,9 @@ export class Craft {
       const [mx, my] = at(i + 0.5);
       const out = (cx: number, sy: number): [number, number] => (fill ? [cx * fill[0], fill[1]] : [cx * rOut, sy * rOut]);
       const [a, b] = [out(c0, s0), out(c1, s1)];
-      quad([[c0 * rIn, s0 * rIn, 0], [...a, 0], [...b, 0], [c1 * rIn, s1 * rIn, 0]], [0, 0, 1], 1);
+      if (fill || rOut > rIn) quad([[c0 * rIn, s0 * rIn, 0], [...a, 0], [...b, 0], [c1 * rIn, s1 * rIn, 0]], [0, 0, 1], 1);
       quad([[c0 * rIn, s0 * rIn, 0], [c1 * rIn, s1 * rIn, 0], [c1 * rIn, s1 * rIn, -depth], [c0 * rIn, s0 * rIn, -depth]], [-mx, -my, 0], 0.8);
-      if (!fill) quad([[...a, 0], [...a, -depth], [...b, -depth], [...b, 0]], [mx, my, 0], 1.25);
+      if (!fill && rOut > rIn) quad([[...a, 0], [...a, -depth], [...b, -depth], [...b, 0]], [mx, my, 0], 1.25);
     }
     this.add(geometry(pos, nor, col), tone, [x, y, z], undefined, true);
     return this;
@@ -453,6 +455,76 @@ export class Craft {
       tri([low[i]!, low[j]!, top[j]!], 1);
       tri([low[i]!, top[j]!, top[i]!], 1);
       if (i > 0 && j > 0) tri([top[0]!, top[i]!, top[j]!], 1);
+    }
+    this.add(geometry(pos, nor, col), tone, [0, 0, 0], undefined, true);
+    return this;
+  }
+
+  /**
+   * A rounded stone on any wall: `face(a, b, h)` = the point at (a along, b up) h proud of it, `poly` = its room, counter-clockwise in (a, b), straight or
+   * bent with the wall. Its shading bends over the rim, so it reads as a pillow for few triangles. `rim(p, q)` per side: 'joint' (default: down into the
+   * mortar), 'corner' (round the corner of the building: over to the face beside it) or 'meet' (the other half of that corner: nothing to draw).
+   */
+  stoneOn(face: (a: number, b: number, h: number) => V3, poly: readonly (readonly [number, number])[], tone: Tone, o: { proud?: number; gap?: number; inset?: number; sink?: number; rim?: (p: readonly [number, number], q: readonly [number, number]) => 'joint' | 'corner' | 'meet' } = {}): this {
+    const { proud = 0.038, gap = 0.011, sink = 0.02 } = o;
+    let inset = o.inset ?? 0.034;
+    const own = 0.92 + hash(this.seed++, 9) * 0.16;
+    const c = toneOf(tone);
+    const n = poly.length;
+    const rims = poly.map((p, i) => o.rim?.(p, poly[(i + 1) % n]!) ?? 'joint');
+    const outs = poly.map((p, i) => { const q = poly[(i + 1) % n]!; const l = Math.hypot(q[0] - p[0], q[1] - p[1]); return [(q[1] - p[1]) / l, (p[0] - q[0]) / l] as const; });
+    const over = proud - inset * 0.8;
+    // The corner where side i - 1 and side i, moved in by their own share, cross.
+    const ring = (by: (r: 'joint' | 'corner' | 'meet', way: readonly [number, number]) => number): [number, number][] => poly.map((p, i) => {
+      const k = (i + n - 1) % n;
+      const [u, v] = [outs[k]!, outs[i]!];
+      const det = u[0] * v[1] - u[1] * v[0];
+      const [s, t] = [-by(rims[k]!, u), -by(rims[i]!, v)];
+      return Math.abs(det) < 0.05 ? [p[0] + v[0] * t, p[1] + v[1] * t] : [p[0] + (s * v[1] - t * u[1]) / det, p[1] + (t * u[0] - s * v[0]) / det];
+    });
+    // Round a corner both faces step level, along a, also where the corner leans (a hood): so their points are the same.
+    const crownRing = (): [number, number][] => ring((r, way) => (r === 'joint' ? gap + inset : -over * Math.abs(way[0])));
+    let top = crownRing();
+    // A small stone gets a smaller rim: its crown may never fold over itself.
+    for (let k = 0; k < 5 && top.some((p, i) => { const [q, a, b] = [top[(i + 1) % n]!, poly[i]!, poly[(i + 1) % n]!]; return (q[0] - p[0]) * (b[0] - a[0]) + (q[1] - p[1]) * (b[1] - a[1]) <= 0; }); k++) {
+      inset *= 0.6;
+      top = crownRing();
+    }
+    const low = ring((r) => (r === 'joint' ? gap : 0));
+    const at = (p: readonly [number, number], h: number, outA: number, outB: number, up: number): { p: THREE.Vector3; n: THREE.Vector3 } => {
+      const e = 0.002;
+      const m = new THREE.Vector3(...face(p[0], p[1], h));
+      const ea = new THREE.Vector3(...face(p[0] + e, p[1], h)).sub(m).normalize();
+      const eb = new THREE.Vector3(...face(p[0], p[1] + e, h)).sub(m).normalize();
+      const eh = new THREE.Vector3(...face(p[0], p[1], h + e)).sub(m).normalize();
+      return { p: m, n: eh.multiplyScalar(up).addScaledVector(ea, outA).addScaledVector(eb, outB).normalize() };
+    };
+    type Corner = ReturnType<typeof at>;
+    const pos: number[] = [];
+    const nor: number[] = [];
+    const col: number[] = [];
+    const ab = new THREE.Vector3();
+    const tri = (x: Corner, y: Corner, z: Corner, k: number): void => {
+      ab.subVectors(y.p, x.p).cross(z.p.clone().sub(x.p));
+      if (ab.lengthSq() < 1e-12) return;
+      for (const v of ab.dot(x.n) + ab.dot(y.n) + ab.dot(z.n) < 0 ? [x, z, y] : [x, y, z]) { pos.push(...v.p.toArray()); nor.push(...v.n.toArray()); col.push(c.r * k * own, c.g * k * own, c.b * k * own); }
+    };
+    const crown = top.map((p, i) => { const [u, v] = [outs[(i + n - 1) % n]!, outs[i]!]; return at(p, proud, (u[0] + v[0]) * 0.27, (u[1] + v[1]) * 0.27, 1); });
+    for (let i = 1; i + 1 < n; i++) tri(crown[0]!, crown[i]!, crown[i + 1]!, 1);
+    const turned = (i: number, p: readonly [number, number]): Corner => { const w = outs[i]!; return at([p[0] + Math.sign(w[0]) * (proud - over), p[1]], over, w[0], w[1], 0.4); };
+    // Where two joints meet at the corner of the building both faces end in the same point, so nothing gapes.
+    const foot = (i: number, p: readonly [number, number], bare = false): Corner => at(p, bare ? 0 : -sink, outs[i]![0], outs[i]![1], 0.45);
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      if (rims[i] === 'meet') continue;
+      const corner = rims[i] === 'corner';
+      const [a, b] = corner ? [turned(i, top[i]!), turned(i, top[j]!)] : [foot(i, low[i]!, rims[(i + n - 1) % n] !== 'joint'), foot(i, low[j]!, rims[j] !== 'joint')];
+      tri(crown[i]!, a, b, corner ? 1.06 : 0.94);
+      tri(crown[i]!, b, crown[j]!, corner ? 1.06 : 0.94);
+      if (corner) {
+        tri(crown[i]!, a, foot((i + n - 1) % n, low[i]!, true), 0.94);
+        tri(crown[j]!, b, foot(j, low[j]!, true), 0.94);
+      }
     }
     this.add(geometry(pos, nor, col), tone, [0, 0, 0], undefined, true);
     return this;
