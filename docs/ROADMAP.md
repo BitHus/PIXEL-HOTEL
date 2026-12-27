@@ -21,11 +21,15 @@ level rewards; one colour per drink on the taps (R21-TR-2); order card shows ing
 every find says what it is for (R21-LOOP-3); light pillar on rare loot (R22-FIGHT-7); seed pouches and buried chests on the land;
 missing sounds (R22-AUDIO-1); no black void around places (R22-PLACE-4); large turning doll in the wardrobe (R21-LOOK-W7).
 
+**Owner, 27 Dec: NO reward pouches or chests in the tavern.** They belong to mining, fishing, the crypt and events; the tavern is the calm place to earn gems. Not in the code yet: `tavern_pouch` and `night_crate` are still on (shared/src/config/surprise.ts).
+
+Built 27 Dec (in the bundle, not live; checked in git and code, nothing played): level gifts B1 (a gift for every level 2 to 100, shared/src/levelGifts.ts; the level 100 cloak is only named), the large wardrobe doll (R21-LOOK-W7), find use (R21-LOOP-3), missing sounds (R22-AUDIO-1, nobody listened), 25 old furniture pieces remade, two rounds of play-test fixes (empty taps, phantom sword, forge view, crypt bell, fist on the square, dig hold, message buttons, clothing colours, beach view, garden door, first ale).
+
 Added (was missing):
-- Max level 100; skip the cook / tap / cut games from 40; first helper at 50, second at 60; something to wear at 100. (part done: max level 100 is built, shared/data/levels.json; the rest is not)
+- Max level 100; skip the cook / tap / cut games from 40; first helper at 50, second at 60; something to wear at 100. (part done: max level 100 is built, shared/data/levels.json; the rest is not) (27 Dec: level gifts B1 built, a gift for every level 2 to 100.)
 - A short chopping game at the cutting board.
 - Fitting room (doll beside every model, scale check) and one-tap brewing.
-- Replace the remaining old models.
+- Replace the remaining old models. (part done 27 Dec: 25 old furniture pieces remade, market goods rounder, lantern post)
 - The owner's dog (cocker) as an unlockable pet. (built: the cocker can be adopted at the castle square for gems, shared/src/dog.ts, live)
 
 Parked (stays listed below, do not build now):
@@ -75,7 +79,7 @@ Source of order: Game vault `06 Team/Bouwlijst.md` (kept by the manager; grows a
   - [ ] Hired staff, seen as people with a character, take over serving, the bar and the kitchen; helping by hand always stays possible. L. SAVE. staff1, D-TR10, R21-TR-9.
   - [ ] An order card shows the ingredients, so you see from the bar what you still need. S-M. (owner references 22 Dec)
   - [ ] You build the tavern out yourself: more rooms, walls to fill, showpieces you earned. L, needs a short design first; the shape stays one fixed tavern, so say how the two fit.
-  - [x] A pouch from a thankful guest and a crate after a good night (V8). BUILT 27 Dec (claude/buidel28-27dec): first pouch after 5 paying guests in a row, then every 12; evening chest at 3 / 6 / 10 paid guests; no SAVE bump. Open: the five Last Call pieces need sheets, models and icons (SURPRISE_SET_ENABLED.last_call stays off until then); a tester decides whether 10 for gold is right (a bot with full taps and four seats gets gold in most nights).
+  - [x] A pouch from a thankful guest and a crate after a good night (V8). BUILT 27 Dec (claude/buidel28-27dec): first pouch after 5 paying guests in a row, then every 12; evening chest at 3 / 6 / 10 paid guests; no SAVE bump. Open: the five Last Call pieces need sheets, models and icons (SURPRISE_SET_ENABLED.last_call stays off until then); a tester decides whether 10 for gold is right (a bot with full taps and four seats gets gold in most nights). OWNER 27 Dec (later): not in the tavern; pouches and chests belong to mining, fishing, crypt and events. To do: take them out of the tavern.
   - [x] You see which tap holds what by its colour. S. R21-TR-2. (built: a glass tube in the drink's colour on every tap, client/src/three/tavern/barLooks3d.ts)
   - [ ] A lit hearth makes the guests near it happy faster. S-M. R21-TAV-1.
   - [ ] Friends among the regulars talk to each other over several evenings. S per pair. R22-GUEST-2. (part done: two lines per friend pair, shared/data/regulars.json)
@@ -140,7 +144,7 @@ Source of order: Game vault `06 Team/Bouwlijst.md` (kept by the manager; grows a
   - [ ] Frog chapters 2 to 6. L. (vault Verhaal met de kikker)
   - [ ] A short road for each new place that ends with something you made. M. R21-GT-5.
 - SOUND, UI, SPEED
-  - [ ] One round of really listening everywhere, then the missing sounds. S + M. R22-AUDIO-1.
+  - [ ] One round of really listening everywhere, then the missing sounds. S + M. R22-AUDIO-1. (part done 27 Dec: sounds built, nobody listened)
   - [x] The word is 'gems' everywhere: 'coins' is still on the carnival prizes and odds, the menu variety line, the save summary, a shop hub line, a stall line and some talk lines. S. R21-WORD-1. (built: player lines say gems, e.g. houseBonus.ts, saveSummary.ts; only item names, guest sayings and the gold exchange say coins)
   - [ ] Automatic checks for overlap, small buttons and layers, then a pass per crowded panel (catalog first). S + M. R21-UI-1 to 3. (part done: e2e/overlap.mjs exists, not part of npm run check)
   - [ ] The game starts faster on a phone. M. AD2. And stop building the frozen 2D pages. M. AD3.
@@ -173,9 +177,9 @@ NOT CERTAIN: grey squares on ore (OP-5; the ore was redrawn since, nobody noted 
 | Square, town, world | Places feel unconnected | Weak: islands in a dark void; the park is best | List and way in words built | R21-WORLD-2 (measure), then R22-PLACE-4 | Village town and woodland live; Tapstraat behind ?world=big (made before the village: check it still fits) |
 | Events | First feast task sits outside the tavern | Midwinter mark above the stall open | Pill built and fixed | R21-EVENT-5, R21-EVENT-0 | Part built |
 | Online | Little to do on a visit | ? | Room list without tabs | R22-VISIT-2, R21-HB-C | Open |
-| Audio | n/a | n/a | ? | R22-AUDIO-1 | Four crypt sounds in the bundle, nobody listened |
+| Audio | n/a | n/a | ? | R22-AUDIO-1 | Missing sounds built 27 Dec, nobody listened |
 | UI overall | n/a | n/a | Catalog crowded at 360 px; checks missing | R21-UI-1 to 3, then a pass per panel | Open |
-| Items, clothing | Sets wearable, half still without a source | Nine set pieces redrawn | Wardrobe: the doll is too small | R21-LOOK-W7, V8 + V9 | Part built |
+| Items, clothing | Sets wearable, half still without a source | Nine set pieces redrawn | Wardrobe doll large now (27 Dec) | R21-LOOK-W7, V8 + V9 | Part built |
 | First hour | Never timed cold | First view open | Guide bubble stays in every place (check) | R21-SHIP-2 | Open, wave 4 |
 
 **NEXT, THE REDESIGNS** (22 Dec; the specs are in the Game vault, 03 Ontwerp. A package = one session, gameplay + looks + UI at four angles. No SAVE bump in any of them; only K3 needs a new GameAPI action. All numbers are proposals until simulated.)
@@ -223,7 +227,7 @@ NOT CERTAIN: grey squares on ore (OP-5; the ore was redrawn since, nobody noted 
   - [ ] R22-PLACE-2 THE OLD FARM: a purpose, or finish BIG-LAND-6 and let it merge into the land. Decide first. S to decide.
   - [ ] R22-PLACE-3 THE HOTEL ROOM: a visible reason to be there and a first corner that is furnished. Start from Habbo rooms, R21-HB-G and R22-VISIT-2. M.
   - [ ] R22-PLACE-4 NO ISLAND IN A VOID: what you see past the edge of tavern, hotel, park and farm. Goes with R21-WORLD-1 and the rest of R21-LOOK-W3. M. three+art. (part done: garden ground round the tavern and room, client/src/three/yard/yard3d.ts)
-  - [ ] R22-AUDIO-1 ONE LISTENING ROUND: someone plays every area with the sound on (the crypt hit, the reel, the mine) and writes down what is missing; the mine spec also asks for a sound per depth band. S to listen.
+  - [ ] R22-AUDIO-1 ONE LISTENING ROUND: someone plays every area with the sound on (the crypt hit, the reel, the mine) and writes down what is missing; the mine spec also asks for a sound per depth band. S to listen. (part done 27 Dec: missing sounds built, client/src/three/audio/actionCues3d.ts; nobody listened; depth-band sounds not checked)
 
 **NEXT, SMALLER IDEAS** (research ideas of 21 Dec, one line each: player action; pattern; size. Full table with what would disprove each: vault 03 Ontwerp/Ontwerpproeven. An agent picks ONE and checks the existing code first)
 - R21-TAV-1 HEARTH BONUS: a guest seated within 3 cells of a lit hearth gets happy faster, so the hearth is placed with a reason; Travellers Rest cold guests, ours a bonus and never a penalty; inside the house bonus cap, align with C11 first. S-M. shared+three.
