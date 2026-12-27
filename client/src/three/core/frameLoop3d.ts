@@ -70,6 +70,11 @@ export interface FrameLoop3dHooks {
   viewFocus?(): { x: number; z: number } | null;
   /** F1: the close fishing view (line out, catch held up), null = none (or switched off: viewFocus only). */
   fishShot?(): FishShot | null;
+  /** A close look with its own lens (pouring, tavern/pourScene3d.ts), and from which side it looks; null = the room's camera. */
+  eye?(): THREE.Camera | null;
+  eyeGround?(): { x: number; z: number } | null;
+  /** Draws a frame of that close look (its own light on the same room). */
+  drawEye?(render: () => void): void;
   /** Your land: a line is out or a catch held up (the hidden doll and the rod in its hand are then drawn as one, avatarXray3d showHeld). */
   pondHand?(): boolean;
 }
@@ -191,15 +196,18 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
     }
     view.world.animate(t);
     stage.setWarmth(view.world.hearthWarmth?.() ?? 1); // the hall fire warms the whole room (tavern/hearthWarmth.ts)
-    view.world.cutaway(g.x, g.z, dt);
-    view.cutaway(g);
-    view.fadeBlockers(me.c.root.position, g, now);
+    const eye = h.eye?.() ?? rig.camera;
+    const side = h.eyeGround?.() ?? g;
+    view.world.cutaway(side.x, side.z, dt);
+    view.cutaway(side);
+    if (eye === rig.camera) view.fadeBlockers(me.c.root.position, g, now);
     // Only behind the service partition. Stop before the counter so legs stay hidden behind the bar.
     const partition = me.carryingBatch && g.z > 0 ? roomApart(view.room) : null;
     const behind = partition !== null && me.pos.y < partition.shift;
     const through = places.current.shade === true || townAvatar() !== null || view.avatarBehind;
     xray.update(me.c.root, (through || behind) && me.c.root.visible, through ? 'through' : false);
-    view.world.cull?.(rig.camera); // SQ3: the square's tight box cull (after every camera move of this frame)
-    if (!worldCovered()) stage.renderer.render(stage.scene, rig.camera); // a drawn close look fills a phone's screen
+    view.world.cull?.(eye); // SQ3: the square's tight box cull (after every camera move of this frame)
+    const draw = (): void => stage.renderer.render(stage.scene, eye);
+    if (!worldCovered()) eye !== rig.camera && h.drawEye ? h.drawEye(draw) : draw(); // a drawn close look fills a phone's screen
   }
 }

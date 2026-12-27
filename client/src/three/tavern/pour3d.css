@@ -1,6 +1,6 @@
-/* SERVING LOOP 4 DEC (docs/PLAN-SERVING-LOOP-4DEC.md): the pour gauge over the tap stand (pour3d.ts) and the grade word.
-   IN THE WORLD (owner 26 Dec): the .pour3d box stands over the tap and carries the gauge (pourGauge.ts), the cue pill, the foam flecks, the streak
-   badge and the tap's slot (the only part that takes a touch). .pour3d-view is the drawn stove of the stirring (stirPicture.ts). */
+/* POURING OVER YOUR OWN SHOULDER (owner 27 Dec, sheet tapscherm.png B): the picture is the world itself (pourScene3d.ts); here are the low panel under it
+   (one line, the Hold button in the taupe wood of the other buttons, what is left on the tap, a way back), the grade word, the foam flecks and the
+   streak at the glass. .pour3d-view is the drawn stove of the stirring (stirPicture.ts). */
 #ui .pour3d-view {
   position: fixed;
   z-index: 0;
@@ -28,36 +28,126 @@
 #ui:has(.pour3d-view:not([hidden]):not(.framed)) :is(.world-marks, .visitor-tags, .popup-layer) {
   visibility: hidden;
 }
-#ui .pour3d-gauge {
-  position: absolute;
-  left: -50px;
-  bottom: 0;
-  width: 92px;
-  height: 98px;
-  overflow: visible;
-  filter: drop-shadow(0 3px 0 rgba(24, 20, 37, 0.35));
-}
-#ui .pg-over { opacity: 0.55; }
-#ui .pg-rays { opacity: 0; }
-#ui .pour3d[data-phase='window'] .pg-over { opacity: 0.9; }
-#ui .pour3d:is([data-phase='window'], [data-result='perfect']) .pg-rays { opacity: 1; }
-#ui .pour3d:not([data-result])[data-phase='over'] .pour3d-gauge { animation: pour3d-shake 0.16s linear infinite; }
-#ui .pour3d[data-result='perfect'] .pour3d-gauge { animation: pour3d-cheer 0.3s ease-out; transform-origin: 50% 100%; }
-@keyframes pour3d-shake { 25% { transform: translateX(-2px); } 75% { transform: translateX(2px); } }
-@keyframes pour3d-cheer { 40% { transform: scale(1.14); } }
-#ui .pour3d-slot { position: absolute; left: 50px; bottom: 22px; pointer-events: auto; }
-#ui .pour3d-slot[hidden] { display: none; }
-#ui .pour3d-slot .slot { width: 48px; height: 48px; background: var(--ui-hud); }
 #ui .pour3d {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  font-family: var(--font);
+}
+/* What hangs at the rim of the glass. */
+#ui .pour3d-at {
   position: absolute;
   left: 0;
   top: 0;
-  z-index: 30;
   width: 0;
   height: 0;
-  pointer-events: none;
-  user-select: none;
+}
+#ui .pour3d-panel {
+  --hold: 92px;
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  translate: -50% 0;
+  box-sizing: border-box;
+  width: min(100%, 420px);
+  display: grid;
+  grid-template: 'cue cue cue' 24px 'back hold slot' auto / 1fr auto 1fr;
+  align-items: center;
+  justify-items: center;
+  gap: 4px 0;
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+  border-radius: 16px 16px 0 0;
+  background: var(--ui-bg-solid);
+  box-shadow: inset 0 2px 0 rgba(255, 246, 224, 0.1), 0 -2px 0 #181425;
+  pointer-events: auto;
+  touch-action: none;
+  animation: pour3d-up 0.22s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+@keyframes pour3d-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+#ui .pour3d-panel button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none center top / 100% auto no-repeat;
+  box-shadow: none;
   font-family: var(--font);
+  color: #fff6e0;
+  text-shadow: 0 2px 0 #181425;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  cursor: pointer;
+}
+#ui .pour3d-panel .pour3d-hold {
+  grid-area: hold;
+  width: var(--hold);
+  height: calc(var(--hold) * 1.072);
+  background-image: url('../../assets/ui/knoppen/hand.webp');
+  font-size: 22px;
+}
+#ui .pour3d-hold span {
+  transform: translateY(-5px);
+}
+#ui .pour3d-panel .pour3d-hold.down {
+  background-image: url('../../assets/ui/knoppen/hand-down.webp');
+  background-position: center bottom;
+}
+#ui .pour3d-hold.down span {
+  transform: translateY(1px);
+}
+#ui .pour3d-panel .pour3d-back {
+  grid-area: back;
+  width: 48px;
+  height: 52px;
+  background-image: url('../../assets/ui/knoppen/hand.webp');
+}
+#ui .pour3d-back::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  margin: -4px 0 0 5px;
+  border: solid #fff6e0;
+  border-width: 0 0 4px 4px;
+  rotate: 45deg;
+}
+#ui .pour3d-panel .pour3d-back:active {
+  background-image: url('../../assets/ui/knoppen/hand-down.webp');
+}
+#ui .pour3d-slot {
+  grid-area: slot;
+}
+#ui .pour3d-slot .slot {
+  width: 48px;
+  height: 48px;
+}
+#ui .pour3d :is(.pour3d-back, .pour3d-slot, .pour3d-cue) {
+  transition: opacity 0.12s;
+}
+#ui .pour3d .off {
+  opacity: 0;
+  pointer-events: none;
+}
+/* A phone on its side: the panel lies lower still. */
+@media (max-height: 480px) {
+  #ui .pour3d-panel {
+    --hold: 68px;
+    grid-template-rows: 20px auto;
+    padding-top: 4px;
+  }
+}
+/* The view is close: what belongs to the walk through the room waits (the player, the gems and the Menu stay). */
+#ui.pour-close > :is(.g2, .hotbar, .side-buttons, .rot3d, .letter-env, .orders-strip, .rl3d, .hb3d, .hud3d-col, .st3d-rest, .toast.ui-hud:not(.toast-warn)),
+#ui.pour-close :is(.world-marks, .visitor-tags, .popup-layer, .speech3d) {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
 #ui .pour3d[hidden],
 #ui .pour3d-grade[hidden] {
@@ -75,43 +165,32 @@
 #ui:has(.gm3d-back:not([hidden])) .visitor-tags {
   display: none !important;
 }
-#ui .pour3d-cue[hidden] {
-  display: none;
-}
 #ui .pour3d-cue {
-  position: absolute;
-  left: 50%;
-  bottom: 106px;
-  translate: -50% 0;
-  min-height: 30px;
-  box-sizing: border-box;
-  display: grid;
-  place-items: center;
-  padding: 4px 14px;
-  border-radius: var(--r-full);
-  background: var(--ui-hud);
-  box-shadow: var(--ui-surface);
-  color: var(--butter);
-  font-size: 15px;
-  line-height: 1.1;
+  grid-area: cue;
+  color: #fff6e0;
+  font-size: 18px;
+  line-height: 24px;
   white-space: nowrap;
-  text-shadow: 0 1px 0 #181425;
-}
-/* A soft "press here" breath on the waiting cue (the player knows the gauge wants a hold). */
-#ui .pour3d[data-phase='idle'] .pour3d-cue {
-  animation: pour3d-breathe 1.2s ease-in-out infinite alternate;
-}
-#ui .pour3d[data-phase='filling'] .pour3d-cue {
-  color: var(--ui-text, #ead4aa);
+  text-shadow: 0 2px 0 #181425;
 }
 #ui .pour3d[data-phase='window'] .pour3d-cue {
-  background: #265c42;
-  color: #fff6e0;
-  box-shadow: var(--ui-edge), 0 0 0 2px #63c74d, var(--ui-drop);
+  color: #8be36f;
 }
 #ui .pour3d[data-phase='over'] .pour3d-cue {
-  background: #a22633;
-  color: #fff6e0;
+  color: #ff9a8a;
+}
+/* A quick tap pours nothing: the line itself says how. */
+#ui .pour3d-cue.nudge {
+  animation: pour3d-nudge 0.36s ease-out;
+}
+@keyframes pour3d-nudge {
+  30% { transform: scale(1.16); }
+}
+/* Over the bright cask the word stands on its own dark plate. */
+#ui.pour-close .pour3d-grade {
+  padding: 7px 14px 8px;
+  border-radius: var(--r-full);
+  background: var(--ui-hud);
 }
 /* The grade word: pops up over the tap and rises away (1.1 s, the same as GRADE_SHOW_MS). */
 #ui .pour3d-grade {
@@ -148,11 +227,6 @@
   color: #63c74d;
 }
 
-@keyframes pour3d-breathe {
-  to {
-    transform: scale(1.06);
-  }
-}
 @keyframes pour3d-pop {
   0% {
     opacity: 0;
@@ -184,8 +258,8 @@
 }
 @media (prefers-reduced-motion: reduce) {
   #ui .pour3d-view,
-  #ui .pour3d .pour3d-gauge,
-  #ui .pour3d[data-phase='idle'] .pour3d-cue {
+  #ui .pour3d-panel,
+  #ui .pour3d-cue.nudge {
     animation: none;
   }
   #ui .pour3d-grade {
@@ -215,8 +289,8 @@
 /* PERFECT STREAK (owner YES 4 Dec, look only): a small 'x3' badge beside the glass while perfect pours follow in a row (pour3d.ts). */
 #ui .pour3d-streak {
   position: absolute;
-  left: 50px;
-  bottom: 76px;
+  left: 62px;
+  top: -4px;
   padding: 2px 7px;
   border-radius: var(--r-full);
   background: #265c42;
@@ -246,8 +320,6 @@
 /* LF3 POUR MOMENT (pour3d.ts RESULT_MS 600): after the release the gauge holds on its spot and 8 foam flecks fly from the rim (more lift and a gold tint on a perfect pour). Look only. */
 #ui .pour3d-flecks {
   position: absolute;
-  left: 50%;
-  top: -82px; /* the mug's rim */
   width: 0;
   height: 0;
 }
@@ -268,9 +340,6 @@
 #ui .pour3d[data-result='perfect'] .pour3d-flecks i {
   background: #fee761;
   box-shadow: 0 0 4px #feae34;
-}
-#ui .pour3d[data-result] .pour3d-cue {
-  visibility: hidden;
 }
 @keyframes pour3d-fleck {
   0% {

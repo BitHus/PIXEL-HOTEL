@@ -6,7 +6,6 @@ import { perfectPour } from '../../api/tablePayment.ts';
 import { ticketLine } from '../../api/midwinterServe.ts';
 import { tableStops } from '../../api/tableStops.ts';
 import { queueMaxOf, showTray } from './pitcher3d.ts';
-import { bakedCarryModel } from './carryModels3d.ts';
 import { ORDERS_LEARN_RENOWN } from '../../ui/ordersStripLogic.ts';
 import { RAMP_START_TOAST } from './renownText.ts';
 import {
@@ -59,7 +58,7 @@ import { setupWishGroup3d } from './wishGroup3d.ts';
 import { createPour3d } from './pour3d.ts';
 import { TAP } from '../models/stations.ts';
 import { LINEN } from '../people/look3d.ts';
-import { MugFill } from './mugFill3d.ts';
+import { PourScene3d } from './pourScene3d.ts';
 import { drawnWorld } from '../drawn/scene.ts';
 import { outsideNow } from '../game/outsideNow.ts';
 import { setupStir3d } from './stir3d.ts';
@@ -734,7 +733,15 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     // SERVE 17 DEC: a pour the API armed while the avatar on screen still walks counts as coming (the press is kept for it).
     coming: (at) => ((store.view.toTap === true && me.c.walking) || pourReady !== null) && (!goingFree() || !at || tapAt(at) !== null),
     standScreen: standAt,
+    rimScreen: () => (pourScene.on ? h.toScreen(pourScene.rim(guestSpot)) : null),
+    more: (spot) => tapOf(store.view.taps, spot.standUid, spot.slot) !== undefined && store.view.tray.length < (store.view.trayMax ?? TRAY_MAX) && !store.view.toTap,
+    gliding: () => pourScene.on && !pourScene.full,
+    walking: () => me.c.walking,
+    leave: () => void api.walk(me.pos),
   });
+  /** The close look over the doll's shoulder (27 Dec); its materials are made ready while nothing happens yet. */
+  const pourScene = new PourScene3d(h.scene);
+  let pourStand: THREE.Object3D | null = null;
   // POUR AT THE TAP (26 Dec): a tap on a filled tap goes there and pours; on an empty one it opens the slots with your bag under them.
   function standAt(uid: number, slot?: number): { x: number; y: number; foot: number } | null {
     const top = room.topOf(uid);
@@ -752,7 +759,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       const s = standAt(uid);
       if (!s) continue;
       const d = Math.hypot(at.x - s.x, at.y - (s.y + s.foot) / 2);
-      if (d > Math.max(40, (s.foot - s.y) * 0.8) || (best && d >= best.d)) continue;
+      if (d > Math.max(40, Math.min(170, (s.foot - s.y) * 0.8)) || (best && d >= best.d)) continue;
       const [a, b] = [standAt(uid, 0)!, standAt(uid, 1)!];
       best = { standUid: uid, slot: Math.hypot(at.x - a.x, at.y - (a.y + a.foot) / 2) <= Math.hypot(at.x - b.x, at.y - (b.y + b.foot) / 2) ? 0 : 1, d };
     }
@@ -776,8 +783,6 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     panels.openTaps(uid, slot);
   }
 
-  /** 24 DEC: the mug under the spout while a pour waits or runs. */
-  let tapMug: { item: MaterialId; mug: THREE.Group; fill: MugFill } | null = null;
   /** SERVE 17 DEC: the API's 'pour_ready' waiting for the avatar on screen to reach the tap (null = none). */
   let pourReady: { standUid: number; slot: number; item: MaterialId; guestId: number; since: number } | null = null;
   function armPour(): void {
@@ -1238,6 +1243,16 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     /** The chopping tables that help a cooking stove now (room/stationWork3d.ts). */
     prepping: (): ReadonlySet<number> => new Set([...(prep ?? [])].filter(([, l]) => l.mark).map(([uid]) => uid)),
     /** SLOT + BAG: a hold or right-click on a station (tap stand, casks) opens its slots. */
+    /** The close look at the tap: its camera while it is (partly) on screen, after the room's camera moved this frame. */
+    eye(from: THREE.OrthographicCamera): THREE.Camera | null {
+      if (!pourScene.on || room.room.id !== store.view.roomId) return null;
+      pourScene.aim(from, innerWidth, innerHeight);
+      return pourScene.camera;
+    },
+    eyeGround: () => (pourScene.on ? pourScene.ground() : null),
+    drawEye: (render: () => void) => pourScene.draw(h.scene, render),
+    /** Everything the close look needs is on the graphics card before the first pour. */
+    warmPour: (warm: (o: THREE.Object3D) => void) => warm(pourScene.root),
     slotsAt(at: { x: number; y: number }, ray: THREE.Raycaster): boolean {
       if (roomNow().id === store.view.roomId && !h.ui.classList.contains('away-from-tavern')) {
         const spot = tapAt(at);
@@ -1493,37 +1508,29 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       stir.update();
       drawMarks();
       const ps = pour.state;
-      // 24 DEC: a mug stands under the spout of the tap you pour from, and the drops fall into it (the stand may face any way).
       const stand = ps ? room.model(ps.standUid) : undefined;
-      if (stand && ps) {
-        if (tapMug?.item !== ps.item) {
-          tapMug?.mug.removeFromParent();
-          tapMug = { item: ps.item, mug: bakedCarryModel(ps.item, true), fill: new MugFill(ps.item) };
-          tapMug.mug.add(tapMug.fill.root);
-          tapMug.mug.userData.dynamic = true;
-          tapMug.mug.scale.setScalar(0.72);
-        }
-        if (tapMug.mug.parent !== stand) stand.add(tapMug.mug);
-        tapMug.mug.position.set(TAP.mug.x[ps.slot === 0 ? 0 : 1], TAP.mug.y, TAP.mug.z);
-        tapMug.fill.set(ps.fill, ps.over);
-      } else if (tapMug) {
-        tapMug.mug.removeFromParent();
-        tapMug = null;
+      // 27 DEC: over the doll's shoulder: a big cask and glass stand where the tap stand is, the doll holds the mug by its handle.
+      if (stand && ps && stand !== pourStand) {
+        pourStand = stand;
+        pourScene.place(stand.getWorldPosition(guestSpot), me.c.root.position);
       }
-      // 24 DEC: the doll works the tap: it turns to the stand, a hand at the lever of that side, and pulls as long as the press lasts.
-      if (ps && stand && !me.c.walking && (me.c.gestureNow === null || me.c.gestureNow === 'pour')) {
-        const at = stand.getWorldPosition(guestSpot);
+      pourScene.update(dt, pour.picture);
+      if (pourStand && !pourScene.on && !ps) pourStand = null;
+      if (pourScene.on && pourStand && !me.c.walking && (me.c.gestureNow === null || me.c.gestureNow === 'pour')) {
+        const at = pourStand.getWorldPosition(guestSpot);
         me.c.face(Math.atan2(at.x - me.c.root.position.x, at.z - me.c.root.position.z));
-        me.c.left = stand.localToWorld(LEVER.set(TAP.lever.x[ps.slot === 0 ? 0 : 1], 0, 0)).sub(at).dot(SIDE.set(1, 0, 0).applyQuaternion(me.c.root.quaternion)) < 0;
-        me.c.pull = ps.pressing ? 1 : 0;
+        me.c.left = false;
+        me.c.pull = pour.picture.running ? 1 : 0;
         if (me.c.gestureNow === null) me.c.gesture('pour');
-        // The other hand holds the mug under the spout.
-        const mug = stand.localToWorld(new THREE.Vector3(TAP.mug.x[ps.slot === 0 ? 0 : 1], TAP.mug.y + 0.12, TAP.mug.z));
-        me.c.reachTo(me.c.left ? 'R' : 'L', mug, 1, 0.5);
-      } else if (!ps && me.c.gestureNow === 'pour') me.c.gesture(null);
-      const top = ps?.pressing && stand ? stand.localToWorld(new THREE.Vector3(TAP.mug.x[ps.slot === 0 ? 0 : 1], TAP.spout, TAP.mug.z)) : null;
+        me.c.root.position.add(pourScene.step(LEVER));
+        me.c.root.updateMatrixWorld(true);
+        me.c.reachTo('L', pourScene.grip(LEVER));
+        me.c.reachTo('R', pourScene.rest(SIDE));
+        const down = pourScene.tray(LEVER);
+        me.trayGroup.position.lerp(me.c.root.worldToLocal(LEVER), down);
+      } else if (!pourScene.on && me.c.gestureNow === 'pour') me.c.gesture(null);
       if (room.room.kind !== 'cellar') casks.update(dt);
-      fx.update(dt, t, ps && top ? { top, drink: ps.item, fill: ps.fill } : null);
+      fx.update(dt, t, null);
       night.update(dt);
       moments.update(dt, t, store.view.open);
       feast.update(t, store.view.open);

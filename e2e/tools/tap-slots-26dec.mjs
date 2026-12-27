@@ -58,7 +58,7 @@ try {
     await wait(900);
     await shot('walk');
     log('point', await tapPoint(0), await state());
-    await page.waitForSelector('.pour3d:not([hidden]) .pour3d-gauge', { timeout: 20000 }).catch(async () => { await shot('no-gauge'); throw new Error('no gauge'); });
+    await page.waitForSelector('.pour3d:not([hidden]) .pour3d-hold', { timeout: 20000 }).catch(async () => { await shot('no-gauge'); throw new Error('no gauge'); });
     log('walk + gauge ms', Date.now() - t0);
     await wait(500);
     await shot('wait');
@@ -125,7 +125,7 @@ try {
     for (let i = 0; i < 3; i++) {
       await page.keyboard.down('c'); await wait(700); await page.keyboard.up('c');
       await wait(400);
-      if (i === 0) { for (let k = 0; k < 6; k++) { const q = await tapPoint(0); if (q.x > 50 && q.x < vw - 50 && q.y < vh * 0.7) break; await page.evaluate(() => { const { api, tavern } = window.__ph3d; const it = api.state.items.find((x) => x.typeId === 'tap_stand'); void tavern; return api.pourAt(it.uid, 0); }); await wait(2500); } await set({ tray: [] }); await tap(await tapPoint(0)); await page.waitForSelector('.pour3d:not([hidden]) .pour3d-gauge', { timeout: 20000 }).catch(() => log('no gauge turned')); }
+      if (i === 0) { for (let k = 0; k < 6; k++) { const q = await tapPoint(0); if (q.x > 50 && q.x < vw - 50 && q.y < vh * 0.7) break; await page.evaluate(() => { const { api, tavern } = window.__ph3d; const it = api.state.items.find((x) => x.typeId === 'tap_stand'); void tavern; return api.pourAt(it.uid, 0); }); await wait(2500); } await set({ tray: [] }); await tap(await tapPoint(0)); await page.waitForSelector('.pour3d:not([hidden]) .pour3d-hold', { timeout: 20000 }).catch(() => log('no gauge turned')); }
       await wait(600);
       await shot(`turned${i}`);
     }

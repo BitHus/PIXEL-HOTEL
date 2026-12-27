@@ -43,6 +43,8 @@ export interface PourControlHooks {
   atTap?: (screen: Point) => { standUid: number; slot: number } | null;
   /** The press on that tap went down: the caller asks for the pour (GameAPI.pourAt); wait() then starts it if the finger is still down. */
   reach?: (spot: { standUid: number; slot: number }) => void;
+  /** POURING VIEW (27 Dec): right after a mug the Hold button asks for the next one at the same tap (null = none left, or a full tray). */
+  again?: () => { standUid: number; slot: number } | null;
   /** A quick tap never pours, also not on the stand itself (it says how: onTapAway). */
   holdOnly?: boolean;
   /** CR5: a press went down while the avatar still walks to the tap (say 'Walking to the tap...'). Said once the press lasts POUR_AWAY_TAP_MS. */
@@ -202,6 +204,11 @@ export function createPourControl(h: PourControlHooks) {
       else if (!waiting && !h.blocked() && h.coming?.()) {
         early = 'key'; // CR5: a hold on the order card on the way to the tap
         h.onEarly?.();
+      } else if (!waiting && !h.blocked()) {
+        const spot = h.again?.();
+        if (!spot) return;
+        early = 'key';
+        h.reach?.(spot);
       }
     },
     holdEnd(): void {

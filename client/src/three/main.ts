@@ -223,10 +223,17 @@ async function start(): Promise<void> {
   const ray = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
   const rayAt = (s: Screen): THREE.Raycaster => {
-    ray.setFromCamera(ndc.set((s.x / innerWidth) * 2 - 1, -(s.y / innerHeight) * 2 + 1), rig.camera);
+    ray.setFromCamera(ndc.set((s.x / innerWidth) * 2 - 1, -(s.y / innerHeight) * 2 + 1), closeEye ?? rig.camera);
     return ray;
   };
-  const toScreen = (p: THREE.Vector3): { x: number; y: number } => rig.toScreen(p);
+  /** The lens of a close look (pouring over the shoulder) while it is on screen: taps and marks go through what you see. */
+  let closeEye: THREE.Camera | null = null;
+  const seen = new THREE.Vector3();
+  const toScreen = (p: THREE.Vector3): { x: number; y: number } => {
+    if (!closeEye) return rig.toScreen(p);
+    seen.copy(p).project(closeEye);
+    return { x: ((seen.x + 1) / 2) * innerWidth, y: ((1 - seen.y) / 2) * innerHeight };
+  };
   performance.mark('pb-hud');
   const { hud, toast, tavern, welcome, letter } = await setupTavernHud3d({
     api, ui, panels, popups, storage: storage3d, stage, view, me, particles, chatBus, toScreen,
@@ -506,7 +513,7 @@ async function start(): Promise<void> {
   const stationWork = new StationWork3d({
     view, particles, sfx: (n) => audio3d.sfx(n),
     machines: () => (view.room.kind === 'shop' ? machineStates(tavern.store.view, Date.now()) : new Map()),
-    prepping: () => tavern.prepping(), pouring: () => tavern.pour.state,
+    prepping: () => tavern.prepping(), pouring: () => null, // the big cask of the close look stands over the tap stand (tavern/pourScene3d.ts)
   });
   audio3d.onAnvil = (delays) => townSparks(particles, delays);
   const interactive = setupInteractive3d({ scene: stage.scene, work: (uid) => stationWork.poke(uid), view, ui, sfx: (n) => audio3d.sfx(n), tune: (n) => audio3d.tune(n), toggleLight: (uid) => usables.toggleLook(uid), hour: () => new Date().getHours(), lying: () => me.c.lying });
@@ -744,12 +751,19 @@ async function start(): Promise<void> {
     painting: () => paint.active,
     viewFocus: () => lake.focus(),
     fishShot: () => lake.shot(),
+    eye: () => (closeEye = tavern.eye(rig.camera)),
+    eyeGround: tavern.eyeGround,
+    drawEye: tavern.drawEye,
     pondHand: () => lake.pond.inHand,
     ticks: [bagLift, (now) => forge?.tick(now), (now) => nearCue.update(now), (now) => dog?.tick(now), recipes.tick, (now) => first.serving(now, mugFor()), (now) => first.orders(now, tavern.store.view.guests.filter((g) => g.phase === 'order' && g.order !== null), !roomAway() && !tavern.pour.closeUp && !me.c.walking && !rig.freeLooking && !build.busy && panels.open === null), (now) => placedMark.update(now), usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => stationWork.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now), (now) => companion?.tick(now), (now) => dowsing.tick(now), (now) => surprise.update(now)],
   });
   performance.mark('pb-wired');
   // The first frame is drawn: the title's last picture goes, and the other places' code comes in behind the tavern.
-  requestAnimationFrame(() => requestAnimationFrame(() => (titleGone(), void fetchPlaces())));
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    titleGone();
+    void fetchPlaces();
+    tavern.warmPour((o) => void stage.renderer.compileAsync(o, rig.camera, stage.scene).catch(() => undefined));
+  }));
   if (toSquare) askGoSquare();
   // COMING HOME (game/welcomeBack3d.ts, homeGo3d.ts): the frog's welcome comes at the first calm moment where the player stands.
   welcome.start(createHomeGo({
