@@ -9,6 +9,7 @@ import { blockStack } from './room.ts';
 import { realmKit } from './realm/testKit.ts';
 import { undoRealmLine } from './realm/undo.ts';
 import { placeRealmBlock } from './realm/place.ts';
+import { plantRealmTree } from './realm/trees.ts';
 import { kindOf } from './realm/grid.ts';
 import { ledgerMaterials } from './testState.ts';
 
@@ -124,5 +125,17 @@ describe('undoRealmLine', () => {
     expect(kindOf(g, cell.x, cell.y, cell.z)).toBe('air');
     expect(u.changed.length).toBeGreaterThan(0);
     expect(u.state.ledger.at(-1)!.reason).toBe('block_return');
+  });
+
+  it('AUDIT 27 DEC: the block under a young tree stays, tree and sapling with it', () => {
+    const { s, g, ground, body } = realmKit({ dirt: 3, oak_sapling: 1 });
+    const put = placeRealmBlock(s, g, { ...ground, n: [0, 1, 0] }, 'dirt', 100, body);
+    if (!put.ok) throw new Error(put.problem);
+    const tree = plantRealmTree(put.state, g, put.cell, 'oak_sapling', 200, body);
+    if (!tree.ok) throw new Error(tree.problem);
+    const u = undoRealmLine(tree.state, g, [put.cell], 'dirt', 300);
+    expect(u).toMatchObject({ returned: 0, skipped: 1 });
+    expect(u.state).toBe(tree.state);
+    expect(kindOf(g, put.cell.x, put.cell.y, put.cell.z)).toBe('dirt');
   });
 });

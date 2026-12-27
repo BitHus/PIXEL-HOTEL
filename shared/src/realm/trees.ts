@@ -237,7 +237,7 @@ export function realmTreeAt(realm: RealmState, g: RealmGrid, host: RealmCell, at
   if (isPlanted(rec)) return plantedView(host, key, rec, at);
   if (isGone(rec)) return null;
   const wild = wildByKey(realm).get(key);
-  if (!wild || !wildColumnIntact(g, wild)) return null;
+  if (!wild || realm.plants[key] || !wildColumnIntact(g, wild)) return null;
   return wildView(wild, rec as WildTreeRecord | undefined, at, regrowMs);
 }
 
@@ -246,7 +246,7 @@ export function realmTrees(realm: RealmState, g: RealmGrid, at: number, regrowMs
   const out: RealmTreeView[] = [];
   for (const t of wildTreesOf(realm)) {
     const rec = realm.trees?.[realmKey(t)];
-    if (isGone(rec) || isPlanted(rec) || !wildColumnIntact(g, t)) continue;
+    if (isGone(rec) || isPlanted(rec) || realm.plants[realmKey(t)] || !wildColumnIntact(g, t)) continue;
     out.push(wildView(t, rec as WildTreeRecord | undefined, at, regrowMs));
   }
   for (const [key, rec] of Object.entries(realm.trees ?? {})) {
@@ -263,20 +263,20 @@ export const plantedTreeCount = (realm: Pick<RealmState, 'trees'>): number => Ob
 
 /**
  * The tree whose trunk fills `cell` (a cell 1..blocksUp above a tree's host), or null. Place, plant and the walk (HOOK, WG2) read it:
- * a trunk is solid for blocks; a canopy never blocks.
+ * a trunk is solid for blocks; a canopy never blocks. Give realmRegrowMs(state) as `regrowMs`: a stump fills one cell, a grown trunk more.
  */
-export function realmTreeTrunkAt(realm: RealmState, g: RealmGrid, cell: RealmCell, at: number): RealmTreeView | null {
+export function realmTreeTrunkAt(realm: RealmState, g: RealmGrid, cell: RealmCell, at: number, regrowMs: number = REALM_TREE_REGROW_MS): RealmTreeView | null {
   for (let k = 1; k <= REALM_TREE_HEIGHT; k++) {
-    const t = realmTreeAt(realm, g, { x: cell.x, y: cell.y - k, z: cell.z }, at);
+    const t = realmTreeAt(realm, g, { x: cell.x, y: cell.y - k, z: cell.z }, at, regrowMs);
     if (t && k <= t.blocksUp) return t;
   }
   return null;
 }
 
 /** The trunk cells of every tree (keys "x,y,z"), for a walk or place check that wants them all at once. */
-export function realmTreeTrunkCells(realm: RealmState, g: RealmGrid, at: number): Set<string> {
+export function realmTreeTrunkCells(realm: RealmState, g: RealmGrid, at: number, regrowMs: number = REALM_TREE_REGROW_MS): Set<string> {
   const out = new Set<string>();
-  for (const t of realmTrees(realm, g, at)) for (let k = 1; k <= t.blocksUp; k++) out.add(realmKey({ x: t.x, y: t.y + k, z: t.z }));
+  for (const t of realmTrees(realm, g, at, regrowMs)) for (let k = 1; k <= t.blocksUp; k++) out.add(realmKey({ x: t.x, y: t.y + k, z: t.z }));
   return out;
 }
 

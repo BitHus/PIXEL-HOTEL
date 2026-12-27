@@ -17,7 +17,7 @@ import { protectedPlot } from './plots.ts';
 import { inRealmReach } from './reach.ts';
 import { realmKey, type RealmState } from './state.ts';
 import { feetCell, openCellProblem, placeCellOf, type Face } from './target.ts';
-import { realmTreeTrunkAt } from './trees.ts';
+import { realmRegrowMs, realmTreeTrunkAt } from './trees.ts';
 import { bodyCells, type RealmBody } from './walk.ts';
 
 export type RealmProblem =
@@ -156,7 +156,7 @@ export function placeRealmBlock(state: GameState, g: RealmGrid, face: Face, bloc
   const cell = placeCellOf(face);
   const problem = realmPlaceProblem(state.realm, g, cell, body, realmReachBonus(state.player));
   if (problem) return { ok: false, problem };
-  if (realmTreeTrunkAt(state.realm, g, cell, at)) return { ok: false, problem: 'tree' }; // WG1: a trunk fills the cell
+  if (realmTreeTrunkAt(state.realm, g, cell, at, realmRegrowMs(state))) return { ok: false, problem: 'tree' }; // WG1: a trunk fills the cell
   const kind = placedKind(blockId, facing);
   if (realmPaletteFull(g, kind)) return { ok: false, problem: 'palette_full' }; // S4: a spoken refusal instead of the old throw
   const paid = applyChange(state, { reason: 'block_place', materials: { [blockId]: -1 }, note: `${kind}@realm@${realmKey(cell)}` }, at);

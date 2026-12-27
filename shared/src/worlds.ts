@@ -12,13 +12,13 @@ import { publicNameAllowed } from './net/chatFilter.ts';
 import { decodeChunk } from './realm/codec.ts';
 import { WORLD_KINDS, type WorldKind } from './realm/gen4/config.ts';
 import { worldKindOf } from './realm/gen4/world.ts';
-import type { RealmCell, RealmGrid } from './realm/grid.ts';
+import { realmPaletteFull, type RealmCell, type RealmGrid } from './realm/grid.ts';
 import { isTerrainKind, realmBlockId } from './realm/kinds.ts';
 import { realmPlaceProblem, realmReachBonus, writeRealmCell, type RealmProblem } from './realm/place.ts';
 import { pondBaseChunk } from './realm/pond.ts';
 import { newRealm, type RealmState } from './realm/state.ts';
 import { placeCellOf, type Face } from './realm/target.ts';
-import { realmTreeTrunkAt } from './realm/trees.ts';
+import { realmRegrowMs, realmTreeTrunkAt } from './realm/trees.ts';
 import type { RealmBody } from './realm/walk.ts';
 import { worldById, type OwnWorld, type WorldsState } from './realm/worldState.ts';
 import type { MaterialId } from './types.ts';
@@ -242,7 +242,8 @@ export function lockWorld(state: GameState, g: RealmGrid, face: Face, at: number
   const cell = placeCellOf(face);
   const problem = realmPlaceProblem(state.realm, g, cell, body, realmReachBonus(state.player));
   if (problem) return refuse(problem);
-  if (realmTreeTrunkAt(state.realm, g, cell, at)) return refuse('tree');
+  if (realmTreeTrunkAt(state.realm, g, cell, at, realmRegrowMs(state))) return refuse('tree');
+  if (realmPaletteFull(g, WORLD_LOCK_ID)) return refuse('palette_full'); // before the lock is paid
   const paid = applyChange(state, { reason: 'world_lock', materials: { [WORLD_LOCK_ID]: -1 }, note: `world ${wild.id}` }, at);
   if (!paid) return refuse('empty');
   const kept: OwnWorld = { ...wild, keptAt: at, lock: cell };

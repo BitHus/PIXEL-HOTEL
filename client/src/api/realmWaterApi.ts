@@ -42,6 +42,7 @@ import {
   localDayKey,
   localHourOf,
   R_WATER,
+  realmRegrowMs,
   realmTrees,
   seasonLookAt,
   skyAt,
@@ -87,7 +88,7 @@ function conditionsOf(h: LocalGameAPI, g: RealmGrid, body: WaterBody): FishCondi
   const tz = -new Date(now).getTimezoneOffset();
   const hour = localHourOf(now, tz);
   const winter = seasonLookAt(now, h.seasonForce) !== null;
-  const trees = realmTrees(h.land.realm, g, now).filter((t) => t.stage === 'grown' || t.stage === 'young');
+  const trees = realmTrees(h.land.realm, g, now, realmRegrowMs(h.land)).filter((t) => t.stage === 'grown' || t.stage === 'young');
   const weather = lifeFlags().sky ? skyAt(hour, localDayKey(now, tz), g.seed, { season: winter ? 'midwinter' : null }).weather : 'clear';
   return { biome: waterBiomeOf(g, body.surface, trees, winter), weather, hour };
 }
