@@ -41,6 +41,8 @@ export interface StationWorkHooks {
   prepping(): ReadonlySet<number>;
   /** The tap being poured now. */
   pouring(): { standUid: number; slot: number } | null;
+  /** The range you stir at close by: another pan stands on it (tavern/panScene3d.ts), only its dial goes on. */
+  stirring?(): number | null;
 }
 
 export class StationWork3d {
@@ -157,13 +159,14 @@ export class StationWork3d {
     if (!b) return;
     this.h.view.group.updateWorldMatrix(true, false);
     this.inv.copy(this.h.view.group.matrixWorld).invert();
+    const stirred = this.h.stirring?.() ?? null;
     let any = false;
     for (const s of this.stations.values()) {
       let there = !this.h.view.fadingUids.has(s.uid);
-      for (const p of s.parts) if (there) p.mesh.layers.disable(0); else p.mesh.layers.enable(0);
+      for (const p of s.parts) if (there || s.uid === stirred) p.mesh.layers.disable(0); else p.mesh.layers.enable(0);
       for (let o: THREE.Object3D | null = s.model; o && there; o = o.parent) if (!o.visible) there = false;
       for (const p of s.parts) {
-        const on = there && p.o.visible;
+        const on = there && p.o.visible && (s.uid !== stirred || p.work === 'needle');
         if (on !== p.shown) b.setVisibleAt(p.id, (p.shown = on));
         if (!on) continue;
         any = true;
@@ -212,6 +215,8 @@ export class StationWork3d {
             // Up, back, and down on its rim behind the pot (you look into the stew from the front).
             p.o.position.set(p.p.x, p.p.y + Math.sin(k * Math.PI) * 0.3 - 0.06 * k, p.p.z - 0.36 * k);
             p.o.rotation.x = -1.22 * k;
+          } else if (p.work === 'pot') {
+            // It stands.
           } else if (p.work === 'chunk') {
             p.o.visible = s.k > 0.35;
             p.o.position.y = p.p.y + (still || !cooking ? 0 : Math.sin(t * 2.3 + p.order * 1.9) * 0.018);

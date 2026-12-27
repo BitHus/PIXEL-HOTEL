@@ -477,7 +477,7 @@ async function start(): Promise<void> {
   setupPwa({
     ui, menu: hud.menu, toast, prod: import.meta.env.PROD && !plateTrial,
     saveBeforeReload: () => api.save(),
-    quiet: () => !mine.active && !crypt.active && !realm.active && !tavern.pour.waiting && panels.open === null && !hud.menu.isOpen && !build.busy && !ui.querySelector('.letter-card:not([hidden])'),
+    quiet: () => !mine.active && !crypt.active && !realm.active && !tavern.pour.waiting && !tavern.closeUp && panels.open === null && !hud.menu.isOpen && !build.busy && !ui.querySelector('.letter-card:not([hidden])'),
     placeKey: () => (mine.active ? 'mine' : crypt.active ? 'crypt' : realm.active ? 'realm' : `room:${view.room.id}`),
   });
   // The end-to-end tools read the places through __ph3d: every part is set up first (?e2e&lazy keeps the real way in).
@@ -525,6 +525,7 @@ async function start(): Promise<void> {
     view, particles, sfx: (n) => audio3d.sfx(n),
     machines: () => (view.room.kind === 'shop' ? machineStates(tavern.store.view, Date.now()) : new Map()),
     prepping: () => tavern.prepping(), pouring: () => null, // the big cask of the close look stands over the tap stand (tavern/pourScene3d.ts)
+    stirring: () => tavern.stirring(),
   });
   audio3d.onAnvil = (delays) => townSparks(particles, delays);
   const interactive = setupInteractive3d({ scene: stage.scene, work: (uid) => stationWork.poke(uid), view, ui, sfx: (n) => audio3d.sfx(n), tune: (n) => audio3d.tune(n), toggleLight: (uid) => usables.toggleLook(uid), hour: () => new Date().getHours(), lying: () => me.c.lying });
@@ -668,7 +669,7 @@ async function start(): Promise<void> {
         cues: () => places.current.cues?.() ?? (places.own ? roomCues() : []),
       };
     },
-    busy: () => panels.open !== null || hud.menu.isOpen || inventory.drawer.isOpen || build.busy || paint.active || chat.isOpen || lake.fishing || tavern.pour.waiting || tavern.pour.closeUp || me.c.seated
+    busy: () => panels.open !== null || hud.menu.isOpen || inventory.drawer.isOpen || build.busy || paint.active || chat.isOpen || lake.fishing || tavern.pour.waiting || tavern.closeUp || me.c.seated
       || ui.querySelector('.stage3d:not([hidden]), .letter-card:not([hidden]), .deed3d:not([hidden])') !== null || document.querySelector('.confirm-shade') !== null,
     has: (tool) => gear === null || hasTool(gear, tool),
   });
@@ -721,7 +722,7 @@ async function start(): Promise<void> {
   const surprise = setupSurprise3d({
     scene: () => me.c.root.parent ?? stage.scene,
     avatar: () => me.c.root.position,
-    busy: () => tavern.pour.waiting || panels.open !== null || hud.menu.isOpen || inventory.drawer.isOpen || build.busy || paint.active || chat.isOpen || lake.fishing ||
+    busy: () => tavern.pour.waiting || tavern.closeUp || panels.open !== null || hud.menu.isOpen || inventory.drawer.isOpen || build.busy || paint.active || chat.isOpen || lake.fishing ||
       foeNear(mine.active ? mine.run : crypt.active ? crypt.run : null) || ui.querySelector('.confirm-shade') !== null,
     run: () => { const r = mine.active ? mine.run : crypt.active ? crypt.run : null; return r && `${mine.active ? 'mine' : 'crypt'}:${r.seed}`; },
     reduced: () => reducedMotion() || loadPrefs(storage3d).reduceEffects,
@@ -738,7 +739,7 @@ async function start(): Promise<void> {
     where: (id) => ingredientHint(id, tavern.store.player.materials, stageOpen('land')),
     inTavern: () => !roomAway() && (view.room.id === tavern.store.view.roomId || view.room.kind === 'cellar'),
     inRun: () => mine.active || crypt.active,
-    busy: () => roomAway() !== realm.active || tavern.pour.waiting || panels.open !== null || hud.menu.isOpen || inventory.drawer.isOpen || build.busy || paint.active || chat.isOpen || lake.fishing || me.c.walking
+    busy: () => roomAway() !== realm.active || tavern.pour.waiting || tavern.closeUp || panels.open !== null || hud.menu.isOpen || inventory.drawer.isOpen || build.busy || paint.active || chat.isOpen || lake.fishing || me.c.walking
       || ui.querySelector('.confirm-shade, .stage3d:not([hidden]), .letter-card:not([hidden]), .deed3d:not([hidden])') !== null,
     sound: () => audio3d.sfx('perfect'),
   });
@@ -761,7 +762,7 @@ async function start(): Promise<void> {
   /** The nearest guest who waits for what is in the player's hands, while the view is free to come closer (firstView3d.ts serving). */
   const mugFor = (): { x: number; y: number } | null => {
     const v = tavern.store.view;
-    if (v.tray.length === 0 || roomAway() || tavern.pour.closeUp || rig.freeLooking || build.busy || panels.open !== null) return null;
+    if (v.tray.length === 0 || roomAway() || tavern.closeUp || rig.freeLooking || build.busy || panels.open !== null) return null;
     const far = (g: { x: number; y: number }): number => Math.hypot(g.x - me.pos.x, g.y - me.pos.y);
     return v.guests.filter((g) => g.phase === 'order' && v.tray.some((m) => m.item === g.order?.item)).sort((a, b) => far(a) - far(b))[0] ?? null;
   };
@@ -775,7 +776,7 @@ async function start(): Promise<void> {
     eyeGround: tavern.eyeGround,
     drawEye: tavern.drawEye,
     pondHand: () => lake.pond.inHand,
-    ticks: [bagLift, (now) => forge?.tick(now), (now) => nearCue.update(now), () => roomHand.update(), (now) => dog?.tick(now), recipes.tick, (now) => first.serving(now, mugFor()), (now) => first.orders(now, tavern.store.view.guests.filter((g) => g.phase === 'order' && g.order !== null), !roomAway() && !tavern.pour.closeUp && !me.c.walking && !rig.freeLooking && !build.busy && panels.open === null), (now) => placedMark.update(now), usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => stationWork.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now), (now) => companion?.tick(now), (now) => dowsing.tick(now), (now) => surprise.update(now)],
+    ticks: [bagLift, (now) => forge?.tick(now), (now) => nearCue.update(now), () => roomHand.update(), (now) => dog?.tick(now), recipes.tick, (now) => first.serving(now, mugFor()), (now) => first.orders(now, tavern.store.view.guests.filter((g) => g.phase === 'order' && g.order !== null), !roomAway() && !tavern.closeUp && !me.c.walking && !rig.freeLooking && !build.busy && panels.open === null), (now) => placedMark.update(now), usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => stationWork.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now), (now) => companion?.tick(now), (now) => dowsing.tick(now), (now) => surprise.update(now)],
   });
   performance.mark('pb-wired');
   // The first frame is drawn: the title's last picture goes, and the other places' code comes in behind the tavern.
@@ -804,7 +805,7 @@ async function start(): Promise<void> {
   welcome.start(createHomeGo({
     places, tavern, realm, roomKind: () => view.room.kind,
     arriving: () => (toSquare &&= !(places.square()?.inSquare ?? false)),
-    busy: () => mine.active || crypt.active || tavern.pour.waiting || panels.open !== null || hud.menu.isOpen || build.busy || ui.querySelector('.letter-card:not([hidden])') !== null,
+    busy: () => mine.active || crypt.active || tavern.pour.waiting || tavern.closeUp || panels.open !== null || hud.menu.isOpen || build.busy || ui.querySelector('.letter-card:not([hidden])') !== null,
   }));
 }
 
