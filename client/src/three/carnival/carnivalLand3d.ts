@@ -161,7 +161,7 @@ function townBehind(p: P, snow: boolean, look: NatureLook): void {
     houseFacade(p, b, facadeLook(b, i), snow);
   });
   // Pines between and behind the roofs, already in the haze.
-  for (const [x, z, k] of [[-21.4, 9.6, 1.5], [-22, 3.4, 1.8], [-20.6, -2.6, 1.5], [-21.2, 16.2, 1.7], [-17.4, -9.6, 1.6], [-17.6, 23.6, 1.6]] as const) tree(p, 'pine', x, z, k, Math.round(z), look, true);
+  for (const [x, z, k] of [[-21.4, 9.6, 1.5], [-21.2, 16.2, 1.7], [-17.4, -9.6, 1.6], [-17.6, 23.6, 1.6]] as const) tree(p, 'pine', x, z, k, Math.round(z), look, true);
 }
 
 /** The town in the west, the woods, bushes and stones. */
@@ -186,8 +186,8 @@ export function surroundings(p: P, snow: boolean, look: NatureLook): void {
     const out = outOf(x, z);
     const pick = hash2(a, b, 63);
     // What the haze has swallowed is not built (yard3d.ts FADE).
-    if (Math.hypot(x - W / 2, z - H / 2) > 30.5) continue;
-    if (out < 5.6 || pick < 0.08 || (x < 0 && Math.abs(z - ROAD_Z) < 3)) continue;
+    if (Math.hypot(x - W / 2, z - H / 2) > 27.8) continue;
+    if (out < 5.6 || pick < 0.11 || (x < 0 && Math.abs(z - ROAD_Z) < 3)) continue;
     if (Math.hypot(x - WHEEL.x, z - WHEEL.z) < 4.6 || Math.hypot(x - CAROUSEL.x, z - CAROUSEL.z) < 4.4 || Math.hypot(x - BIG_TENT.x, z - BIG_TENT.z) < 6.8) continue;
     if (YARD.some((c) => Math.abs(x - c.x) < c.w / 2 + 1.6 && Math.abs(z - c.z) < c.d / 2 + 1.6)) continue;
     const s = Math.min(1 + hash2(b, a, 64) * 0.6, 0.72 + out * 0.1);
@@ -272,7 +272,7 @@ function wheels(p: P, xs: readonly number[], zs: readonly number[], r: number): 
     p.add(g);
     disc(g, r, WOOD_DARK, 0, 0, 0, 10);
     disc(g, r * 0.78, WOOD_LIGHT, 0, 0, 0.012, 10);
-    disc(g, r * 0.25, IRON, 0, 0, 0.03, 8);
+    disc(g, r * 0.25, IRON, 0, 0, 0.03, 6);
   }
 }
 /** The fair people's living cart: a painted body, a bowed roof, a little window with shutters, a stove pipe, steps at its door. */
@@ -290,7 +290,7 @@ function cart(p: P, tone: number, snow: boolean): void {
     painted(plate(g, 0.46, 0.4, DARK, 0.5, 1.0, 0.726), 'none');
     for (const q of [-1, 1]) painted(shell(g, 0.2, 0.52, 0.05, trim, 0.5 + q * 0.44, 0.94, 0.7), 'planks');
     painted(shell(g, 0.5, 0.92, 0.05, trim, -0.6, 0.66, 0.69), 'planks');
-    turnedThing(g, ballProfile(0.05), -0.45, 1.05, 0.74, HONEY, 5);
+    turnedThing(g, ballProfile(0.05, 2), -0.45, 1.05, 0.74, HONEY, 4);
   }
   wheels(p, [-0.85, 0.85], [-0.68, 0.68], 0.42);
   painted(shell(p, 0.5, 0.22, 0.26, WOOD_LIGHT, -0.6, 0, 1.0), 'planks');
@@ -309,7 +309,7 @@ function pretzels(p: P): void {
   hem(p, lineEdge(1.12, -0.66, -1.12, -0.66, 1.92), 7, [BERRY, CREAM], 0.22, 0.05);
   beam(p, [-0.9, 1.72, 0.36], [0.9, 1.72, 0.36], 0.05, WOOD_DARK);
   for (const x of [-0.6, -0.2, 0.2, 0.6]) {
-    const m = painted(new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.05, 5, 9), HONEY), 'none');
+    const m = painted(new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.05, 4, 9), HONEY), 'none');
     m.position.set(x, 1.52, 0.38);
     p.add(m);
     beam(p, [x - 0.11, 1.42, 0.39], [x + 0.08, 1.6, 0.39], 0.06, HONEY, 'none');
@@ -321,7 +321,7 @@ function pretzels(p: P): void {
 function apples(p: P): void {
   counter(p, -0.25, 0, 1.75, 0.95, 0.62, WOOD);
   for (const z of [-0.44, 0.44]) painted(shell(p, 1.75, 0.18, 0.07, WOOD_LIGHT, -0.25, 0.62, z), 'planks');
-  for (let i = 0; i < 10; i++) turnedThing(p, ballProfile(0.15), -0.9 + (i % 5) * 0.32, 0.6 + (i < 5 ? 0.08 : 0), i < 5 ? -0.18 : 0.18, i % 4 === 3 ? BERRY : CORAL, 6);
+  for (let i = 0; i < 10; i++) turnedThing(p, ballProfile(0.15).slice(1), -0.9 + (i % 5) * 0.32, 0.6 + (i < 5 ? 0.08 : 0), i < 5 ? -0.18 : 0.18, i % 4 === 3 ? BERRY : CORAL, 6);
   hem(p, lineEdge(-0.95, 0.47, 0.5, 0.47, 0.8), 3, [MINT], 0.42, 0.03);
   turnedThing(p, [[0.2, 0], [0.28, 0.34], [0.22, 0.34], [0.001, 0.26]], 0.98, 0, 0.12, WOOD_LIGHT, 9, 'planks');
   for (const [x, z] of [[0.9, 0.06], [1.08, 0.12], [0.96, 0.24]] as const) turnedThing(p, ballProfile(0.12, 3), x, 0.24, z, CORAL, 6);
@@ -346,7 +346,7 @@ function straw(p: P, snow: boolean): void {
     g.position.set(x, y, -0.45);
     g.rotation.x = Math.PI / 2;
     p.add(g);
-    roundCloth(g, [[0.001, 0], [0.36, 0.01], [0.38, 0.45], [0.36, 0.89], [0.001, 0.9]], 0, 0, 10, [HONEY], { steps: 1 });
+    roundCloth(g, [[0.001, 0], [0.36, 0.01], [0.38, 0.45], [0.36, 0.89], [0.001, 0.9]], 0, 0, 9, [HONEY], { steps: 1 });
     painted(g, 'thatch');
   }
   if (snow) painted(shell(p, 0.42, 0.06, 0.86, SNOW, 0, 1.3, 0), 'none');

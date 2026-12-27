@@ -1,7 +1,7 @@
 // CS-1 OUTER RING C3: the places round the walls (the mock's optionC3, built for real). The three gates' roads run on (south to the dock,
 // west to the park's lake, east to the mine and the crypt) with a signpost each; WEST the waterfall off a rock cliff that faces the town,
 // its pool, the stream to the lake, the lake's outflow across the beach under a little wooden bridge, the windmill on its knoll; SOUTH
-// your land as two stepped terraces of fields; EAST the mine mouth and the crypt in the rocks. Look only: nothing here is walked or used
+// your land as two farms on soft terraces (ringHomes3d.ts); EAST the mine mouth and the crypt in the rocks. Look only: nothing here is walked or used
 // (the gates' own exits are the square's, untouched). The falling water's stripes are their own small mesh (outerRing3d.ts moves them).
 import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
@@ -9,7 +9,10 @@ import { animalAt } from '../animals/animals3d.ts';
 import { mix, pal, type RingBuilder } from './ringBuild.ts';
 import type { RingTones } from './ringHills3d.ts';
 import { pine } from './ringHills3d.ts';
-import { alongLine, FALLS, OUTFLOW, RIVER, ringRng, ROADS, smoothLine, TARN, type Pt } from './ringPlan.ts';
+import { bank, dryWall, field, mill, MILL, railFence, ringLamp, scarecrow, type Crop } from './ringHomes3d.ts';
+import { shade } from './stallKit3d.ts';
+import { townProp } from './townProps3d.ts';
+import { FALLS, OUTFLOW, RIVER, ringRng, ROADS, smoothLine, TARN, type Pt } from './ringPlan.ts';
 
 function road(b: RingBuilder, t: RingTones, pts: readonly Pt[], w: number): void {
   const line = smoothLine(pts, 6);
@@ -26,11 +29,9 @@ function sign(b: RingBuilder, x: number, z: number, ry = 0): void {
   b.box(1.1, 0.36, 0.1, 'tan', -0.3, 0.84, 0, 0, 0, g);
 }
 
-function lamp(b: RingBuilder, x: number, z: number): void {
+function lamp(b: RingBuilder, x: number, z: number, snow: boolean): void {
   b.at(x, z);
-  b.box(0.14, 1.7, 0.14, 'night', x, 0, z);
-  b.box(0.44, 0.1, 0.44, 'night', x, 2.04, z);
-  b.glow().box(0.34, 0.34, 0.34, mix('gold', 'butter', 0.3), x, 1.7, z);
+  b.prop((g) => ringLamp(g, 1.7, snow), x, 0, z);
 }
 
 /** The park's lake as the square sees it: grass rim, sand, water, a little pier, willows, benches, geese. */
@@ -60,7 +61,7 @@ function tarn(b: RingBuilder, t: RingTones, rnd: () => number): void {
       b.box(1.3, 0.12, 0.44, 'oak', 0, 0.36, 0, 0, 0, g);
       b.box(1.3, 0.5, 0.1, 'oak', 0, 0.4, -0.2, 0, 0, g);
       for (const dx of [-0.5, 0.5]) b.box(0.12, 0.36, 0.4, 'walnut', dx, 0, 0, 0, 0, g);
-    } else lamp(b, px, pz);
+    } else lamp(b, px, pz, t.snow);
   }
   if (!t.snow)
     for (let i = 0; i < 3; i++) {
@@ -124,28 +125,6 @@ function falls(b: RingBuilder, t: RingTones, rnd: () => number): void {
   }
 }
 
-/** The windmill on its knoll (sails still: a look, like the mock). */
-function windmill(b: RingBuilder, t: RingTones): void {
-  const x = -2.4, z = 43.2;
-  b.at(x, z);
-  b.gem(1, t.snow ? mix('white', 'silver', 0.2) : pal('green'), x, -0.27, z + 0.2, 4, 1.8, 3.2, 0, true);
-  const s = 1.05;
-  const y = 1.3;
-  const g = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(), new THREE.Vector3(s, s, s));
-  b.tube(1.0, 1.5, 4.4, 8, 'cream', 0, 0, 0, 0, 0, false, g);
-  b.tube(1.02, 1.1, 0.3, 8, 'tan', 0, 2.2, 0, 0, 0, false, g);
-  b.cone(1.25, 1.3, 8, t.snow ? 'white' : 'crimson', 0, 4.4, 0, 0, g);
-  b.box(0.6, 1.0, 0.1, 'walnut', 0, 0, 1.46, 0, 0, g);
-  b.box(0.4, 0.5, 0.1, 'navy', 0, 2.6, 1.12, 0, 0, g);
-  const hub = new THREE.Matrix4().compose(new THREE.Vector3(0, 4.3, 1.35), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, 0.5)), new THREE.Vector3(1, 1, 1)).premultiply(g);
-  for (let i = 0; i < 4; i++) {
-    const arm = new THREE.Matrix4().makeRotationZ((i * Math.PI) / 2).premultiply(hub);
-    b.box(0.14, 3.4, 0.1, 'walnut', 0, 0, 0, 0, 0, arm);
-    b.box(0.8, 2.4, 0.06, 'white', 0.4, 0.9, 0.02, 0, 0, arm);
-  }
-  b.box(0.4, 0.4, 0.3, 'oak', 0, -0.2, 0, 0, 0, hub);
-}
-
 /** The mine mouth in the rocks, its rails and a cart of ore. */
 function mine(b: RingBuilder, rnd: () => number): void {
   const x = 64.6, z = 5;
@@ -197,63 +176,33 @@ function crypt(b: RingBuilder, rnd: () => number, snow: boolean): void {
   for (const [rz, yy] of [[0.9, 1.5], [-0.8, 1.8], [0.5, 2.1]] as const) b.box(0.12, 1.3, 0.12, 'dusk', Math.sign(rz) * 0.45, yy - 0.3, 0, 0, -rz, tree);
 }
 
-/** A post and rail fence round a field, standing on height `y`: two rails, a post about every 1.9 cells. */
-function fence(b: RingBuilder, x0: number, z0: number, x1: number, z1: number, y: number): void {
-  const side = (ax: number, az: number, bx: number, bz: number): void => {
-    const len = Math.hypot(bx - ax, bz - az);
-    const n = Math.max(1, Math.round(len / 1.9));
-    const along = Math.abs(bx - ax) > Math.abs(bz - az);
-    b.at((ax + bx) / 2, (az + bz) / 2);
-    for (const h of [0.24, 0.46]) b.box(along ? len : 0.08, 0.07, along ? 0.08 : len, 'oak', (ax + bx) / 2, y + h, (az + bz) / 2);
-    for (let i = 0; i <= n; i++) b.box(0.14, 0.64, 0.14, 'walnut', ax + ((bx - ax) * i) / n, y, az + ((bz - az) * i) / n);
+/** YOUR LAND below the south wall: two farms, each two soft terraces (the upper one held by a dry-stone wall) with five kinds of crop, a rail
+ *  fence and a hay stack; asleep under snow in Midwinter. */
+function terraces(b: RingBuilder, t: RingTones): void {
+  const grass = t.snow ? shade('#eef3fa') : shade('#6cb355');
+  const farm = (x0: number, z0: number, crops: readonly (readonly Crop[])[], seed: number): void => {
+    const cols = crops[0]!.length;
+    const w = cols * 5.6 + 0.8;
+    const x = x0 + w / 2;
+    b.at(x, z0 + 3.6);
+    b.prop((g) => bank(g, w + 0.6, 7.9, 0.24, grass), x, 0, z0 + 3.6);
+    b.prop((g) => bank(g, w + 0.2, 3.7, 0.3, grass), x, 0.22, z0 + 1.6);
+    crops.forEach((line, r) => line.forEach((crop, c) => {
+      const [fx, fz, y] = [x0 + 0.4 + (c + 0.5) * 5.6, z0 + 1.55 + r * 4.05, r ? 0.22 : 0.5];
+      b.prop((g) => field(g, crop, seed + r * 10 + c, t.snow), fx, y, fz);
+    }));
+    b.prop((g) => dryWall(g, w - 0.2, 0.42, t.snow, seed), x, 0.2, z0 + 3.62);
+    b.at(x, z0 + 7.4);
+    b.prop((g) => railFence(g, w + 0.2, t.snow, seed), x, 0.2, z0 + 7.3);
+    for (const s of [-1, 1]) b.prop((g) => railFence(g, 3.4, t.snow, seed + s), x + (s * (w + 0.2)) / 2, 0.2, z0 + 5.6, Math.PI / 2);
   };
-  side(x0, z0, x1, z0);
-  side(x0, z1, x1, z1);
-  side(x0, z0, x0, z1);
-  side(x1, z0, x1, z1);
-}
-
-/** YOUR LAND below the south wall: stepped terraces of fields with dry-stone walls, crops and hay. */
-function terraces(b: RingBuilder, t: RingTones, rnd: () => number): void {
-  const looks: [PaletteName, PaletteName, PaletteName][] = [['walnut', 'oak', 'lime'], ['oak', 'gold', 'butter'], ['walnut', 'oak', 'orange'], ['oak', 'lime', 'green'], ['walnut', 'oak', 'crimson'], ['oak', 'butter', 'gold']];
-  let k = 0;
-  const stone: PaletteName[] = ['steel', 'silver', 'slate', 'silver'];
-  const terrace = (x0: number, z0: number, cols: number, rows: number): void => {
-    for (let r = 0; r < rows; r++) {
-      const w = cols * 5.8 + 0.6;
-      const z = z0 + r * 3.9;
-      const top = 0.48 - r * 0.2;
-      b.at(x0 + w / 2, z + 1.6);
-      b.box(w + 0.6, top, 3.9, t.snow ? mix('white', 'silver', r * 0.3) : pal(r % 2 ? 'green' : 'lime'), x0 + w / 2 - 0.5, -0.02, z + 1.6);
-      // MIDWINTER (25 Dec): a soft snow field inside one fence. The loose wall stones and furrow bars read as piano keys.
-      if (t.snow) {
-        fence(b, x0 - 0.4, z - 0.1, x0 + w - 0.4, z + 3.4, top);
-        continue;
-      }
-      for (const p of alongLine([[x0 - 0.6, z + 3.5], [x0 + w - 0.2, z + 3.5]], 0.85)) b.box(0.8, 0.5 + rnd() * 0.25 + 0.3 - r * 0.2, 0.5, stone[Math.floor(rnd() * 4)]!, p[0], 0, p[1]);
-      for (let c = 0; c < cols; c++) {
-        const fw = 5, fd = 3.0;
-        const fx = x0 + c * (fw + 0.8) + fw / 2;
-        const fz = z0 + 0.2 + r * (fd + 0.8) + fd / 2;
-        const [base, row, crop] = looks[(k++ * 5 + r) % looks.length]!;
-        const alongX = (c + r) % 2 === 0;
-        b.at(fx, fz);
-        b.box(fw, 0.06, fd, base, fx, top + 0.01, fz);
-        const n = Math.floor((alongX ? fd : fw) / 0.8);
-        for (let i = 0; i < n; i++) {
-          const tt = -((alongX ? fd : fw) / 2) + 0.5 + i * 0.8;
-          b.box(alongX ? fw - 0.5 : 0.36, 0.2, alongX ? 0.36 : fd - 0.5, row, alongX ? fx : fx + tt, top + 0.05, alongX ? fz + tt : fz);
-        }
-        for (let i = 0; i < 6; i++) b.box(0.26, 0.3, 0.26, crop, fx + (rnd() - 0.5) * (fw - 1), top + 0.2, fz + (rnd() - 0.5) * (fd - 1));
-      }
-    }
-  };
-  terrace(9.6, 38.6, 2, 2);
-  terrace(33.4, 38.6, 3, 2);
-  for (const [x, z] of [[21.8, 40.6], [52, 44]] as const) {
-    b.at(x, z);
-    b.tube(0.5, 0.5, 0.8, 8, t.snow ? mix('sand', 'white', 0.45) : mix('sand', 'oak', 0.3), x - 0.4, 0.5, z, rnd(), -Math.PI / 2, true);
-  }
+  farm(9.2, 38.5, [['cabbage', 'sheaf'], ['beet', 'greens']], 3);
+  farm(33.2, 38.5, [['sheaf', 'cabbage', 'beet'], ['greens', 'earth', 'pumpkin']], 40);
+  b.at(42, 44);
+  b.prop((g) => scarecrow(g, t.snow), 42, 0.3, 44.1, 0.5);
+  // The hay stack by the gate road: the town's own bales.
+  b.at(22.4, 41);
+  b.prop((g) => townProp(g, { kind: 'hay', col: 0, row: 0, w: 2, d: 1 }, 0, t.snow), 21.4, 0, 40.4);
 }
 
 /** Roads, signposts, lamps, the lake, the falls, the mill, the mine, the crypt and the terraces. */
@@ -264,14 +213,15 @@ export function buildRingPlaces(b: RingBuilder, t: RingTones): void {
   sign(b, -5.6, 20.4);
   sign(b, 59.4, 12.6);
   sign(b, 60.6, 16.4, Math.PI);
-  lamp(b, 21.4, 39);
-  lamp(b, 26.6, 39);
+  lamp(b, 21.4, 39, t.snow);
+  lamp(b, 26.6, 39, t.snow);
   tarn(b, t, rnd);
   falls(b, t, rnd);
-  windmill(b, t);
+  b.at(MILL.x, MILL.z);
+  b.prop((g) => mill(g, t.snow), MILL.x, 0, MILL.z, MILL.yaw);
   mine(b, rnd);
   crypt(b, rnd, t.snow);
-  terraces(b, t, rnd);
+  terraces(b, t);
 }
 
 /** The falls' blue streaks: x offset from the middle and width. */

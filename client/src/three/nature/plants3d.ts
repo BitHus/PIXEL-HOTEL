@@ -106,12 +106,9 @@ function limb(m: Mass, a: readonly [number, number, number], b: readonly [number
 export function footBlot(p: P, x: number, z: number, r: number, snow = false): void {
   const m = new Mass();
   const c = snow ? shade('silver', 'steel', 0.75) : shade('forest', 'pine', 0.75);
-  for (let k = 0; k < 6; k++) {
-    const [a, b] = [(k / 6) * Math.PI * 2, ((k + 1) / 6) * Math.PI * 2];
-    m.v(0, 0, 0, 0, 1, 0, c);
-    m.v(Math.sin(a) * r, 0, Math.cos(a) * r, 0, 1, 0, c);
-    m.v(Math.sin(b) * r, 0, Math.cos(b) * r, 0, 1, 0, c);
-  }
+  // A flat hexagon in one tone: four triangles from one corner.
+  const v = (k: number): void => m.v(Math.sin((k * Math.PI) / 3) * r, 0, Math.cos((k * Math.PI) / 3) * r, 0, 1, 0, c);
+  for (let k = 1; k < 5; k++) [0, k, k + 1].forEach(v);
   m.mesh(p, 'none', x, 0.03, z).castShadow = false;
 }
 

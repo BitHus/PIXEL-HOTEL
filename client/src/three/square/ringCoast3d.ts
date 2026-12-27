@@ -8,6 +8,11 @@ import * as THREE from 'three';
 import { canalCells, SQUARE_H } from '@pixel-hotel/shared';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { mix, pal, type RingBuilder } from './ringBuild.ts';
+import { painted } from '../nature/paint3d.ts';
+import { BLUE, DRIFT_L, HEMP, PALE, pole, RED, SAIL, SNOW, TIMBER, TIMBER_L } from '../beach/beachKit3d.ts';
+import { boat, boathouse, boot, cockle, firePit, netRack, ringLamp, smallCask, starfish } from './ringHomes3d.ts';
+import { block, chunk, shade } from './stallKit3d.ts';
+import { tint, type Tone } from './townPieces3d.ts';
 import type { RingTones } from './ringHills3d.ts';
 import { BEACH_X0, BEACH_X1, DOCK, duneZ, RING_X0, RING_X1, RING_Z0, ringRng, SEA_Z1, shoreLine, shoreZ, tideZ } from './ringPlan.ts';
 
@@ -76,19 +81,21 @@ function seaAndBeach(b: RingBuilder, t: RingTones, rnd: () => number): void {
   }
   const beach = sp.filter((p) => p[0] > BEACH_X0 && p[0] < BEACH_X1);
   b.ribbon(beach.map((p) => [p[0], p[1] - 0.9] as [number, number]), 1.8, 0.065, t.snow ? mix('tan', 'white', 0.3) : pal('tan')); // wet sand
-  b.ribbon(beach.map((p) => [p[0], p[1] - 3.2] as [number, number]), 0.5, 0.066, mix(SAND, 'butter', 0.6)); // the dry high-water line
+  b.ribbon(beach.map((p) => [p[0], p[1] - 3.2] as [number, number]), 0.5, 0.066, mix(SAND, 'white', 0.3)); // the dry high-water line
   b.ribbon(beach.map((p) => [p[0], p[1] + 2.6] as [number, number]), 4.2, 0.062, SHALLOW); // shallows
   b.ribbon(sp.map((p) => [p[0], p[1] + 0.45] as [number, number]), 0.7, 0.07, mix('white', SEA, 0.05)); // surf
   b.ribbon(sp.map((p) => [p[0], p[1] + 3.4] as [number, number]), 0.35, 0.072, SURF2); // second wave
   // Dune grass along the top of the beach (Midwinter: pale and bent).
-  const grass: PaletteName[] = t.snow ? ['silver', 'cream', 'white'] : ['lime', 'green', 'butter'];
-  for (let x = BEACH_X0 + 1; x < BEACH_X1 - 1; x += 0.8 + rnd() * 1.4) {
+  const grass = t.snow ? ['#b9a78c', '#a8987f', '#c7b79c'].map((k) => new THREE.Color(k)) : ['lime', 'green', 'sand'].map((k) => pal(k as PaletteName));
+  let tuft = 0;
+  for (let x = BEACH_X0 + 1; x < BEACH_X1 - 1; x += 0.8 + rnd() * 1.4, tuft++) {
     if (Math.abs(x - DOCK.x) < 2.5 || Math.abs(x - 8) < 1.6 || Math.abs(x + 14) < 1.6) continue;
     b.at(x, duneZ(x), true);
     // MIDWINTER BUDGET 19 DEC: under snow one blade of three pokes out (the rolls still run, so nothing after it moves).
     for (let k = 0; k < 3; k++) {
       const [hh, c, gx, gz, turn] = [0.45 + rnd() * 0.45, grass[Math.floor(rnd() * 3)]!, x + (rnd() - 0.5) * 0.6, duneZ(x) - 0.2 + rnd() * 0.7, rnd() * 6];
-      if (!t.snow || k === 0) b.cone(0.1, hh, 3, c, gx, 0.05, gz, turn);
+      // 27 DEC: a tuft that fans out from one foot (lone upright spikes read as thorns); in winter low dry straw, one tuft of three above the snow.
+      if (!t.snow || tuft % 3 === 0) b.blade(x, 0.05, duneZ(x) + 0.1, (gx - x) * 1.1 + (k - 1) * 0.26, hh * (t.snow ? 0.75 : 1), (gz - duneZ(x) - 0.15) * 0.8, turn, c);
     }
   }
   // Rocks and sea stacks where the ranges meet the sea, both ends of the beach.
@@ -113,120 +120,93 @@ function seaAndBeach(b: RingBuilder, t: RingTones, rnd: () => number): void {
   }
 }
 
-/** A boat: hull, bow, gunwale, a mast and sail (or none); y = the waterline. */
-function boat(b: RingBuilder, x: number, z: number, ry: number, sail: PaletteName | null, s: number): void {
-  const g = new THREE.Matrix4().compose(new THREE.Vector3(x, 0.07, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), new THREE.Vector3(s, s, s));
-  b.at(x, z);
-  b.box(2.4, 0.5, 1.0, 'walnut', 0, 0, 0, 0, 0, g);
-  b.box(0.5, 0.5, 0.7, 'walnut', 1.4, 0.05, 0, 0, 0, g);
-  b.box(2.5, 0.1, 1.1, 'tan', 0, 0.45, 0, 0, 0, g);
-  b.box(2.2, 0.06, 0.8, 'oak', 0, 0.5, 0, 0, 0, g);
-  if (sail) {
-    b.box(0.1, 2.4, 0.1, 'oak', 0.1, 0.5, 0, 0, 0, g);
-    b.box(0.06, 1.6, 1.5, sail, 0.2, 1.2, 0, 0, 0, g);
-    b.box(0.3, 0.2, 0.04, 'crimson', 0.26, 2.9, 0, 0, 0, g);
-  }
-}
-
 /** THE DOCK under the south road, with its boats, the boathouse, a net rack, an upturned boat and a fire ring. */
-function dock(b: RingBuilder, rnd: () => number): void {
+function dock(b: RingBuilder, rnd: () => number, snow: boolean): void {
+  const [WOOD, WOOD_L, POST] = [new THREE.Color('#9a7a60'), new THREE.Color('#a98a6e'), new THREE.Color('#6c5143')];
   const { x: DX, z0: DZ0, z1: DZ1 } = DOCK;
   const n = Math.round((DZ1 - DZ0) / 0.5);
-  // The pier in four parts along its length (each its own part, so the culling keeps only what is in view).
+  // The pier in four parts along its length (each its own part, so the culling keeps only what is in view): planks of uneven length on a dark bed.
   for (let i = 0; i < n; i++) {
     if (i % 9 === 0) b.at(DX, DZ0 + i * 0.5 + 2);
-    b.box(2.8, 0.16, 0.44, i % 2 ? 'oak' : 'tan', DX, 0.56, DZ0 + 0.25 + i * 0.5);
-  }
-  for (let i = 0; i <= 6; i++)
-    for (const s of [-1, 1]) {
-      const z = DZ0 + 1 + (i * (DZ1 - DZ0 - 1)) / 6;
-      b.at(DX, z);
-      b.box(0.3, 1.0, 0.3, 'walnut', DX + s * 1.45, -0.1, z);
-      b.box(0.34, 0.12, 0.34, 'oak', DX + s * 1.45, 0.9, z);
+    b.top(2.8 + rnd() * 0.24, 0.45, i % 3 ? WOOD : WOOD_L, DX, 0.72, DZ0 + 0.25 + i * 0.5);
+    if (i % 9 === 0) {
+      const m = Math.min(9, n - i) * 0.5;
+      b.box(2.76, 0.2, m, POST, DX, 0.5, DZ0 + i * 0.5 + m / 2);
     }
+  }
+  const post = (x: number, z: number, y1: number): void => {
+    b.at(x, z);
+    b.prop((g) => {
+      pole(g, [0, -0.1, 0], [0, y1, 0], 0.18, 0.16, shade('#6c5143'), snow ? SNOW : PALE, 0, 1, 5);
+    }, x, 0, z);
+  };
+  for (let i = 0; i <= 6; i++) for (const s of [-1, 1]) post(DX + s * 1.5, DZ0 + 1 + (i * (DZ1 - DZ0 - 1)) / 6, 1.12);
   b.at(DX, (DZ0 + DZ1) / 2);
-  for (const s of [-1, 1]) b.box(0.12, 0.12, DZ1 - DZ0 - 4, 'walnut', DX + s * 1.45, 1.1, (DZ0 + DZ1) / 2 - 2);
-  // The T-head, its posts, bollards, the crane, crates and barrels.
+  for (const s of [-1, 1]) b.box(0.09, 0.1, DZ1 - DZ0 - 4, POST, DX + s * 1.5, 0.95, (DZ0 + DZ1) / 2 - 2);
+  // The T-head, its posts, bollards, the crane, crates and casks.
   b.at(DX, DZ1 + 1.2);
-  for (let i = 0; i < 18; i++) b.box(0.44, 0.16, 3.2, i % 2 ? 'oak' : 'tan', DX - 4.25 + i * 0.5, 0.58, DZ1 + 1.2);
-  for (const x of [-4.2, -1.4, 1.4, 4.2]) for (const dz of [-0.2, 2.6]) b.box(0.3, 1.0, 0.3, 'walnut', DX + x, -0.1, DZ1 + dz);
-  for (const x of [-3.8, 3.8]) for (const dz of [0, 2.4]) b.tube(0.16, 0.18, 0.4, 6, 'night', DX + x, 0.74, DZ1 + dz, 0, 0, true);
-  b.box(0.34, 3.6, 0.34, 'walnut', DX + 3.2, 0.74, DZ1 + 1.6);
-  b.box(3.0, 0.24, 0.24, 'oak', DX + 2.0, 4.1, DZ1 + 1.6, 0, -0.25);
-  b.box(0.04, 1.6, 0.04, 'outline', DX + 0.7, 2.6, DZ1 + 1.6);
-  b.box(0.7, 0.6, 0.7, 'oak', DX + 0.7, 2.0, DZ1 + 1.6);
-  for (const [x, z, c, s, y] of [[-3.4, DZ1 + 0.6, 'oak', 0.7, 0], [-2.6, DZ1 + 0.7, 'walnut', 0.6, 0], [-3.1, DZ1 + 0.7, 'tan', 0.5, 0.7], [0.8, DZ0 + 3.4, 'oak', 0.6, 0], [-0.7, DZ0 + 8, 'crimson', 0.5, 0]] as const) {
+  b.box(8.9, 0.2, 3.1, POST, DX, 0.5, DZ1 + 1.2);
+  for (let i = 0; i < 18; i++) b.top(0.45, 3.2 + rnd() * 0.24, i % 3 ? WOOD : WOOD_L, DX - 4.25 + i * 0.5, 0.72, DZ1 + 1.2);
+  for (const x of [-4.2, 4.2]) for (const dz of [-0.2, 2.6]) post(DX + x, DZ1 + dz, 1.12);
+  b.at(DX + 2, DZ1 + 1.6);
+  b.prop((g) => {
+    pole(g, [1.2, 0, 0], [1.2, 3.7, 0], 0.22, 0.17, TIMBER, PALE, 0, 1, 7);
+    pole(g, [1.7, 3.1, 0], [-1.5, 3.75, 0], 0.15, 0.11, TIMBER, PALE, 0, 1, 6);
+    pole(g, [1.2, 2.0, 0], [0.1, 3.4, 0], 0.09, 0.09, TIMBER, PALE, 0, 1, 5);
+    pole(g, [-1.3, 1.6, 0], [-1.3, 3.65, 0], 0.03, 0.03, HEMP, HEMP, 0, 1, 4);
+    painted(chunk(g, 0.7, 0.6, 0.7, TIMBER_L, -1.3, 1.1, 0, 0.09), 'planks');
+  }, DX + 2, 0.72, DZ1 + 1.6);
+  for (const [x, z, s, y] of [[-3.4, DZ1 + 0.6, 0.7, 0], [-2.6, DZ1 + 0.7, 0.6, 0], [-3.1, DZ1 + 0.7, 0.5, 0.7], [0.8, DZ0 + 3.4, 0.6, 0], [-0.7, DZ0 + 8, 0.5, 0]] as const) {
     b.at(DX + x, z);
-    b.box(s, s, s, c, DX + x, 0.74 + y, z, rnd());
+    b.prop((g) => {
+      painted(chunk(g, s, s, s, TIMBER_L, 0, 0, 0, 0.08), 'planks');
+      if (snow) block(g, s * 0.92, 0.08, s * 0.92, SNOW, 0, s - 0.01, 0);
+    }, DX + x, 0.72 + y, z, rnd());
   }
   for (const [x, z] of [[-0.8, DZ1 - 1.4], [-0.3, DZ1 - 0.6], [0.7, DZ0 + 5]] as const) {
     b.at(DX + x, z);
-    b.tube(0.3, 0.34, 0.7, 8, 'oak', DX + x, 0.74, z, 0, 0, true);
-    b.tube(0.35, 0.35, 0.08, 8, 'steel', DX + x, 1.0, z);
+    b.prop((g) => smallCask(g, 0, 0, 0, snow), DX + x, 0.72, z);
   }
   // Lanterns on posts along the pier: the glass glows at night (the square's glow material).
   for (const z of [DZ0 + 0.4, (DZ0 + DZ1) / 2, DZ1 + 2.4]) {
-    b.at(DX - 1.3, z);
-    b.box(0.14, 1.9, 0.14, 'night', DX - 1.3, 0.74, z);
-    b.box(0.46, 0.1, 0.46, 'night', DX - 1.3, 2.96, z);
-    b.glow().box(0.34, 0.34, 0.34, mix('gold', 'butter', 0.3), DX - 1.3, 2.62, z);
+    b.at(DX - 1.24, z);
+    b.prop((g) => ringLamp(g, 1.75, snow), DX - 1.24, 0.72, z);
   }
   // Moored boats with their ropes, two out on the water.
-  boat(b, DX + 3.2, 58.4, Math.PI / 2, 'cream', 1.2);
-  boat(b, DX - 3.4, 61.6, -Math.PI / 2, 'crimson', 1.1);
-  boat(b, DX + 3.4, 64.2, Math.PI / 2, null, 0.9);
-  boat(b, DX - 6.6, DZ1 + 3.2, 0.1, 'butter', 1.4);
-  boat(b, DX + 7, DZ1 + 4, -0.2, 'cream', 1.3);
+  const afloat = (x: number, z: number, ry: number, hull: Tone, sail: Tone | undefined, len: number): void => {
+    b.at(x, z);
+    b.prop((g) => boat(g, { len, hull, sail, snow }), x, -0.12 * len + 0.14, z, ry);
+  };
+  afloat(DX + 3.2, 58.4, Math.PI / 2, BLUE, SAIL, 2.9);
+  afloat(DX - 3.4, 61.6, -Math.PI / 2, TIMBER, RED, 2.7);
+  afloat(DX + 3.4, 64.2, Math.PI / 2, RED, undefined, 2.3);
+  afloat(DX - 6.6, DZ1 + 3.2, 0.1, RED, SAIL, 3.4);
+  afloat(DX + 7, DZ1 + 4, -0.2, TIMBER, SAIL, 3.2);
   for (const [x, z] of [[DX + 1.6, 58.4], [DX - 1.6, 61.6], [DX + 1.6, 64.2]] as const) {
     b.at(x, z);
     b.box(1.2, 0.03, 0.03, 'tan', x + (x > DX ? 0.4 : -0.4), 0.8, z);
   }
-  boat(b, 70, 74, 0.4, 'crimson', 1.9);
-  boat(b, -8, 78, -0.3, 'cream', 1.6);
-  // The boathouse on the sand next to the dock (a hip roof, two lit windows, a chimney).
-  {
-    const x = DX + 7.6, z = 49.6;
-    b.at(x, z);
-    b.box(4.4, 2.0, 3.2, 'oak', x, 0, z);
-    b.box(4.6, 0.3, 3.4, 'walnut', x, 2.0, z);
-    b.cone(3.4 * 0.86, 1.7, 4, 'navy', x, 2.3, z, Math.PI / 4);
-    b.box(1.6, 1.5, 0.1, 'walnut', x, 0, z + 1.62);
-    b.box(0.4, 1.2, 0.4, 'steel', x + 1.4, 2.6, z - 0.6);
-    b.glow();
-    for (const dx of [-1.4, 1.4]) b.box(0.4, 0.4, 0.1, mix('gold', 'orange', 0.2), x + dx, 1.1, z + 1.62);
-  }
-  // A net rack, an upturned boat, a fire ring with driftwood round it.
-  {
-    const x = DX - 6.4, z = 49.4;
-    b.at(x + 1.2, z);
-    for (let i = 0; i < 3; i++) b.box(0.12, 1.6, 0.12, 'walnut', x + i * 1.2, 0, z);
-    b.box(2.5, 0.08, 0.08, 'walnut', x + 1.2, 1.5, z);
-    b.box(2.3, 1.0, 0.04, mix('tan', 'sand', 0.4), x + 1.2, 0.5, z);
-  }
-  {
-    const x = DX - 10, z = 51.6;
-    const g = new THREE.Matrix4().makeRotationY(0.4).setPosition(x, 0, z);
-    b.at(x, z);
-    b.box(2.3, 0.14, 1.1, 'crimson', 0, 0, 0, 0, 0, g);
-    b.box(2.2, 0.42, 1.0, 'walnut', 0, 0.14, 0, 0, 0, g);
-    b.box(2.0, 0.12, 0.16, 'oak', 0, 0.56, 0, 0, 0, g);
-  }
-  {
-    const x = DX - 4, z = 52.6;
-    b.at(x, z);
-    b.tube(0.55, 0.65, 0.16, 7, 'slate', x, 0, z, 0, 0, true);
-    b.box(0.3, 0.4, 0.3, 'orange', x, 0.14, z);
-    for (let i = 0; i < 3; i++) driftwood(b, rnd, x + Math.cos(i * 2.1) * 1.4, z + Math.sin(i * 2.1) * 1.0, 1.1, i * 2.1);
-  }
+  afloat(70, 74, 0.4, BLUE, RED, 4.4);
+  afloat(-8, 78, -0.3, RED, SAIL, 3.8);
+  // The boathouse on the sand next to the dock; a net rack, an upturned boat, a fire ring with driftwood round it.
+  b.at(DX + 7.6, 49.6);
+  b.prop((g) => boathouse(g, snow), DX + 7.6, 0, 49.6);
+  b.at(DX - 5.2, 49.4);
+  b.prop(netRack, DX - 5.2, 0, 49.4);
+  b.at(DX - 10, 51.6);
+  b.prop((g) => boat(g, { len: 2.6, hull: RED, over: true }), DX - 10, 0, 51.6, 0.4);
+  b.at(DX - 4, 52.6);
+  b.prop(firePit, DX - 4, 0.02, 52.6);
+  for (let i = 0; i < 3; i++) driftwood(b, rnd, DX - 4 + Math.cos(i * 2.1) * 1.4, 52.6 + Math.sin(i * 2.1) * 1.0, 1.1, i * 2.1);
 }
 
 /** A drift log with a stub of a branch. */
 function driftwood(b: RingBuilder, rnd: () => number, x: number, z: number, len: number, ry: number): void {
-  const tone: PaletteName[] = ['tan', 'oak', 'sand'];
+  const tone = ['#a18b76', '#8f7a67', '#b09a84'].map((k) => new THREE.Color(k));
   b.at(x, z);
   const g = new THREE.Matrix4().makeRotationY(ry).setPosition(x, 0, z);
   b.tube(0.2, 0.24, len, 6, tone[Math.floor(rnd() * 3)]!, -len / 2, 0.2, 0, 0, -Math.PI / 2, true, g);
-  b.tube(0.07, 0.1, len * 0.4, 4, 'tan', len * 0.1, 0.3, 0.15, 0.6, -Math.PI / 2 + 0.5, false, g);
+  b.tube(0.07, 0.1, len * 0.4, 4, tone[0]!, len * 0.1, 0.3, 0.15, 0.6, -Math.PI / 2 + 0.5, false, g);
 }
 
 /** The things the sea left on the beach (look only; the pickups come later). */
@@ -242,37 +222,20 @@ function washedUp(b: RingBuilder, rnd: () => number, snow: boolean): void {
     b.box(0.08, 0.1, 0.1, 'walnut', 0.47, 0.08, 0, 0, 0, m);
     if (note) b.box(0.3, 0.1, 0.12, 'cream', 0, 0.08, 0, 0, 0, m);
   };
-  const shell = (x: number, z: number, c: PaletteName): void => {
-    const m = g(x, z, rnd() * 6, 1.5);
-    b.tube(0.2, 0.26, 0.1, 5, c, 0, 0, 0, 0, 0, true, m);
-    b.box(0.1, 0.12, 0.1, 'white', 0, 0.06, 0.12, 0, 0, m);
+  const small = (x: number, z: number, ry: number, build: (g: THREE.Group) => void, tilt = 0): void => {
+    b.at(x, z, true);
+    b.prop((g) => { g.rotation.z = tilt; build(g); }, x, 0.06, z, ry);
   };
-  const starfish = (x: number, z: number): void => {
-    const m = g(x, z, rnd() * 6, 1.6);
-    for (let i = 0; i < 5; i++) b.box(0.12, 0.06, 0.42, 'orange', Math.sin(i * 1.2566) * 0.16, 0.02, Math.cos(i * 1.2566) * 0.16, (i * Math.PI * 2) / 5, 0, m);
-    b.box(0.16, 0.08, 0.16, 'gold', 0, 0.02, 0, 0, 0, m);
-  };
+  const shell = (x: number, z: number, c: PaletteName): void => small(x, z, rnd() * 6, (g) => cockle(g, tint(c, 'white', 0.35)));
+  const star = (x: number, z: number): void => small(x, z, rnd() * 6, starfish);
   const seaweed = (x: number, z: number): void => {
-    const m = g(x, z, rnd() * 6);
-    const tone: PaletteName[] = ['forest', 'pine', 'green'];
-    for (let i = 0; i < 4; i++) b.box(0.5 + rnd() * 0.5, 0.04, 0.12, tone[Math.floor(rnd() * 3)]!, (rnd() - 0.5) * 0.6, 0.01, (rnd() - 0.5) * 0.6, rnd() * 3, 0, m);
+    b.at(x, z, true);
+    // A wet heap: flat lobes over each other, no loose sticks.
+    for (let i = 0; i < 3; i++) b.disc(0.42 - i * 0.09, 0.2 + rnd() * 0.08, mix('forest', i % 2 ? 'green' : 'walnut', 0.3), x + (rnd() - 0.5) * 0.5, 0.075 + i * 0.012, z + (rnd() - 0.5) * 0.24, 7);
   };
-  const boot = (x: number, z: number, ry: number): void => {
-    const m = g(x, z, ry, 1.5);
-    b.box(0.3, 0.5, 0.3, 'walnut', 0, 0, 0, 0, 0, m);
-    b.box(0.5, 0.22, 0.3, 'walnut', 0.15, 0, 0, 0, 0, m);
-    b.box(0.54, 0.06, 0.34, 'night', 0.14, 0, 0, 0, 0, m);
-  };
-  const crate = (x: number, z: number, ry: number, tilt: number): void => {
-    const m = g(x, z, ry);
-    b.box(0.8, 0.8, 0.8, 'oak', 0, -0.2, 0, 0, tilt, m);
-    for (const s of [-1, 1]) b.box(0.84, 0.1, 0.1, 'walnut', 0, 0.15 + s * 0.25, 0.41, 0, tilt, m);
-  };
-  const barrel = (x: number, z: number, ry: number): void => {
-    const m = g(x, z, ry);
-    b.tube(0.38, 0.38, 0.9, 8, 'oak', -0.45, 0.36, 0, 0, -Math.PI / 2, true, m);
-    for (const dx of [-0.3, 0.3]) b.tube(0.4, 0.4, 0.08, 8, 'steel', dx - 0.04, 0.36, 0, 0, -Math.PI / 2, false, m);
-  };
+  const oldBoot = (x: number, z: number, ry: number): void => small(x, z, ry, boot);
+  const crate = (x: number, z: number, ry: number, tilt: number): void => small(x, z, ry, (g) => void painted(chunk(g, 0.8, 0.8, 0.8, DRIFT_L, 0, -0.2, 0, 0.09), 'planks'), tilt);
+  const barrel = (x: number, z: number, ry: number): void => small(x, z, ry, (g) => smallCask(g, -0.35, 0.3, 0, snow), -Math.PI / 2 + 0.1);
   const along = (x: number, dz: number): [number, number] => [x, tideZ(x) + dz];
   for (const [x, len, ry] of [[-44, 2.4, -0.3], [-33, 2.6, 0.3], [-12, 3.2, -0.2], [4.4, 2.2, 0.5], [17, 2.8, 2.9], [47, 3.4, 0.1], [62, 2.4, -0.4], [78, 3, 0.6], [91, 2.6, 2.6]] as const) {
     const [px, pz] = along(x, -rnd() * 1.2);
@@ -287,11 +250,14 @@ function washedUp(b: RingBuilder, rnd: () => number, snow: boolean): void {
     const x = BEACH_X0 + 2 + rnd() * (BEACH_X1 - BEACH_X0 - 4);
     if (Math.abs(x - DOCK.x) < 2) continue;
     const [px, pz] = along(x, -0.6 + rnd() * 1.8);
-    shell(px, pz, shellTones[Math.floor(rnd() * shellTones.length)]!);
+    const c = shellTones[Math.floor(rnd() * shellTones.length)]!;
+    // MIDWINTER: two of three lie under the snow (the roll still runs, so the rest stays put).
+    if (snow && i % 3) rnd();
+    else shell(px, pz, c);
   }
-  for (const x of [-42, -28, -2, 23.4, 36, 40, 66, 82, 92]) {
+  for (const x of snow ? [-28, 23.4, 40, 82] : [-42, -28, -2, 23.4, 36, 40, 66, 82, 92]) {
     const [px, pz] = along(x, rnd());
-    starfish(px, pz);
+    star(px, pz);
   }
   if (!snow)
     for (let i = 0; i < 18; i++) {
@@ -299,8 +265,8 @@ function washedUp(b: RingBuilder, rnd: () => number, snow: boolean): void {
       const [px, pz] = along(x, 0.8 + rnd());
       seaweed(px, pz);
     }
-  boot(...along(-18.6, 0.3), 0.8);
-  boot(...along(19.4, 0.6), 2.2);
+  oldBoot(...along(-18.6, 0.3), 0.8);
+  oldBoot(...along(19.4, 0.6), 2.2);
   crate(...along(42.6, -0.5), 0.2, 0.3);
   crate(...along(-6, -0.6), 0.5, 0.3);
   crate(...along(74, -0.8), -0.3, -0.2);
@@ -326,6 +292,6 @@ export function buildRingCoast(b: RingBuilder, t: RingTones, w: number, h: numbe
   ground(b, t, w, h, rnd);
   seaAndBeach(b, t, rnd);
   washedUp(b, rnd, t.snow);
-  dock(b, rnd);
+  dock(b, rnd, t.snow);
   canalOut(b, t, h);
 }

@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
 import { firUv, WINTER_V } from '../nature/foliage.ts';
+import { bake, freeTemplate } from './squareBake.ts';
 import { ringBin, ringDetailBin, ringFlatBin } from './ringPlan.ts';
 
 const colours = new Map<PaletteName, THREE.Color>();
@@ -36,6 +37,8 @@ interface List {
   nrm: number[];
   /** The place in the leaf atlas; 0, 0 = plain. */
   uv: number[];
+  /** The painted pattern of each corner (nature/paint3d.ts PAT; 0 = plain). */
+  pat: number[];
 }
 /** One part (a pine, a boat, a ribbon chunk): its triangles, its ground middle, whether it is a detail, how high it reaches. */
 interface Part extends List {
@@ -69,7 +72,7 @@ const unit = {
 
 export class RingBuilder {
   private readonly parts: Part[] = [];
-  private readonly glowList: List = { pos: [], col: [], nrm: [], uv: [] };
+  private readonly glowList: List = { pos: [], col: [], nrm: [], uv: [], pat: [] };
   private cur: Part;
   private glowing = false;
   /** Triangles written (for the report and the tests). */
@@ -80,7 +83,7 @@ export class RingBuilder {
   }
 
   private newPart(cx: number, cz: number, detail: boolean): Part {
-    const p: Part = { pos: [], col: [], nrm: [], uv: [], cx, cz, detail, top: -Infinity, bot: Infinity };
+    const p: Part = { pos: [], col: [], nrm: [], uv: [], pat: [], cx, cz, detail, top: -Infinity, bot: Infinity };
     this.parts.push(p);
     return p;
   }
@@ -121,6 +124,7 @@ export class RingBuilder {
     const n = e1.cross(e2).divideScalar(len);
     for (let i = 0; i < 3; i++) l.nrm.push(n.x, n.y, n.z);
     l.uv.push(0, 0, 0, 0, 0, 0);
+    l.pat.push(0, 0, 0);
     this.tris++;
   }
 
@@ -147,6 +151,18 @@ export class RingBuilder {
     this.shape(unit.box, this.matrix(x, y + h / 2, z, w, h, d, ry, 0, rz, parent), col);
   }
 
+  /** Only the upper face of a board, w x d at height y (2 triangles). */
+  top(w: number, d: number, col: Col, x: number, y: number, z: number): void {
+    this.flat([[x - w / 2, z - d / 2], [x - w / 2, z + d / 2], [x + w / 2, z + d / 2], [x + w / 2, z - d / 2]], y, col);
+  }
+
+  /** A blade of grass from (x, y, z) leaning to (dx, h, dz): three narrow sides. */
+  blade(x: number, y: number, z: number, dx: number, h: number, dz: number, turn: number, col: Col): void {
+    const tip = new THREE.Vector3(x + dx, y + h, z + dz);
+    const foot = [0, 1, 2].map((i) => new THREE.Vector3(x + dx * 0.25 + Math.cos(turn + i * 2.094) * 0.07, y, z + dz * 0.25 + Math.sin(turn + i * 2.094) * 0.07));
+    for (let i = 0; i < 3; i++) this.tri(foot[i]!, tip, foot[(i + 1) % 3]!, col);
+  }
+
   /** A low rock or bush: an 8-face gem (detail 0 octahedron) or a 20-face one, scaled. */
   gem(r: number, col: Col, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1, ry = 0, twenty = false, parent?: THREE.Matrix4): void {
     this.shape(twenty ? unit.ico : unit.oct, this.matrix(x, y, z, r * sx, r * sy, r * sz, ry, 0, 0, parent), col);
@@ -160,6 +176,37 @@ export class RingBuilder {
       const [a, b, d] = [i, i + 1, i + 2].map((k) => new THREE.Vector3().fromBufferAttribute(pos, k).applyMatrix4(m)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3];
       const mean = (f: (k: number) => number): number => (f(i) + f(i + 1) + f(i + 2)) / 3;
       this.tri(a, b, d, new THREE.Color(mean((k) => c.getX(k)), mean((k) => c.getY(k)), mean((k) => c.getZ(k))));
+    }
+  }
+
+  /** A thing built with the town's own kit (soft normals, painted wood and stone), baked into this part: `build` hangs its pieces in a group
+   *  at (x, y, z) turned `ry`. One at() a thing. The template is freed. */
+  prop(build: (g: THREE.Group) => void, x = 0, y = 0, z = 0, ry = 0): void {
+    const root = new THREE.Group();
+    const g = new THREE.Group();
+    g.position.set(x, y, z);
+    g.rotation.y = ry;
+    root.add(g);
+    build(g);
+    const baked = bake(root);
+    freeTemplate(root);
+    for (const [geo, l] of [[baked.solid, this.cur], [baked.glow, this.glowList]] as const) {
+      if (!geo) continue;
+      const pos = geo.getAttribute('position');
+      const [nrm, col, uv, pat] = ['normal', 'color', 'uv', 'pat'].map((k) => geo.getAttribute(k) as THREE.BufferAttribute | undefined);
+      for (let i = 0; i < pos.count; i++) {
+        l.pos.push(pos.getX(i), Math.max(FLOOR_Y, pos.getY(i)), pos.getZ(i));
+        l.nrm.push(nrm!.getX(i), nrm!.getY(i), nrm!.getZ(i));
+        l.col.push(col!.getX(i), col!.getY(i), col!.getZ(i));
+        l.uv.push(uv ? uv.getX(i) : 0, uv ? uv.getY(i) : 0);
+        l.pat.push(pat ? pat.getX(i) : 0);
+        if (l === this.cur) {
+          this.cur.top = Math.max(this.cur.top, pos.getY(i));
+          this.cur.bot = Math.min(this.cur.bot, pos.getY(i));
+        }
+      }
+      this.tris += pos.count / 3;
+      geo.dispose();
     }
   }
 
@@ -194,6 +241,7 @@ export class RingBuilder {
         l.pos.push(v[0]!, v[1]!, v[2]!);
         l.nrm.push(v[3]!, v[4]!, v[5]!);
         l.uv.push(v[6]!, v[7]!);
+        l.pat.push(0);
         l.col.push(col.r, col.g, col.b);
       }
       this.tris++;
@@ -315,6 +363,7 @@ export class RingBuilder {
       g.setAttribute('color', new THREE.Float32BufferAttribute(l.col, 3));
       g.setAttribute('normal', new THREE.Float32BufferAttribute(l.nrm, 3));
       g.setAttribute('uv', new THREE.Float32BufferAttribute(l.uv, 2));
+      if (l.pat.some((v) => v > 0)) g.setAttribute('pat', new THREE.Float32BufferAttribute(l.pat, 1));
       g.normalizeNormals();
       g.computeBoundingSphere();
       g.computeBoundingBox();
@@ -326,13 +375,14 @@ export class RingBuilder {
       const key = p.detail ? ringDetailBin(p.cx, p.cz) : p.top - p.bot < FLAT_TOP ? ringFlatBin(p.cx, p.cz) : ringBin(p.cx, p.cz);
       let l = lists.get(key);
       if (!l) {
-        l = { pos: [], col: [], nrm: [], uv: [] };
+        l = { pos: [], col: [], nrm: [], uv: [], pat: [] };
         lists.set(key, l);
       }
       for (let i = 0; i < p.pos.length; i++) l.pos.push(p.pos[i]!);
       for (let i = 0; i < p.col.length; i++) l.col.push(p.col[i]!);
       for (let i = 0; i < p.nrm.length; i++) l.nrm.push(p.nrm[i]!);
       for (let i = 0; i < p.uv.length; i++) l.uv.push(p.uv[i]!);
+      for (let i = 0; i < p.pat.length; i++) l.pat.push(p.pat[i]!);
     }
     // Small bins (a lone rock far out) join the next bin of their band toward the town's middle column: fewer draw calls for a few
     // triangles. Only into a bin that is not small itself (no chains of merges: a bin's box stays near its things).
@@ -348,6 +398,7 @@ export class RingBuilder {
       into.col.push(...l.col);
       into.nrm.push(...l.nrm);
       into.uv.push(...l.uv);
+      into.pat.push(...l.pat);
       lists.delete(k);
     }
     const bins = new Map<string, THREE.BufferGeometry>();

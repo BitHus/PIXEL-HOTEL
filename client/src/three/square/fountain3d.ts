@@ -14,11 +14,14 @@ import { bush } from '../nature/plants3d.ts';
 import { natureLook } from './townNature3d.ts';
 import { fountainStatue } from './fountainStatue3d.ts';
 import { timberBench } from './streetPieces3d.ts';
-import { cone, shell, tube } from './townPieces3d.ts';
+import { cone, shell, material, tint, type Tone, tube } from './townPieces3d.ts';
 import { FOUNTAIN_WATER } from './townWater3d.ts';
 
 /** The rim: its inner and outer radius and its top (the seat height: a sitting doll's seat, guestPose's chairs are 0.48 to 0.52). */
 export const FOUNTAIN_RIM = { inner: 2.2, outer: 2.82, top: 0.46, plinth: 2.95 } as const;
+
+/** Winter's ice: a pale frosted blue (plain cyan shone like a swimming pool). */
+const ICE = (): Tone => tint('silver', 'cyan', 0.28);
 
 /** A flat ring (r0 to r1) lying at height y, `sides` segments (2 triangles each). */
 function ring(p: THREE.Object3D, r0: number, r1: number, sides: number, tone: PaletteName, x: number, y: number, z: number): void {
@@ -29,16 +32,15 @@ function ring(p: THREE.Object3D, r0: number, r1: number, sides: number, tone: Pa
 }
 
 /** A flat disc lying at height y (start -PI/2 puts its corners on a lathe's). */
-function flat(p: THREE.Object3D, r: number, sides: number, tone: PaletteName, x: number, y: number, z: number, start = 0): void {
-  const m = new THREE.Mesh(new THREE.CircleGeometry(r, sides, start).rotateX(-Math.PI / 2), mat(tone));
+function flat(p: THREE.Object3D, r: number, sides: number, tone: Tone, x: number, y: number, z: number, start = 0): void {
+  const m = new THREE.Mesh(new THREE.CircleGeometry(r, sides, start).rotateX(-Math.PI / 2), material(tone));
   m.position.set(x, y, z);
   p.add(m);
 }
 
-/** A lathe piece (profile [r, y] bottom to top, so its faces point out and up), flat-faceted like the rest of the low-poly town. */
+/** A lathe piece (profile [r, y] bottom to top, so its faces point out and up), soft all round (27 Dec: the bowls read as cut facets). */
 function lathe(p: THREE.Object3D, pts: readonly [number, number][], sides: number, tone: PaletteName, x: number, y: number, z: number): void {
-  const g = new THREE.LatheGeometry(pts.map(([r, h]) => new THREE.Vector2(r, h)), sides).toNonIndexed();
-  g.computeVertexNormals();
+  const g = new THREE.LatheGeometry(pts.map(([r, h]) => new THREE.Vector2(r, h)), sides);
   const m = new THREE.Mesh(g, mat(tone));
   m.position.set(x, y, z);
   m.receiveShadow = true;
@@ -52,7 +54,7 @@ function bowl(p: THREE.Object3D, outer: number, inner: number, foot: number, dro
   const lipY = 0.02;
   lathe(p, [[foot, -drop], [outer, lipY]], sides, 'silver', x, y, z);
   lathe(p, [[outer, lipY], [inner, lipY]], sides, 'white', x, y, z);
-  flat(p, inner, sides, snow ? 'cyan' : 'navy', x, y - (snow ? 0.01 : depth), z, -Math.PI / 2);
+  flat(p, inner, sides, snow ? ICE() : 'navy', x, y - (snow ? 0.01 : depth), z, -Math.PI / 2);
   // MIDWINTER 13 DEC: the ice is pale blue (a white disc made the whole fountain one snowy blob), with a snow drift at its back.
   if (snow) flat(p, inner * 0.55, 8, 'white', x - inner * 0.22, y - 0.004, z - inner * 0.3);
 }
@@ -99,7 +101,7 @@ export function buildFountain(p: THREE.Object3D, f: CellRect, snow = false): voi
   // The basin floor under the water: dark, with the pale ring where the falls land (the water mesh sparkles over it).
   flat(p, R.inner * s, 12, snow ? 'silver' : 'navy', x, W.basinY - 0.06, z);
   if (snow) {
-    flat(p, R.inner * s - 0.05, 12, 'cyan', x, W.basinY - 0.01, z);
+    flat(p, R.inner * s - 0.05, 12, ICE(), x, W.basinY - 0.01, z);
     // Snow drifts on the ice on the sunlit (top-left) side: one in the bowls' shadow read as a grey hole.
     flat(p, 0.7 * s, 7, 'white', x - 1.2 * s, W.basinY - 0.005, z - 0.9 * s);
     flat(p, 0.5 * s, 6, 'white', x - 0.9 * s, W.basinY - 0.005, z + 1.35 * s);
@@ -120,7 +122,7 @@ export function buildFountain(p: THREE.Object3D, f: CellRect, snow = false): voi
   // The drum is wide enough for the coat's flare and the barrel, so the statue stands on stone and the water shows all round it.
   tube(p, W.drumR, W.drumR + 0.04, W.drumH + 0.06, 'steel', x, W.topY - 0.06, z, 8);
   flat(p, W.drumR, 8, 'silver', x, W.topY + W.drumH, z);
-  fountainStatue(p, x, W.topY + W.drumH, z, Math.PI / 4, 1.12);
+  fountainStatue(p, x, W.topY + W.drumH, z, Math.PI / 4, 1.12, snow);
   // The footprint's corners (outside the round plinth): a stone tub each with a clipped bush
   // (24 DEC: loose on the cobbles they read as stray green balls).
   for (const [dx, dz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) {
