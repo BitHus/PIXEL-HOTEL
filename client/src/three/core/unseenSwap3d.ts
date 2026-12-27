@@ -4,6 +4,9 @@ import type * as THREE from 'three';
 import { setWorldCovered } from '../drawn/cover.ts';
 import { PLACE_READY_MAX_MS, withTimeout } from './placeBeat.ts';
 
+/** How a run comes in (game/runs3d.ts arrive): `build` the place unseen, then `show` its HUD. */
+export type RunArrive = (scene: THREE.Scene, camera: () => THREE.Camera, build: () => void, show: () => void) => Promise<void>;
+
 export async function unseenSwap<T>(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: () => THREE.Camera, swap: () => Promise<T>): Promise<T> {
   setWorldCovered('swap', true);
   try {

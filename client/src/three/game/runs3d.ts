@@ -8,6 +8,7 @@ import { createTapPing } from '../core/tapPing3d.ts';
 import { nearRealmDoor } from './oneWorld.ts';
 import { needsTool } from './toolTake3d.ts';
 import { runBackTo } from './runBackTo.ts';
+import { unseenSwap, type RunArrive } from '../core/unseenSwap3d.ts';
 import { lakeName } from '../square/parkFlag.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Toast } from '../../ui/toast.ts';
@@ -97,7 +98,7 @@ export function setupRuns3d(h: Runs3dHooks) {
   /** WG3: through the land door the music crossfades in DOOR_SOUND_FADE_MS (the Worlds card keeps the long fade). */
   const doorFade = (): number | undefined => (h.oneWorld ? DOOR_SOUND_FADE_MS / 1000 : undefined);
   /** Where a run's Leave goes back to (the Worlds name of the room under it). */
-  const backTo = (): string => runBackTo(view.room.kind, lakeName());
+  const backTo = (): string => runBackTo(places.keyNow(), lakeName());
   const done = async (): Promise<void> => {
     audio3d.setPlace(view.room.kind);
     h.barChanged?.();
@@ -125,6 +126,17 @@ export function setupRuns3d(h: Runs3dHooks) {
     push.soften(cutScenes);
     return made;
   };
+  /** S27b-4: into the mine or the crypt under the dusk cover: `build` makes the place while nothing is drawn, its shaders link, its first
+   *  picture is drawn, and only then the cover lifts on it, HUD and all. */
+  const arrive: RunArrive = (scene, camera, build, show) =>
+    places.beat.through(async () => {
+      await unseenSwap(stage.renderer, scene, camera, async () => {
+        build();
+        push.plainCut();
+      });
+      await new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok())));
+      show();
+    });
   // THE DIG MINE (mine/): a run with its own scene and camera; the Worlds card starts it from MINE_UNLOCK_LEVEL; a saved visit resumes.
   const minePart: LazyPart<Mine3d> = lazyPart<Mine3d>({
     active: false,
@@ -133,7 +145,7 @@ export function setupRuns3d(h: Runs3dHooks) {
     enter: async (...a) => void ((await here(minePart)) && (await mine.enter(...a))),
     askEnter: async () => void ((await here(minePart)) && (await mine.askEnter())),
   }, async () => softened((await placeCode.mine()).setupMine3d({
-    api, ui, stage, me, toast, popups, backTo, done,
+    api, ui, stage, me, toast, popups, backTo, done, arrive,
     hand: () => h.hand?.() ?? null,
     barChanged: () => h.barChanged?.(),
     stick: () => (h.runStick() ? NO_STICK : h.stick()),
@@ -164,6 +176,7 @@ export function setupRuns3d(h: Runs3dHooks) {
     steerOk: h.steerOk,
     sfx: (n, pitch) => audio3d.sfx(n, pitch),
     busy: () => mine.active,
+    arrive,
     thumbs,
     ping,
     surprise: h.surprise,
@@ -229,7 +242,7 @@ export function setupRuns3d(h: Runs3dHooks) {
     },
     worldLocked: (id) => worldsLinks()?.nameNew(id),
     openWorlds: () => worldsLinks()?.open(),
-    wayDown: code.createWayDownSlot({ api, ui, toast, mine, crypt, leaveRealm: () => realm.leave() }),
+    wayDown: code.createWayDownSlot({ api, ui, toast, mine, crypt, leaveRealm: () => places.leaveForRun(() => realm.leave()) }),
     ...(h.lake ? { lake: h.lake } : {}),
   });
   const realmPart: LazyPart<Realm3d> = lazyPart<Realm3d>({

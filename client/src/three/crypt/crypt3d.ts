@@ -7,6 +7,8 @@
 // (fightButtons3d.ts): the Attack button / F hits the nearest enemy in reach and HOLDING repeats at the weapon pace; Dodge / Space
 // rolls (toward the steering finger, else the rule's choice) with a squash; 'dodged!' floats when the roll's safe window saved you. The exit choice, Resume and the result (death) use the 2D run screens. No rule here.
 import * as THREE from 'three';
+import { worldCovered } from '../drawn/cover.ts';
+import type { RunArrive } from '../core/unseenSwap3d.ts';
 import {
   ATTACK_AUTO_REACH, CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, RUN_BAG_SLOTS, FINISHER_REACH, PLAYER_ATTACK_REACH, SWEEP_REACH_PX, steerCellChange,
   dungeonNavGrid, stopPoint, firstSurprisePending, getSurpriseSource, runChestLine, runChestOdds, type RunSurprise, floorLandmark, landmarkNear, landmarkWhisper, runesSealed, smashInReach, torchMult, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type DuoId, type GameAPI, type Player, type RunResult, type RunUpdate, PALETTE, RANK_COLORS,
@@ -124,6 +126,8 @@ export interface Crypt3dHooks {
   /** True while another run (the mine) is going: the crypt does not start. */
   busy?(): boolean;
   entered?(): void;
+  /** S27b-4: the way in under the dusk cover (absent = a plain cut). */
+  arrive?: RunArrive;
   /** SURPRISE LADDER V4: shows the run chest (the shared opening; its contents are paid already). */
   surprise?(r: OpenRequest): void;
   /** The run ended (banked or dead): the caller refreshes the bag and the room HUD. */
@@ -222,7 +226,6 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     },
     stuck: () => input({ t: 'unstuck' }),
   });
-  hud.empty((text) => toast(text));
   /** C3 CALM SCREEN: what the crypt has to say waits until the fight is over (popupGate.ts). */
   const gate = new PopupGate();
   const say = (text: string): void => gate.say(() => toast(text), performance.now());
@@ -396,6 +399,32 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   }
 
   async function enter(r: DungeonRun, paused: boolean): Promise<void> {
+    // A saved run comes in at once, behind the title. A new one under the dusk cover: before, its hearts and buttons stood over the square
+    // for 1 to 2.5 s while the graphics driver made the crypt's shaders (S27b-4). The run's clock waits until you see it.
+    if (paused || !h.arrive) {
+      build(r);
+      show(r, paused);
+    } else {
+      halted = true;
+      try {
+        await h.arrive(scene, () => rig.camera, () => build(r), () => show(r, false));
+      } finally {
+        halted = false;
+        pendingMs = 0;
+      }
+    }
+    if (paused) {
+      halted = true;
+      await showResume(h.ui, 'Your crypt run was saved. Tap Resume to go on.');
+      await api.dungeonResume();
+      halted = false;
+      pendingMs = 0;
+    }
+    checkStatus();
+  }
+
+  /** The crypt with you in it; nothing of the HUD yet. */
+  function build(r: DungeonRun): void {
     active = true;
     run = r;
     home = { ...me.c.pos };
@@ -414,6 +443,13 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     pairCam = { zoom: 1, x: 0, z: 0 };
     wing.clear();
     newFloor(r);
+    rig.setSize(innerWidth, innerHeight);
+    if (!zoomed) rig.zoomBy(cryptZoom(innerWidth, innerHeight));
+    zoomed = true;
+  }
+
+  /** Its HUD and its first words. */
+  function show(r: DungeonRun, paused: boolean): void {
     // No floor card on arrival (owner 24 Dec), but one short line that names the place (manager 26 Dec: every run must feel different).
     if (!paused && r.varied) say(floorCardText(r));
     if (!paused && elderFloorText(r.enemies) !== '') say(elderFloorText(r.enemies));
@@ -421,9 +457,6 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     // C5 RUNE GATE: a floor with keys says once what the glowing stones are for (BIG-CRYPT-1: the one gate floor says so).
     const intro = runesIntro(r);
     if (!paused && intro) say(intro);
-    rig.setSize(innerWidth, innerHeight);
-    if (!zoomed) rig.zoomBy(cryptZoom(innerWidth, innerHeight));
-    zoomed = true;
     hud.show(true);
     fight.show(true);
     hud.refresh(r);
@@ -440,14 +473,6 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       if (run) trip.hudUpdate(cryptTripBag(run), hud.trip);
     });
     h.entered?.();
-    if (paused) {
-      halted = true;
-      await showResume(h.ui, 'Your crypt run was saved. Tap Resume to go on.');
-      await api.dungeonResume();
-      halted = false;
-      pendingMs = 0;
-    }
-    checkStatus();
   }
 
   /** Keeps the tick positions of the avatar and the enemies (for the interpolated drawing). */
@@ -1373,7 +1398,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       }
       h.popups.update(rig.toScreen(new THREE.Vector3(ax, floatAbove(me.c.headTopY()), az))); // DOLL HEIGHTS
       hud.update(dt);
-      h.stage.renderer.render(scene, rig.camera);
+      if (!worldCovered()) h.stage.renderer.render(scene, rig.camera);
     },
     calls: () => h.stage.renderer.info.render.calls,
     get run(): DungeonRun | null {

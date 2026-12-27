@@ -12,7 +12,7 @@ import { carriedOre, oreTraces, type OreTrace } from './oreTrace.ts';
 import { nextProspect, orePair, prospectBlocked } from './prospect.ts';
 import type { CameraRig } from '../core/cameraRig.ts';
 import { createRunBar } from '../../ui/runBar.ts';
-import { dockRunButtons, emptyRunButtons, oneRunMoney, runBarKey } from '../core/runCorner3d.ts';
+import { dockRunButtons, oneRunMoney, runBarKey } from '../core/runCorner3d.ts';
 import { runTopLane } from '../core/runTopLane3d.ts';
 import { depthTitle, floorLines, showHp } from './mineHudLines.ts';
 
@@ -247,12 +247,10 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
   bagButton?.addEventListener('click', () => unfold(false));
   // 24 Dec (sheet activity-ui): on a cart depth the open bag stands on the ore cart's wheels and says what the ladder does with it.
   drawer?.append(el('div', 'mine3d-cart-note', 'The ore cart is here: take the ladder and this rides up safe.'));
-  // PLAN-3D-UI slice 6: Potion and Rope up as corner discs bottom-right (core/runCorner3d.ts).
-  const corner = dockRunButtons(ui, bar.el, 'mine');
+  // The way out stands top right; the potion is a slot of the bar (core/runCorner3d.ts).
+  dockRunButtons(ui, bar.el, 'mine');
   const money = oneRunMoney(bar.el);
   let barKey = '';
-  // RUN 3D-3 #13: Potion at 0 greyed, a tap says where to get them.
-  const emptyHints = h.say ? emptyRunButtons(corner, h.say) : null;
   // MINE 10 Dec: the descend veil (black, fades out over the new depth) with its caption.
   const veil = el('div', 'mine3d-descend');
   const veilText = el('div', 'mine3d-descend-text');
@@ -365,7 +363,6 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
       bar.el.classList.toggle('no-money', run.bag.gold + run.bag.gems <= 0);
       bar.refresh(run);
       money(run);
-      emptyHints?.(run);
     },
     deepest(n) {
       deepestEver = n;

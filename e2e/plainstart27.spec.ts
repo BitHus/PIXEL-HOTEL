@@ -129,7 +129,7 @@ for (const [pin, tool, body] of [['mine', 'Hold pickaxe', 'in-mine3d'], ['dungeo
   });
 }
 
-// OPEN 27 Dec (S27b-1): the run's own potion button must stay away now that the potion is on the bar.
+// S27b-1: the run's own potion button must stay away now that the potion is on the bar.
 test('mine: no loose potion button in the top left corner', async ({ page }) => {
   test.setTimeout(90_000);
   await returning(page);
@@ -139,7 +139,7 @@ test('mine: no loose potion button in the top left corner', async ({ page }) => 
   await expect(page.locator('.run3d-corner .potion-btn').filter({ visible: true })).toHaveCount(0);
 });
 
-// OPEN 27 Dec (S27b-2): the green ring on the bar must follow the sword into the hand.
+// S27b-2: the green ring on the bar must follow the sword into the hand.
 test('mine: the bar marks what the hand holds', async ({ page }) => {
   test.setTimeout(90_000);
   await returning(page);
@@ -152,7 +152,7 @@ test('mine: the bar marks what the hand holds', async ({ page }) => {
   await expect(sword).toHaveClass(/(^| )selected( |$)/);
 });
 
-// OPEN 27 Dec (S27b-3, also in ee2a91bf3): square > land > mine > out ended in the hotel room's spot over a town without stalls.
+// S27b-3: square > land > mine > out ended in the hotel room's spot over a town without stalls.
 test('out of the mine after the square and the land: a real place', async ({ page }) => {
   test.setTimeout(120_000);
   await returning(page);
@@ -168,3 +168,24 @@ test('out of the mine after the square and the land: a real place', async ({ pag
   // The land, the square (its snowball) or the tavern (its sign).
   await expect(page.locator('.rl3d-home, .sn3d-throw, .hud3d-sign').filter({ visible: true }).first()).toBeVisible({ timeout: 10_000 });
 });
+
+// S27b-4: a run's hearts and buttons may only come in while the dusk cover hides the square.
+for (const [pin, tool, body] of [['mine', 'Hold pickaxe', 'in-mine3d'], ['dungeon', 'Hold sword', 'in-crypt3d']] as const) {
+  test(`the HUD waits for the place: ${pin}`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await returning(page);
+    await travel(page, pin);
+    await page.evaluate((cls) => {
+      new MutationObserver((_, o) => {
+        if (!document.body.classList.contains(cls)) return;
+        o.disconnect();
+        document.body.dataset.coverThen = getComputedStyle(document.querySelector('.place-fade')!).opacity;
+      }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    }, body);
+    await press(page, page.getByText(tool));
+    if (pin === 'dungeon') await press(page, page.locator('.crypt-run'));
+    await expect(page.locator(`body.${body}`)).toHaveCount(1, { timeout: 20_000 });
+    expect(Number(await page.evaluate(() => document.body.dataset.coverThen))).toBeGreaterThan(0.9);
+    await expect.poll(() => page.evaluate(() => getComputedStyle(document.querySelector('.place-fade')!).opacity)).toBe('0');
+  });
+}

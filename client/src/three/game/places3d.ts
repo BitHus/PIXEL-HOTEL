@@ -202,12 +202,34 @@ export function setupPlaces3d(h: Places3dHooks) {
     beach?.exit();
   }
 
+  /** S27b-3: the land was entered from a data place, which ended first: the view still holds that place's room, with nobody in it. */
+  let emptied = false;
+  /** The ribbon stays away while the square only comes back as the ground under a run. */
+  let noRibbon = false;
+  function emptyDataPlace(): void {
+    exitDataPlaces();
+    emptied = true;
+  }
+  /** Out of the land with an ended data place behind it (on the way to a run): the castle square comes back in first, so a run, or a no at
+   *  its door, always ends in a real place. Does nothing when a real room waits behind the land. */
+  async function groundUnder(): Promise<void> {
+    if (!emptied) return;
+    noRibbon = true;
+    try {
+      if (await townHere()) await square?.enter('arch');
+    } finally {
+      noRibbon = false;
+    }
+    if (emptied) await openKind('shop', true);
+  }
+
   /** Opens a room: the view, the avatar where the API put it, the place's enter. */
   async function open(roomId: number, arrived?: RoomState, at?: Point): Promise<void> {
     const seed = square?.seedAtDoor();
     seedArrival = null;
     // Out of a Grand Hotel public room first: its props go and the api is the real one again (before the api is asked anything).
     exitDataPlaces();
+    emptied = false;
     const state = arrived ?? (await api.enterRoom(roomId));
     const items = await api.getItems();
     current().leave?.();
@@ -337,13 +359,13 @@ export function setupPlaces3d(h: Places3dHooks) {
     const there = away();
     if (run && !run.locked()) {
       panels.close();
-      if (there && there !== run) return void there.leave?.().then(() => run.go());
+      if (there && there !== run) return void (emptied ? leaveThen(there, groundUnder) : (there.leave?.() ?? Promise.resolve())).then(() => run.go());
       // TESTER 7 DEC H1: the land is entered from a data place (the castle square, the carnival, a Grand Hotel room, a visit): that place
       // ENDS first, under the dusk cover (before, the square stayed 'in': Worlds showed the town map on the land and a stall pin sold).
       if (run.here && there === null && dataPlaceIn()) {
         return void beat
           .dark()
-          .then(() => exitDataPlaces())
+          .then(emptyDataPlace)
           .then(() => run.go());
       }
       return run.go();
@@ -360,7 +382,7 @@ export function setupPlaces3d(h: Places3dHooks) {
     if (away() || !dataPlaceIn()) return void go();
     void beat
       .dark()
-      .then(() => exitDataPlaces())
+      .then(emptyDataPlace)
       .then(go);
   };
   // H1: the Worlds panel is the TRAVEL map (pins + Rooms tab); the plain card list stays in the 2D game (ui/travelPanel.ts).
@@ -458,11 +480,12 @@ export function setupPlaces3d(h: Places3dHooks) {
         if (!dataEntrance || room.id !== view.room.id) dataEntrance = { ...at };
         current().leave?.();
         view.setRoom(room, items);
+        emptied = false;
         me.c.walk([{ ...at }]);
         me.c.pos = { ...at };
         await h.opened({ room, items, avatars: [] }, items);
         return true;
-      }, titleNow);
+      }, noRibbon ? undefined : titleNow);
     } finally {
       busy = false;
     }
@@ -686,6 +709,15 @@ export function setupPlaces3d(h: Places3dHooks) {
     beat,
     /** P1: the ribbon words of the place the view shows now. */
     titleNow,
+    /** The place the view shows now (what a run's 'Back to the ...' names). */
+    keyNow,
+    /** Leaves the land for a run it leads to (the way down): afterwards a real place stands under the run. */
+    async leaveForRun(leave: () => Promise<void>): Promise<void> {
+      if (!emptied) return leave();
+      await beat.dark();
+      await leave();
+      await groundUnder();
+    },
     /** WG3 SEAMLESS DOOR: the land door uses this push-through instead of the black fade. */
     setPush(p: DoorPush): void {
       push = p;

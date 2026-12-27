@@ -1,5 +1,5 @@
 // 3D crypt HUD (HTML over the canvas, no frames on the permanent HUD): hp and floor in the top bar, the 2D run bar (ui/runBar.ts: bag,
-// one gem counter: run coins are gems) at the bottom, potion Q, food E and Abandon as corner discs bottom-right (core/runCorner3d.ts), and floating damage text that follows its world point. Buttons only call hooks.
+// one gem counter: run coins are gems) at the bottom, the way out top right (core/runCorner3d.ts), and floating damage text that follows its world point. Buttons only call hooks.
 import './crypt3d.css';
 import { cacheLabel, runeLabel, type DungeonRun } from '@pixel-hotel/shared';
 import { moodHudWord } from './cryptDepthText.ts';
@@ -7,7 +7,7 @@ import { cryptLootLines, stairHint } from './cryptLoot.ts';
 import { el } from '../../ui/dom.ts';
 import { pixelIcon } from '../../ui/pixelIcons.ts';
 import { createRunBar } from '../../ui/runBar.ts';
-import { dockRunButtons, edgeArrow, emptyRunButtons, lootClear, oneRunMoney, runBarKey } from '../core/runCorner3d.ts';
+import { dockRunButtons, edgeArrow, lootClear, oneRunMoney, runBarKey } from '../core/runCorner3d.ts';
 import { runTopLane } from '../core/runTopLane3d.ts';
 import { runTopFold } from '../core/runTopFold3d.ts';
 
@@ -35,8 +35,6 @@ export interface CryptHud3d {
   update(dtS: number): void;
   /** RUN 3D-3 #7: the exit arrow at the screen edge (like the mine's portal arrow) once the stairs were seen and while they are off screen. */
   arrow(seen: boolean, from: { x: number; y: number }, to: { x: number; y: number }, t: number, run: DungeonRun, seenStairs: boolean): void;
-  /** The potion / food buttons at 0: greyed, a tap explains (RUN 3D-3 #13). */
-  empty(say: (text: string) => void): void;
   /** 3.1 TRIP LINE: "This trip: Skull lamp: 3 of 6 parts" under the floor (null = hidden). */
   trip(text: string | null): void;
   /** RT2 TODAY'S CRYPT: the chip under the floor naming today's twist (null = a random run: hidden). */
@@ -141,11 +139,10 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
   const noteFold = (): void => fold.note([floorCounts.textContent, twistChip.hidden ? '' : twistText.textContent, tripLine.hidden ? '' : tripLine.textContent].filter(Boolean).join('|'));
   runTopLane(ui, top); // FIXLIST CX-8: a run toast sits under this column, never over the Goal line or the twist chip
   const bar = createRunBar(ui, h.potion, h.eat, () => {}, h.abandon, h.stuck);
-  // PLAN-3D-UI slice 6: Potion, Food and Abandon as corner discs bottom-right (core/runCorner3d.ts).
+  // The way out stands top right; Potion and Food are slots of the bar (core/runCorner3d.ts).
   const corner = dockRunButtons(ui, bar.el, 'crypt');
   const money = oneRunMoney(bar.el);
   const clearLoot = lootClear(corner);
-  let emptyHints: ((run: DungeonRun) => void) | null = null;
   let barKey = '';
   let hpKey = '';
   const arrowEl = el('div', 'mine3d-arrow crypt3d-arrow');
@@ -224,7 +221,6 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
         barKey = key;
         bar.refresh(run);
         money(run);
-        emptyHints?.(run);
       }
       const loot = cryptLootLines(run)?.join('\n') ?? '';
       if (lootLine.textContent !== loot) {
@@ -240,10 +236,6 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
       if (stairs.textContent !== text) stairs.textContent = text;
       const x = Math.max(86, Math.min(innerWidth - 86, to.x));
       stairs.style.transform = `translate(${x}px, ${to.y - 35}px) translate(-50%, -100%)`;
-    },
-    empty(say) {
-      emptyHints = emptyRunButtons(corner, say, true);
-      barKey = '';
     },
     loot(pts) {
       clearLoot(pts);
