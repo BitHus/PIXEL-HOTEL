@@ -97,7 +97,15 @@ interface Built {
 }
 
 describe('castle square triangle budget', () => {
-  const build = async (force: string | null, hour?: number, big = false, dog = false): Promise<Built> => {
+  /** Each square is built once and looked at by every test that asks for it: `worst` culls it anew for each camera window. */
+  const built = new Map<string, Promise<Built>>();
+  const build = (force: string | null, hour?: number, big = false, dog = false): Promise<Built> => {
+    const key = `${force} ${hour} ${big} ${dog}`;
+    const b = built.get(key) ?? make(force, hour, big, dog);
+    built.set(key, b);
+    return b;
+  };
+  const make = async (force: string | null, hour: number | undefined, big: boolean, dog: boolean): Promise<Built> => {
     const base = applyChange({ ...createNewPlayer(undefined, 0), playerCreated: true }, { reason: 'debug', gems: 500 }, 0)!;
     const api = LocalGameAPI.open(memoryStorage({ [saveKey()]: toSaveText(base, 0) }), () => 1000, () => 0.5).api;
     const festival = squareFestivalAt(Date.UTC(2026, 6, 15), force);

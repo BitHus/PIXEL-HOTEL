@@ -39,13 +39,11 @@ export function dungeonNavGrid(map: DungeonMap): NavGrid {
   const rows = map.rows * per;
   const solid = new Set<number>();
   for (const d of map.decor ?? []) if (d.solid) solid.add(d.r * map.cols + d.c);
+  const shut = map.blocks.map((b, i) => b !== 'floor' || solid.has(i));
   const blocked: boolean[] = [];
   for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const bc = Math.floor(c / per);
-      const br = Math.floor(r / per);
-      blocked.push(!isFloorBlock(map, bc, br) || solid.has(br * map.cols + bc));
-    }
+    const row = Math.floor(r / per) * map.cols;
+    for (let c = 0; c < cols; c++) blocked.push(shut[row + Math.floor(c / per)]!);
   }
   const grid = { cols, rows, cell: DUNGEON_NAV_CELL, blocked };
   GRIDS.set(map.blocks, grid);

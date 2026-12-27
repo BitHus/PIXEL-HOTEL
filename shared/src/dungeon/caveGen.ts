@@ -126,27 +126,30 @@ class NodeLayer {
   /** The open floor (cells without a node) stays one piece when `cell` gets a node. */
   private staysConnected(cell: number): boolean {
     const { cols, rows } = this.g;
+    // 1 = free and not reached yet.
+    const left = new Uint8Array(cols * rows);
     let total = 0;
-    for (let i = 0; i < this.kinds.length; i++) if (i !== cell && this.free(i)) total++;
-    const seen = new Uint8Array(cols * rows);
-    seen[cell] = 1;
-    seen[this.spawn] = 1;
+    for (let i = 0; i < this.kinds.length; i++) {
+      if (i === cell || !this.free(i)) continue;
+      left[i] = 1;
+      total++;
+    }
+    left[this.spawn] = 0;
     const stack = [this.spawn];
     let n = 0;
+    const visit = (j: number): void => {
+      if (!left[j]) return;
+      left[j] = 0;
+      stack.push(j);
+    };
     while (stack.length > 0) {
       const i = stack.pop()!;
       n++;
       const c = i % cols;
-      const r = (i - c) / cols;
-      for (const [dc, dr] of NEIGH) {
-        const nc = c + dc;
-        const nr = r + dr;
-        if (nc < 0 || nr < 0 || nc >= cols || nr >= rows) continue;
-        const j = nr * cols + nc;
-        if (seen[j] || !this.free(j)) continue;
-        seen[j] = 1;
-        stack.push(j);
-      }
+      if (c + 1 < cols) visit(i + 1);
+      if (c > 0) visit(i - 1);
+      visit(i + cols);
+      visit(i - cols);
     }
     return n === total;
   }

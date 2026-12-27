@@ -57,9 +57,10 @@ describe('every run another mine', () => {
       const lanterns = new Set(dig.hollow ? [dig.hollow.chest, ...dig.hollow.lanterns] : []);
       dig.kinds.forEach((k, i) => {
         if (k === 'bedrock' || vault.has(i) || lanterns.has(i)) return;
-        if (k === '' && dig.special?.id !== 'nook') expect(walk.has(i), `${tag} floor ${i}`).toBe(true);
-        expect(all.has(i), `${tag} cell ${i} ${k}`).toBe(true);
-        expect(map.blocks[i], tag).toBe(k === '' ? 'floor' : 'wall');
+        // An expect only for a wrong cell: they are slow.
+        if (k === '' && dig.special?.id !== 'nook' && !walk.has(i)) expect(walk.has(i), `${tag} floor ${i}`).toBe(true);
+        if (!all.has(i)) expect(all.has(i), `${tag} cell ${i} ${k}`).toBe(true);
+        if (map.blocks[i] !== (k === '' ? 'floor' : 'wall')) expect(map.blocks[i], tag).toBe(k === '' ? 'floor' : 'wall');
       });
       const exit = map.exit.r * map.cols + map.exit.c;
       expect(exit, tag).toBe(dig.ladder);
