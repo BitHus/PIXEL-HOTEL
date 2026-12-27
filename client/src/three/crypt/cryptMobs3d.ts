@@ -24,7 +24,8 @@ import { pushOut } from './tickTrail.ts';
 import { foeShifts } from './foeRoom.ts';
 import { FoeRim3d } from './foeRim3d.ts';
 import type { GroundShade3d } from './groundShade3d.ts';
-import { lootPop } from '../fx/lootPop.ts';
+import { LOOT_POP_S, lootPop } from '../fx/lootPop.ts';
+import type { LootLight } from './cryptFx3d.ts';
 import { reducedMotion } from '../core/particles3d.ts';
 
 const U = DUNGEON_BLOCK;
@@ -121,6 +122,7 @@ export class CryptMobs3d {
   readonly group = new THREE.Group();
   private readonly mobs = new Map<number, MobView>();
   private readonly drops = new Map<number, DropView>();
+  private readonly lights: LootLight[] = [];
   /** GEM STACKS (owner 2 Dec): gem piles and gem drops as instanced denomination gems (fx/gems3d.ts). */
   readonly gemField: GemField;
   /** READABLE BOSSES: the gold ring while the Bone King is stuck. */
@@ -465,6 +467,20 @@ export class CryptMobs3d {
       this.eyeM.compose(this.eyeV, this.eyeQ, this.eyeS);
       this.eyes.setMatrixAt(i * 2 + (side < 0 ? 0 : 1), this.eyeM);
     }
+  }
+
+  /** R22-FIGHT-7: the drops above common that lie on the floor, for their light pillars. `up` 0 to 1: grows once the hop has landed,
+   *  sinks while the drop flies to you. */
+  rareDrops(t: number, reduced: boolean): readonly LootLight[] {
+    const out = this.lights;
+    out.length = 0;
+    for (const v of this.drops.values()) {
+      if (v.rank === 'common') continue;
+      const grown = reduced ? 1 : Math.min(1, Math.max(0, (t - v.born - LOOT_POP_S) / 0.25));
+      const up = v.fly < 0 ? grown : grown * Math.max(0, 1 - v.fly);
+      if (up > 0) out.push({ x: v.x, z: v.z, rank: v.rank, up });
+    }
+    return out;
   }
 
   private updateRest(dtS: number, t: number, run: DungeonRun, avatar: { x: number; z: number }): void {

@@ -1,9 +1,11 @@
 // CRYPT 10 DEC FEEL (look only, no rule): (1) KILL SHARDS: a killed enemy bursts into chunky shards in its own colour that hop, tumble,
 // bounce once and sink (ONE instanced mesh for every burst: 1 draw call, none while empty) plus a flat dust ring on the floor;
 // (2) LIGHT PILLARS: a soft additive column + floor ring that rises and fades (an opened chest: gold, gilded = taller; a woken
-// landmark: cool blue). A small pool (3), each piece hidden when idle (0 draw calls). Never a new light (no shader recompiles).
+// landmark: cool blue). A small pool (3), each piece hidden when idle (0 draw calls); (3) LOOT LIGHTS (R22-FIGHT-7): a drop above common
+// stands in a pillar of its rank colour until you take it, rarer = taller (ONE instanced mesh for all: 1 draw call, 0 without). Never a new light (no shader recompiles).
 import * as THREE from 'three';
-import type { EnemyKind } from '@pixel-hotel/shared';
+import { rarityStyle, type EnemyKind, type Rank } from '@pixel-hotel/shared';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hex } from '../kit.ts';
 
 /** The most shards alive at once (older bursts give way). */
@@ -82,6 +84,25 @@ export interface BurstStyle {
 const PUFF_S = 0.7;
 const PUFF_BALLS = 5;
 
+/** A rare drop on the floor (units); `up` 0 to 1 = how far its pillar stands. */
+export interface LootLight {
+  x: number;
+  z: number;
+  rank: Rank;
+  up: number;
+}
+
+const LOOT_LIGHT_MAX = 12;
+/** Pillar height (units) per rank; while a fight is on every one stays FIGHT_H low, so no blow is hidden behind light. */
+const LOOT_LIGHT_H: Record<Rank, number> = { common: 0, rare: 1.3, ultra_rare: 2.1, legendary: 3.1 };
+const FIGHT_H = 0.6;
+
+/** Pure: how high and how bright a drop's pillar stands. Common = none. */
+export function lootLightLook(rank: Rank, up: number, fight: boolean): { h: number; glow: number } {
+  const h = LOOT_LIGHT_H[rank] * up;
+  return fight ? { h: Math.min(h, FIGHT_H), glow: 0.3 * up } : { h, glow: 0.42 * up };
+}
+
 interface Pillar {
   col: THREE.Mesh;
   ring: THREE.Mesh;
@@ -103,11 +124,22 @@ function pillarGeo(): THREE.BufferGeometry {
   return g;
 }
 
+/** The loot pillar: a slimmer column with its floor ring in the same geometry, so both are one draw. */
+function lootLightGeo(): THREE.BufferGeometry {
+  const col = pillarGeo();
+  col.scale(0.55, 1, 0.55);
+  const ring = new THREE.RingGeometry(0.26, 0.42, 24).rotateX(-Math.PI / 2);
+  ring.setAttribute('color', new THREE.BufferAttribute(new Float32Array(ring.getAttribute('position').count * 3).fill(0.8), 3));
+  return mergeGeometries([col, ring])!;
+}
+
 export class CryptFx3d {
   /** 24 Dec: a fight is on: a light pillar stays low and thin, it stood as a gold wall over the doll. */
   fight = false;
   private readonly shards: Shard[] = [];
   private readonly mesh: THREE.InstancedMesh;
+  private readonly lights: THREE.InstancedMesh;
+  private readonly tint = new THREE.Color();
   private readonly dust: { mesh: THREE.Mesh; age: number }[] = [];
   private readonly pillars: Pillar[] = [];
   private readonly m = new THREE.Matrix4();
@@ -125,6 +157,14 @@ export class CryptFx3d {
     this.mesh.frustumCulled = false;
     this.mesh.setColorAt(0, new THREE.Color(1, 1, 1));
     parent.add(this.mesh);
+    this.lights = new THREE.InstancedMesh(lootLightGeo(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false }), LOOT_LIGHT_MAX);
+    this.lights.name = 'lootLights';
+    this.lights.count = 0;
+    this.lights.visible = false;
+    this.lights.frustumCulled = false;
+    this.lights.renderOrder = 3;
+    this.lights.setColorAt(0, this.tint);
+    parent.add(this.lights);
     const geo = pillarGeo();
     const ringGeo = new THREE.RingGeometry(0.3, 0.62, 28).rotateX(-Math.PI / 2);
     for (let i = 0; i < 3; i++) {
@@ -219,7 +259,25 @@ export class CryptFx3d {
     p.col.visible = p.ring.visible = true;
   }
 
+  /** The rare drops lying there now (asked every frame). */
+  loot(drops: readonly LootLight[]): void {
+    const n = Math.min(drops.length, LOOT_LIGHT_MAX);
+    this.lights.count = n;
+    this.lights.visible = n > 0;
+    if (n === 0) return;
+    for (let i = 0; i < n; i++) {
+      const d = drops[i]!;
+      const look = lootLightLook(d.rank, d.up, this.fight);
+      this.m.makeScale(1, Math.max(0.01, look.h), 1).setPosition(d.x, 0.04, d.z);
+      this.lights.setMatrixAt(i, this.m);
+      this.lights.setColorAt(i, this.tint.set(rarityStyle(d.rank).color).multiplyScalar(look.glow)); // additive: darker = fainter
+    }
+    this.lights.instanceMatrix.needsUpdate = true;
+    this.lights.instanceColor!.needsUpdate = true;
+  }
+
   clear(): void {
+    this.loot([]);
     this.shards.length = 0;
     this.mesh.count = 0;
     for (const d of this.dust) {
