@@ -23,7 +23,7 @@ export interface ForgePicture {
 const V = new THREE.Vector3();
 const [X, Y, Z] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
 const V2 = new THREE.Vector3();
-export const ASIDE = new THREE.Vector3(-0.5, 0, -0.4);
+export const ASIDE = new THREE.Vector3(-1.5, 0, -0.3);
 const M = new THREE.Matrix4();
 const Q = new THREE.Quaternion();
 const UP = new THREE.Vector3(0, 1, 0);

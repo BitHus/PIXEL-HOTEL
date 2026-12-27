@@ -23,7 +23,7 @@ export const HAMMER = { long: 0.42, face: 0.13, side: 10 } as const;
 export const TONGS = 0.34;
 
 /** The eye. */
-export const VIEW: View = { eye: [1.0, 2.55, 2.55], look: [0.04, 1.0, 0.1], fov: 42 };
+export const VIEW: View = { eye: [1.0, 2.65, 2.75], look: [-0.04, 1.0, 0.1], fov: 42 };
 
 export function forgeView(w: number, h: number): View {
   const wide = Math.max(0, Math.min(1, (w / h - 0.6) / 0.9));
