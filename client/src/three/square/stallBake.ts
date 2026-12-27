@@ -1,4 +1,4 @@
-// THE STALL'S BAKE (24 Dec): one open stall as ONE vertex-coloured mesh, without the triangles no camera ever sees (the back of a post in a wall,
+// THE STALL'S BAKE (24 Dec): one stall as ONE vertex-coloured mesh, without the triangles no camera ever sees (the back of a post in a wall,
 // the board under a crate). Which ones those are is measured once with the game's own camera tilt, all round, with the roof on and off
 // (e2e/tools/stall-alone.mjs --hidden writes stallHidden.json); so a stall may be built from whole solid pieces and still be cheap on a phone.
 // After a change to a stall's model: run that tool again (stallTris.test.ts says so). Out of date = nothing is dropped, never a hole.
@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type { StallId } from '@pixel-hotel/shared';
 import { bake, bakeHide, type Baked, freeTemplate, joinBaked } from './squareBake.ts';
 import hidden from './stallHidden.json';
-import { buildStallBody, buildStallTop, stallRoof } from './stallModels3d.ts';
+import { buildStallBody, buildStallTop, STALL_MODELS } from './stallModels3d.ts';
 
 interface Seen { n: number; sum: number; bits: string }
 const SEEN = hidden as Readonly<Partial<Record<StallId, Seen>>>;
@@ -31,7 +31,7 @@ export interface BakedStall extends Baked {
   fresh: boolean;
 }
 
-/** Bakes an open stall, with its rim of snow in Midwinter; `whole` keeps every triangle (the measuring tool). */
+/** Bakes a stall, with its snow in Midwinter; `whole` keeps every triangle (the measuring tool). */
 export function bakeStall(id: StallId, snow = false, whole = false): BakedStall {
   const body = new THREE.Group();
   buildStallBody(body, id);
@@ -41,7 +41,7 @@ export function bakeStall(id: StallId, snow = false, whole = false): BakedStall 
   const top = new THREE.Group();
   buildStallTop(top, id);
   const mark = new THREE.Group();
-  if (snow) stallRoof(id, true).snow(mark);
+  if (snow) STALL_MODELS[id].snow(mark);
   bakeHide(top, 'down');
   bakeHide(mark, 'down');
   const b1 = bake(top);

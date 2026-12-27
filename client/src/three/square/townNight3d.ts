@@ -10,13 +10,13 @@ export * from './hourGrade.ts';
 // slate-violet) for the sky, the sky / ground light and the sun, eased in; the glow pools are 30% softer, capped under white per channel, and
 // burn by the grade (a little at dawn and dusk, fully at night). The hour: ?hour=H or the sky clock (?life=1); else the stage's toggle.
 import {
-  BUILD_CELL, FESTIVAL_STALL_UID, fountainRect, localHourOf, STALL_D, STALL_W, squareHotelDoorRect, squareTavernDoorRect, TOWN, townGradeAt, townPoolTone, type HouseFront, type SquareScene, type TownGrade, type TownRgb,
+  BUILD_CELL, FESTIVAL_STALL_UID, fountainRect, localHourOf, STALLS, squareHotelDoorRect, squareTavernDoorRect, TOWN, townGradeAt, townPoolTone, type HouseFront, type SquareScene, type TownGrade, type TownRgb,
 } from '@pixel-hotel/shared';
 import { U } from '../kit.ts';
 import { squareFestival } from './squareFestival3d.ts';
 import { castleBraziers } from './castleFront3d.ts';
 import { bakedGlow } from './squareBake.ts';
-import { POST_LAMP } from './stallKit3d.ts';
+import { STALL_LAMPS } from './stallMarks.ts';
 import { outskirtHouses } from './townOutskirts.ts';
 import { ringOn } from './outerRing3d.ts';
 import { lampLevel, lampOrder, stepLampRound, type LampRound } from './joys2.ts';
@@ -85,11 +85,12 @@ export function nightPools(scene: SquareScene): Pool[] {
   for (const it of scene.items) {
     if (it.typeId === 'square_lamp') {
       out.push({ kind: 'lamp', x: it.x / U, z: (it.y - BUILD_CELL / 2) / U + 0.15, w: 5.4, d: 5.4, rgb: LAMP, k: 0.85 });
-    } else if (it.typeId === 'square_stall') {
-      // LANTERNS 24 DEC: an open stall's lantern hangs at its right front post, so its small pool lies there; the festival stall keeps its own.
-      if (it.uid === FESTIVAL_STALL_UID) out.push({ kind: 'stall', x: it.x / U, z: it.y / U + 0.7, w: 4.2, d: 2.8, rgb: HEARTH, k: 0.62 });
-      else out.push({ kind: 'stall', x: it.x / U - STALL_W / 2 + POST_LAMP.x, z: it.y / U - STALL_D + POST_LAMP.z + 0.3, w: 2.8, d: 2.4, rgb: LAMP, k: 0.9 });
-    }
+    } else if (it.uid === FESTIVAL_STALL_UID) out.push({ kind: 'stall', x: it.x / U, z: it.y / U + 0.2, w: 4, d: 2.8, rgb: HEARTH, k: 0.62 });
+  }
+  // Under the lantern of every stall that has one (stallMarks.ts).
+  for (const s of STALLS) {
+    const l = STALL_LAMPS[s.id];
+    if (l) out.push({ kind: 'stall', x: s.cell.c + l.x, z: s.cell.r + l.z + 0.5, w: 3.4, d: 2.8, rgb: LAMP, k: 0.8 });
   }
   TOWN.buildings.forEach((b, i) => out.push(...housePools(b, i)));
   const f = fountainRect();

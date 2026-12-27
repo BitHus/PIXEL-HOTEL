@@ -5,7 +5,7 @@
 // dark contact shadow under every house, stall, tree and prop. Midwinter: drifts on the grass, trodden earth on the paths. The ground MESH is the
 // town's rectangle with the canal cut out (the water lies lower, townCanal3d.ts). 0 triangles, 0 draw calls more. Looks only, no rules.
 import * as THREE from 'three';
-import { fountainRect, isCanalWater, STALL_D, STALL_W, STALLS, TOWN, type HouseFront, type PaletteName, type TownBuilding, type TownGroundAt } from '@pixel-hotel/shared';
+import { fountainRect, isCanalWater, STALLS, stallCells, stallFrontCells, TOWN, type HouseFront, type PaletteName, type StallId, type TownBuilding, type TownGroundAt } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
 import { between, COBBLE_GREY, COBBLE_WARM, cobble, paintCobbles, paintFoot, paintGrass, paintPaths, paintRingCobbles, paintSnow, paintSpot, windingLine, type G, type Line } from '../nature/groundPaint.ts';
@@ -47,11 +47,35 @@ export function trodden(buildings: readonly TownBuilding[] = TOWN.buildings): { 
     join(b.col + b.w / 2 + (dx * b.w) / 2, b.row + b.d / 2 + (dy * b.d) / 2, dx, dy, tavern ? 2 : 1);
   }
   for (const s of STALLS) {
-    const y = s.cell.r + STALL_D + 0.55;
-    out.push({ pts: [[s.cell.c + 0.2, y], [s.cell.c + STALL_W - 0.2, y]], w: 1.1 });
-    join(s.cell.c + STALL_W / 2, y - 0.6, 0, 1, 1);
+    const row = stallFrontCells(s);
+    if (s.face === 'right' || inMarket(row[0]!.c + 0.5, row[0]!.r + 0.5) > 0.9) continue; // paved already
+    const y = row[0]!.r + 0.55;
+    const { c, w } = stallCells(s);
+    out.push({ pts: [[c + 0.2, y], [c + w - 0.2, y]], w: 1.1 });
+    join(row[0]!.c + 0.5, y - 0.6, 0, 1, 1);
   }
   return out;
+}
+
+/** TOWN MARKET 27 DEC: the heart of the market is paved in one piece from the quay to the rug of the greengrocer, so the stalls stand on ONE floor with
+ * the plaza instead of each in its own patch of snow. Round patches (x, y, r in cells) that run into each other: no ring, no rectangle. */
+const MARKET: readonly (readonly [number, number, number])[] = [
+  [8.6, 24.8, 2.6], [11.5, 24.6, 3.6], [15, 25.2, 4.1], [18.5, 27, 4], [22.5, 27.6, 4.2], [26.5, 27, 4.1], [30, 26.4, 4], [32.4, 22.6, 3], [32, 19.4, 2.4],
+];
+/** How surely a spot is paved market (0 to 1, a loose edge about a cell wide). Pure. */
+export function inMarket(x: number, y: number): number {
+  let in_ = 0;
+  for (const [cx, cy, r] of MARKET) in_ = Math.max(in_, r - Math.hypot(x - cx, y - cy));
+  return Math.max(0, Math.min(1, in_ / 1.2));
+}
+function marketFloor(g: G): void {
+  g.fillStyle = COBBLE_WARM.joint;
+  for (const [x, y, r] of MARKET) {
+    g.beginPath();
+    g.arc(x * PX, y * PX, (r - 0.95) * PX, 0, Math.PI * 2);
+    g.fill();
+  }
+  paintCobbles(g, [5, 16, 37, 33], PX, COBBLE_WARM, (x, y) => (isCanalWater(Math.floor(x), Math.floor(y)) ? 0 : inMarket(x, y) * 1.1), 0.42, 11);
 }
 
 /** The plaza: a dark bed, cobbles laid in circles, a rim of big pale stones, a ring of darker stones halfway, the fountain's apron. */
@@ -66,10 +90,6 @@ function plaza(g: G): void {
     if (!onPath.some((q) => Math.hypot(q.p[0] - cx, q.p[1] - cy) < q.w / 2 + 0.1)) return 0;
     return 1 - (d - R) / 2.2;
   }, 0.4, 5);
-  g.fillStyle = between('green', 'forest', 0.55, 0.8);
-  g.beginPath();
-  g.arc(x * PX, y * PX, (R + 0.32) * PX, 0, Math.PI * 2);
-  g.fill();
   paintRingCobbles(g, x, y, inner, R - 0.35, PX, COBBLE_WARM, 0.42, 3);
   paintRingCobbles(g, x, y, 4.75, 5.25, PX, COBBLE_GREY, 0.5, 9);
   // The rim: one ring of big stones.
@@ -147,6 +167,8 @@ export interface GroundDress {
   paths?: readonly { pts: Line; w: number }[];
 }
 
+/** How deep the house of a stall is (cells). */
+const STALL_HOUSES: Readonly<Partial<Record<StallId, number>>> = { square_anvil: 2.4, loose_thread: 2.6, plank_peg: 1.7 };
 const NO_FOOT = new Set(['castle']);
 const ROUND_FOOT: Readonly<Record<string, number>> = { oak: 1.05, birch: 0.8, apple: 0.85, pine: 0.9, bush: 0.6, rock: 0.6, stump: 0.45, barrels: 0.6, pots: 0.5, signpost: 0.35, shrub: 0.5, table: 0.55 };
 
@@ -160,13 +182,15 @@ export function townGroundTexture(cols: number, rows: number, dress: GroundDress
   paintGrass(g, cols, rows, PX, { snow });
   if (snow) paintSnow(g, cols, rows, PX, 0.95);
   paintPaths(g, [...TOWN.streets.map((s) => ({ pts: s.pts, w: s.w + 0.25 })), ...trodden(), ...(dress.paths ?? [])], PX, { snow });
+  marketFloor(g);
   plaza(g);
   decks(g);
   quay(g, cols, rows, snow);
   if (dress.leaves && dress.leaves.length > 0) scatter(g, cols, rows, dress.leaves);
   // CONTACT SHADOWS: everything stands on the ground, not over it.
   for (const b of TOWN.buildings) paintFoot(g, b.col + 0.08, b.row + 0.08, b.w - 0.16, b.d - 0.16, PX, 0.6, 0.36);
-  for (const s of STALLS) paintFoot(g, s.cell.c + 0.1, s.cell.r + 0.1, STALL_W - 0.2, STALL_D - 0.2, PX, 0.45, 0.32);
+  // The three houses among the stalls; open places are seen through, their things throw their own shadow.
+  for (const s of STALLS) if (STALL_HOUSES[s.id]) paintFoot(g, s.cell.c + 0.12, s.cell.r + 0.12, stallCells(s).w - 0.24, STALL_HOUSES[s.id]!, PX, 0.5, 0.32);
   for (const p of TOWN.props) {
     if (NO_FOOT.has(p.kind) || p.kind === 'garden') continue;
     const [w, d] = [p.w ?? 1, p.d ?? 1];

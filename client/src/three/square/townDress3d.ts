@@ -20,6 +20,7 @@ const BARE = new Set(['flower_crown', 'circlet', 'hood_coif']);
 /** A seller's look: the role's own, never bare-headed, in the lighter town cut. */
 export function sellerLook(role: string): Look {
   const look: Look = { ...roleLook(role), town: true };
+  if (role === 'fisher') delete look.held; // Morwen sells tables: no fishing rod between them
   if (look.hat && !BARE.has(look.hat)) return look;
   const hatDye = SELLER_HAT_DYES[role];
   return { ...look, hat: SELLER_HATS[role] ?? 'wool_cap', ...(hatDye ? { hatDye } : {}) };

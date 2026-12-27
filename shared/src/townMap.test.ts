@@ -3,7 +3,7 @@ import { footprintRect } from './furniture.ts';
 import { BUILD_CELL, SQUARE_H, SQUARE_W } from './config.ts';
 import {
   buildingCols, buildingRows, canalCells, isCanalWater, lineCells, onBridge, onSquareArch, onSquareHotelDoor, onSquareTavernDoor, SQUARE_ARCH_COL, SQUARE_BOARD_CELL, SQUARE_HOTEL_DOOR, squareArrival, squareGrid,
-  squareLookup, squarePath, squareScene, stallFront, stallYard, STALLS, TOWN, waterRuns,
+  squareLookup, squarePath, squareScene, stallCells, stallFront, stallFrontCells, STALLS, TOWN, waterRuns,
 } from './square.ts';
 import { festivalStallFront, SQUARE_FESTIVALS, withFestivalStall } from './squareFestival.ts';
 import { carnivalTownArrival, carnivalTownExit, carnivalTownExitRect, onCarnivalTownExit } from './carnivalGrounds.ts';
@@ -33,7 +33,7 @@ describe('TOWN MAP slice 1: the layout', () => {
     expect(onSquareHotelDoor(townExitWalk('north')!)).toBe(true);
   });
 
-  it('streets, bridges and the plaza are paved, water never; no house, stall, yard or prop stands on a street, a bridge or in the water', () => {
+  it('streets, bridges and the plaza are paved, water never; no house, stall or prop stands on a street, a bridge or in the water', () => {
     expect(TOWN.streets.length).toBeGreaterThanOrEqual(8);
     expect(onPlaza(TOWN.plaza.col, TOWN.plaza.row)).toBe(true);
     expect(townPaved(0, 21)).toBe(true); // Bridge street at the west gate
@@ -46,12 +46,13 @@ describe('TOWN MAP slice 1: the layout', () => {
     };
     for (const b of TOWN.buildings) for (let dc = 0; dc < b.w; dc++) for (let dr = 0; dr < b.d; dr++) clear(b.col + dc, b.row + dr, b.name);
     for (const s of STALLS) {
-      for (let dc = 0; dc < 3; dc++) for (let dr = 0; dr < 2; dr++) {
-        clear(s.cell.c + dc, s.cell.r + dr, s.id);
+      const { w, d } = stallCells(s);
+      for (let dc = 0; dc < w; dc++) for (let dr = 0; dr < d; dr++) {
+        // Marthe's boat lies in the canal, and only there (27 Dec).
+        if (s.afloat) expect(isCanalWater(s.cell.c + dc, s.cell.r + dr), s.id).toBe(true);
+        else clear(s.cell.c + dc, s.cell.r + dr, s.id);
         expect(onPlaza(s.cell.c + dc, s.cell.r + dr), s.id).toBe(false);
       }
-      const y = stallYard(s);
-      if (y) for (let dr = 0; dr < 2; dr++) clear(y.c, y.r + dr, `${s.id} yard`);
     }
     for (const p of TOWN.props) for (let dc = 0; dc < (p.w ?? 1); dc++) for (let dr = 0; dr < (p.d ?? 1); dr++) clear(p.col + dc, p.row + dr, p.kind);
   });
@@ -169,9 +170,9 @@ describe('TOWN MAP slice 1: the layout', () => {
     for (const c of [SQUARE_HOTEL_DOOR.col, SQUARE_HOTEL_DOOR.col + SQUARE_HOTEL_DOOR.w - 1]) expect(free(c, 0) && free(c, 1), `hotel door ${c}`).toBe(true);
     for (let c = TOWN.tavernDoor.col; c < TOWN.tavernDoor.col + TOWN.tavernDoor.w; c++) expect(free(c, TOWN.tavernDoor.row) && free(c, TOWN.tavernDoor.row + 1), `tavern door ${c}`).toBe(true);
     for (const c of [SQUARE_ARCH_COL - 1, SQUARE_ARCH_COL]) expect(free(c, SQUARE_H - 1) && free(c, SQUARE_H - 2), `arch ${c}`).toBe(true);
-    // Every stall: its three customer cells are free, the middle one reachable.
+    // Every stall: its customer cells are free, the one before the seller reachable.
     for (const s of STALLS) {
-      for (let dc = 0; dc < 3; dc++) expect(free(s.cell.c + dc, s.cell.r + 2), `${s.id} customer ${dc}`).toBe(true);
+      for (const f of stallFrontCells(s)) expect(free(f.c, f.r), `${s.id} customer ${f.c}`).toBe(true);
       expect(squarePath(sc, from, stallFront(s.id)!, grid), s.id).not.toBeNull();
     }
     expect(free(SQUARE_BOARD_CELL.col + 1, SQUARE_BOARD_CELL.row + 1)).toBe(true);

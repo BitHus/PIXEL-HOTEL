@@ -54,6 +54,7 @@ import { boardFront, buildSquareLife, errandFront, type SquareLife3d, type TownL
 import { ANVIL, STAND } from './stallMarks.ts';
 import { createStallPanel, type StallBuys } from './stallPanel3d.ts';
 import { tavernDoorTarget, walkFromSeeds } from './seedReturn.ts';
+import { GIFT_HUT } from './stallModels3d.ts';
 import { buildStalls, type Stalls3d } from './stalls3d.ts';
 import { createTownMap3d } from './townMap3d.ts';
 import { setTownAvatar } from './townFade3d.ts';
@@ -267,7 +268,7 @@ export function setupSquare3d(h: Square3dHooks) {
     if (seed && !current()) return;
     walkThen(front, () => {
       if (seed && !active()) return;
-      me.c.face(YAW.up);
+      me.c.face(YAW[s.face === 'right' ? 'left' : 'up']);
       stalls?.greet(id);
       if (!v?.open) return toast(`${s.sign}: ${s.seller.name} is still setting up. Opens soon.`);
       void panel.open(id, seed);
@@ -346,7 +347,7 @@ export function setupSquare3d(h: Square3dHooks) {
       }
       if (eventStall) {
         const front = festivalStallFront(eventStall);
-        out.push(frontCue('event-stall', front, { x: front.x, y: front.y - 1.5 * U }, 1.75, 'open', festivalStallRect(eventStall)));
+        out.push(frontCue('event-stall', front, { x: front.x, y: front.y - U }, 1.75, 'open', festivalStallRect(eventStall)));
       }
       if (todayHit) {
         const m = todayBoardMid(); // cells
@@ -682,6 +683,9 @@ export function setupSquare3d(h: Square3dHooks) {
     get townTalkSaid(): { id: string | null; n: number } {
       return { id: talkLast, n: talkN };
     },
+    /** TOWN MARKET 27 DEC (e2e: where to tap): the baked mesh of every stall by id, and the festival's stall with its seller's spot (cells). */
+    stallMeshes: () => stalls?.meshes() ?? {},
+    eventAt: () => eventStall && { name: eventStall.name, front: festivalStallFront(eventStall), seller: { x: eventStall.col + GIFT_HUT.stand.x, z: eventStall.row + GIFT_HUT.stand.z, up: 0 } },
     /** TOWN MAP slice 1: the town map panel (e2e; the Worlds button opens it on the square). */
     openTownMap: (lookFor?: 'beach' | 'carnival'): void => townMap.open(lookFor),
     /** The arch's middle (e2e: walk out to South Beach). */

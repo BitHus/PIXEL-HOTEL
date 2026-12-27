@@ -1,39 +1,32 @@
-// CS1 THE STALLS in 3D (docs/PLAN-CASTLE-SQUARE.md 1.2, 3.2): each OPEN stall = ONE baked vertex-coloured mesh (counter, posts, striped
-// awning, back shelf, crates and its goods: real furniture models at the carpenter, seed sacks and produce at the barrow) + its seller (a role
-// doll behind the counter); the covered stalls share ONE baked "setting up" mesh drawn instanced; every sign is planes of ONE canvas
-// atlas (one draw call); every lantern glass is one glow mesh. Invisible boxes are the tap targets. No rules here.
-// MARKET M1 (22 Dec, vault 'Markt opnieuw'): the giant sign board on the awning is gone. A stall is known by its roof
-// and its goods (stallModels3d.ts, 24 Dec), a SMALL two-sided sign on an iron arm square to the counter, and the same badge on the
-// roof's back edge: from any side at least one of them shows.
+// CS1 THE STALLS in 3D: every place of the town market (stalls.json; stallModels3d.ts builds the looks) = ONE baked vertex-coloured mesh + its seller,
+// a role doll that stands free in front of it; every lantern glass is one glow mesh. No rules here.
+// TOWN MARKET 27 DEC (owner's plan Desktop/Bladen/markt-EF.png): no sign boards any more (no marks on things): a place is known by its own shape and its
+// one kind of goods. WHAT YOU SEE IS WHAT YOU TAP: a tap looks for the real mesh and the seller's doll, the nearest one wins; only between a place's
+// own things (the gaps of a rack, the cobbles between baskets) its low footprint box answers, so a tap never opens a neighbour.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BUILD_CELL, getStall, STALLS, STALL_D, STALL_W, TOWN, tavernFrontWords, type PaletteName, type Point, type StallDef, type StallId, type SquareView } from '@pixel-hotel/shared';
+import { BUILD_CELL, getStall, sellerSpot, stallCells, STALLS, TOWN, tavernFrontWords, type PaletteName, type Point, type StallDef, type StallId, type SquareView } from '@pixel-hotel/shared';
 import { TOWN_TOOLS } from '../people/held3d.ts';
 import { Character } from '../character.ts';
 import { natureMaterial } from '../nature/paint3d.ts';
 import { YAW } from '../core/facing.ts';
-import { box, cyl, hex, reducedMotion, U } from '../kit.ts';
+import { hex, reducedMotion } from '../kit.ts';
 import { sellerLook } from './townDress3d.ts';
-import { bake, bakeHide, bakedGlow, bakedSolid, freeTemplate } from './squareBake.ts';
+import { bakedGlow, bakedSolid } from './squareBake.ts';
 import { cullDolls } from './squareQuadrants.ts';
 import { townCull } from './squareCull.ts';
 import { mergeDollShadows } from './dollShadows3d.ts';
 import { followTownBlock } from './townFade3d.ts';
-import { AWNING_BACK } from './stallAwning3d.ts';
-import { booth, COUNTER_H, PLAIN_BOOTH, SELLER_STEP, SELLER_Z, SMALL_SIGN } from './stallBooths3d.ts';
 import { bakeStall } from './stallBake.ts';
 import { FIRE, FORGE_BOX, flicker, inFire } from './stallMarks.ts';
-import { stallRoof } from './stallModels3d.ts';
-import { roofLook, type RoofLook } from './stallRoofs3d.ts';
-import { STALL_SIGN } from './stallKit3d.ts';
-import { plate, tavernBoardPose } from './townHouses3d.ts';
-import { BADGE_H, BADGE_W, stallBadge } from './stallSigns.ts';
-
-export { COUNTER_BACK, COUNTER_FRONT, SELLER_Z, SHELF_FRONT } from './stallBooths3d.ts';
+import { GIFT_HUT, STALL_MODELS } from './stallModels3d.ts';
+import { tavernBoardPose } from './townHouses3d.ts';
 
 export interface Stalls3d {
   readonly group: THREE.Group;
-  /** The stall under a ray (its counter, awning, sign or seller), or null. */
+  /** Every stall's own mesh by id (e2e: where to tap). */
+  meshes(): Record<string, THREE.Mesh>;
+  /** The stall under a ray (the nearest of its wares, its house or its seller), or null. */
   pick(ray: THREE.Raycaster): StallId | null;
   /** 27 DEC: is the smith's anvil or its forge under this ray? (Ask after pick: it lies inside that stall's box.) */
   pickForge(ray: THREE.Raycaster): boolean;
@@ -49,28 +42,6 @@ export interface Stalls3d {
   dispose(): void;
 }
 
-/** Midwinter: a narrow rim of snow on a stall's own roof (its underside is never seen). */
-function roofSnow(t: THREE.Object3D, roof: RoofLook): void {
-  const g = new THREE.Group();
-  roof.snow(g);
-  t.add(bakeHide(g, 'down'));
-}
-
-/** A "setting up" stall: the frame, a cloth over the counter, crates stacked in front of the shelf, a rolled-up awning. */
-function coveredTemplate(snow: boolean): THREE.Group {
-  const t = new THREE.Group();
-  booth(t, PLAIN_BOOTH, 'tan', true);
-  if (snow) roofSnow(t, roofLook('lean'));
-  box(t, STALL_W - 0.06, 0.06, 0.82, 'sand', STALL_W / 2, COUNTER_H, STALL_D - 0.5, 0.02);
-  box(t, STALL_W - 0.02, 0.5, 0.04, 'sand', STALL_W / 2, COUNTER_H - 0.44, STALL_D - 0.1, 0);
-  for (const [x, y] of [[0.7, 0], [1.25, 0], [0.98, 0.48]] as const) {
-    box(t, 0.5, 0.46, 0.46, 'oak', x, y, 0.75, 0.02);
-    box(t, 0.52, 0.05, 0.48, 'walnut', x, y + 0.2, 0.75, 0);
-  }
-  cyl(t, 0.25, 0.22, 0.6, 'oak', 2.2, 0, 0.75, 10);
-  return t;
-}
-
 /** One WORD board of the sign atlas (the tavern's front): its words, the colour band under them, and a small second line. */
 interface SignBoard {
   sign: string;
@@ -80,13 +51,6 @@ interface SignBoard {
   big?: boolean;
 }
 
-/** A stall's small sign (stallSigns.ts stallBadge) is drawn PX_PER texels per art pixel in a CELL_W x CELL_H slot (a padding ring keeps mip levels apart). */
-const PX_PER = 4;
-const CELL_W = BADGE_W * PX_PER + 16;
-const CELL_H = BADGE_H * PX_PER + 16;
-const EMBLEM_COLS = 4;
-/** The apron badge (the same picture as the small sign). */
-const APRON_BADGE = { w: 0.36, h: 0.4 } as const;
 /** A UV rectangle of the atlas (three's v: 0 = the canvas bottom). */
 interface UvRect {
   u0: number;
@@ -95,36 +59,18 @@ interface UvRect {
   v1: number;
 }
 
-/**
- * The sign atlas (ONE texture, ONE material, the signs merged into ONE mesh): first a grid of stall PLAQUES (stallSigns.ts: a plain
- * painted board in the stall's colour and shape; a covered stall gets a grey one), then the word boards under it (the
- * tavern's boards: the page font, warm wood and gold letters, 256 x 64). Returns the texture and the UV rectangle of each plaque and board.
- */
-function signAtlas(plaques: readonly { id: StallId; ring: PaletteName; closed: boolean }[], words: readonly SignBoard[]): { tex: THREE.CanvasTexture; plaque: UvRect[]; word: UvRect[] } {
-  const rows = Math.ceil(plaques.length / EMBLEM_COLS);
-  const W = Math.max(256, EMBLEM_COLS * CELL_W);
+/** The atlas of the tavern's word boards (the page font, warm wood and gold letters, 256 x 64 each): the texture and the UV rectangle of each board. */
+function wordAtlas(words: readonly SignBoard[]): { tex: THREE.CanvasTexture; word: UvRect[] } {
+  const W = 256;
   const H = 64;
-  const top = rows * CELL_H;
   const c = document.createElement('canvas');
   c.width = W;
-  c.height = top + H * words.length;
+  c.height = H * words.length;
   const g = c.getContext('2d')!;
   const uv = (x0: number, y0: number, w: number, h: number): UvRect => ({ u0: x0 / W, u1: (x0 + w) / W, v0: 1 - (y0 + h) / c.height, v1: 1 - y0 / c.height });
-  const plaque = plaques.map((p, i) => {
-    const x0 = (i % EMBLEM_COLS) * CELL_W + 8;
-    const y0 = Math.floor(i / EMBLEM_COLS) * CELL_H + 8;
-    stallBadge(p.id, p.ring, p.closed).forEach((row, y) =>
-      row.forEach((col, x) => {
-        if (!col) return;
-        g.fillStyle = hex(col);
-        g.fillRect(x0 + x * PX_PER, y0 + y * PX_PER, PX_PER, PX_PER);
-      }),
-    );
-    return uv(x0, y0, BADGE_W * PX_PER, BADGE_H * PX_PER);
-  });
   const font = (typeof getComputedStyle === 'function' ? getComputedStyle(document.body).getPropertyValue('--font').trim() : '') || 'monospace';
   const word = words.map((s, i) => {
-    const y0 = top + i * H;
+    const y0 = i * H;
     const BW = 256;
     g.fillStyle = hex('walnut');
     g.fillRect(0, y0, BW, H);
@@ -159,10 +105,10 @@ function signAtlas(plaques: readonly { id: StallId; ring: PaletteName; closed: b
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.magFilter = THREE.NearestFilter;
-  // Mip levels: a 128 px plaque seen at 20-30 px from the far camera stays a clean picture instead of a shimmer.
+  // Mip levels: from the far camera a board stays a clean picture instead of a shimmer.
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true;
-  return { tex: t, plaque, word };
+  return { tex: t, word };
 }
 
 /** A plane whose UVs show one rectangle of the atlas. */
@@ -172,6 +118,12 @@ function atlasPlane(w: number, h: number, r: UvRect): THREE.PlaneGeometry {
   for (let k = 0; k < uv.count; k++) uv.setXY(k, r.u0 + uv.getX(k) * (r.u1 - r.u0), r.v0 + uv.getY(k) * (r.v1 - r.v0));
   return g;
 }
+
+/** Half the width of the box that answers for a seller's doll (cells): a thumb's width more than the doll. */
+const SELLER_TAP = 0.42;
+
+/** Stalls that nearly always share the screen are drawn as one mesh (a draw call and a shadow call less each). */
+const NEIGHBOURS: readonly (readonly StallId[])[] = [['hoop_stave', 'bolt_bobbin', 'hook_kettle', 'odd_shelf'], ['plank_peg', 'chip_chisel'], ['tinker_rack', 'loose_thread']];
 
 /** Builds every stall of the view under `parent`. */
 export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d {
@@ -188,83 +140,86 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
   const sellers = new Map<StallId, Character>();
   const culled: THREE.Object3D[] = [];
   const greetAt = new Map<StallId, number>();
-  const at = (s: StallDef): { x: number; z: number } => ({ x: (s.cell.c * BUILD_CELL) / U, z: (s.cell.r * BUILD_CELL) / U });
+  const at = (s: StallDef): { x: number; z: number } => ({ x: s.cell.c, z: s.cell.r });
 
-  // Covered stalls: one baked template, instanced.
-  const closed = STALLS.filter((s) => !isOpen(s));
-  if (closed.length > 0) {
-    const tpl = coveredTemplate(snowy);
-    const b = bake(tpl);
-    freeTemplate(tpl);
-    if (b.solid) {
-      const im = new THREE.InstancedMesh(b.solid, bakedSolid, closed.length);
-      closed.forEach((s, i) => {
-        const p = at(s);
-        im.setMatrixAt(i, new THREE.Matrix4().makeTranslation(p.x, 0, p.z));
-      });
-      im.castShadow = true;
-      im.receiveShadow = true;
-      im.computeBoundingSphere();
-      group.add(im);
-      owned.push(b.solid);
+  /** A tap box, and whose it is. `rough` = asked only when no real thing lies under the ray. */
+  const near: THREE.Object3D[] = [];
+  const rough: THREE.Object3D[] = [];
+  const tapBox = (list: THREE.Object3D[], who: { stall?: StallId; event?: string }, x0: number, x1: number, z0: number, z1: number, h: number, y0 = 0): void => {
+    const geo = new THREE.BoxGeometry(x1 - x0, h, z1 - z0);
+    owned.push(geo);
+    const m = new THREE.Mesh(geo, hitMat);
+    m.position.set((x0 + x1) / 2, y0 + h / 2, (z0 + z1) / 2);
+    Object.assign(m.userData, who);
+    hits.add(m);
+    list.push(m);
+  };
+  const seller = (role: string, who: { stall?: StallId; event?: string }, spot: { x: number; z: number; up: number }, face: number, seed: number): Character | null => {
+    try {
+      const c = new Character(sellerLook(role), { x: spot.x * BUILD_CELL, y: spot.z * BUILD_CELL }, 0, seed);
+      c.setToolShapes(TOWN_TOOLS); // TOOLS 24 DEC: the light copies (before the shadow line below)
+      c.face(face);
+      c.root.rotation.y = face;
+      c.groundY = spot.up;
+      // CS2 budget: contact shadow only (no shadow-map pass for the doll).
+      c.root.traverse((o) => void (o.castShadow = false));
+      group.add(c.root);
+      cullDolls(c.root); // TM3: a seller out of view is not drawn
+      tapBox(near, who, spot.x - SELLER_TAP, spot.x + SELLER_TAP, spot.z - SELLER_TAP, spot.z + SELLER_TAP, 1.5, spot.up);
+      return c;
+    } catch (e) {
+      console.warn('stall seller look', role, e);
+      return null;
     }
-    b.glow?.dispose();
-  }
+  };
 
-  // Open stalls: one baked mesh each, the seller behind the counter.
-  for (const s of STALLS.filter(isOpen)) {
-    const b = bakeStall(s.id, snowy); // 24 DEC: a whole model per stall, from the owner's stall sheets (stallModels3d.ts), unseen faces dropped
+  const solids = new Map<string, THREE.BufferGeometry[]>();
+  // Every stall: one baked mesh, its seller free in front of it (a stall that is still setting up stands there without one).
+  for (const s of STALLS) {
+    const b = bakeStall(s.id, snowy);
     // BOX NPCS 9 DEC: one bake, every good always (the old far bake made goods pop in and out as you walked; the camera is orthographic,
     // so a stall far from you is no smaller on screen).
     const p = at(s);
     if (b.solid) {
-      // The stall's holder: the tight box cull (squareCull.ts) shows or hides it.
-      const holder = new THREE.Group();
-      holder.position.set(p.x, 0, p.z);
-      const m = new THREE.Mesh(b.solid, bakedSolid);
-      m.castShadow = true;
-      m.receiveShadow = true;
-      holder.add(m);
+      b.solid.translate(p.x, 0, p.z);
       owned.push(b.solid);
-      group.add(holder);
-      culled.push(holder);
+      // What a tap looks for: the stall's own mesh (never drawn itself; the drawn one may hold a neighbour too).
+      const m = new THREE.Mesh(b.solid, bakedSolid);
+      m.userData.stall = s.id;
+      near.push(m);
+      const crowd = NEIGHBOURS.findIndex((n) => n.includes(s.id));
+      const key = crowd < 0 ? s.id : `crowd${crowd}`;
+      solids.set(key, [...(solids.get(key) ?? []), b.solid]);
     }
     if (b.glow) {
       b.glow.translate(p.x, 0, p.z);
       glows.push(b.glow);
     }
-    try {
-      const c = new Character(sellerLook(s.seller.role), { x: (s.cell.c + STALL_W / 2) * BUILD_CELL, y: (s.cell.r + SELLER_Z) * BUILD_CELL }, 0, 40 + STALLS.indexOf(s));
-      c.setToolShapes(TOWN_TOOLS); // TOOLS 24 DEC: the light copies (before the shadow line below)
-      c.face(YAW.down);
-      c.root.rotation.y = YAW.down;
-      c.groundY = SELLER_STEP; // MARKET M1: on the step, chest and hands over the counter
-      // CS2 budget: sellers stand under their canopy; contact shadow only (no shadow-map pass for the doll).
-      c.root.traverse((o) => void (o.castShadow = false));
-      group.add(c.root);
-      cullDolls(c.root); // TM3: a seller out of view is not drawn
-      sellers.set(s.id, c);
-    } catch (e) {
-      console.warn('stall seller look', s.seller.role, e);
-    }
+    const c = stallCells(s);
+    tapBox(rough, { stall: s.id }, c.c, c.c + c.w, c.r, c.r + c.d, STALL_MODELS[s.id].tall);
+    if (!isOpen(s)) continue;
+    const doll = seller(s.seller.role, { stall: s.id }, sellerSpot(s), YAW[s.face ?? 'down'], 40 + STALLS.indexOf(s));
+    if (doll) sellers.set(s.id, doll);
   }
-  // BIG-ALL-6 THE EVENT STALL: its booth is baked with the festival dressing (squareFestival3d.ts); here its seller and tap box.
-  const fest = view.festival;
-  const ev = fest?.stall ?? null;
+  for (const parts of solids.values()) {
+    // The holder: the tight box cull (squareCull.ts) shows or hides it.
+    const holder = new THREE.Group();
+    const geo = parts.length === 1 ? parts[0]! : mergeGeometries(parts)!;
+    if (parts.length > 1) owned.push(geo);
+    const m = new THREE.Mesh(geo, bakedSolid);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    holder.add(m);
+    group.add(holder);
+    culled.push(holder);
+  }
+  // BIG-ALL-6 THE EVENT STALL: its hut is baked with the festival dressing (squareFestival3d.ts); here its seller and tap boxes.
+  const ev = view.festival?.stall ?? null;
   let evSeller: Character | null = null;
   if (ev) {
-    try {
-      evSeller = new Character(sellerLook(ev.role), { x: (ev.col + STALL_W / 2) * BUILD_CELL, y: (ev.row + SELLER_Z) * BUILD_CELL }, 0, 40 + STALLS.length);
-      evSeller.setToolShapes(TOWN_TOOLS);
-      evSeller.face(YAW.down);
-      evSeller.root.rotation.y = YAW.down;
-      evSeller.groundY = SELLER_STEP;
-      evSeller.root.traverse((o) => void (o.castShadow = false));
-      group.add(evSeller.root);
-      cullDolls(evSeller.root);
-    } catch (e) {
-      console.warn('event stall seller look', ev.role, e);
-    }
+    const { stand, box: b } = GIFT_HUT;
+    tapBox(near, { event: ev.event }, ev.col + b.x0, ev.col + b.x1, ev.row + b.z0, ev.row + b.z1, b.h);
+    evSeller = seller(ev.role, { event: ev.event }, { x: ev.col + stand.x, z: ev.row + stand.z, up: 0 }, YAW.down, 40 + STALLS.length);
   }
   // SQ3: the sellers' contact shadows are ONE instanced mesh (dollShadows3d.ts).
   const shadows = mergeDollShadows(group, [...sellers.values(), ...(evSeller ? [evSeller] : [])].map((c) => c.root));
@@ -275,42 +230,16 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
     owned.push(merged.geometry);
   }
 
-  // Signs: one atlas, one plane per stall standing on the awning's front edge, merged into one mesh.
-  // PLAIN SIGNS (owner 24 Dec: no logos on things): a stall's sign is a plain board in its colour and shape (stallSigns.ts), not its name: the name stays in the stall
-  // panel title, the town map label and the seller's nameplate. Same count of planes as the old word boards: 0 new triangles or calls.
-  // NO FESTIVAL WORDS (owner 26 Dec): the event stall is known by its crimson canopy, lights, lanterns and parcels (squareFestival3d.ts).
   const words: SignBoard[] = [];
   // SQ5 YOUR TAVERN'S FRONT: the name plaque and the OPEN / CLOSED board are two more word rows (the wooden backs are in townHouses3d.ts).
   const tavernHouse = TOWN.buildings.find((b) => b.typeId === 'town_tavern') ?? null;
   const tavernWords = tavernFrontWords(view.tavern);
   const tavernRow = words.length;
   if (tavernHouse) words.push({ sign: tavernWords.plaque, band: 'crimson', sub: null }, { sign: tavernWords.board, band: tavernWords.band, sub: null, big: true });
-  const atlas = signAtlas(STALLS.map((s) => ({ id: s.id, ring: s.awning as PaletteName, closed: !isOpen(s) })), words);
-  // alphaTest: the plaque's rounded corners are cut away (no blending, so no sort cost).
-  // A little self-light (the same atlas): a tilted dark plaque under the awning's shade still reads at the far camera.
-  // 24 DEC: the town's own material, so a sign opens round the player together with the roof it hangs on (it stayed in the air alone).
-  const signLook = { map: atlas.tex, roughness: 0.7, vertexColors: false, alphaTest: 0.5, emissive: new THREE.Color(0xffffff), emissiveMap: atlas.tex, emissiveIntensity: 0.35 };
-  const signMat = Object.assign(natureMaterial(), signLook);
-  owned.push(atlas.tex, signMat);
-  const planes: THREE.BufferGeometry[] = [];
-  // MARKET M1 SMALL SIGNS: per stall the sign under its iron arm, square to the counter (two faces: you read it walking along the row from
-  // either end), and the badge on the roof's back edge (stallModels3d.ts says where). One draw call.
-  STALLS.forEach((s, i) => {
-    const r = atlas.plaque[i]!;
-    const p = at(s);
-    const open = isOpen(s);
-    const { front, back } = stallRoof(s.id, open);
-    const sign = open ? STALL_SIGN : { x: 0.14, ...SMALL_SIGN };
-    const add = (w: number, h: number, yaw: number, x: number, y: number, z: number): void => {
-      const g = atlasPlane(w, h, r);
-      g.rotateY(yaw);
-      g.translate(p.x + x, y, p.z + z);
-      planes.push(g);
-    };
-    for (const side of [1, -1]) add(sign.w, sign.h, (side * Math.PI) / 2, sign.x + side * 0.012, sign.y + sign.h / 2, sign.z);
-    if (front) add(APRON_BADGE.w, APRON_BADGE.h, 0, STALL_W / 2, front.y, front.z);
-    add(APRON_BADGE.w, APRON_BADGE.h, Math.PI, STALL_W / 2, back.y, back.z);
-  });
+  const atlas = wordAtlas(words);
+  // A little self-light (the same atlas): a board in the shade still reads at the far camera.
+  const signLook = { map: atlas.tex, roughness: 0.7, vertexColors: false, emissive: new THREE.Color(0xffffff), emissiveMap: atlas.tex, emissiveIntensity: 0.35 };
+  owned.push(atlas.tex);
   // The tavern's two word boards are a mesh of their own: its house does not open round you, the whole block fades, and they with it.
   let unfollow = (): void => {};
   if (tavernHouse) {
@@ -328,46 +257,22 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
     owned.push(mesh.geometry, material);
     unfollow = followTownBlock({ block: tavernHouse.block, mesh, material });
   }
-  const signs = new THREE.Mesh(mergeAll(planes), signMat);
-  group.add(signs);
-  owned.push(signs.geometry);
 
-  // Tap targets: the whole stall box, up to the roof (MARKET M1: it reached the giant sign's top, about 4.8).
-  const hitH = AWNING_BACK + 0.4;
-  for (const s of STALLS) {
-    const p = at(s);
-    const geo = new THREE.BoxGeometry(STALL_W, hitH, STALL_D + 0.1);
-    owned.push(geo);
-    const m = new THREE.Mesh(geo, hitMat);
-    m.position.set(p.x + STALL_W / 2, hitH / 2, p.z + (STALL_D + 0.1) / 2);
-    m.userData.stall = s.id;
-    hits.add(m);
-  }
   const smith = STALLS.find((s) => s.id === 'square_anvil');
   const forge = smith && FORGE_BOX.clone().translate(new THREE.Vector3(at(smith).x, 0, at(smith).z));
-  if (ev) {
-    const geo = new THREE.BoxGeometry(STALL_W, hitH, STALL_D + 0.1);
-    owned.push(geo);
-    const m = new THREE.Mesh(geo, hitMat);
-    m.position.set(ev.col + STALL_W / 2, hitH / 2, ev.row + (STALL_D + 0.1) / 2);
-    m.userData.event = ev.event;
-    hits.add(m);
-  }
+
+  /** Whose thing lies under the ray: the nearest real mesh or doll, else the low box round a place's own things. */
+  const under = (ray: THREE.Raycaster): Record<string, unknown> | null => (ray.intersectObjects(near, false)[0] ?? ray.intersectObjects(rough, false)[0])?.object.userData ?? null;
 
   parent.add(group);
   const cull = townCull();
   for (const o of culled) cull?.add(o, true);
   return {
     group,
-    pick(ray) {
-      const hit = ray.intersectObjects(hits.children, false)[0];
-      return (hit?.object.userData.stall as StallId | undefined) ?? null;
-    },
+    meshes: () => Object.fromEntries(near.filter((m) => m.userData.stall && (m as THREE.Mesh).material === bakedSolid).map((m) => [m.userData.stall as string, m as THREE.Mesh])),
+    pick: (ray) => (under(ray)?.stall as StallId | undefined) ?? null,
     pickForge: (ray) => !!forge && ray.ray.intersectsBox(forge),
-    pickEvent(ray) {
-      const hit = ray.intersectObjects(hits.children, false)[0];
-      return (hit?.object.userData.event as string | undefined) ?? null;
-    },
+    pickEvent: (ray) => (under(ray)?.event as string | undefined) ?? null,
     greet(id) {
       const c = sellers.get(id);
       if (!c) return;
