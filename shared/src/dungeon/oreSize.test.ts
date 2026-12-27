@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CAVE_ORE_BAND, ORE_SIZE_BIG, ORE_SIZE_SMALL } from '../config.ts';
 import { seededRng } from '../rng.ts';
 import { simulateMine } from './caveSim.ts';
+import { withSteadyGems } from './steadyGems.ts';
 import { blockCenter } from './grid.ts';
 import { getMineBlock, MINE_BLOCKS, type MineBlockId } from './mineBlocks.ts';
 import { nodeHits, oreSizeAt, withOreSizes } from './oreSize.ts';
@@ -99,7 +100,7 @@ describe('ore sizes', () => {
 
   it('an hour pays the same ore and value as with normal ore only', () => {
     const play = (sizes: boolean) => {
-      const runs = [101, 1078, 2055, 3032].map((seed) => simulateMine({ mode: 'cave', seed, ms: 20 * 60_000, detourMax: 40, sizes }));
+      const runs = [101, 1078, 2055, 3032].map((seed) => withSteadyGems(() => simulateMine({ mode: 'cave', seed, ms: 20 * 60_000, detourMax: 40, sizes })));
       return { ore: runs.reduce((a, x) => a + x.ore, 0), value: runs.reduce((a, x) => a + x.value, 0), gems: runs.reduce((a, x) => a + x.oreGems, 0), stalls: runs.reduce((a, x) => a + x.stalls, 0) };
     };
     const [off, on] = [play(false), play(true)];

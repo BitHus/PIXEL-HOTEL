@@ -16,6 +16,7 @@ import {
 } from './config.ts';
 import { startMine } from './dungeon/bank.ts';
 import { CAVE_GATE_MS, CAVE_GATE_SEEDS, simulateMine } from './dungeon/caveSim.ts';
+import { withSteadyGems } from './dungeon/steadyGems.ts';
 import { blockAt } from './dungeon/grid.ts';
 import { MINE_BLOCKS } from './dungeon/mineBlocks.ts';
 import { digHazardTick, glintingCells, helmGlintCells, runGlintBlocks } from './dungeon/mineStep.ts';
@@ -236,7 +237,7 @@ describe('mine gear: worn effects', () => {
 describe('mine gear: the balance gate', () => {
   it(`a bot wearing every piece digs at most +${MINE_GEAR_ORE_GAIN_MAX * 100}% ore of the same bot bare, no gems added, no stalls`, () => {
     const total = (worn: string[]) => {
-      const runs = CAVE_GATE_SEEDS.map((seed) => simulateMine({ mode: 'cave', seed, ms: CAVE_GATE_MS, rhythm: true, gear: ['steel_pickaxe'], worn }));
+      const runs = CAVE_GATE_SEEDS.map((seed) => withSteadyGems(() => simulateMine({ mode: 'cave', seed, ms: CAVE_GATE_MS, rhythm: true, gear: ['steel_pickaxe'], worn })));
       return { ore: runs.reduce((a, x) => a + x.ore, 0), gems: runs.reduce((a, x) => a + x.oreGems, 0), stalls: runs.reduce((a, x) => a + x.stalls, 0) };
     };
     const bare = total([]);
