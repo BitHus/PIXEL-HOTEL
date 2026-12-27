@@ -16,6 +16,7 @@ import { buildSlot } from '../../ui/slot.ts';
 import { createClosePanel } from './closePanel.ts';
 import { PanScene3d } from './panScene3d.ts';
 import { STIR_CUE, STIR_GREEN, stirDeg, stirPhase, stirPop, stirTarget, type StirPhase } from './stirPlan.ts';
+import { WallScout } from './panWall3d.ts';
 import type { TavernStore } from './tavernStore.ts';
 import './stir3d.css';
 
@@ -82,6 +83,14 @@ export function setupStir3d(h: Stir3dHooks) {
   let phase: StirPhase = 'idle';
   let ourArm = false;
   let slotKey = '';
+  /** The look at the wall behind the range the spoon hangs over. */
+  let scout: { uid: number; wall: WallScout } | null = null;
+  const scoutAt = (stove: number): WallScout | null => {
+    const model = h.room.model(stove);
+    if (!model) return null;
+    if (scout?.uid !== stove) scout = { uid: stove, wall: new WallScout(h.room.group, model.getWorldPosition(new THREE.Vector3()), new THREE.Vector3(0, 0, 1).transformDirection(model.matrixWorld)) };
+    return scout.wall;
+  };
 
   const openNow = (stove: number): Cook | null => h.store.view.cooks.find((c) => c.stoveUid === stove && stirOpen(c, Date.now(), h.store.skills)) ?? null;
   /** The view goes to the pan. */
@@ -90,7 +99,7 @@ export function setupStir3d(h: Stir3dHooks) {
     const batch = openNow(stove);
     if (!model || !batch) return;
     cook = batch;
-    if (look === null && !scene.on) scene.place(model.getWorldPosition(AT), FRONT.set(0, 0, 1).transformDirection(model.matrixWorld), h.me.c.root.position, h.room.group);
+    if (look === null && !scene.on) scene.place(model.getWorldPosition(AT), FRONT.set(0, 0, 1).transformDirection(model.matrixWorld), h.me.c.root.position, scoutAt(stove)?.depth() ?? null);
     look = stove;
     result = null;
   };
@@ -236,9 +245,12 @@ export function setupStir3d(h: Stir3dHooks) {
       if (look !== null) drawPanel(now);
       if (h.busy()) {
         button.hidden = true;
+        scout = null; // building may change that wall
         return;
       }
       if (since === null && !scene.on) uid = stirTarget(h.store.view.cooks, Date.now(), h.store.player.seen, h.me.pos, (u) => h.room.centreOf(u), h.store.skills)?.stoveUid ?? null;
+      if (uid === null) scout = null;
+      else if (since === null && !scene.on) scoutAt(uid)?.step();
       const top = uid === null || (look !== null && since === null) ? null : h.room.topOf(uid);
       if (!top) {
         button.hidden = true;

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { bareWall, WALL } from './panWall3d.ts';
+import { WALL, WallScout } from './panWall3d.ts';
 import { PAN } from './panShot.ts';
 
 const box = (w: number, h: number, d: number, x: number, y: number, z: number): THREE.Mesh => {
@@ -16,6 +16,7 @@ const room = (...more: THREE.Mesh[]): THREE.Group => {
 };
 const AT = new THREE.Vector3();
 const FRONT = { x: 0, z: 1 };
+const bareWall = (r: THREE.Object3D, at: THREE.Vector3, front: { x: number; z: number }): number | null => new WallScout(r, at, front).depth();
 
 describe('the wall behind the pan', () => {
   it('hangs on the bare wall behind the range, timbers and all', () => {

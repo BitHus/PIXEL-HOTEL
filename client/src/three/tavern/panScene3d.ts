@@ -12,7 +12,7 @@ import { Craft } from '../models/craft.ts';
 import { CloseLook3d, END, shader } from './closeLook3d.ts';
 import { easeGlide } from './closeShot.ts';
 import { ARMS, COOK, EARS, fistAt, PAN, panDeg, panPoint, panView, SPOON_LONG, SPOON_R, spoonHome } from './panShot.ts';
-import { bareWall, panWall } from './panWall3d.ts';
+import { panWall } from './panWall3d.ts';
 import { STIR_GREEN } from './stirPlan.ts';
 
 export interface PanPicture {
@@ -196,13 +196,12 @@ export class PanScene3d extends CloseLook3d {
     scene.add(this.root);
   }
 
-  /** Puts the set on the range that stands at `at`: seen from the long side the doll is at (`front` = which way the range looks). */
-  place(at: THREE.Vector3, front: THREE.Vector3, doll: THREE.Vector3, room: THREE.Object3D): void {
+  /** Puts the set on the range that stands at `at`: seen from the long side the doll is at (`front` = which way the range looks); `wall` = how far behind it a bare wall stands. */
+  place(at: THREE.Vector3, front: THREE.Vector3, doll: THREE.Vector3, wall: number | null): void {
     const near = (doll.x - at.x) * front.x + (doll.z - at.z) * front.z >= -0.2 ? 1 : -1;
     this.yaw = Math.atan2(front.x * near, front.z * near);
     this.put(at);
-    const wall = bareWall(room, at, { x: Math.sin(this.yaw), z: Math.cos(this.yaw) });
-    this.wall.visible = wall !== null;
+    this.wall.visible = wall !== null && near === 1;
     this.wall.position.z = -(wall ?? 0);
   }
   /** Where the doll stands on its step (world), and which way it looks. */

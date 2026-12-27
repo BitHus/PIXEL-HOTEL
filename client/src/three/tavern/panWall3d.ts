@@ -1,6 +1,6 @@
 // WHAT HANGS BEHIND THE PAN (27 Dec, sheet Bladen/poppetje-aan-het-werk.png, panel 1): the timber, the dark boards and the shelf with lidded crocks on the
 // kitchen wall over the range, a candle on it, and the soft dark and light of an evening kitchen. Part of the close look only (panScene3d.ts): it hangs on
-// the wall that really stands behind the range, and only where that wall is bare (bareWall): never over a door, a window or a piece the player hung there.
+// the wall that really stands behind the range, and only where that wall is bare (WallScout): never over a door, a window or a piece the player hung there.
 import * as THREE from 'three';
 import { Craft, type Tone } from '../models/craft.ts';
 import { END, shader } from './closeLook3d.ts';
@@ -77,16 +77,33 @@ export function panWall(time: THREE.IUniform<number>): THREE.Group {
 
 const RAY = new THREE.Raycaster();
 const [FROM, INTO] = [new THREE.Vector3(), new THREE.Vector3()];
-/** How far behind the range at `at` (seen from the side `front`) a bare wall stands, null = there is none, or something hangs, opens or stands there. */
-export function bareWall(room: THREE.Object3D, at: THREE.Vector3, front: { x: number; z: number }): number | null {
-  const far: number[] = [];
-  for (const y of [1.45, 1.85, 2.15]) for (const x of [-0.92, -0.46, 0.02, 0.48, 0.94]) {
+const [XS, YS] = [[-0.92, -0.46, 0.02, 0.48, 0.94], [1.45, 1.85, 2.15]] as const;
+
+/** Looks for a bare wall behind the range at `at` (its front looks to `front`), one look per step(): a whole look costs 25 ms on a PC, too much for the frame
+ *  of a press, so stir3d.ts lets it look while the spoon button waits. */
+export class WallScout {
+  private readonly far: number[] = [];
+  private bare = true;
+  constructor(private readonly room: THREE.Object3D, private readonly at: THREE.Vector3, private readonly front: { x: number; z: number }) {}
+
+  /** One more look; true = it knows. */
+  step(): boolean {
+    const n = this.far.length;
+    if (!this.bare || n >= XS.length * YS.length) return true;
+    const [x, y] = [XS[n % XS.length]!, YS[Math.floor(n / XS.length)]!];
+    const { at, front } = this;
     RAY.set(FROM.set(at.x + front.z * x, at.y + y, at.z - front.x * x), INTO.set(-front.x, 0, -front.z));
     RAY.far = FAR;
-    const hit = RAY.intersectObject(room, true)[0];
-    if (!hit) return null;
-    far.push(hit.distance);
+    const hit = RAY.intersectObject(this.room, true)[0];
+    if (hit) this.far.push(hit.distance);
+    else this.bare = false;
+    return false;
   }
-  const [near, deep] = [Math.min(...far), Math.max(...far)];
-  return near >= NEAR && deep - near <= FLAT ? deep : null;
+  /** How far behind the range the bare wall stands; null = there is none, or something hangs, opens or stands there. */
+  depth(): number | null {
+    while (!this.step());
+    if (!this.bare) return null;
+    const [near, deep] = [Math.min(...this.far), Math.max(...this.far)];
+    return near >= NEAR && deep - near <= FLAT ? deep : null;
+  }
 }
