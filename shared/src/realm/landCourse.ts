@@ -73,6 +73,11 @@ export function courseIdle(): CourseRun {
   return { phase: 'idle', startMs: 0, start: null, check: null, checks: [], misses: 0, on: null };
 }
 
+/** Ends a run where the body stands: the marker under it counts as seen, so standing on a banner starts nothing until you step on one again. */
+export function courseStop(run: CourseRun): CourseRun {
+  return { ...courseIdle(), on: run.on };
+}
+
 /** Run time (ms) so far, 0 when idle. */
 export function courseElapsed(run: CourseRun, nowMs: number): number {
   return run.phase === 'running' ? Math.max(0, nowMs - run.startMs) : 0;
@@ -103,7 +108,7 @@ export function courseSig(start: RealmCell, finish: RealmCell): string {
 export function stepCourse(run: CourseRun, g: RealmGrid, stand: RealmCell, grounded: boolean, nowMs: number): { run: CourseRun; event: CourseEvent | null } {
   if (!LAND_COURSE_ENABLED) return { run: run.phase === 'idle' ? run : courseIdle(), event: null };
   if (run.phase === 'running') {
-    if (nowMs - run.startMs > COURSE_MAX_MS) return { run: courseIdle(), event: { kind: 'quit', why: 'time' } };
+    if (nowMs - run.startMs > COURSE_MAX_MS) return { run: courseStop(run), event: { kind: 'quit', why: 'time' } };
     const base = run.check ?? run.start!;
     if (Math.hypot(stand.x - base.x, stand.z - base.z) > COURSE_LEAVE_DIST) return { run: courseIdle(), event: { kind: 'quit', why: 'far' } };
   }

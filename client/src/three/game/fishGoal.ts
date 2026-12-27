@@ -1,5 +1,5 @@
 import { recipeViewer } from '../../api/recipeViewer.ts';
-import { BASE_CATCH_TYPES, FOOD_TYPES, baitFishIds, baitOffers, getCatchType, weekIndexOf, weekStartMs, type BaitOffer, type MaterialId, knowsRecipe } from '@pixel-hotel/shared';
+import { BASE_CATCH_TYPES, FOOD_TYPES, baitFishIds, baitOffers, getCatchType, weekIndexOf, weekStartMs, weighInTarget, type BaitOffer, type MaterialId, knowsRecipe } from '@pixel-hotel/shared';
 import { fishSupper } from '../../ui/fishSupper.ts';
 
 /** An empty species means a first outing for any fish. Only a banked cast can advance the goal. */
@@ -15,10 +15,11 @@ export interface FishGoal {
 /** The lake and home pond share this pool. Leave weather-only discoveries out of the list. */
 const baseFish = BASE_CATCH_TYPES.filter(f => f.kind === 'fish');
 
-/** The featured species changes Monday at midnight UTC, independently of saved records and selected goals. */
+/** The fish of the week = the weekly weigh-in's fish (shared weighIn.ts): the bait goal, the catch card and the prize board always name the same one.
+ *  It changes Monday at midnight UTC, independently of saved records and selected goals. */
 export function weeklyFish(nowMs: number) {
   const week = weekIndexOf(nowMs);
-  const { id, name } = baseFish[((week % baseFish.length) + baseFish.length) % baseFish.length]!;
+  const { id, name } = weighInTarget(week);
   const endsAt = weekStartMs(week + 1);
   const date = new Date(endsAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
   return { id, name, changes: `${date} UTC`, endsAt };

@@ -257,7 +257,7 @@ export function setupPhoto3d(h: Photo3dHooks): Photo3d {
           }
           const s: Snapshot = { id: Date.now(), blob: r.blob, w: r.w, h: r.h, caption: captionOn };
           await store.add(s);
-          showCard(s, true);
+          if (on) showCard(s, true); // closed meanwhile: it waits under Snapshots
         } catch {
           toast('The photo did not work. Try again.');
         } finally {

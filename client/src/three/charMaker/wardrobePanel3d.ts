@@ -41,7 +41,8 @@ export interface WardrobeDeps {
   /** Saves the look (api.setLook + the own avatar) and resolves with the SAVED look. */
   wear(look: AvatarLook): Promise<AvatarLook>;
   loadOutfits(): (Outfit | null)[];
-  saveOutfits(list: readonly (Outfit | null)[]): void;
+  /** False = the device did not keep them. */
+  saveOutfits(list: readonly (Outfit | null)[]): boolean;
 }
 
 const sameLook = (a: AvatarLook, b: AvatarLook): boolean => JSON.stringify(a) === JSON.stringify(b);
@@ -128,9 +129,9 @@ export function createWardrobePanel3d(parent: HTMLElement, d: WardrobeDeps): War
     if (!look) return;
     const next = d.loadOutfits();
     next[i] = captureOutfit(look);
-    d.saveOutfits(next);
+    const kept = d.saveOutfits(next);
     saving = false;
-    say(`Saved as outfit ${i + 1}.`);
+    say(kept ? `Saved as outfit ${i + 1}.` : 'Not saved: the storage on this device is full or blocked.');
     drawOutfits();
   };
 

@@ -54,8 +54,9 @@ import { createFishWater, createRings, createSplash } from './fishWater3d.ts';
 import type { OpenRequest } from '../fx/surpriseOpen3d.ts';
 import { type Carrier3d, createCarrier3d } from '../fx/surpriseCarrier3d.ts';
 import { CHEST_BEHIND, CHEST_DIP, CHEST_REEL_NOTE, CHEST_SHADOW, CHEST_SUNK, chestColor, chestLostText, chestRank, chestReelText } from './fishChestLook.ts';
-import { showHeld, showThrough } from '../core/avatarXray3d.ts';
+import { freeHeldCopies, showHeld, showThrough } from '../core/avatarXray3d.ts';
 import { createFishLeap } from './fishLeap3d.ts';
+import { createOneAtATime, onFreeEscape } from './lineGuards.ts';
 import { createFishLine } from './fishLine3d.ts';
 import { biteRings, bobberPose, DIVE_RATE, glide, type Glide, RISE_RATE, standAside, fishGlint, NIBBLE_WEIGHT, fightLeapNow, lineHum, lineSag, openingMove, OPENING_LEAP_MS, rodKick, rodLoad, sagStep, springStep, thrashSplash, type RodSpring } from './fishFeel.ts';
 import { createBiteTray } from './biteTray3d.ts';
@@ -445,7 +446,7 @@ export function setupLake3d(h: Lake3dHooks) {
   let casting = false;
   /** Whether realmFish took the bait. Lake and home pond casts read the bag directly. */
   let castBaited: boolean | null = null;
-  let stepping = false;
+  const stepping = createOneAtATime();
   let acc = 0;
   let queue: FishInput[] = [];
   /** The reel's ticks, read back smoothly (fishReel.ts), and the session time of the last answer. */
@@ -473,8 +474,8 @@ export function setupLake3d(h: Lake3dHooks) {
   let lateGains: FishUpdate['gains'] = [];
   const nowShow = (): ReturnType<typeof setupCatchShow3d> => (inPond && pondShow ? pondShow : show);
   let roundLine: ThreeCastRound | null = null;
-  function finishRound(caught: FishUpdate['caught']): ThreeCastRound | null {
-    const result = threeCasts.finish(roundLine, caught);
+  function finishRound(caught: FishUpdate['caught'], chest: boolean): ThreeCastRound | null {
+    const result = threeCasts.finish(roundLine, caught, chest);
     roundLine = null;
     return result;
   }
@@ -534,7 +535,7 @@ export function setupLake3d(h: Lake3dHooks) {
   function endFishing(card?: SupperCard, landed = false, empty = false): void {
     // A stopped line still spends its reserved try. An interrupted walk has no reservation.
     if (roundLine) {
-      const stopped = finishRound(null);
+      const stopped = finishRound(null, session?.chest != null);
       if (stopped) toast(threeCastText(stopped), retryAction(stopped));
     }
     // Bait was paid at cast time. Cancelling or missing doesn't change the bag again.
@@ -542,7 +543,7 @@ export function setupLake3d(h: Lake3dHooks) {
     session = null;
     target = null;
     casting = false;
-    stepping = false;
+    stepping.clear();
     acc = 0;
     queue = [];
     track.clear();
@@ -574,8 +575,8 @@ export function setupLake3d(h: Lake3dHooks) {
     leap.clear();
     endFishing();
   }
-  window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && (active || inPond)) stopFishing();
+  onFreeEscape(window, () => h.playing?.() ?? true, () => {
+    if (active || inPond) stopFishing();
   });
 
   const tapWater = async (p: Point): Promise<void> => {
@@ -660,10 +661,7 @@ export function setupLake3d(h: Lake3dHooks) {
     fishReady = buildFish3d(s.catchId, type.icon.colors);
     showHeld(fishReady);
     h.warm(fishReady, warmFor ?? h.scene);
-    // Its own copies only: the fish's materials are shared (catchShow3d fishMat), the shapes never reached the card.
-    was?.traverse((o) => {
-      if (o.userData.xray && o instanceof THREE.Mesh) for (const m of [o.material].flat()) (m as THREE.Material).dispose();
-    });
+    if (was) freeHeldCopies(was); // the shapes never reached the card
   }
 
   /** The angler turns to the line, a little across it (standAside): the rod is seen from its side. */
@@ -876,7 +874,7 @@ export function setupLake3d(h: Lake3dHooks) {
 
   const apply = (s: FishSession, caught: FishUpdate['caught'], baitBack?: string, weighIn?: FishUpdate['weighIn'], chestLeft = 0): void => {
     session = s.phase === 'done' ? null : s;
-    const round = s.phase === 'done' ? finishRound(caught) : null;
+    const round = s.phase === 'done' ? finishRound(caught, s.chest != null) : null;
     const progress = round ? ' · ' + threeCastText(round) : '';
     steppedMs = s.timeMs + s.carryMs;
     if (s.phase === 'reel') {
@@ -958,7 +956,7 @@ export function setupLake3d(h: Lake3dHooks) {
         rod.v += rodKick('escaped');
         splash.burst(at, e.snapped ? 1 : 0.6);
         if (e.snapped) haptic('hurt');
-        if (s.chest) toast(chestLostText(s.chest, e.snapped ? 'snapped' : 'escaped', chestLeft) + progress, retryAction(round)); // V5: nothing lost
+        if (s.chest) toast(chestLostText(s.chest, e.snapped ? 'snapped' : 'escaped', chestLeft, baitBack !== undefined) + progress, retryAction(round)); // V5: nothing lost
         else toast(escapeText(s, e.snapped === true, baitBack !== undefined) + progress, retryAction(round)); // F-E: the one that got away; BAIT KEPT
       } else if (e.t === 'missed') {
         toast((s.chest ? chestLostText(s.chest, 'missed', chestLeft) : 'Too slow: the bobber came back up.') + progress, retryAction(round));
@@ -1251,15 +1249,13 @@ export function setupLake3d(h: Lake3dHooks) {
     sag = castAge !== null ? 0.18 : sagStep(sag, lineSag(st.look, tip.distanceTo(end), strain), st.look, dtMs);
     drawLine(tip, end, sag, red, t);
     acc += dtMs;
-    if (stepping) return;
-    stepping = true;
+    if (stepping.busy) return;
     const inputs = queue.splice(0);
     const dt = acc;
     acc = 0;
     const my = gen;
-    void api.fishStep(inputs, dt).then((u) => {
+    stepping.run(() => api.fishStep(inputs, dt), (u) => {
       if (my !== gen) return;
-      stepping = false;
       if (!u) return endFishing();
       // V5: a chest's loot flies out of the opening itself. F2: what came with a catch pops up when its card closes (the fish itself is on it).
       if (u.caught) lateGains = u.gains.filter((g) => g.itemId !== u.caught!.id || g.rank !== 'common');

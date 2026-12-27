@@ -26,10 +26,10 @@ export const CHEST_WAIT_NOTE = 'A square shadow... that is no fish.';
 export const chestReelText = (tier: SurpriseTier): string => `${TIER_WORD[tier]} chest! Keep the box on it.`;
 export const CHEST_REEL_NOTE = 'Heavy: it drags. Let go on a red line.';
 
-/** The toast when a chest got away: nothing is lost, and how long it still waits (`left` casts; 0 = gone). */
-export function chestLostText(tier: SurpriseTier, how: 'missed' | 'escaped' | 'snapped', left: number): string {
+/** The toast when a chest got away: nothing is lost, and how long it still waits (`left` casts; 0 = gone); `kept` = the bait came back. */
+export function chestLostText(tier: SurpriseTier, how: 'missed' | 'escaped' | 'snapped', left: number, kept = false): string {
   const what = `${TIER_WORD[tier]} chest`;
   const lead = how === 'missed' ? `Too slow: the ${what} sank back.` : how === 'snapped' ? `The line snapped: the ${what} sank back.` : `The ${what} slipped off the hook.`;
-  if (left <= 0) return `${lead} It is out of reach now.`;
-  return `${lead} It waits here for ${left} more cast${left === 1 ? '' : 's'}.`;
+  const wait = left <= 0 ? 'It is out of reach now.' : `It waits here for ${left} more cast${left === 1 ? '' : 's'}.`;
+  return `${lead} ${wait}${kept ? ' Your bait stayed on the hook.' : ''}`;
 }

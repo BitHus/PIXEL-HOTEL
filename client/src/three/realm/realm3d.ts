@@ -715,6 +715,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   // PK1: a course from a Banner block to a Call bell (lanterns = checkpoints); a miss puts you back on the last checkpoint.
   const course = createLandCourse3d(scene, {
     ui: h.ui,
+    world: () => worldId,
     toast,
     respawnAt(at) {
       if (!walker) return;
