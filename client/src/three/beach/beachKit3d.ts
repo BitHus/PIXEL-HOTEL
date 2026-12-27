@@ -123,6 +123,20 @@ export function windings(p: T, x: number, y: number, z: number, r: number, n = 3
     sheet(p, rows, c, away(x, y + (i + 0.5) * th * 1.1, z));
   }
 }
+/** A coil of fat rope lying down: `n` turns, each a closed ring. */
+export function coil(p: T, x: number, y: number, z: number, r: number, n: number, c: Tone, th = 0.05): void {
+  for (let i = 0; i < n; i++) {
+    const [q, cy] = [r - i * th * 0.25, y + th + i * th * 1.7];
+    const rows = Array.from({ length: 6 }, (_, j) => Array.from({ length: 11 }, (_, k): V3 => {
+      const [a, b] = [(j / 5) * TAU, (k / 10) * TAU];
+      return [x + Math.cos(b) * (q + Math.cos(a) * th), cy + Math.sin(a) * th, z + Math.sin(b) * (q + Math.cos(a) * th)];
+    }));
+    sheet(p, rows, c, (m) => {
+      const l = Math.hypot(m.x - x, m.z - z) || 1;
+      return [m.x - x - ((m.x - x) / l) * q, m.y - cy, m.z - z - ((m.z - z) / l) * q];
+    });
+  }
+}
 /** A driftwood post on a flat foot stone, bound with rope at the foot and (at `knot`) higher up. */
 export function driftPost(p: T, x: number, z: number, h: number, seed: number, knot = 0, r = 0.12, lean = 0): void {
   stone(p, x, 0, z, 0.52, 0.17, 0.48, seed, seed, STONE, 0.85);
@@ -265,7 +279,7 @@ function snowBlanket(p: T, r: Roof, slope: (u: number) => number, wide: (u: numb
   // Soft lobes along the lower edge; it ends a course and a half above the eave.
   const edge = (c: number, s: number): number => r.run * (1 - 1.45 / r.courses) + 0.13 * Math.sin(c * 1.15 + r.seed + s) + 0.06 * Math.sin(c * 0.55 + s * 2);
   // One run from the south edge over the ridge to the north edge: [share of the way down, thickness].
-  const cross = [[1, 0.09], [1.035, 0.17], [1, 0.26], [0.86, 0.31], [0.6, 0.27], [0.36, 0.31], [0.14, 0.27], [0, 0.33]] as const;
+  const cross = [[1, 0.09], [1.035, 0.17], [1, 0.26], [0.86, 0.31], [0.6, 0.27], [0.36, 0.31], [0.14, 0.33], [0, 0.42]] as const;
   const rows: V3[][] = [];
   for (const s of [1, -1] as const) {
     const part = cross.map(([t, h]) => Array.from({ length: cols + 3 }, (_, i): V3 => {
@@ -276,7 +290,7 @@ function snowBlanket(p: T, r: Roof, slope: (u: number) => number, wide: (u: numb
       const l = Math.hypot(1, k);
       const side = Math.abs(c / cols - 0.5) * 2;
       // Soft drifts, so the light finds a shape on it.
-      const lift = last ? 0.06 : h * (side > 0.96 ? 0.72 : 1) * (1 + 0.22 * Math.sin(c * 1.15 + r.seed + s + t * 2.2) + 0.1 * Math.sin(c * 2.3 + t * 5));
+      const lift = last ? 0.06 : h * (side > 0.96 ? 0.72 : 1) * (1 + Math.min(1, t * 2) * (0.22 * Math.sin(c * 1.15 + r.seed + s + t * 2.2) + 0.1 * Math.sin(c * 2.3 + t * 5)));
       const x = (c / cols - 0.5) * 2 * (wide(u) - (last ? 0.03 : 0.0));
       return [x, roofAt(r, u) + lift / l, s * (u - (k * lift) / l)];
     }));
@@ -362,7 +376,8 @@ export function boat(p: T, o: { len?: number; wide?: number; high?: number; floo
   sheet(p, skin(1, 0), (_r, c) => (c === 1 || c === 7 ? strake : o.hull), (m) => [0, (m.y - H * 0.9) * 0.6, m.z], 'planks');
   const stern = skin(1, 0)[0]!;
   sheet(p, [stern, stern.map((): V3 => [X(0, 0.5), H * 0.6, 0])], strake, () => [-1, 0, 0], 'planks');
-  if (!o.over) {
+  {
+    // (also when it lies keel up: you look under it from the propped side)
     const inn = skin(0.86, 0.07).map((row) => row.map(([x, y, z]): V3 => [x, Math.max(y, o.floor ?? 0), z]));
     sheet(p, inn, TIMBER, (m) => [0, 1, -m.z * 3], 'planks');
     sheet(p, [inn[0]!, inn[0]!.map((): V3 => [X(0, 0.5) + 0.01, H * 0.6, 0])], TIMBER, () => [1, 0, 0], 'planks');

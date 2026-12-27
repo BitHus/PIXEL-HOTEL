@@ -6,8 +6,8 @@ import { painted } from '../nature/paint3d.ts';
 import { beam, block, lying, shade, stick, type T, type V3 } from '../square/stallKit3d.ts';
 import { boxFaces, poly, type Tone } from '../square/townPieces3d.ts';
 import {
-  ballish, BLUE, boat, box3, cask, chimney, DARK, DRIFT, DRIFT_D, DRIFT_L, driftPost, HEMP, IRON, net, PALE, plinth, pole, RED, type Roof, ROPE, roofAt, SAIL, sailRoof, sheet, shingles, SNOW, SNOW_D, snowPad, STONE,
-  stone, TIMBER, TIMBER_L, windings,
+  ballish, BLUE, boat, box3, cask, chimney, coil, DARK, DRIFT, DRIFT_D, DRIFT_L, driftPost, HEMP, IRON, net, PALE, plinth, pole, RED, type Roof, ROPE, roofAt, SAIL, sailRoof, sheet, shingles, SNOW, SNOW_D, snowPad, STONE,
+  stone, TIMBER, TIMBER_L,
 } from './beachKit3d.ts';
 
 const GREYWOOD = shade('#8d7d70');
@@ -96,7 +96,10 @@ export function boathouse(p: T, x: number, z: number, snow: boolean): void {
     } else {
       // The west side: spare rollers and a coil on a peg.
       for (const [y, d] of [[0.14, 0.3], [0.38, 0.22]] as const) lying(e, 0.13, 1.5, TIMBER, 0.35, y, d, 'x', 8, PALE);
-      windings(e, -0.95, 1.05, 0.12, 0.17, 2, HEMP);
+      const peg = at(e, -0.95, 1.12, 0.06);
+      peg.rotation.x = Math.PI / 2;
+      coil(peg, 0, 0, 0, 0.19, 2, HEMP, 0.04);
+      pole(e, [-0.95, 1.29, 0], [-0.95, 1.31, 0.22], 0.035, 0.03, TIMBER_L);
     }
     boards(at(g, 0, 0, D / 2), s > 0 ? 1.02 : -W / 2, s > 0 ? W / 2 : -1.02, 0.15, () => H, grey, 4 + s);
     // Corner posts and the door posts.
@@ -106,9 +109,9 @@ export function boathouse(p: T, x: number, z: number, snow: boolean): void {
     const d = at(g, s * 1.62, 0.12, D / 2 + 0.16, s * 0.14);
     door(d, 0.92, 1.5, TIMBER, shade('#a37553'));
   }
-  block(g, W + 0.2, 0.19, 0.2, TIMBER, 0, H - 0.2, D / 2);
+  block(g, W + 0.2, 0.19, 0.2, TIMBER, 0, H - 0.27, D / 2);
   block(g, 2.44, 0.18, 0.2, TIMBER_L, 0, H - 0.36, D / 2 + 0.08);
-  block(g, W + 0.2, 0.17, 0.16, TIMBER, 0, H - 0.18, -D / 2);
+  block(g, W + 0.2, 0.17, 0.16, TIMBER, 0, H - 0.25, -D / 2);
   // A dark floor and a dark back: deep, not empty.
   boxFaces(g, W - 0.1, 0.02, D - 0.1, shade('#5d4a42'), 0, 0.0, 0, [2]);
   for (const [w, dx, dz, yaw] of [[W, 0, -D / 2 + 0.04, 0], [D, -W / 2 + 0.04, 0, Math.PI / 2], [D, W / 2 - 0.04, 0, -Math.PI / 2]] as const) painted(boxFaces(at(g, dx, 0, dz, yaw), w - 0.05, H, 0.02, shade('#5a4840'), 0, 0, 0, [4]), 'planks');
@@ -128,7 +131,7 @@ export function smokeHut(p: T, x: number, z: number, snow: boolean): void {
   const tar = [TAR, shade('#5b4f58'), TAR] as const;
   for (const s of [-1, 1]) {
     boards(at(g, 0, 0, (s * D) / 2, s > 0 ? 0 : Math.PI), -W / 2, W / 2, 0.12, gable(r, 1), tar, 3 + s);
-    boards(at(g, (s * W) / 2, 0, 0, (s * Math.PI) / 2), -D / 2, D / 2, 0.12, () => H, tar, 5 + s);
+    boards(at(g, (s * W) / 2, 0, 0, (s * Math.PI) / 2), -D / 2, D / 2, 0.12, () => H - 0.07, tar, 5 + s);
     for (const zz of [-1, 1]) pole(g, [(s * W) / 2, 0.18, (zz * D) / 2], [(s * W) / 2, H - 0.02, (zz * D) / 2], 0.14, 0.13, TIMBER, TIMBER, 0.02, 8 + s + zz, 7, 2);
     block(g, W + 0.1, 0.17, 0.17, TIMBER, 0, H - 0.2, (s * D) / 2 + s * 0.03);
     block(g, 0.17, 0.16, D + 0.1, TIMBER, (s * W) / 2, H - 0.22, 0);
@@ -169,7 +172,7 @@ const ring = (r: number, y: number): V3[] => [[r, y, 0], [0, y, r * 0.4], [-r, y
 /** THE KEEPER'S COTTAGE: limewashed, grey corner stones, a blue door under a hood, one window with flowers. */
 export function keeperCottage(p: T, x: number, z: number, snow: boolean): void {
   const g = at(p, x, 0, z);
-  const [W, D, H] = [2.6, 2.5, 1.75];
+  const [W, D] = [2.6, 2.5];
   const r: Roof = { half: 1.42, splay: 0.1, run: 1.62, ridge: 2.98, eave: 1.5, bell: 0.12, tiles: WINE, under: shade('#5e2a33'), courses: 4, seed: 17 };
   shingles(at(g, 0, 0, 0, Math.PI / 2), r, snow);
   plinth(g, W + 0.08, D + 0.08, 0.32, 31, [-0.92, -0.18]);
@@ -178,7 +181,7 @@ export function keeperCottage(p: T, x: number, z: number, snow: boolean): void {
     const top = gable(r, 1);
     const xs = [-W / 2, -W / 4, 0, W / 4, W / 2];
     for (let i = 0; i < 4; i++) painted(poly(f, LIME, [[xs[i]!, 0.1, 0], [xs[i + 1]!, 0.1, 0], [xs[i + 1]!, top(xs[i + 1]!), 0], [xs[i]!, top(xs[i]!), 0]], [0, 0, 1]), 'plaster');
-    painted(boxFaces(at(g, (s * W) / 2, 0, 0, (s * Math.PI) / 2), D, H, 0.02, LIME, 0, 0.1, 0, [4]), 'plaster');
+    painted(boxFaces(at(g, (s * W) / 2, 0, 0, (s * Math.PI) / 2), D, 1.52, 0.02, LIME, 0, 0.1, 0, [4]), 'plaster');
     // Corner stones, long and short by turns.
     for (const zz of [-1, 1]) for (let i = 0; i < 4; i++) stone(g, (s * W) / 2 - s * 0.05, 0.3 + i * 0.35, (zz * D) / 2 - zz * 0.05, i % 2 ? 0.44 : 0.32, 0.37, i % 2 ? 0.32 : 0.44, 40 + i + s * 3 + zz * 7, 0, undefined, 0.5);
   }
@@ -263,7 +266,7 @@ export function nellaStall(p: T, x: number, z: number, snow: boolean): void {
   ballish(g, -0.02, top + 0.13, zc + 0.2, 0.14, shell1, 1, 1, 0.7);
   ballish(g, 0.02, top + 0.15, zc + 0.27, 0.085, SAIL, 1, 1, 0.7);
   ballish(g, 0.16, top + 0.05, zc + 0.24, 0.07, shell1, 1.4, 0.8, 1);
-  windings(g, 0.52, top, zc + 0.2, 0.15, 2, ROPE, 0.075);
+  coil(g, 0.52, top, zc + 0.2, 0.14, 2, ROPE, 0.045);
   basket(g, 1.08, top, zc + 0.2);
 }
 

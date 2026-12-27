@@ -5,10 +5,13 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SOUTH_BEACH, type BeachEventId, type ThingId } from '@pixel-hotel/shared';
 import { ball, box, cyl, hex, mat, reducedMotion } from '../kit.ts';
+import { block, shade, type V3 } from '../square/stallKit3d.ts';
+import { boxFaces } from '../square/townPieces3d.ts';
 import { findLanding, findPhase, waterline, type Landing } from '../square/shoreWave.ts';
 import { shoreFind } from '../square/shoreFind3d.ts';
 import { baked, stillAnimal } from './beachLife3d.ts';
 import { feetY, groundY, HIGH_SHORE } from './beachLand.ts';
+import { DARK, sheet, TIMBER, TIMBER_L } from './beachKit3d.ts';
 import { barrel, crate, tone } from './beachModels.ts';
 
 type G = THREE.Group;
@@ -16,18 +19,26 @@ export type ThingKey = string;
 /** 'new' = there is something to get, 'used' = it was used (its other look), 'gone' = not there at all. */
 export type ThingState = 'new' | 'used' | 'gone';
 
+/** A sea chest: boards between bands, a round lid; open it shows its dark inside. */
 const chest = (g: G, open: boolean, iron: boolean): void => {
-  const wood = iron ? tone('slate', 'dusk', 0.4) : 'walnut';
-  box(g, 0.9, 0.42, 0.6, wood, 0, 0, 0, 0);
-  for (const x of [-0.3, 0.3]) box(g, 0.09, 0.44, 0.63, iron ? 'steel' : 'gold', x, 0, 0, 0);
+  const [a, b, band] = iron ? [shade('#5b6478'), shade('#69738a'), shade('#a9b2c2')] : [TIMBER, TIMBER_L, shade('#c79a45')];
+  for (let i = 0; i < 3; i++) block(g, 0.9, 0.145, 0.6, i % 2 ? b : a, 0, i * 0.14, 0);
+  for (const x of [-0.34, 0.34]) block(g, 0.11, 0.43, 0.65, band, x, 0, 0);
   const lid = new THREE.Group();
   lid.position.set(0, 0.42, -0.3);
   lid.rotation.x = open ? -1.15 : 0;
   g.add(lid);
-  box(lid, 0.92, 0.22, 0.62, wood, 0, 0, 0.3, 0);
-  for (const x of [-0.3, 0.3]) box(lid, 0.09, 0.24, 0.65, iron ? 'steel' : 'gold', x, 0, 0.3, 0);
-  if (!open) box(g, 0.16, 0.2, 0.08, 'gold', 0, 0.3, 0.32, 0);
-  else box(g, 0.76, 0.03, 0.46, 'outline', 0, 0.41, 0, 0);
+  const arch = (r: number, x: number): V3[] => Array.from({ length: 8 }, (_, k): V3 => [x, Math.sin((k / 7) * Math.PI) * r * 0.8, 0.3 - Math.cos((k / 7) * Math.PI) * r]);
+  const out = (m: THREE.Vector3): V3 => [0, m.y + 0.1, m.z - 0.3];
+  sheet(lid, [arch(0.31, -0.46), arch(0.31, 0.46)], (_r, k) => (k % 2 ? a : b), out);
+  for (const s of [-1, 1]) {
+    sheet(lid, [arch(0.31, s * 0.46), arch(0, s * 0.46)], a, () => [s, 0, 0]);
+    sheet(lid, [arch(0.345, s * 0.34 - 0.055), arch(0.345, s * 0.34 + 0.055)], band, out);
+    for (const e of [-1, 1]) sheet(lid, [arch(0.345, s * 0.34 + e * 0.055), arch(0.3, s * 0.34 + e * 0.055)], band, () => [e, 0, 0]);
+  }
+  boxFaces(lid, 0.9, 0.02, 0.6, DARK, 0, -0.01, 0.3, [3]);
+  if (!open) block(g, 0.18, 0.2, 0.09, band, 0, 0.3, 0.33);
+  else boxFaces(g, 0.78, 0.02, 0.48, DARK, 0, 0.41, 0, [2]);
 };
 const mound = (g: G, used: boolean): void => {
   if (used) {

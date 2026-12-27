@@ -10,7 +10,7 @@ import { shade as shade3 } from '../square/stallKit3d.ts';
 import { poly } from '../square/townPieces3d.ts';
 import { boathouse, fishStall, keeperCottage, nellaStall, netRack, quayGoods, smokeHut } from './beachHouses3d.ts';
 import {
-  ballish, BARK, BLUE, boat, box3, cask, DARK, DRIFT, DRIFT_D, DRIFT_L, flameDrop, HEMP, IRON, lampPost, logSeat, PALE, pole, RED, rnd, ROPE, SAIL, sailRoof, sheet, SNOW, snowPad, stone, stump, TIMBER, TIMBER_L, windings,
+  ballish, BARK, BLUE, boat, box3, cask, coil, DARK, DRIFT, DRIFT_D, DRIFT_L, flameDrop, HEMP, IRON, lampPost, logSeat, PALE, pole, RED, rnd, ROPE, SAIL, sailRoof, sheet, SNOW, snowPad, stone, stump, TIMBER, TIMBER_L, windings,
 } from './beachKit3d.ts';
 
 type P = THREE.Object3D;
@@ -33,10 +33,6 @@ export const tone = (a: PaletteName, b: PaletteName, t: number): THREE.MeshStand
 };
 const ROCK = (): THREE.Material => tone('slate', 'steel', 0.45);
 const DARKROCK = (): THREE.Material => tone('slate', 'dusk', 0.35);
-/** Lit glass: warm white (butter was a hard yellow block). */
-const LAMP_GLASS = new THREE.MeshStandardMaterial({ color: '#ffe4bd', emissive: '#ffe4bd', emissiveIntensity: 0.8 });
-const LAMP = (): THREE.Material => LAMP_GLASS;
-
 /** A rounded boulder. */
 export function boulder(p: P, x: number, y: number, z: number, r: number, seed: number, c: Tone = ROCK(), tall = 0.8): THREE.Mesh {
   const b = painted(ball(p, r, c, x, y, z, 1), 'stone');
@@ -124,8 +120,8 @@ export function harbour(p: P, snow = false): void {
   }
   painted(slab(p, q.w, 2.3, 0.3, 'steel', q.c + q.w / 2, -2.25, q.r + q.h - 0.02), 'stone');
   for (const x of [4.5, 7.5, 14.5, 18.5]) {
-    cyl(p, 0.15, 0.13, 0.42, 'dusk', x, 0, q.r + q.h - 0.45, 8);
-    cyl(p, 0.2, 0.2, 0.09, 'dusk', x, 0.42, q.r + q.h - 0.45, 8);
+    cyl(p, 0.15, 0.13, 0.42, IRON, x, 0, q.r + q.h - 0.45, 8);
+    cyl(p, 0.2, 0.2, 0.09, IRON, x, 0.42, q.r + q.h - 0.45, 8);
   }
   boathouse(p, 5.5, 9, snow);
   quayGoods(p, snow);
@@ -151,7 +147,7 @@ export function harbour(p: P, snow = false): void {
   painted(slab(t, 0.5, 0.09, 0.11, 'sky', 0, 1.96, 0), 'none');
   painted(slab(t, 0.32, 0.09, 0.11, 'white', 0, 2.14, 0), 'none');
   // Nets hung to dry beside the boathouse, coils of rope.
-  for (const [x, z] of [[8.3, 14.6], [17.6, 15.7]] as const) windings(p, x, 0.02, z, 0.24, 3, HEMP, 0.095);
+  for (const [x, z] of [[8.3, 14.6], [17.6, 15.7]] as const) coil(p, x, 0, z, 0.24, 3, HEMP, 0.06);
 }
 
 export function pier(p: P, snow = false): void {
@@ -254,16 +250,16 @@ export function duneBits(p: P): void {
       const t = i / n;
       const [x, z] = [x0 + (x1 - x0) * t, z0 + (z1 - z0) * t + Math.sin(t * 5) * 0.25];
       if (rnd(i + x0) < 0.1) continue;
-      const s = slab(p, 0.1, 0.62 + rnd(i) * 0.2, 0.05, i % 3 ? 'tan' : tone('oak', 'silver', 0.35), x, y(x, z) - 0.05, z);
+      const s = slab(p, 0.1, 0.62 + rnd(i) * 0.2, 0.05, i % 3 ? DRIFT_L : DRIFT, x, y(x, z) - 0.05, z);
       s.rotation.set((rnd(i + 4) - 0.5) * 0.2, -Math.atan2(z1 - z0, x1 - x0), (rnd(i + 7) - 0.5) * 0.24);
     }
   }
   for (const [x, z, len, a] of [[30.6, 20.6, 2.2, 0.3], [54.6, 18.8, 2.6, -0.4], [69.6, 23.4, 1.9, 0.7], [59.4, 6.2, 1.6, 1.1], [23.4, 17.6, 1.8, 0.2]] as const) {
     const g = at(p, x, y(x, z), z, a);
-    const l = cyl(g, 0.14, 0.2, len, tone('tan', 'silver', 0.35), 0, 0, 0, 7);
+    const l = cyl(g, 0.14, 0.2, len, DRIFT_L, 0, 0, 0, 7);
     l.rotation.z = Math.PI / 2 - 0.05;
     l.position.set(0, 0.14, 0);
-    const twig = cyl(g, 0.05, 0.09, 0.8, tone('tan', 'silver', 0.35), 0, 0, 0, 5);
+    const twig = cyl(g, 0.05, 0.09, 0.8, DRIFT_L, 0, 0, 0, 5);
     twig.rotation.set(0.5, 0, 0.7);
     twig.position.set(len * 0.2, 0.42, 0.12);
   }
@@ -328,8 +324,13 @@ export function wreck(p: P): void {
   spar.rotation.z = Math.PI / 2 - 0.16;
   spar.position.set(0.4, 0.42, 0);
   slab(m, 0.12, 0.12, 2.6, 'oak', -0.9, 0.35, 0);
-  const sail = painted(slab(m, 1.7, 0.05, 1.5, tone('cream', 'silver', 0.35), -0.4, 0.4, 0.75), 'none');
-  sail.rotation.x = 0.3;
+  // The sail slid off it on the land side: a rumpled cloth with a torn edge.
+  const cloth = Array.from({ length: 6 }, (_, i) => Array.from({ length: 8 }, (_, k): [number, number, number] => {
+    const [u, v] = [k / 7, i / 5];
+    const torn = i === 5 ? (rnd(k + 5) - 0.5) * 0.5 : 0;
+    return [-1.3 + u * 2.1 + Math.sin(v * 4) * 0.08, (v < 0.05 ? 0.46 : 0.07 + 0.06 * Math.sin(u * 11 + v * 5) + 0.3 * Math.max(0, 0.3 - v)) + (i === 5 ? -0.04 : 0), -v * 1.55 + torn];
+  }));
+  sheet(m, cloth, (_r, k) => (k % 4 < 2 ? SAIL : shade3('#d9d2c5')), () => [0, 1, 0]);
   // Loose planks and a deck floor half under the sand.
   for (let i = 0; i < 9; i++) painted(slab(p, 1.4 + rnd(i) * 1.2, 0.05, 0.26, i % 2 ? 'walnut' : 'oak', 75.6 + rnd(i + 3) * 4.2, 0.005, 21.9 + i * 0.36), 'planks').rotation.y = (rnd(i + 8) - 0.5) * 0.35;
   barrel(p, 82.8, 0, 24.4, 0.9);
