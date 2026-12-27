@@ -54,6 +54,8 @@
 - The room's own pot gives way through a hook of the workstations (`stirring`, room/stationWork3d.ts: live parts are one batch, hiding one costs nothing); so the pot is a live part of the range now.
 - Seen from behind, the doll's `L` bones are at the RIGHT of the screen. `reachTo(..., stretch)` lets the short arm grow so that the hand is really on the work; hang the tool on `socket('palmL')` after it.
 - Room particles are balls meant for the far view: a close look can leave them out (`away`). Play it: `node e2e/tools/pan-view-27dec.mjs <port> <outdir>` (VP, FOOD, COOKMS, SLOW).
+- SECOND ROUND (branch claude/pan2-27dec): `reachTo(..., stretch, girth)`: the arm grows only above the elbow (cuff and mitten stay together) and `girth` makes it stouter; without it a long reach looks like a stick with a loose hand.
+- A set may dress the wall behind it (panWall3d.ts), only where `WallScout` finds that wall bare; it looks one ray a frame while the button waits, because all of it at the press costs 25 ms. Each set has its own `mood` (closeLook3d.ts); pouring keeps the old numbers. Close a set with `mergeStatic(g)`.
 
 ## A CLOSE LOOK WITH ITS OWN LENS 27 DEC (coder, branch claude/tapscherm-27dec): pouring over your own shoulder
 - frameLoop3d hooks `eye` / `eyeGround` / `drawEye`: a place may give its own PerspectiveCamera for a while (tavern/pourScene3d.ts). It starts as a very long lens that matches the room's orthographic view and glides in, so there is no cut. main.ts sends taps and marks through the same lens (`closeEye`).
