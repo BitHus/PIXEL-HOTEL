@@ -42,14 +42,14 @@ function sheet(at: (i: number, j: number) => V3, cols: number, rows: number, ton
 }
 
 /** A soft turned body: `line` = [radius, height] from the foot up. */
-const lathe = (c: Craft, line: readonly P2[], sides: number, tone: Tone, x: number, y: number, z: number, o: { shade?: Shade; rot?: V3; flat?: number } = {}): void => {
-  c.shape(sheet((i, j) => { const a = -(i / sides) * TAU; return [Math.cos(a) * line[j]![0], line[j]![1], Math.sin(a) * line[j]![0] * (o.flat ?? 1)]; }, sides, line.length - 1, tone, true, o.shade), tone, x, y, z, o.rot, false, [0, 1, 0]);
+const lathe = (c: Craft, line: readonly P2[], sides: number, tone: Tone, x: number, y: number, z: number, o: { shade?: Shade; rot?: V3; flat?: number; trim?: boolean } = {}): void => {
+  c.shape(sheet((i, j) => { const a = -(i / sides) * TAU; return [Math.cos(a) * line[j]![0], line[j]![1], Math.sin(a) * line[j]![0] * (o.flat ?? 1)]; }, sides, line.length - 1, tone, true, o.shade), tone, x, y, z, o.rot, o.trim, [0, 1, 0]);
 };
-const orb = (c: Craft, x: number, y: number, z: number, r: number, tone: Tone, sides = 12, rows = 7, shade?: Shade): void =>
-  lathe(c, Array.from({ length: rows + 1 }, (_, i): P2 => { const a = (i / rows) * Math.PI; return [i === 0 || i === rows ? 0 : Math.sin(a) * r, -Math.cos(a) * r]; }), sides, tone, x, y, z, shade ? { shade } : {});
+const orb = (c: Craft, x: number, y: number, z: number, r: number, tone: Tone, sides = 12, rows = 7, shade?: Shade, trim = false): void =>
+  lathe(c, Array.from({ length: rows + 1 }, (_, i): P2 => { const a = (i / rows) * Math.PI; return [i === 0 || i === rows ? 0 : Math.sin(a) * r, -Math.cos(a) * r]; }), sides, tone, x, y, z, { shade, trim });
 
 /** A block with round corners seen from above, its side the outline `side` = [inset, height]; closed on top and below when the line runs in to `inset` >= the half size. */
-function slab(c: Craft, hx: number, hz: number, r: number, side: readonly P2[], tone: Tone, x = 0, y = 0, z = 0, o: { segs?: number; shade?: Shade } = {}): void {
+function slab(c: Craft, hx: number, hz: number, r: number, side: readonly P2[], tone: Tone, x = 0, y = 0, z = 0, o: { segs?: number; shade?: Shade; trim?: boolean } = {}): void {
   const segs = o.segs ?? 2;
   const m = Math.min(hx, hz);
   const cols = 4 * (segs + 1);
@@ -61,13 +61,13 @@ function slab(c: Craft, hx: number, hz: number, r: number, side: readonly P2[], 
     const [cx, cz] = [Math.max(0, hx - Math.max(r, d)), Math.max(0, hz - Math.max(r, d))];
     const k = d >= m ? 0 : 1;
     return [((q === 0 || q === 3 ? 1 : -1) * cx + Math.cos(a) * rr) * k, h, ((q < 2 ? -1 : 1) * cz + Math.sin(a) * rr) * k];
-  }, cols, side.length - 1, tone, true, o.shade), tone, x, y, z);
+  }, cols, side.length - 1, tone, true, o.shade), tone, x, y, z, undefined, o.trim);
 }
 /** The round side of a cast bar from y0 to y1. */
 const cast = (y0: number, y1: number, b = 0.025): readonly P2[] => [[b * 2.2, y0], [b * 0.7, y0 + b * 0.4], [0, y0 + b * 1.6], [0, y1 - b * 1.6], [b * 0.7, y1 - b * 0.4], [b * 2.2, y1]];
 
 /** A soft bent bar through `pts` (curved between them), its radius `r` along the way. */
-function vine(c: Craft, pts: readonly V3[], r: number | ((t: number) => number), steps: number, sides: number, tone: Tone, o: { closed?: boolean; shade?: Shade; flat?: number } = {}): void {
+function vine(c: Craft, pts: readonly V3[], r: number | ((t: number) => number), steps: number, sides: number, tone: Tone, o: { closed?: boolean; shade?: Shade; flat?: number; trim?: boolean } = {}): void {
   const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), o.closed, 'centripetal');
   const f = curve.computeFrenetFrames(steps, o.closed);
   const v = new THREE.Vector3();
@@ -78,7 +78,7 @@ function vine(c: Craft, pts: readonly V3[], r: number | ((t: number) => number),
     const a = (i / sides) * TAU;
     curve.getPointAt(t, v).addScaledVector(f.normals[j]!, Math.cos(a) * k).addScaledVector(f.binormals[j]!, Math.sin(a) * k * (o.flat ?? 1));
     return [v.x, v.y, v.z];
-  }, sides, steps, tone, true, o.shade), tone);
+  }, sides, steps, tone, true, o.shade), tone, 0, 0, 0, undefined, o.trim);
 }
 
 /** A cut stone lying on z = 0 and looking along +z: a round girdle, two rows of facets, a flat table. Its rim lies in the setting. */
@@ -112,11 +112,11 @@ function gem(c: Craft, x: number, y: number, z: number, rx: number, ry: number, 
 }
 /** A round gold setting for a stone: a ring lying in the x-y plane. */
 const setting = (c: Craft, x: number, y: number, z: number, rx: number, ry: number, r: number, steps = 12): void =>
-  vine(c, Array.from({ length: 8 }, (_, i): V3 => [x + Math.cos((i / 8) * TAU) * rx, y + Math.sin((i / 8) * TAU) * ry, z]), r, steps, 5, 'gold', { closed: true });
+  vine(c, Array.from({ length: 8 }, (_, i): V3 => [x + Math.cos((i / 8) * TAU) * rx, y + Math.sin((i / 8) * TAU) * ry, z]), r, steps, 5, 'gold', { closed: true, trim: true });
 
 /** A half round gold nail on a face that looks along z (dir 1 or -1). */
 const nail = (c: Craft, x: number, y: number, z: number, r: number, dir: 1 | -1 = 1): void =>
-  lathe(c, [[r, -r * 0.3], [r * 0.8, r * 0.5], [0, r * 0.85]], 5, 'gold', x, y, z, { rot: [(dir * Math.PI) / 2, 0, 0] });
+  lathe(c, [[r, -r * 0.3], [r * 0.8, r * 0.5], [0, r * 0.85]], 5, 'gold', x, y, z, { rot: [(dir * Math.PI) / 2, 0, 0], trim: true });
 
 /** A buttoned velvet pad standing against z, looking along +z, `half(y)` wide from y0 to y1. `buttons` = [column, row] of the 6 x 8 net that are pulled in under a gold knob. */
 function backPad(c: Craft, half: (y: number) => number, y0: number, y1: number, z: number, puff: number, tone: Tone, buttons: readonly P2[], knob = 0.026): void {
@@ -135,7 +135,7 @@ function backPad(c: Craft, half: (y: number) => number, y0: number, y1: number, 
 /** A fat velvet cushion lying on y0, its top at y1. */
 const seatPad = (c: Craft, x: number, z: number, hx: number, hz: number, y0: number, y1: number, tone: Tone): void => {
   const h = y1 - y0;
-  slab(c, hx, hz, 0.09, [[0.035, y0], [0, y0 + h * 0.3], [0.005, y0 + h * 0.62], [0.05, y0 + h * 0.9], [0.14, y1], [9, y1 + 0.004]], tone, x, 0, z, { shade: (_, j) => [0.55, 0.8, 1.12, 1.3, 1.02, 0.95][j]! });
+  slab(c, hx, hz, 0.09, [[0.035, y0], [0, y0 + h * 0.3], [0.005, y0 + h * 0.62], [0.05, y0 + h * 0.9], [0.14, y1], [9, y1 + 0.004]], tone, x, 0, z, { shade: (_, j) => [0.55, 0.8, 1.12, 1.3, 1.02, 0.95][j]!, trim: true }); // the frame round it casts the shadow
 };
 
 // ---------- 1. the heartwood throne (2 x 2) ----------
@@ -192,26 +192,27 @@ export function heartwoodThroneCraft(g: THREE.Group): void {
 
 export function gildedChairCraft(g: THREE.Group): void {
   const c = new Craft(0.05);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) lathe(c, [[0, 0], [0.06, 0.008], [0.094, 0.05], [0.088, 0.1], [0.046, 0.14], [0.074, 0.17], [0.046, 0.2], [0.085, 0.25], [0, 0.27]], 8, 'gold', sx * 0.285, 0, sz * 0.27);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) lathe(c, [[0, 0], [0.06, 0.008], [0.094, 0.05], [0.086, 0.1], [0.046, 0.14], [0.072, 0.18], [0.082, 0.25], [0, 0.27]], 7, 'gold', sx * 0.285, 0, sz * 0.27, { trim: true });
   slab(c, 0.385, 0.365, 0.09, [[9, 0.262], ...cast(0.262, 0.4, 0.026), [9, 0.4]], 'gold');
   seatPad(c, 0, 0.045, 0.285, 0.29, 0.39, 0.545, 'velvetBlue');
+  // Two of these stand in the hotel lobby: the board in the back and the frame cast the shadow for the gold round them.
   // The back: a soft shield. Half its outline from the frame up to the crest.
   const bz = -0.29;
   const side: readonly P2[] = [[0.235, 0.37], [0.262, 0.52], [0.315, 0.72], [0.312, 0.88], [0.235, 0.985], [0.13, 1.045], [0, 1.075]];
   const loop = [...side, ...side.slice(0, -1).reverse().map(([x, y]): P2 => [-x, y])];
   c.sawn(loop.map(([x, y]): P2 => [x * 0.98, y]), 0.07, 'walnut', 0, 0, bz - 0.005, { edge: 0 });
-  vine(c, loop.map(([x, y]): V3 => [x, y, bz]), 0.064, 22, 8, 'gold', { flat: 1.15 });
+  vine(c, loop.map(([x, y]): V3 => [x, y, bz]), 0.064, 18, 7, 'gold', { flat: 1.15, trim: true });
   const half = (y: number): number => { const i = Math.max(1, side.findIndex((p) => p[1] >= y)); const [a, b] = [side[i - 1]!, side[i]!]; return Math.max(0.03, a[0] + ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) - 0.03); };
   backPad(c, half, 0.44, 1.03, bz + 0.03, 0.09, 'velvetBlue', [[2, 4], [4, 4], [2, 6], [4, 6]], 0.024);
   for (const s of [-1, 1]) {
-    lathe(c, [[0.03, 0], [0.034, 0.05]], 7, 'gold', s * 0.3, 0.95, bz);
-    orb(c, s * 0.315, 1.035, bz, 0.078, 'gold', 10, 6);
+    lathe(c, [[0.03, 0], [0.034, 0.05]], 7, 'gold', s * 0.3, 0.95, bz, { trim: true });
+    orb(c, s * 0.315, 1.035, bz, 0.078, 'gold', 9, 5, undefined, true);
     // The arm: out of the back, over a round knuckle, down into the frame.
-    vine(c, [[s * 0.325, 0.74, bz], [s * 0.345, 0.7, -0.14], [s * 0.345, 0.675, 0.08], [s * 0.345, 0.675, 0.23], [s * 0.345, 0.62, 0.305], [s * 0.345, 0.545, 0.275], [s * 0.345, 0.46, 0.25], [s * 0.345, 0.37, 0.25]], 0.06, 12, 8, 'gold');
+    vine(c, [[s * 0.325, 0.74, bz], [s * 0.345, 0.7, -0.14], [s * 0.345, 0.675, 0.08], [s * 0.345, 0.675, 0.23], [s * 0.345, 0.62, 0.305], [s * 0.345, 0.545, 0.275], [s * 0.345, 0.46, 0.25], [s * 0.345, 0.37, 0.25]], 0.06, 9, 7, 'gold');
   }
   // The sapphire in the crest.
-  lathe(c, [[0, 0], [0.1, 0.004], [0.118, 0.035], [0.118, 0.13], [0, 0.133]], 12, 'gold', 0, 1.115, bz - 0.06, { rot: [Math.PI / 2, 0, 0], flat: 1.22 });
-  setting(c, 0, 1.115, bz + 0.078, 0.096, 0.12, 0.027);
+  lathe(c, [[0, 0], [0.1, 0.004], [0.118, 0.035], [0.118, 0.13], [0, 0.133]], 11, 'gold', 0, 1.115, bz - 0.06, { rot: [Math.PI / 2, 0, 0], flat: 1.22, trim: true });
+  setting(c, 0, 1.115, bz + 0.078, 0.096, 0.12, 0.027, 10);
   gem(c, 0, 1.115, bz + 0.078, 0.086, 0.111, 'sapphire');
   c.finish(g);
 }
