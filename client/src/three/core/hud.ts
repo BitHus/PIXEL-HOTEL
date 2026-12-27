@@ -216,7 +216,7 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   signWrap.append(signBtn, nightChip);
   const gems = pill('gems', `${moneyWords(true)}: open the catalog`, h.catalog, 'hud3d-gems');
   // The sign under the pill, shown only while the guide points at the gems (guideCard3d.css).
-  gems.b.append(el('span', 'hud3d-shop-sign', 'Shop'));
+  gems.b.append(el('span', 'hud3d-shop-sign', 'Store'));
   const gold = pill('gold', 'Gold: rare trade money', h.catalog, 'hud3d-goldpill');
   gold.b.hidden = true;
   const menu = createGameMenu(ui, panels);

@@ -27,7 +27,7 @@ describe('crypt loot after the king', () => {
     const card = tripCard({ materials: { wood: 2 }, gear: [], unlockedStyles: [] }, 'crypt');
     const before = card.hudLine(loot);
     expect(card.hudLine(cryptTripBag({ bag: empty, banked: loot }))).toBe(before);
-    const bag: RunBag = { slots: [{ kind: 'material', id: 'wood', qty: 1 }], gold: 1, gems: 0 };
+    const bag: RunBag = { slots: [{ kind: 'material', id: 'sticky_core', qty: 1 }], gold: 1, gems: 0 }; // the lantern part still missing
     const run = { bag, banked: loot };
     const combined = cryptTripBag(run);
     expect(card.hudLine(combined)).toContain('all 4 parts');
