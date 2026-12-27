@@ -14,7 +14,7 @@ export const TOP = 0.86;
 export const BAR = { x: 0.1, z: 0.0, w: 0.36, h: 0.085, d: 0.15 } as const;
 export const LUMP = { w: 0.25, h: 0.135, d: 0.135 } as const;
 /** Where the doll stands (on a step, else its chin is at the anvil) and how far it turns from straight ahead. */
-export const SMITH = { x: -0.56, z: 0.8, step: 0.3, turn: -0.3 } as const;
+export const SMITH = { x: -0.5, z: 0.78, step: 0.3, turn: -0.3 } as const;
 /** How much bigger the arms are here, and how much longer they may grow on top of it. */
 export const ARMS = { girth: 1.25, hammer: 1.7, tongs: 2.4 } as const;
 /** From the fist to the middle of the hammer's head, and half its head (from the middle to the face that strikes). */
@@ -24,7 +24,7 @@ export const TONGS = 0.46;
 
 export function forgeView(w: number, h: number): View {
   const wide = Math.max(0, Math.min(1, (w / h - 0.6) / 0.9));
-  return { eye: [0.72, 2.62, 2.62], look: [0.06 - 0.2 * wide, 0.92, 0.1], fov: 42 - 4 * wide };
+  return { eye: [0.78, 2.6, 2.85], look: [-0.02 - 0.2 * wide, 0.95, 0.1], fov: 43 - 4 * wide };
 }
 
 // ---- THE WORK: one bar after the other. The bar comes out of the fire on the tongs, two blows, done.

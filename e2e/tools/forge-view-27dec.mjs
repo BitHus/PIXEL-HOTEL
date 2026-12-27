@@ -35,7 +35,7 @@ const three = (g) => [g[g.length >> 1], g[Math.floor(g.length * 0.95)], g.at(-1)
 /** What the canvas shows, every `step`th frame (a screenshot is too slow for a blow of 0.4 s): one strip. */
 const film = async (name, count = 12, step = 3) => {
   const url = await page.evaluate(([count, step]) => new Promise((done) => {
-    const src = [...document.querySelectorAll('canvas')].sort((a, b) => b.width - a.width)[0];
+    const src = window.__ph3d.stage.renderer.domElement;
     const w = 240, h = Math.round((w * src.clientHeight * 0.76) / src.clientWidth), row = 6;
     const o = Object.assign(document.createElement('canvas'), { width: w * row, height: h * Math.ceil(count / row) });
     const g = o.getContext('2d');

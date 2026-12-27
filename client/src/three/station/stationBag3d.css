@@ -141,8 +141,7 @@
   grid-area: back;
   position: static;
   justify-self: start;
-  display: grid;
-  place-items: center;
+  display: block;
   width: 48px;
   height: 52px;
   margin: 0 0 18px;
@@ -153,7 +152,7 @@
   font-size: 0;
 }
 #ui .station-bag.low .panel-close:active { background-image: url('../../assets/ui/knoppen/hand-down.webp'); }
-#ui .station-bag.low .panel-close::before { content: ''; width: 10px; height: 10px; margin: -4px 0 0 5px; border: solid #fff6e0; border-width: 0 0 4px 4px; rotate: 45deg; }
+#ui .station-bag.low .panel-close::before { content: ''; display: block; width: 10px; height: 10px; margin: -3px auto 0; translate: 2px 0; border: solid #fff6e0; border-width: 0 0 4px 4px; rotate: 45deg; }
 /* A phone on its side: one row, so the anvil stays in sight. */
 @media (max-height: 480px) {
   #ui .station-bag.low .sb-sheet.ui-panel { width: min(100%, 640px); grid-template: 'line line line line' auto 'back slots bag more' auto / auto auto 1fr auto; gap: 2px 10px; padding-top: 4px; }

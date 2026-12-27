@@ -36,23 +36,36 @@ const COOL_S = 1.6;
 const SPARKS = 16;
 const SPARK_S = 0.42;
 
-/** Anvil, stump and the smith's step: all that stands still. */
-function anvilAndStep(): THREE.Group {
+/** Smooth forged iron: so near, the worn flecks of the shared finish (made for the view from far away) read as marble. */
+const IRON = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.08 });
+IRON.name = 'forgeIron';
+const smooth = (g: THREE.Group): THREE.Group => {
+  g.traverse((o) => { if (o instanceof THREE.Mesh) o.material = IRON; });
+  return g;
+};
+/** What stands still: the stump and the step (wood), and the anvil on it. */
+function stumpAndStep(): THREE.Group {
   const g = new THREE.Group();
   const c = new Craft(0);
   // The stump: a sawn log with an iron band, paler where it is cut.
   c.turn([[0, 0], [0.4, 0], [0.385, 0.05], [0.365, 0.3], [0.37, 0.4], [0.355, 0.42], [0, 0.42]], 14, 'chestnut', 0, 0, 0, { staves: true, tones: ['chestnut', 'chestnut', 'chestnut', 'chestnut', 'honey', 'honey', 'honey'] });
-  c.band(0.386, 0.25, 0.32, 0.014, 14, 'iron');
-  // The anvil: a broad foot, a narrow waist, the block with its hard face, the horn to the right.
-  c.board(0.62, 0.075, 0.36, 'cast', 0, 0.42, 0, { edge: 0.02 });
-  c.sawn([[-0.29, 0.49], [-0.2, 0.52], [-0.135, 0.57], [-0.125, 0.62], [-0.19, 0.67], [-0.33, 0.71], [-0.35, 0.8], [0.32, 0.8], [0.33, 0.71], [0.19, 0.67], [0.125, 0.62], [0.135, 0.57], [0.2, 0.52], [0.29, 0.49]], 0.25, 'cast', 0, 0, 0, { edge: 0.03 });
-  c.board(0.74, 0.105, 0.31, 'castLit', -0.015, TOP - 0.105, 0, { edge: 0.018 });
-  c.turn([[0, 0], [0.115, 0], [0.108, 0.07], [0.088, 0.17], [0.055, 0.27], [0.022, 0.33], [0, 0.335]], 14, 'castLit', 0.345, TOP - 0.118, 0, { rot: [0, 0, -Math.PI / 2 + 0.13] });
   // The step.
   for (const s of [-1, 1]) c.board(0.06, SMITH.step - 0.06, 0.4, 'chestnut', SMITH.x + s * 0.24, 0, SMITH.z, { edge: 0.012 });
   for (const [i, s] of [-1, 1].entries()) c.board(0.64, 0.06, 0.22, i ? 'castleOak' : 'chestnut', SMITH.x, SMITH.step - 0.06, SMITH.z + s * 0.114, { edge: 0.014, grain: 'x', streaks: 2 });
   c.finish(g);
   return g;
+}
+function anvil(): THREE.Group {
+  const g = new THREE.Group();
+  const c = new Craft(0);
+  c.band(0.386, 0.25, 0.32, 0.014, 14, 'ironDark');
+  // The anvil: a broad foot, a narrow waist, the block with its hard face, the horn to the right.
+  c.board(0.62, 0.075, 0.36, 'cast', 0, 0.42, 0, { edge: 0.02 });
+  c.sawn([[-0.29, 0.49], [-0.2, 0.505], [-0.15, 0.53], [-0.145, 0.555], [-0.19, 0.585], [-0.31, 0.615], [-0.35, 0.66], [-0.36, 0.8], [0.33, 0.8], [0.32, 0.66], [0.27, 0.615], [0.17, 0.585], [0.145, 0.555], [0.15, 0.53], [0.2, 0.505], [0.29, 0.49]], 0.275, 'cast', 0, 0, 0, { edge: 0.03 });
+  c.board(0.74, 0.105, 0.31, 'castLit', -0.015, TOP - 0.105, 0, { edge: 0.018 });
+  c.turn([[0, 0], [0.115, 0], [0.108, 0.07], [0.088, 0.17], [0.055, 0.27], [0.022, 0.33], [0, 0.335]], 14, 'castLit', 0.345, TOP - 0.118, 0, { rot: [0, 0, -Math.PI / 2 + 0.13] });
+  c.finish(g);
+  return smooth(g);
 }
 /** The hammer: the fist at 0, the handle up, the head's two faces along z. */
 function hammerModel(): THREE.Group {
@@ -60,10 +73,13 @@ function hammerModel(): THREE.Group {
   const c = new Craft(0, 0);
   const l = HAMMER.long;
   c.turn([[0, -0.13], [0.026, -0.125], [0.033, -0.09], [0.027, 0], [0.024, l - 0.1], [0.028, l + 0.09], [0, l + 0.1]], 12, 'honey');
+  c.finish(g);
+  const head = new THREE.Group();
   const f = HAMMER.face;
   c.board(0.165, 0.165, f * 1.24, 'pewter', 0, l - 0.0825, 0, { edge: 0.016 });
   for (const s of [-1, 1]) c.board(0.18, 0.18, f * 0.44, 'pewter', 0, l - 0.09, s * f * 0.78, { edge: 0.026 });
-  c.finish(g);
+  c.finish(head);
+  g.add(smooth(head));
   return g;
 }
 /** One half of the tongs: from the jaw (past 0) over the rivet to the hand's end; `s` = which side. */
@@ -73,7 +89,7 @@ function tongsHalf(s: number): THREE.Group {
   c.tube([[0.1, 0, s * 0.088], [0.02, 0, s * 0.092], [-0.05, 0, s * 0.062], [-0.11, s * 0.012, 0], [-0.2, s * 0.012, -s * 0.034], [-0.32, 0, -s * 0.042], [-TONGS - 0.07, 0, -s * 0.03]], 0.0185, 'iron', 8);
   if (s > 0) c.turn([[0, -0.036], [0.03, -0.036], [0.034, -0.02], [0.034, 0.03], [0.022, 0.042], [0, 0.044]], 10, 'castLit', -0.11, 0, 0);
   c.finish(g);
-  return g;
+  return smooth(g);
 }
 
 export class ForgeScene3d extends CloseLook3d {
@@ -120,7 +136,7 @@ export class ForgeScene3d extends CloseLook3d {
         float x = p.x - at - 0.035 * sin(p.y * 13.0 - uTime * 7.0 + s) * y;
         return (1.0 - smoothstep(0.8, 1.0, abs(x) / (w * (1.0 - y * y) + 0.0001))) * step(y, 0.98);
       }
-      float all(vec2 p, float k) {
+      float blaze(vec2 p, float k) {
         float f = 1.0 + 0.4 * uK;
         float a = tongue(p, 0.0, 0.13 * k, (0.30 + 0.035 * sin(uTime * 8.0)) * k * f, 0.0);
         a = max(a, tongue(p, -0.115, 0.085 * k, (0.2 + 0.04 * sin(uTime * 9.7 + 1.0)) * k * f, 2.0));
@@ -128,10 +144,10 @@ export class ForgeScene3d extends CloseLook3d {
       }
       void main() {
         vec2 p = vec2((vUv.x - 0.5) * 0.46, vUv.y * 0.4);
-        float a = all(p, 1.0);
+        float a = blaze(p, 1.0);
         if (a < 0.02) discard;
-        vec3 c = mix(vec3(0.80, 0.13, 0.02), vec3(1.0, 0.33, 0.05), all(p, 0.78));
-        c = mix(c, vec3(1.0, 0.66, 0.25), all(p, 0.5));
+        vec3 c = mix(vec3(0.80, 0.13, 0.02), vec3(1.0, 0.33, 0.05), blaze(p, 0.78));
+        c = mix(c, vec3(1.0, 0.66, 0.25), blaze(p, 0.5));
         gl_FragColor = vec4(c, a);
         ${END}
       }`, { transparent: true, depthWrite: false }));
@@ -145,7 +161,7 @@ export class ForgeScene3d extends CloseLook3d {
     this.sparks.frustumCulled = false;
     this.sparks.visible = this.bar.visible = false;
     this.tongs.add(...this.halves);
-    this.root.add(anvilAndStep(), this.hammer, this.tongs, this.bar, this.fire, this.sparks);
+    this.root.add(stumpAndStep(), anvil(), this.hammer, this.tongs, this.bar, this.fire, this.sparks);
     this.root.traverse((x) => { x.castShadow = x.receiveShadow = false; x.raycast = () => {}; });
     scene.add(this.root);
   }
