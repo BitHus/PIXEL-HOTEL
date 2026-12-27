@@ -49,6 +49,12 @@ describe('send', () => {
     expect(r2).toEqual(r1);
     expect(giftBox(db, b, now).gifts).toHaveLength(1);
   });
+  it('a player whose older name the new filter refuses still gets gifts', () => {
+    const { db, a, b } = freshDb();
+    db.prepare("UPDATE accounts SET public_name = 'Insta Kayla', public_name_key = 'insta kayla' WHERE id = ?").run(b);
+    expect(sendGift(db, a, { to: 'insta  Kayla', item: TURNIP, key: KEY }, true, now).ok).toBe(true);
+    for (const to of [7, null, 'x'.repeat(500)]) expect(sendGift(db, a, { to, item: TURNIP, key: 'key0000000000002' }, true, now)).toEqual({ ok: false, error: 'not_found' });
+  });
   it('refusals: off, bad key, no such name, self, blocked items, daily cap', () => {
     const { db, a } = freshDb();
     expect(sendGift(db, a, { to: 'Bob Inn', item: TURNIP, key: KEY }, false, now)).toEqual({ ok: false, error: 'off' });

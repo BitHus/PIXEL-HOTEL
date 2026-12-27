@@ -77,7 +77,8 @@ export function createCloudPull(d: CloudPullDeps): CloudPull {
       const sides: PullSides = {
         local: saveSummary(d.localText()),
         cloud: peek.ok ? saveSummary(peek.text) : null,
-        localAt: savedAtOf(d.localText()),
+        // The time it was really played: opening writes the save again with the time of now, which would make an old backup look like the newest.
+        localAt: localAt ?? savedAtOf(d.localText()),
         remoteAt: r.remoteAt,
         ...(r.owner === undefined ? {} : { owner: r.owner }),
       };

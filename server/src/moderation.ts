@@ -175,7 +175,7 @@ function contextOf(json: string | null): ContextLine[] {
 export function forgetInReports(db: Db, accountId: number): void {
   const name = (db.prepare('SELECT public_name AS n FROM accounts WHERE id = ?').get(accountId) as { n: string | null } | undefined)?.n ?? null;
   const said = new Set((db.prepare('SELECT id FROM chat_log WHERE account_id = ?').all(accountId) as { id: number }[]).map((r) => r.id));
-  const nameRe = name ? new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu') : null;
+  const nameRe = name ? new RegExp(`(?<![\\p{L}\\p{N}])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'giu') : null;
   const clean = (s: string): string => (nameRe ? s.replace(nameRe, FORMER_PLAYER) : s);
   const rows = db.prepare('SELECT id, target_id AS target, kind, note, space, context FROM reports').all() as
     { id: number; target: number | null; kind: string; note: string; space: string | null; context: string | null }[];

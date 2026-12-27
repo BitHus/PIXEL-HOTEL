@@ -5,6 +5,7 @@
 // - old versioned keys are removed only after the new save and the backup were written; the newest old one stays.
 
 import { readSave, SAVE_BACKUP_KEY, SAVE_VERSION, saveKey, innDoorNotice, KITCHEN_MOVED_NOTICE, TAVERN_BAR_NOTICE, type LoadResult } from '@pixel-hotel/shared';
+import { forgetCloudSync } from './cloudSave.ts';
 import type { SaveStorage } from './saveStorage.ts';
 
 export const SAVE_TROUBLE_NOTICE = 'Your progress could not be saved on this device (storage is full or blocked). You can keep playing, but it may be lost when you close the page.';
@@ -130,5 +131,7 @@ export function canUseBackup(storage: SaveStorage): boolean {
 export function replaceSave(storage: SaveStorage, text: string): boolean {
   const current = storage.get(saveKey()) ?? olderSaves(storage)[0]?.text ?? null;
   if (current !== null && !keepCopy(storage, current)) return false;
-  return storage.set(saveKey(), text);
+  if (!storage.set(saveKey(), text)) return false;
+  forgetCloudSync(storage); // not the game that was synced: the cloud save is only replaced after a question
+  return true;
 }

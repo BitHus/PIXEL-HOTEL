@@ -233,7 +233,8 @@ describe('SAVE SAFETY property: without a yes nothing changes', () => {
           expect(r.w.puts).toEqual([]);
           expect(r.imported).toEqual([]);
           expect(r.storage.get(SAVE_KEY)).toBe(before.save);
-          expect(r.storage.get(CLOUD_LASTSYNC_KEY)).toBe(before.last);
+          // Only when both sides ARE the same save and no sync was known, that fact is noted (27 Dec: opened from the backup of the cloud save).
+          expect(r.storage.get(CLOUD_LASTSYNC_KEY)).toBe(before.last ?? (localAt !== null && localAt === cloudAt ? String(cloudAt) : null));
           expect(r.w.cloudText).toBe(before.cloud);
         },
       ),

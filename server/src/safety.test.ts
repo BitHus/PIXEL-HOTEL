@@ -154,6 +154,13 @@ describe('S9: a deleted player is gone from the reports too', () => {
     expect(r1!.context[1]).toMatchObject({ name: 'Alice Pub', text: `stop it ${FORMER_PLAYER}` });
     expect(r2).toMatchObject({ target: 'Bobby', reporter: null, note: 'bobby said' });
   });
+  it('only whole words go: a short name inside another word stays', async () => {
+    const [a, , b] = [await acc('Alice'), await acc('Target'), await acc('Bobby')];
+    db.prepare("UPDATE accounts SET public_name = 'Bob', public_name_key = 'bob' WHERE username = 'Target'").run();
+    addChatReport(db, { reporterId: a, targetId: b, space: 'square', kind: 'rude', note: 'bobber, BOB! bob2', context: [] }, now);
+    expect(deleteAccount(db, 'Target')).toEqual({ ok: true });
+    expect(listReports(db)[0]!.note).toBe(`bobber, ${FORMER_PLAYER}! bob2`);
+  });
   it('the texts of handled reports go after 30 days, open ones stay', async () => {
     const [a, b, t] = [await acc('Alice'), await acc('Bobby'), await acc('Target')];
     const done = report(a, t, 'x').reportId;

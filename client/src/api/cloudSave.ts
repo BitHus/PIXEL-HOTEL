@@ -146,7 +146,7 @@ export interface CloudSave {
   pushIfAhead(localText: string | null): Promise<PushResult>;
   /**
    * O1: what to offer for this device's save time `localAt` (pullAction): reads only /api/save/meta and the last sync time.
-   * Writes NOTHING (no upload, no download, no sync time): the caller asks the player first.
+   * No upload and no download; it writes the sync time only when both sides are the same save and none was known: the caller asks the player first.
    */
   checkCloud(localAt: number | null): Promise<CloudResult<{ action: PullAction; remoteAt: number | null; owner?: string }>>;
   /** O2: the cloud save text, only to SHOW it (the summary in the choice); changes nothing, not even the sync time. */
@@ -158,6 +158,16 @@ interface Session {
   /** '' for a guest. */
   username: string;
   guest?: true;
+}
+
+/**
+ * This device no longer holds what it last synced (another account, or 27 Dec: its save was damaged or gone and an older one opened): the next
+ * sync asks which game to keep, and until then nothing goes up. The owner of the game stays known (also of a device from before CLOUD_OWNER_KEY).
+ */
+export function forgetCloudSync(storage: SaveStorage): void {
+  const u = storage.get(CLOUD_LASTSYNC_USER_KEY);
+  if (storage.get(CLOUD_OWNER_KEY) === null && u !== null && u !== GUEST_SYNC_USER) storage.set(CLOUD_OWNER_KEY, u);
+  for (const k of [CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_SENT_KEY]) storage.remove(k);
 }
 
 const cryptoBytes = (n: number): Uint8Array => globalThis.crypto.getRandomValues(new Uint8Array(n));
@@ -227,15 +237,7 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
       storage.set(CLOUD_OWNER_KEY, s.username);
     }
   };
-  /** Keeps the owner of a device from before CLOUD_OWNER_KEY, just before its sync user is forgotten. */
-  const keepOwner = (): void => {
-    const u = storage.get(CLOUD_LASTSYNC_USER_KEY);
-    if (storage.get(CLOUD_OWNER_KEY) === null && u !== null && u !== GUEST_SYNC_USER) storage.set(CLOUD_OWNER_KEY, u);
-  };
-  const forgetSync = (): void => {
-    keepOwner();
-    for (const k of [CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_SENT_KEY]) storage.remove(k);
-  };
+  const forgetSync = (): void => forgetCloudSync(storage);
   const otherOwner = (s: Session | null = readSession()): string | null => {
     const o = storage.get(CLOUD_OWNER_KEY);
     return !s || s.guest || o === null || o.toLowerCase() === s.username.toLowerCase() ? null : o;
@@ -444,6 +446,8 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
       const meta = await readMeta(s);
       if (!meta.ok) return meta;
       const { remoteAt } = meta;
+      // Opened from exactly the cloud's save while no sync was known (its copy in the backup): that is the shared past, nothing to ask.
+      if (localAt !== null && localAt === remoteAt && readLast() === null && otherOwner(s) === null) writeLast(localAt, s);
       const plan = planFor(s, localAt, remoteAt);
       const owner = plan === 'ask' ? otherOwner(s) : null;
       // The cloud holds what this device put there last: nobody else played, however old `localAt` (a tab that played on in the background).

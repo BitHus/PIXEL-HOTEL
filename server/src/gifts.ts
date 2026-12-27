@@ -8,7 +8,7 @@ import {
   GIFT_BOX_MAX, GIFT_DAILY_MAX, GIFT_DONE_KEEP_MS, GIFT_EXPIRE_MS, giftBlocked, isGiftKey, parseGiftItem, type GiftError, type GiftItem, type GiftView,
 } from '@pixel-hotel/shared';
 import type { Db } from './db.ts';
-import { cleanPublicName, getPublicName, isBlocked } from './rooms.ts';
+import { getPublicName, isBlocked, PUBLIC_NAME_MAX, publicNameKey } from './rooms.ts';
 
 const DAY_MS = 86_400_000;
 
@@ -48,9 +48,9 @@ export function sendGift(db: Db, giverId: number, body: { to?: unknown; item?: u
   if (!giverName) return { ok: false, error: 'no_name' };
   const item = parseGiftItem(body.item);
   if (!item || giftBlocked(item)) return { ok: false, error: 'blocked' };
-  const to = cleanPublicName(body.to);
-  if (!to) return { ok: false, error: 'not_found' };
-  const target = db.prepare('SELECT id, gifts_off AS off FROM accounts WHERE public_name_key = ?').get(to.toLowerCase()) as { id: number; off: number } | undefined;
+  // Straight on the stored key (as visitByName): a name claimed before a stricter filter still gets gifts.
+  if (typeof body.to !== 'string' || body.to.length > PUBLIC_NAME_MAX * 4) return { ok: false, error: 'not_found' };
+  const target = db.prepare('SELECT id, gifts_off AS off FROM accounts WHERE public_name_key = ?').get(publicNameKey(body.to.trim().replace(/\s+/g, ' '))) as { id: number; off: number } | undefined;
   if (!target) return { ok: false, error: 'not_found' };
   if (target.id === giverId) return { ok: false, error: 'self' };
   // Switched off, a block of the giver, or a mute of the giver all read the same to the giver.

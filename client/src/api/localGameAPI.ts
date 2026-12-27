@@ -40,7 +40,7 @@ import {
   ALL_FAILED_NOTICE, DROPPED_NOTICE, FROM_BACKUP_NOTICE, FROM_OLDER_NOTICE, NEWER_SAVE_NOTICE, OTHER_TAB_NOTICE, SAVE_TAB_KEY, SAVE_TROUBLE_NOTICE,
   cleanupOldSaves, hasNewerSave, keepCopy, migratedNotice, newTabMark, olderSaves, writeBackup,
 } from './safeLoad.ts';
-import { CLOUD_LASTSYNC_KEY } from './cloudSave.ts';
+import { CLOUD_LASTSYNC_KEY, forgetCloudSync } from './cloudSave.ts';
 import { type SaveResult, type TavernTask, type WalkState } from './apiShared.ts';
 import { walkApi } from './walkApi.ts';
 import { roomsApi } from './roomsApi.ts';
@@ -220,9 +220,12 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
       if (r.dropped > 0) keep(c.text);
       api.pendingBackup = c.text;
       api.openedSavedAt = saveSummary(c.text)?.savedAt ?? null;
+      // Not the save this device synced last (that one is damaged or gone): the cloud may hold the better game, so nothing goes up unasked.
+      if (c.from !== 'main' || (current === null && (api.openedSavedAt ?? 0) < Number(storage.get(CLOUD_LASTSYNC_KEY)))) forgetCloudSync(storage);
       const fallback = !failed ? null : c.from === 'older' ? FROM_OLDER_NOTICE : FROM_BACKUP_NOTICE;
       return finish(api, fallback, r.dropped > 0 ? DROPPED_NOTICE : null, r.migrated ? migratedNotice(r) : null);
     }
+    forgetCloudSync(storage);
     const fresh = new LocalGameAPI(storage, now, createNewPlayer(undefined, now()), rng);
     return finish(fresh, failed && !newer ? ALL_FAILED_NOTICE : null);
   }

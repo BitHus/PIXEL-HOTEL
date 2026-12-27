@@ -1,9 +1,10 @@
 // SAVE SAFETY (27 Dec, audit saves-en-geld.md): two tabs, a slow device clock, gifts that could not be stored. Nothing owned may go.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { applyChange, createNewPlayer, readSave, saveKey, toSaveText, type GiftItem, type MaterialId } from '@pixel-hotel/shared';
+import { applyChange, createNewPlayer, readSave, SAVE_BACKUP_KEY, SAVE_VERSION, saveKey, toSaveText, type GiftItem, type MaterialId } from '@pixel-hotel/shared';
 import { CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_SESSION_KEY, createCloudSave } from './cloudSave.ts';
 import { LocalGameAPI } from './localGameAPI.ts';
-import { SAVE_TAB_KEY } from './safeLoad.ts';
+import { createCloudPull, type PullSides } from './cloudPull.ts';
+import { replaceSave, SAVE_TAB_KEY } from './safeLoad.ts';
 import { memoryStorage } from './saveStorage.ts';
 
 const start = (gems = 0): string => {
@@ -123,6 +124,73 @@ describe('a device clock that runs behind', () => {
       const up = readSave(w.text);
       expect(up.ok && turnips(up.state)).toBe(turnips(api.state));
     }
+  });
+
+  // REVIEW 27 DEC: the slow-clock rule took an older backup for play on a slow clock and wrote it over the better cloud save.
+  const older = (n: number, turnip: number): string => {
+    const s = applyChange({ ...createNewPlayer(undefined, 0), playerCreated: true }, { reason: 'debug', materials: { turnip } }, 1)!;
+    return JSON.stringify({ ...(JSON.parse(toSaveText(s, n)) as object), savedAt: n });
+  };
+  const missing: [string, Record<string, string>][] = [
+    ['a damaged save, opened from the backup', { [saveKey()]: '{broken', [SAVE_BACKUP_KEY]: older(T - 5000, 1) }],
+    ['a save that is gone, opened from the backup', { [SAVE_BACKUP_KEY]: older(T - 5000, 1) }],
+    ['a damaged save, opened from an older version', { [saveKey()]: '{broken', [saveKey(SAVE_VERSION - 1)]: older(T - 5000, 1) }],
+    ['a save that is gone, an old version left behind', { [saveKey(SAVE_VERSION - 1)]: older(T - 5000, 1) }],
+    ['nothing readable, a new game', { [saveKey()]: '{broken', [SAVE_BACKUP_KEY]: '{broken' }],
+    ['no save at all, a new game', {}],
+  ];
+  it.each(missing)('%s: nothing goes up until the player chose, also after a reload; both games stay reachable', async (_n, init) => {
+    for (const cloudAt of [T, T + 5000]) {
+      const st = memoryStorage({ ...session, ...init });
+      const best = older(cloudAt, 90);
+      const { w, fetchFn } = server(best);
+      let api = LocalGameAPI.open(st, () => T + 60_000, () => 0.5).api;
+      const opened = api.openedSavedAt;
+      const cloud = createCloudSave({ baseUrl: 'https://server.test' }, st, fetchFn);
+      const asked: PullSides[] = [];
+      const pull = createCloudPull({
+        cloud, localText: () => st.get(saveKey()), bootLocalAt: opened, now: () => T + 60_000,
+        offerLoad: async (s) => (asked.push(s), false), chooseSide: async (s) => (asked.push(s), null),
+        importSave: () => {}, tooNew: () => {}, keepLocal: () => {}, say: () => {},
+      });
+      earn(api);
+      expect(await cloud.pushIfAhead(st.get(saveKey()))).toEqual({ ok: true, action: 'behind' }); // autosync faster than the card
+      expect(await pull.start()).toBe('declined');
+      expect(asked).toHaveLength(1);
+      if (opened !== null) expect(asked[0]!.localAt).toBe(opened); // shown with its real age, so the cloud is the suggested one
+      api = LocalGameAPI.open(st, () => T + 90_000, () => 0.5).api;
+      earn(api);
+      expect(await cloud.pushIfAhead(st.get(saveKey()))).toEqual({ ok: true, action: 'behind' });
+      expect(w.text).toBe(best);
+      const got = await cloud.resolve('cloud', st.get(saveKey()), T + 90_000);
+      expect(got.ok && got.action === 'download' && got.text).toBe(JSON.stringify(JSON.parse(best)));
+      // keeping this device is still possible, as the player's own choice
+      expect(await cloud.resolve('local', st.get(saveKey()), T + 90_000)).toMatchObject({ ok: true, action: 'kept' });
+    }
+  });
+  it('the backup IS the cloud save: no question, and playing on goes up', async () => {
+    const st = memoryStorage({ ...session, [saveKey()]: '{broken', [SAVE_BACKUP_KEY]: older(T, 90) });
+    const { w, fetchFn } = server(older(T, 90));
+    const cloud = createCloudSave({ baseUrl: 'https://server.test' }, st, fetchFn);
+    const api = LocalGameAPI.open(st, () => T + 60_000, () => 0.5).api;
+    expect(await cloud.checkCloud(api.openedSavedAt)).toMatchObject({ ok: true, action: 'none' });
+    expect(await cloud.pushIfAhead(st.get(saveKey()))).toEqual({ ok: true, action: 'uploaded' });
+    expect(w.at).toBeGreaterThan(T);
+  });
+  it('the backup chosen on the start-error screen asks too', async () => {
+    const st = memoryStorage({ ...session, [saveKey()]: at(T) });
+    expect(replaceSave(st, older(T - 5000, 1))).toBe(true);
+    const { fetchFn } = server(older(T, 90));
+    const cloud = createCloudSave({ baseUrl: 'https://server.test' }, st, fetchFn);
+    LocalGameAPI.open(st, () => T + 60_000, () => 0.5);
+    expect(await cloud.pushIfAhead(st.get(saveKey()))).toEqual({ ok: true, action: 'behind' });
+  });
+  it('a normal update of the game (the save under the older version) still goes up by itself', async () => {
+    const st = memoryStorage({ ...session, [saveKey(SAVE_VERSION - 1)]: older(T, 90) });
+    const { fetchFn } = server(older(T, 90));
+    const cloud = createCloudSave({ baseUrl: 'https://server.test' }, st, fetchFn);
+    LocalGameAPI.open(st, () => T + 60_000, () => 0.5);
+    expect(await cloud.pushIfAhead(st.get(saveKey()))).toEqual({ ok: true, action: 'uploaded' });
   });
 
   it('a device that is already stuck is not offered its own older cloud save, and heals', async () => {
