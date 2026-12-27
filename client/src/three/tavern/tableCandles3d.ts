@@ -8,8 +8,8 @@ import { SURFACE_Y } from '../models.ts';
 import { mergeStatic } from '../room/mergeStatic.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 
-/** Table pieces that get a candle (guest tables; not prep tables, the bar or the cask / barrel tables, which carry work). */
-export const CANDLE_TABLES: ReadonlySet<string> = new Set(['table', 'long_table', 'trestle_table', 'round_table', 'hunters_table', 'feast_table', 'honey_table']);
+/** Table pieces that get a candle (guest tables; not prep tables, the bar or the cask / barrel tables, which carry work, nor the hunter's table: its antlers stand in the middle). */
+export const CANDLE_TABLES: ReadonlySet<string> = new Set(['table', 'long_table', 'trestle_table', 'round_table', 'feast_table', 'honey_table']);
 
 const flameMat = new THREE.MeshStandardMaterial({ color: 0xffd479, emissive: 0xffb23a, emissiveIntensity: 2.2, roughness: 0.4 });
 

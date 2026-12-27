@@ -19,8 +19,9 @@ LIFT = {i: 1.16 for i in ('market_stall market_crate_stack market_price_easel ma
                          'market_lantern_sign step_block claw_cabinet scarecrow brass_post').split()}
 LIFT['moonveil_screen'] = 0.74
 LIFT['starcanopy_bed'] = 1.3  # its night-blue cloth sank into the dark slot
+LIFT |= {'heartwood_throne': 1.4, 'gilded_chair': 1.3, 'hunters_table': 1.12, 'vine_bench': 1.15}  # dark heartwood, blue velvet and smoked oak: the gold must stay gold
 # A pale lit colour that would fall to grey: more colour before the palette is chosen (27 Dec, the ultra rare veil must stay blue).
-VIVID = {'moonveil_screen': 2.7}
+VIVID = {'moonveil_screen': 2.7, 'heartwood_throne': 1.3, 'gilded_chair': 1.3, 'honey_table': 1.2}
 KEEP = {'gem', 'gems'}  # owner: the gem icon stays
 N4 = ((1, 0), (-1, 0), (0, 1), (0, -1))
 N8 = N4 + ((1, 1), (-1, -1), (1, -1), (-1, 1))

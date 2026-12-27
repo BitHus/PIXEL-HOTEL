@@ -1,8 +1,8 @@
 // THE OLD PIECES (27 Dec, sheets oudmodel1 to 3): bed, hearth, pillar, chest and lamps in the hotel suite, stall, still and cask in the tavern, from four
 // sides, plus the bag. Run it on an old and a new tree for the same pictures before and after.
 // node e2e/tools/old-pieces-27dec.mjs <port> <outdir>   (VP=WxH)
-// SET=3: the garden set, the coins, the gold bar and the geode (sheets tuin1, tuin2, goud1).
 // SET=2: the second batch (sheets oudmodel4 to 8), plus the market stalls and the lantern on the land.
+// SET=3: the third batch (sheets oudmodel9 and 10): throne, gilded chair, honey table, vine bench, hunter's table.
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 
@@ -22,12 +22,9 @@ await page.addInitScript(() => {
 });
 const shot = (n) => page.screenshot({ path: `${out}/${n}-${vw}.png` });
 const SECOND = process.env.SET === '2';
-const SUITE = SECOND ? [['bone_throne', 64, 80], ['sunken_throne', 128, 64], ['bone_chair', 176, 64], ['moonveil_screen', 224, 48], ['folding_screen', 288, 48], ['stone_planter', 272, 112], ['driftwood_bench', 208, 112], ['pearl_table', 208, 176], ['coffin_table', 128, 160], ['net_hammock', 64, 192], ['bait_barrel', 272, 176]] : [['starcanopy_bed', 80, 144], ['stone_fireplace', 176, 64], ['lantern_post', 240, 80], ['glass_lamp', 144, 144], ['midwinter_lantern_post', 240, 176], ['vault_chest', 176, 176], ['brick_pillar', 144, 224]];
-const HALL = SECOND ? [['stage_boards', 160, 200], ['song_stand', 240, 180], ['footlights', 240, 230], ['thatch_rug', 280, 280]] : [['stall_table', 160, 200], ['renown_copper_still', 280, 200], ['renown_gilded_cask', 280, 280]];
-if (process.env.SET === '3') {
-  SUITE.splice(0, 99, ['garden_well', 96, 96], ['rose_arch', 208, 80], ['rain_barrel', 288, 96], ['wheelbarrow', 112, 192], ['hay_cart', 224, 176]);
-  HALL.splice(0, 99, ['gold_stack', 160, 200], ['coin_gold', 160, 160], ['coin_silver', 192, 160], ['coin_bronze', 224, 160], ['coin_bag', 256, 160], ['gold_ingot', 160, 240], ['split_geode', 224, 240]);
-}
+const THIRD = process.env.SET === '3';
+const SUITE = THIRD ? [['heartwood_throne', 80, 80], ['gilded_chair', 160, 80], ['vine_bench', 240, 80]] : SECOND ? [['bone_throne', 64, 80], ['sunken_throne', 128, 64], ['bone_chair', 176, 64], ['moonveil_screen', 224, 48], ['folding_screen', 288, 48], ['stone_planter', 272, 112], ['driftwood_bench', 208, 112], ['pearl_table', 208, 176], ['coffin_table', 128, 160], ['net_hammock', 64, 192], ['bait_barrel', 272, 176]] : [['starcanopy_bed', 80, 144], ['stone_fireplace', 176, 64], ['lantern_post', 240, 80], ['glass_lamp', 144, 144], ['midwinter_lantern_post', 240, 176], ['vault_chest', 176, 176], ['brick_pillar', 144, 224]];
+const HALL = THIRD ? [['honey_table', 160, 200], ['hunters_table', 280, 260]] : SECOND ? [['stage_boards', 160, 200], ['song_stand', 240, 180], ['footlights', 240, 230], ['thatch_rug', 280, 280]] : [['stall_table', 160, 200], ['renown_copper_still', 280, 200], ['renown_gilded_cask', 280, 280]];
 const PIECES = [...SUITE, ...HALL].map((p) => p[0]);
 /** The middle of these pieces in the middle of the screen. */
 const centre = async (types) => {
@@ -52,10 +49,10 @@ const turnRound = async (name, types) => {
   }
 };
 try {
-  await page.goto(`http://localhost:${port}/three.html?e2e&stage=0&hour=12`, { timeout: 90000 });
+  await page.goto(`http://localhost:${port}/three.html?e2e&stage=0&hour=12`, { timeout: 240000 });
   await page.getByLabel('Display name').fill('Tess', { timeout: 60000 });
   await page.getByText('Open my tavern', { exact: true }).dispatchEvent('click');
-  await page.waitForFunction(() => window.__ph3d?.view.room.kind === 'shop', null, { timeout: 90000 });
+  await page.waitForFunction(() => window.__ph3d?.view.room.kind === 'shop', null, { timeout: 240000 });
   await page.waitForTimeout(2000);
   await page.evaluate((bag) => {
     const { api } = window.__ph3d;
@@ -64,7 +61,7 @@ try {
     api.commit({ ...s, nextUid: s.nextUid + bag.length, player: { ...s.player, staged: false }, items: [...s.items, ...spare] });
   }, PIECES);
   await page.reload();
-  await page.waitForFunction(() => window.__ph3d?.view?.room.kind === 'shop', null, { timeout: 90000 });
+  await page.waitForFunction(() => window.__ph3d?.view?.room.kind === 'shop', null, { timeout: 240000 });
   await page.waitForTimeout(2500);
   await page.keyboard.press('i');
   await page.waitForTimeout(1200);
@@ -92,7 +89,26 @@ try {
     const ids = list.map((p) => p[0]);
     await turnRound(kind, ids);
     await page.evaluate(() => window.__ph3d.rig.zoomBy(1.7));
-    for (const id of ids) await turnRound(id, [id]);
+    for (const id of process.env.ONLY === 'zit' && kind === 'hotel' ? [] : ids) await turnRound(id, [id]);
+    for (const id of THIRD && kind === 'hotel' ? ids : []) { // the own doll sits in it
+      await page.evaluate(async (id) => {
+        const { api, me, view } = window.__ph3d;
+        const { seatHeight } = await import('/src/three/tavern/guestPose.ts');
+        const r = await api.sit(view.items.find((i) => i.typeId === id).uid);
+        if (!r) return;
+        me.c.pos = { ...r.seat };
+        me.sit(r.seat, { down: 0, right: Math.PI / 2, up: Math.PI, left: -Math.PI / 2 }[r.seat.facing] ?? 0, seatHeight(id) ?? 0.52);
+      }, id);
+      await page.waitForTimeout(1500);
+      await centre([id]);
+      await shot(`${id}-zit`);
+      await page.keyboard.down('c');
+      await page.waitForTimeout(2000);
+      await page.keyboard.up('c');
+      await page.waitForTimeout(500);
+      await centre([id]);
+      await shot(`${id}-zit2`);
+    }
     await page.evaluate(() => window.__ph3d.rig.zoomBy(1 / 1.7));
   }
   if (SECOND) {

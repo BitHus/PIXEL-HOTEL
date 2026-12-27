@@ -41,6 +41,7 @@ function clearTop(id: string, x: number, z: number, half: Point): boolean {
     case 'round_table': return sq(x) + sq(z) <= sq(.84 - EDGE) && away(0, 0, .132);
     case 'long_table': return inside(1.96, .46) && away(-1, .1, .16) && away(1, .1, .16);
     case 'honey_table': return inside(.96, .45) && away(.4, 0, .19);
+    case 'hunters_table': return inside(1.43, .45) && away(0, 0, .42) && away(-.95, 0, .25) && away(1, .02, .2);
     case 'glazed_table': return inside(.90, .41);
     case 'coffin_table': return inside(.78, .25) && away(-.32, 0, .21);
     case 'table_for_two': return inside(.92, .43) && away(0, 0, .11) && away(0, -.2, .14)

@@ -40,6 +40,9 @@ export const TONE = {
   hay: '#cfa964', hayLit: '#dcbc7a', hayPale: '#e6cc92', hayDark: '#9c7a45', linen: '#cdb791', bronze: '#bd6c45', bronzeLit: '#d38560', goldBright: '#ecb646',
   geodeRock: '#85766b', geodeRockLit: '#98887b', geodeRockDark: '#6d6058', amethyst: '#9a5ae0', amethystLit: '#b884f0', amethystDeep: '#4c2a86', aqua: '#36a5d6', aquaLit: '#66c4ea', aquaDeep: '#1d5f8c', crust: '#e2dde6',
   nacre: '#eceff2', nacreBlue: '#cddbe8', nacrePink: '#ecd8de', nacreGreen: '#d3e4dd', seaBlue: '#5d86a0', tide: '#2f5a66',
+  // Velvet, cut stones, honey, straw and vine (models/preciousCraft.ts, from the sheets oudmodel9 and 10).
+  heartwood: '#713630', heartwoodLit: '#87443a', heartwoodDark: '#532924', velvetRed: '#8c1528', velvetBlue: '#24386f', ruby: '#d3163f', sapphire: '#1f52d6', ash: '#cbb189', ashLit: '#dcc8a6', straw: '#c4a058', glaze: '#8a4630', honeyGlass: '#f7a81f', comb: '#f2b235', combDark: '#c9862a', greyOak: '#8b8179', greyOakLit: '#9b9189', greyOakDark: '#79706a',
+  vineStem: '#7d5340', vineLeaf: '#4f8f39', vineLeafLit: '#79b045', grape: '#5c2f7e', grapeLit: '#74409a', smoked: '#775142', smokedLit: '#86604e', smokedDark: '#614236', forestWool: '#2f5a37', crust: '#b87a48', pewterLit: '#a2a9b3',
 } as const;
 export type Tone = keyof typeof TONE;
 type Axis = 'x' | 'y' | 'z';
@@ -52,6 +55,7 @@ const MADE_OF: Partial<Record<Tone, FinishMat>> = {
   field: 'stone', fieldPale: 'stone', fieldDark: 'stone', dressed: 'stone', mortar: 'stone', brickSmoked: 'stone', gold: 'gold', goldLit: 'gold', copperRose: 'brass',
   shingle: 'stone', shingleLit: 'stone', pool: 'glass', bark: 'wood', bronze: 'gold', bronzeLit: 'gold', goldBright: 'gold', amethyst: 'gem', amethystLit: 'gem', aqua: 'gem', aquaLit: 'gem',
   graveOak: 'wood', graveOakLit: 'wood', graveOakDark: 'wood', drift: 'wood', driftLit: 'wood', driftDark: 'wood', sea: 'stone', seaPale: 'stone', seaDark: 'stone', pearl: 'pearl', nightPearl: 'pearl', silver: 'silver', silverLit: 'silver', reed: 'wood', reedPale: 'wood', reedGrey: 'wood', cord: 'wood', cordLit: 'wood',
+  heartwood: 'wood', heartwoodLit: 'wood', heartwoodDark: 'wood', ash: 'wood', ashLit: 'wood', smoked: 'wood', smokedLit: 'wood', smokedDark: 'wood', greyOak: 'wood', greyOakLit: 'wood', greyOakDark: 'wood', vineStem: 'wood', ruby: 'gem', sapphire: 'gem', honeyGlass: 'glass', glaze: 'glass', grape: 'glass', grapeLit: 'glass', comb: 'glass', pewterLit: 'silver',
 };
 const matOf = (t: Tone): FinishMat => MADE_OF[t] ?? 'plain';
 const METALS: readonly FinishMat[] = ['iron', 'brass', 'gold', 'silver'];
@@ -128,8 +132,8 @@ export class Craft {
   }
 
   /** A ready grown shape (its corners carry their colours) of what `tone` is made of: the skull, a pearl. */
-  shape(geo: THREE.BufferGeometry, tone: Tone, x = 0, y = 0, z = 0, rot?: V3, trim = false): this {
-    this.add(geo, tone, [x, y, z], rot, trim);
+  shape(geo: THREE.BufferGeometry, tone: Tone, x = 0, y = 0, z = 0, rot?: V3, trim = false, grain?: V3): this {
+    this.add(geo, tone, [x, y, z], rot, trim, grain);
     return this;
   }
 
