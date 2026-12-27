@@ -294,15 +294,15 @@ export function findPath(grid: NavGrid, from: Point, to: Point): Point[] | null 
   if (startMoved) start = nearestFreeCell(grid, from, () => true);
   if (start === null) return null;
 
-  const reach = reachableCells(grid, start, start);
   const tc = cellAt(grid, to);
   let goal: number | null;
   let end: Point;
   if (isCellFree(grid, tc.c, tc.r)) {
+    // No flood fill here: A* takes the same steps and returns null when the goal cannot be reached.
     goal = tc.r * grid.cols + tc.c;
-    if (!reach[goal]) return null;
     end = { x: to.x, y: to.y };
   } else {
+    const reach = reachableCells(grid, start, start);
     goal = nearestFreeCell(grid, to, (i) => reach[i] === true);
     if (goal === null) return null;
     end = centerOf(grid, goal);
