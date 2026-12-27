@@ -22,6 +22,8 @@ export interface ForgePicture {
 
 const V = new THREE.Vector3();
 const [X, Y, Z] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+const V2 = new THREE.Vector3();
+export const ASIDE = new THREE.Vector3(-0.5, 0, -0.4);
 const M = new THREE.Matrix4();
 const Q = new THREE.Quaternion();
 const UP = new THREE.Vector3(0, 1, 0);
@@ -207,6 +209,17 @@ export class ForgeScene3d extends CloseLook3d {
     Z.crossVectors(X, UP).normalize();
     this.tongs.quaternion.setFromRotationMatrix(M.makeBasis(X, Y.crossVectors(Z, X), Z));
     this.tongs.position.copy(this.jaw);
+  }
+
+  private smithDoll: THREE.Object3D | null = null;
+  /** The smith gives you room: he stands a step back and aside, only in this picture (as the light: moved for the one draw and put back). */
+  override draw(scene: THREE.Scene, render: () => void): void {
+    if (!this.smithDoll?.parent) this.smithDoll = scene.getObjectByName('seller_square_anvil') ?? null;
+    const p = this.smithDoll?.position;
+    const was = p && V2.copy(p);
+    if (p) p.addScaledVector(ASIDE, this.there);
+    super.draw(scene, render);
+    if (p && was) p.copy(was);
   }
 
   /** One frame. */

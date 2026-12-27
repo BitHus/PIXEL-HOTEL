@@ -11,20 +11,23 @@ type P3 = readonly [number, number, number];
  *  small one, so its top lies a little higher. */
 export const TOP = 0.86;
 /** The bar when it is done, and the lump it starts as (half of the way is one blow). */
-export const BAR = { x: 0.1, z: 0.0, w: 0.36, h: 0.085, d: 0.15 } as const;
+export const BAR = { x: 0.14, z: 0.0, w: 0.36, h: 0.085, d: 0.15 } as const;
 export const LUMP = { w: 0.25, h: 0.135, d: 0.135 } as const;
 /** Where the doll stands (on a step, else its chin is at the anvil) and how far it turns from straight ahead. */
-export const SMITH = { x: -0.5, z: 0.78, step: 0.3, turn: -0.42 } as const;
+export const SMITH = { x: -0.42, z: 0.58, step: 0.4, turn: -0.35 } as const;
 /** How much bigger the arms are here, and how much longer they may grow on top of it. */
-export const ARMS = { girth: 1.25, hammer: 2.5, tongs: 2.6 } as const;
+export const ARMS = { girth: 1.35, hammer: 1.25, tongs: 2.6 } as const;
 /** From the fist to the middle of the hammer's head, and half its head (from the middle to the face that strikes). */
-export const HAMMER = { long: 0.44, face: 0.13 } as const;
+export const HAMMER = { long: 0.42, face: 0.13, side: 10 } as const;
 /** The tongs: from the bar's end to the hand. */
 export const TONGS = 0.34;
 
+/** The eye. */
+export const VIEW: View = { eye: [1.0, 2.55, 2.55], look: [0.04, 1.0, 0.1], fov: 42 };
+
 export function forgeView(w: number, h: number): View {
   const wide = Math.max(0, Math.min(1, (w / h - 0.6) / 0.9));
-  return { eye: [0.78, 2.6, 2.85], look: [-0.02 - 0.2 * wide, 0.95, 0.1], fov: 43 - 4 * wide };
+  return { eye: VIEW.eye, look: [VIEW.look[0] - 0.2 * wide, VIEW.look[1], VIEW.look[2]], fov: VIEW.fov - 4 * wide };
 }
 
 // ---- THE WORK: one bar after the other. The bar comes out of the fire on the tongs, two blows, done.
@@ -64,11 +67,11 @@ export function barSize(hits: number): { w: number; h: number; d: number } {
 
 /** The hammer: where the fist is and how the handle stands: `up` = degrees above level, `side` = degrees it points to the left. */
 export interface Swing { fist: P3; up: number; side: number }
-const REST: Swing = { fist: [0.45, 1.1, 0.46], up: 62, side: 14 };
-const WIND: Swing = { fist: [0.45, 1.33, 0.5], up: 98, side: 14 };
+export const REST: Swing = { fist: [0.2, 1.02, 0.44], up: 58, side: 8 };
+export const WIND: Swing = { fist: [0.2, 1.34, 0.52], up: 100, side: 8 };
 /** Level over the bar when the face is on it (the head's middle stands `HAMMER.face` higher). */
 const hitAt = (h: number): Swing => {
-  const side = 30;
+  const side = HAMMER.side;
   const a = (side * Math.PI) / 180;
   return { fist: [BAR.x + Math.sin(a) * HAMMER.long, TOP + h + HAMMER.face, BAR.z + Math.cos(a) * HAMMER.long], up: 0, side };
 };
