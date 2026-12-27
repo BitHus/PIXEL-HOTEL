@@ -14,6 +14,7 @@ import { SHADOW_ONLY_LAYER } from '../room/mergeStatic.ts';
 import { frustumOf, windowCamera } from '../square/squareQuadrants.ts';
 import { RoomBatch } from '../room/roomBatch.ts';
 import { RoomView3d } from '../room/roomView.ts';
+import { landTris } from '../yard/landTris.ts';
 import { StationWork3d } from '../room/stationWork3d.ts';
 import { bakedCarryModel, carryModel, drawCalls, fillTray, setCarryEmpty, waiterTray } from './carryModels3d.ts';
 import { LivingTables3d } from './livingTables3d.ts';
@@ -56,18 +57,6 @@ function trisOf(m: THREE.Mesh): number {
   const g = m.geometry as THREE.BufferGeometry;
   const per = g.index ? g.index.count : (g.getAttribute('position')?.count ?? 0);
   return (per / 3) * ((m as THREE.InstancedMesh).isInstancedMesh ? (m as THREE.InstancedMesh).count : 1);
-}
-
-/** The land outside is one batch of tiles and the renderer leaves out the tiles outside the view (yard/yard3d.ts tiled): only those in `f`, by the same bounding balls. */
-function landTris(m: THREE.BatchedMesh, f: THREE.Frustum): number {
-  let n = 0;
-  const [ball, at] = [new THREE.Sphere(), new THREE.Matrix4()];
-  for (let i = 0; i < m.instanceCount; i++) {
-    const geo = m.getGeometryIdAt(i);
-    m.getMatrixAt(i, at);
-    if (f.intersectsSphere(m.getBoundingSphereAt(geo, ball)!.applyMatrix4(at).applyMatrix4(m.matrixWorld))) n += m.getGeometryRangeAt(geo)!.count / 3;
-  }
-  return n;
 }
 
 /** What the renderer draws for `root`: main-pass meshes (not shadow-only, material visible) and shadow casters, with triangles. */

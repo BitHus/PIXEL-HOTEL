@@ -24,7 +24,14 @@ import { woodsDress, type WoodsDress } from '../woods/woodsSeason.ts';
 import { outOf, planYard, roadGap, YARD_Y, type YardPlan, type YardRoom } from './yardPlan.ts';
 
 /** Where the land begins to melt into the sky, and where it is gone (units from the room's middle). */
-const FADE = [27, 41] as const;
+export const FADE = [27, 41] as const;
+/** Half the diagonal of the smallest tavern (18 x 16), the room FADE was made for. */
+const FADE_ROOM = Math.hypot(18, 16) / 2;
+/** Where the land round a room of w x h melts: a bigger room pushes it out, so the houses at its walls stay as clear as round the first tavern. */
+export function fadeOf(w: number, h: number): [number, number] {
+  const more = Math.max(0, Math.hypot(w, h) / 2 - FADE_ROOM);
+  return [FADE[0] + more, FADE[1] + more];
+}
 
 type P = THREE.Object3D;
 
@@ -37,7 +44,7 @@ export interface Yard {
   night(on: boolean): void;
 }
 
-export const meltUniforms = { uSky: { value: new THREE.Color() }, uMid: { value: new THREE.Vector2() }, uGain: { value: new THREE.Color(1, 1, 1) } };
+export const meltUniforms = { uSky: { value: new THREE.Color() }, uMid: { value: new THREE.Vector2() }, uFade: { value: new THREE.Vector2(...FADE) }, uGain: { value: new THREE.Color(1, 1, 1) } };
 /** Mixes the finished pixel into the sky colour far out (after tone mapping: the sky itself is not tone mapped). */
 export function meltAway<M extends THREE.Material>(m: M, key: string, line: string): M {
   const was = m.onBeforeCompile;
@@ -46,10 +53,10 @@ export function meltAway<M extends THREE.Material>(m: M, key: string, line: stri
     Object.assign(s.uniforms, meltUniforms);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vYard;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvYard = (modelMatrix * vec4(position, 1.0)).xz;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uSky;\nuniform vec2 uMid;\nuniform vec3 uGain;\nvarying vec2 vYard;' + (key === 'yard-solid' ? SNOW_GLSL : ''))
+      .replace('#include <common>', '#include <common>\nuniform vec3 uSky;\nuniform vec2 uMid;\nuniform vec2 uFade;\nuniform vec3 uGain;\nvarying vec2 vYard;' + (key === 'yard-solid' ? SNOW_GLSL : ''))
       // The lamps and the kitchen fire inside do not colour the land outside (owner 24 Dec: no orange wash); it is lighter work for a phone too.
       .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('( NUM_POINT_LIGHTS > 0 )', '( 0 > 1 )'))
-      .replace('#include <tonemapping_fragment>', `${key === 'yard-solid' ? `gl_FragColor.rgb *= uGain;\n${SNOW_LOOK}` : ''}#include <tonemapping_fragment>\nfloat yardFar = smoothstep(${FADE[0].toFixed(1)}, ${FADE[1].toFixed(1)}, distance(vYard, uMid));\n${line}`);
+      .replace('#include <tonemapping_fragment>', `${key === 'yard-solid' ? `gl_FragColor.rgb *= uGain;\n${SNOW_LOOK}` : ''}#include <tonemapping_fragment>\nfloat yardFar = smoothstep(uFade.x, uFade.y, distance(vYard, uMid));\n${line}`);
   };
   m.customProgramCacheKey = () => key;
   return m;
@@ -127,9 +134,9 @@ const own = new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: tru
 const lantern = (): THREE.Material => mat('gold', 1.6);
 
 /** The plain ground: soft patches, a little darker by the woods. */
-function ground(p: P, cx: number, cz: number, snow: boolean, leaf: (n: PaletteName) => PaletteName): void {
+function ground(p: P, cx: number, cz: number, rim: number, snow: boolean, leaf: (n: PaletteName) => PaletteName): void {
   // Under snow the drifts are drawn by the shader (SNOW_LOOK): a coarse disc will do.
-  const rings = snow ? [0, 16, 27, FADE[1] + 1] : [0, 10, 13, 16, 19, 22, 26, 31, FADE[1] + 1];
+  const rings = snow ? [0, 16, 27, rim] : [0, 10, 13, 16, 19, 22, 26, 31, rim];
   const N = snow ? 16 : 32;
   const [a, b, c] = snow ? [new THREE.Color('#cbd3e0'), new THREE.Color('#bcc7d9'), new THREE.Color('#d8dee8')] : [new THREE.Color('#56965a'), shade(leaf('forest'), 'pine', 0.3), shade(leaf('green'), leaf('lime'), 0.25)];
   const pos: number[] = [];
@@ -342,7 +349,8 @@ export function yardPieces(plan: YardPlan, room: YardRoom, dress: WoodsDress): T
   under.name = 'ground';
   t.add(under);
   const { w, h } = room;
-  ground(under, w / 2, h / 2, snow, leaf);
+  const fade = fadeOf(w, h);
+  ground(under, w / 2, h / 2, fade[1] + 1, snow, leaf);
   const foot = snow ? new THREE.Color('#8f9ab2') : shade('pine', 'forest', 0.45);
   const soil = snow ? new THREE.Color('#c6cedc') : new THREE.Color('#4f8d56');
   const bank = snow ? new THREE.Color('#e4e9f1') : shade('forest', 'oak', 0.3);
@@ -387,7 +395,7 @@ export function yardPieces(plan: YardPlan, room: YardRoom, dress: WoodsDress): T
     f(g);
   };
   // Farther out a tree has melted into the sky for more than two thirds (meltAway): not built.
-  plan.trees.forEach((q, i) => Math.hypot(q.x - w / 2, q.z - h / 2) < 34.5 && piece(`tree ${q.kind}`, (g) => {
+  plan.trees.forEach((q, i) => Math.hypot(q.x - w / 2, q.z - h / 2) < 34.5 + (fade[0] - FADE[0]) * 0.8 && piece(`tree ${q.kind}`, (g) => {
     tree(g, q.kind, q.x, q.z, q.s, i + 3, look, q.far);
     treeFoot(under, q.x + 0.15, q.z - 0.1, 1.1 * q.s, foot, soil, q.far ? 5 : 8);
   }));
@@ -515,6 +523,7 @@ export function buildYard(room: YardRoom, nowMs = Date.now()): Yard {
     THREE.BatchedMesh.prototype.onBeforeRender.call(this, r, scene, ...rest); // leaves out the tiles the camera does not see
     if (scene.background instanceof THREE.Color) meltUniforms.uSky.value.copy(scene.background);
     meltUniforms.uMid.value.set(room.w / 2, room.h / 2);
+    meltUniforms.uFade.value.set(...fadeOf(room.w, room.h));
     if (performance.now() < nextAt) return;
     nextAt = performance.now() + 500;
     hemi ??= scene.children.find((o): o is THREE.HemisphereLight => (o as THREE.HemisphereLight).isHemisphereLight === true);
