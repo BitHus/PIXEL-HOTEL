@@ -13,7 +13,9 @@ import type { NatureLook } from '../nature/plants3d.ts';
 import { bake, bakedGlow, bakedSolid, bakeHide, freeTemplate } from '../square/squareBake.ts';
 import { asLight, createHourGrade, GLOW_DAY_SHARE, glowTexture, type Pool, poolGeometry, townHour } from '../square/townNight3d.ts';
 import { setTownSeason } from '../square/townSeason3d.ts';
-import { boxFaces, shell } from '../square/townPieces3d.ts';
+import { pillow } from '../square/snowCap3d.ts';
+import { chunk, stick } from '../square/stallKit3d.ts';
+import { boxFaces, shell, tint } from '../square/townPieces3d.ts';
 import { woodsDress } from '../woods/woodsSeason.ts';
 import type { World } from '../world.ts';
 import { meltAway, meltUniforms, tiled } from '../yard/yard3d.ts';
@@ -71,52 +73,87 @@ function wordBoard(text: string, w: number, h: number, back: PaletteName, ink: P
   return new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
 }
 
-/** THE GATE (sheet): two fat blue pillars on stone feet with a plain cloth each, a stone arch between them under a blue beam, and two leaves:
- * across the way when shut, swung in along the path when open. */
+/** THE GATE (sheet kermis.png, first row; rebuilt 27 DEC: it was a flat blue box). Two fat blue pillars with worn edges on flared stone feet, a
+ * stone collar and a rounded cap, a cream cloth with a coral hem from a wooden rod; between them a ring of loose cut stones under a blue
+ * beam that bends up to its key block. The two leaves lie across the way when shut, along the path when open. Snow lies in soft pillows. */
 function gate(t: P, x: number, z0: number, z1: number, open: boolean, snow: boolean): void {
   const mid = (z0 + z1) / 2;
+  const BLUE_L = tint('navy', 'steel', 0.42);
   for (const s of [-1, 1]) {
     const z = s < 0 ? z0 - 0.42 : z1 + 0.42;
-    painted(shell(t, 0.92, 0.62, 0.86, STONE_LIGHT, x, 0, z), 'stone');
-    painted(shell(t, 0.7, 2.0, 0.66, BLUE, x, 0.62, z), 'planks');
-    painted(boxFaces(t, 0.9, 0.2, 0.86, STONE_LIGHT, x, 2.6, z, [0, 1, 2, 3, 4, 5]), 'stone');
-    painted(shell(t, 0.76, 0.34, 0.72, BLUE, x, 2.8, z), 'planks');
-    if (snow) shell(t, 0.8, 0.07, 0.76, SNOW, x, 3.13, z);
+    painted(chunk(t, 0.9, 0.36, 0.86, STONE_LIGHT, x, 0, z, 0.07, 0.05), 'stone');
+    painted(chunk(t, 0.82, 0.34, 0.78, STONE, x, 0.34, z, 0.07), 'stone');
+    painted(chunk(t, 0.68, 1.98, 0.64, BLUE, x, 0.64, z, 0.04, 0.05), 'planks');
+    // Corner boards: the pillar reads as built, not as one box.
+    for (const [q, r] of [[-1, -1], [-1, 1], [1, -1], [1, 1]] as const) stick(t, 0.13, 1.96, 0.13, BLUE_L, x + q * 0.31, 0.64, z + r * 0.29);
+    painted(chunk(t, 0.92, 0.24, 0.88, STONE_LIGHT, x, 2.58, z, 0.07), 'stone');
+    chunk(t, 0.8, 0.42, 0.76, BLUE_L, x, 2.8, z, 0.17);
+    if (snow) pillow(t, 0.72, 0.68, 0.2, x, 3.16, z, s + 3);
     for (const q of [-1, 1]) {
-      const c = new Sheet();
-      const px = x + q * 0.375;
-      c.both([px, 2.3, z - 0.2], [px, 2.3, z + 0.2], [px, 1.2, z + 0.2], [px, 1.2, z - 0.2], [q, 0, 0]);
-      c.both([px, 1.2, z - 0.2], [px, 1.2, z], [px, 1.0, z - 0.2], [px, 1.2, z - 0.2], [q, 0, 0]);
-      c.both([px, 1.2, z], [px, 1.2, z + 0.2], [px, 1.0, z + 0.2], [px, 1.2, z], [q, 0, 0]);
-      c.mesh(t, CORAL);
-      beam(t, [px + q * 0.03, 2.34, z - 0.27], [px + q * 0.03, 2.34, z + 0.27], 0.09, WOOD_LIGHT);
+      const px = x + q * 0.4;
+      // The cloth: a coral hem all round a cream field, a swallow tail; it bows a little off the wood.
+      for (const [w, top, low, tail, out, tone] of [[0.215, 2.3, 1.16, 0.2, 0, CORAL], [0.135, 2.3, 1.3, 0.13, 0.014, CREAM]] as const) {
+        const c = new Sheet();
+        const px1 = px + q * (out + 0.05);
+        const px0 = px + q * out;
+        for (const r of [-1, 1]) {
+          c.quad([px0, top, z], [px0, top, z + r * w], [px1, 1.75, z + r * w], [px1, 1.75, z], [q, 0.15, 0]);
+          c.quad([px1, 1.75, z], [px1, 1.75, z + r * w], [px0, low - tail, z + r * w], [px0, low, z], [q, -0.15, 0]);
+        }
+        c.mesh(t, tone);
+      }
+      beam(t, [px + q * 0.03, 2.35, z - 0.27], [px + q * 0.03, 2.35, z + 0.27], 0.1, WOOD_LIGHT);
     }
   }
-  // The arch: a ring of cut stones, the blue beam closes the corners above it.
-  const N = 10;
-  const [cy, r0, r1, top] = [1.42, 0.98, 1.26, 2.86];
-  const at = (k: number, r: number): [number, number] => { const a = (k / N) * Math.PI; return [mid - Math.cos(a) * r, cy + Math.sin(a) * r]; };
-  const [ringA, ringB, over] = [new Sheet(), new Sheet(), new Sheet()];
+  // The arch: loose cut stones with a dark joint between them; the blue beam bends over them.
+  const N = 9;
+  const [cy, r0, r1] = [1.4, 0.94, 1.27];
+  const [stoneA, stoneB, joint, over] = [new Sheet(), new Sheet(), new Sheet(), new Sheet()];
+  const at = (a: number, r: number): [number, number] => [mid - Math.cos(a) * r, cy + Math.sin(a) * r];
+  const lift = (z: number): number => 2.78 + 0.2 * (1 - ((z - mid) / 1.2) ** 2);
   for (let k = 0; k < N; k++) {
-    const [a, b, c, d] = [at(k, r0), at(k + 1, r0), at(k + 1, r1), at(k, r1)];
-    const ring = k % 2 ? ringA : ringB;
-    const am = ((k + 0.5) / N) * Math.PI;
+    const [a0, a1] = [(k / N) * Math.PI, ((k + 1) / N) * Math.PI];
+    const am = (a0 + a1) / 2;
+    const ring = k % 2 ? stoneA : stoneB;
+    const [n0]: [V3] = [[0, -Math.sin(am), Math.cos(am)]];
+    const big = k % 2 ? 0.03 : 0;
     for (const q of [-1, 1]) {
-      const px = x + q * 0.33;
-      ring.quad([px, a[1], a[0]], [px, b[1], b[0]], [px, c[1], c[0]], [px, d[1], d[0]], [q, 0, 0]);
+      const [px, pe] = [x + q * (0.37 + big), x + q * 0.31];
+      const out = [at(a0, r0), at(a1, r0), at(a1, r1 + big), at(a0, r1 + big)];
+      const g = 0.045;
+      const face = [at(a0 + g, r0 + 0.05), at(a1 - g, r0 + 0.05), at(a1 - g, r1 + big - 0.05), at(a0 + g, r1 + big - 0.05)];
+      const v = (c: readonly [number, number], w: number): V3 => [w, c[1], c[0]];
+      ring.quad(v(face[0]!, px), v(face[1]!, px), v(face[2]!, px), v(face[3]!, px), [q, 0, 0]);
+      // The worn edge of every stone catches the light its own way.
+      for (let e = 0; e < 4; e++) {
+        const f = (e + 1) % 4;
+        const [mz, my] = [(out[e]![0] + out[f]![0]) / 2, (out[e]![1] + out[f]![1]) / 2];
+        const [oz, oy] = at(am, (r0 + r1) / 2);
+        const l = Math.hypot(mz - oz, my - oy) || 1;
+        ring.quad(v(face[e]!, px), v(face[f]!, px), v(out[f]!, pe), v(out[e]!, pe), [q * 0.8, ((my - oy) / l) * 0.8, ((mz - oz) / l) * 0.8]);
+      }
       const po = x + q * 0.27;
-      over.quad([po, d[1], d[0]], [po, c[1], c[0]], [po, top, c[0]], [po, top, d[0]], [q, 0, 0]);
+      over.quad(v(at(a0, r1 - 0.04), po), v(at(a1, r1 - 0.04), po), [po, lift(at(a1, r1)[0]), at(a1, r1)[0]], [po, lift(at(a0, r1)[0]), at(a0, r1)[0]], [q, 0, 0]);
     }
-    ring.quad([x - 0.33, a[1], a[0]], [x - 0.33, b[1], b[0]], [x + 0.33, b[1], b[0]], [x + 0.33, a[1], a[0]], [0, -Math.sin(am), Math.cos(am)]);
-    ring.quad([x - 0.33, d[1], d[0]], [x - 0.33, c[1], c[0]], [x + 0.33, c[1], c[0]], [x + 0.33, d[1], d[0]], [0, Math.sin(am), -Math.cos(am)]);
+    const under = (c: Sheet, r: number, n: V3): void => { const [p0, p1] = [at(a0, r), at(a1, r)]; c.quad([x - 0.32, p0[1], p0[0]], [x - 0.32, p1[1], p1[0]], [x + 0.32, p1[1], p1[0]], [x + 0.32, p0[1], p0[0]], n); };
+    under(k % 2 ? joint : ring, r0, n0);
   }
-  ringA.mesh(t, STONE_LIGHT);
-  ringB.mesh(t, STONE);
+  stoneA.mesh(t, STONE_LIGHT);
+  stoneB.mesh(t, STONE);
+  joint.mesh(t, STONE);
   over.mesh(t, BLUE, 'planks');
-  for (const z of [z0 + 0.0, z1 - 0.0]) painted(shell(t, 0.62, cy, 0.2, STONE_LIGHT, x, 0, z), 'stone');
-  painted(boxFaces(t, 0.66, 0.16, z1 - z0 + 0.3, BLUE, x, top, mid, [0, 1, 2, 3]), 'planks');
-  painted(shell(t, 0.72, 0.5, 0.42, STONE_LIGHT, x, 2.5, mid), 'none');
-  if (snow) shell(t, 0.68, 0.06, z1 - z0 + 0.1, SNOW, x, top + 0.16, mid);
+  for (const z of [z0 - 0.05, z1 + 0.05]) {
+    painted(chunk(t, 0.72, 0.72, 0.34, STONE, x, 0, z, 0.05, 0.03), 'stone');
+    painted(chunk(t, 0.66, cy - 0.7, 0.3, STONE_LIGHT, x, 0.7, z, 0.05), 'stone');
+  }
+  // The bent top beam in four lengths, its key block.
+  const bend = [-1.12, -0.58, 0, 0.58, 1.12].map((z): V3 => [x, lift(mid + z) + 0.06, mid + z]);
+  for (let i = 0; i < 4; i++) beam(t, bend[i]!, bend[i + 1]!, 0.66, BLUE_L, 'planks', 0.2);
+  painted(chunk(t, 0.8, 0.68, 0.46, BLUE_L, x, 2.6, mid, 0.1), 'planks');
+  if (snow) {
+    pillow(t, 0.72, 0.4, 0.14, x, 3.25, mid, 5, 6);
+    for (const s of [-1, 1]) pillow(t, 0.62, 0.78, 0.13, x, 3.0, mid + s * 0.64, s + 8, 6);
+  }
   const half = (z1 - z0) / 2 - 0.12;
   for (const s of [0, 1]) {
     const leaf = new THREE.Group();
