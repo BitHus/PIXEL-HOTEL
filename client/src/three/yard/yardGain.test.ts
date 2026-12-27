@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { townTarget } from '../square/townNight3d.ts';
-import { yardGain, yardSky } from './yard3d.ts';
+import { FADE, fadeOf, yardGain, yardSky } from './yard3d.ts';
 
 const hemi = new THREE.HemisphereLight('#7f7a98', '#46302a', 1.5);
 const moon = new THREE.DirectionalLight('#8f9ce8', 0.85);
@@ -26,5 +26,14 @@ describe('the land outside a room follows the clock (play test 25 Dec: noon on t
     yard.name = 'yard';
     bare.group.add(yard);
     expect(yardSky(bare, false)).toBeNull();
+  });
+});
+
+describe('where the land melts into the sky', () => {
+  it('stays as it was round the first tavern and every smaller room, and moves out with a bigger one', () => {
+    for (const [w, h] of [[18, 16], [18, 14], [18, 12]] as const) expect(fadeOf(w, h)).toEqual([...FADE]);
+    const [from, gone] = fadeOf(26, 20);
+    expect(from).toBeCloseTo(FADE[0] + Math.hypot(26, 20) / 2 - Math.hypot(18, 16) / 2);
+    expect(gone - from).toBeCloseTo(FADE[1] - FADE[0]);
   });
 });

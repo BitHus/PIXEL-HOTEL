@@ -32,6 +32,8 @@ export const API_PATHS = {
   roomsShare: '/api/rooms/share',
   roomsPublic: '/api/rooms/public',
   roomsBlock: '/api/rooms/block',
+  /** GET = the players the signed-in owner sent out of the own rooms (SentOutPlayer rows, newest first). */
+  roomsBlocks: '/api/rooms/blocks',
   visit: '/api/visit/',
   /** Prefix: GET `${API_PATHS.visitName}<public name>` (URL-encoded). */
   visitName: '/api/visit/name/',
@@ -123,7 +125,7 @@ export type ApiErrorCode =
   | 'bad_request' | 'bad_json' | 'too_large' | 'rate_limited' | 'unauthorized' | 'not_found' | 'server_error'
   | 'age_required' | UsernameProblem | PasswordProblem | 'username_taken' | 'bad_login' | 'bad_password' | 'banned'
   | 'no_save' | 'not_a_save' | 'too_new' | 'too_old' | 'invalid' | 'bad_time' | 'bad_state' | 'newer_on_server'
-  | 'bad_title' | 'no_room' | 'not_visitable' | 'bad_public_name' | 'public_name_taken' | 'public_name_set'
+  | 'bad_title' | 'no_room' | 'no_player' | 'not_visitable' | 'bad_public_name' | 'public_name_taken' | 'public_name_set'
   | 'bad_invite' | 'not_tester'
   /** OPEN PUBLIC USE (7 Dec): the account cap is reached (503). */
   | 'server_full'
@@ -222,9 +224,18 @@ export interface PublicRoomsPage {
   more: boolean;
 }
 /** POST rooms/block body: the owner keeps an account out of all their rooms (or lets it back in). */
-export interface BlockRequest {
-  username: string;
-  blocked: boolean;
+export type BlockRequest =
+  | { username: string; blocked: boolean }
+  /** SEND OUT (27 Dec): by PUBLIC NAME, the only name a client knows of another player. 404 no_player = nobody has that name. */
+  | { publicName: string; blocked: boolean }
+  /** Let back in by the list's row, its id and time (works after a name reset too). 404 not_found = the list was old. */
+  | { id: number; at: number; blocked: false };
+/** GET rooms/blocks row: `name` = the player's public name now, null after a reset. */
+export interface SentOutPlayer {
+  id: number;
+  /** When they were sent out (ms): with the id it names this one row. */
+  at: number;
+  name: string | null;
 }
 export type ReportKind = 'room' | 'name' | 'title' | 'other';
 /** POST visit/report body (note at most 120 characters). */

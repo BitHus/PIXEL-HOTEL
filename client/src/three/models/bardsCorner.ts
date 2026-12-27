@@ -14,6 +14,7 @@ import { brass, bx, cy, glow, iron, ring, rod, type Build } from './common.ts';
 import { rb, sph } from './chunky.ts';
 import { disc, dot } from './chunky2.ts';
 import type { LiveRecipe } from './rareFinds.ts';
+import { footlightsCraft, songStandCraft, stageBoardsCraft } from './stageCraft.ts';
 
 const WALL = -0.06; // the wall plane (models/wall.ts W)
 const cord = (): THREE.Material => matLook('sand', { rough: 0.95 });
@@ -31,51 +32,8 @@ function live(p: THREE.Object3D, x: number, y: number, z: number, r: Omit<LiveRe
   return l;
 }
 
-// ---- STAGE BOARDS (common, 2 x 2 cells, walked over like a rug): a low walnut frame, six oak and tan boards, a crimson lip at the front. ----
-function stageBoards(g: THREE.Group, w: number, d: number): void {
-  bx(g, w * 0.96, 0.07, d * 0.96, 'oak', 0, 0, 0, 0.02);
-  for (let i = 0; i < 6; i++) {
-    const z = (i - 2.5) * d * 0.158;
-    bx(g, w * 0.94, 0.045, d * 0.15, i % 2 === 0 ? 'tan' : 'sand', 0, 0.07, z, 0.01);
-  }
-  bx(g, w * 0.96, 0.035, 0.05, 'crimson', 0, 0.06, d * 0.46, 0.01);
-  for (const x of [-0.42, 0.42]) for (const z of [-0.6, 0, 0.6]) dot(g, 0.014, iron('steel'), x * w, 0.118, z * d * 0.5);
-}
 
-// ---- SONG STAND (common): an oak tripod, oak stem and tilted music desk with a raised lip. ----
-function songStand(g: THREE.Group): void {
-  for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * Math.PI * 2 + Math.PI / 6;
-    const x = Math.cos(a) * 0.24, z = Math.sin(a) * 0.24;
-    cy(g, 0.071, 0.078, 0.075, 'oak', x, 0, z, 8);
-    rod(g, [x, 0.055, z], [0, 0.39, 0], 0.07, 'oak', 8);
-  }
-  cy(g, 0.07, 0.08, 0.76, 'oak', 0, 0.37, 0, 10);
-  cy(g, 0.09, 0.1, 0.07, 'gold', 0, 0.37, 0, 10);
-  const desk = new THREE.Group();
-  desk.position.set(0, 1.12, 0.02);
-  desk.rotation.x = -0.5;
-  g.add(desk);
-  // Thicken the back while keeping the original face and reading height.
-  rb(desk, 0.6, 0.42, 0.12, 'tan', 0, 0, -0.04, 0.015);
-  bx(desk, 0.62, 0.065, 0.12, 'walnut', 0, -0.04, 0.02, 0.018);
-  for (const x of [-0.14, 0.14]) {
-    bx(desk, 0.26, 0.34, 0.01, skin(), x, 0.03, 0.025, 0);
-    for (let k = 0; k < 4; k++) bx(desk, 0.2, 0.012, 0.005, 'walnut', x, 0.1 + k * 0.06, 0.032, 0);
-  }
-}
 
-// ---- FOOTLIGHTS (common, toggle): a low oak trough with three tin hoods facing the room and three candles behind them (butter flames). ----
-function footlights(g: THREE.Group, w: number): void {
-  rb(g, w * 0.88, 0.12, 0.3, 'oak', 0, 0, 0, 0.03);
-  bx(g, w * 0.9, 0.03, 0.32, 'walnut', 0, 0.12, 0, 0.01);
-  for (const x of [-0.3, 0, 0.3]) {
-    const xx = x * w;
-    bx(g, 0.2, 0.26, 0.03, iron('steel'), xx, 0.12, 0.12, 0.01); // the hood that shields the room from the flame
-    cy(g, 0.035, 0.04, 0.12, 'cream', xx, 0.15, -0.03, 8);
-    sph(g, 0.03, glow('butter', 1.8), xx, 0.31, -0.03).scale.set(1, 1.6, 1);
-  }
-}
 
 // ---- HAND DRUM (common, music): a tapered oak drum, a cream skin, a rust band, sand rope lacing to a low ring, a walnut beater. ----
 function handDrum(g: THREE.Group): void {
@@ -233,9 +191,9 @@ function applauseBell(g: THREE.Group): void {
 
 /** The 9 pieces by furniture type id (registered in models.ts HAND_MADE). */
 export const BARDS_CORNER_MODELS: Record<string, Build> = {
-  stage_boards: stageBoards,
-  song_stand: (g) => songStand(g),
-  footlights: (g, w) => footlights(g, w),
+  stage_boards: (g, w, d) => stageBoardsCraft(g, w, d),
+  song_stand: (g) => songStandCraft(g),
+  footlights: (g, w) => footlightsCraft(g, w),
   hand_drum: (g) => handDrum(g),
   lute_stand: (g) => luteStand(g),
   whistle_rack: (g, w) => whistleRack(g, w),

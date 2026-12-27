@@ -5,6 +5,7 @@
 import './surpriseCard.css';
 import { containerSheet, getClothing, oddsSheet, type SurpriseCarrier, type SurpriseLoot, type SurpriseMode, type SurpriseTier, type TierOdds } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
+import { cardFoot, tileRow } from './runCard.ts';
 import { rarityNameEl } from './rarityName.ts';
 import { cardLane, cardLines, cardStayMs, containerTitle, contentRows, type HadBefore, type LaneBox, mergeLoot, setLine, sheetTiers, TIER_WORD, tierRows } from './surpriseCardText.ts';
 
@@ -48,6 +49,7 @@ export interface SurpriseCard {
 /** Everything the card must not cover (measured, so a new row height never needs a number here). */
 const AROUND = '.mine3d-top, .hotbar, .orders-strip, .orders-strip button, .door-offer3d, .undo-chip3d, .toast, .fb3d button, .hud3d-col button, .hud3d-info, .hud3d-top button, .run-bar, .g2, .supply3d';
 const MEASURE_MS = 250;
+const LATER = 'Kept safe for you. Wearing it comes in a later update.';
 
 export function createSurpriseCard(h: SurpriseCardHooks): SurpriseCard {
   let box: HTMLElement | null = null;
@@ -68,9 +70,19 @@ export function createSurpriseCard(h: SurpriseCardHooks): SurpriseCard {
     return cell;
   };
 
+  const small = (): boolean => h.compact?.() ?? false;
+
   const lootView = (all: readonly OpenedSurprise[], odds: () => void): HTMLElement[] => {
     const main = all[0]!;
     const loot = mergeLoot(all.map((o) => o.loot));
+    // R22-FIGHT-7: the crypt's chest reads like its stairs and end cards: pictures in a row, one line, one wide button.
+    if (main.mode === 'crypt' && !small()) {
+      const lines = cardLines(loot, main.had, h.nameOf);
+      const tiles = tileRow(lines.map((l) => ({ id: l.id, name: l.name, qty: l.qty, rank: l.rank, url: h.iconOf(l.id), ...(l.isNew ? { tag: 'NEW' as const } : l.spare ? { tag: 'Spare' as const } : {}) })));
+      const set = el('span', 'sc-set', setLine(main.theme, (id) => main.had.owned(id), loot) ?? '');
+      const later = loot.some((l) => l.kind === 'set' && !getClothing(l.item)) ? [el('div', 'sc-note', LATER)] : [];
+      return [tiles, ...later, cardFoot('', [set, textButton('Odds', odds, 'sc-btn')], textButton('Done', close, 'primary'))];
+    }
     const list = el('ul', 'sc-list');
     for (const l of cardLines(loot, main.had, h.nameOf)) {
       const row = el('li', 'sc-row');
@@ -85,7 +97,7 @@ export function createSurpriseCard(h: SurpriseCardHooks): SurpriseCard {
       list.append(row);
     }
     // V6 adds the set pieces to clothing.json; until then a found one waits in the wardrobe and says so.
-    if (loot.some((l) => l.kind === 'set' && !getClothing(l.item))) list.append(el('li', 'sc-note', 'Kept safe for you. Wearing it comes in a later update.'));
+    if (loot.some((l) => l.kind === 'set' && !getClothing(l.item))) list.append(el('li', 'sc-note', LATER));
     const foot = el('div', 'sc-foot');
     foot.append(el('span', 'sc-set', setLine(main.theme, (id) => main.had.owned(id), loot) ?? ''), textButton('Odds', odds, 'sc-btn'));
     return [list, foot];
@@ -166,13 +178,12 @@ export function createSurpriseCard(h: SurpriseCardHooks): SurpriseCard {
       const x = textButton('✗', close, 'panel-close');
       x.setAttribute('aria-label', 'Close');
       const body = el('div', 'sc-body');
-      const small = h.compact?.() ?? false;
       const view = (parts: HTMLElement[], compact: boolean): void => {
         b.classList.toggle('sc-compact', compact);
         body.replaceChildren(...parts);
         measured = -Infinity;
       };
-      const loot = (): void => view(lootView(all, odds), small);
+      const loot = (): void => view(lootView(all, odds), small());
       const odds = (): void => view(oddsView(all, loot), false);
       loot();
       b.append(head, x, body);

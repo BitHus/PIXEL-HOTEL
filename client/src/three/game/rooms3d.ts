@@ -82,6 +82,7 @@ export function setupRooms3d(h: Rooms3dHooks) {
   /** The fishing, made after the places (the woodland's river asks it). */
   let lakeRef: ReturnType<typeof setupLake3d> | null = null;
   const places = setupPlaces3d({
+    surprise: (r) => h.surprise?.(r),
     api, ui, panels, toast, view, me,
     gold: h.gold,
     bagChanged: () => void h.refresh(),

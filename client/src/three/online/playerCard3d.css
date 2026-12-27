@@ -125,6 +125,9 @@
   gap: 6px;
 }
 .pc3d-acts .pc3d-report { grid-column: 1 / -1; }
+/* SEND OUT: only in your own room; it shares the last row with Report, so the card grows no taller. */
+.pc3d-acts .pc3d-out[hidden] { display: none; }
+.pc3d-acts .pc3d-out:not([hidden]) + .pc3d-report { grid-column: auto; }
 
 .pc3d-kinds {
   display: flex;

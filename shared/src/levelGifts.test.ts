@@ -1,7 +1,7 @@
 // LEVEL GIFTS (package B1): the data covers every level, a gift is taken once, an old save gets all it missed, the milestone respecs.
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { GUEST_RAMP_LEVELS, SAVE_VERSION, SKILL_RESPEC_FREE, SKILL_RESPEC_MAX } from './config.ts';
+import { GUEST_RAMP_LEVELS, SAVE_VERSION, SKIP_GAMES_LEVEL, SKILL_RESPEC_FREE, SKILL_RESPEC_MAX } from './config.ts';
 import { getFurnitureType } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { claimLevelGifts, LEVEL_GIFTS, levelCard, levelGiftClaimId, levelGiftRows, pickLevelGift } from './levelGifts.ts';
@@ -23,10 +23,10 @@ function takeAll(state: GameState): GameState {
 }
 
 describe('level gifts: data', () => {
-  it('every level 2 to 100 has exactly one gift: things, a choice of three, or a milestone that comes later', () => {
+  it('every level 2 to 100 has exactly one gift: things, a choice of three, something that opens, or a milestone that comes later', () => {
     expect(LEVEL_GIFTS.map((g) => g.level)).toEqual(Array.from({ length: MAX_LEVEL - 1 }, (_, i) => i + 2));
     for (const g of LEVEL_GIFTS) {
-      expect([!!(g.materials || g.furniture), !!g.pick, !!g.later].filter(Boolean).length, `level ${g.level}`).toBe(1);
+      expect([!!(g.materials || g.furniture), !!g.pick, !!g.opens, !!g.later].filter(Boolean).length, `level ${g.level}`).toBe(1);
       if (g.pick) expect(new Set(g.pick).size).toBe(3);
     }
   });
@@ -50,11 +50,23 @@ describe('level gifts: data', () => {
 });
 
 describe('level gifts: taking them', () => {
-  it('level 1 has nothing to take; level 2 has its seeds, once', () => {
+  it('level 40 opens the skip: the rule reads the level, the card ticks it off, nothing goes into the bag', () => {
+    expect(LEVEL_GIFTS.filter((g) => g.opens).map((g) => g.level)).toEqual([SKIP_GAMES_LEVEL]);
+    const s = claimLevelGifts(at(39), 1)!;
+    expect(levelCard(s).nextMilestone).toMatchObject({ level: 40, state: 'ahead', milestone: true });
+    const up = at(40, s);
+    expect(levelCard(up).ready.map((r) => r.level)).toEqual([40]);
+    const got = claimLevelGifts(up, 2)!;
+    expect(got.items).toEqual(up.items);
+    expect(got.player).toEqual(up.player);
+    expect(levelCard(got).rows.find((r) => r.level === 40)!.state).toBe('taken');
+  });
+  it('level 1 has nothing to take; level 2 has its seeds and a prep table, once', () => {
     expect(claimLevelGifts(at(1), 1)).toBeNull();
     const s = at(2);
     const got = claimLevelGifts(s, 7)!;
     expect(count(got, 'carrot_seed') - count(s, 'carrot_seed')).toBe(3);
+    expect(count(got, 'prep_table') - count(s, 'prep_table')).toBe(1);
     expect(got.ledger.at(-1)).toMatchObject({ reason: 'level_gift', note: 'level:2', goldDelta: 0, at: 7 });
     expect(got.player.wallet).toEqual(s.player.wallet);
     expect(claimLevelGifts(got, 8)).toBeNull();
@@ -82,6 +94,8 @@ describe('level gifts: taking them', () => {
     const s = at(5);
     const got = pickLevelGift(s, 5, 'lamp', 1)!;
     expect(count(got, 'lamp')).toBe(count(s, 'lamp') + 1);
+    expect(levelCard(got).rows.find((r) => r.level === 5)).toMatchObject({ state: 'taken', chosen: 'lamp' });
+    expect(levelCard(s).rows.find((r) => r.level === 5)!.chosen).toBeUndefined();
     expect(pickLevelGift(got, 5, 'rug', 1)).toBeNull();
   });
   it('any order of levelling and taking gives every gift exactly once, never gems or gold', () => {

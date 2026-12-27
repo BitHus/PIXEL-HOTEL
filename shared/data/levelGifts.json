@@ -1,12 +1,12 @@
 {
-  "_note": "LEVEL GIFTS (design note Level-beloningen, package B1): one gift for every level 2 to 100. materials / furniture = fixed; pick = choose 1 of 3; later = a milestone that is not built yet (it shows as Coming later, is never marked as taken, and is given once it exists: replace `later` by the gift). Titles come from titles.json (rule level), the free skill resets from SKILL_RESPEC_BONUS_EVERY. Never gems, gold, tickets, tokens or legendary things.",
+  "_note": "LEVEL GIFTS (design note Level-beloningen, package B1): one gift for every level 2 to 100. materials / furniture = fixed; pick = choose 1 of 3; later = a milestone that is not built yet (it shows as Coming later, is never marked as taken, and is given once it exists: replace `later` by the gift). opens = the level itself opens this (a rule reads the level; taking it only ticks it off). Titles come from titles.json (rule level), the free skill resets from SKILL_RESPEC_BONUS_EVERY. Never gems, gold, tickets, tokens or legendary things.",
   "gifts": [
-    {"level":2,"materials":{"carrot_seed":3}},
+    {"level":2,"materials":{"carrot_seed":3},"furniture":["prep_table"]},
     {"level":3,"materials":{"wood":5}},
     {"level":4,"materials":{"hedge_block":4}},
     {"level":5,"pick":["rug","potted_flowers","lamp"]},
     {"level":6,"materials":{"red_dye":2}},
-    {"level":7,"materials":{"copper_bar":3},"note":"One more guest at a time"},
+    {"level":7,"materials":{"copper_bar":2},"note":"One more guest at a time"},
     {"level":8,"furniture":["tankard_rack"]},
     {"level":9,"materials":{"pumpkin_seed":2}},
     {"level":10,"pick":["window_curtains","hanging_lantern","spice_rack"],"note":"One more guest at a time"},
@@ -39,7 +39,7 @@
     {"level":37,"materials":{"granite":8}},
     {"level":38,"furniture":["iron_chandelier"]},
     {"level":39,"materials":{"sunmelon_seed":2}},
-    {"level":40,"later":"Skip pouring, cooking and chopping with one tap","icon":"firststeps"},
+    {"level":40,"opens":"Skip pouring, cooking and chopping with one tap","icon":"firststeps"},
     {"level":41,"materials":{"leaded_window":4}},
     {"level":42,"materials":{"gold_bar":3}},
     {"level":43,"furniture":["writing_desk"]},
@@ -99,6 +99,6 @@
     {"level":97,"materials":{"mithril_bar":4}},
     {"level":98,"furniture":["feast_table"]},
     {"level":99,"materials":{"star_lantern":10}},
-    {"level":100,"later":"The hearthkeeper's cloak","icon":"look"}
+    {"level":100,"later":"The hearthkeeper's cloak","icon":"cloak"}
   ]
 }

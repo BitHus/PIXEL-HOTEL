@@ -11,12 +11,12 @@
 // your doll to a big cask and a big glass (pourScene3d.ts); the drink rises in the glass itself to the green band. Under it one low panel: one line of
 // text, the Hold button, what is left on the tap (a tap on it opens the slots) and a way back. A press anywhere still pours for a guest, as before.
 // After a mug the view stays a moment, so the next one is one press away; walking off ends it at once.
-import { getMaterialType, NO_GUEST, POUR_MAX_FILL, pourFill, pourRangeOf, tapCapOf, type GameAPI, type MaterialId } from '@pixel-hotel/shared';
+import { canSkipGames, getMaterialType, NO_GUEST, POUR_MAX_FILL, pourFill, pourRangeOf, tapCapOf, type GameAPI, type MaterialId } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
 import { createPourControl } from '../../game/pourControl.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { haptic } from '../core/haptics3d.ts';
-import { kegLook, pourBand, pourCue, pourGradePop, pourPhase, type PourPhase } from './pourLook.ts';
+import { kegLook, pourBand, pourCue, pourGradePop, pourPhase, SKIP_POP, type PourPhase } from './pourLook.ts';
 import { lit } from './pourColor.ts';
 import type { PourPicture } from './pourScene3d.ts';
 import { itemColor } from '../core/itemColor.ts';
@@ -88,6 +88,11 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
     leave: () => {
       lingerUntil = resultUntil = 0;
       h.leave();
+    },
+    skip: () => {
+      if (!waitFor || control.pressing) return;
+      const { standUid, slot } = waitFor;
+      void h.api.skipPour({ standUid, slot }).then((ok) => { if (!ok) h.toast('Nothing to pour.'); });
     },
   });
   const { box, cue, panel, hold, back, slot: chip } = close;
@@ -289,15 +294,16 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
       setPhase('idle');
     },
     /** Event 'poured': the grade word pops over the tap (the mug goes on the tray in every case). */
-    graded(g: 'under' | 'perfect' | 'over'): void {
+    graded(g: 'under' | 'perfect' | 'over', skipped = false): void {
       if (release !== null) setLevel(release);
-      streak = nextStreak(streak, g);
+      if (skipped) setLevel(band.bottom + band.height / 2);
+      else streak = nextStreak(streak, g);
       streakEl.textContent = streakLabel(streak);
       streakEl.hidden = streakEl.textContent === '';
       full = true;
       const spot = h.rimScreen() ?? (shown && h.standScreen(shown.standUid, shown.slot));
       if (!spot) return;
-      const pop = pourGradePop(g);
+      const pop = skipped ? SKIP_POP : pourGradePop(g);
       gradeWord.textContent = pop.word;
       gradeSub.textContent = pop.sub;
       grade.dataset.tone = pop.tone;
@@ -359,6 +365,7 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
       hold.classList.toggle('down', control.pressing);
       chip.classList.toggle('off', !waitFor || control.pressing);
       back.classList.toggle('off', control.pressing);
+      close.canSkip(canSkipGames(h.store.player) && waitFor !== null && !control.pressing);
       // One text at a time: the grade word speaks while the result shows.
       cue.classList.toggle('off', result && !control.pressing);
       const rim = h.rimScreen();

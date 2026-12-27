@@ -21,11 +21,15 @@ level rewards; one colour per drink on the taps (R21-TR-2); order card shows ing
 every find says what it is for (R21-LOOP-3); light pillar on rare loot (R22-FIGHT-7); seed pouches and buried chests on the land;
 missing sounds (R22-AUDIO-1); no black void around places (R22-PLACE-4); large turning doll in the wardrobe (R21-LOOK-W7).
 
+**Owner, 27 Dec: NO reward pouches or chests in the tavern.** They belong to mining, fishing, the crypt and events; the tavern is the calm place to earn gems. Not in the code yet: `tavern_pouch` and `night_crate` are still on (shared/src/config/surprise.ts).
+
+Built 27 Dec (in the bundle, not live; checked in git and code, nothing played): level gifts B1 (a gift for every level 2 to 100, shared/src/levelGifts.ts; the level 100 cloak is only named), the large wardrobe doll (R21-LOOK-W7), find use (R21-LOOP-3), missing sounds (R22-AUDIO-1, nobody listened), 25 old furniture pieces remade, two rounds of play-test fixes (empty taps, phantom sword, forge view, crypt bell, fist on the square, dig hold, message buttons, clothing colours, beach view, garden door, first ale).
+
 Added (was missing):
-- Max level 100; skip the cook / tap / cut games from 40; first helper at 50, second at 60; something to wear at 100. (part done: max level 100 is built, shared/data/levels.json; the rest is not)
+- Max level 100; skip the cook / tap / cut games from 40; first helper at 50, second at 60; something to wear at 100. (part done: max level 100 is built, shared/data/levels.json; the rest is not) (27 Dec: level gifts B1 built, a gift for every level 2 to 100.)
 - A short chopping game at the cutting board.
 - Fitting room (doll beside every model, scale check) and one-tap brewing.
-- Replace the remaining old models.
+- Replace the remaining old models. (part done 27 Dec: 25 old furniture pieces remade, market goods rounder, lantern post)
 - The owner's dog (cocker) as an unlockable pet. (built: the cocker can be adopted at the castle square for gems, shared/src/dog.ts, live)
 
 Parked (stays listed below, do not build now):
@@ -75,7 +79,7 @@ Source of order: Game vault `06 Team/Bouwlijst.md` (kept by the manager; grows a
   - [ ] Hired staff, seen as people with a character, take over serving, the bar and the kitchen; helping by hand always stays possible. L. SAVE. staff1, D-TR10, R21-TR-9.
   - [ ] An order card shows the ingredients, so you see from the bar what you still need. S-M. (owner references 22 Dec)
   - [ ] You build the tavern out yourself: more rooms, walls to fill, showpieces you earned. L, needs a short design first; the shape stays one fixed tavern, so say how the two fit.
-  - [x] A pouch from a thankful guest and a crate after a good night (V8). BUILT 27 Dec (claude/buidel28-27dec): first pouch after 5 paying guests in a row, then every 12; evening chest at 3 / 6 / 10 paid guests; no SAVE bump. Open: the five Last Call pieces need sheets, models and icons (SURPRISE_SET_ENABLED.last_call stays off until then); a tester decides whether 10 for gold is right (a bot with full taps and four seats gets gold in most nights).
+  - [-] A pouch from a thankful guest and a crate after a good night (V8). DROPPED BY THE OWNER 27 Dec 2026: no pouches or chests in the tavern; they belong to mining, fishing, the crypt and events. Built, then switched off (SURPRISE_SOURCE_ENABLED tavern_pouch / night_crate = false). In its place: ONE gold chest beside the Midwinter stall once the three Midwinter tasks are done (events/midwinterChest.ts).
   - [x] You see which tap holds what by its colour. S. R21-TR-2. (built: a glass tube in the drink's colour on every tap, client/src/three/tavern/barLooks3d.ts)
   - [ ] A lit hearth makes the guests near it happy faster. S-M. R21-TAV-1.
   - [ ] Friends among the regulars talk to each other over several evenings. S per pair. R22-GUEST-2. (part done: two lines per friend pair, shared/data/regulars.json)
@@ -87,7 +91,7 @@ Source of order: Game vault `06 Team/Bouwlijst.md` (kept by the manager; grows a
   - [ ] Mine spores in the cellar: caps give them and they grow there; left is saying so on the cards. S. R22-KITCHEN-4. (part done: spores drop and grow, shared/src/dungeon/caveCaps.ts; no card says so)
 - CRYPT
   - [x] Each enemy its own attack with a sign you can learn. L. R22-FIGHT-6. (built: leap, sweep, dive and the special kinds, shared/src/dungeon/foeMoves.ts, FOE_MOVES_ENABLED on)
-  - [ ] Rare loot stands in a pillar of light; chest, stairs and end cards look alike. M. R22-FIGHT-7. (part done: light pillars for chests and landmarks, client/src/three/crypt/cryptFx3d.ts; not for rare drops)
+  - [x] Rare loot stands in a pillar of light; chest, stairs and end cards look alike. M. R22-FIGHT-7. (client/src/three/crypt/cryptFx3d.ts, client/src/ui/runCard.ts)
   - [ ] The Bone King as a fight in eight beats (three phases are built). M. After FIGHT-6. R22-FIGHT-8. (part done: three phases, shared/src/config/crypt3.ts)
   - [ ] A side room that pays: extra chest or early way out. S-M. Crawler idea 22 Dec, part of the crypt gameplay round.
   - [ ] At Leave you read what stays safe (the stairs already say it). S. R21-CRYPT-1.
@@ -104,7 +108,7 @@ Source of order: Game vault `06 Team/Bouwlijst.md` (kept by the manager; grows a
 - LAND, BLOCKS, FARM
   - [ ] The old farm merges into your land. OWNER for the save move (FH-C C3), M. Until then only wording and signs. R22-PLACE-2, BIG-LAND-6.
   - [ ] Finds stand in groups, with one thing to walk to on arrival. M. Rest of R22-PLACE-1, BIG-LAND-4.
-  - [ ] Seed pouches, buried chests and a splice chest on the land. M. V9: data exists, not wired. With R21-CC-B. (part done: rules only, shared/src/surprise.ts, not wired)
+  - [ ] Seed pouches, buried chests and a splice chest on the land. [27 Dec: the owner wants pouches and chests only in mining, fishing, the crypt and events: ask before building this.] M. V9: data exists, not wired. With R21-CC-B. (part done: rules only, shared/src/surprise.ts, not wired)
   - [ ] The rest of the 21 common blocks and the worked blocks get their own look. M + L. R21-BLOCKART-B4, B7.
   - [ ] A scarecrow keeps the crows off your field (the crows are built). S. FV10.
   - [ ] Moving jewel blocks, and jewel stairs and slabs. M + M. RB9 before RB8.
@@ -140,7 +144,7 @@ Source of order: Game vault `06 Team/Bouwlijst.md` (kept by the manager; grows a
   - [ ] Frog chapters 2 to 6. L. (vault Verhaal met de kikker)
   - [ ] A short road for each new place that ends with something you made. M. R21-GT-5.
 - SOUND, UI, SPEED
-  - [ ] One round of really listening everywhere, then the missing sounds. S + M. R22-AUDIO-1.
+  - [ ] One round of really listening everywhere, then the missing sounds. S + M. R22-AUDIO-1. (part done 27 Dec: sounds built, nobody listened)
   - [x] The word is 'gems' everywhere: 'coins' is still on the carnival prizes and odds, the menu variety line, the save summary, a shop hub line, a stall line and some talk lines. S. R21-WORD-1. (built: player lines say gems, e.g. houseBonus.ts, saveSummary.ts; only item names, guest sayings and the gold exchange say coins)
   - [ ] Automatic checks for overlap, small buttons and layers, then a pass per crowded panel (catalog first). S + M. R21-UI-1 to 3. (part done: e2e/overlap.mjs exists, not part of npm run check)
   - [ ] The game starts faster on a phone. M. AD2. And stop building the frozen 2D pages. M. AD3.
@@ -160,7 +164,7 @@ NOT CERTAIN: grey squares on ore (OP-5; the ore was redrawn since, nobody noted 
 
 | Area | Gameplay | Looks | UI | Next step | Status |
 | --- | --- | --- | --- | --- | --- |
-| Crypt | Weak: a fight is over in seconds, one button wins, all enemies act alike | Weak: most of the screen near black, enemies hard to see | Weak: small health bar, cards over the fight | R22-FIGHT-6, 7 | C1 to C5, new enemy models and halls live; C6 built on claude/crypt4-23dec; C7 to C9 open |
+| Crypt | Weak: a fight is over in seconds, one button wins, all enemies act alike | Weak: most of the screen near black, enemies hard to see | Weak: small health bar, cards over the fight | R22-FIGHT-6, 7 | C1 to C5, new enemy models and halls live; C6 built on claude/crypt4-23dec; C8, C9 open |
 | Market | ? | Better since M1; all roofs alike, busy brown ground | Weak: full-screen panel, long lists | R22-MARKET-3, 5 | M0 to M2 live |
 | Tavern hall | Best loop; more to do per evening wanted | Hall cut off in the first view, dark empty edges | ? | Food counter (in the bundle), then cheese + glance view | New tavern, first view and draw1 live |
 | Kitchen | Weak: one action (the stove) | Weak: pale floor, blue tops, bare boxes from behind | Pantry and sink do nothing | R22-KITCHEN-2, 3 | K1 live |
@@ -173,9 +177,9 @@ NOT CERTAIN: grey squares on ore (OP-5; the ore was redrawn since, nobody noted 
 | Square, town, world | Places feel unconnected | Weak: islands in a dark void; the park is best | List and way in words built | R21-WORLD-2 (measure), then R22-PLACE-4 | Village town and woodland live; Tapstraat behind ?world=big (made before the village: check it still fits) |
 | Events | First feast task sits outside the tavern | Midwinter mark above the stall open | Pill built and fixed | R21-EVENT-5, R21-EVENT-0 | Part built |
 | Online | Little to do on a visit | ? | Room list without tabs | R22-VISIT-2, R21-HB-C | Open |
-| Audio | n/a | n/a | ? | R22-AUDIO-1 | Four crypt sounds in the bundle, nobody listened |
+| Audio | n/a | n/a | ? | R22-AUDIO-1 | Missing sounds built 27 Dec, nobody listened |
 | UI overall | n/a | n/a | Catalog crowded at 360 px; checks missing | R21-UI-1 to 3, then a pass per panel | Open |
-| Items, clothing | Sets wearable, half still without a source | Nine set pieces redrawn | Wardrobe: the doll is too small | R21-LOOK-W7, V8 + V9 | Part built |
+| Items, clothing | Sets wearable, half still without a source | Nine set pieces redrawn | Wardrobe doll large now (27 Dec) | R21-LOOK-W7, V8 + V9 | Part built |
 | First hour | Never timed cold | First view open | Guide bubble stays in every place (check) | R21-SHIP-2 | Open, wave 4 |
 
 **NEXT, THE REDESIGNS** (22 Dec; the specs are in the Game vault, 03 Ontwerp. A package = one session, gameplay + looks + UI at four angles. No SAVE bump in any of them; only K3 needs a new GameAPI action. All numbers are proposals until simulated.)
@@ -186,7 +190,7 @@ NOT CERTAIN: grey squares on ore (OP-5; the ore was redrawn since, nobody noted 
   - [x] R22-FIGHT-4 (C4, LIVE 22 Dec) ROLL AND HIT BACK: a well-timed roll opens the enemy, the next hit is a finisher. S-M. shared+three. After C1.
   - [x] R22-FIGHT-5 (C5, LIVE 22 Dec) GROUPS AND A ROOM WITH AN END: packs of 2 to 4 (at most 2 on floor 1), wake per room, loot bursts out when the last one falls. Same enemies, xp and loot per floor. M. shared+three.
   - [x] R22-FIGHT-6 (C6) EACH KIND ITS OWN ATTACK: slime leap (circle), skeleton sweep (cone), bat dive (line). L, one kind at a time. Teach the simulate bot to step out first. (built: shared/src/dungeon/foeMoves.ts, client/src/three/crypt/foeTells3d.ts; the sim bot reads foeMoveReaches)
-  - [ ] R22-FIGHT-7 (C7) LOOT AND CARDS: xp sparks, a light pillar on rare drops, chest / stairs / end cards in one layout. M. ui+art. (part done: chest and landmark light pillars, cryptFx3d.ts; not rare drops)
+  - [x] R22-FIGHT-7 (C7) LOOT AND CARDS: xp sparks, a light pillar on rare drops, chest / stairs / end cards in one layout. M. ui+art. (done: pillars cryptFx3d.ts, cards ui/runCard.ts, xp sparks and a rare-drop hold + chime)
   - [ ] R22-FIGHT-8 (C8) THE BONE KING IN EIGHT BEATS: look first, then build; keeps 60 health. M. After C6. (part done: three phases, shared/src/config/crypt3.ts)
   - [ ] R22-FIGHT-9 (C9) AUTO-SWING, a trial setting, default off. S. After C4 and C5.
 - MARKET, spec 'Markt opnieuw'. Budget: at or under today's phone total.
@@ -223,7 +227,7 @@ NOT CERTAIN: grey squares on ore (OP-5; the ore was redrawn since, nobody noted 
   - [ ] R22-PLACE-2 THE OLD FARM: a purpose, or finish BIG-LAND-6 and let it merge into the land. Decide first. S to decide.
   - [ ] R22-PLACE-3 THE HOTEL ROOM: a visible reason to be there and a first corner that is furnished. Start from Habbo rooms, R21-HB-G and R22-VISIT-2. M.
   - [ ] R22-PLACE-4 NO ISLAND IN A VOID: what you see past the edge of tavern, hotel, park and farm. Goes with R21-WORLD-1 and the rest of R21-LOOK-W3. M. three+art. (part done: garden ground round the tavern and room, client/src/three/yard/yard3d.ts)
-  - [ ] R22-AUDIO-1 ONE LISTENING ROUND: someone plays every area with the sound on (the crypt hit, the reel, the mine) and writes down what is missing; the mine spec also asks for a sound per depth band. S to listen.
+  - [ ] R22-AUDIO-1 ONE LISTENING ROUND: someone plays every area with the sound on (the crypt hit, the reel, the mine) and writes down what is missing; the mine spec also asks for a sound per depth band. S to listen. (part done 27 Dec: missing sounds built, client/src/three/audio/actionCues3d.ts; nobody listened; depth-band sounds not checked)
 
 **NEXT, SMALLER IDEAS** (research ideas of 21 Dec, one line each: player action; pattern; size. Full table with what would disprove each: vault 03 Ontwerp/Ontwerpproeven. An agent picks ONE and checks the existing code first)
 - R21-TAV-1 HEARTH BONUS: a guest seated within 3 cells of a lit hearth gets happy faster, so the hearth is placed with a reason; Travellers Rest cold guests, ours a bonus and never a penalty; inside the house bonus cap, align with C11 first. S-M. shared+three.

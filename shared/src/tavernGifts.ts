@@ -1,3 +1,4 @@
+// SWITCHED OFF (owner 27 Dec 2026: no pouches or chests in the tavern; config SURPRISE_SOURCE_ENABLED). Off = nothing is counted, given or shown.
 // V8 THE THANKS POUCH AND THE EVENING CHEST (vault 03 Ontwerp/Buidel en avondkist.md; surprise ladder, surprise.ts). Pure: rng comes in.
 //   POUCH: happy guests in a row (a guest who pays); the first after 5, then every 12. An angry leave starts the row again. It lies on the guest's table.
 //   CHEST: at the end of a tavern night, its tier fixed by the guests who paid (3 / 6 / 10). Under 3 = no chest, and nothing is said about it.
@@ -5,7 +6,7 @@
 // Optional fields, no SAVE bump (like `cheer`): missing = 0 and none. The row is never shown as a counter.
 
 import type { SurpriseTier } from './config/surprise.ts';
-import { firstTavernPouch, nightCrate, tavernPouch, type Surprise } from './surprise.ts';
+import { firstTavernPouch, nightCrate, surpriseOn, tavernPouch, type Surprise } from './surprise.ts';
 import { firstSurprisePending } from './surpriseGrant.ts';
 import type { Rng, SeenMap } from './types.ts';
 
@@ -31,7 +32,7 @@ export const giftsOf = (t: Pick<GiftState, 'gifts'>): readonly TavernGift[] => (
 
 /** The gifts that show and can be opened: the oldest pouch and the oldest chest; the next one shows after that. */
 export function openableGifts(t: Pick<GiftState, 'gifts'>): TavernGift[] {
-  const list = giftsOf(t);
+  const list = giftsOf(t).filter((g) => surpriseOn(g.source));
   return list.filter((g) => list.find((x) => x.source === g.source) === g);
 }
 
@@ -42,6 +43,7 @@ function addGift<T extends GiftState>(t: T, s: Surprise, seat?: TavernGift['seat
 
 /** A guest paid: one more in the row, and a pouch at their seat when it is full. The rng is only drawn for a pouch's tier. */
 export function noteHappyGuest<T extends GiftState>(t: T, seen: SeenMap, seat: { uid: number; index: number }, rng: Rng, master?: boolean): T {
+  if (!surpriseOn('tavern_pouch', master)) return t;
   const streak = (t.happyStreak ?? 0) + 1;
   const first = firstSurprisePending(seen, 'tavern') && !giftsOf(t).some((g) => g.source === 'tavern_pouch');
   const pouch = first ? firstTavernPouch(streak, master) : tavernPouch(streak, rng, master);

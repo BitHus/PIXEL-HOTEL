@@ -5,7 +5,7 @@
 // Not here yet (next slices): residents and staff walking (GH7), the visit scene behind a door (GH6), the gift and the greeter (GH8).
 import type * as THREE from 'three';
 import {
-  OWN_SLOT, TO_LET_TAP, doorOfNeighbour, hotelDoorTarget, landingOf, landingScene, liftButtons, liftSpotRect, lobbyScene, neighbourById,
+  TO_LET_TAP, doorOfNeighbour, hotelDoorTarget, landingOf, landingScene, liftButtons, liftSpotRect, lobbyScene, neighbourById,
   onMainDoor, publicArrival, publicSpotAt, type GameAPI, type HotelFloor, type HotelTarget, type LandingDoor, type LiftButton, type Point,
   type PublicScene, type PublicSpot, PALETTE_NAMES, roomScore, type AvatarLook, type OwnDoor, doorZoneRect,
 } from '@pixel-hotel/shared';
@@ -408,7 +408,7 @@ export function setupHotel3d(h: Hotel3dHooks) {
       }
     },
     /** The Travel pin's status line. */
-    status: (): string => (scene ? 'You are in the Grand Hotel' : `Lobby, lift and your door (Lantern Landing, door ${OWN_SLOT + 1})`),
+    status: (): string => (scene ? 'You are in the Grand Hotel' : 'Lobby, lift and your door'),
   };
 }
 

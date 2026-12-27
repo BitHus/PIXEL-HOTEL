@@ -64,6 +64,9 @@ import { createDoorWatch, type DoorHere, OUT_DOWN, OUT_UP } from '../game/doorIn
 import { TRAVEL_ROOMS_EVENT } from '../game/travelTabs.ts';
 import { bigWorld } from './worldFlag.ts';
 
+import { createEventChest3d } from './eventChest3d.ts';
+import type { OpenRequest } from '../fx/surpriseOpen3d.ts';
+
 export interface Square3dHooks {
   /** Out by the south arch: South Beach (beach/beach3d.ts). */
   goBeach(): void;
@@ -79,6 +82,8 @@ export interface Square3dHooks {
   show(room: Room, items: FurnitureItem[], at: Point): Promise<boolean>;
   /** Re-read beach finds and trades when returning to the square. */
   bagChanged(): void;
+  /** The event chest opens with the shared opening (main.ts). */
+  surprise(r: OpenRequest): void;
   /** CS2: into the Grand Hotel lobby by its front door (on the square's back wall). */
   goHotel(): void;
   /** TOWN MAP slice 1: into YOUR tavern by its facade's door on the square. */
@@ -334,8 +339,10 @@ export function setupSquare3d(h: Square3dHooks) {
   /** D25: the gate guards' hail for a famous keeper (null below the hail rank), read once per visit. */
   let hail: string | null = null;
 
+  const chest = createEventChest3d({ api, me, walkThen, open: h.surprise, bagChanged: h.bagChanged });
+
   const place: Place3d = {
-    claims: (ray) => !!scene && ((dogCorner?.pick(ray) ?? false) || (stalls?.pick(ray) ?? null) !== null || (stalls?.pickEvent(ray) ?? null) !== null || (life?.pick(ray) ?? null) !== null || (todayHit?.pick(ray) ?? false) || hitsPlazaSeat(ray, scene) || (life?.pickFolk(ray) ?? null) !== null || snowPlay.claims(ray) || secrets.claims(ray)),
+    claims: (ray) => !!scene && (chest.pick(ray) || (dogCorner?.pick(ray) ?? false) || (stalls?.pick(ray) ?? null) !== null || (stalls?.pickEvent(ray) ?? null) !== null || (life?.pick(ray) ?? null) !== null || (todayHit?.pick(ray) ?? false) || hitsPlazaSeat(ray, scene) || (life?.pickFolk(ray) ?? null) !== null || snowPlay.claims(ray) || secrets.claims(ray)),
     cues() {
       if (!scene) return [];
       const out: Cue[] = [];
@@ -355,6 +362,7 @@ export function setupSquare3d(h: Square3dHooks) {
       }
       const b = boardFront();
       out.push(frontCue('board', b, { x: b.x, y: b.y - U }, 1.9, 'read', { x: b.x - 1.2 * U, y: b.y - 1.4 * U, w: 2.4 * U, h: 0.8 * U }, { quiet: true }));
+      out.push(...chest.cues());
       if (dogCorner) out.push(dogCorner.cue());
       if (life?.errandAt) out.push(personCue('errand', life.errandAt, 'task', { news: true }));
       life?.folkAt().forEach((p, i) => out.push(personCue(`folk:${i}`, p, 'talk', { quiet: true })));
@@ -362,6 +370,7 @@ export function setupSquare3d(h: Square3dHooks) {
     },
     tap(ray: THREE.Raycaster, ground: Point | null): boolean {
       if (!scene) return false;
+      if (chest.tap(ray)) return true;
       const hit = stalls?.pick(ray) ?? null;
       if (hit) {
         void (hit === 'square_anvil' && stalls?.pickForge(ray) ? toForge() : talk(hit));
@@ -463,6 +472,7 @@ export function setupSquare3d(h: Square3dHooks) {
       stalls?.update(dt, t);
       life?.update(dt, t);
       dogCorner?.update(dt, t);
+      chest.update(performance.now());
       tavernPollT -= dt * 1000;
       if (tavernPollT <= 0) {
         tavernPollT = TW_POLL_MS;
@@ -509,6 +519,7 @@ export function setupSquare3d(h: Square3dHooks) {
       clock.reset();
       snowPlay.leave();
       secrets.leave();
+      chest.leave();
       stalls?.dispose();
       stalls = null;
       life?.dispose();
@@ -653,6 +664,7 @@ export function setupSquare3d(h: Square3dHooks) {
     secrets.enter(next, Date.now());
     todayHit?.dispose();
     todayHit = todayBoardHit(parent);
+    void chest.enter(parent);
     void api.getSeason().then((season) => {
       if (scene === next) void snowPlay.enter(next, season !== null);
     }); // D20: only in the Midwinter season

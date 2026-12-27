@@ -21,7 +21,10 @@ const FLING_MAX = Math.PI * 2.2;
  *  and how much bigger a wing looks when it swings to the camera. */
 const FIT_TOP_MIN = 1.5;
 const FIT_TOP_MAX = 2.1;
-const FIT_REACH_MAX = 1.15;
+const FIT_REACH_MAX = 1.5;
+/** The close view faces you and only sways this far (radians): never by itself round to the back, where wings hide the doll. */
+const FIT_SWAY = 0.45;
+const FIT_SWAY_SPEED = 0.6;
 const FIT_FLOOR = 0.14;
 const FIT_NEAR = 1.12;
 
@@ -141,7 +144,7 @@ export function createLookPreview(cls: string, look: AvatarLook, zoom = 1, fit =
   ro.observe(host);
 
   // Turning: drag sideways, the buttons, or slowly by itself.
-  let yaw = -0.5;
+  let yaw = fit ? -0.25 : -0.5;
   let goal = yaw;
   let pausedUntil = performance.now() + 1500;
   let drag: { id: number; x: number; yaw: number; atX: number; at: number; speed: number } | null = null;
@@ -174,7 +177,14 @@ export function createLookPreview(cls: string, look: AvatarLook, zoom = 1, fit =
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     t += dt;
-    if (!drag && now > pausedUntil) goal += AUTO_TURN * dt;
+    if (!drag && now > pausedUntil) {
+      if (fit) {
+        // Back to the front the short way (also after a swipe), then a slow sway.
+        const front = Math.sin(t * FIT_SWAY_SPEED) * FIT_SWAY;
+        const off = THREE.MathUtils.euclideanModulo(front - goal + Math.PI, Math.PI * 2) - Math.PI;
+        goal += Math.max(-1.6 * dt, Math.min(1.6 * dt, off));
+      } else goal += AUTO_TURN * dt;
+    }
     yaw += (goal - yaw) * Math.min(1, dt * (drag ? 18 : 7));
     turntable.rotation.y = yaw;
     c.update(dt, t);

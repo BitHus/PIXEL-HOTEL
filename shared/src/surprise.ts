@@ -4,7 +4,7 @@
 // pick at gold and diamond, then ONE theme roll (SURPRISE_THEME_ROLL). The odds sheet is computed from the SAME data,
 // so it cannot drift from the roll. Never gems, gold, tickets or tokens. Every trigger returns null and draws no
 // random number while the kill switch (SURPRISES_ENABLED or the source's switch) is off.
-// In play: V3 mine pouches and the mine chest in a vault (dungeon/minePouch.ts), V4 the crypt run chest (dungeon/runChest.ts), V5 the chest on the fishing line (fishChest.ts), V8 the tavern pouch and evening chest (tavernGifts.ts); V9 land follows. surpriseGrant.ts
+// In play: V3 mine pouches and the mine chest in a vault (dungeon/minePouch.ts), V4 the crypt run chest (dungeon/runChest.ts), V5 the chest on the fishing line (fishChest.ts), the event chest (events/midwinterChest.ts); the tavern's two (V8, tavernGifts.ts) are switched off. surpriseGrant.ts
 // pays the loot through the ledger with an existing reason.
 
 import lootData from '../data/loot.json';
@@ -23,9 +23,9 @@ import type { Rng } from './types.ts';
 
 export { SURPRISE_TIERS, type SurpriseTier };
 
-export type SurpriseMode = 'tavern' | 'fish' | 'mine' | 'crypt' | 'farm' | 'realm';
+export type SurpriseMode = 'tavern' | 'fish' | 'mine' | 'crypt' | 'farm' | 'realm' | 'event';
 export type SurpriseCarrier = 'pouch' | 'chest' | 'geode';
-export type SurpriseSourceId = 'tavern_pouch' | 'night_crate' | 'fish_chest' | 'mine_pouch' | 'mine_chest' | 'run_chest' | 'seed_pouch' | 'splice_chest' | 'buried_chest';
+export type SurpriseSourceId = 'tavern_pouch' | 'night_crate' | 'fish_chest' | 'mine_pouch' | 'mine_chest' | 'run_chest' | 'seed_pouch' | 'splice_chest' | 'buried_chest' | 'event_chest';
 /** Odds per tier in percent: bronze, silver, gold, diamond. */
 export type TierOdds = readonly [number, number, number, number];
 

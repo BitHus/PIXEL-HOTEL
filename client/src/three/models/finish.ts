@@ -28,9 +28,10 @@
 // - `budget` = the most triangles after cutting. Look at the model at phone size too: detail that only sparkles must go (mat 'plain').
 // No rules here, no Math.random: the same model always looks the same.
 import * as THREE from 'three';
+import { SHINE, SHINE_GLSL } from './shineGlsl.ts';
 
-/** What a part is made of = its layer in the pattern. */
-export const FINISH_MATS = { plain: 0, wood: 1, end: 2, iron: 3, brass: 4, wax: 5, cork: 6, stone: 7 } as const;
+/** What a part is made of = its layer in the pattern (8 and up: the polished ones, models/shine.ts: pearl, gold, silver, glass, gem). */
+export const FINISH_MATS = { plain: 0, wood: 1, end: 2, iron: 3, brass: 4, wax: 5, cork: 6, stone: 7, ...SHINE } as const;
 export type FinishMat = keyof typeof FINISH_MATS;
 type V3 = readonly [number, number, number];
 
@@ -487,7 +488,7 @@ export function finishParts(parts: readonly FinishPart[], o: FinishOpts = {}): v
     const s = shellsOf(pos, p.geo.attributes.normal!.array);
     const count = pos.length / 3;
     const fin = new Float32Array(count * 4);
-    const coat = new Float32Array(count * 4);
+    const coat = o.lean ? null : new Float32Array(count * 4);
     const col = Float32Array.from(p.geo.attributes.color!.array);
     const place = p.place ?? id;
     const [a, b, c, n, g, u, v] = Array.from({ length: 7 }, () => new THREE.Vector3()) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3];
@@ -516,14 +517,14 @@ export function finishParts(parts: readonly FinishPart[], o: FinishOpts = {}): v
         else if (x >= z) { u.set(0, 0, 1); v.set(0, 1, 0); }
         else { u.set(1, 0, 0); v.set(0, 1, 0); }
       }
-      const [tu, tv] = TILE[layer]!;
+      const [tu, tv] = TILE[layer] ?? TILE[FINISH_MATS.brass]!;
       const [su, sv] = [rnd(seed, 1), rnd(seed, 2)];
       const own = 1 + (rnd(seed, 3) - 0.5) * 2 * (p.vary ?? 0.12);
       const warm = 1 + (rnd(seed, 4) - 0.5) * 0.6 * (p.vary ?? 0.12);
       for (let k = 0; k < 3; k++) {
         const i = t * 3 + k;
         q.fromArray(pos, i * 3);
-        if (p.coat) {
+        if (coat && p.coat) {
           p.coat.color.toArray(coat, i * 4);
           coat[i * 4 + 3] = p.coat.at(q.x, q.y, q.z);
         }
@@ -539,23 +540,25 @@ export function finishParts(parts: readonly FinishPart[], o: FinishOpts = {}): v
     p.geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     p.geo.setAttribute('aFin', new THREE.BufferAttribute(fin, 4));
     p.geo.setAttribute('aEdge', new THREE.BufferAttribute(s.edges, 4));
-    p.geo.setAttribute('aCoat', new THREE.BufferAttribute(coat, 4));
+    if (coat) p.geo.setAttribute('aCoat', new THREE.BufferAttribute(coat, 4));
     for (let i = 0; i < count; i++) box.expandByPoint(q.fromArray(pos, i * 3).applyMatrix4(place));
     return { part: p, place, turn: new THREE.Matrix3().getNormalMatrix(place) };
   });
   if (!work.length) return;
   const size = box.getSize(new THREE.Vector3());
+  const strength = o.ao ?? 1;
+  let total = 0;
+  for (const w of work) total += w.part.geo.attributes.position!.array.length / 9;
+  let spare = (o.budget ?? total * 1.6) - total;
+  /** Without a shadow to draw or to cut by, nobody asks how open a point is. */
+  const shaded = strength !== 0 || spare > 0;
   const grid = new Grid(box, Math.max(o.lean ? 0.03 : 0.02, Math.max(size.x, size.y, size.z) / (o.lean ? 44 : 64)), foot > 0);
   const [A, B, C] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
-  let total = 0;
-  for (const w of work) {
+  if (shaded) for (const w of work) {
     const p = w.part.geo.attributes.position!.array;
-    total += p.length / 9;
     for (let i = 0; i < p.length; i += 9) grid.fill(A.fromArray(p, i).applyMatrix4(w.place), B.fromArray(p, i + 3).applyMatrix4(w.place), C.fromArray(p, i + 6).applyMatrix4(w.place));
   }
-  let spare = (o.budget ?? total * 1.6) - total;
   const lights = (o.lights ?? []).map((l) => ({ ...l, at: new THREE.Vector3(...l.at), color: new THREE.Color(l.color) }));
-  const strength = o.ao ?? 1;
   const glow = new THREE.Vector3();
   for (const w of work) {
     const geo = w.part.geo;
@@ -581,7 +584,7 @@ export function finishParts(parts: readonly FinishPart[], o: FinishOpts = {}): v
         P.push(x, y, z);
         M.push(a / l, b / l, c / l);
         seat.push(place);
-        ao.push(open(grid, p.set(x, y, z).applyMatrix4(w.place), n.set(a, b, c).applyMatrix3(w.turn).normalize(), reach));
+        ao.push(!shaded ? 1 : open(grid, p.set(x, y, z).applyMatrix4(w.place), n.set(a, b, c).applyMatrix3(w.turn).normalize(), reach));
       }
       return v;
     };
@@ -589,8 +592,10 @@ export function finishParts(parts: readonly FinishPart[], o: FinishOpts = {}): v
     let at: number[] = [];
     let from: number[] = [];
     let share: number[] = [];
+    const cuts = spare > 0;
     for (let i = 0; i < pos0.length; i += 3) {
       at.push(point(pos0[i]!, pos0[i + 1]!, pos0[i + 2]!, nor0[i]!, nor0[i + 1]!, nor0[i + 2]!));
+      if (!cuts) continue;
       from.push(Math.floor(i / 9));
       const c = (i / 3) % 3;
       share.push(+(c === 0), +(c === 1), +(c === 2));
@@ -644,7 +649,8 @@ export function finishParts(parts: readonly FinishPart[], o: FinishOpts = {}): v
       const old = geo.attributes[k]!;
       const d = old.itemSize;
       const out = new Float32Array(total2 * d);
-      for (let i = 0; i < total2; i++) {
+      if (!cuts) for (let i = 0; i < out.length; i++) out[i] = old.array[i]! + 0;
+      else for (let i = 0; i < total2; i++) {
         const o = from[i]! * 3 * d;
         for (let q = 0; q < d; q++) out[i * d + q] = old.array[o + q]! * share[i * 3]! + old.array[o + d + q]! * share[i * 3 + 1]! + old.array[o + 2 * d + q]! * share[i * 3 + 2]!;
       }
@@ -652,24 +658,31 @@ export function finishParts(parts: readonly FinishPart[], o: FinishOpts = {}): v
     }
     const col = geo.attributes.color!.array;
     const fin = geo.attributes.aFin!.array;
-    const coat = geo.attributes.aCoat!.array;
+    const coat = geo.attributes.aCoat?.array;
     const nor = geo.attributes.normal!.array;
-    const lit = new Float32Array(total2 * 3);
+    const lit = o.lean ? null : new Float32Array(total2 * 3);
+    // Wax lets light through: its cracks turn amber instead of black.
+    const wax = w.part.mat === 'wax';
+    // The shadow's tint of each point. 0.86 open is a plain outer wall over a floor: that stays the given colour; a crack goes nearly black, and a little warm.
+    const tint = new Float64Array(ao.length * 3);
+    for (let i = 0; i < ao.length; i++) {
+      const k = Math.min(1.12, Math.max(0.22, (Math.max(0, ao[i]!) / 0.86) ** (1.5 * strength)));
+      tint[i * 3] = wax ? 0.3 + 0.7 * k : 0.08 + 0.92 * k;
+      tint[i * 3 + 1] = wax ? 0.15 + 0.85 * k : 0.05 + 0.95 * k ** 1.1;
+      tint[i * 3 + 2] = wax ? 0.04 + 0.96 * k : 0.06 + 0.94 * k ** 1.08;
+    }
     for (let i = 0; i < total2; i++) {
       const o = at[i]!;
       p.set(P[o * 3]!, P[o * 3 + 1]!, P[o * 3 + 2]!).applyMatrix4(w.place);
       n.set(M[o * 3]!, M[o * 3 + 1]!, M[o * 3 + 2]!);
       n.toArray(nor, i * 3);
-      n.applyMatrix3(w.turn).normalize();
-      // 0.86 open is a plain outer wall over a floor: that stays the given colour; a crack goes nearly black, and a little warm.
-      const k = Math.min(1.12, Math.max(0.22, (Math.max(0, ao[o]!) / 0.86) ** (1.5 * strength)));
-      // Wax lets light through: its cracks turn amber instead of black.
-      const dark = Math.round(fin[i * 4 + 2]!) === FINISH_MATS.wax ? [0.3 + 0.7 * k, 0.15 + 0.85 * k, 0.04 + 0.96 * k] : [0.08 + 0.92 * k, 0.05 + 0.95 * k ** 1.1, 0.06 + 0.94 * k ** 1.08];
       for (let c = 0; c < 3; c++) {
-        col[i * 3 + c]! *= dark[c]!;
-        coat[i * 4 + c]! *= dark[c]!;
+        col[i * 3 + c]! *= tint[o * 3 + c]!;
+        if (coat) coat[i * 4 + c]! *= tint[o * 3 + c]!;
       }
       fin[i * 4 + 2]! += foot > 0 ? 0.9 * (1 - step(foot * 0.12, foot, p.y)) : 0;
+      if (!lit) continue;
+      n.applyMatrix3(w.turn).normalize();
       for (const l of lights) {
         glow.copy(l.at).sub(p);
         const d = glow.length();
@@ -679,8 +692,7 @@ export function finishParts(parts: readonly FinishPart[], o: FinishOpts = {}): v
         lit[i * 3 + 2]! += l.color.b * f;
       }
     }
-    if (o.lean) {
-      geo.deleteAttribute('aCoat');
+    if (!lit) {
       geo.setAttribute('aFin', new THREE.BufferAttribute(Int16Array.from(fin, (v) => Math.round((v / FIN_MAX) * 32767)), 4, true));
       geo.setAttribute('aEdge', new THREE.BufferAttribute(Uint16Array.from(geo.attributes.aEdge!.array, (v) => Math.round((v / (FAR * 2)) * 65535)), 4, true));
     } else geo.setAttribute('aLamp', new THREE.BufferAttribute(lit, 3));
@@ -710,11 +722,13 @@ export function finishHook(sh: { uniforms: Record<string, { value: unknown }>; v
       varying vec4 vCoat;
       varying vec3 vLamp;
       float finL;
-      float finWorn;`)
+      float finWorn;
+${SHINE_GLSL}`)
     .replace('#include <color_fragment>', `#include <color_fragment>
       {
         finL = floor(vFin.z + 0.03);
-        vec2 finT = texture(uFin, vec3(vFin.xy, finL)).rg;
+        vec2 finT = texture(uFin, vec3(vFin.xy, finL < 7.5 ? finL : (finL == 9.0 || finL == 10.0) ? 4.0 : 0.0)).rg;
+        if (finL > 7.5) finT.r = mix(0.5, finT.r, 0.3); // polished: only a breath of the brass pattern
         float finMetal = (finL == 3.0 || finL == 4.0) ? 1.0 : 0.0;
         vec3 finC = mix(diffuseColor.rgb, vCoat.rgb, smoothstep(0.44, 0.56, vCoat.a + (finT.g - 0.5) * 1.1 * step(0.001, vCoat.a)));
         finC *= finT.r * 2.0;
@@ -728,7 +742,7 @@ export function finishHook(sh: { uniforms: Record<string, { value: unknown }>; v
         float finDo = min(min(finO.x, finO.y), min(finO.z, finO.w));
         float finDh = min(min(finH.x, finH.y), min(finH.z, finH.w));
         float finPx = max(1e-4, 0.5 * (length(dFdx(vViewPosition)) + length(dFdy(vViewPosition))));
-        float finW = finL == 5.0 || finL == 0.0 ? 0.0 : 0.005 + 0.03 * max(0.0, finT.g * 3.0 - 1.75);
+        float finW = finL == 5.0 || finL == 0.0 || finL == 8.0 || finL > 10.5 ? 0.0 : 0.005 + 0.03 * max(0.0, finT.g * 3.0 - 1.75);
         finWorn = clamp((finW - finDo) / finPx + 0.5, 0.0, 1.0) * min(1.0, finW * 1.6 / finPx) * (1.0 - 0.6 * finD) * mix(0.3, 1.0, smoothstep(0.36, 0.6, finT.g));
         float finIn = (1.0 - smoothstep(0.0, 0.075, finDo)) * (1.0 - finWorn);
         finC *= 1.0 - 0.3 * finIn * step(0.001, finW);
@@ -736,7 +750,7 @@ export function finishHook(sh: { uniforms: Record<string, { value: unknown }>; v
         finC = mix(finC, finC * (finL == 3.0 ? 2.1 : 1.85) + vec3(0.035, 0.026, 0.019), finWorn * 0.62);
         diffuseColor.rgb = finC;
       }`)
-    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n      roughnessFactor = finL == 3.0 ? 0.5 : finL == 4.0 ? 0.34 : finL == 5.0 ? 0.32 : max(roughnessFactor, 0.82);')
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n      roughnessFactor = finL == 3.0 ? 0.5 : finL == 4.0 ? 0.34 : finL == 5.0 ? 0.32 : finL > 7.5 ? 0.6 : max(roughnessFactor, 0.82);')
     .replace('#include <opaque_fragment>', `if (finL == 3.0 || finL == 4.0) {
         // Metal: a soft sky above and a dark band at the horizon of what it mirrors.
         vec3 finR = reflect(-normalize(vViewPosition), normalize(vNormal));
@@ -747,6 +761,7 @@ export function finishHook(sh: { uniforms: Record<string, { value: unknown }>; v
         outgoingLight *= 1.0 + finK * (1.5 * finS * finS - 0.6 * finB);
         outgoingLight += finK * 0.1 * finS * finS * vec3(1.0, 0.84, 0.6) * diffuseColor.rgb;
       }
+      if (finL > 7.5) outgoingLight = finShine(finL, outgoingLight, diffuseColor.rgb, normalize(vNormal), normalize(vViewPosition), normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
       if (finL == 5.0) {
         // Wax: light goes through it, so it is amber where you look along its side, and shines in a soft streak.
         float finV = clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0);
@@ -792,7 +807,7 @@ export function finishMaterial(): THREE.MeshStandardMaterial {
   if (shared) return shared;
   shared = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0 });
   shared.onBeforeCompile = (sh) => finishHook(sh);
-  shared.customProgramCacheKey = () => 'finish1';
+  shared.customProgramCacheKey = () => 'finish2';
   return shared;
 }
 
@@ -810,7 +825,7 @@ export function finishMaterialLean(): THREE.MeshStandardMaterial {
 }
 const hookOf = (m: THREE.Material): void => {
   m.onBeforeCompile = (sh) => finishHook(sh, undefined, true);
-  m.customProgramCacheKey = () => 'finishLean1';
+  m.customProgramCacheKey = () => 'finishLean2';
 };
 /** A copy of a material (a see-through one, say) that keeps the finish: three's clone() forgets the shader hook. */
 export function cloneFinished(m: THREE.Material): THREE.Material {

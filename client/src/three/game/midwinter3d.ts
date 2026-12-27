@@ -173,7 +173,10 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
       el('div', 'catalog-name', `Reward: ${names.join(' + ')}`),
       el('div', 'renown-unlock', `${v.label}: limited pieces, earned in play only and never sold. They stay in your bag.`),
     );
-    layout(v.canClaim);
+    // The event chest (events/midwinterChest.ts): one line, gone once it is opened.
+    if (v.chest === 'waits') reward.append(el('div', 'renown-unlock mw-chest', 'Your Midwinter chest waits beside the Midwinter stall on the square.'));
+    else if (v.chest === 'later') reward.append(el('div', 'renown-unlock mw-chest', 'All three tasks done: a Midwinter chest too, beside the Midwinter stall on the square.'));
+    layout(v.canClaim || v.chest === 'waits'); // the chest line stays in view after the reward is taken
     // After the end an unfinished card cannot be finished any more: only the stall (and a reward that waits) is left on it.
     const past = v.ended && !v.open && !v.canClaim;
     for (const part of [tasks, reward, take]) part.style.display = past ? 'none' : '';

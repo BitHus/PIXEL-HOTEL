@@ -50,7 +50,8 @@ describe('surprise ladder data', () => {
       expect(ladderTable(m, 'first').fixed?.length).toBeGreaterThan(0);
       for (const t of SURPRISE_TIERS) expect(ladderTable(m, t).tier).toBe(t);
     }
-    expect(LADDER_TABLES).toHaveLength(MODES.length * 5);
+    expect(ladderTable('event', 'gold').tier).toBe('gold'); // the event chest is always gold: one table
+    expect(LADDER_TABLES).toHaveLength(MODES.length * 5 + 1);
     expect(LOOT_TABLES.map((t) => t.id)).toEqual(['wooden_chest', 'golden_chest', 'boss', 'slime', 'bat', 'skeleton', 'mimic', 'bone_king']);
     expect(LOOT_TABLES.some((t) => 'ladder' in t)).toBe(false);
   });
@@ -58,9 +59,10 @@ describe('surprise ladder data', () => {
   it('every theme has five pieces (1 bronze, 2 silver, 1 gold, 1 diamond) on five slots, decor is furniture', () => {
     const furni = new Set(FURNITURE_TYPES.map((f) => f.id));
     for (const th of Object.values(SURPRISE_THEMES)) {
+      for (const d of th.decor) expect(furni.has(d), d).toBe(true);
+      if (th.mode === 'event') continue; // an event brings its own decor, no clothes set
       expect(th.pieces.map((p) => p.tier).sort()).toEqual(['bronze', 'diamond', 'gold', 'silver', 'silver']);
       expect(new Set(th.pieces.map((p) => p.slot)).size).toBe(5);
-      for (const d of th.decor) expect(furni.has(d), d).toBe(true);
     }
     expect(allSetPieces()).toHaveLength(30);
   });
@@ -232,9 +234,9 @@ describe('sources', () => {
     expect(bandOdds(mine, 10)).toEqual([58, 28, 11, 3]);
   });
 
-  it('tavern pouch after 12 happy guests, night crate by guests served, splice chest silver, buried chest fixed by the seed', () => {
-    expect(tavernPouch(11, seededRng(1))).toBeNull();
-    expect(tavernPouch(12, seededRng(1))?.carrier).toBe('pouch');
+  it('the tavern gives none (owner 27 Dec), night crate tiers by guests served, splice chest silver, buried chest fixed by the seed', () => {
+    expect(tavernPouch(12, seededRng(1))).toBeNull();
+    expect(nightCrate(40)).toBeNull();
     expect([2, 3, 5, 6, 9, 10, 40].map(nightCrateTier)).toEqual([null, 'bronze', 'bronze', 'silver', 'silver', 'gold', 'gold']);
     expect(nightCrate(2)).toBeNull();
     const tiers = [1, 2, 5, 10, 20, 25, 30, 50, 60, 100, 110].map(spliceMilestoneTier);

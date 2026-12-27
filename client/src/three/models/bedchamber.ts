@@ -12,6 +12,7 @@
 import { nightstandCraft } from './homeCraft.ts';
 import { blanketChestCraft, linenPressCraft, washstandCraft } from './homeCraft2.ts';
 import { starcanopyCraft } from './hearthCraft.ts';
+import { foldingScreenCraft } from './stageCraft.ts';
 import { boxBedCraft } from './setCraft.ts';
 import * as THREE from 'three';
 import { matLook } from '../kit.ts';
@@ -20,7 +21,6 @@ import { rb, sph } from './chunky.ts';
 import { disc, dot, ex } from './chunky2.ts';
 
 const WALL = -0.06; // the wall plane (models/wall.ts W)
-const SKY_TRIM = 'sky'; // rare trim (world rank colour)
 
 /** How a bedchamber live part moves (room/bedchamberLife3d.ts reads it from userData). */
 export interface BedLive {
@@ -129,27 +129,6 @@ function rockingChair(g: THREE.Group, w: number): void {
   }
 }
 
-// ---- FOLDING SCREEN (rare): three tall walnut-framed panels standing zig-zag, red cloth with two cream stripes,
-// gilded finials, a sky trim at the feet. ----
-function foldingScreen(g: THREE.Group, w: number): void {
-  const pw = w * 0.31;
-  const H = 2.06; // 2.28 including the brass finials
-  const panels: [number, number, number][] = [[-pw * 1.02, 0.1, 0.42], [0, -0.1, -0.42], [pw * 1.02, 0.1, 0.42]];
-  panels.forEach(([x, z, turn], i) => {
-    const p = new THREE.Group();
-    p.position.set(x, 0, z);
-    p.rotation.y = turn;
-    g.add(p);
-    rb(p, pw, 0.1, 0.1, 'walnut', 0, 0, 0, 0.03);
-    bx(p, pw * 0.96, 0.04, 0.11, SKY_TRIM, 0, 0.1, 0, 0.01);
-    for (const s of [-1, 1]) rb(p, 0.07, H, 0.08, 'walnut', s * (pw / 2 - 0.035), 0.1, 0, 0.025);
-    rb(p, pw, 0.09, 0.09, 'walnut', 0, H + 0.04, 0, 0.03);
-    bx(p, pw - 0.12, H - 0.36, 0.03, 'crimson', 0, 0.3, 0, 0.01); // BIG-TAV-0 slice D (20 Dec): madder lacquer, not pure red
-    // Two plain cream stripes across the cloth, on both faces (no painted motif: owner, no symbols).
-    for (const y of [1.55, 1.7]) bx(p, pw - 0.14, 0.06, 0.04, 'cream', 0, y, 0, 0);
-    sph(p, 0.05, brass(), 0, H + 0.17, 0);
-  });
-}
 
 // ---- WARMING PAN (rare, wall): a long walnut handle, a copper pan with a pierced lid (dark holes in a star), a brass ring and hook, a
 // crimson ribbon pinned to the handle. ----
@@ -195,7 +174,7 @@ export const BEDCHAMBER_MODELS: Record<string, Build> = {
   patchwork_rug: patchworkRug,
   blanket_chest: blanketChestCraft,
   rocking_chair: (g, w) => rockingChair(g, w),
-  folding_screen: (g, w) => foldingScreen(g, w),
+  folding_screen: (g) => foldingScreenCraft(g),
   warming_pan: warmingPan,
   box_bed: boxBed,
   starcanopy_bed: starcanopyBed,

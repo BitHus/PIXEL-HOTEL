@@ -13,7 +13,7 @@ import {
   walletGemsPerHour,
   type Stage,
 } from './balance.ts';
-import { VAULT_CHANCE, VAULT_FROM_DEPTH } from './config.ts';
+import { MIDWINTER_END_MS, MIDWINTER_START_MS, VAULT_CHANCE, VAULT_FROM_DEPTH } from './config.ts';
 import { SURPRISE_GATES, SURPRISE_SET_VALUE, SURPRISE_THEME_ROLL, SURPRISE_TIERS, type SurpriseTier } from './config/surprise.ts';
 import { CATCH_TYPES } from './fish.ts';
 import { FURNITURE_TYPES } from './furniture.ts';
@@ -26,6 +26,7 @@ import {
   setPieceOf,
   sourceExtraRoll,
   spliceMilestoneTier,
+  surpriseOn,
   surpriseSetOn,
   type RunEnd,
   type SurpriseMode,
@@ -206,7 +207,7 @@ export function sourceRows(stage: Stage): SourceRow[] {
   const seedOdds = bandOdds(seed);
   const seedF = lineRate(stage, 'farm', 'plants harvested') * FOOD_HARVEST_SHARE * (seed.trigger.perFoodHarvest as number);
   rows.push({ id: 'seed_pouch', mode: 'farm', activity: 'farm', focused: seedF, mixed: seedF / acts, odds: seedOdds, value: oddsValue('farm', seedOdds) });
-  return rows;
+  return rows.filter((r) => surpriseOn(r.id));
 }
 
 export interface SurpriseHour {
@@ -246,7 +247,10 @@ export function hoursToTopPiece(stage: Stage): Map<SurpriseMode, number> {
  */
 export function finiteDayValue(stage: Stage): { value: number; minutes: number } {
   const buried = PLOTS_PER_DAY * (getSurpriseSource('buried_chest').trigger.perPlot as number) * oddsValue('realm', bandOdds(getSurpriseSource('buried_chest')));
-  return { value: buried, minutes: (buried / walletGemsPerHour(stage)) * 60 };
+  // The event chest: one per event, spread over its days.
+  const event = containerValue('event', 'gold') / ((MIDWINTER_END_MS - MIDWINTER_START_MS) / 86_400_000);
+  const value = buried + event;
+  return { value, minutes: (value / walletGemsPerHour(stage)) * 60 };
 }
 
 /** Every gate of SURPRISE_GATES at every stage: the list of what is over (empty = all fine). */

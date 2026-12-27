@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { meadowPieces, midwinterLanternSpots, paletteColor, REALM_CHUNK, realmPiecesStanding, type PaletteName, type RealmGrid, type RealmState } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
+import { TONE } from '../models/craft.ts';
 import { blade, bloom, LEAF, mixTone, pebble, type Soup, trunk } from '../nature/foliage.ts';
 import { soupGeometry } from '../outdoors/outdoorKit.ts';
 import { addReed } from '../outdoors/woodlandKit.ts';
@@ -37,8 +38,8 @@ type Part = { geo: THREE.BufferGeometry; mat: THREE.Material; tint: boolean };
 export const LANTERN_GLOW_BASE = 0.9;
 export const LANTERN_GLOW_DAY = 0.2;
 export const LANTERN_GLOW_NIGHT = 1.5;
-/** LW7: the lantern posts' glass, its own material so the sky clock can dim it by day (setLanternGlow). */
-export const LANTERN_GLASS = new THREE.MeshStandardMaterial({ color: paletteColor('gold'), roughness: 0.85, metalness: 0, emissive: paletteColor('gold'), emissiveIntensity: LANTERN_GLOW_BASE });
+/** LW7: the lantern posts' glass, its own material so the sky clock can dim it by day (setLanternGlow). Warm white like the market's, not gold (never yellow). */
+export const LANTERN_GLASS = new THREE.MeshStandardMaterial({ color: '#ffdcae', roughness: 0.6, metalness: 0, emissive: '#ffd08c', emissiveIntensity: LANTERN_GLOW_BASE });
 
 /** LW7: the lantern glass glow; k 0..1 = day..night (null = the plain look without the sky clock). */
 export function setLanternGlow(k: number | null): void {
@@ -47,10 +48,12 @@ export function setLanternGlow(k: number | null): void {
 
 /** G2-2: the ONE body material of the pieces (vertex colours from the palette names the parts were drawn with). */
 const BODY = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 });
-const matCache = new Map<PaletteName, THREE.MeshStandardMaterial>();
-const PAL_OF = new Map<THREE.Material, PaletteName>();
+/** A palette name, or a tone of the furniture bench (`#rrggbb`). */
+type Paint = string;
+const matCache = new Map<Paint, THREE.MeshStandardMaterial>();
+const PAL_OF = new Map<THREE.Material, Paint>();
 /** A stand-in material that only carries its palette name into the merge (never drawn). */
-const pmat = (n: PaletteName): THREE.MeshStandardMaterial => {
+const pmat = (n: Paint): THREE.MeshStandardMaterial => {
   let m = matCache.get(n);
   if (!m) {
     matCache.set(n, (m = new THREE.MeshStandardMaterial()));
@@ -60,7 +63,7 @@ const pmat = (n: PaletteName): THREE.MeshStandardMaterial => {
 };
 
 /** G2-2: a SOFT box part (chamfered, boxBatch.ts softBoxGeometry, 44 tris); y = its BOTTOM. */
-function sbox(g: THREE.Object3D, w: number, h: number, d: number, m: PaletteName | THREE.Material, x = 0, y = 0, z = 0, ry = 0): THREE.Mesh {
+function sbox(g: THREE.Object3D, w: number, h: number, d: number, m: Paint | THREE.Material, x = 0, y = 0, z = 0, ry = 0): THREE.Mesh {
   const mesh = new THREE.Mesh(softBoxGeometry(), typeof m === 'string' ? pmat(m) : m);
   mesh.scale.set(w, h, d);
   mesh.position.set(x, y + h / 2, z);
@@ -70,7 +73,7 @@ function sbox(g: THREE.Object3D, w: number, h: number, d: number, m: PaletteName
 }
 
 /** A 6-sided log (24 tris) along y before its turn; y = its BOTTOM. */
-function pcyl(g: THREE.Object3D, rTop: number, rBottom: number, h: number, m: PaletteName, x = 0, y = 0, z = 0, sides = 6): THREE.Mesh {
+function pcyl(g: THREE.Object3D, rTop: number, rBottom: number, h: number, m: Paint, x = 0, y = 0, z = 0, sides = 6): THREE.Mesh {
   const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBottom, h, sides), pmat(m));
   mesh.position.set(x, y + h / 2, z);
   g.add(mesh);
@@ -78,7 +81,7 @@ function pcyl(g: THREE.Object3D, rTop: number, rBottom: number, h: number, m: Pa
 }
 
 /** A plain box (12 tris) for thin stems; y = its BOTTOM. */
-function pbox(g: THREE.Object3D, w: number, h: number, d: number, m: PaletteName | THREE.Material, x = 0, y = 0, z = 0, rz = 0, rx = 0): THREE.Mesh {
+function pbox(g: THREE.Object3D, w: number, h: number, d: number, m: Paint | THREE.Material, x = 0, y = 0, z = 0, rz = 0, rx = 0): THREE.Mesh {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), typeof m === 'string' ? pmat(m) : m);
   mesh.position.set(x, y + h / 2, z);
   mesh.rotation.set(rx, 0, rz);
@@ -107,12 +110,27 @@ function buildTemplate(t: NonNullable<ReturnType<typeof pieceTemplate>>): Part[]
   const bloom0 = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 });
   const kit: Soup = { pos: [], nrm: [], col: [] }; // leaf kit triangles: they go into the body with their own colours
   if (t === 'lantern_post') {
-    sbox(g, 0.36, 0.16, 0.36, 'silver');
-    sbox(g, 0.18, 1.16, 0.18, 'walnut', 0, 0.12);
-    sbox(g, 0.3, 0.06, 0.3, 'slate', 0, 1.2);
-    sbox(g, 0.24, 0.26, 0.24, LANTERN_GLASS, 0, 1.25);
-    sbox(g, 0.4, 0.1, 0.4, 'slate', 0, 1.5);
-    sbox(g, 0.2, 0.08, 0.2, 'slate', 0, 1.6);
+    // 27 Dec: the bought lantern post (models/rewardCraft.ts lanternPostCraft) in fewer triangles, in the same tones: two stone steps, an oak post
+    // in iron, a bent arm and the square lantern with its flared roof hanging from it.
+    const four = (rTop: number, rBottom: number, h: number, m: string, y: number, z: number): void => {
+      pcyl(g, rTop * Math.SQRT2, rBottom * Math.SQRT2, h, m, 0, y, z, 4).rotation.y = Math.PI / 4;
+    };
+    const [post, z, y] = [-0.12, 0.2, 0.86];
+    sbox(g, 0.46, 0.12, 0.46, TONE.dressed, 0, 0, post);
+    four(0.15, 0.175, 0.1, TONE.fieldPale, 0.115, post);
+    sbox(g, 0.17, 1.3, 0.17, TONE.setOakLit, 0, 0.2, post);
+    four(0.1, 0.108, 0.12, TONE.setIron, 0.21, post);
+    four(0.105, 0.105, 0.1, TONE.setIron, 1.36, post);
+    four(0.05, 0.1, 0.05, TONE.setIronLit, 1.48, post);
+    // The arm: up from the post, level over the lantern, and its hanger.
+    pbox(g, 0.05, 0.24, 0.05, TONE.setIron, 0, 1.17, post + 0.14, 0, 0.62);
+    pbox(g, 0.05, 0.05, 0.2, TONE.setIron, 0, 1.35, z - 0.05);
+    pbox(g, 0.032, 0.14, 0.032, TONE.setIronLit, 0, 1.24, z);
+    // The lantern.
+    four(0.035, 0.205, 0.14, TONE.setIron, y + 0.27, z);
+    pbox(g, 0.25, 0.27, 0.25, LANTERN_GLASS, 0, y, z);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) pbox(g, 0.036, 0.28, 0.036, TONE.setIron, sx * 0.123, y, z + sz * 0.123);
+    four(0.15, 0.12, 0.05, TONE.setIron, y - 0.045, z);
   } else if (t === 'woodpile') {
     for (const [x, y] of [
       [-0.22, 0],
@@ -172,7 +190,7 @@ function buildTemplate(t: NonNullable<ReturnType<typeof pieceTemplate>>): Part[]
     for (const k of Object.keys(ni.attributes)) if (k !== 'position' && k !== 'normal' && !(k === 'color' && o.material === BODY)) ni.deleteAttribute(k);
     const pal = PAL_OF.get(o.material as THREE.Material);
     if (pal) {
-      col.set(hex(pal));
+      col.set(pal.startsWith('#') ? pal : hex(pal as PaletteName));
       const cols = new Float32Array(ni.getAttribute('position').count * 3);
       for (let i = 0; i < cols.length; i += 3) cols.set([col.r, col.g, col.b], i);
       ni.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
@@ -186,7 +204,7 @@ function buildTemplate(t: NonNullable<ReturnType<typeof pieceTemplate>>): Part[]
 }
 
 const templates = new Map<string, Part[]>();
-const templateOf = (t: NonNullable<ReturnType<typeof pieceTemplate>>): Part[] => {
+export const templateOf = (t: NonNullable<ReturnType<typeof pieceTemplate>>): Part[] => {
   let p = templates.get(t);
   if (!p) templates.set(t, (p = buildTemplate(t)));
   return p;

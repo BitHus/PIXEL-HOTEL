@@ -61,6 +61,10 @@ const OBJECT_TYPE: Record<string, string> = { brewing_barrel: 'brewing_barrel', 
 const BUTTON_SELECTOR: Record<string, string> = { hotbar: '#ui [data-area="hotbar"]', gems: '#ui .hud3d-gems', menu: '#ui .gm3d-btn', catalog: '#ui button[aria-label^="Catalog"]', worlds: '#ui button[title^="Worlds: travel"]', build: '#ui button[aria-label^="Build"]' };
 
 /** The HUD element of a hudButton target (null = not there or hidden). */
+/** The hearth's ring: this far before the hearth (units), and how far from its middle a tap is still on it (its rim at the widest breath, and a little). */
+export const HEARTH_RING_DX = 1.1;
+export const RING_TAP_R = 0.65;
+
 export function hudButtonEl(button: string): HTMLElement | null {
   const sel = BUTTON_SELECTOR[button];
   const el = sel ? document.querySelector<HTMLElement>(sel) : null;
@@ -186,7 +190,7 @@ export function findTarget(t: GuideV2Target, ctx: HighlightCtx): HighlightSpot |
         // STORY 23 DEC: the hall hearth is part of the house, not a piece: a ring on the floor before it. HUD 27 DEC: no
         // door frame round its mouth (drawn through the walls, half off a phone screen, it looked like a fault).
         const at = ctx.hearth;
-        return at ? { kind: 'world', x: at.x + 1.1, y: 0, z: at.z, box: false } : null;
+        return at ? { kind: 'world', x: at.x + HEARTH_RING_DX, y: 0, z: at.z, box: false } : null;
       }
       const typeId = t.object ? OBJECT_TYPE[t.object] : undefined;
       const item = typeId ? guidePiece(ctx, typeId) : undefined;

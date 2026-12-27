@@ -44,6 +44,18 @@ export const STIR_GOOD = [0.72, 1] as const;
 export const STIR_MAX_TURN = 1.25;
 export const STIR_SAVES = 0.2;
 /**
+ * THE CHOPPING GAME (27 Dec, vault 'Level-beloningen' B3): before a dish with a vegetable, mushroom or fish goes on the stove the player cuts it on the
+ * prep table: CHOP_CUTS taps. The cleaver sweeps over the next cut, from one side to the other in CHOP_SWEEP_MS; a tap within CHOP_NEAT of the middle
+ * (1 = the end of the sweep) is a neat cut. CHOP_NEED neat cuts = this batch cooks CHOP_SAVES shorter. TIME ONLY, a miss costs nothing.
+ */
+export const CHOP_CUTS = 4;
+export const CHOP_SWEEP_MS = 700;
+export const CHOP_NEAT = 0.4;
+export const CHOP_NEED = 3;
+export const CHOP_SAVES = 0.1;
+/** SKIP (owner 27 Dec): from this level the pour, the stir and the chopping may each be skipped with one tap; a skip gives the plain result. */
+export const SKIP_GAMES_LEVEL = 40;
+/**
  * How long a planted seed takes to be fully grown, by the rank of the thing it grows (step BG6). Real time, also
  * while the game is closed. The first harvest of a starter seed (common) is within about 2 minutes.
  */

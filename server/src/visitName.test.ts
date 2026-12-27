@@ -212,6 +212,35 @@ describe('GET /api/visit/name/<name>', () => {
     expect(closed.status).toBe(404);
     expect(await closed.text()).toBe(answers[0]!.body);
   });
+  it('SEND OUT: by public name, listed for the owner only, let back in by row id; unknown names say so', async () => {
+    const a = await host('Hosty', 'Cosy Corner');
+    const v = await host('Visitor', 'Rude Rudy');
+    await door(a, 'open');
+    const list = async (t: string) => (await json<{ players: { id: number; at: number; name: string | null }[] }>(await fetch(`${base}/api/rooms/blocks`, { headers: auth(t) }))).players;
+    const block = async (t: string, body: unknown) => (await send('POST', t, '/api/rooms/block', body)).status;
+    expect(await list(a)).toEqual([]);
+    expect(await block(a, { publicName: 'rude rudy', blocked: true })).toBe(200);
+    expect((await byName(v, 'Cosy Corner')).status).toBe(404);
+    const rows = await list(a);
+    expect(rows).toEqual([{ id: expect.any(Number), at: expect.any(Number), name: 'Rude Rudy' }]); // no login name, no account id
+    expect(await list(v)).toEqual([]); // the visitor is not told
+    // The login name is not a public name; the own name, bad shapes and somebody else's row change nothing.
+    expect(await block(a, { publicName: 'Visitor', blocked: true })).toBe(404);
+    expect(await block(a, { publicName: 'Cosy Corner', blocked: true })).toBe(400);
+    expect(await block(a, { publicName: 7, blocked: true })).toBe(400);
+    expect(await block(a, { id: rows[0]!.id, at: rows[0]!.at, blocked: true })).toBe(400);
+    expect(await block(a, { id: rows[0]!.id, blocked: false })).toBe(400);
+    expect(await block(v, { id: rows[0]!.id, at: rows[0]!.at, blocked: false })).toBe(404);
+    // SQLite gives a freed row id out again: a list from before must not let the next one in.
+    expect(await block(a, { id: rows[0]!.id, at: rows[0]!.at - 1, blocked: false })).toBe(404);
+    expect(await list(a)).toHaveLength(1);
+    // A name reset by an admin: still listed (nameless) and still removable.
+    db.prepare("UPDATE accounts SET public_name = NULL, public_name_key = NULL WHERE username = 'Visitor'").run();
+    expect(await list(a)).toEqual([{ id: rows[0]!.id, at: rows[0]!.at, name: null }]);
+    expect(await block(a, { id: rows[0]!.id, at: rows[0]!.at, blocked: false })).toBe(200);
+    expect(await list(a)).toEqual([]);
+    expect((await byName(v, 'Cosy Corner')).status).toBe(200);
+  });
   it('a broken URL escape is a plain 404', async () => {
     const v = await register('Visitor');
     const r = await get(v, '/api/visit/name/%E0%A4%A');

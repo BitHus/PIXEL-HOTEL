@@ -26,6 +26,8 @@ export const STONE_LIT = tone('#a8a7a6');
 /** The kitchen's own wall foot (24 Dec): brown sandstone, one with its floor; the grey one went blue away from the fire. */
 export const SANDSTONE = tone('#957a5c', PAT.stone);
 export const SANDSTONE_LIT = tone('#ae9372');
+/** The foundation under a room with land round it (27 Dec): it lies in the room's blue shade, so it is painted much warmer than it shows. */
+export const FOOTING = tone('#d3b48a', PAT.stone);
 export const STONE_DARK = tone('#74747a');
 /** Fired red stone: the ring of the cellar's stair door, nothing else. */
 export const BRICK = tone('#8a4a3a');

@@ -38,6 +38,7 @@ import { PresenceStore } from './presence.ts';
 import { RemoteAvatars3d } from './remoteAvatars3d.ts';
 import { createPublicNameCard } from './publicNameCard3d.ts';
 import { createTogether, HIGH_FIVE_MS, SELF, togetherLine, type Meeter } from './together.ts';
+import { createSendOut3d } from './sendOut3d.ts';
 import { createVisit3d, type Visit3d } from './visit3d.ts';
 import { createVisitPanel3d, type VisitPanel3d } from './visitPanel3d.ts';
 import { createWatchOffer3d } from './watchOffer3d.ts';
@@ -239,6 +240,16 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     return roomDef.def;
   }
 
+  // SEND OUT: the host puts a visitor out of the own suite and keeps them out (player card, the Online card's people and list).
+  const sendOut = createSendOut3d({
+    ui: uiRoot,
+    cloud,
+    toast: d.toast,
+    ownRoom: () => ownKey !== null && joined === `room:${ownKey}` && store.space === joined,
+    session: () => session.token,
+    changed: () => panel?.refresh(),
+  });
+
   // S3 chat (only while the server has PB_CHAT on): lines to and from the space, bubbles, Mute / Report on the Online card.
   const chat = createLiveChat3d({
     ui: d.visits?.ui ?? document.body,
@@ -262,6 +273,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
       if (await visit.visit(name)) panel.close();
     },
     joined: () => joined !== null,
+    sendOut,
   });
   // WATCH (owner L20): the space watched read-only now, the server's switch (health), and a hold after a refusal or drop.
   let watching: LiveWatchSpace | null = null;
@@ -423,6 +435,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     wave: () => d.wave?.(),
     ...(visit ? { visit: (name: string) => visit.visit(name) } : {}),
     ...(gifts ? { gift: (name: string) => gifts.pickFor(name) } : {}),
+    sendOut,
     toast: d.toast,
   });
 
@@ -705,6 +718,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
           choose: () => nameCard.open(),
         },
         openDoors: () => openDoorsNow(),
+        sentOut: (box) => void sendOut.renderList(box),
       })
     : null;
   if (panel) afterName.push(() => panel.isOpen && panel.open());

@@ -1,6 +1,7 @@
 // THE OLD PIECES (27 Dec, sheets oudmodel1 to 3): bed, hearth, pillar, chest and lamps in the hotel suite, stall, still and cask in the tavern, from four
 // sides, plus the bag. Run it on an old and a new tree for the same pictures before and after.
 // node e2e/tools/old-pieces-27dec.mjs <port> <outdir>   (VP=WxH)
+// SET=2: the second batch (sheets oudmodel4 to 8), plus the market stalls and the lantern on the land.
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 
@@ -19,8 +20,9 @@ await page.addInitScript(() => {
   localStorage.setItem('ph3d:pixel-hotel.guide-v2', JSON.stringify({ active: false, legacyDone: true, done: [], skipped: [], bonus: [] }));
 });
 const shot = (n) => page.screenshot({ path: `${out}/${n}-${vw}.png` });
-const SUITE = [['starcanopy_bed', 80, 144], ['stone_fireplace', 176, 64], ['lantern_post', 240, 80], ['glass_lamp', 144, 144], ['midwinter_lantern_post', 240, 176], ['vault_chest', 176, 176], ['brick_pillar', 144, 224]];
-const HALL = [['stall_table', 160, 200], ['renown_copper_still', 280, 200], ['renown_gilded_cask', 280, 280]];
+const SECOND = process.env.SET === '2';
+const SUITE = SECOND ? [['bone_throne', 64, 80], ['sunken_throne', 128, 64], ['bone_chair', 176, 64], ['moonveil_screen', 224, 48], ['folding_screen', 288, 48], ['stone_planter', 272, 112], ['driftwood_bench', 208, 112], ['pearl_table', 208, 176], ['coffin_table', 128, 160], ['net_hammock', 64, 192], ['bait_barrel', 272, 176]] : [['starcanopy_bed', 80, 144], ['stone_fireplace', 176, 64], ['lantern_post', 240, 80], ['glass_lamp', 144, 144], ['midwinter_lantern_post', 240, 176], ['vault_chest', 176, 176], ['brick_pillar', 144, 224]];
+const HALL = SECOND ? [['stage_boards', 160, 200], ['song_stand', 240, 180], ['footlights', 240, 230], ['thatch_rug', 280, 280]] : [['stall_table', 160, 200], ['renown_copper_still', 280, 200], ['renown_gilded_cask', 280, 280]];
 const PIECES = [...SUITE, ...HALL].map((p) => p[0]);
 /** The middle of these pieces in the middle of the screen. */
 const centre = async (types) => {
@@ -63,7 +65,7 @@ try {
   await page.waitForTimeout(1200);
   await shot('bag');
   await page.keyboard.press('Escape');
-  for (const [kind, list] of [['hotel', SUITE], ['shop', HALL]]) {
+  for (const [kind, list] of process.env.ONLY === 'land' ? [] : [['hotel', SUITE], ['shop', HALL]]) {
     log.push(...await page.evaluate(async ([kind, list]) => {
       const a = window.__ph3d.api;
       const room = a.state.rooms.find((r) => r.kind === kind);
@@ -87,6 +89,46 @@ try {
     await page.evaluate(() => window.__ph3d.rig.zoomBy(1.7));
     for (const id of ids) await turnRound(id, [id]);
     await page.evaluate(() => window.__ph3d.rig.zoomBy(1 / 1.7));
+  }
+  if (SECOND) {
+    await page.evaluate(() => window.__ph3d.places.square().enter());
+    await page.waitForFunction(() => window.__ph3d.places.square().inSquare, null, { timeout: 60000 });
+    await page.waitForTimeout(5000);
+    await shot('square');
+    await page.evaluate(() => window.__ph3d.realm.enter());
+    await page.waitForFunction(() => window.__ph3d.realm.active, null, { timeout: 60000 });
+    await page.waitForTimeout(5000);
+    await shot('land');
+    // The island's lantern post is filtered out of every land today (shared realm/gen2/land.ts), so its model is stood beside the player for the look.
+    const spot = await page.evaluate(async () => {
+      const { templateOf } = await import('/src/three/realm/realmPieces3d.ts');
+      const { realm, stage } = window.__ph3d;
+      realm.e2e.arrivalSkip();
+      const f = realm.e2e.feet;
+      const { renderer } = stage;
+      const draw = renderer.render;
+      const scene = await new Promise((ok) => { renderer.render = function (sc, cam) { if (sc.fog) { renderer.render = draw; ok(sc); } return draw.call(renderer, sc, cam); }; });
+      let Mesh = null;
+      for (const top of [scene, stage.scene]) top.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh) Mesh ??= o.constructor; });
+      for (const part of templateOf('lantern_post')) {
+        const one = new Mesh(part.geo, part.mat);
+        one.position.set(Math.floor(f.x) + 1.5, f.y, Math.floor(f.z) - 0.5);
+        scene.add(one);
+      }
+      return [!!scene, f.x, f.y, f.z];
+    });
+    log.push(spot);
+    await page.waitForTimeout(6000);
+    for (const [n, hour] of [['dag', 12], ['nacht', 23]]) {
+      await page.evaluate((h) => window.__ph3d.realm.e2e.skyHour(h), hour);
+      for (let i = 0; i < 4; i++) {
+        await page.waitForTimeout(1200);
+        await shot(`post-${n}-${i}`);
+        await page.keyboard.down('c');
+        await page.waitForTimeout(1000);
+        await page.keyboard.up('c');
+      }
+    }
   }
 } catch (e) {
   errors.push(String(e));

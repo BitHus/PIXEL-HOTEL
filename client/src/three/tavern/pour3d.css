@@ -90,6 +90,26 @@
   border-width: 0 0 4px 4px;
   rotate: 45deg;
 }
+/* SKIP (level 40): between the way back and the button. */
+#ui .pour3d-panel.skips .pour3d-back {
+  justify-self: start;
+}
+#ui .pour3d-panel .pour3d-skip {
+  grid-area: back;
+  justify-self: end;
+  width: 58px;
+  height: 62px;
+  margin-right: 6px;
+  background-image: url('../../assets/ui/knoppen/hand.webp');
+  font-size: 16px;
+}
+#ui .pour3d-skip span {
+  transform: translateY(-3px);
+}
+#ui .pour3d-panel .pour3d-skip[hidden] {
+  display: none;
+}
+#ui .pour3d-panel .pour3d-skip:active,
 #ui .pour3d-panel .pour3d-back:active {
   background-image: url('../../assets/ui/knoppen/hand-down.webp');
 }

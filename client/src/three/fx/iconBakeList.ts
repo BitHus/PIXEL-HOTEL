@@ -250,10 +250,10 @@ export const ICON_CROP_BOTTOM = (id: string): number => (id.startsWith('trophy_'
 /** ICONS R12: own bake turn (rotation y, radians) for a model whose identifying face is not its +z front at the stand turn (-0.12):
  *  0.45 = the +z face nearly square to the camera (yaw 45 deg - 0.33: anchor, coins, scarecrow arms); -0.45 = the +x face (swing sign board). */
 export const ICON_TURN: Readonly<Record<string, number>> = {
-  anchor: 0.45, scarecrow: 0.45, coin_bronze: 0.45, coin_silver: 0.45, coin_gold: 0.45, renown_swing_sign: -0.45, bone_throne: 0.3,
+  anchor: 0.45, scarecrow: 0.45, coin_bronze: 0.45, coin_silver: 0.45, coin_gold: 0.45, renown_swing_sign: -0.45, bone_throne: 0.42, bone_chair: 0.5,
   skull_lamp: 0.45, skull_trophy: 0.45, market_trade_sign: 0.45, market_price_easel: 0.3, market_stall: 0.3, claw_cabinet: 0.3, box_bed: 0.5, // MI-1: its open front (the bed inside) is the read, not the closed side
   bonbon_shelf: 0.42, sweetheart_settle: 0.3, jelly_settle: 0.3, // 27 Dec: the sweets and the seat are the read
-  register: 0.4, shelf: 0.42, pantry: 0.42, wine_rack: 0.42, linen_press: 0.42, display_case: 0.4, // 24 Dec: the front is the read at 32 px
+  register: 0.4, shelf: 0.42, pantry: 0.42, wine_rack: 0.42, linen_press: 0.42, display_case: 0.4, pot_belly_stove: 0.55, // 24 Dec: the front is the read at 32 px
 };
 /** ICON AUDIT R5: a furniture icon built by fx/objectCharms3d.ts instead of the bare world model (the model stays as it is): the
  *  Best-Catch Plaque's model is empty (the room mounts the record fish live), so its picture mounts a fish (fx/showcaseCharm3d.ts). */

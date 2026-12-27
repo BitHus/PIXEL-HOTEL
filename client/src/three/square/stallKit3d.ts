@@ -3,6 +3,7 @@
 // warm honey brown, cloth is off-white, iron is grey, and only a lantern or a fire glows. The camera always looks down at 30 degrees, so
 // undersides are left out. Stall frame: x 0..3 along the counter, z 0 = the back edge, y up. Baked into one mesh a stall. No rules here.
 import * as THREE from 'three';
+import { isPaletteName, paletteColor } from '@pixel-hotel/shared';
 import { painted, type Pattern } from '../nature/paint3d.ts';
 import { COUNTER_H } from './stallBooths3d.ts';
 import { boxFaces, poly, tube, type Tone } from './townPieces3d.ts';
@@ -11,8 +12,9 @@ export type T = THREE.Object3D;
 export type V3 = [number, number, number];
 
 const shades = new Map<string, THREE.MeshStandardMaterial>();
-/** An in-between shade (3D materials only: CLAUDE.md 12). `glow` > 0 = a light source: lantern glass and the forge fire, nothing else. */
-export function shade(color: string, glow = 0): THREE.Material {
+/** A palette name or an in-between shade (3D materials only: CLAUDE.md 12). `glow` > 0 = a light source: lantern glass and the forge fire, nothing else. */
+export function shade(name: string, glow = 0): THREE.Material {
+  const color = isPaletteName(name) ? paletteColor(name) : name;
   const key = `${color}:${glow}`;
   let m = shades.get(key);
   if (!m) {
@@ -105,6 +107,8 @@ export function round(t: T, rTop: number, rBottom: number, h: number, c: Tone, x
 /** A flat round top at height y. */
 export function lid(t: T, r: number, c: Tone, x: number, y: number, z: number, sides = 8): THREE.Mesh {
   const geo = new THREE.CircleGeometry(r, sides, Math.PI / 4).rotateX(-Math.PI / 2);
+  // A fan from its first corner instead of from the middle: two triangles fewer, the same flat face.
+  geo.setIndex(Array.from({ length: sides - 2 }, (_, i) => [1, i + 2, i + 3]).flat());
   const m = new THREE.Mesh(geo, typeof c === 'string' ? shade(c) : c);
   m.position.set(x, y, z);
   t.add(m);

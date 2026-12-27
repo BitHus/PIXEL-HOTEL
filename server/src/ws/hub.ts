@@ -111,6 +111,8 @@ export interface LiveHub {
   newcomers: (id: LiveSpaceId) => number;
   /** AD6: a cloud save of this account was stored: re-check the look its member is seen in (a change is re-sent as 'joined'). */
   saveStored: (accountId: number) => void;
+  /** SEND OUT: puts everyone out of a visited room who may not be there now (the sweep does the same every LIVE_SWEEP_MS). */
+  checkRooms: () => void;
 }
 
 export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
@@ -407,6 +409,13 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
     wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
   });
 
+  /** S2: the host closed the door (or sent this visitor out): out of the room, the socket stays. */
+  const checkRoom = (c: Conn): void => {
+    if (!c.space || c.accountId === null || !isRoom(c.space.def.id) || roomOk(c.space.def.id, c.accountId)) return;
+    send(c, { t: 'error', code: 'door_closed' });
+    leaveSpace(c);
+  };
+
   const sweep = (): void => {
     const t = now();
     const wsOn = on('PB_WS');
@@ -437,11 +446,7 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
       else if ((!presenceOn || (parkOff && c.space?.def.id === 'park')) && c.space) {
         send(c, { t: 'error', code: 'space_closed' });
         leaveSpace(c);
-      } else if (c.space && c.accountId !== null && isRoom(c.space.def.id) && !roomOk(c.space.def.id, c.accountId)) {
-        // S2: the host closed the door (or blocked this visitor): out of the room, the socket stays.
-        send(c, { t: 'error', code: 'door_closed' });
-        leaveSpace(c);
-      }
+      } else checkRoom(c);
     }
   };
   const timer = setInterval(sweep, LIVE_SWEEP_MS);
@@ -456,6 +461,9 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
 
   return {
     sweep,
+    checkRooms: () => {
+      for (const c of [...conns]) checkRoom(c);
+    },
     closeAll,
     get sockets() {
       return conns.size;

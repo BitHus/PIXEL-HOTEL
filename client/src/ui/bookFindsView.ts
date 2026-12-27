@@ -22,8 +22,6 @@ import { rarityNameEl } from './rarityName.ts';
 import { contentRows, pct, TIER_WORD } from './surpriseCardText.ts';
 import './bookFinds.css';
 
-const TIERS = Object.keys(TIER_WORD);
-
 export interface FindsHooks {
   icon(url: string, seen: boolean): HTMLElement;
   nameOf(id: string): string;
@@ -54,14 +52,13 @@ export function findsSets(page: readonly FindsSet[], h: FindsHooks): HTMLElement
     c.setAttribute('aria-label', `${title}, ${t.opened > 0 ? `opened ${t.opened}` : 'not found yet'}`);
     h.tappable(c, `finds:${s.id}:${t.tier}`, () => {
       const inside = el('div', 'finds-inside');
-      const steps = s.source.trigger.servedFor as number[] | undefined;
       for (const r of findsInside(s, t, pieces, h.nameOf)) inside.append(el('span', '', r.name), el('span', '', r.chance));
       return [
         h.sheetHead(url, title, t.opened > 0),
         h.factList([{ label: 'Opened', value: t.opened > 0 ? String(t.opened) : 'Not yet' }, ...(t.at > 0 ? [{ label: 'First', value: dateLabel(t.at) }] : []), { label: 'Where', value: s.where }]),
-        // The evening chest has no luck in its tier: the guests who paid that night decide.
-        ...(steps
-          ? [el('div', 'finds-sub', `When it is ${TIER_WORD[t.tier]}`), h.factList([{ label: 'Guests who paid', value: `${steps[TIERS.indexOf(t.tier)]} or more` }])]
+        // The event chest has no luck in its tier: always the same one, once an event.
+        ...(s.source.fixedTier
+          ? [h.factList([{ label: 'How often', value: 'One each festival' }])]
           : [el('div', 'finds-sub', `How often it is ${TIER_WORD[t.tier]}`), h.factList(findsTierChances(s.source, t.tier).filter((l) => l.p > 0).map((l) => ({ label: l.label, value: pct(l.p) })))]),
         el('div', 'finds-sub', 'Chance to be inside'),
         inside,

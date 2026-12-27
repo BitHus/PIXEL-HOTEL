@@ -36,7 +36,7 @@ import { buildHallShell, HALL_BASE, HALL_LAMPS } from './castle/hallShell.ts';
 import type { Lamplit } from './core/stage.ts';
 import { type PoolDisc, poolGeometry, poolMaterial, wallSpans, type YieldBox } from './room/shell/shellKit.ts';
 import type { PoolSpot } from './room/shell/lightPoolPlan.ts';
-import { BEAM, IRON, PANEL, RAIL, STONE, STONE_DARK, STONE_LIT, SANDSTONE, SANDSTONE_LIT } from './room/shell/tones.ts';
+import { BEAM, FOOTING, IRON, PANEL, RAIL, STONE, STONE_DARK, STONE_LIT, SANDSTONE, SANDSTONE_LIT } from './room/shell/tones.ts';
 import { LIMEWASH } from './room/houseMaterial.ts';
 import { lookFor, type StyleLook, styleMaterial, WALL_SPAN } from './room/styleLooks.ts';
 
@@ -340,11 +340,11 @@ function floorCell(c: number, r: number, on: (c: number, r: number) => boolean):
 /**
  * TAVPERF 10 DEC: a floor-cell box (a tile, a foundation block) without the faces nobody can see: the BOTTOM (the camera always looks down
  * on a room) and every SIDE that touches the same box of the next floor cell (inside the floor, covered on both sides). The top and the
- * room's outer sides stay. The start tavern's floor and foundation drop about 4,000 triangles. Exported for the tests.
+ * room's outer sides stay. The start tavern's floor and foundation drop about 4,000 triangles. `covered`: the top too (the foundation lies under the tiles). Exported for the tests.
  */
-export function hiddenFacesOff(g: THREE.BoxGeometry, c: number, r: number, on: (c: number, r: number) => boolean): THREE.BufferGeometry {
+export function hiddenFacesOff(g: THREE.BoxGeometry, c: number, r: number, on: (c: number, r: number) => boolean, covered = false): THREE.BufferGeometry {
   // BoxGeometry's faces in order: +x, -x, +y (top), -y (bottom), +z, -z.
-  const hide = [on(c + 1, r), on(c - 1, r), false, true, on(c, r + 1), on(c, r - 1)];
+  const hide = [on(c + 1, r), on(c - 1, r), covered, true, on(c, r + 1), on(c, r - 1)];
   const idx = g.index!;
   const keep: number[] = [];
   g.groups.forEach((gr, i) => {
@@ -528,6 +528,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   const shell = shellOn();
   const home = shell && isHomeRoom(room);
   const court = room.shape === 'castle_hall'; // 25 Dec: the great hall: its own walls and floor (castle/hallShell.ts) in a castle court (yard/yard3d.ts)
+  const lobby = shell && room.shape === 'grand_lobby'; // 27 Dec: the Grand Hotel's lobby lies in the same garden as your own room
   const wear = shell ? createFloorWear(room) : null;
   const hz = doorZ - 2.6;
   const ax = tavern && shell ? kitchenRoomRect(room) : null; // KITCHEN APART (SAVE 56): the kitchen room (else the open annex)
@@ -563,6 +564,8 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     }
     return w.group;
   };
+  /** The foundation: fieldstone where a yard lies round the room (27 Dec: 'night' read as a black rim on the snow); dark in the cellar's earth and on an island. */
+  const footing = shell && (tavern || home || lobby) ? FOOTING : 'night';
   let n = 0;
   let signX = doorCx + 1.64;
   for (let r = 0; r < rows; r++) {
@@ -578,9 +581,9 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
       tile.receiveShadow = true;
       wear?.(tile, c, r, style);
       floorGroup.add(tile);
-      // Foundation under the cell (never seen from above: no shadow). TAVPERF: without its hidden bottom and inner sides.
-      const base = box(stat, 1, 0.45, 1, court ? HALL_BASE : 'night', c + 0.5, -0.65, r + 0.5, 0);
-      base.geometry = hiddenFacesOff(base.geometry as THREE.BoxGeometry, c, r, on);
+      // Foundation under the cell (never seen from above: no shadow). TAVPERF: without its hidden bottom, top and inner sides.
+      const base = box(stat, 1, 0.45, 1, court ? HALL_BASE : footing, c + 0.5, -0.65, r + 0.5, 0);
+      base.geometry = hiddenFacesOff(base.geometry as THREE.BoxGeometry, c, r, on, true);
       base.castShadow = false;
       for (const [dx, dz] of [[0, -1], [0, 1], [-1, 0], [1, 0]] as const) {
         if (court || on(c + dx, r + dz)) continue;
@@ -643,6 +646,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     buildOuterStep(stat, doorCx, doorZ);
   } else if (!cellar && !court) {
     group.add(front);
+    if (lobby) buildOuterStep(stat, doorCx, doorZ); // the garden lies lower than the floor
     for (const sx of [-1.08, 1.08]) {
       box(front, 0.2, 1.9, 0.3, trim, doorCx + sx, 0, doorZ + 0.08);
       box(front, 0.16, 0.24, 0.16, mat('gold', 1.4), doorCx + sx * 1.14, 1.35, doorZ + 0.3);
@@ -687,8 +691,8 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
    * read as a lone brick block); fireWall still picks the built-in hall hearth's look and spot. */
   const hearthWall = tavern ? dirGroup(-1, 0) : null;
   let smoke: ChimneySmoke | null = null;
-  // OUTSIDE 24 DEC (yard/yardPlan.ts): the village round the tavern, the hotel garden round your own room, the court round the great hall.
-  const yard = shell && (tavern || home || court) ? buildYard({ theme: tavern ? 'village' : court ? 'court' : 'garden', w: cols, h: rows, doorX: doorCx, inside: on }) : null;
+  // OUTSIDE 24 DEC (yard/yardPlan.ts): the village round the tavern, the hotel garden round your own room and the hotel's lobby, the court round the great hall.
+  const yard = shell && (tavern || home || court || lobby) ? buildYard({ theme: tavern ? 'village' : court ? 'court' : 'garden', w: cols, h: rows, doorX: doorCx, inside: on }) : null;
   if (yard) group.add(yard.group);
   let fireLight: THREE.PointLight | null = null;
   const fireSpots: (ShellFlame & { kitchen: boolean })[] = [];
@@ -794,7 +798,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   const cz = room.h / U / 2;
   const radius = Math.hypot(cx, cz) + 3.4;
   // CELLAR 13 DEC: the cellar is dug into dark earth (no grass, no pines, no flowers, no fireflies: it is under the tavern).
-  // OUTSIDE 24 DEC: the tavern, your own room and the great hall stand in a yard (above), every other room keeps its island.
+  // OUTSIDE 24 DEC: the tavern, your own room, the lobby and the great hall stand in a yard (above), every other room keeps its island.
   if (!yard) cyl(stat, radius, radius - 0.4, 0.5, cellarShellOn ? new THREE.MeshBasicMaterial({ color: hex('ink'), toneMapped: false, fog: false }) : 'forest', cx, -1.15, cz, 40).castShadow = false;
   // T13C-5 (artist 17 Dec): the cellar has no floating rock under it: its earth melts into the dark backdrop (World.backdrop).
   if (!cellarShellOn && !yard) {
@@ -915,7 +919,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   const lite = isPublicRoomId(room.id) || tavern || room.kind === 'hotel' || cellarShellOn ? { lite: true, chunk: ROOM_CHUNK, lean: room.shape.startsWith('grand_') || court || ((tavern || cellarShellOn) && tavernLeanOn()), untiled: tavern || cellarShellOn, house: tavern || home, ...(tavern || home ? { paint: 'shell' as const } : {}) } : { lite: false };
   // R21-CELLAR-1a / R22-KITCHEN-2: the loam beds (farm.ts cellarLoamCells) as one bed with a plank kerb (room/shell/loamBed.ts).
   buildLoamBed(stat, cellarLoamCells(room), cols, rows);
-  mergeStatic(stat, lite);
+  mergeStatic(stat, lobby ? { ...lite, house: true, paint: 'shell' } : lite); // the lobby's fieldstone foundation and step; its walls keep their own look
   mergeStatic(floorGroup);
   if (!cellar) mergeStatic(front, lite);
   if (oakDoor) mergeStatic(doorLamps, lite);

@@ -341,6 +341,30 @@ it('distinguishes cellar collection from missing stations and ignores shortcuts 
   expect(toast).toHaveBeenCalledWith(expect.stringContaining('Return to the tavern to fill the food counter.'));
 });
 
+it('the chopping game comes first: its taps go with the dish, a skip sends none, going away cooks nothing', async () => {
+  const api = { startCook: vi.fn().mockResolvedValue(true) };
+  const toast = vi.fn();
+  const chopFirst = vi.fn();
+  createTavernPanels({} as HTMLElement, {
+    api, store: { refresh: vi.fn(), skills: {}, player: { seen: {} }, view: { cooks: [], renown: { renown: 0 } } }, panels: { add: vi.fn() }, toast, chopFirst,
+  } as unknown as TavernPanelHooks);
+  const stove = vi.mocked(createCookingPanel).mock.calls.at(-1)![1];
+  const soup = getFoodType('carrot_soup');
+  const cook = async (): Promise<void> => { stove.start(2, soup, 2); await new Promise((r) => setTimeout(r)); };
+  chopFirst.mockReturnValue(Promise.resolve(null));
+  await cook();
+  expect(api.startCook).not.toHaveBeenCalled();
+  expect(toast).toHaveBeenCalledWith(expect.stringContaining('still in your bag'));
+  chopFirst.mockReturnValue(Promise.resolve([350, 350, 350, 350]));
+  await cook();
+  expect(api.startCook).toHaveBeenLastCalledWith(2, soup.id, 2, [350, 350, 350, 350]);
+  for (const nothing of [Promise.resolve([]), null]) {
+    chopFirst.mockReturnValue(nothing);
+    await cook();
+    expect(api.startCook).toHaveBeenLastCalledWith(2, soup.id, 2);
+  }
+});
+
 it('hands the split to the next free barrel only on success and forgets it after brewing', async () => {
   const api = {
     startCook: vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true),

@@ -2,7 +2,7 @@
 // 6-character visit code; 'public' also lists the room on the Rooms board. A visitor only ever gets the stored ROOM VIEW (roomView.ts), which the
 // server builds from the host's accepted save, never from anything a client says about a room. Block and report are stored for later moderation.
 
-import { newPublicNameProblem, publicNameAllowed, publicNameSkeleton, readSave, type GameState } from '@pixel-hotel/shared';
+import { newPublicNameProblem, publicNameAllowed, publicNameSkeleton, readSave, type GameState, type SentOutPlayer } from '@pixel-hotel/shared';
 import { randomInt } from 'node:crypto';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import type { Db } from './db.ts';
@@ -195,6 +195,30 @@ export function setBlock(db: Db, ownerId: number, username: unknown, blocked: un
     else db.prepare('DELETE FROM visit_blocks WHERE owner_id = ? AND blocked_id = ?').run(ownerId, target.id);
   }
   return true;
+}
+
+/** SEND OUT (27 Dec): the same by PUBLIC NAME (a client never knows a login name). An unknown name says so: the host must not think somebody is out who is not. */
+export function setBlockByPublicName(db: Db, ownerId: number, rawName: unknown, blocked: unknown, now: number): 'ok' | 'bad_request' | 'no_player' {
+  if (typeof rawName !== 'string' || rawName.length > PUBLIC_NAME_MAX || typeof blocked !== 'boolean') return 'bad_request';
+  // Straight on the stored key, not through cleanPublicName: a name claimed under older rules must still be sendable out.
+  const target = db.prepare('SELECT id FROM accounts WHERE public_name_key = ?').get(publicNameKey(rawName.trim())) as { id: number } | undefined;
+  if (!target) return 'no_player';
+  if (target.id === ownerId) return 'bad_request';
+  if (blocked) db.prepare('INSERT OR IGNORE INTO visit_blocks (owner_id, blocked_id, created_at) VALUES (?, ?, ?)').run(ownerId, target.id, now);
+  else db.prepare('DELETE FROM visit_blocks WHERE owner_id = ? AND blocked_id = ?').run(ownerId, target.id);
+  return 'ok';
+}
+
+/** Lets a player back in by the row of listBlocks; only ever the owner's own row. SQLite uses a row id again, so the time it was made must match too:
+ *  a list from before never lets somebody else in ('not_found'). */
+export function unblockById(db: Db, ownerId: number, id: unknown, at: unknown): 'ok' | 'bad_request' | 'not_found' {
+  if (!Number.isSafeInteger(id) || !Number.isSafeInteger(at)) return 'bad_request';
+  return db.prepare('DELETE FROM visit_blocks WHERE rowid = ? AND owner_id = ? AND created_at = ?').run(id, ownerId, at).changes > 0 ? 'ok' : 'not_found';
+}
+
+/** The players this owner sent out, newest first: the row id, when, and the public name now (null after a reset). Never a login name or account id. */
+export function listBlocks(db: Db, ownerId: number): SentOutPlayer[] {
+  return db.prepare('SELECT b.rowid AS id, b.created_at AS at, a.public_name AS name FROM visit_blocks b JOIN accounts a ON a.id = b.blocked_id WHERE b.owner_id = ? ORDER BY b.created_at DESC, b.rowid DESC').all(ownerId) as SentOutPlayer[];
 }
 
 export function isBlocked(db: Db, ownerId: number, visitorId: number): boolean {

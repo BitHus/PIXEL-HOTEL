@@ -5,13 +5,14 @@
 // upright 360 x 780 phone) AND the sun's shadow pass (every caster: the sun's box holds the whole lobby). The dolls are skinned (people/,
 // a browser draws them): they count by measured allowances, only those inside the window (lobbyLife3d.ts culls the rest, padded bounds).
 // Headless: no WebGL, a no-op canvas.
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { BUILD_CELL, LOBBY_LIFE, lobbyScene } from '@pixel-hotel/shared';
 import { U } from '../kit.ts';
 import { readFileSync } from 'node:fs';
 import { DOWN_CULL_NY, LEAN_SUN, SHADOW_ONLY_LAYER } from '../room/mergeStatic.ts';
 import { RoomView3d } from '../room/roomView.ts';
+import { landTris } from '../yard/landTris.ts';
 import { DOLL_CULL_PAD, frustumOf, windowCamera } from '../square/squareQuadrants.ts';
 import { buildHotelProps } from './hotelScene3d.ts';
 import { viewItemsOf } from './publicGuard.ts';
@@ -51,7 +52,10 @@ function buildLobby(): { scene: THREE.Scene; view: RoomView3d } {
 }
 
 describe('HOTEL 13 DEC the Grand Hotel lobby stays inside the phone budget', () => {
-  it(`the lobby at its worst camera window stays under ${TRIS_MAX} triangles and ${CALLS_GUARD} draw calls (main + shadow pass)`, () => {
+  afterEach(() => void vi.useRealTimers());
+  // 27 Dec: the hotel garden lies round the lobby and dresses for the season.
+  it.each(['2026-12-27', '2027-04-15', '2027-07-15', '2027-10-15'])(`the lobby at its worst camera window stays under ${TRIS_MAX} triangles and ${CALLS_GUARD} draw calls (main + shadow pass), garden of %s`, (day) => {
+    vi.setSystemTime(new Date(`${day}T12:00:00Z`));
     const { scene, view } = buildLobby();
     const room = view.room;
     const main: THREE.Mesh[] = [];
@@ -81,7 +85,7 @@ describe('HOTEL 13 DEC the Grand Hotel lobby stays inside the phone budget', () 
           for (const m of main) {
             if (m.frustumCulled && !f.intersectsObject(m)) continue;
             mainCalls++;
-            mainTris += trisOf(m);
+            mainTris += m.name === 'yardLand' ? landTris(m as THREE.BatchedMesh, f) : trisOf(m); // the garden: only the tiles in view
           }
           const figures = still.filter((p) => f.intersectsSphere(ball(p))).length + (porter.some((p) => f.intersectsSphere(ball(p))) ? 1 : 0);
           const calls = mainCalls + shadowCalls + figures * FIGURE.calls + PLAYER.calls + LIVE.calls;
