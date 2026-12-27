@@ -14,6 +14,17 @@
 
 **GAMEPLAY PER AREA (owner 22 Dec: it must be clear for everything):** for every area the player sees what to do, what the choice is and what it gives, and each area feeds another (vault 03 Ontwerp/Spelen per onderdeel.md). A feature is done only when that is visible without explanation.
 
+## 28 DEC: AFTER SAVE 81 (manager)
+
+1. Release: claude/bundle-21dec is green (cb552f505, SAVE 81); not live yet. Backup, server first, then site.
+2. Safety: closing a room must not block reports (vault: Vijf kleine verbeteringen).
+3. Ten verified client bugs (pixel-hotel-team/audit-27dec/bugs-fixplan.md).
+4. Merge eersteuur29 (one staging test fails); review Codex code branches before anything is merged.
+5. Phone quality plan (telefoon-plan.md); tavern mood 14 points (herberg-sfeer.md); land and farm 21 ideas (land-ideeen.md).
+6. Owner-chosen: hotel room list B (photo cards); build all new sheets (furniture, wings, capes, pets).
+7. Codex does: bug hunts, server and phone checks, research, first 3D models, drawing prompts. Claude: steering, judging, saves, release.
+
+
 ## 27 DEC: ORDER (owner: "do what you think is good for the roadmap"; nothing removed)
 
 Top ten, in this order as builders come free (small first):
