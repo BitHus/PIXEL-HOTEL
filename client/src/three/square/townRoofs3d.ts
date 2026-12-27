@@ -125,7 +125,7 @@ function slope(r: THREE.Object3D, len: number, run: number, yAt: (u: number) => 
 }
 
 /** The whole roof of a house in its local frame: two tiled slopes, the ridge cap, finials, gable ends with timber framing. */
-export function roof(p: THREE.Object3D, h: HouseDims, look: FacadeLook, seed: number, snow: boolean): void {
+export function roof(p: THREE.Object3D, h: HouseDims, look: FacadeLook, seed: number, snow: boolean, far = false): void {
   const r = new THREE.Group();
   // The roof frame: ridge along its own x. A gable-front house turns it a quarter.
   const wallLen = h.ridge === 'x' ? h.W : h.D + h.jut;
@@ -137,7 +137,7 @@ export function roof(p: THREE.Object3D, h: HouseDims, look: FacadeLook, seed: nu
   const cap: Tone = look.tavern ? look.ridge : tileTone(look.tiles[0], 0.4);
   slope(r, len, h.half, yAt, 1, look, seed, snow, edge);
   slope(r, len, h.half, yAt, -1, look, seed + 1, snow, edge);
-  if (snow) gableSnow(r, { len: len + 0.02, run: h.half, yAt: (u) => yAt(u) + BASE + LIP, seed });
+  if (snow) gableSnow(r, { len: len + 0.02, run: h.half, yAt: (u) => yAt(u) + BASE + LIP, seed, small: far });
   // The RIDGE CAP: a saddle of two boards over the top courses, closed at both ends.
   const top = h.ridgeY + BASE + 0.085;
   const cu = 0.2;
@@ -224,19 +224,19 @@ export function chimney(p: THREE.Object3D, h: HouseDims, kind: ChimneyKind, snow
     plate(p, 0.1, 0.1, 'outline', c.x + dx, y + 0.17, c.z, 'y');
   };
   if (kind === 'brick') {
-    painted(shell(p, 0.46, c.y - 0.1 - base, 0.46, tint('rust', 'oak', 0.4), c.x, base, c.z), 'brick');
-    shell(p, 0.54, 0.1, 0.54, 'clay', c.x, c.y - 0.1, c.z);
+    painted(boxFaces(p, 0.46, c.y - 0.1 - base, 0.46, tint('rust', 'oak', 0.4), c.x, base, c.z, [0, 1, 4, 5]), 'brick');
+    boxFaces(p, 0.54, 0.1, 0.54, 'clay', c.x, c.y - 0.1, c.z, snow ? [0, 1, 4, 5] : [0, 1, 2, 4, 5]);
     if (snow) return void pillow(p, 0.64, 0.64, 0.24, c.x, c.y, c.z);
     pot(-0.11, c.y);
     pot(0.11, c.y);
   } else if (kind === 'stone') {
-    shell(p, 0.52, c.y - 0.07 - base, 0.52, 'silver', c.x, base, c.z);
-    shell(p, 0.64, 0.07, 0.64, capTone, c.x, c.y - 0.07, c.z);
+    boxFaces(p, 0.52, c.y - 0.07 - base, 0.52, 'silver', c.x, base, c.z, [0, 1, 4, 5]);
+    boxFaces(p, 0.64, 0.07, 0.64, capTone, c.x, c.y - 0.07, c.z, snow ? [0, 1, 4, 5] : [0, 1, 2, 4, 5]);
     if (snow) return void pillow(p, 0.74, 0.74, 0.26, c.x, c.y, c.z);
     pot(0, c.y);
   } else {
-    painted(shell(p, 0.32, c.y - 0.08 - base, 0.32, tint('clay', 'rust', 0.45), c.x, base, c.z), 'brick');
-    shell(p, 0.42, 0.08, 0.42, capTone, c.x, c.y - 0.08, c.z);
+    painted(boxFaces(p, 0.32, c.y - 0.08 - base, 0.32, tint('clay', 'rust', 0.45), c.x, base, c.z, [0, 1, 4, 5]), 'brick');
+    boxFaces(p, 0.42, 0.08, 0.42, capTone, c.x, c.y - 0.08, c.z, snow ? [0, 1, 4, 5] : [0, 1, 2, 4, 5]);
     if (snow) return void pillow(p, 0.5, 0.5, 0.2, c.x, c.y, c.z);
     pot(0, c.y);
   }

@@ -57,10 +57,10 @@ function box3(p: P, x: number, y: number, z: number, blooms: readonly Tone[]): v
 /** The walls of a one-floor body: plaster over a fieldstone foot, timber corners and a top beam on all four sides. */
 function walls(g: P, h: HouseDims, body: Tone, pat: 'plaster' | 'stone' | 'planks', timber: Tone | null): void {
   const { W, D, wallH } = h;
-  painted(shell(g, W - 0.08, wallH, D - 0.08, body, 0, 0, 0), pat);
+  painted(boxFaces(g, W - 0.08, wallH, D - 0.08, body, 0, 0, 0, [0, 1, 4, 5]), pat);
   if (pat !== 'stone') painted(shell(g, W + 0.02, 0.36, D + 0.02, 'steel', 0, 0, 0), 'stone');
   if (!timber) return;
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) shell(g, 0.16, wallH, 0.16, timber, sx * (W / 2 - 0.06), 0, sz * (D / 2 - 0.06));
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) boxFaces(g, 0.16, wallH, 0.16, timber, sx * (W / 2 - 0.06), 0, sz * (D / 2 - 0.06), [0, 1, 4, 5]);
   shell(g, W + 0.04, 0.12, D + 0.04, timber, 0, wallH - 0.14, 0);
 }
 
@@ -99,7 +99,7 @@ function bellRoof(g: P, b: TownBuilding, h: HouseDims, look: FacadeLook, snow: b
     // One pillow over the hips: the surface at k from the ridge to the eave, kinked where the lower skirt begins.
     const y = (k: number): number => (k < 0.56 ? y0 + ((y1 - y0) * k) / 0.56 : y1 + 0.06 + ((y2 + 0.05 - y1 - 0.06) * (k - 0.56)) / 0.44);
     ringSnow(g, {
-      sides: 4, lobes: 2, seed: Math.round(W * 7 + D * 3 + b.col), mid: 0.45, thick: 0.2, tip: 0.93, notch: 0.72,
+      sides: 4, lobes: 2, seed: Math.round(W * 7 + D * 3 + b.col), mid: 0.6, thick: 0.2,
       at: (t, k) => {
         const s = Math.floor(t * 4 + 1e-6) % 4;
         const f = t * 4 - Math.floor(t * 4 + 1e-6);
@@ -232,7 +232,7 @@ function barn(g: P, h: HouseDims, look: FacadeLook, snow: boolean): void {
       for (const sx of [-1, 1] as const) poly(r, 'walnut', [[sx * len / 2, y0 + 0.03, s * u0], [sx * len / 2, y1 + 0.03, s * u1], [sx * len / 2, y1 - 0.13, s * u1], [sx * len / 2, y0 - 0.13, s * u0]], [sx, 0, 0]);
       if (i === 1) poly(r, 'walnut', [[-len / 2, y1 - 0.13, s * u1], [len / 2, y1 - 0.13, s * u1], [len / 2, y1 + 0.02, s * u1], [-len / 2, y1 + 0.02, s * u1]], [0, 0, s]);
     }
-  if (snow) gableSnow(r, { len: len + 0.02, run: half, yAt: (u) => { const [a, b] = u < prof[1]![0] ? [prof[0]!, prof[1]!] : [prof[1]!, prof[2]!]; return a[1] + ((b[1] - a[1]) * (u - a[0])) / (b[0] - a[0]) + 0.02; }, seed: Math.round(W * 11 + D), mid: 0.54, tip: 0.93, notch: 0.72 });
+  if (snow) gableSnow(r, { len: len + 0.02, run: half, yAt: (u) => { const [a, b] = u < prof[1]![0] ? [prof[0]!, prof[1]!] : [prof[1]!, prof[2]!]; return a[1] + ((b[1] - a[1]) * (u - a[0])) / (b[0] - a[0]) + 0.02; }, seed: Math.round(W * 11 + D), mid: 0.56 });
   else shell(r, len + 0.06, 0.1, 0.22, look.ridge, 0, ridgeY - 0.03, 0);
   // The board gables.
   const gx = len / 2 - 0.2;
@@ -291,7 +291,7 @@ function windmill(g: P, h: HouseDims, look: FacadeLook, snow: boolean): void {
   tower(R * 0.72, R * 0.7, 3.8, 4.0, 'walnut', 'planks');
   const cap = tileTone('crimson');
   tower(R * 0.8, R * 0.5, 3.98, 4.72, cap, 'tiles');
-  if (snow) ringSnow(g, { sides: 8, seed: 5, mid: 0.6, thick: 0.18, tip: 0.94, notch: 0.8, at: (t, k) => { const [r, y] = k < 0.62 ? [(R * 0.5 * k) / 0.62, 5.3 - (0.58 * k) / 0.62] : [R * 0.5 + (R * 0.3 * (k - 0.62)) / 0.38, 4.72 - (0.74 * (k - 0.62)) / 0.38]; const a = t * Math.PI * 2 + Math.PI / 8; return [Math.sin(a) * r, y, Math.cos(a) * r]; } });
+  if (snow) ringSnow(g, { sides: 8, seed: 5, mid: 0.6, thick: 0.18, at: (t, k) => { const [r, y] = k < 0.62 ? [(R * 0.5 * k) / 0.62, 5.3 - (0.58 * k) / 0.62] : [R * 0.5 + (R * 0.3 * (k - 0.62)) / 0.38, 4.72 - (0.74 * (k - 0.62)) / 0.38]; const a = t * Math.PI * 2 + Math.PI / 8; return [Math.sin(a) * r, y, Math.cos(a) * r]; } });
   else tower(R * 0.5, 0.02, 4.72, 5.3, cap, 'tiles');
   cone(g, 0.08, 0.4, 'gold', 0, 5.22, 0);
   // The axle stub.

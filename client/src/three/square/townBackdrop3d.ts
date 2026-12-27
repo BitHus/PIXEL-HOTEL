@@ -166,7 +166,7 @@ function sideTemplate(side: BackdropSide, w: number, h: number, exits: readonly 
         typeId: `town_h_${hw}x${hd}`, col: Math.round(x - hw / 2), row: Math.round(-1.3 - v - hd / 2), w: hw, d: hd, floors: 1, front: 'down',
         roof: i % 2 ? 'crimson' : 'slate', name: `Castle hall ${i}`, block: 'castle_yard',
       };
-      houseFacade(t, b, facadeLook(b, OUTSKIRT_LOOK_INDEX + i), snow);
+      houseFacade(t, b, facadeLook(b, OUTSKIRT_LOOK_INDEX + i), snow, true);
     });
     // A few round trees on the lawns (between the halls and the path).
     const leaf = tint(seasonLeaf('green'), 0.12, snow);
@@ -179,7 +179,7 @@ function sideTemplate(side: BackdropSide, w: number, h: number, exits: readonly 
   // house builder) stands outside the south wall and the side walls, and a kitchen garden lies behind every other one.
   const mine = outskirts.filter((o) => o.side === side);
   mine.forEach((o, i) => {
-    houseFacade(t, o.b, facadeLook(o.b, OUTSKIRT_LOOK_INDEX + i), snow);
+    houseFacade(t, o.b, facadeLook(o.b, OUTSKIRT_LOOK_INDEX + i), snow, true);
     if (snow || hash2(i, 3, salt + 20) < 0.5) return;
     const gu = (along ? o.b.col : o.b.row) + (along ? o.b.w : o.b.d) / 2;
     const gv = OUTSKIRT_GAP + (along ? o.b.d : o.b.w) + 1.2;

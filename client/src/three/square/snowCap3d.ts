@@ -94,37 +94,39 @@ export interface GableSnow {
   mid?: number;
 }
 /** How far the lowest notch lies down the slope (share of the run): tiles above it are never seen. */
-export const SNOW_NOTCH = 0.6;
+export const SNOW_NOTCH = 0.74;
 
 /** Snow over a ridge (along x, z 0) and both slopes. */
 export function gableSnow(p: P, o: GableSnow): THREE.Mesh {
   const { len, run, yAt, seed, small } = o;
-  const [tip, notch, th] = [o.tip ?? 0.9, o.notch ?? SNOW_NOTCH + 0.06, o.thick ?? 0.2];
-  const n = Math.max(1, Math.round(len / (o.lobe ?? 1.15)));
+  const [tip, notch, th] = [o.tip ?? 0.93, o.notch ?? SNOW_NOTCH + 0.05, o.thick ?? 0.2];
+  const n = Math.max(1, Math.round(len / (o.lobe ?? 1.35)));
   const [half, out] = [len / 2, 0.05];
   const rnd = (k: number, s: number): number => hash2(k + 3, seed % 97, s) - 0.5;
   /** A row from end to end; at both ends it turns down over the roof's edge. */
-  const row = (ts: readonly number[], at: (t: number, i: number) => { u: number; h: number; shade: number }, s: 1 | -1): Dot[] => {
+  const row = (ts: readonly number[], at: (t: number, i: number) => { u: number; h: number; shade: number }, s: 1 | -1, ends = true): Dot[] => {
     const dots = ts.map((t, i) => {
       const q = at(t, i);
       return { t, x: (t - 0.5) * (len - 0.1), y: yAt(q.u) + q.h, z: s * q.u, shade: q.shade };
     });
+    if (!ends) return dots;
     const end = (d: Dot, e: 1 | -1): Dot => ({ t: e < 0 ? -0.05 : 1.05, x: e * (half + out), y: yAt(Math.abs(d.z)) - 0.02, z: d.z, shade: 0.75 });
     return [end(dots[0]!, -1), ...dots, end(dots[dots.length - 1]!, 1)];
   };
-  const plain = Array.from({ length: n + 1 }, (_v, i) => i / n);
+  const wide = Math.max(1, Math.ceil(n / 2));
+  const plain = Array.from({ length: wide + 1 }, (_v, i) => i / wide);
   // The edge: notch, then the lobe's two shoulders (one blunt end when small).
-  const edge = Array.from({ length: n }, (_v, i) => (small ? [i, i + 0.5] : [i, i + 0.27, i + 0.73]).map((k) => k / n)).flat().concat(1);
+  const edge = Array.from({ length: n }, (_v, i) => (small ? [i, i + 0.5] : [i, i + 0.24, i + 0.76]).map((k) => k / n)).flat().concat(1);
   const per = small ? 2 : 3;
   const side = (s: 1 | -1): Dot[][] => {
     const reach = (i: number): number => {
       const l = Math.floor(i / per);
       if (i % per === 0) return run * (i === 0 || i === edge.length - 1 ? (tip + notch) / 2 : notch + rnd(l, 40 + s) * 0.08);
-      return run * Math.min(0.99, tip + rnd(l, 20 + s) * 0.16 + rnd(i, 30 + s) * 0.04);
+      return run * Math.min(0.99, tip + rnd(l, 20 + s) * 0.1 + rnd(i, 30 + s) * 0.03);
     };
-    const lip = row(edge, (_t, i) => ({ u: reach(i), h: 0.03, shade: i % per === 0 ? 1 : 0.7 }), s);
-    const top = row(edge, (_t, i) => ({ u: Math.max(0.02, reach(i) - th * 0.35), h: th * (i % per === 0 ? 0.72 : 1), shade: i % per === 0 ? 0.45 : 0.08 }), s);
-    const mid = row(plain, (_t, i) => ({ u: run * (o.mid ?? 0.4), h: th * (1.15 + rnd(i, 50 + s) * 0.4), shade: 0 }), s);
+    const lip = row(edge, (_t, i) => ({ u: reach(i), h: 0.02, shade: 1 }), s, false);
+    const top = row(edge, (_t, i) => ({ u: Math.max(0.02, reach(i) - th * 0.6), h: th * (i % per === 0 ? 0.8 : 1), shade: i % per === 0 ? 0.22 : 0.04 }), s);
+    const mid = row(plain, (_t, i) => ({ u: run * (o.mid ?? 0.56), h: th * (1.15 + rnd(i, 50 + s) * 0.4), shade: 0 }), s);
     return small ? [lip, top] : [lip, top, mid];
   };
   const crest = row(small ? [0, 1] : plain, (_t, i) => ({ u: 0, h: th * (0.85 + rnd(i, 60) * 0.3) + 0.03, shade: 0 }), 1);
@@ -147,7 +149,7 @@ export interface RingSnow {
 /** Snow round a hipped roof, a spire or a tower's cap; every corner carries a lobe. */
 export function ringSnow(p: P, o: RingSnow): THREE.Mesh {
   const th = o.thick ?? 0.18;
-  const [tip, notch] = [o.tip ?? 0.9, o.notch ?? 0.68];
+  const [tip, notch] = [o.tip ?? 0.94, o.notch ?? 0.86];
   const n = o.sides * (o.lobes ?? 1);
   const rnd = (k: number, s: number): number => hash2((k % n) + 5, o.seed % 89, s) - 0.5;
   const ring = (count: number, f: (i: number) => { t: number; k: number; h: number; shade: number }): Dot[] =>
@@ -156,9 +158,9 @@ export function ringSnow(p: P, o: RingSnow): THREE.Mesh {
       const [x, y, z] = o.at(q.t, q.k);
       return { t: i / count, x, y: y + q.h, z, shade: q.shade };
     });
-  const reach = (i: number): number => (i % 2 ? notch + rnd(i, 3) * 0.08 : Math.min(1, tip + rnd(i, 4) * 0.14));
-  const lip = ring(n * 2, (i) => ({ t: i / (n * 2), k: reach(i), h: 0.02, shade: i % 2 ? 1 : 0.7 }));
-  const top = ring(n * 2, (i) => ({ t: i / (n * 2), k: reach(i) - 0.05, h: th * (i % 2 ? 0.75 : 1), shade: i % 2 ? 0.4 : 0.08 }));
+  const reach = (i: number): number => (i % 2 ? notch + rnd(i, 3) * 0.05 : Math.min(1, tip + rnd(i, 4) * 0.08));
+  const lip = ring(n * 2, (i) => ({ t: i / (n * 2), k: reach(i), h: 0.02, shade: 1 }));
+  const top = ring(n * 2, (i) => ({ t: i / (n * 2), k: reach(i) - 0.07, h: th * (i % 2 ? 0.85 : 1), shade: i % 2 ? 0.2 : 0.04 }));
   const rows = [lip, top];
   if (o.mid) rows.push(ring(o.sides, (i) => ({ t: i / o.sides, k: o.mid!, h: th * 1.1, shade: 0 })));
   rows.push(ring(o.mid ? o.sides : Math.min(o.sides, 4), (i) => ({ t: i / (o.mid ? o.sides : Math.min(o.sides, 4)), k: 0, h: th * 0.8, shade: 0 })));

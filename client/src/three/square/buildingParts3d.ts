@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { hex, mat } from '../kit.ts';
 import { painted, type Pattern } from '../nature/paint3d.ts';
+import { ringSnow, spire } from './snowCap3d.ts';
 import { boxFaces, disc, material, openBox, plate, poly, tint, tube, type Tone } from './townPieces3d.ts';
 
 /** A muted teal the palette has no two-colour mix for: pine and cyan with a little steel. */
@@ -54,11 +55,12 @@ export function ring(p: THREE.Object3D, rTop: number, rBottom: number, h: number
   return painted(m, pat);
 }
 
-/** A tiled TOWER ROOF: a flat skirt under a steep cap (a bell-cast roof), a dark eave edge (`edge`), snow on the cap. 24 triangles, 40 with the edge. */
+/** A tiled TOWER ROOF: a flat skirt under a steep cap (a bell-cast roof), a dark eave edge (`edge`), a soft white cap of snow in winter. 24 triangles, 40 with the edge. */
 export function towerRoof(p: THREE.Object3D, r: number, h: number, x: number, y: number, z: number, snow: boolean, edge = false, sides = 8): void {
   if (edge) ring(p, r, r, 0.12, CASTLE.foot(), x, y - 0.12, z, 'none', sides);
   ring(p, r * 0.66, r, h * 0.24, snow ? CASTLE.foot() : CASTLE.slateLow(), x, y, z, 'tiles', sides);
-  ring(p, 0, r * 0.72, h * 0.78, snow ? 'white' : CASTLE.slate(), x, y + h * 0.22, z, snow ? 'none' : 'tiles', sides);
+  ring(p, 0, r * 0.72, h * 0.78, CASTLE.slate(), x, y + h * 0.22, z, 'tiles', sides);
+  if (snow) ringSnow(p, { sides: 4, seed: Math.round(x + z * 5) + 50, thick: Math.min(0.17, r * 0.14), tip: 0.92, notch: 0.72, at: spire(x, z, r * 0.74, y + h * 0.22, y + h, sides) });
 }
 
 /** An ARCH RING of `n` wedge stones round (x, y) with inner radius r and outer radius R, standing `deep` out of the plane z: faces and their tops. */

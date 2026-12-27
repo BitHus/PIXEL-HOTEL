@@ -11,3 +11,8 @@ it('count', () => {
     console.info(n, snow, t, JSON.stringify(c));
   }
 });
+it('homes', () => {
+  const room = ROOMS[0]![1]; const c: Record<string, number[]> = {};
+  for (const snow of [true, false]) for (const g of yardPieces(planYard(room), room, { snow, season: snow ? 'winter' : 'summer' }).children) { const b = bake(g); (c[g.name] ??= []).push(((b.solid?.getAttribute('position').count ?? 0) + (b.glow?.getAttribute('position').count ?? 0)) / 3); }
+  console.info('HOMES ' + JSON.stringify(c));
+});

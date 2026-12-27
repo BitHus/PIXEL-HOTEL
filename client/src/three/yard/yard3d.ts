@@ -63,13 +63,14 @@ float ySn(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0
   vec4 h = fract(sin(vec4(dot(i, vec2(12.7, 31.1)), dot(i + vec2(1.0, 0.0), vec2(12.7, 31.1)), dot(i + vec2(0.0, 1.0), vec2(12.7, 31.1)), dot(i + 1.0, vec2(12.7, 31.1)))) * 437.58);
   return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
 float yDrift(vec2 p) { return ySn(p * vec2(0.34, 0.5) + ySn(p * 0.21) * 1.6) * 0.72 + ySn(p * 1.1 + 9.0) * 0.28; }`;
-const SNOW_LOOK = `if (vPat > 7.5) {
-  if (vNatP.y < ${(YARD_Y + 0.02).toFixed(2)}) {
+const SNOW_LOOK = `vec3 yc = diffuseColor.rgb / max(diffuse, vec3(0.01));
+if (vPat > 7.5 || min(yc.r, min(yc.g, yc.b)) > 0.62) {
+  float yl = dot(gl_FragColor.rgb, vec3(0.3, 0.55, 0.15));
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, yl * vec3(0.93, 1.0, 1.14), clamp((gl_FragColor.r * 1.2 / max(gl_FragColor.b, 0.001) - 1.0) * 6.0, 0.0, 1.0));
+  if (vPat > 7.5 && vNatP.y < ${(YARD_Y + 0.02).toFixed(2)}) {
     float d = yDrift(vNatP.xz) - yDrift(vNatP.xz + vec2(0.42, -0.3));
     gl_FragColor.rgb *= mix(vec3(1.0), vec3(0.8, 0.87, 0.97), smoothstep(0.03, 0.12, -d)) * (1.0 + 0.1 * smoothstep(0.03, 0.1, d));
   }
-  float yl = dot(gl_FragColor.rgb, vec3(0.3, 0.55, 0.15));
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, yl * vec3(0.93, 1.0, 1.14), clamp((gl_FragColor.r * 1.2 / max(gl_FragColor.b, 0.001) - 1.0) * 6.0, 0.0, 1.0));
 }
 `;
 const solidMat = meltAway(natureMaterial({ ground: YARD_Y }), 'yard-solid', 'gl_FragColor.rgb = mix(gl_FragColor.rgb, uSky, yardFar);');
@@ -241,19 +242,19 @@ function hedge(p: P, x0: number, z0: number, x1: number, z1: number, snow: boole
   g.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
   g.rotation.y = -Math.atan2(z1 - z0, x1 - x0);
   p.add(g);
-  const n = Math.max(1, Math.round(len / 0.95));
-  const tones = [leafTone(leaf('forest'), leaf('green'), leaf('green')), leafTone(leaf('forest'), leaf('green'), leaf('lime'))];
+  const n = Math.max(1, Math.round(len / 1.15));
+  const tones = [1.5, 1.9].map((k, i) => { const t = leafTone(leaf('forest'), leaf('green'), leaf(i ? 'lime' : 'green')); return { ...t, hi: t.hi.clone().multiplyScalar(k - i * 0.5) }; });
   const s: Soup = { pos: [], nrm: [], col: [] };
-  for (let i = 0; i < n; i++) leafyDome(s, ((i + 0.5) / n - 0.5) * (len - 0.4), 0.26, 0, 0.62, 0.5, i * 1.7, tones[(i * 7 + (n % 3)) % 3 ? 0 : 1]!, true);
+  for (let i = 0; i < n; i++) leafyDome(s, ((i + 0.5) / n - 0.5) * (len - 0.4), 0.32, 0, 0.7, 0.48, i * 1.7, tones[(i * 7 + (n % 3)) % 3 ? 0 : 1]!, true);
   addSoup(g, s);
-  if (snow) gableSnow(g, { len: len - 0.1, run: 0.6, yAt: (u) => 0.68 - 1.05 * u * u, seed: Math.round(len * 10 + x0), thick: 0.17, lobe: 1.3, small: true, tip: 0.95, notch: 0.72 });
+  if (snow) gableSnow(g, { len: len - 0.1, run: 0.42, yAt: (u) => 0.76 - 1.1 * u * u, seed: Math.round(len * 10 + x0), thick: 0.16, lobe: 1.6, small: true, tip: 0.95, notch: 0.72 });
 }
 
 /** A vegetable garden asleep in the snow (27 Dec sheet): dark planks, a soft heap on every row and a few winter cabbages that look out. */
 function winterBeds(p: P, w: number, d: number, look: NatureLook): void {
   const [x0, x1, z0, z1] = [0.12, w - 0.12, 0.12, d - 0.12];
   for (const f of [[x0, z0, x1, z0], [x0, z0, x0, z1], [x1, z0, x1, z1], [x0, z1, x1 - 0.95, z1]] as const) fence(p, ...f, look);
-  const n = Math.max(1, Math.round((d - 0.5) / 0.95));
+  const n = Math.max(1, Math.round((d - 0.5) / 1.15));
   const s: Soup = { pos: [], nrm: [], col: [] };
   const green = leafTone('forest', 'green', 'lime');
   for (let i = 0; i < n; i++) {
@@ -263,7 +264,7 @@ function winterBeds(p: P, w: number, d: number, look: NatureLook): void {
     heap.position.set(w / 2, 0, z);
     p.add(heap);
     gableSnow(heap, { len: w - 0.74, run: 0.3, yAt: (u) => 0.2 - 0.5 * u * u, seed: i * 5 + 2, small: true, thick: 0.12, lobe: 0.95, tip: 0.96, notch: 0.8 });
-    for (let k = 0; k < 2; k++) leafDome(s, w * (0.3 + 0.42 * k + 0.08 * (i % 2)), 0.26, z, { rx: 0.24, ry: 0.24, n: 5, yaw: i + k * 2, seed: i + k, open: true, droop: 0.2 }, green);
+    for (let k = 0; k < 2; k++) leafDome(s, w * (0.3 + 0.42 * k + 0.08 * (i % 2)), 0.26, z, { rx: 0.24, ry: 0.24, n: 4, yaw: i + k * 2, seed: i + k, open: true, droop: 0.2 }, green);
   }
   addSoup(p, s);
 }
@@ -286,8 +287,8 @@ function festiveTree(p: P, x: number, z: number, look: NatureLook): void {
   tree(p, 'pine', x, z, s, 5, look);
   if (!look.snow) return;
   const tones = ['gold', 'red', 'cyan', 'orange'] as const;
-  for (let i = 0; i < 22; i++) {
-    const t = i / 22;
+  for (let i = 0; i < 18; i++) {
+    const t = i / 18;
     const y = (0.62 + t * 1.75) * s;
     const r = (0.92 - t * 0.78) * s;
     const a = i * 1.13;
@@ -366,7 +367,7 @@ export function yardPieces(plan: YardPlan, room: YardRoom, dress: WoodsDress): T
     const base = facadeLook(b, i);
     // The hotel's wings are one house: cream walls on a stone foot, the same red roof and blue shutters.
     const wing: Partial<FacadeLook> = room.theme === 'garden' && b.roof === 'crimson' ? { plaster: 'cream', wash: null, timber: 'walnut', base: 'stone', shutters: 'navy', awning: null, shed: false } : {};
-    houseFacade(g, b, { ...base, ...wing }, snow);
+    houseFacade(g, b, { ...base, ...wing }, snow, b.name.startsWith('Yard far'));
     if (b.shape === 'windmill') {
       const sails = new THREE.Group();
       const yaw = -Math.PI / 2;
@@ -382,11 +383,12 @@ export function yardPieces(plan: YardPlan, room: YardRoom, dress: WoodsDress): T
     t.add(g);
     f(g);
   };
-  plan.trees.forEach((q, i) => piece(`tree ${q.kind}`, (g) => {
+  // Farther out a tree has melted into the sky for more than two thirds (meltAway): not built.
+  plan.trees.forEach((q, i) => Math.hypot(q.x - w / 2, q.z - h / 2) < 34.5 && piece(`tree ${q.kind}`, (g) => {
     tree(g, q.kind, q.x, q.z, q.s, i + 3, look, q.far);
     treeFoot(under, q.x + 0.15, q.z - 0.1, 1.1 * q.s, foot, soil, q.far ? 5 : 8);
   }));
-  plan.bushes.forEach((q, i) => piece('bush', (g) => bush(g, q.x, q.z, q.s, i, look, i % 2 === 0)));
+  plan.bushes.forEach((q, i) => piece('bush', (g) => bush(g, q.x, q.z, q.s, i, look, !snow && i % 2 === 0)));
   plan.props.forEach((q, i) => piece(`prop ${q.kind}`, (g) => {
     if (snow && q.kind === 'posy') return; // no blooms in the snow: white balls in a box read as tiny trees
     g.position.set(q.x, 0, q.z);
@@ -412,7 +414,7 @@ export function yardPieces(plan: YardPlan, room: YardRoom, dress: WoodsDress): T
       const { x, z } = plan.snowman;
       const white = paint(new THREE.Color('#d9dde4'));
       for (const [y, q] of [[0.3, 0.36], [0.78, 0.26], [1.14, 0.18]] as const) {
-        const m = new THREE.Mesh(new THREE.SphereGeometry(q, 8, 5), white);
+        const m = new THREE.Mesh(new THREE.SphereGeometry(q, 7, 5), white);
         m.position.set(x, y, z);
         g.add(painted(m, 'none'));
       }
@@ -433,7 +435,7 @@ export function yardPieces(plan: YardPlan, room: YardRoom, dress: WoodsDress): T
     if (plan.homes.some((b) => x > b.col - 0.3 && x < b.col + b.w + 0.3 && z > b.row - 0.3 && z < b.row + b.d + 0.3)) continue;
     if (i % 9 === 0) piece('rock', (g) => rock(g, x, z, 0.55, i, look));
     else if (i % 3 === 0 && !snow) flowers(under, x, z, 0.4, i, look, 4);
-    else grass(under, x, z, 1, i, look, 5);
+    else if (!snow) grass(under, x, z, 1, i, look, 5);
   }
   return t;
 }

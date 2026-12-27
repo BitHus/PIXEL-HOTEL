@@ -107,7 +107,7 @@ export function lanternPost(p: P, x: number, z: number, glass: THREE.Material): 
 export function tileRoof(p: P, len: number, half: number, pitch: number, x: number, y: number, z: number, snow = false): void {
   const run = half / Math.cos(pitch);
   for (const s of [-1, 1]) {
-    const m = painted(boxFaces(p, len, 0.08, run, tint('red', 'crimson', 0.55), 0, 0, 0, [0, 1, 2, 3, 4, 5]), 'tiles');
+    const m = painted(boxFaces(p, len, 0.08, run, tint('red', 'crimson', 0.55), 0, 0, 0, snow ? [0, 1, 2, s > 0 ? 4 : 5] : [0, 1, 2, 3, 4, 5]), 'tiles');
     m.position.set(x, y - (Math.sin(pitch) * run) / 2, z + (s * half) / 2);
     m.rotation.x = s * pitch;
   }
