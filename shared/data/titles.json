@@ -1,11 +1,15 @@
 {
   "_note": "D24 PLAYER TITLES (19 Dec): a title under your name on the player card, DERIVED from what the save already keeps (no field, no reward). Names and thresholds are a PROPOSAL, OWNER OPEN. The card shows the best earned: highest rank, then the first in this list.",
   "titles": [
+    { "id": "legend_of_the_hearth", "name": "Legend of the Hearth", "rank": "legendary", "rule": { "kind": "level", "min": 100 } },
     { "id": "legend_of_the_road", "name": "Legend of the Road", "rank": "legendary", "rule": { "kind": "seen", "keys": ["hearthstar", "moonwell"], "min": 1 } },
+    { "id": "keeper_of_the_hearth", "name": "Keeper of the Hearth", "rank": "ultra_rare", "rule": { "kind": "level", "min": 75 } },
+    { "id": "master_host", "name": "Master Host", "rank": "ultra_rare", "rule": { "kind": "level", "min": 50 } },
     { "id": "elder_slayer", "name": "Elder Slayer", "rank": "ultra_rare", "rule": { "kind": "seen", "prefix": "elder:", "min": 10 } },
     { "id": "master_of_the_house", "name": "Master of the House", "rank": "ultra_rare", "rule": { "kind": "seen", "prefix": "served:", "min": 2000 } },
     { "id": "loremaster", "name": "Loremaster", "rank": "ultra_rare", "rule": { "kind": "book", "min": 75 } },
     { "id": "landmark_keeper", "name": "Landmark Keeper", "rank": "ultra_rare", "rule": { "kind": "renown", "min": 6 } },
+    { "id": "trusted_host", "name": "Trusted Host", "rank": "rare", "rule": { "kind": "level", "min": 25 } },
     { "id": "kingsbane", "name": "Kingsbane", "rank": "rare", "rule": { "kind": "seen", "keys": ["enemy:bone_king"], "min": 1 } },
     { "id": "elder_hunter", "name": "Elder Hunter", "rank": "rare", "rule": { "kind": "seen", "prefix": "elder:", "min": 1 } },
     { "id": "barkeep", "name": "Barkeep", "rank": "rare", "rule": { "kind": "seen", "prefix": "served:", "min": 300 } },

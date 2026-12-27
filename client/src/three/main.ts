@@ -556,6 +556,7 @@ async function start(): Promise<void> {
     addToMenu: (icon, label, title, on) => hud.addToMenu(icon, label, title, on),
     menuOpen: () => hud.menu.isOpen,
     setLevel: (lv, part, title) => hud.setLevel(lv, part, title),
+    setLevelGift: (on) => hud.setLevelGift(on),
     setTradeGold: (g) => hud.setTradeGold(g),
     refresh: () => inventory.refresh(),
     roomKind: () => view.room.kind,

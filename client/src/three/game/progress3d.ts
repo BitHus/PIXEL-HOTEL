@@ -3,6 +3,8 @@
 // Skills, Packs (the catalog's Packs tab), the first-steps guide card with replay, and level / xp / gems + the level-up toast in the HUD.
 // No rules here: the guide steps tick from API events and a light poll of what the API shows (as game/guideWorld.ts does in 2D).
 import { levelToast } from '../tavern/renownText.ts';
+import { createLevelPanel } from '../../ui/levelPanel.ts';
+import { giftName, thingText, withGiftLine } from '../../ui/levelText.ts';
 import { pageSearch } from '../../api/pageQuery.ts';
 import { recordFirstPour, recordGuideSteps } from './stepTimings3d.ts';
 import '../../ui/quests.css';
@@ -99,6 +101,8 @@ export interface Progress3dHooks {
   info: HTMLElement;
   /** The top bar: level + xp share (the ring on the player chip) and the rare trade gold pill. */
   setLevel(level: number, part: number, title: string): void;
+  /** LEVEL GIFTS: the red dot on the level. */
+  setLevelGift(waits: boolean): void;
   setTradeGold(gold: number): void;
   /** A labelled tile in the one menu (core/gameMenu3d.ts); returns it (its .new-dot shows on the Menu button too). */
   addToMenu(icon: HudIcon, label: string, title: string, on: () => void): HTMLButtonElement;
@@ -482,6 +486,45 @@ export function setupProgress3d(h: Progress3dHooks) {
 
   // ---------- Level and xp (the ring on the player chip) and (ECON-1) the rare trade gold pill: core/hud.ts ----------
   let levelSeen = 0;
+  // LEVEL GIFTS (ui/levelPanel.ts): the card behind the level. The dot shows while more waits than when the card was last open.
+  const giftHint = { waiting: 0, seen: 0 };
+  const giftDot = (): void => h.setLevelGift(giftHint.waiting > giftHint.seen);
+  async function refreshLevel(): Promise<void> {
+    const card = await api.getLevelCard();
+    giftHint.waiting = card.ready.length + card.picks.length;
+    const open = panels.open === 'level';
+    giftHint.seen = open ? giftHint.waiting : Math.min(giftHint.seen, giftHint.waiting);
+    giftDot();
+    if (open) levelPanel.refresh(card);
+  }
+  /** After a take: the card first (the next thing on it), then the bag and the dot. */
+  const gave = async (gains: GainList | null): Promise<string | null> => {
+    if (gains) haptic('buy');
+    await refreshLevel();
+    if (!gains) return null;
+    void after();
+    const g = gains.length === 1 ? gains[0]! : null;
+    return g ? `${thingText({ id: g.itemId, n: g.count, name: giftName(g.itemId) })}: in your bag.` : 'Your gifts are in your bag.';
+  };
+  const levelPanel = createLevelPanel(ui, async () => gave(await api.claimLevelGifts()), async (level, id) => gave(await api.pickLevelGift(level, id)));
+  panels.add('level', levelPanel.el, () => {
+    levelPanel.opened();
+    void refreshLevel();
+  });
+  /** A level reached while the bag, a panel or an item card is open is told once the view is free (Bouwlijst 91). */
+  let levelNews: { from: number; to: number; free: number } | null = null;
+  const tellLevel = (): void => {
+    if (!levelNews) return;
+    const run = h.runOn() !== null;
+    if (!run && (panels.open !== null || h.menuOpen() || ui.classList.contains('inv3d-on') || [...document.querySelectorAll<HTMLElement>('.confirm-shade, .item-card')].some((e) => e.getClientRects().length > 0))) return;
+    const { from, to, free } = levelNews;
+    levelNews = null;
+    const line = levelToast(from, to, free);
+    // In a run nothing points at the gift: the dot waits until you are back. While the first guest is taught the line has no button.
+    if (run || giftHint.waiting === 0) toast(line);
+    else if (ui.classList.contains('g2-focus')) toast(withGiftLine(line, true));
+    else toast(withGiftLine(line, true), { label: 'Open', gold: true, run: () => panels.show('level') });
+  };
   /** RUN 3D-5 #18: set once the guide v2 state exists (below); an untouched guide of a returning player becomes done. */
   let guideVeteran: ((level: number) => void) | null = null;
 
@@ -492,9 +535,10 @@ export function setupProgress3d(h: Progress3dHooks) {
       const free = pointsFree(p);
       haptic('levelUp'); // HF1 (a big moment: never swallowed by the buzz gap)
       // T14-8: the points are named only once Skills is open (a staged save hides the Skills tile until its New card).
-      toast(levelToast(levelSeen, p.level, free > 0 && stageOpen('skills') ? free : 0));
+      levelNews = { from: levelNews?.from ?? levelSeen, to: p.level, free: free > 0 && stageOpen('skills') ? free : 0 };
     }
     levelSeen = p.level;
+    void refreshLevel().then(tellLevel);
     guideVeteran?.(p.level);
     const next = xpForNextLevel(p.level);
     const prev = LEVEL_TOTAL_XP[p.level - 1] ?? 0;
@@ -1479,6 +1523,7 @@ export function setupProgress3d(h: Progress3dHooks) {
   void refreshQuests();
   void refreshHint();
   const questsDue = everyMs(5000, performance.now());
+  const levelDue = everyMs(300, performance.now());
   // STAGED DISCOVERY (game/staging3d.ts): hides the Menu tiles of things not open yet; a New card only when the guide is done and nothing is open.
   /** TESTER 22 DEC #5: the staged place on screen now; being there means no New card for it later. */
   const stagePlaceNow = (): StageId | null => {
@@ -1505,6 +1550,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     if (pollDue(now)) void poll();
     if (pollV2Due(now)) void pollV2();
     if (questsDue(now)) void refreshQuests();
+    if (levelNews && levelDue(now)) tellLevel();
   };
   /** CS3: The Square Anvil on the castle square opens the same Workshop panel on its Forge tab (same rules and fees). */
   const openForge = (): void => {

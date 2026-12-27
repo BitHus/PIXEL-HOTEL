@@ -1,0 +1,42 @@
+/* LEVEL GIFTS (ui/levelPanel.ts): the level card. Shared surfaces (.ui-card), one gift box on top, calm rows below. */
+#ui .level-panel .panel-body { font-family: var(--font), sans-serif; color: var(--ui-cream); }
+#ui .level-panel .panel-body > * { flex-shrink: 0; }
+#ui .lvl-said { font-size: 15px; line-height: 1.25; color: #9be36f; }
+#ui .lvl-head { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 4px 8px; padding: 2px 4px 10px; }
+#ui .lvl-now { font-size: 24px; line-height: 1.1; color: #fff6e0; }
+#ui .lvl-title { font-size: 15px; color: #fee761; }
+#ui .lvl-bar { grid-column: 1; align-self: center; height: 10px; }
+#ui .lvl-bar > i { background: #63c74d; }
+#ui .lvl-xp { font-size: 13px; }
+#ui .lvl-box { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 10px; text-align: center; }
+#ui .level-panel h3 { margin: 0; font-size: 17px; font-weight: normal; line-height: 1.2; color: #fff6e0; }
+#ui .level-panel .lvl-sub { margin: 14px 4px 6px; font-size: 15px; color: var(--ui-cream); }
+#ui .lvl-things { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+#ui .lvl-thing { position: relative; display: flex; align-items: center; justify-content: center; width: 60px; height: 60px; border-radius: 8px; background: #2a1817; box-shadow: inset 0 0 0 1px #181425; }
+#ui .lvl-thing img { width: 48px; height: 48px; object-fit: contain; image-rendering: pixelated; }
+#ui .lvl-n { position: absolute; right: 3px; bottom: 1px; font-size: 14px; line-height: 1.1; color: #fff6e0; text-shadow: 0 1px 0 #181425, 1px 0 0 #181425, -1px 0 0 #181425, 0 -1px 0 #181425; }
+#ui .lvl-picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+#ui .lvl-pick { display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 116px; padding: 8px 4px; font-size: 14px; line-height: 1.15; background: #2a1817; }
+#ui .lvl-pick img { width: 64px; height: 64px; object-fit: contain; image-rendering: pixelated; }
+#ui .lvl-foot { display: flex; gap: 8px; }
+#ui .level-panel :is(.lvl-take, .lvl-later, .lvl-more) { min-height: 44px; }
+#ui .lvl-foot .lvl-take { flex: 1 1 auto; min-width: 0; }
+#ui .lvl-foot .lvl-later { flex: none; }
+#ui .lvl-row { display: flex; align-items: center; gap: 10px; min-height: 56px; margin-bottom: 6px; padding: 6px 10px 6px 6px; text-align: left; }
+#ui .lvl-box .lvl-row { margin: 0; background: none; box-shadow: none; padding: 0; }
+#ui .lvl-face { flex: none; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 8px; background: #2a1817; }
+#ui .lvl-face img { width: 40px; height: 40px; object-fit: contain; image-rendering: pixelated; }
+#ui .lvl-face .pixel-icon { width: 32px; height: 32px; }
+#ui .lvl-words { flex: 1 1 auto; min-width: 0; }
+#ui .lvl-at { font-size: 13px; line-height: 1.2; }
+#ui .lvl-row.big .lvl-at { color: #feae34; }
+#ui .lvl-gives { font-size: 15px; line-height: 1.25; color: #fff6e0; overflow-wrap: anywhere; }
+#ui .lvl-extra, #ui .lvl-soon { font-size: 13px; line-height: 1.25; }
+#ui .lvl-soon { color: #feae34; }
+#ui .lvl-row.taken { opacity: 0.6; }
+#ui .lvl-stamp { flex: none; font-size: 13px; }
+#ui .lvl-more { width: 100%; margin: 6px 0 4px; }
+/* The Open button of the level-up message: the panels' gold button (woodwork.css shape), only as wide as its word. */
+#ui .toast.toast.ui-hud .toast-gold { justify-self: start; margin: 4px 0 8px; min-width: 96px; min-height: 44px; padding: 0 20px; border-radius: 9px; background: var(--btn-gold); box-shadow: var(--btn-gold-sh); color: #3a1a0c; text-shadow: 0 1px 0 rgba(255, 240, 190, 0.55); }
+#ui .toast.toast.ui-hud .toast-gold:active { background: var(--btn-gold-down); }
+@supports (corner-shape: bevel) { #ui .toast.toast.ui-hud .toast-gold { corner-shape: bevel; } }

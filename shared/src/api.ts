@@ -4,6 +4,7 @@
 
 import type { PotResult, RecipeBookView, StepsClaimed } from './recipes.ts';
 import type { QuestBoard } from './questBoard.ts';
+import type { LevelCard } from './levelGifts.ts';
 import type { SurveyBoard } from './realm/surveyor.ts';
 import type { PondCharm, PondRenownGain } from './realm/pondCharm.ts';
 import type { SkillsView } from './skills.ts';
@@ -928,8 +929,15 @@ export interface GameAPI extends RealmGameAPI {
   buySkill(id: string): Promise<SkillsView | null>;
   /** Takes one rank of a leaf back: free when it was bought since the Skills panel opened (getSkills), else 10 gold x its ring (ledger 'respec'). Null when refused. */
   unlearnSkill(id: string): Promise<SkillsView | null>;
-  /** Takes every rank back: the migration's free reset, then 3 free, then 25 gold x level (ledger 'respec'). Null without ranks or gold. */
+  /** Takes every rank back: the migration's free reset, then 3 free, then one per 20 levels, then 25 gems x level, at most 500 (ledger 'respec'). Null without ranks or gold. */
   respecSkills(): Promise<SkillsView | null>;
+  // ---------- LEVEL GIFTS (shared/src/levelGifts.ts): one gift for every level 2 to 100 ----------
+  /** The level card: xp, the gifts that wait (fixed ones, then the choices), the next milestone and every level's gift. Read only. */
+  getLevelCard(): Promise<LevelCard>;
+  /** Takes every fixed gift of the levels reached (ledger 'level_gift', things only). Null when nothing waits. */
+  claimLevelGifts(): Promise<GainList | null>;
+  /** Takes one of the three things of a reached choice level. Null = not reached, taken already, or not one of the three. */
+  pickLevelGift(level: number, id: string): Promise<GainList | null>;
   // ---------- TUT-2 part 3: daily quests, event quests, achievements (shared/src/questBoard.ts) ----------
   /** The quest board for the local day (tzOffsetMin = Date.getTimezoneOffset()). */
   getQuestBoard(tzOffsetMin: number): Promise<QuestBoard>;
