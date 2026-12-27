@@ -3,7 +3,7 @@
 // run touches it. The first container of a mode has fixed contents; Player.seen 'surprise:<mode>' counts the opened ones (no Book entry
 // of its own, like 'served:'). Returns what the player had BEFORE it, for the card's NEW and Spare. Pure: rng and time come in.
 
-import type { SurpriseTier } from './config/surprise.ts';
+import { SURPRISE_TIERS, type SurpriseTier } from './config/surprise.ts';
 import { applyChange } from './ledger.ts';
 import type { GameState } from './gameState.ts';
 import { addSeen, isSeen, seenCount } from './seen.ts';
@@ -16,8 +16,9 @@ export const surpriseSeenKey = (mode: SurpriseMode): string => `surprise:${mode}
 /** V7: opened containers per source and tier, for the Book's Finds page (bookFinds.ts; no Book entry of its own, no SAVE field). */
 export const surpriseTierSeenKey = (source: SurpriseSourceId, tier: SurpriseTier): string => `surprise:${source}:${tier}`;
 
-/** True while the player never opened a container of this mode. */
-export const firstSurprisePending = (seen: SeenMap, mode: SurpriseMode): boolean => seenCount(seen, surpriseSeenKey(mode)) === 0;
+/** True while the player never opened a container of this mode. Tavern: only pouches count (an evening chest opened first never costs the first pouch). */
+export const firstSurprisePending = (seen: SeenMap, mode: SurpriseMode): boolean =>
+  mode === 'tavern' ? SURPRISE_TIERS.every((t) => seenCount(seen, surpriseTierSeenKey('tavern_pouch', t)) === 0) : seenCount(seen, surpriseSeenKey(mode)) === 0;
 
 /** An opened and paid container, as the client shows it. */
 export interface GrantedSurprise {

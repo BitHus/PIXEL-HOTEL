@@ -80,6 +80,8 @@ import { cheerLift } from './cheerLift.ts';
 import { setupHouseCheer3d } from './houseCheer3d.ts';
 import { setupQuietJobs3d } from './quietJobs3d.ts';
 import { setupTidy3d } from './tidy3d.ts';
+import { setupGifts3d } from './gifts3d.ts';
+import type { OpenRequest } from '../fx/surpriseOpen3d.ts';
 import { setupSignature3d } from './signature3d.ts';
 import { setupCommissions3d } from './commissions3d.ts';
 import { groupMenu } from './menuGroups3d.ts';
@@ -160,6 +162,8 @@ export interface TavernLifeHooks {
   nightChip?(leftMs: number | null, lastRound: boolean, rush?: string | null): void;
   /** The device storage (prefs): the Mug Tower best is kept there. Without it the best lasts for the session only. */
   storage?: SaveStorage;
+  /** V8: the shared opening of pouches and chests (fx/surpriseOpen3d.ts). */
+  surprise?(r: OpenRequest): void;
   /** 2.19 chat drawer: a guest near the avatar said a line (talk), or the waiter (you) called one. Optional. */
   said?(text: string, who: 'guest' | 'you'): void;
 }
@@ -447,6 +451,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   const cheer = setupHouseCheer3d({ store, toast, guests, particles: h.particles });
   // D-TR4 WIPE-DOWN: crumbs at a seat a guest left; a tap or a tray pass wipes them (never required). D-TR6: the house signature row.
   const tidy = setupTidy3d({ api, store, scene: h.scene, toast, me, particles: h.particles });
+  // V8: the thanks pouch on a table and the evening chest by the cellar door (gifts3d.ts).
+  const gifts = setupGifts3d({ api, store, scene: h.scene, me, toast, items: () => room.items, toScreen: h.toScreen, open: (r) => h.surprise?.(r), bagChanged: () => h.bagChanged?.() });
   // QUIET JOBS (23 Dec): one small job at a time between two guests: the used table, or a log for the low hall fire.
   const quiet = setupQuietJobs3d({
     api, store, scene: h.scene, me, particles: h.particles, ...(h.storage ? { storage: h.storage } : {}),
@@ -454,6 +460,12 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     busy: () => pour.state !== null || guideStation() !== null || h.panels.open !== null,
     cheer: (at) => guests.react(at, 2, 'cheer', 260),
   });
+  /** A tap on a gift, unless it is on a guest who waits for an order: serving always wins. */
+  const giftFirst = (ray: THREE.Raycaster): boolean => {
+    if (!gifts.claims(ray.ray)) return false;
+    const id = guests.pick(ray, null);
+    return id === null || store.view.guests.find((g) => g.id === id)?.phase !== 'order';
+  };
   const signature = setupSignature3d({ api, store, toast });
   // 2.13 RIDDLE ORDERS + GP2 THE WHOLE ROUND: the '?' marks, the guess sheet, the strip chips and the table's toast.
   const riddle = setupRiddle3d(h.ui, { api, store, panels: h.panels, toast, guests, scene: h.scene, particles: h.particles });
@@ -1030,6 +1042,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     riddle.onEvent(e);
     visitors.onEvent(e);
     wish.onEvent(e);
+    gifts.onEvent(e);
     moments.onEvent(e); // D26: a tip drops in the jar
     switch (e.t) {
       case 'guests':
@@ -1381,6 +1394,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       guests.setVisible(true);
       tables.setVisible(true);
       tidy.setVisible(true);
+      gifts.setVisible(true);
       quiet.setVisible(true);
       guests.snapToState(store.view.guests);
       fx.setVisible(true);
@@ -1408,6 +1422,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       guests.setVisible(false);
       tables.setVisible(false);
       tidy.setVisible(false);
+      gifts.setVisible(false);
       quiet.setVisible(false);
       fx.setVisible(false);
       tideChime.clear();
@@ -1430,6 +1445,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       tideChime.clear();
       fx.setMachines(store.view, Date.now());
       larder.sync();
+      gifts.itemsMoved();
       looks();
     },
     /** True when the tap ray is on a guest (the cat then leaves the tap to them). */
@@ -1437,7 +1453,9 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       return guests.pick(ray, null) !== null;
     },
     /** A ready feast table under the finger: the tap is meant for it (no snap to the chair beside it). */
-    claims: (ray: THREE.Raycaster): boolean => feast.claims(ray) || quiet.wakes(ray.ray) || (!store.view.guests.some((g) => g.phase === 'order') && (tidy.claims(ray.ray) || quiet.claims(ray.ray))) || ((calendar.under(ray.ray) || wish.hit(ray)) && guests.pick(ray, null) === null),
+    claims: (ray: THREE.Raycaster): boolean => giftFirst(ray) || feast.claims(ray) || quiet.wakes(ray.ray) || (!store.view.guests.some((g) => g.phase === 'order') && (tidy.claims(ray.ray) || quiet.claims(ray.ray))) || ((calendar.under(ray.ray) || wish.hit(ray)) && guests.pick(ray, null) === null),
+    /** V8: the waiting pouch and chest (near cue, e2e looks). */
+    gifts,
     /** QUIET JOBS (e2e looks). */
     quiet,
     /** MIDWINTER FEAST (e2e looks). */
@@ -1445,6 +1463,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     /** A tap in the tavern: guests first, then the tavern's pieces, then seats. False = not the tavern's (the caller walks). */
     tap(ray: THREE.Raycaster, ground: Point | null): boolean {
       if (commissions.tap(ray)) return true;
+      if (giftFirst(ray) && gifts.tap(ray.ray)) return true;
       const item = room.pick(ray);
       const type = item ? getFurnitureType(item.typeId) : null;
       if (item && type?.claw) {
@@ -1541,6 +1560,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       feast.update(t, store.view.open);
       if (!h.ui.classList.contains('away-from-tavern')) {
         tidy.update();
+        gifts.update(performance.now());
         quiet.update(dt, t);
       }
       regulars.update();

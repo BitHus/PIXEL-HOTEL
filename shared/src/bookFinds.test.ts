@@ -5,28 +5,30 @@ import { getClothing } from './clothing.ts';
 import { VAULT_FROM_DEPTH } from './config.ts';
 import { createNewPlayer } from './newPlayer.ts';
 import { seededRng } from './rng.ts';
-import { getSurpriseSource, SURPRISE_SOURCES, SURPRISE_THEMES } from './surprise.ts';
+import { getSurpriseSource, SURPRISE_SOURCES, SURPRISE_THEMES, surpriseSetOn } from './surprise.ts';
 import { grantSurprise } from './surpriseGrant.ts';
 
 const fresh = () => createNewPlayer(undefined, 0);
 
 describe('SURPRISE LADDER V7: the Book Finds page', () => {
-  it('shows the containers in play per set: fishing chest, mine pouch and chest, crypt run chest; all grey on a new game', () => {
+  it('shows the containers in play per set: fishing chest, mine pouch and chest, crypt run chest, then the tavern gifts (no set yet); all grey on a new game', () => {
     const page = bookFinds(fresh().player);
     expect(page.map((s) => [s.name, s.sources.map((x) => x.id)])).toEqual([
       ['Old Mooring', ['fish_chest']],
       ['Lodestar', ['mine_pouch', 'mine_chest']],
       ['Gravewarden', ['run_chest']],
+      ['Tavern gifts', ['tavern_pouch', 'night_crate']],
     ]);
     for (const s of page) {
-      expect(s.pieces).toHaveLength(5);
+      const on = surpriseSetOn(s.theme);
+      expect(s.pieces).toHaveLength(on ? 5 : 0);
       expect(s.pieces.some((p) => p.found)).toBe(false);
-      for (const src of s.sources) expect(src.tiers.map((t) => t.opened)).toEqual([0, 0, 0, 0]);
+      for (const src of s.sources) expect(src.tiers.map((t) => t.opened)).toEqual(on ? [0, 0, 0, 0] : [0, 0, 0]);
     }
   });
 
   it('a theme is on the page exactly when its pieces are clothes: nothing listed that nobody can find', () => {
-    const shown = new Set(SURPRISE_SOURCES.filter((s) => s.book).map((s) => s.theme));
+    const shown = new Set(bookFinds(fresh().player).filter((s) => s.pieces.length > 0).map((s) => s.theme));
     for (const [id, t] of Object.entries(SURPRISE_THEMES)) for (const p of t.pieces) expect(getClothing(p.id) !== undefined, p.id).toBe(shown.has(id));
   });
 

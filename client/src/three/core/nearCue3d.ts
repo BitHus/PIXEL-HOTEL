@@ -240,7 +240,7 @@ export function createNearCue3d(h: NearCueHooks) {
       const b = usable.body ?? { x: usable.x, z: usable.z, h: usable.top };
       // A tool's own work shows the tool in your hand; everything else the picture of its bubble (the taps a mug, a finished dish itself).
       const own = usable.ready ?? usable.icon;
-      return { word: usable.ready ? 'Take' : CUE_WORD[usable.act], icon: own ? { url: own } : CUE_TOOL[usable.act] ? null : CUE_ICON[usable.act], at: place.toScreen(v.set(b.x, (usable.y ?? 0) + b.h / 2, b.z)) };
+      return { word: usable.ready && usable.act !== 'open' ? 'Take' : CUE_WORD[usable.act], icon: own ? { url: own } : CUE_TOOL[usable.act] ? null : CUE_ICON[usable.act], at: place.toScreen(v.set(b.x, (usable.y ?? 0) + b.h / 2, b.z)) };
     },
     /** What is lit now (e2e). */
     get lit(): { id: string; act: CueAct; bubble: boolean } | null {

@@ -12,6 +12,7 @@ import {
   SURPRISE_THEMES,
   SURPRISE_TIER_RANK,
   SURPRISE_TIERS,
+  surpriseSetOn,
   type SurpriseCarrier,
   type SurpriseLoot,
   type SurpriseTier,
@@ -71,7 +72,7 @@ export function cardLines(loot: readonly SurpriseLoot[], had: HadBefore, nameOf:
 /** The ONE set line ('Old Mooring 2/5'): pieces owned after this container, the new ones counted. */
 export function setLine(theme: string, ownedBefore: (id: string) => boolean, loot: readonly SurpriseLoot[]): string | null {
   const t = SURPRISE_THEMES[theme];
-  if (!t) return null;
+  if (!t || !surpriseSetOn(theme)) return null;
   const got = new Set(loot.filter((l) => l.kind === 'set').map((l) => l.item));
   const have = t.pieces.filter((p) => ownedBefore(p.id) || got.has(p.id)).length;
   return `${t.name} ${have}/${t.pieces.length}`;
