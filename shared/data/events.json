@@ -8,7 +8,7 @@
       "kind": "week",
       "enabled": true,
       "window": { "from": "12-15", "to": "01-05" },
-      "years": { "from": 2026, "to": 2026 },
+      "years": { "from": 2026 },
       "season": "midwinter",
       "dressing": "midwinter",
       "host": { "name": "Wren Hollybright", "role": "Midwinter stall", "at": "card" },

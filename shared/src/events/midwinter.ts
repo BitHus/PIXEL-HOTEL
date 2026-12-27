@@ -1,5 +1,5 @@
 // EV3-1 MIDWINTER LIGHTS (owner L4 + L5, 3 Dec; docs/RESEARCH-EVENTS-3DEC.md, NOTES MIDWINTER LIGHTS). A thin, calm event inside the loops
-// the player already has, 15 Dec 2026 - 5 Jan 2027 (UTC; config MIDWINTER_START_MS / END_MS, kill switch MIDWINTER_ENABLED):
+// the player already has, 15 Dec - 5 Jan every year from 2026 (UTC; config midwinterWindow, kill switch MIDWINTER_ENABLED):
 //   1. serve MIDWINTER_SERVE_GOAL guests something WARM (riddle tag 'warm': warm drinks and hot dishes, riddleTags.json);
 //   2. light MIDWINTER_LANTERNS lanterns that stand in the realm near the doorstep (walk up, tap);
 //   3. fetch a pine bough: every realm tree felled while the event runs gives MIDWINTER_BOUGHS_PER_TREE (it also brews the festive drink).
@@ -7,17 +7,20 @@
 // L4: inCatalog false, earned in play only, never sold for gems, gold or money, no pack, no countdown; they stay in the bag until trading).
 // Pure: time is passed in; `force` = a debug / URL override (?season=midwinter) that opens the event before its dates (never past the kill switch).
 // State: GameState.events.midwinter (OPTIONAL, missing = nothing done yet: no SAVE bump).
+// EVERY YEAR FRESH (27 Dec): the progress carries its `year` (missing = 2026). From the next 15 Dec on it reads as empty (tasks, stall stock,
+// chest); a finished reward or chest nobody took moves to `owed` and is handed out first. Tickets, boughs and pieces are bag items: they stay.
 import data from '../../data/midwinter.json';
 import {
   MIDWINTER_BOUGH_GOAL,
   MIDWINTER_BOUGHS_PER_TREE,
   MIDWINTER_ENABLED,
-  MIDWINTER_END_MS,
   MIDWINTER_LANTERN_REACH,
   MIDWINTER_LANTERNS,
   MIDWINTER_SERVE_GOAL,
   MIDWINTER_START_MS,
   MIDWINTER_WARN_MS,
+  MIDWINTER_YEAR,
+  midwinterWindow,
 } from '../config.ts';
 import { stageFacts, stageStep, unlockedFrom } from '../staging.ts';
 import type { GameState } from '../gameState.ts';
@@ -45,6 +48,10 @@ export interface MidwinterProgress {
   chest?: boolean;
   /** EV3 tickets + event stall (events/midwinterTickets.ts; optional, no SAVE bump). */
   shop?: MidwinterShopProgress;
+  /** The year this progress belongs to (missing = MIDWINTER_YEAR, the first one). */
+  year?: number;
+  /** Earlier years finished but not taken: the reward and the chest, by year. They wait until taken. */
+  owed?: { rewards: number[]; chests: number[] };
 }
 
 /** EV3: the serving streak and what this player bought at the event stall (the tickets themselves are a bag item). */
@@ -100,7 +107,7 @@ export interface MidwinterView {
   /** Every task done. */
   done: boolean;
   claimed: boolean;
-  /** done, not claimed yet. */
+  /** done and not claimed yet, or an earlier year's reward still waits (`rewards` is then that one). */
   canClaim: boolean;
   /** The event chest: 'later' = tasks not done yet, 'waits' = it stands beside the stall, 'opened' (missing = switched off). */
   chest?: 'later' | 'waits' | 'opened';
@@ -121,12 +128,36 @@ const EMPTY: MidwinterProgress = { served: 0, lit: [], boughs: 0, claimed: false
 
 /** True while the event runs: enabled, and inside its window (or forced by a debug override). */
 export function midwinterOpen(at: number, force = false): boolean {
-  return MIDWINTER_ENABLED && (force || (at >= MIDWINTER_START_MS && at < MIDWINTER_END_MS));
+  return MIDWINTER_ENABLED && (force || (at >= MIDWINTER_START_MS && at < midwinterWindow(midwinterYear(at)).endMs));
 }
 
-export function midwinterOf(state: Pick<GameState, 'events'>): MidwinterProgress {
-  return state.events?.midwinter ?? EMPTY;
+/** The event year of a moment: the last one that began (the first one before that). It holds until the next 15 Dec. */
+export function midwinterYear(at: number): number {
+  const y = new Date(at).getUTCFullYear();
+  return Math.max(MIDWINTER_YEAR, at >= midwinterWindow(y).startMs ? y : y - 1);
 }
+
+/** The progress of the event year of `at`: an earlier year's reads as nothing done, with what it still owes. A clock set back keeps the later one. */
+export function midwinterOf(state: Pick<GameState, 'events'>, at: number): MidwinterProgress {
+  const p = state.events?.midwinter;
+  const year = midwinterYear(at);
+  const from = p?.year ?? MIDWINTER_YEAR;
+  if (p && from >= year) return p;
+  if (!p) return year === MIDWINTER_YEAR ? EMPTY : { ...EMPTY, year };
+  const done = tasksOf(p).every((t) => t.done);
+  const rewards = [...(p.owed?.rewards ?? []), ...(done && !p.claimed ? [from] : [])];
+  const chests = [...(p.owed?.chests ?? []), ...(done && !p.chest ? [from] : [])];
+  return { ...EMPTY, year, ...(rewards.length + chests.length > 0 ? { owed: { rewards, chests } } : {}) };
+}
+
+/** The fixed reward of a year: a dated keepsake (id ending in _<year>) only in its own year. */
+export function midwinterRewards(year: number): { furniture: string[]; materials: Record<string, number> } {
+  const mine = ([id]: [string, number]): boolean => !/_\d{4}$/.test(id) || id.endsWith(`_${year}`);
+  return { furniture: [...MIDWINTER.rewards.furniture], materials: Object.fromEntries(Object.entries(MIDWINTER.rewards.materials).filter(mine)) };
+}
+
+/** "Midwinter Lights 2026". */
+export const midwinterLabel = (year: number): string => `${MIDWINTER.name} ${year}`;
 
 export function withMidwinter(state: GameState, p: MidwinterProgress): GameState {
   return { ...state, events: { ...state.events, midwinter: p } };
@@ -152,7 +183,7 @@ export function recipeOpen(id: string, at: number, force = false): boolean {
 /** A guest was handed `item` (tavern delivery): counts for task 1 while the event runs. */
 export function noteMidwinterServe(state: GameState, item: MaterialId, at: number, force = false): GameState {
   if (!midwinterOpen(at, force) || !isWarmServe(item)) return state;
-  const p = midwinterOf(state);
+  const p = midwinterOf(state, at);
   if (p.claimed || p.served >= MIDWINTER_SERVE_GOAL) return state;
   return withMidwinter(state, { ...p, served: p.served + 1 });
 }
@@ -183,7 +214,7 @@ export function midwinterLandWaits(state: GameState): { renown: number; need: nu
 
 /** MW8: the event runs (real window, not forced) and ends within MIDWINTER_WARN_MS. */
 export function midwinterEndsSoon(at: number): boolean {
-  return midwinterOpen(at) && MIDWINTER_END_MS - at <= MIDWINTER_WARN_MS;
+  return midwinterOpen(at) && midwinterWindow(midwinterYear(at)).endMs - at <= MIDWINTER_WARN_MS;
 }
 
 /**
@@ -195,7 +226,7 @@ export function midwinterBoughs(state: GameState, at: number, force = false): { 
   const n = MIDWINTER_BOUGHS_PER_TREE;
   const paid = applyChange(state, { reason: 'event', materials: { [MIDWINTER.bough]: n } as Partial<Record<MaterialId, number>>, note: `${MIDWINTER.id}:bough` }, at);
   if (!paid) return { state, boughs: 0 };
-  const p = midwinterOf(paid);
+  const p = midwinterOf(paid, at);
   return { state: withMidwinter(paid, { ...p, boughs: p.boughs + n }), boughs: n };
 }
 
@@ -245,7 +276,7 @@ export function lightMidwinterLantern(
   if (!midwinterOpen(at, force)) return { ok: false, problem: 'closed' };
   const spot = midwinterLanternSpots(state.realm)[index];
   if (!spot) return { ok: false, problem: 'unknown' };
-  const p = midwinterOf(state);
+  const p = midwinterOf(state, at);
   if (p.lit.includes(index)) return { ok: false, problem: 'lit' };
   if (feet && Math.max(Math.abs(feet.x - spot.x), Math.abs(feet.z - spot.z)) > MIDWINTER_LANTERN_REACH) return { ok: false, problem: 'reach' };
   const lit = [...p.lit, index].sort((a, b) => a - b);
@@ -259,25 +290,28 @@ function tasksOf(p: MidwinterProgress): MidwinterTask[] {
 
 /** Everything the progress card shows. */
 export function midwinterView(state: GameState, at: number, force = false): MidwinterView {
-  const p = midwinterOf(state);
+  const p = midwinterOf(state, at);
   const tasks = tasksOf(p);
   const done = tasks.every((t) => t.done);
+  const { startMs, endMs } = midwinterWindow(midwinterYear(at));
+  // An earlier year's untaken reward shows (and is taken) first.
+  const year = p.owed?.rewards[0] ?? midwinterYear(at);
   return {
     enabled: MIDWINTER_ENABLED,
     open: midwinterOpen(at, force),
     name: MIDWINTER.name,
-    label: MIDWINTER.label,
-    startMs: MIDWINTER_START_MS,
-    endMs: MIDWINTER_END_MS,
+    label: midwinterLabel(midwinterYear(at)),
+    startMs,
+    endMs,
     tasks,
     lanterns: midwinterLanternSpots(state.realm).map((s, i) => ({ ...s, lit: p.lit.includes(i) })),
     done,
     claimed: p.claimed,
-    canClaim: MIDWINTER_ENABLED && done && !p.claimed,
-    ...(MIDWINTER_ENABLED && surpriseOn('event_chest') ? { chest: p.chest ? 'opened' : done ? 'waits' : 'later' } : {}),
-    rewards: { furniture: [...MIDWINTER.rewards.furniture], materials: { ...MIDWINTER.rewards.materials } },
+    canClaim: MIDWINTER_ENABLED && ((p.owed?.rewards.length ?? 0) > 0 || (done && !p.claimed)),
+    ...(MIDWINTER_ENABLED && surpriseOn('event_chest') ? { chest: p.owed?.chests.length ? 'waits' : p.chest ? 'opened' : done ? 'waits' : 'later' } : {}),
+    rewards: midwinterRewards(year),
     recipes: [...MIDWINTER.recipes],
-    ended: MIDWINTER_ENABLED && at >= MIDWINTER_END_MS,
+    ended: MIDWINTER_ENABLED && at >= endMs,
     endsSoon: midwinterEndsSoon(at),
     landWaits: midwinterLandWaits(state),
   };
@@ -288,14 +322,17 @@ export function midwinterView(state: GameState, at: number, force = false): Midw
  * card never expires; never twice. Null when not done, already taken, or switched off.
  */
 export function claimMidwinter(state: GameState, at: number): GameState | null {
-  const p = midwinterOf(state);
-  if (!MIDWINTER_ENABLED || p.claimed || !tasksOf(p).every((t) => t.done)) return null;
+  const p = midwinterOf(state, at);
+  const owed = p.owed?.rewards[0];
+  if (!MIDWINTER_ENABLED || (owed === undefined && (p.claimed || !tasksOf(p).every((t) => t.done)))) return null;
+  const year = owed ?? p.year ?? MIDWINTER_YEAR;
+  const r = midwinterRewards(year);
   const paid = applyChange(
     state,
-    { reason: 'event', addFurniture: [...MIDWINTER.rewards.furniture], materials: { ...MIDWINTER.rewards.materials } as Partial<Record<MaterialId, number>>, note: MIDWINTER.label },
+    { reason: 'event', addFurniture: r.furniture, materials: r.materials as Partial<Record<MaterialId, number>>, note: midwinterLabel(year) },
     at,
   );
-  return paid && withMidwinter(paid, { ...p, claimed: true });
+  return paid && withMidwinter(paid, owed === undefined ? { ...p, claimed: true } : { ...p, owed: { ...p.owed!, rewards: p.owed!.rewards.slice(1) } });
 }
 
 /** The ids of everything the event hands out or makes (the Book shows MIDWINTER.label as their source). */

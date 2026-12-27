@@ -1,3 +1,4 @@
+- 27 Dec (bundle, not live yet): Midwinter Lights comes back every year with fresh tasks, stall and chest; what you did not take yet keeps waiting. The frostfin char also bites all year in snowmelt water (ring a pond with snow blocks or frost brick).
 - 27 Dec (bundle, not live yet): eight Grand Hotel residents open their furnished room; tap a piece to see its name and how to get it.
 - 27 Dec (bundle, not live yet): throne, gilded chair, honey table, vine bench, hunter's table, the garden set, coins, gold and the split geode are rebuilt from their sheets; one shared skull, real pearls and one shine material.
 - 27 Dec (bundle, not live yet): you can send a visitor out of your own room, keep them out and let them back in (needs the server).

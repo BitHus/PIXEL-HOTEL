@@ -6,7 +6,9 @@ export const MIDWINTER_ENABLED = true;
 /** The 2026 window: 15 Dec 2026 00:00 UTC (inclusive) to 5 Jan 2027 23:59 UTC (MIDWINTER_END_MS is the first ms AFTER it). */
 export const MIDWINTER_START_MS = Date.UTC(2026, 11, 15, 0, 0, 0);
 export const MIDWINTER_END_MS = Date.UTC(2027, 0, 6, 0, 0, 0);
-/** The year printed on the limited pieces and in the Book ("Midwinter Lights 2026"). */
+/** The event comes back every year on the same days: the window that starts in `year`. */
+export const midwinterWindow = (year: number): { startMs: number; endMs: number } => ({ startMs: Date.UTC(year, 11, 15), endMs: Date.UTC(year + 1, 0, 6) });
+/** The first year of the event: progress saved without a year is this one's. Also the year in the Book ("Midwinter Lights 2026"). */
 export const MIDWINTER_YEAR = 2026;
 /** Task 1: guests served something warm (riddle tag 'warm': warm drinks and hot dishes). */
 export const MIDWINTER_SERVE_GOAL = 5;
