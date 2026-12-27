@@ -2,7 +2,7 @@ import { Group } from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
 import { machineStates, type FurnitureItem } from '@pixel-hotel/shared';
 import type { Particles3d } from '../core/particles3d.ts';
-import { BREW_FOAM } from '../models/stations.ts';
+import { BREW_AIR } from '../models/stations.ts';
 import { BrewBubbles, brewFoam, MUG_RIM } from './brewBubbles.ts';
 
 afterEach(() => { vi.unstubAllGlobals(); });
@@ -35,7 +35,7 @@ it('follows an active vat through refreshes and stops for the ready mug', () => 
     sync(999);
     bubbles.emit({ effects: 'light', one }, 0.05);
   }
-  expect(one).toHaveBeenCalledExactlyOnceWith(expect.anything(), BREW_FOAM[0], BREW_FOAM[1], 5 + BREW_FOAM[2]);
+  expect(one).toHaveBeenCalledExactlyOnceWith(expect.anything(), BREW_AIR[0], BREW_AIR[1], 5 + BREW_AIR[2]);
   one.mockClear();
   sync(1000);
   second();
@@ -47,7 +47,7 @@ it('shares the particle allowance across vats and clears on leaving', () => {
   sync(1);
   second();
   second('light');
-  expect(one.mock.calls.map(([, x]) => x)).toEqual(Array.from({ length: 12 }, (_, i) => i + BREW_FOAM[0]));
+  expect(one.mock.calls.map(([, x]) => x)).toEqual(Array.from({ length: 12 }, (_, i) => i + BREW_AIR[0]));
   bubbles.clear();
   second();
   expect(one).toHaveBeenCalledTimes(12);
@@ -68,7 +68,7 @@ it('puffs at the turned sample mug only for the visible barrel in this room', ()
   const burst = vi.fn<Particles3d['burst']>();
   const collect = (uid = 1, roomId = 1) => brewFoam(room, roomId, uid, { burst });
   collect();
-  expect(burst).toHaveBeenCalledExactlyOnceWith('foam', 1 + MUG_RIM[2], MUG_RIM[1], 5 - MUG_RIM[0], 7, [1, 0.78, 0.44]);
+  expect(burst).toHaveBeenCalledExactlyOnceWith('foam', expect.closeTo(1 + MUG_RIM[2], 9), MUG_RIM[1], 5 - MUG_RIM[0], 7, [1, 0.78, 0.44]);
   burst.mockClear();
   collect(1, 2);
   collect(5);

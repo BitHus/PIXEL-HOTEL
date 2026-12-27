@@ -6,7 +6,7 @@ import '../api/previewStorageInstall.ts';
 import './styles3d.ts';
 import * as THREE from 'three';
 import { setTavernName } from './room/shell/nameBoard.ts';
-import { defaultTavernName, LANTERN_GLASS_ENABLED, machineStates, hasTool, MINE_UNLOCK_LEVEL, startsOnSquare, type FurnitureItem, type Player, type StallId } from '@pixel-hotel/shared';
+import { brewLengthMs, brewReadyInMs, defaultTavernName, LANTERN_GLASS_ENABLED, machineStates, hasTool, MINE_UNLOCK_LEVEL, startsOnSquare, type FurnitureItem, type Player, type StallId } from '@pixel-hotel/shared';
 import type { LocalGameAPI } from '../api/localGameAPI.ts';
 import { loadPrefs } from '../api/prefs.ts';
 import { browserStorage } from '../api/saveStorage.ts';
@@ -526,6 +526,10 @@ async function start(): Promise<void> {
     machines: () => (view.room.kind === 'shop' ? machineStates(tavern.store.view, Date.now()) : new Map()),
     prepping: () => tavern.prepping(), pouring: () => null, // the big cask of the close look stands over the tap stand (tavern/pourScene3d.ts)
     stirring: () => tavern.stirring(),
+    brewed: (uid) => {
+      const brew = tavern.store.view.brews.find((b) => b.barrelUid === uid);
+      return brew ? 1 - brewReadyInMs(brew, Date.now()) / brewLengthMs(brew, tavern.store.skills) : 0;
+    },
   });
   audio3d.onAnvil = (delays) => townSparks(particles, delays);
   const interactive = setupInteractive3d({ scene: stage.scene, work: (uid) => stationWork.poke(uid), view, ui, sfx: (n) => audio3d.sfx(n), tune: (n) => audio3d.tune(n), toggleLight: (uid) => usables.toggleLook(uid), hour: () => new Date().getHours(), lying: () => me.c.lying });

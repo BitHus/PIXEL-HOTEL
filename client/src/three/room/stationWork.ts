@@ -12,6 +12,7 @@ export const POKE_HITS: Readonly<Record<string, readonly number[]>> = { anvil: [
 /** One step of something that opens (target 1) or shuts (0) in `s` seconds. */
 export function toward(k: number, target: 0 | 1, dt: number, s: number, still: boolean): number {
   if (still) return target;
+  if (target === k) return k; // arrived: it lies still (it used to step back and forth here, so an open lid trembled)
   return target > k ? Math.min(1, k + dt / s) : Math.max(0, k - dt / s);
 }
 
