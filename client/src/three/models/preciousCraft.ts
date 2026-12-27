@@ -43,7 +43,7 @@ function sheet(at: (i: number, j: number) => V3, cols: number, rows: number, ton
 
 /** A soft turned body: `line` = [radius, height] from the foot up. */
 const lathe = (c: Craft, line: readonly P2[], sides: number, tone: Tone, x: number, y: number, z: number, o: { shade?: Shade; rot?: V3; flat?: number } = {}): void => {
-  c.shape(sheet((i, j) => { const a = -(i / sides) * TAU; return [Math.cos(a) * line[j]![0], line[j]![1], Math.sin(a) * line[j]![0] * (o.flat ?? 1)]; }, sides, line.length - 1, tone, true, o.shade), tone, x, y, z, o.rot);
+  c.shape(sheet((i, j) => { const a = -(i / sides) * TAU; return [Math.cos(a) * line[j]![0], line[j]![1], Math.sin(a) * line[j]![0] * (o.flat ?? 1)]; }, sides, line.length - 1, tone, true, o.shade), tone, x, y, z, o.rot, false, [0, 1, 0]);
 };
 const orb = (c: Craft, x: number, y: number, z: number, r: number, tone: Tone, sides = 12, rows = 7, shade?: Shade): void =>
   lathe(c, Array.from({ length: rows + 1 }, (_, i): P2 => { const a = (i / rows) * Math.PI; return [i === 0 || i === rows ? 0 : Math.sin(a) * r, -Math.cos(a) * r]; }), sides, tone, x, y, z, shade ? { shade } : {});
@@ -81,13 +81,13 @@ function vine(c: Craft, pts: readonly V3[], r: number | ((t: number) => number),
   }, sides, steps, tone, true, o.shade), tone);
 }
 
-/** A cut stone lying on z = 0 and looking along +z: a round girdle, two rows of facets, a flat table. Its skirt runs a little back into the setting. */
+/** A cut stone lying on z = 0 and looking along +z: a round girdle, two rows of facets, a flat table. Its rim lies in the setting. */
 function gem(c: Craft, x: number, y: number, z: number, rx: number, ry: number, tone: Tone, turn = 0): void {
   const n = 8;
   const col = new THREE.Color(TONE[tone]);
   const h = Math.min(rx, ry) * 0.62;
   const ring = (k: number, z0: number, half: number): THREE.Vector3[] => Array.from({ length: n }, (_, i) => { const a = ((i + half) / n) * TAU; return new THREE.Vector3(Math.cos(a) * rx * k, Math.sin(a) * ry * k, z0); });
-  const [low, girdle, mid, top] = [ring(1, -0.02, 0), ring(1, h * 0.12, 0), ring(0.8, h * 0.68, 0.5), ring(0.5, h, 0)];
+  const [girdle, mid, top] = [ring(1, -0.004, 0), ring(0.8, h * 0.68, 0.5), ring(0.5, h, 0)];
   const pos: number[] = [];
   const nor: number[] = [];
   const cs: number[] = [];
@@ -98,8 +98,6 @@ function gem(c: Craft, x: number, y: number, z: number, rx: number, ry: number, 
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
     const k = (s: number): number => 0.62 + hash(i + s, s * 3) * 0.8;
-    tri(low[i]!, low[j]!, girdle[j]!, 0.6);
-    tri(low[i]!, girdle[j]!, girdle[i]!, 0.6);
     tri(girdle[i]!, girdle[j]!, mid[i]!, k(1));
     tri(girdle[j]!, mid[j]!, mid[i]!, k(2));
     tri(mid[i]!, top[j]!, top[i]!, k(3));
@@ -118,7 +116,7 @@ const setting = (c: Craft, x: number, y: number, z: number, rx: number, ry: numb
 
 /** A half round gold nail on a face that looks along z (dir 1 or -1). */
 const nail = (c: Craft, x: number, y: number, z: number, r: number, dir: 1 | -1 = 1): void =>
-  lathe(c, [[r, -r * 0.3], [r * 0.86, r * 0.45], [0, r * 0.85]], 6, 'gold', x, y, z, { rot: [(dir * Math.PI) / 2, 0, 0] });
+  lathe(c, [[r, -r * 0.3], [r * 0.8, r * 0.5], [0, r * 0.85]], 5, 'gold', x, y, z, { rot: [(dir * Math.PI) / 2, 0, 0] });
 
 /** A buttoned velvet pad standing against z, looking along +z, `half(y)` wide from y0 to y1. `buttons` = [column, row] of the 6 x 8 net that are pulled in under a gold knob. */
 function backPad(c: Craft, half: (y: number) => number, y0: number, y1: number, z: number, puff: number, tone: Tone, buttons: readonly P2[], knob = 0.026): void {
@@ -148,7 +146,7 @@ export function heartwoodThroneCraft(g: THREE.Group): void {
   slab(c, 0.8, 0.72, 0.09, [...cast(0, 0.15, 0.03), [9, 0.15]], 'gold');
   c.board(1.38, 0.12, 1.22, 'walnut', 0, 0.145, 0, { edge: 0, grain: 'x' });
   slab(c, 0.72, 0.64, 0.08, [...cast(0.245, 0.315, 0.018), [9, 0.315]], 'gold');
-  c.board(1.36, 0.02, 1.2, 'heartwoodDark', 0, 0.303, 0, { edge: 0, trim: true });
+  c.strip(1.36, 1.2, 'heartwoodDark', 0, 0.3165, 0);
   // The seat box: lying boards in front, standing ones at the sides.
   c.board(0.92, 0.32, 0.8, 'heartwoodDark', 0, 0.31, 0, { edge: 0 });
   for (const [k, t] of [[0, 'heartwood'], [1, 'heartwoodLit']] as const) c.board(0.9, 0.155, 0.06, t, 0, 0.318 + k * 0.158, 0.41, { edge: 0 });
@@ -156,14 +154,13 @@ export function heartwoodThroneCraft(g: THREE.Group): void {
   for (const s of [-1, 1]) {
     for (let i = 0; i < 3; i++) c.board(0.09, 0.47, 0.23, i % 2 ? 'heartwoodLit' : 'heartwood', s * 0.5, 0.31, -0.225 + i * 0.235, { edge: 0, grain: 'y' });
     // The short post under the arm and the tall one of the back, each on a gold foot.
-    lathe(c, [[0.105, 0.4], [0.095, 0.55], [0.105, 0.86]], 9, 'heartwood', s * px, 0, fz);
+    lathe(c, [[0.105, 0.4], [0.1, 0.86]], 8, 'heartwood', s * px, 0, fz);
     lathe(c, [[0.125, 0.4], [0.105, 0.75], [0.128, 1.15], [0.108, 1.5], [0.122, 1.78]], 9, 'heartwood', s * px, 0, pz);
-    for (const [z, r, y] of [[fz, 0.118, 0.312], [pz, 0.148, 0.312], [pz, 0.146, 1.74]] as const) lathe(c, [[r - 0.004, 0], [r + 0.012, 0.03], [r + 0.012, 0.09], [r - 0.012, 0.122], [r * 0.5, 0.128]], 10, 'gold', s * px, y, z);
-    lathe(c, [[0.1, 0], [0.066, 0.06]], 8, 'gold', s * px, 1.86, pz);
-    orb(c, s * px, 2.05, pz, 0.15, 'gold', 12, 7);
+    for (const [z, r, y] of [[fz, 0.118, 0.312], [pz, 0.148, 0.312], [pz, 0.146, 1.74]] as const) lathe(c, [[r, 0], [r + 0.014, 0.045], [r, 0.115], [r * 0.3, 0.13]], 9, 'gold', s * px, y, z);
+    orb(c, s * px, 2.0, pz, 0.155, 'gold', 11, 6);
     // The arm: a fat round beam, a gold cap and a ruby on its end.
     lathe(c, [[0, 0], [0.1, 0.004], [0.13, 0.04], [0.134, 0.45], [0.138, 0.84]], 9, 'heartwoodLit', s * px, 0.87, -0.35, { rot: [Math.PI / 2, 0, 0] });
-    lathe(c, [[0.125, -0.01], [0.158, 0.012], [0.158, 0.062], [0.132, 0.092], [0.09, 0.08]], 12, 'gold', s * px, 0.87, 0.46, { rot: [Math.PI / 2, 0, 0] });
+    lathe(c, [[0.125, -0.01], [0.158, 0.025], [0.142, 0.09], [0.09, 0.08]], 10, 'gold', s * px, 0.87, 0.46, { rot: [Math.PI / 2, 0, 0] });
     gem(c, s * px, 0.87, 0.54, 0.102, 0.102, 'ruby');
   }
   // The back: boards under a round top, the gold rim from post to post.
@@ -175,19 +172,19 @@ export function heartwoodThroneCraft(g: THREE.Group): void {
     c.board(0.158, Math.sqrt(0.415 ** 2 - (Math.abs(x) + 0.06) ** 2 * 0.86) + spring - 0.33, 0.03, i % 2 ? 'heartwood' : 'heartwoodLit', x, 0.32, pz - 0.068, { edge: 0, grain: 'y' });
   }
   for (const y of [0.72, 1.36]) {
-    c.board(0.86, 0.13, 0.05, 'heartwoodLit', 0, y, pz - 0.1, { edge: 0.014 });
+    c.board(0.86, 0.13, 0.05, 'heartwoodLit', 0, y, pz - 0.1, { edge: 0 });
     for (const x of [-0.3, 0, 0.3]) nail(c, x, y + 0.065, pz - 0.125, 0.034, -1);
   }
-  vine(c, [[R, 1.3, pz], ...arc(R, 8).map(([x, y]): V3 => [x, y, pz]), [-R, 1.3, pz]], 0.085, 16, 8, 'gold', { flat: 1.1 });
+  vine(c, [[R, 1.3, pz], ...arc(R, 8).map(([x, y]): V3 => [x, y, pz]), [-R, 1.3, pz]], 0.085, 14, 7, 'gold', { flat: 1.1 });
   const top = 1.83;
   const half = (y: number): number => (y < spring ? 0.385 : Math.sqrt(Math.max(0.0025, 0.385 ** 2 - (y - spring) ** 2)));
-  backPad(c, half, 0.6, 1.87, pz + 0.05, 0.12, 'velvetRed', [[2, 2], [4, 2], [2, 4], [4, 4], [2, 5], [4, 5]], 0.034);
-  lathe(c, [[0, 0], [0.16, 0.003], [0.185, 0.03], [0.185, 0.18], [0, 0.183]], 14, 'gold', 0, top + 0.05, pz - 0.1, { rot: [Math.PI / 2, 0, 0] });
-  setting(c, 0, top + 0.05, pz + 0.095, 0.158, 0.158, 0.036, 14);
+  backPad(c, half, 0.6, 1.87, pz + 0.05, 0.12, 'velvetRed', [[2, 2], [4, 2], [2, 4], [4, 4], [2, 6], [4, 6]], 0.034);
+  lathe(c, [[0, 0], [0.155, 0.01], [0.185, 0.045], [0.185, 0.18]], 12, 'gold', 0, top + 0.05, pz - 0.1, { rot: [Math.PI / 2, 0, 0] });
+  setting(c, 0, top + 0.05, pz + 0.095, 0.158, 0.158, 0.036);
   gem(c, 0, top + 0.05, pz + 0.1, 0.143, 0.143, 'ruby');
   // The cushion with its gold piping.
   seatPad(c, 0, 0.06, 0.41, 0.42, 0.61, 0.76, 'velvetRed');
-  vine(c, [[-0.4, 0.655, 0.4], [-0.36, 0.655, 0.476], [0, 0.65, 0.49], [0.36, 0.655, 0.476], [0.4, 0.655, 0.4]], 0.016, 8, 5, 'gold');
+  vine(c, [[-0.4, 0.655, 0.4], [-0.36, 0.655, 0.476], [0, 0.65, 0.49], [0.36, 0.655, 0.476], [0.4, 0.655, 0.4]], 0.018, 6, 4, 'gold');
   c.finish(g);
 }
 
@@ -195,7 +192,7 @@ export function heartwoodThroneCraft(g: THREE.Group): void {
 
 export function gildedChairCraft(g: THREE.Group): void {
   const c = new Craft(0.05);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) lathe(c, [[0, 0], [0.06, 0.008], [0.094, 0.05], [0.088, 0.1], [0.046, 0.14], [0.074, 0.17], [0.046, 0.2], [0.085, 0.25], [0.085, 0.27]], 8, 'gold', sx * 0.285, 0, sz * 0.27);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) lathe(c, [[0, 0], [0.06, 0.008], [0.094, 0.05], [0.088, 0.1], [0.046, 0.14], [0.074, 0.17], [0.046, 0.2], [0.085, 0.25], [0, 0.27]], 8, 'gold', sx * 0.285, 0, sz * 0.27);
   slab(c, 0.385, 0.365, 0.09, [[9, 0.262], ...cast(0.262, 0.4, 0.026), [9, 0.4]], 'gold');
   seatPad(c, 0, 0.045, 0.285, 0.29, 0.39, 0.545, 'velvetBlue');
   // The back: a soft shield. Half its outline from the frame up to the crest.
@@ -237,26 +234,26 @@ export function honeyTableCraft(g: THREE.Group): void {
       lathe(c, skep, 10, 'straw', sx * lx, 0, sz * lz, { shade: (i, j) => (i % 2 ? 1.08 : 0.84) * [0.55, 1, 1.12][j % 3]! });
       c.turn([[0.14, 0], [0.152, 0.03], [0.152, 0.08], [0.1, 0.112]], 10, 'walnut', sx * lx, 0, sz * lz);
     }
-    c.board(0.1, 0.11, lz * 2 - 0.1, 'walnut', sx * lx, 0.29, 0, { edge: 0.012 });
+    c.board(0.1, 0.11, lz * 2 - 0.1, 'walnut', sx * lx, 0.29, 0, { edge: 0 });
   }
-  c.board(lx * 2, 0.11, 0.12, 'walnut', 0, 0.29, 0, { edge: 0.014 });
+  c.board(lx * 2, 0.11, 0.12, 'walnut', 0, 0.29, 0, { edge: 0 });
   // Honey over the rim: a flat tongue that ends in a fat drop.
   const drip = (x: number, z: number, l: number, r: number): void =>
-    lathe(c, [[0, 0], [r * 0.85, r * 0.3], [r, r], [r * 0.55, r * 2.1], [r * 0.7, l * 0.75], [r * 1.5, l * 0.96], [0, l + 0.006]], 8, 'honeyGlass', x, 0.742 - l, z, { shade: (_, j) => [1.5, 1.4, 1.2, 1.1, 1.05, 1.1, 1.2][j]! });
+    lathe(c, [[0, 0], [r * 0.85, r * 0.3], [r, r], [r * 0.55, r * 2.1], [r * 0.72, l * 0.72], [r * 1.12, l * 0.94], [0, l + 0.004]], 8, 'honeyGlass', x, 0.742 - l, z, { shade: (_, j) => [1.5, 1.4, 1.2, 1.1, 1.05, 1.1, 1.2][j]! });
   for (const [x, l, r] of [[-0.42, 0.25, 0.046], [-0.14, 0.33, 0.058], [0.2, 0.24, 0.044]] as const) drip(x, hz - 0.012, l, r);
   drip(-hx + 0.012, 0.1, 0.29, 0.052);
   // The pot (the old place) with its dipper, and a piece of comb.
   const [x, z] = [0.4, -0.04];
-  lathe(c, [[0, 0], [0.105, 0], [0.165, 0.055], [0.185, 0.12], [0.165, 0.19], [0.115, 0.235], [0.112, 0.255], [0.142, 0.275], [0.14, 0.3], [0.112, 0.3], [0.106, 0.268]], 14, 'glaze', x, top, z);
+  lathe(c, [[0.105, 0], [0.168, 0.06], [0.185, 0.13], [0.16, 0.2], [0.112, 0.245], [0.144, 0.275], [0.138, 0.3], [0.112, 0.3], [0.106, 0.268]], 13, 'glaze', x, top, z);
   lathe(c, [[0.112, 0], [0.06, 0.012], [0, 0.014]], 12, 'honeyGlass', x, top + 0.268, z, { shade: () => 1.35 });
   vine(c, [[x + 0.02, top + 0.24, z], [x + 0.1, top + 0.38, z], [x + 0.19, top + 0.53, z]], 0.024, 4, 7, 'ashLit');
   orb(c, x + 0.19, top + 0.53, z, 0.034, 'ashLit', 7, 5);
-  c.at([0.63, top - 0.008, 0.17], [0, 0.55, 0], 1, () => c.at([0, 0, 0], [-0.62, 0, 0], 1, () => {
+  c.at([0.63, top - 0.008, 0.19], [0, 0.5, 0], 1, () => c.at([0, 0, 0], [-0.62, 0, 0], 1, () => {
     // One thick piece leaning on the pot: a back of wax with three rows of six-sided cells, honey in each.
     const r = 0.052;
-    c.sawn([[-0.15, 0], [0.15, 0], [0.13, 0.12], [0.07, 0.24], [-0.09, 0.24], [-0.15, 0.13]], 0.085, 'combDark', 0, 0, 0, { edge: 0.012 });
+    c.sawn([[-0.16, 0], [0.165, 0], [0.165, 0.18], [0.11, 0.262], [-0.12, 0.262], [-0.16, 0.18]], 0.085, 'combDark', 0, 0, 0, { edge: 0.012 });
     for (const [row, n] of [[0, 3], [1, 3], [2, 2]] as const) for (let i = 0; i < n; i++)
-      lathe(c, [[r * 1.04, 0], [r, 0.03], [r * 0.72, 0.032], [r * 0.66, 0.008], [0, 0.012]], 6, 'comb', (i - 1) * r * 1.8 + (row % 2 ? 0.02 : -0.012) + (row === 2 ? 0.03 : 0), 0.05 + row * 0.081, 0.036, { rot: [Math.PI / 2, 0, 0], shade: (_, j) => [0.8, 1.1, 1.25, 0.62, 1][j]! });
+      lathe(c, [[r * 1.04, -0.02], [r, 0.03], [r * 0.72, 0.032], [r * 0.66, 0.008], [0, 0.012]], 6, 'comb', (i - 1) * r * 1.8 + (row % 2 ? 0.02 : -0.012) + (row === 2 ? 0.03 : 0), 0.052 + row * 0.079, 0.036, { rot: [Math.PI / 2, 0, 0], shade: (_, j) => [0.8, 1.1, 1.25, 0.62, 1][j]! });
   }));
   c.finish(g);
 }
@@ -319,7 +316,7 @@ export function vineBenchCraft(g: THREE.Group): void {
   // Leaves: front, top and back; [x, y, z, how it lies back, which way it points, roll].
   const leaves: readonly (readonly [number, number, number, number, number, number])[] = [
     [-0.885, 0.36, -0.2, 0.5, 0.2, 2.6], [-0.9, 0.62, -0.33, 0.5, -1.2, 2.3], [-0.85, 0.96, -0.25, -0.5, 0, 0.9], [-0.76, 1.0, -0.25, -0.7, 0, -0.7], [-0.68, 1.0, -0.23, -0.4, 0.2, 2.7], [-0.42, 1.0, -0.27, -0.9, 0, 0.5],
-    [-0.2, 1.0, -0.24, -0.5, 0, -1.1], [-0.12, 0.98, -0.23, 0.2, 0, 2.2], [0.2, 1.0, -0.26, -0.7, 0, 0.8], [0.26, 0.98, -0.23, 0.2, 0, -2.4], [0.5, 1.01, -0.25, -0.8, 0, -0.6], [0.72, 1.0, -0.24, -0.4, 0.1, 1.0],
+    [-0.2, 1.0, -0.24, -0.5, 0, -1.1], [-0.12, 0.98, -0.23, 0.2, 0, 2.2], [0.2, 1.0, -0.26, -0.7, 0, 0.8], [0.26, 0.98, -0.23, 0.2, 0, -2.4], [0.5, 0.965, -0.27, -0.7, 0, -0.6], [0.72, 1.0, -0.24, -0.4, 0.1, 1.0],
     [0.82, 0.98, -0.23, -0.4, 0, -1.0], [0.88, 0.8, -0.23, 0.3, 0.5, -2.5],
     [-0.62, 0.99, -0.38, 0.3, Math.PI, 2.5], [-0.3, 1.0, -0.38, 0.1, Math.PI, -2.0], [0.02, 1.0, -0.37, -0.6, Math.PI, 1.0], [0.4, 0.99, -0.38, 0.2, Math.PI, 2.3], [0.7, 0.99, -0.38, 0.2, Math.PI, -2.4],
   ];
