@@ -474,6 +474,7 @@ describe('LR1 PICK UP (build mode): a placed block back WHOLE, no reward', () =>
       s = r.state;
     }
     expect(s.player.materials.planks ?? 0).toBe(start);
+    expect(s.player.seen.planks).toEqual(rich().player.seen.planks); // AUDIT 27 DEC: no new find in the Book
     expect(s.player.wallet.gems).toBe(rich().player.wallet.gems);
   });
   it('precious blocks (ultra rare, legendary) have NO pick-up once placed: break it or it stays', () => {

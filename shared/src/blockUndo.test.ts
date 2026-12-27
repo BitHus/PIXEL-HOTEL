@@ -85,6 +85,7 @@ describe('undoRoomLine', () => {
     expect(u.state.player.wallet.gems).toBe(gems);
     expect(u.state.ledger.at(-1)!.reason).toBe('block_return');
     expect(ledgerMaterials(u.state).dirt).toBe(bag);
+    expect(u.state.player.seen).toEqual(s.player.seen); // AUDIT 27 DEC: no new find in the Book
     for (const c of cells) expect(blockStack(hotelOf(u.state), c.x, c.z)).toHaveLength(0);
   });
 
@@ -124,6 +125,7 @@ describe('undoRealmLine', () => {
     expect(u.state.player.materials.dirt).toBe(bag);
     expect(kindOf(g, cell.x, cell.y, cell.z)).toBe('air');
     expect(u.changed.length).toBeGreaterThan(0);
+    expect(u.state.player.seen).toEqual(r1.state.player.seen);
     expect(u.state.ledger.at(-1)!.reason).toBe('block_return');
   });
 

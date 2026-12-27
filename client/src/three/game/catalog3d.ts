@@ -25,7 +25,7 @@ import { gearEffect } from '../../ui/workshopPanel.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { stylePreviewUrl } from '../../render/stylePaint.ts';
-import { moneyWords } from '../../ui/moneyWord.ts';
+import { moneyWords, refusedBuyText } from '../../ui/moneyWord.ts';
 import { askGoSquare, shopPacksOnly } from '../square/squareFlag.ts';
 import { haptic } from '../core/haptics3d.ts';
 import { audio3d } from '../audio/audio3d.ts';
@@ -197,7 +197,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       const sure = await confirmBuy(ui, { name: t.name, detail, price: catalogPrice(typeId), image: furnitureIconUrl(typeId), gold: h.gold(), cls: 'buy-sheet', facts });
       if (!sure) return;
       const r = await call.catalog(typeId);
-      if (!r) return toast(`Not enough ${moneyWords()}.`);
+      if (!r) return toast(refusedBuyText(h.gold(), catalogPrice(typeId)));
       popups.show(r.gains);
       await h.refresh();
       // A public room (the lobby, the castle square) is never placed in: the piece waits in the bag.
@@ -262,7 +262,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       const qty = chosen ? await chosen : sure === 'more' ? SEED_PACK : sure ? 1 : 0;
       if (!qty) return;
       const ok = await call.seeds(seed, qty);
-      if (!ok) return toast(`Not enough ${moneyWords()}.`);
+      if (!ok) return toast(refusedBuyText(h.gold(), price * qty));
       popups.show(ok);
       await offerStack(seed);
     },
@@ -297,7 +297,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       if (!sure) return;
       const qty = sure === 'more' ? BLOCK_PACK : 1;
       const got = await call.blocks(id, qty);
-      if (!got) return toast(`Not enough ${moneyWords()}.`);
+      if (!got) return toast(refusedBuyText(h.gold(), price * qty));
       popups.show(got);
       await offerStack(b.id);
     },
@@ -309,7 +309,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       const ok = await call.hat(id);
       await h.refresh();
       if (ok) offerWear(id, c.name);
-      else toast(`Not enough ${moneyWords()}.`);
+      else toast(refusedBuyText(h.gold(), price));
     },
     // EI-R2 THE TAILOR: clothes are counted items (buy a second copy to wear one and trade the other later).
     buyClothes: async (id: string): Promise<void> => {
@@ -320,7 +320,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       const ok = await call.clothes(id);
       await h.refresh();
       if (ok) offerWear(id, c.name);
-      else toast(`Not enough ${moneyWords()}.`);
+      else toast(refusedBuyText(h.gold(), price));
     },
     buyStyle: async (kind: StyleKind, id: string): Promise<void> => {
       const s = getStyle(kind, id);
@@ -331,7 +331,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       };
       const sure = await confirmBuy(ui, { name: s.name, detail: `Buy it once: this ${kind} is yours forever.`, price: stylePrice(s), image: stylePreviewUrl(kind, id), gold: h.gold(), cls: 'buy-sheet', facts });
       if (!sure) return;
-      if (!(await call.style(kind, id))) return toast(`Not enough ${moneyWords()}.`);
+      if (!(await call.style(kind, id))) return toast(refusedBuyText(h.gold(), stylePrice(s)));
       // CS3: bought at a stall on the castle square (a public room): it is yours; it goes on a room of yours from the Room panel.
       if (isPublicRoomId(h.room().id)) {
         toast(`${s.name} is yours (Menu, Room).`);

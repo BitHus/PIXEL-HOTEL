@@ -142,3 +142,17 @@ it.each(['Escape', 'Cancel', 'Buy 5 for 10', 'Buy 1 for 2'])('restores focus aft
   expect(walk).not.toHaveBeenCalled();
   if (bought) { active.click(); expect(walk).toHaveBeenCalledTimes(1); }
 });
+
+it('AUDIT 27 DEC: no game key gets past an open question, and they work again after it', async () => {
+  const seen: string[] = [];
+  const reply = ask();
+  // After ask(): Node's EventTarget has no capture order, a browser runs the question's capture listener first anyway.
+  window.addEventListener('keydown', (e) => seen.push(e.key));
+  for (const k of ['1', 'i', 'b', 'w']) press(k);
+  expect(seen).toEqual([]);
+  expect(press('Tab')).toBe(true); // the browser still moves the focus
+  press('Escape');
+  expect(await reply).toBe(false);
+  press('1');
+  expect(seen).toEqual(['1']);
+});

@@ -331,7 +331,7 @@ export function pickUpBlock(state: GameState, roomId: number, c: number, r: numb
   const rest = stackPop(blockStack(room, c, r));
   if (rest.length > 0) blocks[key] = rest;
   else delete blocks[key];
-  const paid = applyChange(withRoom(state, { ...room, blocks }), { reason: 'block_return', materials: { [cell.id]: 1 }, note: `pickup ${cell.id}@${key}` }, at);
+  const paid = applyChange(withRoom(state, { ...room, blocks }), { reason: 'block_return', materials: { [cell.id]: 1 }, notFound: { [cell.id]: 1 }, note: `pickup ${cell.id}@${key}` }, at);
   if (!paid) return { ok: false, problem: 'no_block' };
   return { ok: true, state: paid };
 }
