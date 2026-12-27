@@ -2,10 +2,10 @@
 // The ring is a mesh in the scene (the thing stands on it, a wall hides it); the bubble and the '!' are HTML like the other world marks
 // (worldMarks.css family: cream disc, ink rim), never under the HUD, never while something is open. Reduced motion: no pulse, no bob.
 import * as THREE from 'three';
-import { pixelIconUrl } from '../../ui/pixelIcons.ts';
+import { pixelIconUrl, type IconName } from '../../ui/pixelIcons.ts';
 import { boxScreenRect } from '../game/tapForgivePick.ts';
 import { reducedMotion } from './particles3d.ts';
-import { CUE, CUE_ICON, CUE_TOOL, createCueState, newsCues, readyCues, type Cue, type CueAct } from './nearCue.ts';
+import { CUE, CUE_ICON, CUE_TOOL, CUE_WORD, createCueState, newsCues, readyCues, type Cue, type CueAct } from './nearCue.ts';
 import { guideTarget } from './worldMarkStore.ts';
 import { distanceToRect, type Point, type Rect } from '@pixel-hotel/shared';
 import { BUBBLE_PX, BUBBLE_TAIL, createCueBubble } from './cueBubble.ts';
@@ -34,7 +34,7 @@ export interface NearCueHooks {
 const LIST_MS = 200;
 const HUD_MS = 500;
 /** What the bubble never covers. */
-const HUD = '.hud3d-info, .hud3d-top, .hud3d-col, .rot3d, .g2, .hotbar, .toast';
+const HUD = '.hud3d-info, .hud3d-top, .hud3d-col, .rot3d, .g2, .hotbar, .toast, .hb3d-room > .hb3d-main';
 /** Room for the ring's soft edge around the thing (cells). */
 const EDGE = 0.34;
 const COLOR = 0xffe2a0;
@@ -102,6 +102,8 @@ export function createNearCue3d(h: NearCueHooks) {
   let last = 0;
   let alpha = 0;
   let place: CueStage | null = null;
+  /** Lit now and nothing is open: the hand button works on it. */
+  let usable: Cue | null = null;
 
   const readHud = (now: number): void => {
     if (now - hudAt < HUD_MS) return;
@@ -156,6 +158,7 @@ export function createNearCue3d(h: NearCueHooks) {
       const dt = Math.min(100, now - last);
       last = now;
       place = h.stage();
+      usable = null;
       if (!place) {
         ring.visible = false;
         shown = null;
@@ -168,6 +171,7 @@ export function createNearCue3d(h: NearCueHooks) {
       const g = guideTarget();
       const guided = g !== null && Math.hypot(g.x - place.me.x, g.z - place.me.z) < CUE.guideNear;
       const lit = !step.chosen && (guided || h.busy()) ? null : step.lit;
+      usable = lit && !step.chosen ? lit : null;
       const still = reducedMotion();
       // The ring fades out where it was before it moves to the next thing.
       const goal = lit && (!shown || shown.id === lit.id) ? 1 : 0;
@@ -229,6 +233,13 @@ export function createNearCue3d(h: NearCueHooks) {
       flashAt = now;
       if (shown?.id !== best.id) alpha = 0;
       return true;
+    },
+    /** THE HAND BUTTON: the word of the lit thing beside you and where it is on the screen (its middle), or null. */
+    get use(): { word: string; icon: IconName | null; at: Point } | null {
+      if (!usable || !place) return null;
+      const b = usable.body ?? { x: usable.x, z: usable.z, h: usable.top };
+      // A tool's own work shows the tool in your hand; everything else its own picture.
+      return { word: usable.ready ? 'Take' : CUE_WORD[usable.act], icon: CUE_TOOL[usable.act] ? null : CUE_ICON[usable.act], at: place.toScreen(v.set(b.x, (usable.y ?? 0) + b.h / 2, b.z)) };
     },
     /** What is lit now (e2e). */
     get lit(): { id: string; act: CueAct; bubble: boolean } | null {

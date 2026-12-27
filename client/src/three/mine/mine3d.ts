@@ -7,7 +7,7 @@
 // and turn. The exit choice and the result use the 2D run screens. No rule here: the run is only drawn and fed inputs.
 import * as THREE from 'three';
 import {
-  ATTACK_AUTO_REACH, DIG_REACH_PX, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, runLadderHint, steerCellChange,
+  ATTACK_AUTO_REACH, DIG_REACH_PX, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, RUN_BAG_SLOTS, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, steerCellChange,
   dungeonNavGrid, type DungeonInput, type DungeonRun, type GameAPI, type MineBlockId, type Player, type RunResult, type RunUpdate,
   PICKAXE_COOLDOWN_MS, useTarget, deepBandAt, getBlockType, tallyCount, PALETTE, RANK_COLORS, cartBanksHere, DIG_DEPTH_MAX,
   MINE_SPECIAL_LINES, helmGlintCells, heartGuarded, nodeHits, oreSizeAt, bandOdds, getSurpriseSource, pouchInReach, type RunSurprise, type MineGearId, type GearId, pickTripGoal, type TripGoal, seamArrivalLine, seamTomorrowLine, shaftMaps, shaftName, shaftOffers, stopPoint, type ShaftId,
@@ -36,6 +36,8 @@ import { RIM_COOL, RIM_WARM, setPeopleRim } from '../people/blocky/rim.ts';
 import { floatAbove } from '../people/blocky/heights.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { caveFloorCells, caveFocus, cellAtPx, diggableCell } from './mineLayout.ts';
+import { createEnemyHold } from '../crypt/enemyHold.ts';
+import type { RunBarSource } from '../game/runSlots.ts';
 import { aheadDig, enemyInReach } from './mineReach.ts';
 import { playSwing, rollSquash, ROLL_ANIM_S } from '../crypt/runFeel3d.ts';
 import { type FeelKind, hitStopS, nextNudge, type Nudge, nudgeOffset, shakeAmp } from '../core/hitFeel.ts';
@@ -117,6 +119,10 @@ export interface Mine3dHooks {
   stick?(): StickVec;
   /** Q8: the stick and keys may steer now (no panel or menu open). */
   steerOk?(): boolean;
+  /** THE HAND (game/inventory3d.ts): what you chose to hold in this run. */
+  hand?(): 'pickaxe' | 'weapon' | null;
+  /** Something the bar shows changed (game/runSlots.ts). */
+  barChanged?(): void;
   /** The result button reads "Back to the <this>" (e.g. 'tavern'). */
   backTo(): string;
   /** A sound (audio/audio3d.ts sfx). */
@@ -208,7 +214,8 @@ export function setupMine3d(h: Mine3dHooks) {
       }
       // CONTROLS BY PLACE: with no enemy in reach the action button DIGS the block ahead (hold repeats on the pickaxe beat).
       // M2: in every move mode, because the button shows the pickaxe then.
-      if (r && !enemyInReach(r)) {
+      // 27 DEC: the hand decides: with the weapon it only hits, with the pickaxe it digs and still hits who stands in reach.
+      if (r && !armed() && !enemyInReach(r)) {
         const cell = aheadDig(r, map.viewSeen(r, fog.seen, { x: disp.x / U, z: disp.y / U }), r.player, thumbs ? aim.facing : aimDir); // what is drawn, a tap's reach
         if (cell === null) {
           if (clockS - noTargetAt > 1.5) toast('No rock near. Walk up to one.');
@@ -250,6 +257,16 @@ export function setupMine3d(h: Mine3dHooks) {
     },
     enabled: () => active && !halted && run?.status === 'active' && (h.steerOk?.() ?? true),
   });
+  /** The weapon was chosen on the bar (else the pickaxe you came in with). */
+  const armed = (): boolean => h.hand?.() === 'weapon';
+  let shownHand: 'pickaxe' | 'weapon' | null = null;
+  function showHand(): void {
+    const want = armed() ? 'weapon' : 'pickaxe';
+    if (want === shownHand) return;
+    shownHand = want;
+    me.c.hold(want === 'weapon' ? null : 'pickaxe'); // null = the bag's own tool
+  }
+  const foeHold = createEnemyHold((i) => input(i));
   /** The roll's start on the frame clock (s), for the squash; -1 = none. */
   let rollAt = -1;
   let noTargetAt = 0;
@@ -418,7 +435,8 @@ export function setupMine3d(h: Mine3dHooks) {
     // RUN 3D-4 #16: no waiter's apron in a run (it read as a pale card at the hip).
     me.setApron(false);
     setPeopleRim(RIM_COOL);
-    me.c.hold('pickaxe');
+    shownHand = null;
+    showHand();
     me.setRunMode(true);
     gearSaid.clear();
     openSaid = false;
@@ -448,6 +466,7 @@ export function setupMine3d(h: Mine3dHooks) {
     h.entered?.();
     hud.refresh(r);
     fight.refresh(r);
+    h.barChanged?.();
     if (paused) {
       halted = true;
       const resumed = showResume(h.ui, 'Your mine visit was saved. Tap Resume to go on.');
@@ -503,6 +522,7 @@ export function setupMine3d(h: Mine3dHooks) {
     judgeDig(u.run);
     hud.refresh(u.run);
     fight.refresh(u.run);
+    h.barChanged?.();
     trip?.hudUpdate(cryptTripBag(u.run), hud.trip);
     if (u.result) void finish(u.result);
     else checkStatus();
@@ -1159,6 +1179,17 @@ export function setupMine3d(h: Mine3dHooks) {
       }
     },
     enter,
+    /** The bar at the bottom reads this while the run is on. */
+    get bar(): RunBarSource | null {
+      const r = run;
+      if (!active || !r) return null;
+      const p = r.player;
+      return {
+        place: 'mine', potions: p.potions, food: p.food.length, healthy: p.hp >= p.maxHp,
+        bag: r.bag.slots.filter(Boolean).length, bagMax: p.bagSlots ?? RUN_BAG_SLOTS,
+        drink: () => input({ t: 'drink_potion' }), eat: () => input({ t: 'eat' }), openBag: () => hud.bag(),
+      };
+    },
     press(at: Screen): boolean {
       const r = run;
       if (!r || halted || r.status !== 'active') return true;
@@ -1176,6 +1207,7 @@ export function setupMine3d(h: Mine3dHooks) {
           return true;
         }
         press = { kind: 'enemy', cell: null, enemy: enemy.id, at, aimAt: at, via: null };
+        foeHold.down(r, enemy.id, performance.now());
         return true;
       }
       // SURPRISE LADDER V3: a tap on a closed pouch in the pickaxe's reach opens it; a farther one is walked to (walking onto it opens it).
@@ -1227,7 +1259,7 @@ export function setupMine3d(h: Mine3dHooks) {
       } else if (press.kind === 'walk') steer(at);
     },
     release(_at: Screen, tap: boolean): void {
-      if (press?.kind === 'enemy' && tap && press.enemy !== null) input({ t: 'click_enemy', id: press.enemy });
+      if (press?.kind === 'enemy') foeHold.up(tap);
       press = null;
       steerKey = null;
     },
@@ -1285,6 +1317,8 @@ export function setupMine3d(h: Mine3dHooks) {
         }
       }
       holdDig();
+      if (press?.kind === 'enemy') foeHold.step(r, performance.now());
+      showHand();
       // RUN 3D-3 #5: draw one tick behind the run clock, interpolated between the tick positions around it (constant speed; a jump
       // such as a new depth starts a new trail, no glide).
       const rt = renderClock.step(asked ? 0 : realMs, r.timeMs, r.carryMs, DUNGEON_TICK_MS);
@@ -1322,7 +1356,7 @@ export function setupMine3d(h: Mine3dHooks) {
       const live = thumbsOn && r.status === 'active';
       const meaning = live ? actionLabel(r, aheadDig(r, shown, r.player, aim.facing) !== null) : null;
       // M2: the disc shows what it does: the pickaxe, or the sword while an enemy is in reach.
-      fight.meaning(meaning ?? (enemyInReach(r) ? 'attack' : 'dig'));
+      fight.meaning(meaning ?? (armed() || enemyInReach(r) ? 'attack' : 'dig'));
       const atLadder = meaning === 'down' || meaning === 'exit';
       if (atLadder && !downSaid) toast(meaning === 'exit' ? 'Tap Exit to choose whether to leave with your bag.' : cartBanksHere(r) ? 'The ladder: tap Down to climb deeper. Your bag rides up in the ore cart.' : shaftOffers(r) ? 'The ladder: tap Down to pick a shaft.' : 'The ladder: tap Down to climb deeper.');
       downSaid = atLadder;

@@ -74,14 +74,14 @@ for (const size of [{ w: 360, h: 780, touch: true }, { w: 1280, h: 800, touch: f
   await page.locator('.mine3d-depth').first().dispatchEvent('click');
   await page.waitForTimeout(500);
   await shot('gems');
-  await page.locator('.run-bag-pill:visible').first().dispatchEvent('click');
+  await page.locator('.hotbar-bag:visible').first().dispatchEvent('click');
   await page.waitForTimeout(400);
   await shot('bag');
   await page.evaluate(() => { window.__f = window.__ph3d.api.state.run.floor; window.__ph3d.api.state.run.floor = 6; });
   await page.waitForTimeout(400);
   await shot("cart");
   await page.evaluate(() => { window.__ph3d.api.state.run.floor = window.__f; });
-  await page.locator('.run-bag-pill:visible').first().dispatchEvent('click');
+  await page.locator('.hotbar-bag:visible').first().dispatchEvent('click');
   // A slime in reach: the disc turns into the sword.
   await page.evaluate(() => {
     const r = window.__ph3d.api.state.run;

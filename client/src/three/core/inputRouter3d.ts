@@ -345,7 +345,7 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
   let dragAt: Screen | null = null;
   /** The camera a held Z / C spins (REVIEW L2). */
   let spunOn: { spin(dir: -1 | 0 | 1): void } | null = null;
-  attachInput(h.canvas, {
+  const acts: Parameters<typeof attachInput>[1] = {
     press: (at) => {
       const rn = h.runOn();
       if (rn) return rn.press(at);
@@ -486,7 +486,23 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       if (rn) rn.zoom(f);
       else rig.zoomEased(f, pinch);
     },
-  });
+  };
+  attachInput(h.canvas, acts);
+  /** THE HAND BUTTON in a room (core/handButton3d.ts): the same as a finger on that point; a thing that takes a hold (a tree) keeps it. */
+  let handAt: Screen | null = null;
+  const hand = {
+    down(at: Screen): void {
+      if (acts.press(at)) handAt = at;
+      else {
+        acts.release(at, true, false);
+        acts.tap(at);
+      }
+    },
+    up(): void {
+      if (handAt) acts.release(handAt, false, false);
+      handAt = null;
+    },
+  };
   // COLD READER round 2 (tavern/pourPass.ts): while a pour waits, a quick tap on a clear target is a normal room tap. The target is the
   // forgiving pick, except that a real hit on another piece wins over the tap stand (the pour makes the stand 'urgent', and the barrel
   // stands right beside it); that piece is then used exactly.
@@ -562,7 +578,7 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
     if (build.dragging) build.follow();
     else if (dragAt) paint.move(dragAt);
   };
-  return { stick, stickWalk, buildView };
+  return { stick, stickWalk, buildView, hand };
 }
 
 export type InputRouter3d = ReturnType<typeof setupInputRouter3d>;

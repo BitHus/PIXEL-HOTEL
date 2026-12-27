@@ -1,5 +1,5 @@
 // RUN HUDS in the room language (PLAN-3D-UI slice 6): the run bar's Potion (Q), Food (E) and Leave / Rope up / Abandon buttons move out
-// of the bottom bar into a corner stack bottom-right (52 px discs, like Worlds / Catalog / Build at home), each with its own icon
+// of the bottom bar into a stack of their own (27 DEC: the way out stands top right, Potion and Food are slots of the bar: game/runSlots.ts), each with its own icon
 // (hudIcons.ts). The run bar (ui/runBar.ts, shared with 2D) keeps the bag pill and the run's money; its refresh still drives the moved
 // buttons (hidden, disabled, counts), only their place and picture change. Shown only while a run is on (body.in-crypt3d / in-mine3d).
 import type { DungeonRun } from '@pixel-hotel/shared';
@@ -31,7 +31,8 @@ export function dockRunButtons(ui: HTMLElement, bar: HTMLElement, place: 'crypt'
       b.classList.add('icon-btn');
       b.setAttribute('aria-label', `${word}: ${b.title}`);
       b.dataset.word = word;
-      b.append(pixelIcon(HUD_ICON.leave));
+      // 27 DEC: the way out has its word on it, at one place in both runs (crypt/fightButtons3d.css).
+      b.append(pixelIcon(HUD_ICON.leave), el('span', 'run3d-out', word === 'Abandon' ? 'Leave' : word));
     } else {
       b.querySelector('.pixel-icon')?.replaceWith(pixelIcon(HUD_ICON[icon]));
     }

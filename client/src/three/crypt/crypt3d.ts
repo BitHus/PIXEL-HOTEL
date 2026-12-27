@@ -8,7 +8,7 @@
 // rolls (toward the steering finger, else the rule's choice) with a squash; 'dodged!' floats when the roll's safe window saved you. The exit choice, Resume and the result (death) use the 2D run screens. No rule here.
 import * as THREE from 'three';
 import {
-  ATTACK_AUTO_REACH, CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, FINISHER_REACH, PLAYER_ATTACK_REACH, SWEEP_REACH_PX, steerCellChange,
+  ATTACK_AUTO_REACH, CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, RUN_BAG_SLOTS, FINISHER_REACH, PLAYER_ATTACK_REACH, SWEEP_REACH_PX, steerCellChange,
   dungeonNavGrid, stopPoint, firstSurprisePending, getSurpriseSource, runChestLine, runChestOdds, type RunSurprise, floorLandmark, landmarkNear, landmarkWhisper, runesSealed, smashInReach, torchMult, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type DuoId, type GameAPI, type Player, type RunResult, type RunUpdate, PALETTE, RANK_COLORS,
 } from '@pixel-hotel/shared';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
@@ -35,6 +35,8 @@ import { floatAbove } from '../people/blocky/heights.ts';
 import { toolShapesOf } from '../people/held3d.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { createCryptHud3d } from './cryptHud3d.ts';
+import { createEnemyHold } from './enemyHold.ts';
+import type { RunBarSource } from '../game/runSlots.ts';
 import { askCryptRun } from './dailyCryptCard.ts';
 import { CRYPT_LOOK, cryptLook, twistChip } from './cryptLook.ts';
 import { moodFog, moodOf } from './cryptMood.ts';
@@ -110,6 +112,10 @@ export interface Crypt3dHooks {
   thumbs?(): boolean;
   /** TWO THUMBS: the cell ping (core/tapPing3d.ts); far = red with a shake. */
   ping?(at: Screen, far: boolean): void;
+  /** THE HAND (game/inventory3d.ts): what you chose to hold in this run. */
+  hand?(): 'pickaxe' | 'weapon' | null;
+  /** Something the bar shows changed (game/runSlots.ts). */
+  barChanged?(): void;
   /** The result screen's button text ("Back to the tavern"). */
   backTo(): string;
   /** pitch 0..1 overrides the sound's own (D2: the slime's squeak is a high 'break'). */
@@ -248,6 +254,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     dodge: () => input({ t: 'dodge', ...dodgeAim() }),
     live: () => active && !halted && run?.status === 'active',
   });
+  const foeHold = createEnemyHold((i) => input(i));
   /** Q8: the floating stick and WASD / arrows walk the run (the same click_point as the hold-steer). */
   const steerer = createRunSteer({
     stick: () => h.stick?.() ?? NO_STICK,
@@ -420,6 +427,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     fight.show(true);
     hud.refresh(r);
     fight.refresh(r);
+    h.barChanged?.();
     trip = null;
     entryPlayer = null;
     hud.trip(null);
@@ -463,6 +471,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     effects(u.run);
     hud.refresh(u.run);
     fight.refresh(u.run);
+    h.barChanged?.();
     trip?.hudUpdate(cryptTripBag(u.run), hud.trip);
     if (u.result) void finish(u.result, u.surprises?.find((s) => s.source === 'run_chest') ?? null);
     else checkStatus();
@@ -1068,6 +1077,17 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       }
     },
     enter,
+    /** The bar at the bottom reads this while the run is on. */
+    get bar(): RunBarSource | null {
+      const r = run;
+      if (!active || !r) return null;
+      const p = r.player;
+      return {
+        place: 'crypt', potions: p.potions, food: p.food.length, healthy: p.hp >= p.maxHp,
+        bag: r.bag.slots.filter(Boolean).length, bagMax: p.bagSlots ?? RUN_BAG_SLOTS,
+        drink: () => input({ t: 'drink_potion' }), eat: () => input({ t: 'eat' }), openBag: () => hud.bag(),
+      };
+    },
     press(at: Screen): boolean {
       const r = run;
       if (!r || halted || r.status !== 'active') return true;
@@ -1077,6 +1097,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       if (enemy) {
         if (thumbs) return thumbEnemy(r, enemy, at);
         press = { kind: 'enemy', id: enemy.id, at };
+        foeHold.down(r, enemy.id, performance.now());
         return true;
       }
       // D2 C3: a breakable walks there and breaks it (thumbs with a pushed stick: a red ping, as a chest).
@@ -1122,9 +1143,9 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       if (r && !tap && press?.kind === 'smash' && press.id != null && smashOnRelease(false, press.id, life.under(r, fog.seen, screenOf, at))) {
         input({ t: 'smash', id: press.id });
       }
-      if (r && tap && press?.id != null) {
-        if (press.kind === 'enemy') input({ t: 'click_enemy', id: press.id });
-        else if (press.kind === 'smash') input({ t: 'smash', id: press.id });
+      if (press?.kind === 'enemy') foeHold.up(tap);
+      else if (r && tap && press?.id != null) {
+        if (press.kind === 'smash') input({ t: 'smash', id: press.id });
         else if (press.kind === 'chest') {
           const c = r.chests.find((x) => x.id === press!.id);
           // RUN 3D-4 #10: walk to the near side of the chest (inside the rule's open reach), not onto it.
@@ -1168,6 +1189,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       if (!active || !r) return;
       clockS = t;
       steerer.update(performance.now());
+      if (press?.kind === 'enemy') foeHold.step(r, performance.now());
       // The run clock takes REAL elapsed time (the frame loop caps dt for the looks, game/frameClock.ts frameDt; on slow frames that
       // would slow the run).
       const now = performance.now();

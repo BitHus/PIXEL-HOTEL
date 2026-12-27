@@ -21,6 +21,12 @@ export const CUE_ICON: Readonly<Record<CueAct, IconName>> = {
 /** The tool an action needs (the bubble always shows it; without it the rim turns amber and the ring stays softer). */
 export const CUE_TOOL: Partial<Record<CueAct, 'rod' | 'axe' | 'pickaxe'>> = { rod: 'rod', axe: 'axe', pickaxe: 'pickaxe' };
 
+/** The word of each action on the hand button (core/handButton3d.ts). */
+export const CUE_WORD: Readonly<Record<CueAct, string>> = {
+  talk: 'Talk', shop: 'Buy', read: 'Read', task: 'Task', look: 'Look', book: 'Book', play: 'Play', open: 'Open', dig: 'Dig', pick: 'Pick',
+  down: 'Down', home: 'Go in', light: 'Light', rod: 'Fish', axe: 'Chop', pickaxe: 'Dig', pour: 'Pour', food: 'Food', cook: 'Cook', brew: 'Brew', sit: 'Sit',
+};
+
 /** A box on the ground (cells): middle, half sizes, height. */
 export interface CueBox { x: number; z: number; hw: number; hd: number; h: number }
 

@@ -1,0 +1,283 @@
+/* THE BUTTONS (owner 27 Dec, 'herbergbord', column A taupe): ALL of the look, place and size, for every place at once: the hand button and the second
+   button (core/handButton3d.ts), the bar with its slots, the round buttons top right and the stick under the thumb.
+   The pictures (client/src/assets/ui/knoppen, 2.5x) come from pixel-hotel-team/bladen/knoppen-stijl/gekozen; sizes from its maten.json.
+   A new look: change this file and those pictures only. */
+#ui {
+  --hb-main: 84px;
+  --hb-second: 58px;
+  --hb-edge: 10px;
+  --hb-gap: 8px;
+  /* The bar: 350 px, 7 slots a step of 47.4 px apart. A smaller screen scales the whole bar, never one side of it. */
+  --bw: min(350px, calc(100vw - 10px));
+}
+
+/* ---------- place ---------- */
+#ui .hb3d {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+#ui .hb3d[hidden],
+body:not(.in-crypt3d) #ui .fb3d-crypt,
+body:not(.in-mine3d) #ui .fb3d-mine,
+body:is(.in-mine3d, .in-crypt3d) #ui .hb3d:is(.rl3d, .hb3d-room) {
+  display: none;
+}
+#ui .hb3d > button {
+  position: absolute;
+  right: calc(var(--hb-edge) + env(safe-area-inset-right));
+}
+#ui .hb3d > .hb3d-main {
+  bottom: var(--bottom-clear, 85px);
+  width: var(--hb-main);
+  height: 90px;
+}
+#ui .hb3d > .hb3d-second {
+  right: calc(var(--hb-edge) + var(--hb-main) + var(--hb-gap) + env(safe-area-inset-right));
+  bottom: var(--bottom-clear, 85px);
+  width: var(--hb-second);
+  height: 66px;
+}
+/* A third thing (turn a roof) sits above the hand. */
+#ui .hb3d > .hb3d-extra {
+  right: calc(var(--hb-edge) + 13px + env(safe-area-inset-right));
+  bottom: calc(var(--bottom-clear, 85px) + 98px);
+  width: var(--hb-second);
+  height: 66px;
+}
+/* Settings 'Left-handed' (two thumbs): the same places, mirrored. */
+body.thumbs-on.hand-left #ui .hb3d > button {
+  right: auto;
+  left: calc(var(--hb-edge) + env(safe-area-inset-left));
+}
+body.thumbs-on.hand-left #ui .hb3d > .hb3d-second {
+  left: calc(var(--hb-edge) + var(--hb-main) + var(--hb-gap) + env(safe-area-inset-left));
+}
+
+/* In the tavern the order cards have the row above the bar on a phone: the hand stands above them. */
+:root[data-size='phone'] #ui:has(.orders-strip:not([hidden]) .orders-chip) .hb3d-room > .hb3d-main {
+  bottom: calc(var(--bottom-clear, 85px) + 66px);
+}
+
+/* ---------- look ---------- */
+#ui .hb3d > button {
+  display: grid;
+  place-items: center;
+  padding: 0 0 8px;
+  border: 0;
+  border-radius: 45%;
+  background: url('../../assets/ui/knoppen/second.webp') center top / 100% auto no-repeat;
+  box-shadow: none;
+  color: #fff;
+  font-family: var(--font), sans-serif;
+  font-size: var(--fs-2xs);
+  line-height: 13px;
+  text-shadow: 1px 1px 0 #181425, -1px 1px 0 #181425, 1px -1px 0 #181425, -1px -1px 0 #181425;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: pointer;
+}
+#ui .hb3d > [hidden] {
+  display: none;
+}
+#ui .hb3d > .hb3d-main {
+  background-image: url('../../assets/ui/knoppen/hand.webp');
+}
+#ui .hb3d-pic {
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+#ui .hb3d-pic > * {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+#ui .hb3d-main > .hb3d-pic > * {
+  width: 44px;
+  height: 44px;
+}
+/* The word of the hand sits on the lower rim; the second button's picture says it alone (its name is in aria-label). */
+#ui .hb3d-word {
+  position: absolute;
+  bottom: 8px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  pointer-events: none;
+  white-space: nowrap;
+}
+#ui .hb3d-second > .hb3d-word {
+  display: none;
+}
+#ui .hb3d-word[hidden] {
+  display: none;
+}
+#ui .hb3d .key-hint {
+  position: absolute;
+  left: 0;
+  right: auto;
+  top: 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  color: #fff;
+  font-size: var(--fs-2xs);
+}
+:root[data-size='phone'] #ui .hb3d .key-hint {
+  display: none;
+}
+
+/* ---------- states ---------- */
+#ui .hb3d > button.down,
+#ui .hb3d > button:active {
+  transform: translateY(4px);
+}
+#ui .hb3d > .hb3d-main.down,
+#ui .hb3d > .hb3d-main:active {
+  background-image: url('../../assets/ui/knoppen/hand-down.webp');
+}
+#ui .hb3d > .hb3d-second.down,
+#ui .hb3d > .hb3d-second:active {
+  filter: brightness(0.85);
+}
+/* Nothing in reach. */
+#ui .hb3d > .hb3d-main.dim:not(.down, :active) {
+  background-image: url('../../assets/ui/knoppen/hand-off.webp');
+}
+#ui .hb3d-main.dim > .hb3d-pic {
+  opacity: 0.6;
+}
+/* A press would hit; a roll opened somebody: the next hit counts double. */
+#ui .hb3d-main.ready::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 6px;
+  border: 3px solid #feae34;
+  border-radius: 50%;
+  pointer-events: none;
+}
+#ui .hb3d-main.open::after {
+  border-color: #fee761;
+  box-shadow: 0 0 14px 4px rgba(254, 231, 97, 0.65);
+}
+#ui .hb3d-main.miss {
+  animation: hb3d-miss 0.24s linear;
+}
+@keyframes hb3d-miss {
+  0%, 100% { translate: 0; }
+  20%, 60% { translate: -4px; }
+  40%, 80% { translate: 4px; }
+}
+/* The roll comes back: a ring that fills (--fb3d-ready 0 to 1). */
+#ui .hb3d-second.cooling > * {
+  opacity: 0.5;
+}
+#ui .hb3d-second.cooling::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 8px;
+  border-radius: 50%;
+  background: conic-gradient(#fee761 calc(var(--fb3d-ready, 1) * 360deg), transparent 0);
+  -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+  mask: radial-gradient(closest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  #ui .hb3d-main.miss { animation: none; }
+}
+
+/* ---------- they step aside ---------- */
+#ui:has(.panel:not([hidden]):not(.panel-leaving)) .hb3d,
+#ui.inv3d-on .hb3d,
+#ui.run-bag-open .hb3d {
+  visibility: hidden;
+}
+
+/* ---------- the bar ---------- */
+#ui#ui .hotbar.ui-hud {
+  --slot: calc(var(--bw) * 0.1354);
+  box-sizing: border-box;
+  width: var(--bw);
+  height: calc(var(--bw) * 0.2034);
+  gap: 0;
+  padding: calc(var(--bw) * 0.037) calc(var(--bw) * 0.0277) 0;
+  background: url('../../assets/ui/knoppen/bar.webp') center / 100% 100% no-repeat;
+  box-shadow: none;
+}
+#ui#ui .hotbar.ui-hud .slot.hotbar-slot,
+#ui#ui .hotbar.ui-hud .hotbar-bag {
+  flex: none;
+  width: var(--slot);
+  height: var(--slot);
+  min-width: 0;
+  margin: 0;
+  border: 0 solid transparent;
+  outline-offset: -4px;
+  background: none;
+  box-shadow: none;
+}
+#ui#ui .hotbar.ui-hud .slot-count {
+  right: 6px;
+  bottom: 5px;
+}
+/* Rank keeps its line, along the inside of the well. */
+#ui#ui .hotbar.ui-hud .slot.hotbar-slot:is(.rank-rare, .rank-ultra_rare, .rank-legendary):not(.selected) {
+  background: linear-gradient(var(--rank), var(--rank)) center calc(100% - 5px) / 28px 3px no-repeat;
+}
+#ui#ui .hotbar.ui-hud .slot.hotbar-slot.selected,
+#ui#ui .hotbar.ui-hud .hotbar-bag.on {
+  z-index: 1;
+  border-image: url('../../assets/ui/knoppen/slot-on.webp') 28 fill / 11px / 3px 4px stretch;
+}
+#ui#ui .hotbar.ui-hud .hotbar-bag {
+  background: url('../../assets/ui/knoppen/bag.webp') center / 100% auto no-repeat;
+}
+
+/* The grip of the bag lies on the rim of the bar, so it covers nothing above it. */
+#ui#ui .hotbar.ui-hud .inv3d-handle {
+  top: -14px;
+  height: 27px;
+  place-items: end center;
+  padding-bottom: 14px;
+  box-sizing: border-box;
+}
+
+/* ---------- the round buttons top right ---------- */
+#ui#ui .hud3d-top .gm3d-btn,
+#ui#ui .hud3d-col:not(.run3d-corner) .icon-btn:not(.open-sign) {
+  background: url('../../assets/ui/knoppen/small.webp') center / auto 100% no-repeat;
+  box-shadow: none;
+}
+#ui#ui .hud3d-top .gm3d-btn:is(.on, :active),
+#ui#ui .hud3d-col:not(.run3d-corner) .icon-btn:not(.open-sign):is(.on, :active) {
+  filter: brightness(0.82);
+}
+
+/* ---------- the stick, only under a dragging thumb ---------- */
+#ui#ui .st3d-base {
+  width: 112px;
+  height: 116px;
+  margin: -58px 0 0 -56px;
+  border: 0;
+  border-radius: 0;
+  background: url('../../assets/ui/knoppen/stick-ring.webp') center / 100% 100% no-repeat;
+  opacity: 0.6;
+}
+#ui#ui .st3d-thumb {
+  width: 54px;
+  height: 56px;
+  margin: -29px 0 0 -27px;
+  border-radius: 0;
+  background: url('../../assets/ui/knoppen/stick-knob.webp') center / 100% 100% no-repeat;
+  box-shadow: none;
+}
+/* A run has its own way out: the 'Tavern' sign stays away there. */
+body:is(.in-mine3d, .in-crypt3d) #ui .hud3d-signwrap {
+  visibility: hidden;
+}

@@ -2,12 +2,13 @@
 // - ATTACK (sword disc, 64 px): a press hits the nearest enemy in reach at once (dungeonInput 'attack' hold), HOLDING repeats at the weapon
 //   pace until the finger lifts ('attack_release') or the target dies. PC: F held does the same.
 // - DODGE (52 px disc with a cooldown ring): a short roll with a moment of safety (dungeonInput 'dodge'). PC: Space (or Shift).
-// Bottom-right, left of the run's corner stack (Potion, Food, Leave), under the right thumb. Shown only while that run is on.
+// 27 DEC: their look, size and place are the shared hand button (core/handButton3d.ts + .css); the hand shows what you hold. Only while that run is on.
 import './fightButtons3d.css';
 import { attackTarget, dodgeReadyProgress, type DungeonRun } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import type { ActionLabel } from './actionAim.ts';
-import { pixelIcon } from '../../ui/pixelIcons.ts';
+import { handFace, secondFace } from '../core/handButton3d.ts';
+import type { IconName } from '../../ui/pixelIcons.ts';
 
 export interface FightButtonsHooks {
   /** The attack button went down (hold = true: the rule repeats until release). */
@@ -30,12 +31,16 @@ export interface FightButtons3d {
   readonly el: HTMLElement;
 }
 
-/** The dodge icon (icon artist 2 Dec, assets/ui/icons/dodge.png); the class keeps the cooldown dim (fightButtons3d.css). */
-function rollIcon(): SVGSVGElement {
-  const svg = pixelIcon('dodge');
-  svg.classList.add('fb3d-roll-icon');
-  return svg;
-}
+/** What the button says for each meaning, with its own picture when the hand is not what is used. */
+const MEANING: Readonly<Record<ActionLabel, { word: string; icon?: IconName; title: string }>> = {
+  attack: { word: 'Hit', title: 'Hit the nearest enemy (hold to keep swinging) [F]' },
+  dig: { word: 'Dig', title: 'Dig the block ahead (hold to keep digging) [F]' },
+  none: { word: 'Hit', title: 'Nothing in reach [F]' },
+  use: { word: 'Use', icon: 'act_use', title: 'Open the chest [F]' },
+  down: { word: 'Down', icon: 'act_down', title: 'Climb down the ladder [F]' },
+  exit: { word: 'Exit', icon: 'act_down', title: 'Choose whether to leave with your bag [F]' },
+  stairs: { word: 'Stairs', icon: 'act_down', title: 'Choose whether to leave with your bag or go deeper [F]' },
+};
 
 const typing = (e: KeyboardEvent): boolean => {
   const t = e.target as HTMLElement | null;
@@ -43,21 +48,21 @@ const typing = (e: KeyboardEvent): boolean => {
 };
 
 export function createFightButtons3d(ui: HTMLElement, place: 'crypt' | 'mine', h: FightButtonsHooks): FightButtons3d {
-  const wrap = el('div', `fb3d fb3d-${place}`);
+  const wrap = el('div', `hb3d fb3d fb3d-${place}`);
   wrap.hidden = true;
   const attack = el('button', 'fb3d-btn fb3d-attack');
   attack.type = 'button';
   attack.title = 'Attack the nearest enemy (hold to keep swinging) [F]';
   attack.setAttribute('aria-label', 'Attack');
-  const actWord = el('span', 'fb3d-act-label', '');
-  actWord.hidden = true;
-  attack.append(pixelIcon('sword'), el('span', 'key-hint', 'F'), actWord);
+  const face = handFace(attack, 'Hit', place === 'mine' ? 'pickaxe' : 'sword');
+  attack.append(el('span', 'key-hint', 'F'));
   const dodge = el('button', 'fb3d-btn fb3d-dodge');
   dodge.type = 'button';
   dodge.title = 'Dodge roll: a moment of safety [Space]';
   dodge.setAttribute('aria-label', 'Dodge');
-  // RT1 (FIXLIST M-2): the roll arrow alone read as a 'refresh' button: the word 'Roll' sits under it, always.
-  dodge.append(rollIcon(), el('span', 'key-hint', 'Space'), el('span', 'fb3d-act-label fb3d-roll-label', 'Roll'));
+  // RT1 (FIXLIST M-2): the roll arrow alone read as a 'refresh' button: the word 'Roll' is always with it.
+  secondFace(dodge, 'dodge', 'Roll');
+  dodge.append(el('span', 'key-hint', 'Space'));
   wrap.append(dodge, attack);
   ui.append(wrap);
 
@@ -132,17 +137,13 @@ export function createFightButtons3d(ui: HTMLElement, place: 'crypt' | 'mine', h
     meaning(m) {
       if (m === shown) return;
       shown = m;
-      const word = m === 'exit' ? 'Exit' : m === 'stairs' ? 'Stairs' : m === 'use' ? 'Use' : m === 'down' ? 'Down' : m === 'dig' ? 'Dig' : '';
+      const say = MEANING[m ?? 'attack'];
       if (m === null) attack.removeAttribute('data-act');
       else attack.dataset.act = m;
       attack.classList.toggle('dim', m === 'none');
-      actWord.textContent = word;
-      actWord.hidden = word === '';
-      attack.setAttribute('aria-label', word || 'Attack');
-      attack.title =
-        m === 'exit' ? 'Choose whether to leave with your bag [F]' :
-        m === 'stairs' ? 'Choose whether to leave with your bag or go deeper [F]' :
-        m === 'use' ? 'Open the chest [F]' : m === 'down' ? 'Climb down the ladder [F]' : m === 'dig' ? 'Dig the block ahead (hold to keep digging) [F]' : 'Attack the nearest enemy (hold to keep swinging) [F]';
+      face.set(say.word, say.icon ?? null);
+      attack.setAttribute('aria-label', m === 'dig' ? 'Dig' : m === null ? 'Attack' : say.word);
+      attack.title = say.title;
     },
     show(on) {
       wrap.hidden = !on;

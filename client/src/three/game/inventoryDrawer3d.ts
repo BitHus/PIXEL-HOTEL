@@ -47,7 +47,8 @@ export interface InventoryDrawerHooks {
   /** Furniture: start placing it (the drawer closes). */
   place(id: string): void;
   /** BAG 10 DEC: a tap on a furniture piece, block or seed: onto the hotbar (hotbarPutSlot) and picked; a block or seed into the hand. */
-  use(e: InvEntry): void;
+  /** Puts it on the hotbar; `take` = chosen on purpose (a double tap): into the hand as well. */
+  use(e: InvEntry, take: boolean): void;
   equip(e: InvEntry): void;
   quick(e: InvEntry): Promise<void>;
   slotAt(index: number): InvEntry | null;
@@ -318,7 +319,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
       acts.append(b);
     }
     if (e.hotbar !== null) acts.append(button('Off hotbar', 'Take it off the hotbar (back into the bag)', () => h.toBag(e)));
-    else if (hotbarable(e) && e.bagSlot) acts.append(button('Hotbar', 'Put it on the hotbar', () => h.use(e)));
+    else if (hotbarable(e) && e.bagSlot) acts.append(button('Hotbar', 'Put it on the hotbar', () => h.use(e, false)));
     const fav = isFavourite(meta, e.id);
     const heart = button(fav ? '♥ Kept' : '♡ Keep', fav ? 'Favourite: it is never dropped or traded by mistake (tap to undo)' : 'Mark as favourite: it is never dropped or traded by mistake', () => {
       meta = toggleFavourite(meta, e.id);
@@ -415,7 +416,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
         drawInfo();
         if (fishing && eligibleBaitFamily(e)) return;
         if (equip) h.equip(e);
-        else if (hotbarable(e)) h.use(e);
+        else if (hotbarable(e)) h.use(e, twice);
         else void h.quick(e).then(drawSlots);
       });
       return c;

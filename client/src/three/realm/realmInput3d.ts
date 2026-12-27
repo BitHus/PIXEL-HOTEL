@@ -107,6 +107,10 @@ export const AIM_LIFT_PX = 64;
 export const aimPoint = (from: Screen, at: Screen): Screen => ({ x: at.x, y: at.y - Math.min(AIM_LIFT_PX, Math.hypot(at.x - from.x, at.y - from.y) * 1.6) });
 /** A kept target (tapped, or while Action is held) is let go once the avatar walked this far (blocks). */
 const KEEP_MOVE = 0.5;
+/** After the last crop of a row the button waits this long (s) without a press, then it is the hand's again: a fast tapper never digs up the bed. */
+export const PICK_REST_S = 0.6;
+/** The rod's button looks this far around the feet for water (cells). */
+const ROD_REACH = 3;
 
 export type RealmToolKind = 'fist' | 'block' | 'seed' | 'bucket' | 'can';
 export const toolKind = (tool: string | null): RealmToolKind => (tool === null ? 'fist' : tool === BUCKET_TOOL ? 'bucket' : tool === CAN_TOOL ? 'can' : isSeedId(tool) ? 'seed' : 'block');
@@ -152,6 +156,8 @@ export interface RealmInputHooks {
   guideBlock?(): RealmCell | null;
   /** TESTER 19 DEC H1: the marked block while the guide asks for a PUNCH (not a plant step), or null; seeds in hand punch it too. */
   guidePunch?(): RealmCell | null;
+  /** The fishing rod is in the hand. */
+  rod?(): boolean;
   /** The stick moved the body (report it, throttled) / stopped (report it now). */
   moved(): void;
   stopped(): void;
@@ -480,6 +486,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
   // away, changes tool or chooses a different target. A held press cannot advance the pass.
   let picking: ReturnType<typeof ripeBed> = null;
   let pickingBusy = false;
+  let pickedAt = 0;
   // A held mining gesture ends at a plant. Even an unripe or spliced crop can disappear
   // before the next beat, when a second punch would hit its supporting block.
   function stopAtPlant(cell: RealmCell): boolean {
@@ -487,6 +494,12 @@ export function createRealmInput3d(h: RealmInputHooks) {
     held = kept = null;
     actionHeld = false;
     return true;
+  }
+  /** The row is picked and the finger rests: the round ends by itself, the button is the hand's again (it stayed 'Done' until a step). */
+  function endPicking(): void {
+    if (!picking || pickingBusy || actionHeld || held || h.clock() - Math.max(pickedAt, lastAction) < PICK_REST_S) return;
+    const realm = h.realm(), b = body(), at = h.harvest?.now();
+    if (!realm || !b || at == null || !picking.next(realm.plants, b, at, h.bonus())) picking = null;
   }
   function pickCrop(cell: RealmCell, direct: boolean): boolean {
     stopAtPlant(cell);
@@ -499,6 +512,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     }
     if (direct || !picking) picking = ripeBed(realm.plants, host, b, at, h.bonus());
     if (!picking) return false;
+    pickedAt = h.clock();
     held = kept = null;
     actionHeld = false;
     if (pickingBusy || h.busy()) return true;
@@ -556,6 +570,24 @@ export function createRealmInput3d(h: RealmInputHooks) {
     if (!g || !w || !h.pond || !h.walkArrive || getCell(g, hit.x, hit.y, hit.z) !== R_WATER) return false;
     h.pond.tap({ scene: h.scene, grid: g, from: w.cell, water: { x: hit.x, z: hit.z }, walk: h.walkArrive });
     return true;
+  }
+
+  /** The fishing rod is in the hand and nothing else is: the button fishes, it never punches. */
+  const rodOut = (): boolean => tool === null && h.rod?.() === true;
+  /** The water for the rod's button: the nearest cell, those in front first. */
+  function rodWater(): RealmCell | null {
+    const g = h.grid(), b = body(), w = h.walker();
+    if (!g || !b || !w) return null;
+    const fx = Math.floor(b.x), fy = Math.floor(b.y + 0.01), fz = Math.floor(b.z);
+    let best: RealmCell | null = null;
+    let score = Infinity;
+    for (let dx = -ROD_REACH; dx <= ROD_REACH; dx++) for (let dz = -ROD_REACH; dz <= ROD_REACH; dz++) for (const y of [fy - 1, fy, fy - 2]) {
+      if (getCell(g, fx + dx, y, fz + dz) !== R_WATER) continue;
+      const s = Math.hypot(dx, dz) - (dx * w.facing.x + dz * w.facing.z) * 0.5;
+      if (s < score) { score = s; best = { x: fx + dx, y, z: fz + dz }; }
+      break;
+    }
+    return best;
   }
 
   /** T15D-2: the last pick's ray met a way in or out before any block: walk to it (it fires there). True = handled. */
@@ -661,6 +693,12 @@ export function createRealmInput3d(h: RealmInputHooks) {
       // W-B3: in the air the press arms the under-feet place; airPlace fires it once the feet clear the cell (this frame or later).
       armed = !motion.placed;
       airPlace();
+      return;
+    }
+    if (rodOut()) {
+      if (repeated) return;
+      const c = rodWater();
+      if (!c || !castAt({ ...c, n: [0, 1, 0] })) h.toast('No water near. Walk to the water to fish.');
       return;
     }
     const t = aim(repeated);
@@ -791,7 +829,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     showSweep([]);
     if (!g || !realm || !b || !fx) return null;
     const kind = toolKind(tool);
-    if (handTool(kind) || h.pond?.fishing) { // a line is out: no yellow block to act on
+    if (handTool(kind) || rodOut() || h.pond?.fishing) { // the rod (or a line out): no yellow block to act on
       tag.hide();
       ghost.hide();
       fx.target(null);
@@ -1100,10 +1138,12 @@ export function createRealmInput3d(h: RealmInputHooks) {
       airPlace();
       aimBeat();
       repeat();
+      endPicking();
       const t = showGhost();
       const kind = toolKind(tool);
       previewFacing = tool && isRoofBlock(tool) ? (t ? facingFor(t) : undefined) ?? match.facing ?? roofFacing ?? 0 : undefined;
       if (handTool(kind)) h.label(h.water?.label() ?? 'Scoop', true);
+      else if (rodOut()) h.label('Fish', rodWater() !== null);
       else if (picking) h.label(t ? 'Pick' : 'Done', t !== null);
       else h.label(kind === 'fist' || (t && seedPunchOn(t)) ? 'Punch' : kind === 'seed' ? 'Plant' : 'Place', t !== null, previewFacing);
     },

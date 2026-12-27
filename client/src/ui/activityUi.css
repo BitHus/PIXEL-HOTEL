@@ -76,7 +76,7 @@
 #ui .surprise-card.surprise-card .btn.sc-btn { background: var(--btn-oak); box-shadow: var(--btn-oak-sh); }
 #ui .surprise-card.surprise-card .btn.sc-tier { background: rgba(32, 10, 14, 0.5); }
 
-/* ---------- 3. THE MINE: one timber crossbeam with iron shoes across the top. Set into it: the depth, the bag, the way out.
+/* ---------- 3. THE MINE: one timber crossbeam with iron shoes across the top. Set into it: the depth and the way out (crypt/fightButtons3d.css).
    Hurt, climbing and the card with the goal hang under it. ---------- */
 body.in-mine3d #ui {
   --beam-w: min(420px, calc(100vw - 12px - env(safe-area-inset-left) - env(safe-area-inset-right)));
@@ -105,7 +105,7 @@ body.in-mine3d #ui .mine3d-top::before {
   box-shadow: 0 5px 12px rgba(6, 6, 14, 0.55);
 }
 /* The wells in the beam. */
-body.in-mine3d #ui :is(.mine3d-depth, .run-bar .run-bag-pill, .run3d-mine .run-leave.run-leave) {
+body.in-mine3d #ui .mine3d-depth {
   box-sizing: border-box;
   height: 44px;
   min-height: 44px;
@@ -116,7 +116,7 @@ body.in-mine3d #ui :is(.mine3d-depth, .run-bar .run-bag-pill, .run3d-mine .run-l
   color: #ffe9c2;
 }
 body.in-mine3d #ui .mine3d-depth {
-  width: calc(100% - 134px);
+  width: calc(100% - 68px);
   justify-content: space-between;
   gap: 6px;
   padding: 0 9px;
@@ -125,52 +125,6 @@ body.in-mine3d #ui .mine3d-depth {
 body.in-mine3d #ui .mine3d-depth-name { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; line-height: 1.1; }
 body.in-mine3d #ui .mine3d-depth-name > :first-child { font-size: 12px; color: var(--ui-accent, #feae34); }
 body.in-mine3d #ui .mine3d-chevron { flex: none; }
-body.in-mine3d #ui .run-bar.ui-hud.run-bar {
-  z-index: 6;
-  top: calc(var(--beam-top) + 6px);
-  right: calc(var(--beam-edge) + 71px);
-  background: none;
-  box-shadow: none;
-}
-body.in-mine3d #ui .run-bar .run-bag-pill { min-width: 58px; padding: 0 6px; gap: 3px; font-size: 14px; }
-body.in-mine3d #ui .run-bar .run-bag-pill.open { box-shadow: inset 0 0 0 2px var(--ui-accent); }
-body.in-mine3d #ui .run-bar .run-drawer { right: -71px; top: calc(100% + 14px); z-index: 2; }
-/* The gems of this run hang on their own small plate under the beam. */
-body.in-mine3d #ui .run-bar .run-side {
-  position: absolute;
-  top: calc(100% + 11px);
-  right: -65px;
-  padding: 5px 10px;
-  border-radius: 7px;
-  background: var(--btn-oak);
-  box-shadow: var(--btn-oak-sh);
-}
-/* The way out: a key you can press, its word inside it. */
-body.in-mine3d #ui .run3d-corner.run3d-mine { z-index: 6; }
-body.in-mine3d #ui .run3d-corner.run3d-mine .run-leave.run-leave {
-  top: calc(var(--beam-top) + 6px);
-  right: calc(var(--beam-edge) + 8px);
-  bottom: auto;
-  width: 60px;
-  padding: 0;
-  background: var(--btn-oak);
-  box-shadow: var(--btn-oak-sh);
-}
-body.in-mine3d #ui .run3d-mine .run-leave.run-leave:active:not(:disabled) { box-shadow: var(--btn-down-sh); }
-body.in-mine3d #ui .run3d-mine .run-leave.run-leave > .pixel-icon { position: absolute; left: 50%; top: 1px; width: 28px; height: 28px; transform: translateX(-50%); }
-body.in-mine3d #ui .run3d-mine .mine3d-climb.mine3d-climb {
-  left: 0;
-  right: 0;
-  bottom: 3px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: #ffe9c2;
-  font-size: 12px;
-  line-height: 13px;
-  text-align: center;
-  text-shadow: 0 1px 0 #2a120c;
-}
 /* What hangs under the beam. */
 body.in-mine3d #ui .mine3d-top > :is(.mine3d-hp, .mine3d-rope) {
   height: 18px;

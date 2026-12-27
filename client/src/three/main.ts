@@ -91,6 +91,7 @@ import { beginBarStart, clearBarStart, setupStartBar3d, startChoice } from './ga
 import { setupTapForgive3d } from './game/tapForgive3d.ts';
 import { createRoomCues } from './game/roomCues3d.ts';
 import { createNearCue3d } from './core/nearCue3d.ts';
+import { createRoomHand } from './core/handButton3d.ts';
 import { setupLanternGlass3d } from './tavern/lanternGlass3d.ts';
 import { setupTavernHud3d } from './game/tavernHud3d.ts';
 import { groundY } from './blocks/blockLayout.ts';
@@ -288,6 +289,8 @@ async function start(): Promise<void> {
   /** THE BLOCK REALM (set up later, after the runs): the bag's hooks read it through this. */
   let realmRef: Realm3d | null = null;
   let invRef: Inventory3d | null = null;
+  /** The mine and the crypt (set up later): the bar at the bottom follows the one that is on. */
+  let runsRef: ReturnType<typeof setupRuns3d> | null = null;
   /** L2c THE CARNIVAL PET that follows you (pet/companion3d.ts; set up after the runs, the bag reaches it late). */
   let companion: Companion3d | null = null;
   /** YOUR DOG (dog/dog3d.ts; set up beside the cat, the bag reaches it late). */
@@ -314,6 +317,7 @@ async function start(): Promise<void> {
     showPlaced: (id) => placedMark.show(id),
     dropped: () => roomDrops.poke(),
     dropToward: () => { const a = realmRef?.active ? realmRef.yaw : rig.yaw; return { x: Math.sin(a), y: Math.cos(a) }; },
+    run: () => runsRef?.mine.bar ?? runsRef?.crypt.bar ?? null,
     canOpenDrawer: (bag) => !mine.active && !crypt.active && (!build.busy || (bag && build.idleInTavern)) && !paint.active,
     wallet: (p) => {
       level = p.level;
@@ -343,7 +347,6 @@ async function start(): Promise<void> {
     castStarted: () => closeSurpriseCard?.(),
     warm: (o, scene) => void stage.renderer.compileAsync(o, rig.camera, scene as THREE.Scene).catch(() => undefined),
     refresh: () => inventory.refresh(),
-    settleHand: () => inventory.settleHand(),
     setPlacing: (on) => invRef?.setPlacing(on),
     // CS1 THE CASTLE SQUARE (flag off by default; ?square=1 or Settings > Debug): its stalls buy through the catalog's own flows.
     ...(squareEnabled()
@@ -388,7 +391,8 @@ async function start(): Promise<void> {
     surprise: (r) => (showSurprise ? showSurprise(r) : void earlySurprises.push(r)),
     api, ui, stage, me, toast, popups, view, rig, places, panels, blocks,
     refresh: () => inventory.refresh(),
-    settleHand: () => inventory.settleHand(),
+    hand: () => inventory.runHand,
+    barChanged: () => inventory.runChanged(),
     visitKitchen: crop => void tavern.visitKitchen(crop),
     pinHarvest: async id => {
       if (!realmRef?.active) return;
@@ -410,6 +414,7 @@ async function start(): Promise<void> {
     oneWorld: landDoorOn(worldMode), // FH-B: the garden door to the land (push-through, the land's door back) is on for everyone
     lake,
   });
+  runsRef = runs;
   const { mine, crypt, realm } = runs;
   realmRef = realm;
   roomAway = () => mine.active || crypt.active || realm.active;
@@ -664,6 +669,15 @@ async function start(): Promise<void> {
     hint: stickHint,
   });
   const { stick, stickWalk } = input;
+  // THE HAND BUTTON in rooms, on the square, in the park and on the beach (core/handButton3d.ts): only while a usable thing is lit.
+  const roomHand = createRoomHand(ui, {
+    use: () => (realm.active || paint.active ? null : nearCue.use),
+    down: () => {
+      const use = nearCue.use;
+      if (use) input.hand.down(use.at);
+    },
+    up: () => input.hand.up(),
+  });
   // FREE ROTATION: the on-screen rotate control (turn left, compass, turn right) drives whichever camera is on (room, run or realm).
   const rotate = setupRotateControl3d(ui, () => runOn() ?? rig);
 
@@ -721,7 +735,7 @@ async function start(): Promise<void> {
     painting: () => paint.active,
     viewFocus: () => lake.focus(),
     fishShot: () => lake.shot(),
-    ticks: [bagLift, (now) => forge?.tick(now), (now) => nearCue.update(now), (now) => dog?.tick(now), recipes.tick, (now) => first.serving(now, mugFor()), (now) => first.orders(now, tavern.store.view.guests.filter((g) => g.phase === 'order' && g.order !== null), !roomAway() && !tavern.pour.closeUp && !me.c.walking && !rig.freeLooking && !build.busy && panels.open === null), (now) => placedMark.update(now), usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => stationWork.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now), (now) => companion?.tick(now), (now) => dowsing.tick(now), (now) => surprise.update(now)],
+    ticks: [bagLift, (now) => forge?.tick(now), (now) => nearCue.update(now), () => roomHand.update(), (now) => dog?.tick(now), recipes.tick, (now) => first.serving(now, mugFor()), (now) => first.orders(now, tavern.store.view.guests.filter((g) => g.phase === 'order' && g.order !== null), !roomAway() && !tavern.pour.closeUp && !me.c.walking && !rig.freeLooking && !build.busy && panels.open === null), (now) => placedMark.update(now), usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => stationWork.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now), (now) => companion?.tick(now), (now) => dowsing.tick(now), (now) => surprise.update(now)],
   });
   requestAnimationFrame(() => requestAnimationFrame(titleGone)); // the first frame is drawn: the title's last picture goes
   // START IN THE TOWN (owner 3 Dec, flag only): a new game with the square on opens on the castle square (shared squareStart.ts).

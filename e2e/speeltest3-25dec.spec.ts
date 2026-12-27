@@ -113,7 +113,7 @@ test('4. the mine: the bag and the depth card never lie over each other', async 
   const bag = page.locator('.run-bar:not([hidden]) .run-drawer, .run-drawer:visible').first();
   await page.locator('.mine3d-depth').tap();
   await expect(card).toBeVisible();
-  await page.locator('.run-bag-pill:visible').tap();
+  await page.locator('.hotbar-bag:visible').tap();
   await expect(bag).toBeVisible();
   await expect(card).toBeHidden();
   await page.locator('.mine3d-depth').tap();

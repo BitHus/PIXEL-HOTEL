@@ -2,7 +2,6 @@ import type { BagOutfit } from '../charMaker/avatar3d.ts';
 // THE BAG AND THE CATALOG (3D, split out of main.ts, NOTES MAIN SPLIT): the inventory (hotbar, bag drawer, its slot picks) and the
 // catalog, which reads the bag's free pieces as "owned". A picked block or seed goes to the block play, or to the realm while it is on.
 // No rules here.
-import './hotbarFit3d.css';
 import { type GameAPI, type Player, type Room } from '@pixel-hotel/shared';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
@@ -34,6 +33,8 @@ export interface Bag3dHooks {
   dropped(): void;
   dropToward(): { x: number; y: number };
   canOpenDrawer(bag: boolean): boolean;
+  /** THE BAR IN A RUN (runSlots.ts): the mine or the crypt that is on, or null. Read only once the runs are there. */
+  run?: Inventory3dHooks['run'];
   /** The player came back from the GameAPI: level and wallet first, then the catalog refreshes, then onPlayer (the guides). */
   wallet(p: Player): void;
   onPlayer(p: Player): void;
@@ -88,6 +89,7 @@ export async function setupBag3d(h: Bag3dHooks) {
     ...(h.showPlaced ? { showPlaced: h.showPlaced } : {}),
     dropped: h.dropped,
     dropToward: h.dropToward,
+    ...(h.run ? { run: h.run } : {}),
     canOpenDrawer: () => h.canOpenDrawer(true),
     drawerOpened: () => { if (build.idleInTavern) build.build.set(false); },
     onPlayer: (p) => {

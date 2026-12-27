@@ -386,7 +386,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 10px !important;
-  max-width: calc(100vw - 16px);
+  max-width: calc(100vw - 84px); /* the way out stands top right (core/handButton3d.css) */
 }
 
 #ui .crypt3d-hp {

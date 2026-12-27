@@ -1,304 +1,108 @@
-/* Q9 + Q10 fight buttons (crypt/fightButtons3d.ts): Attack (64 px) and Dodge (52 px) round dark discs, frameless like the room HUD,
-   bottom-right, left of the run's corner stack (52 px column at the right edge). Only while their run is on. */
-#ui .fb3d {
-  position: absolute;
-  right: calc(var(--edge, 10px) + 52px + 14px + env(safe-area-inset-right));
-  bottom: calc(var(--bottom-clear, 64px) + 4px);
-  display: flex;
-  align-items: flex-end;
-  gap: 12px;
-  z-index: 3;
-  pointer-events: none;
-}
-
-@media (min-width: 681px) {
-  #ui .fb3d {
-    bottom: calc(12px + env(safe-area-inset-bottom));
-  }
-}
-
-#ui .fb3d[hidden],
-body:not(.in-crypt3d) #ui .fb3d-crypt,
-body:not(.in-mine3d) #ui .fb3d-mine {
-  display: none;
-}
-
-#ui .fb3d-btn {
-  position: relative;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: var(--r-full, 999px);
-  background: rgba(32, 18, 17, 0.72);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 0 2px rgba(32, 18, 17, 0.55), 0 3px 0 rgba(32, 18, 17, 0.55);
-  color: #fff;
-  pointer-events: auto;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-  cursor: pointer;
-}
-
-#ui .fb3d-attack {
-  width: 64px;
-  height: 64px;
-  margin-bottom: 26px;
-}
-
-#ui .fb3d-attack > .pixel-icon {
-  width: 40px;
-  height: 40px;
-  image-rendering: pixelated;
-}
-
-#ui .fb3d-dodge {
-  width: 52px;
-  height: 52px;
-  /* RT1: room for the 'Roll' word under the disc (it must not touch the bag pill below) */
-  margin-bottom: 14px;
-}
-
-/* RT1 (FIXLIST M-2): the dodge disc's word, always shown (the same ink pill as the ACTION word); dims with the cooldown. */
-#ui .fb3d .fb3d-act-label.fb3d-roll-label {
-  bottom: -15px;
-  color: var(--ui-soft);
-}
-
-#ui .fb3d-dodge.cooling .fb3d-act-label.fb3d-roll-label {
-  opacity: 0.6;
-}
-
-#ui .fb3d-dodge .fb3d-roll-icon {
-  width: 30px;
-  height: 30px;
-  image-rendering: pixelated;
-}
-
-#ui .fb3d-btn.down,
-#ui .fb3d-btn:active {
-  transform: translateY(2px) scale(0.95);
-  background: rgba(190, 74, 47, 0.85);
-}
-
-/* The dodge cooldown: a ring that fills back (conic) while --fb3d-ready goes 0 -> 1; dim until ready. */
-#ui .fb3d-dodge.cooling {
-  background: rgba(32, 18, 17, 0.5);
-}
-
-#ui .fb3d-dodge.cooling .fb3d-roll-icon {
-  opacity: 0.45;
-}
-
-#ui .fb3d-dodge.cooling::before {
-  content: '';
-  position: absolute;
-  inset: -3px;
-  border-radius: 50%;
-  background: conic-gradient(#fee761 calc(var(--fb3d-ready, 1) * 360deg), transparent 0);
-  -webkit-mask: radial-gradient(circle, transparent 27px, #000 28px);
-  mask: radial-gradient(circle, transparent 27px, #000 28px);
-  pointer-events: none;
-}
-
-#ui .fb3d .key-hint {
-  position: absolute;
-  left: -2px;
-  top: -4px;
-  font-family: var(--font), sans-serif;
-  font-size: var(--fs-2xs);
-  color: #fff;
-  text-shadow: 1px 1px 0 #181425, -1px 1px 0 #181425, 1px -1px 0 #181425, -1px -1px 0 #181425;
-  pointer-events: none;
-}
-
-:root[data-size='phone'] #ui .fb3d .key-hint {
-  display: none;
-}
-
-/* TWO THUMBS ACTION meaning (fightButtons3d.ts meaning(): data-act attack | use | down | dig | none + .fb3d-act-label; .dim = nothing to do).
-   ICONS R11 (artist): ONE picture per meaning from the baked icon family (fx/iconBakeList.ts ACTION_ICONS + TOOL_UI): attack = the sword
-   (the button's own pixel-icon), use = an open treasure chest, down = a ladder in a hole, dig = the pickaxe. The swapped picture is the
-   disc's ::before (the sword stays in the DOM, hidden), so no markup changes; a short pop when the meaning changes (reduced motion: none).
-   The word is a small ink pill UNDER the disc (it no longer covers the picture). */
-#ui .fb3d-attack:is([data-act='use'], [data-act='down'], [data-act='exit'], [data-act='stairs'], [data-act='dig']) > .pixel-icon {
-  visibility: hidden;
-}
-#ui .fb3d-attack:is([data-act='use'], [data-act='down'], [data-act='exit'], [data-act='stairs'], [data-act='dig'])::before {
-  content: '';
-  position: absolute;
+/* The runs' corner (core/runCorner3d.ts). The hand button and Roll have their look, size and place in core/handButton3d.css.
+   27 DEC: Potion and Food are slots of the bar now (game/runSlots.ts); their old discs stay only as what those slots press.
+   The way out is ONE button with its word in one place in both runs: top right. */
+body:is(.in-crypt3d, .in-mine3d) #ui .hud3d-col.run3d-corner {
   inset: 0;
-  margin: auto;
-  width: 40px;
-  height: 40px;
-  background: center / contain no-repeat;
-  pointer-events: none;
-}
-#ui .fb3d-attack[data-act='use']::before {
-  background-image: url('../../assets/ui/icons/act_use.png');
-  animation: fb3d-act-use 0.18s ease-out;
-}
-#ui .fb3d-attack:is([data-act='down'], [data-act='stairs'], [data-act='exit'])::before {
-  background-image: url('../../assets/ui/icons/act_down.png');
-  animation: fb3d-act-down 0.18s ease-out;
-}
-#ui .fb3d-attack[data-act='dig']::before {
-  background-image: url('../../assets/ui/icons/pickaxe.png');
-  animation: fb3d-act-dig 0.18s ease-out;
-}
-/* three names, so the pop replays on every change between them */
-@keyframes fb3d-act-use { from { transform: scale(0.7); opacity: 0.4; } }
-@keyframes fb3d-act-down { from { transform: scale(0.7); opacity: 0.4; } }
-@keyframes fb3d-act-dig { from { transform: scale(0.7); opacity: 0.4; } }
-@media (prefers-reduced-motion: reduce) {
-  #ui .fb3d-attack[data-act]::before {
-    animation: none;
-  }
-}
-#ui .fb3d .fb3d-act-label {
-  position: absolute;
-  left: 50%;
-  bottom: -17px;
-  transform: translateX(-50%);
-  padding: 1px 6px 2px;
-  border-radius: var(--r-full, 999px);
-  background: rgba(32, 18, 17, 0.82);
-  box-shadow: 0 0 0 1px rgba(254, 174, 52, 0.45);
-  font-family: var(--font), sans-serif;
-  font-size: var(--fs-2xs);
-  line-height: 13px;
-  white-space: nowrap;
-  text-align: center;
-  color: #fee761;
-  pointer-events: none;
-}
-#ui .fb3d-attack.dim::before {
-  opacity: 0.55;
-}
-#ui .fb3d .fb3d-act-label[hidden] {
-  display: none;
-}
-#ui .fb3d-attack.dim > .pixel-icon {
-  opacity: 0.55;
-}
-/* the two-thumbs ACTION disc is 68 px with a 44 px picture (core/thumbs3d.css): the swapped pictures match it */
-body.thumbs-on #ui .fb3d-attack[data-act]::before {
-  width: 44px;
-  height: 44px;
-}
-
-/* C4 (fight2): a roll opened an enemy: the Attack disc glows gold until the opening runs out (fightButtons3d.ts refresh). */
-#ui .fb3d-attack.open {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 0 0 3px #fee761, 0 0 14px 4px rgba(254, 231, 97, 0.65);
-}
-
-/* C1 FIGHT 2 (22 Dec, manager choice C3-3), and since M2 (22 Dec) the mine too, so both runs share one place per button: the main action sits in the thumb corner, Leave is
-   far from it. ATTACK 72 px at the right edge, ROLL left of it, Potion and Food (48 px) in a column above the Attack disc, LEAVE 44 px
-   top right under the top bar (the place the two-thumbs trial already uses). body.thumbs-on has its own cluster (core/thumbs3d.css). */
-body:is(.in-crypt3d, .in-mine3d):not(.thumbs-on) #ui .fb3d {
-  right: calc(var(--edge, 10px) + 2px + env(safe-area-inset-right));
-}
-body:is(.in-crypt3d, .in-mine3d):not(.thumbs-on) #ui .fb3d .fb3d-attack {
-  width: 72px;
-  height: 72px;
-}
-body:is(.in-crypt3d, .in-mine3d):not(.thumbs-on) #ui .fb3d .fb3d-attack > .pixel-icon,
-body:is(.in-crypt3d, .in-mine3d):not(.thumbs-on) #ui .fb3d .fb3d-attack[data-act]::before {
-  width: 44px;
-  height: 44px;
-}
-body:is(.in-crypt3d, .in-mine3d):not(.thumbs-on) #ui .hud3d-col.run3d-corner {
-  inset: 0;
-  top: 0;
-  bottom: 0;
   width: auto;
   pointer-events: none;
 }
-body:is(.in-crypt3d, .in-mine3d):not(.thumbs-on) #ui .run3d-corner > * {
+#ui .run3d-corner .potion-btn {
+  display: none;
+}
+body:is(.in-crypt3d, .in-mine3d) #ui .run3d-corner .run-leave.run-leave {
   position: absolute;
+  top: calc(var(--beam-top, calc(5px + env(safe-area-inset-top))) + 6px);
+  right: calc(var(--beam-edge, 6px) + 8px);
+  bottom: auto;
+  left: auto;
+  width: 60px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: var(--btn-oak);
+  box-shadow: var(--btn-oak-sh);
+  color: #ffe9c2;
   pointer-events: auto;
 }
-body:is(.in-crypt3d, .in-mine3d):not(.thumbs-on) #ui .run3d-corner .icon-btn {
+body:is(.in-crypt3d, .in-mine3d) #ui .run3d-corner .run-leave.run-leave:active:not(:disabled) {
+  box-shadow: var(--btn-down-sh);
+}
+#ui .run3d-corner .run-leave > .pixel-icon {
   position: absolute;
-  width: 48px;
-  height: 48px;
+  left: 50%;
+  top: 1px;
+  width: 28px;
+  height: 28px;
+  transform: translateX(-50%);
 }
-body:is(.in-crypt3d, .in-mine3d):not(.thumbs-on) #ui .run3d-corner .potion-btn {
-  right: calc(var(--edge, 10px) + 14px + env(safe-area-inset-right));
-  bottom: calc(var(--bottom-clear, 64px) + 4px + 26px + 72px + 12px);
+#ui .run3d-corner .run3d-out {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 3px;
+  font: 12px / 13px var(--font), sans-serif;
+  text-align: center;
+  white-space: nowrap;
+  text-shadow: 0 1px 0 #2a120c;
 }
-body:is(.in-crypt3d, .in-mine3d):not(.thumbs-on) #ui .run3d-corner .food-btn {
-  bottom: calc(var(--bottom-clear, 64px) + 4px + 26px + 72px + 10px + 54px);
-}
-body:is(.in-crypt3d, .in-mine3d):not(.thumbs-on) #ui .run3d-corner .run-leave {
-  width: 44px;
-  height: 44px;
-  left: auto;
-  right: calc(10px + env(safe-area-inset-right));
-  top: calc(var(--hud3d-top-h, 52px) + 4px + env(safe-area-inset-top));
-}
-@media (min-width: 681px) {
-  body:is(.in-crypt3d, .in-mine3d):not(.thumbs-on) #ui .run3d-corner .potion-btn {
-    bottom: calc(12px + env(safe-area-inset-bottom) + 26px + 72px + 10px);
-  }
-  body:is(.in-crypt3d, .in-mine3d):not(.thumbs-on) #ui .run3d-corner .food-btn {
-    bottom: calc(12px + env(safe-area-inset-bottom) + 26px + 72px + 10px + 54px);
-  }
+body:is(.in-crypt3d, .in-mine3d) #ui .hud3d-col.run3d-corner {
+  z-index: 6;
 }
 
-/* M2 (22 Dec): in the mine the disc without a target is still a pickaxe (dimmed), and the sword pops in when an enemy comes in reach. */
-#ui .fb3d-mine .fb3d-attack[data-act='none'] > .pixel-icon {
-  visibility: hidden;
-}
-#ui .fb3d-mine .fb3d-attack[data-act='none']::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  width: 40px;
-  height: 40px;
-  background: url('../../assets/ui/icons/pickaxe.png') center / contain no-repeat;
+/* THE RUN'S BAG (ui/runBar.ts): it opens above the bar from the Bag button, in both runs. Its gems hang on a small plate under the way out. */
+body:is(.in-crypt3d, .in-mine3d) #ui .run-bar.ui-hud.run-bar {
+  z-index: 6;
+  left: auto;
+  right: calc(var(--beam-edge, 6px) + 8px);
+  top: calc(var(--beam-top, calc(5px + env(safe-area-inset-top))) + 58px);
+  bottom: auto;
+  transform: none;
+  padding: 0;
+  background: none;
+  box-shadow: none;
   pointer-events: none;
 }
-#ui .fb3d-mine .fb3d-attack[data-act='attack'] {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 0 0 2px #e43b44, 0 3px 0 2px rgba(32, 18, 17, 0.55);
+#ui .run-bar .run-bag-pill {
+  display: none;
 }
-#ui .fb3d-mine .fb3d-attack[data-act='attack'] > .pixel-icon {
-  animation: fb3d-act-hit 0.18s ease-out;
+body:is(.in-crypt3d, .in-mine3d) #ui .run-bar .run-side {
+  min-width: 0;
+  padding: 5px 10px;
+  border-radius: 7px;
+  background: var(--btn-oak);
+  box-shadow: var(--btn-oak-sh);
 }
-@keyframes fb3d-act-hit { from { transform: scale(0.7); opacity: 0.4; } }
-@media (prefers-reduced-motion: reduce) {
-  #ui .fb3d-mine .fb3d-attack[data-act='attack'] > .pixel-icon {
-    animation: none;
-  }
+body.in-mine3d #ui .run-bar.no-money .run-side {
+  display: none;
 }
-
-/* C3 (22 Dec), crypt only: ROLL 56 px; a gold rim on ATTACK while a press would hit; a press into nothing shakes the disc. Potion and Food
-   show only when you carry one (cryptHud3d.ts), Food drops into the Potion's place when there is no potion. */
-body.in-crypt3d:not(.thumbs-on) #ui .fb3d-crypt .fb3d-dodge {
-  width: 56px;
-  height: 56px;
+body:is(.in-crypt3d, .in-mine3d) #ui .run-bar .run-drawer {
+  position: fixed;
+  left: 50%;
+  right: auto;
+  top: auto;
+  bottom: calc(var(--bottom-clear, 64px) + 8px);
+  transform: translateX(-50%);
+  pointer-events: auto;
 }
-#ui .fb3d-crypt .fb3d-attack.ready:not(.open) {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 0 0 3px #feae34, 0 3px 0 3px rgba(32, 18, 17, 0.55);
+/* How full it is, on the Bag button. */
+#ui .hotbar-bag[data-run]::after {
+  content: attr(data-run);
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 1px;
+  font: 11px / 12px var(--font), sans-serif;
+  text-align: center;
+  color: #ffe9c2;
+  text-shadow: 1px 1px 0 #181425, -1px 1px 0 #181425, 1px -1px 0 #181425, -1px -1px 0 #181425;
+  pointer-events: none;
 }
-#ui .fb3d-attack.miss {
-  animation: fb3d-miss 0.24s linear;
+#ui .hotbar-bag[data-run] {
+  position: relative;
 }
-@keyframes fb3d-miss {
-  0%, 100% { translate: 0; }
-  20%, 60% { translate: -4px; }
-  40%, 80% { translate: 4px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  #ui .fb3d-attack.miss { animation: none; }
-}
-body.in-crypt3d:not(.thumbs-on) #ui .run3d-crypt .potion-btn[hidden] ~ .food-btn {
-  bottom: calc(var(--bottom-clear, 64px) + 4px + 26px + 72px + 12px);
-}
-@media (min-width: 681px) {
-  body.in-crypt3d:not(.thumbs-on) #ui .run3d-crypt .potion-btn[hidden] ~ .food-btn {
-    bottom: calc(12px + env(safe-area-inset-bottom) + 26px + 72px + 10px);
-  }
+/* On a cart depth the wheels of the ore cart stand under the tray. */
+body.in-mine3d #ui .run-bar.cart-here .run-drawer {
+  bottom: calc(var(--bottom-clear, 64px) + 46px);
 }

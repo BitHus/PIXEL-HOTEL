@@ -19,6 +19,8 @@ import { depthTitle, floorLines, showHp } from './mineHudLines.ts';
 export interface MineHud3d {
   show(on: boolean): void;
   refresh(run: DungeonRun): void;
+  /** Opens or closes the run bag (the Bag button of the bar). */
+  bag(): void;
   prospect(enabled: boolean): void;
   prospectHint(run: DungeonRun, lit: ReadonlySet<number>, seen: ReadonlySet<number>, rig: CameraRig, from: { x: number; y: number }, t: number): void;
   /** MINE LIFT: the deepest depth ever reached (Player.mineDeepest), shown next to the depth. */
@@ -247,7 +249,6 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
   drawer?.append(el('div', 'mine3d-cart-note', 'The ore cart is here: take the ladder and this rides up safe.'));
   // PLAN-3D-UI slice 6: Potion and Rope up as corner discs bottom-right (core/runCorner3d.ts).
   const corner = dockRunButtons(ui, bar.el, 'mine');
-  if (leave) leave.append(el('span', 'mine3d-climb', leave.dataset.word));
   const money = oneRunMoney(bar.el);
   let barKey = '';
   // RUN 3D-3 #13: Potion at 0 greyed, a tap says where to get them.
@@ -342,6 +343,7 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
       if (bearing.getAttribute('aria-label') !== direction) bearing.setAttribute('aria-label', direction);
       if (bearing.hidden) bearing.hidden = false;
     },
+    bag: () => bagButton?.click(),
     refresh(run) {
       refreshPair(run);
       const p = run.player;

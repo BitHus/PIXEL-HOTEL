@@ -38,7 +38,7 @@ if (only.includes('crypt')) {
   await page.waitForFunction(() => window.__ph3d.crypt.active, null, { timeout: 20000 });
   await page.waitForTimeout(5000);
   const state = async (n) => console.log('P24-2', n, 'drawer', (await box(page, '.run-drawer')).length, 'discs', (await box(page, '.fb3d-btn')).length);
-  const pill = page.locator('.run-bag-pill:visible');
+  const pill = page.locator('.hotbar-bag:visible');
   await state('shut');
   await pill.click(); await page.waitForTimeout(300);
   await state('open'); await shot(page, 'p2-bag-open');
