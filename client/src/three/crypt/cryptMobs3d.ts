@@ -25,6 +25,7 @@ import { foeShifts } from './foeRoom.ts';
 import { FoeRim3d } from './foeRim3d.ts';
 import type { GroundShade3d } from './groundShade3d.ts';
 import { LOOT_POP_S, lootPop } from '../fx/lootPop.ts';
+import { rareHoldS } from './cryptFx3d.ts';
 import type { LootLight } from './cryptFx3d.ts';
 import { reducedMotion } from '../core/particles3d.ts';
 
@@ -499,7 +500,7 @@ export class CryptMobs3d {
       here.add(d.id);
       let v = this.drops.get(d.id);
       if (!v) {
-        v = { root: dropModel(d.item, d.rank), x: d.x / U, z: d.y / U, fly: -1, born: t, rank: d.rank };
+        v = { root: dropModel(d.item, d.rank), x: d.x / U, z: d.y / U, fly: -1, born: t + rareHoldS(d.rank, reduced), rank: d.rank }; // C7: a rare one hangs a beat before it hops
         this.drops.set(d.id, v);
         this.group.add(v.root);
         this.onPop?.(v.x, v.z, d.rank);

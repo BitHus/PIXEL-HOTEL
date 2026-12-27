@@ -20,7 +20,7 @@ import { areaSoundOn } from './areaSoundFlag.ts';
 import { lifeFlags } from '../../api/lifeFlags.ts';
 import { realmSkyNow } from '../realm/realmSkyNow.ts';
 import { soundZoneAt, ZoneHold, areaLandOf, type SoundZone } from './soundZone3d.ts';
-import { ceremonyTone, drumRoll, fightCue, rankBangCue, type FightCue } from './feelCues3d.ts';
+import { ceremonyTone, drumRoll, fightCue, rankBangCue, rareDropCue, type FightCue } from './feelCues3d.ts';
 import { surpriseCue } from './surpriseCues3d.ts';
 import { bungPop, caskFill, caskKnock, caskPlop, tapOpen, tapShut, tapSputter } from './barCues3d.ts';
 import { DAY_GAP_MS, dayParts, type DayCue } from './dayCues3d.ts';
@@ -448,6 +448,11 @@ class Audio3d {
   /** C1 FIGHT 2: the crypt's own fight sounds (feelCues3d fightCue); step = the combo step (the pitch climbs). */
   fight(kind: FightCue, step = 1): void {
     this.cue(fightCue(kind, step), { key: `fight_${kind}`, gapMs: kind === 'wake' || kind === 'clear' ? 400 : 40 });
+  }
+
+  /** C7: a rare or better drop appears in the crypt. */
+  rareDrop(rank: Rank): void {
+    this.cue(rareDropCue(rank), { key: 'raredrop', gapMs: 250 });
   }
 
   /** D18 FEEL PASS: a rare block's bang per rank, the precious ceremony's one tone, the drum roll before a new seed's name. */
