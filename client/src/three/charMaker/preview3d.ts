@@ -1,5 +1,5 @@
 // 3D character maker: the big live preview. The chunky avatar (people/ rig, the same Character as in the game) stands on a
-// round plank stage in warm candle light; drag sideways (or the turn buttons) to turn it, it turns slowly by itself when
+// round plank stage in warm candle light; drag or swipe sideways (or the turn buttons) to turn it, it turns slowly by itself when
 // left alone. Its own small WebGL renderer, made and disposed with the screen. No game rules here.
 import * as THREE from 'three';
 import { DOLL_LIGHT } from '../core/dollLight.ts';
@@ -14,6 +14,16 @@ const AUTO_TURN = 0.35;
 const PAUSE_MS = 3500;
 /** One turn-button press (a quarter view), eased. */
 const STEP = Math.PI / 4;
+/** A swipe lets go with speed: the figure turns on as if it kept that speed for this long (ms), at most a turn and a bit. */
+const FLING_MS = 260;
+const FLING_MAX = Math.PI * 2.2;
+/** The close view (`fit`, world units): room over the bare head at least, the tallest hat, the widest wings, the floor under the feet,
+ *  and how much bigger a wing looks when it swings to the camera. */
+const FIT_TOP_MIN = 1.5;
+const FIT_TOP_MAX = 2.1;
+const FIT_REACH_MAX = 1.15;
+const FIT_FLOOR = 0.14;
+const FIT_NEAR = 1.12;
 
 export interface LookPreview {
   readonly el: HTMLElement;
@@ -26,8 +36,9 @@ export interface LookPreview {
 }
 
 /** `zoom`: how much of the figure fills the view (1 = full body with a little floor). The big one ('cm3d-big') gets a tavern room round
- *  the stage on a wide screen; its canvas then also runs on behind the panel (charMaker3d.css), with the doll centred beside it. */
-export function createLookPreview(cls: string, look: AvatarLook, zoom = 1): LookPreview {
+ *  the stage on a wide screen; its canvas then also runs on behind the panel (charMaker3d.css), with the doll centred beside it.
+ *  `fit` (the Wardrobe): as close as the clothes allow instead of `zoom`; a tall hat or wide wings make the camera step back. */
+export function createLookPreview(cls: string, look: AvatarLook, zoom = 1, fit = false): LookPreview {
   const host = document.createElement('div');
   host.className = `cm3d-preview ${cls}`.trim();
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -80,10 +91,27 @@ export function createLookPreview(cls: string, look: AvatarLook, zoom = 1): Look
   const camera = new THREE.PerspectiveCamera(24, 1, 0.1, 50);
   const aim = new THREE.Vector3(0, 0.6, 0);
   let room: ReturnType<typeof makerRoom> | null = null;
-  const place = (): void => {
+  // `fit`: what the figure needs (top, and the half width while it turns) and the view the camera eases to.
+  const need = { top: 0, reach: 0 };
+  let viewH = 0;
+  const measure = (): void => {
+    const box = new THREE.Box3();
+    const part = new THREE.Box3();
+    turntable.rotation.y = 0;
+    turntable.updateMatrixWorld(true);
+    c.root.traverseVisible((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      const g = o.geometry as THREE.BufferGeometry;
+      if (!g.boundingBox) g.computeBoundingBox();
+      box.union(part.copy(g.boundingBox!).applyMatrix4(o.matrixWorld));
+    });
+    need.top = Math.min(FIT_TOP_MAX, Math.max(FIT_TOP_MIN, box.max.y + 0.12));
+    need.reach = Math.min(FIT_REACH_MAX, Math.max(-box.min.x, box.max.x));
+  };
+  const place = (ease = 1): void => {
     const w = Math.max(1, host.clientWidth);
     const h = Math.max(1, host.clientHeight);
-    renderer.setSize(w, h, false);
+    if (canvas.width !== Math.floor(w * renderer.getPixelRatio()) || canvas.height !== Math.floor(h * renderer.getPixelRatio())) renderer.setSize(w, h, false);
     // The part of the canvas beside the panel (on a phone and in the small panels: all of it).
     const free = Math.min(w, Math.max(1, host.parentElement?.clientWidth ?? w));
     const wide = cls === 'cm3d-big' && w > free;
@@ -93,8 +121,14 @@ export function createLookPreview(cls: string, look: AvatarLook, zoom = 1): Look
     if (wide) camera.setViewOffset(w, h, (w - free) / 2, 0, w, h);
     else camera.clearViewOffset();
     // Fit the figure (about 1.9 units tall with a hat) in height, and the stage in width on narrow views.
-    const fitH = 2.7 / zoom;
-    const fitW = 2.3 / zoom;
+    let fitH = 2.7 / zoom;
+    const fitW = fit ? 0 : 2.3 / zoom;
+    if (fit) {
+      const goalH = Math.max(need.top + FIT_FLOOR, (need.reach * 2 * FIT_NEAR * h) / w);
+      viewH = viewH === 0 ? goalH : viewH + (goalH - viewH) * ease;
+      fitH = viewH;
+      aim.y = viewH / 2 - FIT_FLOOR;
+    }
     const vfov = THREE.MathUtils.degToRad(camera.fov);
     const distH = fitH / 2 / Math.tan(vfov / 2);
     const distW = fitW / 2 / Math.tan(vfov / 2) / (free / h);
@@ -103,25 +137,33 @@ export function createLookPreview(cls: string, look: AvatarLook, zoom = 1): Look
     camera.lookAt(aim);
     camera.updateProjectionMatrix();
   };
-  const ro = new ResizeObserver(place);
+  const ro = new ResizeObserver(() => place());
   ro.observe(host);
 
   // Turning: drag sideways, the buttons, or slowly by itself.
   let yaw = -0.5;
   let goal = yaw;
   let pausedUntil = performance.now() + 1500;
-  let drag: { id: number; x: number; yaw: number } | null = null;
+  let drag: { id: number; x: number; yaw: number; atX: number; at: number; speed: number } | null = null;
+  const perPx = (): number => (Math.PI * 2) / Math.max(120, Math.min(host.clientWidth, 260));
   canvas.addEventListener('pointerdown', (e) => {
-    drag = { id: e.pointerId, x: e.clientX, yaw: goal };
+    drag = { id: e.pointerId, x: e.clientX, yaw: goal, atX: e.clientX, at: e.timeStamp, speed: 0 };
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove', (e) => {
     if (!drag || drag.id !== e.pointerId) return;
-    goal = drag.yaw + ((e.clientX - drag.x) / Math.max(120, host.clientWidth)) * Math.PI * 2;
+    goal = drag.yaw + (e.clientX - drag.x) * perPx();
+    const dt = e.timeStamp - drag.at;
+    if (dt > 0) drag = { ...drag, atX: e.clientX, at: e.timeStamp, speed: drag.speed * 0.4 + ((e.clientX - drag.atX) / dt) * 0.6 };
     pausedUntil = performance.now() + PAUSE_MS;
   });
   const up = (e: PointerEvent): void => {
-    if (drag?.id === e.pointerId) drag = null;
+    if (drag?.id !== e.pointerId) return;
+    // A finger that stood still before it let go does not fling.
+    const fling = e.type === 'pointerup' && e.timeStamp - drag.at < 80 ? drag.speed * FLING_MS * perPx() : 0;
+    goal += Math.max(-FLING_MAX, Math.min(FLING_MAX, fling));
+    pausedUntil = performance.now() + PAUSE_MS;
+    drag = null;
   };
   canvas.addEventListener('pointerup', up);
   canvas.addEventListener('pointercancel', up);
@@ -133,11 +175,13 @@ export function createLookPreview(cls: string, look: AvatarLook, zoom = 1): Look
     last = now;
     t += dt;
     if (!drag && now > pausedUntil) goal += AUTO_TURN * dt;
-    yaw += (goal - yaw) * Math.min(1, dt * 10);
+    yaw += (goal - yaw) * Math.min(1, dt * (drag ? 18 : 7));
     turntable.rotation.y = yaw;
     c.update(dt, t);
+    if (fit) place(Math.min(1, dt * 6));
     renderer.render(scene, camera);
   });
+  if (fit) measure();
   place();
   window.setTimeout(() => c.gesture('wave', 1400), 400);
 
@@ -145,6 +189,7 @@ export function createLookPreview(cls: string, look: AvatarLook, zoom = 1): Look
     el: host,
     setLook(next) {
       c.setLook(lookOf(next));
+      if (fit) measure();
       c.root.traverse((o) => (o.castShadow = true));
     },
     turn(d) {

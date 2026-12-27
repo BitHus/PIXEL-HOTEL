@@ -13,7 +13,7 @@ import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import { getMaterialType, isMaterialId } from './materials.ts';
 import { createNewPlayer } from './newPlayer.ts';
-import { RARE_FINDS, RARE_FIND_IDS, RARE_FIND_PIECES, isRareFindPiece, newRareFindLines, rareFindLine, rareFindsReady } from './rareFinds.ts';
+import { RARE_FINDS, RARE_FIND_IDS, RARE_FIND_PIECES, isRareFindPiece, rareFindsReady } from './rareFinds.ts';
 import { doorZoneRect } from './room.ts';
 import { readSave, toSaveText } from './save.ts';
 import { tavernAppeal } from './appeal.ts';
@@ -254,19 +254,6 @@ describe('RF-2 discovery rules', () => {
     expect(sourceOf('night_pearl')).toContain("Makes: Nightpearl orrery");
     expect(sourceOf('gem')).toContain('Makes: Jewel rose window');
     expect(sourceOf('golden_acorn')).toContain('Makes: Golden oak');
-  });
-
-  it('TOAST RULE: the first find speaks once, never again; a locked workshop gives the other line', () => {
-    const none = {};
-    const one = { night_pearl: { count: 1, firstSeenAt: 1 } };
-    expect(newRareFindLines(none, one, true)).toEqual([{ find: 'night_pearl', piece: 'nightpearl_orrery', line: 'A night pearl! The workshop can make something of this.' }]);
-    expect(newRareFindLines(one, { night_pearl: { count: 2, firstSeenAt: 1 } }, true)).toEqual([]);
-    expect(newRareFindLines(one, one, true)).toEqual([]);
-    expect(newRareFindLines(none, one, false)[0]!.line).toBe('A night pearl! Keep it safe: the workshop will know what to do.');
-    expect(rareFindLine('ancient_skull', true)).toBe('An ancient skull! The workshop can make something of this.');
-    expect(rareFindLine('gem', true)).toBe('A rough jewel! The workshop can make something of this.');
-    // Other things never speak.
-    expect(newRareFindLines(none, { bone: { count: 3, firstSeenAt: 1 } }, true)).toEqual([]);
   });
 
   it('the Workshop dot: a held star of a piece never made', () => {

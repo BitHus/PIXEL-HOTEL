@@ -99,13 +99,13 @@ export function pickFindOnScreen(points: readonly { x: number; y: number; shown:
   return best;
 }
 
-/** The toast after a dig: "Washed-up crate: +2 Wood, +1 Cloth." and, on a decor find, "... and a Lantern!". */
+/** The toast after a dig: "Washed-up crate: +2 Wood, +1 Cloth." and, on a decor find, "... and a Lantern to show!". */
 export function foundLine(name: string, items: Readonly<Record<string, number | undefined>>, itemName: (id: string) => string, decorName: string | null): string {
   const parts = Object.entries(items)
     .filter(([, q]) => (q ?? 0) > 0)
     .map(([id, q]) => `+${q} ${itemName(id)}`);
   const haul = parts.length > 0 ? `${name}: ${parts.join(', ')}` : name;
-  return decorName ? `${haul}, and a ${decorName}!` : `${haul}.`;
+  return decorName ? `${haul}, and a ${decorName} to show!` : `${haul}.`;
 }
 
 /** How often the shown finds are asked for again while in the realm (the API answers fast; the day change is caught too). */

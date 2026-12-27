@@ -62,7 +62,7 @@ describe('LW3 finds look (pure)', () => {
   it('found line: name, haul, decor', () => {
     const nm = (id: string) => ({ wood: 'Wood', cloth: 'Cloth' })[id] ?? id;
     expect(foundLine('Washed-up crate', { wood: 2, cloth: 1 }, nm, null)).toBe('Washed-up crate: +2 Wood, +1 Cloth.');
-    expect(foundLine('Nest', { wood: 1, cloth: 0 }, nm, 'Lantern')).toBe('Nest: +1 Wood, and a Lantern!');
+    expect(foundLine('Nest', { wood: 1, cloth: 0 }, nm, 'Lantern')).toBe('Nest: +1 Wood, and a Lantern to show!');
     expect(foundLine('Glint', {}, nm, null)).toBe('Glint.');
   });
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { CLOTHING_SETS, lookAllowed, mineWearOf, ownedClothing, START_LOOK, STARTER_WARDROBE, wornClothing, type AvatarLook } from '@pixel-hotel/shared';
-import { applyOutfit, captureOutfit, OUTFIT_SLOTS, outfitPieceCount, parseOutfits, setLines, spareGroups, spareTotal, storeOutfits, takeOff, togglePiece, wardrobeGroups, wearOwnedSet, wearPiece, wornMineGear } from './wardrobeModel3d.ts';
+import { applyOutfit, captureOutfit, lookInSet, OUTFIT_SLOTS, outfitPieceCount, parseOutfits, setLines, spareGroups, spareTotal, storeOutfits, takeOff, togglePiece, wardrobeGroups, wearOwnedSet, wearPiece, wornMineGear } from './wardrobeModel3d.ts';
 
 const starter = (): Record<string, number> => Object.fromEntries(STARTER_WARDROBE.map((id) => [id, 1]));
 
@@ -34,6 +34,14 @@ describe('EI-U1 wardrobe model', () => {
     expect(togglePiece(worn, 'apron')!.top).toBe('');
     expect(togglePiece(START_LOOK, 'apron')!.top).toBe('apron');
     expect(wearPiece(START_LOOK, 'nope')).toBeNull();
+  });
+
+  it('the picture of a set wears every piece of it and nothing else', () => {
+    const dressed: AvatarLook = { ...START_LOOK, hat: 'straw_hat', back: 'moth_wings' };
+    for (const set of CLOTHING_SETS) {
+      expect([...wornClothing(lookInSet(dressed, set))].sort(), set.id).toEqual([...set.pieces].sort());
+      expect(lookInSet(dressed, set).skin).toBe(dressed.skin);
+    }
   });
 
   it('set lines follow the data sets', () => {

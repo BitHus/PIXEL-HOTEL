@@ -38,8 +38,9 @@ export function toastKind(text: string): { icon: IconName | 'gem'; tone: 'good' 
   return { icon: 'journal', tone: 'info' };
 }
 
-/** A toast text: a plain string, or parts where an item name is {name, rank} and shows in its rarity style (silver / gold / rainbow). */
-export type ToastPart = string | { name: string; rank: Rank };
+/** A toast text: a plain string, or parts where an item name is {name, rank} and shows in its rarity style (silver / gold / rainbow);
+ *  with `icon` (a picture's url) the toast shows that thing instead of guessing a picture from the words. */
+export type ToastPart = string | { name: string; rank: Rank; icon?: string };
 export type ToastText = string | readonly ToastPart[];
 
 /** The plain words of a toast text (for the look, the reading time and screen readers). */
@@ -293,11 +294,13 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid, opts: Toast
     window.clearTimeout(guardTimer);
     guardAt = null;
     const text = toastPlain(input);
-    const kind = toastKind(text);
+    const pic = typeof input === 'string' ? undefined : input.flatMap((p) => (typeof p !== 'string' && p.icon ? [p.icon] : []))[0];
+    const kind: ReturnType<typeof toastKind> = pic ? { icon: 'bag', tone: 'info' } : toastKind(text);
     // TESTER 19 DEC M1: a chip toast with a long line ('2 x Roasted turnip in your ...' + Carry to hatch) puts its button under the words
     // (toastLane3d.css .toast-long.toast-chip) so the line is never cut with '...'.
     box.className = `ui-hud toast toast-${kind.tone}${action ? ' toast-chip' : ''}${action && text.length > TOAST_CHIP_LONG ? ' toast-long' : ''}`;
-    const icon = kind.icon === 'gem' ? gemImg() : pixelIcon(kind.icon);
+    const icon = pic ? el('img') : kind.icon === 'gem' ? gemImg() : pixelIcon(kind.icon);
+    if (pic) icon.setAttribute('src', pic);
     if (kind.reward) icon.setAttribute('src', gemCrystalUrl(kind.reward));
     icon.classList.add('toast-icon');
     const words = el('span', 'toast-text');

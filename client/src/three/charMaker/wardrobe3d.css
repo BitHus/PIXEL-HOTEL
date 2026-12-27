@@ -1,73 +1,84 @@
 /* D24 EI-U1 WARDROBE PANEL + FH1 outfits (wardrobePanel3d.ts). Lantern Dark via panelShell; touch targets 44 px; font only var(--font). */
-/* T15D-13: the dressing row, fixed above the scrolling body: the live figure left, the outfit cards (2 x 2) and the info line right. */
+/* R21-LOOK-W7: the dressing head, fixed above the scrolling body: the doll over the whole width, the round outfits, the info line. */
 #ui .wd3d-head {
   flex: none;
-  display: grid;
-  grid-template-columns: 104px minmax(0, 1fr);
-  gap: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   margin: 0 0 6px;
-  padding-bottom: 6px;
+  padding-bottom: 4px;
   border-bottom: 1px solid rgba(234, 212, 170, 0.14);
 }
 #ui .wd3d-figure {
   position: relative;
-  height: 148px;
+  height: 248px;
   border-radius: var(--r-m, 12px);
   overflow: hidden;
   background:
-    radial-gradient(ellipse 70% 40% at 50% 84%, rgba(254, 174, 52, 0.24), transparent 72%),
+    radial-gradient(ellipse 46% 60% at 50% 48%, rgba(255, 236, 214, 0.2), transparent 74%),
     var(--ui-cell, #181425);
   box-shadow: inset 0 0 0 1px rgba(234, 212, 170, 0.12);
 }
-#ui .wd3d-side {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-#ui .wd3d-side .wd3d-info {
-  margin: 4px 0 0;
-}
+/* The PC panel is lower than a phone's: the list below keeps its rows. */
+@media (min-width: 681px) { #ui .wd3d-figure { height: 216px; } }
+@media (max-height: 700px) { #ui .wd3d-figure { height: 180px; } }
 #ui .wd3d-outfits {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 4px;
 }
-#ui .wd3d-outfit {
+#ui .wd3d-round {
+  position: relative;
+  flex: none;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 3px;
-  min-width: 0;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 40%, #5d4038, #2a1817 78%);
+  box-shadow: inset 0 0 0 2px #a8733a, 0 2px 0 #24110e;
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 90ms ease-out;
 }
-#ui .wd3d-outfit .btn {
-  box-sizing: border-box;
-  min-height: 44px;
-  min-width: 0;
-  width: 100%;
-  padding: 2px;
-  justify-content: center;
-  text-align: center;
+#ui .wd3d-round:active { transform: scale(0.94); }
+#ui .wd3d-round:focus-visible { outline: 2px solid var(--ui-accent, #feae34); outline-offset: 2px; }
+#ui .wd3d-round .wd3d-doll { width: 46px; height: 46px; border-radius: 50%; }
+#ui .wd3d-round.empty { background: #2a1817; box-shadow: inset 0 0 0 2px rgba(168, 115, 58, 0.45); }
+#ui .wd3d-round-add { font-family: var(--font), sans-serif; font-size: 24px; line-height: 1; opacity: 0.75; }
+#ui .wd3d-round.on { box-shadow: inset 0 0 0 3px var(--ui-accent, #feae34), 0 2px 0 #24110e; }
+#ui .wd3d-outfits.saving .wd3d-round { box-shadow: inset 0 0 0 2px #fee761, 0 0 0 3px rgba(254, 231, 97, 0.28); }
+#ui .wd3d-round-n {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  min-width: 17px;
+  padding: 1px 0;
+  border-radius: 9px;
+  background: #24110e;
   font-family: var(--font), sans-serif;
+  font-size: 13px;
+  line-height: 15px;
+  text-align: center;
 }
-/* Already 44px tall. The small-button hit area would overlap its neighbours and widen the grid. */
-#ui .wd3d-outfit .btn.small::after { content: none; }
-#ui .wd3d-wear {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  line-height: 1.1;
-  font-size: 16px;
-}
-#ui .wd3d-outfit-n {
-  font-size: 11px;
-  opacity: 0.8;
-}
-#ui .wd3d-outfit.empty .wd3d-wear {
-  opacity: 0.55;
-}
+#ui .wd3d-doll { display: block; object-fit: contain; }
+#ui .wd3d-doll:not([src]) { visibility: hidden; }
 #ui .wd3d-save {
-  font-size: 12px;
+  box-sizing: border-box;
+  flex: none;
+  min-width: 64px;
+  min-height: 44px;
+  padding: 2px 6px;
+  justify-content: center;
+  font-family: var(--font), sans-serif;
+  font-size: 13px;
 }
+/* Already 44px tall. The small-button hit area would overlap its neighbour. */
+#ui .wd3d-save::after { content: none; }
+#ui .wd3d-head .wd3d-info { margin: 0; }
 #ui .wd3d-info {
   min-height: 2.4em;
   margin: 2px 0 6px;
@@ -111,8 +122,9 @@
 }
 #ui .wd3d-set {
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 2px 8px;
+  grid-template-columns: 92px minmax(0, 1fr) auto;
+  align-content: start;
+  gap: 4px 10px;
   padding: 4px 0;
   font-family: var(--font), sans-serif;
   font-size: 12px;
@@ -127,7 +139,7 @@
   text-align: right;
 }
 #ui .wd3d-set-bar {
-  grid-column: 1 / -1;
+  grid-column: 2 / -1;
   height: 5px;
   border-radius: 3px;
   background: rgba(32, 18, 17, 0.72);
@@ -142,51 +154,31 @@
   content: ' \2605';
 }
 
-#ui .wd3d-kit, #ui .wd3d-missing {
-  grid-column: 1 / -1;
+/* One doll wearing the set, beside its name, progress and button. */
+#ui .wd3d-set-pic {
+  grid-row: 1 / span 4;
+  align-self: start;
+  display: grid;
+  place-items: center;
+  width: 92px;
+  height: 92px;
+  border-radius: 10px;
+  background: radial-gradient(circle at 50% 45%, rgba(255, 236, 214, 0.18), transparent 72%), var(--ui-cell, #181425);
 }
-#ui .wd3d-kit {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding-top: 3px;
-}
-#ui .wd3d-kit img {
-  width: 28px;
-  height: 28px;
-  object-fit: contain;
-}
-#ui .wd3d-kit .missing {
-  opacity: 0.52;
-  filter: grayscale(1);
-}
-#ui .wd3d-kit-wear {
-  margin-left: auto;
-  min-height: 44px;
-}
+#ui .wd3d-set-pic .wd3d-doll { width: 90px; height: 90px; }
+#ui .wd3d-set.complete .wd3d-set-pic { box-shadow: inset 0 0 0 2px var(--set-color, var(--ui-accent, #feae34)); }
 #ui .wd3d-missing {
+  grid-column: 2 / -1;
   opacity: 0.85;
   line-height: 1.35;
-  padding-bottom: 6px;
 }
-
+#ui .wd3d-kit-wear {
+  grid-column: 2 / -1;
+  justify-self: end;
+  min-height: 44px;
+}
 /* Already 44px tall. Keep the hit area inside the scrolling panel. */
 #ui .wd3d-kit-wear::after { content: none; }
-
-#ui .wd3d-kit > span { display: flex; position: relative; }
-#ui .wd3d-on::after {
-  content: '';
-  position: absolute;
-  right: 0;
-  bottom: 1px;
-  width: 5px;
-  height: 10px;
-  border: solid var(--ui-accent, #feae34);
-  border-width: 0 3px 3px 0;
-  transform: rotate(45deg);
-  filter: drop-shadow(0 1px 1px #181425);
-}
 /* 18E-8 (tester 18 Dec E): the long Sets list over a busy room read see-through at --ui-bg 0.92: the wardrobe frame is near opaque Lantern Dark. */
 #ui .wd3d > .panel-frame.ui-panel {
   background-color: rgba(67, 42, 40, 0.985);

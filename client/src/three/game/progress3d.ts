@@ -35,6 +35,7 @@ import { guidePopupGains } from './guideReward.ts';
 import { inOtherWorld } from './worldsLinks.ts';
 import { createDeedCard3d } from './deedCard3d.ts';
 import { createRareFindWatch } from './rareFindWatch3d.ts';
+import { wireFindUse3d } from './findUse3d.ts';
 import { createHighlight3d, findTarget, hudButtonEl } from './highlight3d.ts';
 import { createFrogNavigator } from './frogPath.ts';
 import { frogCrowds, type XZ } from './guideFrog.ts';
@@ -466,8 +467,9 @@ export function setupProgress3d(h: Progress3dHooks) {
   // LF6 (review 4 Dec #8, Menu 14 -> 10): no Packs tile (the Catalog disc has the packs) and no First steps tile (the replay sits at the
   // foot of the Try next card, which sends 'guide-replay').
   const workshopBtn = h.addToMenu('workshop', 'Workshop', 'Workshop: crafting, the Blacksmith and the forge', () => panels.toggle('workshop'));
-  // RF-2: the first-find toast of a rare find and the Workshop tile's dot (game/rareFindWatch3d.ts).
-  const rareFinds = createRareFindWatch(toast, workshopBtn);
+  // RF-2: the Workshop tile's dot (game/rareFindWatch3d.ts); R21-LOOP-3: what a first find is for (game/findUse3d.ts).
+  const rareFinds = createRareFindWatch(workshopBtn);
+  wireFindUse3d(ui, popups, toast, () => api.getPlayer());
   const bookBtn = h.addToMenu('book', 'Book', 'Book: everything you found', () => panels.toggle('book'));
   const skillsBtn = h.addToMenu('skills', 'Skills', 'Skills: spend your skill points', () => panels.toggle('skills'));
   window.addEventListener('guide-replay', () => {
