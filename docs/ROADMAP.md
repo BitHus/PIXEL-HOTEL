@@ -66,7 +66,7 @@ Source of order: Game vault `06 Team/Bouwlijst.md` (kept by the manager; grows a
   - [~] Stir the pan yourself: built 23 Dec, live (GameAPI stirCook). Open: coal makes the fire hotter (a choice on startCook). S. R22-KITCHEN-3.
   - [ ] Mine spores in the cellar: caps give them and they grow there; left is saying so on the cards. S. R22-KITCHEN-4.
 - CRYPT
-  - [ ] Each enemy its own attack with a sign you can learn. L. R22-FIGHT-6.
+  - [x] Each enemy its own attack with a sign you can learn. L. R22-FIGHT-6 (last four on claude/vijanden-27dec).
   - [ ] Rare loot stands in a pillar of light; chest, stairs and end cards look alike. M. R22-FIGHT-7.
   - [ ] The Bone King as a fight in eight beats (three phases are built). M. After FIGHT-6. R22-FIGHT-8.
   - [ ] A side room that pays: extra chest or early way out. S-M. Crawler idea 22 Dec, part of the crypt gameplay round.
@@ -165,7 +165,7 @@ NOT CERTAIN: grey squares on ore (OP-5; the ore was redrawn since, nobody noted 
   - [x] R22-FIGHT-3 (C3, LIVE 22 Dec) CALM SCREEN: large health bar, buttons on the thumb arc, no empty potion / food buttons, cards wait until the fight is over, one line on arrival. M. ui. Shared buttons: decide the mine's placement.
   - [x] R22-FIGHT-4 (C4, LIVE 22 Dec) ROLL AND HIT BACK: a well-timed roll opens the enemy, the next hit is a finisher. S-M. shared+three. After C1.
   - [x] R22-FIGHT-5 (C5, LIVE 22 Dec) GROUPS AND A ROOM WITH AN END: packs of 2 to 4 (at most 2 on floor 1), wake per room, loot bursts out when the last one falls. Same enemies, xp and loot per floor. M. shared+three.
-  - [ ] R22-FIGHT-6 (C6) EACH KIND ITS OWN ATTACK: slime leap (circle), skeleton sweep (cone), bat dive (line). L, one kind at a time. Teach the simulate bot to step out first.
+  - [x] R22-FIGHT-6 (C6; leap, sweep, dive already LIVE; twin ooze, mimic, Lid Warden, Bell Keeper on claude/vijanden-27dec, not seen in a browser) EACH KIND ITS OWN ATTACK: slime leap (circle), skeleton sweep (cone), bat dive (line). L, one kind at a time. Teach the simulate bot to step out first.
   - [ ] R22-FIGHT-7 (C7) LOOT AND CARDS: xp sparks, a light pillar on rare drops, chest / stairs / end cards in one layout. M. ui+art.
   - [ ] R22-FIGHT-8 (C8) THE BONE KING IN EIGHT BEATS: look first, then build; keeps 60 health. M. After C6.
   - [ ] R22-FIGHT-9 (C9) AUTO-SWING, a trial setting, default off. S. After C4 and C5.

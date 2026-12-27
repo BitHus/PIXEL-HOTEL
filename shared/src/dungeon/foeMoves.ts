@@ -171,7 +171,7 @@ export function foeMoveTick(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng, h:
       r.events.push({ t: 'charge', enemyId: e.id });
       return;
     }
-    const inside = foeMoveReaches(e, e.move!, p);
+    const inside = foeMoveReaches(e, e.move!, p) && (m.kind !== 'ring' || lineOfSight(grid, e, p)); // the wide ring stops at a wall
     if (!inside && (e.hops ?? 0) < rowOf(e).length) {
       // Stepped out, but the row is not over: a short breath, then the next one.
       r.events.push({ t: 'foe_land', enemyId: e.id, move: m.kind, x: e.x, y: e.y, dx: m.dx, dy: m.dy, hit: false });

@@ -1,3 +1,4 @@
+- 27 Dec (bundle, not live yet): four more crypt foes got a blow of their own: the double slime hops twice, the chest snaps after you three times, the shield bearer cracks the floor in a line, the bell keeper strikes in two beats (step out, then back in).
 - 27 Dec: LIVE 44ae1cbad (14464 tests green, site 200): the 27 Dec lines marked live below.
 - 27 Dec (bundle, not live yet): a new floor on the square (flat stone main ways, earth lanes, soft plaza edge).
 - 27 Dec (bundle, not live yet): a better close view of the cooking pan (solid arm, warm kitchen wall).

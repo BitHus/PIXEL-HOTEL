@@ -5,7 +5,7 @@ Open, het meest zichtbaar voor de speler:
 2. Smidse van dichtbij en gereedschap in rust: tweede ronde net in de bundel (f5eb72c99, 941582b5d), niet live en nog niet goedgekeurd.
 3. Herladen in mijn of crypte laadt het plein onder de run (main.ts, squareFirst / runPlace; tak claude/runherlaad-27dec bestaat).
 4. Vuurtoren: op de rand van het bordes zakt de pop naar de grond en staat in de toren (SPEELTEST3-25dec 4; southBeach.ts sinds 24 dec niet veranderd).
-5. Vijanden in de crypte vallen allemaal hetzelfde aan (ROADMAP R22-FIGHT-6).
+5. OPGELOST op tak claude/vijanden-27dec (nog niet in een browser gezien): slijm, skelet en vleermuis hadden al een eigen aanval; de dubbele slijm, de kistmimiek, de schilddrager en de klokkenluider nu ook (R22-FIGHT-6).
 
 ## TESTER RUN 27 DEC B (LOCAL production builds of a38b81d24, 7fc2c0178 and 3ef8b12b1, own preview; headless Chromium touch emulation 360x780, short look 1280x800; no real phone, not live; shots pixel-hotel-team/speeltest-27dec-b)
 - [x] S27b-0 (BLOCKER, a38b81d24) The game did not start on the plain address: "lazyPart: 'bar' was asked before the part was loaded". Hidden by ?e2e. Fixed in 7fc2c0178, confirmed on 7fc2c0178 and 3ef8b12b1. Test: e2e/plainstart27.spec.ts (fails on the old code).
