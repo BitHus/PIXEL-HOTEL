@@ -34,6 +34,10 @@ describe('WA4 casts with conditions', () => {
     expect(catches(3000, at({ hour: 12 })).has('glowgill')).toBe(false);
     expect(catches(3000, at({ weather: 'snow' })).has('frostfin_char')).toBe(true);
   });
+  it('the frostfin char bites all year in snowmelt water, and nowhere else without snow', () => {
+    expect(catches(3000, at({ biome: 'snow' })).has('frostfin_char')).toBe(true);
+    for (const biome of ['meadow', 'rock', 'mixed'] as const) expect(catches(3000, at({ biome })).has('frostfin_char'), biome).toBe(false);
+  });
   it('a cast without conditions is the same session as before WA4 (same rng use)', () => {
     for (let i = 1; i <= 50; i++) {
       const a = newBodySession(wild, seededRng(i))!;

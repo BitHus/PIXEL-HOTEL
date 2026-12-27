@@ -69,6 +69,12 @@ describe('the fish data (WA4 rows)', () => {
     for (const w of ['rain', 'snow'] as const) expect(only.some((c) => c.when?.weather?.includes(w)), w).toBe(true);
     expect(only.some((c) => c.when?.hours && inHours(0, c.when.hours))).toBe(true);
   });
+  it('the frostfin char says both its ways, and never talks over the legendary char of the same water', () => {
+    const frostfin = CATCH_TYPES.find((c) => c.id === 'frostfin_char')!;
+    expect(whenLabel(frostfin.when)).toBe('in snow, or in snowmelt water');
+    expect(castHintOf(CATCH_TYPES, at({ biome: 'snow' }))).toMatch(/^Snowmelt water: a north-light/);
+    expect(castHintOf(CATCH_TYPES, at({ weather: 'snow' }))).toBe(frostfin.hint);
+  });
   it('every hint is short', () => {
     for (const c of CATCH_TYPES) if (c.hint) expect(c.hint.length, c.id).toBeLessThanOrEqual(44);
   });

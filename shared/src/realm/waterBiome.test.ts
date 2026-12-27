@@ -35,6 +35,7 @@ describe('bankClassOf', () => {
     expect(bankClassOf('t:stone')).toBe('rock');
     expect(bankClassOf('cobble')).toBe('rock');
     expect(bankClassOf('frost_brick')).toBe('snow');
+    expect(bankClassOf('snow_block')).toBe('snow'); // the block shop's snow
     expect(bankClassOf('planks')).toBe('other');
     expect(bankClassOf('t:clay')).toBe('other');
     expect(bankClassOf('oak_stairs@2')).toBe('other');

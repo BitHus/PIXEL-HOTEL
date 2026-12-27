@@ -58,10 +58,10 @@ export function midwinterLandLine(w: MidwinterView['landWaits']): string {
   return `Serving and the stall work now. The lantern and pine bough tasks wait for Your land: it opens at ${w.need} tavern renown (you have ${w.renown}).`;
 }
 
-/** MW8: the one-time warning (device key, so it says it once). */
-const WARN_KEY = 'pb-midwinter-warned-2026';
-const ENDED_KEY = 'pb-midwinter-ended-2026';
-const STALL_WARN_KEY = 'pb-midwinter-stall-warned-2026';
+/** MW8: the one-time warnings (device keys + the event's year, so each says it once a year). */
+const WARN_KEY = 'pb-midwinter-warned';
+const ENDED_KEY = 'pb-midwinter-ended';
+const STALL_WARN_KEY = 'pb-midwinter-stall-warned';
 /** HUD 27 DEC: the card was opened once on this device: the disc stops glowing and stays on the square, where the stall is. */
 const MET_KEY = 'pb-midwinter-met-2026';
 function once(key: string): boolean {
@@ -121,6 +121,7 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
 
   let wasOpen: boolean | null = null;
   const draw = (v: MidwinterView, s: MidwinterStallView): void => {
+    const year = new Date(v.startMs).getUTCFullYear();
     // MW3: a new staged save sees the tile once its land is open (before that only the lantern + bough tasks could not be done).
     const shown = v.enabled && (((v.open || v.canClaim) && v.landWaits === null) || s.leftover);
     tile.style.display = shown ? '' : 'none';
@@ -129,11 +130,11 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
       if (claimSeason(run)) announceEvent({ kind: 'season', key: v.label, text: `${v.label} has begun`, onShown: () => seasonShown(run) });
     }
     // MW8: one warning in the last day, the end in the player's own time.
-    if (v.endsSoon && v.landWaits === null && once(WARN_KEY))
+    if (v.endsSoon && v.landWaits === null && once(`${WARN_KEY}-${year}`))
       toast(endsSoonLine(v.endMs, s.endMs));
-    if (s.endsSoon && s.leftover && once(STALL_WARN_KEY)) toast(stallEndsSoonLine(s.endMs));
+    if (s.endsSoon && s.leftover && once(`${STALL_WARN_KEY}-${year}`)) toast(stallEndsSoonLine(s.endMs));
     // MW4: the event closed while the game ran (or this is the first look after it): say once what happens to the leftovers.
-    else if (v.ended && (s.leftover || (v.landWaits === null && (wasOpen === true || v.canClaim || v.tasks.some((t) => t.have > 0)))) && once(ENDED_KEY)) toast(endedLine(s));
+    else if (v.ended && (s.leftover || (v.landWaits === null && (wasOpen === true || v.canClaim || v.tasks.some((t) => t.have > 0)))) && once(`${ENDED_KEY}-${year}`)) toast(endedLine(s));
     wasOpen = v.open;
     // The end day is the last day IN the window (endMs is the first ms after it).
     const landLine = midwinterLandLine(v.landWaits);
@@ -181,7 +182,7 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
     const past = v.ended && !v.open && !v.canClaim;
     for (const part of [tasks, reward, take]) part.style.display = past ? 'none' : '';
     take.disabled = !v.canClaim;
-    take.textContent = v.claimed ? 'Reward taken' : v.done ? 'Take the reward' : 'Finish the three tasks first';
+    take.textContent = v.canClaim ? 'Take the reward' : v.claimed ? 'Reward taken' : 'Finish the three tasks first';
   };
 
   /** R21-GT-3: what you have of a stall piece, in the bag (or wardrobe) and standing in your rooms. */
@@ -335,7 +336,7 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
       if (!r) {
         toast('Finish the three Midwinter tasks first.');
       } else {
-        toast('Lantern string and 2026 stamp in your bag!');
+        toast(`${[...r.furniture.map((id) => getFurnitureType(id).name), ...Object.keys(r.materials).map((id) => getMaterialType(id as never).name)].join(' and ')} in your bag!`);
         h.bagChanged?.();
       }
       await refresh();
