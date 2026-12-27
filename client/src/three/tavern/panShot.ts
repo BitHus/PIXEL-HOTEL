@@ -12,7 +12,7 @@ export const SPOON_R = 0.25;
 /** From its foot to the end of the handle. */
 export const SPOON_LONG = 0.66;
 /** Where the doll stands (behind the range's edge at 0.485) and how high: the cook has a step, else it could not look into the pan. */
-export const COOK = { x: -0.6, z: 0.86, step: 0.24, turn: -0.3 } as const;
+export const COOK = { x: -0.52, z: 0.86, step: 0.24, turn: -0.3 } as const;
 /** The fist: over the near rim, beside the head, going round with the spoon and higher when the spoon is near (it stands steeper then). */
 export const FIST = { x: 0.0, y: 1.32, z: 0.4, round: 0.1, lift: 0.07 } as const;
 export const fistAt = (deg: number): [number, number, number] => {
@@ -24,7 +24,7 @@ export const EARS = [196, 332] as const;
 /** The stout arms of this look: how much bigger, and how much longer they may grow on top of it (at the spoon, at the cloth). */
 export const ARMS = { girth: 1.3, spoon: 1.6, cloth: 2.6 } as const;
 /** The eye. */
-export const VIEW = { eye: [0.66, 2.8, 2.72], look: [0.02, 1.0, 0.1], fov: 40 } as const;
+export const VIEW = { eye: [0.66, 2.76, 2.78], look: [0.02, 0.97, 0.1], fov: 40 } as const;
 
 /** Degrees on the dial (stirPlan.ts stirDeg) to degrees round the pan as you see it: 0 = to the right, 90 = toward you; it goes round clockwise.
  *  The middle of the green lies at the right: clear of the doll's head, the fist and the steam. */

@@ -23,6 +23,8 @@ export const TONE = {
   woad: '#46699c', woadLit: '#5b80b3', clay: '#b5694a', clayPale: '#cc8a68', leafDark: '#4f7d3d', sack: '#c9b088', onion: '#c98a45', rose: '#d9697f', sun: '#f0c548', beet: '#7c3a6b',
   // The catch wall's painted water panel and its smooth brass plate (models/showcase.ts, from the sheet vangstwand).
   tarn: '#486b82', tarnLit: '#86a6b9', plate: '#c4a565',
+  // The dark boards on the kitchen wall behind the range (tavern/panWall3d.ts, from the sheet poppetje-aan-het-werk).
+  wainscot: '#7a392d',
   // The castle's great hall (castle/hallCraft.ts, from the sheet zaal): warm grey dressed stone in three shades with its joint, carved oak and its lit leaves, deep red wool.
   ashlar: '#a8a299', ashlarPale: '#bdb7ad', ashlarDark: '#938d85', ashlarJoint: '#66615a', castleOak: '#875a38', castleOakLit: '#a57347', castleOakDark: '#62402a', wool: '#97212f', woolDark: '#701a25',
 } as const;
@@ -31,7 +33,7 @@ type Axis = 'x' | 'y' | 'z';
 type V3 = readonly [number, number, number];
 /** What a shade is made of: wood shows its grain, iron its hammer marks; cloth, foam and paint stay plain (finish.ts). */
 const MADE_OF: Partial<Record<Tone, FinishMat>> = {
-  tarn: 'wood', amber: 'wood', russet: 'wood', russetLit: 'wood', pewter: 'iron', honey: 'wood', oak: 'wood', chestnut: 'wood', walnut: 'wood', pale: 'wood', dark: 'wood', plum: 'wood', petrol: 'iron', steel: 'iron', brass: 'brass', brassDark: 'brass', wax: 'wax',
+  tarn: 'wood', amber: 'wood', russet: 'wood', wainscot: 'wood', russetLit: 'wood', pewter: 'iron', honey: 'wood', oak: 'wood', chestnut: 'wood', walnut: 'wood', pale: 'wood', dark: 'wood', plum: 'wood', petrol: 'iron', steel: 'iron', brass: 'brass', brassDark: 'brass', wax: 'wax',
   iron: 'iron', ironPale: 'iron', ironDark: 'iron', copper: 'brass', copperLit: 'brass', copperShine: 'brass', vatStave: 'wood', cast: 'iron', castLit: 'iron', castTop: 'iron', vatOak: 'wood', vatOakDark: 'wood', brickRed: 'stone', brickRedLit: 'stone', brickDeep: 'stone', joint: 'stone', brick: 'stone', brickPale: 'stone', clay: 'stone', clayPale: 'stone', stone: 'stone', stonePale: 'stone',
   ashlar: 'stone', ashlarPale: 'stone', ashlarDark: 'stone', ashlarJoint: 'stone', castleOak: 'wood', castleOakLit: 'wood', castleOakDark: 'wood',
 };

@@ -47,8 +47,10 @@ function panAndStep(): THREE.Group {
   }
   // A red cloth over the ear at the free hand: iron on a fire is hot.
   c.at([PAN.x, foot + h - 0.055, PAN.z], [0, -EARS[0] * RAD, 0], 1, () => {
-    c.fleece(r + 0.09, [[-0.2, -0.2, 0.1], [-0.1, -0.185, 0.115], [0.0, -0.155, 0.12], [0.06, -0.09, 0.125], [0.08, 0, 0.125], [0.05, 0.1, 0.12], [-0.06, 0.15, 0.11]], 0.022, 8, 'oxblood');
+    c.fleece(r + 0.09, [[-0.06, 0.15, 0.11], [0.05, 0.1, 0.12], [0.08, 0, 0.125], [0.06, -0.09, 0.125], [0.0, -0.155, 0.12], [-0.1, -0.185, 0.115], [-0.2, -0.2, 0.1]], 0.022, 8, 'oxblood');
   });
+  // The range's plate, dark from the smoke (the room's is a pale iron that would outshine the pan so near).
+  c.board(1.98, 0.145, 0.978, 'iron', 0, 0.7985, 0, { edge: 0.045 });
   // The step: two sawn sides and two boards.
   for (const s of [-1, 1]) c.board(0.05, COOK.step - 0.05, 0.36, 'chestnut', COOK.x + s * 0.24, 0, COOK.z, { edge: 0.012 });
   for (const [i, s] of [-1, 1].entries()) c.board(0.62, 0.05, 0.2, i ? 'castleOak' : 'chestnut', COOK.x, COOK.step - 0.05, COOK.z + s * 0.104, { edge: 0.014, grain: 'x', streaks: 2 });
@@ -178,7 +180,18 @@ export class PanScene3d extends CloseLook3d {
       }`, { transparent: true, depthWrite: false }));
     this.steam.position.set(PAN.x + 0.03, PAN.stew + 0.02, PAN.z - 0.06);
     this.steam.renderOrder = 3;
-    this.root.add(panAndStep(), this.broth, this.bits, this.green, this.spoon, this.steam, this.wall);
+    // The fire's own shine on the bricks round the mouth.
+    const shine = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.8), shader({ uTime: time }, `
+      uniform float uTime;
+      void main() {
+        float d = length(vP.xy * vec2(1.0, 1.25) + vec2(0.0, 0.12));
+        float a = exp(-d * d * 7.0) * (0.92 + 0.08 * sin(uTime * 9.0) * sin(uTime * 4.3));
+        gl_FragColor = vec4(vec3(1.0, 0.36, 0.12) * a * 0.5, 1.0);
+        ${END}
+      }`, { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    shine.position.set(0, 0.42, 0.5);
+    shine.renderOrder = 1;
+    this.root.add(shine, panAndStep(), this.broth, this.bits, this.green, this.spoon, this.steam, this.wall);
     this.root.traverse((x) => { x.castShadow = x.receiveShadow = false; x.raycast = () => {}; });
     scene.add(this.root);
   }
