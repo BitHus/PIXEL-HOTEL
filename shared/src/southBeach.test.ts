@@ -28,6 +28,19 @@ const start = () => createNewPlayer(undefined, NOW);
 const lit = (s = start()) => beachAction(beachAction(s, 'beach:storm:shore', NOW)!, 'beach:storm:lighthouse', NOW)!;
 
 describe('the lie of South Beach', () => {
+  it('the doll stays up on every corner of a lighthouse cell she may stand on', () => {
+    const t = SOUTH_BEACH.tower;
+    for (let c = Math.floor(t.x) - 7; c <= t.x + 7; c++) {
+      for (let r = Math.floor(t.y) - 7; r <= t.y + 7; r++) {
+        if (beachCell(c, r) !== 'tower') continue;
+        const mid = beachHeight(c + 0.5, r + 0.5);
+        for (const [x, y] of [[0.01, 0.01], [0.99, 0.01], [0.01, 0.99], [0.99, 0.99]] as const) {
+          expect(Math.abs(beachHeight(c + x, r + y) - mid), `${c + x}, ${r + y}`).toBeLessThan(0.7);
+        }
+      }
+    }
+    expect(beachHeight(81.26, 9.26)).toBe(SOUTH_BEACH_TOWER_H); // the landing's outer edge
+  });
   const shut = southBeachGrid(southBeachScene(false));
   const open = southBeachGrid(southBeachScene(true));
   const from = southBeachArrival();

@@ -102,6 +102,11 @@ export const beachIsland = (x: number, y: number): number => oval(SOUTH_BEACH.is
 /** The lighthouse stairs, measured in degrees from the foot of the stairs round the tower (clockwise on the map seen from the south). */
 export const TOWER = { r0: 0.75, terrace: 2.5, wall: 3.5, stairs: 5.5, rocks: 6.8, footDeg: 150, climb0: 12, climb1: 285, land1: 325, door0: 290, door1: 319, foot0: 338 } as const;
 export type TowerPart = 'foot' | 'stairs' | 'landing' | 'door' | 'terrace' | 'solid';
+const towerAngle = (x: number, y: number): number =>
+  (((TOWER.footDeg - (Math.atan2(y - SOUTH_BEACH.tower.y, x - SOUTH_BEACH.tower.x) * 180) / Math.PI) % 360) + 360) % 360;
+/** The height of the stair ring at an angle: the ground at its foot, the terrace's height past its top. */
+const climbHeight = (u: number): number =>
+  u < TOWER.climb0 || u >= TOWER.foot0 ? 0 : SOUTH_BEACH_TOWER_H * Math.min(1, (u - TOWER.climb0) / (TOWER.climb1 - TOWER.climb0));
 /** What part of the lighthouse a point is on, and how high it is (cells); null = not on it. */
 export function towerAt(x: number, y: number): { part: TowerPart; h: number } | null {
   const dx = x - SOUTH_BEACH.tower.x;
@@ -109,14 +114,14 @@ export function towerAt(x: number, y: number): { part: TowerPart; h: number } | 
   const r = Math.hypot(dx, dy);
   if (r >= TOWER.rocks) return null;
   const top = SOUTH_BEACH_TOWER_H;
-  const u = (((TOWER.footDeg - (Math.atan2(dy, dx) * 180) / Math.PI) % 360) + 360) % 360;
+  const u = towerAngle(x, y);
   if (r < TOWER.r0) return { part: 'solid', h: top };
   if (r < TOWER.terrace) return { part: 'terrace', h: top };
   if (r < TOWER.wall) return u > TOWER.door0 && u < TOWER.door1 ? { part: 'door', h: top } : { part: 'solid', h: top };
   const foot = u >= TOWER.foot0 || u < TOWER.climb0;
   if (r >= TOWER.stairs) return foot ? { part: 'foot', h: 0 } : { part: 'solid', h: 0 };
   if (foot) return { part: 'foot', h: 0 };
-  if (u < TOWER.climb1) return { part: 'stairs', h: (top * (u - TOWER.climb0)) / (TOWER.climb1 - TOWER.climb0) };
+  if (u < TOWER.climb1) return { part: 'stairs', h: climbHeight(u) };
   return u < TOWER.land1 ? { part: 'landing', h: top } : { part: 'solid', h: 0 };
 }
 
@@ -129,8 +134,14 @@ export function beachSandHeight(x: number, y: number): number {
   }
   return h;
 }
-/** How high your feet are at a point (cells): the lighthouse, else the sand. */
-export const beachHeight = (x: number, y: number): number => towerAt(x, y)?.h ?? beachSandHeight(x, y);
+/** How high your feet are at a point (cells): the lighthouse, else the sand. The walk rule goes by a cell's middle, so on a cell of the
+ *  stair ring the whole square is stair ring: its corners outside the round tower never drop to the ground (or jump to the terrace). */
+export function beachHeight(x: number, y: number): number {
+  const part = towerAt(Math.floor(x) + 0.5, Math.floor(y) + 0.5)?.part;
+  if (part === 'foot') return 0; // the ground, right up to where the stairs begin
+  if (part === 'stairs' || part === 'landing') return climbHeight(towerAngle(x, y));
+  return towerAt(x, y)?.h ?? beachSandHeight(x, y);
+}
 
 const inCells = (a: BeachRect, c: number, r: number): boolean => c >= a.c && c < a.c + a.w && r >= a.r && r < a.r + a.h;
 const onSolid = (c: number, r: number): boolean =>
