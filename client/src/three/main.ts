@@ -570,6 +570,8 @@ async function start(): Promise<void> {
     homeView: () => rig.resetYaw(),
     yaw: () => rig.yaw, // TURN STEP (13 Dec): the guide ticks a real turn of the view
     zoomOut: (f) => rig.zoomVisit(f),
+    holdZoom: () => rig.holdVisit(),
+    guestSpots: () => tavern.guestSpots(),
     guestTop: () => tavern.guideGuest(),
     walking: () => me.c.walking,
     buildOn: () => build.build.on,

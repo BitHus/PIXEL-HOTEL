@@ -62,8 +62,15 @@ export function createHotbar(parent: HTMLElement, hooks: HotbarHooks): Hotbar {
     const want = slot.offsetLeft + slot.offsetWidth / 2;
     const half = plate.offsetWidth / 2;
     const barLeft = bar.getBoundingClientRect().left;
-    const lo = 4 + half - barLeft;
-    const hi = window.innerWidth - 4 - half - barLeft;
+    let lo = 4 + half - barLeft;
+    let hi = window.innerWidth - 4 - half - barLeft;
+    // HUD 27 DEC (S27b-6: 'Dirt block x19' lay over Jump and the hand): it also ends beside the round buttons in the corner (left-handed: the other side).
+    for (const b of document.querySelectorAll('.hb3d > button')) {
+      const r = b.getBoundingClientRect();
+      if (r.width === 0) continue;
+      if ((r.left + r.right) / 2 > window.innerWidth / 2) hi = Math.min(hi, r.left - 6 - half - barLeft);
+      else lo = Math.max(lo, r.right + 6 + half - barLeft);
+    }
     plate.style.left = `${half > 0 && lo <= hi ? Math.min(hi, Math.max(lo, want)) : want}px`;
   };
   const slots: { root: HTMLElement; img: HTMLImageElement; count: HTMLElement }[] = [];

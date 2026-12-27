@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createCameraRig } from './cameraRig.ts';
-import { startZoomVisit, ZOOM_VISIT_MIN, ZOOM_VISIT_S, zoomVisitStep } from './zoomVisit.ts';
+import { holdZoomVisit, startZoomVisit, ZOOM_VISIT_MIN, ZOOM_VISIT_S, zoomVisitStep } from './zoomVisit.ts';
 
 describe('zoom visit', () => {
   it('holds, then goes home to the zoom from before', () => {
@@ -49,6 +49,20 @@ describe('zoom visit in the camera rig', () => {
     }
     stand(r, 4);
     expect(r.camera.zoom).toBeCloseTo(0.85, 3);
+  });
+  it('held (the barrel still has to be tapped) it stays out, then goes home by itself; a walk ends it at once', () => {
+    const r = rig();
+    r.zoomVisit(0.6);
+    const out = r.zoomGoal;
+    for (let i = 0; i < 20; i++) {
+      r.holdVisit();
+      stand(r, 0.5);
+    }
+    expect(r.zoomGoal).toBe(out);
+    stand(r, 4);
+    expect(r.zoomGoal).toBeCloseTo(0.85);
+    expect(zoomVisitStep(holdZoomVisit(startZoomVisit(null, 0.85, 0.5)), 0.5, 0.016, true).home).toBe(0.85);
+    expect(holdZoomVisit(null)).toBeNull();
   });
   it('a pinch during it stays', () => {
     const r = rig();

@@ -78,6 +78,9 @@ export function createPlaceBeat(ui: HTMLElement): PlaceBeat {
     if (!name) return;
     window.clearTimeout(ribbonTimer);
     words.textContent = name;
+    // Under the guide's card when that is taller than its one row (the frog is talking).
+    const g = ui.querySelector<HTMLElement>('.g2:not([hidden])')?.getBoundingClientRect();
+    ribbon.style.top = g && innerWidth <= 680 && g.bottom > 104 && g.top < innerHeight / 3 ? `${Math.round(g.bottom - ui.getBoundingClientRect().top + 8)}px` : '';
     // Restart the slide-in even when the same name shows again.
     ribbon.classList.remove('on');
     void ribbon.offsetWidth;

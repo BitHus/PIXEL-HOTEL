@@ -183,9 +183,10 @@ export function findTarget(t: GuideV2Target, ctx: HighlightCtx): HighlightSpot |
     }
     case 'building': {
       if (t.object === 'hearth') {
-        // STORY 23 DEC: the hall hearth is part of the house, not a piece: a ring on the floor before it and a frame round its mouth.
+        // STORY 23 DEC: the hall hearth is part of the house, not a piece: a ring on the floor before it. HUD 27 DEC: no
+        // door frame round its mouth (drawn through the walls, half off a phone screen, it looked like a fault).
         const at = ctx.hearth;
-        return at ? { kind: 'world', x: at.x + 1.1, y: 0, z: at.z, box: false, frame: { x: at.x + 0.2, z: at.z, w: 2.3, yaw: Math.PI / 2 } } : null;
+        return at ? { kind: 'world', x: at.x + 1.1, y: 0, z: at.z, box: false } : null;
       }
       const typeId = t.object ? OBJECT_TYPE[t.object] : undefined;
       const item = typeId ? guidePiece(ctx, typeId) : undefined;

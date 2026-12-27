@@ -1373,6 +1373,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     tapOrderDisc(id: number): void {
       if (guests.shown && room.room.kind === 'shop') tapGuest(id, true);
     },
+    guestSpots: () => guests.spots(),
     /** Head of the guest the first-steps pointer means: one the tray can serve, else one with an open order (null = none). */
     guideGuest(): THREE.Vector3 | null {
       const ready = panels.readyGuests[0];

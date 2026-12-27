@@ -231,7 +231,7 @@
   animation: mw-pill-glow 2.6s ease-in-out infinite;
 }
 #ui .mw-pill[hidden] { display: none; }
-#ui .mw-pill-icon { grid-row: 1 / span 2; width: 24px; height: 24px; background: url('../../assets/sprites/icons/midwinter_ticket.png') no-repeat 50% 50% / 21.333px 21.333px; image-rendering: pixelated; }
+#ui .mw-pill-icon { grid-row: 1 / span 2; width: 24px; height: 24px; background: url('../../assets/sprites/icons/midwinter_pine_sprigs.png') no-repeat 50% 50% / 24px 24px; image-rendering: pixelated; }
 #ui .mw-pill-words { font-size: var(--fs-sm, 13px); line-height: 1.1; }
 #ui .mw-pill-days { font-size: var(--fs-xs, 11px); line-height: 1.1; color: #ead4aa; }
 #ui .mw-pill:active { transform: translateY(1px); }
@@ -252,7 +252,14 @@ body.in-realm3d #ui .mw-pill, body.in-mine3d #ui .mw-pill, body.in-crypt3d #ui .
   #ui .mw-pill { grid-template-columns: 24px; grid-template-rows: 24px; justify-content: center; align-content: center; box-sizing: border-box; width: 46px; height: 46px; padding: 0; }
   #ui .mw-pill-icon { grid-row: 1; }
   #ui .mw-pill-words, #ui .mw-pill-days { display: none; }
+  /* HUD 27 DEC: one of the round buttons (handButton3d.css), not a dark disc of its own. */
+  #ui#ui .mw-pill { top: calc(100% + 4px); border: 0; background: url('../../assets/ui/knoppen/small.webp') center / auto 100% no-repeat; }
+  #ui .mw-pill-icon { width: 32px; height: 32px; margin: -4px; background-size: 32px 32px; }
 }
+/* HUD 27 DEC (tester: it looked like a pink eraser, glowed all the time and covered things): the ticket gave way to the pine bough; it glows
+   until the card was opened once. After that it is a quiet button on the square, where its stall is; everywhere else the Menu has it. */
+#ui .mw-pill.mw-met { animation: none; box-shadow: none; }
+body:not(.in-square3d) #ui .mw-pill.mw-met { display: none; }
 
 /* SHOP VIEW 21 DEC: the stall block is compact: seller + tickets on one row, rows with the count beside the name, the Trade button 44 px. */
 #ui .midwinter-panel .mw-stall { margin: 8px 0 4px; padding: 8px; gap: 4px; }

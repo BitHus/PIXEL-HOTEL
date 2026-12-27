@@ -491,6 +491,11 @@ export class GuestViews3d {
     return out.set(r.x, floatAbove(v.c.headTopY()), r.z);
   }
 
+  /** Where the guests are on the floor (world units); the frog keeps clear of them. */
+  spots(): { x: number; z: number }[] {
+    return this.root.visible ? [...this.views.values()].map((v) => ({ x: v.c.pos.x / U, z: v.c.pos.y / U })) : [];
+  }
+
   headOf(id: number): THREE.Vector3 | null {
     const v = this.views.get(id);
     return v ? new THREE.Vector3(v.c.pos.x / U, v.c.headTopY() + BLOCKY.headH * 0.4, v.c.pos.y / U) : null;

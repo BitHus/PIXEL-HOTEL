@@ -123,7 +123,7 @@ describe('RT5 puzzle pocket (minePocket.ts)', () => {
       expect(r.events.some((e) => e.t === 'hollow_lantern' && e.pocket === true)).toBe(true);
     }
     expect(r.dig.hollow!.open).toBe(true);
-    expect(hollowLabel(r.dig)).toBe('chest open');
+    expect(hollowLabel(r.dig)).toBe('dig the chest');
     const gems = r.bag.gems;
     let paid: DungeonRun['events'][number] | undefined;
     for (let k = 0; k < 10 && r.dig.kinds[h.chest] === 'hollow_chest'; k++) {

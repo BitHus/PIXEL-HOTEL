@@ -23,6 +23,11 @@ export function startZoomVisit(running: ZoomVisit | null, goal: number, to: numb
   return { from, to: Math.max(from * ZOOM_VISIT_MIN, to), left: ZOOM_VISIT_S };
 }
 
+/** The thing shown is still the one thing to do: the look starts its time again. */
+export function holdZoomVisit(v: ZoomVisit | null): ZoomVisit | null {
+  return v && { ...v, left: ZOOM_VISIT_S };
+}
+
 /** One frame: `home` = the zoom to go back to now (the visit is over), null = nothing to do. */
 export function zoomVisitStep(v: ZoomVisit | null, goal: number, dtS: number, walking: boolean): { visit: ZoomVisit | null; home: number | null } {
   if (!v || !same(v.to, goal)) return { visit: null, home: null };
