@@ -3,6 +3,8 @@
 // A place that is asked for earlier is fetched at once (core/lazyPart.ts, runs3d.ts, places3d.ts). The service worker's list has them all
 // (vite.config.ts pwaWorker walks dynamic imports too), so an installed game keeps every place offline.
 
+import { loadFaceSheet } from '../blocks/faceAtlas.ts';
+
 export const placeCode = {
   /** The castle square, the great hall, the carnival, South Beach and the Grand Hotel. */
   town: () => import('./townParts3d.ts'),
@@ -15,4 +17,5 @@ export const placeCode = {
 /** One after the other, in the order a player gets there; a failed one is fetched again when the player goes there. */
 export async function fetchPlaces(): Promise<void> {
   for (const get of Object.values(placeCode)) await get().catch(() => undefined);
+  loadFaceSheet(); // the faces of the blocks: in before you walk to your land (whoever draws a block earlier gets them at once)
 }

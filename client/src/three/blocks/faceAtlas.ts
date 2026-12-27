@@ -38,7 +38,14 @@ let failed = false;
 const waiting: (() => void)[] = [];
 const settle = (): void => { for (const f of waiting.splice(0)) f(); };
 
-if (typeof Image !== 'undefined' && typeof document !== 'undefined') {
+let asked = false;
+/**
+ * Fetches the picture, once. It is 1.7 MB, more than all code of the game, so it does not load with the code (27 Dec): the first block face
+ * that is drawn asks for it (onFaceSheet), and otherwise fetchPlaces() (game/lazyCode.ts) does, after the first place stands.
+ */
+export function loadFaceSheet(): void {
+  if (asked || typeof Image === 'undefined' || typeof document === 'undefined') return;
+  asked = true;
   const img = new Image();
   img.decoding = 'async';
   img.onload = () => { sheet = img; settle(); };
@@ -46,11 +53,14 @@ if (typeof Image !== 'undefined' && typeof document !== 'undefined') {
   img.src = new URL('../../assets/blocks/faces.webp', import.meta.url).href;
 }
 
-/** The picture, or null while it loads or when it failed. */
+/** The picture, or null while it loads, when it failed, or when nobody asked for it yet: who gets null calls onFaceSheet(). */
 export const faceSheet = (): HTMLImageElement | null => sheet;
 export const faceSheetFailed = (): boolean => failed;
 /** Calls back once the picture is there (or failed): at once when that is already so. */
 export function onFaceSheet(f: () => void): void {
   if (sheet || failed) f();
-  else waiting.push(f);
+  else {
+    waiting.push(f);
+    loadFaceSheet();
+  }
 }
