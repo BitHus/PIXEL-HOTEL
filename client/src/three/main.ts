@@ -153,7 +153,7 @@ async function start(): Promise<void> {
   const plateTrial = plateTrialOn();
   const storage3d = plateTrial ? sandboxStorage(prefixedStorage(browserStorage())) : prefixedStorage(browserStorage());
   // TWO TABS (api/tabGuard.ts): another tab with the game writes its last changes and stops, before this one reads the save.
-  if (!plateTrial) await takeOverTab(() => opened?.giveWay(), browserTabDeps(previewName(location.pathname) ?? ''));
+  if (!plateTrial) await takeOverTab(() => opened?.giveWay() ?? false, browserTabDeps(previewName(location.pathname) ?? ''));
   const stillOurs = (): void => void opened?.ownsSave();
   window.addEventListener('storage', stillOurs);
   document.addEventListener('visibilitychange', stillOurs);

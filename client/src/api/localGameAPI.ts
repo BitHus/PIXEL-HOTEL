@@ -748,12 +748,12 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     return false;
   }
 
-  /** Another tab is about to open the game (tabGuard.ts): the last changes are written first, then this one stops. */
-  giveWay(): void {
-    if (!this.takenOver && this.ownsSave()) {
-      this.flushSave();
-      this.stopForOtherTab();
-    }
+  /** Another tab is about to open the game (tabGuard.ts): the last changes are written first, then this one stops. False = it had stopped before. */
+  giveWay(): boolean {
+    if (this.takenOver || !this.ownsSave()) return false;
+    this.flushSave();
+    this.stopForOtherTab();
+    return true;
   }
 
   private stopForOtherTab(): void {

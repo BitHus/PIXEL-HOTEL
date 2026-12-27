@@ -324,4 +324,14 @@ describe('PresenceStore', () => {
     expect(p.size).toBe(0);
     expect(p.space).toBeNull();
   });
+  it('back after a drop and the place is full now: nobody of before stays standing there', () => {
+    for (const code of ['space_full', 'no_space'] as const) {
+      const p = new PresenceStore();
+      p.apply({ t: 'space_state', space: 'square', members: [member(1, 50), member(2, 200)], at: 5_000 }, 100);
+      p.apply({ t: 'hello', you: 9, v: 1 }, 2_000);
+      expect(p.size).toBe(2); // until the answer: no flicker on a normal reconnect
+      p.apply({ t: 'error', code }, 2_100);
+      expect([p.size, p.space]).toEqual([0, null]);
+    }
+  });
 });

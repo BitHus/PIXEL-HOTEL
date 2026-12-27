@@ -7,6 +7,7 @@ const MESSAGES: Record<string, string> = {
   too_large: 'The save is too big for the cloud.',
   newer_on_server: 'The cloud has a newer save. Tap Sync now to choose.',
   cloud_too_new: 'Your cloud save is from a newer version of the game. Reload the game to open it.',
+  cloud_changed: 'Another device just saved. Look again before you choose.',
   too_new: 'Server is updating. Your game is safe on this device; try again later.',
   too_old: 'This save is too old for the cloud. Open the game once more to update it.',
   bad_login: 'Wrong name or password.',

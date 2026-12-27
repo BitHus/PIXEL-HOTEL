@@ -88,7 +88,11 @@ export function createCloudPull(d: CloudPullDeps): CloudPull {
         return 'declined';
       }
       // The yes: resolve fetches the cloud save (or re-stamps and uploads this device's) ); then the game loads it.
-      const done = await d.cloud.resolve(choice, d.localText(), d.now());
+      const done = await d.cloud.resolve(choice, d.localText(), d.now(), r.remoteAt);
+      if (!done.ok && done.error === 'cloud_changed') {
+        busy = false;
+        return await check(localAt); // another device saved while the card was open: ask again, with that save
+      }
       if (!done.ok) {
         d.say('The cloud could not be reached. Nothing was changed; try Menu > Account > Sync now.');
         return 'failed';

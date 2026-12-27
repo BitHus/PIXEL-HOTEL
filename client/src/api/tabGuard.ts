@@ -14,16 +14,18 @@ export interface TabDeps {
   wait(ms: number): Promise<void>;
 }
 
-/** Takes the game over from another tab. `leave` = a newer tab wants it: write the last changes and stop. Call it before the save is read. */
-export async function takeOverTab(leave: () => void, d: TabDeps): Promise<void> {
+/**
+ * Takes the game over from another tab. `leave` = a newer tab wants it: write the last changes and stop; true = this tab was the one playing
+ * (one that stopped earlier must not answer for the tab that still has to save). Call it before the save is read.
+ */
+export async function takeOverTab(leave: () => boolean, d: TabDeps): Promise<void> {
   let left: () => void = () => {};
   const answer = new Promise<void>((ok) => (left = ok));
   if (d.channel) {
     d.channel.onmessage = (e: MessageEvent) => {
       if (e.data === 'left') return left();
       if (e.data !== 'take') return;
-      leave();
-      d.channel?.postMessage('left');
+      if (leave()) d.channel?.postMessage('left');
     };
   }
   try {

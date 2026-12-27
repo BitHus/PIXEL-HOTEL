@@ -89,7 +89,8 @@ export class PresenceStore {
         return;
       }
       case 'error':
-        if (m.code === 'space_closed' || m.code === 'replaced') this.clear();
+        // Full or gone after a reconnect: no space_state comes, so whoever stood here before would stay as a frozen figure.
+        if (m.code === 'space_closed' || m.code === 'space_full' || m.code === 'no_space' || m.code === 'replaced') this.clear();
         return;
       default:
         return;

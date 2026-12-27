@@ -14,7 +14,9 @@ function fakeFetch(answers: Record<string, { status: number; body?: unknown } | 
     const key = `${method} ${new URL(url).pathname}`;
     const a = answers[key];
     if (a === 'network' || a === undefined) throw new TypeError('offline');
-    return new Response(JSON.stringify(a.body ?? {}), { status: a.status });
+    // As the real server: a stored save is answered with its own save time.
+    const stored = key === 'PUT /api/save' && a.status === 200 ? { savedAt: (JSON.parse(String(init?.body)) as { savedAt: number }).savedAt } : {};
+    return new Response(JSON.stringify({ ...(a.body as object | undefined), ...stored }), { status: a.status });
   }) as unknown as typeof fetch;
   return { fn, calls };
 }
@@ -86,7 +88,8 @@ describe('CloudSave with a fake server', () => {
     const down = await c.syncNow(local(500));
     expect(down).toMatchObject({ ok: true, action: 'download', savedAt: 1000 });
     expect(JSON.parse((down as { text: string }).text).state).toEqual({ cloud: true });
-    expect(await c.syncNow(local(1000))).toEqual({ ok: true, action: 'unchanged' });
+    expect(await c.syncNow((down as { text: string }).text)).toEqual({ ok: true, action: 'unchanged' });
+    expect(await c.syncNow(local(1000))).toEqual({ ok: true, action: 'unchanged' }); // known as synced now: no second look
   });
 
   it('sync with no cloud save uploads; with no local save downloads; the server can still refuse an upload', async () => {

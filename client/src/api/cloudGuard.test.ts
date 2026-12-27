@@ -369,3 +369,72 @@ describe('a device that updates after its old version refused the newer cloud sa
     expect([away.asked.load.length, away.asked.choose.length]).toEqual([1, 0]);
   });
 });
+
+describe('CODEX REVIEW 27 DEC: uploads that did not land, and a cloud that moves on during the question', () => {
+  it('two slow clocks stamp two games with the same time: the refused one never counts as synced', async () => {
+    const w = world({ base: true });
+    w.saves.Ann = save(100, 'both');
+    const b = createCloudSave(cfg, memoryStorage(session('Ann', 100)), w.fetch);
+    await b.checkCloud(100); // knows now that the server compares
+    w.saves.Ann = save(101, 'a'); // the other device was first, with the same stamp
+    expect((await b.pushIfAhead(save(101, 'b'))).ok).toBe(true);
+    expect(await b.pushIfAhead(save(102, 'b'))).toEqual({ ok: true, action: 'behind' });
+    expect(b.lastSyncedAt()).toBe(100);
+    expect(await b.syncNow(save(101, 'b'))).toMatchObject({ ok: true, action: 'conflict' });
+    expect(tagOf(w.saves.Ann)).toBe('a');
+  });
+  it('an upload whose answer got lost is still ours after the next one is refused', async () => {
+    const w = world({ base: true });
+    w.saves.Ann = save(100, 'mine');
+    const c = createCloudSave(cfg, memoryStorage(session('Ann', 100)), w.fetch);
+    await c.checkCloud(100);
+    w.loseAnswer = (path, method) => path === '/api/save' && method === 'PUT';
+    expect((await c.pushIfAhead(save(200, 'mine'))).ok).toBe(false);
+    w.loseAnswer = null;
+    expect(await c.pushIfAhead(save(300, 'mine'))).toEqual({ ok: true, action: 'uploaded' });
+  });
+  it('the cloud changed while the question was open: this device is not kept over a game nobody saw', async () => {
+    const w = world({ base: true });
+    w.saves.Ann = save(200, 'phone');
+    const c = createCloudSave(cfg, memoryStorage(session('Ann', 100)), w.fetch);
+    expect(await c.syncNow(save(150, 'pc'))).toMatchObject({ action: 'conflict', remoteAt: 200 });
+    w.saves.Ann = save(250, 'phone, later');
+    expect(await c.resolve('local', save(150, 'pc'), 400, 200)).toEqual({ ok: false, error: 'cloud_changed' });
+    w.before = (path, method) => void (method === 'PUT' && path === '/api/save' && (w.saves.Ann = save(260, 'phone, last')));
+    expect(await c.resolve('local', save(150, 'pc'), 400, 250)).toEqual({ ok: false, error: 'cloud_changed' });
+    w.before = null;
+    expect(tagOf(w.saves.Ann)).toBe('phone, last');
+    expect(await c.resolve('local', save(150, 'pc'), 400, 260)).toMatchObject({ ok: true, action: 'kept' });
+  });
+  it('the start card asks again with the newer save', async () => {
+    const w = world({ base: true });
+    w.saves.Ann = save(200, 'phone');
+    const c = createCloudSave(cfg, memoryStorage(session('Ann', 100)), w.fetch);
+    const seen: (number | null)[] = [];
+    const pull = createCloudPull({
+      cloud: c, localText: () => save(150, 'pc'), bootLocalAt: 150, now: () => 400, offerLoad: async () => false,
+      chooseSide: async (s) => {
+        seen.push(s.remoteAt);
+        if (seen.length === 1) w.saves.Ann = save(250, 'phone, later');
+        return seen.length === 1 ? 'local' : null;
+      },
+      importSave: () => {}, tooNew: () => {}, keepLocal: () => {}, say: () => {},
+    });
+    expect(await pull.start()).toBe('declined');
+    expect(seen).toEqual([200, 250]);
+    expect(pull.busy).toBe(false);
+    expect(tagOf(w.saves.Ann)).toBe('phone, later');
+  });
+  it('a wifi login page that answers 200 to an upload is no upload', async () => {
+    for (const body of ['<html>', '{}', JSON.stringify({ savedAt: 7 })]) {
+      const w = world({ base: true });
+      w.saves.Ann = save(100, 'old');
+      w.raw = (path, method) => (path === '/api/save' && method === 'PUT' ? new Response(body, { status: 200 }) : null);
+      const c = createCloudSave(cfg, memoryStorage(session('Ann', 100)), w.fetch);
+      expect(await c.pushIfAhead(save(300, 'new'))).toEqual({ ok: false, error: 'network' });
+      expect(c.lastSyncedAt()).toBe(100);
+      w.raw = null;
+      expect(await c.pushIfAhead(save(300, 'new'))).toEqual({ ok: true, action: 'uploaded' });
+    }
+  });
+});
