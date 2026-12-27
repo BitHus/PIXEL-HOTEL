@@ -1,5 +1,5 @@
 // L2c: the words of the carnival cards. Pure formatters, no DOM, no rules (the numbers come from the GameAPI's CarnivalView).
-import { RANK_NAMES, type CarnivalKind, type CarnivalOddsRow, type CarnivalPrize, type CarnivalView } from '@pixel-hotel/shared';
+import { RANK_NAMES, type CarnivalKind, type CarnivalOddsRow, type CarnivalPrize, type CarnivalView, type ClawView } from '@pixel-hotel/shared';
 
 /** A chance as the card shows it: whole percents, one decimal under 10%, never '0%' for something that can come. */
 export function pct(chance: number): string {
@@ -30,6 +30,12 @@ export function playBlock(v: CarnivalView, boothId: string): string | null {
   if (!v.gate.open) return v.gate.line;
   if (v.tickets < v.ticketsPerGame) return ticketsLine(0);
   return null;
+}
+
+/** The claw keeps its own rule (its free tries of the day, then tavern tokens): why no ticket is taken for it now (null = it can be played). */
+export function clawBlock(c: Pick<ClawView, 'enabled' | 'free' | 'tokens' | 'prizes'>): string | null {
+  if (!c.enabled || c.free + c.tokens <= 0) return 'The claw has no tries left for today.';
+  return c.prizes.length === 0 ? 'The claw is empty: a new pile comes tomorrow. Your ticket stays with you.' : null;
 }
 
 /** The prize line in three parts so the card can colour the name by rank (once, not repeated): before, the name, after. */

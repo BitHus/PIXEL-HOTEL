@@ -92,3 +92,12 @@ it('retries a final miss only once using the current week and never spends a cas
   expect(game.retry(final, monday)).toBeNull();
   expect(game.round).toBeNull();
 });
+
+it('gives the cast back when a chest was on the line: the asked fish could not bite', () => {
+  const game = new ThreeCasts();
+  game.start(monday);
+  game.finish(game.accept(), null);
+  game.finish(game.accept(), null);
+  expect(game.finish(game.accept(), null, true)).toMatchObject({ tries: 2, pending: false, done: false });
+  expect(game.accept()).toMatchObject({ tries: 3 });
+});

@@ -1,7 +1,7 @@
 // PK1 COURSE ON YOUR LAND (18 Dec): the client half of shared/src/realm/landCourse.ts. Stand on a Banner block = the run starts (a
 // pretend delivery: 'Carry the mug to the bell!'), lanterns on the way are checkpoints, a Call bell finishes. A miss puts you back on the
-// last checkpoint. A small timer chip at the top (tap = stop the run). Your best time and its BEST-RUN GHOST (courseGhost.ts, a see-through
-// you running your best line) live on this device only. Nothing is used, saved or paid. Draws, sounds and the respawn only.
+// last checkpoint. A small timer chip at the top (tap = stop the run). Your best time on each course and its BEST-RUN GHOST (courseGhost.ts, a
+// see-through you running your best line) live on this device only. Nothing is used, saved or paid. Draws, sounds and the respawn only.
 import * as THREE from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import {
@@ -9,6 +9,7 @@ import {
   courseElapsed,
   courseIdle,
   courseSig,
+  courseStop,
   courseTime,
   landHasCourse,
   stepCourse,
@@ -17,7 +18,7 @@ import {
   type RealmCell,
   type RealmGrid,
 } from '@pixel-hotel/shared';
-import { COURSE_BEST_KEY, type CourseBestRecord, decodeBest, encodeBest, GhostRecorder, ghostAt, ghostYaw } from './courseGhost.ts';
+import { COURSE_BEST_KEY, courseWorld, type CourseBestRecord, decodeBests, encodeBests, GhostRecorder, putBest, ghostAt, ghostYaw } from './courseGhost.ts';
 
 export interface LandCourseHooks {
   /** The HUD layer the chip goes in. */
@@ -30,6 +31,8 @@ export interface LandCourseHooks {
   poke: (block: RealmCell) => void;
   /** Your avatar cheers (a finish). */
   cheer: () => void;
+  /** The world you are in (0 = home): each has its own courses. */
+  world?: () => number;
   /** Device memory (default localStorage; null = none, tests). */
   store?: Pick<Storage, 'getItem' | 'setItem'> | null;
   /** PK1 MUG IN HAND (19 Dec): the run starts (true) or ends (false); the land puts the delivery mug in a free hand (courseHand). */
@@ -49,7 +52,9 @@ export function createLandCourse3d(scene: THREE.Scene, h: LandCourseHooks) {
   const store = h.store !== undefined ? h.store : typeof localStorage === 'undefined' ? null : localStorage;
   let run: CourseRun = courseIdle();
   let rec: GhostRecorder | null = null;
+  /** The best run from this start banner (its ghost runs along), and all of them (read once, then kept here). */
   let best: CourseBestRecord | null = null;
+  let bests: CourseBestRecord[] | null = null;
   let ghost: THREE.Group | null = null;
   let gate: { palette: readonly string[]; len: number; has: boolean } | null = null;
   let shownText = '';
@@ -59,18 +64,24 @@ export function createLandCourse3d(scene: THREE.Scene, h: LandCourseHooks) {
   chip.className = 'btn course-chip3d';
   chip.hidden = true;
   chip.title = 'Tap to stop the run';
-  chip.addEventListener('click', () => stop());
+  chip.addEventListener('click', () => {
+    const at = courseStop(run); // you may still stand on the banner: it starts nothing until you step on it again
+    stop();
+    run = at;
+  });
   h.ui.append(chip);
 
   const ghostMat = new THREE.MeshBasicMaterial({ color: 0xfee761, transparent: true, opacity: 0.35, depthWrite: false });
 
-  function readBest(): CourseBestRecord | null {
+  function readBests(): CourseBestRecord[] {
+    if (bests) return bests;
     try {
-      return decodeBest(store?.getItem(COURSE_BEST_KEY) ?? null);
+      return (bests = decodeBests(store?.getItem(COURSE_BEST_KEY) ?? null));
     } catch {
-      return null;
+      return (bests = []);
     }
   }
+  const inWorld = (sig: string): string => courseWorld(h.world?.() ?? 0) + sig;
 
   function clearGhost(): void {
     ghost?.removeFromParent();
@@ -89,8 +100,8 @@ export function createLandCourse3d(scene: THREE.Scene, h: LandCourseHooks) {
   /** The see-through you for this start banner's best run (none = no best from this banner yet). */
   function makeGhost(start: RealmCell, avatar: THREE.Object3D): void {
     clearGhost();
-    best = readBest();
-    if (!best || !best.sig.startsWith(`${keyOf(start)}>`) || best.track.length < 2) return;
+    best = readBests().find((b) => b.sig.startsWith(inWorld(`${keyOf(start)}>`))) ?? null;
+    if (!best || best.track.length < 2) return;
     const copy = clone(avatar);
     copy.visible = true;
     copy.position.set(0, 0, 0);
@@ -112,7 +123,7 @@ export function createLandCourse3d(scene: THREE.Scene, h: LandCourseHooks) {
     if (e.kind === 'start' || e.kind === 'restart') {
       rec = new GhostRecorder(nowMs);
       makeGhost(e.at, avatar);
-      const b = best && best.sig.startsWith(`${keyOf(e.at)}>`) ? `  Best ${courseTime(best.ms)}` : '';
+      const b = best ? `  Best ${courseTime(best.ms)}` : '';
       h.toast(e.kind === 'start' ? `Course! Carry the mug to the bell.${b}` : 'Back at the banner: the clock starts again.');
     } else if (e.kind === 'check') {
       h.poke({ x: e.at.x, y: e.at.y - 1, z: e.at.z });
@@ -122,13 +133,14 @@ export function createLandCourse3d(scene: THREE.Scene, h: LandCourseHooks) {
     } else if (e.kind === 'finish') {
       h.poke({ x: e.at.x, y: e.at.y - 1, z: e.at.z });
       h.cheer();
-      const sig = courseSig(e.start, e.at);
-      const old = best && best.sig === sig ? best.ms : null;
+      const sig = inWorld(courseSig(e.start, e.at));
+      const old = readBests().find((b) => b.sig === sig)?.ms ?? null;
       const isBest = old === null || e.ms < old;
       if (isBest && rec) {
         best = { sig, ms: courseBest(old, e.ms), track: rec.points };
+        bests = putBest(readBests(), best);
         try {
-          store?.setItem(COURSE_BEST_KEY, encodeBest(best));
+          store?.setItem(COURSE_BEST_KEY, encodeBests(bests));
         } catch {
           // memory full or blocked: the time still shows
         }
@@ -182,6 +194,6 @@ export function createLandCourse3d(scene: THREE.Scene, h: LandCourseHooks) {
     /** Leaving the land (or a respawn to the doorstep) ends any run. */
     reset: stop,
     /** For the e2e hook. */
-    state: () => ({ phase: run.phase, checks: run.checks.length, misses: run.misses, best: (best ?? readBest())?.ms ?? null, ghost: ghost !== null }),
+    state: () => ({ phase: run.phase, checks: run.checks.length, misses: run.misses, best: (best ?? readBests()[0])?.ms ?? null, ghost: ghost !== null }),
   };
 }

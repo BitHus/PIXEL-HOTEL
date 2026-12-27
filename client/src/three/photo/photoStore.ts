@@ -21,7 +21,7 @@ export interface PhotoStore {
   /** Adds one, drops the oldest past the limit. */
   add(s: Snapshot): Promise<void>;
   remove(id: number): Promise<void>;
-  /** True while the list is only in memory (no IndexedDB). */
+  /** True while new photos stay in memory only (no IndexedDB, or it is full). */
   readonly memoryOnly: boolean;
 }
 
@@ -29,6 +29,15 @@ const wrap = <T>(r: IDBRequest<T>): Promise<T> =>
   new Promise((res, rej) => {
     r.onsuccess = () => res(r.result);
     r.onerror = () => rej(r.error);
+  });
+
+/** A write counts once its transaction is through: a full device says so only then, after the request itself went well. */
+const written = (os: IDBObjectStore, write: (os: IDBObjectStore) => void): Promise<void> =>
+  new Promise((res, rej) => {
+    const tx = os.transaction;
+    tx.oncomplete = () => res();
+    tx.onabort = tx.onerror = () => rej(tx.error);
+    write(os);
   });
 
 function openDb(): Promise<IDBDatabase> {
@@ -64,7 +73,8 @@ export function createPhotoStore(keep?: number): PhotoStore {
     if (d) {
       try {
         const all = (await wrap(store(d, 'readonly').getAll())) as Snapshot[];
-        return all.sort((a, b) => b.id - a.id);
+        // What did not fit on the device stands between the stored ones, so an old one can be deleted to make room.
+        return [...mem, ...all.filter((s) => !mem.some((m) => m.id === s.id))].sort((a, b) => b.id - a.id);
       } catch {
         memoryOnly = true;
       }
@@ -75,12 +85,13 @@ export function createPhotoStore(keep?: number): PhotoStore {
     list,
     async add(s) {
       const d = await open();
-      if (d && !memoryOnly) {
+      if (d) {
         try {
           const cur = (await wrap(store(d, 'readonly').getAll())) as Snapshot[];
           const { dropped } = keepSnapshots(cur, s, keep);
-          await wrap(store(d, 'readwrite').put(s));
-          for (const id of dropped) await wrap(store(d, 'readwrite').delete(id));
+          await written(store(d, 'readwrite'), (os) => void os.put(s));
+          memoryOnly = false;
+          for (const id of dropped) await written(store(d, 'readwrite'), (os) => void os.delete(id));
           return;
         } catch {
           memoryOnly = true;
@@ -90,9 +101,9 @@ export function createPhotoStore(keep?: number): PhotoStore {
     },
     async remove(id) {
       const d = await open();
-      if (d && !memoryOnly) {
+      if (d) {
         try {
-          await wrap(store(d, 'readwrite').delete(id));
+          await written(store(d, 'readwrite'), (os) => void os.delete(id));
         } catch {
           memoryOnly = true;
         }
