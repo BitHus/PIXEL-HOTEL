@@ -31,7 +31,7 @@ export async function registerAccount(db: Db, input: { username: unknown; passwo
   if (input.age13 !== true) return { ok: false, error: 'age_required' };
   const up = usernameProblem(input.username);
   if (up) return { ok: false, error: up };
-  const pp = passwordProblem(input.password);
+  const pp = passwordProblem(input.password, input.username);
   if (pp) return { ok: false, error: pp };
   const username = input.username as string;
   const exists = db.prepare('SELECT 1 FROM accounts WHERE username = ?').get(username);

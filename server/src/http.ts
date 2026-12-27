@@ -10,12 +10,14 @@ import { deleteOwnAccount } from './accountDelete.ts';
 import { authenticate, checkLogin, createSession, endSession, knownAddress, hashIp, registerAccount } from './accounts.ts';
 import type { ServerConfig } from './config.ts';
 import type { Db } from './db.ts';
+import { DISK_WARN_USED, readDisk, type Disk } from './disk.ts';
 import { flagsOn, isOn } from './flags.ts';
 import { ackGift, claimGift, giftBox, pruneGifts, refuseGift, sendGift, setGiftsOff } from './gifts.ts';
 import { bigCatchState, claimBigCatch, pruneBigCatch, reelBigCatchPulls, reportBigCatchFish, type BigCatchError } from './bigCatch.ts';
 import { isTester } from './testers.ts';
 import { cleanupGuests, createGuest, deleteGuestOwn, guestByDevice, recoverAccount, upgradeGuest } from './guests.ts';
 import { RateLimiter } from './rateLimit.ts';
+import { safely } from './safely.ts';
 import { clientIp as realClientIp } from './clientIp.ts';
 import { attachLiveHub, type LiveHub } from './ws/hub.ts';
 import { listedHostsFor, roomOpenFor, roomSpaceFor } from './ws/roomSpace.ts';
@@ -31,6 +33,8 @@ export interface AppDeps {
   now: () => number;
   /** AD6: a cloud save of this account was stored (the live hub re-checks the look that account is seen in). */
   saveStored?: (accountId: number) => void;
+  /** D4: the disk of the database (tests pass their own). */
+  disk?: () => Disk | null;
   /** SEND OUT: a player was sent out of somebody's rooms (the live hub ejects at once, not at the next sweep). */
   roomsChanged?: () => void;
 }
@@ -96,6 +100,8 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
   const loginPerNameIp = new RateLimiter(10, 3_600_000);
   const loginMissPerName = new RateLimiter(100, 3_600_000);
   const savePerAccount = new RateLimiter(1, 2_000);
+  /** D1: uploads that were slow to read (saves.ts SAVE_READ_HEAVY_MS), 20 an hour per account; a real save never is. */
+  const heavySavePerAccount = new RateLimiter(20, 3_600_000);
   const generalPerIp = new RateLimiter(50, 10_000);
   // Visits (PLAN-ONLINE section 4): 10 wrong codes per minute (per account and per IP), 30 room views per minute, 5 reports per minute.
   const visitMissPerAccount = new RateLimiter(10, 60_000);
@@ -130,6 +136,10 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
   // OPEN PUBLIC USE (7 Dec): new accounts per hour on the whole server, and password hashes running at once.
   const registerAll = new RateLimiter(config.registerPerHour, 3_600_000);
   let authBusy = 0;
+  const disk = deps.disk ?? (() => readDisk(config.dbPath));
+  let diskSaid = -Infinity;
+  /** D4: too little room on the disk for more accounts (every account may keep a save and its backups). */
+  const diskLow = (): boolean => (disk()?.freeBytes ?? Infinity) < config.diskMinFreeMb * 1_000_000;
   /** Runs one bcrypt-heavy step, or answers 429 when authBusyMax of them already run (a login flood cannot eat the one CPU). */
   const withAuthSlot = async <T,>(fn: () => Promise<T>): Promise<T> => {
     if (authBusy >= config.authBusyMax) throw new HttpError(429, 'rate_limited');
@@ -178,7 +188,7 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
       // S0 ONLINE TEST: while PB_INVITE is set, registering needs the invite word (compared in constant time).
       if (config.invite !== '' && !inviteMatches(body.invite, config.invite)) throw new HttpError(403, 'bad_invite');
       const count = (db.prepare('SELECT COUNT(*) AS n FROM accounts WHERE is_guest = 0').get() as { n: number }).n;
-      if (count >= config.accountsMax) throw new HttpError(503, 'server_full');
+      if (count >= config.accountsMax || diskLow()) throw new HttpError(503, 'server_full');
       if (!registerAll.take('all', t)) throw new HttpError(429, 'rate_limited');
       const r = await withAuthSlot(() => registerAccount(db, { username: body.username, password: body.password, age13: body.age13 }, config.bcryptCost, t));
       if (!r.ok) throw new HttpError(r.error === 'username_taken' ? 409 : 400, r.error);
@@ -210,6 +220,7 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
         return send(res, 200, { token: createSession(db, known, ipKey, config.sessionDays, t), guest: true }, origin);
       }
       if (guestCreatePerIp.blocked(ipKey, t) || guestCreatePerIpDay.blocked(ipKey, t)) throw new HttpError(429, 'rate_limited');
+      if (diskLow()) throw new HttpError(503, 'server_full');
       const r = createGuest(db, { device: body.device, age13: body.age13 }, { needAge: config.guestAgeAtStart, max: config.guestMax }, t);
       if (!r.ok) throw new HttpError(r.error === 'guests_full' ? 503 : 400, r.error);
       guestCreatePerIp.take(ipKey, t);
@@ -274,7 +285,7 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
     }
 
     if (path === '/api/save' && method === 'PUT') {
-      if (!savePerAccount.take(String(who.accountId), t)) throw new HttpError(429, 'rate_limited');
+      if (heavySavePerAccount.blocked(String(who.accountId), t) || !savePerAccount.take(String(who.accountId), t)) throw new HttpError(429, 'rate_limited');
       const baseText = url.searchParams.get('base');
       if (baseText !== null && !/^\d{1,16}$/.test(baseText)) throw new HttpError(400, 'bad_request');
       const text = await readBody(req, config.saveMaxBytes);
@@ -283,6 +294,8 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
       const there = baseText === null ? null : getSaveMeta(db, who.accountId);
       if (baseText !== null && (there?.savedAt ?? 0) !== Number(baseText)) return send(res, 409, { error: 'newer_on_server', ...(there ? { current: there } : {}) }, origin);
       const r = putSave(db, who.accountId, text, t, who.guest ? config.guestBackupsKept : config.backupsKept, !who.guest);
+      if (r.ok ? r.heavy : r.slow) heavySavePerAccount.take(String(who.accountId), t);
+      if (!r.ok && r.slow) throw new HttpError(429, 'rate_limited'); // the client tries again later without a word (it may have been the server)
       if (r.ok) {
         refreshShares(db, who.accountId, t);
         deps.saveStored?.(who.accountId);
@@ -476,17 +489,24 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
 
   const sweep = (): void => {
     const t = now();
-    for (const l of [registerAll, registerPerIp, loginPerIp, loginPerNameIp, loginMissPerName, savePerAccount, generalPerIp, visitMissPerAccount, visitMissPerIp, visitPerAccount, reportPerAccount, sharePerAccount, nameClaimPerAccount, nameClaimPerIp, deletePerIp, deletePerAccount, guestCreatePerIp, guestCreatePerIpDay, guestSessionPerIp, guestSessionPerDevice, upgradePerAccount, upgradePerIp, recoverPerIp, recoverPerName]) l.sweep(t);
-    db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(t);
+    for (const l of [registerAll, registerPerIp, loginPerIp, loginPerNameIp, loginMissPerName, savePerAccount, heavySavePerAccount, generalPerIp, visitMissPerAccount, visitMissPerIp, visitPerAccount, reportPerAccount, sharePerAccount, nameClaimPerAccount, nameClaimPerIp, deletePerIp, deletePerAccount, guestCreatePerIp, guestCreatePerIpDay, guestSessionPerIp, guestSessionPerDevice, upgradePerAccount, upgradePerIp, recoverPerIp, recoverPerName]) l.sweep(t);
+    safely('prune sessions', () => void db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(t));
     bigCatchPerAccount.sweep(t);
-    pruneBigCatch(db, t); // L2e S3: big catch rows older than a week
+    safely('prune big catch', () => void pruneBigCatch(db, t)); // L2e S3: big catch rows older than a week
     giftPerAccount.sweep(t); // AU-11
-    pruneGifts(db, t); // AU-5: handled gift rows older than 30 days
+    safely('prune gifts', () => void pruneGifts(db, t)); // AU-5: handled gift rows older than 30 days
+    const d = disk();
+    if (d && d.freeBytes < d.totalBytes * (1 - DISK_WARN_USED) && t - diskSaid >= 3_600_000) {
+      diskSaid = t;
+      console.warn(`disk: ${Math.round((1 - d.freeBytes / d.totalBytes) * 100)}% used, ${Math.round(d.freeBytes / 1_000_000)} MB free`);
+    }
     // THE GUEST CLEANUP, once a day while guests are on (also by hand: adminCli.ts cleanup-guests).
     if (config.guestAccounts && t - lastGuestCleanup >= 86_400_000) {
       lastGuestCleanup = t;
-      const n = cleanupGuests(db, t, config.guestInactiveDays);
-      if (n > 0) console.log(`guest cleanup: ${n} inactive guests removed`);
+      safely('guest cleanup', () => {
+        const n = cleanupGuests(db, t, config.guestInactiveDays);
+        if (n > 0) console.log(`guest cleanup: ${n} inactive guests removed`);
+      });
     }
   };
 

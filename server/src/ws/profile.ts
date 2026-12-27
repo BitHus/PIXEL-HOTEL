@@ -4,11 +4,11 @@
 // joined with; the save part is cached PROFILE_CACHE_MS per account (by save revision), the room flag is asked per viewer.
 
 import {
-  buildPublicProfile, LIVE_PROFILES_PER_MIN, PROFILE_CACHE_MS, readSave, type GameState, type LiveServerMessage, type LiveSpaceId,
+  buildPublicProfile, LIVE_PROFILES_PER_MIN, PROFILE_CACHE_MS, type GameState, type LiveServerMessage, type LiveSpaceId,
 } from '@pixel-hotel/shared';
 import type { Db } from '../db.ts';
 import { RateLimiter } from '../rateLimit.ts';
-import { getSave } from '../saves.ts';
+import { getSave, readSaveSafely } from '../saves.ts';
 import type { LiveSpace } from './space.ts';
 
 export interface ProfileConn {
@@ -36,7 +36,7 @@ export function createLiveProfiles(deps: {
     const hit = cache.get(accountId);
     if (hit && t - hit.at < PROFILE_CACHE_MS) return hit.state;
     const s = getSave(db, accountId);
-    const r = s ? readSave(s.text) : null;
+    const r = s ? readSaveSafely(s.text) : null;
     const state = r?.ok && r.state.playerCreated ? r.state : null;
     if (cache.size >= CACHE_MAX) cache.clear();
     cache.set(accountId, { at: t, state });

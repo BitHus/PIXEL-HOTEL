@@ -44,6 +44,7 @@ import { isOn } from '../flags.ts';
 import { clearOnline, liveSessionCheck, loadMutes, markOffline, markOnline, markSpace, pruneChat, pruneReports, tokenHashOf } from '../moderation.ts';
 import { RateLimiter } from '../rateLimit.ts';
 import { getPublicName } from '../rooms.ts';
+import { safely } from '../safely.ts';
 import { isTester } from '../testers.ts';
 import { createLiveChat } from './chat.ts';
 import { createLookCheck } from './lookCheck.ts';
@@ -53,6 +54,20 @@ import { LiveSpace } from './space.ts';
 export const LIVE_SWEEP_MS = 5_000;
 /** The chat log prune runs this often (inside the sweep). */
 export const LIVE_PRUNE_MS = 3_600_000;
+
+/** D2: joins per account (not per socket): 10 in 10 s. Walking through doors is one every few seconds at most. */
+export const LIVE_JOINS_MAX = 10;
+export const LIVE_JOINS_MS = 10_000;
+
+/** D3: text that may wait for one slow client. A full place is some 15 kB, so only a client that does not read at all gets here. */
+export const LIVE_WAITING_MAX = 1_000_000;
+
+/** Sends, or cuts off a client that does not read (else the server's memory holds everything it never took). */
+export function sendOrCut(ws: Pick<WebSocket, 'readyState' | 'OPEN' | 'bufferedAmount' | 'send' | 'terminate'>, text: string): void {
+  if (ws.readyState !== ws.OPEN) return;
+  if (ws.bufferedAmount > LIVE_WAITING_MAX) ws.terminate();
+  else ws.send(text);
+}
 
 export interface LiveHubDeps {
   config: ServerConfig;
@@ -122,6 +137,7 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
   let nextSid = 1;
   let lastPrune = 0;
   const upgradesPerIp = new RateLimiter(config.wsUpgradesPerIpMin, 60_000);
+  const joinsPerAccount = new RateLimiter(LIVE_JOINS_MAX, LIVE_JOINS_MS);
   clearOnline(db); // nobody is online at start
   const chat = createLiveChat({ db, chatOn: () => on('PB_CHAT'), conns: () => conns, send: (c, m) => send(c as Conn, m) });
 
@@ -132,7 +148,7 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
 
   const on = (f: 'PB_WS' | 'PB_PRESENCE' | 'PB_CHAT' | 'PB_WATCH' | 'PB_DOORS' | 'PB_PARK' | 'PB_NEWCOMERS'): boolean => isOn(db, config.flagEnv, f);
   const send = (c: Conn, m: LiveServerMessage): void => {
-    if (c.ws.readyState === c.ws.OPEN) c.ws.send(JSON.stringify(m));
+    sendOrCut(c.ws, JSON.stringify(m));
   };
   const broadcast = (space: LiveSpace, m: LiveServerMessage, except: number | null = null): void => {
     let forWatch: LiveServerMessage | null | undefined;
@@ -217,12 +233,17 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
     leaveSpace(c);
     c.ws.close(closeCode, code);
   };
+  /** The admin's list of who is where. D5: never in the way of the players when the database cannot be written. */
+  const mark = (c: Conn, space: LiveSpaceId | null): void => {
+    const id = c.accountId;
+    if (id !== null) safely('mark space', () => markSpace(db, id, c.sid, space));
+  };
   const leaveSpace = (c: Conn): void => {
     const s = c.space;
     if (!s) return;
     c.space = null;
     s.leave(c.sid);
-    if (c.accountId !== null) markSpace(db, c.accountId, c.sid, null);
+    mark(c, null);
     broadcast(s, { t: 'left', sid: c.sid });
     chat.left(c, s.def.id, now()); // AU-3: still reportable / mutable for a few minutes
     if (s.size === 0 && s.def.id.startsWith('room:')) {
@@ -316,13 +337,15 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
       case 'join': {
         if (!on('PB_PRESENCE') || (m.space === 'park' && !on('PB_PARK'))) return send(c, { t: 'error', code: 'space_closed' });
         leaveSpace(c);
+        // D2: 'no_space' and not 'busy': the client asks again by itself after it (liveSocket.ts JOIN_RETRY).
+        if (!joinsPerAccount.take(String(c.accountId), t)) return send(c, { t: 'error', code: 'no_space' });
         const s = spaceFor(m.space, c.accountId);
         if (!s) return send(c, { t: 'error', code: 'no_space' });
         const r = s.join({ sid: c.sid, accountId: c.accountId, name: c.name, look: looks.forAccount(c.accountId, m.look) }, t);
         if (!r.ok) return send(c, { t: 'error', code: r.code });
         c.space = s;
         c.askedLook = m.look;
-        markSpace(db, c.accountId, c.sid, s.def.id);
+        mark(c, s.def.id);
         send(c, { t: 'space_state', space: s.def.id, members: s.views(), at: t });
         broadcast(s, { t: 'joined', member: r.member }, c.sid);
         return chat.joined(c);
@@ -393,11 +416,13 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
       }
     });
     ws.on('close', () => {
-      leaveNewcomer(c);
-      c.watch = null;
-      leaveSpace(c);
-      if (c.accountId !== null) markOffline(db, c.accountId, c.sid);
-      conns.delete(c);
+      conns.delete(c); // first: whatever fails below, this socket counts no more
+      safely('close', () => {
+        leaveNewcomer(c);
+        c.watch = null;
+        leaveSpace(c);
+        if (c.accountId !== null) markOffline(db, c.accountId, c.sid);
+      });
     });
     ws.on('error', () => ws.terminate());
   });
@@ -441,7 +466,7 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
     leaveSpace(c);
   };
 
-  const sweep = (): void => {
+  const sweep = (): void => safely('live sweep', () => {
     const t = now();
     const wsOn = on('PB_WS');
     const presenceOn = on('PB_PRESENCE');
@@ -449,12 +474,13 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
     const newcomersOff = !on('PB_NEWCOMERS');
     if (t - lastPrune >= LIVE_PRUNE_MS) {
       lastPrune = t;
-      pruneChat(db, t);
-      pruneReports(db, t);
+      safely('prune chat', () => pruneChat(db, t));
+      safely('prune reports', () => pruneReports(db, t));
       upgradesPerIp.sweep(t);
+      joinsPerAccount.sweep(t);
       chat.sweep(t); // AU-11: the chat report limiter
     }
-    for (const c of [...conns]) {
+    for (const c of [...conns]) safely('sweep socket', () => {
       // 7 Dec open use: a logged-out, expired, banned or deleted account is dropped; a reset public name is asked again.
       const check = c.accountId === null ? null : liveSessionCheck(db, c.tokenHash, t);
       if (!wsOn) refuse(c, 'space_closed', LIVE_CLOSE.off);
@@ -473,8 +499,8 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
         send(c, { t: 'error', code: 'space_closed' });
         leaveSpace(c);
       } else checkRoom(c);
-    }
-  };
+    });
+  });
   const timer = setInterval(sweep, LIVE_SWEEP_MS);
   timer.unref();
 
@@ -488,7 +514,7 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
   return {
     sweep,
     checkRooms: () => {
-      for (const c of [...conns]) checkRoom(c);
+      for (const c of [...conns]) safely('check room', () => checkRoom(c));
     },
     closeAll,
     get sockets() {

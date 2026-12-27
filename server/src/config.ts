@@ -42,6 +42,8 @@ export interface ServerConfig {
   registerPerHour: number;
   /** Named accounts at most; past it register answers 503 server_full (the small VPS and its disk). */
   accountsMax: number;
+  /** D4: with less free disk than this (MB) no new account is made (503 server_full); players who have one go on. */
+  diskMinFreeMb: number;
   /** Password hashes (bcrypt) running at once at most; more answers 429 (one CPU must stay free for the game). */
   authBusyMax: number;
   /** Live sockets per client IP at once, and new sockets per IP per minute (defaults LIVE_SOCKETS_PER_IP / LIVE_UPGRADES_PER_IP_MIN). */
@@ -79,6 +81,7 @@ export function configProblems(env: Record<string, string | undefined>, config: 
   if (config.guestMax < 0 || config.guestMax > 10_000_000) out.push('PB_GUEST_MAX must be between 0 and 10000000');
   if (config.registerPerHour < 1 || config.registerPerHour > 100_000) out.push('PB_REGISTER_PER_HOUR must be between 1 and 100000');
   if (config.accountsMax < 1 || config.accountsMax > 10_000_000) out.push('PB_ACCOUNTS_MAX must be between 1 and 10000000');
+  if (config.diskMinFreeMb < 0 || config.diskMinFreeMb > 1_000_000) out.push('PB_DISK_MIN_FREE_MB must be between 0 and 1000000');
   if (config.wsPerIp < 1 || config.wsPerIp > 1000) out.push('PB_WS_PER_IP must be between 1 and 1000');
   if (config.wsUpgradesPerIpMin < 1 || config.wsUpgradesPerIpMin > 10_000) out.push('PB_WS_UPGRADES_PER_MIN must be between 1 and 10000');
   if (config.watchMax < 0 || config.watchMax > 1000) out.push('PB_WATCH_MAX must be between 0 and 1000');
@@ -116,6 +119,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     flagEnv: Object.fromEntries(SERVER_FLAGS.map((f) => [f, env[f] === '1'])) as Record<ServerFlag, boolean>,
     registerPerHour: num(env.PB_REGISTER_PER_HOUR, 120),
     accountsMax: num(env.PB_ACCOUNTS_MAX, 20_000),
+    diskMinFreeMb: num(env.PB_DISK_MIN_FREE_MB, 500),
     authBusyMax: num(env.PB_AUTH_BUSY_MAX, 4),
     wsPerIp: num(env.PB_WS_PER_IP, LIVE_SOCKETS_PER_IP),
     wsUpgradesPerIpMin: num(env.PB_WS_UPGRADES_PER_MIN, LIVE_UPGRADES_PER_IP_MIN),

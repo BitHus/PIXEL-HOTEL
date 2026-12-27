@@ -7,11 +7,12 @@ import { createSession, registerAccount } from '../accounts.ts';
 import { loadConfig } from '../config.ts';
 import { openDb, type Db } from '../db.ts';
 import { setFlag } from '../flags.ts';
-import { createApiServer, liveHubOf } from '../http.ts';
+import { createApiServer, createApp, liveHubOf } from '../http.ts';
 import { claimPublicName, setBlock, setShare } from '../rooms.ts';
 import { putSave } from '../saves.ts';
 import { setTester } from '../testers.ts';
-import type { LiveHub } from './hub.ts';
+import { roomSpaceFor } from './roomSpace.ts';
+import { LIVE_JOINS_MAX, LIVE_JOINS_MS, LIVE_WAITING_MAX, sendOrCut, type LiveHub } from './hub.ts';
 
 const ORIGIN = 'https://pocketbarrel.com';
 let now = 1_800_000_000_000;
@@ -437,5 +438,88 @@ describe('S2 visited rooms are live spaces room:<public name key>', () => {
     const d = await signedIn(createSession(db, r.accountId, 'ip', 30, now));
     join(d.c, 'room:dan pub');
     expect(await errorOf(d.c)).toBe('no_space');
+  });
+});
+
+describe('D5: a database that cannot be written never ends the server', () => {
+  const full = (sql: string): void => void db.exec(`CREATE TRIGGER full_${sql.replace(/\W/g, '')} BEFORE ${sql} BEGIN SELECT RAISE(ABORT, 'disk full'); END`);
+  it('a player still leaves, the others hear it, and the socket is gone', async () => {
+    await start();
+    const a = await joined('Alice');
+    const b = await joined('Bobby');
+    full('UPDATE ON live_online');
+    full('DELETE ON live_online');
+    a.c.ws.close();
+    await b.c.next('left', (m) => (m as { sid: number }).sid === a.sid);
+    expect(hub.sockets).toBe(1);
+    expect(hub.spaceSize('hotel')).toBe(1);
+  });
+  it('the sweeps go on with the next step', async () => {
+    await start();
+    const a = await joined('Alice');
+    db.exec('ALTER TABLE sessions RENAME TO sessions_away');
+    expect(() => hub.sweep()).not.toThrow();
+    db.exec('ALTER TABLE sessions_away RENAME TO sessions');
+    expect(hub.sockets).toBe(1); // a check that failed throws nobody out
+    db.exec('ALTER TABLE server_flags RENAME TO flags_away');
+    expect(() => hub.sweep()).not.toThrow();
+    db.exec('ALTER TABLE flags_away RENAME TO server_flags');
+    const app = createApp({ config: loadConfig({ PB_IP_KEY: 'k' }), db, now: () => now + 40 * 86_400_000 });
+    db.exec('ALTER TABLE gifts RENAME TO gifts_away; ALTER TABLE big_catch_days RENAME TO days_away');
+    expect(() => app.sweep()).not.toThrow();
+    expect(db.prepare('SELECT 1 FROM sessions').get()).toBeUndefined(); // the expired ones went all the same
+    a.c.ws.close();
+  });
+});
+
+describe('D3: a client that does not read', () => {
+  it('is cut off once 1 MB waits for it; a slow one keeps its messages', () => {
+    const did: string[] = [];
+    const ws = { readyState: 1, OPEN: 1, bufferedAmount: 0, send: (t: string) => void did.push(t), terminate: () => void did.push('cut') } as unknown as Parameters<typeof sendOrCut>[0] & { bufferedAmount: number; readyState: number };
+    sendOrCut(ws, 'a');
+    ws.bufferedAmount = LIVE_WAITING_MAX;
+    sendOrCut(ws, 'b');
+    ws.bufferedAmount++;
+    sendOrCut(ws, 'c');
+    ws.readyState = 2;
+    sendOrCut(ws, 'd');
+    expect(did).toEqual(['a', 'b', 'cut']);
+  });
+});
+
+describe('D2: joining costs one save read, not one per join', () => {
+  it('10 joins in 10 s per account; the next one gets no_space (the client asks again by itself) and is in no place', async () => {
+    await start();
+    const { c } = await joined('Alice');
+    for (let i = 1; i < LIVE_JOINS_MAX; i++) {
+      now += 150; // under the 10 messages a second
+      c.send({ t: 'join', space: i % 2 ? 'square' : 'hotel', look });
+      await c.next('space_state');
+    }
+    now += 150;
+    c.send({ t: 'join', space: 'square', look });
+    expect(await errorOf(c)).toBe('no_space');
+    expect(hub.spaceSize('hotel') + hub.spaceSize('square')).toBe(0);
+    // Somebody else is not held up, and after the wait it works again.
+    await joined('Bobby', 'square');
+    now += LIVE_JOINS_MS;
+    c.send({ t: 'join', space: 'square', look });
+    await c.next('space_state');
+    expect(hub.spaceSize('square')).toBe(2);
+  });
+  it('the own room with a closed door is built once per stored save', async () => {
+    await start();
+    await account('Alice');
+    const id = (db.prepare("SELECT id FROM accounts WHERE username = 'Alice'").get() as { id: number }).id;
+    const save = (at: number) => toSaveText({ ...createNewPlayer(undefined, 0), playerCreated: true }, at);
+    const space = roomSpaceFor(db);
+    expect(space('room:alice pub', id)).toBeNull(); // no save yet
+    expect(putSave(db, id, save(now), now, 3).ok).toBe(true);
+    const first = space('room:alice pub', id);
+    expect(first?.id).toBe('room:alice pub');
+    expect(space('room:alice pub', id)).toBe(first);
+    expect(space('room:alice pub', id + 1)).toBeNull(); // a closed door stays closed for others
+    expect(putSave(db, id, save(now + 1), now, 3).ok).toBe(true);
+    expect(space('room:alice pub', id)).not.toBe(first);
   });
 });

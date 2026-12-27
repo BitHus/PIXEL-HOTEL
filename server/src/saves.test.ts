@@ -1,8 +1,9 @@
+import { randomBytes } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FURNITURE_TYPES, MATERIAL_TYPES, LEVEL_TOTAL_XP, SAVE_VERSION, applyChange, arrangeState, claimLevelGifts, createNewPlayer, deviceSecretFromBytes, readSave, toSaveText } from '@pixel-hotel/shared';
 import { openDb, type Db } from './db.ts';
 import { createGuest } from './guests.ts';
-import { getSave, getSaveMeta, listBackups, putSave, backupsToDrop } from './saves.ts';
+import { BACKUP_BYTES_MAX, backupsOverWeight, backupsToDrop, getSave, getSaveMeta, listBackups, putSave } from './saves.ts';
 
 const NOW = 1_800_000_000_000;
 const textAt = (at: number, version = SAVE_VERSION, gold = 100): string => {
@@ -113,5 +114,22 @@ describe('27 DEC: the backups are spread over time (ten uploads in a row used to
     for (const age of [3 * HOUR, 20 * HOUR]) expect(rows.some((r) => Math.abs(now - r.savedAt - age) <= HOUR)).toBe(true);
     for (const days of [2, 7, 12]) expect(rows.some((r) => Math.abs(now - r.savedAt - days * DAY) <= DAY)).toBe(true);
     for (const weeks of [3, 6]) expect(rows.some((r) => Math.abs(now - r.savedAt - weeks * 7 * DAY) <= 7 * DAY)).toBe(true);
+  });
+  it('D4: heavy backups stay under 10 MB together: the newest 3 and the older days before the last minutes', () => {
+    const rows = Array.from({ length: 14 }, (_, i) => ({ revision: 14 - i, bytes: 10 }));
+    expect(backupsOverWeight(rows, 10, 140)).toEqual([]);
+    expect(backupsOverWeight(rows, 10, 90)).toEqual([9, 8, 7, 6, 5]); // 14 13 12, then 4 3 2 1, then 11 10
+    expect(backupsOverWeight(rows, 10, 5)).toEqual([4, 3, 2, 1, 11, 10, 9, 8, 7, 6, 5]);
+    expect(backupsOverWeight(rows.slice(0, 3), 2, 5)).toEqual([]);
+    // For real: noise of 900 kB that cannot be zipped, an upload every hour (the times a client may make up).
+    const start = NOW + 100 * DAY;
+    for (let i = 0; i < 24; i++) {
+      const file = { ...(JSON.parse(textAt(start + i * HOUR)) as object), noise: randomBytes(675_000).toString('base64') };
+      expect(putSave(db, id, JSON.stringify(file), start + i * HOUR, 10).ok).toBe(true);
+    }
+    const bytes = (db.prepare('SELECT SUM(LENGTH(blob)) AS n FROM save_backups WHERE account_id = ?').get(id) as { n: number }).n;
+    expect(bytes).toBeLessThanOrEqual(BACKUP_BYTES_MAX);
+    expect(bytes).toBeGreaterThan(BACKUP_BYTES_MAX / 2);
+    expect(listBackups(db, id).slice(0, 3).map((b) => b.savedAt)).toEqual([22, 21, 20].map((h) => start + h * HOUR));
   });
 });

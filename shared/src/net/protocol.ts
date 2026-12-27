@@ -52,7 +52,18 @@ export const PASSWORD_MIN = 8;
 /** bcrypt only reads 72 bytes. */
 export const PASSWORD_MAX_BYTES = 72;
 export const RESERVED_USERNAMES: readonly string[] = ['admin', 'administrator', 'root', 'moderator', 'mod', 'system', 'support', 'pocketbarrel', 'owner', 'staff', 'null', 'undefined'];
-const COMMON_PASSWORDS: readonly string[] = ['password', '12345678', 'qwertyui', 'pocketbarrel'];
+/** S7 (27 Dec): the passwords every guesser tries first (8 characters and up, lower case). Only a NEW password is checked, never a login. */
+const COMMON_PASSWORDS: ReadonlySet<string> = new Set(
+  `password password1 password12 password123 password1234 password! passw0rd p@ssw0rd p@ssword 12345678 123456789 1234567890 12345678910 0123456789
+  87654321 987654321 9876543210 0987654321 11223344 1122334455 12341234 123123123 123454321 147258369 159357456 789456123 456789123 123456123 12121212
+  11112222 123321123 1234qwer 1q2w3e4r 1q2w3e4r5t 1qaz2wsx 1qazxsw2 q1w2e3r4 q1w2e3r4t5 qwertyui qwertyuiop qwerty12 qwerty123 qwerty1234 qwerty12345
+  123qweasd qweasdzxc qazwsxedc asdfghjk asdfghjkl zxcvbnm1 zxcvbnm123 abcdefgh abcdefghi abcd1234 abc12345 abc123456 a1b2c3d4 aa123456 a1234567 a12345678
+  iloveyou iloveyou1 iloveyou2 ilovegod sunshine sunshine1 princess princess1 football football1 baseball baseball1 basketball superman superman1 batman123
+  spiderman starwars pokemon1 pokemon123 minecraft minecraft1 minecraft123 roblox123 fortnite fortnite1 fortnite123 trustno1 whatever computer internet
+  samsung1 letmein1 letmein123 welcome1 welcome123 changeme changeme123 admin123 admin1234 administrator dragon123 monkey123 shadow123 master123 michael1
+  jennifer jonathan charlie1 chocolate butterfly liverpool liverpool1 chelsea1 arsenal1 barcelona juventus realmadrid wachtwoord wachtwoord1 wachtwoord123
+  welkom01 welkom123 voetbal1 voetbal123 geheim123 amsterdam feyenoord pocketbarrel pocketbarrel1 pocketbarrel123 pixelhotel`.split(/\s+/),
+);
 
 export type UsernameProblem = 'username_type' | 'username_length' | 'username_chars' | 'username_reserved';
 export type PasswordProblem = 'password_type' | 'password_short' | 'password_long' | 'password_common';
@@ -66,12 +77,13 @@ export function usernameProblem(name: unknown): UsernameProblem | null {
   return null;
 }
 
-/** 8 characters to 72 bytes, not one repeated character or a well-known password. No other rule: length beats complexity. Null = fine. */
-export function passwordProblem(pw: unknown): PasswordProblem | null {
+/** 8 characters to 72 bytes, not one repeated character, a well-known password or the own username. No other rule: length beats complexity. Null = fine. */
+export function passwordProblem(pw: unknown, username?: unknown): PasswordProblem | null {
   if (typeof pw !== 'string') return 'password_type';
   if (pw.length < PASSWORD_MIN) return 'password_short';
   if (utf8Bytes(pw) > PASSWORD_MAX_BYTES) return 'password_long';
-  if (/^(.)\1+$/.test(pw) || COMMON_PASSWORDS.includes(pw.toLowerCase())) return 'password_common';
+  if (/^(.)\1+$/.test(pw) || COMMON_PASSWORDS.has(pw.toLowerCase())) return 'password_common';
+  if (typeof username === 'string' && pw.toLowerCase() === username.trim().toLowerCase()) return 'password_common';
   return null;
 }
 
