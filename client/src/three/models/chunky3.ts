@@ -5,6 +5,7 @@ import type { PaletteName } from '@pixel-hotel/shared';
 import { mat, matLook } from '../kit.ts';
 import { brass, bx, cy, fire, glass, glow, ring, rod, type Build } from './common.ts';
 import { rb, sph } from './chunky.ts';
+import { sweetShelfCraft } from './setCraft.ts';
 import { cyX, disc, dot, ex } from './chunky2.ts';
 
 
@@ -76,37 +77,6 @@ function twinLanterns(g: THREE.Group): void {
     crystal(g, 0.062, mat('crimson'), x, 1.03, 0.15);
     fire(g, x, 0.96, 0, 0.04, s < 0 ? 1.4 : 0, 3.2);
   }
-}
-
-/** Oak cupboard with twelve wrapped bonbons and gumdrops below a scalloped crest. */
-function bonbonShelf(g: THREE.Group, w: number): void {
-  const W = w * 0.94;
-  const H = 1.9;
-  rb(g, W - 0.04, 0.14, 0.66, 'walnut', 0, 0, -0.1, 0.05); // inside the side posts (a shared outer plane z-fights)
-  bx(g, W * 0.9, H - 0.1, 0.06, 'walnut', 0, 0.08, -0.37, 0);
-  for (const s of [-1, 1]) rb(g, 0.16, H, 0.62, 'oak', s * (W / 2 - 0.08), 0, -0.1, 0.07);
-  rb(g, W + 0.06, 0.15, 0.7, 'oak', 0, H - 0.04, -0.1, 0.07);
-  const cols: PaletteName[] = ['crimson', 'sand', 'forest', 'cream', 'tan'];
-  for (let r = 0; r < 3; r++) {
-    const y = 0.14 + r * 0.56;
-    if (r > 0) bx(g, W * 0.88, 0.08, 0.56, 'oak', 0, y - 0.08, -0.1, 0.02);
-    for (let i = 0; i < 4; i++) {
-      const x = -W * 0.3 + (i * W * 0.6) / 3;
-      const c = cols[(i * 2 + r * 3) % cols.length]!;
-      if ((i + r) % 2 === 0) {
-        // A wrapped bonbon: a ball with two twist ends.
-        mid(g, 0.14, mat(c), x, y + 0.14, 0);
-        for (const s of [-1, 1]) { const t = cy(g, 0.02, 0.08, 0.1, mat(c), 0, 0, 0, 6); t.rotation.z = (s * Math.PI) / 2; t.position.set(x + s * 0.17, y + 0.14, 0); }
-      } else {
-        // A gumdrop.
-        cy(g, 0.09, 0.14, 0.2, mat(c), x, y, 0, 8);
-        mid(g, 0.09, mat(c), x, y + 0.2, 0).scale.y = 0.7;
-      }
-    }
-  }
-  for (let i = 0; i < 4; i++) mid(g, 0.15, mat(i % 2 ? 'tan' : 'sand'), -W * 0.36 + (i * W * 0.72) / 3, H + 0.12, -0.02).scale.y = 0.8;
-  rb(g, W, 0.05, 0.04, gilt(), 0, H - 0.002, 0.25, 0.016);
-  crystal(g, 0.09, mat('crimson'), 0, H + 0.03, 0.27);
 }
 
 /** Oak dais, carved arms and a high padded back with three piped stripes. */
@@ -198,7 +168,7 @@ export const CHUNKY3_MODELS: Record<string, Build> = {
   gumdrop_lamp: gumdropLamp,
   sugarglass_vase: sugarglassVase,
   twin_lanterns: twinLanterns,
-  bonbon_shelf: (g, w) => bonbonShelf(g, w),
+  bonbon_shelf: sweetShelfCraft,
   grand_jelly_throne: grandJellyThrone,
   brick_oven: (g, w) => brickOven(g, w),
   heartwood_throne: heartwoodThrone,

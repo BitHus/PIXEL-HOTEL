@@ -4,7 +4,7 @@
 // onto a slot that lights up, or a filled slot down to the bag; let go anywhere else and it goes back. What does not belong here is dimmed, and a tap on it
 // says why in one line. The bag keeps its order while you tap, so quick tapping never hits another item. Used by the taps and the food counter
 // (tavernPanels.ts), the ageing casks (casks3d.ts) and the smith's forge (forge3d.ts). No rules here: stationFit.ts plans, the GameAPI does.
-// (Choosing a recipe stays its own panel: brewing and cooking take their ingredients from the bag by themselves.)
+// (Choosing what to brew is brewRow3d.ts, in the same look: a drink takes several crops, so there you tap the drink. Cooking keeps its own panel.)
 import type { Inventory } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
 import { haptic } from '../core/haptics3d.ts';
@@ -96,6 +96,26 @@ const DRAG_UP = 38;
 const DROP_ROOM = 14;
 /** A swiped bag runs on: its speed halves in this time (ms). */
 const FLING_HALF_MS = 110;
+
+/** A picture flies from one box to the other. */
+export function flyPicture(root: HTMLElement, src: string, from: DOMRect, to: DOMRect, dropped = false): Promise<void> {
+  if (reducedMotion() || typeof document.body.animate !== 'function') return Promise.resolve();
+  const img = el('img', 'sb-fly');
+  img.src = src;
+  img.alt = '';
+  root.append(img);
+  const at = (r: DOMRect): [number, number] => [r.left + r.width / 2 - 22, r.top + r.height / 2 - 22];
+  const [[ax, ay], [bx, by]] = [at(from), at(to)];
+  const lift = dropped ? (ay + by) / 2 : Math.min(ay, by) - 36;
+  return img.animate(
+    [
+      { transform: `translate(${ax}px, ${ay}px) scale(1)` },
+      { transform: `translate(${(ax + bx) / 2}px, ${lift}px) scale(${dropped ? 1.1 : 1.25})`, offset: 0.55 },
+      { transform: `translate(${bx}px, ${by}px) scale(0.9)` },
+    ],
+    { duration: dropped ? FLY_MS / 2 : FLY_MS, easing: 'ease-in-out' },
+  ).finished.then(() => {}, () => {}).then(() => img.remove());
+}
 
 export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBag {
   const root = el('div', 'station-bag');
@@ -217,29 +237,10 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
     light();
   }
 
-  /** The picture flies from one box to the other; the numbers wait for it. */
+  /** The picture flies; the numbers wait for it. */
   const fly = (src: string, from: DOMRect, to: DOMRect, dropped = false): Promise<void> => {
-    if (reducedMotion() || typeof document.body.animate !== 'function') return Promise.resolve();
-    const img = el('img', 'sb-fly');
-    img.src = src;
-    img.alt = '';
-    root.append(img);
-    const at = (r: DOMRect): [number, number] => [r.left + r.width / 2 - 22, r.top + r.height / 2 - 22];
-    const [[ax, ay], [bx, by]] = [at(from), at(to)];
-    const lift = dropped ? (ay + by) / 2 : Math.min(ay, by) - 36;
     flying++;
-    const done = img.animate(
-      [
-        { transform: `translate(${ax}px, ${ay}px) scale(1)` },
-        { transform: `translate(${(ax + bx) / 2}px, ${lift}px) scale(${dropped ? 1.1 : 1.25})`, offset: 0.55 },
-        { transform: `translate(${bx}px, ${by}px) scale(0.9)` },
-      ],
-      { duration: dropped ? FLY_MS / 2 : FLY_MS, easing: 'ease-in-out' },
-    ).finished;
-    return done.then(() => {}, () => {}).then(() => {
-      img.remove();
-      flying--;
-    });
+    return flyPicture(root, src, from, to, dropped).then(() => void flying--);
   };
   const slotEl = (slot: number): HTMLElement | null => slotsEl.querySelector(`[data-slot="${slot}"]`);
   const pop = (slot: number): void => {

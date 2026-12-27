@@ -6,6 +6,7 @@ import type { PaletteName } from '@pixel-hotel/shared';
 import { matLook } from '../kit.ts';
 import { bl, brass, bx, cy, fire, glow, rod, type Build } from './common.ts';
 import { fatCandle, rb, sph, tankard } from './chunky.ts';
+import { glazedTableCraft, jellySettleCraft, sweetSettleCraft } from './setCraft.ts';
 import { cyX, disc, dot, ex, starPts } from './chunky2.ts';
 
 const WALL = -0.06;
@@ -47,62 +48,6 @@ function brickPillar(g: THREE.Group): void {
 }
 
 // ---- candy line ----
-/** Confectioner's settles share a carved oak frame, turned walnut feet and a wool seat. */
-function settle(g: THREE.Group, w: number, cushion: PaletteName, top: (z: number) => void): void {
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) dot(g, 0.1, 'walnut', sx * (w / 2 - 0.2), 0.1, sz * 0.2);
-  rb(g, w * 0.92, 0.34, 0.66, 'oak', 0, 0.12, 0.02, 0.12, 2);
-  rb(g, w * 0.86, 0.12, 0.54, cushion, 0, 0.46, 0.08, 0.06, 2);
-  rb(g, w * 0.98, 0.86, 0.2, 'oak', 0, 0.3, -0.26, 0.1, 2);
-  for (const s of [-1, 1]) {
-    rb(g, 0.24, 0.5, 0.64, 'tan', s * (w / 2 - 0.12), 0.12, 0.04, 0.1, 2);
-    dot(g, 0.15, 'walnut', s * (w / 2 - 0.12), 0.64, 0.04).scale.x = 0.8;
-  }
-  top(-0.26);
-}
-function jellySettle(g: THREE.Group, w: number): void {
-  const pin = matLook('gold', { rough: 0.55, metal: 0.4 });
-  settle(g, w, 'forest', (z) => {
-    for (const x of [-0.5, 0, 0.5]) {
-      dot(g, 0.22, 'tan', x * w * 0.6, 1.2, z).scale.set(1.2, 0.8, 0.6);
-      dot(g, 0.055, pin, x * w * 0.6, 1.2, z + 0.12);
-    }
-    rb(g, w * 0.6, 0.4, 0.06, 'cream', 0, 0.62, z + 0.12, 0.03);
-    disc(g, 0.075, 0.03, matLook('steel', { rough: 0.65, metal: 0.3 }), 0, 0.3, 0.35, 10);
-    dot(g, 0.045, pin, 0, 0.3, 0.37);
-  });
-}
-function sweetheartSettle(g: THREE.Group, w: number): void {
-  const gilt = matLook('gold', { rough: 0.55, metal: 0.4 });
-  settle(g, w, 'crimson', (z) => {
-    // A rounded padded crest on the back: walnut frame, gilt band, crimson field (no heart: owner, no symbols).
-    rb(g, 0.9, 0.5, 0.14, 'walnut', 0, 1.16, z - 0.04, 0.07, 2);
-    rb(g, 0.76, 0.38, 0.04, gilt, 0, 1.22, z + 0.05, 0.02);
-    rb(g, 0.66, 0.29, 0.04, 'crimson', 0, 1.265, z + 0.08, 0.02);
-  });
-}
-
-// Honey glaze drips over the carved skirt. Keep the oak serving surface clear.
-function glazedTable(g: THREE.Group, w: number, d: number): void {
-  const W = w * 0.94, D = d * 0.88;
-  const pin = matLook('gold', { rough: 0.55, metal: 0.4 });
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const x = sx * (W / 2 - 0.18), z = sz * (D / 2 - 0.16);
-    cy(g, 0.1, 0.13, 0.5, 'oak', x, 0.1, z, 10);
-    dot(g, 0.14, 'walnut', x, 0.1, z).scale.y = 0.1 / 0.14;
-  }
-  rb(g, W, 0.14, D, 'oak', 0, 0.58, 0, 0.07, 2);
-  rb(g, W * 0.96, 0.08, D * 0.94, 'tan', 0, 0.7, 0, 0.04, 2);
-  for (const s of [-1, 1]) {
-    rb(g, W * 0.9, 0.055, 0.07, 'sand', 0, 0.682, s * (D / 2 - 0.025), 0.023);
-    for (const x of [-0.62, -0.22, 0.22, 0.62]) {
-      const long = Math.abs(x) < 0.3;
-      dot(g, 0.07, 'sand', x * W / 2, 0.65, s * (D / 2 - 0.012)).scale.set(1, long ? 1.8 : 1.2, 0.8);
-    }
-    disc(g, 0.073, 0.03, matLook('steel', { rough: 0.65, metal: 0.3 }), 0, 0.65, s * D / 2, 10);
-    for (const x of [-0.79, 0, 0.79]) dot(g, 0.044, pin, x * W / 2, 0.65, s * (D / 2 + 0.014));
-  }
-}
-
 function tableForTwo(g: THREE.Group, w: number, d: number): void {
   const W = w * 0.92, D = d * 0.86;
   const gilt = matLook('gold', { rough: 0.55, metal: 0.4 });
@@ -220,9 +165,9 @@ export function clawSignMat(): THREE.Material {
 export const CHUNKY5_MODELS: Record<string, Build> = {
   stone_fireplace: (g, w) => fireplace(g, w),
   brick_pillar: brickPillar,
-  jelly_settle: (g, w) => jellySettle(g, w),
-  sweetheart_settle: (g, w) => sweetheartSettle(g, w),
-  glazed_table: glazedTable,
+  jelly_settle: jellySettleCraft,
+  sweetheart_settle: sweetSettleCraft,
+  glazed_table: glazedTableCraft,
   table_for_two: tableForTwo,
   // 21 Dec look round (point 7): the hearth rug is the runner's weave in a second dye: a muted navy field, crimson centre, gold edge.
   // BIG-TAV-0 slice D (20 Dec): the tavern rug's field is forest wool, not bright green (madder centre, gold border and coin stay).

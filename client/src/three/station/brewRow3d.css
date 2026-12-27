@@ -1,0 +1,64 @@
+/* THE BREW ROW (brewRow3d.ts): the station bag's sheet, one row high. */
+#ui .brew-row .sb-sheet.ui-panel { min-height: 0; max-height: none; gap: 4px; }
+#ui .brew-row .sb-line { flex: 1; min-height: 44px; }
+#ui .brew-row .sb-more.panel-strip:empty { display: none; }
+#ui .brew-row .sb-more.panel-strip { display: flex; margin: 0 0 0 auto; padding: 0; border: 0; background: none; box-shadow: none; }
+#ui .brew-row .sb-more:has(.regular-back) .recipe-book-btn { display: none; }
+#ui .br-row {
+  display: flex;
+  gap: 6px;
+  padding: 2px 2px 6px;
+  overflow: auto hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #8a6a48 transparent;
+  touch-action: pan-x;
+}
+#ui .slot.br-item {
+  flex: none;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  width: 92px;
+  height: 104px;
+  padding: 6px 2px 5px;
+  touch-action: pan-x;
+  -webkit-touch-callout: none;
+  user-select: none;
+  transition: transform 0.08s ease-out;
+}
+#ui .slot.br-item .slot-icon { position: static; width: 52px; height: 52px; }
+#ui .slot.br-item.can { background: #4b3524; border-color: var(--ui-accent, #feae34); box-shadow: inset 0 0 0 2px var(--ui-accent, #feae34); }
+#ui .slot.br-item.can:active, #ui .slot.br-item.go { transform: scale(0.94); }
+#ui .slot.br-item.cant .slot-icon { opacity: 0.4; filter: grayscale(0.9); }
+#ui .slot.br-item.no { animation: sb-no 0.22s ease-out; }
+#ui .br-needs { display: flex; justify-content: center; gap: 1px; }
+#ui .br-needs .need { display: flex; flex-direction: column; align-items: center; gap: 0; width: 28px; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; font-size: 12px; line-height: 13px; text-decoration: none; color: #c9e8b4; }
+#ui .br-needs .need.short { color: #ff9a8c; }
+#ui .br-needs .need.short .need-icon { opacity: 0.5; }
+#ui .br-needs .need-icon { width: 22px; height: 22px; }
+#ui .br-star { font-size: 14px; line-height: 1; color: #fee761; text-shadow: 0 1px 0 #181425; }
+/* Hold: the recipe, over the row. */
+#ui .br-card.ui-panel {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  box-sizing: border-box;
+  width: min(344px, calc(100vw - 16px));
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  font-size: 14px;
+  line-height: 1.3;
+  pointer-events: none;
+}
+#ui .br-card[hidden] { display: none; }
+#ui .br-top { display: flex; align-items: center; gap: 10px; }
+#ui .br-top img { width: 56px; height: 56px; image-rendering: pixelated; }
+#ui .br-name { font-size: 17px; color: var(--ui-accent, #feae34); }
+#ui .br-card .recipe-needs { display: flex; gap: 6px; }
+#ui .br-card .recipe-short { display: grid; color: var(--ui-text, #ead4aa); }
+#ui .br-card .recipe-short strong { color: #ff9a8c; }
+@media (prefers-reduced-motion: reduce) { #ui .slot.br-item.no { animation: none; } }

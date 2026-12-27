@@ -6,6 +6,7 @@ import type { PaletteName } from '@pixel-hotel/shared';
 import { mat } from '../kit.ts';
 import { painted } from '../nature/paint3d.ts';
 import { boxFaces, cone, plate, shell, tint, tube, type Tone } from './townPieces3d.ts';
+import { gableSnow, pillow } from './snowCap3d.ts';
 
 type P = THREE.Object3D;
 
@@ -67,7 +68,8 @@ export function arrowBoard(p: P, len: number, h: number, x: number, y: number, z
 
 /** A bench of thick planks: splayed feet, a seat whose top is at `seatY`, a back board with a bowed top between two posts. Its back is at -z. */
 export function timberBench(p: P, len: number, seatY: number, snow = false): void {
-  plank(boxFaces(p, len, 0.09, 0.44, snow ? 'white' : WOOD_LIGHT, 0, seatY - 0.09, 0.03, [0, 1, 2, 4, 5]));
+  plank(boxFaces(p, len, 0.09, 0.44, WOOD_LIGHT, 0, seatY - 0.09, 0.03, [0, 1, 2, 4, 5]));
+  if (snow) pillow(p, len - 0.1, 0.42, 0.13, 0, seatY, 0.05, 2);
   const e = len / 2 - 0.2;
   for (const s of [-1, 1]) {
     // The foot is wider on the ground than under the seat; the back post leans a little.
@@ -105,11 +107,16 @@ export function lanternPost(p: P, x: number, z: number, glass: THREE.Material): 
 export function tileRoof(p: P, len: number, half: number, pitch: number, x: number, y: number, z: number, snow = false): void {
   const run = half / Math.cos(pitch);
   for (const s of [-1, 1]) {
-    const m = painted(boxFaces(p, len, 0.08, run, snow ? 'white' : tint('red', 'crimson', 0.55), 0, 0, 0, [0, 1, 2, 3, 4, 5]), snow ? 'none' : 'tiles');
+    const m = painted(boxFaces(p, len, 0.08, run, tint('red', 'crimson', 0.55), 0, 0, 0, snow ? [0, 1, 2, s > 0 ? 4 : 5] : [0, 1, 2, 3, 4, 5]), 'tiles');
     m.position.set(x, y - (Math.sin(pitch) * run) / 2, z + (s * half) / 2);
     m.rotation.x = s * pitch;
   }
-  plank(boxFaces(p, len + 0.1, 0.1, 0.14, WOOD, x, y - 0.02, z, [0, 1, 2, 3, 4, 5]));
+  if (snow) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    p.add(g);
+    gableSnow(g, { len: len + 0.02, run: half, yAt: (u) => y + 0.05 - Math.tan(pitch) * u, seed: 7, small: true, thick: 0.15, lobe: 0.85, tip: 0.94, notch: 0.74 });
+  } else plank(boxFaces(p, len + 0.1, 0.1, 0.14, WOOD, x, y - 0.02, z, [0, 1, 2, 3, 4, 5]));
 }
 
 /** A round-bellied barrel: staves, a lid, two iron hoops (72 triangles). */

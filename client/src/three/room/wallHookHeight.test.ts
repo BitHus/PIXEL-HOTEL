@@ -20,8 +20,8 @@ describe('tavern hook clearance against the actual furniture models', () => {
     ['boat_shelf', 1.68, true],
     ['stove', 1.69, false],
     ['lord_chair', 1.80, true],
-    ['keg_rack', 2.01, true],
-    ['cellar_cask', 1.15, false],
+    ['keg_rack', 2.17, true],
+    ['cellar_cask', 1.33, false],
   ] as const)('%s keeps its clearance within one world pixel of the audit', (id, auditedHeight, blocked) => {
     const type = getFurnitureType(id);
     const height = topOfModel(type);

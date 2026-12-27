@@ -1,3 +1,7 @@
+- 27 Dec (bundle, not live yet): four more crypt foes got a blow of their own: the double slime hops twice, the chest snaps after you three times, the shield bearer cracks the floor in a line, the bell keeper strikes in two beats (step out, then back in).
+- 27 Dec (bundle, not live yet): South Beach is rebuilt from the sheets (boathouse, smoke hut, cottage, stalls, boats, small things; first pass).
+- 27 Dec (bundle, not live yet): a new smith's hearth and anvil, the forge seen over your doll's shoulder (still being improved), tools carried arm down, and a tap on a tool in the bar always takes it or puts it away.
+- 27 Dec (bundle, not live yet): the doll stays inside the lighthouse rope, the pan view shows the stove you walked to, and a reload during a mine or crypt run no longer enters the square underneath.
 - 27 Dec: LIVE 44ae1cbad (14464 tests green, site 200): the 27 Dec lines marked live below.
 - 27 Dec (bundle, not live yet): a new floor on the square (flat stone main ways, earth lanes, soft plaza edge).
 - 27 Dec (bundle, not live yet): a better close view of the cooking pan (solid arm, warm kitchen wall).
@@ -9,7 +13,7 @@
 - 27 Dec (live): walls in the mine and crypt sink and rise whole, nothing blinks in or out.
 - 27 Dec (live): you open straight on the square when that is where you left off, and the tavern opens before the other places load.
 - 27 Dec (live): your stick rounds corners, the fishing rod sits solid in your hands, the town dog is easier to see and hot dishes steam.
-- 27 Dec (live): small things: Escape leaves the pour view, a tap on a park tree chops when you arrive, no telling-off for a guest lost while you were away.
+- 27 Dec (bundle, not live yet): small things: Escape leaves the pour view, a tap on a park tree chops when you arrive, no telling-off for a guest lost while you were away.
 - 27 Dec: LIVE ee2a91bf3 (client only, SAVE 79): the 26 Dec lines below.
 - 26 Dec (live 27 Dec): put dishes on the food counter and ore in the forge straight from your bag: tap it and it goes in.
 - 26 Dec (live 27 Dec): tools, mugs, lanterns and buckets sit properly in your hand, and you wave with your free one.

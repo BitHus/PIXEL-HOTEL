@@ -39,6 +39,9 @@ export const ATTACK_PER_EVEN_LEVEL = 1;
 /** SK-2 [OWNER] (docs/PLAN-SKILLTREE.md 0): after this level a level adds only HP_PER_LEVEL_LATE max hp and no attack (power past it comes from skills and gear). */
 export const LEVEL_STATS_FULL_UNTIL = 12;
 export const HP_PER_LEVEL_LATE = 1;
+/** Level 100 (owner 27 Dec): past LEVEL_SLOW_FROM, +1 max hp and +1 skill point only every LEVELS_PER_SLOW_STEP levels, so the old top stays strong. */
+export const LEVEL_SLOW_FROM = 30;
+export const LEVELS_PER_SLOW_STEP = 5;
 
 // ---------- The dig mine (MG-3, docs/PLAN-MINIGAMES.md section 1; owner 17 Nov: no lantern timer) ----------
 // A cave of blocks you pickaxe your way through to the exit. Block kinds are data (shared/data/mineBlocks.json).

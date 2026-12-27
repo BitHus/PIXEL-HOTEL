@@ -30,7 +30,7 @@ describe('pillLine (FIRST MINUTES 20 DEC: the folded pill says the card sentence
     for (const s of shown) expect(pillLine(false, s.text)).toBe(s.text);
   });
   it('away from the tavern a tavern step says go back, as a sentence', () => {
-    expect(pillLine(true, 'Tap the barrel, then press Brew')).toBe(GO_TAVERN_LINE);
+    expect(pillLine(true, 'Tap the barrel, then tap the root ale')).toBe(GO_TAVERN_LINE);
     expect(GO_TAVERN_LINE.split(' ').length).toBeGreaterThan(3);
   });
   it('a blank line never leaves an empty pill', () => {

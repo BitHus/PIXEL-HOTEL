@@ -250,7 +250,7 @@ describe('FIRST MINUTES 20 DEC: one clear sentence, one lesson at a time', () =>
     expect(t('punch')).toMatch(/Punch/);
     expect(cookGardenHint('start', 'harvest', false, true)?.line).toMatch(/Punch/);
     expect(t('land_walk')).toMatch(/garden door/);
-    expect(t('brew')).toMatch(/barrel.*Brew/);
+    expect(t('brew')).toMatch(/barrel.*root ale/);
     expect(t('load_tap')).toMatch(/tap stand.*ale/);
   });
   it('teaching (chatter waits) only while a hands-on step can be done here and now', () => {

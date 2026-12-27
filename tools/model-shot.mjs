@@ -6,10 +6,10 @@
 //   --old=<commit>|none (default: the version before the last change of this model)   --light=tavern|day|crypt   --zoom=<phone zoom: tavern 0.7, else 1>   --budget=tris,calls,ms   --out=<png>
 // Exit code 1 = something in red or orange, 2 = it could not be made.
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import sharp from 'sharp';
-import { outFile, png, readArgs, ROOT, run, shotsPage } from './shot-lib.mjs';
+import { oldTree, outFile, png, readArgs, ROOT, run, shotsPage } from './shot-lib.mjs';
 
 const { flags, names } = readArgs(['sheet', 'crop', 'views', 'file', 'fn', 'args', 'base', 'old', 'light', 'zoom', 'budget', 'out']);
 if (names.length !== 1 && !flags.file) {
@@ -35,20 +35,6 @@ const [family, id] = (names[0] ?? ':').split(':');
 const name = flags.file ? flags.fn : names[0];
 const light = flags.light ?? (family === 'mob' ? 'crypt' : 'tavern');
 const zoom = Number(flags.zoom ?? (light === 'tavern' ? 0.7 : 1));
-
-/** The tree of an old commit under tools/out, with today's shots pages in it. The newest three stay. */
-function oldTree(sha) {
-  const all = resolve(ROOT, 'tools/out/shot-old');
-  const dir = resolve(all, sha);
-  if (!existsSync(resolve(dir, 'client/src'))) {
-    mkdirSync(dir, { recursive: true });
-    const tar = execFileSync('git', ['archive', sha, 'client/src', 'shared/src', 'shared/data', 'shared/package.json'], { cwd: ROOT, maxBuffer: 1 << 28 });
-    execFileSync('tar', ['-xf', '-'], { cwd: dir, input: tar });
-    for (const f of readdirSync(all).filter((d) => d !== sha).slice(0, -2)) rmSync(resolve(all, f), { recursive: true, force: true });
-  }
-  for (const f of ['client/three-shots.html', 'client/src/three/shots', 'client/src/three/models/geometryCheck.ts', 'client/src/three/models/geometryFamilies.ts']) cpSync(resolve(ROOT, f), resolve(dir, f), { recursive: true });
-  return dir;
-}
 
 /** The commits to try as "the version before": what is committed now if the file has open changes, then before the last change of this function. */
 function before(trace) {

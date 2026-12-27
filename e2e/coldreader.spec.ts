@@ -37,7 +37,7 @@ const barrelOnScreen = (page: Page) => page.evaluate(() => {
   const r = document.querySelector('canvas')!.getBoundingClientRect();
   return { x: Math.round(r.left + ((v.x + 1) / 2) * r.width), y: Math.round(r.top + ((1 - v.y) / 2) * r.height) };
 });
-const brewPanelOpen = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.brewing-panel')].some((p) => p.getBoundingClientRect().width > 0 && !p.closest('[hidden]')));
+const brewPanelOpen = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.brew-row')].some((p) => p.getBoundingClientRect().width > 0 && !p.closest('[hidden]')));
 
 for (const size of [
   { width: 412, height: 915 },

@@ -9,7 +9,7 @@ import { queueMaxOf, showTray } from './pitcher3d.ts';
 import { ORDERS_LEARN_RENOWN } from '../../ui/ordersStripLogic.ts';
 import { RAMP_START_TOAST } from './renownText.ts';
 import {
-  NO_GUEST, TRAY_MAX, tapCards, tapOf, OVEN_UID, BARREL_REACH_PX, barrels, stoves, type DrinkId, type FoodId, type CropId, bagDishes, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestPatience, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
+  NO_GUEST, TRAY_MAX, tapCards, tapOf, OVEN_UID, BARREL_REACH_PX, barrels, stoves, type DrinkId, type FoodId, type CropId, bagDishes, brewOf, brewReady, brewReadyInMs, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestPatience, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
   tapCapOf, stashPieces, stashPoint, houseGlance, innDoorSpots, supplyGoal, supplyHint, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, firstGuestsPatient, secondTableOpen, tavernSeats, kitchenZone, type FurnitureItem, type GameAPI, type MaterialId, type MenuRowView, type Point, type Room,
   paletteColor,
   BAR_PATIENCE_WARN_MS,
@@ -24,6 +24,7 @@ import { guideEvent } from '../game/guideEvents3d.ts';
 import { tapFill } from './tapCarry.ts';
 import { plateSpot, carryFill } from './hatchCarry.ts';
 import { servePlate } from './servePlate.ts';
+import { cookTimeText } from '../../ui/cookingPanel.ts';
 import { brewFoam } from './brewBubbles.ts';
 import { brewWalk } from './brewWalk.ts';
 import { tapBrew } from './tapBrew.ts';
@@ -432,7 +433,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
             const fresh = plan();
             if (stocked() || !fresh || !('target' in fresh) || fresh.target.uid !== stop.target.uid
               || fresh.readyAt !== stop.readyAt) return toast('Stock changed. Check the menu.');
-            if (stop.kind === 'barrel') panels.openBrewing(stop.target.uid, stop.drink, 'regulars');
+            if (stop.kind === 'barrel') void barrelArrived(stop.target.uid, stop.drink, 'regulars');
             else panels.openCooking(stop.target.uid, stop.food, undefined, 'regulars');
           });
         });
@@ -517,25 +518,13 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     groupMenu(p); // UI PASS 1 Dec + Slice A: Bell, Renown, Regulars, Cravings, Tavern fun in the More fold
   };
   let carryTrip = 0;
-  // The recipe list covers the barrel on phones. Pop the foam as the panel slides away.
-  let pendingFoam: { uid: number; roomId: number } | null = null;
-  h.panels.onChange(() => {
-    const pending = pendingFoam;
-    pendingFoam = null;
-    if (!pending || h.panels.open || roomNow().id !== pending.roomId || brewOf(store.view.brews, pending.uid)) return;
-    brewFoam(room, pending.roomId, pending.uid, h.particles);
-  });
   const collectBrew = async (uid: number) => {
     const trip = carryTrip, roomId = roomNow().id;
     const batch = await api.collectBrew(uid);
-    if (batch && trip === carryTrip && roomNow().id === roomId && !h.ui.classList.contains('away-from-tavern')) {
-      if (h.panels.open === 'brewing') pendingFoam = { uid, roomId };
-      else if (!h.panels.open) brewFoam(room, roomId, uid, h.particles);
-    }
+    if (batch && !h.panels.open && trip === carryTrip && roomNow().id === roomId && !h.ui.classList.contains('away-from-tavern')) brewFoam(room, roomId, uid, h.particles);
     return batch;
   };
   const panels = createTavernPanels(h.ui, {
-    collectBrew,
     collectWork: (uid) => chain.collect(uid),
     workStarted: (kind) => chain.started(kind),
     api,
@@ -560,8 +549,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         void store.refresh().then(() => {
           if (!here() || h.panels.open || me.c.walking || route !== me.c.route) return;
           // A batch in the machine: collected when it is ready, else its panel says how long. Free: the recipe, with what is missing and where to get it.
-          if (drink && !brewOf(store.view.brews, target.uid)) panels.openBrewing(target.uid, need.item as DrinkId);
-          else if (drink) void barrelArrived(target.uid);
+          if (drink) void barrelArrived(target.uid, need.item as DrinkId);
           else if (cookOf(store.view.cooks, target.uid)) void stoveArrived(target.uid);
           else panels.openCooking(target.uid, need.item as FoodId);
         });
@@ -588,7 +576,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
           void store.refresh().then(() => {
             if (!here() || h.panels.open || me.c.walking || route !== me.c.route) return;
             if (!sameBatch()) return toast('Check the tap and barrel again.');
-            panels.openBrewing(visit.barrel.uid, visit.drink);
+            void barrelArrived(visit.barrel.uid, visit.drink);
           });
         });
       } };
@@ -997,7 +985,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       if (here()) visitStove(plan.stove, undefined, { dry, readyAt: plan.readyAt, here });
     } } : hatchAction(here));
   };
-  const barrelArrived = async (uid: number): Promise<void> => {
+  /** At the barrel: ready = into the bag, still at work = one line, free = the row of drinks (`drink` = what you came for). */
+  const barrelArrived = async (uid: number, drink?: DrinkId, from?: 'regulars'): Promise<void> => {
     await store.refresh();
     const brew = brewOf(store.view.brews, uid);
     if (brew && brewReady(brew, Date.now())) {
@@ -1008,7 +997,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         return store.refresh();
       }
     }
-    panels.openBrewing(uid);
+    if (brew) return toast(`${getMaterialType(brew.drink).name} is brewing: ready in ${cookTimeText(brewReadyInMs(brew, Date.now()))}.`);
+    panels.openBrewing(uid, drink, from);
   };
 
   const sitOn = (item: FurnitureItem, tap: Point | null): void => {
@@ -1409,7 +1399,6 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     },
     leave(): void {
       lastPlate = undefined;
-      pendingFoam = null;
       carryTrip++;
       casks.rememberBar();
       h.ui.classList.add('away-from-tavern');

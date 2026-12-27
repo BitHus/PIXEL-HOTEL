@@ -122,8 +122,9 @@ export function enemyTypeOf(e: Pick<Enemy, 'kind' | 'mimic'>): EnemyTableId {
 }
 
 /** PER-ENEMY WIND-UP: the full wind-up of this enemy in this run (its kind + the player's Parry), ms. */
-export function windupTotalOf(r: Pick<DungeonRun, 'player' | 'dodge'> & Partial<Pick<DungeonRun, 'moodRules' | 'place' | 'seed' | 'floor' | 'dig' | 'packs'>>, e: Partial<Pick<Enemy, 'id' | 'ringing'>> & Pick<Enemy, 'kind' | 'boss'>): number {
+export function windupTotalOf(r: Pick<DungeonRun, 'player' | 'dodge'> & Partial<Pick<DungeonRun, 'moodRules' | 'place' | 'seed' | 'floor' | 'dig' | 'packs'>>, e: Partial<Pick<Enemy, 'id' | 'ringing' | 'move'>> & Pick<Enemy, 'kind' | 'boss'>): number {
   if (e.ringing) return bellRingMs(r, e);
+  if (e.move?.ms) return e.move.ms; // C6: a later blow of a row
   if (e.boss?.move) return bossMoveWindup(r, e.boss.move); // D17: the king's phase moves
   if (isRangedKind(e.kind)) return rangedWindupOf(r, e.kind);
   // BIG-CRYPT-1 'Echoing': the plain melee wind-up (not the new monsters' own) rings longer.
@@ -133,7 +134,7 @@ export function windupTotalOf(r: Pick<DungeonRun, 'player' | 'dodge'> & Partial<
 }
 
 /** How far this enemy's wind-up is, 0 (just started or none) to 1 (the hit lands); for the client tell. */
-export function windupProgressOf(r: Pick<DungeonRun, 'player' | 'dodge'> & Partial<Pick<DungeonRun, 'moodRules' | 'place' | 'seed' | 'floor' | 'dig' | 'packs'>>, e: Partial<Pick<Enemy, 'id' | 'ringing'>> & Pick<Enemy, 'kind' | 'windupMs' | 'boss'>): number {
+export function windupProgressOf(r: Pick<DungeonRun, 'player' | 'dodge'> & Partial<Pick<DungeonRun, 'moodRules' | 'place' | 'seed' | 'floor' | 'dig' | 'packs'>>, e: Partial<Pick<Enemy, 'id' | 'ringing' | 'move'>> & Pick<Enemy, 'kind' | 'windupMs' | 'boss'>): number {
   if (e.windupMs <= 0) return 0;
   const total = windupTotalOf(r, e);
   return Math.min(1, Math.max(0, 1 - e.windupMs / total));

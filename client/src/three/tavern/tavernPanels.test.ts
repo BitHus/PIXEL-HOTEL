@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { applyChange, createNewPlayer, GUIDE_V2_NEW, getFoodType, loadStash, menuRows, setMenu, stashPieces, STASH_SLOTS, tickGuideV2, unloadStash, type FoodId, type Guest, type MenuRowView } from '@pixel-hotel/shared';
-import { createBrewingPanel } from '../../ui/brewingPanel.ts';
+import { createBrewRow } from '../station/brewRow3d.ts';
 import { createCookingPanel } from '../../ui/cookingPanel.ts';
 import { createMenuPanel } from '../../ui/menuPanel.ts';
 import { createStationBag, type StationBagHooks } from '../station/stationBag3d.ts';
@@ -12,7 +12,7 @@ import { createTavernPanels, type TavernPanelHooks } from './tavernPanels.ts';
 vi.mock('../audio/audio3d.ts', () => ({ audio3d: { kitchenCue: vi.fn() } }));
 
 // Capture the real panel callbacks without mounting the DOM panels.
-vi.mock('../../ui/brewingPanel.ts', () => ({ createBrewingPanel: vi.fn(() => ({})) }));
+vi.mock('../station/brewRow3d.ts', () => ({ createBrewRow: vi.fn(() => ({})) }));
 vi.mock('../../ui/cookingPanel.ts', () => ({ createCookingPanel: vi.fn(() => ({})), cookTimeText: (ms: number) => `${ms} ms` }));
 vi.mock('../../ui/menuPanel.ts', () => ({ createMenuPanel: vi.fn(() => ({ el: { querySelector: () => null } })) }));
 vi.mock('../../ui/houseSlate.ts', () => ({ createHouseSlate: () => ({ el: {}, update: vi.fn() }) }));
@@ -181,7 +181,7 @@ it('marks the active drink and dish after cravings unlock and follows the curren
   createTavernPanels({} as HTMLElement, {
     api: {}, store, panels: { add: vi.fn() }, toast: vi.fn(),
   } as unknown as TavernPanelHooks);
-  const drink = vi.mocked(createBrewingPanel).mock.calls.at(-1)![1].craved!;
+  const drink = vi.mocked(createBrewRow).mock.calls.at(-1)![1].craved!;
   const dish = vi.mocked(createCookingPanel).mock.calls.at(-1)![1].craved!;
   vi.mocked(stageOpen).mockReturnValue(false);
   expect(drink('root_ale')).toBe(false);
@@ -209,7 +209,7 @@ it('uses the same skill bonuses for the barrel preview and the brewing and cooki
     api: { startBrew: async () => true, startCook: async () => true },
     store: { refresh: vi.fn(), skills, player: { seen: {} }, view: { renown: { renown: 0 }, cooks: [{ stoveUid: 2, food: 'roasted_turnip', qty: 1, bonus: 1, readyAt: 12000 }] } }, panels: { add: vi.fn() }, toast,
   } as unknown as TavernPanelHooks);
-  const barrel = vi.mocked(createBrewingPanel).mock.calls.at(-1)![1];
+  const barrel = vi.mocked(createBrewRow).mock.calls.at(-1)![1];
   const stove = vi.mocked(createCookingPanel).mock.calls.at(-1)![1];
   expect(barrel.skills?.()).toEqual(skills);
   barrel.start(1, 'root_ale');
@@ -226,7 +226,7 @@ it('shows seeds in hand at the stove and barrel, then falls back when the last s
     api: {}, store, panels: { add: vi.fn() }, toast: vi.fn(),
   } as unknown as TavernPanelHooks);
   const stove = vi.mocked(createCookingPanel).mock.calls.at(-1)![1].ingredientHint!;
-  const barrel = vi.mocked(createBrewingPanel).mock.calls.at(-1)![1].ingredientHint!;
+  const barrel = vi.mocked(createBrewRow).mock.calls.at(-1)![1].ingredientHint!;
   vi.mocked(stageOpen).mockReturnValue(true);
   expect(stove('turnip')).toBe('Turnip seeds in bag: 2. Plant on your land, out the garden door.');
   expect(barrel('beet')).toBe('Beet seeds in bag: 1. Plant on your land, out the garden door.');
@@ -349,7 +349,7 @@ it('hands the split to the next free barrel only on success and forgets it after
   createTavernPanels({} as HTMLElement, {
     api, store: { refresh: vi.fn(), skills: {}, player: { seen: {} }, view: { cooks: [], renown: { renown: 0 } } }, panels: { add: vi.fn() }, toast: vi.fn(),
   } as unknown as TavernPanelHooks);
-  const barrel = vi.mocked(createBrewingPanel).mock.calls.at(-1)![1];
+  const barrel = vi.mocked(createBrewRow).mock.calls.at(-1)![1];
   const stove = vi.mocked(createCookingPanel).mock.calls.at(-1)![1];
   const soup = getFoodType('carrot_soup');
   const cook = () => stove.start(2, soup, 2, 'carrot_cider');
@@ -384,7 +384,7 @@ it('shows seasonal follow-ups only after the open barrel confirms the event', as
   const host = createTavernPanels({} as HTMLElement, {
     api: { getMidwinter }, store: { inv: { materials: {} }, view: { brews: [] } }, panels, toast: vi.fn(),
   } as unknown as TavernPanelHooks);
-  const mock = vi.mocked(createBrewingPanel).mock;
+  const mock = vi.mocked(createBrewRow).mock;
   const barrel = mock.calls.at(-1)![1];
   const stove = vi.mocked(createCookingPanel).mock.calls.at(-1)![1];
   Object.assign(mock.results.at(-1)!.value, { barrelUid: 5, open: vi.fn(), refresh: vi.fn(), setBrews: vi.fn() });
@@ -422,7 +422,7 @@ function regularTrip() {
     refresh: vi.fn(), setBonus: vi.fn(), setCooks: vi.fn(), setBrews: vi.fn(), open: vi.fn(), focusRecipe: vi.fn(),
   });
   vi.mocked(createCookingPanel).mockReturnValueOnce(stationary() as unknown as ReturnType<typeof createCookingPanel>);
-  vi.mocked(createBrewingPanel).mockReturnValueOnce(stationary() as unknown as ReturnType<typeof createBrewingPanel>);
+  vi.mocked(createBrewRow).mockReturnValueOnce(stationary() as unknown as ReturnType<typeof createBrewRow>);
   const heading = { focus: vi.fn() };
   const body = { prepend: vi.fn(), scrollTop: 10, getBoundingClientRect: () => ({ top: 50 }) };
   const fold = { open: false, querySelector: () => heading, getBoundingClientRect: () => ({ top: 400 }) };

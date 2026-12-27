@@ -12,7 +12,9 @@ import * as THREE from 'three';
 import { mat } from '../kit.ts';
 import { painted } from '../nature/paint3d.ts';
 import { archRing, archWindow, CASTLE, faceFrame, flag, forkedBanner, head, merlons, plankDoor, portcullis, quoins, ring, roundWindow, towerRoof } from './buildingParts3d.ts';
-import { boxFaces, cone, disc, material, openBox, plate, poly, shell, tint, tube, type Tone } from './townPieces3d.ts';
+import { gableSnow, pillow, ringSnow, spire } from './snowCap3d.ts';
+import { littleSnow } from './townRoofs3d.ts';
+import { boxFaces, cone, disc, material, openBox, plate, poly, shell, STRAW, tint, tube, type Tone } from './townPieces3d.ts';
 
 /** Where the castle front stands (world units): the gate's middle x, the guest wing door's middle x and its width, the town wall's height. */
 export interface CastleFrontAt {
@@ -147,7 +149,10 @@ function squareRoof(p: THREE.Object3D, w: number, d: number, h: number, x: numbe
   const one = (top: number, low: number, y0: number, hh: number, tone: Tone, pat: 'tiles' | 'none'): void => void ring(p, top * Math.SQRT1_2, low * Math.SQRT1_2, hh, tone, x, y0, z, pat, 4).scale.set(w, 1, d);
   one(1, 1, y - 0.14, 0.14, CASTLE.foot(), 'none');
   one(0.68, 1, y, h * 0.24, snow ? CASTLE.foot() : CASTLE.slateLow(), 'tiles');
-  one(0, 0.74, y + h * 0.22, h * 0.78, snow ? 'white' : CASTLE.slate(), snow ? 'none' : 'tiles');
+  one(0, 0.74, y + h * 0.22, h * 0.78, CASTLE.slate(), 'tiles');
+  if (!snow) return;
+  const at = spire(0, 0, 0.75 * Math.SQRT1_2, y + h * 0.22, y + h, 4, Math.PI / 4);
+  ringSnow(p, { sides: 4, lobes: 3, mid: 0.6, seed: 9, thick: 0.22, tip: 0.94, notch: 0.84, at: (t, k) => { const [u, v, q] = at(t, k); return [x + u * w, v, z + q * d]; } });
 }
 
 /** The keep behind the gatehouse: a broad lower hall with slate shoulders and four corner turrets, a tall upper hall with a steep crown between two
@@ -166,7 +171,8 @@ function keep(p: THREE.Object3D, gx: number, snow: boolean): void {
     const [x0, x1] = [gx + s * (upW / 2 - 0.02), gx + s * (w / 2 - 0.3)];
     const [z0, z1] = [front - 0.3, front - d + 0.3];
     const top = h + 1.5;
-    painted(poly(p, snow ? 'white' : CASTLE.slate(), [[x0, top, z0], [x0, top, z1], [x1, h + 0.2, z1], [x1, h + 0.2, z0]], [s, 1, 0]), snow ? 'none' : 'tiles');
+    painted(poly(p, CASTLE.slate(), [[x0, top, z0], [x0, top, z1], [x1, h + 0.2, z1], [x1, h + 0.2, z0]], [s, 1, 0]), 'tiles');
+    if (snow) littleSnow(p, x0, z0 + 0.03, z1 - 0.03, Math.abs(x1 - x0), top, h + 0.2, { small: false, lobe: 1.4, thick: 0.18 });
     for (const [z, o] of [[z0, 1], [z1, -1]] as const) painted(poly(p, CASTLE.stone(), [[x0, h, z], [x1, h, z], [x1, h + 0.2, z], [x0, top, z]], [0, 0, o]), 'stone');
     for (const tz of [front - 0.1, front - d + 0.1]) {
       const tx = gx + s * (w / 2 - 0.1);
@@ -277,8 +283,7 @@ function guestWing(p: THREE.Object3D, dx: number, doorW: number, snow: boolean):
   // The roofs: teal tiles on the wing, the bay's gable running back into them (it ends in the valley).
   const [ridge, rz, eave] = [h + 1.5, front - 0.8, 1.06];
   const zAt = (y: number): number => rz + ((ridge - y) / (ridge - h)) * eave;
-  const top: Tone = snow ? 'white' : teal;
-  const pat = snow ? 'none' : 'tiles';
+  const [top, pat] = [teal, 'tiles'] as const;
   const [xl, xr] = [dx - half - 0.2, dx + half];
   for (const s of [-1, 1] as const) {
     const zs = rz + s * eave;
@@ -287,18 +292,25 @@ function guestWing(p: THREE.Object3D, dx: number, doorW: number, snow: boolean):
     poly(p, wood, [[xl - 0.01, h - 0.14, zs], [xl - 0.01, h + 0.03, zs], [xl - 0.01, ridge + 0.04, rz], [xl - 0.01, ridge - 0.16, rz]], [-1, 0, 0]);
     painted(poly(p, wall, [[dx + s * half, h, front], [dx + s * half, h, front - 1.6], [dx + s * half, ridge - 0.05, rz]], [s, 0, 0]), 'plaster');
   }
-  openBox(p, half * 2 + 0.24, 0.12, 0.2, snow ? 'white' : CASTLE.tealLow(), dx - 0.1, ridge - 0.03, rz);
+  if (snow) {
+    const g = new THREE.Group();
+    g.position.set((xl + xr) / 2, 0, rz);
+    p.add(g);
+    gableSnow(g, { len: xr - xl + 0.04, run: eave, yAt: (u) => ridge + 0.02 - ((ridge - h) * u) / eave, seed: 21 });
+  } else openBox(p, half * 2 + 0.24, 0.12, 0.2, CASTLE.tealLow(), dx - 0.1, ridge - 0.03, rz);
   const [gw, low, peak, out] = [bayHalf + 0.22, h - 0.12, ridge - 0.08, zb + 0.2];
   for (const s of [-1, 1] as const) {
     painted(poly(p, top, [[dx, peak, out], [dx, peak, zAt(peak) - 0.04], [dx + s * gw, low, zAt(low) - 0.04], [dx + s * gw, low, out]], [s, 1, 0]), pat);
     poly(p, wood, [[dx, peak + 0.05, out + 0.01], [dx + s * gw, low + 0.05, out + 0.01], [dx + s * gw, low - 0.12, out + 0.01], [dx, peak - 0.17, out + 0.01]], [0, 0, 1]);
     poly(p, wood, [[dx + s * gw, low + 0.03, out + 0.01], [dx + s * gw, low + 0.03, front], [dx + s * gw, low - 0.12, front], [dx + s * gw, low - 0.12, out + 0.01]], [s, 0, 0]);
   }
+  if (snow) littleSnow(p, dx, out + 0.03, zAt(peak) - 0.04, gw, peak + 0.02, low + 0.02, { small: false, lobe: 1.2, thick: 0.17 });
   painted(poly(p, wall, [[dx - gw + 0.2, h - 0.05, zb], [dx + gw - 0.2, h - 0.05, zb], [dx, peak - 0.08, zb]], [0, 0, 1]), 'plaster');
   roundWindow(p, dx, h + 0.46, zb, 0.27);
   // A chimney on the west end.
   body(p, 0.5, 1.5, 0.5, stone, dx - half + 0.55, h + 0.5, rz - 0.2);
-  shell(p, 0.64, 0.14, 0.64, snow ? 'white' : CASTLE.foot(), dx - half + 0.55, h + 2.0, rz - 0.2);
+  shell(p, 0.64, 0.14, 0.64, CASTLE.foot(), dx - half + 0.55, h + 2.0, rz - 0.2);
+  if (snow) pillow(p, 0.72, 0.72, 0.26, dx - half + 0.55, h + 2.14, rz - 0.2);
 }
 
 /** The guest wing's back (it stands out past the town wall's yard face) and its west side above the wall. */
@@ -324,7 +336,8 @@ function castleYard(p: THREE.Object3D, gx: number, snow: boolean): void {
   ring(p, 0.5, 0.55, 0.55, CASTLE.trim(), wx, 0, wz, 'stone');
   disc(p, 0.44, 'navy', wx, 0.5, wz, 8).rotation.x = -Math.PI / 2;
   for (const s of [-1, 1]) tube(p, 0.04, 0.04, 1.1, 'walnut', wx + s * 0.48, 0, wz, 3);
-  ring(p, 0, 0.76, 0.55, snow ? 'white' : CASTLE.slate(), wx, 1.1, wz, snow ? 'none' : 'tiles');
+  ring(p, 0, 0.76, 0.55, CASTLE.slate(), wx, 1.1, wz, 'tiles');
+  if (snow) ringSnow(p, { sides: 4, seed: 6, thick: 0.1, at: spire(wx, wz, 0.76, 1.1, 1.65, 8, Math.PI / 8) });
   // Barrels and crates against the keep's front corner (west), a weapon rack and a hay cart (east of the well).
   for (const [x, z] of [[-2.9, -3.7], [-2.35, -3.85]] as const) {
     tube(p, 0.26, 0.26, 0.62, 'oak', gx + x, 0, z, 6);
@@ -336,7 +349,8 @@ function castleYard(p: THREE.Object3D, gx: number, snow: boolean): void {
   plate(p, 1.2, 0.08, 'walnut', rx, 1.0, -2.48);
   for (let i = 0; i < 3; i++) plate(p, 0.05, 1.45, i % 2 ? 'silver' : 'walnut', rx - 0.3 + i * 0.3, 0, -2.44);
   shell(p, 1.1, 0.5, 0.7, 'oak', gx - 4.4, 0.32, -3.3);
-  shell(p, 0.95, 0.4, 0.6, snow ? 'white' : 'gold', gx - 4.4, 0.82, -3.3);
+  shell(p, 0.95, 0.4, 0.6, STRAW, gx - 4.4, 0.82, -3.3);
+  if (snow) pillow(p, 1, 0.66, 0.2, gx - 4.4, 1.22, -3.3);
   for (const s of [-1, 1]) {
     const wheel = new THREE.Mesh(new THREE.CircleGeometry(0.32, 6), material('walnut'));
     wheel.rotation.y = s * (Math.PI / 2);

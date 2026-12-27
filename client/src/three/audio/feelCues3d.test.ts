@@ -27,8 +27,12 @@ describe('D18 feel cues', () => {
     expect(fightStepPitch(3)).toBeGreaterThan(fightStepPitch(2));
     expect(fightCue('finisher', 3).length).toBeGreaterThan(fightCue('hit', 1).length);
     expect(new Set((['swing', 'hit', 'finisher', 'kill'] as const).map((k) => JSON.stringify(fightCue(k)))).size).toBe(4);
-    for (const k of ['wake', 'clear', 'open', 'block', 'bell', 'burrow'] as const) soft(fightCue(k));
-    expect(new Set((['wake', 'clear', 'open', 'kill', 'hit', 'block', 'bell', 'burrow'] as const).map((k) => JSON.stringify(fightCue(k)))).size).toBe(8);
+    for (const k of ['wake', 'clear', 'open', 'block', 'bell', 'burrow', 'toll', 'ring'] as const) soft(fightCue(k));
+    expect(new Set((['wake', 'clear', 'open', 'kill', 'hit', 'block', 'bell', 'burrow', 'toll', 'ring'] as const).map((k) => JSON.stringify(fightCue(k)))).size).toBe(10);
+    // One low strike for the bell keeper's first beat, a higher one for the second.
+    const top = (k: 'toll' | 'ring'): number => Math.max(...fightCue(k).flatMap((p) => (p.t === 'tone' ? [p.f0] : [])));
+    expect(top('toll')).toBeLessThan(top('ring') / 2);
+    expect(fightCue('toll').every((p) => p.t !== 'tone' || !p.delay)).toBe(true);
   });
   it('the ceremony tone and the drum roll are soft and short', () => {
     soft(ceremonyTone());

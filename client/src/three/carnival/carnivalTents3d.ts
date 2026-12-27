@@ -13,6 +13,8 @@ import {
 } from './carnivalKit3d.ts';
 
 const BALLS: readonly Tone[] = [CORAL, MINT, CREAM, BLUE, HONEY, PLUM];
+/** A ball in a heap: the foot it rests on is never seen and is left out. */
+const heapBall = (p: P, r: number, tone: Tone, x: number, y: number, z: number): THREE.Group => turnedThing(p, ballProfile(r).slice(1), x, y, z, tone, 7);
 const ball = (p: P, r: number, tone: Tone, x: number, y: number, z: number, n = 7): THREE.Group => turnedThing(p, ballProfile(r), x, y, z, tone, n);
 
 /** A turned wooden knob on a mast. */
@@ -276,8 +278,8 @@ function clawStall(p: P, a: Tone, snow: boolean): void {
   roundCloth(cap, [[1.08, 0], [0.92, 0.2], [0.52, 0.36], [0.001, 0.42]], 0, 0, 4, [snow ? SNOW : a], { steps: 1, a0: Math.PI / 4, a1: Math.PI / 4 + Math.PI * 2 });
   ball(p, 0.15, HONEY, x, y1 + 0.6, z);
   // The heap and the claw.
-  [[-0.45, -0.4, 0], [-0.15, -0.42, 1], [0.18, -0.4, 2], [0.48, -0.38, 3], [-0.48, -0.08, 4], [0.47, -0.06, 1], [-0.46, 0.25, 3], [-0.14, 0.24, 2], [0.18, 0.26, 4], [0.48, 0.28, 5], [-0.3, 0.45, 0], [0.32, 0.46, 1]].forEach(([dx, dz, k]) => ball(p, 0.17, BALLS[k!]!, x + dx!, y0, z + dz!));
-  [[-0.3, -0.24, 2], [0.04, -0.24, 0], [0.32, -0.2, 1], [-0.28, 0.12, 1], [0.05, 0.1, 3]].forEach(([dx, dz, k]) => ball(p, 0.17, BALLS[k!]!, x + dx!, y0 + 0.25, z + dz!));
+  [[-0.45, -0.4, 0], [-0.15, -0.42, 1], [0.18, -0.4, 2], [0.48, -0.38, 3], [-0.48, -0.08, 4], [0.47, -0.06, 1], [-0.46, 0.25, 3], [-0.14, 0.24, 2], [0.18, 0.26, 4], [0.48, 0.28, 5], [-0.3, 0.45, 0], [0.32, 0.46, 1]].forEach(([dx, dz, k]) => heapBall(p, 0.17, BALLS[k!]!, x + dx!, y0, z + dz!));
+  [[-0.3, -0.24, 2], [0.04, -0.24, 0], [0.32, -0.2, 1], [-0.28, 0.12, 1], [0.05, 0.1, 3]].forEach(([dx, dz, k]) => heapBall(p, 0.17, BALLS[k!]!, x + dx!, y0 + 0.25, z + dz!));
   tube(p, 0.035, 0.035, 0.44, IRON, x + 0.05, y1 - 0.44, z, 5);
   turnedThing(p, [[0.05, 0], [0.14, 0.05], [0.14, 0.13], [0.05, 0.17]], x + 0.05, y1 - 0.58, z, IRON, 8);
   for (let k = 0; k < 3; k++) {

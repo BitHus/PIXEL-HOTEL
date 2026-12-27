@@ -4,6 +4,7 @@
 // level gate holds, its choice group is free, it is live (a rule reads its stat) and the points are there. Points are DERIVED (earned minus spent), never stored.
 // Ranks live in Player.skills = { ranks, respecs, tree?, freeReset? }. Gold only through the ledger (respec, unlearn). No node multiplies a gold amount.
 
+import { slowedLevel } from './levels.ts';
 import skillData from '../data/skills.json';
 import {
   SKILL_ACHIEVE_MAX,
@@ -109,10 +110,10 @@ export function skillNode(id: string): SkillNode | undefined {
 export type SkillRanks = Readonly<Record<string, number>>;
 type SkillsOwner = Pick<Player, 'level' | 'bookRewards' | 'skills'>;
 
-/** Points earned so far: 1 per level from SKILL_FIRST_LEVEL, + 1 per Book reward taken (max SKILL_BOOK_MAX), + 1 per SKILL_ACHIEVE_PER_POINT achievements claimed (max SKILL_ACHIEVE_MAX). */
+/** Points earned so far: 1 per level from SKILL_FIRST_LEVEL (slowed past level 30, levels.ts slowedLevel), + 1 per Book reward taken (max SKILL_BOOK_MAX), + 1 per SKILL_ACHIEVE_PER_POINT achievements claimed (max SKILL_ACHIEVE_MAX). */
 export function pointsEarned(level: number, bookRewardsTaken: number, achievementsClaimed = 0): number {
   return (
-    Math.max(0, level - SKILL_FIRST_LEVEL + 1) +
+    Math.max(0, slowedLevel(level) - SKILL_FIRST_LEVEL + 1) +
     Math.min(SKILL_BOOK_MAX, Math.max(0, bookRewardsTaken)) +
     Math.min(SKILL_ACHIEVE_MAX, Math.floor(Math.max(0, achievementsClaimed) / SKILL_ACHIEVE_PER_POINT))
   );
