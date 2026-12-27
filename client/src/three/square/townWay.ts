@@ -1,7 +1,7 @@
 // THE WAY IN WORDS (town list + guide lines, 22 Dec; vault 'De weg vinden' actions 1 and 4): where a place of the town is, said with things you
-// SEE there ("Past the fountain, the teal wagon"). Only true words: they are worked out from the town's own cells (shared townMap)
-// and from where the player stands, never left or right (the camera turns). A stall is named by what you see of it: its shape
-// and its goods (27 Dec: the sign boards are gone). Pure: no DOM, no time.
+// SEE there ("Past the fountain, the green arched sign"). Only true words: they are worked out from the town's own cells (shared townMap)
+// and from where the player stands, never left or right (the camera turns). A stall is named by its hanging SIGN, not its awning: in a snowy
+// festival the awnings are white, and three stalls have a wooden, slate or boat roof. Pure: no DOM, no time.
 import { townExits, townMap, type StallId, type TownExitView, type TownPin } from '@pixel-hotel/shared';
 
 /** A spot in cells. */
@@ -10,19 +10,19 @@ export interface Cell {
   row: number;
 }
 
-/** What each stall LOOKS like (stallModels3d.ts), the thing you see first: two or three plain words, every one different. */
-export const STALL_WORDS: Readonly<Record<StallId, string>> = {
-  seed_barrow: 'green striped rug',
-  plank_peg: 'open wood shed',
-  hoop_stave: 'boat of barrels',
-  chip_chisel: 'pale stone blocks',
-  loose_thread: 'house with coats',
-  square_anvil: 'smoking smithy',
-  odd_shelf: 'teal wagon',
-  parcel_counter: 'white parcel table',
-  hook_kettle: 'blue striped roof',
-  tinker_rack: 'rack of lanterns',
-  bolt_bobbin: 'hanging rugs',
+/** Each stall's sign: the colour and the shape of its plain board (stallEmblems.ts `shape`; the test keeps the two together). */
+export const SIGN_WORDS: Readonly<Record<StallId, string>> = {
+  seed_barrow: 'green arched sign',
+  plank_peg: 'red round sign',
+  hoop_stave: 'orange round sign',
+  chip_chisel: 'grey square sign',
+  loose_thread: 'purple square sign',
+  square_anvil: 'blue pointed sign',
+  odd_shelf: 'light blue arched sign',
+  parcel_counter: 'yellow pointed sign',
+  hook_kettle: 'blue round sign',
+  tinker_rack: 'orange arched sign',
+  bolt_bobbin: 'pink square sign',
 };
 
 /** This near (cells) a place is in view: no landmark needed. */
@@ -93,10 +93,9 @@ export function whereWords(from: Cell, to: Cell, self = ''): string {
 export function pinWay(from: Cell, p: Pick<TownPin, 'id' | 'kind' | 'col' | 'row' | 'stall'>): string {
   if (p.kind === 'fountain') return 'In the middle of town';
   const where = whereWords(from, p, p.kind === 'stall' || p.kind === 'event' ? '' : p.id);
-  if (p.kind === 'stall' && p.stall) return `${where}, the ${STALL_WORDS[p.stall]}`;
+  if (p.kind === 'stall' && p.stall) return `${where}, the ${SIGN_WORDS[p.stall]}`;
   if (p.kind === 'tavern') return `${where}, the lit door`;
-  if (p.kind === 'board') return `${where}, under a red roof`;
-  if (p.kind === 'hotel') return `${where}, beside the castle gate`;
+  if (p.kind === 'hotel' || p.kind === 'board') return `${where}, beside the castle gate`;
   return where;
 }
 

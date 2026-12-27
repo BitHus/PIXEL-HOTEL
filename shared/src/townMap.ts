@@ -6,7 +6,7 @@ import { BUILD_CELL, CARNIVAL_ENABLED, SQUARE_H, SQUARE_W } from './config.ts';
 import { PARK_EXIT_TO } from './townPark.ts';
 import {
   buildingCols, buildingRows, getStall, isCanalWater, lineCells, onBridge, SQUARE_BOARD_CELL, squareArchRect, squareHotelDoorRect, squareScene, squareTavernDoorRect, STALL_D, STALL_W,
-  STALLS, stallCells, stallFront, stallOpen, TOWN, type StallId, type TownCanal, type TownDistrict, type TownExit, type TownGround, type TownStreet,
+  STALLS, stallFront, stallOpen, TOWN, type StallId, type TownCanal, type TownDistrict, type TownExit, type TownGround, type TownStreet,
 } from './square.ts';
 import { paletteColor } from './palette.ts';
 import { festivalStallFront, type FestivalStall, type SquareFestival } from './squareFestival.ts';
@@ -139,7 +139,7 @@ export function townPins(event: FestivalStall | null = null): TownPin[] {
   for (const s of STALLS) {
     pins.push({
       id: s.id, kind: 'stall', name: s.sign, sub: stallOpen(s) ? s.seller.name : `${s.seller.name} (setting up)`,
-      col: s.cell.c + stallCells(s).w / 2, row: s.cell.r + stallCells(s).d / 2, walkTo: stallFront(s.id)!, stall: s.id,
+      col: s.cell.c + STALL_W / 2, row: s.cell.r + STALL_D / 2, walkTo: stallFront(s.id)!, stall: s.id,
     });
   }
   if (event)
@@ -162,7 +162,7 @@ export function townPin(id: string): TownPin | null {
 
 /** Everything the TOWN MAP panel draws, in cells. `carnival` as in townExits (the carnival's road shows open only while it is on). */
 export function townMap(carnival: boolean = CARNIVAL_ENABLED, park = false, event: FestivalStall | null = null): TownMapView {
-  const stalls = STALLS.map((s) => ({ id: s.id, rect: { c: s.cell.c, r: s.cell.r, w: stallCells(s).w, h: stallCells(s).d } }));
+  const stalls = STALLS.map((s) => ({ id: s.id, rect: { c: s.cell.c, r: s.cell.r, w: STALL_W, h: STALL_D } }));
   const looks = townFacades();
   const buildings = TOWN.buildings.map((b, i) => ({
     name: b.name, roof: b.roof, tavern: b.typeId === 'town_tavern', floors: b.floors, sign: looks[i]?.sign ?? null,
@@ -271,10 +271,6 @@ export interface LabelAsk {
   /** Lower = placed first (so it wins the room). Ties go by id. */
   priority: number;
   options: LabelOption[];
-  /** How far a stall's board rises over its pin: a label above keeps clear of it. */
-  rise?: number;
-  /** A second anchor for the same word: the road arrow of the same place. */
-  also?: { x: number; y: number; r: number };
 }
 
 export type LabelSide = 'below' | 'above' | 'right' | 'left';
@@ -294,7 +290,7 @@ export const LABEL_STEP = 12;
 export const boxesOverlap = (a: PxBox, b: PxBox): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 /** THE LABEL RULE: in priority order every ask tries its texts (preferred first) on four sides (below, above, right, left; below and
- * above slide sideways, right and left up or down, to stay on the board), close by and then one step farther out. A label is placed only when its whole box is on the board and overlaps no obstacle and
+ * above slide sideways to stay on the board), close by and then one step farther out. A label is placed only when its whole box is on the board and overlaps no obstacle and
  * no label placed before it; an ask that fits nowhere gets NO label (it hides: never clipped, never overlapping). Deterministic. */
 export function layoutLabels(board: { w: number; h: number }, asks: readonly LabelAsk[], obstacles: readonly PxBox[] = []): PlacedLabel[] {
   const placed: PlacedLabel[] = [];
@@ -306,19 +302,18 @@ export function layoutLabels(board: { w: number; h: number }, asks: readonly Lab
     for (const o of a.options) {
       if (done) break;
       if (!(o.w > 0) || !(o.h > 0) || o.w > board.w - 2 * g || o.h > board.h - 2 * g) continue;
-      // Close to the anchor first; then one step farther out (a dot that stands on another dot still gets its word); then by its own road arrow.
-      for (const [p, far] of [[a, 0], [a, LABEL_STEP], ...(a.also ? [[a.also, 0] as const] : [])] as const) {
+      // Close to the anchor first; then one step farther out (a dot that stands on another dot still gets its word).
+      for (const far of [0, LABEL_STEP]) {
         if (done) break;
         for (const side of LABEL_SIDES) {
-          const d = p.r + g + far;
-          let x = p.x - o.w / 2;
-          let y = p.y - o.h / 2;
-          if (side === 'below') y = p.y + d;
-          else if (side === 'above') y = p.y - d - (a.rise ?? 0) - o.h;
-          else if (side === 'right') x = p.x + d;
-          else x = p.x - d - o.w;
+          const d = a.r + g + far;
+          let x = a.x - o.w / 2;
+          let y = a.y - o.h / 2;
+          if (side === 'below') y = a.y + d;
+          else if (side === 'above') y = a.y - d - o.h;
+          else if (side === 'right') x = a.x + d;
+          else x = a.x - d - o.w;
           if (side === 'below' || side === 'above') x = clamp(x, g, board.w - g - o.w);
-          else y = clamp(y, g, board.h - g - o.h);
           const box: PxBox = { x: Math.round(x), y: side === 'above' ? Math.floor(y) : side === 'below' ? Math.ceil(y) : Math.round(y), w: o.w, h: o.h };
           if (box.x < g || box.y < g || box.x + box.w > board.w - g || box.y + box.h > board.h - g) continue;
           const wide = grown(box);
@@ -446,9 +441,8 @@ export function townBoardLayout(
     if (p.kind === 'stall' && stallWords-- <= 0) return;
     const text = p.kind === 'stall' ? stallShortLabel(p.name) : p.name;
     // TM6: in the denser town your tavern's word falls back to the short 'Tavern' where the long one finds no room (a narrow phone).
-    const texts = p.kind === 'tavern' ? [text, TAVERN_SHORT] : p.kind === 'hotel' ? [text, 'Hotel'] : [text];
-    const road = spots.exits[exits.findIndex((e) => e.label === p.name)];
-    asks.push({ id: p.id, x: s.x, y: s.y, r, ...(road ? { also: { x: road.x, y: road.y, r: px.exit } } : {}), ...(p.kind === 'stall' ? { rise: 14 * (px.pin / MAP_PX.pin) } : {}), priority: KIND_PRIORITY[p.kind] + (p.kind === 'stall' ? i : 0), options: texts.map((tx) => ({ text: tx, w: Math.ceil(measure(tx, big)), h: big ? px.bigLabelH : px.labelH })) });
+    const texts = p.kind === 'tavern' ? [text, TAVERN_SHORT] : [text];
+    asks.push({ id: p.id, x: s.x, y: s.y, r, priority: KIND_PRIORITY[p.kind] + (p.kind === 'stall' ? i : 0), options: texts.map((tx) => ({ text: tx, w: Math.ceil(measure(tx, big)), h: big ? px.bigLabelH : px.labelH })) });
   });
   const names = new Set(pins.map((p) => p.name));
   exits.forEach((e, i) => {

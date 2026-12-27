@@ -2,7 +2,7 @@
 // sellers, read from the shared stall data; the lobby's players plug in later with plates.addSource) and ticks them once a frame in a room.
 // The own avatar has no plate. In a run or the realm nothing shows. No rules here.
 import type * as THREE from 'three';
-import { BUILD_CELL, isSquareRoomId, NAMEPLATE_MODES, sellerSpot, STALLS, type GameAPI, type NameplateMode, type SquareView } from '@pixel-hotel/shared';
+import { BUILD_CELL, isSquareRoomId, NAMEPLATE_MODES, STALL_W, STALLS, type GameAPI, type NameplateMode, type SquareView } from '@pixel-hotel/shared';
 import { loadPrefs, savePrefs } from '../../api/prefs.ts';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import { U } from '../kit.ts';
@@ -10,6 +10,8 @@ import { floatAbove, headTopAt } from './blocky/heights.ts';
 import { BLOCKY } from './blocky/proportions.ts';
 import { Nameplates3d, worldPerPx, type PlatePerson } from './nameplate3d.ts';
 
+/** Where a stall's seller stands, in cells from the stall's top-left (the same spot as square/stalls3d.ts SELLER_Z). */
+const SELLER_Z = 1.02;
 const NAMES_LABEL: Record<NameplateMode, string> = { near: 'Near', all: 'All', off: 'Off' };
 
 export interface NameplateWire {
@@ -46,16 +48,15 @@ export function setupNameplates3d(h: {
       void h.api.getSquare().then((v) => (view = v)).catch(() => {});
     }
     for (const s of STALLS) {
-      // No boards on the stalls: the plate carries the stall's NAME too (near / on tap). A closed stall
+      // CS STALL EMBLEMS: the stall signs show a trade emblem, so the plate carries the stall's NAME too (near / on tap). A covered stall
       // has no seller yet: its plate is the stall name alone, over the counter.
       const open = !view || (view.stalls.find((v) => v.id === s.id)?.open ?? false);
-      const at = sellerSpot(s);
       const p: PlatePerson = {
         id: `seller:${s.id}`,
         kind: 'npc',
         name: open ? `${s.seller.name}, ${s.sign}` : `${s.sign} (soon)`,
         dist: 0,
-        head: { x: (at.x * BUILD_CELL) / U, y: (open ? head : 1.4) + at.up, z: (at.z * BUILD_CELL) / U },
+        head: { x: ((s.cell.c + STALL_W / 2) * BUILD_CELL) / U, y: open ? head : 1.4, z: ((s.cell.r + SELLER_Z) * BUILD_CELL) / U },
       };
       out.push(p);
     }

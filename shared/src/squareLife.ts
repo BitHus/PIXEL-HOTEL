@@ -16,7 +16,7 @@ import { DRINK_TYPES, FIXED_FOOD_TYPES, getMaterialType } from './materials.ts';
 import { lowStockMarks } from './refill.ts';
 import { rankInfo, renownRankOf } from './renown.ts';
 import {
-  buildingCols, buildingRows, fixedGoods, frontTable, getStall, goodsRows, SQUARE_BOARD_CELL, squareScene, STALLS, stallFrontCells, stallOpen, stallStock, weeklyPick, type OddRow, type SquareView, type StallId, type StallRow,
+  buildingCols, buildingRows, fixedGoods, frontTable, getStall, goodsRows, SQUARE_BOARD_CELL, squareScene, STALL_W, STALLS, stallFront, stallOpen, stallStock, weeklyPick, type OddRow, type SquareView, type StallId, type StallRow,
   type StallView,
 } from './square.ts';
 import { squareFestivalAt } from './squareFestival.ts';
@@ -225,15 +225,14 @@ export function squareFolk(day: number, count?: number): SquareFolk[] {
 
 const cellPoint = (c: number, r: number): Point => ({ x: c * BUILD_CELL + BUILD_CELL / 2, y: r * BUILD_CELL + BUILD_CELL / 2 });
 
-/** Where townsfolk browse: at most two cells in front of every stall (the one before the seller is yours), beside the well, in front of the board.
+/** Where townsfolk browse: the two side cells in front of every stall (the middle one is yours), beside the well, in front of the board.
  * Each comes with the way to face when standing there (y down: 'up' = toward the back wall). */
 export function folkStops(): { at: Point; face: 'up' | 'down' | 'left' | 'right' }[] {
   const out: { at: Point; face: 'up' | 'down' | 'left' | 'right' }[] = [];
   for (const s of STALLS) {
-    // Never the cell that hides the seller from the camera's first corner (south-east), nor yours.
-    const [mine, ...rest] = stallFrontCells(s);
-    const free = rest.filter((x) => x.c + x.r !== mine!.c + mine!.r + 1);
-    for (const x of free.slice(0, 2)) out.push({ at: cellPoint(x.c, x.r), face: s.face === 'right' ? 'left' : 'up' });
+    const front = stallFront(s.id)!;
+    const r = Math.floor(front.y / BUILD_CELL);
+    out.push({ at: cellPoint(s.cell.c, r), face: 'up' }, { at: cellPoint(s.cell.c + STALL_W - 1, r), face: 'up' });
   }
   // TOWN MAP slice 1: the fountain (its data footprint; SQ1 made it 6 x 6): its two sides and its front; then in front of the notice board.
   const f = squareScene().items.find((i) => i.typeId === 'square_fountain');

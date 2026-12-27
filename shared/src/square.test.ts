@@ -10,7 +10,7 @@ import { allOpen } from './staging.ts';
 import { rectInsideFloor } from './room.ts';
 import {
   everythingForSale, frontTable, getStall, goodsPrice, isSquareRoomId, onSquareArch, squareArchRect, squareArrival, squareArrivalFor, squareArrivalSpots, squareGrid, squarePath, squareScene,
-  onSquareTavernDoor, squareLookup, squareTavernArrival, squareViewItems, STALL_IDS, isStallType, sellerSpot, stallCells, stallFrontCells, stallFront, spotlightIds, stallGoods, stallOfItem, stallOpen, stallRect, stallStock, stallWares, STALLS,
+  onSquareTavernDoor, squareLookup, squareTavernArrival, squareViewItems, STALL_D, STALL_IDS, STALL_W, stallFront, spotlightIds, stallGoods, stallOfItem, stallOpen, stallRect, stallStock, stallWares, STALLS,
 } from './square.ts';
 import { folkStops, squareView } from './squareLife.ts';
 import { planSit, seatSpots } from './seats.ts';
@@ -174,8 +174,7 @@ describe('castle square room (CS1)', () => {
     for (const s of STALL_IDS) expect(rectInsideFloor(sc.room, stallRect(s)!)).toBe(true);
     // SQ1: the plaza benches are baked square pieces (square_bench) now: the room view draws no registered piece on the square.
     expect(squareViewItems(sc).every((i) => i.typeId === 'bench')).toBe(true);
-    // The boat lies in the canal: water nobody can walk on, so it needs no piece.
-    expect(sc.items.filter((i) => isStallType(i.typeId))).toHaveLength(STALLS.filter((s) => !s.afloat).length);
+    expect(sc.items.filter((i) => i.typeId === 'square_stall')).toHaveLength(STALLS.length);
   });
 
   it('no two stalls or pieces share a cell, and every customer cell is free', () => {
@@ -183,8 +182,8 @@ describe('castle square room (CS1)', () => {
     const grid = squareGrid(sc);
     const taken = new Set<string>();
     for (const s of STALLS)
-      for (let dc = 0; dc < stallCells(s).w; dc++)
-        for (let dr = 0; dr < stallCells(s).d; dr++) {
+      for (let dc = 0; dc < STALL_W; dc++)
+        for (let dr = 0; dr < STALL_D; dr++) {
           const k = `${s.cell.c + dc},${s.cell.r + dr}`;
           expect(taken.has(k), `${s.id} ${k}`).toBe(false);
           taken.add(k);
@@ -256,36 +255,13 @@ describe('castle square room (CS1)', () => {
       const to = stallFront(s)!;
       expect(squarePath(sc, from, to, grid), s).not.toBeNull();
       const r = stallRect(s)!;
-      // On the side the seller looks at, straight before the seller.
-      const def = getStall(s)!;
-      const at = sellerSpot(def);
-      if (def.face === 'right') expect(to.x).toBeGreaterThan(r.x + r.w - 1);
-      else expect(to.y).toBeGreaterThan(r.y + r.h - 1);
-      expect(Math.abs(def.face === 'right' ? to.y / BUILD_CELL - at.z : to.x / BUILD_CELL - at.x), s).toBeLessThanOrEqual(0.5);
+      expect(to.y).toBeGreaterThan(r.y + r.h - 1);
+      expect(r.w).toBe(STALL_W * BUILD_CELL);
+      expect(r.h).toBe(STALL_D * BUILD_CELL);
     }
     expect(onSquareArch(from)).toBe(false);
     expect(onSquareArch({ x: SQUARE_W * 16, y: SQUARE_H * BUILD_CELL - 8 })).toBe(true);
     expect(getStall('seed_barrow')?.seller.name).toBe('Wenna');
-  });
-
-  it('TOWN MARKET 27 DEC: every seller stands at the front edge of its own cells; no two stalls come within 2 free cells of each other', () => {
-    for (const s of STALLS) {
-      const { c, r, w, d } = stallCells(s);
-      const at = sellerSpot(s);
-      expect(at.x - c, s.id).toBeGreaterThan(0.35);
-      expect(c + w - at.x, s.id).toBeGreaterThan(0.35);
-      expect(at.z - r, s.id).toBeGreaterThan(0.35);
-      expect(r + d - at.z, s.id).toBeGreaterThan(0.35);
-      expect(stallFrontCells(s)).toHaveLength(s.face === 'right' ? d : w);
-    }
-    // A thumb never hits the neighbour: the goods are 2 cells apart, the sellers (what you tap) 4.
-    STALLS.forEach((a, i) => STALLS.slice(i + 1).forEach((b) => {
-      const [A, B] = [stallCells(a), stallCells(b)];
-      // The quay runs between the boat and the first stall on the shore: 1 cell of stone and the boat's own side.
-      const least = a.afloat || b.afloat ? 1 : 2;
-      expect(Math.max(B.c - A.c - A.w, A.c - B.c - B.w, B.r - A.r - A.d, A.r - B.r - B.d), `${a.id} x ${b.id}`).toBeGreaterThanOrEqual(least);
-      expect(Math.hypot(sellerSpot(a).x - sellerSpot(b).x, sellerSpot(a).z - sellerSpot(b).z), `${a.id} x ${b.id} sellers`).toBeGreaterThanOrEqual(4);
-    }));
   });
 
   it('SQ1 PLAZA DRESS: the fountain rim has 8 seats facing out, 6 plaza benches (baked square pieces) face the water, every seat is reachable from the arrival', () => {

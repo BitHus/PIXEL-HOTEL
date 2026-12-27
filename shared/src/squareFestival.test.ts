@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BUILD_CELL, MIDWINTER_ENABLED, SQUARE_H, SQUARE_W } from './config.ts';
 import { isPaletteName } from './palette.ts';
 import stallData from '../data/stalls.json';
-import { squareArrival, squareGrid, squareScene, STALLS, stallFrontCells, STALL_D, STALL_W, TOWN } from './square.ts';
+import { squareArrival, squareGrid, squareScene, STALLS, stallYard, STALL_D, STALL_W, TOWN } from './square.ts';
 import {
   FESTIVAL_STALL_UID, festivalStallFront, festivalStallRect, festivalOfVisit, festivalWithStall, onSquareCells, SQUARE_FESTIVALS, squareFestivalAt, withFestivalStall,
 } from './squareFestival.ts';
@@ -94,11 +94,14 @@ describe('BIG-ALL-6 EVENT STALL on the square (the festival brings its own booth
     expect(mw?.stall?.name).toBe('Midwinter stall');
   });
 
-  it('the booth stands on free square cells, off every stall, stall front, stander and door, and its front is free', () => {
+  it('the booth stands on free square cells, off every stall, stall front, side yard, stander and door, and its front is free', () => {
     const plain = squareGrid(squareScene());
     const taken = new Set<string>();
     for (const s of STALLS) {
-      for (const f of stallFrontCells(s)) taken.add(`${f.c},${f.r}`);
+      const front = stallFront(s.id)!;
+      taken.add(`${Math.floor(front.x / BUILD_CELL)},${Math.floor(front.y / BUILD_CELL)}`);
+      const y = stallYard(s);
+      if (y) for (const r of [0, 1]) taken.add(`${y.c},${y.r + r}`);
     }
     for (const st of TOWN.standers) for (const [c, r] of st.cells) taken.add(`${c},${r}`);
     for (const f of withStall) {
@@ -111,7 +114,7 @@ describe('BIG-ALL-6 EVENT STALL on the square (the festival brings its own booth
         for (let r = s.row; r < s.row + STALL_D; r++) {
           expect(onSquareCells(c, r)).toBe(true);
           expect(plain.blocked[r * plain.cols + c], `${f.season} cell ${c},${r}`).toBeFalsy();
-          expect(taken.has(`${c},${r}`), `${f.season} cell ${c},${r} is a stall front / stander`).toBe(false);
+          expect(taken.has(`${c},${r}`), `${f.season} cell ${c},${r} is a stall front / yard / stander`).toBe(false);
         }
       const front = festivalStallFront(s);
       expect(plain.blocked[Math.floor(front.y / BUILD_CELL) * plain.cols + Math.floor(front.x / BUILD_CELL)]).toBeFalsy();

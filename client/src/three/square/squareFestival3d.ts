@@ -6,9 +6,10 @@
 // with Effects Full and motion not reduced. About 2k baked triangles while a festival is on (squareTris.test.ts keeps the whole square under budget).
 // The square world is built by world.ts from the room alone, so square3d.ts sets the festival here BEFORE the room is shown.
 import * as THREE from 'three';
-import { fountainRect, SQUARE_BOARD_CELL, type FestivalStall, type PaletteName, type SquareFestival } from '@pixel-hotel/shared';
+import { fountainRect, SQUARE_BOARD_CELL, STALL_D, STALL_W, type FestivalStall, type PaletteName, type SquareFestival } from '@pixel-hotel/shared';
 import { box, cyl, mat } from '../kit.ts';
-import { giftHut } from './stallModels3d.ts';
+import { awningSnow } from './stallAwning3d.ts';
+import { booth, COUNTER_BACK, COUNTER_H, type Booth } from './stallBooths3d.ts';
 import { bakeHide } from './squareBake.ts';
 
 let current: SquareFestival | null = null;
@@ -56,16 +57,39 @@ function snowCaps(t: THREE.Object3D, w: number, wallH: number, lamps: readonly {
   }
 }
 
+/** BIG-ALL-6 THE EVENT STALL's build: a cloth counter under a gable awning with a lantern string (the stall booth kit, stallBooths3d.ts). */
+const EVENT_BOOTH: Booth = { counter: 'cloth', wood: 'walnut', string: true };
+/** The event stall's awning shape (snow lies on it in a snowy festival). */
+const EVENT_AWNING = 'gable' as const;
+
 /**
- * BIG-ALL-6: the festival's own stall (FestivalStall: cells), baked into the square's static mesh with the rest of the dressing: 0 draw calls.
- * TOWN MARKET 27 DEC: the tiny fir-green hut with red gifts of the owner's plan (stallModels3d.ts giftHut); no words on it (owner 26 Dec).
- * The seller doll and the tap boxes are in stalls3d.ts.
+ * BIG-ALL-6: the festival's own stall (FestivalStall: cells, awning colour), in the stall's frame like stalls3d.ts (x 0..3 along the
+ * counter, z 0 = the back), baked into the square's static mesh with the rest of the dressing: 0 draw calls. On the counter: little
+ * lanterns (glow) and wrapped parcels; snow on the canopy in a snowy festival.
+ * The seller doll and the tap box are in stalls3d.ts; no words on it (owner 26 Dec). Code-built from the kit, no new art asset. About 1.2k triangles.
  */
 function eventStall(t: THREE.Object3D, f: SquareFestival, s: FestivalStall): void {
   const g = new THREE.Group();
   g.position.set(s.col, 0, s.row);
-  giftHut(g, f.bulbs.map((b) => mat(b as PaletteName, 1.2)), f.snow);
-  t.add(bakeHide(g, 'down'));
+  booth(g, EVENT_BOOTH, s.awning, false, EVENT_AWNING, 'stripe');
+  if (f.snow) {
+    const snow = new THREE.Group();
+    awningSnow(snow, STALL_W, EVENT_AWNING);
+    g.add(bakeHide(snow, 'down'));
+  }
+  const top = COUNTER_H + 0.06;
+  const z = (COUNTER_BACK + STALL_D - 0.18) / 2;
+  // Three little lanterns (a glowing glass in a dark frame), two wrapped parcels with a ribbon.
+  for (const x of [0.55, 1.5, 2.45]) {
+    box(g, 0.2, 0.04, 0.2, 'outline', x, top, z, 0);
+    box(g, 0.14, 0.2, 0.14, mat(f.bulbs[0] as PaletteName, 1.6), x, top + 0.04, z, 0);
+    box(g, 0.2, 0.04, 0.2, 'outline', x, top + 0.24, z, 0);
+  }
+  for (const [x, c] of [[1.0, f.bulbs[1] ?? 'crimson'], [2.0, f.bulbs[3] ?? 'sky']] as const) {
+    box(g, 0.2, 0.16, 0.18, c as PaletteName, x, top, z + 0.16, 0);
+    box(g, 0.04, 0.17, 0.19, 'gold', x, top, z + 0.16, 0);
+  }
+  t.add(g);
 }
 
 /** Adds the festival's dressing to the square's static template `t` (world units = cells). Baked with it by squareWorld3d.ts. */

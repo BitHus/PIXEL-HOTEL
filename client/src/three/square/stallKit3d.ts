@@ -1,10 +1,11 @@
 // THE STALLS' OWN KIT (24 Dec, owner's stall sheets Desktop/Bladen/kraam-*.png): one calm timber, true cream cloth, one way of joining, so
-// twelve very different places still look like one market. Shapes come from the sheets, the orange cast of the sheets does not: wood is a
+// eleven very different stalls still look like one market. Shapes come from the sheets, the orange cast of the sheets does not: wood is a
 // warm honey brown, cloth is off-white, iron is grey, and only a lantern or a fire glows. The camera always looks down at 30 degrees, so
-// undersides are left out. Stall frame: x 0..w to the east, z 0..d to the south (its cells on the map), y up. Baked into one mesh a stall. No rules here.
+// undersides are left out. Stall frame: x 0..3 along the counter, z 0 = the back edge, y up. Baked into one mesh a stall. No rules here.
 import * as THREE from 'three';
 import { painted, type Pattern } from '../nature/paint3d.ts';
-import { boxFaces, plate, poly, tube, type Tone } from './townPieces3d.ts';
+import { COUNTER_H } from './stallBooths3d.ts';
+import { boxFaces, poly, tube, type Tone } from './townPieces3d.ts';
 
 export type T = THREE.Object3D;
 export type V3 = [number, number, number];
@@ -35,6 +36,8 @@ export const IRON = shade('#555d72');
 export const STONE = shade('#9ba3b1');
 export const STONE_L = shade('#c2c8d1');
 export const STONE_D = shade('#7b8496');
+/** The mason's piers: a paler, warmer stone than the blocks he sells. */
+const PIER = [shade('#b3aaa0'), shade('#a69d95'), shade('#beb5aa')] as const;
 export const BRASS = shade('#c79a45');
 export const LEAF = shade('#69a84a');
 export const LEAF_D = shade('#3f7a41');
@@ -208,12 +211,78 @@ export function lobes(t: T, edge: readonly V3[], drop: number, tone: (i: number)
   }
 }
 
+/** The four corners of the common frame. */
+export const POST = { x0: 0.14, x1: 2.86, z0: 0.12, z1: 1.24 } as const;
+export const COUNTER_TOP = COUNTER_H;
+/** The low bench at the back: the stock side stands on it. */
+export const BENCH_TOP = 0.62;
+
+export interface FrameOpts {
+  /** The posts' height (front, back). */
+  h?: readonly [number, number];
+  /** Stone piers instead of timber posts. */
+  stone?: boolean;
+  /** The counter: from x0 to x1 (default the whole width). */
+  counter?: readonly [number, number];
+  braces?: boolean;
+}
+
+/** The frame every stall shares: four chunky posts on feet with a joint block at counter height, a planked counter in front, low planked sides,
+ * the stock bench at the back, beams on top, knee braces and the seller's step. Finished on all four sides. */
+export function frame(t: T, o: FrameOpts = {}): void {
+  const [hf, hb] = o.h ?? [2.26, 2.26];
+  const { x0, x1, z0, z1 } = POST;
+  for (const x of [x0, x1])
+    for (const [z, h] of [[z0, hb], [z1, hf]] as const) {
+      if (o.stone) {
+        // Pale cut stones on a broad foot, each a little smaller and turned a hair.
+        chunk(t, 0.4, 0.42, 0.38, PIER[1], x, 0, z, 0.05, 0.02);
+        const n = 3;
+        const each = (h - 0.42) / n;
+        for (let k = 0; k < n; k++) chunk(t, 0.33 + (k === 2 ? 0.05 : 0), each, 0.31 + (k === 2 ? 0.05 : 0), PIER[(k + (x > 1 ? 1 : 0) + (z > 1 ? 1 : 0)) % 3]!, x, 0.42 + each * k, z, 0.035).rotation.y = ((k + (x > 1 ? 1 : 0)) % 2 ? 1 : -1) * 0.05;
+        continue;
+      }
+      chunk(t, 0.34, 0.24, 0.34, WOOD_L, x, 0, z, 0.05, 0.025);
+      stick(t, 0.21, h - 0.2, 0.21, WOOD, x, 0.2, z);
+      chunk(t, 0.29, 0.2, 0.29, WOOD_L, x, 0.72, z, 0.04);
+    }
+  // Low sides and the bench: planks, open above.
+  for (const x of [x0, x1]) painted(boxFaces(t, 0.09, 0.52, z1 - z0 - 0.12, WOOD, x, 0.1, (z0 + z1) / 2, [0, 1, 2]), 'planks');
+  painted(boxFaces(t, x1 - x0 - 0.12, BENCH_TOP - 0.06, 0.34, WOOD, 1.5, 0, 0.16, [4, 5]), 'planks');
+  block(t, x1 - x0 - 0.12, 0.06, 0.46, WOOD_L, 1.5, BENCH_TOP - 0.06, 0.16);
+  // The counter.
+  const [cx0, cx1] = o.counter ?? [0.05, 2.95];
+  const cx = (cx0 + cx1) / 2;
+  const cw = cx1 - cx0;
+  painted(boxFaces(t, cw - 0.16, COUNTER_TOP - 0.1, 0.46, WOOD, cx, 0, 1.55, [0, 1, 4, 5]), 'planks');
+  block(t, cw - 0.1, 0.12, 0.54, WOOD_D, cx, 0, 1.55);
+  block(t, cw, 0.1, 0.66, WOOD_L, cx, COUNTER_TOP - 0.1, 1.53);
+  block(t, 1.0, 0.15, 0.64, WOOD_D, 1.5, 0, 0.8);
+  // A plank floor: the roof opens round the player, and grass inside a shop looked unfinished.
+  painted(boxFaces(t, x1 - x0, 0.04, z1 - z0, WOOD_D, 1.5, 0, (z0 + z1) / 2, [2]), 'planks');
+  // Beams and braces.
+  const wood = WOOD_D;
+  for (const [z, h] of [[z0, hb], [z1, hf]] as const) {
+    block(t, x1 - x0 + 0.34, 0.17, 0.17, wood, 1.5, h - 0.16, z);
+    if (o.braces !== false && !o.stone) for (const s of [-1, 1]) beam(t, [1.5 + s * 1.31, h - 0.6, z], [1.5 + s * 0.92, h - 0.1, z], 0.13, WOOD);
+  }
+  for (const x of [x0, x1]) beam(t, [x, hb - 0.08, z0], [x, hf - 0.08, z1], 0.15, wood);
+}
+
 /** A lantern hanging from (x, y, z), y = its hook: iron cap and foot, warm white glass. */
 export function lantern(t: T, x: number, y: number, z: number, s = 1, cap: Tone = IRON, rod = 0.1): void {
   stick(t, 0.03, rod, 0.03, IRON, x, y - rod, z);
   round(t, 0.03, 0.13 * s, 0.1 * s, cap, x, y - rod - 0.1 * s, z, 6);
   tube(t, 0.095 * s, 0.08 * s, 0.2 * s, GLASS, x, y - rod - 0.3 * s, z, 6);
   tube(t, 0.1 * s, 0.1 * s, 0.045 * s, cap, x, y - rod - 0.34 * s, z, 6);
+}
+
+/** Where the stall's post lantern hangs (stall frame): in front of the right post, past the roof's edge, so it shows from the camera; the
+ * night pool on the cobbles lies under it (townNight3d.ts). */
+export const POST_LAMP = { x: 2.96, z: 1.86, y: 1.98 } as const;
+export function postLantern(t: T): void {
+  beam(t, [POST.x1, POST_LAMP.y + 0.04, POST.z1], [POST_LAMP.x, POST_LAMP.y + 0.02, POST_LAMP.z + 0.04], 0.06, WOOD_D);
+  lantern(t, POST_LAMP.x, POST_LAMP.y, POST_LAMP.z, 1.15);
 }
 
 /** An open crate: four boards and a dark inside; y = its foot. */
@@ -223,69 +292,11 @@ export function crate(t: T, w: number, h: number, d: number, x: number, y: numbe
   boxFaces(t, w, 0.02, d, inside, x, y + h * 0.86, z, [2]);
 }
 
-/** ONE KIND OF HOUSE for the smith, the carpenter and the weaver (27 Dec): a roof of two slopes with thick edges over the box x0..x1, z0..z1 (roof edge),
- * its ridge along x or z; `gable` = what closes the two ends (null = open to the rafters). */
-export interface RoofBox { x0: number; x1: number; z0: number; z1: number; eave: number; ridge: number; along: 'x' | 'z' }
-/** A point of the roof's top: `u` 0..1 along the ridge, `s` -1..1 from one eave over the ridge (0) to the other, `up` above it. */
-export function onRoof(r: RoofBox, u: number, s: number, up = 0): V3 {
-  const y = r.ridge - Math.abs(s) * (r.ridge - r.eave) + up;
-  return r.along === 'x' ? [r.x0 + (r.x1 - r.x0) * u, y, (r.z0 + r.z1) / 2 + (s * (r.z1 - r.z0)) / 2] : [(r.x0 + r.x1) / 2 + (s * (r.x1 - r.x0)) / 2, y, r.z0 + (r.z1 - r.z0) * u];
-}
-export function saddleRoof(t: T, r: RoofBox, tone: Tone, edge: Tone, pattern: Pattern, inset = 0.24, gable: Tone | null = null): void {
-  const low: V3 = [(r.x0 + r.x1) / 2, 0, (r.z0 + r.z1) / 2];
-  for (const s of [-1, 1]) {
-    skin(t, [[onRoof(r, 0, 0), onRoof(r, 1, 0)], [onRoof(r, 0, s), onRoof(r, 1, s)]], () => tone, low, pattern);
-    // The thick lower edge and the two sloping ones.
-    beam(t, onRoof(r, 0, s, -0.05), onRoof(r, 1, s, -0.05), 0.12, edge);
-    for (const u of [0, 1]) beam(t, onRoof(r, u, s, -0.03), onRoof(r, u, 0, -0.03), 0.13, edge);
-  }
-  if (!gable) return;
-  const k = 1 - (2 * inset) / (r.along === 'x' ? r.z1 - r.z0 : r.x1 - r.x0);
-  for (const [u, o] of [[0, -1], [1, 1]] as const) {
-    const back = ((o * inset) / (r.along === 'x' ? r.x1 - r.x0 : r.z1 - r.z0)) * -1;
-    const out: V3 = r.along === 'x' ? [o, 0, 0] : [0, 0, o];
-    const [a, b, c] = [onRoof(r, u + back, -k, -0.03), onRoof(r, u + back, k, -0.03), onRoof(r, u + back, 0, -0.03)];
-    painted(poly(t, gable, [a, b, c], out), 'plaster');
-    // Down behind the wall's top rail, so no light shows between them.
-    painted(poly(t, gable, [[a[0], a[1] - 0.3, a[2]], [b[0], b[1] - 0.3, b[2]], b, a], out), 'plaster');
-  }
-}
-/** Thick clean snow over both slopes, its lower edge uneven; the roof still shows under it. */
-export function roofSnow(t: T, r: RoofBox, reach = 0.8, n = 5): void {
-  const uneven = [0.92, 1.06, 0.88, 1.1, 0.96, 1.04];
-  const low: V3 = [(r.x0 + r.x1) / 2, 0, (r.z0 + r.z1) / 2];
-  for (const s of [-1, 1]) {
-    const us = Array.from({ length: n + 1 }, (_, i) => 0.02 + (0.96 * i) / n);
-    skin(t, [us.map((u) => onRoof(r, u, 0, 0.13)), us.map((u, i) => onRoof(r, u, s * reach * uneven[(i + (s > 0 ? 2 : 0)) % 6]!, 0.09))], () => SNOW, low);
-  }
-}
-export const SNOW = shade('#ffffff');
-/** A small heap of snow against something. */
-export function heap(t: T, x: number, y: number, z: number, r: number, h = 0.12): void {
-  tube(t, r * 0.45, r, h, SNOW, x, y, z, 6);
-  lid(t, r * 0.45, SNOW, x, y + h, z, 6);
-}
-
-/** A timbered plaster wall on a stone foot, flat on the plane its face looks from: `at` = its left foot corner seen from outside. */
-export function timberWall(t: T, x: number, z: number, len: number, h: number, yaw: number, posts = 3): void {
-  const g = new THREE.Group();
-  g.position.set(x, 0, z);
-  g.rotation.y = yaw;
-  t.add(g);
-  painted(boxFaces(g, len, 0.36, 0.1, STONE, len / 2, 0, 0, [2, 4]), 'stone');
-  painted(boxFaces(g, len, h - 0.36, 0.02, CLOTH, len / 2, 0.36, 0, [4]), 'plaster');
-  for (const y of [0.36, h - 0.14]) boxFaces(g, len, 0.13, 0.07, WOOD_D, len / 2, y, 0.02, [2, 3, 4]);
-  for (let i = 0; i < posts; i++) boxFaces(g, 0.15, h - 0.4, 0.09, WOOD_D, 0.08 + ((len - 0.16) * i) / (posts - 1), 0.38, 0.03, [0, 1, 4]);
-}
-/** A small lit window in a wall's face at (x, y, z), looking along `yaw`. */
-export function litWindow(t: T, x: number, y: number, z: number, yaw: number, w = 0.46, h = 0.5): void {
-  const g = new THREE.Group();
-  g.position.set(x, y, z);
-  g.rotation.y = yaw;
-  t.add(g);
-  boxFaces(g, w + 0.16, h + 0.16, 0.08, WOOD_D, 0, -0.08, 0, [0, 1, 2, 4]);
-  plate(g, w, h, GLASS, 0, 0, 0.045);
-  plate(g, 0.05, h, WOOD_D, 0, 0, 0.05);
-  plate(g, w, 0.05, WOOD_D, 0, h / 2 - 0.025, 0.05);
-  boxFaces(g, w + 0.24, 0.07, 0.16, WOOD_L, 0, -0.13, 0.04, [0, 1, 2, 4]);
+/** Where the small two-sided emblem sign hangs: from an iron arm on the left front post, square to the counter, clear of the roof's edge and
+ * over the heads (stalls3d.ts puts the picture there). */
+export const STALL_SIGN = { x: 0.03, w: 0.5, h: 0.56, y: 1.42, z: 1.76 } as const;
+export function signArm(t: T): void {
+  const y = STALL_SIGN.y + STALL_SIGN.h + 0.03;
+  block(t, 0.05, 0.05, 0.86, IRON, STALL_SIGN.x, y, 1.6);
+  for (const d of [-0.16, 0.16]) stick(t, 0.02, 0.05, 0.03, IRON, STALL_SIGN.x, y - 0.045, STALL_SIGN.z + d);
 }
