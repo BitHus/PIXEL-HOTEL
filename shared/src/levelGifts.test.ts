@@ -94,6 +94,8 @@ describe('level gifts: taking them', () => {
     const s = at(5);
     const got = pickLevelGift(s, 5, 'lamp', 1)!;
     expect(count(got, 'lamp')).toBe(count(s, 'lamp') + 1);
+    expect(levelCard(got).rows.find((r) => r.level === 5)).toMatchObject({ state: 'taken', chosen: 'lamp' });
+    expect(levelCard(s).rows.find((r) => r.level === 5)!.chosen).toBeUndefined();
     expect(pickLevelGift(got, 5, 'rug', 1)).toBeNull();
   });
   it('any order of levelling and taking gives every gift exactly once, never gems or gold', () => {

@@ -33,6 +33,7 @@ export function sendOutErrorText(error: string): string {
   if (error === 'network') return 'No connection to the server. Nothing changed';
   if (error === 'rate_limited') return 'Wait a minute, then try again';
   if (error === 'unauthorized') return 'Sign in first (Menu, Account)';
+  if (error === 'not_found') return 'The list has changed. Look again';
   if (error === 'no_player') return 'No player has that name any more';
   return 'That did not work. You can close your door (Menu, Online)';
 }
@@ -72,8 +73,12 @@ export function createSendOut3d(d: SendOutDeps): SendOut3d {
   }
 
   async function letBack(p: SentOutPlayer): Promise<void> {
-    const r = await d.cloud.block({ id: p.id, blocked: false });
-    if (!r.ok) return d.toast(sendOutErrorText(r.error));
+    const r = await d.cloud.block({ id: p.id, at: p.at, blocked: false });
+    if (!r.ok) {
+      d.toast(sendOutErrorText(r.error));
+      if (r.error === 'not_found' && listBox) await renderList(listBox);
+      return;
+    }
     if (p.name) names().delete(p.name);
     d.toast(`${p.name ?? 'That player'} can visit you again`);
     d.changed();

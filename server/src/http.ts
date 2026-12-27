@@ -337,7 +337,8 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
       const body = parseJson(await readBody(req, SMALL_BODY_MAX));
       // SEND OUT (27 Dec): by public name, or back in by the list's row id; the username form stays for older callers.
       if (body.id !== undefined) {
-        if (body.blocked !== false || !unblockById(db, who.accountId, body.id)) throw new HttpError(400, 'bad_request');
+        const r = body.blocked === false ? unblockById(db, who.accountId, body.id, body.at) : 'bad_request';
+        if (r !== 'ok') throw new HttpError(r === 'not_found' ? 404 : 400, r);
       } else if (body.publicName !== undefined) {
         const r = setBlockByPublicName(db, who.accountId, body.publicName, body.blocked, t);
         if (r !== 'ok') throw new HttpError(r === 'no_player' ? 404 : 400, r);

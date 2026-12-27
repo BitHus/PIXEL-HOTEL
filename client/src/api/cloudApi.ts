@@ -117,7 +117,7 @@ export function createCloudApi(cfg: CloudConfig, storage: SaveStorage, fetchFn: 
     },
     async sentOut() {
       const r = await call(API_PATHS.roomsBlocks, 'GET', undefined, (b): b is { players: SentOutPlayer[] } =>
-        isObj(b) && Array.isArray(b.players) && b.players.every((p) => isObj(p) && typeof p.id === 'number' && (p.name === null || typeof p.name === 'string')));
+        isObj(b) && Array.isArray(b.players) && b.players.every((p) => isObj(p) && typeof p.id === 'number' && typeof p.at === 'number' && (p.name === null || typeof p.name === 'string')));
       return r.ok ? { ok: true, value: r.value.players } : r;
     },
     giftBox: () =>

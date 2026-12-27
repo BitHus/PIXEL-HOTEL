@@ -99,6 +99,6 @@
     {"level":97,"materials":{"mithril_bar":4}},
     {"level":98,"furniture":["feast_table"]},
     {"level":99,"materials":{"star_lantern":10}},
-    {"level":100,"later":"The hearthkeeper's cloak","icon":"look"}
+    {"level":100,"later":"The hearthkeeper's cloak","icon":"cloak"}
   ]
 }

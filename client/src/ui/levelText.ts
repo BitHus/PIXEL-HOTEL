@@ -27,7 +27,8 @@ export const giftName = (id: string): string => (isMaterialId(id) ? getMaterialT
 export const thingText = (t: GiftThing): string => (t.n > 1 ? `${t.n} × ${t.name}` : t.name);
 
 /** What a level gives, e.g. "3 × Carrot seed" or "Choose 1: Rug, Lamp or Potted flowers". */
-export function giftText(g: LevelGift): string {
+export function giftText(g: LevelGift & Pick<LevelGiftRow, 'chosen'>): string {
+  if (g.chosen) return giftName(g.chosen);
   if (g.later ?? g.opens) return (g.later ?? g.opens)!;
   const names = giftThings([g]).map(thingText);
   if (!g.pick) return names.join(', ');

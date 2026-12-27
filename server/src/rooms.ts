@@ -209,16 +209,16 @@ export function setBlockByPublicName(db: Db, ownerId: number, rawName: unknown, 
   return 'ok';
 }
 
-/** Lets a player back in by the row id of listBlocks; only ever the owner's own row. False = bad input. */
-export function unblockById(db: Db, ownerId: number, id: unknown): boolean {
-  if (typeof id !== 'number' || !Number.isSafeInteger(id)) return false;
-  db.prepare('DELETE FROM visit_blocks WHERE rowid = ? AND owner_id = ?').run(id, ownerId);
-  return true;
+/** Lets a player back in by the row of listBlocks; only ever the owner's own row. SQLite uses a row id again, so the time it was made must match too:
+ *  a list from before never lets somebody else in ('not_found'). */
+export function unblockById(db: Db, ownerId: number, id: unknown, at: unknown): 'ok' | 'bad_request' | 'not_found' {
+  if (!Number.isSafeInteger(id) || !Number.isSafeInteger(at)) return 'bad_request';
+  return db.prepare('DELETE FROM visit_blocks WHERE rowid = ? AND owner_id = ? AND created_at = ?').run(id, ownerId, at).changes > 0 ? 'ok' : 'not_found';
 }
 
-/** The players this owner sent out, newest first: the row id and the public name now (null after a reset). Never a login name or account id. */
+/** The players this owner sent out, newest first: the row id, when, and the public name now (null after a reset). Never a login name or account id. */
 export function listBlocks(db: Db, ownerId: number): SentOutPlayer[] {
-  return db.prepare('SELECT b.rowid AS id, a.public_name AS name FROM visit_blocks b JOIN accounts a ON a.id = b.blocked_id WHERE b.owner_id = ? ORDER BY b.created_at DESC, b.rowid DESC').all(ownerId) as SentOutPlayer[];
+  return db.prepare('SELECT b.rowid AS id, b.created_at AS at, a.public_name AS name FROM visit_blocks b JOIN accounts a ON a.id = b.blocked_id WHERE b.owner_id = ? ORDER BY b.created_at DESC, b.rowid DESC').all(ownerId) as SentOutPlayer[];
 }
 
 export function isBlocked(db: Db, ownerId: number, visitorId: number): boolean {

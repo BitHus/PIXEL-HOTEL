@@ -1,6 +1,6 @@
 // LEVEL GIFTS: the level card (a tap on your level). One thing at a time on top: what waits (Take all), then each choice of 1 of 3, else the
 // next gift. Under it the next milestone, then the coming levels (all of them on request). Only draws; the rows come from GameAPI.
-import type { LevelCard, LevelGiftRow } from '@pixel-hotel/shared';
+import { getClothing, type LevelCard, type LevelGiftRow } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
 import { gainIconUrl } from './itemIcon.ts';
 import { giftExtras, giftText, giftThings, thingText, type GiftThing } from './levelText.ts';
@@ -52,7 +52,9 @@ export function createLevelPanel(parent: HTMLElement, takeAll: () => Promise<str
   const face = (r: LevelGiftRow): HTMLElement => {
     const box = el('div', 'lvl-face');
     const things = giftThings([r]);
-    if (things.length === 0) box.append(pixelIcon((r.icon as IconName | undefined) ?? 'star'));
+    if (r.chosen) box.append(pic(r.chosen));
+    else if (r.icon && getClothing(r.icon)) box.append(pic(r.icon));
+    else if (things.length === 0) box.append(pixelIcon((r.icon as IconName | undefined) ?? 'star'));
     else box.append(pic(things[0]!.id));
     return box;
   };

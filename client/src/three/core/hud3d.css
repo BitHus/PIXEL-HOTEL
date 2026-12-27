@@ -609,6 +609,8 @@ body.in-mine3d #ui .first-ten.compact.ui-panel {
   }
   #ui .hud3d-night:has(.hud3d-rush:not([hidden])) > :first-child { display: none; }
   #ui .hud3d-rush:not([hidden]) { margin-top: 0; padding: 0 3px; font-size: 12px; }
+}
+@media (min-width: 421px) and (max-width: 580px) {
   #ui .hud3d-top:has(.hud3d-goldpill:not([hidden])):has(.hud3d-night:not([hidden])) {
     gap: 5px;
   }
@@ -1346,4 +1348,21 @@ body.in-realm3d #ui .quest-card.quest-card,
 #ui .hud3d-pill.hud3d-gems .hud3d-pill-n {
   font-size: calc(var(--hud-num) + 2px);
   color: #fff6e0;
+}
+
+/* SPEELTEST 27 DEC: on a phone the sign, both pills and the Menu disc do not fit beside the player chip (the sign lay on the level button, a tap
+   opened the tavern). The rare gold hangs small under the gems. */
+@media (max-width: 420px) {
+  #ui .hud3d-top > .hud3d-pill.hud3d-goldpill:not([hidden]) {
+    position: absolute;
+    top: 50px;
+    right: 58px;
+    height: 28px;
+    padding: 0 8px 0 4px;
+    gap: 4px;
+    font-size: 14px;
+  }
+  #ui .hud3d-top > .hud3d-pill.hud3d-goldpill > :is(.pixel-icon, img) { width: 20px; height: 20px; }
+  /* 44 px to tap, down from the pill: the gems keep their own. */
+  #ui .hud3d-top > .hud3d-pill.hud3d-goldpill::after { content: ''; position: absolute; inset: 0 0 -16px; }
 }
