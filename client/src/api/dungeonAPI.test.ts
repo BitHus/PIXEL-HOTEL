@@ -324,7 +324,7 @@ describe('a run in the game', () => {
 
   it('the dungeon hint shows when the shop has nothing to sell, and goes once you go in', async () => {
     const { api } = open(stateWith(100, { hintsDone: 3 }));
-    expect(await api.currentHint()).toMatch(/Dungeon/);
+    expect(await api.currentHint()).toMatch(/crypt run/);
     await api.dungeonStart();
     // The next quest (step 9b) is the farm.
     expect(await api.currentHint()).toMatch(/farm/);
