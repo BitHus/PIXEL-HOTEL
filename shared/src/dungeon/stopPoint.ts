@@ -44,22 +44,27 @@ const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n ==
 const both = (things: number, gems: number): string => [things > 0 ? count(things, 'item') : '', gems > 0 ? count(gems, 'gem') : ''].filter(Boolean).join(' and ');
 const money = (b: RunBag): number => b.gold + b.gems;
 
-function carryText(r: Pick<DungeonRun, 'bag' | 'banked'>): string {
-  const now = both(bagThings(r.bag), money(r.bag));
+function withMeals(text: string, meals: number): string {
+  return meals ? [text, count(meals, 'meal')].filter(Boolean).join(' and ') : text;
+}
+
+function carryText(r: DungeonRun): string {
+  const now = withMeals(both(bagThings(r.bag), money(r.bag)), r.place === 'mine' ? 0 : r.player.food.length);
   const safe = both(bagThings(r.banked), money(r.banked));
   if (!safe) return now || 'Nothing yet';
   return now ? `${now}. Already safe: ${safe}` : `Nothing at risk. Already safe: ${safe}`;
 }
 
 function riskText(r: DungeonRun): { text: string; calm: boolean } {
-  if (bagThings(r.bag) + money(r.bag) === 0) return { text: 'Nothing to lose yet', calm: true };
+  const meals = r.place === 'mine' ? 0 : r.player.food.length;
+  if (bagThings(r.bag) + money(r.bag) + meals === 0) return { text: 'Nothing to lose yet', calm: true };
   if (r.place === 'mine') {
     if (cartBanksHere(r)) return { text: 'Nothing: the ore cart takes your bag up first', calm: true };
     const ore = carriedOutSplit(bagLoot(r.bag)).lost.reduce((a, l) => a + l.qty, 0);
     return ore > 0 ? { text: `You lose ${ore} ore, the rest comes home`, calm: false } : { text: 'You keep all of it', calm: true };
   }
   const p = fallPreview({ ...r, drops: [] }); // only what you carry, so the two lines add up
-  const lose = both(p.lostItems, p.lostCoins);
+  const lose = withMeals(both(p.lostItems, p.lostCoins), meals);
   const keep = both(p.keptItems, p.keptCoins);
   if (!lose) return { text: 'You keep all of it', calm: true };
   return { text: keep ? `You lose ${lose}, keep ${keep}` : `You lose ${lose}`, calm: false };

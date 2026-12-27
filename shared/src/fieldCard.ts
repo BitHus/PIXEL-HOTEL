@@ -6,6 +6,7 @@
 // No clock, no rng: `now` is passed in.
 import { knowsRecipe, type RecipeKnower } from './recipeKnown.ts';
 import { SEED_POUCH_SLOTS } from './config.ts';
+import { isBlockId } from './blockTypes.ts';
 import { companionLine } from './farmCompanions.ts';
 import { growthStage, readyInMs, type PlantStage } from './farm.ts';
 import { ripeCount, ripeCountText } from './farmRipe.ts';
@@ -13,7 +14,7 @@ import { DRINK_TYPES, FIXED_FOOD_TYPES, getMaterialType, isSeedId, materialGroup
 import type { Plant } from './room.ts';
 import { splicePreview } from './splice.ts';
 import { spliceDialogText } from './spliceAsk.ts';
-import { isFoodSeed, seedGrowMs, seedProduct, seedRank } from './seeds.ts';
+import { isFoodSeed, isSpliceable, seedGrowMs, seedGrows, seedProduct, seedRank } from './seeds.ts';
 import { isSaplingId } from './treeData.ts';
 import type { Rank, SeedId } from './types.ts';
 import { waterProblem } from './watering.ts';
@@ -140,16 +141,21 @@ export function fieldCard(i: FieldCardInput): FieldCard {
   const ripe = stage === 'full';
   const lines: string[] = [];
   let title = plantName(plant.seed);
+  let harvestSeed = plant.with ? null : plant.seed;
   if (plant.with) {
     title = `${plantName(plant.seed)} + ${plantName(plant.with)}`;
     // The clue: what the pair would make, read as if the second seed went in now (the same preview the splice dialog shows).
     const { with: partner, ...first } = plant;
     const p = splicePreview({ ...first, readyAt: Number.POSITIVE_INFINITY }, partner, i.found, now);
     const t = spliceDialogText(p);
-    if (t.resultId && isSeedId(t.resultId)) lines.push(`It grows into ${plantName(t.resultId)}.`);
-    else if (t.clueText) lines.push(t.clueText);
+    if (t.resultId && isSeedId(t.resultId)) {
+      lines.push(`It grows into ${plantName(t.resultId)}.`);
+      // Only a known block splice yields the result's normal harvest range.
+      const made = seedGrows(t.resultId);
+      if (made.kind === 'material' && isBlockId(made.id)) harvestSeed = t.resultId;
+    } else if (t.clueText) lines.push(t.clueText);
     else lines.push('Something new grows here.');
-  } else if (!ripe && seedRank(plant.seed) !== 'legendary') {
+  } else if (!ripe && isSpliceable(plant.seed)) {
     lines.push('Tap it with another seed to splice.');
   }
   if (!plant.with) {
@@ -164,7 +170,10 @@ export function fieldCard(i: FieldCardInput): FieldCard {
     if (w === null) lines.push('Thirsty: water it to grow faster.');
     else if (w === 'watered') lines.push('Watered.');
   }
-  if (ripe) lines.unshift(`Punch it to harvest (${ripeCountText(ripeCount(plant))}).`);
+  if (ripe) {
+    const amount = harvestSeed ? ` (${ripeCountText(ripeCount({ seed: harvestSeed }))})` : '';
+    lines.unshift(`Punch it to harvest${amount}.`);
+  }
   if (!plant.with) {
     // FARM 19 DEC C: an errand ask goes right after the first line; what the crop is for comes last (it gives way when the card is full).
     const ask = fieldErrandLine(plant.seed, i.errand);
