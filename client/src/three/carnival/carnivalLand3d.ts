@@ -161,7 +161,7 @@ function townBehind(p: P, snow: boolean, look: NatureLook): void {
     houseFacade(p, b, facadeLook(b, i), snow);
   });
   // Pines between and behind the roofs, already in the haze.
-  for (const [x, z, k] of [[-21.4, 9.6, 1.5], [-22, 3.4, 1.8], [-21.2, 16.2, 1.7], [-17.4, -9.6, 1.6], [-17.6, 23.6, 1.6]] as const) tree(p, 'pine', x, z, k, Math.round(z), look, true);
+  for (const [x, z, k] of [[-21.4, 9.6, 1.5], [-21.2, 16.2, 1.7], [-17.4, -9.6, 1.6], [-17.6, 23.6, 1.6]] as const) tree(p, 'pine', x, z, k, Math.round(z), look, true);
 }
 
 /** The town in the west, the woods, bushes and stones. */
@@ -186,13 +186,13 @@ export function surroundings(p: P, snow: boolean, look: NatureLook): void {
     const out = outOf(x, z);
     const pick = hash2(a, b, 63);
     // What the haze has swallowed is not built (yard3d.ts FADE).
-    if (Math.hypot(x - W / 2, z - H / 2) > 28.5) continue;
+    if (Math.hypot(x - W / 2, z - H / 2) > 27.8) continue;
     if (out < 5.6 || pick < 0.11 || (x < 0 && Math.abs(z - ROAD_Z) < 3)) continue;
     if (Math.hypot(x - WHEEL.x, z - WHEEL.z) < 4.6 || Math.hypot(x - CAROUSEL.x, z - CAROUSEL.z) < 4.4 || Math.hypot(x - BIG_TENT.x, z - BIG_TENT.z) < 6.8) continue;
     if (YARD.some((c) => Math.abs(x - c.x) < c.w / 2 + 1.6 && Math.abs(z - c.z) < c.d / 2 + 1.6)) continue;
     const s = Math.min(1 + hash2(b, a, 64) * 0.6, 0.72 + out * 0.1);
     tree(p, pick < 0.62 ? 'pine' : pick < 0.88 ? 'oak' : 'birch', x, z, s, i, look, true);
-    if (out < 9) footBlot(p, x, z, 0.6 * s, snow); // farther out the haze hides it
+    footBlot(p, x, z, 0.6 * s, snow);
   }
   // Bushes and stones along the outside of the fence, never in front of the way in.
   for (let k = 0; k < 11; k++) {
