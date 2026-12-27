@@ -192,10 +192,9 @@ export function glazedTableCraft(g: THREE.Group, w: number, d: number): void {
   c.board(1.0, 0.14, 0.13, 'setOak', 0, 0.23, 0, { edge: 0.02, streaks: 2, cuts: 2 });
   c.board(w * 0.9, 0.13, d * 0.78, 'setOak', 0, 0.57, 0, { edge: 0.02, streaks: 3, cuts: 3 });
   const [hx, hz] = [0.93, 0.44];
+  c.strip(1.3, 0.04, 'foam', 0, 0.777, 0); // under the closing line of the sugar
   c.finish(g);
-  // The middle of the sugar, a hair under the rim that lies round it.
-  skin(g, (u, v) => [(u - 0.5) * 1.5, 0.7785, (0.5 - v) * 0.6], 1, 1, () => 'foam');
-  // The rest is one skin: a flat rim, a round shoulder and a hem of round drops, no two next to each other as long, tucked back under against the wood.
+  // The sugar is one skin, closed along its middle line: a flat top, a round shoulder and a hem of round drops, no two next to each other as long, tucked back under against the wood.
   const drop = [0.13, 0.05, 0.2, 0.09, 0.16, 0.04, 0.11];
   const bow = [0, 0.82, 1, 0.82]; // one drop is four steps wide
   const flat = [21, 9]; // steps along a long and a short side
@@ -217,7 +216,7 @@ export function glazedTableCraft(g: THREE.Group, w: number, d: number): void {
     const i = Math.round(u * per) % per;
     const j = Math.round(v * 5);
     const [x, z, ox, oz] = ring[i]!;
-    if (j === 0) return [(x + ox * r) * 0.72, 0.78, (z + oz * r) * 0.6];
+    if (j === 0) return [(x + ox * r) * 0.6, 0.78, (z + oz * r) * 0.0002];
     const long = 0.02 + drop[(i >> 2) % drop.length]! * bow[i % 4]!;
     const [e, y] = ([[r - 0.045, 0.78], [r - 0.01, 0.765], [r, 0.73], [r - 0.004, 0.675 - long], [r - 0.06, 0.685 - long * 0.9]] as const)[j - 1]!;
     return [Math.max(-hx, Math.min(hx, x + ox * e)), y, Math.max(-hz, Math.min(hz, z + oz * e))];
