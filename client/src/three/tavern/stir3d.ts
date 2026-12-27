@@ -16,14 +16,13 @@ import { buildSlot } from '../../ui/slot.ts';
 import { createClosePanel } from './closePanel.ts';
 import { PanScene3d } from './panScene3d.ts';
 import { STIR_CUE, STIR_GREEN, stirDeg, stirPhase, stirPop, stirTarget, type StirPhase } from './stirPlan.ts';
+import { WallScout } from './panWall3d.ts';
 import type { TavernStore } from './tavernStore.ts';
 import './stir3d.css';
 
 const LEARNED_KEY = 'pb_stir_learned';
 const POP_MS = 1_100;
 const EDGE = 120;
-/** How much the short arms may grow to be on the work. */
-const ARM = 1.45;
 const [AT, FRONT] = [new THREE.Vector3(), new THREE.Vector3()];
 
 export interface Stir3dHooks {
@@ -84,6 +83,14 @@ export function setupStir3d(h: Stir3dHooks) {
   let phase: StirPhase = 'idle';
   let ourArm = false;
   let slotKey = '';
+  /** The look at the wall behind the range the spoon hangs over. */
+  let scout: { uid: number; wall: WallScout } | null = null;
+  const scoutAt = (stove: number): WallScout | null => {
+    const model = h.room.model(stove);
+    if (!model) return null;
+    if (scout?.uid !== stove) scout = { uid: stove, wall: new WallScout(h.room.group, model.getWorldPosition(new THREE.Vector3()), new THREE.Vector3(0, 0, 1).transformDirection(model.matrixWorld)) };
+    return scout.wall;
+  };
 
   const openNow = (stove: number): Cook | null => h.store.view.cooks.find((c) => c.stoveUid === stove && stirOpen(c, Date.now(), h.store.skills)) ?? null;
   /** The view goes to the pan. */
@@ -92,7 +99,7 @@ export function setupStir3d(h: Stir3dHooks) {
     const batch = openNow(stove);
     if (!model || !batch) return;
     cook = batch;
-    if (look === null && !scene.on) scene.place(model.getWorldPosition(AT), FRONT.set(0, 0, 1).transformDirection(model.matrixWorld), h.me.c.root.position);
+    if (look === null && !scene.on) scene.place(model.getWorldPosition(AT), FRONT.set(0, 0, 1).transformDirection(model.matrixWorld), h.me.c.root.position, scoutAt(stove)?.depth() ?? null);
     look = stove;
     result = null;
   };
@@ -238,9 +245,12 @@ export function setupStir3d(h: Stir3dHooks) {
       if (look !== null) drawPanel(now);
       if (h.busy()) {
         button.hidden = true;
+        scout = null; // building may change that wall
         return;
       }
       if (since === null && !scene.on) uid = stirTarget(h.store.view.cooks, Date.now(), h.store.player.seen, h.me.pos, (u) => h.room.centreOf(u), h.store.skills)?.stoveUid ?? null;
+      if (uid === null) scout = null;
+      else if (since === null && !scene.on) scoutAt(uid)?.step();
       const top = uid === null || (look !== null && since === null) ? null : h.room.topOf(uid);
       if (!top) {
         button.hidden = true;
@@ -282,8 +292,8 @@ export function setupStir3d(h: Stir3dHooks) {
     c.face(scene.look());
     c.root.position.lerp(scene.cook(AT), scene.there);
     c.root.updateMatrixWorld(true);
-    c.reachTo('L', scene.fist(AT), 1, Infinity, ARM);
-    c.reachTo('R', scene.ear(AT), 1, Infinity, ARM);
+    c.reachTo('L', scene.fist(AT), 1, Infinity, ...scene.arms('spoon'));
+    c.reachTo('R', scene.ear(AT), 1, Infinity, ...scene.arms('cloth'));
     c.root.updateMatrixWorld(true);
     scene.grab(c.socket('palmL').getWorldPosition(AT));
     h.me.trayGroup.position.lerp(c.root.worldToLocal(scene.tray(AT)), scene.there);

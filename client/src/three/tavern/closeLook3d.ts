@@ -45,6 +45,9 @@ export class CloseLook3d {
   /** Seconds it is on screen. */
   protected t = 0;
 
+  /** The light of this look: how far the lamps go to white and what is left of their power, how far the sky goes to white and how strong it is. */
+  protected mood = { white: 0.8, lamp: 0.5, sky: 0.75, fill: 1.25 };
+
   /** What does not belong in this look (drawn for the room's view: the words on the doors). */
   protected away = (o: THREE.Object3D): boolean => o.name === 'wordSign';
 
@@ -92,11 +95,11 @@ export class CloseLook3d {
       if (!(o instanceof THREE.Light) || o.intensity === 0) return;
       was.push([o, o.intensity, o.color.clone()]);
       if (o instanceof THREE.PointLight) {
-        o.color.lerp(CANDLE, 0.8 * e);
-        o.intensity *= 1 - 0.5 * e;
+        o.color.lerp(CANDLE, this.mood.white * e);
+        o.intensity *= 1 + (this.mood.lamp - 1) * e;
       } else if (o instanceof THREE.HemisphereLight) {
-        o.color.lerp(SKY, 0.75 * e);
-        o.intensity *= 1 + 0.25 * e;
+        o.color.lerp(SKY, this.mood.sky * e);
+        o.intensity *= 1 + (this.mood.fill - 1) * e;
       }
     });
     for (const o of signs) o.visible = false;
