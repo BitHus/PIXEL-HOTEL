@@ -2,7 +2,7 @@
 // loops. Every goal has a one-line why and a Go button: it opens the right panel, or says where to tap when the thing stands in the
 // tavern. The ranking is shared/src/tryNext.ts (pure); this file only reads the GameAPI views and draws.
 import { recipeViewer } from '../../api/recipeViewer.ts';
-import { bookFacts, gearFacts, secondTableCost, secondTableOpen, supplyGoal, tryNext, type GameAPI, type MaterialId, type StageView, type TryNextFacts, type TryNextGoal } from '@pixel-hotel/shared';
+import { bookFacts, explorePlaces, firstMix, gearFacts, secondTableCost, secondTableOpen, supplyGoal, tryNext, type ExplorePlace, type GameAPI, type MaterialId, type StageView, type TryNextFacts, type TryNextGoal } from '@pixel-hotel/shared';
 import { stageOpen } from './stageStore.ts';
 import { afterHarvest } from './plantedSupply.ts';
 import { el } from '../../ui/dom.ts';
@@ -14,15 +14,21 @@ import { renderedIcon } from '../../ui/tabIcons.ts';
 import { furnitureIconUrl } from '../../ui/itemIcon.ts';
 import { HUD_ICON, type HudIcon } from '../core/hudIcons.ts';
 import { seedBarrowRoute, worldsPanel } from '../square/worldsRoute.ts';
+import { TRAVEL_PICK_EVENT, TRAVEL_ROOMS_EVENT } from './travelTabs.ts';
+import { OWN_ROOM_SEEN_KEY } from './ownRoomSeen.ts';
+import type { SaveStorage } from '../../api/saveStorage.ts';
 import './tryNext3d.css';
 
 // Match each goal to the picture on its menu tile or the station in the catalog.
-const GOAL_ICON: Record<Exclude<TryNextGoal['loop'], 'brew' | 'cook' | 'table'>, IconName> = {
+const GOAL_ICON: Record<Exclude<TryNextGoal['loop'], 'brew' | 'cook' | 'table' | 'explore'>, IconName> = {
   commission: HUD_ICON.commissions, supply: 'sprout', plant: 'shovel',
   quest: HUD_ICON.quests, book: HUD_ICON.book, gear: HUD_ICON.workshop,
 };
 
-function goalIcon(loop: TryNextGoal['loop']): SVGSVGElement {
+const PLACE_ICON: Record<ExplorePlace, IconName> = { splice: 'sprout', lake: HUD_ICON.pond, crypt: HUD_ICON.crypt, mine: 'pickaxe', hotel: HUD_ICON.room, online: HUD_ICON.online };
+
+function goalIcon({ loop, place }: TryNextGoal): SVGSVGElement {
+  if (loop === 'explore') return pixelIcon(PLACE_ICON[place!]);
   if (loop === 'table') return renderedIcon(furnitureIconUrl('table'));
   if (loop === 'brew' || loop === 'cook') return renderedIcon(furnitureIconUrl(loop === 'brew' ? 'brewing_barrel' : 'stove'));
   return pixelIcon(GOAL_ICON[loop]);
@@ -33,6 +39,8 @@ export interface TryNext3dHooks {
   ui: HTMLElement;
   panels: Panels;
   toast: Toast;
+  /** The device storage: was the player in the own hotel room (ownRoomSeen.ts). */
+  storage: Pick<SaveStorage, 'get'>;
   /** One-world mode hides the land pin on Travel. */
   oneWorld?: boolean;
   /** FH-C1: the tavern's garden door opens the land (oneWorld.ts landDoorOn): Go on a land goal says the way instead of opening the map. */
@@ -61,6 +69,15 @@ export function goToLand(h: { panels: Panels; toast: Toast; landDoor: boolean },
     h.panels.show('travel');
     h.toast(`Pick Your land on the map, ${then}.`);
   }
+}
+
+/** The Menu's Online tile (online/onlineTile3d.ts): not there = this page plays solo; 'Go online' = no account on this device yet. */
+const onlineTile = (): HTMLElement | null => document.querySelector<HTMLElement>('.gm3d-tile[data-tile="online"]');
+
+/** Go on a place never tried: the map with it picked, the hotel's room list (My room on top), or the same way in as the Online tile. */
+export function goExplore(place: Exclude<ExplorePlace, 'splice'>, tile: () => HTMLElement | null = onlineTile): void {
+  if (place === 'online') tile()?.click();
+  else window.dispatchEvent(place === 'hotel' ? new CustomEvent(TRAVEL_ROOMS_EVENT) : new CustomEvent(TRAVEL_PICK_EVENT, { detail: place }));
 }
 
 export function setupTryNext3d(h: TryNext3dHooks) {
@@ -92,7 +109,11 @@ export function setupTryNext3d(h: TryNext3dHooks) {
   let guideEnd = false;
   const landDoor = (): boolean => !!(h.landDoor || h.oneWorld);
   const go = (g: TryNextGoal): void => {
-    if (g.go === 'commissions') h.openCommissions();
+    if (g.place === 'splice') goToLand({ panels, toast, landDoor: landDoor() }, 'then plant one seed and use the other on it');
+    else if (g.go === 'explore') {
+      if (g.place === 'online') panels.close(); // the tile opens its own panel or the name card
+      goExplore(g.place!);
+    } else if (g.go === 'commissions') h.openCommissions();
     else if (g.go === 'tavern') {
       panels.close();
       toast(g.loop === 'brew' ? 'Tap the brewing barrel with your batch.' : 'Tap the stove cooking your dish.');
@@ -131,6 +152,7 @@ export function setupTryNext3d(h: TryNext3dHooks) {
       brews: t.brews,
       cooks: t.cooks,
       ...landGoals,
+      explore: explorePlaces(stage, { roomSeen: h.storage.get(OWN_ROOM_SEEN_KEY) !== null, canMix: firstMix(inv.materials as Record<string, number | undefined>, p.splicesFound), canGoOnline: onlineTile()?.textContent?.includes('Go online') === true }),
       table: secondTableOpen(p.seen) ? { gems: p.wallet.gems, cost: secondTableCost() } : null,
       quests: [...quests.daily, ...(quests.event?.rows ?? [])],
       book: bookFacts(p),
@@ -150,14 +172,14 @@ export function setupTryNext3d(h: TryNext3dHooks) {
         const row = el('div', 'tn-row');
         const text = el('div', 'tn-text');
         const title = el('div', 'tn-title');
-        title.append(goalIcon(g.loop), g.title);
+        title.append(goalIcon(g), g.title);
         text.append(title, el('div', 'tn-why', g.why));
-        const directions = g.go === 'tavern' || g.go === 'square' || (g.go === 'land' && landDoor());
+        const directions = g.go === 'tavern' || g.go === 'square' || ((g.go === 'land' || g.place === 'splice') && landDoor());
         const supply = g.go === 'square' && g.loop === 'supply';
         const seeds = supply ? seedBarrowRoute(planning) : undefined;
         // The door rechecks the actual bag; only the shopping list includes plants on the land.
         const walk = seeds ?? (supply && doorTitle ? h.seedWalk?.(doorTitle) : undefined);
-        const label = seeds ? 'Walk to seeds' : walk ? 'Walk to door' : supply && worldsPanel() === 'townMap' ? 'Map' : directions ? 'Where?' : g.go === 'travel' || g.go === 'land' ? 'Map' : 'Open';
+        const label = seeds ? 'Walk to seeds' : walk ? 'Walk to door' : supply && worldsPanel() === 'townMap' ? 'Map' : directions ? 'Where?' : g.go === 'travel' || g.go === 'land' || (g.go === 'explore' && g.place !== 'online' && g.place !== 'hotel') ? 'Map' : 'Open';
         const b = el('button', 'btn small tn-go', label);
         b.type = 'button';
         if (walk) b.style.cssText = 'max-width:92px;height:auto;white-space:normal;overflow-wrap:anywhere';

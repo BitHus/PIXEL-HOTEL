@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { SHOW_ME_STAGES } from './staging3d.ts';
 import type { PlaceCard } from '../../ui/travelPanel.ts';
-import { pickLine, ROOMS_EMPTY, roomsView, travelPins, travelRoads, worldScale, type RoomRow } from './travelMap3d.ts';
+import { pickLine, ROOMS_EMPTY, roomsView, stagePin, travelPins, travelRoads, worldScale, type RoomRow } from './travelMap3d.ts';
 
 const card = (place: PlaceCard['place'], locked: string | null = null, here = false): PlaceCard => ({ place, status: 's', locked, here });
 const LEVEL_LOCK = 'Level 1 of 3. Serve guests to level up.';
@@ -130,4 +131,9 @@ describe('roomsView', () => {
     expect(roomsView(rows, 'MOON').rows.map((r) => r.id)).toEqual(['b']);
     expect(roomsView(rows, 'zzz').empty).toContain('zzz');
   });
+});
+
+it('27 Dec: every New card with Show me has a spot on the map', () => {
+  expect(SHOW_ME_STAGES.map(stagePin)).toEqual(['lakeside', 'dungeon', 'mine', 'realm', 'carnival']);
+  expect(stagePin('workshop')).toBeNull();
 });

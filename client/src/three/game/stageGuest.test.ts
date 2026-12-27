@@ -12,6 +12,7 @@ afterEach(() => {
 async function fixture(id: 'land' | 'workshop' | 'lake' = 'land', inGarden = false, extra: { used?: StageId[]; placeNow?: () => StageId | null; inTavern?: () => boolean; guideOn?: () => boolean; guideStepActive?: () => boolean } = {}) {
   class Node extends EventTarget {
     hidden = false;
+    click() { this.dispatchEvent(new Event('click')); }
     children: Node[] = [];
     textContent = '';
     attrs = new Map<string,string>();
@@ -118,6 +119,21 @@ it('keeps Town park off the crop beds and restores the unread card on return', a
   t.stage.tick(5);
   t.ok();
   expect(t.data.get(STAGE_SEEN_KEY)).toBe('lake');
+});
+
+it('27 Dec: Show me reads the card and asks the map for that place; a card without a place on the map has no such button', async () => {
+  const t = await fixture('lake');
+  const show = t.card.children[6]!;
+  const asked: unknown[] = [];
+  vi.stubGlobal('dispatchEvent', (e: CustomEvent) => asked.push([e.type, e.detail]));
+  expect(show.hidden).toBe(false);
+  show.click();
+  expect(asked).toEqual([['travel-pick', 'lake']]);
+  expect(t.card.hidden).toBe(true);
+  expect(t.data.get(STAGE_SEEN_KEY)).toBe('lake');
+  show.click();
+  expect(asked).toHaveLength(1);
+  expect((await fixture('workshop')).card.children[6]!.hidden).toBe(true);
 });
 
 it('leaves other New cards alone', async () => {

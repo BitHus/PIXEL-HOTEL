@@ -47,6 +47,7 @@ import { guideSpeaksUntil } from './guideVoice.ts';
 import { guideStationClaimed, placedMarkOf, setGuideStation, setGuideTarget } from '../core/worldMarkStore.ts';
 import { markThing } from '../core/worldMarks.ts';
 import { setGuidePin } from './guidePin.ts';
+import { ownRoomMark } from './ownRoomSeen.ts';
 import { setGuideLandStep } from './guideLand.ts';
 import { squareEnabled } from '../square/squareFlag.ts';
 import { setupStaging3d } from './staging3d.ts';
@@ -835,7 +836,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     // #ui.g2-lead: the guide leads, its end included; the tavern's 'Next goal' toast waits (tavernLife3d.ts).
     ui.classList.toggle('g2-lead', v2On() || endAt !== null);
     if (endAt === null) return;
-    const busy = document.hidden || panels.open !== null || h.menuOpen() || h.buildOn() || h.runOn() !== null || h.walking() || talk.talking || ui.querySelector('.confirm-shade') !== null;
+    const busy = document.hidden || panels.open !== null || h.menuOpen() || h.buildOn() || h.runOn() !== null || h.walking() || talk.talking || ui.querySelector('.confirm-shade, .toast:not([hidden]), .wo3d-offer') !== null;
     const step = guideEndStep(now - endAt, busy);
     if (step === 'wait') return;
     endAt = null;
@@ -1583,8 +1584,10 @@ export function setupProgress3d(h: Progress3dHooks) {
    * One step of the guides, called by the one frame loop (core/frameLoop3d.ts) every frame, also during a run (code health 8: was two
    * permanent requestAnimationFrame loops and three setIntervals): the pointer + peek, the V2 mark, the polls at 250 / 400 / 5000 ms.
    */
+  const markOwnRoom = ownRoomMark(v2Store);
   const tick = (now: number): void => {
     frame(now);
+    markOwnRoom(h.room().id, player?.hotelRoomId);
     v2Frame(now);
     guideEndFrame(now);
     staging.tick(now);

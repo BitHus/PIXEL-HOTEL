@@ -51,6 +51,7 @@
   min-width: 120px;
   font-family: var(--font), sans-serif;
 }
+#ui .stage3d-show { margin-left: 8px; }
 /* A tab hidden while its thing is locked (the Workshop Bench tab). */
 #ui .tab-btn[hidden] {
   display: none;
