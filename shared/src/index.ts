@@ -305,6 +305,8 @@ export * from './grandHotel.ts';
 export * from './updateLetter.ts';
 export * from './seasons.ts';
 export * from './events/midwinter.ts';
+export * from './events/midwinterChest.ts';
+export { SURPRISE_SOURCE_ENABLED } from './config/surprise.ts';
 export * from './events/midwinterTickets.ts';
 export * from './square.ts';
 export * from './beach.ts';

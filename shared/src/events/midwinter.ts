@@ -27,6 +27,7 @@ import { realmWindow } from '../realm/grid.ts';
 import { REALM_GEN_WORLD } from '../config/worlds.ts';
 import { inPlot, tavernPlot, type PlotLand } from '../realm/plots.ts';
 import { surfacePoolOf } from '../realm/terrain.ts';
+import { surpriseOn } from '../surprise.ts';
 import { riddleTagsOf } from '../riddle.ts';
 import type { MaterialId } from '../types.ts';
 
@@ -40,6 +41,8 @@ export interface MidwinterProgress {
   boughs: number;
   /** The reward was taken (once). */
   claimed: boolean;
+  /** The event chest was opened (midwinterChest.ts; optional, no SAVE bump). */
+  chest?: boolean;
   /** EV3 tickets + event stall (events/midwinterTickets.ts; optional, no SAVE bump). */
   shop?: MidwinterShopProgress;
 }
@@ -99,6 +102,8 @@ export interface MidwinterView {
   claimed: boolean;
   /** done, not claimed yet. */
   canClaim: boolean;
+  /** The event chest: 'later' = tasks not done yet, 'waits' = it stands beside the stall, 'opened' (missing = switched off). */
+  chest?: 'later' | 'waits' | 'opened';
   rewards: { furniture: string[]; materials: Record<string, number> };
   recipes: string[];
   /** MW4: the window is over (real clock, never by a debug override; a forced look is not "ended"). */
@@ -123,7 +128,7 @@ export function midwinterOf(state: Pick<GameState, 'events'>): MidwinterProgress
   return state.events?.midwinter ?? EMPTY;
 }
 
-function withMidwinter(state: GameState, p: MidwinterProgress): GameState {
+export function withMidwinter(state: GameState, p: MidwinterProgress): GameState {
   return { ...state, events: { ...state.events, midwinter: p } };
 }
 
@@ -269,6 +274,7 @@ export function midwinterView(state: GameState, at: number, force = false): Midw
     done,
     claimed: p.claimed,
     canClaim: MIDWINTER_ENABLED && done && !p.claimed,
+    ...(MIDWINTER_ENABLED && surpriseOn('event_chest') ? { chest: p.chest ? 'opened' : done ? 'waits' : 'later' } : {}),
     rewards: { furniture: [...MIDWINTER.rewards.furniture], materials: { ...MIDWINTER.rewards.materials } },
     recipes: [...MIDWINTER.recipes],
     ended: MIDWINTER_ENABLED && at >= MIDWINTER_END_MS,

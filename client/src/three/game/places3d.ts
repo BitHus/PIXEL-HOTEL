@@ -108,6 +108,8 @@ export interface Places3dHooks {
   view: RoomView3d;
   me: OwnAvatar3d;
   gold(): number;
+  /** The event chest on the square opens with the shared opening (main.ts). */
+  surprise(r: import('../fx/surpriseOpen3d.ts').OpenRequest): void;
   /** A room opened: the caller redraws what depends on it (build grid, bag, HUD, camera). */
   opened(state: RoomState, items: FurnitureItem[]): void | Promise<void>;
   /** The park (many shaders): runs the switch with the world undrawn under the dusk cover and lets the new shaders link beside the game. */
@@ -563,6 +565,7 @@ export function setupPlaces3d(h: Places3dHooks) {
         api, ui: h.ui, panels, toast, view, me, seats,
         show: showData,
         bagChanged: h.bagChanged,
+        surprise: h.surprise,
         goHotel: () => void hotel?.enterLobby(),
         goBeach: () => void enterBeach(),
         // TOWN MAP slice 1: your tavern's facade door on the square opens your tavern (the Travel map's tavern pin, same entry).

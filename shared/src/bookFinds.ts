@@ -75,6 +75,7 @@ const whereOf = (theme: string, id: string, names: readonly string[]): string =>
 function tierPossible(s: SurpriseSource, t: SurpriseTier): boolean {
   const steps = s.trigger.servedFor as number[] | undefined;
   const i = SURPRISE_TIERS.indexOf(t);
+  if (s.fixedTier) return t === s.fixedTier;
   return steps ? i < steps.length : surpriseSetOn(s.theme) || !s.tiers || bandOdds(s)[i]! > 0;
 }
 

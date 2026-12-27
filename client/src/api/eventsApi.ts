@@ -16,9 +16,11 @@ import {
   midwinterView,
   MIDWINTER,
   noteMidwinterServe,
+  openMidwinterChest,
   recipeOpen,
   seasonLookAt,
   type GameState,
+  type GrantedSurprise,
   type LanternProblem,
   type MaterialId,
   type MidwinterStallView,
@@ -87,6 +89,13 @@ export const eventsApi = {
     if (!r.ok) return r;
     h.commit(r.state);
     return { ok: true };
+  },
+
+  async openMidwinterChest(h: LocalGameAPI): Promise<GrantedSurprise | null> {
+    const r = openMidwinterChest(h.state, h.rng, h.now());
+    if (!r) return null;
+    h.commit(r.state);
+    return structuredClone(r.opened);
   },
 
   async claimMidwinter(h: LocalGameAPI): Promise<{ furniture: string[]; materials: Record<string, number> } | null> {
