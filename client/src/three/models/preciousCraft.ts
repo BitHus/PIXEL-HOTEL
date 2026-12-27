@@ -329,10 +329,11 @@ export function vineBenchCraft(g: THREE.Group): void {
 
 // ---------- 5. the hunter's table (3 x 1) ----------
 
-export function huntersTableCraft(g: THREE.Group): void {
+/** `icon` = the 32 px bag picture: the same table drawn shorter with bigger antlers, because three cells wide leaves the antlers two pixels. */
+export function huntersTableCraft(g: THREE.Group, icon = false): void {
   const c = new Craft();
   const top = 0.86;
-  const [hx, hz] = [1.43, 0.45];
+  const [hx, hz] = [icon ? 1.12 : 1.43, 0.45];
   const W: readonly Tone[] = ['smoked', 'smokedLit', 'smoked', 'smokedDark'];
   for (let i = 0; i < 4; i++) c.board(hx * 2, 0.13, 0.222, W[i]!, 0, top - 0.13, (i - 1.5) * 0.2255, { edge: 0.014, grain: 'x' });
   for (const s of [-1, 1]) {
@@ -345,20 +346,26 @@ export function huntersTableCraft(g: THREE.Group): void {
     }
     c.board(0.024, 0.07, hz * 2 - 0.34, 'setIron', s * (hx + 0.004), top - 0.105, 0, { edge: 0 });
     // The crossed beams with flat feet, one through the other.
-    const x = s * 1.02;
-    for (const [d, th] of [[1, 0.17], [-1, 0.15]] as const) c.sawn([[-0.4 * d, 0], [-0.2 * d, 0], [0.38 * d, 0.74], [0.18 * d, 0.74]], th, d > 0 ? 'smoked' : 'smokedLit', x, 0, 0, { rot: [0, -Math.PI / 2, 0], edge: 0.018 });
+    const x = s * (hx - 0.41);
+    const fat = icon ? 0.1 : 0;
+    for (const [d, th] of [[1, 0.17], [-1, 0.15]] as const) c.sawn([[-0.4 * d, 0], [(fat - 0.2) * d, 0], [0.38 * d, 0.74], [(0.18 - fat) * d, 0.74]], th + fat, d > 0 ? 'smoked' : 'smokedLit', x, 0, 0, { rot: [0, -Math.PI / 2, 0], edge: 0.018 });
     lathe(c, [[0.06, 0], [0.05, 0.02], [0, 0.034]], 9, 'setIronLit', x + s * 0.08, 0.37, 0, { rot: [0, 0, (-s * Math.PI) / 2] });
     for (const z of [-0.25, 0.25]) c.stud([x + s * (z * s > 0 ? 0.075 : 0.085), 0.09, z], [s, 0, 0], 0.03, 'setIronLit');
   }
-  c.board(2.1, 0.13, 0.12, 'smokedDark', 0, 0.305, 0, { edge: 0.016 });
+  c.board(hx * 2 - 0.76, 0.13, 0.12, 'smokedDark', 0, 0.305, 0, { edge: 0.016 });
   // The antlers on their boss.
-  for (const s of [-1, 1]) {
+  c.at([0, icon ? -0.47 : 0, 0], [0, 0, 0], icon ? 1.5 : 1, () => { for (const s of [-1, 1]) {
     const bone = { shade: ((_, j) => (j < 3 ? 0.8 : 1.04)) as Shade };
     vine(c, [[s * 0.03, 0.93, 0], [s * 0.18, 0.96, 0.02], [s * 0.34, 1.08, 0.02], [s * 0.41, 1.26, 0], [s * 0.37, 1.45, -0.01]], (t) => 0.06 - t * t * 0.044, 10, 7, 'bone', bone);
     vine(c, [[s * 0.2, 0.97, 0.02], [s * 0.19, 1.1, 0.05], [s * 0.14, 1.24, 0.06]], (t) => 0.042 - t * 0.026, 5, 5, 'bone', bone);
     vine(c, [[s * 0.35, 1.1, 0.02], [s * 0.29, 1.22, 0.04], [s * 0.27, 1.35, 0.03]], (t) => 0.038 - t * 0.024, 5, 5, 'bone', bone);
-  }
+  } });
   lathe(c, [[0, -0.1], [0.07, -0.095], [0.1, -0.04], [0.1, 0.04], [0.07, 0.095], [0, 0.1]], 8, 'chestnut', 0, 0.945, 0.01, { rot: [Math.PI / 2, 0, 0] });
+  if (icon) {
+    c.finish(g);
+    runner(g, top, hz);
+    return;
+  }
   // A loaf on its board, the knife stuck in beside it.
   c.turn([[0, 0], [0.235, 0], [0.25, 0.015], [0.25, 0.035], [0.235, 0.05], [0, 0.05]], 14, 'chestnut', -0.95, top, 0, { boards: 3, grain: 'x' });
   c.at([-0.98, top + 0.045, 0], [0, 0.3, 0], 1, () => {
@@ -376,7 +383,10 @@ export function huntersTableCraft(g: THREE.Group): void {
   lathe(c, [[0, 0], [0.122, 0], [0.13, 0.02], [0.112, 0.045], [0.1, 0.21], [0.118, 0.238], [0.106, 0.258], [0.09, 0.2], [0, 0.2]], 11, 'pewterLit', tx, top, 0.02, { shade: (_, j) => (j > 6 ? 0.4 : 1) });
   vine(c, [[tx + 0.09, top + 0.2, 0.02], [tx + 0.17, top + 0.21, 0.02], [tx + 0.195, top + 0.13, 0.02], [tx + 0.16, top + 0.055, 0.02], [tx + 0.09, top + 0.05, 0.02]], 0.02, 7, 5, 'pewterLit');
   c.finish(g);
-  // The runner: one length of wool over the top and down both sides, a gold cord on both hems.
+  runner(g, top, hz);
+}
+/** One length of wool over the top and down both sides, a gold cord on both hems. */
+function runner(g: THREE.Group, top: number, hz: number): void {
   const [W2, low, zf] = [0.31, 0.47, hz + 0.016];
   const path: readonly P2[] = [[low, zf + 0.004], [0.6, zf + 0.008], [top - 0.02, zf], [top + 0.012, hz - 0.02], [top + 0.012, 0], [top + 0.012, -hz + 0.02], [top - 0.02, -zf], [0.6, -zf - 0.008], [low, -zf - 0.004]];
   cloth(g, (u, v) => { const [y, z] = path[Math.round(v * 8)]!; return [(0.5 - u) * 2 * W2, y, z]; }, 4, 8, () => 'forestWool', 0.012);

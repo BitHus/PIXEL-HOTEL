@@ -496,7 +496,7 @@ function anvil(g: THREE.Group): void {
 
 /** Round 2 (2 Dec): the rebuilt pieces by furniture type id. */
 export const CHUNKY2_MODELS: Record<string, Build> = {
-  hunters_table: huntersTableCraft,
+  hunters_table: (g) => huntersTableCraft(g),
   feast_table: feastTable,
   honey_table: honeyTableCraft,
   coffin_table: (g) => coffinTableCraft(g),
