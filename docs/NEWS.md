@@ -1,3 +1,5 @@
+- 27 Dec (bundle, not live yet): level 75 gives your own great hearth, three cells wide, and levels 30, 55, 80 and 100 give the Hearthkeeper's boots, shirt, hat and cloud mantle; past that level already? The gift waits for you (SAVE 81).
+- 27 Dec (bundle, not live yet): the chat filter refuses asking for numbers, socials, age, pictures and secrets (English and Dutch), and lets prices, levels and game talk pass.
 - 27 Dec (bundle, not live yet): a full cask, brew or stove never leaves as a gift, number keys rest while a question is open, and the gift box answers each tap once.
 - 27 Dec (bundle, not live yet): mine and crypt: holding Attack keeps hitting while you walk, Dig takes the rock in front of you, nothing hits you while the app was away, and a run whose place did not load opens again with Resume.
 - 27 Dec (bundle, not live yet): Crest, Plait and Shawlknot seeds grow clothes you can wear instead of hair, every level gift has a use, and the crypt furniture asks and is worth what its rank says.

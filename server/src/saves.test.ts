@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { FURNITURE_TYPES, MATERIAL_TYPES, SAVE_VERSION, applyChange, arrangeState, createNewPlayer, deviceSecretFromBytes, toSaveText } from '@pixel-hotel/shared';
+import { FURNITURE_TYPES, MATERIAL_TYPES, LEVEL_TOTAL_XP, SAVE_VERSION, applyChange, arrangeState, claimLevelGifts, createNewPlayer, deviceSecretFromBytes, readSave, toSaveText } from '@pixel-hotel/shared';
 import { openDb, type Db } from './db.ts';
 import { createGuest } from './guests.ts';
 import { getSave, getSaveMeta, listBackups, putSave, backupsToDrop } from './saves.ts';
@@ -41,6 +41,26 @@ describe('OLD CLIENT GUARD: a lower save version never replaces a newer one', ()
     expect(back.player.materials).toEqual(full.player.materials);
     expect(back.items).toHaveLength(full.items.length);
     expect(back.bag).toEqual(full.bag);
+  });
+
+  it('SAVE 79 to 81: a full level 100 save on the server loads whole, comes back with the hearth and the Hearthkeeper set, and 79 or 80 never replaces it', () => {
+    const base = createNewPlayer(undefined, 0);
+    const grown = { ...base, player: { ...base.player, level: 100, xp: LEVEL_TOTAL_XP[99]!, dog: { name: 'Bramble', day: 2, digs: 1, at: 5 } } };
+    const old = arrangeState(applyChange(grown, { reason: 'debug', materials: Object.fromEntries(MATERIAL_TYPES.map((m) => [m.id, 3])), addFurniture: FURNITURE_TYPES.map((f) => f.id).filter((f) => f !== 'great_hearth') }, 1)!);
+    const at = (version: number, savedAt: number): string => JSON.stringify({ ...(JSON.parse(toSaveText(old, savedAt)) as object), version });
+    expect(putSave(db, id, at(79, NOW - 5000), NOW, 2).ok).toBe(true);
+    const read = readSave(getSave(db, id)!.text);
+    expect(read).toMatchObject({ ok: true, migrated: true, dropped: 0 });
+    if (!read.ok) return;
+    expect(read.state).toEqual(old);
+    const got = claimLevelGifts(read.state, 2)!;
+    expect(putSave(db, id, toSaveText(got, NOW - 4000), NOW, 2).ok).toBe(true);
+    for (const v of [79, 80]) expect(putSave(db, id, at(v, NOW - 1000), NOW, 2)).toMatchObject({ ok: false, error: 'newer_on_server' });
+    const back = readSave(getSave(db, id)!.text);
+    expect(back).toMatchObject({ ok: true, migrated: false, dropped: 0 });
+    expect(back.ok && back.state).toEqual(got);
+    expect(got.items.filter((i) => i.typeId === 'great_hearth')).toHaveLength(1);
+    for (const c of ['boots', 'shirt', 'hat', 'mantle']) expect(got.player.wardrobe[`hearthkeeper_${c}`], c).toBe(1);
   });
 
   it('an older version is still taken when the stored one is not newer (first upload, same or lower version)', () => {
