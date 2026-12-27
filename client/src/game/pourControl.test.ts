@@ -174,6 +174,7 @@ describe('POUR AT THE TAP (26 Dec)', () => {
   async function atTap() {
     const { createPourControl } = await import('./pourControl.ts');
     let t = 0;
+    let mugsLeft = true;
     const log: string[] = [];
     const c = createPourControl({
       stands: () => [{ standUid: 7, screen: { x: 100, y: 100 }, zoom: 1 }],
@@ -181,8 +182,9 @@ describe('POUR AT THE TAP (26 Dec)', () => {
       drinkName: (id) => id, blocked: () => false, onFill: () => {}, glug: () => {}, toast: () => {},
       onStart: (_uid, slot) => log.push(`start ${slot}`), onEnd: (ms) => log.push(`end ${ms}`), onTapAway: () => log.push('away'),
       atTap: (s) => (s.x < 200 ? { standUid: 7, slot: 1 } : null), reach: (s) => log.push(`reach ${s.slot}`), holdOnly: true, now: () => t,
+      again: () => (mugsLeft ? { standUid: 7, slot: 0 } : null),
     });
-    return { c, log, at: (ms: number) => (t = ms) };
+    return { c, log, at: (ms: number) => (t = ms), empty: () => (mugsLeft = false) };
   }
   it('a press on the tap you stand at asks for the pour and it runs under the same finger, from the chosen tap', async () => {
     const { c, log, at } = await atTap();
@@ -202,5 +204,22 @@ describe('POUR AT THE TAP (26 Dec)', () => {
     at(90);
     c.up({ x: 100, y: 100 });
     expect(log).toEqual(['start 1', 'away']);
+  });
+  it('POURING VIEW: right after a mug the Hold button asks for the next one and pours it under the same finger; none left = nothing', async () => {
+    const { c, log, at, empty } = await atTap();
+    c.holdStart();
+    c.wait(7, 'root_ale', false, 0, true);
+    at(1000);
+    c.holdEnd();
+    expect(log).toEqual(['reach 0', 'start 0', 'end 1000']);
+    c.done();
+    c.holdStart();
+    c.holdEnd(); // let go before the tap was ready: nothing is poured by itself
+    c.wait(7, 'root_ale', false, 0, true);
+    expect(log).toEqual(['reach 0', 'start 0', 'end 1000', 'reach 0']);
+    c.cancel();
+    empty();
+    c.holdStart();
+    expect(log).toHaveLength(4);
   });
 });

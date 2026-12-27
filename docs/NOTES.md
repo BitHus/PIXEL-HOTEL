@@ -49,6 +49,11 @@
 
 # NOTES
 
+## A CLOSE LOOK WITH ITS OWN LENS 27 DEC (coder, branch claude/tapscherm-27dec): pouring over your own shoulder
+- frameLoop3d hooks `eye` / `eyeGround` / `drawEye`: a place may give its own PerspectiveCamera for a while (tavern/pourScene3d.ts). It starts as a very long lens that matches the room's orthographic view and glides in, so there is no cut. main.ts sends taps and marks through the same lens (`closeEye`).
+- Never add or remove a light for such a look (every material is built again): drawEye changes colour and power for that one draw and puts them back. A set stands OVER the furniture instead of hiding it (view.setHidden builds the room's meshes again, 14 ms).
+- `#ui.pour-close` hides the HUD of the walk. Play it: `node e2e/tools/pour-view-27dec.mjs <port> <outdir>` (VP=1280x800, LOOK, SLOW).
+
 ## TAVERN CRAFT 24 DEC (artist, branch claude/furn1-24dec): common tavern furniture from the owner's sheets, painted per vertex
 - models/craft.ts = the bench: `new Craft(foot)`, then board / beam / turn / band / arch / tube / stud / strip, then `finish(g)`. Colour, grain, worn edges and joint shade sit in the vertices, so a piece is 1 to 3 draw calls and joins the house batch. `trim: true` = no shadow and not a solid (rivets, stripes).
 - models/tavernCraft.ts = the pieces; it is spread LAST in HAND_MADE (models.ts), so an older builder with the same id loses.

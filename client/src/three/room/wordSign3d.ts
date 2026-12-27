@@ -70,6 +70,7 @@ export function wordSign(words: string, width = 1.9): THREE.Sprite | null {
   const mat = material(words);
   if (!mat) return null;
   const s = new THREE.Sprite(mat);
+  s.name = 'wordSign';
   s.scale.set(width, (width * H) / W, 1);
   s.raycast = () => {};
   s.onBeforeRender = (_r, _s, camera) => {
