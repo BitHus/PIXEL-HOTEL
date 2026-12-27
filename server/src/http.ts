@@ -16,6 +16,7 @@ import { bigCatchState, claimBigCatch, pruneBigCatch, reelBigCatchPulls, reportB
 import { isTester } from './testers.ts';
 import { cleanupGuests, createGuest, deleteGuestOwn, guestByDevice, recoverAccount, upgradeGuest } from './guests.ts';
 import { RateLimiter } from './rateLimit.ts';
+import { safely } from './safely.ts';
 import { clientIp as realClientIp } from './clientIp.ts';
 import { attachLiveHub, type LiveHub } from './ws/hub.ts';
 import { listedHostsFor, roomOpenFor, roomSpaceFor } from './ws/roomSpace.ts';
@@ -481,16 +482,18 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
   const sweep = (): void => {
     const t = now();
     for (const l of [registerAll, registerPerIp, loginPerIp, loginPerNameIp, loginMissPerName, savePerAccount, heavySavePerAccount, generalPerIp, visitMissPerAccount, visitMissPerIp, visitPerAccount, reportPerAccount, sharePerAccount, nameClaimPerAccount, nameClaimPerIp, deletePerIp, deletePerAccount, guestCreatePerIp, guestCreatePerIpDay, guestSessionPerIp, guestSessionPerDevice, upgradePerAccount, upgradePerIp, recoverPerIp, recoverPerName]) l.sweep(t);
-    db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(t);
+    safely('prune sessions', () => void db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(t));
     bigCatchPerAccount.sweep(t);
-    pruneBigCatch(db, t); // L2e S3: big catch rows older than a week
+    safely('prune big catch', () => void pruneBigCatch(db, t)); // L2e S3: big catch rows older than a week
     giftPerAccount.sweep(t); // AU-11
-    pruneGifts(db, t); // AU-5: handled gift rows older than 30 days
+    safely('prune gifts', () => void pruneGifts(db, t)); // AU-5: handled gift rows older than 30 days
     // THE GUEST CLEANUP, once a day while guests are on (also by hand: adminCli.ts cleanup-guests).
     if (config.guestAccounts && t - lastGuestCleanup >= 86_400_000) {
       lastGuestCleanup = t;
-      const n = cleanupGuests(db, t, config.guestInactiveDays);
-      if (n > 0) console.log(`guest cleanup: ${n} inactive guests removed`);
+      safely('guest cleanup', () => {
+        const n = cleanupGuests(db, t, config.guestInactiveDays);
+        if (n > 0) console.log(`guest cleanup: ${n} inactive guests removed`);
+      });
     }
   };
 

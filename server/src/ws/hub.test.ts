@@ -7,7 +7,7 @@ import { createSession, registerAccount } from '../accounts.ts';
 import { loadConfig } from '../config.ts';
 import { openDb, type Db } from '../db.ts';
 import { setFlag } from '../flags.ts';
-import { createApiServer, liveHubOf } from '../http.ts';
+import { createApiServer, createApp, liveHubOf } from '../http.ts';
 import { claimPublicName, setBlock, setShare } from '../rooms.ts';
 import { putSave } from '../saves.ts';
 import { setTester } from '../testers.ts';
@@ -437,5 +437,36 @@ describe('S2 visited rooms are live spaces room:<public name key>', () => {
     const d = await signedIn(createSession(db, r.accountId, 'ip', 30, now));
     join(d.c, 'room:dan pub');
     expect(await errorOf(d.c)).toBe('no_space');
+  });
+});
+
+describe('D5: a database that cannot be written never ends the server', () => {
+  const full = (sql: string): void => void db.exec(`CREATE TRIGGER full_${sql.replace(/\W/g, '')} BEFORE ${sql} BEGIN SELECT RAISE(ABORT, 'disk full'); END`);
+  it('a player still leaves, the others hear it, and the socket is gone', async () => {
+    await start();
+    const a = await joined('Alice');
+    const b = await joined('Bobby');
+    full('UPDATE ON live_online');
+    full('DELETE ON live_online');
+    a.c.ws.close();
+    await b.c.next('left', (m) => (m as { sid: number }).sid === a.sid);
+    expect(hub.sockets).toBe(1);
+    expect(hub.spaceSize('hotel')).toBe(1);
+  });
+  it('the sweeps go on with the next step', async () => {
+    await start();
+    const a = await joined('Alice');
+    db.exec('ALTER TABLE sessions RENAME TO sessions_away');
+    expect(() => hub.sweep()).not.toThrow();
+    db.exec('ALTER TABLE sessions_away RENAME TO sessions');
+    expect(hub.sockets).toBe(1); // a check that failed throws nobody out
+    db.exec('ALTER TABLE server_flags RENAME TO flags_away');
+    expect(() => hub.sweep()).not.toThrow();
+    db.exec('ALTER TABLE flags_away RENAME TO server_flags');
+    const app = createApp({ config: loadConfig({ PB_IP_KEY: 'k' }), db, now: () => now + 40 * 86_400_000 });
+    db.exec('ALTER TABLE gifts RENAME TO gifts_away; ALTER TABLE big_catch_days RENAME TO days_away');
+    expect(() => app.sweep()).not.toThrow();
+    expect(db.prepare('SELECT 1 FROM sessions').get()).toBeUndefined(); // the expired ones went all the same
+    a.c.ws.close();
   });
 });

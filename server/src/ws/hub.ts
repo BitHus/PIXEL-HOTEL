@@ -44,6 +44,7 @@ import { isOn } from '../flags.ts';
 import { clearOnline, liveSessionCheck, loadMutes, markOffline, markOnline, markSpace, pruneChat, pruneReports, tokenHashOf } from '../moderation.ts';
 import { RateLimiter } from '../rateLimit.ts';
 import { getPublicName } from '../rooms.ts';
+import { safely } from '../safely.ts';
 import { isTester } from '../testers.ts';
 import { createLiveChat } from './chat.ts';
 import { createLookCheck } from './lookCheck.ts';
@@ -217,12 +218,17 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
     leaveSpace(c);
     c.ws.close(closeCode, code);
   };
+  /** The admin's list of who is where. D5: never in the way of the players when the database cannot be written. */
+  const mark = (c: Conn, space: LiveSpaceId | null): void => {
+    const id = c.accountId;
+    if (id !== null) safely('mark space', () => markSpace(db, id, c.sid, space));
+  };
   const leaveSpace = (c: Conn): void => {
     const s = c.space;
     if (!s) return;
     c.space = null;
     s.leave(c.sid);
-    if (c.accountId !== null) markSpace(db, c.accountId, c.sid, null);
+    mark(c, null);
     broadcast(s, { t: 'left', sid: c.sid });
     chat.left(c, s.def.id, now()); // AU-3: still reportable / mutable for a few minutes
     if (s.size === 0 && s.def.id.startsWith('room:')) {
@@ -322,7 +328,7 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
         if (!r.ok) return send(c, { t: 'error', code: r.code });
         c.space = s;
         c.askedLook = m.look;
-        markSpace(db, c.accountId, c.sid, s.def.id);
+        mark(c, s.def.id);
         send(c, { t: 'space_state', space: s.def.id, members: s.views(), at: t });
         broadcast(s, { t: 'joined', member: r.member }, c.sid);
         return chat.joined(c);
@@ -393,11 +399,13 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
       }
     });
     ws.on('close', () => {
-      leaveNewcomer(c);
-      c.watch = null;
-      leaveSpace(c);
-      if (c.accountId !== null) markOffline(db, c.accountId, c.sid);
-      conns.delete(c);
+      conns.delete(c); // first: whatever fails below, this socket counts no more
+      safely('close', () => {
+        leaveNewcomer(c);
+        c.watch = null;
+        leaveSpace(c);
+        if (c.accountId !== null) markOffline(db, c.accountId, c.sid);
+      });
     });
     ws.on('error', () => ws.terminate());
   });
@@ -441,7 +449,7 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
     leaveSpace(c);
   };
 
-  const sweep = (): void => {
+  const sweep = (): void => safely('live sweep', () => {
     const t = now();
     const wsOn = on('PB_WS');
     const presenceOn = on('PB_PRESENCE');
@@ -449,12 +457,12 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
     const newcomersOff = !on('PB_NEWCOMERS');
     if (t - lastPrune >= LIVE_PRUNE_MS) {
       lastPrune = t;
-      pruneChat(db, t);
-      pruneReports(db, t);
+      safely('prune chat', () => pruneChat(db, t));
+      safely('prune reports', () => pruneReports(db, t));
       upgradesPerIp.sweep(t);
       chat.sweep(t); // AU-11: the chat report limiter
     }
-    for (const c of [...conns]) {
+    for (const c of [...conns]) safely('sweep socket', () => {
       // 7 Dec open use: a logged-out, expired, banned or deleted account is dropped; a reset public name is asked again.
       const check = c.accountId === null ? null : liveSessionCheck(db, c.tokenHash, t);
       if (!wsOn) refuse(c, 'space_closed', LIVE_CLOSE.off);
@@ -473,8 +481,8 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
         send(c, { t: 'error', code: 'space_closed' });
         leaveSpace(c);
       } else checkRoom(c);
-    }
-  };
+    });
+  });
   const timer = setInterval(sweep, LIVE_SWEEP_MS);
   timer.unref();
 
@@ -488,7 +496,7 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
   return {
     sweep,
     checkRooms: () => {
-      for (const c of [...conns]) checkRoom(c);
+      for (const c of [...conns]) safely('check room', () => checkRoom(c));
     },
     closeAll,
     get sockets() {
