@@ -31,7 +31,7 @@ describe('tool card', () => {
     expect(c.tiers).toEqual([
       { name: 'Basic', owned: true }, { name: 'Copper', owned: false }, { name: 'Iron', owned: false }, { name: 'Steel', owned: false },
     ]);
-    expect(c.next).toBe('Next: Copper pickaxe, 3 copper bars (you have 1).');
+    expect(c.next).toBe('Next: Copper pickaxe, 3 copper bars (you have 1). It breaks iron ore in 4 swings instead of 5.');
     expect(c.ready).toBeNull();
   });
   it('is ready with every bar in the bag', () => {

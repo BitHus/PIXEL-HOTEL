@@ -1,6 +1,6 @@
 // TOOLS 21 DEC packages B + C (vault 03 Ontwerp 'Toolsysteem, spec' R5 to R7): where a tool works, and the words of its card (the tiers, the
 // next piece at the forge with what you have of it). Pure: the bag (three/game/inventory3d.ts) adds the buttons.
-import { GEAR_PIECES, getMaterialType, nextPiece, type GearId, type MaterialId, type RoomKind, type ToolSlot } from '@pixel-hotel/shared';
+import { GEAR_PIECES, getMaterialType, nextPick, nextPiece, type GearId, type MaterialId, type RoomKind, type ToolSlot } from '@pixel-hotel/shared';
 import { starterTool } from './starterTools.ts';
 
 /** Where the hand is now: a room kind, your land, or a public place where nothing in the bag is used. */
@@ -86,5 +86,6 @@ export function toolCard(id: string, gear: readonly GearId[], stock: (id: Materi
   const bars = Object.entries(up.bars) as [MaterialId, number][];
   if (bars.length === 0) return { tiers, where: use.where, next: 'Your first one is free: take it at the place itself.', ready: null };
   const cost = bars.map(([b, n]) => `${n} ${getMaterialType(b).name.toLowerCase()}${n === 1 ? '' : 's'} (you have ${stock(b)})`).join(', ');
-  return { tiers, where: use.where, next: `Next: ${up.name}, ${cost}.`, ready: bars.every(([b, n]) => stock(b) >= n) ? up.id : null };
+  const gives = slot === 'pickaxe' ? nextPick(gear, stock)?.gives : undefined;
+  return { tiers, where: use.where, next: `Next: ${up.name}, ${cost}.${gives ? ` It breaks ${gives}.` : ''}`, ready: bars.every(([b, n]) => stock(b) >= n) ? up.id : null };
 }

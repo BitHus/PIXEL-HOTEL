@@ -33,6 +33,8 @@ import { TownBed } from './townBed.ts';
 import { barrelReady, BurstLadder, buyChime, caskDrip, caskThunk, clickCue, cropPluck, Ducker, emberTick, emptyTapKnock, gemTick, lastDrip, panClank, pickupClink, pluckSizeOf, potBurble, questDone, stationOf, stoveReady, unhappyHuff, woodCreak, type DuckKind, type PluckSize } from './eventCues3d.ts';
 import { zoneCrowd, type IndoorZone } from './indoorZones3d.ts';
 import { RoomMusicPlayer } from './roomMusicPlayer.ts';
+import { pickRing } from './pickRing.ts';
+import type { SweepTier } from '@pixel-hotel/shared';
 import { chipLookOf } from '../fx/moneyChips.ts';
 import { CampfireLoop, campfireLevel, FIRE_LOOP_GAIN, popGapMs } from './campfireLoop3d.ts';
 import { anvilTaps, canalPlop, surfWash, tavernSpill, townBell, waterDrop } from './townCues.ts';
@@ -570,6 +572,12 @@ class Audio3d {
     if (kind === 'harvested') return this.pluck(pluckSizeOf(info?.id));
     const s = blockSfx(kind);
     if (s) this.sfx(s);
+  }
+
+  /** MINE LADDER: the metal of the pickaxe rings over the rock's own voice. */
+  pick(tier: SweepTier): void {
+    const parts = pickRing(tier, Math.random);
+    if (parts.length) this.cue(parts, { key: 'pick', gapMs: 70 });
   }
 
   private readonly harvestLadder = new BurstLadder(4, 300, 1500);

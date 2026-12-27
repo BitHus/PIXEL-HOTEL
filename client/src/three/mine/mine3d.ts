@@ -12,7 +12,7 @@ import {
   ATTACK_AUTO_REACH, DIG_REACH_PX, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, RUN_BAG_SLOTS, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, steerCellChange,
   dungeonNavGrid, type DungeonInput, type DungeonRun, type GameAPI, type MineBlockId, type Player, type RunResult, type RunUpdate,
   PICKAXE_COOLDOWN_MS, useTarget, deepBandAt, getBlockType, tallyCount, PALETTE, RANK_COLORS, cartBanksHere, DIG_DEPTH_MAX,
-  MINE_SPECIAL_LINES, helmGlintCells, heartGuarded, nodeHits, oreSizeAt, bandOdds, getSurpriseSource, pouchInReach, type RunSurprise, type MineGearId, type GearId, pickTripGoal, type TripGoal, seamArrivalLine, seamTomorrowLine, shaftMaps, shaftName, shaftOffers, stopPoint, type ShaftId,
+  MINE_SPECIAL_LINES, helmGlintCells, heartGuarded, nodeHits, oreSizeAt, bandOdds, getSurpriseSource, pouchInReach, type RunSurprise, type MineGearId, type GearId, pickTripGoal, sweepTierOf, type SweepTier, type TripGoal, seamArrivalLine, seamTomorrowLine, shaftMaps, shaftName, shaftOffers, stopPoint, type ShaftId,
 } from '@pixel-hotel/shared';
 import { gearLine, gearMoment } from './mineGearWords.ts';
 import { chipCount } from './digFeel.ts';
@@ -68,7 +68,8 @@ import { MinePouches3d } from './minePouches3d.ts';
 import type { OpenRequest } from '../fx/surpriseOpen3d.ts';
 import { createMineDepth3d, MINE_LIGHT_KEEP } from './mineDepth3d.ts';
 import { canProspect, prospectNote } from './prospect.ts';
-import { barLeadNote, forgeHint } from './forgeHint.ts';
+import { barLeadNote, forgeHint, nextPickNote } from './forgeHint.ts';
+import { toolSlotOf } from '../../ui/toolCard.ts';
 import { cryptTripBag } from '../crypt/cryptLoot.ts';
 import { lanternPlan } from './lanternPlan.ts';
 import { gearIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
@@ -265,9 +266,12 @@ export function setupMine3d(h: Mine3dHooks) {
   /** The weapon was chosen on the bar (else the pickaxe you came in with). */
   const armed = (): boolean => h.hand?.() === 'weapon';
   let shownHand: 'pickaxe' | 'weapon' | null = null;
+  /** MINE LADDER: the pickaxe you came in with, for its sound. */
+  let pickTier: SweepTier = 'hand';
   function showHand(): void {
     const want = armed() ? 'weapon' : 'pickaxe';
-    if (want === shownHand) return;
+    // 27 DEC (play test: no pickaxe in the hand): the bag may empty the hand during a visit; the mine puts its pickaxe back.
+    if (want === shownHand && (want === 'weapon' || me.c.held === 'pickaxe')) return;
     shownHand = want;
     me.c.hold(want === 'weapon' ? null : 'pickaxe'); // null = the bag's own tool
   }
@@ -497,6 +501,7 @@ export function setupMine3d(h: Mine3dHooks) {
       hud.deepest(p.mineDeepest ?? 1);
       if (!active) return;
       if (stageOpen('workshop')) homeStock = p.materials;
+      pickTier = sweepTierOf(p.gear);
       goal = pickTripGoal(p, 'mine');
       goalHome = p.materials;
       trip = tripCard(p, 'mine');
@@ -640,6 +645,7 @@ export function setupMine3d(h: Mine3dHooks) {
           // D4 M1: a timed tap rings higher and throws a spark (it counted double).
           if (cave && h.block) h.block('hit', kind, e.timed ? Math.min(1, progress + 0.45) : progress);
           else h.sfx?.('punch');
+          audio3d.pick(pickTier);
           // DIG + FIGHT FEEL: more chips as the rock gives; a new crack stage throws a burst and nudges a little harder.
           spawnChips(e.cell, kind, chipCount(progress, stageUp));
           if (e.timed) rhythmSpark(e.cell);
@@ -674,6 +680,7 @@ export function setupMine3d(h: Mine3dHooks) {
           breakBurst(e.cell, e.kind);
           if (cave && h.block) h.block('break', e.kind, 1);
           else h.sfx?.('break');
+          audio3d.pick(pickTier);
           if (e.timed) rhythmSpark(e.cell);
           if (e.find) findOpened(e.cell, e.find, e.kind);
           // AF10: a break nudges toward the block (ore a little more; was a random shake for ore only) and buzzes.
@@ -1118,12 +1125,16 @@ export function setupMine3d(h: Mine3dHooks) {
     }
     // RUN 3D-3 #14: the Rope up toast must not stay over the result.
     toast.clear?.();
-    const notes = trip?.resultNotes(result) ?? [];
+    // MINE LADDER: one line for what comes next: the next pickaxe (then a goal line for that same pickaxe is not said twice).
+    const next = await nextPickNote(stageOpen('workshop'), () => api.getPlayer());
+    const samePick = next !== null && toolSlotOf(trip?.goal(result.banked)?.goal.id ?? '') === 'pickaxe';
+    const notes = trip?.resultNotes(result, samePick) ?? [];
     const pair = prospecting ? prospectNote(result.banked) : null;
     if (pair) notes.push(pair);
     const hint = await forgeHint(result.banked, stageOpen('workshop'), () => api.getPlayer());
     if (hint) notes.push(hint);
-    const lead = await barLeadNote(result.banked, stageOpen('workshop'), () => api.getPlayer());
+    // With the best pickaxe: what the bar is for.
+    const lead = next ?? await barLeadNote(result.banked, stageOpen('workshop'), () => api.getPlayer());
     if (lead) notes.push(lead);
     // 19 DEC C: a cave visit's card ends with tomorrow's seam (same for everyone), a calm reason to come back.
     const tomorrow = run?.dig?.cave && run.seam ? seamTomorrowLine(Date.now()) : null;
