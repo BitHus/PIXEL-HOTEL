@@ -338,7 +338,7 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
         if (!on('PB_PRESENCE') || (m.space === 'park' && !on('PB_PARK'))) return send(c, { t: 'error', code: 'space_closed' });
         leaveSpace(c);
         // D2: 'no_space' and not 'busy': the client asks again by itself after it (liveSocket.ts JOIN_RETRY).
-        if (!joinsPerAccount.take(String(c.accountId), t)) return send(c, { t: 'error', code: 'no_space' });
+        if (!joinsPerAccount.take(String(c.accountId), t)) return send(c, { t: 'error', code: 'no_space', joinThrottled: true });
         const s = spaceFor(m.space, c.accountId);
         if (!s) return send(c, { t: 'error', code: 'no_space' });
         const r = s.join({ sid: c.sid, accountId: c.accountId, name: c.name, look: looks.forAccount(c.accountId, m.look) }, t);

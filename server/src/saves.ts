@@ -65,6 +65,17 @@ export function saveTooBig(file: unknown, items: number = SAVE_LIMITS.items): bo
   return Array.isArray(state?.rooms) && state.rooms.some((r: { drops?: unknown } | null) => over(r?.drops, SAVE_LIMITS.list));
 }
 
+function uploadTooBig(file: { version?: unknown } | null): boolean {
+  const old = typeof file?.version === 'number' && file.version < SAVE_PLACED_VERSION;
+  return saveTooBig(file, old ? SAVE_LIMITS.itemsOld : SAVE_LIMITS.items);
+}
+
+/** Only recheck refused uploads. Impossible room dimensions still mean damage. */
+export function saveStateError(text: string): 'too_large' | 'bad_state' {
+  const file = parseFile(text) as { version?: unknown } | null;
+  return !hugeRoom(file) && uploadTooBig(file) ? 'too_large' : 'bad_state';
+}
+
 /** D1: reading one save may take this long (a real one takes some tens of ms); then it is stopped, so no save can hold the only thread. */
 export const SAVE_READ_MAX_MS = 1000;
 /** Slower than this is counted: an account that keeps sending such saves has to wait (http.ts heavySavePerAccount). Measured: 10,000 pieces take 9 ms on the PC. */
@@ -156,12 +167,13 @@ export function backupsOverWeight(rows: readonly { revision: number; bytes: numb
 /** `backupsKept` = the newest replaced saves that always stay; `spread` also keeps older ones over time (off for guests). */
 export function putSave(db: Db, accountId: number, text: string, now: number, backupsKept: number, spread = true): PutResult {
   const file = parseFile(text) as { version: number; savedAt: unknown } | null;
-  const old = typeof file?.version === 'number' && file.version < SAVE_PLACED_VERSION;
-  if (saveTooBig(file, old ? SAVE_LIMITS.itemsOld : SAVE_LIMITS.items)) return { ok: false, error: 'bad_state' };
+  if (uploadTooBig(file)) return { ok: false, error: 'bad_state' };
   if (typeof file?.version === 'number' && Number.isInteger(file.version) && file.version < SAVE_VERSION_MIN) return { ok: false, error: 'too_old' };
-  const began = performance.now();
+  // The VM still enforces a wall deadline. Host scheduling delays cost no CPU quota.
+  const began = process.cpuUsage();
   const read = readSaveSafely(text);
-  const heavy = performance.now() - began > SAVE_READ_HEAVY_MS;
+  const { user, system } = process.cpuUsage(began);
+  const heavy = user + system > SAVE_READ_HEAVY_MS * 1000;
   if (!read) return { ok: false, error: 'bad_state', slow: true };
   if (!read.ok) return { ok: false, error: read.problem };
   if (!file) return { ok: false, error: 'not_a_save' };

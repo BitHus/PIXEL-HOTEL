@@ -79,7 +79,7 @@ export function upgradeFormProblem(mode: UpgradeMode, f: { username: string; pas
     if (name.length === 0) return 'Type your name.';
     if (normalizeRecoveryCode(f.code ?? '') === null) return 'The recovery code has 20 letters and digits. Check it once more.';
   }
-  const pp = passwordProblem(f.password);
+  const pp = passwordProblem(f.password, name);
   if (pp) return accountMessage(pp);
   if (mode === 'upgrade' && !f.age13) return accountMessage('age_required');
   return null;

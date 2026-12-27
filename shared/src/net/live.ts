@@ -195,7 +195,7 @@ export type LiveServerMessage =
   | { t: 'sat'; sid: number; uid: number; index: number; x: number; y: number; facing: Facing }
   | { t: 'emote'; sid: number; id: EmoteId }
   | { t: 'pong'; at: number }
-  | { t: 'error'; code: LiveErrorCode }
+  | { t: 'error'; code: LiveErrorCode; joinThrottled?: true }
   /** S3: a public line in the space (never sent to members who muted the speaker). lineId = the server's log id (for a report). */
   | { t: 'chat'; sid: number; lineId: number; name: string; text: string; at: number }
   /** S3: your line was not sent (to you only). `until` = when a moderation mute ends. */

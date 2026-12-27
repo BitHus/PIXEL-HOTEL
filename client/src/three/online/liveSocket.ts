@@ -45,6 +45,7 @@ const PONG_NUDGE_MS = 5_000;
 const HELLO_MS = 15_000;
 /** A place that was full or closed is asked again this often while you stand there. */
 export const JOIN_RETRY_MS = 20_000;
+const THROTTLED_JOIN_RETRY_MS = 3_000;
 const JOIN_RETRY: readonly LiveErrorCode[] = ['space_full', 'space_closed', 'no_space'];
 
 /** The server takes no empty top or bottoms (bare linen): those go as the start clothes. */
@@ -291,7 +292,7 @@ export class LiveSocket {
         this.rejoin = this.deps.setTimer(() => {
           this.rejoin = null;
           if (this.hello && this.wanted) this.raw({ t: 'join', ...this.wanted });
-        }, JOIN_RETRY_MS);
+        }, m.code === 'no_space' && m.joinThrottled ? THROTTLED_JOIN_RETRY_MS : JOIN_RETRY_MS);
         if (said) return; // the same answer again is no news
       }
     }

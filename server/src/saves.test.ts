@@ -1,9 +1,9 @@
 import { randomBytes } from 'node:crypto';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FURNITURE_TYPES, MATERIAL_TYPES, LEVEL_TOTAL_XP, SAVE_VERSION, applyChange, arrangeState, claimLevelGifts, createNewPlayer, deviceSecretFromBytes, readSave, toSaveText } from '@pixel-hotel/shared';
 import { openDb, type Db } from './db.ts';
 import { createGuest } from './guests.ts';
-import { BACKUP_BYTES_MAX, backupsOverWeight, backupsToDrop, getSave, getSaveMeta, listBackups, putSave } from './saves.ts';
+import { BACKUP_BYTES_MAX, backupsOverWeight, backupsToDrop, getSave, getSaveMeta, listBackups, putSave, saveStateError } from './saves.ts';
 
 const NOW = 1_800_000_000_000;
 const textAt = (at: number, version = SAVE_VERSION, gold = 100): string => {
@@ -24,6 +24,33 @@ describe('OLD CLIENT GUARD: a lower save version never replaces a newer one', ()
     id = r.accountId;
   });
   afterEach(() => db.close());
+
+  it('distinguishes excessive counts from damage for cloud uploads', () => {
+    for (const [version, limit] of [[76, 3000], [77, 10000]] as const) {
+      const file = (n: number) => JSON.stringify({ version, state: { items: Array(n).fill({}) } });
+      expect(saveStateError(file(limit + 1))).toBe('too_large');
+      expect(saveStateError(file(limit))).toBe('bad_state');
+    }
+    expect(saveStateError(JSON.stringify({ state: { rooms: [{ w: 1_000_000, h: 1 }] } }))).toBe('bad_state');
+  });
+
+  it('charges heavy reads for CPU work, excluding time stalled on the host', () => {
+    const clock = vi.spyOn(performance, 'now');
+    const cpu = vi.spyOn(process, 'cpuUsage');
+    try {
+      for (const user of [20_000, 260_000]) {
+        const text = textAt(NOW - 300_000 + user);
+        clock.mockReturnValueOnce(0).mockReturnValueOnce(500);
+        cpu.mockReturnValueOnce({ user: 0, system: 0 }).mockReturnValueOnce({ user, system: 0 });
+        const result = putSave(db, id, text, NOW, 2);
+        expect(result.ok).toBe(true);
+        expect(result.ok && !!result.heavy).toBe(user > 250_000);
+      }
+    } finally {
+      cpu.mockRestore();
+      clock.mockRestore();
+    }
+  });
 
   it('an older build (version - 1) with a LATER time is refused as newer_on_server; the newer save stays', () => {
     expect(putSave(db, id, textAt(NOW - 5000, SAVE_VERSION, 300), NOW, 2).ok).toBe(true);

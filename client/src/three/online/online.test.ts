@@ -265,6 +265,17 @@ describe('27 DEC bug hunt: the connection', () => {
     expect([r.live.status, r.live.lastError, heard]).toEqual(['stopped', 'unauthorized', ['unauthorized']]);
     expect(r.timers).toHaveLength(0);
   });
+  it('only a throttled join retries after 3 seconds', () => {
+    const r = rig();
+    const s = online(r);
+    s.server({ t: 'error', code: 'no_space', joinThrottled: true });
+    r.fire(3_000);
+    expect(s.sent.at(-1)).toMatchObject({ t: 'join', space: 'square' });
+    s.server({ t: 'error', code: 'no_space' });
+    expect(r.timers.some((t) => t.ms === 3_000)).toBe(false);
+    r.fire(20_000);
+    expect(s.sent.filter((m) => (m as { t: string }).t === 'join')).toHaveLength(3);
+  });
   it('a full place is asked again every 20 s while you stand there, and said once', () => {
     const r = rig();
     const s = online(r);

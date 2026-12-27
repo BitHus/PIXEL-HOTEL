@@ -22,7 +22,7 @@ import { clientIp as realClientIp } from './clientIp.ts';
 import { attachLiveHub, type LiveHub } from './ws/hub.ts';
 import { listedHostsFor, roomOpenFor, roomSpaceFor } from './ws/roomSpace.ts';
 import { addReport, claimPublicName, getPublicName, listBlocks, listMyRooms, listPublic, normalizeCode, PUBLIC_PAGE_MAX, refreshShares, setBlock, setBlockByPublicName, setShare, unblockById, visitByCode, visitByName } from './rooms.ts';
-import { getSave, getSaveMeta, putSave } from './saves.ts';
+import { getSave, getSaveMeta, putSave, saveStateError } from './saves.ts';
 
 const SMALL_BODY_MAX = 4096;
 
@@ -303,7 +303,7 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
       }
       if (r.error === 'newer_on_server') return send(res, 409, { error: r.error, current: r.current }, origin);
       if (r.error === 'too_new') return send(res, 409, { error: r.error, saveVersion: SAVE_VERSION }, origin);
-      throw new HttpError(422, r.error);
+      throw new HttpError(422, r.error === 'bad_state' ? saveStateError(text) : r.error);
     }
 
     const me = String(who.accountId);

@@ -6,6 +6,12 @@ const CODE = 'ABCDEFGHJKMNPQRSTUVW';
 const run = (s: UpgradeState, ...events: UpgradeEvent[]): UpgradeState => events.reduce(upgradeNext, s);
 
 describe('upgrade sheet: the form', () => {
+  it.each(['upgrade', 'recover'] as const)('blocks a name as password before sending %s', (mode) => {
+    const start = upgradeStart(mode);
+    const next = upgradeNext(start, { t: 'submit', username: ' RowanTree ', password: 'rowantree', age13: true, code: CODE });
+    expect(upgradeSends(start, next)).toBe(false);
+    expect(next.message).toMatch(/less common password/);
+  });
   it('uses the server rules before anything is sent', () => {
     expect(upgradeFormProblem('upgrade', good)).toBeNull();
     expect(upgradeFormProblem('upgrade', { ...good, username: 'ab' })).toMatch(/3 to 16/);
