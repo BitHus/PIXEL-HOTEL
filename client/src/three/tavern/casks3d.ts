@@ -22,6 +22,7 @@ import { audio3d } from '../audio/audio3d.ts';
 import type { Place3d } from '../game/places3d.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
+import { collectGuard } from './collectGuard.ts';
 import { CaskHeads3d, type CaskLook } from './caskHeads3d.ts';
 import { CaskLife, caskNear, type LivingCask } from './caskLife.ts';
 import { LedgerBoard3d } from './ledgerBoard3d.ts';
@@ -273,15 +274,17 @@ export function setupCasks3d(h: Casks3dHooks): Casks3d {
     if (panels.open === 'casks') sync();
   });
 
-  const arrived = async (uid: number, slot?: number, slotsOnly = false): Promise<void> => {
+  const oneCollect = collectGuard();
+  const arrived = (uid: number, slot?: number, slotsOnly = false): Promise<void> => oneCollect.run(uid, async () => {
     await store.refresh();
     // Knuckles on the cask you point at: hollow = empty, bright = young, deep = old.
     if (slot !== undefined) audio3d.cask('knock', living.find((c) => c.rackUid === uid && c.slot === slot)?.tier ?? null);
-    if (!slotsOnly && (await takeReady(uid))) return;
+    if (!slotsOnly && (await takeReady(uid))) return true;
     rack = uid;
     bag.open(slot !== undefined && !store.view.casks.some((c) => c.rackUid === uid && c.slot === slot) ? slot : null);
     panels.show('casks');
-  };
+    return false;
+  });
 
   const tapRack = (item: FurnitureItem | null, ray?: THREE.Raycaster, slotsOnly = false): boolean => {
     if (!item || getFurnitureType(item.typeId).casks !== true) return false;

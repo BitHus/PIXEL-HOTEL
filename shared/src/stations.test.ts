@@ -98,6 +98,11 @@ describe('the kitchen chain: mill, prep table, oven', () => {
     const back = returnOrphanWorks(blocked, T);
     expect(back.tavern.works).toEqual([]);
     expect(back.player.materials.dough).toBe(2);
+    // Audit 27 Dec: a batch that was READY stays bread.
+    const { readyAt } = blocked.tavern.works[0]!;
+    const baked = returnOrphanWorks(blocked, readyAt);
+    expect(baked.tavern.works).toEqual([]);
+    expect([baked.player.materials.bread, baked.player.materials.dough ?? 0]).toEqual([2, 0]);
   });
 
   it('a mill in the bag keeps its batch; a mill that is gone gives the grain back', () => {

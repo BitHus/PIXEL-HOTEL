@@ -360,12 +360,16 @@ export const roomsApi = {
   setItems(h: LocalGameAPI, items: FurnitureItem[]): FurnitureItem[] {
     // A barrel or stove that left the tavern gives its crops back to the bag.
     // C5: a showcase piece that left its room gives its shelf things back to the bag first.
+    let moved = false;
     let next = returnOrphanWorks(returnOrphanStash(returnOrphanCasks(returnOrphanTaps(returnOrphanCooks(returnOrphanBrews(returnOrphanShown({ ...h.state, items }, h.now()), h.now()), h.now()), h.now()), h.now()), h.now()), h.now());
     if (h.state.currentRoomId === next.tavern.roomId) {
       h.tavernGrid = null;
+      const before = next.tavern.guests;
       next = repathGuests(next, h.tavernWorld(next));
+      moved = next.tavern.guests.some((g, i) => g.seated && g !== before[i]);
     }
     h.commit(next);
+    if (moved) h.emitTavern({ t: 'guests', guests: h.state.tavern.guests }); // a guest went along with their chair
     h.grid = h.buildGrid();
     // The seat moved or was picked up: stand up next to it on a free spot.
     h.avatarNow();
