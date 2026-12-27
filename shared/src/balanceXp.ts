@@ -1,4 +1,4 @@
-// SK-2 (docs/PLAN-SKILLTREE.md 2.1): the xp of an hour by SOURCE, the maths the level curve (levels.json 13..30) is tuned against. Uses the same activity
+// SK-2 (docs/PLAN-SKILLTREE.md 2.1): the xp of an hour by SOURCE, the maths the level curve (levels.json 13..100) is tuned against. Uses the same activity
 // model as balance.ts (focused rates per activity; a MIXED hour gives every open activity an equal share and the tavern runs alongside at TAVERN_ATTENTION).
 // The ASSUMPTIONS below (book finds, claims, mine digs, splices per hour) are in one place. Gates: balance.test.ts (XP section).
 
