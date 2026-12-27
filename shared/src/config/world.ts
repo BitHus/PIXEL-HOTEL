@@ -63,6 +63,10 @@ export const SHOP_START_ITEMS = [
 // ---------- Movement (section 6) ----------
 /** Navigation grid cell size in rooms, px: the build grid (step BG1). Blockers are whole cells. */
 export const NAV_CELL = BUILD_CELL;
+/** S2 (audit 27 Dec): no saved room is this large on a side (px; the largest plan is 64 cells): a save that says so was made up. */
+export const ROOM_SIDE_MAX = 128 * BUILD_CELL;
+/** S2: a walk grid with more cells than this is never built (it would freeze the caller). */
+export const NAV_CELLS_MAX = 1_000_000;
 /** Walking speed in the hotel and the shop, px per second. */
 export const HOTEL_WALK_SPEED = 128;
 

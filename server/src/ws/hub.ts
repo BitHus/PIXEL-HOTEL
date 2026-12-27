@@ -41,7 +41,7 @@ import { clientIp } from '../clientIp.ts';
 import type { ServerConfig } from '../config.ts';
 import type { Db } from '../db.ts';
 import { isOn } from '../flags.ts';
-import { clearOnline, liveSessionCheck, loadMutes, markOffline, markOnline, markSpace, pruneChat, tokenHashOf } from '../moderation.ts';
+import { clearOnline, liveSessionCheck, loadMutes, markOffline, markOnline, markSpace, pruneChat, pruneReports, tokenHashOf } from '../moderation.ts';
 import { RateLimiter } from '../rateLimit.ts';
 import { getPublicName } from '../rooms.ts';
 import { isTester } from '../testers.ts';
@@ -409,8 +409,9 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
     socket.destroy();
   };
 
-  server.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
-    const path = new URL(req.url ?? '/', 'http://x').pathname;
+  const upgrade = (req: IncomingMessage, socket: Duplex, head: Buffer): void => {
+    // S1 (audit 27 Dec): never parsed as a URL (a malformed one throws); anything but the exact path is refused.
+    const path = (req.url ?? '').split('?')[0];
     if (path !== LIVE_WS_PATH || !on('PB_WS')) return reject(socket, 404, 'Not Found');
     const origin = req.headers.origin;
     if (typeof origin !== 'string' || !config.allowedOrigins.includes(origin)) return reject(socket, 403, 'Forbidden');
@@ -421,6 +422,16 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
     for (const c of conns) if (c.ip === ip) fromIp++;
     if (fromIp >= config.wsPerIp || !upgradesPerIp.take(ip, now())) return reject(socket, 429, 'Too Many Requests');
     wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
+  };
+  // Runs before any login: a throw or a socket error here would end the whole server for everyone.
+  server.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
+    socket.on('error', () => socket.destroy());
+    try {
+      upgrade(req, socket, head);
+    } catch (e) {
+      console.error('upgrade error', e instanceof Error ? e.message : 'unknown');
+      socket.destroy();
+    }
   });
 
   /** S2: the host closed the door (or sent this visitor out): out of the room, the socket stays. */
@@ -439,6 +450,7 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
     if (t - lastPrune >= LIVE_PRUNE_MS) {
       lastPrune = t;
       pruneChat(db, t);
+      pruneReports(db, t);
       upgradesPerIp.sweep(t);
       chat.sweep(t); // AU-11: the chat report limiter
     }

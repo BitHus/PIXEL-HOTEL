@@ -1,10 +1,10 @@
 // Pure music form (OB-9): chords, generated pad and arp, the 16-bar form (build-up, A/B variation) and the humanising of
 // timing, level and pitch. No Web Audio here and no Math.random: the rng is passed in (mulberry32 below).
 
-import type { Track, VoiceRole } from './musicData.ts';
+import type { Scene, Track, VoiceRole } from './musicData.ts';
 import type { NoteEvent } from './sequencer.ts';
 
-/** The form is always 16 bars: an 8-bar tune plays twice (A, A'), the 16-bar tavern jig once (A, B). */
+/** The form is always 16 bars: an 8-bar tune plays twice (A, A'), a 16-bar tune of the tavern once. */
 export const FORM_BARS = 16;
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -89,6 +89,32 @@ export function arcLevel(role: VoiceRole, section: number): number {
 /** Second time round the tune (odd loop) the lead goes an octave up. */
 export function leadTranspose(loopIndex: number): number {
   return loopIndex % 2 === 1 ? 12 : 0;
+}
+
+/** Level of each role in a scene of a track's plan; not named = silent. */
+const SCENES: Record<Scene, Partial<Record<VoiceRole, number>>> = {
+  intro: { pad: 0.6, bass: 0.6 },
+  tune: { pad: 0.85, bass: 0.85, lead: 0.85 },
+  full: { pad: 1, bass: 1, lead: 1, drums: 1, arp: 1 },
+  high: { pad: 1, bass: 1, lead: 1, drums: 1, arp: 1 },
+  breath: { pad: 0.6, arp: 0.45 },
+};
+
+/** The scene of the plan at an absolute step (null = the track has no plan). */
+export function sceneAt(track: Track, absStep: number): Scene | null {
+  return track.plan ? track.plan[Math.floor(absStep / (track.stepsPerBar * 4)) % track.plan.length]! : null;
+}
+
+/** How loud a role plays at an absolute step, 0..1: the track's plan, else the 16-bar arc. */
+export function roleLevel(track: Track, role: VoiceRole, absStep: number): number {
+  const scene = sceneAt(track, absStep);
+  return scene ? (SCENES[scene][role] ?? 0) : arcLevel(role, sectionOf(absStep, track.stepsPerBar));
+}
+
+/** Semitones the lead is lifted at an absolute step: the plan's 'high' bars, else every second time round. */
+export function leadLift(track: Track, absStep: number): number {
+  const scene = sceneAt(track, absStep);
+  return scene ? (scene === 'high' ? 12 : 0) : leadTranspose(Math.floor(absStep / (track.bars * track.stepsPerBar)));
 }
 
 /** Fills and dropouts: the kick skips beat 1 on every 4th bar, the bass is out on every 8th bar (the form's bars 8 and 16). */

@@ -40,8 +40,8 @@ describe('ambience scenes', () => {
 describe('AmbienceClock', () => {
   it('plays at the set rates over a minute', () => {
     const n = run(new AmbienceClock(), { scene: 'tavern', crowd: 1, night: false }, 60_000);
-    expect(n.get('crackle')!).toBeGreaterThan(30);
-    expect(n.get('crackle')!).toBeLessThan(260);
+    expect(n.get('crackle')!).toBeGreaterThan(15); // 27 Dec: every 0.8 to 4 s, it rattled all evening
+    expect(n.get('crackle')!).toBeLessThan(75);
     expect(n.get('chatter')!).toBeGreaterThan(8);
     expect(n.get('laugh') ?? 0).toBeLessThan(8);
   });

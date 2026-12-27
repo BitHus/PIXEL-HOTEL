@@ -1,5 +1,5 @@
 // W-B7 DC16 UNDO LINE, realm twin of ../blockUndo.ts: takes the cells of the last placed line back (newest first). A cell is only undone while
-// it still holds the placed block ("<id>" or a stair "<id>@n") and no plant stands on it; anything else is skipped. One ledger entry
+// it still holds the placed block ("<id>" or a stair "<id>@n") and no plant or tree stands on it and no water leans on it (as a punch); the rest is skipped. One ledger entry
 // ('block_return'), no gems, no drops.
 import type { UndoCell } from '../blockUndo.ts';
 import { WORLD_LOCK_ID } from '../config/worlds.ts';
@@ -8,6 +8,8 @@ import { applyChange } from '../ledger.ts';
 import { kindOf, type RealmGrid } from './grid.ts';
 import { changedChunks, writeRealmCell } from './place.ts';
 import { realmKey } from './state.ts';
+import { realmTreeAt } from './trees.ts';
+import { holdsWater } from './water.ts';
 
 export interface UndoRealmResult {
   state: GameState;
@@ -24,7 +26,7 @@ export function undoRealmLine(state: GameState, g: RealmGrid, cells: readonly Un
   const changed = new Map<string, { cx: number; cz: number }>();
   for (const cell of [...cells].reverse()) {
     const kind = kindOf(g, cell.x, cell.y, cell.z);
-    if (kind.split('@')[0] !== blockId || kind.startsWith('t:') || realm.plants[realmKey(cell)]) {
+    if (kind.split('@')[0] !== blockId || kind.startsWith('t:') || realm.plants[realmKey(cell)] || realmTreeAt(realm, g, cell, at) || holdsWater(g, cell)) {
       skipped++;
       continue;
     }

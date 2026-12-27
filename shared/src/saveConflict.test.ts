@@ -17,6 +17,11 @@ describe('planSync', () => {
     expect(planSync(9, 5, 5)).toBe('upload');
     expect(planSync(5, 9, 5)).toBe('download');
   });
+  it('27 DEC: a local save below the last sync was played on a slow clock: never offered away', () => {
+    expect(planSync(3, 5, 5)).toBe('upload');
+    expect(planSync(3, 9, 5)).toBe('ask');
+    expect(pullAction(3, 5, 5)).toBe('none');
+  });
   it('asks when both changed', () => {
     expect(planSync(9, 7, 5)).toBe('ask');
     expect(planSync(7, 9, 5)).toBe('ask');

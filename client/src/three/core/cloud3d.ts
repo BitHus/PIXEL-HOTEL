@@ -180,6 +180,7 @@ function wirePull(c: Cloud3d, d: Cloud3dDeps, h: Cloud3dUi): void {
     offerLoad: (s) => askLoadCloud(h.ui, s.localAt, s.remoteAt ?? 0, { local: s.local, cloud: s.cloud, now: Date.now() }),
     chooseSide: (s) => askSaveConflict(h.ui, s.localAt ?? 0, s.remoteAt, { local: s.local, cloud: s.cloud, now: Date.now(), ...(s.owner === undefined ? {} : { owner: s.owner }) }),
     importSave: (text) => loadCloudText(text, h, d, c.cloud),
+    keepLocal: () => h.saveNow(),
     tooNew: () => offerReload(h.ui),
     say: d.toast,
   });
@@ -245,6 +246,7 @@ export function setupCloud3d(env: CloudEnv, d: Cloud3dDeps, h: Cloud3dUi): Cloud
     cloud: c.cloud,
     localSaveText: () => d.storage.get(saveKey()),
     importCloudSave: (text) => loadCloudText(text, h, d, c.cloud),
+    keepLocal: () => h.saveNow(),
     cloudTooNew: () => offerReload(h.ui),
     lastSync: () => lastSync(c.cloud, h.saveNow, () => d.storage.get(saveKey()), (ms) => new Promise((r) => window.setTimeout(r, ms))),
     trouble: () => c.auto.trouble,

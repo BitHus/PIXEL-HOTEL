@@ -7,6 +7,7 @@
 // Pure: the time and the rng are passed in. The loot goes through applyChange (ledger 'chop').
 
 import {
+  AXE_COOLDOWN_MS,
   TREE_HITS,
   TREE_REGROW_MS,
   TREE_WOOD_MAX,
@@ -44,9 +45,9 @@ export function emptyLakeside(roomId: number): LakesideState {
   return { roomId, trees: Array.from({ length: TREE_COUNT }, () => ({ hits: 0, felledAt: null })), axeReadyAt: 0 };
 }
 
-/** True while a felled tree is a stump (it grows back TREE_REGROW_MS after it fell). */
+/** True while a felled tree is a stump (it grows back TREE_REGROW_MS after it fell; one felled further ahead than that was a wrong clock). */
 export function isStump(tree: TreeState, now: number, regrowMs: number = TREE_REGROW_MS): boolean {
-  return tree.felledAt !== null && now - tree.felledAt < regrowMs;
+  return tree.felledAt !== null && Math.abs(now - tree.felledAt) < regrowMs;
 }
 
 /** ms until a stump is a tree again, or null for a standing tree. */
@@ -100,7 +101,8 @@ export function chop(state: GameState, index: number, now: number, rng: Rng): { 
   const lake = growTrees(lake0, now, regrow);
   const tree = lake.trees[index]!;
   if (isStump(tree, now, regrow)) return { state: { ...state, lakeside: lake }, result: { kind: 'regrowing', hits: 0 } };
-  if (now < lake.axeReadyAt) return { state: { ...state, lakeside: lake }, result: { kind: 'cooldown', hits: tree.hits } };
+  // (a readyAt far ahead is a clock that ran back: never a lock)
+  if (now < lake.axeReadyAt && lake.axeReadyAt - now <= AXE_COOLDOWN_MS) return { state: { ...state, lakeside: lake }, result: { kind: 'cooldown', hits: tree.hits } };
   const hits = tree.hits + (ownedAxe(state.player.gear)?.hitsPerSwing ?? 1);
   const ready = now + chopCooldownOf(skills); // Wanderer feet
   if (hits < treeHitsNeeded(state.player.gear, TREE_HITS)) {

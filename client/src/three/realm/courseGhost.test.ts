@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { COURSE_GHOST_STEP_MS } from '@pixel-hotel/shared';
-import { decodeBest, encodeBest, GHOST_MAX_POINTS, GhostRecorder, ghostAt, ghostYaw } from './courseGhost.ts';
+import { COURSE_BESTS_CHARS, COURSE_BESTS_MAX, decodeBest, decodeBests, encodeBest, encodeBests, putBest, GHOST_MAX_POINTS, GhostRecorder, ghostAt, ghostYaw } from './courseGhost.ts';
 
 describe('PK1 best-run ghost track', () => {
   it('records one point a step, repeats on a long frame, never past the cap', () => {
@@ -25,6 +25,25 @@ describe('PK1 best-run ghost track', () => {
     expect(ghostAt([], 0)).toBeNull();
     expect(ghostYaw(track, 0)).toBeCloseTo(Math.PI / 2);
     expect(ghostYaw(track, 99_999)).toBeNull();
+  });
+
+  it('the list keeps one best per course, the newest first, inside its room', () => {
+    const rec = (sig: string, n = 2) => ({ sig, ms: 1000, track: Array.from({ length: n }, () => ({ x: 12.34, y: 4, z: 56.78 })) });
+    let list = [rec('w0:a>b')];
+    for (let i = 0; i < COURSE_BESTS_MAX + 3; i++) list = putBest(list, rec(`w0:${i}>b`));
+    list = putBest(list, { ...rec('w0:9>b'), ms: 900 });
+    expect(list).toHaveLength(COURSE_BESTS_MAX);
+    expect(list[0]).toMatchObject({ sig: 'w0:9>b', ms: 900 });
+    expect(decodeBests(encodeBests(list))).toEqual(list);
+    const long = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'].map((s) => rec(s, GHOST_MAX_POINTS));
+    const raw = encodeBests(long);
+    expect(raw.length).toBeLessThan(COURSE_BESTS_CHARS + 100);
+    expect(decodeBests(raw)[0]!.sig).toBe('a');
+  });
+
+  it('the one record of before 27 Dec stays, as a course at home', () => {
+    expect(decodeBests(encodeBest({ sig: 'a>b', ms: 5, track: [] }))).toEqual([{ sig: 'w0:a>b', ms: 5, track: [] }]);
+    for (const bad of [null, '{', 'null', '{"v":2}', '{"v":2,"list":[null,3]}']) expect(decodeBests(bad)).toEqual([]);
   });
 
   it('a stored best reads back to the hundredth; broken memory reads as none', () => {

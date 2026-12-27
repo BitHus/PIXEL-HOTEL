@@ -46,9 +46,9 @@ describe('tavern night texts', () => {
     const rows = nightWhyRows({ ...card, regulars: ['hob_wicket'], sold: { root_ale: 4 }, ranOut: [{ item: 'root_ale', where: 'tap' }], leftUnhappy: { seat: 2 } });
     expect(rows.map((r) => r.kind)).toEqual(['ran_out', 'unhappy']);
     expect(rows.map((r) => r.fix)).toEqual(['refill_taps', 'add_seats']);
-    expect(whyFixLabel('refill_stash')).toBe('Refill stash');
+    expect(whyFixLabel('refill_stash')).toBe('Refill counter');
     expect(whyRefillText('refill_taps', 3)).toBe('Refilled the taps: 3 mugs.');
-    expect(whyRefillText('refill_stash', 1)).toBe('Refilled the food stash: 1 plate.');
+    expect(whyRefillText('refill_stash', 1)).toBe('Refilled the food counter: 1 plate.');
     expect(whyRefillText('refill_taps', 0)).toContain('brew');
   });
 });

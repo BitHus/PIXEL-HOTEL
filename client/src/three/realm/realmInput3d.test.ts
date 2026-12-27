@@ -161,13 +161,18 @@ it.each([null, '@bucket', '@can', 'turnip_seed'])('restores water controls when 
   expect(act).not.toHaveBeenCalled();
 });
 
-function wide(canvas = new EventTarget()) {
+/** `builds`: a place really puts the block in the grid; `tilt`: the camera looks down along +x, as in the game. */
+function wide(canvas = new EventTarget(), { builds = false, tilt = false } = {}) {
   vi.stubGlobal('addEventListener', vi.fn());
   vi.stubGlobal('innerWidth', 360);
   vi.stubGlobal('innerHeight', 640);
   const camera = new OrthographicCamera(-8, 8, 8, -8, 0.1, 30);
   camera.position.set(9, 12, 4.5);
   camera.rotation.x = -Math.PI / 2;
+  if (tilt) {
+    camera.position.set(-1, 14, 4.5);
+    camera.lookAt(9, 4, 4.5);
+  }
   camera.updateMatrixWorld();
   const grid = newGrid(1, 1, REALM_MAX);
   for (let x = 2; x <= 15; x++) setCell(grid, x, 3, 4, kindIndex(grid, 'dirt'));
@@ -183,13 +188,18 @@ function wide(canvas = new EventTarget()) {
     realm: () => ({ plants: {} }), fx: () => null, clock: () => time, bonus: () => 0,
     moveMode: () => 'both', stick: () => ({ x: 0, y: 0, m: 0 }), camera: { camera, toCamera: () => new Vector3(0, 1, 0) },
     busy: () => false, hopPaused: () => false, moved() {}, stopped() {}, label() {},
-    act: async (kind: string, cell: RealmCell) => { acts.push([kind, cell]); return null; },
+    act: async (kind: string, cell: RealmCell) => { acts.push([kind, cell]); if (builds && kind === 'place') setCell(grid, cell.x, cell.y, cell.z, kindIndex(grid, 'stone')); return null; },
     reachFor: async (kind: 'place' | 'plant', cell: RealmCell) => { reach.push([kind, cell]); walker.walking = true; return { kind: 'walk', path: [] }; },
   } as unknown as RealmInputHooks);
   const tick = (ms: number) => { time += ms / 1000; input.frame(ms / 1000); };
   /** The screen x of a column's middle (z 4). */
   const px = (x: number) => ((x + 0.5 - 9) / 8 + 1) * 180;
-  return { input, acts, reach, tick, walker, px };
+  /** The screen point of the floor at world x (z 4.5). */
+  const floorAt = (x: number) => {
+    const p = new Vector3(x, 4, 4.5).project(camera);
+    return { x: (p.x + 1) * 180, y: (1 - p.y) * 320 };
+  };
+  return { input, acts, reach, tick, walker, px, floorAt };
 }
 
 it.each([['stone', 'place'], ['turnip_seed', 'plant']] as const)('LAND HOLD: a %s drag out of reach walks closer, then acts on arrival', async (tool, kind) => {
@@ -213,6 +223,17 @@ it.each([['stone', 'place'], ['turnip_seed', 'plant']] as const)('LAND HOLD: a %
   expect(acts).toHaveLength(2);
   expect(acts[1]).toEqual([kind, far]);
   input.release({ x: px(14), y: 320 }, false);
+});
+
+it.each([false, true])('AUDIT 27 DEC: a slow drag with a block lays a row on the ground, never a pile (tilted view %s)', (tilt) => {
+  const { input, acts, tick, floorAt } = wide(undefined, { builds: true, tilt });
+  input.select('stone');
+  input.press(floorAt(5.5));
+  for (let x = 5.5; x <= 7.6; x += 0.1) {
+    tick(140);
+    input.move(floorAt(x));
+  }
+  expect(acts.map((a) => [a[1].x, a[1].y])).toEqual([[5, 4], [6, 4], [7, 4]]);
 });
 
 it('LAND HOLD: a released drag never acts on the far cell', () => {
@@ -271,7 +292,7 @@ function sweepRow(ground: number[]) {
   const tick = (ms: number) => { time += ms / 1000; input.frame(ms / 1000); };
   const px = (x: number) => ((x + 0.5 - 9) / 8 + 1) * 180;
   const ripe = (x: number) => { plants[`${x},3,4`] = { seed: 'turnip_seed', plantedAt: 1, readyAt: 4 }; };
-  return { input, hits, picks, tick, px, ripe, grid };
+  return { input, hits, picks, tick, px, ripe, grid, plants };
 }
 
 it('TESTER 18 DEC H2: a sweep that starts on a ripe crop goes on over the other ripe crops', () => {
@@ -284,6 +305,21 @@ it('TESTER 18 DEC H2: a sweep that starts on a ripe crop goes on over the other 
   for (let i = 0; i < 4; i++) tick(REPEAT_MS + 1);
   expect(hits).toEqual(['5', '6']); // both dragged-over crops, never their host blocks
   input.release({ x: px(6), y: 320 }, false);
+});
+
+it('AUDIT 27 DEC: a sweep that starts on a ripe block-seed crop takes the others too; from a young one it stays put', () => {
+  const start = (readyAt: number) => {
+    const r = sweepRow([]);
+    for (const x of [4, 5, 6]) r.plants[`${x},3,4`] = { seed: 'dirt_seed', plantedAt: 1, readyAt: x === 4 ? readyAt : 4 };
+    r.input.press({ x: r.px(4), y: 320 });
+    delete r.plants['4,3,4']; // the punch took it
+    r.input.move({ x: r.px(5), y: 320 });
+    r.input.move({ x: r.px(6), y: 320 });
+    for (let i = 0; i < 4; i++) r.tick(REPEAT_MS + 1);
+    return r.hits;
+  };
+  expect(start(4)).toEqual(['act 4', '5', '6']);
+  expect(start(9)).toEqual(['act 4']);
 });
 
 it('TESTER 18 DEC M1: a passing sweep breaks placed blocks but leaves the natural ground; a ground press digs on', () => {

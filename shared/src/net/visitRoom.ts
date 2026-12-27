@@ -6,7 +6,7 @@ import { isBlockId, type BlockCell } from '../blockTypes.ts';
 import { getFurnitureType, type FurnitureLookup } from '../furniture.ts';
 import { isSeedId } from '../materials.ts';
 import type { RoomLevel } from '../config/world.ts';
-import { doorZoneRect, getRoomShape, type Plant, type Room } from '../room.ts';
+import { createRoom, doorZoneRect, getRoomShape, type Plant, type Room } from '../room.ts';
 import type { FurnitureItem, Point } from '../types.ts';
 import { parseSpaceId, type LiveSpaceId } from './live.ts';
 import { liveRoomSpace, type LiveSpaceDef } from './liveSpace.ts';
@@ -36,6 +36,9 @@ const knownType = (lookup: FurnitureLookup) => (typeId: string): boolean => {
     return false;
   }
 };
+
+/** A room level out of a save or view: 1, 2 or 3. */
+export const viewLevel = (n: number): RoomLevel => Math.min(3, Math.max(1, Math.round(n) || 1)) as RoomLevel;
 
 /** The Room and placed items of a view, ready for the room view and the nav grid; null = a kind or shape this build cannot show. */
 /**
@@ -86,7 +89,8 @@ export function roomFromView(view: RoomView, id = VISIT_ROOM_ID, lookup: Furnitu
   } catch {
     return null;
   }
-  const level = Math.min(3, Math.max(1, Math.round(v.level))) as RoomLevel;
+  const level = viewLevel(v.level);
+  const size = createRoom(id, v.kind, level, 0, v.shape); // S2: the size of the shape, never what a save or view says
   const blocks: Record<string, BlockCell[]> = {};
   for (const [k, ids] of Object.entries(v.blocks ?? {})) {
     const stack = ids.filter((b) => isBlockId(b)).map((b): BlockCell => ({ id: b as BlockCell['id'], hits: 0, hitAt: 0 }));
@@ -100,7 +104,7 @@ export function roomFromView(view: RoomView, id = VISIT_ROOM_ID, lookup: Furnitu
     plants[k] = plant;
   }
   const room: Room = {
-    id, kind: v.kind, level, shape: v.shape, w: v.w, h: v.h, floorStyle: v.floorStyle, floorCells: { ...v.floorCells }, wallStyle: v.wallStyle,
+    id, kind: v.kind, level, shape: v.shape, w: size.w, h: size.h, floorStyle: v.floorStyle, floorCells: { ...v.floorCells }, wallStyle: v.wallStyle,
     blocks, plants, ownerId: 0, private: false,
   };
   const known = knownType(lookup);

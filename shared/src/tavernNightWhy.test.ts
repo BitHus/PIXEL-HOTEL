@@ -27,7 +27,7 @@ describe('nightWhyLines', () => {
     const lines = nightWhyLines({ ranOut: [{ item: 'root_ale', where: 'tap' }, { item: 'roasted_turnip', where: 'stash' }] });
     expect(lines).toEqual([
       { kind: 'ran_out', text: `${ALE} ran dry on the taps: refill them before the rush.`, fix: 'refill_taps' },
-      { kind: 'ran_out', text: `${TURNIP} ran out in the food stash: refill it before the rush.`, fix: 'refill_stash' },
+      { kind: 'ran_out', text: `${TURNIP} ran out on the food counter: refill it before the rush.`, fix: 'refill_stash' },
     ]);
     const two = nightWhyLines({ ranOut: [{ item: 'root_ale', where: 'tap' }, { item: 'glowcap_tonic', where: 'tap' }] });
     expect(two).toHaveLength(1);

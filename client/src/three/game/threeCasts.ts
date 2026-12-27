@@ -51,9 +51,11 @@ export class ThreeCasts {
     return this.current = { ...round, tries: round.tries + 1, pending: true };
   }
 
-  /** A miss or cancellation uses the reservation. Only a banked target fish can change the score. */
-  finish(line: ThreeCastRound | null, caught: { id: string; cm: number | null } | null): ThreeCastRound | null {
+  /** A miss or cancellation uses the reservation. Only a banked target fish can change the score.
+   *  A chest on the line gives the cast back: no fish could bite on it. */
+  finish(line: ThreeCastRound | null, caught: { id: string; cm: number | null } | null, chest = false): ThreeCastRound | null {
     if (!line?.pending || line !== this.current) return null;
+    if (chest) return this.current = { ...line, tries: line.tries - 1, pending: false };
     const cm = caught?.id === line.target.id && caught.cm !== null && Number.isFinite(caught.cm) ? caught.cm : 0;
     return this.current = { ...line, best: Math.max(line.best, cm), pending: false, done: line.tries === 3 };
   }

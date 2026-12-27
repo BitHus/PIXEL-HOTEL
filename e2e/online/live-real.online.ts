@@ -213,7 +213,7 @@ test('two new players go online in the production build: square, Grand Hotel ent
   await a.screenshot({ path: 'docs/art-sheets/online-live/online-live-card-a-412.png' });
   await a.locator('.online-visit [data-door="open"]').click();
   await expect(a.locator('.online-visit-door-now')).toHaveText('(open now)', { timeout: 10_000 });
-  await a.locator('.online-visit-x').click();
+  await a.locator('.online-visit .panel-close').click();
   await expect.poll(() => joinedOf(a), { timeout: 30_000 }).toBe('room:annie inn');
 
   await menuTile(b, /^Online: meet other players/);

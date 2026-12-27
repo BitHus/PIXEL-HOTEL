@@ -18,12 +18,12 @@ export function canalPlop(rng: Rng): CuePart[] {
 }
 
 /** BIG-BEACH-1: one wave washing up the sand (`near` 0..1 by distance to the water): a low swell, then the brighter fizz of the
- *  wash running out (both noise, fading; a hiss part starts loud and dies away, so two of them make the rise and the hush). */
+ *  wash running out. Both swell first (`a`): a wave never starts with a bang. */
 export function surfWash(near: number, rng: Rng): CuePart[] {
   const g = Math.max(0, Math.min(1, near)) ** 1.5;
   return [
-    { t: 'hiss', s: 1.4 + rng() * 0.5, g: 0.035 * g, filter: 'lowpass', freq: 380 + rng() * 120 },
-    { t: 'hiss', s: 1.9 + rng() * 0.6, g: 0.022 * g, filter: 'bandpass', freq: 1500 + rng() * 500, at: 0.45 },
+    { t: 'hiss', s: 1.4 + rng() * 0.5, g: 0.035 * g, filter: 'lowpass', freq: 380 + rng() * 120, a: 0.5 },
+    { t: 'hiss', s: 1.9 + rng() * 0.6, g: 0.022 * g, filter: 'bandpass', freq: 1500 + rng() * 500, at: 0.35, a: 0.45 },
   ];
 }
 
@@ -45,19 +45,9 @@ export function anvilTaps(rng: Rng): CuePart[] {
 
 /** Behind the tavern door: a muffled burst of voices, now and then a far mug. */
 export function tavernSpill(rng: Rng): CuePart[] {
-  const parts: CuePart[] = [{ t: 'hiss', s: 0.3, g: 0.03, filter: 'lowpass', freq: 420 }];
+  const parts: CuePart[] = [{ t: 'hiss', s: 0.3, g: 0.03, filter: 'lowpass', freq: 420, a: 0.08 }];
   const hz = 150 + rng() * 90;
   for (let i = 0; i < 3; i++) parts.push({ t: 'tone', wave: 'triangle', f0: hz * (1 + 0.12 * i), f1: hz * (0.9 + 0.12 * i), s: 0.11, g: 0.016, delay: i * 0.13 });
   if (rng() < 0.4) parts.push({ t: 'tone', wave: 'sine', f0: 1900, f1: 1900, s: 0.09, g: 0.008, delay: 0.4 });
   return parts;
-}
-
-/** One stroke of the town hall bell: a deep strike with its minor-third and fifth partials, ringing out. */
-export function townBell(): CuePart[] {
-  return [
-    { t: 'tone', wave: 'sine', f0: 330, f1: 328, s: 1.8, g: 0.045 },
-    { t: 'tone', wave: 'sine', f0: 392, f1: 390, s: 1.2, g: 0.018 },
-    { t: 'tone', wave: 'sine', f0: 495, f1: 493, s: 0.9, g: 0.016 },
-    { t: 'tone', wave: 'triangle', f0: 660, f1: 657, s: 0.5, g: 0.012 },
-  ];
 }

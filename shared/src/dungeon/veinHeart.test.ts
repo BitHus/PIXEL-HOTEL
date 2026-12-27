@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CAVE_ORE_BAND, VEIN_HEART_MIN, VEIN_HEART_ORE, VEIN_HEART_TRAIL } from '../config.ts';
 import { seededRng } from '../rng.ts';
 import { simulateMine, type MineSimOptions } from './caveSim.ts';
+import { withSteadyGems } from './steadyGems.ts';
 import { blockAt, blockCenter } from './grid.ts';
 import { getMineBlock, type MineBlockId } from './mineBlocks.ts';
 import { seamAt } from './mineSeam.ts';
@@ -194,7 +195,7 @@ describe('vein hearts: the choice', () => {
 describe('vein hearts: balance', () => {
   const seeds = [101, 1078, 2055, 3032];
   const play = (o: Partial<MineSimOptions>) => {
-    const runs = seeds.map((seed) => simulateMine({ mode: 'cave', seed, ms: 20 * 60_000, gear: ['steel_pickaxe'], detourMax: 40, ...o }));
+    const runs = seeds.map((seed) => withSteadyGems(() => simulateMine({ mode: 'cave', seed, ms: 20 * 60_000, gear: ['steel_pickaxe'], detourMax: 40, ...o })));
     const sum = (f: (x: (typeof runs)[number]) => number): number => runs.reduce((a, x) => a + f(x), 0);
     return { ore: sum((x) => x.ore), value: sum((x) => x.value), gems: sum((x) => x.oreGems), stalls: sum((x) => x.stalls) };
   };

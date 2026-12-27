@@ -81,7 +81,7 @@
     },
     "grows": {
       "kind": "clothing",
-      "id": "mohawk"
+      "id": "plumed_beret"
     }
   },
   {
@@ -387,7 +387,7 @@
     },
     "grows": {
       "kind": "clothing",
-      "id": "braids"
+      "id": "rope_sash"
     }
   },
   {
@@ -477,7 +477,7 @@
   },
   {
     "id": "top_knot_seed",
-    "name": "Topknot seed",
+    "name": "Shawlknot seed",
     "rank": "ultra_rare",
     "baseValue": 30,
     "icon": {
@@ -489,7 +489,7 @@
     },
     "grows": {
       "kind": "clothing",
-      "id": "top_knot"
+      "id": "ember_shawl"
     }
   },
   {

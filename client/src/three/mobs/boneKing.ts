@@ -8,8 +8,9 @@
 // The ARMOUR pieces each sit on their own joint (armor_<id>, ids = shared BOSS_ARMOR_PIECES): crypt/boss3d.ts hides one and drops a copy of it.
 import { blow, clamp01, ease, HIT, lerp, span, tremble, type MobBuilder, type Tint } from './mobKit.ts';
 import { beat, level, paceOf, placeIn, stepAt, toFloor, turnTo, type Gait } from './mobRig.ts';
+import { skullGeo } from '../models/skull.ts';
 import { WINE, WINE_LIT } from './rattlebones.ts';
-import { BONE, BONE_DEEP, BONE_LIT, bone, crumble, deadJoints, HOLLOW, iron, IRON, longBone, SHAFT, SHAFT_LIT, skull, stand, type Dead } from './undead.ts';
+import { BONE, BONE_DEEP, BONE_LIT, bone, crumble, deadJoints, HOLLOW, iron, IRON, longBone, SHAFT, SHAFT_LIT, skull, skullTones, stand, type Dead } from './undead.ts';
 
 const HIP = 0.6;
 const DEATH = 1.8;
@@ -24,8 +25,8 @@ export const boneKing: MobBuilder = (k) => {
   k.grade = k.round = true;
   const j = deadJoints(k, { hip: HIP, wide: 0.25, thigh: 0.27, shin: 0.25, leg: 0.08, ankle: 0.11, toe: 0.3, waist: 0.12, shoulder: [0.6, 0.6, 0.06], upper: 0.36, fore: 0.38 });
   for (const l of j.legs) {
-    longBone(k, l.top, l.a, 0.09);
-    longBone(k, l.mid, l.b, 0.085);
+    longBone(k, l.top, l.a, 0.09, { sides: 4 });
+    longBone(k, l.mid, l.b, 0.085, { sides: 4 });
     // A shin plate and a foot like a paving stone.
     k.loft(l.mid, [[-0.22, 0.17, 0.1, 0, 0.06], [-0.05, 0.24, 0.12, 0, 0.075], [0.06, 0.13, 0.08, 0, 0.08]], IRON, { ...iron });
     k.loft(l.end, [[-0.11, 0.33, 0.45, 0, 0.08], [-0.01, 0.3, 0.38, 0, 0.05], [0.07, 0.17, 0.18, 0, -0.02]], BONE_DEEP, { ...bone, to: BONE, cut: 0.22 });
@@ -40,7 +41,7 @@ export const boneKing: MobBuilder = (k) => {
   const heart = k.joint(j.chest, 'heart', 0, 0.3, 0.17);
   k.gem(heart, 0.12, 'cyan', 0, 0, 0, { to: 'white' });
 
-  const f: Dead = { ...j, ...skull(k, j.chest, [0, 0.62, 0.3], 0.58, [12, 8]) };
+  const f: Dead = { ...j, ...skull(k, j.chest, [0, 0.62, 0.3], 0.58) };
   // ---- the crown: a heavy band, five tines of unequal height, one broken off
   const crown = k.joint(f.head, 'crown', 0, 0.44, -0.01);
   k.loft(crown, [[-0.05, 0.62, 0.58], [0.0, 0.67, 0.63], [0.09, 0.66, 0.62], [0.1, 0.52, 0.48]], CROWN, { mat: 'brass', to: CROWN_LIT, cut: 0.3 });
@@ -53,7 +54,7 @@ export const boneKing: MobBuilder = (k) => {
   // ---- the arms: thick bones, a cuff of plates, fists like boulders
   for (const [i, a] of j.arms.entries()) {
     const t = i ? 1 : -1;
-    longBone(k, a.top, a.a, 0.1);
+    longBone(k, a.top, a.a, 0.1, { sides: 4 });
     longBone(k, a.mid, a.b, 0.09);
     k.loft(a.mid, [[-0.33, 0.27, 0.27], [-0.2, 0.31, 0.3], [-0.06, 0.22, 0.22]], IRON, { ...iron });
     k.spike(a.mid, 0.06, 0.18, BONE_DEEP, t * 0.12, -0.16, -0.04, { rot: [0, 0, -t * 1.2], sides: 4, to: BONE_LIT, mat: 'wax' });
@@ -69,8 +70,7 @@ export const boneKing: MobBuilder = (k) => {
   const padR = k.joint(j.chest, 'armor_pauldron_r', 0.62, 0.66, 0.02);
   k.loft(padR, [[-0.16, 0.42, 0.5, 0.05], [-0.03, 0.54, 0.6, 0.04], [0.1, 0.44, 0.48, 0], [0.16, 0.3, 0.32, -0.02]], IRON, { ...iron, cut: 0.3, rot: [0, 0, -0.3], outline: true });
   k.loft(padR, [[-0.2, 0.5, 0.56, 0.07], [-0.12, 0.58, 0.64, 0.06]], CROWN, { mat: 'brass', to: CROWN_LIT, cut: 0.3, rot: [0, 0, -0.3] });
-  k.loft(padR, [[0.08, 0.2, 0.22, 0, 0.02], [0.17, 0.3, 0.28], [0.27, 0.28, 0.28], [0.33, 0.16, 0.16]], BONE_DEEP, { ...bone, to: BONE, at: [0.05, 0, 0.02], rot: [0, 0.35, -0.12] });
-  for (const e of [-1, 1]) k.box(padR, 0.085, 0.09, 0.05, HOLLOW, 0.1 + e * 0.07, 0.2, 0.155 - e * 0.025, { r: 0, rot: [0, 0.35, -0.12] });
+  k.grown(padR, skullGeo('far', 0.165, skullTones()).rotateZ(-0.12).rotateY(0.35).translate(0.05, 0.1, 0.04));
   const plate = k.joint(j.chest, 'armor_breastplate', 0, 0.06, 0.18);
   k.loft(plate, [[-0.13, 0.2, 0.1, 0, 0.0], [-0.02, 0.5, 0.17, 0, 0.02], [0.07, 0.56, 0.17, 0, 0.02]], IRON, { ...iron });
   k.loft(plate, [[0.05, 0.6, 0.2, 0, 0.02], [0.1, 0.6, 0.2, 0, 0.02]], CROWN, { mat: 'brass', to: CROWN_LIT });

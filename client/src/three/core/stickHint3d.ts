@@ -2,15 +2,15 @@
 // - body.thumbs-on while the scheme is the style on a touch screen (thumbs3d.css moves the run buttons into the right-thumb cluster and
 //   Leave / Rope up to the top right); body.hand-left mirrors them (Settings 'Left-handed').
 // - THE HINT (obeys NO STICK RING): at rest NOTHING. Only on the first run entries (crypt, mine, realm): 4 small chevrons in a cross
-//   (44 px, centre dot 6 px, cream 38%, no circle / dashes / fill) STICK_HINT_X px in from the left edge + one line for 4 s; it fades in
+//   (44 px, centre dot 6 px, cream 38%, no circle / dashes / fill) STICK_HINT_X px in from the left edge + one line for its reading time (readingMs); it fades in
 //   400 ms when the stick engages; done for good after 2 s of stick drag in total (prefs stickHintDone / stickHintRuns, stickHintRule.ts).
 //   NUDGE: 3 floor taps in the act zone in 10 s without the stick pulse the glyph once (reduced motion: no pulse).
+import { readingMs } from '@pixel-hotel/shared';
 import { loadPrefs, savePrefs } from '../../api/prefs.ts';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import { prefersReducedMotion } from './drawer3d.ts';
 import type { Screen } from './input.ts';
 import { hintDragged, hintEnter, hintFloorTap, initStickHint, type StickHintState } from './stickHintRule.ts';
-import { STICK_HINT_LINE_MS } from './thumbsConfig.ts';
 import './thumbs3d.css';
 
 export interface StickHint3dHooks {
@@ -89,7 +89,7 @@ export function createStickHint3d(ui: HTMLElement, h: StickHint3dHooks): StickHi
     if (!r.show) return;
     line.hidden = false;
     window.clearTimeout(lineTimer);
-    lineTimer = window.setTimeout(() => (line.hidden = true), STICK_HINT_LINE_MS);
+    lineTimer = window.setTimeout(() => (line.hidden = true), readingMs(line.textContent ?? ''));
   }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   sync();
 

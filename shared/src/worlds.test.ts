@@ -10,7 +10,7 @@ import { getMaterialType, MATERIAL_TYPES } from './materials.ts';
 import { createNewPlayer } from './newPlayer.ts';
 import { decodeRealm } from './realm/codec.ts';
 import { worldKindOf } from './realm/gen4/world.ts';
-import { kindOf, type RealmCell } from './realm/grid.ts';
+import { kindOf, REALM_PALETTE_MAX, type RealmCell } from './realm/grid.ts';
 import { otherCropsOf, plantRealmSeed, realmPlantProblem } from './realm/plants.ts';
 import { placeRealmBlock, writeRealmCell } from './realm/place.ts';
 import { newRealm, realmKey } from './realm/state.ts';
@@ -165,6 +165,18 @@ describe('the lock', () => {
     expect(lockWorld(s, decodeRealm(s.realm), face, T, null, true)).toEqual({ ok: false, problem: 'lock_home' });
     expect(placeRealmBlock(s, decodeRealm(s.realm), face, WORLD_LOCK_ID, T, null)).toEqual({ ok: false, problem: 'lock_home' });
     expect(undoRealmLine(there, g, [kept.lock! as never], WORLD_LOCK_ID, T).returned).toBe(0);
+  });
+
+  it('AUDIT 27 DEC: a world that is full of block kinds refuses the lock in words and takes nothing', () => {
+    const s = buyWorldLock(withWild(), T, true)!;
+    const l = lensWorld(s, s.worlds.wild!.id)!;
+    const palette = [...l.realm.palette];
+    for (let i = palette.length; i < REALM_PALETTE_MAX; i++) palette.push(`filler_${i}`);
+    const full = { ...l, realm: { ...l.realm, palette } };
+    const g = decodeRealm(full.realm);
+    const { x, y, z } = findSpawn(g);
+    expect(lockWorld(full, g, top(x, y - 1, z), T, null, true)).toEqual({ ok: false, problem: 'palette_full' });
+    expect(full.player.materials[WORLD_LOCK_ID]).toBe(1);
   });
 
   it('only a kept world has a name: display name rules and the word filter', () => {

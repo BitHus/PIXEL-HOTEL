@@ -1,15 +1,19 @@
 // THE ONLINE CARD (Menu > Online; was the S2 'Visit (test)' card): a status line (online as <name>, where the others are), your public
 // name (or Choose), a public name field + Visit, Leave while visiting, and YOUR DOOR Open / Closed (the O4 door states through PUT /api/rooms/share; closing it ejects visitors at the server's next sweep).
 // The house rules card is asked first (ui/houseRulesGate.ts) before the first visit and before opening the door. No rules here.
-// HOOK (artist / ui): the card uses Lantern Dark .ui-panel and plain buttons; class names online-visit* for styling.
+// A side panel like every other (ui/panelShell.ts + ui/panels.ts, 27 Dec): one open at a time, Escape and the Menu close it.
+// HOOK (artist / ui): plain buttons in the panel body; class names online-visit* for styling.
 import type { GameAPI } from '@pixel-hotel/shared';
 import type { CloudApi } from '../../api/cloudApi.ts';
 import type { HouseRulesGate } from '../../ui/houseRulesGate.ts';
+import { panelShell } from '../../ui/panelShell.ts';
+import type { Panels } from '../../ui/panels.ts';
 import type { Visit3d } from './visit3d.ts';
 import './onlineCards3d.css';
 
 export interface VisitPanelDeps {
   ui: HTMLElement;
+  panels: Panels;
   api: Pick<GameAPI, 'getPlayer'>;
   cloud: Pick<CloudApi, 'share' | 'myRooms'>;
   visit: Visit3d;
@@ -59,17 +63,10 @@ export interface VisitPanel3d {
 }
 
 export function createVisitPanel3d(d: VisitPanelDeps): VisitPanel3d {
-  const el = document.createElement('div');
-  el.className = 'ui-panel online-visit';
-  // Place, width and look: onlineCards3d.css (under the top bar; below the guide card while it shows).
-  el.style.display = 'none';
+  const { el, body } = panelShell(d.ui, 'online-visit', 'Online');
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-label', 'Online');
-  el.innerHTML = `
-    <div class="online-visit-head">
-      <strong class="online-visit-title">Online</strong>
-      <button type="button" class="btn online-visit-x" aria-label="Close">×</button>
-    </div>
+  body.innerHTML = `
     <p class="online-visit-status"></p>
     <button type="button" class="btn oc-primary online-visit-resume" style="display:none">Play online here</button>
     <div class="online-people"></div>
@@ -94,18 +91,16 @@ export function createVisitPanel3d(d: VisitPanelDeps): VisitPanel3d {
       <span class="online-visit-door-now"></span>
       <div class="online-out"></div>
     </div>`;
-  d.ui.appendChild(el);
   const q = <T extends HTMLElement>(s: string): T => el.querySelector(s) as T;
   const input = q<HTMLInputElement>('.online-visit-name');
   const leaveBtn = q<HTMLButtonElement>('.online-visit-leave');
   const doorNow = q<HTMLElement>('.online-visit-door-now');
-  let isOpen = false;
   const statusEl = q<HTMLElement>('.online-visit-status');
   const peopleEl = q<HTMLElement>('.online-people');
   const resumeBtn = q<HTMLButtonElement>('.online-visit-resume');
   resumeBtn.addEventListener('click', () => d.resume?.go());
   const refresh = (): void => {
-    if (!isOpen) return;
+    if (d.panels.open !== 'online') return;
     if (d.status) statusEl.textContent = d.status();
     resumeBtn.style.display = d.resume?.due() ? '' : 'none';
     // Not while a Report reason is being chosen (a redraw would drop it).
@@ -113,8 +108,7 @@ export function createVisitPanel3d(d: VisitPanelDeps): VisitPanel3d {
   };
 
   const close = (): void => {
-    isOpen = false;
-    el.style.display = 'none';
+    if (d.panels.open === 'online') d.panels.close();
   };
   async function showDoor(): Promise<void> {
     const p = await d.api.getPlayer();
@@ -125,9 +119,7 @@ export function createVisitPanel3d(d: VisitPanelDeps): VisitPanel3d {
     const now = r.ok ? (row?.visibility ?? 'closed') : null;
     for (const b of el.querySelectorAll<HTMLButtonElement>('[data-door]')) b.setAttribute('aria-pressed', String(b.dataset.door === now));
   }
-  const open = (): void => {
-    isOpen = true;
-    el.style.display = 'flex';
+  const draw = (): void => {
     leaveBtn.style.display = d.visit.key ? '' : 'none';
     doorsBtn.style.display = d.openDoors ? '' : 'none';
     leaveBtn.textContent = d.visit.key ? `Leave ${d.visit.owner}'s room` : 'Leave this room';
@@ -155,7 +147,6 @@ export function createVisitPanel3d(d: VisitPanelDeps): VisitPanel3d {
     if (!d.openDoors()) d.toast('The open doors list is not open right now');
   });
 
-  q<HTMLButtonElement>('.online-visit-x').addEventListener('click', close);
   q<HTMLFormElement>('.online-visit-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const name = input.value.trim();
@@ -183,12 +174,13 @@ export function createVisitPanel3d(d: VisitPanelDeps): VisitPanel3d {
     });
   }
 
+  d.panels.add('online', el, draw);
   return {
-    open,
+    open: () => (d.panels.open === 'online' ? draw() : d.panels.show('online')),
     close,
     refresh,
     get isOpen() {
-      return isOpen;
+      return d.panels.open === 'online';
     },
   };
 }

@@ -136,13 +136,14 @@ export function refundGift(state: GameState, key: string, at: number): GameState
 
 /**
  * RECEIVE, the save side: the opened gift `id` goes into the bag (ledger 'gift', note 'gift_in') unless this save holds it already.
- * added false + the same state = already in (just acknowledge it). The bag always takes it, a new kind too (owner 24 Dec).
+ * added false + the same state = already in (just acknowledge it). `unknown` = this build cannot take the thing (a newer item, an old open
+ * tab): it is NOT in the bag, never acknowledge it. The bag always takes it, a new kind too (owner 24 Dec).
  * Null = the ledger refused (it never should; the gift stays opened on the server).
  */
-export function receiveGift(state: GameState, id: number, item: GiftItem, at: number): { state: GameState; added: boolean } | null {
+export function receiveGift(state: GameState, id: number, item: GiftItem, at: number): { state: GameState; added: boolean; unknown?: true } | null {
   const g = giftsOf(state);
   if (g.claimed.includes(id)) return { state, added: false };
-  if (!Number.isInteger(id) || id <= 0 || giftBlocked(item)) return { state, added: false };
+  if (!Number.isInteger(id) || id <= 0 || giftBlocked(item)) return { state, added: false, unknown: true };
   const change = item.kind === 'material' ? { materials: { [item.id]: 1 } } : { addFurniture: [item.typeId] };
   const next = applyChange(state, { reason: 'gift', ...change, note: 'gift_in' }, at);
   if (!next) return null;

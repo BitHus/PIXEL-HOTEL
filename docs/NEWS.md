@@ -1,3 +1,4 @@
+- 27 Dec (bundle, not live yet): Crest, Plait and Shawlknot seeds grow clothes you can wear instead of hair, every level gift has a use, and the crypt furniture asks and is worth what its rank says.
 - 27 Dec (bundle, not live yet): Midwinter Lights comes back every year with fresh tasks, stall and chest; what you did not take yet keeps waiting. The frostfin char also bites all year in snowmelt water (ring a pond with snow blocks or frost brick).
 - 27 Dec (bundle, not live yet): eight Grand Hotel residents open their furnished room; tap a piece to see its name and how to get it.
 - 27 Dec (bundle, not live yet): throne, gilded chair, honey table, vine bench, hunter's table, the garden set, coins, gold and the split geode are rebuilt from their sheets; one shared skull, real pearls and one shine material.

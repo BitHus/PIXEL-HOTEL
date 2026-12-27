@@ -32,7 +32,7 @@ describe('recipes (section 10)', () => {
       'moonveil_screen', 'nightpearl_orrery', 'ringbearer_hand', 'ancestor_shrine', 'gilded_vault_door', 'greedy_guts', 'royal_bone_harp', 'kings_heart_jar', 'jewel_window', 'prospector_pan', 'diamond_prism', 'golden_oak', 'best_catch_plaque',
       // MI-4 floors and walls (recipesMinerLodge.json)
       'slate_flags', 'blue_glaze_tiles', 'garden_pavers', 'rush_matting', 'green_wainscot', 'ivy_brick', 'copper_panels', 'night_sky_plaster']);
-    expect(getRecipe('coffin_table').inputs).toEqual({ bone: 12, wood: 4, cloth: 2 });
+    expect(getRecipe('coffin_table').inputs).toEqual({ bone: 12, wood: 4, cloth: 2, chest_hinge: 2 });
     expect(getRecipe('bone_throne').inputs).toEqual({ throne_piece: 5 });
     expect(getRecipe('crypt_flagstones')).toMatchObject({ makesKind: 'floor', inputs: { bone: 8, crystal: 2 } });
     expect(getRecipe('bone_wall')).toMatchObject({ makesKind: 'wall', inputs: { bone: 10, cloth: 4 } });
@@ -49,16 +49,24 @@ describe('recipes (section 10)', () => {
     }
   });
 
+  it('the crypt furniture asks and is worth what its rank says: an ultra rare at least 70, the throne as much as the other thrones', () => {
+    for (const id of ['bone_chair', 'skull_lamp', 'coffin_table', 'wall_torch']) {
+      expect(getFurnitureType(id).rank, id).toBe('ultra_rare');
+      expect(getFurnitureType(id).baseValue, id).toBeGreaterThanOrEqual(70);
+    }
+    for (const id of ['sunken_throne', 'heartwood_throne', 'grand_jelly_throne']) expect(getFurnitureType('bone_throne').baseValue).toBe(getFurnitureType(id).baseValue);
+  });
+
   it('makes furniture from the materials, through the ledger', () => {
-    const s = withMaterials({ bone: 7, wood: 2 });
+    const s = withMaterials({ bone: 11, wood: 2, rusty_buckle: 2 });
     const next = craft(getRecipe('bone_chair'), s, 5)!;
     expect(next.player.materials).toEqual({ bone: 1 });
     expect(next.items.filter((i) => i.typeId === 'bone_chair' && i.roomId === null)).toHaveLength(1);
-    expect(next.ledger.at(-1)).toMatchObject({ reason: 'craft', materials: { bone: -6, wood: -2 } });
+    expect(next.ledger.at(-1)).toMatchObject({ reason: 'craft', materials: { bone: -10, wood: -2, rusty_buckle: -2 } });
   });
 
   it('fails without all ingredients', () => {
-    expect(craft(getRecipe('bone_chair'), withMaterials({ bone: 5, wood: 2 }), 0)).toBeNull();
+    expect(craft(getRecipe('bone_chair'), withMaterials({ bone: 9, wood: 2, rusty_buckle: 2 }), 0)).toBeNull();
     expect(craft(getRecipe('bone_throne'), withMaterials({ throne_piece: 4 }), 0)).toBeNull();
   });
 

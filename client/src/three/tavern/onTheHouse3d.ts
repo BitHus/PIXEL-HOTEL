@@ -13,7 +13,11 @@ export interface OnTheHouse3dHooks {
   toast: Toast;
   guests: GuestViews3d;
   particles?: Particles3d;
+  clock?: () => number;
 }
+
+/** A second tap this soon after a guest got their order belongs to the serving, it is no treat. */
+export const JUST_SERVED_MS = 1000;
 
 /** The toast for one treat (pure, tested). */
 export function treatLine(item: string, renown: number): string {
@@ -22,16 +26,20 @@ export function treatLine(item: string, renown: number): string {
 }
 
 export function setupOnTheHouse3d(h: OnTheHouse3dHooks) {
+  const clock = h.clock ?? (() => performance.now());
+  const servedAt = new Map<number, number>();
   return {
     /** True when this tap was a treat (the caller then does nothing else). A guest with an open order is not a treat: serveTap handles it. */
     async tap(guestId: number): Promise<boolean> {
       if (!canTreat(h.store.view, guestId)) return false;
+      if (clock() - (servedAt.get(guestId) ?? -Infinity) < JUST_SERVED_MS) return false;
       if (!(await h.api.giveOnTheHouse(guestId))) return false;
       await h.store.refresh();
       return true;
     },
     /** The 'treat' event: the cheer. */
     onEvent(e: TavernClientEvent): void {
+      if (e.t === 'served') servedAt.set(e.guestId, clock());
       if (e.t !== 'treat') return;
       const g = h.store.view.guests.find((x) => x.id === e.guestId);
       if (g) h.guests.react({ x: g.x, y: g.y }, 1, 'cheer', 8);

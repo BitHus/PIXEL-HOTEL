@@ -7,7 +7,7 @@ import { API_PATHS, GUEST_PATHS, SAVE_VERSION, type ApiErrorCode, type GiftError
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { deleteOwnAccount } from './accountDelete.ts';
-import { authenticate, checkLogin, createSession, endSession, hashIp, registerAccount } from './accounts.ts';
+import { authenticate, checkLogin, createSession, endSession, knownAddress, hashIp, registerAccount } from './accounts.ts';
 import type { ServerConfig } from './config.ts';
 import type { Db } from './db.ts';
 import { flagsOn, isOn } from './flags.ts';
@@ -91,7 +91,10 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
   const { config, db, now } = deps;
   const registerPerIp = new RateLimiter(3, 3_600_000);
   const loginPerIp = new RateLimiter(5, 60_000);
-  const loginPerName = new RateLimiter(10, 3_600_000);
+  // S7 (audit 27 Dec): 10 an hour per name AND address, so nobody can use up the owner's tries; 100 WRONG ones an hour per name over all
+  // addresses, except from an address where this account logged in before.
+  const loginPerNameIp = new RateLimiter(10, 3_600_000);
+  const loginMissPerName = new RateLimiter(100, 3_600_000);
   const savePerAccount = new RateLimiter(1, 2_000);
   const generalPerIp = new RateLimiter(50, 10_000);
   // Visits (PLAN-ONLINE section 4): 10 wrong codes per minute (per account and per IP), 30 room views per minute, 5 reports per minute.
@@ -187,9 +190,11 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
       const ipKey = hashIp(ip, config.ipKey);
       const body = parseJson(await readBody(req, SMALL_BODY_MAX));
       const nameKey = typeof body.username === 'string' ? body.username.toLowerCase().slice(0, 64) : '';
-      // Failed or not, every attempt counts (a throttle on guessing).
-      if (!loginPerIp.take(ipKey, t) || !loginPerName.take(nameKey, t)) throw new HttpError(429, 'rate_limited');
+      // Failed or not, every attempt counts per address (a throttle on guessing).
+      if (!loginPerIp.take(ipKey, t) || !loginPerNameIp.take(`${nameKey}|${ipKey}`, t)) throw new HttpError(429, 'rate_limited');
+      if (loginMissPerName.blocked(nameKey, t) && !knownAddress(db, nameKey, ipKey)) throw new HttpError(429, 'rate_limited');
       const r = await withAuthSlot(() => checkLogin(db, body.username, body.password, config.bcryptCost, t));
+      if (!r.ok && !r.banned) loginMissPerName.take(nameKey, t);
       if (!r.ok) throw r.banned ? new HttpError(403, 'banned') : new HttpError(401, 'bad_login');
       const token = createSession(db, r.accountId, ipKey, config.sessionDays, t);
       return send(res, 200, { token, username: r.username }, origin);
@@ -277,7 +282,7 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
       // first: refused, so the client asks the player. No await between this look and the write. An older client sends none.
       const there = baseText === null ? null : getSaveMeta(db, who.accountId);
       if (baseText !== null && (there?.savedAt ?? 0) !== Number(baseText)) return send(res, 409, { error: 'newer_on_server', ...(there ? { current: there } : {}) }, origin);
-      const r = putSave(db, who.accountId, text, t, who.guest ? config.guestBackupsKept : config.backupsKept);
+      const r = putSave(db, who.accountId, text, t, who.guest ? config.guestBackupsKept : config.backupsKept, !who.guest);
       if (r.ok) {
         refreshShares(db, who.accountId, t);
         deps.saveStored?.(who.accountId);
@@ -471,7 +476,7 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
 
   const sweep = (): void => {
     const t = now();
-    for (const l of [registerAll, registerPerIp, loginPerIp, loginPerName, savePerAccount, generalPerIp, visitMissPerAccount, visitMissPerIp, visitPerAccount, reportPerAccount, sharePerAccount, nameClaimPerAccount, nameClaimPerIp, deletePerIp, deletePerAccount, guestCreatePerIp, guestCreatePerIpDay, guestSessionPerIp, guestSessionPerDevice, upgradePerAccount, upgradePerIp, recoverPerIp, recoverPerName]) l.sweep(t);
+    for (const l of [registerAll, registerPerIp, loginPerIp, loginPerNameIp, loginMissPerName, savePerAccount, generalPerIp, visitMissPerAccount, visitMissPerIp, visitPerAccount, reportPerAccount, sharePerAccount, nameClaimPerAccount, nameClaimPerIp, deletePerIp, deletePerAccount, guestCreatePerIp, guestCreatePerIpDay, guestSessionPerIp, guestSessionPerDevice, upgradePerAccount, upgradePerIp, recoverPerIp, recoverPerName]) l.sweep(t);
     db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(t);
     bigCatchPerAccount.sweep(t);
     pruneBigCatch(db, t); // L2e S3: big catch rows older than a week

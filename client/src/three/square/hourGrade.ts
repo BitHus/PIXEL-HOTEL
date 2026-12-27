@@ -40,6 +40,9 @@ export function townTarget(stageNight: boolean, hour: number | null, snow = fals
   return townGradeAt(hour, null, snow);
 }
 
+/** How dark the hour is outdoors, 0 day .. 1 night: the same clock as the light, for everything that must agree with it (the sound). */
+export const townDark = (stageNight: boolean): number => Math.min(1, townTarget(stageNight, townHour()).pools);
+
 /** MW1: the stage's tone-mapping exposure by its toggle (stage.ts setNight: 1.25 night, 1 day). The town grade's day rows are tuned for
  * exposure 1 and its night row for 1.25, so the light intensities are scaled by want / have (no renderer access needed). */
 export const STAGE_EXPOSURE = { night: 1.25, day: 1 } as const;

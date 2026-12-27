@@ -5,10 +5,15 @@ import type { TrackId } from '../../audio/musicData.ts';
 import { trackFor } from '../../audio/sequencer.ts';
 import type { SoundName } from '../../audio/sound.ts';
 
+/** Events with a cue of their own (cues3d.ts, played by audio3d.sfx): one sound per meaning, so not in the table below. */
+export const CUE_SFX = ['order', 'place', 'break', 'purr', 'woof', 'squish', 'squishSplit'] as const;
+export type CueSfx = (typeof CUE_SFX)[number];
+
 /** Every 3D sound event. */
-export type Sfx3d =
-  | 'step' | 'pourStart' | 'pourTick' | 'perfect' | 'poured' | 'coins' | 'serve' | 'arrive' | 'order' | 'ready' | 'collect'
-  | 'place' | 'punch' | 'break' | 'plant' | 'harvest' | 'splice' | 'unripe'
+export type Sfx3d = CueSfx | TableSfx;
+type TableSfx =
+  | 'step' | 'pourStart' | 'pourTick' | 'perfect' | 'poured' | 'coins' | 'serve' | 'arrive' | 'ready' | 'collect'
+  | 'punch' | 'plant' | 'harvest' | 'splice' | 'unripe'
   | 'chop' | 'treeFall' | 'cast' | 'splash' | 'scoop' | 'pourWater' | 'bite' | 'escaped' | 'reel' | 'catch'
   | 'findRare' | 'findUltra' | 'click' | 'confirm' | 'uiOpen' | 'uiClose' | 'door' | 'titleCoins' | 'hurt' | 'chestOpen';
 
@@ -19,7 +24,7 @@ export interface SfxSpec {
   pitch?: number;
 }
 
-export const SFX3D: Record<Sfx3d, SfxSpec> = {
+export const SFX3D: Record<TableSfx, SfxSpec> = {
   step: { sound: 'step' },
   pourStart: { sound: 'pour' },
   pourTick: { sound: 'pourTick' },
@@ -28,12 +33,9 @@ export const SFX3D: Record<Sfx3d, SfxSpec> = {
   coins: { sound: 'coin' },
   serve: { sound: 'serve' },
   arrive: { sound: 'arrive' },
-  order: { sound: 'pop' },
   ready: { sound: 'ready' },
   collect: { sound: 'collect' },
-  place: { sound: 'pop' },
   punch: { sound: 'hit' },
-  break: { sound: 'pop', pitch: 0.3 },
   plant: { sound: 'rustle' },
   harvest: { sound: 'collect' },
   splice: { sound: 'found', rank: 'ultra_rare' },

@@ -8,6 +8,7 @@
 //   no streaks, nothing expires; no gems and no gold as the reward. Kill switch DAILY_CRYPT_ENABLED.
 // - Balance gates (dailyRun.test.ts): a twist's threat <= DAILY_TWIST_THREAT_MAX x the plain floor; <= DAILY_TWIST_EXTRA_ROLLS_MAX extra rolls.
 
+import { dayUsed } from '../clockBack.ts';
 import { DAILY_CRYPT_ENABLED, DAILY_CRYPT_SHARDS } from '../config/dailyCrypt.ts';
 import { RECIPES } from '../crafting.ts';
 import { getFurnitureType } from '../furniture.ts';
@@ -38,7 +39,7 @@ export function isDailyClear(run: DungeonRun): boolean {
 
 /** True when the shards of `day` were already earned. */
 export function dailyClaimed(p: Pick<Player, 'dailyCrypt'>, day: number): boolean {
-  return (p.dailyCrypt?.day ?? -1) >= day;
+  return dayUsed(p.dailyCrypt?.day, day);
 }
 
 /**

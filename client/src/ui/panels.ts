@@ -5,10 +5,12 @@
 import { PANEL_SHOW_EVENT } from './lazyDraw.ts';
 import { panelPurse, syncPurses } from './panelShell.ts';
 
-export type PanelName = 'recipes' | 'worlds' | 'beach' | 'bag' | 'catalog' | 'room' | 'avatar' | 'chat' | 'settings' | 'workshop' | 'travel' | 'cooking' | 'station' | 'brewing' | 'menu' | 'taps' | 'stash' | 'casks' | 'forge' | 'pantry' | 'ledger' | 'book' | 'quests' | 'skills' | 'account' | 'night' | 'renown' | 'commissions' | 'mugtower' | 'claw' | 'barrelbowling' | 'bardbeat' | 'trade' | 'goldExchange' | 'firstNight' | 'landNote' | 'riddle' | 'midwinter' | 'stall' | 'trynext' | 'squareBoard' | 'squareToday' | 'squareErrand' | 'pond' | 'townMap' | 'carnivalBooth' | 'carnivalPrize' | 'carnivalDarts' | 'showcase' | 'wardrobe' | 'rack' | 'home' | 'week' | 'wishGroup' | 'level';
+export type PanelName = 'recipes' | 'worlds' | 'beach' | 'bag' | 'catalog' | 'room' | 'avatar' | 'chat' | 'settings' | 'workshop' | 'travel' | 'cooking' | 'station' | 'brewing' | 'menu' | 'taps' | 'stash' | 'casks' | 'forge' | 'pantry' | 'ledger' | 'book' | 'quests' | 'skills' | 'account' | 'night' | 'renown' | 'commissions' | 'mugtower' | 'claw' | 'barrelbowling' | 'bardbeat' | 'trade' | 'goldExchange' | 'firstNight' | 'landNote' | 'riddle' | 'midwinter' | 'stall' | 'trynext' | 'squareBoard' | 'squareToday' | 'squareErrand' | 'pond' | 'townMap' | 'carnivalBooth' | 'carnivalPrize' | 'carnivalDarts' | 'showcase' | 'wardrobe' | 'rack' | 'home' | 'week' | 'wishGroup' | 'level' | 'online' | 'openDoors';
 
 export interface Panels {
   readonly open: PanelName | null;
+  /** The open panel's element (null = none). */
+  readonly openEl: HTMLElement | null;
   /** Adds a panel; a close button (✗) goes on the top-right corner of `closeHost` (default: the panel's frame). */
   add(name: PanelName, panel: HTMLElement, onOpen?: () => void, onClose?: () => void, closeHost?: HTMLElement): void;
   toggle(name: PanelName): void;
@@ -58,6 +60,9 @@ export function createPanels(): Panels {
   return {
     get open() {
       return open;
+    },
+    get openEl() {
+      return open === null ? null : (panels.get(open)?.el ?? null);
     },
     add(name, el, onOpen, onClose, closeHost = el.querySelector<HTMLElement>('.panel-frame') ?? el) {
       el.hidden = true;

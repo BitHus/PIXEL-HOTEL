@@ -41,6 +41,7 @@ interface Rig {
   w: World;
   storage: ReturnType<typeof memoryStorage>;
   imported: string[];
+  kept: string[];
   asked: { load: PullSides[]; choose: PullSides[] };
   said: string[];
   clock: { t: number };
@@ -67,6 +68,7 @@ function rig(o: {
   const storage = memoryStorage(init);
   const cloud = createCloudSave({ baseUrl: 'https://server.test' }, storage, fakeServer(w));
   const imported: string[] = [];
+  const kept: string[] = [];
   const asked = { load: [] as PullSides[], choose: [] as PullSides[] };
   const said: string[] = [];
   const clock = { t: 1_000_000 };
@@ -79,9 +81,10 @@ function rig(o: {
     chooseSide: async (s) => (asked.choose.push(s), o.choose ?? null),
     importSave: (t) => void imported.push(t),
     tooNew: () => void said.push('RELOAD'),
+    keepLocal: () => void kept.push(storage.get(SAVE_KEY)!),
     say: (t) => void said.push(t),
   });
-  return { w, storage, imported, asked, said, clock, pull };
+  return { w, storage, imported, kept, asked, said, clock, pull };
 }
 
 describe('O1 pull on start: only the cloud moved on', () => {
@@ -130,12 +133,13 @@ describe('O2 pull on start: both moved on', () => {
     expect(r.w.puts).toEqual([]);
     expect(r.imported).toEqual([]);
   });
-  it('Keep this device = this save re-stamped above the cloud and uploaded, then loaded', async () => {
+  it('Keep this device = this save re-stamped above the cloud and uploaded; the running game is written, NEVER loaded back (27 Dec: that undid the seconds of the upload)', async () => {
     const r = rig({ localAt: 150, cloudAt: 200, lastSync: 100, choose: 'local' });
     expect(await r.pull.start()).toBe('kept');
     expect(r.w.puts).toHaveLength(1);
     expect(JSON.parse(r.w.cloudText!).state.tag).toBe('local');
-    expect(JSON.parse(r.imported[0]!).state.tag).toBe('local');
+    expect(r.imported).toEqual([]);
+    expect(r.kept).toHaveLength(1);
   });
   it('Use the cloud save = the cloud save is loaded, nothing uploaded', async () => {
     const r = rig({ localAt: 150, cloudAt: 200, lastSync: 100, choose: 'cloud' });
@@ -184,6 +188,7 @@ describe('O1 nothing to ask', () => {
       chooseSide: async () => null,
       importSave: (t) => void imported.push(t),
       tooNew: () => {},
+      keepLocal: () => {},
       say: (t) => void said.push(t),
     });
     expect(await pull.start()).toBe('failed');

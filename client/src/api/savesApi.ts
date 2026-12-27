@@ -14,7 +14,7 @@ import type { SavePeek, SaveProblem } from '@pixel-hotel/shared';
 import type { SaveStorage } from './saveStorage.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
 import { worldsApi } from './worldsApi.ts';
-import { keepCopy, writeBackup } from './safeLoad.ts';
+import { keepCopy, OTHER_TAB_NOTICE, writeBackup } from './safeLoad.ts';
 
 export function problemMessage(problem: SaveProblem): string {
   switch (problem) {
@@ -47,7 +47,7 @@ const NOT_KEPT = 'Your current game could not be backed up (storage is full or b
  * False = it could not be kept, so nothing may be replaced. With nothing stored yet there is nothing to lose.
  */
 function keepCurrent(h: LocalGameAPI): boolean {
-  const text = toSaveText(h.state, h.now());
+  const text = toSaveText(h.state, h.stamp());
   if (writeBackup(h.storage, text) || keepCopy(h.storage, text) || h.storage.get(saveKey()) === null) {
     h.pendingBackup = null;
     return true;
@@ -58,10 +58,11 @@ function keepCurrent(h: LocalGameAPI): boolean {
 
 export const savesApi = {
   exportSave(h: LocalGameAPI): string {
-    return toSaveText(h.state, h.now());
+    return toSaveText(h.state, h.stamp());
   },
 
   importSave(h: LocalGameAPI, text: string): SaveResult {
+    if (!h.ownsSave()) return { ok: false, message: OTHER_TAB_NOTICE };
     const r = readSave(text);
     if (!r.ok) return { ok: false, message: problemMessage(r.problem) };
     if (!h.canStart(r.state)) return { ok: false, message: problemMessage('invalid') };
@@ -84,6 +85,7 @@ export const savesApi = {
   },
 
   restoreBackup(h: LocalGameAPI): SaveResult {
+    if (!h.ownsSave()) return { ok: false, message: OTHER_TAB_NOTICE };
     const b = h.storage.get(SAVE_BACKUP_KEY);
     const r = b !== null ? readSave(b) : null;
     if (!r) return { ok: false, message: 'There is no backup yet.' };
@@ -96,7 +98,7 @@ export const savesApi = {
   },
 
   newGame(h: LocalGameAPI): void {
-    if (!keepCurrent(h)) return;
+    if (!h.ownsSave() || !keepCurrent(h)) return;
     worldsApi.leaveWorld(h);
     h.commit(createNewPlayer(undefined, h.now()));
     h.runPaused = false;

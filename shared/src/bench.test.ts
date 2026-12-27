@@ -41,23 +41,23 @@ describe('SH7 bench: every recipe can be found', () => {
   });
 
   it('two recipes with the same set are both found', () => {
-    expect(read({ bone: 6, wood: 2 }).matches).toEqual(['bone_chair', 'antler_mount']);
+    expect(read({ copper_bar: 2, planks: 1 }).matches.sort()).toEqual(['applause_bell', 'copper_kettle', 'warming_pan']);
   });
 });
 
 describe('GP3-3 near-miss words', () => {
   it('right things, wrong count', () => {
-    expect(read({ bone: 5, wood: 2 })).toMatchObject({ hint: 'count', words: 'Right things, wrong count.', near: 'bone_chair' });
+    expect(read({ bone: 5, wood: 2 })).toMatchObject({ hint: 'count', words: 'Right things, wrong count.', near: 'antler_mount' });
   });
   it('something is missing / not alone', () => {
     expect(read({ sunken_crown: 1, pearl: 1 })).toMatchObject({ hint: 'missing', near: 'sunken_throne' });
     // the same kinds as a recipe always beat a closer recipe with another kind: right things, wrong count
-    expect(read({ bone: 12, wood: 4 })).toMatchObject({ hint: 'count', near: 'bone_chair' });
+    expect(read({ bone: 12, wood: 4 })).toMatchObject({ hint: 'count', near: 'antler_mount' });
     expect(read({ pearl: 1 }).hint).toBe('missing');
     expect(read({ pearl: 1 }).words).toBe('This goes into something, but not alone.');
   });
   it('something does not belong', () => {
-    expect(read({ bone: 6, wood: 2, pearl: 1 })).toMatchObject({ hint: 'extra', near: 'bone_chair' });
+    expect(read({ bone: 6, wood: 2, pearl: 1 })).toMatchObject({ hint: 'extra', near: 'antler_mount' });
   });
   it('two of these belong together / one is used', () => {
     expect(read({ royal_jelly: 1, cloth: 4, pearl: 1 }).hint).toBe('pair');
@@ -81,18 +81,18 @@ describe('GP3-3 near-miss words', () => {
 describe('SH7 + GP3-3 records', () => {
   it('a right set is found once and clears its misses', () => {
     let p = recordBench(player(), read({ bone: 5, wood: 2 }));
-    expect(p.benchMisses).toEqual({ bone_chair: 1 });
+    expect(p.benchMisses).toEqual({ antler_mount: 1 });
     p = recordBench(p, read({ bone: 6, wood: 2 }));
-    expect(p.benchFound).toEqual(['bone_chair', 'antler_mount']);
+    expect(p.benchFound).toEqual(['antler_mount']);
     expect(p.benchMisses).toEqual({});
     expect(recordBench(p, read({ bone: 6, wood: 2 }))).toBe(p);
-    expect(benchFoundRecipes(p).map((r) => r.id)).toEqual(['bone_chair', 'antler_mount']);
+    expect(benchFoundRecipes(p).map((r) => r.id)).toEqual(['antler_mount']);
   });
 
   it('a miss toward a found recipe and a nothing read change nothing', () => {
-    const p = { ...player(), benchFound: ['bone_chair'] };
+    const p = { ...player(), benchFound: ['antler_mount'] };
     const q = recordBench(p, read({ bone: 5, wood: 2 }));
-    expect(q.benchMisses?.bone_chair).toBeUndefined();
+    expect(q.benchMisses?.antler_mount).toBeUndefined();
     expect(recordBench(p, read({ pine_bough: 3 }))).toBe(p);
   });
 

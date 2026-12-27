@@ -1078,12 +1078,15 @@ export function sendHome(state: GameState, w: TavernWorld, ids: readonly number[
   return withTavern(state, { guests, serveQueue: state.tavern.serveQueue.filter((id) => !ids.includes(id)) });
 }
 
-/** Walking guests get a new path to where they were going (the furniture changed). */
+/** The furniture changed: walking guests get a new path to where they were going, seated ones move and turn with their seat. */
 export function repathGuests(state: GameState, w: TavernWorld): GameState {
   const g = npcGrid(w.grid, guestZones(w.items, w.room));
   const seats = tavernSeats(w.items, w.room.id, kitchenZone(w.room));
   const guests = state.tavern.guests.map((c): Guest => {
-    if (c.path.length === 0) return c;
+    if (c.path.length === 0) {
+      const own = c.seated && c.seat ? seats.find((k) => seatKey(k) === seatKey(c.seat!)) : undefined;
+      return own && (own.x !== c.x || own.y !== c.y || own.facing !== c.facing) ? { ...c, x: own.x, y: own.y, facing: own.facing } : c;
+    }
     // GW-1: out through the door's left lane; one already outside walks on.
     if (c.phase === 'leave') return isOutside(w.room, c) ? c : { ...c, path: [...npcPath(g, c, leaveSpot(w.room)), exitOutside(w.room)] };
     const seat = c.seat ? seats.find((k) => seatKey(k) === seatKey(c.seat!)) : undefined;

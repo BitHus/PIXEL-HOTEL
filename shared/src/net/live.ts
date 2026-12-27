@@ -93,8 +93,13 @@ export const LIVE_CHAT_LOG_MS = 7 * 86_400_000;
 export const LIVE_AUTOMUTE_REPORTS = 3;
 export const LIVE_AUTOMUTE_WINDOW_MS = 86_400_000;
 export const LIVE_AUTOMUTE_MS = 10 * 60_000;
-/** Reports per socket per minute; mutes kept per account. */
+/** S5 (audit 27 Dec): only a reporter whose account is at least this old counts for the auto-mute (a bully makes three accounts in a minute). */
+export const LIVE_REPORTER_AGE_MS = 86_400_000;
+/** Reports per account per minute and per day; mutes kept per account. */
 export const LIVE_REPORTS_PER_MIN = 5;
+export const LIVE_REPORTS_PER_DAY = 20;
+/** S9: the reported text of a HANDLED report is removed this long after the report was made. */
+export const LIVE_REPORT_DONE_KEEP_MS = 30 * 86_400_000;
 /** AU-3: a member who LEFT the space can still be reported or muted by the members there for this long (by its old sid; server memory only, no text kept). */
 export const LIVE_REPORT_LEFT_MS = 5 * 60_000;
 /** AU-3: at most this many recently-left members are remembered per space (oldest dropped). */

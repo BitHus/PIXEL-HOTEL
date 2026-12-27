@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
+import { townTarget } from '../square/hourGrade.ts';
 import { townSoundMap } from '../square/townSound3d.ts';
-import { anvilTaps, canalPlop, surfWash, tavernSpill, townBell, waterDrop } from './townCues.ts';
+import { anvilTaps, canalPlop, surfWash, tavernSpill, waterDrop } from './townCues.ts';
 import {
-  bellStrokes, distanceGain, HourBell, TOWN_BED_MAX, TOWN_GAP_MS, TOWN_LOOPS, TOWN_ZONES, TownClock, townCues, townHearing, townLoopTargets, townSurface, ZONE_RANGE,
+  distanceGain, TOWN_BED_MAX, TOWN_GAP_MS, TOWN_LOOPS, TOWN_ZONES, TownClock, townCues, townHearing, townLoopTargets, townSurface, ZONE_RANGE,
 } from './townMix.ts';
 import { cueMs } from './voiceLimiter.ts';
 
@@ -41,18 +42,19 @@ describe('the town sound map', () => {
 describe('loops', () => {
   it('stay quiet everywhere and duck under a panel', () => {
     fc.assert(
-      fc.property(fc.double({ min: 0, max: 48, noNaN: true }), fc.double({ min: 0, max: 36, noNaN: true }), fc.boolean(), (x, y, night) => {
+      fc.property(fc.double({ min: 0, max: 48, noNaN: true }), fc.double({ min: 0, max: 36, noNaN: true }), fc.double({ min: 0, max: 1, noNaN: true }), (x, y, dark) => {
         const h = townHearing(map, x, y);
-        const open = townLoopTargets(h, night, false);
-        const ducked = townLoopTargets(h, night, true);
+        const open = townLoopTargets(h, dark, false);
+        const ducked = townLoopTargets(h, dark, true);
         return TOWN_LOOPS.every((l) => open[l] >= 0) && sum(open) <= TOWN_BED_MAX + 1e-9 && sum(ducked) < sum(open);
       }),
     );
   });
-  it('day has the market, night has none of it', () => {
+  it('day has the market, night has none of it, dusk is in between', () => {
     const h = townHearing(map, map.plaza.x, map.plaza.y);
-    expect(townLoopTargets(h, false, false).murmur).toBeGreaterThan(0);
-    expect(townLoopTargets(h, true, false).murmur).toBe(0);
+    const murmur = [0, 0.3, 0.6, 1].map((dark) => townLoopTargets(h, dark, false).murmur);
+    expect(murmur[3]).toBe(0);
+    for (let i = 1; i < murmur.length; i++) expect(murmur[i]!).toBeLessThan(murmur[i - 1]!);
   });
 });
 
@@ -60,10 +62,10 @@ describe('one-shots', () => {
   it('birds and the smith by day, crickets by night, zone voices only in earshot', () => {
     const at = map.zones.anvil[0]!;
     const h = townHearing(map, at.x, at.y);
-    expect(Object.keys(townCues(h, false))).toEqual(expect.arrayContaining(['bird', 'chatter', 'anvil']));
-    expect(townCues(h, true).anvil).toBeUndefined();
-    expect(townCues(h, true).cricket).toBeDefined();
-    expect(townCues(h, false).creak).toBeUndefined();
+    expect(Object.keys(townCues(h, 0))).toEqual(expect.arrayContaining(['bird', 'chatter', 'anvil']));
+    expect(townCues(h, 1).anvil).toBeUndefined();
+    expect(townCues(h, 1).cricket).toBeDefined();
+    expect(townCues(h, 0).creak).toBeUndefined();
   });
   it('the clock waits a first gap and keeps the gaps', () => {
     const c = new TownClock();
@@ -75,7 +77,7 @@ describe('one-shots', () => {
   });
   it('voices are small and short', () => {
     for (const rng of [() => 0, () => 0.5, () => 0.99]) {
-      for (const parts of [waterDrop(rng), canalPlop(rng), anvilTaps(rng), tavernSpill(rng), townBell()]) {
+      for (const parts of [waterDrop(rng), canalPlop(rng), anvilTaps(rng), tavernSpill(rng)]) {
         expect(parts.every((p) => p.g > 0 && p.g <= 0.05)).toBe(true);
         expect(cueMs(parts)).toBeLessThanOrEqual(2000);
       }
@@ -91,18 +93,12 @@ describe('one-shots', () => {
   });
 });
 
-describe('hour bell', () => {
-  it('rings only when the hour turns while you are there, softer at night', () => {
-    const b = new HourBell();
-    expect(b.tick(11)).toBe(0);
-    expect(b.tick(11)).toBe(0);
-    expect(b.tick(12)).toBe(2);
-    expect(b.tick(12)).toBe(0);
-    b.reset();
-    expect(b.tick(14)).toBe(0);
-    expect(bellStrokes(23)).toBe(1);
-    expect(bellStrokes(6)).toBe(1);
-    expect(bellStrokes(7)).toBe(2);
+describe('the clock decides, not the stage', () => {
+  it('noon sounds like day and midnight like night, whatever the stage toggle says', () => {
+    for (const stageNight of [true, false]) {
+      expect(townTarget(stageNight, 12).pools).toBe(0);
+      expect(townTarget(stageNight, 0).pools).toBe(1);
+    }
   });
 });
 

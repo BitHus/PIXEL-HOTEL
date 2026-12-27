@@ -30,7 +30,7 @@ export interface Forge3dHooks {
   toScreen(p: THREE.Vector3): { x: number; y: number };
   /** Hotbar, bag and wallet follow. */
   bagChanged(): void;
-  /** The Workshop's Forge tab: weapons, armor, tools. */
+  /** The Workshop's Forge tab: weapons, armour, tools. */
   gear(): void;
 }
 

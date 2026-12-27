@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { applyChange, carnivalOdds, carnivalView, createNewPlayer } from '@pixel-hotel/shared';
-import { oddsLine, pct, playBlock, prizeLine, prizeLineParts, ticketsLine, tokensLine } from './carnivalText.ts';
+import { clawBlock, oddsLine, pct, playBlock, prizeLine, prizeLineParts, ticketsLine, tokensLine } from './carnivalText.ts';
 
 const SAT = Date.UTC(2026, 11, 5, 12);
 const WED = Date.UTC(2026, 11, 2, 10);
 const bag = (tickets: number) => applyChange(createNewPlayer(undefined, 0), { reason: 'debug', materials: { carnival_ticket: tickets } }, 0)!;
 
 describe('carnival card words', () => {
+  it('the claw takes no ticket without a try or with an empty case', () => {
+    const c = { enabled: true, free: 1, tokens: 0, prizes: [{}] } as unknown as Parameters<typeof clawBlock>[0];
+    expect(clawBlock(c)).toBeNull();
+    expect(clawBlock({ ...c, free: 0 })).toContain('no tries');
+    expect(clawBlock({ ...c, prizes: [] })).toContain('tomorrow');
+  });
+
   it('chances never read 0% for something that can come', () => {
     expect(pct(0.75)).toBe('75%');
     expect(pct(0.045)).toBe('4.5%');

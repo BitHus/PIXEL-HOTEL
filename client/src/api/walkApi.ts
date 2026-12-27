@@ -36,6 +36,11 @@ import {
 import { finitePoint, type WalkState } from './apiShared.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
 
+/** This walk took the place of a tavern errand: it ends now, not at the next clock tick, so a tap right after it counts. */
+function endErrand(h: LocalGameAPI): void {
+  if (h.errand) h.dropServe();
+}
+
 export const walkApi = {
   async walk(h: LocalGameAPI, to: Point): Promise<Point[] | null> {
     if (!finitePoint(to)) return null;
@@ -44,6 +49,7 @@ export const walkApi = {
     const path = walkPathSafe(h.grid, avatar, to, walkApi.doorAnchor(h));
     if (!path) return null;
     h.walkState = { avatar: { ...avatar, state: path.length > 1 ? 'walk' : 'idle' }, path: path.slice(1), at: h.now(), sitOn: null, seated: null };
+    endErrand(h);
     return path;
   },
 
@@ -52,6 +58,7 @@ export const walkApi = {
     const a = h.walkState.avatar;
     if (a.state === 'sit' || a.state === 'lie') return;
     h.walkState = { avatar: { ...a, x: at.x, y: at.y, state: 'idle' }, path: [], at: h.now(), sitOn: null, seated: null };
+    endErrand(h);
   },
 
   async sit(h: LocalGameAPI, uid: number, tap?: Point): Promise<SitResult | null> {
@@ -69,6 +76,7 @@ export const walkApi = {
     const seat = plan.seat;
     const path = moved ? [{ x: avatar.x, y: avatar.y }, ...plan.path] : plan.path;
     h.walkState = { avatar: { ...avatar, state: 'walk' }, path: path.slice(1), at: h.now(), sitOn: { uid, seat }, seated: null };
+    endErrand(h);
     return { path, seat };
   },
 
@@ -85,6 +93,7 @@ export const walkApi = {
     const facing = counter.facing;
     const at = { uid, x: counter.x, y: counter.y, facing };
     h.walkState = { avatar: { ...avatar, state: path.length > 1 ? 'walk' : 'idle' }, path: path.slice(1), at: h.now(), sitOn: null, seated: null, serveAt: at };
+    endErrand(h);
     return { path, facing };
   },
 

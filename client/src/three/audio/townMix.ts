@@ -1,5 +1,5 @@
 // PURE (townMix.test.ts): SQ8 TOWN SOUND, the maths. Where the sound zones of the castle square are heard (distance in cells), how loud
-// each looping layer of the town bed is by day and night, when the one-shots and the hour bell come, and what the feet walk on.
+// each looping layer of the town bed is by day and night, when the one-shots come, and what the feet walk on.
 // Time, hour and rng come in. Nothing here plays sound: townBed.ts (loops), townCues.ts (one-shots) and audio3d.ts do.
 import type { Surface } from './surfaces3d.ts';
 
@@ -55,16 +55,18 @@ export const TOWN_BED_MAX = 0.07;
 /** Under an open panel the town steps back. */
 export const TOWN_PANEL_DUCK = 0.4;
 
-/** Target gain of every looping layer (before the Ambience slider). Day = market murmur; night = breeze and a far hum from the tavern. */
-export function townLoopTargets(h: TownHearing, night: boolean, panelOpen: boolean): Record<TownLoop, number> {
+/** Target gain of every looping layer (before the Ambience slider). Day = market murmur; night = breeze and a far hum from the tavern;
+ *  `dark` 0..1 (the hour's light) glides from one to the other. */
+export function townLoopTargets(h: TownHearing, dark: number, panelOpen: boolean): Record<TownLoop, number> {
   const z = h.zones;
+  const mix = (day: number, night: number): number => day + (night - day) * dark;
   const t: Record<TownLoop, number> = {
-    murmur: night ? 0 : 0.014 * h.market,
-    breeze: night ? 0.014 : 0.008,
+    murmur: mix(0.014 * h.market, 0),
+    breeze: mix(0.008, 0.014),
     fountain: 0.024 * z.fountain,
     canal: 0.018 * z.canal,
     mill: 0.022 * z.mill,
-    tavern: night ? 0.004 + 0.028 * z.tavern : 0.018 * z.tavern,
+    tavern: mix(0.018 * z.tavern, 0.004 + 0.028 * z.tavern),
   };
   const sum = TOWN_LOOPS.reduce((s, l) => s + t[l], 0);
   const k = (sum > TOWN_BED_MAX ? TOWN_BED_MAX / sum : 1) * (panelOpen ? TOWN_PANEL_DUCK : 1);
@@ -77,7 +79,7 @@ export type TownCue = 'bird' | 'cricket' | 'chatter' | 'drop' | 'plop' | 'anvil'
 /** Gap between two of a one-shot in ms [min, max]. */
 export const TOWN_GAP_MS: Record<TownCue, readonly [number, number]> = {
   bird: [4000, 12000],
-  cricket: [900, 3200],
+  cricket: [2000, 6000],
   chatter: [6000, 14000],
   drop: [400, 1300],
   plop: [2500, 7000],
@@ -89,12 +91,15 @@ export const TOWN_GAP_MS: Record<TownCue, readonly [number, number]> = {
 /** A zone must be at least this loud before its one-shots play. */
 export const TOWN_CUE_MIN = 0.12;
 
-/** The one-shots that may play now, each with its loudness 0..1. The smith and the market sleep at night. */
-export function townCues(h: TownHearing, night: boolean): Partial<Record<TownCue, number>> {
-  const out: Partial<Record<TownCue, number>> = night ? { cricket: 0.7 } : { bird: 0.8, chatter: 0.6 * h.market };
+/** The one-shots that may play now, each with its loudness 0..1. The market talks less as it gets `dark` (0..1); past
+ *  half dark the birds and the smith stop and the crickets start. */
+export function townCues(h: TownHearing, dark: number): Partial<Record<TownCue, number>> {
+  const night = dark > 0.5;
+  const out: Partial<Record<TownCue, number>> = night ? { cricket: 0.7 } : { bird: 0.8 };
   const add = (cue: TownCue, level: number): void => {
     if (level >= TOWN_CUE_MIN) out[cue] = level;
   };
+  add('chatter', 0.6 * h.market * (1 - dark));
   add('drop', h.zones.fountain);
   add('plop', h.zones.canal);
   if (!night) add('anvil', h.zones.anvil);
@@ -123,26 +128,6 @@ export class TownClock {
 
   reset(): void {
     this.wait.clear();
-  }
-}
-
-/** Strokes of the hour bell: two by day, one in the quiet hours (22:00 to 06:59). Never the full count: it must not tire. */
-export function bellStrokes(hour: number): number {
-  return hour >= 22 || hour < 7 ? 1 : 2;
-}
-
-export class HourBell {
-  private hour: number | null = null;
-
-  /** The strokes to ring now: only when the hour turns while you are listening (arriving never rings). */
-  tick(hour: number): number {
-    const was = this.hour;
-    this.hour = hour;
-    return was === null || was === hour ? 0 : bellStrokes(hour);
-  }
-
-  reset(): void {
-    this.hour = null;
   }
 }
 

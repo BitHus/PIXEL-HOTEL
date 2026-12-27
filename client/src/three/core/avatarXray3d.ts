@@ -255,6 +255,13 @@ export function showThrough(root: THREE.Object3D): void {
   }
 }
 
+/** Frees the copies' own materials when the thing under them goes for good (their shapes are the thing's own, its materials may be shared). */
+export function freeHeldCopies(root: THREE.Object3D): void {
+  root.traverse((o) => {
+    if (o.userData.xray && o instanceof THREE.Mesh) for (const m of [o.material].flat()) (m as THREE.Material).dispose();
+  });
+}
+
 /** S27-2 (tester 27 Dec): what the doll HOLDS (rod, line, the fish held up) joins the see-through doll's own two draws. As a separate copy it
  *  only asked "is something nearer?", and the doll's own hand or the rod itself counted too: hands and rod rings looked like glass. In one
  *  shared depth, hands cover the rod and the rod covers the belly as they should, and only scenery is shown through. The doll must be drawn

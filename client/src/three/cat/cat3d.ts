@@ -61,6 +61,8 @@ export function setupCat3d(h: Cat3dHooks) {
   let lastPoll = -Infinity;
   let polling = false;
   let roomId = -1;
+  /** Built once: every room she comes back in shows the same model. */
+  let model: CatParts | null = null;
   let cat: { brain: PetBrain; parts: CatParts; blend: CatBlend; yaw: number; inBasket: number; heartT: number; perch: CatPerch; hunt: CatHunt; nap: CatNap } | null = null;
   /** Your tavern's room id (she walks there too). */
   let tavernId: number | null = null;
@@ -140,7 +142,7 @@ export function setupCat3d(h: Cat3dHooks) {
     }
     const w = petWorldOf(grid, { x: h.me.pos.x, y: h.me.pos.y }, basket);
     if (!cat) {
-      const parts = buildCat();
+      const parts = (model ??= buildCat());
       // In the tavern without a basket she comes in beside you.
       const brain = spawnPet(basket ?? { x: h.me.pos.x, y: h.me.pos.y }, nowMs);
       cat = { brain, parts, blend: { walk: 0, sit: 1, sleep: 0 }, yaw: brain.dir > 0 ? Math.PI / 2 : -Math.PI / 2, inBasket: basket ? 1 : 0, heartT: 0, perch: spawnPerch(nowMs, Math.random), hunt: spawnHunt(nowMs, Math.random), nap: spawnNap(nowMs, Math.random) };
@@ -237,7 +239,7 @@ export function setupCat3d(h: Cat3dHooks) {
     // The brain runs on the frame clock (update's t * 1000), so the tap uses the same clock.
     cat.brain = petTap(cat.brain, clockMs(), Math.random);
     cat.perch = petPerch(cat.perch, clockMs());
-    h.sfx('order');
+    h.sfx('purr');
     h.toast(`${name || 'The cat'} purrs.`, { label: 'Rename', run: () => void rename() });
     return true;
   }

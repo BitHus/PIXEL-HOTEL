@@ -36,7 +36,8 @@ import { frameFailed, frameOk, markStarted } from './crashGuard3d.ts';
 import { createAvatarXray } from './avatarXray3d.ts';
 import type { Particles3d } from './particles3d.ts';
 import type { Stage } from './stage.ts';
-import { worldCovered } from '../drawn/cover.ts';
+import { setWorldResting, worldCovered, worldResting } from '../drawn/cover.ts';
+import { frameDue, panelRest } from './framePace.ts';
 
 export interface FrameLoop3dHooks {
   api: LocalGameAPI;
@@ -90,6 +91,13 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
   let last = performance.now();
   let t = 0;
   let frames = 0;
+  /** FRAME CAP (framePace.ts): touch screens only; a 90 Hz screen keeps its even beat. */
+  const capped = matchMedia('(pointer: coarse)').matches;
+  let drawnAt = Number.NEGATIVE_INFINITY;
+  const rest = panelRest(() => {
+    const el = panels.openEl;
+    return (el?.querySelector('.panel-frame') ?? el)?.getBoundingClientRect() ?? null;
+  }, () => innerWidth * innerHeight);
   /** TESTER 4 DEC DAY 2 #1: the own doll shows as a soft silhouette where a roof or wall hides it (on the square). */
   const xray = createAvatarXray();
   /** D18 T11: a small dust puff at the feet when a walk starts and when it stops. */
@@ -99,6 +107,8 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
   };
   // AD4 NO SILENT CRASH (core/crashGuard3d.ts): a throwing frame is caught and noted; frames that keep failing raise the Reload card.
   stage.renderer.setAnimationLoop((now: number) => {
+    if (capped && !frameDue(now, drawnAt)) return;
+    drawnAt = now;
     try {
       frame(now);
       frameOk();
@@ -114,6 +124,7 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
     }
     // SAFE LOAD: a second frame means the first one ran through: the game started, so the save it came from becomes the backup.
     h.stats.frame(now);
+    setWorldResting(rest(now, panels.open));
     if (++frames === 2) {
       api.confirmStarted();
       markStarted();
@@ -214,6 +225,6 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
     xray.update(me.c.root, (through || behind) && me.c.root.visible, through ? 'through' : false);
     view.world.cull?.(eye); // SQ3: the square's tight box cull (after every camera move of this frame)
     const draw = (): void => stage.renderer.render(stage.scene, eye);
-    if (!worldCovered()) eye !== rig.camera && h.drawEye ? h.drawEye(draw) : draw(); // a drawn close look fills a phone's screen
+    if (!worldCovered() && (eye !== rig.camera || !worldResting())) eye !== rig.camera && h.drawEye ? h.drawEye(draw) : draw(); // a drawn close look fills a phone's screen
   }
 }

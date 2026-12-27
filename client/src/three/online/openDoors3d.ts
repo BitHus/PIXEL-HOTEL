@@ -1,9 +1,11 @@
-// OPEN DOORS LIST (PLAN-NEXT-8DEC job 6; server flag PB_DOORS): a small Lantern Dark card of the player rooms open right now ('Open, on
+// OPEN DOORS LIST (PLAN-NEXT-8DEC job 6; server flag PB_DOORS): a side panel (ui/panels.ts, 27 Dec) of the player rooms open right now ('Open, on
 // the list' doors of online players), one row each: the public name and how many are inside; tap a row = visit (the same visit by name
 // as typing it, house rules first). Opened from the Grand Hotel notice board and the square Today board. No rules here.
-// HOOK (artist / ui): .ui-panel + classes od3d-* (rows are buttons, at least 44 px).
+// HOOK (artist / ui): classes od3d-* (rows are buttons, at least 44 px).
 import { openDoorText, type OpenDoor } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
+import { panelShell } from '../../ui/panelShell.ts';
+import type { Panels } from '../../ui/panels.ts';
 import { DOORS_EMPTY_TEXT } from './openDoorsModel.ts';
 import './onlineCards3d.css';
 
@@ -12,6 +14,7 @@ const DOORS_WAIT_MS = 5_000;
 
 export interface OpenDoors3dDeps {
   ui: HTMLElement;
+  panels: Panels;
   /** The rows known now (null = not asked yet, or no connection). */
   rows(): OpenDoor[] | null;
   /** Ask the server again (as soon as it allows). */
@@ -31,21 +34,12 @@ export interface OpenDoors3d {
 }
 
 export function createOpenDoors3d(d: OpenDoors3dDeps): OpenDoors3d {
-  const card = el('div', 'ui-panel od3d');
+  const { el: card, body } = panelShell(d.ui, 'od3d', 'Open doors');
   card.setAttribute('role', 'dialog');
   card.setAttribute('aria-label', 'Open doors');
-  // Place, width and look: onlineCards3d.css (under the top bar; below the guide card while it shows).
-  card.style.display = 'none';
-  const head = el('div', 'od3d-head');
-  const x = el('button', 'btn od3d-x', '×');
-  x.type = 'button';
-  x.setAttribute('aria-label', 'Close');
-  head.append(el('strong', 'od3d-title', 'Open doors'), x);
   const lead = el('p', 'od3d-lead', 'Rooms open right now. Tap one to walk in.');
   const list = el('div', 'od3d-rows');
-  card.append(head, lead, list);
-  d.ui.appendChild(card);
-  let isOpen = false;
+  body.append(lead, list);
   let busy = false;
   /** Runs while there are no rows to show; over = say so instead of 'Looking...' for ever. */
   let wait: ReturnType<typeof setTimeout> | null = null;
@@ -57,14 +51,11 @@ export function createOpenDoors3d(d: OpenDoors3dDeps): OpenDoors3d {
   };
 
   const close = (): void => {
-    isOpen = false;
-    stopWait();
-    card.style.display = 'none';
+    if (d.panels.open === 'openDoors') d.panels.close();
   };
-  x.addEventListener('click', close);
 
   function refresh(): void {
-    if (!isOpen) return;
+    if (d.panels.open !== 'openDoors') return;
     const rows = d.rows();
     if (rows === null) {
       wait ??= setTimeout(() => {
@@ -99,17 +90,18 @@ export function createOpenDoors3d(d: OpenDoors3dDeps): OpenDoors3d {
     );
   }
 
+  const draw = (): void => {
+    stopWait(); // another panel may have closed this one: every opening waits afresh
+    d.ask();
+    refresh();
+  };
+  d.panels.add('openDoors', card, draw);
   return {
-    open() {
-      isOpen = true;
-      card.style.display = 'flex';
-      d.ask();
-      refresh();
-    },
+    open: () => (d.panels.open === 'openDoors' ? draw() : d.panels.show('openDoors')),
     close,
     refresh,
     get isOpen() {
-      return isOpen;
+      return d.panels.open === 'openDoors';
     },
   };
 }

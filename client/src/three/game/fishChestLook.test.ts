@@ -17,5 +17,6 @@ describe('the chest on the line: look and words', () => {
     expect(chestLostText('silver', 'missed', 3)).toBe('Too slow: the Silver chest sank back. It waits here for 3 more casts.');
     expect(chestLostText('gold', 'escaped', 1)).toBe('The Gold chest slipped off the hook. It waits here for 1 more cast.');
     expect(chestLostText('diamond', 'snapped', 0)).toBe('The line snapped: the Diamond chest sank back. It is out of reach now.');
+    expect(chestLostText('gold', 'escaped', 1, true)).toBe('The Gold chest slipped off the hook. It waits here for 1 more cast. Your bait stayed on the hook.');
   });
 });

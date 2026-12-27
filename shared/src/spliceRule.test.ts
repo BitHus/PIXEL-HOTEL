@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { getClothing } from './clothing.ts';
 import { SEED_GROW_MS, SPLICE_BONUS_MS, SPLICE_RANK_CAP, SPLICE_UP_ONE_IN } from './config.ts';
+import { getMaterialType } from './materials.ts';
 import { SEED_CATEGORIES, seedCategory } from './seedCategory.ts';
 import { allRecipes, categoryWeights, fnv1a32, generalResult, isSpecialPair, resultRankIndex, spliceResult } from './spliceRule.ts';
-import { allSeedIds, isSpliceable, isStarterSeed, seedGrowMs, seedRank } from './seeds.ts';
+import { allSeedIds, isSpliceable, isStarterSeed, seedGrowMs, seedGrows, seedRank } from './seeds.ts';
+import { SPLICE_SEEDS } from './spliceData.ts';
 import { SPECIAL_RECIPES, SPLICE_RECIPES, pairKey, recipeFor, splicePreview, spliceGrowMs } from './splice.ts';
 import { RANKS } from './ranks.ts';
 import type { Plant } from './room.ts';
@@ -153,6 +156,10 @@ describe('the general splice rule (step SG1)', () => {
     for (const s of allSeedIds()) if (!isStarterSeed(s) && isSpliceable(s)) expect(made.has(s), s).toBe(true);
   });
 
+  it('every clothes seed grows a piece you can see: never hair (not drawn in 3D, not an item); the ids stay for old saves', () => {
+    for (const x of SPLICE_SEEDS) if (x.grows.kind === 'clothing') expect(getClothing(x.grows.id)?.slot, x.id).toMatch(/^(top|bottoms|hat|outer|back|hand|face|shoes)$/);
+    for (const id of ['mohawk_seed', 'braids_seed', 'top_knot_seed'] as const) expect(getClothing(seedGrows(id).id)?.rank, id).toBe(getMaterialType(id).rank);
+  });
   it('a splice cell grows for the longest of the two seeds and the result rank, plus the bonus (a rank up cannot skip time)', () => {
     for (const r of allRecipes()) {
       expect(spliceGrowMs(r.a, r.b)).toBe(Math.max(seedGrowMs(r.a), seedGrowMs(r.b), seedGrowMs(r.result)) + SPLICE_BONUS_MS);

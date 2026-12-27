@@ -7,7 +7,7 @@
 // (fightButtons3d.ts): the Attack button / F hits the nearest enemy in reach and HOLDING repeats at the weapon pace; Dodge / Space
 // rolls (toward the steering finger, else the rule's choice) with a squash; 'dodged!' floats when the roll's safe window saved you. The exit choice, Resume and the result (death) use the 2D run screens. No rule here.
 import * as THREE from 'three';
-import { worldCovered } from '../drawn/cover.ts';
+import { worldCovered, worldResting } from '../drawn/cover.ts';
 import type { RunArrive } from '../core/unseenSwap3d.ts';
 import {
   ATTACK_AUTO_REACH, CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, RUN_BAG_SLOTS, FINISHER_REACH, PLAYER_ATTACK_REACH, SWEEP_REACH_PX, steerCellChange,
@@ -99,7 +99,7 @@ const RUN_CATCHUP_MS = 500;
 
 /** Chips fly into the run bar money pill (the top-bar gem pill is not the run counter). One per page. */
 const runMoneyFly = createMoneyFly(() => document.querySelector<HTMLElement>('.run-gems'));
-export type CryptSfx = 'punch' | 'break' | 'collect' | 'coins' | 'door';
+export type CryptSfx = 'punch' | 'break' | 'squish' | 'squishSplit' | 'collect' | 'coins' | 'door';
 
 export interface Crypt3dHooks {
   api: GameAPI;
@@ -122,7 +122,7 @@ export interface Crypt3dHooks {
   barChanged?(): void;
   /** The result screen's button text ("Back to the tavern"). */
   backTo(): string;
-  /** pitch 0..1 overrides the sound's own (D2: the slime's squeak is a high 'break'). */
+  /** pitch 0..1 overrides the sound's own ('break': heavy to light). */
   sfx?(name: CryptSfx, pitch?: number): void;
   /** True while another run (the mine) is going: the crypt does not start. */
   busy?(): boolean;
@@ -560,8 +560,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
             audio3d.fight('swing', e.step ?? 1);
             audio3d.fight(fin ? 'finisher' : 'hit', e.step ?? 1);
           } else h.sfx?.('punch');
-          // D2 M2: a slime squeaks when hit (a high pop).
-          if (isSlimy(r, e.enemyId)) h.sfx?.('break', 0.95);
+          // D2 M2: a slime squeaks when hit.
+          if (isSlimy(r, e.enemyId)) h.sfx?.('squish');
           // A killing hit buzzes once, as the kill (the gap would swallow the second). The finisher buzzes longer.
           if (!r.events.some((k) => k.t === 'kill' && k.enemyId === e.enemyId)) haptic(fin ? 'break' : 'hit');
           const en = r.enemies.find((x) => x.id === e.enemyId);
@@ -729,7 +729,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           // D2 M2: a slime splits into two little blobs that hop apart and melt (look only); a loose skull goes with its skeleton.
           if (body && (e.kind === 'slime' || e.kind === 'twin_ooze')) {
             life.slimeSplit(body, prefersReducedMotion());
-            h.sfx?.('break', 1);
+            h.sfx?.('squishSplit');
           }
           life.headOn(e.enemyId);
           if (r.packs?.some((p) => p.bell === e.enemyId && !p.woke)) hud.float('they sleep on', 'clear', enemyPoint(e.enemyId)); // SET PAIRS: felled before its bell
@@ -1435,7 +1435,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       }
       h.popups.update(rig.toScreen(new THREE.Vector3(ax, floatAbove(me.c.headTopY()), az))); // DOLL HEIGHTS
       hud.update(dt);
-      if (!worldCovered()) h.stage.renderer.render(scene, rig.camera);
+      if (!worldCovered() && !worldResting()) h.stage.renderer.render(scene, rig.camera);
     },
     calls: () => h.stage.renderer.info.render.calls,
     get run(): DungeonRun | null {

@@ -15,6 +15,7 @@ import {
   VAULT_WALL_HITS,
 } from './config.ts';
 import { CAVE_GATE_MS, CAVE_GATE_SEEDS, simulateMine } from './dungeon/caveSim.ts';
+import { withSteadyGems } from './dungeon/steadyGems.ts';
 import { blockCenter } from './dungeon/grid.ts';
 import { MINE_BLOCKS, type MineBlockId } from './dungeon/mineBlocks.ts';
 import { findHits, geodeTapsNeeded } from './dungeon/rockFinds.ts';
@@ -189,7 +190,7 @@ describe('pick fittings on the real step()', () => {
 describe('pick fittings: the balance gate', () => {
   it(`a perfect-rhythm bot with every fitting digs at most +${PICK_UPGRADE_ORE_GAIN_MAX * 100}% ore of the same pickaxe bare, no gems added`, () => {
     const total = (gear: GearId[]) => {
-      const runs = CAVE_GATE_SEEDS.map((seed) => simulateMine({ mode: 'cave', seed, ms: CAVE_GATE_MS, rhythm: true, gear }));
+      const runs = CAVE_GATE_SEEDS.map((seed) => withSteadyGems(() => simulateMine({ mode: 'cave', seed, ms: CAVE_GATE_MS, rhythm: true, gear })));
       return { ore: runs.reduce((a, x) => a + x.ore, 0), gems: runs.reduce((a, x) => a + x.oreGems, 0), stalls: runs.reduce((a, x) => a + x.stalls, 0) };
     };
     const bare = total(['steel_pickaxe']);

@@ -134,6 +134,17 @@ describe('room upgrades (section 5)', () => {
     expect(rectsOverlap(footprintRect({ x: 368, y: 448, facing: 'down' }, getFurnitureType('crate')), doorZoneRect(grown))).toBe(true);
     expect(s.items.find((i) => i.uid === crate.uid)?.roomId).toBeNull();
   });
+
+  it('27 DEC: a spliced plant in the new door zone gives BOTH its seeds back', () => {
+    let s = rich(500);
+    const id = s.player.hotelRoomId;
+    const plant = { seed: 'turnip_seed' as const, with: 'planks_seed' as const, plantedAt: 0, readyAt: 100 };
+    s = { ...s, rooms: s.rooms.map((r) => (r.id === id ? { ...r, plants: { '11,14': plant } } : r)) };
+    const up = upgradeRoom(s, id, 1)!;
+    expect(up.rooms.find((r) => r.id === id)!.plants).toEqual({});
+    expect(up.player.materials.turnip_seed).toBe((s.player.materials.turnip_seed ?? 0) + 1);
+    expect(up.player.materials.planks_seed).toBe((s.player.materials.planks_seed ?? 0) + 1);
+  });
 });
 
 describe('the bar (MODULAR BAR, 19 Nov)', () => {

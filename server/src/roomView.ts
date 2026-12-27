@@ -2,7 +2,7 @@
 // never a spread), so nothing private can ride along: no wallet, inventory, bag, hotbar, ledger, tavern state, run, quests, other rooms,
 // account or player ids. Only what is needed to DRAW the room: floor, walls, placed furniture, blocks, plants, the owner's look and display name.
 
-import { cleanDisplayName, DISPLAY_NAME_MAX, publicNameAllowed, roomScore, showKindOf, viewShown, type AvatarLook, type Facing, type GameState, type Room, type RoomKind } from '@pixel-hotel/shared';
+import { BUILD_CELL, cleanDisplayName, createRoom, DISPLAY_NAME_MAX, publicNameAllowed, roomScore, showKindOf, viewLevel, viewShown, type AvatarLook, type Facing, type GameState, type Room, type RoomKind } from '@pixel-hotel/shared';
 
 /** Bump when the shape below changes. */
 export const ROOM_VIEW_VERSION = 1;
@@ -54,6 +54,9 @@ export interface RoomView {
   savedAt: number;
 }
 
+/** S2 (audit 27 Dec): pieces in one view at most (the largest suite has 468 floor cells). */
+export const VIEW_ITEMS_MAX = 1500;
+
 const CELL_KEY = /^-?\d{1,4},-?\d{1,4}$/;
 const FACINGS: readonly string[] = ['down', 'right', 'up', 'left'];
 const ID = /^[a-z0-9_]{1,48}$/i;
@@ -82,26 +85,41 @@ function viewLook(l: AvatarLook): AvatarLook {
 
 /** The view of one room of a state, or null when the room is not there or its kind cannot be visited. */
 export function buildRoomView(state: GameState, roomId: number, savedAt: number): RoomView | null {
-  const room: Room | undefined = state.rooms.find((r) => r.id === roomId);
-  if (!room || !VISITABLE_KINDS.includes(room.kind)) return null;
+  const saved: Room | undefined = state.rooms.find((r) => r.id === roomId);
+  if (!saved || !VISITABLE_KINDS.includes(saved.kind)) return null;
+  // S2: the size comes from the shape and level, never from the save (it is client-owned: a made-up one froze every loop over the floor).
+  const level = viewLevel(num(saved.level, 1));
+  let size: { w: number; h: number };
+  try {
+    size = createRoom(saved.id, saved.kind, level, 0, saved.shape);
+  } catch {
+    return null; // a shape this build does not know: no client can draw it either
+  }
+  const room: Room = { ...saved, level, w: size.w, h: size.h };
+  const onPlan = (k: string): boolean => {
+    if (!CELL_KEY.test(k)) return false;
+    const [c, r] = k.split(',').map(Number) as [number, number];
+    return c >= 0 && r >= 0 && c * BUILD_CELL < room.w && r * BUILD_CELL < room.h;
+  };
 
   const floorCells: Record<string, string> = {};
-  for (const [k, v] of Object.entries(room.floorCells ?? {})) if (CELL_KEY.test(k) && id(v)) floorCells[k] = v;
+  for (const [k, v] of Object.entries(room.floorCells ?? {})) if (onPlan(k) && id(v)) floorCells[k] = v;
   const blocks: Record<string, string[]> = {};
   for (const [k, stack] of Object.entries(room.blocks ?? {})) {
-    if (!CELL_KEY.test(k) || !Array.isArray(stack)) continue;
+    if (!onPlan(k) || !Array.isArray(stack)) continue;
     const ids = stack.map((b) => id(b?.id)).filter(Boolean).slice(0, 8);
     if (ids.length) blocks[k] = ids;
   }
   const plants: Record<string, RoomViewPlant> = {};
   for (const [k, p] of Object.entries(room.plants ?? {})) {
-    if (!CELL_KEY.test(k) || !p || !id(p.seed)) continue;
+    if (!onPlan(k) || !p || !id(p.seed)) continue;
     const plant: RoomViewPlant = { seed: p.seed, plantedAt: num(p.plantedAt), readyAt: num(p.readyAt) };
     if (id(p.with)) plant.with = p.with;
     plants[k] = plant;
   }
   const items: RoomViewItem[] = [];
   for (const i of state.items) {
+    if (items.length >= VIEW_ITEMS_MAX) break;
     if (i.roomId !== room.id || !id(i.typeId) || !FACINGS.includes(i.facing)) continue;
     const item: RoomViewItem = { uid: num(i.uid), typeId: i.typeId, x: num(i.x), y: num(i.y), facing: i.facing, onItemUid: typeof i.onItemUid === 'number' ? i.onItemUid : null };
     if (i.on === false) item.on = false;
@@ -124,7 +142,7 @@ export function buildRoomView(state: GameState, roomId: number, savedAt: number)
     v: ROOM_VIEW_VERSION,
     owner: { name: viewName(state.player.name), look: viewLook(state.look) },
     room: {
-      kind: room.kind, level: num(room.level, 1), shape: id(room.shape), w: num(room.w), h: num(room.h),
+      kind: room.kind, level, shape: id(room.shape), w: room.w, h: room.h,
       floorStyle: id(room.floorStyle), floorCells, wallStyle: id(room.wallStyle), blocks, plants,
     },
     items,
