@@ -206,14 +206,14 @@ describe('unlearn, undo and respec', () => {
   });
   it('the migration free reset goes first and does not count; then 3 free; then 25 gold x level', () => {
     let s = withRanks(at(10, 0, 1000), { quick_feet: 1 }, { freeReset: true });
-    expect(respecCost(s.player)).toBe(0);
+    expect(respecCost(s.player, s.quests.claimed)).toBe(0);
     s = respecSkills(s, 1)!;
     expect(s.player.skills).toEqual({ ranks: {}, respecs: 0, tree: 2 });
     for (let i = 0; i < SKILL_RESPEC_FREE; i++) {
       s = respecSkills(buyAll(s, ['quick_feet']), 1)!;
       expect(s.player.wallet.gems).toBe(1000);
     }
-    expect(respecCost(s.player)).toBe(250);
+    expect(respecCost(s.player, s.quests.claimed)).toBe(250);
     s = respecSkills(buyAll(s, ['quick_feet']), 1)!;
     expect(s.player.wallet.gems).toBe(750);
     expect(s.ledger.at(-1)).toMatchObject({ reason: 'respec', gemsDelta: -250 });
@@ -263,7 +263,7 @@ describe('migration 42 -> 43 (the tree v2)', () => {
     expect(SAVE_VERSION).toBeGreaterThanOrEqual(50);
     const s = load(save({ ranks: { quick_feet: 5, steady_hands: 1, keen_eye: 1, gone_node: 2 }, respecs: 2 }));
     expect(s.player.skills).toEqual({ ranks: { quick_feet: 3, steady_hands: 1, keen_eye: 1 }, respecs: 2, tree: 2, freeReset: true });
-    expect(respecCost(s.player)).toBe(0);
+    expect(respecCost(s.player, s.quests.claimed)).toBe(0);
   });
   it('an old build that is not valid on v2 is cleared: 0 spent and every point free', () => {
     // MG-1 big_batch hung on roomy_tavern; on v2 it is a kitchen ring-2 node with no kitchen ring 1 owned.

@@ -15,7 +15,7 @@ import { mergeGains,
   catchUpTavern, stepTavern, collectBrew, upgradeRoom,
   feedDucks,
   configForChoice, SAVE_BACKUP_KEY, START_CROPS, applyChange, cleanChatText, createNewPlayer, pickUpItem, readSave,
-  saveKey, saveSummary, arrangeState, learnDue, type PotResult, type RecipeBookView, type StepsClaimed, hotbarToBag, moveSlot, toSaveText, type BookClaim, type TrophyRow, type QuestBoard, type SurveyBoard, type SkillsView, type GainList, type BarId, type GearId, type MineGearId,
+  levelCard, type LevelCard, saveKey, saveSummary, arrangeState, learnDue, type PotResult, type RecipeBookView, type StepsClaimed, hotbarToBag, moveSlot, toSaveText, type BookClaim, type TrophyRow, type QuestBoard, type SurveyBoard, type SkillsView, type GainList, type BarId, type GearId, type MineGearId,
   type PackOpenResult, type BlockResult, type ToyResult, type CastPlan, type FishBait, type ChopUpdate, type FishInput, type FishSession,
   type FishUpdate, type FishChestMemo, type LakesideView, type BookTab, type FarmView, type FoodId, type StirGrade, type SeedId, type DungeonInput,
   type DungeonRun, type DailyCryptView, type RunUpdate, type RunView, type ShopGearId, type MaterialId, type TavernClientEvent,
@@ -567,6 +567,9 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async buySkill(id: string): Promise<SkillsView | null> { return progressApi.buySkill(this, id); }
   async unlearnSkill(id: string): Promise<SkillsView | null> { return progressApi.unlearnSkill(this, id); }
   async respecSkills(): Promise<SkillsView | null> { return progressApi.respecSkills(this); }
+  async getLevelCard(): Promise<LevelCard> { return levelCard(this.state); }
+  async claimLevelGifts(): Promise<GainList | null> { return progressApi.claimLevelGifts(this); }
+  async pickLevelGift(level: number, id: string): Promise<GainList | null> { return progressApi.pickLevelGift(this, level, id); }
   async getQuestBoard(tzOffsetMin: number): Promise<QuestBoard> { return progressApi.getQuestBoard(this, tzOffsetMin); }
   async claimQuest(claimId: string, tzOffsetMin: number): Promise<{ gems: number; tickets?: number } | null> { return progressApi.claimQuest(this, claimId, tzOffsetMin); }
   async getSurveyBoard(unlocked: boolean): Promise<SurveyBoard | null> { return surveyApi.getSurveyBoard(this, unlocked); }

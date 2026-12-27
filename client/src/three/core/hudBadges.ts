@@ -14,10 +14,11 @@ export function pickDots(wanting: readonly string[], max = 2): string[] {
   return wanting.slice(0, Math.max(0, max));
 }
 
-/** The dotted HUD buttons, most urgent first: the letter waits, a ready Menu tile, unread chat. */
+/** The dotted HUD buttons, most urgent first: the letter waits, a ready Menu tile, a level gift, unread chat. */
 const SOURCES: readonly { id: string; host: string; on(ui: HTMLElement): boolean }[] = [
   { id: 'letter', host: '.letter-env', on: (ui) => ui.querySelector('.letter-env.letter-env-shown') !== null },
   { id: 'menu', host: '.hud3d-top .gm3d-btn', on: (ui) => ui.querySelector('.gm3d-tile:not([hidden]) > .new-dot:not([hidden])') !== null },
+  { id: 'level', host: '.hud3d-lv', on: (ui) => ui.querySelector('.hud3d-lv > .new-dot:not([hidden])') !== null },
   { id: 'chat', host: '.ch3d-handle', on: (ui) => ui.querySelector('.ch3d-dot:not([hidden])') !== null },
 ];
 

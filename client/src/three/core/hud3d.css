@@ -60,10 +60,38 @@
 
 #ui .hud3d-lv {
   font-family: var(--font), sans-serif;
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-shadow: inherit; /* a button drops the HUD's outline by itself */
+  cursor: pointer;
   font-size: 18px;
   color: #fff6e0;
   pointer-events: auto;
 }
+/* LEVEL GIFTS: the level opens its card. The badge stays small; its tap box is 44 px, down and right of the head (the head keeps its own tap). */
+#ui .hud3d-lv::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: max(100%, 44px);
+  height: 44px;
+  transform: translateY(-50%);
+}
+#ui .hud3d-lv > .new-dot {
+  position: absolute;
+  right: -9px;
+  top: -7px;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--r-full);
+  background: #e43b44;
+  outline: 1px solid #181425;
+}
+#ui .hud3d-lv > .new-dot[hidden],
+#ui .hud3d-lv.badge-queued > .new-dot { display: none; }
 
 /* HUD FIT (ui 2 Dec): on a narrow phone "Lv N" beside the chip ran into the OPEN sign once the coin number, the night time or the
    level grew. Under 421 px the level is a small badge ON the chip's lower right edge, so the top bar keeps the whole middle. */
@@ -79,7 +107,6 @@
     font-size: 13px;
     line-height: 17px;
     white-space: nowrap;
-    pointer-events: none;
   }
 }
 

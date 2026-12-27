@@ -68,6 +68,7 @@ export async function setupTavernHud3d(h: TavernHud3dHooks) {
     worlds: () => panels.toggle(worldsPanel()),
     catalog: () => panels.toggle('catalog'),
     avatar: () => panels.toggle('avatar'),
+    level: () => panels.toggle('level'),
   });
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && panels.open !== null) panels.close();
