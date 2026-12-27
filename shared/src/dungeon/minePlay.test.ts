@@ -4,6 +4,7 @@ import { seededRng } from '../rng.ts';
 import { blockCenter } from './grid.ts';
 import type { MineBlockId } from './mineBlocks.ts';
 import { caveRhythmVsDig } from './caveSim.ts';
+import { withSteadyGems } from './steadyGems.ts';
 import { newDigRun, type DungeonRun, type RockFind } from './run.ts';
 import { step } from './step.ts';
 
@@ -181,7 +182,7 @@ describe('M2 finds in the rock on the real step()', () => {
 // The balance gate: held play is guarded by balance.test (caveVsDig); here the upper end, a PERFECT rhythm bot.
 describe('M1 balance: even a perfect rhythm stays inside the cave ore band', () => {
   it(`perfect-rhythm cave ore and ore-gem drops per focused hour within +-${CAVE_ORE_BAND * 100}% of the old dig mine, no stalls`, () => {
-    const r = caveRhythmVsDig();
+    const r = withSteadyGems(() => caveRhythmVsDig());
     expect(r.ore, `ore ratio ${r.ore.toFixed(3)}`).toBeLessThanOrEqual(1 + CAVE_ORE_BAND);
     expect(r.ore).toBeGreaterThanOrEqual(1 - CAVE_ORE_BAND);
     expect(r.gemDrops, `gem drop ratio ${r.gemDrops.toFixed(3)}`).toBeLessThanOrEqual(1 + CAVE_ORE_BAND);

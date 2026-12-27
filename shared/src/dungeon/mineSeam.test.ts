@@ -5,6 +5,7 @@ import { createNewPlayer } from '../newPlayer.ts';
 import { startMine } from './bank.ts';
 import { generateCaveFloor } from './caveGen.ts';
 import { simulateMine } from './caveSim.ts';
+import { withSteadyGems } from './steadyGems.ts';
 import { getMineBlock, type MineBlockId } from './mineBlocks.ts';
 import { seamAt, seamLine, seamOfDay } from './mineSeam.ts';
 import { giveBasicTools } from '../toolNeed.ts';
@@ -107,7 +108,7 @@ describe("RT3 today's seam: the cave floor", () => {
   it('balance gate: a focused cave hour with a seam keeps the ore per hour (+-band) and never more gem piles (seam nodes drop none)', () => {
     const seeds = [101, 1078, 2055];
     const run = (seam: { day: number; depth: number; kind: MineBlockId } | undefined) =>
-      seeds.map((seed) => simulateMine({ mode: 'cave', seed, ms: 20 * 60_000, ...(seam ? { seam } : {}) }));
+      seeds.map((seed) => withSteadyGems(() => simulateMine({ mode: 'cave', seed, ms: 20 * 60_000, ...(seam ? { seam } : {}) })));
     const base = run(undefined);
     const withSeam = run({ day: 0, depth: 2, kind: 'iron' });
     const sum = (rs: typeof base, f: (r: (typeof base)[number]) => number): number => rs.reduce((a, r) => a + f(r), 0);

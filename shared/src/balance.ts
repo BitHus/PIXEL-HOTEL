@@ -237,6 +237,29 @@ export function activities(stage: Stage): Activity[] {
   return out;
 }
 
+/**
+ * 27 DEC, MEASURED on the real rules at a NORMAL player's pace (about 1 s to look, missed swings, fights, the way in and out): the ore and kills of
+ * a mine hour. Level 3 = the basic pickaxe from depth 1, level 8 = the steel pickaxe from depth 4.
+ * NOT YET in activities('mine'): its 38 / 40 rocks an hour are from the old mine. With these rates the wallet hour leaves its approved band (570 / 785 +-15%),
+ * because the model's tavern, crypt and fishing are far under the real game too (audit 27 Dec). All of them have to move together with new targets.
+ */
+export const MINE_HOUR: Record<'level3' | 'level8', GemLine[]> = {
+  level3: [
+    { source: 'rock', perHour: 500, mix: c, note: 'plain ore (copper, coal, silver, gold, cobalt)' },
+    { source: 'rock', perHour: 200, mix: r, note: 'iron ore and rare blocks' },
+    { source: 'kill', perHour: 70, mix: c, note: 'mine critters' },
+  ],
+  level8: [
+    { source: 'rock', perHour: 485, mix: c, note: 'plain ore (copper, coal, silver, gold, cobalt)' },
+    { source: 'rock', perHour: 280, mix: r, note: 'iron ore and rare blocks' },
+    { source: 'rock', perHour: 115, mix: u, note: 'mithril ore' },
+    { source: 'kill', perHour: 115, mix: c, note: 'mine critters' },
+  ],
+};
+/** The same normal pace at the tavern: 5 seats, two ales, stew and turnips, harvest, cook, brew and trips included, seeds paid (tools/simulate-tavern-hour.ts). */
+export const TAVERN_HOUR_GEMS = { level3: 1950, level8: 2100 } as const;
+export const mineHourGems = (stage: 'level3' | 'level8'): number => MINE_HOUR[stage].reduce((s, l) => s + lineGemsPerHour(l), 0);
+
 /** Expected gems of ONE event of a line: the mix of ranks averaged. */
 export function lineGemsPerEvent(line: GemLine): number {
   const total = line.mix.reduce((a, [, w]) => a + w, 0);
