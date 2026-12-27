@@ -483,7 +483,7 @@ export const putsAway = (g: Gesture | null, id?: HoldId): boolean => g !== null 
 /** REST 27 DEC: the arm hangs down beside the body, the tool (or sword) out ahead of it (held3d.ts LOW). */
 export const LOW_HOLD = {
   tool: { armR: [0.05, 0, 0.3], foreR: [-0.12, 0, 0] },
-  sword: { armR: [0.05, 0, 0.42], foreR: [-0.12, 0, 0] },
+  sword: { armR: [0.05, 0, 0.4], foreR: [-0.12, 0, 0] },
 } as const;
 /** Lowers (or, while a blow starts, still raises) the arm by p.low. */
 function lowArm(r: Pose['rot'], p: PoseIn, w: number): void {

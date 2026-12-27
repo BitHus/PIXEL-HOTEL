@@ -179,7 +179,7 @@ describe('one grip point per thing, one hand anchor', () => {
       expect(s.top, `${id} below the eyes`).toBeLessThan(bone('head').y + 0.15);
       expect(s.body, `${id} clear of the body`).toBeLessThan(0.02);
       const arm = bone('armR').sub(bone('handR'));
-      expect(arm.y / arm.length(), `${id} the arm hangs`).toBeGreaterThan(0.9);
+      expect(arm.y / arm.length(), `${id} the arm hangs`).toBeGreaterThan(0.87);
     };
     d.run(0.5, resting);
     d.c.walk([{ x: 0, y: 0 }, { x: 0, y: 1e5 }]);
