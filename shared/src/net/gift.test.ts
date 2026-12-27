@@ -107,3 +107,37 @@ describe('receive: exactly once per save', () => {
     expect(s.player.gifts?.claimed.length).toBe(GIFT_CLAIMED_KEEP);
   });
 });
+
+describe('AUDIT 27 DEC: a machine that holds something never goes as a gift', () => {
+  const rack = { kind: 'furniture', typeId: 'keg_rack' } as const;
+  /** Two racks in the bag; the FIRST one holds an ageing cask. */
+  const racks = (n: number): { s: GameState; uids: number[] } => {
+    const s = applyChange(fresh(), { reason: 'debug', addFurniture: Array.from({ length: n }, () => 'keg_rack') }, 1)!;
+    const uids = s.items.filter((i) => i.typeId === 'keg_rack' && i.roomId === null).map((i) => i.uid);
+    return { s: { ...s, tavern: { ...s.tavern, casks: [{ rackUid: uids[0]!, slot: 0, drink: 'root_ale', mugs: 6, startedAt: 1 }] } }, uids };
+  };
+  it('the empty rack goes, the full one stays with its cask', () => {
+    const { s, uids } = racks(2);
+    const next = takeGift(s, rack, 'Bo', KEY, 5)!;
+    expect(next.items.some((i) => i.uid === uids[0])).toBe(true);
+    expect(next.items.some((i) => i.uid === uids[1])).toBe(false);
+    expect(next.tavern.casks).toEqual(s.tavern.casks);
+  });
+  it('only a full one: not in the list and refused', () => {
+    const { s } = racks(1);
+    expect(giftableItems(s)).not.toContainEqual(rack);
+    expect(giftableItems(racks(2).s)).toContainEqual(rack);
+    expect(takeGift(s, rack, 'Bo', KEY, 5)).toBeNull();
+  });
+  it.each(['brews', 'cooks', 'works'] as const)('the same for %s', (kind) => {
+    const { s, uids } = racks(1);
+    const uid = uids[0]!;
+    const held = {
+      brews: { brews: [{ barrelUid: uid, drink: 'root_ale', readyAt: 9 }] },
+      cooks: { cooks: [{ stoveUid: uid, food: 'turnip_soup', qty: 1, readyAt: 9 }] },
+      works: { works: [{ uid, recipe: 'flour', qty: 1, readyAt: 9 }] },
+    }[kind];
+    const full = { ...s, tavern: { ...s.tavern, casks: [], ...held } } as GameState;
+    expect(takeGift(full, rack, 'Bo', KEY, 5)).toBeNull();
+  });
+});

@@ -23,7 +23,7 @@ import { cryptLootLines, cryptTripBag } from './cryptLoot.ts';
 import { newCryptWearables, skullTrophyHint } from './cryptRewards.ts';
 import { FogMemory } from '../../dungeon/fog.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
-import { questionOpen } from '../../ui/confirmBuy.ts';
+import { runWaits } from '../core/contextLoss3d.ts';
 import { flashScreen, showExitChoice, showResume, showRunResult } from '../../ui/runScreens.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { createCameraRig } from '../core/cameraRig.ts';
@@ -38,6 +38,8 @@ import { toolShapesOf } from '../people/held3d.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { createCryptHud3d } from './cryptHud3d.ts';
 import { createEnemyHold } from './enemyHold.ts';
+import { blowComing, blowDue } from './holdBlow.ts';
+import { RunGap } from '../core/runGap.ts';
 import type { RunBarSource } from '../game/runSlots.ts';
 import { askCryptRun } from './dailyCryptCard.ts';
 import { CRYPT_LOOK, cryptLook, twistChip } from './cryptLook.ts';
@@ -262,6 +264,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   const ring = new ActionRing3d(scene);
   const actionDown = (): void => {
     const r = run;
+    pressBlow();
+    walkOn();
     if (r && h.thumbs?.()) {
       const e = aim.pick(r, r.timeMs + r.carryMs);
       if (e) return input({ t: 'attack', id: e.id, hold: true });
@@ -273,9 +277,12 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     attack: actionDown,
     release: () => input({ t: 'attack_release' }),
     dodge: () => input({ t: 'dodge', ...dodgeAim() }),
-    live: () => active && !halted && run?.status === 'active',
+    live: () => active && !halted && !runWaits() && run?.status === 'active',
   });
-  const foeHold = createEnemyHold((i) => input(i));
+  const foeHold = createEnemyHold((i) => {
+    input(i);
+    if (i.t === 'attack') walkOn();
+  }, () => moving());
   /** Q8: the floating stick and WASD / arrows walk the run (the same click_point as the hold-steer). */
   const steerer = createRunSteer({
     stick: () => h.stick?.() ?? NO_STICK,
@@ -284,7 +291,31 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     pos: () => (run ? { x: run.player.x, y: run.player.y } : { x: 0, y: 0 }),
     send: (p) => input({ t: 'click_point', x: p.x, y: p.y }),
     enabled: () => active && !halted && run?.status === 'active' && (h.steerOk?.() ?? true),
+    wait: () => blowWaits(),
   });
+  /** The stick or keys steer now. */
+  const moving = (): boolean => steerer.steering || stickAim !== null;
+  /** When a blow was pressed while steering (performance.now): the stick waits for it (holdBlow.ts). */
+  let blowAt = -Infinity;
+  const pressBlow = (): void => {
+    if (moving()) blowAt = performance.now();
+  };
+  const blowWaits = (): boolean => run !== null && blowComing(run, performance.now() - blowAt);
+  /** A blow ends the walk: the stick's goal goes out again at once. */
+  const walkOn = (): void => {
+    steerer.again();
+    steerKey = null;
+  };
+  /** The button is kept down: again when the weapon is ready (the stick's goals end the rule's own hold). */
+  function holdAttack(r: DungeonRun): void {
+    if (!fight.held) return;
+    const near = blowDue(r, moving());
+    if (!near) return;
+    const e = h.thumbs?.() ? blowDue(r, moving(), aim.pick(r, r.timeMs + r.carryMs)?.id) : near;
+    if (!e) return;
+    input({ t: 'attack', id: e.id, hold: true });
+    walkOn();
+  }
   /** The roll's start on the frame clock (s), for the squash; -1 = none. */
   let rollAt = -1;
   /** The player chose Abandon (the result screen says so, RUN 3D-2 #8). */
@@ -317,8 +348,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   let halted = false;
   let busy = false;
   let pendingMs = 0;
-  /** performance.now() of the last frame (0 = none yet): the run clock's own real time. */
-  let lastNow = 0;
+  /** The run clock's own real time. */
+  const gap = new RunGap(RUN_CATCHUP_MS);
   let home: { x: number; y: number } | null = null;
   let disp = { x: 0, y: 0 };
   let shake = 0;
@@ -371,7 +402,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   }
 
   function input(i: DungeonInput): void {
-    if (!run || halted || questionOpen()) return;
+    // Letting go always counts, also under a question: the attack would go on after it.
+    if (!run || ((halted || runWaits()) && i.t !== 'attack_release')) return;
     void api.dungeonInput(i).then((u) => u && handle(u));
   }
 
@@ -448,7 +480,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     home = { ...me.c.pos };
     roomSpeed = me.c.speed;
     pendingMs = 0;
-    lastNow = 0;
+    gap.reset();
     busy = false;
     scene.add(me.c.root);
     // RUN 3D-4 #16: no waiter's apron in a run (it read as a pale card at the hip).
@@ -994,7 +1026,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     // SURPRISE LADDER V4: the chest that waits at the end, with its odds now and after a fall further down.
     const chest = runChestLine(r, entryPlayer !== null && firstSurprisePending(entryPlayer.seen, 'crypt'), r.floor < r.maxFloors && !runesSealed(r));
     if (chest) notes.push(chest);
-    void showExitChoice(h.ui, { floor: r.floor, maxFloors: r.maxFloors, slots: r.bag.slots.length, gold: r.bag.gold + r.bag.gems, notes, card: { bag: r.bag, safe: !!bagLines, goal: trip?.goal(cryptTripBag(r)) ?? null }, stop: { point: stopPoint(r, runesSealed(r)), hp: r.player.hp, maxHp: r.player.maxHp }, ...(runesSealed(r) && r.runes ? { sealed: { got: r.runes.got, need: r.runes.need } } : {}) }).then((choice) => {
+    void showExitChoice(h.ui, { floor: r.floor, maxFloors: r.maxFloors, slots: r.bag.slots.length, gold: r.bag.gold + r.bag.gems, notes, card: { bag: r.bag, safe: !!bagLines, goal: trip?.goal(cryptTripBag(r)) ?? null }, stop: { point: stopPoint(r, runesSealed(r), bossLookOf(r).name), hp: r.player.hp, maxHp: r.player.maxHp }, ...(runesSealed(r) && r.runes ? { sealed: { got: r.runes.got, need: r.runes.need } } : {}) }).then((choice) => {
       // CRYPT 10 DEC STAIRS VEIL: going deeper fades to dark first; the new floor fades in under its name (newFloor).
       const go = (): void => {
         halted = false;
@@ -1041,7 +1073,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     // TESTER 19 DEC LIVE L5: an Abandon ends the run as a death (shared step die), so the HUD behind the card read 'hp 0 / 36' as if
     // you died; the run HUD goes before the card on an Abandon.
     if (abandoned) hud.show(false);
-    await showRunResult(h.ui, result, h.backTo(), abandoned && result.status === 'dead', notes, wearables, { goal: trip?.goal(result.banked) ?? null });
+    await showRunResult(h.ui, result, h.backTo(), abandoned && result.status === 'dead', notes, wearables, { goal: trip?.goal(result.banked) ?? null, ...(run ? { boss: bossLookOf(run).name } : {}) });
     entryPlayer = null;
     abandoned = false;
     trip = null;
@@ -1112,6 +1144,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     if (document.hidden) void api.dungeonPause();
     else {
       pendingMs = 0;
+      gap.back(performance.now()); // the time away is no run time: no blow lands before you see the picture
       void api.dungeonResume();
     }
   });
@@ -1123,13 +1156,14 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     },
     camera: rig.camera,
     scene,
-    /** The crypt door: straight in, or only the choice of run and food (dailyCryptCard.ts); the key costs 10 gems, free under 10. */
-    async askEnter(): Promise<void> {
+    /** The crypt door: straight in, or only the choice of run and food (dailyCryptCard.ts); the key costs 10 gems, free under 10.
+     *  `leave` = out of the land you stand on, only once you chose to go in. */
+    async askEnter(leave?: () => Promise<void>): Promise<void> {
       if (active || asking) return;
       if (h.busy?.()) return toast('Finish this run first.');
       asking = true; // no card may show: one start at a time
       try {
-        const asked = await askCryptRun(api, h.ui, toast);
+        const asked = await askCryptRun(api, h.ui, toast, leave);
         if (!asked) return;
         if (!asked.run) return toast('The crypt cannot be entered now.');
         await enter(asked.run, false);
@@ -1158,6 +1192,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       if (enemy) {
         if (thumbs) return thumbEnemy(r, enemy, at);
         press = { kind: 'enemy', id: enemy.id, at };
+        pressBlow();
         foeHold.down(r, enemy.id, performance.now());
         return true;
       }
@@ -1227,12 +1262,12 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         if (stickAim) {
           stickAim = null;
           steerKey = null;
-          input({ t: 'click_point', x: r.player.x, y: r.player.y });
+          if (!blowWaits()) input({ t: 'click_point', x: r.player.x, y: r.player.y });
         }
         return;
       }
       stickAim = stickScreenPoint(screenOf(new THREE.Vector3(disp.x / U, 0.3, disp.y / U)), v, STICK_STEER_REACH);
-      steer(stickAim);
+      if (!blowWaits()) steer(stickAim);
     },
     turn: (d: 1 | -1) => rig.turn(d),
     drag: (dx: number) => rig.drag(dx),
@@ -1249,15 +1284,15 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       const r = run;
       if (!active || !r) return;
       clockS = t;
-      steerer.update(performance.now());
+      // The blow first, the stick's goal right behind it: the walk goes on in the same frame.
       if (press?.kind === 'enemy') foeHold.step(r, performance.now());
+      holdAttack(r);
+      steerer.update(performance.now());
       // The run clock takes REAL elapsed time (the frame loop caps dt for the looks, game/frameClock.ts frameDt; on slow frames that
       // would slow the run).
-      const now = performance.now();
-      const realMs = lastNow > 0 ? Math.min(RUN_CATCHUP_MS, now - lastNow) : dt * 1000;
-      lastNow = now;
+      const realMs = gap.next(performance.now(), dt * 1000);
       // A question over the run ("Abandon run?", "Are you stuck?") stops its clock: nothing hits you while you read.
-      if (!halted && !document.hidden && !questionOpen()) {
+      if (!halted && !document.hidden && !runWaits()) {
         pendingMs += realMs;
         if (!busy) {
           const take = pendingMs;
@@ -1270,7 +1305,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         }
       }
       // RUN 3D-3 #5: draw one tick behind the run clock, interpolated between the two tick positions around it (constant speed).
-      const rt = renderClock.step(questionOpen() ? 0 : realMs, r.timeMs, r.carryMs, DUNGEON_TICK_MS);
+      const rt = renderClock.step(runWaits() ? 0 : realMs, r.timeMs, r.carryMs, DUNGEON_TICK_MS);
       const lp = trail.at(rt) ?? r.player;
       disp = { x: lp.x, y: lp.y };
       const kb = knockOffset(hurtAt, hurtDir.x, hurtDir.z, t);

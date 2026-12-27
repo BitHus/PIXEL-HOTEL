@@ -46,3 +46,17 @@ it('tracks only a fresh drink in transit, never the regular bar tray', () => {
   expect(me.carryingBatch).toBe(false);
   expect(me.trayGroup.visible).toBe(false);
 });
+
+it('stands on the floor of a mine or crypt run, whatever the place outside has under these feet', () => {
+  const me = keeper();
+  me.ground = () => 2; // a dune, a stack of blocks
+  for (let i = 0; i < 60; i++) me.update(0.05, i * 0.05);
+  expect(me.c.groundY).toBe(2);
+  me.setRunMode(true);
+  me.update(0.016, 3);
+  expect(me.c.groundY).toBe(0);
+  expect(me.c.root.position.y).toBeLessThan(0.2);
+  me.setRunMode(false);
+  for (let i = 0; i < 60; i++) me.update(0.05, 4 + i * 0.05);
+  expect(me.c.groundY).toBe(2);
+});

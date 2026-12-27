@@ -108,9 +108,9 @@ function tierBlock(seen: SeenMap, price: string, go: (tier: number) => void): HT
 
 /**
  * The crypt door: null = closed without choosing; else the started run (or null from the API, reported by the caller). `say` names the
- * key's price when no card showed it. `before` runs before the start (the land leaves the realm there).
+ * key's price when no card showed it. `before` runs before the start (the land leaves the realm there); false = do not start.
  */
-export async function askCryptRun(api: GameAPI, ui: HTMLElement, say: (line: string) => void, before?: () => Promise<void>): Promise<{ run: DungeonRun | null } | null> {
+export async function askCryptRun(api: GameAPI, ui: HTMLElement, say: (line: string) => void, before?: () => Promise<unknown>): Promise<{ run: DungeonRun | null } | null> {
   const p = await api.getPlayer();
   const view = await api.getDailyCrypt();
   const free = p.wallet.gems < DUNGEON_KEY_COST;
@@ -160,7 +160,7 @@ export async function askCryptRun(api: GameAPI, ui: HTMLElement, say: (line: str
     if (!(await picked)) return null;
     food = lunch.chosen() as FoodId[];
   }
-  await before?.();
+  if ((await before?.()) === false) return null;
   const picked = kind as RunKind;
   const run = await api.dungeonStart(food, { daily: picked === 'daily', ...(picked === 'tier' ? { tier } : {}) });
   if (run && !card && !free) say(`Crypt key: ${DUNGEON_KEY_COST} ${moneyWords()}.`);

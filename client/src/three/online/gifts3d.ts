@@ -67,8 +67,14 @@ export function createGifts3d(d: Gifts3dDeps): Gifts3d {
   let firstLook = true;
 
   const tile = d.addTile(giftTileLabel(0), 'Gifts: open or refuse gifts other players sent you', () => openBox());
+  /** The gift box while it is the open panel (null or stale: closed, or the picker is up). */
+  let boxPanel: HTMLElement | null = null;
+  const redrawBox = (): void => {
+    if (panel && panel === boxPanel) renderBox();
+  };
   function openBox(): void {
-    void refresh(performance.now()).then(() => renderBox());
+    renderBox(); // at once, with what we know; fresh when the server answered
+    void refresh(performance.now()).then(redrawBox);
   }
   const showTile = (on: boolean): void => {
     tile.style.display = on ? '' : 'none'; // not [hidden]: the card style sets display
@@ -229,6 +235,7 @@ export function createGifts3d(d: Gifts3dDeps): Gifts3d {
 
   function renderBox(): void {
     const p = frame('Gift box');
+    boxPanel = p;
     if (offline) p.append(el('div', 'gf3d-note', 'No connection right now. Try again in a moment.'));
     else if (box.length === 0) p.append(el('div', 'gf3d-note', EMPTY_LINES.giftBox));
     for (const g of box) {
@@ -242,7 +249,7 @@ export function createGifts3d(d: Gifts3dDeps): Gifts3d {
           try {
             await open(g);
             await refresh(performance.now());
-            if (panel) renderBox();
+            redrawBox();
           } finally {
             busy = false;
           }
@@ -251,10 +258,16 @@ export function createGifts3d(d: Gifts3dDeps): Gifts3d {
       if (!g.returned) {
         acts.append(
           textButton('Send back', async () => {
-            const r = await d.cloud.giftRefuse(g.id);
-            d.toast(r.ok ? 'The gift goes back to its giver' : giftErrorText(r.error));
-            await refresh(performance.now());
-            if (panel) renderBox();
+            if (busy) return;
+            busy = true;
+            try {
+              const r = await d.cloud.giftRefuse(g.id);
+              d.toast(r.ok ? 'The gift goes back to its giver' : giftErrorText(r.error));
+              await refresh(performance.now());
+              redrawBox();
+            } finally {
+              busy = false;
+            }
           }, 'gf3d-refuse'),
         );
       }
@@ -267,7 +280,8 @@ export function createGifts3d(d: Gifts3dDeps): Gifts3d {
       textButton(giftsOff ? 'Turn on' : 'Turn off', async () => {
         const r = await d.cloud.giftSettings(!giftsOff);
         if (r.ok) giftsOff = r.value;
-        renderBox();
+        else d.toast('That did not work. Try again');
+        redrawBox();
       }, 'gf3d-toggle'),
     );
     p.append(sw);

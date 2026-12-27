@@ -324,7 +324,7 @@ describe('a run in the game', () => {
 
   it('the dungeon hint shows when the shop has nothing to sell, and goes once you go in', async () => {
     const { api } = open(stateWith(100, { hintsDone: 3 }));
-    expect(await api.currentHint()).toMatch(/Dungeon/);
+    expect(await api.currentHint()).toMatch(/crypt run/);
     await api.dungeonStart();
     // The next quest (step 9b) is the farm.
     expect(await api.currentHint()).toMatch(/farm/);
@@ -369,5 +369,17 @@ describe('opening a save with an old dig-mine visit', () => {
     expect(kept.api.state.run?.dig?.cave).toBe(true);
     expect(kept.api.runPaused).toBe(true);
     expect(kept.notice ?? '').not.toContain(DIG_RUN_RETIRED_NOTICE);
+  });
+});
+
+describe('a run and a phone that closes the game (audit 27 Dec)', () => {
+  it('pausing keeps the quiet steps since the last save', async () => {
+    const { api, storage } = open(stateWith(100, { run: handRun() }));
+    await api.dungeonResume();
+    await api.dungeonAdvance(300);
+    await api.dungeonAdvance(300);
+    const now = (await api.getRun())!.run.timeMs;
+    await api.dungeonPause();
+    expect((await LocalGameAPI.open(storage, clock, seededRng(9)).api.getRun())!.run.timeMs).toBe(now);
   });
 });

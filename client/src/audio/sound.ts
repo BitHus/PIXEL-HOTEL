@@ -71,7 +71,7 @@ export class Sound {
         this.music.attach(this.ctx, this.noise);
         this.bed.attach(this.ctx, this.master);
       }
-      if (this.ctx.state === 'suspended') void this.ctx.resume();
+      this.wake();
       this.syncAmbience(); // an ambience asked for before the first tap starts now
     } catch {
       // No sound on this device: the game goes on silently.
@@ -94,8 +94,13 @@ export class Sound {
       const ctx = this.ctx;
       if (!ctx) return;
       if (document.hidden) void ctx.suspend();
-      else void ctx.resume();
+      else this.wake(true); // the pause of a moment ago may still be on its way
     });
+  }
+
+  /** Any stopped context, also iOS 'interrupted' (a phone call, Siri). Refused without a tap: the next tap tries again. */
+  private wake(always = false): void {
+    if (this.ctx && (always || this.ctx.state !== 'running') && this.ctx.state !== 'closed') void Promise.resolve(this.ctx.resume()).catch(() => undefined);
   }
 
   /**

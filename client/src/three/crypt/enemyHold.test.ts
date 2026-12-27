@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ATTACK_AUTO_REACH, type DungeonInput, type DungeonRun } from '@pixel-hotel/shared';
 import { createEnemyHold } from './enemyHold.ts';
 
-const at = (d: number) => ({ player: { x: 0, y: 0 }, enemies: [{ id: 7, kind: 'slime', hp: 5, x: d, y: 0 }] }) as unknown as DungeonRun;
+const at = (d: number) => ({ timeMs: 0, carryMs: 0, player: { x: 0, y: 0, attackReadyAt: 0, attackHold: true }, enemies: [{ id: 7, kind: 'slime', hp: 5, x: d, y: 0 }] }) as unknown as DungeonRun;
 const setup = () => {
   const sent: DungeonInput[] = [];
   return { sent, h: createEnemyHold((i) => sent.push(i)) };

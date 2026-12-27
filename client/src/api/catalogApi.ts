@@ -6,7 +6,9 @@ import type { LocalGameAPI } from './localGameAPI.ts';
 
 export const catalogApi = {
   async buyCatalog(h: LocalGameAPI, typeId: string): Promise<BuyResult | null> {
-    const first = !h.state.ledger.some((e) => e.reason === 'catalog' || e.reason === 'style');
+    // Old entries are folded out of the ledger into counters: look there too.
+    const folded = h.state.quests.folded;
+    const first = !folded?.catalog && !folded?.style && !h.state.ledger.some((e) => e.reason === 'catalog' || e.reason === 'style');
     const next = buyCatalog(h.state, typeId, h.now());
     if (!next) return null;
     const uid = next.ledger.at(-1)?.furnitureUids?.[0];

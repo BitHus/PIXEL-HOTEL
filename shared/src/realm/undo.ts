@@ -35,6 +35,6 @@ export function undoRealmLine(state: GameState, g: RealmGrid, cells: readonly Un
     for (const c of changedChunks(cell)) changed.set(`${c.cx},${c.cz}`, c);
   }
   if (returned === 0) return { state, returned, skipped, changed: [] };
-  const paid = applyChange({ ...state, realm }, { reason: 'block_return', materials: { [blockId]: returned }, note: 'undo line @realm' }, at);
+  const paid = applyChange({ ...state, realm }, { reason: 'block_return', materials: { [blockId]: returned }, notFound: { [blockId]: returned }, note: 'undo line @realm' }, at);
   return paid ? { state: paid, returned, skipped, changed: [...changed.values()] } : { state, returned: 0, skipped: cells.length, changed: [] };
 }

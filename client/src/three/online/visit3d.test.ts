@@ -20,8 +20,9 @@ function rig() {
     shownRoom: () => w.room,
     away: () => w.away,
     seats: { tap: () => false } as never,
-    show: async (room) => {
+    show: async (room, _items, _at, swapped) => {
       if (!w.canShow) return false;
+      swapped?.();
       w.shows++;
       w.room = room;
       return true;

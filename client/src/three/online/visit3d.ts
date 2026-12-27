@@ -24,8 +24,10 @@ export interface Visit3dDeps {
   away(): boolean;
   /** The default seats place (sit / lie through the guarded api). */
   seats: Place3d;
-  /** places3d.showData: fade, the view, the avatar at `at`. False = busy. */
-  show(room: Room, items: FurnitureItem[], at: Point): Promise<boolean>;
+  /** places3d.showData: fade, the view, the avatar at `at`; `swapped` runs in the dark once the old place ended. False = busy. */
+  show(room: Room, items: FurnitureItem[], at: Point, swapped?: () => void): Promise<boolean>;
+  /** False while a panel is open or a switch runs: no door button then. */
+  playing?(): boolean;
   /** Back to the own suite (places3d.openSuite). */
   openSuite(): Promise<void>;
   /** places3d.attachVisit. */
@@ -61,8 +63,6 @@ export function createVisit3d(d: Visit3dDeps): Visit3d {
   let going = false;
   /** The visit that waits for the server's answer (a newer step makes it void); null = none. */
   let asking: symbol | null = null;
-  /** Puts the guard of the room shown now back (a next visit that could not open took its place). */
-  let guardHere: (() => void) | null = null;
 
   function walkTo(to: Point, then: (() => void) | null = null): void {
     void d.api.walk(to).then((path) => {
@@ -85,7 +85,7 @@ export function createVisit3d(d: Visit3dDeps): Visit3d {
     },
     update(dt) {
       if (!key) return;
-      doorWatch.frame(onMainDoor(d.shownRoom(), d.me.pos) ? DOOR : null, d.me.c.walking, dt);
+      doorWatch.frame(onMainDoor(d.shownRoom(), d.me.pos) ? DOOR : null, d.me.c.walking, dt, d.playing?.() ?? true);
     },
     leave() {
       // Another data room took the screen (its own guard is on now): only the visit state goes.
@@ -96,7 +96,6 @@ export function createVisit3d(d: Visit3dDeps): Visit3d {
 
   const exit = (): void => {
     guard.exit();
-    guardHere = null;
     key = null;
   };
 
@@ -125,16 +124,9 @@ export function createVisit3d(d: Visit3dDeps): Visit3d {
         return false;
       }
       const at = roomArrival(made.room);
-      const guardIt = (): void => guard.enter(made, () => d.me.pos, { lookup: getFurnitureType, viewItems: made.items, anchor: at, showcases: visitShowcases(r.value.view, made.items) });
-      const before = guardHere;
-      guardIt();
-      if (!(await d.show(made.room, made.items, at))) {
-        // Still in another visited room: its guard has to stay, else building there would reach the player's own save.
-        if (key && before) before();
-        else guard.exit();
-        return false;
-      }
-      guardHere = guardIt;
+      // The guard changes only once the old place ended: a visit that cannot open leaves the one of the visited room you are still in.
+      const rules = (): void => guard.enter(made, () => d.me.pos, { lookup: getFurnitureType, viewItems: made.items, anchor: at, showcases: visitShowcases(r.value.view, made.items) });
+      if (!(await d.show(made.room, made.items, at, rules))) return false;
       key = liveRoomKey(typed);
       owner = r.value.view.owner.name;
       // A sign-out during the request or the fade must not restore the previous account's visit.

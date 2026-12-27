@@ -90,6 +90,6 @@ export function undoRoomLine(state: GameState, roomId: number, cells: readonly U
     returned++;
   }
   if (returned === 0) return { state, returned, skipped };
-  const paid = applyChange(withRoom(state, { ...room, blocks }), { reason: 'block_return', materials: { [blockId]: returned }, note: `undo line @room ${roomId}` }, at);
+  const paid = applyChange(withRoom(state, { ...room, blocks }), { reason: 'block_return', materials: { [blockId]: returned }, notFound: { [blockId]: returned }, note: `undo line @room ${roomId}` }, at);
   return paid ? { state: paid, returned, skipped } : { state, returned: 0, skipped: cells.length };
 }

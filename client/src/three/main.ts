@@ -660,7 +660,7 @@ async function start(): Promise<void> {
     shown: () => ({ room: view.room, items: view.items }),
     wave: () => emotes.play('wave'),
     sparkle: (x, y, z) => particles.burst('dust', x, y, z, 14, [1, 0.83, 0.35]),
-    visits: { api, ui, panels, seats: places.seats, show: places.showData, openSuite: places.openSuite, attach: places.attachVisit },
+    visits: { api, ui, panels, seats: places.seats, show: places.showData, openSuite: places.openSuite, attach: places.attachVisit, playing: () => panels.open === null && !places.switching },
   });
   if (online) chatLive.on = () => online.chatOn;
   // L2e S3 THE BIG CATCH (outdoors/bigCatchWire3d.ts; flag OFF, ?bigcatch=1): the park card, the Old One in the pond, the Today board line.
@@ -821,9 +821,16 @@ async function start(): Promise<void> {
       view.release();
       showFirst();
     };
-    const late = window.setTimeout(home, SQUARE_WAIT_MS);
+    let gaveUp = false;
+    const late = window.setTimeout(() => {
+      gaveUp = true; // too slow: you play in the tavern now, the square no longer comes in over that
+      toSquare = false;
+      places.dropTown();
+      home();
+    }, SQUARE_WAIT_MS);
     void places.startOnSquare().catch(() => false).then((there) => {
       window.clearTimeout(late);
+      if (gaveUp) return;
       if (there) return showFirst();
       toSquare = false; // the welcome no longer waits for the square
       home();

@@ -51,7 +51,8 @@ export interface Beach3dHooks {
   view: RoomView3d;
   me: OwnAvatar3d;
   /** Shows a data room: fade, the view, the avatar at `at`, the camera (places3d.ts). False = busy, nothing changed. */
-  show(room: Room, items: FurnitureItem[], at: Point): Promise<boolean>;
+  /** `swapped` runs in the dark, once the old place has ended: only then this place's rules go on (a refused switch changes nothing). */
+  show(room: Room, items: FurnitureItem[], at: Point, swapped?: () => void): Promise<boolean>;
   /** Out by the gate: the castle square. */
   leave(): void;
   goTavern(): void;
@@ -154,28 +155,25 @@ export function setupBeach3d(h: Beach3dHooks) {
     const g = southBeachGrid(scene);
     grid = g;
     // The stick asks for a point a few steps ahead: along a rock, a wall or the water you slide instead of walking round it.
-    Object.defineProperty(api, 'walk', {
-      configurable: true, writable: true, enumerable: false,
-      value: async (to: Point): Promise<Point[] | null> => {
-        if (trading || !Number.isFinite(to.x) || !Number.isFinite(to.y)) return null;
-        const from = me.pos;
-        const d = Math.hypot(to.x - from.x, to.y - from.y);
-        const stick = d >= 1 && d <= STICK_LOOK_PX + 6;
-        const dir = { x: (to.x - from.x) / d, y: (to.y - from.y) / d };
-        // The way is simply clear (nearly always): no search over the whole walk grid for a step of the stick.
-        if (stick && bodyFits(g, from, from)) {
-          const clear = stickGoal(g, from, dir, d);
-          if (Math.hypot(clear.x - to.x, clear.y - to.y) < 0.5) return [{ x: from.x, y: from.y }, clear];
-        }
-        const path = walkPathSafe(g, from, to, southBeachArrival());
-        if (!stick) return path;
-        let len = 0;
-        path?.forEach((p, i) => (len += i ? Math.hypot(p.x - path[i - 1]!.x, p.y - path[i - 1]!.y) : 0));
-        const end = path?.[path.length - 1];
-        if (end && len < d * 1.7 && Math.hypot(end.x - to.x, end.y - to.y) < 4) return path;
-        const slide = stickGoal(g, from, dir, STICK_LOOK_PX);
-        return walkPathSafe(g, from, slide, southBeachArrival());
-      },
+    guard.replace('walk', async (to: Point): Promise<Point[] | null> => {
+      if (trading || !Number.isFinite(to.x) || !Number.isFinite(to.y)) return null;
+      const from = me.pos;
+      const d = Math.hypot(to.x - from.x, to.y - from.y);
+      const stick = d >= 1 && d <= STICK_LOOK_PX + 6;
+      const dir = { x: (to.x - from.x) / d, y: (to.y - from.y) / d };
+      // The way is simply clear (nearly always): no search over the whole walk grid for a step of the stick.
+      if (stick && bodyFits(g, from, from)) {
+        const clear = stickGoal(g, from, dir, d);
+        if (Math.hypot(clear.x - to.x, clear.y - to.y) < 0.5) return [{ x: from.x, y: from.y }, clear];
+      }
+      const path = walkPathSafe(g, from, to, southBeachArrival());
+      if (!stick) return path;
+      let len = 0;
+      path?.forEach((p, i) => (len += i ? Math.hypot(p.x - path[i - 1]!.x, p.y - path[i - 1]!.y) : 0));
+      const end = path?.[path.length - 1];
+      if (end && len < d * 1.7 && Math.hypot(end.x - to.x, end.y - to.y) < 4) return path;
+      const slide = stickGoal(g, from, dir, STICK_LOOK_PX);
+      return walkPathSafe(g, from, slide, southBeachArrival());
     });
   }
 
@@ -647,11 +645,7 @@ export function setupBeach3d(h: Beach3dHooks) {
     const scene = southBeachScene(false);
     const spot = southBeachArrival();
     level = sea().level;
-    openWay(false);
-    if (!(await h.show(scene.room, [], spot))) {
-      guard.exit();
-      return false;
-    }
+    if (!(await h.show(scene.room, [], spot, () => openWay(false)))) return false;
     const world = beachView3d();
     if (!world) return false;
     oldGround = me.ground;

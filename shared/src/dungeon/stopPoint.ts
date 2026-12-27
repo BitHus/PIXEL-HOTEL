@@ -79,16 +79,16 @@ export function mineNews(r: Pick<DungeonRun, 'maxFloors' | 'seam' | 'player'>, d
   return `${name}: more ore, tougher monsters`;
 }
 
-/** One true line about a floor of the crypt. */
-export function cryptNews(r: Pick<DungeonRun, 'seed' | 'round' | 'runeFloor' | 'moodRules' | 'varied'>, floor: number): string {
-  if (DUNGEON_ROUNDS[r.round].boss && floor === BOSS_FLOOR) return 'The Bone King. Step out of the red, then strike';
+/** One true line about a floor of the crypt. `boss` = the name of who sits on the boss floor this trip (his look is the client's). */
+export function cryptNews(r: Pick<DungeonRun, 'seed' | 'round' | 'runeFloor' | 'moodRules' | 'varied'>, floor: number, boss = 'The Bone King'): string {
+  if (DUNGEON_ROUNDS[r.round].boss && floor === BOSS_FLOOR) return `${boss}. Step out of the red, then strike`;
   const mood = floorMoodOf(r.seed, floor, r.varied === true);
   if (r.runeFloor === floor) return `${mood.name}: rune keys, and a gift at the gate`;
   return `${mood.name}. ${r.moodRules ? mood.rule.note : mood.line}`;
 }
 
 /** The three lines for the card at the exit now. `sealed` = the stairs down are still shut (rune keys missing). */
-export function stopPoint(r: DungeonRun, sealed = false): StopPoint {
+export function stopPoint(r: DungeonRun, sealed = false, boss?: string): StopPoint {
   const more = r.floor < r.maxFloors && !sealed;
   const next = r.floor + 1;
   const p = r.player;
@@ -96,6 +96,6 @@ export function stopPoint(r: DungeonRun, sealed = false): StopPoint {
     heal: more ? Math.min(p.maxHp - p.hp, Math.round(p.maxHp * stairsHealShare(r))) : 0,
     carry: carryText(r),
     risk: more ? riskText(r) : null,
-    deeper: more ? { floor: next, text: (r.place === 'mine' ? mineNews(r, next) : cryptNews(r, next)).replace(/\.$/, '') } : null,
+    deeper: more ? { floor: next, text: (r.place === 'mine' ? mineNews(r, next) : cryptNews(r, next, boss)).replace(/\.$/, '') } : null,
   };
 }

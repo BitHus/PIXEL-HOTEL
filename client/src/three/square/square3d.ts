@@ -79,7 +79,8 @@ export interface Square3dHooks {
   /** The seats place (the benches: sit through the api, the guard plans it on the square's grid). */
   seats: Place3d;
   /** Shows a data room: fade, the view with these pieces, the avatar at `at`, the camera (places3d.ts). False = busy, nothing changed. */
-  show(room: Room, items: FurnitureItem[], at: Point): Promise<boolean>;
+  /** `swapped` runs in the dark, once the old place has ended: only then this place's rules go on (a refused switch changes nothing). */
+  show(room: Room, items: FurnitureItem[], at: Point, swapped?: () => void): Promise<boolean>;
   /** Re-read beach finds and trades when returning to the square. */
   bagChanged(): void;
   /** The event chest opens with the shared opening (main.ts). */
@@ -620,10 +621,8 @@ export function setupSquare3d(h: Square3dHooks) {
     const viewItems = squareViewItems(next);
     hail = await keeperHail();
     crierNews = { craving: v.board.cravingsOpen && v.board.weeks[0] ? { drink: v.board.weeks[0].drink, dish: v.board.weeks[0].dish } : null, festival: v0.festival?.name ?? null };
-    guard.enter(next, () => me.pos, { lookup: squareLookup, viewItems, anchor: at });
-    if (!(await h.show(next.room, viewItems, at))) {
+    if (!(await h.show(next.room, viewItems, at, () => guard.enter(next, () => me.pos, { lookup: squareLookup, viewItems, anchor: at })))) {
       big = wasBig;
-      if (!scene) guard.exit();
       return;
     }
     scene = next;

@@ -33,6 +33,7 @@ function button(text: string, title: string, cls: string, onClick: () => void, w
   b.title = title;
   b.setAttribute('aria-label', title);
   b.className = cls;
+  b.addEventListener('mousedown', (e) => e.preventDefault()); // the mouse gives no focus: Enter keeps meaning Place
   b.addEventListener('click', onClick);
   return b;
 }
@@ -50,6 +51,7 @@ export function createPlaceBar(parent: HTMLElement, hooks: PlaceBarHooks): Place
   window.addEventListener('keydown', (e) => {
     if (bar.hidden || e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
     const k = e.key.toLowerCase();
+    if (k === 'enter' && bar.contains(e.target as Node | null)) return; // Tab chose a button: Enter is that button
     if (k === 'enter') hooks.onPlace();
     else if (k === 'r') hooks.onRotate();
     else if (k === 'escape') hooks.onCancel();

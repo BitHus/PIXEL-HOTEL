@@ -8,6 +8,7 @@ import { attackTarget, dodgeReadyProgress, type DungeonRun } from '@pixel-hotel/
 import { el } from '../../ui/dom.ts';
 import type { ActionLabel } from './actionAim.ts';
 import { handFace, secondFace } from '../core/handButton3d.ts';
+import { RollKey } from './rollKey.ts';
 import type { IconName } from '../../ui/pixelIcons.ts';
 
 export interface FightButtonsHooks {
@@ -29,6 +30,8 @@ export interface FightButtons3d {
    *  'none' dims it; null = the plain Attack disc (no word). */
   meaning(m: ActionLabel | null): void;
   readonly el: HTMLElement;
+  /** The attack button (or F) is down now. */
+  readonly held: boolean;
 }
 
 /** What the button says for each meaning, with its own picture when the hand is not what is used. */
@@ -68,6 +71,7 @@ export function createFightButtons3d(ui: HTMLElement, place: 'crypt' | 'mine', h
 
   let holding: number | null = null;
   let keyHeld = false;
+  const roll = new RollKey();
   const down = (fn: () => void) => (e: PointerEvent): void => {
     e.preventDefault();
     e.stopPropagation();
@@ -106,8 +110,9 @@ export function createFightButtons3d(ui: HTMLElement, place: 'crypt' | 'mine', h
     if (wrap.hidden || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
     const k = e.key.toLowerCase();
     if (k === ' ' || k === 'shift') {
-      e.preventDefault();
-      if (!e.repeat && h.live()) h.dodge();
+      const act = roll.down(k === ' ', e.repeat, h.live());
+      if (act !== 'pass') e.preventDefault();
+      if (act === 'roll') h.dodge();
     } else if (k === 'f') {
       e.preventDefault();
       if (!e.repeat && !keyHeld && h.live()) {
@@ -118,12 +123,14 @@ export function createFightButtons3d(ui: HTMLElement, place: 'crypt' | 'mine', h
     }
   });
   window.addEventListener('keyup', (e) => {
+    if (e.key === ' ' && roll.up()) e.preventDefault();
     if (e.key.toLowerCase() !== 'f' || !keyHeld) return;
     keyHeld = false;
     attack.classList.remove('down');
     h.release();
   });
   window.addEventListener('blur', () => {
+    roll.up();
     if (keyHeld) {
       keyHeld = false;
       attack.classList.remove('down');
@@ -134,6 +141,9 @@ export function createFightButtons3d(ui: HTMLElement, place: 'crypt' | 'mine', h
   let shown: ActionLabel | null = null;
   return {
     el: wrap,
+    get held() {
+      return holding !== null || keyHeld;
+    },
     meaning(m) {
       if (m === shown) return;
       shown = m;
