@@ -2,14 +2,15 @@
 // space only, no private messages. Per line: PB_CHAT on, in a space, no moderation mute, then the pure gate (filter, slow mode, repeat;
 // shared/src/net/liveChat.ts). A refused line goes to NO ONE ('chat_refused' to the sender only). A sent line is logged (chat_log, 7 days,
 // no IPs) and broadcast to the space except to members who muted the speaker. Mute = the player's own list (player_mutes, persists).
-// Report = a row in reports with the last LIVE_CHAT_CONTEXT lines of the space; 3 reporters in 24 h auto-mute the target 10 minutes.
+// Report = a row in reports with the last LIVE_CHAT_CONTEXT lines of the space (S6: a reported line that scrolled by comes from chat_log with
+// the lines before it); 3 new reporters auto-mute the target 10 minutes (moderation.ts addChatReport).
 // AU-3: a member who just LEFT stays reportable and mutable by its old sid for LIVE_REPORT_LEFT_MS (memory only: sid, account, name, time).
 
 import {
-  chatGate, LIVE_CHAT_CONTEXT, LIVE_LEFT_KEEP_MAX, LIVE_REPORT_LEFT_MS, LIVE_REPORTS_PER_MIN, type ChatGateState, type LiveClientMessage, type LiveServerMessage,
+  chatGate, LIVE_CHAT_CONTEXT, LIVE_LEFT_KEEP_MAX, LIVE_REPORT_LEFT_MS, LIVE_REPORTS_PER_DAY, LIVE_REPORTS_PER_MIN, type ChatGateState, type LiveClientMessage, type LiveServerMessage,
 } from '@pixel-hotel/shared';
 import type { Db } from '../db.ts';
-import { addChatReport, chatMutedUntil, logChat, setMute, type ContextLine } from '../moderation.ts';
+import { addChatReport, chatContext, chatLine, chatMutedUntil, logChat, setMute, type ContextLine } from '../moderation.ts';
 import { RateLimiter } from '../rateLimit.ts';
 import type { LiveSpace } from './space.ts';
 
@@ -50,6 +51,8 @@ export function createLiveChat(deps: {
   const { db, send } = deps;
   const recent = new Map<string, Line[]>();
   const reportsPerAccount = new RateLimiter(LIVE_REPORTS_PER_MIN, 60_000);
+  const reportsPerDay = new RateLimiter(LIVE_REPORTS_PER_DAY, 86_400_000);
+  const exists = db.prepare('SELECT 1 FROM accounts WHERE id = ?');
   /** AU-3: per space, members who left lately (bounded: LIVE_LEFT_KEEP_MAX per space, LIVE_REPORT_LEFT_MS each). */
   const gone = new Map<string, { sid: number; accountId: number; at: number }[]>();
 
@@ -64,6 +67,7 @@ export function createLiveChat(deps: {
   return {
     sweep(t) {
       reportsPerAccount.sweep(t);
+      reportsPerDay.sweep(t);
     },
     chat(c, m, t) {
       if (c.accountId === null) return;
@@ -99,13 +103,14 @@ export function createLiveChat(deps: {
       if (c.accountId === null || !c.space) return send(c, { t: 'error', code: 'not_in_space' });
       const o = findInSpace(c, m.sid, t);
       if (!o) return send(c, { t: 'error', code: 'no_member' });
-      if (!reportsPerAccount.take(String(c.accountId), t)) return; // quiet: a report flood is dropped
+      if (!reportsPerAccount.take(String(c.accountId), t) || !reportsPerDay.take(String(c.accountId), t)) return; // quiet: a report flood is dropped
       const id = c.space.def.id;
-      const lines = recent.get(id) ?? [];
+      const lines = (recent.get(id) ?? []).filter((l) => exists.get(l.accountId) !== undefined); // S9: a deleted player's lines are gone
       const targetId = o.accountId;
-      const context: ContextLine[] = lines.map((l) => ({ lineId: l.lineId, name: l.name, text: l.text, at: l.at, ...(l.accountId === targetId ? { target: true } : {}) }));
-      const hit = m.lineId !== undefined ? lines.find((l) => l.lineId === m.lineId && l.accountId === targetId) : undefined;
-      addChatReport(db, { reporterId: c.accountId, targetId, space: id, kind: m.kind, note: hit?.text ?? '', context }, t);
+      const note = m.lineId === undefined ? null : chatLine(db, m.lineId, id, targetId);
+      const inView = lines.some((l) => l.lineId === m.lineId);
+      const context: ContextLine[] = note !== null && !inView ? chatContext(db, m.lineId!, id, targetId, LIVE_CHAT_CONTEXT) : lines.map((l) => ({ lineId: l.lineId, name: l.name, text: l.text, at: l.at, ...(l.accountId === targetId ? { target: true } : {}) }));
+      addChatReport(db, { reporterId: c.accountId, targetId, space: id, kind: m.kind, note: note ?? '', context }, t);
       send(c, { t: 'reported', sid: o.sid });
     },
 

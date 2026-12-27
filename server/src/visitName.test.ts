@@ -291,3 +291,15 @@ describe('migration 4', () => {
     old.close();
   });
 });
+
+describe('S3 (audit 27 Dec): a stricter name filter', () => {
+  it('refuses a new contact name; a player who already has one can still be visited', async () => {
+    const h = await host('Alice', 'Old Barrel');
+    const v = await register('Bobby');
+    expect((await door(h, 'open')).status).toBe(200);
+    expect((await claim(v, 'Insta Kayla')).status).toBe(400);
+    db.prepare("UPDATE accounts SET public_name = 'Insta Kayla', public_name_key = 'insta kayla' WHERE username = 'Alice'").run();
+    expect((await byName(v, 'insta  Kayla')).status).toBe(200);
+    expect((await byName(v, 'nobody here')).status).toBe(404);
+  });
+});

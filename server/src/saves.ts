@@ -1,7 +1,7 @@
 // Cloud save store (stage A): the whole GameState as the client's save file { version, savedAt, state }. The newest savedAt wins; the
 // server keeps the last backups. It validates the file with the same shared reader (migrations, shape) and a few cheap invariants; it never replays the game.
 
-import { readSave } from '@pixel-hotel/shared';
+import { readSave, ROOM_SIDE_MAX } from '@pixel-hotel/shared';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import type { Db } from './db.ts';
 
@@ -24,6 +24,25 @@ function stateProblem(state: { player: { wallet: { gold: number; gems: number } 
   return new Set(state.items.map((i) => i.uid)).size !== state.items.length;
 }
 
+/**
+ * S2 (audit 27 Dec): a room of an impossible size (a made-up save). Checked on the RAW file, before readSave: its migrations walk the rooms
+ * cell by cell, and one such save would block the server for everyone. A missing size is fine (it loops over nothing).
+ */
+export function hugeRoom(file: unknown): boolean {
+  const rooms = (file as { state?: { rooms?: unknown } | null } | null)?.state?.rooms;
+  const bad = (v: unknown): boolean => v !== undefined && v !== null && !(typeof v === 'number' && v <= ROOM_SIDE_MAX);
+  return Array.isArray(rooms) && rooms.some((r: { w?: unknown; h?: unknown } | null) => bad(r?.w) || bad(r?.h));
+}
+
+/** JSON.parse, or null (readSave gives the exact problem). */
+export function parseFile(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
 export function getSaveMeta(db: Db, accountId: number): SaveMeta | null {
   const r = db.prepare('SELECT revision, version, saved_at AS savedAt FROM saves WHERE account_id = ?').get(accountId) as SaveMeta | undefined;
   return r ?? null;
@@ -37,6 +56,7 @@ export function getSave(db: Db, accountId: number): { meta: SaveMeta; text: stri
 }
 
 export function putSave(db: Db, accountId: number, text: string, now: number, backupsKept: number): PutResult {
+  if (hugeRoom(parseFile(text))) return { ok: false, error: 'bad_state' };
   const read = readSave(text);
   if (!read.ok) return { ok: false, error: read.problem };
   const file = JSON.parse(text) as { version: number; savedAt: unknown };

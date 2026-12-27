@@ -96,6 +96,11 @@ export function authenticate(db: Db, token: string | null, sessionDays: number, 
   return { accountId: row.id, username: row.username, guest: row.guest === 1 };
 }
 
+/** S7: does this account have a session made from this address (its keyed hash)? */
+export function knownAddress(db: Db, username: string, ipHash: string): boolean {
+  return db.prepare('SELECT 1 FROM sessions s JOIN accounts a ON a.id = s.account_id WHERE a.username = ? AND s.ip_hash = ? LIMIT 1').get(username, ipHash) !== undefined;
+}
+
 export function endSession(db: Db, token: string): void {
   db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(sha256(token));
 }

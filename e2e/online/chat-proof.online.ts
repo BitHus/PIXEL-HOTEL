@@ -231,14 +231,14 @@ test('chat proof: send, bubbles, log, filter, slow mode, mute, report (admin), c
   await b.keyboard.press('Escape');
 
   // 4. Word / link filter: the client refuses a link before it leaves (hint in the drawer); a line sent past the client straight to
-  //    the server is refused there (A gets 'That line cannot be sent.'); B never sees either.
+  //    the server is refused there (A gets 'Not sent. ...'); B never sees either.
   await say(a, 'come see www.example.com');
   await expect(a.locator('.ch3d-hint')).toBeVisible({ timeout: 3000 });
   await a.screenshot({ path: join(SHOTS, 'chat-filter-local-a-412x915.png') });
   await a.getByLabel('Chat line').fill('');
   await a.waitForTimeout(1700);
   await on(a, (o) => o.socket.chat('my site is evil dot com'));
-  await expect.poll(async () => (await logOf(a)).some((l) => l === 'system||That line cannot be sent.'), { timeout: 5000 }).toBe(true);
+  await expect.poll(async () => (await logOf(a)).some((l) => l.startsWith('system||Not sent.')), { timeout: 5000 }).toBe(true);
   await b.waitForTimeout(1000);
   expect((await logOf(b)).some((l) => l.includes('example') || l.includes('evil'))).toBe(false);
 

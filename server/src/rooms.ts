@@ -7,7 +7,7 @@ import { randomInt } from 'node:crypto';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import type { Db } from './db.ts';
 import { buildRoomView, VISITABLE_KINDS, type RoomView } from './roomView.ts';
-import { getSave } from './saves.ts';
+import { getSave, hugeRoom, parseFile } from './saves.ts';
 
 /** No 0/O, 1/I/L: 31 characters, 31^6 = about 887 million codes. */
 export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -62,7 +62,7 @@ interface DbShare {
 
 export function loadState(db: Db, accountId: number): { state: GameState; savedAt: number } | null {
   const s = getSave(db, accountId);
-  if (!s) return null;
+  if (!s || hugeRoom(parseFile(s.text))) return null;
   const r = readSave(s.text);
   return r.ok && r.state.playerCreated ? { state: r.state, savedAt: s.meta.savedAt } : null;
 }
@@ -291,9 +291,9 @@ export function claimPublicName(db: Db, accountId: number, v: unknown): ClaimRes
 
 /** The hotel room of the player with this public name, if its door is open or listed and the visitor is not blocked. All other cases look the same (null). */
 export function visitByName(db: Db, visitorId: number, rawName: unknown): VisitResult | null {
-  const name = cleanPublicName(rawName);
-  if (!name) return null;
-  const acc = db.prepare('SELECT id FROM accounts WHERE public_name_key = ?').get(publicNameKey(name)) as { id: number } | undefined;
+  // Straight on the stored key: a name claimed before a stricter filter must stay visitable.
+  if (typeof rawName !== 'string' || rawName.length > PUBLIC_NAME_MAX * 4) return null;
+  const acc = db.prepare('SELECT id FROM accounts WHERE public_name_key = ?').get(publicNameKey(rawName.trim().replace(/\s+/g, ' '))) as { id: number } | undefined;
   if (!acc) return null;
   const row = db.prepare("SELECT code FROM room_shares WHERE account_id = ? AND kind = 'hotel' AND visibility IN ('open', 'listed') ORDER BY room_id LIMIT 1").get(acc.id) as { code: string } | undefined;
   return row ? visitByCode(db, visitorId, row.code) : null;
