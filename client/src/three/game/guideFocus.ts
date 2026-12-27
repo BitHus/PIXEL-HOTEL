@@ -217,7 +217,7 @@ export function cookLine(phase: CookPhase, cooks: readonly { readonly readyAt: n
 
 /**
  * The control to mark inside an open panel or the bag drawer, per step: the first selector that finds a visible element wins.
- * brew = the first Brew a player can press (root ale), cook = the first Cook, then the dish row in the food stash; decorate = the bag's Place button (the wall piece picked). `wallCell` = the bag cell of a
+ * brew = the first drink a player can brew (root ale), cook = the first Cook, then the dish row in the food stash; decorate = the bag's Place button (the wall piece picked). `wallCell` = the bag cell of a
  * wall piece (progress3d knows its id).
  */
 export function panelMarkSelectors(stepId: string | null, wallCell: string | null = null, bagHasWallPiece = false, away = false, phase: CookPhase | null = 'start'): readonly string[] {
@@ -225,9 +225,9 @@ export function panelMarkSelectors(stepId: string | null, wallCell: string | nul
     case 'plant_turnip':
       return ['.inv3d .inv3d-grid [data-id="turnip_seed"]', '.hotbar-bag'];
     case 'brew':
-      return ['.brewing-panel button.primary:not(:disabled)'];
+      return ['.brew-row .br-item.can'];
     case 'collect_brew':
-      return ['.brewing-panel .collect-btn'];
+      return ['.brew-row .panel-close']; // the ready barrel itself is the mark: closing brings it back
     case 'load_tap':
       return ['.station-bag[data-station="taps"] .sb-item.fits'];
     case 'cook':
