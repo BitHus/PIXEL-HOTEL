@@ -1,8 +1,7 @@
-// THE STALLS' SIGNS AND MAP PINS. A stall's sign is a PLAIN painted board (owner 24 Dec, hard rule: no logo, emblem or symbol on anything): its
-// colour is the stall's awning colour and its shape (round, arched, pointed, square) tells two stalls of one colour apart; the words for it are in
-// townWay.ts SIGN_WORDS. The pin on the town map (townMap3d.ts) is the same board, so the words of the way fit both. Pure pixel data (palette
-// names, no THREE, no canvas): stalls3d.ts paints the boards into its ONE sign atlas. The stall's NAME stays in the stall panel, the town map label
-// and the seller's nameplate.
+// THE STALLS' MAP PINS: on the town map (townMap3d.ts) a stall is a PLAIN painted board (owner 24 Dec, hard rule: no logo, emblem or symbol on
+// anything): its colour (stalls.json awning) and its shape (round, arched, pointed, square) tell two stalls apart. In town there are no boards any
+// more since the market of 27 Dec: a stall is known by its own shape and goods (words: townWay.ts STALL_WORDS). Pure pixel data (palette names, no
+// THREE, no canvas). The stall's NAME stays in the stall panel, the map label and the seller's nameplate.
 import type { PaletteName, StallId } from '@pixel-hotel/shared';
 
 type Fill = PaletteName | null; // null = see-through
@@ -30,7 +29,7 @@ const SHADE: Partial<Record<PaletteName, PaletteName>> = {
   red: 'crimson', gold: 'orange', orange: 'rust', butter: 'gold', white: 'silver', sky: 'navy', cyan: 'sky', rose: 'red', rust: 'walnut',
 };
 
-/** The small two-sided sign of a stall and the same board on its roof: BADGE_W x BADGE_H art pixels. */
+/** The board: BADGE_W x BADGE_H art pixels. */
 export const BADGE_W = 36;
 export const BADGE_H = 40;
 
@@ -57,8 +56,7 @@ function inBadge(shape: BoardShape, x: number, y: number): boolean {
 
 /**
  * A stall's sign: BADGE_H rows x BADGE_W palette names (null = see-through): a 1 px outline, a wood rim (its shadow falls on the paint) and one plain field in the
- * stall's awning colour. Nothing is drawn on it, no stripes either. `closed` = a covered stall: grey. The iron arm is a real
- * piece of the booth (stallBooths3d.ts).
+ * stall's awning colour. Nothing is drawn on it, no stripes either. `closed` = a stall that is not open yet: grey.
  */
 export function stallBadge(id: StallId, awning: PaletteName, closed = false): Fill[][] {
   const shape = STALL_SIGNS[id];

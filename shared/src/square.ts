@@ -52,16 +52,21 @@ export interface StallDef {
   /** The CS slice that opens it; later ones stand covered. */
   slice: number;
   seller: { name: string; role: string; line: string };
-  /** The stall's TOP-LEFT cell (3 x 2 cells; customers stand in the row below). */
+  /** The stall's TOP-LEFT cell. */
   cell: { c: number; r: number };
+  /** TOWN MARKET 27 DEC: the cells it blocks, as it lies on the map (default STALL_W x STALL_D). */
+  size?: { w: number; d: number };
+  /** Where the seller stands, in cells from `cell` (free in front of the roof and the wares), `up` = on a deck. */
+  stand: { x: number; z: number; up?: number };
+  /** The side the customers stand on (default 'down' = the row below). */
+  face?: 'down' | 'right';
+  /** It lies in the canal: the water blocks already. */
+  afloat?: boolean;
   sells: SellSpec[];
   opens?: 'forge' | 'packs';
   /** CS3 (Q4): the stall's FIXED rows ("Always here", at most SQUARE_FIXED_MAX ids of its own goods); the rest rotates as ONE weekly row.
    * A stall without it keeps the CS2 front table (a weekly spotlight of SQUARE_FRONT_TABLE). */
   fixed?: string[];
-  /** TM8 STALL DRESSING (docs/PLAN-TOWN-CITY.md 6; looks only, nothing is sold from it): the awning's shape and cloth, the rug under the
-   * stall, and a blocking side yard of clutter (the cell column left or right of the stall). */
-  dress?: { awning?: 'lean' | 'gable' | 'tilt' | 'sail'; cloth?: 'stripe' | 'plain' | 'check'; rug?: string; yard?: 'left' | 'right'; clutter?: string[] };
 }
 
 /** One good at a stall: everything the panel shows, priced by the catalog's own rule. */
@@ -375,17 +380,38 @@ export function waterRuns(): { c: number; r: number; n: number }[] {
   return runs;
 }
 
-/** A stall's blocking side yard (TM8 clutter: crates, sacks, a hand cart): the cell column beside it, or null. */
-export function stallYard(s: StallDef): { c: number; r: number } | null {
-  const side = s.dress?.yard;
-  return side === 'left' ? { c: s.cell.c - 1, r: s.cell.r } : side === 'right' ? { c: s.cell.c + STALL_W, r: s.cell.r } : null;
+export const STALLS: readonly StallDef[] = data.stalls;
+export const STALL_IDS: readonly StallId[] = STALLS.map((s) => s.id);
+/** The footprint of a plain booth in cells (the festival's stall, a stall without a `size`). */
+export const STALL_W = 3;
+export const STALL_D = 2;
+/** A stall's cells on the map. */
+export function stallCells(s: StallDef): { c: number; r: number; w: number; d: number } {
+  return { ...s.cell, w: s.size?.w ?? STALL_W, d: s.size?.d ?? STALL_D };
 }
+/** The seller's spot in cells (x along the columns, z along the rows). */
+export const sellerSpot = (s: StallDef): { x: number; z: number; up: number } => ({ x: s.cell.c + s.stand.x, z: s.cell.r + s.stand.z, up: s.stand.up ?? 0 });
+/** The cells along the side the customers stand on; the seller's own comes first, then the others from the farthest on. */
+export function stallFrontCells(s: StallDef): { c: number; r: number }[] {
+  const { c, r, w, d } = stallCells(s);
+  const right = s.face === 'right';
+  const at = Math.floor(right ? s.stand.z : s.stand.x);
+  return Array.from({ length: right ? d : w }, (_, i) => i)
+    .sort((a, b) => (a === at ? -1 : b === at ? 1 : Math.abs(b - at) - Math.abs(a - at)))
+    .map((i) => (right ? { c: c + w, r: r + i } : { c: c + i, r: r + d }));
+}
+const stallTypeId = (w: number, d: number): string => (w === STALL_W && d === STALL_D ? 'square_stall' : `square_stall_${w}x${d}`);
+export const isStallType = (typeId: string): boolean => typeId.startsWith('square_stall');
 
 export const SQUARE_TYPES: readonly FurnitureType[] = [
   ...data.square.types,
   ...[...new Set(TOWN.buildings.filter((b) => b.typeId !== 'town_tavern').map((b) => `${b.w}x${b.d}`))].map((k) => {
     const [w, d] = k.split('x').map(Number) as [number, number];
     return localType(houseTypeId(w, d), w, d, 140);
+  }),
+  ...[...new Set(STALLS.filter((s) => !s.afloat).map((s) => `${stallCells(s).w}x${stallCells(s).d}`))].filter((k) => k !== `${STALL_W}x${STALL_D}`).map((k) => {
+    const [w, d] = k.split('x').map(Number) as [number, number];
+    return localType(stallTypeId(w, d), w, d, 80);
   }),
   ...[...new Set(waterRuns().map((x) => x.n))].map((n) => localType(waterTypeId(n), n, 1, 8)),
   ...[...new Set([...TOWN.props.map((p) => `${p.w ?? 1}x${p.d ?? 1}`), '1x2'])].map((k) => {
@@ -407,12 +433,6 @@ export function buildingRows(typeId: string): number {
   const t = SQUARE_BY_ID.get(typeId);
   return t ? t.d / BUILD_CELL : 0;
 }
-
-export const STALLS: readonly StallDef[] = data.stalls;
-export const STALL_IDS: readonly StallId[] = STALLS.map((s) => s.id);
-/** A stall's footprint in cells. */
-export const STALL_W = 3;
-export const STALL_D = 2;
 
 export function getStall(id: string): StallDef | null {
   return STALLS.find((s) => s.id === id) ?? null;
@@ -673,7 +693,7 @@ export function squareRoom(big = false): Room {
 /** The stall piece uid of a stall (stable, negative). */
 export const stallUid = (id: StallId): number => -3000 - STALL_IDS.indexOf(id);
 
-/** The square scene: one stall piece per stall (3 x 2 cells), then the fountain, the board, the benches, beds, lamps and the house facades. */
+/** The square scene: one stall piece per stall (its own size; the boat lies in the water, which blocks already), then the fountain, the board, the benches, beds, lamps and the house facades. */
 export function squareScene(big = false): SquareScene {
   const room = squareRoom(big);
   const items: FurnitureItem[] = [];
@@ -681,18 +701,14 @@ export function squareScene(big = false): SquareScene {
     const p = poseAtCell(squareLookup(typeId), facing, col, row);
     items.push({ uid, typeId, ownerId: 0, roomId: room.id, x: p.x, y: p.y, facing, onItemUid: null });
   };
-  for (const s of STALLS) add(stallUid(s.id), 'square_stall', s.cell.c, s.cell.r, 'down');
+  for (const s of STALLS) if (!s.afloat) add(stallUid(s.id), stallTypeId(stallCells(s).w, stallCells(s).d), s.cell.c, s.cell.r, 'down');
   data.square.items.forEach((s, i) => add(-3100 - i, s.typeId, s.col, s.row, s.facing as Facing));
   // TOWN MAP slice 1: the houses (blocking local pieces; never entered, only the tavern's door is a way in).
   // W1b (big only, tapstraat.ts): the Watch house keeps its north rows (the road passes under the Tappoort), the street props move aside.
   (big ? tapBuildings(TOWN.buildings) : TOWN.buildings).forEach((b, i) => add(-3300 - i, b.typeId, b.col, b.row, 'down'));
-  // TM6 TOWN CITY: the canal's open water (runs along the rows), the blocking street props and the stalls' side yards.
+  // TM6 TOWN CITY: the canal's open water (runs along the rows), the blocking street props.
   waterRuns().forEach((x, i) => add(-3500 - i, waterTypeId(x.n), x.c, x.r, 'down'));
   (big ? tapProps(TOWN.props) : TOWN.props).forEach((p, i) => add(-3700 - i, propTypeId(p.w ?? 1, p.d ?? 1), p.col, p.row, 'down'));
-  STALLS.forEach((s, i) => {
-    const y = stallYard(s);
-    if (y) add(-3900 - i, propTypeId(1, 2), y.c, y.r, 'down');
-  });
   return { place: 'square', room, items };
 }
 
@@ -742,16 +758,19 @@ export function squareArrivalFor(k: number, grid?: NavGrid): Point {
   return spots[((Math.trunc(k) % spots.length) + spots.length) % spots.length]!;
 }
 
-/** Where a customer stands to talk to a stall's seller: the middle cell in front of its counter. */
+/** Where a customer stands to talk to a stall's seller: the cell right in front of the seller. */
 export function stallFront(id: StallId): Point | null {
   const s = getStall(id);
-  return s ? cellCentre(s.cell.c + 1, s.cell.r + STALL_D) : null;
+  const at = s && stallFrontCells(s)[0]!;
+  return at ? cellCentre(at.c, at.r) : null;
 }
 
 /** The stall's footprint in px. */
 export function stallRect(id: StallId): Rect | null {
   const s = getStall(id);
-  return s ? { x: s.cell.c * BUILD_CELL, y: s.cell.r * BUILD_CELL, w: STALL_W * BUILD_CELL, h: STALL_D * BUILD_CELL } : null;
+  if (!s) return null;
+  const { c, r, w, d } = stallCells(s);
+  return { x: c * BUILD_CELL, y: r * BUILD_CELL, w: w * BUILD_CELL, h: d * BUILD_CELL };
 }
 
 /** The south arch (px): exit to South Beach. */

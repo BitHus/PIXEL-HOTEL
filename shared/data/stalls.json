@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "CASTLE SQUARE stalls (docs/PLAN-CASTLE-SQUARE.md 1.2, 2.1, 5.1). cell = the stall's TOP-LEFT cell (3 x 2 cells: the seller's row, then the counter row; customers stand in the row below). sells: what the stall sells, by kind; furniture by explicit ids first, then by category (the carpenter takes every catalog piece no other stall names). Prices are NEVER here: they are the catalog's own (catalogPrice, seedPrice, blockPrice, stylePrice, hatCatalogPrice, gear). Nothing about amounts on hand, limits, timers or price cuts (plan 1.4). slice = the CS slice that opens the stall; later ones stand covered. fixed (CS3, RESEARCH-NEXT-BUILDS-3DEC Q4): the stall's fixed rows (at most 8, always there); its other goods rotate as ONE weekly row (same for everyone); a stall without fixed keeps the CS2 weekly front table. Names are working names (the owner may rename; ids never change).",
+  "note": "CASTLE SQUARE stalls (docs/PLAN-CASTLE-SQUARE.md 1.2, 2.1, 5.1). TOWN MARKET 27 DEC (owner: Desktop/Bladen/markt-EF.png): every stall has its own place, size and shape. cell = its TOP-LEFT cell, size = its blocked cells (w along the columns, d along the rows; default 3 x 2), stand = where the seller stands, in cells from that corner (free in front of roof and wares; up = height), face = the side the customers stand on (default down), afloat = it lies in the canal (the water blocks, not the stall). sells: what the stall sells, by kind; furniture by explicit ids first, then by category (the carpenter takes every catalog piece no other stall names). Prices are NEVER here: they are the catalog's own (catalogPrice, seedPrice, blockPrice, stylePrice, hatCatalogPrice, gear). Nothing about amounts on hand, limits, timers or price cuts (plan 1.4). slice = the CS slice that opens the stall; later ones stand covered. fixed (CS3, RESEARCH-NEXT-BUILDS-3DEC Q4): the stall's fixed rows (at most 8, always there); its other goods rotate as ONE weekly row (same for everyone); a stall without fixed keeps the CS2 weekly front table. Names are working names (the owner may rename; ids never change).",
   "stalls": [
     {
       "id": "seed_barrow",
@@ -13,10 +13,9 @@
         "role": "greengrocer",
         "line": "Turnips never let a brewer down."
       },
-      "cell": {
-        "c": 27,
-        "r": 7
-      },
+      "cell": { "c": 28, "r": 25 },
+      "size": { "w": 4, "d": 3 },
+      "stand": { "x": 3.3, "z": 1.05 },
       "sells": [
         {
           "kind": "seeds"
@@ -28,18 +27,7 @@
             "rare_seeds"
           ]
         }
-      ],
-      "dress": {
-        "awning": "lean",
-        "cloth": "stripe",
-        "rug": "forest",
-        "yard": "left",
-        "clutter": [
-          "produce",
-          "sacks",
-          "handcart"
-        ]
-      }
+      ]
     },
     {
       "id": "plank_peg",
@@ -52,10 +40,9 @@
         "role": "carpenter",
         "line": "Sit on it before you buy it. Go on."
       },
-      "cell": {
-        "c": 16,
-        "r": 5
-      },
+      "cell": { "c": 12, "r": 0 },
+      "size": { "w": 4, "d": 3 },
+      "stand": { "x": 3.5, "z": 2.3 },
       "sells": [
         {
           "kind": "furniture",
@@ -66,17 +53,7 @@
             "shop_furniture"
           ]
         }
-      ],
-      "dress": {
-        "awning": "gable",
-        "cloth": "plain",
-        "rug": "rust",
-        "yard": "right",
-        "clutter": [
-          "planks",
-          "crates"
-        ]
-      }
+      ]
     },
     {
       "id": "hoop_stave",
@@ -89,10 +66,11 @@
         "role": "cooper",
         "line": "A tap that runs dry is a guest that walks."
       },
-      "cell": {
-        "c": 31,
-        "r": 11
-      },
+      "cell": { "c": 5, "r": 24 },
+      "size": { "w": 2, "d": 4 },
+      "stand": { "x": 1.12, "z": 2.55, "up": 0.05 },
+      "face": "right",
+      "afloat": true,
       "sells": [
         {
           "kind": "furniture",
@@ -124,17 +102,7 @@
         "prep_table",
         "cellar_cask",
         "keg_rack"
-      ],
-      "dress": {
-        "awning": "tilt",
-        "cloth": "stripe",
-        "rug": "tan",
-        "yard": "right",
-        "clutter": [
-          "barrels",
-          "hoops"
-        ]
-      }
+      ]
     },
     {
       "id": "chip_chisel",
@@ -147,10 +115,9 @@
         "role": "mason",
         "line": "Stone lasts. Paint only looks like it does."
       },
-      "cell": {
-        "c": 14,
-        "r": 10
-      },
+      "cell": { "c": 18, "r": 5 },
+      "size": { "w": 3, "d": 2 },
+      "stand": { "x": 2.45, "z": 1.35 },
       "sells": [
         {
           "kind": "blocks"
@@ -176,17 +143,7 @@
         "floor:wood_planks",
         "wall:plaster",
         "world_lock"
-      ],
-      "dress": {
-        "awning": "lean",
-        "cloth": "plain",
-        "rug": "steel",
-        "yard": "left",
-        "clutter": [
-          "stone",
-          "crates"
-        ]
-      }
+      ]
     },
     {
       "id": "loose_thread",
@@ -199,10 +156,9 @@
         "role": "weaver",
         "line": "A hat says who you are before you do. And a good pair of clogs says the rest."
       },
-      "cell": {
-        "c": 33,
-        "r": 15
-      },
+      "cell": { "c": 37, "r": 19 },
+      "size": { "w": 5, "d": 4 },
+      "stand": { "x": 3.7, "z": 3.45 },
       "sells": [
         {
           "kind": "hats"
@@ -217,17 +173,7 @@
         "cook_cap",
         "hood_coif",
         "feather_cap"
-      ],
-      "dress": {
-        "awning": "sail",
-        "cloth": "check",
-        "rug": "orchid",
-        "yard": "left",
-        "clutter": [
-          "cloth",
-          "baskets"
-        ]
-      }
+      ]
     },
     {
       "id": "square_anvil",
@@ -240,10 +186,9 @@
         "role": "smith",
         "line": "Bring me three ore and a little patience."
       },
-      "cell": {
-        "c": 12,
-        "r": 14
-      },
+      "cell": { "c": 12, "r": 12 },
+      "size": { "w": 5, "d": 4 },
+      "stand": { "x": 2.3, "z": 3.35 },
       "sells": [
         {
           "kind": "gear"
@@ -252,17 +197,7 @@
       "fixed": [
         "health_potion"
       ],
-      "opens": "forge",
-      "dress": {
-        "awning": "gable",
-        "cloth": "plain",
-        "rug": "slate",
-        "yard": "left",
-        "clutter": [
-          "coal",
-          "barrels"
-        ]
-      }
+      "opens": "forge"
     },
     {
       "id": "odd_shelf",
@@ -275,10 +210,9 @@
         "role": "curio",
         "line": "No idea what it is. Lovely, though."
       },
-      "cell": {
-        "c": 19,
-        "r": 28
-      },
+      "cell": { "c": 18, "r": 28 },
+      "size": { "w": 3, "d": 2 },
+      "stand": { "x": 2.55, "z": 1.5 },
       "sells": [
         {
           "kind": "furniture",
@@ -289,17 +223,7 @@
       ],
       "fixed": [
         "claw_cabinet"
-      ],
-      "dress": {
-        "awning": "sail",
-        "cloth": "stripe",
-        "rug": "sky",
-        "yard": "left",
-        "clutter": [
-          "pots",
-          "crates"
-        ]
-      }
+      ]
     },
     {
       "id": "parcel_counter",
@@ -312,10 +236,9 @@
         "role": "parcels",
         "line": "It's all written on the card. Read it first, love."
       },
-      "cell": {
-        "c": 27,
-        "r": 28
-      },
+      "cell": { "c": 32, "r": 12 },
+      "size": { "w": 4, "d": 2 },
+      "stand": { "x": 3.45, "z": 1.35 },
       "sells": [
         {
           "kind": "packs",
@@ -329,17 +252,7 @@
         "common_clothes",
         "rare_clothes"
       ],
-      "opens": "packs",
-      "dress": {
-        "awning": "tilt",
-        "cloth": "check",
-        "rug": "butter",
-        "yard": "right",
-        "clutter": [
-          "parcels",
-          "sacks"
-        ]
-      }
+      "opens": "packs"
     },
     {
       "id": "hook_kettle",
@@ -352,10 +265,9 @@
         "role": "fisher",
         "line": "A good table makes a plain fish taste like a feast."
       },
-      "cell": {
-        "c": 8,
-        "r": 24
-      },
+      "cell": { "c": 13, "r": 23 },
+      "size": { "w": 4, "d": 3 },
+      "stand": { "x": 1.75, "z": 2.5 },
       "sells": [
         {
           "kind": "furniture",
@@ -372,17 +284,7 @@
             "cheese_board"
           ]
         }
-      ],
-      "dress": {
-        "awning": "tilt",
-        "cloth": "plain",
-        "rug": "navy",
-        "clutter": [
-          "fish",
-          "barrels",
-          "nets"
-        ]
-      }
+      ]
     },
     {
       "id": "tinker_rack",
@@ -395,10 +297,9 @@
         "role": "miner",
         "line": "Hooks, posts and lanterns. If it hangs or holds, I have it."
       },
-      "cell": {
-        "c": 14,
-        "r": 24
-      },
+      "cell": { "c": 31, "r": 21 },
+      "size": { "w": 3, "d": 2 },
+      "stand": { "x": 2.62, "z": 1.3 },
       "sells": [
         {
           "kind": "furniture",
@@ -418,17 +319,7 @@
             "herb_swag"
           ]
         }
-      ],
-      "dress": {
-        "awning": "lean",
-        "cloth": "check",
-        "rug": "clay",
-        "yard": "right",
-        "clutter": [
-          "pots",
-          "lanterns"
-        ]
-      }
+      ]
     },
     {
       "id": "bolt_bobbin",
@@ -441,10 +332,9 @@
         "role": "merchant",
         "line": "Cloth by the bolt: rugs, runners, banners, curtains."
       },
-      "cell": {
-        "c": 31,
-        "r": 24
-      },
+      "cell": { "c": 8, "r": 23 },
+      "size": { "w": 3, "d": 2 },
+      "stand": { "x": 2.35, "z": 1.45 },
       "sells": [
         {
           "kind": "furniture",
@@ -458,17 +348,7 @@
             "patchwork_rug"
           ]
         }
-      ],
-      "dress": {
-        "awning": "gable",
-        "cloth": "stripe",
-        "rug": "crimson",
-        "yard": "right",
-        "clutter": [
-          "cloth",
-          "rugs"
-        ]
-      }
+      ]
     }
   ],
   "square": {
@@ -489,8 +369,8 @@
       "row": 22
     },
     "errand": {
-      "col": 21,
-      "row": 31
+      "col": 27,
+      "row": 30
     },
     "town": {
       "plaza": {
@@ -906,24 +786,22 @@
       },
       "buildings": [
         {"col": 0, "row": 0, "w": 4, "d": 4, "floors": 2, "front": "down", "roof": "dusk", "name": "Rope house", "block": "bank_n"},
-        {"col": 12, "row": 0, "w": 4, "d": 3, "floors": 2, "front": "down", "roof": "shingle", "name": "Cooper's row", "block": "north_w", "sign": "barrel", "shape": "workshop"},
         {"col": 28, "row": 0, "w": 4, "d": 4, "floors": 3, "front": "down", "roof": "crimson", "name": "Weigh house", "block": "north_e", "gable": true, "extras": ["jetty"]},
         {"typeId": "town_tavern", "col": 33, "row": 0, "w": 6, "d": 3, "floors": 2, "roof": "plum", "name": "Your tavern", "block": "tavern"},
         {"col": 40, "row": 0, "w": 4, "d": 3, "floors": 1, "front": "down", "roof": "navy", "name": "Corner house", "block": "north_e2", "shape": "shop"},
         {"col": 44, "row": 0, "w": 4, "d": 5, "floors": 3, "front": "left", "roof": "dusk", "name": "Watch house", "block": "north_e2", "gable": true},
-        {"col": 0, "row": 5, "w": 4, "d": 4, "floors": 2, "front": "right", "roof": "red", "name": "Candle house", "block": "bank_n", "sign": "candle", "extras": ["balcony"]},
+        {"col": 0, "row": 5, "w": 4, "d": 4, "floors": 2, "front": "right", "roof": "red", "name": "Candle house", "block": "bank_n", "sign": "candle", "extras": ["dormer", "balcony"]},
         {"col": 0, "row": 10, "w": 4, "d": 4, "floors": 2, "front": "right", "roof": "rust", "name": "Ferry house", "block": "bank_m", "gable": true, "extras": ["jetty"]},
         {"col": 0, "row": 16, "w": 4, "d": 4, "floors": 1, "front": "right", "roof": "shingle", "name": "Boat shed", "block": "bank_m", "shape": "barn", "gable": true},
         {"col": 0, "row": 26, "w": 5, "d": 4, "floors": 2, "front": "right", "roof": "shingle", "name": "Mill house", "block": "bank_s", "extras": ["dormer"]},
-        {"col": 38, "row": 5, "w": 4, "d": 3, "floors": 2, "front": "down", "roof": "crimson", "name": "Dye house", "block": "east_n", "sign": "cloth", "extras": ["balcony"]},
+        {"col": 38, "row": 5, "w": 4, "d": 3, "floors": 2, "front": "down", "roof": "crimson", "name": "Dye house", "block": "east_n", "sign": "cloth", "extras": ["jetty", "balcony"]},
         {"col": 43, "row": 6, "w": 4, "d": 4, "floors": 2, "front": "left", "roof": "red", "name": "Windmill", "block": "east_n", "shape": "windmill"},
         {"col": 44, "row": 11, "w": 4, "d": 3, "floors": 1, "front": "down", "roof": "rust", "name": "Toll house", "block": "east_n", "shape": "cottage"},
-        {"col": 37, "row": 19, "w": 5, "d": 4, "floors": 2, "front": "right", "roof": "crimson", "name": "Dyers' hall", "block": "east_m", "extras": ["jetty", "dormer", "balcony"]},
         {"col": 45, "row": 17, "w": 3, "d": 4, "floors": 1, "front": "left", "roof": "slate", "name": "Chapel", "block": "east_m", "gable": true, "shape": "chapel"},
         {"col": 45, "row": 22, "w": 3, "d": 4, "floors": 1, "front": "left", "roof": "thatch", "name": "Glover's house", "block": "east_m", "shape": "cottage"},
         {"col": 28, "row": 32, "w": 4, "d": 4, "floors": 1, "front": "up", "roof": "red", "name": "Guard house", "block": "south_e"},
         {"col": 32, "row": 32, "w": 5, "d": 4, "floors": 1, "front": "up", "roof": "thatch", "name": "Stable", "block": "south_e", "shape": "barn"},
-        {"col": 37, "row": 29, "w": 4, "d": 3, "floors": 1, "front": "up", "roof": "crimson", "name": "Inkwell house", "block": "south_e2", "sign": "ink"},
+        {"col": 37, "row": 29, "w": 4, "d": 3, "floors": 1, "front": "up", "roof": "crimson", "name": "Inkwell house", "block": "south_e", "sign": "ink"},
         {"col": 8, "row": 30, "w": 4, "d": 4, "floors": 1, "front": "up", "roof": "thatch", "name": "Net loft", "block": "south_w", "shape": "cottage"},
         {"col": 16, "row": 32, "w": 4, "d": 4, "floors": 1, "front": "up", "roof": "rust", "name": "Gate keeper's house", "block": "south_w", "shape": "cottage"}
       ],
@@ -934,27 +812,27 @@
         {"kind": "handcart", "col": 20, "row": 34, "w": 2},
         {"kind": "trough", "col": 27, "row": 32},
         {"kind": "logcart", "col": 14, "row": 4, "w": 2},
-        {"kind": "timber", "col": 17, "row": 4, "w": 2},
-        {"kind": "barrels", "col": 12, "row": 3},
+        {"kind": "timber", "col": 13, "row": 8, "w": 2},
+        {"kind": "barrels", "col": 16, "row": 4},
         {"kind": "crates", "col": 8, "row": 0, "d": 2},
         {"kind": "crates", "col": 5, "row": 12},
         {"kind": "nets", "col": 9, "row": 17, "w": 2, "d": 2},
         {"kind": "horsecart", "col": 25, "row": 10, "w": 3},
         {"kind": "barrels", "col": 21, "row": 11},
-        {"kind": "crates", "col": 34, "row": 23},
-        {"kind": "barrels", "col": 17, "row": 23},
+        {"kind": "crates", "col": 17, "row": 11},
+        {"kind": "barrels", "col": 21, "row": 6},
         {"kind": "barrels", "col": 36, "row": 13},
         {"kind": "well", "col": 29, "row": 4, "w": 2, "d": 2},
         {"kind": "tubs", "col": 36, "row": 21, "d": 2},
         {"kind": "bench", "col": 6, "row": 3, "w": 2},
         {"kind": "bench", "col": 31, "row": 6, "w": 2},
         {"kind": "bench", "col": 40, "row": 16, "w": 2},
-        {"kind": "bench", "col": 12, "row": 26, "w": 2},
+        {"kind": "bench", "col": 27, "row": 8, "w": 2},
         {"kind": "bench", "col": 10, "row": 13, "w": 2},
         {"kind": "bench", "col": 1, "row": 24, "w": 2},
         {"kind": "pots", "col": 4, "row": 4},
         {"kind": "pots", "col": 42, "row": 4},
-        {"kind": "pots", "col": 30, "row": 26},
+        {"kind": "pots", "col": 22, "row": 6},
         {"kind": "woodpile", "col": 20, "row": 8},
         {"kind": "woodpile", "col": 1, "row": 14},
         {"kind": "woodpile", "col": 10, "row": 34},
@@ -968,22 +846,22 @@
         {"kind": "posy", "col": 26, "row": 13},
         {"kind": "posy", "col": 29, "row": 15, "d": 2},
         {"kind": "posy", "col": 18, "row": 21},
-        {"kind": "posy", "col": 20, "row": 24, "w": 2},
+        {"kind": "posy", "col": 28, "row": 29, "w": 2},
         {"kind": "posy", "col": 29, "row": 21, "d": 2},
         {"kind": "posy", "col": 26, "row": 24, "w": 2},
         {"kind": "apple", "col": 5, "row": 1},
         {"kind": "apple", "col": 7, "row": 2},
         {"kind": "birch", "col": 12, "row": 9},
-        {"kind": "oak", "col": 20, "row": 6},
+        {"kind": "oak", "col": 14, "row": 9},
         {"kind": "bush", "col": 21, "row": 4},
         {"kind": "birch", "col": 27, "row": 5},
-        {"kind": "birch", "col": 36, "row": 11},
+        {"kind": "birch", "col": 40, "row": 11},
         {"kind": "garden", "col": 37, "row": 12, "w": 3, "d": 2},
         {"kind": "oak", "col": 42, "row": 11},
         {"kind": "birch", "col": 5, "row": 9},
         {"kind": "rock", "col": 6, "row": 11},
-        {"kind": "oak", "col": 12, "row": 12},
-        {"kind": "oak", "col": 12, "row": 23},
+        {"kind": "oak", "col": 29, "row": 7},
+        {"kind": "oak", "col": 26, "row": 6},
         {"kind": "birch", "col": 15, "row": 21},
         {"kind": "bush", "col": 11, "row": 17},
         {"kind": "pine", "col": 3, "row": 24},
@@ -1003,10 +881,10 @@
         {"kind": "bush", "col": 47, "row": 29},
         {"kind": "stump", "col": 44, "row": 31},
         {"kind": "log", "col": 41, "row": 31, "w": 2},
-        {"kind": "birch", "col": 34, "row": 21},
+        {"kind": "birch", "col": 16, "row": 10},
         {"kind": "bush", "col": 38, "row": 17},
         {"kind": "garden", "col": 37, "row": 24, "w": 3, "d": 2},
-        {"kind": "birch", "col": 17, "row": 27},
+        {"kind": "birch", "col": 31, "row": 5},
         {"kind": "bush", "col": 47, "row": 26},
         {"kind": "rock", "col": 42, "row": 28}
       ],
@@ -1031,16 +909,7 @@
         },
         {
           "id": "quay_pair",
-          "cells": [
-            [
-              9,
-              23
-            ],
-            [
-              10,
-              23
-            ]
-          ]
+          "cells": [[10, 11], [11, 11]]
         },
         {
           "id": "tavern_regular",
@@ -1138,9 +1007,9 @@
       },
       {
         "typeId": "square_bench",
-        "col": 20,
-        "row": 23,
-        "facing": "up"
+        "col": 21,
+        "row": 14,
+        "facing": "down"
       },
       {
         "typeId": "square_bench",
@@ -1168,8 +1037,8 @@
       },
       {
         "typeId": "square_lamp",
-        "col": 22,
-        "row": 25,
+        "col": 19,
+        "row": 26,
         "facing": "down"
       },
       {
@@ -1181,7 +1050,7 @@
       {
         "typeId": "square_lamp",
         "col": 17,
-        "row": 17,
+        "row": 12,
         "facing": "down"
       },
       {

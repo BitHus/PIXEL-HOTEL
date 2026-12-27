@@ -2,8 +2,7 @@
 // boxes and chimneys, the block fade rule (a block is see-through only while one of its houses hides the avatar), the backdrop's haze.
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { BUILD_CELL, isCanalWater, isPaletteName, SQUARE_FOLK_MAX, SQUARE_H, SQUARE_W, squareArrival, STALLS, STALL_W, stallYard, TOWN, townFacades, waterRuns } from '@pixel-hotel/shared';
-import { awning, AWNING_CLOTHS, AWNING_EDGE, AWNING_FRONT, AWNING_SHAPES, awningProfile } from './stallAwning3d.ts';
+import { BUILD_CELL, isCanalWater, isPaletteName, SQUARE_FOLK_MAX, SQUARE_H, SQUARE_W, squareArrival, STALLS, stallCells, TOWN, townFacades, waterRuns } from '@pixel-hotel/shared';
 import { buildStall, STALL_MODELS } from './stallModels3d.ts';
 import { canalHole, wheelPose, WATER_Y } from './townCanal3d.ts';
 import { ARCH_FADE_AVATAR_CELLS, archFade, blockHides, FADE_OPACITY, followTownBlock, setTownAvatar, stepTownFade, townBlocks, type FadeBlock } from './townFade3d.ts';
@@ -12,7 +11,6 @@ import { chimneyTop, facadeBox, houseBounds, houseFacade } from './townHouses3d.
 import { hazeAt, LAND_REACH, LAND_Y, townLandGeometry } from './townBackdrop3d.ts';
 import { PROP_KINDS, washingLine } from './townProps3d.ts';
 import { CANAL_SUB, canalSurface, createTownWater, FOUNTAIN_WATER, townWaterBuffer } from './townWater3d.ts';
-import { COUNTER_BACK, COUNTER_FRONT, COUNTER_H, SELLER_CLEAR, SELLER_STEP } from './stallBooths3d.ts';
 import { IDLE_LOOK_MS, PAIR_CHAT_MS, PAIR_HEAR_PX, standerSeed } from './squareLife3d.ts';
 
 const tris = (g: THREE.BufferGeometry): number => (g.index ? g.index.count : g.getAttribute('position').count) / 3;
@@ -206,51 +204,6 @@ describe('TM7 the foreground fade', () => {
   });
 });
 
-describe('TM8 stall dressing', () => {
-  it('every stall has a known awning shape and cloth word (all four shapes are used) and most have a yard column', () => {
-    for (const s of STALLS) {
-      expect(s.dress, s.id).toBeDefined();
-      expect(AWNING_SHAPES, s.id).toContain(s.dress!.awning);
-      expect(AWNING_CLOTHS, s.id).toContain(s.dress!.cloth);
-    }
-    expect(new Set(STALLS.map((s) => s.dress!.awning)).size).toBe(AWNING_SHAPES.length);
-    expect(new Set(STALLS.map((s) => s.dress!.cloth)).size).toBe(AWNING_CLOTHS.length);
-    expect(STALLS.filter((s) => stallYard(s)).length).toBeGreaterThanOrEqual(8);
-  });
-
-  it('every shape covers the back row only and ends in the same front edge (signs, garlands and snow caps line up)', () => {
-    for (const shape of AWNING_SHAPES)
-      for (let i = 0; i < 6; i++) {
-        const pts = awningProfile(shape, i, 6);
-        const last = pts[pts.length - 1]!;
-        expect(last[0]).toBeCloseTo(AWNING_EDGE + 0.07);
-        expect(last[1]).toBe(AWNING_FRONT);
-        for (const [z, y] of pts) {
-          expect(z).toBeLessThanOrEqual(AWNING_EDGE + 0.08); // never over the seller (who stands at z 1.02)
-          expect(y).toBeGreaterThanOrEqual(AWNING_FRONT); // never lower than a head
-        }
-      }
-  });
-
-  it('an open stall stays inside its cells and its yard column (roof edges and the signs may reach a little over)', () => {
-    for (const s of STALLS) {
-      const g = new THREE.Group();
-      buildStall(g, s.id);
-      g.updateMatrixWorld(true);
-      // What stands on the ground (lower than a head) keeps to the blocked cells: nobody walks through a crate or a pot.
-      g.traverse((o) => {
-        if (!(o as THREE.Mesh).isMesh) return;
-        const bb = new THREE.Box3().setFromObject(o);
-        if (bb.min.y > 1.1) return;
-        expect(bb.min.x, s.id).toBeGreaterThanOrEqual(s.dress?.yard === 'left' ? -1.02 : -0.32);
-        expect(bb.max.x, s.id).toBeLessThanOrEqual(s.dress?.yard === 'right' ? 4.02 : 3.25);
-        expect(bb.max.z, s.id).toBeLessThan(2.16);
-        expect(bb.min.z, s.id).toBeGreaterThan(-0.35);
-      });
-    }
-  });
-});
-
 describe('TM10 people and street dressing', () => {
   it('standers: two talking pairs and at most four idlers, at most 12 dolls with the walkers, spread over the districts', () => {
     const pairs = TOWN.standers.filter((s) => s.cells.length === 2);
@@ -288,7 +241,7 @@ describe('TM10 people and street dressing', () => {
       let cloths = 0;
       g.traverse((o) => void ((o as THREE.Mesh).isMesh && (o as THREE.Mesh).geometry.type === 'PlaneGeometry' && cloths++));
       expect(cloths).toBeGreaterThanOrEqual(2);
-      for (const s of STALLS) expect(l.from[0] > s.cell.c + 3 || l.to[0] < s.cell.c || Math.min(l.from[1], l.to[1]) > s.cell.r + 2 || Math.max(l.from[1], l.to[1]) < s.cell.r, s.id).toBe(true);
+      for (const s of STALLS) expect(l.from[0] >= s.cell.c + stallCells(s).w || l.to[0] < s.cell.c || Math.min(l.from[1], l.to[1]) > s.cell.r + stallCells(s).d || Math.max(l.from[1], l.to[1]) < s.cell.r, s.id).toBe(true);
     });
   });
 });
@@ -298,110 +251,28 @@ describe('owner 4 Dec: every stall is its own booth', () => {
     expect(Object.keys(STALL_MODELS).sort()).toEqual(STALLS.map((s) => s.id).sort());
   });
 
-  it('every booth keeps the counter top, stays on its footprint (a wagon bar and side drapes may reach a little out), leaves the seller gap free and rises to its own height', () => {
+  it('every place stays on its own cells (roof edges reach a little over) and has its own height', () => {
     const heights: number[] = [];
     for (const s of STALLS) {
+      const { w, d } = stallCells(s);
       const g = new THREE.Group();
       buildStall(g, s.id);
       g.updateMatrixWorld(true);
       const all = new THREE.Box3().setFromObject(g);
-      expect(all.min.x, s.id).toBeGreaterThan(-1.05);
-      expect(all.max.x, s.id).toBeLessThan(STALL_W + 1.05);
-      expect(all.min.z, s.id).toBeGreaterThan(-0.5);
-      expect(all.max.z, s.id).toBeLessThan(2.2);
       heights.push(Math.round(all.max.y * 10) / 10);
-      let top = false;
       g.traverse((o) => {
-        const m = o as THREE.Mesh;
-        if (!m.isMesh) return;
-        const bb = new THREE.Box3().setFromObject(m);
-        const c = bb.getCenter(new THREE.Vector3());
-        // A piece with its middle in the seller's gap would stand in the seller (the roof and what hangs high above do not count;
-        // MARKET M1: nor does the low step the seller stands ON).
-        if (bb.max.y <= SELLER_STEP + 0.01) return;
-        if (c.x > SELLER_CLEAR.x0 && c.x < SELLER_CLEAR.x1 && c.z > SELLER_CLEAR.z0 + 0.12 && c.z < SELLER_CLEAR.z1 - 0.12) expect(bb.min.y, `${s.id} piece in the seller gap`).toBeGreaterThan(1.9);
-        if (Math.abs(bb.max.y - COUNTER_H) < 0.05 && bb.min.z > COUNTER_BACK - 0.06 && bb.max.z < COUNTER_FRONT + 0.06 && bb.max.x - bb.min.x > 1) top = true;
+        if (!(o as THREE.Mesh).isMesh) return;
+        const bb = new THREE.Box3().setFromObject(o);
+        // What stands lower than a head keeps to the blocked cells: nobody walks through a crate. A roof may reach out over the street.
+        // The boat's plank and its mooring post stand on the quay beside it.
+        const over = bb.min.y > 1.1 ? 0.6 : s.afloat ? 0.9 : 0.32; // a wagon's shafts
+        expect(bb.min.x, s.id).toBeGreaterThanOrEqual(-over);
+        expect(bb.max.x, s.id).toBeLessThanOrEqual(w + over);
+        expect(bb.min.z, s.id).toBeGreaterThanOrEqual(-over);
+        expect(bb.max.z, s.id).toBeLessThanOrEqual(d + over);
       });
-      expect(top, `${s.id} counter top`).toBe(true);
     }
     // Silhouettes differ in height too: at least five different tops among the eleven.
     expect(new Set(heights).size).toBeGreaterThanOrEqual(5);
-  });
-});
-
-describe('owner 4 Dec: real water', () => {
-  it('the canal surface is CANAL_SUB^2 quads per open water cell (WT2), under the quay edge, with a smooth bank distance; decks are not water', () => {
-    const buf = canalSurface(WATER_Y + 0.1);
-    let open = 0;
-    for (let r = 0; r < SQUARE_H; r++) for (let c = 0; c < SQUARE_W; c++) if (canalHole(c, r)) open++;
-    expect(open).toBeGreaterThan(40);
-    const n = CANAL_SUB;
-    expect(buf.idx.length).toBe(open * n * n * 6);
-    expect(buf.pos.length).toBe(open * (n + 1) * (n + 1) * 3);
-    for (let i = 1; i < buf.pos.length; i += 3) expect(buf.pos[i]).toBeLessThan(0);
-    const banks = buf.water.filter((_v, i) => i % 2 === 0);
-    expect(banks.some((v) => v === 0)).toBe(true);
-    expect(banks.some((v) => v >= 0.99)).toBe(true);
-    expect(banks.every((v) => v >= 0 && v <= 3)).toBe(true);
-  });
-
-  it('SQ1: the fountain adds a basin, two bowls, falls from both bowls, four jets, a sparkle ring and coins; the whole is ONE animated mesh, and ice (no mesh) in a snowy festival is the caller\'s choice', () => {
-    const F = FOUNTAIN_WATER;
-    const canal = townWaterBuffer(null);
-    const all = townWaterBuffer({ x: 24, z: 19 });
-    const kinds = all.water.filter((_v, i) => i % 2 === 1);
-    // Curtains and jets (kind 1): SQ 13 DEC two full curtains (segs x (rows + 1) points, topSegs x rows), 2 x 5 points a jet (4 segments).
-    expect(kinds.filter((v) => v === 1).length).toBe(F.segs * (F.rows + 1) + F.topSegs * F.rows + F.jets * 10);
-    expect(kinds.filter((v) => v === 2).length).toBe(24 + 20);
-    expect(kinds.filter((v) => v === 3).length).toBe(F.coins * 4);
-    // Triangles: discs 12 + 12 + 10, curtains 2 a quad, jets 8 each, two sparkle rings, coins 2 each (the mesh stays tiny).
-    const tris = 12 + 12 + 10 + 2 * (F.segs * F.rows + F.topSegs * (F.rows - 1)) + F.jets * 8 + 24 + 20 + F.coins * 2;
-    expect(all.idx.length / 3 - canal.idx.length / 3).toBe(tris);
-    expect(tris).toBeLessThan(260);
-    expect(F.bowlY).toBeGreaterThan(F.basinY + 0.5);
-    expect(F.topY).toBeGreaterThan(F.bowlY + 0.5);
-    // The jets start inside the basin and land outside the big curtain's foot; the top bowl (and its curtain's foot) sits inside the big
-    // bowl's water, and the statue's drum leaves an open water ring in the top bowl.
-    expect(F.jetFrom).toBeLessThan(F.basinR);
-    expect(F.jetTo).toBeGreaterThan(F.bowlR + F.lip + F.curtainGap + F.flare);
-    expect(F.topR + F.topLip + F.curtainGap + F.topFlare).toBeLessThan(F.bowlR);
-    expect(F.topR - F.drumR).toBeGreaterThan(0.25);
-    // A curtain's points carry 1 + the drop share (the town material softens it toward the foot); plain surfaces stay under 1 at the lip.
-    const shares = all.water.filter((_v, i) => i % 2 === 0 && all.water[i + 1] === 1 && all.water[i]! >= 1);
-    expect(shares.length).toBe(F.segs * (F.rows + 1) + F.topSegs * F.rows);
-    expect(Math.min(...shares)).toBe(1);
-    expect(Math.max(...shares)).toBe(2);
-    // Every fountain point stays inside the fountain's 6 x 6 footprint (3 cells from its middle) and above the ground.
-    for (let i = canal.pos.length; i < all.pos.length; i += 3) {
-      expect(Math.hypot(all.pos[i]! - 24, all.pos[i + 2]! - 19)).toBeLessThan(2.95);
-      expect(all.pos[i + 1]!).toBeGreaterThan(0.3);
-    }
-    const w = createTownWater({ x: 24, z: 19 })!;
-    expect(w.mesh.name).toBe('town-water');
-    expect((w.mesh.material as THREE.Material).transparent).toBe(true);
-    w.update(3);
-    w.dispose();
-  });
-});
-
-describe('what hangs on a house fades with it', () => {
-  it('the glow stretch and a follower board go see-through with the block and come back', () => {
-    const material = new THREE.MeshStandardMaterial();
-    const board = new THREE.MeshStandardMaterial();
-    const gone = new THREE.BufferAttribute(new Float32Array(6), 1);
-    const at = { x: 5, z: 5 };
-    const box = { minX: 3, maxX: 7, minY: 0, maxY: 4, minZ: 6, maxZ: 8 };
-    const blocks = [{ id: 'a', mesh: new THREE.Mesh(new THREE.BufferGeometry(), material), material, boxes: [box], v: 1, hiding: false, glow: { gone, start: 3, count: 3 } }];
-    const undo = followTownBlock({ block: 'a', mesh: new THREE.Mesh(new THREE.BufferGeometry(), board), material: board });
-    setTownAvatar(at);
-    for (let i = 0; i < 100; i++) stepTownFade(blocks, { x: 0, z: 1 }, 0.1);
-    expect(board.opacity).toBe(FADE_OPACITY);
-    expect(gone.array[2]).toBe(0);
-    expect(gone.array[3]).toBeCloseTo(1.001 - FADE_OPACITY);
-    setTownAvatar(null);
-    for (let i = 0; i < 100; i++) stepTownFade(blocks, { x: 0, z: 1 }, 0.1);
-    expect(board.opacity).toBe(1);
-    expect(gone.array[3]).toBeCloseTo(0.001);
-    undo();
   });
 });

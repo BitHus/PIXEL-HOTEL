@@ -83,9 +83,9 @@ export function festivalStallRect(s: FestivalStall): Rect {
   return { x: s.col * BUILD_CELL, y: s.row * BUILD_CELL, w: STALL_W * BUILD_CELL, h: STALL_D * BUILD_CELL };
 }
 
-/** Where a customer stands to talk at the booth (px): the middle cell in front of its counter, like stallFront. */
+/** Where a customer stands to talk at the booth (px): the cell before its seller, who stands at its right end, like stallFront. */
 export function festivalStallFront(s: FestivalStall): Point {
-  return { x: (s.col + 1) * BUILD_CELL + BUILD_CELL / 2, y: (s.row + STALL_D) * BUILD_CELL + BUILD_CELL / 2 };
+  return { x: (s.col + 2) * BUILD_CELL + BUILD_CELL / 2, y: (s.row + STALL_D) * BUILD_CELL + BUILD_CELL / 2 };
 }
 
 /** The booth's stable piece uid in the square scene. */

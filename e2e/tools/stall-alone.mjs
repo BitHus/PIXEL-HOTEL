@@ -35,7 +35,7 @@ try {
     for (const id of ids) {
       const pics = [];
       if (ref) pics.push(`data:image/png;base64,${fs.readFileSync(`${ref}/kraam-${id}.png`).toString('base64')}`);
-      for (const y of yaws) pics.push(await page.evaluate((o) => window.__stalls.shot(...o), [id, y, size, size, 2.45, rest.includes('--snow')]));
+      for (const y of yaws) pics.push(await page.evaluate((o) => window.__stalls.shot(...o), [id, y, size, size, null, rest.includes('--snow')]));
       rows.push(pics.map((p, i) => `<img src="${p}" style="height:${size}px;${ref && i === 0 ? '' : `width:${size}px`}">`).join(''));
     }
     const sheet = await browser.newPage({ viewport: { width: size * yaws.length + (ref ? size * 1.5 : 0), height: 100 } });
