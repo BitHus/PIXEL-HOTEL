@@ -95,6 +95,7 @@ export function setupStir3d(h: Stir3dHooks) {
   const openNow = (stove: number): Cook | null => h.store.view.cooks.find((c) => c.stoveUid === stove && stirOpen(c, Date.now(), h.store.skills)) ?? null;
   /** The view goes to the pan. */
   const lookAt = (stove: number): void => {
+    uid = stove; // walked here: the pan on screen is this stove, not whichever is nearest now
     const model = h.room.model(stove);
     const batch = openNow(stove);
     if (!model || !batch) return;
