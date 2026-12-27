@@ -186,7 +186,7 @@ export class PanScene3d extends CloseLook3d {
       void main() {
         float d = length(vP.xy * vec2(1.0, 1.25) + vec2(0.0, 0.12));
         float a = exp(-d * d * 7.0) * (0.92 + 0.08 * sin(uTime * 9.0) * sin(uTime * 4.3));
-        gl_FragColor = vec4(vec3(1.0, 0.36, 0.12) * a * 0.5, 1.0);
+        gl_FragColor = vec4(vec3(1.0, 0.36, 0.12) * a * 0.36, 1.0);
         ${END}
       }`, { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     shine.position.set(0, 0.42, 0.5);
