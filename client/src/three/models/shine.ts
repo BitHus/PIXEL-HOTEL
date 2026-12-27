@@ -9,7 +9,7 @@
 // - glass = coloured glass that you do not look through; gem = a stone with flat faces. Everything dims with the room: nothing here gives light.
 import * as THREE from 'three';
 import { Craft, type Tone } from './craft.ts';
-import { finishMaterialLean, finishParts, type FinishMat } from './finish.ts';
+import { finishMaterialLean, finishParts, settleFinish, type FinishMat } from './finish.ts';
 import { SHINE } from './shineGlsl.ts';
 
 export type Shine = keyof typeof SHINE;
@@ -28,6 +28,7 @@ export function pearlBall(g: THREE.Object3D, r: number, x = 0, y = 0, z = 0, sid
 
 /** Turns the meshes of a finished group into one of the polished materials; their geometry must be their own. */
 export function shiny<T extends THREE.Object3D>(root: T, kind: Shine, color: THREE.ColorRepresentation): T {
+  settleFinish();
   const tone = new THREE.Color(color);
   const parts: { geo: THREE.BufferGeometry; mat: FinishMat; vary: number }[] = [];
   root.traverse((o) => {

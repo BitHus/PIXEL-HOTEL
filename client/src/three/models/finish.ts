@@ -472,13 +472,49 @@ function open(g: Grid, p: THREE.Vector3, n: THREE.Vector3, reach: number): numbe
 
 const lift = new THREE.Vector3();
 
+/** Work cut in small steps: whoever runs it may stop at every yield and go on in a later frame (models/prebuild.ts). */
+export type Steps<T = void> = Generator<void, T>;
+/** Runs all of it now. */
+export function runSteps<T>(steps: Steps<T>): T {
+  for (;;) {
+    const s = steps.next();
+    if (s.done) return s.value;
+  }
+}
+
+/** The lean finishes asked for while a model is built ahead of time (null = done at once, as always). */
+let held: Steps[] | null = null;
+/** Runs `build`; the lean finishing it asks for comes back as steps to run later, in this order. */
+export function holdFinish(build: () => void): Steps[] {
+  const before = held;
+  const mine: Steps[] = (held = []);
+  try {
+    build();
+  } finally {
+    held = before;
+  }
+  return mine;
+}
+/** For a builder that reads or changes what finishParts wrote: does what is held now. */
+export function settleFinish(): void {
+  for (const s of held?.splice(0) ?? []) runSteps(s);
+}
+
 /** Writes the finish into the parts (see the top of this file). Every geometry leaves without an index. */
 export function finishParts(parts: readonly FinishPart[], o: FinishOpts = {}): void {
+  if (held && o.lean) held.push(finishSteps(parts, o));
+  else runSteps(finishSteps(parts, o));
+}
+
+/** How many triangles are looked at between two yields. */
+const STEP_TRIS = 48;
+function* finishSteps(parts: readonly FinishPart[], o: FinishOpts): Steps {
   const reach = o.reach ?? 0.42;
   const foot = o.foot ?? 0.3;
   const id = new THREE.Matrix4();
   const box = new THREE.Box3();
-  const work = parts.map((p) => {
+  const work: { part: FinishPart; place: THREE.Matrix4; turn: THREE.Matrix3 }[] = [];
+  for (const p of parts) {
     if (p.geo.index) {
       const flat = p.geo.toNonIndexed();
       p.geo.setIndex(null);
@@ -542,8 +578,9 @@ export function finishParts(parts: readonly FinishPart[], o: FinishOpts = {}): v
     p.geo.setAttribute('aEdge', new THREE.BufferAttribute(s.edges, 4));
     if (coat) p.geo.setAttribute('aCoat', new THREE.BufferAttribute(coat, 4));
     for (let i = 0; i < count; i++) box.expandByPoint(q.fromArray(pos, i * 3).applyMatrix4(place));
-    return { part: p, place, turn: new THREE.Matrix3().getNormalMatrix(place) };
-  });
+    work.push({ part: p, place, turn: new THREE.Matrix3().getNormalMatrix(place) });
+    yield;
+  }
   if (!work.length) return;
   const size = box.getSize(new THREE.Vector3());
   const strength = o.ao ?? 1;
@@ -557,6 +594,7 @@ export function finishParts(parts: readonly FinishPart[], o: FinishOpts = {}): v
   if (shaded) for (const w of work) {
     const p = w.part.geo.attributes.position!.array;
     for (let i = 0; i < p.length; i += 9) grid.fill(A.fromArray(p, i).applyMatrix4(w.place), B.fromArray(p, i + 3).applyMatrix4(w.place), C.fromArray(p, i + 6).applyMatrix4(w.place));
+    yield;
   }
   const lights = (o.lights ?? []).map((l) => ({ ...l, at: new THREE.Vector3(...l.at), color: new THREE.Color(l.color) }));
   const glow = new THREE.Vector3();
@@ -594,6 +632,7 @@ export function finishParts(parts: readonly FinishPart[], o: FinishOpts = {}): v
     let share: number[] = [];
     const cuts = spare > 0;
     for (let i = 0; i < pos0.length; i += 3) {
+      if (i % (STEP_TRIS * 9) === 0) yield;
       at.push(point(pos0[i]!, pos0[i + 1]!, pos0[i + 2]!, nor0[i]!, nor0[i + 1]!, nor0[i + 2]!));
       if (!cuts) continue;
       from.push(Math.floor(i / 9));
@@ -644,6 +683,7 @@ export function finishParts(parts: readonly FinishPart[], o: FinishOpts = {}): v
       }
       [at, from, share] = [at2, from2, share2];
     }
+    yield;
     const total2 = at.length;
     for (const k of Object.keys(geo.attributes)) {
       const old = geo.attributes[k]!;

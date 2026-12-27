@@ -11,6 +11,7 @@ import type { RoomView3d } from '../room/roomView.ts';
 import type { BlockPlay3d } from './blockPlay3d.ts';
 import { setupCatalog3d } from './catalog3d.ts';
 import { setupInventory3d, type HotbarTool, type Inventory3dHooks } from './inventory3d.ts';
+import type { Prebuild } from '../models/prebuild.ts';
 import { bucketIconUrl, gearIconUrl } from '../../ui/itemIcon.ts';
 import { BUCKET_TOOL, CAN_TOOL } from '../realm/realmTools.ts';
 
@@ -45,6 +46,8 @@ export interface Bag3dHooks {
   travel?: Inventory3dHooks['travel'];
   forge?: Inventory3dHooks['forge'];
   showPlaced?: Inventory3dHooks['showPlaced'];
+  /** BUILT AHEAD (models/prebuild.ts): the bag's furniture and the hotbar at every refresh. */
+  prebuild?: Prebuild['want'];
 }
 
 export async function setupBag3d(h: Bag3dHooks) {
@@ -59,7 +62,8 @@ export async function setupBag3d(h: Bag3dHooks) {
     room: () => view.room,
     startPlacing: (id) => build.startPlacing(id),
     // BAG ITEM WILL NOT PLACE (owner 5 Dec): a piece that came into the bag without an items answer (claw prize, craft, gift) is read here.
-    bagItems: async (bag) => {
+    bagItems: async (bag, hotbar) => {
+      h.prebuild?.(bag, hotbar);
       if (build.bagStale(bag)) build.setItems(await api.getItems());
     },
     // Blocks and seeds go to the block play (game/blockPlay3d.ts); in THE BLOCK REALM every block and seed works (no room kind).

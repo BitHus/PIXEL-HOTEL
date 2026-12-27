@@ -65,6 +65,7 @@ import { toolShapesOf } from './people/held3d.ts';
 import { setupBag3d } from './game/bag3d.ts';
 import { setGuideHand, setGuideMoveMode } from './game/guideCard3d.ts';
 import type { Inventory3d } from './game/inventory3d.ts';
+import { createPrebuild } from './models/prebuild.ts';
 import { setupDartsSwipe3d } from './game/dartsSwipe3d.ts';
 import { setupItemUse3d } from './game/itemUse3d.ts';
 import { setupRackPanel3d } from './charMaker/dummyPanel3d.ts';
@@ -127,6 +128,8 @@ const e2eAll = (): boolean => {
 
 /** The square may take this long to come at a start; then the tavern is shown (the square follows as soon as it can), ms. */
 const SQUARE_WAIT_MS = 20_000;
+/** The first quiet seconds are for the places and pictures that come in behind the start. */
+const PREBUILD_START_MS = 3000;
 
 async function start(): Promise<void> {
   const host = document.getElementById('game');
@@ -335,7 +338,11 @@ async function start(): Promise<void> {
   // R21-HB-E SHOW ME (game/placedMark3d.ts): the bag's search points at a thing that stands in this room.
   const placedMark = setupPlacedMark3d({ scene: stage.scene, ui, view, rig, avatar: () => me.c.root.position, bagOwnsView: () => bagOwnsView(ui, rig) });
   // THE BAG AND THE CATALOG (game/bag3d.ts): hotbar, bag drawer, catalog.
+  /** BUILT AHEAD (models/prebuild.ts): the models of the bag's furniture, a little at a time while the player stands still. Waits for the first picture. */
+  let calm = (): boolean => false;
+  const prebuild = createPrebuild(() => calm());
   const { inventory, catalog } = await setupBag3d({
+    prebuild: prebuild.want,
     holdTool: id => me.c.equipTool(id),
     travel: (home) => {
       const open = home === 'mine' ? stageOpen('mine') && level >= MINE_UNLOCK_LEVEL : stageOpen(home === 'lakeside' ? 'lake' : 'land');
@@ -752,7 +759,7 @@ async function start(): Promise<void> {
   });
 
   // A test hook for the console and later end-to-end checks (only with ?e2e in the address).
-  if (new URLSearchParams(pageSearch()).has('e2e')) Object.assign(window, { __ph3d: { nearCue, panels, toast, surprise, particles, startBar, emotes, api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, realm, doorPush: runs.push, cat, dog, usables, interactive, stationWork, showcase, paint, roomPanel, forgive, forge, stick, stickWalk, chatBus, chatDrawer: chat, invDrawer: inventory.drawer, bigCatch, companion } });
+  if (new URLSearchParams(pageSearch()).has('e2e')) Object.assign(window, { __ph3d: { nearCue, panels, toast, surprise, particles, startBar, emotes, api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, realm, doorPush: runs.push, cat, dog, usables, interactive, stationWork, showcase, paint, roomPanel, forgive, forge, stick, stickWalk, chatBus, chatDrawer: chat, invDrawer: inventory.drawer, bigCatch, companion, prebuild } });
 
   // A4 OUT OF SUPPLY LINE (game/supplyHint3d.ts): one line in the tavern when nothing can be served ("Out of turnips: grow more on your land").
   const supply = setupSupplyHint3d({ api, ui,
@@ -794,6 +801,7 @@ async function start(): Promise<void> {
     const warm = (o: THREE.Object3D): void => void stage.renderer.compileAsync(o, rig.camera, stage.scene).catch(() => undefined);
     tavern.warmPour(warm);
     if (forge) warm(forge.scene.root);
+    window.setTimeout(() => (calm = () => !me.c.walking && !realm.walking && !mine.active && !crypt.active && !build.placer.active && !tavern.pour.waiting && !tavern.closeUp && !lake.fishing && !rig.freeLooking), PREBUILD_START_MS);
   }));
   if (squareFirst) {
     const home = (): void => {
