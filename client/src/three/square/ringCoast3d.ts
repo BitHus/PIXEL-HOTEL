@@ -9,10 +9,10 @@ import { canalCells, SQUARE_H } from '@pixel-hotel/shared';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { mix, pal, type RingBuilder } from './ringBuild.ts';
 import { painted } from '../nature/paint3d.ts';
-import { BLUE, HEMP, PALE, pole, RED, SAIL, SNOW, TIMBER, TIMBER_L } from '../beach/beachKit3d.ts';
-import { boat, boathouse, firePit, netRack, smallCask } from './ringHomes3d.ts';
-import { chunk, shade } from './stallKit3d.ts';
-import type { Tone } from './townPieces3d.ts';
+import { BLUE, DRIFT_L, HEMP, PALE, pole, RED, SAIL, SNOW, TIMBER, TIMBER_L } from '../beach/beachKit3d.ts';
+import { boat, boathouse, boot, cockle, firePit, netRack, ringLamp, smallCask, starfish } from './ringHomes3d.ts';
+import { block, chunk, shade } from './stallKit3d.ts';
+import { tint, type Tone } from './townPieces3d.ts';
 import type { RingTones } from './ringHills3d.ts';
 import { BEACH_X0, BEACH_X1, DOCK, duneZ, RING_X0, RING_X1, RING_Z0, ringRng, SEA_Z1, shoreLine, shoreZ, tideZ } from './ringPlan.ts';
 
@@ -81,7 +81,7 @@ function seaAndBeach(b: RingBuilder, t: RingTones, rnd: () => number): void {
   }
   const beach = sp.filter((p) => p[0] > BEACH_X0 && p[0] < BEACH_X1);
   b.ribbon(beach.map((p) => [p[0], p[1] - 0.9] as [number, number]), 1.8, 0.065, t.snow ? mix('tan', 'white', 0.3) : pal('tan')); // wet sand
-  b.ribbon(beach.map((p) => [p[0], p[1] - 3.2] as [number, number]), 0.5, 0.066, mix(SAND, 'butter', 0.6)); // the dry high-water line
+  b.ribbon(beach.map((p) => [p[0], p[1] - 3.2] as [number, number]), 0.5, 0.066, mix(SAND, 'white', 0.3)); // the dry high-water line
   b.ribbon(beach.map((p) => [p[0], p[1] + 2.6] as [number, number]), 4.2, 0.062, SHALLOW); // shallows
   b.ribbon(sp.map((p) => [p[0], p[1] + 0.45] as [number, number]), 0.7, 0.07, mix('white', SEA, 0.05)); // surf
   b.ribbon(sp.map((p) => [p[0], p[1] + 3.4] as [number, number]), 0.35, 0.072, SURF2); // second wave
@@ -94,8 +94,8 @@ function seaAndBeach(b: RingBuilder, t: RingTones, rnd: () => number): void {
     // MIDWINTER BUDGET 19 DEC: under snow one blade of three pokes out (the rolls still run, so nothing after it moves).
     for (let k = 0; k < 3; k++) {
       const [hh, c, gx, gz, turn] = [0.45 + rnd() * 0.45, grass[Math.floor(rnd() * 3)]!, x + (rnd() - 0.5) * 0.6, duneZ(x) - 0.2 + rnd() * 0.7, rnd() * 6];
-      // 27 DEC: a tuft that fans out from one foot (lone upright spikes read as thorns); in winter low dry straw, every other tuft under the snow.
-      if (!t.snow || tuft % 2 === 0) b.blade(x, 0.05, duneZ(x) + 0.1, (gx - x) * 1.1 + (k - 1) * 0.26, hh * (t.snow ? 0.75 : 1), (gz - duneZ(x) - 0.15) * 0.8, turn, c);
+      // 27 DEC: a tuft that fans out from one foot (lone upright spikes read as thorns); in winter low dry straw, one tuft of three above the snow.
+      if (!t.snow || tuft % 3 === 0) b.blade(x, 0.05, duneZ(x) + 0.1, (gx - x) * 1.1 + (k - 1) * 0.26, hh * (t.snow ? 0.75 : 1), (gz - duneZ(x) - 0.15) * 0.8, turn, c);
     }
   }
   // Rocks and sea stacks where the ranges meet the sea, both ends of the beach.
@@ -137,7 +137,7 @@ function dock(b: RingBuilder, rnd: () => number, snow: boolean): void {
   const post = (x: number, z: number, y1: number): void => {
     b.at(x, z);
     b.prop((g) => {
-      pole(g, [0, -0.1, 0], [0, y1, 0], 0.18, 0.16, shade('#6c5143'), snow ? SNOW : PALE, 0, 1, 6);
+      pole(g, [0, -0.1, 0], [0, y1, 0], 0.18, 0.16, shade('#6c5143'), snow ? SNOW : PALE, 0, 1, 5);
     }, x, 0, z);
   };
   for (let i = 0; i <= 6; i++) for (const s of [-1, 1]) post(DX + s * 1.5, DZ0 + 1 + (i * (DZ1 - DZ0 - 1)) / 6, 1.12);
@@ -160,7 +160,7 @@ function dock(b: RingBuilder, rnd: () => number, snow: boolean): void {
     b.at(DX + x, z);
     b.prop((g) => {
       painted(chunk(g, s, s, s, TIMBER_L, 0, 0, 0, 0.08), 'planks');
-      if (snow) chunk(g, s * 0.94, 0.1, s * 0.94, SNOW, 0, s - 0.02, 0, 0.06);
+      if (snow) block(g, s * 0.92, 0.08, s * 0.92, SNOW, 0, s - 0.01, 0);
     }, DX + x, 0.72 + y, z, rnd());
   }
   for (const [x, z] of [[-0.8, DZ1 - 1.4], [-0.3, DZ1 - 0.6], [0.7, DZ0 + 5]] as const) {
@@ -169,10 +169,8 @@ function dock(b: RingBuilder, rnd: () => number, snow: boolean): void {
   }
   // Lanterns on posts along the pier: the glass glows at night (the square's glow material).
   for (const z of [DZ0 + 0.4, (DZ0 + DZ1) / 2, DZ1 + 2.4]) {
-    b.at(DX - 1.3, z);
-    b.box(0.14, 1.9, 0.14, 'night', DX - 1.3, 0.74, z);
-    b.box(0.46, 0.1, 0.46, 'night', DX - 1.3, 2.96, z);
-    b.glow().box(0.34, 0.34, 0.34, mix('gold', 'butter', 0.3), DX - 1.3, 2.62, z);
+    b.at(DX - 1.24, z);
+    b.prop((g) => ringLamp(g, 1.75, snow), DX - 1.24, 0.72, z);
   }
   // Moored boats with their ropes, two out on the water.
   const afloat = (x: number, z: number, ry: number, hull: Tone, sail: Tone | undefined, len: number): void => {
@@ -204,11 +202,11 @@ function dock(b: RingBuilder, rnd: () => number, snow: boolean): void {
 
 /** A drift log with a stub of a branch. */
 function driftwood(b: RingBuilder, rnd: () => number, x: number, z: number, len: number, ry: number): void {
-  const tone: PaletteName[] = ['tan', 'oak', 'sand'];
+  const tone = ['#a18b76', '#8f7a67', '#b09a84'].map((k) => new THREE.Color(k));
   b.at(x, z);
   const g = new THREE.Matrix4().makeRotationY(ry).setPosition(x, 0, z);
   b.tube(0.2, 0.24, len, 6, tone[Math.floor(rnd() * 3)]!, -len / 2, 0.2, 0, 0, -Math.PI / 2, true, g);
-  b.tube(0.07, 0.1, len * 0.4, 4, 'tan', len * 0.1, 0.3, 0.15, 0.6, -Math.PI / 2 + 0.5, false, g);
+  b.tube(0.07, 0.1, len * 0.4, 4, tone[0]!, len * 0.1, 0.3, 0.15, 0.6, -Math.PI / 2 + 0.5, false, g);
 }
 
 /** The things the sea left on the beach (look only; the pickups come later). */
@@ -224,37 +222,20 @@ function washedUp(b: RingBuilder, rnd: () => number, snow: boolean): void {
     b.box(0.08, 0.1, 0.1, 'walnut', 0.47, 0.08, 0, 0, 0, m);
     if (note) b.box(0.3, 0.1, 0.12, 'cream', 0, 0.08, 0, 0, 0, m);
   };
-  const shell = (x: number, z: number, c: PaletteName): void => {
-    const m = g(x, z, rnd() * 6, 1.5);
-    b.tube(0.2, 0.26, 0.1, 5, c, 0, 0, 0, 0, 0, true, m);
-    b.box(0.1, 0.12, 0.1, 'white', 0, 0.06, 0.12, 0, 0, m);
+  const small = (x: number, z: number, ry: number, build: (g: THREE.Group) => void, tilt = 0): void => {
+    b.at(x, z, true);
+    b.prop((g) => { g.rotation.z = tilt; build(g); }, x, 0.06, z, ry);
   };
-  const starfish = (x: number, z: number): void => {
-    const m = g(x, z, rnd() * 6, 1.6);
-    for (let i = 0; i < 5; i++) b.box(0.12, 0.06, 0.42, 'orange', Math.sin(i * 1.2566) * 0.16, 0.02, Math.cos(i * 1.2566) * 0.16, (i * Math.PI * 2) / 5, 0, m);
-    b.box(0.16, 0.08, 0.16, 'gold', 0, 0.02, 0, 0, 0, m);
-  };
+  const shell = (x: number, z: number, c: PaletteName): void => small(x, z, rnd() * 6, (g) => cockle(g, tint(c, 'white', 0.35)));
+  const star = (x: number, z: number): void => small(x, z, rnd() * 6, starfish);
   const seaweed = (x: number, z: number): void => {
-    const m = g(x, z, rnd() * 6);
-    const tone: PaletteName[] = ['forest', 'pine', 'green'];
-    for (let i = 0; i < 4; i++) b.box(0.5 + rnd() * 0.5, 0.04, 0.12, tone[Math.floor(rnd() * 3)]!, (rnd() - 0.5) * 0.6, 0.01, (rnd() - 0.5) * 0.6, rnd() * 3, 0, m);
+    b.at(x, z, true);
+    // A wet heap: flat lobes over each other, no loose sticks.
+    for (let i = 0; i < 3; i++) b.disc(0.42 - i * 0.09, 0.2 + rnd() * 0.08, mix('forest', i % 2 ? 'green' : 'walnut', 0.3), x + (rnd() - 0.5) * 0.5, 0.075 + i * 0.012, z + (rnd() - 0.5) * 0.24, 7);
   };
-  const boot = (x: number, z: number, ry: number): void => {
-    const m = g(x, z, ry, 1.5);
-    b.box(0.3, 0.5, 0.3, 'walnut', 0, 0, 0, 0, 0, m);
-    b.box(0.5, 0.22, 0.3, 'walnut', 0.15, 0, 0, 0, 0, m);
-    b.box(0.54, 0.06, 0.34, 'night', 0.14, 0, 0, 0, 0, m);
-  };
-  const crate = (x: number, z: number, ry: number, tilt: number): void => {
-    const m = g(x, z, ry);
-    b.box(0.8, 0.8, 0.8, 'oak', 0, -0.2, 0, 0, tilt, m);
-    for (const s of [-1, 1]) b.box(0.84, 0.1, 0.1, 'walnut', 0, 0.15 + s * 0.25, 0.41, 0, tilt, m);
-  };
-  const barrel = (x: number, z: number, ry: number): void => {
-    const m = g(x, z, ry);
-    b.tube(0.38, 0.38, 0.9, 8, 'oak', -0.45, 0.36, 0, 0, -Math.PI / 2, true, m);
-    for (const dx of [-0.3, 0.3]) b.tube(0.4, 0.4, 0.08, 8, 'steel', dx - 0.04, 0.36, 0, 0, -Math.PI / 2, false, m);
-  };
+  const oldBoot = (x: number, z: number, ry: number): void => small(x, z, ry, boot);
+  const crate = (x: number, z: number, ry: number, tilt: number): void => small(x, z, ry, (g) => void painted(chunk(g, 0.8, 0.8, 0.8, DRIFT_L, 0, -0.2, 0, 0.09), 'planks'), tilt);
+  const barrel = (x: number, z: number, ry: number): void => small(x, z, ry, (g) => smallCask(g, -0.35, 0.3, 0, snow), -Math.PI / 2 + 0.1);
   const along = (x: number, dz: number): [number, number] => [x, tideZ(x) + dz];
   for (const [x, len, ry] of [[-44, 2.4, -0.3], [-33, 2.6, 0.3], [-12, 3.2, -0.2], [4.4, 2.2, 0.5], [17, 2.8, 2.9], [47, 3.4, 0.1], [62, 2.4, -0.4], [78, 3, 0.6], [91, 2.6, 2.6]] as const) {
     const [px, pz] = along(x, -rnd() * 1.2);
@@ -269,11 +250,14 @@ function washedUp(b: RingBuilder, rnd: () => number, snow: boolean): void {
     const x = BEACH_X0 + 2 + rnd() * (BEACH_X1 - BEACH_X0 - 4);
     if (Math.abs(x - DOCK.x) < 2) continue;
     const [px, pz] = along(x, -0.6 + rnd() * 1.8);
-    shell(px, pz, shellTones[Math.floor(rnd() * shellTones.length)]!);
+    const c = shellTones[Math.floor(rnd() * shellTones.length)]!;
+    // MIDWINTER: two of three lie under the snow (the roll still runs, so the rest stays put).
+    if (snow && i % 3) rnd();
+    else shell(px, pz, c);
   }
-  for (const x of [-42, -28, -2, 23.4, 36, 40, 66, 82, 92]) {
+  for (const x of snow ? [-28, 23.4, 40, 82] : [-42, -28, -2, 23.4, 36, 40, 66, 82, 92]) {
     const [px, pz] = along(x, rnd());
-    starfish(px, pz);
+    star(px, pz);
   }
   if (!snow)
     for (let i = 0; i < 18; i++) {
@@ -281,8 +265,8 @@ function washedUp(b: RingBuilder, rnd: () => number, snow: boolean): void {
       const [px, pz] = along(x, 0.8 + rnd());
       seaweed(px, pz);
     }
-  boot(...along(-18.6, 0.3), 0.8);
-  boot(...along(19.4, 0.6), 2.2);
+  oldBoot(...along(-18.6, 0.3), 0.8);
+  oldBoot(...along(19.4, 0.6), 2.2);
   crate(...along(42.6, -0.5), 0.2, 0.3);
   crate(...along(-6, -0.6), 0.5, 0.3);
   crate(...along(74, -0.8), -0.3, -0.2);

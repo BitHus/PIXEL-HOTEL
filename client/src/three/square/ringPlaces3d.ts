@@ -9,7 +9,7 @@ import { animalAt } from '../animals/animals3d.ts';
 import { mix, pal, type RingBuilder } from './ringBuild.ts';
 import type { RingTones } from './ringHills3d.ts';
 import { pine } from './ringHills3d.ts';
-import { bank, dryWall, field, mill, MILL, railFence, scarecrow, type Crop } from './ringHomes3d.ts';
+import { bank, dryWall, field, mill, MILL, railFence, ringLamp, scarecrow, type Crop } from './ringHomes3d.ts';
 import { shade } from './stallKit3d.ts';
 import { townProp } from './townProps3d.ts';
 import { FALLS, OUTFLOW, RIVER, ringRng, ROADS, smoothLine, TARN, type Pt } from './ringPlan.ts';
@@ -29,11 +29,9 @@ function sign(b: RingBuilder, x: number, z: number, ry = 0): void {
   b.box(1.1, 0.36, 0.1, 'tan', -0.3, 0.84, 0, 0, 0, g);
 }
 
-function lamp(b: RingBuilder, x: number, z: number): void {
+function lamp(b: RingBuilder, x: number, z: number, snow: boolean): void {
   b.at(x, z);
-  b.box(0.14, 1.7, 0.14, 'night', x, 0, z);
-  b.box(0.44, 0.1, 0.44, 'night', x, 2.04, z);
-  b.glow().box(0.34, 0.34, 0.34, mix('gold', 'butter', 0.3), x, 1.7, z);
+  b.prop((g) => ringLamp(g, 1.7, snow), x, 0, z);
 }
 
 /** The park's lake as the square sees it: grass rim, sand, water, a little pier, willows, benches, geese. */
@@ -63,7 +61,7 @@ function tarn(b: RingBuilder, t: RingTones, rnd: () => number): void {
       b.box(1.3, 0.12, 0.44, 'oak', 0, 0.36, 0, 0, 0, g);
       b.box(1.3, 0.5, 0.1, 'oak', 0, 0.4, -0.2, 0, 0, g);
       for (const dx of [-0.5, 0.5]) b.box(0.12, 0.36, 0.4, 'walnut', dx, 0, 0, 0, 0, g);
-    } else lamp(b, px, pz);
+    } else lamp(b, px, pz, t.snow);
   }
   if (!t.snow)
     for (let i = 0; i < 3; i++) {
@@ -198,8 +196,8 @@ function terraces(b: RingBuilder, t: RingTones): void {
     b.prop((g) => railFence(g, w + 0.2, t.snow, seed), x, 0.2, z0 + 7.3);
     for (const s of [-1, 1]) b.prop((g) => railFence(g, 3.4, t.snow, seed + s), x + (s * (w + 0.2)) / 2, 0.2, z0 + 5.6, Math.PI / 2);
   };
-  farm(9.2, 38.5, [['cabbage', 'grain'], ['grain', 'greens']], 3);
-  farm(33.2, 38.5, [['grain', 'cabbage', 'beet'], ['greens', 'earth', 'pumpkin']], 40);
+  farm(9.2, 38.5, [['cabbage', 'sheaf'], ['beet', 'greens']], 3);
+  farm(33.2, 38.5, [['sheaf', 'cabbage', 'beet'], ['greens', 'earth', 'pumpkin']], 40);
   b.at(42, 44);
   b.prop((g) => scarecrow(g, t.snow), 42, 0.3, 44.1, 0.5);
   // The hay stack by the gate road: the town's own bales.
@@ -215,8 +213,8 @@ export function buildRingPlaces(b: RingBuilder, t: RingTones): void {
   sign(b, -5.6, 20.4);
   sign(b, 59.4, 12.6);
   sign(b, 60.6, 16.4, Math.PI);
-  lamp(b, 21.4, 39);
-  lamp(b, 26.6, 39);
+  lamp(b, 21.4, 39, t.snow);
+  lamp(b, 26.6, 39, t.snow);
   tarn(b, t, rnd);
   falls(b, t, rnd);
   b.at(MILL.x, MILL.z);

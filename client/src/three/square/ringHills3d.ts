@@ -150,7 +150,11 @@ export function buildRingHills(b: RingBuilder, t: RingTones, w: number, h: numbe
     slopePines(b, t, rnd, x, z, r, hh, Math.round(r * 0.9));
   }
   // The rocky knolls behind the mine and the crypt.
-  for (const [x, z, r, hh] of [[66, 0.6, 6.6, 8], [68.4, 26, 6, 7.4], [72, 13, 7, 9]] as const) peak(b, t, rnd, x, z, r, hh, { f: 0, snow: 2, foot: 0.42, mix: 0.2, grass: GR, dark: true, segs: 7, rings: 4 }, snowRnd);
+  const knolls = [[66, 0.6, 6.6, 8], [68.4, 26, 6, 7.4], [72, 13, 7, 9]] as const;
+  for (const [x, z, r, hh] of knolls) peak(b, t, rnd, x, z, r, hh, { f: 0, snow: 2, foot: 0.42, mix: 0.2, grass: GR, dark: true, segs: 7, rings: 4 }, snowRnd);
+  // 27 DEC BUDGET: a pine or rock wholly INSIDE a mountain was drawn and never seen. Its rolls still run, so every other one stays where it was.
+  const buried = (x: number, z: number, tall: number): boolean =>
+    [...flanks.map(([px, pz, r, hh]) => [px, pz, r, hh, 0.85] as const), ...knolls.map(([px, pz, r, hh]) => [px, pz, r, hh, 1] as const)].some(([px, pz, r, hh, sz]) => hh * (1 - Math.hypot(x - px, (z - pz) / sz) / (r * 0.72)) > tall);
   // WOODS: clusters of pines on the open ground both sides of the town and along the top of the beach.
   const clusters: [number, number][] = [];
   for (let i = 0; i < 64; i++) clusters.push([rnd() < 0.5 ? -52 + rnd() * 43 : 57 + rnd() * 43, -20 + rnd() * 66]);
@@ -159,7 +163,10 @@ export function buildRingHills(b: RingBuilder, t: RingTones, w: number, h: numbe
     for (let i = 0; i < 7; i++) {
       const x = cx + (rnd() - 0.5) * 6.4;
       const z = cz + (rnd() - 0.5) * 5.2;
-      if (openGround(x, z, w, h)) pine(b, t, rnd, x, z, 0.9 + rnd() * 0.7);
+      if (!openGround(x, z, w, h)) continue;
+      const s = 0.9 + rnd() * 0.7;
+      if (buried(x, z, 3.9 * s)) for (let k = 0; k < 3; k++) rnd();
+      else pine(b, t, rnd, x, z, s);
     }
   for (let i = 0; i < 46; i++) {
     const x = -50 + rnd() * 148;
