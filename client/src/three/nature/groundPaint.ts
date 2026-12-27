@@ -46,7 +46,7 @@ export function windingLine(pts: Line, per = 8): [number, number][] {
 }
 
 /** A soft uneven blob (12 corners, rounded). */
-function blob(g: G, x: number, y: number, rx: number, ry: number, seed: number, fill: string): void {
+export function blob(g: G, x: number, y: number, rx: number, ry: number, seed: number, fill: string): void {
   g.fillStyle = fill;
   g.beginPath();
   const n = 12;
@@ -98,7 +98,7 @@ export function paintGrass(g: G, cols: number, rows: number, px: number, o: { sn
 }
 
 /** One fan of grass blades (fx/surfaceTiles.ts), `u` canvas pixels a pixel. */
-function tuft(g: G, x: number, y: number, u: number, big: boolean, dark: string, light: string): void {
+export function tuft(g: G, x: number, y: number, u: number, big: boolean, dark: string, light: string): void {
   for (const [dx, dy, v] of tuftPixels(big)) {
     g.fillStyle = v < 1 ? dark : light;
     g.fillRect(x + dx * u, y + dy * u, u, u);
@@ -163,10 +163,11 @@ function dabs(g: G, line: Line, px: number, half: number, wob: number, seed: num
 }
 
 /** DIRT PATHS: all lines at once (so crossings melt together), in cells, `w` = the path's width. */
-export function paintPaths(g: G, paths: readonly { pts: Line; w: number }[], px: number, o: { snow?: boolean } = {}): void {
+export function paintPaths(g: G, paths: readonly { pts: Line; w: number }[], px: number, o: { snow?: boolean; taupe?: boolean } = {}): void {
   const lines = paths.map((p) => ({ line: windingLine(p.pts), half: p.w / 2 }));
   // Under snow the earth is frosted too: nearer the snow, so the ground stays one family.
-  const earth = (a: PaletteName, b: PaletteName, t: number, alpha = 1): string => (o.snow ? mixCss(a, b, t, 'steel', 0.4, alpha) : mixCss(a, b, t, 'forest', 0.3, alpha)); // earth brown, not orange (24 DEC)
+  // `taupe` (town, 27 DEC): frozen earth is a grey brown; the steel mix below turned it pink next to the snow.
+  const earth = (a: PaletteName, b: PaletteName, t: number, alpha = 1): string => (o.taupe ? (o.snow ? mixCss('tan', 'forest', 0.27 + t * 0.05, 'silver', 0.4 - t * 0.2, alpha) : mixCss(a, b, t * 0.7, 'forest', 0.36, alpha)) : o.snow ? mixCss(a, b, t, 'steel', 0.4, alpha) : mixCss(a, b, t, 'forest', 0.3, alpha)); // earth brown, not orange (24 DEC)
   const each = (extra: number, wob: number, fill: string, seed: number): void => lines.forEach((l, i) => dabs(g, l.line, px, Math.max(0.1, l.half + extra), wob, seed + i, fill));
   each(0.26, 0.1, o.snow ? between('silver', 'steel', 0.45) : between('green', 'forest', 0.5, 0.75), 1); // the dark grassy lip
   // CALM GROUND 23 DEC: the four earth tones lie close together (a worn middle, not a pale stripe).
@@ -241,6 +242,47 @@ export function paintCobbles(g: G, box: readonly [number, number, number, number
       if (inside(cx, cy) < hash2(c, r, seed + 2)) continue;
       const k = 0.4 + hash2(c, r, seed + 3) * 0.1;
       cobble(g, cx * px, cy * px, size * k * 1.08 * px, size * k * 0.92 * px, h * 0.8 - 0.4, tone.stones[Math.floor(hash2(r, c, seed + 4) * tone.stones.length)]!);
+    }
+}
+
+/** FLAGSTONES (27 DEC): big flat stones of uneven shape that fit together (a honeycomb with every corner pushed about), whole stones only, so the edge is
+ * ragged by itself. `inside(x, y)` (cells) says how surely a stone lies there (0..1). Flat and close in tone: a way to walk on, quiet under stalls and people. */
+export function paintFlags(g: G, box: readonly [number, number, number, number], px: number, stones: readonly string[], inside: (x: number, y: number) => number, size = 0.8, seed = 1): void {
+  const [x0, y0, x1, y1] = box;
+  const h = size * 0.74;
+  // A corner of the comb, the same for the three stones that share it.
+  const corner = (i: number, j: number): [number, number] => [
+    x0 + (i * size) / 2 + (hash2(i, j, seed) - 0.5) * size * 0.34,
+    y0 + j * h + ((i + j) % 2 ? -0.13 : 0.13) * size + (hash2(j, i, seed + 1) - 0.5) * h * 0.36,
+  ];
+  for (let r = 0; y0 + r * h < y1; r++)
+    for (let c = 0; x0 + c * size < x1; c++) {
+      const i = c * 2 + (r % 2);
+      const pts = [corner(i, r), corner(i + 1, r), corner(i + 2, r), corner(i + 2, r + 1), corner(i + 1, r + 1), corner(i, r + 1)];
+      const [cx, cy] = [pts.reduce((a, p) => a + p[0], 0) / 6, pts.reduce((a, p) => a + p[1], 0) / 6];
+      if (inside(cx, cy) <= hash2(c, r, seed + 2)) continue;
+      const shape = (k: number, dx: number, dy: number, fill: string): void => {
+        const q = pts.map(([x, y]) => [(cx + (x - cx) * k) * px + dx, (cy + (y - cy) * k) * px + dy] as const);
+        g.fillStyle = fill;
+        g.beginPath();
+        q.forEach((a, n) => {
+          const b = q[(n + 1) % 6]!;
+          const [mx, my] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+          // Corners a third rounded: straight sides, soft points.
+          const [sx, sy] = [a[0] + (mx - a[0]) * 0.4, a[1] + (my - a[1]) * 0.4];
+          const z = q[(n + 5) % 6]!;
+          const [ex, ey] = [a[0] + (z[0] - a[0]) * 0.2, a[1] + (z[1] - a[1]) * 0.2];
+          if (n === 0) g.moveTo(ex, ey);
+          else g.lineTo(ex, ey);
+          g.quadraticCurveTo(a[0], a[1], sx, sy);
+        });
+        g.closePath();
+        g.fill();
+      };
+      const tone = stones[Math.floor(hash2(r, c, seed + 4) * stones.length)]!;
+      shape(0.93, 0, 0, tone);
+      shape(0.93, 0, 0, 'rgba(38,43,68,0.13)'); // the worn lower edge
+      shape(0.89, -0.5, -0.8, tone);
     }
 }
 
