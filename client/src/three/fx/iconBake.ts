@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import skillsData from '../../../../shared/data/skills.json';
 import { cameraOffset, ISO_PITCH, ISO_YAW0 } from '../core/isoCamera.ts';
+import { onFaceSheet } from '../blocks/faceAtlas.ts';
 import { fitSquare } from '../thumbs/thumbCache.ts';
 import { FURNITURE_TYPES, getFurnitureType } from '@pixel-hotel/shared';
 import { furnitureModel } from '../models.ts';
@@ -34,7 +35,7 @@ const scene = new THREE.Scene();
 const sky = new THREE.HemisphereLight('#fff4e0', '#5a6988', 1.6);
 scene.add(sky);
 /** 24 Dec (owner: no warm cast): these sets bake in white light; the others keep the light their shipped icons were made in. */
-const NEUTRAL: ReadonlySet<BakeItem['group']> = new Set(['furniture', 'drink', 'dish'] as const);
+const NEUTRAL: ReadonlySet<BakeItem['group']> = new Set(['furniture', 'drink', 'dish', 'seedpod'] as const);
 const yaw = ISO_YAW0;
 const leftDir = new THREE.Vector3(-Math.cos(yaw), 0, Math.sin(yaw));
 const toCam = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
@@ -250,6 +251,7 @@ const SET = q.get('set');
 /** ICONS R12 dev: ?set=furnall&ids=a,b bakes only those furniture types. */
 const IDS = q.get('ids')?.split(',');
 const list = (SET === 'surpriseopen' ? surpriseOpenReview() : SET === 'beer' ? beerVariants() : SET === 'hud' ? [...HUD_BAKE] : SET === 'hudcand' ? [...HUD_CANDIDATES] : SET === 'packs' ? [...PACK_BAKE] : SET === 'hub' ? [...HUB_BAKE] : SET === 'furnall' ? furnitureReview(FURNITURE_TYPES.map((t) => t.id).filter((id) => !IDS || IDS.includes(id))) : bakeList(nodeBranch).filter((it) => !SET || it.group === SET)).filter((it) => !ONLY || it.out.includes(ONLY)).filter((it) => !IDS || SET === 'furnall' || IDS.some((id) => it.out.endsWith('/' + id + '.png'))); // MI: --ids also picks icons of the other sets
+await new Promise<void>((ok) => onFaceSheet(ok)); // the seeds wear the faces of their blocks
 const result: Record<string, Record<number, string>> = {};
 for (const it of list) result[it.out] = bake(it);
 const show = document.getElementById('show')!;

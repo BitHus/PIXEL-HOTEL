@@ -8,6 +8,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { PALETTE, RANK_COLORS, getMaterialType, isBlockId, isDrinkId, isFoodId, isMaterialId, isSeedId, paletteColor, type Rank } from '@pixel-hotel/shared';
 import { BLOCK_W } from '../blocks/blockLayout.ts';
 import { blockLook } from '../blocks/blockLooks.ts';
+import { lookFaces } from '../blocks/blockTextures.ts';
 import { gemShapeGeometry, isCutStone } from '../blocks/gemShapes.ts';
 import { cropProduce, isCropModelId } from '../blocks/cropModels3d.ts';
 import { itemColor, readableColor } from '../core/itemColor.ts';
@@ -123,6 +124,30 @@ function dropPipGeo(): THREE.BufferGeometry {
   g.computeBoundingSphere();
   return (pipGeo = g);
 }
+/** 27 Dec: a block's seed wears the face of its block on the ground too, like its bag picture (fx/seedSkin3d.ts): the face four times round,
+ *  mirrored (its texture does not repeat). */
+let facePipGeo: THREE.BufferGeometry | null = null;
+function dropFacePipGeo(): THREE.BufferGeometry {
+  if (facePipGeo) return facePipGeo;
+  const g = dropPipGeo().clone();
+  const uv = g.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) uv.setX(i, Math.abs(((uv.getX(i) * 4) % 2) - 1));
+  return (facePipGeo = g);
+}
+const facePipMats = new Map<string, THREE.MeshStandardMaterial>();
+/** Null = not a block's seed, or no canvas (Node tests): the pattern pip. */
+function facePipMat(id: string): THREE.MeshStandardMaterial | null {
+  const block = id.replace(/_seed$/, '');
+  if (typeof document === 'undefined' || !isBlockId(block)) return null;
+  const look = blockLook(block);
+  let m = facePipMats.get(look.key);
+  if (!m) {
+    const map = lookFaces(look).side;
+    m = new THREE.MeshStandardMaterial({ map, roughness: 0.55, metalness: 0, emissive: new THREE.Color('#ffffff'), emissiveMap: map, emissiveIntensity: 0.3 });
+    facePipMats.set(look.key, m);
+  }
+  return m;
+}
 const pipMats = new Map<string, THREE.MeshStandardMaterial>();
 function dropPipMat(id: string): THREE.MeshStandardMaterial {
   const look = seedLook(id);
@@ -174,7 +199,8 @@ export function dropChunk(item: string, color: string): THREE.Group {
     }
     case 'seed': {
       if (isPipSeed(item)) {
-        add(g, dropPipGeo(), dropPipMat(item));
+        const face = facePipMat(item);
+        add(g, face ? dropFacePipGeo() : dropPipGeo(), face ?? dropPipMat(item));
         const leaf = add(g, new THREE.SphereGeometry(0.05, 6, 4), dm(hex('lime')), 0.04, DROP_PIP_H + 0.015, 0);
         leaf.scale.set(1.2, 0.5, 0.7);
         leaf.rotation.z = 0.6;
