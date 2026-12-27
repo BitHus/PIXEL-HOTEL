@@ -1,4 +1,4 @@
-import { BoxGeometry, GreaterDepth, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Skeleton, SkinnedMesh } from 'three';
+import { Bone, BoxGeometry, GreaterDepth, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, OneFactor, Skeleton, SkinnedMesh, ZeroFactor } from 'three';
 import { expect, it } from 'vitest';
 import { createAvatarXray, PIT_SHADE, showHeld, showThrough, THROUGH_OPACITY, XRAY_COLOR, XRAY_OPACITY } from './avatarXray3d.ts';
 
@@ -48,6 +48,7 @@ it('behind the lighthouse the doll shows through in its own colours, and nothing
   const [a, b] = [colour!.material as MeshStandardMaterial, depth!.material as MeshStandardMaterial];
   expect(a.color.getHex()).toBe(0xe43b44);
   expect([a.colorWrite, a.depthWrite, b.colorWrite, b.depthWrite]).toEqual([true, false, false, true]);
+  expect([a.blendSrcAlpha, a.blendDstAlpha], 'the canvas stays whole').toEqual([ZeroFactor, OneFactor]);
   // First the doll, then its depth, then its colours.
   expect(body.renderOrder).toBeLessThan(depth!.renderOrder);
   expect(depth!.renderOrder).toBeLessThan(colour!.renderOrder);
@@ -58,6 +59,38 @@ it('behind the lighthouse the doll shows through in its own colours, and nothing
   expect(body.renderOrder).toBe(2);
   xray.update(avatar, false);
   expect(body.children).toHaveLength(0);
+});
+
+it('27 DEC: the tool in the hand goes along with the see-through doll, is let go with it, and a swapped tool leaves nothing behind', () => {
+  const hand = new Bone();
+  hand.name = 'handR';
+  const body = new SkinnedMesh(undefined, new MeshStandardMaterial());
+  body.add(hand);
+  body.bind(new Skeleton([hand]));
+  const avatar = new Group().add(body);
+  const own = new MeshStandardMaterial({ color: 0x3a4466 });
+  const tool = (): [Group, Mesh] => {
+    const m = new Mesh(new BoxGeometry(), own);
+    return [new Group().add(m), m];
+  };
+  const [hammer, head] = tool();
+  hand.add(hammer);
+  const xray = createAvatarXray();
+  xray.update(avatar, true);
+  expect(head.children, 'only for the see-through doll').toHaveLength(0);
+  xray.update(avatar, true, 'through');
+  xray.update(avatar, true, 'through');
+  expect(head.children.map((c) => c.renderOrder)).toEqual([3, 4]);
+  const [depth, colour] = head.children.map((c) => (c as Mesh).material as MeshStandardMaterial);
+  expect([depth!.colorWrite, depth!.depthWrite, colour!.colorWrite, colour!.depthWrite, colour!.color.getHex()]).toEqual([false, true, true, false, 0x3a4466]);
+  const [sword, blade] = tool();
+  hammer.removeFromParent();
+  hand.add(sword);
+  xray.update(avatar, true, 'through');
+  expect([head.children.length, blade.children.length]).toEqual([0, 2]);
+  expect((blade.children[1] as Mesh).material, 'one material for all').toBe(colour);
+  xray.update(avatar, false);
+  expect(blade.children).toHaveLength(0);
 });
 
 it('the line and the bobber show through what stands in front of them, once', () => {

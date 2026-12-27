@@ -232,7 +232,7 @@ export const HOLDS = {
   ladle: { arm: [-0.55, 0, 0.65], fore: [-0.6, 0, 0] },
   lute: { arm: [-0.45, 0, 0.6], fore: [-0.7, 0, 0] },
   rod: { arm: [-0.5, 0, 0.75], fore: [-0.5, 0, 0] },
-  hammer: { arm: [-0.2, 0, 0.6], fore: [-0.6, 0, 0] },
+  hammer: { arm: [-0.2, 0, 0.6], fore: [-1.3, 0, 0] },
 } as const satisfies Record<string, { arm: readonly [number, number, number]; fore: readonly [number, number, number] }>;
 export type HoldId = keyof typeof HOLDS;
 /** The hand pieces of the wardrobe (LEFT hand, baked into the doll: blocky/slots.ts HAND): the arm of a HOLDS line, mirrored, and how the piece stands
@@ -315,13 +315,14 @@ const TOOL_STRIKE: StrikeKeys = {
   hit: { armR: [-1.08, 0, 0.25], foreR: [-0.05, 0, 0], handR: [0.28, 0, 0], chest: [0.32, -0.22, 0], head: [-0.12, 0.14, 0], armL: [0.6, 0, -0.5], foreL: [-0.35, 0, 0], footL: 0.07, hipZ: -0.02, squash: 0.07, arc: 0.37 },
   recoil: { armR: [-1.2, 0, 0.33], foreR: [-0.2, 0, 0], handR: [0.36, 0, 0], chest: [0.22, -0.14, 0], head: [-0.06, 0.08, 0], armL: [0.42, 0, -0.42], foreL: [-0.35, 0, 0], footL: 0.07, hipZ: -0.02, squash: -0.02 },
 };
-/** The smith's blow: the anvil's top is as high as the doll's chin, so the arm works in front of the chest and up beside the head, the free hand by the anvil. */
+/** The smith's blow: the anvil's top is as high as the doll's chin, so the arm works straight ahead of its own shoulder and up beside the head: seen from
+ *  that side nothing is before the hammer (square/stallMarks.ts STAND_YAW). The free hand by the anvil. */
 const HAMMER_LEFT = { armL: [-0.75, 0, -0.3], foreL: [-0.55, 0, 0] } as const;
 const HAMMER_STRIKE: StrikeKeys = {
   rest: { ...HAMMER_LEFT, armR: [-1.4, 0, 0.8], foreR: [-0.5, 0, 0], handR: [0.75, 0, 0], chest: [0.05, 0.06, 0], head: [0.06, -0.04, 0], footL: 0.05 },
-  wind: { ...HAMMER_LEFT, armR: [-2.55, 0, 0.8], foreR: [-0.35, 0, 0], handR: [0.45, 0, 0], chest: [-0.1, 0.24, 0], head: [0.08, -0.18, 0], footL: 0.05, squash: -0.05 },
-  hit: { ...HAMMER_LEFT, armR: [-2.12, 0, -0.25], foreR: [-0.05, 0, 0], handR: [1.02, 0, 0], chest: [0.08, -0.12, 0], head: [0, 0.08, 0], footL: 0.05, squash: 0.03, arc: 0.45 },
-  recoil: { ...HAMMER_LEFT, armR: [-2.0, 0, 0.1], foreR: [-0.05, 0, 0], handR: [1.1, 0, 0], chest: [0.04, -0.1, 0], head: [-0.08, 0.08, 0], footL: 0.05, squash: -0.01 },
+  wind: { ...HAMMER_LEFT, armR: [-2.5, 0, 0.75], foreR: [-0.35, 0, 0], handR: [0.45, 0, 0], chest: [-0.1, 0.24, 0], head: [0.08, -0.18, 0], footL: 0.05, squash: -0.05 },
+  hit: { ...HAMMER_LEFT, armR: [-2.12, 0, 0.1], foreR: [-0.05, 0, 0], handR: [1.02, 0, 0], chest: [0.08, -0.12, 0], head: [0, 0.08, 0], footL: 0.05, squash: 0.03, arc: 0.1 },
+  recoil: { ...HAMMER_LEFT, armR: [-1.98, 0, 0.25], foreR: [-0.05, 0, 0], handR: [1.05, 0, 0], chest: [0.04, -0.1, 0], head: [-0.08, 0.08, 0], footL: 0.05, squash: -0.01 },
 };
 /** Fist jab with the same timing: cock the fist back, the whole body turns and steps into the blow, a small recoil, back. */
 const FIST_STRIKE: StrikeKeys = {
