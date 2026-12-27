@@ -1,6 +1,6 @@
 # PocketBarrel 3D roadmap
 
-> 27 Dec: LIVE is ee2a91bf3 (client; server fb4a552b7, SAVE 79). The bundle release after it is running, see vault 06 Team/Nu bezig. The ordered backlog under NOW below dates from 23 Dec.
+> 27 Dec: LIVE is 44ae1cbad (released 27 Dec ~03:52). Not yet live: see the NOW block and vault 06 Team/Nu bezig. The ordered backlog under NOW below dates from 23 Dec.
 
 **ORDER:** see 'Top 10' under NOW (23 Dec). The order line of 22 Dec is in ROADMAP-DONE.md.
 
@@ -31,10 +31,9 @@ Source of order: Game vault `06 Team/Bouwlijst.md` (kept by the manager; grows a
 - Team size, models and prompts: pixel-hotel-team/AREA-QUEUE.md. The old NOW block and round rules are word for word in ROADMAP-DONE.md, 'OLD NOW BLOCK, moved 22 Dec'.
 
 **NOW** (docs run 23 Dec; the live SERVER build was read from /api/health, that the site is the same commit comes from the manager; the listed ideas were searched for in the code and git log, nothing was played)
-- LIVE 27 Dec: ee2a91bf3 (client only; server fb4a552b7, SAVE 79). Older live history: docs/NEWS.md.
-- IN THE BUNDLE, NOT LIVE (27 Dec, release running): drag into stations and forge hammering, one control scheme with taupe buttons, pouring over your own shoulder, whole walls in mine and crypt, faster start (straight on the square), calmer HUD, run-exit and button fixes, small leftovers.
-- NOT IN THIS RELEASE: the one warm market on the square (reverted, a cosier square picture first) and the cooking pan view (being improved).
-- RUNNING 27 Dec: pan view improvement, forge close view, cosier square picture, release of the bundle.
+- LIVE 27 Dec ~03:52: 44ae1cbad (14464 tests green, site 200): drag into stations and forge hammering, one control scheme with taupe buttons, pouring over your own shoulder, whole walls in mine and crypt, faster start, calmer HUD, run-exit and button fixes, small leftovers. Older live history: docs/NEWS.md.
+- IN THE BUNDLE, NOT LIVE: the improved cooking pan close view (reverted out of the 44ae1cbad release, since improved) and the new square floor (owner said yes, 27 Dec).
+- OPEN: the forge close view is not good enough yet (arm stretched, hammer). The tool resting pose (arm down, tool pointing forward) is being built.
 - PARKED: claude/loop1-cheese-wip (5dc00034), half a ripening cheese: cheese.ts, ripeChoice.ts and houseGlance.ts are missing, and it still claims SAVE 70, which the woodland now uses. Take over the numbers, not the branch.
 - SHIP ORDER for the SAVE 71 bundle: full `npm run check` on the final head, migration 70 -> 71 tested, short play test, database backup, deploy with DEPLOY_SERVER=1 (server first), /api/health says 71, push main, load the site.
 
