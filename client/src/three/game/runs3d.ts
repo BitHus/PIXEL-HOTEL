@@ -129,6 +129,7 @@ export function setupRuns3d(h: Runs3dHooks) {
   const minePart: LazyPart<Mine3d> = lazyPart<Mine3d>({
     active: false,
     run: null,
+    bar: undefined, // the hotbar asks on the first frame, before this place's code is in
     enter: async (...a) => void ((await here(minePart)) && (await mine.enter(...a))),
     askEnter: async () => void ((await here(minePart)) && (await mine.askEnter())),
   }, async () => softened((await placeCode.mine()).setupMine3d({
@@ -152,6 +153,7 @@ export function setupRuns3d(h: Runs3dHooks) {
   const cryptPart: LazyPart<Crypt3d> = lazyPart<Crypt3d>({
     active: false,
     run: null,
+    bar: undefined, // the hotbar asks on the first frame, before this place's code is in
     enter: async (...a) => void ((await here(cryptPart)) && (await crypt.enter(...a))),
     askEnter: async () => void ((await here(cryptPart)) && (await crypt.askEnter())),
   }, async () => softened((await placeCode.crypt()).setupCrypt3d({
