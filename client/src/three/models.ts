@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 import { getFurnitureType, isPaletteName, paletteColor } from '@pixel-hotel/shared';
 import { U } from './kit.ts';
-import { fromBoxes, instance, type Build } from './models/common.ts';
+import { fromBoxes, instance, instanceAhead, type Build } from './models/common.ts';
+import type { Steps } from './models/finish.ts';
 import { TAVERN_MODELS, TAVERN_SURFACES } from './models/tavern.ts';
 import { KITCHEN_MODELS, KITCHEN_SURFACES } from './models/kitchen.ts';
 import { HOME_MODELS, HOME_SURFACES } from './models/home.ts';
@@ -96,14 +97,14 @@ function modelOfType(typeId: string): string | undefined {
   }
 }
 
-/** Builds the model for a furniture type (footprint in world px, as in the data). */
-export function furnitureModel(typeId: string, wPx: number, dPx: number): THREE.Group {
+/** The template key of a furniture model and what builds it (footprint in world px, as in the data). */
+function recipe(typeId: string, wPx: number, dPx: number): { key: string; build: (raw: THREE.Group) => void } {
   const w = wPx / U;
   const d = dPx / U;
   // EV3 event decor: a piece with modelOf draws that type's hand-made model (a reused model until it gets its own).
   const hand = HAND_MADE[typeId] ?? HAND_MADE[modelOfType(typeId) ?? ''];
   const tint = !HAND_MADE[typeId] && hand ? tintOfType(typeId) : undefined; // only reused models (modelOf) are tinted
-  const g = instance(`${typeId}:${wPx}x${dPx}`, (raw) => {
+  return { key: `${typeId}:${wPx}x${dPx}`, build: (raw) => {
     if (hand) {
       hand(raw, w, d);
       if (tint) tintModel(raw, tint);
@@ -113,7 +114,25 @@ export function furnitureModel(typeId: string, wPx: number, dPx: number): THREE.
       if (type) fromBoxes(raw, type);
       else fromBoxes(raw, { id: typeId, w: wPx, d: dPx, art: { boxes: [] } } as unknown as Parameters<typeof fromBoxes>[1]);
     }
-  });
+  } };
+}
+
+/** The template key of a furniture type at its own size. */
+export const furnitureKey = (typeId: string): string => {
+  const t = getFurnitureType(typeId);
+  return recipe(typeId, t.w, t.d).key;
+};
+/** The steps that build a furniture type's model ahead of time (models/prebuild.ts); null = it is there. */
+export function furnitureAhead(typeId: string): Steps<unknown> | null {
+  const t = getFurnitureType(typeId);
+  const r = recipe(typeId, t.w, t.d);
+  return instanceAhead(r.key, r.build);
+}
+
+/** Builds the model for a furniture type (footprint in world px, as in the data). */
+export function furnitureModel(typeId: string, wPx: number, dPx: number): THREE.Group {
+  const { key, build } = recipe(typeId, wPx, dPx);
+  const g = instance(key, build);
   g.userData.typeId = typeId;
   return g;
 }

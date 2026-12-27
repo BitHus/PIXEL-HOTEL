@@ -2,6 +2,7 @@
 // material and draw call: a block with eight free corners, a stack of round-cornered slices, a leaf, a rose, a wheel, a small coin.
 import * as THREE from 'three';
 import { type Craft, TONE, type Tone } from './craft.ts';
+import { settleFinish } from './finish.ts';
 import { TAU, type V3 } from './setCraft.ts';
 import { SHINE } from './shineGlsl.ts';
 
@@ -166,6 +167,7 @@ export function coin(c: Craft, r: number, h: number, tone: Tone, sides = 12, rin
 
 /** Takes the ragged wear off the edges of polished gold and silver in a finished group: treasure is new and clean. */
 export function polish(g: THREE.Object3D): void {
+  settleFinish();
   g.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
     const [fin, edge] = [o.geometry.getAttribute('aFin'), o.geometry.getAttribute('aEdge')];
