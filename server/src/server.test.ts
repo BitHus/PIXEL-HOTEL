@@ -1,10 +1,11 @@
 import type { AddressInfo } from 'node:net';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SAVE_VERSION, createNewPlayer, toSaveText } from '@pixel-hotel/shared';
 import { passwordProblem, usernameProblem } from './accounts.ts';
 import { loadConfig } from './config.ts';
 import { openDb, type Db } from './db.ts';
-import { createApiServer } from './http.ts';
+import { readDisk } from './disk.ts';
+import { createApiServer, createApp } from './http.ts';
 import { RateLimiter } from './rateLimit.ts';
 import { listBackups } from './saves.ts';
 
@@ -277,5 +278,33 @@ describe('cloud save', () => {
     const b = await register('Bobby');
     await put(a, saveText(now, 111));
     expect((await fetch(`${base}/api/save`, { headers: auth(b) })).status).toBe(404);
+  });
+});
+
+describe('D4: a disk that is almost full', () => {
+  it('makes no new accounts; who has one logs in and saves as always; the log says it once an hour', async () => {
+    let free = 600e6;
+    const config = loadConfig({ PB_BCRYPT_COST: '4', PB_IP_KEY: 'k' });
+    const server = createApiServer({ config, db, now: () => now, disk: () => ({ freeBytes: free, totalBytes: 40e9 }) });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    const mine = base;
+    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const token = await register('Alice');
+    free = 400e6;
+    const no = await post('/api/register', { username: 'Bobby', password: 'correct horse', age13: true });
+    expect([no.status, await no.json()]).toEqual([503, { error: 'server_full' }]);
+    expect((await post('/api/login', { username: 'Alice', password: 'correct horse' })).status).toBe(200);
+    expect((await put(token, saveText(now))).status).toBe(200);
+    await new Promise<void>((r) => server.close(() => r()));
+    base = mine;
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const app = createApp({ config, db, now: () => now, disk: () => ({ freeBytes: free, totalBytes: 40e9 }) });
+    app.sweep();
+    app.sweep();
+    expect(warn.mock.calls).toEqual([['disk: 99% used, 400 MB free']]);
+    warn.mockRestore();
+    expect(readDisk(':memory:')).toBeNull();
+    expect(readDisk('no/such/folder/pb.sqlite')).toBeNull();
+    expect(readDisk('package.json')!.freeBytes).toBeGreaterThan(0);
   });
 });

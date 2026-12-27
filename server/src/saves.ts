@@ -136,6 +136,23 @@ export function backupsToDrop(rows: readonly { revision: number; savedAt: number
   return rows.filter((r) => !keep.has(r.revision)).map((r) => r.revision);
 }
 
+/** D4: the backups of one account together (56 of them, but each may be as big as an upload). A full save is some 10 kB here, so play never gets near. */
+export const BACKUP_BYTES_MAX = 10_000_000;
+/** The newest backups that stay whatever they weigh. */
+const BACKUPS_ALWAYS = 3;
+
+/** D4: which backups go when all of them weigh too much. `rows` newest first; the newest 3 stay, then the older spread, then the other `recent` ones (minutes apart). Pure. */
+export function backupsOverWeight(rows: readonly { revision: number; bytes: number }[], recent: number, maxBytes = BACKUP_BYTES_MAX): number[] {
+  const cut = Math.max(BACKUPS_ALWAYS, recent);
+  let left = maxBytes;
+  const drop: number[] = [];
+  [...rows.slice(0, BACKUPS_ALWAYS), ...rows.slice(cut), ...rows.slice(BACKUPS_ALWAYS, cut)].forEach((r, i) => {
+    if (i < BACKUPS_ALWAYS || r.bytes <= left) left -= r.bytes;
+    else drop.push(r.revision);
+  });
+  return drop;
+}
+
 /** `backupsKept` = the newest replaced saves that always stay; `spread` also keeps older ones over time (off for guests). */
 export function putSave(db: Db, accountId: number, text: string, now: number, backupsKept: number, spread = true): PutResult {
   const file = parseFile(text) as { version: number; savedAt: unknown } | null;
@@ -163,6 +180,8 @@ export function putSave(db: Db, accountId: number, text: string, now: number, ba
       db.prepare('INSERT OR REPLACE INTO save_backups (account_id, revision, version, saved_at, blob) VALUES (?, ?, ?, ?, ?)').run(accountId, cur.revision, cur.version, cur.savedAt, cur.blob);
       const drop = db.prepare('DELETE FROM save_backups WHERE account_id = ? AND revision = ?');
       for (const revision of backupsToDrop(listBackups(db, accountId), backupsKept, spread)) drop.run(accountId, revision);
+      const sizes = db.prepare('SELECT revision, LENGTH(blob) AS bytes FROM save_backups WHERE account_id = ? ORDER BY revision DESC').all(accountId) as { revision: number; bytes: number }[];
+      for (const revision of backupsOverWeight(sizes, backupsKept)) drop.run(accountId, revision);
     }
     db.prepare('INSERT INTO saves (account_id, revision, version, saved_at, blob) VALUES (?, ?, ?, ?, ?) ON CONFLICT(account_id) DO UPDATE SET revision = excluded.revision, version = excluded.version, saved_at = excluded.saved_at, blob = excluded.blob').run(accountId, revision, file.version, savedAt, blob);
     return { ok: true, meta: { revision, version: file.version, savedAt }, ...(heavy ? { heavy } : {}) };

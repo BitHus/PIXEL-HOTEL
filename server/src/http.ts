@@ -10,6 +10,7 @@ import { deleteOwnAccount } from './accountDelete.ts';
 import { authenticate, checkLogin, createSession, endSession, knownAddress, hashIp, registerAccount } from './accounts.ts';
 import type { ServerConfig } from './config.ts';
 import type { Db } from './db.ts';
+import { DISK_WARN_USED, readDisk, type Disk } from './disk.ts';
 import { flagsOn, isOn } from './flags.ts';
 import { ackGift, claimGift, giftBox, pruneGifts, refuseGift, sendGift, setGiftsOff } from './gifts.ts';
 import { bigCatchState, claimBigCatch, pruneBigCatch, reelBigCatchPulls, reportBigCatchFish, type BigCatchError } from './bigCatch.ts';
@@ -32,6 +33,8 @@ export interface AppDeps {
   now: () => number;
   /** AD6: a cloud save of this account was stored (the live hub re-checks the look that account is seen in). */
   saveStored?: (accountId: number) => void;
+  /** D4: the disk of the database (tests pass their own). */
+  disk?: () => Disk | null;
   /** SEND OUT: a player was sent out of somebody's rooms (the live hub ejects at once, not at the next sweep). */
   roomsChanged?: () => void;
 }
@@ -133,6 +136,10 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
   // OPEN PUBLIC USE (7 Dec): new accounts per hour on the whole server, and password hashes running at once.
   const registerAll = new RateLimiter(config.registerPerHour, 3_600_000);
   let authBusy = 0;
+  const disk = deps.disk ?? (() => readDisk(config.dbPath));
+  let diskSaid = -Infinity;
+  /** D4: too little room on the disk for more accounts (every account may keep a save and its backups). */
+  const diskLow = (): boolean => (disk()?.freeBytes ?? Infinity) < config.diskMinFreeMb * 1_000_000;
   /** Runs one bcrypt-heavy step, or answers 429 when authBusyMax of them already run (a login flood cannot eat the one CPU). */
   const withAuthSlot = async <T,>(fn: () => Promise<T>): Promise<T> => {
     if (authBusy >= config.authBusyMax) throw new HttpError(429, 'rate_limited');
@@ -181,7 +188,7 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
       // S0 ONLINE TEST: while PB_INVITE is set, registering needs the invite word (compared in constant time).
       if (config.invite !== '' && !inviteMatches(body.invite, config.invite)) throw new HttpError(403, 'bad_invite');
       const count = (db.prepare('SELECT COUNT(*) AS n FROM accounts WHERE is_guest = 0').get() as { n: number }).n;
-      if (count >= config.accountsMax) throw new HttpError(503, 'server_full');
+      if (count >= config.accountsMax || diskLow()) throw new HttpError(503, 'server_full');
       if (!registerAll.take('all', t)) throw new HttpError(429, 'rate_limited');
       const r = await withAuthSlot(() => registerAccount(db, { username: body.username, password: body.password, age13: body.age13 }, config.bcryptCost, t));
       if (!r.ok) throw new HttpError(r.error === 'username_taken' ? 409 : 400, r.error);
@@ -213,6 +220,7 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
         return send(res, 200, { token: createSession(db, known, ipKey, config.sessionDays, t), guest: true }, origin);
       }
       if (guestCreatePerIp.blocked(ipKey, t) || guestCreatePerIpDay.blocked(ipKey, t)) throw new HttpError(429, 'rate_limited');
+      if (diskLow()) throw new HttpError(503, 'server_full');
       const r = createGuest(db, { device: body.device, age13: body.age13 }, { needAge: config.guestAgeAtStart, max: config.guestMax }, t);
       if (!r.ok) throw new HttpError(r.error === 'guests_full' ? 503 : 400, r.error);
       guestCreatePerIp.take(ipKey, t);
@@ -487,6 +495,11 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
     safely('prune big catch', () => void pruneBigCatch(db, t)); // L2e S3: big catch rows older than a week
     giftPerAccount.sweep(t); // AU-11
     safely('prune gifts', () => void pruneGifts(db, t)); // AU-5: handled gift rows older than 30 days
+    const d = disk();
+    if (d && d.freeBytes < d.totalBytes * (1 - DISK_WARN_USED) && t - diskSaid >= 3_600_000) {
+      diskSaid = t;
+      console.warn(`disk: ${Math.round((1 - d.freeBytes / d.totalBytes) * 100)}% used, ${Math.round(d.freeBytes / 1_000_000)} MB free`);
+    }
     // THE GUEST CLEANUP, once a day while guests are on (also by hand: adminCli.ts cleanup-guests).
     if (config.guestAccounts && t - lastGuestCleanup >= 86_400_000) {
       lastGuestCleanup = t;
