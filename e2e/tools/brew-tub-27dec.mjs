@@ -16,7 +16,7 @@ await page.addInitScript(() => {
 });
 try {
   await page.goto(`http://127.0.0.1:${port}/three.html?e2e&stage=0`, { timeout: 90000 });
-  await page.getByLabel('Display name').fill('Tess', { timeout: 60000 });
+  await page.getByLabel('Display name').fill('Tess', { timeout: 150000 });
   await page.getByText('Open my tavern', { exact: true }).dispatchEvent('click');
   await page.waitForFunction(() => window.__ph3d?.view.room.kind === 'shop', null, { timeout: 90000 });
   await page.waitForTimeout(3000);

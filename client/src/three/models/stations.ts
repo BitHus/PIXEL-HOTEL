@@ -27,8 +27,7 @@ const TUB_TURN = 0.75;
 const tubAt = (x: number, y: number, z: number): P3 => [x * Math.cos(TUB_TURN) + z * Math.sin(TUB_TURN), y, z * Math.cos(TUB_TURN) - x * Math.sin(TUB_TURN)];
 export const BREW_AIR: P3 = tubAt(0, 1.62, -0.13);
 /** A ready mug stands on the step stool before the tub. */
-const STOOL = [-0.65, 0.12] as const;
-export const BREW_MUG: P3 = tubAt(STOOL[0], 0.265, STOOL[1]);
+export const BREW_MUG: P3 = [-0.35, 0.265, 0.6];
 /** The lid: on the tub (0) to standing on the floor against its right side (1), in one bow over the rim. */
 const LID_WAY = [0, BREW_RIM, 0, 0.695, 1.95, -0.186, 0.580, 0.467, -0.155] as const;
 const LID_ON = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), TUB_TURN);
@@ -191,11 +190,11 @@ function tub(g: THREE.Group): void {
     c.tube([[0, t, 0.58], [0, t, 0.62], [0, t - 0.025, 0.655], [0, t - 0.1, 0.655]], 0.04, 'brass', 7);
     c.board(0.036, 0.07, 0.036, 'brassDark', 0, t + 0.03, 0.58, { edge: 0, trim: true });
     c.board(0.17, 0.042, 0.045, 'brass', 0, t + 0.08, 0.58, { edge: 0.012, trim: true });
-    // The step stool.
-    const [sx, sz] = STOOL;
-    c.board(0.38, 0.075, 0.24, 'setOakLit', sx, 0.19, sz, { edge: 0.022, grain: 'x' });
-    for (const s of [-1, 1]) c.board(0.075, 0.2, 0.19, 'setOakDark', sx + s * 0.13, 0, sz, { edge: 0.016, lean: [-s * 0.02, 0], grain: 'y' });
   });
+  // The step stool stands square, inside its own cell's width and clear of the doll before the tub.
+  const [sx, , sz] = BREW_MUG;
+  c.board(0.33, 0.075, 0.24, 'setOakLit', sx, 0.19, sz, { edge: 0.022, grain: 'x' });
+  for (const s of [-1, 1]) c.board(0.07, 0.2, 0.19, 'setOakDark', sx + s * 0.11, 0, sz, { edge: 0.016, lean: [-s * 0.02, 0], grain: 'y' });
   c.finish(g);
 
   part(g, 'lid', [0, BREW_RIM, 0], (q) => {
@@ -209,11 +208,11 @@ function tub(g: THREE.Group): void {
     q.turn([[0, 0], [0.045, 0], [0.05, 0.045], [0, 0.045]], 8, 'pale', 0, 0.315, 0);
   });
   // The foam of a ready brew: one crown over the rim, five domes, two fat drips down the front.
-  part(g, 'foam', [0, BREW_RIM - 0.05, 0], (q) => q.turn([[0, 0], [0.36, 0], [0.43, 0.06], [0.41, 0.13], [0.24, 0.2], [0, 0.22]], 14, 'foam'), { hidden: true, order: 0 });
+  part(g, 'foam', [0, BREW_RIM - 0.05, 0], (q) => q.turn([[0, 0], [0.4, 0], [0.49, 0.07], [0.46, 0.14], [0.26, 0.21], [0, 0.23]], 14, 'foam'), { hidden: true, order: 0 });
   for (const [i, [x, z, r]] of ([[-0.2, 0.17, 0.2], [0.2, 0.2, 0.19], [0.23, -0.16, 0.2], [-0.19, -0.19, 0.21], [0.0, 0.0, 0.22]] as const).entries())
     part(g, 'foam', [x, BREW_RIM + 0.03, z], (q) => lump(q, r, i === 4 ? 0.27 : 0.2, i % 2 ? 'cream' : 'foam', 0, 0, 0, 9), { hidden: true, order: i + 1 });
   for (const [i, [x, z, h]] of ([[-0.21, 0.43, 0.27], [0.24, 0.415, 0.36]] as const).entries())
-    part(g, 'foam', tubAt(x, BREW_RIM + 0.05, z), (q) => q.turn([[0, -h], [0.05, -h + 0.03], [0.062, -h + 0.08], [0.052, -h * 0.5], [0.09, -0.02], [0.06, 0.04], [0, 0.05]], 8, 'foam', 0, 0, 0.055), { hidden: true, order: 6 + i, rot: [0, TUB_TURN, 0] });
+    part(g, 'foam', tubAt(x, BREW_RIM + 0.07, z), (q) => q.turn([[0, -h], [0.05, -h + 0.03], [0.062, -h + 0.08], [0.052, -h * 0.5], [0.09, -0.02], [0.06, 0.04], [0, 0.05]], 8, 'foam', 0, 0, 0.055), { hidden: true, order: 6 + i, rot: [0, TUB_TURN, 0] });
   part(g, 'level', tubAt(0, 0.54, 0.552), (q) => q.board(0.115, BAND, 0.014, 'ale', 0, 0, 0, { edge: 0 }), { tall: 0.6, rot: [0, TUB_TURN, 0] });
 }
 
