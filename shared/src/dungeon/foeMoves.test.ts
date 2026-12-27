@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DIVE_PAST_PX, ENEMIES, FOE_BITE_FROM_LEVEL, FOE_BITE_MAX, FOE_BITE_PLUS, FOE_MOVES_ENABLED, LEAP_AIR_MS, MISS_OPEN_STAGGER_MS, PACK_WINDUPS_MAX, SWEEP_REACH_PX } from '../config.ts';
+import { DIVE_PAST_PX, ENEMIES, FOE_BITE_FROM_LEVEL, FOE_BITE_MAX, FOE_BITE_PLUS, FOE_MOVES_ENABLED, LEAP_AIR_MS, MISS_OPEN_STAGGER_MS, PACK_WINDUPS_MAX, QUAKE_LEN_PX, SWEEP_REACH_PX, TOLL_RADIUS_PX, TOLL_RING_PX } from '../config.ts';
 import { createNewPlayer } from '../newPlayer.ts';
 import { seededRng } from '../rng.ts';
 import type { Point } from '../types.ts';
@@ -33,9 +33,11 @@ const landed = (e: RunEvent): boolean => e.t === 'foe_land';
 const hurt = (ev: RunEvent[]): number => ev.filter((e) => e.t === 'enemy_hit').length;
 
 describe('C6: who has which blow', () => {
-  it('slimes leap, skeletons and mimics sweep, bats dive; the others and older runs keep theirs', () => {
+  it('slimes and mimics leap, skeletons sweep, bats dive, a warden cracks the floor, a bell tolls; the others and older runs keep theirs', () => {
     const on = { foeMoves: true as const };
     expect((['slime', 'twin_ooze', 'ooze_bit', 'skeleton', 'bat', 'tomb_ram', 'bone_king'] as const).map((kind) => foeMoveKind(on, { kind }))).toEqual(['leap', 'leap', 'leap', 'sweep', 'dive', null, null]);
+    expect((['lid_warden', 'bell_keeper'] as const).map((kind) => foeMoveKind(on, { kind }))).toEqual(['quake', 'toll']);
+    expect(foeMoveKind(on, { kind: 'skeleton', mimic: true })).toBe('leap');
     expect(foeMoveKind({}, { kind: 'slime' })).toBeNull();
     const old = play({ ...c6([enemyAt(1, at.x + 30, at.y, 'slime', 500)]), foeMoves: undefined }, (e) => e.t === 'enemy_hit');
     expect(old.ev.some(landed)).toBe(false);
@@ -154,10 +156,100 @@ describe('C6: the bat dives through you', () => {
   });
 });
 
+describe('blows in a row', () => {
+  /** Steps 60 px aside at every new wind-up; the moves that landed until the foe lies open (or hit). */
+  const lands = (e: Enemy, dodge: number): { r: DungeonRun; moves: string[]; hits: number; ev: RunEvent[] } => {
+    let n = 0;
+    let side = 1;
+    let mine: unknown;
+    const { r, ev } = play(c6([e]), (x) => x.t === 'opened' || x.t === 'enemy_hit', (x) => {
+      const m = x.enemies[0]!.move;
+      if (!m || m === mine || n >= dodge) return null;
+      mine = m;
+      n++;
+      side = -side;
+      return { x: at.x, y: x.player.y + side * 60 };
+    });
+    return { r, moves: ev.flatMap((x) => (x.t === 'foe_land' ? [x.move] : [])), hits: hurt(ev), ev };
+  };
+  const twin = (): Enemy => enemyAt(1, at.x + 60, at.y, 'twin_ooze', 500);
+  const mimic = (): Enemy => ({ ...enemyAt(1, at.x + 60, at.y, 'skeleton', 500), mimic: true });
+
+  it('a twin ooze hops twice, a mimic three times; only then they lie open', () => {
+    for (const [foe, hops] of [[twin(), 2], [mimic(), 3]] as const) {
+      const got = lands(foe, 9);
+      expect(got.moves).toEqual(Array(hops).fill('leap'));
+      expect(got.hits).toBe(0);
+      expect(got.ev.some((x) => x.t === 'opened')).toBe(true);
+      expect(got.r.enemies[0]!.hops).toBeUndefined();
+      expect(got.r.enemies[0]!.staggerMs).toBe(MISS_OPEN_STAGGER_MS);
+    }
+  });
+
+  it('a hop that hits ends the row: never two hits from one row', () => {
+    for (const foe of [twin(), mimic()]) {
+      const got = lands(foe, 1);
+      expect(got.moves).toHaveLength(2);
+      expect(got.hits).toBe(1);
+      expect(got.r.enemies[0]!.hops).toBeUndefined();
+      expect(got.r.enemies[0]!.cooldownMs).toBeGreaterThan(500);
+    }
+  });
+
+  it('running out of the row ends it, a finisher breaks it', () => {
+    const first = play(c6([mimic()]), landed, (x) => (x.enemies[0]!.move ? { x: at.x, y: at.y + 60 } : null)).r;
+    expect(first.enemies[0]!.hops).toBe(1);
+    let away: DungeonRun = { ...first, player: { ...first.player, x: at.x - 140, y: at.y - 100 } };
+    for (let t = 0; t < 300; t += 100) away = step(away, [], 100, seededRng(1));
+    expect(away.enemies[0]!.hops).toBeUndefined();
+    expect(away.enemies[0]!.windupMs).toBe(0);
+    let r: DungeonRun = { ...first, player: { ...first.player, x: first.enemies[0]!.x, y: first.enemies[0]!.y + 34, openUntil: first.timeMs + 5000 } };
+    r = step(r, [{ t: 'attack', id: 1 }], 100, seededRng(1));
+    expect(r.enemies[0]!.hops).toBeUndefined();
+    expect(r.enemies[0]!.staggerMs).toBeGreaterThan(0);
+  });
+});
+
+describe('the Lid Warden cracks the floor', () => {
+  const foe = (): Enemy[] => [enemyAt(1, at.x + 60, at.y, 'lid_warden', 500)];
+  const spotAt = (ahead: number, side: number) => (x: DungeonRun): Point | null => {
+    const e = x.enemies[0]!;
+    return e.move?.locked ? { x: e.x + e.move.dx * ahead - e.move.dy * side, y: e.y + e.move.dy * ahead + e.move.dx * side } : null;
+  };
+
+  it('stepping back is no use, one step beside the line is', () => {
+    expect(hurt(play(c6(foe()), landed, spotAt(QUAKE_LEN_PX - 20, 0)).ev)).toBe(1);
+    const { ev } = play(c6(foe()), landed, spotAt(40, 24));
+    expect(hurt(ev)).toBe(0);
+    expect(ev.some((e) => e.t === 'opened')).toBe(true);
+  });
+});
+
+describe('the Bell Keeper tolls in two beats', () => {
+  const foe = (): Enemy[] => [{ ...enemyAt(1, at.x + 34, at.y, 'bell_keeper', 500), rang: true }];
+  /** Where you stand during the first and the second beat (px left of it). */
+  const beats = (one: number, two: number) => play(c6(foe()), (e) => e.t === 'opened' || e.t === 'enemy_hit' || e.t === 'enemy_miss', (x) => {
+    const e = x.enemies[0]!;
+    return e.move ? { x: e.x - (e.move.kind === 'ring' ? two : one), y: e.y } : null;
+  }).ev;
+
+  it('out for the first, in for the second', () => {
+    const near = TOLL_RADIUS_PX - 10;
+    const mid = TOLL_RADIUS_PX + 10;
+    expect(hurt(beats(near, near))).toBe(1);
+    expect(hurt(beats(mid, mid))).toBe(1);
+    const good = beats(mid, near);
+    expect(hurt(good)).toBe(0);
+    expect(good.flatMap((e) => (e.t === 'foe_land' ? [e.move] : []))).toEqual(['toll', 'ring']);
+    expect(good.some((e) => e.t === 'opened')).toBe(true);
+    expect(hurt(beats(mid, TOLL_RING_PX + 5))).toBe(0);
+  });
+});
+
 describe('C6: together', () => {
   it('a roll through any of them opens it', () => {
-    for (const kind of ['slime', 'skeleton', 'bat'] as const) {
-      let r = play(c6([{ ...enemyAt(1, at.x + 38, at.y, kind, 500), awake: true }]), (e) => e.t === 'windup').r;
+    for (const kind of ['slime', 'skeleton', 'bat', 'twin_ooze', 'lid_warden', 'bell_keeper'] as const) {
+      let r = play(c6([{ ...enemyAt(1, at.x + 38, at.y, kind, 500), awake: true, rang: true }]), (e) => e.t === 'windup').r;
       while (r.enemies[0]!.windupMs > 100) r = step(r, [], 100, seededRng(1));
       const ev: RunEvent[] = [];
       r = step(r, [{ t: 'dodge', dx: 1, dy: 0 }], 100, seededRng(1));

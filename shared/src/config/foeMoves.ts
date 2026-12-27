@@ -28,6 +28,29 @@ export const DIVE_PAST_PX = 56;
 export const DIVE_SPEED_PX_S = 300;
 export const DIVE_HIT_PX = 17;
 
+// IN A ROW (27 Dec): the twin ooze and the mimic leap again when you stepped out, onto your NEW spot; a hop that hits, or one you rolled
+// through, ends the row. Only the last miss leaves them open. Safe place: keep walking, strike after the last one.
+/** The wind-up (ms) of every hop after the first; the rest between two hops, in which it stands still. */
+export const TWIN_HOPS_MS: readonly number[] = [700];
+export const MIMIC_HOPS_MS: readonly number[] = [500, 500];
+export const HOP_REST_MS = 200;
+/** The mimic pounces from nearer than a slime, on a smaller spot (px). */
+export const MIMIC_RANGE_PX = 72;
+export const LEAP_RADIUS_MIMIC_PX = 30;
+
+// QUAKE (lid warden): the maul comes down and a crack runs straight ahead. Safe place: beside the line; stepping back is no use.
+/** It strikes from this far (px); the crack runs this long (or to the first wall) and hurts this near its line. It turns with you until QUAKE_LOCK_MS before the blow. */
+export const QUAKE_RANGE_PX = 72;
+export const QUAKE_LEN_PX = 128;
+export const QUAKE_HIT_PX = 18;
+export const QUAKE_LOCK_MS = 400;
+
+// TOLL (bell keeper): two beats, ding and dong. First the circle round it, then the wide ring outside that circle. Safe place: step out, then back in.
+export const TOLL_RADIUS_PX = 48;
+export const TOLL_RING_PX = 100;
+/** The wind-up of the second beat (ms). */
+export const TOLL_RING_MS = 900;
+
 // THE ANSWER PAYS: a blow you stepped out of leaves its owner open (it reels MISS_OPEN_STAGGER_MS and the next hit within DODGE_OPEN_MS is
 // a finisher, as after a roll through a blow), but only while you stay this near (px): running away opens nothing.
 export const MISS_OPEN_STAGGER_MS = 700;

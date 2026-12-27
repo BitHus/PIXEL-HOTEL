@@ -643,7 +643,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         }
         // C6: an enemy's own blow comes down: its shape blinks, and each lands in its own way.
         case 'foe_land': {
-          tells.land(e.enemyId, clockS);
+          const shape = tells.land(e.enemyId, clockS);
           const at = { x: e.x / U, z: e.y / U };
           if (e.move === 'leap') {
             fx.puff(at, '#8b9bb4', prefersReducedMotion());
@@ -653,6 +653,14 @@ export function setupCrypt3d(h: Crypt3dHooks) {
             foeSlashAt = at;
             foeSlash.play(3, at.x, at.z, e.dx, e.dy, clockS);
             audio3d.fight('swing', 1);
+          } else if (e.move === 'quake') {
+            // The crack runs away from the maul: dust along the line, up to where it stops.
+            for (const k of [0.25, 0.6, 0.95]) fx.puff({ x: at.x + e.dx * (shape?.len ?? 1) * k, z: at.z + e.dy * (shape?.len ?? 1) * k }, '#8b9bb4', prefersReducedMotion());
+            h.sfx?.('punch', 0.1);
+            shake = Math.max(shake, 0.12);
+          } else if (e.move === 'toll' || e.move === 'ring') {
+            audio3d.fight('bell');
+            shake = Math.max(shake, 0.05);
           }
           break;
         }

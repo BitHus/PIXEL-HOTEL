@@ -263,8 +263,10 @@ export interface Enemy {
   boss?: BossState;
   /** C1 FIGHT 2 (fight2.ts, run.fight2 only): ms it still reels from a finisher: it neither walks nor attacks. Missing = not staggered. */
   staggerMs?: number;
-  /** C6 (foeMoves.ts, run.foeMoves only): the blow it is making (leap, sweep, dive). Missing = none. */
+  /** C6 (foeMoves.ts, run.foeMoves only): the blow it is making (foeMoves.ts). Missing = none. */
   move?: FoeMove;
+  /** Blows of a row that already missed (twin ooze, mimic, bell keeper). Missing = not in a row. */
+  hops?: number;
   /** MORE MONSTERS (moreMobs.ts). hid: a mite that still is a rock, a worm under the floor. upMs: how long the worm stays up / the mite still runs.
    *  spot: where the worm comes up. vein: the node cell the beetle leads to. */
   hid?: true;

@@ -305,7 +305,7 @@ function bellTick(r: DungeonRun, e: Enemy, grid: NavGrid): boolean {
     r.events.push({ t: 'bell', enemyId: e.id, called: pack?.members.length ?? 0 });
     return true;
   }
-  if (e.rang || e.windupMs > 0) return false;
+  if (e.rang || e.windupMs > 0 || e.hops) return false;
   if ((e.bellWaitMs ?? 0) > 0) {
     e.bellWaitMs = Math.max(0, e.bellWaitMs! - TICK);
     return false;

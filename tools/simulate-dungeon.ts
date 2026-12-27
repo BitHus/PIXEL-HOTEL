@@ -211,10 +211,11 @@ function moveDodge(run: DungeonRun, clickMs: number): DungeonInput | null {
   for (const e of run.enemies) {
     const m = e.move;
     if (!m || e.hp <= 0 || (m.leftPx === undefined && (e.windupMs <= 0 || e.windupMs > clickMs + 100)) || !foeMoveReaches(e, m, p)) continue;
-    if (m.kind === 'dive') return { t: 'dodge', dx: -m.dy, dy: m.dx };
+    if (m.kind === 'dive' || m.kind === 'quake') return { t: 'dodge', dx: -m.dy, dy: m.dx };
     const from = m.kind === 'leap' ? m : e;
     const d = distance(from, p);
-    return d > 1 ? { t: 'dodge', dx: (p.x - from.x) / d, dy: (p.y - from.y) / d } : { t: 'dodge', dx: -m.dy, dy: m.dx };
+    const way = m.kind === 'ring' ? -1 : 1; // the bell's second beat: back in
+    return d > 1 ? { t: 'dodge', dx: (way * (p.x - from.x)) / d, dy: (way * (p.y - from.y)) / d } : { t: 'dodge', dx: -m.dy, dy: m.dx };
   }
   return null;
 }
