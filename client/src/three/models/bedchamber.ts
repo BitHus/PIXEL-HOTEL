@@ -175,8 +175,8 @@ function warmingPan(g: THREE.Group): void {
   dot(g, 0.027, iron('gold'), 0, 0.98, WALL + 0.21);
 }
 
-// ---- BOX BED (rare): the cupboard bed of the sheet setmeubels (models/setCraft.ts). T13-2: the roof and its front board are ONE live part (lid):
-// room/bedchamberLife3d.ts hides it while the own avatar lies inside, so the sleeper shows from the tilted camera. ----
+// ---- BOX BED (rare): the cupboard bed of the sheet setmeubels (models/setCraft.ts). T13-2: the roof and the boarded walls are ONE live part (lid):
+// room/bedchamberLife3d.ts hides it while the own avatar lies inside, so the sleeper shows from every side. ----
 const boxBed = (g: THREE.Group): void => boxBedCraft(g, live(g, 0, 0, 0, 'lid'));
 
 // ---- STARCANOPY BED (ultra rare): a moon-silver bed with white sheets and a buttoned quilt, four gilded posts with bead finials, a

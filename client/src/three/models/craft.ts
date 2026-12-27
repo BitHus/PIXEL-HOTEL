@@ -28,7 +28,7 @@ export const TONE = {
   // The castle's great hall (castle/hallCraft.ts, from the sheet zaal): warm grey dressed stone in three shades with its joint, carved oak and its lit leaves, deep red wool.
   ashlar: '#a8a299', ashlarPale: '#bdb7ad', ashlarDark: '#938d85', ashlarJoint: '#66615a', castleOak: '#875a38', castleOakLit: '#a57347', castleOakDark: '#62402a', wool: '#97212f', woolDark: '#701a25',
   // The set pieces (models/setCraft.ts, from the sheet setmeubels): dark neutral oak, blue-grey iron.
-  setOak: '#74523c', setOakLit: '#83604a', setOakDark: '#5b4335', setIron: '#5a6776', setIronLit: '#7f8c9a',
+  setOak: '#8a6349', setOakLit: '#9a735a', setOakDark: '#6b5041', setOakDeep: '#7d5a45', setIron: '#6c7a8a', setIronLit: '#93a0ae',
 } as const;
 export type Tone = keyof typeof TONE;
 type Axis = 'x' | 'y' | 'z';
@@ -37,7 +37,7 @@ type V3 = readonly [number, number, number];
 const MADE_OF: Partial<Record<Tone, FinishMat>> = {
   tarn: 'wood', amber: 'wood', russet: 'wood', wainscot: 'wood', russetLit: 'wood', pewter: 'iron', honey: 'wood', oak: 'wood', chestnut: 'wood', walnut: 'wood', pale: 'wood', dark: 'wood', plum: 'wood', petrol: 'iron', steel: 'iron', brass: 'brass', brassDark: 'brass', wax: 'wax',
   iron: 'iron', ironPale: 'iron', ironDark: 'iron', copper: 'brass', copperLit: 'brass', copperShine: 'brass', vatStave: 'wood', cast: 'iron', castLit: 'iron', castTop: 'iron', vatOak: 'wood', vatOakDark: 'wood', brickRed: 'stone', brickRedLit: 'stone', brickDeep: 'stone', joint: 'stone', brick: 'stone', brickPale: 'stone', clay: 'stone', clayPale: 'stone', stone: 'stone', stonePale: 'stone',
-  ashlar: 'stone', ashlarPale: 'stone', ashlarDark: 'stone', ashlarJoint: 'stone', castleOak: 'wood', castleOakLit: 'wood', castleOakDark: 'wood', setOak: 'wood', setOakLit: 'wood', setOakDark: 'wood', setIron: 'iron', setIronLit: 'iron',
+  ashlar: 'stone', ashlarPale: 'stone', ashlarDark: 'stone', ashlarJoint: 'stone', castleOak: 'wood', castleOakLit: 'wood', castleOakDark: 'wood', setOak: 'wood', setOakLit: 'wood', setOakDark: 'wood', setOakDeep: 'wood', setIron: 'iron', setIronLit: 'iron',
 };
 const matOf = (t: Tone): FinishMat => MADE_OF[t] ?? 'plain';
 const isMetal = (t: Tone): boolean => matOf(t) === 'iron' || matOf(t) === 'brass';

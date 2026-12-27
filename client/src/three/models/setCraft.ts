@@ -10,7 +10,7 @@ import { skin } from './shopCraft.ts';
 
 type V3 = readonly [number, number, number];
 const TAU = Math.PI * 2;
-const OAKS: readonly Tone[] = ['setOak', 'setOakLit', 'setOak', 'setOakDark', 'setOakLit'];
+const OAKS: readonly Tone[] = ['setOak', 'setOakLit', 'setOak', 'setOakDeep', 'setOakLit'];
 
 // ---------- parts ----------
 
@@ -39,7 +39,7 @@ const at = (p: V3, rot: V3 = [0, 0, 0]): THREE.Matrix4 => new THREE.Matrix4().ma
 /** A wrapped sweet lying along x: a striped or plain ball, both paper ends twisted and fanned out. r = the ball. */
 function sweet(g: THREE.Object3D, p: V3, r: number, tones: readonly [Tone, Tone], long = 1): void {
   const l = r * long;
-  wrapped(g, at(p, [0, Math.PI / 2, 0]), [[0, -l * 1.86], [r * 0.72, -l * 1.9, 0.12], [r * 0.24, -l * 1.06], [r * 0.86, -l * 0.6], [r, 0], [r * 0.86, l * 0.6], [r * 0.24, l * 1.06], [r * 0.72, l * 1.9, 0.12], [0, l * 1.86]], 8, tones[0] === tones[1] ? 0 : 0.5, (u) => tones[Math.floor(u * 4) % 2]!);
+  wrapped(g, at(p, [0, Math.PI / 2, 0]), [[0, -l * 1.86], [r * 0.72, -l * 1.9, 0.12], [r * 0.24, -l * 1.04], [r * 0.82, -l * 0.68], [r, -l * 0.25], [r, l * 0.25], [r * 0.82, l * 0.68], [r * 0.24, l * 1.04], [r * 0.72, l * 1.9, 0.12], [0, l * 1.86]], 8, tones[0] === tones[1] ? 0 : 0.5, (u) => tones[Math.floor(u * 4) % 2]!);
 }
 
 // ---------- 1. the box bed (2 x 3) ----------
@@ -48,15 +48,17 @@ const BED = { x: 0.855, z: 1.355, low: 2.42, slope: 0.105 } as const;
 /** The top of the bed's walls at z: the roof falls to the back. */
 const wallTop = (z: number): number => BED.low + (z + 1.45) * BED.slope;
 
-/** The cupboard bed. `lid` = the live part with the roof and its front board (hidden while the own avatar lies inside). */
+/** The cupboard bed. `lid` = the live part with the roof, the boarded walls and what hangs on them. It hides while the own avatar lies inside: then the bed
+ * stands open between its posts and the sleeper shows from every side. */
 export function boxBedCraft(g: THREE.Group, lid: THREE.Group): void {
   const c = new Craft();
+  const r = new Craft();
   const tilt = -Math.atan(BED.slope);
   // The plinth: a thick dark foot with iron nails.
-  c.board(1.98, 0.26, 2.98, 'setOakDark', 0, 0, 0, { edge: 0.035, grain: 'z' });
+  c.board(1.96, 0.26, 2.96, 'setOakDark', 0, 0, 0, { edge: 0.035, grain: 'z' });
   for (const s of [-1, 1]) {
-    for (const x of [-0.5, 0.5]) c.stud([x, 0.13, s * 1.49], [0, 0, s], 0.026, 'setIronLit');
-    for (const z of [-1, 0, 1]) c.stud([s * 0.99, 0.13, z], [s, 0, 0], 0.026, 'setIronLit');
+    for (const x of [-0.5, 0.5]) c.stud([x, 0.13, s * 1.48], [0, 0, s], 0.026, 'setIronLit');
+    for (const z of [-1, 0, 1]) c.stud([s * 0.98, 0.13, z], [s, 0, 0], 0.026, 'setIronLit');
   }
   // Four posts in iron shoes.
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
@@ -68,23 +70,23 @@ export function boxBedCraft(g: THREE.Group, lid: THREE.Group): void {
   }
   // The walls: one row of boards, seen from both sides, under a rail that follows the roof.
   for (const s of [-1, 1]) {
-    planks(c, 2.52, 0, s * 0.875, 0.25, 0, 8, OAKS, 0.07, true, (i) => wallTop(-1.26 + 0.315 * (i + 0.5)) - 0.34);
-    c.at([s * 0.87, wallTop(0) - 0.09, 0], [tilt, 0, 0], 1, () => c.board(0.14, 0.16, 2.56, 'setOakLit', 0, -0.08, 0, { edge: 0 }));
+    planks(r, 2.52, 0, s * 0.875, 0.25, 0, 8, OAKS, 0.07, true, (i) => wallTop(-1.26 + 0.315 * (i + 0.5)) - 0.34);
+    r.at([s * 0.87, wallTop(0) - 0.09, 0], [tilt, 0, 0], 1, () => r.board(0.14, 0.16, 2.56, 'setOakLit', 0, -0.08, 0, { edge: 0 }));
     // The round window: a turned oak ring round dim glass with an iron cross.
     const [x, y, z] = [s * 0.905, 1.62, 0.12];
     const rot: V3 = [0, 0, (-s * Math.PI) / 2];
-    c.turn([[0.15, 0], [0.235, 0], [0.225, 0.06], [0.165, 0.06], [0.15, 0]], 12, 'setOakLit', x, y, z, { rot, trim: true });
-    c.turn([[0.165, 0], [0.165, 0.014], [0, 0.014]], 12, 'tarn', x, y, z, { rot, trim: true });
-    c.board(0.02, 0.31, 0.026, 'setIron', x + s * 0.018, y - 0.155, z, { edge: 0, trim: true });
-    c.board(0.016, 0.026, 0.31, 'setIron', x + s * 0.018, y - 0.013, z, { edge: 0, trim: true });
+    r.turn([[0.15, 0], [0.235, 0], [0.225, 0.06], [0.165, 0.06], [0.15, 0]], 12, 'setOakLit', x, y, z, { rot, trim: true });
+    r.turn([[0.165, 0], [0.165, 0.014], [0, 0.014]], 12, 'tarn', x, y, z, { rot, trim: true });
+    r.board(0.02, 0.31, 0.026, 'setIron', x + s * 0.018, y - 0.155, z, { edge: 0, trim: true });
+    r.board(0.016, 0.026, 0.31, 'setIron', x + s * 0.018, y - 0.013, z, { edge: 0, trim: true });
   }
-  planks(c, 1.52, wallTop(-1.38) - 0.34, 0, 0.25, -1.375, 6, OAKS, 0.07);
-  c.board(1.52, 0.16, 0.14, 'setOakLit', 0, wallTop(-1.38) - 0.2, -1.37, { edge: 0 });
+  planks(r, 1.52, wallTop(-1.38) - 0.34, 0, 0.25, -1.375, 6, OAKS, 0.07);
+  r.board(1.52, 0.16, 0.14, 'setOakLit', 0, wallTop(-1.38) - 0.2, -1.37, { edge: 0 });
   // The front: two sliding doors pushed aside, hung from an iron rail, each with a grip hole.
-  const [dw, dz, dh] = [0.36, 1.355, 1.86];
+  const [dw, dz, dh] = [0.33, 1.355, 1.86];
   c.tube([[-0.76, 2.27, 1.44], [0.76, 2.27, 1.44]], 0.026, 'setIronLit', 6);
   for (const s of [-1, 1]) {
-    const x = s * 0.56;
+    const x = s * 0.585;
     planks(c, dw, dh, x, 0.275, dz, 2, s < 0 ? ['setOakLit', 'setOak'] : ['setOak', 'setOakLit'], 0.07);
     c.board(0.075, 0.26, 0.012, 'dark', x - s * 0.1, 1.12, dz + 0.034, { edge: 0, trim: true });
     c.board(0.12, 0.26, 0.05, 'setIron', x, 2.07, dz + 0.055, { edge: 0, grain: 'y' });
@@ -97,12 +99,12 @@ export function boxBedCraft(g: THREE.Group, lid: THREE.Group): void {
   c.board(0.98, 0.15, 0.44, 'foam', -0.12, 0.47, -1.02, { edge: 0.055, rot: [0.14, 0.05, 0] });
   c.board(1.56, 0.05, 0.24, 'foam', 0, 0.52, -0.44, { edge: 0 });
   // A shelf for the candle on the back wall.
-  c.board(0.62, 0.05, 0.24, 'setOakLit', 0.3, 1.42, -1.23, { edge: 0 });
-  c.board(0.05, 0.16, 0.16, 'setOak', 0.3, 1.27, -1.27, { edge: 0 });
-  c.turn([[0, 0], [0.09, 0], [0.1, 0.03], [0, 0.024]], 7, 'setIronLit', 0.36, 1.468, -1.21);
-  c.turn([[0.045, 0], [0.043, 0.16], [0, 0.15]], 7, 'wax', 0.36, 1.485, -1.21);
+  r.board(0.62, 0.05, 0.24, 'setOakLit', 0.3, 1.42, -1.23, { edge: 0 });
+  r.board(0.05, 0.16, 0.16, 'setOak', 0.3, 1.27, -1.27, { edge: 0 });
+  r.turn([[0, 0], [0.09, 0], [0.1, 0.03], [0, 0.024]], 7, 'setIronLit', 0.36, 1.468, -1.21);
+  r.turn([[0.045, 0], [0.043, 0.16], [0, 0.15]], 7, 'wax', 0.36, 1.485, -1.21);
   c.finish(g);
-  dot(g, 0.028, glow('butter', 1.4), 0.36, 1.665, -1.21).scale.y = 1.6;
+  dot(lid, 0.028, glow('butter', 1.4), 0.36, 1.665, -1.21).scale.y = 1.6;
   // The quilt: stuffed squares, stitched down between them, hanging over the foot of the mattress. Its top stays under BED_TOP.
   const [cols, rows] = [8, 10];
   skin(g, (u, v) => {
@@ -113,8 +115,7 @@ export function boxBedCraft(g: THREE.Group, lid: THREE.Group): void {
     return [(0.5 - u) * 1.58, 0.53 + puff - side - foot, -0.4 + Math.min(1.64, v * 1.86) + (j === rows ? 0.03 : 0)];
   }, cols, rows, () => 'wine', { shade: (i, j) => (i % 2 && j % 2 ? 1.12 : i % 2 || j % 2 ? 0.94 : 0.78) });
 
-  // The lid.
-  const r = new Craft(0);
+  // The roof.
   r.at([0, wallTop(0) + 0.07, 0], [tilt, 0, 0], 1, () => {
     for (let i = 0; i < 6; i++) r.board(0.321, 0.13, 2.96, OAKS[i % 5]!, -0.8025 + i * 0.321, -0.065, 0, { edge: 0, grain: 'z' });
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
@@ -190,16 +191,17 @@ export function glazedTableCraft(g: THREE.Group, w: number, d: number): void {
   }
   c.board(1.0, 0.14, 0.13, 'setOak', 0, 0.23, 0, { edge: 0.02, streaks: 2, cuts: 2 });
   c.board(w * 0.9, 0.13, d * 0.78, 'setOak', 0, 0.57, 0, { edge: 0.02, streaks: 3, cuts: 3 });
-  // The flat of the sugar: what stands on the table stands on this.
   const [hx, hz] = [0.93, 0.44];
-  c.board(1.78, 0.09, 0.8, 'foam', 0, 0.69, 0, { edge: 0 });
   c.finish(g);
-  // Its edge: a round shoulder and a hem of drops, no two next to each other as long, tucked back under against the wood.
-  const drop = [0.03, 0.14, 0.05, 0.02, 0.19, 0.07, 0.03, 0.11, 0.02, 0.05, 0.16, 0.04];
-  const flat = [16, 7]; // steps along a long and a short side
-  const round = 3;
+  // The middle of the sugar, a hair under the rim that lies round it.
+  skin(g, (u, v) => [(u - 0.5) * 1.5, 0.7785, (0.5 - v) * 0.6], 1, 1, () => 'foam');
+  // The rest is one skin: a flat rim, a round shoulder and a hem of round drops, no two next to each other as long, tucked back under against the wood.
+  const drop = [0.13, 0.05, 0.2, 0.09, 0.16, 0.04, 0.11];
+  const bow = [0, 0.82, 1, 0.82]; // one drop is four steps wide
+  const flat = [21, 9]; // steps along a long and a short side
+  const round = 2;
   const per = 2 * (flat[0]! + flat[1]!) + 4 * round;
-  const [ix, iz, r] = [0.8, 0.31, 0.13];
+  const [ix, iz, r] = [0.81, 0.32, 0.12];
   /** A walk round the top: [x, z, out x, out z], counter-clockwise seen from below, so the skin looks outward. */
   const ring: [number, number, number, number][] = [];
   for (let q = 0; q < 4; q++) {
@@ -213,13 +215,13 @@ export function glazedTableCraft(g: THREE.Group, w: number, d: number): void {
   }
   skin(g, (u, v) => {
     const i = Math.round(u * per) % per;
-    const j = Math.round(v * 6);
+    const j = Math.round(v * 5);
     const [x, z, ox, oz] = ring[i]!;
-    const long = drop[i % drop.length]!;
-    const [e, y] = ([[r - 0.055, 0.78], [r - 0.04, 0.78], [r - 0.008, 0.765], [r, 0.735], [r, 0.7 - long * 0.75], [r - 0.016, 0.66 - long], [r - 0.06, 0.665 - long * 0.9]] as const)[j]!;
-    if (j === 0) return [Math.sign(x) * Math.min(0.889, Math.abs(x + ox * e)), 0.7795, Math.sign(z) * Math.min(0.399, Math.abs(z + oz * e))];
+    if (j === 0) return [(x + ox * r) * 0.72, 0.78, (z + oz * r) * 0.6];
+    const long = 0.02 + drop[(i >> 2) % drop.length]! * bow[i % 4]!;
+    const [e, y] = ([[r - 0.045, 0.78], [r - 0.01, 0.765], [r, 0.73], [r - 0.004, 0.675 - long], [r - 0.06, 0.685 - long * 0.9]] as const)[j - 1]!;
     return [Math.max(-hx, Math.min(hx, x + ox * e)), y, Math.max(-hz, Math.min(hz, z + oz * e))];
-  }, per, 6, () => 'foam', { shade: (_, j) => (j === 6 ? 0.7 : j === 5 ? 0.9 : 1) });
+  }, per, 5, () => 'foam', { shade: (_, j) => (j === 5 ? 0.7 : j === 4 ? 0.92 : 1) });
   // A sweet on every outward face of the legs.
   for (const s of [-1, 1]) {
     sweet(g, [s * lx, 0.34, 0.35], 0.078, ['oxblood', 'cream']);
@@ -235,7 +237,7 @@ export function glazedTableCraft(g: THREE.Group, w: number, d: number): void {
 
 /** A stoppered jar full of round sweets, seen from the front (behind it is the back of the cupboard). r = its half width, 0.42 high. */
 function jar(c: Craft, x: number, y: number, z: number, tone: Tone): void {
-  c.turn([[0.155, 0], [0.165, 0.035], [0.15, 0.05]], 7, 'glass', x, y, z);
+  c.turn([[0.155, 0], [0.165, 0.035], [0.15, 0.05], [0, 0.05]], 7, 'glass', x, y, z);
   c.board(0.24, 0.24, 0.12, tone, x, y + 0.035, z, { edge: 0 });
   // Three rows of sweets against the glass: half balls that look outward.
   for (let row = 0; row < 3; row++) for (let i = 0; i < 3 - (row % 2); i++) {
@@ -254,7 +256,7 @@ export function sweetShelfCraft(g: THREE.Group, w: number): void {
     planks(c, hz * 2, H - 0.2, s * k, 0.1, z, 3, OAKS, 0.13, true);
     for (const f of [-1, 1]) {
       shoe(c, s * (k + 0.005), 0.12, z + f * 0.2, 0.17, 0.2, out(s, f), 0.24, 0);
-      shoe(c, s * (k - 0.045), H - 0.23, z + f * 0.24, 0.235, 0.23, out(s, f), 0.22);
+      shoe(c, s * (k - 0.045), H - 0.23, z + f * 0.24, 0.235, 0.23, out(s, f), 0.22, 0);
     }
   }
   for (const f of [-1, 1]) c.board(w * 0.94, 0.13, 0.324, f < 0 ? 'setOak' : 'setOakLit', 0, H - 0.16, z + f * 0.162, { edge: 0.018 });
