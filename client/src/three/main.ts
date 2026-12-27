@@ -161,10 +161,10 @@ async function start(): Promise<void> {
   // START IN THE TOWN (owner 3 Dec, flag only): a new game with the square on opens on the castle square (shared squareStart.ts).
   // CR2 (cold reader 8 Dec): a player who never served a guest stays in the tavern (renown 0); the square is a later guide step.
   const servedAny = game.fresh === null && squareEnabled() && (await api.getTavern()).renown.renown > 0;
-  let toSquare = startsOnSquare(game.fresh, squareEnabled(), servedAny);
+  let toSquare = startsOnSquare(game.fresh, squareEnabled(), servedAny, runPlace !== null);
   if (toSquare) placeCode.town().catch(() => undefined);
   // FIRST LOAD 4: that player sees the square first, so his tavern is built when he walks in, and the title's picture stays until the square stands.
-  const squareFirst = toSquare && !runPlace && !e2eAll();
+  const squareFirst = toSquare && !e2eAll();
   if (squareFirst) titleStay(SQUARE_WAIT_MS);
   if (plateTrial) api.commit(plateTrialState(api.state)); // the plate replaces the realm in memory (sandbox: never on the device)
   api.startClock();
