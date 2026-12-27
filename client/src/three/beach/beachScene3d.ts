@@ -19,7 +19,7 @@ import { createBeachGround } from './beachGround3d.ts';
 import { beachShore, groundY, SLOPE } from './beachLand.ts';
 import { createBeachLife } from './beachLife3d.ts';
 import { palm, type PalmCrown } from './palm3d.ts';
-import { bellFrame, cave, cove, duneBits, gate, harbour, keeperHut, lighthouse, market, pier, tidePools, towerWalk, wreck } from './beachModels.ts';
+import { bellFrame, cave, cove, duneBits, gate, harbour, keeperHut, lighthouse, market, OWN_SNOW, pier, tidePools, towerWalk, wreck } from './beachModels.ts';
 
 /** The baked parts of the shore (cells): small enough that a phone view holds two or three. */
 const CHUNK = { x: 14, z: 22 } as const;
@@ -73,6 +73,7 @@ export function snowTops(g: THREE.BufferGeometry, palms: readonly PalmCrown[] = 
     if ((n.getY(i) + n.getY(i + 1) + n.getY(i + 2)) / 3 < 0.62 || p.getY(i) < 0.3) continue;
     const [x, z] = [p.getX(i), p.getZ(i)];
     if (palms.some((c) => Math.hypot(x - c.x, z - c.z) < c.r && Math.abs(p.getY(i) - c.y) < c.r)) continue;
+    if (OWN_SNOW.some((c) => (x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r)) continue; // it carries its own (beachKit3d.ts)
     // Hobb keeps his stairs and terrace swept; the wall round them wears an unbroken white cap.
     const r = Math.hypot(x - SOUTH_BEACH.tower.x, z - SOUTH_BEACH.tower.y);
     if (r < 5.6 && p.getY(i) < SOUTH_BEACH_TOWER_H + 0.1) continue;
@@ -121,9 +122,9 @@ export function buildSouthBeachWorld(_room: Room, snow = woodsDress().snow): Wor
   // ---------- everything that stands still ----------
   const root = new THREE.Group();
   const roof = new THREE.Group();
-  gate(root);
+  gate(root, snow);
   harbour(root, snow);
-  pier(root);
+  pier(root, snow);
   market(root, snow);
   cove(root, snow);
   duneBits(root);
