@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { Craft, type Tone } from './craft.ts';
 import { aim, block, pointedLeaf, rose, Soup, spokedWheel, squareBar } from './craftShapes.ts';
-import { OAKS, out, shoe, TAU, type V3 } from './setCraft.ts';
+import { OAKS, shoe, TAU, type V3 } from './setCraft.ts';
 import { skin } from './shopCraft.ts';
 
 const mix = (a: number, b: number, k: number): number => a + (b - a) * k;
