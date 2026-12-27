@@ -108,6 +108,13 @@ export function supplyGoal(materials: Partial<Record<MaterialId, number>>, landO
   return { crop: main, go: buy.length > 0 ? 'square' : 'land', title, why: parts.join(' ') };
 }
 
+/** 27 DEC: a 'grow' line while neither seed nor plant is there sent the player to a bare field: the seeds come from the square. */
+export function buyInstead(h: SupplyHint): SupplyHint {
+  return h.kind === 'grow' ? { ...h, kind: 'buy', line: h.line.replace(GROW_WORDS, BUY_WORDS) } : h;
+}
+const GROW_WORDS = 'grow more on your land';
+const BUY_WORDS = 'buy seeds in the square';
+
 /** The goods are there, they only have to go on the tap or the counter: one press away, so the line stays until it is done. */
 export const isRestock = (h: SupplyHint | null): boolean => h?.kind === 'tap' || h?.kind === 'counter';
 
@@ -127,7 +134,7 @@ export function supplyHint(i: SupplyInput): SupplyHint | null {
   if (crop === null) return null;
   const type = CROP_TYPES.find((c) => c.id === crop)!;
   const out = `Out of ${cropPlural(type.name)}`;
-  if (!i.landOpen) return { kind: 'buy', item: crop, line: `${out}: buy seeds in the square` };
+  if (!i.landOpen) return { kind: 'buy', item: crop, line: `${out}: ${BUY_WORDS}` };
   if ((i.materials[type.seed] ?? 0) > 0) return { kind: 'plant', item: crop, line: `${out}: plant seeds on your land` };
-  return { kind: 'grow', item: crop, line: `${out}: grow more on your land` };
+  return { kind: 'grow', item: crop, line: `${out}: ${GROW_WORDS}` };
 }

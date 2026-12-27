@@ -6,7 +6,7 @@
 // 27 DEC: goods in the bag while the taps or the counter are empty (nobody comes then): that line stays until they are filled.
 import { recipeViewer } from '../../api/recipeViewer.ts';
 import './supplyHint3d.css';
-import { CROP_TYPES, readingMs, supplyGoal, supplyHint, isRestock, type GameAPI, type Plant, type Player, type SupplyHint } from '@pixel-hotel/shared';
+import { buyInstead, CROP_TYPES, readingMs, supplyGoal, supplyHint, isRestock, type GameAPI, type Plant, type Player, type SupplyHint } from '@pixel-hotel/shared';
 import { squareEnabled } from '../square/squareFlag.ts';
 import { afterHarvest } from './plantedSupply.ts';
 import { el, setHidden } from '../../ui/dom.ts';
@@ -39,7 +39,7 @@ const POLL_MS = 2000;
 export function plantingLine(base: SupplyHint, bag: Player['materials'], plants: readonly Pick<Plant, 'seed' | 'with'>[]): SupplyHint | null {
   if (!base.item || (base.kind !== 'grow' && base.kind !== 'plant')) return base;
   const plan = afterHarvest(bag, plants);
-  if (plan[base.item] === bag[base.item]) return base;
+  if (plan[base.item] === bag[base.item]) return buyInstead(base);
   const next = supplyGoal(plan, true, recipeViewer());
   if (!next) return null;
   const crop = CROP_TYPES.find(c => c.id === next.crop);

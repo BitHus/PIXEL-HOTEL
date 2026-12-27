@@ -115,3 +115,11 @@ describe('supplyLineMs', () => {
     expect(ms).toBeLessThanOrEqual(10000);
   });
 });
+
+it('27 Dec: no seed in the bag and none of that crop on the land: buy seeds, never "grow more" on a bare field', () => {
+  const potatoes: SupplyHint = { kind: 'grow', item: 'potato', line: 'Out of potatoes: grow more on your land' };
+  const buy = { kind: 'buy', item: 'potato', line: 'Out of potatoes: buy seeds in the square' };
+  expect(plantingLine(potatoes, {}, [])).toEqual(buy);
+  expect(plantingLine(potatoes, {}, [{ seed: 'dirt_seed' }])).toEqual(buy);
+  expect(plantingLine(potatoes, { turnip: 2 }, [{ seed: 'potato_seed' }])).toBeNull();
+});

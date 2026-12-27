@@ -47,6 +47,7 @@ import { TavernMoments3d } from './moments3d.ts';
 import { seatHeight, wantedItem } from './guestPose.ts';
 import { stationRings } from './stationTimer.ts';
 import { stageOpen } from '../game/stageStore.ts';
+import { plantingLine } from '../game/supplyHint3d.ts';
 import { CELLAR_MARK, tavernMarks } from './tavernMarks.ts';
 import { claimGuideStation, guideStation } from '../core/worldMarkStore.ts';
 import { MARK_NEAR_PX } from '../core/worldMarks.ts';
@@ -181,7 +182,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   async function supplyLine(): Promise<string | null> {
     try {
       const [p, tv] = await Promise.all([api.getPlayer(), api.getTavern()]);
-      const hint = supplyHint({ materials: p.materials, tavern: tv, landOpen: stageOpen('land'), who: p });
+      const base = supplyHint({ materials: p.materials, tavern: tv, landOpen: stageOpen('land'), who: p });
+      const hint = base?.kind === 'grow' ? plantingLine(base, p.materials, Object.values((await api.getRealm(0)).realm.plants)) : base;
       if (isRestock(hint) && tv.open !== false) return ''; // the line at the top says it, and stays (game/supplyHint3d.ts)
       return hint !== null && (hint.kind === 'buy' || hint.kind === 'plant' || hint.kind === 'grow') ? `${hint.line}.` : null;
     } catch {
