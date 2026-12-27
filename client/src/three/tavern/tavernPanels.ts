@@ -4,12 +4,13 @@ import {
   barrels, brewOf, brewReady, brewMsNow, brewMugsOf, cookMs, cookOf, cookYield, getDrinkType, getFurnitureType, getMaterialType, hatchNeeds, isFoodId, isDrinkId, isCraved, ordersStrip, paletteColor, prepBonus, stashPieces, tapCapOf, tapStands,
   CROP_TYPES, houseGlance, slateNeeds, slotNeeds, stashCards, stashView, stashStockFor, stoves, stationUids, tapCards, recalled, workMs, workOf, type StationKind, type SlotNeed, type DrinkId, type FoodId, type FurnitureItem, type GameAPI, type Guest, type MaterialId, type MenuRowView, type Room,
 } from '@pixel-hotel/shared';
+import { recipeViewer } from '../../api/recipeViewer.ts';
 import { cookTimeText, createCookingPanel } from '../../ui/cookingPanel.ts';
 import { createMenuPanel } from '../../ui/menuPanel.ts';
 import { createHouseSlate } from '../../ui/houseSlate.ts';
 import { textButton } from '../../ui/dom.ts';
 import { createOrdersStrip } from '../../ui/ordersStrip.ts';
-import { grabAllSay, needsTapRefill, ordersLearning } from '../../ui/ordersStripLogic.ts';
+import { grabAllSay, needsTapRefill, orderMakes, ordersLearning } from '../../ui/ordersStripLogic.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { createAgainMemory } from '../../ui/againMemory.ts';
 import { slotNeedText, type EmptySlot } from '../../ui/slotNeedText.ts';
@@ -664,7 +665,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       // FIRST MINUTES: while the tavern is new the chips are cards with a verb line ("Wants Root ale: tap here", "Hold anywhere to pour").
       const chips = ordersStrip(store.view, pouringId);
       readyGuests = chips.filter(c => c.state === 'ready').map(c => c.guestId);
-      strip.sync(chips, store.view.tray.map((m) => m.item), { on: ordersLearning(store.view.renown.renown), name: (id) => getMaterialType(id).name, taps: store.view.taps }, store.view.tray.map((m) => m.perfect === true), store.view.trayMax, h.mixedTickets?.()); // D22: the big tray's sockets
+      strip.sync(chips, store.view.tray.map((m) => m.item), { on: ordersLearning(store.view.renown.renown), name: (id) => getMaterialType(id).name, taps: store.view.taps, makes: orderMakes(chips, store.view, store.inv.materials, recipeViewer()) }, store.view.tray.map((m) => m.perfect === true), store.view.trayMax, h.mixedTickets?.()); // D22: the big tray's sockets
       if (panels.open === 'brewing') brewing.refresh(store.inv.materials);
       if (panels.open === 'cooking') {
         cooking.refresh(store.player);

@@ -7,9 +7,10 @@
 
 import { TRAY_MAX, type Tap, type MaterialId, type OrderChip } from '@pixel-hotel/shared';
 import { el } from './dom.ts';
+import { needChip } from './cookingPanel.ts';
 import { materialIconUrl } from './itemIcon.ts';
 import { setSmallIcon } from './sharpIcon.ts';
-import { MATCHING_NEXT, ORDERS_LEARN_CAP, bestGuestForTrayItem, cardsThatFit, chipLeadWord, chipMood, chipTitle, chipVerb, followingGuest, leadChip, matchingOrder, needsTapRefill, perfectReady, showGrabAll, showServeAll, trayBlockWidth, visibleOrders, type Delivery } from './ordersStripLogic.ts';
+import { MATCHING_NEXT, ORDERS_LEARN_CAP, bestGuestForTrayItem, cardsThatFit, chipLeadWord, chipMood, chipTitle, chipVerb, followingGuest, leadChip, matchingOrder, needsTapRefill, perfectReady, showGrabAll, showServeAll, trayBlockWidth, visibleOrders, type Delivery, type OrderMake } from './ordersStripLogic.ts';
 import './ordersStrip.css';
 import './ordersCards.css';
 
@@ -35,6 +36,8 @@ export interface OrdersLearn {
   on: boolean;
   name(item: MaterialId): string;
   taps?: readonly Tap[];
+  /** Everyday row: what the orders that run out take to make again (ordersStripLogic orderMakes). ONE card shows it. */
+  makes?: readonly OrderMake[];
 }
 
 export function createOrdersStrip(
@@ -93,7 +96,7 @@ export function createOrdersStrip(
   moreEl.hidden = true;
   root.append(chipsEl, moreEl, grabBtn, serveBtn, trayEl);
   const CHIP_CAP: Record<string, number> = { phone: 4, tablet: 5, desktop: 6 };
-  const shown = new Map<number, { button: HTMLButtonElement; img: HTMLImageElement; bar: HTMLElement; badge: HTMLElement; verb: HTMLElement; item: MaterialId; state: OrderChip['state'] }>();
+  const shown = new Map<number, { button: HTMLButtonElement; img: HTMLImageElement; bar: HTMLElement; badge: HTMLElement; verb: HTMLElement; needs: HTMLElement; needsKey: string; item: MaterialId; state: OrderChip['state'] }>();
   const reduced = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   /** ORDERS UI 9 DEC: a card whose guest is gone stays a moment (served = a little celebration, else it fades), then folds away. */
   const leave = (button: HTMLButtonElement, served: boolean): void => {
@@ -167,6 +170,8 @@ export function createOrdersStrip(
       const firstReady = allChips.find((c) => c.state === 'ready');
       const next = firstReady && chips.includes(firstReady) && matchingOrder(firstReady, chips) ? firstReady : null;
       nextGuestId = next?.guestId ?? null;
+      // The ingredients: one card, and only before a mug is on the tray (then you deliver, and the tray takes that room).
+      const make = learning || tray.length > 0 ? undefined : learn?.makes?.find((m) => ids.has(m.guestId));
       chips.forEach((c, index) => {
         let s = shown.get(c.guestId);
         if (!s) {
@@ -193,7 +198,9 @@ export function createOrdersStrip(
           face.append(el('span', 'orders-face-eyes'), el('span', 'orders-face-mouth'), el('span', 'orders-face-drop'));
           const mark = el('span', 'orders-mark');
           mark.setAttribute('aria-hidden', 'true');
-          button.append(img, track, badge, verb, face, mark);
+          const needs = el('span', 'orders-needs');
+          needs.hidden = true;
+          button.append(img, track, badge, verb, face, mark, needs);
           button.classList.add('arriving');
           button.addEventListener('animationend', (e) => {
             if (e.animationName === 'orders-card-in') button.classList.remove('arriving');
@@ -229,7 +236,7 @@ export function createOrdersStrip(
             }
             h.onChip(c.guestId);
           });
-          s = { button, img, bar, badge, verb, item: c.item, state: c.state };
+          s = { button, img, bar, badge, verb, needs, needsKey: '', item: c.item, state: c.state };
           setSmallIcon(img, materialIconUrl(c.item), 32);
           shown.set(c.guestId, s);
         }
@@ -271,6 +278,15 @@ export function createOrdersStrip(
         if (s.verb.textContent !== verbText) s.verb.textContent = verbText;
         s.verb.hidden = verbText === '';
         s.button.classList.toggle('lead', !learning && verbText !== '');
+        const inputs = make?.guestId === c.guestId ? make.inputs : [];
+        const needsKey = inputs.map((i) => `${i.id}:${i.have}/${i.need}`).join(',');
+        if (s.needsKey !== needsKey) {
+          s.needsKey = needsKey;
+          s.needs.replaceChildren(...inputs.map((i) => needChip(i.id, i.have, i.need)));
+          s.needs.hidden = inputs.length === 0;
+          s.button.classList.toggle('has-needs', inputs.length > 0);
+          s.button.style.setProperty('--needs', String(inputs.length));
+        }
       });
       // ORDERS UI 9 DEC: the tray is a wooden tray with TRAY_MAX sockets: the mugs on it (a tap hands one over), the empty sockets show the
       // room left; a mug that just landed drops in; a perfect pour wears a gold star (it tips). In the everyday row the tray always shows
