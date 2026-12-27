@@ -301,7 +301,7 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
     const p = me.c.root.position;
     h.sunFollow?.({ x: p.x, z: p.z });
     world?.uniforms.uMe.value.set(p.x, p.y + 0.62, p.z);
-    if (ball?.update(dt, { x: p.x, z: p.z })) audio3d.sfx('punch');
+    if (ball?.update(dt, { x: p.x, z: p.z })) audio3d.toy('ball', 2);
     if (toolUntil && performance.now() > toolUntil) {
       toolUntil = 0;
       if (!lake.fishing) me.c.hold(null);

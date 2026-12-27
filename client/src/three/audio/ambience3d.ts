@@ -4,18 +4,26 @@
 // pine = gusts, stones = a slow hum, mill = a creak + wind.
 // The looping murmur bed itself stays in audio/sound.ts setAmbience (scaled by the guests).
 
-import type { SoundZone } from '../../audio/ambienceMix.ts';
+import type { BedScene, SoundZone } from '../../audio/ambienceMix.ts';
 import { indoorCues, type IndoorZone } from './indoorZones3d.ts';
 
-export type AmbienceScene = 'tavern' | 'outdoor' | 'cellar';
-export type AmbientCue = 'crackle' | 'chatter' | 'laugh' | 'wind' | 'bird' | 'cricket' | 'frog' | 'gull' | 'creak' | 'hum' | 'sizzle' | 'bubble' | 'pot' | 'embers' | 'drip' | 'woodcreak';
+export type AmbienceScene = 'tavern' | 'outdoor' | 'cellar' | 'beach' | 'carnival' | 'mine' | 'crypt';
+export type AmbientCue = 'crackle' | 'chatter' | 'laugh' | 'wind' | 'bird' | 'cricket' | 'frog' | 'gull' | 'creak' | 'hum' | 'sizzle' | 'bubble' | 'pot' | 'embers' | 'drip' | 'woodcreak' | 'cavedrip' | 'draft' | 'deep';
 
 /** The ambience of a place: the tavern (kind 'shop', and a kitchen room) or outdoors (farm, lakeside; the realm plays as 'farm'). */
 export function ambienceScene(place: string | null): AmbienceScene | null {
   if (place === 'shop' || place === 'kitchen') return 'tavern';
   if (place === 'cellar') return 'cellar';
   if (place === 'farm' || place === 'lakeside') return 'outdoor';
+  if (place === 'beach' || place === 'carnival' || place === 'mine' || place === 'crypt') return place;
   return null;
+}
+
+/** The looping bed of a scene (sound.ts setAmbience) and its zone; the cellar, the mine and the crypt have single sounds only. */
+export function sceneBed(scene: AmbienceScene | null, zone: SoundZone | null): { bed: BedScene | null; zone: SoundZone | null } {
+  if (scene === 'beach') return { bed: 'outdoor', zone: 'coast' };
+  if (scene === 'carnival') return { bed: 'outdoor', zone: null };
+  return { bed: scene === 'tavern' || scene === 'outdoor' ? scene : null, zone };
 }
 
 export interface AmbienceState {
@@ -29,6 +37,10 @@ export interface AmbienceState {
   kitchen?: { cooking: boolean; brewing: boolean };
   /** D19: the indoor zone in the tavern (indoorZones3d.ts); null / undefined / 'hall' = today's tavern cues. */
   indoor?: IndoorZone | null;
+  /** The mine's depth now (1 = the first). */
+  depth?: number;
+  /** The carnival is open: people about. */
+  fair?: boolean;
 }
 
 /** Gap between two of a cue in ms [min, max] (the random gap is drawn in between). Chatter gaps shrink with the crowd. */
@@ -49,6 +61,9 @@ export const AMBIENT_GAP_MS: Record<AmbientCue, readonly [number, number]> = {
   embers: [900, 3000],
   drip: [1800, 5500],
   woodcreak: [9000, 20000],
+  cavedrip: [3000, 9000],
+  draft: [9000, 20000],
+  deep: [14000, 32000],
 };
 
 /** The cues that may play now. Chatter needs a guest; a laugh needs a few (crowd >= 0.3); birds by day, crickets by night. */
@@ -64,6 +79,14 @@ export function cuesFor(s: AmbienceState): AmbientCue[] {
   }
   // 24 Dec: the cellar was silent: a drop from the vault, old wood that settles (the casks' own voices are tavern/casks3d.ts).
   if (s.scene === 'cellar') return ['drip', 'woodcreak'];
+  if (s.scene === 'beach') return zoneCues('coast', s.night);
+  if (s.scene === 'carnival') return [s.night ? 'cricket' : 'bird', ...(s.fair ? (['chatter', 'laugh'] as const) : [])];
+  if (s.scene === 'crypt') return ['cavedrip', 'draft'];
+  // The mine: wet timber near the top, a draught further down, then the rock hums and shifts.
+  if (s.scene === 'mine') {
+    const d = s.depth ?? 1;
+    return ['cavedrip', d <= 2 ? 'woodcreak' : 'draft', ...(d >= 5 ? (['hum'] as const) : []), ...(d >= 7 ? (['deep'] as const) : [])];
+  }
   if (s.scene === 'outdoor' && s.zone) return zoneCues(s.zone, s.night);
   if (s.scene === 'outdoor') return ['wind', s.night ? 'cricket' : 'bird'];
   return [];

@@ -3,7 +3,7 @@
 import { blockMaterial } from './blockVoice.ts';
 import type { CuePart, Rng } from './cues3d.ts';
 
-export type Surface = 'grass' | 'stone' | 'wood' | 'dirt' | 'straw';
+export type Surface = 'grass' | 'stone' | 'wood' | 'dirt' | 'straw' | 'sand';
 
 interface StepSpec {
   filter: BiquadFilterType;
@@ -24,6 +24,8 @@ export const STEP_SOUND: Record<Surface, StepSpec> = {
   dirt: { filter: 'lowpass', hz: 420, flip: 100, s: 0.06, g: 0.1, knockHz: 0 },
   // SQ8: the straw of the town's gate yard: a dry, brighter crunch.
   straw: { filter: 'bandpass', hz: 3600, flip: 500, s: 0.09, g: 0.06, knockHz: 0 },
+  // The beach: a dry, low scuff that gives way, no knock.
+  sand: { filter: 'bandpass', hz: 620, flip: 140, s: 0.08, g: 0.09, knockHz: 0 },
 };
 
 /** The surface of a place: a room kind, 'title', 'mine', 'crypt', 'dungeon'. The realm uses 'farm' (grass) unless a block says otherwise. */
@@ -31,7 +33,10 @@ export function placeSurface(place: string | null): Surface {
   switch (place) {
     case 'farm':
     case 'lakeside':
+    case 'carnival':
       return 'grass';
+    case 'beach':
+      return 'sand';
     case 'mine':
     case 'crypt':
     case 'dungeon':

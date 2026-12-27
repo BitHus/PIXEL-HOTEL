@@ -1,6 +1,6 @@
 // PURE: what the 3D game plays for a place and for a game event. No Web Audio here (tested in audioMap3d.test.ts); the player is audio3d.ts.
 // Sounds and tracks are the 2D audio module's (client/src/audio): sound.ts SoundName, musicData.ts TrackId.
-import type { BlockResult, Rank, TavernClientEvent } from '@pixel-hotel/shared';
+import { CARNIVAL_ROOM_ID, SOUTH_BEACH_ROOM_ID, type BlockResult, type Rank, type TavernClientEvent } from '@pixel-hotel/shared';
 import type { TrackId } from '../../audio/musicData.ts';
 import { trackFor } from '../../audio/sequencer.ts';
 import type { SoundName } from '../../audio/sound.ts';
@@ -10,7 +10,7 @@ export type Sfx3d =
   | 'step' | 'pourStart' | 'pourTick' | 'perfect' | 'poured' | 'coins' | 'serve' | 'arrive' | 'order' | 'ready' | 'collect'
   | 'place' | 'punch' | 'break' | 'plant' | 'harvest' | 'splice' | 'unripe'
   | 'chop' | 'treeFall' | 'cast' | 'splash' | 'scoop' | 'pourWater' | 'bite' | 'escaped' | 'reel' | 'catch'
-  | 'findRare' | 'findUltra' | 'click' | 'confirm' | 'uiOpen' | 'uiClose' | 'door' | 'titleCoins';
+  | 'findRare' | 'findUltra' | 'click' | 'confirm' | 'uiOpen' | 'uiClose' | 'door' | 'titleCoins' | 'hurt' | 'chestOpen';
 
 /** A sound of the 2D module, its rank (only 'found' uses it) and a fixed pitch (0 to 1; only some sounds use it). */
 export interface SfxSpec {
@@ -56,11 +56,18 @@ export const SFX3D: Record<Sfx3d, SfxSpec> = {
   uiClose: { sound: 'uiClose' },
   door: { sound: 'door' },
   titleCoins: { sound: 'coin' },
+  hurt: { sound: 'hurt', pitch: 0.5 },
+  chestOpen: { sound: 'chestOpen' },
 };
 
-/** The music of a 3D place: a room kind or 'title' / 'mine' / 'dungeon' / 'crypt'. */
+/** The sound place of an open room: its kind, but the beach and the carnival (both 'hotel' in the data) are places of their own. */
+export function roomSound(room: { id: number; kind: string }): string {
+  return room.id === SOUTH_BEACH_ROOM_ID ? 'beach' : room.id === CARNIVAL_ROOM_ID ? 'carnival' : room.kind;
+}
+
+/** The music of a 3D place: a roomSound or 'title' / 'mine' / 'dungeon' / 'crypt'. The carnival has none: its barrel organ plays (audio3d carnival). */
 export function musicFor3d(place: string | null): TrackId | null {
-  return place === 'crypt' ? 'dungeon' : trackFor(place);
+  return place === 'crypt' ? 'dungeon' : place === 'beach' ? 'lakeside' : trackFor(place);
 }
 
 /** The block or plant result of a punch, place or plant. */

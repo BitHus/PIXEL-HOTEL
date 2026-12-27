@@ -22,6 +22,7 @@ import { buildHotelProps, type HotelHit, type HotelProps } from './hotelScene3d.
 import { createLiftSheet } from './lift3d.ts';
 import { buildLobbyLife, type LobbyLife3d } from './lobbyLife3d.ts';
 import { createPublicGuard } from './publicGuard.ts';
+import { audio3d } from '../audio/audio3d.ts';
 import { onlineLinks } from '../online/onlineLinks.ts';
 import { createDoorWatch, type DoorHere, matMiddle, OUT_DOWN, OUT_UP, tapsDoorway } from '../game/doorIntent.ts';
 
@@ -117,9 +118,10 @@ export function setupHotel3d(h: Hotel3dHooks) {
   const goLanding = (floor: HotelFloor, from: 'lift' | { slot: number }): Promise<void> => enter(landingScene(floor), publicArrival({ landing: floor }, from));
 
   async function liftPick(id: LiftButton['id']): Promise<void> {
+    if (id === 'find') return h.showTravel(true);
+    audio3d.act('lift');
     if (id === 'lobby') return goLobby('lift');
     if (id === 'mine') return h.openSuite();
-    if (id === 'find') return h.showTravel(true);
     return goLanding(id, 'lift');
   }
 
@@ -129,6 +131,7 @@ export function setupHotel3d(h: Hotel3dHooks) {
     if (d.kind === 'own') return void h.openSuite();
     if (d.kind === 'tolet' || !d.neighbour) return toast(TO_LET_TAP);
     const n = d.neighbour;
+    audio3d.act('knock');
     toast(`Knock knock. ${n.name}, ${n.role} . ${'*'.repeat(d.plate.stars)} . Townsfolk. Visits open soon.`);
   }
 
@@ -221,6 +224,7 @@ export function setupHotel3d(h: Hotel3dHooks) {
         return goSpot(centre(liftSpotRect()), { at: 'lift' });
       case 'desk_bell':
         // The bell: the keeper looks up and answers (walk to the front of the desk; the directory opens from the desk or the ledger).
+        audio3d.toy('bell');
         life?.bell(me.pos);
         return walkThen({ x: 9 * 32, y: 2 * 32 + 16 }, null);
       case 'grand_stair':

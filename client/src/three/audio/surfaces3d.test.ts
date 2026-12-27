@@ -3,9 +3,9 @@ import { blockSurface, footstep, placeSurface, STEP_SOUND, type Surface } from '
 
 describe('surface -> footstep table', () => {
   it('every surface has its own step sound', () => {
-    const surfaces: Surface[] = ['grass', 'stone', 'wood', 'dirt', 'straw'];
+    const surfaces: Surface[] = ['grass', 'stone', 'wood', 'dirt', 'straw', 'sand'];
     const keys = new Set(surfaces.map((s) => `${STEP_SOUND[s].filter}:${STEP_SOUND[s].hz}`));
-    expect(keys.size).toBe(5);
+    expect(keys.size).toBe(6);
     for (const s of surfaces) {
       const parts = footstep(s, false, () => 0.5);
       expect(parts[0]!.t).toBe('hiss');
