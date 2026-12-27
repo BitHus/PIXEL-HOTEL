@@ -666,6 +666,8 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     const expired = bankExpiredDrops(this.state, now);
     if (expired.banked.length > 0) this.bankGains(expired.state);
     this.runErrand();
+    // The device clock was set back: go on from now instead of standing still until it has caught up.
+    if (this.state.tavern.updatedAt > now) this.state = { ...this.state, tavern: { ...this.state.tavern, updatedAt: now } };
     if (now - this.state.tavern.updatedAt > SHOP_CATCH_UP_GAP_MS) {
       this.catchUp();
       const caught = tavernApi.autoCollect(this.state, now);
@@ -850,8 +852,16 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
 
   /** The gap is done with maths (catchUpTavern): open orders wait, who was eating has paid. */
   catchUp(): void {
+    const { tray, serveQueue } = this.state.tavern;
     this.state = catchUpTavern(this.state, this.tavernWorld(this.state), this.now(), this.rng).state;
+    // The tray is back in the bag and the queue is empty: the errand and the wait at the taps end too, and the client hears it.
+    const busy = this.errand;
     this.errand = false;
+    this.serveTour = [];
+    this.walkState = { ...this.walkState, task: undefined };
+    if (busy) this.emitTavern({ t: 'pour_cancel' });
+    if (tray.length > 0) this.emitTavern({ t: 'tray', mugs: [] });
+    if (serveQueue.length > 0) this.emitTavern({ t: 'queue', queue: [] });
   }
 
   tavernWorld(state: GameState): TavernWorld { return tavernApi.tavernWorld(this, state); }

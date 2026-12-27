@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HOUSE_ROUND_NIGHT_CAP, HOUSE_ROUND_RENOWN, RENOWN_BASE } from './config.ts';
 import type { GameState } from './gameState.ts';
-import { canTreat, giveOnTheHouse, treatRefusal, treatsThisNight } from './onTheHouse.ts';
+import { canTreat, giveOnTheHouse, spareMugs, treatRefusal, treatsThisNight } from './onTheHouse.ts';
 import { getMaterialType } from './materials.ts';
 import type { Guest } from './tavern.ts';
 import { startNight } from './tavernNight.ts';
@@ -56,6 +56,20 @@ describe('on the house (2.27)', () => {
     if (!('state' in r)) throw new Error('should treat');
     expect(r.item).toBe('carrot_cider');
     expect(r.state.tavern.tray.map((m) => m.item)).toEqual(['root_ale']);
+  });
+
+  it('never gives away a mug a guest is waiting for (audit 27 Dec: a second tap on a guest who just drank)', () => {
+    const s0 = withAle();
+    const ale = { item: 'root_ale' as never, price: 9, coins: 9 };
+    const s = base([guest(s0, -1, 'eat', ale), guest(s0, -2, 'order', ale)], ['root_ale']);
+    expect(treatRefusal(s.tavern, -1)).toBe('all_wanted');
+    expect(giveOnTheHouse(s, -1)).toEqual({ refused: 'all_wanted' });
+    // Two of a kind for one order: the second one is spare, whatever else the tray holds.
+    const two = base(s.tavern.guests, ['root_ale', 'root_ale']);
+    expect(spareMugs(two.tavern)).toBe(1);
+    expect(canTreat(two.tavern, -1)).toBe(true);
+    // Two orders for one kind and one mug: nothing is spare.
+    expect(spareMugs(base([guest(s0, -1, 'order', ale), guest(s0, -2, 'order', ale)], ['root_ale', 'carrot_cider']).tavern)).toBe(1);
   });
 
   it('renown only in a running night, capped per night, never gems or gold, never more than the mug costs', () => {

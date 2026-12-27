@@ -111,14 +111,20 @@ export function collectWork(state: GameState, uid: number, at: number): { state:
   const work = workOf(state.tavern.works, uid);
   const r = work && stationRecipe(work.recipe);
   if (!work || !r || !workReady(work, at) || stationAt(state, uid) !== r.station) return null;
+  const done = takeBatch(state, work, r, at);
+  return done && { state: done, item: r.makes, qty: work.qty };
+}
+
+/** A ready batch goes into the bag (a dish gives its cooking xp). */
+function takeBatch(state: GameState, work: Work, r: StationRecipe, at: number): GameState | null {
   const got = applyChange(state, { reason: 'cook', materials: { [r.makes]: work.qty }, note: `collected ${work.qty} x ${r.makes}` }, at);
   if (!got) return null;
-  const done = withWorks(got, got.tavern.works.filter((w) => w.uid !== uid));
-  return { state: r.dish ? grantXp(done, { t: 'cook', dishes: work.qty }, at) : done, item: r.makes, qty: work.qty };
+  const done = withWorks(got, got.tavern.works.filter((w) => w.uid !== work.uid));
+  return r.dish ? grantXp(done, { t: 'cook', dishes: work.qty }, at) : done;
 }
 
 /**
- * A batch whose station is gone gives its ingredients back: a sold piece, or something put in front of the oven in the wall. A piece in the bag keeps
+ * A batch whose station is gone gives its ingredients back (one that is ready: what it made): a sold piece, or something put in front of the oven in the wall. A piece in the bag keeps
  * its batch, like a stove (cooking.ts returnOrphanCooks). Run it when the items change.
  */
 export function returnOrphanWorks(state: GameState, at: number): GameState {
@@ -127,6 +133,10 @@ export function returnOrphanWorks(state: GameState, at: number): GameState {
     if (work.uid === OVEN_UID ? stationAt(state, OVEN_UID) !== null : state.items.some((i) => i.uid === work.uid)) continue;
     const r = stationRecipe(work.recipe);
     if (!r) continue; // a recipe of a newer build stays as it is
+    if (workReady(work, at)) {
+      next = takeBatch(next, work, r, at) ?? next;
+      continue;
+    }
     const inputs = workInputs(r, work.qty);
     const back = applyChange(next, { reason: 'cook', materials: inputs, notFound: inputs, note: `station gone: ${r.makes}` }, at);
     if (back) next = withWorks(back, back.tavern.works.filter((w) => w.uid !== work.uid));

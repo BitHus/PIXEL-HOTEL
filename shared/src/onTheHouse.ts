@@ -11,10 +11,9 @@ import type { GameState } from './gameState.ts';
 import { addRenown } from './renown.ts';
 import type { Guest, TavernState } from './tavern.ts';
 import { nightActive } from './tavernNight.ts';
-import { guestsTrayCanServe } from './tray.ts';
 import type { MaterialId } from './types.ts';
 
-export type TreatRefusal = 'unknown_guest' | 'not_seated' | 'has_order' | 'already_treated' | 'empty_tray';
+export type TreatRefusal = 'unknown_guest' | 'not_seated' | 'has_order' | 'already_treated' | 'empty_tray' | 'all_wanted';
 
 const TREATABLE: ReadonlySet<Guest['phase']> = new Set(['settle', 'order', 'eat', 'no_menu']);
 
@@ -26,6 +25,7 @@ export function treatRefusal(t: Pick<TavernState, 'guests' | 'tray'>, guestId: n
   if (g.phase === 'order' && g.order !== null) return 'has_order';
   if (g.treated === true) return 'already_treated';
   if (t.tray.length === 0) return 'empty_tray';
+  if (spareMugs(t) === 0) return 'all_wanted';
   return null;
 }
 
@@ -39,12 +39,15 @@ export function treatsThisNight(t: Pick<TavernState, 'night'>): number {
   return nightActive(t) ? (t.night!.treats ?? 0) : 0;
 }
 
-/** The mug that goes: one no open order is waiting for, else the last one on the tray. */
-function pickMug(t: Pick<TavernState, 'guests' | 'tray'>): number {
-  const wanted = new Set<MaterialId>();
-  for (const g of t.guests) if (g.phase === 'order' && g.order) wanted.add(g.order.item);
-  const free = t.tray.findIndex((m) => !wanted.has(m.item));
-  return free >= 0 ? free : t.tray.length - 1;
+/** The places on the tray no open order needs: of each kind, what is left after one for every guest who asked for it. */
+function spareSlots(t: Pick<TavernState, 'guests' | 'tray'>): number[] {
+  const wanted = new Map<MaterialId, number>();
+  for (const g of t.guests) if (g.phase === 'order' && g.order) wanted.set(g.order.item, (wanted.get(g.order.item) ?? 0) + 1);
+  return t.tray.flatMap((m, i) => {
+    const need = wanted.get(m.item) ?? 0;
+    if (need > 0) wanted.set(m.item, need - 1);
+    return need > 0 ? [] : [i];
+  });
 }
 
 export interface TreatResult {
@@ -60,7 +63,7 @@ export function giveOnTheHouse(state: GameState, guestId: number): TreatResult |
   const t = state.tavern;
   const why = treatRefusal(t, guestId);
   if (why) return { refused: why };
-  const i = pickMug(t);
+  const i = spareSlots(t)[0]!;
   const item = t.tray[i]!.item;
   let next: TavernState = {
     ...t,
@@ -78,6 +81,5 @@ export function giveOnTheHouse(state: GameState, guestId: number): TreatResult |
 
 /** For tray hints: the tray holds something no open order needs, so a treat costs nobody a serve. */
 export function spareMugs(t: Pick<TavernState, 'guests' | 'tray'>): number {
-  const need = guestsTrayCanServe(t).length;
-  return Math.max(0, t.tray.length - need);
+  return spareSlots(t).length;
 }
