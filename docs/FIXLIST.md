@@ -1,3 +1,15 @@
+## TESTER RUN 27 DEC B (LOCAL production builds of a38b81d24, 7fc2c0178 and 3ef8b12b1, own preview; headless Chromium touch emulation 360x780, short look 1280x800; no real phone, not live; shots pixel-hotel-team/speeltest-27dec-b)
+- [x] S27b-0 (BLOCKER, a38b81d24) The game did not start on the plain address: "lazyPart: 'bar' was asked before the part was loaded". Hidden by ?e2e. Fixed in 7fc2c0178, confirmed on 7fc2c0178 and 3ef8b12b1. Test: e2e/plainstart27.spec.ts (fails on the old code).
+- [ ] S27b-3 (high, also in ee2a91bf3) Square > Your land > mine or crypt > out: you stand in a dark town without stalls, label "Grand Hotel" (view room 'hotel', square not active). 3 of 3 times at 360. Way out: Worlds. Shots s-ho, live1. Test in the spec, fails.
+- [ ] S27b-1 (medium, new) Mine and crypt: the old potion button lies loose at 0,0 over "Depth 1" / the hearts. Shots x-mine3, cr2, s-pc. Test in the spec, fails.
+- [ ] S27b-2 (medium, new) Mine: tap the sword on the bar: hand and big button follow, the green ring stays on the pickaxe. Shots n3, gr1. Test in the spec, fails.
+- [ ] S27b-4 (medium) First crypt visit: hearts, buttons and the first text stand over the square for 1 to 2.5 s before the crypt shows. Shots ce0, cr1.
+- [ ] S27b-5 (low) The arrival label "Castle Square" covers your doll; after a reload it also shows over the saved mine visit. Shots sq2, mk4.
+- [ ] S27b-6 (low) "Dirt block x19" lies over the jump and hand buttons at 360. Shot la.
+- [ ] S27b-7 (low) At the taps the hand button "Pour" shows a red potion. Shot t6.
+- [ ] S27b-8 (low) The roll button is a round blue arrow without a word (reads as refresh, see M-2). Shot n1.
+- [ ] S27b-9 (low) Mine: the floor beside a lantern burns out to white-pink. Shot wa-mine1.
+
 ## TESTER RUN 24 DEC PLAY24 (LOCAL production build of 7954f308, vite preview; headless Chromium touch emulation 360x780, short look 1280x800; shots Game vault Beelden/Speeltest-24dec-*.png)
 No blocker found. SAVE 73 made with the origin/main build loads as 74 with nothing lost.
 - [x] P24-1 (medium, NEW in this bundle) Crypt entry dialog at 360 wide: "Enter for 10 gems" runs out of the yellow button and over the frame (164 px of text in 150 px; on origin/main it fits). Map > World > The crypt > Go there. Shot 1. FIXED (2785929a, already in this bundle: the long answer sets its own width); checked at 360: button 132-331 px inside the panel 16-344.
