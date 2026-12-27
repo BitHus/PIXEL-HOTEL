@@ -29,6 +29,8 @@ export const TONE = {
   ashlar: '#a8a299', ashlarPale: '#bdb7ad', ashlarDark: '#938d85', ashlarJoint: '#66615a', castleOak: '#875a38', castleOakLit: '#a57347', castleOakDark: '#62402a', wool: '#97212f', woolDark: '#701a25',
   // The set pieces (models/setCraft.ts, from the sheet setmeubels): dark neutral oak, blue-grey iron.
   setOak: '#8a6349', setOakLit: '#9a735a', setOakDark: '#6b5041', setOakDeep: '#7d5a45', setIron: '#6c7a8a', setIronLit: '#93a0ae',
+  // Field stone, brick, copper and gold in their own colours (models/hearthCraft.ts and rewardCraft.ts, from the sheets oudmodel1 to 3).
+  field: '#85898f', fieldPale: '#9da0a3', fieldDark: '#6d7178', dressed: '#94979b', mortar: '#b9b4a9', brickSmoked: '#75504b', nightWool: '#2c3c66', nightWoolLit: '#3a4d7d', gold: '#cf9a3c', goldLit: '#e6bb5e', copperRose: '#b0694f',
 } as const;
 export type Tone = keyof typeof TONE;
 type Axis = 'x' | 'y' | 'z';
@@ -38,6 +40,7 @@ const MADE_OF: Partial<Record<Tone, FinishMat>> = {
   tarn: 'wood', amber: 'wood', russet: 'wood', wainscot: 'wood', russetLit: 'wood', pewter: 'iron', honey: 'wood', oak: 'wood', chestnut: 'wood', walnut: 'wood', pale: 'wood', dark: 'wood', plum: 'wood', petrol: 'iron', steel: 'iron', brass: 'brass', brassDark: 'brass', wax: 'wax',
   iron: 'iron', ironPale: 'iron', ironDark: 'iron', copper: 'brass', copperLit: 'brass', copperShine: 'brass', vatStave: 'wood', cast: 'iron', castLit: 'iron', castTop: 'iron', vatOak: 'wood', vatOakDark: 'wood', brickRed: 'stone', brickRedLit: 'stone', brickDeep: 'stone', joint: 'stone', brick: 'stone', brickPale: 'stone', clay: 'stone', clayPale: 'stone', stone: 'stone', stonePale: 'stone',
   ashlar: 'stone', ashlarPale: 'stone', ashlarDark: 'stone', ashlarJoint: 'stone', castleOak: 'wood', castleOakLit: 'wood', castleOakDark: 'wood', setOak: 'wood', setOakLit: 'wood', setOakDark: 'wood', setOakDeep: 'wood', setIron: 'iron', setIronLit: 'iron',
+  field: 'stone', fieldPale: 'stone', fieldDark: 'stone', dressed: 'stone', mortar: 'stone', brickSmoked: 'stone', gold: 'brass', goldLit: 'brass', copperRose: 'brass',
 };
 const matOf = (t: Tone): FinishMat => MADE_OF[t] ?? 'plain';
 const isMetal = (t: Tone): boolean => matOf(t) === 'iron' || matOf(t) === 'brass';
@@ -418,6 +421,34 @@ export class Craft {
     }
     const g = o.grain ?? 'y';
     this.add(geometry(pos, nor, col), tone, [x, y, z], o.rot, o.trim === true, [+(g === 'x'), +(g === 'y'), +(g === 'z')]);
+    return this;
+  }
+
+  /** A field stone lying in a wall that looks along +z: a convex `outline` (counter-clockwise) at z = 0, its face h proud and `inset` smaller. It has no back. */
+  pillow(outline: readonly (readonly [number, number])[], h: number, inset: number, tone: Tone): this {
+    const own = 0.9 + hash(this.seed++, 9) * 0.2;
+    const c = toneOf(tone);
+    const n = outline.length;
+    const [mx, my] = [0, 1].map((a) => outline.reduce((s, p) => s + p[a]!, 0) / n) as [number, number];
+    const low = outline.map(([x, y]) => new THREE.Vector3(x, y, 0));
+    const top = outline.map(([x, y]) => {
+      const k = 1 - inset / Math.max(inset * 1.4, Math.hypot(x - mx, y - my));
+      return new THREE.Vector3(mx + (x - mx) * k, my + (y - my) * k, h);
+    });
+    const pos: number[] = [];
+    const nor: number[] = [];
+    const col: number[] = [];
+    const tri = (v: readonly THREE.Vector3[], k: number): void => {
+      const m = v[1]!.clone().sub(v[0]!).cross(v[2]!.clone().sub(v[0]!)).normalize();
+      for (const q of v) { pos.push(q.x, q.y, q.z); nor.push(m.x, m.y, m.z); col.push(c.r * k * own, c.g * k * own, c.b * k * own); }
+    };
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      tri([low[i]!, low[j]!, top[j]!], 1);
+      tri([low[i]!, top[j]!, top[i]!], 1);
+      if (i > 0 && j > 0) tri([top[0]!, top[i]!, top[j]!], 1);
+    }
+    this.add(geometry(pos, nor, col), tone, [0, 0, 0], undefined, true);
     return this;
   }
 
