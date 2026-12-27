@@ -17,6 +17,8 @@ export interface LevelGift {
   materials?: Partial<Record<MaterialId, number>>;
   /** Furniture type ids (an id may repeat). */
   furniture?: string[];
+  /** Clothing ids: the four Hearthkeeper pieces (levels 30, 55, 80 and 100). */
+  clothing?: string[];
   /** Choose one of these three furniture types. */
   pick?: string[];
   /** A milestone that is not built yet, in words. */
@@ -90,9 +92,9 @@ export function levelCard(state: GameState): LevelCard {
   };
 }
 
-function give(state: GameState, level: number, things: Pick<LevelGift, 'materials' | 'furniture'>, at: number): GameState | null {
+function give(state: GameState, level: number, things: Pick<LevelGift, 'materials' | 'furniture' | 'clothing'>, at: number): GameState | null {
   const id = levelGiftClaimId(level);
-  const paid = applyChange(state, { reason: 'level_gift', ...(things.materials ? { materials: things.materials } : {}), ...(things.furniture ? { addFurniture: things.furniture } : {}), note: id }, at);
+  const paid = applyChange(state, { reason: 'level_gift', ...(things.materials ? { materials: things.materials } : {}), ...(things.furniture ? { addFurniture: things.furniture } : {}), ...(things.clothing ? { addClothing: things.clothing } : {}), note: id }, at);
   return paid && { ...paid, quests: { ...paid.quests, claimed: [...(paid.quests?.claimed ?? []), id] } };
 }
 

@@ -15,6 +15,7 @@
     { "id": "master_builder", "name": "Master Builder", "color": "steel", "loop": "land", "pieces": ["dust_goggles", "mason_apron", "hobnail_boots", "mason_trowel"] },
     { "id": "old_mooring", "name": "Old Mooring", "color": "cyan", "loop": "lake", "pieces": ["lanternfish_hood", "oilskin_slicker", "pearlscale_mantle", "mooring_net", "wader_boots"] },
     { "id": "lodestar", "name": "Lodestar", "color": "magenta", "loop": "mine", "pieces": ["candle_brim_helm", "geode_pauldrons", "ore_sling_pack", "starseam_lantern", "grit_kerchief"] },
-    { "id": "gravewarden", "name": "Gravewarden", "color": "white", "loop": "crypt", "pieces": ["wardens_cowl", "vigil_cloak", "tallow_lantern", "hollow_mask", "ashcloth_wraps"] }
+    { "id": "gravewarden", "name": "Gravewarden", "color": "white", "loop": "crypt", "pieces": ["wardens_cowl", "vigil_cloak", "tallow_lantern", "hollow_mask", "ashcloth_wraps"] },
+    { "id": "hearthkeeper", "name": "Hearthkeeper", "color": "cyan", "loop": "tavern", "pieces": ["hearthkeeper_boots", "hearthkeeper_shirt", "hearthkeeper_hat", "hearthkeeper_mantle"] }
   ]
 }

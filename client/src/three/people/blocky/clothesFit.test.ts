@@ -75,6 +75,8 @@ describe('clothes fit doll D', () => {
     const bad: string[] = [];
     for (const slot of Object.keys(FIELD) as (keyof typeof FIELD)[]) for (const id of ids(slot)) {
       const l = loose({ ...plain(), [FIELD[slot]]: id });
+      // the four little clouds round the level 100 mantle are drawn loose on its sheet (owner's pick, 27 Dec)
+      if (id === 'hearthkeeper_mantle' && l.join(' ') === Array(4).fill('white@hips').join(' ')) continue;
       if (l.length) bad.push(`${slot} ${id}: ${l.join(' ')}`);
     }
     expect(bad).toEqual([]);

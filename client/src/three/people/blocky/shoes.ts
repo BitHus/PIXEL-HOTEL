@@ -148,6 +148,17 @@ export const SHOES: Record<string, Piece> = {
       f.add(bone, patch(0.062, 0.052, 0.02), 'orange', 0, y + 0.134, k + 0.03, { kind: 'sheen' });
     });
   },
+  // common (level 30, sheet haardset): stout brown boots, a broad dark turned-over cuff and a warm cream lining that peeps out of it
+  hearthkeeper_boots: (f, a, b) => {
+    const k = f.P.legW / 2;
+    const from = f.pieces.length;
+    boots(f, a, { shaft: 0.19, wide: 0.012, toe: 0.02, high: 0.085, soleH: 0.026, sole: 'outline', cuff: b, cuffOut: 0.034, cuffH: 0.082, round: true });
+    each(f, (bone, sx, y) => {
+      const x = sx * Math.max(0, k + 0.034 - f.P.legX + 0.007);
+      shell(f, bone, [{ y: y + 0.2, rx: k - 0.004, rz: k, x, sh: 0.7 }, { y: y + 0.21, rx: k + 0.012, rz: k + 0.014, x }, { y: y + 0.192, rx: k + 0.03, rz: k + 0.034, x, sh: 0.9 }], 'cream', { cols: 8, turn: 0.5 });
+    });
+    f.dye(from, { oak: '#8a5338', walnut: '#5b3a2b', outline: '#3a2620', cream: '#f0dcb8' });
+  },
   // silver, SHEEN: great rubber waders to the thigh, the top rolled down, a gold buckle
   wader_boots: (f, a, b) => {
     const k = f.P.legW / 2;

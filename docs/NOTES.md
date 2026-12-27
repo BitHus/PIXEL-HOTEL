@@ -22057,3 +22057,13 @@ Every `sprites/icons` picture: 32 px, Endesga 32, hard alpha, dark rim, one size
 
 ## Crypt: set pairs (26 Dec)
 shared/src/dungeon/duos.ts `pairUp` is the LAST pass over a crypt floor (newRun and step.ts deeper): any new pass that changes a kind or a place goes before it. Pairs and numbers: config/duos.ts. None, one or two pairs a floor (DUO_COUNT_PERCENT), else loners and now and then three. The camera keeps player and pair in the picture: fightCam.ts framePair. A bell pair (PackState.bell / seen) sleeps until its keeper rings or one of it is struck. Film: `node e2e/tools/crypt-duos-26dec.mjs <port> <outdir> [--yaw=2]`; before / after: `npm run simulate:dungeon -- 200 2 fight2-only 1,3,5,8 5,6`.
+
+## THE HEARTHKEEPER SET (artist 27 Dec, branch claude/mantel29-27dec; SAVE 81; vault 03 Ontwerp/Level-beloningen.md B4)
+- Level gifts can hand out clothes: `clothing` in levelGifts.json, `source: 'level'` in clothing.json (one copy each, in no pack, never a purchase). 30 boots, 55 shirt, 80 hat, 100 mantle; set `hearthkeeper`.
+- SAVE 81 = no shape change: an older build does not know the four ids, so it must not write over a wardrobe that holds them.
+- The mantle is people/blocky/cloudMantle.ts, built in code: stepped clouds are boxes and the cloth is one curved sheet with coloured cells. One MatKind `sky` (rarityFx.ts addSky) carries cloth, gold, stars, clouds, sway and drift: one draw call.
+- builder.ts: a piece may have its own `hex` (`f.dye(from, {name: hex})` after drawing) and vertex shades may be coloured, not only grey.
+- floorGlowGeo = a disc of light on the floor in the `ember` material; normal.z = 1 tells the shader that it does not rise.
+- See-through dolls (core/avatarXray3d.ts) skip additive materials: painted as a colour they became dark blots (seen in the crypt).
+- A wide cape: character.ts swings it less than a normal cape and folds it (scale z) when seated, so it stays out of the floor and off the chair back.
+- Look: `node e2e/tools/hearthkeeper-27dec.mjs <port> <outdir> --only=turn,walk,sit,dark,card` (closes its own browser after 85 s).

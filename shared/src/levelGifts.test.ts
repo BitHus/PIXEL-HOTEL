@@ -2,6 +2,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { GUEST_RAMP_LEVELS, SAVE_VERSION, SKIP_GAMES_LEVEL, SKILL_RESPEC_FREE, SKILL_RESPEC_MAX } from './config.ts';
+import { getClothing } from './clothing.ts';
 import { getFurnitureType } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { claimLevelGifts, LEVEL_GIFTS, levelCard, levelGiftClaimId, levelGiftRows, pickLevelGift } from './levelGifts.ts';
@@ -26,14 +27,14 @@ describe('level gifts: data', () => {
   it('every level 2 to 100 has exactly one gift: things, a choice of three, something that opens, or a milestone that comes later', () => {
     expect(LEVEL_GIFTS.map((g) => g.level)).toEqual(Array.from({ length: MAX_LEVEL - 1 }, (_, i) => i + 2));
     for (const g of LEVEL_GIFTS) {
-      expect([!!(g.materials || g.furniture), !!g.pick, !!g.opens, !!g.later].filter(Boolean).length, `level ${g.level}`).toBe(1);
+      expect([!!(g.materials || g.furniture || g.clothing), !!g.pick, !!g.opens, !!g.later].filter(Boolean).length, `level ${g.level}`).toBe(1);
       if (g.pick) expect(new Set(g.pick).size).toBe(3);
     }
   });
   it('every fifth level is a milestone, and no other', () => {
     for (const r of levelGiftRows(at(1))) expect(r.milestone, `level ${r.level}`).toBe(r.level % 5 === 0);
   });
-  it('all things exist; nothing legendary', () => {
+  it('all things exist; nothing legendary but the mantle of level 100', () => {
     for (const g of LEVEL_GIFTS) {
       for (const [id, n] of Object.entries(g.materials ?? {})) {
         expect(isMaterialId(id), id).toBe(true);
@@ -41,7 +42,9 @@ describe('level gifts: data', () => {
         expect(getMaterialType(id as never).rank).not.toBe('legendary');
       }
       for (const id of [...(g.furniture ?? []), ...(g.pick ?? [])]) expect(getFurnitureType(id).rank, id).not.toBe('legendary');
+      for (const id of g.clothing ?? []) expect(getClothing(id)?.rank === 'legendary', id).toBe(g.level === MAX_LEVEL);
     }
+    expect(LEVEL_GIFTS.flatMap((g) => (g.clothing ?? []).map((id) => [g.level, id]))).toEqual([[30, 'hearthkeeper_boots'], [55, 'hearthkeeper_shirt'], [80, 'hearthkeeper_hat'], [100, 'hearthkeeper_mantle']]);
   });
   it('the notes on the card match the rules they name', () => {
     expect(LEVEL_GIFTS.filter((g) => /guest/.test(g.note ?? '')).map((g) => g.level)).toEqual([...GUEST_RAMP_LEVELS]);
@@ -71,7 +74,7 @@ describe('level gifts: taking them', () => {
     expect(got.player.wallet).toEqual(s.player.wallet);
     expect(claimLevelGifts(got, 8)).toBeNull();
   });
-  it('a level 30 save takes all it missed in one go, choices apart; level 30 itself stays open for later', () => {
+  it('a level 30 save takes all it missed in one go, the boots of level 30 too, choices apart', () => {
     const s = at(30);
     const got = claimLevelGifts(s, 1)!;
     const want: Record<string, number> = {};
@@ -83,8 +86,10 @@ describe('level gifts: taking them', () => {
     const card = levelCard(got);
     expect(card.ready).toEqual([]);
     expect(card.picks.map((r) => r.level)).toEqual([5, 10, 15, 25]);
-    expect(card.rows.find((r) => r.level === 30)!.state).toBe('later');
-    expect(got.quests.claimed).not.toContain(levelGiftClaimId(30));
+    expect(card.rows.find((r) => r.level === 30)!.state).toBe('taken');
+    expect(got.quests.claimed).toContain(levelGiftClaimId(30));
+    expect(got.player.wardrobe.hearthkeeper_boots).toBe(1);
+    expect(got.player.look).toEqual(s.player.look); // nothing is put on for you
     expect(got.items.filter((i) => s.items.some((o) => o.uid === i.uid))).toHaveLength(s.items.length); // nobody loses anything
   });
   it('a choice gives one of its three, once, and only when reached', () => {

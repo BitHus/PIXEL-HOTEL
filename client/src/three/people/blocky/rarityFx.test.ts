@@ -200,6 +200,9 @@ const A2: [string, keyof Look][] = [
 ];
 /** Face pieces that lie inside the head's outline (rims, patch, monocle, kerchief): they read by colour, not by shape. */
 const INSIDE_HEAD = new Set(['spectacles', 'eye_patch', 'kerchief_mask', 'monocle']);
+/** The gifts of levels 30, 55, 80 and 100. */
+const HEARTH: [string, keyof Look][] = [['hearthkeeper_boots', 'shoesStyle'], ['hearthkeeper_shirt', 'top'], ['hearthkeeper_hat', 'hat'], ['hearthkeeper_mantle', 'back']];
+A2.unshift(...HEARTH);
 describe('EI-A2 new slot pieces on the rarity ladder', () => {
   const on = (id: string, field: keyof Look): Look => ({ ...plain(), [field]: id });
   it('each carries its rank effect and no other', () => {
@@ -213,8 +216,8 @@ describe('EI-A2 new slot pieces on the rarity ladder', () => {
       if (fx !== 'twinkle' && fx !== 'radiant') expect(n('spark'), id).toBe(0);
       expect(n('ember') > 0, `${id} embers`).toBe(fx === 'radiant');
       expect(n('ember'), id).toBeLessThanOrEqual(EMBER_MAX);
-      // radiant: glowing pieces (the moth wings' own self-lit 'wing' kind counts: lit so they show their volume)
-      if (fx === 'radiant') expect(n('glow') + n('wing'), id).toBeGreaterThanOrEqual(10);
+      // radiant: glowing pieces (the moth wings' own self-lit 'wing' kind and the mantle's stars and clouds count: lit so they show their volume)
+      if (fx === 'radiant') expect(n('glow') + n('wing') + n('sky'), id).toBeGreaterThanOrEqual(10);
     }
   });
   it('OUTLINE RULE: rare 0.1, ultra rare 0.2, legendary a third of the shape; every piece changes the outline a little', () => {

@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { getClothing, type Rank } from '@pixel-hotel/shared';
 import type { Look } from '../look3d.ts';
+import { BONE_INDEX } from '../rig3d.ts';
 
 export type ClothRarity = 'none' | 'sheen' | 'twinkle' | 'radiant';
 /** The SAME table as blocks/blockLooks.ts RARITY (rarityFx.test.ts checks it against real blocks). */
@@ -121,6 +122,32 @@ function sparkMat(): THREE.Material {
   return m;
 }
 
+/** THE LIGHT ON THE FLOOR (kind 'ember', on the root bone): a flat disc of additive light that fades to black at its rim, so it shows in the
+ *  dark and hardly by day. Its normal points along +z, which no ember's does: the shader keeps it where it is and lets it breathe. */
+export function floorGlowGeo(r: number, color: string, sides = 12): THREE.BufferGeometry {
+  const c = new THREE.Color(color);
+  const p: number[] = [];
+  const k: number[] = [];
+  const put = (a: number, q: number, light: number): void => {
+    p.push(Math.sin(a) * q * r, 0, Math.cos(a) * q * r);
+    k.push(c.r * light, c.g * light, c.b * light);
+  };
+  for (let i = 0; i < sides; i++) {
+    const [a, b] = [(i / sides) * Math.PI * 2, ((i + 1) / sides) * Math.PI * 2];
+    const ring = [[0, 1], [0.38, 0.42], [0.7, 0.1], [1, 0]] as const;
+    for (let j = 0; j < 3; j++) {
+      const [[q, l], [q2, l2]] = [ring[j]!, ring[j + 1]!];
+      if (j) { put(a, q, l); put(b, q2, l2); put(b, q, l); }
+      put(a, q, l); put(a, q2, l2); put(b, q2, l2);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(p.map((_, i) => (i % 3 === 2 ? 1 : 0)), 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(k, 3));
+  return g;
+}
+
 /** The ember material: additive sparks that rise from where they sit, drift, glow and fade (none with reduced motion). */
 function emberMat(): THREE.Material {
   const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
@@ -131,13 +158,13 @@ function emberMat(): THREE.Material {
       .replace('#include <common>', '#include <common>\nuniform float uFxTime;\nuniform float uFxMotion;\nvarying float vLife;')
       .replace(
         '#include <begin_vertex>',
-        `#include <begin_vertex>\n  ${SEED_GLSL}\n  float fxL = fract(uFxTime * (0.32 + fxSeed * 0.18) + fxSeed * 7.0);\n  transformed.y += fxL * 0.62;\n  transformed.x += sin(fxL * 7.0 + fxSeed * 40.0) * 0.045;\n  transformed.z += cos(fxL * 5.0 + fxSeed * 23.0) * 0.03;\n  vLife = sin(fxL * 3.14159) * uFxMotion;`,
+        `#include <begin_vertex>\n  ${SEED_GLSL}\n  float fxL = fract(uFxTime * (0.32 + fxSeed * 0.18) + fxSeed * 7.0);\n  float fxUp = 1.0 - step(0.5, normal.z);\n  transformed.y += fxL * 0.62 * fxUp;\n  transformed.x += sin(fxL * 7.0 + fxSeed * 40.0) * 0.045 * fxUp;\n  transformed.z += cos(fxL * 5.0 + fxSeed * 23.0) * 0.03 * fxUp;\n  vLife = mix(0.34 + 0.05 * sin(uFxTime * 1.3) * uFxMotion, sin(fxL * 3.14159) * uFxMotion, fxUp);`,
       );
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vLife;')
       .replace('#include <opaque_fragment>', 'diffuseColor.a = clamp(vLife * 1.3, 0.0, 1.0);\n#include <opaque_fragment>');
   };
-  m.customProgramCacheKey = () => 'dollEmber1';
+  m.customProgramCacheKey = () => 'dollEmber2';
   return m;
 }
 
@@ -175,6 +202,44 @@ export function addWingGlow(sh: { uniforms: Record<string, { value: unknown }>; 
       '#include <opaque_fragment>',
       `float wgK = vWingS - (fract(uFxTime / ${WING_SHIMMER_S.toFixed(1)}) * 2.0 - 0.4);\n  float wgB = exp(-wgK * wgK / 0.012) * uFxMotion;\n  float wgP = 0.5 + 0.5 * sin(uFxTime * 1.7) * uFxMotion;\n  outgoingLight = mix(outgoingLight, diffuseColor.rgb * (0.86 + 0.14 * wgP), ${WING_GLOW.toFixed(2)}) + vec3(1.0, 0.9, 0.6) * wgB * 0.16;\n#include <opaque_fragment>`,
     );
+}
+
+/** A star of the sky cloth: its vertex colour lies above 1 (this plus up to 0.5 = its own beat). */
+export const STAR_TINT = 1.2;
+/** THE SKY MANTLE (rim.ts 'sky' kind, cloudMantle.ts): cloth, gold, stars and clouds in ONE draw call. What hangs on the cape bone sways at its
+ *  hem, what hangs on the hips (the four loose clouds) drifts; the cloth keeps a part of its own light, stars twinkle, gold shines.
+ *  Reduced motion: all of it stands still. */
+export function addSky(sh: { uniforms: Record<string, { value: unknown }>; vertexShader: string; fragmentShader: string }): void {
+  sh.uniforms.uFxTime = fxTime;
+  sh.uniforms.uFxMotion = fxMotion;
+  // the bind pose: the floor is y 0, the shoulders 0.72
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nuniform float uFxTime;\nuniform float uFxMotion;')
+    .replace('#include <begin_vertex>', `#include <begin_vertex>
+  #ifdef USE_SKINNING
+  if (skinIndex.x > ${BONE_INDEX.cape - 0.5} && skinIndex.x < ${BONE_INDEX.cape + 0.5}) {
+    float skK = clamp((0.72 - position.y) / 0.66, 0.0, 1.0);
+    skK *= skK * uFxMotion;
+    float skA = atan(position.x, -position.z);
+    transformed.x += sin(uFxTime * 1.5 + skA * 2.0) * 0.022 * skK;
+    transformed.z += cos(uFxTime * 1.2 + skA * 2.0) * 0.022 * skK;
+    transformed.y += (0.5 + 0.5 * sin(uFxTime * 1.9 + skA * 3.0)) * 0.02 * skK;
+  } else if (skinIndex.x < ${BONE_INDEX.hips + 0.5}) {
+    float skP = step(0.0, position.x) * 2.1 + step(0.9, position.y) * 1.3;
+    transformed.y += sin(uFxTime * 0.9 + skP * 2.0) * 0.04 * uFxMotion;
+    transformed.x += sin(uFxTime * 0.55 + skP) * 0.045 * uFxMotion;
+    transformed.z += cos(uFxTime * 0.45 + skP * 1.7) * 0.05 * uFxMotion;
+  }
+  #endif`);
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', '#include <common>\nuniform float uFxTime;\nuniform float uFxMotion;')
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  float skGold = step(diffuseColor.b * 2.2, diffuseColor.r);\n  roughnessFactor = mix(roughnessFactor, 0.34, skGold);')
+    .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  metalnessFactor = 0.4 * skGold;')
+    .replace('#include <opaque_fragment>', `float skStar = step(${(STAR_TINT - 0.1).toFixed(2)}, vColor.r);
+  float skTw = 0.86 + 0.34 * sin(uFxTime * 2.0 + vColor.r * 60.0) * uFxMotion;
+  outgoingLight = mix(outgoingLight, diffuseColor.rgb * (gl_FrontFacing ? 1.0 : 0.55), mix(0.52, 0.12, skGold));
+  outgoingLight = mix(outgoingLight, vec3(0.92, 0.98, 1.0) * skTw, skStar);
+#include <opaque_fragment>`);
 }
 
 /** The new material kinds (glints, embers); 'sheen' is built in rim.ts on the rimmed metal. */

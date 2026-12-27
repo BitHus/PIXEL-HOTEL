@@ -56,6 +56,8 @@ export const THROUGH_OPACITY = 0.72;
 export function throughMaterials(src: THREE.Material | THREE.Material[], depthOnly: boolean, strength = THROUGH_OPACITY): THREE.Material[] {
   return (Array.isArray(src) ? src : [src]).map((own) => {
     const c = own.clone();
+    // light (glints, motes, the mantle's floor glow) adds to what is there: painted as a see-through colour it became dark blots
+    if (own.blending === THREE.AdditiveBlending) c.visible = false;
     c.transparent = false; // CustomBlending: stays in the opaque pass, right after the doll
     c.blending = THREE.CustomBlending;
     c.blendSrc = THREE.SrcAlphaFactor;

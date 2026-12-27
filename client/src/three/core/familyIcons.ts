@@ -193,6 +193,8 @@ const LISTED: readonly string[] = [
   'mooring_net', 'oilskin_slicker', 'wader_boots', 'lanternfish_hood', 'pearlscale_mantle',
   'grit_kerchief', 'candle_brim_helm', 'ore_sling_pack', 'geode_pauldrons', 'starseam_lantern',
   'tallow_lantern', 'wardens_cowl', 'ashcloth_wraps', 'hollow_mask', 'vigil_cloak',
+  // THE HEARTHKEEPER SET (27 Dec): the gifts of levels 30, 55, 80 and 100
+  'hearthkeeper_boots', 'hearthkeeper_shirt', 'hearthkeeper_hat', 'hearthkeeper_mantle',
   // LEARNING RECIPES R4 (24 Dec): five ingredients, eight drinks with their cask tiers, twelve dishes (bake: icon-bake.mjs --ids=...)
   'hop_cone', 'river_mint', 'sea_kelp', 'cave_salt', 'wild_honey', 'hedgerow_ale',
   'riverbank_cordial', 'tidewater_sour', 'lampblack_ale', 'golden_hive_ale', 'bramble_hop', 'gravelight_stout',
