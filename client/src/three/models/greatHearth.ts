@@ -85,10 +85,10 @@ function greatHearth(g: THREE.Group): void {
 
   // The mortar body round two real hollows: the fire's and the wood nook's.
   c.board(W * 2, top, FRONT - deep - BACK, 'mortar', 0, 0, (FRONT - deep + BACK) / 2, { edge: 0, open: ['-y', '+y'] });
-  c.board(W - r, top, deep, 'mortar', (W + r) / 2, 0, mid, { edge: 0, open: ['-y', '+y', '-z'] });
+  c.board(W - r, top, deep, 'mortar', (W + r) / 2, 0, mid, { edge: 0, open: ['-x', '-y', '+y', '-z'] });
   const [n0, n1] = [NOOK.x - NOOK.r, NOOK.x + NOOK.r];
   c.board(n0 + W, top, deep, 'mortar', (n0 - W) / 2, 0, mid, { edge: 0, open: ['-y', '+y', '-z'] });
-  c.board(-r - n1, top, deep, 'mortar', (n1 - r) / 2, 0, mid, { edge: 0, open: ['-y', '+y', '-z'] });
+  c.board(-r - n1, top, deep, 'mortar', (n1 - r) / 2, 0, mid, { edge: 0, open: ['+x', '-y', '+y', '-z'] });
   c.board(NOOK.r * 2, NOOK.y, deep, 'mortar', NOOK.x, 0, mid, { edge: 0, open: ['-x', '+x', '-y', '-z'] });
   c.arch(NOOK.r, NOOK.r, NOOK.deep, 'mortar', NOOK.x, NOOK.spring, FRONT, 5, [NOOK.r, top - NOOK.spring]);
   c.board(NOOK.r * 2, NOOK.spring + NOOK.r - NOOK.y, 0.01, 'soot', NOOK.x, NOOK.y, FRONT - NOOK.deep, { edge: 0, trim: true, open: ['-x', '+x', '-y', '+y', '-z'] });
@@ -116,7 +116,7 @@ function greatHearth(g: THREE.Group): void {
   const FRONTS: readonly (readonly number[] | undefined)[] = [undefined, [0, x(-1.16), x(-0.87), x(0.87), 1], [0, x(-1.2), x(-0.6), x(0.6), 1], [0, x(-1.2), x(-0.5), x(0.5), 1], [0, x(-1.0), x(-0.5), x(0), x(0.55), x(1.0), 1]];
   for (let k = 0; k < 5; k++) course(c, k, ROWS[k]!, ROWS[k + 1]!, (y) => lerp(BODY_W, y), () => FRONT, {
     ...(FRONTS[k] ? { front: FRONTS[k] } : {}),
-    back: [[0, 0.36, 0.66, 1], [0, 0.24, 0.5, 0.78, 1], [0, 0.4, 0.7, 1], [0, 0.28, 0.62, 1], [0, 0.22, 0.48, 0.74, 1]][k]!,
+    back: [[0, 0.36, 0.66, 1], [0, 0.24, 0.6, 1], [0, 0.4, 0.7, 1], [0, 0.28, 0.62, 1], [0, 0.38, 0.72, 1]][k]!,
     side: k % 2 ? [0, 0.52, 1] : [0, 1],
   }, k ? clear : undefined);
   wedges(c, 0, spring, FRONT, r - 0.012, r + 0.2, 9, 0.075, ['ashlarPale', 'ashlar', 'stonePale']);
@@ -173,7 +173,7 @@ function greatHearth(g: THREE.Group): void {
   const log = (p: V3, q: V3, rr: number): void => {
     const [a, b] = [new THREE.Vector3(...p), new THREE.Vector3(...q)];
     const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()));
-    c.turn([[0, 0], [rr * 0.55, 0], [rr, 0], [rr, a.distanceTo(b)], [0, a.distanceTo(b)]], 6, 'castleOak', ...p, { rot: [e.x, e.y, e.z], tones: ['pale', 'honey', undefined, 'honey'] });
+    c.turn([[0, 0], [rr * 0.55, 0], [rr, 0], [rr, a.distanceTo(b)]], 6, 'castleOak', ...p, { rot: [e.x, e.y, e.z], tones: ['pale', 'honey'] });
   };
   log([-0.19, ledge + 0.12, 0.19], [-0.4, ledge + 0.13, -0.16], 0.075);
   log([0.31, ledge + 0.13, 0.17], [-0.05, ledge + 0.12, -0.2], 0.078);

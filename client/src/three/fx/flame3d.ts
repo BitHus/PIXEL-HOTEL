@@ -72,7 +72,8 @@ function tongue(b: Buf, r: number, h: number, x: number, z: number, tiltZ: numbe
       const b0 = B[s]!;
       const b1 = B[(s + 1) % SEG]!;
       const quad = i === 0 ? [[a0, b1, b0]] : i === PROFILE.length - 2 ? [[a0, a1, b0]] : [[a0, b1, b0], [a0, a1, b1]];
-      for (const tri of quad) for (const v of tri) push(b, v.p, rampAt(ramp, v.t), 1, v.t, ph, NO_EMBER, NO_HALO);
+      // Corners turned to face out, so the material can draw one side.
+      for (const tri of quad) for (const v of [tri[0]!, tri[2]!, tri[1]!]) push(b, v.p, rampAt(ramp, v.t), 1, v.t, ph, NO_EMBER, NO_HALO);
     }
   }
 }
@@ -193,7 +194,7 @@ let shared: THREE.MeshBasicMaterial | null = null;
 /** The one flame material (vertex colours with alpha, unlit, not tone mapped: the palette colours show as they are). */
 export function flameMaterial(): THREE.MeshBasicMaterial {
   if (shared) return shared;
-  const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+  const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, toneMapped: false });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = FLAME_UNIFORMS.uTime;
     sh.uniforms.uMotion = FLAME_UNIFORMS.uMotion;

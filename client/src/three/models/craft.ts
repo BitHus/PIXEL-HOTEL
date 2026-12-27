@@ -103,6 +103,8 @@ const AX: Record<Axis, 0 | 1 | 2> = { x: 0, y: 1, z: 2 };
 export class Craft {
   private readonly parts: Part[] = [];
   private frame = new THREE.Matrix4();
+  /** The stones of stoneOn, one part per material and frame: a wall of loose parts costs more to build than its triangles. */
+  private readonly walls: { frame: THREE.Matrix4; mat: FinishMat; pos: number[]; nor: number[]; col: number[] }[] = [];
   private seed = 1;
 
   /** `foot` = how high the dark of the floor climbs (0 = none, for a wall piece); `ao` = the shadow in the joints (0 = none: a small loose part builds faster). */
@@ -500,9 +502,10 @@ export class Craft {
       return { p: m, n: eh.multiplyScalar(up).addScaledVector(ea, outA).addScaledVector(eb, outB).normalize() };
     };
     type Corner = ReturnType<typeof at>;
-    const pos: number[] = [];
-    const nor: number[] = [];
-    const col: number[] = [];
+    const mat = matOf(tone);
+    let wall = this.walls.find((w) => w.frame === this.frame && w.mat === mat);
+    if (!wall) this.walls.push((wall = { frame: this.frame, mat, pos: [], nor: [], col: [] }));
+    const { pos, nor, col } = wall;
     const ab = new THREE.Vector3();
     const tri = (x: Corner, y: Corner, z: Corner, k: number): void => {
       ab.subVectors(y.p, x.p).cross(z.p.clone().sub(x.p));
@@ -526,7 +529,6 @@ export class Craft {
         tri(crown[j]!, b, foot(j, low[j]!, true), 0.94);
       }
     }
-    this.add(geometry(pos, nor, col), tone, [0, 0, 0], undefined, true);
     return this;
   }
 
@@ -572,6 +574,12 @@ export class Craft {
 
   /** The shared last step (finish.ts: grain, hammer marks, worn edges, the shadow of the joints, a dark foot) and the parts go into g: one material. */
   finish(g: THREE.Object3D): void {
+    for (const w of this.walls) {
+      const geo = geometry(w.pos, w.nor, w.col);
+      geo.userData.noShadow = true;
+      this.parts.push({ geo, matrix: w.frame, mat: w.mat });
+    }
+    this.walls.length = 0;
     finishParts(this.parts.map((p) => ({ geo: p.geo, mat: p.mat, place: p.matrix, ...(p.grain ? { grain: p.grain } : {}) })), { foot: this.foot, ao: this.ao, budget: 0, lean: true });
     for (const part of this.parts) {
       const mesh = new THREE.Mesh(part.geo, finishMaterialLean());

@@ -21,7 +21,7 @@ it('the great hearth fills its three cells, burns with one light and stays cheap
   expect(own.filter((f) => f.light)).toHaveLength(1);
   const { tris, calls } = modelStats(m);
   expect(calls).toBeLessThanOrEqual(3); // stone, wood and iron in one; embers; the flame
-  expect(tris).toBeLessThanOrEqual(2400);
+  expect(tris).toBeLessThan(2400);
   expect(blocksWallHook(t)).toBe(true);
   // No hole in the numbers: a bent stone must never give a corner that is not a number.
   m.traverse((o) => { if (o instanceof Mesh) for (const v of o.geometry.attributes.position.array) if (!Number.isFinite(v)) throw new Error((o.material as MeshStandardMaterial).name); });
