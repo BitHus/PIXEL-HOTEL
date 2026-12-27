@@ -25,6 +25,12 @@ function oldSave(p: Partial<MidwinterProgress>, tickets = 0): GameState {
   return back.state;
 }
 
+/** Does the three tasks of the event year of `at` and takes its reward and chest. */
+function finish(state: GameState, at: number): GameState {
+  const s = { ...state, events: { midwinter: { ...midwinterOf(state, at), served: 5, lit: [0, 1, 2], boughs: 1 } } };
+  return openMidwinterChest(claimMidwinter(s, at)!, seededRng(1), at)!.state;
+}
+
 describe('Midwinter every year', () => {
   it('runs 15 Dec to 5 Jan each year, the stall a week longer, never before 2026', () => {
     for (const y of [2026, 2027, 2028, 2031]) {
@@ -91,8 +97,38 @@ describe('Midwinter every year', () => {
   });
 
   it('a device clock set back never brings a taken reward back', () => {
-    const s: GameState = { ...oldSave({}), events: { midwinter: { ...DONE, claimed: true, chest: true, year: 2027 } } };
+    const s = finish(oldSave({ claimed: true, chest: true }), Y27);
+    expect(midwinterView(s, Y26)).toMatchObject({ claimed: true, canClaim: false, chest: 'opened' });
     expect(claimMidwinter(s, Y26)).toBeNull();
     expect(openMidwinterChest(s, seededRng(1), Y26)).toBeNull();
+  });
+
+  it('a clock years ahead does not lock the years between, and no year ever pays twice', () => {
+    const Y30 = Date.UTC(2030, 11, 15);
+    let s = finish(oldSave({ claimed: true, chest: true, shop: { streak: 0, lastAt: 0, earned: 0, bought: { fur_mantle: 1 } } }), Y30);
+    for (const y of [Y27, Y28, Date.UTC(2029, 11, 15)]) {
+      expect(midwinterView(s, y)).toMatchObject({ claimed: false, canClaim: false, done: false, chest: 'later' });
+      expect(midwinterStallView(s, y).rows.every((r) => r.left === r.stock)).toBe(true);
+      s = finish(s, y);
+    }
+    for (const y of [Y30, Date.UTC(2029, 11, 15), Y28, Y27, Y26, Y27, Y30]) {
+      s = noteMidwinterServe(s, 'roasted_turnip', y); // writes there and back must not wipe a taken year
+      s = midwinterBoughs(s, y).state;
+      expect(midwinterView(s, y)).toMatchObject({ claimed: true, canClaim: false, chest: 'opened' });
+      expect(claimMidwinter(s, y)).toBeNull();
+      expect(openMidwinterChest(s, seededRng(1), y)).toBeNull();
+    }
+    expect(midwinterStallView(s, Y26).rows.find((r) => r.id === 'fur_mantle')?.left).toBe(0);
+  });
+
+  it('half a year of a wrong clock waits for its own year', () => {
+    const ahead = noteMidwinterServe(oldSave({ served: 2, lit: [0], boughs: 0 }), 'roasted_turnip', Y28);
+    expect(midwinterOf(ahead, Y26)).toMatchObject({ served: 2, lit: [0] }); // this year's work is kept
+    expect(midwinterOf(noteMidwinterServe(ahead, 'roasted_turnip', Y26), Y28).served).toBe(1);
+  });
+
+  it('the reward line names the year the reward is from', () => {
+    expect(midwinterView(oldSave({}), Y27)).toMatchObject({ label: 'Midwinter Lights 2027', rewardLabel: 'Midwinter Lights 2026' });
+    expect(midwinterView(oldSave({ claimed: true }), Y27).rewardLabel).toBe('Midwinter Lights 2027');
   });
 });

@@ -63,7 +63,7 @@ const WARN_KEY = 'pb-midwinter-warned';
 const ENDED_KEY = 'pb-midwinter-ended';
 const STALL_WARN_KEY = 'pb-midwinter-stall-warned';
 /** HUD 27 DEC: the card was opened once on this device: the disc stops glowing and stays on the square, where the stall is. */
-const MET_KEY = 'pb-midwinter-met-2026';
+const MET_KEY = 'pb-midwinter-met';
 function once(key: string): boolean {
   try {
     if (localStorage.getItem(key) === '1') return false;
@@ -112,16 +112,22 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
   const pillDays = el('span', 'mw-pill-days');
   pill.append(el('span', 'mw-pill-icon'), el('span', 'mw-pill-words', 'Midwinter'), pillDays);
   pill.addEventListener('click', () => open());
-  try {
-    pill.classList.toggle('mw-met', localStorage.getItem(MET_KEY) === '1');
-  } catch {
-    // no storage: it glows until it is opened this session
-  }
+  let year = 0;
+  let metYear = -1;
+  /** Opened this event year already? No storage: it glows until it is opened this session. */
+  const met = (): boolean => {
+    try {
+      return metYear === year || localStorage.getItem(`${MET_KEY}-${year}`) === '1';
+    } catch {
+      return false;
+    }
+  };
   (h.ui.querySelector('.hud3d-col') ?? h.ui).append(pill);
 
   let wasOpen: boolean | null = null;
   const draw = (v: MidwinterView, s: MidwinterStallView): void => {
-    const year = new Date(v.startMs).getUTCFullYear();
+    year = new Date(v.startMs).getUTCFullYear();
+    pill.classList.toggle('mw-met', met());
     // MW3: a new staged save sees the tile once its land is open (before that only the lantern + bough tasks could not be done).
     const shown = v.enabled && (((v.open || v.canClaim) && v.landWaits === null) || s.leftover);
     tile.style.display = shown ? '' : 'none';
@@ -172,7 +178,7 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
     const names = [...v.rewards.furniture.map((id) => getFurnitureType(id).name), ...Object.entries(v.rewards.materials).map(([id, n]) => `${n > 1 ? `${n} x ` : ''}${getMaterialType(id as never).name}`)];
     reward.replaceChildren(
       el('div', 'catalog-name', `Reward: ${names.join(' + ')}`),
-      el('div', 'renown-unlock', `${v.label}: limited pieces, earned in play only and never sold. They stay in your bag.`),
+      el('div', 'renown-unlock', `${v.rewardLabel}: limited pieces, earned in play only and never sold. They stay in your bag.`),
     );
     // The event chest (events/midwinterChest.ts): one line, gone once it is opened.
     if (v.chest === 'waits') reward.append(el('div', 'renown-unlock mw-chest', 'Your Midwinter chest waits beside the Midwinter stall on the square.'));
@@ -323,8 +329,9 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
 
   function open(): void {
     pill.classList.add('mw-met');
+    metYear = year;
     try {
-      localStorage.setItem(MET_KEY, '1');
+      localStorage.setItem(`${MET_KEY}-${year}`, '1');
     } catch {
       // no storage: met this session only
     }

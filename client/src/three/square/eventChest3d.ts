@@ -25,10 +25,14 @@ export const EVENT_CHEST_AT: Point = { x: stall.x - BUILD_CELL / 2, y: stall.y +
 /** Where you stand to open it. */
 export const EVENT_CHEST_FRONT: Point = { x: EVENT_CHEST_AT.x, y: EVENT_CHEST_AT.y + BUILD_CELL };
 
+/** The opened chest is gone from the spot by then. */
+const NEXT_MS = 4000;
+
 export function createEventChest3d(h: EventChestHooks) {
   let carrier: Carrier3d | null = null;
   let visit = 0;
   let busy = false;
+  let home: THREE.Object3D | null = null;
   const src = getSurpriseSource('event_chest');
   const tier = src.fixedTier!;
   const [x, z] = [EVENT_CHEST_AT.x / U, EVENT_CHEST_AT.y / U];
@@ -39,6 +43,14 @@ export function createEventChest3d(h: EventChestHooks) {
   const clear = (): void => {
     carrier?.dispose();
     carrier = null;
+  };
+  /** Puts the chest down while one waits for you. */
+  const lay = async (now: number): Promise<void> => {
+    const v = await h.api.getMidwinter().catch(() => null);
+    if (now !== visit || carrier || !home || v?.chest !== 'waits') return;
+    carrier = createCarrier3d(src.carrier, tier);
+    carrier.root.position.set(x, 0, z);
+    home.add(carrier.root);
   };
   const open = async (): Promise<void> => {
     if (busy || !carrier) return;
@@ -56,6 +68,7 @@ export function createEventChest3d(h: EventChestHooks) {
         owned: new Set(got.ownedBefore), at: { x, y: 0, z }, here: () => now === visit,
       });
       h.bagChanged();
+      setTimeout(() => void (now === visit && lay(now)), NEXT_MS); // an earlier year's chest and this year's can both wait
     } finally {
       busy = false;
     }
@@ -64,17 +77,15 @@ export function createEventChest3d(h: EventChestHooks) {
 
   return {
     async enter(parent: THREE.Object3D): Promise<void> {
-      const now = ++visit;
+      visit++;
       clear();
-      const v = await h.api.getMidwinter().catch(() => null);
-      if (now !== visit || v?.chest !== 'waits') return;
-      carrier = createCarrier3d(src.carrier, tier);
-      carrier.root.position.set(x, 0, z);
-      parent.add(carrier.root);
+      home = parent;
+      await lay(visit);
     },
     leave(): void {
       visit++;
       clear();
+      home = null;
     },
     pick,
     tap(ray: THREE.Raycaster): boolean {

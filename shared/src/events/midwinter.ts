@@ -8,7 +8,8 @@
 // Pure: time is passed in; `force` = a debug / URL override (?season=midwinter) that opens the event before its dates (never past the kill switch).
 // State: GameState.events.midwinter (OPTIONAL, missing = nothing done yet: no SAVE bump).
 // EVERY YEAR FRESH (27 Dec): the progress carries its `year` (missing = 2026). From the next 15 Dec on it reads as empty (tasks, stall stock,
-// chest); a finished reward or chest nobody took moves to `owed` and is handed out first. Tickets, boughs and pieces are bag items: they stay.
+// chest). `past` keeps every other year's progress, so a year pays once whatever the device clock does, and a clock set ahead locks no year;
+// a finished reward or chest an earlier year left behind is handed out first. Tickets, boughs and pieces are bag items: they stay.
 import data from '../../data/midwinter.json';
 import {
   MIDWINTER_BOUGH_GOAL,
@@ -50,8 +51,8 @@ export interface MidwinterProgress {
   shop?: MidwinterShopProgress;
   /** The year this progress belongs to (missing = MIDWINTER_YEAR, the first one). */
   year?: number;
-  /** Earlier years finished but not taken: the reward and the chest, by year. They wait until taken. */
-  owed?: { rewards: number[]; chests: number[] };
+  /** The progress of the other years, by year (earlier ones, or later ones after a wrong device clock). */
+  past?: Record<number, Omit<MidwinterProgress, 'year' | 'past'>>;
 }
 
 /** EV3: the serving streak and what this player bought at the event stall (the tickets themselves are a bag item). */
@@ -100,6 +101,8 @@ export interface MidwinterView {
   name: string;
   /** "Midwinter Lights 2026": the Book and card line of the limited pieces. */
   label: string;
+  /** The same for `rewards`: an earlier year's name while that year's reward still waits. */
+  rewardLabel: string;
   startMs: number;
   endMs: number;
   tasks: MidwinterTask[];
@@ -137,17 +140,27 @@ export function midwinterYear(at: number): number {
   return Math.max(MIDWINTER_YEAR, at >= midwinterWindow(y).startMs ? y : y - 1);
 }
 
-/** The progress of the event year of `at`: an earlier year's reads as nothing done, with what it still owes. A clock set back keeps the later one. */
+/** The progress of the event year of `at`: every year has its own, the others go to `past`. */
 export function midwinterOf(state: Pick<GameState, 'events'>, at: number): MidwinterProgress {
   const p = state.events?.midwinter;
   const year = midwinterYear(at);
   const from = p?.year ?? MIDWINTER_YEAR;
-  if (p && from >= year) return p;
   if (!p) return year === MIDWINTER_YEAR ? EMPTY : { ...EMPTY, year };
-  const done = tasksOf(p).every((t) => t.done);
-  const rewards = [...(p.owed?.rewards ?? []), ...(done && !p.claimed ? [from] : [])];
-  const chests = [...(p.owed?.chests ?? []), ...(done && !p.chest ? [from] : [])];
-  return { ...EMPTY, year, ...(rewards.length + chests.length > 0 ? { owed: { rewards, chests } } : {}) };
+  if (from === year) return p;
+  const { year: _y, past, ...left } = p;
+  const { [year]: mine = EMPTY, ...others } = { ...past, [from]: left };
+  return { ...mine, year, past: others };
+}
+
+/** The first EARLIER year that was finished but whose reward / chest nobody took (undefined = none). */
+export function midwinterOwed(p: MidwinterProgress, what: 'claimed' | 'chest'): number | undefined {
+  const now = p.year ?? MIDWINTER_YEAR;
+  return Object.keys(p.past ?? {}).map(Number).sort((a, b) => a - b).find((y) => y < now && !p.past![y]![what] && tasksOf(p.past![y]!).every((t) => t.done));
+}
+
+/** Marks the reward / chest as taken: of the earlier year `owed`, or of this one. */
+export function midwinterTaken(p: MidwinterProgress, what: 'claimed' | 'chest', owed: number | undefined): MidwinterProgress {
+  return owed === undefined ? { ...p, [what]: true } : { ...p, past: { ...p.past, [owed]: { ...p.past![owed]!, [what]: true } } };
 }
 
 /** The fixed reward of a year: a dated keepsake (id ending in _<year>) only in its own year. */
@@ -295,20 +308,22 @@ export function midwinterView(state: GameState, at: number, force = false): Midw
   const done = tasks.every((t) => t.done);
   const { startMs, endMs } = midwinterWindow(midwinterYear(at));
   // An earlier year's untaken reward shows (and is taken) first.
-  const year = p.owed?.rewards[0] ?? midwinterYear(at);
+  const owed = midwinterOwed(p, 'claimed');
+  const year = owed ?? midwinterYear(at);
   return {
     enabled: MIDWINTER_ENABLED,
     open: midwinterOpen(at, force),
     name: MIDWINTER.name,
     label: midwinterLabel(midwinterYear(at)),
+    rewardLabel: midwinterLabel(year),
     startMs,
     endMs,
     tasks,
     lanterns: midwinterLanternSpots(state.realm).map((s, i) => ({ ...s, lit: p.lit.includes(i) })),
     done,
     claimed: p.claimed,
-    canClaim: MIDWINTER_ENABLED && ((p.owed?.rewards.length ?? 0) > 0 || (done && !p.claimed)),
-    ...(MIDWINTER_ENABLED && surpriseOn('event_chest') ? { chest: p.owed?.chests.length ? 'waits' : p.chest ? 'opened' : done ? 'waits' : 'later' } : {}),
+    canClaim: MIDWINTER_ENABLED && (owed !== undefined || (done && !p.claimed)),
+    ...(MIDWINTER_ENABLED && surpriseOn('event_chest') ? { chest: midwinterOwed(p, 'chest') !== undefined ? 'waits' : p.chest ? 'opened' : done ? 'waits' : 'later' } : {}),
     rewards: midwinterRewards(year),
     recipes: [...MIDWINTER.recipes],
     ended: MIDWINTER_ENABLED && at >= endMs,
@@ -323,7 +338,7 @@ export function midwinterView(state: GameState, at: number, force = false): Midw
  */
 export function claimMidwinter(state: GameState, at: number): GameState | null {
   const p = midwinterOf(state, at);
-  const owed = p.owed?.rewards[0];
+  const owed = midwinterOwed(p, 'claimed');
   if (!MIDWINTER_ENABLED || (owed === undefined && (p.claimed || !tasksOf(p).every((t) => t.done)))) return null;
   const year = owed ?? p.year ?? MIDWINTER_YEAR;
   const r = midwinterRewards(year);
@@ -332,7 +347,7 @@ export function claimMidwinter(state: GameState, at: number): GameState | null {
     { reason: 'event', addFurniture: r.furniture, materials: r.materials as Partial<Record<MaterialId, number>>, note: midwinterLabel(year) },
     at,
   );
-  return paid && withMidwinter(paid, owed === undefined ? { ...p, claimed: true } : { ...p, owed: { ...p.owed!, rewards: p.owed!.rewards.slice(1) } });
+  return paid && withMidwinter(paid, midwinterTaken(p, 'claimed', owed));
 }
 
 /** The ids of everything the event hands out or makes (the Book shows MIDWINTER.label as their source). */
