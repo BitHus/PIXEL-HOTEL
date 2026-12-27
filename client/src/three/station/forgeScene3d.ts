@@ -27,7 +27,7 @@ const Q = new THREE.Quaternion();
 const UP = new THREE.Vector3(0, 1, 0);
 const RAD = Math.PI / 180;
 /** From the bar's end to the hand. */
-const TONGS_WAY = new THREE.Vector3(-0.8, 0.16, 0.58).normalize();
+const TONGS_WAY = new THREE.Vector3(-0.8, 0.3, 0.36).normalize();
 /** Where the bar comes from: the mouth of the fire. */
 const FROM_FIRE = new THREE.Vector3(-0.06, 0.16, FIRE.z - ANVIL.z + 0.12);
 /** How hot the bar is after 0, 1 and 2 blows, and how long it takes to cool down after the last (s). */
@@ -86,7 +86,7 @@ function hammerModel(): THREE.Group {
 function tongsHalf(s: number): THREE.Group {
   const g = new THREE.Group();
   const c = new Craft(0, 0);
-  c.tube([[0.1, 0, s * 0.088], [0.02, 0, s * 0.092], [-0.05, 0, s * 0.062], [-0.11, s * 0.012, 0], [-0.2, s * 0.012, -s * 0.034], [-0.32, 0, -s * 0.042], [-TONGS - 0.07, 0, -s * 0.03]], 0.0185, 'iron', 8);
+  c.tube([[0.1, 0, s * 0.088], [0.02, 0, s * 0.092], [-0.05, 0, s * 0.062], [-0.11, s * 0.012, 0], [-0.18, s * 0.012, -s * 0.032], [-0.26, 0, -s * 0.038], [-TONGS - 0.07, 0, -s * 0.03]], 0.0185, 'iron', 8);
   if (s > 0) c.turn([[0, -0.036], [0.03, -0.036], [0.034, -0.02], [0.034, 0.03], [0.022, 0.042], [0, 0.044]], 10, 'castLit', -0.11, 0, 0);
   c.finish(g);
   return smooth(g);
@@ -270,7 +270,7 @@ export class ForgeScene3d extends CloseLook3d {
       const t = this.sparkT;
       X.set(Math.cos(a) * out, up - 7 * t, Math.sin(a) * out * 0.7);
       V.set(BAR.x + Math.cos(a) * (0.09 + out * t), top + 0.01 + up * t - 3.5 * t * t, BAR.z + Math.sin(a) * (0.08 + out * 0.7 * t));
-      const s = 0.0085 * (1 - k * k) * (0.7 + 0.6 * h);
+      const s = 0.0115 * (1 - k * k) * (0.7 + 0.6 * h);
       this.sparks.setMatrixAt(i, M.compose(V, Q.setFromUnitVectors(UP, X.normalize()), Y.set(s, s * 3.2, s)));
     }
     this.sparks.instanceMatrix.needsUpdate = true;

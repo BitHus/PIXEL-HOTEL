@@ -177,6 +177,10 @@ export function setupForge3d(h: Forge3dHooks) {
 
   return {
     scene,
+    /** How far the fists are off the work (cells): for the play script. */
+    get off(): number[] {
+      return [scene.fist(AT).distanceTo(me.c.socket('palmL').getWorldPosition(AT2)), scene.grip(AT).distanceTo(me.c.socket('palmR').getWorldPosition(AT2))];
+    },
     /** The lens while the close look is (partly) on screen, after the place's own camera moved this frame. */
     eye(from: THREE.OrthographicCamera): THREE.Camera | null {
       if (!scene.on) return null;

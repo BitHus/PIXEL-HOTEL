@@ -20,7 +20,7 @@ export const ARMS = { girth: 1.25, hammer: 1.7, tongs: 2.4 } as const;
 /** From the fist to the middle of the hammer's head, and half its head (from the middle to the face that strikes). */
 export const HAMMER = { long: 0.44, face: 0.13 } as const;
 /** The tongs: from the bar's end to the hand. */
-export const TONGS = 0.46;
+export const TONGS = 0.34;
 
 export function forgeView(w: number, h: number): View {
   const wide = Math.max(0, Math.min(1, (w / h - 0.6) / 0.9));
@@ -64,8 +64,8 @@ export function barSize(hits: number): { w: number; h: number; d: number } {
 
 /** The hammer: where the fist is and how the handle stands: `up` = degrees above level, `side` = degrees it points to the left. */
 export interface Swing { fist: P3; up: number; side: number }
-const REST: Swing = { fist: [0.34, 1.14, 0.44], up: 62, side: 22 };
-const WIND: Swing = { fist: [0.38, 1.36, 0.5], up: 100, side: 16 };
+const REST: Swing = { fist: [0.45, 1.1, 0.46], up: 62, side: 14 };
+const WIND: Swing = { fist: [0.45, 1.33, 0.5], up: 98, side: 14 };
 /** Level over the bar when the face is on it (the head's middle stands `HAMMER.face` higher). */
 const hitAt = (h: number): Swing => {
   const side = 30;

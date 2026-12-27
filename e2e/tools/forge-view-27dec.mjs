@@ -83,7 +83,10 @@ try {
   log('small buttons', await page.evaluate(() => [...document.querySelectorAll('.station-bag:not([hidden]) button')].map((b) => { const r = b.getBoundingClientRect(); return [b.className, Math.round(r.width), Math.round(r.height)]; }).filter(([, w, h]) => w < 44 || h < 44)));
   if (process.env.OLD) { await tap(await ore('copper_ore')); await wait(180); await shot('old-blow'); throw new Error('only'); }
   await tap(await ore('copper_ore'));
+  // The fists are on the hammer and the tongs all the way through the blows (cells off, worst of a second).
+  const off = page.evaluate(() => new Promise((done) => { let [a, b, i] = [0, 0, 0]; const f = () => { const [x, y] = window.__ph3d.forge.off; a = Math.max(a, x); b = Math.max(b, y); ++i < 60 ? requestAnimationFrame(f) : done([a, b].map((v) => +v.toFixed(3))); }; f(); }));
   await film('one-bar', 18, 3);
+  log('fists off the work', await off);
   log('one tap', await state());
   await shot('one-bar');
   if (process.env.ONLY === 'look') throw new Error('only');
