@@ -19,6 +19,9 @@
   animation: crypt3d-gift-in 0.22s ease-out;
 }
 
+/* One card at a time: it waits while the run bag is open. */
+#ui.run-bag-open .crypt3d-gift { visibility: hidden; }
+
 .crypt3d-gift[hidden] {
   display: none;
 }

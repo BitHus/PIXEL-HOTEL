@@ -2,9 +2,9 @@
 // Pure lookups over the shared data (recipes, food, drinks, forge, splice, crops, seeds, loot, packs, fish, mine blocks). The reverse
 // index is built once, on the first question, and cached. No rules here and nothing is changed: the card only reads.
 import {
-  BEACH_FINDS, BEACH_OFFERS, BEACH_PIER_KIT, BEACH_WEEKLY_OFFERS, BEACH_TIDE_MS, REALM_POUR_REACH, BLOCK_TYPES, CATCH_TYPES, CROP_TYPES, DRINK_TYPES, FIXED_FOOD_TYPES, STATION_RECIPES, FORGE, GEAR_PIECES, LOOT_TABLES, MINE_BLOCKS, MINE_CRITTER_DROP_CHANCE, MINE_CRITTER_FINDS, PACK_TYPES,
-  CLOTHING, CLOTHING_SETS, PICK_UPGRADES, RECIPES, ROD_UPGRADES, SPECIAL_RECIPES, SPLICE_SEEDS, TAILOR_GOODS, axeEffect, blockPrice, catalogPrice, catalogTypes, getClothing, getFurnitureType,
-  getGear, getMaterialType, isMaterialId, isRoofBlock, packOdds, pairKey, pickaxeEffect, rankOf, shovelEffect,
+  BEACH_FINDS, BEACH_OFFERS, BEACH_PIER_KIT, BEACH_WEEKLY_OFFERS, BEACH_TIDE_MS, REALM_POUR_REACH, BLOCK_TYPES, CARNIVAL_PET_IDS, CATCH_TYPES, CROP_TYPES, DRINK_TYPES, FIXED_FOOD_TYPES, STATION_RECIPES, FORGE, GEAR_PIECES, LOOT_TABLES, MINE_BLOCKS, MINE_CRITTER_DROP_CHANCE, MINE_CRITTER_FINDS, PACK_TYPES,
+  CLOTHING, CLOTHING_SETS, PICK_UPGRADES, RECIPES, ROD_UPGRADES, SHOWPIECES, SPECIAL_RECIPES, SPLICE_SEEDS, TAILOR_GOODS, axeEffect, blockPrice, catalogPrice, catalogTypes, getClothing, getFurnitureType,
+  getGear, getMaterialType, isCompanionPet, isMaterialId, isRoofBlock, packOdds, pairKey, pickaxeEffect, rankOf, shovelEffect,
   type ClothingSlot, type GearPiece, type Rank, type WateringCanType, knowsRecipe } from '@pixel-hotel/shared';
 import { moneyText } from './moneyWord.ts';
 import { starterTool } from './starterTools.ts';
@@ -184,6 +184,8 @@ export function buildItemLinks(): Index {
   for (const kind of ['slime', 'bat'] as const) {
     for (const f of MINE_CRITTER_FINDS[kind]) push(ix.foundIn, f.item, { text: `${kind === 'bat' ? 'Bats' : 'Slimes'} in the mine`, note: `${Math.round(MINE_CRITTER_DROP_CHANCE * 100)}% drop` });
   }
+  for (const s of SHOWPIECES) push(ix.foundIn, s.prize, { text: 'Trophies in your Book', note: 'Earned by your deeds' });
+  for (const id of CARNIVAL_PET_IDS) push(ix.foundIn, id, { text: 'The carnival', note: 'Prize' });
   push(ix.foundIn, 'wood', { text: 'Trees at the lakeside', note: 'chop' });
   return ix;
 }
@@ -239,6 +241,7 @@ export function itemFacts(id: string): { name: string; rank: Rank; line: string;
       if (line) return { name, rank, line, value: m.baseValue };
     }
     if (id === 'lantern_block') return { name, rank, line: 'Place on your land for light. Smelt copper ore at the Forge, then use Carpentry.', value: m.baseValue };
+    if (isCompanionPet(id)) return { name, rank, line: 'A pet. Let it out and it follows you.', value: m.baseValue };
     const garden = orchardHint(id);
     if (garden) return { name, rank, line: garden, value: m.baseValue };
     const kind: Record<string, string> = {

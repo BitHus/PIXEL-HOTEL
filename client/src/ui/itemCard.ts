@@ -1,6 +1,6 @@
 // ITEM CARD (IT 7, docs/RESEARCH-ITEMS.md): a compact card for any item: icon, name in rarity style, rank, a one-line description and
 // the three sections Made from / Used in / Found in (ui/itemLinks.ts, at most CARD_MAX_LINES each then "+N more"). Read only.
-import { GEAR_PIECES, companionLine, firstFoundText, lineageText, provenanceText, spliceLineage, RANK_NAMES, REALM_ISLAND_W, getClothing, getFurnitureType, getMineGear, goldPieceValue, isMaterialId, isRoofBlock, isSeedId, knowsRecipe, seedRipeLine, type GearId, type MaterialId } from '@pixel-hotel/shared';
+import { GEAR_PIECES, companionLine, firstFoundText, lineageText, provenanceText, spliceLineage, RANK_NAMES, REALM_ISLAND_W, getClothing, getFurnitureType, getMineGear, goldPieceValue, isCompanionPet, isMaterialId, isRoofBlock, isSeedId, knowsRecipe, seedRipeLine, type GearId, type MaterialId } from '@pixel-hotel/shared';
 import { recipeViewer } from '../api/recipeViewer.ts';
 import './itemCard.css';
 import './gardenBorder.css';
@@ -314,7 +314,7 @@ export function buildItemCard(id: string, close: () => void, pair?: PairAction):
   const makes = makeSection(id, close);
   if (makes) links.usedIn = links.usedIn.filter((l) => !l.kitchen);
   if (recipes && links.madeFrom.some((l) => l.kitchen) && !knowsRecipe(recipeViewer(), id)) links.madeFrom = [{ text: 'You do not know this recipe yet.' }];
-  const personal = !!starterTool(id) || id === 'health_potion' || !!getClothing(id) || GEAR_PIECES.some(g => g.id === id);
+  const personal = !!starterTool(id) || id === 'health_potion' || !!getClothing(id) || isCompanionPet(id) || GEAR_PIECES.some(g => g.id === id);
   const box = el('div', 'ui-panel confirm-panel item-card');
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-modal', 'true');

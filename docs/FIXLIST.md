@@ -8,6 +8,7 @@ Open, het meest zichtbaar voor de speler:
 5. OPGELOST op tak claude/vijanden-27dec (nog niet in een browser gezien): slijm, skelet en vleermuis hadden al een eigen aanval; de dubbele slijm, de kistmimiek, de schilddrager en de klokkenluider nu ook (R22-FIGHT-6).
 
 ## TESTER RUN 28 DEC B (LOCAL production build of bundle d71500c29, SAVE 83, solo, own static server; headless Chromium touch emulation 360x780, short look 1280x800; no real phone, live not touched; shots pixel-hotel-team/speeltest-28dec-2)
+FIXED 28 Dec on claude/fix43-28dec: 1 to 9 (6 checked by rule and in the tavern, not yet at the water).
 No release blocker. SAVE: a save made by the LOCAL build of live code d135d5aeb (v82, filled through ?e2e) loaded in the bundle as v83 with no difference in the state. Parts of the progress were seeded or set with ?e2e (trophy feats, furniture, cask, crypt floor skip, two extra foes, fish chest).
 1. MEDIUM Fire dragon goes see-through when you stand behind it, but its flame stays solid and floats in mid-air (often, it stands by the bar). 71-crop.png, 80-reg.png
 2. MEDIUM A tap on a pet on the hotbar opens its Item card and never lets it out; the card has no Let out button. Only the bag footer or a double tap works. inventory3d.ts unchanged since live, so not new; now three more pets. e2e/speeltest28b.spec.ts fails until fixed. 26-serpent-tap.png

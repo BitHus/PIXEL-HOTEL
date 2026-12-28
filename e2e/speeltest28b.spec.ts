@@ -2,7 +2,7 @@
 import { expect, test } from '@playwright/test';
 
 test('a tap on a pet on the hotbar lets it out', async ({ page }) => {
-  await page.goto('/?e2e');
+  await page.goto('/three.html?e2e');
   await page.locator('input').first().fill('Proef');
   await page.getByText('Open my tavern').click();
   await page.waitForFunction(() => (window as any).__ph3d?.api?.snapshot().playerCreated, null, { timeout: 60_000 });

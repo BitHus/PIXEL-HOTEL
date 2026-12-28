@@ -36,6 +36,8 @@ export interface Night3dHooks {
   menuIds(): readonly MaterialId[];
   planGuest(): { id: string; label: string } | null | undefined;
   openRegulars(guestId: string, button: HTMLButtonElement): void;
+  /** The bar's menu, on its Menu tab. */
+  openMenu(): void;
   /** The guest as drawn in the room (clothes and season included). */
   guestLook(g: Guest): Look;
   /** The HUD chip under the OPEN sign (null = no night). */
@@ -336,13 +338,14 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
       await store.refresh();
       if (!atTill()) return;
       if (!loaded.length) return toast('Stock changed. Check the till again.');
-      let off: { name: string; action: ToastAction } | null = null;
+      const off: { name: string; action: ToastAction }[] = [];
       for (const item of new Set(loaded.map((row) => row.item))) {
         const action = await carryMenuAction(api, item, atTill, () => store.refresh(), toast);
-        if (action) off ??= { name: getMaterialType(item).name, action };
+        if (action) off.push({ name: getMaterialType(item).name, action });
       }
-      const rest = loaded.length < offer.rows.length ? ' The rest changed meanwhile.' : '';
-      if (atTill()) toast(`${refillWords(loaded)} ready.${rest}${off ? ` ${off.name} is off the menu.` : ''}`, off?.action);
+      const rest = loaded.length < offer.rows.length ? ' Some slots could not be refilled.' : '';
+      const line = off.length > 1 ? ` ${off.length} are off the menu: ${off.map((o) => o.name).join(', ')}.` : off[0] ? ` ${off[0].name} is off the menu.` : '';
+      if (atTill()) toast(`${refillWords(loaded)} ready.${rest}${line}`, off.length > 1 ? { label: 'Check menu', run: () => { if (atTill()) h.openMenu(); } } : off[0]?.action);
     } catch {
       if (atTill()) toast('Check the stock at the bar.');
     } finally {

@@ -178,6 +178,8 @@ const DOOR_PEEK_PAD = 40;
 /** R3 L3: the pour step's line once the mug is poured (the guest waits for it). FIRST MINUTES 20 DEC: it names the glowing card (the
  *  guide's mark), not the guest. */
 const POUR_SERVE_LINE = 'Tap the glowing order card to serve';
+const NO_SEEDS_HINT = 'Out of turnip seeds. The Seed Barrow on the castle square sells them: tap Worlds to go there.';
+const POUR_SERVE_HINT = 'The mug is on your tray. Tap the order card and you carry it to your guest, who pays after drinking.';
 /** HUD 27 DEC (S27-7: the view went back after 2.6 s and the barrel was off the screen again): these first steps keep the view that shows
  *  you and the thing to tap until it is tapped, you walk or you zoom. */
 const HOLD_VIEW_STEPS: readonly string[] = [GUIDE_HEARTH_STEP, 'brew'];
@@ -1427,9 +1429,10 @@ export function setupProgress3d(h: Progress3dHooks) {
     // TESTER 19 DEC R3 L3: the pour step with a poured mug in hand (its order card says "Serve next") names the serve, not "Pour ale".
     const mugReady = step?.id === 'pour' && inTavernNow && ui.querySelector('.orders-strip:not([hidden]) .orders-chip[data-state="ready"]') !== null;
     // FIRST MINUTES 20 DEC: ONE sentence for the card and the pill (the brew wait keeps its clock in the sentence).
+    const stocked = step?.id === 'square' && inTavernNow && v2HasPotato;
     v2Card.setOverride(
-      upstairs ? 'Take the stairs back to the tavern' : elsewhere ? BACK_TO_TAVERN_LINE : fgWait ? fgWait.line : v2ServeFirst ? SERVE_FIRST_LINE : decNow ? decNow.line : stillBrewing ? `${BREW_STILL_LINE}: ${wait.clock}` : harvestWaits ? cropGrowingLine(brewClock(cropLeft)) : mugReady ? POUR_SERVE_LINE : restockLine ? restockLine : step?.id === 'square' && inTavernNow && v2HasPotato ? TOWN_DOOR_STOCKED_LINE.text : (cookNow?.line ?? null),
-      upstairs ? UPSTAIRS_HINT : elsewhere ? BACK_TO_TAVERN_HINT : fgWait ? fgWait.hint : v2ServeFirst ? SERVE_FIRST_HINT : null,
+      upstairs ? 'Take the stairs back to the tavern' : elsewhere ? BACK_TO_TAVERN_LINE : fgWait ? fgWait.line : v2ServeFirst ? SERVE_FIRST_LINE : decNow ? decNow.line : stillBrewing ? `${BREW_STILL_LINE}: ${wait.clock}` : harvestWaits ? cropGrowingLine(brewClock(cropLeft)) : mugReady ? POUR_SERVE_LINE : restockLine ? restockLine : stocked ? TOWN_DOOR_STOCKED_LINE.text : (cookNow?.line ?? null),
+      upstairs ? UPSTAIRS_HINT : elsewhere ? BACK_TO_TAVERN_HINT : fgWait ? fgWait.hint : v2ServeFirst ? SERVE_FIRST_HINT : decNow || stillBrewing || harvestWaits ? null : mugReady ? POUR_SERVE_HINT : !restockLine && stocked ? TOWN_DOOR_STOCKED_LINE.hint : seedHint?.aim === 'none' ? NO_SEEDS_HINT : null,
     );
     // FIRST MINUTES 20 DEC: while the guide teaches a hands-on step here and now, chatter, banners and 'chatter' toasts wait (#ui.g2-teach:
     // regulars3d.ts, eventPennant3d.ts, ui/toastSource.ts).

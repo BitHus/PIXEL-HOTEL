@@ -40,3 +40,5 @@ body.in-crypt3d:has(.run-shade) #ui .hb3d { visibility: hidden; }
 #ui .surprise-card .rc-small > .sc-set { flex: 1; }
 #ui .surprise-card .rc-small > .btn.btn { flex: 0 0 45%; }
 #ui .surprise-card .rc-foot > .btn.rc-main { border: 0; border-radius: 8px; background: var(--btn-gold); box-shadow: var(--btn-gold-sh); color: #3a1a0c; font-family: inherit; cursor: pointer; }
+/* A run card is alone on the screen: it may use nearly all of it, so the last line of a result is not cut at the scroll edge. */
+#ui .run-shade > .run-panel { max-height: calc(100dvh - 48px); }

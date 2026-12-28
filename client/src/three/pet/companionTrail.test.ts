@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { easeToward, FOLLOW_GAP, pushTrail, TRAIL_MAX, trailPoint, type TrailPoint } from './companionTrail.ts';
+import { easeToward, FOLLOW_GAP, KEEP_OFF, keepOff, pushTrail, TRAIL_MAX, trailPoint, type TrailPoint } from './companionTrail.ts';
 
 const walk = (trail: TrailPoint[], from: number, to: number, step = 0.1): void => {
   for (let x = from; x <= to + 1e-9; x += step) pushTrail(trail, { x, y: 0, z: 0 });
@@ -43,4 +43,18 @@ describe('carnival pet trail', () => {
     expect(a).toBeLessThan(1);
     expect(easeToward(0, 1, 10, 8)).toBeCloseTo(1, 5);
   });
+});
+
+it('28 DEC: a walking pet never stands in the doll, and never in front of it', () => {
+  const me = { x: 5, z: 5 };
+  const far = { x: 5, z: 4 };
+  expect(keepOff(far, me, 0)).toBe(far);
+  // Just arrived (on the doll), and walked back over its own footsteps (in front): behind the shoulder.
+  for (const goal of [{ x: 5, z: 5 }, { x: 5.1, z: 5.5 }]) for (const yaw of [0, 1, Math.PI, -2]) {
+    const p = keepOff(goal, me, yaw);
+    expect(Math.hypot(p.x - me.x, p.z - me.z)).toBeGreaterThanOrEqual(KEEP_OFF - 1e-9);
+    expect((p.x - me.x) * Math.sin(yaw) + (p.z - me.z) * Math.cos(yaw)).toBeLessThanOrEqual(1e-9);
+  }
+  // A little behind: further along the same line.
+  expect(keepOff({ x: 5, z: 4.6 }, me, 0)).toEqual({ x: 5, z: 5 - KEEP_OFF });
 });

@@ -11,7 +11,7 @@ import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { contactShadow } from '../people/contactShadow.ts';
 import { buildCompanion, poseCompanion, type CompanionParts } from './companionModels.ts';
 import { loadPet } from './filePets.ts';
-import { easeToward, FOLLOW_GAP, pushTrail, trailPoint, type TrailPoint } from './companionTrail.ts';
+import { easeToward, FOLLOW_GAP, keepOff, pushTrail, trailPoint, type TrailPoint } from './companionTrail.ts';
 
 /** How snappily the pet eases onto its trail spot (per second). */
 const FOLLOW_RATE = 6;
@@ -33,6 +33,8 @@ export interface Companion3dHooks {
   viewYaw(): number;
   /** True while a run (mine, crypt) or the land owns the screen: the pet hides. */
   away(): boolean;
+  /** A close look (the tap, the pan, the board) has the screen: the pet waits out of the picture. */
+  closeUp(): boolean;
 }
 
 export function setupCompanion3d(h: Companion3dHooks) {
@@ -111,11 +113,12 @@ export function setupCompanion3d(h: Companion3dHooks) {
     const jumped = pushTrail(trail, { x: me.position.x, y: me.position.y, z: me.position.z }) === 'jump';
     if (!pet && outId) make(outId);
     if (!pet) return;
-    pet.parts.root.visible = pet.shadow.visible = true;
+    pet.parts.root.visible = pet.shadow.visible = !h.closeUp();
     const root = pet.parts.root;
     const goal = trailPoint(trail, pet.parts.gap ?? FOLLOW_GAP)!;
-    let gx = goal.x;
-    let gz = goal.z;
+    const spot = pet.parts.kind === 'walk' ? keepOff(goal, me.position, me.rotation.y) : goal;
+    let gx = spot.x;
+    let gz = spot.z;
     if (pet.parts.kind !== 'walk') {
       // A flyer keeps a little to the avatar's right (its own right as it faces).
       const yaw = me.rotation.y;

@@ -12,7 +12,7 @@ it('a carnival pet let out again is the same model, not a new one', () => {
   const scene = new THREE.Scene();
   const root = new THREE.Object3D();
   new THREE.Group().add(root);
-  const pet = setupCompanion3d({ api: {} as GameAPI, scene, me: { c: { root } } as unknown as OwnAvatar3d, toast: vi.fn<() => void>(), viewYaw: () => 0, away: () => false });
+  const pet = setupCompanion3d({ api: {} as GameAPI, scene, me: { c: { root } } as unknown as OwnAvatar3d, toast: vi.fn<() => void>(), viewYaw: () => 0, away: () => false, closeUp: () => false });
   const model = (): THREE.Object3D | undefined => scene.children.find((o) => o.name !== 'contactShadow');
   const out = (id: string | null): void => pet.onPlayer({ companion: id, materials: { pet_ember_mouse: 1 } } as unknown as Player);
   out('pet_ember_mouse');

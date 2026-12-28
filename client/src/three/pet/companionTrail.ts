@@ -61,6 +61,25 @@ export function trailPoint(trail: readonly TrailPoint[], back: number): TrailPoi
   return { ...trail[0]! };
 }
 
+/** A pet on its feet never stands nearer to the avatar than this (units): half a fox and half a doll. */
+export const KEEP_OFF = 0.8;
+
+/**
+ * Where a walking pet stands. The trail alone may lead right under the avatar (just arrived, or walked back over its own footsteps). Too near
+ * = out to KEEP_OFF: on along its own side when that is beside or behind the avatar, else behind its shoulder. Never in front: there is the
+ * water while you fish, or the thing you work at.
+ */
+export function keepOff(goal: { x: number; z: number }, avatar: { x: number; z: number }, yaw: number): { x: number; z: number } {
+  const dx = goal.x - avatar.x;
+  const dz = goal.z - avatar.z;
+  const d = Math.hypot(dx, dz);
+  if (d >= KEEP_OFF) return goal;
+  const ahead = dx * Math.sin(yaw) + dz * Math.cos(yaw);
+  if (d > 0.2 && ahead <= 0) return { x: avatar.x + (dx / d) * KEEP_OFF, z: avatar.z + (dz / d) * KEEP_OFF };
+  const a = yaw + Math.PI * 0.75;
+  return { x: avatar.x + Math.sin(a) * KEEP_OFF, z: avatar.z + Math.cos(a) * KEEP_OFF };
+}
+
 /** Frame-rate independent easing of `cur` toward `target` (rate per second; higher = snappier). */
 export function easeToward(cur: number, target: number, dt: number, rate: number): number {
   return target + (cur - target) * Math.exp(-rate * Math.max(0, dt));

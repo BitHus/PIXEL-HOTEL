@@ -225,7 +225,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     ownKey = liveRoomKey(name);
     nameKnown = 'set';
     heldFor = null;
-    d.toast(`Online as ${name}: meet others in the square${parkOpen() ? ', the Grand Hotel and the town park' : ' and the Grand Hotel'}.`);
+    d.toast(`Online as ${name}: meet others in the square${parkOpen() ? ', the Grand Hotel entrance and the town park' : ' and the Grand Hotel entrance'}.`);
     // Join without a reload: the socket stopped on no_public_name; forget the space so the next tick joins again (start() reconnects).
     leaveSpace();
     joined = null;

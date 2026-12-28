@@ -107,7 +107,8 @@ export function flame(p: THREE.Object3D, x: number, y: number, z: number, size: 
   flames.push({ mesh, light: l, base: light, phase: flames.length * 1.7 });
 }
 
-const inside = (o: THREE.Object3D, root: THREE.Object3D): boolean => {
+/** True when `o` is `root` or stands under it. */
+export const inside = (o: THREE.Object3D, root: THREE.Object3D): boolean => {
   for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p === root) return true;
   return false;
 };

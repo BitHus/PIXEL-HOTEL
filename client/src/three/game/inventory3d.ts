@@ -291,7 +291,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     || (material === null && selected !== null && inv.hotbar[selected] === id);
   const action = (e: InvEntry): string | null => {
     if (e.kind === 'clothes' && getClothing(e.id)?.slot !== 'hair') return equipped(e.id) ? 'Take off' : 'Wear';
-    if (h.companion && isCompanionPet(e.id) && !browsing()) return h.companion.out() === e.id ? 'Put away' : 'Let out';
+    if (h.companion && isCompanionPet(e.id)) return h.companion.out() === e.id ? 'Put away' : 'Let out';
     if (e.kind !== 'tool' || (browsing() && !beachTool(e))) return null;
     if (!handTool(e.id) && e.id !== 'bucket' && e.id !== 'watering_can') return null;
     if (equipped(e.id)) return 'Put away';
@@ -381,6 +381,9 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   }
   // TOOLS 21 DEC: a tool's card shows its tiers and what comes next, with the one or two things you can do with it now.
   setItemCardTool((id) => {
+    const pet = isCompanionPet(id) && run() === null ? stacks.find((s) => s.id === id) : undefined;
+    const petAct = pet ? action(pet) : null;
+    if (pet && petAct) return { tiers: [], lines: [], actions: [{ label: petAct, run: () => void equip(pet) }] };
     const card = toolCard(id, gearNow as Player['gear'], (m) => inv.materials[m] ?? 0);
     const use = toolUse(id);
     if (!use) return null;
@@ -402,7 +405,10 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       if (h.ui.querySelector('.confirm-shade .item-card')) return;
       const r = run();
       if (r) return runTap(r, rendered[index] ?? null);
-      if (browsing() && rendered[index]?.kind !== 'tool') {
+      // L2c: a pet on the hotbar: a tap lets it out or puts it away (it never goes into the hand), on the square too: it follows you there.
+      const pet = rendered[index];
+      if (pet && h.companion && isCompanionPet(pet.id)) return void equip(pet);
+      if (browsing() && pet?.kind !== 'tool') {
         const entry = rendered[index];
         // 27 DEC (play test: the pickaxe stayed in the hand on the square): an empty slot is the fist, in every place.
         if (!entry) {
@@ -427,12 +433,6 @@ export async function setupInventory3d(h: Inventory3dHooks) {
         dropTool();
         putAway();
         return select(index);
-      }
-      // L2c: a carnival pet on the hotbar: a tap lets it out or puts it away (it never goes into the hand).
-      if (isCompanionPet(id) && h.companion) {
-        const e = stacks.find(s => s.id === id);
-        if (e) void equip(e);
-        return;
       }
       if (isSeedId(id) || isBlockId(id)) {
         const name = isBlockId(id) ? getBlockType(id).name : getMaterialType(id).name;

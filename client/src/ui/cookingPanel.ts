@@ -228,6 +228,8 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
   const lastBatch = hooks.again ?? createAgainMemory<LastCook>();
   const batchMax = (): number => stoveBatchMaxOf(bonusesOf(player ?? { skills: undefined }));
 
+  /** What the Again button on top offers now: a card does not offer the same once more. */
+  let again: { food: string; qty: number } | null = null;
   const row = (f: FoodType, p: Player, request?: string, stock?: { bag: number; hatch: number }, choice = ''): HTMLElement => {
     const skills = bonusesOf(p);
     const can = maxBatchWith(p.materials, f, stoveBatchMaxOf(skills));
@@ -295,10 +297,11 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     // COOK FOR THE COUNTER (28 Dec): one tap for exactly what the counter lacks. One alternative per card, so not beside the one above.
     const short = smaller ? 0 : hooks.counterShort?.(f.id) ?? 0;
     const fill = counterBatch(short, bonus, can);
-    if (fill && fill !== n) {
+    if (fill && fill !== n && !(again?.food === f.id && again.qty === fill)) {
       const alt = textButton('', () => start(fill), 'cook-split cook-fill');
       const makes = cookYield({ qty: fill, bonus });
       alt.append(el('span', '', `Cook x${fill}${bonus ? ` (${makes} total)` : ''}`), el('span', '', makes >= short ? 'Fills the food counter' : `The food counter has room for ${short}`));
+      showCropHint(alt, warning(f.inputs, fill) || choice);
       r.append(alt);
     }
     if (can < 1) b.title = shortText(inputs); // S-6: the lines above already say what is missing
@@ -352,6 +355,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     const againN = player ? againCookQty(player.materials, last, batchMax()) : 0;
     const lastFood = last && player ? getFoodType(last.food as FoodType['id']) : undefined;
     const showAgain = lastFood && (!crop || Object.hasOwn(lastFood.inputs, crop)) ? lastFood : undefined;
+    again = showAgain && againN > 0 ? { food: showAgain.id, qty: againN } : null;
     // The long help is folded behind a small "?" so the recipes show first (TESTER RUN 2: 5 lines before the first recipe).
     const help = helpFold(bonus > 0 ? `Prep tables next to this stove add ${bonus} dish${bonus === 1 ? '' : 'es'} to every batch, free.` : 'A prep table next to a stove in the kitchen annex adds a dish to every batch.', `One batch at a time, up to ${batchMax()} dishes. Tap the stove when ready.`);
     const gardenFocused = panel.querySelector('.cook-garden:focus');
@@ -360,13 +364,13 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     const scroll = prior?.scrollLeft ?? 0;
     const againQty = againN || Math.min(last?.qty ?? 1, batchMax());
     // In the first pass, above the rest: added later the browser would scroll the open recipe out of view.
-    const again = showAgain && last && againRow({
+    const againEl = showAgain && last && againRow({
       label: `Again: ${againQty} x ${showAgain.name}`, cls: 'cook-again', can: againN > 0, where: hooks.ingredientHint,
       inputs: (Object.entries(batchInputs(showAgain, againQty)) as [MaterialId, number][]).map(([id, need]) => ({ id, need, have: player?.materials[id] ?? 0 })),
       note: againN < last.qty ? batchShortage(showAgain, player?.materials ?? {}, Math.min(last.qty, batchMax())) : '',
       start: () => { if (uid !== null) hooks.start(uid, showAgain, againN); },
     });
-    top.replaceChildren(...(again ? [again] : []), stationHead('stove', step, help));
+    top.replaceChildren(...(againEl ? [againEl] : []), stationHead('stove', step, help));
     // A limit says itself: why + stops here.
     if (plus.disabled) top.append(el('div', 'catalog-sub cook-limit', `This stove takes ${batchMax()} dishes at once.${bonus > 0 ? ` The prep table adds ${bonus}, free.` : ''}`));
     const walk = hooks.gardenWalk?.();
@@ -409,7 +413,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     // Both repeat and recipe buttons spend the filtered crop. The cook skill can still spare it.
     const choice = visit && brew && crop && p.materials[crop] === 1
       ? 'Last ' + getMaterialType(crop).name.toLowerCase() + '. Cook or brew ' + getDrinkType(brew).name + '.' : '';
-    if (again && showAgain) showCropHint(again.querySelector('button')!, warning(showAgain.inputs, againN) || choice);
+    if (againEl && showAgain) showCropHint(againEl.querySelector('button')!, warning(showAgain.inputs, againN) || choice);
     if (visit && brew) {
       const button = textButton('Walk to barrel: ' + getDrinkType(brew).name, visit, 'recipe-jump cook-barrel');
       top.append(button);

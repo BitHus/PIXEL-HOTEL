@@ -16,7 +16,7 @@ vi.mock('../station/brewRow3d.ts', () => ({ createBrewRow: vi.fn(() => ({})) }))
 vi.mock('../../ui/cookingPanel.ts', () => ({ createCookingPanel: vi.fn(() => ({})), cookTimeText: (ms: number) => `${ms} ms` }));
 vi.mock('../../ui/menuPanel.ts', () => ({ createMenuPanel: vi.fn(() => ({ el: { querySelector: () => null } })) }));
 vi.mock('../../ui/houseSlate.ts', () => ({ createHouseSlate: () => ({ el: {}, update: vi.fn() }) }));
-vi.mock('../../ui/ordersStrip.ts', () => ({ createOrdersStrip: () => ({}) }));
+vi.mock('../../ui/ordersStrip.ts', () => ({ createOrdersStrip: () => ({ sync: vi.fn() }) }));
 vi.mock('../../ui/tapsPanel.ts', () => ({ noDrinkText: () => '' }));
 vi.mock('../station/stationBag3d.ts', () => ({ createStationBag: vi.fn(() => ({ open: vi.fn(), update: vi.fn(), frame: vi.fn() })) }));
 vi.mock('../../ui/stationPanel.ts', () => ({ createStationPanel: vi.fn(() => ({})), STATION_WORDS: {} }));
@@ -530,8 +530,27 @@ it('AGAIN: a collected batch offers the same brew once more only when no tap can
   expect(toast.mock.calls.at(-1)![1].label).toBe('Carry to tap');
   roomFor.mockReturnValue(false);
   host.collected({ drink: 'root_ale', mugs: 7 });
-  expect(toast.mock.calls.at(-1)![0]).toBe('7 × Root ale in your bag. The taps are full.');
+  // An empty tap that waits for another drink is not full.
+  expect(toast.mock.calls.at(-1)![0]).toBe('7 × Root ale in your bag. No matching or free tap.');
   toast.mock.calls.at(-1)![1].run();
   expect(run).toHaveBeenCalledOnce();
   expect(carryBatch).not.toHaveBeenCalled();
+});
+
+it('AGAIN: with the same dish on two stoves the batch you took decides how many come next', () => {
+  const state = createNewPlayer();
+  const view = { ...state.tavern, caskCaps: {}, lastLoaded: {}, cooks: [
+    { stoveUid: 90, food: 'potato_stew', qty: 2, readyAt: 1 }, { stoveUid: 91, food: 'potato_stew', qty: 5, readyAt: 2 },
+  ] };
+  const host = createTavernPanels({} as HTMLElement, {
+    api: {}, panels: { open: null, add: vi.fn() }, toast: vi.fn(), items: () => state.items, room: () => state.rooms.find(r => r.id === state.tavern.roomId),
+    store: { view, inv: state.player, player: state.player },
+  } as unknown as TavernPanelHooks);
+  host.sync(null);
+  view.cooks = view.cooks.slice(1);
+  host.sync(null);
+  host.collected({ food: 'potato_stew', qty: 3 }, 90);
+  expect(host.lastBatch('potato_stew')?.qty).toBe(2);
+  host.sync(null); // the other stove still cooks five
+  expect(host.lastBatch('potato_stew')?.qty).toBe(2);
 });
