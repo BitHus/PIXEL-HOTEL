@@ -149,6 +149,11 @@ function crown(s: Surface, x: number, z: number, base: number, w: number, d: num
   s.face(prev, bevel.map(([a,b]) => [.5+a*.34,.76+b*.2]));
 }
 
+/** The little blocks of a ripe tree: how far out they sit, how far forward, half their width, and their height above the fork. */
+const FRUIT = { x: .33, z: .06, r: .112, y: .575, tilt: .026, top: .254 };
+/** Where the ripe glint sits: on the front corner of the higher little block (in the model's own space). */
+export const TREE_GLINT = new THREE.Vector3(FRUIT.x + .02, FRUIT.y + FRUIT.tilt + FRUIT.top, FRUIT.z + .07);
+
 function fork(s: Surface, part: string, stage: TreeStage, trunk: string, golden: boolean, foot: boolean): void {
   const young = stage === 'small', ripe = stage === 'full';
   if (part === 'wood') {
@@ -163,18 +168,18 @@ function fork(s: Surface, part: string, stage: TreeStage, trunk: string, golden:
   }
   if (young) return;
   for (const sign of [-1,1]) {
-    const top = .575 + sign*.026;
-    const box = (r: number, y: number) => square.map(([a,b]): Point => [sign*.33+a*r,top+y,.06-b*r]);
+    const top = FRUIT.y + sign*FRUIT.tilt;
+    const box = (r: number, y: number) => square.map(([a,b]): Point => [sign*FRUIT.x+a*r,top+y,FRUIT.z-b*r]);
     if (part === 'wood') {
       s.band(ring(5,.071,.17),ring(5,.058,.4,sign*.29),() => trunk);
       if (ripe) {
         // the cup closes on the little block itself
-        s.band(box(.085,-.024),box(.112,.036),i => i%2 ? (golden ? butter : lime) : (golden ? gold : green));
+        s.band(box(.085,-.024),box(FRUIT.r,.036),i => i%2 ? (golden ? butter : lime) : (golden ? gold : green));
       }
     } else if (part === 'crown') crown(s,sign*.264,0,top-.275,.346,.378,.275,sign > 0 ? [5,6,7] : [2,3]);
     else {
-      const lid = box(.112,.254);
-      s.band(box(.112,.03),lid,() => [[.02,.02],[.98,.02],[.98,.98],[.02,.98]]);
+      const lid = box(FRUIT.r,FRUIT.top);
+      s.band(box(FRUIT.r,.03),lid,() => [[.02,.02],[.98,.02],[.98,.98],[.02,.98]]);
       s.face(lid,[[.2,.65],[.8,.65],[.8,.95],[.2,.95]]);
     }
   }

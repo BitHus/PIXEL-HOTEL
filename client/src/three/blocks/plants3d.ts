@@ -10,7 +10,7 @@ import { HARVEST_POP_MS, harvestPop } from './harvestPop.ts';
 import { focusRipe, ripeTagSprite, ripeTagText, RIPE_TAG_Y } from './ripeTag.ts';
 import { plantLook, plantState, stageScale, type PlantForm, type PlantLook } from './plantLooks.ts';
 import { cropModelForSeed } from './cropModels3d.ts';
-import { seedTreeModel } from './seedTrees3d.ts';
+import { seedTreeModel, TREE_GLINT } from './seedTrees3d.ts';
 import { InstancedParts } from '../realm/instancedParts.ts';
 import { shownSeed, spliceInPose, spliceOutPose, spliceRank } from './spliceFx.ts';
 import { SpliceSparkles3d } from './spliceSparkles3d.ts';
@@ -183,6 +183,18 @@ interface PlantView {
 }
 
 const glintGeo = new THREE.OctahedronGeometry(0.06, 0);
+const CROP_GLINT = new THREE.Vector3(0.2, 0.88, 0);
+/** The glint of a ripe plant (rooms and land). */
+export function ripeGlint(): THREE.Mesh {
+  return new THREE.Mesh(glintGeo, mat('butter', 1.6));
+}
+/** Puts the glint on its plant for this frame: a block tree wears it on its fruit, so it turns, leans and lifts with the `model`. */
+export function poseGlint(glint: THREE.Mesh, model: THREE.Object3D | undefined, tree: boolean, t: number, seed: number): void {
+  glint.position.copy(tree ? TREE_GLINT : CROP_GLINT);
+  if (model) glint.position.applyEuler(model.rotation).add(model.position);
+  glint.rotation.y = t * 3;
+  glint.scale.setScalar((tree ? .65 : 1) * (0.7 + Math.abs(Math.sin(t * 4 + seed)) * 0.6));
+}
 const linkMat = new THREE.LineBasicMaterial({ color: hex('lime'), transparent: true, opacity: 0.7 });
 const invGroup = new THREE.Matrix4();
 const localRay = new THREE.Raycaster();
@@ -237,9 +249,7 @@ export class PlantLayer3d {
       let glint: THREE.Mesh | null = null;
       let tag: THREE.Sprite | null = null;
       if (s.ripe) {
-        glint = new THREE.Mesh(glintGeo, mat('butter', 1.6));
-        if (tree) glint.position.set(.35, .855, .13);
-        else glint.position.set(0.2, 0.88, 0);
+        glint = ripeGlint();
         root.add(glint);
         const text = room.kind === 'cellar' ? null : ripeTagText(plant, now); // R22-KITCHEN-2: the beds stay calm, the tick says it
         if (text) {
@@ -294,9 +304,10 @@ export class PlantLayer3d {
 
   private lastFeet: { x: number; z: number } | null = null;
   /** D18 H2 (the land has it since FARM 17 DEC): the avatar's feet (world x, z) this frame; a plant it walks past leans away from the
-   *  step and wobbles back (fieldLife.ts swayTilt). Standing still brushes nothing; reduced motion (still) = no sway. */
-  brush(x: number, z: number): void {
-    focusRipe(this.views.values(), x, z);
+   *  step and wobbles back (fieldLife.ts swayTilt). Standing still brushes nothing; reduced motion (still) = no sway.
+   *  `aimed` = the cell under the finger or pointer: its ripe label goes first. */
+  brush(x: number, z: number, aimed: { c: number; r: number } | null = null): void {
+    focusRipe(this.views.values(), x, z, undefined, aimed && this.views.get(`${aimed.c},${aimed.r}`));
     const last = this.lastFeet;
     this.lastFeet = { x, z };
     if (!last || this.still) return;
@@ -386,10 +397,7 @@ export class PlantLayer3d {
         model.rotation.y = model.rotation.z + model.rotation.x;
         model.rotation.x = model.rotation.z = model.position.y = 0;
       }
-      if (v.glint) {
-        v.glint.rotation.y = t * 3;
-        v.glint.scale.setScalar((v.tree ? .65 : 1) * (0.7 + Math.abs(Math.sin(t * 4 + v.c)) * 0.6));
-      }
+      if (v.glint) poseGlint(v.glint, model, v.tree, t, v.c);
       if (v.popIn !== null) {
         v.popIn += dtS * 1000;
         const pose = spliceInPose(v.popIn);

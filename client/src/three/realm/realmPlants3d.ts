@@ -12,7 +12,7 @@ import { companionLinks, parseRealmKey, realmGiants, realmKey, realmKeyNeighbour
 import { cyl, hex, mat } from '../kit.ts';
 import type { GrowSpot } from '../blocks/growRing.ts';
 import { HARVEST_POP_MS, harvestPop } from '../blocks/harvestPop.ts';
-import { plantModel } from '../blocks/plants3d.ts';
+import { plantModel, poseGlint, ripeGlint } from '../blocks/plants3d.ts';
 import { plantLook, plantState } from '../blocks/plantLooks.ts';
 import { shownSeed, spliceOutPose, spliceRank } from '../blocks/spliceFx.ts';
 import { SpliceSparkles3d } from '../blocks/spliceSparkles3d.ts';
@@ -35,7 +35,6 @@ function parseStage(v: string): { stage: 'sprout' | 'small' | 'full'; ripe: bool
   return { stage: stage === 'small' || stage === 'full' ? stage : 'sprout', ripe: ripe === 'true' };
 }
 const linkMat = new THREE.LineBasicMaterial({ color: hex('lime'), transparent: true, opacity: 0.7 });
-const glintGeo = new THREE.OctahedronGeometry(0.06, 0);
 let wetTemplate: THREE.Group | null = null;
 /** FV7 WATERED: a dark wet soil patch at the plant's foot while it is watered in its growth stage (one template, cloned: instanced). */
 function wetPatch(): THREE.Group {
@@ -252,11 +251,7 @@ export class RealmPlants3d {
       let glintRoot: THREE.Group | null = null;
       if (s.ripe) {
         glintRoot = new THREE.Group();
-        glintRoot.position.copy(root.position);
-        glintRoot.rotation.copy(root.rotation);
-        glint = new THREE.Mesh(glintGeo, mat('butter', 1.6));
-        if (tree) glint.position.set(.35, .855, .13);
-        else glint.position.set(0.2, 0.88, 0);
+        glint = ripeGlint();
         glintRoot.add(glint);
         this.parts.add(glintRoot);
       }
@@ -441,9 +436,10 @@ export class RealmPlants3d {
     this.batch.setHidden(host, false);
   }
 
-  /** FARM 17 DEC BRUSH: the avatar's feet (world units) this frame; a plant it walks through or past leans along the step and wobbles back. */
-  brush(feet: { x: number; y: number; z: number }): void {
-    focusRipe(this.views.values(), feet.x, feet.z, feet.y);
+  /** FARM 17 DEC BRUSH: the avatar's feet (world units) this frame; a plant it walks through or past leans along the step and wobbles back.
+   *  `aimed` = the yellow target (a plant's host or its own cell): its ripe label goes before the nearest one. */
+  brush(feet: { x: number; y: number; z: number }, aimed: { x: number; y: number; z: number } | null = null): void {
+    focusRipe(this.views.values(), feet.x, feet.z, feet.y, aimed && (this.views.get(realmKey(aimed)) ?? this.views.get(realmKey({ ...aimed, y: aimed.y - 1 }))));
     const last = this.lastFeet;
     this.lastFeet = { x: feet.x, z: feet.z };
     if (!last || this.still) return;
@@ -531,9 +527,12 @@ export class RealmPlants3d {
       }
       if (v.lifted && !this.moving(v)) this.settle(host, v); // still again: back into the batch
       if (v.tag && q) v.tag.quaternion.copy(q);
-      if (v.glint) {
-        v.glint.rotation.y = t * 3;
-        v.glint.scale.setScalar((v.tree ? .65 : 1) * (0.7 + Math.abs(Math.sin(t * 4 + v.seed)) * 0.6));
+      if (v.glint && v.glintRoot) {
+        // the plant itself may sit in the batch: the glint's own proxy takes over its place, lean and size
+        v.glintRoot.position.copy(v.root.position);
+        v.glintRoot.quaternion.copy(v.root.quaternion);
+        v.glintRoot.scale.copy(v.root.scale);
+        poseGlint(v.glint, model, v.tree, t, v.seed);
       }
     }
     for (const g of this.giants.values()) {
