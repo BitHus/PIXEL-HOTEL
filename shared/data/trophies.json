@@ -290,10 +290,10 @@
       "prize": "frog_butler",
       "hint": "Puddock's cousin. He only stands in a house that has done a bit of everything.",
       "feats": [
-        { "label": "Serve guests", "rule": { "kind": "seen", "prefix": "served:", "min": 1000 } },
+        { "label": "Serve orders", "rule": { "kind": "seen", "prefix": "served:", "min": 1000 } },
         { "label": "Harvest crops", "rule": { "kind": "crops", "min": 500 } },
         { "label": "Catch fish", "rule": { "kind": "fish", "min": 150 } },
-        { "label": "Dig up ore", "rule": { "kind": "seen", "keys": ["coal", "copper_ore", "iron_ore", "silver_ore", "gold_ore", "cobalt_ore", "mithril_ore"], "min": 400 } },
+        { "label": "Collect coal and ore", "rule": { "kind": "seen", "keys": ["coal", "copper_ore", "iron_ore", "silver_ore", "gold_ore", "cobalt_ore", "mithril_ore"], "min": 400 } },
         { "label": "Beat foes", "rule": { "kind": "seen", "prefix": "enemy:", "min": 400 } },
         { "label": "Find special splices", "rule": { "kind": "splices", "min": 25 } }
       ]

@@ -317,6 +317,7 @@ export function setupPlaces3d(h: Places3dHooks) {
     if (busy) return false;
     if (h.opensRealm?.(view.room.kind, doorId) && h.enterRealm) {
       const enterRealm = h.enterRealm;
+      townAsk++; // a town still loading may not pull you off the land afterwards
       busy = true;
       try {
         // WG3 SEAMLESS DOOR: the push-through (core/doorPush3d.ts), no dusk fade (the land's entered hook shows the ribbon); without it the fade.
