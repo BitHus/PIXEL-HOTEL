@@ -1,12 +1,12 @@
 // THE OLD BAKEHOUSE (28 Dec 2026): the first item set. Eight pieces from kitchen orders, never for sale; the set opens two extras and the bread oven.
 import { describe, expect, it } from 'vitest';
 import { bookEntries, bookProgress, sourceOf } from './book.ts';
-import { canCraft, craft, getRecipe, orderOpen, RECIPES, recipeQty, recipesAt } from './crafting.ts';
+import { canCraft, craft, getRecipe, orderOpen, orderSet, RECIPES, recipeQty, recipesAt } from './crafting.ts';
 import { getFurnitureType } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { howToGet } from './howToGet.ts';
 import { getMaterialType, isMaterialId } from './materials.ts';
-import { BAKEHOUSE_PIECES, bakehouseFound } from './moreItems.ts';
+import { BAKEHOUSE_PIECES, bakehouseFound, ITEM_SETS } from './moreItems.ts';
 import { createNewPlayer } from './newPlayer.ts';
 import { PACK_TYPES } from './packs.ts';
 import { stallOfItem } from './square.ts';
@@ -21,14 +21,15 @@ const rich = (n = 200): GameState => {
 };
 const make = (s: GameState, ids: readonly string[]): GameState => ids.reduce((a, id) => craft(getRecipe(id), a, 2_000)!, s);
 const OVEN = 'bakehouse_oven';
+const ORDERS = recipesAt('order').filter((r) => orderSet(r) === ITEM_SETS[0]);
 
 describe('THE OLD BAKEHOUSE', () => {
   it('eight pieces with their ranks and places, each from one order of things that exist, worth no more than they take', () => {
     expect(BAKEHOUSE_PIECES.map((id) => getFurnitureType(id).rank)).toEqual(['common', 'common', 'common', 'common', 'rare', 'rare', 'ultra_rare', 'legendary']);
     expect(BAKEHOUSE_PIECES.filter((id) => getFurnitureType(id).onSurface)).toEqual(['bakehouse_board', 'bakehouse_loaf', 'bakehouse_crock']);
     expect(BAKEHOUSE_PIECES.filter((id) => getFurnitureType(id).wall)).toEqual(['bakehouse_peels']);
-    expect(recipesAt('order').filter((r) => r.makesKind === 'furniture').map((r) => r.makes)).toEqual(BAKEHOUSE_PIECES);
-    for (const r of recipesAt('order')) {
+    expect(ORDERS.filter((r) => r.makesKind === 'furniture').map((r) => r.makes)).toEqual(BAKEHOUSE_PIECES);
+    for (const r of ORDERS) {
       for (const id of Object.keys(r.inputs)) expect(isMaterialId(id), id).toBe(true);
       const cost = Object.entries(r.inputs).reduce((a, [id, n]) => a + getMaterialType(id as MaterialId).baseValue * (n ?? 0), 0);
       if (r.makesKind === 'furniture') expect(getFurnitureType(r.makes).baseValue, r.id).toBeLessThanOrEqual(cost);
