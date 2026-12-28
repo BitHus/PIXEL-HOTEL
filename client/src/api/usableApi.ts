@@ -25,7 +25,7 @@ export const usableApi = {
   async adoptDog(h: LocalGameAPI, name: string): Promise<{ name: string } | { problem: DogProblem }> {
     const r = adoptDog(h.state, name, h.now(), stagingOn());
     if ('problem' in r) return r;
-    h.commit(r.state);
+    if (!h.commitPaid(r.state)) return { problem: 'gems' }; // a purchase that cannot be saved is refused
     return { name: r.name };
   },
   async renameDog(h: LocalGameAPI, name: string): Promise<boolean> {
