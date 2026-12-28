@@ -201,7 +201,7 @@ body.in-crypt3d #ui .g2.ui-panel, body.in-mine3d #ui .g2.ui-panel { display: non
   top: calc(100% + 4px);
   right: 0;
   padding: 2px 10px;
-  border-radius: var(--r-full);
+  clip-path: inset(0 round var(--r-full));
   background: var(--ui-disc, #262b44);
   color: var(--ui-accent, #feae34);
   font-size: 14px;
