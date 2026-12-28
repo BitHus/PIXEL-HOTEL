@@ -55,6 +55,9 @@ describe('whereToFind', () => {
     expect(where('kings_heart')).toBe('Beat the Bone King in the crypt. It drops very rarely.');
     expect(where('potato_stew')).toMatch(/^Cook it on your stove from .*Potato/);
     expect(where('roof_tiles_seed')).toContain('in a room');
+    const land = whereToFind('roof_tiles_seed', { ...who, roomBlocks: false });
+    expect(land, 'rooms refuse blocks: never sent there').toMatch(/^Try a .+ from .+\.$/);
+    expect(whereToFind('clay_seed', { ...who, roomBlocks: false })).toBe(where('clay_seed'));
     expect(whereToMeet('mimic')).toContain('looks like a chest');
   });
 

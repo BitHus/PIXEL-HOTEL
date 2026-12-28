@@ -79,7 +79,7 @@ describe('who becomes one', () => {
 });
 
 describe('what they pay', () => {
-  it('each pays and counts as the foe it replaces: its type, and its whole xp (a twin ooze with its two small ones)', () => {
+  it('each pays as the foe it replaces, and the Book counts the foe itself: its table, and its whole xp (a twin ooze with its two small ones)', () => {
     const xpOf: Partial<Record<EnemyKind, number>> = { slime: 3, bat: 4, twin_ooze: 7, ash_bowman: 6, laser_sentinel: 7 };
     const seen = new Set<EnemyKind>();
     for (let seed = 1; seed <= 60; seed++) for (const floor of [1, 2, 3]) {
@@ -95,7 +95,7 @@ describe('what they pay', () => {
         ev.push(...r.events);
         for (let t = 0; t < 3000 && r.enemies.length > 0; t += 100) { r = step(r, [], 100, seededRng(1)); ev.push(...r.events); }
         expect(ev.find((x) => x.t === 'kill'), was.kind).toMatchObject({ xp: xpOf[was.kind] });
-        expect(r.kills).toEqual({ [enemyTypeOf(was)]: 1 });
+        expect(r.kills).toEqual({ [e.kind]: 1 });
       });
     }
     expect([...seen]).toEqual(expect.arrayContaining(['slime', 'bat', 'ash_bowman', 'laser_sentinel']));

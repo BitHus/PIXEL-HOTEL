@@ -423,19 +423,23 @@ function anvil(g: THREE.Group): void {
 /** THE TAP (owner 24 Dec, sheets v2-tap-*; drawn close by in tavern/pourDraw.ts): where its parts stand, for tap 0 (left) and 1 (right).
  * tavern/barLooks3d.ts fills the glasses in the pillars, tavern/tavernLife3d.ts puts the mug under the spout, room/stationWork3d.ts pulls the lever. */
 export const TAP = {
-  pillar: { x: [-0.15, 0.15], z: -0.08 },
-  /** The level column in the pillar: from `y`, `h` high. */
-  glass: { r: 0.05, y: 0.19, h: 0.34 },
-  lever: { x: [-0.26, 0.26], y: 0.63, z: -0.08, rest: -0.08, pulled: -0.62 },
-  mug: { x: [-0.31, 0.31], y: 0.07, z: 0.03 },
-  spout: 0.42,
+  /** The two casks: their middle and the plane of their heads. */
+  cask: { x: [-0.165, 0.165], y: 0.44, front: 0.07 },
+  /** The level glasses, outside the casks. */
+  pillar: { x: [-0.37, 0.37], z: -0.09 },
+  /** The level column: from `y`, `h` high. */
+  glass: { r: 0.036, y: 0.28, h: 0.3 },
+  lever: { x: [-0.165, 0.165], y: 0.41, z: 0.15, rest: 0.1, pulled: 0.95 },
+  mug: { x: [-0.165, 0.165], y: 0.07, z: 0.195 },
+  spout: 0.3,
 } as const;
 
-/** One upright lever: a brass neck and a big rounded grip, red on the left tap and green on the right. */
+/** One lever: a brass neck and a turned oak grip with a band of dull red (left) or green (right) yarn. It comes forward as you pour. */
 export function tapLever(g: THREE.Group, order: 0 | 1): void {
   part(g, 'lever', [TAP.lever.x[order], TAP.lever.y, TAP.lever.z], (q) => {
-    q.turn([[0.03, 0], [0.034, 0.09]], 8, 'brass');
-    q.turn([[0, 0], [0.038, 0], [0.062, 0.19], [0.056, 0.24], [0.034, 0.266], [0, 0.275]], 9, order === 0 ? 'oxblood' : 'forest', 0, 0.085, 0);
+    q.turn([[0.018, 0], [0.018, 0.05]], 6, 'brassDark');
+    q.turn([[0, 0], [0.024, 0], [0.03, 0.06], [0.036, 0.14], [0.026, 0.17], [0, 0.178]], 8, 'castleOakLit', 0, 0.045, 0);
+    q.band(0.029, 0.075, 0.115, 0.007, 8, order === 0 ? 'madder' : 'sage', 0, 0, 0, 0.032);
   }, { rot: [TAP.lever.rest, 0, 0], order });
 }
 

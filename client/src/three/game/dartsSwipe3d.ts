@@ -1,6 +1,7 @@
 // DARTS 2.0 (ROADMAP 2.16d): press on a dartboard and drag. The finger direction aims, the drag length sets the power (sweet spot 0.7),
 // an aim line + a power bar show it while dragging (mouse works too); release throws. A press that never drags (under DART_SWIPE_MIN_PX)
-// keeps the old one-tap throw (`tapFallback`). Rules: shared/src/dartsAim.ts (gesture) + pastimes.ts throwDartsAimed. No rules here.
+// keeps the old one-tap throw (`tapFallback`). A second finger on the world = the two-finger camera, no throw (28 Dec).
+// Rules: shared/src/dartsAim.ts (gesture) + pastimes.ts throwDartsAimed. No rules here.
 import type * as THREE from 'three';
 import { swipeToDart, type DartSwipe, type FurnitureItem } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
@@ -24,6 +25,9 @@ export interface DartsSwipe3dHooks {
 
 export function setupDartsSwipe3d(h: DartsSwipe3dHooks): void {
   let id = -1;
+  let last: PointerEvent | null = null;
+  /** The first finger is being handed to the camera. */
+  let passing = false;
   let item: FurnitureItem | null = null;
   let x0 = 0;
   let y0 = 0;
@@ -70,12 +74,23 @@ export function setupDartsSwipe3d(h: DartsSwipe3dHooks): void {
   addEventListener(
     'pointerdown',
     (e) => {
+      if (passing) return;
+      if (id >= 0 && e.pointerId !== id && last && e.target instanceof HTMLCanvasElement) {
+        // The world never heard of the first finger: it hears it now, where it is, and then this one.
+        const { pointerId, pointerType, isPrimary, clientX, clientY } = last;
+        clear();
+        passing = true;
+        e.target.dispatchEvent(new PointerEvent('pointerdown', { pointerId, pointerType, isPrimary, clientX, clientY, button: 0, buttons: 1, bubbles: true, cancelable: true }));
+        passing = false;
+        return;
+      }
       if (id >= 0 || (e.pointerType === 'mouse' && e.button !== 0) || !h.free()) return;
       if (!(e.target instanceof HTMLCanvasElement)) return;
       const at = { x: e.clientX, y: e.clientY };
       const hit = h.pick(h.rayAt(at));
       if (!hit || !h.isBoard(hit)) return;
       id = e.pointerId;
+      last = e;
       item = hit;
       x0 = at.x;
       y0 = at.y;
@@ -86,7 +101,9 @@ export function setupDartsSwipe3d(h: DartsSwipe3dHooks): void {
   addEventListener(
     'pointermove',
     (e) => {
-      if (e.pointerId === id) draw(e.clientX, e.clientY);
+      if (e.pointerId !== id) return;
+      last = e;
+      draw(e.clientX, e.clientY);
     },
     { capture: true },
   );

@@ -6,6 +6,7 @@ import { U } from '../kit.ts';
 
 const key = THREE_SAVE_PREFIX + HOTEL_PICTURE_KEY;
 let lastLayout = '';
+let turn = 0;
 
 export function suitePicture(): string | null {
   try {
@@ -16,11 +17,19 @@ export function suitePicture(): string | null {
   return null;
 }
 
-export function encodePhoto(canvas: HTMLCanvasElement): string | null {
-  const shot = canvas.toDataURL('image/webp', 0.78);
-  if (shot.startsWith('data:image/webp;base64,')) return shot;
-  const jpeg = canvas.toDataURL('image/jpeg', 0.8);
-  return jpeg.startsWith('data:image/jpeg;base64,') ? jpeg : null;
+/** The picture as text, made beside the game (28 Dec: toDataURL held the frame you left in). A browser that cannot write webp gives a PNG: then jpeg. */
+export async function encodePhoto(canvas: HTMLCanvasElement): Promise<string | null> {
+  for (const [type, quality] of [['image/webp', 0.78], ['image/jpeg', 0.8]] as const) {
+    const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, type, quality));
+    if (blob?.type !== type) continue;
+    return new Promise((done, fail) => {
+      const r = new FileReader();
+      r.onload = () => done(r.result as string);
+      r.onerror = () => fail(r.error);
+      r.readAsDataURL(blob);
+    });
+  }
+  return null;
 }
 
 // Keep the yaw used by this frame's cutaway. Only the room and lights belong in a private photo.
@@ -66,10 +75,11 @@ export function rememberRoom(renderer: WebGLRenderer, scene: Scene, camera: Orth
       renderer.setScissor(scissor);
       renderer.setViewport(viewport);
     }
-    const photo = encodePhoto(small);
-    if (photo) {
+    const mine = ++turn;
+    void encodePhoto(small).then((photo) => {
+      if (!photo || mine !== turn) return; // a newer picture is on its way
       localStorage.setItem(key, photo);
       lastLayout = layout;
-    }
+    }).catch(() => { /* Full or closed storage, a picture that failed: the old one stays. */ });
   } catch { /* A missing picture must never block travel. */ }
 }

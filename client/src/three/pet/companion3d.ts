@@ -21,6 +21,8 @@ const TURN_RATE = 8;
 const FULL_SPEED = 3;
 /** A flyer drifts a little to the avatar's side so it is not hidden right behind it (units). */
 const SIDE_DRIFT = 0.35;
+/** How many pets from a file stay in memory: the one that is out and the one before it. */
+const FILES_KEPT = 2;
 /** The longest frame step (s): a stalled tab never flings the pet. */
 const MAX_DT = 0.1;
 
@@ -40,7 +42,7 @@ export interface Companion3dHooks {
 export function setupCompanion3d(h: Companion3dHooks) {
   let outId: string | null = null;
   let pet: { id: string; parts: CompanionParts; shadow: THREE.Mesh; yaw: number; speed: number; turn: number; hand: 1 | -1 } | null = null;
-  /** Each pet is built once and kept: there are only a few, and most come back. */
+  /** Each pet is built once and kept, the one let out last at the end; of those from a file (their pictures are big) only FILES_KEPT stay. */
   const built = new Map<string, CompanionParts>();
   const trail: TrailPoint[] = [];
   const at = new THREE.Vector3();
@@ -88,7 +90,12 @@ export function setupCompanion3d(h: Companion3dHooks) {
       loadPet(id, parts).then(() => { built.set(id, parts); waits.delete(id); }, () => waits.set(id, last + 5000));
       return;
     }
+    built.delete(id);
     built.set(id, parts);
+    for (const [old, p] of [...built].filter(([, p]) => p.free).slice(0, -FILES_KEPT)) {
+      p.free!();
+      built.delete(old);
+    }
     const shadow = contactShadow();
     shadow.scale.setScalar(parts.scale ? 0.55 : parts.kind === 'walk' ? 0.42 : 0.32); // the ones of true size are bigger
     const p = h.me.c.root.position;

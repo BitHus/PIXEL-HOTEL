@@ -30,10 +30,14 @@ export function seatedTables(items: readonly FurnitureItem[], seats: readonly Ta
   return [...new Set(seats.map((s) => s.tableUid))].filter((uid) => !bar(uid) && seats.filter((s) => s.tableUid === uid).length >= min).length;
 }
 
+/** Reached: one table with company, or a second table with a seat. */
+const companyBuilt = (items: readonly FurnitureItem[], seats: readonly TavernSeat[]): boolean => seatedTables(items, seats, COMPANY_SEATS) >= 1 || seatedTables(items, seats) >= 2;
+
 /** 28 DEC (Try next asked 30 gems for two chairs when one stood there already): the seats still missing at the fullest table, and how many of
- *  them the player still has to buy (a seat in the bag counts). Null = the goal is not open. */
+ *  them the player still has to buy (a seat in the bag counts). Null = the goal is not open, or it stands already
+ *  and only waits for a guest to say thanks. */
 export function chairsMissing(seen: SeenMap, items: readonly FurnitureItem[], seats: readonly TavernSeat[]): { missing: number; buy: number } | null {
-  if (!secondTableOpen(seen)) return null;
+  if (!secondTableOpen(seen) || companyBuilt(items, seats)) return null;
   let full = 0;
   while (full < COMPANY_SEATS && seatedTables(items, seats, full + 1) > 0) full++;
   const missing = COMPANY_SEATS - full;
@@ -53,7 +57,7 @@ export function stepSecondTable(state: GameState, items: readonly FurnitureItem[
   // Regulars, visitors and riddles keep their own words.
   const by = state.tavern.guests.find((g) => (g.phase === 'eat' || g.phase === 'bar_drink') && !g.regular && !g.visitor);
   if (!by) return null;
-  const built = seatedTables(items, seats, COMPANY_SEATS) >= 1 || seatedTables(items, seats) >= 2;
+  const built = companyBuilt(items, seats);
   if (!mark && !built) return { state: { ...state, player: { ...state.player, seen: addSeen(seen, SECOND_TABLE_KEY, 0, at) } }, guestId: by.id, text: SECOND_TABLE_ASK };
   if (!built) return null;
   return { state: { ...state, player: { ...state.player, seen: addSeen(seen, SECOND_TABLE_KEY, 1, at) }, tavern: addRenown(state.tavern, SECOND_TABLE_RENOWN) }, guestId: by.id, text: SECOND_TABLE_THANKS };

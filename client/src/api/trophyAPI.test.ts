@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createNewPlayer, getTrophySet, saveKey, toSaveText, trophyMembers, type GameState } from '@pixel-hotel/shared';
 import { LocalGameAPI } from './localGameAPI.ts';
+import { NOT_TAKEN_NOTICE } from './safeLoad.ts';
 import { memoryStorage } from './saveStorage.ts';
 import { setTrophiesOnForTest } from './trophyFlag.ts';
 
@@ -49,8 +50,12 @@ describe('TP1 trophies API', () => {
     const st = memoryStorage({ [saveKey()]: toSaveText(withAllFish(), 0) });
     const api = LocalGameAPI.open(st, () => 5000, () => 0.5).api;
     const set = st.set;
+    const told: string[] = [];
+    api.onSaveTrouble((m) => told.push(m));
     st.set = () => false; // full
-    expect(await api.claimTrophy('fish')).toBeNull();
+    expect(await api.claimTrophy('fish')).toEqual({ ok: false, problem: 'not_saved' });
+    await new Promise((ok) => setTimeout(ok, 5));
+    expect(told.at(-1)).toBe(NOT_TAKEN_NOTICE);
     expect((await api.getTrophies()).find((r) => r.id === 'fish')?.state).toBe('ready');
     st.set = set;
     expect(await api.claimTrophy('fish')).toEqual({ ok: true, typeId: 'trophy_fish' });
@@ -65,7 +70,8 @@ describe('TP1 trophies API', () => {
     const st = memoryStorage({ [saveKey()]: toSaveText(withAllFish(), 0) });
     const old = LocalGameAPI.open(st, () => 5000, () => 0.5).api;
     LocalGameAPI.open(st, () => 6000, () => 0.5);
-    expect(await old.claimTrophy('fish')).toBeNull();
+    expect(await old.claimTrophy('fish')).toEqual({ ok: false, problem: 'not_saved' });
+    expect(old.state.items.some((i) => i.typeId === 'trophy_fish')).toBe(false);
   });
 
   it('a showpiece that is a pet: the claim names it, it is in the bag and can be let out', async () => {

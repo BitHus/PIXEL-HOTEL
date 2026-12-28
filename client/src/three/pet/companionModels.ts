@@ -28,6 +28,8 @@ export interface CompanionParts {
   beat: number;
   /** A pet from a file: true until its model is in (filePets.ts loadPet). */
   late?: boolean;
+  /** A pet from a file: gives its shapes and pictures back to the graphics memory (it is gone after that). */
+  free?: () => void;
   /** A pet from a file moves its own way (turn = how hard it turns left, about -1..1). */
   pose?: (moving: number, t: number, still: boolean, turn: number) => void;
   /** Its own size, when the model is not made for COMPANION_SCALE. */

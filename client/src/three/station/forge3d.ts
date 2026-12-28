@@ -86,7 +86,7 @@ export function setupForge3d(h: Forge3dHooks) {
       if (!r) return false;
       const want = qty / FORGE.orePerBar;
       let n = 0;
-      while (n < want && (await api.smelt(r.bar))) n++;
+      while (n < want && (await api.smelt(r.bar, n))) n++;
       if (n > 0) {
         if (bar !== r.bar) made = 0;
         bar = r.bar;

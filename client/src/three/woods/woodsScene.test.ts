@@ -36,9 +36,10 @@ describe('the park and its wood', () => {
   });
 
   it('wears the season of the town: snow on Midwinter, green in July, one colour ramp in autumn', () => {
-    expect(woodsDress(Date.UTC(2026, 11, 22))).toEqual({ snow: squareFestivalAt(Date.UTC(2026, 11, 22))?.snow ?? false, season: 'winter' });
+    expect(woodsDress(Date.UTC(2026, 11, 22))).toEqual({ snow: squareFestivalAt(Date.UTC(2026, 11, 22))?.snow ?? false, season: 'winter', festive: true });
+    expect(woodsDress(Date.UTC(2027, 0, 6))).toEqual({ snow: true, season: 'winter', festive: false });
     expect(woodsDress(Date.UTC(2026, 11, 22)).snow).toBe(true);
-    expect(woodsDress(Date.UTC(2026, 6, 15))).toEqual({ snow: false, season: 'summer' });
+    expect(woodsDress(Date.UTC(2026, 6, 15))).toEqual({ snow: false, season: 'summer', festive: false });
     const green = new THREE.Color(hex('green'));
     const at = (d: Parameters<typeof seasonGreens>[2]): THREE.Color => {
       const c = [green.r, green.g, green.b];

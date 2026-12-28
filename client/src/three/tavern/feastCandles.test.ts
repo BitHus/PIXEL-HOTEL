@@ -47,6 +47,22 @@ describe('Midwinter feast candles', () => {
     const ray = new THREE.Raycaster(new THREE.Vector3(spot.x, spot.y + 5, spot.z), new THREE.Vector3(0, -1, 0));
     return { sc, candles, feast, ray, at: { x: spot.x * 32, y: spot.z * 32 }, raised: () => raised };
   };
+  it('28 DEC: a table that moves takes the same shape along, no new one is built', () => {
+    const items = [table];
+    const sc = new THREE.Scene();
+    const candles = new TableCandles3d(sc, { items, centreOf: () => ({ x: 0, y: 0 }) } as unknown as RoomView3d);
+    candles.setSeason(true);
+    const shapes = (): string[] => {
+      const out: string[] = [];
+      candles.sync();
+      sc.traverse((o) => { if (o instanceof THREE.Mesh) out.push(o.geometry.uuid); });
+      return out;
+    };
+    const first = shapes();
+    expect(first.length).toBeGreaterThan(0);
+    items[0] = { ...table, x: 400 };
+    expect(shapes()).toEqual(first);
+  });
   it('a tap counts only when all three burn; the toast is drunk once; closing puts them out', () => {
     const s = scene();
     s.feast.setSeason(true);

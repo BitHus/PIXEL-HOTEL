@@ -1,11 +1,11 @@
 // SAVE SAFETY (27 Dec, audit saves-en-geld.md): two tabs, a slow device clock, gifts that could not be stored. Nothing owned may go.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { applyChange, createNewPlayer, readSave, SAVE_BACKUP_KEY, SAVE_VERSION, saveKey, toSaveText, type GiftItem, type MaterialId } from '@pixel-hotel/shared';
+import { applyChange, createNewPlayer, FORGE, readSave, SAVE_BACKUP_KEY, SAVE_VERSION, saveKey, toSaveText, type GiftItem, type MaterialId } from '@pixel-hotel/shared';
 import { CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_SESSION_KEY, createCloudSave } from './cloudSave.ts';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { createCloudPull, type PullSides } from './cloudPull.ts';
 import { recipeViewer } from './recipeViewer.ts';
-import { NOT_BOUGHT_NOTICE, replaceSave, SAVE_TAB_KEY } from './safeLoad.ts';
+import { NOT_BOUGHT_NOTICE, NOT_MADE_NOTICE, notMadeNotice, replaceSave, SAVE_TAB_KEY } from './safeLoad.ts';
 import { memoryStorage } from './saveStorage.ts';
 import { takeOverTab, type TabDeps } from './tabGuard.ts';
 
@@ -429,6 +429,28 @@ describe('a purchase counts only when it is stored (review 618)', () => {
     expect(await buy(api)).not.toBeNull();
     expect(stored(st).player.wallet.gems).toBe(api.state.player.wallet.gems);
     expect(api.state.player.wallet.gems).not.toBe(before.player.wallet.gems);
+  });
+  it('a Max smelt that meets a full storage halfway says how many were made; the rest is not used up', async () => {
+    const st = memoryStorage({ [saveKey()]: start(5000) });
+    const api = LocalGameAPI.open(st, () => 5000, () => 0.5).api;
+    api.commit(applyChange(api.state, { reason: 'debug', materials: { copper_ore: 30 } }, 2)!);
+    const told: string[] = [];
+    api.onSaveTrouble((m) => told.push(m));
+    const set = st.set;
+    let made = 0;
+    for (let i = 0; i < 5; i++) {
+      if (i === 2) st.set = () => false;
+      if (!(await api.smelt('copper_bar', made))) break;
+      made++;
+    }
+    await new Promise((ok) => setTimeout(ok, 5));
+    st.set = set;
+    expect(made).toBe(2);
+    expect(told.at(-1)).toBe(notMadeNotice(2));
+    expect(notMadeNotice(2)).toMatch(/^2 made and saved\. The rest was not made or used up/);
+    expect(notMadeNotice(0)).toBe(NOT_MADE_NOTICE);
+    const { materials } = stored(st).player;
+    expect([materials.copper_bar, materials.copper_ore]).toEqual([2, 30 - 2 * FORGE.orePerBar]);
   });
   it('a browser that stores nothing at all can still be played in: buying works for this visit', async () => {
     const st = memoryStorage();

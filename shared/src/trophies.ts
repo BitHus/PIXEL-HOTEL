@@ -284,6 +284,9 @@ export function showpieceState(state: GameState, s: Showpiece): 'locked' | 'read
   return showpieceFeats(state, s).every((f) => f.have >= f.need) ? 'ready' : 'locked';
 }
 
+/** GameAPI claimTrophy: what was taken, or 'not_saved' = ready, but this device cannot save right now. */
+export type TrophyClaim = { ok: true; typeId: string } | { ok: false; problem: 'not_saved' };
+
 /** One row of the Book's Trophies list. */
 export interface TrophyRow {
   kind: 'set' | 'barrel' | 'showpiece';

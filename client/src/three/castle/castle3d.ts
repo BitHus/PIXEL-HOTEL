@@ -7,7 +7,7 @@
 // you back out onto the square. The read-only guard (hotel/publicGuard.ts) shadows the api while you are here. No rules here.
 import type * as THREE from 'three';
 import {
-  CASTLE_FIGURES, CASTLE_LINES, castleArrival, castleExitRect, castleFigure, castleFigureAt, castleFigureDesk, castleFront, castleLookup, castleScene, castleViewItems, onCastleExit,
+  CASTLE_FIGURES, CASTLE_LINES, castleArrival, castleExitRect, castleFigure, castleFigureAt, castleFigureDesk, castleFront, castleLookup, castleScene, castleViewItems, isFestival, onCastleExit,
   type CastleOpens, type CastleScene, type FurnitureItem, type GameAPI, type Point, type Room,
 } from '@pixel-hotel/shared';
 import type { Panels } from '../../ui/panels.ts';
@@ -92,7 +92,7 @@ export function setupCastle3d(h: Castle3dHooks) {
     const m = await api.getMidwinter();
     if (m.enabled && (m.open || m.canClaim)) return panels.show('midwinter');
     const sq = await api.getSquare();
-    toast(sq.festival ? sq.festival.line : CASTLE_LINES.noEvent);
+    toast(sq.festival && isFestival(sq.festival) ? sq.festival.line : CASTLE_LINES.noEvent);
   }
 
   /** Walk to the front of a piece, face it, then open what it opens. */
@@ -200,7 +200,7 @@ export function setupCastle3d(h: Castle3dHooks) {
     const items = castleViewItems(next);
     const at = castleArrival();
     // MW7: dressed for Midwinter while the season look is on (the tavern's garland and the square's festival read the same switch).
-    const winter = (await api.getSeason().catch(() => null)) !== null;
+    const winter = (await api.getSeason().catch(() => null))?.festive === true;
     if (!(await h.show(next.room, items, at, () => guard.enter(next, () => me.pos, { lookup: castleLookup, viewItems: items, anchor: at })))) return false;
     scene = next;
     exitWatch.reset();

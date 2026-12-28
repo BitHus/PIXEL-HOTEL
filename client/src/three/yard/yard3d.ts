@@ -292,10 +292,10 @@ function basin(p: P, x: number, z: number, snow: boolean): void {
 }
 
 /** The village spruce, taller than the roofs' eaves; in Midwinter it wears bulbs and a star. */
-function festiveTree(p: P, x: number, z: number, look: NatureLook): void {
+function festiveTree(p: P, x: number, z: number, look: NatureLook, lit: boolean): void {
   const s = 1.9;
   tree(p, 'pine', x, z, s, 5, look);
-  if (!look.snow) return;
+  if (!look.snow || !lit) return;
   const tones = ['gold', 'red', 'cyan', 'orange'] as const;
   for (let i = 0; i < 18; i++) {
     const t = i / 18;
@@ -419,7 +419,7 @@ export function yardPieces(plan: YardPlan, room: YardRoom, dress: WoodsDress): T
     if (snow) painted(cone(g, 0.2, 0.12, 'white', 0, LANTERN_Y + 0.37, 0, 4), 'none');
   });
   if (plan.basin) piece('basin', (g) => basin(g, plan.basin!.x, plan.basin!.z, snow));
-  piece('tree festive', (g) => festiveTree(g, plan.festive.x, plan.festive.z, look));
+  piece('tree festive', (g) => festiveTree(g, plan.festive.x, plan.festive.z, look, dress.festive === true));
   if (snow) {
     piece('snowman', (g) => {
       const { x, z } = plan.snowman;
@@ -489,7 +489,7 @@ export function buildYard(room: YardRoom, nowMs = Date.now()): Yard {
   const dress = woodsDress(nowMs);
   let cells = '';
   for (let r = 0; r < 6; r++) for (let c = 0; c < 9; c++) cells += room.inside(c, r) ? 1 : 0;
-  const key = [room.theme, room.w, room.h, room.doorX, dress.snow, dress.season, cells].join();
+  const key = [room.theme, room.w, room.h, room.doorX, dress.snow, dress.season, dress.festive, cells].join();
   let b = baked.get(key);
   if (!b) {
     const plan = planYard(room);

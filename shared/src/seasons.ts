@@ -5,7 +5,7 @@ import data from '../data/seasons.json';
 import { MIDWINTER_ENABLED } from './config.ts';
 import type { PaletteName } from './palette.ts';
 
-export type SeasonId = 'midwinter';
+export type SeasonId = 'midwinter' | 'january';
 
 export interface SeasonLook {
   /** 0..1: how far block top faces and roof tops lerp toward snowColor (0 = no cover). */
@@ -17,6 +17,8 @@ export interface SeasonLook {
   lanternLight: PaletteName;
   /** The day sky (palette name). */
   sky: PaletteName;
+  /** Decorations are up (dressed trees, table candles, the great hall). False = a calm season: only snow and weather, no festival. */
+  festive: boolean;
 }
 
 export interface Season {

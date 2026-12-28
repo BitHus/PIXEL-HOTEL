@@ -57,10 +57,10 @@ export function barFront(items: readonly Piece[], hidden: ReadonlySet<number>, f
   const width = run.length - 0.04;
   for (const s of [-1, 1]) {
     const x = s * (width / 2 - 0.05);
-    panel('russetLit', x, 0.6, 0.1, 0.62, 0.453);
-    panel('russet', x - s * 0.042, 0.6, 0.016, 0.62, 0.456);
-    for (const y of [0.33, 0.8]) panel('petrol', x, y, 0.1, 0.075, 0.459);
-    for (const y of [0.33, 0.8]) panel('brass', x, y, 0.036, 0.036, 0.463);
+    panel('castleOak', x, 0.6, 0.1, 0.62, 0.453);
+    panel('oldOakDark', x - s * 0.042, 0.6, 0.016, 0.62, 0.456);
+    for (const y of [0.33, 0.8]) panel('ironDark', x, y, 0.1, 0.075, 0.459);
+    for (const y of [0.33, 0.8]) panel('castLit', x, y, 0.036, 0.036, 0.463);
   }
   frame.updateMatrixWorld();
   return parts;

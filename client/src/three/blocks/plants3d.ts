@@ -7,7 +7,7 @@ import { ball, box, cyl, hex, mat, matLook } from '../kit.ts';
 import { cellTop } from './blockLayout.ts';
 import type { GrowSpot } from './growRing.ts';
 import { HARVEST_POP_MS, harvestPop } from './harvestPop.ts';
-import { focusRipe, ripeTagSprite, ripeTagText, RIPE_TAG_Y } from './ripeTag.ts';
+import { RipeFocus, ripeTagSprite, ripeTagText, RIPE_TAG_Y } from './ripeTag.ts';
 import { plantLook, plantState, stageScale, type PlantForm, type PlantLook } from './plantLooks.ts';
 import { cropModelForSeed } from './cropModels3d.ts';
 import { seedTreeModel, TREE_GLINT } from './seedTrees3d.ts';
@@ -216,6 +216,7 @@ export class PlantLayer3d {
   /** Reduced motion: no shrink / pop, a third of the sparkles. */
   still = false;
   private readonly parts = new InstancedParts(this.group);
+  private readonly focus = new RipeFocus();
   private links: THREE.LineSegments | null = null;
   private linkSig = '';
 
@@ -228,6 +229,7 @@ export class PlantLayer3d {
   set(room: Room, now: number): void {
     this.room = room;
     this.checkedAt = now;
+    this.focus.stale = true;
     const keep = new Set<string>();
     for (const { c, r, plant } of plantList(room)) {
       const cell = `${c},${r}`;
@@ -254,7 +256,7 @@ export class PlantLayer3d {
         const text = room.kind === 'cellar' ? null : ripeTagText(plant, now); // R22-KITCHEN-2: the beds stay calm, the tick says it
         if (text) {
           tag = ripeTagSprite(text);
-          tag.visible = false; // focusRipe shows the one beside you
+          tag.visible = false; // RipeFocus shows the one beside you
           tag.position.set(c + 0.5, y + RIPE_TAG_Y, r + 0.5);
           this.group.add(tag);
         }
@@ -307,7 +309,7 @@ export class PlantLayer3d {
    *  step and wobbles back (fieldLife.ts swayTilt). Standing still brushes nothing; reduced motion (still) = no sway.
    *  `aimed` = the cell under the finger or pointer: its ripe label goes first. */
   brush(x: number, z: number, aimed: { c: number; r: number } | null = null): void {
-    focusRipe(this.views.values(), x, z, undefined, aimed && this.views.get(`${aimed.c},${aimed.r}`));
+    this.focus.update(this.views.values(), x, z, undefined, aimed && this.views.get(`${aimed.c},${aimed.r}`));
     const last = this.lastFeet;
     this.lastFeet = { x, z };
     if (!last || this.still) return;

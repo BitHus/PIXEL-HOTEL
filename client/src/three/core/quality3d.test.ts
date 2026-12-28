@@ -13,6 +13,7 @@ import {
   rememberedText,
   rememberedTier,
   shadowRedrawNow,
+  settingsFor,
   startTier,
   tierAfterProbe,
   tierFromHints,
@@ -96,6 +97,12 @@ describe('pref', () => {
     expect(shadowRedrawNow(true, 1, 2)).toBe(false);
     expect(shadowRedrawNow(true, 2, 2)).toBe(true);
     expect(shadowRedrawNow(true, 1, 0)).toBe(true);
+  });
+  it('28 DEC: Auto on a phone is High in all but how often the shadows are drawn; a hand-picked High and a PC stay as they were', () => {
+    expect(settingsFor('high', 'auto', true)).toEqual({ ...QUALITY.high, shadowEvery: 2 });
+    expect(settingsFor('high', 'high', true)).toBe(QUALITY.high);
+    expect(settingsFor('high', 'auto', false)).toBe(QUALITY.high);
+    expect(settingsFor('low', 'auto', true)).toBe(QUALITY.low);
   });
   it('High keeps the approved look (pixel ratio 2, 2048 shadow, every light)', () => {
     expect(QUALITY.high).toMatchObject({ maxPixelRatio: 2, shadows: true, shadowMapSize: 2048, lightPool: 0, antialias: true });

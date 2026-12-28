@@ -1,7 +1,7 @@
 // D-TR7 + EE6 + EV2 TAVERN CALENDAR WALL + WEEKLY ROUND-UP (ROADMAP WAVE D; docs/NOTES.md TAVERN CALENDAR WALL). Pure, read only, no payout.
 // The wall shows CALENDAR_WEEKS weeks (Monday 00:00 UTC, as cravings.ts): each week's craved drink + dish and the festivals that touch it
-// (the dated events: Midwinter Lights every year, midwinterOpen, plus every season of seasons.json that
-// has no event of its own). The round-up line (Monday recap) reads last week from the ledger: tables paid (reason 'tavern', the folded hours
+// (the dated events: Midwinter Lights every year, midwinterOpen, plus every festive season of seasons.json
+// that has no event of its own; a calm season is weather, no date to watch). The round-up line (Monday recap) reads last week from the ledger: tables paid (reason 'tavern', the folded hours
 // wholly inside the week count too) and the coins of the live entries, and names last week's and this week's cravings.
 import { type RecipeKnower } from './recipeKnown.ts';
 import { CALENDAR_WEEKS, FOLD_BUCKET_MS, MIDWINTER_ENABLED } from './config.ts';
@@ -33,7 +33,7 @@ export interface Festival {
 export function festivals(): Festival[] {
   const out: Festival[] = [];
   if (MIDWINTER_ENABLED) out.push({ id: MIDWINTER.id, name: MIDWINTER.name, onDay: (d) => midwinterOpen(d) });
-  for (const s of SEASONS) if (!s.event) out.push({ id: `season:${s.id}`, name: s.name, onDay: (d) => inSeasonWindow(s, d) });
+  for (const s of SEASONS) if (!s.event && s.look.festive) out.push({ id: `season:${s.id}`, name: s.name, onDay: (d) => inSeasonWindow(s, d) });
   return out;
 }
 

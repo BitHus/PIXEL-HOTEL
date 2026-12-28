@@ -26,6 +26,7 @@ banner
 banner_block_seed
 banner_stand
 banner_stand_seed
+bar
 bar_stool
 bard_stool
 bark_chub

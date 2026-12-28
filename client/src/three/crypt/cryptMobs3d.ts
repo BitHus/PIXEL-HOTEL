@@ -404,8 +404,8 @@ export class CryptMobs3d {
         if (e.boss?.move) v.act = e.boss.move;
         else if (!pose.strike && !pose.windup) delete v.act;
         if (v.act) pose.act = v.act; // the follow-through keeps the pose of the move that fell
-        v.mob.update(pose);
-        v.root.visible = shown; // createMob sets its root visible every frame: foes in the dark and behind walls were drawn (26 Dec)
+        // Out of sight only the clocks above run on (the blow, waking up), so it steps into the light in the right pose; nobody poses its bones (28 Dec).
+        if (shown) v.mob.update(pose);
         if (e.kind === 'skeleton' && !e.mimic) {
           if (v.head === undefined) v.head = v.mob.root.getObjectByName('head') ?? null;
           if (v.head) v.head.visible = !e.head;

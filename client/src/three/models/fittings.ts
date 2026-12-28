@@ -255,36 +255,55 @@ function wineRack(g: THREE.Group, w: number): void {
 // ---------- on the bar ----------
 
 /**
- * The till: a low oak counter box with a drawer on the barkeep's side (+z) and boards on the guests' side; on it a brass bell, a pair of scales
- * weighing a gem, and the takings in a wooden dish (blue gems: the game's money).
+ * The till (28 Dec): a battered oak money chest with a round lid, black iron straps and its lock on the barkeep's side (+z); beside it a pair of
+ * scales weighing a gem and a leather purse that lies open (blue gems: the game's money).
  */
 function register(g: THREE.Group): void {
   const c = new Craft(0.05);
-  c.board(0.78, 0.055, 0.47, 'chestnut', 0, 0, 0.01, { edge: 0.018 });
-  c.board(0.68, 0.2, 0.37, 'chestnut', 0, 0.04, 0.01, { edge: 0 });
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) c.board(0.095, 0.2, 0.095, 'oak', sx * 0.325, 0.045, 0.01 + sz * 0.175, { edge: 0.018, grain: 'y' });
-  for (let i = 0; i < 4; i++) c.board(0.133, 0.17, 0.03, i % 2 ? 'oak' : 'chestnut', (i - 1.5) * 0.137, 0.055, -0.18, { edge: 0, grain: 'y' });
-  c.board(0.5, 0.135, 0.05, 'oak', 0, 0.075, 0.205, { edge: 0.018, streaks: 2 });
-  knob(c, 0, 0.145, 0.23, 0.03);
-  c.board(0.82, 0.06, 0.5, 'honey', 0, 0.24, 0.01, { edge: 0.022, streaks: 2 });
-  const top = 0.3;
-  // The bell stands on the guests' side.
-  c.turn([[0.105, 0], [0.105, 0.022], [0, 0.026]], 10, 'chestnut', -0.27, top, -0.05);
-  c.turn([[0.088, 0.022], [0.092, 0.036], [0.07, 0.065], [0.05, 0.11], [0.02, 0.128], [0.012, 0.15], [0.022, 0.163], [0, 0.18]], 10, 'brass', -0.27, top, -0.05);
-  // The scales.
-  c.turn([[0.085, 0], [0.085, 0.022], [0.04, 0.035], [0.017, 0.05], [0.015, 0.25], [0.028, 0.265], [0.02, 0.29], [0, 0.305]], 8, 'brass', 0.03, top, 0.06, { tones: ['chestnut', 'chestnut'] });
-  c.tube([[-0.13, top + 0.225, 0.06], [-0.05, top + 0.262, 0.06], [0.03, top + 0.235, 0.06], [0.11, top + 0.262, 0.06], [0.19, top + 0.225, 0.06]], 0.014, 'brass', 5);
+  c.board(0.86, 0.05, 0.5, 'oldOakDark', 0, 0, 0, { edge: 0.016, streaks: 3 });
+  const top = 0.05;
+  // The chest: boards on all four sides, the round lid is one turned piece half sunk in it.
+  const [x0, w, d, h] = [-0.17, 0.46, 0.36, 0.215];
+  c.board(w, h, d, 'oldOak', x0, top, 0, { edge: 0.016, streaks: 2, grain: 'x' });
+  for (const s of [-1, 1]) for (const [y, t] of [[0.02, 'castleOak'], [0.115, 'oldOakLit']] as const) c.board(w - 0.05, 0.085, 0.02, t, x0, top + y, s * (d / 2 + 0.002), { edge: 0.008, streaks: 2 });
+  const r = d / 2 + 0.004;
+  c.turn([[0, 0], [r, 0], [r, w - 0.012], [0, w - 0.012]], 16, 'castleOak', x0 + (w - 0.012) / 2, top + h - 0.045, 0, { rot: [0, 0, Math.PI / 2], staves: true, tones: ['oldOak', 'castleOak', 'oldOak'] });
+  // Iron: two straps over the lid and down both faces, a rim along the lid.
   for (const s of [-1, 1]) {
-    const [x, y] = [0.03 + s * 0.155, top + 0.095];
-    for (const a of [0.5, 2.6, 4.7]) c.beam([x + Math.cos(a) * 0.07, y + 0.012, 0.06 + Math.sin(a) * 0.07], [x, y + 0.135, 0.06], 0.009, 0.009, 'brassDark', { edge: 0, trim: true });
-    c.turn([[0, -0.026], [0.05, -0.018], [0.082, 0.012], [0.072, 0.012], [0, -0.008]], 9, 'brass', x, y, 0.06);
-    if (s < 0) c.turn([[0, 0], [0.036, 0.034], [0.022, 0.055], [0, 0.055]], 6, 'gem', x, y - 0.01, 0.06);
-    else c.turn([[0.034, 0], [0.03, 0.045], [0.014, 0.052], [0.018, 0.068], [0, 0.074]], 7, 'brassDark', x, y - 0.012, 0.06);
+    const x = x0 + s * 0.145;
+    c.at([x, top + h - 0.045, 0], [0, 0, Math.PI / 2], 1, () => c.band(r - 0.002, -0.032, 0.032, 0.014, 16, 'ironDark'));
+    for (const f of [-1, 1]) {
+      c.board(0.064, h - 0.03, 0.018, 'ironDark', x, top, f * (d / 2 + 0.013), { edge: 0.006 });
+      for (const y of [0.035, 0.115]) c.stud([x, top + y, f * (d / 2 + 0.0225)], [0, 0, f], 0.018, 'castLit');
+    }
+    c.board(0.05, h * 0.7, 0.07, 'ironDark', x0 + s * (w / 2 - 0.012), top, d / 2 - 0.028, { edge: 0.01 });
+    c.board(0.05, h * 0.7, 0.07, 'ironDark', x0 + s * (w / 2 - 0.012), top, -d / 2 + 0.028, { edge: 0.01 });
   }
-  // The takings.
-  c.turn([[0, 0], [0.08, 0], [0.105, 0.045], [0.092, 0.045], [0.075, 0.018], [0, 0.018]], 9, 'chestnut', 0.29, top, -0.1);
-  for (const [x, y, z, r, t] of [[-0.03, 0.02, 0.03, 0.05, 'gem'], [0.04, 0.02, 0.01, 0.048, 'gemDeep'], [-0.01, 0.02, -0.045, 0.046, 'gemDeep'], [0.005, 0.06, 0, 0.055, 'gem']] as const)
-    c.turn([[0, 0], [r, r * 0.95], [r * 0.6, r * 1.5], [0, r * 1.5]], 6, t, 0.29 + x, top + y, -0.1 + z, { rot: [x * 4, x * 30, z * 4] });
+  for (const f of [-1, 1]) c.board(w + 0.012, 0.03, 0.022, 'cast', x0, top + h - 0.045, f * (d / 2 + 0.005), { edge: 0.008 });
+  // The lock: a hasp from the lid and a fat iron box with its keyhole.
+  c.board(0.05, 0.1, 0.02, 'cast', x0, top + h - 0.05, d / 2 + 0.018, { edge: 0.006 });
+  c.board(0.115, 0.115, 0.045, 'iron', x0, top + 0.065, d / 2 + 0.024, { edge: 0.014 });
+  c.board(0.02, 0.045, 0.006, 'soot', x0, top + 0.092, d / 2 + 0.046, { edge: 0, trim: true });
+  c.turn([[0, 0], [0.018, 0], [0, 0.004]], 7, 'soot', x0, top + 0.135, d / 2 + 0.0465, { rot: [Math.PI / 2, 0, 0], trim: true });
+  // The scales.
+  const [sx, sz] = [0.245, 0.09];
+  c.turn([[0.075, 0], [0.075, 0.022], [0.036, 0.036], [0.015, 0.05], [0.014, 0.4], [0.026, 0.415], [0.018, 0.438], [0, 0.452]], 8, 'brassDark', sx, top, sz, { tones: ['castleOak', 'castleOak'] });
+  c.tube([[sx - 0.115, top + 0.368, sz], [sx - 0.05, top + 0.396, sz], [sx, top + 0.38, sz], [sx + 0.05, top + 0.396, sz], [sx + 0.115, top + 0.368, sz]], 0.013, 'brassDark', 5);
+  for (const s of [-1, 1]) {
+    const [x, y] = [sx + s * 0.11, top + 0.215];
+    for (const a of [0.5, 2.6, 4.7]) c.beam([x + Math.cos(a) * 0.055, y + 0.01, sz + Math.sin(a) * 0.055], [x, y + 0.155, sz], 0.009, 0.009, 'ironDark', { edge: 0, trim: true });
+    c.turn([[0, -0.022], [0.044, -0.014], [0.068, 0.012], [0.059, 0.012], [0, -0.006]], 9, 'brass', x, y, sz);
+    if (s < 0) c.turn([[0, 0], [0.032, 0.03], [0.02, 0.05], [0, 0.05]], 6, 'gem', x, y - 0.008, sz);
+    else c.turn([[0.03, 0], [0.027, 0.04], [0.013, 0.046], [0.016, 0.06], [0, 0.066]], 7, 'ironDark', x, y - 0.01, sz);
+  }
+  // The purse on the guests' side: a slumped leather bag pulled shut with a cord, a few gems beside it.
+  const [px, pz] = [0.27, -0.12];
+  c.at([px, top, pz], [0.05, 0.5, 0.1], 1, () => {
+    c.turn([[0, 0.004], [0.082, 0], [0.112, 0.03], [0.104, 0.072], [0.064, 0.108], [0.028, 0.124], [0.066, 0.165], [0.044, 0.168], [0, 0.14]], 9, 'leather', 0, 0, 0, { staves: true, tones: ['hide', 'leather', 'leather', 'leather', 'leather', 'leather', 'leatherLit', 'hide'] });
+    c.band(0.03, 0.113, 0.133, 0.012, 9, 'undyed');
+    c.beam([0.02, 0.12, 0.034], [0.05, 0.045, 0.108], 0.012, 0.012, 'undyed', { edge: 0, trim: true });
+  });
+  for (const [x, z, s, t] of [[-0.14, -0.035, 0.036, 'gem'], [-0.115, -0.08, 0.03, 'gemDeep'], [0.115, -0.06, 0.03, 'gem']] as const) c.turn([[0, 0], [s, s * 0.9], [s * 0.6, s * 1.45], [0, s * 1.45]], 6, t, px + x, top, pz + z, { rot: [0, x * 30, 0] });
   c.finish(g);
 }
 

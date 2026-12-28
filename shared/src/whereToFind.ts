@@ -32,6 +32,8 @@ import type { MaterialId, SeenMap } from './types.ts';
 
 export interface Finder extends RecipeKnower {
   seen: SeenMap;
+  /** False = blocks go on the land only (one-world mode, blocks.ts roomBlocksProblem). Missing = rooms take them. */
+  roomBlocks?: boolean;
 }
 
 const TAB: Readonly<Record<string, string>> = { crafting: 'Crafting', carpentry: 'Carpentry', dye: 'Dye tub', order: 'Carpentry' };
@@ -52,12 +54,17 @@ function sold(kind: GoodsKind, id: string): string | null {
   return stall ? `Buy it at ${getStall(stall)!.sign}, castle square.` : null;
 }
 
-/** ' Or try a Rare Blocks pack from Chip & Chisel.': the pack with the best chance of it, '' when no pack holds it. */
-function orPack(id: string): string {
+/** 'a Rare Blocks pack from Chip & Chisel.': the pack with the best chance of it, null when no pack holds it. */
+function packOf(id: string): string | null {
   const odds = (p: PackType): number => packOdds(p).reduce((sum, row) => sum + (row.items.some((i) => i.kind === 'material' && i.id === id) ? row.percent / row.items.length : 0), 0);
   const pack = PACK_TYPES.filter((p) => odds(p) > 0).sort((a, b) => odds(b) - odds(a))[0];
   const stall = pack && stallOfItem('packs', pack.id);
-  return pack && stall ? ` Or try a ${pack.name} from ${getStall(stall)!.sign}.` : '';
+  return pack && stall ? `a ${pack.name} from ${getStall(stall)!.sign}.` : null;
+}
+
+function orPack(id: string): string {
+  const pack = packOf(id);
+  return pack ? ` Or try ${pack}` : '';
 }
 
 let pool: ReadonlySet<string> | null = null;
@@ -137,7 +144,7 @@ function furnitureWay(id: string, who: Finder): string | null {
   return level !== undefined ? `A gift for reaching level ${level}.` : null;
 }
 
-function seedWay(id: string, seen: SeenMap): string | null {
+function seedWay(id: string, { seen, roomBlocks }: Finder): string | null {
   const stall = sold('seeds', id);
   if (stall) return stall;
   if (isSaplingId(id)) return 'Chop trees on your land. Some leave a sapling.';
@@ -147,7 +154,11 @@ function seedWay(id: string, seen: SeenMap): string | null {
   const block = BLOCK_TYPES.find((b) => b.seedId === id);
   if (!block) return null;
   if (block.id === 'granite') return 'Break granite rocks on your land.';
-  // A roof block comes back whole on the land: only in a room can it leave its seed.
+  // A roof block comes back whole on the land: only in a room can it leave its seed. Rooms closed to blocks = only a pack is left.
+  if (isRoofBlock(block.id) && roomBlocks === false) {
+    const pack = packOf(id);
+    return pack && `Try ${pack}`;
+  }
   return `Place this${isRoofBlock(block.id) ? ' in a room' : ''} and punch it: ${block.name}. It may leave its seed.`;
 }
 
@@ -164,10 +175,10 @@ export function whereToFind(id: string, who: Finder): string | null {
   if (fest) return fest;
   if (!isMaterialId(id)) return furnitureWay(id, who);
   const group = getMaterialType(id).group;
-  if (group === 'seed') return seedWay(id, who.seen);
+  if (group === 'seed') return seedWay(id, who);
   if (group === 'crop') {
     const crop = CROP_TYPES.find((c) => c.id === id);
-    const seed = crop && seedWay(crop.seed, who.seen);
+    const seed = crop && seedWay(crop.seed, who);
     return seed ? `Grow it on your land. For the seed: ${seed.replace(/^Buy it at/, 'buy it at').replace(/^(Splice|Open)/, (w) => w.toLowerCase())}` : null;
   }
   if (group === 'food') {

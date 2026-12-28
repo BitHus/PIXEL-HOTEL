@@ -597,6 +597,7 @@ async function start(): Promise<void> {
   });
   // Progress screens (game/progress3d.ts): Workshop, Book, Quests + card, Skills, Packs, first-steps guide, level / xp / gems.
   progress = setupProgress3d({
+    roomBlocks: () => api.roomBlocks,
     api, ui, panels, toast, popups, info: hud.info, canvas: stage.canvas, scene: stage.scene, toScreen,
     addToMenu: (icon, label, title, on) => hud.addToMenu(icon, label, title, on),
     menuOpen: () => hud.menu.isOpen,

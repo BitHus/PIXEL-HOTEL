@@ -15,6 +15,7 @@ import {
   parseQualityPref,
   rememberedText,
   rememberedTier,
+  settingsFor,
   startTier,
   tierAfterProbe,
 } from './quality3d.ts';
@@ -86,12 +87,13 @@ export function createQualityControl(autoOn = QUALITY_AUTO_ENABLED): QualityCont
   };
   let { pref } = readPref();
   let tier = tierOf(pref);
+  const { touch } = readHints();
   const contextAntialias = QUALITY[tier].antialias;
   const hooks: ((s: QualitySettings, t: QualityTier) => void)[] = [];
   const set = (t: QualityTier): void => {
     if (t === tier) return;
     tier = t;
-    for (const f of hooks) f(QUALITY[tier], tier);
+    for (const f of hooks) f(settingsFor(tier, pref, touch), tier);
   };
   // The probe: from startProbe() on, skip PROBE_SKIP frames, then collect PROBE_FRAMES deltas; the gaps of a hidden tab or a full panel are left out.
   // What it finds waits for the next covered moment (applyFound), or for the next start.
@@ -109,7 +111,7 @@ export function createQualityControl(autoOn = QUALITY_AUTO_ENABLED): QualityCont
       return tier;
     },
     get settings() {
-      return QUALITY[tier];
+      return settingsFor(tier, pref, touch);
     },
     contextAntialias,
     setPref(p) {
