@@ -39,7 +39,7 @@ import { BoxCull, setTownCull } from './squareCull.ts';
 
 /** SQ3: the static meshes the tight box cull may hide (names set below and in townBackdrop3d.ts). */
 const TIGHT_CULL = /^town-(q\d|block-|back-|scape-|ring-)/;
-import { buildTownBackdrop, townLandGeometry } from './townBackdrop3d.ts';
+import { BACK_NORTH_LIGHTS, buildTownBackdrop, townLandGeometry } from './townBackdrop3d.ts';
 import { buildOuterRing, ringOn } from './outerRing3d.ts';
 import { buildTownWall } from './townWall3d.ts';
 import { smithChimney } from './stallMarks.ts';
@@ -449,6 +449,8 @@ export function buildSquareWorld(room: Room): World {
   if (glow) group.add(Object.assign(new THREE.Mesh(glow, bakedGlow), { name: 'town-glow' }));
   const northGlow = castleGlow ? Object.assign(new THREE.Mesh(castleGlow, bakedGlow), { name: 'town-castle-lights' }) : null;
   if (northGlow) group.add(northGlow);
+  /** Every light of the castle side: it goes out of sight with the walls it hangs on. */
+  const northLights = [northGlow, group.getObjectByName(BACK_NORTH_LIGHTS)].filter((o) => o != null);
   // TM9: the mill's water wheel: one small baked mesh turning on its axle (still under reduced motion).
   let wheel: THREE.Mesh | null = null;
   const wt = wheelTemplate();
@@ -524,7 +526,7 @@ export function buildSquareWorld(room: Room): World {
       sink += (want - sink) * (reducedMotion() ? 1 : 1 - Math.exp(-dt * 6));
       setNearCut(sink > 7.3 ? 99 : sink);
       sign.visible = sink > 3.4;
-      if (northGlow) northGlow.visible = sink > 3.4;
+      for (const o of northLights) o.visible = sink > 3.4;
     },
     animate(tt: number) {
       smoke.update(tt);

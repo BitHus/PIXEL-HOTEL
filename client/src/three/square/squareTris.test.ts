@@ -91,6 +91,7 @@ interface Built {
   world: THREE.Group;
   /** SQ3: what the game does each frame: the tight box cull by the camera (BOX NPCS 9 DEC: no near / far switch any more). */
   cull(cam: THREE.Camera): void;
+  cutaway(camX: number, camZ: number, dt: number): void;
   tris: number;
   calls: number;
   worldCalls: number;
@@ -125,6 +126,7 @@ describe('castle square triangle budget', () => {
       parent,
       world: world.group,
       cull: (cam) => world.cull!(cam),
+      cutaway: (x, z, dt) => world.cutaway!(x, z, dt),
       tris: triangles(parent),
       calls: calls(parent),
       worldCalls: calls(world.group),
@@ -343,6 +345,13 @@ describe('castle square triangle budget', () => {
       for (const m of parts) expect(m.castShadow).toBe(false);
       expect(parts.reduce((n, m) => n + trisOf(m), 0), side).toBeLessThan(3_200);
     }
+    // Play test 28 Dec: seen from behind, the castle side sinks: every light that hangs on it goes out of sight too (a loose orange square in the snow).
+    const north = b.world.children.filter((o) => o.name.startsWith('town-castle-'));
+    expect(north.map((o) => o.name)).toContain('town-castle-yard-lights');
+    for (let i = 0; i < 200; i++) b.cutaway(0, -1, 0.05);
+    expect(north.some((o) => o.visible)).toBe(false);
+    for (let i = 0; i < 200; i++) b.cutaway(0, 1, 0.05);
+    expect(north.every((o) => o.visible)).toBe(true);
     // No island: nothing of the town lies under the ground (the old plate's rim and underside went down to -6).
     b.world.updateMatrixWorld(true);
     const all = new THREE.Box3().setFromObject(b.world);
