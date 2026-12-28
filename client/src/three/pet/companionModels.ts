@@ -32,8 +32,9 @@ export interface CompanionParts {
   pose?: (moving: number, t: number, still: boolean, turn: number) => void;
   /** Its own size, when the model is not made for COMPANION_SCALE. */
   scale?: number;
-  /** How far behind you it keeps, when FOLLOW_GAP is too close for it. */
+  /** A big flyer hovers beside you as the camera sees you, never hidden behind your head: how far it lags and how far to the side it keeps. */
   gap?: number;
+  side?: number;
 }
 
 /** Whole-pet scale: still small next to the 1.7-unit doll, big enough to read as a creature at play zoom. */
@@ -171,8 +172,8 @@ const MAKE: Readonly<Record<string, () => CompanionParts>> = {
   pet_pocket_dragon: pocketDragon,
   pet_kiwi: () => filePet('walk', 0, 0.34, false),
   pet_fox: () => filePet('walk', 0, 0.55, true),
-  pet_star_ray: () => ({ ...filePet('hover', 0.85, 0.72, true), gap: 1.2 }),
-  pet_sky_serpent: () => ({ ...filePet('hover', 0.4, 0.5, true), gap: 1.1 }),
+  pet_star_ray: () => ({ ...filePet('hover', 0.85, 0.72, true), gap: 0.75, side: 1.05 }),
+  pet_sky_serpent: () => ({ ...filePet('hover', 0.4, 0.5, true), gap: 0.7, side: 0.95 }),
 };
 /** The pet ids this file draws (config COMPANION_PET_IDS). */
 export const COMPANION_MODELS: readonly string[] = Object.keys(MAKE);

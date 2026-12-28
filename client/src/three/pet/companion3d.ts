@@ -29,13 +29,15 @@ export interface Companion3dHooks {
   scene: THREE.Scene;
   me: OwnAvatar3d;
   toast: Toast;
+  /** Which way the camera looks from (radians): a big flyer keeps beside you on the screen. */
+  viewYaw(): number;
   /** True while a run (mine, crypt) or the land owns the screen: the pet hides. */
   away(): boolean;
 }
 
 export function setupCompanion3d(h: Companion3dHooks) {
   let outId: string | null = null;
-  let pet: { id: string; parts: CompanionParts; shadow: THREE.Mesh; yaw: number; speed: number; turn: number } | null = null;
+  let pet: { id: string; parts: CompanionParts; shadow: THREE.Mesh; yaw: number; speed: number; turn: number; hand: 1 | -1 } | null = null;
   /** Each pet is built once and kept: there are only a few, and most come back. */
   const built = new Map<string, CompanionParts>();
   const trail: TrailPoint[] = [];
@@ -91,7 +93,7 @@ export function setupCompanion3d(h: Companion3dHooks) {
     const side = trailPoint(trail, parts.gap ?? FOLLOW_GAP) ?? { x: p.x - 0.6, y: p.y, z: p.z };
     parts.root.position.set(side.x, side.y, side.z);
     h.scene.add(parts.root, shadow);
-    pet = { id, parts, shadow, yaw: h.me.c.root.rotation.y, speed: 0, turn: 0 };
+    pet = { id, parts, shadow, yaw: h.me.c.root.rotation.y, speed: 0, turn: 0, hand: -1 };
   }
 
   /** Every frame (now = ms clock): follow, pose, hide. */
@@ -117,8 +119,20 @@ export function setupCompanion3d(h: Companion3dHooks) {
     if (pet.parts.kind !== 'walk') {
       // A flyer keeps a little to the avatar's right (its own right as it faces).
       const yaw = me.rotation.y;
-      gx += Math.cos(yaw) * SIDE_DRIFT;
-      gz -= Math.sin(yaw) * SIDE_DRIFT;
+      const side = pet.parts.side;
+      if (side) {
+        // A big one: left or right of you on the screen, on the side it comes from; it lags a little while you walk.
+        const cam = h.viewYaw();
+        const lagX = goal.x - me.position.x;
+        const lagZ = goal.z - me.position.z;
+        const at = lagX * Math.cos(cam) - lagZ * Math.sin(cam);
+        if (Math.abs(at) > 0.3) pet.hand = at > 0 ? 1 : -1;
+        gx = me.position.x + Math.cos(cam) * side * pet.hand + lagX * 0.3;
+        gz = me.position.z - Math.sin(cam) * side * pet.hand + lagZ * 0.3;
+      } else {
+        gx += Math.cos(yaw) * SIDE_DRIFT;
+        gz -= Math.sin(yaw) * SIDE_DRIFT;
+      }
     }
     if (jumped) root.position.set(gx, goal.y, gz); // a new room: it arrives with you
     const bx = root.position.x;

@@ -23,8 +23,12 @@ try {
   const url = `http://localhost:${port}/three.html?e2e&stage=0&notitle&hour=14`;
   const shot = (n) => page.screenshot({ path: `${out}/${n}.png` });
   const ready = async () => { await page.waitForFunction(() => window.__ph3d?.view?.room.kind === 'shop', null, { timeout: 90000 }); await page.waitForTimeout(3500); };
-  const glbs = () => page.evaluate(() => performance.getEntriesByType('resource').map((r) => r.name).filter((n) => /\.glb/.test(n)).map((n) => n.split('/').pop().split('?')[0]));
-  const walk = async (key, ms) => { await page.keyboard.down(key); await page.waitForTimeout(ms); await page.keyboard.up(key); };
+  const asked = new Set();
+  page.on('request', (r) => /\.glb(\?t=\d+)?$/.test(r.url()) && asked.add(r.url().split('/').pop().split('?')[0]));
+  const glbs = async () => { const l = [...asked]; asked.clear(); return l; };
+  /** Walks there on its own feet (cells). */
+  const goTo = async (x, y) => { await page.evaluate(([a, b]) => window.__ph3d.api.walk({ x: a * 32, y: b * 32 }).then((p) => p && window.__ph3d.me.follow(p, null, false)), [x, y]); await page.waitForTimeout(600); await page.waitForFunction(() => !window.__ph3d.me.c.walking, null, { timeout: 15000 }).catch(() => console.log('still walking')); };
+  const zoom = async (f) => { await page.evaluate((k) => window.__ph3d.rig.zoomEased(k), f); await page.waitForTimeout(700); };
   const out1 = async (id) => { await page.evaluate((x) => window.__ph3d.companion.toggle(x), id); await page.waitForFunction((x) => window.__ph3d.companion.shown?.id === x, id, { timeout: 20000 }); };
   await page.goto(url, { timeout: 110000 });
   await page.getByLabel('Display name').fill('Tess', { timeout: 90000 });
@@ -48,13 +52,14 @@ try {
   if (film) {
     await page.evaluate(() => window.__ph3d.places.enterPark());
     await page.waitForTimeout(6000);
+    await goTo(29.4, 7.5);
+    await zoom(1.5);
     for (const id of PETS) {
       await out1(id);
       await page.waitForTimeout(700);
       console.log('film', id, ((Date.now() - t0) / 1000).toFixed(1));
-      await walk('d', 1300); await walk('s', 900); await walk('a', 1500); await walk('w', 700);
+      await goTo(26, 6); await goTo(30.5, 5.5); await goTo(28, 7); await goTo(29.4, 5.2);
       await page.waitForTimeout(id === 'pet_fox' ? 6500 : 13500);
-      await walk('d', 900);
       console.log('end', id, ((Date.now() - t0) / 1000).toFixed(1));
     }
   } else {
@@ -74,7 +79,7 @@ try {
       const uid = s.nextUid;
       const cx = view.room.w / 2; const cy = view.room.h / 2;
       const put = (typeId, x, y) => ({ ...s.items.find((i) => i.typeId === typeId), roomId: view.room.id, x, y, facing: 'down' });
-      const items = [...s.items.filter((i) => !['stone_dragon', 'fire_dragon'].includes(i.typeId)).filter((i) => i.roomId !== view.room.id || Math.abs(i.x - cx) > 130 || Math.abs(i.y - cy) > 60), put('stone_dragon', cx - 44, cy - 16), put('fire_dragon', cx + 44, cy - 16)];
+      const items = [...s.items.filter((i) => !['stone_dragon', 'fire_dragon'].includes(i.typeId)).filter((i) => i.roomId !== view.room.id || Math.abs(i.x - cx) > 130 || Math.abs(i.y - cy) > 60), put('stone_dragon', cx - 50, cy - 16), put('fire_dragon', cx + 44, cy - 16)];
       api.commit({ ...s, nextUid: uid, items });
       api.flushSave();
       return took;
@@ -82,12 +87,18 @@ try {
     await page.goto(url);
     await ready();
     console.log('files with dragons', (await glbs()).join(' '));
-    await page.evaluate(() => window.__ph3d.me.place?.(window.__ph3d.view.room.w / 64, window.__ph3d.view.room.h / 64 + 2));
+    const mid = await page.evaluate(() => [window.__ph3d.view.room.w / 64, window.__ph3d.view.room.h / 64]);
+    await goTo(mid[0] + 1.4, mid[1] + 1.5);
     for (const i of [0, 1, 2, 3]) {
       await page.waitForTimeout(1200);
       await shot(`dragon-${i * 90}`);
       await page.evaluate(() => { const r = window.__ph3d.rig; r.faceYaw(r.yaw + Math.PI / 2); });
     }
+    await goTo(mid[0], mid[1] + 1.7);
+    await page.evaluate(() => { const r = window.__ph3d.rig; r.faceYaw(r.yaw - Math.PI / 2); });
+    await page.waitForTimeout(1500);
+    await shot('dragon-front');
+    await page.evaluate(() => { const r = window.__ph3d.rig; r.faceYaw(r.yaw + Math.PI / 2); });
     await page.waitForTimeout(1200);
     await page.evaluate(() => window.__ph3d.companion.toggle('pet_fox'));
     await page.waitForTimeout(6000);
@@ -96,17 +107,18 @@ try {
     await page.evaluate(() => window.__ph3d.companion.toggle('pet_fox'));
     await page.evaluate(() => window.__ph3d.places.enterPark());
     await page.waitForTimeout(6000);
+    await goTo(29.4, 7.5);
+    await zoom(1.5);
     for (const id of PETS) {
       await out1(id);
       console.log(id, (await glbs()).filter((f) => f.startsWith('pet')).join(' '));
-      await page.keyboard.down('d'); await page.waitForTimeout(900); await shot(`${id}-walk`); await page.waitForTimeout(300); await page.keyboard.up('d');
+      await goTo(26.5, 6.5); const go = goTo(30.5, 6.5); await page.waitForTimeout(650); await shot(`${id}-walk`); await go;
       await page.waitForTimeout(id === 'pet_fox' ? 5500 : 1200);
       for (const i of [0, 1, 2, 3]) {
         await shot(`${id}-rest-${i * 90}`);
         await page.evaluate(() => { const r = window.__ph3d.rig; r.faceYaw(r.yaw + Math.PI / 2); });
         await page.waitForTimeout(900);
       }
-      await walk('a', 1200);
     }
   }
   console.log('errors', errors.length, errors.slice(0, 4).join(' | '));
