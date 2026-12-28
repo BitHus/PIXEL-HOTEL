@@ -282,8 +282,8 @@ for i, name in enumerate(order):
     else: img, cold = paint_crown(S[name]) if name in S else paint_fir() if name == 'fir' else paint_leafy()
     y, x = divmod(i, GRID)
     for k, pic in ((0, img), (3, cold)): atlas[(y + k) * TILE:(y + k + 1) * TILE, x * TILE:(x + 1) * TILE] = pic
-atlas[:4, :4] = 1  # plain white: everything without a picture
-# The game reads leaves.webp: npx sharp-cli or sharp(png).webp({ lossless: true, exact: true, effort: 6 }), then remove the PNG (same pixels, a quarter smaller).
+atlas[:16, :16] = 1  # plain white: everything without a picture (a whole webp block, so no colour bleeds into the corner)
+# The game reads leaves.webp: node art-src/blender/leaves-webp.mjs client/src/assets/models/leaves.png (quality 92, checks the white corner), then remove the PNG.
 png(os.path.join(CLIENT, 'assets', 'models', 'leaves.png'), atlas)
 for name, c in S.items():
     for lod in range(4):

@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
-import leavesUrl from '../../assets/models/leaves.webp'; // lossless: the PNG of build_trees.py, pixel for pixel, a quarter smaller
+import leavesUrl from '../../assets/models/leaves.webp'; // the PNG of build_trees.py as webp quality 92 (art-src/blender/leaves-webp.mjs keeps the corner white)
 import { CORE, type CrownShape, MESHES, type Tile, TILES } from './crownShapes.ts';
 
 /** Non-indexed triangles: positions, normals, linear colours (the same shape as woodlandKit's TriMesh). */
