@@ -19,10 +19,11 @@ const withBag = (gear: GearId[], materials: Partial<Record<MaterialId, number>> 
 const rich = Object.fromEntries(HAND_WEAPONS.flatMap((w) => Object.keys(w.cost)).map((k) => [k, 50]));
 
 describe('weapons in the hand', () => {
-  it('ten weapons of four kinds, most of them common, every cost a real item', () => {
+  it('ten weapons of four kinds, more common than rare ones, one ultra rare, every cost a real item', () => {
     expect(HAND_WEAPONS).toHaveLength(10);
     expect(new Set(HAND_WEAPONS.map((w) => w.kind))).toEqual(new Set(['sword', 'axe', 'mace', 'spear']));
-    expect(HAND_WEAPONS.filter((w) => w.rank !== 'common')).toHaveLength(2);
+    const n = (rank: string): number => HAND_WEAPONS.filter((w) => w.rank === rank).length;
+    expect([n('common'), n('rare'), n('ultra_rare')]).toEqual([6, 3, 1]);
     for (const w of HAND_WEAPONS) {
       expect(getPiece(w.needs).slot).toBe('weapon');
       expect(rankOf(w.id)).toBe(w.rank);

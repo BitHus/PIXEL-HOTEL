@@ -5,7 +5,7 @@ import { guestLook, HAND_WEAPONS, HOTEL_WALK_SPEED, type HandWeapon } from '@pix
 import { Character } from '../character.ts';
 import { type HeldId, HELD_IDS, lookOf, ramp4 } from './look3d.ts';
 import { ACTION_MS } from './pose3d.ts';
-import { heldModel, isSword, weaponKindOf } from './held3d.ts';
+import { heldModel, isSword, weaponAuraOf, weaponKindOf } from './held3d.ts';
 
 const heldId = (w: HandWeapon): HeldId => `fight_${w.id}` as HeldId;
 const DT = 1 / 60;
@@ -41,6 +41,32 @@ describe('weapons in the hand', () => {
     }
     expect(weaponKindOf('sword')).toBe('sword');
     expect(weaponKindOf('fight_sword_iron')).toBe('sword');
+  });
+
+  it('RARE LOOKS RARE: only an ultra rare weapon gives light, motes and a ribbon on the blow, and it goes with the weapon', () => {
+    const rank = (r: string): HandWeapon => HAND_WEAPONS.find((w) => w.rank === r)!;
+    for (const w of HAND_WEAPONS) expect(weaponAuraOf(heldId(w)) !== null, w.id).toBe(w.rank === 'ultra_rare' || w.rank === 'legendary');
+    const wide = (w: HandWeapon): number => { const s = new THREE.Box3().setFromObject(heldModel(heldId(w))).getSize(new THREE.Vector3()); return s.x * s.y * s.z; };
+    for (const w of HAND_WEAPONS.filter((x) => x.kind === 'axe' && x.rank === 'common')) expect(wide(rank('ultra_rare'))).toBeGreaterThan(wide(w) * 1.3);
+    const c = new Character({ ...lookOf(guestLook(3)), skin: ramp4('skin'), topColor: ramp4('forest') }, { x: 0, y: 0 }, HOTEL_WALK_SPEED, 1);
+    const bare = c.root.children.length;
+    c.hold(heldId(rank('rare')));
+    expect(c.root.children).toHaveLength(bare);
+    c.hold(heldId(rank('ultra_rare')));
+    expect(c.root.children).toHaveLength(bare + 1);
+    const [, , ribbon] = c.root.children.at(-1)!.children as THREE.Mesh[];
+    let t = 5;
+    const run = (s: number): void => { for (let i = 0; i < Math.round(s / DT); i++) c.update(DT, (t += DT)); };
+    run(0.5);
+    expect(ribbon!.visible).toBe(false);
+    c.gesture('slash1', ACTION_MS.slash1);
+    run(0.1);
+    expect(ribbon!.visible).toBe(true);
+    run(1);
+    expect(ribbon!.visible).toBe(false);
+    c.hold(heldId(rank('common')));
+    expect(c.root.children).toHaveLength(bare);
+    c.dispose();
   });
 
   it('a spear stabs: at the blow the point is straight ahead of the doll, within 12 degrees', () => {

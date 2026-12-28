@@ -66,6 +66,8 @@ import {
   type MineGear,
   SEVENFOLD,
   isJewelId,
+  PALETTE,
+  RANK_COLORS,
   HAND_WEAPONS,
   getPiece,
   ownedWeapon,
@@ -477,7 +479,10 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       info.append(needs);
     }
     if (problem === 'no_sword') info.append(el('div', 'catalog-sub', `Forge the ${getPiece(w.needs).name.toLowerCase()} first.`));
-    t.append(iconSlot(img(gearIconUrl(w.id))), info);
+    const slot = iconSlot(img(gearIconUrl(w.id)));
+    slot.classList.add('weapon-slot', `rank-${w.rank}`); // the rank's frame, as in the bag
+    slot.style.setProperty('--rank', PALETTE[RANK_COLORS[w.rank]] ?? ''); // the 3D page does not set the --rank-* colours (ui/rank.ts applyRankColors)
+    t.append(slot, info);
     if (problem === null || problem === 'missing') {
       const b = textButton('Forge', atForge(gearIconUrl(w.id), (q) => q.gear.length, () => hooks.weapon?.(w)), 'forge-go');
       b.disabled = problem !== null;

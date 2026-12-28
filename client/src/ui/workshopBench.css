@@ -158,3 +158,11 @@
     min-height: 44px;
   }
 }
+
+/* RARE MUST LOOK RARE (29 Dec): a weapon's own rank frame; an ultra rare one glows behind its picture. */
+#ui .workshop-panel .forge-tier .weapon-slot:is(.rank-rare, .rank-ultra_rare, .rank-legendary) {
+  box-shadow: inset 0 0 0 2px var(--rank), 0 0 0 1px var(--ui-line, #181425);
+}
+#ui .workshop-panel .forge-tier .weapon-slot:is(.rank-ultra_rare, .rank-legendary) {
+  background: radial-gradient(circle, color-mix(in srgb, var(--rank) 45%, transparent), rgba(32, 18, 17, 0.72) 72%);
+}

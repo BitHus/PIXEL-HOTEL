@@ -8,7 +8,7 @@ import { mat, matLook } from '../kit.ts';
 import { C as HUE, ic } from '../fx/charmGeo.ts';
 import { bar, col, ngon, partGeo, soft } from '../fx/toolGeo.ts';
 import { axeLean, axeParts, broomParts, bucketParts, canParts, eyeParts, hammerParts, ladleLean, ladleParts, lanternLean, lanternParts, pickLean, pickParts, reelParts, rodGripParts, rodLean, ROD_LOOKS, ROD_RINGS, shovelParts, swordParts, TOOL_METAL, type PickTier, type RodTier, type SwordTier, type ToolPart } from '../fx/toolTiers3d.ts';
-import { SPEAR_FIST, WEAPON_FIST, weaponParts } from '../fx/weaponParts.ts';
+import { SPEAR_FIST, WEAPON_AURA, WEAPON_FIST, weaponParts, type WeaponAuraSpec } from '../fx/weaponParts.ts';
 import type { HeldId } from './look3d.ts';
 import { HOLDS, type HoldId } from './pose3d.ts';
 import { PALM } from './blocky/attach.ts';
@@ -277,6 +277,14 @@ function rodButt(tier: RodTier): ToolPart[] {
 const rodEye = (tier: RodTier, share: number): ToolPart[] => eyeParts(ROD_LOOKS[tier], poleW(tier, share) + 0.004).map((q) => ({ ...q, geo: q.geo.rotateY(-Math.PI / 2) }));
 /** The held things you fight with: the raised guard and the slashes (pose3d.ts). */
 export const isSword = (id: HeldId | null): boolean => id === 'sword' || (id !== null && id.startsWith('fight_'));
+/** The light round it, in the held model's own space (null = none). */
+export function weaponAuraOf(id: HeldId | null): WeaponAuraSpec | null {
+  const w = id?.startsWith('fight_') ? getHandWeapon(id.slice(6)) : undefined;
+  const a = w && WEAPON_AURA[w.id];
+  if (!a) return null;
+  const at = (p: readonly [number, number]): readonly [number, number] => [p[0] * SWORD_K, (p[1] - (w.kind === 'spear' ? SPEAR_FIST : WEAPON_FIST)) * SWORD_K];
+  return { ...a, inner: at(a.inner), outer: at(a.outer), spread: a.spread * SWORD_K, glow: a.glow * SWORD_K };
+}
 /** Which swing it has (pose3d.ts ACTIONS, crypt/slashFx3d.ts). */
 export const weaponKindOf = (id: HeldId | null): WeaponKind => (id?.startsWith('fight_') ? getHandWeapon(id.slice(6))?.kind : undefined) ?? 'sword';
 
