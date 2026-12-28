@@ -21,6 +21,7 @@ export interface FightButtonsHooks {
 }
 
 export interface FightButtons3d {
+  clearHold(): void;
   show(on: boolean): void;
   /** After every run update: the dodge ring (ready share) and the run's place. */
   refresh(run: DungeonRun): void;
@@ -138,8 +139,14 @@ export function createFightButtons3d(ui: HTMLElement, place: 'crypt' | 'mine', h
     }
   });
 
+  const clearHold = (): void => {
+    holding = null;
+    keyHeld = false;
+    attack.classList.remove('down');
+  };
   let shown: ActionLabel | null = null;
   return {
+    clearHold,
     el: wrap,
     get held() {
       return holding !== null || keyHeld;
@@ -157,11 +164,7 @@ export function createFightButtons3d(ui: HTMLElement, place: 'crypt' | 'mine', h
     },
     show(on) {
       wrap.hidden = !on;
-      if (!on) {
-        holding = null;
-        keyHeld = false;
-        attack.classList.remove('down');
-      }
+      if (!on) clearHold();
     },
     miss() {
       attack.classList.remove('miss');

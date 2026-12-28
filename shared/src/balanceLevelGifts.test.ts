@@ -1,7 +1,7 @@
 // LEVEL GIFTS: a one-off per level, never a faucet. No money, no things that stand for money, and the gems a player could make by breaking
 // every gift block in a room stay small beside what the same levels earn.
 import { describe, expect, it } from 'vitest';
-import { mixedGemsPerHour } from './balance.ts';
+import { benchmarkGemsPerHour, mixedGemsPerHour } from './balance.ts';
 import { hoursToLevel } from './balanceXp.ts';
 import { BLOCK_DROPS } from './config.ts';
 import { isBlockId } from './blockTypes.ts';
@@ -26,17 +26,18 @@ describe('level gifts stay one-offs', () => {
     + (g.furniture ?? []).reduce((v, id) => v + getFurnitureType(id).baseValue, 0)
     + Math.max(0, ...(g.pick ?? []).map((id) => getFurnitureType(id).baseValue));
   const hours = (level: number): number => hoursToLevel(level, LEVEL_TOTAL_XP);
+  // The ceiling is the benchmark hour (balance.ts), not the measured one: a better measured mine must not make room for bigger gifts.
   // Base values, as in balanceSurveyor.test.ts: nothing here can be sold for them, so this is a ceiling on size, not income.
   it('a gift is worth at most half an hour of mixed play, or a tenth of what its own (long) level earns', () => {
     for (const g of LEVEL_GIFTS) {
-      const hour = mixedGemsPerHour(g.level < 10 ? 'new' : 'level8');
+      const hour = benchmarkGemsPerHour(g.level < 10 ? 'new' : 'level8');
       expect(worth(g), `level ${g.level}`).toBeLessThanOrEqual(Math.max(hour / 2, 0.1 * hour * (hours(g.level) - hours(g.level - 1))));
     }
   });
   it('the gifts of levels 2 to 9 together stay under one new hour; all hundred under 5% of the way there', () => {
     const sum = (upTo: number): number => LEVEL_GIFTS.filter((g) => g.level <= upTo).reduce((v, g) => v + worth(g), 0);
     expect(sum(9)).toBeLessThanOrEqual(mixedGemsPerHour('new'));
-    expect(sum(MAX_LEVEL)).toBeLessThanOrEqual(0.05 * hours(MAX_LEVEL) * mixedGemsPerHour('level8'));
+    expect(sum(MAX_LEVEL)).toBeLessThanOrEqual(0.05 * hours(MAX_LEVEL) * benchmarkGemsPerHour('level8'));
   });
   // Not in `worth`: a garment is looks only and never turns into gems. What keeps it a gift: one copy, given once, and to be had nowhere else.
   it('gift clothes come from their level alone: one copy each, in no pack', () => {

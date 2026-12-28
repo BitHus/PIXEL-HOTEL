@@ -40,7 +40,7 @@ import { toolShapesOf } from '../people/held3d.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { createCryptHud3d } from './cryptHud3d.ts';
 import { createEnemyHold } from './enemyHold.ts';
-import { blowComing, blowDue } from './holdBlow.ts';
+import { blowComing, blowDue, pauseFight } from './holdBlow.ts';
 import { RunGap } from '../core/runGap.ts';
 import type { RunBarSource } from '../game/runSlots.ts';
 import { askCryptRun } from './dailyCryptCard.ts';
@@ -1097,6 +1097,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     fight.show(false);
     fight.meaning(null);
     ring.show(null, 0, true);
+    stickAim = null;
+    blowAt = -Infinity;
     steerer.reset();
     rollAt = -1;
     me.c.root.scale.set(1, 1, 1);
@@ -1139,6 +1141,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     if (!p) return;
     const key = steerCellChange(steerKey, p, DUNGEON_NAV_CELL);
     if (key === null) return;
+    steerer.cancelStop();
     steerKey = key;
     input({ t: 'click_point', x: p.x, y: p.y });
   }
@@ -1153,8 +1156,10 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   // A hidden tab pauses the run (the 2D rule); coming back goes on.
   document.addEventListener('visibilitychange', () => {
     if (!active || !run) return;
-    if (document.hidden) void api.dungeonPause();
-    else {
+    if (document.hidden) {
+      press = null;
+      pauseFight(fight.clearHold, input, () => void api.dungeonPause());
+    } else {
       pendingMs = 0;
       gap.back(performance.now()); // the time away is no run time: no blow lands before you see the picture
       void api.dungeonResume();
@@ -1274,7 +1279,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         if (stickAim) {
           stickAim = null;
           steerKey = null;
-          if (!blowWaits()) input({ t: 'click_point', x: r.player.x, y: r.player.y });
+          steerer.stop();
         }
         return;
       }

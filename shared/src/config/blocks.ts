@@ -129,7 +129,7 @@ export const GEMS = {
   boss: { chance: 1, min: 2, max: 3 },
   /**
    * A broken mine rock (the rock's rank: ROCK_GEM_RANK). 0.6 -> 0.2 (27 Dec): the chance dated from 40 rocks an hour, the caves give 700 to 900.
-   * The pile keeps its size, so a hit stays worth seeing. A steel pickaxe hour pays 65 to 70% of a real tavern hour (balance.ts MINE_HOUR, gate: balance.test.ts).
+   * The pile keeps its size, so a hit stays worth seeing. A steel pickaxe hour pays 65 to 70% of a real tavern hour (balance.ts MINE_HOUR, gate: mineIncome.test.ts).
    */
   rock: { chance: 0.2, min: 1, max: 1 },
   /** A felled tree (the rank the tree rolled for its extra drop). */

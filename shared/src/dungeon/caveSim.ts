@@ -10,6 +10,7 @@
 // visit (seed + visit). A cell it cannot break (hard without the steel pickaxe) is skipped.
 
 import { DUNGEON_TICK_MS } from '../config.ts';
+import { withSteadyGems } from './steadyGems.ts';
 import { seededRng } from '../rng.ts';
 import { getMaterialType, isMaterialId } from '../materials.ts';
 import type { GearId, MaterialId } from '../types.ts';
@@ -278,9 +279,9 @@ export function mineSimBaseline(seeds: readonly number[], opts: Omit<MineSimOpti
 export const CAVE_GATE_SEEDS: readonly number[] = [101, 1078, 2055];
 export const CAVE_GATE_MS = 20 * 60_000;
 
-/** Cave / old dig ratios of ore, ore-gem drops and xp per focused hour on the same seeds (1 = the same). */
+/** Layout gate for both the CLI and tests. Use mineSimBaseline directly for live drop rates. */
 export function caveVsDig(seeds: readonly number[] = CAVE_GATE_SEEDS, ms: number = CAVE_GATE_MS): { dig: MineSimRow; cave: MineSimRow; ore: number; gemDrops: number; xp: number } {
-  const [dig, cave] = mineSimBaseline(seeds, { ms }) as [MineSimRow, MineSimRow];
+  const [dig, cave] = withSteadyGems(() => mineSimBaseline(seeds, { ms })) as [MineSimRow, MineSimRow];
   return { dig, cave, ore: cave.orePerHour / dig.orePerHour, gemDrops: cave.gemDropsPerHour / dig.gemDropsPerHour, xp: cave.xpPerHour / dig.xpPerHour };
 }
 

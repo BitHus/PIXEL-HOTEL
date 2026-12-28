@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { digCellCenter, DUNGEON_BLOCK, type DungeonRun, newCaveRun, seededRng, step } from '@pixel-hotel/shared';
-import { aheadDig, digFate, digRefused, stepToward } from './mineReach.ts';
+import { DIG_QUEUE_MS, digCellCenter, DUNGEON_BLOCK, DUNGEON_TICK_MS, type DungeonRun, newCaveRun, seededRng, step } from '@pixel-hotel/shared';
+import { aheadDig, DIG_TAP_WAIT_MS, digFate, digOver, digTapComing, finishedDigCell, stepToward, timedDigWaits } from './mineReach.ts';
 
 /** A 5 x 5 cave: all stone except the avatar's cell (2, 2). */
 function cave(open: [number, number][] = []): DungeonRun {
@@ -35,6 +35,17 @@ describe('stepToward (RUN 3D-3 #8)', () => {
 });
 
 describe('aheadDig (CONTROLS BY PLACE)', () => {
+  it('protects a queued beat from steering until the pick is ready', () => {
+    const r = newCaveRun({ seed: 3, xp: 0, gear: [], potions: 0, depth: 1 });
+    const player = { ...r.player, pendingDig: true, pendingTimed: true, pickReadyAt: 150 };
+    expect(timedDigWaits({ player, timeMs: 100 })).toBe(true);
+    expect(timedDigWaits({ player, timeMs: 150 })).toBe(false);
+    expect(timedDigWaits({ player: { ...player, pendingTimed: false }, timeMs: 100 })).toBe(false);
+  });
+  it('only advances past the lantern whose flip was confirmed, never on a cooldown miss', () => {
+    expect(finishedDigCell([])).toBeNull();
+    expect(finishedDigCell([{ t: 'hollow_lantern', cell: 13, lit: 2, total: 4 }])).toBe(13);
+  });
   const at = { x: 2.5 * DUNGEON_BLOCK, y: 2.5 * DUNGEON_BLOCK };
   it('picks the block in the stick direction, down when there is none', () => {
     const run = cave();
@@ -72,10 +83,10 @@ describe('aheadDig (CONTROLS BY PLACE)', () => {
     expect(kinds[held]).toBe('stone');
   });
   it('knows a refusal from a swing', () => {
-    expect(digRefused([{ t: 'dig_too_hard', cell: 4 }])).toBe(4);
-    expect(digRefused([{ t: 'guardian_blocks', cell: 5 }])).toBe(5);
-    expect(digRefused([{ t: 'hollow_locked', cell: 6 }])).toBe(6);
-    expect(digRefused([{ t: 'dig', cell: 7, hits: 1 }])).toBeNull();
+    expect(finishedDigCell([{ t: 'dig_too_hard', cell: 4 }])).toBe(4);
+    expect(finishedDigCell([{ t: 'guardian_blocks', cell: 5 }])).toBe(5);
+    expect(finishedDigCell([{ t: 'hollow_locked', cell: 6 }])).toBe(6);
+    expect(finishedDigCell([{ t: 'dig', cell: 7, hits: 1 }])).toBeNull();
   });
   it('never picks a lantern by itself off the line', () => {
     const floor = Array.from({ length: 25 }, (_, i) => [i % 5, Math.floor(i / 5)] as [number, number]);
@@ -124,5 +135,93 @@ describe('digFate (S27-3: "dig a way to it first" while standing beside the lock
     expect(digFate(run(100, null), { cell: 7, at: 100 })).toBe('coming');
     expect(digFate(run(150, 7), { cell: 7, at: 100 })).toBe('coming');
     expect(digFate(run(150, null), { cell: 7, at: 100 })).toBe('dropped');
+  });
+});
+
+describe('digOver (28 Dec: Dig with a still stick left the doll standing)', () => {
+  /** Beside a plain stone, with the pickaxe ready at `pickReadyAt`, walking somewhere. */
+  const start = (pickReadyAt: number): { r: DungeonRun; cell: number } => {
+    const base = newCaveRun({ seed: 3, xp: 0, gear: [], potions: 0, depth: 1 });
+    const { cols, blocks } = base.map;
+    const kinds = base.dig!.kinds;
+    const side = blocks.findIndex((b, i) => b === 'floor' && i % cols > 0 && kinds[i + 1] === 'stone');
+    const at = digCellCenter(side, cols);
+    const r = { ...base, enemies: [], dig: { ...base.dig!, hazards: [] }, player: { ...base.player, ...at, pickReadyAt, path: [{ x: at.x, y: at.y + 1 }] } };
+    return { r, cell: side + 1 };
+  };
+  const dig = (r: DungeonRun, cell: number): DungeonRun =>
+    step(r, [{ t: 'click_dig', c: cell % r.map.cols, r: Math.floor(cell / r.map.cols), tap: true }], 0, seededRng(1));
+  const tick = (r: DungeonRun): DungeonRun => step(r, [], DUNGEON_TICK_MS, seededRng(1));
+
+  it('a swing that landed: the walk was cut, so the stick sends its goal again after the tick', () => {
+    const { r, cell } = start(0);
+    const hit = dig(r, cell);
+    expect(hit.player.path).toEqual([]);
+    expect(digOver(hit, r.timeMs)).toBe(false);
+    expect(digOver(tick(hit), r.timeMs)).toBe(true);
+  });
+  it('a queued swing waits for its beat, then lets go', () => {
+    const { r, cell } = start(DIG_QUEUE_MS);
+    let run = tick(dig(r, cell));
+    expect(run.player.pendingDig).toBe(true);
+    expect(digOver(run, r.timeMs)).toBe(false);
+    for (let i = 0; i < 4 && run.player.pendingDig; i++) run = tick(run);
+    expect(run.player.pendingDig).toBe(false);
+    expect(digOver(run, r.timeMs)).toBe(true);
+  });
+  it('a tap too early to queue also cut the walk, and has no event: the stick goes on all the same', () => {
+    const { r, cell } = start(5000);
+    const run = tick(dig(r, cell));
+    expect(run.player.pendingDig).toBe(false);
+    expect(run.player.path).toEqual([]);
+    expect(digOver(run, r.timeMs)).toBe(true);
+  });
+  it('never cuts the last steps to a rock out of reach', () => {
+    const run = { timeMs: 100, player: { pendingDig: false, path: [{ x: 1, y: 1 }] } } as unknown as DungeonRun;
+    expect(digOver(run, 50)).toBe(false);
+  });
+});
+
+describe('digTapComing (28 Dec: a short Dig tap while walking did nothing)', () => {
+  /** An open lane with one rock beside it; the stick sends a goal every 100 ms, the tap comes when the rock is `gap` px ahead. */
+  const play = (gap: number, wait: boolean): { swungAt: number | null; walked: number } => {
+    const base = newCaveRun({ seed: 3, xp: 0, gear: [], potions: 0, depth: 1 });
+    const { cols, rows } = base.map;
+    const row = Math.floor(rows / 2);
+    const blocks = base.map.blocks.slice();
+    const kinds = base.dig!.kinds.slice();
+    for (let c = 1; c < cols - 1; c++) for (const [rr, open] of [[row - 1, false], [row, true]] as const) {
+      blocks[rr * cols + c] = open ? 'floor' : 'wall';
+      kinds[rr * cols + c] = open ? '' : 'stone';
+    }
+    const c = 8;
+    const x0 = (c + 0.5) * DUNGEON_BLOCK - gap;
+    const y = (row + 0.5) * DUNGEON_BLOCK;
+    let r: DungeonRun = { ...base, enemies: [], chests: [], map: { ...base.map, blocks }, dig: { ...base.dig!, kinds, hazards: [], finds: {} }, player: { ...base.player, x: x0, y, path: [] } };
+    r = step(r, [{ t: 'click_dig', c, r: row - 1, tap: true }], 0, seededRng(1));
+    let swungAt: number | null = r.events.some((e) => e.t === 'dig') ? 0 : null;
+    for (let ms = 0; ms < 1500; ms += 50) {
+      const waits = wait && digTapComing(r, ms);
+      if (ms % 100 === 0 && !waits) r = step(r, [{ t: 'click_point', x: r.player.x + 48, y }], 0, seededRng(1));
+      r = step(r, [], 50, seededRng(1));
+      if (swungAt === null && r.events.some((e) => e.t === 'dig')) swungAt = ms + 50;
+    }
+    return { swungAt, walked: r.player.x - x0 };
+  };
+  it('the last steps to the rock are walked, the pick swings, and the walk goes on', () => {
+    expect(play(70, false).swungAt).toBeNull(); // what the player had
+    for (const gap of [50, 60, 70, 80]) {
+      const p = play(gap, true);
+      expect(p.swungAt, `gap ${gap}`).not.toBeNull();
+      expect(p.swungAt!, `gap ${gap}`).toBeLessThanOrEqual(DIG_TAP_WAIT_MS);
+      expect(p.walked, `gap ${gap}`).toBeGreaterThan(60);
+    }
+  });
+  it('holds the stick only while the swing waits, and never for long', () => {
+    const run = (pendingDig: boolean) => ({ player: { pendingDig } }) as unknown as DungeonRun;
+    expect(digTapComing(run(true), 100)).toBe(true);
+    expect(digTapComing(run(false), 100)).toBe(false);
+    expect(digTapComing(run(false), 0)).toBe(true); // the answer to the tap is not read yet
+    expect(digTapComing(run(true), DIG_TAP_WAIT_MS)).toBe(false);
   });
 });

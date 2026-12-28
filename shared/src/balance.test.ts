@@ -8,6 +8,8 @@ import { BLOCK_TYPES, isBasicTerrain } from './blockTypes.ts';
 import {
   STAGES,
   activities,
+  benchmarkGemsPerHour,
+  walletBenchmarkActivities,
   firstHourGold,
   dishesPerBatch,
   poursPerHour,
@@ -49,7 +51,6 @@ import {
   harvestYield,
   MINE_HOUR,
   mineHourGems,
-  TAVERN_HOUR_GEMS,
 } from './balance.ts';
 import { BALANCE_TARGETS, BAR_SHARE_ASSUMED, CAVE_ORE_BAND, HOUSE_BONUS_ASSUMED, HOUSE_BONUS_BEST, PACKS, PLANTS_ROOM_CAP, POUR_MS, PREP_BONUS, SEED_BACK_CHANCE, SPLICE_BONUS_CHANCE, SPLICE_GEM_CAP, STOVE_BATCH_MAX, TAP_CAP } from './config.ts';
 import { CROP_TYPES, getMaterialType } from './materials.ts';
@@ -64,7 +65,6 @@ import { packPool } from './packs.ts';
 import { biggestXpShare, focusedCommonFarmXp, hoursToLevel, mixedXpPerHour, xpBySource, XP_STAGES } from './balanceXp.ts';
 import { LEVEL_TOTAL_XP, MAX_LEVEL } from './levels.ts';
 import { caveVsDig, simulateMine } from './dungeon/caveSim.ts';
-import { withSteadyGems } from './dungeon/steadyGems.ts';
 
 const cheapestPack = Math.min(...PACK_TYPES.map((p) => p.gemPrice));
 
@@ -161,7 +161,7 @@ describe('gem income', () => {
       expect(biggestShare(stage).share).toBeLessThanOrEqual(BALANCE_TARGETS.maxSourceShare);
     });
     it(`${stage}: punching blocks is not the best activity by far (under 2.2 times the mean of the others)`, () => {
-      const acts = activities(stage);
+      const acts = walletBenchmarkActivities(stage); // the measured mine would loosen this ceiling
       const blocks = focusedGems(acts.find((a) => a.id === 'blocks')!);
       const others = acts.filter((a) => a.id !== 'blocks').map(focusedGems);
       expect(blocks).toBeLessThan((others.reduce((x, y) => x + y, 0) / others.length) * 2.2);
@@ -275,7 +275,7 @@ describe('the first hour of a new game (S3)', () => {
 
 describe('the tavern gem tip in the gem tables (S3)', () => {
   it('is a small source: under 5% of the gems of a mixed hour at every stage', () => {
-    for (const stage of STAGES) expect(tavernTipGemsPerHour(stage) / mixedGemsPerHour(stage), stage).toBeLessThan(0.05);
+    for (const stage of STAGES) expect(tavernTipGemsPerHour(stage) / benchmarkGemsPerHour(stage), stage).toBeLessThan(0.05);
   });
 });
 
@@ -491,19 +491,15 @@ describe('K1 house bonus in the model', () => {
 // seeded greedy bot on the real step() (caveSim.ts; the full table: npx tsx tools/simulate-mine-caves.ts). The wallet's mine lines are unchanged.
 describe('MINE CAVES: the cave floors keep the mine income', () => {
   it(`cave ore per focused hour within +-${CAVE_ORE_BAND * 100}% of the old dig mine; ore-gem drops too; no stalls`, () => {
-    const r = withSteadyGems(() => caveVsDig());
+    const r = caveVsDig();
     expect(r.ore, `ore ratio ${r.ore.toFixed(3)}`).toBeGreaterThanOrEqual(1 - CAVE_ORE_BAND);
     expect(r.ore, `ore ratio ${r.ore.toFixed(3)}`).toBeLessThanOrEqual(1 + CAVE_ORE_BAND);
     expect(r.gemDrops, `gem drop ratio ${r.gemDrops.toFixed(3)}`).toBeGreaterThanOrEqual(1 - CAVE_ORE_BAND);
     expect(r.gemDrops, `gem drop ratio ${r.gemDrops.toFixed(3)}`).toBeLessThanOrEqual(1 + CAVE_ORE_BAND);
     expect(r.dig.stalls + r.cave.stalls).toBe(0);
   }, 120_000);
-  it('27 Dec: the tavern is the place to earn gems: a real mine hour pays 40 to 70% of a real tavern hour, and the steel pickaxe is worth it', () => {
-    for (const stage of ['level3', 'level8'] as const) {
-      const share = mineHourGems(stage) / TAVERN_HOUR_GEMS[stage];
-      expect(share, stage).toBeGreaterThanOrEqual(0.4);
-      expect(share, stage).toBeLessThanOrEqual(0.7);
-    }
+  // mineIncome.test.ts compares both paces with the actual tavern simulation.
+  it('27 Dec: the steel pickaxe is worth it', () => {
     expect(mineHourGems('level8') / mineHourGems('level3')).toBeGreaterThan(1.4);
   });
   it('27 Dec: MINE_HOUR follows the real mine: a player who looks and fights digs 45 to 75% of the tireless bot', () => {
