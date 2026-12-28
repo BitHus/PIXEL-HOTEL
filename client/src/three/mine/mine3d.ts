@@ -42,7 +42,7 @@ import { createEnemyHold } from '../crypt/enemyHold.ts';
 import { blowComing, blowDue } from '../crypt/holdBlow.ts';
 import { RunGap } from '../core/runGap.ts';
 import type { RunBarSource } from '../game/runSlots.ts';
-import { aheadDig, digOver, finishedDigCell, timedDigWaits, enemyInReach } from './mineReach.ts';
+import { aheadDig, digOver, digTapComing, finishedDigCell, timedDigWaits, enemyInReach } from './mineReach.ts';
 import { playSwing, rollSquash, ROLL_ANIM_S } from '../crypt/runFeel3d.ts';
 import { type FeelKind, hitStopS, nextNudge, type Nudge, nudgeOffset, shakeAmp } from '../core/hitFeel.ts';
 import { haptic } from '../core/haptics3d.ts';
@@ -234,6 +234,7 @@ export function setupMine3d(h: Mine3dHooks) {
         press = { kind: 'dig', cell, enemy: null, at: { x: 0, y: 0 }, aimAt: { x: 0, y: 0 }, via: null };
         actionDig = true;
         finishedCell = null;
+        if (moving()) digTapAt = performance.now();
         sendDig(cell, true);
         return;
       }
@@ -272,10 +273,12 @@ export function setupMine3d(h: Mine3dHooks) {
   const moving = (): boolean => steerer.steering || stickAim !== null;
   /** When a blow was pressed while steering (performance.now): the stick waits for it (holdBlow.ts). */
   let blowAt = -Infinity;
+  /** The same for a fresh tap on the Dig button (mineReach.ts digTapComing). */
+  let digTapAt = -Infinity;
   const pressBlow = (): void => {
     if (moving()) blowAt = performance.now();
   };
-  const blowWaits = (): boolean => run !== null && (timedDigWaits(run) || blowComing(run, performance.now() - blowAt));
+  const blowWaits = (): boolean => run !== null && (timedDigWaits(run) || digTapComing(run, performance.now() - digTapAt) || blowComing(run, performance.now() - blowAt));
   function attack(id?: number): void {
     pressBlow();
     walkOn();
@@ -1201,6 +1204,7 @@ export function setupMine3d(h: Mine3dHooks) {
     ring.show(null, 0, true);
     stickAim = null;
     walkCutAt = null;
+    digTapAt = -Infinity;
     blowAt = -Infinity;
     steerer.reset();
     rollAt = -1;

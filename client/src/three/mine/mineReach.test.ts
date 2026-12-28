@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DIG_QUEUE_MS, digCellCenter, DUNGEON_BLOCK, DUNGEON_TICK_MS, type DungeonRun, newCaveRun, seededRng, step } from '@pixel-hotel/shared';
-import { aheadDig, digFate, digOver, finishedDigCell, stepToward, timedDigWaits } from './mineReach.ts';
+import { aheadDig, DIG_TAP_WAIT_MS, digFate, digOver, digTapComing, finishedDigCell, stepToward, timedDigWaits } from './mineReach.ts';
 
 /** A 5 x 5 cave: all stone except the avatar's cell (2, 2). */
 function cave(open: [number, number][] = []): DungeonRun {
@@ -179,5 +179,49 @@ describe('digOver (28 Dec: Dig with a still stick left the doll standing)', () =
   it('never cuts the last steps to a rock out of reach', () => {
     const run = { timeMs: 100, player: { pendingDig: false, path: [{ x: 1, y: 1 }] } } as unknown as DungeonRun;
     expect(digOver(run, 50)).toBe(false);
+  });
+});
+
+describe('digTapComing (28 Dec: a short Dig tap while walking did nothing)', () => {
+  /** An open lane with one rock beside it; the stick sends a goal every 100 ms, the tap comes when the rock is `gap` px ahead. */
+  const play = (gap: number, wait: boolean): { swungAt: number | null; walked: number } => {
+    const base = newCaveRun({ seed: 3, xp: 0, gear: [], potions: 0, depth: 1 });
+    const { cols, rows } = base.map;
+    const row = Math.floor(rows / 2);
+    const blocks = base.map.blocks.slice();
+    const kinds = base.dig!.kinds.slice();
+    for (let c = 1; c < cols - 1; c++) for (const [rr, open] of [[row - 1, false], [row, true]] as const) {
+      blocks[rr * cols + c] = open ? 'floor' : 'wall';
+      kinds[rr * cols + c] = open ? '' : 'stone';
+    }
+    const c = 8;
+    const x0 = (c + 0.5) * DUNGEON_BLOCK - gap;
+    const y = (row + 0.5) * DUNGEON_BLOCK;
+    let r: DungeonRun = { ...base, enemies: [], chests: [], map: { ...base.map, blocks }, dig: { ...base.dig!, kinds, hazards: [], finds: {} }, player: { ...base.player, x: x0, y, path: [] } };
+    r = step(r, [{ t: 'click_dig', c, r: row - 1, tap: true }], 0, seededRng(1));
+    let swungAt: number | null = r.events.some((e) => e.t === 'dig') ? 0 : null;
+    for (let ms = 0; ms < 1500; ms += 50) {
+      const waits = wait && digTapComing(r, ms);
+      if (ms % 100 === 0 && !waits) r = step(r, [{ t: 'click_point', x: r.player.x + 48, y }], 0, seededRng(1));
+      r = step(r, [], 50, seededRng(1));
+      if (swungAt === null && r.events.some((e) => e.t === 'dig')) swungAt = ms + 50;
+    }
+    return { swungAt, walked: r.player.x - x0 };
+  };
+  it('the last steps to the rock are walked, the pick swings, and the walk goes on', () => {
+    expect(play(70, false).swungAt).toBeNull(); // what the player had
+    for (const gap of [50, 60, 70, 80]) {
+      const p = play(gap, true);
+      expect(p.swungAt, `gap ${gap}`).not.toBeNull();
+      expect(p.swungAt!, `gap ${gap}`).toBeLessThanOrEqual(DIG_TAP_WAIT_MS);
+      expect(p.walked, `gap ${gap}`).toBeGreaterThan(60);
+    }
+  });
+  it('holds the stick only while the swing waits, and never for long', () => {
+    const run = (pendingDig: boolean) => ({ player: { pendingDig } }) as unknown as DungeonRun;
+    expect(digTapComing(run(true), 100)).toBe(true);
+    expect(digTapComing(run(false), 100)).toBe(false);
+    expect(digTapComing(run(false), 0)).toBe(true); // the answer to the tap is not read yet
+    expect(digTapComing(run(true), DIG_TAP_WAIT_MS)).toBe(false);
   });
 });

@@ -117,3 +117,13 @@ export function digFate(run: Pick<DungeonRun, 'events' | 'timeMs' | 'player'>, w
 export function digOver(run: Pick<DungeonRun, 'timeMs' | 'player'>, at: number): boolean {
   return run.timeMs > at && !run.player.pendingDig && run.player.path.length === 0;
 }
+
+/** The longest a fresh tap on Dig holds back the stick: the last steps to a rock DIG_STEP_PX away. */
+export const DIG_TAP_WAIT_MS = 600;
+/** The answer to the tap itself has not been read yet. */
+const ANSWER_MS = 20;
+
+/** 28 DEC: a Dig tap `since` ms ago still has to swing: the stick waits, or its next goal (every 100 ms) wipes the last steps to the rock and
+ *  the tap does nothing. Only a fresh tap: a held Dig never pulls you back to a rock you walk away from. */
+export const digTapComing = (run: Pick<DungeonRun, 'player'>, since: number): boolean =>
+  since < ANSWER_MS || (!!run.player.pendingDig && since < DIG_TAP_WAIT_MS);
