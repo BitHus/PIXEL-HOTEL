@@ -1,5 +1,5 @@
 // TAVERN 24 DEC (sheets herberg-zaal, herberg-bar): the materials of the ONE medieval tavern. In-between shades (allowed for 3D materials):
-// deep brown beams, a red-brown panelling, honey boards and cool grey fieldstone, so floor, wall, timber and stone are told apart at a glance.
+// deep brown beams, a brown oak panelling, honey boards and cool grey fieldstone, so floor, wall, timber and stone are told apart at a glance.
 // Everything used to be walnut, oak and tan: one red-orange family. Plain materials: they fold into the room's one house batch
 // (houseMaterial.ts) and `pat` says what is painted on them, so a tone costs no draw call and no triangle.
 import * as THREE from 'three';
@@ -15,8 +15,10 @@ export function tone(color: string, pat = 0): THREE.MeshStandardMaterial {
 export const BEAM = tone('#69462f', PAT.planks);
 /** The rail over the panelling, frames, shelves: the same oak, worn lighter. */
 export const RAIL = tone('#94683f', PAT.planks);
-/** The panelling under the rail: russet elm, warmer than the beams. */
-export const PANEL = tone('#80452f', PAT.planks);
+/** The panelling under the rail: old brown oak, a step lighter than the beams (28 Dec: the red elm jumped out). */
+export const PANEL = tone('#745039', PAT.planks);
+/** Window shutters: the same oak with the last of a dull red paint. */
+export const SHUTTER = tone('#6e463a', PAT.planks);
 /** Door leaves and other joinery. */
 export const BOARD = tone('#8a5a38', PAT.planks);
 export const BOARD_LIT = tone('#a87446', PAT.planks);

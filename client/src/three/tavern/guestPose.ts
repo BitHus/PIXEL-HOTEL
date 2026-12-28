@@ -36,9 +36,10 @@ export function seatHeight(typeId: string | undefined): number | undefined {
   return typeId ? SEAT_HEIGHT[typeId] : undefined;
 }
 
-/** The guest's face: unhappy when they had to call out or disliked the price, happy when pleased or served. */
+/** The guest's face: unhappy when they had to call out or disliked the price, happy only when something pleased them.
+ * 28 Dec (old tavern): eating and drinking is a calm face, not an evening-long smile. */
 export function moodOf(g: Guest): 'neutral' | 'happy' | 'sad' {
-  if (g.phase === 'eat' || g.phase === 'bar_drink') return 'happy';
+  if (g.phase === 'eat' || g.phase === 'bar_drink') return 'neutral';
   if (g.warned || g.reaction === 'frown' || g.reaction === 'shrug') return 'sad';
   return g.reaction ? 'happy' : 'neutral';
 }

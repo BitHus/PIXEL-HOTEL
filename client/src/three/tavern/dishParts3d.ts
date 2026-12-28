@@ -86,8 +86,15 @@ export function blob(g: G, r: number, c: C, x: number, y: number, z: number, s: 
   return m;
 }
 /** A lump cut from something bigger, turned so it never lies square. */
+/** The liquid of a stew or a soup: thick browned broth in the dish's own shade (28 Dec: flat palette colours looked like paint). */
+export const BROTH = {
+  potato: solid('#8a5a35', 0.85), carrot: solid('#b36a34', 0.85), beet: solid('#6b2836', 0.85), leek: solid('#929659', 0.85), hotpot: solid('#7d4d30', 0.85),
+  pepper: solid('#93452f', 0.85), loach: solid('#75794a', 0.85), chowder: solid('#cbb58d', 0.85), glowgill: solid('#bd9a58', 0.85), kelp: solid('#66744a', 0.85), root: solid('#8d5f74', 0.85),
+} as const;
 export function chunk(g: G, s: number, c: C, x: number, y: number, z: number, turn = 0, tilt = 0.25): THREE.Mesh {
-  const m = put(g, new THREE.BoxGeometry(s, s * 0.8, s), c, x, y, z, true);
+  // Cut by hand (28 Dec): no two pieces the same size, never a neat cube.
+  const u = Math.abs(Math.sin(x * 91 + z * 57 + turn * 5));
+  const m = put(g, new THREE.CylinderGeometry(s * (0.42 + u * 0.1), s * 0.62, s * (0.62 + u * 0.22), 5).scale(1.1 + u * 0.25, 1, 0.9), c, x, y, z, true);
   m.rotation.set(tilt, turn, tilt * 0.6);
   return m;
 }

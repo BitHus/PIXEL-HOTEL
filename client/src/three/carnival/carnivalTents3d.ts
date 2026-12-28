@@ -8,7 +8,7 @@ import type { CarnivalBooth } from '@pixel-hotel/shared';
 import { painted } from '../nature/paint3d.ts';
 import { boxFaces, cone, disc, plate, shell, type Tone, tube } from '../square/townPieces3d.ts';
 import {
-  ballProfile, beam, BERRY, BLUE, bulb, bulbAt, clothOf, CORAL, counter, CREAM, DARK, hem, HONEY, IRON, keg, lineEdge, MINT, type P, PLUM, post, type Profile, ringEdge, roundCloth, Sheet, SNOW,
+  ballProfile, beam, BERRY, BLUE, bulb, bulbAt, clothOf, CORAL, counter, CREAM, DARK, hem, HEMP, HONEY, IRON, keg, lineEdge, MINT, type P, PLUM, post, type Profile, ringEdge, roundCloth, Sheet, SNOW,
   STONE_LIGHT, turnedThing, type V3, wallCloth, WOOD, WOOD_DARK, WOOD_LIGHT,
 } from './carnivalKit3d.ts';
 
@@ -261,26 +261,35 @@ function bardStall(p: P, a: Tone, c: Tone, snow: boolean): void {
   keg(p, 2.7, 0.34, 0.25, 0.6, WOOD_DARK);
 }
 
-/** THE CLAW: a tall cabinet of dark red wood with glass all round, an iron claw over a heap of balls, a crank; glass panes = their own mesh. */
+/** THE CLAW (28 Dec: a prize bin, no arcade box): old oak with iron straps, a forged claw on a hemp rope over a heap of balls, a rope winch on its side, a crank; glass panes = their own mesh. */
 export const CLAW_GLASS = { x: 1.12, z: 1, w: 1.5, d: 1.36, y0: 0.86, y1: 2.28 } as const;
 function clawStall(p: P, a: Tone, snow: boolean): void {
   const { x, z, w, d, y0, y1 } = CLAW_GLASS;
   painted(shell(p, w + 0.2, 0.16, d + 0.2, WOOD_DARK, x, 0, z), 'planks');
-  painted(shell(p, w + 0.06, y0 - 0.16, d + 0.06, a, x, 0.16, z), 'planks');
+  painted(shell(p, w + 0.06, y0 - 0.16, d + 0.06, WOOD, x, 0.16, z), 'planks');
+  for (const y of [0.24, 0.68]) shell(p, w + 0.1, 0.07, d + 0.1, IRON, x, y, z);
   painted(boxFaces(p, w + 0.2, 0.1, d + 0.2, WOOD, x, y0 - 0.06, z, [0, 1, 2, 3, 4, 5]), 'planks');
-  for (const s of [-1, 1]) for (const q of [-1, 1]) painted(boxFaces(p, 0.13, y1 - y0, 0.13, a, x + s * (w / 2 - 0.02), y0, z + q * (d / 2 - 0.02), [0, 1, 4, 5]), 'planks');
-  painted(shell(p, w + 0.26, 0.24, d + 0.26, a, x, y1, z), 'planks');
+  for (const s of [-1, 1]) for (const q of [-1, 1]) painted(boxFaces(p, 0.13, y1 - y0, 0.13, WOOD_DARK, x + s * (w / 2 - 0.02), y0, z + q * (d / 2 - 0.02), [0, 1, 4, 5]), 'planks');
+  painted(shell(p, w + 0.26, 0.24, d + 0.26, WOOD_DARK, x, y1, z), 'planks');
   painted(boxFaces(p, w + 0.1, 0.05, d + 0.1, DARK, x, y1 - 0.05, z, [3]), 'none');
   // A round hipped cap with a knob.
   const cap = new THREE.Group();
   cap.position.set(x, y1 + 0.24, z);
   p.add(cap);
   roundCloth(cap, [[1.08, 0], [0.92, 0.2], [0.52, 0.36], [0.001, 0.42]], 0, 0, 4, [snow ? SNOW : a], { steps: 1, a0: Math.PI / 4, a1: Math.PI / 4 + Math.PI * 2 });
-  ball(p, 0.15, HONEY, x, y1 + 0.6, z);
+  ball(p, 0.13, IRON, x, y1 + 0.6, z);
   // The heap and the claw.
   [[-0.45, -0.4, 0], [-0.15, -0.42, 1], [0.18, -0.4, 2], [0.48, -0.38, 3], [-0.48, -0.08, 4], [0.47, -0.06, 1], [-0.46, 0.25, 3], [-0.14, 0.24, 2], [0.18, 0.26, 4], [0.48, 0.28, 5], [-0.3, 0.45, 0], [0.32, 0.46, 1]].forEach(([dx, dz, k]) => heapBall(p, 0.17, BALLS[k!]!, x + dx!, y0, z + dz!));
   [[-0.3, -0.24, 2], [0.04, -0.24, 0], [0.32, -0.2, 1], [-0.28, 0.12, 1], [0.05, 0.1, 3]].forEach(([dx, dz, k]) => heapBall(p, 0.17, BALLS[k!]!, x + dx!, y0 + 0.25, z + dz!));
-  tube(p, 0.035, 0.035, 0.44, IRON, x + 0.05, y1 - 0.44, z, 5);
+  tube(p, 0.035, 0.035, 0.44, HEMP, x + 0.05, y1 - 0.44, z, 5);
+  // The winch: a drum of rope on two arms at the right side, its rope up over the head.
+  const wx = x + w / 2 + 0.2;
+  for (const s of [-1, 1]) beam(p, [x + w / 2, 0.98, z + s * 0.28], [wx + 0.08, 0.98, z + s * 0.28], 0.08, WOOD_DARK);
+  beam(p, [wx, 0.98, z - 0.34], [wx, 0.98, z + 0.34], 0.09, WOOD_LIGHT);
+  beam(p, [wx, 0.98, z - 0.18], [wx, 0.98, z + 0.18], 0.2, HEMP, 'none');
+  beam(p, [wx + 0.02, 1.04, z], [wx - 0.04, y1 + 0.26, z], 0.045, HEMP, 'none');
+  beam(p, [wx - 0.04, y1 + 0.26, z], [x + 0.05, y1 + 0.5, z], 0.045, HEMP, 'none');
+  beam(p, [wx, 0.98, z + 0.34], [wx, 1.2, z + 0.34], 0.05, IRON, 'none');
   turnedThing(p, [[0.05, 0], [0.14, 0.05], [0.14, 0.13], [0.05, 0.17]], x + 0.05, y1 - 0.58, z, IRON, 8);
   for (let k = 0; k < 3; k++) {
     const q = (k * Math.PI * 2) / 3 + 0.4;

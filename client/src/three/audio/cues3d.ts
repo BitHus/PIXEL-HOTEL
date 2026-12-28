@@ -41,13 +41,16 @@ export function mugClink(rng: Rng): CuePart[] {
   ];
 }
 
-/** The register on payment: a soft short "ka" (drawer click) and a bell "ching". */
+/** Payment (28 Dec, no cash register): a leather purse rustles and three coins are put down on the wood, unevenly. */
 export function kaChing(): CuePart[] {
   return [
-    { t: 'hiss', s: 0.04, g: 0.035, filter: 'bandpass', freq: 2600 },
-    { t: 'tone', wave: 'square', f0: 330, f1: 260, s: 0.04, g: 0.018 },
-    { t: 'tone', wave: 'triangle', f0: 1568, f1: 1568, s: 0.35, g: 0.028, delay: 0.07 },
-    { t: 'tone', wave: 'sine', f0: 2349, f1: 2349, s: 0.3, g: 0.016, delay: 0.07 },
+    { t: 'hiss', s: 0.12, g: 0.03, filter: 'bandpass', freq: 850, a: 0.04 },
+    { t: 'tone', wave: 'sine', f0: 260, f1: 150, s: 0.05, g: 0.05, delay: 0.09 },
+    { t: 'tone', wave: 'triangle', f0: 1370, f1: 1340, s: 0.08, g: 0.03, delay: 0.095 },
+    { t: 'tone', wave: 'sine', f0: 235, f1: 140, s: 0.05, g: 0.04, delay: 0.2 },
+    { t: 'tone', wave: 'triangle', f0: 1610, f1: 1580, s: 0.07, g: 0.026, delay: 0.205 },
+    { t: 'tone', wave: 'sine', f0: 280, f1: 160, s: 0.05, g: 0.045, delay: 0.265 },
+    { t: 'tone', wave: 'triangle', f0: 1190, f1: 1170, s: 0.12, g: 0.028, delay: 0.27 },
   ];
 }
 
@@ -92,12 +95,29 @@ export function cheer(size: number, rng: Rng): CuePart[] {
   return parts;
 }
 
-/** MOMENTS 24 DEC: one guest's happy "hey-ya!" when a perfect pour or a dish lands: two short rising voiced notes, soft. */
+/** One guest's thanks when a perfect pour or a dish lands (28 Dec: was a cheerful "hey-ya!"): a grunt, a low "thank you", or a mug knocked on the table. */
 export function guestYay(rng: Rng): CuePart[] {
-  const hz = 300 + rng() * 90;
+  const kind = Math.min(2, Math.floor(rng() * 3));
+  const hz = 165 + rng() * 60;
+  if (kind === 0) return [
+    { t: 'tone', wave: 'triangle', f0: hz, f1: hz * 0.86, s: 0.2, g: 0.04 },
+    { t: 'hiss', s: 0.12, g: 0.01, filter: 'lowpass', freq: 600 },
+  ];
+  if (kind === 1) return [
+    { t: 'tone', wave: 'triangle', f0: hz * 1.2, f1: hz * 1.12, s: 0.1, g: 0.032 },
+    { t: 'tone', wave: 'triangle', f0: hz, f1: hz * 0.88, s: 0.18, g: 0.036, delay: 0.12 },
+  ];
+  return [0, 0.13].flatMap((delay): CuePart[] => [
+    { t: 'tone', wave: 'sine', f0: 190, f1: 110, s: 0.07, g: 0.055, delay },
+    { t: 'hiss', s: 0.03, g: 0.016, filter: 'lowpass', freq: 1100, at: delay },
+  ]);
+}
+
+/** A page of the inn's book turned: the sound of an ordinary guide step (28 Dec; bells are for finished quests). */
+export function pageTurn(): CuePart[] {
   return [
-    { t: 'tone', wave: 'triangle', f0: hz, f1: hz * 1.15, s: 0.09, g: 0.03 },
-    { t: 'tone', wave: 'triangle', f0: hz * 1.33, f1: hz * 1.68, s: 0.17, g: 0.035, delay: 0.1 },
+    { t: 'hiss', s: 0.16, g: 0.03, filter: 'bandpass', freq: 2100, a: 0.06 },
+    { t: 'hiss', s: 0.09, g: 0.022, filter: 'bandpass', freq: 1200, a: 0.02, at: 0.15 },
   ];
 }
 

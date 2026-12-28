@@ -108,7 +108,7 @@ export function setupRehearsal(h: Hooks) {
     r.phase = 'listen';
     r.cursor = 0;
     r.due = h.now() + 1100;
-    say(r, hit ? 'Nice! Watch again' : 'Try again · Watch');
+    say(r, hit ? 'That is it. Watch again' : 'Try again · Watch');
     return true;
   }
 

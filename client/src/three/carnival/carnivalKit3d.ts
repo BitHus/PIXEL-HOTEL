@@ -11,36 +11,34 @@ import { boxFaces, cone, material, shell, tint, type Tone, tube } from '../squar
 export type P = THREE.Object3D;
 export type V3 = readonly [number, number, number];
 
-/** The fair's cloth and paint: the sheet's own colours, neutral (cream is nearly white, no yellow in it). */
-export const CREAM = tint('silver', 'white', 0.62);
+/** The fair's cloth and paint: the sheet's colours washed out by sun and rain (28 Dec: natural dyes, undyed linen). */
+export const CREAM = tint('cream', 'silver', 0.45);
 export const BERRY = tint('crimson', 'plum', 0.55);
-export const CORAL = tint('red', 'clay', 0.45);
-export const BLUE = tint('navy', 'slate', 0.55);
-export const MINT = tint('green', 'silver', 0.42);
-export const PLUM = tint('plum', 'orchid', 0.3);
-export const HONEY = tint('gold', 'tan', 0.4);
+export const CORAL = tint('crimson', 'oak', 0.38);
+export const BLUE = tint('dusk', 'steel', 0.28);
+export const MINT = tint('forest', 'tan', 0.4);
+export const PLUM = tint('plum', 'walnut', 0.4);
+export const HONEY = tint('gold', 'oak', 0.45);
 export const DARK = tint('plum', 'outline', 0.72);
 export const SNOW = tint('white', 'silver', 0.35);
 /** A tent's data colour as this cloth. */
 export const clothOf = (n: PaletteName): THREE.Material => ({ crimson: CORAL, navy: BLUE, forest: MINT, plum: PLUM, rust: BERRY, gold: HONEY, cream: CREAM, butter: CREAM } as Partial<Record<PaletteName, THREE.Material>>)[n] ?? tint(n, null, 0);
 
 const lamp = new Map<string, THREE.MeshStandardMaterial>();
-/** Lit glass for the bake's glow mesh: warm white, or a soft colour. */
+/** Lit horn for the bake's glow mesh: candle amber in four uneven shades (28 Dec: no coloured electric bulbs). */
 export function bulb(tone: 'warm' | 'coral' | 'mint' | 'blue' = 'warm'): THREE.MeshStandardMaterial {
   let m = lamp.get(tone);
   if (!m) {
-    const c = { warm: '#ffdcae', coral: '#ff8f8a', mint: '#a6ecc0', blue: '#9fd4ff' }[tone];
-    lamp.set(tone, (m = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.8 })));
+    const c = { warm: '#ffc988', coral: '#f7a55c', mint: '#ffd9a0', blue: '#ffb871' }[tone];
+    lamp.set(tone, (m = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.7 })));
   }
   return m;
 }
 
-/** A fat round bulb (turned so its outline is round in the arrival view). */
+/** A small horn lantern on its string: an iron cap over a lit four-sided body. */
 export function bulbAt(p: P, x: number, y: number, z: number, tone: 'warm' | 'coral' | 'mint' | 'blue' = 'warm', r = 0.1): void {
-  const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), bulb(tone));
-  m.position.set(x, y, z);
-  m.rotation.y = Math.PI / 2;
-  p.add(m);
+  tube(p, r * 0.85, r * 0.62, r * 1.7, bulb(tone), x, y - r * 0.95, z, 4);
+  cone(p, r * 1.15, r * 0.8, IRON, x, y + r * 0.7, z, 4);
 }
 
 /** Collects triangles with their own normals and leaves them as one mesh. */
@@ -218,8 +216,9 @@ export function fairFence(p: P, x0: number, z0: number, x1: number, z1: number, 
   for (let i = 0; i <= n; i++) post(p, x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n, 0.9, 0.2);
 }
 
+export const HEMP = tint('tan', 'steel', 0.3);
 const BULBS = ['warm', 'coral', 'warm', 'mint', 'warm', 'blue'] as const;
-/** A sagging cord with fat round bulbs from a to b. */
+/** A sagging hemp rope with lanterns, hung uneven, from a to b. */
 export function bulbString(p: P, a: V3, b: V3, sag = 0.35, seed = 0): void {
   const n = Math.max(3, Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / 0.62));
   const at = (k: number): V3 => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k - Math.sin(k * Math.PI) * sag, a[2] + (b[2] - a[2]) * k];
@@ -228,11 +227,11 @@ export function bulbString(p: P, a: V3, b: V3, sag = 0.35, seed = 0): void {
     const [q, r] = [at(i / n), at((i + 1) / n)];
     const up = (v: V3, d: number): V3 => [v[0], v[1] + d, v[2]];
     const l = Math.hypot(r[0] - q[0], r[2] - q[2]) || 1;
-    sh.both(up(q, -0.014), up(r, -0.014), up(r, 0.014), up(q, 0.014), [(r[2] - q[2]) / l, 0, -(r[0] - q[0]) / l]);
+    sh.both(up(q, -0.024), up(r, -0.024), up(r, 0.024), up(q, 0.024), [(r[2] - q[2]) / l, 0, -(r[0] - q[0]) / l]);
     if (i === 0) continue;
-    bulbAt(p, q[0], q[1] - 0.1, q[2], BULBS[(i + seed) % BULBS.length]);
+    bulbAt(p, q[0], q[1] - 0.16 - ((i * 7 + seed * 3) % 4) * 0.035, q[2], BULBS[(i + seed) % BULBS.length]);
   }
-  sh.mesh(p, WOOD_DARK);
+  sh.mesh(p, HEMP);
 }
 /** A sagging cord with plain pennants. */
 export function pennants(p: P, a: V3, b: V3, sag = 0.3, seed = 0): void {

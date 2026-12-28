@@ -463,16 +463,27 @@ function table(g: THREE.Group, w: number, d: number): void {
   c.finish(g);
 }
 
-/** The feast table's end: a sledge foot, a stout post that widens to the floor and to the top, a bearer under the boards. */
+/** The long table's end: a sledge foot, a stout post that widens to the floor and to the top, a bearer under the boards. */
 function pedestal(c: Craft, x: number, d: number): void {
-  c.board(0.3, 0.13, d * 0.84, 'chestnut', x, 0, 0, { taper: [0.84, 0.92], edge: 0.026, grain: 'z' });
-  c.board(0.21, 0.5, 0.27, 'amber', x, 0.1, 0, { cuts: 2, streaks: 2 });
+  c.board(0.3, 0.13, d * 0.84, 'oldOakDark', x, 0, 0, { taper: [0.84, 0.92], edge: 0.026, grain: 'z' });
+  c.board(0.21, 0.5, 0.27, 'oldOak', x, 0.1, 0, { cuts: 2, streaks: 2 });
   for (const s of [-1, 1]) {
-    c.board(0.17, 0.2, 0.16, 'amber', x, 0.11, s * 0.17, { lean: [0, -s * 0.08], edge: 0.02 });
-    c.board(0.17, 0.2, 0.08, 'amber', x, 0.42, s * 0.15, { lean: [0, s * 0.1], edge: 0.02 });
+    c.board(0.17, 0.2, 0.16, 'oldOak', x, 0.11, s * 0.17, { lean: [0, -s * 0.08], edge: 0.02 });
+    c.board(0.17, 0.2, 0.08, 'oldOak', x, 0.42, s * 0.15, { lean: [0, s * 0.1], edge: 0.02 });
   }
-  c.board(0.26, 0.11, d * 0.76, 'chestnut', x, 0.585, 0, { edge: 0.022, grain: 'z' });
+  c.board(0.26, 0.11, d * 0.76, 'oldOakDark', x, 0.585, 0, { edge: 0.022, grain: 'z' });
 }
+
+/** Three broad boards, none as wide or as long as the next, over a dark underlay, with iron nails over both ends (28 Dec, as the square table). */
+function oldBoards(c: Craft, w: number, d: number, top: number, th: number, ends: number, cuts: number): void {
+  c.board(w * 0.96, th * 0.7, d * 0.86, 'oldOakDark', 0, top - th, 0, { edge: 0, cuts });
+  for (const [z, b, l, x, tone] of [[-0.312, 0.292, 0.985, 0.004, 'castleOak'], [0.012, 0.332, 0.996, 0, 'castleOakLit'], [0.33, 0.28, 0.974, -0.005, 'castleOak']] as const) {
+    c.board(w * l, th * 0.95, b * d, tone, x * w, top - th * 0.95, z * d, { grain: 'x', streaks: 3, cuts, edge: 0.028 });
+    for (const s of [-1, 1]) c.stud([s * ends, top, z * d], [0, 1, 0], 0.028, 'cast');
+  }
+}
+/** Where a wet mug stood: a dark ring in the wood. */
+const mugRing = (c: Craft, x: number, y: number, z: number): unknown => c.turn([[0.082, 0], [0.066, 0]], 12, 'oldOak', x, y, z, { trim: true });
 
 function longTable(g: THREE.Group, w: number, d: number): void {
   const c = new Craft();
@@ -481,10 +492,12 @@ function longTable(g: THREE.Group, w: number, d: number): void {
     pedestal(c, s * e, d);
     c.board(0.06, 0.17, 0.08, 'pale', s * (e + 0.15), 0.255, 0, { edge: 0.012, trim: true });
   }
-  c.board(e * 2 + 0.42, 0.11, 0.1, 'oak', 0, 0.285, 0, { cuts: 4, streaks: 2 });
-  deck(c, w * 0.985, d * 0.93, 0.82, 0.135, 3, ['oak', 'amber', 'oak'], 0, 3);
+  c.board(e * 2 + 0.42, 0.11, 0.1, 'castleOak', 0, 0.285, 0, { cuts: 4, streaks: 2 });
+  oldBoards(c, w * 0.985, d, 0.82, 0.135, e, 3);
+  for (const [x, z] of [[-0.36, -0.2], [0.09, 0.24], [0.38, -0.16]] as const) mugRing(c, x * w, 0.823, z * d);
+  c.strip(0.34, 0.04, 'oldOak', -w * 0.12, 0.823, d * 0.42);
   // 28 Dec: two candles between the plates (full mugs on an empty table read as an order). A vase keeps clear of these spots (vaseMotion.ts).
-  for (const s of [-1, 1]) candle(c, g, (s * w) / 4, 0.82, 0.1);
+  for (const s of [-1, 1]) candle(c, g, (s * w) / 4, 0.82, 0.1, 0.2, 0, 0.055, 'cast');
   c.finish(g);
 }
 
@@ -493,24 +506,23 @@ function trestleTable(g: THREE.Group, w: number, d: number): void {
   const e = w / 2 - 0.38;
   for (const s of [-1, 1]) {
     // One stout post on a sledge foot: the plainer cousin of the A-shaped ends.
-    c.board(0.2, 0.12, d * 0.84, 'chestnut', s * e, 0, 0, { taper: [0.9, 0.94] });
-    c.board(0.17, 0.52, 0.24, 'oak', s * e, 0.1, 0, { cuts: 2 });
-    c.board(0.17, 0.09, d * 0.76, 'chestnut', s * e, 0.58, 0, {});
+    c.board(0.2, 0.12, d * 0.84, 'oldOakDark', s * e, 0, 0, { taper: [0.9, 0.94] });
+    c.board(0.17, 0.52, 0.24, 'oldOak', s * e, 0.1, 0, { cuts: 2 });
+    c.board(0.17, 0.09, d * 0.76, 'oldOakDark', s * e, 0.58, 0, {});
     c.board(0.05, 0.16, 0.07, 'pale', s * (e + 0.11), 0.27, 0, { edge: 0, trim: true });
   }
-  c.board(e * 2 + 0.32, 0.1, 0.09, 'honey', 0, 0.3, 0, { cuts: 2 });
-  deck(c, w * 0.98, d * 0.94, 0.8, 0.13, 4, ['oak', 'amber', 'oak', 'amber']);
-  // 28 Dec: two woven runners between the three places, the red wool of the everyday table: cream stripes along both sides, deep over both edges, a fringe.
+  c.board(e * 2 + 0.32, 0.1, 0.09, 'castleOak', 0, 0.3, 0, { cuts: 2 });
+  oldBoards(c, w * 0.98, d, 0.8, 0.13, e, 2);
+  // Two homespun cloths between the three places: undyed brown with one faded red band, hung a little uneven, no fringe.
   // Thin: a plate and the guests' map (0.01 over the boards) lie on top of them.
   for (const s of [-1, 1]) {
     const x = (s * w) / 6;
-    c.board(0.4, 0.016, d * 0.96, 'oxblood', x, 0.79, 0, { edge: 0, trim: true, cuts: 2, grain: 'z' });
-    for (const e of [-1, 1]) c.strip(0.036, d * 0.96, 'cream', x + e * 0.145, 0.8075, 0);
+    c.board(0.36, 0.016, d * 0.96, 'mudWool', x, 0.79, 0, { edge: 0, trim: true, cuts: 2, grain: 'z' });
+    c.strip(0.05, d * 0.96, 'fadedOx', x - 0.1, 0.8075, 0);
     for (const k of [-1, 1]) {
-      const z = k * d * 0.482;
-      c.board(0.4, 0.26, 0.016, 'oxblood', x, 0.546, z, { edge: 0, trim: true });
-      c.board(0.402, 0.036, 0.022, 'cream', x, 0.585, z, { edge: 0, trim: true });
-      for (let i = 0; i < 6; i++) c.board(0.034, 0.055, 0.014, 'cream', x - 0.175 + i * 0.07, 0.495, z, { edge: 0, trim: true });
+      const h = 0.19 + (s === k ? 0.035 : 0);
+      c.board(0.36, h, 0.016, 'mudWool', x, 0.806 - h, k * d * 0.482, { edge: 0, trim: true });
+      c.board(0.05, h - 0.004, 0.02, 'fadedOx', x - 0.1, 0.808 - h, k * d * 0.482, { edge: 0, trim: true });
     }
   }
   c.finish(g);
@@ -519,20 +531,21 @@ function trestleTable(g: THREE.Group, w: number, d: number): void {
 function roundTable(g: THREE.Group, w: number): void {
   const c = new Craft();
   const r = w * 0.47;
-  c.turn([[0, 0], [r * 0.96, 0], [r, 0.025], [r, 0.105], [r * 0.975, 0.13], [0, 0.13]], 24, 'oak', 0, 0.69, 0, { boards: 6, tones: ['chestnut', 'chestnut', 'amber', 'oak', 'oak'], grain: 'x' });
+  c.turn([[0, 0], [r * 0.96, 0], [r, 0.025], [r, 0.105], [r * 0.975, 0.13], [0, 0.13]], 24, 'castleOak', 0, 0.69, 0, { boards: 6, tones: ['oldOakDark', 'oldOakDark', 'oldOak', 'castleOakLit', 'castleOak'], grain: 'x' });
   // The joints between its six boards.
-  for (let i = -2; i <= 2; i++) c.strip(Math.sqrt(1 - (i / 3) ** 2) * r * 1.92, 0.014, 'walnut', 0, 0.8235, (i / 3) * r);
+  for (let i = -2; i <= 2; i++) c.strip(Math.sqrt(1 - (i / 3) ** 2) * r * 1.92, 0.018, 'walnut', 0, 0.8235, (i / 3) * r);
+  for (const [x, z] of [[-0.5, 0.36], [0.42, 0.5]] as const) mugRing(c, x * r, 0.8245, z * r);
   // A square post that widens to its foot and to the bearers, on a cross of two sledges.
-  c.board(0.27, 0.5, 0.27, 'amber', 0, 0.1, 0, { cuts: 2, streaks: 2 });
+  c.board(0.27, 0.5, 0.27, 'oldOak', 0, 0.1, 0, { cuts: 2, streaks: 2 });
   for (let i = 0; i < 4; i++) c.at([0, 0, 0], [0, (i * Math.PI) / 2 + Math.PI / 4, 0], 1, () => {
-    c.board(0.17, 0.24, 0.24, 'amber', 0, 0.11, 0.21, { lean: [0, -0.1], taper: [1, 0.6], edge: 0.022 });
-    c.board(0.16, 0.22, 0.1, 'amber', 0, 0.4, 0.17, { lean: [0, 0.15], edge: 0.02 });
+    c.board(0.17, 0.24, 0.24, 'oldOak', 0, 0.11, 0.21, { lean: [0, -0.1], taper: [1, 0.6], edge: 0.022 });
+    c.board(0.16, 0.22, 0.1, 'oldOak', 0, 0.4, 0.17, { lean: [0, 0.15], edge: 0.02 });
   });
   for (const a of [0, Math.PI / 2]) {
-    c.board(1.06, 0.13, 0.22, 'chestnut', 0, a ? 0.004 : 0, 0, { rot: [0, a + Math.PI / 4, 0], cuts: 2, taper: [0.92, 0.86], edge: 0.026 });
-    c.board(1.1, 0.09, 0.16, 'chestnut', 0, a ? 0.604 : 0.6, 0, { rot: [0, a + Math.PI / 4, 0], cuts: 2 });
+    c.board(1.06, 0.13, 0.22, 'oldOakDark', 0, a ? 0.004 : 0, 0, { rot: [0, a + Math.PI / 4, 0], cuts: 2, taper: [0.92, 0.86], edge: 0.026 });
+    c.board(1.1, 0.09, 0.16, 'oldOakDark', 0, a ? 0.604 : 0.6, 0, { rot: [0, a + Math.PI / 4, 0], cuts: 2 });
   }
-  candle(c, g, 0, 0.82, 0);
+  candle(c, g, 0, 0.82, 0, 0.2, 0, 0.055, 'cast');
   c.finish(g);
 }
 

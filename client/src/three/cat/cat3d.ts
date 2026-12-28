@@ -37,8 +37,6 @@ const HOP_ARC = 0.25;
 const STOOL_SEAT_Y = 0.5;
 /** The own avatar this close to a seat point (world px) while seated has that stool. */
 const OWN_SEAT_PX = 20;
-/** Seconds between purr hearts. */
-const HEART_EVERY_S = 0.55;
 
 export interface Cat3dHooks {
   api: GameAPI;
@@ -63,7 +61,7 @@ export function setupCat3d(h: Cat3dHooks) {
   let roomId = -1;
   /** Built once: every room she comes back in shows the same model. */
   let model: CatParts | null = null;
-  let cat: { brain: PetBrain; parts: CatParts; blend: CatBlend; yaw: number; inBasket: number; heartT: number; perch: CatPerch; hunt: CatHunt; nap: CatNap } | null = null;
+  let cat: { brain: PetBrain; parts: CatParts; blend: CatBlend; yaw: number; inBasket: number; loved: boolean; perch: CatPerch; hunt: CatHunt; nap: CatNap } | null = null;
   /** Your tavern's room id (she walks there too). */
   let tavernId: number | null = null;
   let stools: CatStool[] = [];
@@ -145,7 +143,7 @@ export function setupCat3d(h: Cat3dHooks) {
       const parts = (model ??= buildCat());
       // In the tavern without a basket she comes in beside you.
       const brain = spawnPet(basket ?? { x: h.me.pos.x, y: h.me.pos.y }, nowMs);
-      cat = { brain, parts, blend: { walk: 0, sit: 1, sleep: 0 }, yaw: brain.dir > 0 ? Math.PI / 2 : -Math.PI / 2, inBasket: basket ? 1 : 0, heartT: 0, perch: spawnPerch(nowMs, Math.random), hunt: spawnHunt(nowMs, Math.random), nap: spawnNap(nowMs, Math.random) };
+      cat = { brain, parts, blend: { walk: 0, sit: 1, sleep: 0 }, yaw: brain.dir > 0 ? Math.PI / 2 : -Math.PI / 2, inBasket: basket ? 1 : 0, loved: false, perch: spawnPerch(nowMs, Math.random), hunt: spawnHunt(nowMs, Math.random), nap: spawnNap(nowMs, Math.random) };
       h.scene.add(parts.root);
     }
     const before = { x: cat.brain.x, y: cat.brain.y };
@@ -216,12 +214,10 @@ export function setupCat3d(h: Cat3dHooks) {
     const py = cat.brain.y + (centre.y - cat.brain.y) * cat.inBasket;
     const purring = nowMs < cat.brain.purrUntilMs;
     if (purring) {
-      cat.heartT -= dt;
-      if (cat.heartT <= 0) {
-        spawnHeart();
-        cat.heartT = HEART_EVERY_S;
-      }
-    } else cat.heartT = 0;
+      // One heart per petting (28 Dec); the purr and the lean say the rest.
+      if (!cat.loved) spawnHeart();
+      cat.loved = true;
+    } else cat.loved = false;
     applyCatPose(cat.parts, cat.blend, t, purring);
     const hp = huntPose(hunting ?? { crouch: 0, wiggle: 0, leap: 0, bat: 0 }, t);
     cat.parts.torso.position.y -= hp.drop;

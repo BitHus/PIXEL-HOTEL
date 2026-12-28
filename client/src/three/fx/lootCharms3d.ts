@@ -272,16 +272,19 @@ function heartBase(k: Ramp): Part[] {
     { geo: sp(0.08), c: k.l, p: [-0.62, 0.15, 0.3] },
   ];
 }
-/** GREEDY HEART: a heart with a coin slot on top (k.d) and two gold coins pushed into it (accent). */
+/** GREEDY HEART (28 Dec: was a money box): a cracked ruby bound in two straps of black iron, two old coins grown into it (accent). */
 function greedyHeart(k: Ramp): Part[] {
   return [
     ...heartBase(k),
-    // critic R1: the coins sat inside the heart; now one coin stands half out of a slot in the top dip, another lies stuck on the front
-    { geo: cy(0.34, 0.34, 0.1, 28), c: k.a ?? C.amber, p: [0.02, 0.78, -0.02], r: [PI / 2, 0, 0.15] },
-    { geo: to(0.22, 0.035), c: k.d, p: [0.02, 0.78, 0.04] },
-    { geo: rb(0.62, 0.12, 0.5, 0.04), c: k.d, p: [0.02, 0.44, 0.02] },
-    { geo: cy(0.24, 0.24, 0.08, 24), c: k.a ?? C.amber, p: [0.35, -0.3, 0.38], r: [PI / 2, 0, 0.2] },
-    { geo: to(0.15, 0.03), c: k.d, p: [0.35, -0.3, 0.43] },
+    // the straps, crossing low on the front, with a rivet where they meet
+    { geo: rb(0.16, 1.5, 0.66, 0.04), c: C.night, p: [0.08, -0.12, 0], r: [0, 0, 0.62] },
+    { geo: rb(0.16, 1.3, 0.62, 0.04), c: C.dusk, p: [-0.1, -0.14, 0], r: [0, 0, -0.7] },
+    { geo: sp(0.1), c: C.steel, p: [-0.03, -0.25, 0.34] },
+    // the crack from the dip down
+    ...line(0.02, 0.5, -0.1, 0.28, 0.035, k.d, 0.27),
+    ...line(-0.1, 0.28, 0.06, 0.1, 0.03, k.d, 0.27),
+    { geo: cy(0.22, 0.22, 0.12, 24), c: k.a ?? C.amber, p: [0.5, 0.34, 0.24], r: [PI / 2 - 0.3, 0, 0.5] },
+    { geo: cy(0.18, 0.18, 0.1, 24), c: k.a ?? C.amber, p: [-0.5, -0.02, 0.26], r: [PI / 2, 0, -0.3] },
   ];
 }
 /** KING'S HEART: a heart wearing a small gold crown (accent), a dark cleft line. */

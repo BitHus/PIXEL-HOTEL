@@ -47,11 +47,16 @@ export function ballStep(b: BallState, me: { x: number; z: number; vx: number; v
 export interface ParkBall { update(dt: number, me: { x: number; z: number }): boolean; dispose(): void }
 export function createParkBall(parent: THREE.Object3D): ParkBall {
   const t = emptyTri();
-  const geo = new THREE.SphereGeometry(BALL_R, 12, 8);
-  const panels = [mixCol('red', 'crimson', 0.4), mixCol('cream', 'white', 0.4), mixCol('gold', 'butter', 0.2), mixCol('cream', 'white', 0.4)] as const;
-  pushGeo(t, geo, new THREE.Matrix4(), (m) => (Math.abs(m.y) > BALL_R * 0.88 ? panels[0] : panels[Math.floor(((Math.atan2(m.z, m.x) + Math.PI) / (Math.PI * 2)) * 8) % 4]!));
+  // A pig's bladder in stitched brown leather (28 Dec: was a beach ball): four panels, each scuffed its own way, three raised seams.
+  const geo = new THREE.SphereGeometry(BALL_R, 16, 10);
+  const hide = mixCol('walnut', 'oak', 0.45);
+  const panels = [hide, hide.clone().multiplyScalar(0.84), mixCol('oak', 'tan', 0.25), hide.clone().multiplyScalar(0.93)] as const;
+  pushGeo(t, geo, new THREE.Matrix4(), (m, _n, i) => (i % 17 === 5 ? panels[2] : panels[Math.floor(((Math.atan2(m.z, m.x) + Math.PI) / (Math.PI * 2)) * 4) % 4 === 2 ? 1 : (m.x > 0) === (m.y > 0) ? 0 : 3]!));
   geo.dispose();
-  const mesh = new THREE.Mesh(triGeometry(t), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }));
+  const seam = new THREE.TorusGeometry(BALL_R * 0.995, 0.011, 4, 20);
+  for (const [x, y] of [[0, 0], [Math.PI / 2, 0], [0, Math.PI / 2]] as const) pushGeo(t, seam, new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(x, y, 0)), mixCol('sand', 'oak', 0.4));
+  seam.dispose();
+  const mesh = new THREE.Mesh(triGeometry(t), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }));
   mesh.castShadow = true;
   mesh.name = 'park-ball';
   parent.add(mesh);
