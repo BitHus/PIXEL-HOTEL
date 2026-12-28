@@ -85,6 +85,10 @@
 #ui .sb-plus { font-size: 26px; line-height: 1; color: var(--ui-soft, #c0a98a); }
 #ui .sb-bar { position: absolute; left: 6px; right: 6px; bottom: 4px; height: 5px; border-radius: 3px; background: linear-gradient(90deg, #feae34 var(--p), #181425 var(--p)); box-shadow: 0 0 0 1px #181425; }
 #ui .sb-slot:has(.sb-bar) .slot-n { bottom: 9px; }
+/* What one is worth now, and at its next stage. */
+#ui .sb-worth { display: flex; align-items: center; justify-content: center; gap: 3px; font-size: 14px; line-height: 1; white-space: nowrap; color: #ffffff; }
+#ui .sb-worth .gem-img { width: 16px; height: 16px; }
+#ui .sb-then { color: var(--ui-accent, #feae34); }
 #ui .sb-note { font-size: 12px; line-height: 1.15; text-align: center; }
 #ui .sb-slot.pop { animation: sb-pop 0.24s ease-out; }
 @keyframes sb-pop { 40% { transform: scale(1.16); } }

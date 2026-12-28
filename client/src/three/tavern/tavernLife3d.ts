@@ -9,14 +9,14 @@ import { queueMaxOf, showTray } from './pitcher3d.ts';
 import { ORDERS_LEARN_RENOWN } from '../../ui/ordersStripLogic.ts';
 import { RAMP_START_TOAST } from './renownText.ts';
 import {
-  NO_GUEST, TRAY_MAX, trayFull, tapCards, tapOf, OVEN_UID, BARREL_REACH_PX, barrels, stoves, type DrinkId, type FoodId, type CropId, bagDishes, brewOf, brewReady, brewReadyInMs, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestPatience, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
-  standPointFor, tapCapOf, stashPieces, stashPoint, houseGlance, innDoorSpots, supplyGoal, supplyHint, isRestock, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, firstGuestsPatient, secondTableOpen, tavernSeats, kitchenZone, type FurnitureItem, type GameAPI, type MaterialId, type MenuRowView, type Point, type Room,
+  NO_GUEST, stoveBatchMaxOf, TRAY_MAX, trayFull, tapCards, tapOf, OVEN_UID, BARREL_REACH_PX, barrels, stoves, type DrinkId, type FoodId, type CropId, bagDishes, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestPatience, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
+  standPointFor, tapCapOf, stashPieces, stashPoint, houseGlance, innDoorSpots, supplyGoal, supplyHint, isRestock, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, isFoodId, firstGuestsPatient, secondTableOpen, tavernSeats, kitchenZone, type FurnitureItem, type GameAPI, type MaterialId, type MenuRowView, type Point, type Room,
   paletteColor,
   BAR_PATIENCE_WARN_MS,
 } from '@pixel-hotel/shared';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Panels } from '../../ui/panels.ts';
-import type { Toast } from '../../ui/toast.ts';
+import type { Toast, ToastAction } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { hatchStocked } from './hatchStocked.ts';
 import { catchSupper } from '../game/catchSupper.ts';
@@ -25,7 +25,9 @@ import { tapFill } from './tapCarry.ts';
 import { plateSpot, carryFill } from './hatchCarry.ts';
 import { servePlate } from './servePlate.ts';
 import { cookTimeText } from '../../ui/cookingPanel.ts';
-import { brewFoam } from './brewBubbles.ts';
+import { brewFoam, brewKnock } from './brewBubbles.ts';
+import { busyBarrel, busyStove, type BusyMachine } from './busyVisit.ts';
+import { cookWalk } from './cookWalk.ts';
 import { brewWalk } from './brewWalk.ts';
 import { tapBrew } from './tapBrew.ts';
 import { favouriteStop } from './prepareFavourite.ts';
@@ -107,7 +109,7 @@ import { setupVisitors3d } from './visitors3d.ts';
 import { moneyFly } from '../fx/moneyFly3d.ts';
 import { loadPrefs } from '../../api/prefs.ts';
 import { flyCarryArc } from './carryArc3d.ts';
-import { autoCarryOn, autoCarryTarget, secondStopHint, spareTrayHint } from './serveLoop.ts';
+import { autoCarryOn, autoCarryTarget, rescueGuest, secondStopHint, spareTrayItem } from './serveLoop.ts';
 import { createPresence } from './presence.ts';
 import { pourArrived } from './pourArrive.ts';
 import { reducedMotion, U } from '../kit.ts';
@@ -564,6 +566,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       const target = (stop && 'target' in stop ? stop.target : undefined) ?? all.find((i) => i.uid === need.machineUid) ?? all[0];
       if (!target) return toast(drink ? 'Place a brewing barrel first.' : 'Place a stove first.');
       h.panels.close();
+      if (drink ? barrelBusy(target.uid, need.item as DrinkId) : stoveBusy(target.uid, need.item as FoodId)) return;
       walkNear(target, drink ? BARREL_REACH_PX : STOVE_REACH_PX, drink ? 'barrel' : 'stove', () => {
         const route = me.c.route;
         void store.refresh().then(() => {
@@ -587,6 +590,16 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         const fresh = plan();
         return fresh?.barrel.uid === visit.barrel.uid && fresh.readyAt === visit.readyAt;
       };
+      // Still brewing: the panel says how long, and the way goes to a free barrel instead of to the busy one.
+      const busy = busyBarrel(visit.barrel.uid, room.items, store.view, Date.now(), me.pos);
+      if (busy) {
+        const { free } = busy;
+        return { line: busyText(busy), ...(free ? { label: 'Use free barrel', run() {
+          if (!here() || h.panels.open !== 'taps') return;
+          h.panels.close();
+          toBarrel(free, visit.drink);
+        } } : {}) };
+      }
       return { label: visit.label, run() {
         if (!here() || h.panels.open !== 'taps') return;
         if (!sameBatch()) return toast('Check the tap and barrel again.');
@@ -685,9 +698,11 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         const ready = () => here() && intent === serveIntent && me.c.route === route && !me.c.walking
           && !h.panels.open && guests.shown && !pour.control.waiting ? store.view : null;
         const plate = !enable && !drink && fill.qty === 1 ? servePlate(item, ready, id => tapGuest(id, true)) : undefined;
-        toast(enable ? result + ' Off menu.' : result, enable ?? plate ?? action);
+        toast(enable ? result + ' Off menu.' : result, enable ?? plate ?? againAction(item) ?? action);
       }, true, item);
     },
+    roomFor: (item, qty) => (isDrinkId(item) ? tapFill(room.items, store.view, item, qty, qty, tapCapOf(store.skills)) : isFoodId(item) ? carryFill(room.items, store.view, item, qty, qty) : null) !== null,
+    again: (item) => againAction(item),
     panels: h.panels,
     chopFirst: (stoveUid, food) => {
       if (!chop.wants(stoveUid, food)) return null;
@@ -734,6 +749,71 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     },
     chipRelease: () => pour.control.holdEnd(),
   });
+  // NO WALK FOR NOTHING (28 Dec, busyVisit.ts): a machine at work answers where you stand; a free one is one tap further.
+  const busyText = (b: BusyMachine): string => `${getMaterialType(b.item).name} is ${isDrinkId(b.item) ? 'brewing' : 'cooking'}: ready in ${cookTimeText(b.leftMs)}.`;
+  const toBarrel = (barrel: FurnitureItem, drink?: DrinkId): void => {
+    if (!barrelBusy(barrel.uid, drink)) walkNear(barrel, BARREL_REACH_PX, 'barrel', () => void barrelArrived(barrel.uid, drink));
+  };
+  function barrelBusy(uid: number, drink?: DrinkId): boolean {
+    const busy = busyBarrel(uid, room.items, store.view, Date.now(), me.pos);
+    if (!busy) return false;
+    const { free } = busy;
+    if (!me.c.walking && !me.c.seated) faceItem(uid);
+    audio3d.cask('knock', 'fresh');
+    brewKnock(room, uid, h.particles);
+    toast(busyText(busy), free ? { label: 'Use free barrel', run: () => { if (inTavernNow() && !h.panels.open) toBarrel(free, drink); } } : undefined);
+    return true;
+  }
+  function stoveBusy(uid: number, food?: FoodId): boolean {
+    const busy = busyStove(uid, room.items, store.view, Date.now(), me.pos, store.skills);
+    if (!busy) return false;
+    const { free } = busy;
+    if (!me.c.walking && !me.c.seated) faceItem(uid);
+    audio3d.kitchenCue('pan');
+    toast(busyText(busy), free ? { label: 'Use free stove', run: () => {
+      if (!inTavernNow() || h.panels.open || stoveBusy(free.uid, food)) return;
+      walkNear(free, STOVE_REACH_PX, 'stove', () => { if (cookOf(store.view.cooks, free.uid)) void stoveArrived(free.uid); else panels.openCooking(free.uid, food); });
+    } } : undefined);
+    return true;
+  }
+  // AGAIN IN THE ROOM (28 Dec, plan 625 point 4): what was just taken or put on tap, once more, without going through the recipes.
+  function againAction(item: MaterialId): ToastAction | undefined {
+    const trip = carryTrip, roomId = store.view.roomId;
+    const here = () => trip === carryTrip && roomNow().id === roomId && inTavernNow();
+    const drink = isDrinkId(item) ? item : null;
+    const food = isFoodId(item) ? item : null;
+    const plan = (uid?: number): { to: FurnitureItem; qty: number } | undefined => {
+      if (!here() || pour.control.waiting) return;
+      if (drink) {
+        const to = brewWalk(room.items, store.view, store.inv.materials, drink, false, me.pos, uid);
+        return to && { to, qty: 1 };
+      }
+      const last = food && panels.lastBatch(food);
+      const next = last && cookWalk(room.items, store.view, store.inv.materials, last, stoveBatchMaxOf(store.skills), me.pos, uid);
+      return next ? { to: next.stove, qty: next.qty } : undefined;
+    };
+    if (!plan()) return;
+    const what = drink ? 'barrel' : 'stove';
+    const changed = () => toast(`Check the ${what} and ingredients again.`);
+    let used = false;
+    return { label: drink ? 'Brew again' : 'Cook again', keepDuringDoubleTap: true, run() {
+      if (used || !here()) return;
+      used = true;
+      const first = plan();
+      if (!first) return changed();
+      if (h.panels.open) h.panels.close();
+      walkNear(first.to, drink ? BARREL_REACH_PX : STOVE_REACH_PX, what, () => {
+        const route = me.c.route;
+        void store.refresh().then(() => {
+          if (!here() || h.panels.open || me.c.walking || route !== me.c.route) return;
+          const now = plan(first.to.uid);
+          if (!now) return changed();
+          if (drink) panels.brewAgain(now.to.uid, drink);
+          else if (food) panels.cookAgain(now.to.uid, food, now.qty);
+        });
+      });
+    } };
+  }
   const faceItem = (uid: number): void => {
     const c = room.centreOf(uid);
     if (c && Math.hypot(c.x - me.pos.x, c.y - me.pos.y) > 2) me.c.face(Math.atan2(c.x - me.pos.x, c.y - me.pos.y));
@@ -1024,6 +1104,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   // All entry points share one collection path and its existing Carry to hatch action.
   const oneCollect = collectGuard();
   const visitStove = (stove: FurnitureItem, tableUid?: number, supper?: Supper): void => {
+    if (tableUid === undefined && !supper && stoveBusy(stove.uid)) return;
     walkNear(stove, STOVE_REACH_PX, 'stove', () => {
       void oneCollect.run(stove.uid, () => stoveArrived(stove.uid, tableUid, supper));
     });
@@ -1054,8 +1135,9 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       }
     }
     const now = brewOf(store.view.brews, uid);
-    if (now) toast(`${getMaterialType(now.drink).name} is brewing: ready in ${cookTimeText(brewReadyInMs(now, Date.now()))}.`);
-    else panels.openBrewing(uid, drink, from);
+    if (now) {
+      if (!barrelBusy(uid, drink)) toast(`${getMaterialType(now.drink).name} is almost ready.`);
+    } else panels.openBrewing(uid, drink, from);
     return false;
   });
 
@@ -1197,9 +1279,18 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         const inTavern = inTavernNow();
         // 27 Dec: nor for a guest whose wait ran out while you were elsewhere and you have only just walked back in.
         if (!inTavern || presence.look(performance.now(), true) < BAR_PATIENCE_WARN_MS) break;
-        const hint = spareTrayHint(e.guestId, { guests: previousGuests, tray: store.view.tray });
-        if (hint) {
-          toast(hint);
+        const spare = spareTrayItem(e.guestId, { guests: previousGuests, tray: store.view.tray });
+        if (spare) {
+          const name = getMaterialType(spare).name;
+          const next = rescueGuest(spare, store.view, e.guestId);
+          if (next === null) toast(`A guest left. Keep the ${name} for the next one.`);
+          else toast(`A guest left. Someone else wants the ${name}.`, { label: 'Serve it', keepDuringDoubleTap: true, run: () => {
+            if (!inTavernNow()) return;
+            // Whoever waits longest NOW: the one of a moment ago may be served or gone.
+            const now = rescueGuest(spare, store.view, e.guestId);
+            if (now === null) toast('Nobody waits for it now.');
+            else void serveTap(now);
+          } });
           break;
         }
         // CR7 (cold reader 8 Dec): a guest who leaves unserved says so (always while the tavern is new, then once a session).
@@ -1426,7 +1517,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     visit(uid: number): void {
       const item = room.items.find((i) => i.uid === uid);
       const type = item && getFurnitureType(item.typeId);
-      if (item && type?.brews) walkNear(item, BARREL_REACH_PX, 'barrel', () => void barrelArrived(uid));
+      if (item && type?.brews) toBarrel(item);
       else if (item && type?.cooks) visitStove(item);
       else chain.visit(uid);
     },
@@ -1539,7 +1630,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         return true;
       }
       if (item && type?.brews) {
-        walkNear(item, BARREL_REACH_PX, 'barrel', () => void barrelArrived(item.uid));
+        toBarrel(item);
         return true;
       }
       if (chain.tap(item, ray.ray)) return true;

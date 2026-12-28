@@ -516,3 +516,22 @@ it('allows retry and respects closing the barrel while the request is pending', 
   expect(t.panels.open).toBe('');
   expect(t.menu.setTab).not.toHaveBeenCalled();
 });
+
+it('AGAIN: a collected batch offers the same brew once more only when no tap can take it', () => {
+  const state = createNewPlayer();
+  const toast = vi.fn();
+  const roomFor = vi.fn(() => true), run = vi.fn(), carryBatch = vi.fn();
+  const host = createTavernPanels({} as HTMLElement, {
+    api: {}, panels: { open: null, add: vi.fn() }, toast, items: () => state.items, room: () => state.rooms.find(r => r.id === state.tavern.roomId),
+    roomFor, again: () => ({ label: 'Brew again', run }), carryBatch,
+    store: { view: { ...state.tavern, caskCaps: {}, lastLoaded: {} }, inv: state.player, player: state.player },
+  } as unknown as TavernPanelHooks);
+  host.collected({ drink: 'root_ale', mugs: 7 });
+  expect(toast.mock.calls.at(-1)![1].label).toBe('Carry to tap');
+  roomFor.mockReturnValue(false);
+  host.collected({ drink: 'root_ale', mugs: 7 });
+  expect(toast.mock.calls.at(-1)![0]).toBe('7 × Root ale in your bag. The taps are full.');
+  toast.mock.calls.at(-1)![1].run();
+  expect(run).toHaveBeenCalledOnce();
+  expect(carryBatch).not.toHaveBeenCalled();
+});

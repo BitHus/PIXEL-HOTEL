@@ -12,6 +12,7 @@ import { bagIcon } from '../game/inventoryDrawer3d.ts';
 import { inventoryEntries, type InvEntry } from '../game/inventoryModel3d.ts';
 import { reducedMotion } from '../kit.ts';
 import { el, textButton } from '../../ui/dom.ts';
+import { gemImg } from '../../ui/panelShell.ts';
 import { buildSlot } from '../../ui/slot.ts';
 import { slotCountText, slotLabel } from '../../ui/slotModel.ts';
 import { dropSlots, fitsFirst, type Fit } from './stationFit.ts';
@@ -26,6 +27,8 @@ export interface StationSlot {
   count: number;
   /** One short line under it ('Vintage in 2 h'). */
   note?: string;
+  /** What one of it is worth in gems now, and at the next stage (null = this is the best here). */
+  worth?: { now: number; next: number | null };
   /** 0..1: a bar under the picture. */
   progress?: number;
   /** As good as it gets here: a gold rim. */
@@ -200,7 +203,7 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
     line.replaceChildren(el('span', '', l.line), ...(l.label && l.run ? [textButton(l.label, () => lineText().run?.(), 'primary sb-need')] : []));
     slotsEl.replaceChildren(
       ...slots.map((s) => {
-        const b = buildSlot({ cls: `sb-slot${s.done ? ' done' : ''}${s.slot === picked ? ' on' : ''}`, icon: s.icon, count: s.count, alwaysCount: true, label: s.icon ? `${s.count} ${s.name}. ${s.note ?? ''} ${s.act ?? 'Tap to take it back'}` : h.empty });
+        const b = buildSlot({ cls: `sb-slot${s.done ? ' done' : ''}${s.slot === picked ? ' on' : ''}`, icon: s.icon, count: s.count, alwaysCount: true, label: s.icon ? `${s.count} ${s.name}. ${s.note ?? ''}${s.worth ? ` Worth ${s.worth.now} gems each${s.worth.next === null ? '' : `, then ${s.worth.next}`}.` : ''} ${s.act ?? 'Tap to take it back'}` : h.empty });
         b.dataset.slot = String(s.slot);
         if (!s.icon && !s.out) b.append(el('span', 'sb-plus', '+'));
         if (s.progress !== undefined && s.icon) {
@@ -209,7 +212,9 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
           b.append(bar);
         }
         const cell = el('div', 'sb-cell');
-        cell.append(b, ...(s.note ? [el('span', 'sb-note', s.note)] : []));
+        const worth = s.worth && el('span', 'sb-worth');
+        if (worth && s.worth) worth.append(gemImg(), String(s.worth.now), ...(s.worth.next === null ? [] : [el('span', 'sb-then', `› ${s.worth.next}`)]));
+        cell.append(b, ...(worth ? [worth] : []), ...(s.note ? [el('span', 'sb-note', s.note)] : []));
         return cell;
       }),
     );
