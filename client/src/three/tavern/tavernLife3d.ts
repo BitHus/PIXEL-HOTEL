@@ -313,10 +313,12 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   };
   const barLooks = new BarLooks3d(h.scene, room);
   // MIDWINTER LIGHTS: a candle on each table and a few guests in winter clothes, only while the season look is on (no light rig change).
+  // JANUARY 28 DEC: a calm winter keeps the warm clothes; the festival's candles are packed away.
   const candles = new TableCandles3d(h.scene, room);
   const season = await api.getSeason();
   guests.winter = season !== null;
-  candles.setSeason(season !== null);
+  const festive = season?.festive === true;
+  candles.setSeason(festive);
   // MIDWINTER FEAST: an order lights the next candle on that table; all three lit = tap them and raise a toast with the guests (a moment, no pay).
   const feast = new FeastCandles3d({
     scene: h.scene, candles, particles: h.particles, say: (text) => toast(text),
@@ -330,7 +332,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       guests.react(at, 8, 'cheer', FEAST_TOAST_MS);
     },
   });
-  feast.setSeason(season !== null);
+  feast.setSeason(festive);
   // D26 TAVERN MOMENTS: closing dims the room, opening lights the candles one by one; the tip jar on the bar (moments3d.ts).
   const moments = new TavernMoments3d({ scene: h.scene, room, ui: h.ui });
   let menuRows: readonly MenuRowView[] = [];

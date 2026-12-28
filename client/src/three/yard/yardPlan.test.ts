@@ -17,7 +17,7 @@ const ROOMS: [string, YardRoom][] = [
 
 describe.each(ROOMS)('the yard of %s', (_n, room) => {
   const plan = planYard(room);
-  const winter = yardPieces(plan, room, { snow: true, season: 'winter' });
+  const winter = yardPieces(plan, room, { snow: true, season: 'winter', festive: true });
   winter.updateMatrixWorld(true);
   const pieces = winter.children.filter((g) => g.name !== 'ground');
 

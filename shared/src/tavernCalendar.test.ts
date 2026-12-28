@@ -29,6 +29,8 @@ describe('tavern calendar wall (D-TR7)', () => {
     expect(wall[3]!.festivals[0]!.when).toBe('all week');
     expect(wall[4]!.festivals[0]!.when).toBe('until Tue 5 Jan');
     expect(festivals().some((f) => f.id === 'midwinter')).toBe(true);
+    // January is weather: no date to watch on the wall.
+    expect(calendarWall(at('2027-01-11T00:00:00Z'), 3).flatMap((w) => w.festivals)).toEqual([]);
   });
 
   it('a short festival inside one week names its days', () => {

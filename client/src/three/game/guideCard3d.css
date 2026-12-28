@@ -225,6 +225,9 @@ body.in-crypt3d #ui .g2.ui-panel, body.in-mine3d #ui .g2.ui-panel { display: non
 #ui .g2.g2-talk .g2-head { flex-direction: column; align-items: stretch; gap: 2px; }
 #ui .g2.g2-talk .g2-text { display: block; font-size: 16px; line-height: 20px; color: var(--ui-cream, #ead4aa); }
 #ui .g2.g2-talk .g2-dots { display: none; }
+/* 28 DEC: what to do now stays readable under his words. */
+#ui .g2-todo { display: block; margin-top: 4px; font-size: 14px; line-height: 18px; color: var(--ui-accent, #feae34); }
+#ui .g2-todo[hidden] { display: none; }
 #ui .g2-talkrow { display: flex; flex: 1 1 100%; justify-content: flex-end; gap: 8px; }
 #ui .g2.ui-panel .g2-talkrow .btn { height: 44px; min-height: 44px; min-width: 84px; margin: 0; padding: 0 16px; display: flex; align-items: center; justify-content: center; text-align: center; border-radius: var(--r-full); font-size: 15px; }
 #ui .g2.ui-panel .g2-talkrow .btn.g2-talkskip { min-width: 44px; box-shadow: none; color: var(--ui-muted); font-size: 13px; }

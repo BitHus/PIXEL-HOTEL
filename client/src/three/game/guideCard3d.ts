@@ -94,8 +94,11 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
   gesture.append(el('i', 'g2-gesture-a'), el('i', 'g2-gesture-b'));
   gesture.hidden = true;
   head.append(text);
+  // 28 DEC: under a line of the frog's story what to do now (the step's own line), so a story never hides the task.
+  const todo = el('span', 'g2-todo');
+  todo.hidden = true;
   const main = el('span', 'g2-main');
-  main.append(head, waitLine, cropLine, dotsRow);
+  main.append(head, todo, waitLine, cropLine, dotsRow);
   const more = el('div', 'g2-more');
   const hintLine = el('div', 'g2-hint');
   hintLine.hidden = true;
@@ -307,8 +310,8 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     card.classList.toggle('g2-quiet', !open && (hush || ((awaySaid === 'said' || quiet) && cheerText === null)));
   }
 
-  /** The card as the frog's speech bubble; the step's line, dots and lists wait. */
-  function drawTalk(t: GuideTalk): void {
+  /** The card as the frog's speech bubble, with the step's line (`task`, null = no step) under it; the dots and lists wait. */
+  function drawTalk(t: GuideTalk, task: string | null = null): void {
     card.classList.remove('open', 'forced', 'pinned', 'g2-cheer', 'g2-turn', 'g2-quiet');
     card.classList.add('g2-talk');
     who.hidden = talkRow.hidden = false;
@@ -316,20 +319,29 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     text.textContent = t.line;
     talkNext.textContent = t.next;
     talkSkip.hidden = !t.more;
+    todo.hidden = task === null;
+    todo.textContent = task ?? '';
     waitLine.hidden = cropLine.hidden = gesture.hidden = true;
     face.setBig(true);
-    announceGuideLine(status, t.line);
+    announceGuideLine(status, task === null ? t.line : `${t.line} ${task}`);
   }
   function endTalk(): void {
     card.classList.remove('g2-talk');
-    who.hidden = talkRow.hidden = true;
+    who.hidden = talkRow.hidden = todo.hidden = true;
   }
 
   function drawCard(state: GuideV2State, picked: string | null): void {
-    if (talk && cheerText === null) return drawTalk(talk);
-    endTalk();
     const phase = guideV2Phase(state);
     const cur = (picked ? guideV2Next(state, 99).find((n) => n.step.id === picked)?.step : null) ?? guideV2Forced(state) ?? (lead !== null && guideV2CanDoNow(state, lead) ? guideV2Step(lead) : null) ?? guideV2CurrentAside(state, aside) ?? guideV2Next(state, 1)[0]?.step ?? null;
+    const bonus = openBonus(state);
+    // F7a: on the square a step that lives elsewhere says where to travel (never "Hold to pour" with no tap in reach).
+    const line = override !== null && !square ? override : square ? square.text : bonus && cur && cur.id === bonus.stepId && phase === 'free' ? bonus.bonus.text : (cur ? walkLine(cur.id, moveModeOf(), cur.text, touchNow()) : 'Nothing to do right now');
+    // S-9: a tavern step (Cook a dish) says where to go while you are away from the tavern rooms (land, lake, crypt, mine), not the station name.
+    const tavernStep = cur?.target?.kind === 'building' && (cur.target as { building?: string }).building === 'tavern';
+    // CALM UI 17 Dec (tester 17: pill "To the tavern", card "Tap the barrel"): away from the tavern the card and the pill say the same.
+    const goTavern = override === null && !square && tavernStep && awayFromTavern();
+    if (talk && cheerText === null) return drawTalk(talk, cur ? (goTavern ? GO_TAVERN_LINE : line) : null);
+    endTalk();
     // I2d (owner 3 Dec): until the first pour the card unfolds itself, only in the tavern (TESTER 3 DEC 2: never on the land, square or
     // lake). TESTER 3 DEC EVENING #4: it held open as a big list through the pour and the serve; now it unfolds once per NEW step and
     // folds itself after GUIDE_V2_AUTO_FOLD_MS or at the player's first world press (guideAutoFold.ts).
@@ -351,13 +363,6 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
       window.clearTimeout(foldTimer);
       foldTimer = window.setTimeout(autoFold, GUIDE_V2_AUTO_FOLD_MS);
     }
-    const bonus = openBonus(state);
-    // F7a: on the square a step that lives elsewhere says where to travel (never "Hold to pour" with no tap in reach).
-    const line = override !== null && !square ? override : square ? square.text : bonus && cur && cur.id === bonus.stepId && phase === 'free' ? bonus.bonus.text : (cur ? walkLine(cur.id, moveModeOf(), cur.text, touchNow()) : 'Nothing to do right now');
-    // S-9: a tavern step (Cook a dish) says where to go while you are away from the tavern rooms (land, lake, crypt, mine), not the station name.
-    const tavernStep = cur?.target?.kind === 'building' && (cur.target as { building?: string }).building === 'tavern';
-    // CALM UI 17 Dec (tester 17: pill "To the tavern", card "Tap the barrel"): away from the tavern the card and the pill say the same.
-    const goTavern = override === null && !square && tavernStep && awayFromTavern();
     text.textContent = goTavern ? GO_TAVERN_LINE : line;
     sayAway(goTavern || (square !== null && (h.roaming?.() ?? false)));
     gesture.hidden = !(cur?.id === 'turn' && override === null && square === null && cheerText === null);

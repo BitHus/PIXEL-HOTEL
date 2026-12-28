@@ -1,4 +1,4 @@
-// THE FROG'S STORY (owner 22 Dec: the first steps become a storyline with the frog; 23 Dec chapter 1). Pure: which talk is due now. The words
+// THE FROG'S STORY (owner 22 Dec: the first steps become a storyline with the frog; 23 Dec chapter 1, 28 Dec chapters 2 to 4). Pure: which talk is due now. The words
 // are data (shared/data/frogStory.json), the steps stay in guideV2.json; what was told lives in the guide's own state (GuideV2State.told, on
 // the device, no SAVE bump), so a new game, a replay and an account reset start the story over together with the steps.
 import data from '../data/frogStory.json';
@@ -7,6 +7,8 @@ export interface FrogBeat {
   id: string;
   /** 'start' | 'now:<step id>' | 'done:<step id>' (guideV2.json). */
   when: string;
+  /** Also told on your land (default: only in the tavern). */
+  land?: boolean;
   lines: readonly string[];
 }
 export interface FrogChapter {
@@ -42,16 +44,25 @@ function met(when: string, n: FrogNow): boolean {
   return n.done.includes(step) && (n.current === null || n.order.indexOf(n.current) > n.order.indexOf(step));
 }
 
-/** The one talk that is due: the newest whose moment is here and that lies after everything told. Older ones are passed over, never queued. */
+const CHAPTER_ENDS: ReadonlySet<string> = new Set(FROG_CHAPTERS.filter((c) => c.beats.at(-1)!.when.startsWith('done:')).map((c) => c.beats.at(-1)!.id));
+
+/** The one talk that is due: the newest whose moment is here and that lies after everything told. Older ones are passed over, never queued,
+ * but for the talk that ends a chapter (it carries the story): that one comes first. */
 export function frogBeatDue(told: readonly string[], n: FrogNow): FrogBeat | null {
   const last = Math.max(-1, ...told.map((id) => FROG_BEAT_IDS.indexOf(id)));
-  return FROG_BEATS.filter((b, i) => i > last && met(b.when, n)).at(-1) ?? null;
+  const now = FROG_BEATS.filter((b, i) => i > last && met(b.when, n));
+  return now.find((b) => CHAPTER_ENDS.has(b.id)) ?? now.at(-1) ?? null;
 }
 
 /** 23 DEC: a talk that asks for the step on the card ('now:') is over once that step is done or skipped (`past`): 'wake the ember' is not said to a burning fire. */
 export function frogBeatOver(beatId: string, past: readonly string[]): boolean {
   const [kind, step = ''] = (FROG_BEATS.find((b) => b.id === beatId)?.when ?? '').split(':');
   return kind === 'now' && past.includes(step);
+}
+
+/** May this talk be told where the player is? */
+export function frogBeatHere(beatId: string, at: { tavern: boolean; land: boolean }): boolean {
+  return at.tavern || (at.land && FROG_BEATS.some((b) => b.id === beatId && b.land === true));
 }
 
 /** The chapter a talk belongs to. */

@@ -9,7 +9,7 @@ import { BUILD_CELL, SQUARE_H, SQUARE_W } from './config.ts';
 import { poseAtCell } from './furniture.ts';
 import type { PaletteName } from './palette.ts';
 import type { FurnitureItem, Point, Rect } from './types.ts';
-import { seasonAt, type SeasonId } from './seasons.ts';
+import { SEASONS, seasonAt, type SeasonId } from './seasons.ts';
 
 export interface FestivalCell {
   col: number;
@@ -39,6 +39,8 @@ export interface SquareFestival {
   stall?: FestivalStall;
   /** The festival is over and only its booth still stands (left-over tickets): no tree, snow or map marks. */
   stallOnly?: boolean;
+  /** The booth of a festival that is over stands here for left-over tickets (alone, or in the calm season after it); `line` says so. */
+  leftover?: boolean;
 }
 
 /** BIG-ALL-6 EVENT STALL: where the event's booth stands and what it is. Looks + a way in only: it sells nothing itself (a tap opens
@@ -68,14 +70,21 @@ export function festivalWithStall(f: SquareFestival | null, stallOpen: boolean):
   return rest;
 }
 
-/** The square's dressing of a visit: the festival of the day (its booth only while the event stall is open), or, after the festival, just
- * the booth for a player who still has tickets to spend. `stall` = the event stall's view (null = unknown: shut). */
+/** The square's dressing of a visit: the festival of the day (its booth only while the event stall is open), or, after the festival, the
+ * booth for a player who still has tickets to spend (in the snow of the calm season after it, or alone). `stall` = the event stall's view (null = unknown: shut). */
 export function festivalOfVisit(f: SquareFestival | null, stall: { open: boolean; leftover: boolean } | null, event = 'midwinter'): SquareFestival | null {
-  if (f) return festivalWithStall(f, f.stall?.event === event && stall?.open === true);
+  if (f?.stall) return festivalWithStall(f, f.stall.event === event && stall?.open === true);
   const over = stall?.open && stall.leftover ? SQUARE_FESTIVALS.find((x) => x.stall?.event === event) : undefined;
-  if (!over?.stall) return null;
+  if (!over?.stall) return f;
+  // JANUARY: the town keeps its winter look and the old booth stands in it.
+  if (f) return { ...f, stall: over.stall, line: over.stall.leftLine, leftover: true };
   const { banner: _gone, ...rest } = over;
-  return { ...rest, snow: false, tree: null, line: over.stall.leftLine, stallOnly: true };
+  return { ...rest, snow: false, tree: null, line: over.stall.leftLine, stallOnly: true, leftover: true };
+}
+
+/** A real festival (news for the crier, the herald and the Today board)? A calm season such as January only dresses the town. */
+export function isFestival(f: Pick<SquareFestival, 'season'> | null): boolean {
+  return f !== null && SEASONS.some((s) => s.id === f.season && s.look.festive);
 }
 
 /** The booth's footprint (px), like stallRect. */

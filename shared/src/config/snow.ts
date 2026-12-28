@@ -22,7 +22,8 @@ export const SNOW_GAP_MS = 450;
 export const SNOW_BURST = 6;
 export const SNOW_BURST_WINDOW_MS = 10_000;
 /** THE SNOW PILE: the preferred cell, counted from the square's arrival spot (cells), and how far (cells) it may move to find a free one. */
-export const SNOW_PILE_FROM_ARRIVAL = { dc: 4, dr: -3 } as const;
+/* 28 DEC: beside the lane in from the arch; it lay behind the Parcel Counter, whose awning hid it and took the taps. */
+export const SNOW_PILE_FROM_ARRIVAL = { dc: 1, dr: -2 } as const;
 export const SNOW_PILE_SEARCH_CELLS = 6;
 /** The snowman's stages: 0 = only the pile, 1 = the big ball, 2 = + the body, 3 = + the head (done). A hat is a 4th, optional tap. */
 export const SNOWMAN_STAGES = 3;

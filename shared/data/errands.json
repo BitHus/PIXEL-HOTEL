@@ -321,6 +321,32 @@
         "id": "abel_furrow", "name": "Abel Furrow", "role": "Miller's lad", "favourite": "barley_broth", "tastes": ["roasted_turnip", "root_ale"], "lookSeed": 7323,
         "lines": { "arrive": ["Flour all over me again.", "The wheel stopped. My turn to rest."], "fav": ["Barley broth, warm and thick.", "That fills a lad up."], "plain": ["Tasty.", "Thanks a lot."] }
       }
+    },
+    {
+      "id": "errand_flora",
+      "name": "Flora Lumm",
+      "role": "Lamplighter",
+      "ask": { "carrot_soup": 1 },
+      "askLine": "Thirty lamps to light and my fingers are stiff. Could you spare a carrot soup?",
+      "thanks": "Flora's note: 'Warm hands, steady flame. Your street gets the brightest lamp.'",
+      "gift": "lamp",
+      "regular": {
+        "id": "flora_lumm", "name": "Flora Lumm", "role": "Lamplighter", "favourite": "carrot_soup", "tastes": ["root_ale", "roasted_turnip"], "lookSeed": 7424,
+        "lines": { "arrive": ["All lit. Now it is my turn to sit.", "I saw your window from the bridge."], "fav": ["Carrot soup! I can feel my fingers.", "It glows, look at it."], "plain": ["Lovely, thank you.", "That will do nicely."] }
+      }
+    },
+    {
+      "id": "errand_bram",
+      "name": "Bram Alder",
+      "role": "Woodcutter",
+      "ask": { "potato_stew": 1 },
+      "askLine": "Chopping since breakfast, and breakfast was small. A bowl of potato stew, maybe?",
+      "thanks": "Bram's note: 'Ate it on a tree stump, still hot. I will come and sit on a chair.'",
+      "gift": "crate",
+      "regular": {
+        "id": "bram_alder", "name": "Bram Alder", "role": "Woodcutter", "favourite": "potato_stew", "tastes": ["root_ale", "carrot_soup"], "lookSeed": 7525,
+        "lines": { "arrive": ["Sawdust in my beard. Pay it no mind.", "I followed the smell of your fire."], "fav": ["Stew! Sticks to the ribs.", "Worth the walk, this."], "plain": ["Good and warm.", "Thanks, friend."] }
+      }
     }
   ]
 }

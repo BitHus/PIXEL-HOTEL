@@ -1,4 +1,4 @@
-// D20 MIDWINTER NOW (ROADMAP D20, IDEAS-14DEC R6): snow play on the castle square while the season is Midwinter. LOOK ONLY: a snowball does
+// D20 MIDWINTER NOW (ROADMAP D20, IDEAS-14DEC R6): snow play on the castle square while a season brings snow (Midwinter, January). LOOK ONLY: a snowball does
 // nothing but fun (no damage, no reward, no money, nothing saved) and the snowman is gone when you leave the square. Pure: time is passed
 // in, no rng. Numbers: config/snow.ts. The client (client/src/three/square/snow3d.ts) draws what these say.
 import {
@@ -20,12 +20,12 @@ import {
 } from './config/snow.ts';
 import { getClothing } from './clothing.ts';
 import type { NavGrid } from './nav.ts';
-import { seasonAt } from './seasons.ts';
+import { seasonLookAt } from './seasons.ts';
 import type { Point } from './types.ts';
 
-/** True while snow play is on: the season of `atMs` is Midwinter (the season helper; `force` = the ?season= override, never past the kill switch). */
+/** True while snow play is on: the season of `atMs` brings snow (the season helper; `force` = the ?season= override, never past the kill switch). */
 export function snowPlayOn(atMs: number, force: string | null = null): boolean {
-  return seasonAt(atMs, force)?.id === 'midwinter';
+  return (seasonLookAt(atMs, force)?.snow ?? 0) > 0;
 }
 
 /** How charged a throw is (0..1) after holding for `heldMs`. */
@@ -126,6 +126,25 @@ export function snowmanTap(stage: SnowmanStage): SnowmanStage {
 export function snowmanHat(owned: readonly string[], worn: string | null | undefined): string | null {
   if (worn && getClothing(worn)?.slot === 'hat') return worn;
   return owned.find((id) => getClothing(id)?.slot === 'hat') ?? null;
+}
+
+/** The hats a finished snowman can try on, one per colour (only the colour shows on him): the worn one first, then as owned. */
+export function snowmanHats(owned: readonly string[], worn?: string | null): string[] {
+  const first = snowmanHat(owned, worn);
+  if (!first) return [];
+  const colours = new Set<string>();
+  return [first, ...owned].filter((id) => {
+    const t = getClothing(id);
+    const colour = t?.icon.colors?.[0] ?? '';
+    if (t?.slot !== 'hat' || colours.has(colour)) return false;
+    colours.add(colour);
+    return true;
+  });
+}
+
+/** The hat after `now` in the round (null = none on yet: the first); null when there is no hat at all. */
+export function nextSnowmanHat(hats: readonly string[], now: string | null): string | null {
+  return hats.length === 0 ? null : hats[(now === null ? 0 : hats.indexOf(now) + 1) % hats.length]!;
 }
 
 /**
