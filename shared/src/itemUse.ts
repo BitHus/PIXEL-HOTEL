@@ -75,7 +75,7 @@ export function cleanPetName(raw: string): string | null {
 }
 
 /** A piece that burns (a wick or a flame): lit and snuffed. Anything else that toggles (an orrery, a geode, a prism, a winch) wakes and rests. */
-const FLAME_WORDS = /\b(candles?|candelabra|lamp|lantern|torch|sconce|chandelier|brazier|wick)\b/i;
+const FLAME_WORDS = /\b(candles?|candelabr(?:a|um)|lamp|lantern|torch|sconce|chandelier|brazier|wick)\b/i;
 
 /** T13-5 (tester 13 Dec: "You snuff the nightpearl orrery."): the line of a toggled piece, by whether it burns. */
 export function toggleUseText(name: string, on: boolean): string {

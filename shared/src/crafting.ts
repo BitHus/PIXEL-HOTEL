@@ -23,6 +23,8 @@ import hearthSupperRecipes from '../data/recipesHearthSupper.json';
 import bakehouseRecipes from '../data/recipesBakehouse.json';
 // THE RACK SETS (28 Dec): 24 orders, three sets of eight.
 import rackSetRecipes from '../data/recipesRackSets.json';
+// THE VELVET PARLOUR (28 Dec): 8 orders, the rich red set.
+import parlourRecipes from '../data/recipesParlour.json';
 import { ITEM_SETS, itemSetOf, setFound, type ItemSet } from './moreItems.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
@@ -46,7 +48,7 @@ export interface Recipe {
   inputs: Partial<Record<MaterialId, number>>;
 }
 
-export const RECIPES = [...(recipeData as Recipe[]), ...(bedchamberRecipes as Recipe[]), ...(minerLodgeRecipes as Recipe[]), ...(fishersRestRecipes as Recipe[]), ...(bardsCornerRecipes as Recipe[]), ...(gardenBarnRecipes as Recipe[]), ...(bloomsRecipes as Recipe[]), ...(hearthSupperRecipes as Recipe[]), ...(bakehouseRecipes as Recipe[]), ...(rackSetRecipes as Recipe[])];
+export const RECIPES = [...(recipeData as Recipe[]), ...(bedchamberRecipes as Recipe[]), ...(minerLodgeRecipes as Recipe[]), ...(fishersRestRecipes as Recipe[]), ...(bardsCornerRecipes as Recipe[]), ...(gardenBarnRecipes as Recipe[]), ...(bloomsRecipes as Recipe[]), ...(hearthSupperRecipes as Recipe[]), ...(bakehouseRecipes as Recipe[]), ...(rackSetRecipes as Recipe[]), ...(parlourRecipes as Recipe[])];
 
 /** True for a recipe whose result is a stackable item (dyes, stained glass), made again and again like furniture. */
 export function makesItem(recipe: Recipe): boolean {

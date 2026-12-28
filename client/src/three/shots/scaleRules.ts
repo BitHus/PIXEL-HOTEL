@@ -15,6 +15,8 @@ const RULES: Readonly<Record<string, ScaleRule>> = {
   bakehouse_trough: { h: [0.85, 1.05], w: [1.6, 2], d: [0.7, 1], why: 'dough trough: its rim at the chest, for two arms deep in the dough' },
   armoury_gargoyle: { h: [0.85, 0.98], why: 'gargoyle: up to the shoulder' },
   alchemy_cauldron: { h: [0.7, 0.85], w: [0.9, 1], why: 'cauldron: a whole cell wide, rim at the belt' },
+  parlour_high_seat: { h: [2.05, 2.35], w: [1.6, 1.8], d: [1.6, 1.8], why: 'high seat: a step, a seat and a small roof, under two dolls high' },
+  parlour_candelabrum: { h: [1.45, 1.75], why: 'standing light: a little higher than the doll' },
   bed: { d: [1.9, 3.1], why: 'bed: the doll fits in it' },
 };
 export const ruleOf = (id: string): ScaleRule | undefined => RULES[id];

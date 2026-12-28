@@ -119,9 +119,14 @@ export const LODGE_PIECES: readonly string[] = ['lodge_mug', 'lodge_trap', 'lodg
 export const ARMOURY_PIECES: readonly string[] = ['armoury_shield', 'armoury_sword', 'armoury_mace', 'armoury_axe', 'armoury_crossbow', 'armoury_helm', 'armoury_horn', 'armoury_gargoyle'];
 export const ALCHEMY_PIECES: readonly string[] = ['alchemy_mortar', 'alchemy_flask', 'alchemy_book', 'alchemy_candle', 'alchemy_crystal', 'alchemy_raven', 'alchemy_cauldron', 'alchemy_egg'];
 
+/** THE VELVET PARLOUR (28 Dec, owner: "a set with more of that red cushion, or something that looks more expensive"): eight pieces of dark polished
+ *  oak, red velvet and gilt beside the plain tavern ones (shared/data/furniture/parlour.json + recipesParlour.json; client models/parlour.ts). Orders at
+ *  the Workshop for planks, cloth, red dye and your own bars; the high seat opens with the other seven. Never for sale, never by chance. */
+export const PARLOUR_PIECES: readonly string[] = ['parlour_stool', 'parlour_chair', 'parlour_rug', 'parlour_bench', 'parlour_table', 'parlour_settle', 'parlour_candelabrum', 'parlour_high_seat'];
+
 /** A set of furniture made from orders at the Workshop (Recipe.station 'order'). */
 export interface ItemSet {
-  id: 'bakehouse' | 'lodge' | 'armoury' | 'alchemy';
+  id: 'bakehouse' | 'lodge' | 'armoury' | 'alchemy' | 'parlour';
   name: string;
   /** One line over its orders. */
   text: string;
@@ -135,6 +140,7 @@ export const ITEM_SETS: readonly ItemSet[] = [
   { id: 'lodge', name: "The Hunter's Lodge", text: 'Trophies and trail gear, for wood, resin and bones you brought home.', source: 'Order at the Workshop', pieces: LODGE_PIECES },
   { id: 'armoury', name: 'The Old Armoury', text: 'Worn arms for the wall, for bars from your own forge.', source: 'Order at the Workshop', pieces: ARMOURY_PIECES },
   { id: 'alchemy', name: "The Alchemist's Corner", text: 'Strange things for a dark shelf, from garden, mine and crypt.', source: 'Order at the Workshop', pieces: ALCHEMY_PIECES },
+  { id: 'parlour', name: 'The Velvet Parlour', text: 'Dark oak, rich velvet and gilt, for cloth, dye and bars from your own forge.', source: 'Order at the Workshop', pieces: PARLOUR_PIECES },
 ];
 const SET_OF = new Map(ITEM_SETS.flatMap((s) => s.pieces.map((id) => [id, s] as const)));
 /** The set a piece belongs to. */

@@ -36,7 +36,7 @@ const KNOWN_IDS_AT: Record<number, string> = {
   81: '926:78cd059c', // THE HEARTHKEEPER SET: 4 clothing ids (repair never drops clothing), no new repair ids
   82: '928:52256f38', // + SHOWPIECES: 2 furniture types (stone_dragon, frog_butler); the kiwi is a material
   83: '929:e0b7c3e0', // + FOUR MESHY BEASTS: 1 furniture type (fire_dragon); the fox, the star ray and the sky serpent are materials
-  84: '961:1cdd8d36', // + THE OLD BAKEHOUSE: 8 furniture types (bakehouse_*) + THE RACK SETS: 24 (lodge_*, armoury_*, alchemy_*); 84 has not shipped yet
+  84: '961:1cdd8d36', // + THE OLD BAKEHOUSE: 8 furniture types (bakehouse_*) + THE RACK SETS: 24 (lodge_*, armoury_*, alchemy_*) + THE VELVET PARLOUR: 8 (parlour_*); 84 has not shipped yet
 };
 /** Bumps for a changed GameState shape only: these repeat the id list of the version before them. */
 const SHAPE_ONLY = [70, 72, 74, 76, 77, 79, 81];
@@ -54,7 +54,7 @@ describe('old client guard', () => {
     expect(Math.max(...Object.keys(KNOWN_IDS_AT).map(Number))).toBe(SAVE_VERSION);
   });
 
-  it('THE RACK SETS: a SAVE 83 save loads at 84 unchanged, and all 24 pieces survive repair, on the wall, on the floor and in the bag', () => {
+  it('THE RACK SETS + THE VELVET PARLOUR: a SAVE 83 save loads at 84 unchanged, and all 32 pieces survive repair, on the wall, on the floor and in the bag', () => {
     const pieces = ITEM_SETS.filter((s) => s.id !== 'bakehouse').flatMap((s) => s.pieces);
     const base = createNewPlayer(undefined, 1_000);
     const materials: Record<string, number> = {};
@@ -68,7 +68,7 @@ describe('old client guard', () => {
     expect(r.state).toEqual(old);
     let got = r.state;
     for (const id of pieces) got = craft(getRecipe(id), got, 3_000)!;
-    got = { ...got, items: got.items.map((i) => (i.typeId === 'alchemy_cauldron' ? { ...i, roomId: got.tavern.roomId, x: 160, y: 160 } : i)) };
+    got = { ...got, items: got.items.map((i) => (i.typeId === 'alchemy_cauldron' || i.typeId === 'parlour_high_seat' ? { ...i, roomId: got.tavern.roomId, x: i.typeId === 'alchemy_cauldron' ? 160 : 320, y: 160 } : i)) };
     const again = readSave(toSaveText(got, 5_000));
     expect(again).toMatchObject({ ok: true, migrated: false, dropped: 0 });
     expect(again.ok && pieces.filter((id) => again.state.items.some((i) => i.typeId === id))).toEqual(pieces);

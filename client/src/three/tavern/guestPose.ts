@@ -31,6 +31,7 @@ export function wantedItem(g: Guest): MaterialId | null {
 const SEAT_HEIGHT: Readonly<Record<string, number>> = {
   chair: 0.52, bar_stool: 0.68, hearth_stool: 0.52, plank_stool: 0.48, waiting_bench: 0.52, bench: 0.46, plank_bench: 0.46, trestle_bench: 0.46,
   blanket_chest: 0.62, minecart_bench: 0.69, market_barrel_seat: 0.69, heartwood_throne: 0.72, bone_throne: 0.64, grand_jelly_throne: 0.6,
+  parlour_stool: 0.68, parlour_chair: 0.54, parlour_bench: 0.5, parlour_settle: 0.54, parlour_high_seat: 0.72,
 };
 export function seatHeight(typeId: string | undefined): number | undefined {
   return typeId ? SEAT_HEIGHT[typeId] : undefined;

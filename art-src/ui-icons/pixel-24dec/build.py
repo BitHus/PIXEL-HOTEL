@@ -14,7 +14,7 @@ LIST = HERE / 'model-ids.txt'
 DARK = (0x18, 0x14, 0x25)
 COLOURS = 20
 # Drawn by hand (stations-25dec, brouwvat-27dec, shop-25dec, the ten Codex pictures of 28 Dec) or kept by the owner (the gem).
-HAND = {'keg_rack', 'brewing_barrel', 'stove', 'bar', 'straw_bale', 'stair_runner', 'gem', 'gems',
+HAND = {'keg_rack', 'brewing_barrel', 'stove', 'straw_bale', 'stair_runner', 'gem', 'gems',
         'candle_brim_helm', 'fish_tank', 'geode_pauldrons', 'grit_kerchief', 'landing_net', 'pearl_chandelier', 'rope_sandals', 'starseam_lantern',
         'starstep_boots', 'vigil_cloak'}
 LIFT = {'pet_kiwi': 0.78, 'pet_fox': 0.82, 'seaglass_heart': 0.8, 'bakehouse_loaf': 0.62, 'armoury_gargoyle': 0.8}  # id: brighter (1.2) when it sinks into the dark slot, darker when it fades on the cream card
