@@ -112,6 +112,13 @@ export const BAKEHOUSE_PIECES: readonly string[] = [
   'bakehouse_sack', 'bakehouse_peels', 'bakehouse_board', 'bakehouse_loaf', 'bakehouse_chest', 'bakehouse_crock', 'bakehouse_trough', 'bakehouse_oven',
 ];
 
+/** THE RACK SETS (28 Dec): 24 pieces in three sets of eight (shared/data/furniture/rackSets.json + recipesRackSets.json; client: one file per
+ *  set, models/showpieces.ts). Orders at the Workshop, paid with what you bring home: the lodge from woods, lake and crypt, the armoury from
+ *  mine and forge, the alchemist from garden, mine and crypt. The last piece of each opens with the other seven. Never for sale, never by chance. */
+export const LODGE_PIECES: readonly string[] = ['lodge_mug', 'lodge_trap', 'lodge_quiver', 'lodge_pack', 'lodge_pike', 'lodge_boar', 'lodge_bear', 'lodge_skull'];
+export const ARMOURY_PIECES: readonly string[] = ['armoury_shield', 'armoury_sword', 'armoury_mace', 'armoury_axe', 'armoury_crossbow', 'armoury_helm', 'armoury_horn', 'armoury_gargoyle'];
+export const ALCHEMY_PIECES: readonly string[] = ['alchemy_mortar', 'alchemy_flask', 'alchemy_book', 'alchemy_candle', 'alchemy_crystal', 'alchemy_raven', 'alchemy_cauldron', 'alchemy_egg'];
+
 /** THE VELVET PARLOUR (28 Dec, owner: "a set with more of that red cushion, or something that looks more expensive"): eight pieces of dark polished
  *  oak, red velvet and gilt beside the plain tavern ones (shared/data/furniture/parlour.json + recipesParlour.json; client models/parlour.ts). Orders at
  *  the Workshop for planks, cloth, red dye and your own bars; the high seat opens with the other seven. Never for sale, never by chance. */
@@ -119,7 +126,7 @@ export const PARLOUR_PIECES: readonly string[] = ['parlour_stool', 'parlour_chai
 
 /** A set of furniture made from orders at the Workshop (Recipe.station 'order'). */
 export interface ItemSet {
-  id: 'bakehouse' | 'parlour';
+  id: 'bakehouse' | 'lodge' | 'armoury' | 'alchemy' | 'parlour';
   name: string;
   /** One line over its orders. */
   text: string;
@@ -130,6 +137,9 @@ export interface ItemSet {
 }
 export const ITEM_SETS: readonly ItemSet[] = [
   { id: 'bakehouse', name: 'The Old Bakehouse', text: 'An old bakery, piece by piece. Every order takes your own flour and baking.', source: 'Kitchen order at the Workshop', pieces: BAKEHOUSE_PIECES },
+  { id: 'lodge', name: "The Hunter's Lodge", text: 'Trophies and trail gear, for wood, resin and bones you brought home.', source: 'Order at the Workshop', pieces: LODGE_PIECES },
+  { id: 'armoury', name: 'The Old Armoury', text: 'Worn arms for the wall, for bars from your own forge.', source: 'Order at the Workshop', pieces: ARMOURY_PIECES },
+  { id: 'alchemy', name: "The Alchemist's Corner", text: 'Strange things for a dark shelf, from garden, mine and crypt.', source: 'Order at the Workshop', pieces: ALCHEMY_PIECES },
   { id: 'parlour', name: 'The Velvet Parlour', text: 'Dark oak, rich velvet and gilt, for cloth, dye and bars from your own forge.', source: 'Order at the Workshop', pieces: PARLOUR_PIECES },
 ];
 const SET_OF = new Map(ITEM_SETS.flatMap((s) => s.pieces.map((id) => [id, s] as const)));

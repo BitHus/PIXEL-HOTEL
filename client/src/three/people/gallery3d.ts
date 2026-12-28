@@ -262,6 +262,17 @@ if (rowsWanted.includes('ei') || rowsWanted.includes('r2') || rowsWanted.include
   });
   row++;
 }
+// ?rows=wear&wear=top:jerkin,back:short_cape;outer:tabard,shoesStyle:riding_boots = any pieces worn together, a row each: eight sides, walking (two sides), seated.
+if (rowsWanted.includes('wear')) for (const set of (params.get('wear') ?? '').split(';')) {
+  const look = { ...base, bottoms: 'trousers', ...Object.fromEntries(set.split(',').map((q) => q.split(':'))) } as Look;
+  const turned = (a: number) => (c: Character): void => { c.face(a); c.root.rotation.y = a; };
+  addRow([
+    ...Array.from({ length: 8 }, (_, i) => ({ name: String(i * 45), look, act: turned(((i + 1) * Math.PI) / 4) })),
+    { name: 'walk', look, act: (c) => c.walk([c.pos, { x: c.pos.x, y: c.pos.y + 100000 }]) },
+    { name: 'walk', look, act: (c) => c.walk([c.pos, { x: c.pos.x, y: c.pos.y - 100000 }]) },
+    { name: 'sit', look, act: (c) => c.sit(c.pos, 0) },
+  ]);
+}
 if (rowsWanted.includes('hair'))addRow(ids('hair').map((id) => ({ name: id, look: { ...base, hairStyle: id } })));
 if (rowsWanted.includes('top')) addRow(ids('top').map((id) => ({ name: id, look: { ...base, top: id } })));
 if (rowsWanted.includes('bottoms')) addRow(ids('bottoms').map((id) => ({ name: id, look: { ...base, bottoms: id } })));

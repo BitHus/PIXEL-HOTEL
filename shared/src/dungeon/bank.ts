@@ -6,7 +6,7 @@
 // 'lunch_box'); finishRun gives back the food not eaten (after death the box is lost: step.ts empties it).
 
 import { addSeen, elderKey, enemyKey } from '../seen.ts';
-import { CRYPT_LIFE_ENABLED, CRYPT_VARIETY_ENABLED, DUOS_ENABLED, ELDER_ENABLED, FIGHT2_ENABLED, FOE_MOVES_ENABLED, FLOOR_MOOD_RULES_ENABLED, RUNE_GATE_ENABLED, RUNE_GATE_ONE_FLOOR, DIG_DEPTH_MAX, DUNGEON_KEY_COST, MINE_CAVES_ENABLED, MINE_LIFT_DEPTHS, MINE_UNLOCK_LEVEL, MORE_MOBS_CRYPT_ENABLED, LIBRARY_FOES_ENABLED, MORE_MOBS_MINE_ENABLED } from '../config.ts';
+import { CRYPT_LIFE_ENABLED, CRYPT_VARIETY_ENABLED, DUOS_ENABLED, ELDER_ENABLED, FIGHT2_ENABLED, FOE_MOVES_ENABLED, FLOOR_MOOD_RULES_ENABLED, RUNE_GATE_ENABLED, RUNE_GATE_ONE_FLOOR, DIG_DEPTH_MAX, DUNGEON_KEY_COST, MINE_CAVES_ENABLED, MINE_LIFT_DEPTHS, MINE_UNLOCK_LEVEL, MORE_MOBS_CRYPT_ENABLED, LIBRARY_FOES_ENABLED, MORE_MOBS_MINE_ENABLED, WATCHER_ENABLED } from '../config.ts';
 import { isFoodId } from '../materials.ts';
 import type { GameState } from '../gameState.ts';
 import { addXp } from '../levels.ts';
@@ -67,7 +67,7 @@ export function startRun(
     s = applyChange(s, { reason: 'lunch_box', materials: used, note: 'lunch box' }, at) ?? s;
   }
   const p = s.player;
-  const run = newRun({ seed, ...(round ? { round } : {}), xp: p.xp, gear: activeGear(p), potions: p.potions, food, skills: bonusesOf(p), ...(dodge ? { dodge } : {}), ...(daily ? { daily } : {}), ...(mobs ? { mobs } : {}), ...(FIGHT2_ENABLED ? { fight2: true, ...(MORE_MOBS_CRYPT_ENABLED ? { mobs2: true } : {}), ...(DUOS_ENABLED ? { duos: true } : {}), ...(FOE_MOVES_ENABLED ? { foeMoves: true, ...(LIBRARY_FOES_ENABLED ? { library: true } : {}) } : {}) } : {}), ...(CRYPT_VARIETY_ENABLED ? { varied: true } : {}), ...(CRYPT_LIFE_ENABLED ? { life: true, ...(RUNE_GATE_ENABLED ? { runes: true, ...(RUNE_GATE_ONE_FLOOR ? { runeOneFloor: true } : {}) } : {}), ...(FLOOR_MOOD_RULES_ENABLED ? { moodRules: true } : {}), ...(ELDER_ENABLED ? { elders: true, ...(tier !== undefined && cryptTierOpen(p.seen, tier) ? { elderTier: true, tier } : {}) } : {}) } : {}) }); // D2 CRYPT LIFE, C5 RUNE GATE, BIG-CRYPT-1, C-C ELDERS
+  const run = newRun({ seed, ...(round ? { round } : {}), xp: p.xp, gear: activeGear(p), potions: p.potions, food, skills: bonusesOf(p), ...(dodge ? { dodge } : {}), ...(daily ? { daily } : {}), ...(mobs ? { mobs } : {}), ...(FIGHT2_ENABLED ? { fight2: true, ...(MORE_MOBS_CRYPT_ENABLED ? { mobs2: true } : {}), ...(DUOS_ENABLED ? { duos: true } : {}), ...(FOE_MOVES_ENABLED ? { foeMoves: true, ...(LIBRARY_FOES_ENABLED ? { library: true } : {}) } : {}), ...(WATCHER_ENABLED ? { watcher: true } : {}) } : {}), ...(CRYPT_VARIETY_ENABLED ? { varied: true } : {}), ...(CRYPT_LIFE_ENABLED ? { life: true, ...(RUNE_GATE_ENABLED ? { runes: true, ...(RUNE_GATE_ONE_FLOOR ? { runeOneFloor: true } : {}) } : {}), ...(FLOOR_MOOD_RULES_ENABLED ? { moodRules: true } : {}), ...(ELDER_ENABLED ? { elders: true, ...(tier !== undefined && cryptTierOpen(p.seen, tier) ? { elderTier: true, tier } : {}) } : {}) } : {}) }); // D2 CRYPT LIFE, C5 RUNE GATE, BIG-CRYPT-1, C-C ELDERS
   return { state: { ...s, player: { ...p, potions: 0 } }, run };
 }
 
@@ -140,9 +140,10 @@ export function finishRun(state: GameState, run: DungeonRun, at: number): GameSt
 /** The toast text when an old dig-mine visit was ended on load (retireDigRun). */
 export const DIG_RUN_RETIRED_NOTICE = 'Your mine visit was ended; everything you carried is kept.';
 
-/** True for a saved OLD dig-mine run still going (no cave flag): the mine is cave floors now (MINE CAVES slice 3). */
+/** True for a saved OLD mine run still going: a dig mine (no cave flag) or the rock mine before it (no `dig` at all). The mine is cave
+ *  floors now (MINE CAVES slice 3); no screen can show the old ones, and a run left in the save would refuse every new one. */
 export function isOldDigRun(run: DungeonRun | null): boolean {
-  return run !== null && run.place === 'mine' && run.dig !== undefined && run.dig.cave !== true && (run.status === 'active' || run.status === 'exit_choice');
+  return run !== null && run.place === 'mine' && run.dig?.cave !== true && (run.status === 'active' || run.status === 'exit_choice');
 }
 
 /**

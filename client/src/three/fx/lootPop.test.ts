@@ -3,12 +3,12 @@ import { HOLD_RADIUS, holdFor, LOOT_POP_H, LOOT_POP_S, lootPop, pruneHolds, type
 
 describe('lootPop (DIG + FIGHT FEEL loot hop)', () => {
   it('starts at the source height as a pip and ends at rest', () => {
-    expect(lootPop(0, 'common', 0.6, false)).toEqual({ lift: 0.6, scale: 0.35 });
+    expect(lootPop(0, 'common', 0.6, false)).toEqual({ lift: 0.6, scale: 0.55 });
     expect(lootPop(LOOT_POP_S, 'common', 0.6, false)).toEqual({ lift: 0, scale: 1 });
     expect(lootPop(5, 'legendary', 0.6, false)).toEqual({ lift: 0, scale: 1 });
   });
 
-  it('arcs above the source and swells past full size on the way', () => {
+  it('arcs above the source and never swells past its own size', () => {
     let top = 0;
     let big = 0;
     for (let a = 0; a <= LOOT_POP_S; a += 0.01) {
@@ -19,7 +19,7 @@ describe('lootPop (DIG + FIGHT FEEL loot hop)', () => {
     }
     expect(top).toBeGreaterThan(LOOT_POP_H.common * 0.9);
     expect(top).toBeLessThanOrEqual(LOOT_POP_H.common + 1e-9);
-    expect(big).toBeGreaterThan(1.1);
+    expect(big).toBe(1);
   });
 
   it('rarer loot hops higher', () => {

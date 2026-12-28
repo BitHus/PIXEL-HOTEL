@@ -1,6 +1,6 @@
 // Step 9: the dungeon through the GameAPI (LocalGameAPI).
-import { describe, expect, it } from 'vitest';
-import { createNewPlayer, DIG_RUN_RETIRED_NOTICE, mergeGains, newCaveRun, newDigRun, newRun, saveKey, seededRng, toSaveText, type DungeonRun, type GameState } from '@pixel-hotel/shared';
+import { describe, expect, it, vi } from 'vitest';
+import { createNewPlayer, DIG_RUN_RETIRED_NOTICE, mergeGains, newCaveRun, newDigRun, newMineRun, newRun, saveKey, seededRng, toSaveText, type DungeonRun, type GameState } from '@pixel-hotel/shared';
 import { blockCenter } from '../../../shared/src/dungeon/grid.ts';
 import { enemyAt, openMap } from '../../../shared/src/dungeon/testRun.ts';
 import { LocalGameAPI } from './localGameAPI.ts';
@@ -392,6 +392,32 @@ describe('opening a save with an old dig-mine visit', () => {
   });
 });
 
+describe('opening a save with a visit to the rock mine from before the dig mine (no `dig`)', () => {
+  // As a save of version 10 held it: none of the fields later versions gave a run (gems, floor pickups, kills, the Book).
+  const oldSave = (hand: 'pickaxe' | 'weapon' = 'pickaxe'): string => {
+    const rock = newMineRun({ seed: 5, visit: 1, xp: 0, gear: [], potions: 2 });
+    const { kills: _k, met: _m, pickups: _p, ...run } = { ...rock, bag: { slots: [{ kind: 'material', id: 'copper_ore', qty: 4 }], gold: 6 }, banked: { slots: [], gold: 0 }, lost: { slots: [], gold: 0 } };
+    const s = giveBasicTools(stateWith(500), hand);
+    return JSON.stringify({ version: 10, savedAt: 0, state: { ...s, player: { ...s.player, level: 3, xp: 40, potions: 0 }, run } });
+  };
+
+  it('ends it with everything kept, says so, and the mine and the crypt open again', async () => {
+    const without = JSON.parse(oldSave()) as { state: { run: unknown } };
+    without.state.run = null;
+    const base = LocalGameAPI.open(memoryStorage({ [saveKey(10)]: JSON.stringify(without) }), clock, seededRng(1)).api.state.player;
+    for (const go of ['mine', 'crypt'] as const) {
+      const storage = memoryStorage({ [saveKey(10)]: oldSave(go === 'mine' ? 'pickaxe' : 'weapon') });
+      const { api, notice } = LocalGameAPI.open(storage, clock, seededRng(1));
+      expect(notice).toContain(DIG_RUN_RETIRED_NOTICE);
+      expect(api.state.run).toBeNull();
+      expect(api.state.player.materials.copper_ore ?? 0).toBe((base.materials.copper_ore ?? 0) + 4);
+      expect(api.state.player.wallet.gems).toBe(base.wallet.gems + 6);
+      expect(api.state.player.potions).toBe(base.potions + 2);
+      expect(go === 'mine' ? await api.mineStart() : await api.dungeonStart()).not.toBeNull();
+    }
+  });
+});
+
 describe('a run and a phone that closes the game (audit 27 Dec)', () => {
   it('pausing keeps the quiet steps since the last save', async () => {
     const { api, storage } = open(stateWith(100, { run: handRun() }));
@@ -401,5 +427,100 @@ describe('a run and a phone that closes the game (audit 27 Dec)', () => {
     const now = (await api.getRun())!.run.timeMs;
     await api.dungeonPause();
     expect((await LocalGameAPI.open(storage, clock, seededRng(9)).api.getRun())!.run.timeMs).toBe(now);
+  });
+
+  it('hiding the page keeps the quiet steps too, in the mine as in the crypt', async () => {
+    const handlers = new Map<string, () => void>();
+    vi.stubGlobal('document', { visibilityState: 'hidden' });
+    vi.stubGlobal('window', { setInterval: () => 0, clearInterval: () => {}, addEventListener: (name: string, f: () => void) => handlers.set(name, f) });
+    try {
+      const cave = newCaveRun({ seed: 5, xp: 0, gear: [], potions: 0 });
+      const { api, storage } = open(stateWith(100, { run: { ...cave, enemies: [] } }));
+      api.startClock();
+      await api.dungeonResume();
+      await api.dungeonAdvance(300);
+      await api.dungeonAdvance(300);
+      const now = (await api.getRun())!.run.timeMs;
+      const saved = async () => (await LocalGameAPI.open(memoryStorage({ [saveKey()]: storage.get(saveKey())! }), clock, seededRng(9)).api.getRun())!.run.timeMs;
+      expect(await saved()).toBeLessThan(now);
+      handlers.get('visibilitychange')!();
+      expect(await saved()).toBe(now);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('a run saved while Attack was held does not hit by itself after Resume', async () => {
+    const at = blockCenter(3, 3);
+    const { api, storage } = open(stateWith(0, { run: handRun({ enemies: [enemyAt(1, at.x + 30, at.y, 'slime', 1e6)] }) }));
+    await api.dungeonResume();
+    await api.dungeonInput({ t: 'attack', hold: true });
+    const { api: again } = LocalGameAPI.open(storage, clock, seededRng(9));
+    expect(again.state.run!.player.attackHold).toBe(true);
+    await again.dungeonResume();
+    let hits = 0;
+    for (let k = 0; k < 10; k++) hits += (await again.dungeonAdvance(100))!.run.events.filter((e) => e.t === 'hit').length;
+    expect(hits).toBe(0);
+    expect((await again.dungeonInput({ t: 'attack', hold: true }))!.run.events.filter((e) => e.t === 'hit')).toHaveLength(1);
+  });
+});
+
+describe('SAVE 83 -> 84 with a run going (bundle 29 Dec)', () => {
+  /** The save of the build before this bundle. */
+  const as83 = (state: GameState): string => JSON.stringify({ ...(JSON.parse(toSaveText(state, 0)) as object), version: 83 });
+  const load = (text: string) => LocalGameAPI.open(memoryStorage({ [saveKey(83)]: text }), clock, seededRng(9));
+
+  it('a mine visit loads unchanged from a SAVE 83 save, goes on, and survives the next save and reload', async () => {
+    const cave = newCaveRun({ seed: 5, xp: 0, gear: [], potions: 2 });
+    const before = stateWith(100, { run: { ...cave, enemies: [], bag: { ...cave.bag, slots: [{ kind: 'material', id: 'copper_ore', qty: 4 }], gold: 6 } } });
+    const { api } = load(as83(before));
+    expect(api.state.run).toEqual(JSON.parse(JSON.stringify(before.run)));
+    expect(api.state.player.wallet).toEqual(before.player.wallet);
+    expect(api.state.player.materials).toEqual(before.player.materials);
+    await api.dungeonResume();
+    await api.dungeonAdvance(500);
+    await api.dungeonPause();
+    const now = JSON.parse(JSON.stringify(api.state.run)) as DungeonRun;
+    expect(now.timeMs).toBeGreaterThan(before.run!.timeMs);
+    const again = LocalGameAPI.open(memoryStorage({ [saveKey()]: toSaveText(api.state, 0) }), clock, seededRng(9)).api;
+    expect(again.state.run!.bag).toEqual(before.run!.bag);
+    expect(again.state.run!.timeMs).toBe(now.timeMs);
+  });
+
+  it('a visit to the old rock mine in a SAVE 83 save ends with everything kept, and is still gone after the next reload', async () => {
+    const rock = newMineRun({ seed: 5, visit: 1, xp: 0, gear: [], potions: 2 });
+    const before = stateWith(100, { run: { ...rock, bag: { ...rock.bag, slots: [{ kind: 'material', id: 'copper_ore', qty: 4 }], gold: 6 } } });
+    const { api, notice } = load(as83(before));
+    expect(notice).toContain(DIG_RUN_RETIRED_NOTICE);
+    const again = LocalGameAPI.open(memoryStorage({ [saveKey()]: toSaveText(api.state, 0) }), clock, seededRng(9)).api;
+    expect(again.state.run).toBeNull();
+    expect(again.state.player.materials.copper_ore).toBe((before.player.materials.copper_ore ?? 0) + 4);
+    expect(again.state.player.wallet.gems).toBe(106);
+    expect(again.state.player.potions).toBe(before.player.potions + 2);
+  });
+
+  it('the Stone Watcher: saved in the middle of a sweep, in every phase, the fight goes on after a reload as if nothing happened', async () => {
+    const at = blockCenter(3, 3);
+    for (const phase of [1, 2, 3] as const) for (const tier of [1, 4]) {
+      const boss = { ...enemyAt(1, at.x + 32, at.y, 'bone_king'), hp: 60, boss: { phase, n: 1, staggerMs: 0, off: [] } };
+      const run = handRun({ enemies: [boss], bossPhases: true, fight2: true, watcher: true, tier });
+      const { api } = open(stateWith(100, { run: { ...run, player: { ...run.player, hp: 500, maxHp: 500 } } }));
+      await api.dungeonResume();
+      for (let i = 0; i < 80 && api.state.run!.enemies[0]!.boss?.move !== 'sweep'; i++) await api.dungeonAdvance(100);
+      expect(api.state.run!.enemies[0]!.boss?.move, `phase ${phase} tier ${tier}`).toBe('sweep');
+      await api.dungeonPause();
+      const again = LocalGameAPI.open(memoryStorage({ [saveKey()]: toSaveText(api.state, 0) }), clock, seededRng(9)).api;
+      expect(again.state.run).toEqual(JSON.parse(JSON.stringify(api.state.run)));
+      expect(again.state.run!.watcher).toBe(true);
+      const blows = async (a: LocalGameAPI): Promise<unknown[]> => {
+        await a.dungeonResume();
+        const out: unknown[] = [];
+        for (let i = 0; i < 80; i++) for (const e of (await a.dungeonAdvance(100))!.run.events) if (e.t === 'boss_move' || e.t === 'boss_land') out.push([e.t, e.move]);
+        return out;
+      };
+      const [on, reloaded] = [await blows(api), await blows(again)];
+      expect(on.length).toBeGreaterThan(3);
+      expect(reloaded).toEqual(on);
+    }
   });
 });

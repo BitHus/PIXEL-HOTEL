@@ -55,7 +55,7 @@ const inside = (q: UnitRect, c: number, r: number): boolean => c >= q.x0 && c < 
 export const BREW_FLOOR: StyleLook = { pattern: 'pavers', colors: ['tan', 'oak', 'walnut'] };
 /** 24 Dec: big warm sandstone flags, told apart from the oak boards of the hall by their shape, never by a cold colour. */
 export const KITCHEN_FLOOR: StyleLook = { pattern: 'hearthstone', colors: ['tan', 'oak', 'walnut'] };
-export const RUNNER_FLOOR: StyleLook = { pattern: 'carpet', colors: ['crimson', 'rust', 'oak'] };
+export const RUNNER_FLOOR: StyleLook = { pattern: 'carpet', colors: ['walnut', 'crimson', 'oak'] };
 
 /**
  * Cobble and tile meet the staff runner across the full width of both openings.

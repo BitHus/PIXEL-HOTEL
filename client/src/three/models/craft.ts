@@ -47,13 +47,15 @@ export const TONE = {
   oldOak: '#7f5639', oldOakLit: '#98694a', oldOakDark: '#714c34', oxLeather: '#833c33', leather: '#8d5638', leatherLit: '#b08560', fadedOx: '#7c3a38', fadedOxDark: '#6c3233', fadedOxLit: '#884540', mudWool: '#5f4a3a', undyed: '#b5a68c',
   // The Velvet Parlour (28 Dec, models/parlour.ts): dark polished oak and gold thread; its velvets are velvetRed, velvetBlue and velvetGreen, its trim gold.
   lordOak: '#68412d', lordOakLit: '#8a5b41', lordOakDark: '#4b2e21', goldThread: '#c79a4a', velvetGreen: '#1f5a3c', creamWool: '#d8caa6',
+  // Its colours (28 Dec, owner: not everything brown, red cushions back): old milk paint on wood, wool in deep plant dyes, a worn red cushion.
+  barGreen: '#5b8a6c', barGreenLit: '#6a997a', cushion: '#902c35', cushionDark: '#6f212b', cushionWorn: '#a0433f', dyeGreen: '#3d6a4c', dyeBlue: '#3a5680', dyeOchre: '#c08f3c',
 } as const;
 export type Tone = keyof typeof TONE;
 type Axis = 'x' | 'y' | 'z';
 type V3 = readonly [number, number, number];
 /** What a shade is made of: wood shows its grain, iron its hammer marks; cloth, foam and paint stay plain (finish.ts). */
 const MADE_OF: Partial<Record<Tone, FinishMat>> = {
-  tarn: 'wood', amber: 'wood', russet: 'wood', wainscot: 'wood', russetLit: 'wood', pewter: 'iron', honey: 'wood', oak: 'wood', chestnut: 'wood', walnut: 'wood', pale: 'wood', dark: 'wood', plum: 'wood', petrol: 'iron', steel: 'iron', brass: 'brass', brassDark: 'brass', wax: 'wax',
+  barGreen: 'wood', barGreenLit: 'wood', tarn: 'wood', amber: 'wood', russet: 'wood', wainscot: 'wood', russetLit: 'wood', pewter: 'iron', honey: 'wood', oak: 'wood', chestnut: 'wood', walnut: 'wood', pale: 'wood', dark: 'wood', plum: 'wood', petrol: 'iron', steel: 'iron', brass: 'brass', brassDark: 'brass', wax: 'wax',
   iron: 'iron', ironPale: 'iron', ironDark: 'iron', copper: 'brass', copperLit: 'brass', copperShine: 'brass', vatStave: 'wood', cast: 'iron', castLit: 'iron', castTop: 'iron', vatOak: 'wood', vatOakDark: 'wood', brickRed: 'stone', brickRedLit: 'stone', brickDeep: 'stone', joint: 'stone', brick: 'stone', brickPale: 'stone', clay: 'stone', clayPale: 'stone', stone: 'stone', stonePale: 'stone',
   ashlar: 'stone', ashlarPale: 'stone', ashlarDark: 'stone', ashlarJoint: 'stone', castleOak: 'wood', castleOakLit: 'wood', castleOakDark: 'wood', setOak: 'wood', setOakLit: 'wood', setOakDark: 'wood', setOakDeep: 'wood', setIron: 'iron', setIronLit: 'iron',
   field: 'stone', fieldPale: 'stone', fieldDark: 'stone', dressed: 'stone', mortar: 'stone', brickSmoked: 'stone', gold: 'gold', goldLit: 'gold', copperRose: 'brass', stoneware: 'stone',

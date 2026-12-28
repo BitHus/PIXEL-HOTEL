@@ -10,8 +10,8 @@ export const CRYPT_MOBS = [
 /** The 5 mine critters of B4. */
 export const MINE_MOBS = ['cave_slime', 'cave_bat', 'pebble_mite', 'rock_worm', 'glint_beetle'] as const;
 export const MOB_KINDS = [...CRYPT_MOBS, ...MINE_MOBS] as const;
-/** 28 Dec: crypt foes that only exist as a Blender file (crypt/cryptSkins.ts); createMob needs that skin for them. */
-export const SKIN_MOBS = ['bite_book', 'ink_spirit'] as const;
+/** 28 Dec: crypt foes that only exist as a Blender file (crypt/cryptSkins.ts; the boss: crypt/watcherSkin.ts, fetched when he is on the trip); createMob needs that skin for them. */
+export const SKIN_MOBS = ['bite_book', 'ink_spirit', 'stone_watcher'] as const;
 export type SkinMob = (typeof SKIN_MOBS)[number];
 export type MobKind = (typeof MOB_KINDS)[number] | SkinMob;
 
@@ -20,7 +20,7 @@ export const MOB_NAMES: Record<MobKind, string> = {
   tomb_ram: 'Tomb Ram', wickling: 'Wickling', lid_warden: 'Lid Warden', gloom_bat: 'Gloom Bat',
   bell_keeper: 'Bell Keeper', mimic: 'Mimic', bone_king: 'Bone King', cave_slime: 'Cave Slime',
   cave_bat: 'Cave Bat', pebble_mite: 'Pebble Mite', rock_worm: 'Rock Worm', glint_beetle: 'Glint Beetle', laser_sentinel: 'Laser Sentinel', last_pour: 'The Last Pour',
-  bite_book: 'Biting Book', ink_spirit: 'Ink Spirit',
+  bite_book: 'Biting Book', ink_spirit: 'Ink Spirit', stone_watcher: 'Stone Watcher',
 };
 
 /** The wood and iron of The Last Pour. */
@@ -59,7 +59,7 @@ export interface MobPose {
   /** Ink Spirit only: how far off its blot comes down (units, before the body's own scale). */
   reach?: number;
   /** The Bone King's move being wound up (his phases): picks his pose. Others ignore it. */
-  act?: 'melee' | 'slam' | 'rain';
+  act?: 'melee' | 'slam' | 'rain' | 'sweep';
   /** 0..1 hurt strength: 1 = just hit; the caller lets it fall to 0 (about 0.2 s). */
   hurt?: number;
   /** 0..1 dying; at 1 nothing is left. */

@@ -43,6 +43,7 @@ import claw2FurnitureData from '../data/furniture/claw2.json';
 import bloomsCuriosFurnitureData from '../data/furniture/bloomsCurios.json';
 import hearthSupperFurnitureData from '../data/furniture/hearthSupper.json';
 import bakehouseFurnitureData from '../data/furniture/bakehouse.json';
+import rackSetFurnitureData from '../data/furniture/rackSets.json';
 import parlourFurnitureData from '../data/furniture/parlour.json';
 import { APPROACH_REACH_PX, BUILD_CELL, CASHIER_BEHIND_PX, CASK_SLOTS, CELLAR_RACK_MAX_BY_LEVEL, PLACE_FREE_GAP, WALL_WINDOWS_FREE_BACK,
   STAFF_ZONE_DEPTH_PX,
@@ -102,6 +103,8 @@ export const FURNITURE_TYPES = [
   ...(showpieceFurnitureData as unknown as FurnitureType[]),
   // THE OLD BAKEHOUSE: the first item set, 8 pieces, only from kitchen orders (recipesBakehouse.json; client models/bakehouse.ts, showpieces.ts).
   ...(bakehouseFurnitureData as FurnitureType[]),
+  // THE RACK SETS: hunter's lodge, armoury, alchemist: 24 pieces, only from Workshop orders (recipesRackSets.json; client models/showpieces.ts).
+  ...(rackSetFurnitureData as FurnitureType[]),
   // THE VELVET PARLOUR: the rich red set, 8 pieces, only from Workshop orders (recipesParlour.json; client models/parlour.ts).
   ...(parlourFurnitureData as FurnitureType[]),
 ];

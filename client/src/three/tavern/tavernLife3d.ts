@@ -22,6 +22,7 @@ import { hatchStocked } from './hatchStocked.ts';
 import { catchSupper } from '../game/catchSupper.ts';
 import { guideEvent } from '../game/guideEvents3d.ts';
 import { tapFill } from './tapCarry.ts';
+import { tapSide } from './tapSide.ts';
 import { plateSpot, carryFill } from './hatchCarry.ts';
 import { servePlate } from './servePlate.ts';
 import { cookTimeText } from '../../ui/cookingPanel.ts';
@@ -126,7 +127,6 @@ const PAY_CHIP_Y = 1.4;
 const PAY_TO_Y = 0.8;
 const PAY_CHIP_DELAY_MS = 420;
 /** SERVING LOOP 4 DEC: the gold flecks of a perfect pour (butter, candle, cream) and the height of the served foam puff (world units). */
-const PERFECT_FLECKS: [number, number, number][] = [[0.99, 0.91, 0.38], [0.98, 0.68, 0.2], [0.96, 0.92, 0.8]];
 const SERVED_FOAM_Y = 0.95;
 /** The round head of the cellar door (world units above the floor). */
 const CELLAR_DOOR_TOP = 2.2;
@@ -213,12 +213,12 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   const kitMock = kitLayout ? new KitchenMock3d(h.scene, room, kitLayout, () => [me.c.root]) : null;
   const tables = new LivingTables3d(h.scene, room);
   // TAVERN 10 DEC TABLE LIFE (tableLife.ts): a toast lifts the table's mug into the hand; where mugs meet they clink, foam flies, and the
-  // whole room's toast round throws a few gold flecks and cheers. Looks and sound only.
+  // whole room's toast round spills more ale and cheers. Looks and sound only.
   guests.onToastHold = (id, up) => tables.lift(id, up);
   guests.onClink = (x, y, n, round) => {
     audio3d.toast(n, round);
     h.particles?.burst('foam', x / U, TOAST_MEET_Y, y / U, 3 + n);
-    if (round) h.particles?.confetti(x / U, TOAST_MEET_Y + 0.3, y / U, 8 + n * 2, PERFECT_FLECKS);
+    if (round) h.particles?.burst('foam', x / U, TOAST_MEET_Y + 0.12, y / U, 6 + n * 2); // 28 Dec: ale splashes over, no confetti
   };
   const payNotes = new PayNoteMemo();
   guests.recordNear = (from, yaw) => catchInSight(from, yaw, room.items, uid => !!room.model(uid)?.visible);
@@ -859,6 +859,15 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     const at = h.toScreen(guestSpot.set(x, top.y, z));
     return { x: at.x, y: at.y, foot: h.toScreen(guestSpot.set(x, top.y - TAP_STAND_H, z)).y };
   }
+  /** The side of a stand under a finger; near its middle the drink a guest waits for (tapSide.ts). */
+  function sideAt(uid: number, at: { x: number; y: number }): 0 | 1 | null {
+    const [a, b] = [standAt(uid, 0), standAt(uid, 1)];
+    if (!a || !b) return null;
+    const mid = (p: typeof a): { x: number; y: number } => ({ x: p.x, y: (p.y + p.foot) / 2 });
+    const drinks = [0, 1].map((slot) => tapOf(store.view.taps, uid, slot)?.drink);
+    const asked = drinks.map((d) => d !== undefined && store.view.guests.some((g) => g.phase === 'order' && g.order?.item === d));
+    return tapSide(at, mid(a), mid(b), [drinks[0] !== undefined, drinks[1] !== undefined], [asked[0]!, asked[1]!]);
+  }
   /** The tap under a finger: the nearest stand within a thumb's reach, and the side of it. */
   function tapAt(at: { x: number; y: number }): { standUid: number; slot: number } | null {
     let best: { standUid: number; slot: number; d: number } | null = null;
@@ -867,8 +876,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       if (!s) continue;
       const d = Math.hypot(at.x - s.x, at.y - (s.y + s.foot) / 2);
       if (d > Math.max(40, Math.min(170, (s.foot - s.y) * 0.8)) || (best && d >= best.d)) continue;
-      const [a, b] = [standAt(uid, 0)!, standAt(uid, 1)!];
-      best = { standUid: uid, slot: Math.hypot(at.x - a.x, at.y - (a.y + a.foot) / 2) <= Math.hypot(at.x - b.x, at.y - (b.y + b.foot) / 2) ? 0 : 1, d };
+      best = { standUid: uid, slot: sideAt(uid, at) ?? 0, d };
     }
     return best && { standUid: best.standUid, slot: best.slot };
   }
@@ -1146,13 +1154,13 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     return false;
   });
 
-  /** A throne under you (throneSeat.ts): the cushion gives, a few gold flecks, the guests close by look up. Looks only. */
+  /** A throne under you (throneSeat.ts): the cushion gives, a puff of old dust, the guests close by look up. Looks only. */
   let throneAt: { x: number; y: number; since: number | null } | null = null;
   const throneTaken = (at: Point): void => {
     throneAt = { x: at.x, y: at.y, since: null };
     audio3d.sfx('place', 0);
     if (reducedMotion()) return;
-    h.particles?.confetti(at.x / U, 1.5, at.y / U, 6, PERFECT_FLECKS);
+    h.particles?.burst('dust', at.x / U, 0.75, at.y / U, 5);
     for (const id of throneWatchers(store.view.guests, at)) guests.notice(id, at);
   };
   const sitOn = (item: FurnitureItem, tap: Point | null): void => {
@@ -1229,10 +1237,10 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         pour.stop();
         break;
       case 'poured': {
-        // SERVING LOOP 4 DEC: the grade word pops over the tap (pour3d.css); a perfect pour also throws a few gold flecks there.
+        // SERVING LOOP 4 DEC: the grade word pops over the tap (pour3d.css); a perfect pour also runs over with foam there.
         pour.graded(e.grade, e.skipped);
         const top = e.grade === 'perfect' && pour.lastStand !== null ? room.topOf(pour.lastStand) : null;
-        if (top) h.particles?.confetti(top.x, top.y + 0.25, top.z, 10, PERFECT_FLECKS);
+        if (top) h.particles?.burst('foam', top.x, top.y + 0.1, top.z, 12);
         const gid = pour.guestId;
         if (gid !== null && gid !== NO_GUEST && autoCarry()) pouredFor = { guestId: gid, perfect: e.grade === 'perfect' };
         else if (gid !== NO_GUEST || panels.readyGuests.length > 0) toast(pouredText(e.grade === 'perfect', false), undefined, 'echo'); // FIRST MINUTES 20 DEC: the grade + the order card say it
@@ -1656,13 +1664,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         return true;
       }
       if (type.taps) {
-        const [a, b] = [standAt(item.uid, 0), standAt(item.uid, 1)];
-        const at = h.toScreen(ray.ray.at(1, new THREE.Vector3()));
-        const far = (p: typeof a): number => (p ? Math.hypot(at.x - p.x, at.y - (p.y + p.foot) / 2) : 0);
-        const side = far(a) - far(b);
-        // Aimed at its middle by the near-miss help: the tap that pours.
-        const first = store.view.taps.find((t) => t.standUid === item.uid)?.slot ?? 0;
-        tapStandAt(item.uid, Math.abs(side) < 3 ? first : side < 0 ? 0 : 1);
+        // Aimed at its middle (also by the near-miss help): the tap a guest waits for, else the one that pours.
+        tapStandAt(item.uid, sideAt(item.uid, h.toScreen(ray.ray.at(1, new THREE.Vector3()))) ?? 0);
       }
       else if (type.stash) panels.openStash(undefined, item.uid);
       else if (type.till || item.typeId === 'bar') panels.openMenu();

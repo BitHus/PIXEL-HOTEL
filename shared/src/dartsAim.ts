@@ -17,10 +17,18 @@ export interface DartSwipe {
   sweet: boolean;
 }
 
+const isSweet = (power: number): boolean => Math.abs(power - DART_SWEET_POWER) <= 0.1;
+
+/** The keyboard's power at a clock time (ms): it swings between 0.5 and 1. The bar shows it and the throw uses it. */
+export function keyDartPower(ms: number): { power: number; sweet: boolean } {
+  const power = 0.5 + 0.5 * Math.abs(Math.sin(ms / 600));
+  return { power, sweet: isSweet(power) };
+}
+
 /** A drag of (dx, dy) screen px (y down) to a swipe, or null when it is too short (a tap). */
 export function swipeToDart(dx: number, dy: number): DartSwipe | null {
   const len = Math.hypot(dx, dy);
   if (len < DART_SWIPE_MIN_PX) return null;
   const power = Math.min(1, len / DART_SWIPE_FULL_PX);
-  return { aim: { x: dx / len, y: -dy / len }, power, sweet: Math.abs(power - DART_SWEET_POWER) <= 0.1 };
+  return { aim: { x: dx / len, y: -dy / len }, power, sweet: isSweet(power) };
 }

@@ -48,6 +48,9 @@ const picture = (id: string, dark = false): HTMLElement => {
 
 let showing: HTMLElement | null = null;
 
+/** What the pair to try still lacks ('' = both seeds are in the bag). Pure. */
+export const missingText = (missing: readonly string[]): string => (missing.length ? `You still need: ${missing.map(nameOf).join(' and ')}` : '');
+
 /** Shows the card (one at a time: a second discovery replaces the first). `next` = the pair to try next; it may arrive during the roll. */
 export function showSpliceCard(parent: HTMLElement, d: DiscoveryText, next: Promise<NextMix | null>): void {
   showing?.remove();
@@ -82,14 +85,16 @@ export function showSpliceCard(parent: HTMLElement, d: DiscoveryText, next: Prom
     card.replaceChildren(head);
     let text = `${d.name} ${d.got} ${d.how ?? ''}`;
     if (idea) {
-      const { a, b, result } = idea;
+      const { a, b, result, missing } = idea;
       const row = el('splice-card-row');
       row.append(picture(a), el('splice-card-sign', '+'), picture(b), el('splice-card-sign', '='), picture(seedProduct(result), true));
       const tip = `Try next: ${nameOf(a)} + ${nameOf(b)}`;
       const foot = el('splice-card-next');
       foot.append(row, el('splice-card-tip', tip));
+      const need = missingText(missing);
+      if (need) foot.append(el('splice-card-tip', need));
       card.append(foot);
-      text += ` ${tip}`;
+      text += ` ${tip} ${need}`;
     }
     if (!still) name.animate([{ scale: '0.6' }, { scale: '1.2' }, { scale: '1' }], { duration: 260, easing: 'ease-out' });
     window.setTimeout(() => {

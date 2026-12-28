@@ -49,15 +49,16 @@ function group(parent: THREE.Object3D, x = 0, y = 0, z = 0): THREE.Group {
   return g;
 }
 
-/** A ring of four small gold diamonds that glow (the legendary mark). */
+/** Four small embers that drift round slowly (the legendary mark; 28 Dec: were gold diamonds, a game sticker). */
 function sparkRing(parent: THREE.Object3D, r: number, y: number): THREE.Group {
   const g = group(parent, 0, y, 0);
-  const geo = new THREE.OctahedronGeometry(0.035, 0);
-  const m = mat('gold', 1.4);
+  const geo = new THREE.IcosahedronGeometry(0.018, 0);
+  const m = mat('orange', 1.1);
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2;
     const s = new THREE.Mesh(geo, m);
-    s.position.set(Math.cos(a) * r, (i % 2) * 0.08, Math.sin(a) * r);
+    s.position.set(Math.cos(a) * r * (1 - (i % 3) * 0.12), (i % 2) * 0.12 + (i % 3) * 0.04, Math.sin(a) * r);
+    s.scale.setScalar(i % 2 ? 0.75 : 1.15);
     g.add(s);
   }
   return g;
@@ -210,6 +211,6 @@ export function poseCompanion(p: CompanionParts, moving: number, t: number, stil
   for (const w of p.wingsL) w.rotation.z = -flap; // the left wing points along -x: a negative turn lifts it
   for (const w of p.wingsR) w.rotation.z = flap;
   if (p.tail) p.tail.rotation.y = Math.sin(t * (p.kind === 'walk' ? 3 : 2)) * (0.25 + 0.2 * moving) * k;
-  p.sparks.rotation.y = t * 0.9 * k;
+  p.sparks.rotation.y = t * 0.35 * k;
   p.sparks.position.y = (p.kind === 'walk' ? 0.3 : p.hover + (p.scale ? 0.35 : 0.05)) + Math.sin(t * 1.3) * 0.03 * k;
 }

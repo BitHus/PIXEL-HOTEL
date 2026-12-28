@@ -5,7 +5,7 @@
 // FUN 19 Dec: a chalk line keeps THIS WEEK's best and the best ever (device prefs dartsBest / dartsWeek / dartsWeekBest; rules in
 // shared minigameBests.ts; score only, no reward). Paid and free rounds both count: the score is the same throw.
 import {
-  CARNIVAL_DARTS_PER_ROUND, DART_SWEET_POWER, dartsBestLine, dartsEndLine, recordBests, swipeToDart, throwDartsAimed, weekBestAt, type WeeklyBest,
+  CARNIVAL_DARTS_PER_ROUND, DART_SWEET_POWER, dartsBestLine, dartsEndLine, keyDartPower, recordBests, swipeToDart, throwDartsAimed, weekBestAt, type WeeklyBest,
 } from '@pixel-hotel/shared';
 import { loadPrefs, savePrefs } from '../../api/prefs.ts';
 import type { SaveStorage } from '../../api/saveStorage.ts';
@@ -109,28 +109,41 @@ export function setupCarnivalDarts3d(ui: HTMLElement, panels: Panels, h: Carniva
     board.setPointerCapture?.(id);
     e.preventDefault();
   });
+  const showPower = (p: { power: number; sweet: boolean } | null): void => {
+    fill.style.height = `${Math.round((p?.power ?? 0) * 100)}%`;
+    track.classList.toggle('sweet', p?.sweet ?? false);
+  };
   board.addEventListener('pointermove', (e) => {
-    if (e.pointerId !== id) return;
-    const s = swipeToDart(e.clientX - x0, e.clientY - y0);
-    fill.style.height = `${Math.round((s?.power ?? 0) * 100)}%`;
-    track.classList.toggle('sweet', s?.sweet ?? false);
+    if (e.pointerId === id) showPower(swipeToDart(e.clientX - x0, e.clientY - y0));
   });
   const end = (e: PointerEvent, cancelled: boolean): void => {
     if (e.pointerId !== id) return;
     id = -1;
     const s = swipeToDart(e.clientX - x0, e.clientY - y0);
-    fill.style.height = '0%';
-    track.classList.remove('sweet');
+    showPower(null);
     if (!cancelled && s) throwDart(s.aim, s.power);
   };
   board.addEventListener('pointerup', (e) => end(e, false));
   board.addEventListener('pointercancel', (e) => end(e, true));
-  // PC: a straight dart at a power that swings with the clock (press when the bar is near the mark).
+  // PC: a straight dart at a power that swings with the clock (press when the bar is near the mark). The bar shows it while the board has the
+  // keyboard focus (:focus-visible, so not after a click or a touch); a swipe has the bar to itself.
+  let swinging = false;
+  const swing = (): void => {
+    swinging = document.activeElement === board;
+    if (id < 0) showPower(swinging && thrown < CARNIVAL_DARTS_PER_ROUND && board.matches(':focus-visible') ? keyDartPower(performance.now()) : null);
+    if (swinging) requestAnimationFrame(swing);
+  };
+  board.addEventListener('focus', () => {
+    if (swinging) return;
+    swinging = true;
+    requestAnimationFrame(swing);
+  });
   board.addEventListener('keydown', (e) => {
     if (e.key !== ' ' && e.key !== 'Enter') return;
     e.preventDefault();
     e.stopPropagation();
-    throwDart({ x: 0, y: 1 }, 0.5 + 0.5 * Math.abs(Math.sin(performance.now() / 600)));
+    if (e.repeat) return; // a held key throws one dart, not all three
+    throwDart({ x: 0, y: 1 }, keyDartPower(performance.now()).power);
   });
   again.addEventListener('click', () => {
     if (mayRestart('darts', thrown > 0)) reset();

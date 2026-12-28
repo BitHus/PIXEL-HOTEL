@@ -28,11 +28,11 @@ export function shade(name: string, glow = 0): THREE.Material {
   return m;
 }
 
-export const WOOD = shade('#a67a4e');
-export const WOOD_D = shade('#815a3d');
-export const WOOD_L = shade('#be9367');
-export const CLOTH = shade('#f4f0e6');
-export const CLOTH_D = shade('#ddd5c6');
+export const WOOD = shade('#94704e');
+export const WOOD_D = shade('#70503a');
+export const WOOD_L = shade('#ad8862');
+export const CLOTH = shade('#e6dcc6');
+export const CLOTH_D = shade('#cdc0a6');
 export const BURLAP = shade('#cdb993');
 export const IRON = shade('#555d72');
 export const STONE = shade('#9ba3b1');

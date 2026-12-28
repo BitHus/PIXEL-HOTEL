@@ -30,6 +30,7 @@ import {
   SEVENFOLD,
   CARNIVAL_ROOM_ID, CASTLE_ROOM_ID, SOUTH_BEACH_ROOM_ID, type StageId,
   type MixHarvest,
+  type NextMix,
 } from '@pixel-hotel/shared';
 import { browserStorage } from '../../api/saveStorage.ts';
 import { everyMs } from './frameClock.ts';
@@ -365,6 +366,8 @@ export function setupProgress3d(h: Progress3dHooks) {
   startLandSightings(() => Date.now()); // LW13: critters and weather seen on the land (this device only; behind ?life=1)
   // A pickup can immediately offer Hotbar. Keep the harvest shortcut independent of that toast.
   let pendingMix: string | null = null;
+  /** The pair the discovery card named: the Book shows the same one. */
+  let pendingIdea: NextMix | null = null;
   /** R21-PW-D: 'See in Book' in a pack's closing row (catalog3d.ts sends 'book-item'): the card to unfold once the Book is drawn. */
   let pendingItem: string | null = null;
   window.addEventListener('book-item', (event) => {
@@ -382,14 +385,19 @@ export function setupProgress3d(h: Progress3dHooks) {
     const { key, mix } = (event as CustomEvent<{ key: string; mix?: MixHarvest }>).detail;
     // D18 H12: the first harvest of a new pair names what it made on a card with a drum roll (not in a run; the Book gate is separate).
     const found = key ? knownMixes([key])[0]?.result : undefined;
-    if (found && !h.runOn()) {
+    const showCard = found !== undefined && !h.runOn();
+    if (!showCard && (!key || !canShowMix())) return;
+    const player = api.getPlayer(); // one copy of the player for the card and the Book button
+    let next: Promise<NextMix | null> | null = null;
+    if (showCard) {
       const got = mix ?? { result: found, seeds: 0, item: null, qty: 0 };
-      showSpliceCard(ui, discoveryText(got), api.getPlayer().then((p) => nextMixOf(found, p, got.seeds > 0)));
+      next = player.then((p) => nextMixOf(found, p, got.seeds > 0));
+      showSpliceCard(ui, discoveryText(got), next);
     }
     if (!key || !canShowMix()) return;
     const here = placeKey();
     const ticket = ++harvest;
-    const [fresh, stage] = await Promise.all([api.getPlayer(), api.getStaging()]);
+    const [fresh, stage, idea] = await Promise.all([player, api.getStaging(), next]);
     if (ticket !== harvest || here !== placeKey() || !canShowMix() || (stage.staged && !stage.open.includes('book'))) return;
     if (!discoverySheet(key, fresh)) return;
     clearMix();
@@ -402,6 +410,7 @@ export function setupProgress3d(h: Progress3dHooks) {
       if (notice?.button !== button || here !== placeKey() || !canShowMix() || performance.now() >= notice.until) return;
       clearMix();
       pendingMix = key;
+      pendingIdea = idea;
       panels.show('book');
     };
     notice = { button, place: here, until: performance.now() + 8000 };
@@ -410,6 +419,8 @@ export function setupProgress3d(h: Progress3dHooks) {
   panels.add('book', book.el, () => {
     const mix = pendingMix;
     pendingMix = null;
+    const idea = pendingIdea;
+    pendingIdea = null;
     const item = pendingItem;
     pendingItem = null;
     const visit = ++bookVisit;
@@ -419,7 +430,7 @@ export function setupProgress3d(h: Progress3dHooks) {
       const ready = trophies ? await trophies.update(p) : 0;
       if (panels.open !== 'book' || visit !== bookVisit) return;
       book.refresh(p, true);
-      if (mix && stageOpen('book')) book.showDiscovery(mix);
+      if (mix && stageOpen('book')) book.showDiscovery(mix, idea);
       else if (item) book.showItem(item);
       await api.bookOpened();
       bookBtn.querySelector<HTMLElement>('.new-dot')!.hidden = ready === 0; // a ready trophy keeps the dot until it is taken

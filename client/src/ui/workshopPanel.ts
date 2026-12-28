@@ -324,9 +324,16 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     box.open = ordersOpen === set.id;
     const head = el('summary', 'workshop-orders-head');
     head.append(iconSlot(img(furnitureIconUrl(set.pieces.at(-1)!))), el('span', 'workshop-orders-name', set.name), el('span', 'workshop-orders-count', `${setFound(set, p.seen)} / ${set.pieces.length}`));
-    box.append(head, el('div', 'panel-info', set.text));
-    for (const r of recipesAt('order').filter((x) => orderSet(x) === set)) box.append(recipeRow(r, p));
+    box.append(head);
+    // The rows are made when the set opens (five sets of eight, and the tab is drawn again on every bag change): on the press itself, so it never opens empty.
+    const fill = (): void => {
+      if (box.childElementCount > 1) return;
+      box.append(el('div', 'panel-info', set.text), ...recipesAt('order').filter((x) => orderSet(x) === set).map((r) => recipeRow(r, p)));
+    };
+    if (box.open) fill();
+    head.addEventListener('click', fill);
     box.addEventListener('toggle', () => {
+      if (box.open) fill();
       if (box.open) ordersOpen = set.id;
       else if (ordersOpen === set.id) ordersOpen = null;
     });
@@ -521,10 +528,11 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       for (const r of all.filter((x) => isRareFindPiece(x.id))) list.append(recipeRow(r, p, ready));
     } else if (tab === 'carpentry') {
       list.append(el('div', 'panel-info', 'Make room furniture or a lantern block for your land. Crafting here costs materials only. Missing ingredients are marked.'));
+      // Come from the copper: the lantern block on top, then the sets as always.
+      const first = (r: Recipe): boolean => lanternFirst && r.id === 'lantern_block';
       const recipes = recipesAt('carpentry');
-      if (lanternFirst) recipes.sort((a, b) => Number(b.id === 'lantern_block') - Number(a.id === 'lantern_block'));
-      if (!lanternFirst) list.append(...ITEM_SETS.map((s) => setOrders(s, p)));
-      for (const r of recipes) list.append(recipeRow(r, p));
+      list.append(...recipes.filter(first).map((r) => recipeRow(r, p)), ...ITEM_SETS.map((s) => setOrders(s, p)));
+      for (const r of recipes) if (!first(r)) list.append(recipeRow(r, p));
     } else if (tab === 'dye') {
       list.append(el('div', 'panel-info', 'Boil crops into dye, then tint clear glass with it: 4 glass and 1 dye make 4 stained glass blocks you can see through.'));
       for (const r of recipesAt('dye')) list.append(recipeRow(r, p));

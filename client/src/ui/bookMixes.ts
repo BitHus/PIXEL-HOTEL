@@ -19,6 +19,12 @@ export function nextMixOf(seed: SeedId, p: Pick<Player, 'splicesFound' | 'materi
   return nextMix(seed, { found: p.splicesFound, seen: p.seen, hand: came ? [...hand, seed] : hand });
 }
 
+/** The pair a discovery card already named, while it is not found yet; a seed picked up since is no longer missing. */
+export function keptMix(idea: NextMix | null, p: Pick<Player, 'splicesFound' | 'materials'>): NextMix | null {
+  if (!idea || p.splicesFound.includes(pairKey(idea.a, idea.b))) return null;
+  return { ...idea, missing: idea.missing.filter((s) => (p.materials[s] ?? 0) < 1) };
+}
+
 /** A special mix has its own sheet. A general mix can lead only to a seed already seen. */
 export function discoverySheet(key: string, player: { splicesFound: readonly string[]; seen: Readonly<Record<string, unknown>> }): string | null {
   if (!player.splicesFound.includes(key)) return null;

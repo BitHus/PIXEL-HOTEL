@@ -8,6 +8,8 @@
 //   roll), 'rain' (marked circles, one on the player: step off or roll). Every move is telegraphed (event 'windup' + 'boss_move' with
 //   the circles) and the existing roll's safe window makes any of them miss ('dodged'). Rain picks its circles with the passed rng.
 // - READABLE BOSSES (23 Dec): a move that lands without hitting leaves him stuck (fight2Packs.ts openBoss, fight2 runs): the combo's turn.
+// - THE STONE WATCHER (28 Dec; a run with run.watcher): the same floor, hp, phases, stagger and openings, but from phase 1 on his own two blows
+//   (WATCHER_PATTERN): the slam, and a SWEEP, which is a foe move (Enemy.move kind 'sweep', foeMoves.ts): one cone for rule and drawing.
 // - State: Enemy.boss (optional; replaced, never changed in place, so an older run copy is never touched).
 
 import {
@@ -30,6 +32,11 @@ import {
   DUNGEON_TICK_MS,
   ENEMIES,
   ENEMY_MISS_RANGE,
+  WATCHER_ONE_IN,
+  WATCHER_PATTERN,
+  WATCHER_SWEEP_HIT,
+  WATCHER_SWEEP_LOCK_MS,
+  WATCHER_SWEEP_WINDUP_MS,
   type BossMoveId,
 } from '../config.ts';
 import { lineOfSight, type NavGrid } from '../nav.ts';
@@ -39,6 +46,7 @@ import type { Point, Rng } from '../types.ts';
 import { isDodgeSafe } from './combat.ts';
 import { kingMixSeed } from './cryptTiers.ts';
 import { openBoss } from './fight2Packs.ts';
+import { foeMoveReaches } from './foeMoves.ts';
 import { onFloor } from './grid.ts';
 import type { DungeonRun, Enemy } from './run.ts';
 
@@ -73,6 +81,13 @@ export function bossPhased(r: Pick<DungeonRun, 'bossPhases'>, e: Pick<Enemy, 'ki
   return r.bossPhases === true && e.kind === 'bone_king';
 }
 
+/** Whether this trip's boss is the Stone Watcher (one seed in WATCHER_ONE_IN); run.ts newRun writes it into the run as run.watcher. */
+export function watcherSeed(seed: number): boolean {
+  let h = Math.imul((seed ^ 0x3c6ef372) >>> 0, 0x85ebca6b) >>> 0;
+  h = Math.imul(h ^ (h >>> 14), 0xc2b2ae35) >>> 0;
+  return ((h ^ (h >>> 16)) >>> 0) % WATCHER_ONE_IN === 0;
+}
+
 /** The phase his hp puts him in (thirds by BOSS_PHASE_AT). */
 export function bossPhaseOf(hp: number, maxHp: number): BossPhase {
   const share = maxHp > 0 ? hp / maxHp : 0;
@@ -83,15 +98,34 @@ export function bossPhaseOf(hp: number, maxHp: number): BossPhase {
 
 const MIX: readonly BossMoveId[] = ['slam', 'rain', 'melee'];
 
-/** The move he makes next in his phase (phase 1: the old blow). `mixSeed` (crypt tier IV and up): any of his blows, never one twice in a row. */
-export function bossNextMove(b: BossState | undefined, mixSeed?: number): BossMoveId {
-  if (!b || b.phase === 1) return 'melee';
-  if (mixSeed !== undefined) {
-    const rng = seededRng((mixSeed ^ (b.phase * 0x51ed27)) >>> 0);
-    let i = Math.floor(rng() * MIX.length);
-    for (let k = 0; k < b.n; k++) i = (i + 1 + Math.floor(rng() * (MIX.length - 1))) % MIX.length;
-    return MIX[i]!;
+/** The mixed order made so far, kept for the last boss asked about, so a tick adds at most one blow. Only a shortcut: the same question always
+ *  gets the same answer, and nothing of it is saved. */
+let mixed: { seed: number; phase: BossPhase; watcher: boolean; rng: Rng; made: BossMoveId[] } | null = null;
+function mixedMove(seed: number, phase: BossPhase, watcher: boolean, n: number): BossMoveId {
+  if (!mixed || mixed.seed !== seed || mixed.phase !== phase || mixed.watcher !== watcher) {
+    mixed = { seed, phase, watcher, rng: seededRng((seed ^ (phase * 0x51ed27)) >>> 0), made: [] };
   }
+  const { rng, made } = mixed;
+  for (let k = made.length; k <= n; k++) {
+    if (watcher) {
+      const pick: BossMoveId = rng() < 0.5 ? 'slam' : 'sweep';
+      made.push(made[k - 1] === pick && made[k - 2] === pick ? (pick === 'slam' ? 'sweep' : 'slam') : pick);
+    } else made.push(k === 0 ? MIX[Math.floor(rng() * MIX.length)]! : MIX[(MIX.indexOf(made[k - 1]!) + 1 + Math.floor(rng() * (MIX.length - 1))) % MIX.length]!);
+  }
+  return made[n]!;
+}
+
+/** The move he makes next in his phase (phase 1: the old blow). `mixSeed` (crypt tier IV and up): any of his blows, never one twice in a row
+ *  (the watcher has only two: in any order, never one three times in a row). */
+export function bossNextMove(b: BossState | undefined, mixSeed?: number, watcher = false): BossMoveId {
+  if (watcher) {
+    const phase = b?.phase ?? 1;
+    const n = b?.n ?? 0;
+    if (mixSeed === undefined) return WATCHER_PATTERN[phase][n % WATCHER_PATTERN[phase].length]!;
+    return mixedMove(mixSeed, phase, true, n);
+  }
+  if (!b || b.phase === 1) return 'melee';
+  if (mixSeed !== undefined) return mixedMove(mixSeed, b.phase, false, b.n);
   const list = BOSS_PATTERN[b.phase];
   return list[b.n % list.length]!;
 }
@@ -100,6 +134,7 @@ export function bossNextMove(b: BossState | undefined, mixSeed?: number): BossMo
 export function bossMoveWindup(r: Pick<DungeonRun, 'player'>, move: BossMoveId): number {
   if (move === 'slam') return BOSS_SLAM_WINDUP_MS;
   if (move === 'rain') return BOSS_RAIN_WINDUP_MS;
+  if (move === 'sweep') return WATCHER_SWEEP_WINDUP_MS + enemyWindupOf('bone_king', r.player.skill) - ENEMIES.bone_king.windupMs;
   return enemyWindupOf('bone_king', r.player.skill);
 }
 
@@ -120,6 +155,7 @@ export function bossAfterHit(r: DungeonRun, e: Enemy): void {
   e.boss = { phase: now, n: 0, staggerMs: BOSS_STAGGER_MS, off: [...(e.boss?.off ?? []), ...pieces] };
   e.windupMs = 0;
   e.cooldownMs = 0;
+  delete e.move;
   delete e.staggerMs; // the phase stagger takes over from an opening
   e.path = [];
   r.events.push({ t: 'boss_phase', enemyId: e.id, phase: now as 2 | 3, pieces });
@@ -138,12 +174,19 @@ function rainSpots(r: DungeonRun, rng: Rng): Point[] {
   return spots;
 }
 
-/** True when the player stands where the move lands (the blow: within ENEMY_MISS_RANGE of him). */
-export function bossMoveReaches(move: BossMoveId, b: Pick<BossState, 'at' | 'spots'>, e: Point, p: Point): boolean {
+/** True when the player stands where the move lands (the blow: within ENEMY_MISS_RANGE of him; the sweep: in the cone of his Enemy.move). */
+export function bossMoveReaches(move: BossMoveId, b: Pick<BossState, 'at' | 'spots'>, e: Point & Pick<Partial<Enemy>, 'move'>, p: Point): boolean {
   const d = (a: Point, c: Point): number => Math.hypot(a.x - c.x, a.y - c.y);
   if (move === 'slam') return d(b.at ?? e, p) <= BOSS_SLAM_RADIUS_PX;
   if (move === 'rain') return (b.spots ?? []).some((s) => d(s, p) <= BOSS_RAIN_RADIUS_PX);
+  if (move === 'sweep') return e.move !== undefined && foeMoveReaches({ kind: 'bone_king', x: e.x, y: e.y }, e.move, p);
   return d(e, p) <= ENEMY_MISS_RANGE;
+}
+
+/** The unit direction from him to the player (down when they stand on one point). */
+function aimAt(e: Point, p: Point): { dx: number; dy: number } {
+  const d = Math.hypot(p.x - e.x, p.y - e.y);
+  return d > 1e-6 ? { dx: (p.x - e.x) / d, dy: (p.y - e.y) / d } : { dx: 0, dy: 1 };
 }
 
 function startMove(r: DungeonRun, e: Enemy, b: BossState, move: BossMoveId, rng: Rng): void {
@@ -152,6 +195,7 @@ function startMove(r: DungeonRun, e: Enemy, b: BossState, move: BossMoveId, rng:
   e.windupMs = ms;
   e.path = [];
   e.boss = { ...b, move, at: { x: e.x, y: e.y }, ...(spots ? { spots } : {}) };
+  if (move === 'sweep') e.move = { kind: 'sweep', ...aimAt(e, r.player), x: e.x, y: e.y };
   r.events.push({ t: 'windup', enemyId: e.id, ms });
   r.events.push({ t: 'boss_move', enemyId: e.id, move, ms, x: e.x, y: e.y, ...(spots ? { spots } : {}) });
 }
@@ -163,38 +207,42 @@ function landMove(r: DungeonRun, e: Enemy, b: BossState, rng: Rng, hooks: BossHo
   const rolled = inside && isDodgeSafe(p, r.timeMs);
   if (rolled) r.events.push({ t: 'dodged', enemyId: e.id });
   else if (inside) {
-    const [lo, hi] = move === 'slam' ? BOSS_SLAM_HIT : move === 'rain' ? BOSS_RAIN_HIT : [ENEMIES.bone_king.hitMin, ENEMIES.bone_king.hitMax];
+    const [lo, hi] = move === 'slam' ? BOSS_SLAM_HIT : move === 'rain' ? BOSS_RAIN_HIT : move === 'sweep' ? WATCHER_SWEEP_HIT : [ENEMIES.bone_king.hitMin, ENEMIES.bone_king.hitMax];
     hooks.hurt(rngInt(rng, lo, hi), 'bone_king', e.id);
   }
   const wait = ENEMIES.bone_king.attackEveryMs * (b.phase === 3 ? BOSS_P3_COOLDOWN_MULT : 1);
   e.cooldownMs = Math.round(wait / TICK) * TICK;
   e.boss = { phase: b.phase, n: b.n + 1, staggerMs: 0, off: b.off };
   if ((!inside || rolled) && !openBoss(r, e) && !rolled) r.events.push({ t: 'enemy_miss', enemyId: e.id });
+  if (move === 'sweep' && e.move) r.events.push({ t: 'foe_land', enemyId: e.id, move: 'sweep', x: e.x, y: e.y, dx: e.move.dx, dy: e.move.dy, hit: inside && !rolled });
+  delete e.move;
   r.events.push({ t: 'boss_land', enemyId: e.id, move });
 }
 
 /**
- * One tick of the king in phase 2 or 3 (true = handled; false = phase 1 or no phases: step.ts runs the old enemy tick).
+ * One tick of the king in phase 2 or 3, of the watcher in every phase (true = handled; false = phase 1 or no phases: step.ts runs the old enemy tick).
  * Stagger, then the wind-up of the move going on, then the next move when its reach allows (else the usual chase).
  */
 export function bossTick(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng, hooks: BossHooks): boolean {
   if (!bossPhased(r, e)) return false;
-  const b = e.boss;
-  if (!b || b.phase === 1) return false;
+  const watcher = r.watcher === true;
+  const b: BossState | undefined = e.boss ?? (watcher ? { phase: 1, n: 0, staggerMs: 0, off: [] } : undefined);
+  if (!b || (b.phase === 1 && !watcher)) return false;
   if (b.staggerMs > 0) {
     e.boss = { ...b, staggerMs: Math.max(0, b.staggerMs - TICK) };
     return true;
   }
   if (e.windupMs > 0) {
     e.windupMs = Math.max(0, e.windupMs - TICK);
+    if (e.move && !e.move.locked) e.move = { ...e.move, ...aimAt(e, r.player), ...(e.windupMs <= WATCHER_SWEEP_LOCK_MS ? { locked: true as const } : {}) };
     if (e.windupMs === 0) landMove(r, e, b, rng, hooks);
     return true;
   }
   e.cooldownMs = Math.max(0, e.cooldownMs - TICK);
-  const p = r.player;
-  const d = Math.hypot(e.x - p.x, e.y - p.y);
-  const next = bossNextMove(b, kingMixSeed(r));
   if (e.cooldownMs === 0) {
+    const p = r.player;
+    const d = Math.hypot(e.x - p.x, e.y - p.y);
+    const next = bossNextMove(b, kingMixSeed(r), watcher);
     if (next === 'rain' ? d <= BOSS_RAIN_REACH_PX && lineOfSight(grid, e, p) : d <= ATTACK_REACH) {
       startMove(r, e, b, next, rng);
       return true;

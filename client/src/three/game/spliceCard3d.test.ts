@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { discoveryText } from './spliceCard3d.ts';
+import { discoveryText, missingText } from './spliceCard3d.ts';
+
+it('the pair to try names the seeds you still need, and nothing when you hold both', () => {
+  expect(missingText([])).toBe('');
+  expect(missingText(['beet_seed'])).toMatch(/^You still need: \S/);
+  expect(missingText(['beet_seed', 'potato_seed'])).toContain(' and ');
+});
 
 describe('the discovery card says what you really got', () => {
   it('only blocks: names the block, never claims a seed, says how to get one', () => {

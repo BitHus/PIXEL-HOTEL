@@ -335,7 +335,7 @@ export const DRINK_CHARMS: Readonly<Record<string, readonly [string, string, Ram
   riverbank_cordial: ['pint', 'mint', { d: C.lime, m: C.butter, l: C.white, a: C.white }],
   tidewater_sour: ['glass', 'kelp', { d: C.navy, m: C.sky, l: C.cyan, a: C.white }],
   lampblack_ale: ['glass', 'coal', { d: C.night, m: C.dusk, l: C.orange, a: C.sand }],
-  golden_hive_ale: ['glass', 'comb', { d: C.amber, m: C.butter, l: C.white, a: C.cream }],
+  golden_hive_ale: ['glass', 'comb', { d: C.rust, m: C.clay, l: C.amber, a: C.cream }],
   bramble_hop: ['pint', 'bramble', { d: C.plum, m: C.orchid, l: C.rose, a: C.white }],
   gravelight_stout: ['glass', 'gravecap', { d: C.black, m: C.night, l: C.cyan, a: C.cyan }],
   kings_mead: ['horn', 'royal', { d: C.orange, m: C.amber, l: C.butter }],

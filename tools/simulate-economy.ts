@@ -444,7 +444,7 @@ console.log('Hours of mixed play to a level: ' + [2, 3, 5, 8, 12, 15, 20, 25, 30
   const q = B.qualityValue();
   const qp = B.qualityValue({ silver: 1, gold: 2 });
   console.log(`qualityValue: silver ${q.silver} / gold ${q.gold} a harvest, ${f2(q.renownPerHarvest)} renown a harvest, 0 harvest gems, sale lift ${q.saleLift}; the plan's +1 / +2 house bonus would lift ${qp.lifted} menu items by up to ${qp.saleLift} gems a sale.`);
-  console.log('giantYield: ' + B.giantYield().map((g) => `${g.seed} ${g.giantItems} vs ${g.plainItems} items (x${f2(g.ratio)}, gate ${C.GIANT_YIELD_GAIN_MAX})`).join(', ') + ', 0 gems.');
+  console.log('giantYield: ' + B.giantYield().map((g) => `${g.seed} ${g.giantItems} vs ${g.plainItems} items (x${f2(g.ratio)}, gate ${C.GIANT_YIELD_GAIN_MAX})`).join(', ') + ', 0 gems on top of the nine plants.');
   const o = B.farmOrderValue(1);
   console.log(`farmOrderValue: ${o.gemsPerDay} gems a day (commission cap ${o.commissionCap}), crops in ${o.cropValueIn} value vs seeds out ${o.seedValueOut}, ${o.renownPerWeek} renown a week.`);
 }
