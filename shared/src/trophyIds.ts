@@ -3,7 +3,7 @@
 
 import data from '../data/trophies.json';
 
-/** Every trophy furniture id: one per set, the three Pocket Barrels, the showpieces (the kiwi is a pet, not a piece). */
+/** Every trophy furniture id: one per set, the three Pocket Barrels, the showpieces (a pet is no piece). */
 export const TROPHY_IDS: readonly string[] = [...data.sets.map((s) => s.trophy), ...data.barrels.map((b) => b.trophy), ...data.showpieces.map((s) => s.prize).filter((id) => !id.startsWith('pet_'))];
 const IDS: ReadonlySet<string> = new Set(TROPHY_IDS);
 

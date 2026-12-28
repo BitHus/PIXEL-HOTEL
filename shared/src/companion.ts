@@ -6,7 +6,7 @@ import { COMPANION_PET_IDS } from './config.ts';
 import type { GameState } from './gameState.ts';
 import type { MaterialId, Player } from './types.ts';
 
-/** True for a follower pet: the three of the carnival and the kiwi (config COMPANION_PET_IDS). */
+/** True for a follower pet: the three of the carnival and the earned ones (config COMPANION_PET_IDS). */
 export const isCompanionPet = (id: string): boolean => COMPANION_PET_IDS.includes(id);
 
 /** How many of this pet the bag holds. */

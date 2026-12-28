@@ -321,6 +321,8 @@ export type BaseMaterialId =
   | 'pet_pocket_dragon'
   // The kiwi (SAVE 82, trophies.json showpieces): earned, bound to the player.
   | 'pet_kiwi'
+  // SAVE 83, the same way: the fox, the star ray and the sky serpent.
+  | 'pet_fox' | 'pet_star_ray' | 'pet_sky_serpent'
   // LEARNING RECIPES (SAVE 74): five ingredients gathered on the way (materials.json, recipeKnown.ts RECIPE_INGREDIENTS).
   | 'hop_cone' | 'river_mint' | 'sea_kelp' | 'cave_salt' | 'wild_honey'
   // THE KITCHEN CHAIN (SAVE 75, stations.ts): what the mill and the prep table make.
@@ -732,7 +734,7 @@ export interface Player {
   toolsInPlay?: boolean;
   /** F5-10 OLD-HAND START: set when a new staged save chose 'skip the guide, open what I had' (staged then false); only such a save may turn staging back on (Settings). Optional, no SAVE bump. */
   oldHand?: boolean;
-  /** L2c THE CARNIVAL PET THAT FOLLOWS YOU (companion.ts): the carnival pet (CARNIVAL_PET_IDS) walking with you; it stays a bag item.
+  /** L2c THE PET THAT FOLLOWS YOU (companion.ts): the pet (COMPANION_PET_IDS) walking with you; it stays a bag item.
    *  Missing = nobody out. Optional, no SAVE bump. */
   companion?: string;
   /** RB11 SHOW THE TREASURE (treasure.ts): the one treasure (jewel, Sevenfold, legendary block) named on the player card while it is held.

@@ -17,7 +17,7 @@ COLOURS = 20
 HAND = {'keg_rack', 'brewing_barrel', 'stove', 'bar', 'straw_bale', 'stair_runner', 'gem', 'gems',
         'candle_brim_helm', 'fish_tank', 'geode_pauldrons', 'grit_kerchief', 'landing_net', 'pearl_chandelier', 'rope_sandals', 'starseam_lantern',
         'starstep_boots', 'vigil_cloak'}
-LIFT = {'pet_kiwi': 0.78, 'seaglass_heart': 0.8}  # id: brighter (1.2) when it sinks into the dark slot, darker when it fades on the cream card
+LIFT = {'pet_kiwi': 0.78, 'pet_fox': 0.82, 'seaglass_heart': 0.8}  # id: brighter (1.2) when it sinks into the dark slot, darker when it fades on the cream card
 N4 = ((1, 0), (-1, 0), (0, 1), (0, -1))
 
 def tone(im, lift):

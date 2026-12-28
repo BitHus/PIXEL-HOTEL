@@ -9,6 +9,7 @@ import { fire, type Build } from './common.ts';
 const FILES: Readonly<Record<string, () => Promise<{ default: string }>>> = {
   stone_dragon: () => import('../../assets/models/dragon-statue.glb?url'),
   frog_butler: () => import('../../assets/models/frog-butler.glb?url'),
+  fire_dragon: () => import('../../assets/models/fire-dragon.glb?url'), // as Meshy's helper left it (Desktop/meshy/draakb-28dec)
 };
 export const SHOWPIECE_IDS: ReadonlySet<string> = new Set(Object.keys(FILES));
 /** The pieces whose file is in. */
@@ -31,7 +32,7 @@ export function loadShowpiece(id: string): Promise<void> {
     p = Promise.all([import('three/addons/loaders/GLTFLoader.js'), file()])
       .then(([{ GLTFLoader }, { default: url }]) => new GLTFLoader().loadAsync(url))
       .then((gltf) => {
-        SHOWPIECE_MODELS[id] = buildOf(gltf.scene);
+        SHOWPIECE_MODELS[id] = buildOf(gltf.scene, id);
         for (const then of told) then();
       })
       .finally(() => coming.delete(id));
@@ -40,12 +41,16 @@ export function loadShowpiece(id: string): Promise<void> {
   return p;
 }
 
-/** The scene as a furniture build. A node called 'fire' is where our own flame comes out: up and a little forward, as the dragon's head looks. */
-export function buildOf(scene: GLTF['scene']): Build {
+/** The scene as a furniture build. A node called 'fire' is where our own flame comes out: the stone dragon breathes it up and a little forward, the fire dragon guards it in its bowl. */
+export function buildOf(scene: GLTF['scene'], id = 'stone_dragon'): Build {
   return (g) => {
     scene.updateMatrixWorld(true);
     scene.traverse((o) => {
-      if (o.name === 'fire') fire(g, o.position.x, o.position.y, o.position.z, 0.34, 1.6, 4, 'breath', 0.42);
+      if (o.name === 'fire') {
+        const { x, y, z } = o.position;
+        if (id === 'fire_dragon') fire(g, x, y, z, 0.26, 1.6, 4);
+        else fire(g, x, y, z, 0.34, 1.6, 4, 'breath', 0.42);
+      }
       if (!(o instanceof THREE.Mesh)) return;
       const mesh = new THREE.Mesh((o.geometry as THREE.BufferGeometry).clone().applyMatrix4(o.matrixWorld), o.material as THREE.Material);
       g.add(mesh);

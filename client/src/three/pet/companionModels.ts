@@ -3,11 +3,9 @@
 // rare (owner 7 Dec). Built facing +z, feet (or hover point) at y = 0; the moving parts are named so companion3d.ts can pose them.
 //  - Ember mouse: a round orange mouse whose long tail ends in a glowing coal; it scurries on the floor.
 //  - Lantern moth: a fluffy cream moth with a lit lantern belly and four butter wings with gold eye spots; it flutters at shoulder height.
-//  - Kiwi (28 Dec, earned, not from the carnival): a round brown forest bird, made in Blender (art-src/blender/pet_kiwi.py) with its own idle
-//    and walk clips; its file (90 KB) is fetched the first time it is let out.
 //  - Pocket dragon: a lime dragon the size of a cat's head, gold horns and belly, pine wings; it hovers low and beats its wings.
+//  - The earned pets (kiwi, fox, star ray, sky serpent) come from files: filePets.ts.
 import * as THREE from 'three';
-import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { ball, box, cyl, mat, matLook } from '../kit.ts';
 
 export type CompanionKind = 'walk' | 'flutter' | 'hover';
@@ -28,15 +26,18 @@ export interface CompanionParts {
   hover: number;
   /** Turns per second of the wings (flappers) or steps (the mouse) at full speed. */
   beat: number;
-  /** A pet from a file: its own clips, mixed by speed. */
-  clips?: { mixer: THREE.AnimationMixer; idle: THREE.AnimationAction; walk: THREE.AnimationAction };
+  /** A pet from a file: true until its model is in (filePets.ts loadPet). */
+  late?: boolean;
+  /** A pet from a file moves its own way (turn = how hard it turns left, about -1..1). */
+  pose?: (moving: number, t: number, still: boolean, turn: number) => void;
+  /** Its own size, when the model is not made for COMPANION_SCALE. */
+  scale?: number;
+  /** How far behind you it keeps, when FOLLOW_GAP is too close for it. */
+  gap?: number;
 }
 
 /** Whole-pet scale: still small next to the 1.7-unit doll, big enough to read as a creature at play zoom. */
 export const COMPANION_SCALE = 1.3;
-
-/** The pet ids this file draws (config COMPANION_PET_IDS). */
-export const COMPANION_MODELS = ['pet_ember_mouse', 'pet_lantern_moth', 'pet_pocket_dragon', 'pet_kiwi'] as const;
 
 function group(parent: THREE.Object3D, x = 0, y = 0, z = 0): THREE.Group {
   const g = new THREE.Group();
@@ -157,31 +158,31 @@ function pocketDragon(): CompanionParts {
   return { root, body, wingsL, wingsR, tail, sparks, kind: 'hover', hover: 0.45, beat: 3.4 };
 }
 
-/** Puts the bird of the file into the pet and starts its clips. */
-export function dressKiwi(p: CompanionParts, { scene, animations }: Pick<GLTF, 'scene' | 'animations'>): void {
-  scene.traverse((o) => { if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = true; });
-  p.body.add(scene);
-  const mixer = new THREE.AnimationMixer(scene);
-  const clip = (name: string): THREE.AnimationAction => mixer.clipAction(THREE.AnimationClip.findByName(animations, name)!).play();
-  p.clips = { mixer, idle: clip('idle'), walk: clip('walk') };
-}
-export async function loadKiwi(p: CompanionParts): Promise<void> {
-  const [{ GLTFLoader }, { default: url }] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('../../assets/models/pet-kiwi.glb?url')]);
-  dressKiwi(p, await new GLTFLoader().loadAsync(url));
-}
-function kiwi(): CompanionParts {
+/** A pet from a file (filePets.ts): empty until its model is in. `scale` undoes COMPANION_SCALE for a model that has its true size. */
+function filePet(kind: CompanionKind, hover: number, ring: number, trueSize: boolean): CompanionParts {
   const root = new THREE.Group();
   const body = group(root);
-  const p: CompanionParts = { root, body, wingsL: [], wingsR: [], tail: null, sparks: sparkRing(root, 0.34, 0.3), kind: 'walk', hover: 0, beat: 0 };
-  return p;
+  return { root, body, wingsL: [], wingsR: [], tail: null, sparks: sparkRing(root, ring, 0.3), kind, hover, beat: 0, late: true, ...(trueSize ? { scale: 1 } : {}) };
 }
+
+const MAKE: Readonly<Record<string, () => CompanionParts>> = {
+  pet_ember_mouse: emberMouse,
+  pet_lantern_moth: lanternMoth,
+  pet_pocket_dragon: pocketDragon,
+  pet_kiwi: () => filePet('walk', 0, 0.34, false),
+  pet_fox: () => filePet('walk', 0, 0.55, true),
+  pet_star_ray: () => ({ ...filePet('hover', 0.85, 0.72, true), gap: 1.2 }),
+  pet_sky_serpent: () => ({ ...filePet('hover', 0.4, 0.5, true), gap: 1.1 }),
+};
+/** The pet ids this file draws (config COMPANION_PET_IDS). */
+export const COMPANION_MODELS: readonly string[] = Object.keys(MAKE);
 
 /** The model of a follower pet; null for an id this file does not draw. */
 export function buildCompanion(id: string): CompanionParts | null {
-  const p = id === 'pet_ember_mouse' ? emberMouse() : id === 'pet_lantern_moth' ? lanternMoth() : id === 'pet_pocket_dragon' ? pocketDragon() : id === 'pet_kiwi' ? kiwi() : null;
+  const p = MAKE[id]?.();
   if (!p) return null;
   p.root.name = `companion:${id}`;
-  p.root.scale.setScalar(COMPANION_SCALE); // read at play zoom (the first look at 1.0 was a speck beside the doll)
+  p.root.scale.setScalar(p.scale ?? COMPANION_SCALE); // read at play zoom (the first look at 1.0 was a speck beside the doll)
   return p;
 }
 
@@ -189,13 +190,10 @@ export function buildCompanion(id: string): CompanionParts | null {
  * Poses a pet: `moving` 0..1 (how fast it goes), t the clock in seconds, `still` = reduced motion (no flap, bob or spark spin).
  * Wings flap, the mouse scurries (a small hop per step), the tail sways, the sparks turn.
  */
-export function poseCompanion(p: CompanionParts, moving: number, t: number, still: boolean): void {
+export function poseCompanion(p: CompanionParts, moving: number, t: number, still: boolean, turn = 0): void {
   const k = still ? 0 : 1;
-  if (p.clips) {
-    const { mixer, idle, walk } = p.clips;
-    walk.setEffectiveWeight(still ? 0 : moving);
-    idle.setEffectiveWeight(still ? 1 : 1 - moving);
-    mixer.setTime(still ? 0 : t);
+  if (p.pose) {
+    p.pose(moving, t, still, turn);
   } else if (p.kind === 'walk') {
     const step = Math.abs(Math.sin(t * p.beat)) * 0.035 * moving * k;
     p.body.position.y = step;
@@ -210,5 +208,5 @@ export function poseCompanion(p: CompanionParts, moving: number, t: number, stil
   for (const w of p.wingsR) w.rotation.z = flap;
   if (p.tail) p.tail.rotation.y = Math.sin(t * (p.kind === 'walk' ? 3 : 2)) * (0.25 + 0.2 * moving) * k;
   p.sparks.rotation.y = t * 0.9 * k;
-  p.sparks.position.y = (p.kind === 'walk' ? 0.3 : p.hover + 0.05) + Math.sin(t * 1.3) * 0.03 * k;
+  p.sparks.position.y = (p.kind === 'walk' ? 0.3 : p.hover + (p.scale ? 0.35 : 0.05)) + Math.sin(t * 1.3) * 0.03 * k;
 }
