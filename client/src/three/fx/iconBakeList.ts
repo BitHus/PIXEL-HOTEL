@@ -9,7 +9,7 @@
 import { BRANCH_RAMPS, C, METALS, type Ramp } from './iconCharms3d.ts';
 import { DRINK_CHARMS, drinkShapeId } from './drinkCharms3d.ts';
 import { FISH_CHARMS, fishShapeId } from './fishCharms3d.ts';
-import { CLOTHING, EARNED_PET_IDS, FOOD_TYPES, MATERIAL_TYPES, SURPRISE_TIERS, getFurnitureType, type SurpriseCarrier } from '@pixel-hotel/shared';
+import { CLOTHING, HAND_WEAPONS, EARNED_PET_IDS, FOOD_TYPES, MATERIAL_TYPES, SURPRISE_TIERS, getFurnitureType, type SurpriseCarrier } from '@pixel-hotel/shared';
 
 export interface BakeItem {
   /** Path under client/src/assets, e.g. 'ui/icons/pickaxe.png'. */
@@ -47,6 +47,7 @@ const TOOL_ITEMS: readonly [string, string, Ramp][] = [
   ['copper_reel_rod', 'rod_copper', METALS.copper!], ['mithril_rod', 'rod_mithril', METALS.mithril!],
   ['bucket', 'bucket', METALS.iron!], ['bucket_full', 'bucket_full', METALS.iron!],
   ['watering_can', 'watering_can', METALS.copper!], // FV7
+  ...HAND_WEAPONS.map((w): [string, string, Ramp] => [w.id, `weapon_${w.id}`, METALS.iron!]), // WEAPONS IN THE HAND (fx/weaponParts.ts)
 ];
 // MATERIAL ICON FAMILY R10: ores are ONE rock (d = the rock, m / l = the metal, a = ONE accent lump), so copper (orange + a verdigris
 // lump), iron (silver on a dusk rock) and mithril (sky on a night rock) differ by more than a hue; coal = a dark heap with one ember.

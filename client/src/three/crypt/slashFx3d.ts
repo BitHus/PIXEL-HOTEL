@@ -5,7 +5,7 @@
 // the cleave reach, higher and brighter, so the arc shows what the blow really reaches. Red is danger only: this is never red.
 // Perf: 1 draw call while an arc shows (none otherwise), 2 small geometries built once (about 100 triangles together).
 import * as THREE from 'three';
-import type { SlashLook } from '@pixel-hotel/shared';
+import type { SlashLook, WeaponKind } from '@pixel-hotel/shared';
 
 /** How long one arc shows (ms). */
 export const SLASH_MS = 150; // 24 Dec: was 200 and 290, over everything: the doll went lost behind its own blow
@@ -103,9 +103,19 @@ function fanGeo(deg: number, r0: number, r1: number, seg: number, bands: SlashBa
   return g;
 }
 
+/** WEAPONS IN THE HAND: the same arc in the hand of another weapon. `tilt` = how it leans per combo step (radians; an axe comes down and goes back up).
+ *  The mace's plain blows are a short heavy fan, the spear's a long thin stab that shoots out instead of sweeping. The finisher stays the whole
+ *  cone for every kind: that is what the rule hits. */
+export const KIND_ARC: Readonly<Record<WeaponKind, { deg: number; from: number; tilt: readonly [number, number, number]; stab?: boolean }>> = {
+  sword: { deg: SLASH_ARC_DEG.plain, from: 0.68, tilt: [0, 0, 0] },
+  axe: { deg: 96, from: 0.56, tilt: [0.55, -0.5, 0] },
+  mace: { deg: 58, from: 0.45, tilt: [0, 0, 0] },
+  spear: { deg: 17, from: 0.12, tilt: [0, 0, 0], stab: true },
+};
+
 export interface SlashFx3d {
   /** A hit landed: the arc of combo `step` from the avatar (world units) toward (dx, dz). */
-  play(step: number, x: number, z: number, dx: number, dz: number, t: number): void;
+  play(step: number, x: number, z: number, dx: number, dz: number, t: number, kind?: WeaponKind): void;
   /** Each frame (t = the same clock, s): the avatar's place now, so the arc stays on the doll. */
   update(t: number, x: number, z: number): void;
   clear(): void;
@@ -114,7 +124,15 @@ export interface SlashFx3d {
 
 /** reachU = the player's hit reach, cleaveU = the finisher's reach (world units, from the rule's numbers). */
 export function createSlashFx3d(parent: THREE.Object3D, reachU: number, cleaveU: number, bands: SlashBands = BANDS, echo = false): SlashFx3d {
-  const plain = fanGeo(SLASH_ARC_DEG.plain, reachU * 0.68, reachU, 12, bands);
+  const fans = new Map<WeaponKind, THREE.BufferGeometry>();
+  /** The plain blow of a kind, built when it is first struck. */
+  const fanOf = (k: WeaponKind): THREE.BufferGeometry => {
+    let g = fans.get(k);
+    if (!g) fans.set(k, (g = fanGeo(KIND_ARC[k].deg, reachU * KIND_ARC[k].from, reachU, 12, bands)));
+    return g;
+  };
+  let kind: WeaponKind = 'sword';
+  const plain = fanOf('sword');
   const wide = fanGeo(SLASH_ARC_DEG.finisher, cleaveU * 0.62, cleaveU, 18, bands);
   const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false }); // depth-tested: it goes round the bodies, never over a face
   const mesh = new THREE.Mesh(plain, mat);
@@ -132,20 +150,23 @@ export function createSlashFx3d(parent: THREE.Object3D, reachU: number, cleaveU:
     ghost.raycast = () => {};
     parent.add(ghost);
   }
-  const lay = (m: THREE.Mesh, sh: SlashShape, x: number, z: number): void => {
+  const lay = (m: THREE.Mesh, sh: SlashShape, x: number, z: number, k: number): void => {
+    const arc = KIND_ARC[kind];
+    const stab = arc.stab === true && !sh.finisher;
     m.position.set(x, sh.y, z);
-    m.rotation.set(0, aim + sh.yaw, 0);
-    m.scale.set(sh.scale * sh.side, 1, sh.scale);
+    m.rotation.set(0, aim + (stab ? 0 : sh.yaw), arc.tilt[step - 1]!, 'YXZ');
+    m.scale.set(sh.scale * sh.side, 1, stab ? sh.scale * Math.min(1, 0.6 + k * 1.2) : sh.scale);
   };
   let at = -9;
   let step = 1;
   let aim = 0;
   return {
-    play(s, x, z, dx, dz, t) {
+    play(s, x, z, dx, dz, t, k = 'sword') {
+      kind = k;
       step = s === 2 || s === 3 ? s : 1;
       at = t;
       if (Math.hypot(dx, dz) > 1e-6) aim = Math.atan2(dx, dz);
-      mesh.geometry = step === 3 ? wide : plain;
+      mesh.geometry = step === 3 ? wide : fanOf(kind);
       mesh.position.set(x, 0.8, z);
       mesh.visible = true;
       if (ghost) {
@@ -159,7 +180,7 @@ export function createSlashFx3d(parent: THREE.Object3D, reachU: number, cleaveU:
         ghost.visible = e >= 0 && e < 1;
         if (ghost.visible) {
           const sh = slashShape(step, e);
-          lay(ghost, sh, x, z);
+          lay(ghost, sh, x, z, e);
           ghostMat.opacity = sh.opacity * ECHO_OPACITY;
         }
       }
@@ -170,7 +191,7 @@ export function createSlashFx3d(parent: THREE.Object3D, reachU: number, cleaveU:
         return;
       }
       const sh = slashShape(step, k);
-      lay(mesh, sh, x, z);
+      lay(mesh, sh, x, z, k);
       mat.opacity = sh.opacity;
     },
     clear() {
@@ -182,7 +203,7 @@ export function createSlashFx3d(parent: THREE.Object3D, reachU: number, cleaveU:
       parent.remove(mesh);
       if (ghost) parent.remove(ghost);
       ghostMat?.dispose();
-      plain.dispose();
+      for (const g of fans.values()) g.dispose();
       wide.dispose();
       mat.dispose();
     },

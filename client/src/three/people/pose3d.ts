@@ -9,6 +9,7 @@ import { applyEmote, ARM_OUT, isEmoteGesture, type EmoteGesture } from './emoteP
 import { flatHip, hemPush, plantLegs, STRIDE_PX, strideLegs } from './stride.ts';
 
 import { BLOCKY } from './blocky/proportions.ts';
+import type { WeaponKind } from '@pixel-hotel/shared';
 
 export { STRIDE_PX };
 
@@ -76,6 +77,8 @@ export interface PoseIn {
   tool?: boolean;
   /** FIXLIST S-4: a sword is in the right hand: carried upright at the side (SWORD_HOLD), the blade never drags on the floor. */
   sword?: boolean;
+  /** WEAPONS IN THE HAND: whose blows slash1 to 3 are (missing = the sword's). */
+  kind?: WeaponKind;
   /** REST 27 DEC: 0..1 how far the tool or sword is lowered to its rest (held3d.ts lowRestOf). */
   low?: number;
   /** HAND 25 DEC: a thing carried up and out beside the body (HOLDS), so it is seen from the game's camera. */
@@ -287,6 +290,81 @@ const SLASH3: Keys = [
   [0.72, { ...REST2, armR: [-1.06, 0, -0.1], foreR: [-0.05, 0, 0], handR: [0.16, 0, 0], armL: [0.4, 0, -0.5], foreL: [-0.3, 0, 0], chest: [0.36, -0.2, 0], head: [-0.24, 0.14, 0], footR: 0.17, hipZ: 0.06 }],
   [1, HOLD],
 ];
+/** WEAPONS IN THE HAND (28 Dec): each kind its own three blows, in the same times and from the same guard, so the rule and the rhythm stay the sword's.
+ *  Axe: a chop down across the body, the hook back up, then a wide round cleave with the whole body behind it. */
+const AXE1: Keys = [
+  [0, HOLD],
+  [0.12, { ...REST2, armR: [-2.2, 0, 1.0], foreR: [-0.5, 0, 0], handR: [0.1, 0, 0], chest: [-0.1, 0.5, 0], head: [0, -0.35, 0], armL: [-0.7, 0, -0.45], foreL: [-0.6, 0, 0], hipZ: -0.02, squash: -0.03 }],
+  [0.36, { ...REST2, armR: [-0.75, -0.2, -0.45], foreR: [-0.05, 0, 0], handR: [0.1, 0, 0], chest: [0.26, -0.6, 0], head: [-0.14, 0.42, 0], armL: [0.6, 0, -0.55], foreL: [-0.3, 0, 0], footR: 0.14, hipZ: 0.03, squash: 0.05 }],
+  [0.7, { ...REST2, armR: [-0.7, -0.2, -0.5], foreR: [-0.1, 0, 0], handR: [0.1, 0, 0], chest: [0.24, -0.64, 0], head: [-0.12, 0.44, 0], armL: [0.5, 0, -0.5], foreL: [-0.3, 0, 0], footR: 0.14, hipZ: 0.025 }],
+  [1, HOLD],
+];
+const AXE2: Keys = [
+  [0, HOLD],
+  [0.1, { ...REST2, armR: [-0.7, -0.3, -0.6], foreR: [-0.2, 0, 0], handR: FLAT, chest: [0.2, -0.6, 0], head: [-0.05, 0.4, 0], armL: [0.3, 0, -0.45], hipZ: -0.02, squash: 0.04 }],
+  [0.34, { ...REST2, armR: [-1.95, 0.2, 1.25], foreR: [-0.05, 0, 0], handR: FLAT, chest: [-0.1, 0.62, 0], head: [0.05, -0.42, 0], armL: [-0.6, 0, -0.5], foreL: [-0.6, 0, 0], footL: 0.14, hipZ: 0.02, squash: -0.04 }],
+  [0.68, { ...REST2, armR: [-1.9, 0.2, 1.3], foreR: [-0.1, 0, 0], handR: FLAT, chest: [-0.08, 0.66, 0], head: [0.05, -0.44, 0], armL: [-0.55, 0, -0.45], foreL: [-0.6, 0, 0], footL: 0.14, hipZ: 0.02 }],
+  [1, HOLD],
+];
+const AXE3: Keys = [
+  [0, HOLD],
+  [0.14, { ...REST2, armR: [-1.5, 0.3, 1.5], foreR: [-0.2, 0, 0], handR: FLAT, armL: [-1.3, 0, 0.35], foreL: [-0.5, 0, 0], chest: [-0.05, 0.95, 0], head: [0, -0.7, 0], hipZ: -0.03, squash: 0.05 }],
+  [0.36, { ...REST2, armR: [-1.35, -0.3, -0.5], foreR: [0, 0, 0], handR: FLAT, armL: [0.7, 0, -0.9], foreL: [-0.3, 0, 0], chest: [0.24, -1.0, 0], head: [-0.1, 0.72, 0], footR: 0.18, hipZ: 0.05, squash: 0.06 }],
+  [0.72, { ...REST2, armR: [-1.3, -0.3, -0.58], foreR: [-0.05, 0, 0], handR: FLAT, armL: [0.62, 0, -0.85], foreL: [-0.3, 0, 0], chest: [0.22, -1.08, 0], head: [-0.09, 0.76, 0], footR: 0.18, hipZ: 0.05 }],
+  [1, HOLD],
+];
+/** Mace: a straight knock on the head, a hook from the side, then both arms up and all the weight down. */
+const MACE1: Keys = [
+  [0, HOLD],
+  [0.13, { ...REST2, armR: [-2.35, 0, 0.9], foreR: [-0.8, 0, 0], handR: [0.1, 0, 0], chest: [-0.14, 0.2, 0], head: [0.02, -0.1, 0], armL: [-0.5, 0, -0.4], foreL: [-0.8, 0, 0], hipZ: -0.02, squash: -0.05 }],
+  [0.34, { ...REST2, armR: [-1.2, 0, 0.05], foreR: [0, 0, 0], handR: [0.1, 0, 0], chest: [0.28, -0.12, 0], head: [-0.16, 0.08, 0], armL: [0.4, 0, -0.45], foreL: [-0.4, 0, 0], footR: 0.1, hipZ: 0.035, squash: 0.07 }],
+  [0.46, { ...REST2, armR: [-1.38, 0, 0.08], foreR: [-0.1, 0, 0], handR: [0.1, 0, 0], chest: [0.2, -0.1, 0], head: [-0.1, 0.06, 0], armL: [0.3, 0, -0.42], foreL: [-0.4, 0, 0], footR: 0.1, hipZ: 0.03 }],
+  [0.72, { ...REST2, armR: [-1.25, 0, 0.06], foreR: [-0.05, 0, 0], handR: [0.1, 0, 0], chest: [0.24, -0.1, 0], head: [-0.13, 0.07, 0], armL: [0.3, 0, -0.42], foreL: [-0.4, 0, 0], footR: 0.1, hipZ: 0.03, squash: 0.02 }],
+  [1, HOLD],
+];
+const MACE2: Keys = [
+  [0, HOLD],
+  [0.13, { ...REST2, armR: [-1.0, 0.3, 1.4], foreR: [-0.9, 0, 0], handR: FLAT, chest: [0, 0.6, 0], head: [0, -0.4, 0], armL: [-0.5, 0, -0.4], foreL: [-0.7, 0, 0], hipZ: -0.02, squash: 0.03 }],
+  [0.36, { ...REST2, armR: [-1.5, -0.1, 0.0], foreR: [-0.35, 0, 0], handR: FLAT, chest: [0.1, -0.5, 0], head: [-0.03, 0.36, 0], armL: [0.6, 0, -0.55], foreL: [-0.4, 0, 0], footR: 0.12, hipZ: 0.03, squash: 0.04 }],
+  [0.7, { ...REST2, armR: [-1.45, -0.1, -0.05], foreR: [-0.4, 0, 0], handR: FLAT, chest: [0.1, -0.54, 0], head: [-0.03, 0.38, 0], armL: [0.5, 0, -0.5], foreL: [-0.4, 0, 0], footR: 0.12, hipZ: 0.025 }],
+  [1, HOLD],
+];
+const MACE3: Keys = [
+  [0, HOLD],
+  [0.16, { ...REST2, armR: [-2.5, 0, 0.85], foreR: [-0.7, 0, 0], handR: [0.1, 0, 0], armL: [-2.5, 0, -0.85], foreL: [-0.7, 0, 0], chest: [-0.28, 0, 0], head: [-0.04, 0, 0], hipZ: -0.03, squash: -0.1 }],
+  [0.34, { ...REST2, armR: [-0.85, 0, -0.18], foreR: [0, 0, 0], handR: [0.2, 0, 0], armL: [-0.85, 0, 0.18], foreL: [0, 0, 0], chest: [0.5, 0, 0], head: [-0.36, 0, 0], footL: 0.1, footR: 0.1, hipZ: 0.06, squash: 0.14 }],
+  [0.46, { ...REST2, armR: [-1.0, 0, -0.16], foreR: [-0.05, 0, 0], handR: [0.15, 0, 0], armL: [-1.0, 0, 0.16], foreL: [-0.05, 0, 0], chest: [0.42, 0, 0], head: [-0.3, 0, 0], footL: 0.1, footR: 0.1, hipZ: 0.05, squash: 0 }],
+  [0.74, { ...REST2, armR: [-0.9, 0, -0.16], foreR: [-0.05, 0, 0], handR: [0.18, 0, 0], armL: [-0.9, 0, 0.16], foreL: [-0.05, 0, 0], chest: [0.45, 0, 0], head: [-0.32, 0, 0], footL: 0.1, footR: 0.1, hipZ: 0.05, squash: 0.05 }],
+  [1, HOLD],
+];
+/** Spear: the point goes straight out ahead, twice (low from the hip, then over the shoulder), then the whole shaft sweeps round. The wrist lays the
+ *  shaft along the forearm and gives back what the chest turns (its third number), so the point stays on the foe (weaponSwing.test.ts). */
+const SPEAR1: Keys = [
+  [0, HOLD],
+  [0.13, { ...REST2, armR: [0.45, 0, 0.35], foreR: [-1.6, 0, 0], handR: [0.6, 0, -0.55], chest: [0, 0.4, 0], head: [0, -0.3, 0], armL: [-1.2, 0, -0.1], foreL: [-0.4, 0, 0], hipZ: -0.04 }],
+  [0.32, { ...REST2, armR: [-1.5, 0, -0.05], foreR: [0, 0, 0], handR: [0.78, 0, 0.6], chest: [0.16, -0.42, 0], head: [-0.06, 0.34, 0], armL: [0.7, 0, -0.45], foreL: [-0.2, 0, 0], footR: 0.18, hipZ: 0.06, squash: 0.02 }],
+  [0.62, { ...REST2, armR: [-1.46, 0, -0.05], foreR: [-0.05, 0, 0], handR: [0.8, 0, 0.62], chest: [0.14, -0.39, 0], head: [-0.05, 0.32, 0], armL: [0.6, 0, -0.42], foreL: [-0.2, 0, 0], footR: 0.18, hipZ: 0.05 }],
+  [1, HOLD],
+];
+const SPEAR2: Keys = [
+  [0, HOLD],
+  [0.13, { ...REST2, armR: [-2.2, 0, 0.8], foreR: [-0.7, 0, 0], handR: [1.6, 0, -0.7], chest: [-0.1, 0.35, 0], head: [0, -0.28, 0], armL: [-1.3, 0, -0.15], foreL: [-0.3, 0, 0], hipZ: -0.03, squash: -0.03 }],
+  [0.32, { ...REST2, armR: [-1.45, 0, -0.05], foreR: [0, 0, 0], handR: [0.75, 0, 0.58], chest: [0.24, -0.4, 0], head: [-0.13, 0.32, 0], armL: [0.6, 0, -0.6], foreL: [-0.3, 0, 0], footL: 0.18, hipZ: 0.06, squash: 0.05 }],
+  [0.62, { ...REST2, armR: [-1.42, 0, -0.05], foreR: [-0.05, 0, 0], handR: [0.72, 0, 0.62], chest: [0.22, -0.37, 0], head: [-0.12, 0.3, 0], armL: [0.5, 0, -0.55], foreL: [-0.3, 0, 0], footL: 0.18, hipZ: 0.05 }],
+  [1, HOLD],
+];
+const SPEAR3: Keys = [
+  [0, HOLD],
+  [0.14, { ...REST2, armR: [-1.4, 0.4, 1.55], foreR: [-0.1, 0, 0], handR: FLAT, armL: [-1.2, 0, 0.3], foreL: [-0.6, 0, 0], chest: [0, 0.9, 0], head: [0, -0.65, 0], hipZ: -0.02, squash: 0.06 }],
+  [0.4, { ...REST2, armR: [-1.4, -0.2, -0.55], foreR: [0, 0, 0], handR: FLAT, armL: [0.5, 0, -1.2], foreL: [-0.2, 0, 0], chest: [0.12, -0.9, 0], head: [-0.05, 0.68, 0], footR: 0.18, hipZ: 0.04, squash: 0.04 }],
+  [0.72, { ...REST2, armR: [-1.36, -0.2, -0.62], foreR: [-0.05, 0, 0], handR: FLAT, armL: [0.45, 0, -1.1], foreL: [-0.2, 0, 0], chest: [0.12, -0.98, 0], head: [-0.05, 0.72, 0], footR: 0.18, hipZ: 0.04 }],
+  [1, HOLD],
+];
+const KIND_SLASHES: Readonly<Partial<Record<WeaponKind, Readonly<Record<'slash1' | 'slash2' | 'slash3', Keys>>>>> = {
+  axe: { slash1: AXE1, slash2: AXE2, slash3: AXE3 },
+  mace: { slash1: MACE1, slash2: MACE2, slash3: MACE3 },
+  spear: { slash1: SPEAR1, slash2: SPEAR2, slash3: SPEAR3 },
+};
 const ACTIONS: Readonly<Record<Exclude<ActionGesture, 'chop' | 'punch' | 'hammer'>, Keys>> = { swing: SWING, slash1: SLASH1, slash2: SLASH2, slash3: SLASH3 };
 /** The same pose with left and right changed over. */
 function mirrorKey(k: Key): Key {
@@ -792,7 +870,7 @@ export function poseFor(p: PoseIn): Pose {
     case 'swing': {
       // One play over its time (it loops while the gesture is held without a time).
       const dur = p.gdur ?? ACTION_MS[p.gesture] / 1000;
-      playKeys(o, ((p.gt ?? 0) % dur) / dur, p.gesture === 'swing' && p.sword ? SWING_HELD : ACTIONS[p.gesture], p.walkMix);
+      playKeys(o, ((p.gt ?? 0) % dur) / dur, p.gesture === 'swing' && p.sword ? SWING_HELD : (p.gesture !== 'swing' && KIND_SLASHES[p.kind ?? 'sword']?.[p.gesture]) || ACTIONS[p.gesture], p.walkMix);
       break;
     }
     case 'cast': {

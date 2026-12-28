@@ -81,3 +81,35 @@ export function gripSheet(ids: readonly string[], light: LightId, size = 170): s
   lowTrial.clear();
   return sheet.url();
 }
+
+/** `npm run grip-sheet -- --swings <held id> ...`: the weapons of the hand, a row each: at rest from the front, the arm's side and behind, then the
+ *  wind-up and the blow of its three slashes, seen from the front and a little aside. */
+export function swingSheet(ids: readonly HeldId[], light: LightId, size = 150): string {
+  const moves = (['slash1', 'slash2', 'slash3'] as const).flatMap((g) => [0.13, 0.4].map((k) => [g, ACTION_MS[g] * k] as const));
+  const sheet = new Sheet((3 + moves.length) * size, ids.length * (size + 22));
+  const look = { ...lookOf(guestLook(3)), skin: ramp4('skin'), topColor: ramp4('forest') };
+  delete look.held;
+  delete look.hat;
+  ids.forEach((id, n) => {
+    const y = n * (size + 22);
+    sheet.text(id.replace(/^fight_/, '').replace(/_/g, ' '), 6, y + 16, '#fff6e0', 14);
+    const shot = (col: number, yaw: number, move?: (typeof moves)[number]): void => {
+      const c = new Character(look, { x: SPOT.x * 32, y: SPOT.z * 32 }, HOTEL_WALK_SPEED, 1);
+      c.hold(id);
+      let t = 11.3;
+      const run = (s: number): void => { for (let i = 0; i < Math.round(s / DT); i++) c.update(DT, (t += DT)); };
+      run(1);
+      if (move) {
+        c.gesture(move[0], ACTION_MS[move[0]]);
+        run(move[1] / 1000);
+      }
+      c.root.position.set(SPOT.x, 0, SPOT.z);
+      c.root.updateMatrixWorld(true);
+      sheet.put(tile(c.root, { yaw, pitch: ISO_PITCH, centre: SPOT.clone().setY(0.78), half: 1.2 }, size, size, { light, supersample: 2 }), col * size, y + 22, move ? `${move[0]} ${Math.round(move[1])}` : '');
+      c.dispose();
+    };
+    [0, Math.PI / 2, Math.PI].forEach((yaw, i) => shot(i, yaw));
+    moves.forEach((m, i) => shot(3 + i, 0.6, m));
+  });
+  return sheet.url();
+}

@@ -3,7 +3,7 @@
 // caches it. These helpers give the data URL an <img> slot needs. Real pixel art replaces the drawing
 // per item in phase 4.
 
-import { COIN_ICON, GEM_ICON, type Icon, KEY_ICON, getClothing, getFurnitureType, getMaterialType, isMaterialId, getPiece, getGear, type GearId, type MaterialId, type Rank, type ShopGearId } from '@pixel-hotel/shared';
+import { getHandWeapon, COIN_ICON, GEM_ICON, type Icon, KEY_ICON, getClothing, getFurnitureType, getMaterialType, isMaterialId, getPiece, getGear, type GearId, type MaterialId, type Rank, type ShopGearId } from '@pixel-hotel/shared';
 import { iconDataUrl } from '../render/iconCanvas.ts';
 import { gemCrystalUrl } from './gemCrystal.ts';
 // AD2: PixiJS-free lookups; the 2D sprite store registers itself there (the 3D page never loads it).
@@ -103,7 +103,7 @@ export function clothingIconUrl(id: string, plain = false): string {
 /** A forged piece (sword, armor, pickaxe, axe, rod). */
 export function gearIconUrl(id: GearId): string {
   // A free first tier (basic_axe) has the starter picture of its bag row.
-  return spriteIcon(id, 'icons') ?? spriteIcon(id.replace(/^basic_/, 'starter_'), 'icons') ?? iconDataUrl(getPiece(id).icon);
+  return spriteIcon(id, 'icons') ?? spriteIcon(id.replace(/^basic_/, 'starter_'), 'icons') ?? iconDataUrl((getHandWeapon(id) ?? getPiece(id)).icon);
 }
 
 export function starterIconUrl(id: string, fallback: GearId): string {

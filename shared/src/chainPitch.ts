@@ -11,6 +11,7 @@ import { getClothing } from './clothing.ts';
 import { FORGE, forgeSlotOpen, nextPaidPiece } from './forge.ts';
 import { getFurnitureType } from './furniture.ts';
 import { GEAR_PIECES, type GearPiece } from './gear.ts';
+import { getHandWeapon } from './weapons.ts';
 import { CROP_TYPES, DRINK_TYPES, FOOD_TYPES, getMaterialType, isMaterialId, materialGroup } from './materials.ts';
 import { SPLICE_SEEDS } from './spliceData.ts';
 import { findStyle } from './styles.ts';
@@ -52,6 +53,8 @@ function nameOf(id: string): string {
   if (isMaterialId(id)) return getMaterialType(id).name;
   const gear = GEAR_PIECES.find((g) => g.id === id);
   if (gear) return gear.name;
+  const weapon = getHandWeapon(id);
+  if (weapon) return weapon.name;
   try {
     return getFurnitureType(id).name;
   } catch {

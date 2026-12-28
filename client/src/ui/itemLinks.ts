@@ -2,7 +2,7 @@
 // Pure lookups over the shared data (recipes, food, drinks, forge, splice, crops, seeds, loot, packs, fish, mine blocks). The reverse
 // index is built once, on the first question, and cached. No rules here and nothing is changed: the card only reads.
 import {
-  BEACH_FINDS, BEACH_OFFERS, BEACH_PIER_KIT, BEACH_WEEKLY_OFFERS, BEACH_TIDE_MS, REALM_POUR_REACH, BLOCK_TYPES, CARNIVAL_PET_IDS, CATCH_TYPES, CROP_TYPES, DRINK_TYPES, FIXED_FOOD_TYPES, STATION_RECIPES, FORGE, GEAR_PIECES, LOOT_TABLES, MINE_BLOCKS, MINE_CRITTER_DROP_CHANCE, MINE_CRITTER_FINDS, PACK_TYPES,
+  BEACH_FINDS, BEACH_OFFERS, BEACH_PIER_KIT, BEACH_WEEKLY_OFFERS, BEACH_TIDE_MS, REALM_POUR_REACH, BLOCK_TYPES, CARNIVAL_PET_IDS, CATCH_TYPES, CROP_TYPES, DRINK_TYPES, FIXED_FOOD_TYPES, STATION_RECIPES, FORGE, GEAR_PIECES, HAND_WEAPONS, getHandWeapon, LOOT_TABLES, MINE_BLOCKS, MINE_CRITTER_DROP_CHANCE, MINE_CRITTER_FINDS, PACK_TYPES,
   CLOTHING, CLOTHING_SETS, PICK_UPGRADES, RECIPES, ROD_UPGRADES, SHOWPIECES, SPECIAL_RECIPES, SPLICE_SEEDS, TAILOR_GOODS, axeEffect, blockPrice, catalogPrice, catalogTypes, getClothing, getFurnitureType,
   getGear, getMaterialType, isCompanionPet, isMaterialId, isRoofBlock, packOdds, pairKey, pickaxeEffect, rankOf, shovelEffect,
   type ClothingSlot, type GearPiece, type Rank, type WateringCanType, knowsRecipe } from '@pixel-hotel/shared';
@@ -57,7 +57,7 @@ export function itemName(id: string): string {
   } catch {
     /* not furniture */
   }
-  const gear = GEAR_PIECES.find((g) => g.id === id);
+  const gear = GEAR_PIECES.find((g) => g.id === id) ?? getHandWeapon(id);
   if (gear) return gear.name;
   const s = id.replace(/_/g, ' ');
   return s.charAt(0).toUpperCase() + s.slice(1);
@@ -113,6 +113,7 @@ export function buildItemLinks(): Index {
   for (const d of DRINK_TYPES) if (knowsRecipe(undefined, d.id)) make(d.id, 'Brewing barrel', d.inputs, { kitchen: true });
   // Forge: ore to bars, bars to gear.
   for (const s of FORGE.smelting) make(s.bar, 'Forge', { [s.ore]: FORGE.orePerBar });
+  for (const w of HAND_WEAPONS) make(w.id, 'Forge', w.cost);
   for (const p of GEAR_PIECES) {
     if (p.slot === 'hoe') continue; // A retired tool can still be in an older save.
     make(p.id, 'Forge', p.bars);
@@ -228,6 +229,8 @@ export function itemFacts(id: string): { name: string; rank: Rank; line: string;
   if (starter) return { name, rank, line: starter.line, value: null };
   const gear = GEAR_PIECES.find(g => g.id === id);
   if (gear) return { name, rank, line: gearUse(gear), value: null };
+  const weapon = getHandWeapon(id);
+  if (weapon) return { name, rank, line: `${weapon.line} Tap it on the hotbar to hold it. It hits as hard as your best sword.`, value: null };
   const clothing = getClothing(id);
   if (clothing) {
     const tip = clothing.slot === 'hair' ? 'Choose this style in Avatar.' : 'Double-tap in your bag to wear or take off.';

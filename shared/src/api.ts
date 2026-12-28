@@ -507,6 +507,8 @@ export interface GameAPI extends RealmGameAPI {
   toolToHotbar(slot: HandSlot, index?: number): Promise<SlotLayout | null>;
   /** SAVE 72: take the tool of a slot in the hand; null = empty hand (also when a block or seed goes in the hand). Null = refused (not owned). */
   holdTool(slot: HandSlot | null): Promise<Equipped | null>;
+  /** WEAPONS IN THE HAND: takes this weapon in the hand (a weapons.json id, or the ladder sword you own). Null = not yours. */
+  wieldWeapon(id: GearId): Promise<Equipped | null>;
   /** SAVE 72: armor on / off (its protection counts from the next run) and shown / hidden on the doll. Null = refused (no armor). */
   setArmor(change: { on?: boolean; show?: boolean }): Promise<Equipped | null>;
   /** Sort a bag tab (catalog order) or Stack it (merge equal items, close the gaps). */

@@ -9,8 +9,8 @@ import type { BagOutfit } from '../charMaker/avatar3d.ts';
 import {
   chainLine, countInInventory, fitsRoomKind, getBlockType, getFurnitureType, getMaterialType, hotbarAutoFill, hotbarBare, hotbarPutSlot, HOTBAR_SLOTS, isBlockId, isMaterialId, isSeedId, rankOf,
   roomDropsHere, type PlacedPlace, type GameAPI, type Inventory, type MaterialId, type Player, type Room,
-  GEAR_PIECES, isBasicTool, getClothing, isCompanionPet, couldTryPairs, couldTryPartners, glowingSeeds, markGlowed,
-  SOUTH_BEACH_ROOM_ID, type HandSlot,
+  BASIC_TOOL, GEAR_PIECES, isBasicTool, isWeaponId, ownedHandWeapons, wieldedWeapon, getClothing, isCompanionPet, couldTryPairs, couldTryPartners, glowingSeeds, markGlowed,
+  SOUTH_BEACH_ROOM_ID, type GearId, type HandSlot,
 } from '@pixel-hotel/shared';
 import { browserStorage } from '../../api/saveStorage.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
@@ -107,6 +107,7 @@ export function toolSlotsAt(hotbar: readonly (string | null | undefined)[], tool
 
 /** Starting tools and their forged replacements share the same held models and Punch behaviour. */
 export function handTool(id: string) {
+  if (isWeaponId(id)) return { model: `fight_${id}`, punch: false } as const; // WEAPONS IN THE HAND: its own shape and swing
   const slot = starterTool(id)?.slot ?? GEAR_PIECES.find(g => g.id === id)?.slot;
   if (slot === 'weapon' || slot === 'rod') return { model: slot === 'weapon' ? 'sword' : 'rod', punch: false } as const;
   if (slot === 'pickaxe' || slot === 'axe' || slot === 'shovel') return { model: slot, punch: true } as const;
@@ -173,6 +174,8 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   let handRead = false;
   /** The can and the bucket only work on your land: elsewhere they wait in the hand, and the land gets them back on the way in. */
   let waterLive = false;
+  /** WEAPONS IN THE HAND: the bag row of the weapon last held (null = the sword you forged). */
+  let weaponNow: string | null = null;
   let bagTapTold = false;
   let runWord = '';
   const spot = (): ToolSpot => (h.anywhere?.() === true ? 'land' : h.room().id === SOUTH_BEACH_ROOM_ID ? 'beach' : town ? 'town' : h.room().kind);
@@ -276,7 +279,10 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     putAway();
     dropTool();
     toolHeld = toolKey(e.id);
-    void api.holdTool(toolSlotOf(e.id) as HandSlot);
+    const slot = toolSlotOf(e.id) as HandSlot;
+    if (slot === 'weapon') weaponNow = isWeaponId(e.id) ? e.id : null;
+    if (slot === 'weapon') void api.wieldWeapon((starterTool(e.id) ? BASIC_TOOL.weapon : e.id) as GearId); // which weapon, too
+    else void api.holdTool(slot);
     const tool = handTool(e.id);
     if (tool) h.holdTool(tool.model);
     else if (h.toolSlots?.().some(t => t.id === toolHeld)) {
@@ -697,7 +703,9 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       const live = liveTools.find(t => t.id === toolKey(g.id));
       return { id: g.id, name: g.name, icon: live?.icon ?? gearIconUrl(g.id), title: live?.title ?? toolUse(g.id)?.where ?? 'Worn by itself' };
     });
-    stacks = inventoryEntries(inv, p.wardrobe, [...starterTools(p.gear), ...tools], p.potions);
+    const weapons = ownedHandWeapons(p.gear).map(w => ({ id: w.id, name: w.name, icon: gearIconUrl(w.id), title: w.line }));
+    weaponNow = wieldedWeapon(p)?.id ?? null;
+    stacks = inventoryEntries(inv, p.wardrobe, [...starterTools(p.gear), ...tools, ...weapons], p.potions);
     if (!quickRead) {
       quickRead = true;
       if (quickId === null) quickId = storage.get(QUICK_KEY) ?? null;
@@ -712,18 +720,24 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     waterLive = water;
     if (!handRead) {
       handRead = true;
-      const had = stacks.find(e => e.kind === 'tool' && toolSlotOf(e.id) === (p.equipped?.hand ?? ''));
+      const had = rowOf(p.equipped?.hand ?? '');
       if (had && toolHeld === null && material === null) grip(had);
       else if (toolHeld === null) void api.holdTool(null);
     }
     drawer.refresh(stacks);
   }
 
+  /** The bag row of a tool slot; of the weapons the one you hold, else the sword (the first). */
+  const rowOf = (slot: string): InvEntry | undefined => {
+    const rows = stacks.filter(s => s.kind === 'tool' && toolSlotOf(s.id) === slot);
+    return rows.find(s => s.id === weaponNow) ?? rows[0];
+  };
+
   /** The bar of a run over the painted slots (runSlots.ts): the best pickaxe and weapon, the potions and the lunch box. */
   function runPaint(r: RunBarSource, slots: (InvEntry | null)[]): void {
     const best = (slot: string): string | undefined => {
       const rows = stacks.filter(s => s.kind === 'tool' && toolSlotOf(s.id) === slot);
-      return (rows.find(s => toolKey(s.id) === toolHeld) ?? rows.at(-1))?.id;
+      return (rows.find(s => toolKey(s.id) === toolHeld) ?? (slot === 'weapon' ? rowOf(slot) : rows.at(-1)))?.id;
     };
     const extra: InvEntry[] = [
       { id: RUN_POTION, kind: 'potion', tab: 'food', name: 'Potion', rank: 'common', count: r.potions, hotbar: null, bagSlot: null },
@@ -871,7 +885,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     /** The 'Hold axe' button of a refusal (toolTake3d.ts): the tool of `slot` goes into the hand, wherever you stand. False = you have none. */
     async holdSlot(slot: HandSlot): Promise<boolean> {
       if (reserving) await reserving;
-      const find = () => stacks.find(s => s.kind === 'tool' && toolSlotOf(s.id) === slot);
+      const find = () => rowOf(slot);
       if (!find()) await refresh(); // just taken
       const e = find();
       if (!e || !handTool(e.id)) return false;
