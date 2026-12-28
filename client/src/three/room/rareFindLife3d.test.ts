@@ -3,7 +3,7 @@ import { GATHER_S, gatherStep, livePose } from './rareFindLife3d.ts';
 
 describe('RF-A3 rare-find live parts: pose maths', () => {
   it('still = the rest pose; rise rings and glints hide while still', () => {
-    expect(livePose({ spin: 0.5, bob: [0.05, 0.3] }, 3.2, true)).toEqual({ dy: 0, dx: 0, rotY: 0, rotZ: 0, scale: 1, visible: true });
+    expect(livePose({ spin: 0.5, bob: [0.05, 0.3] }, 3.2, true)).toEqual({ dy: 0, dx: 0, rotY: 0, rotZ: 0, scale: 1, visible: true, tall: 1 });
     expect(livePose({ rise: [1.2, 1.25] }, 0.3, true).visible).toBe(false);
     expect(livePose({ glint: [0.2, 4] }, 0.1, true).visible).toBe(false);
   });
@@ -13,6 +13,16 @@ describe('RF-A3 rare-find live parts: pose maths', () => {
     for (let t = 0; t < 5; t += 0.13) expect(Math.abs(livePose({ bob: [0.05, 0.3] }, t, false).dy)).toBeLessThanOrEqual(0.05 + 1e-9);
     expect(livePose({ beat: 1 }, 0.07, false).scale).toBeGreaterThan(1.1);
     expect(livePose({ beat: 1 }, 0.6, false).scale).toBe(1);
+  });
+
+  it('dough swells up and back without a jump, never below its own size, and rests when still', () => {
+    for (let i = 0; i < 90; i++) {
+      const [a, b] = [livePose({ swell: [0.14, 9] }, i / 10, false).tall, livePose({ swell: [0.14, 9] }, (i + 1) / 10, false).tall];
+      expect(a).toBeGreaterThanOrEqual(1);
+      expect(a).toBeLessThanOrEqual(1.14 + 1e-9);
+      expect(Math.abs(a - b)).toBeLessThan(0.01);
+    }
+    expect(livePose({ swell: [0.14, 9] }, 4.5, true).tall).toBe(1);
   });
 
   it('a glint crosses once then waits hidden; a rise ring climbs and shrinks away', () => {

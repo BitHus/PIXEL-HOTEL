@@ -41,6 +41,11 @@ import {
   type Recipe,
   RANK_NAMES,
   maxCrafts,
+  ITEM_SETS,
+  setFound,
+  orderOpen,
+  orderSet,
+  type ItemSet,
   makesItem,
   makesStyle,
   recipeQty,
@@ -276,6 +281,9 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       return row;
     }
     const owned = makesStyle(r) && p.unlockedStyles.includes(styleKey(r.makesKind, r.makes));
+    const open = orderOpen(r, p.seen);
+    if (!open && !owned) info.append(el('div', 'catalog-sub', `Find ${r.needsSet} other pieces first (${setFound(orderSet(r), p.seen, r.makes)} / ${r.needsSet})`));
+    if (!open) ok = false;
     const b = textButton(owned ? 'Owned' : 'Craft', () => hooks.craft(r));
     b.disabled = owned || !ok;
     // TESTER 19 DEC R3 M3: a Craft you CAN do is the lit primary button (the Lantern Dark plain button is see-through and read as
@@ -286,7 +294,7 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     const most = maxCrafts(r, p.materials, owned);
     const btns = el('div', 'make-btns');
     btns.append(b);
-    if (!makesStyle(r) && most > 1) btns.append(textButton(`Max (${most})`, () => hooks.craft(r, most), 'make-max'));
+    if (open && !makesStyle(r) && most > 1) btns.append(textButton(`Max (${most})`, () => hooks.craft(r, most), 'make-max'));
     const slot = iconSlot(icon);
     // RF: a rare-find piece whose star you hold and never made: a small dot in its rank colour on the picture.
     if (ready.includes(r.makes)) {
@@ -298,6 +306,23 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     }
     row.append(slot, info, btns);
     return row;
+  };
+
+  /** The orders of an item set, folded to one line so the everyday pieces stay near the top. One set open at a time. */
+  let ordersOpen: ItemSet['id'] | null = null;
+  const setOrders = (set: ItemSet, p: Player): HTMLElement => {
+    const box = el('details', 'workshop-orders');
+    box.name = 'workshop-orders';
+    box.open = ordersOpen === set.id;
+    const head = el('summary', 'workshop-orders-head');
+    head.append(iconSlot(img(furnitureIconUrl(set.pieces.at(-1)!))), el('span', 'workshop-orders-name', set.name), el('span', 'workshop-orders-count', `${setFound(set, p.seen)} / ${set.pieces.length}`));
+    box.append(head, el('div', 'panel-info', set.text));
+    for (const r of recipesAt('order').filter((x) => orderSet(x) === set)) box.append(recipeRow(r, p));
+    box.addEventListener('toggle', () => {
+      if (box.open) ordersOpen = set.id;
+      else if (ordersOpen === set.id) ordersOpen = null;
+    });
+    return box;
   };
 
   const gearRow = (g: GearType, p: Player): HTMLElement => {
@@ -465,6 +490,7 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       list.append(el('div', 'panel-info', 'Make room furniture or a lantern block for your land. Crafting here costs materials only. Missing ingredients are marked.'));
       const recipes = recipesAt('carpentry');
       if (lanternFirst) recipes.sort((a, b) => Number(b.id === 'lantern_block') - Number(a.id === 'lantern_block'));
+      if (!lanternFirst) list.append(...ITEM_SETS.map((s) => setOrders(s, p)));
       for (const r of recipes) list.append(recipeRow(r, p));
     } else if (tab === 'dye') {
       list.append(el('div', 'panel-info', 'Boil crops into dye, then tint clear glass with it: 4 glass and 1 dye make 4 stained glass blocks you can see through.'));

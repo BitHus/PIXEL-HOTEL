@@ -3899,3 +3899,11 @@
 .drop-stepper .btn { min-width: 44px; min-height: 44px; }
 .drop-count { min-width: 3ch; text-align: center; font-family: var(--font); font-size: 18px; }
 .bag-info .bag-drop { margin-left: 6px; min-height: 32px; }
+
+/* THE OLD BAKEHOUSE (28 Dec): the kitchen orders of a set, one foldable line on top of the Carpentry tab. */
+.workshop-orders { display: flex; flex-direction: column; border-bottom: 1px solid var(--wood); padding-bottom: 6px; margin-bottom: 6px; }
+.workshop-orders-head { display: flex; align-items: center; gap: 10px; min-height: 48px; cursor: pointer; list-style: none; font-size: var(--fs-md); }
+.workshop-orders-head::-webkit-details-marker { display: none; }
+.workshop-orders-name { flex: 1; font-weight: 700; }
+.workshop-orders-head::after { content: ''; width: 8px; height: 8px; margin: 0 8px 4px 2px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform 0.15s; }
+.workshop-orders[open] > .workshop-orders-head::after { transform: rotate(-135deg); margin-bottom: -4px; }

@@ -4,6 +4,7 @@
 // until then the blocks of its data stand in, and the room draws the piece again when it is in.
 import * as THREE from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { ALCHEMY_PIECES, ARMOURY_PIECES, LODGE_PIECES } from '@pixel-hotel/shared';
 import { fire, type Build } from './common.ts';
 
 const FILES: Readonly<Record<string, () => Promise<{ default: string }>>> = {
@@ -11,7 +12,14 @@ const FILES: Readonly<Record<string, () => Promise<{ default: string }>>> = {
   frog_butler: () => import('../../assets/models/frog-butler.glb?url'),
   fire_dragon: () => import('../../assets/models/fire-dragon.glb?url'), // as Meshy's helper left it (Desktop/meshy/draakb-28dec)
 };
-export const SHOWPIECE_IDS: ReadonlySet<string> = new Set(Object.keys(FILES));
+/** THE RACK SETS (28 Dec, art-src/blender/build_rack_sets.py): eight pieces in one file, each a mesh with its furniture id as name, all on one
+ *  picture, so a room full of them is still one draw. The first piece somebody needs brings its whole set in. */
+const RACKS: readonly { pieces: readonly string[]; file: () => Promise<{ default: string }> }[] = [
+  { pieces: LODGE_PIECES, file: () => import('../../assets/models/set-lodge.glb?url') },
+  { pieces: ARMOURY_PIECES, file: () => import('../../assets/models/set-armoury.glb?url') },
+  { pieces: ALCHEMY_PIECES, file: () => import('../../assets/models/set-alchemy.glb?url') },
+];
+export const SHOWPIECE_IDS: ReadonlySet<string> = new Set([...Object.keys(FILES), ...RACKS.flatMap((r) => r.pieces)]);
 /** The pieces whose file is in. */
 export const SHOWPIECE_MODELS: Record<string, Build> = {};
 export const showpieceLate = (id: string): boolean => SHOWPIECE_IDS.has(id) && !SHOWPIECE_MODELS[id];
@@ -25,20 +33,34 @@ export function onShowpiece(then: () => void): void {
 
 /** Gets the shape of a showpiece, once; nothing for any other id. A load that failed may be tried again. */
 export function loadShowpiece(id: string): Promise<void> {
-  const file = FILES[id];
+  const rack = RACKS.find((r) => r.pieces.includes(id));
+  const file = rack?.file ?? FILES[id];
+  const key = rack?.pieces[0] ?? id; // one trip for a whole set
   if (!file || !showpieceLate(id)) return Promise.resolve();
-  let p = coming.get(id);
+  let p = coming.get(key);
   if (!p) {
     p = Promise.all([import('three/addons/loaders/GLTFLoader.js'), file()])
       .then(([{ GLTFLoader }, { default: url }]) => new GLTFLoader().loadAsync(url))
       .then((gltf) => {
-        SHOWPIECE_MODELS[id] = buildOf(gltf.scene, id);
+        for (const p of rack?.pieces ?? [id]) SHOWPIECE_MODELS[p] = rack ? rackBuild(gltf.scene, p) : buildOf(gltf.scene, p);
         for (const then of told) then();
       })
-      .finally(() => coming.delete(id));
-    coming.set(id, p);
+      .finally(() => coming.delete(key));
+    coming.set(key, p);
   }
   return p;
+}
+
+/** One piece out of a set's file. A node called fire_<id> is where its small candle flame burns. */
+export function rackBuild(scene: GLTF['scene'], id: string): Build {
+  return (g) => {
+    scene.updateMatrixWorld(true);
+    const o = scene.getObjectByName(id) as THREE.Mesh | undefined;
+    if (!o?.isMesh) throw new Error(`${id}: not in the file of its set`);
+    g.add(new THREE.Mesh(o.geometry.clone().applyMatrix4(o.matrixWorld), o.material));
+    const wick = scene.getObjectByName(`fire_${id}`);
+    if (wick) fire(g, wick.position.x, wick.position.y, wick.position.z, 0.06, 1.2, 3);
+  };
 }
 
 /** The scene as a furniture build. A node called 'fire' is where our own flame comes out: the stone dragon breathes it up and a little forward, the fire dragon guards it in its bowl. */

@@ -26,5 +26,6 @@
   {"id": "green_wainscot", "kind": "wall", "name": "Green wainscot", "baseValue": 18, "inCatalog": false, "appeal": 4},
   {"id": "ivy_brick", "kind": "wall", "name": "Ivy brick", "baseValue": 30, "inCatalog": false, "appeal": 4},
   {"id": "copper_panels", "kind": "wall", "name": "Copper panels", "baseValue": 32, "inCatalog": false, "appeal": 4},
+  {"id": "bakery_check", "kind": "wall", "name": "Checked bakery wall", "baseValue": 20, "inCatalog": false, "appeal": 4},
   {"id": "night_sky_plaster", "kind": "wall", "name": "Night-sky plaster", "baseValue": 45, "inCatalog": false, "appeal": 4}
 ]

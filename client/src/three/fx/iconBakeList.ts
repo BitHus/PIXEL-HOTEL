@@ -244,6 +244,12 @@ export const FURNITURE_ICONS: readonly string[] = [
   'great_hearth',
   // SHOWPIECES (models/showpieces.ts; bake: --set=furniture --ids=stone_dragon,frog_butler,fire_dragon; the earned pets: --set=misc --ids=pet_kiwi,pet_fox,...)
   'stone_dragon', 'frog_butler', 'fire_dragon',
+  // THE OLD BAKEHOUSE (models/bakehouse.ts + showpieces.ts; bake: --set=furniture --ids=<the 8>)
+  'bakehouse_sack', 'bakehouse_peels', 'bakehouse_board', 'bakehouse_loaf', 'bakehouse_chest', 'bakehouse_crock', 'bakehouse_trough', 'bakehouse_oven',
+  // THE RACK SETS (models/showpieces.ts; bake: --set=furniture --ids=<the 24>)
+  'lodge_mug', 'lodge_trap', 'lodge_quiver', 'lodge_pack', 'lodge_pike', 'lodge_boar', 'lodge_bear', 'lodge_skull',
+  'armoury_shield', 'armoury_sword', 'armoury_mace', 'armoury_axe', 'armoury_crossbow', 'armoury_helm', 'armoury_horn', 'armoury_gargoyle',
+  'alchemy_mortar', 'alchemy_flask', 'alchemy_book', 'alchemy_candle', 'alchemy_crystal', 'alchemy_raven', 'alchemy_cauldron', 'alchemy_egg',
 ];
 /** ICONS R11 kept 43 pieces on their old picture; ICONS R12 moved all of them to FURNITURE_ICONS (27 Dec: gold_ingot
  *  too, it shows its bar on the cushion). A piece whose world model loses its identity at 32 px goes back here, with the reason in a comment. */
@@ -254,6 +260,7 @@ export const ICON_CROP_BOTTOM = (id: string): number => (id.startsWith('trophy_'
 /** ICONS R12: own bake turn (rotation y, radians) for a model whose identifying face is not its +z front at the stand turn (-0.12):
  *  0.45 = the +z face nearly square to the camera (yaw 45 deg - 0.33: anchor, coins, scarecrow arms); -0.45 = the +x face (swing sign board). */
 export const ICON_TURN: Readonly<Record<string, number>> = {
+  lodge_trap: 0.7, lodge_pack: 0.45, lodge_pike: 0.78, armoury_helm: 0.62, armoury_gargoyle: 0.62, // THE RACK SETS: their face to the camera
   renown_swing_sign: -0.45, pot_belly_stove: 0.6, skull_lamp: 0.6, gold_ingot: 0.2, great_hearth: 0.45,
   box_bed: 0.65, net_hammock: -0.4, // the bed through the open doors; the net from the side, not its end
 };
@@ -261,6 +268,7 @@ export const ICON_TURN: Readonly<Record<string, number>> = {
 export const ICON_FRONT = 0.42;
 /** The bake's camera pitch per furniture model (radians): a low piece from higher (its top is the read), the rest near the game's 30 degrees. */
 export function iconPitch(id: string): number {
+  if (id === 'lodge_trap' || id === 'lodge_pike' || id === 'armoury_helm' || id === 'armoury_gargoyle') return 0.14; // eye to eye: the jaws, the fish, the slit, the scowl
   if (id === 'skull_lamp' || id === 'skull_trophy') return 0.35;
   const t = getFurnitureType(id);
   return !t.wall && t.height < 40 && t.height > 6 ? 0.6 : 0.5;

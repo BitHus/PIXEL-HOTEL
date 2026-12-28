@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { getFurnitureType } from '@pixel-hotel/shared';
+import { getFurnitureType, ITEM_SETS } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
-import { buildOf, SHOWPIECE_IDS } from './showpieces.ts';
+import { buildOf, rackBuild, SHOWPIECE_IDS } from './showpieces.ts';
 
 interface Gltf {
-  nodes: { name?: string; translation?: number[] }[];
+  images?: unknown[];
+  nodes: { name?: string; mesh?: number; translation?: number[] }[];
   materials: unknown[];
   meshes: { primitives: { indices: number; attributes: { POSITION: number } }[] }[];
   accessors: { count: number; min: number[]; max: number[] }[];
@@ -13,6 +14,7 @@ interface Gltf {
 
 const FILES = { stone_dragon: ['dragon-statue.glb', 2.64], frog_butler: ['frog-butler.glb', 1.6], fire_dragon: ['fire-dragon.glb', 2.64] } as const;
 
+const RACKS = ITEM_SETS.filter((s) => s.id !== 'bakehouse');
 describe.each(Object.entries(FILES))('the file of %s', (id, [name, high]) => {
   const file = readFileSync(new URL(`../../assets/models/${name}`, import.meta.url));
   const j = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString('utf8')) as Gltf;
@@ -39,8 +41,50 @@ describe.each(Object.entries(FILES))('the file of %s', (id, [name, high]) => {
   });
 });
 
+describe.each(RACKS.map((s) => [s.id, s] as const))('the file of the %s set', (name, set) => {
+  const file = readFileSync(new URL(`../../assets/models/set-${name}.glb`, import.meta.url));
+  const j = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString('utf8')) as Gltf;
+
+  it('holds its eight pieces on one material and one picture, at most 800 triangles a piece, 350 KB together', () => {
+    expect(j.nodes.filter((n) => n.mesh !== undefined).map((n) => n.name).sort()).toEqual([...set.pieces].sort());
+    expect([j.materials.length, j.images!.length]).toEqual([1, 1]);
+    for (const n of j.nodes.filter((x) => x.mesh !== undefined)) {
+      const parts = j.meshes[n.mesh!]!.primitives;
+      expect([parts.length, j.accessors[parts[0]!.indices]!.count / 3 <= 800], n.name).toEqual([1, true]);
+      expect(n.translation, n.name).toBeUndefined(); // its foot is its own origin
+    }
+    expect(file.length).toBeLessThanOrEqual(350 * 1024);
+  });
+
+  it('every piece stands on its foot or hangs on its wall, as big as its data says', () => {
+    for (const n of j.nodes.filter((x) => x.mesh !== undefined)) {
+      const t = getFurnitureType(n.name!);
+      const box = j.accessors[j.meshes[n.mesh!]!.primitives[0]!.attributes.POSITION]!;
+      const [min, max] = [box.min, box.max] as [number[], number[]];
+      expect(Math.abs(max[1]! - Math.max(...(t.art as { boxes: { z: number; h: number }[] }).boxes.map((b) => b.z + b.h)) / 32), `${n.name} high`).toBeLessThan(0.03);
+      expect(min[1]!, `${n.name} foot`).toBeCloseTo(t.wall ? 0.25 : 0, 2);
+      expect(Math.max(-min[0]!, max[0]!) * 2, `${n.name} wide`).toBeLessThanOrEqual(t.w / 32);
+      if (t.wall) expect([min[2]! > -0.07, max[2]! < 0.55], `${n.name} deep`).toEqual([true, true]);
+      else expect(Math.max(-min[2]!, max[2]!) * 2, `${n.name} deep`).toBeLessThanOrEqual(t.d / 32);
+    }
+  });
+});
+
+it('a piece of a set is its own mesh, with a flame only where the file marks one', () => {
+  const scene = new THREE.Group();
+  for (const id of ['alchemy_candle', 'alchemy_egg']) scene.add(Object.assign(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial()), { name: id }));
+  scene.add(Object.assign(new THREE.Object3D(), { name: 'fire_alchemy_candle' }));
+  const parts = (id: string): number => {
+    const g = new THREE.Group();
+    rackBuild(scene, id)(g, 1, 1);
+    return g.children.length;
+  };
+  expect([parts('alchemy_candle'), parts('alchemy_egg')]).toEqual([2, 1]);
+  expect(() => parts('lodge_mug')).toThrow();
+});
+
 it('the build copies the shape (the template may drop it) and leans the flame forward', () => {
-  expect([...SHOWPIECE_IDS].sort()).toEqual(Object.keys(FILES).sort());
+  expect([...SHOWPIECE_IDS].sort()).toEqual([...Object.keys(FILES), ...RACKS.flatMap((s) => s.pieces)].sort());
   const scene = new THREE.Group();
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
   const at = new THREE.Object3D();
