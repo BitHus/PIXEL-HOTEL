@@ -1,0 +1,14 @@
+{
+  "weapons": [
+    {"id": "tavern_sword", "name": "Old tavern sword", "kind": "sword", "needs": "copper_sword", "cost": {"copper_bar": 3, "cloth": 2}, "rank": "common", "line": "Red leather and a brass guard. It hung over many a bar.", "icon": {"shape": "sword", "colors": ["silver", "crimson"]}},
+    {"id": "woodland_axe", "name": "Woodland axe", "kind": "axe", "needs": "copper_sword", "cost": {"copper_bar": 3, "wood": 4}, "rank": "common", "line": "A hunter's axe with a green grip.", "icon": {"shape": "axe", "colors": ["steel", "green"]}},
+    {"id": "oak_cudgel", "name": "Oak cudgel", "kind": "mace", "needs": "copper_sword", "cost": {"copper_bar": 2, "wood": 6}, "rank": "common", "line": "A heavy oak head with copper bands. Simple and honest.", "icon": {"shape": "log", "colors": ["oak", "orange"]}},
+    {"id": "boar_spear", "name": "Boar spear", "kind": "spear", "needs": "copper_sword", "cost": {"copper_bar": 3, "wood": 4}, "rank": "common", "line": "Two iron lugs under the blade keep trouble at a distance.", "icon": {"shape": "sword", "colors": ["steel", "green"]}},
+    {"id": "harbour_cutlass", "name": "Harbour cutlass", "kind": "sword", "needs": "iron_sword", "cost": {"iron_bar": 4, "cloth": 2}, "rank": "common", "line": "A curved blade and a brass hand guard, bound in blue.", "icon": {"shape": "sword", "colors": ["silver", "navy"]}},
+    {"id": "bearded_axe", "name": "Bearded axe", "kind": "axe", "needs": "iron_sword", "cost": {"iron_bar": 4, "wood": 4}, "rank": "common", "line": "A long hooked blade on a blue grip.", "icon": {"shape": "axe", "colors": ["steel", "navy"]}},
+    {"id": "flanged_mace", "name": "Flanged mace", "kind": "mace", "needs": "iron_sword", "cost": {"iron_bar": 5, "cloth": 1}, "rank": "common", "line": "Six steel ribs round a brass heart.", "icon": {"shape": "orb", "colors": ["steel", "plum"]}},
+    {"id": "winged_spear", "name": "Winged spear", "kind": "spear", "needs": "iron_sword", "cost": {"iron_bar": 4, "wood": 4}, "rank": "common", "line": "A long blade over brass wings, bound in red.", "icon": {"shape": "sword", "colors": ["silver", "gold"]}},
+    {"id": "thorn_mace", "name": "Bone thorn mace", "kind": "mace", "needs": "iron_sword", "cost": {"iron_bar": 4, "bone": 8, "echo_fang": 2}, "rank": "rare", "line": "Black iron grown full of bone thorns. Nobody asks where it came from.", "icon": {"shape": "orb", "colors": ["ink", "cream"]}},
+    {"id": "gravemoon_axe", "name": "Grave moon axe", "kind": "axe", "needs": "mithril_sword", "cost": {"mithril_bar": 4, "crypt_shard": 6, "crown_shard": 1}, "rank": "ultra_rare", "line": "Two dark moons with a cold edge. The crypt goes quiet when it passes.", "icon": {"shape": "axe", "colors": ["plum", "cyan"]}}
+  ]
+}

@@ -45,6 +45,45 @@ function layDown(o: THREE.Object3D): void {
 /** The floor height a fallen piece's lowest point rests at (world units; just over the floor tiles). */
 const DEBRIS_REST_Y = 0.015;
 
+/** 28 Dec: a piece of a skinned body (the Stone Watcher's rags and cloak) as it hangs right now: a plain mesh round its own middle, seen from his
+ *  front, so it can tumble and lie down like the king's armour. It happens in the middle of the fight, so the bones' matrices are worked out once
+ *  and the points and normals of the file go through them (three's getVertexPosition does four matrices a point). */
+function bakeSkin(c: THREE.SkinnedMesh, yaw: number, out: THREE.Group): void {
+  const { bones, boneInverses } = c.skeleton;
+  const place = new THREE.Matrix4().makeRotationY(-yaw).multiply(c.matrixWorld).multiply(c.bindMatrixInverse);
+  const turn = bones.map((b, i) => new THREE.Matrix4().multiplyMatrices(place, b.matrixWorld).multiply(boneInverses[i]!).multiply(c.bindMatrix).elements);
+  const { position: p, normal: n, skinIndex, skinWeight } = c.geometry.attributes as Record<string, THREE.BufferAttribute>;
+  const flat = new Float32Array(p!.count * 3);
+  const face = new Float32Array(p!.count * 3);
+  for (let i = 0, o = 0; i < p!.count; i++, o += 3) {
+    const x = p!.getX(i), y = p!.getY(i), z = p!.getZ(i);
+    const nx = n!.getX(i), ny = n!.getY(i), nz = n!.getZ(i);
+    for (let k = 0; k < 4; k++) {
+      const w = skinWeight!.getComponent(i, k);
+      if (w === 0) continue;
+      const m = turn[skinIndex!.getComponent(i, k)]!;
+      flat[o]! += w * (m[0]! * x + m[4]! * y + m[8]! * z + m[12]!);
+      flat[o + 1]! += w * (m[1]! * x + m[5]! * y + m[9]! * z + m[13]!);
+      flat[o + 2]! += w * (m[2]! * x + m[6]! * y + m[10]! * z + m[14]!);
+      face[o]! += w * (m[0]! * nx + m[4]! * ny + m[8]! * nz);
+      face[o + 1]! += w * (m[1]! * nx + m[5]! * ny + m[9]! * nz);
+      face[o + 2]! += w * (m[2]! * nx + m[6]! * ny + m[10]! * nz);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(flat, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(face, 3));
+  g.normalizeNormals();
+  g.computeBoundingBox();
+  const mid = g.boundingBox!.getCenter(new THREE.Vector3());
+  g.setAttribute('color', c.geometry.getAttribute('color').clone());
+  g.setIndex(c.geometry.index!.clone());
+  g.translate(-mid.x, -mid.y, -mid.z);
+  out.add(new THREE.Mesh(g, (c.material as THREE.Material).clone()));
+  out.position.copy(mid.applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw));
+  out.rotation.set(0, yaw, 0);
+}
+
 export class Boss3d {
   private readonly group = new THREE.Group();
   private readonly rings: THREE.InstancedMesh;
@@ -103,9 +142,11 @@ export class Boss3d {
           add(c, own);
         }
       };
-      add(joint, copy);
+      const skin = joint.children.find((c) => c instanceof THREE.SkinnedMesh);
+      if (!skin) add(joint, copy);
       copy.userData.lies = joint.userData.lies;
-      joint.matrixWorld.decompose(copy.position, copy.quaternion, copy.scale);
+      if (skin) bakeSkin(skin, model.rotation.y, copy);
+      else joint.matrixWorld.decompose(copy.position, copy.quaternion, copy.scale);
       this.group.add(copy);
       const out = Math.atan2(copy.position.x - model.position.x, copy.position.z - model.position.z) + (i % 2 ? 0.5 : -0.5);
       // OPEN VISUALS 18 Dec: a piece thrown backwards landed behind him, hidden by his own body and cloak; they now always fall toward
@@ -133,7 +174,7 @@ export class Boss3d {
         if (j) j.visible = false;
       }
       const b = e.boss;
-      if (!b.move || b.move === 'melee' || e.windupMs <= 0 || !run) continue;
+      if (!b.move || b.move === 'melee' || b.move === 'sweep' || e.windupMs <= 0 || !run) continue;
       const k = windupProgressOf(run, e);
       const spots = b.move === 'slam' ? [b.at ?? e] : (b.spots ?? []);
       const rad = (b.move === 'slam' ? BOSS_SLAM_RADIUS_PX : BOSS_RAIN_RADIUS_PX) / U;

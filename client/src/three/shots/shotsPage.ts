@@ -8,9 +8,10 @@ const animSheet = async (...a: Parameters<Awaited<ReturnType<typeof anim>>['anim
 const animFilm = async (...a: Parameters<Awaited<ReturnType<typeof anim>>['animFilm']>) => (await anim()).animFilm(...a);
 const grip = () => import('./gripSheet.ts');
 const gripSheet = async (...a: Parameters<Awaited<ReturnType<typeof grip>>['gripSheet']>) => (await grip()).gripSheet(...a);
+const swingSheet = async (...a: Parameters<Awaited<ReturnType<typeof grip>>['swingSheet']>) => (await grip()).swingSheet(...a);
 
 const doll = () => import('./dollSheet.ts');
 const dollShot = async (...a: Parameters<Awaited<ReturnType<typeof doll>>['dollShot']>) => (await doll()).dollShot(...a);
 const dollCost = async (...a: Parameters<Awaited<ReturnType<typeof doll>>['dollCost']>) => (await doll()).dollCost(...a);
 
-Object.assign(globalThis, { __shots: { modelBuild, modelTrace, modelFrame, modelOld, modelSheet, animSheet, animFilm, gripSheet, scaleSheet, dollShot, dollCost } });
+Object.assign(globalThis, { __shots: { modelBuild, modelTrace, modelFrame, modelOld, modelSheet, animSheet, animFilm, gripSheet, swingSheet, scaleSheet, dollShot, dollCost } });

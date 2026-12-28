@@ -9,7 +9,7 @@
 //   is lost on deep water) and a glint that runs over its back: 2 more draw calls, only then.
 import * as THREE from 'three';
 import { fishLookOf } from '../fx/fishCharms3d.ts';
-import { RING_MS, waterRing } from './fishFeel.ts';
+import { fightMark, RING_MS, waterRing } from './fishFeel.ts';
 import { shadowOutline } from './fishShape.ts';
 
 const DROPS = 48;
@@ -118,6 +118,80 @@ export function createRings() {
         r.mesh.scale.setScalar(w.scale * r.k);
         r.mesh.material.opacity = w.opacity;
       }
+    },
+  };
+}
+
+/** A flat band along points on the water (x, z), `w` wide in the middle and thin at both ends. */
+function bandGeometry(pts: readonly (readonly [number, number])[], w: number): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const idx: number[] = [];
+  pts.forEach(([x, z], i) => {
+    const [ax, az] = pts[Math.max(0, i - 1)]!;
+    const [bx, bz] = pts[Math.min(pts.length - 1, i + 1)]!;
+    const l = Math.hypot(bx - ax, bz - az) || 1;
+    const h = (w / 2) * (0.2 + 0.8 * Math.sin((i / (pts.length - 1)) * Math.PI));
+    pos.push(x - ((bz - az) / l) * h, 0, z + ((bx - ax) / l) * h, x + ((bz - az) / l) * h, 0, z - ((bx - ax) / l) * h);
+    if (i > 0) idx.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2);
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  return g;
+}
+
+/** THE FIRST SECOND IN THE WATER: the mark each way of fighting leaves (fishFeel.ts fightMark), +x = toward the angler: the water
+ *  between him and the bobber is never under the reel panel. One draw call for
+ *  the zigzag, two for the other two, only in that second. */
+export function createFightMarks() {
+  const mat = new THREE.MeshBasicMaterial({ color: 0xf2fbff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
+  const group = new THREE.Group();
+  group.visible = false;
+  const line = (n: number, at: (k: number) => [number, number]): [number, number][] => Array.from({ length: n }, (_, i) => at(i / (n - 1)));
+  // Heavy: two long low waves, one behind the other.
+  const wave = (r: number, half: number): [number, number][] => line(28, (k) => [Math.cos((k * 2 - 1) * half) * r, Math.sin((k * 2 - 1) * half) * r]);
+  // Dive: two arms that wind in to the middle.
+  const arm = (from: number): [number, number][] => line(36, (k) => [Math.cos(from + k * 5.2) * (0.62 - 0.54 * k), Math.sin(from + k * 5.2) * (0.62 - 0.54 * k)]);
+  // Dart: corners, left and right, from the bank side out to the bobber: the trail of a dash away from you.
+  const corner = [[1.35, 0.1], [1.1, -0.28], [0.84, 0.3], [0.58, -0.3], [0.32, 0.26], [0.08, 0]] as const;
+  const zig = line(41, (k) => {
+    const i = Math.min(corner.length - 2, Math.floor(k * (corner.length - 1)));
+    const f = k * (corner.length - 1) - i;
+    return [corner[i]![0] + (corner[i + 1]![0] - corner[i]![0]) * f, corner[i]![1] + (corner[i + 1]![1] - corner[i]![1]) * f];
+  });
+  const shapes = {
+    heavy: [bandGeometry(wave(1.25, 1.15), 0.19), bandGeometry(wave(0.85, 1.1), 0.14)],
+    dart: [bandGeometry(zig, 0.17)],
+    dive: [bandGeometry(arm(0), 0.13), bandGeometry(arm(Math.PI), 0.13)],
+  };
+  const looks = Object.fromEntries(Object.entries(shapes).map(([id, geos]) => {
+    const g = new THREE.Group();
+    for (const geo of geos) {
+      const m = new THREE.Mesh(geo, mat);
+      m.renderOrder = 3;
+      g.add(m);
+    }
+    group.add(g);
+    return [id, g];
+  })) as Record<keyof typeof shapes, THREE.Group>;
+  const zigN = shapes.dart[0]!.index!.count;
+  return {
+    group,
+    /** This frame: the style (undefined = none), ms since the hook, the spot on the water and the way out from the angler. */
+    update(style: keyof typeof shapes | undefined, ms: number, at: { x: number; y: number; z: number } | null, out: { x: number; z: number }, still: boolean): void {
+      const m = at ? fightMark(style, ms, still) : null;
+      group.visible = m !== null;
+      if (!m || !at || !style) return;
+      for (const [id, g] of Object.entries(looks)) g.visible = id === style;
+      group.position.set(at.x, at.y + 0.016, at.z);
+      group.rotation.y = Math.atan2(out.z, -out.x) + m.turn;
+      group.scale.setScalar(m.scale);
+      shapes.dart[0]!.setDrawRange(0, Math.ceil((zigN * m.drawn) / 6) * 6);
+      mat.opacity = m.opacity;
+    },
+    dispose(): void {
+      for (const g of Object.values(shapes).flat()) g.dispose();
+      mat.dispose();
     },
   };
 }

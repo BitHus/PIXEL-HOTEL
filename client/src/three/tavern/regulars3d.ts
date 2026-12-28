@@ -1,4 +1,4 @@
-// G4 REGULARS (3D): a name tag with a small crown over every regular in the tavern (HTML over the world, placed each frame, taps go through),
+// G4 REGULARS (3D): a plain name tag (28 Dec: no crown, no hearts on walking in; the hearts live in the book) over every regular in the tavern (HTML over the world, placed each frame, taps go through),
 // a toast when a regular walks in (first meeting or a return), and the "Regulars" fold in the bar's Menu panel (who you met, what they love,
 // whether it is on the menu now). No rules here: guests carry Guest.regular, visits are Player.seen (shared/src/regulars.ts).
 import { placedMarkOf } from '../core/worldMarkStore.ts';
@@ -34,25 +34,9 @@ export interface Regulars3dHooks {
   avoid?(): readonly Box[];
 }
 
-/** A tiny pixel crown (inline SVG, 7 x 5 px art, crisp), so no font glyph is needed. Class hooks for the artist: regular-tag, regular-crown, regular-name. */
-function crown(): SVGSVGElement {
-  const ns = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('viewBox', '0 0 7 5');
-  svg.setAttribute('shape-rendering', 'crispEdges');
-  svg.setAttribute('class', 'regular-crown');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.style.cssText = 'width:14px;height:10px;margin-right:3px;vertical-align:-1px';
-  const path = document.createElementNS(ns, 'path');
-  path.setAttribute('d', 'M0 0h1v1h1v1h1V0h1v2h1V1h1V0h1v5H0z');
-  path.setAttribute('fill', '#feae34');
-  svg.append(path);
-  return svg;
-}
-
 /** The gap between an order mark and the name above it (CSS px). */
 const NAME_OVER_MARK_PX = 3;
-/** RG2: how long the hearts show over a regular's head when they walk in or grow a heart (ms). */
+/** RG2: how long the hearts show over a regular's head when one grows (ms). */
 export const HEARTS_SHOW_MS = 4500;
 /** T13B-14: a tag's height (CSS px: 12 px text + padding) and how often the top bar's bottom is read (ms). */
 const TAG_H_PX = 18;
@@ -63,7 +47,7 @@ const LINE_CSS = 'display:block;white-space:normal;width:max-content;max-width:m
 const LINE_WAIT_MS = 2000;
 /** TAVERN 19 DEC C: lines said within this many ms of each other count as one batch (one tavern step): the later one waits its turn. */
 const SAME_BATCH_MS = 250;
-const TAG_CSS = 'position:absolute;transform:translate(-50%,-100%);white-space:nowrap;font:inherit;font-size:12px;line-height:1;padding:2px 5px;border-radius:6px;background:rgba(24,20,37,0.78);color:#feae34;pointer-events:none';
+const TAG_CSS = 'position:absolute;transform:translate(-50%,-100%);white-space:nowrap;font:inherit;font-size:12px;line-height:1;padding:2px 5px;border-radius:6px;background:rgba(24,20,37,0.7);color:#ead4aa;pointer-events:none';
 
 export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
   const layer = el('div', 'regular-tags');
@@ -129,11 +113,9 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
         const hearts = heartRow(regularHearts(h.store.player.seen, r.id), HEARTS_MAX);
         hearts.style.display = 'none';
         hearts.style.marginLeft = '4px';
-        tag.append(crown(), el('span', 'regular-name', regularTagText(r)), hearts);
+        tag.append(el('span', 'regular-name', regularTagText(r)), hearts);
         tags.set(g.id, tag);
         layer.append(tag);
-        // RG2: walking in, their hearts show a moment (not for those already inside when the view first loads).
-        if (!first) showHearts(g.id, r.id);
       }
       // The toast once per visit; regulars already inside when the tavern view first loads (a reload) are not announced.
       if (!greeted.has(g.id)) {

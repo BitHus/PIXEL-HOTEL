@@ -18,6 +18,10 @@ export { buildWaistApron, capeSpec, OUTER } from './outers.ts';
 type F = BlockyBuilder;
 type Part = (f: F, L: Look) => void;
 const PI = Math.PI;
+/** A mantle lies over the shoulders: caps and leaves on them would come through its cloth. */
+const mantled = (L: Look): boolean => L.outer === 'cloak' || ['short_cape', 'pearlscale_mantle', 'vigil_cloak', 'hearthkeeper_mantle'].includes(L.back ?? '');
+/** A cape hangs down the back: a hem that stands out behind would come through it. */
+const caped = (L: Look): boolean => mantled(L) || L.outer === 'fur_mantle' || L.back === 'pilgrim_cape';
 
 /** Round-toed boots with a dark sole (look.shoes); doll D has real boots: a taller shaft with a rolled cuff and a full round toe. */
 export function buildShoes(f: F, L: Look): void {
@@ -260,9 +264,9 @@ export const TOPS: Record<string, Part> = {
     const r = waistcoat(f, T[1], { open: 0.3, edge: acc, lining: T[3], grow: 0.022, low: 0 });
     // Under a tabard the crossed laces came through its cloth and read as an emblem (owner: no marks).
     if (L.outer !== 'tabard') laces(f, r, 'cream', h * 0.3, h * 0.72, 3, 0.1);
-    for (const s of SIDES) shoulderCap(f, s, [[0.19, 0.0, T[1]], [0.15, 0.045, T[2]]], 'gold', 'sheen');
+    if (!mantled(L)) for (const s of SIDES) shoulderCap(f, s, [[0.19, 0.0, T[1]], [0.15, 0.045, T[2]]], 'gold', 'sheen');
     if (L.outer !== 'tabard') for (const sx of [-1, 1]) buttons(f, r, 'gold', sx * 0.165, [h * 0.3, h * 0.55], 0.02, 'sheen');
-    tabs(f, T[1], acc, 8, 0.17, 0.12);
+    tabs(f, T[1], acc, 8, 0.17, 0.12, caped(L));
     belt(f, T[3], 'gold', 'sheen', { h: 0.075, size: 0.062, grow: 0.03 });
   },
   // ultra rare, TWINKLE. Sheet: a long hooded cloak, the hood UP round the head, broad gold edges, a plain gold clasp, an earth-brown
@@ -437,7 +441,7 @@ export const TOPS: Record<string, Part> = {
     belt(f, 'walnut', 'gold');
   },
   // Greenfinger, rare, SHEEN: a jerkin of overlapping leaves: leaf rows on the chest, big leaf epaulettes, a leaf skirt, a gold buckle
-  leaf_jerkin: (f) => {
+  leaf_jerkin: (f, L) => {
     const [T, acc] = fixedRamp('leaf_jerkin', 'green');
     const h = f.P.torsoH;
     const W = f.P.torsoW / 2;
@@ -447,7 +451,7 @@ export const TOPS: Record<string, Part> = {
     leafRow(f, 'chest', r, h * 0.92, 8, 0.15, 0.17, [T[1], acc], 0.5);
     leafRow(f, 'chest', r, h * 0.55, 8, 0.15, 0.17, [acc, T[1]], 0);
     leafRow(f, 'skirt', [{ y: 0.06, rx: W, rz: D }, { y: -0.1, rx: W + 0.07, rz: D + 0.07 }], 0.03, 10, 0.15, 0.17, [T[1], acc], 0.5, 0.42);
-    for (const s of SIDES) {
+    if (!mantled(L)) for (const s of SIDES) {
       const sx = sideOf(s);
       for (const [z, len, dn, c] of [[0.05, 0.25, 0.0, T[1]], [-0.05, 0.25, 0.0, T[2]], [0, 0.24, -0.42, acc]] as const) f.add(`arm${s}`, blade(0.15, len, 0.025), c, -sx * 0.035, 0.05, z, { rz: -sx * (1.45 - dn), rx: z * 3 });
     }
@@ -546,11 +550,13 @@ function puffSleeves(f: F, pane: (i: number, s: 'L' | 'R') => PaletteName, lower
   }
 }
 /** A skirt of `n` separate tabs under the belt, each edged with a trim. */
-function tabs(f: F, c: PaletteName, trim: PaletteName, n: number, len: number, out: number): void {
+function tabs(f: F, c: PaletteName, trim: PaletteName, n: number, len: number, out: number, flatBack = false): void {
   const W = f.P.torsoW / 2;
   const D = f.P.torsoD / 2;
   // three columns a tab: its two corners and the slit between two tabs, which runs up
-  const at = (th: number): { dy: number } => ({ dy: Math.cos(th * n) < -0.4 ? len * 0.62 : 0 });
+  // under a cape they hang straight down behind (flatBack)
+  const near = (W + 0.02) / (W + out);
+  const at = (th: number): { dy: number; k: number } => ({ dy: Math.cos(th * n) < -0.4 ? len * 0.62 : 0, k: flatBack ? 1 - (1 - near) * Math.min(1, Math.max(0, 0.4 - Math.cos(th)) * 2) : 1 });
   const r: Ring[] = [
     { y: 0.03, rx: W, rz: D },
     { y: -len + 0.045, rx: W + out * 0.8, rz: D + out * 0.8, at },

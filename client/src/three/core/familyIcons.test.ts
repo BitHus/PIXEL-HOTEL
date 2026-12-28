@@ -87,7 +87,7 @@ describe('3D family item icons', () => {
   it('every picture baked from a 3D model is hard pixels, at most 20 colours, with the dark rim', () => {
     expect(FROM_MODEL.size).toBeGreaterThan(800);
     expect([...FROM_MODEL].flatMap((id) => pixelFault(id) ?? []).slice(0, 10)).toEqual([]);
-    for (const id of ['stove', 'keg_rack', 'brewing_barrel', 'bar', 'straw_bale', 'stair_runner']) {
+    for (const id of ['stove', 'keg_rack', 'brewing_barrel', 'straw_bale', 'stair_runner']) {
       expect(FROM_MODEL.has(id), id).toBe(false); // drawn by hand
       expect(pixelFault(id), id).toBeNull();
     }

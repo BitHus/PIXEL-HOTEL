@@ -720,6 +720,7 @@ export function setupMine3d(h: Mine3dHooks) {
         // O20 + MINE 10 Dec: the rock stays standing until the pickaxe lands, THEN it bursts (sound, chunks, dust, the nudge).
         const hitMs = me.c.strike(PICKAXE_COOLDOWN_MS, { tool: 'pickaxe', reduced: prefersReducedMotion() });
         brokeMs = hitMs;
+        mobs.veinBroken(e.cell, clockS + hitMs / 1000);
         const cave = !!r.dig?.cave;
         if (cave) map.linger(e.cell, e.kind);
         faceCell(e.cell);
@@ -928,8 +929,9 @@ export function setupMine3d(h: Mine3dHooks) {
         const worm = r.enemies.find((x) => x.id === e.enemyId);
         if (worm) fx.puff(worm.x / U, 0.15, worm.y / U, 6, 0.2);
         audio3d.fight('burrow');
-      } else if (e.t === 'critter_gone') fx.puff(e.x / U, 0.15, e.y / U, 6, 0.2);
-      else if (e.t === 'beetle_vein') {
+      } else if (e.t === 'critter_gone') {
+        if (!mobs.hopping(e.enemyId)) fx.puff(e.x / U, 0.15, e.y / U, 6, 0.2);
+      } else if (e.t === 'beetle_vein') {
         fx.sparkle((e.cell % r.map.cols) + 0.5, 0.7, Math.floor(e.cell / r.map.cols) + 0.5, hex('gold'), 14, 0.8);
         audio3d.day('critter');
         sayOnce('beetle', 'The beetle sits by a rich vein.');

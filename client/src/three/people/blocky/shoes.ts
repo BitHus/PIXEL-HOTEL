@@ -109,7 +109,7 @@ export const SHOES: Record<string, Piece> = {
       shell(f, bone, out, ['outline', [b, 'metal'], 'crimson', 'walnut'], { cols: 10, turn: 0.5 });
       shell(f, bone, [{ y: y + 0.112, rx: k + 0.02, rz: k + 0.028 }, { y: y + 0.084, rx: k + 0.026, rz: k + 0.034, sh: 0.86 }], 'outline', { cols: 8, turn: 0.5 });
       f.add(bone, patch(0.06, 0.05, 0.02), b, 0, y + 0.1, k + 0.03, { kind: 'sheen' });
-      f.add(bone, blade(0.06, 0.18, 0.022), b, sx * k * 0.75, y + 0.06, -k * 0.75, { rx: -PI / 2 + 0.2, rz: -sx * 0.95, kind: 'metal' });
+      if (!f.heelCloth) f.add(bone, blade(0.06, 0.18, 0.022), b, sx * k * 0.75, y + 0.06, -k * 0.75, { rx: -PI / 2 + 0.2, rz: -sx * 0.95, kind: 'metal' });
     });
   },
   // ultra rare, TWINKLE: magenta velvet slippers with a long golden toe that curls up to a bell

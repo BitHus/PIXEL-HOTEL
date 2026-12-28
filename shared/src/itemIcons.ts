@@ -6,6 +6,7 @@ import { CLOTHING } from './clothing.ts';
 import { FURNITURE_TYPES } from './furniture.ts';
 import { GEAR_PIECES, GEAR_TYPES } from './gear.ts';
 import type { Icon } from './icons.ts';
+import { HAND_WEAPONS } from './weapons.ts';
 import { MATERIAL_TYPES, getMaterialType } from './materials.ts';
 import type { MaterialId } from './types.ts';
 
@@ -23,7 +24,7 @@ export function iconGroups(): Record<string, { id: string; icon: Icon }[]> {
   for (const m of MATERIAL_TYPES) (out[m.group] ??= []).push({ id: m.id, icon: m.icon });
   out.furniture = FURNITURE_TYPES.map((f) => ({ id: f.id, icon: f.icon }));
   out.clothing = CLOTHING.map((c) => ({ id: c.id, icon: c.icon }));
-  out.gear = [...GEAR_PIECES, ...GEAR_TYPES].map((g) => ({ id: g.id, icon: g.icon }));
+  out.gear = [...GEAR_PIECES, ...HAND_WEAPONS, ...GEAR_TYPES].map((g) => ({ id: g.id, icon: g.icon }));
   out.extra = [{ id: 'key', icon: KEY_ICON }, { id: 'gems', icon: GEM_ICON }, { id: 'coin', icon: COIN_ICON }];
   return out;
 }

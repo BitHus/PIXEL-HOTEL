@@ -3,7 +3,7 @@
 //   - the ROD BEND: a spring that follows the line's load (float, nibble twitch, bite yank, the strike whip, the fight's strain)
 //   - the LINE: slack sag while waiting, taut in the bite and the reel, a hum (a small standing wave) when the strain is high
 //   - the LEAPS: a fighting fish jumps clear of the water on a dash; the caught one flies out of the water to the angler
-import type { Rank } from '@pixel-hotel/shared';
+import { FISH_EARLY_LOCK_MS, type Rank } from '@pixel-hotel/shared';
 
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 
@@ -182,6 +182,38 @@ export function openingMove(style: 'heavy' | 'dart' | 'dive' | undefined, ms: nu
   if (style === 'dive') return { dip: 0.42 * Math.min(1, hump * 1.6), out: 0, side: 0 };
   if (style === 'heavy') return { dip: 0.05 * hump, out: 0.55 * hump, side: 0 };
   return { dip: 0, out: 0, side: 0.4 * Math.sin(k * Math.PI * 4) * hump };
+}
+/** THE FIRST SECOND IN THE WATER (28 Dec): next to openingMove each way of fighting leaves its own mark on the water, seen from every side: a
+ *  heavy fish rolls long waves to your feet, a darter leaves a zigzag, a diver a swirl that is sucked down. `scale` = its size (1 = full), `turn` =
+ *  the swirl's spin (radians), `drawn` = how much of the zigzag is there (0..1). A thing or a chest leaves none (null); reduced motion: the
+ *  same mark, still, that only fades in and out. */
+export const FIGHT_MARK_MS = 1000;
+export interface FightMark {
+  scale: number;
+  turn: number;
+  drawn: number;
+  opacity: number;
+}
+export function fightMark(style: 'heavy' | 'dart' | 'dive' | undefined, ms: number, still = false): FightMark | null {
+  const k = ms / FIGHT_MARK_MS;
+  if (!style || k <= 0 || k >= 1) return null;
+  const opacity = 0.9 * Math.min(1, k * 7) * Math.min(1, (1 - k) * 2.5);
+  if (still) return { scale: 0.8, turn: 0, drawn: 1, opacity };
+  const out = 1 - (1 - k) ** 2;
+  if (style === 'heavy') return { scale: 0.4 + 0.6 * out, turn: 0, drawn: 1, opacity };
+  if (style === 'dart') return { scale: 1, turn: 0, drawn: Math.min(1, k * 1.7), opacity };
+  return { scale: 1 - 0.75 * k * k, turn: 9 * k + 5 * k * k, drawn: 1, opacity };
+}
+
+/** AFTER A TOO EARLY PULL (28 Dec): the next cast waits FISH_EARLY_LOCK_MS. The bobber hangs at the rod tip that long, then lights up once:
+ *  ready. `glow` 0..1, `swell` = its size (reduced motion: only the light). Null = over: the rod goes away. */
+export const READY_MS = 320;
+export function castRecovery(sinceMs: number, still = false): { glow: number; swell: number } | null {
+  const ms = sinceMs - FISH_EARLY_LOCK_MS;
+  if (ms < 0) return { glow: 0, swell: 1 };
+  if (ms >= READY_MS) return null;
+  const glow = still ? 1 : 1 - (ms / READY_MS) ** 2; // there at once: that is the moment to cast
+  return { glow, swell: still ? 1 : 1 + 0.45 * Math.sin((ms / READY_MS) * Math.PI) };
 }
 export const FIGHT_LEAP_MS = 520;
 export const FIGHT_LEAP_HEIGHT = 0.55;

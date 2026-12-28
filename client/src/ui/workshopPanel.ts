@@ -41,6 +41,11 @@ import {
   type Recipe,
   RANK_NAMES,
   maxCrafts,
+  ITEM_SETS,
+  setFound,
+  orderOpen,
+  orderSet,
+  type ItemSet,
   makesItem,
   makesStyle,
   recipeQty,
@@ -61,7 +66,13 @@ import {
   type MineGear,
   SEVENFOLD,
   isJewelId,
+  HAND_WEAPONS,
+  getPiece,
+  ownedWeapon,
+  weaponProblem,
+  type HandWeapon,
 } from '@pixel-hotel/shared';
+import { rarityNameEl } from './rarityName.ts';
 import { el, textButton } from './dom.ts';
 import { clothingIconUrl, furnitureIconUrl, gearIconUrl, materialIconUrl, potionIconUrl } from './itemIcon.ts';
 import { panelShell, priceTag, tabBar } from './panelShell.ts';
@@ -81,6 +92,8 @@ export interface WorkshopHooks {
   /** qty (GP3-2 Max): how many bars in one tap; absent = 1. */
   smelt(bar: BarId, qty?: number): void;
   forge(piece: GearPiece): void;
+  /** WEAPONS IN THE HAND: makes one (weapons.ts) through GameAPI.forge(id). Absent = none listed (the frozen 2D game). */
+  weapon?(w: HandWeapon): void;
   /** F-A: fits a rod fitting (rodUpgrades.ts) through GameAPI.forge(id). Absent = no fittings listed (the frozen 2D game). */
   rodUpgrade?(u: RodUpgrade): void;
   /** M-C: fits a pick fitting (pickUpgrades.ts) through GameAPI.forge(id). Absent = no pick fittings listed (the frozen 2D game). */
@@ -276,6 +289,9 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       return row;
     }
     const owned = makesStyle(r) && p.unlockedStyles.includes(styleKey(r.makesKind, r.makes));
+    const open = orderOpen(r, p.seen);
+    if (!open && !owned) info.append(el('div', 'catalog-sub', `Find ${r.needsSet} other pieces first (${setFound(orderSet(r), p.seen, r.makes)} / ${r.needsSet})`));
+    if (!open) ok = false;
     const b = textButton(owned ? 'Owned' : 'Craft', () => hooks.craft(r));
     b.disabled = owned || !ok;
     // TESTER 19 DEC R3 M3: a Craft you CAN do is the lit primary button (the Lantern Dark plain button is see-through and read as
@@ -286,7 +302,7 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     const most = maxCrafts(r, p.materials, owned);
     const btns = el('div', 'make-btns');
     btns.append(b);
-    if (!makesStyle(r) && most > 1) btns.append(textButton(`Max (${most})`, () => hooks.craft(r, most), 'make-max'));
+    if (open && !makesStyle(r) && most > 1) btns.append(textButton(`Max (${most})`, () => hooks.craft(r, most), 'make-max'));
     const slot = iconSlot(icon);
     // RF: a rare-find piece whose star you hold and never made: a small dot in its rank colour on the picture.
     if (ready.includes(r.makes)) {
@@ -298,6 +314,30 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     }
     row.append(slot, info, btns);
     return row;
+  };
+
+  /** The orders of an item set, folded to one line so the everyday pieces stay near the top. One set open at a time. */
+  let ordersOpen: ItemSet['id'] | null = null;
+  const setOrders = (set: ItemSet, p: Player): HTMLElement => {
+    const box = el('details', 'workshop-orders');
+    box.name = 'workshop-orders';
+    box.open = ordersOpen === set.id;
+    const head = el('summary', 'workshop-orders-head');
+    head.append(iconSlot(img(furnitureIconUrl(set.pieces.at(-1)!))), el('span', 'workshop-orders-name', set.name), el('span', 'workshop-orders-count', `${setFound(set, p.seen)} / ${set.pieces.length}`));
+    box.append(head);
+    // The rows are made when the set opens (five sets of eight, and the tab is drawn again on every bag change): on the press itself, so it never opens empty.
+    const fill = (): void => {
+      if (box.childElementCount > 1) return;
+      box.append(el('div', 'panel-info', set.text), ...recipesAt('order').filter((x) => orderSet(x) === set).map((r) => recipeRow(r, p)));
+    };
+    if (box.open) fill();
+    head.addEventListener('click', fill);
+    box.addEventListener('toggle', () => {
+      if (box.open) fill();
+      if (box.open) ordersOpen = set.id;
+      else if (ordersOpen === set.id) ordersOpen = null;
+    });
+    return box;
   };
 
   const gearRow = (g: GearType, p: Player): HTMLElement => {
@@ -420,6 +460,31 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     }
     return t;
   };
+  /** WEAPONS IN THE HAND: one weapon beside the sword ladder: what it uses, Forge; the sword it asks for says itself. */
+  const weaponRow = (w: HandWeapon, p: Player): HTMLElement => {
+    const problem = weaponProblem({ player: p }, w.id);
+    const t = el('div', `forge-tier ${problem === 'owned' ? 'done' : problem === 'no_sword' ? 'locked' : 'next'}`);
+    const info = el('div', 'catalog-info');
+    const name = el('div', 'catalog-name');
+    name.append(rarityNameEl(w.name, w.rank), ...(problem === 'owned' ? [' (yours)'] : []));
+    info.append(name, el('div', 'catalog-sub', w.line));
+    if (problem !== 'owned') {
+      const needs = el('div', 'recipe-needs');
+      for (const [id, n] of Object.entries(w.cost) as [MaterialId, number][]) {
+        const have = p.materials[id] ?? 0;
+        needs.append(el('span', have < n ? 'need short' : 'need', `${getMaterialType(id).name} ${have}/${n}`));
+      }
+      info.append(needs);
+    }
+    if (problem === 'no_sword') info.append(el('div', 'catalog-sub', `Forge the ${getPiece(w.needs).name.toLowerCase()} first.`));
+    t.append(iconSlot(img(gearIconUrl(w.id))), info);
+    if (problem === null || problem === 'missing') {
+      const b = textButton('Forge', atForge(gearIconUrl(w.id), (q) => q.gear.length, () => hooks.weapon?.(w)), 'forge-go');
+      b.disabled = problem !== null;
+      t.append(b);
+    }
+    return t;
+  };
   /** M-E: one mine gear piece: what it does when worn, what it uses (a bar + mine finds), Make (again = a spare). */
   const mineGearRow = (g: MineGear, p: Player): HTMLElement => {
     const have = p.wardrobe[g.id] ?? 0;
@@ -463,9 +528,11 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       for (const r of all.filter((x) => isRareFindPiece(x.id))) list.append(recipeRow(r, p, ready));
     } else if (tab === 'carpentry') {
       list.append(el('div', 'panel-info', 'Make room furniture or a lantern block for your land. Crafting here costs materials only. Missing ingredients are marked.'));
+      // Come from the copper: the lantern block on top, then the sets as always.
+      const first = (r: Recipe): boolean => lanternFirst && r.id === 'lantern_block';
       const recipes = recipesAt('carpentry');
-      if (lanternFirst) recipes.sort((a, b) => Number(b.id === 'lantern_block') - Number(a.id === 'lantern_block'));
-      for (const r of recipes) list.append(recipeRow(r, p));
+      list.append(...recipes.filter(first).map((r) => recipeRow(r, p)), ...ITEM_SETS.map((s) => setOrders(s, p)));
+      for (const r of recipes) if (!first(r)) list.append(recipeRow(r, p));
     } else if (tab === 'dye') {
       list.append(el('div', 'panel-info', 'Boil crops into dye, then tint clear glass with it: 4 glass and 1 dye make 4 stained glass blocks you can see through.'));
       for (const r of recipesAt('dye')) list.append(recipeRow(r, p));
@@ -492,6 +559,15 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       for (const slot of ['weapon', 'armor', 'pickaxe', 'axe', 'shovel', 'hoe', 'rod', 'bucket'] as const) {
         if (!forgeSlotOpen(slot)) continue;
         upgrades.append(tree(slot, p));
+        if (slot === 'weapon' && hooks.weapon) {
+          const box = el('div', 'forge-tree');
+          const title = el('h3', 'forge-slot');
+          title.append(pixelIcon(SLOT_ICON.weapon), el('span', '', 'Weapons'));
+          const best = ownedWeapon(p.gear);
+          box.append(title, el('div', 'panel-info', `Pick the one you like: each hits as hard as your best sword${best ? ` (${best.attackMin} to ${best.attackMax})` : ''}, with its own swing. You keep them all.`));
+          for (const w of HAND_WEAPONS) box.append(weaponRow(w, p));
+          upgrades.append(box);
+        }
         // M-E: mine gear (clothes made from a bar and mine finds) right under the pickaxe tree (TESTER 19 DEC: it sat after the Bucket).
         if (slot === 'pickaxe' && hooks.mineGear && MINE_GEAR_ENABLED) {
           const box = el('div', 'forge-tree');

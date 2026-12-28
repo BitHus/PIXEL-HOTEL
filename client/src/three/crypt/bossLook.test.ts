@@ -1,4 +1,4 @@
-import { BOSS_ARMOR_PIECES } from '@pixel-hotel/shared';
+import { BOSS_ARMOR_PIECES, TIER_KING_MIX_FROM } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
 import { createMob } from '../mobs/createMob.ts';
 import { BOSS_FINISHES } from '../mobs/mobTypes.ts';
@@ -15,6 +15,12 @@ describe('the boss look of a trip (draw only)', () => {
     expect(pours.length / looks.length).toBeLessThan(0.56);
     expect(new Set(pours.map((l) => l.finish))).toEqual(new Set(BOSS_FINISHES));
     expect(bossLookOf({}).kind).toBe('bone_king');
+  });
+
+  it('the Watcher only promises an order where the rule keeps one (below crypt tier IV)', () => {
+    const hint = (tier: number): string => bossLookOf({ seed: 5, watcher: true, tier }).hints[0];
+    expect(hint(TIER_KING_MIX_FROM - 1)).toBe('Two sweeps, then the slam!');
+    expect(hint(TIER_KING_MIX_FROM)).toBe('Sweep or slam: watch his arms!');
   });
 
   it('both looks carry every armour piece the rules let fall', () => {

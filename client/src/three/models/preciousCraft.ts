@@ -8,7 +8,7 @@ import { fire } from './common.ts';
 import { TAU, type V3 } from './setCraft.ts';
 import { cloth } from './shopCraft.ts';
 
-type P2 = readonly [number, number];
+export type P2 = readonly [number, number];
 type Shade = (i: number, j: number) => number;
 
 // ---------- round shapes ----------
@@ -43,14 +43,14 @@ export function sheet(at: (i: number, j: number) => V3, cols: number, rows: numb
 }
 
 /** A soft turned body: `line` = [radius, height] from the foot up. */
-const lathe = (c: Craft, line: readonly P2[], sides: number, tone: Tone, x: number, y: number, z: number, o: { shade?: Shade; rot?: V3; flat?: number; trim?: boolean } = {}): void => {
+export const lathe = (c: Craft, line: readonly P2[], sides: number, tone: Tone, x: number, y: number, z: number, o: { shade?: Shade; rot?: V3; flat?: number; trim?: boolean } = {}): void => {
   c.shape(sheet((i, j) => { const a = -(i / sides) * TAU; return [Math.cos(a) * line[j]![0], line[j]![1], Math.sin(a) * line[j]![0] * (o.flat ?? 1)]; }, sides, line.length - 1, tone, true, o.shade), tone, x, y, z, o.rot, o.trim, [0, 1, 0]);
 };
-const orb = (c: Craft, x: number, y: number, z: number, r: number, tone: Tone, sides = 12, rows = 7, shade?: Shade, trim = false): void =>
+export const orb = (c: Craft, x: number, y: number, z: number, r: number, tone: Tone, sides = 12, rows = 7, shade?: Shade, trim = false): void =>
   lathe(c, Array.from({ length: rows + 1 }, (_, i): P2 => { const a = (i / rows) * Math.PI; return [i === 0 || i === rows ? 0 : Math.sin(a) * r, -Math.cos(a) * r]; }), sides, tone, x, y, z, { shade, trim });
 
 /** A block with round corners seen from above, its side the outline `side` = [inset, height]; closed on top and below when the line runs in to `inset` >= the half size. */
-function slab(c: Craft, hx: number, hz: number, r: number, side: readonly P2[], tone: Tone, x = 0, y = 0, z = 0, o: { segs?: number; shade?: Shade; trim?: boolean } = {}): void {
+export function slab(c: Craft, hx: number, hz: number, r: number, side: readonly P2[], tone: Tone, x = 0, y = 0, z = 0, o: { segs?: number; shade?: Shade; trim?: boolean } = {}): void {
   const segs = o.segs ?? 2;
   const m = Math.min(hx, hz);
   const cols = 4 * (segs + 1);
@@ -65,10 +65,10 @@ function slab(c: Craft, hx: number, hz: number, r: number, side: readonly P2[], 
   }, cols, side.length - 1, tone, true, o.shade), tone, x, y, z, undefined, o.trim);
 }
 /** The round side of a cast bar from y0 to y1. */
-const cast = (y0: number, y1: number, b = 0.025): readonly P2[] => [[b * 2.2, y0], [b * 0.7, y0 + b * 0.4], [0, y0 + b * 1.6], [0, y1 - b * 1.6], [b * 0.7, y1 - b * 0.4], [b * 2.2, y1]];
+export const cast = (y0: number, y1: number, b = 0.025): readonly P2[] => [[b * 2.2, y0], [b * 0.7, y0 + b * 0.4], [0, y0 + b * 1.6], [0, y1 - b * 1.6], [b * 0.7, y1 - b * 0.4], [b * 2.2, y1]];
 
 /** A soft bent bar through `pts` (curved between them), its radius `r` along the way. */
-function vine(c: Craft, pts: readonly V3[], r: number | ((t: number) => number), steps: number, sides: number, tone: Tone, o: { closed?: boolean; shade?: Shade; flat?: number; trim?: boolean } = {}): void {
+export function vine(c: Craft, pts: readonly V3[], r: number | ((t: number) => number), steps: number, sides: number, tone: Tone, o: { closed?: boolean; shade?: Shade; flat?: number; trim?: boolean } = {}): void {
   const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), o.closed, 'centripetal');
   const f = curve.computeFrenetFrames(steps, o.closed);
   const v = new THREE.Vector3();
@@ -116,11 +116,11 @@ const setting = (c: Craft, x: number, y: number, z: number, rx: number, ry: numb
   vine(c, Array.from({ length: 8 }, (_, i): V3 => [x + Math.cos((i / 8) * TAU) * rx, y + Math.sin((i / 8) * TAU) * ry, z]), r, steps, 5, 'gold', { closed: true, trim: true });
 
 /** A half round gold nail on a face that looks along z (dir 1 or -1). */
-const nail = (c: Craft, x: number, y: number, z: number, r: number, dir: 1 | -1 = 1): void =>
+export const nail = (c: Craft, x: number, y: number, z: number, r: number, dir: 1 | -1 = 1): void =>
   lathe(c, [[r, -r * 0.3], [r * 0.8, r * 0.5], [0, r * 0.85]], 5, 'gold', x, y, z, { rot: [(dir * Math.PI) / 2, 0, 0], trim: true });
 
 /** A buttoned velvet pad standing against z, looking along +z, `half(y)` wide from y0 to y1. `buttons` = [column, row] of the 6 x 8 net that are pulled in under a gold knob. */
-function backPad(c: Craft, half: (y: number) => number, y0: number, y1: number, z: number, puff: number, tone: Tone, buttons: readonly P2[], knob = 0.026): void {
+export function backPad(c: Craft, half: (y: number) => number, y0: number, y1: number, z: number, puff: number, tone: Tone, buttons: readonly P2[], knob = 0.026): void {
   const [cols, rows] = [6, 8];
   const X = [-1, -0.86, -0.45, 0, 0.45, 0.86, 1];
   const ys = Array.from({ length: rows + 1 }, (_, j) => y0 + (y1 - y0) * [0, 0.06, 0.2, 0.36, 0.52, 0.68, 0.83, 0.95, 1][j]!);
@@ -134,7 +134,7 @@ function backPad(c: Craft, half: (y: number) => number, y0: number, y1: number, 
   for (const [i, j] of buttons) { const p = at(i, j); nail(c, p[0], p[1], p[2], knob); }
 }
 /** A fat velvet cushion lying on y0, its top at y1. */
-const seatPad = (c: Craft, x: number, z: number, hx: number, hz: number, y0: number, y1: number, tone: Tone): void => {
+export const seatPad = (c: Craft, x: number, z: number, hx: number, hz: number, y0: number, y1: number, tone: Tone): void => {
   const h = y1 - y0;
   slab(c, hx, hz, 0.09, [[0.035, y0], [0, y0 + h * 0.3], [0.005, y0 + h * 0.62], [0.05, y0 + h * 0.9], [0.14, y1], [9, y1 + 0.004]], tone, x, 0, z, { shade: (_, j) => [0.55, 0.8, 1.12, 1.3, 1.02, 0.95][j]!, trim: true }); // the frame round it casts the shadow
 };
@@ -400,10 +400,10 @@ function runner(g: THREE.Group, top: number, hz: number): void {
 // ---------- 6. the lord's chair (1 x 1) ----------
 
 /** One carved leaf on a board: a ridge down its middle, its foot at (x, y), pointing along `turn` (0 = up); `dir` = the way the board looks. */
-function carved(c: Craft, x: number, y: number, z: number, turn: number, len: number, wide: number, dir: 1 | -1 = 1): void {
+export function carved(c: Craft, x: number, y: number, z: number, turn: number, len: number, wide: number, dir: 1 | -1 = 1, tone: Tone = 'castleOakLit'): void {
   const line: readonly P2[] = [[0.04, 0], [0.42, 0.28], [0.46, 0.55], [0.26, 0.82], [0, 1]];
   c.at([x, y, z], [0, dir > 0 ? 0 : Math.PI, 0], 1, () => c.at([0, 0, 0], [0, 0, turn], 1, () =>
-    c.shape(sheet((i, j) => [(i - 1) * line[j]![0] * wide, line[j]![1] * len, i === 1 ? 0.034 * Math.sin(0.35 + line[j]![1] * 2.4) : -0.004], 2, 4, 'castleOakLit', false, (i, j) => (i === 1 ? 1.22 : i ? 0.98 : 0.74) * (j ? 1 : 0.7)), 'castleOakLit', 0, 0, 0, undefined, true)));
+    c.shape(sheet((i, j) => [(i - 1) * line[j]![0] * wide, line[j]![1] * len, i === 1 ? 0.034 * Math.sin(0.35 + line[j]![1] * 2.4) : -0.004], 2, 4, tone, false, (i, j) => (i === 1 ? 1.22 : i ? 0.98 : 0.74) * (j ? 1 : 0.7)), tone, 0, 0, 0, undefined, true)));
 }
 
 export function lordChairCraft(g: THREE.Group): void {

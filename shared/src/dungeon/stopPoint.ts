@@ -70,18 +70,26 @@ function riskText(r: DungeonRun): { text: string; calm: boolean } {
   return { text: keep ? `You lose ${lose}, keep ${keep}` : `You lose ${lose}`, calm: false };
 }
 
-/** One true line about a depth of the mine: its biggest news first. */
-export function mineNews(r: Pick<DungeonRun, 'maxFloors' | 'seam' | 'player'>, depth: number): string {
+/** One true line about a depth of the mine: its biggest news first, then whether its ore cart takes the bag up safe when you climb on from there. */
+export function mineNews(r: Pick<DungeonRun, 'maxFloors' | 'seam' | 'player' | 'dig'>, depth: number): string {
+  const cart = r.dig?.cave === true && isCartDepth(depth, r.maxFloors);
+  const news = depthNews(r, depth);
+  if (!cart) return news ?? `${mineDepthLook(depth).name}: more ore, tougher monsters`;
+  return news ? `${news}. A cart takes your bag up` : `${mineDepthLook(depth).name}: an ore cart to send your bag up`;
+}
+
+/** What a depth has of its own; null = nothing special. */
+function depthNews(r: Pick<DungeonRun, 'seam' | 'player'>, depth: number): string | null {
   const name = mineDepthLook(depth).name;
   if (isHollowDepth(depth)) return `${name}: no monsters, an old miners' chest`;
   if (depth % CAVE_GUARDIAN_EVERY === 0) return `${name}: a warden guards the ladder`;
   if (r.seam?.depth === depth) return `${name}: today's rich seam`;
   const band = deepBandAt(depth);
   if (band && band.from === depth) return `${name}: stone can hold ${band.block}`;
-  const fresh = MINE_BLOCKS.filter((b) => b.minDepth === depth && b.drop && depth > 1 && (!b.hard || r.player.minesMithril)).map((b) => b.name.toLowerCase().replace(/ vein$/, ''));
+  // The nugget pocket starts with the gold vein: 'gold' says both, so the line stays short enough for the cart.
+  const fresh = MINE_BLOCKS.filter((b) => b.id !== 'gold_vein' && b.minDepth === depth && b.drop && depth > 1 && (!b.hard || r.player.minesMithril)).map((b) => b.name.toLowerCase().replace(/ vein$/, ''));
   if (fresh.length > 0) return `${name}: first ${fresh.join(' and ')}`;
-  if (isCartDepth(depth, r.maxFloors)) return `${name}: an ore cart to send your bag up`;
-  return `${name}: more ore, tougher monsters`;
+  return null;
 }
 
 /** One true line about a floor of the crypt. `boss` = the name of who sits on the boss floor this trip (his look is the client's). */

@@ -504,27 +504,29 @@ function beamTexture(): THREE.CanvasTexture {
 }
 
 /**
- * The stairs down at the exit: a dark well with steps sinking into it, a GOLD-trimmed stone frame and a cold glow rising out of it
- * (RUN 3D-3 #6: it must stand out on dark stone). Static parts are merged; returns the beam material (the map pulses it).
+ * The stairs down at the exit: a dark well with steps sinking into it, a chipped stone frame with tarnished brass edges and cold light between the steps
+ * (RUN 3D-3 #6: it must stand out on dark stone; 28 Dec: no arcade portal any more, so the brass is dull and the light stays low). Static parts are merged; returns the beam material (the map pulses it).
  */
 export function buildStairs(g: THREE.Group): THREE.MeshBasicMaterial {
   bx(g, 1, 0.06, 1, dark(), 0, -0.02, 0, 0.01);
   for (let i = 0; i < 4; i++) bx(g, 0.8, 0.04, 0.2, stone(), 0, 0.02 - i * 0.002, -0.3 + i * 0.2, 0.01);
   for (let i = 0; i < 4; i++) bx(g, 0.8, 0.05, 0.18, mat('ink'), 0, 0.03, -0.3 + i * 0.2 + 0.02, 0.005).scale.set(1 - i * 0.18, 1, 1);
-  cy(g, 0.42, 0.42, 0.02, glow('cyan', 1.1), 0, 0.03, 0, 16);
+  for (let i = 0; i < 4; i++) bx(g, 0.78 - i * 0.14, 0.012, 0.035, glow('cyan', 0.9), 0, 0.082, -0.37 + i * 0.2, 0);
   // The frame: stone kerbs on all four sides with a gold edge on top (catches the eye like the chests).
   for (const s of [-1, 1]) {
     bx(g, 0.12, 0.22, 1, 'slate', s * 0.46, 0, 0, 0.02);
-    bx(g, 0.05, 0.03, 1.02, glow('gold', 0.55), s * 0.46, 0.22, 0, 0.01);
+    bx(g, 0.05, 0.03, 1.02, glow('oak', 0.3), s * 0.46, 0.22, 0, 0.01);
     bx(g, 0.8, 0.14, 0.1, 'slate', 0, 0, s * 0.46, 0.02);
-    bx(g, 0.8, 0.03, 0.05, glow('gold', 0.55), 0, 0.14, s * 0.46, 0.01);
+    bx(g, 0.8, 0.03, 0.05, glow('oak', 0.3), 0, 0.14, s * 0.46, 0.01);
   }
-  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) bl(g, 0.05, glow('gold', 0.8), x * 0.46, 0.26, z * 0.46, 0);
+  // Corner stones, one of them broken off, and two chips on the floor.
+  for (const [x, z, h] of [[-1, -1, 0.34], [1, -1, 0.31], [-1, 1, 0.33], [1, 1, 0.19]] as const) bx(g, 0.17, h, 0.17, stone(), x * 0.45, 0, z * 0.45, 0.025);
+  for (const [x, z, s, a] of [[0.33, 0.4, 0.09, 0.5], [0.24, 0.33, 0.055, 1.1]] as const) bx(g, s, s * 0.7, s, 'slate', x, 0.08, z, 0.01).rotation.y = a;
   mergeStatic(g);
-  rimAll(g, '#8fe8ff', 0.8, 2);
+  rimAll(g, '#8fe8ff', 0.6, 2);
   const beamMat = new THREE.MeshBasicMaterial({ color: PALETTE[18], alphaMap: beamTexture(), transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 1.5, 16, 1, true), beamMat);
-  beam.position.y = 0.75;
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.38, 0.8, 16, 1, true), beamMat);
+  beam.position.y = 0.42;
   beam.userData.dynamic = true;
   g.add(beam);
   return beamMat;

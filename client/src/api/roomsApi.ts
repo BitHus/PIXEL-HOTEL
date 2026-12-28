@@ -45,10 +45,12 @@ import { takeDropsAlong,
   hotbarToBag,
   toolToHotbar,
   holdSlot,
+  wieldWeapon,
   setArmor,
   ownedPiece,
   type Equipped,
   type GameState,
+  type GearId,
   type HandSlot,
   moveSlot,
   sortBag,
@@ -208,6 +210,10 @@ export const roomsApi = {
 
   async holdTool(h: LocalGameAPI, slot: HandSlot | null): Promise<Equipped | null> {
     return roomsApi.keepEquipped(h, holdSlot(h.state, slot));
+  },
+
+  async wieldWeapon(h: LocalGameAPI, id: GearId): Promise<Equipped | null> {
+    return roomsApi.keepEquipped(h, wieldWeapon(h.state, id));
   },
 
   async setArmor(h: LocalGameAPI, change: { on?: boolean; show?: boolean }): Promise<Equipped | null> {

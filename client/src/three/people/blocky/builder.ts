@@ -214,6 +214,8 @@ export class BlockyBuilder {
   }
   /** How high the shoe's shaft reaches over the floor: trouser legs end in it. */
   bootTop = 0;
+  /** A cloth hangs down to the heels (figure.ts sets it before the shoes): spurs would come through it. */
+  heelCloth = false;
   readonly plain = new Set<Piece>();
 
   /** A hat that covers the crown of the head all round is worn (figure.ts sets it before the head is built). */

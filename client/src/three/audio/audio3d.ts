@@ -24,7 +24,7 @@ import { ceremonyTone, drumRoll, fightCue, rankBangCue, rareDropCue, type FightC
 import { surpriseCue } from './surpriseCues3d.ts';
 import { bungPop, caskFill, caskKnock, caskPlop, tapOpen, tapShut, tapSputter } from './barCues3d.ts';
 import { DAY_GAP_MS, dayParts, type DayCue } from './dayCues3d.ts';
-import { ballKick, birdChirp, bubble, callBellDing, catPurr, caveDrip, plantPat, unripeNope, chatter, cheer, coinShower, cricket, crowCaw, type CuePart, deepRumble, dogWoof, errorBuzz, fanfare, fireCrackle, frogCroak, frogVoice, guestYay, gullCry, kaChing, laugh, millCreak, mugClink, nightBell, orderKnock, partyCheer, pillClink, pourGurgle, ripeChime, setDown, shatter, sizzle, songChime, springBoing, squish, stoneHum, toastChime, toastClink, toyDoor, uiTick, whoosh, windGust } from './cues3d.ts';
+import { ballKick, birdChirp, bubble, callBellDing, catPurr, caveDrip, plantPat, unripeNope, chatter, cheer, coinShower, cricket, crowCaw, type CuePart, deepRumble, dogWoof, errorBuzz, fanfare, fireCrackle, frogCroak, frogVoice, guestYay, gullCry, kaChing, laugh, millCreak, mugClink, nightBell, orderKnock, pageTurn, partyCheer, pillClink, pourGurgle, ripeChime, setDown, shatter, sizzle, songChime, springBoing, squish, stoneHum, toastChime, toastClink, toyDoor, uiTick, whoosh, windGust } from './cues3d.ts';
 import { bitePlunge, fishSplash, landedFlourish, lineZing, nibblePlip, rodClick, rodCreak, strikeZing } from './fishCues3d.ts';
 import { footstep, placeSurface, type Surface } from './surfaces3d.ts';
 import { toastCue, watchToasts } from './uiCues3d.ts';
@@ -425,6 +425,7 @@ class Audio3d {
     if (performance.now() < this.quietNoteUntil && this.quietToast?.test(text)) return;
     if (c === 'fanfare') this.sting(fanfare(), 'fanfare', CUE_GAP_MS.fanfare);
     else if (c === 'quest') this.sting(questDone(), 'quest', CUE_GAP_MS.quest);
+    else if (c === 'step') this.cue(pageTurn(), { key: 'toast', gapMs: CUE_GAP_MS.toast });
     else if (c === 'error') this.cue(errorBuzz(), { key: 'error', gapMs: CUE_GAP_MS.error });
     else this.cue(toastChime(c), { key: 'toast', gapMs: CUE_GAP_MS.toast });
   }
@@ -582,7 +583,7 @@ class Audio3d {
       this.seated = e.guests.filter((g) => g.seated).length;
       this.applyAmbience();
     }
-    // MOMENTS 24 DEC: the served guest's own "yay" (perfect pour or dish), a beat after the mug or plate lands.
+    // MOMENTS 24 DEC: the served guest's own thanks (perfect pour or dish), a beat after the mug or plate lands.
     if (e.t === 'served' && (e.perfect || !isDrinkId(e.item))) window.setTimeout(() => this.cue(guestYay(Math.random), { key: 'yay', gapMs: CUE_GAP_MS.yay }), 160);
     // The room cheers a free mug (2.27 On the house) and a perfect pour.
     if (e.t === 'treat' || (e.t === 'poured' && e.grade === 'perfect')) this.cheer();

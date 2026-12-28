@@ -5,12 +5,16 @@
 
 import { ownedPiece, type ToolSlot } from './gear.ts';
 import type { GameState } from './gameState.ts';
-import type { WearActivity, Equipped, GearId, HandSlot, Player } from './types.ts';
+import weaponData from '../data/weapons.json';
+import type { WearActivity, Equipped, GearId, HandSlot, Player, WeaponId } from './types.ts';
 import { clothingCount, WORN_FIELDS, wornClothing, type WornFields } from './wardrobe.ts';
 
 /** Every slot that can be in the hand (all forge slots but the armor). */
 export const HAND_SLOTS: readonly HandSlot[] = ['weapon', 'pickaxe', 'axe', 'shovel', 'hoe', 'rod', 'bucket', 'can'];
 export const ACTIVITIES: readonly WearActivity[] = ['fishing', 'mining', 'fighting', 'chopping', 'farming', 'tavern'];
+
+/** The ids only: weapons.ts itself reads this file. */
+const WEAPON_IDS: readonly string[] = weaponData.weapons.map((w) => w.id);
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 
@@ -43,6 +47,7 @@ export function cleanEquipped(x: unknown): Equipped {
   }
   return {
     hand: isHandSlot(x.hand) ? x.hand : null,
+    ...(typeof x.weapon === 'string' && WEAPON_IDS.includes(x.weapon) ? { weapon: x.weapon as WeaponId } : {}),
     armor: x.armor !== false,
     showArmor: x.showArmor === true,
     keepLook: x.keepLook === true,

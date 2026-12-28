@@ -137,9 +137,9 @@ export function scaledCount(n: number, level: EffectsLevel): number {
   return n <= 0 ? 0 : Math.max(1, Math.round(n * LEVEL_SCALE[level].count));
 }
 
-/** CONFETTI (house party): Endesga-like paper colours, picked per piece. */
+/** CONFETTI (house party): scraps of dyed cloth and straw, picked per piece (28 Dec: the paper colours were a children's party). */
 export const CONFETTI_COLORS: [number, number, number][] = [
-  [0.99, 0.91, 0.38], [0.89, 0.23, 0.27], [0.39, 0.78, 0.3], [0.16, 0.6, 0.9], [0.98, 0.68, 0.2], [0.9, 0.5, 0.8], [0.96, 0.96, 0.9],
+  [0.86, 0.7, 0.36], [0.56, 0.2, 0.2], [0.4, 0.5, 0.3], [0.3, 0.38, 0.5], [0.78, 0.5, 0.22], [0.86, 0.8, 0.66],
 ];
 export const CONFETTI_CAP = 120;
 /** Paper squares: a short life, slow fall (low gravity), a little sideways drift; the flutter is drawn from the age. */

@@ -2,10 +2,11 @@
 // toastKind: refused = the soft error buzz, a level or rank up = the short fanfare, good news = a chime, the rest = one soft note).
 // watchToasts (DOM) listens to every toast box on the page (no hook in the game files needed): it calls back with the new text.
 
-export type ToastCue = 'fanfare' | 'quest' | 'error' | 'good' | 'info';
+export type ToastCue = 'fanfare' | 'quest' | 'step' | 'error' | 'good' | 'info';
 
-/** D19 LF15: a finished quest or commission, or a guide step's cheer word (game/guideFocus.ts CHEERS). */
-const QUEST = /^(quest|commission) done\b|^(nice|well done|great|lovely|good work)!$/;
+/** D19 LF15: a finished quest or commission rings; a guide step's word (game/guideFocus.ts CHEERS) is a page turned. */
+const QUEST = /^(quest|commission) done\b|^well done!$/;
+const STEP = /^(that will do|sound work|neatly done|that is settled|good work)\.$/;
 const WARN = /not enough|cannot|can't|nothing|refused|too |no .* left|need more|you need|no way|did not fit|not now|full|blocked|not grown|opens at/;
 const UP = /^level \d+!|rank up|new rank|upgraded to level|reached rank|renown rank/;
 const GOOD = /gem|gold|coin|book|recipe|unlocked|new |caught|collected|ready/;
@@ -14,6 +15,7 @@ export function toastCue(text: string): ToastCue {
   const t = text.toLowerCase().trim();
   if (UP.test(t)) return 'fanfare';
   if (QUEST.test(t)) return 'quest';
+  if (STEP.test(t)) return 'step';
   if (/it is free/.test(t)) return 'good'; // the free tool on offer (as ui/toast.ts toastKind)
   if (WARN.test(t)) return 'error';
   if (GOOD.test(t)) return 'good';
