@@ -39,6 +39,7 @@ export function doorErrorText(error: string): string {
   if (error === 'no_save') return 'Save to the cloud first (Menu, Account)';
   if (error === 'network') return 'No connection to the server';
   if (error === 'unauthorized') return 'Sign in first (Menu, Account)';
+  if (error === 'room_locked') return 'Your room is closed for a while';
   return 'The door cannot be changed now';
 }
 

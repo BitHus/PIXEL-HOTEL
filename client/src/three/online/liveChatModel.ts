@@ -23,6 +23,8 @@ export function chatRefusalText(reason: ChatRefusal, until: number | undefined, 
       return 'Go to the castle square or the Grand Hotel to chat with others.';
     case 'filtered':
       return 'Not sent. Keep it friendly, and keep personal details and links to yourself.';
+    case 'host_away':
+      return 'You can chat here when the host is in the room.';
     case 'slow':
       return 'Slow down a little.';
     case 'repeat':
