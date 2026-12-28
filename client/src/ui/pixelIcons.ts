@@ -17,8 +17,9 @@ const ART: Record<string, string> = {};
 for (const [path, url] of [...Object.entries(ART_URLS), ...Object.entries(PIXEL_URLS)]) ART[path.slice(path.lastIndexOf('/') + 1, -4)] = url;
 const currencyGems = ['gem-small', 'payGem', 'gem', 'gems'];
 for (const name of currencyGems) ART[name] = gemCrystalUrl();
-/** Only these are still smooth pictures, drawn without pixelation: the gem (owner: perfect as it is) and the large surprise chest. */
-const RENDERED: ReadonlySet<string> = new Set([...currencyGems, 'surprise_chest_gold']);
+/** Drawn without pixelation: the gem (owner: perfect as it is), the large surprise chest, and the bag: pixel art on its own 50 px grid, shipped
+ *  4x (200 px), because a 50 px picture has no whole-pixel size near 32 on most screens. */
+const RENDERED: ReadonlySet<string> = new Set([...currencyGems, 'surprise_chest_gold', 'bag']);
 
 type PixelMap = { rows: string[]; colors: Record<string, string> };
 

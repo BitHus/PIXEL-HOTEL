@@ -35,4 +35,15 @@ describe('button pictures are real pixels', () => {
       if (!at(x + 1, y) || !at(x - 1, y) || !at(x, y + 1) || !at(x, y - 1)) expect(data[i]! + data[i + 1]! + data[i + 2]!, `rim ${x},${y}`).toBeLessThan(100);
     }
   });
+  it('the bag is the chosen 50 px picture, every pixel a clean 4 x 4 block', () => {
+    const read = (f: string): PNG => PNG.sync.read(fs.readFileSync(f));
+    const big = read(path.join(UI, 'icons/bag.png'));
+    const art = read(path.resolve(import.meta.dirname, '../../../art-src/ui-icons/knoppen-26dec/bag-a.png'));
+    expect([art.width, art.height, big.width, big.height]).toEqual([50, 50, 200, 200]);
+    let wrong = 0;
+    for (let y = 0; y < 200; y++) for (let x = 0; x < 200; x++) {
+      if (big.data.readUInt32BE((y * 200 + x) * 4) !== art.data.readUInt32BE(((y >> 2) * 50 + (x >> 2)) * 4)) wrong++;
+    }
+    expect(wrong).toBe(0);
+  });
 });

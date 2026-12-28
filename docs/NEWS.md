@@ -1,3 +1,4 @@
+- 28 Dec (local). The bag button has a new picture: a light leather backpack with a silver buckle.
 - 28 Dec (local). A new letter from Quill. Daily quests, the commission board, the tailor, the great hall and other side features open earlier. Try next sends you to South Beach until you have been there; your first crypt and mine trip start with one line on what to do.
 - 28 Dec (local). The town square and its streets have new fitted paving. Eleven bag pictures follow their new models and the shard obelisk has its own. The Book and hints call the crypt foe Urnling.
 - 28 Dec (live). New crypt foes: the Urnling (a pot that throws itself at you and breaks into shards) and the Gutterling (a stone spout that spits water). A fox and a hedgehog live by the park entrance.

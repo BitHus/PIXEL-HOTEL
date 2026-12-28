@@ -216,8 +216,7 @@ export const HUD_BAKE: readonly BakeItem[] = [
   { out: 'ui/icons/catalog.png', shape: 'hud_catalog', ramp: NONE, size: HUD_SIZE, group: 'action' },
   { out: 'ui/icons/build.png', shape: 'hud_build', ramp: NONE, size: HUD_SIZE, group: 'action' },
   { out: 'ui/icons/pickaxe.png', shape: 'pickaxe', ramp: IRON, size: BAKE_SIZE, group: 'tool' },
-  // R14: the hotbar bag, the guide disc (+ the Try next tile), the Settings and Account tiles
-  { out: 'ui/icons/bag.png', shape: 'hud_backpack', ramp: NONE, size: HUD_SIZE, group: 'action' },
+  // R14: the guide disc (+ the Try next tile), the Settings and Account tiles. The bag is no bake: knoppen-26dec/build.py bag().
   { out: 'ui/icons/firststeps.png', shape: 'hud_signpost', ramp: NONE, size: HUD_SIZE, group: 'action' },
   { out: 'ui/icons/settings.png', shape: 'hud_cog', ramp: NONE, size: HUD_SIZE, group: 'action' },
   { out: 'ui/icons/account.png', shape: 'hud_account', ramp: NONE, size: HUD_SIZE, group: 'action' },

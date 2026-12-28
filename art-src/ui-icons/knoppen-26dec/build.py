@@ -179,14 +179,20 @@ def bar_disc():
     return im
 
 
+def bag():
+    """The bag button (owner 28 Dec: A, light leather with a buckle). Its own 50 px grid, never fitted to 32: each pixel becomes a 4 x 4 block, so the
+    browser can show it smooth (pixelIcons.ts RENDERED) at any size and it is exact at 33.3 css px on a 3x phone."""
+    im = Image.open(HERE / 'bag-a.png').convert('RGBA')
+    return im.resize((im.width * 4, im.height * 4), Image.NEAREST)
+
+
 def pictures():
     out = {}
     for n in BOX:
         out[(OVER if n == 'hat' else UI) / f'icons/{n}.png'] = convert(from_sheet(n), n)
     for n in HUD:
         out[UI / f'icons/{n}.png'] = convert(bake('icons', n), n)
-    # the bag button is the backpack of the Deep pockets skill (bedroll, flap, green pocket): the old bake read as a doll's head with hair
-    out[UI / 'icons/bag.png'] = convert(bake('skills', 'deep_pockets'), 'skill_deep_pockets')
+    out[UI / 'icons/bag.png'] = bag()
     for n in TOOLS:
         out[OVER / f'icons/{n}.png'] = convert(bake('icons', n), n)
     for n, s in TAB_SHEET.items():
