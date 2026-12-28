@@ -23,6 +23,14 @@ const BUBBLE: Preset = {
   gravity: -0.15, size: [0.06, 0.09], color: [0.42, 0.95, 1], spread: 0.035,
 };
 
+/** A knock on a barrel at work (28 Dec): the airlock answers with a handful of bubbles at once. */
+export function brewKnock(room: Pick<RoomView3d, 'model'>, uid: number, pool?: Pick<Particles3d, 'one'>): void {
+  const barrel = room.model(uid);
+  if (!pool || !barrel?.visible || reducedMotion()) return;
+  const p = barrel.localToWorld(new Vector3(...BREW_AIR));
+  for (let i = 0; i < 9; i++) pool.one(BUBBLE, p.x, p.y, p.z);
+}
+
 /** One shared clock staggers neighbouring vats and limits the whole room to eight bubbles a second. */
 export class BrewBubbles {
   private readonly vents: Vector3[] = [];

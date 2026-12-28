@@ -7,10 +7,10 @@ import { el } from '../../ui/dom.ts';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
-import type { Toast } from '../../ui/toast.ts';
+import type { Toast, ToastAction } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { carryMenuAction } from './carryMenu.ts';
-import { tillRefill } from './quickRefill.ts';
+import { refillWords, tillRefill } from './quickRefill.ts';
 import { disposeThumbs, thumbOfLook } from '../charMaker/thumbs3d.ts';
 import { lookOf, type Look } from '../people/look3d.ts';
 import { guideEvent } from '../game/guideEvents3d.ts';
@@ -327,17 +327,22 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
     try {
       const loaded = await offer.run();
       if (loaded === undefined) return;
-      if (loaded) {
-        if (offer.kind === 'stash') hatchStocked(offer.item);
-        else guideEvent('tap_loaded');
+      for (const row of loaded) if (row.kind === 'stash') hatchStocked(row.item);
+      if (loaded.some((row) => row.kind === 'tap')) guideEvent('tap_loaded');
+      if (loaded.length) {
+        audio3d.cask('fill');
         h.bagChanged();
       }
       await store.refresh();
       if (!atTill()) return;
-      if (!loaded) return toast('Stock changed. Check the till again.');
-      const enable = await carryMenuAction(api, offer.item, atTill, () => store.refresh(), toast);
-      const stock = offer.qty + ' x ' + getMaterialType(offer.item).name;
-      if (atTill()) toast(stock + (enable ? ' - Off menu.' : ' ready.'), enable ?? undefined);
+      if (!loaded.length) return toast('Stock changed. Check the till again.');
+      let off: { name: string; action: ToastAction } | null = null;
+      for (const item of new Set(loaded.map((row) => row.item))) {
+        const action = await carryMenuAction(api, item, atTill, () => store.refresh(), toast);
+        if (action) off ??= { name: getMaterialType(item).name, action };
+      }
+      const rest = loaded.length < offer.rows.length ? ' The rest changed meanwhile.' : '';
+      if (atTill()) toast(`${refillWords(loaded)} ready.${rest}${off ? ` ${off.name} is off the menu.` : ''}`, off?.action);
     } catch {
       if (atTill()) toast('Check the stock at the bar.');
     } finally {
@@ -394,7 +399,8 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
     refill.hidden = !offer;
     refill.onclick = offer ? () => void refillAtTill(offer, refill) : null;
     if (offer) {
-      const label = 'Refill ' + (offer.kind === 'tap' ? 'tap' : 'food counter') + ' - ' + offer.qty + ' x ' + getMaterialType(offer.item).name;
+      const kinds = new Set(offer.rows.map((row) => row.kind));
+      const label = `Refill ${kinds.size > 1 ? 'the bar' : kinds.has('tap') ? 'taps' : 'food counter'}: ${refillWords(offer.rows)}`;
       if (refill.textContent !== label) refill.textContent = label;
     }
     const replay = mixed?.phase !== 'active' && rushReplayReady(rush, left, n?.lastRound ?? true);

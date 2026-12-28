@@ -1,6 +1,6 @@
-import { STASH_CAP, TAP_CAP, type Bonuses, type Inventory, type TavernView } from '@pixel-hotel/shared';
+import { STASH_CAP, TAP_CAP, type Bonuses, type Inventory, type MaterialId, type TavernView } from '@pixel-hotel/shared';
 import { expect, it, vi } from 'vitest';
-import { quickRefill, tillRefill } from './quickRefill.ts';
+import { quickRefill, refillWords, tillRefill } from './quickRefill.ts';
 
 const dry = { t: 'ran_dry', kind: 'stash', uid: 8, slot: 2, n: 3, item: 'grilled_perch' } as const;
 
@@ -78,25 +78,45 @@ it.each(['loaded', 'forgotten', 'changed', 'spent', 'left'])('does not refill af
   expect(api.loadStash).not.toHaveBeenCalled();
 });
 
-it('recovers the dry slot at the till without touching another dish or a manually emptied slot', async () => {
-  const { store, here, api } = kitchen(3);
-  const lowStock: TavernView['lowStock'] = [
-    { uid: 7, kind: 'tap', level: 'empty' }, { uid: 8, kind: 'stash', level: 'empty' },
-  ];
-  const till = { ...store, view: { ...store.view, lowStock } };
-  till.inv.materials.root_ale = 2;
-  till.view.lastLoaded['tap:7:1'] = tap.item;
-  const plate = tillRefill(till, here, api)!;
-  expect(plate).toMatchObject({ kind: 'stash', qty: 3, item: dry.item });
-  await plate.run();
+function till(materials: Partial<Inventory['materials']>) {
+  const k = kitchen(0);
+  const lowStock: TavernView['lowStock'] = [{ uid: 7, kind: 'tap', level: 'empty' }, { uid: 8, kind: 'stash', level: 'empty' }];
+  const store = { ...k.store, view: { ...k.store.view, lowStock } };
+  store.inv.materials = { ...materials };
+  store.view.lastLoaded = { 'stash:8:0': 'roasted_turnip', 'stash:8:2': dry.item, 'tap:7:0': tap.item, 'tap:7:1': tap.item };
+  // The bag really empties, so a slot can never get what an earlier one took.
+  const take = (item: MaterialId, qty: number) => { store.inv.materials[item] = (store.inv.materials[item] ?? 0) - qty; return true; };
+  k.api.loadStash.mockImplementation((async (_u: number, _s: number, item: MaterialId, qty: number) => take(item, qty)) as never);
+  k.api.loadTap.mockImplementation((async (_u: number, _s: number, item: MaterialId, qty: number) => take(item, qty)) as never);
+  return { ...k, store };
+}
+
+it('refills every slot that ran dry in one round, food first, and shares the bag out', async () => {
+  const { store, api, here } = till({ grilled_perch: 3, root_ale: TAP_CAP + 2, roasted_turnip: 9 });
+  const offer = tillRefill(store, here, api)!;
+  expect(offer.rows.map((r) => [r.kind, r.slot, r.qty])).toEqual([['stash', 2, 3], ['tap', 0, TAP_CAP], ['tap', 1, 2]]);
+  expect(refillWords(offer.rows)).toBe(`3 x Grilled perch, ${TAP_CAP + 2} x Root ale`);
+  const [done] = await Promise.all([offer.run(), offer.run()]);
+  expect(done).toEqual(offer.rows);
   expect(api.loadStash).toHaveBeenCalledExactlyOnceWith(8, 2, dry.item, 3);
-  delete till.view.lastLoaded['stash:8:2'];
-  const mug = tillRefill(till, here, api)!;
-  expect(mug).toMatchObject({ kind: 'tap', qty: 2, item: tap.item });
+  expect(api.loadTap.mock.calls).toEqual([[7, 0, tap.item, TAP_CAP], [7, 1, tap.item, 2]]);
+  expect(store.inv.materials).toMatchObject({ grilled_perch: 0, root_ale: 0, roasted_turnip: 9 });
+});
+
+it('leaves a slot emptied by hand alone, keeps what worked when another slot changed, and stops when you leave', async () => {
+  const { store, api, here } = till({ grilled_perch: 3, root_ale: 5 });
+  delete store.view.lastLoaded['tap:7:0'];
+  const offer = tillRefill(store, here, api)!;
+  expect(offer.rows.map((r) => r.slot)).toEqual([2, 1]);
+  store.refresh.mockImplementationOnce(async () => {}).mockImplementationOnce(async () => { delete store.view.lastLoaded['tap:7:1']; });
+  expect(await offer.run()).toEqual([offer.rows[0]]);
+  store.view.lastLoaded['tap:7:1'] = tap.item;
+  const late = tillRefill(store, here, api)!;
   here.mockReturnValue(false);
-  expect(await mug.run()).toBeUndefined();
-  expect(api.loadTap).not.toHaveBeenCalled();
+  expect(await late.run()).toBeUndefined();
+  expect(tillRefill(store, here, api)).toBeNull();
   here.mockReturnValue(true);
-  till.inv.materials.root_ale = 0;
-  expect(tillRefill(till, here, api)).toBeNull();
+  store.inv.materials.root_ale = 0;
+  expect(tillRefill(store, here, api)).toBeNull();
+  expect(api.loadTap).not.toHaveBeenCalled();
 });

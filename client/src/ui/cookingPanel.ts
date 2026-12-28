@@ -20,6 +20,7 @@ import { materialIconUrl } from './itemIcon.ts';
 import { jumpToRecipe, showRecipeGrid } from './recipeJump.ts';
 import './recipeGrid.css';
 import { createAgainMemory, type AgainMemory } from './againMemory.ts';
+import { counterBatch } from './counterShort.ts';
 import { helpFold, iconBox, panelShell } from './panelShell.ts';
 import { stationHead, stationWork } from './stationWork.ts';
 
@@ -76,6 +77,8 @@ export interface CookingHooks {
   availablePlates?(dish: FoodType['id']): number;
   eventDrinks?(): boolean;
   gardenWalk?(): (() => void) | null;
+  /** How many of this dish the food counters can still take (tavern/counterShort.ts). */
+  counterShort?(dish: FoodType['id']): number;
   barrelRecipe?(drink: DrinkId): (() => void) | undefined;
   craved?(id: FoodType['id']): boolean;
   /** Where a missing ingredient comes from, in a few words. */
@@ -287,6 +290,15 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
       const plates = bonus ? ' (' + cookYield({ qty: smaller, bonus }) + ' total)' : '';
       const note = [split?.qty === smaller && drink, saveCrop && !usesLast && 'Keep one for Fenna'].filter(Boolean).join(' and ');
       alt.append(el('span', '', 'Cook x' + smaller + plates), el('span', '', note));
+      r.append(alt);
+    }
+    // COOK FOR THE COUNTER (28 Dec): one tap for exactly what the counter lacks. One alternative per card, so not beside the one above.
+    const short = smaller ? 0 : hooks.counterShort?.(f.id) ?? 0;
+    const fill = counterBatch(short, bonus, can);
+    if (fill && fill !== n) {
+      const alt = textButton('', () => start(fill), 'cook-split cook-fill');
+      const makes = cookYield({ qty: fill, bonus });
+      alt.append(el('span', '', `Cook x${fill}${bonus ? ` (${makes} total)` : ''}`), el('span', '', makes >= short ? 'Fills the food counter' : `The food counter has room for ${short}`));
       r.append(alt);
     }
     if (can < 1) b.title = shortText(inputs); // S-6: the lines above already say what is missing

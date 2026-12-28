@@ -1,8 +1,8 @@
 // 3D tavern panels: the 2D game's HTML panels (they are plain DOM, no Pixi) mounted over the 3D canvas: Brewing, Cooking, Taps,
 // Food stash, the bar's Menu (Serve / Menu) and the orders strip with the tray. Every button goes through the GameAPI.
 import {
-  barrels, brewOf, brewReady, brewMsNow, brewMugsOf, cookMs, cookOf, cookYield, getDrinkType, getFurnitureType, getMaterialType, hatchNeeds, isFoodId, isDrinkId, isCraved, ordersStrip, paletteColor, prepBonus, stashPieces, tapCapOf, tapStands,
-  CROP_TYPES, houseGlance, slateNeeds, slotNeeds, stashCards, stashView, stashStockFor, stoves, stationUids, tapCards, recalled, workMs, workOf, type StationKind, type SlotNeed, type DrinkId, type FoodId, type FurnitureItem, type GameAPI, type Guest, type MaterialId, type MenuRowView, type Room,
+  barrels, brewOf, brewReady, brewMsNow, brewMugsOf, cookMs, cookOf, cookYield, getDrinkType, getFoodType, getFurnitureType, getMaterialType, hatchNeeds, isFoodId, isDrinkId, isCraved, ordersStrip, paletteColor, prepBonus, stashPieces, tapCapOf, tapStands,
+  CROP_TYPES, houseGlance, slateNeeds, slotNeeds, stashCards, stashView, stashStockFor, stoves, stationUids, tapCards, recalled, workMs, workOf, type StationKind, type SlotNeed, type DrinkId, type FoodId, type FoodType, type FurnitureItem, type GameAPI, type Guest, type MaterialId, type MenuRowView, type Room,
 } from '@pixel-hotel/shared';
 import { recipeViewer } from '../../api/recipeViewer.ts';
 import { cookTimeText, createCookingPanel } from '../../ui/cookingPanel.ts';
@@ -21,7 +21,7 @@ import { noDrinkText } from '../../ui/tapsPanel.ts';
 import { createBrewRow } from '../station/brewRow3d.ts';
 import { createStationBag } from '../station/stationBag3d.ts';
 import { fitStash, fitTaps } from '../station/stationFit.ts';
-import type { Toast } from '../../ui/toast.ts';
+import type { Toast, ToastAction } from '../../ui/toast.ts';
 import { guideEvent } from '../game/guideEvents3d.ts';
 import { hatchStocked } from './hatchStocked.ts';
 import { catchSupper } from '../game/catchSupper.ts';
@@ -31,6 +31,8 @@ import type { TavernStore } from './tavernStore.ts';
 import { showVarietyLine } from './varietyLine3d.ts';
 import { ingredientHint } from './kitchenText.ts';
 import { sharedGarden } from './sharedGarden.ts';
+import { counterShort } from '../../ui/counterShort.ts';
+import { cropWarning } from '../../ui/showFirst.ts';
 
 /** THE COUNTER SLATE: empty slots shown on the Bar panel; one while guests wait, so the orders stay in view. */
 const SLATE_SLOTS = 3;
@@ -55,6 +57,11 @@ export interface TavernPanels {
    *  Without a counter: the one that can use something from your bag. */
   openStash(dish?: MaterialId, uid?: number): void;
   openMenu(): void;
+  /** AGAIN (28 Dec): you stand at this free barrel or stove; the drink or the dish goes on. The last crop a guest hopes for asks first. */
+  brewAgain(barrelUid: number, drink: DrinkId): void;
+  cookAgain(stoveUid: number, food: FoodId, qty: number): void;
+  /** The last batch of this dish on any stove. */
+  lastBatch(food: FoodId): { food: FoodId; qty: number } | undefined;
   openRegulars(guestId: string, button: HTMLButtonElement): void;
   enableItem(id: MaterialId): void;
   collected(batch: { drink: MaterialId; mugs: number } | { food: FoodId; qty: number }): void;
@@ -79,7 +86,12 @@ export interface TavernPanelHooks {
   serveTap(guestId: number): void;
   /** Walks to the stove or the barrel this empty slot needs and opens or empties it there. */
   makeTrip?(need: SlotNeed): void;
-  emptyTap?(uid: number, slot: number, item: MaterialId, seasonal: boolean): { label: string; run(): void } | undefined;
+  /** `line` = said instead of the usual line (its barrel is still brewing). */
+  emptyTap?(uid: number, slot: number, item: MaterialId, seasonal: boolean): { line?: string; label?: string; run?(): void } | undefined;
+  /** A tap or a counter slot can take this batch. */
+  roomFor?(item: FoodId | DrinkId, qty: number): boolean;
+  /** The same batch once more at a free barrel or stove, or undefined (no crops, nothing free). */
+  again?(item: FoodId | DrinkId): ToastAction | undefined;
   brewTrip?(drink: DrinkId, seasonal: boolean, focusRecipe?: boolean): (() => void) | undefined;
   carryBatch(item: FoodId | DrinkId, qty: number): void;
   /** The page's one set of panels (one open at a time). */
@@ -122,6 +134,20 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
   // AGAIN: fed on every sync, so a batch collected straight from the stove or the barrel counts too.
   const cooked = createAgainMemory<LastCook>();
   const brewed = createAgainMemory<DrinkId>();
+  const lastDish = new Map<FoodId, { food: FoodId; qty: number }>();
+  async function startBrewing(barrelUid: number, drink: DrinkId): Promise<boolean> {
+    const ms = brewTime(drink); // read before the brew counts as one of the first
+    const ok = await api.startBrew(barrelUid, drink);
+    if (ok) {
+      if (harvestDrink === drink) harvestDrink = undefined;
+      const d = getDrinkType(drink);
+      toast(`Brewing ${brewMugsOf(d.mugs, store.skills)} mugs of ${d.name}: ready in ${cookTimeText(ms)}.`);
+      h.atCounter?.(barrelUid);
+    }
+    await after();
+    h.bagChanged?.();
+    return ok;
+  }
   // THE BREW ROW (27 Dec): the drinks slide up over the empty barrel; one tap and it brews. A full barrel never opens it (tavernLife3d.barrelArrived).
   const brewing = createBrewRow(ui, {
     again: brewed,
@@ -132,19 +158,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     ingredientHint: (id) => ingredientHint(id, store.inv.materials, stageOpen('land')),
     eventDrinks: () => eventDrinks,
     timeOf: (drink) => brewTime(drink),
-    start: async (barrelUid, drink) => {
-      const ms = brewTime(drink); // read before the brew counts as one of the first
-      const ok = await api.startBrew(barrelUid, drink);
-      if (ok) {
-        if (harvestDrink === drink) harvestDrink = undefined;
-        const d = getDrinkType(drink);
-        toast(`Brewing ${brewMugsOf(d.mugs, store.skills)} mugs of ${d.name}: ready in ${cookTimeText(ms)}.`);
-        h.atCounter?.(barrelUid);
-      }
-      await after();
-      h.bagChanged?.();
-      return ok;
-    },
+    start: startBrewing,
     done: () => {
       if (panels.open === 'brewing') panels.close();
     },
@@ -184,7 +198,27 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     const n = readNeeds().find((x) => x.kind === kind && x.uid === uid && x.slot === slot);
     return n && emptySlot(n);
   };
+  const startCooking = (stoveUid: number, food: FoodType, qty: number, drink?: DrinkId): void => {
+    const put = (cuts?: readonly number[]): void => void (cuts?.length ? api.startCook(stoveUid, food.id, qty, cuts) : api.startCook(stoveUid, food.id, qty)).then(async (ok) => {
+      if (ok) {
+        harvestDrink = drink;
+        catchSupper.cooking(food.id, stoveUid);
+      }
+      await after();
+      if (!ok) return toast(cookOf(store.view.cooks, stoveUid) ? 'The stove is busy.' : h.items?.().some((i) => i.uid === stoveUid) ? 'You need more crops.' : 'The stove is gone.');
+      const batch = cookOf(store.view.cooks, stoveUid);
+      if (batch?.food !== food.id) return;
+      const walk = drink && harvestDrink === drink ? h.brewTrip?.(drink, stoveEvent) : undefined;
+      const notice = `Cooking ${cookYield(batch)} × ${food.name}: ready in ${cookTimeText(cuts?.length ? Math.max(0, batch.readyAt - Date.now()) : cookMs(food, store.skills))}.`;
+      if (walk && drink) toast(notice + ' Next: ' + getDrinkType(drink).name + '.', { label: 'Walk to barrel', run: walk });
+      else toast(notice);
+    });
+    const chopping = h.chopFirst?.(stoveUid, food.id);
+    if (!chopping) return put();
+    void chopping.then((cuts) => (cuts ? put(cuts) : toast('Not cooked: everything is still in your bag.')));
+  };
   const cooking = createCookingPanel(ui, {
+    counterShort: (dish) => counterShort(dish, stashCards(hatchIds(), store.view.stash), store.view.lastLoaded, store.inv.materials[dish] ?? 0, store.view.cooks),
     again: cooked,
     craved,
     availablePlates: dish => stashStockFor(store.view, dish),
@@ -199,25 +233,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       };
     },
     ingredientHint: (id) => ingredientHint(id, store.player.materials, stageOpen('land')),
-    start: (stoveUid, food, qty, drink) => {
-      const put = (cuts?: readonly number[]): void => void (cuts?.length ? api.startCook(stoveUid, food.id, qty, cuts) : api.startCook(stoveUid, food.id, qty)).then(async (ok) => {
-        if (ok) {
-          harvestDrink = drink;
-          catchSupper.cooking(food.id, stoveUid);
-        }
-        await after();
-        if (!ok) return toast(cookOf(store.view.cooks, stoveUid) ? 'The stove is busy.' : h.items?.().some((i) => i.uid === stoveUid) ? 'You need more crops.' : 'The stove is gone.');
-        const batch = cookOf(store.view.cooks, stoveUid);
-        if (batch?.food !== food.id) return;
-        const walk = drink && harvestDrink === drink ? h.brewTrip?.(drink, stoveEvent) : undefined;
-        const notice = `Cooking ${cookYield(batch)} × ${food.name}: ready in ${cookTimeText(cuts?.length ? Math.max(0, batch.readyAt - Date.now()) : cookMs(food, store.skills))}.`;
-        if (walk && drink) toast(notice + ' Next: ' + getDrinkType(drink).name + '.', { label: 'Walk to barrel', run: walk });
-        else toast(notice);
-      });
-      const chopping = h.chopFirst?.(stoveUid, food.id);
-      if (!chopping) return put();
-      void chopping.then((cuts) => (cuts ? put(cuts) : toast('Not cooked: everything is still in your bag.')));
-    },
+    start: startCooking,
     collect: (stoveUid) =>
       void api.collectCook(stoveUid).then(async (r) => {
         if (r) {
@@ -300,7 +316,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       if (!c) return { line: standCards().every((x) => x.mugs >= x.cap) ? 'Both taps are full. Tap a slot to take it back.' : 'No more of these drinks in your bag.' };
       const last = lastOn(c.standUid, c.slot);
       const trip = last && h.emptyTap?.(c.standUid, c.slot, last, tapEvent);
-      if (trip) return { line: `No drink for the empty tap in your bag.`, label: trip.label, run: () => trip.run() };
+      if (trip) return { line: trip.line ?? 'No drink for the empty tap in your bag.', ...(trip.label && trip.run ? { label: trip.label, run: () => trip.run?.() } : {}) };
       const n = slotAt('tap', c.standUid, c.slot);
       return n ? { line: `${n.name}. ${n.line}.`, label: n.label, run: () => n.run() } : { line: noDrinkText(barrelNow()) };
     },
@@ -573,6 +589,10 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
         toast(`${notice} ${drink ? 'Place a tap stand on the bar.' : 'Place a food counter in your tavern.'}`);
         return;
       }
+      // No room for it: the next batch is the useful step, not a walk to a full tap.
+      const item = drink ? batch.drink : batch.food;
+      const again = (isDrinkId(item) || isFoodId(item)) && h.roomFor?.(item, qty) === false ? h.again?.(item) : undefined;
+      if (again) return toast(`${notice} ${drink ? 'The taps are' : 'The food counter is'} full.`, again);
       // Only an explicit tap starts a trip. A second press cannot carry another batch.
       let used = false;
       toast(notice, {
@@ -582,7 +602,6 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
         run: () => {
           if (used || h.room().id !== roomId || !hasStation()) return;
           used = true;
-          const item = drink ? batch.drink : batch.food;
           if (!isDrinkId(item) && !isFoodId(item)) return tp.openTaps();
           if (panels.open === (drink ? 'brewing' : 'cooking') || panels.open === 'station') panels.close();
           h.carryBatch(item, qty);
@@ -618,6 +637,15 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
         stoveEvent = true;
         cooking.refresh(store.player);
       }).catch(() => {});
+    },
+    lastBatch: (food) => lastDish.get(food),
+    brewAgain(uid, drink) {
+      if (cropWarning(store.player.seen, store.inv.materials)(getDrinkType(drink).inputs)) return tp.openBrewing(uid, drink);
+      void startBrewing(uid, drink).then((ok) => { if (!ok) toast('That did not work. Check the barrel and your ingredients.'); });
+    },
+    cookAgain(uid, food, qty) {
+      if (cropWarning(store.player.seen, store.inv.materials)(getFoodType(food).inputs, qty)) return tp.openCooking(uid, food);
+      startCooking(uid, getFoodType(food), qty);
     },
     openStation(uid, kind, recipe) {
       stationKind = kind;
@@ -666,6 +694,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     },
     sync(pouringId) {
       pouring = pouringId !== null;
+      for (const c of store.view.cooks) lastDish.set(c.food, { food: c.food, qty: c.qty });
       for (const c of store.view.cooks) cooked.note(c.stoveUid, `${c.food}:${c.readyAt}`, { food: c.food, qty: c.qty });
       for (const b of store.view.brews) brewed.note(b.barrelUid, `${b.drink}:${b.readyAt}`, b.drink);
       // FIRST MINUTES: while the tavern is new the chips are cards with a verb line ("Wants Root ale: tap here", "Hold anywhere to pour").
@@ -689,6 +718,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     tick() {
       if (panels.open === 'cooking') cooking.tick();
       if (panels.open === 'station') station.tick();
+      if (panels.open === 'taps') drawTaps(); // the time left of the brew you wait for
     },
   };
   return tp;

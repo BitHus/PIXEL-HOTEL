@@ -3,8 +3,8 @@
 // bag under them (SLOT + BAG, station/stationBag3d.ts): a tap on a fresh drink puts it in and it ages from that moment, a tap on a slot takes it back.
 // Every step is one GameAPI call (fillCask, collectCask). cellarPlace() is the cellar's Place3d: racks first, then seats.
 import * as THREE from 'three';
-import { CASK_REACH_PX, caskSlotsOn, caskTier, getFurnitureType, getMaterialType, isBaseDrinkId, type CaskTier, type DrinkId, type FurnitureItem, type GameAPI, type Point } from '@pixel-hotel/shared';
-import { caskSlotViews, caskWait, tierLabel } from '../../ui/caskText.ts';
+import { CASK_REACH_PX, caskSlotsOn, caskTier, getFurnitureType, getMaterialType, isBaseDrinkId, type Cask, type CaskCap, type CaskTier, type DrinkId, type FurnitureItem, type GameAPI, type Point } from '@pixel-hotel/shared';
+import { caskChoice, caskSlotViews, caskWait, tierLabel } from '../../ui/caskText.ts';
 import { caskIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
 import { setReadyProduct } from '../core/cueBubble.ts';
 import { createStationBag } from '../station/stationBag3d.ts';
@@ -89,6 +89,11 @@ export function setupCasks3d(h: Casks3dHooks): Casks3d {
   /** The rack or cask whose slots are open. */
   let rack: number | null = null;
   const views = (uid: number) => caskSlotViews(store.view.casks, uid, Date.now(), store.view.caskCaps[uid] ?? 'vintage', slotsOf(uid), store.skills);
+  /** NOW OR LATER (28 Dec, plan 625 point 6): what one mug brings now and at the next stage, so tapping early is a choice. */
+  const worthOf = (cask: Cask, cap: CaskCap): { now: number; next: number | null } => {
+    const { now, later } = caskChoice(cask, Date.now(), cap, store.skills);
+    return { now: now.each, next: later?.each ?? null };
+  };
   /** One cask into the bag; true = done. */
   const takeOut = async (uid: number, slot: number): Promise<{ name: string; mugs: number } | null> => {
     const r = await api.collectCask(uid, slot);
@@ -108,13 +113,13 @@ export function setupCasks3d(h: Casks3dHooks): Casks3d {
   const bag = createStationBag(h.ui, {
     id: 'casks',
     title: () => (rack === null ? 'Casks' : typeOf(rack).name),
-    hint: 'Tap a drink to fill up. Tap a slot to take it back.',
+    hint: 'Tap a drink to fill up. Tap a cask to take it out, now or later.',
     empty: 'Empty: tap a drink in your bag',
     inventory: () => store.inv,
     slots: () => (rack === null ? [] : views(rack).map((v) => v.cask ? {
       slot: v.slot, icon: caskIconUrl(v.cask.drink, v.tier), name: `${tierLabel(v.tier)} ${getMaterialType(v.cask.drink).name}`, count: v.cask.mugs,
       note: v.nextInMs === 0 ? `${tierLabel(v.tier)}, ready` : `${tierLabel(v.tier === 'fresh' ? 'aged' : v.tier === 'aged' ? 'vintage' : 'reserve')} ${caskWait(v.nextInMs)}`,
-      progress: v.progress, done: v.nextInMs === 0,
+      worth: worthOf(v.cask, v.cap), progress: v.progress, done: v.nextInMs === 0,
     } : { slot: v.slot, icon: null, name: '', count: 0 })),
     fit: (id, have, all, picked) => fitCasks(rack === null ? [] : views(rack).filter((v) => v.cask || v.slot < slotsOf(rack!)), id, have, all, picked),
     put: async (id, slot, qty) => {
