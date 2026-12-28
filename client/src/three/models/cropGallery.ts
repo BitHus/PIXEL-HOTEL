@@ -1,6 +1,7 @@
 // DEV-ONLY: the FV2 crop rows of the model gallery (three-models.html?crops=1[&crop=<id>]). One crop = its growth stages
 // (sprout, small, half, full = ripe) side by side on soil cells, through the real plantModel path (blocks/plants3d.ts), so the sheet shows
 // exactly what the farm draws. Used by e2e/tools/crop-tiles.mjs for docs/art-sheets/crops-fv2.png.
+import { trialSearch } from '../../api/pageQuery.ts';
 import * as THREE from 'three';
 import { mat } from '../kit.ts';
 import { plantModel } from '../blocks/plants3d.ts';
@@ -27,7 +28,7 @@ function giantRows(scene: THREE.Scene, cx: number, cz: number, pick: string | un
     const m = giantShape(seed) ?? plantModel(seed, 'full');
     if (!GIANT_SHAPES[seed]) m.scale.multiplyScalar(GIANT_SCALE);
     m.position.copy(at);
-    m.rotation.y = Number(new URLSearchParams(location.search).get('gyaw') ?? 0);
+    m.rotation.y = Number(new URLSearchParams(trialSearch()).get('gyaw') ?? 0);
     for (const g of [pad, m]) g.traverse((o) => { if (o instanceof THREE.Mesh) { o.castShadow = true; o.receiveShadow = true; } });
     scene.add(pad, m);
   });
@@ -35,7 +36,7 @@ function giantRows(scene: THREE.Scene, cx: number, cz: number, pick: string | un
 
 /** Lays one crop (or every crop, one row each) out around (cx, cz); stages run along the screen's right axis at yaw pi / 4. */
 export function cropGallery(scene: THREE.Scene, cx: number, cz: number, pick: string | undefined, tag: Tag): { tris: number; calls: number } {
-  if (new URLSearchParams(location.search).get('giants') === '1') {
+  if (new URLSearchParams(trialSearch()).get('giants') === '1') {
     giantRows(scene, cx, cz, pick);
     return { tris: 0, calls: 0 };
   }
