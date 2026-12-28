@@ -44,6 +44,30 @@ describe('TP1 trophies API', () => {
     expect((await api.getTrophies()).find((r) => r.id === 'fish')).toMatchObject({ state: 'taken', earnedAt: 5000 });
   });
 
+  it('a trophy that cannot be saved is not taken: it stays ready, and after a reload it can be taken once', async () => {
+    setTrophiesOnForTest(true);
+    const st = memoryStorage({ [saveKey()]: toSaveText(withAllFish(), 0) });
+    const api = LocalGameAPI.open(st, () => 5000, () => 0.5).api;
+    const set = st.set;
+    st.set = () => false; // full
+    expect(await api.claimTrophy('fish')).toBeNull();
+    expect((await api.getTrophies()).find((r) => r.id === 'fish')?.state).toBe('ready');
+    st.set = set;
+    expect(await api.claimTrophy('fish')).toEqual({ ok: true, typeId: 'trophy_fish' });
+    const again = LocalGameAPI.open(st, () => 6000, () => 0.5).api;
+    expect(again.state.items.filter((i) => i.typeId === 'trophy_fish')).toHaveLength(1);
+    expect(await again.claimTrophy('fish')).toBeNull();
+    // `api` is now the tab that lost the game: it cannot claim either
+    expect(await api.claimTrophy('fish')).toBeNull();
+  });
+  it('a claim in a tab that lost the game to another one is refused', async () => {
+    setTrophiesOnForTest(true);
+    const st = memoryStorage({ [saveKey()]: toSaveText(withAllFish(), 0) });
+    const old = LocalGameAPI.open(st, () => 5000, () => 0.5).api;
+    LocalGameAPI.open(st, () => 6000, () => 0.5);
+    expect(await old.claimTrophy('fish')).toBeNull();
+  });
+
   it('a showpiece that is a pet: the claim names it, it is in the bag and can be let out', async () => {
     setTrophiesOnForTest(true);
     const s = withAllFish();

@@ -220,8 +220,11 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
       if (r.dropped > 0) keep(c.text);
       api.pendingBackup = c.text;
       api.openedSavedAt = saveSummary(c.text)?.savedAt ?? null;
-      // Not the save this device synced last (that one is damaged or gone): the cloud may hold the better game, so nothing goes up unasked.
-      if (c.from !== 'main' || (current === null && (api.openedSavedAt ?? 0) < Number(storage.get(CLOUD_LASTSYNC_KEY)))) forgetCloudSync(storage);
+      // Not the save this device synced last (that one is damaged or gone, or an older version of the game played on in its own copy and synced
+      // that): the cloud may hold the better game, so nothing goes up unasked. A save below the sync time alone can also be a slow clock.
+      const at = api.openedSavedAt ?? 0;
+      const playedElsewhere = current === null || older.some((o) => (saveSummary(o)?.savedAt ?? 0) > at);
+      if (c.from !== 'main' || (playedElsewhere && at < Number(storage.get(CLOUD_LASTSYNC_KEY)))) forgetCloudSync(storage);
       if (r.migrated) noteOpenedVersion(storage, c.text);
       const fallback = !failed ? null : c.from === 'older' ? FROM_OLDER_NOTICE : FROM_BACKUP_NOTICE;
       return finish(api, fallback, r.dropped > 0 ? DROPPED_NOTICE : null, r.migrated ? migratedNotice(r) : null);
@@ -651,10 +654,21 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   private saveDirty = false;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
 
-  /** Marks the state to be saved; many calls inside the window make ONE write. */
+  /** The gems and gold of the last write (or try): saveSoon writes at once when they changed. */
+  private savedMoney = '';
+  private money(): string {
+    const { gems, gold } = this.state.player.wallet;
+    return `${gems}/${gold}`;
+  }
+
+  /**
+   * Marks the state to be saved; many calls inside the window make ONE write. Money that changed is written at once: a stuck tab that
+   * another one takes over from (tabGuard.ts) never gets to write what was waiting.
+   */
   saveSoon(): void {
     if (this.halted) return;
     this.saveDirty = true;
+    if (this.money() !== this.savedMoney) return void this.save();
     if (this.saveTimer === null) this.saveTimer = setTimeout(() => this.flushSave(), SAVE_COALESCE_MS);
   }
 
@@ -801,6 +815,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
       this.saveTimer = null;
     }
     if (this.halted || !this.ownsSave()) return false;
+    this.savedMoney = this.money(); // also when it fails: a full storage is tried again by the timer, not at every hit
     const ok = !this.writeLocked && this.storage.set(saveKey(), toSaveText(this.state, this.stamp()));
     if (!ok) {
       this.saveDirty = true;
@@ -848,16 +863,16 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   }
 
   /**
-   * A purchase: refused (false, everything as it was, the player is told) when it cannot be written. Only a visit that has no save on the
+   * A purchase or a prize: refused (false, everything as it was, the player is told) when it cannot be written. Only a visit that has no save on the
    * device at all (a browser that blocks storage) keeps it in memory, like everything else there: otherwise nobody could play on in it.
    */
-  commitPaid(state: GameState): boolean {
+  commitPaid(state: GameState, refused = NOT_BOUGHT_NOTICE): boolean {
     const before = this.state;
     if (this.commit(state)) return true;
     if (!this.takenOver && this.state !== before && (this.writeLocked || this.noSaveOnDevice())) return true;
     this.state = before;
     // After the caller's own refusal text ("Not enough gems"), so this true reason is the one that stays on screen.
-    if (!this.takenOver) setTimeout(() => this.troubleListeners.forEach((l) => l(NOT_BOUGHT_NOTICE)), 0);
+    if (!this.takenOver) setTimeout(() => this.troubleListeners.forEach((l) => l(refused)), 0);
     return false;
   }
 

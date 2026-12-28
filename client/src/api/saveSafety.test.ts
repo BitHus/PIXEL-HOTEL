@@ -125,6 +125,28 @@ describe('two tabs on one save', () => {
     expect(turnips(stored(st))).toBe(had + 7);
   });
 
+  // REVIEW 640, point 3: a tab that is stuck for a moment never hears the question; what it earned must be on the device already.
+  it('money is written at once: a stuck tab that never answers loses none', () => {
+    const { st, a } = two();
+    const c = LocalGameAPI.open(st, () => 7000, () => 0.5).api; // the tab that plays now
+    expect(a.save()).toBe(false);
+    const had = c.state.player.wallet.gems;
+    c.commitSoon(applyChange(c.state, { reason: 'debug', gems: 12 }, 2)!);
+    expect(c.savePending).toBe(false);
+    const d = LocalGameAPI.open(st, () => 8000, () => 0.5).api;
+    vi.advanceTimersByTime(5000);
+    expect(d.state.player.wallet.gems).toBe(had + 12);
+    expect(stored(st).player.wallet.gems).toBe(had + 12);
+  });
+  it('a full storage does not write again at every hit after money came in', () => {
+    const { st, b } = two();
+    let tries = 0;
+    st.set = (k) => (k === saveKey() && tries++, false);
+    b.commitSoon(applyChange(b.state, { reason: 'debug', gems: 12 }, 2)!);
+    for (let i = 0; i < 5; i++) b.commitSoon(applyChange(b.state, { reason: 'debug', materials: { turnip: 1 } }, 2)!);
+    expect(tries).toBe(1);
+  });
+
   it('the save tools of the old tab change nothing', () => {
     const { st, a, b } = two();
     earn(b, 5);
@@ -236,6 +258,19 @@ describe('a device clock that runs behind', () => {
     const cloud = createCloudSave({ baseUrl: 'https://server.test' }, st, fetchFn);
     LocalGameAPI.open(st, () => T + 60_000, () => 0.5);
     expect(await cloud.pushIfAhead(st.get(saveKey()))).toEqual({ ok: true, action: 'uploaded' });
+  });
+
+  // REVIEW 640, point 2: an old page played on its older copy and synced THAT; the newer copy must not go up over it as if it were a slow clock.
+  it('the sync time of an older version\'s copy does not count for this one: the player is asked, the cloud stays', async () => {
+    const synced = T + 5000;
+    const st = memoryStorage({ ...session, [CLOUD_LASTSYNC_KEY]: String(synced), [saveKey()]: older(T, 40), [saveKey(SAVE_VERSION - 1)]: older(synced, 90) });
+    const { w, fetchFn } = server(older(synced, 90));
+    const cloud = createCloudSave({ baseUrl: 'https://server.test' }, st, fetchFn);
+    const api = LocalGameAPI.open(st, () => T + 60_000, () => 0.5).api;
+    expect(turnips(api.state)).toBeLessThan(90);
+    expect(await cloud.pushIfAhead(st.get(saveKey()))).toEqual({ ok: true, action: 'behind' });
+    expect(await cloud.checkCloud(api.openedSavedAt)).toMatchObject({ ok: true, action: 'conflict' });
+    expect(w.text).toBe(older(synced, 90));
   });
 
   it('a device that is already stuck is not offered its own older cloud save, and heals', async () => {

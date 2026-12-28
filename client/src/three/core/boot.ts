@@ -4,6 +4,7 @@
 import { behindPoint, defaultShape, getFurnitureType, START_LOOK, type NewPlayerChoice, type RoomState, type Rng, type StartVariant } from '@pixel-hotel/shared';
 import { prepareInn } from '../../api/roomsApi.ts';
 import { LocalGameAPI } from '../../api/localGameAPI.ts';
+import { hasNewerSave } from '../../api/safeLoad.ts';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import { loadBody } from '../people/body3d.ts';
 import { BLOCKY_CHARACTERS } from '../people/blocky/flag.ts';
@@ -20,6 +21,12 @@ export interface Game3d {
   fresh: StartVariant | null;
 }
 
+/** This page is older than the save on this device: nothing is opened or written, main.ts shows the Reload card. */
+export class NewerSaveError extends Error {}
+export function refuseNewerSave(storage: SaveStorage): void {
+  if (hasNewerSave(storage)) throw new NewerSaveError('The save on this device is from a newer version of the game');
+}
+
 export async function openGame3d(
   storage: SaveStorage,
   now: () => number = Date.now,
@@ -33,6 +40,7 @@ export async function openGame3d(
   // The connected avatar body (people/body3d.ts) is in before any figure is built (no box-body flash).
   // The blocky figures need no file, so the game does not wait for body.glb (it loads lazily only if the smooth body is switched on).
   if (!BLOCKY_CHARACTERS) await loadBody();
+  refuseNewerSave(storage);
   const { api, notice } = LocalGameAPI.open(storage, now, rng);
   onOpen(api);
   let fresh: StartVariant | null = null;
