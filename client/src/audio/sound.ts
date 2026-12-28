@@ -33,8 +33,9 @@ export const LIMITER = { threshold: -12, ratio: 8 } as const;
 export function limiterTrim(threshold: number, ratio: number): number {
   return 10 ** ((0.6 * threshold * (1 - 1 / ratio)) / 20);
 }
-/** 'fx' follows the Sound fx slider, 'amb' only Sound on/off (its callers apply the Ambience or Music slider). */
-export type SoundBus = 'fx' | 'amb';
+/** 'fx' follows the Sound fx slider. 'amb' and 'organ' do not: their callers set the loudness by the Ambience or Music slider, and their own
+ *  output shuts at Ambience off / 0 or Music 0, so what is already scheduled (bells, a bar of the organ) goes quiet too. */
+export type SoundBus = 'fx' | 'amb' | 'organ';
 
 /** The shared noise, seconds: longer than a gust, so nobody hears it come round. */
 const NOISE_S = 4;
@@ -44,6 +45,10 @@ export class Sound {
   private master: GainNode | null = null;
   private fxIn: AudioNode | null = null;
   private amb: GainNode | null = null;
+  private organ: GainNode | null = null;
+  private ambienceOn = true;
+  private ambienceVolume: number;
+  private musicVolume: number;
   private noise: AudioBuffer | null = null;
   private readonly last = new Map<SoundName, number>();
   private stepFlip = false;
@@ -61,6 +66,8 @@ export class Sound {
     musicVolume = 0.4,
     ambienceVolume = 0.6,
   ) {
+    this.ambienceVolume = ambienceVolume;
+    this.musicVolume = musicVolume;
     this.bed.setVolume(ambienceVolume);
     this.music.setEnabled(enabled);
     this.music.setVolume(musicVolume);
@@ -77,6 +84,8 @@ export class Sound {
         this.master.connect(this.ctx.destination);
         this.amb = this.ctx.createGain();
         this.amb.connect(this.ctx.destination);
+        this.organ = this.ctx.createGain();
+        this.organ.connect(this.ctx.destination);
         this.fxIn = this.limited(this.ctx, this.master);
         this.applyVolume();
         // White noise, reused by every noisy sound.
@@ -150,7 +159,15 @@ export class Sound {
 
   /** The Ambience slider 0 to 1 (0 = off). */
   setAmbienceVolume(v: number): void {
-    this.bed.setVolume(Math.max(0, Math.min(1, v)));
+    this.ambienceVolume = Math.max(0, Math.min(1, v));
+    this.bed.setVolume(this.ambienceVolume);
+    this.applyVolume();
+  }
+
+  /** Settings > Sound 'Ambience' on / off. */
+  setAmbienceOn(on: boolean): void {
+    this.ambienceOn = on;
+    this.applyVolume();
   }
 
   /** The beds follow Sound on/off and the Ambience slider, never Sound fx. */
@@ -188,7 +205,9 @@ export class Sound {
 
   /** Music volume 0 to 1 (its own slider); `setVolume` stays the sound-effects volume. */
   setMusicVolume(v: number): void {
+    this.musicVolume = v;
     this.music.setVolume(v);
+    this.applyVolume();
   }
 
   setVolume(v: number): void {
@@ -200,7 +219,8 @@ export class Sound {
   private applyVolume(): void {
     // Squared: the slider feels even to the ear.
     if (this.master && this.ctx) this.master.gain.setTargetAtTime(volumeGain(this.enabled, this.volume), this.ctx.currentTime, 0.03);
-    if (this.amb && this.ctx) this.amb.gain.setTargetAtTime(this.enabled ? AMBIENCE_BUS_GAIN : 0, this.ctx.currentTime, 0.03);
+    if (this.amb && this.ctx) this.amb.gain.setTargetAtTime(this.enabled && this.ambienceOn && this.ambienceVolume > 0 ? AMBIENCE_BUS_GAIN : 0, this.ctx.currentTime, 0.03);
+    if (this.organ && this.ctx) this.organ.gain.setTargetAtTime(this.enabled && this.musicVolume > 0 ? AMBIENCE_BUS_GAIN : 0, this.ctx.currentTime, 0.03);
   }
 
   /** `rank` only matters for 'found': a rank-pitched ping, rarer = higher. */
@@ -217,7 +237,7 @@ export class Sound {
   /** B5: plays a list of tones and noise bursts built elsewhere (three/audio/blockVoice.ts); the caller throttles. */
   playParts(parts: readonly SoundPart[], bus: SoundBus = 'fx'): void {
     const ctx = this.ctx;
-    const out = bus === 'amb' ? this.amb : this.fxIn;
+    const out = bus === 'amb' ? this.amb : bus === 'organ' ? this.organ : this.fxIn;
     if (!ctx || !out || !this.enabled || (bus === 'fx' && this.volume <= 0) || ctx.state !== 'running') return;
     for (const p of parts) {
       if (p.t === 'tone') this.tone(out, p.wave, p.f0, p.f1, p.s, p.g, p.delay ?? 0, p.a);

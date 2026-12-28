@@ -8,6 +8,13 @@ export type MineCue = 'lanternOn' | 'lanternOff' | 'chestLocked' | 'chestUnlock'
 /** At least this long between two of the same (ms). */
 export const MINE_GAP_MS: Record<MineCue, number> = { lanternOn: 120, lanternOff: 120, chestLocked: 400, chestUnlock: 1000, chestLoot: 800, cart: 1500, ladder: 1000, vault: 1000, wall: 800, heart: 600, drink: 500 };
 
+/** The words of the toast (mine3d.ts) that each cue speaks for; every other toast keeps its own sound. */
+export const MINE_TOAST: Record<MineCue, RegExp> = {
+  lanternOn: /^(Lanterns guard|Each tap flips a lantern)/, lanternOff: /^(Lanterns guard|Each tap flips a lantern)/, chestLocked: /chest is locked/, chestUnlock: /^Every lantern burns/,
+  chestLoot: /^The miners' chest: /, cart: /^Ore cart: /, ladder: /ladder/i, vault: /cracked wall gives way/, wall: /other way is shut/,
+  heart: /heart/i, drink: /^\+\d+ hp$/,
+};
+
 /** `share` 0..1 = how many lanterns burn now (only the lanterns use it: the puzzle climbs as you get closer). */
 export function mineCue(kind: MineCue, rng: Rng, share = 0): CuePart[] {
   const v = 0.97 + rng() * 0.06;

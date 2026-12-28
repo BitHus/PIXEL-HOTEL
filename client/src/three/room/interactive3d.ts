@@ -273,7 +273,7 @@ export function setupInteractive3d(h: Interactive3dHooks) {
       curtains.set(item.uid, c);
     }
     c.target = c.target === 1 ? 0 : 1;
-    h.sfx('plant');
+    h.sfx('rustle');
   }
 
   // ---------- The acts ----------
@@ -334,7 +334,7 @@ export function setupInteractive3d(h: Interactive3dHooks) {
       case 'squish':
       case 'rattle': {
         // MI-9: the plush slime squashes and springs back; Rattles shakes his bones. A tap while it still moves changes nothing.
-        h.sfx(act === 'squish' ? 'plant' : 'click');
+        h.sfx(act === 'squish' ? 'rustle' : 'click');
         const had = wobbles.get(item.uid);
         if (had && had.model === model) return true;
         let part: THREE.Object3D | undefined;
