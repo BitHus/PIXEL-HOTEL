@@ -59,6 +59,7 @@ import { caveMineDebug } from './caveDebug.ts';
 import { beachAllowed } from './beachGate.ts';
 import { dodgeRunOption } from './dodgeFlag.ts';
 import { newMobsRunOption } from './mobsFlag.ts';
+import { NOT_MADE_NOTICE } from './safeLoad.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
 
 /** Games whose finished run could not be booked: the log says it once, not on every step. */
@@ -122,7 +123,7 @@ export const dungeonApi = {
     }
     const recipe = RECIPES.find((r) => r.id === recipeId);
     const next = recipe ? craftRecipe(recipe, h.state, h.now()) : null;
-    return next ? h.commitGains(next) : null;
+    return next ? h.payGains(next, NOT_MADE_NOTICE) : null;
   },
 
   /** SH7 + GP3-3: one try on the Workshop bench (shared/src/bench.ts); saves only when the notes changed. */
@@ -158,15 +159,14 @@ export const dungeonApi = {
 
   async smelt(h: LocalGameAPI, bar: BarId): Promise<GainList | null> {
     const next = smelt(h.state, bar, h.now());
-    return next ? h.commitGains(next) : null;
+    return next ? h.payGains(next, NOT_MADE_NOTICE) : null; // not on the device = the ore and the gems stay
   },
 
   async forge(h: LocalGameAPI, piece: GearId | MineGearId): Promise<GainList | null> {
     // M-E: a mine gear id (mineGear.json) makes one wardrobe copy of that clothing piece: a bar + mine finds through the ledger.
     if (isMineGearId(piece)) {
       const made = applyMineGear(h.state, piece, h.now());
-      if (!made) return null;
-      h.commit(made);
+      if (!made || !h.commitPaid(made, NOT_MADE_NOTICE)) return null;
       return [gain(piece)];
     }
     // F-A: a rod fitting id (rodUpgrades.json) goes through the same Forge call: bars + fish + thing through the ledger.
@@ -177,8 +177,7 @@ export const dungeonApi = {
       : isPickUpgradeId(piece)
         ? applyPickUpgrade(h.state, piece, h.now())
         : forgePiece(h.state, piece, h.now(), h.wateringOn()); // FV7: the watering can only while watering is on (?water=1 trial)
-    if (!next) return null;
-    h.commit(next);
+    if (!next || !h.commitPaid(next, NOT_MADE_NOTICE)) return null;
     return fitting ? [] : [gain(piece)]; // a fitting is no bag item: no popup
   },
 

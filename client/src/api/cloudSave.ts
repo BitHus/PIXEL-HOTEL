@@ -2,7 +2,7 @@
 // Behind a build flag that defaults to OFF: VITE_CLOUD_SAVE=1 plus VITE_SERVER_URL (the live game does not change without them).
 // The local save stays the offline copy; the newest savedAt wins (the server decides on upload, decideSync decides here).
 
-import { API_PATHS, DEVICE_SECRET_BYTES, GUEST_PATHS, HOUSE_RULES_KEY, SAVE_VERSION, deviceSecretFromBytes, forgetHouseRules, isDeviceSecret, planSync, restampSave, type PullAction, type SyncPlan } from '@pixel-hotel/shared';
+import { API_PATHS, DEVICE_SECRET_BYTES, GUEST_PATHS, HOUSE_RULES_KEY, SAVE_BACKUP_KEY, SAVE_VERSION, deviceSecretFromBytes, forgetHouseRules, isDeviceSecret, planSync, restampSave, saveKey, type PullAction, type SyncPlan } from '@pixel-hotel/shared';
 import { clearHotelPicture } from './hotelPicture.ts';
 import type { SaveStorage } from './saveStorage.ts';
 
@@ -310,6 +310,14 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
       return null;
     }
   };
+  /** The same save as the cloud's (fetchCloud) text, whatever its spacing. */
+  const sameText = (text: string | null, cloudText: string): boolean => {
+    try {
+      return text !== null && JSON.stringify(JSON.parse(text)) === cloudText;
+    } catch {
+      return false;
+    }
+  };
   async function fetchCloud(s: Session | null = readSession()): Promise<{ ok: true; text: string; savedAt: number } | { ok: false; error: CloudError }> {
     const got = await call('/api/save', { auth: s });
     if (!got || got.status !== 200 || typeof got.body.save !== 'object' || got.body.save === null) return { ok: false, error: errorOf(got) };
@@ -484,8 +492,15 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
       if (!meta.ok) return meta;
       const { remoteAt } = meta;
       // Opened from exactly the cloud's save while no sync was known (its copy in the backup): that is the shared past, nothing to ask.
-      if (localAt !== null && localAt === remoteAt && readLast() === null && otherOwner(s) === null) writeLast(localAt, s);
-      const plan = planFor(s, localAt, remoteAt);
+      // Two games can carry the same time, so the text is compared; another game with that time is a question.
+      let twins = false;
+      if (localAt !== null && localAt === remoteAt && readLast() === null && otherOwner(s) === null) {
+        const c = await fetchCloud(s);
+        if (!c.ok) return c;
+        twins = ![storage.get(saveKey()), storage.get(SAVE_BACKUP_KEY)].some((t) => sameText(t, c.text));
+        if (!twins) writeLast(localAt, s);
+      }
+      const plan = twins ? 'ask' : planFor(s, localAt, remoteAt);
       const owner = plan === 'ask' ? otherOwner(s) : null;
       // The cloud holds what this device put there last: nobody else played, however old `localAt` (a tab that played on in the background).
       const ours = owner === null && remoteAt !== null && remoteAt === readLast();
@@ -508,7 +523,7 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
           if (readLast() !== localAt) {
             const c = await fetchCloud(s);
             if (!c.ok) return c;
-            if (c.text !== JSON.stringify(JSON.parse(localText as string))) return { ok: true, action: 'conflict', localAt, remoteAt };
+            if (!sameText(localText, c.text)) return { ok: true, action: 'conflict', localAt, remoteAt };
           }
           writeLast(localAt, s);
         }

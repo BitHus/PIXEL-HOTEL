@@ -31,8 +31,8 @@ import { setupPhoto3d } from './photo/photo3d.ts';
 import { runCharMaker3d } from './charMaker/charMaker3d.ts';
 import { dropEarlyMaker, showMaker, takeEarlyMaker } from './charMaker/earlyMaker3d.ts';
 import { addOldHandSetting } from './game/oldHand3d.ts';
-import { openGame3d } from './core/boot.ts';
-import { showOtherTabCard } from './core/otherTab3d.ts';
+import { NewerSaveError, openGame3d, refuseNewerSave } from './core/boot.ts';
+import { showNewerSaveCard, showOtherTabCard } from './core/otherTab3d.ts';
 import { browserTabDeps, takeOverTab } from '../api/tabGuard.ts';
 import { previewName } from '../api/previewStorage.ts';
 import { showBootError, showNoWebgl } from './core/bootError.ts';
@@ -160,11 +160,13 @@ async function start(): Promise<void> {
   // LAND PLATE TRIAL (?plate=1, core/plateTrial.ts): the game reads the real save but writes only to memory; cloud and online stay off.
   const plateTrial = plateTrialOn();
   const storage3d = plateTrial ? sandboxStorage(prefixedStorage(browserStorage())) : prefixedStorage(browserStorage());
+  refuseNewerSave(storage3d); // before the takeover: a tab with the new version plays on
   // TWO TABS (api/tabGuard.ts): another tab with the game writes its last changes and stops, before this one reads the save.
   if (!plateTrial) await takeOverTab(() => opened?.giveWay() ?? false, browserTabDeps(previewName(location.pathname) ?? ''));
   const stillOurs = (): void => void opened?.ownsSave();
   window.addEventListener('storage', stillOurs);
   document.addEventListener('visibilitychange', stillOurs);
+  refuseNewerSave(storage3d); // again: a new version may have opened during the wait above
   runWorldEpoch(storage3d, pageSearch(), Date.now()); // GREAT RESET (api/epoch.ts): an old-world save moves to an archive key, then a new game
   startStepTimings(storage3d, performance.now()); // 2.1
   performance.mark('pb-open');
@@ -885,5 +887,6 @@ start().catch((e: unknown) => {
   console.error('The game could not start', e);
   opened?.halt();
   titleGone();
+  if (e instanceof NewerSaveError) return showNewerSaveCard();
   showBootError(prefixedStorage(browserStorage()));
 });

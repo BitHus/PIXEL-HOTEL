@@ -16,6 +16,31 @@ function open(level: 1 | 2 | 3) {
   return { api, level };
 }
 
+describe('REVIEW 647: a cellar that cannot be saved', () => {
+  it('failed cellar purchase changes nothing and the retry charges once', async () => {
+    const storage = memoryStorage();
+    const base = createNewPlayer(undefined, T0);
+    storage.set(saveKey(), toSaveText({ ...base, playerCreated: true, player: { ...base.player, level: 2, wallet: { ...base.player.wallet, gems: 5000 } } }, T0));
+    const api = LocalGameAPI.open(storage, () => T0, () => 0.5).api;
+    const before = api.snapshot();
+    const set = storage.set;
+    storage.set = () => false; // full
+    expect(await api.buildCellar()).toBeNull();
+    expect(api.snapshot()).toEqual(before);
+    storage.set = set;
+    expect(await api.buildCellar()).not.toBeNull();
+    expect(await api.buildCellar()).toBeNull();
+    const after = LocalGameAPI.open(storage, () => T0, () => 0.5).api.snapshot();
+    const once = LocalGameAPI.open(memoryStorage({ [saveKey()]: toSaveText(before, T0) }), () => T0, () => 0.5).api;
+    await once.buildCellar();
+    const clean = once.snapshot(); // the same purchase without the failure
+    expect(after.player.wallet).toEqual(clean.player.wallet);
+    expect(after.player.wallet.gems).toBeLessThan(5000);
+    expect(after.items.map((i) => i.typeId)).toEqual(clean.items.map((i) => i.typeId));
+    expect(after.rooms.filter((r) => r.kind === 'cellar')).toHaveLength(1);
+  });
+});
+
 describe('walking in the cellar', () => {
   for (const level of [1, 2, 3] as const) {
     it(`level ${level}: enter by the tavern door, then tap-walk to several free spots`, async () => {

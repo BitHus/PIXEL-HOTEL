@@ -19,6 +19,25 @@ function open(state: GameState) {
   return LocalGameAPI.open(storage, clock, seededRng(3)).api;
 }
 
+describe('REVIEW 647: a forge that cannot save makes nothing', () => {
+  it('failed smelt and forge keep the ore, the bars and the gems; the retry makes it once', async () => {
+    const rich = applyChange(player(3), { reason: 'debug', materials: { copper_ore: 12, copper_bar: 6 } }, t)!;
+    const st = memoryStorage({ [saveKey()]: toSaveText(rich, t) });
+    const api = LocalGameAPI.open(st, () => t, () => 0.5).api;
+    const before = api.snapshot();
+    const set = st.set;
+    st.set = () => false; // full
+    expect(await api.smelt('copper_bar')).toBeNull();
+    expect(await api.forge('copper_sword')).toBeNull();
+    expect(api.snapshot()).toEqual(before);
+    st.set = set;
+    expect(await api.smelt('copper_bar')).toHaveLength(1);
+    const back = LocalGameAPI.open(st, () => t, () => 0.5).api.snapshot().player;
+    expect(back.materials.copper_bar).toBe(7);
+    expect(back.materials.copper_ore).toBe(9);
+  });
+});
+
 describe('the mine through the GameAPI', () => {
   it('is locked below level 3; its hint shows from level 3 and goes when you go in', async () => {
     expect(await open(player(2)).mineStart()).toBeNull();
