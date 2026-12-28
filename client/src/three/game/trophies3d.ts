@@ -5,6 +5,7 @@ import type { GameAPI, Player, TrophyRow } from '@pixel-hotel/shared';
 import type { BookPanel } from '../../ui/bookPanel.ts';
 import { TROPHY_REFUSED_TOAST, trophyReadyToast, trophyTakenToast } from '../../ui/bookTrophiesText.ts';
 import type { Toast } from '../../ui/toast.ts';
+import { loadShowpiece } from '../models/showpieces.ts';
 
 export interface Trophies3d {
   /** The Book's Take button. */
@@ -50,6 +51,7 @@ export function createTrophies3d(api: GameAPI, toast: Toast, after: () => Promis
       book?.setTrophies(rows, { player: p, realm });
       const ready = rows.filter((r) => r.state === 'ready');
       for (const r of ready) {
+        void loadShowpiece(r.trophy).catch(() => undefined); // its shape is there by the time it is placed
         if (seeded && !announced.has(r.trophy)) toast(trophyReadyToast(r.trophyName));
         announced.add(r.trophy);
       }

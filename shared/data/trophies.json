@@ -275,6 +275,39 @@
       }
     }
   ],
+  "showpieces": [
+    {
+      "id": "stone_dragon",
+      "prize": "stone_dragon",
+      "hint": "For whoever has been all the way down, under the crypt and under the mine.",
+      "feats": [
+        { "label": "Fell the Bone King in crypt tier V", "rule": { "kind": "seen", "keys": ["crypttier:5"], "min": 1 } },
+        { "label": "Reach the deepest floor of the mine", "rule": { "kind": "mine", "min": 10 } }
+      ]
+    },
+    {
+      "id": "frog_butler",
+      "prize": "frog_butler",
+      "hint": "Puddock's cousin. He only stands in a house that has done a bit of everything.",
+      "feats": [
+        { "label": "Serve guests", "rule": { "kind": "seen", "prefix": "served:", "min": 1000 } },
+        { "label": "Harvest crops", "rule": { "kind": "crops", "min": 500 } },
+        { "label": "Catch fish", "rule": { "kind": "fish", "min": 150 } },
+        { "label": "Dig up ore", "rule": { "kind": "seen", "keys": ["coal", "copper_ore", "iron_ore", "silver_ore", "gold_ore", "cobalt_ore", "mithril_ore"], "min": 400 } },
+        { "label": "Beat foes", "rule": { "kind": "seen", "prefix": "enemy:", "min": 400 } },
+        { "label": "Find special splices", "rule": { "kind": "splices", "min": 25 } }
+      ]
+    },
+    {
+      "id": "pet_kiwi",
+      "prize": "pet_kiwi",
+      "hint": "A shy bird of the forest floor. It comes along with someone who knows the fields and the woods.",
+      "feats": [
+        { "label": "Harvest crops", "rule": { "kind": "crops", "min": 300 } },
+        { "label": "Fell trees", "rule": { "kind": "seen", "keys": ["felled:tree"], "min": 75 } }
+      ]
+    }
+  ],
   "barrels": [
     {
       "trophy": "trophy_barrel_bronze",

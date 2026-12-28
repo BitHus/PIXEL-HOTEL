@@ -1,7 +1,7 @@
 // L2c the carnival pets: every pet id has a model, small (a tiny companion), cheap, with its legendary sparks and moving parts.
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { CARNIVAL_PET_IDS } from '@pixel-hotel/shared';
+import { CARNIVAL_PET_IDS, COMPANION_PET_IDS } from '@pixel-hotel/shared';
 import { buildCompanion, COMPANION_MODELS, poseCompanion } from './companionModels.ts';
 
 const CALLS_MAX = 40;
@@ -21,8 +21,8 @@ function stats(root: THREE.Object3D): { calls: number; tris: number } {
 }
 
 describe('carnival pet models', () => {
-  it('draws every carnival pet and nothing else', () => {
-    expect([...COMPANION_MODELS].sort()).toEqual([...CARNIVAL_PET_IDS].sort());
+  it('draws every pet that follows and nothing else', () => {
+    expect([...COMPANION_MODELS].sort()).toEqual([...COMPANION_PET_IDS].sort());
     expect(buildCompanion('wood')).toBeNull();
   });
   for (const id of CARNIVAL_PET_IDS) {

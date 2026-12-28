@@ -513,6 +513,9 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   // 72 -> 73 (OWN WORLDS, 23 Dec): GameState.worlds, empty (worlds.ts). The home land stays GameState.realm, untouched. One block (world_lock,
   // no seed): an older build would drop it and the worlds (OLD CLIENT GUARD, saveIds.test.ts).
   72: (state) => (isObject(state) && state.worlds === undefined ? { ...state, worlds: emptyWorlds() } : state),
+  // 81 -> 82 (SHOWPIECES, 28 Dec): no shape change. Two furniture types (stone_dragon, frog_butler) and one pet (pet_kiwi): an older build would
+  // drop the pieces (OLD CLIENT GUARD, saveIds.test.ts). Whoever already did the feats finds them ready in the Book: nothing is given on load.
+  81: (state) => state,
   // 80 -> 81 (THE HEARTHKEEPER SET, 27 Dec): no shape change. Four clothing ids (hearthkeeper_boots, _shirt, _hat, _mantle: the gifts of levels
   // 30, 55, 80 and 100): an older build does not know them, so it must not save over a wardrobe or a look that holds them. A player past such
   // a level finds the gift waiting: it was never marked as taken.

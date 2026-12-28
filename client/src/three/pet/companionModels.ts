@@ -3,8 +3,11 @@
 // rare (owner 7 Dec). Built facing +z, feet (or hover point) at y = 0; the moving parts are named so companion3d.ts can pose them.
 //  - Ember mouse: a round orange mouse whose long tail ends in a glowing coal; it scurries on the floor.
 //  - Lantern moth: a fluffy cream moth with a lit lantern belly and four butter wings with gold eye spots; it flutters at shoulder height.
+//  - Kiwi (28 Dec, earned, not from the carnival): a round brown forest bird, made in Blender (art-src/blender/pet_kiwi.py) with its own idle
+//    and walk clips; its file (90 KB) is fetched the first time it is let out.
 //  - Pocket dragon: a lime dragon the size of a cat's head, gold horns and belly, pine wings; it hovers low and beats its wings.
 import * as THREE from 'three';
+import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { ball, box, cyl, mat, matLook } from '../kit.ts';
 
 export type CompanionKind = 'walk' | 'flutter' | 'hover';
@@ -25,13 +28,15 @@ export interface CompanionParts {
   hover: number;
   /** Turns per second of the wings (flappers) or steps (the mouse) at full speed. */
   beat: number;
+  /** A pet from a file: its own clips, mixed by speed. */
+  clips?: { mixer: THREE.AnimationMixer; idle: THREE.AnimationAction; walk: THREE.AnimationAction };
 }
 
 /** Whole-pet scale: still small next to the 1.7-unit doll, big enough to read as a creature at play zoom. */
 export const COMPANION_SCALE = 1.3;
 
-/** The pet ids this file draws (config CARNIVAL_PET_IDS). */
-export const COMPANION_MODELS = ['pet_ember_mouse', 'pet_lantern_moth', 'pet_pocket_dragon'] as const;
+/** The pet ids this file draws (config COMPANION_PET_IDS). */
+export const COMPANION_MODELS = ['pet_ember_mouse', 'pet_lantern_moth', 'pet_pocket_dragon', 'pet_kiwi'] as const;
 
 function group(parent: THREE.Object3D, x = 0, y = 0, z = 0): THREE.Group {
   const g = new THREE.Group();
@@ -152,9 +157,28 @@ function pocketDragon(): CompanionParts {
   return { root, body, wingsL, wingsR, tail, sparks, kind: 'hover', hover: 0.45, beat: 3.4 };
 }
 
-/** The model of a carnival pet; null for an id this file does not draw. */
+/** Puts the bird of the file into the pet and starts its clips. */
+export function dressKiwi(p: CompanionParts, { scene, animations }: Pick<GLTF, 'scene' | 'animations'>): void {
+  scene.traverse((o) => { if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = true; });
+  p.body.add(scene);
+  const mixer = new THREE.AnimationMixer(scene);
+  const clip = (name: string): THREE.AnimationAction => mixer.clipAction(THREE.AnimationClip.findByName(animations, name)!).play();
+  p.clips = { mixer, idle: clip('idle'), walk: clip('walk') };
+}
+export async function loadKiwi(p: CompanionParts): Promise<void> {
+  const [{ GLTFLoader }, { default: url }] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('../../assets/models/pet-kiwi.glb?url')]);
+  dressKiwi(p, await new GLTFLoader().loadAsync(url));
+}
+function kiwi(): CompanionParts {
+  const root = new THREE.Group();
+  const body = group(root);
+  const p: CompanionParts = { root, body, wingsL: [], wingsR: [], tail: null, sparks: sparkRing(root, 0.34, 0.3), kind: 'walk', hover: 0, beat: 0 };
+  return p;
+}
+
+/** The model of a follower pet; null for an id this file does not draw. */
 export function buildCompanion(id: string): CompanionParts | null {
-  const p = id === 'pet_ember_mouse' ? emberMouse() : id === 'pet_lantern_moth' ? lanternMoth() : id === 'pet_pocket_dragon' ? pocketDragon() : null;
+  const p = id === 'pet_ember_mouse' ? emberMouse() : id === 'pet_lantern_moth' ? lanternMoth() : id === 'pet_pocket_dragon' ? pocketDragon() : id === 'pet_kiwi' ? kiwi() : null;
   if (!p) return null;
   p.root.name = `companion:${id}`;
   p.root.scale.setScalar(COMPANION_SCALE); // read at play zoom (the first look at 1.0 was a speck beside the doll)
@@ -167,7 +191,12 @@ export function buildCompanion(id: string): CompanionParts | null {
  */
 export function poseCompanion(p: CompanionParts, moving: number, t: number, still: boolean): void {
   const k = still ? 0 : 1;
-  if (p.kind === 'walk') {
+  if (p.clips) {
+    const { mixer, idle, walk } = p.clips;
+    walk.setEffectiveWeight(still ? 0 : moving);
+    idle.setEffectiveWeight(still ? 1 : 1 - moving);
+    mixer.setTime(still ? 0 : t);
+  } else if (p.kind === 'walk') {
     const step = Math.abs(Math.sin(t * p.beat)) * 0.035 * moving * k;
     p.body.position.y = step;
     p.body.rotation.x = -0.06 * moving;

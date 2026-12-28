@@ -34,6 +34,7 @@ import regularsFurnitureData from '../data/furniture/regulars.json';
 import rareFindsFurnitureData from '../data/furniture/rareFinds.json';
 import bedchamberFurnitureData from '../data/furniture/bedchamber.json';
 import levelRewardFurnitureData from '../data/furniture/levelRewards.json';
+import showpieceFurnitureData from '../data/furniture/showpieces.json';
 import minerLodgeFurnitureData from '../data/furniture/minerLodge.json';
 import fishersRestFurnitureData from '../data/furniture/fishersRest.json';
 import bardsCornerFurnitureData from '../data/furniture/bardsCorner.json';
@@ -95,6 +96,8 @@ export const FURNITURE_TYPES = [
   ...(hearthSupperFurnitureData as FurnitureType[]),
   // LEVEL REWARDS: pieces only a level gift gives (levelGifts.json; no stall, no recipe). great_hearth = level 75 (models/greatHearth.ts).
   ...(levelRewardFurnitureData as FurnitureType[]),
+  // SHOWPIECES: earned in the Book's Trophies (trophies.json showpieces), bound, appeal 0 (inCatalog false, noDrop; client models/showpieces.ts).
+  ...(showpieceFurnitureData as unknown as FurnitureType[]),
 ];
 
 const TYPES_BY_ID = new Map(FURNITURE_TYPES.map((t) => [t.id, t]));

@@ -44,6 +44,7 @@ import { SHOP_CRAFT_MODELS, SHOP_SURFACES } from './models/shopCraft.ts';
 import { SHOP_CRAFT_MODELS_2 } from './models/shopCraft2.ts';
 import { pageSearch } from '../api/pageQuery.ts';
 import { loadPlaygroundFurniture, PLAYGROUND_FURNITURE, playgroundLate } from './models/playgroundFurniture.ts';
+import { loadShowpiece, SHOWPIECE_MODELS, showpieceLate } from './models/showpieces.ts';
 
 export { barrel } from './models/barrel.ts';
 
@@ -104,15 +105,17 @@ function recipe(typeId: string, wPx: number, dPx: number): { key: string; build:
   const w = wPx / U;
   const d = dPx / U;
   // EV3 event decor: a piece with modelOf draws that type's hand-made model (a reused model until it gets its own).
-  const hand = (!SHOW_OLD && PLAYGROUND_FURNITURE[typeId]) || HAND_MADE[typeId] || HAND_MADE[modelOfType(typeId) ?? ''];
+  const hand = (!SHOW_OLD && PLAYGROUND_FURNITURE[typeId]) || SHOWPIECE_MODELS[typeId] || HAND_MADE[typeId] || HAND_MADE[modelOfType(typeId) ?? ''];
   // Its shape is still on the way: the older model stands in under its own key, and the room draws the piece again when it is in (roomView.ts).
   const late = !SHOW_OLD && playgroundLate(typeId);
   if (late) {
     if (typeof document === 'undefined') throw new Error(`${typeId}: await loadPlaygroundFurniture() first`); // tests and tools: never check the stand-in
     loadPlaygroundFurniture().catch(() => undefined);
   }
+  const showLate = showpieceLate(typeId);
+  if (showLate && typeof document !== 'undefined') loadShowpiece(typeId).catch(() => undefined);
   const tint = !HAND_MADE[typeId] && hand ? tintOfType(typeId) : undefined; // only reused models (modelOf) are tinted
-  return { key: `${typeId}:${wPx}x${dPx}${late ? ':late' : ''}`, build: (raw) => {
+  return { key: `${typeId}:${wPx}x${dPx}${late || showLate ? ':late' : ''}`, build: (raw) => {
     if (hand) {
       hand(raw, w, d);
       if (tint) tintModel(raw, tint);

@@ -43,4 +43,13 @@ describe('TP1 trophies API', () => {
     expect(await api.claimTrophy('fish')).toBeNull();
     expect((await api.getTrophies()).find((r) => r.id === 'fish')).toMatchObject({ state: 'taken', earnedAt: 5000 });
   });
+
+  it('a showpiece that is a pet: the claim names it, it is in the bag and can be let out', async () => {
+    setTrophiesOnForTest(true);
+    const s = withAllFish();
+    const api = open({ ...s, player: { ...s.player, seen: { ...s.player.seen, turnip: { count: 300, firstSeenAt: 1 }, 'felled:tree': { count: 75, firstSeenAt: 1 } } } });
+    expect(await api.claimTrophy('pet_kiwi')).toEqual({ ok: true, typeId: 'pet_kiwi' });
+    expect((await api.getPlayer()).materials.pet_kiwi).toBe(1);
+    expect(await api.claimTrophy('pet_kiwi')).toBeNull();
+  });
 });

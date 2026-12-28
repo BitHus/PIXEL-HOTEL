@@ -319,6 +319,8 @@ export type BaseMaterialId =
   | 'pet_ember_mouse'
   | 'pet_lantern_moth'
   | 'pet_pocket_dragon'
+  // The kiwi (SAVE 82, trophies.json showpieces): earned, bound to the player.
+  | 'pet_kiwi'
   // LEARNING RECIPES (SAVE 74): five ingredients gathered on the way (materials.json, recipeKnown.ts RECIPE_INGREDIENTS).
   | 'hop_cone' | 'river_mint' | 'sea_kelp' | 'cave_salt' | 'wild_honey'
   // THE KITCHEN CHAIN (SAVE 75, stations.ts): what the mill and the prep table make.

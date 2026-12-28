@@ -1,15 +1,15 @@
-// L2c THE CARNIVAL PET THAT FOLLOWS YOU (L14c / L14d; shared/src/companion.ts): the pet you let out walks (or flutters, or hovers) a
+// L2c THE PET THAT FOLLOWS YOU (the carnival's three and the kiwi; L14c / L14d; shared/src/companion.ts): the pet you let out walks (or flutters, or hovers) a
 // little way behind the own avatar along its own footsteps (companionTrail.ts), in every room and on the square, park and carnival
 // grounds; it hides in a mine, crypt or land run and wherever the avatar is hidden. Let out / put away: the bag's 'Let out' / 'Put away'
 // button or a tap on the pet's hotbar slot (game/inventory3d.ts) -> toggle() -> GameAPI.setCompanion. The pet stays a bag item; only
 // which one is out is saved (Player.companion). Look only: no rule, no stats.
 import * as THREE from 'three';
-import { companionOf, getMaterialType, rankOf, type GameAPI, type Player } from '@pixel-hotel/shared';
+import { companionOf, getMaterialType, KIWI_PET_ID, rankOf, type GameAPI, type Player } from '@pixel-hotel/shared';
 import type { Toast } from '../../ui/toast.ts';
 import { reducedMotion } from '../kit.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { contactShadow } from '../people/contactShadow.ts';
-import { buildCompanion, poseCompanion, type CompanionParts } from './companionModels.ts';
+import { buildCompanion, loadKiwi, poseCompanion, type CompanionParts } from './companionModels.ts';
 import { easeToward, FOLLOW_GAP, pushTrail, trailPoint, type TrailPoint } from './companionTrail.ts';
 
 /** How snappily the pet eases onto its trail spot (per second). */
@@ -72,9 +72,17 @@ export function setupCompanion3d(h: Companion3dHooks) {
     }
   }
 
+  /** The kiwi is still on its way (or did not come: then the next try is a while later). */
+  let kiwiWait = 0;
   function make(id: string): void {
     const parts = built.get(id) ?? buildCompanion(id);
     if (!parts) return;
+    if (id === KIWI_PET_ID && !parts.clips) {
+      if (last < kiwiWait) return;
+      kiwiWait = Infinity;
+      loadKiwi(parts).then(() => built.set(id, parts)).catch(() => undefined).finally(() => (kiwiWait = last + 5000));
+      return;
+    }
     built.set(id, parts);
     const shadow = contactShadow();
     shadow.scale.setScalar(parts.kind === 'walk' ? 0.42 : 0.32);

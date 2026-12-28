@@ -53,6 +53,7 @@
   {"id": "pet_ember_mouse", "name": "Ember mouse", "baseValue": 400, "color": 9, "rank": "legendary", "icon": {"shape": "orb", "colors": ["orange", "rust"]}},
   {"id": "pet_lantern_moth", "name": "Lantern moth", "baseValue": 400, "color": 10, "rank": "legendary", "icon": {"shape": "orb", "colors": ["butter", "gold"]}},
   {"id": "pet_pocket_dragon", "name": "Pocket dragon", "baseValue": 400, "color": 13, "rank": "legendary", "icon": {"shape": "orb", "colors": ["lime", "pine"]}},
+  {"id": "pet_kiwi", "name": "Kiwi", "baseValue": 400, "color": 1, "rank": "legendary", "noDrop": true, "icon": {"shape": "orb", "colors": ["clay", "sand"]}},
   {"id": "red_dye", "name": "Red dye", "baseValue": 24, "color": 8, "rank": "common", "icon": {"shape": "dye", "colors": ["red", "crimson"]}},
   {"id": "orange_dye", "name": "Orange dye", "baseValue": 44, "color": 9, "rank": "common", "icon": {"shape": "dye", "colors": ["orange", "rust"]}},
   {"id": "yellow_dye", "name": "Yellow dye", "baseValue": 20, "color": 10, "rank": "common", "icon": {"shape": "dye", "colors": ["gold", "butter"]}},

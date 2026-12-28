@@ -24,6 +24,7 @@ import { enemyKey } from './seen.ts';
 import { lineBlocked } from './trade.ts';
 import { tavernAppeal } from './appeal.ts';
 import {
+  SHOWPIECES,
   TROPHY_BARRELS,
   barrelState,
   claimTrophy,
@@ -35,6 +36,8 @@ import {
   trophyMembers,
   trophyProgress,
   trophyReadyCount,
+  showpieceFeats,
+  showpieceState,
   trophySets,
   trophyState,
   type TrophyFlags,
@@ -70,6 +73,41 @@ function takeN(state: GameState, n: number, sets: readonly TrophySet[] = trophyS
   for (const s of sets.slice(0, n)) seen[s.trophy] = { count: 1, firstSeenAt: 5 };
   return { ...state, player: { ...state.player, seen } };
 }
+
+describe('showpieces', () => {
+  const done = (state: GameState): GameState => ({ ...state, player: { ...state.player, mineDeepest: 10, splicesFound: Array.from({ length: 25 }, (_, i) => `a${i}+b`), seen: { ...state.player.seen,
+    'crypttier:5': { count: 1, firstSeenAt: 1 }, 'served:root_ale': { count: 1000, firstSeenAt: 1 }, turnip: { count: 300, firstSeenAt: 1 }, wheat: { count: 200, firstSeenAt: 1 },
+    coal: { count: 400, firstSeenAt: 1 }, 'enemy:slime': { count: 400, firstSeenAt: 1 }, 'felled:tree': { count: 75, firstSeenAt: 1 }, [FISH_TYPES[0]!.id]: { count: 150, firstSeenAt: 1 } } } });
+
+  it('a new player has none; every feat counts what the save already keeps', () => {
+    for (const s of SHOWPIECES) {
+      expect(showpieceState(fresh(), s), s.id).toBe('locked');
+      for (const f of showpieceFeats(fresh(), s)) expect(f.have, `${s.id} ${f.label}`).toBeLessThan(f.need);
+      for (const f of showpieceFeats(done(fresh()), s)) expect(f.have, `${s.id} ${f.label}`).toBe(f.need);
+    }
+  });
+  it('each is taken once, through the ledger, without gems, gold or xp; one feat short = not yet', () => {
+    const s = done(fresh());
+    for (const p of SHOWPIECES) {
+      const got = claimTrophy(s, p.id, 9)!;
+      expect(got.items.filter((i) => i.typeId === p.prize).length + (got.player.materials[p.prize as MaterialId] ?? 0), p.id).toBe(1);
+      expect([got.player.wallet, got.player.xp]).toEqual([s.player.wallet, s.player.xp]);
+      expect(got.ledger.at(-1)).toMatchObject({ reason: 'trophy' });
+      expect(showpieceState(got, p)).toBe('taken');
+      expect(claimTrophy(got, p.id, 10)).toBeNull();
+    }
+    expect(claimTrophy({ ...s, player: { ...s.player, mineDeepest: 9 } }, 'stone_dragon', 9)).toBeNull();
+  });
+  it('no pool, pack, recipe, stall or carnival gives one, and none can be traded', () => {
+    const pools = JSON.stringify([RECIPES, LOOT_TABLES, CLAW_PRIZES, BEACH_OFFERS, RANKS.map((r) => (['pet', 'furniture', 'clothing'] as const).map((k) => carnivalPool(k, r))), commissionPool(100)]);
+    for (const p of SHOWPIECES) {
+      expect(pools.includes(p.prize), p.id).toBe(false);
+      expect(sourceOf(p.prize)).toBe('Trophies');
+      expect(lineBlocked((p.prize === 'pet_kiwi' ? { kind: 'material', id: p.prize, qty: 1 } : { kind: 'furniture', typeId: p.prize, qty: 1 }) as never), p.id).toBe('untradeable');
+    }
+    expect(bookEntries('materials').some((e) => e.id === 'pet_kiwi')).toBe(false);
+  });
+});
 
 describe('TP1 trophies: data', () => {
   it('1. counts per set from the real data (a content change must touch this on purpose)', () => {
@@ -120,10 +158,10 @@ describe('TP1 trophies: data', () => {
     for (const h of hair) expect(owner.has(h), h).toBe(false);
   });
 
-  it('3. every trophy is a bound, free, appeal-0 piece for both rooms; each belongs to exactly one set or barrel', () => {
-    const ids = [...trophySets().map((s) => s.trophy), ...TROPHY_BARRELS.map((b) => b.trophy)];
-    expect(ids).toHaveLength(25);
-    expect(new Set(ids).size).toBe(25);
+  it('3. every trophy is a bound, free, appeal-0 piece for both rooms; each belongs to exactly one set, barrel or showpiece', () => {
+    const ids = [...trophySets().map((s) => s.trophy), ...TROPHY_BARRELS.map((b) => b.trophy), 'stone_dragon', 'frog_butler'];
+    expect(ids).toHaveLength(27);
+    expect(new Set(ids).size).toBe(27);
     const rows = FURNITURE_TYPES.filter((f) => isTrophy(f.id)).map((f) => f.id);
     expect(rows.sort()).toEqual([...ids].sort());
     for (const id of ids) {

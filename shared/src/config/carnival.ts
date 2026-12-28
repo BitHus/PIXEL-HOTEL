@@ -36,6 +36,10 @@ export const CARNIVAL_KIND_WEIGHTS = {
 } as const;
 /** The legendary tiny follower pets (original, cosmetic: follows you, no stats; tradeable like every item, L14d). Ids only; art comes later. */
 export const CARNIVAL_PET_IDS: readonly string[] = ['pet_ember_mouse', 'pet_lantern_moth', 'pet_pocket_dragon'];
+/** The kiwi is earned (trophies.json showpieces), never a carnival prize. */
+export const KIWI_PET_ID = 'pet_kiwi';
+/** Every pet that can walk with you out of the bag (companion.ts). */
+export const COMPANION_PET_IDS: readonly string[] = [...CARNIVAL_PET_IDS, KIWI_PET_ID];
 
 // L2c CLIENT + WIRING (4 Dec): the grounds, the game booths and the prize booth. All PROPOSALS (owner numbers).
 /** The grounds' room id (a data room like the castle square: negative, never saved). */

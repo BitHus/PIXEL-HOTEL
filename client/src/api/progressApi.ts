@@ -16,6 +16,7 @@ import {
   claimTrophy,
   pickLevelGift,
   trophyList,
+  SHOWPIECES,
   type TrophyRow,
   claimQuest,
   carnivalTickets,
@@ -93,9 +94,9 @@ export const progressApi = {
     if (!trophiesShown(h)) return null;
     const next = claimTrophy(h.state, id, h.now(), trophyFlags());
     if (!next) return null;
-    const added = next.items.find((i) => !h.state.items.some((o) => o.uid === i.uid));
+    const added = next.items.find((i) => !h.state.items.some((o) => o.uid === i.uid))?.typeId ?? SHOWPIECES.find((x) => x.id === id)?.prize; // a pet is no furniture
     h.commit(next);
-    return added ? { ok: true, typeId: added.typeId } : null;
+    return added ? { ok: true, typeId: added } : null;
   },
 
   // SK-1: opening the panel (getSkills) starts a new undo list: ranks bought since then come back for free (h.skillUndo, one entry per rank).

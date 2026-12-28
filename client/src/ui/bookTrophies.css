@@ -130,6 +130,15 @@
 .trophy-hint {
   opacity: 0.85;
 }
+.trophy-feat {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+}
+.trophy-feat.done {
+  opacity: 0.7;
+}
 .trophy-missing-title {
   font-weight: 700;
   margin-top: 2px;
