@@ -86,7 +86,7 @@ export const eventsApi = {
   async buyMidwinterStall(h: LocalGameAPI, id: string): Promise<{ ok: true } | { ok: false; problem: MidwinterStallProblem }> {
     const r = buyMidwinterStall(h.state, id, h.now(), forced(h));
     if (!r.ok) return r;
-    h.commit(r.state);
+    if (!h.commitPaid(r.state)) return { ok: false, problem: 'closed' }; // not written; the player is told why (NOT_BOUGHT_NOTICE)
     return { ok: true };
   },
 

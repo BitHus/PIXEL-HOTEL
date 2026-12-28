@@ -9,6 +9,8 @@ import { forgetCloudSync } from './cloudSave.ts';
 import type { SaveStorage } from './saveStorage.ts';
 
 export const SAVE_TROUBLE_NOTICE = 'Your progress could not be saved on this device (storage is full or blocked). You can keep playing, but it may be lost when you close the page.';
+/** After a purchase that could not be written (LocalGameAPI.commitPaid). */
+export const NOT_BOUGHT_NOTICE = 'Nothing was bought: this device cannot save right now (storage is full or blocked).';
 export const FROM_BACKUP_NOTICE = 'Your save could not be read, so the automatic backup was loaded. Your old save is kept on this device.';
 export const FROM_OLDER_NOTICE = 'Your save could not be read, so an older save was loaded. Your old save is kept on this device.';
 export const ALL_FAILED_NOTICE = 'Your save could not be read. A new game was started. Your old save is kept on this device.';

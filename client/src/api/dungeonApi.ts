@@ -132,8 +132,7 @@ export const dungeonApi = {
 
   async buyGear(h: LocalGameAPI, id: ShopGearId): Promise<GainList | null> {
     const next = buyGear(h.state, id, h.now());
-    if (!next) return null;
-    h.commit(next);
+    if (!next || !h.commitPaid(next)) return null;
     // Gear and potions are not in the ledger's materials: the piece itself is the gain.
     return [gain(id)];
   },

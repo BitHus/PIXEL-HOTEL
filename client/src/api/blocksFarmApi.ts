@@ -172,7 +172,7 @@ export const blocksFarmApi = {
   async buyBlocks(h: LocalGameAPI, blockId: string, qty: number): Promise<GainList | null> {
     // OWN WORLDS: one spare lock at most, whatever `qty` says (worlds.ts buyWorldLock).
     const next = blockId === WORLD_LOCK_ID ? buyWorldLock(h.state, h.now(), h.worldsOn()) : buyBlocks(h.state, blockId, qty, h.now());
-    return next ? h.commitGains(next) : null;
+    return next ? h.payGains(next) : null;
   },
 
   /** Plants a seed in a soil cell (step BG6): within reach, else the avatar walks closer first. */
@@ -228,7 +228,7 @@ export const blocksFarmApi = {
 
   async buySeeds(h: LocalGameAPI, seed: SeedId, qty: number): Promise<GainList | null> {
     const next = buySeeds(h.state, seed, qty, h.now());
-    return next ? h.commitGains(next) : null;
+    return next ? h.payGains(next) : null;
   },
 
   async getFarm(h: LocalGameAPI): Promise<FarmView> {

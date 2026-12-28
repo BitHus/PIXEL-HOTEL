@@ -14,7 +14,11 @@ export const catalogApi = {
     const uid = next.ledger.at(-1)?.furnitureUids?.[0];
     if (uid === undefined) return null;
     const gains = gainsSince(h.state, next);
-    h.commit(h.hintDone(next, 0));
+    const told = h.pendingGains;
+    if (!h.commitPaid(h.hintDone(next, 0))) {
+      h.pendingGains = told; // the quest was not finished either
+      return null;
+    }
     return { uid, first, gains };
   },
 };
