@@ -74,31 +74,67 @@ describe('drawer snap maths', () => {
   });
 });
 
-describe('F12 a press cut off by a tab switch does not wedge the drawer', () => {
+describe('drawer presses', () => {
   type L = (e: unknown) => void;
-  const fakeEl = () => {
-    const l: Record<string, L> = {};
-    return { style: {} as Record<string, string>, addEventListener: (n: string, f: L) => void (l[n] = f), setPointerCapture: () => {}, removeEventListener: () => {}, l };
+  /** Fires in order: the window hears every pointer event, the grab area only those over it. */
+  const target = () => {
+    const l = new Map<string, Set<L>>();
+    return {
+      style: {} as Record<string, string>,
+      setPointerCapture: () => {},
+      setTimeout: () => 0,
+      addEventListener: (n: string, f: L) => void (l.get(n) ?? l.set(n, new Set()).get(n)!).add(f),
+      removeEventListener: (n: string, f: L) => void l.get(n)?.delete(f),
+      fire: (n: string, e: unknown) => [...(l.get(n) ?? [])].forEach((f) => f(e)),
+    };
   };
-  it('after abandonDrag a new press on the handle works again', async () => {
-    vi.stubGlobal('window', { setTimeout: () => 0, addEventListener: () => {} });
+  const setup = async () => {
+    const win = target();
+    vi.stubGlobal('window', win);
     const { createDrawer } = await import('./drawer3d.ts');
-    let progress = -1;
-    const d = createDrawer({ side: 'bottom', span: () => 300, apply: (p) => void (progress = p) });
-    const el = fakeEl();
+    const seen = { p: -1 };
+    const d = createDrawer({ side: 'bottom', span: () => 300, apply: (p) => void (seen.p = p) });
+    const el = target();
     d.grab(el as unknown as HTMLElement);
-    const down = (id: number) => el.l.pointerdown!({ pointerId: id, clientX: 0, clientY: 500, pointerType: 'touch', button: 0, timeStamp: 0 });
+    const down = (id: number, type = 'touch') => el.fire('pointerdown', { pointerId: id, clientX: 0, clientY: 500, pointerType: type, button: 0, buttons: 1, timeStamp: 0 });
+    const move = (id: number, y: number, type = 'touch', buttons = 1) => win.fire('pointermove', { pointerId: id, clientX: 0, clientY: y, pointerType: type, buttons });
+    const up = (id: number) => win.fire('pointerup', { pointerId: id, timeStamp: 50 });
+    return { d, seen, down, move, up };
+  };
+
+  it('F12: after abandonDrag a new press on the handle works again', async () => {
+    const { d, seen, down, move, up } = await setup();
     down(1);
-    el.l.pointermove!({ pointerId: 1, clientX: 0, clientY: 350, pointerType: 'touch' }); // half dragged, then the tab hides
+    move(1, 350); // half dragged, then the tab hides
     expect(d.dragging).toBe(true);
     d.abandonDrag!();
     expect(d.dragging).toBe(false);
     expect(d.isOpen).toBe(false);
-    expect(progress).toBe(0);
+    expect(seen.p).toBe(0);
     down(2); // would have been ignored while the old drag was stuck
-    el.l.pointermove!({ pointerId: 2, clientX: 0, clientY: 100, pointerType: 'touch' });
+    move(2, 100);
     expect(d.dragging).toBe(true);
-    el.l.pointerup!({ pointerId: 2, timeStamp: 50 });
+    up(2);
     expect(d.isOpen).toBe(true);
+  });
+
+  it('HUD 28 DEC: a quick mouse pull whose first move is already off the 22 px handle still opens it', async () => {
+    const { d, down, move, up } = await setup();
+    down(1, 'mouse');
+    move(1, 440, 'mouse'); // 60 px up in one event: over the world, not over the handle
+    expect(d.dragging).toBe(true);
+    move(1, 200, 'mouse');
+    up(1);
+    expect(d.isOpen).toBe(true);
+    expect(d.dragging).toBe(false);
+  });
+
+  it('HUD 28 DEC: a mouse release nobody heard does not leave the drawer stuck to the pointer', async () => {
+    const { d, seen, down, move } = await setup();
+    down(1, 'mouse');
+    move(1, 440, 'mouse');
+    move(1, 300, 'mouse', 0); // the button is up by now
+    expect(d.dragging).toBe(false);
+    expect(seen.p).toBe(0);
   });
 });

@@ -1,7 +1,7 @@
 import { bagBait, createBagFishGoal, setBagBait } from './bagBait.ts';
 // INVENTORY DRAWER (2.19, owner 1 Dec: "the inventory you slide UP"; NOTES 3D DRAWERS; patterns of Growtopia / Pixel Worlds, our own look).
-// The hotbar row is the drawer's PEEK and stays as it is; a grab handle sits on its top edge. Drag the handle (or swipe up on the hotbar
-// with a finger), tap the Bag button or press I. Search and sort share a single continuous grid above
+// The hotbar row is the drawer's PEEK and stays as it is; a grab handle sits on its top edge. Drag the handle (or pull up on the hotbar
+// row or its Bag button, finger or mouse), tap the Bag button or press I. Search and sort share a single continuous grid above
 // the picked item's line with its actions (Place, Off hotbar, Keep, Card, Drop). BAG 10 DEC (owner): a TAP on a furniture piece, block or
 // seed puts it ON THE HOTBAR and picks it (a block or seed goes into the hand); INSPECT = hold (finger) or right-click (mouse) = the item
 // card (ui/itemTip.ts). Drag the handle down, tap outside, Escape or I closes it. The model (stack order) is inventoryModel3d.ts; the GameAPI calls stay in inventory3d.ts.
@@ -536,8 +536,8 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     },
   });
   d.grab(handle);
-  // A finger swipe up on the hotbar row also opens (a tap still picks the slot); the mouse drags slots, so it uses the handle.
-  d.grab(h.hotbar, { touchOnly: true, tap: () => {} });
+  // A pull up on the hotbar row or its Bag button also opens, with a finger or the mouse (HUD 28 DEC); a tap still picks the slot.
+  d.grab(h.hotbar, { tap: () => {} });
   back.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     d.close();
