@@ -24,6 +24,28 @@ describe('ripeTagText', () => {
     focusRipe(row, 9, 0);
     expect(row.some((v) => v.tag.visible)).toBe(false);
   });
+  it('the plant you aim at (yellow mark, finger) goes before the nearest one, and the label falls back when you let go', () => {
+    const at = (x: number, y = 0, ripe = true): { tag: THREE.Object3D | null; root: THREE.Group } => {
+      const root = new THREE.Group();
+      root.position.set(x, y, 0);
+      return { tag: ripe ? new THREE.Object3D() : null, root };
+    };
+    const row = [at(0), at(1), at(2), at(3), at(4)];
+    const shown = (): number[] => row.flatMap((v, i) => (v.tag?.visible ? [i] : []));
+    focusRipe(row, 1.2, 0, 0, row[3]);
+    expect(shown()).toEqual([3]);
+    focusRipe(row, 1.2, 0, 0, null);
+    expect(shown()).toEqual([1]);
+    // aiming at a growing plant has no label of its own: the ripe one beside you keeps it
+    focusRipe(row, 1.2, 0, 0, at(2, 0, false));
+    expect(shown()).toEqual([1]);
+    // one level up or out of reach: only aiming shows it
+    const high = at(1, 1);
+    focusRipe([high], 1, 0, 0);
+    expect(high.tag!.visible).toBe(false);
+    focusRipe([high], 1, 0, 0, high);
+    expect(high.tag!.visible).toBe(true);
+  });
   it('shows nothing for a spliced plant', () => {
     expect(ripeTagText(plant({ with: 'stone_seed' } as Partial<Plant>), 2000)).toBeNull();
   });

@@ -1,4 +1,4 @@
-import { getBlockType } from '@pixel-hotel/shared';
+import { getBlockType, isBlockId } from '@pixel-hotel/shared';
 import * as THREE from 'three';
 import tiles from './treeSkins.json';
 
@@ -10,7 +10,8 @@ const glow = { common: 0, rare: 0.05, ultra_rare: 0.1, legendary: 0.3 };
 export function treeSkin(blockId: string): THREE.MeshStandardMaterial {
   const cached = cache.get(blockId);
   if (cached) return cached;
-  const tile = atob(tiles[blockId as keyof typeof tiles]);
+  // a new block that missed the bake (treeSkin.test.ts tells) draws as stone instead of breaking the land
+  const tile = atob(tiles[blockId as keyof typeof tiles] ?? tiles.stone);
   const rgba = new Uint8Array(16 * 16 * 4);
   for (let i = 0; i < 256; i++) {
     const pair = tile.charCodeAt(48 + (i >> 1));
@@ -25,7 +26,7 @@ export function treeSkin(blockId: string): THREE.MeshStandardMaterial {
   map.needsUpdate = true;
   const material = new THREE.MeshStandardMaterial({
     map, roughness: 0.55, emissive: 0xffffff, emissiveMap: map,
-    emissiveIntensity: glow[getBlockType(blockId).rank],
+    emissiveIntensity: glow[isBlockId(blockId) ? getBlockType(blockId).rank : 'common'],
   });
   cache.set(blockId, material);
   return material;

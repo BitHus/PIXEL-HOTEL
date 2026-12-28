@@ -306,7 +306,7 @@ export function seedGeometry(form: SeedForm, zoom = 1): THREE.BufferGeometry {
   return wrapUv(new THREE.LatheGeometry(pts, 48, Math.PI), zoom);
 }
 /** What is raised on the front of the seed (picture space, x right, y up). */
-const CUE: Readonly<Record<SeedCue, (x: number, y: number) => boolean>> = {
+export const CUE: Readonly<Record<SeedCue, (x: number, y: number) => boolean>> = {
   // three steps down to the right
   stairs: (x, y) => y < (x < -0.12 ? 0.3 : x < 0.17 ? 0.04 : -0.2),
   // one thick low plate
@@ -314,6 +314,13 @@ const CUE: Readonly<Record<SeedCue, (x: number, y: number) => boolean>> = {
   // one upright post with a foot and a head
   post: (x, y) => Math.abs(x) < (y > 0.2 || y < -0.32 ? 0.28 : 0.17),
 };
+/** The tree's skin is flat (16 x 16), the bag seed has a real raised cue: 1 = a pixel on the lit edge of the raised part (top, left),
+ *  -1 = on its shaded edge (below, right), 0 = in the middle of it or outside. */
+export function cueEdge(on: (x: number, y: number) => boolean, x: number, y: number, px = 1 / 16): -1 | 0 | 1 {
+  if (!on(x, y)) return 0;
+  if (!on(x, y + px) || !on(x - px, y)) return 1;
+  return !on(x, y - px) || !on(x + px, y) ? -1 : 0;
+}
 /** A thin raised skin over the part of the seed where `on` says so; `fat` = how far it stands out. */
 export function skinPart(on: (x: number, y: number) => boolean, fat: number, zoom = 1): THREE.BufferGeometry {
   const A = 360, T = 260;

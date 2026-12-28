@@ -1139,8 +1139,8 @@ export function createRealmInput3d(h: RealmInputHooks) {
     get steering(): boolean {
       return steering;
     },
-    /** Per frame: steer (and fall), the airborne place, repeat, the ghost and the Action label. */
-    frame(dt: number): void {
+    /** Per frame: steer (and fall), the airborne place, repeat, the ghost and the Action label. Gives the target shown (the yellow mark). */
+    frame(dt: number): RealmTarget | null {
       on = true;
       steer(dt);
       airPlace();
@@ -1157,6 +1157,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
         const seedPunch = !!t && seedPunchOn(t);
         h.label(kind === 'fist' || seedPunch ? 'Punch' : kind === 'seed' ? 'Plant' : 'Place', t !== null, previewFacing, seedPunch);
       }
+      return t;
     },
   };
 }

@@ -13,8 +13,10 @@ export function ripeTagText(plant: Plant, now: number): string | null {
   return `${getMaterialType(rc.item).name}: ${ripeCountText(rc)}`; // play test 28 Dec: '2 to 4' did not say of what
 }
 
-/** Only the closest ripe plant in reach shows its yield label (play test 28 Dec: the labels of a row of crops lay over each other). */
-export function focusRipe(views: Iterable<{ tag: THREE.Object3D | null; root: THREE.Group }>, x: number, z: number, y?: number): void {
+interface Tagged { tag: THREE.Object3D | null; root: THREE.Group }
+/** One yield label at a time (play test 28 Dec: the labels of a row of crops lay over each other): the ripe plant you aim at (the yellow
+ *  mark or the finger), else the closest ripe one in reach. */
+export function focusRipe(views: Iterable<Tagged>, x: number, z: number, y?: number, aimed?: Tagged | null): void {
   let best = 1.6 ** 2;
   let nearest: THREE.Object3D | null = null;
   for (const v of views) {
@@ -28,7 +30,8 @@ export function focusRipe(views: Iterable<{ tag: THREE.Object3D | null; root: TH
       nearest = v.tag;
     }
   }
-  if (nearest) nearest.visible = true;
+  const shown = aimed?.tag ?? nearest;
+  if (shown) shown.visible = true;
 }
 
 /** Where the tag floats above the plant's foot (world units). */
@@ -41,17 +44,19 @@ const mats = new Map<string, { mat: THREE.SpriteMaterial; aspect: number }>();
 function tagMaterial(text: string): { mat: THREE.SpriteMaterial; aspect: number } {
   let m = mats.get(text);
   if (m) return m;
-  const w = Math.max(PX * 2, text.length * 15 + 12);
+  const font = "24px 'Pixelify Sans', monospace";
   const canvas = document.createElement('canvas');
+  const g = canvas.getContext('2d');
+  if (g) g.font = font;
+  const w = Math.max(PX * 2, Math.ceil(g?.measureText(text).width ?? 0) + 16); // the bar hugs its words
   canvas.width = w;
   canvas.height = PX;
-  const g = canvas.getContext('2d');
   if (g) {
     g.imageSmoothingEnabled = false;
     g.fillStyle = 'rgba(32,24,20,0.92)';
     g.fillRect(1, 1, w - 2, PX - 2);
     g.fillStyle = '#feae34';
-    g.font = "24px 'Pixelify Sans', monospace";
+    g.font = font; // a new canvas width clears it
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillText(text, w / 2, PX / 2 + 1);

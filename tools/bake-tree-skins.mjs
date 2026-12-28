@@ -20,7 +20,7 @@ try {
   const tiles = await page.evaluate(async root => {
     const { BLOCK_TYPES, allSeedIds, seedProduct } = await import('/@fs/' + root);
     const { onFaceSheet, faceSheet } = await import('/src/three/blocks/faceAtlas.ts');
-    const { treeLayers, loadBlockTones } = await import('/src/three/fx/seedSkin3d.ts');
+    const { treeLayers, loadBlockTones, cueEdge } = await import('/src/three/fx/seedSkin3d.ts');
     await new Promise(onFaceSheet);
     if (!faceSheet()) throw new Error('Block face sheet unavailable');
     await loadBlockTones(BLOCK_TYPES.map(b => b.id));
@@ -44,14 +44,20 @@ try {
         const x = (i % 16 + 0.5) / 16 - 0.5, y = 0.5 - (Math.floor(i / 16) + 0.5) / 16;
         const cap = top && y > 0.16 + 0.055 * Math.cos(15 * x);
         if (!cap && hoop && bands.some(h => Math.abs(y - h) <= (skin.hoops.w ?? 0.045) * 1.25)) return rgb(hoop);
-        if (cue && !cue(x, y)) return mean.map(c => Math.round(c / 2));
+        // round it the plain colour in light shade: half as dark (the bag seed's) made the whole crown look like coal from above
+        if (cue && !cue(x, y)) return mean.map(c => Math.round(c * 0.75));
         if (skin.heart) {
           const r = Math.min(2, 4 * Math.hypot(x, y + 0.12));
           const [edge, mid, hot] = skin.heart.map(rgb);
           return mid.map((m, j) => Math.round(m + Math.abs(r - 1) * ((r < 1 ? hot : edge)[j] - m)));
         }
         const tint = rgb((cap ? skin.capeTint : skin.tint) ?? '#ffffff');
-        return tint.map((t, j) => Math.round((cap ? top : side)[i * 4 + j] * t / 255));
+        // the raised step, plate or post: a light upper edge and a dark lower edge
+        const edge = cue ? cueEdge(cue, x, y) : 0;
+        return tint.map((t, j) => {
+          const v = (cap ? top : side)[i * 4 + j] * t / 255;
+          return Math.round(edge > 0 ? v + (255 - v) * 0.4 : edge < 0 ? v * 0.6 : v);
+        });
       });
     }
     return tiles;

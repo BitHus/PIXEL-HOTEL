@@ -2136,7 +2136,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     frame(dt: number, t: number): void {
       if (!active || !grid || !walker || !chunks || !fx) return;
       clock = t;
-      if (!respawning) input.frame(dt);
+      const aimed = respawning ? null : input.frame(dt);
       spirit.update(dt);
       watering.rain(skyNow?.state.weather ?? null, apiNow()); // FV7 + LW7: rain waters the open plants (the API checks the weather)
       if (standDirty) reportStand(false);
@@ -2214,7 +2214,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       fx.update(dt, t);
       fx.cracks(crackList());
       plants.still = prefersReducedMotion();
-      plants.brush(feet); // FARM 17 DEC: crops lean as you walk through them
+      plants.brush(feet, aimed); // FARM 17 DEC: crops lean as you walk through them; the aimed ripe one shows its label
       plants.update(dt, t, apiNow());
       plantMarks.frame(plants.growSpots(), feet, apiNow());
       trees.update();
