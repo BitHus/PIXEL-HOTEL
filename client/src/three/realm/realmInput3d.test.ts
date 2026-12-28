@@ -498,3 +498,18 @@ it('KNOPPEN 27 DEC: with the rod in the hand the button says Fish, casts on near
   expect(actions).toEqual([]);
   expect(tap).toHaveBeenCalledOnce();
 });
+
+it('28 DEC: tapping Punch on after a harvest with seeds in hand sows nothing; after a rest the button plants', async () => {
+  const { input, actions, tick, plants } = controls();
+  input.select('turnip_seed');
+  plants['5,3,4'] = { seed: 'turnip_seed', plantedAt: 1, readyAt: 4 };
+  const tap = (): void => { input.action(true); input.action(false); };
+  tap();
+  delete plants['5,3,4'];
+  await new Promise(r => setTimeout(r, 0));
+  for (let i = 0; i < 3; i++) { tick(800); tap(); }
+  expect(actions).toEqual(['pick']);
+  tick(PICK_REST_S * 1000 + 16);
+  tap();
+  expect(actions).toEqual(['pick', 'plant']);
+});

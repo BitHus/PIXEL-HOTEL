@@ -72,6 +72,7 @@ export function offerTool(h: ToolTakeHooks, slot: NeededTool, always = false, no
     const text = problem === 'not_held' ? line : form === 'full' ? TOOL_NEED_TEXT[slot] : TOOL_SHORT_TEXT[slot];
     h.toast(text, {
       label: problem === 'not_held' ? button : 'Take it',
+      topic: 'tool-offer',
       run() {
         void (async () => {
           const mine = async (): Promise<boolean> => toolProblem(await h.api.getPlayer(), slot) !== 'missing';

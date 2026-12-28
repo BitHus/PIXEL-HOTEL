@@ -108,8 +108,9 @@ export const AIM_LIFT_PX = 64;
 export const aimPoint = (from: Screen, at: Screen): Screen => ({ x: at.x, y: at.y - Math.min(AIM_LIFT_PX, Math.hypot(at.x - from.x, at.y - from.y) * 1.6) });
 /** A kept target (tapped, or while Action is held) is let go once the avatar walked this far (blocks). */
 const KEEP_MOVE = 0.5;
-/** After the last crop of a row the button waits this long (s) without a press, then it is the hand's again: a fast tapper never digs up the bed. */
-export const PICK_REST_S = 0.6;
+/** After the last crop of a row the button waits this long (s) without a press, then it is the hand's again: tapping Punch on never digs up
+ *  the bed. The same rest turns Punch into Plant with seeds in hand. 28 DEC: 0.6 -> 1, an easy tapper still dug and sowed. */
+export const PICK_REST_S = 1;
 /** The rod's button looks this far around the feet for water (cells). */
 const ROD_REACH = 3;
 
@@ -165,6 +166,8 @@ export interface RealmInputHooks {
   walkTo(goal: RealmCell): void;
   /** T15D-2: the distance along the tap ray to the nearest way in or out (garden gate, mine mouth, crypt steps), null = missed; a hit walks to its stand cell (wayTap). */
   wayHit?(ray: THREE.Ray): number | null;
+  /** 28 DEC: the way lantern under the tap: how far, and the ground cell at its foot (landLamp3d.ts). A walk goes there, not behind it. */
+  lampHit?(ray: THREE.Ray): { dist: number; cell: RealmCell } | null;
   wayTap?(): void;
   /** W6 POND: the lake's pond hook (lakePlay3d place.pond); absent = no pond fishing. */
   pond?: Lake3d['pond'];
@@ -489,6 +492,8 @@ export function createRealmInput3d(h: RealmInputHooks) {
   // away, changes tool or chooses a different target. A held press cannot advance the pass.
   let picking: ReturnType<typeof ripeBed> = null;
   let pickingBusy = false;
+  /** The button's last press with seeds in hand was a punch (the guide's block, a ripe crop). */
+  let seedPunched = false;
   let pickedAt = 0;
   // A held mining gesture ends at a plant. Even an unripe or spliced crop can disappear
   // before the next beat, when a second punch would hit its supporting block.
@@ -605,13 +610,15 @@ export function createRealmInput3d(h: RealmInputHooks) {
   /** The last pick's ray meets a way in or out before the block it hit. */
   function wayMet(hit: Face | null): boolean {
     const dist = h.wayHit?.(ray.ray) ?? null;
-    if (dist === null) return false;
-    if (!hit) return true;
-    const face = new THREE.Vector3(hit.x + 0.5 + hit.n[0] / 2, hit.y + 0.5 + hit.n[1] / 2, hit.z + 0.5 + hit.n[2] / 2);
-    return face.sub(ray.ray.origin).dot(ray.ray.direction) >= dist;
+    return dist !== null && (!hit || faceDist(hit) >= dist);
   }
+  /** How far along the last pick's ray this face lies. */
+  const faceDist = (hit: Face): number =>
+    new THREE.Vector3(hit.x + 0.5 + hit.n[0] / 2, hit.y + 0.5 + hit.n[1] / 2, hit.z + 0.5 + hit.n[2] / 2).sub(ray.ray.origin).dot(ray.ray.direction);
 
-  function walkTo(hit: Face): void {
+  function walkTo(at: Face): void {
+    const lamp = h.lampHit?.(ray.ray);
+    const hit: Face = lamp && lamp.dist <= faceDist(at) ? { ...lamp.cell, n: [0, 1, 0] } : at;
     const g = h.grid();
     if (!g || steering || (motion !== null && !motion.grounded)) return; // no tap-walk from the air
     const goal = swimOn(g, hit) ?? standOn(g, hit) ?? placeCellOf(hit);
@@ -689,6 +696,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
   }
 
   function actOnTarget(repeated: boolean): void {
+    const rested = h.clock() - lastAction >= PICK_REST_S;
     lastAction = h.clock();
     const kind = toolKind(tool);
     if (repeated && tool && isSeedId(tool) && isFoodSeed(tool) && !seedPunch()) return;
@@ -713,14 +721,18 @@ export function createRealmInput3d(h: RealmInputHooks) {
     if (kind === 'fist' && t && (repeated ? stopAtPlant(t) : pickCrop(t, false))) return;
     // CLARITY 3: seeds in hand on a grown plant harvest it the same way (never a punch at its soil, never a splice)
     const ripeT = kind === 'seed' && t ? ripeHost(t) : null;
+    if (ripeT) seedPunched = true;
     if (ripeT && (repeated ? stopAtPlant(ripeT) : pickCrop(ripeT, false))) return;
     if (!t) {
       if (!repeated) h.toast(kind === 'fist' ? 'Nothing to punch in front.' : kind === 'seed' ? 'No block top in front to plant on.' : 'No free spot in front.');
       return;
     }
+    const punch = kind === 'fist' || seedPunchOn(t);
+    if (kind === 'seed' && !punch && seedPunched && !rested) return; // still tapping Punch: the seeds stay in the hand
+    seedPunched = kind === 'seed' && punch;
     const b = body();
     if (b) kept = { t, x: b.x, z: b.z };
-    if (kind === 'fist' || seedPunchOn(t)) void h.act('punch', t, null, repeated);
+    if (punch) void h.act('punch', t, null, repeated);
     else if (kind === 'seed') sow(t, repeated, !bed);
     // A place target is the free cell; the face is the block it rests on, looking into the cell.
     else void h.act('place', t, { x: t.x - t.n[0], y: t.y - t.n[1], z: t.z - t.n[2], n: t.n }, repeated);

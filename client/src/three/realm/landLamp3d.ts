@@ -73,12 +73,20 @@ export function lampGeometry(snow: boolean): { body: THREE.BufferGeometry; glass
   return { body: mergeGeometries(body)!, glass, tip };
 }
 
+/** What a finger can hit (own space): the post with its foot, and the hanging lantern. */
+const TAP_BOXES = [
+  new THREE.Box3(new THREE.Vector3(-0.35, 0, -0.35), new THREE.Vector3(0.35, 3.5, 0.35)),
+  new THREE.Box3(new THREE.Vector3(0.35, LAMP_LIGHT_Y - 0.4, -0.45), new THREE.Vector3(1.3, 3.5, 0.45)),
+];
+
 export interface LandLamp {
   /** Stands it at a corner (y = the ground's top), its hook toward (tx, tz); null hides it. */
   place(at: { x: number; y: number; z: number } | null, toward: { x: number; z: number }, snow: boolean): void;
   /** 0 = day .. 1 = night. */
   setDark(k: number): void;
   readonly shown: boolean;
+  /** A tap on it: how far along the ray, and the ground cell at its foot on the side of the eye. null = missed. */
+  tapped(ray: THREE.Ray): { dist: number; cell: { x: number; y: number; z: number } } | null;
 }
 
 export function createLandLamp3d(scene: THREE.Scene, light: () => boolean): LandLamp {
@@ -91,6 +99,9 @@ export function createLandLamp3d(scene: THREE.Scene, light: () => boolean): Land
   const glass = new THREE.Mesh(new THREE.BufferGeometry(), LANTERN_GLASS);
   const lamp = new THREE.PointLight(LAND_LAMP, 0, REACH, 1.3);
   body.castShadow = true;
+  // 28 DEC: drawn after the doll (its hidden part is 1, itself 2; core/avatarXray3d.ts), so the post stays in front of who stands behind it.
+  // Before, the doll was painted over the whole post and seemed to stand on top of the lantern.
+  body.renderOrder = glass.renderOrder = 2.5;
   group.add(body, glass, lamp);
   let made: boolean | null = null;
   return {
@@ -115,6 +126,16 @@ export function createLandLamp3d(scene: THREE.Scene, light: () => boolean): Land
     },
     get shown() {
       return group.visible;
+    },
+    tapped(ray) {
+      if (!group.visible) return null;
+      group.updateMatrixWorld();
+      const own = ray.clone().applyMatrix4(group.matrixWorld.clone().invert());
+      const hit = TAP_BOXES.map((b) => own.intersectBox(b, new THREE.Vector3())).find((p) => p !== null);
+      if (!hit) return null;
+      const { x, y, z } = group.position;
+      // The lantern stands on a corner of four cells: the one toward the eye.
+      return { dist: own.origin.distanceTo(hit), cell: { x: ray.direction.x > 0 ? x - 1 : x, y: y - 1, z: ray.direction.z > 0 ? z - 1 : z } };
     },
   };
 }

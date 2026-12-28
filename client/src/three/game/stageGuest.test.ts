@@ -9,7 +9,7 @@ afterEach(() => {
   setStageView(null);
 });
 
-async function fixture(id: 'land' | 'workshop' | 'lake' = 'land', inGarden = false, extra: { used?: StageId[]; placeNow?: () => StageId | null; inTavern?: () => boolean; guideOn?: () => boolean; guideStepActive?: () => boolean } = {}) {
+async function fixture(id: 'land' | 'workshop' | 'lake' = 'land', inGarden = false, extra: { used?: StageId[]; placeNow?: () => StageId | null; inTavern?: () => boolean; chestDue?: () => boolean; guideOn?: () => boolean; guideStepActive?: () => boolean } = {}) {
   class Node extends EventTarget {
     hidden = false;
     click() { this.dispatchEvent(new Event('click')); }
@@ -24,7 +24,8 @@ async function fixture(id: 'land' | 'workshop' | 'lake' = 'land', inGarden = fal
   const defaultView = new EventTarget();
   vi.stubGlobal('window', defaultView);
   const body = {classList:{contains:(name:string) => land && name === 'in-realm3d'}};
-  const ui = Object.assign(new Node(), { ownerDocument: { defaultView, body, querySelector: () => null } });
+  let cardUp = '';
+  const ui = Object.assign(new Node(), { classList: { contains: () => false }, querySelector: (s: string) => (s === cardUp ? {} : null), ownerDocument: { defaultView, body, querySelector: () => null } });
   const data = new Map<string,string>();
   const store = { get: (k: string) => data.get(k) ?? null, set: (k: string,v: string) => !!data.set(k,v), remove: (k: string) => { data.delete(k); } };
   let notify!: (e: TavernClientEvent) => void;
@@ -52,6 +53,7 @@ async function fixture(id: 'land' | 'workshop' | 'lake' = 'land', inGarden = fal
       guideBlockEvents(kind, [], {c:1,r:2}, null);
     },
     panel: (on:boolean) => (busy = on),
+    otherCard: (selector: string) => (cardUp = selector),
     update(...list: Partial<Guest>[]) {
       guests = list as Guest[];
       notify({t:'guests',guests});
@@ -240,4 +242,25 @@ it('27 Dec: an order left open at home holds no card back while the player is el
   home = false;
   t.stage.tick(4);
   expect(t.card.hidden).toBe(false);
+});
+
+it('28 Dec: one card at a time: a New card waits for a chest, a catch or an offer; one being read stays', async () => {
+  let chest = true;
+  const t = await fixture('workshop', false, { chestDue: () => chest });
+  expect(t.card.hidden).toBe(true);
+  chest = false;
+  for (const up of ['.surprise-card:not([hidden])', '.catch-show', '.toast.toast-chip:not([hidden])']) {
+    t.otherCard(up);
+    t.stage.tick(2);
+    expect(t.card.hidden).toBe(true);
+  }
+  t.otherCard('');
+  t.stage.tick(3);
+  expect(t.card.hidden).toBe(false);
+  chest = true;
+  t.stage.tick(4);
+  expect(t.card.hidden).toBe(false);
+  t.panel(true); // a line goes out, a panel opens
+  t.stage.tick(5);
+  expect(t.card.hidden).toBe(true);
 });

@@ -71,6 +71,7 @@ export interface Rooms3dHooks {
   surprise?(r: OpenRequest): void;
   /** A fishing line goes out (any water): an open surprise card leaves. */
   castStarted?(): void;
+  petOut?(): string | null;
   /** 25 DEC: makes the shaders of `o` ready for `scene` in the background (the first cast does not stall). */
   warm?(o: THREE.Object3D, scene: THREE.Object3D): void;
   /** Painting hides the hotbar like placing. */
@@ -173,6 +174,7 @@ export function setupRooms3d(h: Rooms3dHooks) {
     api, ui, scene: h.scene, me, toast, popups: h.popups, afterChange: () => void h.refresh(), ...(toTown ? { toTown } : {}), playing: () => panels.open === null,
     ...(h.surprise ? { surprise: h.surprise } : {}),
     ...(h.castStarted ? { castStarted: h.castStarted } : {}),
+    ...(h.petOut ? { petOut: h.petOut } : {}),
     closeUp: () => loadPrefs(h.storage).fishCamera,
     ...(h.warm ? { warm: h.warm } : {}),
     toTavern() {

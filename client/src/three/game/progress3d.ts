@@ -4,6 +4,7 @@
 // No rules here: the guide steps tick from API events and a light poll of what the API shows (as game/guideWorld.ts does in 2D).
 import { levelToast } from '../tavern/renownText.ts';
 import { createLevelPanel } from '../../ui/levelPanel.ts';
+import { cardUp } from '../../ui/cardTurn.ts';
 import { giftName, thingText, withGiftLine } from '../../ui/levelText.ts';
 import { pageSearch } from '../../api/pageQuery.ts';
 import { recordFirstPour, recordGuideSteps } from './stepTimings3d.ts';
@@ -144,6 +145,10 @@ export interface Progress3dHooks {
   placing?(): { typeId: string; valid: boolean } | null;
   /** The run on screen: the crypt or the dig mine (null = in a room). */
   runOn(): 'crypt' | 'mine' | null;
+  /** 28 DEC: a line is out (lake, pond, any water): no card comes up over the bobber. */
+  fishing?(): boolean;
+  /** 28 DEC: a chest or pouch is opening or waits to open: its card goes before a New card and the level news. */
+  chestDue?(): boolean;
   /** START IN THE TOWN: true while the player stands on the castle square (absent = never); oneWorld = the land is reached by the tavern's
    *  garden door (FH-B: for everyone, oneWorld.ts landDoorOn), so land steps point at that door, not at Worlds. */
   onSquare?(): boolean;
@@ -522,6 +527,8 @@ export function setupProgress3d(h: Progress3dHooks) {
     if (!levelNews) return;
     const run = h.runOn() !== null;
     if (!run && (panels.open !== null || h.menuOpen() || ui.classList.contains('inv3d-on') || [...document.querySelectorAll<HTMLElement>('.confirm-shade, .item-card')].some((e) => e.getClientRects().length > 0))) return;
+    // 28 DEC: not over the bobber, and after the catch, the chest and a New card.
+    if (!run && (h.fishing?.() || h.chestDue?.() || cardUp(ui, 'level') !== null)) return;
     // ONE AT A TIME (27 Dec): a guest's order goes first; in a busy evening the news comes after a while and the orders step aside for it
     // (#ui.level-news, progress3d.css).
     if (!run && performance.now() - levelNews.since < LEVEL_WAIT_MS && [...ui.querySelectorAll('.orders-strip:not([hidden]) .orders-chip')].some((e) => e.getClientRects().length > 0)) return;
@@ -1626,7 +1633,7 @@ export function setupProgress3d(h: Progress3dHooks) {
   };
   // FH-B: the guide's land chapter teaches the land itself: no "Your land" New card while it runs or once its land_walk step was done.
   // The square's name offer (online/watchOffer3d.ts) holds a New card too: one card at a time, both ways.
-  const staging = setupStaging3d({ api, ui, store: v2Store, busy: () => panels.open !== null || h.menuOpen() || h.runOn() !== null || deed.shown || ui.querySelector('.wo3d-offer') !== null, guideOn: () => v2On() || endAt !== null, guideStepAgeMs: () => v2StuckMs, guideStepActive: () => v2StepOn, placeNow: stagePlaceNow, inTavern: () => h.roomKind() === 'shop' && !h.inRealm?.() && h.runOn() === null, worldsShown: () => !ui.classList.contains('g2-hide-worlds'), taught: () => guideTaught(v2) }); // T14-3
+  const staging = setupStaging3d({ api, ui, store: v2Store, busy: () => panels.open !== null || h.menuOpen() || h.runOn() !== null || h.fishing?.() === true || deed.shown || ui.querySelector('.wo3d-offer') !== null, chestDue: () => h.chestDue?.() === true, guideOn: () => v2On() || endAt !== null, guideStepAgeMs: () => v2StuckMs, guideStepActive: () => v2StepOn, placeNow: stagePlaceNow, inTavern: () => h.roomKind() === 'shop' && !h.inRealm?.() && h.runOn() === null, worldsShown: () => !ui.classList.contains('g2-hide-worlds'), taught: () => guideTaught(v2) }); // T14-3
   /**
    * One step of the guides, called by the one frame loop (core/frameLoop3d.ts) every frame, also during a run (code health 8: was two
    * permanent requestAnimationFrame loops and three setIntervals): the pointer + peek, the V2 mark, the polls at 250 / 400 / 5000 ms.

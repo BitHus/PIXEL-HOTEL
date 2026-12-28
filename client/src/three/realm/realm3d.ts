@@ -1803,6 +1803,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         if (r && walker) walker.follow(r.path);
       });
     },
+    lampHit: (ray) => wayLamp.tapped(ray),
     // T15D-2: a tap on the garden gate, the mine mouth or the crypt steps walks onto its stand cell, where it fires (portalStep).
     wayHit: (ray) => {
       const hit = pickWay(ray, [...(portal?.gate.picks ?? []), ...(h.wayDown?.picks ?? [])]);

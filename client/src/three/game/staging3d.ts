@@ -8,6 +8,7 @@
 import './staging3d.css';
 import { parseStageSeen, PLACE_STAGES, servedTotal, stageCardNow, stageCardsDue, stageStep, type GameAPI, type Guest, type StageId, type StageView } from '@pixel-hotel/shared';
 import type { SaveStorage } from '../../api/saveStorage.ts';
+import { cardUp } from '../../ui/cardTurn.ts';
 import { el } from '../../ui/dom.ts';
 import { setStageView, stageLockLine, stageOpen } from './stageStore.ts';
 import { type LockProgress } from './lockText.ts';
@@ -28,6 +29,8 @@ export interface Staging3dHooks {
   store: SaveStorage;
   /** True while a panel or the menu is open or a run is on (older wiring also counts the guide here): no card then. */
   busy(): boolean;
+  /** 28 DEC: a chest is opening or waits to open: a NEW card lets it go first; one on screen stays. Absent = false. */
+  chestDue?(): boolean;
   /** A3: true while the first-steps guide runs; it holds cards back only until the first shift is done. Absent = false. */
   guideOn?(): boolean;
   /** T13B-8: how long the guide's current step has been on the card (played ms): a NEW card waits STAGE_CARD_GUIDE_QUIET_MS after a step change
@@ -232,6 +235,7 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
   }
 
   const canShow = (fresh = false): boolean => {
+    if (fresh && (cardUp(h.ui, 'new') !== null || h.chestDue?.())) return false; // one card at a time (ui/cardTurn.ts)
     const age = fresh ? h.guideStepAgeMs?.() : undefined;
     return stageCardNow({ now: clock(), lastAt, guideOn: h.guideOn?.() ?? false, served, orderWaiting: home() && guestBusy, guestsSeated: fresh && home() && guestsIn, busy: h.busy(), ...(age !== undefined ? { guideStepAgeMs: age } : {}), ...(fresh ? { guideStepActive: h.guideStepActive?.() ?? false } : {}) });
   };

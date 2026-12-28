@@ -55,7 +55,7 @@ import { ANVIL, FRONT } from './stallMarks.ts';
 import { createStallPanel, type StallBuys } from './stallPanel3d.ts';
 import { tavernDoorTarget, walkFromSeeds } from './seedReturn.ts';
 import { buildStalls, type Stalls3d } from './stalls3d.ts';
-import { createTownMap3d } from './townMap3d.ts';
+import { createTownMap3d, type TownAim } from './townMap3d.ts';
 import { setTownAvatar } from './townFade3d.ts';
 import { addTownSound } from './townSound3d.ts';
 import { setWorldsRoute } from './worldsRoute.ts';
@@ -694,7 +694,7 @@ export function setupSquare3d(h: Square3dHooks) {
       return { id: talkLast, n: talkN };
     },
     /** TOWN MAP slice 1: the town map panel (e2e; the Worlds button opens it on the square). */
-    openTownMap: (lookFor?: 'beach' | 'carnival'): void => townMap.open(lookFor),
+    openTownMap: (lookFor?: TownAim): void => townMap.open(lookFor),
     /** The arch's middle (e2e: walk out to South Beach). */
     archMid: (): Point => {
       const r = southRect();

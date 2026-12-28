@@ -49,10 +49,13 @@ export interface TownMapHooks {
   park?(): boolean;
 }
 
+/** What a visit to the map is about: a way out, or a stall to walk to. */
+export type TownAim = 'beach' | 'carnival' | StallId;
+
 export interface TownMap3d {
   readonly el: HTMLElement;
-  /** `lookFor` = open on that way out and mark it (else on 'You'). */
-  open(lookFor?: 'beach' | 'carnival'): void;
+  /** `lookFor` = open on that way out or stall and mark it (else on 'You'). */
+  open(lookFor?: TownAim): void;
 }
 
 /** A long press on a house shows its name after this (a tap or a hover shows it at once). */
@@ -153,9 +156,11 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
   let zoom = 0;
   let centreMe = false;
   /** The way out this visit is about (Worlds > Carnival > Town map): the map opens on it and marks it. */
-  let aim: 'beach' | 'carnival' | null = null;
-  let nextAim: 'beach' | 'carnival' | null = null;
-  const aimExit = (): TownExitView | undefined => (aim ? exits.find((e) => (aim === 'beach' ? e.id === 'south' : isCarnivalExit(e))) : undefined);
+  let aim: TownAim | null = null;
+  let nextAim: TownAim | null = null;
+  const aimExit = (): TownExitView | undefined => (aim === 'beach' || aim === 'carnival' ? exits.find((e) => (aim === 'beach' ? e.id === 'south' : isCarnivalExit(e))) : undefined);
+  /** 28 DEC: the stall this visit is about (Try next's chairs). */
+  let aimPin: TownPin | undefined;
   let exitEls: HTMLButtonElement[] = [];
   let exits: TownExitView[] = [];
   /** The last placed layout (stage px): the opening view keeps your tavern's pin and word in sight. */
@@ -374,6 +379,15 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
       if (at) {
         // The way out in the middle, its word whole; you too when both fit.
         const s = townOpenScroll(view, { w: stage.offsetWidth, h: stage.offsetHeight }, at, [{ x: at.x - 22, y: at.y - 22, w: 44, h: 44 }, ...(word ? [word] : [])]);
+        scroller.scrollLeft = s.left + stage.offsetLeft;
+        scroller.scrollTop = s.top + stage.offsetTop;
+        return;
+      }
+    }
+    if (aimPin) {
+      const at = lastLay?.pins.find((p) => p.id === aimPin?.id);
+      if (at) {
+        const s = townOpenScroll(view, { w: stage.offsetWidth, h: stage.offsetHeight }, at, boxes(aimPin.id));
         scroller.scrollLeft = s.left + stage.offsetLeft;
         scroller.scrollTop = s.top + stage.offsetTop;
         return;
@@ -658,6 +672,7 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     // A way out named like a pin is that pin (the Grand Hotel's door): no second mark beside the castle gate.
     exits = townExits(v.exits, fair, park).filter((e) => !named.has(e.label)).map((e) => (e.to === 'park' ? { ...e, label: PARK_WORD } : e));
     hideTip();
+    aimPin = v.pins.find((p) => p.stall !== undefined && p.stall === aim);
     pinEls = v.pins.map(pinButton);
     exitEls = exits.map(exitButton);
     const at = h.me();
@@ -674,6 +689,11 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
       exitEls.find((b) => b.dataset.exit === goal.id)?.classList.add('g2-hl');
       // The arrow to the beach stands at the foot of the board, where the line would cover it.
       if (goal.open && aim === 'carnival') say(`${goal.label}: tap the arrow to walk there.`);
+    }
+    if (aimPin) {
+      showList(false);
+      pinEls.find((b) => b.classList.contains(`pin-${aimPin!.id}`))?.classList.add('g2-hl');
+      say(`${aimPin.name}: tap it to walk there.`);
     }
     sheetTabs.button('world')?.classList.toggle('g2-hl', guidePin() !== null && guidePin() !== 'tavern');
     sizeStage();
