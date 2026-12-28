@@ -47,6 +47,7 @@ import {
   bookRecipeSilhouette,
   isSeedId,
   pairKey,
+  seedProduct,
   LAND_GROUPS,
   LAND_GROUP_NAMES,
   LAND_TAB_INFO,
@@ -93,7 +94,7 @@ import {
 } from './bookTrophiesText.ts';
 import './bookTrophies.css';
 import './bookSilhouette.css';
-import { discoverySheet, knownMixes, mixChecklist, relatedMixes } from './bookMixes.ts';
+import { discoverySheet, knownMixes, mixChecklist, nextMixOf, relatedMixes } from './bookMixes.ts';
 import { FINDS_INFO, findsSets } from './bookFindsView.ts';
 import './bookChase.css';
 import './bookMixes.css';
@@ -414,8 +415,18 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
       const other = r.a === e.id ? r.b : r.a;
       row(pairKey(r.a, r.b), r.result, '+ ' + nameOfItem(other) + ' = ' + nameOfItem(r.result));
     }
-    if (!path.childElementCount) return [];
     if (links.size) path.prepend(el('div', 'catalog-sub', 'Discovered mixes'));
+    // NEXT MIX (28 Dec): one pair to try from here, its result only as a dark shape.
+    const idea = nextMixOf(e.id, p);
+    if (idea) {
+      const line = el('div', 'mix-step mix-idea');
+      const shape = icon(materialIconUrl(seedProduct(idea.result)), false);
+      shape.classList.add('book-silhouette');
+      shape.title = '???';
+      line.append(shape, el('span', '', nameOfItem(idea.a) + ' + ' + nameOfItem(idea.b) + ' = ?'));
+      path.append(el('div', 'catalog-sub', 'Try next'), line);
+    }
+    if (!path.childElementCount) return [];
     return [path];
   };
 

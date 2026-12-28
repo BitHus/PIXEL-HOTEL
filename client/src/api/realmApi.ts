@@ -46,6 +46,7 @@ import { mergeGains, takeDropsAlong,
   treeHitsNeeded,
   hitRealmGiant,
   hitRealmPlant,
+  mixHarvest,
   inRealmReach,
   inside,
   isSaplingId,
@@ -330,7 +331,7 @@ export const realmApi = {
       const clothing = ownedClothing(res.state.player).find((id) => clothingCount(h.land.player, id) === 0);
       const recipe = res.state.player.splicesFound.find((k) => !h.land.player.splicesFound.includes(k));
       realmApi.commitRealm(h, res.state);
-      return { kind: 'harvested', cell, changed: changedChunks(cell), gains, ...(clothing ? { clothing } : {}), ...(recipe ? { recipe } : {}) };
+      return { kind: 'harvested', cell, changed: changedChunks(cell), gains, ...(clothing ? { clothing } : {}), ...(recipe ? { recipe, mix: mixHarvest(res.roll) ?? undefined } : {}) };
     }
     const g = realmApi.grid(h);
     if (realmTreeAt(h.land.realm, g, cell, now, realmRegrowMs(h.land))) return realmApi.realmChop(h, cell); // WG1: a punch on a tree's host chops

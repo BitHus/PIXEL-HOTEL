@@ -1,6 +1,7 @@
 // REALM API (B1 S2, docs/PLAN-REALM-B1.md 3): the GameAPI part for the block realm (shared/src/api.ts GameAPI extends RealmGameAPI).
 // Types only. The client decodes the realm itself (decodeRealm) for the mesher and steps the stick with moveStep; the API checks.
 import type { GainList } from '../gains.ts';
+import type { MixHarvest } from '../farm.ts';
 import type { MaterialId, SeedId } from '../types.ts';
 import type { LockResult, NameResult, SeekResult, WorldsView } from '../worlds.ts';
 import type { DailyFindView, FindSpot } from './dailyFinds.ts';
@@ -45,7 +46,7 @@ export type RealmResult =
   | { kind: 'broken'; cell: RealmCell; changed: RealmChunkList; gains: GainList; swept?: RealmCell[] }
   | { kind: 'planted'; cell: RealmCell; changed: RealmChunkList; gains: GainList; /** GP3-5 wide hoe: the extra hosts of the row. */ extra?: RealmCell[] }
   | { kind: 'spliced'; cell: RealmCell; changed: RealmChunkList; gains: GainList }
-  | { kind: 'harvested'; cell: RealmCell; changed: RealmChunkList; gains: GainList; clothing?: string; recipe?: string }
+  | { kind: 'harvested'; cell: RealmCell; changed: RealmChunkList; gains: GainList; clothing?: string; recipe?: string; /** With `recipe`: what the plant really gave. */ mix?: MixHarvest }
   | { kind: 'unripe'; cell: RealmCell; leftMs: number }
   /** FV9 GIANT CROPS: a punch on a ripe giant (`centre` = its middle host) that did not burst it yet (hits of need). */
   | { kind: 'giant_hit'; cell: RealmCell; centre: RealmCell; seed: string; hits: number; need: number }

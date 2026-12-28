@@ -27,6 +27,7 @@ import { mergeGains,
   kitInHand,
   handOf,
   hitPlant,
+  mixHarvest,
   inReach,
   plantSeed,
   plantSeedRow,
@@ -207,7 +208,7 @@ export const blocksFarmApi = {
     const clothing = ownedClothing(res.state.player).find((id) => clothingCount(h.state.player, id) === 0);
     const recipe = res.state.player.splicesFound.find((k) => !h.state.player.splicesFound.includes(k));
     h.commitBlocks(res.state);
-    return { kind: 'harvested', room: h.roomById(room.id)!, c, r, gains, ...(clothing ? { clothing } : {}), ...(recipe ? { recipe } : {}) };
+    return { kind: 'harvested', room: h.roomById(room.id)!, c, r, gains, ...(clothing ? { clothing } : {}), ...(recipe ? { recipe, mix: mixHarvest(res.roll) ?? undefined } : {}) };
   },
 
   /** A second seed on a planted cell (step BG7): within reach, else the avatar walks closer first. */

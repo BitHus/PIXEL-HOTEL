@@ -419,7 +419,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
         const c = getClothing(res.clothing);
         toast(['New clothes unlocked: ', c ? { name: c.name, rank: rankOf(res.clothing) } : res.clothing, '.']);
       }
-      if (res.recipe) h.ui.dispatchEvent(new CustomEvent('new-mix', { detail: res.recipe }));
+      if (res.recipe) h.ui.dispatchEvent(new CustomEvent('new-mix', { detail: { key: res.recipe, mix: res.mix } }));
     } else if (res.kind === 'spliced') {
       plants.spliceFx(c, r, res.room.plants?.[blockKey(c, r)]); // SPLICE AT ONCE: old plant out, the new one pops in, sparkles
       toast(spliceSuccess(res.room.plants?.[blockKey(c, r)], (await api.getPlayer()).splicesFound ?? []));

@@ -58,6 +58,7 @@ describe('splicing through the GameAPI', () => {
     const after = await api.getPlayer();
     expect(after.splicesFound).toEqual([pairKey('dirt_seed', 'turnip_seed')]);
     expect(after.materials.clay_seed ?? 0).toBe(seed);
+    expect(h.mix).toMatchObject({ result: 'clay_seed', seeds: seed, item: 'clay' }); // the discovery card says what really came
   });
 });
 

@@ -12,6 +12,19 @@ export const GIANT_HIT_MS = 480;
 export const GIANT_BURST_MS = 560;
 /** The rainbow sparkles round a giant (a rainbow reads as 'rarest'; Endesga names). */
 export const GIANT_SPARKLE_COLORS: readonly PaletteName[] = ['crimson', 'orange', 'gold', 'lime', 'sky', 'orchid'];
+/** The burst of the last punch: the crop's own colours first, so every giant pops in its own way, then the rainbow of a rare find. */
+const BURST: Readonly<Record<string, readonly PaletteName[]>> = {
+  pumpkin_seed: ['orange', 'gold', 'butter'],
+  sunmelon_seed: ['gold', 'lime', 'butter'],
+  brown_cap_seed: ['oak', 'sand', 'cream'],
+  glowcap_spore: ['plum', 'orchid', 'cyan'],
+  berry_seed: ['crimson', 'red', 'rose'],
+  butter_squash_seed: ['butter', 'gold', 'sand'],
+  emberroot_seed: ['red', 'orange', 'gold'],
+};
+export function giantBurstColors(seed: string): readonly PaletteName[] {
+  return [...(BURST[seed] ?? ['orange', 'gold', 'butter']), 'lime', 'orchid', 'sky'];
+}
 /** Orbit radius and height range of the sparkles (world units, from the centre top of the host). */
 export const GIANT_SPARKLE_R = 1.55;
 

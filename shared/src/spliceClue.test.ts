@@ -5,7 +5,7 @@ import type { Plant } from './room.ts';
 import { allSeedIds } from './seeds.ts';
 import { pairKey, splicePreview, SPLICE_RECIPES } from './splice.ts';
 import { spliceDialogText } from './spliceAsk.ts';
-import { bookRecipeSilhouette, clueRung, couldTryPairs, couldTryPartners, glowingSeeds, markGlowed, seedTries } from './spliceClue.ts';
+import { bookRecipeSilhouette, clueRung, couldTryPairs, couldTryPartners, glowingSeeds, markGlowed, nextMix, seedTries } from './spliceClue.ts';
 import { isSpecialPair, spliceResult } from './spliceRule.ts';
 import type { SeedId } from './types.ts';
 
@@ -107,5 +107,37 @@ describe('couldTryPartners', () => {
   it('names the other seed of each could-try pair, sorted, never the seed itself', () => {
     expect(couldTryPartners('turnip_seed' as never, ['potato_seed+turnip_seed', 'carrot_seed+turnip_seed'])).toEqual(['carrot_seed', 'potato_seed']);
     expect(couldTryPartners('turnip_seed' as never, [])).toEqual([]);
+  });
+});
+
+describe('NEXT MIX: a discovery always points at one pair to try', () => {
+  const none = { found: [], hand: [], seen: {} };
+  it('the new seed with a seed from the bag comes first, and can be tried now', () => {
+    const n = nextMix('beet_seed', { ...none, hand: ['beet_seed', 'potato_seed', 'carrot_seed'] })!;
+    expect([n.a, n.b]).toContain('beet_seed');
+    expect(n.ready).toBe(true);
+    expect(n.result).toBe(spliceResult(n.a, n.b));
+  });
+  it('without the new seed in the bag (only its blocks came): two seeds you do have', () => {
+    const n = nextMix('beet_seed', { ...none, hand: ['potato_seed', 'dirt_seed', 'clay_seed'] })!;
+    expect(n.ready).toBe(true);
+    expect([n.a, n.b]).not.toContain('beet_seed');
+  });
+  it('an empty bag still gets an idea: the new seed with a seed you can get', () => {
+    const n = nextMix('beet_seed', none)!;
+    expect(n.a).toBe('beet_seed');
+    expect(n.ready).toBe(false);
+  });
+  it('for every seed a mix can make: a pair never found, never a special recipe, always the same answer', () => {
+    for (const r of new Set(SPLICE_RECIPES.map((q) => q.result))) {
+      const hand: SeedId[] = [r, 'turnip_seed', 'dirt_seed', 'potato_seed'];
+      const p = { ...none, hand };
+      const n = nextMix(r, p);
+      expect(n, r).not.toBeNull();
+      expect(isSpecialPair(n!.a, n!.b), r).toBe(false);
+      expect(nextMix(r, { ...p, hand: [...hand].reverse() })).toEqual(n);
+      const later = nextMix(r, { ...p, found: [pairKey(n!.a, n!.b)] });
+      expect(later && pairKey(later.a, later.b)).not.toBe(pairKey(n!.a, n!.b));
+    }
   });
 });

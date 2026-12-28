@@ -1,5 +1,5 @@
 import { recipeViewer } from '../api/recipeViewer.ts';
-import { bookEntries, DRINK_TYPES, isSeedId, pairKey, recipeFor, seedGrows, type SeedId, type SpliceRecipe, knowsRecipe } from '@pixel-hotel/shared';
+import { bookEntries, DRINK_TYPES, isSeedId, nextMix, pairKey, recipeFor, seedGrows, type NextMix, type Player, type SeedId, type SpliceRecipe, knowsRecipe } from '@pixel-hotel/shared';
 
 // Reconstruct only pairs in the player's journal. Owning a result does not reveal a pair.
 export function knownMixes(keys: readonly string[]): SpliceRecipe[] {
@@ -11,6 +11,12 @@ export function knownMixes(keys: readonly string[]): SpliceRecipe[] {
     if (recipe) recipes.push(recipe);
   }
   return recipes;
+}
+
+/** The pair to try after finding `seed`; `came` = the seed popped out and still lies on the ground (it counts as in the bag). */
+export function nextMixOf(seed: SeedId, p: Pick<Player, 'splicesFound' | 'materials' | 'seen'>, came = false): NextMix | null {
+  const hand = Object.entries(p.materials).filter(([id, n]) => isSeedId(id) && (n ?? 0) > 0).map(([id]) => id as SeedId);
+  return nextMix(seed, { found: p.splicesFound, seen: p.seen, hand: came ? [...hand, seed] : hand });
 }
 
 /** A special mix has its own sheet. A general mix can lead only to a seed already seen. */
