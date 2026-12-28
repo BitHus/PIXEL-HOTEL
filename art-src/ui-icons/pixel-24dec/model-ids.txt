@@ -542,6 +542,14 @@ ore_sling_pack
 overalls
 padded_mine_coat
 pantry
+parlour_bench
+parlour_candelabrum
+parlour_chair
+parlour_high_seat
+parlour_rug
+parlour_settle
+parlour_stool
+parlour_table
 parquet_seed
 patch_coat
 patched

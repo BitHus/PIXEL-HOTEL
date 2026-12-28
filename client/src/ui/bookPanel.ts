@@ -7,8 +7,9 @@
 // later). "New!" marks what was first seen since the Book was last opened.
 
 import {
-  BAKEHOUSE_PIECES,
-  bakehouseFound,
+  ITEM_SETS,
+  itemSetOf,
+  setFound,
   bookFinds,
   jewelBook,
   legendaryRoad,
@@ -901,14 +902,14 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     if (tab === 'splice') head.appendChild(roadBox(p));
     const entries = bookFoundFirst(bookEntries(tab), p.seen, p.splicesFound);
     if (tab === 'furniture') {
-      // THE OLD BAKEHOUSE: the set in its own order with its own count (it never moves the tab's percent), then everything else.
+      // ITEM SETS: each in its own order with its own count (they never move the tab's percent), then everything else.
       const group = (name: string, count: string): HTMLElement => {
         const t = el('div', 'book-group');
         t.append(el('span', 'book-group-name', name), el('span', 'book-group-count', count));
         return t;
       };
-      const set = BAKEHOUSE_PIECES.map((id) => entries.find((e) => e.id === id)!);
-      grid.replaceChildren(group('The Old Bakehouse', `${bakehouseFound(p.seen)} / ${set.length}`), ...set.map((e) => card(e, p)), group('All furniture', `${prog.found} / ${prog.total}`), ...entries.filter((e) => !BAKEHOUSE_PIECES.includes(e.id)).map((e) => card(e, p)));
+      const sets = ITEM_SETS.flatMap((s) => [group(s.name, `${setFound(s, p.seen)} / ${s.pieces.length}`), ...s.pieces.map((id) => card(entries.find((e) => e.id === id)!, p))]);
+      grid.replaceChildren(...sets, group('All furniture', `${prog.found} / ${prog.total}`), ...entries.filter((e) => !itemSetOf(e.id)).map((e) => card(e, p)));
     } else grid.replaceChildren(...entries.map((e) => (e.kind === 'recipe' ? recipeCard(e, p) : card(e, p))));
     // S-10: the round medal on a card was unexplained; a legend line says what it is (only when a card has one).
     if (grid.querySelector('.book-seal')) head.appendChild(el('div', 'panel-info book-legend', 'Medal on a card: you found a lot of it (bronze, silver, gold).'));

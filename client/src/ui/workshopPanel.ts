@@ -41,9 +41,11 @@ import {
   type Recipe,
   RANK_NAMES,
   maxCrafts,
-  BAKEHOUSE_PIECES,
-  bakehouseFound,
+  ITEM_SETS,
+  setFound,
   orderOpen,
+  orderSet,
+  type ItemSet,
   makesItem,
   makesStyle,
   recipeQty,
@@ -280,7 +282,7 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     }
     const owned = makesStyle(r) && p.unlockedStyles.includes(styleKey(r.makesKind, r.makes));
     const open = orderOpen(r, p.seen);
-    if (!open && !owned) info.append(el('div', 'catalog-sub', `Find ${r.needsSet} other pieces first (${bakehouseFound(p.seen, r.makes)} / ${r.needsSet})`));
+    if (!open && !owned) info.append(el('div', 'catalog-sub', `Find ${r.needsSet} other pieces first (${setFound(orderSet(r), p.seen, r.makes)} / ${r.needsSet})`));
     if (!open) ok = false;
     const b = textButton(owned ? 'Owned' : 'Craft', () => hooks.craft(r));
     b.disabled = owned || !ok;
@@ -306,18 +308,20 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     return row;
   };
 
-  /** THE OLD BAKEHOUSE: the kitchen orders of the set, folded to one line so the everyday pieces stay near the top. */
-  let ordersOpen = false;
-  const bakehouseOrders = (p: Player): HTMLElement => {
+  /** The orders of an item set, folded to one line so the everyday pieces stay near the top. One set open at a time. */
+  let ordersOpen: ItemSet['id'] | null = null;
+  const setOrders = (set: ItemSet, p: Player): HTMLElement => {
     const box = el('details', 'workshop-orders');
-    box.open = ordersOpen;
+    box.name = 'workshop-orders';
+    box.open = ordersOpen === set.id;
     const head = el('summary', 'workshop-orders-head');
-    const oven = img(furnitureIconUrl('bakehouse_oven'));
-    const found = bakehouseFound(p.seen);
-    head.append(iconSlot(oven), el('span', 'workshop-orders-name', 'The Old Bakehouse'), el('span', 'workshop-orders-count', `${found} / ${BAKEHOUSE_PIECES.length}`));
-    box.append(head, el('div', 'panel-info', 'An old bakery, piece by piece. Every order takes your own flour and baking.'));
-    for (const r of recipesAt('order')) box.append(recipeRow(r, p));
-    box.addEventListener('toggle', () => { ordersOpen = box.open; });
+    head.append(iconSlot(img(furnitureIconUrl(set.pieces.at(-1)!))), el('span', 'workshop-orders-name', set.name), el('span', 'workshop-orders-count', `${setFound(set, p.seen)} / ${set.pieces.length}`));
+    box.append(head, el('div', 'panel-info', set.text));
+    for (const r of recipesAt('order').filter((x) => orderSet(x) === set)) box.append(recipeRow(r, p));
+    box.addEventListener('toggle', () => {
+      if (box.open) ordersOpen = set.id;
+      else if (ordersOpen === set.id) ordersOpen = null;
+    });
     return box;
   };
 
@@ -486,7 +490,7 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       list.append(el('div', 'panel-info', 'Make room furniture or a lantern block for your land. Crafting here costs materials only. Missing ingredients are marked.'));
       const recipes = recipesAt('carpentry');
       if (lanternFirst) recipes.sort((a, b) => Number(b.id === 'lantern_block') - Number(a.id === 'lantern_block'));
-      if (!lanternFirst) list.append(bakehouseOrders(p));
+      if (!lanternFirst) list.append(...ITEM_SETS.map((s) => setOrders(s, p)));
       for (const r of recipes) list.append(recipeRow(r, p));
     } else if (tab === 'dye') {
       list.append(el('div', 'panel-info', 'Boil crops into dye, then tint clear glass with it: 4 glass and 1 dye make 4 stained glass blocks you can see through.'));

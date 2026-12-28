@@ -45,6 +45,8 @@ export const TONE = {
   vineStem: '#7d5340', vineLeaf: '#4f8f39', vineLeafLit: '#79b045', grape: '#5c2f7e', grapeLit: '#74409a', smoked: '#775142', smokedLit: '#86604e', smokedDark: '#614236', forestWool: '#2f5a37', breadCrust: '#b87a48', pewterLit: '#a2a9b3',
   // The old tavern (28 Dec, models/tavernCraft.ts and fittings.ts): worn brown leather, faded oxblood wool, undyed and mud-brown yarn.
   oldOak: '#7f5639', oldOakLit: '#98694a', oldOakDark: '#714c34', oxLeather: '#833c33', leather: '#8d5638', leatherLit: '#b08560', fadedOx: '#7c3a38', fadedOxDark: '#6c3233', fadedOxLit: '#884540', mudWool: '#5f4a3a', undyed: '#b5a68c',
+  // The Velvet Parlour (28 Dec, models/parlour.ts): dark polished oak and gold thread; its velvets are velvetRed, velvetBlue and velvetGreen, its trim gold.
+  lordOak: '#68412d', lordOakLit: '#8a5b41', lordOakDark: '#4b2e21', goldThread: '#c79a4a', velvetGreen: '#1f5a3c', creamWool: '#d8caa6',
 } as const;
 export type Tone = keyof typeof TONE;
 type Axis = 'x' | 'y' | 'z';
@@ -57,7 +59,7 @@ const MADE_OF: Partial<Record<Tone, FinishMat>> = {
   field: 'stone', fieldPale: 'stone', fieldDark: 'stone', dressed: 'stone', mortar: 'stone', brickSmoked: 'stone', gold: 'gold', goldLit: 'gold', copperRose: 'brass', stoneware: 'stone',
   shingle: 'stone', shingleLit: 'stone', pool: 'glass', bark: 'wood', bronze: 'gold', bronzeLit: 'gold', goldBright: 'gold', amethyst: 'gem', amethystLit: 'gem', aqua: 'gem', aquaLit: 'gem',
   graveOak: 'wood', graveOakLit: 'wood', graveOakDark: 'wood', drift: 'wood', driftLit: 'wood', driftDark: 'wood', sea: 'stone', seaPale: 'stone', seaDark: 'stone', pearl: 'pearl', nightPearl: 'pearl', silver: 'silver', silverLit: 'silver', reed: 'wood', reedPale: 'wood', reedGrey: 'wood', cord: 'wood', cordLit: 'wood',
-  heartwood: 'wood', heartwoodLit: 'wood', heartwoodDark: 'wood', ash: 'wood', ashLit: 'wood', smoked: 'wood', smokedLit: 'wood', smokedDark: 'wood', greyOak: 'wood', greyOakLit: 'wood', greyOakDark: 'wood', vineStem: 'wood', ruby: 'gem', sapphire: 'gem', honeyGlass: 'glass', glaze: 'glass', grape: 'glass', grapeLit: 'glass', comb: 'glass', pewterLit: 'silver', oldOak: 'wood', oldOakDark: 'wood', oldOakLit: 'wood',
+  heartwood: 'wood', heartwoodLit: 'wood', heartwoodDark: 'wood', ash: 'wood', ashLit: 'wood', smoked: 'wood', smokedLit: 'wood', smokedDark: 'wood', greyOak: 'wood', greyOakLit: 'wood', greyOakDark: 'wood', vineStem: 'wood', ruby: 'gem', sapphire: 'gem', honeyGlass: 'glass', glaze: 'glass', grape: 'glass', grapeLit: 'glass', comb: 'glass', pewterLit: 'silver', oldOak: 'wood', oldOakDark: 'wood', oldOakLit: 'wood', lordOak: 'wood', lordOakLit: 'wood', lordOakDark: 'wood',
 };
 const matOf = (t: Tone): FinishMat => MADE_OF[t] ?? 'plain';
 const METALS: readonly FinishMat[] = ['iron', 'brass', 'gold', 'silver'];

@@ -43,6 +43,7 @@ import claw2FurnitureData from '../data/furniture/claw2.json';
 import bloomsCuriosFurnitureData from '../data/furniture/bloomsCurios.json';
 import hearthSupperFurnitureData from '../data/furniture/hearthSupper.json';
 import bakehouseFurnitureData from '../data/furniture/bakehouse.json';
+import parlourFurnitureData from '../data/furniture/parlour.json';
 import { APPROACH_REACH_PX, BUILD_CELL, CASHIER_BEHIND_PX, CASK_SLOTS, CELLAR_RACK_MAX_BY_LEVEL, PLACE_FREE_GAP, WALL_WINDOWS_FREE_BACK,
   STAFF_ZONE_DEPTH_PX,
   STAFF_ZONE_SIDE_PX, SNAP, WALL_BAND } from './config.ts';
@@ -101,6 +102,8 @@ export const FURNITURE_TYPES = [
   ...(showpieceFurnitureData as unknown as FurnitureType[]),
   // THE OLD BAKEHOUSE: the first item set, 8 pieces, only from kitchen orders (recipesBakehouse.json; client models/bakehouse.ts, showpieces.ts).
   ...(bakehouseFurnitureData as FurnitureType[]),
+  // THE VELVET PARLOUR: the rich red set, 8 pieces, only from Workshop orders (recipesParlour.json; client models/parlour.ts).
+  ...(parlourFurnitureData as FurnitureType[]),
 ];
 
 const TYPES_BY_ID = new Map(FURNITURE_TYPES.map((t) => [t.id, t]));
