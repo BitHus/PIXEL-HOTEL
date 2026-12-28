@@ -28,6 +28,7 @@ import { setupCompanion3d, type Companion3d } from './pet/companion3d.ts';
 import { setupAvatar3d } from './charMaker/avatar3d.ts';
 import { setupPhoto3d } from './photo/photo3d.ts';
 import { runCharMaker3d } from './charMaker/charMaker3d.ts';
+import { dropEarlyMaker, showMaker, takeEarlyMaker } from './charMaker/earlyMaker3d.ts';
 import { addOldHandSetting } from './game/oldHand3d.ts';
 import { openGame3d } from './core/boot.ts';
 import { showOtherTabCard } from './core/otherTab3d.ts';
@@ -81,7 +82,7 @@ import { setupFishShowTank3d } from './outdoors/fishShowTank3d.ts';
 import { setupBedchamberLife3d } from './room/bedchamberLife3d.ts';
 import { setupInteractive3d } from './room/interactive3d.ts';
 import { StationWork3d, townSparks } from './room/stationWork3d.ts';
-import { REALM_DOOR_ID, WORLD_MODE_KEY, landDoorOn, worldModeOf } from './game/oneWorld.ts';
+import { REALM_DOOR_ID, WORLD_MODE_KEY, landDoorOn, nearRealmDoor, worldModeOf } from './game/oneWorld.ts';
 import { setupForge3d } from './station/forge3d.ts';
 import { setupProgress3d, type Progress3d } from './game/progress3d.ts';
 import { setupRoomDrops3d } from './game/roomDrops3d.ts';
@@ -89,7 +90,7 @@ import { setupRooms3d } from './game/rooms3d.ts';
 import { setHandFor } from './game/toolTake3d.ts';
 import { stageOpen } from './game/stageStore.ts';
 import { placeOfRun, resumeRun3d, setupRuns3d } from './game/runs3d.ts';
-import { fetchPlaces, placeCode, quietMoment } from './game/lazyCode.ts';
+import { createNextPlace, placeCode, quietMoment } from './game/lazyCode.ts';
 import { setupSoundWire3d } from './game/soundWire3d.ts';
 import { apartZoneAt } from './tavern/apartZones3d.ts';
 import { addMenuExtras3d, addResetRow3d, addSettingsRows3d } from './game/settingsRows3d.ts';
@@ -104,7 +105,7 @@ import { setupTavernHud3d } from './game/tavernHud3d.ts';
 import { groundY } from './blocks/blockLayout.ts';
 import { U } from './kit.ts';
 import { buildFarmWorld } from './outdoors/farmScene.ts';
-import { PARK_SHAPE, standable } from '@pixel-hotel/shared';
+import { doorPoint, PARK_SHAPE, standable } from '@pixel-hotel/shared';
 import { buildParkWorld } from './woods/woodsScene.ts';
 import { OwnAvatar3d } from './people/ownAvatar.ts';
 import type { Realm3d } from './realm/realm3d.ts';
@@ -165,7 +166,9 @@ async function start(): Promise<void> {
   runWorldEpoch(storage3d, pageSearch(), Date.now()); // GREAT RESET (api/epoch.ts): an old-world save moves to an archive key, then a new game
   startStepTimings(storage3d, performance.now()); // 2.1
   performance.mark('pb-open');
-  const game = await openGame3d(storage3d, Date.now, Math.random, () => { const made = runCharMaker3d(ui); titleGone(); return made; }, (a) => { opened = a; a.onTakenOver(showOtherTabCard); }, startChoice(storage3d));
+  const game = await openGame3d(storage3d, Date.now, Math.random, () => takeEarlyMaker() ?? showMaker(runCharMaker3d, ui), (a) => { opened = a; a.onTakenOver(showOtherTabCard); }, startChoice(storage3d));
+  if (!game.fresh) dropEarlyMaker(); // FIRST LOAD 6: a game was made in another tab while the maker stood here: that one opens
+  else titleStay(SQUARE_WAIT_MS);
   // START BEHIND YOUR BAR (trial, game/startBar3d.ts): a new bar-start game begins its guide at the tap and its first evening.
   if (game.fresh === 'bar') beginBarStart(storage3d);
   else if (game.fresh) clearBarStart(storage3d);
@@ -501,7 +504,7 @@ async function start(): Promise<void> {
   // F5-10 OLD-HAND START: Settings > Controls 'First-hour guide' (skip / bring back). Owner 18 Dec: a new game always starts the guide, no question.
   addOldHandSetting({ api, menu: hud.menu, ui, toast });
   let placesIn = (): void => {};
-  /** The first place stands and the other places' code is in: the offline worker may fetch the whole game now. */
+  /** The first place stands and the likely next one's code is in: the offline worker may fetch the whole game now. */
   const firstShown = new Promise<void>((done) => (placesIn = done));
   void firstShown.then(() => window.setTimeout(() => stage.quality.startProbe(), PROBE_START_MS)); // 2.9: only with the Auto flag on
   // A1 INSTALLABLE APP (pwa/pwaClient.ts): the service worker (production only), the 'New version' chip, Settings > App rows.
@@ -808,6 +811,12 @@ async function start(): Promise<void> {
     const far = (g: { x: number; y: number }): number => Math.hypot(g.x - me.pos.x, g.y - me.pos.y);
     return v.guests.filter((g) => g.phase === 'order' && v.tray.some((m) => m.item === g.order?.item)).sort((a, b) => far(a) - far(b))[0] ?? null;
   };
+  // FIRST LOAD 6 (game/lazyCode.ts): only the place the player most likely goes to next is fetched ahead.
+  const nextPlace = createNextPlace({
+    inTavern: () => !roomAway() && places.keyNow() === 'shop',
+    nearFrontDoor: () => nearRealmDoor(me.pos, doorPoint(view.room)),
+    quiet: () => quietMoment(() => calm()),
+  });
   startFrameLoop3d({
     api, stage, rig, view, me, panels, first, input, stats, mine, crypt, realm, places, build, blocks, particles, roomDrops, usables, cat, popups, emotes,
     controls: modes.controls,
@@ -818,13 +827,13 @@ async function start(): Promise<void> {
     eyeGround: () => (forge?.scene.on ? forge.scene.ground() : tavern.eyeGround()),
     drawEye: (render) => (forge?.scene.on ? forge.scene.draw(stage.scene, render) : tavern.drawEye(render)),
     pondHand: () => lake.pond.inHand,
-    ticks: [bagLift, (now) => forge?.tick(now), (now) => nearCue.update(now), () => roomHand.update(), (now) => dog?.tick(now), recipes.tick, (now) => first.serving(now, mugFor()), (now) => first.orders(now, tavern.store.view.guests.filter((g) => g.phase === 'order' && g.order !== null), !roomAway() && !tavern.closeUp && !me.c.walking && !rig.freeLooking && !build.busy && panels.open === null), (now) => placedMark.update(now), usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => stationWork.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now), (now) => companion?.tick(now), (now) => dowsing.tick(now), (now) => surprise.update(now)],
+    ticks: [bagLift, (now) => forge?.tick(now), (now) => nearCue.update(now), () => roomHand.update(), (now) => dog?.tick(now), recipes.tick, (now) => first.serving(now, mugFor()), (now) => first.orders(now, tavern.store.view.guests.filter((g) => g.phase === 'order' && g.order !== null), !roomAway() && !tavern.closeUp && !me.c.walking && !rig.freeLooking && !build.busy && panels.open === null), (now) => placedMark.update(now), usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => stationWork.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, nextPlace.tick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now), (now) => companion?.tick(now), (now) => dowsing.tick(now), (now) => surprise.update(now)],
   });
   performance.mark('pb-wired');
-  // The first frame is drawn: the title's last picture goes, and the other places' code comes in behind the tavern.
+  // The first frame is drawn: the title's last picture goes, and the likely next place's code comes in behind it.
   const showFirst = (): void => void requestAnimationFrame(() => requestAnimationFrame(() => {
     titleGone();
-    void fetchPlaces(() => quietMoment(() => calm())).finally(placesIn);
+    void nextPlace.start().finally(placesIn);
     const warm = (o: THREE.Object3D): void => void stage.renderer.compileAsync(o, rig.camera, stage.scene).catch(() => undefined);
     tavern.warmPour(warm);
     if (forge) warm(forge.scene.root);

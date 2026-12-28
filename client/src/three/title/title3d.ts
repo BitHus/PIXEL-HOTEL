@@ -66,6 +66,10 @@ export function titleGone(): void {
   leave = null;
 }
 
+/** The new player's character is made and the tavern is not there yet: the title's last picture comes back, until titleGone(). */
+let comeBack: (() => void) | null = null;
+export const titleWait = (): void => comeBack?.();
+
 function showTitle3d(parent: HTMLElement, ready?: Promise<unknown>): Promise<void> {
   // FIRST LOAD 2 (26 Dec): three.html already shows a picture of THIS scene (#boot-splash, tools/title-poster.mjs). The title fades in over it
   // on the same spot, so the logo stands where it stood (no drop-in on top of a logo that is already there).
@@ -337,10 +341,21 @@ function showTitle3d(parent: HTMLElement, ready?: Promise<unknown>): Promise<voi
         cover.classList.add('on');
         showWaiting(true);
       }
-      leave = () => {
+      let removing = 0;
+      const fade = (): void => {
         root.classList.add('coming');
-        setTimeout(() => root.remove(), GONE_FADE_MS);
+        removing = window.setTimeout(() => root.remove(), GONE_FADE_MS);
       };
+      comeBack = () => {
+        if (leave) return;
+        window.clearTimeout(removing);
+        cover.classList.remove('on');
+        if (!root.isConnected) parent.appendChild(root);
+        void root.offsetWidth; // from clear, so it fades in
+        root.classList.remove('coming');
+        leave = fade; // no longest stay here: the game's code may still be on its way (main.ts starts the clock)
+      };
+      leave = fade;
       titleStay(STAY_MAX_MS);
       setTimeout(resolve, SETTLE_MS);
     };

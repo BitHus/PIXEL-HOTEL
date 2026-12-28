@@ -41,7 +41,7 @@ const settle = (): void => { for (const f of waiting.splice(0)) f(); };
 let asked = false;
 /**
  * Fetches the picture, once. It is 1.7 MB, more than all code of the game, so it does not load with the code (27 Dec): the first block face
- * that is drawn asks for it (onFaceSheet), and otherwise fetchPlaces() (game/lazyCode.ts) does, after the first place stands.
+ * that is drawn asks for it (onFaceSheet), and otherwise createNextPlace() (game/lazyCode.ts) does, with the code of your land.
  */
 export function loadFaceSheet(): void {
   if (asked || typeof Image === 'undefined' || typeof document === 'undefined') return;
