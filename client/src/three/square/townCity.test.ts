@@ -6,7 +6,7 @@ import { BUILD_CELL, isCanalWater, isPaletteName, SQUARE_FOLK_MAX, SQUARE_H, SQU
 import { awning, AWNING_CLOTHS, AWNING_EDGE, AWNING_FRONT, AWNING_SHAPES, awningProfile } from './stallAwning3d.ts';
 import { buildStall, STALL_MODELS } from './stallModels3d.ts';
 import { canalHole, wheelPose, WATER_Y } from './townCanal3d.ts';
-import { ARCH_FADE_AVATAR_CELLS, archFade, blockHides, FADE_OPACITY, followTownBlock, setTownAvatar, stepTownFade, townBlocks, type FadeBlock } from './townFade3d.ts';
+import { ARCH_FADE_AVATAR_CELLS, archFade, blockHides, FADE_OPACITY, followTownBlock, GUIDE_FADE_CELLS, guideHides, setTownAvatar, stepTownFade, townBlocks, type FadeBlock } from './townFade3d.ts';
 import { townGroundGeometry } from './townGround3d.ts';
 import { PAT } from '../nature/paint3d.ts';
 import { chimneyTop, facadeBox, houseBounds, houseFacade } from './townHouses3d.ts';
@@ -170,6 +170,18 @@ describe('TM7 the foreground fade', () => {
     expect(blockHides(false, boxes, null, SE)).toBe(false);
     // Seen from the other side (the camera turned half round) the same spot is in front of the house.
     expect(blockHides(false, boxes, behind, { x: -SE.x, z: -SE.z })).toBe(false);
+  });
+
+  it('a house in front of the door the guide points at is see-through, while you are near enough to see that door', () => {
+    const guard = TOWN.buildings.find((b) => b.name === 'Guard house')!;
+    const boxes = [houseBounds(guard)];
+    const door = { x: guard.col - 0.8, z: guard.row - 0.8 };
+    const near = { x: door.x - 6, z: door.z };
+    expect(blockHides(false, boxes, near, SE)).toBe(false); // you yourself are in plain view
+    expect(guideHides(false, boxes, near, door, SE)).toBe(true);
+    expect(guideHides(false, boxes, near, door, { x: -SE.x, z: -SE.z })).toBe(false); // seen from the door's own side
+    expect(guideHides(false, boxes, { x: door.x - GUIDE_FADE_CELLS - 3, z: door.z }, door, SE)).toBe(false);
+    expect(guideHides(false, boxes, near, null, SE)).toBe(false);
   });
 
   it('SQ2 ARCH ROOFS: at the arch arrival (looking north) the house blocks in front of you by the arch fade; behind you, far, or once you walked on they do not', () => {
