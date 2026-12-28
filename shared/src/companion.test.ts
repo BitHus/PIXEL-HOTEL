@@ -1,7 +1,7 @@
 // L2c the carnival pet that follows you: out / away, only a pet you own, nothing in the wallet, bag or ledger moves.
 import { describe, expect, it } from 'vitest';
 import { companionOut, isCompanionPet, setCompanion } from './companion.ts';
-import { CARNIVAL_PET_IDS } from './config.ts';
+import { CARNIVAL_PET_IDS, COMPANION_PET_IDS } from './config.ts';
 import type { GameState } from './gameState.ts';
 import { createNewPlayer } from './newPlayer.ts';
 import type { MaterialId } from './types.ts';
@@ -12,8 +12,9 @@ const withPet = (id: string, n = 1): GameState => {
 };
 
 describe('carnival pet companion', () => {
-  it('only the three carnival pets follow', () => {
-    for (const id of CARNIVAL_PET_IDS) expect(isCompanionPet(id)).toBe(true);
+  it('only the three carnival pets and the kiwi follow', () => {
+    for (const id of COMPANION_PET_IDS) expect(isCompanionPet(id)).toBe(true);
+    expect(COMPANION_PET_IDS).toEqual([...CARNIVAL_PET_IDS, 'pet_kiwi']);
     expect(isCompanionPet('wood')).toBe(false);
   });
   it('a new save has nobody out', () => {

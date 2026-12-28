@@ -98,7 +98,9 @@ export function useItem(state: GameState, uid: number, minuteOfDay: number, rng:
       const on = !isOn(item);
       const text =
         type.use === 'fire'
-          ? on ? 'The fire crackles back to life.' : 'You bank the fire down to embers.'
+          ? type.id === 'stone_dragon'
+            ? on ? 'The dragon breathes fire.' : 'The dragon holds its breath.'
+            : on ? 'The fire crackles back to life.' : 'You bank the fire down to embers.'
           : toggleUseText(type.name, on);
       return { state: { ...state, items: state.items.map((i) => (i.uid === uid ? { ...i, on } : i)) }, result: { kind: type.use, on, text } };
     }

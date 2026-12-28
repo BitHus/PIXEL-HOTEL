@@ -2,12 +2,12 @@
 // (Player.materials, tradeable like every item); Player.companion only says which one walks with you. Out = it follows the own avatar
 // (client three/pet/); put away = back in the bag only (it never left it). A pet you no longer own is never shown. Pure; nothing in the
 // wallet, bag or ledger moves. Optional field, no SAVE bump (a save without it = nobody out).
-import { CARNIVAL_PET_IDS } from './config.ts';
+import { COMPANION_PET_IDS } from './config.ts';
 import type { GameState } from './gameState.ts';
 import type { MaterialId, Player } from './types.ts';
 
-/** True for the carnival's follower pets (config CARNIVAL_PET_IDS). */
-export const isCompanionPet = (id: string): boolean => CARNIVAL_PET_IDS.includes(id);
+/** True for a follower pet: the three of the carnival and the kiwi (config COMPANION_PET_IDS). */
+export const isCompanionPet = (id: string): boolean => COMPANION_PET_IDS.includes(id);
 
 /** How many of this pet the bag holds. */
 const owned = (player: Player, id: string): number => player.materials[id as MaterialId] ?? 0;

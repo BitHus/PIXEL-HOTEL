@@ -698,6 +698,15 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     const prize = el('div', 'trophy-prize');
     prize.append(el('span', '', 'Prize: '), rankName('span', 'trophy-prize-name', r.trophyName, r.trophy));
     box.append(prize, el('div', 'trophy-hint', r.hint));
+    if (r.feats) {
+      const list = el('div', 'trophy-feats');
+      for (const f of r.feats) {
+        const line = el('div', `trophy-feat${f.have >= f.need ? ' done' : ''}`);
+        line.append(el('span', '', f.label), el('span', 'trophy-count', f.have >= f.need ? 'Done' : `${f.have} / ${f.need}`));
+        list.appendChild(line);
+      }
+      box.appendChild(list);
+    }
     const set = getTrophySet(r.id);
     if (r.state !== 'locked' || !set || !trophyFacts) return box;
     const missing = trophyMissing(trophyFacts, set);
@@ -732,7 +741,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     }
     const side = el('div', 'trophy-side');
     side.append(r.state === 'ready' ? takeButton(r) : el('span', 'trophy-count', r.state === 'later' ? '' : trophyCount(r)));
-    row.append(icon(furnitureIconUrl(r.trophy), r.state === 'taken'), main, side);
+    row.append(icon(isMaterialId(r.trophy) ? iconUrl({ kind: 'material', id: r.trophy }) : furnitureIconUrl(r.trophy), r.state === 'taken'), main, side);
     const open = unfolded.has(r.id);
     row.tabIndex = 0;
     row.setAttribute('role', 'button');
@@ -773,7 +782,13 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
       steps.appendChild(box);
     }
     head.replaceChildren(el('div', 'catalog-name', 'Trophies'), line, steps, el('div', 'panel-info', 'Complete a set to earn its trophy. Tap a row to see what is missing.'));
-    grid.replaceChildren(...sets.flatMap(trophyRow));
+    const showpieces = trophyRows.filter((r) => r.kind === 'showpiece');
+    const title = (name: string): HTMLElement => {
+      const t = el('div', 'book-group');
+      t.append(el('span', 'book-group-name', name));
+      return t;
+    };
+    grid.replaceChildren(title('Showpieces'), ...showpieces.flatMap(trophyRow), title('Sets'), ...sets.flatMap(trophyRow));
     mark(tab);
   };
 

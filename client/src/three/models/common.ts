@@ -5,7 +5,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PALETTE_NAMES, type FurnitureType, type PaletteName } from '@pixel-hotel/shared';
 import type { FlameLook } from '../fx/flame3d.ts';
-import { flame, mat, matLook, U } from '../kit.ts';
+import { flame, flames, mat, matLook, U } from '../kit.ts';
 import { liteLook } from '../room/mergeStatic.ts';
 import { finishNeeds, holdFinish, runSteps, type Steps } from './finish.ts';
 import { type LeanPart, registerLean } from './leanTwin.ts';
@@ -117,15 +117,15 @@ export function candle(p: THREE.Object3D, x: number, y: number, z: number, h = 0
   fire(p, x, y + h, z, 0.055, light, 3);
 }
 
-/** A flame placeholder: each placed model gets a real kit flame() here (light 0 = no point light). */
-export function fire(p: THREE.Object3D, x: number, y: number, z: number, size: number, light = 0, range = 3.5, look?: FlameLook): void {
+/** A flame placeholder: each placed model gets a real kit flame() here (light 0 = no point light; tilt = leaning forward, radians). */
+export function fire(p: THREE.Object3D, x: number, y: number, z: number, size: number, light = 0, range = 3.5, look?: FlameLook, tilt = 0): void {
   const o = new THREE.Object3D();
   o.position.set(x, y, z);
-  o.userData.fire = { size, light, range, ...(look ? { look } : {}) };
+  o.userData.fire = { size, light, range, ...(look ? { look } : {}), ...(tilt ? { tilt } : {}) };
   p.add(o);
 }
 
-interface Fire { x: number; y: number; z: number; size: number; light: number; range: number; look?: FlameLook }
+interface Fire { x: number; y: number; z: number; size: number; light: number; range: number; look?: FlameLook; tilt?: number }
 
 /** True when `a` is `o` or one of its parents. */
 function under(o: THREE.Object3D, a: THREE.Object3D): boolean {
@@ -288,6 +288,7 @@ export function instance(key: string, build: (g: THREE.Group) => void): THREE.Gr
   const g = t.clone();
   for (const f of t.userData.fires as Fire[]) {
     flame(g, f.x, f.y, f.z, f.size, f.light, f.range, f.look);
+    if (f.tilt) flames[flames.length - 1]!.mesh.rotation.x = f.tilt;
   }
   return g;
 }

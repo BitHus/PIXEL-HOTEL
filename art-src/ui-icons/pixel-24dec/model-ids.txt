@@ -263,6 +263,7 @@ flower_crown_seed
 folding_screen
 food_counter
 footlights
+frog_butler
 frost_brick_seed
 frost_cider_seed
 frost_fern
@@ -546,6 +547,7 @@ peddler_hat
 peddler_pack
 pet_basket
 pet_ember_mouse
+pet_kiwi
 pet_lantern_moth
 pet_pocket_dragon
 pewter_rack
@@ -729,6 +731,7 @@ stone_brick_post_seed
 stone_brick_slab_seed
 stone_brick_stairs_seed
 stone_bricks_seed
+stone_dragon
 stone_fireplace
 stone_planter
 stone_post_seed

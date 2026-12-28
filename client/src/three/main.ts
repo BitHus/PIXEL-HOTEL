@@ -113,6 +113,7 @@ import { setupDowsing3d } from './game/dowsing3d.ts';
 import { setupPlacedMark3d } from './game/placedMark3d.ts';
 import { RoomView3d } from './room/roomView.ts';
 import { loadPlaygroundFurniture, onPlaygroundFurniture, PLAYGROUND_IDS } from './models/playgroundFurniture.ts';
+import { loadShowpiece, onShowpiece, SHOWPIECE_IDS } from './models/showpieces.ts';
 import { runTitle3d, titleGone, titleStay } from './title/title3d.ts';
 import { playArrival3d } from './title/arrival3d.ts';
 import { registerShapeWorld, registerWorld } from './world.ts';
@@ -193,8 +194,10 @@ async function start(): Promise<void> {
   const { room, items, avatars } = game.room;
 
   // FIRST LOAD 5: a player who owns one of the late pieces sees it at once: its shape comes in now, and a tavern that has one waits for it.
-  const latePieces = items.filter((i) => PLAYGROUND_IDS.has(i.typeId));
-  const lateFurniture = latePieces.length ? loadPlaygroundFurniture().catch(() => undefined) : null;
+  const latePieces = items.filter((i) => PLAYGROUND_IDS.has(i.typeId) || SHOWPIECE_IDS.has(i.typeId));
+  const lateFurniture = latePieces.length
+    ? Promise.all([...new Set(latePieces.map((i) => i.typeId))].map((id) => (PLAYGROUND_IDS.has(id) ? loadPlaygroundFurniture() : loadShowpiece(id)).catch(() => undefined)))
+    : null;
   if (lateFurniture && !squareFirst && latePieces.some((i) => i.roomId === room.id)) await Promise.race([lateFurniture, new Promise((ok) => setTimeout(ok, LATE_FURNITURE_MS))]);
   performance.mark('pb-stage');
   const stage = createStage(host, new THREE.Vector3(room.w / U / 2, 0.6, room.h / U / 2));
@@ -208,6 +211,7 @@ async function start(): Promise<void> {
   performance.mark('pb-room');
   const view = new RoomView3d(stage.scene, room, items, squareFirst);
   onPlaygroundFurniture(() => view.redrawLate());
+  onShowpiece(() => view.redrawLate());
   /** Window glass and the world's own night pieces follow night and day (also after every room redraw). */
   // The lit glass (lanterns, sconces, windows) wakes with the hall fire.
   const lightGlass = (): void => void (view.world.windowGlass.emissiveIntensity = (stage.night ? 1.3 : 0.15) * warmShare(stage.warmth, 0.25));

@@ -22,13 +22,14 @@ import { FURNITURE_TYPES, getFurnitureType } from './furniture.ts';
 import { isGoldPiece } from './goldFurni.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
-import { MATERIAL_TYPES } from './materials.ts';
+import { MATERIAL_TYPES, getMaterialType, isMaterialId } from './materials.ts';
 import { RETIRED_BAR_TYPES } from './modularBar.ts';
 import { LANDMARKS } from './realm/landmarks.ts';
 import { LANTERN_HUNT_COUNT, lanternsFound } from './realm/lanternHunt.ts';
 import { LIFE_FLAGS_DEFAULT } from './realm/lifeFlags.ts';
 import { isRareFindPiece } from './rareFinds.ts';
 import { setPieceOf } from './surprise.ts';
+import { titleProgress, type TitleRule } from './titles.ts';
 import { RETIRED_TABLE } from './retireRoundTable.ts';
 import { enemyKey } from './seen.ts';
 import { isTrophy } from './trophyIds.ts';
@@ -81,6 +82,22 @@ export interface TrophyBarrel {
   need: number | 'all';
 }
 
+/** One thing a showpiece asks: counted from what the save already keeps, so everything done before counts. */
+export type FeatRule = TitleRule | { kind: 'crops'; min: number } | { kind: 'splices'; min: number };
+/** SHOWPIECES (28 Dec): big things that are only earned, by doing every feat. No chance, no end date, never for sale. */
+export interface Showpiece {
+  id: string;
+  /** What it gives: a furniture type id, or a pet (a material id). */
+  prize: string;
+  hint: string;
+  feats: { label: string; rule: FeatRule }[];
+}
+export interface FeatRow {
+  label: string;
+  have: number;
+  need: number;
+}
+
 /** The page's switches that sets may need (the client passes ?life=1 in; the default = the config values). */
 export interface TrophyFlags {
   claw: boolean;
@@ -99,6 +116,7 @@ export function trophiesEnabledOf(query: string | null, enabled: boolean = TROPH
 
 const SETS = data.sets as TrophySet[];
 export const TROPHY_BARRELS = data.barrels as TrophyBarrel[];
+export const SHOWPIECES = data.showpieces as Showpiece[];
 
 export function trophySets(): readonly TrophySet[] {
   return SETS;
@@ -246,12 +264,30 @@ export function barrelState(state: TrophyFacts, barrel: TrophyBarrel, flags: Rea
   return trophiesTaken(state) >= barrel.need ? 'ready' : 'locked';
 }
 
+const CROP_IDS: readonly string[] = MATERIAL_TYPES.filter((m) => m.group === 'crop').map((m) => m.id);
+
+function featCount(state: GameState, rule: FeatRule): number {
+  if (rule.kind === 'splices') return state.player.splicesFound?.length ?? 0;
+  if (rule.kind === 'crops') return CROP_IDS.reduce((n, id) => n + (state.player.seen[id]?.count ?? 0), 0);
+  return titleProgress(state, rule);
+}
+
+/** Every feat of a showpiece with how far the player is (never more than it asks). */
+export function showpieceFeats(state: GameState, s: Showpiece): FeatRow[] {
+  return s.feats.map((f) => ({ label: f.label, have: Math.min(f.rule.min, featCount(state, f.rule)), need: f.rule.min }));
+}
+
+export function showpieceState(state: GameState, s: Showpiece): 'locked' | 'ready' | 'taken' {
+  if (state.player.seen[s.prize] !== undefined) return 'taken';
+  return showpieceFeats(state, s).every((f) => f.have >= f.need) ? 'ready' : 'locked';
+}
+
 /** One row of the Book's Trophies list. */
 export interface TrophyRow {
-  kind: 'set' | 'barrel';
-  /** The set id, or the barrel's trophy id. */
+  kind: 'set' | 'barrel' | 'showpiece';
+  /** The set id, the barrel's trophy id or the showpiece's id. */
   id: string;
-  /** The trophy furniture type id (what claimTrophy gives). */
+  /** What claimTrophy gives: a furniture type id, or a pet (a material id). */
   trophy: string;
   /** The set name ("Fish") or the barrel's name. */
   name: string;
@@ -265,12 +301,14 @@ export interface TrophyRow {
   total: number;
   /** Taken: when (Player.seen[trophy].firstSeenAt). */
   earnedAt?: number;
+  /** A showpiece: what it asks and how far you are (found / total count the feats done). */
+  feats?: FeatRow[];
 }
 
 const STATE_ORDER: Record<TrophyState, number> = { ready: 0, locked: 1, taken: 2, later: 3 };
 
-/** The Book's rows: sets (ready first, then locked by percent, then taken, then later), then the three barrels. A retired set shows only when taken or ready. */
-export function trophyList(state: TrophyFacts, flags: Readonly<TrophyFlags> = TROPHY_FLAGS_DEFAULT): TrophyRow[] {
+/** The Book's rows: sets (ready first, then locked by percent, then taken, then later), then the three barrels, then the showpieces. A retired set shows only when taken or ready. */
+export function trophyList(state: GameState, flags: Readonly<TrophyFlags> = TROPHY_FLAGS_DEFAULT): TrophyRow[] {
   const earned = (trophy: string) => state.player.seen[trophy]?.firstSeenAt;
   const shown = SETS.filter((s) => s.retired !== true || trophyState(state, s, flags) !== 'later');
   const sets = shown.map((s): TrophyRow => {
@@ -291,23 +329,34 @@ export function trophyList(state: TrophyFacts, flags: Readonly<TrophyFlags> = TR
     const hint = b.need === 'all' ? 'Earn every trophy that is open.' : `Earn ${b.need} trophies.`;
     return { kind: 'barrel', id: b.trophy, trophy: b.trophy, name: t.name, trophyName: t.name, metal: b.metal, rank: t.rank, hint, state: barrelState(state, b, flags), found, total, ...(at !== undefined ? { earnedAt: at } : {}) };
   });
-  return [...sets, ...barrels];
+  const showpieces = SHOWPIECES.map((s): TrophyRow => {
+    const t = isMaterialId(s.prize) ? getMaterialType(s.prize) : getFurnitureType(s.prize);
+    const at = earned(s.prize);
+    const feats = showpieceFeats(state, s);
+    return { kind: 'showpiece', id: s.id, trophy: s.prize, name: t.name, trophyName: t.name, metal: 'gold', rank: t.rank, hint: s.hint, state: showpieceState(state, s), found: feats.filter((f) => f.have >= f.need).length, total: feats.length, feats, ...(at !== undefined ? { earnedAt: at } : {}) };
+  });
+  return [...sets, ...barrels, ...showpieces];
 }
 
 /** How many trophies are ready to take (the Book button's dot). */
-export function trophyReadyCount(state: TrophyFacts, flags: Readonly<TrophyFlags> = TROPHY_FLAGS_DEFAULT): number {
+export function trophyReadyCount(state: GameState, flags: Readonly<TrophyFlags> = TROPHY_FLAGS_DEFAULT): number {
   return trophyList(state, flags).filter((r) => r.state === 'ready').length;
 }
 
 /**
  * Takes a READY trophy: its piece into the bag through the ledger (reason 'trophy', one furniture item, no gems, no gold). `id` = a set id or
- * a trophy furniture id (sets and barrels). Null unless ready. Idempotent: the same step writes Player.seen[trophy], so a second claim is 'taken'.
+ * a trophy furniture id (sets and barrels) or a showpiece's id. Null unless ready. Idempotent: the same step writes Player.seen[trophy], so a second claim is 'taken'.
  */
 export function claimTrophy(state: GameState, id: string, at: number, flags: Readonly<TrophyFlags> = TROPHY_FLAGS_DEFAULT): GameState | null {
   const set = SETS.find((s) => s.id === id || s.trophy === id);
   if (set) {
     if (trophyState(state, set, flags) !== 'ready') return null;
     return applyChange(state, { reason: 'trophy', addFurniture: [set.trophy], note: `trophy ${set.id}` }, at);
+  }
+  const show = SHOWPIECES.find((s) => s.id === id);
+  if (show) {
+    if (showpieceState(state, show) !== 'ready') return null;
+    return applyChange(state, { reason: 'trophy', ...(isMaterialId(show.prize) ? { materials: { [show.prize]: 1 } } : { addFurniture: [show.prize] }), note: `showpiece ${show.id}` }, at);
   }
   const barrel = TROPHY_BARRELS.find((b) => b.trophy === id);
   if (!barrel || barrelState(state, barrel, flags) !== 'ready') return null;
