@@ -139,12 +139,28 @@ const BUILD: Record<string, (p: P, x: number, z: number, w: number, d: number, s
       posyLeaves(p, x + dx, 0.34 * s, z + dz, 0.27 * s, seed + (s === 1 ? 0 : 3), look, 3);
     }
   },
-  /** A stack of split firewood between two stakes. */
+  /** A stack of round logs between two stakes, bark outside and pale ends (28 Dec: it was four straight planks). */
   woodpile(p, x, z, _w, _d, seed, snow) {
-    for (const s of [-1, 1]) box(p, 0.06, 0.7, 0.06, 'walnut', x + s * 0.4, 0, z, 0);
-    for (let k = 0; k < 3; k++) box(p, 0.72, 0.17, 0.42 - k * 0.03, k % 2 ? 'tan' : 'oak', x, k * 0.18, z, 0);
-    box(p, 0.72, 0.04, 0.44, seed % 2 ? 'sand' : 'tan', x, 0.54, z, 0);
-    if (snow) pillow(p, 0.8, 0.5, 0.17, x, 0.57, z, seed);
+    for (const s of [-1, 1]) boxFaces(p, 0.07, 0.72, 0.07, 'walnut', x, 0, z + s * 0.36, [0, 1, s > 0 ? 4 : 5]);
+    const R = 0.125;
+    [3, 2, 1].forEach((n, row) => {
+      for (let i = 0; i < n; i++) {
+        const [cy, cz, k] = [R + row * 0.21, z + (i - (n - 1) / 2) * 0.235, seed + i * 3 + row * 5];
+        const [a, b] = [x - 0.36 - (k % 3) * 0.025, x + 0.36 + (k % 4) * 0.02];
+        const at = (q: number, u: number): readonly [number, number, number] => { const t = (q / 5) * Math.PI * 2 + 0.3 * (k % 3); return [u, cy + Math.cos(t) * R, cz + Math.sin(t) * R]; };
+        for (let q = 0; q < 5; q++) {
+          if (row === 0 && i === 1) break; // the middle log below: the others lie over its bark
+          const t = ((q + 0.5) / 5) * Math.PI * 2 + 0.3 * (k % 3);
+          if (Math.cos(t) < -0.45) continue; // its underside
+          painted(poly(p, tint('walnut', 'oak', 0.25 + (k % 3) * 0.2), [at(q, a), at(q + 1, a), at(q + 1, b), at(q, b)], [0, Math.cos(t), Math.sin(t)]), 'planks');
+        }
+        for (const [u, s] of [[a, -1], [b, 1]] as const) {
+          const tone = tint('sand', 'tan', 0.3 + (k % 3) * 0.2);
+          poly(p, tone, [at(0, u), at(1.25, u), at(2.5, u), at(3.75, u)], [s, 0, 0]);
+        }
+      }
+    });
+    if (snow) pillow(p, 0.8, 0.5, 0.17, x, 0.6, z, seed);
   },
   /** A small round tavern table with two mugs and a stool. */
   table(p, x, z) {
@@ -332,22 +348,33 @@ export function washingLine(p: P, line: TownLine, index: number): void {
   const top = 2.75;
   const sag = 0.22;
   const n = Math.max(3, Math.round(len / 0.55));
-  const cloths: PaletteName[] = ['white', 'cream', 'sky', 'rose', 'butter', 'white', 'lime', 'orchid'];
+  // 28 DEC (audit: "flat squares, like sticky notes"): linen shirts, breeches, an apron, a sheet and stockings in washed-out dyes.
+  const dyes: Tone[] = [tint('cream', 'sand', 0.25), tint('crimson', 'silver', 0.42), tint('white', 'silver', 0.3), tint('navy', 'silver', 0.45), tint('sand', 'tan', 0.35), tint('forest', 'silver', 0.35)];
   for (let i = 0; i < n; i++) {
     const u0 = i / n;
     const u1 = (i + 1) / n;
     const y0 = top - Math.sin(u0 * Math.PI) * sag;
     const y1 = top - Math.sin(u1 * Math.PI) * sag;
-    const seg = box(g, 0.025, 0.025, Math.hypot(len / n, y1 - y0), 'tan', 0, 0, 0, 0);
+    const seg = boxFaces(g, 0.03, 0.03, Math.hypot(len / n, y1 - y0), 'tan', 0, 0, 0, [0, 1, 2]);
     seg.position.set(0, (y0 + y1) / 2, ((u0 + u1) / 2) * len);
     seg.rotation.x = -Math.atan2(y1 - y0, len / n);
     if (i === 0 || i === n - 1) continue;
-    const h = 0.34 + hash2(index, i, 3) * 0.3;
-    const cw = (len / n) * 0.74;
-    for (const s of [1, -1]) {
-      const c = plate(g, cw, h, cloths[(index * 3 + i) % cloths.length]!, 0, (y0 + y1) / 2 - h - 0.02, ((u0 + u1) / 2) * len, s === 1 ? 'x+' : 'x-');
-      c.castShadow = true;
-    }
+    const [yt, zm] = [(y0 + y1) / 2, ((u0 + u1) / 2) * len];
+    const dye = dyes[(index * 2 + i) % dyes.length]!;
+    // One flat piece of cloth, both sides: corners as [along the line, down from it].
+    const cloth = (pts: readonly (readonly [number, number])[], tone = dye): void => {
+      for (const s of [1, -1]) {
+        const m = poly(g, tone, pts.map(([z, d]) => [s * 0.004 + Math.max(0, d - 0.1) * 0.12, yt - d, zm + z] as const), [s, 0, 0]);
+        m.castShadow = s === 1;
+        m.name = 'cloth';
+      }
+    };
+    const kind = (index + i) % 5;
+    if (kind === 0) { cloth([[-0.15, 0.02], [0.15, 0.02], [0.17, 0.5], [-0.17, 0.48]]); for (const s of [-1, 1]) cloth([[s * 0.15, 0.02], [s * 0.15, 0.17], [s * 0.27, 0.36], [s * 0.31, 0.27]]); }
+    else if (kind === 1) for (const s of [-1, 1]) cloth([[0, 0.02], [s * 0.15, 0.02], [s * 0.19, 0.52], [s * 0.05, 0.5]]);
+    else if (kind === 2) cloth([[-0.23, 0.02], [0.23, 0.02], [0.22, 0.66], [-0.24, 0.62]], dyes[2]!);
+    else if (kind === 3) for (const s of [-1, 1]) { cloth([[s * 0.1 - 0.045, 0.02], [s * 0.1 + 0.045, 0.02], [s * 0.1 + 0.05, 0.36], [s * 0.1 - 0.04, 0.36]]); cloth([[s * 0.1 - 0.04, 0.27], [s * 0.1 + 0.05, 0.27], [s * 0.1 + 0.13, 0.4], [s * 0.1 - 0.04, 0.36]]); }
+    else cloth([[-0.11, 0.02], [0.11, 0.02], [0.2, 0.46], [-0.2, 0.48]]);
   }
   p.add(g);
 }

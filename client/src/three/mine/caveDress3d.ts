@@ -12,6 +12,7 @@ import { mist } from './mineMist3d.ts';
 import { glowTexture } from '../square/townNight3d.ts';
 import { floorLook } from './mineMood.ts';
 import type { ShaftLook } from './shaftLook.ts';
+import { dripstone, prism, rubble, toadstool, tone, type CapTones } from './caveShapes3d.ts';
 
 type Part = THREE.BufferGeometry;
 
@@ -50,13 +51,16 @@ export function merge(parts: Part[]): THREE.BufferGeometry {
 const cone = (r: number, h: number, sides = 5): THREE.BufferGeometry => new THREE.CylinderGeometry(0.015, r, h, sides, 1).translate(0, h / 2, 0);
 const boxG = (w: number, h: number, d: number): THREE.BufferGeometry => new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0);
 
-/** A clump of three round-capped mushrooms (stalk and / or cap colour; null = leave that part out). */
-function caps(stalk: string | null, cap: string | null, k: number): Part[] {
-  return ([[0, 0, 0.3, 0.19], [0.2, 0.08, 0.18, 0.13], [-0.16, 0.13, 0.14, 0.11]] as const).flatMap(([x, z, h, r]) => [
-    ...(stalk ? [part(new THREE.CylinderGeometry(r * 0.35 * k, r * 0.42 * k, h * k, 6).translate(0, (h * k) / 2, 0), stalk, x, 0, z)] : []),
-    ...(cap ? [part(new THREE.SphereGeometry(r * k, 8, 3, 0, Math.PI * 2, 0, Math.PI / 2), cap, x, h * k, z)] : []),
-  ]);
-}
+/** What a clump is made of: earth caps, glowing caps, and the shaft's giants (teal at the rim, pale green on top). */
+const EARTH_CAP: CapTones = { rim: '#5e2a1f', mid: '#93482c', top: '#c98a52', gill: '#ecd3a4', gillDark: '#8d6446', stalk: '#e8d5b7', spot: '#f0dfbd' };
+const GLOW_CAP: CapTones = { rim: '#0b6f9c', mid: '#1fa9cf', top: '#a6f0f2', gill: '#8fdcec', gillDark: '#2b6d92', stalk: '#aab8cc', spot: '#eafcff' };
+const GIANT_CAP: CapTones = { rim: '#0d5350', mid: '#23876b', top: '#7fcf7c', gill: '#a9c98a', gillDark: '#3d5c48', stalk: '#d9cfb2', spot: '#d3ef9f' };
+
+/** A clump of three mushrooms, each with its own lean, turn and age (`k` = size). */
+const clump = (c: CapTones, k: number, spots: number, sides: number): [Part[], Part[]] => {
+  const all = ([[0, 0, 0.3, 0.2, 0.1, 0.6, 0.62], [0.21, 0.09, 0.19, 0.13, 0.3, 0.4, 0.8], [-0.16, 0.14, 0.13, 0.1, 0.35, 2.6, 0.95]] as const).map(([x, z, h, r, lean, way, dome], i) => toadstool({ x: x * k, z: z * k, h: h * k, r: r * k, lean, way, dome, sides: i ? sides - 1 : sides, spots: i ? Math.floor(spots / 2) : spots, seed: i + 2, skirt: i === 0 && spots > 0 }, c));
+  return [all.map((m) => m[0]), all.map((m) => m[1])];
+};
 
 const picked = new Map<string, { stalks: THREE.BufferGeometry; caps: THREE.BufferGeometry }>();
 /** M4: a clump you can PICK: fatter than the dressing's, with pale spots on its caps (cached). */
@@ -64,9 +68,8 @@ export function capGeometry(cap: 'brown_cap' | 'glowcap'): { stalks: THREE.Buffe
   let g = picked.get(cap);
   if (g) return g;
   const glow = cap === 'glowcap';
-  const k = glow ? 1.7 : 1.6;
-  const spots = ([[0.02, 0.18, 0.05, 0.05], [-0.09, 0.14, 0.06, 0.04], [0.08, 0.13, -0.08, 0.045], [0.22, 0.09, 0.12, 0.035]] as const).map(([x, y, z, r]) => part(new THREE.SphereGeometry(r * k, 5, 3), hex(glow ? 'white' : 'cream'), x * k, (x > 0.2 ? 0.18 : 0.3) * k + y * k * 0.92, z * k));
-  g = { stalks: merge(caps(hex(glow ? 'silver' : 'cream'), null, k)), caps: merge([...caps(null, hex(glow ? 'cyan' : 'rust'), k), ...spots]) };
+  const [stalks, tops] = clump(glow ? GLOW_CAP : EARTH_CAP, glow ? 1.7 : 1.6, 4, 9);
+  g = { stalks: merge(stalks), caps: merge(tops) };
   picked.set(cap, g);
   return g;
 }
@@ -80,6 +83,7 @@ function models(): Record<DressKind, [Part[], Part[]]> {
   const oak = hex('oak');
   const outline = hex('outline');
   const white = hex('white');
+  const [earthCaps, glowCaps] = [clump(EARTH_CAP, 0.7, 0, 7), clump(GLOW_CAP, 0.7, 0, 7)];
   // R21-LOOK-W10: one cell of cart track (rails along z, three sleepers), flat on the floor; the buffer stop adds two posts, a beam
   // across and two braces at +z. 72 and 132 triangles.
   const rails = (): Part[] => [
@@ -100,16 +104,26 @@ function models(): Record<DressKind, [Part[], Part[]]> {
       ],
       [],
     ],
-    stalagmite: [[part(cone(0.18, 0.85), white), part(cone(0.12, 0.5), white, 0.18, 0, 0.08), part(cone(0.09, 0.34), white, -0.15, 0, -0.1)], []],
+    // Three dripstones grown from one foot, in wet collars; the instance colour is the band's stone.
+    stalagmite: [
+      [
+        dripstone({ x: 0, z: 0, r: 0.2, h: 0.86, tiers: 4, sides: 7, seed: 1, lean: [0.06, 0.02] }),
+        dripstone({ x: 0.2, z: 0.1, r: 0.14, h: 0.44, tiers: 3, sides: 6, seed: 2, lean: [0.16, 0.1] }),
+        dripstone({ x: -0.17, z: 0.08, r: 0.11, h: 0.25, tiers: 2, sides: 6, seed: 3, lean: [-0.2, 0.1] }),
+        rubble([[0.07, -0.21, 0.08], [-0.2, -0.12, 0.06], [0.03, 0.24, 0.055]], tone('#c9c0b8'), 2),
+      ],
+      [],
+    ],
     // M1 22 DEC, per band: fat brown caps in the earth, tall glowing caps in the quartz, a glowing crack in the obsidian floor.
     // M4: smaller than the caps you can pick (capGeometry), so the two are never mistaken.
-    brown_cap: [caps(hex('tan'), hex('walnut'), 0.65), []],
-    glow_cap: [caps(hex('steel'), null, 0.7), caps(null, hex('sky'), 0.7)],
+    brown_cap: [[...earthCaps[0], ...earthCaps[1]], []],
+    glow_cap: glowCaps,
     ember: [[], [part(boxG(0.7, 0.03, 0.07), hex('orange'), 0, -0.03, 0), part(boxG(0.34, 0.03, 0.06).rotateY(0.9), hex('gold'), 0.12, -0.028, 0.1), part(boxG(0.3, 0.03, 0.05).rotateY(-0.8), hex('orange'), -0.2, -0.028, -0.08)]],
-    mushroom: [
-      [part(new THREE.CylinderGeometry(0.025, 0.03, 0.16, 5).translate(0, 0.08, 0), hex('sand')), part(new THREE.CylinderGeometry(0.02, 0.025, 0.1, 5).translate(0, 0.05, 0), hex('sand'), 0.12, 0, 0.05)],
-      [part(new THREE.SphereGeometry(0.09, 7, 3, 0, Math.PI * 2, 0, Math.PI / 2), hex('lime'), 0, 0.15, 0), part(new THREE.SphereGeometry(0.06, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2), hex('green'), 0.12, 0.09, 0.05), part(new THREE.SphereGeometry(0.03, 5, 3), hex('lime'), -0.08, 0.02, 0.07)],
-    ],
+    // A little family: a teal one with a spot, a slim blue one and a button. Only the caps shine.
+    mushroom: (() => {
+      const all = [toadstool({ x: 0, z: 0, h: 0.17, r: 0.1, lean: 0.12, sides: 7, spots: 2, seed: 4 }, GIANT_CAP), toadstool({ x: 0.13, z: 0.05, h: 0.12, r: 0.06, lean: 0.4, way: 0.5, sides: 6, dome: 0.95, seed: 6 }, GLOW_CAP), toadstool({ x: -0.09, z: 0.08, h: 0.05, r: 0.05, sides: 6, dome: 1, seed: 8 }, GIANT_CAP)];
+      return [all.map((m) => m[0]), all.map((m) => m[1])];
+    })(),
     // A mine prop against the wall: two dark posts, a cap beam flush with them and two short corner braces (never a gate).
     timber: [
       [
@@ -121,7 +135,10 @@ function models(): Record<DressKind, [Part[], Part[]]> {
       ],
       [],
     ],
-    shard: [[], [part(cone(0.07, 0.42, 6), hex('cyan'), 0, 0, 0, 0.15, 0.2), part(cone(0.05, 0.28, 6), hex('sky'), 0.1, 0, 0.04, -0.2, -0.25), part(cone(0.04, 0.2, 6), hex('white'), -0.08, 0, -0.05, 0.1, 0.35)]],
+    shard: [
+      [rubble([[0.02, 0.01, 0.12], [-0.13, 0.05, 0.07]], tone('#4a5570'), 3)],
+      ([[0, 0, 0.44, 0.075, 0.12, 0.4], [0.09, 0.05, 0.28, 0.055, 0.5, 0.6], [-0.08, 0.03, 0.22, 0.045, 0.6, 2.9], [0.01, -0.09, 0.17, 0.04, 0.55, 4.6]] as const).map(([x, z, h, r, lean, way], i) => prism({ x, z, h, r, lean, way, seed: i, deep: '#1b4a86', mid: '#2f9ed0', tip: '#c9f4fa' })),
+    ],
     puddle: [[part(new THREE.CircleGeometry(0.36, 10).rotateX(-Math.PI / 2).scale(1, 1, 0.7), hex('navy'), 0, -0.022, 0)], []],
     lantern: [
       [
@@ -151,28 +168,19 @@ function models(): Record<DressKind, [Part[], Part[]]> {
       }),
       [part(new THREE.CircleGeometry(0.6, 16).rotateX(-Math.PI / 2), hex('sky'), 0, 0.02, 0), part(new THREE.CircleGeometry(0.42, 14).rotateX(-Math.PI / 2), hex('cyan'), 0.03, 0.026, -0.02), part(new THREE.CircleGeometry(0.16, 10).rotateX(-Math.PI / 2), white, 0.06, 0.032, -0.05)],
     ],
-    // One tall mushroom with two small ones at its foot: pale stalks, round glowing caps with spots, a dark gill ring under them.
+    // One tall mushroom with two small ones at its foot: bent stalks, a skirt, gills to look up into, teal caps that pale to the crown.
     bigcap: (() => {
-      const set = [[0, 0, 0.78, 0.36], [0.27, 0.14, 0.34, 0.17], [-0.24, 0.17, 0.24, 0.13]] as const;
-      return [
-        set.flatMap(([x, z, h, r]) => [
-          part(new THREE.CylinderGeometry(r * 0.24, r * 0.36, h, 8).translate(0, h / 2, 0), hex('cream'), x, 0, z),
-          part(new THREE.CylinderGeometry(r * 0.98, r * 0.4, r * 0.2, 12), hex('tan'), x, h - r * 0.08, z),
-        ]),
-        [
-          ...set.map(([x, z, h, r]) => part(new THREE.SphereGeometry(r, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.82, 1), hex('green'), x, h, z)),
-          ...[0, 1, 2, 3, 4].map((i) => part(new THREE.SphereGeometry(0.055, 6, 4), hex('lime'), Math.cos(i * 1.26) * 0.24, 0.96, Math.sin(i * 1.26) * 0.24)),
-          part(new THREE.SphereGeometry(0.075, 6, 4), hex('lime'), 0, 1.06, 0),
-        ],
+      const all = [
+        toadstool({ x: 0, z: 0, h: 0.76, r: 0.37, lean: 0.12, way: 0.5, sides: 11, spots: 7, seed: 1, skirt: true }, GIANT_CAP),
+        toadstool({ x: 0.27, z: 0.15, h: 0.36, r: 0.18, lean: 0.35, way: 0.6, sides: 9, spots: 3, dome: 0.85, seed: 3 }, GIANT_CAP),
+        toadstool({ x: -0.23, z: 0.18, h: 0.2, r: 0.12, lean: 0.3, way: 2.4, sides: 8, dome: 1.05, seed: 5 }, GIANT_CAP),
       ];
+      return [all.map((m) => m[0]), all.map((m) => m[1])];
     })(),
     // Tall six-sided crystals leaning out of one foot, unlike the cyan crystal you can dig: violet, and part of the rock.
     cluster: [
-      [part(new THREE.DodecahedronGeometry(0.24, 0).scale(1.2, 0.5, 1), night, 0, 0.03, 0)],
-      ([[0, 0, 0.92, 0.13, 0, 0, 'orchid'], [0.16, 0.05, 0.6, 0.1, 0.12, -0.42, 'rose'], [-0.17, 0.03, 0.66, 0.1, -0.1, 0.4, 'orchid'], [0.03, 0.18, 0.44, 0.08, 0.5, 0.05, 'white'], [-0.05, -0.16, 0.5, 0.08, -0.42, -0.1, 'rose']] as const).flatMap(([x, z, h, r, rx, rz, c]) => [
-        part(new THREE.CylinderGeometry(r * 0.85, r * 0.7, h * 0.72, 6).translate(0, h * 0.36, 0), hex(c), x, 0.04, z, rx, rz),
-        part(new THREE.ConeGeometry(r * 0.85, h * 0.28, 6).translate(0, h * 0.86, 0), hex(c === 'white' ? 'white' : 'rose'), x, 0.04, z, rx, rz),
-      ]),
+      [rubble([[0, 0, 0.24], [0.2, 0.08, 0.15], [-0.2, 0.05, 0.16], [0.02, -0.19, 0.14]], tone('#4a4058'), 6)],
+      ([[0, 0, 0.94, 0.13, 0.05, 0.4], [0.13, 0.05, 0.64, 0.1, 0.42, 0.35], [-0.13, 0.04, 0.7, 0.1, 0.38, 2.9], [0.03, 0.14, 0.42, 0.08, 0.55, 1.4], [-0.04, -0.13, 0.5, 0.08, 0.45, 4.5]] as const).map(([x, z, h, r, lean, way], i) => prism({ x, z, y: 0.03, h, r, lean, way, seed: i + 1, deep: '#47205f', mid: '#a34fa0', tip: '#ffb9cf' })),
     ],
     // What the old miners left: a trestle with a plank shelf, crates and a keg under it, and a lamp still burning.
     scaffold: [
@@ -268,7 +276,7 @@ export class CaveDress3d {
     // M1 22 DEC: the depth band decides what grows, and the stalagmites stand in the band's own stone.
     const band = mineBandAt(run.floor);
     this.plan = bandDress(dressPlan(run, CAVE_DRESS), band.id);
-    this.stone.set(hex(band.host.light));
+    this.stone.set(hex(band.host.light)).lerp(this.tint.set('#b3a5a8'), 0.5); // half the band's stone, half pale lime
     this.shaft = floorLook(run);
     this.pools.visible = this.shaft?.dim !== undefined;
     this.shaftShown = [];

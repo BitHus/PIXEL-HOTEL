@@ -10,6 +10,7 @@
 // (townFade3d.ts). TRIANGLES: flat things are PLATES (2), small pieces against a wall OPEN boxes (8); a house is about 300 to 400.
 // Original code-built art, Endesga palette names only. No rules here: a house is a blocking data piece; only the tavern has a door.
 import * as THREE from 'three';
+import { backLife } from './townBacks3d.ts';
 import { chimneyKind, TAVERN_SMOKE_SCALE, TOWN, TOWN_LANDMARKS, townFacades, type FacadeLook, type PaletteName, type ShopSign, type TownBuilding } from '@pixel-hotel/shared';
 import { box, mat } from '../kit.ts';
 import { landmarkCrown, TOWER_W } from './townLandmarks3d.ts';
@@ -123,12 +124,17 @@ function windowAt(p: THREE.Object3D, x: number, y: number, z: number, w: number,
 }
 
 /** A plain window for sides and backs: a frame, glass, one bar and a stone sill (8 triangles). */
-function plainWindow(p: THREE.Object3D, x: number, y: number, z: number, w = 0.44, h = 0.42, timber: PaletteName = 'walnut', glass: Tone = 'navy', full = true): void {
+function plainWindow(p: THREE.Object3D, x: number, y: number, z: number, w = 0.44, h = 0.42, timber: PaletteName = 'walnut', glass: Tone = 'navy', full = true, shutters: Tone | null = null): void {
   plate(p, w + 0.1, h + 0.1, timber, x, y - 0.05, z);
   plate(p, w, h, glass, x, y, z + 0.01);
   if (!full) return;
-  plate(p, 0.05, h, timber, x, y, z + 0.02);
-  plate(p, w + 0.24, 0.09, 'silver', x, y - 0.12, z + 0.02);
+  // 28 DEC: shutters hooked back against the wall in the house's own colour; they take the place of the sill and the mullion.
+  if (!shutters) {
+    plate(p, 0.05, h, timber, x, y, z + 0.02);
+    plate(p, w + 0.24, 0.09, 'silver', x, y - 0.12, z + 0.02);
+    return;
+  }
+  for (const s of [-1, 1]) painted(plate(p, w * 0.48, h + 0.08, shutters, x + s * w * 0.79, y - 0.04, z + 0.03), 'planks');
 }
 
 /** A window box under a window: a walnut trough, a bed of leaves and three blooms standing up out of it. */
@@ -393,7 +399,7 @@ function groundBuild(p: THREE.Object3D, base: FacadeLook['base'], len: number, z
 }
 
 /** Timbers and plain windows on a side or the back: `face` is a group whose +z looks out of that wall; `len` = the wall's length. */
-function plainWall(face: THREE.Object3D, len: number, h: HouseDims, floors: number, look: FacadeLook, seed: number): void {
+function plainWall(face: THREE.Object3D, len: number, h: HouseDims, floors: number, look: FacadeLook, seed: number, life: { back: boolean; snow: boolean; yard: boolean; bare: boolean } | null, full = true): void {
   const z = 0.012;
   const lowBuilt = look.base !== 'plaster';
   const tim = look.timber;
@@ -404,12 +410,14 @@ function plainWall(face: THREE.Object3D, len: number, h: HouseDims, floors: numb
     plate(face, len, 0.11, tim, 0, h.wallH - 0.11, z);
   }
   for (let f = 0; f < floors; f++) {
-    if (f === 0 && seed % 2 === 0) continue;
+    if (f === 0 && (seed % 2 === 0 || (life?.back && !life.yard))) continue; // the back door stands there
     const y = f === 0 ? 0.6 : FLOOR_H0 + (f - 1) * FLOOR_H + 0.32;
-    plainWindow(face, ((seed + f) % 3 - 1) * len * 0.2, y, z + 0.004, 0.44, 0.42, tim, (seed + f) % 3 === 0 ? mat('orange', 1.05) : 'navy', !look.tavern);
+    const glass: Tone = (seed + f) % 3 === 0 ? mat('orange', 1.05) : tint('navy', 'steel', 0.18);
+    plainWindow(face, ((seed + f) % 3 - 1) * len * 0.2, y, z + 0.004, 0.44, 0.42, tim, glass, full && !look.tavern, life && !life.bare ? look.shutters : null);
   }
+  if (life?.back && !life.yard) backLife(face, { len, z: z + 0.016, wallH: h.wallH, seed, foot: lowBuilt && !look.tavern ? 0 : 0.3, door: look.shutters, timber: tim, snow: life.snow });
   // Two braces in the top floor's corners: the bare plaster of a side reads as a wall that was built.
-  if (!look.tavern) {
+  if (!look.tavern && full) {
     const y0 = floors > 1 ? h.wallH - FLOOR_H : 0.3;
     if (floors > 1 || !lowBuilt) for (const s of [-1, 1]) plate(face, 0.11, FLOOR_H * 0.92, tim, s * (len / 2 - 0.42), y0 + 0.05, z).rotation.z = s * 0.42;
   }
@@ -442,8 +450,9 @@ function frameOf(g: THREE.Object3D, h: HouseDims, look: FacadeLook, floors: numb
   }
 }
 
-/** One HOUSE of the town (never entered) in its look, on its footprint, facing its street. `snow` = deep snow on the roof; `far` = never seen close: plainer snow. */
-export function houseFacade(p: THREE.Object3D, b: TownBuilding, look: FacadeLook, snow = false, far = false): void {
+/** One HOUSE of the town (never entered) in its look, on its footprint, facing its street. `snow` = deep snow on the roof; `far` = never seen close: plainer snow, bare backs; `yard` = round the
+ * tavern's yard: shutters on every side, nothing stacked at the back (the yard's own triangle budget). */
+export function houseFacade(p: THREE.Object3D, b: TownBuilding, look: FacadeLook, snow = false, far = false, yard = false): void {
   const h = dims(b, look.jetty);
   const g = new THREE.Group();
   g.position.set(b.col + b.w / 2, 0, b.row + b.d / 2);
@@ -457,7 +466,7 @@ export function houseFacade(p: THREE.Object3D, b: TownBuilding, look: FacadeLook
   const built = look.base !== 'plaster' && !look.tavern;
   // VILLAGE 22 DEC: cottages, barns, the windmill, the chapel and the workshop have bodies of their own (townShapes3d.ts).
   if (b.shape) {
-    shapedHouse(g, b.shape, b, h, look, seed, snow);
+    shapedHouse(g, b.shape, b, h, look, seed, snow, yard);
     if (look.sign) shopSign(g, W / 2 - 0.14, D / 2, look.sign);
     return;
   }
@@ -492,7 +501,7 @@ export function houseFacade(p: THREE.Object3D, b: TownBuilding, look: FacadeLook
     inner.position.z = dist;
     face.add(inner);
     g.add(face);
-    plainWall(inner, len - 0.06, h, b.floors, look, seed + k);
+    plainWall(inner, len - 0.06, h, b.floors, look, seed + k, far || (look.tavern && k !== 3) || (yard && k === 2) ? null : { back: k === 3, snow, yard, bare: k === 2 || (yard && k === 1) }, !(yard && (far || k === 2)));
   }
   // A lean-to shed against the left side: a low box under one sloping roof.
   if (look.shed) {

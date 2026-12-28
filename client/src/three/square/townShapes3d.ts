@@ -9,6 +9,7 @@ import type { FacadeLook, HouseShape, TownBuilding } from '@pixel-hotel/shared';
 import { mat } from '../kit.ts';
 import { painted } from '../nature/paint3d.ts';
 import { gableSnow, pillow, ringSnow, spire } from './snowCap3d.ts';
+import { backLife } from './townBacks3d.ts';
 import { chimney, chimneyLocal, littleSnow, plasterOf, roof, tileTone, type HouseDims } from './townRoofs3d.ts';
 import { boxFaces, cone, disc, leaf, openBox, plate, poly, shell, STRAW, tint, tube, wallLantern, type Tone } from './townPieces3d.ts';
 
@@ -117,7 +118,7 @@ function bellRoof(g: P, b: TownBuilding, h: HouseDims, look: FacadeLook, snow: b
 }
 
 /** THE COTTAGE: a hipped thatch, thick at the eave, that lifts a little over the door. */
-function cottage(g: P, b: TownBuilding, h: HouseDims, look: FacadeLook, seed: number, snow: boolean): void {
+function cottage(g: P, b: TownBuilding, h: HouseDims, look: FacadeLook, seed: number, snow: boolean, yard: boolean): void {
   const { W, D } = h;
   walls(g, h, plasterOf(look), 'plaster', look.timber);
   bellRoof(g, b, h, look, snow);
@@ -135,7 +136,10 @@ function cottage(g: P, b: TownBuilding, h: HouseDims, look: FacadeLook, seed: nu
     inn.position.z = d + 0.03;
     f.add(inn);
     g.add(f);
-    win(inn, ((seed % 3) - 1) * l * 0.16, 0.66, 0, 0.44, 0.4, (seed + l) % 2 < 1, look.timber, null);
+    const back = yaw === Math.PI;
+    const side = (seed + Math.round(yaw)) % 2 ? 1 : -1;
+    win(inn, back ? -side * l * 0.1 : ((seed % 3) - 1) * l * 0.16, 0.66, 0, 0.44, 0.4, (seed + l) % 2 < 1, look.timber, look.shutters);
+    if (!yard && back && l > 3.4) backLife(inn, { len: l, z: 0.004, wallH: h.wallH, seed: seed * 2 + (side > 0 ? 1 : 0), foot: 0.36, door: look.shutters, timber: look.timber, snow });
   }
 }
 
@@ -427,8 +431,8 @@ function workshop(g: P, b: TownBuilding, h: HouseDims, look: FacadeLook, seed: n
 }
 
 /** Builds a shaped house in its own frame `g`. */
-export function shapedHouse(g: P, shape: HouseShape, b: TownBuilding, h: HouseDims, look: FacadeLook, seed: number, snow: boolean): void {
-  if (shape === 'cottage') cottage(g, b, h, look, seed, snow);
+export function shapedHouse(g: P, shape: HouseShape, b: TownBuilding, h: HouseDims, look: FacadeLook, seed: number, snow: boolean, yard = false): void {
+  if (shape === 'cottage') cottage(g, b, h, look, seed, snow, yard);
   else if (shape === 'shop') cornerShop(g, b, h, look, snow);
   else if (shape === 'barn') barn(g, h, look, snow);
   else if (shape === 'windmill') windmill(g, h, look, snow);

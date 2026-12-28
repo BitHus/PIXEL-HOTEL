@@ -9,11 +9,13 @@ import * as THREE from 'three';
 import { farTree } from '../nature/plants3d.ts';
 import { seasonLeaf } from './townSeason3d.ts';
 import { facadeLook, type PaletteName, type TownBuilding, type TownExit } from '@pixel-hotel/shared';
-import { box, cyl, hex } from '../kit.ts';
+import { box, hex } from '../kit.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
 import { bakeParts, bakedGlow, bakedNorth, bakedSolid, freeTemplate, joinBaked } from './squareBake.ts';
 import { buildLandscape, landBlocked, roadSeed, roadSway } from './townLandscape3d.ts';
+import { painted } from '../nature/paint3d.ts';
 import { houseFacade } from './townHouses3d.ts';
+import { boxFaces, plate, poly, tube } from './townPieces3d.ts';
 import { OUTSKIRT_GAP, outskirtHouses, type OutskirtHouse } from './townOutskirts.ts';
 
 /** How far the ground runs past the town's edge (cells): past the widest zoom's view from any spot the camera may look at. */
@@ -101,6 +103,40 @@ const CROPS: readonly PaletteName[] = ['lime', 'butter', 'green', 'tan', 'gold',
 const SNOW_CROPS: readonly PaletteName[] = ['white', 'silver', 'white', 'cream'];
 const LEAVES: readonly PaletteName[] = ['forest', 'pine', 'green'];
 
+/** The castle's inner yard on the ground (28 Dec audit: "a beige band and flat green"): a meadow, a trodden cart road with a ragged verge along the
+ * keep, the bed of the flagged walk, kitchen-garden beds with cabbages in rows. */
+function castleGround(t: THREE.Group, x0: number, x1: number, deep: number, mid: number, snow: boolean): void {
+  const Z = (v: number): number => -1.3 - v;
+  const own = (c: string): THREE.Material => { let m = groundMats.get(c); if (!m) groundMats.set(c, (m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 }))); return m; };
+  const [grass, verge, earth, soil] = (snow ? ['#cbd3e0', '#aab2c0', '#8f8580', '#d8dee8'] : ['#56965a', '#6d6a3f', '#a58560', '#6a4a35']).map(own) as [THREE.Material, THREE.Material, THREE.Material, THREE.Material];
+  painted(poly(t, grass, [[x0, 0.004, Z(-0.4)], [x1, 0.004, Z(-0.4)], [x1, 0.004, Z(deep)], [x0, 0.004, Z(deep)]], [0, 1, 0]), snow ? 'snow' : 'grass');
+  // A ribbon with a ragged rim: `line` = its middle, half its width.
+  const ribbon = (m: THREE.Material, y: number, half: number, wob: number, seed: number, n: number, at: (k: number, side: number) => readonly [number, number, number]): void => {
+    const rim = (k: number, s: number): readonly [number, number, number] => at(k / n, s * (half + (hash2(k, seed, s + 3) - 0.5) * wob));
+    for (let k = 0; k < n; k++) painted(poly(t, m, [rim(k, -1), rim(k + 1, -1), rim(k + 1, 1), rim(k, 1)].map(([x, , z]) => [x, y, z] as const), [0, 1, 0]), 'earth');
+  };
+  const road = (f: number, s: number): readonly [number, number, number] => [x0 + 0.6 + f * (x1 - x0 - 1.2), 0, Z(7 + Math.sin(f * 21) * 0.22) - s];
+  const walk = (f: number, s: number): readonly [number, number, number] => [mid + s, 0, Z(-0.4 + f * (deep + 0.2))];
+  ribbon(verge, 0.01, 1.12, 0.55, 1, 22, road);
+  ribbon(earth, 0.016, 0.82, 0.3, 3, 22, road);
+  ribbon(earth, 0.02, 1.6, 0.26, 4, 8, walk);
+  // The kitchen garden: earth beds either side of the walk, a row of heads on each; a bed lies fallow here and there.
+  const heads: PaletteName[] = snow ? ['white', 'silver', 'white'] : ['green', 'lime', 'plum'];
+  for (const s of [-1, 1]) for (let b = 0; b < 2; b++) {
+    const bx = mid + s * (5.2 + b * 2.7);
+    painted(poly(t, soil, [[bx - 1.1, 0.05, Z(2.3)], [bx + 1.1, 0.05, Z(2.3)], [bx + 1.05, 0.05, Z(4.9)], [bx - 1.05, 0.05, Z(4.9)]], [0, 1, 0]), snow ? 'snow' : 'earth');
+    for (let r = 0; r < 2; r++) for (let k = 0; k < 4; k++) {
+      if (hash2(k, r + b * 2, s + 9) > 0.86) continue;
+      const q = 0.2 + hash2(r, k + b * 4, s + 12) * 0.08;
+      // A low head of four faces.
+      const [cx, cz] = [bx - 0.52 + r * 1.04, Z(2.65 + k * 0.64)];
+      const at = (i: number): readonly [number, number, number] => [cx + Math.sin(i * 1.571 + k) * q, 0.05, cz + Math.cos(i * 1.571 + k) * q];
+      for (let i = 0; i < 4; i++) painted(poly(t, tint(heads[b]!, i % 2 ? 0.2 : 0.06, snow), [at(i), at(i + 1), [cx, 0.05 + q * 1.1, cz]], [Math.sin(i * 1.571 + k + 0.78), 1, Math.cos(i * 1.571 + k + 0.78)]), 'leaves');
+    }
+  }
+}
+const groundMats = new Map<string, THREE.Material>();
+
 /** One side's backdrop as a template group (world units = cells). `u` runs along the wall, `v` away from it. */
 function sideTemplate(side: BackdropSide, w: number, h: number, exits: readonly TownExit[], snow: boolean, extra: THREE.Group, outskirts: readonly OutskirtHouse[]): THREE.Group {
   const t = new THREE.Group();
@@ -137,27 +173,27 @@ function sideTemplate(side: BackdropSide, w: number, h: number, exits: readonly 
     // middle path from the north gate to the keep gate, a cross path), the halls are warm stone with windows, doors and red-plum roofs,
     // the curtain wall has merlons, a gate and banners, a few round trees stand on the grass. Cheap: quads and plain boxes (no rounding).
     const mid = (castle.x0 + castle.x1) / 2;
-    quad(castle.x0, -0.4, castle.x1, castle.deep, tint(snow ? 'white' : 'green', snow ? 0.1 : 0.18, snow), 0.004);
-    // Darker grass along the walls and in two lawn beds, so the green is not one flat sheet.
-    quad(castle.x0, castle.deep - 1.6, castle.x1, castle.deep, tint(snow ? 'silver' : 'forest', 0.2, snow), 0.005);
-    for (const [ua, va, ub, vb] of [[mid - 15, 1.4, mid - 5, 5], [mid + 5, 1.4, mid + 15, 5]] as const) quad(ua, va, ub, vb, tint(snow ? 'silver' : 'lime', 0.22, snow), 0.005);
-    // The paths: a sand bed, flagstones on the middle one.
-    quad(mid - 1.6, -0.4, mid + 1.6, castle.deep, tint('sand', 0.3, snow), 0.006);
-    quad(castle.x0 + 1, 6.2, castle.x1 - 1, 7.8, tint('sand', 0.3, snow), 0.006);
+    castleGround(t, castle.x0, castle.x1, castle.deep, mid, snow);
     for (let v = 0.2, n = 0; v < castle.deep - 0.8; v += 1.5, n++)
-      for (const s of [-1, 1]) quad(mid + s * 0.1 + (s < 0 ? -1.3 : 0), v, mid + s * 0.1 + (s < 0 ? 0 : 1.3), v + 1.2, tint((n + (s > 0 ? 1 : 0)) % 2 ? 'cream' : 'silver', 0.18, snow), 0.008);
+      for (const s of [-1, 1]) {
+        // Worn flagstones: none of them quite square or in line.
+        const [x, f] = [mid + s * 0.75 + (hash2(n, s, 5) - 0.5) * 0.16, -1.3 - v - 0.62];
+        const [a, b] = [0.6 + hash2(n, s, 6) * 0.08, 0.56 + hash2(s, n, 7) * 0.08];
+        const c = (i: number, k: number): number => k * (1 - hash2(n * 4 + i, s, 8) * 0.18);
+        painted(poly(t, tint((n + (s > 0 ? 1 : 0)) % 2 ? 'steel' : 'silver', 0.18, snow), [[x - c(0, a), 0.03, f - c(1, b)], [x + c(2, a), 0.03, f - c(3, b)], [x + c(1, a), 0.03, f + c(2, b)], [x - c(3, a), 0.03, f + c(0, b)]], [0, 1, 0]), 'stone');
+      }
     const z = -1.3 - castle.deep;
-    box(t, castle.x1 - castle.x0, 2.6, 0.9, tint('slate', 0.12, snow), mid, 0, z, 0);
-    box(t, castle.x1 - castle.x0 + 0.2, 0.14, 1.1, tint('silver', 0.12, snow), mid, 2.6, z, 0);
+    painted(boxFaces(t, castle.x1 - castle.x0, 2.6, 0.9, tint('steel', 0.12, snow), mid, 0, z, [4, 5]), 'stone');
+    boxFaces(t, castle.x1 - castle.x0 + 0.2, 0.14, 1.1, tint('silver', 0.12, snow), mid, 2.6, z, [2, 4, 5]);
     // Merlons along the top, the keep gate (dark arch + oak doors) at the end of the path, a banner either side of it.
-    for (let x = castle.x0 + 1.2; x < castle.x1 - 1; x += 2.2) box(t, 1, 0.5, 0.9, tint('slate', 0.1, snow), x, 2.74, z, 0);
-    box(t, 2.6, 2, 0.1, tint('ink', 0.1, snow), mid, 0, z + 0.46, 0);
-    box(t, 2.2, 1.7, 0.06, tint('walnut', 0.1, snow), mid, 0, z + 0.52, 0);
-    for (const s of [-1, 1]) box(t, 0.7, 1.4, 0.06, tint('crimson', 0.1, snow), mid + s * 2.4, 1.1, z + 0.5, 0);
-    for (const x of [castle.x0, castle.x1]) box(t, 0.9, 2.2, castle.deep, tint('slate', 0.08, snow), x, 0, -1.3 - castle.deep / 2, 0);
+    for (let x = castle.x0 + 1.2; x < castle.x1 - 1; x += 2.4) boxFaces(t, 1, 0.5, 0.9, tint('steel', 0.1, snow), x, 2.74, z, [0, 1, 2, 4]);
+    plate(t, 2.6, 2, tint('ink', 0.1, snow), mid, 0, z + 0.46);
+    painted(plate(t, 2.2, 1.7, tint('walnut', 0.1, snow), mid, 0, z + 0.52), 'planks');
+    for (const s of [-1, 1]) plate(t, 0.7, 1.4, tint('crimson', 0.1, snow), mid + s * 2.4, 1.1, z + 0.5);
+    for (const x of [castle.x0, castle.x1]) painted(boxFaces(t, 0.9, 2.2, castle.deep, tint('steel', 0.08, snow), x, 0, -1.3 - castle.deep / 2, [0, 1, 2]), 'stone');
     for (const x of [castle.x0, mid - 12, mid + 12, castle.x1]) {
-      cyl(t, 1.25, 1.35, 3.8, tint('steel', 0.14, snow), x, 0, z, 8);
-      cyl(t, 0, 1.5, 2.2, tint(snow ? 'white' : 'plum', 0.14, snow), x, 3.8, z, 8);
+      painted(tube(t, 1.25, 1.35, 3.8, tint('steel', 0.14, snow), x, 0, z, 6), 'stone');
+      painted(tube(t, 0.01, 1.5, 2.2, tint(snow ? 'white' : 'plum', 0.14, snow), x, 3.8, z, 6), snow ? 'snow' : 'tiles');
     }
     // The halls are the town's own houses (timber frame, roof edge, snow cap), 25 Dec: they stood there as bare boxes with a door.
     const halls: [number, number, number, number][] = [[6, 9, 7, 3], [15, 11, 5, 3], [w - 7, 9, 7, 3], [w - 16, 11, 5, 3], [3, 4, 4, 3], [w - 3, 4, 4, 3]];

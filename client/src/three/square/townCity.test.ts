@@ -308,7 +308,7 @@ describe('TM10 people and street dressing', () => {
       expect(bb.min.y, `line ${i}`).toBeGreaterThan(1.75); // above a doll's head
       expect(bb.max.y).toBeLessThan(3);
       let cloths = 0;
-      g.traverse((o) => void ((o as THREE.Mesh).isMesh && (o as THREE.Mesh).geometry.type === 'PlaneGeometry' && cloths++));
+      g.traverse((o) => void ((o as THREE.Mesh).isMesh && o.name === 'cloth' && cloths++));
       expect(cloths).toBeGreaterThanOrEqual(2);
       for (const s of STALLS) expect(l.from[0] > s.cell.c + 3 || l.to[0] < s.cell.c || Math.min(l.from[1], l.to[1]) > s.cell.r + 2 || Math.max(l.from[1], l.to[1]) < s.cell.r, s.id).toBe(true);
     });

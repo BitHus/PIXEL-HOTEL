@@ -172,41 +172,37 @@ const prisms = (list: readonly (readonly [P3, P3, number])[]): RockPart[] =>
     return t.map((p) => clamp(f + (Math.hypot(p[0] - foot[0], p[1] - foot[1], p[2] - foot[2]) / Math.hypot(tip[0] - foot[0], tip[1] - foot[1], tip[2] - foot[2]) - 0.45) * 0.9));
   }, true));
 
-/** The leaves on the earth: a pointed cap that lies on the mound, and a sprout. */
-function leaves(body: readonly RockPart[], cx: number, cz: number, r: number, top: number): RockPart[] {
+/** 28 DEC: the earth had a pointed star of leaves on top and read as a pineapple. Now it is a clod out of a field: torn turf on top with a ragged edge,
+ * short grass, and roots that hang out of the side. */
+function turf(body: readonly RockPart[], cx: number, cz: number, rx: number, rz: number): RockPart {
   const outer = body.flatMap((b) => b.tris);
-  const N = 9;
-  const at = (a: number, far: number, lift: number): P3 => {
-    // Never past the edge of the mound's top: the leaf would cut through it.
-    let d = far;
-    while (d > 8 && !onStone(outer, cx + Math.sin(a) * (d + 3), cz + Math.cos(a) * (d + 3), 0.4)) d -= 2;
-    const [x, z] = [cx + Math.sin(a) * d, cz + Math.cos(a) * d];
-    return [x, (onStone(outer, x, z)?.y ?? top - d * 0.6) + lift, z];
-  };
-  const tris: Tri[] = [];
-  const shade: number[][] = [];
-  const put = (t: Tri, s: number[]): void => void (tris.push(t), shade.push(s));
-  const apex: P3 = [cx, (onStone(outer, cx, cz)?.y ?? top) + 12, cz];
-  for (let i = 0; i < N; i++) {
-    const a = (i / N) * Math.PI * 2;
-    const w = Math.PI / N;
-    const long = r * (1 + chip(i, 4) * 0.13);
-    const [l, m, q, tip] = [at(a - w, r * 0.62, 6), at(a, r * 0.6, 12), at(a + w, r * 0.62, 6), at(a, long, 5)];
-    put([apex, l, m], [0.5, -0.25, 0.35]);
-    put([apex, m, q], [0.5, 0.15, -0.4]);
-    put([l, tip, m], [-0.3, 0.3, 0.6]);
-    put([m, tip, q], [0.2, 0, -0.6]);
-  }
-  for (const [a, h, o] of [[0.3, 30, 9], [2.4, 26, 15], [4.4, 24, 16]] as const) {
-    const tip: P3 = [cx + Math.sin(a) * o, apex[1] + h, cz + Math.cos(a) * o];
-    const ring = [0, 1, 2].map((i): P3 => [cx + Math.sin(a + i * 2.094) * 5.5 + Math.sin(a) * o * 0.75, apex[1] + h * 0.45, cz + Math.cos(a + i * 2.094) * 5.5 + Math.cos(a) * o * 0.75]);
-    for (let i = 0; i < 3; i++) {
-      put([ring[i]!, ring[(i + 1) % 3]!, tip], [i ? -0.2 : 0.3, i ? -0.2 : 0.3, 0.8]);
-      put([ring[(i + 1) % 3]!, ring[i]!, [cx, apex[1] - 3, cz]], [-0.2, -0.2, -0.6]);
-    }
-  }
-  return [{ tris, shade, tone: 'leaf', glow: false }];
+  const N = 7;
+  const patch = Array.from({ length: N }, (_, i): [number, number] => { const a = (i / N) * Math.PI * 2; const k = 0.72 + Math.abs(chip(i, 6)) * 0.5; return [cx + Math.sin(a) * rx * k, cz + Math.cos(a) * rz * k]; });
+  const tris = drape(outer, [patch], 'y', 1.6).filter((q) => (onStone(outer, q[0]![0], q[0]![2])?.y ?? 0) < q[0]![1] + 5).flatMap((q) => q.slice(1, -1).map((p, i): Tri => [q[0]!, p, q[i + 2]!]));
+  return flat(tris, 'turf', (t) => t.map((p) => clamp(0.35 - (Math.hypot((p[0] - cx) / rx, (p[2] - cz) / rz) - 0.3) * 1.1)));
 }
+/** Tufts of three blades each on the turf: [x, z, height]. */
+function grassTufts(body: readonly RockPart[], list: readonly (readonly [number, number, number])[]): RockPart {
+  const outer = body.flatMap((b) => b.tris);
+  const tris = list.flatMap(([x, z, h], n) => [0, 1, 2].flatMap((i): Tri[] => {
+    const a = i * 2.1 + n;
+    const [fx, fz] = [x + Math.sin(a) * 5, z + Math.cos(a) * 5];
+    const y = (onStone(outer, fx, fz)?.y ?? 40) - 2;
+    const [s, c] = [Math.cos(a) * 3.6, -Math.sin(a) * 3.6];
+    const tip: P3 = [fx + Math.sin(a) * h * 0.45, y + h * (i ? 0.8 : 1), fz + Math.cos(a) * h * 0.45];
+    return [[[fx - s, y, fz - c], [fx + s, y, fz + c], tip], [[fx + s, y, fz + c], [fx - s, y, fz - c], tip]];
+  }));
+  return flat(tris, 'turf', () => [-0.5, -0.5, 0.85]);
+}
+/** Roots out of the side of the earth: thin three-sided strands through the given points, tapering out. */
+const roots = (list: readonly (readonly P3[])[]): RockPart => {
+  const tris: Tri[] = [];
+  for (const line of list) {
+    const at = (k: number, i: number): P3 => { const w = 4.4 * (1 - k / (line.length - 0.6)); const a = (i % 3) * 2.094; const p = line[k]!; return [p[0] + Math.sin(a) * w, p[1] + Math.cos(a) * w, p[2] + Math.sin(a + 1) * w]; };
+    for (let k = 0; k + 1 < line.length; k++) for (let i = 0; i < 3; i++) tris.push([at(k, i), at(k + 1, i + 1), at(k, i + 1)], [at(k, i), at(k + 1, i), at(k + 1, i + 1)]);
+  }
+  return flat(tris, 'root', (_, i) => (i % 3 ? [0.4, 0.2, 0.5] : [-0.5, -0.5, -0.3]));
+};
 
 const puddle = (cx: number, cz: number, rx: number, rz: number): RockPart => {
   const at = (i: number, k: number): P3 => [cx + Math.sin((i / 10) * Math.PI * 2) * rx * k * (1 + chip(i % 10, 9) * 0.07), 1.6, cz + Math.cos((i / 10) * Math.PI * 2) * rz * k * (1 + chip(i % 10, 9) * 0.07)];
@@ -239,8 +235,8 @@ const chunksOf = (kind: string, state: NodeState): Chunk[] => {
         : [ch(6, 52, -4, 64, 62, 44, 3, { fan: true }), ch(-56, 24, 8, 25, 28, 28, 5), ch(44, 26, 22, 32, 32, 26, 8), ...(state ? [peb(66, 34, 9, 4, {})] : [])];
     case 'dirt':
       return broken
-        ? [ch(-8, 30, -4, 52, 46, 44, 12), ch(-58, 14, 16, 24, 20, 22, 15), ch(44, 16, 18, 34, 22, 28, 18), ch(58, 20, -20, 26, 24, 24, 21), peb(-30, 42, 11, 6, { tone: 'pebble' }), peb(24, 50, 10, 9, { tone: 'pebble' })]
-        : [ch(0, 32, 0, 76, 68, 58, 12), ch(-46, 16, 24, 32, 24, 30, 15), ch(48, 16, 20, 32, 24, 32, 18), ch(-26, 44, 42, 10, 9, 8, 4, { few: true, tone: 'pebble' }), ch(42, 14, 50, 14, 11, 10, 6, { few: true, tone: 'pebble' }), ch(24, 48, 40, 8, 7, 7, 8, { few: true, tone: 'pebble' }), ch(-30, 40, -46, 11, 10, 9, 10, { few: true, tone: 'pebble' })];
+        ? [ch(-14, 26, -6, 48, 34, 40, 12), ch(-58, 14, 16, 24, 18, 22, 15), ch(42, 17, 16, 34, 22, 28, 18), ch(54, 14, -22, 24, 18, 22, 21, { few: true }), peb(-26, 46, 12, 6, { tone: 'pebble' }), peb(18, 50, 11, 9), peb(74, 30, 8, 5)]
+        : [ch(-10, 44, -6, 54, 48, 46, 12), ch(-46, 20, 20, 32, 27, 30, 15, { few: true }), ch(44, 30, 4, 32, 36, 38, 18, { few: true }), ch(10, 18, 40, 32, 22, 22, 22, { few: true }), ch(-30, 40, -46, 13, 11, 9, 10, { few: true, tone: 'pebble' })];
     case 'clay':
       return broken
         ? [ch(-20, 36, -8, 46, 40, 34, 22), ch(40, 22, 12, 36, 28, 28, 27), peb(-62, 26, 13, 5, { tone: 'pebble' }), peb(24, 46, 10, 7, { tone: 'pebble' }), peb(-12, 40, 9, 9)]
@@ -339,7 +335,10 @@ export function rockParts(kind: MineBlockId | string, state: NodeState): RockPar
   const broken = state === 2;
   const body = build(chunksOf(kind, state));
   const extra: RockPart[] = [];
-  if (kind === 'dirt') extra.push(...(broken ? leaves(body.slice(0, 1), -8, -4, 40, 72) : leaves(body.slice(0, 1), 0, 0, 54, 92)));
+  if (kind === 'dirt') {
+    if (broken) extra.push(turf(body.slice(0, 1), -14, -8, 24, 20), grassTufts(body.slice(0, 1), [[-22, -8, 16]]), roots([[[20, 24, 12], [34, 40, 26], [48, 44, 34]]]));
+    else extra.push(turf(body.slice(0, 3), -10, -8, 36, 30), grassTufts(body.slice(0, 3), [[-16, -6, 24]]), roots([[[2, 58, 30], [10, 46, 50], [4, 26, 64]], [[-58, 30, 26], [-76, 26, 34], [-80, 12, 40]]]));
+  }
   if (kind === 'clay') {
     extra.push(broken ? puddle(-48, 26, 38, 20) : puddle(0, 8, 84, 62));
     extra.push(broken ? reeds([[-70, 8, 34, -10], [-62, 2, 26, 6]]) : reeds([[-74, 10, 62, -12], [-66, 18, 44, -14], [-68, 2, 50, 6], [68, 22, 34, 10]]));

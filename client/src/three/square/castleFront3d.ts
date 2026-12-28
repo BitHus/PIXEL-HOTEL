@@ -25,6 +25,8 @@ export interface CastleFrontAt {
   snow?: boolean;
 }
 
+type V3 = readonly [number, number, number];
+
 /** The gatehouse block (x half-width, height, front face z) and the two drum towers either side of it. */
 export const GATEHOUSE = { half: 2.0, h: 5.0, front: 0.22, back: -2.0 } as const;
 export const DRUM = { off: 2.15, z: -0.12, r: 0.95, h: 6.0, roofH: 2.5 } as const;
@@ -80,6 +82,28 @@ export function roundTower(p: THREE.Object3D, x: number, z: number, r: number, h
   flag(p, x, h + 0.8 + roofH - 0.15, z, 1.1, cloth, 0.85);
 }
 
+/** One tongue of fire for the glow mesh: narrow on the coals, a belly, a tip that bends by `sway`; ember red below, orange, pale yellow at the belly's
+ * heart, red again at the tip. */
+function fireTongue(p: THREE.Object3D, x: number, y: number, z: number, r: number, h: number, sway: number, sides: number): void {
+  const prof: readonly (readonly [number, number, string])[] = [[0.8, 0, '#a22d14'], [1, 0.24, '#ffc86a'], [0.52, 0.62, '#f58f2e'], [0, 1, '#c93a1c']];
+  const at = (k: number, i: number): V3 => {
+    const [w, f] = prof[k]!;
+    const a = (i / sides) * Math.PI * 2 + k * 0.4;
+    return [x + Math.sin(a) * w * r + sway * f * f * 1.6, y + f * h, z + Math.cos(a) * w * r];
+  };
+  const [pos, col]: [number[], number[]] = [[], []];
+  const put = (k: number, i: number): void => { pos.push(...at(k, i)); const c = new THREE.Color(prof[k]![2]); col.push(c.r, c.g, c.b); };
+  for (let k = 0; k + 1 < prof.length; k++) for (let i = 0; i < sides; i++) {
+    put(k, i); put(k, i + 1); put(k + 1, i + 1);
+    if (k + 2 < prof.length) { put(k, i); put(k + 1, i + 1); put(k + 1, i); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  p.add(new THREE.Mesh(g, mat('white', 1.3)));
+}
+
 /** One drum tower of the gate: the round tower with lit shuttered windows, slits, a forked cloth and a wall brazier. */
 function drumTower(p: THREE.Object3D, x: number, side: 1 | -1, snow: boolean): void {
   const { z, r, h } = DRUM;
@@ -102,34 +126,61 @@ function drumTower(p: THREE.Object3D, x: number, side: 1 | -1, snow: boolean): v
   // The wall brazier: an iron arm, a bowl, glowing coals and a flame (the fire bakes into the glow mesh).
   const bz = face + 0.32;
   openBox(p, 0.07, 0.07, 0.34, 'night', x, BRAZIER_Y - 0.14, face + 0.17);
-  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.13, 0.24, 6, 1, true), material('night'));
-  bowl.position.set(x, BRAZIER_Y + 0.11, bz);
-  p.add(bowl);
-  disc(p, 0.23, mat('orange', 1.4), x, BRAZIER_Y + 0.2, bz, 6).rotation.x = -Math.PI / 2;
-  cone(p, 0.21, 0.56, mat('orange', 1.6), x, BRAZIER_Y + 0.18, bz, 4);
-  cone(p, 0.11, 0.4, mat('butter', 1.6), x + 0.02, BRAZIER_Y + 0.2, bz + 0.04, 4);
+  // An iron fire basket: a bowl of iron bands and a flame that pales to its heart.
+  tube(p, 0.29, 0.11, 0.28, CASTLE.iron(), x, BRAZIER_Y - 0.02, bz, 5);
+  fireTongue(p, x, BRAZIER_Y + 0.16, bz, 0.25, 0.74, 0.05, 5);
 }
 
 /** The gatehouse between the drum towers: a deep arch with the portcullis, a lit guard room over it, the machicolated parapet, a plank threshold. */
 function gatehouse(p: THREE.Object3D, gx: number, snow: boolean): void {
   const { half, h, front, back } = GATEHOUSE;
-  body(p, half * 2, h, front - back, CASTLE.stone(), gx, 0, (front + back) / 2);
-  const zf = front + 0.012;
-  plate(p, GATE_W, GATE_SPRING, 'outline', gx, 0, zf);
-  head(p, GATE_W / 2, 'outline', gx, GATE_SPRING, zf);
-  if (gateOpen) {
-    // MW7: a passage with depth: a warm round-headed passage, its dark floor, a bright round-headed far doorway of the hall at the end, two
-    // crimson hall cloths. SQ10: the portcullis is raised into the arch head (only its spiked foot shows).
-    const warm = mat('orange', 0.9);
-    plate(p, GATE_W * 0.76, GATE_SPRING, warm, gx, 0, zf + 0.004);
-    head(p, GATE_W * 0.38, warm, gx, GATE_SPRING, zf + 0.004);
-    plate(p, GATE_W * 0.76, 0.2, 'walnut', gx, 0, zf + 0.006);
-    const far = mat('butter', 1.3);
-    plate(p, 0.5, 1.35, far, gx, 0.2, zf + 0.007);
-    head(p, 0.25, far, gx, 1.55, zf + 0.007);
-    for (const s of [-1, 1]) plate(p, 0.18, 0.78, 'crimson', gx + s * 0.45, 1.5, zf + 0.008);
+  // 28 DEC (audit: "a flat orange sheet in the gate"): the block has a real opening. Its front is built round the arch, and behind it runs a
+  // passage (no vault: nobody can look up): paved floor, stone sides, two oak leaves swung back on their straps, and the light of the hall at its end.
+  const [r, deep] = [GATE_W / 2, front - 1.75];
+  painted(boxFaces(p, half * 2, h, front - back, CASTLE.stone(), gx, 0, (front + back) / 2, [0, 1, 2, 5]), 'stone');
+  const on = gateOpen ? 1 : 0;
+  // Floor, sides and end: lit from the hall, dark at the mouth (the shade lies in the corners).
+  const lit = (pts: V3[], light: readonly number[], out: V3, glow: boolean): void => {
+    const m = poly(p, glow ? mat('white', 0.8) : 'white', pts, out);
+    const [cold, warm] = [new THREE.Color('#3b3a4c'), new THREE.Color(glow ? '#e8a055' : '#c08a5c')];
+    const at = m.geometry.getAttribute('position');
+    const col: number[] = [];
+    for (let i = 0; i < at.count; i++) {
+      const k = pts.findIndex((q) => Math.hypot(q[0] - at.getX(i), q[1] - at.getY(i), q[2] - at.getZ(i)) < 1e-3);
+      const c = cold.clone().lerp(warm, light[k]!);
+      col.push(c.r, c.g, c.b);
+    }
+    m.geometry.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    if (!glow) painted(m, 'stone');
+  };
+  const SIDES = 5;
+  const arc = (k: number, z: number): [number, number, number] => [gx + Math.cos((Math.PI * k) / SIDES) * r, GATE_SPRING + Math.sin((Math.PI * k) / SIDES) * r, z];
+  for (const s of [-1, 1]) {
+    painted(plate(p, half - r, h, CASTLE.stone(), gx + s * ((half + r) / 2), 0, front), 'stone');
+    lit([[gx + s * r, 0, front], [gx + s * r, GATE_SPRING + r, front], [gx + s * r, GATE_SPRING + r, deep], [gx + s * r, 0, deep]], [0.3, 0.2, on * 0.5, on * 0.9], [-s, 0, 0], false);
+    if (!gateOpen) continue;
+    // The leaf stands open a little way off the wall; iron straps with a spear end, a ring to pull it.
+    const door = new THREE.Group();
+    door.position.set(gx + s * (r - 0.05), 0, front - 0.42);
+    door.rotation.y = s * 0.24;
+    p.add(door);
+    const face = s > 0 ? 'x-' : 'x+';
+    painted(plate(door, 0.78, GATE_SPRING, 'oak', 0, 0.03, -0.39, face), 'planks');
+    plate(door, 0.07, GATE_SPRING, 'walnut', 0, 0.03, 0, 'z');
+    for (const y of [0.42, 1.72]) poly(door, 'night', [[-s * 0.02, y, 0], [-s * 0.02, y + 0.14, 0], [-s * 0.02, y + 0.07, -0.66]], [-s, 0, 0]);
+    disc(door, 0.075, CASTLE.iron(), -s * 0.03, 1.15, -0.62, 6).rotation.y = (-s * Math.PI) / 2;
   }
-  portcullis(p, gx, zf, GATE_W, GATE_SPRING, gateOpen ? GATE_SPRING - 0.15 : 0);
+  for (let k = 0; k < SIDES; k++) {
+    const [a, b] = [arc(k, front), arc(k + 1, front)];
+    painted(poly(p, CASTLE.stone(), [a, b, [b[0], h, front], [a[0], h, front]], [0, 0, 1]), 'stone');
+  }
+  lit([[gx - r, 0.03, front + 0.02], [gx + r, 0.03, front + 0.02], [gx + r, 0.03, deep], [gx - r, 0.03, deep]], [0.12, 0.12, on * 0.85, on * 0.85], [0, 1, 0], false);
+  const hall: V3 = [gx, 0.75, deep + 0.01];
+  const rim: V3[] = [[r, 0], [r, GATE_SPRING + r], [-r, GATE_SPRING + r], [-r, 0]].map(([x, y]) => [gx + x!, y!, deep + 0.01] as const);
+  if (!gateOpen) plate(p, GATE_W, GATE_SPRING + r, 'outline', gx, 0, deep + 0.01);
+  else rim.forEach((q, k) => lit([hall, q, rim[(k + 1) % rim.length]!], [1, q[1] < 0.1 ? 0.55 : 0.22, rim[(k + 1) % rim.length]![1] < 0.1 ? 0.55 : 0.22], [0, 0, 1], true));
+  const zf = front + 0.012;
+  portcullis(p, gx, zf - 0.12, GATE_W, GATE_SPRING, gateOpen ? GATE_SPRING + 0.12 : 0);
   // The jambs and the ring stand well out of the wall, so the opening lies deep.
   for (const s of [-1, 1]) painted(openBox(p, 0.32, GATE_SPRING, 0.26, CASTLE.trim(), gx + s * (GATE_W / 2 + 0.16), 0, front + 0.13), 'stone');
   archRing(p, gx, GATE_SPRING, front, GATE_W / 2, GATE_W / 2 + 0.32, 0.26, 7);
@@ -139,9 +190,8 @@ function gatehouse(p: THREE.Object3D, gx: number, snow: boolean): void {
   for (const dx of [-1.05, -0.35, 0.35, 1.05]) openBox(p, 0.24, 0.34, 0.4, CASTLE.trim(), gx + dx, h - 0.34, front + 0.2);
   painted(openBox(p, half * 2 + 0.3, 0.5, 0.7, CASTLE.stone(), gx, h, front + 0.18), 'stone');
   merlons(faceFrame(p, gx, front + 0.53, 0), -1.35, 1.35, h + 0.5, 0, 3, 0.56, snow);
-  // The bridge planks laid down before the gate, an iron edge.
+  // The bridge planks laid down before the gate.
   painted(plate(p, GATE_W + 0.3, 0.8, 'oak', gx, 0.022, front + 0.72, 'y'), 'planks');
-  plate(p, GATE_W + 0.3, 0.09, 'slate', gx, 0.03, front + 1.1, 'y');
 }
 
 /** A four-sided slate roof (w x d) in two layers with a dark eave. */
