@@ -22,7 +22,7 @@ export const SIDE_OUT = 0.24;
 export const SIDE_FLAME_Y = 0.24;
 
 /** The centrepiece, long side along local z: a tall candle in a brass cup (it burns; `own` = the table brings it) and two short ones beside it. */
-function candle(own: boolean): THREE.Group {
+function buildCandle(own: boolean): THREE.Group {
   const g = new THREE.Group();
   const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number): THREE.Mesh => {
     const mesh = new THREE.Mesh(geo, m);
@@ -42,6 +42,13 @@ function candle(own: boolean): THREE.Group {
   }
   mergeStatic(g, { house: true }); // DRAW1 22 Dec: six calls a candle -> one
   return g;
+}
+const candles = new Map<boolean, THREE.Group>();
+/** A copy of it: the shape is built once for all tables. */
+function candle(own: boolean): THREE.Group {
+  let g = candles.get(own);
+  if (!g) candles.set(own, (g = buildCandle(own)));
+  return g.clone();
 }
 
 /** The candle tables among a room's items. A table that carries something in its middle (a vase, a lamp) has no room for the centrepiece. */

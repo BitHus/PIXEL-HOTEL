@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Plant } from '@pixel-hotel/shared';
 import * as THREE from 'three';
-import { focusRipe, ripeTagText } from './ripeTag.ts';
+import { focusRipe, RipeFocus, ripeTagText } from './ripeTag.ts';
 
 const plant = (over: Partial<Plant> = {}): Plant => ({ seed: 'dirt_seed', plantedAt: 0, readyAt: 1000, ...over }) as Plant;
 
@@ -45,6 +45,20 @@ describe('ripeTagText', () => {
     expect(high.tag!.visible).toBe(false);
     focusRipe([high], 1, 0, 0, high);
     expect(high.tag!.visible).toBe(true);
+  });
+  it('28 DEC: looks through the plants only when something changed', () => {
+    const v = { tag: new THREE.Object3D(), root: new THREE.Group() };
+    let looks = 0;
+    const views = { *[Symbol.iterator]() { looks++; yield v; } };
+    const focus = new RipeFocus();
+    expect(focus.update(views, 1, 0)).toBe(v.tag);
+    expect(focus.update(views, 1, 0)).toBe(v.tag);
+    expect(looks).toBe(1);
+    expect(focus.update(views, 5, 0)).toBeNull();
+    expect(focus.update(views, 5, 0, undefined, v)).toBe(v.tag);
+    focus.stale = true;
+    focus.update(views, 5, 0, undefined, v);
+    expect(looks).toBe(4);
   });
   it('shows nothing for a spliced plant', () => {
     expect(ripeTagText(plant({ with: 'stone_seed' } as Partial<Plant>), 2000)).toBeNull();

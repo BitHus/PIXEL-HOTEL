@@ -66,6 +66,8 @@ export class CockerRig {
   private readonly mixer: THREE.AnimationMixer;
   private readonly clips: Record<ClipName, THREE.AnimationAction>;
   private readonly bones: { bone: THREE.Object3D; clip: THREE.Quaternion }[];
+  /** The same bones by name. */
+  private readonly bent: Record<(typeof BENT)[number], THREE.Object3D>;
   private now: THREE.AnimationAction | null = null;
   private gait: Gait = 'idle';
   /** 0..1: how far the nose is down, the paws dig and the tail wags (they ease in and out). */
@@ -96,6 +98,7 @@ export class CockerRig {
       if (!bone) throw new Error(`the cocker has no bone ${n}`);
       return { bone, clip: bone.quaternion.clone() };
     });
+    this.bent = Object.fromEntries(BENT.map((n, i) => [n, this.bones[i]!.bone])) as typeof this.bent;
   }
 
   private play(n: ClipName, fade: number): void {
@@ -135,7 +138,7 @@ export class CockerRig {
     this.nose = ease(this.nose, p.mode === 'none' ? 0 : 1, 0.25);
     this.paws = ease(this.paws, p.mode === 'dig' ? 1 : 0, 0.15);
     this.wag = ease(this.wag, still ? 0 : p.glad ? 1 : p.eager || p.mode !== 'none' ? 0.6 : 0, 0.2);
-    const [chest, head, left, right, tail1, tail2] = this.bones.map((b) => b.bone) as [THREE.Object3D, THREE.Object3D, THREE.Object3D, THREE.Object3D, THREE.Object3D, THREE.Object3D];
+    const { chest, head, frontUprL: left, frontUprR: right, tail1, tail2 } = this.bent;
     if (this.nose > 0) {
       const sniff = still ? 0 : Math.sin(t * 13) * 0.08 * (1 - this.paws);
       chest.rotateX(0.42 * this.nose);

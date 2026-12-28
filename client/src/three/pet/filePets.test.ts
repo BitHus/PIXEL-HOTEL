@@ -79,3 +79,21 @@ describe('poses', () => {
     expect([p.body.position.y, p.body.rotation.z === 0]).toEqual([p.hover, true]);
   });
 });
+
+it('28 DEC: a pet that is let go of gives its own shape, material and picture back, never the shared one of its lights', () => {
+  const p = buildCompanion('pet_star_ray')!;
+  const m = bare();
+  const body = m.scene.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+  body.material.map = new THREE.Texture();
+  dressPet('pet_star_ray', p, m);
+  const lights = m.scene.children.find((o): o is THREE.Mesh<THREE.BufferGeometry, THREE.Material> => o instanceof THREE.Mesh && o !== body)!;
+  const freed: string[] = [];
+  const watch = (name: string, o: { addEventListener(type: 'dispose', f: () => void): void }): void => o.addEventListener('dispose', () => freed.push(name));
+  watch('shape', body.geometry);
+  watch('material', body.material);
+  watch('picture', body.material.map);
+  watch('lights', lights.geometry);
+  watch('shared', lights.material);
+  p.free!();
+  expect(freed.sort()).toEqual(['lights', 'material', 'picture', 'shape']);
+});

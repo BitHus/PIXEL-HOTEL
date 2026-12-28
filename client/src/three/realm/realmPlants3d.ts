@@ -16,7 +16,7 @@ import { plantModel, poseGlint, ripeGlint } from '../blocks/plants3d.ts';
 import { plantLook, plantState } from '../blocks/plantLooks.ts';
 import { shownSeed, spliceOutPose, spliceRank } from '../blocks/spliceFx.ts';
 import { SpliceSparkles3d } from '../blocks/spliceSparkles3d.ts';
-import { focusRipe, ripeTagSprite, ripeTagText, RIPE_TAG_Y } from '../blocks/ripeTag.ts';
+import { RipeFocus, ripeTagSprite, ripeTagText, RIPE_TAG_Y } from '../blocks/ripeTag.ts';
 import { InstancedParts } from './instancedParts.ts';
 import { PlantBatch } from './plantBatch.ts';
 import { CropBeds } from './cropBed3d.ts';
@@ -160,6 +160,7 @@ export class RealmPlants3d {
   still = false;
   /** FARM 17 DEC: a plant turned a stage (grow) or ripe while drawn: realm3d puffs leaves / sparkles there. At most TURN_FX_MAX per look. */
   onTurn: ((cell: { x: number; y: number; z: number }, kind: TurnKind) => void) | null = null;
+  private readonly focus = new RipeFocus();
   private lastFeet: { x: number; z: number } | null = null;
   private links: THREE.LineSegments | null = null;
   private linkSig = '';
@@ -215,6 +216,7 @@ export class RealmPlants3d {
     this.plants = plants;
     this.beds.set(plants);
     this.checkedAt = now;
+    this.focus.stale = true;
     let turns = 0;
     // FV9: the ripe giants (pure, shared): their nine plants are drawn as ONE giant model
     const giantList = realmGiants(plants, now);
@@ -259,7 +261,7 @@ export class RealmPlants3d {
       let tag: THREE.Group | null = null;
       if (text) {
         tag = tagBoard(text);
-        tag.visible = false; // focusRipe shows the one beside you
+        tag.visible = false; // RipeFocus shows the one beside you
         tag.position.set(c.x + 0.5, c.y + 1 + RIPE_TAG_Y, c.z + 0.5);
         this.parts.add(tag);
       }
@@ -439,7 +441,8 @@ export class RealmPlants3d {
   /** FARM 17 DEC BRUSH: the avatar's feet (world units) this frame; a plant it walks through or past leans along the step and wobbles back.
    *  `aimed` = the yellow target (a plant's host or its own cell): its ripe label goes before the nearest one. */
   brush(feet: { x: number; y: number; z: number }, aimed: { x: number; y: number; z: number } | null = null): void {
-    focusRipe(this.views.values(), feet.x, feet.z, feet.y, aimed && (this.views.get(realmKey(aimed)) ?? this.views.get(realmKey({ ...aimed, y: aimed.y - 1 }))));
+    const tag = this.focus.update(this.views.values(), feet.x, feet.z, feet.y, aimed && (this.views.get(realmKey(aimed)) ?? this.views.get(realmKey({ ...aimed, y: aimed.y - 1 }))));
+    if (tag && this.camera) tag.quaternion.copy(this.camera.quaternion); // the shown one alone turns to you
     const last = this.lastFeet;
     this.lastFeet = { x: feet.x, z: feet.z };
     if (!last || this.still) return;
@@ -496,7 +499,6 @@ export class RealmPlants3d {
 
   update(dtS: number, t: number, now: number): void {
     if (now - this.checkedAt >= RECHECK_MS) this.set(this.plants, now);
-    const q = this.camera?.quaternion;
     for (const [host, v] of this.views) {
       const model = v.root.children[0];
       if (model && v.shake > 0) {
@@ -526,7 +528,6 @@ export class RealmPlants3d {
         model.rotation.z = v.root.rotation.x = v.root.rotation.z = 0;
       }
       if (v.lifted && !this.moving(v)) this.settle(host, v); // still again: back into the batch
-      if (v.tag && q) v.tag.quaternion.copy(q);
       if (v.glint && v.glintRoot) {
         // the plant itself may sit in the batch: the glint's own proxy takes over its place, lean and size
         v.glintRoot.position.copy(v.root.position);

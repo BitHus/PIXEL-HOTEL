@@ -16,7 +16,7 @@ export function ripeTagText(plant: Plant, now: number): string | null {
 interface Tagged { tag: THREE.Object3D | null; root: THREE.Group }
 /** One yield label at a time (play test 28 Dec: the labels of a row of crops lay over each other): the ripe plant you aim at (the yellow
  *  mark or the finger), else the closest ripe one in reach. */
-export function focusRipe(views: Iterable<Tagged>, x: number, z: number, y?: number, aimed?: Tagged | null): void {
+export function focusRipe(views: Iterable<Tagged>, x: number, z: number, y?: number, aimed?: Tagged | null): THREE.Object3D | null {
   let best = 1.6 ** 2;
   let nearest: THREE.Object3D | null = null;
   for (const v of views) {
@@ -32,6 +32,25 @@ export function focusRipe(views: Iterable<Tagged>, x: number, z: number, y?: num
   }
   const shown = aimed?.tag ?? nearest;
   if (shown) shown.visible = true;
+  return shown;
+}
+
+/** The same, looked up again only when you move, aim at something else or the plants changed (28 Dec: hundreds of plants, every frame). */
+export class RipeFocus {
+  /** Set it when plants came, went or ripened. */
+  stale = true;
+  private shown: THREE.Object3D | null = null;
+  private x = 0;
+  private z = 0;
+  private y: number | undefined;
+  private aimed: Tagged | null | undefined;
+
+  update(views: Iterable<Tagged>, x: number, z: number, y?: number, aimed?: Tagged | null): THREE.Object3D | null {
+    if (!this.stale && x === this.x && z === this.z && y === this.y && aimed === this.aimed) return this.shown;
+    this.stale = false;
+    [this.x, this.z, this.y, this.aimed] = [x, z, y, aimed];
+    return (this.shown = focusRipe(views, x, z, y, aimed));
+  }
 }
 
 /** Where the tag floats above the plant's foot (world units). */

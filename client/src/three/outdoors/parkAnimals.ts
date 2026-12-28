@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import fox from '../../assets/models/playground/pet-vosje.glb?url';
 import hedgehog from '../../assets/models/playground/pet-egel.glb?url';
+import { oneSkin } from '../models/oneSkin.ts';
 import { contactShadow } from '../people/contactShadow.ts';
 
 // The east entrance is in the extended woods, away from the original pond gate.
@@ -23,6 +24,7 @@ export function parkAnimals(group: THREE.Group, gateX: number, gateZ: number, pe
       });
     };
     if (disposed) return release();
+    oneSkin(scene);
     const mixer = new THREE.AnimationMixer(scene);
     const clip = (name: string) => mixer.clipAction(THREE.AnimationClip.findByName(animations, name)!);
     const idle = clip('idle'), move = clip('move'), happy = clip('happy');
@@ -36,6 +38,7 @@ export function parkAnimals(group: THREE.Group, gateX: number, gateZ: number, pe
     residents.push({
       tick(dt, reacting) {
         scene.visible = shadow.visible = url !== fox || petOut() !== 'pet_fox';
+        if (!scene.visible) return;
         if (!reacting) elapsed = (elapsed + dt) % 14;
         const outward = elapsed >= 7;
         const step = Math.min(1, Math.max(0, ((elapsed % 7) - 2) / 2));

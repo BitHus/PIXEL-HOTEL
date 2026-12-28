@@ -376,10 +376,11 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
 
   // A tap and a hold on the items: the press is judged here, so a scroll of the grid is neither.
   // It counts on letting go, not on 'click': a click is lost when two quick taps come close together.
-  // What fits can be carried off, so there the bag scrolls by hand (CSS touch-action): a quick swipe scrolls, and once the finger is out of the
-  // bag it has the item. Where there is nothing to scroll it has it at once.
+  // What fits can be carried off, so there the bag scrolls by hand (CSS touch-action): a quick swipe scrolls until the finger lifts, also when it
+  // runs out of the bag (28 Dec: it picked the item up there and dropped it in a slot). Held still a moment first (LIFT_MS), moved sideways, or
+  // where there is nothing to scroll, the finger has the item.
   let press: { id: string; x: number; y: number; at: number; timer: number; pointer: number } | null = null;
-  let swipe: { id: string; y: number; top: number; pointer: number; last: number; t: number; speed: number } | null = null;
+  let swipe: { y: number; top: number; pointer: number; last: number; t: number; speed: number } | null = null;
   let fling = 0;
   const itemAt = (e: Event): HTMLElement | null => (e.target as HTMLElement).closest<HTMLElement>('.sb-item');
   const drop = (): void => {
@@ -413,12 +414,6 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
     if (drag) return carry(e);
     if (swipe) {
       if (e.pointerId !== swipe.pointer) return;
-      if (e.clientY < grid.getBoundingClientRect().top) {
-        const { id, top } = swipe;
-        swipe = null;
-        grid.scrollTop = top;
-        return liftItem(id, e);
-      }
       grid.scrollTop = swipe.top + swipe.y - e.clientY;
       const dt = Math.max(1, e.timeStamp - swipe.t);
       swipe.speed += ((swipe.last - e.clientY) / dt - swipe.speed) * Math.min(1, dt / 40);
@@ -432,7 +427,7 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
     drop();
     if (!cellOf(id)?.classList.contains('fits')) return void (e.pointerType === 'mouse' && putIn(id, false)); // it stays, and says why
     const room = dy < 0 ? grid.scrollTop + grid.clientHeight < grid.scrollHeight - 1 : grid.scrollTop > 0;
-    if (e.pointerType !== 'mouse' && room && Math.abs(dy) > Math.abs(dx) && e.timeStamp - at < LIFT_MS) swipe = { id, y, top: grid.scrollTop, pointer: e.pointerId, last: e.clientY, t: e.timeStamp, speed: 0 };
+    if (e.pointerType !== 'mouse' && room && Math.abs(dy) > Math.abs(dx) && e.timeStamp - at < LIFT_MS) swipe = { y, top: grid.scrollTop, pointer: e.pointerId, last: e.clientY, t: e.timeStamp, speed: 0 };
     else liftItem(id, e);
   });
   grid.addEventListener('pointerup', (e) => {

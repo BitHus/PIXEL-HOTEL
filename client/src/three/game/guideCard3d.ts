@@ -17,6 +17,9 @@ import { createGuideFace } from './guideFace.ts';
 import './guideCard3d.css';
 import '../../ui/guideGlow.css';
 
+/** A finger may wobble this far on Skip (CSS px); further is a slide. */
+const SKIP_SLOP = 12;
+
 let moveModeOf: () => MoveMode = () => 'both';
 /** main.ts hands over the active move mode (core/moveMode.ts) so the walking steps name the right control. */
 export function setGuideMoveMode(f: () => MoveMode): void {
@@ -184,9 +187,12 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     if (open) face.hello();
     draw();
   };
-  btn.addEventListener('click', toggle);
-  main.addEventListener('click', toggle);
-  short.addEventListener('click', toggle);
+  // 28 DEC: the whole card is the button (a one-line pill had 24 px of it); of the open card only the frog and the line fold it again.
+  card.addEventListener('click', (e) => {
+    const path = e.composedPath(); // a tapped row may be drawn away by now
+    if (path.includes(more) || path.includes(talkRow) || (e.target === card && open)) return;
+    toggle();
+  });
   tryBtn.addEventListener('click', () => {
     open = false;
     autoOpened = false;
@@ -199,26 +205,32 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     draw();
   });
   // Skip: a short press skips one step, a hold of GUIDE_V2_SKIP_HOLD_MS skips every forced step.
+  // A finger that slides off means neither (28 Dec: a touch never gets 'pointerleave', so the hold ran on and skipped everything).
   let holdTimer = 0;
-  let held = false;
-  skipBtn.addEventListener('pointerdown', () => {
-    held = false;
+  let from: { x: number; y: number } | null = null;
+  skipBtn.addEventListener('pointerdown', (e) => {
+    cancel();
+    from = { x: e.clientX, y: e.clientY };
     holdTimer = window.setTimeout(() => {
-      held = true;
-      skipBtn.classList.remove('holding');
+      cancel();
       h.skipAll();
     }, GUIDE_V2_SKIP_HOLD_MS);
     skipBtn.classList.add('holding');
   });
   const cancel = (): void => {
     window.clearTimeout(holdTimer);
+    from = null;
     skipBtn.classList.remove('holding');
   };
+  skipBtn.addEventListener('pointermove', (e) => {
+    if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > SKIP_SLOP) cancel();
+  });
   skipBtn.addEventListener('pointerleave', cancel);
   skipBtn.addEventListener('pointercancel', cancel);
   skipBtn.addEventListener('pointerup', () => {
+    const still = from !== null;
     cancel();
-    if (!held) h.skipOne();
+    if (still) h.skipOne();
   });
   skipBtn.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ' ') h.skipOne();

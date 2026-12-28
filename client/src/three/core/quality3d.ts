@@ -28,6 +28,13 @@ export const QUALITY: Record<QualityTier, QualitySettings> = {
   low: { maxPixelRatio: 1, antialias: false, shadows: false, shadowMapSize: 512, lightPool: 4, shadowEvery: 2 },
 };
 
+/** 28 DEC: on a touch screen Auto draws High's shadow map every second frame: the same map, lights and sharpness (the approved look), about half
+ *  the shadow work. High picked by hand stays High to the letter. */
+export function settingsFor(tier: QualityTier, pref: QualityPref, touch: boolean): QualitySettings {
+  const s = QUALITY[tier];
+  return pref === 'auto' && touch && s.shadowEvery < 2 ? { ...s, shadowEvery: 2 } : s;
+}
+
 /** Should the shadow map be redrawn this frame? dirty = a caster changed since the last redraw; framesSince = frames since that redraw. */
 export function shadowRedrawNow(dirty: boolean, framesSince: number, every: number): boolean {
   return dirty && framesSince >= Math.max(1, every);
@@ -123,7 +130,7 @@ export function nextQualityPref(p: QualityPref): QualityPref {
 
 /**
  * FLAGS (2 Dec, default OFF until Medium / Low are judged on screen by the owner): with QUALITY_AUTO_ENABLED off, Auto = High on every
- * device and no probe (the game looks exactly as before; Medium / Low only when the player picks them in Settings). With
+ * device (settingsFor above) and no probe (28 Dec, side by side in the tavern: Medium is softer and loses the thin floor lines; the game looks exactly as before; Medium / Low only when the player picks them in Settings). With
  * SHADOW_ON_CHANGE_ENABLED off the casters are not compared (core/shadowDirty3d.ts unused): High redraws the shadow every frame, Medium every 2nd.
  */
 export const QUALITY_AUTO_ENABLED = false;

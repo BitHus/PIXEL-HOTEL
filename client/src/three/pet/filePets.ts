@@ -24,7 +24,22 @@ export const FILE_PET_IDS: readonly string[] = Object.keys(FILES);
 
 /** Puts the model of the file into the pet and wakes it. */
 export function dressPet(id: string, p: CompanionParts, m: Model): void {
-  m.scene.traverse((o) => { if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = true; });
+  const own = new Set<THREE.Material>(); // of the file itself: the glowing cubes a pet gets below wear a shared one
+  m.scene.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    o.castShadow = o.receiveShadow = true;
+    own.add(o.material as THREE.Material);
+  });
+  p.free = () => {
+    m.scene.traverse((o) => {
+      if (o instanceof THREE.Mesh) (o.geometry as THREE.BufferGeometry).dispose();
+      if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose();
+    });
+    for (const x of own) {
+      for (const v of Object.values(x)) if (v instanceof THREE.Texture) v.dispose();
+      x.dispose();
+    }
+  };
   p.body.add(m.scene);
   FILES[id]!.dress(p, m);
   p.late = false;

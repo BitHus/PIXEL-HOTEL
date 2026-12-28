@@ -68,7 +68,7 @@ are about 85 kB gzip of that; the biggest chunks are realmFx 731 kB, spliceDialo
 - Settings > Effects: `Quality: Auto (High) / High / Medium / Low` (game/settingsRows3d.ts).
 
 FLAGS, DEFAULT OFF (quality3d.ts), because Medium / Low were not judged on screen by the owner:
-- `QUALITY_AUTO_ENABLED = false`: Auto = High on every device, no probe. The game looks exactly as before unless the player picks Medium or Low.
+- `QUALITY_AUTO_ENABLED = false`: Auto = High on every device, no probe (28 Dec: on a touch screen its shadow map is drawn every second frame, settingsFor). The game looks exactly as before unless the player picks Medium or Low.
 - `SHADOW_ON_CHANGE_ENABLED = false`: the sun shadow redraws every frame as before.
 Turn both on after the owner has looked at Medium on the S24.
 
