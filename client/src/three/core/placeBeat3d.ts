@@ -7,6 +7,7 @@
 // hears 'place-arrived'. No rules here.
 import './placeBeat3d.css';
 import { reducedMotion } from '../kit.ts';
+import { holdToasts } from '../../ui/toastHold.ts';
 import { beatTimes, PLACE_FADE_MAX_MS } from './placeBeat.ts';
 
 export const PLACE_ARRIVED_EVENT = 'place-arrived';
@@ -49,6 +50,7 @@ export function createPlaceBeat(ui: HTMLElement): PlaceBeat {
     ribbon.classList.remove('on');
     if (!document.body.classList.contains(ARRIVING_CLASS)) return;
     document.body.classList.remove(ARRIVING_CLASS);
+    holdToasts(ribbon, false);
     window.dispatchEvent(new CustomEvent(PLACE_ARRIVED_EVENT));
   };
   const lift = (ms: number): void => {
@@ -66,6 +68,7 @@ export function createPlaceBeat(ui: HTMLElement): PlaceBeat {
     }, PLACE_FADE_MAX_MS);
     // From the first dark frame until the ribbon goes: the room opens under the cover, so the guide must already wait now.
     document.body.classList.add(ARRIVING_CLASS);
+    holdToasts(ribbon, true); // one text at a time: the name of the place is read first
     if (covered) return;
     const t = beatTimes(reducedMotion());
     covered = true;
@@ -86,6 +89,7 @@ export function createPlaceBeat(ui: HTMLElement): PlaceBeat {
     void ribbon.offsetWidth;
     ribbon.classList.add('on');
     document.body.classList.add(ARRIVING_CLASS);
+    holdToasts(ribbon, true); // one text at a time: the name of the place is read first
     ribbonTimer = window.setTimeout(settle, beatTimes(reducedMotion()).ribbon);
   }
   async function through<T>(swap: () => Promise<T>, name?: (result: T | undefined) => string | null): Promise<T> {

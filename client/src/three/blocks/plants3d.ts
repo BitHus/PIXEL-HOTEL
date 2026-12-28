@@ -7,7 +7,7 @@ import { ball, box, cyl, hex, mat, matLook } from '../kit.ts';
 import { cellTop } from './blockLayout.ts';
 import type { GrowSpot } from './growRing.ts';
 import { HARVEST_POP_MS, harvestPop } from './harvestPop.ts';
-import { focusTree, ripeTagSprite, ripeTagText, RIPE_TAG_Y } from './ripeTag.ts';
+import { focusRipe, ripeTagSprite, ripeTagText, RIPE_TAG_Y } from './ripeTag.ts';
 import { plantLook, plantState, stageScale, type PlantForm, type PlantLook } from './plantLooks.ts';
 import { cropModelForSeed } from './cropModels3d.ts';
 import { seedTreeModel } from './seedTrees3d.ts';
@@ -244,7 +244,7 @@ export class PlantLayer3d {
         const text = room.kind === 'cellar' ? null : ripeTagText(plant, now); // R22-KITCHEN-2: the beds stay calm, the tick says it
         if (text) {
           tag = ripeTagSprite(text);
-          tag.visible = !tree;
+          tag.visible = false; // focusRipe shows the one beside you
           tag.position.set(c + 0.5, y + RIPE_TAG_Y, r + 0.5);
           this.group.add(tag);
         }
@@ -296,7 +296,7 @@ export class PlantLayer3d {
   /** D18 H2 (the land has it since FARM 17 DEC): the avatar's feet (world x, z) this frame; a plant it walks past leans away from the
    *  step and wobbles back (fieldLife.ts swayTilt). Standing still brushes nothing; reduced motion (still) = no sway. */
   brush(x: number, z: number): void {
-    focusTree(this.views.values(), x, z);
+    focusRipe(this.views.values(), x, z);
     const last = this.lastFeet;
     this.lastFeet = { x, z };
     if (!last || this.still) return;

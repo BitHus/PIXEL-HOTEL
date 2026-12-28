@@ -16,7 +16,7 @@ import { plantModel } from '../blocks/plants3d.ts';
 import { plantLook, plantState } from '../blocks/plantLooks.ts';
 import { shownSeed, spliceOutPose, spliceRank } from '../blocks/spliceFx.ts';
 import { SpliceSparkles3d } from '../blocks/spliceSparkles3d.ts';
-import { focusTree, ripeTagSprite, ripeTagText, RIPE_TAG_Y } from '../blocks/ripeTag.ts';
+import { focusRipe, ripeTagSprite, ripeTagText, RIPE_TAG_Y } from '../blocks/ripeTag.ts';
 import { InstancedParts } from './instancedParts.ts';
 import { PlantBatch } from './plantBatch.ts';
 import { CropBeds } from './cropBed3d.ts';
@@ -264,7 +264,7 @@ export class RealmPlants3d {
       let tag: THREE.Group | null = null;
       if (text) {
         tag = tagBoard(text);
-        tag.visible = !tree;
+        tag.visible = false; // focusRipe shows the one beside you
         tag.position.set(c.x + 0.5, c.y + 1 + RIPE_TAG_Y, c.z + 0.5);
         this.parts.add(tag);
       }
@@ -443,7 +443,7 @@ export class RealmPlants3d {
 
   /** FARM 17 DEC BRUSH: the avatar's feet (world units) this frame; a plant it walks through or past leans along the step and wobbles back. */
   brush(feet: { x: number; y: number; z: number }): void {
-    focusTree(this.views.values(), feet.x, feet.z, feet.y);
+    focusRipe(this.views.values(), feet.x, feet.z, feet.y);
     const last = this.lastFeet;
     this.lastFeet = { x: feet.x, z: feet.z };
     if (!last || this.still) return;
