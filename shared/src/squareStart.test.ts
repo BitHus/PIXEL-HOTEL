@@ -3,10 +3,10 @@ import { CASTLE_SQUARE_ENABLED } from './config.ts';
 import { currentStep as guideV2Current, GUIDE_V2_NEW, GUIDE_V2_STEPS, guideV2Step, skipTurnStep, tickGuideV2 } from './guideV2.ts';
 import { isShown } from './guideV2.ts';
 import { BUILD_CELL } from './config.ts';
-import { onSquareTavernDoor } from './square.ts';
+import { goodsPrice, onSquareTavernDoor, stallOfItem } from './square.ts';
 import { festivalStallFront, festivalStallRect, SQUARE_FESTIVALS } from './squareFestival.ts';
 import {
-  doorstepTapWins, isFrontDoorTarget, isLandStep, TOWN_DOOR_AWAY_LINE, LAND_DOOR_LINE, LAND_DOOR_TARGET, LAND_PARK_LINE, SQUARE_TAVERN_DOOR_TARGET, SQUARE_TRAVEL, squareGuide, squareGuideTarget, squarePointerAt, squareTavernDoorSpot, startsOnSquare, travelGuide, validateSquareTravel, WORLDS_TARGET,
+  SEED_STALL_TARGET, TOWN_SEED_LINE, townSeedTrip, townStepDone, doorstepTapWins, isFrontDoorTarget, isLandStep, TOWN_DOOR_AWAY_LINE, LAND_DOOR_LINE, LAND_DOOR_TARGET, LAND_PARK_LINE, SQUARE_TAVERN_DOOR_TARGET, SQUARE_TRAVEL, squareGuide, squareGuideTarget, squarePointerAt, squareTavernDoorSpot, startsOnSquare, travelGuide, validateSquareTravel, WORLDS_TARGET,
 } from './squareStart.ts';
 
 describe('START IN THE TOWN (square start)', () => {
@@ -50,7 +50,7 @@ describe('START IN THE TOWN (square start)', () => {
         if (t === SQUARE_TAVERN_DOOR_TARGET) expect(pin, st.id).toBe('tavern');
         expect(ok, st.id).toBe(true);
         // a step sent to the Worlds button always names the pin to tap there; one-world mode never needs the realm pin
-        // (the front door step is over the moment you stand on the square)
+        // (the front door step has the Seed Barrow there: townSeedTrip)
         if (t === WORLDS_TARGET && !isFrontDoorTarget(st.target)) expect(pin, st.id).not.toBeNull();
         if (oneWorld) expect(pin, st.id).not.toBe('realm');
       }
@@ -159,6 +159,22 @@ describe('START IN THE TOWN (square start)', () => {
     expect(travelGuide(st, { onSquare: false, inRealm: false, inTavern: true }, true)).toBeNull();
     for (const inRealm of [false, true]) expect(travelGuide(st, { onSquare: false, inRealm }, true)).toEqual({ target: WORLDS_TARGET, pin: null, line: TOWN_DOOR_AWAY_LINE });
     expect(squarePointerAt(travelGuide(st, { onSquare: false, inRealm: true }, true), null)).toBeNull(); // the button itself is the target
+  });
+
+  it('28 DEC: the last step is over with a potato in hand, not at the first look; it never holds a player who cannot pay', () => {
+    const o = { squareOn: true, visited: true, hasPotato: false, gems: 100, seedPrice: 6 };
+    expect(townStepDone(o)).toBe(false);
+    expect(townStepDone({ ...o, hasPotato: true })).toBe(true);
+    expect(townStepDone({ ...o, hasPotato: true, visited: false })).toBe(false);
+    expect(townStepDone({ ...o, gems: 5 })).toBe(true);
+    expect(townStepDone({ ...o, visited: false, squareOn: false })).toBe(true);
+    const st = guideV2Step('square')!, sq = { onSquare: true, inRealm: false };
+    expect(townSeedTrip(st, false, sq)).toEqual({ target: SEED_STALL_TARGET, pin: null, line: TOWN_SEED_LINE });
+    expect(townSeedTrip(st, true, sq)).toBeNull();
+    expect(townSeedTrip(st, false, { onSquare: false, inRealm: false, inTavern: true })).toBeNull();
+    expect(townSeedTrip(guideV2Step('pour')!, false, sq)).toBeNull();
+    expect(goodsPrice('seeds', 'potato_seed')).toBeGreaterThan(0);
+    expect(stallOfItem('seeds', 'potato_seed')).toBe('seed_barrow');
   });
 
   it('in the town park a land step names the way back to the tavern, never the garden door that is not there (tester 21 Dec)', () => {

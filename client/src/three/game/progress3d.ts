@@ -21,7 +21,7 @@ import {
   CATCH_TYPES, tapCards, LAND_DOOR_TARGET, FIRST_TEN_STEPS, GEMS_GAIN_ID, GUIDE_V2_KEY, bonusGuideV2, guideV2Current, guideV2ForPlayer, guideV2Resolved, TOWN_DOOR_STOCKED_LINE, guideV2Forced, guideV2Step, parseGuideV2, serializeGuideV2, skipGuideV2, skipGuideV2Forced, skipGuideV2All,
   starterSeedsFor, tickGuideV2, replayGuideV2, guideV2Finished, brewCards, type GuideV2State, LEVEL_TOTAL_XP, MINE_UNLOCK_LEVEL, firstTenGoal, getFurnitureType, isBasicTool, getMaterialType, rodUpgradeCost, pickUpgradeCost, mineGearCost, mineGearName, surveyUnlocked, guestsTrayCanServe, guidePointerKind,
   guideAutoEvents, guideBrewWait, brewWaitPoints, type BrewWait, guideStock, guideWaiting, newEntries, pointsFree, travelGuide, squarePointerAt, xpForNextLevel,
-  barrelStateEvents, gardenStateEvents, seedTrip, barrelStepsAside, BREW_STILL_LINE, brewClock, GUIDE_COLLECT_STEP, guideV2CurrentAside, LAND_DEED_KEY, GUIDE_TURN_STEP, skipTurnStep, turnAdd, turnedEnough, turnStepLapses, guideV2CanDoNow, landDeedDue, onOwnLand, isDrinkId, isFoodId,
+  barrelStateEvents, gardenStateEvents, goodsPrice, seedTrip, townSeedTrip, townStepDone, barrelStepsAside, BREW_STILL_LINE, brewClock, GUIDE_COLLECT_STEP, guideV2CurrentAside, LAND_DEED_KEY, GUIDE_TURN_STEP, skipTurnStep, turnAdd, turnedEnough, turnStepLapses, guideV2CanDoNow, landDeedDue, onOwnLand, isDrinkId, isFoodId,
   GUIDE_FIRST_SEED_KEY, GUIDE_FROG_MS, GUIDE_STUCK_MS, GUIDE_V2_SEED_STEP, firstSeedPityStep, firstSeedPityUndo, isSeedId, parseFirstSeedPity, serializeFirstSeedPity,
   FROG_BEAT_IDS, GUIDE_HEARTH_STEP, GUIDE_V2_IDS, frogBeatDue, frogBeatOver, frogChat, hearthCold, tellFrogBeat,
   bookLandOn, guideTaught, landFacts, withoutHintRows,
@@ -990,7 +990,6 @@ export function setupProgress3d(h: Progress3dHooks) {
       squareSeen = true;
       v2Store.set(GUIDE_SQUARE_SEEN_KEY, '1');
     }
-    if (onSq || squareSeen || !squareEnabled()) v2Event('square_visited');
     const kind = h.roomKind();
     if (v2Last.kind !== '' && kind !== v2Last.kind) {
       if (kind === 'shop') v2Event('tavern_entered');
@@ -1048,9 +1047,13 @@ export function setupProgress3d(h: Progress3dHooks) {
     const onLand = h.inRealm?.() === true;
     const guideGarden = suppliesSettled || (onLand && cookSupplies === 'idle');
     if (!guidingCook || !guideGarden || !needsGarden) v2Garden = null;
-    const cropMatters = guideV2CanDoNow(v2, 'harvest_land') || guideV2CanDoNow(v2, 'plant_turnip') || (needsGarden && guideGarden && guideV2CanDoNow(v2, 'cook'));
+    const townStep = guideV2CanDoNow(v2, 'square');
+    const cropMatters = (townStep && squareSeen && !v2HasPotato) || guideV2CanDoNow(v2, 'harvest_land') || guideV2CanDoNow(v2, 'plant_turnip') || (needsGarden && guideGarden && guideV2CanDoNow(v2, 'cook'));
     const land = cropMatters ? await api.getRealm(0) : null;
     const crops = land ? Object.values(land.realm.plants) : [];
+    // 28 DEC: a potato that grows on your land counts too.
+    v2HasPotato ||= crops.some((c) => c.seed === 'potato_seed' && !c.with);
+    if (townStep && townStepDone({ squareOn: squareEnabled(), visited: squareSeen, hasPotato: v2HasPotato, gems: p.wallet.gems, seedPrice: goodsPrice('seeds', 'potato_seed') })) v2Event('square_visited');
     for (const e of gardenStateEvents(v2, crops, inv.materials.turnip_seed ?? 0)) v2Event(e);
     const garden = land && needsGarden && guideGarden ? cookGardenAction(inv.materials.turnip_seed ?? 0, crops, land.at) : null;
     const grownAt = cropReadyAt(crops);
@@ -1332,7 +1335,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     // door: Worlds and the Your land pin), never in a run.
     const inRealm = h.inRealm?.() ?? false;
     const here = { onSquare, inRealm, inPark: h.roomKind() === 'lakeside', inBeach: h.room().id === SOUTH_BEACH_ROOM_ID, inCellar: h.roomKind() === 'cellar', inTavern: inTavernRoom };
-    const there = h.runOn() !== null ? null : seedTrip(step?.id ?? null, v2HasTurnipSeed, here) ?? travelGuide(step ?? waitStep, here, h.oneWorld ?? false);
+    const there = h.runOn() !== null ? null : seedTrip(step?.id ?? null, v2HasTurnipSeed, here) ?? townSeedTrip(step, v2HasPotato, here) ?? travelGuide(step ?? waitStep, here, h.oneWorld ?? false);
     // TESTER 19 DEC R3 M2: the 'square' step ("Tap Worlds, then the castle square") pulses the Castle Square pin and its Go there off the square too.
     const squarePin = step?.id === 'square' && !onSquare && h.runOn() === null ? 'square' : null;
     setGuidePin(there?.pin ?? squarePin);

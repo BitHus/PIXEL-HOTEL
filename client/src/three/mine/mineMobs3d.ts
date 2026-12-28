@@ -305,10 +305,6 @@ export class MineMobs3d {
     const distPx = (x: number, y: number): number => Math.hypot(x - avatar.x * U, y - avatar.z * U);
     const reduced = reducedMotion();
     for (const d of run.drops ?? []) {
-      if (d.item === 'gem') {
-        spots.push({ id: `d${d.id}`, value: d.qty, x: d.x / U, z: d.y / U, lift: popHeight(d) / U + (d.state === 'magnet' ? magnetLift(distPx(d.x, d.y)) : 0) });
-        continue;
-      }
       here.add(d.id);
       let v = this.drops.get(d.id);
       if (!v) {

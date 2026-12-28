@@ -2,7 +2,7 @@
 // loops. Every goal has a one-line why and a Go button: it opens the right panel, or says where to tap when the thing stands in the
 // tavern. The ranking is shared/src/tryNext.ts (pure); this file only reads the GameAPI views and draws.
 import { recipeViewer } from '../../api/recipeViewer.ts';
-import { bookFacts, explorePlaces, firstMix, gearFacts, secondTableCost, secondTableOpen, supplyGoal, tryNext, type ExplorePlace, type GameAPI, type MaterialId, type StageView, type TryNextFacts, type TryNextGoal } from '@pixel-hotel/shared';
+import { bookFacts, explorePlaces, firstMix, gearFacts, secondTableCost, supplyGoal, tryNext, type ExplorePlace, type GameAPI, type MaterialId, type StageView, type TryNextFacts, type TryNextGoal } from '@pixel-hotel/shared';
 import { stageOpen } from './stageStore.ts';
 import { afterHarvest } from './plantedSupply.ts';
 import { el } from '../../ui/dom.ts';
@@ -117,7 +117,7 @@ export function setupTryNext3d(h: TryNext3dHooks) {
     } else if (g.go === 'commissions') h.openCommissions();
     else if (g.go === 'tavern') {
       panels.close();
-      toast(g.loop === 'brew' ? 'Tap the brewing barrel with your batch.' : 'Tap the stove cooking your dish.');
+      toast(g.loop === 'table' ? 'Open your bag, tap the chair, then Place. Put it at your table.' : g.loop === 'brew' ? 'Tap the brewing barrel with your batch.' : 'Tap the stove cooking your dish.');
     } else if (g.go === 'travel') {
       panels.show('travel');
       // BIG-LAND-6: only an old farm room with plants still has its pin (shared farmPlaceShown).
@@ -155,7 +155,7 @@ export function setupTryNext3d(h: TryNext3dHooks) {
       cooks: t.cooks,
       ...landGoals,
       explore: explorePlaces(stage, { roomSeen: h.storage.get(OWN_ROOM_SEEN_KEY) !== null, beachSeen: squareEnabled() ? h.storage.get(BEACH_SEEN_KEY) !== null : undefined, canMix: firstMix(inv.materials as Record<string, number | undefined>, p.splicesFound), canGoOnline: onlineTile()?.textContent?.includes('Go online') === true }),
-      table: secondTableOpen(p.seen) ? { gems: p.wallet.gems, cost: secondTableCost() } : null,
+      table: t.company ? { gems: p.wallet.gems, chairs: t.company.buy, cost: secondTableCost(t.company.buy) } : null,
       quests: [...quests.daily, ...(quests.event?.rows ?? [])],
       book: bookFacts(p),
       gear: gearFacts(p.gear, inv.materials as Record<string, number | undefined>),

@@ -272,13 +272,13 @@ it('offers a garden walk only for missing turnips with seeds and a reachable gar
 });
 
 it('offers a single trip with just the collected batch and ignores stale room actions', () => {
-  const { tavern, items } = createNewPlayer();
+  const { tavern, items, player } = createNewPlayer();
   const toast = vi.fn();
   const carryBatch = vi.fn();
   const close = vi.fn();
   let id = tavern.roomId;
   const panel = createTavernPanels({} as HTMLElement, {
-    api: {}, store: { view: tavern }, toast, carryBatch, panels: { add: vi.fn(), open: 'cooking', close },
+    api: {}, store: { view: { ...tavern, renown: { renown: 0 } }, player }, toast, carryBatch, panels: { add: vi.fn(), open: 'cooking', close },
     items: () => items, room: () => ({ id }),
   } as unknown as TavernPanelHooks);
   const taps = vi.spyOn(panel, 'openTaps').mockImplementation(() => {});
@@ -308,13 +308,13 @@ it('offers a single trip with just the collected batch and ignores stale room ac
 });
 
 it('distinguishes cellar collection from missing stations and ignores shortcuts after removal', () => {
-  const { tavern, items } = createNewPlayer();
+  const { tavern, items, player } = createNewPlayer();
   const toast = vi.fn();
   let id = tavern.roomId;
   let placed = items;
   const carryBatch = vi.fn();
   const panel = createTavernPanels({} as HTMLElement, {
-    api: {}, store: { view: tavern }, toast, carryBatch, panels: { add: vi.fn() },
+    api: {}, store: { view: { ...tavern, renown: { renown: 0 } }, player }, toast, carryBatch, panels: { add: vi.fn() },
     items: () => placed, room: () => ({ id }),
   } as unknown as TavernPanelHooks);
   const taps = vi.spyOn(panel, 'openTaps').mockImplementation(() => {});
@@ -524,10 +524,11 @@ it('AGAIN: a collected batch offers the same brew once more only when no tap can
   const host = createTavernPanels({} as HTMLElement, {
     api: {}, panels: { open: null, add: vi.fn() }, toast, items: () => state.items, room: () => state.rooms.find(r => r.id === state.tavern.roomId),
     roomFor, again: () => ({ label: 'Brew again', run }), carryBatch,
-    store: { view: { ...state.tavern, caskCaps: {}, lastLoaded: {} }, inv: state.player, player: state.player },
+    store: { view: { ...state.tavern, caskCaps: {}, lastLoaded: {}, renown: { renown: 0 } }, inv: state.player, player: state.player },
   } as unknown as TavernPanelHooks);
   host.collected({ drink: 'root_ale', mugs: 7 });
   expect(toast.mock.calls.at(-1)![1].label).toBe('Carry to tap');
+  expect(toast.mock.calls.at(-1)![0]).toBe('7 × Root ale in your bag. The next brew takes 60000 ms.'); // the first ales: firstBrew.ts
   roomFor.mockReturnValue(false);
   host.collected({ drink: 'root_ale', mugs: 7 });
   expect(toast.mock.calls.at(-1)![0]).toBe('7 × Root ale in your bag. The taps are full.');

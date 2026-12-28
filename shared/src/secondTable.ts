@@ -18,8 +18,8 @@ export const SECOND_TABLE_THANKS = `Room for company! Now it feels like a real t
 
 /** This many seats at one table is company. */
 export const COMPANY_SEATS = 3;
-/** What the goal costs from the start's one chair: the plain chairs still missing at the table. */
-export const secondTableCost = (): number => catalogPrice('chair') * (COMPANY_SEATS - 1);
+/** What `chairs` plain chairs cost. */
+export const secondTableCost = (chairs: number): number => catalogPrice('chair') * chairs;
 
 /** The tables with at least `min` seats (the bar is not a table). */
 export function seatedTables(items: readonly FurnitureItem[], seats: readonly TavernSeat[], min = 1): number {
@@ -28,6 +28,17 @@ export function seatedTables(items: readonly FurnitureItem[], seats: readonly Ta
     return !it || getFurnitureType(it.typeId).servedFromBehind === true;
   };
   return [...new Set(seats.map((s) => s.tableUid))].filter((uid) => !bar(uid) && seats.filter((s) => s.tableUid === uid).length >= min).length;
+}
+
+/** 28 DEC (Try next asked 30 gems for two chairs when one stood there already): the seats still missing at the fullest table, and how many of
+ *  them the player still has to buy (a seat in the bag counts). Null = the goal is not open. */
+export function chairsMissing(seen: SeenMap, items: readonly FurnitureItem[], seats: readonly TavernSeat[]): { missing: number; buy: number } | null {
+  if (!secondTableOpen(seen)) return null;
+  let full = 0;
+  while (full < COMPANY_SEATS && seatedTables(items, seats, full + 1) > 0) full++;
+  const missing = COMPANY_SEATS - full;
+  const inBag = items.filter((i) => i.roomId === null && getFurnitureType(i.typeId).sittable).length;
+  return { missing, buy: Math.max(0, missing - inBag) };
 }
 
 /** The goal is open now (asked for, not reached yet). */

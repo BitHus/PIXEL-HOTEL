@@ -11,8 +11,8 @@ const who = { seen: {} };
 const where = (id: string): string | null => whereToFind(id, who);
 const nameOf = (id: string): string => (isMaterialId(id) ? getMaterialType(id).name : FURNITURE_TYPES.find((f) => f.id === id)!.name);
 
-/** Nothing gives these now: the rough jewel (no rock drops it) and the piece made of it, the big catch (switched off), a piece of old saves. */
-const NOWHERE = ['gem', 'jewel_window', 'old_one_scale', 'stall_table'];
+/** Nothing gives these now: the big catch (switched off), a piece of old saves. */
+const NOWHERE = ['old_one_scale', 'stall_table'];
 
 describe('whereToFind', () => {
   const ids = new Set([
@@ -49,6 +49,8 @@ describe('whereToFind', () => {
     expect(where('mithril_ore')).toBe('Dig in the mine, depth 2 or deeper. It takes a steel pickaxe.');
     expect(where('sunspot_bream')).toBe('On your land, fish by day, from 11:00 to 15:00.');
     expect(where('dune_goby')).toBe('On your land, fish in sandy water.');
+    expect(where('gem')).toBe('Break ore in the mine. Now and then one sits inside the rock.');
+    expect(where('jewel_window')).toBe('Make it in the Workshop, Crafting tab.');
     expect(where('mudfin')).toBe('Fish in the pond at the park.');
     expect(where('kings_heart')).toBe('Beat the Bone King in the crypt. It drops very rarely.');
     expect(where('potato_stew')).toMatch(/^Cook it on your stove from .*Potato/);

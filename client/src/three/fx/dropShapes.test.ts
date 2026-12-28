@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { DROP_BLOCK_W, DROP_CROP_LONG, DROP_CROP_SIZE, DROP_PIP_H, dropChunk, dropShapeOf, isPipSeed } from './dropShapes.ts';
+import { dropModel, DROP_BLOCK_W, DROP_CROP_LONG, DROP_CROP_SIZE, DROP_PIP_H, dropChunk, dropShapeOf, isPipSeed } from './dropShapes.ts';
+import { itemColor } from '../core/itemColor.ts';
 import { CROP_MODEL_IDS } from '../blocks/cropModels3d.ts';
 
 describe('drop shapes (what a ground drop looks like)', () => {
@@ -13,6 +14,10 @@ describe('drop shapes (what a ground drop looks like)', () => {
     expect(dropShapeOf('gold')).toBe('coin');
     expect(dropShapeOf('gem')).toBe('gem');
     expect(dropShapeOf('no_such_item')).toBe('pebble');
+  });
+  it('28 DEC: the rough jewel of the mine drops in its own colour, not as a sky-blue gem of money', () => {
+    const stone = dropModel('gem', 'ultra_rare').getObjectByName('chunk')!.children[0] as THREE.Mesh;
+    expect('#' + (stone.material as THREE.MeshStandardMaterial).color.getHexString()).toBe(itemColor('gem').toLowerCase());
   });
   it('every model is a group named chunk with at most 4 small meshes, above the ground', () => {
     for (const id of ['dirt', 'planks', 'turnip_seed', 'turnip', 'wood', 'copper_ore', 'gold', 'gem', 'cloth', 'no_such_item']) {

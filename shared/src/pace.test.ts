@@ -9,18 +9,18 @@ import { applyChange } from './ledger.ts';
 import { createNewPlayer } from './newPlayer.ts';
 import { emberLevel, emberOnReturn, fireLevel, fireStartAgoMs, quietJob } from './quietJobs.ts';
 import { seededRng } from './rng.ts';
-import { COMPANY_SEATS, SECOND_TABLE_ASK, SECOND_TABLE_THANKS, seatedTables, secondTableOpen, stepSecondTable } from './secondTable.ts';
+import { chairsMissing, COMPANY_SEATS, SECOND_TABLE_ASK, SECOND_TABLE_THANKS, seatedTables, secondTableOpen, stepSecondTable } from './secondTable.ts';
 import { tavernSeats, type Guest } from './tavern.ts';
 import { tavernWorld } from './tavernTest.ts';
 import { tryNext, type TryNextFacts } from './tryNext.ts';
 
-const crops = (s: GameState): GameState => applyChange(s, { reason: 'debug', materials: { turnip: 12, potato: 6 } }, 0)!;
+const crops = (s: GameState): GameState => applyChange(s, { reason: 'debug', materials: { turnip: 14, potato: 7 } }, 0)!;
 const barrel = (s: GameState): number => s.items.find((i) => i.typeId === 'brewing_barrel')!.uid;
 const table = (s: GameState): number => s.items.find((i) => i.typeId === 'table')!.uid;
 const seen = (n: number): GameState['player']['seen'] => ({ 'served:root_ale': { count: n, firstSeenAt: 0 } });
 
 describe('the first brews are short', () => {
-  it('60 s, then 4 min, then the normal time; the crops and the mugs stay the same', () => {
+  it('1, 2, 4 and 6 min, then the normal time; the crops and the mugs stay the same', () => {
     let s = crops(createNewPlayer(undefined, 0));
     let at = 1000;
     for (const ms of [...FIRST_BREW_MS, brewMs('root_ale'), brewMs('root_ale')]) {
@@ -37,6 +37,19 @@ describe('the first brews are short', () => {
       s = got.state;
       at += ms;
     }
+  });
+  it('every step is longer than the one before, and at most twice as long; a save that began them keeps them past 150 renown', () => {
+    const steps = [...FIRST_BREW_MS, brewMs('root_ale')];
+    for (let i = 1; i < steps.length; i++) {
+      expect(steps[i]!).toBeGreaterThan(steps[i - 1]!);
+      expect(steps[i]! / steps[i - 1]!).toBeLessThanOrEqual(2);
+    }
+    const known = (s: GameState): GameState => ({ ...s, tavern: { ...s.tavern, renown: 150 } });
+    const s = crops(createNewPlayer(undefined, 0));
+    const begun = collectBrew(startBrew(s, barrel(s), 'root_ale', 0)!, barrel(s), FIRST_BREW_MS[0]!)!.state;
+    expect(brewMsNow(known(begun), 'root_ale')).toBe(FIRST_BREW_MS[1]);
+    const late = startBrew(known(s), barrel(s), 'root_ale', 0)!; // never began: a brew now does not start them either
+    expect(brewMsNow(late, 'root_ale')).toBe(brewMs('root_ale'));
   });
   it('never for another drink, an older save, or past renown rank 0', () => {
     const s = crops(createNewPlayer(undefined, 0));
@@ -110,6 +123,13 @@ describe('the first goal: company at the table (or a second table)', () => {
     const one = { ...asked, items: [...asked.items, at(9001, 48, 0, 'left')] };
     expect(step(one)).toBeNull();
     const two = { ...one, items: [...one.items, at(9002, -16, 32, 'up')] };
+    // 28 DEC: Try next asks only for the chairs you still miss; one in the bag needs no second buy.
+    const need = (s: GameState) => chairsMissing(s.player.seen, s.items, tavernSeats(s.items, s.tavern.roomId));
+    expect(need(asked)).toEqual({ missing: 2, buy: 2 });
+    expect(need(one)).toEqual({ missing: 1, buy: 1 });
+    expect(need({ ...one, items: [...one.items, { ...at(9003, 0, 0, 'up'), roomId: null }] })).toEqual({ missing: 1, buy: 0 });
+    expect(need(two)).toEqual({ missing: 0, buy: 0 });
+    expect(need(createNewPlayer(undefined, 0))).toBeNull();
     expect(seatedTables(two.items, tavernSeats(two.items, two.tavern.roomId), COMPANY_SEATS)).toBe(1);
     expect(step(two)!.text).toBe(SECOND_TABLE_THANKS);
   });
@@ -120,9 +140,11 @@ describe('the first goal: company at the table (or a second table)', () => {
     expect(step({ ...s, tavern: { ...s.tavern, guests: [] } })).toBeNull();
   });
   it('Try next shows what is still missing', () => {
-    const f: TryNextFacts = { now: 0, commissions: null, brews: [], cooks: [], farm: null, quests: [], book: [], gear: [], table: { gems: 20, cost: 45 } };
+    const f: TryNextFacts = { now: 0, commissions: null, brews: [], cooks: [], farm: null, quests: [], book: [], gear: [], table: { gems: 20, cost: 45, chairs: 3 } };
     expect(tryNext(f)[0]).toMatchObject({ loop: 'table', title: 'Company at the table', why: expect.stringContaining('20 of 45 gems') });
-    expect(tryNext({ ...f, table: { gems: 60, cost: 45 } })[0]!.why).toContain('Plank & Peg');
+    expect(tryNext({ ...f, table: { gems: 60, cost: 45, chairs: 3 } })[0]!.why).toContain('Plank & Peg');
+    expect(tryNext({ ...f, table: { gems: 15, cost: 15, chairs: 1 } })[0]!.why).toContain('15 gems for one more chair:');
+    expect(tryNext({ ...f, table: { gems: 0, cost: 0, chairs: 0 } })[0]).toMatchObject({ go: 'tavern', why: expect.stringContaining('in your bag') });
     expect(tryNext({ ...f, table: null })).toEqual([]);
   });
 });

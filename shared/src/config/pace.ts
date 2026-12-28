@@ -1,8 +1,8 @@
 // PACE (blind playtest 23 Dec: "the tavern is mostly waiting"): a NEW tavern always has something small to do. Every number of it lives here; the
 // rules are firstBrew.ts (the first brews are short), secondTable.ts (the first goal), guestRamp.ts (guests) and quietJobs.ts (jobs between guests).
 
-/** How long the first root ales of a new save take at most (ms): the first, the second. Later ones take their normal time. */
-export const FIRST_BREW_MS: readonly number[] = [60_000, 240_000];
+/** How long the first root ales of a new save take at most (ms): 1, 2, 4, 6 min, then their normal 8 (28 Dec: it was 1, 4 and at once 8). */
+export const FIRST_BREW_MS: readonly number[] = [60_000, 120_000, 240_000, 360_000];
 /** Player.seen key that counts them. */
 export const FIRST_BREW_KEY = 'pace:first_brew';
 /** The mugs on the first tap of a new game (was a full brew of 7): the short first brew brings the next ones within minutes. */
