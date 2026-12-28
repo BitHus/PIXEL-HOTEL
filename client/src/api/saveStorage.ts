@@ -1,6 +1,9 @@
 // Where saves are kept (brief section 2: one small storage interface, so the place can change
 // later, e.g. a file in the Windows app). The browser uses localStorage.
 
+import { THREE_SAVE_PREFIX } from '../three/core/storage3d.ts';
+import { HOTEL_PICTURE_KEY, LEGACY_HOTEL_PICTURE_KEY } from './hotelPicture.ts';
+
 export interface SaveStorage {
   get(key: string): string | null;
   /** Returns false if the value could not be written (storage full or blocked). */
@@ -8,7 +11,17 @@ export interface SaveStorage {
   remove(key: string): void;
 }
 
-/** localStorage, with every access guarded (private windows and blocked storage throw). */
+/** Pictures the game can make again. They share the browser's storage with the save, so they give way when something does not fit. */
+const SPARE_KEYS = [HOTEL_PICTURE_KEY, LEGACY_HOTEL_PICTURE_KEY].map((k) => THREE_SAVE_PREFIX + k);
+
+/** Throws the spare pictures away. False = there were none. */
+function dropSpare(): boolean {
+  const there = SPARE_KEYS.filter((k) => window.localStorage.getItem(k) !== null);
+  for (const k of there) window.localStorage.removeItem(k);
+  return there.length > 0;
+}
+
+/** localStorage, with every access guarded (private windows and blocked storage throw). A full one drops the spare pictures and tries again. */
 export function browserStorage(): SaveStorage {
   return {
     get(key) {
@@ -23,7 +36,13 @@ export function browserStorage(): SaveStorage {
         window.localStorage.setItem(key, value);
         return true;
       } catch {
-        return false;
+        try {
+          if (!dropSpare()) return false;
+          window.localStorage.setItem(key, value);
+          return true;
+        } catch {
+          return false;
+        }
       }
     },
     remove(key) {
