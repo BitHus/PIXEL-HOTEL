@@ -18,8 +18,8 @@ const tone = (c: string): Tone => new THREE.Color(c);
 const SKY = ['#1c1fa6', '#1b2cc0', '#1747d8', '#0f68e6', '#0b8bee', '#12adf2', '#22cdf0'].map(tone);
 const GOLD = tone('#ffb62e');
 const GOLD_LOW = tone('#c97a14');
-const CLOUD = tone('#ffffff');
-const CLOUD_LOW = tone('#a5e2fb');
+const CLOUD = tone('#f5fbff');
+const CLOUD_LOW = tone('#7fcdf2');
 
 /** Collects triangles with a normal and a colour per corner. */
 class Patch {
@@ -77,7 +77,7 @@ const TOP_Y = 0.29;
 const HEM_Y = -0.245;
 const SLIT = 0.44;
 /** How far round from straight ahead the front edge runs: closed at the throat, behind the arms at the hands, forward again at the hem. */
-const FRONT: readonly (readonly [number, number])[] = [[0, 0.52], [0.2, 0.8], [0.4, 0.98], [0.62, 1.02], [0.82, 0.86], [1, 0.72]];
+const FRONT: readonly (readonly [number, number])[] = [[0, 0.52], [0.2, 0.8], [0.4, 0.89], [0.62, 0.94], [0.82, 0.86], [1, 0.72]];
 function frontAt(k: number): number {
   const i = Math.max(0, FRONT.findIndex(([q]) => q >= k) - 1);
   const [a, b] = [FRONT[i]!, FRONT[i + 1]!];
@@ -105,7 +105,7 @@ function drapeGeo(coarse: boolean): THREE.BufferGeometry {
   for (const sx of [-1, 1]) {
     for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
       const uv = ([[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]] as const).map(([a, b]) => [a / cols, b / rows] as const);
-      const step = dice(Math.floor(i / 2) + (sx > 0 ? 20 : 0), j) > 0.5 ? 0.55 : -0.35;
+      const step = dice(i + (sx > 0 ? 20 : 0), j) > 0.5 ? 0.55 : -0.35;
       const c = SKY[Math.max(0, Math.min(SKY.length - 1, Math.round(((j + 0.5) / rows) * SKY.length - 0.5 + step)))]!;
       P.quad(uv.map(([u, k]) => cloth(sx, u, k)), uv.map(([u, k]) => clothNormal(sx, u, k)), [c, c, c, c]);
     }
@@ -135,9 +135,9 @@ function drapeGeo(coarse: boolean): THREE.BufferGeometry {
       const at = cloth(sx, u, 1);
       const out = clothNormal(sx, u, 1).setY(0).normalize();
       const ry = Math.atan2(out.x, out.z);
-      const big = i % 2 === 0;
+      const big = i > 0 && i % 2 === 0;
       const side = v3(out.z, 0, -out.x);
-      P.puff(at.clone().addScaledVector(out, 0.022).setY(at.y - 0.035), big ? 0.27 : 0.24, big ? 0.125 : 0.1, 0.15, ry, 'under+back');
+      P.puff(at.clone().addScaledVector(out, 0.022).setY(at.y - 0.035), i === 0 ? 0.32 : 0.38, big ? 0.125 : 0.1, 0.17, ry, 'under+back');
       if (!coarse) P.puff(at.clone().addScaledVector(out, 0.075).addScaledVector(side, big ? 0.035 : -0.03).setY(at.y - (big ? 0.045 : 0.03)), 0.14, 0.085, 0.13, ry, 'under+back');
       if (!coarse && big) P.puff(at.clone().addScaledVector(out, 0.05).addScaledVector(side, -0.05).setY(at.y + 0.035), 0.095, 0.06, 0.08, ry, 'under+back');
     }
@@ -190,9 +190,9 @@ function collarGeo(coarse: boolean, rear: boolean): THREE.BufferGeometry {
     if (rear !== ringAt(th, 0.45, 0.345, 0).z < -0.16) continue;
     const back = (1 - Math.cos(th)) / 2;
     const big = i % 2 === 0;
-    P.puff(ringAt(th, 0.475, 0.405, 0.392 + (big ? 0.008 : -0.006)), (big ? 0.25 : 0.21) * 1.22, big ? 0.13 : 0.11, 0.2, th, 'under+back');
-    if (back > 0.18) P.puff(ringAt(th, 0.505, 0.44, 0.43 + 0.09 * back + (big ? 0.012 : -0.01)), (big ? 0.19 : 0.23) * 1.22, 0.12, 0.13, th, 'under+back');
-    if (!coarse && back > 0.6) P.puff(ringAt(th, 0.49, 0.42, 0.505 + 0.075 * back), big ? 0.15 : 0.11, 0.07, 0.09, th, 'under+back');
+    P.puff(ringAt(th, 0.465, 0.395, 0.362 + 0.03 * back + (big ? 0.008 : -0.006)), (big ? 0.25 : 0.21) * 1.22, big ? 0.13 : 0.11, 0.2, th, 'under+back');
+    if (back > 0.18) P.puff(ringAt(th, 0.47, 0.43, 0.376 + 0.09 * back + (big ? 0.012 : -0.01)), (big ? 0.19 : 0.23) * 1.22, 0.12, 0.13, th, 'under+back');
+    if (!coarse && back > 0.6) P.puff(ringAt(th, 0.46, 0.41, 0.45 + 0.075 * back), big ? 0.15 : 0.11, 0.07, 0.09, th, 'under+back');
   }
   return P.geo();
 }

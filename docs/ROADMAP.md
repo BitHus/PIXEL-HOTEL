@@ -56,6 +56,8 @@ Source of order: Game vault `06 Team/Bouwlijst.md` (kept by the manager; grows a
 
 ## NOW / NEXT / LATER / OWNER QUESTIONS (22 Dec)
 
+- [x] 28 Dec, local only. Great hearth and Hearthkeeper mantle visual pass. The cap still looks cool in daylight. Check the rotated hearth at dusk and with the fire out.
+
 - [x] 28 Dec, local only. Client audit of 27 Dec, findings 1–10. Old pending gifts have no sender and keep the previous retry behaviour. Device sleep, touch and GPU memory still need an in-game check.
 
 > OWNER 23 Dec, late: OWN WORLDS WITH A LOCK BLOCK COME FIRST (free home land stays; a wild world to explore; a lock bought with gems keeps and names it; later tradeable, only once the server owns items). Spec: vault 03 Ontwerp/Eigen werelden en wereldslot.

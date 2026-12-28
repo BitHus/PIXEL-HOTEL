@@ -8,11 +8,11 @@ import { Craft, type Tone } from './craft.ts';
 import { clip, type P2 } from './hearthCraft.ts';
 
 type V3 = readonly [number, number, number];
-const GREYS: readonly Tone[] = ['stone', 'fieldPale', 'ashlar', 'stone', 'fieldPale', 'dressed', 'stone', 'fieldPale'];
+const GREYS: readonly Tone[] = ['ashlarDark', 'ashlar', 'stone', 'ashlar', 'ashlarDark', 'stone', 'ashlar', 'ashlarDark'];
 const grey = (n: number): Tone => GREYS[((n % GREYS.length) + GREYS.length) % GREYS.length]!;
 
 /** A fat pillow with a wide joint. */
-const SOFT = { proud: 0.045, gap: 0.015, inset: 0.05, sink: 0.03 } as const;
+const SOFT = { proud: 0.056, gap: 0.012, inset: 0.066, sink: 0.018 } as const;
 
 const BACK = -0.44;
 const FRONT = 0.2;
@@ -32,10 +32,10 @@ const BODY_W: readonly P2[] = [[0, 1.415], [1.5, 1.4]];
 const HOOD_W: readonly P2[] = [[1.73, 1.33], [1.97, 1.17], [2.2, 0.88], [2.43, 0.68]];
 const HOOD_F: readonly P2[] = [[1.73, 0.09], [1.97, 0.06], [2.2, 0], [2.43, -0.05]];
 
-/** Knocks two corners off a stone (worn, never a tile), but never one that lies on the corner of the building. */
-function worn(poly: readonly P2[], t: number, seed: number, keep: (p: P2) => boolean): P2[] {
+/** Rounds alternate corners on the body and every free corner on the hood (worn, never a tile), but never one that lies on the corner of the building. */
+function worn(poly: readonly P2[], t: number, seed: number | null, keep: (p: P2) => boolean): P2[] {
   return poly.flatMap((p, i): P2[] => {
-    if (keep(p) || (i + seed) % 2) return [p];
+    if (keep(p) || (seed !== null && (i + seed) % 2)) return [p];
     const [a, b] = [poly[(i + poly.length - 1) % poly.length]!, poly[(i + 1) % poly.length]!];
     const [la, lb] = [Math.hypot(a[0] - p[0], a[1] - p[1]), Math.hypot(b[0] - p[0], b[1] - p[1])];
     const [ka, kb] = [Math.min(t / la, 0.3), Math.min(t / lb, 0.3)];
@@ -58,7 +58,7 @@ function course(c: Craft, k: number, y0: number, y1: number, half: (y: number) =
     const whole = cell((y) => -half(y), half, list[i]!, list[i + 1]!);
     const poly = seed ? whole : trim(whole);
     if (poly.length < 3) continue;
-    c.stoneOn(face, seed || k > 7 ? poly : worn(poly, 0.085, i + k, (p) => l(p) || r(p)), grey(k * 3 + i + seed), { ...SOFT, rim: (p, q) => ((l(p) && l(q)) || (r(p) && r(q)) ? 'corner' : 'joint') });
+    c.stoneOn(face, seed ? poly : worn(poly, 0.095, k >= 6 ? null : i + k, (p) => l(p) || r(p)), grey(k * 3 + i + seed), { ...SOFT, rim: (p, q) => ((l(p) && l(q)) || (r(p) && r(q)) ? 'corner' : 'joint') });
   }
   for (const s of [-1, 1]) for (let i = 0; i + 1 < cuts.side.length; i++) {
     const [l, r] = [onEnd(() => BACK), onEnd(front)];
@@ -119,15 +119,15 @@ function greatHearth(g: THREE.Group): void {
     back: [[0, 0.36, 0.66, 1], [0, 0.24, 0.6, 1], [0, 0.4, 0.7, 1], [0, 0.28, 0.62, 1], [0, 0.38, 0.72, 1]][k]!,
     side: k % 2 ? [0, 0.52, 1] : [0, 1],
   }, k ? clear : undefined);
-  wedges(c, 0, spring, FRONT, r - 0.012, r + 0.2, 9, 0.075, ['ashlarPale', 'ashlar', 'stonePale']);
+  wedges(c, 0, spring, FRONT, r - 0.012, r + 0.2, 9, 0.075, ['ashlarPale', 'stonePale']);
   for (const s of [-1, 1]) for (const [y0, y1, t] of [[ledge, 0.44, 'ashlar'], [0.44, spring, 'ashlarPale']] as const) {
     const [a, b] = s < 0 ? [-r - 0.2, 0.012 - r] : [r - 0.012, r + 0.2];
     c.stoneOn((u, v, h) => [u, v, FRONT + h], [[a, y0], [b, y0], [b, y1], [a, y1]], t, { proud: 0.075, gap: 0.008, inset: 0.026 });
   }
-  wedges(c, NOOK.x, NOOK.spring, FRONT, NOOK.r - 0.008, NOOK.r + 0.085, 4, 0.055, ['dressed', 'fieldPale']);
+  wedges(c, NOOK.x, NOOK.spring, FRONT, NOOK.r - 0.008, NOOK.r + 0.085, 4, 0.055, ['ashlar', 'stonePale']);
   for (const s of [-1, 1]) {
     const [a, b] = [NOOK.x + s * (NOOK.r + 0.038) - 0.047, NOOK.x + s * (NOOK.r + 0.038) + 0.047];
-    c.stoneOn((u, v, h) => [u, v, FRONT + h], [[a, NOOK.y], [b, NOOK.y], [b, NOOK.spring], [a, NOOK.spring]], 'fieldPale', { proud: 0.055, gap: 0.008, inset: 0.022 });
+    c.stoneOn((u, v, h) => [u, v, FRONT + h], [[a, NOOK.y], [b, NOOK.y], [b, NOOK.spring], [a, NOOK.spring]], 'stonePale', { proud: 0.055, gap: 0.008, inset: 0.022 });
   }
   // The hearth slab.
   c.board(2.97, ledge, 0.36, 'ashlarPale', 0, 0, 0.31, { edge: 0.035, open: ['-y', '-z'] });
@@ -144,8 +144,8 @@ function greatHearth(g: THREE.Group): void {
     });
   });
   const [capZ, capD] = [(BACK - 0.05) / 2, 0.47];
-  c.board(1.44, 0.115, capD, 'ironDark', 0, 2.42, capZ, { edge: 0 });
-  c.board(1.34, 0.08, capD - 0.06, 'dressed', 0, 2.525, capZ, { edge: 0.025, open: ['-y'] });
+  c.board(1.44, 0.115, capD, 'ironDark', 0, 2.42, capZ, { edge: 0, open: ['-y'] });
+  c.board(1.34, 0.08, capD - 0.06, 'ashlar', 0, 2.525, capZ, { edge: 0.025, open: ['-y'] });
 
   // The mantel: one heavy beam on two corbels, three iron straps with two rivets each.
   const [m0, m1, mz] = [1.485, 1.74, 0.39];
@@ -169,15 +169,15 @@ function greatHearth(g: THREE.Group): void {
   c.tube([[0.06, 0.27], [0.135, 0.275], [0.16, 0.22], [0.12, 0.15]].map(([a, b]): V3 => [0.75 + a!, sy + b!, sz]), 0.019, 'stoneware', 4);
 
   // The fire: dark coals, three logs, two fire dogs.
-  for (let i = 0; i < 6; i++) c.turn([[0.09, 0], [0.078, 0.075], [0, 0.1]], 5, i % 3 ? 'ironDark' : 'cast', -0.4 + i * 0.16, ledge, 0.1 + (i % 2 ? 0.045 : -0.015), { rot: [0, i * 1.3, 0] });
+  for (let i = 0; i < 4; i++) c.turn([[0.122, 0], [0.105, 0.075], [0, 0.115]], 5, i % 3 ? 'ironDark' : 'cast', -0.345 + i * 0.23, ledge, 0.1 + (i % 2 ? 0.045 : -0.015), { rot: [0, i * 1.3, 0] });
   const log = (p: V3, q: V3, rr: number): void => {
     const [a, b] = [new THREE.Vector3(...p), new THREE.Vector3(...q)];
     const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()));
     c.turn([[0, 0], [rr * 0.55, 0], [rr, 0], [rr, a.distanceTo(b)]], 6, 'castleOak', ...p, { rot: [e.x, e.y, e.z], tones: ['pale', 'honey'] });
   };
-  log([-0.19, ledge + 0.12, 0.19], [-0.4, ledge + 0.13, -0.16], 0.075);
-  log([0.31, ledge + 0.13, 0.17], [-0.05, ledge + 0.12, -0.2], 0.078);
-  log([0.09, ledge + 0.19, 0.2], [-0.36, ledge + 0.2, 0.02], 0.08);
+  log([-0.19, ledge + 0.12, 0.19], [-0.4, ledge + 0.13, -0.16], 0.09);
+  log([0.31, ledge + 0.13, 0.17], [-0.05, ledge + 0.12, -0.2], 0.094);
+  log([0.09, ledge + 0.19, 0.2], [-0.36, ledge + 0.2, 0.02], 0.096);
   for (const s of [-1, 1]) {
     c.board(0.13, 0.05, 0.12, 'ironDark', s * 0.43, ledge - 0.003, 0.27, { edge: 0, open: ['-y'] });
     c.board(0.075, 0.2, 0.07, 'ironDark', s * 0.43, ledge + 0.04, 0.27, { edge: 0, open: ['-y', '+y'] });
@@ -195,7 +195,7 @@ function greatHearth(g: THREE.Group): void {
 
   // Embers between the coals: what is left when the fire is banked.
   for (const [ex, ez, s] of [[0.02, 0.04, 0.52]] as const) bx(g, s, 0.05, 0.11, glow('orange', 1.3), ex, ledge + 0.03, ez, 0);
-  fire(g, 0, ledge + 0.25, 0.1, 0.13, 2.2, 5, 'hearth');
+  fire(g, 0, ledge + 0.25, 0.1, 0.16, 2.2, 5, 'hearth');
 }
 
 export const GREAT_HEARTH_MODELS: Record<string, Build> = { great_hearth: greatHearth };
