@@ -34,7 +34,7 @@ function live(p: THREE.Object3D, x: number, y: number, z: number, r: Omit<LiveRe
 }
 
 /** The seat top of the minecart bench (world units): the avatar sits on it (game/places3d.ts). */
-export const MINER_SEAT_TOP: Readonly<Record<string, number>> = { minecart_bench: 0.56 };
+export const MINER_SEAT_TOP: Readonly<Record<string, number>> = { minecart_bench: 0.6924 };
 
 /** Two steel rails and wheels under a cart (along x). */
 function railsAndWheels(g: THREE.Group, w: number, d: number): void {

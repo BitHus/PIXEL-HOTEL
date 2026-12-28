@@ -1,8 +1,8 @@
 import { getFurnitureType } from '@pixel-hotel/shared';
-import { Mesh, MeshStandardMaterial } from 'three';
+import { Group, Mesh, MeshStandardMaterial } from 'three';
 import { expect, it } from 'vitest';
 import { mat } from '../kit.ts';
-import { furnitureModel } from '../models.ts';
+import { HAND_MADE } from '../models.ts';
 
 // Keep the glinting finds themselves. The rank fittings should not create a second light source.
 it.each([
@@ -12,7 +12,11 @@ it.each([
   const t = getFurnitureType(id);
   const colors = new Set<number>();
   const lit = new Set<number>();
-  furnitureModel(id, t.w, t.d).traverse(o => {
+  // The palette trim is specific to the procedural builds. Blender versions
+  // use painted vertex colours and are checked in playgroundFurniture.test.ts.
+  const raw = new Group();
+  HAND_MADE[id]!(raw, t.w / 32, t.d / 32);
+  raw.traverse(o => {
     if (!(o instanceof Mesh)) return;
     for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
       if (!(m instanceof MeshStandardMaterial)) continue;

@@ -15,13 +15,14 @@ describe('TP3 + TP5 trophy art (plinth kit + 25 toppers)', () => {
     expect([...ids].sort()).toEqual(data);
     for (const id of ids) expect(HAND_MADE[id], id).toBe(TROPHY_MODELS[id]);
   });
-  it('each is ONE draw call, <= 290 triangles (9 Dec: +24 for the legendary rank trim), inside its cell, 36 to 44 px tall, vertex colours kept', () => {
+  it('keeps procedural trophies under 290 triangles and Blender barrels under 2000, inside one cell, 36 to 44 px tall', () => {
     for (const id of ids) {
       const t = getFurnitureType(id);
       const g = furnitureModel(id, t.w, t.d);
       const { calls, tris } = modelStats(g);
-      expect(calls, id).toBe(1);
-      expect(tris, id).toBeLessThanOrEqual(290);
+      const barrel = id.startsWith('trophy_barrel_');
+      expect(calls, id).toBeLessThanOrEqual(barrel ? 4 : 1);
+      expect(tris, id).toBeLessThanOrEqual(barrel ? 2000 : 290);
       const box = new THREE.Box3().setFromObject(g);
       expect(box.min.y, id).toBeGreaterThanOrEqual(-0.001);
       expect(box.max.x - box.min.x, id).toBeLessThanOrEqual(1);

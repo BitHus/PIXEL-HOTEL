@@ -111,14 +111,14 @@ export function showExitChoice(parent: HTMLElement, o: { place?: 'mine' | 'crypt
 }
 
 const KILLER: Record<string, string> = {
-  slime: 'A slime',
+  slime: 'An Urnling',
   skeleton: 'A skeleton',
   bat: 'A bat',
   twin_ooze: 'A twin ooze',
   ooze_bit: 'A small ooze',
   bone_king: 'The Bone King',
   mimic: 'A mimic',
-  ash_bowman: "An Ash Bowman's arrow",
+  ash_bowman: "A Gutterling's spit",
   laser_sentinel: "A Laser Sentinel's beam",
   laser: 'A wall laser',
   wickling: "A Wickling's burst",

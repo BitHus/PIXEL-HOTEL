@@ -757,9 +757,11 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           const body = mobs.where(e.enemyId);
           // The Last Pour breaks into oak and brew, not into bones.
           if (body && e.kind === 'bone_king' && bossLookOf(r).kind === 'last_pour') fx.kill(['#733e39', '#feae34'], body, hitDir.x, hitDir.z, prefersReducedMotion(), { splinters: true, count: 18, dust: '#b86f50' });
+          else if (body && e.kind === 'slime') fx.kill(['#e8b796', '#8b9bb4'], body, hitDir.x, hitDir.z, prefersReducedMotion()); // clay and its blue lid
           else if (body) fx.kill(e.kind, body, hitDir.x, hitDir.z, prefersReducedMotion());
-          // D2 M2: a slime splits into two little blobs that hop apart and melt (look only); a loose skull goes with its skeleton.
-          if (body && (e.kind === 'slime' || e.kind === 'twin_ooze')) {
+          // D2 M2: an ooze splits into two little blobs that hop apart and melt (look only); a loose skull goes with its skeleton.
+          if (body && e.kind === 'slime') h.sfx?.('break'); // 28 Dec: the crypt's slime is an Urnling, it breaks like a pot
+          if (body && e.kind === 'twin_ooze') {
             life.slimeSplit(body, prefersReducedMotion());
             h.sfx?.('squishSplit');
           }
@@ -994,10 +996,10 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     toast(DUO_TEXT[p.duo]);
   }
 
-  /** D2 M2: the enemy is a slime kind (it squeaks). */
+  /** D2 M2: the enemy is an ooze (it squeaks). */
   function isSlimy(r: DungeonRun, id: number): boolean {
     const k = r.enemies.find((x) => x.id === id)?.kind;
-    return k === 'slime' || k === 'twin_ooze' || k === 'ooze_bit';
+    return k === 'twin_ooze' || k === 'ooze_bit'; // the crypt's 'slime' is an Urnling: clay does not squeak
   }
 
   /** The loot pop: coins jump out of an opened chest. */

@@ -42,12 +42,16 @@ describe("MI-5 Miner's Lodge: every piece has its own chunky model", () => {
     }
   });
 
-  it('rare looks rare: both ultra rares move and glow; the bench has its seat height', () => {
+  it('both ultra rares glow, only the lantern moves; the bench has its seat height', () => {
     for (const id of ['ore_sampler', 'mithril_lantern']) {
       const t = getFurnitureType(id);
       expect(t.rank).toBe('ultra_rare');
       expect(t.light, id).toBeDefined();
       const lives = liveParts(furnitureModel(id, t.w, t.d));
+      if (id === 'ore_sampler') {
+        expect(lives).toHaveLength(0);
+        continue;
+      }
       expect(lives.length, id).toBeGreaterThan(0);
       expect(lives[0]!.userData.dynamic, id).toBe(true);
     }

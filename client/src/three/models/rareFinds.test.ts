@@ -69,7 +69,7 @@ describe('RF-A2 rare finds: each of the 12 pieces has its own hand-made model', 
   });
 
   it('moving parts are live dynamic children with a motion recipe, shared between clones', () => {
-    const withLive = ['nightpearl_orrery', 'gilded_vault_door', 'greedy_guts', 'kings_heart_jar', 'prospector_pan', 'diamond_prism', 'golden_oak'];
+    const withLive = ['nightpearl_orrery', 'gilded_vault_door', 'kings_heart_jar', 'prospector_pan', 'diamond_prism', 'golden_oak'];
     for (const id of withLive) {
       const t = getFurnitureType(id);
       const a = liveParts(furnitureModel(id, t.w, t.d));

@@ -1,3 +1,6 @@
+- 28 Dec (local). New crypt foes: the Urnling (a pot that throws itself at you and breaks into shards) and the Gutterling (a stone spout that spits water). A fox and a hedgehog live by the park entrance.
+- 28 Dec (local). Twelve pieces of furniture have a new model, among them the mine cart bench, the ore cart, the winch, the trophy barrels and Greedy Guts. They stand still. The fish in your tank swing their tails and bend in a turn.
+- 28 Dec (local). A report made after you both left a room keeps the reported line. A cloud save that does not fit no longer costs an older kept game.
 - 28 Dec (local). Report this room: a visited room and the people in it can be reported from the Online card, also after its owner closed the door or sent you out. A banned player's room takes no visitors.
 - 28 Dec (local). First hour: Try next names places you never tried, New cards have Show me and say where the free tool is, and only one card shows at a time on the square.
 - 28 Dec (local). The great hearth has rounder, warmer stones and a bigger fire. The Hearthkeeper mantle has a lower collar, a continuous cloud hem.

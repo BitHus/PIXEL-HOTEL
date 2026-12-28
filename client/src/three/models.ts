@@ -43,6 +43,7 @@ import { STATION_MODELS } from './models/stations.ts';
 import { SHOP_CRAFT_MODELS, SHOP_SURFACES } from './models/shopCraft.ts';
 import { SHOP_CRAFT_MODELS_2 } from './models/shopCraft2.ts';
 import { pageSearch } from '../api/pageQuery.ts';
+import { PLAYGROUND_FURNITURE } from './models/playgroundFurniture.ts';
 
 export { barrel } from './models/barrel.ts';
 
@@ -103,7 +104,7 @@ function recipe(typeId: string, wPx: number, dPx: number): { key: string; build:
   const w = wPx / U;
   const d = dPx / U;
   // EV3 event decor: a piece with modelOf draws that type's hand-made model (a reused model until it gets its own).
-  const hand = HAND_MADE[typeId] ?? HAND_MADE[modelOfType(typeId) ?? ''];
+  const hand = (!SHOW_OLD && PLAYGROUND_FURNITURE[typeId]) || HAND_MADE[typeId] || HAND_MADE[modelOfType(typeId) ?? ''];
   const tint = !HAND_MADE[typeId] && hand ? tintOfType(typeId) : undefined; // only reused models (modelOf) are tinted
   return { key: `${typeId}:${wPx}x${dPx}`, build: (raw) => {
     if (hand) {

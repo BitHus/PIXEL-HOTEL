@@ -7,7 +7,7 @@
       "hitPlus": 1,
       "move": "creep",
       "speedMult": 1.5,
-      "line": "an old green slime that creeps faster than its young"
+      "line": "a mossy old urn that creeps faster than the others"
     },
     {
       "kind": "skeleton",
@@ -52,7 +52,7 @@
       "hitPlus": 1,
       "move": "quick_rest",
       "restMult": 0.7,
-      "line": "an old bowman that nocks its next arrow sooner"
+      "line": "an old gargoyle that spits again sooner"
     },
     {
       "kind": "laser_sentinel",

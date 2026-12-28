@@ -65,11 +65,11 @@ function sparks(n: number, radius: number, color: string): Sparks {
   return { group, mesh, set };
 }
 
-export function createMob(kind: MobKind, opts: MobOpts = {}): Mob {
+export function createMob(kind: MobKind, opts: MobOpts = {}, skin?: MobBuilder): Mob {
   const elite = opts.elite === true;
   const kit = new MobKit(elite);
-  if (WORN.has(kind)) kit.finish = { byTone: true, foot: 0.25, key: `${kind}|${JSON.stringify(opts, (k, v: unknown) => (k === 'seed' ? undefined : v))}` };
-  const model = BUILDERS[kind](kit, opts);
+  if (!skin && WORN.has(kind)) kit.finish = { byTone: true, foot: 0.25, key: `${kind}|${JSON.stringify(opts, (k, v: unknown) => (k === 'seed' ? undefined : v))}` };
+  const model = (skin ?? BUILDERS[kind])(kit, opts);
   const rest = kit.bake();
   const root = kit.root;
   root.name = `mob:${kind}`;
@@ -131,7 +131,7 @@ export function createMob(kind: MobKind, opts: MobOpts = {}): Mob {
     kit.glow.lamp.value = (1 - nap) * (1 - death);
     if (opts.standout) {
       kit.glow.self.value = selfLight(full.far, nap) * (1 - death);
-      kit.glow.rim.value = GLOW_RIM * (kit.finish ? 0.5 : 1) * (1 - (1 - GLOW_ASLEEP) * nap) * (1 - death);
+      kit.glow.rim.value = GLOW_RIM * (kit.finish || skin ? 0.5 : 1) * (1 - (1 - GLOW_ASLEEP) * nap) * (1 - death);
     }
 
     // Hurt: a quick squash and a jolt backwards.
@@ -187,7 +187,8 @@ export function createMob(kind: MobKind, opts: MobOpts = {}): Mob {
     root.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
       if (o instanceof THREE.InstancedMesh) seen.add(o);
-      seen.add(o.geometry as THREE.BufferGeometry);
+      if (o instanceof THREE.SkinnedMesh) seen.add(o.skeleton); // geometry shared by all copies
+      else seen.add(o.geometry as THREE.BufferGeometry);
       seen.add(o.material as THREE.Material);
     });
     for (const x of seen) x.dispose();

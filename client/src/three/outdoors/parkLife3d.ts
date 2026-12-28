@@ -5,8 +5,9 @@
 import { crownHides } from '../game/fishShot.ts';
 import { ISO_PITCH } from '../core/isoCamera.ts';
 import * as THREE from 'three';
-import { buildWalkGrid, doorX, findPath, guestLook, parkIdleLine, readingMs, type Point, type Room } from '@pixel-hotel/shared';
+import { buildWalkGrid, doorX, findPath, guestLook, parkIdleLine, readingMs, WOODS, type Point, type Room } from '@pixel-hotel/shared';
 import { AnimalHerd } from '../animals/animalHerd.ts';
+import { parkAnimals } from './parkAnimals.ts';
 import { Character } from '../character.ts';
 import { hex, U } from '../kit.ts';
 import { cullDolls } from '../square/squareQuadrants.ts';
@@ -96,6 +97,8 @@ export function createParkLife(room: Room, day: number, opts: ParkLifeOpts = {})
   group.name = 'park-life';
   const owner: number[] = plan.seats.map(() => NOBODY);
   const owned: { dispose(): void }[] = [];
+  const animals = parkAnimals(group, WOODS.arrival.x - 1, WOODS.arrival.y);
+  owned.push(animals);
 
   // ---------- Bench tap boxes (invisible) ----------
   const hitMat = new THREE.MeshBasicMaterial({ visible: false });
@@ -382,6 +385,7 @@ export function createParkLife(room: Room, day: number, opts: ParkLifeOpts = {})
       const spot = duckShore(from);
       if (!spot) return;
       feeding = { me, left: DUCK_FEED_S, spot, look: 0.3 };
+      animals.greet();
       for (const s of swim) s.home = false;
       crumbs.forEach((c, i) => {
         c.from.set(from.x, 1.0, from.z);
@@ -392,6 +396,7 @@ export function createParkLife(room: Room, day: number, opts: ParkLifeOpts = {})
       });
     },
     update(dt, t, reduced) {
+      animals.update(dt, reduced);
       if (!reduced) tAt = t;
       nowMs += dt * 1000;
       bubbles.update(nowMs);

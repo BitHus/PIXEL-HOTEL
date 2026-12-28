@@ -43,13 +43,13 @@ export class DodgeFx3d {
     this.bars.renderOrder = 19;
     this.bars.frustumCulled = false;
     this.bars.count = 0;
-    // The arrow: a shaft, a head and two fletchings along +z.
-    const shaft = new THREE.BoxGeometry(0.045, 0.045, 0.5);
-    const head = new THREE.ConeGeometry(0.075, 0.18, 4).rotateX(Math.PI / 2).translate(0, 0, 0.33);
-    const fletch = new THREE.BoxGeometry(0.16, 0.02, 0.12).translate(0, 0, -0.22);
-    const arrow = mergeGeometries([shaft, head, fletch], false)!;
-    for (const g of [shaft, head, fletch]) g.dispose();
-    this.arrows = new THREE.InstancedMesh(arrow, new THREE.MeshBasicMaterial({ color: hex('butter') }), ARROWS);
+    // Gutterling spits a burst of water along the bowman's existing trajectory.
+    const drops = [new THREE.SphereGeometry(0.1, 8, 6).scale(1, 1, 2.2).translate(0, 0, 0.15),
+      new THREE.SphereGeometry(0.055, 6, 4).scale(1, 1, 1.8).translate(0, 0, -0.15),
+      new THREE.SphereGeometry(0.035, 6, 4).translate(0, 0.025, -0.32)];
+    const jet = mergeGeometries(drops, false)!;
+    for (const g of drops) g.dispose();
+    this.arrows = new THREE.InstancedMesh(jet, new THREE.MeshBasicMaterial({ color: 0x7ceafe }), ARROWS);
     this.arrows.frustumCulled = false;
     this.arrows.count = 0;
     this.eyes = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.16, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), EYES);

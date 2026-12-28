@@ -33,7 +33,12 @@ export class FoeRim3d {
       if (o instanceof THREE.Mesh && (o.userData.layer === 'lit' || o.userData.layer === 'jelly')) own.push(o);
     });
     return own.map((o) => {
-      const s = new THREE.Mesh(o.geometry, this.mat);
+      const s = o instanceof THREE.SkinnedMesh ? new THREE.SkinnedMesh(o.geometry, this.mat) : new THREE.Mesh(o.geometry, this.mat);
+      if (s instanceof THREE.SkinnedMesh && o instanceof THREE.SkinnedMesh) {
+        s.bind(o.skeleton, o.bindMatrix);
+        s.morphTargetInfluences = o.morphTargetInfluences;
+        s.frustumCulled = false;
+      }
       s.raycast = () => {};
       s.name = 'foe-rim';
       o.add(s);
