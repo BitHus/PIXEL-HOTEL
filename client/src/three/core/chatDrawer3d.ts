@@ -120,16 +120,21 @@ export function createChatDrawer(h: ChatDrawerHooks): ChatDrawer {
   handle.hidden = !shown;
   const canOpen = (): boolean => on() && h.canOpen();
 
-  /** Centres the handle in the top bar's free gap (the gem pill grows with the number, the chip is fixed). */
+  /** A top bar part's box, or null while it is hidden. */
+  const boxOf = (sel: string): DOMRect | null => {
+    const r = h.ui.querySelector(sel)?.getBoundingClientRect();
+    return r && r.width > 0 ? r : null;
+  };
+  /** Centres the handle in the top bar's free gap: right of the gems, the lantern and the night clock, left of the gold and the Menu (on a
+   *  phone the gold hangs outside its bar's box). No room there: its own row under the bar, as in the hotel, so chat stays reachable. */
   const placeHandle = (): void => {
-    const chip = h.ui.querySelector('.hud3d-info');
-    const top = h.ui.querySelector('.hud3d-top');
-    const cr = chip?.getBoundingClientRect();
-    const tr = top?.getBoundingClientRect();
     const wr = wrap.getBoundingClientRect();
-    const below = !!top?.querySelector('.hud3d-place')?.getClientRects().length;
-    const lamp = h.ui.querySelector('.hud3d-sign')?.getBoundingClientRect(); // the lantern takes the middle: the grip goes right of it
-    const slot = handleSlot(lamp && lamp.width > 0 ? lamp.right : cr && cr.width > 0 ? cr.right : 56, tr && tr.width > 0 ? tr.left : innerWidth - 8, wr.width > 0 ? wr.left + wr.width / 2 : undefined, below);
+    const over = wr.width > 0 ? wr.left + wr.width / 2 : undefined;
+    const from = Math.max(boxOf('.hud3d-info')?.right ?? 56, boxOf('.hud3d-sign')?.right ?? 0, boxOf('.hud3d-night')?.right ?? 0);
+    const to = Math.min(boxOf('.hud3d-top')?.left ?? innerWidth - 8, boxOf('.hud3d-goldpill')?.left ?? Infinity);
+    const inGap = boxOf('.hud3d-place') ? null : handleSlot(from, to, over);
+    const below = inGap === null;
+    const slot = inGap ?? handleSlot(from, to, over, true);
     handle.classList.toggle('ch3d-below', below);
     wrap.classList.toggle('ch3d-below', below);
     handle.classList.toggle('ch3d-nofit', slot === null);
@@ -140,7 +145,7 @@ export function createChatDrawer(h: ChatDrawerHooks): ChatDrawer {
   placeHandle();
   if (typeof ResizeObserver === 'function') {
     const ro = new ResizeObserver(placeHandle);
-    for (const sel of ['.hud3d-info', '.hud3d-top', '.hud3d-place']) {
+    for (const sel of ['.hud3d-info', '.hud3d-top', '.hud3d-place', '.hud3d-goldpill', '.hud3d-night']) {
       const e = h.ui.querySelector(sel);
       if (e) ro.observe(e);
     }

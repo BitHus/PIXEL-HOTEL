@@ -82,8 +82,8 @@ export interface NextMix {
   b: SeedId;
   /** The seed the pair makes: draw it ONLY as a silhouette, never its name. */
   result: SeedId;
-  /** Both seeds are in the bag: it can be tried now. */
-  ready: boolean;
+  /** The seeds of the pair that are not in the bag (empty = it can be tried now). */
+  missing: SeedId[];
 }
 
 /** At most this many bag seeds are paired with each other (the whole bag still meets the new seed). */
@@ -120,7 +120,7 @@ export function nextMix(result: SeedId, p: { found: readonly string[]; hand: rea
         const s = (p.seen[made] === undefined ? 0 : 1) + fnv1a32(`next|${result}|${key}`) / 4294967296;
         if (s < score) {
           score = s;
-          best = { a, b, result: made, ready: held.has(a) && held.has(b) };
+          best = { a, b, result: made, missing: [a, b].filter((x) => !held.has(x)) };
         }
       }
     }

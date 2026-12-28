@@ -80,6 +80,8 @@ import {
   WHERE_UNKNOWN,
   whereToFind,
   whereToMeet,
+  type NextMix,
+  type SeedId,
 } from '@pixel-hotel/shared';
 import { type BookFact, bookCardFacts, bookCardStatus } from './bookCardText.ts';
 import {
@@ -95,7 +97,7 @@ import {
 } from './bookTrophiesText.ts';
 import './bookTrophies.css';
 import './bookSilhouette.css';
-import { discoverySheet, knownMixes, mixChecklist, nextMixOf, relatedMixes } from './bookMixes.ts';
+import { discoverySheet, keptMix, knownMixes, mixChecklist, nextMixOf, relatedMixes } from './bookMixes.ts';
 import { FINDS_INFO, findsSets } from './bookFindsView.ts';
 import './bookChase.css';
 import './bookMixes.css';
@@ -114,7 +116,7 @@ export interface BookPanel {
   readonly el: HTMLElement;
   /** Draws the book for this player. `fresh` = just opened: remember what is new now. */
   refresh(player: Player, fresh?: boolean): void;
-  showDiscovery(key: string): void;
+  showDiscovery(key: string, idea?: NextMix | null): void;
   /** R21-PW-D: opens the page with this thing's card and unfolds it (nothing when it has none, bookPage.ts). */
   showItem(id: string): void;
   /** LW13: the facts of the Land tab (the save's land facts + this device's sightings); set before refresh. Only with opts.land. */
@@ -380,6 +382,8 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     return drops;
   };
 
+  /** The pair the last discovery card named: its sheet keeps that one until it is found. */
+  let told: { seed: SeedId; idea: NextMix } | null = null;
   /** Follow an ingredient back to its parents, or follow a result into the next discovered pair. */
   const mixPath = (e: BookEntry, p: Player): HTMLElement[] => {
     if (!isSeedId(e.id)) return [];
@@ -420,13 +424,13 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     }
     if (links.size) path.prepend(el('div', 'catalog-sub', 'Discovered mixes'));
     // NEXT MIX (28 Dec): one pair to try from here, its result only as a dark shape.
-    const idea = nextMixOf(e.id, p);
+    const idea = keptMix(told?.seed === e.id ? told.idea : null, p) ?? nextMixOf(e.id, p);
     if (idea) {
       const line = el('div', 'mix-step mix-idea');
       const shape = icon(materialIconUrl(seedProduct(idea.result)), false);
       shape.classList.add('book-silhouette');
       shape.title = '???';
-      line.append(shape, el('span', '', nameOfItem(idea.a) + ' + ' + nameOfItem(idea.b) + ' = ?'));
+      line.append(shape, el('span', '', nameOfItem(idea.a) + ' + ' + nameOfItem(idea.b) + ' = ?' + (idea.missing.length ? '. You still need: ' + idea.missing.map(nameOfItem).join(' and ') : '')));
       path.append(el('div', 'catalog-sub', 'Try next'), line);
     }
     if (!path.childElementCount) return [];
@@ -926,9 +930,11 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
       player = p;
       draw();
     },
-    showDiscovery(key) {
+    showDiscovery(key, idea = null) {
       const target = player && discoverySheet(key, player);
       if (!target) return;
+      const made = knownMixes([key])[0]?.result;
+      told = idea && made ? { seed: made, idea } : null;
       closeSheet();
       tab = 'splice';
       unfolded.clear();

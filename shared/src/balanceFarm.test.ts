@@ -65,7 +65,7 @@ describe('FV20 farm payoffs never raise gems per hour', () => {
     expect(q.renownPerHarvest).toBeGreaterThan(0); // the payoff is renown (not money)
   });
 
-  it('giantYield: a giant pays no gems and at most GIANT_YIELD_GAIN_MAX x the items of the 3 x 3 it replaces', () => {
+  it('giantYield: a giant pays no gems on top of its nine plants and at most GIANT_YIELD_GAIN_MAX x the items of the 3 x 3 it replaces', () => {
     for (const g of giantYield()) {
       expect(g.gems, g.seed).toBe(0);
       expect(g.ratio, g.seed).toBeLessThanOrEqual(GIANT_YIELD_GAIN_MAX + 1e-9);
