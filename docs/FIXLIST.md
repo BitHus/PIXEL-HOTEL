@@ -7,6 +7,18 @@ Open, het meest zichtbaar voor de speler:
 4. Vuurtoren: op de rand van het bordes zakt de pop naar de grond en staat in de toren (SPEELTEST3-25dec 4; southBeach.ts sinds 24 dec niet veranderd).
 5. OPGELOST op tak claude/vijanden-27dec (nog niet in een browser gezien): slijm, skelet en vleermuis hadden al een eigen aanval; de dubbele slijm, de kistmimiek, de schilddrager en de klokkenluider nu ook (R22-FIGHT-6).
 
+## TESTER RUN 28 DEC B (LOCAL production build of bundle d71500c29, SAVE 83, solo, own static server; headless Chromium touch emulation 360x780, short look 1280x800; no real phone, live not touched; shots pixel-hotel-team/speeltest-28dec-2)
+No release blocker. SAVE: a save made by the LOCAL build of live code d135d5aeb (v82, filled through ?e2e) loaded in the bundle as v83 with no difference in the state. Parts of the progress were seeded or set with ?e2e (trophy feats, furniture, cask, crypt floor skip, two extra foes, fish chest).
+1. MEDIUM Fire dragon goes see-through when you stand behind it, but its flame stays solid and floats in mid-air (often, it stands by the bar). 71-crop.png, 80-reg.png
+2. MEDIUM A tap on a pet on the hotbar opens its Item card and never lets it out; the card has no Let out button. Only the bag footer or a double tap works. inventory3d.ts unchanged since live, so not new; now three more pets. e2e/speeltest28b.spec.ts fails until fixed. 26-serpent-tap.png
+3. LOW-MEDIUM A following pet stays in the pour close-up (the sky serpent's head next to the mug; seen once). 40-serve.png
+4. LOW Card of an earned beast says "A material", "Not used in anything yet", "No fixed source". 25-serpent-turned2.png
+5. LOW The mail button lies over the slot popup of the taps and the keg rack. 81-reg.png, 89-cask.png
+6. LOW The pet fox sits through the doll's legs while fishing. fish-crop.png
+7. LOW Opening the run bag over "The old stones offer a gift" leaves both cards on top of each other. 107-runbag.png
+8. LOW Run result after abandoning: the last word of "It opens when you are back." is below the scroll edge. 111-left.png
+9. LOW "7 x Root ale in your bag. The taps are full." carries the red refused icon. 125-again.png
+
 ## TESTER RUN 27 DEC 27b (LOCAL production build of e58dccdfd = live code dba9d9738, own preview; headless Chromium, 360x780 touch emulation, short 1280x800; no real phone, live only the title screen)
 Full list, 23 points: pixel-hotel-team/speeltest-27dec/LIJST.md (shots in t/). Spec that fails until fixed: e2e/speeltest27b.spec.ts. Worst: empty tap = no guests and no hint; own tool floats in the forge close view; a passer-by blocks that view; the bag shows a sword you do not own; flat yellow blocks by the golden crypt chest. FIXED 27 Dec (claude/speelfix28-27dec), also: garden-door camera once per session and a reason per step, empty slot empties the hand on the square, a held Dig goes on to the next rock, the beach opens on the sea, clothing pictures in your own colour. Looked at once at 360x780 in the dev server; shots pixel-hotel-team/speelfix28.
 
