@@ -6,8 +6,8 @@ import { cyl } from '../../kit.ts';
 import { archTop, slab, wallFrame } from './shellKit.ts';
 import { BEAM, IRON, IRON_LIT, RAIL, STONE, STONE_DARK, STONE_LIT } from './tones.ts';
 
-/** How thick the hearth stones lie on the floor. */
-export const HEARTH_FLOOR_H = 0.014;
+/** How thick the hearth stones lie on the floor: over the light pools (0.014, shellKit.ts), or the two flicker in each other. */
+export const HEARTH_FLOOR_H = 0.019;
 
 export function hallHearth(west: THREE.Group, z: number, glass: THREE.Material): void {
   const g = wallFrame(west, -1, 0, 0, z);
@@ -50,7 +50,7 @@ export function hallHearth(west: THREE.Group, z: number, glass: THREE.Material):
   // The hearth stones in front: five flags of their own width, a hair apart.
   let x0 = -1.17;
   for (const [i, w] of [0.44, 0.52, 0.42, 0.5, 0.46].entries()) {
-    slab(g, w - 0.018, HEARTH_FLOOR_H, 0.42, i % 2 ? STONE : STONE_LIT, x0 + w / 2, 0, 0.29 + 0.21).castShadow = false;
+    slab(g, w - 0.018, HEARTH_FLOOR_H, 0.42, i % 2 ? STONE_DARK : STONE, x0 + w / 2, 0, 0.29 + 0.21).castShadow = false;
     x0 += w;
   }
   // On the mantel: two blue crocks and a pewter mug, a fat candle.
