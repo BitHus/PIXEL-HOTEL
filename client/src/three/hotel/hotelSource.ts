@@ -2,7 +2,7 @@
 // 12 townsfolk from shared grandHotel.ts (eight keep an example room, residentRooms.ts); RemoteHotelSource (H-S1 / H-S2) is the only thing the server swaps in later. The Rooms tab of
 // the Travel map, the landings' door plates and the lift plate all read it. No rules here.
 import { NEIGHBOURS, residentRows, type HotelFloor, type Neighbour } from '@pixel-hotel/shared';
-import type { RoomRow } from '../game/travelMap3d.ts';
+import type { RoomRow } from './roomListModel.ts';
 
 export interface HotelSource {
   /** Rooms of others for the Rooms tab (H1 RoomRow; townsfolk always labelled). */

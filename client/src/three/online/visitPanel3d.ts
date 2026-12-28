@@ -30,7 +30,7 @@ export interface VisitPanelDeps {
   resume?: { due(): boolean; go(): void };
   /** SEND OUT (online/sendOut3d.ts): fills the 'Kept out' box under the door (empty = nobody). */
   sentOut?: (box: HTMLElement) => void;
-  /** JOB 6: opens the open doors list; false = not usable now (the button then hides). Absent = no button. */
+  /** Opens Grand Hotel Rooms. */
   openDoors?: () => boolean;
 }
 
@@ -50,7 +50,7 @@ export function doorNowText(visibility: string): string {
 
 /** JOB 6: the toast after a door change. */
 export function doorToastText(visibility: 'listed' | 'open' | 'closed'): string {
-  if (visibility === 'listed') return 'Your door is open and on the Open doors list while you are online';
+  if (visibility === 'listed') return 'Your room appears in Rooms while you are online';
   if (visibility === 'open') return 'Your door is open: players who know your public name can visit';
   return 'Your door is closed: visitors leave within a few seconds';
 }
@@ -75,7 +75,7 @@ export function createVisitPanel3d(d: VisitPanelDeps): VisitPanel3d {
       <span class="online-visit-me-text"></span>
       <button type="button" class="btn online-visit-choose">Choose your public name</button>
     </div>
-    <button type="button" class="btn oc-primary online-visit-doors" style="display:none">Open doors now</button>
+    <button type="button" class="btn oc-primary online-visit-doors" style="display:none">Rooms</button>
     <div class="online-visit-sec">
       <span class="online-visit-label">Visit a player's room by public name:</span>
       <form class="online-visit-form">
@@ -92,7 +92,7 @@ export function createVisitPanel3d(d: VisitPanelDeps): VisitPanel3d {
     </div>
     <div class="online-visit-sec online-visit-door" role="group" aria-label="Your door">
       <span class="online-visit-label">Your door:</span>
-      <button type="button" class="btn online-door-pick" data-door="listed" aria-pressed="false"><span class="online-door-name">Open, on the list</span><span class="online-door-hint">On the Open doors list while you are online</span></button>
+      <button type="button" class="btn online-door-pick" data-door="listed" aria-pressed="false"><span class="online-door-name">Open, on the list</span><span class="online-door-hint">Shown in Rooms while you are online</span></button>
       <button type="button" class="btn online-door-pick" data-door="open" aria-pressed="false"><span class="online-door-name">Open, name only</span><span class="online-door-hint">Only players who know your public name</span></button>
       <button type="button" class="btn online-door-pick" data-door="closed" aria-pressed="false"><span class="online-door-name">Closed</span><span class="online-door-hint">Nobody can come in</span></button>
       <span class="online-visit-door-now"></span>
@@ -167,7 +167,7 @@ export function createVisitPanel3d(d: VisitPanelDeps): VisitPanel3d {
   doorsBtn.addEventListener('click', () => {
     if (!d.openDoors) return;
     close();
-    if (!d.openDoors()) d.toast('The open doors list is not open right now');
+    d.openDoors();
   });
 
   q<HTMLFormElement>('.online-visit-form').addEventListener('submit', (e) => {

@@ -9,9 +9,12 @@ export interface DoorsState {
   rows: OpenDoor[];
   askedAt: number;
   offUntil: number;
+  /** A visitor can still see the last reply, marked as old, for two minutes. */
+  cacheUntil: number;
 }
 
-export const newDoorsState = (): DoorsState => ({ on: null, rows: [], askedAt: -Infinity, offUntil: 0 });
+const VISIT_CACHE_MS = 120_000;
+export const newDoorsState = (): DoorsState => ({ on: null, rows: [], askedAt: -Infinity, offUntil: 0, cacheUntil: 0 });
 
 /** The spaces the list is asked from (the places where people meet). */
 export const doorsSpace = (joined: LiveSpaceId | null): boolean => joined === 'square' || joined === 'hotel';
@@ -55,7 +58,7 @@ export function doorsAskDue(s: DoorsState, o: { member: boolean; joined: LiveSpa
 /** The state after a server answer (rows checked again on the client). */
 export function applyDoors(s: DoorsState, m: { on: unknown; rows: unknown }, now: number): DoorsState {
   const on = m.on === true;
-  return { on, rows: on ? parseOpenDoors(m.rows) : [], askedAt: s.askedAt, offUntil: on ? 0 : now + DOORS_OFF_WAIT_MS };
+  return { on, rows: on ? parseOpenDoors(m.rows) : [], askedAt: s.askedAt, offUntil: on ? 0 : now + DOORS_OFF_WAIT_MS, cacheUntil: on ? now + VISIT_CACHE_MS : 0 };
 }
 
 /** The square Today board's live numbers: open doors (only while the list is on) and other players in the square now. */
@@ -66,5 +69,24 @@ export function todayExtrasOf(s: DoorsState, around: number): TodayExtras {
   return x;
 }
 
-/** The empty-list line. */
-export const DOORS_EMPTY_TEXT = 'No doors on the list right now. Open yours from the Online card (Your door: Open, on the list).';
+export interface RoomDoors {
+  member: boolean;
+  available: boolean;
+  rows: readonly OpenDoor[];
+  stale: boolean;
+  again: string | null;
+}
+
+/** Only a fresh list in a meeting space grants a Visit again shortcut. Cached rows are display only,
+ *  and tapping a name still requires server approval. */
+export function roomDoors(s: DoorsState, o: {
+  member: string | null; connected: boolean; joined: LiveSpaceId | null; visiting: boolean;
+  recent: RecentVisit | null; now: number; until: number;
+}): RoomDoors {
+  const member = !!o.member;
+  const fresh = !o.visiting && doorsSpace(o.joined) && o.now < o.until;
+  const cached = o.visiting && o.now < s.cacheUntil;
+  const available = member && o.connected && s.on === true && (fresh || cached);
+  const again = available && fresh ? visitAgain(o.recent, o.member, s, o.joined, o.until, o.now) : null;
+  return { member, available, rows: available ? s.rows : [], stale: available && cached && s.rows.length > 0, again: again?.name ?? null };
+}

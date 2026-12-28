@@ -37,6 +37,18 @@ function rig() {
 }
 
 describe('createVisit3d', () => {
+  it('lets Rooms show a refusal inline and ignores a second tap while waiting', async () => {
+    const r = rig();
+    const error = vi.fn();
+    const first = r.visit.visit('Bee', error);
+    expect(await r.visit.visit('Bee', error)).toBe(false);
+    expect(r.answers).toHaveLength(1);
+    r.w.canShow = false;
+    r.answers[0]!();
+    expect(await first).toBe(false);
+    expect(error).toHaveBeenCalledOnce();
+    expect(r.visit.key).toBeNull();
+  });
   it('walked on to the land while the answer was under way: nothing happens', async () => {
     const r = rig();
     const v = r.visit.visit('Bee');

@@ -1,0 +1,41 @@
+/* Keep the chip and its level target clear. Only the hotel label gives way as the total grows. */
+#ui .hud3d-top:has(.hud3d-place:not([hidden])) {
+  max-width: calc(100vw - 130px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  gap: 7px;
+}
+@media (max-width: 420px) {
+  #ui .hud3d-top:has(.hud3d-place:not([hidden])) {
+    max-width: calc(100vw - 96px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  }
+}
+#ui .hud3d-top:has(.hud3d-place:not([hidden])) .hud3d-gems { flex: none; }
+#ui .hud3d-pill.hud3d-place {
+  container-type: inline-size;
+  box-sizing: border-box;
+  width: 144px;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 5px;
+  white-space: nowrap;
+  color: var(--ui-cream, #ead4aa);
+  background: rgba(24, 20, 37, 0.92);
+}
+#ui .hud3d-top .hud3d-pill.hud3d-place > .pixel-icon {
+  width: 24px;
+  height: 24px;
+}
+#ui .hud3d-place-label {
+  font-size: clamp(12px, 11cqi, 15px);
+}
+#ui .hud3d-place-label::after {
+  content: '';
+  display: inline-block;
+  margin-left: 4px;
+  border: 5px solid transparent;
+  border-top: 6px solid var(--ui-accent, #feae34);
+  transform: translateY(3px);
+}
+@container (width < 108px) {
+  #ui .hud3d-place-label { display: none; }
+}
+body.in-realm3d #ui .hud3d-place { display: none; }

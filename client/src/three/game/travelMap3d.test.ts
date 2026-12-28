@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SHOW_ME_STAGES } from './staging3d.ts';
 import type { PlaceCard } from '../../ui/travelPanel.ts';
-import { pickLine, ROOMS_EMPTY, roomsView, stagePin, travelPins, travelRoads, worldScale, type RoomRow } from './travelMap3d.ts';
+import { pickLine, stagePin, travelPins, travelRoads, worldScale } from './travelMap3d.ts';
 
 const card = (place: PlaceCard['place'], locked: string | null = null, here = false): PlaceCard => ({ place, status: 's', locked, here });
 const LEVEL_LOCK = 'Level 1 of 3. Serve guests to level up.';
@@ -114,22 +114,6 @@ describe('the painted board (24 Dec)', () => {
   });
   it('whole px per art px: 2 on a phone, 3 on a roomy wide board', () => {
     expect([worldScale(308, 456), worldScale(716, 471), worldScale(716, 330)]).toEqual([2, 3, 2]);
-  });
-});
-
-describe('roomsView', () => {
-  const rows: RoomRow[] = [
-    { id: 'a', name: 'First night', owner: 'Old Oak', townsfolk: true },
-    { id: 'b', name: 'Moon hall', owner: 'Ann Hearth', townsfolk: true },
-  ];
-  it('an empty list gives the empty state', () => {
-    expect(roomsView([], '')).toEqual({ rows: [], empty: ROOMS_EMPTY });
-  });
-  it('keeps the order of the ladder, searches by room and by resident', () => {
-    expect(roomsView(rows, '').rows.map((r) => r.id)).toEqual(['a', 'b']);
-    expect(roomsView(rows, ' oak ').rows.map((r) => r.id)).toEqual(['a']);
-    expect(roomsView(rows, 'MOON').rows.map((r) => r.id)).toEqual(['b']);
-    expect(roomsView(rows, 'zzz').empty).toContain('zzz');
   });
 });
 

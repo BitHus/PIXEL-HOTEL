@@ -326,7 +326,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       const s = getStyle(kind, id);
       const facts: BuyFacts = {
         kind: `${kind === 'floor' ? 'Floor' : 'Wall'} · Stays with you`,
-        where: isPublicRoomId(h.room().id) ? 'Put it on a room of yours: Menu, Room.' : 'Goes on this room now.',
+        where: isPublicRoomId(h.room().id) ? 'Put it on a room of yours: Menu, Remodel.' : 'Goes on this room now.',
         have: 'Not yours yet',
       };
       const sure = await confirmBuy(ui, { name: s.name, detail: `Buy it once: this ${kind} is yours forever.`, price: stylePrice(s), image: stylePreviewUrl(kind, id), gold: h.gold(), cls: 'buy-sheet', facts });
@@ -334,7 +334,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       if (!(await call.style(kind, id))) return toast(refusedBuyText(h.gold(), stylePrice(s)));
       // CS3: bought at a stall on the castle square (a public room): it is yours; it goes on a room of yours from the Room panel.
       if (isPublicRoomId(h.room().id)) {
-        toast(`${s.name} is yours (Menu, Room).`);
+        toast(`${s.name} is yours (Menu, Remodel).`);
         return void (await h.refresh());
       }
       const next = await api.applyStyle(h.room().id, kind, id);

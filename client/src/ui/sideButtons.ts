@@ -19,7 +19,7 @@ const BUTTONS: [PanelName, IconName, string, string | null][] = [
   ['workshop', 'workshop', 'Workshop: crafting and the Blacksmith', 'Workshop'],
   ['book', 'journal', 'Book: everything you found (J)', 'Book'],
   ['skills', 'skills', 'Skills: spend your skill points', 'Skills'],
-  ['room', 'house', 'Room', 'Room'],
+  ['room', 'house', 'Remodel', 'Remodel'],
   ['avatar', 'avatar', 'Avatar', 'Avatar'],
   ['chat', 'chat', 'Chat (Enter)', 'Chat'],
   ['settings', 'gear', 'Settings', 'Settings'],

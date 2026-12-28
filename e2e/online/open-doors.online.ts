@@ -193,17 +193,17 @@ test('open doors: a listed room shows on the Today board and the Grand Hotel lis
   await toSquare(b);
   await b.waitForTimeout(6000);
   await b.evaluate(() => (window as unknown as { __phOnline: DoorsHook }).__phOnline.openDoors());
-  await expect(b.locator('.od3d')).toBeVisible();
+  await expect(b.locator('.hotel-list')).toBeVisible();
   await expect.poll(() => doorsOf(b), { timeout: 15_000 }).toEqual([]);
-  await expect(b.locator('.od3d-note')).toContainText('No doors on the list');
+  await expect(b.locator('.hotel-list .hotel-line')).toContainText('No player has an open door right now.');
   await b.screenshot({ path: join(SHOTS, 'doors-empty-b-360x780.png') });
   // A side panel like the others: Escape closes it, and the Menu never lies under it.
   await b.keyboard.press('Escape');
-  await expect(b.locator('.od3d')).toBeHidden();
+  await expect(b.locator('.hotel-list')).toBeHidden();
   await b.evaluate(() => (window as unknown as { __phOnline: DoorsHook }).__phOnline.openDoors());
   await b.keyboard.press('m');
   await expect(b.locator('.gm3d')).toBeVisible();
-  await expect(b.locator('.od3d')).toBeHidden();
+  await expect(b.locator('.hotel-list')).toBeHidden();
   await b.keyboard.press('m');
   // A puts the door on the list and goes home (the host is inside).
   await menuTile(a, /^Online: meet other players/);
@@ -216,9 +216,12 @@ test('open doors: a listed room shows on the Today board and the Grand Hotel lis
   // B: the list (asked again when the card opens) has Annie Inn with 1 inside; the Today board shows the line and a row.
   await b.evaluate(() => (window as unknown as { __phOnline: DoorsHook }).__phOnline.openDoors());
   await expect.poll(() => doorsOf(b), { timeout: 20_000 }).toEqual([{ name: 'Annie Inn', inside: 1 }]);
-  await expect(b.locator('.od3d-row')).toHaveText('Annie Inn (1 inside)');
+  const player = b.locator('.hotel-list [data-room="player"]');
+  await expect(player).toHaveCount(1);
+  await expect(player.locator('strong')).toHaveText("Annie Inn's room");
+  await expect(player.locator('.hotel-badge')).toHaveText('1');
   await b.screenshot({ path: join(SHOTS, 'doors-list-b-360x780.png') });
-  await b.locator('.od3d .panel-close').click();
+  await b.locator('.hotel-list .panel-close').click();
   // Nothing private in what B holds: only the public name and the count.
   const raw = JSON.stringify(await doorsOf(b));
   expect(raw).not.toMatch(/"Annie"|username|tavern|"sid"/i);

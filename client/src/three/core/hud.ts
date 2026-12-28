@@ -13,6 +13,8 @@ import { browserStorage } from '../../api/saveStorage.ts';
 import { prefixedStorage } from './storage3d.ts';
 import { createGameMenu, type GameMenu } from './gameMenu3d.ts';
 import { HUD_ICON, type HudIcon } from './hudIcons.ts';
+import { createPlacePill } from './placePill3d.ts';
+import type { PlaceKey } from './placeBeat.ts';
 import { setupHudBadges } from './hudBadges.ts';
 import { LONG_PRESS_MS, RUSH_REMATCH_ENABLED, RUSH_TARGET, TAP_MAX_MOVE_PX } from '@pixel-hotel/shared';
 import { clockText } from '../tavern/nightText.ts';
@@ -66,6 +68,7 @@ export interface Hud {
   setOpen(open: boolean): void;
   /** The OPEN sign shows only in the tavern. */
   showOpenSign(on: boolean): void;
+  setHotelPill(place: PlaceKey): void;
   /** Night clock beside OPEN (ms, null = no night), with optional rush progress below. */
   setNight(leftMs: number | null, lastRound: boolean, rush?: string | null): void;
   /** D-TR9: a small button beside the OPEN sign (shown with it, tavern only). */
@@ -220,7 +223,8 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   const gold = pill('gold', 'Gold: rare trade money', h.catalog, 'hud3d-goldpill');
   gold.b.hidden = true;
   const menu = createGameMenu(ui, panels);
-  top.append(signWrap, gems.b, gold.b, menu.button);
+  const placePill = createPlacePill();
+  top.append(signWrap, placePill, gems.b, gold.b, menu.button);
   // ST3-13 EVENT PENNANT: event notices unfurl under the top bar, then fold into a flag chip inside the Menu popup (no new button).
   mountEventPennant(ui, menu.flags, (read) => menu.onChange(() => {
     if (!menu.isOpen && !menu.flags.hidden) read();
@@ -436,6 +440,9 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
       head.src = url;
     },
     setOpen,
+    setHotelPill(place) {
+      placePill.hidden = place !== 'grand' && place !== 'hotel' && place !== 'visit';
+    },
     showOpenSign(on) {
       if (!on) cancelPress();
       signBtn.hidden = !on;

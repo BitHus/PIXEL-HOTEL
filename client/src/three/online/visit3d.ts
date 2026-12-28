@@ -51,8 +51,8 @@ export interface Visit3d {
   readonly reportable: ReportableRoom | null;
   /** A sign in or out: the last room and the reportable one belong to the account of before. */
   resetRecent(): void;
-  /** Opens the suite of the player with this public name. False = not opened (a toast said why). */
-  visit(name: string): Promise<boolean>;
+  /** Opens a suite by public name. Rooms shows errors inline, other callers use the usual toast. */
+  visit(name: string, error?: (text: string) => void): Promise<boolean>;
   /** Walks out: the own suite opens. */
   leave(): Promise<void>;
 }
@@ -111,7 +111,7 @@ export function createVisit3d(d: Visit3dDeps): Visit3d {
     left();
   };
 
-  async function visit(name: string): Promise<boolean> {
+  async function visit(name: string, error?: (text: string) => void): Promise<boolean> {
     if (going || asking) return false;
     const typed = name.trim();
     if (!typed) return false;
@@ -127,18 +127,21 @@ export function createVisit3d(d: Visit3dDeps): Visit3d {
       asking = null;
       going = true;
       if (!r.ok) {
-        d.toast(visitErrorText(r.error));
+        (error ?? d.toast)(visitErrorText(r.error));
         return false;
       }
       const made = roomFromView(r.value.view);
       if (!made) {
-        d.toast('That room cannot be shown in this version');
+        (error ?? d.toast)('That room cannot be shown in this version');
         return false;
       }
       const at = roomArrival(made.room);
       // The guard changes only once the old place ended: a visit that cannot open leaves the one of the visited room you are still in.
       const rules = (): void => guard.enter(made, () => d.me.pos, { lookup: getFurnitureType, viewItems: made.items, anchor: at, showcases: visitShowcases(r.value.view, made.items) });
-      if (!(await d.show(made.room, made.items, at, rules))) return false;
+      if (!(await d.show(made.room, made.items, at, rules))) {
+        error?.('Could not enter the room. Try again.');
+        return false;
+      }
       key = liveRoomKey(typed);
       owner = r.value.view.owner.name;
       seen = started === generation ? { code: r.value.code, owner, leftAt: null } : null;

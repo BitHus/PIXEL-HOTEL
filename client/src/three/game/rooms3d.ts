@@ -12,6 +12,7 @@ import { roomSound } from '../audio/audioMap3d.ts';
 import type { Build3d } from '../build/build3d.ts';
 import { setupPaint3d } from '../build/paint3d.ts';
 import type { FirstView3d } from '../core/firstView3d.ts';
+import type { PlaceKey } from '../core/placeBeat.ts';
 import type { Screen } from '../core/input.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
@@ -53,7 +54,8 @@ export interface Rooms3dHooks {
   blocks: BlockPlay3d;
   roomDrops: RoomDrops3d;
   tavern: Awaited<ReturnType<typeof setupTavernLife3d>>;
-  hud: { showOpenSign(on: boolean): void; addToMenu(icon: string, label: string, title: string, open: () => void): void };
+  hud: { showOpenSign(on: boolean): void; setHotelPill(place: PlaceKey): void; addToMenu(icon: string, label: string, title: string, open: () => void): void };
+  inRun(): boolean;
   worldMode: WorldMode;
   rayAt(s: Screen): THREE.Raycaster;
   /** core/unseenSwap3d.ts: a switch to a place with many shaders. */
@@ -84,6 +86,7 @@ export function setupRooms3d(h: Rooms3dHooks) {
   const places = setupPlaces3d({
     surprise: (r) => h.surprise?.(r),
     api, ui, panels, toast, view, me,
+    inRun: h.inRun,
     gold: h.gold,
     bagChanged: () => void h.refresh(),
     // FH-B LAND CHAPTER: the tavern's garden door opens your land for everyone (LAND_DOOR_ENABLED; before: only the ONE WORLD trial, ?world=one).
@@ -103,6 +106,7 @@ export function setupRooms3d(h: Rooms3dHooks) {
       build.setRoom(state.room);
       build.setItems(next);
       h.hud.showOpenSign(state.room.kind === 'shop');
+      h.hud.setHotelPill(places.keyNow());
       audio3d.setPlace(roomSound(state.room));
       if (state.room.kind === 'cellar') void maybeStartRats({ api, ui, toast });
       // KITCHEN APART (SAVE 56): an old tavern is asked once per visit how it moves into the new rooms; the stairs card once (tavern/layoutOffer3d.ts).
@@ -157,7 +161,7 @@ export function setupRooms3d(h: Rooms3dHooks) {
     api, ui, panels, toast,
     room: () => view.room,
     items: () => view.items,
-    addEntry: (open) => h.hud.addToMenu('room', 'Room', 'Room: upgrade, styles, paint', open),
+    addEntry: (open) => h.hud.addToMenu('room', 'Remodel', 'Remodel: upgrade, styles, paint', open),
     roomChanged: redrawRoom,
     openRoom: (id) => places.open(id),
     startPaint: () => void paint.start(),
