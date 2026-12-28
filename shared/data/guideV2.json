@@ -21,9 +21,10 @@
     "away": {"text":"Tap Worlds: buy turnip seeds in town","hint":"Tap the glowing Worlds button and pick Castle Square. The Seed Barrow with the green arched sign sells turnip seeds."}
   },
   "landPark": {"text":"Go back to the square, then your tavern","hint":"Walk out by the stone gate in the east and into your tavern, or tap Worlds and pick Your tavern. The garden door to your land is in its kitchen."},
-  "_frontDoor": "FIRST HOUR 27 DEC: the square step points at the tavern's front door (target cell front_door). townDoorAway = its card line + hint while the player is not in the tavern (the Worlds button is the mark there); townDoorStocked = its line in the tavern when a potato or its seed is already in the bag. text at most 8 words.",
+  "_frontDoor": "28 DEC: the step is over when you own a potato or its seed after a visit (squareStart.ts townStepDone); townSeedStall = its line on the square until then. FIRST HOUR 27 DEC: the square step points at the tavern's front door (target cell front_door). townDoorAway = its card line + hint while the player is not in the tavern (the Worlds button is the mark there); townDoorStocked = its line in the tavern when a potato or its seed is already in the bag. text at most 8 words.",
   "townDoorAway": {"text":"Tap Worlds, then the castle square","hint":"Tap the glowing Worlds button and pick Castle Square. The Seed Barrow there sells potato seeds for your next ale."},
   "townDoorStocked": {"text":"Go out the front door to the town","hint":"Walk to the front door and tap Out to the square. Stalls on the castle square sell seeds and pieces."},
+  "townSeedStall": {"text":"Buy potato seeds at the Seed Barrow","hint":"Your next root ale needs a potato. The Seed Barrow has the green arched sign: tap its counter, buy potato seeds and plant them on your land."},
   "steps": [
     {"id":"walk","text":"Tap the floor to walk","target":{"kind":"cell","where":"near_avatar"},"force":true,"skippable":true,"percent":2,"gift":null,"hint":"Tap free floor: you walk there.","needs":[],"event":"walk"},
     {"id":"enter_tavern","available":false,"text":"Walk in: the bar is yours","target":{"kind":"building","building":"tavern","object":"brewing_barrel"},"force":false,"skippable":false,"percent":3,"gift":null,"hint":"Walk through the door into your tavern.","needs":[],"event":"tavern_entered"},

@@ -1,7 +1,7 @@
 // 3D tavern panels: the 2D game's HTML panels (they are plain DOM, no Pixi) mounted over the 3D canvas: Brewing, Cooking, Taps,
 // Food stash, the bar's Menu (Serve / Menu) and the orders strip with the tray. Every button goes through the GameAPI.
 import {
-  barrels, brewOf, brewReady, brewMsNow, brewMugsOf, cookMs, cookOf, cookYield, getDrinkType, getFoodType, getFurnitureType, getMaterialType, hatchNeeds, isFoodId, isDrinkId, isCraved, ordersStrip, paletteColor, prepBonus, stashPieces, tapCapOf, tapStands,
+  barrels, brewOf, brewReady, brewMs, brewMsNow, brewMugsOf, cookMs, cookOf, cookYield, getDrinkType, getFoodType, getFurnitureType, getMaterialType, hatchNeeds, isFoodId, isDrinkId, isCraved, ordersStrip, paletteColor, prepBonus, stashPieces, tapCapOf, tapStands,
   CROP_TYPES, houseGlance, slateNeeds, slotNeeds, stashCards, stashView, stashStockFor, stoves, stationUids, tapCards, recalled, workMs, workOf, type StationKind, type SlotNeed, type DrinkId, type FoodId, type FoodType, type FurnitureItem, type GameAPI, type Guest, type MaterialId, type MenuRowView, type Room,
 } from '@pixel-hotel/shared';
 import { recipeViewer } from '../../api/recipeViewer.ts';
@@ -595,7 +595,10 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       if (again) return toast(`${notice} ${drink ? 'The taps are' : 'The food counter is'} full.`, again);
       // Only an explicit tap starts a trip. A second press cannot carry another batch.
       let used = false;
-      toast(notice, {
+      // 28 DEC: the first ales take longer step by step (firstBrew.ts): say so before the wait, not after.
+      const nextMs = isDrinkId(item) ? brewTime(item) : 0;
+      const next = isDrinkId(item) && nextMs < brewMs(item, store.skills) ? ` The next brew takes ${cookTimeText(nextMs)}.` : '';
+      toast(notice + next, {
         keepDuringDoubleTap: true,
         label: drink ? 'Carry to tap' : 'Carry to counter',
         ...(!drink ? { guideTarget: 'carry-hatch' as const } : {}),

@@ -230,3 +230,22 @@ export function seedTrip(stepId: string | null, hasTurnipSeed: boolean, here: Gu
   if (here.inTavern) return { target: { kind: 'cell', where: FRONT_DOOR_WHERE }, pin: null, line: SEED_LINES.tavern };
   return { target: WORLDS_TARGET, pin: 'square', line: SEED_LINES.away };
 }
+
+// ---------- 28 DEC: the last step is over when the next brew is safe ----------
+
+/** The front door step on the square while you have no potato (guideV2.json townSeedStall). */
+export const TOWN_SEED_LINE: SquareTravelLine = loadLandLine((guideV2Data as { townSeedStall?: unknown }).townSeedStall, 'townSeedStall');
+
+/**
+ * The front door step (the guide's last): the start holds ONE brew and only a look at the town ended the guide, so the ale ran out before the
+ * player knew where a potato comes from. Over = the town was visited AND a potato, its seed or a growing potato is yours. It never holds a
+ * player who cannot pay for the seed, nor one whose square is switched off.
+ */
+export function townStepDone(o: { squareOn: boolean; visited: boolean; hasPotato: boolean; gems: number; seedPrice: number }): boolean {
+  return !o.squareOn || (o.visited && (o.hasPotato || o.gems < o.seedPrice));
+}
+
+/** On the square that step points at the Seed Barrow's counter until you have a potato; null = no change. */
+export function townSeedTrip(step: Pick<GuideV2Step, 'target'> | null, hasPotato: boolean, here: GuideHere): SquareGuide | null {
+  return step && isFrontDoorTarget(step.target) && here.onSquare && !hasPotato ? { target: SEED_STALL_TARGET, pin: null, line: TOWN_SEED_LINE } : null;
+}

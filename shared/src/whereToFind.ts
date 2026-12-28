@@ -10,7 +10,7 @@ import { BIG_CATCH_ENABLED, CARNIVAL_PET_IDS, VISITORS_BOOK_ID } from './config.
 import { WOODS_TREES } from './config/woods.ts';
 import { RECIPES, type Recipe } from './crafting.ts';
 import { ENEMY_TABLES, getLootTable, type EnemyTableId } from './dungeon/loot.ts';
-import { MINE_DEEP_BANDS } from './config/mine.ts';
+import { GEM_CHANCE, MINE_DEEP_BANDS } from './config/mine.ts';
 import { MINE_BLOCKS } from './dungeon/mineBlocks.ts';
 import { CATCH_TYPES } from './fish.ts';
 import { whenLabel } from './fishWhen.ts';
@@ -92,6 +92,8 @@ function enemyOf(id: string): string | null {
 }
 
 function mined(id: string): string | null {
+  // The rough jewel is no rock of its own: every ore rock rolls for it (dungeon/mineStep.ts, GEM_CHANCE).
+  if (id === 'gem') return GEM_CHANCE > 0 ? 'Break ore in the mine. Now and then one sits inside the rock.' : null;
   const rock = MINE_BLOCKS.find((b) => b.drop?.item === id);
   const band = MINE_DEEP_BANDS.find((b) => b.block === id);
   const depth = rock?.minDepth ?? band?.from;

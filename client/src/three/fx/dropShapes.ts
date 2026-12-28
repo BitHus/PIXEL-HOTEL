@@ -33,7 +33,6 @@ function add(p: THREE.Object3D, geo: THREE.BufferGeometry, m: THREE.Material, x 
 export type DropShape = 'block' | 'seed' | 'crop' | 'log' | 'ore' | 'bar' | 'gem' | 'fish' | 'mug' | 'plate' | 'coin' | 'pebble';
 export function dropShapeOf(item: string): DropShape {
   if (item === 'gold') return 'coin';
-  if (item === 'gem') return 'gem';
   if (isBlockId(item)) return 'block';
   if (isSeedId(item)) return 'seed';
   if (isDrinkId(item)) return 'mug';
@@ -284,7 +283,6 @@ export function dropModel(item: string, rank: Rank): THREE.Group {
   const g = new THREE.Group();
   let color = hex('steel');
   if (item === 'gold') color = hex('gold');
-  else if (item === 'gem') color = hex('cyan');
   else color = readableColor(itemColor(item, color)); // RUN 3D-5 #4: never a near-black chunk
   const chunk = dropChunk(item, color); // the shape says what it is (fx/dropShapes.ts); the rank ring below is unchanged
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.14, 0.2, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: PALETTE[RANK_COLORS[rank]] ?? '#ffffff', transparent: true, opacity: rank === 'common' ? 0.35 : 0.8, depthWrite: false }));

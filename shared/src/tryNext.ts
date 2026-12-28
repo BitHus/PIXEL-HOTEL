@@ -42,8 +42,9 @@ export interface TryNextFacts {
   open?: readonly string[];
   /** T14-2 (tester 14 Dec): supplyHint.ts supplyGoal(bag, land open): the crop the next brew lacks and where it comes from. Absent / null = none. */
   supply?: SupplyGoal | null;
-  /** PACE 23 Dec: the open second-table goal (secondTable.ts): the gems in the wallet and what the two chairs cost. Absent / null = not open. */
-  table?: { gems: number; cost: number } | null;
+  /** PACE 23 Dec: the open second-table goal (secondTable.ts): the gems in the wallet, the chairs still to buy and what they
+   *  cost; 0 to buy = they wait in the bag. Absent / null = not open. */
+  table?: { gems: number; cost: number; chairs: number } | null;
   /** 27 DEC: explorePlaces.ts: ways to play that are open but never tried, best first. Absent = none. */
   explore?: readonly ExplorePlace[];
 }
@@ -124,8 +125,11 @@ function candidates(f: TryNextFacts): TryNextGoal[] {
   };
 
   if (f.table) {
-    const short = Math.max(0, f.table.cost - f.table.gems);
-    add({ loop: 'table', go: 'square', atBar: true, remaining: 0.15 + 0.5 * (short / f.table.cost), title: 'Company at the table', why: short === 0 ? `You have the ${f.table.cost} gems for two more chairs: Plank & Peg on the castle square.` : `${f.table.gems} of ${f.table.cost} gems for two more chairs at your table. Your guests pay for them.` });
+    const { chairs, cost, gems } = f.table;
+    const short = Math.max(0, cost - gems);
+    const more = chairs === 1 ? 'one more chair' : `${chairs === 2 ? 'two' : chairs} more chairs`;
+    if (chairs === 0) add({ loop: 'table', go: 'tavern', atBar: true, remaining: 0, title: 'Company at the table', why: 'You have a seat in your bag: put it at your table.' });
+    else add({ loop: 'table', go: 'square', atBar: true, remaining: 0.15 + 0.5 * (short / cost), title: 'Company at the table', why: short === 0 ? `You have the ${cost} gems for ${more}: Plank & Peg on the castle square.` : `${gems} of ${cost} gems for ${more} at your table. Your guests pay for ${chairs === 1 ? 'it' : 'them'}.` });
   }
 
   if (f.commissions?.open) {

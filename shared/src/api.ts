@@ -213,6 +213,8 @@ export interface TavernView {
   gifts?: TavernGiftView[];
   /** D-TR6 HOUSE SIGNATURE: the current signature dish, or null while none (signature.ts). Optional (missing = none). */
   signature?: SignatureView | null;
+  /** The first goal, company at the table (secondTable.ts chairsMissing), or null while it is not open. Optional (missing = not open). */
+  company?: { missing: number; buy: number } | null;
 }
 
 /** One row of the Menu panel: a drink or dish the player owns or has set, with its menu choice and the last prices paid. */
