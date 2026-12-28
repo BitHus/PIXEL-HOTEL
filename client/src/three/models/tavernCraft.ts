@@ -479,13 +479,17 @@ function trestleTable(g: THREE.Group, w: number, d: number): void {
   }
   c.board(e * 2 + 0.32, 0.1, 0.09, 'honey', 0, 0.3, 0, { cuts: 2 });
   deck(c, w * 0.98, d * 0.94, 0.8, 0.13, 4, ['oak', 'amber', 'oak', 'amber']);
-  // 28 Dec: two narrow runners over the boards, between the three places. Thin: a plate and the guests' map lie on top of them.
+  // 28 Dec: two woven runners between the three places, the red wool of the everyday table: cream stripes along both sides, deep over both edges, a fringe.
+  // Thin: a plate and the guests' map (0.01 over the boards) lie on top of them.
   for (const s of [-1, 1]) {
     const x = (s * w) / 6;
-    c.board(0.34, 0.016, d * 0.955, 'forestWool', x, 0.79, 0, { edge: 0, trim: true, cuts: 2, grain: 'z' });
+    c.board(0.4, 0.016, d * 0.96, 'oxblood', x, 0.79, 0, { edge: 0, trim: true, cuts: 2, grain: 'z' });
+    for (const e of [-1, 1]) c.strip(0.036, d * 0.96, 'cream', x + e * 0.145, 0.8075, 0);
     for (const k of [-1, 1]) {
-      c.board(0.34, 0.17, 0.014, 'forestWool', x, 0.636, k * d * 0.4775, { edge: 0, trim: true });
-      c.board(0.342, 0.028, 0.02, 'cream', x, 0.658, k * d * 0.4775, { edge: 0, trim: true });
+      const z = k * d * 0.482;
+      c.board(0.4, 0.26, 0.016, 'oxblood', x, 0.546, z, { edge: 0, trim: true });
+      c.board(0.402, 0.036, 0.022, 'cream', x, 0.585, z, { edge: 0, trim: true });
+      for (let i = 0; i < 6; i++) c.board(0.034, 0.055, 0.014, 'cream', x - 0.175 + i * 0.07, 0.495, z, { edge: 0, trim: true });
     }
   }
   c.finish(g);

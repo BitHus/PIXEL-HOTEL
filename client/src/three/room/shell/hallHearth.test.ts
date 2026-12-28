@@ -14,11 +14,11 @@ describe('hall hearth', () => {
     // The flat hearth stones lie out on the floor, too thin to stand in anyone's way.
     west.updateMatrixWorld(true);
     const stones = west.children[0]!.children.filter((o) => new THREE.Box3().setFromObject(o).max.y <= HEARTH_FLOOR_H + 1e-6);
-    expect(stones).toHaveLength(5);
+    expect(stones).toHaveLength(9);
     const floor = new THREE.Box3();
     for (const o of stones) floor.expandByObject(o);
     expect(floor.max.x).toBeLessThan(0.75);
-    expect(Math.max(z - floor.min.z, floor.max.z - z)).toBeLessThanOrEqual(1.2);
+    expect(Math.max(z - floor.min.z, floor.max.z - z)).toBeLessThanOrEqual(1.11); // no wider than the jambs
     for (const o of stones) o.removeFromParent();
     const bounds = new THREE.Box3().setFromObject(west);
     expect(bounds.isEmpty()).toBe(false);
