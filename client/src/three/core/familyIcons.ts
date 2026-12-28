@@ -140,7 +140,7 @@ const LISTED: readonly string[] = [
   'rocking_chair', 'folding_screen', 'warming_pan', 'box_bed', 'starcanopy_bed', 'starcanopy_bed_seed',
   // MI-5 Miner's Lodge (fx/iconBakeList.ts FURNITURE_ICONS, baked from models/minerLodge.ts)
   'minecart_bench', 'pit_prop_shelf', 'pick_rack', 'coal_scuttle', 'ore_cart', 'pot_belly_stove',
-  'deep_lamp', 'split_geode', 'canary_cage', 'winch', 'ore_sampler', 'mithril_lantern',
+  'deep_lamp', 'split_geode', 'canary_cage', 'winch', 'ore_sampler', 'mithril_lantern', 'shard_obelisk',
   // MI-7 Fisher's Rest (fx/iconBakeList.ts FURNITURE_ICONS, baked from models/fishersRest.ts)
   'rod_rack', 'rope_stool', 'buoy_lamp', 'beacon_bottle', 'boot_planter', 'bait_barrel', 'smoke_rack',
   'shell_chime', 'boat_shelf', 'net_hammock', 'ship_in_bottle', 'tide_clock', 'pearl_table',

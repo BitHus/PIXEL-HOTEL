@@ -1,35 +1,37 @@
-- 28 Dec (local). New crypt foes: the Urnling (a pot that throws itself at you and breaks into shards) and the Gutterling (a stone spout that spits water). A fox and a hedgehog live by the park entrance.
-- 28 Dec (local). Twelve pieces of furniture have a new model, among them the mine cart bench, the ore cart, the winch, the trophy barrels and Greedy Guts. They stand still. The fish in your tank swing their tails and bend in a turn.
-- 28 Dec (local). A report made after you both left a room keeps the reported line. A cloud save that does not fit no longer costs an older kept game.
-- 28 Dec (local). Report this room: a visited room and the people in it can be reported from the Online card, also after its owner closed the door or sent you out. A banned player's room takes no visitors.
-- 28 Dec (local). First hour: Try next names places you never tried, New cards have Show me and say where the free tool is, and only one card shows at a time on the square.
-- 28 Dec (local). The great hearth has rounder, warmer stones and a bigger fire. The Hearthkeeper mantle has a lower collar, a continuous cloud hem.
-- 28 Dec (local). The Bone King's rewards stay safe even with a full bag. New gifts wait for their sender to sign back in. Closed taverns stay closed while away, and a second finger no longer interrupts reeling.
-- 27 Dec (bundle, not live yet): cloud save safety: a device that could not open the newer cloud save asks which game to keep, the question comes back when another device saved meanwhile, and a third open tab never costs your last seconds.
-- 27 Dec (bundle, not live yet): level 75 gives your own great hearth, three cells wide, and levels 30, 55, 80 and 100 give the Hearthkeeper's boots, shirt, hat and cloud mantle; past that level already? The gift waits for you (SAVE 81).
-- 27 Dec (bundle, not live yet): the chat filter refuses asking for numbers, socials, age, pictures and secrets (English and Dutch), and lets prices, levels and game talk pass.
-- 27 Dec (bundle, not live yet): a full cask, brew or stove never leaves as a gift, number keys rest while a question is open, and the gift box answers each tap once.
-- 27 Dec (bundle, not live yet): mine and crypt: holding Attack keeps hitting while you walk, Dig takes the rock in front of you, nothing hits you while the app was away, and a run whose place did not load opens again with Resume.
-- 27 Dec (bundle, not live yet): Crest, Plait and Shawlknot seeds grow clothes you can wear instead of hair, every level gift has a use, and the crypt furniture asks and is worth what its rank says.
-- 27 Dec (bundle, not live yet): Midwinter Lights comes back every year with fresh tasks, stall and chest; what you did not take yet keeps waiting. The frostfin char also bites all year in snowmelt water (ring a pond with snow blocks or frost brick).
-- 27 Dec (bundle, not live yet): eight Grand Hotel residents open their furnished room; tap a piece to see its name and how to get it.
-- 27 Dec (bundle, not live yet): throne, gilded chair, honey table, vine bench, hunter's table, the garden set, coins, gold and the split geode are rebuilt from their sheets; one shared skull, real pearls and one shine material.
-- 27 Dec (bundle, not live yet): you can send a visitor out of your own room, keep them out and let them back in (needs the server).
-- 27 Dec (bundle, not live yet): the mine pickaxe ladder is clear: the next pickaxe in one line, each one needs fewer swings and has its own shape and ring.
-- 27 Dec (bundle, not live yet): rare crypt loot stands in a pillar of light with its own chime, and xp sparks fly to you.
-- 27 Dec (bundle, not live yet): play-test fixes: the hearth ring, the level button with gold, the bag and turn camera, chopping and the send-out list.
-- 27 Dec (bundle, not live yet): reach level 2 and you get your own prep table, and you can chop vegetables on it (or skip).
-- 27 Dec (bundle, not live yet): every level from 2 to 100 now gives a gift (tap your level); finishing the three Midwinter tasks leaves a gold chest beside the Midwinter stall.
-- 27 Dec (bundle, not live yet): new sounds (getting hit, mine fights, jumping, beach, carnival, caves) and 25 old furniture pieces made again in real wood, stone and metal.
-- 27 Dec (bundle, not live yet): the doll is large in the wardrobe, a first find says what it is for, empty taps now tell you so, the beach opens on the sea, and clothes in your bag show your own colours.
-- 27 Dec (bundle, not live yet): four more crypt foes got a blow of their own: the double slime hops twice, the chest snaps after you three times, the shield bearer cracks the floor in a line, the bell keeper strikes in two beats (step out, then back in).
-- 27 Dec (bundle, not live yet): the rest of the sweet set is rebuilt from its sheet: table for two, gumdrop lamp, lollipop lamp, sugar vase, double lantern, gumball chair, spinning rug and jelly throne.
-- 27 Dec (bundle, not live yet): South Beach is rebuilt from the sheets (boathouse, smoke hut, cottage, stalls, boats, small things; first pass).
-- 27 Dec (bundle, not live yet): a new smith's hearth and anvil, the forge seen over your doll's shoulder (still being improved), tools carried arm down, and a tap on a tool in the bar always takes it or puts it away.
-- 27 Dec (bundle, not live yet): the doll stays inside the lighthouse rope, the pan view shows the stove you walked to, and a reload during a mine or crypt run no longer enters the square underneath.
+- 28 Dec (local). A new letter from Quill. Daily quests, the commission board, the tailor, the great hall and other side features open earlier. Try next sends you to South Beach until you have been there; your first crypt and mine trip start with one line on what to do.
+- 28 Dec (local). The town square and its streets have new fitted paving. Eleven bag pictures follow their new models and the shard obelisk has its own. The Book and hints call the crypt foe Urnling.
+- 28 Dec (live). New crypt foes: the Urnling (a pot that throws itself at you and breaks into shards) and the Gutterling (a stone spout that spits water). A fox and a hedgehog live by the park entrance.
+- 28 Dec (live). Twelve pieces of furniture have a new model, among them the mine cart bench, the ore cart, the winch, the trophy barrels and Greedy Guts. They stand still. The fish in your tank swing their tails and bend in a turn.
+- 28 Dec (live). A report made after you both left a room keeps the reported line. A cloud save that does not fit no longer costs an older kept game.
+- 28 Dec (live). Report this room: a visited room and the people in it can be reported from the Online card, also after its owner closed the door or sent you out. A banned player's room takes no visitors.
+- 28 Dec (live). First hour: Try next names places you never tried, New cards have Show me and say where the free tool is, and only one card shows at a time on the square.
+- 28 Dec (live). The great hearth has rounder, warmer stones and a bigger fire. The Hearthkeeper mantle has a lower collar, a continuous cloud hem.
+- 28 Dec (live). The Bone King's rewards stay safe even with a full bag. New gifts wait for their sender to sign back in. Closed taverns stay closed while away, and a second finger no longer interrupts reeling.
+- 27 Dec (live 28 Dec): cloud save safety: a device that could not open the newer cloud save asks which game to keep, the question comes back when another device saved meanwhile, and a third open tab never costs your last seconds.
+- 27 Dec (live 28 Dec): level 75 gives your own great hearth, three cells wide, and levels 30, 55, 80 and 100 give the Hearthkeeper's boots, shirt, hat and cloud mantle; past that level already? The gift waits for you (SAVE 81).
+- 27 Dec (live 28 Dec): the chat filter refuses asking for numbers, socials, age, pictures and secrets (English and Dutch), and lets prices, levels and game talk pass.
+- 27 Dec (live 28 Dec): a full cask, brew or stove never leaves as a gift, number keys rest while a question is open, and the gift box answers each tap once.
+- 27 Dec (live 28 Dec): mine and crypt: holding Attack keeps hitting while you walk, Dig takes the rock in front of you, nothing hits you while the app was away, and a run whose place did not load opens again with Resume.
+- 27 Dec (live 28 Dec): Crest, Plait and Shawlknot seeds grow clothes you can wear instead of hair, every level gift has a use, and the crypt furniture asks and is worth what its rank says.
+- 27 Dec (live 28 Dec): Midwinter Lights comes back every year with fresh tasks, stall and chest; what you did not take yet keeps waiting. The frostfin char also bites all year in snowmelt water (ring a pond with snow blocks or frost brick).
+- 27 Dec (live 28 Dec): eight Grand Hotel residents open their furnished room; tap a piece to see its name and how to get it.
+- 27 Dec (live 28 Dec): throne, gilded chair, honey table, vine bench, hunter's table, the garden set, coins, gold and the split geode are rebuilt from their sheets; one shared skull, real pearls and one shine material.
+- 27 Dec (live 28 Dec): you can send a visitor out of your own room, keep them out and let them back in (needs the server).
+- 27 Dec (live 28 Dec): the mine pickaxe ladder is clear: the next pickaxe in one line, each one needs fewer swings and has its own shape and ring.
+- 27 Dec (live 28 Dec): rare crypt loot stands in a pillar of light with its own chime, and xp sparks fly to you.
+- 27 Dec (live 28 Dec): play-test fixes: the hearth ring, the level button with gold, the bag and turn camera, chopping and the send-out list.
+- 27 Dec (live 28 Dec): reach level 2 and you get your own prep table, and you can chop vegetables on it (or skip).
+- 27 Dec (live 28 Dec): every level from 2 to 100 now gives a gift (tap your level); finishing the three Midwinter tasks leaves a gold chest beside the Midwinter stall.
+- 27 Dec (live 28 Dec): new sounds (getting hit, mine fights, jumping, beach, carnival, caves) and 25 old furniture pieces made again in real wood, stone and metal.
+- 27 Dec (live 28 Dec): the doll is large in the wardrobe, a first find says what it is for, empty taps now tell you so, the beach opens on the sea, and clothes in your bag show your own colours.
+- 27 Dec (live 28 Dec): four more crypt foes got a blow of their own: the double slime hops twice, the chest snaps after you three times, the shield bearer cracks the floor in a line, the bell keeper strikes in two beats (step out, then back in).
+- 27 Dec (live 28 Dec): the rest of the sweet set is rebuilt from its sheet: table for two, gumdrop lamp, lollipop lamp, sugar vase, double lantern, gumball chair, spinning rug and jelly throne.
+- 27 Dec (live 28 Dec): South Beach is rebuilt from the sheets (boathouse, smoke hut, cottage, stalls, boats, small things; first pass).
+- 27 Dec (live 28 Dec): a new smith's hearth and anvil, the forge seen over your doll's shoulder (still being improved), tools carried arm down, and a tap on a tool in the bar always takes it or puts it away.
+- 27 Dec (live 28 Dec): the doll stays inside the lighthouse rope, the pan view shows the stove you walked to, and a reload during a mine or crypt run no longer enters the square underneath.
 - 27 Dec: LIVE 44ae1cbad (14464 tests green, site 200): the 27 Dec lines marked live below.
-- 27 Dec (bundle, not live yet): a new floor on the square (flat stone main ways, earth lanes, soft plaza edge).
-- 27 Dec (bundle, not live yet): a better close view of the cooking pan (solid arm, warm kitchen wall).
+- 27 Dec (live 28 Dec): a new floor on the square (flat stone main ways, earth lanes, soft plaza edge).
+- 27 Dec (live 28 Dec): a better close view of the cooking pan (solid arm, warm kitchen wall).
 - 27 Dec (live): coming out of the mine or crypt always puts you in a real place; the loose potion button is gone, the hotbar follows your hand and Roll says its name.
 - 27 Dec (live): a calmer screen: the place name sits at the top, the held item's name beside the round buttons, a quieter Midwinter button and fewer 'new' words.
 - 27 Dec (live): you pour over your own doll's shoulder, with a big cask and glass and the green band in the glass.
@@ -38,7 +40,7 @@
 - 27 Dec (live): walls in the mine and crypt sink and rise whole, nothing blinks in or out.
 - 27 Dec (live): you open straight on the square when that is where you left off, and the tavern opens before the other places load.
 - 27 Dec (live): your stick rounds corners, the fishing rod sits solid in your hands, the town dog is easier to see and hot dishes steam.
-- 27 Dec (bundle, not live yet): small things: Escape leaves the pour view, a tap on a park tree chops when you arrive, no telling-off for a guest lost while you were away.
+- 27 Dec (live 28 Dec): small things: Escape leaves the pour view, a tap on a park tree chops when you arrive, no telling-off for a guest lost while you were away.
 - 27 Dec: LIVE ee2a91bf3 (client only, SAVE 79): the 26 Dec lines below.
 - 26 Dec (live 27 Dec): put dishes on the food counter and ore in the forge straight from your bag: tap it and it goes in.
 - 26 Dec (live 27 Dec): tools, mugs, lanterns and buckets sit properly in your hand, and you wave with your free one.

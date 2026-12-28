@@ -668,6 +668,7 @@ sea_pebbles
 seaglass_heart
 seed_basket
 serving_hatch
+shard_obelisk
 shelf
 shell
 shell_chime
