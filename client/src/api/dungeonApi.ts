@@ -59,7 +59,7 @@ import { caveMineDebug } from './caveDebug.ts';
 import { beachAllowed } from './beachGate.ts';
 import { dodgeRunOption } from './dodgeFlag.ts';
 import { newMobsRunOption } from './mobsFlag.ts';
-import { NOT_MADE_NOTICE } from './safeLoad.ts';
+import { NOT_MADE_NOTICE, notMadeNotice } from './safeLoad.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
 
 /** Games whose finished run could not be booked: the log says it once, not on every step. */
@@ -115,7 +115,7 @@ export const dungeonApi = {
     h.runPaused = false;
   },
 
-  async craft(h: LocalGameAPI, recipeId: string): Promise<GainList | null> {
+  async craft(h: LocalGameAPI, recipeId: string, madeBefore = 0): Promise<GainList | null> {
     if (recipeId.startsWith('beach:')) {
       if (!beachAllowed(h, recipeId)) return null;
       const next = beachAction(h.state, recipeId, h.now());
@@ -123,7 +123,7 @@ export const dungeonApi = {
     }
     const recipe = RECIPES.find((r) => r.id === recipeId);
     const next = recipe ? craftRecipe(recipe, h.state, h.now()) : null;
-    return next ? h.payGains(next, NOT_MADE_NOTICE) : null;
+    return next ? h.payGains(next, notMadeNotice(madeBefore)) : null;
   },
 
   /** SH7 + GP3-3: one try on the Workshop bench (shared/src/bench.ts); saves only when the notes changed. */
@@ -157,9 +157,9 @@ export const dungeonApi = {
     return r.run;
   },
 
-  async smelt(h: LocalGameAPI, bar: BarId): Promise<GainList | null> {
+  async smelt(h: LocalGameAPI, bar: BarId, madeBefore = 0): Promise<GainList | null> {
     const next = smelt(h.state, bar, h.now());
-    return next ? h.payGains(next, NOT_MADE_NOTICE) : null; // not on the device = the ore and the gems stay
+    return next ? h.payGains(next, notMadeNotice(madeBefore)) : null; // not on the device = the ore and the gems stay
   },
 
   async forge(h: LocalGameAPI, piece: GearId | MineGearId): Promise<GainList | null> {

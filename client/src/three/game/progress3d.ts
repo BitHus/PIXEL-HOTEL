@@ -97,6 +97,8 @@ import { moneyWords } from '../../ui/moneyWord.ts';
 
 export interface Progress3dHooks {
   api: GameAPI;
+  /** W4: may new blocks go in rooms (the API's roomBlocks; false = one-world mode)? The Book's seed hints follow it. */
+  roomBlocks?: () => boolean | undefined;
   ui: HTMLElement;
   panels: Panels;
   toast: Toast;
@@ -215,7 +217,7 @@ export function setupProgress3d(h: Progress3dHooks) {
         const seenBefore = (await api.getPlayer()).seen;
         const gained: GainList = [];
         for (let i = 0; i < qty; i++) {
-          const ok = await api.craft(recipe.id);
+          const ok = await api.craft(recipe.id, made);
           if (!ok) break;
           popups.show(ok);
           gained.push(...ok);
@@ -252,7 +254,7 @@ export function setupProgress3d(h: Progress3dHooks) {
       void (async () => {
         let made = 0;
         for (let i = 0; i < qty; i++) {
-          const ok = await api.smelt(bar);
+          const ok = await api.smelt(bar, made);
           if (!ok) break;
           popups.show(ok);
           made++;
@@ -344,7 +346,7 @@ export function setupProgress3d(h: Progress3dHooks) {
       }
       await after();
     });
-  }, { land: bookLandOn(lifeFlags()), collect, ...(trophies ? { trophies } : {}) });
+  }, { land: bookLandOn(lifeFlags()), roomBlocks: () => h.roomBlocks?.(), collect, ...(trophies ? { trophies } : {}) });
   trophies?.attach(book);
   startLandSightings(() => Date.now()); // LW13: critters and weather seen on the land (this device only; behind ?life=1)
   // A pickup can immediately offer Hotbar. Keep the harvest shortcut independent of that toast.

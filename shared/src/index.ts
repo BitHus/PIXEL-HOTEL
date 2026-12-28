@@ -211,6 +211,7 @@ export * from './weighInTalk.ts';
 export * from './weighInBoard.ts';
 export * from './bookWeighIn.ts';
 export * from './bookElders.ts';
+export * from './bookFoes.ts';
 export * from './titles.ts';
 export * from './levelGifts.ts';
 export * from './pairings.ts';

@@ -109,21 +109,24 @@ const TICK = DUNGEON_TICK_MS;
 /** A mimic's enemy id: this plus the chest id. */
 export const MIMIC_ID_BASE = 1000;
 
-/** The enemy's type for drops and the Book: its kind, or 'mimic'. */
+/** What the Book counts: the foe the player saw, never the one it pays as (enemyTypeOf). */
+export const bookTypeOf = (e: Pick<Enemy, 'kind' | 'mimic'>): string => (e.mimic ? 'mimic' : e.kind);
+
+/** The enemy's type for its drops: its kind, 'mimic', or the kind whose table it shares. */
 export function enemyTypeOf(e: Pick<Enemy, 'kind' | 'mimic' | 'paysAs'>): EnemyTableId {
   if (e.mimic) return 'mimic';
   if (e.paysAs) return enemyTypeOf({ kind: e.paysAs, mimic: false });
-  // The Twin Ooze and its small ones are slimes for drops and the Book.
+  // The Twin Ooze and its small ones are slimes for drops.
   if (e.kind === 'twin_ooze' || e.kind === 'ooze_bit') return 'slime';
-  // 3.2b: the Wickling drops and counts as a slime, the Tomb Ram as a skeleton, until they get their own table and Book entry (OWNER OPEN).
+  // 3.2b: the Wickling drops as a slime, the Tomb Ram as a skeleton, until they get their own table (OWNER OPEN).
   if (e.kind === 'wickling') return 'slime';
   if (e.kind === 'tomb_ram') return 'skeleton';
   if (e.kind === 'lid_warden' || e.kind === 'bell_keeper') return 'skeleton';
-  // LIBRARY FOES: without paysAs (an older saved run) they pay and count as a bat and a shooter.
+  // LIBRARY FOES: without paysAs (an older saved run) they pay as a bat and a shooter.
   if (e.kind === 'bite_book') return 'bat';
   if (e.kind === 'ink_spirit') return 'skeleton';
   if (e.kind === 'pebble_mite' || e.kind === 'rock_worm' || e.kind === 'glint_beetle') return 'slime';
-  // L7: the Ash Bowman and the Laser Sentinel drop and count as skeletons until they get their own table and Book entry (OWNER OPEN).
+  // L7: the Ash Bowman and the Laser Sentinel drop as skeletons until they get their own table (OWNER OPEN).
   return e.kind === 'ash_bowman' || e.kind === 'laser_sentinel' ? 'skeleton' : e.kind;
 }
 
@@ -733,10 +736,10 @@ function kill(r: DungeonRun, e: Enemy, rng: Rng): void {
   }
   const xp = elderXp(e, killXp(e)); // C-C: an elder gives more xp
   r.events.push({ t: 'kill', enemyId: e.id, kind: e.kind, xp, mimic: e.mimic === true, ...(e.elder ? { elder: true as const } : {}) });
-  // The Book: a kill counts for the enemy's type (a mimic is its own type).
-  const type = enemyTypeOf(e);
-  r.kills[type] = (r.kills[type] ?? 0) + 1;
-  if (!r.met.includes(type)) r.met.push(type);
+  // The Book: a kill counts for the foe itself (a mimic is its own type).
+  const seenAs = bookTypeOf(e);
+  r.kills[seenAs] = (r.kills[seenAs] ?? 0) + 1;
+  if (!r.met.includes(seenAs)) r.met.push(seenAs);
   if (e.elder) noteElder(r, e.kind, true); // BOOK ELDERS: felled
   gainRunXp(r, xp);
   if (e.mimic) addLoot(r, rollLoot(getLootTable('golden_chest'), rng));
@@ -749,7 +752,7 @@ function kill(r: DungeonRun, e: Enemy, rng: Rng): void {
   const bit = e.kind === 'ooze_bit';
   // C-C: an elder always drops a find from its kind's table (items only; its gem roll below is the kind's usual one).
   if (!bit && r.place === 'crypt' && (e.kind === 'bone_king' || elderOf(e) !== null || rng() < RARE_DROP_CHANCE + (moodRuleOf(r)?.dropChancePlus ?? 0))) {
-    const drop = rollLoot(getLootTable(type), rng);
+    const drop = rollLoot(getLootTable(enemyTypeOf(e)), rng);
     if (e.kind === 'bone_king') putIn(r, drop, Infinity);
     else dropLoot(r, drop, e);
   }
@@ -1193,7 +1196,7 @@ function chase(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
     return;
   }
   // It noticed the player: this enemy type is met (the Book, step 9e).
-  const type = enemyTypeOf(e);
+  const type = bookTypeOf(e);
   if (!r.met.includes(type)) r.met.push(type);
   if (e.elder) noteElder(r, e.kind, false); // BOOK ELDERS: met
   const move = (stats.speed * elderSpeedMult(e) * (mood?.enemySpeed ?? 1) * TICK) / 1000; // C-C: a Moss Elder creeps faster

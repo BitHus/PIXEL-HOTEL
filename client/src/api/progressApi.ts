@@ -17,6 +17,7 @@ import {
   pickLevelGift,
   trophyList,
   SHOWPIECES,
+  type TrophyClaim,
   type TrophyRow,
   claimQuest,
   carnivalTickets,
@@ -91,12 +92,12 @@ export const progressApi = {
     return trophiesShown(h) ? trophyList(h.state, trophyFlags()) : [];
   },
 
-  async claimTrophy(h: LocalGameAPI, id: string): Promise<{ ok: true; typeId: string } | null> {
+  async claimTrophy(h: LocalGameAPI, id: string): Promise<TrophyClaim | null> {
     if (!trophiesShown(h)) return null;
     const next = claimTrophy(h.state, id, h.now(), trophyFlags());
     if (!next) return null;
     const added = next.items.find((i) => !h.state.items.some((o) => o.uid === i.uid))?.typeId ?? SHOWPIECES.find((x) => x.id === id)?.prize; // a pet is no furniture
-    if (!h.commitPaid(next, NOT_TAKEN_NOTICE)) return null; // not on the device = not taken: it stays ready
+    if (!h.commitPaid(next, NOT_TAKEN_NOTICE)) return { ok: false, problem: 'not_saved' }; // not on the device = not taken: it stays ready
     return added ? { ok: true, typeId: added } : null;
   },
 

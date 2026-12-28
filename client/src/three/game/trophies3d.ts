@@ -34,7 +34,8 @@ export function createTrophies3d(api: GameAPI, toast: Toast, after: () => Promis
         void api
           .claimTrophy(id)
           .then(async (r) => {
-            toast(r ? trophyTakenToast(name) : TROPHY_REFUSED_TOAST);
+            // Not saved: the API's own notice (NOT_TAKEN_NOTICE) is the one message.
+            if (r?.ok !== false) toast(r ? trophyTakenToast(name) : TROPHY_REFUSED_TOAST);
             await after();
           })
           .finally(() => {
