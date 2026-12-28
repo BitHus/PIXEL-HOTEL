@@ -6,7 +6,7 @@
 // common none, rare one SHEEN accent, ultra rare 2 to 4 glints + glow, legendary glow + motes + a shape no other piece has.
 // Triangles (5.8 budget back 280, hand 140, face 60, shoes 80) are spent where the camera sees them: flat two-sided sheets for wings,
 // s0 bands, s1 balls. Everything stays inside the one baked doll mesh (no new draw call).
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import { PALETTE, PALETTE_NAMES, type PaletteName } from '@pixel-hotel/shared';
 import { C } from '../../fx/charmGeo.ts';
 import { partGeo } from '../../fx/toolGeo.ts';
@@ -17,7 +17,7 @@ import type { BlockyBuilder, PartOpts } from './builder.ts';
 import { glintGeo } from './rarityFx.ts';
 import { BACK_PIECES } from './backPieces.ts';
 import { cape, clasp, mantle } from './garments.ts';
-import { flatPoly, oval, ring } from './shapes.ts';
+import { flatPoly, oval, sheet } from './shapes.ts';
 import { buildLanternWings } from './wings.ts';
 import { SET_BACK, SET_HAND } from './setPieces.ts';
 import { cloudMantle } from './cloudMantle.ts';
@@ -127,17 +127,26 @@ export const HAND: Record<string, Piece> = {
   wooden_ladle: (f) => hangTool(f, 'wooden_ladle', () => ladleLean(C.oak, 1.35), LADLE_HANG),
   // common (sand + oak): the crooked BROOM of the tools, its straw just off the floor behind the heel, the stick forward past the arm.
   broom: (f) => hangTool(f, 'broom', () => broomLean(1.15), BROOM_HANG),
-  // rare (oak + cream): a LANDING NET: a long oak pole leaning out, a big round hoop (SHEEN rim) with a cream net bag hanging
-  // from it, a knot of green weed in the bag (it has seen water).
+  // An open hoop. The two sets of flax strands spiral in opposite directions below the rim.
   landing_net: (f, a, b) => {
     const lean = 0.43;
-    const at = (h: number): [number, number] => [-Math.sin(lean) * h, Math.cos(lean) * h];
-    const [mx, my] = at(0.25);
-    f.box('handL', 0.045, 0.78, 0.045, a, mx, my, 0.02, { s: 0, rz: lean });
-    const [cx, cy] = at(0.78);
-    f.add('handL', ring(0.19, 0.16, 12), a, cx, cy, 0.03, { rz: lean, kind: 'sheen' });
-    f.spike('handL', 0.3, 0.26, 0.08, b, cx, cy + 0.03, 0.02, { rz: PI + lean });
-    f.ball('handL', 0.05, 'green', cx + 0.03, cy - 0.13, 0.05, 1.3, 0.7, 1, 1);
+    const dx = -Math.sin(lean), dy = Math.cos(lean);
+    f.box('handL', 0.056, 0.78, 0.056, a, dx * 0.25, dy * 0.25, 0.02, { s: 0, rz: lean });
+    const cx = dx * 0.63 - 0.248, cy = dy * 0.63;
+    const point = (angle: number, k: number, drop: number): THREE.Vector3 =>
+      new THREE.Vector3(0.253 * k * Math.cos(angle), -0.084 * k * Math.sin(angle) - drop, 0.18 * k * Math.sin(angle));
+    const rim = Array.from({ length: 9 }, (_, i) => {
+      const t = i * PI / 4;
+      return [point(t, 1.075, 0), point(t, 1.075, 0.054), point(t, 0.87, 0.054), point(t, 0.87, 0), point(t, 1.075, 0)];
+    });
+    f.add('handL', sheet(rim), a, cx, cy, 0.02, { kind: 'sheen' });
+    for (const dir of [-1, 1]) for (let i = 0; i < 5; i++) {
+      const strand = [1, 0.93, 0.7, 0.025].map((k, j) => {
+        const t = i * PI * 0.4 + dir * j * 0.67;
+        return [point(t - 0.114, k, j * 0.142 + 0.023), point(t + 0.114, k, j * 0.142 + 0.023)];
+      });
+      f.add('handL', sheet(strand), b, cx, cy, 0.02);
+    }
   },
   // rare (rose + green): a BOUQUET held up at the chest: green stems in a cream paper cone tied with a gold SHEEN ribbon, a fat
   // dome of rose, orchid, butter and white blooms with green leaves poking out.

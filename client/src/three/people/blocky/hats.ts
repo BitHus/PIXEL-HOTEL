@@ -506,18 +506,21 @@ HATS.lanternfish_hood = { hides: 'front', fallback: ['navy', 'cyan'], build: (f,
 } };
 
 // silver (Lodestar, slate + butter, SHEEN): the CANDLE-BRIM HELM: an iron kettle helm pulled down over the brow, a brim sloping low round
-// it, ONE brass band and three tallow candles standing on the brim, each with a lit flame.
+// it, ONE brass band and three tallow candles standing on the brim, the tall one at the front.
 HATS.candle_brim_helm = { hides: 'front', fallback: ['slate', 'butter'], low: (f) => seat(f) - 0.03, build: (f, a, b) => {
   const { t } = dims(f);
   const y0 = seat(f) - 0.02;
   const h = hat(f, -0.05, y0);
   const H = t + 0.13 - y0;
-  h.shell([h.r(H, -0.33, { e: 0.85 }), h.r(H * 0.86, -0.15, { e: 0.66 }), h.r(H * 0.52, 0.0), h.r(0.02, 0.03), h.r(-0.035, 0.135, { e: 0.6 }), h.r(-0.058, 0.13, { e: 0.6, sh: 0.8 }), h.r(-0.02, -0.01, { sh: 0.45 })], [[a, 'metal'], [a, 'metal'], [a, 'metal'], [a, 'metal'], [a, 'metal'], a], { cols: 12 });
-  h.shell([h.r(0.085, 0.008, { sh: 0.75 }), h.r(0.08, 0.03), h.r(0.036, 0.036, { sh: 0.86 })], ['gold', 'sheen'], { cols: 12 });
+  h.shell([h.r(H, -0.33, { e: 0.85 }), h.r(H * 0.86, -0.15, { e: 0.66 }), h.r(H * 0.52, 0.0), h.r(0.02, 0.03), h.r(-0.035, 0.135, { e: 0.6 }), h.r(-0.058, 0.13, { e: 0.6, sh: 0.8 }), h.r(-0.02, -0.01, { sh: 0.45 })], [[a, 'metal'], [a, 'metal'], [a, 'metal'], [a, 'metal'], [a, 'metal'], a], { cols: 10 });
+  h.shell([h.r(0.085, 0.008, { sh: 0.75 }), h.r(0.08, 0.03), h.r(0.036, 0.036, { sh: 0.86 })], ['gold', 'sheen'], { cols: 10 });
   for (const [x, z] of [[-(h.hw + 0.075), -0.02], [h.hw + 0.075, -0.02], [0, h.hd + 0.075]] as const) {
     const q = (y: number, k: number, sh = 1): Ring => ({ y, rx: k, rz: k, x, z, e: 1, sh });
-    h.shell([q(0.125, 0.004, 0.9), q(0.12, 0.036), q(-0.03, 0.042, 0.85)], 'cream', { cols: 6 });
-    h.put(blade(0.05, 0.12, 0.025, 1, 0.35), b, x, 0.115, z, { kind: 'glow' });
+    const top = x === 0 ? Math.max(H + 0.064, 0.264) : 0.135;
+    const r = x === 0 ? 0.081 : 0.05;
+    h.shell([q(top, 0.003, 0.85), q(top, r), q(0.043, r, 0.86), q(0.045, r + 0.025), q(-0.027, r + 0.01, 0.67)],
+      [b, 'cream', ['night', 'metal'], ['night', 'metal']], { cols: 4 });
+    h.shell([q(top + 0.041, 0.011), q(top - 0.002, 0.014)], 'walnut', { cols: 4 });
   }
 } };
 // silver (Gravewarden, dusk + silver, SHEEN): the WARDEN'S COWL: one deep soft hood that falls to a point behind, a silver edge round the

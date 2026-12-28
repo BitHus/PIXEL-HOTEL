@@ -58,6 +58,7 @@ Source of order: Game vault `06 Team/Bouwlijst.md` (kept by the manager; grows a
 
 ## NOW / NEXT / LATER / OWNER QUESTIONS (22 Dec)
 
+- [x] 28 Dec, from Codex (reviewed). Reworked eight wearable models, the fish tank and pearl chandelier, with ten hand-drawn icons. Existing unlocks and placement rules apply.
 - [x] 28 Dec, local only. Great hearth and Hearthkeeper mantle visual pass. The cap still looks cool in daylight. Check the rotated hearth at dusk and with the fire out.
 
 - [x] 28 Dec, local only. Client audit of 27 Dec, findings 1–10. Old pending gifts have no sender and keep the previous retry behaviour. Device sleep, touch and GPU memory still need an in-game check.

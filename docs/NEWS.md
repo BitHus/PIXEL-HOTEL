@@ -1,3 +1,4 @@
+- 28 Dec (local). The fish tank and the pearl chandelier have a new model. So have the rope sandals, starstep boots, landing net, vigil cloak, grit kerchief, candle helm, geode shoulders and starseam lantern, all with a new bag picture.
 - 28 Dec (local). Rooms in the Grand Hotel shows a picture card for the lobby, each resident and your own room. The picture of your own room stays on this device and is cleared when you sign out or start over.
 - 28 Dec (local). A new letter from Quill. Daily quests, the commission board, the tailor, the great hall and other side features open earlier. Try next sends you to South Beach until you have been there; your first crypt and mine trip start with one line on what to do.
 - 28 Dec (local). The town square and its streets have new fitted paving. Eleven bag pictures follow their new models and the shard obelisk has its own. The Book and hints call the crypt foe Urnling.
