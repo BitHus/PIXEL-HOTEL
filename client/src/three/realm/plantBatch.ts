@@ -224,7 +224,8 @@ export class PlantBatch {
       const arr = pos.array as Float32Array;
       if (hide) for (let i = 0; i < s.count * 3; i++) arr[s.start * 3 + i] = s.src[i % 3]!;
       else arr.set(s.src, s.start * 3);
-      pos.clearUpdateRanges();
+      // Never clear the ranges here (the renderer does after its upload): two plants that settle in one frame both have to arrive, a
+      // clear left the first one collapsed on the graphics card: an empty bed that says ripe (play test 28 Dec).
       pos.addUpdateRange(s.start * 3, s.count * 3);
       pos.needsUpdate = true;
     }
