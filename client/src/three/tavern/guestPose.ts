@@ -27,8 +27,11 @@ export function wantedItem(g: Guest): MaterialId | null {
   return g.phase === 'order' && g.order && !riddleOpen(g.order) ? g.order.item : null;
 }
 
-/** How high each seat's top is in the 3D models (world units); other seats use the avatar's default. */
-const SEAT_HEIGHT: Readonly<Record<string, number>> = { chair: 0.52, bar_stool: 0.68, hearth_stool: 0.52, plank_stool: 0.48, waiting_bench: 0.52, heartwood_throne: 0.72 };
+/** How high each seat's top is in the 3D models (world units); other seats use the avatar's default. throneSeat.test.ts measures every seat on its model. */
+const SEAT_HEIGHT: Readonly<Record<string, number>> = {
+  chair: 0.52, bar_stool: 0.68, hearth_stool: 0.52, plank_stool: 0.48, waiting_bench: 0.52, bench: 0.46, plank_bench: 0.46, trestle_bench: 0.46,
+  blanket_chest: 0.62, minecart_bench: 0.69, market_barrel_seat: 0.69, heartwood_throne: 0.72, bone_throne: 0.64, grand_jelly_throne: 0.6,
+};
 export function seatHeight(typeId: string | undefined): number | undefined {
   return typeId ? SEAT_HEIGHT[typeId] : undefined;
 }

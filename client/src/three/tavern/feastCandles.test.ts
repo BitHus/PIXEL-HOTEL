@@ -74,6 +74,27 @@ describe('Midwinter feast candles', () => {
     expect(s.feast.count.of(1)).toBe(1);
     expect(s.feast.claims(s.ray)).toBe(false);
   });
+  it('a table with a candle of its own gets only the side ones', () => {
+    const inMiddle = (typeId: string): boolean => {
+      const t = piece(1, typeId, 320, 320);
+      const sc = new THREE.Scene();
+      const r = footprintRect(t);
+      const c = new TableCandles3d(sc, { items: [t], centreOf: () => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 }) } as unknown as RoomView3d);
+      c.setSeason(true);
+      c.sync();
+      const at = c.spot(1)!;
+      let hit = false;
+      sc.traverse((o) => {
+        const pos = o instanceof THREE.Mesh ? (o.geometry as THREE.BufferGeometry).attributes.position : undefined;
+        const v = new THREE.Vector3();
+        o.updateWorldMatrix(true, false);
+        for (let i = 0; pos && i < pos.count; i++) if (v.fromBufferAttribute(pos as THREE.BufferAttribute, i).applyMatrix4(o.matrixWorld).setY(at.y).distanceTo(at) < 0.12) hit = true;
+      });
+      return hit;
+    };
+    expect(['table', 'round_table'].some(inMiddle)).toBe(false);
+    expect(inMiddle('trestle_table')).toBe(true);
+  });
   it('the side candles stand across the short side, clear of the plates', () => {
     const s = scene();
     const c = s.candles.spot(1)!;

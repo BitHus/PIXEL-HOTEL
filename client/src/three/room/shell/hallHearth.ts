@@ -1,9 +1,13 @@
 // A4. A shallow stone fireplace on the hall side of the west wall.
-// Local +z faces the room. Keep every detail inside the existing wall trim depth.
+// Local +z faces the room. Keep every detail inside the existing wall trim depth; only the hearth stones lie further out, flat on the floor
+// (28 Dec): thinner than a rug, so feet, rugs and furniture go over them and the paths stay as they were.
 import type * as THREE from 'three';
 import { cyl } from '../../kit.ts';
 import { archTop, slab, wallFrame } from './shellKit.ts';
 import { BEAM, IRON, IRON_LIT, RAIL, STONE, STONE_DARK, STONE_LIT } from './tones.ts';
+
+/** How thick the hearth stones lie on the floor: over the light pools (0.014, shellKit.ts), or the two flicker in each other. */
+export const HEARTH_FLOOR_H = 0.019;
 
 export function hallHearth(west: THREE.Group, z: number, glass: THREE.Material): void {
   const g = wallFrame(west, -1, 0, 0, z);
@@ -37,8 +41,18 @@ export function hallHearth(west: THREE.Group, z: number, glass: THREE.Material):
   slab(g, 1.1, 0.045, 0.045, IRON, 0, 0.24, 0.277);
   // A blackened iron pot on its hook over the flame.
   slab(g, 0.028, 0.51, 0.03, IRON_LIT, 0, 0.78, 0.218);
-  cyl(g, 0.19, 0.13, 0.23, IRON, 0, 0.56, 0.22, 8).scale.z = 0.38;
-  slab(g, 0.42, 0.046, 0.14, IRON_LIT, 0, 0.78, 0.22);
+  // Round, half sunk in the dark back (28 Dec: it was a flattened disc from the side).
+  for (const [r1, r0, h, y] of [[0.142, 0.095, 0.07, 0.56], [0.142, 0.142, 0.06, 0.63], [0.115, 0.142, 0.06, 0.69]] as const) cyl(g, r1, r0, h, IRON, 0, y, 0.155, 14);
+  cyl(g, 0.138, 0.138, 0.03, IRON_LIT, 0, 0.75, 0.155, 14);
+  // The poker leans on the right jamb.
+  slab(g, 0.026, 0.66, 0.026, IRON, 0.98, 0.13, 0.275).rotation.z = 0.05;
+  slab(g, 0.09, 0.026, 0.026, IRON_LIT, 0.965, 0.79, 0.275);
+  // The hearth stones in front: five flags of their own width, a hair apart.
+  let x0 = -1.17;
+  for (const [i, w] of [0.44, 0.52, 0.42, 0.5, 0.46].entries()) {
+    slab(g, w - 0.018, HEARTH_FLOOR_H, 0.42, i % 2 ? STONE_DARK : STONE, x0 + w / 2, 0, 0.29 + 0.21).castShadow = false;
+    x0 += w;
+  }
   // On the mantel: two blue crocks and a pewter mug, a fat candle.
   for (const [x, r, h] of [[-0.88, 0.085, 0.17], [-0.62, 0.065, 0.13]] as const) {
     cyl(g, r, r * 0.8, h, 'navy', x, 1.64, 0.18, 7);

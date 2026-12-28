@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { BUILD_CELL, cellOnFloor, createRoom, doorY } from '@pixel-hotel/shared';
 import { openAnnexRoom } from '../../../../../shared/src/tavernTest.ts';
 import { shellPlan, shellPlanKey } from '../../world.ts';
-import { hallHearth } from './hallHearth.ts';
+import { HEARTH_FLOOR_H, hallHearth } from './hallHearth.ts';
 import { SHELL_DEPTH } from './shellKit.ts';
 
 describe('hall hearth', () => {
@@ -11,6 +11,15 @@ describe('hall hearth', () => {
     const west = new THREE.Group();
     const z = 13.4;
     hallHearth(west, z, new THREE.MeshStandardMaterial());
+    // The flat hearth stones lie out on the floor, too thin to stand in anyone's way.
+    west.updateMatrixWorld(true);
+    const stones = west.children[0]!.children.filter((o) => new THREE.Box3().setFromObject(o).max.y <= HEARTH_FLOOR_H + 1e-6);
+    expect(stones).toHaveLength(5);
+    const floor = new THREE.Box3();
+    for (const o of stones) floor.expandByObject(o);
+    expect(floor.max.x).toBeLessThan(0.75);
+    expect(Math.max(z - floor.min.z, floor.max.z - z)).toBeLessThanOrEqual(1.2);
+    for (const o of stones) o.removeFromParent();
     const bounds = new THREE.Box3().setFromObject(west);
     expect(bounds.isEmpty()).toBe(false);
     expect(bounds.min.x).toBeGreaterThanOrEqual(-1e-6);

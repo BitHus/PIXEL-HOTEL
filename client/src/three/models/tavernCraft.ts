@@ -462,8 +462,8 @@ function longTable(g: THREE.Group, w: number, d: number): void {
   }
   c.board(e * 2 + 0.42, 0.11, 0.1, 'oak', 0, 0.285, 0, { cuts: 4, streaks: 2 });
   deck(c, w * 0.985, d * 0.93, 0.82, 0.135, 3, ['oak', 'amber', 'oak'], 0, 3);
-  staveMug(c, -w / 4, 0.82, 0.12, true, 1, 0.7);
-  staveMug(c, w / 4, 0.82, -0.1, false, 1, -2.2, 'chestnut');
+  // 28 Dec: two candles between the plates (full mugs on an empty table read as an order). A vase keeps clear of these spots (vaseMotion.ts).
+  for (const s of [-1, 1]) candle(c, g, (s * w) / 4, 0.82, 0.1);
   c.finish(g);
 }
 
@@ -479,6 +479,15 @@ function trestleTable(g: THREE.Group, w: number, d: number): void {
   }
   c.board(e * 2 + 0.32, 0.1, 0.09, 'honey', 0, 0.3, 0, { cuts: 2 });
   deck(c, w * 0.98, d * 0.94, 0.8, 0.13, 4, ['oak', 'amber', 'oak', 'amber']);
+  // 28 Dec: two narrow runners over the boards, between the three places. Thin: a plate and the guests' map lie on top of them.
+  for (const s of [-1, 1]) {
+    const x = (s * w) / 6;
+    c.board(0.34, 0.016, d * 0.955, 'forestWool', x, 0.79, 0, { edge: 0, trim: true, cuts: 2, grain: 'z' });
+    for (const k of [-1, 1]) {
+      c.board(0.34, 0.17, 0.014, 'forestWool', x, 0.636, k * d * 0.4775, { edge: 0, trim: true });
+      c.board(0.342, 0.028, 0.02, 'cream', x, 0.658, k * d * 0.4775, { edge: 0, trim: true });
+    }
+  }
   c.finish(g);
 }
 

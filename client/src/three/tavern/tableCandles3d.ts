@@ -11,6 +11,9 @@ import type { RoomView3d } from '../room/roomView.ts';
 /** Table pieces that get a candle (guest tables; not prep tables, the bar or the cask / barrel tables, which carry work, nor the hunter's table: its antlers stand in the middle). */
 export const CANDLE_TABLES: ReadonlySet<string> = new Set(['table', 'long_table', 'trestle_table', 'round_table', 'feast_table', 'honey_table']);
 
+/** These have a burning candle of their own in the middle (models/tavernCraft.ts): it is the middle one, only the side ones are added (28 Dec: two stood in each other). */
+const OWN_CANDLE: ReadonlySet<string> = new Set(['table', 'round_table']);
+
 const flameMat = new THREE.MeshStandardMaterial({ color: 0xffd479, emissive: 0xffb23a, emissiveIntensity: 2.2, roughness: 0.4 });
 
 /** FEAST (23 Dec, feastCandles3d.ts): the two side candles stand this far from the middle across the table's short side, clear of every plate. */
@@ -18,8 +21,8 @@ export const SIDE_OUT = 0.24;
 /** The foot of a side candle's flame above the table top. */
 export const SIDE_FLAME_Y = 0.24;
 
-/** The centrepiece, long side along local z: a tall candle in a brass cup (it burns) and two short ones beside it. */
-function candle(): THREE.Group {
+/** The centrepiece, long side along local z: a tall candle in a brass cup (it burns; `own` = the table brings it) and two short ones beside it. */
+function candle(own: boolean): THREE.Group {
   const g = new THREE.Group();
   const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number): THREE.Mesh => {
     const mesh = new THREE.Mesh(geo, m);
@@ -27,9 +30,11 @@ function candle(): THREE.Group {
     g.add(mesh);
     return mesh;
   };
-  add(new THREE.CylinderGeometry(0.1, 0.08, 0.055, 8), mat('gold'), 0, 0.027, 0);
-  add(new THREE.CylinderGeometry(0.058, 0.066, 0.25, 8), mat('cream'), 0, 0.175, 0);
-  add(new THREE.SphereGeometry(0.055, 7, 6), flameMat, 0, 0.36, 0).scale.set(0.8, 1.5, 0.8);
+  if (!own) {
+    add(new THREE.CylinderGeometry(0.1, 0.08, 0.055, 8), mat('gold'), 0, 0.027, 0);
+    add(new THREE.CylinderGeometry(0.058, 0.066, 0.25, 8), mat('cream'), 0, 0.175, 0);
+    add(new THREE.SphereGeometry(0.055, 7, 6), flameMat, 0, 0.36, 0).scale.set(0.8, 1.5, 0.8);
+  }
   for (const s of [-1, 1]) {
     add(new THREE.CylinderGeometry(0.075, 0.06, 0.045, 8), mat('gold'), 0, 0.022, s * SIDE_OUT);
     add(new THREE.CylinderGeometry(0.048, 0.056, 0.16, 8), mat('cream'), 0, 0.125, s * SIDE_OUT);
@@ -95,7 +100,7 @@ export class TableCandles3d {
   sync(): void {
     if (!this.on) return;
     const tables = candleTables(this.room.items);
-    const key = JSON.stringify(tables.map((t) => [t.uid, t.x, t.y, t.facing]));
+    const key = JSON.stringify(tables.map((t) => [t.uid, t.typeId, t.x, t.y, t.facing]));
     if (key === this.key) return;
     this.key = key;
     this.group.clear();
@@ -104,7 +109,7 @@ export class TableCandles3d {
     for (const t of tables) {
       const c = this.room.centreOf(t.uid);
       if (!c) continue;
-      const m = candle();
+      const m = candle(OWN_CANDLE.has(t.typeId));
       m.position.set(c.x / U, SURFACE_Y[t.typeId] ?? 0.82, c.y / U);
       // Across the table's short side: the plates lie to the left and right of that line (livingTables3d.ts servedPose).
       const r = footprintRect(t);
