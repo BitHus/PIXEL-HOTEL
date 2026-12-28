@@ -42,6 +42,7 @@ import gardenBarnFurnitureData from '../data/furniture/gardenBarn.json';
 import claw2FurnitureData from '../data/furniture/claw2.json';
 import bloomsCuriosFurnitureData from '../data/furniture/bloomsCurios.json';
 import hearthSupperFurnitureData from '../data/furniture/hearthSupper.json';
+import bakehouseFurnitureData from '../data/furniture/bakehouse.json';
 import { APPROACH_REACH_PX, BUILD_CELL, CASHIER_BEHIND_PX, CASK_SLOTS, CELLAR_RACK_MAX_BY_LEVEL, PLACE_FREE_GAP, WALL_WINDOWS_FREE_BACK,
   STAFF_ZONE_DEPTH_PX,
   STAFF_ZONE_SIDE_PX, SNAP, WALL_BAND } from './config.ts';
@@ -98,6 +99,8 @@ export const FURNITURE_TYPES = [
   ...(levelRewardFurnitureData as FurnitureType[]),
   // SHOWPIECES: earned in the Book's Trophies (trophies.json showpieces), bound, appeal 0 (inCatalog false, noDrop; client models/showpieces.ts).
   ...(showpieceFurnitureData as unknown as FurnitureType[]),
+  // THE OLD BAKEHOUSE: the first item set, 8 pieces, only from kitchen orders (recipesBakehouse.json; client models/bakehouse.ts, showpieces.ts).
+  ...(bakehouseFurnitureData as FurnitureType[]),
 ];
 
 const TYPES_BY_ID = new Map(FURNITURE_TYPES.map((t) => [t.id, t]));

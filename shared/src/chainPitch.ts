@@ -126,7 +126,7 @@ function forgeStep(id: string, f: ChainFacts): ChainStep | null {
 
 /** A material or block: a workshop recipe that uses it. */
 function workshopStep(id: string, f: ChainFacts): ChainStep | null {
-  const r = best<Recipe>(RECIPES.filter((x) => (x.inputs as Record<string, number>)[id]), (x) => x.inputs, f, id);
+  const r = best<Recipe>(RECIPES.filter((x) => x.station !== 'order' && (x.inputs as Record<string, number>)[id]), (x) => x.inputs, f, id);
   if (!r) return null;
   return step(id, r.makes, r.station === 'dye' ? 'dye' : 'workshop', `make ${aName(r.makes)}`);
 }

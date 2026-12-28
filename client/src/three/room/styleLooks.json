@@ -30,6 +30,7 @@
     "green_wainscot": { "pattern": "wainscot", "colors": ["forest", "cream", "oak"] },
     "ivy_brick": { "pattern": "ivy", "colors": ["rust", "sand", "green"] },
     "copper_panels": { "pattern": "copper", "colors": ["orange", "rust", "butter"] },
+    "bakery_check": { "pattern": "bakery", "colors": ["cream", "steel", "oak"] },
     "night_sky_plaster": { "pattern": "nightsky", "colors": ["navy", "sky", "butter"] }
   },
   "kindBare": {

@@ -10,7 +10,7 @@ import { isGoldPiece } from './goldFurni.ts';
 import { isTrophy } from './trophyIds.ts';
 import { isKeepsake } from './keepsakeIds.ts';
 import { isRareFindPiece, rareFindMakesLine } from './rareFinds.ts';
-import { WILD_CURIOS } from './moreItems.ts';
+import { BAKEHOUSE_PIECES, WILD_CURIOS } from './moreItems.ts';
 import { RETIRED_TABLE } from './retireRoundTable.ts';
 import { RETIRED_BAR_TYPES } from './modularBar.ts';
 import rewardData from '../data/bookRewards.json';
@@ -91,7 +91,8 @@ const MIDWINTER_IDS: readonly string[] = [
  * `event` recipe and its ripened tiers) is still SHOWN in its tab, but never counts for the tab's found / total, so the 25 / 50 / 75 / 100%
  * rewards stay reachable for a player who joins after the event. Event rows (events.json, eventFrame.ts) must list their limited ids here.
  */
-const KEEPSAKE_IDS: ReadonlySet<string> = new Set(MIDWINTER_IDS);
+// THE OLD BAKEHOUSE count for their own set only, so no percent or paid reward of an older save moves.
+const KEEPSAKE_IDS: ReadonlySet<string> = new Set([...MIDWINTER_IDS, ...BAKEHOUSE_PIECES]);
 const RIPENED_TIER = /_(aged|vintage|reserve)$/;
 
 export function isBookKeepsake(id: string): boolean {
@@ -143,6 +144,7 @@ export function sourceOf(id: string): string {
   if (id === 'beacon_bottle') parts.push('South Beach · Trade with Nella after lighting the tower');
   // RF: a rare-find piece says where its star comes from; the find itself names the piece it makes.
   if (isRareFindPiece(id)) parts.push('Crafted from a rare find');
+  else if (BAKEHOUSE_PIECES.includes(id)) parts.push('Kitchen order at the Workshop');
   else if (RECIPES.some((r) => r.makesKind === 'furniture' && r.makes === id)) parts.push('Crafted');
   if (id === 'rope_stool' || id === 'buoy_lamp') parts.push("South Beach · Nella's weekly trade after the beacon swap");
   const makes = rareFindMakesLine(id);

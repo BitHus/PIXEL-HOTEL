@@ -105,6 +105,16 @@ export const HEARTH_SUPPER_PIECES: readonly string[] = [
   'log_basket', 'spice_rack', 'herb_swag', 'cheese_board', 'pewter_rack', 'copper_kettle', 'mulling_cauldron', 'ember_punch_bowl',
 ];
 
+/** THE OLD BAKEHOUSE (28 Dec, the first item set): 8 pieces for orders of your own baking (shared/data/furniture/bakehouse.json +
+ *  recipesBakehouse.json, Workshop: Carpentry). Never for sale. How many you found (Player.seen) opens the extra orders (Recipe.needsSet):
+ *  2 = white dye from flour, 4 = the checked bakery wall, the other 7 = the bread oven. */
+export const BAKEHOUSE_PIECES: readonly string[] = [
+  'bakehouse_sack', 'bakehouse_peels', 'bakehouse_board', 'bakehouse_loaf', 'bakehouse_chest', 'bakehouse_crock', 'bakehouse_trough', 'bakehouse_oven',
+];
+/** How many DIFFERENT pieces of the set the player ever had (copies never count), `but` left out. */
+export const bakehouseFound = (seen: Readonly<Record<string, unknown>>, but?: string): number =>
+  BAKEHOUSE_PIECES.filter((id) => id !== but && seen[id] !== undefined).length;
+
 /** MI-15 HEARTH SUPPER: the Hearth Host set (clothing.json): felt boots and toasting fork at Sela's tailor, candle crown (rare) and ember
  *  shawl (ultra rare) in the clothes packs (rank first, then the piece: pack rank odds unchanged). */
 export const HEARTH_HOST_PIECES: readonly string[] = ['felt_boots', 'toasting_fork', 'candle_crown', 'ember_shawl'];

@@ -8,7 +8,7 @@ import { hex, pixelTexture } from '../kit.ts';
 import data from './styleLooks.json';
 
 export const FLOOR_PATTERNS = ['planks', 'tiles', 'carpet', 'flagstones', 'grass', 'soil', 'pebbles', 'basket', 'checker', 'rush', 'slate', 'glaze', 'pavers', 'quarry', 'boards', 'herringbone', 'parquet', 'hearthstone', 'hallstone'] as const;
-export const WALL_PATTERNS = ['plaster', 'panels', 'brick', 'bone', 'hedge', 'reed', 'stone', 'batten', 'fieldstone', 'wainscot', 'ivy', 'copper', 'nightsky'] as const;
+export const WALL_PATTERNS = ['plaster', 'panels', 'brick', 'bone', 'hedge', 'reed', 'stone', 'batten', 'fieldstone', 'wainscot', 'ivy', 'copper', 'nightsky', 'bakery'] as const;
 
 /**
  * MI-4 CALM FLOORS (owner: loud repeating floors are disliked): these floor patterns paint ONE BIG 256 px texture that covers 8 x 8 cells
@@ -357,6 +357,25 @@ const PAINT: Record<string, (g: G, rnd: () => number, c: StyleLook['colors'], n:
     g.fillRect(0, 15, n, 2);
     g.fillStyle = 'rgba(255,230,180,0.18)';
     g.fillRect(0, 15, n, 1);
+  },
+  bakery(g, _r, [a, b, rail], n) {
+    // Checked bakery wall (THE OLD BAKEHOUSE): plaster above an oak rail, 8 px glazed tiles below, two close soft tones in turn.
+    g.fillStyle = trueHex(hex(a), GREY.lime);
+    g.fillRect(0, 0, n, n);
+    for (let y = 16; y < n; y += 8) for (let x = 0; x < n; x += 8) {
+      const dark = (x + y) % 16 !== 0;
+      g.fillStyle = dark ? mixHex(a, b, 0.55) : tone(a, 0.98);
+      g.fillRect(x, y, 8, 8);
+      g.fillStyle = dark ? mixHex(a, b, 0.4) : hex('white');
+      g.fillRect(x + 1, y, 6, 1);
+      g.fillStyle = mixHex(a, b, 0.75);
+      g.fillRect(x, y + 7, 8, 1);
+      g.fillRect(x + 7, y, 1, 8);
+    }
+    g.fillStyle = hex(rail);
+    g.fillRect(0, 13, n, 3);
+    g.fillStyle = mixHex(rail, 'cream', 0.3);
+    g.fillRect(0, 13, n, 1);
   },
   ivy(g, rnd, [a, mortar, leaf], n) {
     // Ivy brick: warm brick with a few climbing tendrils from the top (most of the wall stays brick).
