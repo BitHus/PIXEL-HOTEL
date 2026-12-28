@@ -93,4 +93,27 @@ describe('weapons in the hand', () => {
     expect(cleanEquipped({ hand: 'weapon', weapon: 'no_such_thing' }).weapon).toBeUndefined();
     expect(wieldedWeapon({ gear: ['iron_sword'], equipped: { ...cleanEquipped({}), weapon: 'thorn_mace' } })).toBeNull();
   });
+
+  it('SAVE 83 -> 84: a save from before the weapons keeps its sword, in the bag and in the hand; a weapon made after that stays', () => {
+    for (const sword of ['basic_sword', 'copper_sword', 'iron_sword', 'mithril_sword'] as const) {
+      const base = withBag([sword, 'leather_armor'], rich);
+      const s: GameState = { ...base, player: { ...base.player, equipped: { ...cleanEquipped(base.player.equipped), hand: 'weapon' } } };
+      const file = JSON.parse(toSaveText(s, 2_000)) as { version: number };
+      file.version = 83;
+      const r = readSave(JSON.stringify(file));
+      expect(r).toMatchObject({ ok: true, migrated: true, dropped: 0 });
+      if (!r.ok) return;
+      expect(r.state).toEqual(s);
+      expect(ownedWeapon(r.state.player.gear)?.id).toBe(sword);
+      expect(handOf(r.state.player)).toBe('weapon');
+      expect(wieldedWeapon(r.state.player)).toBeNull();
+      const first = HAND_WEAPONS.find((w) => weaponProblem(r.state, w.id) === null);
+      if (!first) continue;
+      const got = wieldWeapon(forgeWeapon(r.state, first.id, 3_000)!, first.id)!;
+      const again = readSave(toSaveText(got, 4_000));
+      expect(again).toMatchObject({ ok: true, migrated: false, dropped: 0 });
+      expect(again.ok && again.state).toEqual(got);
+      expect(again.ok && ownedWeapon(again.state.player.gear)?.id).toBe(sword);
+    }
+  });
 });
