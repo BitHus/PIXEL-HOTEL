@@ -15,7 +15,7 @@ export interface RealmHudHooks {
 export interface RealmHud3d {
   show(on: boolean): void;
   /** The Action label ('Punch', 'Place', 'Plant') and whether there is a target. */
-  label(text: string, has: boolean, roofFacing?: number): void;
+  label(text: string, has: boolean, roofFacing?: number, fist?: boolean): void;
   /** ?stats: the realm numbers (draw calls, chunk rebuild ms); null hides them. */
   stats(text: string | null): void;
 }
@@ -110,7 +110,7 @@ export function createRealmHud3d(ui: HTMLElement, h: RealmHudHooks): RealmHud3d 
         statsEl.hidden = true;
       }
     },
-    label(text, has, roofFacing) {
+    label(text, has, roofFacing, fist) {
       if (shownFacing !== roofFacing) {
         shownFacing = roofFacing;
         turn.hidden = roofFacing === undefined;
@@ -121,7 +121,7 @@ export function createRealmHud3d(ui: HTMLElement, h: RealmHudHooks): RealmHud3d 
           turn.setAttribute('aria-label', turn.title);
         }
       }
-      face.set(text);
+      face.set(text, fist ? 'punch' : null);
       act.classList.toggle('dim', !has);
     },
     stats(text) {

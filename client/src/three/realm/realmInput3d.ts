@@ -175,7 +175,8 @@ export interface RealmInputHooks {
   scene: THREE.Scene;
   ui: HTMLElement;
   /** The Action button's label and whether it has a target. */
-  label(text: string, has: boolean, roofFacing?: number): void;
+  /** `fist` = the button punches though the hand holds seeds: it shows the fist, not the seed bag. */
+  label(text: string, has: boolean, roofFacing?: number, fist?: boolean): void;
   /** C3: a spring cushion threw the avatar up (its cell and the apex in blocks). */
   bounced?(b: { x: number; y: number; z: number; apex: number }): void;
 }
@@ -1152,7 +1153,10 @@ export function createRealmInput3d(h: RealmInputHooks) {
       if (handTool(kind)) h.label(h.water?.label() ?? 'Scoop', true);
       else if (rodOut()) h.label('Fish', rodWater() !== null);
       else if (picking) h.label(t ? 'Pick' : 'Done', t !== null);
-      else h.label(kind === 'fist' || (t && seedPunchOn(t)) ? 'Punch' : kind === 'seed' ? 'Plant' : 'Place', t !== null, previewFacing);
+      else {
+        const seedPunch = !!t && seedPunchOn(t);
+        h.label(kind === 'fist' || seedPunch ? 'Punch' : kind === 'seed' ? 'Plant' : 'Place', t !== null, previewFacing, seedPunch);
+      }
     },
   };
 }
