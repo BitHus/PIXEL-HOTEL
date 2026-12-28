@@ -34,6 +34,11 @@ export class PopupGate {
       run();
       return;
     }
+    this.later(run, now, waitMs);
+  }
+
+  /** Always in the row: several lines said at the same moment (the first words of a run) come one by one, none wipes the one before. */
+  later(run: () => void, now: number, waitMs = WAIT_MAX_MS): void {
     this.queue.push({ run, until: now + waitMs });
     if (this.queue.length > GATE_MAX) this.queue.shift();
   }

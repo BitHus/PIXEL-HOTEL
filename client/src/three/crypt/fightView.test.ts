@@ -63,6 +63,17 @@ describe('C3 the popup gate', () => {
     g.update(13_000 + CALM_MS + SPACE_MS, false);
     expect(out).toEqual(['now', 'a', 'b']);
   });
+  it('the first words of a run come one by one, also on a calm screen', () => {
+    const g = new PopupGate();
+    const out: string[] = [];
+    g.later(() => out.push('name'), 0);
+    g.later(() => out.push('how'), 0);
+    g.update(16, false);
+    g.update(32, false);
+    expect(out).toEqual(['name']);
+    g.update(16 + SPACE_MS, false);
+    expect(out).toEqual(['name', 'how']);
+  });
   it('drops what is out of date and keeps at most GATE_MAX', () => {
     const g = new PopupGate();
     const out: number[] = [];

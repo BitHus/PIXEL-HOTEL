@@ -503,18 +503,20 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   /** Its HUD and its first words. */
   function show(r: DungeonRun, paused: boolean): void {
     // No floor card on arrival (owner 24 Dec), but one short line that names the place (manager 26 Dec: every run must feel different).
-    if (!paused && r.varied) say(floorCardText(r));
-    if (!paused && elderNews(r) !== '') say(elderNews(r));
+    const first = (text: string): void => gate.later(() => toast(text), performance.now());
+    if (!paused && r.varied) first(floorCardText(r));
+    if (!paused && elderNews(r) !== '') first(elderNews(r));
     if (!paused && elderNews(r) !== '') audio3d.day('elderRise'); // 19 DEC SOUND
     // C5 RUNE GATE: a floor with keys says once what the glowing stones are for (BIG-CRYPT-1: the one gate floor says so).
     const intro = runesIntro(r);
-    if (!paused && intro) say(intro);
+    if (!paused && intro) first(intro);
     // The very first time on this device: how to fight, in one line.
     const store = prefixedStorage(browserStorage());
-    if (!paused && store.get('pixel-hotel.crypt-said') === null) {
-      store.set('pixel-hotel.crypt-said', '1');
-      say('Tap Hit to strike. Roll away when a foe winds up.');
-    }
+    if (!paused && store.get('pixel-hotel.crypt-said') === null)
+      gate.later(() => {
+        store.set('pixel-hotel.crypt-said', '1'); // only once it really showed
+        toast('Tap Hit to strike. Roll away when a foe winds up.');
+      }, performance.now());
     hud.show(true);
     fight.show(true);
     hud.refresh(r);
