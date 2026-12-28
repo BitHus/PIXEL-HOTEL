@@ -11,6 +11,7 @@ import { fitSquare } from '../thumbs/thumbCache.ts';
 import { loadBlockTones } from './seedSkin3d.ts';
 import { BLOCK_TYPES, FURNITURE_TYPES, getFurnitureType } from '@pixel-hotel/shared';
 import { furnitureModel } from '../models.ts';
+import { loadPlaygroundFurniture } from '../models/playgroundFurniture.ts';
 import { fatBarrel } from '../models/chunky.ts';
 import { iron } from '../models/common.ts';
 import { dropFlames } from '../kit.ts';
@@ -252,6 +253,7 @@ const SET = q.get('set');
 /** ICONS R12 dev: ?set=furnall&ids=a,b bakes only those furniture types. */
 const IDS = q.get('ids')?.split(',');
 const list = (SET === 'surpriseopen' ? surpriseOpenReview() : SET === 'beer' ? beerVariants() : SET === 'hud' ? [...HUD_BAKE] : SET === 'hudcand' ? [...HUD_CANDIDATES] : SET === 'packs' ? [...PACK_BAKE] : SET === 'hub' ? [...HUB_BAKE] : SET === 'furnall' ? furnitureReview(FURNITURE_TYPES.map((t) => t.id).filter((id) => !IDS || IDS.includes(id))) : bakeList(nodeBranch).filter((it) => !SET || it.group === SET)).filter((it) => !ONLY || it.out.includes(ONLY)).filter((it) => !IDS || SET === 'furnall' || IDS.some((id) => it.out.endsWith('/' + id + '.png'))); // MI: --ids also picks icons of the other sets
+await loadPlaygroundFurniture();
 await new Promise<void>((ok) => onFaceSheet(ok)); // the seeds wear the faces of their blocks
 await loadBlockTones(BLOCK_TYPES.map((b) => b.id));
 const result: Record<string, Record<number, string>> = {};

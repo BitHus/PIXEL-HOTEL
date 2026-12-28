@@ -9,6 +9,9 @@ import { treeGallery, TREE_GALLERY_COLS, TREE_GALLERY_ROWS, tickTreeGallery } fr
 import { homesteadGallery } from './homesteadGallery.ts';
 import { EXTRA_MODELS } from './extraGallery.ts';
 import { cropGallery } from './cropGallery.ts';
+import { loadPlaygroundFurniture } from './playgroundFurniture.ts';
+
+await loadPlaygroundFurniture();
 
 const params = new URLSearchParams(location.search);
 const only = params.get('only')?.split(',').filter(Boolean);

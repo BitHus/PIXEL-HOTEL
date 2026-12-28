@@ -22002,6 +22002,14 @@ START-UP AUDIT (L9, 3 Dec, code reading): first load = main.ts start(): webgl ch
 - client/src/three/blocks/gemGallery.ts: dev-only gem gallery (client/three-gems.html); gemHearts.ts: the glowing heart of each jewel block.
 - client/src/three/game/runBackTo.ts: the place name on a run result button.
 - client/src/three/realm/landXray.ts: when the own doll shows its X-ray shape on the land; realmGems.ts: gem glow and shimmer on the land.
+## FIRST LOAD 5: SMALLER START, QUIET LOADING (coder 28 Dec; no SAVE / GameAPI / rule change)
+- LEAF ATLAS: leaves.webp is quality 92 now (499 -> 119 KB), made with `node art-src/blender/leaves-webp.mjs <png>`. The corner block of 16 x 16 is painted white first and the script refuses a corner that is not pure white: every model without uv on the tree material reads that texel.
+- LATE FURNITURE: the shapes of 12 pieces (models/playgroundFurniture.ts, 199 KB gzip) are a file of their own. A tavern that has one waits for it before the first picture (6 s at most); otherwise it comes first in fetchPlaces(). Asked for earlier = the older model stands in and the room draws the piece again (RoomView3d.redrawLate). A TEST OR TOOL that builds these pieces must `await loadPlaygroundFurniture()` first, or furnitureModel throws on purpose. A new piece in the json also goes in PLAYGROUND_IDS (test).
+- QUIET LOADING: fetchPlaces() waits before each place for a quiet moment (player stands still, browser idle), 4 s at most each. Going somewhere earlier still fetches that place at once.
+- FRAME CAP: the title, the character maker's preview and the claw follow core/framePace.ts too (120 Hz phone: 60 a second). A new own render loop must do the same.
+- AUTO QUALITY (still OFF): the probe starts 2 s after the places are in, ignores gaps over 200 ms, 30 fps no longer means Low, the result is kept 7 days (ph3d:quality-auto) and is put on behind the cover of a place switch. ?e2e stays on High.
+- MEASURE: tools/load-bench.mjs --soft runs without the graphics card (compare soft only with soft).
+
 ## FIRST LOAD 4: STRAIGHT ONTO THE SQUARE (coder 27 Dec; no SAVE / GameAPI / rule change)
 - A player who has served a guest opens on the castle square. His tavern is no longer built first: RoomView3d gets `waiting` (view.held), knows its room and items but builds and draws nothing; setRoom() (any place) ends that, release() builds it after all. While it waits the frame loop does nothing, so api.confirmStarted (SAFE LOAD backup) and pb-playable come with the first drawn frames of the square.
 - The title's last picture stays until the square stands (titleStay, 20 s at most). No town (no line) or later than that = the tavern is built and shown, as before. A saved mine or crypt run, and ?e2e without &lazy, start the old way.

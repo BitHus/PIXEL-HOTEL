@@ -1,3 +1,4 @@
+- 28 Dec (local). The game starts lighter: about half a megabyte less before you can play, and the other places load while you stand still. The title, the character maker and the claw stay cooler on fast phone screens.
 - 28 Dec (local). New crypt foes: the Urnling (a pot that throws itself at you and breaks into shards) and the Gutterling (a stone spout that spits water). A fox and a hedgehog live by the park entrance.
 - 28 Dec (local). Twelve pieces of furniture have a new model, among them the mine cart bench, the ore cart, the winch, the trophy barrels and Greedy Guts. They stand still. The fish in your tank swing their tails and bend in a turn.
 - 28 Dec (local). A report made after you both left a room keeps the reported line. A cloud save that does not fit no longer costs an older kept game.

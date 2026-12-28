@@ -6,6 +6,7 @@ import { FURNITURE_TYPES, guestLook, HOTEL_WALK_SPEED, STALLS, type CellarFixtur
 import { Character } from '../character.ts';
 import { ISO_PITCH } from '../core/isoCamera.ts';
 import { furnitureModel } from '../models.ts';
+import { loadPlaygroundFurniture } from '../models/playgroundFurniture.ts';
 import { lookOf, ramp4 } from '../people/look3d.ts';
 import { ruleOf, scaleFault, type Size } from './scaleRules.ts';
 import { BAD, GOOD, Sheet, SPOT, tile, type LightId } from './shotKit.ts';
@@ -88,6 +89,7 @@ const LABEL = 48;
 /** `ids` empty = everything of `groups` (empty = furniture, cellar, stall, beach). `game` = the tilt of the game's camera. */
 export async function scaleSheet(ids: readonly string[], groups: readonly string[], light: LightId, game: boolean): Promise<{ url: string; doll: number; rows: ScaleRow[] }> {
   const want = groups.length ? groups : ['furniture', 'cellar', 'stall', 'beach'];
+  await loadPlaygroundFurniture();
   const all = await entries();
   const list = ids.length ? ids.flatMap((id) => all.filter((e) => e.id === id)) : all.filter((e) => want.includes(e.group));
   const high = dollHigh(doll());

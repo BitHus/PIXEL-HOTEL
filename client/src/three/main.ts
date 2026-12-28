@@ -53,6 +53,7 @@ import { freeArea } from './core/freeArea.ts';
 import { bagLiftTick, bagOwnsView } from './core/bagLift3d.ts';
 import type { Screen } from './core/input.ts';
 import { unseenSwap } from './core/unseenSwap3d.ts';
+import { PROBE_START_MS } from './core/quality3d.ts';
 import { createMoveModes3d, setupInputRouter3d } from './core/inputRouter3d.ts';
 import { createStickHint3d } from './core/stickHint3d.ts';
 import { zoneOf } from './core/thumbs.ts';
@@ -87,7 +88,7 @@ import { setupRooms3d } from './game/rooms3d.ts';
 import { setHandFor } from './game/toolTake3d.ts';
 import { stageOpen } from './game/stageStore.ts';
 import { placeOfRun, resumeRun3d, setupRuns3d } from './game/runs3d.ts';
-import { fetchPlaces, placeCode } from './game/lazyCode.ts';
+import { fetchPlaces, placeCode, quietMoment } from './game/lazyCode.ts';
 import { setupSoundWire3d } from './game/soundWire3d.ts';
 import { apartZoneAt } from './tavern/apartZones3d.ts';
 import { addMenuExtras3d, addResetRow3d, addSettingsRows3d } from './game/settingsRows3d.ts';
@@ -109,6 +110,7 @@ import type { Realm3d } from './realm/realm3d.ts';
 import { setupDowsing3d } from './game/dowsing3d.ts';
 import { setupPlacedMark3d } from './game/placedMark3d.ts';
 import { RoomView3d } from './room/roomView.ts';
+import { loadPlaygroundFurniture, onPlaygroundFurniture, PLAYGROUND_IDS } from './models/playgroundFurniture.ts';
 import { runTitle3d, titleGone, titleStay } from './title/title3d.ts';
 import { playArrival3d } from './title/arrival3d.ts';
 import { registerShapeWorld, registerWorld } from './world.ts';
@@ -132,6 +134,8 @@ const e2eAll = (): boolean => {
 
 /** The square may take this long to come at a start; then the tavern is shown (the square follows as soon as it can), ms. */
 const SQUARE_WAIT_MS = 20_000;
+/** A slow line keeps the first picture back this long at most for the shape of a late piece; then its older model stands in (ms). */
+const LATE_FURNITURE_MS = 6000;
 /** The first quiet seconds are for the places and pictures that come in behind the start. */
 const PREBUILD_START_MS = 3000;
 
@@ -184,6 +188,10 @@ async function start(): Promise<void> {
   api.pickupFilter = loadPrefs(storage3d).pickup; // PICKUP FILTER: the device setting (Settings: Pick up)
   const { room, items, avatars } = game.room;
 
+  // FIRST LOAD 5: a player who owns one of the late pieces sees it at once: its shape comes in now, and a tavern that has one waits for it.
+  const latePieces = items.filter((i) => PLAYGROUND_IDS.has(i.typeId));
+  const lateFurniture = latePieces.length ? loadPlaygroundFurniture().catch(() => undefined) : null;
+  if (lateFurniture && !squareFirst && latePieces.some((i) => i.roomId === room.id)) await Promise.race([lateFurniture, new Promise((ok) => setTimeout(ok, LATE_FURNITURE_MS))]);
   performance.mark('pb-stage');
   const stage = createStage(host, new THREE.Vector3(room.w / U / 2, 0.6, room.h / U / 2));
   addLamps(stage, room.w / U, room.h / U);
@@ -195,6 +203,7 @@ async function start(): Promise<void> {
   setTavernName(own.innName.trim() || defaultTavernName(own.name));
   performance.mark('pb-room');
   const view = new RoomView3d(stage.scene, room, items, squareFirst);
+  onPlaygroundFurniture(() => view.redrawLate());
   /** Window glass and the world's own night pieces follow night and day (also after every room redraw). */
   // The lit glass (lanterns, sconces, windows) wakes with the hall fire.
   const lightGlass = (): void => void (view.world.windowGlass.emissiveIntensity = (stage.night ? 1.3 : 0.15) * warmShare(stage.warmth, 0.25));
@@ -492,6 +501,7 @@ async function start(): Promise<void> {
   let placesIn = (): void => {};
   /** The first place stands and the other places' code is in: the offline worker may fetch the whole game now. */
   const firstShown = new Promise<void>((done) => (placesIn = done));
+  void firstShown.then(() => window.setTimeout(() => stage.quality.startProbe(), PROBE_START_MS)); // 2.9: only with the Auto flag on
   // A1 INSTALLABLE APP (pwa/pwaClient.ts): the service worker (production only), the 'New version' chip, Settings > App rows.
   // U1: the chip names the new Quill letter and waits while the player is busy (a run, a pour, a panel, the menu, building).
   setupPwa({
@@ -810,7 +820,7 @@ async function start(): Promise<void> {
   // The first frame is drawn: the title's last picture goes, and the other places' code comes in behind the tavern.
   const showFirst = (): void => void requestAnimationFrame(() => requestAnimationFrame(() => {
     titleGone();
-    void fetchPlaces().finally(placesIn);
+    void fetchPlaces(() => quietMoment(() => calm())).finally(placesIn);
     const warm = (o: THREE.Object3D): void => void stage.renderer.compileAsync(o, rig.camera, stage.scene).catch(() => undefined);
     tavern.warmPour(warm);
     if (forge) warm(forge.scene.root);
