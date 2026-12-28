@@ -552,6 +552,10 @@ body.in-mine3d #ui .first-ten.compact.ui-panel {
   #ui:not(:has(.panel:not([hidden]):not(.panel-leaving))) .toast.toast.ui-hud:not([hidden]) {
     left: calc(8px + env(safe-area-inset-left)); right: auto; width: max-content; max-width: min(280px, calc(100vw - 80px)); padding: 4px 8px;
   }
+  /* Play test 28 Dec: the hand button (Brew) came up beside a toast that already lay there: a toast ends left of that button. */
+  body.room-hand #ui:not(:has(.panel:not([hidden]):not(.panel-leaving))) .toast.toast.ui-hud:not([hidden]) {
+    max-width: calc(100vw - 8px - var(--hb-main) - var(--hb-edge) - 8px);
+  }
 }
 
 /* K1 slice 3 THE TAVERN NIGHT: the time left, frameless outline text hanging just left of the OPEN sign (clear of the guide card and the panels' tabs; fits 360 px). */

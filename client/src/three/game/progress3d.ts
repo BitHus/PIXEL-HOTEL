@@ -576,7 +576,7 @@ export function setupProgress3d(h: Progress3dHooks) {
   const pointer = createGuidePointer(ui, () => false, () => {
     const o = ui.getBoundingClientRect();
     const out: { x: number; y: number; w: number; h: number }[] = [];
-    for (const c of ui.querySelectorAll<HTMLElement>('.hud3d-col')) {
+    for (const c of ui.querySelectorAll<HTMLElement>('.hud3d-col, .rot3d:not(.rot3d-home) .rot3d-compass')) {
       if (c.offsetParent === null) continue;
       const r = c.getBoundingClientRect();
       if (r.width > 0 && r.height > 0) out.push({ x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height });
