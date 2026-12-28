@@ -14,6 +14,7 @@ import { buildFish3d } from '../game/catchShow3d.ts';
 import { weeklyFish } from '../game/fishGoal.ts';
 import { reducedMotion } from '../kit.ts';
 import type { RoomView3d } from '../room/roomView.ts';
+import { swimMat, swimStyle, tailBeat, turnBend, type SwimMat, type SwimStyle } from './fishSwimMat.ts';
 
 /** The furniture that shows your fish. */
 export const TANK_TYPES: ReadonlySet<string> = new Set(['fish_tank']);
@@ -26,15 +27,19 @@ export const DART_MS = 700;
 export const DART_PUSH_S = 4;
 /** How far into its swim a dart has pushed a tank at `k` = 0..1 of DART_MS (eased out: fast first, then gliding). */
 export const dartPush = (k: number): number => (k <= 0 ? 0 : k >= 1 ? DART_PUSH_S : DART_PUSH_S * (1 - (1 - k) ** 3));
-/** Self-lit fish (vertex colours, no light): an aquarium light, readable behind the glass at night too. */
-const FISH_MAT = new THREE.MeshBasicMaterial({ vertexColors: true });
 /** Records are read again this often while a tank is in the room (a catch elsewhere shows up without a room change). */
 const REFRESH_MS = 10_000;
+
+/** Self-lit (swimMat): an aquarium light, readable behind the glass at night too. */
+interface ShownFish extends SwimMat {
+  mesh: THREE.Mesh;
+  style: SwimStyle;
+}
 
 interface Tank {
   key: string;
   g: THREE.Group;
-  fish: THREE.Mesh[];
+  fish: ShownFish[];
   /** Swim seconds pushed ahead by earlier darts, and the start (ms) of the dart now on (-Infinity = none). */
   pushed: number;
   dartAt: number;
@@ -45,7 +50,7 @@ export function showTanks(items: readonly FurnitureItem[]): FurnitureItem[] {
   return items.filter((i) => TANK_TYPES.has(i.typeId)).sort((a, b) => a.uid - b.uid).slice(0, AQUARIUM_TANKS_MAX);
 }
 
-function fishMesh(f: TankFish): THREE.Mesh | null {
+function fishMesh(f: TankFish): ShownFish | null {
   let colors: readonly string[] = [];
   try {
     colors = getCatchType(f.id).icon.colors;
@@ -55,11 +60,11 @@ function fishMesh(f: TankFish): THREE.Mesh | null {
   const src = buildFish3d(f.id, colors);
   const m = mergedFishMesh(src);
   src.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
-  if (m) {
-    m.material = FISH_MAT;
-    m.scale.setScalar(tankFishScale(f));
-  }
-  return m;
+  if (!m) return null;
+  const own = swimMat();
+  m.material = own.mat;
+  m.scale.setScalar(tankFishScale(f));
+  return { ...own, mesh: m, style: swimStyle(f.id) };
 }
 
 export interface FishShowTank3d {
@@ -84,7 +89,10 @@ export function setupFishShowTank3d(h: { scene: THREE.Scene; view: RoomView3d; a
     const t = tanks.get(uid);
     if (!t) return;
     root.remove(t.g);
-    for (const m of t.fish) m.geometry.dispose();
+    for (const f of t.fish) {
+      f.mesh.geometry.dispose();
+      f.mat.dispose();
+    }
     tanks.delete(uid);
   };
 
@@ -97,11 +105,11 @@ export function setupFishShowTank3d(h: { scene: THREE.Scene; view: RoomView3d; a
       drop(item.uid);
       const g = new THREE.Group();
       g.matrixAutoUpdate = false;
-      const meshes: THREE.Mesh[] = [];
+      const meshes: ShownFish[] = [];
       for (const f of fish) {
         const m = fishMesh(f);
         if (!m) continue;
-        g.add(m);
+        g.add(m.mesh);
         meshes.push(m);
       }
       root.add(g);
@@ -169,10 +177,14 @@ export function setupFishShowTank3d(h: { scene: THREE.Scene; view: RoomView3d; a
       // Reduced motion: a dart still moves them on (a jump, no glide), so the tap visibly answers.
       const push = t.pushed + (k > 0 && k < 1 ? (reducedMotion() ? DART_PUSH_S : dartPush(k)) : 0);
       const shiver = k > 0 && k < 1 && !reducedMotion() ? Math.sin(k * 40) * 0.25 * (1 - k) : 0;
-      t.fish.forEach((m, i) => {
-        const p = swimAt(i, n, tS + push + (uid % 97) * 1.3, TANK_BOX);
+      t.fish.forEach(({ mesh: m, swim, style }, i) => {
+        const at = tS + push + (uid % 97) * 1.3;
+        const p = swimAt(i, n, at, TANK_BOX);
         m.position.set(p.x, p.y, p.z);
         m.rotation.set(0, p.yaw + shiver, 0);
+        if (reducedMotion()) return void swim.set(0, 0, 0, 0);
+        const beat = tailBeat(style, at + i * 0.37);
+        swim.set(beat.phase, beat.wide, style.lag, turnBend(swimAt(i, n, at + 0.3, TANK_BOX).yaw - p.yaw));
       });
     }
   };
