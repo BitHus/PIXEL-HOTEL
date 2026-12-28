@@ -1,6 +1,18 @@
 import { expect, it } from 'vitest';
-import { pairKey } from '@pixel-hotel/shared';
-import { discoverySheet, knownMixes, mixChecklist, relatedMixes } from './bookMixes.ts';
+import { pairKey, type SeedId } from '@pixel-hotel/shared';
+import { discoverySheet, keptMix, knownMixes, mixChecklist, nextMixOf, relatedMixes } from './bookMixes.ts';
+
+it('the Book keeps the pair the card named (its seed still lay on the ground), until it is found', () => {
+  const p = { splicesFound: [] as string[], seen: {}, materials: { potato_seed: 1, carrot_seed: 1 } };
+  const card = nextMixOf('beet_seed', p, true)!;
+  expect([card.a, card.b]).toContain('beet_seed');
+  expect(keptMix(card, p)).toEqual(card);
+  expect(keptMix(card, { ...p, splicesFound: [pairKey(card.a, card.b)] })).toBeNull();
+  const bare = nextMixOf('beet_seed', { ...p, materials: {} })!;
+  expect(bare.missing).toHaveLength(2);
+  const other = bare.missing.find((s) => s !== 'beet_seed') as SeedId;
+  expect(keptMix(bare, { splicesFound: [], materials: { [other]: 1 } })!.missing).toEqual(['beet_seed']);
+});
 
 it('opens only the exact harvested mix, even without a bonus seed', () => {
   const clay = pairKey('turnip_seed', 'dirt_seed');

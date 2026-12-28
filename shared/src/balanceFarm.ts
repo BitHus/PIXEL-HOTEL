@@ -148,7 +148,8 @@ function sumDist(n: number, min: number, max: number): number[] {
 
 /**
  * FV9: per giant crop the EXPECTED crops of one giant (max(GIANT_ITEMS roll, the nine plain crop rolls) + GIANT_BONUS_ITEMS, the rule in
- * realm/giantCrops.ts) against the 9 plain harvests of the 3 x 3 it replaces; seeds are the nine plain seed rolls on both sides; gems 0.
+ * realm/giantCrops.ts) against the 9 plain harvests of the 3 x 3 it replaces; seeds and gems are the nine plain rolls on both sides, so
+ * `gems` (what a giant pays ON TOP) is 0.
  */
 export function giantYield(): { seed: SeedId; plainItems: number; giantItems: number; ratio: number; gems: number }[] {
   return GIANT_CROPS.map((seed) => {

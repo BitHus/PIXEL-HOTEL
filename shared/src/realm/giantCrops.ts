@@ -3,7 +3,8 @@
 // field: the windows are tiled first-formed-first (the window whose last plant went in earliest wins, then x, z), every formed window
 // uses its nine plants whatever its roll (a bigger field never gets more tries per plant), and the merge is a pure hash of the nine keys
 // and plant times (GIANT_MERGE_CHANCE, no Math.random). A giant takes GIANT_HITS punches (the caller keeps the count, like lastHitAt) and
-// bursts into max(GIANT_ITEMS roll, the nine plain harvests' crops) + GIANT_BONUS_ITEMS crops and the nine plain seed rolls; never gems.
+// bursts into max(GIANT_ITEMS roll, the nine plain harvests' crops) + GIANT_BONUS_ITEMS crops, the nine plain seed rolls and the
+// nine plain gem rolls (28 Dec: a field that merges never gives less than its nine plants; no gems on top).
 import { GIANT_BONUS_ITEMS, GIANT_CROPS, GIANT_ENABLED, GIANT_HITS, GIANT_ITEMS, GIANT_MERGE_CHANCE, GIANT_PLANT_SPAN_MS } from '../config/farmCare.ts';
 import { harvestPlant, isRipe } from '../farm.ts';
 import type { GameState } from '../gameState.ts';
@@ -99,7 +100,7 @@ export type RealmGiantHit =
 /**
  * One punch on a giant (`host` = the plant hit, `hitsBefore` = the punches it took so far). Under GIANT_HITS: only the count. The last
  * punch harvests all nine in ONE ledger entry (reason 'harvest', note "giant:<seed>@realm@<centre>"): crops = max(GIANT_ITEMS roll,
- * the nine plain crop rolls) + GIANT_BONUS_ITEMS, seeds = the nine plain seed rolls, no gems, xp of nine harvests; with `ground` the
+ * the nine plain crop rolls) + GIANT_BONUS_ITEMS, seeds = the nine plain seed rolls, gems = the nine plain gem rolls, xp of nine harvests; with `ground` the
  * items pop on the centre as realm drops.
  */
 export function hitRealmGiant(state: GameState, giant: RealmGiantField, host: RealmCell, at: number, lastHitAt: number, hitsBefore: number, rng: Rng, body: RealmBody | null, ground = true): RealmGiantHit {
@@ -113,18 +114,20 @@ export function hitRealmGiant(state: GameState, giant: RealmGiantField, host: Re
   const owned = ownedClothing(state.player);
   let plain = 0;
   let seeds = 0;
+  let gems = 0;
   for (const k of giant.keys) {
     const p = state.realm.plants[k];
     if (!p) return { ok: false, problem: 'no_plant' };
     const roll = harvestPlant(p, rng, owned, bonus);
     plain += roll.qty;
     seeds += roll.seedQty;
+    gems += roll.gems;
   }
   const crops = Math.max(rngInt(rng, GIANT_ITEMS.min, GIANT_ITEMS.max), plain) + GIANT_BONUS_ITEMS;
   const materials: Partial<Record<MaterialId, number>> = { [grows.id]: crops };
   if (seeds > 0) materials[giant.seed] = (materials[giant.seed] ?? 0) + seeds;
   const centreKey = realmKey(giant.centre);
-  const paid = applyChange(state, { reason: 'harvest', ...(ground ? {} : { materials }), note: `giant:${giant.seed}@realm@${centreKey}` }, at);
+  const paid = applyChange(state, { reason: 'harvest', ...(ground ? {} : { materials }), ...(gems > 0 ? { gems } : {}), note: `giant:${giant.seed}@realm@${centreKey}` }, at);
   if (!paid) return { ok: false, problem: 'no_plant' };
   const plants = { ...paid.realm.plants };
   for (const k of giant.keys) delete plants[k];

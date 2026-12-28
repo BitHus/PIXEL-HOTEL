@@ -1,10 +1,12 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { BLOCK_HIT_COOLDOWN_MS } from '../config/blocks.ts';
-import { GIANT_BONUS_ITEMS, GIANT_HITS, GIANT_ITEMS, GIANT_MERGE_CHANCE, GIANT_PLANT_SPAN_MS } from '../config/farmCare.ts';
+import { GIANT_BONUS_ITEMS, GIANT_CROPS, GIANT_HITS, GIANT_ITEMS, GIANT_MERGE_CHANCE, GIANT_PLANT_SPAN_MS } from '../config/farmCare.ts';
 import type { GameState } from '../gameState.ts';
 import type { Plant } from '../room.ts';
+import { seedGrows } from '../seeds.ts';
 import { giantMerges, hitRealmGiant, realmGiantAt, realmGiantFields, realmGiants } from './giantCrops.ts';
+import { hitRealmPlant } from './plants.ts';
 import { always, realmKit } from './testKit.ts';
 
 const READY = 100_000;
@@ -88,7 +90,7 @@ describe('FV9 giant crops (realm)', () => {
     return { s: { ...s, realm: { ...s.realm, plants } }, host: ground, body };
   }
 
-  it(`a giant takes ${GIANT_HITS} punches, then bursts into all nine as drops, crops >= the plain rolls + bonus, the seed rolls, no gems`, () => {
+  it(`a giant takes ${GIANT_HITS} punches, then bursts into all nine as drops, crops >= the plain rolls + bonus, the seed rolls, no gems when no plant rolls any`, () => {
     const { s, host, body } = giantKit();
     const giant = realmGiantAt(s.realm.plants, key(host.x, host.y, host.z), READY)!;
     expect(giant).not.toBeNull();
@@ -124,6 +126,31 @@ describe('FV9 giant crops (realm)', () => {
     const entries = r.state.ledger.slice(s.ledger.length).filter((e) => e.reason === 'harvest');
     expect(entries).toHaveLength(1);
     expect(entries[0]!.note).toBe(`giant:pumpkin_seed@realm@${key(host.x, host.y, host.z)}`);
+  });
+
+  it('never less than the nine plants on the same rolls: crops, seeds, gems and xp (every giant crop, with and without ground)', () => {
+    for (const seed of GIANT_CROPS) for (const v of [0, 0.02, 0.3, 0.99]) for (const onGround of [true, false]) {
+      const { s: base, ground, body } = realmKit();
+      const s: GameState = { ...base, realm: { ...base.realm, plants: mergingField(seed, ground.x - 1, ground.y, ground.z - 1) } };
+      const giant = realmGiantAt(s.realm.plants, key(ground.x, ground.y, ground.z), READY)!;
+      let nine = s;
+      for (const k of giant.keys) {
+        const [x, y, z] = k.split(',').map(Number) as [number, number, number];
+        const r = hitRealmPlant(nine, { x, y, z }, READY, -Infinity, always(v), null, onGround);
+        if (!r.ok) throw new Error(r.problem);
+        nine = r.state;
+      }
+      const big = hitRealmGiant(s, giant, ground, READY, -Infinity, GIANT_HITS - 1, always(v), body, onGround);
+      if (!big.ok || !big.done) throw new Error('should burst');
+      const total = (g: GameState, id: string): number => (g.player.materials[id as Plant['seed']] ?? 0) + g.realm.drops.reduce((a, d) => a + (d.item === id ? d.qty : 0), 0);
+      const grows = seedGrows(seed);
+      if (grows.kind !== 'material') throw new Error('a crop');
+      expect(total(big.state, grows.id), seed).toBeGreaterThan(total(nine, grows.id));
+      expect(total(big.state, seed), seed).toBe(total(nine, seed));
+      expect(big.state.player.wallet.gems, seed).toBe(nine.player.wallet.gems);
+      if (v === 0) expect(nine.player.wallet.gems).toBeGreaterThan(s.player.wallet.gems);
+      expect([big.state.player.level, big.state.player.xp], seed).toEqual([nine.player.level, nine.player.xp]);
+    }
   });
 
   it('refuses out of reach and under the cooldown', () => {

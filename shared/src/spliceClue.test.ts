@@ -115,18 +115,21 @@ describe('NEXT MIX: a discovery always points at one pair to try', () => {
   it('the new seed with a seed from the bag comes first, and can be tried now', () => {
     const n = nextMix('beet_seed', { ...none, hand: ['beet_seed', 'potato_seed', 'carrot_seed'] })!;
     expect([n.a, n.b]).toContain('beet_seed');
-    expect(n.ready).toBe(true);
+    expect(n.missing).toEqual([]);
     expect(n.result).toBe(spliceResult(n.a, n.b));
   });
   it('without the new seed in the bag (only its blocks came): two seeds you do have', () => {
     const n = nextMix('beet_seed', { ...none, hand: ['potato_seed', 'dirt_seed', 'clay_seed'] })!;
-    expect(n.ready).toBe(true);
+    expect(n.missing).toEqual([]);
     expect([n.a, n.b]).not.toContain('beet_seed');
   });
-  it('an empty bag still gets an idea: the new seed with a seed you can get', () => {
+  it('an empty bag still gets an idea and names both missing seeds; a held seed is not missing', () => {
     const n = nextMix('beet_seed', none)!;
     expect(n.a).toBe('beet_seed');
-    expect(n.ready).toBe(false);
+    expect(n.missing).toEqual([n.a, n.b]);
+    const one = nextMix('beet_seed', { ...none, hand: ['beet_seed'] })!;
+    expect(one.missing).toEqual([one.a, one.b].filter((s) => s !== 'beet_seed'));
+    expect(one.missing).toHaveLength(1);
   });
   it('for every seed a mix can make: a pair never found, never a special recipe, always the same answer', () => {
     for (const r of new Set(SPLICE_RECIPES.map((q) => q.result))) {

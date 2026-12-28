@@ -196,6 +196,15 @@ body.house-roaring #ui .hud3d-sign.on .hl-hang::before { opacity: 1; transform: 
   #ui .hud3d-pill.hud3d-goldpill > :is(.pixel-icon, img) { width: 20px; height: 20px; }
   #ui .hud3d-pill.hud3d-goldpill::after { content: ''; position: absolute; inset: 0 0 -20px; }
   #ui .hud3d-top:has(.hud3d-goldpill:not([hidden])) .hud3d-night:not([hidden]) { top: calc(30px + env(safe-area-inset-top)); }
+  /* Beside the hotel's place button the gold takes its own room in the row (that button folds to its icon). */
+  #ui .hud3d-top:has(.hud3d-place:not([hidden])) { justify-content: flex-end; }
+  #ui .hud3d-top:has(.hud3d-place:not([hidden])) > .hud3d-pill.hud3d-goldpill:not([hidden]) {
+    position: relative;
+    right: auto;
+    flex: none;
+    height: 44px;
+  }
+  #ui .hud3d-top:has(.hud3d-place:not([hidden])) > .hud3d-pill.hud3d-goldpill::after { content: none; }
   /* The gems stand left of the hotel's place button now. */
   #ui .hud3d-top:has(.hud3d-place:not([hidden])) { max-width: calc(100vw - 172px - env(safe-area-inset-left) - env(safe-area-inset-right)); }
 }
