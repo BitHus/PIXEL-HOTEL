@@ -314,7 +314,7 @@
       "feats": [
         { "label": "Make gold bars", "rule": { "kind": "seen", "keys": ["gold_bar"], "min": 40 } },
         { "label": "Fell elders in the crypt", "rule": { "kind": "seen", "prefix": "elder:", "min": 25 } },
-        { "label": "Serve guests", "rule": { "kind": "seen", "prefix": "served:", "min": 2000 } }
+        { "label": "Serve orders", "rule": { "kind": "seen", "prefix": "served:", "min": 1000 } }
       ]
     },
     {
@@ -331,9 +331,9 @@
       "prize": "pet_star_ray",
       "hint": "It drifts down to where the rarest blocks grow.",
       "feats": [
-        { "label": "Grow a Starcore", "rule": { "kind": "seen", "keys": ["starcore"], "min": 1 } },
-        { "label": "Grow a Hearthstar", "rule": { "kind": "seen", "keys": ["hearthstar"], "min": 1 } },
-        { "label": "Grow a Moonwell", "rule": { "kind": "seen", "keys": ["moonwell"], "min": 1 } }
+        { "label": "Collect a Starcore", "rule": { "kind": "seen", "keys": ["starcore"], "min": 1 } },
+        { "label": "Collect a Hearthstar", "rule": { "kind": "seen", "keys": ["hearthstar"], "min": 1 } },
+        { "label": "Collect a Moonwell", "rule": { "kind": "seen", "keys": ["moonwell"], "min": 1 } }
       ]
     },
     {
@@ -342,7 +342,7 @@
       "hint": "The oldest of them all. It comes to someone who has mastered the deep, the water and the house.",
       "feats": [
         { "label": "Reach level 40", "rule": { "kind": "level", "min": 40 } },
-        { "label": "Beat the Bone King", "rule": { "kind": "seen", "keys": ["enemy:bone_king"], "min": 25 } },
+        { "label": "Beat the Bone King", "rule": { "kind": "seen", "keys": ["enemy:bone_king"], "min": 10 } },
         { "label": "Catch a legendary fish", "rule": { "kind": "seen", "keys": ["old_king_barbel", "northlight_char"], "min": 1 } }
       ]
     }

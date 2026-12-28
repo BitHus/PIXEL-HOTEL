@@ -1,7 +1,7 @@
 // LIBRARY FOES (28 Dec): the Biting Book and the Ink Spirit: who becomes one, how they move, and that each blow has a fair way out.
 import { describe, expect, it } from 'vitest';
 import {
-  BITE_BOOKS_PER_FLOOR, BOOK_BITES_MS, BOOK_RING_PX, INK_KEEP_MAX_PX, INK_KEEP_MIN_PX, INK_LOB_RADIUS_PX, INK_SPIRITS_PER_FLOOR, LIBRARY_FOES_ENABLED,
+  BITE_BOOKS_PER_FLOOR, BOOK_BITE_RANGE_PX, BOOK_BITES_MS, BOOK_RING_PX, INK_KEEP_MAX_PX, INK_KEEP_MIN_PX, INK_LOB_RADIUS_PX, INK_SPIRITS_PER_FLOOR, LIBRARY_FOES_ENABLED,
   PLAYER_DUNGEON_SPEED, ENEMIES, type EnemyKind,
 } from '../config.ts';
 import { createNewPlayer } from '../newPlayer.ts';
@@ -13,8 +13,8 @@ import { foeMoveKind } from './foeMoves.ts';
 import { generateFloor } from './generate.ts';
 import { applyLibraryFoes } from './libraryFoes.ts';
 import { newRun, type DungeonRun, type RunEvent } from './run.ts';
-import { distance, step } from './step.ts';
-import { enemyAt, testRun } from './testRun.ts';
+import { distance, enemyTypeOf, step } from './step.ts';
+import { enemyAt, openMap, testRun } from './testRun.ts';
 
 const at = { x: 176, y: 176 };
 const lib = (kind: EnemyKind, dx: number, more: object = {}): DungeonRun => ({ ...testRun({ at, enemies: [{ ...enemyAt(1, at.x + dx, at.y, kind, 500), ...more }] }), fight2: true, foeMoves: true, library: true });
@@ -78,7 +78,45 @@ describe('who becomes one', () => {
   });
 });
 
+describe('what they pay', () => {
+  it('each pays and counts as the foe it replaces: its type, and its whole xp (a twin ooze with its two small ones)', () => {
+    const xpOf: Partial<Record<EnemyKind, number>> = { slime: 3, bat: 4, twin_ooze: 7, ash_bowman: 6, laser_sentinel: 7 };
+    const seen = new Set<EnemyKind>();
+    for (let seed = 1; seed <= 60; seed++) for (const floor of [1, 2, 3]) {
+      const plan = applyDodge(generateFloor(seed, floor, 2), seed, floor).plan;
+      applyLibraryFoes(plan, seed, floor).enemies.forEach((e, i) => {
+        const was = plan.enemies[i]!;
+        if (e.kind === was.kind || seen.has(was.kind)) return;
+        seen.add(was.kind);
+        expect(enemyTypeOf(e), was.kind).toBe(enemyTypeOf(was));
+        let r: DungeonRun = { ...testRun({ at, enemies: [{ ...e, x: at.x + 20, y: at.y, hp: 1 }] }), fight2: true, foeMoves: true, library: true };
+        const ev: RunEvent[] = [];
+        r = step(r, [{ t: 'attack', id: e.id, hold: true }], 0, seededRng(1));
+        ev.push(...r.events);
+        for (let t = 0; t < 3000 && r.enemies.length > 0; t += 100) { r = step(r, [], 100, seededRng(1)); ev.push(...r.events); }
+        expect(ev.find((x) => x.t === 'kill'), was.kind).toMatchObject({ xp: xpOf[was.kind] });
+        expect(r.kills).toEqual({ [enemyTypeOf(was)]: 1 });
+      });
+    }
+    expect([...seen]).toEqual(expect.arrayContaining(['slime', 'bat', 'ash_bowman', 'laser_sentinel']));
+    // The live order (run.ts) has twin oozes before the library foes.
+    const plan = generateFloor(3, 1, 2);
+    const twins = { ...plan, enemies: plan.enemies.map((e) => ({ ...enemyAt(e.id, e.x, e.y, 'twin_ooze') })) };
+    const book = applyLibraryFoes(twins, 3, 1).enemies.find((e) => e.kind === 'bite_book')!;
+    expect([book.paysAs, enemyTypeOf(book)]).toEqual(['twin_ooze', 'slime']);
+  });
+});
+
 describe('the Biting Book', () => {
+  it('snaps a second time only from its own range', () => {
+    const second = (dx: number) => step(lib('bite_book', dx, { hops: 1 }), [], 100, seededRng(1)).enemies[0]!;
+    expect(second(BOOK_BITE_RANGE_PX - 2).move).toMatchObject({ kind: 'dive' });
+    const far = second(BOOK_BITE_RANGE_PX + 16);
+    expect(far.move).toBeUndefined();
+    expect(far.hops).toBeUndefined(); // you ran out of its row: it rests
+    expect(far.cooldownMs).toBeGreaterThan(0);
+  });
+
   it('circles you on its ring while it rests, always moving', () => {
     let r = lib('bite_book', BOOK_RING_PX, { cooldownMs: 9000 });
     const seen = new Set<number>();
@@ -119,6 +157,16 @@ describe('the Biting Book', () => {
 });
 
 describe('the Ink Spirit', () => {
+  it('never moves faster than its own speed, also along a wall or in a corner', () => {
+    const map = openMap();
+    const max = (ENEMIES.ink_spirit.speed * 100) / 1000;
+    for (let x = 33; x < 64; x += 3) for (let y = 33; y < 64; y += 3) for (let a = 0; a < 8; a++) {
+      const you = { x: x + 45 * Math.cos((a * Math.PI) / 16), y: y + 45 * Math.sin((a * Math.PI) / 16) };
+      const r: DungeonRun = { ...testRun({ map, at: you, enemies: [{ ...enemyAt(1, x, y, 'ink_spirit', 500), cooldownMs: 9000 }] }), fight2: true, foeMoves: true, library: true };
+      expect(distance(step(r, [], 100, seededRng(1)).enemies[0]!, { x, y }), `${x},${y} away from ${a}`).toBeLessThanOrEqual(max + 1e-6);
+    }
+  });
+
   it('comes to its distance, backs off when you come near, slower than you walk', () => {
     let far = lib('ink_spirit', 140, { cooldownMs: 9000 });
     for (let t = 0; t < 4000; t += 100) far = step(far, [], 100, seededRng(1));

@@ -286,6 +286,8 @@ export interface Enemy {
   called?: true;
   /** C-C ELDER (elders.ts, a run started with elders): an old, bigger version of its kind (more hp, one harder hit, one changed move). */
   elder?: true;
+  /** LIBRARY FOES: the kind this one replaced; it pays (xp, drop, gems) and counts in the Book as that. Missing (an older saved run) = as its own kind. */
+  paysAs?: EnemyKind;
 }
 
 /** L7: an arrow in flight (ranged.ts). Plain data; it flies straight, a wall or solid prop ends it. */

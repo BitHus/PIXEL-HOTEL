@@ -217,7 +217,7 @@ export function foeMoveTick(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng, h:
   e.cooldownMs = Math.max(0, e.cooldownMs - TICK);
   if (e.hops && e.cooldownMs > 0) return; // between two blows of a row it stands still
   const next = e.hops && kind === 'toll' ? 'ring' : kind;
-  const range = next === 'ring' ? Infinity : kind === 'lob' ? INK_LOB_RANGE_PX : e.hops || (kind === 'leap' && !e.mimic) ? LEAP_RANGE_PX : e.mimic ? MIMIC_RANGE_PX : kind === 'dive' ? diveOf(e).range : kind === 'quake' ? QUAKE_RANGE_PX : ATTACK_REACH;
+  const range = next === 'ring' ? Infinity : kind === 'lob' ? INK_LOB_RANGE_PX : kind === 'dive' ? diveOf(e).range : e.hops || (kind === 'leap' && !e.mimic) ? LEAP_RANGE_PX : e.mimic ? MIMIC_RANGE_PX : kind === 'quake' ? QUAKE_RANGE_PX : ATTACK_REACH;
   const can = dist(e, p) <= range && (next === 'ring' || lineOfSight(grid, e, p));
   if (e.hops && e.cooldownMs === 0 && !can) return done(e); // you ran out of its row
   if (e.cooldownMs === 0 && can) {
