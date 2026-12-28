@@ -36,6 +36,8 @@ function rampAt(r: Ramp, t: number): THREE.Color {
 
 /** Teardrop profile (radius share, height share): a round belly low down, a long pointed tip. */
 const PROFILE: readonly (readonly [number, number])[] = [[0.0, 0], [0.62, 0.07], [0.97, 0.22], [0.92, 0.4], [0.64, 0.6], [0.3, 0.8], [0, 1]];
+/** Breath out of a mouth: a thin stem that swells high up. */
+const BREATH_PROFILE: typeof PROFILE = [[0, 0], [0.3, 0.05], [0.5, 0.24], [0.92, 0.42], [0.86, 0.56], [0.4, 0.78], [0, 1]];
 
 interface Buf { pos: number[]; col: number[]; sway: number[]; ph: number[]; ember: number[]; halo: number[] }
 
@@ -52,18 +54,18 @@ const NO_EMBER: [number, number, number, number] = [0, 0, 0, -1];
 const NO_HALO: [number, number, number] = [0, 0, 0];
 
 /** One tongue: a 6-sided lathe of PROFILE, r x h, at (x, z), leaning by tilt (radians, around z then x). */
-function tongue(b: Buf, r: number, h: number, x: number, z: number, tiltZ: number, tiltX: number, ramp: Ramp, ph: number, SEG = 6): void {
+function tongue(b: Buf, r: number, h: number, x: number, z: number, tiltZ: number, tiltX: number, ramp: Ramp, ph: number, SEG = 6, y = 0, profile = PROFILE, bend = 0): void {
   const rot = new THREE.Euler(tiltX, 0, tiltZ);
   const ring = (i: number): { p: THREE.Vector3; t: number }[] => {
-    const [rs, hs] = PROFILE[i]!;
+    const [rs, hs] = profile[i]!;
     const out: { p: THREE.Vector3; t: number }[] = [];
     for (let s = 0; s < SEG; s++) {
       const a = (s / SEG) * Math.PI * 2 + (i % 2 ? Math.PI / SEG : 0) * 0.5;
-      out.push({ p: new THREE.Vector3(Math.cos(a) * rs * r, hs * h, Math.sin(a) * rs * r).applyEuler(rot).add(new THREE.Vector3(x, 0, z)), t: hs });
+      out.push({ p: new THREE.Vector3(Math.cos(a) * rs * r + Math.sin(hs * 5) * bend, hs * h, Math.sin(a) * rs * r).applyEuler(rot).add(new THREE.Vector3(x, y, z)), t: hs });
     }
     return out;
   };
-  for (let i = 0; i < PROFILE.length - 1; i++) {
+  for (let i = 0; i < profile.length - 1; i++) {
     const A = ring(i);
     const B = ring(i + 1);
     for (let s = 0; s < SEG; s++) {
@@ -71,7 +73,7 @@ function tongue(b: Buf, r: number, h: number, x: number, z: number, tiltZ: numbe
       const a1 = A[(s + 1) % SEG]!;
       const b0 = B[s]!;
       const b1 = B[(s + 1) % SEG]!;
-      const quad = i === 0 ? [[a0, b1, b0]] : i === PROFILE.length - 2 ? [[a0, a1, b0]] : [[a0, b1, b0], [a0, a1, b1]];
+      const quad = i === 0 ? [[a0, b1, b0]] : i === profile.length - 2 ? [[a0, a1, b0]] : [[a0, b1, b0], [a0, a1, b1]];
       // Corners turned to face out, so the material can draw one side.
       for (const tri of quad) for (const v of [tri[0]!, tri[2]!, tri[1]!]) push(b, v.p, rampAt(ramp, v.t), 1, v.t, ph, NO_EMBER, NO_HALO);
     }
@@ -106,8 +108,10 @@ const geos = new Map<string, THREE.BufferGeometry>();
 export const FLAME_SCALE = 1.4;
 
 /** 'tongues' = the common flame; 'hearth' = three fat drops side by side on a wide bed of logs (the great hearth); 'candle' = one slim tongue for a
- * small candle on a model near its triangle limit (50 triangles, no embers). Each one draw call. */
-export type FlameLook = 'tongues' | 'hearth' | 'candle';
+ * small candle on a model near its triangle limit (50 triangles, no embers); 'breath' = a statue breathing fire: a thin stem out of the mouth, wide and ragged above it. Each one draw call. */
+export type FlameLook = 'tongues' | 'hearth' | 'candle' | 'breath';
+/** The licks start halfway up the breath, so they are orange from their foot. */
+const LICK: Ramp = [[0, 'gold'], [0.35, 'orange'], [1, 'red']];
 const DROP: Ramp = [[0, 'gold'], [0.3, 'orange'], [0.6, 'orange'], [1, 'red']];
 
 /** The flame of size s (the old cone was 0.55 s wide and 1.8 s tall), base at y = 0. Cached per size and look; never dispose it. */
@@ -117,11 +121,18 @@ export function flameGeometry(size: number, look: FlameLook = 'tongues'): THREE.
   if (g) return g;
   const s = size * FLAME_SCALE;
   const b: Buf = { pos: [], col: [], sway: [], ph: [], ember: [], halo: [] };
-  halo(b, 1.7 * s, 0.75 * s); // first: drawn under the tongues (one mesh draws in index order)
+  if (look !== 'breath') halo(b, 1.7 * s, 0.75 * s); // first: drawn under the tongues (one mesh draws in index order)
   if (look === 'hearth') {
     tongue(b, 0.4 * s, 1.55 * s, -1.24 * s, 0.1 * s, 0.06, 0, DROP, 2.1, 5);
     tongue(b, 0.36 * s, 1.4 * s, 1.18 * s, 0.1 * s, -0.06, 0, DROP, 4.2, 5);
     tongue(b, 0.62 * s, 2.45 * s, 0, 0, 0, 0, DROP, 0);
+  } else if (look === 'breath') {
+    // No glow disc: it would hang over the statue's head and turn the grey stone orange.
+    tongue(b, 0.24 * s, 1.15 * s, -0.12 * s, 0, 0.5, 0.1, LICK, 2.1, 6, 0.6 * s, PROFILE, -0.06 * s);
+    tongue(b, 0.21 * s, 0.95 * s, 0.14 * s, 0.03 * s, -0.55, 0.05, LICK, 4.2, 6, 0.85 * s, PROFILE, 0.06 * s);
+    tongue(b, 0.21 * s, 1.0 * s, 0, 0.12 * s, 0.1, 0.55, LICK, 5.3, 6, 0.65 * s);
+    tongue(b, 0.21 * s, 0.9 * s, 0, -0.12 * s, -0.1, -0.55, LICK, 1.2, 6, 0.9 * s);
+    tongue(b, 0.36 * s, 2.45 * s, 0, 0, 0, 0, MAIN, 0, 8, 0, BREATH_PROFILE, 0.1 * s);
   } else if (look === 'candle') tongue(b, 0.62 * s, 2.0 * s, 0, 0, 0, 0, MAIN, 0, 4);
   else {
     tongue(b, 0.34 * s, 1.15 * s, -0.3 * s, 0.04 * s, 0.32, 0.05, SIDE, 2.1);
