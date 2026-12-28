@@ -77,6 +77,23 @@ describe('stop point', () => {
     expect(mineNews({ ...r, player: { ...r.player, minesMithril: false } }, 2)).not.toContain('mithril');
   });
 
+  it('mine: the cart is named next to the find, once, and only where it really comes', () => {
+    const news = (depth: number, o: Partial<DungeonRun> = {}): string => stopPoint(mine(depth - 1, o)).deeper!.text;
+    const seam = (depth: number): Partial<DungeonRun> => ({ seam: { depth, kind: 'iron' } as never });
+    expect(news(3, { seam: undefined })).toMatch(/first gold and diamond\. A cart takes your bag up$/);
+    expect(news(3, seam(3))).toMatch(/today's rich seam\. A cart takes your bag up$/);
+    expect(news(6, seam(6))).toMatch(/today's rich seam\. A cart takes your bag up$/);
+    expect(news(9, { seam: undefined })).toMatch(/obsidian\. A cart takes your bag up$/);
+    for (const d of [3, 6, 9]) for (const o of [{ seam: undefined }, seam(d)]) {
+      expect(news(d, o).match(/cart/g)).toHaveLength(1);
+      expect(news(d, o).length).toBeLessThanOrEqual(64);
+    }
+    for (const d of [2, 4, 5, 7, 8, 10]) expect(news(d)).not.toContain('cart');
+    expect(news(3, { maxFloors: 3 })).not.toContain('cart'); // the last depth has none
+    const old = mine(2);
+    expect(mineNews({ ...old, dig: { ...old.dig!, cave: undefined } }, 3)).not.toContain('cart'); // an old dig run has none
+  });
+
   it('crypt news: the king before the mood, the gate floor by name', () => {
     const r = crypt();
     expect(cryptNews(r, 3)).toContain('The Bone King');
