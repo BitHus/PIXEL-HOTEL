@@ -92,3 +92,17 @@ describe('weapons in the hand', () => {
     ways.forEach((a, i) => ways.slice(i + 1).forEach((b) => expect(Math.max(...a.map((d, n) => deg(d.angleTo(b[n]!)))) > 20, `${kinds[i]}`).toBe(true)));
   });
 });
+
+describe('switching weapons in the crypt', () => {
+  it('shows the new weapon at once, also when you came in with another tool in the hand', () => {
+    const c = new Character({ ...lookOf(guestLook(3)), skin: ramp4('skin'), topColor: ramp4('forest') }, { x: 0, y: 0 }, HOTEL_WALK_SPEED, 1);
+    c.equipTool('axe');
+    c.hold('fight_boar_spear' as HeldId); // the crypt puts your weapon in the hand
+    c.equipTool('pickaxe'); // a tool that is no weapon does not push it away
+    expect(c.held).toBe('fight_boar_spear');
+    c.equipTool('fight_oak_cudgel' as HeldId);
+    expect(c.held).toBe('fight_oak_cudgel');
+    c.equipTool('sword');
+    expect(c.held).toBe('sword');
+  });
+});

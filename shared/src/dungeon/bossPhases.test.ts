@@ -121,6 +121,15 @@ describe('D17 boss moves are telegraphed and avoidable', () => {
     expect(ev.some((e) => e.t === 'boss_land' && e.move === 'slam')).toBe(true);
   });
 
+  it('the slam lands where it began, also when he was pushed off that spot', () => {
+    const { r } = run(p2(), 100);
+    const king = r.enemies.find((e) => e.kind === 'bone_king')!;
+    const at = { x: king.x, y: king.y };
+    const pushed = { ...r, enemies: r.enemies.map((e) => (e.id === king.id ? { ...e, x: e.x + 20 } : e)) };
+    const { ev } = run(pushed, BOSS_SLAM_WINDUP_MS);
+    expect(ev.find((e) => e.t === 'boss_land')).toMatchObject({ move: 'slam', ...at });
+  });
+
   it('the slam misses a player who rolls just before it lands (the roll safe window)', () => {
     let { r } = run(p2(), 100);
     const rng = seededRng(3);

@@ -459,12 +459,10 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   }
 
   async function enter(r: DungeonRun, paused: boolean): Promise<void> {
-    // THE STONE WATCHER: his file is fetched while you walk the first floors. Only a trip saved on his own floor waits for it, at most 3 seconds.
+    // THE STONE WATCHER: his file is fetched while you walk the first floors, or behind the Resume card of a trip saved on his own floor. Nothing
+    // waits for it: until it is here the Bone King stands in, and he is drawn anew when it comes (cryptMobs3d.ts standIn).
     sweepSaid = false;
-    if (r.watcher) {
-      const here = loadWatcher();
-      if (r.floor >= r.maxFloors) await Promise.race([here, new Promise((ok) => window.setTimeout(ok, 3000))]);
-    }
+    if (r.watcher) void loadWatcher();
     // A saved run comes in at once, behind the title. A new one under the dusk cover: before, its hearts and buttons stood over the square
     // for 1 to 2.5 s while the graphics driver made the crypt's shaders (S27b-4). The run's clock waits until you see it.
     if (paused || !h.arrive) {
@@ -990,8 +988,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           if (e.move === 'sweep') break; // 'foe_land' has its swish
           if (r.watcher && e.move === 'slam') {
             // His fists: the dust jumps up along the edge the red circle had.
-            const foe = r.enemies.find((x) => x.id === e.enemyId);
-            for (let i = 0; foe && i < 6; i++) fx.puff({ x: foe.x / U + Math.cos(i * 1.047) * 1.7, z: foe.y / U + Math.sin(i * 1.047) * 1.7 }, '#8b9bb4', prefersReducedMotion());
+            for (let i = 0; i < 6; i++) fx.puff({ x: e.x / U + Math.cos(i * 1.047) * 1.7, z: e.y / U + Math.sin(i * 1.047) * 1.7 }, '#8b9bb4', prefersReducedMotion());
           }
           if (e.move !== 'melee') audio3d.act('slam', e.move === 'slam' ? 1 : 1.4);
           if (e.move !== 'melee') shake = Math.max(shake, e.move === 'slam' ? 0.16 : 0.08);
