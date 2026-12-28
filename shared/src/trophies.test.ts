@@ -312,7 +312,7 @@ function obtainable(id: string, path: readonly string[] = []): boolean {
   if (src === 'Unknown' || trophyExcluded(id)) return false;
   if (LIVE.some((s) => src.includes(s))) return true;
   if (CLAW_ENABLED && src.includes('Tavern claw')) return true;
-  if (src.includes('Drops from:') && (DUNGEON_ROUND === 2 || src.includes('Slime'))) return true;
+  if (src.includes('Drops from:') && (DUNGEON_ROUND === 2 || src.includes('Urnling'))) return true;
   const all = (inputs: Readonly<Record<string, number | undefined>>) => Object.keys(inputs).every((k) => obtainable(k, next));
   if (src.includes('Cooked')) return FOOD_TYPES.some((f) => f.id === id && all(f.inputs));
   if (src.includes('Brewed')) return DRINK_TYPES.some((d) => d.id === id && all(d.inputs));

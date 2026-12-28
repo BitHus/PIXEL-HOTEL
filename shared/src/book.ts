@@ -42,7 +42,7 @@ export type BookTab = 'materials' | 'blocks' | 'furniture' | 'food' | 'fish' | '
 export const BOOK_TABS: readonly BookTab[] = ['materials', 'blocks', 'furniture', 'food', 'fish', 'enemies', 'splice'];
 export const BOOK_TAB_NAMES: Record<BookTab, string> = { materials: 'Materials', blocks: 'Blocks', furniture: 'Furniture', food: 'Food and crops', fish: 'Fish', enemies: 'Enemies', splice: 'Splice' };
 
-export const ENEMY_NAMES: Record<EnemyTableId, string> = { slime: 'Slime', bat: 'Bat', skeleton: 'Skeleton', mimic: 'Mimic', bone_king: 'Bone King' };
+export const ENEMY_NAMES: Record<EnemyTableId, string> = { slime: 'Urnling', bat: 'Bat', skeleton: 'Skeleton', mimic: 'Mimic', bone_king: 'Bone King' };
 /** The Book's rank for an enemy type (how hard it is to meet). */
 const ENEMY_RANKS: Record<EnemyTableId, Rank> = { slime: 'common', bat: 'common', skeleton: 'rare', mimic: 'ultra_rare', bone_king: 'legendary' };
 
