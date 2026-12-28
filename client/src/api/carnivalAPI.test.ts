@@ -1,6 +1,6 @@
 // L2c THE CARNIVAL through the GameAPI: inert while the page flag is off; one ticket a round, a win = one token, one token = one prize roll.
 import { describe, expect, it } from 'vitest';
-import { applyChange, carnivalWinScore, commissionPool, createNewPlayer, saveKey, toSaveText, type GameState } from '@pixel-hotel/shared';
+import { applyChange, carnivalWinScore, ERRANDS, commissionPool, createNewPlayer, saveKey, toSaveText, type GameState } from '@pixel-hotel/shared';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage } from './saveStorage.ts';
 
@@ -84,6 +84,7 @@ describe('GameAPI carnival tickets from the commission board and the errand (L14
     const s = { ...base, player: { ...base.player, level: 8 }, tavern: { ...base.tavern, renown: 150 } };
     const stock: Record<string, number> = { wood: 20, cloth: 20, turnip: 20, potato: 20, carrot: 20 };
     for (const p of commissionPool(8)) stock[p.id] = 20;
+    for (const e of ERRANDS) for (const id of Object.keys(e.ask)) stock[id] = 20; // whoever is today's asker
     return applyChange(s, { reason: 'debug', materials: stock }, 0)!;
   };
   const tickets = async (api: LocalGameAPI): Promise<number> => ((await api.getPlayer()).materials as Record<string, number>).carnival_ticket ?? 0;
