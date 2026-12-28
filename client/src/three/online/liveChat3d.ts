@@ -9,6 +9,7 @@ import type { LiveServerMessage } from '@pixel-hotel/shared';
 import { chatOnFromHealth, chatRefusalText, LiveChatModel, REPORT_KINDS, REPORT_LABELS } from './liveChatModel.ts';
 import type { LiveSocket } from './liveSocket.ts';
 import type { PresenceStore, RemoteAvatar } from './presence.ts';
+import { waitWords } from './waitText.ts';
 
 export interface LiveChat3dDeps {
   ui: HTMLElement;
@@ -35,6 +36,8 @@ export interface LiveChat3dDeps {
   joined?(): boolean;
 }
 
+/** A report tapped while the connection is away. */
+export const REPORT_OFFLINE = 'Report not sent: no connection. Try again in a moment.';
 /** O3: the log line for an own line that could not go out. */
 export const UNSENT_LINE = 'Not sent: you are offline for a moment. Only you saw that line.';
 
@@ -140,8 +143,9 @@ export function createLiveChat3d(d: LiveChat3dDeps): LiveChat3d {
       d.bus.post({ kind: 'system', text });
       d.toast(text);
     } else if (m.t === 'reported') d.toast('Report sent. Thank you.');
+    else if (m.t === 'report_refused') d.toast(`Report not sent: too many reports. Wait ${waitWords(m.waitMs)}.`);
     else if (m.t === 'error' && m.code === 'no_member') d.toast('That player is not here any more');
-    if (m.t === 'mute_state' || m.t === 'reported' || m.t === 'joined' || m.t === 'left' || m.t === 'space_state' || was !== model.on) d.changed();
+    if (m.t === 'mute_state' || m.t === 'reported' || m.t === 'report_refused' || m.t === 'joined' || m.t === 'left' || m.t === 'space_state' || was !== model.on) d.changed();
   }
 
   function tick(now: number): void {
@@ -278,8 +282,12 @@ export function createLiveChat3d(d: LiveChat3dDeps): LiveChat3d {
       b.style.minHeight = '44px';
       b.textContent = REPORT_LABELS[k];
       b.addEventListener('click', () => {
-        d.socket.report(sid, k, line ?? model.lastLineId(sid));
+        const sent = d.socket.report(sid, k, line ?? model.lastLineId(sid));
         kinds.remove();
+        if (sent === false) {
+          d.toast(REPORT_OFFLINE);
+          d.changed();
+        }
       });
       kinds.append(b);
     }

@@ -5,7 +5,7 @@
 import { crownHides } from '../game/fishShot.ts';
 import { ISO_PITCH } from '../core/isoCamera.ts';
 import * as THREE from 'three';
-import { buildWalkGrid, doorX, findPath, guestLook, parkIdleLine, readingMs, WOODS, type Point, type Room } from '@pixel-hotel/shared';
+import { buildWalkGrid, doorX, findPath, guestLook, parkBlockers, parkIdleLine, parkRoom, readingMs, WOODS, type NavGrid, type Point, type Room } from '@pixel-hotel/shared';
 import { AnimalHerd } from '../animals/animalHerd.ts';
 import { parkAnimals } from './parkAnimals.ts';
 import { Character } from '../character.ts';
@@ -15,7 +15,7 @@ import { createTownBubbles } from '../square/townBubbles3d.ts';
 import { guestWinter } from '../people/guestDress3d.ts';
 import type { Look } from '../people/look3d.ts';
 import { townLook3d } from '../square/townDress3d.ts';
-import { DUCK_FEED_S, DUCK_SWIM_SPEED, duckAt, duckPaddle, duckPlace, duckShore, DUCKS, PARK_FOLK, PARK_FOLK_SPEED, parkFirstLeg, parkHash, parkLeg, parkShoreBlockers, type Cell2, type ParkLeg, type ParkLegKind } from './parkLife.ts';
+import { DUCK_FEED_S, DUCK_SWIM_SPEED, duckAt, duckPaddle, duckPlace, duckShore, DUCKS, FIRE_SEATS, PARK_FOLK, PARK_FOLK_SPEED, parkFirstLeg, parkHash, parkLeg, parkShoreBlockers, type Cell2, type ParkLeg, type ParkLegKind } from './parkLife.ts';
 import { PARK_SEAT_Y, parkPlan, type ParkSeat, type ParkSpot } from './parkPlan.ts';
 
 /** The pond's surface height (units; lakeScene WATER_Y, kept here so this file does not pull the scene in). */
@@ -54,6 +54,10 @@ export interface ParkLife3d {
   /** PARK TALK: the stroller under a ray (tap forgiveness PARK_FOLK_TAP_RADIUS round the body; hidden ones never), or null. say() turns
    *  it to `me` (unless it sits) and shows a bubble over its head; a staying figure lingers while it talks. */
   pickFolk(ray: THREE.Raycaster, me: Point | null): { say(text: string): void } | null;
+  /** The logs by the campfire (FIRE_SEATS): true when a townsperson sits on this seat or is on the way to it. */
+  restTaken(seat: ParkSeat): boolean;
+  /** The seat in the wood the player takes (townsfolk leave it alone), null = none. */
+  claimRest(seat: ParkSeat | null): void;
   /** PARK TALK (e2e): the feet of the strollers that can be tapped now (px). */
   folkAt(): (Point & { who: number })[];
 }
@@ -75,6 +79,8 @@ interface Folk {
   /** ms left to stay (or to stay out of sight). */
   wait: number;
   seat: number;
+  /** Its seat by the campfire (null = none). */
+  log: ParkSeat | null;
   /** The floor point the next walk plans from (the stand cell of a seat, the gate when coming back in, else where it stands). */
   anchor: Point;
   /** PARK TALK: stops reached so far (the idle line pick). */
@@ -97,6 +103,10 @@ export function createParkLife(room: Room, day: number, opts: ParkLifeOpts = {})
   const grid = buildWalkGrid(room, [], parkShoreBlockers(room.w / U, room.h / U, U)); // L1: folk keep off the wet shore
   const group = new THREE.Group();
   group.name = 'park-life';
+  /** The whole park's floor (the way from the pond's gate to the campfire). */
+  let wide: NavGrid | null = null;
+  const wideGrid = (): NavGrid => (wide ??= buildWalkGrid(parkRoom(room), [], parkBlockers()));
+  let myRest: ParkSeat | null = null;
   const owner: number[] = plan.seats.map(() => NOBODY);
   const owned: { dispose(): void }[] = [];
   const animals = parkAnimals(group, WOODS.arrival.x - 1, WOODS.arrival.y, opts.petOut);
@@ -190,7 +200,7 @@ export function createParkLife(room: Room, day: number, opts: ParkLifeOpts = {})
   let nowMs = 0;
   /** Quiet while a line is out: an idle bubble never sits over the bobber and the catch. */
   const quiet = (): boolean => document.querySelector('#ui:is(.fishing, .catch-on)') !== null;
-  const idleTalk = (f: Folk, stop: 'pier' | 'bench' | 'stroll'): void => {
+  const idleTalk = (f: Folk, stop: 'pier' | 'bench' | 'stroll' | 'fire'): void => {
     const n = f.said++;
     let line = parkIdleLine(day, f.who, n, stop);
     if (line && stop === 'pier' && n % 2 === 0) line = opts.weighInLine?.(day * 31 + f.who * 7 + n) ?? line; // F-C: word of the weigh-in
@@ -198,7 +208,14 @@ export function createParkLife(room: Room, day: number, opts: ParkLifeOpts = {})
   };
 
   // ---------- Townsfolk ----------
-  const route = (from: Point, to: Point): Point[] => findPath(grid, from, to) ?? [from, to];
+  const gateIn = px(plan.gateIn);
+  const inGarden = (p: Point): boolean => p.y < room.h;
+  const route = (from: Point, to: Point): Point[] => {
+    if (inGarden(from) && inGarden(to)) return findPath(grid, from, to) ?? [from, to];
+    if (inGarden(from)) return [...route(from, gateIn), ...route(px(plan.outside), to)];
+    if (inGarden(to)) return [...route(from, px(plan.outside)), ...route(gateIn, to)];
+    return findPath(wideGrid(), from, to) ?? [from, to];
+  };
   const freeSeat = (k: number): number => {
     const free = owner.map((o, i) => (o === NOBODY ? i : -1)).filter((i) => i >= 0);
     return free.length ? free[k % free.length]! : -1;
@@ -214,7 +231,7 @@ export function createParkLife(room: Room, day: number, opts: ParkLifeOpts = {})
     c.root.traverse((o) => void (o.castShadow = false));
     group.add(c.root);
     cullDolls(c.root);
-    const f: Folk = { c, who, n: 1, leg: { kind: parkFirstLeg(who), wait: 0, k: who * 3 }, phase: 'stay', wait: 0, seat: NOBODY, anchor: px(plan.gateIn), said: 0 };
+    const f: Folk = { c, who, n: 1, leg: { kind: parkFirstLeg(who), wait: 0, k: who * 3 }, phase: 'stay', wait: 0, seat: NOBODY, log: null, anchor: px(plan.gateIn), said: 0 };
     // The opening picture: one already on a bench, one at the pier, the third walks in soon.
     const first = parkFirstLeg(who);
     if (first === 'bench') {
@@ -246,12 +263,15 @@ export function createParkLife(room: Room, day: number, opts: ParkLifeOpts = {})
   const nextLeg = (f: Folk): void => {
     if (f.seat >= 0 && owner[f.seat] === f.who) owner[f.seat] = NOBODY;
     f.seat = NOBODY;
+    f.log = null;
     let leg = parkLeg(day, f.who, f.n++);
     let kind: ParkLegKind = leg.kind;
     // Coming back in from the road: never straight out again.
     if (f.phase === 'hidden' && kind === 'out') kind = 'stroll';
     const seatI = kind === 'bench' ? freeSeat(leg.k) : -1;
     if (kind === 'bench' && seatI < 0) kind = 'stroll';
+    const logs = kind === 'fire' ? FIRE_SEATS.filter((s) => s !== myRest) : [];
+    if (kind === 'fire' && logs.length === 0) kind = 'stroll';
     leg = { ...leg, kind };
     f.leg = leg;
     const lead: Point[] = [];
@@ -260,7 +280,7 @@ export function createParkLife(room: Room, day: number, opts: ParkLifeOpts = {})
       f.c.pos = px(plan.outside);
       f.c.root.visible = true;
       lead.push(px(plan.outside));
-      f.anchor = px(plan.gateIn);
+      f.anchor = kind === 'fire' ? px(plan.outside) : gateIn;
     }
     const from = f.anchor;
     let path: Point[];
@@ -277,8 +297,19 @@ export function createParkLife(room: Room, day: number, opts: ParkLifeOpts = {})
         f.wait = leg.wait;
         idleTalk(f, 'bench');
       };
+    } else if (kind === 'fire') {
+      const s = logs[leg.k % logs.length]!;
+      f.log = s;
+      path = [...route(from, px(s.stand)), px(s)];
+      arrive = () => {
+        f.c.sit(px(s), s.yaw, PARK_SEAT_Y);
+        f.anchor = px(s.stand);
+        f.phase = 'stay';
+        f.wait = leg.wait;
+        idleTalk(f, 'fire');
+      };
     } else if (kind === 'out') {
-      path = [...route(from, px(plan.gateIn)), px(plan.outside)];
+      path = inGarden(from) ? [...route(from, gateIn), px(plan.outside)] : route(from, px(plan.outside));
       arrive = () => {
         f.c.root.visible = false;
         f.phase = 'hidden';
@@ -337,6 +368,10 @@ export function createParkLife(room: Room, day: number, opts: ParkLifeOpts = {})
         } else if (o === REMOTE) owner[i] = NOBODY;
       }
     },
+    restTaken: (seat) => folk.some((f) => f.log === seat),
+    claimRest(seat) {
+      myRest = seat;
+    },
     ducks: () => swim.map((s) => ({ x: s.x, z: s.z })),
     folkAt: () => folk.filter((f) => f.phase !== 'hidden' && f.c.root.visible).map((f) => ({ x: f.c.pos.x, y: f.c.pos.y, who: f.who })),
     pickFolk(ray, me) {
@@ -360,11 +395,8 @@ export function createParkLife(room: Room, day: number, opts: ParkLifeOpts = {})
       const f = best;
       return {
         say(text) {
-          if (me && !f.c.walking && !f.c.seated) {
-            const yaw = yawTo(f.c.pos, me);
-            f.c.face(yaw);
-            f.c.root.rotation.y = yaw;
-          }
+          if (f.c.walking) f.c.paused = true; // stops for you, walks on when the words are gone
+          if (me && !f.c.seated) f.c.face(yawTo(f.c.pos, me));
           if (f.phase === 'stay') f.wait = Math.max(f.wait, readingMs(text));
           bubbles.say(f.c.root, text, nowMs, true); // a tap: never waits (CALM PLACES 20 DEC)
         },
@@ -407,6 +439,7 @@ export function createParkLife(room: Room, day: number, opts: ParkLifeOpts = {})
       placeDucks(tAt);
       const ms = dt * 1000;
       for (const f of folk) {
+        if (f.c.paused) f.c.paused = bubbles.talking(f.c.root);
         if (f.phase === 'walk') {
           f.c.update(dt, t);
           continue;

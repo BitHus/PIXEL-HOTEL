@@ -470,7 +470,8 @@ describe('abuse cases', () => {
     expect((await send('POST', b, '/api/visit/report', 'x'.repeat(5000))).status).toBe(413);
     tick();
     for (let i = 0; i < 5; i++) expect((await send('POST', b, '/api/visit/report', { code: s.code, kind: 'other' })).status).toBe(200);
-    expect((await send('POST', b, '/api/visit/report', { code: s.code, kind: 'other' })).status).toBe(429);
+    const many = await send('POST', b, '/api/visit/report', { code: s.code, kind: 'other' });
+    expect([many.status, await json(many)]).toEqual([429, { error: 'rate_limited', waitMs: 60_000 }]);
     expect(db.prepare('SELECT kind, note FROM reports ORDER BY id').all()).toEqual([{ kind: 'room', note: 'rude  sign' }, { kind: 'other', note: '' }]); // D8: one line per room and kind
   });
   it('D8: the same report again is added to the open one, notes joined; a handled, full or day-old one starts a new line; 20 a day', async () => {
@@ -494,6 +495,9 @@ describe('abuse cases', () => {
       if ((await report('more')) === 200) ok++;
     }
     expect(ok).toBe(20);
+    tick();
+    const { waitMs } = await json<{ waitMs: number }>(await send('POST', b, '/api/visit/report', { code: s.code, kind: 'room' }));
+    expect(waitMs).toBeGreaterThan(23 * 3_600_000); // the day's limit, not the minute's
     now += 86_400_000;
     expect(await report('next day')).toBe(200);
     expect(notes()).toHaveLength(4);

@@ -19,7 +19,7 @@ import { emptyWorlds, foldWorld, lensWorld } from './realm/worldState.ts';
 import { findSpawn, groundAt } from './realm/terrain.ts';
 import { undoRealmLine } from './realm/undo.ts';
 import { readSave, toSaveText } from './save.ts';
-import { buyWorldLock, lockWorld, nameWorld, offerSeeds, seekWorld, worldChars, worldLockProblem, worldOverfull, worldReturns, worldsView } from './worlds.ts';
+import { buyWorldLock, lockHereProblem, lockWorld, nameWorld, offerSeeds, seekWorld, worldChars, worldLockProblem, worldOverfull, worldReturns, worldsView } from './worlds.ts';
 
 const T = 1_000_000;
 const top = (x: number, y: number, z: number): Face => ({ x, y, z, n: [0, 1, 0] }) as Face;
@@ -44,6 +44,16 @@ function lockOne(s: GameState): GameState {
   if (!r.ok) throw new Error(r.problem);
   return foldWorld(r.state)!;
 }
+
+it('the lock ghost and the lock itself give the same answer: home, wild, kept, all kept', () => {
+  const s = withWild();
+  const v = worldsView(s, 1, true);
+  const id = s.worlds.wild!.id;
+  expect([lockHereProblem(v, 0), lockHereProblem(v, id), lockHereProblem({ ...v, on: false }, id)]).toEqual(['lock_home', null, 'off']);
+  const kept = worldsView(lockOne(s), id, true);
+  expect(lockHereProblem(kept, id)).toBe('lock_there');
+  expect(lockHereProblem({ ...v, kept: Array.from({ length: v.keptMax }) }, id)).toBe('kept_max');
+});
 
 describe('offers and seeking', () => {
   it('three different kinds, the same until a world is sought, without a seed on the screen', () => {

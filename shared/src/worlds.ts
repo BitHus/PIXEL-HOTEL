@@ -228,16 +228,24 @@ export function buyWorldLock(state: GameState, at: number, on: boolean = WORLDS_
   return applyChange(state, { reason: 'catalog', gems: -WORLD_LOCK_GEMS, materials: { [WORLD_LOCK_ID]: 1 }, notFound: { [WORLD_LOCK_ID]: 1 }, note: `bought 1 ${WORLD_LOCK_ID}` }, at);
 }
 
+/** Why a lock has no use in the world the player stands in (`here` 0 = the home land), null = it may go down there. One rule for the ghost, the
+ *  question before placing and lockWorld. */
+export function lockHereProblem(v: { on: boolean; wild: { id: number } | null; kept: readonly unknown[]; keptMax: number }, here: number): 'off' | 'lock_home' | 'lock_there' | 'kept_max' | null {
+  if (!v.on) return 'off';
+  if (here === 0) return 'lock_home';
+  if (v.wild?.id !== here) return 'lock_there';
+  return v.kept.length >= v.keptMax ? 'kept_max' : null;
+}
+
 /**
  * Places the lock on a face of the WILD world a LENSED state looks at: the block stands there for good and the world is kept. The result is
  * still lensed (the API folds it back). `g` = that world's grid (the changed cell is written into it, as in placeRealmBlock).
  */
 export function lockWorld(state: GameState, g: RealmGrid, face: Face, at: number, body: RealmBody | null, on: boolean = WORLDS_ENABLED): { ok: true; state: GameState; cell: RealmCell; id: number } | { ok: false; problem: RealmProblem } {
-  if (!on) return refuse('off');
-  const wild = state.worlds.wild;
-  if (!state.lens) return refuse('lock_home');
-  if (!wild || wild.id !== state.lens.id) return refuse('lock_there');
-  if (state.worlds.kept.length >= WORLDS_KEPT_MAX) return refuse('kept_max');
+  const { wild, kept: had } = state.worlds;
+  const no = lockHereProblem({ on, wild, kept: had, keptMax: WORLDS_KEPT_MAX }, state.lens?.id ?? 0);
+  if (no) return refuse(no);
+  if (!wild) return refuse('lock_there');
   if ((state.player.materials[WORLD_LOCK_ID as MaterialId] ?? 0) < 1) return refuse('empty');
   const cell = placeCellOf(face);
   const problem = realmPlaceProblem(state.realm, g, cell, body, realmReachBonus(state.player));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { squareScene } from '@pixel-hotel/shared';
+import { plazaSpots, squareGrid, squareScene } from '@pixel-hotel/shared';
 import * as THREE from 'three';
 import { TOWN_POOL_CAP } from '@pixel-hotel/shared';
 import { createTownNight, GLOW_DAY_SHARE, gradeExposure, housePools, isNightSky, nightPools, poolGeometry, puddlePools, STAGE_EXPOSURE, TAVERN_DOOR, townDarkNow, townTarget, WINDOW_EVERY } from './townNight3d.ts';
@@ -110,6 +110,44 @@ describe('town night pools (TN1)', () => {
     expect(bakedGlow.color.r).toBeCloseTo(GLOW_DAY_SHARE);
     expect(sun.intensity).toBeCloseTo(townTarget(false, 12.5).sunI / STAGE_EXPOSURE.night);
     expect(gradeExposure(1)).toBe(STAGE_EXPOSURE.night);
+    n.dispose();
+  });
+  it('THE LAMPLIGHTER: at dusk the lamps he walks round wait for him; one he never reached lights once he is gone', () => {
+    const sc = new THREE.Scene();
+    sc.add(new THREE.HemisphereLight(), new THREE.DirectionalLight());
+    const parent = new THREE.Group();
+    sc.add(parent);
+    let hour = 17;
+    const n = createTownNight(parent, scene, 48, false, () => true, 36, () => hour);
+    const mine = plazaSpots(scene, squareGrid(scene)).lamps.map((l) => l.lamp);
+    expect(mine.length).toBeGreaterThan(2);
+    const glow = (p: { x: number; y: number }): number => {
+      for (const name of ['town-night-0', 'town-night-1']) {
+        const g = (parent.getObjectByName(name) as THREE.Mesh).geometry;
+        const [pos, col] = [g.getAttribute('position'), g.getAttribute('color')];
+        for (let i = 0; i < pos.count; i += 4) {
+          const [x, z] = [(pos.getX(i) + pos.getX(i + 2)) / 2, (pos.getZ(i) + pos.getZ(i + 2)) / 2];
+          if (Math.hypot(x - p.x / 32, z - 0.15 - p.y / 32) < 0.01) return col.getX(i);
+        }
+      }
+      throw new Error('no such lamp');
+    };
+    const run = (s: number, keeper: typeof mine | null): void => { for (let t = 0; t < s; t += 0.05) n.update(0.05, t, false, keeper); };
+    run(1, mine);
+    hour = 20;
+    run(60, mine);
+    expect(mine.map(glow).every((v) => v === 0)).toBe(true);
+    n.tend(mine[0]!);
+    run(1, mine);
+    const full = glow(mine[0]!);
+    expect([full > 0, glow(mine[1]!)]).toEqual([true, 0]);
+    n.tend(mine[0]!);
+    run(0.7, mine);
+    expect(glow(mine[0]!)).toBeLessThan(full * 0.5); // trimmed: it sinks ...
+    run(1.5, mine);
+    expect(glow(mine[0]!)).toBeCloseTo(full, 5); // ... and comes up again
+    run(1, null);
+    expect(glow(mine[1]!)).toBeGreaterThan(0);
     n.dispose();
   });
 });

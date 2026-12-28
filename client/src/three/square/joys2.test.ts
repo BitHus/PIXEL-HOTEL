@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import {
   clockLine, clockStrikes, flockArc, flockStartles, FLOCK_RUN_PX_S, FLOCK_UP, guardHail, GUARD_HAIL_RANK, hourStruck, LAMP_GAP_S, LAMP_FADE_S,
-  lampLevel, lampOrder, LAMPS_OFF_DARK, LAMPS_ON_DARK, stepLampRound, type LampRound,
+  CAT_FAR, CAT_FLICK_S, CAT_NEAR, CAT_TURN, catAsleep, catFlick, lampLevel, lampOrder, lampTrim, LAMP_TRIM_S, LAMPS_OFF_DARK, LAMPS_ON_DARK, stepCat, stepLampRound, type LampRound,
 } from './joys2.ts';
 
 describe('D27 the town clock (F8)', () => {
@@ -85,5 +85,28 @@ describe('D25 the gate guards hail a famous keeper', () => {
     expect(guardHail(GUARD_HAIL_RANK, 'Ada\'s Tavern', 0)).toContain('Ada\'s Tavern');
     expect(guardHail(6, '', 1)).toContain('the tavern');
     fc.assert(fc.property(fc.integer({ min: 4, max: 6 }), fc.integer(), (r, n) => typeof guardHail(r, 'X', n) === 'string'));
+  });
+});
+
+describe('the lamplighter and the bench cat', () => {
+  it('a lamp that waits stays dark until he is there; a burning one sinks and comes back', () => {
+    const r: LampRound = { lit: true, since: 60 };
+    expect(lampLevel(r, 0, false, Infinity)).toBe(0);
+    expect(lampLevel(r, 0, false, 59)).toBe(1);
+    expect(lampLevel(r, 0, true, Infinity)).toBe(1);
+    expect([lampTrim(Infinity), lampTrim(0), lampTrim(LAMP_TRIM_S)]).toEqual([1, 1, 1]);
+    expect(lampTrim(LAMP_TRIM_S / 2)).toBeLessThan(0.3);
+  });
+  it('the cat turns to you when you come near, flicks its tail once and goes back to its nap', () => {
+    let c = stepCat(catAsleep(), CAT_NEAR + 0.1, 2, 0.1);
+    expect([c.near, c.mix, catFlick(c.age)]).toEqual([false, 0, 0]);
+    c = stepCat(c, CAT_NEAR - 0.1, 2, 0.1);
+    expect(c.age).toBe(0);
+    for (let i = 0; i < 20; i++) c = stepCat(c, CAT_FAR - 0.1, 2, 0.1);
+    expect(c.turn).toBeCloseTo(CAT_TURN, 2); // its neck has an end
+    expect(c.age).toBeGreaterThan(CAT_FLICK_S);
+    expect(catFlick(c.age)).toBe(0);
+    for (let i = 0; i < 20; i++) c = stepCat(c, CAT_FAR + 0.1, 2, 0.1);
+    expect(c.mix).toBeLessThan(0.01);
   });
 });

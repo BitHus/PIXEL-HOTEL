@@ -43,6 +43,8 @@ import {
   stepMotion,
   pickTarget,
   placeCellOf,
+  bankWaterY,
+  WORLD_LOCK_ID,
   R_AIR,
   R_LAVA,
   R_WATER,
@@ -66,6 +68,7 @@ import {
   type RealmCell,
   type RealmGrid,
   type RealmMotion,
+  type RealmProblem,
   type RealmResult,
   type RealmState,
   type RealmTarget,
@@ -136,6 +139,8 @@ export interface RealmInputHooks {
   bonus(): number;
   /** OWN WORLDS: food crops on the player's other lands (one shared cap). */
   otherCrops?(): number;
+  /** OWN WORLDS: why a world lock has no use in this world (shared lockHereProblem), null = it may go down. */
+  lockProblem?(): RealmProblem | null;
   /** The frame clock (s). */
   clock(): number;
   /** True during the auto-hop pause after a place (clock s). */
@@ -591,11 +596,11 @@ export function createRealmInput3d(h: RealmInputHooks) {
     const fx = Math.floor(b.x), fy = Math.floor(b.y + 0.01), fz = Math.floor(b.z);
     let best: RealmCell | null = null;
     let score = Infinity;
-    for (let dx = -ROD_REACH; dx <= ROD_REACH; dx++) for (let dz = -ROD_REACH; dz <= ROD_REACH; dz++) for (const y of [fy - 1, fy, fy - 2]) {
-      if (getCell(g, fx + dx, y, fz + dz) !== R_WATER) continue;
+    for (let dx = -ROD_REACH; dx <= ROD_REACH; dx++) for (let dz = -ROD_REACH; dz <= ROD_REACH; dz++) {
+      const y = bankWaterY(g, fx + dx, fz + dz, fy);
+      if (y === null) continue;
       const s = Math.hypot(dx, dz) - (dx * w.facing.x + dz * w.facing.z) * 0.5;
       if (s < score) { score = s; best = { x: fx + dx, y, z: fz + dz }; }
-      break;
     }
     return best;
   }
@@ -892,7 +897,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     }
     // A seed on a young plant splices into it (the API's realmPlant): no refusal tag for 'taken' there.
     const splice = kind === 'seed' && realm.plants[realmKey(target)] !== undefined;
-    const problem = splice ? null : kind === 'seed' ? realmPlantProblem(realm, g, target, tool as SeedId, b, h.bonus(), h.otherCrops?.()) : realmPlaceProblem(realm, g, target, b, h.bonus());
+    const problem = splice ? null : kind === 'seed' ? realmPlantProblem(realm, g, target, tool as SeedId, b, h.bonus(), h.otherCrops?.()) : ((tool === WORLD_LOCK_ID && h.lockProblem?.()) || realmPlaceProblem(realm, g, target, b, h.bonus()));
     if (kind === 'seed') {
       fx.target(problem === null || problem === 'reach' ? target : null);
       if (!splice && h.rowCells && (problem === null || problem === 'reach')) showSweep(h.rowCells(target, b));

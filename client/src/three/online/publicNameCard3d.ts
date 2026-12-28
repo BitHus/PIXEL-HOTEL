@@ -7,6 +7,7 @@ import { newPublicNameProblem } from '@pixel-hotel/shared';
 import type { CloudApi } from '../../api/cloudApi.ts';
 import { el, textButton } from '../../ui/dom.ts';
 import type { HouseRulesGate } from '../../ui/houseRulesGate.ts';
+import { waitWords } from './waitText.ts';
 
 /** Same limits as the server (server/src/rooms.ts cleanPublicName). */
 export const PUBLIC_NAME_MIN_LEN = 3;
@@ -24,7 +25,7 @@ export function checkPublicName(text: string): { ok: true; name: string } | { ok
 }
 
 /** The line under the field for a refused name (local check or server answer). */
-export function publicNameErrorText(error: string): string {
+export function publicNameErrorText(error: string, waitMs?: number): string {
   switch (error) {
     case 'short':
       return `At least ${PUBLIC_NAME_MIN_LEN} letters or digits`;
@@ -41,7 +42,7 @@ export function publicNameErrorText(error: string): string {
     case 'public_name_set':
       return 'You already have a public name';
     case 'rate_limited':
-      return 'Too many tries. Wait a minute';
+      return `Too many tries. Wait ${waitWords(waitMs)}`;
     case 'network':
       return 'No connection to the server';
     case 'unauthorized':
@@ -129,7 +130,7 @@ export function createPublicNameCard(d: PublicNameCardDeps): PublicNameCard {
               return;
             }
           }
-          msg.textContent = publicNameErrorText(r.error);
+          msg.textContent = publicNameErrorText(r.error, r.waitMs);
         } finally {
           busy = false;
         }

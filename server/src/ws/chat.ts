@@ -143,7 +143,11 @@ export function createLiveChat(deps: {
       if (c.accountId === null) return send(c, { t: 'error', code: 'not_in_space' });
       const o = findMet(c, m.sid, t, m.lineId);
       if (!o) return send(c, { t: 'error', code: c.space ? 'no_member' : 'not_in_space' });
-      if (!reportsPerAccount.take(String(c.accountId), t) || !reportsPerDay.take(String(c.accountId), t)) return; // quiet: a report flood is dropped
+      const who = String(c.accountId);
+      if (!reportsPerAccount.take(who, t) || !reportsPerDay.take(who, t)) {
+        // A report flood is not stored; the player hears that it did not go out, and for how long.
+        return send(c, { t: 'report_refused', sid: o.sid, waitMs: Math.max(reportsPerAccount.waitMs(who, t), reportsPerDay.waitMs(who, t)) });
+      }
       const id = o.space;
       const lines = o.lines.filter((l) => exists.get(l.accountId) !== undefined); // S9: a deleted player's lines are gone
       const targetId = o.accountId;

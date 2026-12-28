@@ -448,6 +448,16 @@ export function waterCastOk(g: RealmGrid, body: Pick<WaterBody, 'surface'>, b: R
   return false;
 }
 
+/** The top water of a column a line can reach from feet at height `y`: on the level of the feet down to REALM_WATER_BANK_UP under the bank,
+ *  with nothing solid over it. Null = none. */
+export function bankWaterY(g: RealmGrid, x: number, z: number, y: number): number | null {
+  for (let wy = y; wy >= Math.max(1, y - 1 - REALM_WATER_BANK_UP); wy--) {
+    if (isWaterIdx(getCell(g, x, wy, z))) return wy;
+    if (isSolid(g, x, wy, z)) return null;
+  }
+  return null;
+}
+
 /** Blocks between two columns (how far a line flies). */
 export const castBlocks = (a: { x: number; z: number }, b: { x: number; z: number }): number => Math.hypot(a.x - b.x, a.z - b.z);
 

@@ -214,9 +214,11 @@ export class LiveSocket {
     if (this.canAct()) this.raw({ t: 'mute', sid, on });
   }
 
-  /** S3: report a member (and one of its lines). */
-  report(sid: number, kind: ChatReportKind, lineId?: number): void {
-    if (this.canAct()) this.raw(lineId === undefined ? { t: 'report', sid, kind } : { t: 'report', sid, kind, lineId });
+  /** S3: report a member (and one of its lines). False = it could not go out (no connection). */
+  report(sid: number, kind: ChatReportKind, lineId?: number): boolean {
+    if (!this.canAct()) return false;
+    this.raw(lineId === undefined ? { t: 'report', sid, kind } : { t: 'report', sid, kind, lineId });
+    return true;
   }
 
   /** F8 player card: ask the public profile of a member in my space (answer: { t: 'profile' } or error no_member / busy). */
