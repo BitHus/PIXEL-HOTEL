@@ -130,8 +130,8 @@ const PERFECT_FLECKS: [number, number, number][] = [[0.99, 0.91, 0.38], [0.98, 0
 const SERVED_FOAM_Y = 0.95;
 /** The round head of the cellar door (world units above the floor). */
 const CELLAR_DOOR_TOP = 2.2;
-/** The tap stand's height (models/chunky.ts tapStand): the pour glass stands on its foot. */
-const TAP_STAND_H = 1.04;
+/** The tap stand's height (models/tavernCraft.ts tapStand): the pour glass stands on its foot. */
+const TAP_STAND_H = 0.64;
 /** Standing this near (px) to a stand's middle, a press on its tap pours at once (the press never walks). */
 const AT_TAP_PX = 72;
 const [LEVER, SIDE] = [new THREE.Vector3(), new THREE.Vector3()];
