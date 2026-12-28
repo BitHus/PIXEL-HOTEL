@@ -85,7 +85,7 @@ for (const [tag, w, h] of [['phone', 360, 780], ['pc', 1280, 800]].filter(([t]) 
       const keep = s.items.filter((i) => i.roomId !== roomId || !['chair', 'table', 'bench', 'rug', 'sofa', 'bar_stool'].includes(i.typeId));
       let uid = Math.max(...s.items.map((i) => i.uid)) + 1;
       const x0 = Math.min(...bar.map((i) => i.x)) / 32;
-      const add = [['long_table', x0, row + 4], ['chair', x0 + 0.5, row + 5, 'up'], ['chair', x0 + 2.5, row + 5, 'up'], ['round_table', x0 + 5, row + 3], ['trestle_table', x0 + 4, row + 6], ['chair', x0 + 5, row + 7, 'up'], ['bar_stool', x0 + 1, row + 1, 'up']]
+      const add = [['long_table', x0, row + 4], ['chair', x0 + 0.5, row + 5, 'up'], ['chair', x0 + 2.5, row + 5, 'up'], ['round_table', x0 + 5, row + 3], ['trestle_table', x0 + 4, row + 6], ['chair', x0 + 5, row + 7, 'up'], ['bar_stool', x0 + 1, row + 1, 'up'], ['bar_stool', x0 + 2, row + 1, 'up'], ['rug', x0 - 4, row + 3], ['sofa', x0 - 4, row + 5, 'down'], ['bench', x0 - 4, row + 2, 'down']]
         .map(([typeId, x, y, facing = 'down']) => ({ uid: uid++, typeId, ownerId: s.player.id, roomId, x: x * 32, y: y * 32, facing, onItemUid: null }));
       api.commit({ ...s, items: [...keep, ...add], nextUid: uid, tavern: { ...s.tavern, open: false, guests: [] } });
       const items = await api.getItems();

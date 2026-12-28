@@ -3,12 +3,12 @@ import { BUILD_CELL, doorX, doorY, floorStyleAt, rectInsideFloor, type Room } fr
 import { tone } from './tones.ts';
 
 // 24 DEC (sheets herberg-zaal, herberg-leven): the house rug of the tavern: a stepped border and one pale line.
-// 28 DEC (owner: old tavern, less bright): walked-out madder, mud-brown border, undyed yarn; the shades of the faded wool in models/craft.ts.
+// 28 DEC (owner: old tavern, less bright): deep madder, a dull blue border, undyed yarn: darker than before, not brown.
 // Cells of a tenth by an eighth unit; [colour, from u, from v, wide, long], each patch lies a hair over the one before.
 const LONG = 39;
-const BORDER = tone('#5b4a3e');
-const YARN = tone('#a4947a');
-const MADDER = tone('#73403a');
+const BORDER = tone('#34486a');
+const YARN = tone('#c0ad8a');
+const MADDER = tone('#8a2f35');
 const WEAVE: readonly (readonly [THREE.Material, number, number, number, number])[] = [
   [BORDER, 1, 0, 17, LONG], [BORDER, 0, 3, 19, LONG - 6],
   [YARN, 2, 3, 15, LONG - 6], [YARN, 4, 1.5, 11, LONG - 3],

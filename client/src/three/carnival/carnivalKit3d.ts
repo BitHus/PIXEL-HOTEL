@@ -220,7 +220,7 @@ export const HEMP = tint('tan', 'steel', 0.3);
 const BULBS = ['warm', 'coral', 'warm', 'mint', 'warm', 'blue'] as const;
 /** A sagging hemp rope with lanterns, hung uneven, from a to b. */
 export function bulbString(p: P, a: V3, b: V3, sag = 0.35, seed = 0): void {
-  const n = Math.max(3, Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / 0.62));
+  const n = Math.max(3, Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / 1.05));
   const at = (k: number): V3 => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k - Math.sin(k * Math.PI) * sag, a[2] + (b[2] - a[2]) * k];
   const sh = new Sheet();
   for (let i = 0; i < n; i++) {

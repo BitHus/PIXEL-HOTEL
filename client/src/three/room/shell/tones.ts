@@ -17,8 +17,8 @@ export const BEAM = tone('#69462f', PAT.planks);
 export const RAIL = tone('#94683f', PAT.planks);
 /** The panelling under the rail: old brown oak, a step lighter than the beams (28 Dec: the red elm jumped out). */
 export const PANEL = tone('#745039', PAT.planks);
-/** Window shutters: the same oak with the last of a dull red paint. */
-export const SHUTTER = tone('#6e463a', PAT.planks);
+/** Window shutters: old blue-green paint. */
+export const SHUTTER = tone('#3f5d63', PAT.planks);
 /** Door leaves and other joinery. */
 export const BOARD = tone('#8a5a38', PAT.planks);
 export const BOARD_LIT = tone('#a87446', PAT.planks);
