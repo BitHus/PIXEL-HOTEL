@@ -2,13 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { addToStash, BREW_STILL_LINE, collectCook, createRoom, createNewPlayer, GUIDE_END_GIVE_UP_MS, GUIDE_END_TRYNEXT_MS, GUIDE_V2_NEW, GUIDE_V2_STEPS, guideV2CurrentAside, replayGuideV2, startCook, tickGuideV2, tutorialCookSupplies } from '@pixel-hotel/shared';
 import { DECORATE_AWAY, DECORATE_BUY, decorateLine } from './decorateTarget.ts';
 import { FIRST_GUEST_WAIT_LINE, firstGuestHint } from './firstGuestWait.ts';
-import { guideEndStep, restockStep, orderLeads, asideLine, cropGrowingLine, cropReadyAt, gardenStepsAside, goodsInHand, keptStep, stepStarted, BAG_WALL_LINE, type CookPhase, SERVE_FIRST_LINE, cellarReturn, cheerWord, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, guideCovered, guideTeaching, HANDS_ON_STEPS, turnipPrompt, LIST_ASIDE_LINE, listRow, panelMarkSelectors, recoverCookStep, SERVE_BEFORE_LEAVING_STEPS, SERVE_FIRST_HOLD_MS, serveBeforeLeaving, servableDrinkWaiting, servableOrderWaiting, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
+import { guideEndStep, restockStep, orderLeads, asideLine, cropGrowingLine, cropReadyAt, turnipReadyAt, gardenStepsAside, goodsInHand, keptStep, stepStarted, BAG_WALL_LINE, type CookPhase, SERVE_FIRST_LINE, cellarReturn, cheerWord, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, guideCovered, guideTeaching, HANDS_ON_STEPS, turnipPrompt, LIST_ASIDE_LINE, listRow, panelMarkSelectors, recoverCookStep, SERVE_BEFORE_LEAVING_STEPS, SERVE_FIRST_HOLD_MS, serveBeforeLeaving, servableDrinkWaiting, servableOrderWaiting, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
 
 describe('tutorial 10 Dec guide focus', () => {
   it('points upstairs only for work that needs the tavern', () => {
     const cellar = createRoom(1, 'cellar', 1, 1);
     expect(cellarReturn(cellar, 'pour')).toMatchObject({ kind: 'world', z: 0.5 });
     expect(cellarReturn(cellar, 'walk')).toBeNull();
+    // 28 DEC: the garden door is upstairs too
+    for (const id of ['land_walk', 'plant_turnip', 'punch', 'harvest_land']) expect(cellarReturn(cellar, id), id).toMatchObject({ kind: 'world' });
     expect(cellarReturn(createRoom(1, 'shop', 1, 1), 'pour')).toBeNull();
   });
 
@@ -282,6 +284,12 @@ describe('FIRST HOUR 23 DEC: a growing crop and a started step', () => {
     expect(gardenStepsAside(at(...grown), false, false)).toEqual([]);
     expect(asideLine('harvest_land')).toMatch(/growing/);
     expect(cropGrowingLine('1:20')).toContain('1:20');
+  });
+  it('28 DEC: the cooking counts down to the turnips, not to another crop that is grown sooner', () => {
+    const crops = [{ seed: 'potato_seed', readyAt: 40 }, { seed: 'turnip_seed', with: 'potato_seed', readyAt: 50 }, { seed: 'turnip_seed', readyAt: 90 }, { seed: 'turnip_seed', readyAt: 120 }];
+    expect(turnipReadyAt(crops)).toBe(90);
+    expect(turnipReadyAt(crops.slice(0, 2))).toBeNull();
+    expect(cropReadyAt(crops)).toBe(40); // any grown plant ticks the harvest
   });
   it('keeps the cooking on the card when the ale turns ready, until the dish is out', () => {
     const s = at(...grown, 'harvest_land');

@@ -13,6 +13,13 @@
   "landDoor": {"text":"Walk through the garden door in the kitchen","hint":"The garden door is the wooden gate in the kitchen's back wall: walk through it, your land is right outside."},
   "landDoorWhy": {"plant_turnip":"Garden door: plant your turnip seeds","punch":"Garden door: punch a block on your land","harvest_land":"Garden door: harvest your grown plant"},
   "_landPark": "TESTER 21 DEC: a land step while the player stands in the town park (no garden door there). text at most 8 words.",
+  "landBeach": {"text":"Go back to the square, then your tavern","hint":"Walk out by the town gate, where you came in, and into your tavern. Or tap Worlds and pick Your tavern. The garden door to your land is in its kitchen."},
+  "landAway": {"text":"Go to your tavern, then the garden door","hint":"Tap the glowing Worlds button and pick Your tavern. The garden door to your land is in its kitchen."},
+  "seedTrip": {
+    "square": {"text":"Buy turnip seeds at the Seed Barrow","hint":"The Seed Barrow has the green arched sign. Tap its counter, buy turnip seeds, then go back to your land."},
+    "tavern": {"text":"Go out the front door for turnip seeds","hint":"Walk to the front door and tap Out to the square. The Seed Barrow with the green arched sign sells turnip seeds."},
+    "away": {"text":"Tap Worlds: buy turnip seeds in town","hint":"Tap the glowing Worlds button and pick Castle Square. The Seed Barrow with the green arched sign sells turnip seeds."}
+  },
   "landPark": {"text":"Go back to the square, then your tavern","hint":"Walk out by the stone gate in the east and into your tavern, or tap Worlds and pick Your tavern. The garden door to your land is in its kitchen."},
   "_frontDoor": "FIRST HOUR 27 DEC: the square step points at the tavern's front door (target cell front_door). townDoorAway = its card line + hint while the player is not in the tavern (the Worlds button is the mark there); townDoorStocked = its line in the tavern when a potato or its seed is already in the bag. text at most 8 words.",
   "townDoorAway": {"text":"Tap Worlds, then the castle square","hint":"Tap the glowing Worlds button and pick Castle Square. The Seed Barrow there sells potato seeds for your next ale."},

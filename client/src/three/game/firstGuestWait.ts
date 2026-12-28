@@ -12,8 +12,9 @@ export interface FirstGuestView {
   renown: { renown: number };
 }
 
-const reopen = { line: 'Tap the CLOSED sign to let guests in' };
-const wait = { line: FIRST_GUEST_WAIT_LINE };
+// `hint` (28 DEC): the Hint button told to tap an order card that was not there yet.
+const reopen = { line: 'Tap the CLOSED sign to let guests in', hint: 'Your tavern is closed, so nobody comes in. Tap the sign to open it.' };
+const wait = { line: FIRST_GUEST_WAIT_LINE, hint: 'Nothing to do yet: a guest walks in and sits down. Then an order card shows up on your screen.' };
 
 export function firstGuestHint(stepId: string | null, inTavern: boolean, view: FirstGuestView | null) {
   if (!view || !firstGuestWaiting(stepId, inTavern, view)) return null;

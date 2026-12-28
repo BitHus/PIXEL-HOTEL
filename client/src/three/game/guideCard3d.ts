@@ -11,7 +11,7 @@ import { walkHint, walkLine } from './guideWalkText.ts';
 import { guideLaneBottom } from './guideLane3d.ts';
 import { autoFoldNow, autoFoldStep } from './guideAutoFold.ts';
 import { GO_TAVERN_LINE, guideDots, pillLine } from './guideDots.ts';
-import { asideLine, GUIDE_CHEER_MS, listRow } from './guideFocus.ts';
+import { asideLine, BACK_TO_TAVERN_HINT, GUIDE_CHEER_MS, listRow } from './guideFocus.ts';
 import { announceGuideLine, guideSpeaksUntil, guideUnfolded } from './guideVoice.ts';
 import { createGuideFace } from './guideFace.ts';
 import './guideCard3d.css';
@@ -143,6 +143,8 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
   let square: SquareTravelLine | null = null;
   /** LS3 (live smoke 8 Dec): a line that replaces the step's own while it cannot be done yet (the first guest has not ordered). */
   let override: string | null = null;
+  /** What Hint says with it (null = the step's own hint). */
+  let overrideHint: string | null = null;
   /** TUTORIAL 10 DEC CHEER: the happy word shown for a finished step (null = none). */
   let cheerText: string | null = null;
   let cheerWordNow = '';
@@ -289,6 +291,8 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
   let awayTimer = 0;
   /** ONE VOICE 23 DEC: an order card leads (guideFocus.ts orderLeads): the card is only the frog's face. */
   let quiet = false;
+  /** 28 DEC: another card speaks alone (the deed card on your land): only the face, the cheer too. */
+  let hush = false;
   function sayAway(travelling: boolean): void {
     if (!travelling) {
       window.clearTimeout(awayTimer);
@@ -300,7 +304,7 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
         draw();
       }, GUIDE_AWAY_SAY_MS);
     }
-    card.classList.toggle('g2-quiet', (awaySaid === 'said' || quiet) && !open && cheerText === null);
+    card.classList.toggle('g2-quiet', !open && (hush || ((awaySaid === 'said' || quiet) && cheerText === null)));
   }
 
   /** The card as the frog's speech bubble; the step's line, dots and lists wait. */
@@ -386,7 +390,7 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     tryBtn.hidden = !['pour', 'brew', 'cook'].every((id) => state.done.includes(id) || state.skipped.includes(id));
     skipBtn.title = 'Tap: skip this step. Hold: skip all the first steps.';
     // TESTER 3 DEC 2: a blank hint (missing or only spaces) never shows: no Hint button, no empty hint box.
-    const hintText = (square ? square.hint : bonus && cur && cur.id === bonus.stepId && phase === 'free' ? bonus.bonus.hint : cur ? walkHint(cur.id, moveModeOf(), guideV2Hint(cur.id), handOf(), touchNow()) : '')?.trim() ?? '';
+    const hintText = (square ? square.hint : goTavern ? BACK_TO_TAVERN_HINT : override !== null && overrideHint !== null ? overrideHint : bonus && cur && cur.id === bonus.stepId && phase === 'free' ? bonus.bonus.hint : cur ? walkHint(cur.id, moveModeOf(), guideV2Hint(cur.id), handOf(), touchNow()) : '')?.trim() ?? '';
     hintLine.hidden = !(open && hintOn && hintText !== '');
     hintLine.textContent = hintText;
     hintBtn.hidden = hintText === '';
@@ -466,16 +470,18 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
       square = line;
       if (last) draw();
     },
-    /** ONE VOICE: only the face while an order card gives the order. */
-    setQuiet(on: boolean): void {
-      if (on === quiet) return;
+    /** ONE VOICE: only the face while an order card gives the order; `alone` = also no cheer (the deed card is up). */
+    setQuiet(on: boolean, alone = false): void {
+      if (on === quiet && alone === hush) return;
       quiet = on;
+      hush = alone;
       if (last) draw();
     },
     /** LS3: a line in place of the step's own (null = the step's line); called every frame, redraws only when it changes. */
-    setOverride(line: string | null): void {
-      if (line === override) return;
+    setOverride(line: string | null, hint: string | null = null): void {
+      if (line === override && hint === overrideHint) return;
       override = line;
+      overrideHint = hint;
       if (last) draw();
     },
     /** TUTORIAL 10 DEC CHEER: a step was finished: the happy word shows for GUIDE_CHEER_MS, then the next step slides in. */

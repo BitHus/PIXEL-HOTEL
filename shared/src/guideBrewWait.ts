@@ -67,9 +67,20 @@ if (BREW_STILL_LINE.split(/\s+/).length > GUIDE_V2_TEXT_MAX_WORDS) throw new Err
  */
 export function barrelStateEvents(s: GuideV2State, brewCount: number, drinksInBag: boolean): string[] {
   const out: string[] = [];
+  // 28 DEC: a reload right after the first brew left 'Tap the barrel, then tap the root ale' over a full barrel.
+  if (canDoNow(s, BREW_WAIT_STEP) && brewCount > 0) out.push('brew_started');
   if (canDoNow(s, GUIDE_COLLECT_STEP) && brewCount === 0) out.push('brew_collected');
-  if ((canDoNow(s, GUIDE_LOAD_STEP) || out.length > 0) && !drinksInBag) out.push('tap_loaded');
+  if ((canDoNow(s, GUIDE_LOAD_STEP) || out.includes('brew_collected')) && !drinksInBag) out.push('tap_loaded');
   return out;
+}
+
+/**
+ * 28 DEC: turnips planted before the guide asked count (it sent the player off to buy new seeds). A replay asks for the planting again,
+ * unless no seeds are left to plant.
+ */
+export function gardenStateEvents(s: GuideV2State, plants: readonly { seed: string; with?: string }[], turnipSeeds: number): string[] {
+  if (!canDoNow(s, 'plant_turnip') || (s.paid?.includes('plant_turnip') && turnipSeeds > 0)) return [];
+  return plants.some((p) => p.seed === 'turnip_seed' && !p.with) ? ['turnip_planted'] : [];
 }
 
 /** True when the wait takes the pointer: the barrel is ready and no guide step can be done now (the step order points first). */
