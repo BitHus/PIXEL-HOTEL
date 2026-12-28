@@ -708,7 +708,9 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
       if (send) socket.walk(send.x, send.y);
     }
     const others = drawn.filter((a) => !a.self).length;
-    if (watchOfferDue({ watching: true, busy: d.visits?.ui.classList.contains('g2-lead') === true || d.visits?.panels.open != null, others, offered: offer.offered })) offer.show(seen);
+    // One card at a time: the guide, a panel or a New card (game/staging3d.ts) first.
+    const busy = d.visits?.ui.classList.contains('g2-lead') === true || d.visits?.panels.open != null || d.visits?.ui.querySelector('.stage3d:not([hidden])') != null;
+    if (watchOfferDue({ watching: true, busy, others, offered: offer.offered })) offer.show(seen);
   }
 
   // The Online card: status, public name, visit a room by public name, leave, open or close your own door.

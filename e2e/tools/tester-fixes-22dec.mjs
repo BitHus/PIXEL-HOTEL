@@ -164,7 +164,7 @@ try {
   await step('pillSquare', async () => {
     await page.evaluate(() => window.__ph3d.places.square().enter());
     await page.waitForTimeout(5000);
-    const ok = page.locator('.stage3d-ok:visible');
+    const ok = page.locator('.stage3d-ok:not(.stage3d-show):visible');
     const card = await ok.count() ? await page.locator('.stage3d-title').innerText() : null;
     if (card) await ok.click();
     await page.waitForTimeout(400);

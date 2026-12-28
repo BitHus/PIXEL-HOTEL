@@ -20,14 +20,13 @@ describe('T13C-4 New card vs the guide step', () => {
 });
 
 describe('T14-3 a New card that says Open Worlds waits for the Worlds disc', () => {
-  it('the crypt and the mine wait while the guide hides Worlds; the land (garden door, FH-B), the board and the park (walk there) do not', () => {
+  it('the crypt, the mine and the park wait while the guide hides Worlds; the land (garden door, FH-B) and the board do not', () => {
     expect(waitsForWorlds(stageStep('land').how, false)).toBe(false);
-    for (const id of ['crypt', 'mine'] as const) {
+    for (const id of ['crypt', 'mine', 'lake'] as const) {
       expect(waitsForWorlds(stageStep(id).how, false)).toBe(true);
       expect(waitsForWorlds(stageStep(id).how, true)).toBe(false);
     }
     expect(waitsForWorlds(stageStep('commissions').how, false)).toBe(false);
-    expect(waitsForWorlds(stageStep('lake').how, false)).toBe(false);
   });
 });
 

@@ -1,3 +1,5 @@
+- 28 Dec (local). Report this room: a visited room and the people in it can be reported from the Online card, also after its owner closed the door or sent you out. A banned player's room takes no visitors.
+- 28 Dec (local). First hour: Try next names places you never tried, New cards have Show me and say where the free tool is, and only one card shows at a time on the square.
 - 28 Dec (local). The great hearth has rounder, warmer stones and a bigger fire. The Hearthkeeper mantle has a lower collar, a continuous cloud hem.
 - 28 Dec (local). The Bone King's rewards stay safe even with a full bag. New gifts wait for their sender to sign back in. Closed taverns stay closed while away, and a second finger no longer interrupts reeling.
 - 27 Dec (bundle, not live yet): cloud save safety: a device that could not open the newer cloud save asks which game to keep, the question comes back when another device saved meanwhile, and a third open tab never costs your last seconds.
