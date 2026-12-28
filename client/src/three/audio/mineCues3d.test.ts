@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loudness } from '../../audio/loudnessMeter.ts';
 import { actCue } from './actionCues3d.ts';
 import { plantPat, uiTick, unripeNope, type CuePart } from './cues3d.ts';
-import { MINE_GAP_MS, mineCue, type MineCue } from './mineCues3d.ts';
+import { MINE_GAP_MS, MINE_TOAST, mineCue, type MineCue } from './mineCues3d.ts';
 
 const mid = (): number => 0.5;
 const db = (parts: readonly CuePart[]): number => loudness(parts) - loudness(uiTick());
@@ -22,6 +22,16 @@ describe('mine cues', () => {
     expect(tones('lanternOn').f1).toBeGreaterThan(tones('lanternOn').f0);
     expect(tones('lanternOff').f1).toBeLessThan(tones('lanternOff').f0);
     expect(tones('lanternOn', 1).f0).toBeGreaterThan(tones('lanternOn', 0).f0 * 1.3);
+  });
+});
+
+describe('the toast a mine cue speaks for', () => {
+  it('is its own and never another warning', () => {
+    for (const k of KINDS) {
+      for (const other of ['Too far', 'Gas! Step away!', 'Too hard: mithril needs a steel pickaxe. Bram forges one at The Square Anvil.', 'Bag full: that one stays on the ground.']) expect(MINE_TOAST[k].test(other), `${k} ${other}`).toBe(false);
+    }
+    expect(MINE_TOAST.chestLocked.test("The miners' chest is locked. Light every lantern first.")).toBe(true);
+    expect(MINE_TOAST.drink.test('+12 hp')).toBe(true);
   });
 });
 

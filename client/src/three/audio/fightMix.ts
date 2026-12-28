@@ -11,6 +11,7 @@ export class FightMix {
   private at = -Infinity;
   private swung = false;
   private impacts = 0;
+  private falls = 0;
   private any = false;
 
   /** Is a blow sounding right now? */
@@ -24,6 +25,7 @@ export class FightMix {
       this.at = nowMs;
       this.swung = false;
       this.impacts = 0;
+      this.falls = 0;
       this.any = false;
     }
     let delayS = 0;
@@ -33,7 +35,15 @@ export class FightMix {
       delayS = (this.swung ? 0.05 : 0) + this.impacts * 0.03;
       if (this.impacts > 0) gain = 0.6;
       this.impacts++;
-    } else if (this.any) delayS = rank === 'fall' ? 0.12 : 0.28;
+    } else {
+      if (this.any) delayS = rank === 'fall' ? 0.12 : 0.28;
+      if (rank === 'fall') {
+        // A second sound of the same death (the pot shatters, the kill sounds): a little later and softer.
+        delayS += this.falls * 0.04;
+        if (this.falls > 0) gain = 0.6;
+        this.falls++;
+      }
+    }
     this.any = true;
     return { delayS, gain };
   }

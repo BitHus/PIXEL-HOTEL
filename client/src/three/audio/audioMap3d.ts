@@ -13,7 +13,7 @@ export type CueSfx = (typeof CUE_SFX)[number];
 export type Sfx3d = CueSfx | TableSfx;
 type TableSfx =
   | 'step' | 'pourStart' | 'pourTick' | 'perfect' | 'poured' | 'coins' | 'serve' | 'arrive' | 'ready' | 'collect'
-  | 'punch' | 'harvest' | 'splice'
+  | 'punch' | 'harvest' | 'splice' | 'rustle'
   | 'chop' | 'treeFall' | 'cast' | 'splash' | 'scoop' | 'pourWater' | 'bite' | 'escaped' | 'reel' | 'catch'
   | 'findRare' | 'findUltra' | 'click' | 'confirm' | 'uiOpen' | 'uiClose' | 'door' | 'titleCoins' | 'hurt' | 'chestOpen';
 
@@ -38,6 +38,7 @@ export const SFX3D: Record<TableSfx, SfxSpec> = {
   punch: { sound: 'hit' },
   harvest: { sound: 'collect' },
   splice: { sound: 'found', rank: 'ultra_rare' },
+  rustle: { sound: 'rustle' }, // cloth: a curtain, the plush slime
   chop: { sound: 'hit' },
   treeFall: { sound: 'rustle' },
   cast: { sound: 'cast' },

@@ -28,7 +28,7 @@ import { ballKick, birdChirp, bubble, callBellDing, catPurr, caveDrip, plantPat,
 import { bitePlunge, fishSplash, landedFlourish, lineZing, nibblePlip, rodClick, rodCreak, strikeZing } from './fishCues3d.ts';
 import { footstep, placeSurface, type Surface } from './surfaces3d.ts';
 import { toastCue, watchToasts } from './uiCues3d.ts';
-import { MINE_GAP_MS, mineCue, type MineCue } from './mineCues3d.ts';
+import { MINE_GAP_MS, MINE_TOAST, mineCue, type MineCue } from './mineCues3d.ts';
 import { FightMix, type MixRank } from './fightMix.ts';
 import { cueMs, VoiceLimiter, type StartOpts } from './voiceLimiter.ts';
 import { TownBed } from './townBed.ts';
@@ -47,7 +47,7 @@ import { TOWN_PANEL_DUCK, TownClock, townCues, townHearing, townLoopTargets, typ
 const AMBIENCE_KEY = 'pixelhotel.ambience3d';
 /** A9: the music level while the travelling bard plays (his notes lead). */
 const BARD_MUSIC_DUCK = 0.4;
-/** A cue of its own speaks for the toast that comes with it: that soft note stays quiet this long (ms). */
+/** A mine cue speaks for its own toast (MINE_TOAST): that toast's note stays quiet if it shows within this long (ms). */
 const TOAST_QUIET_MS = 250;
 /** Length a plain 2D sound counts for in the voice limiter. */
 const PLAIN_SFX_MS = 250;
@@ -186,6 +186,7 @@ class Audio3d {
     const p = this.prefs;
     this.ambience = readAmbience();
     this.sound = new Sound(p.sound, p.volume, p.musicVolume, p.ambienceVolume);
+    this.sound.setAmbienceOn(this.ambience);
     this.sound.listenForFirstTap();
     // Mobile: some browsers (iOS) only let a touchend or click resume a suspended or interrupted context; unlock() is a no-op when running.
     const wake = (): void => this.sound?.unlock();
@@ -263,6 +264,7 @@ class Audio3d {
   }
   setAmbienceOn(on: boolean): void {
     this.ambience = on;
+    this.sound?.setAmbienceOn(on);
     try {
       localStorage.setItem(AMBIENCE_KEY, on ? '1' : '0');
     } catch {
@@ -296,12 +298,18 @@ class Audio3d {
 
   /** Plays a built cue when a voice is free (voiceLimiter.ts); noise parts with a start offset are scheduled. */
   private cue(parts: readonly CuePart[], opts: StartOpts & { bus?: SoundBus }): void {
-    if (!this.sound || !this.voices.tryStart(performance.now(), cueMs(parts), opts)) return;
+    this.tryCue(parts, opts);
+  }
+
+  /** As cue(); false when no voice was free or the gap had not passed. */
+  private tryCue(parts: readonly CuePart[], opts: StartOpts & { bus?: SoundBus }): boolean {
+    if (!this.sound || !this.voices.tryStart(performance.now(), cueMs(parts), opts)) return false;
     // Everything of the surroundings (Ambience and the barrel organ) has its own output: Sound fx at 0 leaves it playing.
     const bus = opts.bus ?? (opts.priority === 'ambient' ? 'amb' : 'fx');
     const now = parts.filter((p) => !p.at);
     if (now.length > 0) this.sound.playParts(now, bus);
     for (const p of parts) if (p.at) window.setTimeout(() => this.sound?.playParts([p], bus), p.at * 1000);
+    return true;
   }
 
   private readonly mix = new FightMix();
@@ -332,12 +340,9 @@ class Audio3d {
         return this.cue(orderKnock(Math.random), { key: 'order', gapMs: CUE_GAP_MS.order });
       case 'place':
         return this.cue(setDown(pitch ?? 0, Math.random), { key: 'place', gapMs: CUE_GAP_MS.pop });
-      case 'break': {
-        const parts = shatter(pitch ?? 0.3, Math.random);
-        const opts = { key: 'break', gapMs: CUE_GAP_MS.pop };
-        // A pot-like foe breaking on the blow that felled it comes after the blow.
-        return this.mix.busy(performance.now()) ? this.blow(parts, 'fall', opts) : this.cue(parts, opts);
-      }
+      // A pot-like foe breaks on the blow that fells it, so it is part of that blow (alone it plays at once, as it is).
+      case 'break':
+        return this.blow(shatter(pitch ?? 0.3, Math.random), 'fall', { key: 'break', gapMs: CUE_GAP_MS.pop });
       case 'plant':
         return this.cue(plantPat(Math.random), { key: 'plant', gapMs: CUE_GAP_MS.pop });
       case 'unripe':
@@ -408,7 +413,7 @@ class Audio3d {
     const parts = organBar(this.organBarN++);
     if (parts.length === 0) return;
     const lead = Math.max(0, start - now) / 1000;
-    this.cue(scaleParts(parts, gain).map((p) => (p.t === 'tone' ? { ...p, delay: (p.delay ?? 0) + lead } : p)), { key: 'organ', priority: 'ambient' });
+    this.cue(scaleParts(parts, gain).map((p) => (p.t === 'tone' ? { ...p, delay: (p.delay ?? 0) + lead } : p)), { key: 'organ', priority: 'ambient', bus: 'organ' });
   }
   private organNext = 0;
   private organBarN = 0;
@@ -417,7 +422,7 @@ class Audio3d {
   /** A toast's sound (uiCues3d toastCue). */
   private toastSound(text: string): void {
     const c = toastCue(text);
-    if (c !== 'fanfare' && c !== 'quest' && performance.now() < this.quietNoteUntil) return;
+    if (performance.now() < this.quietNoteUntil && this.quietToast?.test(text)) return;
     if (c === 'fanfare') this.sting(fanfare(), 'fanfare', CUE_GAP_MS.fanfare);
     else if (c === 'quest') this.sting(questDone(), 'quest', CUE_GAP_MS.quest);
     else if (c === 'error') this.cue(errorBuzz(), { key: 'error', gapMs: CUE_GAP_MS.error });
@@ -490,10 +495,12 @@ class Audio3d {
   }
 
   private quietNoteUntil = 0;
+  private quietToast: RegExp | null = null;
   /** GELUID34: the mine's finds and fixtures (mineCues3d.ts); `share` 0..1 = lanterns burning. */
   mine(kind: MineCue, share = 0): void {
+    if (!this.tryCue(mineCue(kind, Math.random, share), { key: `mine_${kind}`, gapMs: MINE_GAP_MS[kind] })) return;
     this.quietNoteUntil = performance.now() + TOAST_QUIET_MS;
-    this.cue(mineCue(kind, Math.random, share), { key: `mine_${kind}`, gapMs: MINE_GAP_MS[kind] });
+    this.quietToast = MINE_TOAST[kind];
   }
 
   /** C7: a rare or better drop appears in the crypt. */

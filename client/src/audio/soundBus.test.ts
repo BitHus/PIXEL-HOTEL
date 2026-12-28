@@ -30,6 +30,23 @@ describe('the two outputs', () => {
     expect(made).toEqual([]);
     expect(sound.output()).toBeNull();
   });
+  it('what is already scheduled shuts with its own slider', () => {
+    const sound = new Sound(true, 1, 0.4, 0.6);
+    const last = { amb: -1, organ: -1 };
+    const node = (k: keyof typeof last) => ({ gain: { setTargetAtTime: (v: number) => void (last[k] = v) } });
+    const inside = sound as unknown as { ctx: unknown; amb: unknown; organ: unknown };
+    inside.ctx = { state: 'running', currentTime: 0 };
+    inside.amb = node('amb');
+    inside.organ = node('organ');
+    sound.setAmbienceVolume(0);
+    expect(last.amb).toBe(0);
+    expect(last.organ).toBeGreaterThan(0);
+    sound.setAmbienceVolume(0.6);
+    sound.setAmbienceOn(false);
+    expect(last.amb).toBe(0);
+    sound.setMusicVolume(0);
+    expect(last.organ).toBe(0);
+  });
   it('the limiter takes back the make-up gain the node adds', () => {
     const trim = limiterTrim(LIMITER.threshold, LIMITER.ratio);
     expect(trim).toBeLessThan(1);

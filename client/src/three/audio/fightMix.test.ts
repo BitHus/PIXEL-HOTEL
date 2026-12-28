@@ -16,6 +16,14 @@ describe('one blow is laid out in time', () => {
     expect(fall.delayS).toBeLessThan(0.2);
     expect(m.place(1003, 'after').delayS).toBeGreaterThan(fall.delayS);
   });
+  it('two sounds of one death (a shattering pot and the kill) do not land together', () => {
+    const m = new FightMix();
+    m.place(0, 'swing');
+    const shatter = m.place(0, 'fall');
+    const kill = m.place(0, 'fall');
+    expect(kill.delayS).toBeGreaterThan(shatter.delayS);
+    expect(kill.gain).toBeLessThan(shatter.gain);
+  });
   it('a blow on its own, or a later one, is not held back', () => {
     const m = new FightMix();
     expect(m.place(0, 'impact')).toEqual({ delayS: 0, gain: 1 });
