@@ -207,12 +207,12 @@ describe('L7 (a) Ash Bowman', () => {
     expect(far.run.enemies[0]!.x - at.x).toBeGreaterThanOrEqual(BOWMAN_KEEP_MIN_PX);
   });
 
-  it('dies like any enemy: xp, a skeleton kill for the Book, and no arrow from a dead bowman', () => {
+  it('dies like any enemy: xp, its own kill in the Book, and no arrow from a dead bowman', () => {
     const p = blockCenter(5, 5);
     const run = dodgeRun({ at: p, enemies: [enemyAt(1, p.x + 30, p.y, 'ash_bowman', 1)] });
     const { run: end, log } = play(run, 20, { 0: [{ t: 'click_enemy', id: 1 }] });
     expect(end.enemies).toEqual([]);
-    expect(end.kills.skeleton).toBe(1);
+    expect(end.kills).toEqual({ ash_bowman: 1 });
     expect(end.xpGained).toBe(ENEMIES.ash_bowman.xp);
     expect(count(log, 'shot')).toBe(0);
   });

@@ -22,6 +22,7 @@ import { PlantBatch } from './plantBatch.ts';
 import { CropBeds } from './cropBed3d.ts';
 import { pageSearch } from '../../api/pageQuery.ts';
 import { brushedHosts, stageTurn, swayTilt, SWAY_MS, TURN_FX_MAX, turnPose, type TurnKind } from '../blocks/fieldLife.ts';
+import { giantShape } from './giantModels3d.ts';
 import { GIANT_SCALE, GIANT_SPARKLE_COLORS, giantAppearPose, giantBurstPose, giantHitPose, giantSparkle, type GiantPose } from './giantLook.ts';
 
 /** S4: ?plantbatch=0 draws every plant through InstancedParts as before (a kill switch and the before / after measure). */
@@ -75,6 +76,8 @@ let giantRingMat: THREE.MeshStandardMaterial | null = null;
 interface GiantView {
   outer: THREE.Group;
   body: THREE.Group;
+  /** The body's size at rest: a giant with its own shape is modelled at full size, else the ripe crop enlarged. */
+  size: number;
   sparkles: THREE.Mesh[];
   box: THREE.Box3;
   anim: { kind: 'appear' | 'hit'; age: number; share: number } | null;
@@ -84,9 +87,10 @@ function giantModel(seed: string, c: { x: number; y: number; z: number }): Giant
   outer.name = 'giantCrop';
   outer.position.set(c.x + 0.5, c.y + 1, c.z + 0.5);
   const body = new THREE.Group();
-  const model = plantModel(seed, 'full');
-  body.add(model);
-  body.scale.setScalar(GIANT_SCALE);
+  const own = giantShape(seed);
+  body.add(own ?? plantModel(seed, 'full'));
+  const size = own ? 1 : GIANT_SCALE;
+  body.scale.setScalar(size);
   body.rotation.y = ((c.x * 7 + c.z * 13) % 8) * 0.4;
   outer.add(body);
   giantRingMat ??= new THREE.MeshStandardMaterial({ color: hex('gold'), emissive: new THREE.Color(hex('butter')), emissiveIntensity: 0.9, roughness: 0.4 });
@@ -105,10 +109,10 @@ function giantModel(seed: string, c: { x: number; y: number; z: number }): Giant
   outer.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(body);
   box.expandByScalar(0.1);
-  return { outer, body, sparkles, box, anim: null };
+  return { outer, body, size, sparkles, box, anim: null };
 }
 function poseGiant(g: GiantView, p: GiantPose): void {
-  g.body.scale.set(GIANT_SCALE * p.sx, GIANT_SCALE * p.sy, GIANT_SCALE * p.sx);
+  g.body.scale.set(g.size * p.sx, g.size * p.sy, g.size * p.sx);
   g.body.rotation.z = p.rz;
   g.body.position.y = p.lift;
 }

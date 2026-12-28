@@ -5,13 +5,25 @@ import { inSeasonWindow, SEASONS, seasonAt, seasonForceFrom, seasonLookAt } from
 const day = (y: number, m: number, d: number, h = 0, min = 0): number => Date.UTC(y, m - 1, d, h, min);
 
 describe('ST3-1 seasons', () => {
+  it('JANUARY: the day after Midwinter the calm winter takes over and melts on 1 Feb; never two at once, no festival in it', () => {
+    const id = (...d: [number, number, number, number?, number?]) => seasonAt(day(...d))?.id ?? null;
+    expect([id(2027, 1, 5, 23, 59), id(2027, 1, 6, 0, 0), id(2027, 1, 7), id(2027, 1, 31, 23, 59), id(2027, 2, 1, 0, 0)]).toEqual(['midwinter', 'january', 'january', 'january', null]);
+    expect(id(2028, 1, 6)).toBe('january'); // every year
+    for (let d = 0; d < 366; d++) expect(SEASONS.filter((s) => inSeasonWindow(s, day(2027, 1, 1) + d * 86_400_000)).length).toBeLessThanOrEqual(1);
+    const l = seasonLookAt(day(2027, 1, 6))!;
+    expect(l.snow).toBeGreaterThan(0);
+    expect(l.festive).toBe(false);
+    expect(seasonLookAt(day(2027, 1, 5))!.festive).toBe(true);
+    expect(seasonForceFrom('?season=january')).toBe('january');
+  });
+
   it('Midwinter runs 15 Dec 00:00 UTC to 5 Jan 23:59 UTC, both ends inclusive, wrapping the new year', () => {
     expect(seasonAt(day(2026, 12, 14, 23, 59))).toBeNull();
     expect(seasonAt(day(2026, 12, 15, 0, 0))?.id).toBe('midwinter');
     expect(seasonAt(day(2026, 12, 25, 12))?.id).toBe('midwinter');
     expect(seasonAt(day(2027, 1, 1))?.id).toBe('midwinter');
     expect(seasonAt(day(2027, 1, 5, 23, 59))?.id).toBe('midwinter');
-    expect(seasonAt(day(2027, 1, 6, 0, 0))).toBeNull();
+    expect(seasonAt(day(2027, 1, 6, 0, 0))?.id).not.toBe('midwinter');
     expect(seasonAt(day(2026, 12, 2))).toBeNull();
     expect(seasonAt(day(2027, 7, 1))).toBeNull();
   });

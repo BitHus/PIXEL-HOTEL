@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { BUILD_CELL, paletteColor, type PaletteName, type Point } from '@pixel-hotel/shared';
 import { AnimalHerd } from '../animals/animalHerd.ts';
-import { FLOCK_FLIGHT_S, FLOCK_RADIUS, flockArc, flockStartles } from './joys2.ts';
+import { catAsleep, catFlick, FLOCK_FLIGHT_S, FLOCK_RADIUS, flockArc, flockStartles, stepCat } from './joys2.ts';
 import { CRUMB_PECK_CELLS, CRUMB_PULL_CELLS, waddleStep } from './secrets.ts';
 
 const CAP = 8;
@@ -150,6 +150,7 @@ export function createTownCritters(inp: CrittersInput): TownCritters {
   let sweeper: { x: number; y: number; yaw: number; sweep: number } | null = null;
   /** D27: where you were last frame (cells), to tell a walk through the flock from standing near it. */
   let lastMe: { x: number; z: number } | null = null;
+  let cat = catAsleep();
   /** D25: the crumb the pigeons go for (cells), null = none. */
   let crumbAt: { x: number; z: number } | null = null;
 
@@ -278,8 +279,11 @@ export function createTownCritters(inp: CrittersInput): TownCritters {
       // Cat: curled on its seat, the tail swaying, a slow look round.
       if (inp.cat) {
         const c = inp.cat;
-        const look = reduced ? 0 : Math.sin(t * 0.35) * 0.5;
-        herd.put('cat_curl', c.x, c.y, c.z, c.yaw, { step: look * 0.7, tail: reduced ? 0 : Math.sin(t * 1.6) * 0.25 }, 0.75);
+        // You come near: it turns its head (and a little of itself) to you and flicks its tail once.
+        cat = stepCat(cat, meU ? Math.hypot(meU.x - c.x, meU.z - c.z) : Infinity, meU ? Math.atan2(meU.x - c.x, meU.z - c.z) - c.yaw : 0, dt);
+        const see = reduced ? 0 : cat.mix * cat.turn;
+        const look = reduced ? 0 : Math.sin(t * 0.35) * 0.35 * (1 - cat.mix) + see * 0.8;
+        herd.put('cat_curl', c.x, c.y, c.z, c.yaw + see * 0.2, { step: look, tail: reduced ? 0 : Math.sin(t * 1.6) * 0.25 + catFlick(cat.age) }, 0.75);
       }
       settled(t, reduced);
       herd.end();

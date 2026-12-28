@@ -1,0 +1,205 @@
+/* LOOSE HUD (core/hud.ts; owner 28 Dec, proposal D): no box, plank or frame round the permanent HUD. Gems = icon + number beside the portrait;
+   Menu, Worlds and Build = three loose pixel icons under each other; the tavern's lantern hangs from the top edge, lit = open, dark = closed.
+   One ink rim and a soft shadow keep them readable on snow and on dark floors. Touch boxes are 46 px. */
+#ui {
+  --hud-ico: 46px;
+  --hud-ink: -1px -1px 0 #181425, 1px -1px 0 #181425, -1px 1px 0 #181425, 1px 1px 0 #181425, 0 2px 0 #181425, 0 0 5px rgba(24, 20, 37, 0.8);
+  --hud-shade: drop-shadow(0 0 1px rgba(24, 20, 37, 0.9)) drop-shadow(0 2px 3px rgba(24, 20, 37, 0.75));
+}
+
+/* ---------- the gems ---------- */
+#ui .hud3d-pill.hud3d-gems,
+#ui .hud3d-pill.hud3d-goldpill {
+  padding: 0 4px 0 2px;
+  gap: 5px;
+  background: none;
+  box-shadow: none;
+}
+#ui .hud3d-pill.hud3d-gems {
+  position: relative;
+  height: 46px;
+}
+#ui .hud3d-pill.hud3d-gems > :is(.pixel-icon, img) {
+  width: 32px;
+  height: 32px;
+  filter: var(--hud-shade);
+}
+#ui .hud3d-pill:is(.hud3d-gems, .hud3d-goldpill) .hud3d-pill-n {
+  font-size: 21px;
+  color: #fff;
+  text-shadow: var(--hud-ink);
+}
+#ui .hud3d-pill.hud3d-goldpill .hud3d-pill-n { color: #fee761; }
+#ui .hud3d-pill.hud3d-gems.long .hud3d-pill-n { font-size: 15px; }
+
+/* ---------- Menu, Worlds, Build ---------- */
+#ui#ui .hud3d-top .gm3d-btn,
+#ui#ui .hud3d-col:not(.run3d-corner) .icon-btn {
+  width: var(--hud-ico);
+  height: var(--hud-ico);
+  min-width: var(--hud-ico);
+  padding: 0;
+  border: 0;
+  border-image: none;
+  background: none;
+  box-shadow: none;
+  pointer-events: auto;
+  transform: none;
+}
+#ui#ui .hud3d-top .gm3d-btn:not([hidden]) {
+  display: grid;
+  place-items: center;
+}
+#ui#ui .hud3d-top .gm3d-btn::after { content: none; }
+#ui#ui :is(.hud3d-top .gm3d-btn, .hud3d-col:not(.run3d-corner) .icon-btn) > .pixel-icon {
+  width: 32px;
+  height: 32px;
+  image-rendering: pixelated;
+  filter: var(--hud-shade);
+  transition: transform 80ms ease-out;
+}
+#ui#ui :is(.hud3d-top .gm3d-btn, .hud3d-col:not(.run3d-corner) .icon-btn):active:not(:disabled) > .pixel-icon { transform: scale(0.88); }
+/* Its panel is open. */
+#ui#ui :is(.hud3d-top .gm3d-btn, .hud3d-col:not(.run3d-corner) .icon-btn).on > .pixel-icon {
+  filter: drop-shadow(0 0 1px #feae34) drop-shadow(0 0 4px rgba(254, 174, 52, 0.9));
+}
+#ui .hud3d-col:not(.run3d-corner) {
+  top: calc(4px + var(--hud-ico) + 2px + env(safe-area-inset-top));
+  right: calc(8px + env(safe-area-inset-right));
+  gap: 2px;
+}
+#ui#ui .hud3d-top .gm3d-btn::before {
+  top: 4px;
+  right: 4px;
+}
+
+/* ---------- the lantern ---------- */
+#ui .hud3d-signwrap {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+}
+#ui .hud3d-pill.hud3d-sign {
+  --lamp: 64px; /* the 32 px picture, twice */
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  width: max(72px, var(--lamp));
+  height: auto;
+  min-height: 44px;
+  padding: env(safe-area-inset-top) 0 0;
+  border-radius: 0 0 12px 12px;
+  background: none;
+  box-shadow: none;
+  touch-action: manipulation;
+  user-select: none;
+}
+#ui .hud3d-pill.hud3d-sign[hidden] { display: none; }
+#ui .hud3d-pill.hud3d-sign:active { transform: none; }
+#ui .hl-hang {
+  position: relative;
+  display: block;
+  width: var(--lamp);
+  height: calc(var(--lamp) + 4px);
+  transform-origin: 50% 0;
+}
+/* Three links from the top edge to the lantern's ring. */
+#ui .hl-chain {
+  position: absolute;
+  left: 50%;
+  top: -6px;
+  width: 8px;
+  height: calc(var(--lamp) * 0.094 + 13px);
+  margin-left: -4px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' shape-rendering='crispEdges'%3E%3Cpath fill='%23181425' d='M1 0h6v8H1z'/%3E%3Cpath fill='%238b9bb4' d='M2 1h4v6H2z'/%3E%3Cpath fill='%23181425' d='M3 2h2v4H3z'/%3E%3C/svg%3E") 0 100% / 8px 8px repeat-y;
+}
+#ui .hl-lamp {
+  position: absolute;
+  left: 0;
+  top: 4px;
+  width: var(--lamp);
+  height: var(--lamp);
+  image-rendering: pixelated;
+  filter: saturate(0.12) brightness(0.72) var(--hud-shade);
+  transition: filter 0.18s linear, transform 0.12s ease-out;
+}
+#ui .hud3d-sign.on .hl-lamp { filter: saturate(1) brightness(1.08) var(--hud-shade); }
+#ui .hl-hang::before {
+  content: '';
+  position: absolute;
+  inset: 0 -22px -14px;
+  background: radial-gradient(closest-side, rgba(255, 206, 130, 0.62), rgba(255, 180, 90, 0.26) 55%, rgba(255, 180, 90, 0));
+  opacity: 0;
+  transition: opacity 0.18s linear;
+  pointer-events: none;
+}
+#ui .hud3d-sign.on .hl-hang::before { opacity: 0.85; }
+#ui .hl-word {
+  margin-top: -3px;
+  font: 700 16px/16px var(--font), sans-serif;
+  white-space: nowrap;
+  color: #cfc6d2;
+  text-shadow: var(--hud-ink);
+}
+#ui .hud3d-sign.on .hl-word { color: #fff3d6; }
+#ui .hud3d-sign.holding .hl-lamp { transform: translateY(2px); }
+#ui .hl-hang.hl-swing { animation: hl-swing 1s ease-in-out both; }
+@keyframes hl-swing {
+  0%, 100% { transform: rotate(0); }
+  15% { transform: rotate(11deg); }
+  38% { transform: rotate(-8deg); }
+  60% { transform: rotate(5deg); }
+  80% { transform: rotate(-2deg); }
+}
+#ui .hud3d-sign:focus-visible { outline: 2px solid #feae34; outline-offset: -2px; }
+/* HOUSE ROARING (houseCheer3d.ts): the light burns wider. */
+body.house-roaring #ui .hud3d-sign.on .hl-hang::before { opacity: 1; transform: scale(1.25); }
+
+/* The night clock (and a rush score) stands right of the lantern, clear of the buttons. */
+#ui .hud3d-night:not([hidden]) {
+  top: calc(14px + env(safe-area-inset-top));
+  right: auto;
+  left: calc(100% + 2px);
+  transform: none;
+  max-width: 74px;
+  white-space: normal;
+}
+
+/* What is centred under the top bar starts below the lantern. The side panels and corners keep their place. */
+#ui.sign-on { --hud3d-top-h: 88px; }
+#ui.sign-on :is(.panel, .hud3d-col, .quest-card, .ch3d, .ch3d-handle) { --hud3d-top-h: 52px; }
+
+@media (max-width: 680px) {
+  #ui .hud3d-pill.hud3d-sign {
+    --lamp: 48px;
+    width: 56px;
+  }
+  #ui .hl-word { font-size: 15px; }
+  #ui .hud3d-signwrap { left: 54%; } /* room for the gems */
+  #ui.sign-on { --hud3d-top-h: 68px; --g2-top: 72px; }
+  #ui.sign-on :is(.quest-card, .ch3d, .ch3d-handle) { --hud3d-top-h: 68px; }
+}
+@media (max-width: 420px) {
+  /* The level badge sits on the portrait: its tap box grows to the left, off the gems. */
+  #ui .hud3d-lv::after { left: auto; right: 0; }
+  #ui .hud3d-pill.hud3d-gems { margin-left: 8px; }
+  /* The rare gold: small, left of the Menu. */
+  #ui .hud3d-top > .hud3d-pill.hud3d-goldpill:not([hidden]) {
+    position: absolute;
+    top: 0;
+    right: 48px;
+    height: 24px;
+    gap: 3px;
+  }
+  #ui .hud3d-pill.hud3d-goldpill .hud3d-pill-n { font-size: 14px; }
+  #ui .hud3d-pill.hud3d-goldpill > :is(.pixel-icon, img) { width: 20px; height: 20px; }
+  #ui .hud3d-pill.hud3d-goldpill::after { content: ''; position: absolute; inset: 0 0 -20px; }
+  #ui .hud3d-top:has(.hud3d-goldpill:not([hidden])) .hud3d-night:not([hidden]) { top: calc(30px + env(safe-area-inset-top)); }
+  /* The gems stand left of the hotel's place button now. */
+  #ui .hud3d-top:has(.hud3d-place:not([hidden])) { max-width: calc(100vw - 172px - env(safe-area-inset-left) - env(safe-area-inset-right)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #ui .hl-hang { animation: none !important; }
+  #ui .hl-lamp, #ui .hl-hang::before { transition: none; }
+}

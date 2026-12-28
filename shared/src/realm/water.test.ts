@@ -6,7 +6,7 @@ import { placeRealmBlock, writeRealmCell } from './place.ts';
 import { hitRealmBlock } from './punch.ts';
 import { newRealm } from './state.ts';
 import { flat, realmKit } from './testKit.ts';
-import { basinOf, changeLeaks, fillBucket, holdsWater, pourBucket, runoffAt, scoopTakes, waterBodyAt } from './water.ts';
+import { bankWaterY, basinOf, changeLeaks, fillBucket, holdsWater, pourBucket, runoffAt, scoopTakes, waterBodyAt } from './water.ts';
 import { realmWaterFlow } from './waterFlow.ts';
 import { world2 } from './gen2/world.ts';
 import { pondOf } from './pond.ts';
@@ -24,6 +24,15 @@ function hole() {
 }
 
 describe('the basin rule', () => {
+  it('a line reaches the top water from the level of the feet to two blocks over it, never through the ground', () => {
+    const g = hole();
+    setCell(g, 4, 3, 4, R_WATER);
+    expect([3, 4, 5, 6, 7].map((y) => bankWaterY(g, 4, 4, y))).toEqual([3, 3, 3, 3, null]);
+    expect(bankWaterY(g, 6, 4, 4)).toBeNull();
+    setCell(g, 4, 4, 4, R_STONE);
+    expect(bankWaterY(g, 4, 4, 5)).toBeNull();
+  });
+
   it('a dug hole is a closed basin; open air above the ground is not', () => {
     const g = hole();
     expect(basinOf(g, { x: 4, y: 3, z: 4 }).ok).toBe(true);

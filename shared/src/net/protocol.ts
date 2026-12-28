@@ -151,6 +151,8 @@ export type ApiErrorCode =
 
 export interface ApiError {
   error: ApiErrorCode;
+  /** rate_limited: ms until it may be tried again (some requests only). */
+  waitMs?: number;
 }
 
 // --- accounts ---

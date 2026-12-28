@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildWalkGrid, createRoom, doorX, findPath, isWater, type Point } from '@pixel-hotel/shared';
-import { DUCKS, duckAt, duckWater, PARK_WAITS, parkFirstLeg, parkLeg, parkShoreBlockers, type ParkLegKind } from './parkLife.ts';
+import { buildWalkGrid, createRoom, doorX, findPath, isWater, parkBlockers, parkRoom, WOODS, type Point } from '@pixel-hotel/shared';
+import { DUCKS, duckAt, duckWater, FIRE_SEATS, PARK_WAITS, parkFirstLeg, parkLeg, parkShoreBlockers, type ParkLegKind } from './parkLife.ts';
 import { parkPlan } from './parkPlan.ts';
 
 const room = createRoom(1, 'lakeside', 1, 1, 'lakeside');
@@ -66,8 +66,21 @@ describe('park life (L2e slice 2, look only)', () => {
         if (n > 0 && l.kind === 'out') expect(parkLeg(20_000, who, n - 1).kind).not.toBe('out');
       }
     }
-    expect([...seen].sort()).toEqual(['bench', 'out', 'pier', 'stroll']);
+    expect([...seen].sort()).toEqual(['bench', 'fire', 'out', 'pier', 'stroll']);
     expect([0, 1, 2].map(parkFirstLeg)).toEqual(['bench', 'pier', 'out']);
+  });
+
+  it('one townsperson goes to the campfire: its seats look at the fire and the way there from the gate is open', () => {
+    const kinds = (who: number) => new Set(Array.from({ length: 60 }, (_, n) => parkLeg(20_000, who, n).kind));
+    expect([0, 1, 2].map((w) => kinds(w).has('fire'))).toEqual([false, false, true]);
+    expect(FIRE_SEATS).toHaveLength(4);
+    const wide = buildWalkGrid(parkRoom(room), [], parkBlockers());
+    for (const s of FIRE_SEATS) {
+      const path = findPath(wide, px(plan.outside), px(s.stand));
+      expect(path, `${s.x},${s.z}`).not.toBeNull();
+      expect(Math.hypot(s.stand.x - WOODS.fire.x, s.stand.z - WOODS.fire.y)).toBeGreaterThan(1);
+    }
+    expect(findPath(wide, px(plan.gateIn), px(plan.outside))!.length).toBeLessThan(4);
   });
 
   it('the ducks stay on open water (never on land or the pier) all the way round', () => {

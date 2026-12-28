@@ -9,7 +9,7 @@ import { queueMaxOf, showTray } from './pitcher3d.ts';
 import { ORDERS_LEARN_RENOWN } from '../../ui/ordersStripLogic.ts';
 import { RAMP_START_TOAST } from './renownText.ts';
 import {
-  NO_GUEST, stoveBatchMaxOf, TRAY_MAX, trayFull, tapCards, tapOf, OVEN_UID, BARREL_REACH_PX, barrels, stoves, type DrinkId, type FoodId, type CropId, bagDishes, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestPatience, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
+  NO_GUEST, stoveBatchMaxOf, trayFull, tapCards, tapOf, OVEN_UID, BARREL_REACH_PX, barrels, stoves, type DrinkId, type FoodId, type CropId, bagDishes, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestPatience, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
   standPointFor, tapCapOf, stashPieces, stashPoint, houseGlance, innDoorSpots, supplyGoal, supplyHint, isRestock, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, isFoodId, firstGuestsPatient, secondTableOpen, tavernSeats, kitchenZone, type FurnitureItem, type GameAPI, type MaterialId, type MenuRowView, type Point, type Room,
   paletteColor,
   BAR_PATIENCE_WARN_MS,
@@ -313,10 +313,12 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   };
   const barLooks = new BarLooks3d(h.scene, room);
   // MIDWINTER LIGHTS: a candle on each table and a few guests in winter clothes, only while the season look is on (no light rig change).
+  // JANUARY 28 DEC: a calm winter keeps the warm clothes; the festival's candles are packed away.
   const candles = new TableCandles3d(h.scene, room);
   const season = await api.getSeason();
   guests.winter = season !== null;
-  candles.setSeason(season !== null);
+  const festive = season?.festive === true;
+  candles.setSeason(festive);
   // MIDWINTER FEAST: an order lights the next candle on that table; all three lit = tap them and raise a toast with the guests (a moment, no pay).
   const feast = new FeastCandles3d({
     scene: h.scene, candles, particles: h.particles, say: (text) => toast(text),
@@ -330,7 +332,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       guests.react(at, 8, 'cheer', FEAST_TOAST_MS);
     },
   });
-  feast.setSeason(season !== null);
+  feast.setSeason(festive);
   // D26 TAVERN MOMENTS: closing dims the room, opening lights the candles one by one; the tip jar on the bar (moments3d.ts).
   const moments = new TavernMoments3d({ scene: h.scene, room, ui: h.ui });
   let menuRows: readonly MenuRowView[] = [];
@@ -827,7 +829,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     toast,
     blocked: () => panels.panels.open !== null,
     atTap: (at) => {
-      if (me.c.walking || store.view.toTap || roomNow().id !== store.view.roomId || store.view.tray.length >= (store.view.trayMax ?? TRAY_MAX)) return null;
+      if (me.c.walking || store.view.toTap || roomNow().id !== store.view.roomId || trayFull(store.view, store.view.trayMax)) return null;
       const spot = tapAt(at);
       const c = spot && room.centreOf(spot.standUid);
       return spot && c && Math.hypot(me.pos.x - c.x, me.pos.y - c.y) <= AT_TAP_PX && tapOf(store.view.taps, spot.standUid, spot.slot) ? spot : null;
@@ -838,7 +840,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     coming: (at) => ((store.view.toTap === true && me.c.walking) || pourReady !== null) && (!goingFree() || !at || tapAt(at) !== null),
     standScreen: standAt,
     rimScreen: () => (pourScene.on ? h.toScreen(pourScene.rim(guestSpot)) : null),
-    more: (spot) => tapOf(store.view.taps, spot.standUid, spot.slot) !== undefined && store.view.tray.length < (store.view.trayMax ?? TRAY_MAX) && !store.view.toTap,
+    more: (spot) => tapOf(store.view.taps, spot.standUid, spot.slot) !== undefined && !trayFull(store.view, store.view.trayMax) && !store.view.toTap,
     gliding: () => pourScene.on && !pourScene.full,
     walking: () => me.c.walking,
     leave: () => void api.walk(me.pos),
@@ -873,7 +875,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   let freeTrip = false;
   const goingFree = (): boolean => (pourReady ? pourReady.guestId === NO_GUEST : freeTrip);
   async function pourAt(uid: number, slot: number): Promise<void> {
-    if (store.view.tray.length >= (store.view.trayMax ?? TRAY_MAX)) return void toast('Your tray is full. Serve a guest first.');
+    if (trayFull(store.view, store.view.trayMax)) return void toast('Your tray is full. Serve a guest first.');
     freeTrip = store.view.serveQueue.length === 0;
     if (!(await api.pourAt(uid, slot)) && !store.view.toTap && !pour.waiting) toast('Finish serving first.');
   }

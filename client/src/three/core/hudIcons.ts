@@ -38,7 +38,7 @@ export const HUD_ICON = {
   // HUD CUT (owner 2 Dec): the emote wheel's Menu tile (the round emote button left the right column).
   emotes: 'smile',
   // EV3-1 MIDWINTER LIGHTS: the event card's Menu tile (shown only while the festival runs).
-  midwinter: 'lantern',
+  midwinter: 'midwinter', // the pine bough: a lantern on the HUD means open or closed (28 Dec)
   // GP3-1 TRY NEXT: the card's Menu tile.
   tryNext: 'firststeps',
   // WG8 POND STOCKING: the Pond card's Menu tile.

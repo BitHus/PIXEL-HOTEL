@@ -541,6 +541,14 @@ export function cropModelForSeed(seed: string, stage: CropStage): THREE.Group | 
   return id ? cropModel(id, stage) : null;
 }
 
+/** A triangle list in the shared crop materials (the giants, realm/giantModels3d.ts); `glow` = its glowing part, lit like the ripe crop's. */
+export function cropMeshes(body: Soup, glow: Soup, id: string): THREE.Mesh[] {
+  const out = [new SoftPart().soup(body).mesh(MAT())];
+  const lit = GLOWING[`${id}:full`];
+  if (lit && glow.pos.length) out.push(new SoftPart().soup(glow).mesh(cropGlow(lit[0], lit[1])));
+  return out;
+}
+
 /** The crop model for one stage (y 0 = soil or block top), or null for an unknown id. Builds new geometry: cache it (plants3d.ts does).
  *  R2: the ripe model is drawn RIPE_GROW bigger (capped so it stays inside the cell). */
 export function cropModel(id: string, stage: CropStage): THREE.Group | null {
@@ -548,9 +556,7 @@ export function cropModel(id: string, stage: CropStage): THREE.Group | null {
   const root = new THREE.Group();
   root.name = `crop:${id}:${stage}`;
   const { body, glow } = sheetCrop(id, stage);
-  root.add(new SoftPart().soup(body).mesh(MAT()));
-  const glowing = GLOWING[`${id}:${stage}`];
-  if (glowing && glow.pos.length) root.add(new SoftPart().soup(glow).mesh(cropGlow(glowing[0], glowing[1])));
+  root.add(...cropMeshes(body, stage === 'full' ? glow : { pos: [], nrm: [], col: [] }, id));
   return root;
 }
 

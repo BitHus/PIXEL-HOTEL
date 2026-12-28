@@ -15,7 +15,7 @@ import { mergeGains,
   catchUpTavern, stepTavern, collectBrew, upgradeRoom,
   feedDucks,
   configForChoice, SAVE_BACKUP_KEY, START_CROPS, applyChange, cleanChatText, createNewPlayer, pickUpItem, readSave,
-  levelCard, type LevelCard, saveKey, saveSummary, arrangeState, learnDue, type PotResult, type RecipeBookView, type StepsClaimed, hotbarToBag, moveSlot, toSaveText, type BookClaim, type TrophyRow, type QuestBoard, type SurveyBoard, type SkillsView, type GainList, type BarId, type GearId, type MineGearId,
+  levelCard, type LevelCard, saveKey, saveSummary, arrangeState, learnDue, type PotResult, type RecipeBookView, type StepsClaimed, hotbarToBag, moveSlot, toSaveText, type BookClaim, type TrophyClaim, type TrophyRow, type QuestBoard, type SurveyBoard, type SkillsView, type GainList, type BarId, type GearId, type MineGearId,
   type PackOpenResult, type BlockResult, type ToyResult, type CastPlan, type FishBait, type ChopUpdate, type FishInput, type FishSession,
   type FishUpdate, type FishChestMemo, type LakesideView, type BookTab, type FarmView, type FoodId, type StirGrade, type SeedId, type DungeonInput,
   type DungeonRun, type DailyCryptView, type RunUpdate, type RunView, type ShopGearId, type MaterialId, type TavernClientEvent,
@@ -413,14 +413,14 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async dungeonAdvance(dtMs: number): Promise<RunUpdate | null> { return dungeonApi.dungeonAdvance(this, dtMs); }
   async dungeonPause(): Promise<void> { return dungeonApi.dungeonPause(this); }
   async dungeonResume(): Promise<void> { return dungeonApi.dungeonResume(this); }
-  async craft(recipeId: string): Promise<GainList | null> { return dungeonApi.craft(this, recipeId); }
+  async craft(recipeId: string, madeBefore = 0): Promise<GainList | null> { return dungeonApi.craft(this, recipeId, madeBefore); }
   async benchTry(slots: readonly BenchSlot[]): Promise<BenchTryResult | null> { return dungeonApi.benchTry(this, slots); }
   async buyGear(id: ShopGearId): Promise<GainList | null> { return dungeonApi.buyGear(this, id); }
 
   // ---------- The mine and the forge (step 9c) ----------
 
   async mineStart(depth?: number): Promise<DungeonRun | null> { return dungeonApi.mineStart(this, depth); }
-  async smelt(bar: BarId): Promise<GainList | null> { return dungeonApi.smelt(this, bar); }
+  async smelt(bar: BarId, madeBefore = 0): Promise<GainList | null> { return dungeonApi.smelt(this, bar, madeBefore); }
   async forge(piece: GearId | MineGearId): Promise<GainList | null> { return dungeonApi.forge(this, piece); }
 
   // ---------- The farm and cooking (step 9b) ----------
@@ -588,7 +588,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async setTreasure(id: string | null): Promise<boolean> { return progressApi.setTreasure(this, id); }
   async claimBookReward(tab: BookTab, percent: number): Promise<BookClaim | null> { return progressApi.claimBookReward(this, tab, percent); }
   async getTrophies(): Promise<TrophyRow[]> { return progressApi.getTrophies(this); }
-  async claimTrophy(id: string): Promise<{ ok: true; typeId: string } | null> { return progressApi.claimTrophy(this, id); }
+  async claimTrophy(id: string): Promise<TrophyClaim | null> { return progressApi.claimTrophy(this, id); }
   async getSkills(): Promise<SkillsView> { return progressApi.getSkills(this); }
   async buySkill(id: string): Promise<SkillsView | null> { return progressApi.buySkill(this, id); }
   async unlearnSkill(id: string): Promise<SkillsView | null> { return progressApi.unlearnSkill(this, id); }

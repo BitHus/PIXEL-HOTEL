@@ -23,12 +23,13 @@ import {
   guideAutoEvents, guideBrewWait, brewWaitPoints, type BrewWait, guideStock, guideWaiting, newEntries, pointsFree, travelGuide, squarePointerAt, xpForNextLevel,
   barrelStateEvents, gardenStateEvents, goodsPrice, seedTrip, townSeedTrip, townStepDone, barrelStepsAside, BREW_STILL_LINE, brewClock, GUIDE_COLLECT_STEP, guideV2CurrentAside, LAND_DEED_KEY, GUIDE_TURN_STEP, skipTurnStep, turnAdd, turnedEnough, turnStepLapses, guideV2CanDoNow, landDeedDue, onOwnLand, isDrinkId, isFoodId,
   GUIDE_FIRST_SEED_KEY, GUIDE_FROG_MS, GUIDE_STUCK_MS, GUIDE_V2_SEED_STEP, firstSeedPityStep, firstSeedPityUndo, isSeedId, parseFirstSeedPity, serializeFirstSeedPity,
-  FROG_BEAT_IDS, GUIDE_HEARTH_STEP, GUIDE_V2_IDS, frogBeatDue, frogBeatOver, frogChat, hearthCold, tellFrogBeat,
+  FROG_BEAT_IDS, GUIDE_HEARTH_STEP, GUIDE_V2_IDS, frogBeatDue, frogBeatHere, frogBeatOver, frogChat, hearthCold, tellFrogBeat,
   bookLandOn, guideTaught, landFacts, withoutHintRows,
   type FirstTenStep, type GainList, type SurpriseTier, type FurnitureItem, type GameAPI, type GuideStock, type Player, type Room, type RoomKind, type TavernView,
   jewelMadeLine,
   SEVENFOLD,
   CARNIVAL_ROOM_ID, CASTLE_ROOM_ID, SOUTH_BEACH_ROOM_ID, type StageId,
+  type MixHarvest,
 } from '@pixel-hotel/shared';
 import { browserStorage } from '../../api/saveStorage.ts';
 import { everyMs } from './frameClock.ts';
@@ -69,8 +70,8 @@ import { type FirstGuestView, firstGuestHint } from './firstGuestWait.ts';
 import type { HudIcon } from '../core/hudIcons.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
 import { createBookPanel } from '../../ui/bookPanel.ts';
-import { discoverySheet, knownMixes } from '../../ui/bookMixes.ts';
-import { showSpliceCard } from './spliceCard3d.ts';
+import { discoverySheet, knownMixes, nextMixOf } from '../../ui/bookMixes.ts';
+import { discoveryText, showSpliceCard } from './spliceCard3d.ts';
 import './mixNext.css';
 import '../../ui/bookLand.css';
 import '../../ui/bookRoad.css';
@@ -96,6 +97,8 @@ import { moneyWords } from '../../ui/moneyWord.ts';
 
 export interface Progress3dHooks {
   api: GameAPI;
+  /** W4: may new blocks go in rooms (the API's roomBlocks; false = one-world mode)? The Book's seed hints follow it. */
+  roomBlocks?: () => boolean | undefined;
   ui: HTMLElement;
   panels: Panels;
   toast: Toast;
@@ -214,7 +217,7 @@ export function setupProgress3d(h: Progress3dHooks) {
         const seenBefore = (await api.getPlayer()).seen;
         const gained: GainList = [];
         for (let i = 0; i < qty; i++) {
-          const ok = await api.craft(recipe.id);
+          const ok = await api.craft(recipe.id, made);
           if (!ok) break;
           popups.show(ok);
           gained.push(...ok);
@@ -251,7 +254,7 @@ export function setupProgress3d(h: Progress3dHooks) {
       void (async () => {
         let made = 0;
         for (let i = 0; i < qty; i++) {
-          const ok = await api.smelt(bar);
+          const ok = await api.smelt(bar, made);
           if (!ok) break;
           popups.show(ok);
           made++;
@@ -343,7 +346,7 @@ export function setupProgress3d(h: Progress3dHooks) {
       }
       await after();
     });
-  }, { land: bookLandOn(lifeFlags()), collect, ...(trophies ? { trophies } : {}) });
+  }, { land: bookLandOn(lifeFlags()), roomBlocks: () => h.roomBlocks?.(), collect, ...(trophies ? { trophies } : {}) });
   trophies?.attach(book);
   startLandSightings(() => Date.now()); // LW13: critters and weather seen on the land (this device only; behind ?life=1)
   // A pickup can immediately offer Hotbar. Keep the harvest shortcut independent of that toast.
@@ -362,10 +365,13 @@ export function setupProgress3d(h: Progress3dHooks) {
   const canShowMix = () => stageOpen('book') && panels.open === null && !h.menuOpen() && !h.runOn();
   let harvest = 0;
   ui.addEventListener('new-mix', async event => {
-    const key = (event as CustomEvent<string>).detail;
-    // D18 H12: the first harvest of a new pair names its seed on a card with a drum roll (not in a run; the Book gate is separate).
+    const { key, mix } = (event as CustomEvent<{ key: string; mix?: MixHarvest }>).detail;
+    // D18 H12: the first harvest of a new pair names what it made on a card with a drum roll (not in a run; the Book gate is separate).
     const found = key ? knownMixes([key])[0]?.result : undefined;
-    if (found && !h.runOn()) showSpliceCard(ui, found);
+    if (found && !h.runOn()) {
+      const got = mix ?? { result: found, seeds: 0, item: null, qty: 0 };
+      showSpliceCard(ui, discoveryText(got), api.getPlayer().then((p) => nextMixOf(found, p, got.seeds > 0)));
+    }
     if (!key || !canShowMix()) return;
     const here = placeKey();
     const ticket = ++harvest;
@@ -1164,7 +1170,10 @@ export function setupProgress3d(h: Progress3dHooks) {
     const was = talk.talking;
     const due = v2On() && (v2.told?.length ?? 0) < FROG_BEAT_IDS.length ? frogBeatDue(v2.told ?? [], { current: stepId, done: v2.done, order: GUIDE_V2_IDS }) : null;
     if (talk.beat !== null && frogBeatOver(talk.beat, [...v2.done, ...v2.skipped])) talk.drop();
-    talk.tick(now, due, calm, inOwn, guest);
+    // 28 DEC: a talk about the garden also comes on your land (not while the deed card speaks there).
+    const id = talk.beat ?? due?.id;
+    const here = id === undefined ? inOwn : frogBeatHere(id, { tavern: inOwn, land: (h.inRealm?.() ?? false) && h.runOn() === null && !deed.shown });
+    talk.tick(now, due, calm, here, guest);
     ui.classList.toggle('g2-talking', talk.talking); // ONE VOICE: the guest's card comes when he has ended his sentence
     if (!talk.talking) talkAt = null;
     else {

@@ -38,8 +38,9 @@ export const GIANT_PLANT_SPAN_MS = 10 * 60_000;
 export const GIANT_HITS = 5;
 /** FV9: extra crops on top of the giant roll (the plan's '+1 rainbow crop' until crop quality exists). */
 export const GIANT_BONUS_ITEMS = 1;
-/** FV9 (FV-Q4): the crops that can merge into a giant (a ripe 3 x 3). OWNER OPEN list. */
-export const GIANT_CROPS = ['pumpkin_seed', 'sunmelon_seed'] as const;
+/** FV9 (FV-Q4): the crops that can merge into a giant (a ripe 3 x 3). OWNER OPEN list; 28 Dec: five more (each its own shape in
+ *  client three/realm/giantModels3d.ts), all rare or ultra rare, so giantYield keeps the same two ratios. */
+export const GIANT_CROPS = ['pumpkin_seed', 'sunmelon_seed', 'brown_cap_seed', 'glowcap_spore', 'berry_seed', 'butter_squash_seed', 'emberroot_seed'] as const;
 /** FV9: crops a giant rolls; it gives max(this roll, the nine plain harvests' crops) + GIANT_BONUS_ITEMS, so it is never worse; no gems. */
 export const GIANT_ITEMS = { min: 9, max: 15 } as const;
 /** FV20 test limit (plan number), OWNER OPEN: a giant gives at most this x the items of the 9 plain harvests it replaces. */

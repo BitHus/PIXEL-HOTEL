@@ -128,7 +128,8 @@ describe('the first goal: company at the table (or a second table)', () => {
     expect(need(asked)).toEqual({ missing: 2, buy: 2 });
     expect(need(one)).toEqual({ missing: 1, buy: 1 });
     expect(need({ ...one, items: [...one.items, { ...at(9003, 0, 0, 'up'), roomId: null }] })).toEqual({ missing: 1, buy: 0 });
-    expect(need(two)).toEqual({ missing: 0, buy: 0 });
+    expect(need(two), 'enough chairs: the goal goes at once, not when a guest says thanks').toBeNull();
+    expect(need(withSecond(asked)), 'a second table counts too').toBeNull();
     expect(need(createNewPlayer(undefined, 0))).toBeNull();
     expect(seatedTables(two.items, tavernSeats(two.items, two.tavern.roomId), COMPANY_SEATS)).toBe(1);
     expect(step(two)!.text).toBe(SECOND_TABLE_THANKS);

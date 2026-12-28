@@ -53,6 +53,7 @@ describe('watcherView', () => {
       { t: 'chat_refused', reason: 'off' },
       { t: 'mute_state', sid: 1, on: true },
       { t: 'reported', sid: 1 },
+      { t: 'report_refused', sid: 1, waitMs: 5 },
     ];
     for (const m of none) expect(watcherView(m)).toBeNull();
   });

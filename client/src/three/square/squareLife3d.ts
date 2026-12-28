@@ -231,10 +231,11 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
   const cellFree = (c: number, r: number): boolean => c >= 0 && r >= 0 && c < grid.cols && r < grid.rows && !grid.blocked[r * grid.cols + c];
   const night = createTownNight(parent, scene, grid.cols, wx === 'rain' || wx === 'drizzle', cellFree, grid.rows);
 
-  // TN2: animals and carried things. Benches of the town data: the last one holds the cat, the others can seat a townsfolk.
+  // TN2: animals and carried things. Benches of the town data: the one in the open market holds the cat (28 Dec: the last one lay
+  // behind a house, nobody ever saw it), the others can seat a townsfolk.
   const benches = TOWN.props.filter((p) => p.kind === 'bench');
-  const catBench = benches.length > 1 ? benches[benches.length - 1]! : null;
-  const seats = catBench ? benches.slice(0, -1) : benches;
+  const catBench = benches.find((b) => b.col === 12 && b.row === 26) ?? null;
+  const seats = benches.filter((b) => b !== catBench);
   const seatTaken = new Set<number>();
   const fr = fountainRect();
   const roosts: { x: number; z: number }[] = [];
@@ -261,7 +262,7 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
 
   // SQ9 PLAZA LIFE BY THE HOUR: the hour roles (gate guards, crier, busker, lamplighter), the fountain rim seats, the ways in and out.
   const spots = plazaSpots(scene, grid);
-  const roles = createPlazaRoles({ group, spots, bubbles, path: (a, b) => squarePath(scene, a, b, grid), me: () => town.me?.() ?? null, news: () => town.news?.() ?? { craving: null, festival: null }, hail: () => town.hail?.() ?? null });
+  const roles = createPlazaRoles({ group, spots, bubbles, path: (a, b) => squarePath(scene, a, b, grid), me: () => town.me?.() ?? null, news: () => town.news?.() ?? { craving: null, festival: null }, hail: () => town.hail?.() ?? null, tend: (lamp) => night.tend(lamp) });
   const rimTaken = new Set<number>();
   const crateFree = new Set(Array.from({ length: CARRY_SLOTS }, (_, k) => k));
   let row: PlazaHour | null = null;
@@ -574,11 +575,8 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
       return {
         say(text: string) {
           const me = town.me?.() ?? null;
-          if (me && !t.c.walking) {
-            const yaw = yawTo(t.c.pos, me);
-            t.c.face(yaw);
-            t.c.root.rotation.y = yaw;
-          }
+          if (t.c.walking) t.c.paused = true; // stops for you, walks on when the words are gone
+          if (me && !t.c.seated) t.c.face(yawTo(t.c.pos, me));
           // A standing walker lingers while it talks; an idler waits before its next look round (a pair keeps its own rhythm).
           if (t.f && !t.f.c.walking) t.f.wait = Math.max(t.f.wait, readingMs(text));
           if (t.st && !t.st.mate) t.st.wait = Math.max(t.st.wait, readingMs(text));
@@ -598,6 +596,7 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
         lookAround();
       }
       bubbles.update(now);
+      for (const { c } of talkers) if (c.paused) c.paused = bubbles.talking(c.root);
       asker?.update(dt, t);
       const reduced = reducedMotion();
       // SQ9: the hour table, read at once on opening (everybody in place) and then every PLAZA_HOUR_CHECK_MS (walk in / out).
@@ -637,7 +636,7 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
       }
       tavernWalk.update(dt, t);
       critters.update(dt, t, town.me?.() ?? null, reduced);
-      night.update(dt, t, reduced);
+      night.update(dt, t, reduced, roles.lampRound());
       shadows.sync();
     },
     dispose() {

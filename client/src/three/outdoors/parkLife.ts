@@ -1,14 +1,22 @@
 // L2e TOWN PARK slice 2, the LOOK part (docs/PLAN-TOWN-PARK.md S2): what the park's townsfolk do next and where the ducks swim. Pure (no
 // three.js, no clock, no Math.random): parkLife3d.ts walks the dolls and moves the ducks with it, parkLife.test.ts checks it. Look only:
 // nothing here touches the save or a rule (the lakeside's fishing, trees and gate are unchanged).
-import { isPierCell, isWater, isWaterCell } from '@pixel-hotel/shared';
+import { isPierCell, isWater, isWaterCell, PARK_RESTS, WOODS, type ParkSeat } from '@pixel-hotel/shared';
 
 /** How many townsfolk stroll the park at once. */
 export const PARK_FOLK = 3;
 /** Their walking speed range (world px per second; guests walk 72, a park stroll is slower). */
 export const PARK_FOLK_SPEED: readonly [number, number] = [40, 52];
 
-export type ParkLegKind = 'pier' | 'bench' | 'stroll' | 'out';
+export type ParkLegKind = 'pier' | 'bench' | 'stroll' | 'fire' | 'out';
+/** The townsperson who likes the campfire: it goes to sit there instead of on the pier. */
+export const PARK_FIRE_WHO = 2;
+/** The seats on the logs that look at the campfire. */
+export const FIRE_SEATS: readonly ParkSeat[] = PARK_RESTS.filter((r) => {
+  const [x, z] = [WOODS.fire.x - r.x, WOODS.fire.y - r.z];
+  const d = Math.hypot(x, z);
+  return r.kind === 'log' && d < 4.5 && (Math.sin(r.yaw) * x + Math.cos(r.yaw) * z) / d > 0.8;
+}).flatMap((r) => r.seats);
 
 /** One leg of a townsfolk's visit: where to go next, how long to stay there (ms) and a free number for the pick (seat, stop). */
 export interface ParkLeg {
@@ -22,6 +30,7 @@ export const PARK_WAITS: Record<ParkLegKind, readonly [number, number]> = {
   pier: [6_000, 12_000],
   bench: [14_000, 30_000],
   stroll: [3_000, 6_000],
+  fire: [20_000, 40_000],
   out: [6_000, 15_000],
 };
 
@@ -33,11 +42,13 @@ export function parkHash(a: number, b: number, salt = 0): number {
   return (h >>> 0) / 4294967296;
 }
 
-/** The n-th leg of townsfolk `who` on day `day`: bench 35%, pier 30%, stroll 20%, out 15% (never 'out' twice in a row). */
+/** The n-th leg of townsfolk `who` on day `day`: bench 35%, pier 30%, stroll 20%, out 15% (never 'out' twice in a row); PARK_FIRE_WHO
+ *  goes to the campfire instead of the pier. */
 export function parkLeg(day: number, who: number, n: number): ParkLeg {
   const r = parkHash(day, who * 1000 + n, 11);
   let kind: ParkLegKind = r < 0.35 ? 'bench' : r < 0.65 ? 'pier' : r < 0.85 ? 'stroll' : 'out';
   if (kind === 'out' && n > 0 && parkLeg(day, who, n - 1).kind === 'out') kind = 'stroll';
+  if (kind === 'pier' && who === PARK_FIRE_WHO) kind = 'fire';
   const [a, b] = PARK_WAITS[kind];
   return { kind, wait: Math.round(a + parkHash(day, who * 1000 + n, 12) * (b - a)), k: Math.floor(parkHash(day, who * 1000 + n, 13) * 1000) };
 }

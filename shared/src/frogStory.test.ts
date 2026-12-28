@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FROG_BEAT_IDS, FROG_BEATS, FROG_CHAPTERS, FROG_LINE_MAX_WORDS, FROG_MUTTERS, FROG_RETELL, FROG_TALK_MAX_LINES, frogBeatDue, frogBeatOver, frogChat } from './frogStory.ts';
+import { FROG_BEAT_IDS, FROG_BEATS, FROG_CHAPTERS, FROG_LINE_MAX_WORDS, FROG_MUTTERS, FROG_RETELL, FROG_TALK_MAX_LINES, frogBeatDue, frogBeatHere, frogBeatOver, frogChat } from './frogStory.ts';
 import { barStartGuide } from './startBar.ts';
 import {
   currentStep, GUIDE_V2_IDS, GUIDE_V2_LEGACY_DONE, GUIDE_V2_NEW, guideV2Step, hearthCold, parseGuideV2, replayGuideV2, serializeGuideV2, skipAll, tellFrogBeat, tick, type GuideV2State,
@@ -20,7 +20,7 @@ describe("the frog's story: data", () => {
       expect(b.lines.length).toBeLessThanOrEqual(FROG_TALK_MAX_LINES);
       if (b.when !== 'start') expect(guideV2Step(b.when.replace(/^(now|done):/, '')), b.when).toBeDefined();
     }
-    for (const c of FROG_CHAPTERS) expect(c.beats.at(-1)?.when).toBe(`done:${c.lastStep}`);
+    for (const c of FROG_CHAPTERS) expect(c.beats.at(-1)?.when.replace(/^(now|done):/, '')).toBe(c.lastStep);
   });
   it('by the hearth: the story once, then the mutters in turn', () => {
     expect(frogChat(0)).toBe(FROG_RETELL);
@@ -33,12 +33,12 @@ describe("the frog's story: chapter 1 in play", () => {
   it('a new game hears every talk once, in order, and the hearth burns from its step on', () => {
     let s = GUIDE_V2_NEW;
     const heard: string[] = [];
-    const listen = (): void => {
+    const listen = (then: string | null = null): void => {
       const id = due(s);
       if (!id) return;
       heard.push(id);
       s = tellFrogBeat(s, id);
-      expect(due(s)).toBeNull();
+      expect(due(s)).toBe(then);
     };
     listen();
     expect(hearthCold(s)).toBe(true);
@@ -47,9 +47,28 @@ describe("the frog's story: chapter 1 in play", () => {
       listen();
     }
     expect(hearthCold(s)).toBe(false);
-    expect(heard).toEqual(FROG_BEAT_IDS);
     expect(currentStep(s)?.id).toBe('land_walk');
     expect(parseGuideV2(serializeGuideV2(s), null)).toEqual(s);
+    // Chapters 2 to 4: a talk for every step up to the trip to town.
+    for (const e of ['land_entered', 'turnip_planted', 'block_punched', 'plant_harvested', 'brew_collected', 'tap_loaded', 'wall_piece_hung', 'dish_stocked']) {
+      s = tick(s, e);
+      listen(e === 'plant_harvested' ? 'ch3_barrel' : null); // the harvest ends chapter 2, then chapter 3 begins
+      listen();
+    }
+    expect(heard).toEqual(FROG_BEAT_IDS);
+    expect(currentStep(s)?.id).toBe('square');
+  });
+  it('the end of chapter 1 is never passed over by a quick player', () => {
+    let s = ['walk', 'hearth_lit', 'guest_served', 'brew_started', 'view_turned'].reduce(tick, GUIDE_V2_NEW);
+    s = tellFrogBeat(s, 'ch1_guest');
+    expect(due(s)).toBe('ch1_end');
+    expect(due(tellFrogBeat(s, 'ch1_end'))).toBe('ch2_gate');
+  });
+  it('garden talks also come on the land, the others only at home', () => {
+    expect(frogBeatHere('ch2_plant', { tavern: false, land: true })).toBe(true);
+    expect(frogBeatHere('ch3_cook', { tavern: false, land: true })).toBe(false);
+    expect(frogBeatHere('ch3_cook', { tavern: true, land: false })).toBe(true);
+    expect(frogBeatHere('ch2_plant', { tavern: false, land: false })).toBe(false);
   });
   it('a guest served before the fire: the hearth talk still leads, then only the newest talk', () => {
     const s = tellFrogBeat(['walk', 'guest_served'].reduce(tick, GUIDE_V2_NEW), 'ch1_hello');
@@ -90,7 +109,7 @@ describe("the frog's story: existing players", () => {
   it('the ember is only asked for while the hearth is cold', () => {
     expect(frogBeatOver('ch1_ember', ['walk'])).toBe(false);
     expect(frogBeatOver('ch1_ember', ['walk', 'light_hearth'])).toBe(true);
-    expect(FROG_BEAT_IDS.filter((id) => frogBeatOver(id, GUIDE_V2_IDS))).toEqual(['ch1_ember']);
+    expect(FROG_BEAT_IDS.filter((id) => frogBeatOver(id, GUIDE_V2_IDS))).toEqual(FROG_BEATS.filter((b) => b.when.startsWith('now:')).map((b) => b.id));
   });
   it('unknown talk ids are dropped', () => {
     expect(stored({ story: true, told: ['ch1_hello', 'nope', 3] }).told).toEqual(['ch1_hello']);

@@ -14,7 +14,7 @@ import { seamAt, seamLine, type MineSeam } from './dungeon/mineSeam.ts';
 import type { GameState } from './gameState.ts';
 import { getMaterialType } from './materials.ts';
 import { dailyFindsView, utcDay } from './realm/dailyFinds.ts';
-import { squareFestivalAt } from './squareFestival.ts';
+import { isFestival, squareFestivalAt } from './squareFestival.ts';
 import type { StageId } from './staging.ts';
 import { pickTripGoal, tripProgress, type TripPlace } from './tripLine.ts';
 
@@ -124,6 +124,7 @@ export function townTodayFrom(f: TodayFacts): TownToday {
 /** The facts of a save at a moment (`open` = staging.ts unlocked(state), passed in so the page switch ?stage= is the caller's). */
 export function todayFacts(state: GameState, atMs: number, open: readonly StageId[], extras: TodayExtras = {}, seasonForce: string | null = null): TodayFacts {
   const p = state.player;
+  const festival = squareFestivalAt(atMs, seasonForce);
   const twist = DAILY_CRYPT_ENABLED ? dailyTwist(dailyCryptDay(atMs)) : null;
   const week = cravings(weekIndexOf(atMs), p);
   const tripFor = (place: TripPlace): { place: TripPlace; text: string } | null => {
@@ -138,7 +139,7 @@ export function todayFacts(state: GameState, atMs: number, open: readonly StageI
   return {
     atMs,
     open,
-    festivalLine: squareFestivalAt(atMs, seasonForce)?.line ?? null,
+    festivalLine: isFestival(festival) ? festival!.line : null,
     crypt: twist ? { name: twist.name, line: twist.line } : null,
     seam: seamAt(atMs),
     finds,

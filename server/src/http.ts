@@ -49,6 +49,8 @@ class HttpError extends Error {
   constructor(
     readonly status: number,
     readonly code: ApiErrorCode,
+    /** rate_limited: how long until it may be tried again (ms). */
+    readonly waitMs = 0,
   ) {
     super(code);
   }
@@ -325,7 +327,8 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
     if (path === '/api/account/public-name' && method === 'GET') return send(res, 200, { name: getPublicName(db, who.accountId) }, origin);
 
     if (path === '/api/account/public-name' && method === 'POST') {
-      if (!nameClaimPerAccount.take(me, t) || !nameClaimPerIp.take(hashIp(ip, config.ipKey), t)) throw new HttpError(429, 'rate_limited');
+      const from = hashIp(ip, config.ipKey);
+      if (!nameClaimPerAccount.take(me, t) || !nameClaimPerIp.take(from, t)) throw new HttpError(429, 'rate_limited', Math.max(nameClaimPerAccount.waitMs(me, t), nameClaimPerIp.waitMs(from, t)));
       const r = claimPublicName(db, who.accountId, parseJson(await readBody(req, SMALL_BODY_MAX)).name);
       if (!r.ok) throw new HttpError(r.error === 'bad_public_name' ? 400 : 409, r.error);
       return send(res, 200, { name: r.name }, origin);
@@ -447,10 +450,11 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
     }
 
     if (path === '/api/visit/report' && method === 'POST') {
-      if (!reportPerAccount.take(me, t)) throw new HttpError(429, 'rate_limited');
+      const reportWait = (): number => Math.max(reportPerAccount.waitMs(me, t), reportPerAccountDay.waitMs(me, t));
+      if (!reportPerAccount.take(me, t)) throw new HttpError(429, 'rate_limited', reportWait());
       const body = parseJson(await readBody(req, SMALL_BODY_MAX));
       // After the body: from here to the count nothing waits, so reports sent at the same moment cannot pass the day limit together.
-      if (reportPerAccountDay.blocked(me, t)) throw new HttpError(429, 'rate_limited');
+      if (reportPerAccountDay.blocked(me, t)) throw new HttpError(429, 'rate_limited', reportWait());
       const r = addReport(db, who.accountId, body, t, (code) => recentVisits.find(who.accountId, code, t));
       if (!r.ok) throw new HttpError(r.error === 'no_room' ? 404 : 400, r.error);
       reportPerAccountDay.take(me, t);
@@ -503,7 +507,7 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
     }
     route(req, res, origin).catch((e: unknown) => {
       if (res.headersSent) return;
-      if (e instanceof HttpError) return send(res, e.status, { error: e.code }, origin);
+      if (e instanceof HttpError) return send(res, e.status, { error: e.code, ...(e.waitMs > 0 ? { waitMs: e.waitMs } : {}) }, origin);
       // Never leak internals or log secrets.
       console.error('server error', e instanceof Error ? e.message : 'unknown');
       send(res, 500, { error: 'server_error' }, origin);

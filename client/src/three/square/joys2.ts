@@ -47,12 +47,44 @@ export function stepLampRound(r: LampRound, dark: number, dt: number, first: boo
   return r.lit ? { lit: true, since: r.since + Math.max(0, dt) } : r;
 }
 
-/** How lit lamp number `order` (0 = first in the round) is now: 0..1. Reduced motion: all at once. */
-export function lampLevel(r: LampRound, order: number, reduced: boolean): number {
+/** How lit lamp number `order` (0 = first in the round) is now: 0..1. Reduced motion: all at once. `from` = the second of the round it
+ *  lights at (Infinity = it waits for the lamplighter). */
+export function lampLevel(r: LampRound, order: number, reduced: boolean, from = order * LAMP_GAP_S): number {
   if (!r.lit) return 0;
   if (reduced) return 1;
-  return Math.max(0, Math.min(1, (r.since - order * LAMP_GAP_S) / LAMP_FADE_S));
+  return Math.max(0, Math.min(1, (r.since - from) / LAMP_FADE_S));
 }
+
+/** THE LAMPLIGHTER trims a lamp that burns already: its glow sinks and comes up again in this many seconds. */
+export const LAMP_TRIM_S = 1.4;
+export const LAMP_TRIM_LOW = 0.2;
+/** The glow's share, `age` seconds after the lamplighter took it in hand. */
+export const lampTrim = (age: number): number => (age >= 0 && age < LAMP_TRIM_S ? 1 - (1 - LAMP_TRIM_LOW) * Math.sin((age / LAMP_TRIM_S) * Math.PI) : 1);
+
+/** THE BENCH CAT notices you this near (cells) and forgets you a bit further off; how far its head turns; its one flick of the tail. */
+export const CAT_NEAR = 2.8;
+export const CAT_FAR = 3.6;
+export const CAT_TURN = 1;
+export const CAT_FLICK_S = 0.7;
+export interface CatNotice {
+  near: boolean;
+  /** 0 = its own slow look round .. 1 = it looks at you. */
+  mix: number;
+  /** Where its head is turned to (radians from straight ahead). */
+  turn: number;
+  /** Seconds since it saw you come. */
+  age: number;
+}
+export const catAsleep = (): CatNotice => ({ near: false, mix: 0, turn: 0, age: Infinity });
+/** One frame: you are `dist` cells away, at `angle` from the way it faces. */
+export function stepCat(c: CatNotice, dist: number, angle: number, dt: number): CatNotice {
+  const near = dist < (c.near ? CAT_FAR : CAT_NEAR);
+  const k = Math.min(1, dt * 6);
+  const to = Math.max(-CAT_TURN, Math.min(CAT_TURN, Math.atan2(Math.sin(angle), Math.cos(angle))));
+  return { near, mix: c.mix + ((near ? 1 : 0) - c.mix) * k, turn: near ? c.turn + (to - c.turn) * k : c.turn, age: near && !c.near ? 0 : c.age + dt };
+}
+/** The tail's extra swing: once out and back, then nothing. */
+export const catFlick = (age: number): number => (age < CAT_FLICK_S ? Math.sin((age / CAT_FLICK_S) * Math.PI * 2) * 0.8 : 0);
 
 /** The round's order: the lamps by their angle round `centre`, starting north and going clockwise (seen from above, z = south). */
 export function lampOrder(points: readonly { x: number; z: number }[], centre: { x: number; z: number }): number[] {

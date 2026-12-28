@@ -1,15 +1,15 @@
 // D20 MIDWINTER NOW on the castle square (ROADMAP D20, IDEAS-14DEC R6; rules shared/src/snowPlay.ts). LOOK ONLY: no damage, no reward, no
-// money, nothing saved, no GameAPI call. Only while the season is Midwinter (GameAPI.getSeason = the season helper with the time passed in).
+// money, nothing saved, no GameAPI call. Only while a season brings snow: Midwinter, January (GameAPI.getSeason = the season helper with the time passed in).
 // SNOWBALLS: press and HOLD the Snowball button (moving stays on the stick / WASD / tap: acting is its own button) to charge; a dotted arc
 // shows where it lands; let go to throw the way you face. It splats softly on a townsperson, a stall or a wall, or in the snow (rate-limited).
 // THE SNOWMAN: a snow pile near the arrival; three taps on it (you walk over first) roll the big ball, stack the body, put the head on; a
-// fourth gives it a hat you own (a look, nothing leaves the bag). Gone when you leave the square.
+// fourth gives it a hat you own, and every tap after that the next one (a look, nothing leaves the bag). Gone when you leave the square.
 // Cost (only in the season, only on the square): pile + snowman 2 meshes, the ball 1, the aim dots 1 and the splat 1 instanced mesh.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import './snow3d.css';
 import {
-  BUILD_CELL, getClothing, gridSolid, ownedClothing, snowArc, snowArcAt, snowCanThrow, snowCharge, snowFlight, snowmanHat, snowmanTap, snowPileSpot, snowThrown,
+  BUILD_CELL, getClothing, gridSolid, nextSnowmanHat, ownedClothing, snowArc, snowArcAt, snowCanThrow, snowCharge, snowFlight, snowmanHats, snowmanTap, snowPileSpot, snowThrown,
   SNOW_PILE_FROM_ARRIVAL, SNOWMAN_STAGES, squareArrival, squareGrid,
   type GameAPI, type PaletteName, type Point, type SnowArc, type SnowHit, type SnowmanStage, type SquareScene,
 } from '@pixel-hotel/shared';
@@ -130,10 +130,13 @@ export function createSnowPlay3d(h: SnowPlayHooks) {
   let solid: (p: Point) => boolean = () => false;
   let spot: { pile: Point; man: Point; stand: Point } | null = null;
   let stage: SnowmanStage = 0;
-  /** The hat the snowman may wear (clothing id) and its colour (hex); null = no hat owned. */
-  let hat: string | null = null;
-  let hatColor: string | null = null;
-  let hatOn = false;
+  /** The hats the snowman may try on (clothing ids, one per colour) and the one on his head (null = bare). */
+  let hats: string[] = [];
+  let hatOn: string | null = null;
+  const hatColor = (id: string): string => {
+    const c = getClothing(id)?.icon.colors?.[0] as PaletteName | undefined;
+    return c ? hex(c) : '#5a3a2a';
+  };
   let doneSaid = false;
   let restSaid = false;
   let times: number[] = [];
@@ -151,7 +154,7 @@ export function createSnowPlay3d(h: SnowPlayHooks) {
 
   function rebuildMan(): void {
     man.geometry.dispose();
-    man.geometry = spot ? snowmanGeometry(stage, hatOn ? hatColor : null, (spot.man.x - spot.pile.x) / U) : new THREE.BufferGeometry();
+    man.geometry = spot ? snowmanGeometry(stage, hatOn ? hatColor(hatOn) : null, (spot.man.x - spot.pile.x) / U) : new THREE.BufferGeometry();
     if (spot) man.position.set(spot.pile.x / U, 0, spot.pile.y / U);
     man.visible = spot !== null;
   }
@@ -264,11 +267,13 @@ export function createSnowPlay3d(h: SnowPlayHooks) {
       if (stage < SNOWMAN_STAGES) {
         stage = snowmanTap(stage);
         audio3d.sfx('scoop', 0.8);
-        h.toast(stage === 1 ? 'You roll a big snowball.' : stage === 2 ? 'You stack the body on top.' : hat ? 'A head! Tap again to give it your hat.' : 'A head! Your snowman stands.');
-      } else if (hat && !hatOn) {
-        hatOn = true;
+        h.toast(stage === 1 ? 'You roll a big snowball.' : stage === 2 ? 'You stack the body on top.' : hats.length > 0 ? 'A head! Tap again to give it your hat.' : 'A head! Your snowman stands.');
+      } else if (hats.length > (hatOn ? 1 : 0)) {
+        const first = hatOn === null;
+        hatOn = nextSnowmanHat(hats, hatOn);
         audio3d.sfx('place', 1);
-        h.toast(`It wears your ${getClothing(hat)?.name ?? 'hat'} (only a look: it stays in your wardrobe).`);
+        // One line for the first hat; after that the colour says it.
+        if (first) h.toast(`It wears your ${getClothing(hatOn!)?.name ?? 'hat'} (only a look).${hats.length > 1 ? ' Tap again for another hat.' : ''}`);
       } else if (!doneSaid) {
         doneSaid = true;
         h.toast('Your snowman is done. It melts when you leave the square.');
@@ -292,7 +297,7 @@ export function createSnowPlay3d(h: SnowPlayHooks) {
       on = season;
       scene = next;
       stage = 0;
-      hatOn = false;
+      hatOn = null;
       doneSaid = false;
       restSaid = false;
       flight = null;
@@ -305,12 +310,9 @@ export function createSnowPlay3d(h: SnowPlayHooks) {
       spot = snowPileSpot(grid, { x: a.x + SNOW_PILE_FROM_ARRIVAL.dc * BUILD_CELL, y: a.y + SNOW_PILE_FROM_ARRIVAL.dr * BUILD_CELL });
       try {
         const p = await h.api.getPlayer();
-        hat = snowmanHat(ownedClothing(p), null); // GameAPI has no look getter: the first hat owned (the worn one is owned too)
-        const col = hat ? (getClothing(hat)?.icon.colors?.[0] as PaletteName | undefined) : undefined;
-        hatColor = hat ? (col ? hex(col) : '#5a3a2a') : null;
+        hats = snowmanHats(ownedClothing(p)); // GameAPI has no look getter: in the order you own them (the worn one is owned too)
       } catch {
-        hat = null;
-        hatColor = null;
+        hats = [];
       }
       if (!on) return; // left the square while the player was read
       h.parent().add(group);
@@ -335,7 +337,7 @@ export function createSnowPlay3d(h: SnowPlayHooks) {
       scene = null;
       spot = null;
       stage = 0;
-      hatOn = false;
+      hatOn = null;
       holdFrom = null;
       flight = null;
       splat = null;
@@ -348,7 +350,7 @@ export function createSnowPlay3d(h: SnowPlayHooks) {
     },
     /** Tests / e2e: the parts and the state. */
     get state(): { on: boolean; stage: SnowmanStage; hatOn: boolean; flying: boolean; throws: number } {
-      return { on, stage, hatOn, flying: flight !== null, throws: times.length };
+      return { on, stage, hatOn: hatOn !== null, flying: flight !== null, throws: times.length };
     },
     parts: { group, man, ball, dots, puffs, button: btn },
     /** Tests: hold for `ms`, then let go (the button's own path). */

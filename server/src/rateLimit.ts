@@ -41,6 +41,12 @@ export class RateLimiter {
     return (this.hits.get(key) ?? []).filter((t) => now - t < this.windowMs).length >= this.max;
   }
 
+  /** How long (ms) until the key may go again; 0 = now (nothing is counted). */
+  waitMs(key: string, now: number): number {
+    const recent = (this.hits.get(key) ?? []).filter((t) => now - t < this.windowMs);
+    return recent.length < this.max ? 0 : recent[recent.length - this.max]! + this.windowMs - now;
+  }
+
   /** Forgets keys with no recent hit (call now and then). */
   sweep(now: number): void {
     for (const [k, v] of this.hits) if (v.every((t) => now - t >= this.windowMs)) this.hits.delete(k);

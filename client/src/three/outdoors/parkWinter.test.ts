@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { LAKE_COLS, LAKE_ROWS, MIDWINTER_END_MS } from '@pixel-hotel/shared';
 import { buildPondGarden } from './lakeScene.ts';
-import { cloneWithSnow, PARK_PINE, PARK_SNOWMAN, parkWinter, snowCover } from './parkWinter3d.ts';
+import { buildParkWinter, cloneWithSnow, PARK_PINE, PARK_SNOWMAN, parkWinter, snowCover } from './parkWinter3d.ts';
 import { woodsScatter } from '../woods/woodsLand.ts';
 
 const count = (root: THREE.Object3D): { calls: number; tris: number } => {
@@ -21,7 +21,8 @@ const count = (root: THREE.Object3D): { calls: number; tris: number } => {
 describe('the park at Midwinter', () => {
   it('follows the season window', () => {
     expect(parkWinter(Date.UTC(2026, 11, 24))).toBe(true);
-    expect(parkWinter(MIDWINTER_END_MS + 1)).toBe(false);
+    expect(parkWinter(MIDWINTER_END_MS + 1)).toBe(true); // January: the snow stays
+    expect(parkWinter(Date.UTC(2027, 1, 1))).toBe(false);
     expect(parkWinter(Date.UTC(2027, 5, 1))).toBe(false);
   });
   it('costs few draw calls and triangles more than the summer park', () => {
@@ -29,6 +30,12 @@ describe('the park at Midwinter', () => {
     const winter = count(buildPondGarden(true).group);
     expect(winter.calls - summer.calls).toBeLessThanOrEqual(6);
     expect(winter.tris - summer.tris).toBeLessThan(7500);
+  });
+  it('January keeps the snowman and puts the dressed pine away', () => {
+    const g = buildParkWinter(new THREE.Group(), false).group;
+    expect(g.getObjectByName('park-snowman')).toBeDefined();
+    expect(g.getObjectByName('park-bulbs')).toBeUndefined();
+    expect(g.children).toHaveLength(1);
   });
   it('the summer park has no winter pieces', () => {
     const w = buildPondGarden(false);

@@ -22,6 +22,7 @@ describe('ON-NAME public name card (pure part)', () => {
     expect(publicNameErrorText('bad_public_name')).toBe('That name is not allowed. Try another one');
     expect(publicNameErrorText('public_name_set')).toBe('You already have a public name');
     expect(publicNameErrorText('rate_limited')).toContain('Wait');
+    expect(publicNameErrorText('rate_limited', 40 * 60_000)).toBe('Too many tries. Wait 40 minutes');
     expect(publicNameErrorText('http_500')).toBe('The name could not be saved. Try again');
   });
 });

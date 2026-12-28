@@ -35,6 +35,8 @@ export interface PlazaRolesInput {
   news(): CrierNews;
   /** D25: what the saluting guard calls out to a famous keeper (null = only the salute). */
   hail?(): string | null;
+  /** The lamplighter has reached this lamp (its point, px): its glow comes up. */
+  tend?(lamp: Point): void;
 }
 
 export interface PlazaRoles {
@@ -44,6 +46,8 @@ export interface PlazaRoles {
   busker(): Character | null;
   /** Says the busker's line (the notice step picked it). */
   busk(now: number): void;
+  /** The lamps in the lamplighter's care while it is out (their points, px), else null. */
+  lampRound(): readonly Point[] | null;
   /** Applies an hour row; `instant` = put everybody in place at once (the square just opened). */
   set(r: PlazaHour, instant: boolean): void;
   update(dt: number, t: number, now: number, reduced: boolean): void;
@@ -91,6 +95,7 @@ export function createPlazaRoles(o: PlazaRolesInput): PlazaRoles {
   const crier = role(o.spots.crier, { ...sellerLook('merchant'), topColor: sellerLook('noble').topColor }, 960);
   const busker = role(o.spots.busker, sellerLook('bard'), 961);
   const lamps = o.spots.lamps;
+  const lampPoints = lamps.map((l) => l.lamp);
   const lighter = role(lamps[0] ?? null, { ...sellerLook('monk'), held: 'lantern' }, 962);
 
   let crierN = 0;
@@ -118,7 +123,11 @@ export function createPlazaRoles(o: PlazaRolesInput): PlazaRoles {
     if (r.post) {
       r.c.face(YAW[r.post.face]);
     }
-    if (r === lighter) lampWait = 0;
+    if (r === lighter) {
+      lampWait = 0;
+      const l = lamps[lampK];
+      if (l) o.tend?.(l.lamp);
+    }
   }
 
   function comeIn(r: Role, instant: boolean): void {
@@ -161,6 +170,7 @@ export function createPlazaRoles(o: PlazaRolesInput): PlazaRoles {
     const next = lamps[lampK]!;
     go(r, next.at, () => {
       r.c.face(yawTo(r.c.pos, next.lamp));
+      o.tend?.(next.lamp);
       if (!reduced) r.c.gesture('cheer', 800);
     });
   }
@@ -168,6 +178,7 @@ export function createPlazaRoles(o: PlazaRolesInput): PlazaRoles {
   return {
     dolls: made,
     busker: () => (busker && busker.state === 'at' ? busker.c : null),
+    lampRound: () => (lighter && (lighter.state === 'in' || lighter.state === 'at') ? lampPoints : null),
     busk(at) {
       if (!busker || o.bubbles.talking(busker.c.root)) return;
       o.bubbles.say(busker.c.root, buskerLine(buskN++), at);

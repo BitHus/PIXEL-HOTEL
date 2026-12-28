@@ -47,6 +47,7 @@ import {
   bookRecipeSilhouette,
   isSeedId,
   pairKey,
+  seedProduct,
   LAND_GROUPS,
   LAND_GROUP_NAMES,
   LAND_TAB_INFO,
@@ -66,6 +67,7 @@ import {
   weighInBookLine,
   weighInNextLine,
   elderBookLines,
+  otherFoesLine,
   type GameState,
   type TrophyRow,
   type BookEntry,
@@ -93,7 +95,7 @@ import {
 } from './bookTrophiesText.ts';
 import './bookTrophies.css';
 import './bookSilhouette.css';
-import { discoverySheet, knownMixes, mixChecklist, relatedMixes } from './bookMixes.ts';
+import { discoverySheet, knownMixes, mixChecklist, nextMixOf, relatedMixes } from './bookMixes.ts';
 import { FINDS_INFO, findsSets } from './bookFindsView.ts';
 import './bookChase.css';
 import './bookMixes.css';
@@ -122,6 +124,8 @@ export interface BookPanel {
 }
 
 export interface BookPanelOptions {
+  /** W4: may blocks go in rooms (the API's roomBlocks; false = one-world mode)? Only words where a seed comes from. */
+  roomBlocks?: () => boolean | undefined;
   /** LW13 BOOK OF THE LAND: show the Land tab (the realm life flag; shared bookLandOn). */
   land?: boolean;
   /** TP2 TROPHIES: show the Trophies tab (trophiesOn()); take = the row's Take button (set id or barrel trophy id). */
@@ -300,7 +304,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
   /** A thing not found yet: its silhouette, no name, and the ONE line that says where to get it (shared whereToFind.ts). */
   const unfoundSheet = (url: string, kind: BookEntry['kind'], id: string, p: Player): HTMLElement[] => [
     sheetHead(url, 'Not found yet', id, null, false),
-    el('div', 'book-where', kind === 'enemy' ? whereToMeet(id) : (whereToFind(id, p) ?? WHERE_UNKNOWN)),
+    el('div', 'book-where', kind === 'enemy' ? whereToMeet(id) : (whereToFind(id, { ...p, roomBlocks: opts.roomBlocks?.() }) ?? WHERE_UNKNOWN)),
   ];
   /** The sheet's head: the icon, the name in its rank colour. */
   const sheetHead = (url: string, name: string, id: string, rank: BookEntry['rank'] | null, seen = true): HTMLElement => {
@@ -414,8 +418,18 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
       const other = r.a === e.id ? r.b : r.a;
       row(pairKey(r.a, r.b), r.result, '+ ' + nameOfItem(other) + ' = ' + nameOfItem(r.result));
     }
-    if (!path.childElementCount) return [];
     if (links.size) path.prepend(el('div', 'catalog-sub', 'Discovered mixes'));
+    // NEXT MIX (28 Dec): one pair to try from here, its result only as a dark shape.
+    const idea = nextMixOf(e.id, p);
+    if (idea) {
+      const line = el('div', 'mix-step mix-idea');
+      const shape = icon(materialIconUrl(seedProduct(idea.result)), false);
+      shape.classList.add('book-silhouette');
+      shape.title = '???';
+      line.append(shape, el('span', '', nameOfItem(idea.a) + ' + ' + nameOfItem(idea.b) + ' = ?'));
+      path.append(el('div', 'catalog-sub', 'Try next'), line);
+    }
+    if (!path.childElementCount) return [];
     return [path];
   };
 
@@ -878,7 +892,8 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     const weigh = tab === 'fish' ? weighInBookLine(p.seen) : null;
     // BOOK 19 DEC B: next week's weigh-in fish (Fish tab) and one calm line per elder met (Enemies tab; nothing before the first).
     const nextWeigh = tab === 'fish' ? weighInNextLine(p.seen, Date.now()) : null;
-    const elders = tab === 'enemies' ? elderBookLines(p.seen) : [];
+    const foes = tab === 'enemies' ? otherFoesLine(p.seen) : null; // foes without a card of their own
+    const elders = tab === 'enemies' ? [...(foes ? [foes] : []), ...elderBookLines(p.seen)] : [];
     for (const t of [...bestOfLines(p, tab), ...(weigh ? [weigh] : []), ...(nextWeigh ? [nextWeigh] : []), ...elders, ...(stamps ? [stamps] : [])]) head.appendChild(el('div', 'panel-info book-best', t));
     if (tab === 'splice' && prog.found === 0) head.appendChild(el('div', 'panel-info book-splice-hint', SPLICE_BOOK_HINT));
     if (tab === 'splice') head.appendChild(roadBox(p));

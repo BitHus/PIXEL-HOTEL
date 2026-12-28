@@ -8,17 +8,19 @@ import {
   SNOW_PILE_FROM_ARRIVAL,
 } from './config/snow.ts';
 import { BUILD_CELL } from './config.ts';
-import { gridSolid, snowArc, snowArcAt, snowCanThrow, snowCharge, snowFlight, snowmanHat, snowmanTap, snowPileSpot, snowPlayOn, snowThrown } from './snowPlay.ts';
+import { gridSolid, nextSnowmanHat, snowArc, snowArcAt, snowCanThrow, snowCharge, snowFlight, snowmanHat, snowmanHats, snowmanTap, snowPileSpot, snowPlayOn, snowThrown } from './snowPlay.ts';
 import { squareArrival, squareGrid, squareScene } from './square.ts';
 
 const at = (iso: string): number => Date.parse(iso);
 
 describe('D20 snow play', () => {
-  it('is on only in the Midwinter season (15 Dec to 5 Jan, UTC), or when forced', () => {
+  it('is on while snow lies (Midwinter and January: 15 Dec to 31 Jan, UTC), or when forced', () => {
     expect(snowPlayOn(at('2026-12-15T00:00:00Z'))).toBe(true);
     expect(snowPlayOn(at('2027-01-05T23:00:00Z'))).toBe(true);
     expect(snowPlayOn(at('2026-12-14T23:59:00Z'))).toBe(false);
-    expect(snowPlayOn(at('2027-01-06T00:00:00Z'))).toBe(false);
+    expect(snowPlayOn(at('2027-01-06T00:00:00Z'))).toBe(true);
+    expect(snowPlayOn(at('2027-01-31T23:59:00Z'))).toBe(true);
+    expect(snowPlayOn(at('2027-02-01T00:00:00Z'))).toBe(false);
     expect(snowPlayOn(at('2026-07-01T00:00:00Z'), 'midwinter')).toBe(true);
     expect(snowPlayOn(at('2026-07-01T00:00:00Z'), 'nonsense')).toBe(false);
   });
@@ -101,6 +103,16 @@ describe('D20 snow play', () => {
     expect(snowmanHat(['t_shirt', 'wool_cap'], undefined)).toBe('wool_cap');
     expect(snowmanHat(['wool_cap'], 't_shirt')).toBe('wool_cap');
     expect(snowmanHat([], null)).toBeNull();
+  });
+
+  it('a finished snowman tries on every hat colour you own in turn, never a top', () => {
+    const hats = snowmanHats(['t_shirt', 'wool_cap', 'straw_hat', 'wool_cap']);
+    expect(hats).toEqual(['wool_cap', 'straw_hat']);
+    expect(nextSnowmanHat(hats, null)).toBe('wool_cap');
+    expect(nextSnowmanHat(hats, 'wool_cap')).toBe('straw_hat');
+    expect(nextSnowmanHat(hats, 'straw_hat')).toBe('wool_cap');
+    expect(snowmanHats(['t_shirt'])).toEqual([]);
+    expect(nextSnowmanHat([], null)).toBeNull();
   });
 
   it('the snow pile finds free cells on the real square near the arrival (pile, snowman, a place to stand)', () => {

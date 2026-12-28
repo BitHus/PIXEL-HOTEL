@@ -154,6 +154,8 @@ export class Character {
   /** Where it is, in the game's world px. */
   pos: Point;
   speed: number;
+  /** Stands where it is with its walk kept (a townsperson you talk to); false = it walks on. */
+  paused = false;
   /** Share of `speed` this frame (the own avatar's soft start and stop, people/gait.ts); 1 = all. */
   gait = 1;
   look: Look;
@@ -555,9 +557,9 @@ export class Character {
     }
     const walking = this.path.length > 0;
     dropReached(this.pos, this.path);
-    let left = this.speed * this.gait * dt;
+    let left = this.paused ? 0 : this.speed * this.gait * dt;
     // GW-1: a walker held still (speed eased to about 0, e.g. a tavern guest giving way) stands instead of freezing mid-stride.
-    const moving = this.path.length > 0 && this.speed > 1;
+    const moving = this.path.length > 0 && this.speed > 1 && !this.paused;
     let moved = 0;
     while (left > 0 && this.path.length > 0) {
       const to = this.path[0]!;

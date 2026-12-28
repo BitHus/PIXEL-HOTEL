@@ -19,6 +19,7 @@ import { tapOnPlane } from '../game/tapPlane.ts';
 import { lacksTool, offerTool } from '../game/toolTake3d.ts';
 import { U } from '../kit.ts';
 import { matsMesh, roadMat } from '../room/doorMats3d.ts';
+import { activeParkLife } from '../outdoors/parkLife3d.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { waitImpact } from '../people/strike.ts';
 import { createParkBall, type ParkBall } from './parkBall.ts';
@@ -197,7 +198,10 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
     const hit = ray.intersectObject(hits, true)[0];
     if (!hit) return null;
     const d = (s: ParkSeat): number => Math.hypot(s.x - hit.point.x, s.z - hit.point.z);
-    return [...PARK_RESTS[hit.object.userData.rest as number]!.seats].sort((a, b) => d(a) - d(b))[0]!;
+    const seats = PARK_RESTS[hit.object.userData.rest as number]!.seats;
+    // A townsperson by the fire keeps its seat; you get the one beside it.
+    const free = seats.filter((s) => !activeParkLife()?.restTaken(s));
+    return [...(free.length > 0 ? free : seats)].sort((a, b) => d(a) - d(b))[0]!;
   };
   const standPx = (s: ParkSeat): Point => ({ x: s.stand.x * U, y: s.stand.z * U });
   /** Walks to the cell in front of the seat, steps onto it and sits (look only: the API keeps the floor cell). */
@@ -311,6 +315,7 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
       if (rest.sat && !me.c.walking) me.c.walk([{ ...me.pos }, standPx(rest.seat)]);
       rest = null;
     }
+    activeParkLife()?.claimRest(rest?.seat ?? null);
     const onRoad = woodsGateAt(me.pos) === 'land';
     going &&= onRoad;
     watch.frame(onRoad && !going ? landDoor : null, me.c.walking, dt, h.playing() && !lake.fishing);

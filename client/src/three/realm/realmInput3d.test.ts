@@ -513,3 +513,12 @@ it('28 DEC: tapping Punch on after a harvest with seeds in hand sows nothing; af
   tap();
   expect(actions).toEqual(['pick', 'plant']);
 });
+
+it.each([3, 2, 1])('the Fish button finds top water in row %i from a bank with the feet in row 4', (row) => {
+  const tap = vi.fn();
+  const { input, grid } = controls(null, { fishing: false, tap }, true);
+  setCell(grid, 5, 3, 4, R_AIR);
+  setCell(grid, 5, row, 4, R_WATER);
+  input.action(true);
+  expect(tap).toHaveBeenCalledWith(expect.objectContaining({ water: { x: 5, z: 4 } }));
+});

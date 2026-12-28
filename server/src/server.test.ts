@@ -77,6 +77,15 @@ describe('rate limiter', () => {
     expect(l.take('b', 20)).toBe(true);
     expect(l.take('a', 1005)).toBe(true);
   });
+  it('says how long until the next one', () => {
+    const l = new RateLimiter(2, 1000);
+    expect(l.waitMs('a', 0)).toBe(0);
+    l.take('a', 0);
+    expect(l.waitMs('a', 10)).toBe(0);
+    l.take('a', 300);
+    expect(l.waitMs('a', 400)).toBe(600);
+    expect([l.take('a', 999), l.take('a', 1000), l.waitMs('a', 1000)]).toEqual([false, true, 300]);
+  });
 });
 
 describe('register and login', () => {

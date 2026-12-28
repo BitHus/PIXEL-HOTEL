@@ -10,7 +10,7 @@ export * from './hourGrade.ts';
 // slate-violet) for the sky, the sky / ground light and the sun, eased in; the glow pools are 30% softer, capped under white per channel, and
 // burn by the grade (a little at dawn and dusk, fully at night). The hour: ?hour=H or the sky clock (?life=1); else the stage's toggle.
 import {
-  BUILD_CELL, FESTIVAL_STALL_UID, fountainRect, localHourOf, STALL_D, STALL_W, squareHotelDoorRect, squareTavernDoorRect, TOWN, townGradeAt, townPoolTone, type HouseFront, type SquareScene, type TownGrade, type TownRgb,
+  BUILD_CELL, FESTIVAL_STALL_UID, fountainRect, localHourOf, STALL_D, STALL_W, squareHotelDoorRect, squareTavernDoorRect, TOWN, townGradeAt, townPoolTone, type HouseFront, type Point, type SquareScene, type TownGrade, type TownRgb,
 } from '@pixel-hotel/shared';
 import { U } from '../kit.ts';
 import { squareFestival } from './squareFestival3d.ts';
@@ -19,7 +19,7 @@ import { bakedGlow } from './squareBake.ts';
 import { POST_LAMP } from './stallKit3d.ts';
 import { outskirtHouses } from './townOutskirts.ts';
 import { ringOn } from './outerRing3d.ts';
-import { lampLevel, lampOrder, stepLampRound, type LampRound } from './joys2.ts';
+import { LAMP_FADE_S, LAMP_GAP_S, lampLevel, lampOrder, lampTrim, stepLampRound, type LampRound } from './joys2.ts';
 
 export type Rgb = readonly [number, number, number];
 export type PoolKind = 'lamp' | 'window' | 'stall' | 'fountain' | 'door' | 'brazier';
@@ -168,7 +168,10 @@ export function puddlePools(scene: SquareScene, free: (c: number, r: number) => 
 }
 
 export interface TownNight {
-  update(dt: number, t: number, reduced: boolean): void;
+  /** `keeper` = the lamps the lamplighter walks round now (px), null = it is not out: at dusk those wait for it. */
+  update(dt: number, t: number, reduced: boolean, keeper?: readonly Point[] | null): void;
+  /** The lamplighter is at this lamp (px): a dark one lights, a burning one is trimmed. */
+  tend(lamp: Point): void;
   /** True while the town's grade is mostly night (the glow pools burn). */
   readonly night: boolean;
   dispose(): void;
@@ -228,13 +231,15 @@ export function createTownNight(parent: THREE.Object3D, scene: SquareScene, w: n
   const lampCentre = f ? { x: f.c + f.w / 2, z: f.r + f.h / 2 } : { x: w / 2, z: rows / 2 };
   const lampRefs = halves.flatMap((list, hi) => list.map((p, qi) => ({ p, hi, qi })).filter((o) => o.p.kind === 'lamp'));
   const lampTurn = lampOrder(lampRefs.map((o) => o.p), lampCentre);
-  const lamps = lampRefs.map((o, k) => ({ ...o, tone: townPoolTone(o.p.rgb, o.p.k), turn: lampTurn[k]!, shown: -1 }));
+  const lamps = lampRefs.map((o, k) => ({ ...o, tone: townPoolTone(o.p.rgb, o.p.k), turn: lampTurn[k]!, from: lampTurn[k]! * LAMP_GAP_S, trim: Infinity, shown: -1 }));
+  /** The lamp at a point (px) of the town. */
+  const lampAt = (p: Point) => lamps.find((l) => Math.hypot(l.p.x - p.x / U, l.p.z - p.y / U) < 0.6);
   let round: LampRound = { lit: false, since: 0 };
   let firstFrame = true;
   function paintLamps(reduced: boolean): void {
     const dirty = new Set<number>();
     for (const l of lamps) {
-      const v = lampLevel(round, l.turn, reduced);
+      const v = lampLevel(round, l.turn, reduced, l.from) * (reduced ? 1 : lampTrim(l.trim));
       if (v === l.shown) continue;
       l.shown = v;
       const col = meshes[l.hi]!.geometry.getAttribute('color') as THREE.BufferAttribute;
@@ -253,12 +258,27 @@ export function createTownNight(parent: THREE.Object3D, scene: SquareScene, w: n
     get night() {
       return grade.dark > 0.5;
     },
-    update(dt, t, reduced) {
+    tend(p) {
+      const l = lampAt(p);
+      if (!l || !round.lit) return;
+      if (l.from === Infinity) l.from = round.since;
+      else if (round.since - l.from > LAMP_FADE_S) l.trim = 0;
+    },
+    update(dt, t, reduced, keeper = null) {
       grade.update(dt);
       const c = grade.grade!;
       const dark = grade.dark;
       shownDark = dark;
+      const wasLit = round.lit;
       round = stepLampRound(round, dark, dt, firstFrame);
+      if (round.lit && !wasLit) {
+        for (const l of lamps) l.from = l.turn * LAMP_GAP_S;
+        if (!firstFrame) for (const p of keeper ?? []) { const l = lampAt(p); if (l) l.from = Infinity; }
+      }
+      for (const l of lamps) {
+        l.trim += dt;
+        if (!keeper && l.from === Infinity) l.from = round.since; // it went home: the rest light by themselves
+      }
       firstFrame = false;
       paintLamps(reduced);
       bakedGlow.color.setScalar(GLOW_DAY_SHARE + (1 - GLOW_DAY_SHARE) * dark);

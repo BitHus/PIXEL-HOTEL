@@ -67,8 +67,10 @@ export const RING_TAP_R = 0.65;
 
 export function hudButtonEl(button: string): HTMLElement | null {
   const sel = BUTTON_SELECTOR[button];
-  const el = sel ? document.querySelector<HTMLElement>(sel) : null;
-  return el && el.offsetParent !== null ? el : null;
+  const all = sel ? [...document.querySelectorAll<HTMLElement>(sel)] : [];
+  const seen = all.find((e) => e.offsetParent !== null);
+  // 28 DEC: the Catalog lives in the Menu; while that is closed its Menu button is the one to tap.
+  return seen ?? (all.some((e) => e.closest('.gm3d')) ? hudButtonEl('menu') : null);
 }
 
 const SQUARE_TAVERN_DOOR_WHERE = SQUARE_TAVERN_DOOR_TARGET.kind === 'cell' ? SQUARE_TAVERN_DOOR_TARGET.where : '';

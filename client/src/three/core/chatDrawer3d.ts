@@ -128,7 +128,8 @@ export function createChatDrawer(h: ChatDrawerHooks): ChatDrawer {
     const tr = top?.getBoundingClientRect();
     const wr = wrap.getBoundingClientRect();
     const below = !!top?.querySelector('.hud3d-place')?.getClientRects().length;
-    const slot = handleSlot(cr && cr.width > 0 ? cr.right : 56, tr && tr.width > 0 ? tr.left : innerWidth - 8, wr.width > 0 ? wr.left + wr.width / 2 : undefined, below);
+    const lamp = h.ui.querySelector('.hud3d-sign')?.getBoundingClientRect(); // the lantern takes the middle: the grip goes right of it
+    const slot = handleSlot(lamp && lamp.width > 0 ? lamp.right : cr && cr.width > 0 ? cr.right : 56, tr && tr.width > 0 ? tr.left : innerWidth - 8, wr.width > 0 ? wr.left + wr.width / 2 : undefined, below);
     handle.classList.toggle('ch3d-below', below);
     wrap.classList.toggle('ch3d-below', below);
     handle.classList.toggle('ch3d-nofit', slot === null);
@@ -147,8 +148,7 @@ export function createChatDrawer(h: ChatDrawerHooks): ChatDrawer {
   // The top bar may be built after the chat: place again once the page has laid out.
   requestAnimationFrame(() => {
     placeHandle();
-    const hotelButton = h.ui.querySelector('.hud3d-place');
-    if (hotelButton) new MutationObserver(placeHandle).observe(hotelButton, { attributes: true, attributeFilter: ['hidden'] });
+    for (const e of h.ui.querySelectorAll('.hud3d-place, .hud3d-signwrap')) new MutationObserver(placeHandle).observe(e, { attributes: true, attributeFilter: ['hidden'] });
   });
 
   const lineEl = (l: ChatLine): HTMLElement => {

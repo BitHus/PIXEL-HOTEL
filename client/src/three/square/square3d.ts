@@ -23,7 +23,7 @@ import {
   castleGateMid, castleGateRect, castleSquareArrival, onCastleGate, townTalkLine,
   wardrobeSpares,
   dogCornerFront, withDogCorner,
-  festivalStallFront, festivalStallRect, festivalOfVisit, withFestivalStall, type FestivalStall, doorstepTapWins,
+  festivalStallFront, festivalStallRect, festivalOfVisit, isFestival, withFestivalStall, type FestivalStall, doorstepTapWins,
   onRoadEnd, roadArrival, roadEndMid, roadEndRect, type Rect,
 } from '@pixel-hotel/shared';
 import type { CrierNews } from '@pixel-hotel/shared';
@@ -333,7 +333,7 @@ export function setupSquare3d(h: Square3dHooks) {
   const wish = createWish3d({ me, toast, walkThen, parent: () => view.group.parent ?? view.group });
   // D27: the town clock strikes the real hour while you are here (townClock3d.ts).
   const clock = createTownClock({ say: (text) => toast(text) });
-  // D20 MIDWINTER NOW: snowballs and a snowman while the season is Midwinter (snow3d.ts; look only).
+  // D20 MIDWINTER NOW: snowballs and a snowman while snow lies: Midwinter and January (snow3d.ts; look only).
   const snowPlay = createSnowPlay3d({ api, ui: h.ui, toast, me, parent: () => view.group.parent ?? view.group, walkThen, folkAt: () => life?.folkAt() ?? [] });
   // D25 LITTLE SECRETS: the lantern that rocks, the crumb for the pigeons, the morning greeting (secrets3d.ts; never advertised).
   const secrets = createSquareSecrets({ me, parent: () => view.group.parent ?? view.group, walkThen, life: () => life, sellers: () => stalls?.sellers() ?? [] });
@@ -620,7 +620,7 @@ export function setupSquare3d(h: Square3dHooks) {
     const next = withDogCorner(withFestivalStall(squareScene(big), v.festival), dogView.corner);
     const viewItems = squareViewItems(next);
     hail = await keeperHail();
-    crierNews = { craving: v.board.cravingsOpen && v.board.weeks[0] ? { drink: v.board.weeks[0].drink, dish: v.board.weeks[0].dish } : null, festival: v0.festival?.name ?? null };
+    crierNews = { craving: v.board.cravingsOpen && v.board.weeks[0] ? { drink: v.board.weeks[0].drink, dish: v.board.weeks[0].dish } : null, festival: isFestival(v0.festival) ? v0.festival!.name : null };
     if (!(await h.show(next.room, viewItems, at, () => guard.enter(next, () => me.pos, { lookup: squareLookup, viewItems, anchor: at })))) {
       big = wasBig;
       return;
@@ -651,7 +651,7 @@ export function setupSquare3d(h: Square3dHooks) {
     }
     // Once per device, and never beside the flag that says the same (core/seasonOnce.ts); the booth's left-over week is its own message.
     if (v.festival) {
-      const run = seasonRun(v.festival.season, Date.now()) + (v.festival.stallOnly ? '-stall' : '');
+      const run = v.festival.leftover && v.festival.stall ? `${seasonRun(v.festival.stall.event, Date.now())}-stall` : seasonRun(v.festival.season, Date.now());
       if (claimSeason(run)) {
         toast(v.festival.line);
         seasonShown(run);
@@ -666,7 +666,7 @@ export function setupSquare3d(h: Square3dHooks) {
     void chest.enter(parent);
     void api.getSeason().then((season) => {
       if (scene === next) void snowPlay.enter(next, season !== null);
-    }); // D20: only in the Midwinter season
+    }); // D20: only while snow lies (Midwinter, January)
     me.c.face(from === 'hotel' || from === 'tavern' || from === 'castle' ? YAW.down : from === 'carnival' ? YAW.left : from === 'park' ? YAW.right : YAW.up);
     h.hudForSquare(true);
   }
