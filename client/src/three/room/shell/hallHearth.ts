@@ -4,10 +4,14 @@
 import type * as THREE from 'three';
 import { cyl } from '../../kit.ts';
 import { archTop, slab, wallFrame } from './shellKit.ts';
-import { BEAM, IRON, IRON_LIT, RAIL, STONE, STONE_DARK, STONE_LIT } from './tones.ts';
+import { BEAM, IRON, IRON_LIT, RAIL, STONE, STONE_DARK, STONE_LIT, tone } from './tones.ts';
 
 /** How thick the hearth stones lie on the floor: over the light pools (0.014, shellKit.ts), or the two flicker in each other. */
-export const HEARTH_FLOOR_H = 0.019;
+export const HEARTH_FLOOR_H = 0.02;
+/** The apron is as wide as the jambs, not their feet. */
+const APRON_W = 2.16;
+const APRON_STONE = tone('#66656a');
+const APRON_JOINT = tone('#3f3d42');
 
 export function hallHearth(west: THREE.Group, z: number, glass: THREE.Material): void {
   const g = wallFrame(west, -1, 0, 0, z);
@@ -47,11 +51,14 @@ export function hallHearth(west: THREE.Group, z: number, glass: THREE.Material):
   // The poker leans on the right jamb.
   slab(g, 0.026, 0.66, 0.026, IRON, 0.98, 0.13, 0.275).rotation.z = 0.05;
   slab(g, 0.09, 0.026, 0.026, IRON_LIT, 0.965, 0.79, 0.275);
-  // The hearth stones in front: five flags of their own width, a hair apart.
-  let x0 = -1.17;
-  for (const [i, w] of [0.44, 0.52, 0.42, 0.5, 0.46].entries()) {
-    slab(g, w - 0.018, HEARTH_FLOOR_H, 0.42, i % 2 ? STONE_DARK : STONE, x0 + w / 2, 0, 0.29 + 0.21).castShadow = false;
-    x0 += w;
+  // The apron in front: one low bed in the joint's dark, two courses of the hearth's own dark stone laid in it, no two joints in line.
+  slab(g, APRON_W, HEARTH_FLOOR_H - 0.003, 0.36, APRON_JOINT, 0, 0, 0.28 + 0.18).castShadow = false;
+  for (const [row, widths] of [[0.62, 0.38, 0.71, 0.45], [0.41, 0.66, 0.36, 0.73]].entries()) {
+    let x0 = -APRON_W / 2;
+    for (const [i, w] of widths.entries()) {
+      slab(g, w - 0.022, HEARTH_FLOOR_H, 0.158, (i + row) % 2 ? APRON_STONE : STONE_DARK, x0 + w / 2, 0, 0.37 + row * 0.18).castShadow = false;
+      x0 += w;
+    }
   }
   // On the mantel: two blue crocks and a pewter mug, a fat candle.
   for (const [x, r, h] of [[-0.88, 0.085, 0.17], [-0.62, 0.065, 0.13]] as const) {
