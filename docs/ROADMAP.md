@@ -1,5 +1,7 @@
 # PocketBarrel 3D roadmap
 
+- [x] 28 Dec, local hotel step 1. Rooms photo cards and account cleanup. Merged from Codex (reviewed).
+
 > 27 Dec: LIVE is 44ae1cbad (released 27 Dec ~03:52). Not yet live: see the NOW block and vault 06 Team/Nu bezig. The ordered backlog under NOW below dates from 23 Dec.
 
 **ORDER:** see 'Top 10' under NOW (23 Dec). The order line of 22 Dec is in ROADMAP-DONE.md.

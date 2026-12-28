@@ -3,6 +3,7 @@
 // The local save stays the offline copy; the newest savedAt wins (the server decides on upload, decideSync decides here).
 
 import { API_PATHS, DEVICE_SECRET_BYTES, GUEST_PATHS, SAVE_VERSION, deviceSecretFromBytes, isDeviceSecret, planSync, restampSave, type PullAction, type SyncPlan } from '@pixel-hotel/shared';
+import { clearHotelPicture } from './hotelPicture.ts';
 import type { SaveStorage } from './saveStorage.ts';
 
 export const CLOUD_SESSION_KEY = 'pixel-hotel-cloud-session';
@@ -38,6 +39,7 @@ export function timeLimit(ms: number): AbortSignal {
 export function endCloudSession(storage: SaveStorage, token: string): void {
   if (sessionToken(storage) !== token) return;
   const o = JSON.parse(storage.get(CLOUD_SESSION_KEY)!) as { username?: unknown };
+  clearHotelPicture(storage);
   storage.remove(CLOUD_SESSION_KEY);
   if (typeof o.username === 'string' && o.username !== '') storage.set(CLOUD_ENDED_KEY, o.username); // a guest comes back by itself
 }
@@ -197,6 +199,7 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
     }
   };
   const writeSession = (s: Session | null): void => {
+    clearHotelPicture(storage);
     if (s) storage.set(CLOUD_SESSION_KEY, JSON.stringify(s));
     else storage.remove(CLOUD_SESSION_KEY);
   };

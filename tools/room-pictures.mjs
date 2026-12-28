@@ -5,7 +5,7 @@ import { chromium } from 'playwright';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 const bake = process.argv[2] !== 'check';
 const out = process.argv[3] ?? 'codex-wachtrij/proef';
-const browser = await chromium.launch({args:['--use-gl=angle','--ignore-gpu-blocklist']});
+const browser = await chromium.launch({headless:true,args:['--disable-gpu']});
 try {
 for (const width of bake ? [640] : [360,1280]) {
  const page = await browser.newPage({viewport:{width,height:width===360?780:bake?400:800},hasTouch:width===360,isMobile:width===360});
@@ -42,7 +42,7 @@ for (const width of bake ? [640] : [360,1280]) {
    const results = {};
    async function capture(id) {
      const data = await page.evaluate(async id=>{
-       const {stage,rig,view}=window.__ph3d;
+       const {stage,rig,view,me}=window.__ph3d;
        const c=document.createElement('canvas');
        c.width=320; c.height=200;
        const ctx=c.getContext('2d');
@@ -60,8 +60,27 @@ for (const width of bake ? [640] : [360,1280]) {
          cam.position.set(x+36,42,z+36);
          cam.lookAt(x,.7,z);
          cam.updateProjectionMatrix();
-         stage.renderer.render(stage.scene,cam);
-         ctx.drawImage(stage.canvas,0,0,320,200);
+         // Crop at the walls so the winter street and forest do not compete with the interiors.
+         const night=stage.night, planes=stage.renderer.clippingPlanes;
+         const plane=(dx,dz,constant)=>({normal:cam.position.clone().set(dx,0,dz),constant});
+         stage.renderer.clippingPlanes=[plane(1,0,.2),plane(-1,0,2*x+.2),plane(0,1,.2),plane(0,-1,2*z+.2),
+           {normal:cam.position.clone().set(0,1,0),constant:.12}];
+         const hidden=new Set([me.c.root,me.ring]);
+         stage.scene.traverse(o=>{
+           if(o.geometry?.type==='RingGeometry') hidden.add(o);
+         });
+         const restore=[...hidden].filter(o=>o?.visible);
+         try {
+           stage.setNight(false);
+           stage.scene.background.set(0x263344);
+           restore.forEach(o=>o.visible=false);
+           stage.renderer.render(stage.scene,cam);
+           ctx.drawImage(stage.canvas,0,0,320,200);
+         } finally {
+           restore.forEach(o=>o.visible=true);
+           stage.renderer.clippingPlanes=planes;
+           stage.setNight(night);
+         }
        }
        return c.toDataURL('image/webp',.84).split(',')[1];
      },id);
@@ -107,13 +126,35 @@ for (const width of bake ? [640] : [360,1280]) {
    await hit('.hud3d-place');
    await page.evaluate(()=>{
      const {view,me}=window.__ph3d;
+     window.__ph3d.rig.faceYaw(Math.PI*1.25);
      window.suiteFixture=[view.room,view.items,{...me.pos}];
-     if(localStorage.getItem('ph3d:hotelPicture')) throw Error('Captured on entry');
+     if(localStorage.getItem('ph3d:hotelPicture:v2')) throw Error('Captured on entry');
    });
+   await wait(450);
+   await page.evaluate(()=>{
+     const renderer=window.__ph3d.stage.renderer;
+     const render=renderer.render.bind(renderer);
+     renderer.render=(...args)=>{
+       if(renderer.getScissorTest()) window.photoStart=performance.now();
+       return render(...args);
+     };
+     const setItem=Storage.prototype.setItem;
+     Storage.prototype.setItem=function(key,value){
+       if(key==='ph3d:hotelPicture:v2') window.photoMs=performance.now()-window.photoStart;
+       return setItem.call(this,key,value);
+     };
+   });
+   const cpu=width===360 ? await page.context().newCDPSession(page) : null;
+   await cpu?.send('Emulation.setCPUThrottlingRate',{rate:4});
    await hit('[data-room=lobby]');
    await page.waitForFunction(()=>window.__ph3d.view.room.id===-1 && !window.__ph3d.places.switching);
-   assert.ok(await page.evaluate(()=>localStorage.getItem('ph3d:hotelPicture')?.startsWith('data:image/webp')));
+   await cpu?.send('Emulation.setCPUThrottlingRate',{rate:1});
+   assert.ok(await page.evaluate(()=>localStorage.getItem('ph3d:hotelPicture:v2')?.startsWith('data:image/webp')));
    await hit('.hud3d-place');
+   console.log(width,'capture ms',await page.evaluate(()=>window.photoMs));
+   await page.locator('[data-room=mine] img').evaluate(img=>img.decode());
+   await shot('half-turn');
+   writeFileSync(out+'/hotel-'+width+'-photo.webp',Buffer.from(await page.evaluate(()=>localStorage.getItem('ph3d:hotelPicture:v2').split(',')[1]),'base64'));
    for(const count of [0,1,20]){
      await page.evaluate(async count=>{
        const setOnlineLinks=window.mockLinks;
@@ -121,13 +162,22 @@ for (const width of bake ? [640] : [360,1280]) {
        window.calls=[];
        setOnlineLinks({
          roomDoors:()=>({member:true,available:true,rows,stale:false,again:'Mila'}),
-         visitDoor:async (name,fail)=>{window.calls.push(name);await new Promise(r=>setTimeout(r,700));fail('Door closed.');return false;}
+         visitDoor:async (name,fail)=>{window.calls.push(name);await new Promise(r=>window.finishVisit=r);fail('Door closed.');return false;}
        });
        window.dispatchEvent(new Event('rooms-refresh'));
      },count);
      await wait(350);
      assert.equal(await page.locator('[data-room=player]').count(),count);
      await shot('players-'+count);
+     if(count){
+       const preserved=await page.evaluate(()=>{
+         const b=document.querySelector('[data-room=player]:enabled');
+         b.focus();
+         window.dispatchEvent(new Event('rooms-refresh'));
+         return document.activeElement===b;
+       });
+       assert.ok(preserved);
+     }
    }
    assert.equal(await page.locator('[data-room=player]:disabled').count(),1);
    const input=page.locator('.hotel-search');
@@ -135,6 +185,8 @@ for (const width of bake ? [640] : [360,1280]) {
    assert.deepEqual(await page.evaluate(()=>window.calls),[]);
    await input.press('Enter');
    await input.press('Enter');
+   assert.deepEqual(await page.evaluate(()=>window.calls),['Mila']);
+   await page.evaluate(()=>window.finishVisit());
    await page.getByText('Door closed.',{exact:true}).waitFor();
    assert.deepEqual(await page.evaluate(()=>window.calls),['Mila']);
    await input.fill('Jory');

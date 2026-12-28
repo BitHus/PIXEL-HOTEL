@@ -426,7 +426,7 @@
       "doodle": "mug",
       "lines": [
         "After visiting a player, check Rooms at the Grand Hotel desk.",
-        "Visit again appears while their door is listed. It also brings that room to the top of Open doors.",
+        "Visit again appears while their door is listed. It also brings that room to the top of the list.",
         "At home, turn a fence, a window pane or a stair and see it swing into place."
       ],
       "ps": "P.S. The desk remembers one host until you sign out or reload."

@@ -486,6 +486,7 @@ export function setupPlaces3d(h: Places3dHooks) {
   // the Wardrobe. Messages wait until the map is closed (they show one by one then); whatever the map itself has to say stands on its card.
   panels.onChange(() => holdToasts(travel, panels.open === 'travel' || panels.open === 'townMap'));
   const list = createRoomList(h.ui, panels, {
+    toast,
     residents: () => hotel?.source.rows() ?? [],
     here: () => !away() && (!!square?.inSquare || view.room.id === HOTEL_LOBBY_ID || !!visit?.inside),
     mine: () => goPlace('hotel'),

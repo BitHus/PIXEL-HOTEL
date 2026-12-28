@@ -118,7 +118,7 @@ export function travelPins(cards: readonly PlaceCard[], oneWorld: boolean, grand
   return pins;
 }
 
-// ---------- ROOMS tab ----------
+// ---------- The sheet ----------
 
 export interface TravelMapOptions {
   oneWorld: boolean;

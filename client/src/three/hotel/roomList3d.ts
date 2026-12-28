@@ -1,6 +1,4 @@
-import type { OrthographicCamera, Scene, WebGLRenderer } from 'three';
-import type { Room } from '@pixel-hotel/shared';
-import { U } from '../kit.ts';
+import { suitePicture } from './suitePhoto.ts';
 import { el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -9,49 +7,13 @@ import { playerLine, playerRooms, roomsView, type RoomRow } from './roomListMode
 import './roomList3d.css';
 
 const pictures = import.meta.glob('../../assets/hotel/rooms/*.webp', { eager: true, query: '?url&no-inline', import: 'default' }) as Record<string,string>;
-const suiteKey = 'ph3d:hotelPicture';
-
 function picture(id: string): string {
-  if (id === 'mine') {
-    try {
-      const shot = localStorage.getItem(suiteKey);
-      if (shot?.startsWith('data:image/webp;base64,')) return shot;
-    } catch { /* Device storage is optional. */ }
-  }
-  return pictures['../../assets/hotel/rooms/' + id + '.webp'] ?? '';
-}
-
-/** Fit the entire suite in the centre crop, independently of the player's zoom and phone orientation. */
-export function rememberRoom(renderer: WebGLRenderer, scene: Scene, camera: OrthographicCamera, room: Room): void {
-  try {
-    const canvas = renderer.domElement;
-    const aspect = canvas.width / canvas.height;
-    const x = room.w / (2 * U), z = room.h / (2 * U);
-    const height = ((x + z) * 1.03 + 1) * Math.max(1, 1.6 / aspect);
-    const width = height * aspect;
-    const overview = camera.clone();
-    overview.zoom = 1;
-    overview.left = -width / 2;
-    overview.right = width / 2;
-    overview.top = height / 2;
-    overview.bottom = -height / 2;
-    overview.position.set(x + 36, 42, z + 36);
-    overview.lookAt(x, 0.7, z);
-    overview.updateProjectionMatrix();
-    renderer.render(scene, overview);
-    const small = document.createElement('canvas');
-    small.width = 320;
-    small.height = 200;
-    const scale = Math.max(320 / canvas.width, 200 / canvas.height);
-    const w = canvas.width * scale, h = canvas.height * scale;
-    const ctx = small.getContext('2d');
-    if (!ctx) return;
-    ctx.drawImage(canvas, (320-w)/2, (200-h)/2, w, h);
-    localStorage.setItem(suiteKey, small.toDataURL('image/webp', 0.78));
-  } catch { /* Keep the fallback even when storage is full. */ }
+  const fallback = pictures['../../assets/hotel/rooms/' + id + '.webp'] ?? '';
+  return id === 'mine' ? suitePicture() ?? fallback : fallback;
 }
 
 interface RoomActions {
+  toast(text: string): void;
   residents(): RoomRow[];
   here(): boolean;
   mine(): void;
@@ -115,10 +77,12 @@ export function createRoomList(ui: HTMLElement, panels: Panels, actions: RoomAct
       }
     } catch { reason = 'No connection. Try again.'; }
     finally { pending = false; }
+    if (panels.open !== 'rooms') return actions.toast(reason);
     error(reason);
     refresh();
   }
 
+  let lastPlayers = '', lastResidents = '';
   function refresh() {
     if (panels.open !== 'rooms') return;
     const q = search.value.trim();
@@ -127,24 +91,31 @@ export function createRoomList(ui: HTMLElement, panels: Panels, actions: RoomAct
     const here = actions.here();
     const rows = playerRooms(here ? d?.rows ?? [] : [], q, d?.again ?? null);
     const local = roomsView(actions.residents(), q);
+    const residentKey = JSON.stringify(local);
+    if (lastResidents !== residentKey) {
+      residents.replaceChildren(...local.rows.map(r => card(r.id, r.name, r.owner, 'Resident', () => actions.resident(r.id))));
+      if (local.empty) residents.append(el('p','hotel-line',local.empty));
+      lastResidents = residentKey;
+    }
+    heading.textContent = "Players’ rooms" + (d?.stale && rows.length ? ' · A moment ago' : '');
+    const line = d?.rows.length && here ? 'No matching players.' : playerLine(!!d?.member, here, !!d?.available);
+    const playerKey = JSON.stringify([rows, rows.length ? '' : line, !!d?.member]);
+    if (lastPlayers === playerKey) return;
+    lastPlayers = playerKey;
     const list = rows.map(r => {
       const b = card('player', r.name + "'s room", r.again ? 'Visit again' : r.name, r.badge, () => void visit(r.name));
       b.disabled = r.full;
       return b;
     });
-    heading.textContent = "Players’ rooms" + (d?.stale && rows.length ? ' · A moment ago' : '');
     players.replaceChildren(...list);
     if (!rows.length) {
-      const line = d?.rows.length && here ? 'No matching players.' : playerLine(!!d?.member, here, !!d?.available);
       if (!d?.member) {
         const online = el('button','hotel-line',line);
         online.type = 'button';
-        online.onclick = () => links ? links.goOnline() : actions.offline();
+        online.onclick = () => { const current = onlineLinks(); return current ? current.goOnline() : actions.offline(); };
         players.append(online);
       } else players.append(el('p','hotel-line',line));
     }
-    residents.replaceChildren(...local.rows.map(r => card(r.id, r.name, r.owner, 'Resident', () => actions.resident(r.id))));
-    if (local.empty) residents.append(el('p','hotel-line',local.empty));
   }
   search.oninput = () => { error(''); refresh(); };
   search.onkeydown = e => {
