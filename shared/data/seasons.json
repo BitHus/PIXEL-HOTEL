@@ -1,5 +1,5 @@
 {
-  "_note": "ST3-1 SEASON SKIN KIT (docs/RESEARCH-STYLE-3DEC.md). One look per season, OUTSIDE ONLY (the realm, its roofs and the tavern front; the indoor light rig never reads this). from/to = month-day in UTC, both inclusive; a window may wrap the new year. snow 0..1 = how far block top faces lerp toward snowColor (ST3-2); groundTint = a multiply on the outdoor blocks (r, g, b; 1 = none); lanternLight = the palette colour of outdoor lantern light; sky = the day sky. Colours are Endesga 32 palette names. 'event' = the event whose kill switch also turns the look off (config MIDWINTER_ENABLED).",
+  "_note": "ST3-1 SEASON SKIN KIT (docs/RESEARCH-STYLE-3DEC.md). One look per season, OUTSIDE ONLY (the realm, its roofs and the tavern front; the indoor light rig never reads this). from/to = month-day in UTC, both inclusive; a window may wrap the new year. snow 0..1 = how far block top faces lerp toward snowColor (ST3-2); groundTint = a multiply on the outdoor blocks (r, g, b; 1 = none); lanternLight = the palette colour of outdoor lantern light; sky = the day sky. Colours are Endesga 32 palette names. 'event' = the event whose kill switch also turns the look off (config MIDWINTER_ENABLED). festive = decorations go up (dressed trees, candles, the hall); false = only the weather and the snow, no festival, nothing to join or miss (JANUARY, 28 Dec).",
   "seasons": [
     {
       "id": "midwinter",
@@ -12,7 +12,22 @@
         "snowColor": "white",
         "groundTint": [0.93, 0.97, 1.04],
         "lanternLight": "gold",
-        "sky": "silver"
+        "sky": "silver",
+        "festive": true
+      }
+    },
+    {
+      "id": "january",
+      "name": "Quiet winter",
+      "from": "01-06",
+      "to": "01-31",
+      "look": {
+        "snow": 0.62,
+        "snowColor": "white",
+        "groundTint": [0.92, 0.97, 1.05],
+        "lanternLight": "sky",
+        "sky": "silver",
+        "festive": false
       }
     }
   ]

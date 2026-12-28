@@ -52,6 +52,15 @@ describe('B4 chat data and names', () => {
     }
   });
 
+  it('the winter lines fit too and are only said while snow lies', () => {
+    const { chat, winterChat } = remarks as unknown as Record<string, [string, string][]>;
+    const longest = REGULARS.map((r) => r.name).reduce((a, b) => (callName(b).length > callName(a).length ? b : a));
+    const said = (winter: boolean): string[] => Array.from({ length: 40 }, (_, i) => chatLines(longest, longest, i, winter)).flatMap((l) => [l.a, l.b]);
+    expect(said(true).every((t) => t.length <= 80 && !t.includes('{'))).toBe(true);
+    expect(new Set(said(false)).size).toBe(chat!.length * 2);
+    expect(new Set(said(true)).size).toBe((chat!.length + winterChat!.length) * 2);
+  });
+
   it('calls a regular by the first name; Old keeps the next word', () => {
     expect(callName('Hob Wicket')).toBe('Hob');
     expect(callName('Old Gorran')).toBe('Old Gorran');

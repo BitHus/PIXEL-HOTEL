@@ -23,7 +23,7 @@ import {
   guideAutoEvents, guideBrewWait, brewWaitPoints, type BrewWait, guideStock, guideWaiting, newEntries, pointsFree, travelGuide, squarePointerAt, xpForNextLevel,
   barrelStateEvents, gardenStateEvents, goodsPrice, seedTrip, townSeedTrip, townStepDone, barrelStepsAside, BREW_STILL_LINE, brewClock, GUIDE_COLLECT_STEP, guideV2CurrentAside, LAND_DEED_KEY, GUIDE_TURN_STEP, skipTurnStep, turnAdd, turnedEnough, turnStepLapses, guideV2CanDoNow, landDeedDue, onOwnLand, isDrinkId, isFoodId,
   GUIDE_FIRST_SEED_KEY, GUIDE_FROG_MS, GUIDE_STUCK_MS, GUIDE_V2_SEED_STEP, firstSeedPityStep, firstSeedPityUndo, isSeedId, parseFirstSeedPity, serializeFirstSeedPity,
-  FROG_BEAT_IDS, GUIDE_HEARTH_STEP, GUIDE_V2_IDS, frogBeatDue, frogBeatOver, frogChat, hearthCold, tellFrogBeat,
+  FROG_BEAT_IDS, GUIDE_HEARTH_STEP, GUIDE_V2_IDS, frogBeatDue, frogBeatHere, frogBeatOver, frogChat, hearthCold, tellFrogBeat,
   bookLandOn, guideTaught, landFacts, withoutHintRows,
   type FirstTenStep, type GainList, type SurpriseTier, type FurnitureItem, type GameAPI, type GuideStock, type Player, type Room, type RoomKind, type TavernView,
   jewelMadeLine,
@@ -1164,7 +1164,10 @@ export function setupProgress3d(h: Progress3dHooks) {
     const was = talk.talking;
     const due = v2On() && (v2.told?.length ?? 0) < FROG_BEAT_IDS.length ? frogBeatDue(v2.told ?? [], { current: stepId, done: v2.done, order: GUIDE_V2_IDS }) : null;
     if (talk.beat !== null && frogBeatOver(talk.beat, [...v2.done, ...v2.skipped])) talk.drop();
-    talk.tick(now, due, calm, inOwn, guest);
+    // 28 DEC: a talk about the garden also comes on your land (not while the deed card speaks there).
+    const id = talk.beat ?? due?.id;
+    const here = id === undefined ? inOwn : frogBeatHere(id, { tavern: inOwn, land: (h.inRealm?.() ?? false) && h.runOn() === null && !deed.shown });
+    talk.tick(now, due, calm, here, guest);
     ui.classList.toggle('g2-talking', talk.talking); // ONE VOICE: the guest's card comes when he has ended his sentence
     if (!talk.talking) talkAt = null;
     else {

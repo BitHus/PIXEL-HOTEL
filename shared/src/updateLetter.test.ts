@@ -77,6 +77,15 @@ describe('LF1 welcome letter for a new save', () => {
   });
 });
 
+describe('the January letter', () => {
+  it('comes on 7 January, not before, and names no date, reward or hurry', () => {
+    const l = UPDATE_LETTERS.find((x) => x.id === '2027-01-07')!;
+    expect(letterToShow(UPDATE_LETTERS, '2026-12-28', '2027-01-06')?.id).not.toBe(l.id);
+    expect(letterToShow(UPDATE_LETTERS, '2026-12-28', '2027-01-07')?.id).toBe(l.id);
+    expect([...l.lines, l.ps].join(' ')).not.toMatch(/until|last|ends|January|gems|reward|\d/i);
+  });
+});
+
 describe('AU-9 the 10 Dec letter (9 Dec release)', () => {
   it('is in the real data and never arrives before 10 Dec', () => {
     expect(UPDATE_LETTERS.some((x) => x.id === '2026-12-10')).toBe(true);

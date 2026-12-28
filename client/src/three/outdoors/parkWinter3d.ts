@@ -177,15 +177,17 @@ export interface ParkWinter {
   update(t: number, calm: boolean): void;
 }
 
-/** The winter pieces of the park. */
-export function buildParkWinter(parent: THREE.Object3D): ParkWinter {
+/** The winter pieces of the park; without `festive` (the calm winter after Midwinter) only the snowman. */
+export function buildParkWinter(parent: THREE.Object3D, festive = woodsDress().festive === true): ParkWinter {
   const group = new THREE.Group();
   group.name = 'park-winter';
   const tree = new THREE.Group();
   const fish = new THREE.Group();
   const l: Lights = { at: [], tone: [] };
-  pine(tree, l, fish);
-  group.add(tree, fish);
+  if (festive) {
+    pine(tree, l, fish);
+    group.add(tree, fish);
+  }
   mergeStatic(tree, { lite: true }); // its own batch: it brings its own snow
   mergeStatic(fish, { palette: true });
   const glow = new THREE.MeshBasicMaterial({ color: 0xffffff });
@@ -197,7 +199,8 @@ export function buildParkWinter(parent: THREE.Object3D): ParkWinter {
   man.rotation.y = Math.PI * 0.85; // looks over the hedge into the park
   man.castShadow = true;
   man.receiveShadow = true;
-  group.add(bulbs, man);
+  if (festive) group.add(bulbs);
+  group.add(man);
   group.traverse((o) => (o.raycast = () => {}));
   parent.add(group);
   return {

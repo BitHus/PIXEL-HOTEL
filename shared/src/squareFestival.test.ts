@@ -4,13 +4,15 @@ import { isPaletteName } from './palette.ts';
 import stallData from '../data/stalls.json';
 import { squareArrival, squareGrid, squareScene, STALLS, stallYard, STALL_D, STALL_W, TOWN } from './square.ts';
 import {
-  FESTIVAL_STALL_UID, festivalStallFront, festivalStallRect, festivalOfVisit, festivalWithStall, onSquareCells, SQUARE_FESTIVALS, squareFestivalAt, withFestivalStall,
+  FESTIVAL_STALL_UID, festivalStallFront, festivalStallRect, festivalOfVisit, festivalWithStall, isFestival, onSquareCells, SQUARE_FESTIVALS, squareFestivalAt, withFestivalStall,
 } from './squareFestival.ts';
 import { stallFront } from './square.ts';
 import type { NavGrid } from './nav.ts';
 import { squareView } from './squareLife.ts';
 import { SEASONS } from './seasons.ts';
 import { createNewPlayer } from './newPlayer.ts';
+import { applyChange } from './ledger.ts';
+import { MIDWINTER_TICKET, midwinterStallView } from './events/midwinterTickets.ts';
 
 const day = (y: number, m: number, d: number): number => Date.UTC(y, m - 1, d, 12);
 
@@ -24,7 +26,9 @@ describe('CS7 SQUARE EVENTS (festival dressing from the event calendar)', () => 
     expect(squareFestivalAt(day(2026, 12, 14))).toBeNull();
     expect(squareFestivalAt(day(2026, 12, 15))?.season).toBe(MIDWINTER_ENABLED ? 'midwinter' : undefined);
     expect(squareFestivalAt(day(2027, 1, 5))?.season).toBe(MIDWINTER_ENABLED ? 'midwinter' : undefined);
-    expect(squareFestivalAt(day(2027, 1, 6))).toBeNull();
+    expect(isFestival(squareFestivalAt(day(2027, 1, 5)))).toBe(MIDWINTER_ENABLED);
+    expect(isFestival(squareFestivalAt(day(2027, 1, 6)))).toBe(false);
+    expect(squareFestivalAt(day(2027, 2, 1))).toBeNull();
     expect(squareFestivalAt(day(2027, 6, 1))).toBeNull();
   });
 
@@ -157,6 +161,22 @@ describe('BIG-ALL-6 EVENT STALL on the square (the festival brings its own booth
     expect(festivalOfVisit(null, { open: true, leftover: false })).toBeNull();
     expect(festivalOfVisit(null, { open: false, leftover: false })).toBeNull();
     expect(festivalOfVisit(null, null)).toBeNull();
+  });
+
+  it('JANUARY: snow without decorations; the old booth stands in it while there are tickets, up to the stall\'s last day', () => {
+    const jan = squareFestivalAt(day(2027, 1, 7))!;
+    expect(jan).toMatchObject({ season: 'january', snow: true, tree: null });
+    expect(jan.stall).toBeUndefined();
+    const old = withStall.find((x) => x.stall?.event === 'midwinter')!.stall!;
+    expect(festivalOfVisit(jan, { open: true, leftover: true })).toEqual({ ...jan, stall: old, line: old.leftLine, leftover: true });
+    for (const v of [{ open: true, leftover: false }, { open: false, leftover: false }, null]) expect(festivalOfVisit(jan, v)).toBe(jan);
+    // With the real stall rule on the real dates: a ticket in the bag shows the booth on 6 and 12 January, not on the 13th, never without one.
+    const s = createNewPlayer(undefined, 0);
+    const rich = applyChange(s, { reason: 'debug', materials: { [MIDWINTER_TICKET]: 9 } as never }, 1)!;
+    const booth = (g: typeof s, at: number): boolean => festivalOfVisit(squareFestivalAt(at), midwinterStallView(g, at))?.stall !== undefined;
+    if (!MIDWINTER_ENABLED) return;
+    expect([Date.UTC(2027, 0, 5, 23, 59), Date.UTC(2027, 0, 6), day(2027, 1, 7), Date.UTC(2027, 0, 12, 23, 59), Date.UTC(2027, 0, 13), day(2027, 1, 31)].map((t) => booth(rich, t))).toEqual([true, true, true, true, false, false]);
+    expect(booth(s, day(2027, 1, 7))).toBe(false);
   });
 
   it('festivalWithStall: an open event stall keeps it, a closed one (a later year of the season) drops it, the rest is unchanged', () => {

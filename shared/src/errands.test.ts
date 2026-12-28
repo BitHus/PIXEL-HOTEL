@@ -153,14 +153,14 @@ describe('TK2 twenty askers, only what the save can get', () => {
   });
 
   it('when every start errand is done a fresh save has no asker until a place opens', () => {
-    let s = applyChange(createNewPlayer(undefined, T0 - 1), { reason: 'debug', materials: { wood: 20, cloth: 5, turnip: 20, potato: 20, carrot: 20, pumpkin: 5, root_ale: 5, roasted_turnip: 5, potato_stew: 5 } }, T0)!;
+    let s = applyChange(createNewPlayer(undefined, T0 - 1), { reason: 'debug', materials: { wood: 20, cloth: 5, turnip: 20, potato: 20, carrot: 20, pumpkin: 5, root_ale: 5, roasted_turnip: 5, potato_stew: 5, carrot_soup: 5 } }, T0)!;
     for (const e of ERRANDS.filter((x) => !x.needs)) s = handInErrand(s, e.id, T0)!.state;
     expect(errandOffer(s.player.seen, T0 + DAY, unlocked(s))).toBeNull();
     expect(errandOffer(s.player.seen, T0 + DAY, ['lake'])?.needs).toBe('lake');
   });
 
   it('tickets: only the first ERRAND_TICKET_HANDINS_MAX errands of a save add one (carnival on)', () => {
-    let s = applyChange(createNewPlayer(undefined, T0 - 1), { reason: 'debug', materials: { wood: 20, cloth: 5, turnip: 20, potato: 20, carrot: 20, pumpkin: 5, root_ale: 5, roasted_turnip: 5, potato_stew: 5 } }, T0)!;
+    let s = applyChange(createNewPlayer(undefined, T0 - 1), { reason: 'debug', materials: { wood: 20, cloth: 5, turnip: 20, potato: 20, carrot: 20, pumpkin: 5, root_ale: 5, roasted_turnip: 5, potato_stew: 5, carrot_soup: 5 } }, T0)!;
     let total = 0;
     for (const e of ERRANDS.filter((x) => !x.needs)) {
       const r = handInErrand(s, e.id, T0, true)!;

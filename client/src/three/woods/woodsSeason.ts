@@ -1,15 +1,17 @@
 // R22-LOOK THE WOODLAND'S SEASON: always the town's (shared squareFestivalAt: snow; townSeason3d.ts: spring / summer / autumn / winter
 // leaves), so the road from the square never leads into another time of year. Looks only. `?season=midwinter` and `?tseason=` force one.
 import * as THREE from 'three';
-import { seasonForceFrom, squareFestivalAt, TOWN_SEASON_TINTS, townLeaf, type PaletteName, type TownSeason } from '@pixel-hotel/shared';
+import { seasonForceFrom, seasonLookAt, squareFestivalAt, TOWN_SEASON_TINTS, townLeaf, type PaletteName, type TownSeason } from '@pixel-hotel/shared';
 import { pageSearch } from '../../api/pageQuery.ts';
 import { hex } from '../kit.ts';
 import { seasonOfPage } from '../square/townSeason3d.ts';
 
-export interface WoodsDress { snow: boolean; season: TownSeason }
+/** festive = the festival's own pieces too (dressed trees); without it only the snow. */
+export interface WoodsDress { snow: boolean; season: TownSeason; festive?: boolean }
 
 export function woodsDress(nowMs = Date.now()): WoodsDress {
-  return { snow: squareFestivalAt(nowMs, seasonForceFrom(pageSearch()))?.snow ?? false, season: seasonOfPage(nowMs) };
+  const force = seasonForceFrom(pageSearch());
+  return { snow: squareFestivalAt(nowMs, force)?.snow ?? false, season: seasonOfPage(nowMs), festive: seasonLookAt(nowMs, force)?.festive === true };
 }
 
 const RAMP: readonly PaletteName[] = ['pine', 'forest', 'green', 'lime'];

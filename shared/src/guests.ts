@@ -129,6 +129,7 @@ import { eveningArriveLine, isEvening, regularsTonight, seeYouLine, weekdayOf } 
 import { firstRegular, friendLine, meetRegular, pickRegular, regularGems, regularLine, regularOf, regularVisits, regularWish, wishOffers } from './regulars.ts';
 import { keepsakeSeat, keepsakeSitLine, placedKeepsake, seatByKeepsake } from './keepsakeSeat.ts';
 import { regularChat } from './regularChat.ts';
+import { seasonLookAt } from './seasons.ts';
 import { busyHint } from './regularHint.ts';
 import { blockRemark, roomRemark, wornRemark } from './regularRemark.ts';
 import { worldAskStep } from './regularWorldAsk.ts';
@@ -1003,7 +1004,7 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
       events.push({ t: 'say', guestId: hint.fromId, text: hint.text });
     } else {
       // IDEAS B4: two served regulars here at once trade one line each by name (once per visit; never on a busy moment).
-      const chat = regularChat(out, (id) => regularVisits(s.player.seen, id));
+      const chat = regularChat(out, (id) => regularVisits(s.player.seen, id), seasonLookAt(at) !== null);
       if (chat) {
         for (let i = 0; i < out.length; i++) {
           const o = out[i]!;
