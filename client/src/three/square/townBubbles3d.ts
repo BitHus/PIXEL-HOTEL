@@ -3,6 +3,7 @@
 // (shared readingMs). The oldest bubble is reused when the pool is full. No rules here (who says what is shared townLife.ts).
 import * as THREE from 'three';
 import { readingMs, SQUARE_BUBBLE_TEXT_PX_MIN, TOWN_BUBBLES_MAX } from '@pixel-hotel/shared';
+import { setBubblesUp } from '../people/bubbleUp.ts';
 import { LINE_HUSH_MAX_MS } from '../tavern/lineTurn.ts';
 
 /** Characters per bubble line (the lines in townLines.json are at most 70, so at most 3 lines). */
@@ -359,8 +360,10 @@ export function createTownBubbles(parent: THREE.Object3D): TownBubbles {
         b.alpha = Math.min(1, (now - b.from) / FADE_MS, (b.until - now) / FADE_MS);
         place(b);
       }
+      setBubblesUp(pool.filter((b) => b.sprite.visible).length);
     },
     dispose() {
+      setBubblesUp(0);
       group.removeFromParent();
       for (const b of pool) {
         b.tex.dispose();

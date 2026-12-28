@@ -4,6 +4,11 @@
 /** How far (rad) the view must be turned off the first view before the compass shows (about 7 degrees). */
 export const COMPASS_SHOW_RAD = 0.12;
 
+/** True when the compass has to look again: the view turned, or the place (its first view `home`) changed under the same angle. */
+export function compassStale(shown: { yaw: number; home: number } | null, yaw: number, home: number): boolean {
+  return shown === null || Math.abs(yaw - shown.yaw) >= 0.002 || home !== shown.home;
+}
+
 /** True when `yaw` is turned more than COMPASS_SHOW_RAD off `home` (whole turns do not count: 2 pi round is the same view). */
 export function compassShown(yaw: number, home: number): boolean {
   const full = Math.PI * 2;

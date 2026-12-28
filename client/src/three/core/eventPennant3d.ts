@@ -44,11 +44,11 @@ export function mountEventPennant(ui: HTMLElement, flags: HTMLElement, onMenuRea
     }
     // P24-3 (24 Dec): the place's name (placeBeat3d.ts) is read first, then the flag.
     const hold = ui.classList.contains('g2-teach') || document.body.classList.contains('place-arriving');
-    const v = queue.view(performance.now(), reduced, hold);
+    const v = queue.view(performance.now(), reduced, hold || ui.classList.contains('toast-lane'));
     if (!v) {
       flag.hidden = true;
       drawChips();
-      if (hold && queue.waiting() > 0) window.setTimeout(() => wake?.(), 500);
+      if (queue.waiting() > 0) window.setTimeout(() => wake?.(), 500);
       return;
     }
     if (flag.textContent !== v.event.text) flag.textContent = v.event.text;
@@ -58,7 +58,8 @@ export function mountEventPennant(ui: HTMLElement, flags: HTMLElement, onMenuRea
     }
     const open = v.phase === 'unfurl' ? v.t : v.phase === 'fold' ? 1 - v.t : 1;
     flag.style.transform = reduced ? '' : `scaleY(${open.toFixed(3)})`;
-    flag.style.opacity = reduced ? '1' : String(Math.min(1, open * 1.5));
+    // Play test 28 Dec: one text at a time: a toast that comes now is read first (the flag's words stay in the Menu).
+    flag.style.opacity = ui.classList.contains('toast-lane') ? '0' : reduced ? '1' : String(Math.min(1, open * 1.5));
     raf = requestAnimationFrame(frame);
   };
   wake = (): void => {

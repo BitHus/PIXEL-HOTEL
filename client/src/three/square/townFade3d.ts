@@ -6,6 +6,7 @@
 import type * as THREE from 'three';
 import { BUILD_CELL, squareArrival, type TownBuilding } from '@pixel-hotel/shared';
 import { FADE_HOLD_GROW, OCCLUDE_AVATAR_Y, occludesAvatar, type Box3u } from '../core/occlusion.ts';
+import { guideTarget } from '../core/worldMarkStore.ts';
 import { ISO_PITCH } from '../core/isoCamera.ts';
 import { reducedMotion } from '../kit.ts';
 import { applyRoofFade, easeRoof } from '../realm/roofFade3d.ts';
@@ -44,6 +45,15 @@ export function blockHides(was: boolean, boxes: readonly Box3u[], at: { x: numbe
     if (occludesAvatar(b, at, g, ISO_PITCH, grow, OCCLUDE_AVATAR_Y) || occludesAvatar(b, at, g, ISO_PITCH, grow, FADE_HEAD_Y)) return true;
   }
   return false;
+}
+
+/** The guide's spot (the lit door) is worth looking through a house for while it is this near the avatar (cells): on the same screen. */
+export const GUIDE_FADE_CELLS = 16;
+/** PLAY TEST 28 DEC: in a turned view the guide's ring lay on the blind back wall of the tavern: the house in front of the spot the guide
+ *  points at is see-through too, so you see the door. `spot` null (no guide, no avatar) = nothing. */
+export function guideHides(was: boolean, boxes: readonly Box3u[], at: { x: number; z: number } | null, spot: { x: number; z: number } | null, g: { x: number; z: number }): boolean {
+  if (!at || !spot || Math.hypot(at.x - spot.x, at.z - spot.z) > GUIDE_FADE_CELLS + (was ? 1 : 0)) return false;
+  return blockHides(was, boxes, spot, g);
 }
 
 /** SQ2 ARCH ROOFS: while the avatar stands within this many cells of the arch arrival, ... */
@@ -109,8 +119,9 @@ export function followTownBlock(f: BlockFollower): () => void {
 export function stepTownFade(blocks: readonly FadeBlock[], g: { x: number; z: number }, dt: number): void {
   const still = reducedMotion();
   const arrival = arrivalCells();
+  const spot = guideTarget();
   for (const b of blocks) {
-    b.hiding = blockHides(b.hiding, b.boxes, avatar, g) || archFade(b.hiding, b.boxes, avatar, arrival, g);
+    b.hiding = blockHides(b.hiding, b.boxes, avatar, g) || archFade(b.hiding, b.boxes, avatar, arrival, g) || guideHides(b.hiding, b.boxes, avatar, spot, g);
     const goal = b.hiding ? FADE_OPACITY : 1;
     if (b.v !== goal) {
       b.v = still ? goal : easeRoof(b.v, goal, dt);

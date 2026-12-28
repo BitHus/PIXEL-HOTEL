@@ -258,6 +258,8 @@ function sideTemplate(side: BackdropSide, w: number, h: number, exits: readonly 
 
 /** How many parts a side is cut in along its length: each part is culled on its own (a side's one bounding sphere reached every window). */
 export const BACKDROP_PARTS = 3;
+/** The lit windows of the castle's inner yard (their own mesh: out of sight with the yard). */
+export const BACK_NORTH_LIGHTS = 'town-castle-yard-lights';
 
 /** The four side backdrops, each baked into BACKDROP_PARTS meshes along its length (no shadows cast; each culled on its own).
  *  CS-1 OUTER RING (outerRing3d.ts): `northOnly` = only the castle's inner yard (north); the ring replaces the other sides, their outskirt
@@ -276,7 +278,14 @@ export function buildTownBackdrop(w: number, h: number, exits: readonly TownExit
     scape.add(extra);
     const baked = bakeParts(t);
     freeTemplate(t);
-    if (baked.glow) glows.push(baked.glow);
+    if (baked.glow && side === 'north') {
+      // Play test 28 Dec: the castle's inner yard sinks while you look from behind it, its lit window stayed as a loose orange square in the
+      // snow: the north's lights are a mesh apart, so the square puts them out with the yard (squareWorld3d.ts).
+      const m = new THREE.Mesh(baked.glow, bakedGlow);
+      baked.glow.computeBoundingSphere();
+      m.name = BACK_NORTH_LIGHTS;
+      out.push(m);
+    } else if (baked.glow) glows.push(baked.glow);
     const along = side === 'north' || side === 'south';
     const len = along ? w : h;
     const bins: THREE.BufferGeometry[][] = Array.from({ length: BACKDROP_PARTS }, () => []);

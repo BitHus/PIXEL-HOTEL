@@ -12,6 +12,8 @@ let yaw: number | null = null;
 /** Bumped on every new remembered yaw; a camera keeps the last version it saw. */
 let version = 0;
 let writer: unknown = null;
+/** The yaw is the player's own turn (false = never turned, or a compass tap gave it back). */
+let chosen = false;
 
 export function cameraSnap(): boolean {
   return snap;
@@ -27,15 +29,26 @@ export function sessionYaw(): number {
   return yaw;
 }
 
-/** Automatic arrival views yield to a turn the player made since the page loaded. */
+/** Automatic arrival views yield to a turn the player made since the page loaded (until a compass tap lets it go). */
 export function hasChosenYaw(): boolean {
-  return version > 0;
+  return chosen;
 }
 
 /** A camera settled on this yaw (its goal): remember it for the session; `by` = the camera that wrote it. */
 export function rememberYaw(v: number, by: unknown = null): void {
   if (v === yaw) return;
   yaw = v;
+  version++;
+  writer = by;
+  chosen = true;
+}
+
+/** A compass tap: back to the first view, HERE and in the next places (each opens at its own first view again until the next turn). */
+export function releaseYaw(by: unknown = null): void {
+  chosen = false;
+  const first = viewYaw(0);
+  if (yaw === first) return;
+  yaw = first;
   version++;
   writer = by;
 }

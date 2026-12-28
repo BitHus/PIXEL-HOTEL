@@ -6,6 +6,7 @@ import { BUILD_CELL, isSquareRoomId, NAMEPLATE_MODES, STALL_W, STALLS, type Game
 import { loadPrefs, savePrefs } from '../../api/prefs.ts';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import { U } from '../kit.ts';
+import { bubbleUp } from './bubbleUp.ts';
 import { floatAbove, headTopAt } from './blocky/heights.ts';
 import { BLOCKY } from './blocky/proportions.ts';
 import { Nameplates3d, worldPerPx, type PlatePerson } from './nameplate3d.ts';
@@ -42,7 +43,7 @@ export function setupNameplates3d(h: {
   let asked = -1e9;
   const head = floatAbove(headTopAt(BLOCKY, BLOCKY.hipY));
   plates.addSource((now, out) => {
-    if (!isSquareRoomId(h.roomId())) return;
+    if (!isSquareRoomId(h.roomId()) || bubbleUp()) return; // someone speaks: that is read first
     if (now - asked > 5000) {
       asked = now;
       void h.api.getSquare().then((v) => (view = v)).catch(() => {});

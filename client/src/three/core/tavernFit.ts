@@ -4,7 +4,7 @@
 // MIDDLE of the band between the top HUD and the hotbar (it sat low with about 45% empty sky above). Pure screen maths (CSS px);
 // firstView3d.ts projects the points, zooms and pans by the result. No rules here.
 import type { Rect, ScreenBox } from './arrivalFrame.ts';
-import { FREE_BOTTOM, FREE_TOP } from './freeArea.ts';
+import { FREE_BOTTOM, FREE_TOP, PHONE_MAX_W } from './freeArea.ts';
 
 /** Side margin (CSS px) left and right of the tavern picture on a phone. */
 export const TAVERN_SIDE_PAD = 4;
@@ -19,10 +19,19 @@ export const WHOLE_ROOM_SHARE = 0.95;
 /** SMOOTH 23 DEC (playtest: back from the garden the player stood against the screen edge): the share of the width kept free on both sides of the player. */
 export const PLAYER_SIDE_SHARE = 0.12;
 
-/** The player's screen box with that room round it, for tavernShift's `avatar`. */
+/** The band above the hotbar where the order cards sit on a phone (px; ui/ordersStrip.css: a 48 px card and its gap). The player never stands behind it. */
+export const ORDER_BAND = 58;
+export const orderBand = (width: number): number => (width <= PHONE_MAX_W ? ORDER_BAND : 0);
+
+/** The player's screen box with that room round it (and the order cards under it), for tavernShift's `avatar`. */
 export function roomyBody(b: ScreenBox, width: number): ScreenBox {
   const pad = width * PLAYER_SIDE_SHARE;
-  return { ...b, x0: b.x0 - pad, x1: b.x1 + pad };
+  return { ...b, x0: b.x0 - pad, x1: b.x1 + pad, y1: b.y1 + orderBand(width) };
+}
+
+/** A tavern frame's area without the order cards' band: for a picture that is mostly the player. */
+export function aboveOrders(a: Rect, width: number): Rect {
+  return { ...a, h: Math.max(1, a.h - orderBand(width)) };
 }
 
 /**

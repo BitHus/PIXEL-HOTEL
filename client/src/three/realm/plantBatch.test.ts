@@ -96,6 +96,33 @@ describe('LAND PLATE S4: plant batch', () => {
     expect(Array.from(pos.array)).toEqual(Array.from(before));
   });
 
+  it('PLAY TEST 28 DEC: two plants shown again in one frame both reach the graphics card (the second wiped the first: an empty ripe bed)', () => {
+    const parent = new THREE.Group();
+    const batch = new PlantBatch(parent);
+    for (const [id, x] of [['a', 1], ['b', 2]] as const) {
+      const r = new THREE.Group();
+      r.position.set(x, 1, 1);
+      r.add(plantModel('turnip_seed', 'full'));
+      batch.put(id, r);
+    }
+    batch.setHidden('a', true);
+    batch.setHidden('b', true);
+    batch.sync();
+    // what the renderer does with the first upload of a new buffer: everything is copied, no range is left
+    const gpu = new Map<THREE.BufferAttribute, Float32Array>();
+    for (const m of parent.children as THREE.Mesh[]) {
+      const pos = m.geometry.getAttribute('position') as THREE.BufferAttribute;
+      gpu.set(pos, Float32Array.from(pos.array));
+      pos.clearUpdateRanges();
+    }
+    batch.setHidden('a', false);
+    batch.setHidden('b', false);
+    for (const [pos, buf] of gpu) {
+      for (const r of pos.updateRanges) buf.set((pos.array as Float32Array).subarray(r.start, r.start + r.count), r.start);
+      expect(Array.from(buf)).toEqual(Array.from(pos.array));
+    }
+  });
+
   it('a drop or a change rebuilds only its region; an emptied region leaves no mesh', () => {
     const parent = new THREE.Group();
     const batch = new PlantBatch(parent);

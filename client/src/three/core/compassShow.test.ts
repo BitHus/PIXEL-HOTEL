@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { COMPASS_SHOW_RAD, compassShown } from './compassShow.ts';
+import { COMPASS_SHOW_RAD, compassShown, compassStale } from './compassShow.ts';
+
+describe('compassStale (PLAY TEST 28 DEC: the compass was missing in a turned tavern)', () => {
+  it('looks again when the place changes its first view while the angle stays the same', () => {
+    const square = { yaw: -0.5, home: -0.5 };
+    expect(compassStale(square, -0.5, -0.5)).toBe(false);
+    expect(compassStale(square, -0.5, 1.13)).toBe(true);
+    expect(compassStale(square, -0.4, -0.5)).toBe(true);
+    expect(compassStale(null, 0, 0)).toBe(true);
+  });
+});
 
 describe('compassShown (CALM SCREEN 20 DEC)', () => {
   const home = Math.PI / 4;
