@@ -644,7 +644,15 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     this.clock = window.setInterval(() => this.update(), SHOP_TICK_MS);
     // CODE HEALTH 5: write a pending coalesced save before the page hides or goes. Capture phase = before the cloud sync's own
     // listeners (cloud3d.ts) read the save text.
-    const onHide = (): void => this.flushSave();
+    const onHide = (): void => {
+      // The quiet steps of a run (walking) since its last save go with it: the phone may close the game now.
+      const run = this.state.run;
+      if (run && run.timeMs !== this.runSavedAt) {
+        this.runSavedAt = run.timeMs;
+        this.saveSoon();
+      }
+      this.flushSave();
+    };
     window.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') onHide(); }, true);
     window.addEventListener('pagehide', onHide, true);
     window.addEventListener('beforeunload', onHide, true);

@@ -3,7 +3,7 @@ import { spawnDrops } from '../drops.ts';
 import { createNewPlayer } from '../newPlayer.ts';
 import type { GameState } from '../gameState.ts';
 import { DIG_RUN_RETIRED_NOTICE, isOldDigRun, retireDigRun, startMine } from './bank.ts';
-import { newCaveRun, newDigRun, type DungeonRun } from './run.ts';
+import { newCaveRun, newDigRun, newMineRun, type DungeonRun } from './run.ts';
 import { addToBag } from './runBag.ts';
 import { giveBasicTools } from '../toolNeed.ts';
 
@@ -42,6 +42,22 @@ describe('retireDigRun (an old dig visit in a save)', () => {
     expect(state.player.potions).toBe(s0.player.potions + 1);
     expect(state.ledger.at(-1)).toMatchObject({ reason: 'mine_bank', at: 5000 });
     expect(DIG_RUN_RETIRED_NOTICE).toMatch(/kept/);
+  });
+
+  it('ends a rock-mine visit from before the dig mine too (no `dig`): bag, floor drops, xp and potions kept, a new mine run may start', () => {
+    const rock = newMineRun({ seed: 7, visit: 1, xp: 200, gear: [], potions: 2 });
+    const { drops } = spawnDrops({ x: rock.player.x, y: rock.player.y }, [{ item: 'copper_ore', qty: 3 }], 1);
+    const run = JSON.parse(JSON.stringify({ ...rock, bag: { ...addToBag(rock.bag, [{ item: 'copper_ore', qty: 5 }]).bag, gems: 4 }, drops, xpGained: 12 })) as DungeonRun;
+    expect(run.dig).toBeUndefined();
+    const s0 = { ...level3(), run };
+    const { state, retired } = retireDigRun(s0, 5000);
+    expect(retired).toBe(true);
+    expect(state.run).toBeNull();
+    expect(state.player.materials.copper_ore).toBe((s0.player.materials.copper_ore ?? 0) + 8);
+    expect(state.player.wallet.gems).toBe(s0.player.wallet.gems + 4);
+    expect(state.player.potions).toBe(s0.player.potions + 2);
+    expect(state.player.xp).toBeGreaterThanOrEqual(s0.player.xp + 12);
+    expect(startMine(state, 9)).not.toBeNull();
   });
 
   it('leaves cave runs, crypt runs, finished runs and no run alone', () => {

@@ -140,9 +140,10 @@ export function finishRun(state: GameState, run: DungeonRun, at: number): GameSt
 /** The toast text when an old dig-mine visit was ended on load (retireDigRun). */
 export const DIG_RUN_RETIRED_NOTICE = 'Your mine visit was ended; everything you carried is kept.';
 
-/** True for a saved OLD dig-mine run still going (no cave flag): the mine is cave floors now (MINE CAVES slice 3). */
+/** True for a saved OLD mine run still going: a dig mine (no cave flag) or the rock mine before it (no `dig` at all). The mine is cave
+ *  floors now (MINE CAVES slice 3); no screen can show the old ones, and a run left in the save would refuse every new one. */
 export function isOldDigRun(run: DungeonRun | null): boolean {
-  return run !== null && run.place === 'mine' && run.dig !== undefined && run.dig.cave !== true && (run.status === 'active' || run.status === 'exit_choice');
+  return run !== null && run.place === 'mine' && run.dig?.cave !== true && (run.status === 'active' || run.status === 'exit_choice');
 }
 
 /**

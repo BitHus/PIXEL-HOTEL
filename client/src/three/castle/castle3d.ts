@@ -123,7 +123,7 @@ export function setupCastle3d(h: Castle3dHooks) {
       }
       for (const [id, o, act] of [['hall_board', 'board', 'read'], ['hall_errand_post', 'errand', 'task'], ['hall_lectern', 'book', 'book']] as const) {
         const front = castleFront(id);
-        if (!front) continue;
+        if (!front || !scene.items.some((i) => i.typeId === id)) continue; // the lectern is not there before the Book opens
         const over = { x: front.x, y: front.y - U };
         out.push(frontCue(`hall:${id}`, front, over, id === 'hall_board' ? 1.9 : 1.6, act, { x: over.x - U / 2, y: over.y - U / 2, w: U, h: U }, { news: props?.ready(o) ?? false, quiet: !(props?.ready(o) ?? false) }));
       }

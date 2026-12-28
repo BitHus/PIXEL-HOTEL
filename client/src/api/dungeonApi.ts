@@ -112,6 +112,9 @@ export const dungeonApi = {
   },
 
   async dungeonResume(h: LocalGameAPI): Promise<void> {
+    // A run saved while Attack was held: nobody holds it now, so it goes on only at a new press.
+    const run = h.state.run;
+    if (run?.player.attackHold) h.state = { ...h.state, run: { ...run, player: { ...run.player, attackHold: false, targetEnemyId: null, pendingHit: false } } };
     h.runPaused = false;
   },
 

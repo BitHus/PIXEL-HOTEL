@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DART_SWIPE_FULL_PX, DART_SWIPE_MIN_PX, swipeToDart } from './dartsAim.ts';
+import { DART_SWIPE_FULL_PX, DART_SWIPE_MIN_PX, keyDartPower, swipeToDart } from './dartsAim.ts';
 import { DART_SWEET_POWER, throwDartsAimed } from './pastimes.ts';
 import { seededRng } from './rng.ts';
 
@@ -45,4 +45,12 @@ describe('throwDartsAimed', () => {
   it('a zero aim vector is a miss-ish throw, never an error', () => {
     expect(mean({ x: 0, y: 0 }, 0.7)).toBeLessThan(25);
   });
+});
+
+it('the keyboard power swings between 0.5 and 1 and is green only near the sweet spot', () => {
+  const all = Array.from({ length: 200 }, (_, i) => keyDartPower(i * 20));
+  expect(Math.min(...all.map((p) => p.power))).toBeGreaterThanOrEqual(0.5);
+  expect(Math.max(...all.map((p) => p.power))).toBeLessThanOrEqual(1);
+  for (const p of all) expect(p.sweet).toBe(Math.abs(p.power - 0.7) <= 0.1);
+  expect(all.some((p) => p.sweet) && all.some((p) => !p.sweet)).toBe(true);
 });
