@@ -84,6 +84,8 @@ describe('27 DEC places never tried', () => {
     goExplore('crypt', tile);
     goExplore('hotel', tile);
     expect(sent).toEqual([['travel-pick', 'crypt'], ['travel-rooms', null]]);
+    goExplore('plank_peg', tile); // 28 DEC: the chairs' stall, marked on the town map
+    expect(sent.at(-1)).toEqual(['travel-pick', 'plank_peg']);
     expect(click).not.toHaveBeenCalled();
     goExplore('online', tile);
     expect(click).toHaveBeenCalledOnce();

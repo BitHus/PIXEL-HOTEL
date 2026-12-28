@@ -1,3 +1,5 @@
+- 28 Dec (live, build d135d5aeb). A new cocker dog. Three showpieces to look at under Book > Trophies. Every block tree shows the block it grows.
+- 28 Dec (live, build d135d5aeb). The first start is faster, old saves open again, and dragging things in the bag works on the PC again.
 - 28 Dec (local). The bag button has a new picture: a light leather backpack with a silver buckle.
 - 28 Dec (local). Every block seed grows from a mound of soil into a little tree of its own block, inside one cell; two small blocks in the branches mean it is ripe. Rare trees wear a silver collar, ultra rare ones golden leaves and a gold collar, legendary ones a gold belt too.
 - 28 Dec (local). The game starts lighter: about half a megabyte less before you can play, and the other places load while you stand still. The title, the character maker and the claw stay cooler on fast phone screens.

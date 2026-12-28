@@ -130,6 +130,8 @@ export interface Lake3dHooks {
   surprise?(r: OpenRequest): void;
   /** TESTER 22 DEC #3: a line goes out: the card of the last chest makes room for the fishing bar. */
   castStarted?(): void;
+  /** The pet walking with you (outdoors/parkAnimals.ts). */
+  petOut?(): string | null;
   /** F1: Settings 'Fishing close-up' (asked once per cast); absent = on. */
   closeUp?(): boolean;
   /** 25 DEC: gets the shaders of `o` ready for `scene` in the background (three compileAsync), so the first cast does not stall. */
@@ -1421,7 +1423,7 @@ export function setupLake3d(h: Lake3dHooks) {
       life = null;
       bench = null;
       if (h.toTown) {
-        life = createParkLife(pondRoom(room), Math.floor(Date.now() / 86_400_000), { weighInLine: (seed) => weighInTalkLine(weighView, seed) });
+        life = createParkLife(pondRoom(room), Math.floor(Date.now() / 86_400_000), { weighInLine: (seed) => weighInTalkLine(weighView, seed), ...(h.petOut ? { petOut: h.petOut } : {}) });
         group.add(life.group);
       }
       for (const t of trees) t.look = null;

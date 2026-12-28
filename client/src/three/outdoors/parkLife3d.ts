@@ -87,6 +87,8 @@ const yawTo = (from: Point, to: Point): number => Math.atan2(to.x - from.x, to.y
 export interface ParkLifeOpts {
   /** F-C WEIGH-IN TALK: a weigh-in line for a seed (shared weighInTalk.ts), or null: every other pier line that is said uses it. */
   weighInLine?: (seed: number) => string | null;
+  /** The pet walking with you (parkAnimals.ts). */
+  petOut?: () => string | null;
 }
 
 /** The park's life for the lakeside room (the park is on): add `group` to the place, call update every frame, dispose on leave. */
@@ -97,7 +99,7 @@ export function createParkLife(room: Room, day: number, opts: ParkLifeOpts = {})
   group.name = 'park-life';
   const owner: number[] = plan.seats.map(() => NOBODY);
   const owned: { dispose(): void }[] = [];
-  const animals = parkAnimals(group, WOODS.arrival.x - 1, WOODS.arrival.y);
+  const animals = parkAnimals(group, WOODS.arrival.x - 1, WOODS.arrival.y, opts.petOut);
   owned.push(animals);
 
   // ---------- Bench tap boxes (invisible) ----------

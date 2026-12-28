@@ -16,6 +16,7 @@ import { type OpenRequest, setupSurprise3d } from './fx/surpriseOpen3d.ts';
 import { foeNear } from './fx/surpriseOpen.ts';
 import { setupRecipes3d } from './tavern/recipes3d.ts';
 import { ingredientHint } from './tavern/kitchenText.ts';
+import { cardUp } from '../ui/cardTurn.ts';
 import { createSurpriseCard } from '../ui/surpriseCard.ts';
 import { anyItemIconUrl } from '../ui/itemCard.ts';
 import { itemName } from '../ui/itemLinks.ts';
@@ -412,6 +413,7 @@ async function start(): Promise<void> {
     enterRealm: async () => (realmRef ? realmRef.enter() : false),
     surprise: (r) => (showSurprise ? showSurprise(r) : void earlySurprises.push(r)), // V5: the chest on the fishing line
     castStarted: () => closeSurpriseCard?.(),
+    petOut: () => companion?.out() ?? null,
     warm: (o, scene) => void stage.renderer.compileAsync(o, rig.camera, scene as THREE.Scene).catch(() => undefined),
     refresh: () => inventory.refresh(),
     setPlacing: (on) => invRef?.setPlacing(on),
@@ -454,6 +456,7 @@ async function start(): Promise<void> {
   // SURPRISE LADDER V3: the opening is made near the end of start(); a pouch opened before that waits here.
   let showSurprise: ((r: OpenRequest) => void) | null = null;
   let closeSurpriseCard: (() => void) | null = null;
+  let chestDue = (): boolean => false; // a chest opens or waits (surprise, below)
   const earlySurprises: OpenRequest[] = [];
   const runs = setupRuns3d({
     surprise: (r) => (showSurprise ? showSurprise(r) : void earlySurprises.push(r)),
@@ -622,6 +625,8 @@ async function start(): Promise<void> {
     buildOn: () => build.build.on,
     placing: () => (build.placer.active && build.placer.typeId ? { typeId: build.placer.typeId, valid: build.placer.valid } : null),
     runOn: () => (mine.active ? 'mine' : crypt.active ? 'crypt' : null),
+    fishing: () => lake.fishing || lake.pond.fishing,
+    chestDue: () => chestDue(),
     // START IN THE TOWN: on the square the guide points at Worlds and pulses the pin its step needs (shared squareStart.ts).
     // F7a: places.away() is a boolean (the old `=== null` was never true, so the square guide never ran).
     onSquare: () => (places.square()?.inSquare ?? false) && !places.away(),
@@ -770,7 +775,8 @@ async function start(): Promise<void> {
   const surprise = setupSurprise3d({
     scene: () => me.c.root.parent ?? stage.scene,
     avatar: () => me.c.root.position,
-    busy: () => tavern.pour.waiting || tavern.closeUp || panels.open !== null || hud.menu.isOpen || inventory.drawer.isOpen || build.busy || paint.active || chat.isOpen || lake.fishing ||
+    busy: () => tavern.pour.waiting || tavern.closeUp || panels.open !== null || hud.menu.isOpen || inventory.drawer.isOpen || build.busy || paint.active || chat.isOpen || lake.fishing || lake.pond.fishing ||
+      (!mine.active && !crypt.active && cardUp(ui, 'chest') !== null) || // one card at a time (ui/cardTurn.ts)
       foeNear(mine.active ? mine.run : crypt.active ? crypt.run : null) || ui.querySelector('.confirm-shade') !== null,
     run: () => { const r = mine.active ? mine.run : crypt.active ? crypt.run : null; return r && `${mine.active ? 'mine' : 'crypt'}:${r.seed}`; },
     reduced: () => reducedMotion() || loadPrefs(storage3d).reduceEffects,
@@ -778,6 +784,7 @@ async function start(): Promise<void> {
     card: createSurpriseCard({ ui, nameOf: itemName, iconOf: anyItemIconUrl, compact: () => mine.active || crypt.active }),
   });
   showSurprise = surprise.open;
+  chestDue = () => surprise.showing || surprise.waiting > 0;
   closeSurpriseCard = surprise.closeCard;
   earlySurprises.forEach(surprise.open);
 

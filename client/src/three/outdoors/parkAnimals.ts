@@ -4,7 +4,8 @@ import hedgehog from '../../assets/models/playground/pet-egel.glb?url';
 import { contactShadow } from '../people/contactShadow.ts';
 
 // The east entrance is in the extended woods, away from the original pond gate.
-export function parkAnimals(group: THREE.Group, gateX: number, gateZ: number) {
+// `petOut` = the pet walking with you: with your own fox along, the park's fox stays away (never two of them).
+export function parkAnimals(group: THREE.Group, gateX: number, gateZ: number, petOut: () => string | null = () => null) {
   let disposed = false;
   const residents: { tick(dt: number, happy: boolean): void; dispose(): void }[] = [];
   let greeting = 2;
@@ -34,6 +35,7 @@ export function parkAnimals(group: THREE.Group, gateX: number, gateZ: number) {
     let yaw = -side * 1.15;
     residents.push({
       tick(dt, reacting) {
+        scene.visible = shadow.visible = url !== fox || petOut() !== 'pet_fox';
         if (!reacting) elapsed = (elapsed + dt) % 14;
         const outward = elapsed >= 7;
         const step = Math.min(1, Math.max(0, ((elapsed % 7) - 2) / 2));

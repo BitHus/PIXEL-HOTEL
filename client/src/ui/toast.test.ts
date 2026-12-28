@@ -1,6 +1,7 @@
 // T15-3: the toast's look from its words; a cheer never wears the red 'refused' X.
 import { describe, expect, it, vi } from 'vitest';
 import { createToast, toastKind } from './toast.ts';
+import { holdToasts } from './toastHold.ts';
 import { gemCrystalUrl } from './gemCrystal.ts';
 import { handInToast } from '../three/tavern/commissionText.ts';
 
@@ -82,4 +83,34 @@ describe('toastKind', () => {
     expect(toastKind('Your bag is full.').tone).toBe('warn');
     expect(toastKind('Not enough gems.').icon).toBe('refused');
   });
+});
+
+it('28 DEC: a newer tool offer takes the place of one that waited for the map, and never comes back after it is taken', () => {
+  vi.useFakeTimers();
+  const node = () => Object.assign(new EventTarget(), {
+    hidden: false, dataset: {}, style: { setProperty() {} }, className: '', textContent: '', kids: [] as unknown[],
+    classList: { add() {}, remove() {}, contains: () => false }, setAttribute() {}, removeAttribute() {}, appendChild() {},
+    append(this: { kids: unknown[] }, ...k: unknown[]) { this.kids.push(...k); }, replaceChildren(this: { kids: unknown[] }, ...k: unknown[]) { this.kids = k; },
+  });
+  vi.stubGlobal('window', { setTimeout, clearTimeout });
+  vi.stubGlobal('document', { createElement: node, createElementNS: node, createTextNode: node });
+  try {
+    let box!: ReturnType<typeof node>;
+    const toast = createToast({ appendChild: (e: unknown) => { box = e as typeof box; } } as unknown as HTMLElement);
+    const words = (): unknown => (box.kids[1] as ReturnType<typeof node>).kids[0];
+    const offer = (label: string) => ({ label, topic: 'tool-offer', run: () => {} });
+    const map = {};
+    toast('Sword', offer('Take it'));
+    holdToasts(map, true);
+    expect(box.hidden).toBe(true);
+    toast('Pickaxe', offer('Take it'));
+    holdToasts(map, false);
+    expect([box.hidden, words()]).toEqual([false, 'Pickaxe']);
+    (box.kids[2] as EventTarget).dispatchEvent(new Event('click'));
+    vi.advanceTimersByTime(10_000);
+    expect([box.hidden, words()]).toEqual([true, 'Pickaxe']);
+  } finally {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
 });

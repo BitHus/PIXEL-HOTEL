@@ -118,7 +118,6 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   head.alt = '';
   head.draggable = false;
   chip.append(head);
-  chip.addEventListener('click', h.avatar);
   const lv = el('button', 'hud3d-lv');
   lv.type = 'button';
   const lvText = el('span', '', 'Lv 1');
@@ -126,6 +125,12 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   lvDot.hidden = true;
   lv.append(lvText, lvDot);
   lv.addEventListener('click', h.level);
+  // 28 DEC: the gift's red dot sits by the face, so a tap on the face opens the gift while the dot shows; after that the face is your look again.
+  chip.addEventListener('click', () => (lvDot.hidden ? h.avatar : h.level)());
+  const chipLabel = (): void => {
+    chip.title = lvDot.hidden ? 'Avatar: your look' : 'A gift is waiting';
+    chip.setAttribute('aria-label', chip.title);
+  };
   const lvLabel = (): void => lv.setAttribute('aria-label', `${lvText.textContent}${lvDot.hidden ? '' : ', a gift is waiting'}: your level`);
   info.append(chip, lv);
 
@@ -434,6 +439,7 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
     },
     setLevelGift(waits) {
       lvDot.hidden = !waits;
+      chipLabel();
       lvLabel();
     },
     setPortrait(url) {

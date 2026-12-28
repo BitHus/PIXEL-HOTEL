@@ -76,7 +76,7 @@ export function goToLand(h: { panels: Panels; toast: Toast; landDoor: boolean },
 const onlineTile = (): HTMLElement | null => document.querySelector<HTMLElement>('.gm3d-tile[data-tile="online"]');
 
 /** Go on a place never tried: the map with it picked, the hotel's room list (My room on top), or the same way in as the Online tile. */
-export function goExplore(place: Exclude<ExplorePlace, 'splice'>, tile: () => HTMLElement | null = onlineTile): void {
+export function goExplore(place: Exclude<ExplorePlace, 'splice'> | 'plank_peg', tile: () => HTMLElement | null = onlineTile): void {
   if (place === 'online') tile()?.click();
   else window.dispatchEvent(place === 'hotel' ? new CustomEvent(TRAVEL_ROOMS_EVENT) : new CustomEvent(TRAVEL_PICK_EVENT, { detail: place }));
 }
@@ -125,7 +125,8 @@ export function setupTryNext3d(h: TryNext3dHooks) {
     } else if (g.go === 'land') {
       goToLand({ panels, toast, landDoor: landDoor() }, g.loop === 'plant' ? 'then punch the ripe plants' : 'then plant your seeds');
     } else if (g.go === 'square') {
-      if (worldsPanel() === 'townMap') return panels.show('townMap');
+      // 28 DEC: the chairs' stall in view and marked; the bare map opened on you, with Plank & Peg out of sight.
+      if (worldsPanel() === 'townMap') return g.loop === 'table' ? goExplore('plank_peg') : panels.show('townMap');
       // T14-2: the Seed Barrow stands on the castle square, out of the tavern's front door.
       panels.close();
       if (g.loop === 'table') return void toast('Leave through the front door of your tavern. Odo sells chairs at Plank & Peg on the castle square. Put them at your table.');

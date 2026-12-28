@@ -184,7 +184,10 @@ export function frameTavernDoor(rig: CameraRig, at: { x: number; y: number }, fr
 /** S27-5: on a phone the doll's feet stay above this share of the height on the square: clear of the action button and the hotbar. */
 export const SQUARE_FEET_MAX = 0.8;
 /** The upright phone's free area on the square, ending at SQUARE_FEET_MAX. */
-export const squarePhoneFree = (free: FreeArea, height: number): FreeArea => ({ ...free, h: Math.min(free.h, height * SQUARE_FEET_MAX - free.y) });
+export const squarePhoneFree = (free: FreeArea, height: number, feet = SQUARE_FEET_MAX): FreeArea => ({ ...free, h: Math.min(free.h, height * feet - free.y) });
+/** 28 DEC: with your tavern's door in the picture you stood on the very edge of that area, just above the bar, until you walked: a little
+ *  further out and higher up. */
+export const SQUARE_DOOR_FEET_MAX = 0.7;
 
 /** S27-5: how near the camera stands when the square opens on you alone (about the first view's own zoom on a phone). */
 export const SQUARE_SELF_ZOOM = 0.6;

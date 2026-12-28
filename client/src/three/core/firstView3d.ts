@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { arrivalDoorMat, doorZoneRect, HOTEL_LOBBY_ID, isCarnivalRoomId, isSquareRoomId, isSouthBeachRoomId, isParkRoom, type Room } from '@pixel-hotel/shared';
 import { U } from '../kit.ts';
-import { ARRIVAL_MAX_ZOOM, CARNIVAL_ARRIVAL_YAW, BEACH_ARRIVAL_YAW, frameBeach, arrivalFree, arrivalKeepsZoom, arrivalPoints, frameArrival, frameSquareSelf, frameTavernDoor, frameWoods, outOfTavern, sideRoadAhead, squareArrivalYaw, squareHomeYaw, squarePhoneFree, squareZoomSpan } from '../outdoors/arrivalView.ts';
+import { ARRIVAL_MAX_ZOOM, CARNIVAL_ARRIVAL_YAW, BEACH_ARRIVAL_YAW, frameBeach, arrivalFree, arrivalKeepsZoom, arrivalPoints, frameArrival, frameSquareSelf, frameTavernDoor, SQUARE_DOOR_FEET_MAX, frameWoods, outOfTavern, sideRoadAhead, squareArrivalYaw, squareHomeYaw, squarePhoneFree, squareZoomSpan } from '../outdoors/arrivalView.ts';
 import { arrivalShift, arrivalZoom, LOW_THIRD_WEIGHT, type Pt, screenBox } from './arrivalFrame.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
@@ -350,9 +350,9 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
   /** S27-5: on an upright phone the square always opens on you: from the arch up the street to your tavern's door, else you in the middle. */
   const squareFrame = (room: Room, toDoor: boolean): boolean => {
     if (!isSquareRoomId(room.id) || !isPhoneSize() || innerHeight <= innerWidth || sideRoadAhead(me.pos)) return false;
-    const free = squarePhoneFree(arrivalFree(room, innerWidth, innerHeight), innerHeight);
-    if (toDoor && !outOfTavern(me.pos)) frameTavernDoor(rig, me.pos, free);
-    else frameSquareSelf(rig, me.pos, free);
+    const area = arrivalFree(room, innerWidth, innerHeight);
+    if (toDoor && !outOfTavern(me.pos)) frameTavernDoor(rig, me.pos, squarePhoneFree(area, innerHeight, SQUARE_DOOR_FEET_MAX));
+    else frameSquareSelf(rig, me.pos, squarePhoneFree(area, innerHeight));
     return true;
   };
   /** serving(): since when the hands are full (Infinity = this mug had its look); the zoom the view itself chose last (another one = the player zoomed: then it is theirs until the next arrival). */

@@ -4,7 +4,7 @@ import { beachCoast, BUILD_CELL, squareArrival, squareArrivalSpots, squareRoom, 
 import { createCameraRig } from '../core/cameraRig.ts';
 import { freeArea } from '../core/freeArea.ts';
 import { U } from '../kit.ts';
-import { BEACH_ARRIVAL_YAW, frameBeach, arrivalFree, arrivalKeepsZoom, arrivalPoints, frameArrival, frameSquareSelf, frameTavernDoor, sideKeep, SQUARE_ARRIVAL_YAW, SQUARE_PHONE_YAW, squareArrivalYaw, squarePhoneFree, squareZoomSpan } from './arrivalView.ts';
+import { BEACH_ARRIVAL_YAW, frameBeach, arrivalFree, arrivalKeepsZoom, arrivalPoints, frameArrival, frameSquareSelf, frameTavernDoor, SQUARE_DOOR_FEET_MAX, sideKeep, SQUARE_ARRIVAL_YAW, SQUARE_PHONE_YAW, squareArrivalYaw, squarePhoneFree, squareZoomSpan } from './arrivalView.ts';
 
 describe('square arrival view (SQ2 FIRST VIEW; was FIXLIST tester 3 Dec evening #7)', () => {
   const room = squareRoom();
@@ -150,13 +150,13 @@ describe('FIRST MINUTE 23 DEC: the first view of the day on a phone', () => {
       rig.setZoomSpan(squareZoomSpan());
       expect(squareArrivalYaw(room, at, true)).toBe(SQUARE_PHONE_YAW);
       rig.faceYaw(SQUARE_PHONE_YAW);
-      frameTavernDoor(rig, at, squarePhoneFree(arrivalFree(room, w, h), h));
+      frameTavernDoor(rig, at, squarePhoneFree(arrivalFree(room, w, h), h, SQUARE_DOOR_FEET_MAX));
       const me = rig.toScreen(new THREE.Vector3(at.x / U, 1, at.y / U));
       const d = squareTavernDoorSpot();
       const door = rig.toScreen(new THREE.Vector3((d.x * BUILD_CELL) / U, 1, (d.z * BUILD_CELL) / U));
       expect(Math.abs(me.x - w / 2)).toBeLessThan(w * 0.12);
       // S27-5: clear of the action button (it starts 134 px above the bottom) and the hotbar.
-      expect(rig.toScreen(new THREE.Vector3(at.x / U, 0, at.y / U)).y).toBeLessThan(h - 134);
+      expect(rig.toScreen(new THREE.Vector3(at.x / U, 0, at.y / U)).y).toBeLessThan(h * 0.76); // 28 DEC: 40 px higher than before, not on the bar's edge
       expect(door.x).toBeGreaterThan(40);
       expect(door.x).toBeLessThan(w - 40);
       expect(door.y).toBeGreaterThan(110);
