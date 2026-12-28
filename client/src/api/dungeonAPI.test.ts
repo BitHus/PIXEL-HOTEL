@@ -87,6 +87,26 @@ describe('run chest (surprise ladder V4)', () => {
   });
 });
 
+describe('a run whose loot cannot be booked (review 618)', () => {
+  it('keeps the run and the loot, shows nothing as received, and books once it can', async () => {
+    const { api } = open(stateWith(100, { run: handRun({ status: 'exit_choice' }) }));
+    await api.dungeonResume();
+    const bag = { slots: [{ kind: 'material' as const, id: 'bone' as const, qty: 3 }], gold: 0.5, gems: 0 };
+    const before = { ...api.state, run: { ...api.state.run!, bag } };
+    api.state = before;
+    const u = (await api.dungeonInput({ t: 'choose_exit', choice: 'leave' }))!;
+    expect(u.result).toBeNull();
+    expect(u.gains).toEqual([]);
+    expect(u.surprises).toBeUndefined();
+    expect(u.run.status).toBe('exit_choice');
+    expect(api.state).toEqual(before);
+    api.state = { ...before, run: { ...before.run, bag: { ...bag, gold: 5 } } };
+    expect((await api.dungeonInput({ t: 'choose_exit', choice: 'leave' }))!.result?.status).toBe('left');
+    expect(api.state.run).toBeNull();
+    expect(api.state.player.materials.bone).toBeGreaterThanOrEqual(3);
+  });
+});
+
 describe('dungeonStart', () => {
   it('takes exactly 10 gold with 10 or more, through the ledger', async () => {
     const { api } = open(stateWith(10));
