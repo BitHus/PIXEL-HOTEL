@@ -58,4 +58,10 @@ describe('starting and banking a run (sections 9 and 10)', () => {
     expect(s.player.wallet.gems).toBe(102);
     expect(finishRun(state, run, 2)).toBeNull();
   });
+
+  it('a refused booking gives null: the caller keeps the run and its loot (review 618)', () => {
+    const { state, run } = startRun(withGold(100), 5, 1);
+    const done = { ...run, status: 'left' as const, banked: { slots: [{ kind: 'material' as const, id: 'bone' as const, qty: 3 }], gold: 0.5, gems: 0 } };
+    expect(finishRun(state, done, 2)).toBeNull();
+  });
 });

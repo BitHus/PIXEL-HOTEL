@@ -102,7 +102,7 @@ export function startMine(state: GameState, seed: number, depth = 1, at?: number
   return { state: grantEarnedHats({ ...state, player: { ...p, potions: 0, mineVisits: visit } }, at ?? 0), run };
 }
 
-/** Banks a finished run ('left' or 'dead'). Null while the run is still going. */
+/** Banks a finished run ('left' or 'dead'). Null while the run is still going, or when the ledger refuses the loot: keep the run then. */
 export function finishRun(state: GameState, run: DungeonRun, at: number): GameState | null {
   if (run.status !== 'left' && run.status !== 'dead') return null;
   const materials: Partial<Record<MaterialId, number>> = {};
@@ -122,7 +122,8 @@ export function finishRun(state: GameState, run: DungeonRun, at: number): GameSt
       state,
       { reason: run.place === 'mine' ? 'mine_bank' : 'dungeon_bank', gems: run.banked.gold + run.banked.gems, materials, notFound: broughtBack, addFurniture: furniture, note: `${run.place === 'mine' ? 'mine visit' : 'dungeon run'} ${run.status}` },
       at,
-    ) ?? state;
+    );
+  if (!banked0) return null;
   // MINE LIFT: the depth the visit ended on was reached (also after death).
   const banked = run.place === 'mine' ? noteMineDepth(banked0, run.floor) : banked0;
   const player = addXp(banked.player, run.xpGained);

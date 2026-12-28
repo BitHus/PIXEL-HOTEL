@@ -14,21 +14,21 @@ export const packsApi = {
   async openPack(h: LocalGameAPI, packId: string): Promise<PackOpenResult | null> {
     const res = openPack(h.state, packId, h.rng, h.now());
     if (!res) return null;
-    h.commit(h.hintDone(res.state, PACK_HINT));
+    const told = h.pendingGains;
+    if (!h.commitPaid(h.hintDone(res.state, PACK_HINT))) {
+      h.pendingGains = told; // the quest was not finished either
+      return null;
+    }
     return { packId, finds: res.finds, gains: res.gains };
   },
 
   async buyHat(h: LocalGameAPI, hatId: string): Promise<boolean> {
     const next = buyHat(h.state, hatId, h.now());
-    if (!next) return false;
-    h.commit(next);
-    return true;
+    return next !== null && h.commitPaid(next);
   },
 
   async buyClothes(h: LocalGameAPI, id: string): Promise<boolean> {
     const next = buyClothes(h.state, id, h.now());
-    if (!next) return false;
-    h.commit(next);
-    return true;
+    return next !== null && h.commitPaid(next);
   },
 };

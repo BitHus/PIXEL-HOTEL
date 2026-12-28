@@ -252,7 +252,7 @@ export function addMenuExtras3d(menu: GameMenu, renderer: THREE.WebGLRenderer, s
   menu.addSetting(() => `Copy a problem report (${crashCount()} errors)`, () => {
     void navigator.clipboard?.writeText(problemReport()).then(() => toast('Problem report copied.'), () => toast('Could not copy here.'));
   }, 'Copies a short list of the last errors on this page, to send to us yourself if something broke', 'Debug');
-  menu.addSetting(() => 'Step timings: tap to show', () => toast(timingsText()), 'How long into the session each first-steps step ticked, and the first pour (a debug list, device only)', 'Debug');
+  menu.addSetting(() => 'Tutorial times: tap to show', () => toast(timingsText()), 'When you finished each first step and your first pour. Kept on this device only', 'Debug');
   watchContextLoss3d(renderer.domElement);
   // MINE CAVES slice 2: a Debug toggle; the next mine visit is a cave floor while the live flag (MINE_CAVES_ENABLED) stays off.
   if (!MINE_CAVES_ENABLED) menu.addSetting(() => `Start cave mine: ${caveMineDebug() ? 'on' : 'off'}`, () => setCaveMineDebug(!caveMineDebug()), 'Test: the next mine visit is a cave floor', 'Debug');

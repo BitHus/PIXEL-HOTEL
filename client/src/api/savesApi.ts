@@ -67,14 +67,9 @@ export const savesApi = {
     if (!r.ok) return { ok: false, message: problemMessage(r.problem) };
     if (!h.canStart(r.state)) return { ok: false, message: problemMessage('invalid') };
     if (!keepCurrent(h)) return { ok: false, message: NOT_KEPT };
-    const before = h.state;
     worldsApi.leaveWorld(h);
-    h.commit(r.state);
     // Only a save that is really on the device counts: the caller reloads, and would open the old game believing it is the new one.
-    if (!h.save()) {
-      h.state = before;
-      return { ok: false, message: NOT_WRITTEN };
-    }
+    if (!h.commitStored(r.state)) return { ok: false, message: NOT_WRITTEN };
     h.runPaused = r.state.run !== null;
     return { ok: true };
   },
@@ -93,7 +88,10 @@ export const savesApi = {
     if (!h.canStart(r.state)) return { ok: false, message: problemMessage('invalid') };
     if (!keepCurrent(h)) return { ok: false, message: NOT_KEPT };
     worldsApi.leaveWorld(h);
-    h.commit(r.state);
+    if (!h.commitStored(r.state)) {
+      h.storage.set(SAVE_BACKUP_KEY, b!); // the current game took its place just now: the backup must not be lost with a failed swap
+      return { ok: false, message: NOT_WRITTEN };
+    }
     return { ok: true };
   },
 

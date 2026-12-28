@@ -73,7 +73,7 @@ export function createGameMenu(ui: HTMLElement, panels: Panels): GameMenu {
     const sec = el('section', 'gm3d-group');
     sec.hidden = true;
     const body = el('div', 'gm3d-group-body');
-    sec.append(el('h3', 'gm3d-group-title', g), body);
+    sec.append(el('h3', 'gm3d-group-title', g === 'Debug' ? 'Diagnostics' : g), body);
     settings.append(sec);
     groups.set(g, body);
   }

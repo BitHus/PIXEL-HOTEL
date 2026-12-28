@@ -10,14 +10,17 @@ export const PRIVACY_DELETE_URL = `${PRIVACY_URL}#delete`;
 /** bcrypt reads 72 bytes at most (the server refuses longer). */
 export const DELETE_PASSWORD_MAX = 72;
 
+/** tools/ops/backup-db.sh keeps the whole database for 14 days; a deleted account rolls out of it with the copies. */
+const SAFETY_COPY = 'A safety copy of our server, for about 14 days. Then it is gone too.';
+
 export const DELETE_TEXT = {
   row: 'Delete account',
   rowHint: 'Removes your account and cloud save from our server for good. The game on this device stays',
   title: 'Delete account',
   goes: 'Deleted from our server, for good:',
-  goesList: ['Your account and its name', 'Your cloud save and its backups', 'Your shared rooms, public name and block list', 'Every device is signed out'],
+  goesList: ['Your account and its name', 'Your cloud save and its older versions', 'Your shared rooms, public name and block list', 'Every device is signed out'],
   stays: 'Stays:',
-  staysList: ['The game saved on this device. You can keep playing here without an account.', 'Reports you sent stay for safety, no longer tied to you.'],
+  staysList: ['The game saved on this device. You can keep playing here without an account.', 'Reports you sent stay for safety, no longer tied to you.', SAFETY_COPY],
   passwordLabel: 'Type your password to go on',
   more: 'More about your data',
   next: 'Continue',
@@ -37,8 +40,8 @@ export const GUEST_NO_PASSWORD = '(guest)';
 export const GUEST_DELETE_TEXT = {
   title: 'Stop saving online',
   intro: 'You are playing as a guest.',
-  goesList: ['Your guest save and its backups', 'The link between this device and that save'],
-  staysList: ['The game saved on this device. You can keep playing here.', 'Nothing else was stored: a guest has no name and no shared rooms.'],
+  goesList: ['Your guest save and its older versions', 'The link between this device and that save'],
+  staysList: ['The game saved on this device. You can keep playing here.', 'A guest has no name and no shared rooms.', SAFETY_COPY],
   cancel: 'Keep saving online',
   question: 'Delete your guest save from our server for good?',
   yes: 'Yes, delete it',

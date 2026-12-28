@@ -21,7 +21,10 @@ export const recipesApi = {
   },
 
   chooseRecipe: (h: LocalGameAPI, id: string): boolean => take(h, chooseRecipe(h.state, id)),
-  buyRecipe: (h: LocalGameAPI, id: string): boolean => take(h, buyRecipe(h.state, id, h.now())),
+  buyRecipe: (h: LocalGameAPI, id: string): boolean => {
+    const next = buyRecipe(h.state, id, h.now());
+    return next !== null && h.commitPaid(next);
+  },
 
   tryPot(h: LocalGameAPI, items: readonly string[]): PotResult | null {
     const r = tryPot(h.state, items);

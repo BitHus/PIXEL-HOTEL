@@ -37,7 +37,7 @@ import type { ActiveEmote, UseResult, DropItemReply, RoomDropsView, RoomKind, Ni
 import { bankExpiredDrops, roomDropsHere, ROOM_DROPS_ENABLED, realmSeedFrom, retireDigRun, DIG_RUN_RETIRED_NOTICE, SAVE_COALESCE_MS, foldWorld, lensWorld, WORLDS_ENABLED, type LockResult, type NameResult, type SeekResult, type WorldsView } from '@pixel-hotel/shared';
 import { memoryStorage, type SaveStorage } from './saveStorage.ts';
 import {
-  ALL_FAILED_NOTICE, DROPPED_NOTICE, FROM_BACKUP_NOTICE, FROM_OLDER_NOTICE, NEWER_SAVE_NOTICE, OTHER_TAB_NOTICE, SAVE_TAB_KEY, SAVE_TROUBLE_NOTICE,
+  ALL_FAILED_NOTICE, DROPPED_NOTICE, FROM_BACKUP_NOTICE, FROM_OLDER_NOTICE, NEWER_SAVE_NOTICE, NOT_BOUGHT_NOTICE, OTHER_TAB_NOTICE, SAVE_TAB_KEY, SAVE_TROUBLE_NOTICE,
   cleanupOldSaves, hasNewerSave, keepCopy, migratedNotice, newTabMark, olderSaves, writeBackup,
 } from './safeLoad.ts';
 import { CLOUD_LASTSYNC_KEY, forgetCloudSync, noteOpenedVersion } from './cloudSave.ts';
@@ -178,8 +178,8 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     rng: Rng = Math.random,
   ): { api: LocalGameAPI; notice: string | null } {
     const mark = newTabMark();
-    storage.set(SAVE_TAB_KEY, mark);
-    const tabMark = storage.get(SAVE_TAB_KEY); // read back: a full storage keeps the old mark, and then that one counts
+    // Our own mark, never read back: another tab may have written its mark in between. Only a full storage keeps the old one, and then that counts.
+    const tabMark = storage.set(SAVE_TAB_KEY, mark) ? mark : storage.get(SAVE_TAB_KEY);
     const current = storage.get(saveKey());
     const older = olderSaves(storage).map((o) => o.text);
     const backup = storage.get(SAVE_BACKUP_KEY);
@@ -605,6 +605,12 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     return gains;
   }
 
+  /** The same for a purchase: null = it could not be written, so nothing was bought (commitPaid). */
+  payGains(next: GameState): GainList | null {
+    const gains = gainsSince(this.state, next);
+    return this.commitPaid(next) ? gains : null;
+  }
+
   /** A fishing line that is cast (not saved: a reload loses it, and nothing is lost with it). */
   fish: FishSession | null = null;
   /** J10: when the last line came up early (a tap before the dip; real time), or null: a new cast waits FISH_EARLY_LOCK_MS. */
@@ -783,7 +789,11 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     return !(sync > 0) || now > sync + this.stampBump ? now : sync + ++this.stampBump;
   }
 
-  /** Writes the save. False = it is not on the device (full or blocked storage, a locked old save, or another tab has the game): told once. */
+  /**
+   * Writes the save. False = it is not on the device (full or blocked storage, a locked old save, or another tab has the game): told once.
+   * A write that failed stays waiting (saveDirty): the next save or flush brings it. The mark is looked at again AFTER the write: a tab that
+   * opened in between read the save from before it, so this one stops and its last change does not count here.
+   */
   save(): boolean {
     this.saveDirty = false;
     if (this.saveTimer !== null) {
@@ -792,8 +802,11 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     }
     if (this.halted || !this.ownsSave()) return false;
     const ok = !this.writeLocked && this.storage.set(saveKey(), toSaveText(this.state, this.stamp()));
-    if (!ok) this.reportSaveTrouble();
-    return ok;
+    if (!ok) {
+      this.saveDirty = true;
+      this.reportSaveTrouble();
+    }
+    return ok && this.ownsSave();
   }
 
   /**
@@ -813,11 +826,34 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     this.state = this.fold(state) ?? this.state;
   }
 
-  commit(state: GameState): void {
+  /** Takes over a state and writes it. False = refused (fold) or not on the device; a state that could not be written stays in memory. */
+  commit(state: GameState): boolean {
     const next = this.fold(state);
-    if (!next) return;
+    if (!next) return false;
     this.state = arrangeState(learnDue(next));
-    this.save();
+    return this.save();
+  }
+
+  /** Like commit, but all or nothing: not on the device = the state of before comes back. For what leaves the save (a gift) or replaces it. */
+  commitStored(state: GameState): boolean {
+    const before = this.state;
+    if (this.commit(state)) return true;
+    this.state = before;
+    return false;
+  }
+
+  /**
+   * A purchase: refused (false, everything as it was, the player is told) when it cannot be written. Only a visit that has no save on the
+   * device at all (a browser that blocks storage) keeps it in memory, like everything else there: otherwise nobody could play on in it.
+   */
+  commitPaid(state: GameState): boolean {
+    const before = this.state;
+    if (this.commit(state)) return true;
+    if (!this.takenOver && this.state !== before && (this.writeLocked || this.storage.get(saveKey()) === null)) return true;
+    this.state = before;
+    // After the caller's own refusal text ("Not enough gems"), so this true reason is the one that stays on screen.
+    if (!this.takenOver) setTimeout(() => this.troubleListeners.forEach((l) => l(NOT_BOUGHT_NOTICE)), 0);
+    return false;
   }
 
   /**

@@ -251,8 +251,7 @@ export const roomsApi = {
     const next = unlockStyle(h.state, kind, id, h.now());
     if (!next) return false;
     // A style as the first buy counts for the first hint, and skips the second (nothing to place).
-    h.commit(h.state.hintsDone === 0 ? { ...next, hintsDone: 2 } : next);
-    return true;
+    return h.commitPaid(h.state.hintsDone === 0 ? { ...next, hintsDone: 2 } : next);
   },
 
   async applyStyle(h: LocalGameAPI, roomId: number, kind: StyleKind, id: string): Promise<Room | null> {
@@ -301,8 +300,7 @@ export const roomsApi = {
 
   async upgradeRoom(h: LocalGameAPI, roomId: number): Promise<Room | null> {
     const next = upgradeRoom(h.state, roomId, h.now());
-    if (!next) return null;
-    h.commit(next);
+    if (!next || !h.commitPaid(next)) return null;
     h.grid = h.buildGrid();
     h.tavernGrid = null;
     return h.roomById(roomId);
@@ -311,7 +309,7 @@ export const roomsApi = {
   async buildCellar(h: LocalGameAPI): Promise<Room | null> {
     const next = buildCellar(h.state, h.now());
     if (!next) return null;
-    h.commit(plantCellarSprouts(furnishCellar(next, h.now()), h.now())); // R21-CELLAR-1a: the first visit is not empty
+    if (!h.commitPaid(plantCellarSprouts(furnishCellar(next, h.now()), h.now()))) return null; // R21-CELLAR-1a: the first visit is not empty
     h.tavernGrid = null;
     return h.roomById(next.player.cellarRoomId!);
   },

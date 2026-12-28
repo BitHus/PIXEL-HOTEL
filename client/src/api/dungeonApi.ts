@@ -61,6 +61,9 @@ import { dodgeRunOption } from './dodgeFlag.ts';
 import { newMobsRunOption } from './mobsFlag.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
 
+/** Games whose finished run could not be booked: the log says it once, not on every step. */
+const unbooked = new WeakSet<LocalGameAPI>();
+
 export const dungeonApi = {
   async getRun(h: LocalGameAPI): Promise<RunView | null> {
     const run = h.state.run;
@@ -132,8 +135,7 @@ export const dungeonApi = {
 
   async buyGear(h: LocalGameAPI, id: ShopGearId): Promise<GainList | null> {
     const next = buyGear(h.state, id, h.now());
-    if (!next) return null;
-    h.commit(next);
+    if (!next || !h.commitPaid(next)) return null;
     // Gear and potions are not in the ledger's materials: the piece itself is the gain.
     return [gain(id)];
   },
@@ -189,9 +191,14 @@ export const dungeonApi = {
     // SURPRISE LADDER V3: opened pouches are paid first, straight into the bag at home (the commit below keeps them with the run).
     const before = h.state.player; // before the pouches: a new Book entry of theirs may give the level-up the result shows
     const pouches = grantRunSurprises(h.state, next, h.rng, h.now());
-    h.state = pouches.state;
     if (next.status === 'left' || next.status === 'dead') {
-      const banked0 = finishRun({ ...h.state, run: null }, next, h.now()) ?? { ...h.state, run: null };
+      const banked0 = finishRun({ ...pouches.state, run: null }, next, h.now());
+      if (!banked0) {
+        // The ledger refused the loot (it never should): this end did not happen. The run stays as it was, loot and all, and may end again.
+        if (!unbooked.has(h)) console.error('A finished run could not be booked: it is kept', next.place, next.status);
+        unbooked.add(h);
+        return { run: { ...h.state.run!, events: [] }, result: null, gains: [] }; // no events: those of the last step were shown already
+      }
       // RT2 TODAY'S CRYPT: the day's first clear pays the crypt shards (ledger 'daily_crypt').
       const daily = claimDailyShards(banked0, next, h.now());
       // SURPRISE LADDER V4: every crypt run ends with its chest, paid home in the same commit as the bank.
@@ -218,6 +225,7 @@ export const dungeonApi = {
       const shardGain = daily.shards > 0 ? [gain(CRYPT_SHARD, daily.shards)] : [];
       return { run: next, result, gains: [...gainsFromRunEvents(next.events), ...shardGain], ...(opened.length > 0 ? { surprises: opened } : {}) };
     }
+    h.state = pouches.state;
     const worth = next.events.some((e) => e.t !== 'windup') || next.status !== h.state.run?.status;
     // MINE LIFT: arriving at a new mine depth is remembered at once (Player.mineDeepest), not only when the visit ends.
     if (next.place === 'mine' && next.events.some((e) => e.t === 'stairs')) h.state = noteMineDepth(h.state, next.floor);

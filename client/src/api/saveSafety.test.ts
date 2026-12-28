@@ -5,7 +5,7 @@ import { CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_SESSION_KEY, createC
 import { LocalGameAPI } from './localGameAPI.ts';
 import { createCloudPull, type PullSides } from './cloudPull.ts';
 import { recipeViewer } from './recipeViewer.ts';
-import { replaceSave, SAVE_TAB_KEY } from './safeLoad.ts';
+import { NOT_BOUGHT_NOTICE, replaceSave, SAVE_TAB_KEY } from './safeLoad.ts';
 import { memoryStorage } from './saveStorage.ts';
 import { takeOverTab, type TabDeps } from './tabGuard.ts';
 
@@ -13,7 +13,7 @@ const start = (gems = 0): string => {
   const s = { ...createNewPlayer(undefined, 0), playerCreated: true };
   return toSaveText(gems ? applyChange(s, { reason: 'debug', gems }, 1)! : s, 1000);
 };
-const earn = (api: LocalGameAPI, n = 1, id = 'turnip'): void => api.commit(applyChange(api.state, { reason: 'debug', materials: { [id]: n } }, 2)!);
+const earn = (api: LocalGameAPI, n = 1, id = 'turnip'): void => void api.commit(applyChange(api.state, { reason: 'debug', materials: { [id]: n } }, 2)!);
 const stored = (st: ReturnType<typeof memoryStorage>) => {
   const r = readSave(st.data.get(saveKey())!);
   if (!r.ok) throw new Error(r.problem);
@@ -306,5 +306,124 @@ describe('a save that is only tried', () => {
     st.set = set;
     expect(api.importSave(toSaveText(other, 1)).ok).toBe(true);
     expect(recipeViewer()).toBe(api.state.player);
+  });
+});
+
+describe('two tabs in the same moment (review 618)', () => {
+  it('a tab whose mark was replaced while it opened does not take the other mark for its own', () => {
+    const st = memoryStorage({ [saveKey()]: start() });
+    const set = st.set;
+    let b: LocalGameAPI | null = null;
+    st.set = (k, v) => {
+      const ok = set(k, v);
+      if (k === SAVE_TAB_KEY && !b) {
+        st.set = set;
+        b = LocalGameAPI.open(st, () => 6000, () => 0.5).api;
+      }
+      return ok;
+    };
+    const a = LocalGameAPI.open(st, () => 5000, () => 0.5).api;
+    const had = turnips(b!.state);
+    earn(b!, 5);
+    earn(a, 1);
+    expect(a.takenOver).toBe(true);
+    expect(turnips(stored(st))).toBe(had + 5);
+  });
+  it('another tab opens between the check and the write: the gift is not sent from here', async () => {
+    const st = memoryStorage({ [saveKey()]: start() });
+    const a = LocalGameAPI.open(st, () => 5000, () => 0.5).api;
+    earn(a, 1);
+    const set = st.set;
+    let b: LocalGameAPI | null = null;
+    st.set = (k, v) => {
+      st.set = set;
+      b = LocalGameAPI.open(st, () => 6000, () => 0.5).api; // it read the save from before the gift
+      return set(k, v);
+    };
+    expect(await a.giftTake({ kind: 'material', id: 'turnip' }, 'Anna', 'abcdefgh12')).toBe(false);
+    expect(b).not.toBeNull();
+    expect(a.takenOver).toBe(true);
+  });
+});
+
+describe('a gift is written once (review 618)', () => {
+  const turnip: GiftItem = { kind: 'material', id: 'turnip' };
+  it('refused = the device does not hold it as sent either', async () => {
+    const st = memoryStorage({ [saveKey()]: start() });
+    const api = LocalGameAPI.open(st, () => 5000, () => 0.5).api;
+    earn(api);
+    const set = st.set;
+    let writes = 0;
+    st.set = (k, v) => ++writes < 2 && set(k, v); // only the first write fits
+    const sent = await api.giftTake(turnip, 'Anna', 'abcdefgh12');
+    expect(writes).toBe(1);
+    expect(sent).toBe(true);
+    expect(stored(st).player.gifts?.out).toHaveLength(1);
+  });
+  it('a change that is refused before the write is no gift', async () => {
+    const st = memoryStorage({ [saveKey()]: start() });
+    const api = LocalGameAPI.open(st, () => 5000, () => 0.5).api;
+    earn(api);
+    vi.spyOn(api, 'commit').mockReturnValue(false as never);
+    expect(await api.giftTake(turnip, 'Anna', 'abcdefgh12')).toBe(false);
+  });
+});
+
+describe('a purchase counts only when it is stored (review 618)', () => {
+  const buys: [string, (a: LocalGameAPI) => Promise<unknown>][] = [
+    ['pack', (a) => a.openPack('random_blocks')],
+    ['seeds', (a) => a.buySeeds('turnip_seed', 1)],
+    ['blocks', (a) => a.buyBlocks('dirt', 1)],
+    ['furniture', (a) => a.buyCatalog('chair')],
+    ['potion', (a) => a.buyGear('health_potion')],
+  ];
+  it.each(buys)('%s: a failed write refuses it, says so, and leaves gems, bag and quest gains alone', async (_n, buy) => {
+    const st = memoryStorage({ [saveKey()]: start(5000) });
+    const api = LocalGameAPI.open(st, () => 5000, () => 0.5).api;
+    const told: string[] = [];
+    api.onSaveTrouble((m) => told.push(m));
+    const before = api.snapshot();
+    const set = st.set;
+    st.set = () => false;
+    expect(await buy(api)).toBeNull();
+    expect(api.snapshot()).toEqual(before);
+    expect(await api.takeGains()).toEqual([]);
+    await new Promise((ok) => setTimeout(ok, 5));
+    expect(told.at(-1)).toBe(NOT_BOUGHT_NOTICE);
+    st.set = set;
+    expect(await buy(api)).not.toBeNull();
+    expect(stored(st).player.wallet.gems).toBe(api.state.player.wallet.gems);
+    expect(api.state.player.wallet.gems).not.toBe(before.player.wallet.gems);
+  });
+  it('a browser that stores nothing at all can still be played in: buying works for this visit', async () => {
+    const st = memoryStorage();
+    st.set = () => false;
+    const api = LocalGameAPI.open(st, () => 5000, () => 0.5).api;
+    api.commit(applyChange(api.state, { reason: 'debug', gems: 5000 }, 2)!);
+    expect(await api.openPack('random_blocks')).not.toBeNull();
+  });
+  it('a write that failed stays waiting and goes out at the next flush', () => {
+    const st = memoryStorage({ [saveKey()]: start() });
+    const api = LocalGameAPI.open(st, () => 5000, () => 0.5).api;
+    const set = st.set;
+    st.set = () => false;
+    earn(api, 4);
+    st.set = set;
+    api.flushSave(); // what hiding the page does
+    expect(turnips(stored(st))).toBe(turnips(api.state));
+  });
+});
+
+describe('a backup that cannot be put back (review 618)', () => {
+  it('is refused, and both the game and the backup stay', () => {
+    const backup = start(777);
+    const st = memoryStorage({ [saveKey()]: start(), [SAVE_BACKUP_KEY]: backup });
+    const api = LocalGameAPI.open(st, () => 5000, () => 0.5).api;
+    const before = api.snapshot();
+    const set = st.set;
+    st.set = (k, v) => k !== saveKey() && set(k, v);
+    expect(api.restoreBackup().ok).toBe(false);
+    expect(api.snapshot()).toEqual(before);
+    expect(st.get(SAVE_BACKUP_KEY)).toBe(backup);
   });
 });
