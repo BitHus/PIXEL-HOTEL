@@ -1,5 +1,6 @@
+import { createNewPlayer, wieldWeapon, type GearId } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
-import { barTakesHand, handTool, holdableTool, hotbarToolTaps, slotToGive, toolNow } from './inventory3d.ts';
+import { barTakesHand, handTool, holdableTool, hotbarToolTaps, shownTools, slotToGive, toolNow } from './inventory3d.ts';
 
 describe('tools in hand', () => {
   it.each([
@@ -60,5 +61,19 @@ describe('the hand stays (owner 27 Dec)', () => {
     expect(toolNow('starter_axe', rows)).toBe('copper_axe');
     expect(toolNow('starter_pickaxe', rows)).toBe('starter_pickaxe');
     expect(toolNow('starter_rod', rows)).toBe('starter_rod');
+  });
+});
+
+describe('an old save with several swords', () => {
+  it('shows only the sword that wieldWeapon takes, and an old shortcut moves to it', () => {
+    const base = createNewPlayer(undefined, 1_000);
+    const gear: GearId[] = ['copper_sword', 'iron_sword', 'copper_axe', 'boar_spear'];
+    const state = { ...base, player: { ...base.player, gear } };
+    const rows = shownTools(gear).map((g) => ({ id: g.id, kind: 'tool' }));
+    expect(rows.map((r) => r.id)).toEqual(expect.arrayContaining(['iron_sword', 'copper_axe']));
+    expect(rows).toHaveLength(2);
+    expect(wieldWeapon(state, 'iron_sword')).not.toBeNull();
+    expect(wieldWeapon(state, 'copper_sword')).toBeNull();
+    expect(toolNow('copper_sword', rows)).toBe('iron_sword');
   });
 });

@@ -9,7 +9,7 @@ import type { BagOutfit } from '../charMaker/avatar3d.ts';
 import {
   chainLine, countInInventory, fitsRoomKind, getBlockType, getFurnitureType, getMaterialType, hotbarAutoFill, hotbarBare, hotbarPutSlot, HOTBAR_SLOTS, isBlockId, isMaterialId, isSeedId, rankOf,
   roomDropsHere, type PlacedPlace, type GameAPI, type Inventory, type MaterialId, type Player, type Room,
-  BASIC_TOOL, GEAR_PIECES, isBasicTool, isWeaponId, ownedHandWeapons, wieldedWeapon, getClothing, isCompanionPet, couldTryPairs, couldTryPartners, glowingSeeds, markGlowed,
+  BASIC_TOOL, GEAR_PIECES, isBasicTool, isWeaponId, ownedHandWeapons, ownedWeapon, wieldedWeapon, getClothing, isCompanionPet, couldTryPairs, couldTryPartners, glowingSeeds, markGlowed,
   SOUTH_BEACH_ROOM_ID, type GearId, type HandSlot,
 } from '@pixel-hotel/shared';
 import { browserStorage } from '../../api/saveStorage.ts';
@@ -136,6 +136,10 @@ export function slotToGive(hotbar: readonly (string | null)[], held: string | nu
   for (let i = hotbar.length - 1; i >= 0; i--) if (hotbar[i] && hotbar[i] !== held) return i;
   return null;
 }
+
+/** The forged tools the bag shows. An old save can still hold several swords: only the best one counts (wieldWeapon refuses the others), so only that one has a row. Pure. */
+export const shownTools = (gear: readonly GearId[]) =>
+  GEAR_PIECES.filter(g => gear.includes(g.id) && !isBasicTool(g.id) && (g.slot !== 'weapon' || g.id === ownedWeapon(gear)?.id));
 
 /** A forged tool takes the place of the one it replaces (hand, shortcuts): the row of `id`, else the row of the same tool slot. Pure. */
 export function toolNow(id: string, rows: readonly { id: string; kind: string }[]): string {
@@ -699,7 +703,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     }
     setItemCardLineage(() => ({ found: p.splicesFound, seen: p.seen }));
     const liveTools = h.toolSlots?.() ?? [];
-    const tools = GEAR_PIECES.filter(g => p.gear.includes(g.id) && !isBasicTool(g.id)).map(g => { // TOOLS 21 DEC: a basic tier shows as its starter row
+    const tools = shownTools(p.gear).map(g => { // TOOLS 21 DEC: a basic tier shows as its starter row
       const live = liveTools.find(t => t.id === toolKey(g.id));
       return { id: g.id, name: g.name, icon: live?.icon ?? gearIconUrl(g.id), title: live?.title ?? toolUse(g.id)?.where ?? 'Worn by itself' };
     });

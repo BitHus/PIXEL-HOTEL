@@ -106,9 +106,10 @@ export class Character {
   /** FISHING FEEL 17 DEC: the held rod is the bendable one. */
   private heldBend = false;
   private bagTool: HeldId | null = null;
-  /** A cast or delivery temporarily takes priority. Restore the selected tool when it ends. */
+  /** A cast or delivery temporarily takes priority. Restore the selected tool when it ends. A weapon always takes the place of a weapon: the crypt
+   *  holds yours over the bag's own tool, and another one tapped on the bar has to show at once. */
   equipTool(id: HeldId | null): void {
-    const replace = this.heldId === null || this.heldId === this.bagTool;
+    const replace = this.heldId === null || this.heldId === this.bagTool || (isSword(this.heldId) && isSword(id));
     this.bagTool = id;
     if (replace) this.hold(id);
   }
