@@ -2,15 +2,16 @@
 // cap, the receiver's switch, blocks and mutes, blocked items, and the HTTP routes behind PB_GIFTS.
 import type { AddressInfo } from 'node:net';
 import Database from 'better-sqlite3';
-import { GIFT_DAILY_MAX, GIFT_DONE_KEEP_MS, GIFT_EXPIRE_MS, GIFT_FORMER_GIVER } from '@pixel-hotel/shared';
+import { GIFT_BOX_MAX, GIFT_DAILY_MAX, GIFT_DONE_KEEP_MS, GIFT_EXPIRE_MS, GIFT_FORMER_GIVER } from '@pixel-hotel/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import { loadConfig } from './config.ts';
 import { migrate, openDb, SCHEMA_VERSION, type Db } from './db.ts';
 import { deleteAccount } from './admin.ts';
 import { ackGift, claimGift, expireGifts, giftBox, pruneGifts, refuseGift, sendGift, setGiftsOff } from './gifts.ts';
 import { createApiServer } from './http.ts';
-import { claimPublicName, setBlock } from './rooms.ts';
-import { setMute } from './moderation.ts';
+import { claimPublicName, setBlockByPublicName } from './rooms.ts';
+import { resetPublicName, setMute } from './moderation.ts';
+import { FALLBACK_NAME } from './roomView.ts';
 
 let now = 1_800_000_000_000;
 const TURNIP = { kind: 'material', id: 'turnip' };
@@ -73,7 +74,7 @@ describe('send', () => {
     const { db, a, b, c } = freshDb();
     setGiftsOff(db, b, true);
     expect(sendGift(db, a, { to: 'Bob Inn', item: TURNIP, key: KEY }, true, now)).toEqual({ ok: false, error: 'gifts_off' });
-    setBlock(db, c, 'anna', true, now);
+    setBlockByPublicName(db, c, 'anna Inn', true, now);
     expect(sendGift(db, a, { to: 'Cleo Inn', item: TURNIP, key: KEY }, true, now)).toEqual({ ok: false, error: 'gifts_off' });
     setGiftsOff(db, b, false);
     setMute(db, b, a, true, now);
@@ -107,6 +108,46 @@ describe('open exactly once, refuse, expire', () => {
     expect(back).toMatchObject([{ id: s.id, returned: true, state: 'pending' }]);
     expect(refuseGift(db, a, s.id, now)).toEqual({ ok: false, error: 'bad_request' });
     expect(claimGift(db, a, s.id, now).ok).toBe(true);
+  });
+  it('the giver deleted the account while the box was open: Send back is refused and the gift stays to be opened', () => {
+    const { db, a, b } = freshDb();
+    const s = sendGift(db, a, { to: 'Bob Inn', item: TURNIP, key: KEY }, true, now);
+    if (!s.ok) throw new Error('send');
+    expect(giftBox(db, b, now).gifts[0]!.giverGone).toBeUndefined(); // the list still offers Send back
+    expect(deleteAccount(db, 'anna')).toEqual({ ok: true });
+    expect(refuseGift(db, b, s.id, now)).toEqual({ ok: false, error: 'not_found' });
+    expect(giftBox(db, b, now).gifts).toMatchObject([{ id: s.id, state: 'pending', giverGone: true }]);
+    expect(claimGift(db, b, s.id, now)).toMatchObject({ ok: true, gift: { item: TURNIP } });
+  });
+  it('S15: an admin resets the giver name: gifts already sent show it no more, also after a new name; Send back still works', () => {
+    const { db, a, b } = freshDb();
+    const s = sendGift(db, a, { to: 'Bob Inn', item: TURNIP, key: KEY }, true, now);
+    if (!s.ok) throw new Error('send');
+    expect(resetPublicName(db, 'anna')).toEqual({ ok: true, old: 'anna Inn' });
+    claimPublicName(db, a, 'Nice Name');
+    expect(giftBox(db, b, now).gifts).toMatchObject([{ from: FALLBACK_NAME }]);
+    expect(refuseGift(db, b, s.id, now).ok).toBe(true);
+    expect(giftBox(db, a, now).gifts).toMatchObject([{ id: s.id, returned: true }]);
+  });
+  it('a full box takes no more; opening one makes room; a returned gift always fits', () => {
+    const { db, a, b, c } = freshDb();
+    const keyOf = (i: number) => `boxkey${String(i).padStart(10, '0')}`;
+    const ids: number[] = [];
+    for (let i = 0; i < GIFT_BOX_MAX; i++) {
+      const r = sendGift(db, a, { to: 'Bob Inn', item: TURNIP, key: keyOf(i) }, true, now + i * DAY);
+      if (!r.ok) throw new Error(r.error);
+      ids.push(r.id);
+    }
+    const later = now + GIFT_BOX_MAX * DAY;
+    expect(sendGift(db, c, { to: 'Bob Inn', item: TURNIP, key: KEY }, true, later)).toEqual({ ok: false, error: 'box_full' });
+    const own = sendGift(db, b, { to: 'Cleo Inn', item: TURNIP, key: KEY }, true, later);
+    if (!own.ok) throw new Error(own.error);
+    expect(refuseGift(db, c, own.id, later).ok).toBe(true);
+    claimGift(db, b, ids[0]!, later);
+    ackGift(db, b, ids[0]!, later);
+    claimGift(db, b, own.id, later);
+    ackGift(db, b, own.id, later);
+    expect(sendGift(db, c, { to: 'Bob Inn', item: TURNIP, key: 'key0000000000009' }, true, later).ok).toBe(true);
   });
   it('unopened for 14 days = back to the giver; the giver deleted = gone', () => {
     const { db, a, b, c } = freshDb();

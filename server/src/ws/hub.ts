@@ -29,7 +29,7 @@
 
 import {
   LIVE_AUTH_MS, LIVE_CLOSE, LIVE_LOOK_GAP_MS, LIVE_BREACHES_CLOSE, LIVE_IDLE_MS, LIVE_MSG_MAX_BYTES, LIVE_MSG_PER_S, LIVE_PROTOCOL_VERSION, LIVE_ROOM_MAX, LIVE_SILENCE_MS, LIVE_SOCKETS_MAX,
-  LIVE_SPACE_MAX, LIVE_WATCH_GAP_MS, LIVE_WATCH_IDLE_MS, LIVE_WS_PATH, liveSpaceDef, newChatGate, parseClientMessage, watcherView, type ChatGateState,
+  LIVE_SPACE_MAX, LIVE_WATCH_GAP_MS, LIVE_WATCH_IDLE_MS, LIVE_WS_PATH, liveSpaceDef, parseClientMessage, watcherView,
   LIVE_DOORS_GAP_MS, liveRoomId, pickOpenDoors, type DoorHost,
   takeToken, LIVE_NEWCOMER_SPACE_MAX, type AvatarLook, type LiveBucket, type LiveClientMessage, type LiveErrorCode, type LiveServerMessage, type LiveSpaceDef, type LiveSpaceId,
 } from '@pixel-hotel/shared';
@@ -54,6 +54,9 @@ import { LiveSpace } from './space.ts';
 export const LIVE_SWEEP_MS = 5_000;
 /** The chat log prune runs this often (inside the sweep). */
 export const LIVE_PRUNE_MS = 3_600_000;
+
+/** S12: a refused socket gets this long to read why and close back; then it is cut (ws itself waits 30 s). It can do nothing meanwhile. */
+export const LIVE_CLOSE_WAIT_MS = 5_000;
 
 /** D2: joins per account (not per socket): 10 in 10 s. Walking through doors is one every few seconds at most. */
 export const LIVE_JOINS_MAX = 10;
@@ -95,9 +98,10 @@ interface Conn {
   ip: string;
   tokenHash: string;
   acted: number;
-  /** S3: account ids this member muted; the chat gate. */
+  /** S3: account ids this member muted. */
   mutes: Set<number>;
-  gate: ChatGateState;
+  /** S12: refused; whatever it still sends is ignored until the socket is really gone. */
+  closed: boolean;
   /** WATCH: a read-only watcher (accountId stays null) and the space it watches; watchedAt = when it last did something (idle). */
   watcher: boolean;
   watch: LiveSpace | null;
@@ -231,10 +235,13 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
     broadcast(s, { t: 'sat', sid: c.sid, uid: m.uid, index: m.index, x: r.spot.x, y: r.spot.y, facing: r.spot.facing });
   };
   const refuse = (c: Conn, code: LiveErrorCode, closeCode: number = LIVE_CLOSE.policy): void => {
+    if (c.closed) return;
+    c.closed = true;
     send(c, { t: 'error', code });
     leaveNewcomer(c);
     leaveSpace(c);
     c.ws.close(closeCode, code);
+    setTimeout(() => c.ws.terminate(), LIVE_CLOSE_WAIT_MS).unref(); // a client that does not close back
   };
   /** The admin's list of who is where. D5: never in the way of the players when the database cannot be written. */
   const mark = (c: Conn, space: LiveSpaceId | null): void => {
@@ -277,7 +284,7 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
     c.doorsAt = t;
     if (!on('PB_DOORS') || !on('PB_PRESENCE') || !deps.listedHosts) return send(c, { t: 'doors', on: false, rows: [] });
     const online = new Map<number, Conn>();
-    for (const o of conns) if (o.accountId !== null && !o.watcher && o.accountId !== accountId && o.name !== '') online.set(o.accountId, o);
+    for (const o of conns) if (!o.closed && o.accountId !== null && !o.watcher && o.accountId !== accountId && o.name !== '') online.set(o.accountId, o);
     const hosts: DoorHost[] = [];
     for (const id of deps.listedHosts([...online.keys()])) {
       const h = online.get(id);
@@ -393,11 +400,12 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
     const t = now();
     const c: Conn = {
       ws, sid: nextSid++, accountId: null, name: '', bucket: { tokens: LIVE_MSG_PER_S, at: t }, breaches: 0, heard: t, opened: t, space: null,
-      ip: ipKeyOf(req), tokenHash: '', acted: t, mutes: new Set(), gate: newChatGate(), watcher: false, watch: null, watchedAt: t, switchedAt: t, doorsAt: -Infinity,
+      ip: ipKeyOf(req), tokenHash: '', acted: t, mutes: new Set(), closed: false, watcher: false, watch: null, watchedAt: t, switchedAt: t, doorsAt: -Infinity,
       newcomerLook: null, newcomerIn: false, askedLook: null, lookAt: -Infinity,
     };
     conns.add(c);
     ws.on('message', (data, isBinary) => {
+      if (c.closed) return;
       const at = now();
       c.heard = at;
       const tk = takeToken(c.bucket, at);
@@ -484,6 +492,7 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
       chat.sweep(t); // AU-11: the chat report limiter
     }
     for (const c of [...conns]) safely('sweep socket', () => {
+      if (c.closed) return;
       // 7 Dec open use: a logged-out, expired, banned or deleted account is dropped; a reset public name is asked again.
       const check = c.accountId === null ? null : liveSessionCheck(db, c.tokenHash, t);
       if (!wsOn) refuse(c, 'space_closed', LIVE_CLOSE.off);

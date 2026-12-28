@@ -4,11 +4,11 @@ import type { AddressInfo } from 'node:net';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createNewPlayer, toSaveText } from '@pixel-hotel/shared';
-import { setBan } from './admin.ts';
+import { BAN_DAYS_MAX, closeRooms, setBan } from './admin.ts';
 import { loadConfig, type ServerConfig } from './config.ts';
 import { migrate, openDb, type Db } from './db.ts';
 import { createApiServer } from './http.ts';
-import { cleanPublicName, listPublic } from './rooms.ts';
+import { cleanPublicName, hostOpen, listPublic } from './rooms.ts';
 
 let now = 1_800_000_000_000;
 let db: Db;
@@ -180,7 +180,7 @@ describe('GET /api/visit/name/<name>', () => {
       const r = await byName(v, typed);
       expect(r.status, typed).toBe(200);
       const body = await json<{ code: string; view: { owner: { name: string }; room: { kind: string } } }>(r);
-      expect(body).toMatchObject({ code: s.code, view: { owner: { name: 'Ada Brewer' }, room: { kind: 'hotel' } } });
+      expect(body).toMatchObject({ code: s.code, view: { owner: { name: 'Cosy Corner' }, room: { kind: 'hotel' }, savedAt: 0 } }); // S14: the public name, never when the host last played
     }
     const viaCode = await json<unknown>(await get(v, `/api/visit/${s.code}`));
     expect(await json<unknown>(await byName(v, 'Cosy Corner'))).toEqual(viaCode);
@@ -191,11 +191,11 @@ describe('GET /api/visit/name/<name>', () => {
   });
   it('unknown, closed, never-shared and blocked answer exactly the same 404', async () => {
     const a = await host('Hosty', 'Cosy Corner');
-    const v = await register('Visitor');
+    const v = await host('Visitor', 'Rude Rudy');
     await host('Other', 'Quiet Place'); // exists, door closed
     await door(a, 'open');
     expect((await byName(v, 'Cosy Corner')).status).toBe(200);
-    expect((await send('POST', a, '/api/rooms/block', { username: 'Visitor', blocked: true })).status).toBe(200);
+    expect((await send('POST', a, '/api/rooms/block', { publicName: 'Rude Rudy', blocked: true })).status).toBe(200);
     const answers: { status: number; body: string }[] = [];
     for (const name of ['Cosy Corner' /* blocked */, 'Quiet Place' /* closed */, 'Nobody Here' /* unknown */, 'x' /* malformed */, 'a<b>c']) {
       const r = await byName(v, name);
@@ -205,7 +205,7 @@ describe('GET /api/visit/name/<name>', () => {
     expect(answers.every((x) => x.status === 404 && x.body === answers[0]!.body)).toBe(true);
     expect(JSON.parse(answers[0]!.body)).toEqual({ error: 'no_room' });
     // closing the door gives the same answer; unblocking and reopening restores the visit
-    await send('POST', a, '/api/rooms/block', { username: 'Visitor', blocked: false });
+    await send('POST', a, '/api/rooms/block', { publicName: 'Rude Rudy', blocked: false });
     expect((await byName(v, 'Cosy Corner')).status).toBe(200);
     tick();
     await door(a, 'closed');
@@ -226,6 +226,9 @@ describe('GET /api/visit/name/<name>', () => {
     expect(rows).toEqual([{ id: expect.any(Number), at: expect.any(Number), name: 'Rude Rudy' }]); // no login name, no account id
     expect(await list(v)).toEqual([]); // the visitor is not told
     // The login name is not a public name; the own name, bad shapes and somebody else's row change nothing.
+    // S8: by login name = refused, known or not: a guessed one must not show up in the list with its public name.
+    for (const username of ['Visitor', 'Nobody']) expect(await block(a, { username, blocked: true })).toBe(400);
+    tick(); // past the 10 door changes a minute
     expect(await block(a, { publicName: 'Visitor', blocked: true })).toBe(404);
     expect(await block(a, { publicName: 'Cosy Corner', blocked: true })).toBe(400);
     expect(await block(a, { publicName: 7, blocked: true })).toBe(400);
@@ -282,6 +285,47 @@ describe('a banned host has no visitors', () => {
     expect([(await byName(v, 'Cosy Corner')).status, await byCode(), listPublic(db, 0, 0, 'new', now).rooms.length]).toEqual([404, 404, 0]);
     expect(setBan(db, 'Alice', 0, '', now).ok).toBe(true);
     expect([(await byName(v, 'Cosy Corner')).status, await byCode(), listPublic(db, 0, 0, 'new', now).rooms.length]).toEqual([200, 200, 1]);
+  });
+});
+
+describe('close-room (admin)', () => {
+  it('shuts the door for days, the player cannot open it meanwhile, and it never opens by itself', async () => {
+    const h = await host('Alice', 'Cosy Corner');
+    const v = await register('Bobby');
+    await door(h, 'open');
+    expect((await byName(v, 'Cosy Corner')).status).toBe(200);
+    expect(closeRooms(db, 'Alice', 2, now)).toEqual({ ok: true, until: now + 2 * 86_400_000 });
+    expect((await byName(v, 'Cosy Corner')).status).toBe(404);
+    const shut = await door(h, 'open');
+    expect([shut.status, await shut.json()]).toEqual([403, { error: 'room_locked' }]);
+    expect((await door(h, 'closed')).status).toBe(200);
+    expect((await get(h, '/api/save')).status).toBe(200); // the game itself is not touched
+    now += 2 * 86_400_000;
+    expect((await byName(v, 'Cosy Corner')).status).toBe(404);
+    expect((await door(h, 'open')).status).toBe(200);
+    expect((await byName(v, 'Cosy Corner')).status).toBe(200);
+    closeRooms(db, 'Alice', 5, now);
+    expect(closeRooms(db, 'Alice', 0, now)).toEqual({ ok: true, until: null });
+    tick();
+    expect((await door(h, 'open')).status).toBe(200);
+  });
+  it('refuses bad input', async () => {
+    await register('Alice');
+    for (const days of [NaN, -1, 1.5, BAN_DAYS_MAX + 1, '3', undefined]) expect(closeRooms(db, 'Alice', days, now), String(days)).toEqual({ ok: false, error: 'bad_days' });
+    expect(closeRooms(db, 'Nobody', 1, now)).toEqual({ ok: false, error: 'no_such_user' });
+    expect(closeRooms(db, 7, 1, now)).toEqual({ ok: false, error: 'username_type' });
+  });
+  it('migration 10: a version 9 database keeps its accounts and open doors', () => {
+    const old = new Database(':memory:');
+    old.pragma('foreign_keys = ON');
+    migrate(old, 9);
+    old.prepare("INSERT INTO accounts (id, username, pw_hash, created_at, age_ok, age_ok_at) VALUES (1, 'Old', 'h', 1, 1, 1)").run();
+    old.prepare("INSERT INTO room_shares (account_id, room_id, visibility, code, title, kind, owner_name, stars, view, shared_at, updated_at) VALUES (1, 2, 'open', 'AAAAAA', NULL, 'hotel', 'Ada', 2, x'00', 5, 6)").run();
+    migrate(old);
+    expect(old.prepare('SELECT username, rooms_closed_until AS u FROM accounts').all()).toEqual([{ username: 'Old', u: null }]);
+    expect(old.prepare('SELECT COUNT(*) AS n FROM room_shares').get()).toEqual({ n: 1 });
+    expect(hostOpen(old, 1, now)).toBe(true);
+    old.close();
   });
 });
 

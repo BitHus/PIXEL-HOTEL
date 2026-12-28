@@ -113,12 +113,14 @@ export function ackGift(db: Db, accountId: number, id: unknown, now: number): Gi
   return { ok: true };
 }
 
-/** REFUSE an unopened gift: it goes back to the giver's box. A returned gift cannot be refused (it is your own; open it). */
+/** REFUSE an unopened gift: it goes back to the giver's box. A returned gift cannot be refused (it is your own; open it), nor one whose giver is gone. */
 export function refuseGift(db: Db, accountId: number, id: unknown, now: number): GiftResult<object> {
   if (typeof id !== 'number' || !Number.isInteger(id) || id <= 0) return { ok: false, error: 'bad_request' };
   const r = db.prepare("SELECT * FROM gifts WHERE id = ? AND receiver_id = ? AND state = 'pending'").get(id, accountId) as Row | undefined;
   if (!r) return { ok: false, error: 'gone' };
   if (r.returned === 1) return { ok: false, error: 'bad_request' };
+  // The giver deleted the account after this box was opened: there is nobody to send it back to, so it stays in the box.
+  if (r.giver_id === null) return { ok: false, error: 'not_found' };
   flipBack(db, r.id, r.giver_id, now);
   return { ok: true };
 }

@@ -182,6 +182,8 @@ const MIGRATIONS: readonly string[] = [
      claimed INTEGER NOT NULL DEFAULT 0,
      PRIMARY KEY (day, account_id)
    );`,
+  // 10: an admin closed this player's rooms until then (adminCli close-room; ms, NULL = not). Additive: an older release starts on this DB.
+  'ALTER TABLE accounts ADD COLUMN rooms_closed_until INTEGER;',
 ];
 
 /** The newest schema version (the number of migrations). */

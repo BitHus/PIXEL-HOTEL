@@ -17,7 +17,8 @@ export async function setPassword(db: Db, username: unknown, password: unknown, 
   if (!row) return { ok: false, error: 'no_such_user' };
   const hash = await bcrypt.hash(password as string, cost);
   db.transaction(() => {
-    db.prepare('UPDATE accounts SET pw_hash = ? WHERE id = ?').run(hash, row.id);
+    // S17: an old recovery code goes too, or whoever holds it could take the account again.
+    db.prepare('UPDATE accounts SET pw_hash = ?, recovery_hash = NULL WHERE id = ?').run(hash, row.id);
     db.prepare('DELETE FROM sessions WHERE account_id = ?').run(row.id);
   })();
   return { ok: true };
@@ -48,6 +49,24 @@ export function setBan(db: Db, username: unknown, days: unknown, reason: unknown
   db.transaction(() => {
     db.prepare('UPDATE accounts SET banned_until = ?, ban_reason = ? WHERE id = ?').run(until, reason.trim(), id);
     db.prepare('DELETE FROM sessions WHERE account_id = ?').run(id);
+  })();
+  return { ok: true, until };
+}
+
+export type CloseRoomResult = { ok: true; until: number | null } | { ok: false; error: 'no_such_user' | 'username_type' | 'bad_days' };
+
+/**
+ * Closes the doors of a player's rooms for `days` (1 to BAN_DAYS_MAX) or lifts that with days 0. The share rows go, so a door never opens
+ * by itself when the time is over: the player opens it again. The rooms themselves (the save) are not touched. Visitors are out at the next sweep.
+ */
+export function closeRooms(db: Db, username: unknown, days: unknown, now: number): CloseRoomResult {
+  const id = accountId(db, username);
+  if (typeof id !== 'number') return { ok: false, error: id };
+  if (typeof days !== 'number' || !Number.isInteger(days) || days < 0 || days > BAN_DAYS_MAX) return { ok: false, error: 'bad_days' };
+  const until = days === 0 ? null : now + days * 86_400_000;
+  db.transaction(() => {
+    db.prepare('UPDATE accounts SET rooms_closed_until = ? WHERE id = ?').run(until, id);
+    if (until !== null) db.prepare('DELETE FROM room_shares WHERE account_id = ?').run(id);
   })();
   return { ok: true, until };
 }

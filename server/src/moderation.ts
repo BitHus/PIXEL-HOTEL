@@ -8,6 +8,7 @@ import {
 } from '@pixel-hotel/shared';
 import { sha256 } from './accounts.ts';
 import type { Db } from './db.ts';
+import { FALLBACK_NAME } from './roomView.ts';
 
 // ---------- who is online (the hub writes, the CLI reads) ----------
 
@@ -224,7 +225,10 @@ export function resetPublicName(db: Db, username: unknown): { ok: true; old: str
   const id = idOf(db, username);
   if (id === null) return { ok: false, error: 'no_such_user' };
   const old = (db.prepare('SELECT public_name AS n FROM accounts WHERE id = ?').get(id) as { n: string | null }).n;
-  db.prepare('UPDATE accounts SET public_name = NULL, public_name_key = NULL WHERE id = ?').run(id);
+  db.transaction(() => {
+    db.prepare('UPDATE accounts SET public_name = NULL, public_name_key = NULL WHERE id = ?').run(id);
+    db.prepare('UPDATE gifts SET giver_name = ? WHERE giver_id = ?').run(FALLBACK_NAME, id); // S15: gifts already sent show it no more
+  })();
   return { ok: true, old };
 }
 

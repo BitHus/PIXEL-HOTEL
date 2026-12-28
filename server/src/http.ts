@@ -3,7 +3,7 @@
 // and the visits of PLAN-ONLINE P2: /api/rooms/mine, /api/rooms/share, /api/rooms/public, /api/rooms/block, /api/rooms/blocks, /api/visit/<code>, /api/visit/name/<name>, /api/visit/report, /api/account/public-name (O4), /api/account/delete (the player deletes the own account; the password again).
 // Every input is validated, bodies are size-limited, rate limits follow docs/PLAN-ONLINE.md section 4, CORS allows only the configured origins.
 
-import { API_PATHS, GUEST_PATHS, SAVE_VERSION, type ApiErrorCode, type GiftError } from '@pixel-hotel/shared';
+import { API_PATHS, GUEST_PATHS, LIVE_REPORTS_PER_DAY, SAVE_VERSION, type ApiErrorCode, type GiftError } from '@pixel-hotel/shared';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { deleteOwnAccount } from './accountDelete.ts';
@@ -22,7 +22,7 @@ import { clientIp as realClientIp } from './clientIp.ts';
 import { attachLiveHub, type LiveHub } from './ws/hub.ts';
 import { listedHostsFor, roomOpenFor, roomSpaceFor } from './ws/roomSpace.ts';
 import { RecentVisits } from './recentVisits.ts';
-import { addReport, claimPublicName, getPublicName, listBlocks, listMyRooms, listPublic, normalizeCode, PUBLIC_PAGE_MAX, refreshShares, roomOfCode, setBlock, setBlockByPublicName, setShare, unblockById, visitByCode, visitByName } from './rooms.ts';
+import { addReport, claimPublicName, getPublicName, listBlocks, listMyRooms, listPublic, normalizeCode, PUBLIC_PAGE_MAX, refreshShares, roomOfCode, setBlockByPublicName, setShare, unblockById, visitByCode, visitByName } from './rooms.ts';
 import { getSave, getSaveMeta, putSave, saveStateError } from './saves.ts';
 
 const SMALL_BODY_MAX = 4096;
@@ -109,6 +109,8 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
   const visitMissPerIp = new RateLimiter(10, 60_000);
   const visitPerAccount = new RateLimiter(30, 60_000);
   const reportPerAccount = new RateLimiter(5, 60_000);
+  /** D8: stored room reports, as many a day as chat reports. */
+  const reportPerAccountDay = new RateLimiter(LIVE_REPORTS_PER_DAY, 86_400_000);
   /** Rooms visited lately: reportable after the door closed. */
   const recentVisits = new RecentVisits();
   const sharePerAccount = new RateLimiter(10, 60_000);
@@ -192,9 +194,11 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
       if (config.invite !== '' && !inviteMatches(body.invite, config.invite)) throw new HttpError(403, 'bad_invite');
       const count = (db.prepare('SELECT COUNT(*) AS n FROM accounts WHERE is_guest = 0').get() as { n: number }).n;
       if (count >= config.accountsMax || diskLow()) throw new HttpError(503, 'server_full');
-      if (!registerAll.take('all', t)) throw new HttpError(429, 'rate_limited');
+      // S11: only accounts really made count (wrong input from many addresses closed sign-up for everyone).
+      if (registerAll.blocked('all', t)) throw new HttpError(429, 'rate_limited');
       const r = await withAuthSlot(() => registerAccount(db, { username: body.username, password: body.password, age13: body.age13 }, config.bcryptCost, t));
       if (!r.ok) throw new HttpError(r.error === 'username_taken' ? 409 : 400, r.error);
+      registerAll.take('all', t);
       const token = createSession(db, r.accountId, hashIp(ip, config.ipKey), config.sessionDays, t);
       return send(res, 201, { token, username: body.username }, origin);
     }
@@ -351,7 +355,7 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
         deps.roomsChanged?.(); // a door closed now ejects now, not at the next sweep
         return send(res, 200, r.room, origin);
       }
-      throw new HttpError(r.error === 'no_save' || r.error === 'no_room' ? 404 : 400, r.error);
+      throw new HttpError(r.error === 'room_locked' ? 403 : r.error === 'no_save' || r.error === 'no_room' ? 404 : 400, r.error);
     }
 
     if (path === '/api/rooms/public' && method === 'GET') {
@@ -365,14 +369,14 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
     if (path === '/api/rooms/block' && method === 'POST') {
       if (!sharePerAccount.take(me, t)) throw new HttpError(429, 'rate_limited');
       const body = parseJson(await readBody(req, SMALL_BODY_MAX));
-      // SEND OUT (27 Dec): by public name, or back in by the list's row id; the username form stays for older callers.
+      // SEND OUT (27 Dec): by public name, or back in by the list's row id. S8: no longer by login name (no client ever sent it).
       if (body.id !== undefined) {
         const r = body.blocked === false ? unblockById(db, who.accountId, body.id, body.at) : 'bad_request';
         if (r !== 'ok') throw new HttpError(r === 'not_found' ? 404 : 400, r);
-      } else if (body.publicName !== undefined) {
+      } else {
         const r = setBlockByPublicName(db, who.accountId, body.publicName, body.blocked, t);
         if (r !== 'ok') throw new HttpError(r === 'no_player' ? 404 : 400, r);
-      } else if (!setBlock(db, who.accountId, body.username, body.blocked, t)) throw new HttpError(400, 'bad_request');
+      }
       if (body.blocked === true) deps.roomsChanged?.();
       return send(res, 200, { ok: true }, origin);
     }
@@ -436,9 +440,10 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
     }
 
     if (path === '/api/visit/report' && method === 'POST') {
-      if (!reportPerAccount.take(me, t)) throw new HttpError(429, 'rate_limited');
+      if (!reportPerAccount.take(me, t) || reportPerAccountDay.blocked(me, t)) throw new HttpError(429, 'rate_limited');
       const r = addReport(db, who.accountId, parseJson(await readBody(req, SMALL_BODY_MAX)), t, (code) => recentVisits.find(who.accountId, code, t));
       if (!r.ok) throw new HttpError(r.error === 'no_room' ? 404 : 400, r.error);
+      reportPerAccountDay.take(me, t);
       return send(res, 200, { ok: true }, origin);
     }
 
@@ -497,7 +502,7 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
 
   const sweep = (): void => {
     const t = now();
-    for (const l of [registerAll, registerPerIp, loginPerIp, loginPerNameIp, loginMissPerName, savePerAccount, heavySavePerAccount, generalPerIp, visitMissPerAccount, visitMissPerIp, visitPerAccount, reportPerAccount, sharePerAccount, nameClaimPerAccount, nameClaimPerIp, deletePerIp, deletePerAccount, guestCreatePerIp, guestCreatePerIpDay, guestSessionPerIp, guestSessionPerDevice, upgradePerAccount, upgradePerIp, recoverPerIp, recoverPerName]) l.sweep(t);
+    for (const l of [registerAll, registerPerIp, loginPerIp, loginPerNameIp, loginMissPerName, savePerAccount, heavySavePerAccount, generalPerIp, visitMissPerAccount, visitMissPerIp, visitPerAccount, reportPerAccount, reportPerAccountDay, sharePerAccount, nameClaimPerAccount, nameClaimPerIp, deletePerIp, deletePerAccount, guestCreatePerIp, guestCreatePerIpDay, guestSessionPerIp, guestSessionPerDevice, upgradePerAccount, upgradePerIp, recoverPerIp, recoverPerName]) l.sweep(t);
     safely('prune sessions', () => void db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(t));
     recentVisits.sweep(t);
     bigCatchPerAccount.sweep(t);

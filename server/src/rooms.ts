@@ -8,7 +8,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import { isBanned } from './accounts.ts';
 import type { Db } from './db.ts';
 import type { VisitedRoom } from './recentVisits.ts';
-import { buildRoomView, VISITABLE_KINDS, type RoomView } from './roomView.ts';
+import { buildRoomView, FALLBACK_NAME, VISITABLE_KINDS, type RoomView } from './roomView.ts';
 import { getSave, readSaveSafely } from './saves.ts';
 
 /** No 0/O, 1/I/L: 31 characters, 31^6 = about 887 million codes. */
@@ -18,6 +18,8 @@ export const TITLE_MAX = 24;
 export const PUBLIC_PAGE_SIZE = 20;
 export const PUBLIC_PAGE_MAX = 50;
 export const REPORT_NOTE_MAX = 120;
+/** Notes of merged reports together (addReport). */
+export const REPORT_NOTES_MAX = 300;
 export const REPORT_KINDS = ['room', 'name', 'title', 'other'] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];
 export type Visibility = 'closed' | 'open' | 'listed';
@@ -83,7 +85,7 @@ export function listMyRooms(db: Db, accountId: number): ShareRow[] {
     });
 }
 
-export type ShareResult = { ok: true; room: ShareRow } | { ok: false; error: 'bad_request' | 'bad_title' | 'no_save' | 'no_room' | 'not_visitable' };
+export type ShareResult = { ok: true; room: ShareRow } | { ok: false; error: 'bad_request' | 'bad_title' | 'no_save' | 'no_room' | 'not_visitable' | 'room_locked' };
 
 /**
  * Sets one own room's door: 'closed' (row deleted), 'open' (visit code + public name) or 'listed' (open + the Rooms board). `rotate` gives a new code; going
@@ -111,6 +113,7 @@ export function setShare(db: Db, accountId: number, input: Record<string, unknow
     db.prepare('DELETE FROM room_shares WHERE account_id = ? AND room_id = ?').run(accountId, roomId);
     return { ok: true, room: { roomId, kind: room.kind, visibility: 'closed', code: null, title: null } };
   }
+  if (roomsLocked(db, accountId, now)) return { ok: false, error: 'room_locked' };
   const cur = db.prepare('SELECT room_id, visibility, code, title FROM room_shares WHERE account_id = ? AND room_id = ?').get(accountId, roomId) as DbShare | undefined;
   const fresh = !cur || rotate === true || (cur.visibility === 'listed' && visibility === 'open');
   const keptTitle = newTitle === undefined ? (cur?.title ?? null) : newTitle;
@@ -131,13 +134,16 @@ export function setShare(db: Db, accountId: number, input: Record<string, unknow
   }
 }
 
-/** After an accepted save: rebuild the stored view of every shared room of that account; a room that is gone stops being shared. */
+/** After an accepted save: rebuild the stored view of every shared room of that account; a room that is gone stops being shared.
+ *  A save that cannot be read right now says nothing about the room: the door, code and title stay with the last good view. */
 export function refreshShares(db: Db, accountId: number, now: number): void {
   const rows = db.prepare('SELECT room_id FROM room_shares WHERE account_id = ?').all(accountId) as { room_id: number }[];
   if (rows.length === 0) return;
   const loaded = loadState(db, accountId);
+  if (!loaded) return;
   for (const r of rows) {
-    const view = loaded ? buildRoomView(loaded.state, r.room_id, loaded.savedAt) : null;
+    const view = buildRoomView(loaded.state, r.room_id, loaded.savedAt);
+    if (!view && loaded.state.rooms.some((x) => x.id === r.room_id && isVisitableKind(x.kind))) continue; // a shape this build cannot draw
     if (!view) db.prepare('DELETE FROM room_shares WHERE account_id = ? AND room_id = ?').run(accountId, r.room_id);
     else db.prepare('UPDATE room_shares SET kind = ?, owner_name = ?, stars = ?, view = ?, updated_at = ? WHERE account_id = ? AND room_id = ?').run(view.room.kind, view.owner.name, view.stars, pack(view), now, accountId, r.room_id);
   }
@@ -149,10 +155,23 @@ export interface VisitResult {
   view: RoomView;
 }
 
+/** An admin closed this player's rooms (admin.ts closeRooms). */
+const roomsLocked = (db: Db, accountId: number, now: number): boolean =>
+  ((db.prepare('SELECT rooms_closed_until AS u FROM accounts WHERE id = ?').get(accountId) as { u: number | null } | undefined)?.u ?? 0) > now;
+
 /** SAFETY (28 Dec): may this host have visitors now? A ban ends the sessions but keeps the share row, so every way in asks this (the door is as it was when the ban ends). */
 export function hostOpen(db: Db, hostId: number, now: number): boolean {
   const row = db.prepare('SELECT banned_until AS b FROM accounts WHERE id = ?').get(hostId) as { b: number | null } | undefined;
-  return row !== undefined && !isBanned(row.b, now);
+  return row !== undefined && !isBanned(row.b, now) && !roomsLocked(db, hostId, now);
+}
+
+/**
+ * S14: the view as a visitor gets it. The name is the host's PUBLIC name (the one in the save follows no staff-name rule: "Admin"); without
+ * one the save's name when it passes that rule. savedAt is 0: it told every visitor when the host last played.
+ */
+function servedView(db: Db, hostId: number, view: RoomView): RoomView {
+  const name = getPublicName(db, hostId) ?? (newPublicNameProblem(view.owner.name) === 'reserved' ? FALLBACK_NAME : view.owner.name);
+  return { ...view, owner: { ...view.owner, name }, savedAt: 0 };
 }
 
 /** The room behind a code for this visitor, or null: unknown code, a room made private, a deleted or banned host, or a visitor the host blocked (all look the same). */
@@ -163,7 +182,7 @@ export function visitByCode(db: Db, visitorId: number, code: string, now: number
   if (row.account_id !== visitorId && isBlocked(db, row.account_id, visitorId)) return null;
   const view = JSON.parse(gunzipSync(row.view).toString('utf8')) as RoomView;
   if (!isVisitableKind(view.room?.kind)) return null;
-  return { code: row.code, title: row.title, view };
+  return { code: row.code, title: row.title, view: servedView(db, row.account_id, view) };
 }
 
 /** True for the room kinds a visitor may see (VISITABLE_KINDS; owner 19 Nov: hotel room only until the garden and public spaces are decided). */
@@ -194,18 +213,7 @@ export function listPublic(db: Db, viewerId: number, page: number, sort: 'new' |
   return { rooms: rows.slice(0, PUBLIC_PAGE_SIZE), page, more: rows.length > PUBLIC_PAGE_SIZE };
 }
 
-/** The owner blocks (or unblocks) an account from all their rooms. An unknown name changes nothing and is not told apart. False = bad input. */
-export function setBlock(db: Db, ownerId: number, username: unknown, blocked: unknown, now: number): boolean {
-  if (typeof username !== 'string' || username.length < 1 || username.length > 16 || typeof blocked !== 'boolean') return false;
-  const target = db.prepare('SELECT id FROM accounts WHERE username = ?').get(username) as { id: number } | undefined;
-  if (target && target.id !== ownerId) {
-    if (blocked) db.prepare('INSERT OR IGNORE INTO visit_blocks (owner_id, blocked_id, created_at) VALUES (?, ?, ?)').run(ownerId, target.id, now);
-    else db.prepare('DELETE FROM visit_blocks WHERE owner_id = ? AND blocked_id = ?').run(ownerId, target.id);
-  }
-  return true;
-}
-
-/** SEND OUT (27 Dec): the same by PUBLIC NAME (a client never knows a login name). An unknown name says so: the host must not think somebody is out who is not. */
+/** SEND OUT (27 Dec): the owner blocks (or unblocks) a player from all their rooms, by PUBLIC NAME only (S8: a login name would show, in listBlocks, whose it is). An unknown name says so: the host must not think somebody is out who is not. */
 export function setBlockByPublicName(db: Db, ownerId: number, rawName: unknown, blocked: unknown, now: number): 'ok' | 'bad_request' | 'no_player' {
   if (typeof rawName !== 'string' || rawName.length > PUBLIC_NAME_MAX || typeof blocked !== 'boolean') return 'bad_request';
   // Straight on the stored key, not through cleanPublicName: a name claimed under older rules must still be sendable out.
@@ -245,6 +253,7 @@ export function roomOfCode(db: Db, code: string): VisitedRoom | null {
  * Stores a report about a shared room (read later by an admin tool). The note is trimmed and stripped of control characters.
  * SAFETY (28 Dec): `visited` finds a room this reporter was in (recentVisits.ts), so an owner cannot dodge a report by closing the door,
  * changing the code or sending the visitor out. A code the reporter never opened still says no_room then.
+ * D8: a second report of the same room and kind within a day is added to the open one (while the notes fit), not a new line for the admin.
  */
 export function addReport(db: Db, reporterId: number, input: Record<string, unknown>, now: number, visited: (code: string) => VisitedRoom | null = () => null): ReportResult {
   const code = normalizeCode(input.code);
@@ -256,6 +265,18 @@ export function addReport(db: Db, reporterId: number, input: Record<string, unkn
   const room = been ?? roomOfCode(db, code);
   if (!room || room.targetId === reporterId || (!been && isBlocked(db, room.targetId, reporterId))) return { ok: false, error: 'no_room' };
   if (!db.prepare('SELECT 1 FROM accounts WHERE id = ?').get(room.targetId)) return { ok: false, error: 'no_room' }; // the owner's account is gone
+  const open = db
+    .prepare("SELECT id, note FROM reports WHERE reporter_id = ? AND target_id = ? AND room_id = ? AND kind = ? AND status = 'open' AND created_at > ? ORDER BY id DESC LIMIT 1")
+    .get(reporterId, room.targetId, room.roomId, kind, now - 86_400_000) as { id: number; note: string } | undefined;
+  if (open) {
+    const notes = open.note === '' ? [] : open.note.split(' | ');
+    if (note === '' || notes.includes(note)) return { ok: true };
+    const joined = [...notes, note].join(' | ');
+    if (joined.length <= REPORT_NOTES_MAX) {
+      db.prepare('UPDATE reports SET note = ? WHERE id = ?').run(joined, open.id);
+      return { ok: true };
+    }
+  }
   db.prepare("INSERT INTO reports (reporter_id, target_id, room_id, kind, note, created_at, status) VALUES (?, ?, ?, ?, ?, ?, 'open')").run(reporterId, room.targetId, room.roomId, kind, note, now);
   return { ok: true };
 }

@@ -85,6 +85,9 @@ export const LIVE_CHAT_WINDOW_MAX = 6;
 export const LIVE_CHAT_WINDOW_MS = 10_000;
 /** The same line this many times in a row is refused (the 3rd identical line). */
 export const LIVE_CHAT_REPEAT_MAX = 3;
+/** S13: after this many filtered lines within LIVE_CHAT_FILTERED_MS an account waits ('slow'), so the filter cannot be tried out freely. */
+export const LIVE_CHAT_FILTERED_MAX = 5;
+export const LIVE_CHAT_FILTERED_MS = 30_000;
 /** A report keeps this many lines of the space as context. */
 export const LIVE_CHAT_CONTEXT = 10;
 /** The chat log is kept this long (only for reports), then pruned. */
@@ -111,7 +114,9 @@ export const LIVE_CHAT_RAW_MAX = 600;
 export const CHAT_REPORT_KINDS = ['rude', 'spam', 'unsafe', 'name', 'other'] as const;
 export type ChatReportKind = (typeof CHAT_REPORT_KINDS)[number];
 /** Why a chat line was not sent (to the sender only). */
-export type ChatRefusal = 'off' | 'not_in_space' | 'filtered' | 'slow' | 'repeat' | 'muted';
+export type ChatRefusal = 'off' | 'not_in_space' | 'filtered' | 'slow' | 'repeat' | 'muted'
+  /** 28 Dec: no chat in a visited room while its host is not in it (nobody there can send a visitor out). An older client shows its default line. */
+  | 'host_away';
 
 // ---------- spaces ----------
 

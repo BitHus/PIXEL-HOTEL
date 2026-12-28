@@ -4,12 +4,12 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { createSession, registerAccount } from '../accounts.ts';
-import { setBan } from '../admin.ts';
+import { closeRooms, setBan } from '../admin.ts';
 import { loadConfig } from '../config.ts';
 import { openDb, type Db } from '../db.ts';
 import { createApiServer, liveHubOf } from '../http.ts';
 import { listReports } from '../moderation.ts';
-import { claimPublicName, setBlock, setShare } from '../rooms.ts';
+import { claimPublicName, setBlockByPublicName, setShare } from '../rooms.ts';
 import { putSave } from '../saves.ts';
 import { setTester } from '../testers.ts';
 import type { LiveHub } from './hub.ts';
@@ -40,6 +40,7 @@ afterEach(async () => {
 
 type Doors = Extract<LiveServerMessage, { t: 'doors' }>;
 interface Client {
+  ws: WebSocket;
   msgs: LiveServerMessage[];
   send: (m: unknown) => void;
   next: (t: LiveServerMessage['t'], pred?: (m: LiveServerMessage) => boolean) => Promise<LiveServerMessage>;
@@ -66,6 +67,7 @@ function connect(): Promise<Client> {
     ws.on('error', reject);
     ws.on('open', () =>
       resolve({
+        ws,
         msgs,
         closed,
         send: (m) => ws.send(JSON.stringify(m)),
@@ -163,7 +165,7 @@ describe('OPEN DOORS list', () => {
     const a = await online(ann.token, 'square');
     const b = await online(bob.token, 'square');
     const c = await online(cat.token, 'square');
-    setBlock(db, ann.id, 'Bob', true, now);
+    setBlockByPublicName(db, ann.id, 'Bob Pub', true, now);
     expect((await ask(b.c)).rows).toEqual([]);
     expect((await ask(c.c)).rows.map((x) => x.name)).toEqual(['Ann Pub']);
     // Cat mutes Ann: gone for Cat.
@@ -235,6 +237,75 @@ describe('a banned host', () => {
   });
 });
 
+describe('an admin closes the rooms', () => {
+  it('visitors are out at the next sweep, the host stays in the own room', async () => {
+    await start();
+    const ann = await player('Ann');
+    const bob = await player('Bob');
+    door(ann.id, 'open');
+    const room = liveRoomId('Ann Pub')!;
+    await online(ann.token, room);
+    const b = await online(bob.token, room);
+    closeRooms(db, 'Ann', 1, now);
+    hub.sweep();
+    expect(await b.c.next('error')).toEqual({ t: 'error', code: 'door_closed' });
+    expect(hub.spaceSize(room)).toBe(1);
+  });
+});
+
+describe('no chat in a room while its host is away', () => {
+  it('refused before the host comes and after it goes, open while it is there; the square is as before', async () => {
+    await start();
+    const ann = await player('Ann');
+    const bob = await player('Bob');
+    const cat = await player('Cat');
+    door(ann.id, 'open');
+    const room = liveRoomId('Ann Pub')!;
+    const b = await online(bob.token, room);
+    const c = await online(cat.token, room);
+    const say = async (text: string): Promise<LiveServerMessage> => {
+      now += 5_000;
+      b.c.send({ t: 'chat', text });
+      return Promise.race([c.c.next('chat', (m) => m.t === 'chat' && m.text === text), b.c.next('chat_refused')]);
+    };
+    expect(await say('anybody home')).toEqual({ t: 'chat_refused', reason: 'host_away' });
+    const a = await online(ann.token, room);
+    expect(await say('hello there')).toMatchObject({ t: 'chat', text: 'hello there' });
+    b.c.send({ t: 'emote', id: 'wave' });
+    a.c.send({ t: 'leave' });
+    await b.c.next('left', (m) => m.t === 'left' && m.sid === a.sid);
+    expect(await say('and now we are alone')).toEqual({ t: 'chat_refused', reason: 'host_away' });
+    for (const x of [b, c]) {
+      x.c.send({ t: 'join', space: 'square', look });
+      await x.c.next('space_state', (m) => m.t === 'space_state' && m.space === 'square');
+    }
+    expect(await say('nice square')).toMatchObject({ t: 'chat', text: 'nice square' });
+  });
+});
+
+describe('S12: a refused socket', () => {
+  it('that does not close back can do nothing any more: no join, no chat, not on the doors list', async () => {
+    await start();
+    const ann = await player('Ann');
+    const bob = await player('Bob');
+    door(ann.id, 'listed');
+    const a = await online(ann.token, 'square');
+    const b = await online(bob.token, 'square');
+    a.c.ws.pause(); // reads nothing, so it never answers the close
+    db.prepare('DELETE FROM sessions WHERE account_id = ?').run(ann.id);
+    hub.sweep();
+    await b.c.next('left', (m) => m.t === 'left' && m.sid === a.sid);
+    expect(hub.sockets).toBe(2); // still there
+    a.c.send({ t: 'join', space: 'square', look });
+    a.c.send({ t: 'chat', text: 'still here' });
+    await new Promise((r) => setTimeout(r, 150));
+    expect(hub.spaceSize('square')).toBe(1);
+    expect((await ask(b.c)).rows).toEqual([]);
+    expect(b.c.msgs.filter((m) => m.t === 'joined' || m.t === 'chat')).toEqual([]);
+    a.c.ws.terminate();
+  });
+});
+
 describe('a closed door never stops a report', () => {
   const roomOf = (name: string): string => liveRoomId(`${name} Pub`)!;
   const reported = async (c: Client, sid: number, lineId?: number): Promise<LiveServerMessage> => {
@@ -252,7 +323,7 @@ describe('a closed door never stops a report', () => {
       a.c.send({ t: 'chat', text: 'you are all silly' });
       const line = (await b.c.next('chat')) as Extract<LiveServerMessage, { t: 'chat' }>;
       if (how === 'closes the door') door(ann.id, 'closed');
-      else setBlock(db, ann.id, 'Bob', true, now);
+      else setBlockByPublicName(db, ann.id, 'Bob Pub', true, now);
       hub.checkRooms();
       await b.c.next('error', (m) => m.t === 'error' && m.code === 'door_closed');
       a.c.send({ t: 'leave' }); // the host goes too: the room is empty and dropped
