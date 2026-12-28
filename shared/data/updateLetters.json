@@ -13,6 +13,20 @@
   },
   "letters": [
     {
+      "id": "2026-12-28",
+      "title": "New roads below",
+      "seal": "star",
+      "doodle": "mug",
+      "lines": [
+        "No two trips into the mine or the crypt are the same now. Watch for new foes in the dark.",
+        "Every level brings a gift. Tap your level at the top to collect what is waiting.",
+        "South Beach has been rebuilt. Walk out through the south arch and have a look around.",
+        "Pour over your own shoulder, and tap things in your bag to put them into a station.",
+        "Midwinter Lights stay up until 5 January."
+      ],
+      "ps": "P.S. Quill has been practising his landing."
+    },
+    {
       "id": "2026-12-17-17",
       "title": "Fish from the dock",
       "seal": "ale",
@@ -590,16 +604,16 @@
     },
     {
       "id": "2026-12-16-09",
-      "title": "Three goals before closing",
+      "title": "A busy night",
       "seal": "star",
       "doodle": "mug",
       "lines": [
         "Ring the bell at the bar to start a busy night.",
         "Taking two orders out together? Your first tip names the next order to tap while you walk.",
-        "Serve three different things and collect five payments. Try for two perfect pours and pick up their gems before closing.",
-        "Look for your score when the night ends. Watch the door, too. Unhappy guests now leave with a shrug."
+        "Try for a perfect pour, and pick up the gems your guests leave.",
+        "Watch the door, too. Unhappy guests now leave with a shrug."
       ],
-      "ps": "P.S. Quill says three crumbs count as three different things. Nice try."
+      "ps": "P.S. Quill only came for the crumbs."
     },
     {
       "id": "2026-12-16-08",

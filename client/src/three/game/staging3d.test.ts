@@ -50,7 +50,7 @@ describe('FH-B: a New card never names a button or pin that is not there', () =>
     expect(tiles.has('Board') && tiles.has('Wardrobe') && pins.has('Your land')).toBe(true);
     for (const st of STAGE_LADDER) {
       for (const m of st.how.matchAll(/Menu, (?:then )?([A-Z][a-z]+)/g)) expect(tiles.has(m[1]!), `${st.id}: Menu tile ${m[1]}`).toBe(true);
-      for (const m of st.how.matchAll(/Worlds and pick ((?:The |Your |Mine |Town )?[A-Za-z]+)/g)) expect(pins.has(m[1]!), `${st.id}: pin ${m[1]}`).toBe(true);
+      for (const m of st.how.matchAll(/Worlds(?:, World tab,)? (?:and )?pick ((?:The |Your |Mine |Town )?[A-Za-z]+)/g)) expect(pins.has(m[1]!), `${st.id}: pin ${m[1]}`).toBe(true);
     }
   });
   it('no card asks for a thing the game dropped: prices (owner 13 Dec L21) or the Avatar tile for clothes (the Wardrobe has them)', () => {

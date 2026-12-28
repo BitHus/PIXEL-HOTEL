@@ -186,7 +186,7 @@ describe('BIG-ALL-0 the six pillars first (owner 18 Dec)', () => {
     expect(unlocked(withRenown(start, 3 * RENOWN_BASE, 1))).toEqual(['land', 'lake', 'crypt']);
     expect(stageStep('mine').level).toBe(MINE_UNLOCK_LEVEL);
     expect(stageView(withRenown(start, 4 * RENOWN_BASE, 2)).next).toEqual({id:'mine', renownLeft:0, level:3});
-    for (const renown of [4 * RENOWN_BASE, 84, 168]) {
+    for (const renown of [4 * RENOWN_BASE, 84, 89]) {
       const { open } = stageView(withRenown(start, renown, 3));
       expect(open).toEqual([...PILLAR_STAGES]);
       expect(stageCardsDue(true, open, ['lake'], ['land'])).toEqual(['crypt', 'mine']);

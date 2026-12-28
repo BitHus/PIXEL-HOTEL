@@ -75,12 +75,12 @@ describe('renown: the ladder data (K1 slice 4)', () => {
     // Guest ramp off: only the `seats` of ranks 3 and 5 count (the rule before 21 Dec).
     expect(unlockLines(3, 8, false)).toEqual(["Guest limit 9", "Gift: Regulars' tally board", 'Big tray: carry 5']); // D22
     expect(unlockLines(5, 8, false)[0]).toBe('Guest limit 10');
-    expect(unlockLines(1, 8, false)).toEqual(['Commission board']);
+    expect(unlockLines(1, 8, false)).toEqual(['Commission board', 'The bell: ring it for a busy night']);
     expect(unlockLines(2, 8, false)).toEqual(['Gift: Keg pack', 'Weekly cravings chalkboard', 'Pitcher rounds: one pour serves a whole table']); // D22
   });
 
   it('GUEST RAMP: rank cards count the guestStep of ranks 1, 2 and 4 (4 at rank 1, 5 at rank 2)', () => {
-    expect(unlockLines(1, 2, true)).toEqual(['Guest limit 4', 'Commission board']);
+    expect(unlockLines(1, 2, true)).toEqual(['Guest limit 4', 'Commission board', 'The bell: ring it for a busy night']);
     expect(unlockLines(2, 3, true)[0]).toBe('Guest limit 5'); // level 4 base 3: rank 1 + rank 2
     expect(unlockLines(3, 4, true)[0]).toBe('Guest limit 7'); // level 7 base 4
     expect(unlockLines(4, 4, true)[0]).toBe('Guest limit 8');
