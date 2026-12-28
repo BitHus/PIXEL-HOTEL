@@ -274,6 +274,8 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     } catch (e) {
       console.warn('A save could not be started', e);
       return false;
+    } finally {
+      setRecipeViewer(() => this.state.player); // the trial game above took the lists over
     }
   }
 

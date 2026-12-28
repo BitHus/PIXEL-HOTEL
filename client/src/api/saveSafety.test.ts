@@ -4,8 +4,10 @@ import { applyChange, createNewPlayer, readSave, SAVE_BACKUP_KEY, SAVE_VERSION, 
 import { CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_SESSION_KEY, createCloudSave } from './cloudSave.ts';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { createCloudPull, type PullSides } from './cloudPull.ts';
+import { recipeViewer } from './recipeViewer.ts';
 import { replaceSave, SAVE_TAB_KEY } from './safeLoad.ts';
 import { memoryStorage } from './saveStorage.ts';
+import { takeOverTab, type TabDeps } from './tabGuard.ts';
 
 const start = (gems = 0): string => {
   const s = { ...createNewPlayer(undefined, 0), playerCreated: true };
@@ -78,6 +80,49 @@ describe('two tabs on one save', () => {
     expect(a.save()).toBe(true);
     st.remove(SAVE_TAB_KEY);
     expect(a.save()).toBe(true);
+  });
+
+  it('three tabs: the third waits for the one that plays, not for the one that stopped earlier', async () => {
+    const st = memoryStorage({ [saveKey()]: start() });
+    const channels: NonNullable<TabDeps['channel']>[] = [];
+    let held: (() => void) | null = null;
+    /** One page as main.ts opens it; `lateMs` = how long a busy page takes to hear the others. */
+    const page = async (lateMs: number): Promise<LocalGameAPI> => {
+      let opened: LocalGameAPI | null = null;
+      const channel: NonNullable<TabDeps['channel']> = {
+        onmessage: null,
+        postMessage: (data) => { for (const c of channels) if (c !== channel) c.onmessage?.call({} as BroadcastChannel, { data } as MessageEvent); },
+      };
+      channels.push(channel);
+      await takeOverTab(() => opened?.giveWay() ?? false, {
+        channel,
+        taken: async () => held !== null,
+        hold: (lost) => { const before = held; held = lost; if (before) setTimeout(before, 0); },
+        wait: (ms) => new Promise((ok) => setTimeout(ok, ms)),
+      });
+      const hear = channel.onmessage!;
+      channel.onmessage = (e) => (lateMs ? void setTimeout(() => hear.call({} as BroadcastChannel, e), lateMs) : hear.call({} as BroadcastChannel, e));
+      opened = LocalGameAPI.open(st, () => 5000, () => 0.5).api;
+      return opened;
+    };
+    const next = async (lateMs: number): Promise<LocalGameAPI> => {
+      const p = page(lateMs);
+      await vi.advanceTimersByTimeAsync(3000);
+      return p;
+    };
+    const a = await next(0);
+    const b = await next(50);
+    expect(a.takenOver).toBe(true);
+    const had = turnips(b.state);
+    b.commitSoon(applyChange(b.state, { reason: 'debug', materials: { turnip: 7 } }, 2)!); // the last harvest, not written yet
+    const third = page(0);
+    await vi.advanceTimersByTimeAsync(49);
+    expect(b.takenOver).toBe(false);
+    await vi.advanceTimersByTimeAsync(3000);
+    const c = await third;
+    expect(b.takenOver).toBe(true);
+    expect(turnips(c.state)).toBe(had + 7);
+    expect(turnips(stored(st))).toBe(had + 7);
   });
 
   it('the save tools of the old tab change nothing', () => {
@@ -243,5 +288,23 @@ describe('an opened gift is only confirmed when it is really kept', () => {
     expect(await api.giftTake(turnip, 'Anna', 'abcdefgh12')).toBe(false);
     expect(turnips(api.state)).toBe(had);
     expect(await api.giftsOut()).toEqual([]);
+  });
+});
+
+describe('a save that is only tried', () => {
+  it('a refused import leaves the lists on the recipes of the game that goes on', () => {
+    const st = memoryStorage({ [saveKey()]: start() });
+    const api = LocalGameAPI.open(st, () => 5000, () => 0.5).api;
+    expect(recipeViewer()).toBe(api.state.player);
+    const set = st.set;
+    st.set = () => false; // no room: the current game cannot be kept, so nothing is imported
+    const other = createNewPlayer(undefined, 0);
+    expect(api.importSave(toSaveText({ ...other, player: { ...other.player, recipes: ['of-the-other-save'] } }, 1)).ok).toBe(false);
+    expect(recipeViewer()).toBe(api.state.player);
+    expect(api.canStart({ ...other, rooms: null } as never)).toBe(false); // also when the trial breaks
+    expect(recipeViewer()).toBe(api.state.player);
+    st.set = set;
+    expect(api.importSave(toSaveText(other, 1)).ok).toBe(true);
+    expect(recipeViewer()).toBe(api.state.player);
   });
 });

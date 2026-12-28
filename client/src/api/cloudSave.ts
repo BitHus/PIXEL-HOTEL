@@ -145,7 +145,7 @@ export interface CloudSave {
   otherOwner(): string | null;
   /** The name whose session the server ended, or null (never set by a log out). */
   sessionEnded(): string | null;
-  /** After a 'conflict': the player's choice. 'cloud' fetches the cloud save (action 'download'); 'local' re-stamps this device's save above the cloud one and uploads it (action 'kept': the caller imports `text` so both sides match). `seenAt` = the cloud save time the player was shown (null = none): 'local' over another one is refused with 'cloud_changed', ask again. */
+  /** After a 'conflict': the player's choice. 'cloud' fetches the cloud save (action 'download'); 'local' re-stamps this device's save above the cloud one and uploads it (action 'kept': the caller imports `text` so both sides match). `seenAt` = the cloud save time the player was shown (null = none): another one there now = refused with 'cloud_changed', for both choices: ask again. */
   resolve(choice: 'cloud' | 'local', localText: string | null, now: number, seenAt?: number | null): Promise<CloudResult<{ action: 'download' | 'kept'; text: string; savedAt: number }>>;
   /** Puts this device's save in the cloud (first login: import the local save). A newer cloud save refuses it. */
   uploadLocal(localText: string): Promise<CloudResult>;
@@ -442,7 +442,9 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
       const s = readSession();
       if (choice === 'cloud') {
         const c = await fetchCloud(s);
-        return c.ok ? { ok: true, action: 'download', text: c.text, savedAt: c.savedAt } : c;
+        if (!c.ok) return c;
+        if (seenAt !== undefined && c.savedAt !== seenAt) return { ok: false, error: 'cloud_changed' };
+        return { ok: true, action: 'download', text: c.text, savedAt: c.savedAt };
       }
       const meta = await readMeta(s);
       if (!meta.ok) return meta;

@@ -406,6 +406,35 @@ describe('CODEX REVIEW 27 DEC: uploads that did not land, and a cloud that moves
     expect(tagOf(w.saves.Ann)).toBe('phone, last');
     expect(await c.resolve('local', save(150, 'pc'), 400, 260)).toMatchObject({ ok: true, action: 'kept' });
   });
+  it('the cloud changed while the question was open: another cloud save than the one on the card is not loaded', async () => {
+    const w = world({ base: true });
+    w.saves.Ann = save(200, 'phone');
+    const c = createCloudSave(cfg, memoryStorage(session('Ann', 100)), w.fetch);
+    expect(await c.syncNow(save(150, 'pc'))).toMatchObject({ action: 'conflict', remoteAt: 200 });
+    w.saves.Ann = save(250, 'phone, later');
+    expect(await c.resolve('cloud', save(150, 'pc'), 400, 200)).toEqual({ ok: false, error: 'cloud_changed' });
+    expect(await c.resolve('cloud', save(150, 'pc'), 400, 250)).toMatchObject({ ok: true, action: 'download', savedAt: 250 });
+    expect(await c.resolve('cloud', save(150, 'pc'), 400)).toMatchObject({ ok: true, savedAt: 250 }); // no card was shown
+  });
+  it('the load card asks again with the newer cloud save, then loads that one', async () => {
+    const w = world({ base: true });
+    w.saves.Ann = save(200, 'phone');
+    const c = createCloudSave(cfg, memoryStorage(session('Ann', 100)), w.fetch);
+    const seen: (number | null)[] = [];
+    const loaded: string[] = [];
+    const pull = createCloudPull({
+      cloud: c, localText: () => save(100, 'pc'), bootLocalAt: 100, now: () => 400, chooseSide: async () => null,
+      offerLoad: async (s) => {
+        seen.push(s.remoteAt);
+        if (seen.length === 1) w.saves.Ann = save(250, 'phone, later');
+        return true;
+      },
+      importSave: (t) => void loaded.push(t), tooNew: () => {}, keepLocal: () => {}, say: () => {},
+    });
+    expect(await pull.start()).toBe('loaded');
+    expect(seen).toEqual([200, 250]);
+    expect(loaded.map(tagOf)).toEqual(['phone, later']);
+  });
   it('the start card asks again with the newer save', async () => {
     const w = world({ base: true });
     w.saves.Ann = save(200, 'phone');

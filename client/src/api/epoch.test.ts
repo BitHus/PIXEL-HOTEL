@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SAVE_BACKUP_KEY, WORLD_EPOCH, createNewPlayer, saveKey, toSaveText } from '@pixel-hotel/shared';
 import { CLOUD_LASTSYNC_KEY, CLOUD_SESSION_KEY } from './cloudSave.ts';
 import {
-  ARCHIVE_PREFIX, EPOCH_KEY, RESET_NOTE, applyWorldEpoch, archiveKey, archiveKeys, epochAction, parseEpoch, presentSaveKeys,
+  ARCHIVE_LIST_KEY, ARCHIVE_PREFIX, EPOCH_KEY, RESET_NOTE, applyWorldEpoch, archiveForPlayerReset, archiveKey, archiveKeys, epochAction, parseEpoch, presentSaveKeys,
   restoreArchive, runWorldEpoch, takeResetNote, type SaveArchive,
 } from './epoch.ts';
 import { LocalGameAPI } from './localGameAPI.ts';
@@ -86,6 +86,33 @@ describe('applyWorldEpoch', () => {
     s.set = () => false;
     expect(applyWorldEpoch(s, T)).toEqual({ action: 'archive', failed: true });
     expect(s.data).toEqual(before);
+  });
+
+  it('no room for the list that names the archive: the save stays, no loose archive is left, and the next boot does it', () => {
+    const s = oldDevice();
+    const before = new Map(s.data);
+    const set = s.set;
+    s.set = (k, v) => k !== ARCHIVE_LIST_KEY && set(k, v);
+    expect(applyWorldEpoch(s, T)).toEqual({ action: 'archive', failed: true });
+    expect(archiveForPlayerReset(s, T)).toEqual({ failed: true });
+    expect(s.data).toEqual(before);
+    s.set = set;
+    const r = applyWorldEpoch(s, T);
+    expect(archiveKeys(s)).toEqual([r.archivedTo]);
+  });
+
+  it('an archive that was already there is never removed when the list cannot be written', () => {
+    const s = oldDevice();
+    const probe = memoryStorage(Object.fromEntries(s.data));
+    const key = applyWorldEpoch(probe, T).archivedTo!;
+    s.set(key, probe.get(key)!); // left behind without a line in the list by an older build
+    const set = s.set;
+    s.set = (k, v) => k !== ARCHIVE_LIST_KEY && set(k, v);
+    expect(applyWorldEpoch(s, T).failed).toBe(true);
+    expect(s.get(key)).toBe(probe.get(key));
+    s.set = set;
+    expect(applyWorldEpoch(s, T).archivedTo).toBe(key);
+    expect(archiveKeys(s)).toEqual([key]);
   });
 
   it('then the game opens as a NEW game (character maker, staged)', async () => {
