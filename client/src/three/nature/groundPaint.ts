@@ -250,40 +250,64 @@ export function paintCobbles(g: G, box: readonly [number, number, number, number
 export function paintFlags(g: G, box: readonly [number, number, number, number], px: number, stones: readonly string[], inside: (x: number, y: number) => number, size = 0.8, seed = 1): void {
   const [x0, y0, x1, y1] = box;
   const h = size * 0.74;
-  // A corner of the comb, the same for the three stones that share it.
+  // Use world indices for the jitter and wear, so adjoining road boxes agree at crossings.
+  const col = Math.round(x0 / size);
+  const row = Math.round(y0 / h);
   const corner = (i: number, j: number): [number, number] => [
-    x0 + (i * size) / 2 + (hash2(i, j, seed) - 0.5) * size * 0.34,
-    y0 + j * h + ((i + j) % 2 ? -0.13 : 0.13) * size + (hash2(j, i, seed + 1) - 0.5) * h * 0.36,
+    x0 + (i * size) / 2 + (hash2(i + col * 2, j + row, seed) - 0.5) * size * 0.34,
+    y0 + j * h + ((i + j + row) % 2 ? -0.13 : 0.13) * size + (hash2(j + row, i + col * 2, seed + 1) - 0.5) * h * 0.36,
   ];
   for (let r = 0; y0 + r * h < y1; r++)
     for (let c = 0; x0 + c * size < x1; c++) {
-      const i = c * 2 + (r % 2);
+      const i = c * 2 + ((r + row) & 1);
       const pts = [corner(i, r), corner(i + 1, r), corner(i + 2, r), corner(i + 2, r + 1), corner(i + 1, r + 1), corner(i, r + 1)];
       const [cx, cy] = [pts.reduce((a, p) => a + p[0], 0) / 6, pts.reduce((a, p) => a + p[1], 0) / 6];
-      if (inside(cx, cy) <= hash2(c, r, seed + 2)) continue;
-      const shape = (k: number, dx: number, dy: number, fill: string): void => {
-        const q = pts.map(([x, y]) => [(cx + (x - cx) * k) * px + dx, (cy + (y - cy) * k) * px + dy] as const);
-        g.fillStyle = fill;
-        g.beginPath();
-        q.forEach((a, n) => {
-          const b = q[(n + 1) % 6]!;
-          const [mx, my] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-          // Corners a third rounded: straight sides, soft points.
-          const [sx, sy] = [a[0] + (mx - a[0]) * 0.4, a[1] + (my - a[1]) * 0.4];
-          const z = q[(n + 5) % 6]!;
-          const [ex, ey] = [a[0] + (z[0] - a[0]) * 0.2, a[1] + (z[1] - a[1]) * 0.2];
-          if (n === 0) g.moveTo(ex, ey);
-          else g.lineTo(ex, ey);
-          g.quadraticCurveTo(a[0], a[1], sx, sy);
-        });
-        g.closePath();
-        g.fill();
-      };
-      const tone = stones[Math.floor(hash2(r, c, seed + 4) * stones.length)]!;
-      shape(0.93, 0, 0, tone);
-      shape(0.93, 0, 0, 'rgba(38,43,68,0.13)'); // the worn lower edge
-      shape(0.89, -0.5, -0.8, tone);
+      if (inside(cx, cy) <= hash2(c + col, r + row, seed + 2)) continue;
+      const tone = stones[Math.floor(hash2(r + row, c + col, seed + 4) * stones.length)]!;
+      pavingStone(g, pts, cx, cy, px, tone, hash2(c + col, r + row, seed + 7));
     }
+}
+
+/** A worn bevel facing the same light on both straight streets and curved courses.
+ * The lighter lip breaks at the most weathered corner. All passes bake into the ground. */
+export function pavingStone(g: G, pts: Line, cx: number, cy: number, px: number, tone: string, wear: number): void {
+  const count = pts.length;
+  const chip = Math.floor(wear * count);
+  const layer = (scale: number, dx: number, dy: number, colour: string): void => {
+    g.fillStyle = colour;
+    g.beginPath();
+    pts.forEach(([x, y], i) => {
+      const prev = pts[(i + count - 1) % count]!;
+      const next = pts[(i + 1) % count]!;
+      const round = i === chip ? 0.38 : 0.17;
+      const u = (cx + (x - cx) * scale) * px + dx;
+      const v = (cy + (y - cy) * scale) * px + dy;
+      const k = round * scale * px;
+      const sx = u + (prev[0] - x) * k;
+      const sy = v + (prev[1] - y) * k;
+      if (i === 0) g.moveTo(sx, sy);
+      else g.lineTo(sx, sy);
+      g.quadraticCurveTo(u, v, u + (next[0] - x) * k, v + (next[1] - y) * k);
+    });
+    g.closePath();
+    g.fill();
+  };
+  layer(0.97, 0, 0, 'rgba(38,43,68,0.46)');
+  layer(0.91, -0.45, -0.8, tone);
+  g.fillStyle = 'rgba(255,255,255,0.27)';
+  g.fill();
+  layer(0.81, 0, -0.14, tone);
+  // A short split in the grain, with a bright edge, on scattered stones only.
+  if (wear < 0.3) {
+    const x = Math.round((cx - 0.1 + wear * 0.36) * px);
+    const y = Math.round((cy - 0.06 + wear * 0.32) * px);
+    const w = Math.round((0.08 + wear * 0.22) * px);
+    g.fillStyle = 'rgba(38,43,68,0.19)';
+    g.fillRect(x, y, w, 1);
+    g.fillRect(x + w, y - 1, 2, 1);
+    g.fillStyle = 'rgba(255,255,255,0.2)';
+    g.fillRect(x, y + 1, w - 1, 1);
+  }
 }
 
 /** A ring of cobbles laid in circles round (x, y) (cells) from r0 to r1: the round plaza. */

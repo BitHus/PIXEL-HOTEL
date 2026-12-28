@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { fountainRect, isCanalWater, STALL_D, STALL_W, STALLS, TOWN, type HouseFront, type PaletteName, type TownBuilding, type TownGroundAt } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
-import { between, blob, COBBLE_GREY, cobble, paintCobbles, paintFlags, paintFoot, paintGrass, paintPaths, paintRingCobbles, paintSnow, paintSpot, tuft, windingLine, type G, type Line } from '../nature/groundPaint.ts';
+import { between, blob, COBBLE_GREY, cobble, paintCobbles, paintFlags, paintFoot, paintGrass, paintPaths, paintSnow, paintSpot, pavingStone, tuft, windingLine, type G, type Line } from '../nature/groundPaint.ts';
 import { stallFloors } from './stallFloors.ts';
 
 const PX = 32;
@@ -73,7 +73,7 @@ function lineDist(line: Line, x: number, y: number): number {
 
 /** Flat stones over the earth of the main ways, thinning out to loose ones at the sides. */
 function flagWays(g: G, ways: readonly { pts: Line; w: number }[], snow: boolean): void {
-  const stones = [0.5, 0.58, 0.64, 0.54].map((t) => flag(t - (snow ? 0.06 : 0.2), snow ? 0.2 : 0.3));
+  const stones = [0.42, 0.58, 0.7, 0.52, 0.62].map((t, i) => flag(t - (snow ? 0.06 : 0.2), (snow ? 0.16 : 0.21) + (i % 3) * 0.04));
   const { col, row, r: R } = TOWN.plaza;
   const lines = ways.map((w) => ({ line: windingLine(w.pts), half: w.w / 2 }));
   for (const [i, { line, half }] of lines.entries()) {
@@ -83,9 +83,17 @@ function flagWays(g: G, ways: readonly { pts: Line; w: number }[], snow: boolean
     const box = [Math.floor((Math.min(...xs) - m) / 8) * 8, Math.floor((Math.min(...ys) - m) / 5.92) * 5.92, Math.max(...xs) + m, Math.max(...ys) + m] as const;
     paintFlags(g, box, PX, stones, (x, y) => {
       if (Math.hypot(x - col, y - row) < R + 0.35) return 0;
-      if (lines.slice(0, i).some((o) => lineDist(o.line, x, y) < o.half + 0.6)) return 0;
       const d = lineDist(line, x, y) - half;
-      return d < -0.12 ? 2 : d < 0.3 ? 0.45 : 0;
+      if (d >= 0.3) return 0;
+      // Lay each stone once, with a solid crossing even where one lane's fringe
+      // meets another lane's centre.
+      for (let j = 0; j < lines.length; j++) {
+        if (j === i) continue;
+        const other = lines[j]!;
+        const distance = lineDist(other.line, x, y) - other.half;
+        if (distance < d || (distance === d && j < i)) return 0;
+      }
+      return d < -0.12 ? 2 : 0.45;
     }, 0.8, 5);
   }
 }
@@ -97,8 +105,8 @@ function flag(t: number, warm = 0.24): string {
   const mean = (v[0]! + v[1]! + v[2]!) / 3;
   return `rgb(${v.map((x) => Math.round(x + (mean - x) * 0.35 - 6)).join(',')})`;
 }
-/** The plaza's cobbles: the same grey stone as the ways, a step darker and rounder. */
-const PLAZA_STONES = [-0.02, 0.14, 0.28, 0.06, 0.2].map((t) => flag(t, 0.32));
+/** The plaza's cobbles: the same grey stone as the ways, a step darker. */
+const PLAZA_STONES = [-0.02, 0.14, 0.28, 0.06, 0.2].map((t, i) => flag(t, 0.22 + (i % 3) * 0.05));
 const PLAZA_RING = [0, 0.08].map((t) => flag(t - 0.5, 0.26));
 
 /** Flat stepping stones along the little path to a house door. */
@@ -123,23 +131,30 @@ function plaza(g: G, snow: boolean): void {
   const ways = TOWN.streets.map((s) => ({ line: windingLine(s.pts), half: s.w / 2 }));
   const onWay = (px: number, py: number, m: number): boolean => ways.some((w) => lineDist(w.line, px, py) < w.half + m);
   const bed = flag(snow ? -0.55 : -0.75, 0.24);
-  paintRingCobbles(g, x, y, inner, R - 0.35, PX, { joint: bed, stones: PLAZA_STONES }, 0.42, 3);
-  paintRingCobbles(g, x, y, 4.75, 5.25, PX, { joint: bed, stones: PLAZA_RING }, 0.5, 9);
   g.fillStyle = bed;
   g.beginPath();
   g.arc(x * PX, y * PX, (R + 0.14) * PX, 0, Math.PI * 2);
-  g.arc(x * PX, y * PX, (R - 0.4) * PX, 0, Math.PI * 2, true);
   g.fill();
-  const n = Math.round((Math.PI * 2 * R) / 0.72);
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2;
-    const r = R - 0.1 + (hash2(i, 7, 4) - 0.5) * 0.1;
-    cobble(g, (x + Math.cos(a) * r) * PX, (y + Math.sin(a) * r) * PX, 0.35 * PX, 0.26 * PX, a + Math.PI / 2, flag(0.5 + hash2(i, 4, 4) * 0.2, snow ? 0.14 : 0.24));
+  // Taper the ends to the fountain. Neighbours share the same slightly uneven joint,
+  // and the dark band fits its own course instead of covering two cut rows.
+  const kerb = [0.45, 0.58, 0.65].map((t) => flag(t, snow ? 0.14 : 0.22));
+  const radii = [inner, 3.6, 4.2, 4.75, 5.25, 5.72, 6.18, R - 0.35, R + 0.14];
+  for (let row = 0; row + 1 < radii.length; row++) {
+    const lo = radii[row]!;
+    const hi = radii[row + 1]!;
+    const r = (lo + hi) / 2;
+    const stones = row === 3 ? PLAZA_RING : row === radii.length - 2 ? kerb : PLAZA_STONES;
+    const n = Math.round((Math.PI * 2 * r) / (stones === kerb ? 0.82 : 0.68));
+    const angle = (i: number): number => ((i + (row % 2) * 0.5 + (hash2(i % n, row, 12) - 0.5) * 0.24) / n) * Math.PI * 2;
+    const at = (a: number, d: number): [number, number] => [x + Math.cos(a) * d, y + Math.sin(a) * d];
+    for (let i = 0; i < n; i++) {
+      const a = angle(i);
+      const b = angle(i + 1);
+      const [cx, cy] = at((a + b) / 2, r);
+      const tone = stones[Math.floor(hash2(i, row, 13) * stones.length)]!;
+      pavingStone(g, [at(a, lo), at(a, hi), at(b, hi), at(b, lo)], cx, cy, PX, tone, hash2(i, row, 14));
+    }
   }
-  g.fillStyle = bed;
-  g.beginPath();
-  g.arc(x * PX, y * PX, inner * PX, 0, Math.PI * 2);
-  g.fill();
   // The soft edge: uneven lobes of grass or snow over the kerb, a stone that rolled out, a tuft; never where a way comes in.
   for (let i = 0; i < 64; i++) {
     const a = ((i + hash2(i, 1, 61) * 0.8) / 64) * Math.PI * 2;
