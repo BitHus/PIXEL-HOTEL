@@ -3,7 +3,7 @@
 // are in the baked face. PHONE BUDGET: three instanced meshes for ALL rare blocks (crowns, aura shells, motes + sparks). Draws only.
 import * as THREE from 'three';
 import { paletteColor, type PaletteName } from '@pixel-hotel/shared';
-import { RARE_MOTE_RANGE, RARE_MOTES_MAX, RARE_VIEWS_MAX, rareFxOf, rarePulse, type RareFx } from './rareBlockFx.ts';
+import { RARE_MOTE_RANGE, RARE_MOTES_MAX, rareFxOf, rarePulse, rareShown, type RareFx } from './rareBlockFx.ts';
 
 /** One rare block: its id and the bottom middle of its cube (world units). */
 export interface RareSpot {
@@ -116,11 +116,9 @@ export class RareBlocks3d {
     return this.make(im.geometry, im.material as THREE.Material, cap);
   }
 
-  /** The rare blocks shown now (the nearest RARE_VIEWS_MAX to `near`, when given). Rewrites only when the list changed. */
+  /** The rare blocks shown now (at most RARE_VIEWS_MAX: rareShown). Rewrites only when the list changed. */
   set(spots: readonly RareSpot[], near?: { x: number; z: number }): void {
-    let list = spots.filter((s) => rareFxOf(s.id) !== null);
-    if (list.length > RARE_VIEWS_MAX && near) list = [...list].sort((a, b) => (a.x - near.x) ** 2 + (a.z - near.z) ** 2 - ((b.x - near.x) ** 2 + (b.z - near.z) ** 2)).slice(0, RARE_VIEWS_MAX);
-    else list = list.slice(0, RARE_VIEWS_MAX);
+    const list = rareShown(spots, near);
     const key = list.map((s) => `${s.id}@${s.x},${s.y},${s.z}${s.open ? '^' : ''}`).join('|');
     if (key === this.key) return;
     this.key = key;

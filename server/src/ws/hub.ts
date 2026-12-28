@@ -98,10 +98,12 @@ interface Conn {
   /** S3: account ids this member muted; the chat gate. */
   mutes: Set<number>;
   gate: ChatGateState;
-  /** WATCH: a read-only watcher (accountId stays null) and the space it watches; watchedAt = its last watch message. */
+  /** WATCH: a read-only watcher (accountId stays null) and the space it watches; watchedAt = when it last did something (idle). */
   watcher: boolean;
   watch: LiveSpace | null;
   watchedAt: number;
+  /** WATCH: its last space change (the gap between two). A newcomer's steps never count, or a walk through a door shut them out. */
+  switchedAt: number;
   /** OPEN DOORS: when this socket last asked for the list. */
   doorsAt: number;
   /** NEWCOMERS: the look this watcher sent (null = a plain watcher, never seen); member = it stands in c.watch as a newcomer now. */
@@ -177,9 +179,10 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
       // NEWCOMERS: a look with the first watch (and the switch on) = this socket may be seen; the look is kept for space changes.
       if (m.look && on('PB_NEWCOMERS')) c.newcomerLook = m.look;
       send(c, c.newcomerLook ? { t: 'hello', you: c.sid, v: LIVE_PROTOCOL_VERSION, watch: true, newcomer: true } : { t: 'hello', you: c.sid, v: LIVE_PROTOCOL_VERSION, watch: true });
-    } else if (t - c.watchedAt < LIVE_WATCH_GAP_MS) return; // a fast switcher is dropped quietly
+    } else if (t - c.switchedAt < LIVE_WATCH_GAP_MS) return; // a fast switcher is dropped quietly
     else if (c.newcomerLook && m.look) c.newcomerLook = m.look; // a changed outfit comes with the next place
     c.watchedAt = t;
+    c.switchedAt = t;
     const s = spaceFor(m.space, 0);
     if (!s) return send(c, { t: 'error', code: 'no_space' });
     leaveNewcomer(c);
@@ -390,7 +393,7 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
     const t = now();
     const c: Conn = {
       ws, sid: nextSid++, accountId: null, name: '', bucket: { tokens: LIVE_MSG_PER_S, at: t }, breaches: 0, heard: t, opened: t, space: null,
-      ip: ipKeyOf(req), tokenHash: '', acted: t, mutes: new Set(), gate: newChatGate(), watcher: false, watch: null, watchedAt: t, doorsAt: -Infinity,
+      ip: ipKeyOf(req), tokenHash: '', acted: t, mutes: new Set(), gate: newChatGate(), watcher: false, watch: null, watchedAt: t, switchedAt: t, doorsAt: -Infinity,
       newcomerLook: null, newcomerIn: false, askedLook: null, lookAt: -Infinity,
     };
     conns.add(c);

@@ -2,7 +2,7 @@
 // Behind a build flag that defaults to OFF: VITE_CLOUD_SAVE=1 plus VITE_SERVER_URL (the live game does not change without them).
 // The local save stays the offline copy; the newest savedAt wins (the server decides on upload, decideSync decides here).
 
-import { API_PATHS, DEVICE_SECRET_BYTES, GUEST_PATHS, SAVE_VERSION, deviceSecretFromBytes, isDeviceSecret, planSync, restampSave, type PullAction, type SyncPlan } from '@pixel-hotel/shared';
+import { API_PATHS, DEVICE_SECRET_BYTES, GUEST_PATHS, HOUSE_RULES_KEY, SAVE_VERSION, deviceSecretFromBytes, forgetHouseRules, isDeviceSecret, planSync, restampSave, type PullAction, type SyncPlan } from '@pixel-hotel/shared';
 import type { SaveStorage } from './saveStorage.ts';
 
 export const CLOUD_SESSION_KEY = 'pixel-hotel-cloud-session';
@@ -422,13 +422,16 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
       forgetSync();
     },
     async deleteAccount(password) {
-      const guest = readSession()?.guest === true;
+      const was = readSession();
+      const guest = was?.guest === true;
       const r = await call(API_PATHS.accountDelete, { ...json(guest ? { device: readDevice() ?? '' } : { password }), auth: true });
       if (!r || r.status !== 200) return { ok: false, error: errorOf(r) };
       if (guest) storage.remove(CLOUD_DEVICE_KEY);
       storage.set(CLOUD_GUEST_OFF_KEY, '1');
       writeSession(null);
       forgetSync();
+      const rules = was ? forgetHouseRules(storage.get(HOUSE_RULES_KEY), was.username) : null;
+      if (rules !== null) storage.set(HOUSE_RULES_KEY, rules); // the next owner of this login name reads the house rules too
       if (!guest) storage.remove(CLOUD_OWNER_KEY); // that account is gone: the game here is simply this device's
       return { ok: true };
     },

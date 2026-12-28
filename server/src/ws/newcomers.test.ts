@@ -254,6 +254,23 @@ describe('newcomers visible (no account, seen without a name)', () => {
     expect(n.c.msgs.some((m) => m.t === 'error')).toBe(false);
   });
 
+  it('walking up to the door does not shut the newcomer out of the next place; two changes within the gap still do', async () => {
+    await start(NEW_ON);
+    const n = await newcomer('square');
+    now += 2_500;
+    n.c.send({ t: 'walk', x: 600, y: 500 });
+    await n.c.next('avatar_path', (m) => m.t === 'avatar_path' && m.sid === n.sid).catch(() => null);
+    now += 100;
+    n.c.send({ t: 'watch', space: 'hotel', v: 1, look });
+    await n.c.next('space_state', (m) => m.t === 'space_state' && m.space === 'hotel');
+    expect([hub.newcomers('square'), hub.newcomers('hotel')]).toEqual([0, 1]);
+    now += 100;
+    n.c.send({ t: 'watch', space: 'square', v: 1, look });
+    n.c.send({ t: 'ping' });
+    await n.c.next('pong');
+    expect(hub.newcomers('hotel')).toBe(1);
+  });
+
   it('newcomers have their own place cap per space, apart from account players', async () => {
     await start({ ...NEW_ON, PB_WATCH_PER_IP: '50', PB_WATCH_MAX: '50', PB_NEWCOMER_PER_IP: '50', PB_NEWCOMER_MAX: '50' });
     for (let i = 0; i < LIVE_NEWCOMER_SPACE_MAX; i++) await newcomer('square');

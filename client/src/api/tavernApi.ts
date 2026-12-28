@@ -246,7 +246,7 @@ export const tavernApi = {
     // The own avatar's seat in the tavern, or the one it is walking to (guests do not sit there).
     const { seated: on, sitOn } = h.walkState;
     const seated = state.currentRoomId !== room.id ? null : on ?? (sitOn && { uid: sitOn.uid, index: sitOn.seat.index });
-    return { room, items: state.items, attached: attachedRooms(state), grid: h.tavernGrid, playerHere: state.currentRoomId === room.id, seatsTaken: seated ? [seated] : [], barGuests: h.barGuests, guestRamp: h.guestRamp };
+    return { room, items: state.items, attached: attachedRooms(state), grid: h.tavernGrid, playerHere: state.currentRoomId === room.id, cellarHere: state.currentRoomId === state.player.cellarRoomId, seatsTaken: seated ? [seated] : [], barGuests: h.barGuests, guestRamp: h.guestRamp };
   },
 
   onTavern(h: LocalGameAPI, listener: (e: TavernClientEvent) => void): () => void {

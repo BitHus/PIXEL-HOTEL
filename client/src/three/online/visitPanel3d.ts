@@ -79,7 +79,7 @@ export function createVisitPanel3d(d: VisitPanelDeps): VisitPanel3d {
     <div class="online-visit-sec">
       <span class="online-visit-label">Visit a player's room by public name:</span>
       <form class="online-visit-form">
-        <input class="online-visit-name" maxlength="16" autocomplete="off" placeholder="Public name" aria-label="Public name" />
+        <input class="online-visit-name" maxlength="32" autocomplete="off" placeholder="Public name" aria-label="Public name" />
         <button type="submit" class="btn online-visit-go">Visit</button>
       </form>
       <button type="button" class="btn online-visit-leave" style="display:none">Leave this room</button>
@@ -172,7 +172,7 @@ export function createVisitPanel3d(d: VisitPanelDeps): VisitPanel3d {
 
   q<HTMLFormElement>('.online-visit-form').addEventListener('submit', (e) => {
     e.preventDefault();
-    const name = input.value.trim();
+    const name = input.value.trim().replace(/\s+/g, ' ');
     if (!name) return;
     void (async () => {
       if (d.rules && !(await d.rules.ensure())) return;

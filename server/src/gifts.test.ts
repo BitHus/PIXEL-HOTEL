@@ -113,7 +113,9 @@ describe('open exactly once, refuse, expire', () => {
     const s1 = sendGift(db, a, { to: 'Bob Inn', item: TURNIP, key: KEY }, true, now);
     const s2 = sendGift(db, c, { to: 'Bob Inn', item: TURNIP, key: KEY }, true, now);
     expect(s1.ok && s2.ok).toBe(true);
+    expect(giftBox(db, b, now).gifts.some((g) => g.giverGone)).toBe(false);
     db.prepare('DELETE FROM accounts WHERE id = ?').run(c);
+    expect(giftBox(db, b, now).gifts.map((g) => g.giverGone === true)).toEqual([false, true]); // the client offers no 'Send back'
     expect(expireGifts(db, now + GIFT_EXPIRE_MS - 1)).toBe(0);
     expect(expireGifts(db, now + GIFT_EXPIRE_MS + 1)).toBe(2);
     expect(giftBox(db, a, now).gifts).toHaveLength(1);

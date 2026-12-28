@@ -35,7 +35,7 @@ const itemOf = (r: Row): GiftItem | null => {
 };
 const view = (r: Row): GiftView | null => {
   const item = itemOf(r);
-  return item ? { id: r.id, from: r.giver_name, item, at: r.created_at, state: r.state === 'opened' ? 'opened' : 'pending', returned: r.returned === 1 } : null;
+  return item ? { id: r.id, from: r.giver_name, item, at: r.created_at, state: r.state === 'opened' ? 'opened' : 'pending', returned: r.returned === 1, ...(r.giver_id === null ? { giverGone: true as const } : {}) } : null;
 };
 
 /** Sends one gift. A replay of the same (giver, key) answers the gift already made, before any other check (a lost answer never refunds a delivered gift). */

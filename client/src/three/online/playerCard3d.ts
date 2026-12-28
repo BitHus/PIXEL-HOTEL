@@ -152,11 +152,12 @@ export function createPlayerCard3d(d: PlayerCardDeps): PlayerCard3d {
   function askKind(sid: number): void {
     if (!parts || parts.kinds.childElementCount > 0) return;
     const k = parts.kinds;
+    const line = lastLine.get(sid); // the line on screen when Report was tapped, not a 'hi' said while choosing
     k.append(el('span', 'pc3d-why', 'Why? (recent lines go with it)'));
     for (const kind of REPORT_KINDS) {
       k.append(
         textButton(REPORT_LABELS[kind as ChatReportKind], () => {
-          d.socket.report(sid, kind, lastLine.get(sid));
+          d.socket.report(sid, kind, line ?? lastLine.get(sid));
           k.replaceChildren();
         }),
       );

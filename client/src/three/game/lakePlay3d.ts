@@ -9,7 +9,7 @@
 import './lakeBait3d.css';
 import './fishCalm3d.css';
 import { createDoorWatch, matMiddle, OUT_RIGHT, tapsDoorway, type DoorHere } from './doorIntent.ts';
-import { bagBait, recordBagCatch, refreshBagBait, setBagFishRecords } from './bagBait.ts';
+import { bagBait, baitReturned, recordBagCatch, refreshBagBait, setBagFishRecords } from './bagBait.ts';
 import * as THREE from 'three';
 import {
   atJetty, AXE_COOLDOWN_MS, bandOdds, getSurpriseSource, escapeText, BASE_CATCH_TYPES, FISH_REEL_FULL, FISH_REEL_START, bobberState, dragRoom, fishTopSpeed, FISH_STREAK_N, CHOP_REACH_PX, FISH_NIBBLE_PULSE_MS, FISH_TICK_MS, PALETTE, RANK_COLORS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, weighInTalkLine, weighInView, type WeighInView,
@@ -944,6 +944,10 @@ export function setupLake3d(h: Lake3dHooks) {
         }
         audio3d.fishCue('landed', 0, e.chest ? chestRank(e.chest) : e.rank);
       } else if (e.t === 'escaped') {
+        if (baitBack !== undefined) {
+          baitReturned(baitBack);
+          h.afterChange(); // the bag and the hotbar count it again
+        }
         rod.v += rodKick('escaped');
         splash.burst(at, e.snapped ? 1 : 0.6);
         if (e.snapped) haptic('hurt');

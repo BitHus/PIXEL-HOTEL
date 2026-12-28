@@ -155,6 +155,8 @@ export interface TavernWorld {
   grid: NavGrid;
   /** True while the player is in the tavern room: only then the guests' patience runs. */
   playerHere: boolean;
+  /** The player is down in the own cellar: still the house, so the tavern night's clock runs on (guests and patience: playerHere). */
+  cellarHere?: boolean;
   /** Seats the player's avatar uses (guests do not sit there). */
   seatsTaken?: readonly { uid: number; index: number }[];
   /** CEL-2: the attached kitchen and cellar room ids (their pieces count for the appeal). */
@@ -451,8 +453,8 @@ function comfortGemsOf(w: TavernWorld, b: Bonuses | undefined): (seat: TavernSea
 
 export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: Rng, at: number): { state: GameState; events: TavernEvent[] } {
   const events: TavernEvent[] = [];
-  // K1 slice 3: the night clock (runs only while the player is here; leaving or the closed sign ends it).
-  const nightStep = stepNight(state, dtMs, w.playerHere);
+  // K1 slice 3: the night clock (runs only while the player is here or down in the own cellar; leaving or the closed sign ends it).
+  const nightStep = stepNight(state, dtMs, w.playerHere || w.cellarHere === true);
   let s = nightStep.state;
   if (nightStep.phase) events.push({ t: 'night', phase: nightStep.phase });
   let changed = false;

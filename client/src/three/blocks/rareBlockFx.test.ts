@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BLOCK_TYPES } from '@pixel-hotel/shared';
-import { RARE_RANK_COLOR, rareFxOf, rarePulse } from './rareBlockFx.ts';
+import { RARE_RANK_COLOR, rareFxOf, rarePulse, rareShown } from './rareBlockFx.ts';
 
 describe('rare blocks feel special (owner 7 Dec)', () => {
   it('common blocks get nothing, every rare+ block gets an emblem in its rank colour', () => {
@@ -31,5 +31,13 @@ describe('rare blocks feel special (owner 7 Dec)', () => {
       expect(rarePulse(ultra, t, 2, 3)).toBeGreaterThanOrEqual(0.55);
       expect(rarePulse(ultra, t, 2, 3)).toBeLessThanOrEqual(1);
     }
+  });
+  it('a full land: the legendary blocks keep their look, then the nearest', () => {
+    const legendary = BLOCK_TYPES.find((b) => b.rank === 'legendary')!.id;
+    const at = (id: string, x: number) => ({ id, x, z: 0 });
+    const glass = Array.from({ length: 5 }, (_, i) => at('glass', i));
+    const shown = rareShown([at('not_a_block', 0), ...[...glass].reverse(), at(legendary, 90)], { x: 0, z: 0 }, 3);
+    expect(shown).toEqual([at(legendary, 90), at('glass', 0), at('glass', 1)]);
+    expect(rareShown(glass, { x: 9, z: 0 }, 5)).toEqual(glass); // room for all: nothing moves
   });
 });

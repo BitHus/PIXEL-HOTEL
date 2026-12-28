@@ -10,10 +10,10 @@ vi.mock('../../ui/panelShell.ts', () => ({ iconBox: () => new Part() }));
 beforeEach(() => void vi.stubGlobal('document', { createElement: (tag: string) => new Part(tag) }));
 afterEach(() => vi.unstubAllGlobals());
 
-const gift: GiftView = { id: 1, from: 'Bo', item: { kind: 'material', id: 'turnip' }, at: 0, state: 'pending', returned: false };
+const GIFT: GiftView = { id: 1, from: 'Bo', item: { kind: 'material', id: 'turnip' }, at: 0, state: 'pending', returned: false };
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
-function setup() {
+function setup(gift = GIFT) {
   const ui = new Part();
   const toasts: string[] = [];
   const answers: ((v: unknown) => void)[] = [];
@@ -37,6 +37,13 @@ it('two quick taps on Send back send it back once', async () => {
   expect(t.toasts.filter((x) => x.includes('goes back'))).toHaveLength(1);
   t.ui.button('Send back')!.click(); // the lock is off again
   expect(t.later).toHaveBeenCalledTimes(2);
+});
+it('a gift of a deleted account can be opened, not sent back', async () => {
+  const t = setup({ ...GIFT, giverGone: true });
+  t.gifts.openBox();
+  await settle();
+  expect(t.ui.button('Open')).toBeDefined();
+  expect(t.ui.button('Send back')).toBeUndefined();
 });
 it('Turn off: a closed box stays closed', async () => {
   const t = setup();

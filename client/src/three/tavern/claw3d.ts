@@ -13,6 +13,7 @@ import {
   clawRailX,
   clawRailZ,
   clawSwing,
+  stageMs,
   getFurnitureType,
   type ClawInput,
   type ClawOutcome,
@@ -394,11 +395,14 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
     rig(x * S, y, (z + sw) * S, z * S);
   }
 
+  /** How long this stage runs, stopped at the longest the rule counts: after a pause (another tab) the claw is where the rule says. */
+  const stageTime = (now: number, m: ClawView['motion']): number => stageMs(now - stageAt, m) ?? 0;
+
   /** The live claw during a try (the same motion the rule replays, shared clawMotion). */
   function stepTry(now: number): void {
     if (!v || stage === 'idle' || stage === 'busy') return;
     const m = v.motion;
-    const t = now - stageAt;
+    const t = stageTime(now, m);
     if (stage === 'x') pos = { x: clawRailX(t, m), z: 0 };
     else if (stage === 'z') pos = { x: pos.x, z: clawRailZ(t, m).pos };
     else swing = clawSwing(t, zDir, m);
@@ -501,13 +505,13 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
       pos = { x: 0, z: 0 };
       tick(523);
     } else if (stage === 'x') {
-      pressX = now - stageAt;
+      pressX = stageTime(now, v.motion);
       pos = { x: clawRailX(pressX, v.motion), z: 0 };
       stage = 'z';
       stageAt = now;
       tick(587);
     } else if (stage === 'z') {
-      pressZ = now - stageAt;
+      pressZ = stageTime(now, v.motion);
       const z = clawRailZ(pressZ, v.motion);
       pos = { x: pos.x, z: z.pos };
       zDir = z.dir;
@@ -515,7 +519,7 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
       stageAt = now;
       tick(659);
     } else if (stage === 'swing') {
-      void submit({ xMs: pressX, zMs: pressZ, dropMs: now - stageAt });
+      void submit({ xMs: pressX, zMs: pressZ, dropMs: stageTime(now, v.motion) });
       return;
     } else return;
     drawUi();

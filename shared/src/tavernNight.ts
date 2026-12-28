@@ -146,14 +146,14 @@ function closeNight(t: TavernState, ended: TavernNight): TavernState {
 export type NightPhase = 'last_round' | 'end';
 
 /**
- * Advances a running night by dtMs. Away from the tavern or with the sign closed it ends at once ('left' / 'closed'); else the clock runs and
+ * Advances a running night by dtMs. `atHome` = in the tavern or its own cellar. Away from both or with the sign closed it ends at once ('left' / 'closed'); else the clock runs and
  * the night ends when it reaches 0. Returns the phase it entered (last round, end), or null.
  */
-export function stepNight(state: GameState, dtMs: number, playerHere: boolean): { state: GameState; phase: NightPhase | null } {
+export function stepNight(state: GameState, dtMs: number, atHome: boolean): { state: GameState; phase: NightPhase | null } {
   const t = state.tavern;
   if (!nightActive(t)) return { state, phase: null };
   if (t.closed === true) return { state: endNight(state, 'closed'), phase: 'end' };
-  if (!playerHere) return { state: endNight(state, 'left'), phase: 'end' };
+  if (!atHome) return { state: endNight(state, 'left'), phase: 'end' };
   const before = t.night!.leftMs;
   const leftMs = Math.max(0, before - dtMs);
   const night: TavernNight = leftMs <= 0 ? { ...t.night!, leftMs: 0, ended: 'done' } : { ...t.night!, leftMs };

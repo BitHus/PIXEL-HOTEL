@@ -180,3 +180,12 @@ export const RARE_MOTES_MAX = 48;
 export const RARE_MOTE_RANGE = 14;
 /** At most this many rare blocks are decorated (the nearest first on the land). */
 export const RARE_VIEWS_MAX = 160;
+
+/** The spots that get their rare look, at most `max`: legendary ones first (a wall of glass never takes their light), then the nearest to `near`. */
+export function rareShown<T extends { id: string; x: number; z: number }>(spots: readonly T[], near?: { x: number; z: number }, max = RARE_VIEWS_MAX): T[] {
+  const list = spots.filter((s) => rareFxOf(s.id) !== null);
+  if (list.length <= max) return list;
+  const late = (s: T): number => (rareFxOf(s.id)!.rank === 'legendary' ? 0 : 1);
+  const far = (s: T): number => (near ? (s.x - near.x) ** 2 + (s.z - near.z) ** 2 : 0);
+  return list.sort((a, b) => late(a) - late(b) || far(a) - far(b)).slice(0, max);
+}

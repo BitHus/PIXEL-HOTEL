@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { acceptHouseRules, HOUSE_RULES, HOUSE_RULES_ACCOUNTS_MAX, HOUSE_RULES_VERSION, houseRulesWho, needsHouseRules, parseHouseRules } from './houseRules.ts';
+import { acceptHouseRules, forgetHouseRules, HOUSE_RULES, HOUSE_RULES_ACCOUNTS_MAX, HOUSE_RULES_VERSION, houseRulesWho, needsHouseRules, parseHouseRules } from './houseRules.ts';
 import { blockedWords } from './net/chatFilter.ts';
 
 describe('house rules text (data)', () => {
@@ -74,5 +74,23 @@ describe('house rules accept record', () => {
     const s = acceptHouseRules(null, 'device', 5);
     expect(needsHouseRules(s, null)).toBe(true);
     expect(needsHouseRules(acceptHouseRules(null, '__proto__', 5), '__proto__')).toBe(false);
+  });
+});
+
+describe('a deleted account', () => {
+  it('is forgotten (any case), so the next owner of that login name is asked; the others and the device stay', () => {
+    let rec = acceptHouseRules(null, null, 1);
+    rec = acceptHouseRules(rec, 'Ann', 2);
+    rec = acceptHouseRules(rec, 'Bo', 3);
+    const after = forgetHouseRules(rec, ' ANN ')!;
+    expect(needsHouseRules(after, 'ann')).toBe(true);
+    expect(needsHouseRules(after, 'Bo')).toBe(false);
+    expect(needsHouseRules(after, null)).toBe(false);
+  });
+  it('an unknown name, no name or no record changes nothing', () => {
+    const rec = acceptHouseRules(acceptHouseRules(null, null, 1), 'Ann', 2);
+    expect(forgetHouseRules(rec, 'Bo')).toBeNull();
+    expect(forgetHouseRules(rec, '')).toBeNull();
+    expect(forgetHouseRules(null, 'Ann')).toBeNull();
   });
 });

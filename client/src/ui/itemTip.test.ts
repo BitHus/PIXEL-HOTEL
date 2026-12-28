@@ -1,5 +1,6 @@
 import { ITEM_TIP_MS, TAP_MAX_MOVE_PX } from '@pixel-hotel/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { setVibrationOn } from '../three/core/haptics3d.ts';
 import { attachItemTip, tipHoldStep } from './itemTip.ts';
 import { tradeNote } from './itemTradeNote.ts';
 
@@ -61,6 +62,20 @@ describe('delegated item inspection', () => {
     expect(send(win, 'click', { pointerId: 2 })).toBe(true);
     expect(send(win, 'click')).toBe(false);
     expect(send(win, 'click')).toBe(true);
+  });
+
+  it('a finger hold buzzes, but not with Vibration off', () => {
+    const vibrate = vi.fn();
+    vi.stubGlobal('navigator', { vibrate });
+    for (const on of [false, true]) {
+      setVibrationOn(on);
+      const { press, showCard } = slot();
+      press('touch');
+      vi.advanceTimersByTime(ITEM_TIP_MS);
+      expect(showCard).toHaveBeenCalledTimes(1);
+      expect(vibrate).toHaveBeenCalledTimes(on ? 1 : 0);
+      vi.useRealTimers();
+    }
   });
 
   it('does not swallow the next press when the card absorbed the release', () => {

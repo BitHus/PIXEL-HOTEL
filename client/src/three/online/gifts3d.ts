@@ -272,7 +272,7 @@ export function createGifts3d(d: Gifts3dDeps): Gifts3d {
           }
         }, 'gf3d-open oc-primary'),
       );
-      if (!g.returned) {
+      if (!g.returned && !g.giverGone) {
         acts.append(
           textButton('Send back', async () => {
             if (busy) return;

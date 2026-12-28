@@ -184,7 +184,11 @@ vec3 transformed = vec3(position);
 const VERT_PROJECT = /* glsl */ `
 #include <project_vertex>
 if (aHalo.z > 0.5) {
-  mvPosition.xy += aHalo.xy * (1.0 + 0.08 * sin(uTime * uMotion * 6.0));
+  float glow = 1.0 + 0.08 * sin(uTime * uMotion * 6.0);
+  #ifdef USE_INSTANCING
+    glow *= smoothstep(0.0, 0.2, length(instanceMatrix[1].xyz)); // a flame drawn at size 0 (its wall sank, the fire is out) leaves no glow
+  #endif
+  mvPosition.xy += aHalo.xy * glow;
   gl_Position = projectionMatrix * mvPosition;
 }
 `;
@@ -200,7 +204,7 @@ export function flameMaterial(): THREE.MeshBasicMaterial {
     sh.uniforms.uMotion = FLAME_UNIFORMS.uMotion;
     sh.vertexShader = VERT_HEAD + sh.vertexShader.replace('#include <begin_vertex>', VERT_BEGIN).replace('#include <project_vertex>', VERT_PROJECT);
   };
-  m.customProgramCacheKey = () => 'chunky-flame-1';
+  m.customProgramCacheKey = () => 'chunky-flame-2';
   shared = m;
   return m;
 }

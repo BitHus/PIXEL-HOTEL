@@ -41,6 +41,19 @@ const POSES: Record<string, MobPose> = {
 };
 
 describe('3D mobs', () => {
+  it('the two small oozes keep their own colour, whichever was made first', () => {
+    const colours = (seed: number): string => {
+      const out: number[] = [];
+      createMob('twin_ooze', { small: true, seed }).root.traverse((o) => {
+        const c = o instanceof THREE.Mesh ? (o.geometry as THREE.BufferGeometry).attributes.color : undefined;
+        if (c) out.push(...Array.from(c.array));
+      });
+      return out.map((n) => n.toFixed(2)).join();
+    };
+    const plum = colours(2);
+    expect(colours(3)).not.toBe(plum);
+    expect(colours(4)).toBe(plum);
+  });
   it('has the roster of PLAN-CONTROLS-MOBS Part B: 10 crypt mobs + the Bone King + the L7 Laser Sentinel + The Last Pour, 5 mine critters', () => {
     expect(CRYPT_MOBS).toHaveLength(13);
     expect(MINE_MOBS).toHaveLength(5);

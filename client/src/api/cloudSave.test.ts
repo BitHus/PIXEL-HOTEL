@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { HOUSE_RULES_KEY, acceptHouseRules, needsHouseRules } from '@pixel-hotel/shared';
 import { CLOUD_DEVICE_KEY, CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_SESSION_KEY, cloudConfig, createCloudSave, decideSync, sessionToken } from './cloudSave.ts';
 import { memoryStorage } from './saveStorage.ts';
 
@@ -206,7 +207,10 @@ describe('sync conflicts', () => {
     await c.login('Ann', 'pw123456');
     await c.syncNow(local(10));
     expect(storage.get(CLOUD_LASTSYNC_KEY)).toBe('10');
+    storage.set(HOUSE_RULES_KEY, acceptHouseRules(acceptHouseRules(null, 'ann', 1), 'Bo', 2));
     expect(await c.deleteAccount('pw123456')).toEqual({ ok: true });
+    expect(needsHouseRules(storage.get(HOUSE_RULES_KEY), 'Ann')).toBe(true); // a new Ann reads the house rules herself
+    expect(needsHouseRules(storage.get(HOUSE_RULES_KEY), 'Bo')).toBe(false);
     expect(f.calls.at(-1)).toMatchObject({ url: 'https://server.example/api/account/delete', method: 'POST', auth: 'Bearer T1', body: JSON.stringify({ password: 'pw123456' }) });
     expect(c.username()).toBeNull();
     for (const k of [CLOUD_SESSION_KEY, CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY]) expect(storage.get(k)).toBeNull();

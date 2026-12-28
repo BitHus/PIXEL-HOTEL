@@ -405,6 +405,26 @@ describe('S2 visited rooms are live spaces room:<public name key>', () => {
     expect(await errorOf(b.c)).toBe('no_space');
   });
 
+  it('closing the door over http ejects the visitors at once (no sweep); the host stays', async () => {
+    await start();
+    const ann = await player('Ann');
+    const bob = await player('Bob');
+    door(ann.id, 'open');
+    const a = await signedIn(ann.token);
+    const b = await signedIn(bob.token);
+    for (const p of [a, b]) {
+      join(p.c, 'room:ann pub');
+      await p.c.next('space_state');
+    }
+    const { room_id: roomId } = db.prepare('SELECT room_id FROM room_shares WHERE account_id = ?').get(ann.id) as { room_id: number };
+    const put = (visibility: string) => fetch(`http://127.0.0.1:${port}/api/rooms/share`, { method: 'PUT', headers: { 'content-type': 'application/json', authorization: `Bearer ${ann.token}` }, body: JSON.stringify({ roomId, visibility }) });
+    expect((await put('listed')).status).toBe(200);
+    expect(hub.spaceSize('room:ann pub')).toBe(2);
+    expect((await put('closed')).status).toBe(200);
+    expect(await errorOf(b.c)).toBe('door_closed');
+    expect(hub.spaceSize('room:ann pub')).toBe(1);
+  });
+
   it('a room holds 12 (LIVE_ROOM_MAX); the 13th gets space_full; an empty room space is dropped', async () => {
     await start();
     const ann = await player('Ann');
