@@ -7,7 +7,7 @@ import type { EnemyKind } from './dungeon.ts';
 /** Kill switch: false = new crypt runs keep packs of chance. */
 export const DUOS_ENABLED = true;
 
-export type DuoId = 'shield' | 'bell' | 'ram' | 'cover' | 'dive';
+export type DuoId = 'shield' | 'bell' | 'ram' | 'cover' | 'dive' | 'library';
 
 export interface DuoDef {
   id: DuoId;
@@ -25,14 +25,16 @@ export interface DuoDef {
  * - ram: a Tomb Ram with a walker before it. Lure the ram into the wall, then strike.
  * - cover (floor 1): a slow foe before a shooter: walk round it, the shooter is weak up close.
  * - dive (floor 1): a hopper and a bat. Keep moving, but never along the bat's line.
+ * - library: a Biting Book before an Ink Spirit. Step across the snap, but not onto the circle; the spirit is weak up close.
  * Which ones a floor gets, and how many, is a hash of its seed and number.
  */
 export const FOE_DUOS: readonly DuoDef[] = [
-  { id: 'shield', from: 2, front: ['lid_warden'], back: ['ash_bowman', 'laser_sentinel'] },
-  { id: 'bell', from: 2, front: ['skeleton', 'twin_ooze', 'slime', 'bat', 'wickling', 'tomb_ram', 'lid_warden', 'ash_bowman', 'laser_sentinel'], back: ['bell_keeper'] },
-  { id: 'ram', from: 2, front: ['skeleton', 'twin_ooze', 'slime', 'bat'], back: ['tomb_ram'] },
+  { id: 'shield', from: 2, front: ['lid_warden'], back: ['ash_bowman', 'laser_sentinel', 'ink_spirit'] },
+  { id: 'bell', from: 2, front: ['skeleton', 'twin_ooze', 'slime', 'bat', 'wickling', 'tomb_ram', 'lid_warden', 'ash_bowman', 'laser_sentinel', 'bite_book', 'ink_spirit'], back: ['bell_keeper'] },
+  { id: 'ram', from: 2, front: ['skeleton', 'twin_ooze', 'slime', 'bat', 'bite_book'], back: ['tomb_ram'] },
   { id: 'dive', from: 1, front: ['slime', 'twin_ooze'], back: ['bat'] },
-  { id: 'cover', from: 1, front: ['twin_ooze', 'slime', 'skeleton'], back: ['ash_bowman', 'laser_sentinel'] },
+  { id: 'cover', from: 1, front: ['twin_ooze', 'slime', 'skeleton', 'bite_book'], back: ['ash_bowman', 'laser_sentinel', 'ink_spirit'] },
+  { id: 'library', from: 2, front: ['bite_book'], back: ['ink_spirit'] },
 ];
 
 /**
