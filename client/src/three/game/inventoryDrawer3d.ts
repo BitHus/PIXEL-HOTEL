@@ -487,7 +487,8 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
 
   // LF9 (polish 9 Dec): the sheet is as tall as its items need (at least FIT_MIN, at most the screen's span): a few items no longer sit
   // over a half-empty sheet, and more of the world stays in view. Measured on the laid-out sheet (it keeps its layout while hidden).
-  const FIT_MIN = 260;
+  // 28 Dec: 260 left half a row of slots over a picked item's card (its longest is about 150 px); now one whole row stays.
+  const FIT_MIN = 288;
   const fitSpan = (): number => {
     const last = grid.lastElementChild as HTMLElement | null;
     if (!last || sheet.offsetHeight === 0) return 0;
