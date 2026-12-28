@@ -197,7 +197,7 @@ export const dungeonApi = {
         // The ledger refused the loot (it never should): this end did not happen. The run stays as it was, loot and all, and may end again.
         if (!unbooked.has(h)) console.error('A finished run could not be booked: it is kept', next.place, next.status);
         unbooked.add(h);
-        return { run: h.state.run!, result: null, gains: [] };
+        return { run: { ...h.state.run!, events: [] }, result: null, gains: [] }; // no events: those of the last step were shown already
       }
       // RT2 TODAY'S CRYPT: the day's first clear pays the crypt shards (ledger 'daily_crypt').
       const daily = claimDailyShards(banked0, next, h.now());

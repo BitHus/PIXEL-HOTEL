@@ -13,7 +13,7 @@ const start = (gems = 0): string => {
   const s = { ...createNewPlayer(undefined, 0), playerCreated: true };
   return toSaveText(gems ? applyChange(s, { reason: 'debug', gems }, 1)! : s, 1000);
 };
-const earn = (api: LocalGameAPI, n = 1, id = 'turnip'): void => api.commit(applyChange(api.state, { reason: 'debug', materials: { [id]: n } }, 2)!);
+const earn = (api: LocalGameAPI, n = 1, id = 'turnip'): void => void api.commit(applyChange(api.state, { reason: 'debug', materials: { [id]: n } }, 2)!);
 const stored = (st: ReturnType<typeof memoryStorage>) => {
   const r = readSave(st.data.get(saveKey())!);
   if (!r.ok) throw new Error(r.problem);
