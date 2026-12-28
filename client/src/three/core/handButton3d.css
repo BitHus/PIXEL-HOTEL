@@ -255,17 +255,6 @@ body.thumbs-on.hand-left #ui .hb3d > .hb3d-second {
   box-sizing: border-box;
 }
 
-/* ---------- the round buttons top right ---------- */
-#ui#ui .hud3d-top .gm3d-btn,
-#ui#ui .hud3d-col:not(.run3d-corner) .icon-btn:not(.open-sign) {
-  background: url('../../assets/ui/knoppen/small.webp') center / auto 100% no-repeat;
-  box-shadow: none;
-}
-#ui#ui .hud3d-top .gm3d-btn:is(.on, :active),
-#ui#ui .hud3d-col:not(.run3d-corner) .icon-btn:not(.open-sign):is(.on, :active) {
-  filter: brightness(0.82);
-}
-
 /* ---------- the stick, only under a dragging thumb ---------- */
 #ui#ui .st3d-base {
   width: 112px;

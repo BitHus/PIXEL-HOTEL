@@ -13,7 +13,7 @@ import './gameMenu3d.css';
  * The tile order in the grid (a tile added later still lands in its place). BIG-ALL-6 (owner 18 Dec): the event tile ('midwinter', shown only
  * while the event runs or its reward waits) leads the grid, so the prizes are the first thing in the Menu.
  */
-export const ORDER: readonly HudIcon[] = ['midwinter', 'quests', 'skills', 'book', 'packs', 'workshop', 'emotes', 'photo', 'avatar', 'wardrobe', 'rooms', 'room', 'commissions', 'tryNext', 'pond', 'worlds', 'leave', 'firstSteps', 'online', 'trade', 'account', 'settings'];
+export const ORDER: readonly HudIcon[] = ['midwinter', 'shop', 'quests', 'skills', 'book', 'packs', 'workshop', 'emotes', 'photo', 'avatar', 'wardrobe', 'rooms', 'room', 'commissions', 'tryNext', 'pond', 'worlds', 'leave', 'firstSteps', 'online', 'trade', 'account', 'settings'];
 /** FIRST HOUR 18 DEC: a tile whose icon is not in ORDER goes LAST (it took order 0 before, so late tiles jumped to the front). */
 const tileOrder = (icon: HudIcon): number => {
   const i = ORDER.indexOf(icon);

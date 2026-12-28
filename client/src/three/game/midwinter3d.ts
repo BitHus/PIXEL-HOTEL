@@ -62,7 +62,7 @@ export function midwinterLandLine(w: MidwinterView['landWaits']): string {
 const WARN_KEY = 'pb-midwinter-warned';
 const ENDED_KEY = 'pb-midwinter-ended';
 const STALL_WARN_KEY = 'pb-midwinter-stall-warned';
-/** HUD 27 DEC: the card was opened once on this device: the disc stops glowing and stays on the square, where the stall is. */
+/** HUD 27 DEC: the card was opened once on this device: the red dot on its Menu tile goes. */
 const MET_KEY = 'pb-midwinter-met';
 function once(key: string): boolean {
   try {
@@ -101,20 +101,12 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
   const tile = h.addToMenu('midwinter', 'Midwinter', 'Midwinter Lights: the winter festival card', () => open());
   tile.style.display = 'none';
 
-  // SHOP VIEW 21 DEC (owner phone feedback): Midwinter was easy to miss. While the festival runs (and its stall is open) ONE glowing pill hangs
-  // under the top bar at the right, in the tavern, the square and the rest of the town; a tap opens the card with the stall first.
-  // TESTER 22 DEC #1: it lay over the column's first button and took no taps (#ui children are pointer-events none). It now hangs UNDER the
-  // corner stack (Build, Catalog, Worlds), as its last child and out of its flow, so it leaves with it and covers no button.
-  // It hides under a panel, a pennant or a New card, and in the realm, the mine and the crypt (midwinter3d.css).
-  const pill = el('button', 'mw-pill');
-  pill.type = 'button';
-  pill.hidden = true;
-  const pillDays = el('span', 'mw-pill-days');
-  pill.append(el('span', 'mw-pill-icon'), el('span', 'mw-pill-words', 'Midwinter'), pillDays);
-  pill.addEventListener('click', () => open());
+  // OWNER 28 DEC: no event button beside the screen any more; the Menu tile leads the grid and wears the red dot (so the Menu does too) while
+  // the card was never opened this year or a reward waits.
+  const dot = tile.querySelector<HTMLElement>('.new-dot');
   let year = 0;
   let metYear = -1;
-  /** Opened this event year already? No storage: it glows until it is opened this session. */
+  /** Opened this event year already? No storage: the dot stays until it is opened this session. */
   const met = (): boolean => {
     try {
       return metYear === year || localStorage.getItem(`${MET_KEY}-${year}`) === '1';
@@ -122,15 +114,15 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
       return false;
     }
   };
-  (h.ui.querySelector('.hud3d-col') ?? h.ui).append(pill);
 
   let wasOpen: boolean | null = null;
   const draw = (v: MidwinterView, s: MidwinterStallView): void => {
     year = new Date(v.startMs).getUTCFullYear();
-    pill.classList.toggle('mw-met', met());
     // MW3: a new staged save sees the tile once its land is open (before that only the lantern + bough tasks could not be done).
     const shown = v.enabled && (((v.open || v.canClaim) && v.landWaits === null) || s.leftover);
     tile.style.display = shown ? '' : 'none';
+    // Not during chapter 1 of the story: one thing at a time.
+    if (dot) dot.hidden = !shown || h.ui.classList.contains('g2-story') || (met() && !v.canClaim && v.chest !== 'waits');
     if (v.enabled && v.open && v.landWaits === null) {
       const run = seasonRun('midwinter', v.startMs);
       if (claimSeason(run)) announceEvent({ kind: 'season', key: v.label, text: `${v.label} has begun`, onShown: () => seasonShown(run) });
@@ -317,9 +309,8 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
     const endMs = s.earning ? v.endMs : s.endMs;
     const live = s.earning ? !v.ended : s.leftover;
     const days = live && (s.earning || s.rows.some((r) => r.left > 0)) ? eventDaysLeft(endMs, Date.now()) : 0;
-    pill.hidden = days === 0;
-    pillDays.textContent = days === 1 ? 'last day' : `${days} days`;
-    pill.setAttribute('aria-label', `${s.earning ? 'Midwinter Lights' : 'Midwinter stall'}: ${days === 1 ? 'last day' : `${days} days left`}. Open the stall and the card`);
+    const when = days === 0 ? '' : days === 1 ? ': last day' : `: ${days} days left`;
+    tile.title = `Midwinter Lights${when}. The winter festival card and its stall`;
     const line = !live ? '' : eventTopLine({ open: s.open, earning: s.earning, endMs, tickets: s.tickets, rows: s.rows }, Date.now());
     top.textContent = line;
     top.style.display = line ? '' : 'none';
@@ -328,7 +319,6 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
   }
 
   function open(): void {
-    pill.classList.add('mw-met');
     metYear = year;
     try {
       localStorage.setItem(`${MET_KEY}-${year}`, '1');

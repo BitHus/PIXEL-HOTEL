@@ -164,56 +164,6 @@
   color: #fee761;
 }
 
-/* The sign is its own picture (OPEN / SHUT letters): no disc, no number. */
-#ui .hud3d-sign {
-  padding: 0 4px;
-  background: transparent;
-  box-shadow: none;
-}
-
-#ui .hud3d-sign:not(.on) > .pixel-icon {
-  filter: brightness(0.85);
-}
-
-/* The Menu button: the same round disc as the corner buttons, no word under it. */
-#ui .hud3d-top .gm3d-btn {
-  --disc: 48px;
-  width: 48px;
-  height: 48px;
-  min-width: 48px;
-  padding: 0;
-  border: 0;
-  border-image: none;
-  box-shadow: none;
-  pointer-events: auto;
-  display: grid;
-  place-items: center;
-  background: radial-gradient(circle closest-side, var(--ui-disc, #262b44) 0 calc(var(--disc) / 2 - 1.5px), var(--ui-line, #3a4466) calc(var(--disc) / 2 - 1.5px) calc(var(--disc) / 2 - 0.5px), transparent calc(var(--disc) / 2));
-}
-
-#ui .hud3d-top .gm3d-btn.on {
-  background: radial-gradient(circle closest-side, rgba(126, 82, 52, 0.85) 0 calc(var(--disc) / 2 - 3px), var(--ui-accent, #feae34) calc(var(--disc) / 2 - 3px) calc(var(--disc) / 2 - 0.5px), transparent calc(var(--disc) / 2));
-}
-
-/* One pressed state for every round HUD button: scale 0.94 (the chip has it too); never the old 2 px drop. */
-#ui .hud3d-top .gm3d-btn:active:not(:disabled) {
-  transform: scale(0.94);
-}
-
-#ui .hud3d-top .gm3d-btn.on {
-  transform: none;
-}
-
-#ui .hud3d-top .gm3d-btn > .pixel-icon {
-  width: 32px;
-  height: 32px;
-  image-rendering: pixelated;
-}
-
-#ui .hud3d-top .gm3d-btn::after {
-  content: none;
-}
-
 /* Panels start under the top bar on every screen (they never cover it) and end above the hotbar. */
 #ui .panel:not(.bag) {
   top: max(calc(var(--hud3d-top-h) + 4px + env(safe-area-inset-top)), var(--ft-bottom, 0px));
@@ -603,35 +553,6 @@ body.in-mine3d #ui .first-ten.compact.ui-panel {
   font-size: 13px;
 }
 
-/* Use the space of the bell hint on small screens. Keep the two clocks from covering the player chip. */
-@media (max-width: 580px) {
-  #ui .hud3d-night:has(.hud3d-rush:not([hidden])) {
-    top: 36px;
-    right: 0;
-    min-width: 100%;
-    transform: none;
-  }
-  #ui .hud3d-night:has(.hud3d-rush:not([hidden])) > :first-child { display: none; }
-  #ui .hud3d-rush:not([hidden]) { margin-top: 0; padding: 0 3px; font-size: 12px; }
-}
-@media (min-width: 421px) and (max-width: 580px) {
-  #ui .hud3d-top:has(.hud3d-goldpill:not([hidden])):has(.hud3d-night:not([hidden])) {
-    gap: 5px;
-  }
-  #ui .hud3d-top:has(.hud3d-goldpill:not([hidden])):has(.hud3d-night:not([hidden])) :is(.hud3d-gems, .hud3d-goldpill) {
-    flex-direction: column;
-    justify-content: center;
-    font-size: 13px;
-    line-height: 1;
-    gap: 0;
-    padding: 0 3px;
-  }
-  #ui .hud3d-top:has(.hud3d-goldpill:not([hidden])):has(.hud3d-night:not([hidden])) .hud3d-pill > .pixel-icon {
-    width: 24px;
-    height: 24px;
-  }
-}
-
 /* K1 slice 3: the bell row in the bar's Menu panel and the night card's rows (fits 360 px). */
 #ui .night-bell {
   display: flex;
@@ -710,19 +631,6 @@ body.in-mine3d #ui .first-ten.compact.ui-panel {
 }
 @media (max-width: 380px) {
   #ui .house-cheer-row .catalog-sub { font-size: var(--fs-2xs); line-height: 1.25; }
-}
-
-/* HOUSE ROARING: a calm warm glow on the OPEN sign while the house is roaring (body class from houseCheer3d.ts). */
-body.house-roaring #ui .hud3d-sign.on > .pixel-icon {
-  filter: drop-shadow(0 0 4px rgba(254, 174, 52, 0.75)) brightness(1.06);
-  animation: house-glow 3.2s ease-in-out infinite;
-}
-@keyframes house-glow {
-  0%, 100% { filter: drop-shadow(0 0 3px rgba(254, 174, 52, 0.55)) brightness(1.03); }
-  50% { filter: drop-shadow(0 0 7px rgba(254, 214, 97, 0.85)) brightness(1.1); }
-}
-@media (prefers-reduced-motion: reduce) {
-  body.house-roaring #ui .hud3d-sign.on > .pixel-icon { animation: none; }
 }
 
 #ui .renown-head {
@@ -1150,21 +1058,7 @@ body:is(.in-realm3d, .in-mine3d, .in-crypt3d) #ui .regular-tags,
   width: var(--hud-gem);
   height: var(--hud-gem);
 }
-#ui .hud3d-pill.hud3d-sign {
-  box-shadow: none;
-  background: transparent;
-}
 #ui .hud3d-pill:active {
-  transform: scale(0.96);
-}
-/* Menu disc 44 / 48 (its hit box never under 44). */
-#ui .hud3d-top .gm3d-btn {
-  --disc: var(--hud-menu);
-  width: var(--hud-menu);
-  height: var(--hud-menu);
-  min-width: var(--hud-menu);
-}
-#ui .hud3d-top .gm3d-btn:active:not(:disabled) {
   transform: scale(0.96);
 }
 /* The compass: a small 36 px disc inside its 44 px touch box (LF2: 36 on every screen, in the left column). */
@@ -1335,38 +1229,3 @@ body.in-realm3d #ui .quest-card.quest-card,
 #ui .signature-row { box-sizing: border-box; max-width: 100%; margin-bottom: 10px; }
 #ui .signature-row > .catalog-sub { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: normal; }
 #ui .menu-variety { margin: 4px 0 10px; line-height: 1.35; overflow-wrap: anywhere; }
-
-/* GEM 22 DEC (owner: the gem next to the number is not great): the pill is a solid dark plate with a faint warm rim, the chunky gem
-   (e2e/tools/gem-chunky-bake.mjs) sits 4 px bigger than the other HUD icons and the number one step up. Count-up, spin and hop unchanged. */
-#ui .hud3d-pill.hud3d-gems {
-  background: rgba(24, 20, 37, 0.92);
-  box-shadow: inset 0 0 0 1px rgba(234, 212, 170, 0.26), var(--ui-edge), 0 0 0 1px #181425, 0 2px 0 #181425; /* the owner likes the counter as it is: its own ink */
-  padding: 0 12px 0 5px;
-  gap: 5px;
-}
-#ui .hud3d-pill.hud3d-gems > :is(.pixel-icon, img) {
-  width: calc(var(--hud-gem) + 4px);
-  height: calc(var(--hud-gem) + 4px);
-  filter: drop-shadow(0 1px 0 rgba(32, 18, 17, 0.7));
-}
-#ui .hud3d-pill.hud3d-gems .hud3d-pill-n {
-  font-size: calc(var(--hud-num) + 2px);
-  color: #fff6e0;
-}
-
-/* SPEELTEST 27 DEC: on a phone the sign, both pills and the Menu disc do not fit beside the player chip (the sign lay on the level button, a tap
-   opened the tavern). The rare gold hangs small under the gems. */
-@media (max-width: 420px) {
-  #ui .hud3d-top > .hud3d-pill.hud3d-goldpill:not([hidden]) {
-    position: absolute;
-    top: 50px;
-    right: 58px;
-    height: 28px;
-    padding: 0 8px 0 4px;
-    gap: 4px;
-    font-size: 14px;
-  }
-  #ui .hud3d-top > .hud3d-pill.hud3d-goldpill > :is(.pixel-icon, img) { width: 20px; height: 20px; }
-  /* 44 px to tap, down from the pill: the gems keep their own. */
-  #ui .hud3d-top > .hud3d-pill.hud3d-goldpill::after { content: ''; position: absolute; inset: 0 0 -16px; }
-}
