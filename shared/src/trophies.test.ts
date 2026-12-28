@@ -76,8 +76,8 @@ function takeN(state: GameState, n: number, sets: readonly TrophySet[] = trophyS
 
 describe('showpieces', () => {
   const done = (state: GameState): GameState => ({ ...state, player: { ...state.player, level: 40, mineDeepest: 10, splicesFound: Array.from({ length: 25 }, (_, i) => `a${i}+b`), seen: { ...state.player.seen,
-    'crypttier:5': { count: 1, firstSeenAt: 1 }, 'served:root_ale': { count: 2000, firstSeenAt: 1 }, turnip: { count: 300, firstSeenAt: 1 }, wheat: { count: 200, firstSeenAt: 1 },
-    coal: { count: 400, firstSeenAt: 1 }, 'enemy:slime': { count: 400, firstSeenAt: 1 }, 'felled:tree': { count: 200, firstSeenAt: 1 }, gold_bar: { count: 40, firstSeenAt: 1 }, 'elder:slime': { count: 25, firstSeenAt: 1 }, 'enemy:bone_king': { count: 25, firstSeenAt: 1 },
+    'crypttier:5': { count: 1, firstSeenAt: 1 }, 'served:root_ale': { count: 1000, firstSeenAt: 1 }, turnip: { count: 300, firstSeenAt: 1 }, wheat: { count: 200, firstSeenAt: 1 },
+    coal: { count: 400, firstSeenAt: 1 }, 'enemy:slime': { count: 400, firstSeenAt: 1 }, 'felled:tree': { count: 200, firstSeenAt: 1 }, gold_bar: { count: 40, firstSeenAt: 1 }, 'elder:slime': { count: 25, firstSeenAt: 1 }, 'enemy:bone_king': { count: 10, firstSeenAt: 1 },
     berry: { count: 60, firstSeenAt: 1 }, brown_cap: { count: 40, firstSeenAt: 1 }, starcore: { count: 1, firstSeenAt: 1 }, hearthstar: { count: 1, firstSeenAt: 1 }, moonwell: { count: 1, firstSeenAt: 1 }, old_king_barbel: { count: 1, firstSeenAt: 1 }, [FISH_TYPES[0]!.id]: { count: 150, firstSeenAt: 1 } } } });
 
   it('a new player has none; every feat counts what the save already keeps', () => {
@@ -86,6 +86,11 @@ describe('showpieces', () => {
       for (const f of showpieceFeats(fresh(), s)) expect(f.have, `${s.id} ${f.label}`).toBeLessThan(f.need);
       for (const f of showpieceFeats(done(fresh()), s)) expect(f.have, `${s.id} ${f.label}`).toBe(f.need);
     }
+  });
+  it('a goal is named for what it counts (28 Dec)', () => {
+    const feats = (id: string) => SHOWPIECES.find((s) => s.id === id)!.feats.map((f) => f.label);
+    expect(feats('fire_dragon')).toContain('Serve orders');
+    expect(feats('pet_star_ray')).toEqual(['Collect a Starcore', 'Collect a Hearthstar', 'Collect a Moonwell']);
   });
   it('each is taken once, through the ledger, without gems, gold or xp; one feat short = not yet', () => {
     const s = done(fresh());

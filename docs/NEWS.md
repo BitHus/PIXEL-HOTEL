@@ -1,3 +1,4 @@
+- 28 Dec (local). In the crypt two shooters no longer wait in one group, the Ink Spirit no longer darts along a wall, the Biting Book only snaps twice from nearby, and both pay like the foe they replace. The Fire dragon now asks 1000 orders and the Sky serpent 10 Bone Kings.
 - 28 Dec (live, build d135d5aeb). A new cocker dog. Three showpieces to look at under Book > Trophies. Every block tree shows the block it grows.
 - 28 Dec (live, build d135d5aeb). The first start is faster, old saves open again, and dragging things in the bag works on the PC again.
 - 28 Dec (local). The bag button has a new picture: a light leather backpack with a silver buckle.

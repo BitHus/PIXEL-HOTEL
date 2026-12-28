@@ -30,11 +30,11 @@ export function applyLibraryFoes(plan: FloorPlan, seed: number, n: number): Floo
       changed.set(list[Math.floor(rng() * list.length)]!.id, to);
     }
   };
-  // The book for a light walker or a bat, the spirit for a shooter: each pays like the one it replaces (step.ts enemyTypeOf, ENEMY_GEM_RANK).
+  // The book for a light walker or a bat, the spirit for a shooter: each pays like the one it replaces (Enemy.paysAs; step.ts kill).
   change(['slime', 'bat', 'twin_ooze'], 'bite_book', perFloor(BITE_BOOKS_PER_FLOOR, n));
   change(['ash_bowman', 'laser_sentinel'], 'ink_spirit', perFloor(INK_SPIRITS_PER_FLOOR, n));
   if (changed.size === 0) return plan;
-  return { ...plan, enemies: plan.enemies.map((e) => (changed.has(e.id) ? makeEnemy(e.id, changed.get(e.id)!, n, e.x, e.y) : e)) };
+  return { ...plan, enemies: plan.enemies.map((e) => (changed.has(e.id) ? { ...makeEnemy(e.id, changed.get(e.id)!, n, e.x, e.y), paysAs: e.kind } : e)) };
 }
 
 const AWAY = [0, Math.PI / 4, -Math.PI / 4, Math.PI / 2, -Math.PI / 2];
@@ -50,9 +50,13 @@ export function libraryWalk(r: DungeonRun, e: Enemy, grid: NavGrid, move: number
   const ox = d > 1e-6 ? (e.x - p.x) / d : 0;
   const oy = d > 1e-6 ? (e.y - p.y) / d : 1;
   const go = (dx: number, dy: number): boolean => {
-    const was = { x: e.x, y: e.y };
-    slide(e, dx, dy, move, grid);
-    return Math.hypot(e.x - was.x, e.y - was.y) > move * 0.5;
+    // Tried on a copy: a way that is mostly wall is not walked at all, so two tries never add up to one long step.
+    const to = { x: e.x, y: e.y };
+    slide(to, dx, dy, move, grid);
+    if (Math.hypot(to.x - e.x, to.y - e.y) <= move * 0.5) return false;
+    e.x = to.x;
+    e.y = to.y;
+    return true;
   };
   if (e.kind === 'bite_book') {
     // Round you, easing back to its ring; a wall turns it round.

@@ -110,20 +110,27 @@ const TICK = DUNGEON_TICK_MS;
 export const MIMIC_ID_BASE = 1000;
 
 /** The enemy's type for drops and the Book: its kind, or 'mimic'. */
-export function enemyTypeOf(e: Pick<Enemy, 'kind' | 'mimic'>): EnemyTableId {
+export function enemyTypeOf(e: Pick<Enemy, 'kind' | 'mimic' | 'paysAs'>): EnemyTableId {
   if (e.mimic) return 'mimic';
+  if (e.paysAs) return enemyTypeOf({ kind: e.paysAs, mimic: false });
   // The Twin Ooze and its small ones are slimes for drops and the Book.
   if (e.kind === 'twin_ooze' || e.kind === 'ooze_bit') return 'slime';
   // 3.2b: the Wickling drops and counts as a slime, the Tomb Ram as a skeleton, until they get their own table and Book entry (OWNER OPEN).
   if (e.kind === 'wickling') return 'slime';
   if (e.kind === 'tomb_ram') return 'skeleton';
   if (e.kind === 'lid_warden' || e.kind === 'bell_keeper') return 'skeleton';
-  // LIBRARY FOES: they stand in for a bat and a shooter, and pay and count as those until they get a Book entry of their own.
+  // LIBRARY FOES: without paysAs (an older saved run) they pay and count as a bat and a shooter.
   if (e.kind === 'bite_book') return 'bat';
   if (e.kind === 'ink_spirit') return 'skeleton';
   if (e.kind === 'pebble_mite' || e.kind === 'rock_worm' || e.kind === 'glint_beetle') return 'slime';
   // L7: the Ash Bowman and the Laser Sentinel drop and count as skeletons until they get their own table and Book entry (OWNER OPEN).
   return e.kind === 'ash_bowman' || e.kind === 'laser_sentinel' ? 'skeleton' : e.kind;
+}
+
+/** The plain xp of a kill (before the elder's extra). A stand-in gives the whole xp of the foe it replaced: a twin ooze with its small ones. */
+function killXp(e: Pick<Enemy, 'kind' | 'mimic' | 'paysAs'>): number {
+  if (e.mimic) return MIMIC_XP;
+  return ENEMIES[e.paysAs ?? e.kind].xp + (e.paysAs === 'twin_ooze' ? TWIN_OOZE_SPLIT_COUNT * ENEMIES.ooze_bit.xp : 0);
 }
 
 /** PER-ENEMY WIND-UP: the full wind-up of this enemy in this run (its kind + the player's Parry), ms. */
@@ -724,7 +731,7 @@ function kill(r: DungeonRun, e: Enemy, rng: Rng): void {
     p.pendingHit = false;
     p.attackHold = false; // Q10: a held attack stops when its target dies
   }
-  const xp = elderXp(e, e.mimic ? MIMIC_XP : ENEMIES[e.kind].xp); // C-C: an elder gives more xp
+  const xp = elderXp(e, killXp(e)); // C-C: an elder gives more xp
   r.events.push({ t: 'kill', enemyId: e.id, kind: e.kind, xp, mimic: e.mimic === true, ...(e.elder ? { elder: true as const } : {}) });
   // The Book: a kill counts for the enemy's type (a mimic is its own type).
   const type = enemyTypeOf(e);
@@ -755,7 +762,7 @@ function kill(r: DungeonRun, e: Enemy, rng: Rng): void {
   // Gems (step BG4): a mimic and the boss have their own sources, every other kill rolls by the enemy's rank.
   if (e.kind === 'bone_king') dropGems(r, 'boss', 'ultra_rare', e, rng, true);
   else if (e.mimic) dropGems(r, 'mimic', 'rare', e, rng);
-  else if (!bit) dropGems(r, 'kill', ENEMY_GEM_RANK[e.kind], e, rng);
+  else if (!bit) dropGems(r, 'kill', ENEMY_GEM_RANK[e.paysAs ?? e.kind], e, rng);
   if (e.kind === 'twin_ooze') splitOoze(r, e);
   if (r.dig?.guardian?.id === e.id && !r.dig.guardian.done) {
     // GP3-8: the cave guardian fell: ONE roll of the existing skeleton table on the ground (materials only; gems and gold never come from it).

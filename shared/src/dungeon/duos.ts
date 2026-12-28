@@ -12,7 +12,7 @@ import { fixedEnemy, packGround, type FloorCell, type PackPlan } from './cryptFi
 import { guardRoomOf } from './floorFinds.ts';
 import { blockAt, blockCenter } from './grid.ts';
 import { blockDistances, type FloorPlan } from './layoutCommon.ts';
-import { isRangedKind } from './ranged.ts';
+import { shootsFromAfar } from './ranged.ts';
 import type { Enemy } from './run.ts';
 
 /** lifeHash salt of the pairs. */
@@ -69,9 +69,9 @@ export function pairUp(plan: FloorPlan, packs: readonly PackPlan[], seed: number
     const front = back && pick(d.front, back);
     if (back && front) add([front, back], d.id);
   }
-  // A bell over one sleeper is a small threat: a second one if the floor has it to spare (a walker before a shooter).
+  // A bell over one sleeper is a small threat: a second one if the floor has it to spare (a walker before a shooter; never two shooters).
   const bellRoom = groups.find((g) => g.duo === 'bell');
-  const sleeper = bellRoom && max > 2 && left > 0 ? (pool.find((e) => !isRangedKind(e.kind) && e.kind !== 'bell_keeper') ?? pool.find((e) => e.kind !== 'bell_keeper')) : undefined;
+  const sleeper = bellRoom && max > 2 && left > 0 ? (pool.find((e) => !shootsFromAfar(e.kind) && e.kind !== 'bell_keeper') ?? (shootsFromAfar(bellRoom.members[0]!.kind) ? undefined : pool.find((e) => e.kind !== 'bell_keeper'))) : undefined;
   if (bellRoom && sleeper) {
     bellRoom.members.push(...pool.splice(pool.indexOf(sleeper), 1));
     left -= 1;
@@ -79,7 +79,7 @@ export function pairUp(plan: FloorPlan, packs: readonly PackPlan[], seed: number
   // 2. Now and then a group of three, with one shooter at most. Everyone else stands alone.
   if (floor >= TRIO_FROM_FLOOR && left >= 3 && groups.length < rooms.length && (groups.length === 0 || h(5, 7) % 100 < TRIO_PERCENT)) {
     const trio: Enemy[] = [];
-    for (const e of pool) if (trio.length < 3 && !(isRangedKind(e.kind) && trio.some((x) => isRangedKind(x.kind)))) trio.push(e);
+    for (const e of pool) if (trio.length < 3 && !(shootsFromAfar(e.kind) && trio.some((x) => shootsFromAfar(x.kind)))) trio.push(e);
     if (trio.length === 3) add(trio);
   }
 

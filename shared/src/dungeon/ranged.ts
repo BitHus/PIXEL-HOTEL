@@ -35,6 +35,11 @@ export function isRangedKind(kind: EnemyKind): boolean {
   return kind === 'ash_bowman' || kind === 'laser_sentinel';
 }
 
+/** Who hurts from a distance: the kinds this file moves, and the Ink Spirit (foeMoves.ts moves that one). For who may stand together. */
+export function shootsFromAfar(kind: EnemyKind): boolean {
+  return isRangedKind(kind) || kind === 'ink_spirit';
+}
+
 export function newDodgeState(slow = false): DodgeState {
   return { shots: [], beams: [], emitters: [], nextId: 1, ...(slow ? { slow: true } : {}) };
 }

@@ -6,7 +6,7 @@ import { seededRng } from '../rng.ts';
 import { startRun } from './bank.ts';
 import { fixedEnemy } from './cryptFight.ts';
 import { blockAt } from './grid.ts';
-import { isRangedKind } from './ranged.ts';
+import { shootsFromAfar } from './ranged.ts';
 import { newRun, type DungeonInput, type DungeonRun, type RunEvent } from './run.ts';
 import { step } from './step.ts';
 import { enemyAt, openMap, testRun } from './testRun.ts';
@@ -56,7 +56,7 @@ describe('pairUp: the placement', () => {
           const kinds = kindsOf(r, p.ids);
           if (!p.duo) expect(p.ids.length).toBe(3); // no chance pairs
           if (p.duo) expect(new Set(kinds.filter((k) => p.bell === undefined || k !== 'bell_keeper')).size).toBeLessThanOrEqual(2);
-          if (floor === 1) expect(kinds.filter(isRangedKind).length).toBeLessThanOrEqual(1);
+          expect(kinds.filter(shootsFromAfar).length, `seed ${seed} floor ${floor}: ${kinds.join()}`).toBeLessThanOrEqual(1);
           if (!p.duo) continue;
           pairs++;
           seen[p.duo] = (seen[p.duo] ?? 0) + 1;
