@@ -8,6 +8,8 @@ import { goalCatch, goalComparison, goalHint, goalHook, knownTargets, startGoal,
 
 let bag: Partial<Record<MaterialId, number>> = {};
 let pick: BaitOffer | null = null;
+/** The picked dish that ran out with the last cast: only that same dish coming back picks it again. */
+let ranOut: BaitOffer | null = null;
 let goal: FishGoal | null = null;
 let best: Readonly<Record<string, number>> = {};
 
@@ -17,12 +19,23 @@ export function bagBait(): FishBait | undefined {
 
 export function setBagBait(choice: FishBait | null): void {
   pick = choice ? stillOffered(baitOffers(bag), choice) : null;
+  ranOut = null;
 }
 
 export function refreshBagBait(materials: Partial<Record<MaterialId, number>>): FishBait | undefined {
   bag = materials;
-  if (pick && (bag[pick.dish as MaterialId] ?? 0) <= 0) pick = null;
+  if (pick && (bag[pick.dish as MaterialId] ?? 0) <= 0) {
+    ranOut = pick;
+    pick = null;
+  }
   return bagBait();
+}
+
+/** BAIT KEPT: the dish of this cast is back in the bag. When it was the last one, the choice comes back with it. */
+export function baitReturned(dish: string): void {
+  bag = { ...bag, [dish]: (bag[dish as MaterialId] ?? 0) + 1 };
+  if (!pick && ranOut?.dish === dish) pick = ranOut;
+  ranOut = null;
 }
 
 export function setBagFishRecords(records: Readonly<Record<string, number>>): void {

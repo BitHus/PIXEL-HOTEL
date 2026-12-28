@@ -4,6 +4,7 @@
 //   moving past TAP_MAX_MOVE_PX (a scroll or drag) or lifting early cancels it. A short tap is untouched; the click after a hold is eaten.
 // - Mouse: right-click opens the card at once. The bag also opts into holding the left button.
 import { ITEM_TIP_FILL_DELAY_MS, ITEM_TIP_MS, TAP_MAX_MOVE_PX } from '@pixel-hotel/shared';
+import { haptic } from '../three/core/haptics3d.ts';
 import { openItemCard } from './itemCard.ts';
 import './itemTip.css';
 
@@ -97,7 +98,7 @@ export function attachItemTip(root: HTMLElement, host: HTMLElement = document.bo
       }
       stop();
       guardRelease(down.pointerId);
-      if (down.pointerType !== 'mouse') navigator.vibrate?.(12);
+      if (down.pointerType !== 'mouse') haptic('serve');
       open(id!);
     }
     const move = (e: PointerEvent): void => {

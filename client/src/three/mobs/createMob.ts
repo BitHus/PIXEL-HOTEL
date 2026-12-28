@@ -68,7 +68,8 @@ function sparks(n: number, radius: number, color: string): Sparks {
 export function createMob(kind: MobKind, opts: MobOpts = {}, skin?: MobBuilder): Mob {
   const elite = opts.elite === true;
   const kit = new MobKit(elite);
-  if (!skin && WORN.has(kind)) kit.finish = { byTone: true, foot: 0.25, key: `${kind}|${JSON.stringify(opts, (k, v: unknown) => (k === 'seed' ? undefined : v))}` };
+  // The finished look is kept per kind; of the two small oozes the seed picks the colour (oozes.ts), so it belongs in the name.
+  if (!skin && WORN.has(kind)) kit.finish = { byTone: true, foot: 0.25, key: `${kind}|${JSON.stringify(opts, (k, v: unknown) => (k === 'seed' ? undefined : v))}${opts.small ? `|${(opts.seed ?? 0) % 2}` : ''}` };
   const model = (skin ?? BUILDERS[kind])(kit, opts);
   const rest = kit.bake();
   const root = kit.root;

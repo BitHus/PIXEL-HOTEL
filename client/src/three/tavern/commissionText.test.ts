@@ -11,6 +11,7 @@ describe('commission board and cravings words', () => {
     expect(cardState({ have: 0, qty: 2, filled: true, refusal: 'filled' })).toBe('Done. A new request comes tomorrow.');
     expect(refusalText('short', 1, 2)).toBe('In your bag: 1 of 2.');
     expect(refusalText('day_cap')).toContain('tomorrow');
+    expect(refusalText('day_cap')).not.toContain('reached'); // 17 of 30 paid: a smaller request still fits
     expect(handInToast(22, 16)).toBe('Commission done: +22 gems, +16 renown.');
     expect(handInToast(22, 16, 1)).toBe('Commission done: +22 gems, +16 renown, +1 carnival ticket.');
     expect(handInToast(22, 16, 2)).toBe('Commission done: +22 gems, +16 renown, +2 carnival tickets.');

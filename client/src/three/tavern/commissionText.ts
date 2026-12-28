@@ -41,7 +41,7 @@ export function refusalText(r: CommissionRefusal | null, have?: number, qty?: nu
     case 'short':
       return have !== undefined && qty !== undefined ? `In your bag: ${have} of ${qty}.` : 'Not enough in your bag yet.';
     case 'day_cap':
-      return "Today's gem limit is reached: hand it in tomorrow.";
+      return 'This one pays more than what is left for today. Hand it in tomorrow.';
     case 'day_limit':
       return 'Three hand-ins today: come back tomorrow.';
     case 'filled':

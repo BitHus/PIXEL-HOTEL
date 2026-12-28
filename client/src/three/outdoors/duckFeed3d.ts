@@ -59,7 +59,10 @@ export function addDuckFeeding(place: Place3d & { readonly fishing?: boolean }, 
     const at = meCells();
     // Too far to throw: walk to the bank nearest the duck, then throw.
     if (Math.hypot(duck.x - at.x, duck.z - at.z) > DUCK_THROW_REACH) void walkUp.go({ x: duck.x * U, y: duck.z * U }, feed, () => h.toast('You cannot get near the ducks from here.'));
-    else feed();
+    else {
+      walkUp.cancel(); // an earlier tap's walk must not throw again when it arrives
+      feed();
+    }
     return true;
   };
 
