@@ -66,13 +66,14 @@ const tavern: Track = {
   bars: 48,
   chords: `D G D A D G D+A D+A Bm D G A Bm A A D ${TAVERN_2} ${TAVERN_3}`,
   pad: 0.8,
-  arp: { style: 'repeat', every: 1, octave: 4, gain: 0.5 },
+  arp: { style: 'repeat', every: 1, octave: 4, gain: 0.4 },
   kit: 'jig',
+  // 28 Dec: calmer evenings: twice the rests, the fiddle's high turn only twice a round.
   plan: [
-    'intro', 'tune', 'full', 'full', 'tune', 'tune', 'full', 'full', 'breath', 'tune', 'tune', 'tune',
-    'full', 'full', 'high', 'high', 'breath', 'tune', 'tune', 'full', 'tune', 'full', 'tune', 'breath',
-    'tune', 'tune', 'full', 'high', 'full', 'high', 'full', 'tune', 'tune', 'breath', 'breath', 'tune',
-    'full', 'tune', 'breath', 'full', 'high', 'full', 'tune', 'full', 'breath', 'tune', 'full', 'breath',
+    'intro', 'tune', 'breath', 'full', 'tune', 'tune', 'full', 'breath', 'breath', 'tune', 'tune', 'breath',
+    'full', 'full', 'tune', 'high', 'breath', 'tune', 'tune', 'breath', 'tune', 'full', 'tune', 'breath',
+    'tune', 'tune', 'full', 'tune', 'breath', 'tune', 'full', 'tune', 'breath', 'breath', 'breath', 'tune',
+    'full', 'tune', 'breath', 'full', 'high', 'breath', 'tune', 'full', 'breath', 'tune', 'tune', 'breath',
   ],
   reverb: { seconds: 1.0, damp: 0.8, mix: 1 },
   voices: [

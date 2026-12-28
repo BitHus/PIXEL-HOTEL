@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { cheerWord } from '../game/guideFocus.ts';
 import { toastCue } from './uiCues3d.ts';
 
 describe('toastCue', () => {
@@ -11,6 +12,7 @@ describe('toastCue', () => {
     expect(toastCue('Quest done: 3 turnips.')).toBe('quest');
     expect(toastCue('Commission done: +12 coins, +8 renown.')).toBe('quest');
     expect(toastCue('Well done!')).toBe('quest');
+    for (let i = 0; i < 5; i++) expect(toastCue(cheerWord(i))).toBe('step');
     expect(toastCue('Nothing could be handed in yet.')).toBe('error');
   });
   it('refusals buzz', () => {

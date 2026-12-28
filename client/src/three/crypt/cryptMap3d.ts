@@ -852,7 +852,7 @@ export class CryptMap3d {
     this.fill.intensity = 1.1 * (this.look.dark ? 0.7 : 1);
     const pulse = 0.5 + 0.5 * Math.sin(t * 2.2);
     this.stairLight.intensity = this.stairs.visible ? 1.6 + pulse * 0.8 : 0;
-    if (this.stairBeam) this.stairBeam.opacity = 0.32 + pulse * 0.14;
+    if (this.stairBeam) this.stairBeam.opacity = 0.24 + pulse * 0.08;
     for (const c of this.chests.values()) {
       if (c.open > 0 && c.open < 1) c.open = Math.min(1, c.open + dtS * 4);
       c.lid.rotation.x = -c.open * 1.9 * (1 - Math.sin(c.open * Math.PI) * 0.08);

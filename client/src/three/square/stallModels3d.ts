@@ -63,17 +63,17 @@ function snowSlope(t: T, x0: number, x1: number, z0: number, y0: number, s: 1 | 
   });
   skin(t, [xs.map((x) => [x, y0 + 0.035, z0] as V3), lo], () => SNOW, [1.5, 0, z0 - s]);
 }
-const GREEN = shade('#4c8f4b');
-const RED = shade('#b23a43');
-const RED_D = shade('#96303c');
+const GREEN = shade('#587c4a');
+const RED = shade('#9a4240');
+const RED_D = shade('#7f3535');
 const VAT = shade('#b8763f');
 const VAT_D = shade('#a56736');
 const SLATE = shade('#66718a');
-const PLUM = shade('#7b4079');
-const PLUM_D = shade('#663565');
-const NAVY = shade('#2f528a');
-const NAVY_D = shade('#213c6b');
-const NAVY_L = shade('#3f68a4');
+const PLUM = shade('#6b4560');
+const PLUM_D = shade('#573850');
+const NAVY = shade('#3c5478');
+const NAVY_D = shade('#2c3f5e');
+const NAVY_L = shade('#52708f');
 const FORGE = shade('#8f9399');
 const FORGE_L = shade('#b5b2ae');
 const FORGE_M = shade('#9da1a6');
@@ -87,17 +87,17 @@ const STEEL = shade('#a0a8b8');
 const EMBER = shade('#f07a2c', 0.6);
 const FLAME = shade('#ffd06a', 0.6);
 const COAL_HOT = shade('#c8432a');
-const TEAL = shade('#35a5a0');
-const TEAL_D = shade('#2b8d8b');
-const GOLD = shade('#d6a944');
-const GOLD_L = shade('#e3bd62');
-const GOLD_D = shade('#b0812e');
-const SKY = shade('#58a6d8');
-const SKY_D = shade('#4893c6');
-const RUST = shade('#cd6a38');
-const RUST_D = shade('#b4572c');
-const ROSE = shade('#df7f8f');
-const ROSE_D = shade('#c4637a');
+const TEAL = shade('#4b827a');
+const TEAL_D = shade('#3e6e68');
+const GOLD = shade('#c29a4c');
+const GOLD_L = shade('#d3b16c');
+const GOLD_D = shade('#99743a');
+const SKY = shade('#6a93ab');
+const SKY_D = shade('#577f98');
+const RUST = shade('#b1643f');
+const RUST_D = shade('#975233');
+const ROSE = shade('#a5645c');
+const ROSE_D = shade('#8a4a48');
 const SNOW = shade('#ffffff');
 
 // ---- goods used by more than one stall ----
@@ -668,7 +668,7 @@ export const STALL_MODELS: Readonly<Record<StallId, StallModel>> = {
     },
     body(t) {
       frame(t, { counter: [0.98, 2.95] });
-      // The claw cabinet: a wooden foot with a tray, an open glazed case with a pale back, a marquee with cream bulbs.
+      // The claw cabinet: an oak bin with a tray, an open case, an oak head with iron nails, an iron claw on a hemp rope (28 Dec: no arcade marquee).
       const cx = 0.6;
       block(t, 0.84, 0.86, 0.68, WOOD, cx, 0, 1.52);
       block(t, 0.9, 0.12, 0.76, WOOD_D, cx, 0, 1.52);
@@ -677,33 +677,33 @@ export const STALL_MODELS: Readonly<Record<StallId, StallModel>> = {
       plate(t, 0.32, 0.2, DARK, cx, 0.25, 1.872);
       block(t, 0.36, 0.07, 0.12, WOOD_L, cx - 0.12, 0.66, 1.9);
       stick(t, 0.03, 0.12, 0.03, IRON, cx - 0.18, 0.73, 1.9);
-      lump(t, 0.06, RED, cx - 0.18, 0.88, 1.9);
+      lump(t, 0.06, WOOD_D, cx - 0.18, 0.88, 1.9);
       for (const x of [-0.38, 0.38]) for (const z of [1.24, 1.84]) stick(t, 0.07, 0.86, 0.07, WOOD_L, cx + x, 0.9, z);
-      const pane = shade('#cfe0ea');
+      const pane = shade('#bdb6a4');
       plate(t, 0.7, 0.86, pane, cx, 0.9, 1.27);
       plate(t, 0.7, 0.86, pane, cx, 0.9, 1.23).rotation.y = Math.PI;
-      block(t, 0.92, 0.24, 0.76, RED, cx, 1.74, 1.53);
-      for (let i = 0; i < 3; i++) for (const s of [1, -1]) disc(t, 0.06, CLOTH, cx - 0.28 + i * 0.28, 1.87, 1.53 + s * 0.386, 6).rotation.y = s < 0 ? Math.PI : 0;
-      stick(t, 0.05, 0.16, 0.05, BRASS, cx, 1.58, 1.54);
-      block(t, 0.16, 0.07, 0.12, BRASS, cx, 1.52, 1.54);
-      for (const s of [-1, 1]) beam(t, [cx + s * 0.06, 1.54, 1.54], [cx + s * 0.11, 1.36, 1.54], 0.035, BRASS);
+      block(t, 0.92, 0.24, 0.76, WOOD_D, cx, 1.74, 1.53);
+      for (let i = 0; i < 3; i++) for (const s of [1, -1]) disc(t, 0.06, IRON, cx - 0.28 + i * 0.28, 1.87, 1.53 + s * 0.386, 6).rotation.y = s < 0 ? Math.PI : 0;
+      stick(t, 0.05, 0.16, 0.05, BURLAP, cx, 1.58, 1.54);
+      block(t, 0.16, 0.07, 0.12, IRON, cx, 1.52, 1.54);
+      for (const s of [-1, 1]) beam(t, [cx + s * 0.06, 1.54, 1.54], [cx + s * 0.11, 1.36, 1.54], 0.035, IRON);
       const toy = (x: number, z: number, c: Tone, r: number, ears: Tone | null): void => {
         lump(t, r, c, x, 0.9 + r * 0.8, z);
         if (ears) for (const s of [-1, 1]) block(t, 0.045, 0.13, 0.04, ears, x + s * 0.055, 0.9 + r * 1.55, z);
       };
       toy(cx - 0.2, 1.66, CLOTH, 0.2, CLOTH);
-      toy(cx + 0.19, 1.68, shade('#7fb56a'), 0.19, null);
+      toy(cx + 0.19, 1.68, shade('#7d8a5c'), 0.19, null);
       toy(cx, 1.44, shade('#8a6248'), 0.21, shade('#8a6248'));
       // The counter: a teal runner, a crystal ball, a crystal under a brass ring.
       plate(t, 0.6, 0.34, TEAL, 1.74, 0.5, 1.872);
       plate(t, 0.6, 0.06, CLOTH, 1.74, 0.46, 1.876);
       block(t, 0.6, 0.015, 0.5, TEAL, 1.74, TOP, 1.6);
       round(t, 0.1, 0.15, 0.09, WOOD_D, 1.74, TOP + 0.01, 1.58, 7);
-      const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.17, 1), shade('#b9a3dc'));
+      const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.17, 1), shade('#a9a0bd'));
       orb.position.set(1.74, TOP + 0.25, 1.58);
       t.add(orb);
       round(t, 0.2, 0.22, 0.07, WOOD_D, 2.42, TOP, 1.54);
-      for (const [dx, h, r] of [[0, 0.38, 0.08], [-0.11, 0.24, 0.065], [0.11, 0.28, 0.065]] as const) round(t, 0.012, r, h, shade('#8f5fc0'), 2.42 + dx, TOP + 0.07, 1.54, 5);
+      for (const [dx, h, r] of [[0, 0.38, 0.08], [-0.11, 0.24, 0.065], [0.11, 0.28, 0.065]] as const) round(t, 0.012, r, h, shade('#76598f'), 2.42 + dx, TOP + 0.07, 1.54, 5);
       // Behind: two crooked shelves with a shell, books, a jar and a globe; you see them from both sides.
       for (const x of [1.72, 2.62]) stick(t, 0.08, 1.24, 0.08, WOOD_D, x, BENCH_TOP, 0.12);
       for (const [y, a] of [[0.36, 0.06], [0.84, -0.07]] as const) block(t, 1.16, 0.06, 0.34, WOOD_L, 2.17, BENCH_TOP + y, 0.14).rotation.z = a;
@@ -926,7 +926,7 @@ export const STALL_MODELS: Readonly<Record<StallId, StallModel>> = {
       skin(t, [edge, edge.map(() => [1.5, 3.72, 0.56] as V3)], () => SNOW, [1.5, 0, 0.56]);
     },
   },
-  /** A striped rose pavilion with a ball on its point and a pennant beside it, rolls of cloth on the counter. */
+  /** A pavilion of patched flax canvas with a madder border (28 Dec: were pink party stripes), a pennant beside it, rolls of cloth on the counter. */
   bolt_bobbin: {
     ...badge(2.08, -0.4),
     build(t) {
@@ -934,9 +934,10 @@ export const STALL_MODELS: Readonly<Record<StallId, StallModel>> = {
       const C: V3 = [1.5, 1.7, 0.56];
       const eave = ring(n, 1.5, 0.56, 1.72, 0.94, 2.36, 0.22);
       const rows = [eave, ring(n, 1.5, 0.56, 1.0, 0.56, 2.66, 0.1), ring(n, 1.5, 0.56, 0.42, 0.28, 3.06), ring(n, 1.5, 0.56, 0.1, 0.09, 3.42)];
-      const c = (i: number): Tone => (i % 2 ? CLOTH : ROSE);
-      skin(t, rows, (_r, i) => c(i), C);
-      lobes(t, eave, 0.25, (i) => (i % 2 ? CLOTH_D : ROSE_D), C);
+      const flax = [shade('#d2c09a'), shade('#c8b48c'), shade('#d8c8a6')] as const;
+      const patch = shade('#a98c68');
+      skin(t, rows, (r, i) => (r === 0 ? ROSE_D : (r === 1 && i % 7 === 2) || (r === 2 && i === 12) ? patch : flax[(i * 2 + r) % 3]!), C);
+      lobes(t, eave, 0.25, (i) => (i % 5 === 3 ? flax[1] : ROSE_D), C);
       round(t, 0.09, 0.13, 0.12, WOOD, 1.5, 3.4, 0.56);
       lump(t, 0.16, WOOD_L, 1.5, 3.62, 0.56);
       // The pennant on its own pole behind the right post.
@@ -953,7 +954,7 @@ export const STALL_MODELS: Readonly<Record<StallId, StallModel>> = {
     body(t) {
       frame(t, { braces: false });
       // Right: a pile of rolls, their ends to the customer.
-      const violet = shade('#8a62a8');
+      const violet = shade('#6c5673');
       ([[1.86, 0, violet], [2.17, 0, GOLD], [2.48, 0, ROSE_D], [2.02, 0.25, ROSE], [2.33, 0.25, CLOTH_D]] as const).forEach(([x, y, c]) => roll(t, x, TOP + y, 1.52, c, 1));
       // Left: a rug over a rail, a row of standing rolls.
       block(t, 0.62, 0.02, 0.6, ROSE_D, 0.6, TOP, 1.56);

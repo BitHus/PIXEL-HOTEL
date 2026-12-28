@@ -55,16 +55,19 @@ function bakeSkin(c: THREE.SkinnedMesh, yaw: number, out: THREE.Group): void {
   const { position: p, normal: n, skinIndex, skinWeight } = c.geometry.attributes as Record<string, THREE.BufferAttribute>;
   const flat = new Float32Array(p!.count * 3);
   const face = new Float32Array(p!.count * 3);
-  for (let i = 0; i < p!.count; i++) {
-    const [x, y, z, nx, ny, nz] = [p!.getX(i), p!.getY(i), p!.getZ(i), n!.getX(i), n!.getY(i), n!.getZ(i)];
+  for (let i = 0, o = 0; i < p!.count; i++, o += 3) {
+    const x = p!.getX(i), y = p!.getY(i), z = p!.getZ(i);
+    const nx = n!.getX(i), ny = n!.getY(i), nz = n!.getZ(i);
     for (let k = 0; k < 4; k++) {
       const w = skinWeight!.getComponent(i, k);
       if (w === 0) continue;
       const m = turn[skinIndex!.getComponent(i, k)]!;
-      for (let a = 0; a < 3; a++) {
-        flat[i * 3 + a]! += w * (m[a]! * x + m[a + 4]! * y + m[a + 8]! * z + m[a + 12]!);
-        face[i * 3 + a]! += w * (m[a]! * nx + m[a + 4]! * ny + m[a + 8]! * nz);
-      }
+      flat[o]! += w * (m[0]! * x + m[4]! * y + m[8]! * z + m[12]!);
+      flat[o + 1]! += w * (m[1]! * x + m[5]! * y + m[9]! * z + m[13]!);
+      flat[o + 2]! += w * (m[2]! * x + m[6]! * y + m[10]! * z + m[14]!);
+      face[o]! += w * (m[0]! * nx + m[4]! * ny + m[8]! * nz);
+      face[o + 1]! += w * (m[1]! * nx + m[5]! * ny + m[9]! * nz);
+      face[o + 2]! += w * (m[2]! * nx + m[6]! * ny + m[10]! * nz);
     }
   }
   const g = new THREE.BufferGeometry();

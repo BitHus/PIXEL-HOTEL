@@ -9,7 +9,7 @@ import { C as CHARM, taper, withCharmDetail } from '../fx/charmGeo.ts';
 import { CRUMB, cutBread, cutLoaf, doughHeap, kroketRoll, TONE } from './bakedFood3d.ts';
 import { cy, glassShell, put, skin, solid, sp, type C } from './carryKit.ts';
 import {
-  blob, board, BOARD_Y, boneIn, bowl, chunk, crust, CRUST_Y, curl, dome, ears, fish, fishPicture, flecks, herb, hoop, leaf, lying, openCrust, OVEN_Y, ovenDish, PIE_Y, pieDish, pieWedge, plate, PLATE_Y, pot, set, SOUP_Y, sunk, turnipHalf, veg, type Veg,
+  blob, board, BOARD_Y, boneIn, bowl, BROTH, chunk, crust, CRUST_Y, curl, dome, ears, fish, fishPicture, flecks, herb, hoop, leaf, lying, openCrust, OVEN_Y, ovenDish, PIE_Y, pieDish, pieWedge, plate, PLATE_Y, pot, set, SOUP_Y, sunk, turnipHalf, veg, type Veg,
 } from './dishParts3d.ts';
 
 type G = THREE.Group;
@@ -74,17 +74,20 @@ const DISHES: Readonly<Record<string, Dish>> = {
     skin(g, [[0.041, 0], [0.036, 0.016], [0.018, 0.026], [0.014, 0.036], [0, 0.048]], 8, () => TONE.mustard, true, 0.05).position.set(0.075, Y + 0.042, 0.066);
   },
   potato_stew: (g) => {
-    bowl(g, 'oak');
+    bowl(g, BROTH.potato);
     for (const [x, z, s] of [[-0.05, -0.04, 0.085], [0.055, 0.0, 0.075], [-0.03, 0.065, 0.065]] as const) set(veg(g, 'potato', s), x, S - 0.022, z, x * 30, 0.4);
-    chunk(g, 0.04, 'orchid', 0.045, S + 0.008, 0.075, 0.5);
-    leaf(g, 'green', 0.03, S + 0.012, -0.075, 0.6, 0.2);
+    chunk(g, 0.045, BROTH.root, 0.045, S + 0.004, 0.078, 0.5);
+    chunk(g, 0.04, 'clay', -0.085, S + 0.004, 0.025, 1.7);
+    leaf(g, 'forest', 0.03, S + 0.012, -0.075, 0.6, 0.2);
     curl(g, S + 0.045);
   },
   carrot_soup: (g) => {
-    bowl(g, 'orange');
+    bowl(g, BROTH.carrot);
     hoop(g, 0.055, 'cream', 0.035, S - 0.002, 0.05, 0.008);
-    set(veg(g, 'carrot', 0.17), -0.09, S + 0.016, 0.05, 0.75, -1.25);
-    leaf(g, 'lime', 0.075, S + 0.006, -0.05, 0.6, 0.1, 0.045);
+    // rounds and a split end of carrot, browned, no whole carrot with its leaves on
+    for (const [x, z, r, a] of [[-0.065, 0.055, 0.036, 0.3], [-0.02, 0.085, 0.029, 1.2], [-0.07, -0.02, 0.031, 2]] as const) put(g, new THREE.CylinderGeometry(r, r * 0.92, 0.022, 8), 'clay', x, S + 0.006, z, true).rotation.set(0.22, a, 0.16);
+    set(veg(g, 'carrot', 0.1, false), 0.0, S + 0.01, -0.06, 0.4, -1.35);
+    leaf(g, 'green', 0.075, S + 0.006, -0.05, 0.6, 0.1, 0.045);
     curl(g, S + 0.02, 0.02, 0.0);
   },
   pumpkin_pie: (g) => {
@@ -126,17 +129,17 @@ const DISHES: Readonly<Record<string, Dish>> = {
     }
   },
   beet_stew: (g) => {
-    bowl(g, 'crimson');
+    bowl(g, BROTH.beet);
     set(veg(g, 'beet', 0.1), -0.045, S - 0.02, -0.03, 0.4, 0.3);
-    for (const [x, z] of [[0.06, -0.03], [0.03, 0.07]] as const) chunk(g, 0.05, 'orchid', x, S + 0.01, z, x * 20);
-    blob(g, 0.036, 'white', -0.055, S + 0.002, 0.065, [1.2, 0.45, 1], 7, 3);
-    leaf(g, 'lime', 0.085, S + 0.012, 0.045, 0.6, 0.2);
+    for (const [x, z] of [[0.06, -0.03], [0.03, 0.07]] as const) chunk(g, 0.052, 'crimson', x, S + 0.01, z, x * 20);
+    blob(g, 0.036, 'cream', -0.055, S + 0.002, 0.065, [1.2, 0.45, 1], 7, 3);
+    leaf(g, 'forest', 0.085, S + 0.012, 0.045, 0.6, 0.2);
     curl(g, S + 0.03, 0.03);
   },
   leek_broth: (g) => {
-    bowl(g, 'lime');
+    bowl(g, BROTH.leek);
     set(veg(g, 'leek', 0.17), 0.03, S - 0.03, -0.045, 0.2, 0.6);
-    for (const [x, z] of [[0.06, 0.03], [-0.02, 0.07], [-0.08, 0.02]] as const) hoop(g, 0.032, 'white', x, S - 0.002, z);
+    for (const [x, z] of [[0.06, 0.03], [-0.02, 0.07], [-0.08, 0.02]] as const) hoop(g, 0.032, 'cream', x, S - 0.002, z);
     curl(g, S + 0.02, 0.06, 0.02);
   },
   onion_tart: (g) => {
@@ -172,10 +175,10 @@ const DISHES: Readonly<Record<string, Dish>> = {
     herb(g, 0.02, Y + 0.012, 0.135, 0.4);
   },
   hearty_hotpot: (g) => {
-    pot(g, 'oak');
+    pot(g, BROTH.hotpot);
     set(veg(g, 'brown_cap', 0.1), -0.05, S - 0.02, 0.03, 0, 0.2);
     set(veg(g, 'leek', 0.15), 0.05, S - 0.03, -0.05, 0.3, -0.5);
-    chunk(g, 0.045, 'orange', 0.055, S + 0.008, 0.05, 0.6);
+    chunk(g, 0.045, 'clay', 0.055, S + 0.008, 0.05, 0.6);
     chunk(g, 0.045, 'sand', -0.04, S + 0.008, -0.065, 0.2);
     curl(g, S + 0.03);
   },
@@ -224,18 +227,18 @@ const DISHES: Readonly<Record<string, Dish>> = {
     curl(g, Y + 0.09, 0.02, -0.02);
   },
   loach_leek_pot: (g) => {
-    pot(g, 'green');
+    pot(g, BROTH.loach);
     sunk(g, 'pond_loach', S);
     set(veg(g, 'leek', 0.13, false), -0.05, S + 0.004, -0.085, 0.1, -1.45);
   },
   catfish_chowder: (g) => {
-    bowl(g, 'cream');
+    bowl(g, BROTH.chowder);
     sunk(g, 'moss_catfish', S);
     chunk(g, 0.045, 'sand', 0.05, S + 0.008, 0.075, 0.6);
     chunk(g, 0.04, 'sand', -0.02, S + 0.006, -0.09, 0.2);
   },
   glowgill_broth: (g) => {
-    bowl(g, 'butter');
+    bowl(g, BROTH.glowgill);
     sunk(g, 'glowgill', S);
     set(veg(g, 'brown_cap', 0.075), 0.045, S - 0.016, 0.075, 0, 0.25);
   },
@@ -379,7 +382,7 @@ const DISHES: Readonly<Record<string, Dish>> = {
     leaf(g, 'green', -0.032, Y + 0.18, -0.012, 0.6, -0.2, 0.034);
   },
   pepper_pot: (g) => {
-    pot(g, 'red');
+    pot(g, BROTH.pepper);
     set(veg(g, 'pepper', 0.17), -0.055, S - 0.02, 0.0, 0.3, 0.45);
     set(veg(g, 'pepper', 0.12), 0.07, S - 0.02, 0.03, 0.2, -0.5);
     chunk(g, 0.045, 'cream', 0.01, S + 0.008, 0.08, 0.6);
@@ -406,8 +409,8 @@ const DISHES: Readonly<Record<string, Dish>> = {
     leaf(g, 'green', 0, y + 0.115, -0.07, 0.6, 0.2);
   },
   kelp_barley_broth: (g) => {
-    bowl(g, 'green');
-    for (const [x, z, h, c] of [[-0.05, -0.03, 0.15, 'forest'], [0.0, 0.05, 0.1, 'lime']] as const) {
+    bowl(g, BROTH.kelp);
+    for (const [x, z, h, c] of [[-0.05, -0.03, 0.15, 'forest'], [0.0, 0.05, 0.1, 'green']] as const) {
       put(g, withCharmDetail(0.4, () => taper([[0, -0.02, 0, 0.022], [-0.03, h * 0.35, 0.01, 0.026], [0.025, h * 0.7, -0.01, 0.022], [-0.01, h, 0, 0.006]], 16, 14)), c, x, 0.12, z, true);
     }
     for (const [x, z] of [[0.07, 0.0], [0.05, -0.06], [-0.07, 0.06]] as const) sp(g, 0.02, 'butter', x, 0.124, z, true, 5, 3);

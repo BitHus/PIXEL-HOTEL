@@ -2,16 +2,16 @@ import * as THREE from 'three';
 import { BUILD_CELL, doorX, doorY, floorStyleAt, rectInsideFloor, type Room } from '@pixel-hotel/shared';
 import { tone } from './tones.ts';
 
-// 24 DEC (sheets herberg-zaal, herberg-leven): the house rug of the tavern: madder red, an indigo border with stepped corners, one cream line.
+// 24 DEC (sheets herberg-zaal, herberg-leven): the house rug of the tavern: a stepped border and one pale line.
+// 28 DEC (owner: old tavern, less bright): deep madder, a dull blue border, undyed yarn: darker than before, not brown.
 // Cells of a tenth by an eighth unit; [colour, from u, from v, wide, long], each patch lies a hair over the one before.
 const LONG = 39;
-// The cloth shades of models/craft.ts, so this one and the house rug are one weave.
-const BLUE = tone('#3350a0');
-const CREAM = tone('#ebe8e0');
-const MADDER = tone('#a81d30');
+const BORDER = tone('#34486a');
+const YARN = tone('#c0ad8a');
+const MADDER = tone('#8a2f35');
 const WEAVE: readonly (readonly [THREE.Material, number, number, number, number])[] = [
-  [BLUE, 1, 0, 17, LONG], [BLUE, 0, 3, 19, LONG - 6],
-  [CREAM, 2, 3, 15, LONG - 6], [CREAM, 4, 1.5, 11, LONG - 3],
+  [BORDER, 1, 0, 17, LONG], [BORDER, 0, 3, 19, LONG - 6],
+  [YARN, 2, 3, 15, LONG - 6], [YARN, 4, 1.5, 11, LONG - 3],
   [MADDER, 2.5, 3.5, 14, LONG - 7], [MADDER, 4.5, 2, 10, LONG - 4],
 ];
 

@@ -47,11 +47,17 @@ export function ballStep(b: BallState, me: { x: number; z: number; vx: number; v
 export interface ParkBall { update(dt: number, me: { x: number; z: number }): boolean; dispose(): void }
 export function createParkBall(parent: THREE.Object3D): ParkBall {
   const t = emptyTri();
-  const geo = new THREE.SphereGeometry(BALL_R, 12, 8);
-  const panels = [mixCol('red', 'crimson', 0.4), mixCol('cream', 'white', 0.4), mixCol('gold', 'butter', 0.2), mixCol('cream', 'white', 0.4)] as const;
-  pushGeo(t, geo, new THREE.Matrix4(), (m) => (Math.abs(m.y) > BALL_R * 0.88 ? panels[0] : panels[Math.floor(((Math.atan2(m.z, m.x) + Math.PI) / (Math.PI * 2)) * 8) % 4]!));
+  // An old leather ball (29 Dec): eight panels dyed deep red and blue by turns, some scuffed paler, a plain leather patch at both ends, raised seams.
+  const geo = new THREE.SphereGeometry(BALL_R, 16, 10);
+  const dyed = [mixCol('crimson', 'red', 0.25), mixCol('navy', 'blue', 0.5)] as const;
+  const worn = dyed.map((c) => c.clone().lerp(mixCol('oak', 'tan', 0.5), 0.28));
+  const plain = mixCol('oak', 'tan', 0.35);
+  pushGeo(t, geo, new THREE.Matrix4(), (m, _n, i) => (Math.abs(m.y) > BALL_R * 0.9 ? plain : (i % 17 === 5 ? worn : dyed)[m.x * m.y * m.z > 0 ? 0 : 1]!));
   geo.dispose();
-  const mesh = new THREE.Mesh(triGeometry(t), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }));
+  const seam = new THREE.TorusGeometry(BALL_R * 0.995, 0.011, 4, 20);
+  for (const [x, y] of [[0, 0], [Math.PI / 2, 0], [0, Math.PI / 2]] as const) pushGeo(t, seam, new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(x, y, 0)), mixCol('sand', 'oak', 0.4));
+  seam.dispose();
+  const mesh = new THREE.Mesh(triGeometry(t), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }));
   mesh.castShadow = true;
   mesh.name = 'park-ball';
   parent.add(mesh);

@@ -47,7 +47,7 @@ export class DogBody {
   private sit: number;
   private gait = 0;
   private joy = 0;
-  private heartT = 0;
+  private loved = false;
 
   constructor(sitting = false) {
     this.sit = sitting ? 1 : 0;
@@ -79,10 +79,10 @@ export class DogBody {
     }
   }
 
-  /** A pat: hearts, a wagging tail and swinging ears for a moment. */
+  /** A pat: a heart, a wagging tail and swinging ears for a moment. */
   pat(): void {
     this.joy = 2.4;
-    this.heartT = 0;
+    this.loved = false;
   }
   get happy(): boolean {
     return this.joy > 0;
@@ -176,9 +176,10 @@ export class DogBody {
   }
 
   private beat(d: DogDraw, dt: number, glad: boolean): void {
-    this.heartT -= dt;
-    if (glad && this.heartT <= 0) {
-      this.heartT = 0.5;
+    // One heart per petting (28 Dec); the wagging says the rest.
+    if (!glad) this.loved = false;
+    if (glad && !this.loved) {
+      this.loved = true;
       const m = heartMesh();
       this.group.add(m);
       this.hearts.push({ m, age: 0, x: (Math.random() - 0.5) * 0.3, y: 1.05 });

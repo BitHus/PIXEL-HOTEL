@@ -4,15 +4,14 @@ import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { mat } from '../../kit.ts';
 import { slab } from './shellKit.ts';
-import { IRON, STONE_DARK, STONE_LIT } from './tones.ts';
+import { IRON, SHUTTER, STONE_DARK, STONE_LIT } from './tones.ts';
 
-/** Where the arch springs, the shutters' paint (one red for the whole house) and an iron strap. */
+/** Where the arch springs and an iron strap. */
 const SPRING = 1.5;
-const SHUTTER = mat('crimson');
 const STRAP = new THREE.PlaneGeometry(0.17, 0.04);
 
 /**
- * 24 DEC (sheets herberg-zaal, herberg-bar): a little arched window in a ring of grey stones, warm lit panes behind lead, two red shutters that
+ * 24 DEC (sheets herberg-zaal, herberg-bar): a little arched window in a ring of grey stones, warm lit panes behind lead, two shutters (28 Dec: bare old oak, no red paint) that
  * stand open INTO the room (real boards on a hinge, so the window has depth from every angle) and a stub candle on the stone sill.
  * props = the sill prop and its blooms (TAVERN SLICE 5: false on the Low graphics tier, plan section 7).
  */
