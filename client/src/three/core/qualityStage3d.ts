@@ -3,7 +3,9 @@
 // Settings row (game/settingsRows3d.ts) reaches it through activeQuality(). Device setting only, never in the save. No game rules.
 import {
   type DeviceHints,
+  lowerTier,
   PROBE_FRAMES,
+  PROBE_GAP_MS,
   PROBE_SKIP,
   QUALITY,
   QUALITY_AUTO_ENABLED,
@@ -11,12 +13,16 @@ import {
   type QualitySettings,
   type QualityTier,
   parseQualityPref,
+  rememberedText,
+  rememberedTier,
   startTier,
   tierAfterProbe,
 } from './quality3d.ts';
 import { pageSearch } from '../../api/pageQuery.ts';
 
 const KEY = 'ph3d:quality';
+/** What the probe found on this device (Auto only), with its date. */
+const FOUND_KEY = 'ph3d:quality-auto';
 
 export interface QualityControl {
   readonly pref: QualityPref;
@@ -27,7 +33,11 @@ export interface QualityControl {
   setPref(p: QualityPref): void;
   /** Called with the new settings whenever the tier changes (the Settings row, the probe). */
   onChange(f: (s: QualitySettings, tier: QualityTier) => void): void;
-  /** Every drawn room frame: the startup probe (Auto only) measures the first frames and may step the tier down once. */
+  /** The game is in and quiet: the probe may begin (main.ts). Nothing is measured before. */
+  startProbe(): void;
+  /** The world is covered (core/unseenSwap3d.ts): a lower tier the probe found is put on now, so nobody sees the lights change. */
+  applyFound(): void;
+  /** Every drawn room frame: the probe (Auto only) measures PROBE_FRAMES frames and may find a lower tier, once. */
   probeFrame(now: number): void;
 }
 
@@ -58,10 +68,24 @@ let active: QualityControl | null = null;
 /** The page's quality control (null before the stage exists). */
 export const activeQuality = (): QualityControl | null => active;
 
-export function createQualityControl(): QualityControl {
-  const hints = readHints();
+function readFound(): QualityTier | null {
+  try {
+    return rememberedTier(localStorage.getItem(FOUND_KEY), Date.now());
+  } catch {
+    return null;
+  }
+}
+
+export function createQualityControl(autoOn = QUALITY_AUTO_ENABLED): QualityControl {
+  // Test runs (?e2e) stay on High and never probe: a software-rendered headless browser is slow, and a test wants the same tier every run.
+  const auto = autoOn && !new URLSearchParams(pageSearch()).has('e2e');
+  const found = auto ? readFound() : null;
+  const tierOf = (p: QualityPref): QualityTier => {
+    const t = startTier(p, readHints(), auto);
+    return p === 'auto' && found ? lowerTier(t, found) : t;
+  };
   let { pref } = readPref();
-  let tier = startTier(pref, hints);
+  let tier = tierOf(pref);
   const contextAntialias = QUALITY[tier].antialias;
   const hooks: ((s: QualitySettings, t: QualityTier) => void)[] = [];
   const set = (t: QualityTier): void => {
@@ -69,9 +93,11 @@ export function createQualityControl(): QualityControl {
     tier = t;
     for (const f of hooks) f(QUALITY[tier], tier);
   };
-  // The probe: skip PROBE_SKIP frames (shader compiles, intro), then collect PROBE_FRAMES deltas; a hidden tab's long gaps are left out.
-  // Test runs (?e2e) never probe: a software-rendered headless browser is slow, and a test wants the same tier every run.
-  let probeDone = !QUALITY_AUTO_ENABLED || pref !== 'auto' || new URLSearchParams(pageSearch()).has('e2e');
+  // The probe: from startProbe() on, skip PROBE_SKIP frames, then collect PROBE_FRAMES deltas; the gaps of a hidden tab or a full panel are left out.
+  // What it finds waits for the next covered moment (applyFound), or for the next start.
+  let probeDone = !auto || pref !== 'auto' || found !== null;
+  let started = false;
+  let waiting: QualityTier | null = null;
   let seen = 0;
   let last = 0;
   const deltas: number[] = [];
@@ -94,20 +120,35 @@ export function createQualityControl(): QualityControl {
         // Not saved: the choice still holds for this visit.
       }
       probeDone = true; // a player's choice is never overruled by the probe
-      set(startTier(p, readHints()));
+      waiting = null;
+      set(tierOf(p));
     },
     onChange(f) {
       hooks.push(f);
     },
+    startProbe() {
+      started = true;
+      seen = 0;
+      last = 0;
+    },
+    applyFound() {
+      if (waiting) set(waiting);
+      waiting = null;
+    },
     probeFrame(now) {
-      if (probeDone) return;
+      if (probeDone || !started) return;
       const d = last ? now - last : 0;
       last = now;
-      if (++seen <= PROBE_SKIP || d <= 0 || d > 250 || document.hidden) return;
+      if (++seen <= PROBE_SKIP || d <= 0 || d > PROBE_GAP_MS || document.hidden) return;
       deltas.push(d);
       if (deltas.length < PROBE_FRAMES) return;
       probeDone = true;
-      set(tierAfterProbe(tier, deltas));
+      waiting = tierAfterProbe(tier, deltas);
+      try {
+        localStorage.setItem(FOUND_KEY, rememberedText(waiting, Date.now()));
+      } catch {
+        // Not remembered: measured again at the next start.
+      }
     },
   };
   active = control;

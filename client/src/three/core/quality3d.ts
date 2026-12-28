@@ -63,11 +63,12 @@ export function tierFromHints(h: DeviceHints): QualityTier {
     return 'high';
   }
   if (h.memoryGB !== null && h.memoryGB <= 3) return 'low';
-  if (h.cores !== null && h.cores <= 4) return 'low';
+  if (h.cores !== null && h.cores <= 4 && h.memoryGB !== null) return 'low'; // Safari tells no memory and rounds the cores down: Medium, the probe decides
   return 'medium';
 }
 
-/** Probe thresholds: the median frame of the probe above STEP_MS (under ~40 fps) steps one tier down, above DROP_MS (under ~22 fps) to Low. */
+/** Probe thresholds: the median frame of the probe above STEP_MS (under ~40 fps) takes High to Medium, above DROP_MS (under ~22 fps) any tier to Low.
+ *  Medium stays Medium in between: a phone that is held at 30 fps (battery saver) looks just like one that is a little too slow. */
 export const PROBE_STEP_MS = 25;
 export const PROBE_DROP_MS = 45;
 /** Frames the probe skips (shader compiles, the intro) and then measures. */
@@ -85,9 +86,30 @@ export function tierAfterProbe(tier: QualityTier, frameMs: readonly number[]): Q
   if (frameMs.length < 10) return tier;
   const m = median(frameMs);
   if (m > PROBE_DROP_MS) return 'low';
-  if (m > PROBE_STEP_MS) return tier === 'high' ? 'medium' : 'low';
+  if (m > PROBE_STEP_MS) return tier === 'high' ? 'medium' : tier;
   return tier;
 }
+
+/** Longer gaps between two drawn frames are no frame time: the world behind a full panel is drawn every 250 ms (core/framePace.ts REST_DRAW_MS). */
+export const PROBE_GAP_MS = 200;
+/** The probe starts this long after the places are in (ms). */
+export const PROBE_START_MS = 2000;
+
+/** What the probe found holds this long on this device: no new measuring, and not the same step down at every start. */
+export const REMEMBER_MS = 7 * 24 * 3600 * 1000;
+export const rememberedText = (tier: QualityTier, now: number): string => JSON.stringify({ tier, at: now });
+/** The tier the probe found earlier; null = none, too old, from a clock ahead of this one, or not readable. */
+export function rememberedTier(raw: string | null, now: number): QualityTier | null {
+  try {
+    const r = JSON.parse(raw ?? 'null') as { tier?: unknown; at?: unknown } | null;
+    if (typeof r?.at !== 'number' || now < r.at || now - r.at > REMEMBER_MS) return null;
+    return QUALITY_TIERS.find((t) => t === r.tier) ?? null;
+  } catch {
+    return null;
+  }
+}
+/** The lighter of two tiers. */
+export const lowerTier = (a: QualityTier, b: QualityTier): QualityTier => QUALITY_TIERS[Math.max(QUALITY_TIERS.indexOf(a), QUALITY_TIERS.indexOf(b))]!;
 
 /** A pref string from storage or the URL; anything else = null. */
 export function parseQualityPref(v: string | null | undefined): QualityPref | null {

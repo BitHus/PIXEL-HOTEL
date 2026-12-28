@@ -2,6 +2,7 @@
 // dusk cover is on, the world is not drawn; its new shaders link beside the game (three.js compileAsync) and then the first frame is drawn.
 import type * as THREE from 'three';
 import { setWorldCovered } from '../drawn/cover.ts';
+import { activeQuality } from './qualityStage3d.ts';
 import { PLACE_READY_MAX_MS, withTimeout } from './placeBeat.ts';
 
 /** How a run comes in (game/runs3d.ts arrive): `build` the place unseen, then `show` its HUD. */
@@ -11,6 +12,7 @@ export async function unseenSwap<T>(renderer: THREE.WebGLRenderer, scene: THREE.
   setWorldCovered('swap', true);
   try {
     const r = await swap();
+    activeQuality()?.applyFound(); // another number of lamps makes every shader anew: now, unseen
     // One frame of the new place first: it sets the camera, the lights and what is in sight.
     await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
     await withTimeout(renderer.compileAsync(scene, camera()).then(() => undefined), PLACE_READY_MAX_MS, undefined);
