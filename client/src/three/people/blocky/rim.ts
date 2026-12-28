@@ -3,6 +3,7 @@
 // once (setPeopleRim) without new materials or draw calls. Soft by design: it only lifts the silhouette edge, never a hard outline.
 import * as THREE from 'three';
 import { AVATAR_MATS } from '../rig3d.ts';
+import { addDetail } from '../rugged/detailTex.ts';
 import { addSheen, addSky, addWingGlow, FX_MATS } from './rarityFx.ts';
 
 /** Rim colours by place feel (warm indoors, cool in the crypt and mine). */
@@ -35,7 +36,7 @@ export function withoutRim(draw: () => void): void {
 }
 const NO_RIM = new THREE.Color(0);
 
-function rimmed(base: THREE.Material, extra?: typeof addSheen, extraKey = 'sheen'): THREE.Material {
+function rimmed(base: THREE.Material, extra?: typeof addSheen, extraKey = 'sheen', strength = STRENGTH, skin = 1, fill = 1): THREE.Material {
   if (!(base instanceof THREE.MeshStandardMaterial)) return base;
   const m = base.clone();
   m.onBeforeCompile = (sh) => {
@@ -44,9 +45,9 @@ function rimmed(base: THREE.Material, extra?: typeof addSheen, extraKey = 'sheen
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 rimColor;')
       .replace('#include <color_fragment>', `#include <color_fragment>\n  diffuseColor.rgb *= 1.0 - smoothstep(0.55, 0.9, min(min(diffuseColor.r, diffuseColor.g), diffuseColor.b)) * ${WHITE_DIM.toFixed(2)};`)
-      .replace('#include <opaque_fragment>', `float rimK = pow(1.0 - clamp(abs(dot(normalize(vNormal), normalize(vViewPosition))), 0.0, 1.0), ${POWER.toFixed(1)});\n  outgoingLight += rimColor * rimK * ${STRENGTH.toFixed(2)};\n  float skinK = clamp((diffuseColor.r - diffuseColor.b) * 3.0, 0.0, 1.0) * step(0.45, diffuseColor.r);\n  outgoingLight += diffuseColor.rgb * vec3(1.0, 0.72, 0.5) * skinK * ${SKIN_FILL.toFixed(2)};\n  outgoingLight += diffuseColor.rgb * vec3(1.0, 0.86, 0.7) * ${PEOPLE_FILL.toFixed(2)};\n#include <opaque_fragment>`);
+      .replace('#include <opaque_fragment>', `float rimK = pow(1.0 - clamp(abs(dot(normalize(vNormal), normalize(vViewPosition))), 0.0, 1.0), ${POWER.toFixed(1)});\n  outgoingLight += rimColor * rimK * ${strength.toFixed(2)};\n  float skinK = clamp((diffuseColor.r - diffuseColor.b) * 3.0, 0.0, 1.0) * step(0.45, diffuseColor.r);\n  outgoingLight += diffuseColor.rgb * vec3(1.0, 0.72, 0.5) * skinK * ${(SKIN_FILL * skin).toFixed(3)};\n  outgoingLight += diffuseColor.rgb * vec3(1.0, 0.86, 0.7) * ${(PEOPLE_FILL * fill).toFixed(3)};\n#include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => `peopleRim${STRENGTH}${POWER}${SKIN_FILL}${WHITE_DIM}${PEOPLE_FILL}${extra ? extraKey : ''}`;
+  m.customProgramCacheKey = () => `peopleRim${strength}${POWER}${SKIN_FILL}${WHITE_DIM}${PEOPLE_FILL * fill}${skin}${extra ? extraKey : ''}`;
   return m;
 }
 
@@ -75,3 +76,16 @@ export const BLOCKY_MATS: typeof AVATAR_MATS = {
   wing: litMat(AVATAR_MATS.wing, addWingGlow, 'peopleWing2'),
   sky: litMat(AVATAR_MATS.sky, addSky, 'peopleSky1'),
 };
+
+let detailed: typeof AVATAR_MATS | null = null;
+/** The same materials with the shared detail layers (Proportions.detail): one texture for every doll, no draw call more. A softer rim: on
+ *  worn cloth the full one read as mist. */
+export function detailMats(): typeof AVATAR_MATS {
+  detailed ??= {
+    ...BLOCKY_MATS,
+    matte: rimmed(AVATAR_MATS.matte, addDetail, 'detail', 0.12, 0.5, 1.9),
+    metal: rimmed(AVATAR_MATS.metal, addDetail, 'detail', 0.12, 0.5, 1.9),
+    sheen: rimmed(AVATAR_MATS.metal, (sh) => { addDetail(sh); addSheen(sh); }, 'detailSheen', 0.12, 0.5, 1.9),
+  };
+  return detailed;
+}

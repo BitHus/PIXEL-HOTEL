@@ -10,7 +10,8 @@ import { BlockyBuilder, makeBlockyBones } from './builder.ts';
 import { buildBlocky } from './figure.ts';
 import { DOLLS, HEAD_BOTTOM } from './proportions.ts';
 
-const P = DOLLS.D;
+// DOLL=E npx vitest run ...: the same check on the trial body (what a refit has to mend)
+const P = process.env.DOLL === 'E' ? DOLLS.E : DOLLS.D;
 const FIELD = { top: 'top', bottoms: 'bottoms', hat: 'hat', outer: 'outer', back: 'back', hand: 'hand', face: 'face', shoes: 'shoesStyle' } as const;
 const plain = (): Look => ({ ...roleLook('waiter'), top: 't_shirt', bottoms: 'trousers', hat: undefined, outer: undefined, held: undefined, apron: false });
 const ids = (slot: keyof typeof FIELD): string[] => CLOTHING.filter((c) => c.slot === slot).map((c) => c.id);

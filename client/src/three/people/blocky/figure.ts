@@ -115,10 +115,13 @@ function bakeLook(L: Look, P: Proportions): Baked {
     const f = new BlockyBuilder(P);
     f.lean = lean;
     buildBlocky(f, L);
+    if (P.detail && f.triangles() < DETAIL_MAX_TRIS) return f.bake();
     if (lean === LEAN[LEAN.length - 1] || f.triangles() < (L.town ? TOWN_MAX_TRIS : lean > 0.65 ? BLOCKY_MAX_TRIS - 10 : BLOCKY_PLAYER_MAX_TRIS - 40)) return f.bake();
   }
   throw new Error('unreachable');
 }
+/** Doll E (a trial, Proportions.detail): the most triangles of one dressed doll. */
+export const DETAIL_MAX_TRIS = 9000;
 const LEAN = [1, 0.8, 0.65, 0.5, 0.4] as const;
 /** DOLL 24 DEC: the finest cut of a town doll (Look.town), and the size at which a full outfit is cut coarser still. */
 export const TOWN_LEAN = 0.65;

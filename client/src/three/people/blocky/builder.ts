@@ -6,7 +6,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { hex } from '../../kit.ts';
-import { BLOCKY_MATS } from './rim.ts';
+import { BLOCKY_MATS, detailMats } from './rim.ts';
+import { autoDetail, closeShade, clothTone, layUv, massesOf, type DetailName } from '../rugged/detail.ts';
 import { fxClock } from './rarityFx.ts';
 import { BONE_INDEX, BONES, type BoneName, type MatKind } from '../rig3d.ts';
 import { BLOCKY, faceLines, type Proportions } from './proportions.ts';
@@ -107,6 +108,8 @@ export interface PartOpts {
   bone2?: BoneName;
   /** A colour of its own instead of the palette name's (in-between shades are allowed on 3D cloth). */
   hex?: string;
+  /** Its detail layer (Proportions.detail); default the builder's `tex`, else what its colour and kind suggest. */
+  tex?: DetailName | null;
 }
 /** Box options: rotation and kind, `r` = the corner radius, plus the shape (rx and rz here are ROTATIONS). */
 export type BoxOpts = PartOpts & {
@@ -129,6 +132,7 @@ interface Piece {
   /** CLOTH 24 DEC: a second bone the cloth hangs on: the geometry's `w2` attribute is its share per vertex (a sleeve over the elbow). */
   bone2?: BoneName;
   hex?: string;
+  tex: DetailName | null;
 }
 
 const geoCache = new Map<string, THREE.BufferGeometry>();
@@ -172,6 +176,16 @@ export class BlockyBuilder {
    *  fringe shows below it (r3: under a hat the doll looked bald). null = no hat. */
   hatBand: number | null = null;
 
+  /** The detail layer of what is drawn now (Proportions.detail only; null = by colour and kind). */
+  tex: DetailName | null = null;
+  /** Draws with one detail layer. */
+  as(tex: DetailName, draw: () => void): void {
+    const was = this.tex;
+    this.tex = tex;
+    draw();
+    this.tex = was;
+  }
+
   /** Pieces that keep one flat colour (the doll's own head and hands). */
   /** The shirt is worn inside a skirt or waistband (figure.ts sets it before the top is cut). */
   tuck = false;
@@ -203,7 +217,7 @@ export class BlockyBuilder {
   add(bone: BoneName, geo: THREE.BufferGeometry, color: PaletteName, x: number, y: number, z: number, o: PartOpts = {}): void {
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q.setFromEuler(e.set(o.rx ?? 0, o.ry ?? 0, o.rz ?? 0)), one);
     if (this.lean < 0.55 && geo.userData.top) geo = geo.userData.top as THREE.BufferGeometry;
-    this.pieces.push({ geo, m, bone, color, kind: o.kind ?? 'matte', bone2: o.bone2, hex: o.hex });
+    this.pieces.push({ geo, m, bone, color, kind: o.kind ?? 'matte', bone2: o.bone2, hex: o.hex, tex: o.tex ?? this.tex });
   }
 
   /** Gives the parts drawn since `from` (pieces.length then) their own shade per palette name. */
@@ -261,12 +275,16 @@ export class BlockyBuilder {
     bones[0]!.updateMatrixWorld(true);
     const byKind = new Map<MatKind, THREE.BufferGeometry[]>();
     const col = new THREE.Color();
+    const masses = this.P.detail ? massesOf(this.P) : null;
+    const vp = new THREE.Vector3();
+    const vn = new THREE.Vector3();
     for (const p of this.pieces) {
       const bi = BONE_INDEX[p.bone];
       const g = p.geo.clone();
       g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(bones[bi]!.matrixWorld, p.m));
       const n = g.getAttribute('position').count;
       col.set(p.hex ?? (this.plain.has(p) ? undefined : CLOTH_TONES[p.color]) ?? hex(p.color));
+      if (this.P.detail && !p.hex && !this.plain.has(p) && !this.skin.has(p.color)) clothTone(col);
       const shade = p.geo.getAttribute('color'); // the tools and the cloth shells carry a baked shade (fx/toolGeo.ts, clothKit.ts)
       const w2 = p.bone2 ? g.getAttribute('w2') : undefined;
       const b2 = p.bone2 ? BONE_INDEX[p.bone2] : 0;
@@ -278,6 +296,10 @@ export class BlockyBuilder {
         col.toArray(c, i * 3);
         if (shade) for (let k = 0; k < 3; k++) c[i * 3 + k]! *= shade.getComponent(i, k);
         else if (soft) for (let k = 0; k < 3; k++) c[i * 3 + k]! *= soft[i]!;
+        if (masses && p.kind !== 'glow' && p.kind !== 'spark' && p.kind !== 'ember') {
+          const s = closeShade(masses, p.bone, vp.fromBufferAttribute(g.getAttribute('position'), i), vn.fromBufferAttribute(g.getAttribute('normal'), i));
+          for (let k = 0; k < 3; k++) c[i * 3 + k]! *= s;
+        }
         si[i * 4] = bi;
         sw[i * 4] = 1;
         if (w2) {
@@ -287,6 +309,10 @@ export class BlockyBuilder {
         }
       }
       g.deleteAttribute('w2');
+      if (this.P.detail) {
+        g.deleteAttribute('flat');
+        g.setAttribute('detail', layUv(p.geo, p.tex ?? autoDetail(p.color, p.kind, p.bone, this.plain.has(p) || this.skin.has(p.color))));
+      }
       g.setAttribute('color', new THREE.BufferAttribute(c, 3));
       g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
       g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
@@ -300,7 +326,7 @@ export class BlockyBuilder {
       const list = byKind.get(k);
       if (!list) continue;
       parts.push(mergeGeometries(list, false)!);
-      mats.push(BLOCKY_MATS[k]);
+      mats.push((this.P.detail ? detailMats() : BLOCKY_MATS)[k]);
       for (const g of list) g.dispose();
     }
     const geo = mergeGeometries(parts, true)!;

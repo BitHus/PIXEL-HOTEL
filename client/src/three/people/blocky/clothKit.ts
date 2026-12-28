@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import type { BoneName, MatKind } from '../rig3d.ts';
 import type { BlockyBuilder, PartOpts } from './builder.ts';
+import { DETAIL, FIT, type DetailName } from '../rugged/detail.ts';
 
 type F = BlockyBuilder;
 const TAU = Math.PI * 2;
@@ -28,7 +29,7 @@ export interface Ring {
   /** How deep the folds are here (units, outward on a crest). */
   fold?: number;
   /** Moves the ring's points at an angle: up (dy) and out (k scales the half widths). */
-  at?: (th: number) => { dy?: number; k?: number };
+  at?: (th: number) => { dy?: number; k?: number; sh?: number };
 }
 export type Paint = PaletteName | readonly [PaletteName, MatKind] | null;
 export interface ShellOpts {
@@ -56,6 +57,8 @@ export interface ShellOpts {
   keep?: boolean;
   o?: PartOpts;
   at?: readonly [number, number, number];
+  /** The detail layer per strip (dolls with Proportions.detail only; default the builder's f.tex). */
+  tex?: (j: number) => DetailName | null;
 }
 
 const signPow = (v: number, e: number): number => Math.sign(v) * Math.abs(v) ** e;
@@ -81,6 +84,8 @@ export function shell(f: F, bone: BoneName, rings: readonly Ring[], paint: Paint
     if (folds) cols = 2 * (folds = Math.max(4, Math.round(folds * f.lean)));
     else cols = Math.max(open ? 4 : 5, Math.round(cols * f.lean));
   }
+  // a detailed doll is cut finer: only shells that have no pattern of their own round them
+  if (f.P.detail && f.lean === 1 && !folds && !opts.ts && !opts.cell && !opts.keep && cols <= 14 && (typeof paint !== 'function' || rings.every((_, j) => Array.from({ length: cols }, (_x, i) => String(paint(i, j)) === String(paint(0, j))).every(Boolean)))) cols = Math.round(cols * 1.6);
   let ni = open ? cols + 1 : cols;
   const nj = rings.length;
   const crease = opts.crease ?? 0.78;
@@ -96,7 +101,7 @@ export function shell(f: F, bone: BoneName, rings: readonly Ring[], paint: Paint
       const down = folds ? i % 2 === 1 : false;
       const fold = r.fold ? (down ? -r.fold : r.fold) * 0.5 : 0;
       P[i]!.push(ringPoint(r, th, new THREE.Vector3(), fold));
-      S[i]!.push((r.sh ?? 1) * (down && r.fold ? 1 - (1 - crease) * Math.min(1, r.fold / 0.03) : 1));
+      S[i]!.push((r.sh ?? 1) * (r.at?.(th).sh ?? 1) * (down && r.fold ? 1 - (1 - crease) * Math.min(1, r.fold / 0.03) : 1));
     }
   }
   const lip = open && opts.lip ? 1 : 0;
@@ -125,7 +130,15 @@ export function shell(f: F, bone: BoneName, rings: readonly Ring[], paint: Paint
   };
   const N = P.map((col, i) => col.map((_, j) => normal(i, j)));
   const pick = typeof paint === 'function' ? paint : Array.isArray(paint) && !(paint.length === 2 && typeof paint[1] === 'string' && KINDS.has(paint[1])) ? (_i: number, j: number) => (paint as readonly Paint[])[Math.min(j, paint.length - 1)]! : () => paint as Paint;
-  const groups = new Map<string, { c: PaletteName; kind: MatKind; pos: number[]; nor: number[]; col: number[]; w: number[] }>();
+  const groups = new Map<string, { c: PaletteName; kind: MatKind; pos: number[]; nor: number[]; col: number[]; w: number[]; uv: number[]; tex: DetailName | null }>();
+  // the cloth laid flat, in units: round the shell at its widest ring, and down its middle column
+  const flatU: number[] = [0];
+  const flatV: number[] = [0];
+  if (f.P.detail) {
+    const wide = rings.reduce((b, r, j) => (r.rx + r.rz > rings[b]!.rx + rings[b]!.rz ? j : b), 0);
+    for (let i = 1; i <= ni; i++) flatU.push(flatU[i - 1]! + P[i % ni]![wide]!.distanceTo(P[i - 1]![wide]!));
+    for (let j = 1; j < nj; j++) flatV.push(flatV[j - 1]! + P[0]![j]!.distanceTo(P[0]![j - 1]!));
+  }
   const last = open ? ni - 1 : ni;
   const e1 = new THREE.Vector3();
   const e2 = new THREE.Vector3();
@@ -136,9 +149,10 @@ export function shell(f: F, bone: BoneName, rings: readonly Ring[], paint: Paint
       if (f.lean < 0.7 && nj > 3 && bone !== 'skirt' && opts.bone2 !== 'skirt' && ((j === nj - 2 && (rings[j + 1]!.sh ?? 1) <= 0.5) || (j === 0 && (rings[0]!.sh ?? 1) <= 0.5))) continue;
       if (!p) continue;
       const [c, kind] = typeof p === 'string' ? [p, opts.kind ?? ('matte' as MatKind)] : p;
-      const key = `${c}|${kind}`;
+      const tex = f.P.detail ? (opts.tex?.(j) ?? f.tex) : null;
+      const key = `${c}|${kind}|${tex}`;
       let g = groups.get(key);
-      if (!g) groups.set(key, (g = { c, kind, pos: [], nor: [], col: [], w: [] }));
+      if (!g) groups.set(key, (g = { c, kind, pos: [], nor: [], col: [], w: [], uv: [], tex }));
       const i2 = (i + 1) % ni;
       const k = opts.cell?.(i - lip, j) ?? 1;
       for (const tri of [[[i, j], [i, j + 1], [i2, j + 1]], [[i, j], [i2, j + 1], [i2, j]]] as const) {
@@ -154,12 +168,21 @@ export function shell(f: F, bone: BoneName, rings: readonly Ring[], paint: Paint
           const s = S[x]![y]! * k;
           g.col.push(s, s, s);
           g.w.push(rings[y]!.w ?? 0);
+          if (f.P.detail) {
+            const t = tex ?? 'wool';
+            const round = open ? (t === 'patch' ? 1 / flatU[ni - 1]! : 1 / DETAIL[t]) : Math.max(1, Math.round(flatU[ni]! / DETAIL[t])) / flatU[ni]!;
+            g.uv.push(flatU[x === 0 && i === ni - 1 && !open ? ni : x]! * round, FIT.has(t) ? y - j : flatV[y]! / DETAIL[t]);
+          }
         }
       }
     }
   }
   const [ax, ay, az] = opts.at ?? [0, 0, 0];
-  for (const g of groups.values()) f.add(bone, bufferOf(g.pos, g.nor, g.col, opts.bone2 ? g.w : null), g.c, ax, ay, az, { ...opts.o, kind: g.kind, bone2: opts.bone2 });
+  for (const g of groups.values()) {
+    const geo = bufferOf(g.pos, g.nor, g.col, opts.bone2 ? g.w : null);
+    if (g.uv.length) geo.setAttribute('flat', new THREE.Float32BufferAttribute(g.uv, 2));
+    f.add(bone, geo, g.c, ax, ay, az, { ...opts.o, kind: g.kind, bone2: opts.bone2, tex: g.tex });
+  }
 }
 const KINDS = new Set<string>(['matte', 'metal', 'glow', 'sheen', 'spark', 'ember', 'wing']);
 
