@@ -14,7 +14,7 @@ interface Gltf {
 
 const FILES = { stone_dragon: ['dragon-statue.glb', 2.64], frog_butler: ['frog-butler.glb', 1.6], fire_dragon: ['fire-dragon.glb', 2.64] } as const;
 
-const RACKS = ITEM_SETS.filter((s) => s.id !== 'bakehouse');
+const RACKS = ITEM_SETS.filter((s) => ['lodge', 'armoury', 'alchemy'].includes(s.id)); // the Bakehouse and the Velvet Parlour are made in code
 describe.each(Object.entries(FILES))('the file of %s', (id, [name, high]) => {
   const file = readFileSync(new URL(`../../assets/models/${name}`, import.meta.url));
   const j = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString('utf8')) as Gltf;
