@@ -403,7 +403,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   // K1 slice 3 THE TAVERN NIGHT: the bell, the chip, the warm light and the night card.
   const menuIds = () => menuRows.filter(r => r.on && r.stock > 0).map(r => r.id);
   const night = setupNight3d(h.ui, { api, store, panels: h.panels, toast, room, scene: h.scene, menuIds,
-    planGuest: () => regulars.nightPlan(), openRegulars: (id, button) => panels.openRegulars(id, button),
+    planGuest: () => regulars.nightPlan(), openRegulars: (id, button) => panels.openRegulars(id, button), openMenu: () => panels.openMenu('menu'),
     guestLook: (g) => guestLook3dOf(g, guests.winter),
     bagChanged: () => h.bagChanged?.(), setChip: (ms, last, rush) => h.nightChip?.(ms, last, rush) });
   // K1 slice 4 THE RENOWN LADDER: the renown row in the bar's Menu panel, the Renown panel and the rank-up toast with Collect.
@@ -687,7 +687,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
           else hatchStocked(item);
           h.bagChanged?.();
         }
-        await store.refresh();
+        await Promise.all([store.refresh(), drink ? readWinter() : undefined]);
         if (!here()) return;
         const remaining = store.inv.materials[item] ?? 0;
         const where = drink ? ' on tap.' : ` ${plateSpot(room.items, fill.uid)}.`;
@@ -776,6 +776,9 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     } } : undefined);
     return true;
   }
+  /** Midwinter is on: its cider may be brewed again. Read when a drink comes out or goes on tap. */
+  let winter = false;
+  const readWinter = (): Promise<void> => api.getMidwinter().then((v) => { winter = v.open; }, () => {});
   // AGAIN IN THE ROOM (28 Dec, plan 625 point 4): what was just taken or put on tap, once more, without going through the recipes.
   function againAction(item: MaterialId): ToastAction | undefined {
     const trip = carryTrip, roomId = store.view.roomId;
@@ -785,7 +788,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     const plan = (uid?: number): { to: FurnitureItem; qty: number } | undefined => {
       if (!here() || pour.control.waiting) return;
       if (drink) {
-        const to = brewWalk(room.items, store.view, store.inv.materials, drink, false, me.pos, uid);
+        const to = brewWalk(room.items, store.view, store.inv.materials, drink, winter, me.pos, uid);
         return to && { to, qty: 1 };
       }
       const last = food && panels.lastBatch(food);
@@ -804,7 +807,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       if (h.panels.open) h.panels.close();
       walkNear(first.to, drink ? BARREL_REACH_PX : STOVE_REACH_PX, what, () => {
         const route = me.c.route;
-        void store.refresh().then(() => {
+        void Promise.all([store.refresh(), drink ? readWinter() : undefined]).then(() => {
           if (!here() || h.panels.open || me.c.walking || route !== me.c.route) return;
           const now = plan(first.to.uid);
           if (!now) return changed();
@@ -1093,8 +1096,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       if (r) {
         catchSupper.collected(r.food, uid);
         audio3d.sfx('collect');
-        panels.collected(r);
-        await store.refresh();
+        await store.refresh(); // first: the stove must be free before Again looks for one
+        panels.collected(r, uid);
         return true;
       }
     }
@@ -1129,8 +1132,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       const r = await collectBrew(uid);
       if (r) {
         audio3d.sfx('collect');
+        await Promise.all([store.refresh(), readWinter()]); // first: the barrel must be free before Again looks for one
         panels.collected(r);
-        await store.refresh();
         return true;
       }
     }

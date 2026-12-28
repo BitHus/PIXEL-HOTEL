@@ -209,10 +209,21 @@ if (aHalo.z > 0.5) {
 `;
 
 let shared: THREE.MeshBasicMaterial | null = null;
+let seeThrough: THREE.MeshBasicMaterial | null = null;
 
 /** The one flame material (vertex colours with alpha, unlit, not tone mapped: the palette colours show as they are). */
 export function flameMaterial(): THREE.MeshBasicMaterial {
-  if (shared) return shared;
+  return (shared ??= makeFlameMaterial());
+}
+
+/** The same flame, see-through: for a piece that fades in front of the avatar (a plain clone() would lose the shader lines). */
+export function fadedFlameMaterial(opacity: number): THREE.MeshBasicMaterial {
+  seeThrough ??= makeFlameMaterial();
+  seeThrough.opacity = opacity;
+  return seeThrough;
+}
+
+function makeFlameMaterial(): THREE.MeshBasicMaterial {
   const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, toneMapped: false });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = FLAME_UNIFORMS.uTime;
@@ -220,7 +231,6 @@ export function flameMaterial(): THREE.MeshBasicMaterial {
     sh.vertexShader = VERT_HEAD + sh.vertexShader.replace('#include <begin_vertex>', VERT_BEGIN).replace('#include <project_vertex>', VERT_PROJECT);
   };
   m.customProgramCacheKey = () => 'chunky-flame-2';
-  shared = m;
   return m;
 }
 

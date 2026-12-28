@@ -185,3 +185,9 @@ describe('pick and rod fittings on item cards', () => {
     expect(fittingsFirst([{ note: 'a' }, { note: 'Rod fitting' }, { note: 'b' }])).toEqual([{ note: 'Rod fitting' }, { note: 'a' }, { note: 'b' }]);
   });
 });
+
+it('28 DEC: a pet says what it does and where it comes from, a showpiece where it is earned', () => {
+  for (const id of ['pet_fox', 'pet_sky_serpent', 'pet_ember_mouse']) expect(itemFacts(id).line).toBe('A pet. Let it out and it follows you.');
+  for (const id of ['pet_fox', 'pet_sky_serpent', 'fire_dragon']) expect(itemLinks(id).foundIn).toContainEqual({ text: 'Trophies in your Book', note: 'Earned by your deeds' });
+  expect(itemLinks('pet_ember_mouse').foundIn[0]!.text).toBe('The carnival');
+});

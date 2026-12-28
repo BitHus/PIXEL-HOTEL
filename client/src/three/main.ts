@@ -531,7 +531,7 @@ async function start(): Promise<void> {
   /** The run that owns the screen and the input (the mine, the crypt or the realm), or null in a room. */
   const runOn = () => (mine.active ? mine : crypt.active ? crypt : realm.active ? realm : null);
   // L2c THE CARNIVAL PET (pet/companion3d.ts): the pet you let out follows you in rooms and on the square; hidden in runs and the land.
-  companion = setupCompanion3d({ api, scene: stage.scene, me, toast, viewYaw: () => rig.yaw, away: () => runOn() !== null });
+  companion = setupCompanion3d({ api, scene: stage.scene, me, toast, viewYaw: () => rig.yaw, away: () => runOn() !== null, closeUp: () => tavern.closeUp });
   companion.onPlayer(await api.getPlayer());
   // The cat and the usable pieces (lamps, music box, the bard's stool, the pet basket): their own modules.
   const cat = setupCat3d({ api, scene: stage.scene, view, me, ui, toast, sfx: (n) => audio3d.sfx(n),

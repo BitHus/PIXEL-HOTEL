@@ -3,7 +3,8 @@
 // point, surface top or back-wall point is under a ray. Wall items hide with their wall when it is cut away. No rules here.
 import * as THREE from 'three';
 import { BUILD_CELL, cellarFixtures, footprintRect, getFurnitureType, rectsOverlap, hasOnOff, inStaffZone, isPublicRoomId, kitchenZone, staffZones, topRect, wallHookBlocked, wallRuns, WALL_SIDES, type AvatarLook, type FurnitureItem, type Point, type Rect, type Room, type WallRun, type WallSide } from '@pixel-hotel/shared';
-import { dropFlames, U } from '../kit.ts';
+import { fadedFlameMaterial, flameMaterial } from '../fx/flame3d.ts';
+import { dropFlames, flames, inside, U } from '../kit.ts';
 import { cloneFinished } from '../models/finish.ts';
 import { BARE_TOP } from '../models/shopCraft.ts';
 import { furnitureModel, SURFACE_Y } from '../models.ts';
@@ -555,6 +556,14 @@ export class RoomView3d {
         const solid = (mesh.userData.solidMat ??= mesh.material) as THREE.Material;
         mesh.material = fade ? fadedMaterial(solid) : solid;
         mesh.visible = fade;
+      }
+      // Its flame fades with it, else a solid fire hangs in the air (tester 28 Dec, the fire dragon).
+      if (m.model.userData.flameFaded !== fade) {
+        m.model.userData.flameFaded = fade;
+        for (const f of flames) {
+          if (!inside(f.mesh, m.model)) continue;
+          f.mesh.material = fade ? fadedFlameMaterial(FADE_OPACITY) : flameMaterial();
+        }
       }
       if (!this.hidden.has(uid) && !fade) tall.push(...meshes);
     }

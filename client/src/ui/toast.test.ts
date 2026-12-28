@@ -79,6 +79,10 @@ describe('toastKind', () => {
     expect(toastKind('Full house! The whole room cheers.')).toEqual({ icon: 'star', tone: 'good' });
   });
 
+  it('28 DEC: a batch in your bag is good news, also when the taps have no room', () => {
+    for (const rest of ['The taps are full.', 'No matching or free tap.']) expect(toastKind(`7 × Root ale in your bag. ${rest}`)).toEqual({ icon: 'bag', tone: 'good' });
+  });
+
   it('a full bag and a refusal still warn', () => {
     expect(toastKind('Your bag is full.').tone).toBe('warn');
     expect(toastKind('Not enough gems.').icon).toBe('refused');
