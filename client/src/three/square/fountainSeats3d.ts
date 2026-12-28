@@ -8,8 +8,9 @@ import * as THREE from 'three';
 import { BUILD_CELL, footprintRect, fountainRect, seatSpots, squareLookup, type CellRect, type Point, type SquareScene } from '@pixel-hotel/shared';
 import { FOUNTAIN_RIM, PLAZA_BENCH_SEAT_Y } from './fountain3d.ts';
 
-/** How high a doll sits on the rim (world units): the rim's top. */
-export const RIM_SEAT_Y = FOUNTAIN_RIM.top;
+/** How high a doll sits on the rim (world units): the rim's top and a little more. Play test 28 Dec: a doll in a coat folds its legs under it,
+ *  so on the rim's own height, in the snow, it looked sunk into the stone (the seats lie at the outer edge now too, stalls.json). */
+export const RIM_SEAT_Y = FOUNTAIN_RIM.top + 0.08;
 /** The fountain's tap shape: the low basin box and the middle column box (bowls and statue): a ray past it to a stall is not taken. */
 const BASIN_TOP = 0.7;
 const MIDDLE_R = 1.4;
