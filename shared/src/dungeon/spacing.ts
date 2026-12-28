@@ -90,7 +90,7 @@ export function spreadFoes(r: DungeonRun, grid: NavGrid): void {
   }
 }
 
-/** May a leap aim at `at` now? Not while another leap comes down within FOE_SPACING_PX of it. */
+/** May a leap (or a blot of ink) aim at `at` now? Not while another leap comes down within FOE_SPACING_PX of it. */
 export function leapSpotFree(r: Pick<DungeonRun, 'enemies'>, at: Point): boolean {
-  return !r.enemies.some((e) => e.move?.kind === 'leap' && e.windupMs > 0 && dist(e.move, at) < FOE_SPACING_PX);
+  return !r.enemies.some((e) => (e.move?.kind === 'leap' || e.move?.kind === 'lob') && e.windupMs > 0 && dist(e.move, at) < FOE_SPACING_PX);
 }

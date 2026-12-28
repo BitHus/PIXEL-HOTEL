@@ -215,13 +215,17 @@ export function clutterSpots(m: DungeonMap, cells: readonly RoomCell[], skip: Re
       const corner = sx !== 0 && sz !== 0;
       if (h % 100 >= (kind === 'passage' ? 7 : 22) + (corner ? 25 : 0)) continue;
       const kinds = CLUTTER_OF[kind];
-      const n = 1 + ((h >>> 7) % (corner ? 3 : 2));
+      // A library's walls are bookcases (cryptBays3d.ts, 0.24 deep): its stacks stand before them, and they are wider.
+      const shelf = kind === 'library';
+      const off = shelf ? 0.06 : 0.24;
+      const gap = shelf ? 0.46 : 0.32;
+      const n = 1 + ((h >>> 7) % (corner && !shelf ? 3 : 2));
       for (let i = 0; i < n && out.length < CLUTTER_MAX; i++) {
         const g = cellHash(c * 7 + i, r * 5 + i, 74);
-        // Beside each other along the wall, never in it (0.27 off the face).
-        const slide = (i - (n - 1) / 2) * 0.32 + ((g % 9) - 4) * 0.008;
-        const x = c + 0.5 + (sx ? sx * 0.24 : slide);
-        const z = r + 0.5 + (sz ? sz * 0.24 : 0) + (sx && !sz ? slide : 0) - (sx && sz ? sz * i * 0.3 : 0);
+        // Beside each other along the wall, never in it (0.26 off the face).
+        const slide = (i - (n - 1) / 2) * gap + ((g % 9) - 4) * 0.008;
+        const x = c + 0.5 + (sx ? sx * off : slide);
+        const z = r + 0.5 + (sz ? sz * off : 0) + (sx && !sz ? slide : 0) - (sx && sz ? sz * i * (shelf ? 0.44 : 0.3) : 0);
         out.push({ kind: kinds[(g >>> 3) % kinds.length]!, x, z, yaw: (g % 628) / 100, size: 0.85 + ((g >>> 5) % 4) * 0.1, cell });
       }
     }

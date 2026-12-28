@@ -214,7 +214,7 @@ function moveDodge(run: DungeonRun, clickMs: number): DungeonInput | null {
     const m = e.move;
     if (!m || e.hp <= 0 || (m.leftPx === undefined && (e.windupMs <= 0 || e.windupMs > clickMs + 100)) || !foeMoveReaches(e, m, p)) continue;
     if (m.kind === 'dive' || m.kind === 'quake') return { t: 'dodge', dx: -m.dy, dy: m.dx };
-    const from = m.kind === 'leap' ? m : e;
+    const from = m.kind === 'leap' || m.kind === 'lob' ? m : e;
     const d = distance(from, p);
     const way = m.kind === 'ring' ? -1 : 1; // the bell's second beat: back in
     return d > 1 ? { t: 'dodge', dx: (way * (p.x - from.x)) / d, dy: (way * (p.y - from.y)) / d } : { t: 'dodge', dx: -m.dy, dy: m.dx };
@@ -733,7 +733,7 @@ if (TIERS_SIM) {
         for (let i = 0; i < RUNS; i++) {
           let lowest = 1;
           const rng = seededRng((i + 1) * 7 + 500);
-          let run = newRun({ seed: i + 1, round, xp: xpOfLevel(level), gear, potions: 0, dodge: true, mobs: true, life: true, runes: true, runeOneFloor: true, moodRules: true, elders: true, fight2: true, mobs2: true, duos: true, foeMoves: true, varied: true, ...(tier > 0 ? { elderTier: true, tier } : {}) });
+          let run = newRun({ seed: i + 1, round, xp: xpOfLevel(level), gear, potions: 0, dodge: true, mobs: true, life: true, runes: true, runeOneFloor: true, moodRules: true, elders: true, fight2: true, mobs2: true, duos: true, foeMoves: true, varied: true, library: true, ...(tier > 0 ? { elderTier: true, tier } : {}) });
           const bot: BotState = { goal: null };
           while ((run.status === 'active' || run.status === 'exit_choice') && run.timeMs < MAX_RUN_MS) {
             const roll = rolls ? (dodgeInput(run, 500) ?? moveDodge(run, 500)) : null;
@@ -767,11 +767,11 @@ if (FIGHT2_SIM) {
     return xp;
   };
   const LIVE = { mobs: true, life: true, runes: true, runeOneFloor: true, moodRules: true, elders: true };
-  const MODES = ['old', 'C1', 'C1+C5', '+C6 blind', '+C6', '+68', '+duos', '+varied'] as const; // C6 blind = the bot never answers the new blows; C6 = it rolls out of them like out of an arrow; 68 = C6 with the Lid Warden and the Bell Keeper, live since 24 Dec; duos = 68 with the set pairs (duos.ts), the live setting since 26 Dec
+  const MODES = ['old', 'C1', 'C1+C5', '+C6 blind', '+C6', '+68', '+duos', '+varied', '+library'] as const; // C6 blind = the bot never answers the new blows; C6 = it rolls out of them like out of an arrow; 68 = C6 with the Lid Warden and the Bell Keeper, live since 24 Dec; duos = 68 with the set pairs (duos.ts), the live setting since 26 Dec; library = varied with the Biting Books and Ink Spirits (libraryFoes.ts, 28 Dec), the live setting
   const one = (seed: number, round: DungeonRoundId, xp: number, mode: number, button: boolean) => {
     const clickMs = 500;
     const rng = seededRng(seed * 7 + clickMs);
-    let run = newRun({ seed, round, xp, gear: [], potions: 0, dodge: true, ...LIVE, ...(mode > 0 ? { fight2: true, ...(mode === 1 ? { packs: false } : {}), ...(mode > 2 ? { foeMoves: true } : {}), ...(mode >= 5 ? { mobs2: true } : {}), ...(mode >= 6 ? { duos: true } : {}), ...(mode === 7 ? { varied: true } : {}) } : {}) });
+    let run = newRun({ seed, round, xp, gear: [], potions: 0, dodge: true, ...LIVE, ...(mode > 0 ? { fight2: true, ...(mode === 1 ? { packs: false } : {}), ...(mode > 2 ? { foeMoves: true } : {}), ...(mode >= 5 ? { mobs2: true } : {}), ...(mode >= 6 ? { duos: true } : {}), ...(mode >= 7 ? { varied: true } : {}), ...(mode >= 8 ? { library: true } : {}) } : {}) });
     const bot: BotState = { goal: null };
     const first = new Map<number, number>();
     const woke = new Map<string, number>();
@@ -813,7 +813,7 @@ if (FIGHT2_SIM) {
     }
     return { run, ...o };
   };
-  const ONLY = process.argv[6]?.split(',').map(Number); // a fifth argument picks the columns (0 = old .. 5 = +68, 6 = +duos): 200 2 fight2-only 5,8 0,4,5
+  const ONLY = process.argv[6]?.split(',').map(Number); // a fifth argument picks the columns (0 = old .. 5 = +68, 6 = +duos, 7 = +varied, 8 = +library): 200 2 fight2-only 5,8 0,4,5
   const levels = process.argv[5] ? process.argv[5].split(',').map(Number) : [1, 3, 5, 8, 12]; // a fourth argument picks the player levels: 200 2 fight2-only 5,8
   for (const round of ROUNDS) {
     for (const button of [false, true]) {

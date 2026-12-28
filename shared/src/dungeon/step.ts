@@ -75,6 +75,7 @@ import { applyDodge } from './dodgeSpawn.ts';
 import { applyElders, elderHit, elderOf, elderRestMs, elderSpeedMult, elderWander, elderXp } from './elders.ts';
 import { applyNewMobs, isNewMobKind, newMobTick } from './newMobs.ts';
 import { applyCryptMobs, applyMineMobs, bellRingMs, breakLid, lidGuards, miteLoot, moreMobTick } from './moreMobs.ts';
+import { applyLibraryFoes, libraryWalk } from './libraryFoes.ts';
 import { applyTwist, extraChestRolls, runTwist } from './dailyTwists.ts';
 import { isRangedKind, rangedEnemyTick, rangedWindupOf, resetDodge, tickDodge } from './ranged.ts';
 import { packFight, spreadFight, type PackPlan } from './cryptFight.ts';
@@ -117,6 +118,9 @@ export function enemyTypeOf(e: Pick<Enemy, 'kind' | 'mimic'>): EnemyTableId {
   if (e.kind === 'wickling') return 'slime';
   if (e.kind === 'tomb_ram') return 'skeleton';
   if (e.kind === 'lid_warden' || e.kind === 'bell_keeper') return 'skeleton';
+  // LIBRARY FOES: they stand in for a bat and a shooter, and pay and count as those until they get a Book entry of their own.
+  if (e.kind === 'bite_book') return 'bat';
+  if (e.kind === 'ink_spirit') return 'skeleton';
   if (e.kind === 'pebble_mite' || e.kind === 'rock_worm' || e.kind === 'glint_beetle') return 'slime';
   // L7: the Ash Bowman and the Laser Sentinel drop and count as skeletons until they get their own table and Book entry (OWNER OPEN).
   return e.kind === 'ash_bowman' || e.kind === 'laser_sentinel' ? 'skeleton' : e.kind;
@@ -914,6 +918,7 @@ function deeper(r: DungeonRun, shaft: MineShaft | null = null): void {
   // C-C: the next floor's elders (own rng; a run started with them).
   if (r.elders && !digPlan && r.place === 'crypt') plan = applyElders(plan, r.seed, r.floor + 1, r.elderTier === true); // THE ELDER CRYPT: every one
   if (r.mobs2 && !digPlan && r.place === 'crypt') plan = applyCryptMobs(plan, r.seed, r.floor + 1);
+  if (r.library && !digPlan && r.place === 'crypt') plan = applyLibraryFoes(plan, r.seed, r.floor + 1);
   // SET PAIRS: every kind is known now, so the packs become pairs (a run started with them).
   if (packs && r.duos) ({ plan, packs } = pairUp(plan, packs, r.seed, r.floor + 1));
   if (packs) r.packs = startPacks(packs);
@@ -1184,9 +1189,10 @@ function chase(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
   const type = enemyTypeOf(e);
   if (!r.met.includes(type)) r.met.push(type);
   if (e.elder) noteElder(r, e.kind, false); // BOOK ELDERS: met
+  const move = (stats.speed * elderSpeedMult(e) * (mood?.enemySpeed ?? 1) * TICK) / 1000; // C-C: a Moss Elder creeps faster
+  if (libraryWalk(r, e, grid, move)) return; // the book circles you, the ink spirit keeps its distance
   const stop = enemyStopPx(r); // C1 FIGHT 2: beside the doll, not inside it
   if (d <= stop) return;
-  const move = (stats.speed * elderSpeedMult(e) * (mood?.enemySpeed ?? 1) * TICK) / 1000; // C-C: a Moss Elder creeps faster
   const wander = elderWander(e); // C-C: a Pale Elder never flutters off course
   if (wander > 0 && rng() < wander) {
     const a = rng() * Math.PI * 2;

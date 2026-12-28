@@ -72,6 +72,7 @@ import { DUO_TEXT, elderFelledText, elderFloorText, floorCardText, gatePickText,
 import { boonToast } from './shrineCards.ts';
 import { FoeTells3d } from './foeTells3d.ts';
 import { CrackFx3d } from './crackFx3d.ts';
+import { InkBlots3d } from './inkBlot3d.ts';
 import { WardFx3d } from './wardFx3d.ts';
 import { knockOffset, playSlash, playSwing, rollSquash, ROLL_ANIM_S } from './runFeel3d.ts';
 import { CAM_FOE_BLOCKS, CAM_ZOOM, CAM_ZOOM_PHONE, camK, FIGHT_CAM_OFF, fightOn, foeAsleep, foesNear, type Focus, easeFocus, framePair, pairNear, stepFightCam } from './fightCam.ts';
@@ -207,6 +208,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   // C6: the danger shapes of the enemies' own blows, the skeleton's sweep, the ward you carry.
   const tells = new FoeTells3d(scene);
   const cracks = new CrackFx3d(scene);
+  const blots = new InkBlots3d(scene);
   const foeSlash = createSlashFx3d(scene, SWEEP_REACH_PX / U, SWEEP_REACH_PX / U, FOE_BANDS);
   let foeSlashAt = { x: 0, z: 0 };
   const wardFx = new WardFx3d(scene);
@@ -421,6 +423,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     slash.clear();
     tells.clear();
     cracks.clear();
+    blots.clear();
     foeSlash.clear();
     wardFx.clear();
     life.setFloor(r);
@@ -712,6 +715,15 @@ export function setupCrypt3d(h: Crypt3dHooks) {
             fx.puff(at, '#8b9bb4', prefersReducedMotion());
             h.sfx?.('punch', 0.1);
             shake = Math.max(shake, 0.07);
+          } else if (e.move === 'lob') {
+            // The ink comes down: a flat splash and drops in its own colours.
+            if (shape) {
+              blots.play(shape.x, shape.z, clockS);
+              fx.kill('ink_spirit', new THREE.Vector3(shape.x, 0.25, shape.z), 0, 0, prefersReducedMotion());
+            }
+            h.sfx?.('squish');
+          } else if (e.move === 'dive' && r.enemies.find((x) => x.id === e.enemyId)?.kind === 'bite_book') {
+            h.sfx?.('punch', 0.25); // the covers clap shut
           } else if (e.move === 'sweep') {
             foeSlashAt = at;
             foeSlash.play(3, at.x, at.z, e.dx, e.dy, clockS);
@@ -737,7 +749,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           break;
         // 3.2b NEW MONSTERS (?mobs=1): the ram's charge drums off, it runs into a wall (dazed: hit it now), a Wickling pops.
         case 'charge':
-          if (r.enemies.find((x) => x.id === e.enemyId)?.kind === 'bat') audio3d.fight('swing', 3);
+          if (['bat', 'bite_book'].includes(r.enemies.find((x) => x.id === e.enemyId)?.kind ?? '')) audio3d.fight('swing', 3);
           else dodgeFx.cue('charge', clockS);
           break;
         case 'dazed':
@@ -1108,6 +1120,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     slash.clear();
     tells.clear();
     cracks.clear();
+    blots.clear();
     foeSlash.clear();
     wardFx.clear();
     life.clear();
@@ -1417,6 +1430,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       tells.update(dt, t, r, (id) => mobs.shown(id), (id) => mobTrails.at(id, rt), prefersReducedMotion());
       foeSlash.update(t, foeSlashAt.x, foeSlashAt.z);
       cracks.update(t, prefersReducedMotion());
+      blots.update(t, prefersReducedMotion());
       wardFx.update(dt, t, r.player.ward === true, { x: ax, z: az }, prefersReducedMotion());
       shrine.update(t, r, fog.seen, calm);
       runes.update(t, r, fog.seen, prefersReducedMotion());

@@ -22,11 +22,11 @@ import { blow, clamp01, ease, HIT, MobKit, span, type MobBuilder } from './mobKi
 import { laserSentinel } from './sentinel.ts';
 import { bogSlime, caveSlime, twinOoze } from './oozes.ts';
 import { STRIKE_S } from './wire.ts';
-import type { Mob, MobKind, MobOpts, MobPose } from './mobTypes.ts';
+import type { Mob, MobKind, MobOpts, MobPose, SkinMob } from './mobTypes.ts';
 
 export * from './mobTypes.ts';
 
-const BUILDERS: Record<MobKind, MobBuilder> = {
+const BUILDERS: Record<Exclude<MobKind, SkinMob>, MobBuilder> = {
   bog_slime: bogSlime, twin_ooze: twinOoze, rattlebones, ash_bowman: ashBowman, tomb_ram: tombRam, wickling,
   lid_warden: lidWarden, gloom_bat: gloomBat, bell_keeper: bellKeeper, mimic, bone_king: boneKing, laser_sentinel: laserSentinel,
   cave_slime: caveSlime, cave_bat: caveBat, pebble_mite: pebbleMite, rock_worm: rockWorm, glint_beetle: glintBeetle,
@@ -70,7 +70,9 @@ export function createMob(kind: MobKind, opts: MobOpts = {}, skin?: MobBuilder):
   const kit = new MobKit(elite);
   // The finished look is kept per kind; of the two small oozes the seed picks the colour (oozes.ts), so it belongs in the name.
   if (!skin && WORN.has(kind)) kit.finish = { byTone: true, foot: 0.25, key: `${kind}|${JSON.stringify(opts, (k, v: unknown) => (k === 'seed' ? undefined : v))}${opts.small ? `|${(opts.seed ?? 0) % 2}` : ''}` };
-  const model = (skin ?? BUILDERS[kind])(kit, opts);
+  const build = skin ?? BUILDERS[kind as Exclude<MobKind, SkinMob>];
+  if (!build) throw new Error(`${kind} needs its skin (crypt/cryptSkins.ts)`);
+  const model = build(kit, opts);
   const rest = kit.bake();
   const root = kit.root;
   root.name = `mob:${kind}`;
@@ -91,7 +93,7 @@ export function createMob(kind: MobKind, opts: MobOpts = {}, skin?: MobBuilder):
   const nodder = root.getObjectByName('head');
   const phase = ((opts.seed ?? 0) * 1.618) % (Math.PI * 2);
   const lit = [kit.mats.lit, kit.mats.jelly] as const;
-  const full: Required<MobPose> = { t: 0, move: 0, windup: 0, strike: 0, rush: 0, act: 'melee', hurt: 0, death: 0, hidden: 0, twitch: 0, dazed: 0, sleep: 0, far: 0 };
+  const full: Required<MobPose> = { t: 0, move: 0, windup: 0, strike: 0, rush: 0, reach: 0, act: 'melee', hurt: 0, death: 0, hidden: 0, twitch: 0, dazed: 0, sleep: 0, far: 0 };
 
   const update = (pose: MobPose): void => {
     const death = clamp01(pose.death ?? 0);
@@ -103,6 +105,7 @@ export function createMob(kind: MobKind, opts: MobOpts = {}, skin?: MobBuilder):
     const tell = full.strike > 0 ? 0 : clamp01(pose.windup ?? 0) * alive;
     full.windup = full.strike > 0 && full.strike < HIT ? 1 : tell;
     full.rush = clamp01(pose.rush ?? 0) * alive;
+    full.reach = pose.reach ?? 0;
     full.act = pose.act ?? 'melee';
     full.hurt = clamp01(pose.hurt ?? 0);
     full.death = death;

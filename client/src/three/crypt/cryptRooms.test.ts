@@ -56,6 +56,15 @@ describe('cryptRooms (look only)', () => {
         expect(s.kind).toBeTruthy();
         expect(skip.has(s.cell)).toBe(false);
         expect(Math.floor(s.z) * m.cols + Math.floor(s.x)).toBe(s.cell);
+        // 28 Dec: the book stacks stood inside the bookcases of the wall (0.24 deep), so nobody ever saw one.
+        if (cells[s.cell]!.kind !== 'library') continue;
+        const c = Math.floor(s.x);
+        const r = Math.floor(s.z);
+        const solid = (cc: number, rr: number): boolean => m.blocks[rr * m.cols + cc] !== 'floor';
+        if (solid(c - 1, r)) expect(s.x - c).toBeGreaterThanOrEqual(0.4);
+        if (solid(c + 1, r)) expect(c + 1 - s.x).toBeGreaterThanOrEqual(0.4);
+        if (solid(c, r - 1)) expect(s.z - r).toBeGreaterThanOrEqual(0.4);
+        if (solid(c, r + 1)) expect(r + 1 - s.z).toBeGreaterThanOrEqual(0.4);
       }
     }
   });

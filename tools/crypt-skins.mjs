@@ -1,12 +1,11 @@
 /** node tools/crypt-skins.mjs <codex-wachtrij>. Bake rigid Blender pieces into
  * one skin per foe. Vertices stay in local joint space (identity inverses),
- * even for shards whose starting transform is singular. */
+ * even for shards whose starting transform is singular. A source without clips (the book stack) becomes a plain geometry. */
 import * as T from 'three';
 import fs from 'node:fs';
 import path from 'node:path';
 
-for (const source of ['beweging/urnling', 'beweging/gutterling/gutterling']) {
-  const name = path.basename(source);
+for (const [source, name] of [['beweging/urnling', 'urnling'], ['beweging/gutterling/gutterling', 'gutterling'], ['cryptatelier/bijtboek', 'biteBook'], ['cryptatelier/inktgeest', 'inkSpirit'], ['cryptatelier/boeken', 'bookStack']]) {
   const bytes = fs.readFileSync(path.join(process.argv[2], source + '.glb'));
   const end = 20 + bytes.readUInt32LE(12);
   const g = JSON.parse(bytes.subarray(20, end));
@@ -36,9 +35,12 @@ for (const source of ['beweging/urnling', 'beweging/gutterling/gutterling']) {
       const xyz = data(p.attributes.POSITION);
       positions.push(...xyz);
       normals.push(...data(p.attributes.NORMAL));
-      const rgb = p.attributes.COLOR_0 == null ? null : data(p.attributes.COLOR_0);
+      // COLOR_0 may be RGB or RGBA, floats or whole numbers (then a share of the largest one).
+      const paint = p.attributes.COLOR_0 == null ? null : data(p.attributes.COLOR_0);
+      const step = paint ? paint.length / (xyz.length / 3) : 3;
+      const top = paint instanceof Uint16Array ? 65535 : paint instanceof Uint8Array ? 255 : 1;
       const tint = g.materials[p.material].pbrMetallicRoughness.baseColorFactor ?? [1,1,1];
-      for (let j = 0; j < xyz.length; j++) colors.push((rgb?.[j] ?? 1) * tint[j % 3]);
+      for (let j = 0; j < xyz.length; j++) colors.push((paint ? paint[Math.floor(j / 3) * step + j % 3] / top : 1) * tint[j % 3]);
       for (let j = 0; j < xyz.length; j += 3) {
         joints.push(i,0,0,0);
         weights.push(1,0,0,0);
@@ -50,6 +52,12 @@ for (const source of ['beweging/urnling', 'beweging/gutterling/gutterling']) {
   geometry.setAttribute('position', new T.Float32BufferAttribute(positions,3));
   geometry.setAttribute('normal', new T.Float32BufferAttribute(normals,3));
   geometry.setAttribute('color', new T.Float32BufferAttribute(colors,3));
+  if (!g.animations) {
+    const json = JSON.stringify(geometry.toJSON(), (_, v) => typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : v);
+    fs.writeFileSync('client/src/three/crypt/' + name + '.json', json);
+    console.log(name, indices.length / 3, json.length);
+    continue;
+  }
   geometry.setAttribute('skinIndex', new T.Uint16BufferAttribute(joints,4));
   geometry.setAttribute('skinWeight', new T.Float32BufferAttribute(weights,4));
   const skin = new T.SkinnedMesh(geometry,new T.MeshStandardMaterial({vertexColors:true}));

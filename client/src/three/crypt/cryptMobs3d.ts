@@ -371,7 +371,7 @@ export class CryptMobs3d {
       const inSight = (isLit || near) && canSee(run.map, avatar.x, avatar.z, e.x / U, e.y / U, this.solidOf(run));
       const shown = isLit && (inSight || !asleep); // awake in the light: always drawn, so nobody pops up from behind a low wall you look over
       v.root.visible = shown;
-      if (v.root.visible) this.shade.spot(v.root.position.x, v.root.position.z, (v.mob?.radius ?? 0.35) * v.root.scale.x, up + (e.kind === 'bat' ? 0.6 : 0));
+      if (v.root.visible) this.shade.spot(v.root.position.x, v.root.position.z, (v.mob?.radius ?? 0.35) * v.root.scale.x, up + (e.kind === 'bat' ? 0.6 : e.kind === 'bite_book' ? 0.3 * (1 - v.sleep) : 0));
       // D11: beyond the light, an awake enemy in sight shows two glinting eyes (darkEyes.ts) that look at the avatar.
       if (eyesShown < EYES_MAX && !asleep && eyesInDark(run, e, v.root.visible, inSight, { x: avatar.x * U, y: avatar.z * U })) this.eyePair(eyesShown++, v, e.id, t, avatar);
       const ownRing = e.boss?.move === 'slam' || e.boss?.move === 'rain' || e.ringing === true; // boss3d.ts draws where those land; a bell hurts nobody
@@ -400,6 +400,7 @@ export class CryptMobs3d {
         // The rule is moving it: a ram in its charge, a bat in its dive (all the way in one pose), a slime through its leap.
         if (e.charge || e.move?.leftPx !== undefined) pose.rush = 1;
         else if (air) pose.rush = Math.min(1, Math.max(0.01, ((t - v.airAt) * 1000) / LEAP_AIR_MS));
+        if (e.move?.kind === 'lob') pose.reach = Math.hypot(e.move.x / U - v.root.position.x, e.move.y / U - v.root.position.z) / v.root.scale.x;
         if (e.boss?.move) v.act = e.boss.move;
         else if (!pose.strike && !pose.windup) delete v.act;
         if (v.act) pose.act = v.act; // the follow-through keeps the pose of the move that fell

@@ -126,6 +126,8 @@ const KILLER: Record<string, string> = {
   lid_warden: 'A Lid Warden',
   bell_keeper: 'A Bell Keeper',
   rock_worm: 'A Rock Worm',
+  bite_book: 'A Biting Book',
+  ink_spirit: "An Ink Spirit's blot",
   spike_trap: 'A spike plate',
   dart_trap: 'A dart trap',
 };
