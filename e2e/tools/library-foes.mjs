@@ -117,8 +117,6 @@ try {
       return null;
     });
     console.log('books', f, JSON.stringify(at));
-    await page.waitForTimeout(1000);
-    console.log('drawn', await page.evaluate(() => { const top = window.__ph3d.stage.scene; const o = []; top?.traverse((m) => { if (/^crypt-clutter/.test(m.name)) o.push([m.name, m.count, m.visible, !!m.parent?.visible, m.count ? [...m.instanceMatrix.array.slice(12, 15)].map((v) => +v.toFixed(2)) : null]); }); const p = window.__ph3d.api.state.run.player; return JSON.stringify({ o, me: [p.x / 32, p.y / 32] }); }));
     if (at) { await page.waitForTimeout(1800); for (let a = 0; a < 4; a++) { await shot(`books-${a}`); await page.evaluate(() => window.__ph3d.rig.turn(1)); await page.waitForTimeout(800); } break; }
     await page.evaluate(() => { const st = window.__ph3d.api.state; st.run = { ...st.run, runes: undefined, status: 'exit_choice' }; });
     await page.locator('.exit-buttons button', { hasText: /deeper|down/i }).first().tap({ timeout: 8000 }).catch(() => {});
