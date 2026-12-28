@@ -125,7 +125,7 @@ export function runCharMaker3d(parent: HTMLElement, start: AvatarLook = START_LO
     const go = textButton(INTRO_TEXT.go, () => {
       const clean = cleanDisplayName(name.value);
       if (!clean) {
-        problem.textContent = INTRO_TEXT.nameMissing; // the line above already says the rule (start-up pass: one short line)
+        problem.textContent = name.value.trim() ? INTRO_TEXT.nameLetters : INTRO_TEXT.nameMissing; // the line above already says the rule (start-up pass: one short line)
         name.focus();
         return;
       }
