@@ -1,3 +1,4 @@
+- 28 Dec (local). Every block seed grows from a mound of soil into a little tree of its own block, inside one cell; two small blocks in the branches mean it is ripe. Rare trees wear a silver collar, ultra rare ones golden leaves and a gold collar, legendary ones a gold belt too.
 - 28 Dec (local). The game starts lighter: about half a megabyte less before you can play, and the other places load while you stand still. The title, the character maker and the claw stay cooler on fast phone screens.
 - 28 Dec (local). The fish tank and the pearl chandelier have a new model. So have the rope sandals, starstep boots, landing net, vigil cloak, grit kerchief, candle helm, geode shoulders and starseam lantern, all with a new bag picture.
 - 28 Dec (local). Rooms in the Grand Hotel shows a picture card for the lobby, each resident and your own room. The picture of your own room stays on this device and is cleared when you sign out or start over.

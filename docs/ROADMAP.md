@@ -58,6 +58,7 @@ Source of order: Game vault `06 Team/Bouwlijst.md` (kept by the manager; grows a
 
 ## NOW / NEXT / LATER / OWNER QUESTIONS (22 Dec)
 
+- [x] 28 Dec, local only. Four growth stages for every block seed, each within one cell, with the rank marks of the seed picture. Run `node tools/bake-tree-skins.mjs` after block art changes.
 - [x] 28 Dec, from Codex (reviewed). Reworked eight wearable models, the fish tank and pearl chandelier, with ten hand-drawn icons. Existing unlocks and placement rules apply.
 - [x] 28 Dec, local only. Great hearth and Hearthkeeper mantle visual pass. The cap still looks cool in daylight. Check the rotated hearth at dusk and with the fire out.
 

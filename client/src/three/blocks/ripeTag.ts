@@ -13,6 +13,24 @@ export function ripeTagText(plant: Plant, now: number): string | null {
   return ripeCountText(rc);
 }
 
+/** Only the closest ripe tree in reach shows a yield label. */
+export function focusTree(views: Iterable<{ tree: boolean; tag: THREE.Object3D | null; root: THREE.Group }>, x: number, z: number, y?: number): void {
+  let best = 1.6 ** 2;
+  let nearest: THREE.Object3D | null = null;
+  for (const v of views) {
+    if (!v.tree || !v.tag) continue;
+    v.tag.visible = false;
+    const p = v.root.position;
+    if (y !== undefined && Math.abs(y - p.y) > .6) continue;
+    const distance = (x - p.x) ** 2 + (z - p.z) ** 2;
+    if (distance < best) {
+      best = distance;
+      nearest = v.tag;
+    }
+  }
+  if (nearest) nearest.visible = true;
+}
+
 /** Where the tag floats above the plant's foot (world units). */
 export const RIPE_TAG_Y = 1.15;
 const TAG_H = 0.32; // 24 Dec: 0.2 was too small to read at 360 px

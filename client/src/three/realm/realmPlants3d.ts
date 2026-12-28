@@ -13,10 +13,10 @@ import { cyl, hex, mat } from '../kit.ts';
 import type { GrowSpot } from '../blocks/growRing.ts';
 import { HARVEST_POP_MS, harvestPop } from '../blocks/harvestPop.ts';
 import { plantModel } from '../blocks/plants3d.ts';
-import { plantState } from '../blocks/plantLooks.ts';
+import { plantLook, plantState } from '../blocks/plantLooks.ts';
 import { shownSeed, spliceOutPose, spliceRank } from '../blocks/spliceFx.ts';
 import { SpliceSparkles3d } from '../blocks/spliceSparkles3d.ts';
-import { ripeTagSprite, ripeTagText, RIPE_TAG_Y } from '../blocks/ripeTag.ts';
+import { focusTree, ripeTagSprite, ripeTagText, RIPE_TAG_Y } from '../blocks/ripeTag.ts';
 import { InstancedParts } from './instancedParts.ts';
 import { PlantBatch } from './plantBatch.ts';
 import { CropBeds } from './cropBed3d.ts';
@@ -116,6 +116,7 @@ function poseGiant(g: GiantView, p: GiantPose): void {
 
 interface View {
   root: THREE.Group;
+  tree: boolean;
   /** FV9: the centre key of the giant this plant is part of (drawn by the giant, not here), or null. */
   giant: string | null;
   /** The ripe glint's own proxy (instanced; the root is baked). */
@@ -237,12 +238,14 @@ export class RealmPlants3d {
       if (giant) {
         if (had && !had.giant) mergedLive.add(giant); // the nine were drawn as plants: the merge happens before your eyes
         const empty = new THREE.Group();
-        this.views.set(host, { root: empty, giant, glintRoot: null, key, ripe: true, shake: 0, glint: null, seed: c.x * 3 + c.z, tag: null, box: new THREE.Box3(), stage: `${s.stage}:${s.ripe}`, turn: null, sway: null, lifted: false });
+        this.views.set(host, { root: empty, tree: false, giant, glintRoot: null, key, ripe: true, shake: 0, glint: null, seed: c.x * 3 + c.z, tag: null, box: new THREE.Box3(), stage: `${s.stage}:${s.ripe}`, turn: null, sway: null, lifted: false });
         continue;
       }
       const root = new THREE.Group();
       root.position.set(c.x + 0.5, c.y + 1, c.z + 0.5);
-      root.rotation.y = ((c.x * 7 + c.z * 13) % 8) * 0.4; // a little variety
+      const tree = plantLook(shown).form === 'blockbud';
+      const spin = c.x * 7 + c.z * 13;
+      root.rotation.y = tree ? (spin % 4) * Math.PI / 2 : (spin % 8) * 0.4;
       root.add(plantModel(shown, s.look));
       if (wet) root.add(wetPatch());
       let glint: THREE.Mesh | null = null;
@@ -252,7 +255,8 @@ export class RealmPlants3d {
         glintRoot.position.copy(root.position);
         glintRoot.rotation.copy(root.rotation);
         glint = new THREE.Mesh(glintGeo, mat('butter', 1.6));
-        glint.position.set(0.2, 0.88, 0);
+        if (tree) glint.position.set(.35, .855, .13);
+        else glint.position.set(0.2, 0.88, 0);
         glintRoot.add(glint);
         this.parts.add(glintRoot);
       }
@@ -260,11 +264,12 @@ export class RealmPlants3d {
       let tag: THREE.Group | null = null;
       if (text) {
         tag = tagBoard(text);
+        tag.visible = !tree;
         tag.position.set(c.x + 0.5, c.y + 1 + RIPE_TAG_Y, c.z + 0.5);
         this.parts.add(tag);
       }
       root.rotation.order = 'ZXY'; // FARM 17 DEC: x / z tilt in world axes after the y spin (a sway leans along the step)
-      const view: View = { root, giant: null, glintRoot, key, ripe: s.ripe, shake: 0, glint, seed: c.x * 3 + c.z, tag, box: new THREE.Box3().setFromObject(root), stage: `${s.stage}:${s.ripe}`, turn: null, sway: null, lifted: false };
+      const view: View = { root, tree, giant: null, glintRoot, key, ripe: s.ripe, shake: 0, glint, seed: c.x * 3 + c.z, tag, box: new THREE.Box3().setFromObject(root), stage: `${s.stage}:${s.ripe}`, turn: null, sway: null, lifted: false };
       this.views.set(host, view);
       if (PLANT_BATCH_ON) this.batch.put(host, root);
       else this.parts.add(root);
@@ -428,7 +433,7 @@ export class RealmPlants3d {
     v.root.rotation.z = 0;
     if (v.tag) v.tag.scale.set(1, 1, 1);
     const model = v.root.children[0];
-    if (model) model.rotation.z = 0;
+    if (model) model.rotation.y = model.rotation.z = 0;
     if (!v.lifted) return;
     v.lifted = false;
     if (!PLANT_BATCH_ON) return;
@@ -438,6 +443,7 @@ export class RealmPlants3d {
 
   /** FARM 17 DEC BRUSH: the avatar's feet (world units) this frame; a plant it walks through or past leans along the step and wobbles back. */
   brush(feet: { x: number; y: number; z: number }): void {
+    focusTree(this.views.values(), feet.x, feet.z, feet.y);
     const last = this.lastFeet;
     this.lastFeet = { x: feet.x, z: feet.z };
     if (!last || this.still) return;
@@ -506,6 +512,7 @@ export class RealmPlants3d {
         const pose = turnPose(v.turn.kind, v.turn.age);
         if (pose) {
           v.root.scale.set(pose.sx, pose.sy, pose.sx);
+          if (v.tree) v.root.scale.clampScalar(0, 1);
           if (v.tag) v.tag.scale.setScalar(Math.min(1, v.turn.age / 260)); // the ripe tag pops in with it
         } else v.turn = null;
       }
@@ -518,11 +525,15 @@ export class RealmPlants3d {
           v.root.rotation.z = tilt.rz;
         }
       }
+      if (v.tree && model && v.lifted) {
+        model.rotation.y = model.rotation.z + v.root.rotation.x + v.root.rotation.z;
+        model.rotation.z = v.root.rotation.x = v.root.rotation.z = 0;
+      }
       if (v.lifted && !this.moving(v)) this.settle(host, v); // still again: back into the batch
       if (v.tag && q) v.tag.quaternion.copy(q);
       if (v.glint) {
         v.glint.rotation.y = t * 3;
-        v.glint.scale.setScalar(0.7 + Math.abs(Math.sin(t * 4 + v.seed)) * 0.6);
+        v.glint.scale.setScalar((v.tree ? .65 : 1) * (0.7 + Math.abs(Math.sin(t * 4 + v.seed)) * 0.6));
       }
     }
     for (const g of this.giants.values()) {
