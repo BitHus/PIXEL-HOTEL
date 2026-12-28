@@ -47,6 +47,7 @@ import type { CastleView } from './castle.ts';
 import type { BigCatchView } from './bigCatch.ts';
 import type { VisitorsView } from './visitors.ts';
 import type { ErrandView } from './errands.ts';
+import type { MixHarvest } from './farm.ts';
 import type { FarmBoxView } from './farmOrders.ts';
 import type { RatsRound } from './cellarRats.ts';
 import type { LanternProblem, MidwinterServeNote, MidwinterView } from './events/midwinter.ts';
@@ -439,7 +440,7 @@ export type BlockResult =
   /** A seed went into a soil cell (step BG6). */
   | { kind: 'planted'; room: Room; c: number; r: number; gains: GainList; /** GP3-5 wide hoe: the extra cells of the row. */ extra?: { c: number; r: number }[] }
   /** A grown plant was punched and harvested: `gains` has what grew, the seed back and gems. */
-  | { kind: 'harvested'; room: Room; c: number; r: number; gains: GainList; /** Step BG7: a clothing piece this harvest unlocked (id). */ clothing?: string; /** Step BG7: a splice recipe found by this harvest (pair key). */ recipe?: string }
+  | { kind: 'harvested'; room: Room; c: number; r: number; gains: GainList; /** Step BG7: a clothing piece this harvest unlocked (id). */ clothing?: string; /** Step BG7: a splice recipe found by this harvest (pair key). */ recipe?: string; /** With `recipe`: what the plant really gave. */ mix?: MixHarvest }
   /** A second seed went into a planted cell (step BG7): it now grows the pair's new seed. */
   | { kind: 'spliced'; room: Room; c: number; r: number; gains: GainList }
   /** A plant that is not fully grown was punched: nothing happens, leftMs says how long it still needs. */

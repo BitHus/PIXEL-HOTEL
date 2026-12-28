@@ -1,0 +1,33 @@
+/* The discovery card (game/spliceCard3d.ts): what the new mix is, what you got, one pair to try next. */
+#ui .splice-card {
+  position: fixed;
+  left: 50%;
+  top: 22%;
+  transform: translateX(-50%);
+  z-index: 40;
+  pointer-events: none;
+  /* .ui-panel is a flex row: here everything stacks */
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 180px;
+  max-width: min(320px, calc(100vw - 32px));
+  padding: 10px 14px;
+  font-family: var(--font);
+  text-align: center;
+}
+#ui .splice-card-head { display: flex; align-items: center; gap: 10px; text-align: left; }
+#ui .splice-card-kicker { font-size: 12px; opacity: 0.8; }
+#ui .splice-card-name { font-size: 18px; margin: 2px 0; }
+#ui .splice-card-got { font-size: 13px; line-height: 1.35; }
+#ui .splice-card-next { padding-top: 8px; border-top: 1px solid rgba(234, 212, 170, 0.25); }
+#ui .splice-card-row { display: flex; align-items: center; justify-content: center; gap: 6px; }
+#ui .splice-card-sign { font-size: 16px; opacity: 0.8; }
+#ui .splice-card-tip { margin-top: 4px; font-size: 13px; line-height: 1.35; }
+#ui .splice-card .book-icon { flex: none; }
+/* An open panel or the bag comes first: the Book's sheet shows the same pair. */
+#ui.inv3d-on .splice-card,
+#ui:has(.panel:not([hidden]):not(.panel-leaving)) .splice-card { display: none; }

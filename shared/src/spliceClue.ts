@@ -5,10 +5,13 @@
 //   rung 2 (a seed in SPLICE_SILHOUETTE_TRIES found pairs): the result's SILHOUETTE (dark icon) in the dialog and on the Book's recipe card.
 // Never the name. COULD TRY: seeds in the bag that make something with another seed in the bag in a pair never found glow once (the client
 // remembers which pairs already glowed, device only). Pure; no rng, no clock.
+// NEXT MIX (28 Dec): every discovery points at ONE pair to try next (discovery card, Book sheet): the two seeds by name, what they make only
+// as a dark silhouette. A gift of the discovery, apart from the rungs; a special (hand-authored) pair is never given away.
 
 import { SPLICE_CLUE_TRIES, SPLICE_SILHOUETTE_TRIES } from './config.ts';
 import { pairKey } from './spliceData.ts';
-import { spliceResult } from './spliceRule.ts';
+import { isStarterSeed, allSeedIds } from './seeds.ts';
+import { fnv1a32, isSpecialPair, spliceResult } from './spliceRule.ts';
 import type { SeedId } from './types.ts';
 
 export type ClueRung = 0 | 1 | 2;
@@ -72,4 +75,56 @@ export function couldTryPartners(seed: SeedId, keys: readonly string[]): SeedId[
   const out = new Set<SeedId>();
   for (const k of keys) for (const s of k.split('+')) if (s !== seed) out.add(s as SeedId);
   return [...out].sort();
+}
+
+export interface NextMix {
+  a: SeedId;
+  b: SeedId;
+  /** The seed the pair makes: draw it ONLY as a silhouette, never its name. */
+  result: SeedId;
+  /** Both seeds are in the bag: it can be tried now. */
+  ready: boolean;
+}
+
+/** At most this many bag seeds are paired with each other (the whole bag still meets the new seed). */
+const NEXT_BAG_MAX = 40;
+
+/**
+ * One pair to try after finding `result`: never found before, never a special recipe. The first of these that has one: the new seed with a
+ * seed in the bag; two seeds in the bag; the new seed with a seed the player has seen (or any starter seed); a bag seed with such a seed; two
+ * starters. Within a step a result the player never had goes first, then a pure hash of the pair (so it varies per discovery, and stays the
+ * same as long as the bag does). `hand` = seed ids with a count above 0 (with the new seed when it came). Null = nothing left to find.
+ */
+export function nextMix(result: SeedId, p: { found: readonly string[]; hand: readonly SeedId[]; seen: Readonly<Record<string, unknown>> }): NextMix | null {
+  const found = new Set(p.found);
+  const hand = [...new Set(p.hand)].sort();
+  const held = new Set(hand);
+  const bag = hand.slice(0, NEXT_BAG_MAX);
+  const met = allSeedIds().filter((s) => p.seen[s] !== undefined || isStarterSeed(s));
+  const steps: readonly (readonly [readonly SeedId[], readonly SeedId[]])[] = [
+    [held.has(result) ? [result] : [], hand],
+    [bag, bag],
+    [[result], met],
+    [bag, met],
+    [met, met],
+  ];
+  for (const [left, right] of steps) {
+    let best: NextMix | null = null;
+    let score = Infinity;
+    for (const a of left) {
+      for (const b of right) {
+        const key = pairKey(a, b);
+        if (a === b || found.has(key) || isSpecialPair(a, b)) continue;
+        const made = spliceResult(a, b);
+        if (!made) continue;
+        const s = (p.seen[made] === undefined ? 0 : 1) + fnv1a32(`next|${result}|${key}`) / 4294967296;
+        if (s < score) {
+          score = s;
+          best = { a, b, result: made, ready: held.has(a) && held.has(b) };
+        }
+      }
+    }
+    if (best) return best;
+  }
+  return null;
 }

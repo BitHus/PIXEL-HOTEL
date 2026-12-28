@@ -248,6 +248,22 @@ export function harvestPlant(plant: Plant, rng: Rng, owned: readonly string[] = 
   };
 }
 
+/** What the harvest of a spliced plant REALLY gave (the discovery card says exactly this, never "a new seed" when only blocks came). */
+export interface MixHarvest {
+  /** The seed the pair makes. */
+  result: SeedId;
+  /** How many of that seed came: 0 = only its blocks this time. */
+  seeds: number;
+  /** The blocks of the new seed, or the bonus block or crop of a parent (null = nothing more). */
+  item: MaterialId | null;
+  qty: number;
+}
+
+/** The mix part of a harvest roll, or null for a plain plant. Pure. */
+export function mixHarvest(roll: HarvestRoll): MixHarvest | null {
+  return roll.result ? { result: roll.result, seeds: roll.resultQty ?? 1, item: roll.item, qty: roll.item ? roll.qty : 0 } : null;
+}
+
 export type HitPlantResult =
   | { ok: false; problem: BlockProblem; leftMs?: number }
   | { ok: true; state: GameState; roll: HarvestRoll; seed: SeedId };

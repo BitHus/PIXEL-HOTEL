@@ -29,6 +29,7 @@ import {
   jewelMadeLine,
   SEVENFOLD,
   CARNIVAL_ROOM_ID, CASTLE_ROOM_ID, SOUTH_BEACH_ROOM_ID, type StageId,
+  type MixHarvest,
 } from '@pixel-hotel/shared';
 import { browserStorage } from '../../api/saveStorage.ts';
 import { everyMs } from './frameClock.ts';
@@ -69,8 +70,8 @@ import { type FirstGuestView, firstGuestHint } from './firstGuestWait.ts';
 import type { HudIcon } from '../core/hudIcons.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
 import { createBookPanel } from '../../ui/bookPanel.ts';
-import { discoverySheet, knownMixes } from '../../ui/bookMixes.ts';
-import { showSpliceCard } from './spliceCard3d.ts';
+import { discoverySheet, knownMixes, nextMixOf } from '../../ui/bookMixes.ts';
+import { discoveryText, showSpliceCard } from './spliceCard3d.ts';
 import './mixNext.css';
 import '../../ui/bookLand.css';
 import '../../ui/bookRoad.css';
@@ -362,10 +363,13 @@ export function setupProgress3d(h: Progress3dHooks) {
   const canShowMix = () => stageOpen('book') && panels.open === null && !h.menuOpen() && !h.runOn();
   let harvest = 0;
   ui.addEventListener('new-mix', async event => {
-    const key = (event as CustomEvent<string>).detail;
-    // D18 H12: the first harvest of a new pair names its seed on a card with a drum roll (not in a run; the Book gate is separate).
+    const { key, mix } = (event as CustomEvent<{ key: string; mix?: MixHarvest }>).detail;
+    // D18 H12: the first harvest of a new pair names what it made on a card with a drum roll (not in a run; the Book gate is separate).
     const found = key ? knownMixes([key])[0]?.result : undefined;
-    if (found && !h.runOn()) showSpliceCard(ui, found);
+    if (found && !h.runOn()) {
+      const got = mix ?? { result: found, seeds: 0, item: null, qty: 0 };
+      showSpliceCard(ui, discoveryText(got), api.getPlayer().then((p) => nextMixOf(found, p, got.seeds > 0)));
+    }
     if (!key || !canShowMix()) return;
     const here = placeKey();
     const ticket = ++harvest;

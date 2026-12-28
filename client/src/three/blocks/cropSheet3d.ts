@@ -9,14 +9,14 @@ import { hex } from '../kit.ts';
 import type { Soup } from '../nature/foliage.ts';
 
 export type SheetStage = 'sprout' | 'small' | 'half' | 'full';
-type Vec = readonly [number, number, number];
-type Col = THREE.Color;
+export type Vec = readonly [number, number, number];
+export type Col = THREE.Color;
 
-const col = (a: PaletteName, b: PaletteName = a, k = 0): Col => new THREE.Color(hex(a)).lerp(new THREE.Color(hex(b)), k);
-const mix = (a: Col, b: Col, k: number): Col => a.clone().lerp(b, Math.min(1, Math.max(0, k)));
+export const col = (a: PaletteName, b: PaletteName = a, k = 0): Col => new THREE.Color(hex(a)).lerp(new THREE.Color(hex(b)), k);
+export const mix = (a: Col, b: Col, k: number): Col => a.clone().lerp(b, Math.min(1, Math.max(0, k)));
 /** The same tone darker (k < 1). */
 const dim = (c: Col, k: number): Col => c.clone().multiplyScalar(k);
-const ring = (i: number, n: number, off = 0): number => (i / n) * Math.PI * 2 + off;
+export const ring = (i: number, n: number, off = 0): number => (i / n) * Math.PI * 2 + off;
 
 /** Collects the pieces of one crop into a plain triangle list. */
 export class Skin {
@@ -42,7 +42,7 @@ export class Skin {
 }
 
 // ---------- leaves ----------
-interface Tone { base: Col; rib: Col; edge: Col }
+export interface Tone { base: Col; rib: Col; edge: Col }
 /** A fuller, warmer leaf green between the palette's own. */
 const leafy = (a: PaletteName, b: PaletteName, k: number, warm = 0.12, light = -0.03): Col => mix(col(a, b, k), col('gold'), warm).offsetHSL(0, 0.12, light);
 const FRESH: Tone = { base: leafy('green', 'lime', 0.4), rib: leafy('lime', 'butter', 0.2), edge: leafy('green', 'lime', 0.6) };
@@ -50,19 +50,19 @@ const TURNIP_LEAF: Tone = { base: leafy('lime', 'butter', 0.1), rib: leafy('lime
 const CARROT_LEAF: Tone = { base: leafy('green', 'lime', 0.35), rib: leafy('lime', 'butter', 0.12), edge: leafy('green', 'lime', 0.6, 0.16) };
 const GRASS: Tone = { base: leafy('green', 'lime', 0.4, 0.16), rib: leafy('lime', 'butter', 0.25), edge: leafy('green', 'lime', 0.5, 0.18) };
 const TUBE: Tone = { base: leafy('lime', 'green', 0.2), rib: leafy('lime', 'green', 0.3, 0.08), edge: leafy('forest', 'green', 0.85, 0.06) };
-const VINE: Tone = { base: leafy('green', 'lime', 0.2), rib: leafy('lime', 'green', 0.35), edge: leafy('forest', 'green', 0.85) };
+export const VINE: Tone = { base: leafy('green', 'lime', 0.2), rib: leafy('lime', 'green', 0.35), edge: leafy('forest', 'green', 0.85) };
 const POTATO_LEAF: Tone = { base: leafy('forest', 'green', 0.6, 0.06), rib: leafy('lime', 'green', 0.35), edge: leafy('forest', 'green', 0.9) };
 const POTATO_TOP: Tone = { base: leafy('green', 'lime', 0.1), rib: leafy('lime', 'butter', 0.05), edge: leafy('green', 'lime', 0.3) };
 const CABBAGE_OUT: Tone = { base: leafy('lime', 'butter', 0.35), rib: leafy('lime', 'butter', 0.12), edge: leafy('green', 'lime', 0.14, 0.05) };
 const CABBAGE_IN: Tone = { base: leafy('green', 'lime', 0.4), rib: leafy('lime', 'butter', 0.3), edge: leafy('green', 'lime', 0.7) };
-const BEET_LEAF: Tone = { base: leafy('green', 'lime', 0.3), rib: leafy('green', 'lime', 0.7), edge: leafy('green', 'lime', 0.25) };
+export const BEET_LEAF: Tone = { base: leafy('green', 'lime', 0.3), rib: leafy('green', 'lime', 0.7), edge: leafy('green', 'lime', 0.25) };
 const BROAD: Tone = { base: leafy('green', 'lime', 0.15), rib: leafy('lime', 'green', 0.3), edge: leafy('green', 'lime', 0.05, 0.08) };
-const BRAMBLE: Tone = { base: leafy('green', 'lime', 0.1), rib: leafy('lime', 'green', 0.4), edge: leafy('green', 'lime', 0.12) };
+export const BRAMBLE: Tone = { base: leafy('green', 'lime', 0.1), rib: leafy('lime', 'green', 0.4), edge: leafy('green', 'lime', 0.12) };
 const HONEY_LEAF: Tone = { base: leafy('lime', 'butter', 0.25), rib: leafy('lime', 'butter', 0.15), edge: leafy('green', 'lime', 0.42) };
 const LEEK_LEAF: Tone = { base: leafy('lime', 'butter', 0.35), rib: leafy('green', 'lime', 0.45, 0.05), edge: leafy('forest', 'green', 0.75, 0.03) };
 
 /** Outlines: [place along the leaf 0..1, half width 0..1] from the stalk to just before the tip. */
-type Outline = readonly (readonly [number, number])[];
+export type Outline = readonly (readonly [number, number])[];
 const OVAL: Outline = [[0.08, 0.26], [0.3, 0.82], [0.55, 1], [0.8, 0.86], [0.96, 0.44]];
 /** Turnip: a narrow foot, a wide scalloped head. */
 const PADDLE: Outline = [[0.1, 0.17], [0.34, 0.56], [0.42, 0.52], [0.62, 1], [0.7, 0.9], [0.88, 0.88], [0.98, 0.42]];
@@ -72,14 +72,14 @@ const BLADE: Outline = [[0.05, 0.7], [0.5, 1]];
 const STRAP: Outline = [[0.05, 0.85], [0.4, 1], [0.8, 0.86], [0.96, 0.4]];
 const POINTED: Outline = [[0.24, 0.8], [0.5, 1], [0.8, 0.6]];
 /** Pumpkin: a broad leaf with five lobes. */
-const LOBED: Outline = [[-0.08, 0.5], [0.18, 1], [0.36, 0.98], [0.42, 0.78], [0.68, 0.98], [0.82, 0.78], [0.86, 0.4]];
-const FRILL: Outline = [[0.04, 0.5], [0.3, 0.9], [0.56, 1], [0.8, 0.9], [0.97, 0.5]];
+export const LOBED: Outline = [[-0.08, 0.5], [0.18, 1], [0.36, 0.98], [0.42, 0.78], [0.68, 0.98], [0.82, 0.78], [0.86, 0.4]];
+export const FRILL: Outline = [[0.04, 0.5], [0.3, 0.9], [0.56, 1], [0.8, 0.9], [0.97, 0.5]];
 const ROUND: Outline = [[0.08, 0.5], [0.28, 0.98], [0.42, 0.9], [0.66, 1], [0.8, 0.84], [0.97, 0.46]];
 
-interface Leaf { at?: Vec; yaw: number; lean: number; len: number; w: number; curl?: number; cup?: number; rib?: readonly number[]; vein?: Col; face?: number }
+export interface Leaf { at?: Vec; yaw: number; lean: number; len: number; w: number; curl?: number; cup?: number; rib?: readonly number[]; vein?: Col; face?: number }
 /** One leaf: it leaves `at` leaning `lean` from upright toward `yaw`, bends `curl` further out over its length; its edges lift by `cup`.
  *  `face` < 1 turns the light on it sideways: a leaf seen from below (a cabbage wrap) is not left dark. */
-function leaf(s: Skin, line: Outline, tone: Tone, o: Leaf): void {
+export function leaf(s: Skin, line: Outline, tone: Tone, o: Leaf): void {
   const [ax, ay, az] = o.at ?? [0, 0, 0];
   const curl = o.curl ?? 0.7;
   const cup = o.cup ?? 0.3;
@@ -146,7 +146,7 @@ function leaf(s: Skin, line: Outline, tone: Tone, o: Leaf): void {
 
 // ---------- roots, stalks ----------
 /** A turned body from the bottom ring up, `n` sides. rad / lift bend a ring per side (ribs, a ragged colour edge); round = the height of a ball's middle: lit as that ball. A radius of 0 closes it. */
-function turned(s: Skin, prof: readonly (readonly [number, number])[], n: number, paint: (row: number, side: number) => Col, o: { x?: number; z?: number; rad?: (row: number, side: number) => number; lift?: (row: number, side: number) => number; yaw?: number; round?: number } = {}): void {
+export function turned(s: Skin, prof: readonly (readonly [number, number])[], n: number, paint: (row: number, side: number) => Col, o: { x?: number; z?: number; rad?: (row: number, side: number) => number; lift?: (row: number, side: number) => number; yaw?: number; round?: number } = {}): void {
   const v: Vec[] = [];
   const k: Col[] = [];
   const rows: number[][] = [];
@@ -175,7 +175,7 @@ function turned(s: Skin, prof: readonly (readonly [number, number])[], n: number
 }
 
 /** A bent stalk through `pts`, radius r0 to r1 (0 = a pointed end), open at the foot. */
-function stalk(s: Skin, pts: readonly Vec[], r0: number, r1: number, a: Col, b: Col = a, n = 3): void {
+export function stalk(s: Skin, pts: readonly Vec[], r0: number, r1: number, a: Col, b: Col = a, n = 3): void {
   const P = pts.map((p) => new THREE.Vector3(...p));
   const v: Vec[] = [];
   const k: Col[] = [];
@@ -350,7 +350,7 @@ function ribbed(s: Skin, prof: readonly (readonly [number, number])[], n: number
 function gourd(s: Skin, r: number, skin: Col, light: Col, groove: Col): void {
   ribbed(s, [[r * 0.78, -0.01], [r, r * 0.5], [r * 0.86, r * 0.98], [r * 0.4, r * 1.2], [0, r * 1.12]], 6, 0.84, groove, (_i, row) => (row >= 2 && row < 4 ? light : skin));
 }
-const VINE_GREEN = leafy('forest', 'green', 0.85, 0.08);
+export const VINE_GREEN = leafy('forest', 'green', 0.85, 0.08);
 function vineLeaf(s: Skin, from: Vec, yaw: number, rise: number, len: number, w: number, reach = 0.12, lean = 0.95): void {
   const at: Vec = [from[0] + Math.cos(yaw) * reach, from[1] + rise, from[2] + Math.sin(yaw) * reach];
   stalk(s, [from, at], 0.036, 0.026, VINE_GREEN);
@@ -508,8 +508,8 @@ function mushrooms(s: Skin, caps: number, size: number, cap: Col, top: Col, glow
   mushroom(s, 0, 0, 0.42 * size, 0.36 * size, 0.14 * size, cap, top, caps > 2 ? 12 : 10, glows, spotted ? [[1, 1, 0.17], [3, 0, 0.11], [4, 1, 0.13], [6, 1, 0.17], [9, 1, 0.15]] : []);
   for (const [i, a] of [2.45, 5.5].slice(0, caps - 1).entries()) mushroom(s, Math.cos(a) * 0.34 * size, Math.sin(a) * 0.34 * size, (0.21 - i * 0.03) * size, (0.21 - i * 0.02) * size, 0.085 * size, cap, top, 8, glows, spotted ? [[i ? 7 : 2, 0, 0.2]] : []);
 }
-const BROWN = [mix(col('walnut', 'clay', 0.4), col('green'), 0.16), mix(col('walnut', 'clay', 0.7), col('green'), 0.16)] as const;
-const GLOWCAP = [col('plum', 'orchid', 0.08), col('plum', 'orchid', 0.42)] as const;
+export const BROWN = [mix(col('walnut', 'clay', 0.4), col('green'), 0.16), mix(col('walnut', 'clay', 0.7), col('green'), 0.16)] as const;
+export const GLOWCAP = [col('plum', 'orchid', 0.08), col('plum', 'orchid', 0.42)] as const;
 function button(s: Skin): void {
   const c = col('white', 'cream', 0.4);
   turned(s, [[0.075, -0.01], [0.06, 0.07]], 7, () => col('cream', 'sand', 0.2));
@@ -545,7 +545,7 @@ function squash(s: Skin, r: number, h: number, body: Col, light: Col): void {
   turned(s, [[r * 0.8, -0.01], [r, h * 0.24], [r * 0.6, h * 0.58], [r * 0.53, h * 0.86], [r * 0.34, h * 0.98], [0, h]], 10, (row, i) => (row >= 2 || i % 5 === 0 ? light : body));
   stalk(s, [[0, h * 0.96, 0], [0.03, h * 1.14, 0.02]], 0.045, 0.035, VINE_GREEN);
 }
-const EMBER = col('red', 'crimson', 0.5);
+export const EMBER = col('red', 'crimson', 0.5);
 /** The emberroot: wide and red, with three forked cracks that glow (its rare mark, and what sets it apart from the beet). */
 function emberRoot(s: Skin, r: number, glows: boolean): void {
   const prof = [[0.92, 0], [1, 0.34], [0.72, 0.74], [0, 0.95]] as const;

@@ -130,7 +130,7 @@ import { approveRealmSplice } from './realmSplice.ts';
 import { createRealmInput3d, toolKind } from './realmInput3d.ts';
 import { kindColors, meshLookOf, rgb } from './realmLooks.ts';
 import { RealmPlants3d } from './realmPlants3d.ts';
-import { giantName } from './giantLook.ts';
+import { giantBurstColors, giantName } from './giantLook.ts';
 import { createPlantMarks3d } from '../blocks/plantMarks3d.ts';
 import { Forage3d } from './forage3d.ts';
 import { createRealmArrival3d } from './realmArrival3d.ts';
@@ -1622,7 +1622,7 @@ export function setupRealm3d(h: Realm3dHooks) {
           ? harvestGems.start(cell, hitPlant, res.gains, performance.now())
           : res.gains;
         plants.harvestFx(realmKey(cell));
-        if (active && res.recipe) h.ui.dispatchEvent(new CustomEvent('new-mix', { detail: res.recipe }));
+        if (active && res.recipe) h.ui.dispatchEvent(new CustomEvent('new-mix', { detail: { key: res.recipe, mix: res.mix } }));
         haptic('harvest'); // HF1
         fx?.burst(cell.x, cell.y, cell.z, kindColors(was).side, 6); // FV3 dirt puff at the root (the host block's colour)
         h.block('harvested', { id: realm?.plants[realmKey(cell)]?.seed ?? '' }); // FV18: the pluck, pitched by the crop's size
@@ -1652,7 +1652,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         plants.giantBurstFx(realmKey(res.centre));
         const c = res.centre;
         for (const [dx, dz] of [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]] as const) fx?.burst(c.x + dx, c.y + 1.4, c.z + dz, kindColors(was).side, 6);
-        for (const col of ['orange', 'gold', 'butter', 'lime', 'orchid', 'sky'] as const) fx?.burst(c.x, c.y + 1.8, c.z, rgb(col), 4);
+        for (const col of giantBurstColors(res.seed)) fx?.burst(c.x, c.y + 1.8, c.z, rgb(col), 4);
         haptic('break');
         audio3d.pluck('giant'); // FV18: one deep pluck for the whole giant
         audio3d.find('legendary');
