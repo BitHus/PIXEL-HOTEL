@@ -10,6 +10,10 @@ import { GUIDE_END_GIVE_UP_MS, GUIDE_END_TRYNEXT_MS, innDoorSpots, type Room, ca
 
 /** FIRST MINUTES 20 DEC: every guide line is a short full sentence: what to do and with which control (the pill shows it too). */
 export const SERVE_FIRST_LINE = 'Serve your guests: tap the glowing order card';
+/** 28 DEC: what Hint says while such a line stands in for the step's own (Hint went on about the step: a card or a barrel that is not there). */
+export const SERVE_FIRST_HINT = 'Tap the order card, hold to pour, then tap the card again to serve.';
+export const BACK_TO_TAVERN_HINT = 'Tap Worlds and pick Your tavern, or walk back the way you came.';
+export const UPSTAIRS_HINT = 'Walk to the stairs you came down: they lead up to your tavern.';
 /** The decorate step with a wall piece already in the bag: the bag is taught here, once, in a natural moment (BAG 10 DEC tap rule). */
 export const BAG_WALL_LINE = 'Open your bag, tap the piece, then Place';
 
@@ -88,9 +92,9 @@ export function serveFirstHeld(base: boolean, cardWaiting: boolean, now: number,
   return { on: now - lastAt < SERVE_FIRST_HOLD_MS, lastAt };
 }
 
-/** When the next task needs a station upstairs, point at the actual cellar exit. */
+/** When the next task needs a station (or the garden door) upstairs, point at the actual cellar exit. */
 export function cellarReturn(room: Room, step: string | undefined) {
-  if (room.kind !== 'cellar' || !step || !['pour', 'load_tap', 'brew', 'collect_brew', 'cook'].includes(step)) return null;
+  if (room.kind !== 'cellar' || !step || !['pour', 'load_tap', 'brew', 'collect_brew', 'cook', 'land_walk', 'plant_turnip', 'punch', 'harvest_land'].includes(step)) return null;
   const exit = innDoorSpots(room).find(d => d.id === 'cellar_to_tavern');
   return exit ? { kind: 'world' as const, x: exit.col + exit.w / 2, y: 0, z: exit.row + 0.5, box: false, uid: undefined } : null;
 }
@@ -156,6 +160,10 @@ export function cookGardenHint(phase: CookPhase | null, action: CookGarden, atDo
 /** When the earliest crop is grown (the plants' own clock), or null without plants. */
 export function cropReadyAt(plants: readonly { readyAt: number }[]): number | null {
   return plants.length ? Math.min(...plants.map((p) => p.readyAt)) : null;
+}
+/** 28 DEC: when the first turnip is grown: the cooking waits for that one, not for a potato that is ready sooner. */
+export function turnipReadyAt(plants: readonly { seed: string; with?: string; readyAt: number }[]): number | null {
+  return cropReadyAt(plants.filter((p) => p.seed === 'turnip_seed' && !p.with));
 }
 export function cropGrowingLine(clock: string): string {
   return `Your crop is still growing: ${clock}`;

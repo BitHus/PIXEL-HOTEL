@@ -9,6 +9,7 @@ export const INTRO_TEXT = {
   nameLabel: 'Name',
   namePlaceholder: 'Your name',
   nameMissing: 'Pick a name first.',
+  nameLetters: 'Only letters, digits and spaces, please.',
   keepHint: 'The top and legs you pick are yours.',
   go: 'Open my tavern',
 } as const;

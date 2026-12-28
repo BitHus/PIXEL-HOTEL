@@ -4,7 +4,7 @@
 // claimed it: the family's small pointer replaces the station's own mark (core/worldMarkStore.ts); the cell / block mark here is 60% of the old size. No rules: shared/src/guideV2.ts says WHICH step; this file only finds it on screen and draws it.
 import * as THREE from 'three';
 import {
-  BUILD_CELL, blockList, blockStack, buildNavGrid, doorZoneRect, innDoorSpots, isCellFree, isFrontDoorTarget, LAND_DOOR_TARGET, rectsOverlap, roomBlockers, SQUARE_TAVERN_DOOR_TARGET, squareTavernDoorSpot, type FurnitureItem, type GuideV2Target, type Room,
+  BUILD_CELL, blockList, blockStack, buildNavGrid, doorZoneRect, innDoorSpots, isCellFree, isFrontDoorTarget, LAND_DOOR_TARGET, rectsOverlap, roomBlockers, SEED_STALL_TARGET, SQUARE_TAVERN_DOOR_TARGET, squareTavernDoorSpot, stallFront, type FurnitureItem, type GuideV2Target, type Room,
 } from '@pixel-hotel/shared';
 import { disposeOwn } from '../core/disposeTree.ts';
 import { BLOCK_H, cellTop } from '../blocks/blockLayout.ts';
@@ -72,6 +72,7 @@ export function hudButtonEl(button: string): HTMLElement | null {
 }
 
 const SQUARE_TAVERN_DOOR_WHERE = SQUARE_TAVERN_DOOR_TARGET.kind === 'cell' ? SQUARE_TAVERN_DOOR_TARGET.where : '';
+const SEED_STALL_WHERE = SEED_STALL_TARGET.kind === 'cell' ? SEED_STALL_TARGET.where : '';
 const LAND_DOOR_WHERE = LAND_DOOR_TARGET.kind === 'cell' ? LAND_DOOR_TARGET.where : '';
 
 const dist2 =(c: number, r: number, a: { x: number; z: number }): number => (c + 0.5 - a.x) ** 2 + (r + 0.5 - a.z) ** 2;
@@ -165,6 +166,10 @@ export function findTarget(t: GuideV2Target, ctx: HighlightCtx): HighlightSpot |
         // F7: on the castle square, your tavern's door (shared squareStart.ts): a ring + arrow on the doorstep; a tap on the door or the door button there enters (DOOR INTENT).
         const d = squareTavernDoorSpot();
         return { kind: 'world', x: d.x, y: cellTop(ctx.room, Math.floor(d.x), Math.floor(d.z)), z: d.z, box: false };
+      }
+      if (t.where === SEED_STALL_WHERE) {
+        const p = stallFront('seed_barrow');
+        return p ? { kind: 'world', x: p.x / BUILD_CELL, y: cellTop(ctx.room, Math.floor(p.x / BUILD_CELL), Math.floor(p.y / BUILD_CELL)), z: p.y / BUILD_CELL, box: false } : null;
       }
       if (isFrontDoorTarget(t)) {
         // FIRST HOUR 27 DEC: the tavern's front door: a ring on its mat.
