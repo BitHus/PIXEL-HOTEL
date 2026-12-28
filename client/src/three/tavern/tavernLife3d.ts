@@ -45,6 +45,7 @@ import { TableCandles3d } from './tableCandles3d.ts';
 import { FeastCandles3d } from './feastCandles3d.ts';
 import { TavernMoments3d } from './moments3d.ts';
 import { seatHeight, wantedItem } from './guestPose.ts';
+import { isThrone, throneDip, throneWatchers } from './throneSeat.ts';
 import { stationRings } from './stationTimer.ts';
 import { stageOpen } from '../game/stageStore.ts';
 import { plantingLine } from '../game/supplyHint3d.ts';
@@ -1058,6 +1059,15 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     return false;
   });
 
+  /** A throne under you (throneSeat.ts): the cushion gives, a few gold flecks, the guests close by look up. Looks only. */
+  let throneAt: { x: number; y: number; since: number | null } | null = null;
+  const throneTaken = (at: Point): void => {
+    throneAt = { x: at.x, y: at.y, since: null };
+    audio3d.sfx('place', 0);
+    if (reducedMotion()) return;
+    h.particles?.confetti(at.x / U, 1.5, at.y / U, 6, PERFECT_FLECKS);
+    for (const id of throneWatchers(store.view.guests, at)) guests.notice(id, at);
+  };
   const sitOn = (item: FurnitureItem, tap: Point | null): void => {
     void api.sit(item.uid, tap ?? undefined).then((r) => {
       // FIRST HOUR 18 DEC (tester: the first floor tap after the intro hit a chair and only said 'That seat cannot be reached.'):
@@ -1067,7 +1077,10 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         void api.walk(to).then((path) => (path && path.length > 0 ? me.follow(path, null) : toast('That seat cannot be reached.')));
         return;
       }
-      me.follow(r.path, () => me.sit(r.seat, YAW[r.seat.facing], seatHeight(item.typeId)));
+      me.follow(r.path, () => {
+        me.sit(r.seat, YAW[r.seat.facing], seatHeight(item.typeId));
+        if (isThrone(item.typeId)) throneTaken(r.seat);
+      });
     });
   };
 
@@ -1563,6 +1576,12 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     },
     update(dt: number, t: number, cameraYaw: number): void {
       presence.look(performance.now(), inTavernNow());
+      if (throneAt) {
+        throneAt.since ??= t;
+        const dip = me.c.seated ? throneDip(t - throneAt.since, reducedMotion()) : null;
+        if (dip === null) throneAt = null;
+        else me.c.root.position.y -= dip;
+      }
       guests.update(dt, t, me.pos, me.c.gestureNow === 'toast');
       if (t - kitchenSoundAt >= KITCHEN_SOUND_S) {
         kitchenSoundAt = t;
