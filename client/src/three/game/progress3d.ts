@@ -38,6 +38,7 @@ import { inOtherWorld } from './worldsLinks.ts';
 import { createDeedCard3d } from './deedCard3d.ts';
 import { createRareFindWatch } from './rareFindWatch3d.ts';
 import { wireFindUse3d } from './findUse3d.ts';
+import { createGuidePace } from './guidePace.ts';
 import { createHighlight3d, findTarget, HEARTH_RING_DX, hudButtonEl, RING_TAP_R } from './highlight3d.ts';
 import { createFrogNavigator } from './frogPath.ts';
 import { frogCrowds, type XZ } from './guideFrog.ts';
@@ -794,6 +795,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     const before = v2;
     if (next === before && gems === 0) return;
     v2 = next;
+    pace.hurry();
     recordGuideSteps(before.done, next.done); // 2.1 step timings
     if (v2Picked && (!next.active || next.done.includes(v2Picked) || next.skipped.includes(v2Picked))) v2Picked = null;
     v2Save();
@@ -1160,10 +1162,34 @@ export function setupProgress3d(h: Progress3dHooks) {
   let glowDom: HTMLElement | null = null;
   /** TESTER 4 DEC DAY 2 #2: where the edge arrow points this frame (an off-screen world target of the V2 guide), null = none. */
   let v2Edge: { x: number; y: number } | null = null;
+  /** PACE 28 DEC (game/guidePace.ts): what v2Look chose, for the frames until the next look. */
+  let v2Seen: ReturnType<typeof v2Look> | null = null;
+  const pace = createGuidePace();
+  for (const type of ['pointerdown', 'pointerup', 'click', 'keydown', 'keyup'] as const) window.addEventListener(type, pace.hurry, { capture: true, passive: true });
+  window.addEventListener(GUIDE_EVENT, pace.hurry);
+  panels.onChange(pace.hurry);
   const v2Frame = (now: number): void => {
+    hl.tick(now);
+    // Played time only: a frame counts at most 50 ms, so a long load (one slow frame after another) does not count as being stuck.
+    const dt = Math.min(50, Math.max(0, now - v2StuckLast));
+    v2StuckLast = now;
+    if (v2Seen?.covered || talk.talking) v2StuckMs = 0;
+    else v2StuckMs += dt;
+    if (v2Seen?.turning && !v2Seen.covered && !talk.talking) turnShownMs += dt;
+    if (v2Seen === null || pace.due(now, `${h.room().id}:${h.runOn() ?? ''}:${h.inRealm?.() ?? false}:${h.buildOn()}`)) {
+      v2Seen = v2Look(now);
+      v2MarkCard();
+    }
+    storyFrame(now, v2Seen.step?.id ?? null, v2Seen.calm, v2Seen.guest);
     v2Edge = null;
     v2EdgeLand = false;
-    v2FrameMarks(now);
+    v2Follow(now, v2Seen);
+    // The 3D mark stands on the target; once it is OFF the screen (the peek is used once, then the player walked away) the old
+    // pointer shows only as the edge arrow pointing the way (guidePointer.ts clamps it inside the screen), never as a second ring.
+    if (v2PointCard) v2Edge = null;
+    if (v2On()) pointer.place(edgeArrowSpot(v2Edge, h.buildOn()));
+  };
+  const v2MarkCard = (): void => {
     // ONE POINTER (manager 8 Dec): while an order card says "tap here" during the first-guest step, THE CARD is the pointed thing: it
     // wears the pointer (class g2-point, ordersStrip.css) and no world mark or edge arrow competes; after the tap the pointer moves on.
     // TUTORIAL 10 DEC: also on a later tavern step while a learning order card waits (SERVE FIRST, guideFocus.ts).
@@ -1181,11 +1207,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     if (card) {
       hl.hide();
       setGuideStation(null);
-      v2Edge = null;
     }
-    // The 3D mark stands on the target; once it is OFF the screen (the peek is used once, then the player walked away) the old
-    // pointer shows only as the edge arrow pointing the way (guidePointer.ts clamps it inside the screen), never as a second ring.
-    if (v2On()) pointer.place(edgeArrowSpot(v2Edge, h.buildOn()));
   };
   /** The order card to point at: a ready one first (carry it), else a waiting one (pour it); null = none in the learning strip. */
   let v2PointCard: HTMLElement | null = null;
@@ -1222,8 +1244,8 @@ export function setupProgress3d(h: Progress3dHooks) {
     // T13B-6 (tester 13 Dec B): after the learning cards a guest went red and LEFT while the guide kept pointing at the stove: a
     // drink order about to run out (urgent) is served first too (a dish order: the cook step's own line is already the way to serve it).
     ([...ui.querySelectorAll<HTMLElement>('.orders-strip:not([hidden]) .orders-chip.urgent')].find((c) => isDrinkId(c.dataset.item ?? '')) ?? null);
-  const v2FrameMarks = (now: number): void => {
-    hl.tick(now);
+  /** Chooses the guide's step, its words and its marks, and says what v2Follow needs until the next look. */
+  const v2Look = (now: number) => {
     // FIRST HOUR A2: the barrel step steps aside while the ale still brews (the cook step leads meanwhile); the card does the same.
     const cropLeft = v2CropAt === null ? 0 : v2CropAt - Date.now();
     const aside = v2On() ? [...barrelStepsAside(v2, v2Brews, Date.now()), ...gardenStepsAside(v2, cropLeft > 0, v2CookWaits)] : [];
@@ -1262,15 +1284,13 @@ export function setupProgress3d(h: Progress3dHooks) {
       dialogOpen: ui.querySelector('.confirm-shade') !== null,
     });
     const pouring = ui.querySelector('.orders-strip:not([hidden]) .orders-chip:is([data-state="queued"], [data-state="pouring"], [data-state="ready"])') !== null;
-    storyFrame(now, step?.id ?? null, !document.hidden && panels.open === null && !h.menuOpen() && !h.buildOn() && !h.placing?.()
-      && document.querySelector('.cm3d') === null && ui.querySelector('.confirm-shade') === null, pouring ? 'serving' : v2ServeFirst || v2OrderLeads ? 'waits' : null);
-    // Played time only: a frame counts at most 50 ms, so a long load (one slow frame after another) does not count as being stuck.
-    const dt = Math.min(50, Math.max(0, now - v2StuckLast));
-    v2StuckLast = now;
+    const calm = !document.hidden && panels.open === null && !h.menuOpen() && !h.buildOn() && !h.placing?.()
+      && document.querySelector('.cm3d') === null && ui.querySelector('.confirm-shade') === null;
+    const guest = pouring ? 'serving' as const : v2ServeFirst || v2OrderLeads ? 'waits' as const : null;
     if (stuckKey !== v2StuckKey || covered || talk.talking) {
       v2StuckKey = stuckKey;
       v2StuckMs = 0;
-    } else v2StuckMs += dt;
+    }
     const stuck = step !== null && v2StuckMs > GUIDE_STUCK_MS;
     ui.classList.toggle('g2-stuck', stuck);
     // (No unfold here: the open step list competed with the one thing to tap; the stronger marks are the help.)
@@ -1324,13 +1344,13 @@ export function setupProgress3d(h: Progress3dHooks) {
     // TURN STEP (owner 13 Dec): right after the walk the guide asks for a real turn of the view (about 30 degrees, any way: twist, right-
     // drag, Z / C). It never blocks: it gives way (skipped, no gift) when a guest waits, away from the tavern, or after GUIDE_TURN_LAPSE_MS.
     // 27 DEC: the step comes after the first brew (the garden door is in the back wall). Who turned the view before that knows how: it counts.
+    const turning = v2On() && !guideV2Resolved(v2, GUIDE_TURN_STEP) && step?.id === GUIDE_TURN_STEP;
     if (v2On() && !guideV2Resolved(v2, GUIDE_TURN_STEP)) {
       const yaw = h.yaw?.();
       if (yaw !== undefined) {
         if (turnYaw !== null) turnAcc = turnAdd(turnAcc, turnYaw, yaw);
         turnYaw = yaw;
       }
-      if (!covered && !talk.talking && step?.id === GUIDE_TURN_STEP) turnShownMs += dt;
       const guestWaiting = ui.querySelector('.orders-strip:not([hidden]) .orders-chip') !== null;
       // FIRST HOUR 18 DEC (tester: 'Twist to turn' on the pill while 'Hold anywhere to pour' was the thing to do): once the player
       // serves (an order chip past 'waiting': queued, pouring or ready) the turn step gives way at once, like away from the tavern.
@@ -1462,31 +1482,11 @@ export function setupProgress3d(h: Progress3dHooks) {
     // SERVE 17 DEC: the guide's world target for the tap priority (tapForgive3d.ts): a station wins a tap, the garden doorstep ring walks.
     const landDoorRing = target?.kind === 'cell' && LAND_DOOR_TARGET.kind === 'cell' && target.where === LAND_DOOR_TARGET.where;
     setGuideTarget(spot?.kind === 'world' && v2PointCard === null ? { x: spot.x, y: spot.y, z: spot.z, ...(spot.uid !== undefined ? { uid: spot.uid } : {}), ...(landDoorRing ? { door: true } : {}) } : null);
-    // U15 THE GUIDE FROG (owner 18 Dec): stuck on a step with a thing to tap in this room for GUIDE_FROG_MS: the frog hops to it; it
-    // hops away once the step moves on (the stuck clock resets) or the target goes. Rooms only (not the land, not a run).
-    const indoors = !inRealm && !onSquare && h.runOn() === null && !h.buildOn();
-    // STORY 23 DEC: while he talks he sits beside you; in chapter 1 he shows the thing at once; with nothing to show he sits by the hearth.
-    const fire = storyOn ? hearthSpot() : null;
-    const frogMs = storyOn && step && FROG_AT_ONCE.includes(step.id) ? 0 : GUIDE_FROG_MS;
-    const frogTo = talkAt ?? (spot?.kind === 'world' && v2StuckMs >= frogMs ? { x: spot.x, z: spot.z } : null);
-    frog.update(now, frogTo, h.avatar(), h.avatar().y ?? 0, indoors, stillBrewing || cookPh === 'cooking' || v2Garden === 'growing' || harvestWaits || fgWait !== null, fire ? { x: fire.x + 1, z: fire.z + 1.5 } : null, frogCrowded);
-    if (spot?.kind !== 'world') return hl.hide();
-    if (station !== null) hl.hide();
+    if (spot?.kind !== 'world' || station !== null) hl.hide();
     else hl.place(spot.x, spot.y, spot.z, spot.box, 'frame' in spot ? spot.frame : undefined);
-    const scr = h.toScreen(top.set(spot.x, spot.y + 0.6, spot.z));
     // SQ2: also under the top bar or the bottom HUD band (guidePointer edgeOff), where the 3D mark is hidden by the HUD.
     // The tavern still claims an off-screen station. Use the edge arrow only if its own mark is hidden.
     const guideAction = !stillBrewing && cookPh !== 'cooking' && v2Garden !== 'growing' && fgWait === null;
-    const needsEdge = station === null || (guideAction && !placedMarkOf(markThing('item', station)));
-    if (needsEdge && edgeOff(scr, ui.clientWidth || innerWidth, ui.clientHeight || innerHeight)) {
-      v2Edge = { x: scr.x, y: scr.y };
-      v2EdgeLand = target === LAND_DOOR_TARGET;
-    }
-    // Keep the marks, but never pan against the bag lift or spend a station's peek while it is covered.
-    if (h.bagOwnsView()) {
-      v2At = now;
-      return;
-    }
     // PEEK ONCE (guidePeek.ts, owner bug 4 Dec): only an explicit step target may ease the view, once; the brew-wait barrel (a passive
     // ready mark, waitStep) never does, so a filled barrel or any ready station can no longer lock the camera.
     // VERIFY 20 DEC: while guests wait to be served first (the pill says 'Serve guests') nothing peeks: the garden door took the view and
@@ -1494,20 +1494,55 @@ export function setupProgress3d(h: Progress3dHooks) {
     // 27 DEC (play test: at every step for the land the view swung off to the garden door, away from the player): the door shows itself once a
     // visit; after that its arrow at the edge points the way.
     const explicit = v2ServeFirst || (landDoorRing && doorShown) ? null : (there?.target ?? decorateTarget(step?.id ?? null, own, decPh ?? 'buy', inTavernDeco) ?? null);
-    // OW-2: each cook phase is a fresh peek (the dish turning ready brings the stove back into view once, then the hatch).
-    const peekKey = explicit ? `${step?.id ?? ''}:${cookPh ?? ''}:${JSON.stringify(explicit)}` : null;
-    const s = h.toScreen(top.set(spot.x, spot.y + 0.6, spot.z));
-    const card = v2Card.el.getBoundingClientRect();
-    const cardBottom = v2Card.isOpen ? card.bottom : 0;
+    const cardBottom = spot?.kind === 'world' && v2Card.isOpen ? v2Card.el.getBoundingClientRect().bottom : 0;
     // SERVE 17 DEC: the garden door may take the view on its own for its one peek (the avatar comes back by FREE LOOK's ease-back).
     // TESTER 19 DEC R3 M7: the garden door is a wide frame round its ring: it keeps DOOR_PEEK_PAD more from the side edges (it sat half off the right edge).
     // HUD 27 DEC: the hearth's mouth is a cell further than its ring, so it gets the same room.
     const pad = landDoorRing || step?.id === GUIDE_HEARTH_STEP ? DOOR_PEEK_PAD : 0;
-    if (explicit && step && HOLD_VIEW_STEPS.includes(step.id)) h.holdZoom?.();
-    const { dx, dy } = peekFrame(s, cardBottom, !landDoorRing, pad);
+    return {
+      step, covered, turning, calm, guest, landDoorRing, inTavernNow,
+      spot: spot?.kind === 'world' ? spot : null,
+      landTarget: target === LAND_DOOR_TARGET,
+      needsEdge: station === null || (guideAction && !placedMarkOf(markThing('item', station))),
+      explicit: explicit !== null,
+      // OW-2: each cook phase is a fresh peek (the dish turning ready brings the stove back into view once, then the hatch).
+      peekKey: explicit ? `${step?.id ?? ''}:${cookPh ?? ''}:${JSON.stringify(explicit)}` : null,
+      // The free part of the screen: its edges come from the page's layout, so they are read here and not every frame.
+      free: spot?.kind === 'world' ? peekRect(cardBottom, pad) : null,
+      size: { w: ui.clientWidth || innerWidth, h: ui.clientHeight || innerHeight },
+      // A message with a button asks something here: the view stays.
+      asks: ui.querySelector('.toast:not([hidden]) .toast-action') !== null,
+      indoors: !inRealm && !onSquare && h.runOn() === null && !h.buildOn(),
+      waiting: stillBrewing || cookPh === 'cooking' || v2Garden === 'growing' || harvestWaits || fgWait !== null,
+    };
+  };
+  /** Every frame on the last look: the frog, the edge arrow and the view's one ease to the target. */
+  const v2Follow = (now: number, seen: ReturnType<typeof v2Look>): void => {
+    const { step, spot, landDoorRing, peekKey, free } = seen;
+    // U15 THE GUIDE FROG (owner 18 Dec): stuck on a step with a thing to tap in this room for GUIDE_FROG_MS: the frog hops to it; it
+    // hops away once the step moves on (the stuck clock resets) or the target goes. Rooms only (not the land, not a run).
+    // STORY 23 DEC: while he talks he sits beside you; in chapter 1 he shows the thing at once; with nothing to show he sits by the hearth.
+    const fire = storyOn ? hearthSpot() : null;
+    const frogMs = storyOn && step && FROG_AT_ONCE.includes(step.id) ? 0 : GUIDE_FROG_MS;
+    const frogTo = talkAt ?? (spot && v2StuckMs >= frogMs ? { x: spot.x, z: spot.z } : null);
+    frog.update(now, frogTo, h.avatar(), h.avatar().y ?? 0, seen.indoors, seen.waiting, fire ? { x: fire.x + 1, z: fire.z + 1.5 } : null, frogCrowded);
+    if (!spot || !free) return;
+    const s = h.toScreen(top.set(spot.x, spot.y + 0.6, spot.z));
+    if (seen.needsEdge && edgeOff(s, seen.size.w, seen.size.h)) {
+      v2Edge = { x: s.x, y: s.y };
+      v2EdgeLand = seen.landTarget;
+    }
+    // Keep the marks, but never pan against the bag lift or spend a station's peek while it is covered.
+    if (h.bagOwnsView()) {
+      v2At = now;
+      return;
+    }
+    if (seen.explicit && step && HOLD_VIEW_STEPS.includes(step.id)) h.holdZoom?.();
+    const me = avatarScreen();
+    const { dx, dy } = peekShift(s, me, free, !landDoorRing);
     // The player asked for it (a tap on the edge arrow): the view goes to the target, whoever else leaves the screen.
     if (now < v2LookUntil && !h.walking() && pressAt === 0) {
-      const to = peekFrame(s, cardBottom, false, pad);
+      const to = peekShift(s, me, free, false);
       const share = peekEase(now - v2At, PEEK_RATE);
       if (Math.abs(to.dx) + Math.abs(to.dy) > 1) h.nudge(to.dx * share, to.dy * share);
       else v2LookUntil = 0;
@@ -1519,14 +1554,15 @@ export function setupProgress3d(h: Progress3dHooks) {
     // peek key so both fit; the shift below then frames them as the zoom eases in (guidePeek.ts peekZoom).
     // CAM 13 DEC: the one second peek of a key (target fully off screen after a walk) may zoom once more too.
     const zoomKey = peekKey === null ? null : `${peekKey}#${peekV2.key === peekKey && (peekV2.done || peekV2.again === true) ? 2 : 1}`;
-    const zoomF = inTavernNow && zoomKey !== null && peekZoomKey !== zoomKey && h.zoomOut ? (landDoorRing ? peekZoomDoor : peekZoom)(s, avatarScreen(), peekRect(cardBottom, pad)) : 1;
+    const zoomF = seen.inTavernNow && zoomKey !== null && peekZoomKey !== zoomKey && h.zoomOut ? (landDoorRing ? peekZoomDoor : peekZoom)(s, me, free) : 1;
     // CAM 13 DEC: a target already in view (no shift, no zoom) does not use up its one peek (guidePeek.ts peekStep `needed`).
     const offScreen = s.x < 0 || s.y < 0 || s.x > innerWidth || s.y > innerHeight;
-    // A message with a button asks something here: the view stays.
-    const asks = ui.querySelector('.toast:not([hidden]) .toast-action') !== null;
-    const pk = peekStep(peekV2, peekKey, now, h.walking() || pressAt > 0 || asks, zoomF < 1 || Math.abs(dx) + Math.abs(dy) > 1, offScreen && v2Walked);
+    const pk = peekStep(peekV2, peekKey, now, h.walking() || pressAt > 0 || seen.asks, zoomF < 1 || Math.abs(dx) + Math.abs(dy) > 1, offScreen && v2Walked);
     peekV2 = pk.state;
-    if (landDoorRing && pk.state.done) doorShown = true;
+    if (landDoorRing && pk.state.done && !doorShown) {
+      doorShown = true;
+      pace.hurry(); // from the next frame on the door is no target of its own any more
+    }
     // The second peek is for a walk that carried the target off the screen, not for the zoom that went home after the first.
     v2Walked = h.walking() || (v2Walked && !pk.allow);
     if (!pk.allow) {
@@ -1596,7 +1632,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     staging.tick(now);
     if (notice && (performance.now() >= notice.until || notice.place !== placeKey() || !canShowMix())) clearMix();
     if (pollDue(now)) void poll();
-    if (pollV2Due(now)) void pollV2();
+    if (pollV2Due(now)) void pollV2().finally(pace.hurry);
     if (questsDue(now)) void refreshQuests();
     if (levelDue(now)) {
       if (levelNews) tellLevel();

@@ -5,11 +5,14 @@
 import '../api/previewStorageInstall.ts';
 // The UI skin and its fonts first, as in main.ts: the title's Play button and line use the game font (var(--font), ui.css).
 import './styles3d.ts';
+import { pageSearch } from '../api/pageQuery.ts';
 import { browserStorage } from '../api/saveStorage.ts';
+import { openEarlyMaker } from './charMaker/earlyMaker3d.ts';
 import { installButtonSpring } from './core/buttonSpring3d.ts';
+import { freshDevice } from './core/freshDevice.ts';
 import { prefixedStorage } from './core/storage3d.ts';
 import { webglAvailable } from './core/webglCheck.ts';
-import { runTitle3d } from './title/title3d.ts';
+import { runTitle3d, titleSkipped } from './title/title3d.ts';
 import { loadTitleSound } from './title/titleSound.ts';
 
 let gameIn: () => void = () => {};
@@ -18,13 +21,21 @@ const ready = new Promise<void>((ok) => (gameIn = ok));
 // Everything is asked for BEFORE the title is built: building it keeps a slow phone busy for a second, and the line would lie idle.
 // The error card first: it must be there when the big download fails.
 const card = import('./core/bootError.ts').catch(() => null);
+// FIRST LOAD 6 (28 Dec): on a device without a save the character maker's code comes before the rest, and Play waits only for that. The game
+// comes in while the player picks clothes; main.ts still checks the save itself (charMaker/earlyMaker3d.ts). Without that code: the usual start.
+const ui = document.getElementById('ui');
+const maker = ui && webglAvailable() && !titleSkipped() && freshDevice(() => window.localStorage, pageSearch()) ? import('./charMaker/charMaker3d.ts').catch(() => null) : null;
+const game = maker ? maker.then(() => import('./main.ts')) : import('./main.ts');
 loadTitleSound().catch(() => undefined); // main.ts brings the same sound code: without it that load fails too and shows the card
-const game = import('./main.ts');
 
 if (webglAvailable()) {
   installButtonSpring(); // Play springs and buzzes, as in main.ts
+  let makerCode: Awaited<typeof maker> = null;
+  const playable: Promise<unknown> = maker ? maker.then<unknown>((code) => (makerCode = code) ?? ready) : ready;
   // A title that cannot start: main.ts gets the same failed promise and shows its error card.
-  runTitle3d(document.body, ready).catch(() => undefined);
+  runTitle3d(document.body, playable).then(() => {
+    if (makerCode && ui) openEarlyMaker(makerCode.runCharMaker3d, ui);
+  }).catch(() => undefined);
 }
 game.then(gameIn).catch(async (e: unknown) => {
   console.error('The game could not load', e);

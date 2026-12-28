@@ -67,9 +67,9 @@ function roundBtn(text: string, label: string, on: () => void): HTMLButtonElemen
 }
 
 /** The whole new-game setup on the 3D page: the character (the hotel shape is the default, picked later in the suite). */
-export function runCharMaker3d(parent: HTMLElement, start: AvatarLook = START_LOOK): Promise<NewPlayerChoice> {
+export function runCharMaker3d(parent: HTMLElement, closed?: AbortSignal): Promise<NewPlayerChoice> {
   return new Promise((resolve) => {
-    let look: AvatarLook = { ...start };
+    let look: AvatarLook = { ...START_LOOK };
     const root = el('div', 'cm3d');
     root.setAttribute('role', 'dialog');
     root.setAttribute('aria-label', 'Make your character');
@@ -122,13 +122,10 @@ export function runCharMaker3d(parent: HTMLElement, start: AvatarLook = START_LO
     // FH-S (LF12 part, owner OK 14 Dec): ONE step; the hotel shape is the default here and picked later in the Room panel of
     // the empty suite (game/hotelShapePicker3d.ts).
     const hotelShape = shapesFor('hotel')[0]?.id ?? '';
-    const go = textButton(INTRO_TEXT.go, () => {
-      const clean = cleanDisplayName(name.value);
-      if (!clean) {
-        problem.textContent = INTRO_TEXT.nameMissing; // the line above already says the rule (start-up pass: one short line)
-        name.focus();
-        return;
-      }
+    let left = false;
+    const leave = (): void => {
+      if (left) return;
+      left = true;
       disposeThumbs();
       // INTRO POLISH: a warm fade into the tavern instead of a hard cut (the game builds under it; reduced motion = gone at once).
       root.classList.add('leaving');
@@ -137,6 +134,16 @@ export function runCharMaker3d(parent: HTMLElement, start: AvatarLook = START_LO
         preview.dispose();
         root.remove();
       }, 450);
+    };
+    closed?.addEventListener('abort', leave); // charMaker/earlyMaker3d.ts: there was a game after all
+    const go = textButton(INTRO_TEXT.go, () => {
+      const clean = cleanDisplayName(name.value);
+      if (!clean) {
+        problem.textContent = INTRO_TEXT.nameMissing; // the line above already says the rule (start-up pass: one short line)
+        name.focus();
+        return;
+      }
+      leave();
       // ONBOARD-1: a blank innName = the derived "<Name>'s Tavern" (configForChoice).
       resolve({ name: clean, innName: '', look, hotelShape });
     }, 'primary cm3d-go');

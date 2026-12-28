@@ -17,7 +17,7 @@ export interface QualitySettings {
   shadowMapSize: number;
   /** 0 = every candle and torch flame keeps its own light; N = N pooled lights follow the flames nearest the view (core/lightPool3d.ts). */
   lightPool: number;
-  /** 4.7: the sun's shadow map is redrawn only when a caster changed (core/shadowDirty3d.ts), and at most every Nth frame (2 = 30 Hz at 60 fps). */
+  /** 4.7: the sun's shadow map is redrawn at most every Nth frame (2 = 30 Hz at 60 fps), and at once after a change of room (core/stage.ts). */
   shadowEvery: number;
 }
 // Particles are not part of the tier: Settings > Effects already defaults to Light on a phone (core/particles3d.ts readEffects).
@@ -124,7 +124,7 @@ export function nextQualityPref(p: QualityPref): QualityPref {
 /**
  * FLAGS (2 Dec, default OFF until Medium / Low are judged on screen by the owner): with QUALITY_AUTO_ENABLED off, Auto = High on every
  * device and no probe (the game looks exactly as before; Medium / Low only when the player picks them in Settings). With
- * SHADOW_ON_CHANGE_ENABLED off the sun shadow is redrawn every frame as before (core/shadowDirty3d.ts unused).
+ * SHADOW_ON_CHANGE_ENABLED off the casters are not compared (core/shadowDirty3d.ts unused): High redraws the shadow every frame, Medium every 2nd.
  */
 export const QUALITY_AUTO_ENABLED = false;
 export const SHADOW_ON_CHANGE_ENABLED = false;

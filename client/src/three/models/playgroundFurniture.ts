@@ -42,8 +42,8 @@ interface Part {
   indices: string;
 }
 
-// FIRST LOAD 5 (28 Dec): the shapes are 200 KB (gzip) and few players own one at the start, so they are a file of their own, fetched with
-// the other places (game/lazyCode.ts), before the first picture when the save has one (main.ts), or when a room asks for one.
+// FIRST LOAD 5 (28 Dec): the shapes are 200 KB (gzip) and few players own one at the start, so they are a file of their own, fetched
+// before the first picture when the save has one (main.ts), or when a room asks for one.
 /** The pieces whose shape comes from that file. */
 export const PLAYGROUND_IDS: ReadonlySet<string> = new Set([
   'trophy_barrel_bronze', 'trophy_barrel_silver', 'trophy_barrel_gold', 'greedy_guts', 'minecart_bench', 'pit_prop_shelf',

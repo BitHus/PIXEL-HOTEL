@@ -77,6 +77,11 @@ const LAMP_RANK = [1, 2, 0] as const;
 
 const dusk = (l: Lamplit) => (l === 'hall' ? HALL : l ? LAMPLIT : ROOM);
 
+/** `framesSince` for "draw the shadows on the very next frame". */
+const SHADOW_NOW = 99;
+/** The room was not drawn for this long: its shadow map is old (ms). */
+const SHADOW_GAP_MS = 200;
+
 /** centre: the middle of the room in world units (the sun aims there). */
 export function createStage(host: HTMLElement, centre: THREE.Vector3): Stage {
   const quality = createQualityControl();
@@ -135,25 +140,29 @@ export function createStage(host: HTMLElement, centre: THREE.Vector3): Stage {
   const dirty = new ShadowDirty3d();
   const shadowStats = { frames: 0, redraws: 0 };
   let shadowPending = true;
-  let framesSince = 0;
+  let framesSince = SHADOW_NOW;
+  let drawnAt = 0;
   scene.onAfterRender = () => {
     renderer.shadowMap.autoUpdate = true;
   };
   scene.onBeforeRender = (_r, _s, camera) => {
     const now = performance.now();
     quality.probeFrame(now);
-    if (SHADOW_ON_CHANGE_ENABLED) updateShadowGate();
+    if (SHADOW_ON_CHANGE_ENABLED || quality.settings.shadowEvery > 1) updateShadowGate(now);
     if (!pool.size) return;
     camera.getWorldPosition(camAt);
     camera.getWorldDirection(camDir);
     const k = camDir.y < -1e-3 ? -camAt.y / camDir.y : 0;
     pool.update(camAt.x + camDir.x * k, camAt.z + camDir.z * k, now);
   };
-  const updateShadowGate = (): void => {
+  const updateShadowGate = (now: number): void => {
     renderer.shadowMap.autoUpdate = false;
     shadowStats.frames++;
-    shadowPending = dirty.changed(scene) || shadowPending;
+    // FIRST LOAD 6: with the change check off (it reads every caster) every frame counts as a change: Medium draws the shadows every 2nd frame.
+    shadowPending = !SHADOW_ON_CHANGE_ENABLED || dirty.changed(scene) || shadowPending;
     framesSince++;
+    if (now - drawnAt > SHADOW_GAP_MS) framesSince = SHADOW_NOW; // back from a run or a full panel: the old map shows another moment
+    drawnAt = now;
     if (shadowRedrawNow(shadowPending, framesSince, quality.settings.shadowEvery)) {
       renderer.shadowMap.needsUpdate = true;
       shadowStats.redraws++;
@@ -168,7 +177,7 @@ export function createStage(host: HTMLElement, centre: THREE.Vector3): Stage {
       sun.shadow.map?.dispose();
       sun.shadow.map = null;
       dirty.force();
-      framesSince = 99; // the new (empty) map is drawn on the very next frame
+      framesSince = SHADOW_NOW; // the new (empty) map is drawn on the very next frame
     }
     pool.setSize(q.lightPool);
   };
@@ -234,6 +243,7 @@ export function createStage(host: HTMLElement, centre: THREE.Vector3): Stage {
       return openAir;
     },
     setLamplit(on, spots) {
+      framesSince = SHADOW_NOW; // main.ts lightRoom sends this after every change of room: no frame with the last room's shadows
       if (on === lamplit && spots === lampSpots) return;
       lamplit = on;
       lampSpots = spots;
