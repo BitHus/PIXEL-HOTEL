@@ -1,5 +1,5 @@
 // THE STONE WATCHER, second step after build_stone_watcher.py: node pack_stone_watcher.mjs <raw.glb> <out.glb>
-// Same shape and picture, less file: three skinned parts (body with its texture; rags with the basket; cloak, both in plain point colours), normals
+// Same shape and picture, less file: four skinned parts (body with its texture; rags, basket and cloak in plain point colours), normals
 // in bytes, clips with only the frames that a straight line between their neighbours would miss, places and turns in shorts. All plain glTF (KHR_mesh_quantization).
 import { readFileSync, writeFileSync } from 'node:fs';
 import sharp from 'sharp';
@@ -82,11 +82,11 @@ const bump = await picture(bodyMat.normalTexture.index, 62, 512);
 out.materials.push({ name: 'steen', pbrMetallicRoughness: { baseColorTexture: { index: base }, metallicFactor: 0, roughnessFactor: 0.9 }, normalTexture: { index: bump } });
 out.materials.push({ name: 'doek', doubleSided: true, pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: 0.9 } });
 
-// ---- the three parts
+// ---- the four parts
 // He is 1.9 wide in the file, so every point fits in -1..1 as it is.
 const short = (x) => { if (Math.abs(x) > 1) throw new Error('too wide for shorts'); return Math.round(x * 32767); };
 const byte = (x) => Math.max(-127, Math.min(127, Math.round(x * 127)));
-for (const [name, from, textured] of [['body', ['Mesh_0'], true], ['rags', ['lappen', 'mand'], false], ['cloak', ['mantel', 'sjaal'], false]]) {
+for (const [name, from, textured] of [['body', ['Mesh_0'], true], ['rags', ['lappen'], false], ['basket', ['mand'], false], ['cloak', ['mantel', 'sjaal'], false]]) {
   const pos = [], nor = [], uv = [], ji = [], we = [], col = [], idx = [];
   for (const m of g.meshes.filter((x) => from.includes(x.name))) for (const p of m.primitives) {
     const at = pos.length / 3;

@@ -54,8 +54,8 @@ try {
   await page.waitForSelector('.exit-buttons', { timeout: 20000 });
   await page.waitForTimeout(500);
   await shot('stairs');
-  await page.locator('.exit-buttons .confirm-yes').first().tap();
-  await page.waitForFunction(() => { const r = window.__ph3d.api.state.run; return r.floor === r.maxFloors && r.status === 'active'; }, null, { timeout: 15000 });
+  await page.locator('.run-deeper').first().tap();
+  await page.waitForFunction(() => { const r = window.__ph3d.api.state.run; return r?.floor === r?.maxFloors && r.status === 'active'; }, null, { timeout: 15000 });
   await page.waitForTimeout(3500);
   // The player stands `dx, dy` from him (px); the others of the floor are put away, his room stays as it is made.
   const put = (o) => page.evaluate((o) => {
@@ -98,8 +98,8 @@ try {
     const cdp = await ctx.newCDPSession(page);
     const frames = [];
     cdp.on('Page.screencastFrame', (f) => { frames.push({ t: f.metadata.timestamp, d: f.data }); void cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }); });
-    await put({ dx: 0, dy: 110, wait: 800, fresh: true, hp: 60 });
-    await page.waitForTimeout(1200);
+    await put({ dx: 0, dy: 110, wait: 1800, hp: 60 });
+    await page.waitForTimeout(900);
     await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: 720, maxHeight: 1560 });
     const held = new Set();
     const keys = async (want) => {
@@ -109,14 +109,14 @@ try {
     const way = (x, y) => new Set([...(x > 0.38 ? ['d'] : x < -0.38 ? ['a'] : []), ...(y > 0.38 ? ['s'] : y < -0.38 ? ['w'] : [])]);
     const log = [];
     const t0 = Date.now();
-    let lastHp = 60, side = 1, was = '';
+    let lastHp = 60, side = 1, was = '', struck = 0, hpWas = 60;
     while (Date.now() - t0 < 70000) {
       const b = await boss();
       if (b.gone) break;
       const dx = b.p.x - b.x, dy = b.p.y - b.y, d = Math.hypot(dx, dy) || 1;
       if (b.p.hp < lastHp) log.push(`${((Date.now() - t0) / 1000).toFixed(1)}s hit for ${lastHp - b.p.hp} by ${b.move ?? was}`);
       lastHp = b.p.hp;
-      if (b.w > 0 && b.move !== was) { log.push(`${((Date.now() - t0) / 1000).toFixed(1)}s ${b.move} (phase ${b.phase})`); side = -side; }
+      if (b.w > 0 && b.move !== was) { log.push(`${((Date.now() - t0) / 1000).toFixed(1)}s ${b.move} (phase ${b.phase})`); side = -side; struck = 0; }
       was = b.w > 0 ? b.move : '';
       if (b.w > 0 && b.move === 'slam') {
         if (d < 80) { await keys(way(dx / d, dy / d)); if (b.w <= 200 && d < 72) await page.keyboard.press(' '); } else await keys(new Set());
@@ -124,10 +124,12 @@ try {
         const [fx, fy, locked] = b.dir ?? [0, 1, false];
         const inside = d < 70 && (dx * fx + dy * fy) / d > 0.55;
         if (locked && inside) { await keys(way(-fy * side + (dx / d) * 0.4, fx * side + (dy / d) * 0.4)); if (b.w <= 200) await page.keyboard.press(' '); } else await keys(new Set());
-      } else if (b.stuck > 250) {
-        if (d > 38) await keys(way(-dx / d, -dy / d)); else await keys(new Set(['f']));
-      } else if (d > 44) await keys(way(-dx / d, -dy / d));
+      } else if (b.stuck > 250 && struck < 1) {
+        // A careful player: one blow per opening, so the film shows all he can do.
+        if (d > 38) await keys(way(-dx / d, -dy / d)); else { await keys(new Set()); await page.keyboard.press('f'); if (b.hp < hpWas) struck++; }
+      } else if (d > 60) await keys(way(-dx / d, -dy / d));
       else await keys(new Set());
+      hpWas = b.hp;
       await page.waitForTimeout(25);
     }
     await keys(new Set());

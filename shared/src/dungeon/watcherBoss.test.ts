@@ -1,7 +1,7 @@
 // THE STONE WATCHER (bossPhases.ts, run.watcher): the king's floor, hp and loot with two blows of his own: a slam (circle) and a sweep (cone).
 import { describe, expect, it } from 'vitest';
 import {
-  BOSS_AFTER_OPEN_MS, BOSS_OPEN_MS, BOSS_PATTERN, BOSS_SLAM_HIT, BOSS_SLAM_RADIUS_PX, BOSS_SLAM_WINDUP_MS, BOSS_STAGGER_MS, DODGE_SAFE_MS, ENEMIES, FIGHT2_STOP_PX,
+  BOSS_AFTER_OPEN_MS, BOSS_OPEN_MS, BOSS_PATTERN, BOSS_SLAM_HIT, BOSS_SLAM_RADIUS_PX, BOSS_SLAM_WINDUP_MS, BOSS_STAGGER_MS, ENEMIES, FIGHT2_STOP_PX,
   PLAYER_DUNGEON_SPEED, SWEEP_ARC_DEG, SWEEP_REACH_PX, WATCHER_ONE_IN, WATCHER_PATTERN, WATCHER_SWEEP_HIT, WATCHER_SWEEP_LOCK_MS, WATCHER_SWEEP_WINDUP_MS, type BossMoveId,
 } from '../config.ts';
 import { seededRng } from '../rng.ts';
@@ -102,7 +102,7 @@ describe('his blows', () => {
 
   it('a roll goes through both', () => {
     for (const n of [0, 1]) {
-      const { ev } = land(n, 30, 0, [{ t: 'dodge', dx: -1, dy: 0 }], Math.min(100, DODGE_SAFE_MS - 100));
+      const { ev } = land(n, 30, 0, [{ t: 'dodge', dx: 0, dy: 1 }]);
       expect(hurt(ev), String(n)).toEqual([]);
       expect(ev.some((e) => e.t === 'dodged')).toBe(true);
     }

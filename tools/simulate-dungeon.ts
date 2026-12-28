@@ -182,6 +182,11 @@ function dodgeInput(run: DungeonRun, clickMs: number): DungeonInput | null {
   for (const e of run.enemies) {
     const b = e.boss;
     if (e.kind !== 'bone_king' || !b?.move || b.move === 'melee' || e.windupMs > clickMs + 100 || !bossMoveReaches(b.move, b, e, p)) continue;
+    if (b.move === 'sweep' && e.move) {
+      // The watcher's arm: to the nearest side of its cone, as his hint says (straight back ends inside its reach).
+      const side = (p.x - e.x) * -e.move.dy + (p.y - e.y) * e.move.dx >= 0 ? 1 : -1;
+      return { t: 'dodge', dx: -e.move.dy * side, dy: e.move.dx * side };
+    }
     const from = b.move === 'slam' ? (b.at ?? e) : ((b.spots ?? []).find((s) => distance(s, p) <= 40) ?? e);
     const d = distance(from, p);
     return d > 1 ? { t: 'dodge', dx: (p.x - from.x) / d, dy: (p.y - from.y) / d } : { t: 'dodge', dx: 1, dy: 0 };

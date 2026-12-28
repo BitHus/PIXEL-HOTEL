@@ -58,9 +58,9 @@ export const WATCHER_ENABLED = true;
 export const WATCHER_ONE_IN = 3;
 /** SWEEP: one arm through the cone of a skeleton's sweep (SWEEP_REACH_PX, SWEEP_ARC_DEG). It turns with you until the lock, then the way is fixed:
  *  walk behind his arm or roll. Starts from ATTACK_REACH like his slam. Parry makes it longer, like the king's blow. */
-export const WATCHER_SWEEP_WINDUP_MS = 900;
+export const WATCHER_SWEEP_WINDUP_MS = 1000;
 export const WATCHER_SWEEP_LOCK_MS = 600;
-export const WATCHER_SWEEP_HIT: readonly [number, number] = [5, 7];
+export const WATCHER_SWEEP_HIT: readonly [number, number] = [4, 6];
 /** His blows per phase, in turn. */
 export const WATCHER_PATTERN: { readonly 1: readonly BossMoveId[]; readonly 2: readonly BossMoveId[]; readonly 3: readonly BossMoveId[] } = {
   1: ['slam', 'sweep'],

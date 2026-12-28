@@ -1,7 +1,7 @@
 // THE STONE WATCHER (28 Dec; rules: shared/src/dungeon/bossPhases.ts run.watcher). His body comes from a file of 425 KB that is fetched only on a
 // trip that has him, from the moment you go in (crypt3d.ts), so it lies ready long before his floor. Made by art-src/blender/build_stone_watcher.py
 // (Meshy's body and bones, our own cloak, basket and movements) and pack_stone_watcher.mjs. If the file cannot be fetched, the Bone King stands in.
-// Three parts: the body (its picture), the rags with the basket and the cloak (plain colours). The rags fall in phase 2, the cloak in phase 3:
+// Four parts: the body (its picture), the shoulder rags, the basket and the cloak (plain colours). Rags and basket fall in phase 2, the cloak in phase 3:
 // they hang under the names of the king's armour, so boss3d.ts hides and drops them as it does his.
 import * as THREE from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
@@ -58,14 +58,14 @@ export function watcherSkin({ scene, animations }: Pick<GLTF, 'scene' | 'animati
     jelly.roughness = 0.9;
     jelly.side = THREE.DoubleSide;
     jelly.color.setScalar(TONE);
-    for (const [mesh, piece] of [[body, null], [part('rags'), 'pauldron_l'], [part('cloak'), 'breastplate']] as const) {
+    for (const [mesh, piece, lies] of [[body, null, 'y'], [part('rags'), 'pauldron_l', 'y'], [part('basket'), 'pauldron_r', 'z'], [part('cloak'), 'breastplate', 'z']] as const) {
       mesh.material = piece ? jelly : lit;
       mesh.userData.layer = piece ? 'jelly' : 'lit';
       mesh.frustumCulled = false;
       if (!piece) continue;
       const joint = new THREE.Group();
       joint.name = armorJoint(piece);
-      joint.userData.lies = 'z';
+      joint.userData.lies = lies; // the basket and the cloak come to lie on their backs
       mesh.parent!.add(joint);
       joint.add(mesh);
     }

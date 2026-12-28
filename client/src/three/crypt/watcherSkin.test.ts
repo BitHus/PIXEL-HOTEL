@@ -58,12 +58,12 @@ function blow(m: Mob, act: 'slam' | 'sweep', each?: (k: number) => void): number
 }
 
 describe('the Stone Watcher', () => {
-  it('is a small file with six clips, and three draw calls', () => {
+  it('is a small file with six clips, and four draw calls', () => {
     expect(readFileSync(FILE).length).toBeLessThan(440_000);
     const m = make();
     const meshes: THREE.SkinnedMesh[] = [];
     m.root.traverse((o) => { if (o instanceof THREE.SkinnedMesh) meshes.push(o); });
-    expect(meshes).toHaveLength(3);
+    expect(meshes).toHaveLength(4);
     expect(meshes.reduce((n, o) => n + o.geometry.index!.count / 3, 0)).toBeLessThan(7200);
     expect(top(m)).toBeGreaterThan(1.8);
     expect(Math.min(...points(m).map((v) => v.y))).toBeGreaterThan(-0.05);
@@ -159,16 +159,16 @@ describe('the Stone Watcher', () => {
     fx.drop(m.root, BOSS_ARMOR_PIECES[2], false);
     fx.drop(m.root, BOSS_ARMOR_PIECES[3], false);
     const pieces = scene.getObjectByName('crypt-boss-fx')!.children.filter((o) => o instanceof THREE.Group);
-    expect(pieces).toHaveLength(2);
+    expect(pieces).toHaveLength(3);
     scene.updateMatrixWorld(true);
-    const first = new THREE.Box3().setFromObject(pieces[1]!, true);
+    const first = new THREE.Box3().setFromObject(pieces[2]!, true);
     expect(first.getCenter(new THREE.Vector3()).distanceTo(hung.getCenter(new THREE.Vector3()))).toBeLessThan(0.1);
     for (let i = 0; i < 80; i++) fx.update(0.03, run, () => m.root);
-    for (const p of ['pauldron_l', 'breastplate']) expect(m.root.getObjectByName(armorJoint(p))!.visible).toBe(false);
+    for (const p of ['pauldron_l', 'pauldron_r', 'breastplate']) expect(m.root.getObjectByName(armorJoint(p))!.visible).toBe(false);
     for (const o of pieces) {
       const box = new THREE.Box3().setFromObject(o, true);
       expect(box.min.y).toBeCloseTo(0.015, 2);
-      expect(box.max.y).toBeLessThan(1);
+      expect(box.max.y).toBeLessThan(0.85);
     }
     m.dispose();
   });
