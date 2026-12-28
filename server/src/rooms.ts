@@ -165,13 +165,13 @@ export function hostOpen(db: Db, hostId: number, now: number): boolean {
   return row !== undefined && !isBanned(row.b, now) && !roomsLocked(db, hostId, now);
 }
 
-/**
- * S14: the view as a visitor gets it. The name is the host's PUBLIC name (the one in the save follows no staff-name rule: "Admin"); without
- * one the save's name when it passes that rule. savedAt is 0: it told every visitor when the host last played.
- */
+/** S14: the host's name for others: the PUBLIC name (the one in the save follows no staff-name rule: "Admin"); without one the save's name when it passes that rule. */
+const hostName = (db: Db, hostId: number, saveName: string): string =>
+  getPublicName(db, hostId) ?? (newPublicNameProblem(saveName) === 'reserved' ? FALLBACK_NAME : saveName);
+
+/** The view as a visitor gets it. savedAt is 0: it told every visitor when the host last played. */
 function servedView(db: Db, hostId: number, view: RoomView): RoomView {
-  const name = getPublicName(db, hostId) ?? (newPublicNameProblem(view.owner.name) === 'reserved' ? FALLBACK_NAME : view.owner.name);
-  return { ...view, owner: { ...view.owner, name }, savedAt: 0 };
+  return { ...view, owner: { ...view.owner, name: hostName(db, hostId, view.owner.name) }, savedAt: 0 };
 }
 
 /** The room behind a code for this visitor, or null: unknown code, a room made private, a deleted or banned host, or a visitor the host blocked (all look the same). */
@@ -198,19 +198,19 @@ export interface PublicRoom {
   owner: string;
   kind: string;
   stars: number;
-  updatedAt: number;
 }
 
 /** One page of the Rooms board (public rooms only; rooms of hosts who blocked the viewer are left out). */
 export function listPublic(db: Db, viewerId: number, page: number, sort: 'new' | 'stars', now: number): { rooms: PublicRoom[]; page: number; more: boolean } {
-  const order = sort === 'stars' ? 'stars DESC, updated_at DESC' : 'updated_at DESC';
+  // By when the door was first opened, not by updated_at: that is the host's last save, so the order would tell who played last.
+  const order = sort === 'stars' ? 'stars DESC, shared_at DESC' : 'shared_at DESC';
   const rows = db.prepare(
-    `SELECT code, title, owner_name AS owner, kind, stars, updated_at AS updatedAt FROM room_shares s
+    `SELECT account_id AS host, code, title, owner_name AS owner, kind, stars FROM room_shares s
      WHERE visibility = 'listed' AND ${KIND_SQL} AND NOT EXISTS (SELECT 1 FROM visit_blocks b WHERE b.owner_id = s.account_id AND b.blocked_id = ?)
        AND NOT EXISTS (SELECT 1 FROM accounts a WHERE a.id = s.account_id AND a.banned_until > ?)
      ORDER BY ${order}, code LIMIT ? OFFSET ?`,
-  ).all(...VISITABLE_KINDS, viewerId, now, PUBLIC_PAGE_SIZE + 1, page * PUBLIC_PAGE_SIZE) as PublicRoom[];
-  return { rooms: rows.slice(0, PUBLIC_PAGE_SIZE), page, more: rows.length > PUBLIC_PAGE_SIZE };
+  ).all(...VISITABLE_KINDS, viewerId, now, PUBLIC_PAGE_SIZE + 1, page * PUBLIC_PAGE_SIZE) as (PublicRoom & { host: number })[];
+  return { rooms: rows.slice(0, PUBLIC_PAGE_SIZE).map(({ host, ...r }) => ({ ...r, owner: hostName(db, host, r.owner) })), page, more: rows.length > PUBLIC_PAGE_SIZE };
 }
 
 /** SEND OUT (27 Dec): the owner blocks (or unblocks) a player from all their rooms, by PUBLIC NAME only (S8: a login name would show, in listBlocks, whose it is). An unknown name says so: the host must not think somebody is out who is not. */

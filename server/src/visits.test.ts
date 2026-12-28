@@ -1,6 +1,7 @@
 // Visits (PLAN-ONLINE P2): private by default, visit codes, the public list, the read-only room view (leak tests), block and report,
 // rate limits and abuse cases. Time is driven by `now`.
 
+import { request } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -349,7 +350,9 @@ describe('the public list', () => {
     expect(list).toMatchObject({ page: 0, more: false });
     expect(list.rooms).toHaveLength(1);
     expect(list.rooms[0]).toMatchObject({ code: pub.code, title: 'The Barrel', owner: 'Ada', kind: 'hotel' });
-    expect(Object.keys(list.rooms[0]!).sort()).toEqual(['code', 'kind', 'owner', 'stars', 'title', 'updatedAt']);
+    expect(Object.keys(list.rooms[0]!).sort()).toEqual(['code', 'kind', 'owner', 'stars', 'title']); // not when the host last played
+    claimPublicName(db, accountOf('HostA'), 'Cosy Corner');
+    expect(listPublic(db, 0, 0, 'new', now).rooms.map((r) => r.owner)).toEqual(['Cosy Corner']);
     expect(JSON.stringify(list)).not.toContain('HostA'); // the login name is not the display name
     expect((await get(c, `/api/visit/${pub.code}`)).status).toBe(200);
   });
@@ -370,10 +373,14 @@ describe('the public list', () => {
       expect(putSave(db, id, hostSave(now), now, 10).ok).toBe(true);
       expect(setShare(db, id, { roomId: roomIdOf('hotel'), visibility: 'listed' }, now + i).ok).toBe(true);
     }
-    const p0 = await json<{ rooms: { updatedAt: number }[]; more: boolean }>(await get(viewer, '/api/rooms/public?page=0'));
+    const p0 = await json<{ rooms: { code: string }[]; more: boolean }>(await get(viewer, '/api/rooms/public?page=0'));
     expect(p0.rooms).toHaveLength(PUBLIC_PAGE_SIZE);
     expect(p0.more).toBe(true);
-    expect(p0.rooms[0]!.updatedAt).toBeGreaterThan(p0.rooms[1]!.updatedAt);
+    const newest = (db.prepare('SELECT code FROM room_shares ORDER BY shared_at DESC').all() as { code: string }[]).map((r) => r.code);
+    expect(p0.rooms.map((r) => r.code)).toEqual(newest.slice(0, PUBLIC_PAGE_SIZE));
+    // A save of the oldest one does not move it up.
+    db.prepare('UPDATE room_shares SET updated_at = ? WHERE code = ?').run(now + 999, newest.at(-1));
+    expect(listPublic(db, 0, 0, 'new', now).rooms[0]!.code).toBe(newest[0]);
     const p1 = await json<{ rooms: unknown[]; more: boolean; page: number }>(await get(viewer, '/api/rooms/public?page=1&sort=stars'));
     expect(p1).toMatchObject({ page: 1, more: false });
     expect(p1.rooms).toHaveLength(3);
@@ -490,6 +497,27 @@ describe('abuse cases', () => {
     now += 86_400_000;
     expect(await report('next day')).toBe(200);
     expect(notes()).toHaveLength(4);
+  });
+  it('D8: reports sent at the same moment cannot pass the day limit together', async () => {
+    const a = await host();
+    const b = await register('Visitor');
+    const s = await share(a, { roomId: roomIdOf('hotel'), visibility: 'open' });
+    const report = async () => (await send('POST', b, '/api/visit/report', { code: s.code, kind: 'room' })).status;
+    for (let i = 0; i < 18; i++) {
+      tick();
+      expect(await report()).toBe(200);
+    }
+    tick();
+    // The heads of five requests arrive first (all past the first checks), then their bodies.
+    const text = JSON.stringify({ code: s.code, kind: 'other', note: 'x' });
+    const reqs = Array.from({ length: 5 }, () => {
+      const r = request(`${base}/api/visit/report`, { method: 'POST', headers: { authorization: `Bearer ${b}`, 'content-length': text.length } });
+      r.flushHeaders();
+      return { r, code: new Promise<number>((res, rej) => r.on('response', (x) => (x.resume(), res(x.statusCode ?? 0))).on('error', rej)) };
+    });
+    await new Promise((r) => setTimeout(r, 200));
+    for (const { r } of reqs) r.end(text);
+    expect((await Promise.all(reqs.map((x) => x.code))).sort()).toEqual([200, 200, 429, 429, 429]);
   });
   it('an unreadable save leaves the door, code and title; a room gone from a readable save closes it', async () => {
     const a = await host();

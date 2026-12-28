@@ -29,6 +29,13 @@ export class RateLimiter {
     return true;
   }
 
+  /** Takes back one hit counted at `at` (a place kept before slow work that then failed). */
+  giveBack(key: string, at: number): void {
+    const hits = this.hits.get(key);
+    const i = hits?.lastIndexOf(at) ?? -1;
+    if (i >= 0) hits!.splice(i, 1);
+  }
+
   /** True when the key is at its limit right now (nothing is counted). */
   blocked(key: string, now: number): boolean {
     return (this.hits.get(key) ?? []).filter((t) => now - t < this.windowMs).length >= this.max;

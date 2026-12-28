@@ -229,7 +229,6 @@ export interface PublicRoom {
   owner: string;
   kind: string;
   stars: number;
-  updatedAt: number;
 }
 /** GET rooms/public?page=N&sort=new|stars answer (20 per page). */
 export interface PublicRoomsPage {

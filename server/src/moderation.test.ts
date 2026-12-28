@@ -208,6 +208,19 @@ describe('open public use: register caps over HTTP', () => {
     expect((await reg(base, 'User2', '10.0.0.2')).status).toBe(201);
   });
 
+  it('sign-ups at the same moment cannot pass the hourly limit together; one that fails gives its place back', async () => {
+    const { base, db } = await serve({ PB_REGISTER_PER_HOUR: '2', PB_BCRYPT_COST: '10', PB_AUTH_BUSY_MAX: '8' });
+    const codes = await Promise.all([1, 2, 3, 4, 5].map(async (i) => (await reg(base, `User${i}`, `10.0.0.${i}`)).status));
+    expect(codes.sort()).toEqual([201, 201, 429, 429, 429]);
+    expect(db.prepare('SELECT COUNT(*) AS n FROM accounts').get()).toEqual({ n: 2 });
+    const l = new RateLimiter(1, 1000);
+    expect([l.take('a', 5), l.take('a', 6)]).toEqual([true, false]);
+    l.giveBack('a', 6); // was never counted
+    expect(l.take('a', 7)).toBe(false);
+    l.giveBack('a', 5);
+    expect(l.take('a', 7)).toBe(true);
+  });
+
   it('S11: one IPv6 network counts as one address', async () => {
     const { base } = await serve({});
     const codes: number[] = [];

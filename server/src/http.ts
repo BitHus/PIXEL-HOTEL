@@ -194,11 +194,18 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
       if (config.invite !== '' && !inviteMatches(body.invite, config.invite)) throw new HttpError(403, 'bad_invite');
       const count = (db.prepare('SELECT COUNT(*) AS n FROM accounts WHERE is_guest = 0').get() as { n: number }).n;
       if (count >= config.accountsMax || diskLow()) throw new HttpError(503, 'server_full');
-      // S11: only accounts really made count (wrong input from many addresses closed sign-up for everyone).
-      if (registerAll.blocked('all', t)) throw new HttpError(429, 'rate_limited');
-      const r = await withAuthSlot(() => registerAccount(db, { username: body.username, password: body.password, age13: body.age13 }, config.bcryptCost, t));
+      // S11: only accounts really made count (wrong input from many addresses closed sign-up for everyone). The place is kept before the
+      // slow hash, so sign-ups at the same moment cannot pass the limit together, and given back when no account came of it.
+      if (!registerAll.take('all', t)) throw new HttpError(429, 'rate_limited');
+      let made = false;
+      let r: Awaited<ReturnType<typeof registerAccount>>;
+      try {
+        r = await withAuthSlot(() => registerAccount(db, { username: body.username, password: body.password, age13: body.age13 }, config.bcryptCost, t));
+        made = r.ok;
+      } finally {
+        if (!made) registerAll.giveBack('all', t);
+      }
       if (!r.ok) throw new HttpError(r.error === 'username_taken' ? 409 : 400, r.error);
-      registerAll.take('all', t);
       const token = createSession(db, r.accountId, hashIp(ip, config.ipKey), config.sessionDays, t);
       return send(res, 201, { token, username: body.username }, origin);
     }
@@ -440,8 +447,11 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
     }
 
     if (path === '/api/visit/report' && method === 'POST') {
-      if (!reportPerAccount.take(me, t) || reportPerAccountDay.blocked(me, t)) throw new HttpError(429, 'rate_limited');
-      const r = addReport(db, who.accountId, parseJson(await readBody(req, SMALL_BODY_MAX)), t, (code) => recentVisits.find(who.accountId, code, t));
+      if (!reportPerAccount.take(me, t)) throw new HttpError(429, 'rate_limited');
+      const body = parseJson(await readBody(req, SMALL_BODY_MAX));
+      // After the body: from here to the count nothing waits, so reports sent at the same moment cannot pass the day limit together.
+      if (reportPerAccountDay.blocked(me, t)) throw new HttpError(429, 'rate_limited');
+      const r = addReport(db, who.accountId, body, t, (code) => recentVisits.find(who.accountId, code, t));
       if (!r.ok) throw new HttpError(r.error === 'no_room' ? 404 : 400, r.error);
       reportPerAccountDay.take(me, t);
       return send(res, 200, { ok: true }, origin);
