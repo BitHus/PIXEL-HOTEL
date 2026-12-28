@@ -56,6 +56,9 @@ export interface RunSteer {
   readonly steering: boolean;
   /** The walk was cut short (a blow): the next update sends the goal at once. */
   again(): void;
+  /** By-place steering shares the same deferred stop as the floating stick and keys. */
+  stop(): void;
+  cancelStop(): void;
   /** Forget a steer without sending anything (the run ended). */
   reset(): void;
 }
@@ -72,6 +75,7 @@ export function createRunSteer(h: RunSteerHooks): RunSteer {
   addEventListener('blur', () => keys.clear());
   const toCam = new THREE.Vector3();
   let steering = false;
+  let stopping = false;
   let lastSend = -Infinity;
   let lastDir: Point = { x: 0, y: 0 };
   let dir: Point | null = null;
@@ -79,9 +83,14 @@ export function createRunSteer(h: RunSteerHooks): RunSteer {
     steering = false;
     dir = null;
     lastSend = -Infinity;
-    if (!h.wait?.()) h.send({ ...h.pos() });
+    stopping = !!h.wait?.();
+    if (!stopping) h.send({ ...h.pos() });
   };
   return {
+    stop,
+    cancelStop() {
+      stopping = false;
+    },
     get dir() {
       return dir;
     },
@@ -92,6 +101,7 @@ export function createRunSteer(h: RunSteerHooks): RunSteer {
       lastSend = -Infinity;
     },
     reset() {
+      stopping = false;
       steering = false;
       dir = null;
       lastSend = -Infinity;
@@ -104,9 +114,10 @@ export function createRunSteer(h: RunSteerHooks): RunSteer {
       const v = s.m > 0 ? s : { x: k.x, y: k.y, m: Math.hypot(k.x, k.y) };
       if (!grid || !h.enabled() || v.m === 0) {
         if (!h.enabled()) keys.clear();
-        if (steering) stop();
+        if (steering || stopping) stop();
         return;
       }
+      stopping = false;
       if (h.wait?.()) return;
       h.camera().getWorldDirection(toCam).negate();
       const g = groundDir(v.x, v.y, toCam.x, toCam.z);

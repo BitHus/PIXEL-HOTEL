@@ -42,7 +42,7 @@ import { createEnemyHold } from '../crypt/enemyHold.ts';
 import { blowComing, blowDue } from '../crypt/holdBlow.ts';
 import { RunGap } from '../core/runGap.ts';
 import type { RunBarSource } from '../game/runSlots.ts';
-import { aheadDig, digRefused, enemyInReach } from './mineReach.ts';
+import { aheadDig, digOver, finishedDigCell, timedDigWaits, enemyInReach } from './mineReach.ts';
 import { playSwing, rollSquash, ROLL_ANIM_S } from '../crypt/runFeel3d.ts';
 import { type FeelKind, hitStopS, nextNudge, type Nudge, nudgeOffset, shakeAmp } from '../core/hitFeel.ts';
 import { haptic } from '../core/haptics3d.ts';
@@ -212,14 +212,13 @@ export function setupMine3d(h: Mine3dHooks) {
   const fight = createFightButtons3d(h.ui, 'mine', {
     attack: () => {
       const r = run;
-      pressBlow();
-      walkOn();
+
       // TWO THUMBS ACTION (crypt/actionAim.ts): the facing cone + 600 ms keep picks the enemy, else 'Use' (chest, or Down on the open
       // ladder within ACTION_USE_REACH: the rule goes one depth deeper), else dig ahead below.
       const thumbs = h.thumbs?.() ?? false;
       if (r && thumbs) {
         const e = aim.pick(r, r.timeMs + r.carryMs);
-        if (e) return input({ t: 'attack', id: e.id, hold: true });
+        if (e) return attack(e.id);
         if (useTarget(r)) return input({ t: 'use' });
       }
       // CONTROLS BY PLACE: with no enemy in reach the action button DIGS the block ahead (hold repeats on the pickaxe beat).
@@ -234,11 +233,11 @@ export function setupMine3d(h: Mine3dHooks) {
         }
         press = { kind: 'dig', cell, enemy: null, at: { x: 0, y: 0 }, aimAt: { x: 0, y: 0 }, via: null };
         actionDig = true;
-        refused = null;
+        finishedCell = null;
         sendDig(cell, true);
         return;
       }
-      input({ t: 'attack', hold: true });
+      attack();
     },
     release: () => {
       if (actionDig) {
@@ -276,7 +275,12 @@ export function setupMine3d(h: Mine3dHooks) {
   const pressBlow = (): void => {
     if (moving()) blowAt = performance.now();
   };
-  const blowWaits = (): boolean => run !== null && blowComing(run, performance.now() - blowAt);
+  const blowWaits = (): boolean => run !== null && (timedDigWaits(run) || blowComing(run, performance.now() - blowAt));
+  function attack(id?: number): void {
+    pressBlow();
+    walkOn();
+    input({ t: 'attack', ...(id === undefined ? {} : { id }), hold: true });
+  }
   /** A blow ends the walk: the stick's goal goes out again at once. */
   const walkOn = (): void => {
     steerer.again();
@@ -329,6 +333,8 @@ export function setupMine3d(h: Mine3dHooks) {
   let press: { kind: 'dig' | 'walk' | 'enemy'; cell: number | null; enemy: number | null; at: Screen; aimAt: Screen; via: number | null } | null = null;
   /** The last dig sent, judged on later updates: the rule dropped it without a swing = out of reach (#8). */
   let digWant: { cell: number; at: number } | null = null;
+  /** Run time of the last dig sent since the stick's goal: it cut that walk (digOver). */
+  let walkCutAt: number | null = null;
   let noReachToastAt = -Infinity;
   /** RUN 3D-3 #5: tick positions, drawn interpolated one tick behind the run clock. */
   const trail = new TickTrail();
@@ -345,8 +351,8 @@ export function setupMine3d(h: Mine3dHooks) {
   let aimDir = { x: 0, y: 1 };
   let actionDig = false;
   let lastDigSent = -Infinity;
-  /** The block that said no to this press: the hold does not ask it again. */
-  let refused: number | null = null;
+  /** The block that refused this press or flipped its lantern. */
+  let finishedCell: number | null = null;
   /** The zoom the mine applied to the rig so far (1 = none); a visit of the other kind moves it by the ratio. */
   let appliedZoom = 1;
   /** The run clock's own real time. */
@@ -409,6 +415,7 @@ export function setupMine3d(h: Mine3dHooks) {
     if (!run) return;
     lastDigSent = run.timeMs + run.carryMs;
     digWant = { cell, at: run.timeMs };
+    walkCutAt = run.timeMs;
     input({ t: 'click_dig', c: cell % run.map.cols, r: Math.floor(cell / run.map.cols), ...(tap ? { tap: true } : {}) });
   }
 
@@ -591,7 +598,7 @@ export function setupMine3d(h: Mine3dHooks) {
     else sample(u.run);
     h.popups.show(u.gains);
     effects(u.run);
-    refused = digRefused(u.run.events) ?? refused;
+    finishedCell = finishedDigCell(u.run.events) ?? finishedCell;
     for (const s of u.surprises ?? []) showPouch(s, u.run);
     judgeDig(u.run);
     hud.refresh(u.run);
@@ -1192,6 +1199,9 @@ export function setupMine3d(h: Mine3dHooks) {
     fight.show(false);
     fight.meaning(null);
     ring.show(null, 0, true);
+    stickAim = null;
+    walkCutAt = null;
+    blowAt = -Infinity;
     steerer.reset();
     rollAt = -1;
     me.c.root.scale.set(1, 1, 1);
@@ -1222,18 +1232,17 @@ export function setupMine3d(h: Mine3dHooks) {
     if (press.via !== null && !r.dig?.kinds[press.via]) press.via = null;
     // 27 DEC (play test: 6 s of holding Dig did nothing after the first rock): the BUTTON points at no spot, so its hold goes on with the
     // next rock at hand, as a fresh press would.
-    const lit = press.cell !== null && !r.player.pendingDig && (r.dig?.kinds[press.cell] ?? '').startsWith('lantern');
-    if (actionDig && press.cell !== null && (!r.dig?.kinds[press.cell] || lit || refused === (press.via ?? press.cell))) {
+    if (actionDig && press.cell !== null && (!r.dig?.kinds[press.cell] || finishedCell === (press.via ?? press.cell))) {
       const next = nextDig(r, true);
       if (next === null) return;
       press.cell = next;
       press.via = null;
-      refused = null;
+      finishedCell = null;
     }
     const aim = press.cell;
     if (aim === null || !r.dig?.kinds[aim]) return;
     const cell = press.via ?? aim;
-    if (cell === refused) return; // it said why once
+    if (cell === finishedCell) return; // it said why once
     const now = r.timeMs + r.carryMs;
     const p = r.player;
     if (p.pendingDig && p.targetDig === cell) return; // that swing is on its way
@@ -1247,8 +1256,10 @@ export function setupMine3d(h: Mine3dHooks) {
     if (!p) return;
     const key = steerCellChange(steerKey, p, DUNGEON_NAV_CELL);
     if (key === null) return;
+    steerer.cancelStop();
     steerKey = key;
     digWant = null;
+    walkCutAt = null;
     input({ t: 'click_point', x: p.x, y: p.y });
   }
 
@@ -1296,7 +1307,7 @@ export function setupMine3d(h: Mine3dHooks) {
       const r = run;
       if (!r || halted || r.status !== 'active') return true;
       steerKey = null;
-      refused = null;
+      finishedCell = null;
       const thumbs = h.thumbs?.() ?? false;
       const enemy = mobs.enemyAt(r, (v) => rig.toScreen(v), at, ENEMY_TAP_PX, fog.lit);
       if (enemy) {
@@ -1375,14 +1386,17 @@ export function setupMine3d(h: Mine3dHooks) {
         if (stickAim) {
           stickAim = null;
           steerKey = null;
-          if (!blowWaits()) input({ t: 'click_point', x: r.player.x, y: r.player.y });
+          steerer.stop();
         }
         return;
       }
       stickAim = stickScreenPoint(rig.toScreen(new THREE.Vector3(disp.x / U, 0.3, disp.y / U)), v, STICK_STEER_REACH);
       const g = floorPx(stickAim);
       if (g) aimDir = { x: g.x - disp.x, y: g.y - disp.y };
-      if (!blowWaits()) steer(stickAim);
+      if (blowWaits()) return;
+      // The doll stood still for the dig, so the steer point is still in the same cell: forget it, or it stands until the thumb moves.
+      if (walkCutAt !== null && digOver(r, walkCutAt)) steerKey = walkCutAt = null;
+      steer(stickAim);
     },
     turn: (d: 1 | -1) => rig.turn(d),
     drag: (dx: number) => rig.drag(dx),

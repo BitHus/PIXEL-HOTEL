@@ -1,6 +1,13 @@
 // ATTACK HELD WHILE YOU WALK (27 Dec): the stick sends a click_point every 100 ms and the rule ends a held attack on each one (made for a tap
 // on the floor). So while the button or the finger is down the client asks again when the weapon is ready. Pure: the rule keeps the pace.
-import { ATTACK_AUTO_REACH, attackTarget, isFoe, isRolling, PLAYER_ATTACK_REACH, type DungeonRun, type Enemy } from '@pixel-hotel/shared';
+import { ATTACK_AUTO_REACH, attackTarget, isFoe, isRolling, PLAYER_ATTACK_REACH, type DungeonInput, type DungeonRun, type Enemy } from '@pixel-hotel/shared';
+
+/** A hidden page can precede blur or pointercancel. Paused runs discard input, including releases. */
+export function pauseFight(clearHold: () => void, input: (i: DungeonInput) => void, pause: () => void): void {
+  clearHold();
+  input({ t: 'attack_release' });
+  pause();
+}
 
 type Run = Pick<DungeonRun, 'player' | 'enemies' | 'timeMs' | 'carryMs'>;
 

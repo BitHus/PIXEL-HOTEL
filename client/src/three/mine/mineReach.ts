@@ -3,6 +3,11 @@
 import { ATTACK_AUTO_REACH, DIG_REACH_PX, DUNGEON_BLOCK, getMineBlock, heartGuarded, isFoe, type DungeonRun } from '@pixel-hotel/shared';
 import { diggableCell } from './mineLayout.ts';
 
+/** A steering click would erase the timed tap. Wait through its ready tick, never through an approach walk. */
+export function timedDigWaits({ player, timeMs }: Pick<DungeonRun, 'player' | 'timeMs'>): boolean {
+  return !!player.pendingDig && !!player.pendingTimed && timeMs < player.pickReadyAt;
+}
+
 /** The diggable block beside the avatar (px position) on the way to `target`, or null (none: say it cannot be reached). */
 export function stepToward(run: DungeonRun, seen: ReadonlySet<number>, from: { x: number; y: number }, target: number): number | null {
   const cols = run.map.cols;
@@ -40,9 +45,9 @@ export function canBreak(run: DungeonRun, cell: number): boolean {
   return !(dig.cave && cell === dig.ladder && dig.guardian && run.enemies.some((e) => e.id === dig.guardian!.id && e.hp > 0));
 }
 
-/** The block that answered a dig with 'not like this' (a hold must not ask again), or null. */
-export function digRefused(events: DungeonRun['events']): number | null {
-  for (const e of events) if (e.t === 'dig_too_hard' || e.t === 'hollow_locked' || e.t === 'guardian_blocks') return e.cell;
+/** A refusal or confirmed lantern flip ends this hold on that cell. An ignored cooldown press has no event. */
+export function finishedDigCell(events: DungeonRun['events']): number | null {
+  for (const e of events) if (e.t === 'dig_too_hard' || e.t === 'hollow_locked' || e.t === 'guardian_blocks' || e.t === 'hollow_lantern') return e.cell;
   return null;
 }
 
@@ -105,4 +110,10 @@ const DIG_ANSWERS: ReadonlySet<string> = new Set(['dig', 'dig_broken', 'dig_too_
 export function digFate(run: Pick<DungeonRun, 'events' | 'timeMs' | 'player'>, want: { cell: number; at: number }): 'swung' | 'coming' | 'dropped' {
   if (run.events.some((e) => DIG_ANSWERS.has(e.t) && 'cell' in e && e.cell === want.cell)) return 'swung';
   return run.timeMs <= want.at || run.player.targetDig === want.cell ? 'coming' : 'dropped';
+}
+
+/** 28 DEC: every dig request empties the walk path, also one too early to swing (that one has no event). True once a dig sent at run time
+ *  `at` is over: no swing waits and nobody walks to the rock, so a stick that never moved may send its goal again. */
+export function digOver(run: Pick<DungeonRun, 'timeMs' | 'player'>, at: number): boolean {
+  return run.timeMs > at && !run.player.pendingDig && run.player.path.length === 0;
 }

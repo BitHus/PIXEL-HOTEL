@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { digCellCenter, DUNGEON_BLOCK, type DungeonRun, newCaveRun, seededRng, step } from '@pixel-hotel/shared';
-import { aheadDig, digFate, digRefused, stepToward } from './mineReach.ts';
+import { DIG_QUEUE_MS, digCellCenter, DUNGEON_BLOCK, DUNGEON_TICK_MS, type DungeonRun, newCaveRun, seededRng, step } from '@pixel-hotel/shared';
+import { aheadDig, digFate, digOver, finishedDigCell, stepToward, timedDigWaits } from './mineReach.ts';
 
 /** A 5 x 5 cave: all stone except the avatar's cell (2, 2). */
 function cave(open: [number, number][] = []): DungeonRun {
@@ -35,6 +35,17 @@ describe('stepToward (RUN 3D-3 #8)', () => {
 });
 
 describe('aheadDig (CONTROLS BY PLACE)', () => {
+  it('protects a queued beat from steering until the pick is ready', () => {
+    const r = newCaveRun({ seed: 3, xp: 0, gear: [], potions: 0, depth: 1 });
+    const player = { ...r.player, pendingDig: true, pendingTimed: true, pickReadyAt: 150 };
+    expect(timedDigWaits({ player, timeMs: 100 })).toBe(true);
+    expect(timedDigWaits({ player, timeMs: 150 })).toBe(false);
+    expect(timedDigWaits({ player: { ...player, pendingTimed: false }, timeMs: 100 })).toBe(false);
+  });
+  it('only advances past the lantern whose flip was confirmed, never on a cooldown miss', () => {
+    expect(finishedDigCell([])).toBeNull();
+    expect(finishedDigCell([{ t: 'hollow_lantern', cell: 13, lit: 2, total: 4 }])).toBe(13);
+  });
   const at = { x: 2.5 * DUNGEON_BLOCK, y: 2.5 * DUNGEON_BLOCK };
   it('picks the block in the stick direction, down when there is none', () => {
     const run = cave();
@@ -72,10 +83,10 @@ describe('aheadDig (CONTROLS BY PLACE)', () => {
     expect(kinds[held]).toBe('stone');
   });
   it('knows a refusal from a swing', () => {
-    expect(digRefused([{ t: 'dig_too_hard', cell: 4 }])).toBe(4);
-    expect(digRefused([{ t: 'guardian_blocks', cell: 5 }])).toBe(5);
-    expect(digRefused([{ t: 'hollow_locked', cell: 6 }])).toBe(6);
-    expect(digRefused([{ t: 'dig', cell: 7, hits: 1 }])).toBeNull();
+    expect(finishedDigCell([{ t: 'dig_too_hard', cell: 4 }])).toBe(4);
+    expect(finishedDigCell([{ t: 'guardian_blocks', cell: 5 }])).toBe(5);
+    expect(finishedDigCell([{ t: 'hollow_locked', cell: 6 }])).toBe(6);
+    expect(finishedDigCell([{ t: 'dig', cell: 7, hits: 1 }])).toBeNull();
   });
   it('never picks a lantern by itself off the line', () => {
     const floor = Array.from({ length: 25 }, (_, i) => [i % 5, Math.floor(i / 5)] as [number, number]);
@@ -124,5 +135,49 @@ describe('digFate (S27-3: "dig a way to it first" while standing beside the lock
     expect(digFate(run(100, null), { cell: 7, at: 100 })).toBe('coming');
     expect(digFate(run(150, 7), { cell: 7, at: 100 })).toBe('coming');
     expect(digFate(run(150, null), { cell: 7, at: 100 })).toBe('dropped');
+  });
+});
+
+describe('digOver (28 Dec: Dig with a still stick left the doll standing)', () => {
+  /** Beside a plain stone, with the pickaxe ready at `pickReadyAt`, walking somewhere. */
+  const start = (pickReadyAt: number): { r: DungeonRun; cell: number } => {
+    const base = newCaveRun({ seed: 3, xp: 0, gear: [], potions: 0, depth: 1 });
+    const { cols, blocks } = base.map;
+    const kinds = base.dig!.kinds;
+    const side = blocks.findIndex((b, i) => b === 'floor' && i % cols > 0 && kinds[i + 1] === 'stone');
+    const at = digCellCenter(side, cols);
+    const r = { ...base, enemies: [], dig: { ...base.dig!, hazards: [] }, player: { ...base.player, ...at, pickReadyAt, path: [{ x: at.x, y: at.y + 1 }] } };
+    return { r, cell: side + 1 };
+  };
+  const dig = (r: DungeonRun, cell: number): DungeonRun =>
+    step(r, [{ t: 'click_dig', c: cell % r.map.cols, r: Math.floor(cell / r.map.cols), tap: true }], 0, seededRng(1));
+  const tick = (r: DungeonRun): DungeonRun => step(r, [], DUNGEON_TICK_MS, seededRng(1));
+
+  it('a swing that landed: the walk was cut, so the stick sends its goal again after the tick', () => {
+    const { r, cell } = start(0);
+    const hit = dig(r, cell);
+    expect(hit.player.path).toEqual([]);
+    expect(digOver(hit, r.timeMs)).toBe(false);
+    expect(digOver(tick(hit), r.timeMs)).toBe(true);
+  });
+  it('a queued swing waits for its beat, then lets go', () => {
+    const { r, cell } = start(DIG_QUEUE_MS);
+    let run = tick(dig(r, cell));
+    expect(run.player.pendingDig).toBe(true);
+    expect(digOver(run, r.timeMs)).toBe(false);
+    for (let i = 0; i < 4 && run.player.pendingDig; i++) run = tick(run);
+    expect(run.player.pendingDig).toBe(false);
+    expect(digOver(run, r.timeMs)).toBe(true);
+  });
+  it('a tap too early to queue also cut the walk, and has no event: the stick goes on all the same', () => {
+    const { r, cell } = start(5000);
+    const run = tick(dig(r, cell));
+    expect(run.player.pendingDig).toBe(false);
+    expect(run.player.path).toEqual([]);
+    expect(digOver(run, r.timeMs)).toBe(true);
+  });
+  it('never cuts the last steps to a rock out of reach', () => {
+    const run = { timeMs: 100, player: { pendingDig: false, path: [{ x: 1, y: 1 }] } } as unknown as DungeonRun;
+    expect(digOver(run, 50)).toBe(false);
   });
 });

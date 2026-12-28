@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { PerspectiveCamera } from 'three';
 import type { NavGrid } from '@pixel-hotel/shared';
 import { stickVec } from './moveMode.ts';
-import { dirTurn, RUN_LOOK_PX, RUN_RESEND_MS, runSteerGoal, steerDue } from './runSteer.ts';
+import { createRunSteer, dirTurn, RUN_LOOK_PX, RUN_RESEND_MS, runSteerGoal, steerDue } from './runSteer.ts';
 
 // 6 x 3 cells of 16 px, a wall column at c = 4.
 const grid = (): NavGrid => {
@@ -11,6 +12,45 @@ const grid = (): NavGrid => {
 };
 
 describe('runSteer', () => {
+  it('retries a released stick once at the current position, unless movement resumes or the run ends', () => {
+    vi.stubGlobal('addEventListener', vi.fn());
+    try {
+      let held = true;
+      let waiting = false;
+      const pos = { x: 24, y: 24 };
+      const send = vi.fn();
+      const steer = createRunSteer({
+        stick: () => ({ x: 1, y: 0, m: held ? 1 : 0 }), camera: () => new PerspectiveCamera(),
+        grid, pos: () => pos, enabled: () => true, wait: () => waiting, send,
+      });
+      steer.update(0);
+      held = false;
+      waiting = true;
+      steer.update(10);
+      expect(steer.steering).toBe(false);
+      expect(send).toHaveBeenCalledTimes(1);
+      pos.x += 2;
+      waiting = false;
+      steer.update(30);
+      steer.update(40);
+      expect(send).toHaveBeenCalledTimes(2);
+      expect(send).toHaveBeenLastCalledWith(pos);
+      waiting = true;
+      steer.stop(); // By place
+      steer.cancelStop();
+      waiting = false;
+      steer.update(50);
+      expect(send).toHaveBeenCalledTimes(2);
+      waiting = true;
+      steer.stop();
+      steer.reset();
+      waiting = false;
+      steer.update(60);
+      expect(send).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
   it('turn angle', () => {
     expect(dirTurn({ x: 1, y: 0 }, { x: 1, y: 0 })).toBe(0);
     expect(dirTurn({ x: 1, y: 0 }, { x: 0, y: 1 })).toBeCloseTo(Math.PI / 2);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type DungeonInput, type DungeonRun, newCaveRun, seededRng, step } from '@pixel-hotel/shared';
 import { createEnemyHold } from './enemyHold.ts';
-import { blowComing, blowDue } from './holdBlow.ts';
+import { blowComing, blowDue, pauseFight } from './holdBlow.ts';
 
 /** A real run with one tough slime `d` px to the right. */
 function run(d: number): DungeonRun {
@@ -12,6 +12,19 @@ function run(d: number): DungeonRun {
 const stand = (r: DungeonRun): DungeonInput => ({ t: 'click_point', x: r.player.x, y: r.player.y });
 
 describe('attack held while the stick steers', () => {
+  it('hidden before blur releases both the button and the run before pause discards input', () => {
+    const rng = seededRng(1);
+    let r = step(run(20), [{ t: 'attack', hold: true }], 0, rng);
+    expect(r.player.attackHold).toBe(true);
+    let held = true;
+    let paused = false;
+    pauseFight(() => { held = false; }, (i) => {
+      if (!paused) r = step(r, [i], 0, rng);
+    }, () => { paused = true; });
+    expect(paused).toBe(true);
+    expect(held).toBe(false);
+    expect(r.player.attackHold).toBe(false);
+  });
   it('a finger on an enemy: the blows go on although every goal ends the hold', () => {
     let r = run(20);
     let hits = 0;

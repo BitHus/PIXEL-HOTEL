@@ -57,6 +57,7 @@ import {
   chains,
   boughtBlockGemReturn,
   walletBySource,
+  walletWithMeasuredMine,
   walletGemsPerHour,
   walletBiggestShare,
   expectedDistinct,
@@ -136,6 +137,11 @@ for (const stage of STAGES) {
   console.log(`Biggest single source: ${big.source} ${Math.round(big.share * 100)}% (target at most ${Math.round(BALANCE_TARGETS.maxSourceShare * 100)}%).`);
 }
 console.log(`\n=== ECON-1 The ONE wallet: gems per MIXED hour, every source (guests, crypt run money and drops, all gem drops x${GEM_DROP_MULT}) ===`);
+for (const stage of STAGES) {
+  const by = walletWithMeasuredMine(stage);
+  console.log(`${STAGE_NAMES[stage]} with measured mine and other rates unchanged: ${f1([...by.values()].reduce((a, b) => a + b, 0))} gems/h including ${f1(by.get('mine') ?? 0)} from mining`);
+}
+console.log('Historical wallet benchmark below (38 / 40 rocks).');
 console.log('Approved proposal (docs/PLAN-3D-ECONOMY.md): 466 / 570 / 785 gems; guests 40 / 37 / 37 %.');
 for (const stage of STAGES) {
   const total = walletGemsPerHour(stage);
@@ -381,7 +387,7 @@ console.log('Hours of mixed play to a level: ' + [2, 3, 5, 8, 12, 15, 20, 25, 30
 // MINE CAVES slice 3: the cave floors against the old dig mine (seeded greedy bot, bare pickaxe; full table: npx tsx tools/simulate-mine-caves.ts).
 {
   const c = caveVsDig();
-  console.log(`\n=== MINE CAVES. Focused mine hour, bot (${CAVE_GATE_SEEDS.length} seeds x ${CAVE_GATE_MS / 60_000} min), cave vs old dig ===`);
+  console.log(`\n=== MINE CAVES. Focused mine hour, bot (${CAVE_GATE_SEEDS.length} seeds x ${CAVE_GATE_MS / 60_000} min), cave vs old dig at steady 60% ore drop chance (layout gate only) ===`);
   console.log(`cave: ore ${f1(c.cave.orePerHour)}/h, gem drops ${f1(c.cave.gemDropsPerHour)}/h, rocks ${f1(c.cave.rocksPerHour)}/h, xp ${f1(c.cave.xpPerHour)}/h, depths ${f1(c.cave.depthsPerHour)}/h`);
   console.log(`old dig: ore ${f1(c.dig.orePerHour)}/h, gem drops ${f1(c.dig.gemDropsPerHour)}/h, rocks ${f1(c.dig.rocksPerHour)}/h, xp ${f1(c.dig.xpPerHour)}/h, depths ${f1(c.dig.depthsPerHour)}/h`);
   console.log(`cave / dig: ore x${c.ore.toFixed(2)}, gem drops x${c.gemDrops.toFixed(2)}, xp x${c.xp.toFixed(2)} (gate: ore and gem drops within +-15%)`);

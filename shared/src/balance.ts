@@ -212,17 +212,7 @@ export function activities(stage: Stage): Activity[] {
     out.push({
       id: 'mine',
       label: 'Mine (cave floors)', // MINE CAVES slice 3: the same ore per hour as the old dig mine (caveSim gate +-15%, balance.test)
-      lines:
-        stage === 'level3'
-          ? [
-              { source: 'rock', perHour: 30, mix: [[ROCK_GEM_RANK.copper, 1]], note: 'copper rocks' },
-              { source: 'rock', perHour: 8, mix: [[ROCK_GEM_RANK.iron, 1]], note: 'iron rocks' },
-            ]
-          : [
-              { source: 'rock', perHour: 22, mix: [[ROCK_GEM_RANK.copper, 1]], note: 'copper rocks' },
-              { source: 'rock', perHour: 14, mix: [[ROCK_GEM_RANK.iron, 1]], note: 'iron rocks' },
-              { source: 'rock', perHour: 4, mix: [[ROCK_GEM_RANK.mithril, 1]], note: 'mithril rocks' },
-            ],
+      lines: MINE_HOUR[stage],
     });
   }
   out.push({
@@ -240,8 +230,7 @@ export function activities(stage: Stage): Activity[] {
 /**
  * 27 DEC, MEASURED on the real rules at a NORMAL player's pace (about 1 s to look, missed swings, fights, the way in and out): the ore and kills of
  * a mine hour. Level 3 = the basic pickaxe from depth 1, level 8 = the steel pickaxe from depth 4.
- * NOT YET in activities('mine'): its 38 / 40 rocks an hour are from the old mine. With these rates the wallet hour leaves its approved band (570 / 785 +-15%),
- * because the model's tavern, crypt and fishing are far under the real game too (audit 27 Dec). All of them have to move together with new targets.
+ * The approved mixed wallet still has a separate historical benchmark until all activities are recalibrated together.
  */
 export const MINE_HOUR: Record<'level3' | 'level8', GemLine[]> = {
   level3: [
@@ -256,8 +245,6 @@ export const MINE_HOUR: Record<'level3' | 'level8', GemLine[]> = {
     { source: 'kill', perHour: 115, mix: c, note: 'mine critters' },
   ],
 };
-/** The same normal pace at the tavern: 5 seats, two ales, stew and turnips, harvest, cook, brew and trips included, seeds paid (tools/simulate-tavern-hour.ts). */
-export const TAVERN_HOUR_GEMS = { level3: 1950, level8: 2100 } as const;
 export const mineHourGems = (stage: 'level3' | 'level8'): number => MINE_HOUR[stage].reduce((s, l) => s + lineGemsPerHour(l), 0);
 
 /** Expected gems of ONE event of a line: the mix of ranks averaged. */
@@ -276,9 +263,29 @@ export function focusedGems(a: Activity): number {
   return a.lines.reduce((s, l) => s + lineGemsPerHour(l), 0);
 }
 
-/** The mixed hour: every open activity gets an equal share of the time. Returns gems per hour by SOURCE (chest, kill, ...). */
-export function mixedBySource(stage: Stage): Map<GemSource, number> {
+/** ECON-1 regression baseline only. Its approved 570 / 785 mixed wallet targets assume the old mine,
+ * tavern, fishing and crypt rates together. Never use this basket to estimate current mine income.
+ * Ceilings (level gifts, the tavern tip, punching blocks) also stay on it until the joint retune: see benchmarkGemsPerHour. */
+export function walletBenchmarkActivities(stage: Stage): Activity[] {
   const acts = activities(stage);
+  if (stage === 'new') return acts;
+  const mine = acts.find((a) => a.id === 'mine')!;
+  mine.label = 'Mine (historical benchmark only)';
+  mine.lines = stage === 'level3'
+    ? [
+        { source: 'rock', perHour: 30, mix: [[ROCK_GEM_RANK.copper, 1]], note: 'copper rocks' },
+        { source: 'rock', perHour: 8, mix: [[ROCK_GEM_RANK.iron, 1]], note: 'iron rocks' },
+      ]
+    : [
+        { source: 'rock', perHour: 22, mix: [[ROCK_GEM_RANK.copper, 1]], note: 'copper rocks' },
+        { source: 'rock', perHour: 14, mix: [[ROCK_GEM_RANK.iron, 1]], note: 'iron rocks' },
+        { source: 'rock', perHour: 4, mix: [[ROCK_GEM_RANK.mithril, 1]], note: 'mithril rocks' },
+      ];
+  return acts;
+}
+
+/** The mixed hour: every open activity gets an equal share of the time. Returns gems per hour by SOURCE (chest, kill, ...). */
+export function mixedBySource(stage: Stage, acts = activities(stage)): Map<GemSource, number> {
   const out = new Map<GemSource, number>();
   for (const a of acts) for (const l of a.lines) out.set(l.source, (out.get(l.source) ?? 0) + lineGemsPerHour(l, 1 / acts.length));
   out.set('tavern', tavernTipGemsPerHour(stage)); // the small tip of a happy guest (step S3)
@@ -288,6 +295,12 @@ export function mixedBySource(stage: Stage): Map<GemSource, number> {
 /** Gems per hour of the mixed hour. */
 export function mixedGemsPerHour(stage: Stage): number {
   return [...mixedBySource(stage).values()].reduce((a, b) => a + b, 0);
+}
+
+/** The benchmark hour in gems: the yardstick for CEILINGS (what a level gift may be worth, how small the tavern tip stays). The measured mine
+ * pays far more, and a ceiling must not rise with it unnoticed. */
+export function benchmarkGemsPerHour(stage: Stage): number {
+  return [...mixedBySource(stage, walletBenchmarkActivities(stage)).values()].reduce((a, b) => a + b, 0);
 }
 
 /** The biggest share (0 to 1) one gem source has in the mixed hour, and which source it is. */
@@ -789,11 +802,11 @@ export type WalletSourceId = 'guests' | 'crypt' | 'blocks' | 'harvest' | 'fish' 
 const WALLET_RNG_SEED = 11;
 
 /**
- * Gems per hour of a MIXED hour by source, everything in the one wallet: the guests' coins (and their gem tip), the crypt's drops and run
+ * Historical ECON-1 benchmark only. Gems per hour by source: the guests' coins (and their gem tip), the crypt's drops and run
  * money (minus keys), and the gem drops of blocks, harvests (and splices), fish, mine rocks and trees. Quest and Book gems are one-offs (not here).
  */
 export function walletBySource(stage: Stage, rng: Rng = seededRng(WALLET_RNG_SEED), houseRaw: number = HOUSE_BONUS_ASSUMED[stage]): Map<WalletSourceId, number> {
-  const drops = mixedBySource(stage);
+  const drops = mixedBySource(stage, walletBenchmarkActivities(stage));
   const d = (...ids: GemSource[]): number => ids.reduce((a, id) => a + (drops.get(id) ?? 0), 0);
   const coins = goldBySource(stage, rng, 0, 0, houseRaw);
   const coinsOf = (id: GoldSourceId): number => coins.find((x) => x.id === id)!.mixed;
@@ -809,7 +822,15 @@ export function walletBySource(stage: Stage, rng: Rng = seededRng(WALLET_RNG_SEE
   return out;
 }
 
-/** Gems per hour of the mixed hour, the whole wallet. */
+/** Compare the measured mine with the approved basket, leaving every other activity unchanged.
+ * Mine critters belong with the ore here, so their gems never inflate the crypt line. */
+export function walletWithMeasuredMine(stage: Stage): Map<WalletSourceId, number> {
+  const by = walletBySource(stage);
+  if (stage !== 'new') by.set('mine', mineHourGems(stage) / activities(stage).length);
+  return by;
+}
+
+/** Gems per hour of the historical ECON-1 benchmark, the whole wallet. */
 export function walletGemsPerHour(stage: Stage, rng?: Rng): number {
   return [...walletBySource(stage, rng).values()].reduce((a, b) => a + b, 0);
 }
