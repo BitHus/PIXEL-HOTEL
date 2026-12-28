@@ -231,10 +231,11 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
   const cellFree = (c: number, r: number): boolean => c >= 0 && r >= 0 && c < grid.cols && r < grid.rows && !grid.blocked[r * grid.cols + c];
   const night = createTownNight(parent, scene, grid.cols, wx === 'rain' || wx === 'drizzle', cellFree, grid.rows);
 
-  // TN2: animals and carried things. Benches of the town data: the last one holds the cat, the others can seat a townsfolk.
+  // TN2: animals and carried things. Benches of the town data: the one in the open market holds the cat (28 Dec: the last one lay
+  // behind a house, nobody ever saw it), the others can seat a townsfolk.
   const benches = TOWN.props.filter((p) => p.kind === 'bench');
-  const catBench = benches.length > 1 ? benches[benches.length - 1]! : null;
-  const seats = catBench ? benches.slice(0, -1) : benches;
+  const catBench = benches.find((b) => b.col === 12 && b.row === 26) ?? null;
+  const seats = benches.filter((b) => b !== catBench);
   const seatTaken = new Set<number>();
   const fr = fountainRect();
   const roosts: { x: number; z: number }[] = [];
