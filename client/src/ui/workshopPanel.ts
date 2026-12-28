@@ -336,7 +336,13 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     const most = maxSmelts(p.materials, p.wallet.gems, bar);
     const btns = el('div', 'make-btns');
     btns.append(b);
-    if (most > 1) btns.append(textButton(`Max (${most})`, atForge(materialIconUrl(r.bar), (q) => q.materials[r.bar] ?? 0, () => hooks.smelt(r.bar, most)), 'make-max'));
+    if (most > 1) {
+      // 28 DEC: smelting takes gems without a question, so Max says what it takes in all.
+      const all = textButton(`Max (${most}) `, atForge(materialIconUrl(r.bar), (q) => q.materials[r.bar] ?? 0, () => hooks.smelt(r.bar, most)), 'make-max');
+      all.append(pixelIcon('gem-small'), el('span', '', String(most * r.fee)));
+      all.setAttribute('aria-label', `Smelt ${most} for ${most * r.fee} gems`);
+      btns.append(all);
+    }
     row.append(iconSlot(img(materialIconUrl(r.ore))), el('i', 'smelt-arrow'), iconSlot(img(materialIconUrl(r.bar))), info, btns);
     return row;
   };
