@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FREE_BOTTOM, FREE_TOP } from './freeArea.ts';
-import { keepArea, orderToShow, PLAYER_SIDE_SHARE, roomyBody, TAVERN_KEEP_PAD, TAVERN_SIDE_PAD, tavernArea, tavernShift, tavernZoom, WHOLE_ROOM_SHARE } from './tavernFit.ts';
+import { aboveOrders, keepArea, ORDER_BAND, orderToShow, PLAYER_SIDE_SHARE, roomyBody, TAVERN_KEEP_PAD, TAVERN_SIDE_PAD, tavernArea, tavernShift, tavernZoom, WHOLE_ROOM_SHARE } from './tavernFit.ts';
 
 describe('T19-2 tavern area on a phone', () => {
   it('uses the full width minus a small side margin, from under the top HUD to above the hotbar', () => {
@@ -66,6 +66,14 @@ describe('SMOOTH 23 DEC: the player and the ordering guest in view', () => {
     const body = { x0: 320, x1: 350, y0: 380, y1: 440 };
     const s = tavernShift(area, { x0: -100, x1: 360, y0: 200, y1: 640 }, body, roomyBody(body, 360));
     expect(body.x1 + s.dx).toBeLessThanOrEqual(352 - 360 * PLAYER_SIDE_SHARE + 0.01);
+  });
+  it('PLAY TEST 28 DEC: on a phone the player never stands behind the order cards, whatever the turn', () => {
+    const area = keepArea(tavernArea(360, 780));
+    const body = { x0: 150, x1: 190, y0: 660, y1: 720 };
+    const s = tavernShift(area, { x0: 0, x1: 360, y0: 100, y1: 900 }, body, roomyBody(body, 360));
+    expect(body.y1 + s.dy).toBeLessThanOrEqual(area.y + area.h - ORDER_BAND + 0.01);
+    expect(aboveOrders(area, 360).h).toBe(area.h - ORDER_BAND);
+    expect(aboveOrders(area, 1280)).toEqual(area); // a wide screen has its cards at the top
   });
   it('a new order nobody sees shows the nearest guest; one in view, or an old order, keeps the picture still', () => {
     const far = { id: 1, dist: 300, onScreen: false };

@@ -15,7 +15,7 @@ import { cameraSnap, hasChosenYaw } from './cameraPrefs.ts';
 import { convexHull, ROOM_WALL_UNITS } from './viewSettle.ts';
 import { FREE_BOTTOM, freeArea } from './freeArea.ts';
 import type { Stage } from './stage.ts';
-import { keepArea, orderToShow, roomyBody, tavernArea, tavernShift, tavernZoom } from './tavernFit.ts';
+import { aboveOrders, keepArea, orderToShow, roomyBody, tavernArea, tavernShift, tavernZoom } from './tavernFit.ts';
 
 /** First view: half the width (world units) of the box kept round the own avatar. */
 const AV_PAD = 0.7;
@@ -315,7 +315,7 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
     // SMOOTH 23 DEC (playtest: back from the garden the player stood at the edge of a far-out picture with the bar still off screen): when
     // the bar line cannot be in anyway, the picture is the player, with room round it, and the nearest piece to use.
     if (rig.frame(need, keepIn, cap) < TAVERN_FIT_ZOOM_MIN) {
-      rig.frame([...avatarPoints(CORNER_PAD), ...nearestPiece()], keepIn, TAVERN_CORNER_ZOOM);
+      rig.frame([...avatarPoints(CORNER_PAD), ...nearestPiece()], aboveOrders(keepIn, innerWidth), TAVERN_CORNER_ZOOM);
       return;
     }
     const wh = wallHOf(view.room.kind);
@@ -367,7 +367,7 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
       if (!isPhoneSize() || view.room.kind !== 'shop') return;
       const zoom = rig.restZoom;
       if (ownZoom !== null && Math.abs(zoom - ownZoom) > 0.01) return;
-      const a = tavernArea(innerWidth, innerHeight);
+      const a = aboveOrders(tavernArea(innerWidth, innerHeight), innerWidth);
       const inset = innerWidth * 0.1;
       rig.showPair(avatarPoints(TAVERN_AV_PAD), guestPoints(guest), { x: a.x + inset, y: a.y + inset, w: a.w - 2 * inset, h: a.h - 2 * inset }, zoom, SERVE_ZOOM);
       ownZoom = rig.zoomGoal;
@@ -380,7 +380,7 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
       }
       if (orderPoints.length > 0 && !list.some((g) => g.id === orderId)) orderPoints = [];
       if (!still || view.room.kind !== 'shop' || now < followHoldUntil || list.every((g) => ordersSeen.has(g.id))) return;
-      const a = tavernArea(innerWidth, innerHeight);
+      const a = aboveOrders(tavernArea(innerWidth, innerHeight), innerWidth);
       const inset = innerWidth * 0.1;
       const free = { x: a.x + inset, y: a.y + inset, w: a.w - 2 * inset, h: a.h - 2 * inset };
       const seen = list.map((g) => {
