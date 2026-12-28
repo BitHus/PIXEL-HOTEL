@@ -3,7 +3,7 @@ import { START_LOOK, type LiveServerMessage } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
 import { LiveSocket, type SocketLike } from './liveSocket.ts';
 import { PresenceStore } from './presence.ts';
-import { mayWatch, newcomerSends, newcomersOnByHealth, watchHealthDue, watchOfferDue, watchOnByHealth, watchWanted } from './watchSquare.ts';
+import { mayWatch, newcomerSends, newcomersOnByHealth, WATCH_AGAIN_MS, watchAgainDue, watchHealthDue, watchOfferDue, watchOnByHealth, watchWanted } from './watchSquare.ts';
 
 class FakeSocket implements SocketLike {
   readyState = 0;
@@ -69,6 +69,13 @@ describe('watchWanted', () => {
     expect(watchWanted({ ...base, serverOn: null })).toBeNull();
     expect(watchWanted({ ...base, heldUntil: 11 })).toBeNull();
     expect(mayWatch('held', 'set')).toBe(false);
+  });
+  it('a dropped space change is asked again, only on an open socket and not every frame', () => {
+    const s = { open: true, watching: 'hotel' as const, shown: 'square' as const, askedAt: 0, now: WATCH_AGAIN_MS };
+    expect(watchAgainDue(s)).toBe(true);
+    expect(watchAgainDue({ ...s, now: WATCH_AGAIN_MS - 1 })).toBe(false);
+    expect(watchAgainDue({ ...s, open: false })).toBe(false);
+    expect(watchAgainDue({ ...s, shown: 'hotel' })).toBe(false);
   });
   it('health: all three switches needed; asked at most once a minute', () => {
     expect(watchOnByHealth({ flags: ['PB_WS', 'PB_PRESENCE', 'PB_WATCH'] })).toBe(true);

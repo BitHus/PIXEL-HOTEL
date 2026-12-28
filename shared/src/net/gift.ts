@@ -187,6 +187,8 @@ export interface GiftView {
   state: 'pending' | 'opened';
   /** True = your own gift came back (refused or not opened in time). */
   returned: boolean;
+  /** The giver's account is gone: it cannot go back to anybody. */
+  giverGone?: true;
 }
 
 /** The text of a refusal for the giver / opener. */

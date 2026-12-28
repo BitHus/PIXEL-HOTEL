@@ -8,6 +8,8 @@ import type { OnlineGate } from './onlineSpace.ts';
 export const WATCH_HEALTH_MS = 60_000;
 /** After a refused or dropped watch socket, no new one for this long (ms): never a reconnect loop. */
 export const WATCH_HOLD_MS = 60_000;
+/** A space change the server dropped (two within its gap of 2 s) is asked again after this long (ms). */
+export const WATCH_AGAIN_MS = 2_500;
 /** The device key of the one-time offer 'Pick a name so others can see you'. */
 export const WATCH_OFFER_KEY = 'ph3d:watch-name-offer';
 
@@ -34,6 +36,11 @@ export function watchWanted(s: {
   if (!mayWatch(s.gate, s.nameKnown) || !isWatchSpace(s.space)) return null;
   if (s.serverOn !== true || s.now < s.heldUntil) return null;
   return s.space;
+}
+
+/** Ask for the watched space again? Only on an open socket that still shows another place WATCH_AGAIN_MS after the last ask. */
+export function watchAgainDue(s: { open: boolean; watching: LiveWatchSpace; shown: LiveSpaceId | null; askedAt: number; now: number }): boolean {
+  return s.open && s.shown !== s.watching && s.now - s.askedAt >= WATCH_AGAIN_MS;
 }
 
 /** Ask /api/health now? Only while a watch space is shown, no answer is pending, and the last one is older than WATCH_HEALTH_MS. */

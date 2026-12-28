@@ -44,7 +44,7 @@ import type { Panels } from '../../ui/panels.ts';
 import { createVisitPanel3d, type VisitPanel3d } from './visitPanel3d.ts';
 import { createWatchOffer3d } from './watchOffer3d.ts';
 import { createGifts3d, type Gifts3d } from './gifts3d.ts';
-import { mayWatch, newcomerSends, newcomersOnByHealth, WATCH_HEALTH_MS, WATCH_HOLD_MS, watchHealthDue, watchOfferDue, watchOnByHealth, watchWanted } from './watchSquare.ts';
+import { mayWatch, newcomerSends, newcomersOnByHealth, WATCH_HEALTH_MS, WATCH_HOLD_MS, watchAgainDue, watchHealthDue, watchOfferDue, watchOnByHealth, watchWanted } from './watchSquare.ts';
 import { createOpenDoors3d, type OpenDoors3d } from './openDoors3d.ts';
 import { refreshReception, setOnlineLinks } from './onlineLinks.ts';
 import { applyDoors, doorsAskDue, doorsSpace, listedHere, newDoorsState, todayExtrasOf, visitAgain as recentDoor } from './openDoorsModel.ts';
@@ -299,6 +299,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
   let watchAsking = false;
   let watchAskedAt = -Infinity;
   let watchHeldUntil = 0;
+  let watchSentAt = 0;
   function stopWatch(hold = false): void {
     if (!watching) return;
     watching = null;
@@ -689,12 +690,19 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
           remote.clear();
         }
         watching = w;
+        watchSentAt = now;
         // NEWCOMERS: the look goes along only while the server shows newcomers (no look to a server that would not use it).
         socket.watch(w, newcomersServerOn ? look : null);
       }
     }
     if (!watching) return;
-    if (store.space !== watching) return remote.clear();
+    if (store.space !== watching) {
+      if (watchAgainDue({ open: socket.ready, watching, shown: store.space, askedAt: watchSentAt, now })) {
+        watchSentAt = now;
+        socket.watch(watching, newcomersServerOn ? look : null);
+      }
+      return remote.clear();
+    }
     const drawn = store.avatars(now);
     remote.update(drawn, d.me.pos, phone ? REMOTE_DRAW_MAX_PHONE : REMOTE_DRAW_MAX, defFor(watching), now);
     const seen = seenNow();
