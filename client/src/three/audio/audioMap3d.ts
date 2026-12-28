@@ -6,14 +6,14 @@ import { trackFor } from '../../audio/sequencer.ts';
 import type { SoundName } from '../../audio/sound.ts';
 
 /** Events with a cue of their own (cues3d.ts, played by audio3d.sfx): one sound per meaning, so not in the table below. */
-export const CUE_SFX = ['order', 'place', 'break', 'purr', 'woof', 'squish', 'squishSplit'] as const;
+export const CUE_SFX = ['order', 'place', 'break', 'purr', 'woof', 'squish', 'squishSplit', 'plant', 'unripe'] as const;
 export type CueSfx = (typeof CUE_SFX)[number];
 
 /** Every 3D sound event. */
 export type Sfx3d = CueSfx | TableSfx;
 type TableSfx =
   | 'step' | 'pourStart' | 'pourTick' | 'perfect' | 'poured' | 'coins' | 'serve' | 'arrive' | 'ready' | 'collect'
-  | 'punch' | 'plant' | 'harvest' | 'splice' | 'unripe'
+  | 'punch' | 'harvest' | 'splice'
   | 'chop' | 'treeFall' | 'cast' | 'splash' | 'scoop' | 'pourWater' | 'bite' | 'escaped' | 'reel' | 'catch'
   | 'findRare' | 'findUltra' | 'click' | 'confirm' | 'uiOpen' | 'uiClose' | 'door' | 'titleCoins' | 'hurt' | 'chestOpen';
 
@@ -36,10 +36,8 @@ export const SFX3D: Record<TableSfx, SfxSpec> = {
   ready: { sound: 'ready' },
   collect: { sound: 'collect' },
   punch: { sound: 'hit' },
-  plant: { sound: 'rustle' },
   harvest: { sound: 'collect' },
   splice: { sound: 'found', rank: 'ultra_rare' },
-  unripe: { sound: 'rustle' },
   chop: { sound: 'hit' },
   treeFall: { sound: 'rustle' },
   cast: { sound: 'cast' },

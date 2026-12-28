@@ -231,6 +231,25 @@ export function setDown(pitch: number, rng: Rng): CuePart[] {
   ];
 }
 
+/** A SEED GOES IN: a hand pats the soil: a soft earthy thump and a short crumble. */
+export function plantPat(rng: Rng): CuePart[] {
+  const v = 0.95 + rng() * 0.1;
+  return [
+    { t: 'tone', wave: 'sine', f0: 240 * v, f1: 130 * v, s: 0.09, g: 0.075 },
+    { t: 'hiss', s: 0.11, g: 0.055, filter: 'bandpass', freq: 750 * v, a: 0.012 },
+    { t: 'tone', wave: 'triangle', f0: 520 * v, f1: 700 * v, s: 0.07, g: 0.03, delay: 0.1 },
+  ];
+}
+
+/** NOT RIPE YET: a leaf brushed and two short level notes, the second lower ("mm-mm"). */
+export function unripeNope(): CuePart[] {
+  return [
+    { t: 'hiss', s: 0.06, g: 0.03, filter: 'highpass', freq: 3000, a: 0.012 },
+    { t: 'tone', wave: 'triangle', f0: 370, f1: 370, s: 0.07, g: 0.055, delay: 0.03 },
+    { t: 'tone', wave: 'triangle', f0: 311, f1: 311, s: 0.1, g: 0.055, delay: 0.13 },
+  ];
+}
+
 /** A SLIME is hit (a wet squeak) or bursts in two (`split`: a second one, lower). */
 export function squish(split: boolean, rng: Rng): CuePart[] {
   const hz = 430 + rng() * 60;

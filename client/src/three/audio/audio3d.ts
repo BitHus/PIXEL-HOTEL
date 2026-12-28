@@ -8,7 +8,7 @@ import { AMBIENCE_DEFAULT_VOLUME, noteHz, type BlockResult, type CaskTier, type 
 import { loadPrefs, savePrefs, type Prefs } from '../../api/prefs.ts';
 import { browserStorage } from '../../api/saveStorage.ts';
 import { reelTickPitch, reelTickStep } from '../../lakeside/lakeFeel.ts';
-import { Sound } from '../../audio/sound.ts';
+import { Sound, type SoundBus } from '../../audio/sound.ts';
 import { findEffectsOn, setFindEffects, setFindSound } from '../../ui/findMoment.ts';
 import { CHAIN_BRIGHT_TOP, chainHit, chainPitch, newChain } from './chainPitch.ts';
 import { blockMaterial, blockVoice, HOLD_GAP_MS, variation, type BlockMaterial, type BlockSound } from './blockVoice.ts';
@@ -24,10 +24,12 @@ import { ceremonyTone, drumRoll, fightCue, rankBangCue, rareDropCue, type FightC
 import { surpriseCue } from './surpriseCues3d.ts';
 import { bungPop, caskFill, caskKnock, caskPlop, tapOpen, tapShut, tapSputter } from './barCues3d.ts';
 import { DAY_GAP_MS, dayParts, type DayCue } from './dayCues3d.ts';
-import { ballKick, birdChirp, bubble, callBellDing, catPurr, caveDrip, chatter, cheer, coinShower, cricket, crowCaw, type CuePart, deepRumble, dogWoof, errorBuzz, fanfare, fireCrackle, frogCroak, frogVoice, guestYay, gullCry, kaChing, laugh, millCreak, mugClink, nightBell, orderKnock, partyCheer, pillClink, pourGurgle, ripeChime, setDown, shatter, sizzle, songChime, springBoing, squish, stoneHum, toastChime, toastClink, toyDoor, uiTick, whoosh, windGust } from './cues3d.ts';
+import { ballKick, birdChirp, bubble, callBellDing, catPurr, caveDrip, plantPat, unripeNope, chatter, cheer, coinShower, cricket, crowCaw, type CuePart, deepRumble, dogWoof, errorBuzz, fanfare, fireCrackle, frogCroak, frogVoice, guestYay, gullCry, kaChing, laugh, millCreak, mugClink, nightBell, orderKnock, partyCheer, pillClink, pourGurgle, ripeChime, setDown, shatter, sizzle, songChime, springBoing, squish, stoneHum, toastChime, toastClink, toyDoor, uiTick, whoosh, windGust } from './cues3d.ts';
 import { bitePlunge, fishSplash, landedFlourish, lineZing, nibblePlip, rodClick, rodCreak, strikeZing } from './fishCues3d.ts';
 import { footstep, placeSurface, type Surface } from './surfaces3d.ts';
 import { toastCue, watchToasts } from './uiCues3d.ts';
+import { MINE_GAP_MS, mineCue, type MineCue } from './mineCues3d.ts';
+import { FightMix, type MixRank } from './fightMix.ts';
 import { cueMs, VoiceLimiter, type StartOpts } from './voiceLimiter.ts';
 import { TownBed } from './townBed.ts';
 import { barrelReady, BurstLadder, buyChime, caskDrip, caskThunk, clickCue, cropPluck, Ducker, emberTick, emptyTapKnock, gemTick, lastDrip, panClank, pickupClink, pluckSizeOf, potBurble, questDone, stationOf, stoveReady, unhappyHuff, woodCreak, type DuckKind, type PluckSize } from './eventCues3d.ts';
@@ -45,6 +47,8 @@ import { TOWN_PANEL_DUCK, TownClock, townCues, townHearing, townLoopTargets, typ
 const AMBIENCE_KEY = 'pixelhotel.ambience3d';
 /** A9: the music level while the travelling bard plays (his notes lead). */
 const BARD_MUSIC_DUCK = 0.4;
+/** A cue of its own speaks for the toast that comes with it: that soft note stays quiet this long (ms). */
+const TOAST_QUIET_MS = 250;
 /** Length a plain 2D sound counts for in the voice limiter. */
 const PLAIN_SFX_MS = 250;
 /** SQ8: no town frame for this long = the square is gone (a run or the land opened over it): silence. */
@@ -55,7 +59,7 @@ const CLOCK_NIGHT = 0.45;
 /** FISHING FEEL 17 DEC cue throttle gaps in ms (fishCues3d.ts). */
 const FISH_CUE_GAP_MS = { nibble: 150, plunge: 300, strike: 300, zing: 380, creak: 700, leap: 250, landed: 800 } as const;
 /** THE LIVING TAVERN cue names (cues3d.ts) with their throttle gap in ms. */
-const CUE_GAP_MS = { order: 250, pop: 60, pet: 600, gurgle: 70, clink: 120, kaching: 180, yay: 600, cheer: 900, party: 3000, laugh: 1500, bell: 1500, tick: 40, whoosh: 120, toast: 350, fanfare: 1200, error: 250, step: 110, pill: 90, ripe: 700, buy: 300, quest: 1500, unhappy: 2500, empty: 1200, dry: 800, ready: 1500, kitchenOne: 250, crows: 2500 } as const;
+const CUE_GAP_MS = { order: 250, pop: 60, pet: 600, gurgle: 70, clink: 120, kaching: 180, yay: 600, cheer: 900, party: 3000, laugh: 1500, bell: 1500, tick: 40, whoosh: 120, toast: 350, fanfare: 1200, error: 250, step: 110, pill: 90, ripe: 700, buy: 300, quest: 1500, unhappy: 2500, empty: 1200, dry: 800, ready: 1500, kitchenOne: 250, crows: 2500, unripe: 300 } as const;
 
 class Audio3d {
   private sound: Sound | null = null;
@@ -171,7 +175,7 @@ class Audio3d {
   /** The town clock strikes the hour (square/townClock3d.ts, the only hour bell there is). A town sound: it follows the Ambience slider. */
   strikeHour(strokes: number): void {
     const gain = this.ambience ? Math.min(1, ambienceGain(this.prefs?.ambienceVolume ?? AMBIENCE_DEFAULT_VOLUME)) : 0;
-    if (gain > 0) this.cue(scaleParts(nightBell(Math.max(1, Math.min(12, strokes))), gain * (this.isNight() ? CLOCK_NIGHT : 1)), { key: 'clock', gapMs: 2000 });
+    if (gain > 0) this.cue(scaleParts(nightBell(Math.max(1, Math.min(12, strokes))), gain * (this.isNight() ? CLOCK_NIGHT : 1)), { key: 'clock', gapMs: 2000, bus: 'amb' });
   }
 
   /** Makes the sound (once) and listens for the first tap; call before the title. */
@@ -291,11 +295,21 @@ class Audio3d {
   }
 
   /** Plays a built cue when a voice is free (voiceLimiter.ts); noise parts with a start offset are scheduled. */
-  private cue(parts: readonly CuePart[], opts: StartOpts): void {
+  private cue(parts: readonly CuePart[], opts: StartOpts & { bus?: SoundBus }): void {
     if (!this.sound || !this.voices.tryStart(performance.now(), cueMs(parts), opts)) return;
+    // Everything of the surroundings (Ambience and the barrel organ) has its own output: Sound fx at 0 leaves it playing.
+    const bus = opts.bus ?? (opts.priority === 'ambient' ? 'amb' : 'fx');
     const now = parts.filter((p) => !p.at);
-    if (now.length > 0) this.sound.playParts(now);
-    for (const p of parts) if (p.at) window.setTimeout(() => this.sound?.playParts([p]), p.at * 1000);
+    if (now.length > 0) this.sound.playParts(now, bus);
+    for (const p of parts) if (p.at) window.setTimeout(() => this.sound?.playParts([p], bus), p.at * 1000);
+  }
+
+  private readonly mix = new FightMix();
+  /** A cue of one blow, laid out after what already sounds of it (fightMix.ts). */
+  private blow(parts: readonly CuePart[], rank: MixRank, opts: StartOpts): void {
+    const { delayS, gain } = this.mix.place(performance.now(), rank);
+    const scaled = gain === 1 ? parts : scaleParts(parts, gain);
+    this.cue(delayS ? scaled.map((p) => ({ ...p, at: (p.at ?? 0) + delayS })) : scaled, opts);
   }
 
   /** One sound event; `pitch` (0 to 1) overrides the table's. Some events play the richer 3D cues (cues3d.ts). */
@@ -318,15 +332,23 @@ class Audio3d {
         return this.cue(orderKnock(Math.random), { key: 'order', gapMs: CUE_GAP_MS.order });
       case 'place':
         return this.cue(setDown(pitch ?? 0, Math.random), { key: 'place', gapMs: CUE_GAP_MS.pop });
-      case 'break':
-        return this.cue(shatter(pitch ?? 0.3, Math.random), { key: 'break', gapMs: CUE_GAP_MS.pop });
+      case 'break': {
+        const parts = shatter(pitch ?? 0.3, Math.random);
+        const opts = { key: 'break', gapMs: CUE_GAP_MS.pop };
+        // A pot-like foe breaking on the blow that felled it comes after the blow.
+        return this.mix.busy(performance.now()) ? this.blow(parts, 'fall', opts) : this.cue(parts, opts);
+      }
+      case 'plant':
+        return this.cue(plantPat(Math.random), { key: 'plant', gapMs: CUE_GAP_MS.pop });
+      case 'unripe':
+        return this.cue(unripeNope(), { key: 'unripe', gapMs: CUE_GAP_MS.unripe });
       case 'purr':
         return this.cue(catPurr(Math.random), { key: 'purr', gapMs: CUE_GAP_MS.pet });
       case 'woof':
         return this.cue(dogWoof(Math.random), { key: 'woof', gapMs: CUE_GAP_MS.pet });
       case 'squish':
       case 'squishSplit':
-        return this.cue(squish(name === 'squishSplit', Math.random), { key: name, gapMs: CUE_GAP_MS.pop });
+        return this.blow(squish(name === 'squishSplit', Math.random), 'impact', { key: name, gapMs: CUE_GAP_MS.pop });
       case 'chop':
         return this.act('axe');
       case 'treeFall':
@@ -395,6 +417,7 @@ class Audio3d {
   /** A toast's sound (uiCues3d toastCue). */
   private toastSound(text: string): void {
     const c = toastCue(text);
+    if (c !== 'fanfare' && c !== 'quest' && performance.now() < this.quietNoteUntil) return;
     if (c === 'fanfare') this.sting(fanfare(), 'fanfare', CUE_GAP_MS.fanfare);
     else if (c === 'quest') this.sting(questDone(), 'quest', CUE_GAP_MS.quest);
     else if (c === 'error') this.cue(errorBuzz(), { key: 'error', gapMs: CUE_GAP_MS.error });
@@ -459,7 +482,18 @@ class Audio3d {
 
   /** C1 FIGHT 2: the crypt's own fight sounds (feelCues3d fightCue); step = the combo step (the pitch climbs). */
   fight(kind: FightCue, step = 1): void {
-    this.cue(fightCue(kind, step), { key: `fight_${kind}`, gapMs: kind === 'wake' || kind === 'clear' ? 400 : 40 });
+    const parts = fightCue(kind, step);
+    const opts = { key: `fight_${kind}`, gapMs: kind === 'wake' || kind === 'clear' ? 400 : 40 };
+    const rank: MixRank | null = kind === 'swing' ? 'swing' : kind === 'hit' || kind === 'finisher' ? 'impact' : kind === 'kill' ? 'fall' : kind === 'clear' ? 'after' : null;
+    if (rank) this.blow(parts, rank, opts);
+    else this.cue(parts, opts);
+  }
+
+  private quietNoteUntil = 0;
+  /** GELUID34: the mine's finds and fixtures (mineCues3d.ts); `share` 0..1 = lanterns burning. */
+  mine(kind: MineCue, share = 0): void {
+    this.quietNoteUntil = performance.now() + TOAST_QUIET_MS;
+    this.cue(mineCue(kind, Math.random, share), { key: `mine_${kind}`, gapMs: MINE_GAP_MS[kind] });
   }
 
   /** C7: a rare or better drop appears in the crypt. */

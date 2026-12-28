@@ -25,12 +25,25 @@ export type SoundPart =
 /** The rise of a part without `a`: too short to hear as a swell, long enough not to click. */
 export const TONE_ATTACK_S = 0.005;
 export const HISS_ATTACK_S = 0.003;
+/** Ambience and the barrel organ have their own output (GELUID34): the level effects had at the old default, whatever 'Sound fx' says. */
+export const AMBIENCE_BUS_GAIN = 0.35 * 0.35;
+/** The safety limiter over the effects (before the volume slider): it only works when a busy moment stacks up. */
+export const LIMITER = { threshold: -12, ratio: 8 } as const;
+/** A compressor node raises everything by its own make-up gain (0.6 of what it takes off a full-scale signal); this takes that back. */
+export function limiterTrim(threshold: number, ratio: number): number {
+  return 10 ** ((0.6 * threshold * (1 - 1 / ratio)) / 20);
+}
+/** 'fx' follows the Sound fx slider, 'amb' only Sound on/off (its callers apply the Ambience or Music slider). */
+export type SoundBus = 'fx' | 'amb';
+
 /** The shared noise, seconds: longer than a gust, so nobody hears it come round. */
 const NOISE_S = 4;
 
 export class Sound {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
+  private fxIn: AudioNode | null = null;
+  private amb: GainNode | null = null;
   private noise: AudioBuffer | null = null;
   private readonly last = new Map<SoundName, number>();
   private stepFlip = false;
@@ -62,6 +75,9 @@ export class Sound {
         this.ctx = new Ctx();
         this.master = this.ctx.createGain();
         this.master.connect(this.ctx.destination);
+        this.amb = this.ctx.createGain();
+        this.amb.connect(this.ctx.destination);
+        this.fxIn = this.limited(this.ctx, this.master);
         this.applyVolume();
         // White noise, reused by every noisy sound.
         const n = Math.floor(this.ctx.sampleRate * NOISE_S);
@@ -69,7 +85,7 @@ export class Sound {
         const data = this.noise.getChannelData(0);
         for (let i = 0; i < n; i++) data[i] = Math.random() * 2 - 1;
         this.music.attach(this.ctx, this.noise);
-        this.bed.attach(this.ctx, this.master);
+        this.bed.attach(this.ctx, this.amb);
       }
       this.wake();
       this.syncAmbience(); // an ambience asked for before the first tap starts now
@@ -79,9 +95,24 @@ export class Sound {
     }
   }
 
-  /** SQ8: the running context and the effects master, for loops made elsewhere (three/audio/townBed.ts). Null before the first tap or with sound off. */
+  /** The effects go through a limiter; a device without one plays them straight. */
+  private limited(ctx: AudioContext, master: GainNode): AudioNode {
+    if (!ctx.createDynamicsCompressor) return master;
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = LIMITER.threshold;
+    comp.knee.value = 0;
+    comp.ratio.value = LIMITER.ratio;
+    comp.attack.value = 0.003;
+    comp.release.value = 0.15;
+    const trim = ctx.createGain();
+    trim.gain.value = limiterTrim(LIMITER.threshold, LIMITER.ratio);
+    comp.connect(trim).connect(master);
+    return comp;
+  }
+
+  /** SQ8: the running context and the ambience output, for loops made elsewhere (three/audio/townBed.ts). Null before the first tap or with sound off. */
   output(): { ctx: AudioContext; master: GainNode } | null {
-    return this.ctx && this.master && this.enabled && this.volume > 0 ? { ctx: this.ctx, master: this.master } : null;
+    return this.ctx && this.amb && this.enabled ? { ctx: this.ctx, master: this.amb } : null;
   }
 
   /** Unlocks on the first tap or key anywhere. */
@@ -122,9 +153,9 @@ export class Sound {
     this.bed.setVolume(Math.max(0, Math.min(1, v)));
   }
 
-  /** The beds follow the sound setting: sound off = no bed at all. */
+  /** The beds follow Sound on/off and the Ambience slider, never Sound fx. */
   private syncAmbience(): void {
-    this.bed.set(this.bedScene, this.crowd, this.bedNight, this.enabled && this.volume > 0, this.bedZone, this.bedWeather);
+    this.bed.set(this.bedScene, this.crowd, this.bedNight, this.enabled, this.bedZone, this.bedWeather);
   }
 
   /** A short tune (step 9g-2): notes of [Hz, ms], soft triangle tones, one after the other. Follows the sound setting. */
@@ -133,7 +164,7 @@ export class Sound {
     if (!ctx || !this.master || !this.enabled || this.volume <= 0 || ctx.state !== 'running') return;
     let at = 0;
     for (const [hz, ms] of notes) {
-      this.tone('triangle', hz, hz, (ms / 1000) * 1.1, 0.06, at, 0.02);
+      this.tone(this.fxIn ?? this.master, 'triangle', hz, hz, (ms / 1000) * 1.1, 0.06, at, 0.02);
       at += ms / 1000;
     }
   }
@@ -169,6 +200,7 @@ export class Sound {
   private applyVolume(): void {
     // Squared: the slider feels even to the ear.
     if (this.master && this.ctx) this.master.gain.setTargetAtTime(volumeGain(this.enabled, this.volume), this.ctx.currentTime, 0.03);
+    if (this.amb && this.ctx) this.amb.gain.setTargetAtTime(this.enabled ? AMBIENCE_BUS_GAIN : 0, this.ctx.currentTime, 0.03);
   }
 
   /** `rank` only matters for 'found': a rank-pitched ping, rarer = higher. */
@@ -183,19 +215,20 @@ export class Sound {
   }
 
   /** B5: plays a list of tones and noise bursts built elsewhere (three/audio/blockVoice.ts); the caller throttles. */
-  playParts(parts: readonly SoundPart[]): void {
+  playParts(parts: readonly SoundPart[], bus: SoundBus = 'fx'): void {
     const ctx = this.ctx;
-    if (!ctx || !this.master || !this.enabled || this.volume <= 0 || ctx.state !== 'running') return;
+    const out = bus === 'amb' ? this.amb : this.fxIn;
+    if (!ctx || !out || !this.enabled || (bus === 'fx' && this.volume <= 0) || ctx.state !== 'running') return;
     for (const p of parts) {
-      if (p.t === 'tone') this.tone(p.wave, p.f0, p.f1, p.s, p.g, p.delay ?? 0, p.a);
-      else this.hiss(p.s, p.g, p.filter, p.freq, p.a);
+      if (p.t === 'tone') this.tone(out, p.wave, p.f0, p.f1, p.s, p.g, p.delay ?? 0, p.a);
+      else this.hiss(out, p.s, p.g, p.filter, p.freq, p.a);
     }
   }
 
   /** One note that fades out; the pitch slides from f0 to f1. */
-  private tone(wave: Wave, f0: number, f1: number, seconds: number, gain: number, delay = 0, attack = TONE_ATTACK_S): void {
+  private tone(out: AudioNode, wave: Wave, f0: number, f1: number, seconds: number, gain: number, delay = 0, attack = TONE_ATTACK_S): void {
     const ctx = this.ctx;
-    if (!ctx || !this.master) return;
+    if (!ctx) return;
     const t = ctx.currentTime + delay;
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
@@ -205,15 +238,15 @@ export class Sound {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.linearRampToValueAtTime(gain, t + attack);
     g.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
-    osc.connect(g).connect(this.master);
+    osc.connect(g).connect(out);
     osc.start(t);
     osc.stop(t + seconds + 0.02);
   }
 
   /** A short burst of filtered noise. */
-  private hiss(seconds: number, gain: number, filter: BiquadFilterType, freq: number, attack = Math.min(HISS_ATTACK_S, seconds / 4)): void {
+  private hiss(out: AudioNode, seconds: number, gain: number, filter: BiquadFilterType, freq: number, attack = Math.min(HISS_ATTACK_S, seconds / 4)): void {
     const ctx = this.ctx;
-    if (!ctx || !this.master || !this.noise) return;
+    if (!ctx || !this.noise) return;
     const t = ctx.currentTime;
     const src = ctx.createBufferSource();
     src.buffer = this.noise;
@@ -225,7 +258,7 @@ export class Sound {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.linearRampToValueAtTime(gain, t + attack);
     g.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
-    src.connect(f).connect(g).connect(this.master);
+    src.connect(f).connect(g).connect(out);
     src.start(t, Math.random() * NOISE_S, seconds + 0.02);
   }
 }

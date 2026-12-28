@@ -150,7 +150,7 @@ export function setupBarrelBowling3d(ui: HTMLElement, h: BarrelBowling3dHooks) {
     fi = 0;
     phase = 'rolling';
     lying = [];
-    audio3d.sfx('pourStart');
+    audio3d.toy('ball', 4); // the barrel rumbles off down the lane
     note.textContent = res.gutter ? 'Gutter...' : '';
     if (reduced()) fi = frames.length - 1;
   }

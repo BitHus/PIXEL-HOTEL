@@ -88,7 +88,7 @@ export function setupChop3d(h: Chop3dHooks) {
     job.sweep = now + CHOP_MS.up;
     const neat = chopNeat(drawn);
     drawn = 0;
-    audio3d.sfx('chop', neat ? 1.15 : 0.85);
+    audio3d.act('knife', neat ? 1.2 : 0.85);
     haptic(neat ? 'window' : 'tap');
     panel.hold.classList.add('down');
     window.setTimeout(() => panel.hold.classList.remove('down'), 110);
