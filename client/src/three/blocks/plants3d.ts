@@ -7,7 +7,7 @@ import { ball, box, cyl, hex, mat, matLook } from '../kit.ts';
 import { cellTop } from './blockLayout.ts';
 import type { GrowSpot } from './growRing.ts';
 import { HARVEST_POP_MS, harvestPop } from './harvestPop.ts';
-import { ripeTagSprite, ripeTagText, RIPE_TAG_Y } from './ripeTag.ts';
+import { focusTree, ripeTagSprite, ripeTagText, RIPE_TAG_Y } from './ripeTag.ts';
 import { plantLook, plantState, stageScale, type PlantForm, type PlantLook } from './plantLooks.ts';
 import { cropModelForSeed } from './cropModels3d.ts';
 import { seedTreeModel } from './seedTrees3d.ts';
@@ -151,15 +151,13 @@ export function plantModel(seed: string, stage: 'sprout' | 'small' | 'half' | 'f
     templates.set(key, (t = crop));
   }
   if (!t) {
-    if (stage === 'half') return plantModel(seed, 'small'); // only the crops of the sheet have a half grown look
     const look = plantLook(seed as never);
     if (look.form === 'blockbud') {
-      // SEED TREES 9 DEC: a block seed grows its own patterned tree (seedTrees3d.ts), true size per stage
       t = seedTreeModel(seed, stage);
-      t.scale.setScalar(PLANT_SCALE);
       templates.set(key, t);
       return t.clone();
     }
+    if (stage === 'half') return plantModel(seed, 'small');
     t = stage === 'sprout' ? sproutModel(look.form, look) : fullModel(look.form, look);
     t.scale.setScalar((PLANT_SCALE * STAGE_BOOST[stage] * stageScale(stage)) / (stage === 'sprout' && look.form !== 'crystal' && look.form !== 'mushroom' ? stageScale('sprout') : 1));
     templates.set(key, t);
@@ -169,6 +167,7 @@ export function plantModel(seed: string, stage: 'sprout' | 'small' | 'half' | 'f
 
 interface PlantView {
   root: THREE.Group;
+  tree: boolean;
   key: string;
   ripe: boolean;
   shake: number;
@@ -230,25 +229,29 @@ export class PlantLayer3d {
       if (had) this.drop(had);
       const root = new THREE.Group();
       root.position.set(c + 0.5, y, r + 0.5);
-      root.rotation.y = ((c * 7 + r * 13) % 8) * 0.4; // a little variety
+      const tree = plantLook(shown).form === 'blockbud';
+      const spin = c * 7 + r * 13;
+      root.rotation.y = tree ? (spin % 4) * Math.PI / 2 : (spin % 8) * 0.4;
       root.userData.cell = cell;
       root.add(plantModel(shown, s.look));
       let glint: THREE.Mesh | null = null;
       let tag: THREE.Sprite | null = null;
       if (s.ripe) {
         glint = new THREE.Mesh(glintGeo, mat('butter', 1.6));
-        glint.position.set(0.2, 0.88, 0);
+        if (tree) glint.position.set(.35, .855, .13);
+        else glint.position.set(0.2, 0.88, 0);
         root.add(glint);
         const text = room.kind === 'cellar' ? null : ripeTagText(plant, now); // R22-KITCHEN-2: the beds stay calm, the tick says it
         if (text) {
           tag = ripeTagSprite(text);
+          tag.visible = !tree;
           tag.position.set(c + 0.5, y + RIPE_TAG_Y, r + 0.5);
           this.group.add(tag);
         }
       }
       const popIn = this.splicing.delete(cell) && !this.still ? 0 : null;
       if (popIn !== null) root.scale.setScalar(0.001);
-      this.views.set(cell, { root, key, ripe: s.ripe, shake: 0, glint, tag, c, r, popIn });
+      this.views.set(cell, { root, tree, key, ripe: s.ripe, shake: 0, glint, tag, c, r, popIn });
       this.parts.add(root);
     }
     for (const [cell, v] of this.views) {
@@ -293,6 +296,7 @@ export class PlantLayer3d {
   /** D18 H2 (the land has it since FARM 17 DEC): the avatar's feet (world x, z) this frame; a plant it walks past leans away from the
    *  step and wobbles back (fieldLife.ts swayTilt). Standing still brushes nothing; reduced motion (still) = no sway. */
   brush(x: number, z: number): void {
+    focusTree(this.views.values(), x, z);
     const last = this.lastFeet;
     this.lastFeet = { x, z };
     if (!last || this.still) return;
@@ -377,15 +381,22 @@ export class PlantLayer3d {
           model.rotation.z += tilt.rz;
         }
       }
+      if (v.tree) {
+        // Twist around the trunk instead of lifting the mound or tipping it through the floor.
+        model.rotation.y = model.rotation.z + model.rotation.x;
+        model.rotation.x = model.rotation.z = model.position.y = 0;
+      }
       if (v.glint) {
         v.glint.rotation.y = t * 3;
-        v.glint.scale.setScalar(0.7 + Math.abs(Math.sin(t * 4 + v.c)) * 0.6);
+        v.glint.scale.setScalar((v.tree ? .65 : 1) * (0.7 + Math.abs(Math.sin(t * 4 + v.c)) * 0.6));
       }
       if (v.popIn !== null) {
         v.popIn += dtS * 1000;
         const pose = spliceInPose(v.popIn);
-        if (pose) v.root.scale.set(pose.sx, pose.sy, pose.sx);
-        else {
+        if (pose) {
+          v.root.scale.set(pose.sx, pose.sy, pose.sx);
+          if (v.tree) v.root.scale.clampScalar(0, 1);
+        } else {
           v.root.scale.set(1, 1, 1);
           v.popIn = null;
         }

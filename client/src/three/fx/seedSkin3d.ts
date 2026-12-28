@@ -412,6 +412,19 @@ const CAPED: ReadonlySet<string> = new Set(['dirt', 'gingerbread', 'flower_bed',
 /** Stones with a joint cross in the middle of their face: shifted, so that no cross stands on the front. */
 const SHIFTED = /^(stone|granite|chalk|slate|castle_stone|flint)$/;
 
+// tools/bake-tree-skins.mjs samples the same source layers as the seed icon.
+export function treeLayers(id: string) {
+  const skin = seedSkin(id, true);
+  const cape = skin.cape ?? (CAPED.has(id) ? 'top:' + id : undefined);
+  const face = picture(skin.face, skin.pick);
+  return {
+    skin, face: face.map.image, mean: face.mean,
+    cape: cape && picture(cape).map.image,
+    cue: skin.cue && CUE[skin.cue],
+    hoop: skin.hoops && paletteColor(skin.hoops.c),
+  };
+}
+
 /** A legendary seed's golden claw: a horn that lies along the belly from the foot up, thick below, a point at its tip. */
 export function clawGeometry(): THREE.BufferGeometry {
   const N = 16, M = 10;

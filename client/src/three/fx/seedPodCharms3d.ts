@@ -1,6 +1,6 @@
 // SEEDS MADE OF THEIR BLOCK (27 Dec, the owner chose style A; before that SEED PIPS 9 DEC, two colours + a pattern): every block / splice seed
 // is a plump seed with a two-leaf sprout whose body is the material of what it grows, with a small cue for stairs, slabs and posts (fx/seedSkin3d.ts). RARER SEEDS LOOK RARER
-// (seedRankMarks). In Node (tests, no canvas) the body is the old pattern pip. The 13 FOOD seeds keep their FV4 burlap sacks (SEED_SACKS),
+// (seedRank.ts). In Node (tests, no canvas) the body is the old pattern pip. The 13 FOOD seeds keep their FV4 burlap sacks (SEED_SACKS),
 // so the two kinds differ at a glance. Saplings keep their small tree in a root ball. Nothing here is copied from any game.
 // Parts are built in PICTURE space (x right, y up, z toward the camera) and turned once to face the bake camera.
 // Dev bake only (fx/iconBake.ts, obj 'seed:<id>', `node e2e/tools/icon-bake.mjs --set=seedpod --live <port>`).
@@ -9,6 +9,7 @@ import { BLOCK_TYPES, CLOTHING, FURNITURE_TYPES, getMaterialType, isDrinkId, pal
 import { ISO_YAW0 } from '../core/isoCamera.ts';
 import { C, ca, co, cy, ext, sp, star, to, type Part, type V3 } from './charmGeo.ts';
 import { seedLook, type SeedLook } from './seedLooks.ts';
+import { seedRankMarks } from './seedRank.ts';
 import { patternTexture, pipGeometry } from './seedPip3d.ts';
 import { CROWN, skinBody } from './seedSkin3d.ts';
 import { meshes } from './dishCharms3d.ts';
@@ -30,24 +31,6 @@ export function seedKind(id: string): SeedKind {
   if (CLOTHING.some((c) => c.id === base)) return 'clothes';
   if (isDrinkId(base)) return 'drink';
   return 'crop';
-}
-
-/** The rank marks of a seed pip, the same four words as blocks and clothes (none / sheen / twinkle / radiant):
- *  rare = a silver collar under the sprout + a glint; ultra rare = golden leaves and a double gold collar + a glint; legendary = that, a light
- *  in its heart and golden claws that hold it. */
-export interface SeedMarks {
-  glints: ('white' | 'gold')[];
-  sheen: boolean;
-  collar: boolean;
-  goldLeaves: boolean;
-  glow: number;
-  halo: boolean;
-}
-export function seedRankMarks(rank: Rank): SeedMarks {
-  if (rank === 'rare') return { glints: ['white'], sheen: true, collar: false, goldLeaves: false, glow: 0, halo: false };
-  if (rank === 'ultra_rare') return { glints: ['white'], sheen: true, collar: true, goldLeaves: true, glow: 0, halo: false };
-  if (rank === 'legendary') return { glints: ['white'], sheen: true, collar: true, goldLeaves: true, glow: 0.22, halo: true };
-  return { glints: [], sheen: false, collar: false, goldLeaves: false, glow: 0, halo: false };
 }
 
 // ---- picture-space helpers (x right, y up, z toward the camera) ----

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { SEED_POD_ICONS } from './iconBakeList.ts';
 import { OTHER, seedGeometry, seedSkin, skinPart } from './seedSkin3d.ts';
-import { seedKind, seedParts, seedPodModel, seedRankMarks } from './seedPodCharms3d.ts';
+import { seedKind, seedParts, seedPodModel } from './seedPodCharms3d.ts';
+import { seedRankMarks } from './seedRank.ts';
 
 const seeds = SEED_POD_ICONS.filter((id) => seedKind(id) !== 'sapling');
 
