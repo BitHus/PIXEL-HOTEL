@@ -68,7 +68,8 @@ export function resetNext(s: ResetState, e: ResetEvent): ResetState {
 export const FIRST_HOUR_KEYS: readonly string[] = [
   GUIDE_V2_KEY, FIRST_TEN_KEY, GUIDE_FIRST_SEED_KEY, LAND_DEED_KEY, START_TRIAL_KEY,
   'pixel-hotel.guide-card-seen', 'pixel-hotel.guide-square-seen', 'pixel-hotel.stage-seen', 'pixel-hotel.stage-card-at',
-  'stepTimings', 'lastSeenAt', 'pb_tavern_noticed_uid', 'pixel-hotel.cellar-door-offer-closed', 'pixel-hotel.guide-fish-said', 'pixel-hotel.own-room-seen',
+  'stepTimings', 'lastSeenAt', 'pb_tavern_noticed_uid', 'pixel-hotel.cellar-door-offer-closed', 'pixel-hotel.guide-fish-said', 'pixel-hotel.own-room-seen', 'pixel-hotel.beach-seen',
+  'pixel-hotel.crypt-said', 'pixel-hotel.mine-said',
 ];
 /** First-hour marks kept in the plain browser storage (no 3D prefix): the hotel shape hint and the land arrival. */
 export const RAW_FIRST_HOUR_KEYS: readonly string[] = ['pb_shape_hint', 'pb_realm_arrival', 'pb_realm_punchglow', 'pb_land_lastvisit'];

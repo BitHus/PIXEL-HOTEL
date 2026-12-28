@@ -21,6 +21,12 @@ it('mixing seeds comes first, once two kinds of block seeds are there and until 
   expect(explorePlaces(view([]), { ...none, canMix: true })).toEqual([]);
 });
 
+it('the beach is offered until it was seen', () => {
+  expect(explorePlaces(view([]), { ...none, beachSeen: false })).toEqual(['beach']);
+  expect(explorePlaces(view([]), { ...none, beachSeen: true })).toEqual([]);
+  expect(explorePlaces(view([]), none)).toEqual([]);
+});
+
 const busy: TryNextFacts = {
   now: 10, commissions: null, brews: [{ readyAt: 0 }], cooks: [{ readyAt: 0 }], farm: { ripe: 2, growing: 0 }, quests: [], book: [], gear: [], open: [],
 };

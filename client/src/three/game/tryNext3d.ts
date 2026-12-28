@@ -15,7 +15,8 @@ import { furnitureIconUrl } from '../../ui/itemIcon.ts';
 import { HUD_ICON, type HudIcon } from '../core/hudIcons.ts';
 import { seedBarrowRoute, worldsPanel } from '../square/worldsRoute.ts';
 import { TRAVEL_PICK_EVENT, TRAVEL_ROOMS_EVENT } from './travelTabs.ts';
-import { OWN_ROOM_SEEN_KEY } from './ownRoomSeen.ts';
+import { squareEnabled } from '../square/squareFlag.ts';
+import { BEACH_SEEN_KEY, OWN_ROOM_SEEN_KEY } from './ownRoomSeen.ts';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import './tryNext3d.css';
 
@@ -25,7 +26,7 @@ const GOAL_ICON: Record<Exclude<TryNextGoal['loop'], 'brew' | 'cook' | 'table' |
   quest: HUD_ICON.quests, book: HUD_ICON.book, gear: HUD_ICON.workshop,
 };
 
-const PLACE_ICON: Record<ExplorePlace, IconName> = { splice: 'sprout', lake: HUD_ICON.pond, crypt: HUD_ICON.crypt, mine: 'pickaxe', hotel: HUD_ICON.room, online: HUD_ICON.online };
+const PLACE_ICON: Record<ExplorePlace, IconName> = { splice: 'sprout', lake: HUD_ICON.pond, crypt: HUD_ICON.crypt, mine: 'pickaxe', beach: 'map', hotel: HUD_ICON.room, online: HUD_ICON.online };
 
 function goalIcon({ loop, place }: TryNextGoal): SVGSVGElement {
   if (loop === 'explore') return pixelIcon(PLACE_ICON[place!]);
@@ -152,7 +153,7 @@ export function setupTryNext3d(h: TryNext3dHooks) {
       brews: t.brews,
       cooks: t.cooks,
       ...landGoals,
-      explore: explorePlaces(stage, { roomSeen: h.storage.get(OWN_ROOM_SEEN_KEY) !== null, canMix: firstMix(inv.materials as Record<string, number | undefined>, p.splicesFound), canGoOnline: onlineTile()?.textContent?.includes('Go online') === true }),
+      explore: explorePlaces(stage, { roomSeen: h.storage.get(OWN_ROOM_SEEN_KEY) !== null, beachSeen: squareEnabled() ? h.storage.get(BEACH_SEEN_KEY) !== null : undefined, canMix: firstMix(inv.materials as Record<string, number | undefined>, p.splicesFound), canGoOnline: onlineTile()?.textContent?.includes('Go online') === true }),
       table: secondTableOpen(p.seen) ? { gems: p.wallet.gems, cost: secondTableCost() } : null,
       quests: [...quests.daily, ...(quests.event?.rows ?? [])],
       book: bookFacts(p),

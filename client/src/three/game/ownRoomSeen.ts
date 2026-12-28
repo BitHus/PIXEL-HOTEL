@@ -12,3 +12,15 @@ export function ownRoomMark(store: Pick<SaveStorage, 'get' | 'set'>): (roomId: n
     store.set(OWN_ROOM_SEEN_KEY, '1');
   };
 }
+
+export const BEACH_SEEN_KEY = 'pixel-hotel.beach-seen'; // accountReset.ts FIRST_HOUR_KEYS
+
+/** The same for South Beach (Try next offers the walk until then). */
+export function beachMark(store: Pick<SaveStorage, 'get' | 'set'>): (onBeach: boolean) => void {
+  let seen = store.get(BEACH_SEEN_KEY) !== null;
+  return (onBeach) => {
+    if (seen || !onBeach) return;
+    seen = true;
+    store.set(BEACH_SEEN_KEY, '1');
+  };
+}

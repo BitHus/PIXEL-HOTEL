@@ -47,7 +47,7 @@ import { guideSpeaksUntil } from './guideVoice.ts';
 import { guideStationClaimed, placedMarkOf, setGuideStation, setGuideTarget } from '../core/worldMarkStore.ts';
 import { markThing } from '../core/worldMarks.ts';
 import { setGuidePin } from './guidePin.ts';
-import { ownRoomMark } from './ownRoomSeen.ts';
+import { beachMark, ownRoomMark } from './ownRoomSeen.ts';
 import { setGuideLandStep } from './guideLand.ts';
 import { squareEnabled } from '../square/squareFlag.ts';
 import { setupStaging3d } from './staging3d.ts';
@@ -1586,9 +1586,11 @@ export function setupProgress3d(h: Progress3dHooks) {
    * permanent requestAnimationFrame loops and three setIntervals): the pointer + peek, the V2 mark, the polls at 250 / 400 / 5000 ms.
    */
   const markOwnRoom = ownRoomMark(v2Store);
+  const markBeach = beachMark(v2Store);
   const tick = (now: number): void => {
     frame(now);
     markOwnRoom(h.room().id, player?.hotelRoomId);
+    markBeach(h.room().id === SOUTH_BEACH_ROOM_ID);
     v2Frame(now);
     guideEndFrame(now);
     staging.tick(now);

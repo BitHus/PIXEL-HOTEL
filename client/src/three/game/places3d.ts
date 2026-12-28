@@ -499,6 +499,13 @@ export function setupPlaces3d(h: Places3dHooks) {
   });
   // 27 DEC: 'Show me' on a New card and the places in Try next open the map with that place picked.
   globalThis.addEventListener?.(TRAVEL_PICK_EVENT, (e) => {
+    // The beach is no stage and no pin of its own: the town map, on the square, with the south arch shown.
+    if ((e as CustomEvent<string>).detail === 'beach') {
+      panels.close();
+      if (worldsPanel() === 'townMap') square?.openTownMap('beach');
+      else goSquare('beach');
+      return;
+    }
     travel.pick((e as CustomEvent<StageId>).detail);
     panels.show('travel');
   });

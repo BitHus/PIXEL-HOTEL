@@ -5,6 +5,8 @@
 // next block), a press on the floor walks and a hold or drag steers, a tap on an enemy hits once; Q9 + Q10 (crypt/fightButtons3d.ts):
 // the Attack button / F hits the nearest enemy in reach, holding repeats; Dodge / Space rolls. Two fingers zoom
 // and turn. The exit choice and the result use the 2D run screens. No rule here: the run is only drawn and fed inputs.
+import { browserStorage } from '../../api/saveStorage.ts';
+import { prefixedStorage } from '../core/storage3d.ts';
 import * as THREE from 'three';
 import { worldCovered, worldResting } from '../drawn/cover.ts';
 import type { RunArrive } from '../core/unseenSwap3d.ts';
@@ -498,6 +500,12 @@ export function setupMine3d(h: Mine3dHooks) {
       await api.dungeonResume();
       halted = false;
       pendingMs = 0;
+    }
+    // The very first time on this device: what to do here, in one line.
+    const store = prefixedStorage(browserStorage());
+    if (!paused && store.get('pixel-hotel.mine-said') === null) {
+      store.set('pixel-hotel.mine-said', '1');
+      toast('Dig the rocks with ore. The ladder takes you down.');
     }
     checkStatus();
   }

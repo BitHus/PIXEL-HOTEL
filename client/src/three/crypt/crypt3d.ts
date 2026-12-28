@@ -6,6 +6,8 @@
 // the floor walks and a hold or drag steers it, a tap near a chest walks onto it (it opens or wakes as a mimic). Q9 + Q10
 // (fightButtons3d.ts): the Attack button / F hits the nearest enemy in reach and HOLDING repeats at the weapon pace; Dodge / Space
 // rolls (toward the steering finger, else the rule's choice) with a squash; 'dodged!' floats when the roll's safe window saved you. The exit choice, Resume and the result (death) use the 2D run screens. No rule here.
+import { browserStorage } from '../../api/saveStorage.ts';
+import { prefixedStorage } from '../core/storage3d.ts';
 import * as THREE from 'three';
 import { worldCovered, worldResting } from '../drawn/cover.ts';
 import type { RunArrive } from '../core/unseenSwap3d.ts';
@@ -507,6 +509,12 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     // C5 RUNE GATE: a floor with keys says once what the glowing stones are for (BIG-CRYPT-1: the one gate floor says so).
     const intro = runesIntro(r);
     if (!paused && intro) say(intro);
+    // The very first time on this device: how to fight, in one line.
+    const store = prefixedStorage(browserStorage());
+    if (!paused && store.get('pixel-hotel.crypt-said') === null) {
+      store.set('pixel-hotel.crypt-said', '1');
+      say('Tap Hit to strike. Roll away when a foe winds up.');
+    }
     hud.show(true);
     fight.show(true);
     hud.refresh(r);
