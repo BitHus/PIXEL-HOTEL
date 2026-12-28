@@ -13,7 +13,7 @@ import { trophyMembers, trophySets } from './trophies.ts';
 import type { MaterialId } from './types.ts';
 import { whereToFind } from './whereToFind.ts';
 
-const SETS = ITEM_SETS.filter((s) => s.id !== 'bakehouse');
+const SETS = ITEM_SETS.filter((s) => ['lodge', 'armoury', 'alchemy'].includes(s.id)); // the Bakehouse and the Velvet Parlour have their own tests
 const ALL = SETS.flatMap((s) => s.pieces);
 const cost = (id: string): number => Object.entries(getRecipe(id).inputs).reduce((a, [m, n]) => a + getMaterialType(m as MaterialId).baseValue * (n ?? 0), 0);
 /** Everything the orders of these pieces take, exactly. */

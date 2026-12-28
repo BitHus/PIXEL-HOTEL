@@ -80,6 +80,18 @@ describe('his blows', () => {
     }
   });
 
+  it('the mixed order is the same whatever was asked before: another boss, another phase, a later blow first', () => {
+    const row = (seed: number, phase: 1 | 2 | 3, watcher: boolean): BossMoveId[] => Array.from({ length: 12 }, (_, n) => bossNextMove(state(phase, n), seed, watcher));
+    const [his, king] = [row(7, 2, true), row(7, 2, false)];
+    for (const n of [11, 3, 0, 8]) {
+      expect(bossNextMove(state(2, n), 7, false)).toBe(king[n]);
+      expect(bossNextMove(state(2, n), 7, true)).toBe(his[n]);
+      bossNextMove(state(3, n), 7, n % 2 === 0);
+      bossNextMove(state(2, n), 8, true);
+      expect(bossNextMove(state(2, n), 7, true)).toBe(his[n]);
+    }
+  });
+
   it('the slam lands on the drawn circle: hit at its edge, free one px outside', () => {
     const inside = hurt(land(0, BOSS_SLAM_RADIUS_PX - 1, 90).ev);
     expect(inside).toHaveLength(1);

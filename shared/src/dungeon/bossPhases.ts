@@ -98,6 +98,23 @@ export function bossPhaseOf(hp: number, maxHp: number): BossPhase {
 
 const MIX: readonly BossMoveId[] = ['slam', 'rain', 'melee'];
 
+/** The mixed order made so far, kept for the last boss asked about, so a tick adds at most one blow. Only a shortcut: the same question always
+ *  gets the same answer, and nothing of it is saved. */
+let mixed: { seed: number; phase: BossPhase; watcher: boolean; rng: Rng; made: BossMoveId[] } | null = null;
+function mixedMove(seed: number, phase: BossPhase, watcher: boolean, n: number): BossMoveId {
+  if (!mixed || mixed.seed !== seed || mixed.phase !== phase || mixed.watcher !== watcher) {
+    mixed = { seed, phase, watcher, rng: seededRng((seed ^ (phase * 0x51ed27)) >>> 0), made: [] };
+  }
+  const { rng, made } = mixed;
+  for (let k = made.length; k <= n; k++) {
+    if (watcher) {
+      const pick: BossMoveId = rng() < 0.5 ? 'slam' : 'sweep';
+      made.push(made[k - 1] === pick && made[k - 2] === pick ? (pick === 'slam' ? 'sweep' : 'slam') : pick);
+    } else made.push(k === 0 ? MIX[Math.floor(rng() * MIX.length)]! : MIX[(MIX.indexOf(made[k - 1]!) + 1 + Math.floor(rng() * (MIX.length - 1))) % MIX.length]!);
+  }
+  return made[n]!;
+}
+
 /** The move he makes next in his phase (phase 1: the old blow). `mixSeed` (crypt tier IV and up): any of his blows, never one twice in a row
  *  (the watcher has only two: in any order, never one three times in a row). */
 export function bossNextMove(b: BossState | undefined, mixSeed?: number, watcher = false): BossMoveId {
@@ -105,21 +122,10 @@ export function bossNextMove(b: BossState | undefined, mixSeed?: number, watcher
     const phase = b?.phase ?? 1;
     const n = b?.n ?? 0;
     if (mixSeed === undefined) return WATCHER_PATTERN[phase][n % WATCHER_PATTERN[phase].length]!;
-    const rng = seededRng((mixSeed ^ (phase * 0x51ed27)) >>> 0);
-    const made: BossMoveId[] = [];
-    for (let k = 0; k <= n; k++) {
-      const pick: BossMoveId = rng() < 0.5 ? 'slam' : 'sweep';
-      made.push(made[k - 1] === pick && made[k - 2] === pick ? (pick === 'slam' ? 'sweep' : 'slam') : pick);
-    }
-    return made[n]!;
+    return mixedMove(mixSeed, phase, true, n);
   }
   if (!b || b.phase === 1) return 'melee';
-  if (mixSeed !== undefined) {
-    const rng = seededRng((mixSeed ^ (b.phase * 0x51ed27)) >>> 0);
-    let i = Math.floor(rng() * MIX.length);
-    for (let k = 0; k < b.n; k++) i = (i + 1 + Math.floor(rng() * (MIX.length - 1))) % MIX.length;
-    return MIX[i]!;
-  }
+  if (mixSeed !== undefined) return mixedMove(mixSeed, b.phase, false, b.n);
   const list = BOSS_PATTERN[b.phase];
   return list[b.n % list.length]!;
 }
@@ -233,10 +239,10 @@ export function bossTick(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng, hooks
     return true;
   }
   e.cooldownMs = Math.max(0, e.cooldownMs - TICK);
-  const p = r.player;
-  const d = Math.hypot(e.x - p.x, e.y - p.y);
-  const next = bossNextMove(b, kingMixSeed(r), watcher);
   if (e.cooldownMs === 0) {
+    const p = r.player;
+    const d = Math.hypot(e.x - p.x, e.y - p.y);
+    const next = bossNextMove(b, kingMixSeed(r), watcher);
     if (next === 'rain' ? d <= BOSS_RAIN_REACH_PX && lineOfSight(grid, e, p) : d <= ATTACK_REACH) {
       startMove(r, e, b, next, rng);
       return true;

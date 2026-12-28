@@ -45,27 +45,37 @@ function layDown(o: THREE.Object3D): void {
 /** The floor height a fallen piece's lowest point rests at (world units; just over the floor tiles). */
 const DEBRIS_REST_Y = 0.015;
 
-const at = new THREE.Vector3();
 /** 28 Dec: a piece of a skinned body (the Stone Watcher's rags and cloak) as it hangs right now: a plain mesh round its own middle, seen from his
- *  front, so it can tumble and lie down like the king's armour. */
+ *  front, so it can tumble and lie down like the king's armour. It happens in the middle of the fight, so the bones' matrices are worked out once
+ *  and the points and normals of the file go through them (three's getVertexPosition does four matrices a point). */
 function bakeSkin(c: THREE.SkinnedMesh, yaw: number, out: THREE.Group): void {
-  c.skeleton.update();
-  const p = c.geometry.getAttribute('position');
-  const flat = new Float32Array(p.count * 3);
-  const back = new THREE.Matrix4().makeRotationY(-yaw);
-  const box = new THREE.Box3();
-  for (let i = 0; i < p.count; i++) {
-    c.getVertexPosition(i, at).applyMatrix4(c.matrixWorld).applyMatrix4(back);
-    box.expandByPoint(at);
-    at.toArray(flat, i * 3);
+  const { bones, boneInverses } = c.skeleton;
+  const place = new THREE.Matrix4().makeRotationY(-yaw).multiply(c.matrixWorld).multiply(c.bindMatrixInverse);
+  const turn = bones.map((b, i) => new THREE.Matrix4().multiplyMatrices(place, b.matrixWorld).multiply(boneInverses[i]!).multiply(c.bindMatrix).elements);
+  const { position: p, normal: n, skinIndex, skinWeight } = c.geometry.attributes as Record<string, THREE.BufferAttribute>;
+  const flat = new Float32Array(p!.count * 3);
+  const face = new Float32Array(p!.count * 3);
+  for (let i = 0; i < p!.count; i++) {
+    const [x, y, z, nx, ny, nz] = [p!.getX(i), p!.getY(i), p!.getZ(i), n!.getX(i), n!.getY(i), n!.getZ(i)];
+    for (let k = 0; k < 4; k++) {
+      const w = skinWeight!.getComponent(i, k);
+      if (w === 0) continue;
+      const m = turn[skinIndex!.getComponent(i, k)]!;
+      for (let a = 0; a < 3; a++) {
+        flat[i * 3 + a]! += w * (m[a]! * x + m[a + 4]! * y + m[a + 8]! * z + m[a + 12]!);
+        face[i * 3 + a]! += w * (m[a]! * nx + m[a + 4]! * ny + m[a + 8]! * nz);
+      }
+    }
   }
-  const mid = box.getCenter(new THREE.Vector3());
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(flat, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(face, 3));
+  g.normalizeNormals();
+  g.computeBoundingBox();
+  const mid = g.boundingBox!.getCenter(new THREE.Vector3());
   g.setAttribute('color', c.geometry.getAttribute('color').clone());
   g.setIndex(c.geometry.index!.clone());
   g.translate(-mid.x, -mid.y, -mid.z);
-  g.computeVertexNormals();
   out.add(new THREE.Mesh(g, (c.material as THREE.Material).clone()));
   out.position.copy(mid.applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw));
   out.rotation.set(0, yaw, 0);

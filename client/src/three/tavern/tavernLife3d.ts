@@ -22,6 +22,7 @@ import { hatchStocked } from './hatchStocked.ts';
 import { catchSupper } from '../game/catchSupper.ts';
 import { guideEvent } from '../game/guideEvents3d.ts';
 import { tapFill } from './tapCarry.ts';
+import { tapSide } from './tapSide.ts';
 import { plateSpot, carryFill } from './hatchCarry.ts';
 import { servePlate } from './servePlate.ts';
 import { cookTimeText } from '../../ui/cookingPanel.ts';
@@ -859,6 +860,15 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     const at = h.toScreen(guestSpot.set(x, top.y, z));
     return { x: at.x, y: at.y, foot: h.toScreen(guestSpot.set(x, top.y - TAP_STAND_H, z)).y };
   }
+  /** The side of a stand under a finger; near its middle the drink a guest waits for (tapSide.ts). */
+  function sideAt(uid: number, at: { x: number; y: number }): 0 | 1 | null {
+    const [a, b] = [standAt(uid, 0), standAt(uid, 1)];
+    if (!a || !b) return null;
+    const mid = (p: typeof a): { x: number; y: number } => ({ x: p.x, y: (p.y + p.foot) / 2 });
+    const drinks = [0, 1].map((slot) => tapOf(store.view.taps, uid, slot)?.drink);
+    const asked = drinks.map((d) => d !== undefined && store.view.guests.some((g) => g.phase === 'order' && g.order?.item === d));
+    return tapSide(at, mid(a), mid(b), [drinks[0] !== undefined, drinks[1] !== undefined], [asked[0]!, asked[1]!]);
+  }
   /** The tap under a finger: the nearest stand within a thumb's reach, and the side of it. */
   function tapAt(at: { x: number; y: number }): { standUid: number; slot: number } | null {
     let best: { standUid: number; slot: number; d: number } | null = null;
@@ -867,8 +877,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       if (!s) continue;
       const d = Math.hypot(at.x - s.x, at.y - (s.y + s.foot) / 2);
       if (d > Math.max(40, Math.min(170, (s.foot - s.y) * 0.8)) || (best && d >= best.d)) continue;
-      const [a, b] = [standAt(uid, 0)!, standAt(uid, 1)!];
-      best = { standUid: uid, slot: Math.hypot(at.x - a.x, at.y - (a.y + a.foot) / 2) <= Math.hypot(at.x - b.x, at.y - (b.y + b.foot) / 2) ? 0 : 1, d };
+      best = { standUid: uid, slot: sideAt(uid, at) ?? 0, d };
     }
     return best && { standUid: best.standUid, slot: best.slot };
   }
@@ -1656,13 +1665,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         return true;
       }
       if (type.taps) {
-        const [a, b] = [standAt(item.uid, 0), standAt(item.uid, 1)];
-        const at = h.toScreen(ray.ray.at(1, new THREE.Vector3()));
-        const far = (p: typeof a): number => (p ? Math.hypot(at.x - p.x, at.y - (p.y + p.foot) / 2) : 0);
-        const side = far(a) - far(b);
-        // Aimed at its middle by the near-miss help: the tap that pours.
-        const first = store.view.taps.find((t) => t.standUid === item.uid)?.slot ?? 0;
-        tapStandAt(item.uid, Math.abs(side) < 3 ? first : side < 0 ? 0 : 1);
+        // Aimed at its middle (also by the near-miss help): the tap a guest waits for, else the one that pours.
+        tapStandAt(item.uid, sideAt(item.uid, h.toScreen(ray.ray.at(1, new THREE.Vector3()))) ?? 0);
       }
       else if (type.stash) panels.openStash(undefined, item.uid);
       else if (type.till || item.typeId === 'bar') panels.openMenu();

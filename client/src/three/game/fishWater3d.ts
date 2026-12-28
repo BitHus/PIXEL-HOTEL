@@ -144,7 +144,7 @@ function bandGeometry(pts: readonly (readonly [number, number])[], w: number): T
  *  between him and the bobber is never under the reel panel. One draw call for
  *  the zigzag, two for the other two, only in that second. */
 export function createFightMarks() {
-  const mat = new THREE.MeshBasicMaterial({ color: 0xf2fbff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+  const mat = new THREE.MeshBasicMaterial({ color: 0xf2fbff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
   const group = new THREE.Group();
   group.visible = false;
   const line = (n: number, at: (k: number) => [number, number]): [number, number][] => Array.from({ length: n }, (_, i) => at(i / (n - 1)));

@@ -67,6 +67,7 @@ export function buildBlocky(f: BlockyBuilder, L: Look): void {
   f.sealDoll();
   f.skin = new Set(L.skin.slice(0, 3));
   // EI-R2: a shoe piece replaces the plain coloured boots.
+  f.heelCloth = L.outer === 'tabard' || FLOOR_ROBES.has(L.top);
   const shoe = L.shoesStyle ? SHOES[L.shoesStyle] : undefined;
   if (shoe && L.shoesStyle) shoe(f, ...fixedColors(L.shoesStyle, ['walnut', 'tan']));
   else buildShoes(f, L);
