@@ -6,12 +6,13 @@ import { CLOTHING } from './clothing.ts';
 import { FURNITURE_TYPES } from './furniture.ts';
 import { MATERIAL_TYPES } from './materials.ts';
 import type { Rank, Rng } from './types.ts';
+import weaponData from '../data/weapons.json';
 
 /** Lowest first. */
 export const RANKS: readonly Rank[] = ['common', 'rare', 'ultra_rare', 'legendary'];
 export const RANK_NAMES: Record<Rank, string> = { common: 'Common', rare: 'Rare', ultra_rare: 'Ultra rare', legendary: 'Legendary' };
 
-const BY_ID = new Map<string, Rank>([...MATERIAL_TYPES.map((m) => [m.id, m.rank] as const), ...FURNITURE_TYPES.map((f) => [f.id, f.rank] as const), ...CLOTHING.map((c) => [c.id, c.rank] as const)]);
+const BY_ID = new Map<string, Rank>([...MATERIAL_TYPES.map((m) => [m.id, m.rank] as const), ...FURNITURE_TYPES.map((f) => [f.id, f.rank] as const), ...CLOTHING.map((c) => [c.id, c.rank] as const), ...weaponData.weapons.map((w) => [w.id, w.rank as Rank] as const)]);
 
 /** The rank of a material or furniture type id ('common' for anything else, like gold). */
 export function rankOf(id: string): Rank {

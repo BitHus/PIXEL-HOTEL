@@ -1,6 +1,6 @@
 // TOOLS 21 DEC packages B + C (vault 03 Ontwerp 'Toolsysteem, spec' R5 to R7): where a tool works, and the words of its card (the tiers, the
 // next piece at the forge with what you have of it). Pure: the bag (three/game/inventory3d.ts) adds the buttons.
-import { GEAR_PIECES, getMaterialType, nextPick, nextPiece, nextRod, nextRodLine, type GearId, type MaterialId, type RoomKind, type ToolSlot } from '@pixel-hotel/shared';
+import { GEAR_PIECES, getMaterialType, isWeaponId, nextPick, nextPiece, nextRod, nextRodLine, type GearId, type MaterialId, type RoomKind, type ToolSlot } from '@pixel-hotel/shared';
 import { starterTool } from './starterTools.ts';
 
 /** Where the hand is now: a room kind, your land, or a public place where nothing in the bag is used. */
@@ -30,7 +30,7 @@ export const HOME_NAME: Readonly<Record<ToolHome, string>> = { lakeside: 'park',
 
 /** The forge slot of a bag row (a starter row or a forged piece), or null. */
 export function toolSlotOf(id: string): ToolSlot | null {
-  return starterTool(id)?.slot ?? GEAR_PIECES.find((g) => g.id === id)?.slot ?? null;
+  return starterTool(id)?.slot ?? GEAR_PIECES.find((g) => g.id === id)?.slot ?? (isWeaponId(id) ? 'weapon' : null);
 }
 
 /** May this tool go in the hand here? */

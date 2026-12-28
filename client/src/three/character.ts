@@ -9,7 +9,7 @@ import { U } from './kit.ts';
 import { prefersReducedMotion } from './core/drawer3d.ts';
 import { figureOf } from './people/figure3d.ts';
 import { bodyMesh, loadBody, onBody } from './people/body3d.ts';
-import { fistOf, HELD_REST, HELD_TIP, heldModel, HOLD_FIST, holdOf, isSword, lowRestOf, type LowRest, ROD_CRANK, ROD_CRANK_GRIP, ROD_JOINT, ROD_SEGS, STRIKE_TOOLS, type ToolShapes } from './people/held3d.ts';
+import { fistOf, HELD_REST, HELD_TIP, heldModel, HOLD_FIST, holdOf, isSword, lowRestOf, type LowRest, ROD_CRANK, ROD_CRANK_GRIP, ROD_JOINT, ROD_SEGS, STRIKE_TOOLS, type ToolShapes, weaponKindOf } from './people/held3d.ts';
 /** Scratch for Character.bendHeld. */
 const BEND_V = new THREE.Vector3();
 const BEND_AXIS = new THREE.Vector3();
@@ -603,7 +603,7 @@ export class Character {
     const full = this.handFull;
     this.showHeld();
     const low = this.lowHeld(dt, t);
-    const target = poseFor({ low, state: this.state, gesture: this.gest, carry: this.carrying, phase: this.phase, t, gt: t - this.gestAt, seed: this.seed, walkMix: this.walkMix * (1 - this.swimMix), swim: this.swimMix, stroke: this.walkMix, stride: this.stride, step: BLOCKY_CHARACTERS ? hemStep(this.look) : 1, st: t - this.satAt, tool: full && this.heldId !== null && STRIKE_TOOLS.includes(this.heldId), sword: full && isSword(this.heldId), hold: this.heldBend || !full ? undefined : holdOf(this.heldId), holdL: holdOf(this.leftId), worn: this.look.hand ?? undefined, lute, gdur: Number.isFinite(this.gestUntil) ? this.gestUntil - this.gestAt : undefined, amp: this.gestAmp, pull: this.pull, left: this.left, air: this.air });
+    const target = poseFor({ low, state: this.state, gesture: this.gest, carry: this.carrying, phase: this.phase, t, gt: t - this.gestAt, seed: this.seed, walkMix: this.walkMix * (1 - this.swimMix), swim: this.swimMix, stroke: this.walkMix, stride: this.stride, step: BLOCKY_CHARACTERS ? hemStep(this.look) : 1, st: t - this.satAt, tool: full && this.heldId !== null && STRIKE_TOOLS.includes(this.heldId), sword: full && isSword(this.heldId), kind: weaponKindOf(this.heldId), hold: this.heldBend || !full ? undefined : holdOf(this.heldId), holdL: holdOf(this.leftId), worn: this.look.hand ?? undefined, lute, gdur: Number.isFinite(this.gestUntil) ? this.gestUntil - this.gestAt : undefined, amp: this.gestAmp, pull: this.pull, left: this.left, air: this.air });
     if (BLOCKY_CHARACTERS && (BLOCKY.id === 'dA' || BLOCKY.soft)) {
       seatLegs(target.rot, this.state === 'sit', this.look.shoesStyle, k, this.bone('thighL'), this.bone('thighR'), hemStep(this.look) < 1);
     }

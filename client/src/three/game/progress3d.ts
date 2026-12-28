@@ -280,6 +280,20 @@ export function setupProgress3d(h: Progress3dHooks) {
       toast(ok ? `${piece.name}: yours forever.` : 'You need more bars.');
       await after();
     },
+    // WEAPONS IN THE HAND (weapons.ts): beside the sword, never instead of it.
+    weapon: async (w) => {
+      const uses = Object.entries(w.cost).map(([id, n]) => `${n} ${getMaterialType(id as never).name}`).join(', ');
+      if (!(await confirmBuy(ui, { name: w.name, detail: `${w.line} Your sword stays yours. Uses ${uses}.`, price: null, noPrice: true, yes: 'Forge' }))) return;
+      const seenBefore = (await api.getPlayer()).seen;
+      const ok = await api.forge(w.id);
+      if (ok) {
+        popups.show(ok);
+        haptic('craft');
+        await madeReveal(ok, seenBefore, w.name, 'Yours forever.', true);
+      }
+      toast(ok ? `${w.name}: in your bag, with the tools. Tap it to hold it.` : 'You need more for this.');
+      await after();
+    },
     // F-A: a rod fitting (rodUpgrades.ts) goes through the same GameAPI.forge call; the fish and the thing are used up.
     rodUpgrade: async (u) => {
       const uses = Object.entries(rodUpgradeCost(u)).map(([id, n]) => `${n} ${getMaterialType(id as never).name}`).join(', ');

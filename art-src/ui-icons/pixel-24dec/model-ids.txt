@@ -35,6 +35,7 @@ barrel_table
 bat_wing
 bat_wing_fan
 beacon_bottle
+bearded_axe
 bed
 bedroll_pack
 bee_skep
@@ -62,6 +63,7 @@ blue_plaster_seed
 blue_porcelain_seed
 blue_roof_tiles_seed
 blue_rug_seed
+boar_spear
 boat_shelf
 bog_oak_parquet_seed
 bog_oak_post_seed
@@ -263,6 +265,7 @@ fish_basket
 fish_tank
 fisher_hat
 fishing_net
+flanged_mace
 flaxbloom_seed
 flint_bass
 flint_seed
@@ -332,6 +335,7 @@ granite_slab_seed
 granite_stairs_seed
 granite_tiles_seed
 grave_ring
+gravemoon_axe
 greedy_guts
 greedy_heart
 green_dye
@@ -352,6 +356,7 @@ half_timber_seed
 hand_drum
 hand_lantern
 hanging_lantern
+harbour_cutlass
 hatchet
 hay_bale_seed
 hay_cart
@@ -521,6 +526,7 @@ night_pearl
 nightpearl_orrery
 nightstand
 northlight_char
+oak_cudgel
 oak_log_seed
 oak_stairs_seed
 obsidian_seed
@@ -787,6 +793,7 @@ tankard_rack
 tap_stand
 tarred_planks_seed
 tavern_keeper_hat
+tavern_sword
 terracotta_post_seed
 terracotta_seed
 terracotta_slab_seed
@@ -795,6 +802,7 @@ thatch_rug
 thatch_seed
 thatch_slab_seed
 thatch_stairs_seed
+thorn_mace
 throne_piece
 tide_clock
 tidestone_seed
@@ -880,10 +888,12 @@ winch
 window_curtains
 wine_rack
 wine_rack_seed
+winged_spear
 woad_seed
 wood
 wood_shingles_seed
 wooden_ladle
+woodland_axe
 woodsman_cap
 wool_cap
 world_lock

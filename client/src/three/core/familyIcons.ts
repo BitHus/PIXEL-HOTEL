@@ -1,13 +1,14 @@
 // 3D ITEM PICTURES (owner: one uniform look; docs/RESEARCH-ART-UNIFORM.md 4.6). The 3D page does NOT load the 2D sprite set: the old painterly item
 // PNGs would bring the mixed style back. Only the PNGs listed here, drawn in the approved icon family, are used; every other item keeps its code shape.
 // A later art batch adds its ids to BOTH lists below (the PNG is assets/sprites/icons/<id>.png). Nothing is loaded at boot: an <img> shows the URL.
-import { BLOCK_TYPES } from '@pixel-hotel/shared';
+import { BLOCK_TYPES, HAND_WEAPONS } from '@pixel-hotel/shared';
 import { useFamilyIcons } from '../../ui/itemIcon.ts';
 
 /** Item ids whose icons/<id>.png is family art. Today: the gear of art-src/ui-icons/gear.mjs. */
 const LISTED: readonly string[] = [
   'starter_sword', 'starter_pickaxe', 'starter_axe', 'starter_rod',
   'copper_sword', 'iron_sword', 'mithril_sword',
+  ...HAND_WEAPONS.map((w) => w.id),
   'leather_armor', 'iron_armor', 'mithril_armor',
   'copper_pickaxe', 'iron_pickaxe', 'steel_pickaxe', 'copper_axe', 'iron_axe', 'steel_axe', 'wide_hoe', 'copper_shovel', 'iron_shovel', 'steel_shovel',
   'copper_reel_rod', 'mithril_rod',

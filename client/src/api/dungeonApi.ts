@@ -10,6 +10,8 @@ import {
   RECIPES,
   RUN_SAVE_EVERY_MS,
   forgePiece,
+  forgeWeapon,
+  isWeaponId,
   applyRodUpgrade,
   isRodUpgradeId,
   applyPickUpgrade,
@@ -176,7 +178,9 @@ export const dungeonApi = {
       ? applyRodUpgrade(h.state, piece, h.now())
       : isPickUpgradeId(piece)
         ? applyPickUpgrade(h.state, piece, h.now())
-        : forgePiece(h.state, piece, h.now(), h.wateringOn()); // FV7: the watering can only while watering is on (?water=1 trial)
+        : isWeaponId(piece)
+          ? forgeWeapon(h.state, piece, h.now())
+          : forgePiece(h.state, piece, h.now(), h.wateringOn()); // FV7: the watering can only while watering is on (?water=1 trial)
     if (!next || !h.commitPaid(next, NOT_MADE_NOTICE)) return null;
     return fitting ? [] : [gain(piece)]; // a fitting is no bag item: no popup
   },

@@ -23,13 +23,13 @@ export type RodTier = 'starter' | 'copper' | 'mithril';
 
 const LEATHER = C.wine;
 const IRON = C.slate;
-const put = (geo: THREE.BufferGeometry, c: string, p?: V3, r?: V3, glow?: number): ToolPart => ({ geo, c, ...(p ? { p } : {}), ...(r ? { r } : {}), ...(glow ? { glow } : {}) });
+export const put = (geo: THREE.BufferGeometry, c: string, p?: V3, r?: V3, glow?: number): ToolPart => ({ geo, c, ...(p ? { p } : {}), ...(r ? { r } : {}), ...(glow ? { glow } : {}) });
 
 // ---------- SWORDS ----------
 /** A blade keeps a little light of its own: the crypt is dark and the arc must read. */
 const BLADE_GLOW = 0.3;
 /** A blade from rows [y, half width]; the last row is the point. Two ground edges in `edge`, the flat between them in `face`. */
-function blade(rows: readonly (readonly [number, number])[], o: { inset: number; t: number; drop: number; face: string; edge: string; ridge?: number }): ToolPart[] {
+export function blade(rows: readonly (readonly [number, number])[], o: { inset: number; t: number; drop: number; face: string; edge: string; ridge?: number }): ToolPart[] {
   const tip = rows.length - 1;
   const inner = rows.map(([y, w], i) => (i === tip ? ([0, y - o.drop] as const) : ([Math.max(0.02, w - o.inset), y] as const)));
   const side = (s: number): ToolPart => put(leaf(s < 0

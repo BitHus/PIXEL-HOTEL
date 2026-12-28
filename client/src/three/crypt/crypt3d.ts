@@ -13,7 +13,7 @@ import { worldCovered, worldResting } from '../drawn/cover.ts';
 import type { RunArrive } from '../core/unseenSwap3d.ts';
 import {
   ATTACK_AUTO_REACH, CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, RUN_BAG_SLOTS, FINISHER_REACH, PLAYER_ATTACK_REACH, SWEEP_REACH_PX, steerCellChange,
-  dungeonNavGrid, stopPoint, firstSurprisePending, getSurpriseSource, runChestLine, runChestOdds, type RunSurprise, slashLookOf, type SlashLook, floorLandmark, landmarkNear, landmarkWhisper, runesSealed, smashInReach, torchMult, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type DuoId, type GameAPI, type Player, type RunResult, type RunUpdate, PALETTE, RANK_COLORS,
+  dungeonNavGrid, wieldedWeapon, stopPoint, firstSurprisePending, getSurpriseSource, runChestLine, runChestOdds, type RunSurprise, slashLookOf, type SlashLook, floorLandmark, landmarkNear, landmarkWhisper, runesSealed, smashInReach, torchMult, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type DuoId, type GameAPI, type Player, type RunResult, type RunUpdate, PALETTE, RANK_COLORS,
 } from '@pixel-hotel/shared';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { ActionAim, actionLabel } from './actionAim.ts';
@@ -36,7 +36,7 @@ import { createRunSteer } from '../core/runSteer.ts';
 import type { Stage } from '../core/stage.ts';
 import { RIM_COOL, RIM_WARM, setPeopleRim } from '../people/blocky/rim.ts';
 import { floatAbove } from '../people/blocky/heights.ts';
-import { toolShapesOf } from '../people/held3d.ts';
+import { weaponKindOf } from '../people/held3d.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { createCryptHud3d } from './cryptHud3d.ts';
 import { createEnemyHold } from './enemyHold.ts';
@@ -491,7 +491,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     // RUN 3D-4 #16: no waiter's apron in a run (it read as a pale card at the hip).
     me.setApron(false);
     setPeopleRim(RIM_COOL);
-    me.c.hold(r.fight2 ? 'fight_sword' : 'sword');
+    me.c.hold('sword');
     me.setRunMode(true);
     gate.clear();
     cam = { ...FIGHT_CAM_OFF };
@@ -530,7 +530,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     hud.trip(null);
     void api.getPlayer().catch(() => null).then((p) => {
       if (!active || !p) return;
-      if (r.fight2) me.c.hold(toolShapesOf(p.gear).sword!); // C2: the weapon you carry, in its own shape
+      const w = wieldedWeapon(p); // the weapon you chose, else the sword you forged (its shape: Character.setToolShapes)
+      if (r.fight2) me.c.hold(w ? `fight_${w.id}` : 'sword');
       entryPlayer = { wardrobe: p.wardrobe, seen: p.seen };
       wearSlash(slashLookOf(p.seen));
       trip = tripCard(p, 'crypt');
@@ -619,7 +620,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
             swung = { x: hitDir.x / len, z: hitDir.z / len };
             nudge = nextNudge(nudge, feel, hitDir.x, hitDir.z, clockS, prefersReducedMotion());
             if (f2) {
-              slash.play(e.step ?? 1, disp.x / U, disp.y / U, hitDir.x, hitDir.z, clockS);
+              slash.play(e.step ?? 1, disp.x / U, disp.y / U, hitDir.x, hitDir.z, clockS, weaponKindOf(me.c.held));
               if (struck) fx.sparks(struck, hitDir.x, hitDir.z, fin ? 12 : 5, prefersReducedMotion());
             }
           }
