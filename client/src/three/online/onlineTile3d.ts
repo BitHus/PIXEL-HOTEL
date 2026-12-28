@@ -225,7 +225,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     ownKey = liveRoomKey(name);
     nameKnown = 'set';
     heldFor = null;
-    d.toast(`Online as ${name}: meet others in the square and Grand Hotel.`);
+    d.toast(`Online as ${name}: meet others in the square${parkOpen() ? ', the Grand Hotel and the town park' : ' and the Grand Hotel'}.`);
     // Join without a reload: the socket stopped on no_public_name; forget the space so the next tick joins again (start() reconnects).
     leaveSpace();
     joined = null;
@@ -505,7 +505,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
       return;
     }
     if (nameKnown === 'none' && !nameCard.isOpen) return nameCard.open();
-    if (!panel) return d.toast(onlineStatusText(g, socket.status, ownName, socket.lastError, joined !== null));
+    if (!panel) return d.toast(onlineStatusText(g, socket.status, ownName, socket.lastError, joined !== null, parkOpen()));
     if (panel.isOpen) panel.close();
     else panel.open();
   }
@@ -522,6 +522,8 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
   let parkAskedAt = -Infinity;
   let parkHeldUntil = 0;
   const parkShown = (): boolean => parkOn() && !d.away() && d.shown().room.kind === 'lakeside';
+  /** The park may be named as a place to meet: on in this game, and the server did not say no. */
+  const parkOpen = (): boolean => parkOn() && parkServerOn !== false;
   function askParkHealth(now: number): void {
     if (parkAsking || now - parkAskedAt < PARK_HEALTH_MS || !parkShown()) return;
     parkAsking = true;
@@ -738,7 +740,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
         status: () =>
           gate() === 'ready' && joined && socket.joinRefused
             ? `${onlineErrorText(socket.joinRefused)}. You join by yourself as soon as it can.`
-            : onlineStatusText(gate(), socket.status, ownName, socket.lastError, joined !== null && store.space === joined),
+            : onlineStatusText(gate(), socket.status, ownName, socket.lastError, joined !== null && store.space === joined, parkOpen()),
         // ON-NAME: the own public name (asked fresh when the card opens) and the way to choose it.
         name: {
           get: async () => {

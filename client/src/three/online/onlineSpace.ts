@@ -193,11 +193,11 @@ export function onlineTileLabel(gate: OnlineGate): string {
 }
 
 /** The status line on the Online card. */
-export function onlineStatusText(gate: OnlineGate, status: 'off' | 'connecting' | 'open' | 'waiting' | 'stopped', name: string | null, last: LiveErrorCode | null, inSpace: boolean): string {
+export function onlineStatusText(gate: OnlineGate, status: 'off' | 'connecting' | 'open' | 'waiting' | 'stopped', name: string | null, last: LiveErrorCode | null, inSpace: boolean, park = false): string {
   if (gate === 'signed_out' || gate === 'guest') return 'You play on your own. Make an account (or log in) to meet other players.';
   if (!name) return 'Choose a public name to go online.';
   if (gate === 'held' && last) return onlineErrorText(last);
-  if (!inSpace) return `Online as ${name}. Go to the castle square or the Grand Hotel entrance to meet others.`;
+  if (!inSpace) return `Online as ${name}. Go to the castle square${park ? ', the Grand Hotel entrance or the town park' : ' or the Grand Hotel entrance'} to meet others.`;
   if (status === 'open') return `Online as ${name}. Others here can see you.`;
   return `Online as ${name}: connecting...`;
 }

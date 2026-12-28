@@ -112,6 +112,8 @@ describe('tile texts', () => {
     expect(onlineStatusText('signed_out', 'off', null, null, false)).toMatch(/on your own/);
     expect(onlineStatusText('ready', 'off', null, null, false)).toMatch(/public name/);
     expect(onlineStatusText('ready', 'off', 'Ann', null, false)).toMatch(/castle square/);
+    expect(onlineStatusText('ready', 'off', 'Ann', null, false)).not.toMatch(/park/);
+    expect(onlineStatusText('ready', 'off', 'Ann', null, false, true)).toMatch(/town park/);
     expect(onlineStatusText('ready', 'open', 'Ann', null, true)).toMatch(/can see you/);
     expect(onlineStatusText('held', 'stopped', 'Ann', 'replaced', true)).toMatch(/another tab/);
   });

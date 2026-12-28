@@ -93,7 +93,7 @@ export function setupDebugStats3d(renderer: THREE.WebGLRenderer, menu: GameMenu)
     window.setTimeout(() => (copy.textContent = 'Copy'), 1500);
   });
 
-  menu.addSetting(() => (on ? 'Debug stats: on' : 'Debug stats: off'), () => {
+  menu.addSetting(() => (on ? 'Performance stats: on' : 'Performance stats: off'), () => {
     on = !on;
     box.hidden = !on;
     try {
