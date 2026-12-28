@@ -1,7 +1,7 @@
-// 3D HUD (PLAN-3D-UI; no frames on the permanent HUD: frameless outline text, round dark buttons). TOP BAR: left the player chip (your
-// own 3D head in an xp ring + "Lv N"; tap = Avatar), right the OPEN / SHUT sign (tavern only), the gem pill (tap = Shop), the rare gold
-// pill (only when there is gold) and the Menu button (THE ONE MENU, gameMenu3d.ts: tiles + Settings with Day / Night and Pixel look).
-// The right column holds Build (added by the caller), Catalog and Worlds. The buttons only call their hooks. Icons by name: hudIcons.ts.
+// 3D HUD (PLAN-3D-UI; owner 28 Dec: loose icons, no frames, hudLoose3d.css). TOP BAR: left the player chip (your own 3D head in an xp
+// ring + "Lv N"; tap = Avatar) and the gems (tap = Shop), in the middle the hanging OPEN / CLOSED lantern (tavern only), right the rare gold
+// (only when there is gold) and the Menu button (THE ONE MENU, gameMenu3d.ts: tiles + Settings with Day / Night and Pixel look).
+// Under Menu hang Worlds and Build (added by the caller). The buttons only call their hooks. Icons by name: hudIcons.ts.
 import { el, iconButton } from '../../ui/dom.ts';
 import { createToast, type Toast } from '../../ui/toast.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -25,7 +25,8 @@ import { harvestGems } from '../fx/harvestGems.ts';
 import { moneyFly } from '../fx/moneyFly3d.ts';
 import { countUpMs, countUpValue } from '../fx/gemBeat.ts';
 import './hud3d.css';
-import './hangSign3d.css';
+import './hudLoose3d.css';
+import lanternUrl from '../../assets/ui/knoppen/lantern-hang.png';
 
 /** GM-1: how long a rise of the gem total waits for its source's own fly() before the HUD flies it itself (ms). */
 const GAIN_WAIT_MS = 260;
@@ -73,7 +74,7 @@ export interface Hud {
   setNight(leftMs: number | null, lastRound: boolean, rush?: string | null): void;
   /** D-TR9: a small button beside the OPEN sign (shown with it, tavern only). */
   addSignButton(b: HTMLElement): void;
-  /** Puts a button (Build) into the column before Catalog. */
+  /** Puts the Build button into the column under Worlds. */
   addButton(b: HTMLElement): void;
   /** A labelled tile in the one menu (Quests, Skills, Book, Packs, Workshop, Avatar, First steps); returns it (for its dot). */
   addToMenu(icon: HudIcon, label: string, title: string, on: () => void): HTMLButtonElement;
@@ -103,9 +104,6 @@ function announceNewCravingsWeek(): void {
     /* no storage: no notice */
   }
 }
-
-/** The sign's turn; the same time stands in hangSign3d.css (--flip). */
-const FLIP_MS = 320;
 
 export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   // Top-left: the player chip.
@@ -156,15 +154,13 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
     cancelPress();
     if (signBtn.hidden || signWrap.hidden) return;
     if (signOpen) {
-      // GUEST RAMP: a refused ring (bell before rank 1, resting) neither shakes the plate nor marks it learned.
+      // GUEST RAMP: a refused ring (bell before rank 1, resting) neither swings the lantern nor marks it learned.
       void Promise.resolve(h.ringBell()).then((ok) => {
         if (ok === false) return;
         learnBell();
-        board.classList.remove('ring');
-        void board.offsetWidth; // restart the shake
-        board.classList.add('ring');
+        swing();
       });
-    } else toast('Tap CLOSED to open the tavern first.');
+    } else toast('Tap the lantern to open the tavern first.');
   };
   signBtn.addEventListener('pointerdown', (e) => {
     if (!e.isPrimary || e.button !== 0) return;
@@ -195,7 +191,7 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
     if (skipClick && e.detail !== 0) return; // Keyboard activation still works after a cancelled touch.
     void h.toggleOpen().then((o) => {
       setOpen(o);
-      if (o && !bellLearned && !nightOn) toast('Open! Hold the sign to ring the bell.');
+      if (o && !bellLearned && !nightOn) toast('Open! Hold the lantern to ring the bell.');
     });
   });
   const signWrap = el('span', 'hud3d-signwrap');
@@ -229,7 +225,9 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   gold.b.hidden = true;
   const menu = createGameMenu(ui, panels);
   const placePill = createPlacePill();
-  top.append(signWrap, placePill, gems.b, gold.b, menu.button);
+  // OWNER 28 DEC: the gems are loose, an icon and a number beside the portrait.
+  info.append(gems.b);
+  top.append(signWrap, placePill, gold.b, menu.button);
   // ST3-13 EVENT PENNANT: event notices unfurl under the top bar, then fold into a flag chip inside the Menu popup (no new button).
   mountEventPennant(ui, menu.flags, (read) => menu.onChange(() => {
     if (!menu.isOpen && !menu.flags.hidden) read();
@@ -262,10 +260,9 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   const col = el('div', 'side-buttons hud3d-col');
   const worlds = iconButton(HUD_ICON.worlds, 'Worlds: travel', h.worlds);
   const slot = el('span', 'hud3d-slot');
-  const catalog = iconButton(HUD_ICON.shop, 'Catalog', h.catalog);
   // HUD 27 DEC (S27-4: the globe hung at 106, 129 or 156 px, by how many discs the place had above it): Worlds is always first, right
-  // under Menu; what comes and goes per place (Build, Recipes, Midwinter) hangs below it.
-  col.append(worlds, slot, catalog);
+  // under Menu; Build, that comes and goes per place, hangs below it. OWNER 28 DEC: no other button here (Catalog and events are in the Menu).
+  col.append(worlds, slot);
   menu.addTile('shop', 'Catalog', 'Catalog: furniture, styles and packs', h.catalog);
   ui.append(info, top, col);
   setupHudBadges(ui); // HI4: red dot = collect, gold glow = guide, at most 2 dots, counts cap 9+
@@ -281,6 +278,7 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   let gemShown: number | null = null;
   let countRaf = 0;
   const showGems = (): void => {
+    gems.b.classList.toggle('long', gemTarget > 99_999); // six digits and more: a smaller number, clear of the lantern
     const want = gemTarget - pending();
     if (gemShown === null || (want < gemShown && pending() === 0) || countReduced()) {
       cancelAnimationFrame(countRaf);
@@ -364,14 +362,22 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   };
 
   let nightOn = false;
-  // A PLAIN WOODEN PLATE with the word (owner 24 Dec: no bell, no chains; hangSign3d.css). A tap turns it over, holding rings the bell.
-  signBtn.classList.add('hang-sign');
-  const board = el('span', 'hang-board');
-  const face = el('span', 'hang-face');
-  const word = el('span', 'hang-word', 'OPEN');
-  face.append(word);
-  board.append(face);
-  signBtn.append(board);
+  // THE LANTERN (owner 28 Dec, proposal D): it hangs from the top edge, lit = open, dark = closed (hudLoose3d.css). A tap toggles and lets it
+  // swing; holding still rings the bell.
+  const hang = el('span', 'hl-hang');
+  const lamp = el('img', 'hl-lamp');
+  lamp.src = lanternUrl;
+  lamp.alt = '';
+  lamp.draggable = false;
+  hang.append(el('span', 'hl-chain'), lamp);
+  const word = el('span', 'hl-word', 'Open');
+  signBtn.append(hang, word);
+  const swing = (): void => {
+    hang.classList.remove('hl-swing');
+    void hang.offsetWidth; // restart the swing
+    hang.classList.add('hl-swing');
+  };
+  hang.addEventListener('animationend', () => hang.classList.remove('hl-swing'));
   // Until the bell was rung once on this device (a device pref), opening the tavern names the hold. The title and aria label keep saying it.
   const BELL_KEY = 'bell-learned';
   let bellLearned = false;
@@ -396,30 +402,19 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
       : 'The tavern is OPEN: tap to close, hold to ring the bell';
     signBtn.setAttribute('aria-label', signBtn.title);
   };
-  let turnTimer = 0;
-  /** The new side comes into view when the plank stands on its edge, half way through the turn. */
-  const showSide = (): void => {
-    word.textContent = signOpen ? 'OPEN' : 'CLOSED';
-    signBtn.classList.toggle('on', signOpen === true);
-  };
   const setOpen = (open: boolean): void => {
     if (signOpen === open) return;
-    const turns = signOpen !== null && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const turns = signOpen !== null;
     signOpen = open;
     labelSign();
-    window.clearTimeout(turnTimer);
-    if (!turns) return showSide();
+    word.textContent = open ? 'Open' : 'Closed';
+    signBtn.classList.toggle('on', open);
+    if (!turns) return;
     cancelPress();
-    board.classList.remove('hang-flip');
-    void board.offsetWidth; // restart the turn
-    board.classList.add('hang-flip');
-    turnTimer = window.setTimeout(showSide, FLIP_MS / 2);
+    swing();
   };
-  board.addEventListener('animationend', (e) => {
-    if (e.animationName === 'hang-turn') board.classList.remove('hang-flip');
-    if (e.animationName === 'hang-ring') board.classList.remove('ring');
-  });
   setOpen(true);
+  ui.classList.add('sign-on');
   return {
     toast,
     info,
@@ -453,6 +448,7 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
       if (!on) cancelPress();
       signBtn.hidden = !on;
       signWrap.hidden = !on;
+      ui.classList.toggle('sign-on', on); // the centred things under the top bar start below the lantern (hudLoose3d.css)
     },
     setNight(leftMs, last, rush) {
       // Reloading during the last round must not advertise arrivals over the closing card.

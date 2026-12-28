@@ -779,6 +779,8 @@ export type IconName =
   | 'gold' | 'sign_open' | 'sign_shut' | 'firststeps' | 'settings' | 'run_potion' | 'run_food' | 'run_leave'
   // Action buttons (icon artist 2 Dec): realm Punch / Jump, run Dodge.
   | 'punch' | 'jump' | 'dodge' | 'act_use' | 'act_down'
+  // The Midwinter Menu tile (its own pine bough).
+  | 'midwinter'
   // GEM R3 (3 Dec): the small gem bake for prices and chips at 24 px or less (gem.png / gems.png from 28 px).
   | 'gem-small'
   // ICON CHARMS R1 (3 Dec): the rendered shovel (art only, ui/icons/shovel.png).

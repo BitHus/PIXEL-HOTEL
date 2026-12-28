@@ -17,9 +17,9 @@ export interface MarkSpot {
   distPx: number | null;
 }
 
-/** The HUD pieces nothing floats under: the top bar (taken as a full-width band), the corner stack, the compass. */
+/** The HUD pieces nothing floats under: the top bar (taken as a full-width band), the hanging lantern, the corner stack, the compass. */
 const HUD_BAND = '.hud3d-top';
-const HUD_BOXES = ['.hud3d-col', '.rot3d-compass'];
+const HUD_BOXES = ['.hud3d-sign', '.hud3d-col', '.rot3d-compass'];
 const HUD_READ_MS = 500;
 
 const S = MARK.size;

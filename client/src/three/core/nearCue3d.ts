@@ -34,7 +34,7 @@ export interface NearCueHooks {
 const LIST_MS = 200;
 const HUD_MS = 500;
 /** What the bubble never covers. */
-const HUD = '.hud3d-info, .hud3d-top, .hud3d-col, .rot3d, .g2, .hotbar, .toast, .hb3d-room > .hb3d-main';
+const HUD = '.hud3d-info, .hud3d-top, .hud3d-sign, .hud3d-col, .rot3d, .g2, .hotbar, .toast, .hb3d-room > .hb3d-main';
 /** Room for the ring's soft edge around the thing (cells). */
 const EDGE = 0.34;
 const COLOR = 0xffe2a0;

@@ -92,7 +92,7 @@ test('a returning player opens on the square', async ({ page }) => {
   const errs = watchErrors(page);
   await returning(page);
   await expect(page.getByText('Castle Square').first()).toBeAttached({ timeout: 20_000 });
-  await expect(page.locator('.sn3d-throw').or(page.locator('.mw-pill')).first()).toBeVisible();
+  await expect(page.locator('.sn3d-throw').first()).toBeVisible();
   clean(errs);
 });
 

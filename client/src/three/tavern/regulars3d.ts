@@ -79,7 +79,7 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
     if (now - bandAt >= BAND_READ_MS) {
       bandAt = now;
       const top = document.querySelector<HTMLElement>('.hud3d-top');
-      band = top && top.offsetParent !== null ? top.getBoundingClientRect().bottom : 0;
+      band = top && top.offsetParent !== null ? Math.max(top.getBoundingClientRect().bottom, document.querySelector('.hud3d-sign')?.getBoundingClientRect().bottom ?? 0) : 0;
     }
     return band;
   };
