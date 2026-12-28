@@ -2,7 +2,7 @@
 // squash when hit, a poof when killed), the ground drops (OB-8 run.drops: a chunk of the item's colour on a rank ring, the pop arc from
 // shared popHeight, flying into the avatar on pickup) and the gem piles. Draws only: positions come from the run (shared/ rules).
 import * as THREE from 'three';
-import { DUNGEON_BLOCK, ENEMY_MISS_RANGE, popHeight, windupProgressOf, type DungeonRun, type Enemy, type Rank, WORM_HIT_PX } from '@pixel-hotel/shared';
+import { beetleWaits, DUNGEON_BLOCK, ENEMY_MISS_RANGE, popHeight, windupProgressOf, type DungeonRun, type Enemy, type Rank, WORM_HIT_PX } from '@pixel-hotel/shared';
 import { disposeOwn } from '../core/disposeTree.ts';
 import { dropModel } from '../fx/dropShapes.ts';
 import { createMob, type MiteStone, type Mob } from '../mobs/createMob.ts';
@@ -21,6 +21,9 @@ import { GUARDIAN_SCALE, GUARDIAN_TINTS, guardianId } from './mineGuardian.ts';
 import { GemField, type GemSpot } from '../fx/gems3d.ts';
 
 const U = DUNGEON_BLOCK;
+/** GLINT BEETLE: the happy hop when the pickaxe opens the vein it led you to (s), and how fast it turns to you while it waits (1/s). */
+export const BEETLE_HOP_S = 0.3;
+const BEETLE_TURN = 7;
 /** The Pebble Mite wears the stone of its depth (look only). */
 const MITE_STONE: Record<MineBandId, MiteStone> = { earth: 'clay', marble: 'shale', quartz: 'frost', obsidian: 'shale', hollow: 'clay' };
 
@@ -40,6 +43,9 @@ interface MobView {
   hide: number;
   /** Its attack between the rule's steps: wind-up, swing, way back. */
   beat: Beat;
+  /** GLINT BEETLE: the vein it leads to (as last drawn) and when its hop starts (s; missing = none). */
+  vein?: number | undefined;
+  hopAt?: number | undefined;
   /** The blocky mob (BLOCKY_MOBS): it poses the enemy itself, the old squash / flash code is skipped. */
   mob?: Mob;
 }
@@ -100,6 +106,12 @@ function batModel(): { root: THREE.Group; body: THREE.Object3D; wings: THREE.Obj
 }
 
 export { dropModel };
+
+/** The beetle's own startled hop (mobs/critters.ts), played by its wind-up: up to the top of the hop and back down in one smooth beat. */
+export function beetleHop(hopAt: number | undefined, t: number): number {
+  const k = hopAt === undefined ? 0 : (t - hopAt) / BEETLE_HOP_S;
+  return k > 0 && k < 1 ? 0.3 * Math.sin(k * Math.PI) : 0;
+}
 
 export class MineMobs3d {
   readonly group = new THREE.Group();
@@ -171,6 +183,19 @@ export class MineMobs3d {
     this.mobs.delete(id);
   }
 
+  /** GLINT BEETLE: the rock at `cell` broke and the pickaxe lands at `at` (s, the mobs clock): the beetle that led there hops then, once. The
+   *  rule may already have sent it off (its last vein): its model waits for the hop. Reduced motion: no hop. */
+  veinBroken(cell: number, at: number): void {
+    if (reducedMotion()) return;
+    for (const v of this.mobs.values()) if (v.kind === 'glint_beetle' && v.vein === cell && !(v.hopAt !== undefined && this.now < v.hopAt + BEETLE_HOP_S)) v.hopAt = at;
+  }
+
+  /** A beetle the rule took away that still has its hop to do. */
+  hopping(id: number): boolean {
+    const at = this.mobs.get(id)?.hopAt;
+    return at !== undefined && this.now < at + BEETLE_HOP_S;
+  }
+
   /** The enemy whose drawn body is nearest a screen point within `px` (CSS px), or null. */
   enemyAt(run: DungeonRun, toScreen: (p: THREE.Vector3) => { x: number; y: number }, at: { x: number; y: number }, px: number, seen: ReadonlySet<number>): Enemy | null {
     let best: Enemy | null = null;
@@ -229,7 +254,12 @@ export class MineMobs3d {
       v.x += dx * kk;
       v.z += dz * kk;
       const speed = dtS > 0 ? Math.hypot(dx * kk, dz * kk) / dtS : 0;
-      if (Math.hypot(dx, dz) > 0.004) v.root.rotation.y = Math.atan2(dx, dz);
+      if (e.kind === 'glint_beetle') {
+        // It looks back at you while it waits, and turns there softly; on the way it looks ahead.
+        v.vein = e.vein;
+        const look = beetleWaits(e, run.player) || this.hopping(e.id) ? Math.atan2(avatar.x - v.x, avatar.z - v.z) : Math.hypot(dx, dz) > 0.004 ? Math.atan2(dx, dz) : v.root.rotation.y;
+        v.root.rotation.y += Math.atan2(Math.sin(look - v.root.rotation.y), Math.cos(look - v.root.rotation.y)) * (1 - Math.exp(-dtS * BEETLE_TURN));
+      } else if (Math.hypot(dx, dz) > 0.004) v.root.rotation.y = Math.atan2(dx, dz);
       // Draw-only: never inside the avatar (a bat flies over it), and the knockback after a hit.
       const sep = v.kind === 'bat' || e.hid ? { x: v.x, z: v.z } : pushOut(v.x, v.z, avatar.x, avatar.z, 0.55);
       const kb = knockOffset(v.hitAt, v.kx, v.kz, t);
@@ -244,7 +274,7 @@ export class MineMobs3d {
       }
       if (v.mob) {
         const inLight = v.root.visible;
-        const pose = livePose(t, windupProgressOf(run, e), t - v.hitAt, speed, e.dazedMs ?? e.staggerMs);
+        const pose = livePose(t, windupProgressOf(run, e) || beetleHop(v.hopAt, t), t - v.hitAt, speed, e.dazedMs ?? e.staggerMs);
         v.hide += ((e.hid ? 1 : 0) - v.hide) * Math.min(1, dtS * (e.hid ? 7 : e.kind === 'pebble_mite' ? 8 : 16));
         pose.hidden = v.hide < 0.01 ? 0 : v.hide;
         // The blow itself (as in the crypt): it swings into the rule's moment and follows through.
@@ -269,7 +299,11 @@ export class MineMobs3d {
       }
     }
     this.openRing.update(dtS, openMs, openAt.x, openAt.z);
-    for (const [id] of this.mobs) if (!alive.has(id)) this.kill(id);
+    for (const [id, v] of this.mobs) {
+      if (alive.has(id)) continue;
+      if (!this.hopping(id)) this.kill(id);
+      else if (v.root.visible) v.mob?.update(livePose(t, beetleHop(v.hopAt, t), 9, 0)); // its last vein: first the hop, then it is off
+    }
   }
 
   /** GP3-8: the cave guardian = the skeleton model larger, tinted by phase (a slow pulse from phase 2). */

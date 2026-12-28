@@ -51,7 +51,7 @@ import { haptic } from '../core/haptics3d.ts';
 import { createParkLife, type ParkLife3d } from '../outdoors/parkLife3d.ts';
 import { PARK_SEAT_Y, type ParkSeat } from '../outdoors/parkPlan.ts';
 import { onlineLinks } from '../online/onlineLinks.ts';
-import { createFishWater, createRings, createSplash } from './fishWater3d.ts';
+import { createFightMarks, createFishWater, createRings, createSplash } from './fishWater3d.ts';
 import type { OpenRequest } from '../fx/surpriseOpen3d.ts';
 import { type Carrier3d, createCarrier3d } from '../fx/surpriseCarrier3d.ts';
 import { CHEST_BEHIND, CHEST_DIP, CHEST_REEL_NOTE, CHEST_SHADOW, CHEST_SUNK, chestColor, chestLostText, chestRank, chestReelText } from './fishChestLook.ts';
@@ -59,7 +59,7 @@ import { freeHeldCopies, showHeld, showThrough } from '../core/avatarXray3d.ts';
 import { createFishLeap } from './fishLeap3d.ts';
 import { createOneAtATime, onFreeEscape } from './lineGuards.ts';
 import { createFishLine } from './fishLine3d.ts';
-import { biteRings, bobberPose, DIVE_RATE, glide, type Glide, RISE_RATE, standAside, fishGlint, NIBBLE_WEIGHT, fightLeapNow, lineHum, lineSag, openingMove, OPENING_LEAP_MS, rodKick, rodLoad, sagStep, springStep, thrashSplash, type RodSpring } from './fishFeel.ts';
+import { biteRings, bobberPose, castRecovery, DIVE_RATE, glide, type Glide, RISE_RATE, standAside, fishGlint, NIBBLE_WEIGHT, fightLeapNow, lineHum, lineSag, openingMove, OPENING_LEAP_MS, rodKick, rodLoad, sagStep, springStep, thrashSplash, type RodSpring } from './fishFeel.ts';
 import { createBiteTray } from './biteTray3d.ts';
 import { createFishSpots, createWordPop } from './fishSpots3d.ts';
 import { castWord, endWord, type FishWord } from './fishSpotLook.ts';
@@ -324,10 +324,10 @@ export function setupLake3d(h: Lake3dHooks) {
   });
   const bobber = new THREE.Group();
   // A real float (25 Dec): white under water, red on top and a short red stick.
-  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.07, 18, 10, 0, Math.PI * 2, Math.PI * 0.44, Math.PI * 0.56), mat('white')); // never inside the cap: their see-through copies fought
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.07, 18, 10, 0, Math.PI * 2, Math.PI * 0.44, Math.PI * 0.56), mat('white').clone()); // never inside the cap: their see-through copies fought
   belly.position.y = 0.03;
   bobber.add(belly);
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.073, 18, 8, 0, Math.PI * 2, 0, Math.PI * 0.46), mat('red'));
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.073, 18, 8, 0, Math.PI * 2, 0, Math.PI * 0.46), mat('red').clone());
   cap.position.y = 0.03;
   bobber.add(cap);
   cyl(bobber, 0.009, 0.014, 0.1, 'red', 0, 0.11, 0, 8);
@@ -341,6 +341,7 @@ export function setupLake3d(h: Lake3dHooks) {
   const splash = createSplash();
   const rings = createRings();
   const water = createFishWater();
+  const marks = createFightMarks();
   group.add(water.ambient);
   // F1 + F2 (owner 14 Dec): the lake's hot spots (rings, circling shadows, bubbles) and the short word over the bobber.
   const spots3d = createFishSpots(WATER_Y);
@@ -373,7 +374,7 @@ export function setupLake3d(h: Lake3dHooks) {
   halo.visible = false;
   // The line, bobber, rings and halo: their own group, in the lake's group or (W6) moved into the realm scene for a pond cast.
   const fishGroup = new THREE.Group();
-  fishGroup.add(bobber, rings.group, halo, line, splash.mesh, water.rim, water.one, water.glint, word.sprite);
+  fishGroup.add(bobber, rings.group, halo, line, splash.mesh, marks.group, water.rim, water.one, water.glint, word.sprite);
   // 25 DEC: a tree or a hedge in front stays whole: the line and the bobber show through it.
   showThrough(bobber);
   /** The see-through copies of the bobber: off while it is under water (it showed right through the pond and the pier). */
@@ -392,6 +393,13 @@ export function setupLake3d(h: Lake3dHooks) {
   });
   sameColour(line, thread.material);
   sameColour(floatRing, ringMat);
+  /** AFTER A TOO EARLY PULL: how much the float lights up (castRecovery); its materials are its own. */
+  const lit = [belly, cap].map((m) => m.material as THREE.MeshStandardMaterial);
+  sameColour(belly, lit[0]!);
+  sameColour(cap, lit[1]!);
+  const glowFloat = (k: number): void => {
+    for (const m of lit) m.emissive.set(0xffe9b0).multiplyScalar(k);
+  };
   // FISHING FEEL 17 DEC: the fish breaking the surface (fight leaps, the catch flying out to the angler) and the rod's bend spring.
   const leap = createFishLeap();
   fishGroup.add(leap.group);
@@ -461,6 +469,8 @@ export function setupLake3d(h: Lake3dHooks) {
   let towZ = REST;
   let biteAge = -1;
   let homing: { from: THREE.Vector3; age: number } | null = null;
+  /** The rod of this line: something else in the hand meanwhile (the axe) stays there when the line is home. */
+  let rodInHand: THREE.Object3D | null = null;
   /** R21-FISH-2: ms since the last nibble, whether this cast nibbled, and the drawn sag. */
   let nibbleAge = 1e9;
   let nibbled = false;
@@ -513,17 +523,23 @@ export function setupLake3d(h: Lake3dHooks) {
     me.c.setMood(p.mood);
     if (me.c.gestureNow !== p.gesture) me.c.gesture(p.gesture);
   }
-  /** The rod goes out of the hands (the catch is shown, or there was none). */
-  function putRodAway(): void {
-    landing = false;
+  /** The bobber at the rod tip goes, with its ready light. */
+  function stopHoming(): void {
     homing = null;
     bobber.visible = false;
+    bobber.scale.setScalar(BOBBER_SCALE);
+    glowFloat(0);
+  }
+  /** The rod goes out of the hands (the catch is shown, or there was none). */
+  function putRodAway(empty = true): void {
+    landing = false;
+    stopHoming();
     line.visible = false;
     me.c.bendHeld(null, 0);
     if (ANGLER.includes(me.c.gestureNow)) me.c.gesture(null);
     me.c.setMood('neutral');
     rod = { x: 0, v: 0 };
-    me.c.hold(null);
+    if (empty) me.c.hold(null);
   }
   /** `landed` = the catch flies in on the line; `empty` = nothing on it: the bobber comes home first. */
   function endFishing(card?: SupperCard, landed = false, empty = false): void {
@@ -673,13 +689,13 @@ export function setupLake3d(h: Lake3dHooks) {
     closeUp = h.closeUp?.() ?? true;
     h.castStarted?.();
     landing = false;
-    homing = null;
-    bobber.visible = false;
+    stopHoming();
     sink = towX = towZ = REST;
     biteAge = -1;
     bar.show(true);
     me.c.hold('rod', true); // FISHING FEEL 17 DEC: the bendable rod
-    if (me.c.heldModel) showHeld(me.c.heldModel);
+    rodInHand = me.c.heldModel;
+    if (rodInHand) showHeld(rodInHand);
     tier = rodTierOf(me.c.shapeOf('rod'));
     feel = ROD_FEEL[tier];
     LINE_CALM.set(feel.line);
@@ -1091,6 +1107,7 @@ export function setupLake3d(h: Lake3dHooks) {
     const s = session;
     if (!s || !target) {
       halo.visible = false;
+      marks.group.visible = false;
       if (landing && leap.busy) {
         // The fish comes flying on the line, the rod still loaded.
         rod = springStep(rod, 0.8 * feel.bend, dtMs, feel);
@@ -1101,6 +1118,10 @@ export function setupLake3d(h: Lake3dHooks) {
         // Nothing on it: the bobber swings back to the rod tip, then the rod goes away.
         homing.age += dtMs;
         const k = Math.min(1, homing.age / HOME_MS);
+        // Pulled up too early: it hangs at the tip until the next cast can go, then it lights up once.
+        const wait = earlyAt === null ? null : castRecovery(performance.now() - earlyAt, reducedMotion());
+        glowFloat(wait?.glow ?? 0);
+        bobber.scale.setScalar(BOBBER_SCALE * (wait?.swell ?? 1));
         const e = k * k * (3 - 2 * k);
         rod = springStep(rod, 0, dtMs, feel);
         me.c.bendHeld(fishGroup.localToWorld(BEND_TO.copy(bobber.position)), rod.x);
@@ -1111,7 +1132,8 @@ export function setupLake3d(h: Lake3dHooks) {
         red *= Math.exp(-dtMs / 80);
         thread.material.color.copy(LINE_CALM).lerp(LINE_TAUT, red);
         drawLine(tip, LINE_END.copy(bobber.position).setY(bobber.position.y + 0.14 * BOBBER_SCALE), 0.12 * (1 - e));
-        if (k >= 1 || me.c.walking) putRodAway();
+        const swapped = me.c.heldModel !== rodInHand;
+        if (swapped || (k >= 1 && !wait) || me.c.walking) putRodAway(!swapped);
       } else if (!casting) line.visible = false;
       return;
     }
@@ -1132,6 +1154,7 @@ export function setupLake3d(h: Lake3dHooks) {
     const ol = Math.hypot(ox, oz) || 1;
     ox /= ol;
     oz /= ol;
+    marks.update(s.phase === 'reel' && !s.chest ? s.fight : undefined, hookAge, spot, { x: ox, z: oz }, reducedMotion());
     let y = wy + Math.sin(t * 2.2) * 0.012;
     const pose = bobberPose(st.look, nibbleAge, st.underFrac, reducedMotion(), heavy);
     // SMOOTH 25 DEC: down and up, and to the side, always a glide: nothing jumps between two moments.
@@ -1350,7 +1373,7 @@ export function setupLake3d(h: Lake3dHooks) {
         return inPond && (session !== null || casting || nowShow().quiet);
       },
       get inHand() {
-        return inPond && (session !== null || casting || nowShow().busy);
+        return inPond && (session !== null || casting || homing !== null || nowShow().busy);
       },
       tap: (o) => tapPond(o),
       bait: bagBait,
@@ -1389,6 +1412,7 @@ export function setupLake3d(h: Lake3dHooks) {
       const p = me.c.root.position;
       const cut = reducedMotion();
       if (show.busy) return { key: gen, points: catchPoints(p, show.overHead), free: shotFree(innerWidth, innerHeight, CARD_H), maxZoom: CATCH_MAX_ZOOM, cut };
+      if (homing && !me.c.walking) return { key: gen, points: linePoints(p, homing.from), free: shotFree(innerWidth, innerHeight, stripH(innerHeight)), maxZoom: SHOT_MAX_ZOOM, cut }; // the same picture until the bobber is home
       if (!target || me.c.walking) return null;
       return { key: gen, points: linePoints(p, fightAt()), free: shotFree(innerWidth, innerHeight, stripH(innerHeight)), maxZoom: SHOT_MAX_ZOOM, cut };
     },
