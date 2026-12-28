@@ -35,6 +35,7 @@ const KNOWN_IDS_AT: Record<number, string> = {
   80: '926:78cd059c', // + THE GREAT HEARTH: 1 furniture type (great_hearth, the gift of level 75)
   81: '926:78cd059c', // THE HEARTHKEEPER SET: 4 clothing ids (repair never drops clothing), no new repair ids
   82: '928:52256f38', // + SHOWPIECES: 2 furniture types (stone_dragon, frog_butler); the kiwi is a material
+  83: '929:e0b7c3e0', // + FOUR MESHY BEASTS: 1 furniture type (fire_dragon); the fox, the star ray and the sky serpent are materials
 };
 /** Bumps for a changed GameState shape only: these repeat the id list of the version before them. */
 const SHAPE_ONLY = [70, 72, 74, 76, 77, 79, 81];
@@ -50,6 +51,25 @@ describe('old client guard', () => {
     const lines = Object.entries(KNOWN_IDS_AT).filter(([v]) => !SHAPE_ONLY.includes(Number(v))).map(([, ids]) => ids);
     expect(new Set(lines).size).toBe(lines.length);
     expect(Math.max(...Object.keys(KNOWN_IDS_AT).map(Number))).toBe(SAVE_VERSION);
+  });
+
+  it('FOUR MESHY BEASTS: a SAVE 82 save with the older showpieces loads at 83 unchanged, what was done before counts, and all four survive repair', () => {
+    const base = createNewPlayer(undefined, 1_000);
+    const n = (count: number) => ({ count, firstSeenAt: 5 });
+    const seen = { ...base.player.seen, 'crypttier:5': n(1), turnip: n(300), 'felled:tree': n(200), berry: n(100), gold_bar: n(40), 'elder:bat': n(25), 'served:root_ale': n(2000), starcore: n(1), hearthstar: n(1), moonwell: n(1), 'enemy:bone_king': n(25), northlight_char: n(1) };
+    const old = setCompanion(claimTrophy(claimTrophy({ ...base, player: { ...base.player, level: 40, xp: LEVEL_TOTAL_XP[39]!, mineDeepest: 10, seen } }, 'stone_dragon', 1_500)!, 'pet_kiwi', 1_500)!, 'pet_kiwi')!;
+    const file = JSON.parse(toSaveText(old, 2_000)) as { version: number };
+    file.version = 82;
+    const r = readSave(JSON.stringify(file));
+    expect(r).toMatchObject({ ok: true, migrated: true, dropped: 0 });
+    if (!r.ok) return;
+    expect(r.state).toEqual(old);
+    let got = r.state;
+    for (const id of ['fire_dragon', 'pet_fox', 'pet_star_ray', 'pet_sky_serpent']) got = claimTrophy(got, id, 3_000)!;
+    got = setCompanion(got, 'pet_sky_serpent')!;
+    const again = readSave(toSaveText(got, 5_000));
+    expect(again).toMatchObject({ ok: true, migrated: false, dropped: 0 });
+    expect(again.ok && again.state).toEqual(got);
   });
 
   it('SHOWPIECES: a SAVE 81 save loads at 82 unchanged, what was done before counts, and the pieces survive repair', () => {

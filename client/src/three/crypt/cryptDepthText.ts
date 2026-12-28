@@ -79,5 +79,6 @@ export const DUO_TEXT: Record<DuoId, string> = {
   bell: 'They sleep. Fell the Bell Keeper before the bell wakes them!',
   ram: 'A ram: stand before a wall, step aside when it charges, then strike.',
   cover: 'A shooter behind another foe: walk round and strike it up close.',
+  library: 'A biting book and an ink spirit: step off the line, then reach the spirit.',
   dive: 'One hops, one dives: keep moving and step out of the line.',
 };

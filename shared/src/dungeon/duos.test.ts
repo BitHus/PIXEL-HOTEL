@@ -11,7 +11,7 @@ import { newRun, type DungeonInput, type DungeonRun, type RunEvent } from './run
 import { step } from './step.ts';
 import { enemyAt, openMap, testRun } from './testRun.ts';
 
-const LIVE = { round: 2 as const, xp: 0, gear: [], potions: 0, dodge: true, mobs: true, life: true, elders: true, fight2: true, foeMoves: true, mobs2: true };
+const LIVE = { round: 2 as const, xp: 0, gear: [], potions: 0, dodge: true, mobs: true, life: true, elders: true, fight2: true, foeMoves: true, mobs2: true, library: true };
 /** The run on `floor`, straight down the stairs. */
 function runOn(seed: number, floor: number, duos: boolean): DungeonRun {
   let r = newRun({ seed, ...LIVE, duos });

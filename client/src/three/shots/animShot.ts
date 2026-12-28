@@ -8,7 +8,7 @@ import { Character, type Gesture } from '../character.ts';
 import { ISO_PITCH, ISO_YAW0 } from '../core/isoCamera.ts';
 import { U } from '../kit.ts';
 import { furnitureModel } from '../models.ts';
-import { createMob, MOB_KINDS, type Mob, type MobKind } from '../mobs/createMob.ts';
+import { createMob, MOB_KINDS, type Mob } from '../mobs/createMob.ts';
 import { Beat, livePose, MOB_HURT_S, mobKindOf } from '../mobs/wire.ts';
 import { EMOTE_GESTURES, EMOTE_PERIOD_S, type EmoteGesture } from '../people/emotePoses.ts';
 import { routeLeft, stepGait } from '../people/gait.ts';
@@ -127,7 +127,7 @@ function dollClip(ref: AnimRef): Clip {
 }
 
 function mobClip(ref: AnimRef): Clip {
-  const kind = ref.model.slice(4) as MobKind;
+  const kind = ref.model.slice(4) as (typeof MOB_KINDS)[number];
   if (!MOB_KINDS.includes(kind)) throw new Error(`no mob "${kind}"; there is: ${MOB_KINDS.join(' ')}`);
   if (!MOB_MOVES.includes(ref.move)) throw new Error(`a mob has no "${ref.move}"; there is: ${MOB_MOVES.join(' ')}`);
   const m: Mob = createMob(kind, { seed: 1 });

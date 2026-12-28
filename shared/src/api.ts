@@ -932,7 +932,7 @@ export interface GameAPI extends RealmGameAPI {
   claimBookReward(tab: BookTab, percent: number): Promise<BookClaim | null>;
   /** TP1 TROPHIES (trophies.ts): the Book's Trophies rows (sets, then the 3 Pocket Barrels, then the showpieces with their feats). Empty while the kill switch is off (TROPHIES_ENABLED / ?trophies=1). */
   getTrophies(): Promise<TrophyRow[]>;
-  /** TP1: takes a READY trophy (a set id, a trophy furniture id or a showpiece's id; typeId is a pet's id for the kiwi): its bound piece into the bag (ledger 'trophy', no gems, no gold). Null = not ready, taken, unknown or the switch is off. */
+  /** TP1: takes a READY trophy (a set id, a trophy furniture id or a showpiece's id; typeId is a pet's id for a pet): its bound piece into the bag (ledger 'trophy', no gems, no gold). Null = not ready, taken, unknown or the switch is off. */
   claimTrophy(id: string): Promise<{ ok: true; typeId: string } | null>;
   // ---------- SK-1: the skill tree v2 (shared/src/skills.ts; one linked graph, a separate point pool) ----------
   /** The tree with the player's ranks, the points (earned, spent, free) and why a node is locked. */

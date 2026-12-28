@@ -93,7 +93,7 @@
 #ui .fish-lane-fish svg { display: block; overflow: visible; fill: #16324a; }
 #ui .fish-lane-fish .fish-eye { fill: #d8f1fb; }
 #ui .fish-lane-fish .fish-tail { transform-origin: 12px 12px; }
-#ui .fish-lane-fish.chest svg { display: none; }
+#ui .fish-lane-fish.chest svg:not(.pixel-icon) { display: none; }
 #ui .fish-lane-fish.chest { left: -18px; top: 4px; width: 36px; height: 36px; }
 #ui .fish-lane-fish.chest .pixel-icon { width: 36px; height: 36px; }
 #ui .fish-line { position: relative; height: 12px; overflow: hidden; border-radius: 6px; background: #24110b; }

@@ -1,15 +1,16 @@
-// L2c THE PET THAT FOLLOWS YOU (the carnival's three and the kiwi; L14c / L14d; shared/src/companion.ts): the pet you let out walks (or flutters, or hovers) a
+// L2c THE PET THAT FOLLOWS YOU (the carnival's three and the earned ones; L14c / L14d; shared/src/companion.ts): the pet you let out walks (or flutters, or hovers) a
 // little way behind the own avatar along its own footsteps (companionTrail.ts), in every room and on the square, park and carnival
 // grounds; it hides in a mine, crypt or land run and wherever the avatar is hidden. Let out / put away: the bag's 'Let out' / 'Put away'
 // button or a tap on the pet's hotbar slot (game/inventory3d.ts) -> toggle() -> GameAPI.setCompanion. The pet stays a bag item; only
 // which one is out is saved (Player.companion). Look only: no rule, no stats.
 import * as THREE from 'three';
-import { companionOf, getMaterialType, KIWI_PET_ID, rankOf, type GameAPI, type Player } from '@pixel-hotel/shared';
+import { companionOf, getMaterialType, rankOf, type GameAPI, type Player } from '@pixel-hotel/shared';
 import type { Toast } from '../../ui/toast.ts';
 import { reducedMotion } from '../kit.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { contactShadow } from '../people/contactShadow.ts';
-import { buildCompanion, loadKiwi, poseCompanion, type CompanionParts } from './companionModels.ts';
+import { buildCompanion, poseCompanion, type CompanionParts } from './companionModels.ts';
+import { loadPet } from './filePets.ts';
 import { easeToward, FOLLOW_GAP, pushTrail, trailPoint, type TrailPoint } from './companionTrail.ts';
 
 /** How snappily the pet eases onto its trail spot (per second). */
@@ -28,13 +29,15 @@ export interface Companion3dHooks {
   scene: THREE.Scene;
   me: OwnAvatar3d;
   toast: Toast;
+  /** Which way the camera looks from (radians): a big flyer keeps beside you on the screen. */
+  viewYaw(): number;
   /** True while a run (mine, crypt) or the land owns the screen: the pet hides. */
   away(): boolean;
 }
 
 export function setupCompanion3d(h: Companion3dHooks) {
   let outId: string | null = null;
-  let pet: { id: string; parts: CompanionParts; shadow: THREE.Mesh; yaw: number; speed: number } | null = null;
+  let pet: { id: string; parts: CompanionParts; shadow: THREE.Mesh; yaw: number; speed: number; turn: number; hand: 1 | -1 } | null = null;
   /** Each pet is built once and kept: there are only a few, and most come back. */
   const built = new Map<string, CompanionParts>();
   const trail: TrailPoint[] = [];
@@ -72,25 +75,25 @@ export function setupCompanion3d(h: Companion3dHooks) {
     }
   }
 
-  /** The kiwi is still on its way (or did not come: then the next try is a while later). */
-  let kiwiWait = 0;
+  /** A pet from a file is on its way until then (or did not come: the next try is a while later). */
+  const waits = new Map<string, number>();
   function make(id: string): void {
+    if (last < (waits.get(id) ?? 0)) return;
     const parts = built.get(id) ?? buildCompanion(id);
     if (!parts) return;
-    if (id === KIWI_PET_ID && !parts.clips) {
-      if (last < kiwiWait) return;
-      kiwiWait = Infinity;
-      loadKiwi(parts).then(() => built.set(id, parts)).catch(() => undefined).finally(() => (kiwiWait = last + 5000));
+    if (parts.late) {
+      waits.set(id, Infinity);
+      loadPet(id, parts).then(() => { built.set(id, parts); waits.delete(id); }, () => waits.set(id, last + 5000));
       return;
     }
     built.set(id, parts);
     const shadow = contactShadow();
-    shadow.scale.setScalar(parts.kind === 'walk' ? 0.42 : 0.32);
+    shadow.scale.setScalar(parts.scale ? 0.55 : parts.kind === 'walk' ? 0.42 : 0.32); // the ones of true size are bigger
     const p = h.me.c.root.position;
-    const side = trailPoint(trail, FOLLOW_GAP) ?? { x: p.x - 0.6, y: p.y, z: p.z };
+    const side = trailPoint(trail, parts.gap ?? FOLLOW_GAP) ?? { x: p.x - 0.6, y: p.y, z: p.z };
     parts.root.position.set(side.x, side.y, side.z);
     h.scene.add(parts.root, shadow);
-    pet = { id, parts, shadow, yaw: h.me.c.root.rotation.y, speed: 0 };
+    pet = { id, parts, shadow, yaw: h.me.c.root.rotation.y, speed: 0, turn: 0, hand: -1 };
   }
 
   /** Every frame (now = ms clock): follow, pose, hide. */
@@ -110,14 +113,26 @@ export function setupCompanion3d(h: Companion3dHooks) {
     if (!pet) return;
     pet.parts.root.visible = pet.shadow.visible = true;
     const root = pet.parts.root;
-    const goal = trailPoint(trail, FOLLOW_GAP)!;
+    const goal = trailPoint(trail, pet.parts.gap ?? FOLLOW_GAP)!;
     let gx = goal.x;
     let gz = goal.z;
     if (pet.parts.kind !== 'walk') {
       // A flyer keeps a little to the avatar's right (its own right as it faces).
       const yaw = me.rotation.y;
-      gx += Math.cos(yaw) * SIDE_DRIFT;
-      gz -= Math.sin(yaw) * SIDE_DRIFT;
+      const side = pet.parts.side;
+      if (side) {
+        // A big one: left or right of you on the screen, on the side it comes from; it lags a little while you walk.
+        const cam = h.viewYaw();
+        const lagX = goal.x - me.position.x;
+        const lagZ = goal.z - me.position.z;
+        const at = lagX * Math.cos(cam) - lagZ * Math.sin(cam);
+        if (Math.abs(at) > 0.3) pet.hand = at > 0 ? 1 : -1;
+        gx = me.position.x + Math.cos(cam) * side * pet.hand + lagX * 0.3;
+        gz = me.position.z - Math.sin(cam) * side * pet.hand + lagZ * 0.3;
+      } else {
+        gx += Math.cos(yaw) * SIDE_DRIFT;
+        gz -= Math.sin(yaw) * SIDE_DRIFT;
+      }
     }
     if (jumped) root.position.set(gx, goal.y, gz); // a new room: it arrives with you
     const bx = root.position.x;
@@ -134,8 +149,9 @@ export function setupCompanion3d(h: Companion3dHooks) {
     let d = look - pet.yaw;
     d = Math.atan2(Math.sin(d), Math.cos(d));
     pet.yaw += d * Math.min(1, TURN_RATE * dt);
+    pet.turn = easeToward(pet.turn, Math.max(-1, Math.min(1, d * 2)), dt, 5); // a flyer leans into its turn
     root.rotation.y = pet.yaw;
-    poseCompanion(pet.parts, pet.speed, t, reducedMotion());
+    poseCompanion(pet.parts, pet.speed, t, reducedMotion(), pet.turn);
     at.copy(root.position);
     pet.shadow.position.set(at.x, at.y + 0.02, at.z);
   }

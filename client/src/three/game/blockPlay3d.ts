@@ -642,8 +642,11 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     }
     return { kind: 'box', x, y: top + BLOCK_H / 2 + 0.005, z, sx: BLOCK_W, sy: BLOCK_H, mode: g.mode, color, near };
   };
+  /** The cell a press would punch or harvest now (its ripe label goes first), or null. */
+  let aimedCell: { c: number; r: number } | null = null;
   const updateGhost = (): void => {
     const g = aim && room ? ghostAt(aim) : null;
+    aimedCell = g?.mode === 'punch' ? g : null;
     // The line so far (before the blocks are placed): one pooled ghost per cell the hold passed.
     let used = 0;
     if (room && selected !== null && lineCell !== '') {
@@ -904,7 +907,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       audio3d.campfire(blocks.fireCells(), me.c.root.position.x, me.c.root.position.z); // D19: crackle loop by distance
       plants.camera = h.rayAt({ x: 0, y: 0 }).camera;
       plants.still = prefersReducedMotion();
-      plants.brush(me.c.root.position.x, me.c.root.position.z); // D18 H2: plants lean as you walk past
+      plants.brush(me.c.root.position.x, me.c.root.position.z, aimedCell); // D18 H2: plants lean as you walk past
       plants.update(dt, t, now);
       plantMarks.frame(plants.growSpots(), { x: me.c.root.position.x, z: me.c.root.position.z }, now, room?.kind === 'cellar');
     },

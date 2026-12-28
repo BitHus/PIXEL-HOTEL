@@ -513,6 +513,10 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   // 72 -> 73 (OWN WORLDS, 23 Dec): GameState.worlds, empty (worlds.ts). The home land stays GameState.realm, untouched. One block (world_lock,
   // no seed): an older build would drop it and the worlds (OLD CLIENT GUARD, saveIds.test.ts).
   72: (state) => (isObject(state) && state.worlds === undefined ? { ...state, worlds: emptyWorlds() } : state),
+  // 82 -> 83 (FOUR MESHY BEASTS, 28 Dec): no shape change. One furniture type (fire_dragon) and three pets (pet_fox, pet_star_ray,
+  // pet_sky_serpent): an older build would drop the dragon and not know the pets (OLD CLIENT GUARD, saveIds.test.ts). Whoever already did the
+  // feats finds them ready in the Book: nothing is given on load.
+  82: (state) => state,
   // 81 -> 82 (SHOWPIECES, 28 Dec): no shape change. Two furniture types (stone_dragon, frog_butler) and one pet (pet_kiwi): an older build would
   // drop the pieces (OLD CLIENT GUARD, saveIds.test.ts). Whoever already did the feats finds them ready in the Book: nothing is given on load.
   81: (state) => state,

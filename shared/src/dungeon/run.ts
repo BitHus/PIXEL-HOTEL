@@ -47,6 +47,7 @@ import { withWallVeins, type WallVein } from './wallVein.ts';
 import { withCaps, type CapKind } from './caveCaps.ts';
 import { applyDodge } from './dodgeSpawn.ts';
 import { applyElders } from './elders.ts';
+import { applyLibraryFoes } from './libraryFoes.ts';
 import { applyCryptMobs, applyMineMobs } from './moreMobs.ts';
 import { applyNewMobs } from './newMobs.ts';
 import { applySmash } from './cryptLife.ts';
@@ -267,6 +268,8 @@ export interface Enemy {
   move?: FoeMove;
   /** Blows of a row that already missed (twin ooze, mimic, bell keeper). Missing = not in a row. */
   hops?: number;
+  /** LIBRARY FOES: which way round a Biting Book circles you. */
+  turn?: 1 | -1;
   /** MORE MONSTERS (moreMobs.ts). hid: a mite that still is a rock, a worm under the floor. upMs: how long the worm stays up / the mite still runs.
    *  spot: where the worm comes up. vein: the node cell the beetle leads to. */
   hid?: true;
@@ -679,6 +682,8 @@ export interface DungeonRun {
   mobs?: true;
   /** MORE MONSTERS (moreMobs.ts): set only on a run started with them: Lid Wardens and Bell Keepers (crypt), mites, worms and beetles (mine). */
   mobs2?: true;
+  /** LIBRARY FOES (libraryFoes.ts): set only on a crypt run started with them: Biting Books and Ink Spirits. */
+  library?: true;
   critters?: true;
   /** RT2 TODAY'S CRYPT (dailyRun.ts): set only on a daily run: its UTC day and twist id (every floor gets the twist; a clear pays shards once a day). */
   daily?: { day: number; twist: string };
@@ -838,6 +843,8 @@ export interface NewRunOptions {
   mobs?: boolean;
   /** MORE MONSTERS (moreMobs.ts): mobs2 = the crypt's two (only with fight2), critters = the mine's three. Missing = none (tests, the simulation's old columns). */
   mobs2?: boolean;
+  /** LIBRARY FOES (libraryFoes.ts; only with fight2 and foeMoves). */
+  library?: boolean;
   critters?: boolean;
   /** RT2 TODAY'S CRYPT: the daily run's day and twist (the seed is that day's dailyCryptSeed); missing = a random run. Crypt only. */
   daily?: { day: number; twist: string };
@@ -912,11 +919,13 @@ export function newRun(o: NewRunOptions): DungeonRun {
   const tier = o.elders === true && o.elderTier === true;
   // 19 Dec D: the elders come AFTER the bowmen / sentinels (as on deeper floors in step.ts), so a tier run's floor 1 bowman or sentinel is an elder too.
   const more = o.mobs2 === true && o.fight2 === true;
+  const library = o.library === true && o.fight2 === true && o.foeMoves === true;
   const elderOf1 = (p0: typeof mobbed): typeof mobbed => {
     const p = o.elders ? applyElders(p0, o.seed, 1, tier) : p0;
-    return paired(more ? applyCryptMobs(p, o.seed, 1) : p);
+    const q = more ? applyCryptMobs(p, o.seed, 1) : p;
+    return paired(library ? applyLibraryFoes(q, o.seed, 1) : q);
   };
-  const mobs = { ...(o.mobs ? { mobs: true as const } : {}), ...(o.elders ? { elders: true as const } : {}), ...(tier ? { elderTier: true as const, ...(o.tier ? { tier: o.tier } : {}) } : {}), ...(more ? { mobs2: true as const } : {}) };
+  const mobs = { ...(o.mobs ? { mobs: true as const } : {}), ...(o.elders ? { elders: true as const } : {}), ...(tier ? { elderTier: true as const, ...(o.tier ? { tier: o.tier } : {}) } : {}), ...(more ? { mobs2: true as const } : {}), ...(library ? { library: true as const } : {}) };
   const daily = o.daily && twist ? { daily: { day: o.daily.day, twist: twist.id } } : {};
   if (!o.dodge) return packed(withLife({ ...runFrom(o, elderOf1(mobbed), round, 'crypt'), ...daily, ...mobs }, o));
   // L7: the same floor, then some enemies become bowmen / sentinels and one room gets wall eyes (its own rng: the layout's rolls stay as they are).

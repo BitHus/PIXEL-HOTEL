@@ -11,7 +11,7 @@ interface Gltf {
   accessors: { count: number; min: number[]; max: number[] }[];
 }
 
-const FILES = { stone_dragon: ['dragon-statue.glb', 2.64], frog_butler: ['frog-butler.glb', 1.6] } as const;
+const FILES = { stone_dragon: ['dragon-statue.glb', 2.64], frog_butler: ['frog-butler.glb', 1.6], fire_dragon: ['fire-dragon.glb', 2.64] } as const;
 
 describe.each(Object.entries(FILES))('the file of %s', (id, [name, high]) => {
   const file = readFileSync(new URL(`../../assets/models/${name}`, import.meta.url));
@@ -32,10 +32,10 @@ describe.each(Object.entries(FILES))('the file of %s', (id, [name, high]) => {
     expect(Math.max(-box.min[0]!, box.max[0]!) * 2).toBeLessThanOrEqual(t.w / 32);
     expect(Math.max(-box.min[2]!, box.max[2]!) * 2).toBeLessThanOrEqual(t.d / 32 + 0.15);
   });
-  it('has the place of its fire at the mouth, or none', () => {
+  it('has the place of its fire at the mouth or in its bowl, or none', () => {
     const fire = j.nodes.find((n) => n.name === 'fire')?.translation;
     expect(!!fire).toBe(getFurnitureType(id).use === 'fire');
-    if (fire) expect([fire[1]! > 2.2, fire[2]! > 0.2]).toEqual([true, true]);
+    if (fire) expect([fire[1]! > (id === 'fire_dragon' ? 1.4 : 2.2), fire[2]! > 0.1]).toEqual([true, true]);
   });
 });
 

@@ -22,7 +22,7 @@ import { PACK_BAKE, PACK_EXTRAS, PACK_SHAPES } from './packCharms3d.ts';
 import { HUB_BAKE, HUB_SHAPES } from './hubCharms3d.ts';
 import { cropProduce } from '../blocks/cropModels3d.ts';
 import { seedSack } from './seedSackCharm3d.ts';
-import { kiwiReady, objectModel } from './objectCharms3d.ts';
+import { objectModel, petsReady } from './objectCharms3d.ts';
 import { ICON_CROP_BOTTOM, ICON_FRONT, ICON_TURN, bakeList, beerVariants, furnitureReview, iconPitch, surpriseOpenReview, type BakeItem } from './iconBakeList.ts';
 
 const q = new URLSearchParams(location.search);
@@ -254,7 +254,7 @@ const SET = q.get('set');
 /** ICONS R12 dev: ?set=furnall&ids=a,b bakes only those furniture types. */
 const IDS = q.get('ids')?.split(',');
 const list = (SET === 'surpriseopen' ? surpriseOpenReview() : SET === 'beer' ? beerVariants() : SET === 'hud' ? [...HUD_BAKE] : SET === 'hudcand' ? [...HUD_CANDIDATES] : SET === 'packs' ? [...PACK_BAKE] : SET === 'hub' ? [...HUB_BAKE] : SET === 'furnall' ? furnitureReview(FURNITURE_TYPES.map((t) => t.id).filter((id) => !IDS || IDS.includes(id))) : bakeList(nodeBranch).filter((it) => !SET || it.group === SET)).filter((it) => !ONLY || it.out.includes(ONLY)).filter((it) => !IDS || SET === 'furnall' || IDS.some((id) => it.out.endsWith('/' + id + '.png'))); // MI: --ids also picks icons of the other sets
-await Promise.all([loadPlaygroundFurniture(), kiwiReady(), ...[...SHOWPIECE_IDS].map(loadShowpiece)]);
+await Promise.all([loadPlaygroundFurniture(), petsReady(), ...[...SHOWPIECE_IDS].map(loadShowpiece)]);
 await new Promise<void>((ok) => onFaceSheet(ok)); // the seeds wear the faces of their blocks
 await loadBlockTones(BLOCK_TYPES.map((b) => b.id));
 const result: Record<string, Record<number, string>> = {};

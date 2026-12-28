@@ -306,6 +306,45 @@
         { "label": "Harvest crops", "rule": { "kind": "crops", "min": 300 } },
         { "label": "Fell trees", "rule": { "kind": "seen", "keys": ["felled:tree"], "min": 75 } }
       ]
+    },
+    {
+      "id": "fire_dragon",
+      "prize": "fire_dragon",
+      "hint": "Its brother is all stone. This one wants gold from your own forge, and a house whose fire never goes out.",
+      "feats": [
+        { "label": "Make gold bars", "rule": { "kind": "seen", "keys": ["gold_bar"], "min": 40 } },
+        { "label": "Fell elders in the crypt", "rule": { "kind": "seen", "prefix": "elder:", "min": 25 } },
+        { "label": "Serve guests", "rule": { "kind": "seen", "prefix": "served:", "min": 2000 } }
+      ]
+    },
+    {
+      "id": "pet_fox",
+      "prize": "pet_fox",
+      "hint": "It watches from the edge of the wood. It follows someone who comes back to the trees again and again.",
+      "feats": [
+        { "label": "Fell trees", "rule": { "kind": "seen", "keys": ["felled:tree"], "min": 200 } },
+        { "label": "Find berries and mushrooms", "rule": { "kind": "seen", "keys": ["berry", "brown_cap"], "min": 100 } }
+      ]
+    },
+    {
+      "id": "pet_star_ray",
+      "prize": "pet_star_ray",
+      "hint": "It drifts down to where the rarest blocks grow.",
+      "feats": [
+        { "label": "Grow a Starcore", "rule": { "kind": "seen", "keys": ["starcore"], "min": 1 } },
+        { "label": "Grow a Hearthstar", "rule": { "kind": "seen", "keys": ["hearthstar"], "min": 1 } },
+        { "label": "Grow a Moonwell", "rule": { "kind": "seen", "keys": ["moonwell"], "min": 1 } }
+      ]
+    },
+    {
+      "id": "pet_sky_serpent",
+      "prize": "pet_sky_serpent",
+      "hint": "The oldest of them all. It comes to someone who has mastered the deep, the water and the house.",
+      "feats": [
+        { "label": "Reach level 40", "rule": { "kind": "level", "min": 40 } },
+        { "label": "Beat the Bone King", "rule": { "kind": "seen", "keys": ["enemy:bone_king"], "min": 25 } },
+        { "label": "Catch a legendary fish", "rule": { "kind": "seen", "keys": ["old_king_barbel", "northlight_char"], "min": 1 } }
+      ]
     }
   ],
   "barrels": [

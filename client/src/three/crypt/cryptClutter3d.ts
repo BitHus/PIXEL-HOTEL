@@ -9,6 +9,7 @@ import { hex } from '../kit.ts';
 import { skullGeo } from '../models/skull.ts';
 import type { BurstStyle } from './cryptFx3d.ts';
 import { fadeToFog, type FadeUniforms } from './cryptGround3d.ts';
+import bookStack from './bookStack.json?raw';
 import { CLUTTER_MAX, type Clutter, type ClutterKind } from './cryptRooms.ts';
 
 /** How near your middle breaks one: walking or rolling through, and with a swing. */
@@ -41,10 +42,12 @@ const SHAPES: Readonly<Record<ClutterKind, () => THREE.BufferGeometry>> = {
       paint(new THREE.CircleGeometry(0.1, 7).rotateX(-Math.PI / 2).translate(0, 0.302, 0), 'outline'),
     ])!,
   skull: () => skullGeo('far', 0.125),
-  books: () =>
-    mergeGeometries([
-      ...([['crimson', 0.3, 0.035, 0.2], ['navy', 0.27, 0.1, -0.15], ['forest', 0.24, 0.16, 0.4]] as const).flatMap(([c, w, y, r]) => [paint(box(w, 0.055, w * 0.72, 0, y, 0, r), c), paint(box(w * 0.9, 0.035, w * 0.74, 0.01, y, 0.008, r), 'cream')]),
-    ])!,
+  // 28 Dec: the owner-approved book stack (tools/crypt-skins.mjs, 660 triangles), 1.7 times the file so it reads on a phone.
+  books: () => {
+    const g = (new THREE.BufferGeometryLoader().parse(JSON.parse(bookStack)) as THREE.BufferGeometry).scale(1.7, 1.7, 1.7);
+    g.deleteAttribute('uv');
+    return g;
+  },
   bottle: () =>
     mergeGeometries([
       paint(turn([[0.06, 0], [0.075, 0.17], [0.03, 0.23], [0.028, 0.3]], 6), 'forest'),

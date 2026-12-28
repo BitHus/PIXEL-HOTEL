@@ -4,7 +4,7 @@
 // or a crack is dashed while it still turns with you and closes when its way is fixed. The blow itself = one white blink (a leap also throws a ring).
 // Reduced motion: no running arrow heads, no ring. Perf: one quad and one draw call per blow (the rule allows two at once), pooled.
 import * as THREE from 'three';
-import { DIVE_HIT_PX, DUNGEON_BLOCK, leapRadiusPx, QUAKE_HIT_PX, SWEEP_ARC_DEG, SWEEP_REACH_PX, TOLL_RADIUS_PX, TOLL_RING_PX, windupProgressOf, type DungeonRun, type Enemy, type FoeMove } from '@pixel-hotel/shared';
+import { diveOf, DUNGEON_BLOCK, leapRadiusPx, QUAKE_HIT_PX, SWEEP_ARC_DEG, SWEEP_REACH_PX, TOLL_RADIUS_PX, TOLL_RING_PX, windupProgressOf, type DungeonRun, type Enemy, type FoeMove } from '@pixel-hotel/shared';
 
 const U = DUNGEON_BLOCK;
 /** How long the landing blinks (s), and how long a leap's ring runs out (s). */
@@ -29,7 +29,7 @@ export interface FoeTell {
 export function foeTell(e: Pick<Enemy, 'kind' | 'windupMs' | 'hp'> & Partial<Pick<Enemy, 'mimic'>>, m: FoeMove | undefined, at: { x: number; y: number }, k: number): FoeTell | null {
   if (!m || e.hp <= 0 || (e.windupMs <= 0 && m.leftPx === undefined)) return null;
   const yaw = Math.atan2(m.dx, m.dy);
-  if (m.kind === 'leap') {
+  if (m.kind === 'leap' || m.kind === 'lob') {
     const r = leapRadiusPx(e) / U;
     return { shape: 0, x: m.x / U, z: m.y / U, yaw, w: r, len: r, k, fixed: true };
   }
@@ -39,7 +39,7 @@ export function foeTell(e: Pick<Enemy, 'kind' | 'windupMs' | 'hp'> & Partial<Pic
     return { shape: m.kind === 'toll' ? 0 : 3, x: at.x / U, z: at.y / U, yaw, w: r, len: r, k, fixed: true };
   }
   const crack = m.kind === 'quake';
-  return { shape: 2, x: at.x / U, z: at.y / U, yaw, w: (crack ? QUAKE_HIT_PX : DIVE_HIT_PX) / U, len: Math.hypot(m.x - at.x, m.y - at.y) / U, k: m.leftPx === undefined ? k : 1, fixed: !crack || m.locked === true };
+  return { shape: 2, x: at.x / U, z: at.y / U, yaw, w: (crack ? QUAKE_HIT_PX : diveOf(e).half) / U, len: Math.hypot(m.x - at.x, m.y - at.y) / U, k: m.leftPx === undefined ? k : 1, fixed: !crack || m.locked === true };
 }
 
 const VERT = 'varying vec2 vP; void main() { vP = position.xz; vec4 c = modelViewMatrix * vec4(position, 1.0); c.z += 0.55; gl_Position = projectionMatrix * c; }';
