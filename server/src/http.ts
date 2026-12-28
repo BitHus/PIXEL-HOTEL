@@ -36,7 +36,7 @@ export interface AppDeps {
   saveStored?: (accountId: number) => void;
   /** D4: the disk of the database (tests pass their own). */
   disk?: () => Disk | null;
-  /** SEND OUT: a player was sent out of somebody's rooms (the live hub ejects at once, not at the next sweep). */
+  /** SEND OUT and a changed door: who may be in a room changed (the live hub ejects at once, not at the next sweep). */
   roomsChanged?: () => void;
 }
 
@@ -347,7 +347,10 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
     if (path === '/api/rooms/share' && method === 'PUT') {
       if (!sharePerAccount.take(me, t)) throw new HttpError(429, 'rate_limited');
       const r = setShare(db, who.accountId, parseJson(await readBody(req, SMALL_BODY_MAX)), t);
-      if (r.ok) return send(res, 200, r.room, origin);
+      if (r.ok) {
+        deps.roomsChanged?.(); // a door closed now ejects now, not at the next sweep
+        return send(res, 200, r.room, origin);
+      }
       throw new HttpError(r.error === 'no_save' || r.error === 'no_room' ? 404 : 400, r.error);
     }
 

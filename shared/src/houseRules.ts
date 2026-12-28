@@ -62,6 +62,15 @@ export function needsHouseRules(stored: string | null, account: string | null, v
   return !seen || seen.v < version;
 }
 
+/** The record text without `account` (it was deleted: whoever takes that name next on this device is asked again), or null when nothing changes. */
+export function forgetHouseRules(stored: string | null, account: string): string | null {
+  const all = parseHouseRules(stored);
+  const who = houseRulesWho(account);
+  if (who === 'device' || !all[who]) return null;
+  delete all[who];
+  return JSON.stringify(all);
+}
+
 /** The record text after `account` accepted at `now`. Other accounts keep their entry (the newest HOUSE_RULES_ACCOUNTS_MAX stay). */
 export function acceptHouseRules(stored: string | null, account: string | null, now: number, version: number = HOUSE_RULES_VERSION): string {
   const all = parseHouseRules(stored);

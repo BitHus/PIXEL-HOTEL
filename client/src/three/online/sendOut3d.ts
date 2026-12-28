@@ -38,6 +38,12 @@ export function sendOutErrorText(error: string): string {
   return 'That did not work. You can close your door (Menu, Online)';
 }
 
+/** The row of one kept-out player. Without a name (an admin reset it) the moment they were sent out tells them apart. */
+export function sentOutLabel(p: Pick<SentOutPlayer, 'name' | 'at'>): string {
+  if (p.name) return p.name;
+  return `No name now, sent out ${new Date(p.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`;
+}
+
 export function createSendOut3d(d: SendOutDeps): SendOut3d {
   let known = new Set<string>();
   let knownFor: string | null = null;
@@ -73,6 +79,20 @@ export function createSendOut3d(d: SendOutDeps): SendOut3d {
   }
 
   async function letBack(p: SentOutPlayer): Promise<void> {
+    if (!p.name) {
+      // Nobody can tell who this is by name: never on one tap.
+      const forSession = d.session();
+      const ok = await confirmBuy(d.ui, {
+        title: 'Let back in?',
+        name: sentOutLabel(p),
+        detail: 'This player has no public name any more. They can visit your room again.',
+        price: null,
+        noPrice: true,
+        yes: 'Let back in',
+        risky: true,
+      });
+      if (!ok || d.session() !== forSession) return;
+    }
     const r = await d.cloud.block({ id: p.id, at: p.at, blocked: false });
     if (!r.ok) {
       d.toast(sendOutErrorText(r.error));
@@ -104,8 +124,8 @@ export function createSendOut3d(d: SendOutDeps): SendOut3d {
         back.disabled = true;
         void letBack(p).finally(() => (back.disabled = false));
       });
-      back.setAttribute('aria-label', `Let ${p.name ?? 'this player'} back in`);
-      row.append(el('span', 'online-people-name', p.name ?? 'Player without a name now'), back);
+      back.setAttribute('aria-label', `Let back in: ${sentOutLabel(p)}`);
+      row.append(el('span', 'online-people-name', sentOutLabel(p)), back);
       box.append(row);
     }
   }

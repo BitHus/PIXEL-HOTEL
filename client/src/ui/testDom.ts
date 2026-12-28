@@ -28,6 +28,11 @@ export class Part extends EventTarget {
       this.children.push(n);
     }
   }
+  replaceChildren(...nodes: Part[]): void {
+    this.own = '';
+    this.children = [];
+    this.append(...nodes);
+  }
   appendChild(n: Part): Part {
     this.append(n);
     return n;

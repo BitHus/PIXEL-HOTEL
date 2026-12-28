@@ -264,6 +264,7 @@ export function createLiveChat3d(d: LiveChat3dDeps): LiveChat3d {
   /** Report: one tap on the reason sends it (the reason is the confirm). */
   function askKind(row: HTMLElement, sid: number): void {
     if (row.querySelector('.online-report-kinds')) return;
+    const line = model.lastLineId(sid); // the line on screen when Report was tapped, not a 'hi' said while choosing
     const kinds = document.createElement('div');
     kinds.className = 'online-report-kinds';
     kinds.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;width:100%';
@@ -277,7 +278,7 @@ export function createLiveChat3d(d: LiveChat3dDeps): LiveChat3d {
       b.style.minHeight = '44px';
       b.textContent = REPORT_LABELS[k];
       b.addEventListener('click', () => {
-        d.socket.report(sid, k, model.lastLineId(sid));
+        d.socket.report(sid, k, line ?? model.lastLineId(sid));
         kinds.remove();
       });
       kinds.append(b);
