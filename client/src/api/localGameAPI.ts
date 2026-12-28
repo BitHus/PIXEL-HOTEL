@@ -842,6 +842,11 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     return false;
   }
 
+  /** No save of any version and no backup: a new player on a device that stores nothing. */
+  private noSaveOnDevice(): boolean {
+    return this.storage.get(saveKey()) === null && this.storage.get(SAVE_BACKUP_KEY) === null && olderSaves(this.storage).length === 0;
+  }
+
   /**
    * A purchase: refused (false, everything as it was, the player is told) when it cannot be written. Only a visit that has no save on the
    * device at all (a browser that blocks storage) keeps it in memory, like everything else there: otherwise nobody could play on in it.
@@ -849,7 +854,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   commitPaid(state: GameState): boolean {
     const before = this.state;
     if (this.commit(state)) return true;
-    if (!this.takenOver && this.state !== before && (this.writeLocked || this.storage.get(saveKey()) === null)) return true;
+    if (!this.takenOver && this.state !== before && (this.writeLocked || this.noSaveOnDevice())) return true;
     this.state = before;
     // After the caller's own refusal text ("Not enough gems"), so this true reason is the one that stays on screen.
     if (!this.takenOver) setTimeout(() => this.troubleListeners.forEach((l) => l(NOT_BOUGHT_NOTICE)), 0);

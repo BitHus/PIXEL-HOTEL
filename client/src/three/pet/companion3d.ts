@@ -75,10 +75,10 @@ export function setupCompanion3d(h: Companion3dHooks) {
   /** The kiwi is still on its way (or did not come: then the next try is a while later). */
   let kiwiWait = 0;
   function make(id: string): void {
+    if (id === KIWI_PET_ID && !built.has(id) && last < kiwiWait) return; // nothing is built every frame while the kiwi is on its way
     const parts = built.get(id) ?? buildCompanion(id);
     if (!parts) return;
     if (id === KIWI_PET_ID && !parts.clips) {
-      if (last < kiwiWait) return;
       kiwiWait = Infinity;
       loadKiwi(parts).then(() => built.set(id, parts)).catch(() => undefined).finally(() => (kiwiWait = last + 5000));
       return;

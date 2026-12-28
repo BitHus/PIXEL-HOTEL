@@ -427,3 +427,15 @@ describe('a backup that cannot be put back (review 618)', () => {
     expect(st.get(SAVE_BACKUP_KEY)).toBe(backup);
   });
 });
+
+describe('a full storage right after a new game version', () => {
+  it('a player with only an older save cannot buy what would be gone after a reload', () => {
+    const old = saveKey(SAVE_VERSION - 1);
+    const st = memoryStorage({ [old]: start(50) });
+    const full = { ...st, set: (k: string, v: string): boolean => (k === saveKey() ? false : st.set(k, v)) };
+    const api = LocalGameAPI.open(full, () => 5000, () => 0.5).api;
+    const before = api.state;
+    expect(api.commitPaid(applyChange(api.state, { reason: 'debug', gems: -10 }, 2)!)).toBe(false);
+    expect(api.state).toBe(before);
+  });
+});
