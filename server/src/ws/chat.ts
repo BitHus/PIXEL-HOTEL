@@ -42,6 +42,17 @@ export interface LiveChat {
   sweep: (t: number) => void;
 }
 
+/** A visited room an account left lately (memory only). */
+interface LeftRoom {
+  space: string;
+  at: number;
+  /** sid -> account of everybody met there. */
+  people: Map<number, number>;
+  lines: Line[];
+}
+/** Rooms kept per account. */
+const LEFT_ROOMS_KEEP = 5;
+
 export function createLiveChat(deps: {
   db: Db;
   chatOn: () => boolean;
@@ -56,18 +67,34 @@ export function createLiveChat(deps: {
   /** AU-3: per space, members who left lately (bounded: LIVE_LEFT_KEEP_MAX per space, LIVE_REPORT_LEFT_MS each). */
   const gone = new Map<string, { sid: number; accountId: number; at: number }[]>();
 
-  /** A member of the reporter's space now, or one that left it less than LIVE_REPORT_LEFT_MS ago. */
-  const findInSpace = (c: ChatConn, sid: number, t: number): { sid: number; accountId: number } | null => {
-    for (const o of deps.conns()) if (o.sid === sid && o !== c && o.accountId !== null && o.space !== null && o.space === c.space) return { sid: o.sid, accountId: o.accountId };
-    if (!c.space || sid === c.sid) return null;
-    const g = gone.get(c.space.def.id)?.find((x) => x.sid === sid && t - x.at <= LIVE_REPORT_LEFT_MS);
-    return g && g.accountId !== c.accountId ? { sid: g.sid, accountId: g.accountId } : null;
+  /**
+   * SAFETY (28 Dec): per account, the visited rooms it left lately with who was there and the last lines. A host who closes the door or
+   * sends a visitor out takes the visitor's space away (and an emptied room is dropped): the report must not go with it.
+   */
+  const leftRooms = new Map<number, LeftRoom[]>();
+
+  /** A member of the asker's space now, one that left it less than LIVE_REPORT_LEFT_MS ago, or one from a room the asker left that lately. */
+  const findMet = (c: ChatConn, sid: number, t: number): { sid: number; accountId: number; space: string; lines: readonly Line[] } | null => {
+    if (sid === c.sid) return null;
+    const id = c.space?.def.id;
+    if (id !== undefined) {
+      const met = (accountId: number) => ({ sid, accountId, space: id, lines: recent.get(id) ?? [] });
+      for (const o of deps.conns()) if (o.sid === sid && o !== c && o.accountId !== null && o.space === c.space) return met(o.accountId);
+      const g = gone.get(id)?.find((x) => x.sid === sid && t - x.at <= LIVE_REPORT_LEFT_MS);
+      if (g && g.accountId !== c.accountId) return met(g.accountId);
+    }
+    for (const r of c.accountId === null ? [] : (leftRooms.get(c.accountId) ?? [])) {
+      const accountId = t - r.at <= LIVE_REPORT_LEFT_MS ? r.people.get(sid) : undefined;
+      if (accountId !== undefined && accountId !== c.accountId && exists.get(accountId)) return { sid, accountId, space: r.space, lines: r.lines };
+    }
+    return null;
   };
 
   return {
     sweep(t) {
       reportsPerAccount.sweep(t);
       reportsPerDay.sweep(t);
+      for (const [id, list] of leftRooms) if (list.every((r) => t - r.at > LIVE_REPORT_LEFT_MS)) leftRooms.delete(id);
     },
     chat(c, m, t) {
       if (c.accountId === null) return;
@@ -91,7 +118,7 @@ export function createLiveChat(deps: {
 
     mute(c, m, t) {
       if (c.accountId === null) return;
-      const o = findInSpace(c, m.sid, t);
+      const o = findMet(c, m.sid, t);
       if (!o) return send(c, { t: 'error', code: 'no_member' });
       if (!setMute(db, c.accountId, o.accountId, m.on, t)) return send(c, { t: 'error', code: 'bad_message' });
       if (m.on) c.mutes.add(o.accountId);
@@ -100,12 +127,12 @@ export function createLiveChat(deps: {
     },
 
     report(c, m, t) {
-      if (c.accountId === null || !c.space) return send(c, { t: 'error', code: 'not_in_space' });
-      const o = findInSpace(c, m.sid, t);
-      if (!o) return send(c, { t: 'error', code: 'no_member' });
+      if (c.accountId === null) return send(c, { t: 'error', code: 'not_in_space' });
+      const o = findMet(c, m.sid, t);
+      if (!o) return send(c, { t: 'error', code: c.space ? 'no_member' : 'not_in_space' });
       if (!reportsPerAccount.take(String(c.accountId), t) || !reportsPerDay.take(String(c.accountId), t)) return; // quiet: a report flood is dropped
-      const id = c.space.def.id;
-      const lines = (recent.get(id) ?? []).filter((l) => exists.get(l.accountId) !== undefined); // S9: a deleted player's lines are gone
+      const id = o.space;
+      const lines = o.lines.filter((l) => exists.get(l.accountId) !== undefined); // S9: a deleted player's lines are gone
       const targetId = o.accountId;
       const note = m.lineId === undefined ? null : chatLine(db, m.lineId, id, targetId);
       const inView = lines.some((l) => l.lineId === m.lineId);
@@ -129,6 +156,12 @@ export function createLiveChat(deps: {
       list.push({ sid: c.sid, accountId: c.accountId, at: t });
       if (list.length > LIVE_LEFT_KEEP_MAX) list.splice(0, list.length - LIVE_LEFT_KEEP_MAX);
       gone.set(spaceId, list);
+      if (!spaceId.startsWith('room:')) return;
+      const people = new Map(list.filter((x) => x.accountId !== c.accountId).map((x) => [x.sid, x.accountId]));
+      for (const o of deps.conns()) if (o !== c && o.accountId !== null && o.space?.def.id === spaceId) people.set(o.sid, o.accountId);
+      if (people.size === 0) return;
+      const mine = (leftRooms.get(c.accountId) ?? []).filter((r) => t - r.at <= LIVE_REPORT_LEFT_MS);
+      leftRooms.set(c.accountId, [{ space: spaceId, at: t, people, lines: [...(recent.get(spaceId) ?? [])] }, ...mine].slice(0, LEFT_ROOMS_KEEP));
     },
 
     dropSpace(id) {

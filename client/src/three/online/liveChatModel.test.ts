@@ -74,4 +74,20 @@ describe('live chat model (S3 client)', () => {
     m.apply({ t: 'space_state', space: 'square', members: [], at: 0 } as never, 1, 4_000);
     expect(m.leftLately(4_000)).toEqual([]);
   });
+
+  it('the people of a visited room stay reportable for 5 minutes after it closed, also in the next space', () => {
+    const m = new LiveChatModel();
+    m.apply(line(4, 40, 'nasty'), 1, 0);
+    m.noteLeft(5, 'Quiet One', 0);
+    m.noteRoomLeft([{ sid: 4, name: 'P4' }], 1_000);
+    m.clear();
+    m.apply({ t: 'space_state', space: 'square', members: [], at: 0 } as never, 1, 2_000);
+    expect(m.metLately(2_000)).toEqual([{ sid: 4, name: 'P4' }, { sid: 5, name: 'Quiet One' }]);
+    expect(m.lastLineId(4)).toBe(40);
+    m.noteRoomLeft([], 3_000); // my own empty room after it changes nothing
+    expect(m.metLately(3_000)).toHaveLength(2);
+    expect(m.metLately(1_001 + 5 * 60_000)).toEqual([]);
+    m.apply({ t: 'hello', you: 9, v: 1 }, null, 4_000);
+    expect(m.metLately(4_000)).toEqual([]);
+  });
 });

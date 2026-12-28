@@ -5,7 +5,7 @@
 // the door button on its mat, the stick pushed out through it; walking over the mat never) or Leave opens the own suite.
 // While a visit is shown, onlineTile3d.ts joins its live space room:<key>, so the host and other visitors walk in it live. No rules here.
 import type * as THREE from 'three';
-import { getFurnitureType, liveRoomKey, onMainDoor, roomArrival, roomFromView, visitShowcases, type FurnitureItem, type GameAPI, type Point, type Room } from '@pixel-hotel/shared';
+import { getFurnitureType, LIVE_REPORT_LEFT_MS, liveRoomKey, onMainDoor, roomArrival, roomFromView, visitShowcases, type FurnitureItem, type GameAPI, type Point, type Room } from '@pixel-hotel/shared';
 import type { CloudApi } from '../../api/cloudApi.ts';
 import { createDoorWatch, matMiddle, OUT_DOWN, tapsDoorway, type DoorHere } from '../game/doorIntent.ts';
 import type { Place3d, VisitPlace3d } from '../game/places3d.ts';
@@ -13,6 +13,7 @@ import { createPublicGuard } from '../hotel/publicGuard.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { visitErrorText } from './onlineSpace.ts';
 import { recentVisit, type RecentVisit } from './openDoorsModel.ts';
+import type { ReportableRoom } from './roomReport.ts';
 
 export interface Visit3dDeps {
   api: GameAPI;
@@ -34,6 +35,8 @@ export interface Visit3dDeps {
   attach(v: VisitPlace3d): void;
   /** Own public name for this session, never the typed host name. */
   member?(): string | null;
+  /** The clock of `reportable` (tests); default performance.now. */
+  now?(): number;
   toast(text: string): void;
 }
 
@@ -44,6 +47,9 @@ export interface Visit3d {
   readonly owner: string;
   /** Last room actually entered in this session. Leaving the room keeps the shortcut. */
   readonly recent: RecentVisit | null;
+  /** The visited room to report: this one, or the last one for LIVE_REPORT_LEFT_MS after leaving (or being put out). */
+  readonly reportable: ReportableRoom | null;
+  /** A sign in or out: the last room and the reportable one belong to the account of before. */
   resetRecent(): void;
   /** Opens the suite of the player with this public name. False = not opened (a toast said why). */
   visit(name: string): Promise<boolean>;
@@ -57,6 +63,12 @@ export function createVisit3d(d: Visit3dDeps): Visit3d {
   let owner = '';
   let recent: RecentVisit | null = null;
   let generation = 0;
+  let seen: { code: string; owner: string; leftAt: number | null } | null = null;
+  const now = (): number => d.now?.() ?? performance.now();
+  const left = (): void => {
+    if (key !== null && seen) seen.leftAt = now();
+    key = null;
+  };
   /** The door (DOOR INTENT): only when meant. */
   const doorWatch = createDoorWatch();
   const DOOR: DoorHere = { key: 'visit-door', out: OUT_DOWN, label: 'Leave the room', go: () => void leave() };
@@ -89,14 +101,14 @@ export function createVisit3d(d: Visit3dDeps): Visit3d {
     },
     leave() {
       // Another data room took the screen (its own guard is on now): only the visit state goes.
-      key = null;
+      left();
       doorWatch.reset();
     },
   };
 
   const exit = (): void => {
     guard.exit();
-    key = null;
+    left();
   };
 
   async function visit(name: string): Promise<boolean> {
@@ -129,6 +141,7 @@ export function createVisit3d(d: Visit3dDeps): Visit3d {
       if (!(await d.show(made.room, made.items, at, rules))) return false;
       key = liveRoomKey(typed);
       owner = r.value.view.owner.name;
+      seen = started === generation ? { code: r.value.code, owner, leftAt: null } : null;
       // A sign-out during the request or the fade must not restore the previous account's visit.
       if (started === generation && member && member === d.member?.()) recent = recentVisit(member, key);
       doorWatch.reset();
@@ -169,9 +182,14 @@ export function createVisit3d(d: Visit3dDeps): Visit3d {
     get recent() {
       return recent;
     },
+    get reportable() {
+      if (!seen || (seen.leftAt !== null && now() - seen.leftAt > LIVE_REPORT_LEFT_MS)) return null;
+      return { code: seen.code, owner: seen.owner, inside: seen.leftAt === null };
+    },
     resetRecent() {
       generation++;
       recent = null;
+      seen = null;
     },
     visit,
     leave,

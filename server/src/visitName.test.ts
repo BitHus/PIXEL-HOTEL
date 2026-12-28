@@ -4,10 +4,11 @@ import type { AddressInfo } from 'node:net';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createNewPlayer, toSaveText } from '@pixel-hotel/shared';
+import { setBan } from './admin.ts';
 import { loadConfig, type ServerConfig } from './config.ts';
 import { migrate, openDb, type Db } from './db.ts';
 import { createApiServer } from './http.ts';
-import { cleanPublicName } from './rooms.ts';
+import { cleanPublicName, listPublic } from './rooms.ts';
 
 let now = 1_800_000_000_000;
 let db: Db;
@@ -265,6 +266,22 @@ describe('GET /api/visit/name/<name>', () => {
   });
   it('needs a session', async () => {
     expect((await fetch(`${base}/api/visit/name/Cosy%20Corner`)).status).toBe(401);
+  });
+});
+
+describe('a banned host has no visitors', () => {
+  it('by name, by code and on the board the room is gone like a closed one, and back when the ban ends', async () => {
+    const h = await host('Alice', 'Cosy Corner');
+    const v = await register('Bobby');
+    expect((await door(h, 'listed')).status).toBe(200);
+    const visit = await byName(v, 'Cosy Corner');
+    expect(visit.status).toBe(200);
+    const { code } = (await visit.json()) as { code: string };
+    const byCode = async (): Promise<number> => (await fetch(`${base}/api/visit/${code}`, { headers: { authorization: `Bearer ${v}` } })).status;
+    expect(setBan(db, 'Alice', 1, 'test', now).ok).toBe(true);
+    expect([(await byName(v, 'Cosy Corner')).status, await byCode(), listPublic(db, 0, 0, 'new', now).rooms.length]).toEqual([404, 404, 0]);
+    expect(setBan(db, 'Alice', 0, '', now).ok).toBe(true);
+    expect([(await byName(v, 'Cosy Corner')).status, await byCode(), listPublic(db, 0, 0, 'new', now).rooms.length]).toEqual([200, 200, 1]);
   });
 });
 

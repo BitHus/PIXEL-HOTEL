@@ -564,6 +564,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     peopleDoorsUntil = 0;
     doorsCard?.refresh();
     refreshReception?.();
+    if (joined?.startsWith('room:') && store.space === joined) chat.roomLeft(performance.now());
     if (joined) socket.leave();
     joined = null;
     card.close();
@@ -583,6 +584,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     visit?.resetRecent();
     stopWatch();
     leaveSpace();
+    chat.forgetRoom();
     socket.stop();
     heldFor = null;
     ownKey = null;

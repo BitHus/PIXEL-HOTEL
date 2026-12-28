@@ -1,21 +1,25 @@
 // OPEN DOORS (PB_DOORS, PLAN-NEXT-8DEC job 6) integration: real ws clients against the live hub on a random port (harness as hub.test.ts).
-import { createNewPlayer, LIVE_DOORS_GAP_MS, START_LOOK, toSaveText, type LiveServerMessage } from '@pixel-hotel/shared';
+import { createNewPlayer, LIVE_DOORS_GAP_MS, LIVE_REPORT_LEFT_MS, liveRoomId, START_LOOK, toSaveText, type LiveServerMessage } from '@pixel-hotel/shared';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { createSession, registerAccount } from '../accounts.ts';
+import { setBan } from '../admin.ts';
 import { loadConfig } from '../config.ts';
 import { openDb, type Db } from '../db.ts';
-import { createApiServer } from '../http.ts';
+import { createApiServer, liveHubOf } from '../http.ts';
+import { listReports } from '../moderation.ts';
 import { claimPublicName, setBlock, setShare } from '../rooms.ts';
 import { putSave } from '../saves.ts';
 import { setTester } from '../testers.ts';
+import type { LiveHub } from './hub.ts';
 
 const ORIGIN = 'https://pocketbarrel.com';
 const ON = { PB_WS: '1', PB_PRESENCE: '1', PB_DOORS: '1', PB_CHAT: '1' };
 let now = 1_800_000_000_000;
 let db: Db;
 let port = 0;
+let hub: LiveHub;
 let close: (() => Promise<void>) | null = null;
 const look = { ...START_LOOK };
 
@@ -26,6 +30,7 @@ async function start(env: Record<string, string> = ON): Promise<void> {
   const server = createApiServer({ config, db, now: () => now });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   port = (server.address() as AddressInfo).port;
+  hub = liveHubOf(server)!;
   close = () => new Promise<void>((r) => server.close(() => r()));
 }
 afterEach(async () => {
@@ -211,5 +216,73 @@ describe('OPEN DOORS list', () => {
     const u = await connect();
     u.send({ t: 'doors' });
     expect(((await u.next('error')) as { code: string }).code).toBe('unauthorized');
+  });
+});
+
+describe('a banned host', () => {
+  it('visitors are put out at the next sweep and nobody comes in', async () => {
+    await start();
+    const ann = await player('Ann');
+    const bob = await player('Bob');
+    door(ann.id, 'open');
+    const b = await online(bob.token, liveRoomId('Ann Pub')!);
+    setBan(db, 'Ann', 1, 'test', now);
+    hub.sweep();
+    expect(await b.c.next('error')).toEqual({ t: 'error', code: 'door_closed' });
+    now += 10_000;
+    b.c.send({ t: 'join', space: liveRoomId('Ann Pub'), look });
+    expect(await b.c.next('error')).toMatchObject({ t: 'error', code: 'no_space' });
+  });
+});
+
+describe('a closed door never stops a report', () => {
+  const roomOf = (name: string): string => liveRoomId(`${name} Pub`)!;
+  const reported = async (c: Client, sid: number, lineId?: number): Promise<LiveServerMessage> => {
+    c.send({ t: 'report', sid, kind: 'rude', ...(lineId === undefined ? {} : { lineId }) });
+    return Promise.race([c.next('reported'), c.next('error', (m) => m.t === 'error' && m.code !== 'door_closed')]);
+  };
+  for (const how of ['closes the door', 'sends the visitor out'] as const) {
+    it(`the host ${how}: the visitor still reports and mutes the host, with the lines, also from the next space`, async () => {
+      await start();
+      const ann = await player('Ann');
+      const bob = await player('Bob');
+      door(ann.id, 'open');
+      const a = await online(ann.token, roomOf('Ann'));
+      const b = await online(bob.token, roomOf('Ann'));
+      a.c.send({ t: 'chat', text: 'you are all silly' });
+      const line = (await b.c.next('chat')) as Extract<LiveServerMessage, { t: 'chat' }>;
+      if (how === 'closes the door') door(ann.id, 'closed');
+      else setBlock(db, ann.id, 'Bob', true, now);
+      hub.checkRooms();
+      await b.c.next('error', (m) => m.t === 'error' && m.code === 'door_closed');
+      a.c.send({ t: 'leave' }); // the host goes too: the room is empty and dropped
+      now += 60_000;
+      expect(await reported(b.c, a.sid, line.lineId)).toEqual({ t: 'reported', sid: a.sid });
+      expect(listReports(db)[0]).toMatchObject({ space: roomOf('Ann'), reporter: 'Bob', target: 'Ann', note: 'you are all silly' });
+      expect(listReports(db)[0]!.context.map((l) => l.text)).toEqual(['you are all silly']);
+      b.c.send({ t: 'join', space: 'square', look });
+      await b.c.next('space_state');
+      expect(await reported(b.c, a.sid)).toEqual({ t: 'reported', sid: a.sid });
+      b.c.send({ t: 'mute', sid: a.sid, on: true });
+      expect(await b.c.next('mute_state')).toEqual({ t: 'mute_state', sid: a.sid, on: true });
+    });
+  }
+  it('only who was in the room with them, and only for 5 minutes', async () => {
+    await start();
+    const ann = await player('Ann');
+    const bob = await player('Bob');
+    const cat = await player('Cat');
+    door(ann.id, 'open');
+    const a = await online(ann.token, roomOf('Ann'));
+    const b = await online(bob.token, roomOf('Ann'));
+    const c = await online(cat.token, 'square');
+    door(ann.id, 'closed');
+    hub.checkRooms();
+    await b.c.next('error');
+    expect(await reported(c.c, a.sid)).toEqual({ t: 'error', code: 'no_member' });
+    expect(await reported(b.c, c.sid)).toEqual({ t: 'error', code: 'not_in_space' });
+    now += LIVE_REPORT_LEFT_MS + 1;
+    expect(await reported(b.c, a.sid)).toEqual({ t: 'error', code: 'not_in_space' });
+    expect(listReports(db)).toEqual([]);
   });
 });

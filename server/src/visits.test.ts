@@ -9,6 +9,7 @@ import { loadConfig } from './config.ts';
 import { openDb, type Db } from './db.ts';
 import { createApiServer } from './http.ts';
 import { RateLimiter } from './rateLimit.ts';
+import { RecentVisits, VISIT_REPORT_MS } from './recentVisits.ts';
 import { CODE_ALPHABET, cleanTitle, listPublic, newVisitCode, normalizeCode, PUBLIC_PAGE_SIZE, setShare } from './rooms.ts';
 import { buildRoomView, FALLBACK_NAME, viewName } from './roomView.ts';
 import { putSave } from './saves.ts';
@@ -376,7 +377,7 @@ describe('the public list', () => {
     expect(p1).toMatchObject({ page: 1, more: false });
     expect(p1.rooms).toHaveLength(3);
     for (const q of ['page=-1', 'page=abc', 'page=99999', 'page=1e3', 'sort=gold', 'page=51']) expect((await get(viewer, `/api/rooms/public?${q}`)).status, q).toBe(400);
-    expect(listPublic(db, 0, 50, 'new').rooms).toEqual([]);
+    expect(listPublic(db, 0, 50, 'new', now).rooms).toEqual([]);
   });
 });
 
@@ -461,6 +462,58 @@ describe('abuse cases', () => {
     for (let i = 0; i < 5; i++) expect((await send('POST', b, '/api/visit/report', { code: s.code, kind: 'other' })).status).toBe(200);
     expect((await send('POST', b, '/api/visit/report', { code: s.code, kind: 'other' })).status).toBe(429);
     expect(db.prepare('SELECT COUNT(*) AS n FROM reports').get()).toEqual({ n: 6 });
+  });
+  it('a visitor can still report a room after its owner closed it, changed the code or sent the visitor out', async () => {
+    const a = await host();
+    const b = await register('Visitor');
+    const hotel = roomIdOf('hotel');
+    const report = (code: string | null) => send('POST', b, '/api/visit/report', { code, kind: 'room' });
+    const closed = await share(a, { roomId: hotel, visibility: 'open' });
+    expect((await get(b, `/api/visit/${closed.code}`)).status).toBe(200);
+    await share(a, { roomId: hotel, visibility: 'closed' });
+    expect((await get(b, `/api/visit/${closed.code}`)).status).toBe(404); // the door itself stays closed
+    now += 2 * 3_600_000; // a long evening in the room counts too
+    expect((await report(closed.code)).status).toBe(200);
+    const rotated = await share(a, { roomId: hotel, visibility: 'open' });
+    expect((await get(b, `/api/visit/${rotated.code}`)).status).toBe(200);
+    await share(a, { roomId: hotel, visibility: 'open', rotate: true });
+    expect((await report(rotated.code)).status).toBe(200);
+    const last = await share(a, { roomId: hotel, visibility: 'open' });
+    expect((await get(b, `/api/visit/${last.code}`)).status).toBe(200);
+    expect((await send('POST', a, '/api/rooms/block', { username: 'Visitor', blocked: true })).status).toBe(200);
+    expect((await report(last.code)).status).toBe(200);
+    const idOf = (n: string) => (db.prepare('SELECT id FROM accounts WHERE username = ?').get(n) as { id: number }).id;
+    expect(db.prepare('SELECT DISTINCT reporter_id AS r, target_id AS t, room_id AS room FROM reports').all()).toEqual([{ r: idOf('Visitor'), t: idOf('Host'), room: hotel }]);
+  });
+  it('a closed room is reportable only by who was in it, for a day, never by its owner; a deleted owner is gone', async () => {
+    const a = await host();
+    const b = await register('Visitor');
+    const c = await register('Stranger');
+    const s = await share(a, { roomId: roomIdOf('hotel'), visibility: 'open' });
+    const report = async (who: string): Promise<number> => (await send('POST', who, '/api/visit/report', { code: s.code, kind: 'room' })).status;
+    expect((await get(a, `/api/visit/${s.code}`)).status).toBe(200);
+    expect((await get(b, `/api/visit/${s.code}`)).status).toBe(200);
+    await share(a, { roomId: roomIdOf('hotel'), visibility: 'closed' });
+    expect(await report(c)).toBe(404);
+    expect(await report(a)).toBe(404);
+    expect((await send('POST', b, '/api/visit/report', { code: s.code, kind: 'spam' })).status).toBe(400);
+    now += VISIT_REPORT_MS - 1;
+    expect(await report(b)).toBe(200);
+    now += 1;
+    expect(await report(b)).toBe(404);
+    const again = await share(a, { roomId: roomIdOf('hotel'), visibility: 'open' });
+    expect((await get(b, `/api/visit/${again.code}`)).status).toBe(200);
+    db.prepare("DELETE FROM accounts WHERE username = 'Host'").run();
+    expect((await send('POST', b, '/api/visit/report', { code: again.code, kind: 'room' })).status).toBe(404);
+  });
+  it('remembers the last 5 rooms per visitor and forgets old ones at the sweep', () => {
+    const v = new RecentVisits();
+    for (let i = 0; i < 6; i++) v.note(1, { code: `C${i}`, targetId: 9, roomId: i }, now + i);
+    expect(v.find(1, 'C0', now + 10)).toBeNull();
+    expect(v.find(1, 'C5', now + 10)).toMatchObject({ targetId: 9, roomId: 5 });
+    expect(v.find(2, 'C5', now + 10)).toBeNull();
+    v.sweep(now + VISIT_REPORT_MS + 10);
+    expect(v.size).toBe(0);
   });
   it('share changes are limited to 10 per minute per account', async () => {
     const a = await host();

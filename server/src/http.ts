@@ -21,7 +21,8 @@ import { safely } from './safely.ts';
 import { clientIp as realClientIp } from './clientIp.ts';
 import { attachLiveHub, type LiveHub } from './ws/hub.ts';
 import { listedHostsFor, roomOpenFor, roomSpaceFor } from './ws/roomSpace.ts';
-import { addReport, claimPublicName, getPublicName, listBlocks, listMyRooms, listPublic, normalizeCode, PUBLIC_PAGE_MAX, refreshShares, setBlock, setBlockByPublicName, setShare, unblockById, visitByCode, visitByName } from './rooms.ts';
+import { RecentVisits } from './recentVisits.ts';
+import { addReport, claimPublicName, getPublicName, listBlocks, listMyRooms, listPublic, normalizeCode, PUBLIC_PAGE_MAX, refreshShares, roomOfCode, setBlock, setBlockByPublicName, setShare, unblockById, visitByCode, visitByName } from './rooms.ts';
 import { getSave, getSaveMeta, putSave, saveStateError } from './saves.ts';
 
 const SMALL_BODY_MAX = 4096;
@@ -108,6 +109,8 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
   const visitMissPerIp = new RateLimiter(10, 60_000);
   const visitPerAccount = new RateLimiter(30, 60_000);
   const reportPerAccount = new RateLimiter(5, 60_000);
+  /** Rooms visited lately: reportable after the door closed. */
+  const recentVisits = new RecentVisits();
   const sharePerAccount = new RateLimiter(10, 60_000);
   /** L20 GIFTS: every gift request per account (box, send, open, ack, refuse, switch). */
   const giftPerAccount = new RateLimiter(30, 60_000);
@@ -353,7 +356,7 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
       const pageText = url.searchParams.get('page') ?? '0';
       const sort = url.searchParams.get('sort') ?? 'new';
       if (!/^\d{1,3}$/.test(pageText) || Number(pageText) > PUBLIC_PAGE_MAX || (sort !== 'new' && sort !== 'stars')) throw new HttpError(400, 'bad_request');
-      return send(res, 200, listPublic(db, who.accountId, Number(pageText), sort), origin);
+      return send(res, 200, listPublic(db, who.accountId, Number(pageText), sort, t), origin);
     }
 
     if (path === '/api/rooms/block' && method === 'POST') {
@@ -431,7 +434,7 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
 
     if (path === '/api/visit/report' && method === 'POST') {
       if (!reportPerAccount.take(me, t)) throw new HttpError(429, 'rate_limited');
-      const r = addReport(db, who.accountId, parseJson(await readBody(req, SMALL_BODY_MAX)), t);
+      const r = addReport(db, who.accountId, parseJson(await readBody(req, SMALL_BODY_MAX)), t, (code) => recentVisits.find(who.accountId, code, t));
       if (!r.ok) throw new HttpError(r.error === 'no_room' ? 404 : 400, r.error);
       return send(res, 200, { ok: true }, origin);
     }
@@ -448,10 +451,10 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
         } catch {
           // a broken escape is just a miss
         }
-        v = visitByName(db, who.accountId, name);
+        v = visitByName(db, who.accountId, name, t);
       } else {
         const code = normalizeCode(path.slice('/api/visit/'.length));
-        v = code ? visitByCode(db, who.accountId, code) : null;
+        v = code ? visitByCode(db, who.accountId, code, t) : null;
       }
       if (!v) {
         visitMissPerAccount.take(me, t);
@@ -459,6 +462,8 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
         // One answer for a malformed code or name, an unknown code or name, a closed room, a deleted host and a blocked visitor.
         throw new HttpError(404, 'no_room');
       }
+      const room = roomOfCode(db, v.code);
+      if (room && room.targetId !== who.accountId) recentVisits.note(who.accountId, room, t);
       return send(res, 200, v, origin);
     }
 
@@ -491,6 +496,7 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
     const t = now();
     for (const l of [registerAll, registerPerIp, loginPerIp, loginPerNameIp, loginMissPerName, savePerAccount, heavySavePerAccount, generalPerIp, visitMissPerAccount, visitMissPerIp, visitPerAccount, reportPerAccount, sharePerAccount, nameClaimPerAccount, nameClaimPerIp, deletePerIp, deletePerAccount, guestCreatePerIp, guestCreatePerIpDay, guestSessionPerIp, guestSessionPerDevice, upgradePerAccount, upgradePerIp, recoverPerIp, recoverPerName]) l.sweep(t);
     safely('prune sessions', () => void db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(t));
+    recentVisits.sweep(t);
     bigCatchPerAccount.sweep(t);
     safely('prune big catch', () => void pruneBigCatch(db, t)); // L2e S3: big catch rows older than a week
     giftPerAccount.sweep(t); // AU-11
@@ -524,7 +530,7 @@ export function createApiServer(deps: AppDeps): Server {
   const server = createServer({ requestTimeout: HTTP_TIMEOUTS.requestMs, headersTimeout: HTTP_TIMEOUTS.headersMs, keepAliveTimeout: HTTP_TIMEOUTS.keepAliveMs }, app.handle);
   server.maxConnections = HTTP_MAX_CONNECTIONS;
   // S2: a visited suite is a live space room:<public name key> (ws/roomSpace.ts); a test may pass its own hooks.
-  const hub = attachLiveHub(server, { roomSpace: roomSpaceFor(deps.db), roomOpen: roomOpenFor(deps.db), listedHosts: listedHostsFor(deps.db), ...deps });
+  const hub = attachLiveHub(server, { roomSpace: roomSpaceFor(deps.db, deps.now), roomOpen: roomOpenFor(deps.db, deps.now), listedHosts: listedHostsFor(deps.db), ...deps });
   hubs.set(server, hub);
   hubRef = hub;
   // Upgraded sockets are not the http server's any more: end them first, or close() would wait for them.

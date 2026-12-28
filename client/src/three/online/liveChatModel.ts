@@ -65,6 +65,27 @@ export class LiveChatModel {
   /** AU-3: members who left this space lately (still reportable / mutable for LIVE_REPORT_LEFT_MS; the server checks again). */
   private readonly gone = new Map<number, { name: string; lineId: number | undefined; at: number }>();
 
+  /** SAFETY (28 Dec): who was in the visited room I left (or was put out of) lately; stays through the next space, the server keeps them too. */
+  private lastRoom: { sid: number; name: string; lineId: number | undefined; at: number }[] = [];
+
+  /** Call BEFORE clear() when a visited room ends: the others there now, and who left it lately, stay reportable. */
+  noteRoomLeft(others: readonly { sid: number; name: string }[], now: number): void {
+    const here = others.map((o) => ({ sid: o.sid, name: o.name, lineId: this.lastLineId(o.sid), at: now }));
+    const before = this.leftLately(now).filter((g) => !here.some((h) => h.sid === g.sid));
+    const met = [...here, ...before.map((g) => ({ ...g, lineId: this.lastLineId(g.sid), at: now }))];
+    if (met.length > 0) this.lastRoom = met;
+  }
+
+  /** The people of that room, for Mute / Report. */
+  metLately(now: number): { sid: number; name: string }[] {
+    return this.lastRoom.filter((p) => now - p.at <= LIVE_REPORT_LEFT_MS).map(({ sid, name }) => ({ sid, name }));
+  }
+
+  /** Another account signs in, or out: nobody of the room before. */
+  forgetRoom(): void {
+    this.lastRoom = [];
+  }
+
   /** AU-3: call BEFORE apply() of a 'left' message: remembers the leaver (name from the presence store, else from its chat lines). */
   noteLeft(sid: number, name: string | null, now: number): void {
     const n = name ?? this.names.get(sid);
@@ -93,6 +114,7 @@ export class LiveChatModel {
         // The server sends the own mutes again after each join.
         this.muted.clear();
         this.reportedSids.clear();
+        this.lastRoom = [];
         return null;
       case 'space_state':
         this.said.clear();
@@ -133,7 +155,7 @@ export class LiveChatModel {
 
   /** The last line of a member (for a report), or undefined. */
   lastLineId(sid: number): number | undefined {
-    return this.said.get(sid)?.lineId ?? this.gone.get(sid)?.lineId;
+    return this.said.get(sid)?.lineId ?? this.gone.get(sid)?.lineId ?? this.lastRoom.find((p) => p.sid === sid)?.lineId;
   }
 
   isMuted(sid: number): boolean {

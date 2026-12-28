@@ -51,6 +51,10 @@ export interface LiveChat3d {
   renderPeople(box: HTMLElement, now: number): void;
   /** Leaving the space: bubbles go. */
   clear(): void;
+  /** A visited room ends (call before clear): the people there stay reportable for a few minutes. */
+  roomLeft(now: number): void;
+  /** Another session: forget them. */
+  forgetRoom(): void;
 }
 
 export function createLiveChat3d(d: LiveChat3dDeps): LiveChat3d {
@@ -174,7 +178,7 @@ export function createLiveChat3d(d: LiveChat3dDeps): LiveChat3d {
 
   function renderPeople(box: HTMLElement, now: number): void {
     box.replaceChildren();
-    if (!d.inSpace()) return;
+    if (!d.inSpace()) return renderMet(box, now, []);
     const people = d.store.avatars(now);
     // NEWCOMERS VISIBLE: players without an account are counted, never listed (no name, no mute / report / visit: nothing to act on).
     const others = people.filter((a) => !a.self && !a.newcomer);
@@ -199,6 +203,17 @@ export function createLiveChat3d(d: LiveChat3dDeps): LiveChat3d {
       box.append(head2);
       for (const g of gone) box.append(personRow(g));
     }
+    renderMet(box, now, [...others, ...gone]);
+  }
+  /** SAFETY (28 Dec): the people of the visited room I just left or was put out of: closing the door never stops a report. */
+  function renderMet(box: HTMLElement, now: number, listed: readonly { sid: number }[]): void {
+    const met = model.on && d.socket.ready ? model.metLately(now).filter((p) => !listed.some((x) => x.sid === p.sid)) : [];
+    if (met.length === 0) return;
+    const head = document.createElement('span');
+    head.className = 'online-people-head';
+    head.textContent = 'In the room you left:';
+    box.append(head);
+    for (const p of met) box.append(personRow(p));
   }
   function personRow(a: { sid: number; name: string }, people?: readonly RemoteAvatar[]): HTMLElement {
     const row = document.createElement('div');
@@ -285,6 +300,10 @@ export function createLiveChat3d(d: LiveChat3dDeps): LiveChat3d {
     apply,
     tick,
     renderPeople,
+    roomLeft(now) {
+      model.noteRoomLeft(d.store.avatars(now).filter((a) => !a.self && !a.newcomer), now);
+    },
+    forgetRoom: () => model.forgetRoom(),
     clear() {
       model.clear();
       clearBubbles();

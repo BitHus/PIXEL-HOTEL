@@ -219,6 +219,15 @@
   min-width: 64px;
 }
 
+/* REPORT THIS ROOM: a quiet button under Leave; its reasons stacked. */
+#ui .online-visit .online-room-report { color: var(--ui-muted); }
+#ui .online-visit .online-room-report:disabled { opacity: 0.55; cursor: default; }
+#ui .online-visit .online-room-why {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 /* YOUR DOOR: three stacked choices, a radio dot left, name + hint; the chosen one is lit. */
 #ui .online-visit .online-door-pick {
   display: grid;

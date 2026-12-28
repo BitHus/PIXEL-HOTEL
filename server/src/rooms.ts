@@ -5,7 +5,9 @@
 import { newPublicNameProblem, publicNameAllowed, publicNameSkeleton, type GameState, type SentOutPlayer } from '@pixel-hotel/shared';
 import { randomInt } from 'node:crypto';
 import { gunzipSync, gzipSync } from 'node:zlib';
+import { isBanned } from './accounts.ts';
 import type { Db } from './db.ts';
+import type { VisitedRoom } from './recentVisits.ts';
 import { buildRoomView, VISITABLE_KINDS, type RoomView } from './roomView.ts';
 import { getSave, readSaveSafely } from './saves.ts';
 
@@ -147,11 +149,17 @@ export interface VisitResult {
   view: RoomView;
 }
 
-/** The room behind a code for this visitor, or null: unknown code, a room made private, a deleted host, or a visitor the host blocked (all look the same). */
-export function visitByCode(db: Db, visitorId: number, code: string): VisitResult | null {
+/** SAFETY (28 Dec): may this host have visitors now? A ban ends the sessions but keeps the share row, so every way in asks this (the door is as it was when the ban ends). */
+export function hostOpen(db: Db, hostId: number, now: number): boolean {
+  const row = db.prepare('SELECT banned_until AS b FROM accounts WHERE id = ?').get(hostId) as { b: number | null } | undefined;
+  return row !== undefined && !isBanned(row.b, now);
+}
+
+/** The room behind a code for this visitor, or null: unknown code, a room made private, a deleted or banned host, or a visitor the host blocked (all look the same). */
+export function visitByCode(db: Db, visitorId: number, code: string, now: number): VisitResult | null {
   const row = db.prepare('SELECT account_id, code, title, kind, view FROM room_shares WHERE code = ?').get(code) as { account_id: number; code: string; title: string | null; kind: string; view: Buffer } | undefined;
   // Owner 19 Nov scope: a stored share of a kind that is not visitable (an old row, a tavern, kitchen, cellar, farm...) is never served.
-  if (!row || !isVisitableKind(row.kind)) return null;
+  if (!row || !isVisitableKind(row.kind) || !hostOpen(db, row.account_id, now)) return null;
   if (row.account_id !== visitorId && isBlocked(db, row.account_id, visitorId)) return null;
   const view = JSON.parse(gunzipSync(row.view).toString('utf8')) as RoomView;
   if (!isVisitableKind(view.room?.kind)) return null;
@@ -175,13 +183,14 @@ export interface PublicRoom {
 }
 
 /** One page of the Rooms board (public rooms only; rooms of hosts who blocked the viewer are left out). */
-export function listPublic(db: Db, viewerId: number, page: number, sort: 'new' | 'stars'): { rooms: PublicRoom[]; page: number; more: boolean } {
+export function listPublic(db: Db, viewerId: number, page: number, sort: 'new' | 'stars', now: number): { rooms: PublicRoom[]; page: number; more: boolean } {
   const order = sort === 'stars' ? 'stars DESC, updated_at DESC' : 'updated_at DESC';
   const rows = db.prepare(
     `SELECT code, title, owner_name AS owner, kind, stars, updated_at AS updatedAt FROM room_shares s
      WHERE visibility = 'listed' AND ${KIND_SQL} AND NOT EXISTS (SELECT 1 FROM visit_blocks b WHERE b.owner_id = s.account_id AND b.blocked_id = ?)
+       AND NOT EXISTS (SELECT 1 FROM accounts a WHERE a.id = s.account_id AND a.banned_until > ?)
      ORDER BY ${order}, code LIMIT ? OFFSET ?`,
-  ).all(...VISITABLE_KINDS, viewerId, PUBLIC_PAGE_SIZE + 1, page * PUBLIC_PAGE_SIZE) as PublicRoom[];
+  ).all(...VISITABLE_KINDS, viewerId, now, PUBLIC_PAGE_SIZE + 1, page * PUBLIC_PAGE_SIZE) as PublicRoom[];
   return { rooms: rows.slice(0, PUBLIC_PAGE_SIZE), page, more: rows.length > PUBLIC_PAGE_SIZE };
 }
 
@@ -226,16 +235,28 @@ export function isBlocked(db: Db, ownerId: number, visitorId: number): boolean {
 
 export type ReportResult = { ok: true } | { ok: false; error: 'bad_request' | 'no_room' };
 
-/** Stores a report about a shared room (read later by an admin tool). The note is trimmed and stripped of control characters. */
-export function addReport(db: Db, reporterId: number, input: Record<string, unknown>, now: number): ReportResult {
+/** Whose room a visit code opens now (server only: never sent to a client). */
+export function roomOfCode(db: Db, code: string): VisitedRoom | null {
+  const row = db.prepare('SELECT account_id, room_id, kind FROM room_shares WHERE code = ?').get(code) as { account_id: number; room_id: number; kind: string } | undefined;
+  return row && isVisitableKind(row.kind) ? { code, targetId: row.account_id, roomId: row.room_id } : null;
+}
+
+/**
+ * Stores a report about a shared room (read later by an admin tool). The note is trimmed and stripped of control characters.
+ * SAFETY (28 Dec): `visited` finds a room this reporter was in (recentVisits.ts), so an owner cannot dodge a report by closing the door,
+ * changing the code or sending the visitor out. A code the reporter never opened still says no_room then.
+ */
+export function addReport(db: Db, reporterId: number, input: Record<string, unknown>, now: number, visited: (code: string) => VisitedRoom | null = () => null): ReportResult {
   const code = normalizeCode(input.code);
   const kind = input.kind;
   if (!code || typeof kind !== 'string' || !(REPORT_KINDS as readonly string[]).includes(kind)) return { ok: false, error: 'bad_request' };
   if (input.note !== undefined && (typeof input.note !== 'string' || input.note.length > REPORT_NOTE_MAX)) return { ok: false, error: 'bad_request' };
   const note = typeof input.note === 'string' ? [...input.note].map((c) => (c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127 ? ' ' : c)).join('').trim() : '';
-  const row = db.prepare('SELECT account_id, room_id, kind FROM room_shares WHERE code = ?').get(code) as { account_id: number; room_id: number; kind: string } | undefined;
-  if (!row || !isVisitableKind(row.kind) || row.account_id === reporterId || isBlocked(db, row.account_id, reporterId)) return { ok: false, error: 'no_room' };
-  db.prepare("INSERT INTO reports (reporter_id, target_id, room_id, kind, note, created_at, status) VALUES (?, ?, ?, ?, ?, ?, 'open')").run(reporterId, row.account_id, row.room_id, kind, note, now);
+  const been = visited(code);
+  const room = been ?? roomOfCode(db, code);
+  if (!room || room.targetId === reporterId || (!been && isBlocked(db, room.targetId, reporterId))) return { ok: false, error: 'no_room' };
+  if (!db.prepare('SELECT 1 FROM accounts WHERE id = ?').get(room.targetId)) return { ok: false, error: 'no_room' }; // the owner's account is gone
+  db.prepare("INSERT INTO reports (reporter_id, target_id, room_id, kind, note, created_at, status) VALUES (?, ?, ?, ?, ?, ?, 'open')").run(reporterId, room.targetId, room.roomId, kind, note, now);
   return { ok: true };
 }
 
@@ -289,11 +310,11 @@ export function claimPublicName(db: Db, accountId: number, v: unknown): ClaimRes
 }
 
 /** The hotel room of the player with this public name, if its door is open or listed and the visitor is not blocked. All other cases look the same (null). */
-export function visitByName(db: Db, visitorId: number, rawName: unknown): VisitResult | null {
+export function visitByName(db: Db, visitorId: number, rawName: unknown, now: number): VisitResult | null {
   // Straight on the stored key: a name claimed before a stricter filter must stay visitable.
   if (typeof rawName !== 'string' || rawName.length > PUBLIC_NAME_MAX * 4) return null;
   const acc = db.prepare('SELECT id FROM accounts WHERE public_name_key = ?').get(publicNameKey(rawName.trim().replace(/\s+/g, ' '))) as { id: number } | undefined;
   if (!acc) return null;
   const row = db.prepare("SELECT code FROM room_shares WHERE account_id = ? AND kind = 'hotel' AND visibility IN ('open', 'listed') ORDER BY room_id LIMIT 1").get(acc.id) as { code: string } | undefined;
-  return row ? visitByCode(db, visitorId, row.code) : null;
+  return row ? visitByCode(db, visitorId, row.code, now) : null;
 }

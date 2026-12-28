@@ -8,6 +8,7 @@ import type { CloudApi } from '../../api/cloudApi.ts';
 import type { HouseRulesGate } from '../../ui/houseRulesGate.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
+import { createRoomReport, ROOM_REPORT_KINDS } from './roomReport.ts';
 import type { Visit3d } from './visit3d.ts';
 import './onlineCards3d.css';
 
@@ -15,7 +16,7 @@ export interface VisitPanelDeps {
   ui: HTMLElement;
   panels: Panels;
   api: Pick<GameAPI, 'getPlayer'>;
-  cloud: Pick<CloudApi, 'share' | 'myRooms'>;
+  cloud: Pick<CloudApi, 'share' | 'myRooms' | 'report'>;
   visit: Visit3d;
   rules: HouseRulesGate | null;
   toast(text: string): void;
@@ -82,6 +83,12 @@ export function createVisitPanel3d(d: VisitPanelDeps): VisitPanel3d {
         <button type="submit" class="btn online-visit-go">Visit</button>
       </form>
       <button type="button" class="btn online-visit-leave" style="display:none">Leave this room</button>
+      <button type="button" class="btn online-room-report" style="display:none"></button>
+      <div class="online-room-why" role="group" aria-label="What is wrong with this room?" style="display:none">
+        <span class="online-visit-label">What is wrong with this room?</span>
+        ${ROOM_REPORT_KINDS.map((k) => `<button type="button" class="btn" data-why="${k.kind}">${k.label}</button>`).join('')}
+        <button type="button" class="btn online-room-why-no">Cancel</button>
+      </div>
     </div>
     <div class="online-visit-sec online-visit-door" role="group" aria-label="Your door">
       <span class="online-visit-label">Your door:</span>
@@ -99,8 +106,24 @@ export function createVisitPanel3d(d: VisitPanelDeps): VisitPanel3d {
   const peopleEl = q<HTMLElement>('.online-people');
   const resumeBtn = q<HTMLButtonElement>('.online-visit-resume');
   resumeBtn.addEventListener('click', () => d.resume?.go());
+  // REPORT THIS ROOM: while visiting and a few minutes after (also when the owner closed the door). Leaving never waits for it.
+  const reportBtn = q<HTMLButtonElement>('.online-room-report');
+  const whyBox = q<HTMLElement>('.online-room-why');
+  const drawReport = (): void => {
+    const b = report.button();
+    reportBtn.style.display = b && !report.asking ? '' : 'none';
+    reportBtn.textContent = b?.text ?? '';
+    reportBtn.disabled = b?.off ?? true;
+    whyBox.style.display = report.asking ? '' : 'none';
+  };
+  const report = createRoomReport({ cloud: d.cloud, room: () => d.visit.reportable, toast: d.toast, changed: drawReport });
+  reportBtn.addEventListener('click', () => report.ask(true));
+  q<HTMLButtonElement>('.online-room-why-no').addEventListener('click', () => report.ask(false));
+  for (const k of ROOM_REPORT_KINDS) q<HTMLButtonElement>(`[data-why="${k.kind}"]`).addEventListener('click', () => void report.send(k.kind));
+
   const refresh = (): void => {
     if (d.panels.open !== 'online') return;
+    drawReport();
     if (d.status) statusEl.textContent = d.status();
     resumeBtn.style.display = d.resume?.due() ? '' : 'none';
     // Not while a Report reason is being chosen (a redraw would drop it).

@@ -512,7 +512,7 @@ describe('D2: joining costs one save read, not one per join', () => {
     await account('Alice');
     const id = (db.prepare("SELECT id FROM accounts WHERE username = 'Alice'").get() as { id: number }).id;
     const save = (at: number) => toSaveText({ ...createNewPlayer(undefined, 0), playerCreated: true }, at);
-    const space = roomSpaceFor(db);
+    const space = roomSpaceFor(db, () => now);
     expect(space('room:alice pub', id)).toBeNull(); // no save yet
     expect(putSave(db, id, save(now), now, 3).ok).toBe(true);
     const first = space('room:alice pub', id);
