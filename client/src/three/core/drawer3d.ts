@@ -108,8 +108,8 @@ export interface Drawer {
   open(): void;
   close(): void;
   toggle(): void;
-  /** Makes `el` a grab area: drag to move the drawer, a tap runs `tap` (default: toggle). `touchOnly`: a mouse press is left alone. */
-  grab(el: HTMLElement, o?: { tap?: () => void; touchOnly?: boolean }): void;
+  /** Makes `el` a grab area: drag to move the drawer, a tap runs `tap` (default: toggle). Finger and mouse alike. */
+  grab(el: HTMLElement, o?: { tap?: () => void }): void;
   /** Redraws at the current state (after a resize changed the span). */
   relayout(): void;
   /** Ends a press in progress without a pointerup (the tab went to the background); a half drag snaps back. */
@@ -152,12 +152,25 @@ export function createDrawer(o: DrawerOptions): Drawer {
     grab(el, g = {}) {
       el.style.touchAction = 'none';
       el.addEventListener('pointerdown', (e) => {
-        if (drag || taken.has(e) || (g.touchOnly && e.pointerType === 'mouse') || (e.pointerType === 'mouse' && e.button !== 0)) return;
+        if (drag || taken.has(e) || (e.pointerType === 'mouse' && e.button !== 0)) return;
         taken.add(e);
+        // HUD 28 DEC (owner: the bag 'sometimes bugs' when pulled up on a PC): a mouse is not captured like a finger, so a quick pull left
+        // the 22 px handle before its first move was heard and nothing opened. During a press the WINDOW listens, wherever the pointer is.
+        window.addEventListener('pointermove', move, true);
+        window.addEventListener('pointerup', up, true);
+        window.addEventListener('pointercancel', cancel, true);
         drag = { id: e.pointerId, startY: e.clientY, startX: e.clientX, startP: p, t0: performance.now(), stamp: e.timeStamp, samples: [{ t: performance.now(), y: e.clientY }], moved: false, el };
       });
-      el.addEventListener('pointermove', (e) => {
-        if (!drag || e.pointerId !== drag.id) return;
+      const deaf = (): void => {
+        window.removeEventListener('pointermove', move, true);
+        window.removeEventListener('pointerup', up, true);
+        window.removeEventListener('pointercancel', cancel, true);
+      };
+      const move = (e: PointerEvent): void => {
+        if (!drag || drag.el !== el) return deaf();
+        if (e.pointerId !== drag.id) return;
+        // The button came up where nobody heard it (outside the window): the drag is over, it does not stick to the free mouse.
+        if (e.pointerType === 'mouse' && e.buttons === 0) return end(e, true);
         const now = performance.now();
         drag.samples.push({ t: now, y: e.clientY });
         if (drag.samples.length > 12) drag.samples.shift();
@@ -175,11 +188,12 @@ export function createDrawer(o: DrawerOptions): Drawer {
         }
         p = dragProgress(drag.startP, e.clientY - drag.startY, o.span(), o.side);
         o.apply(p, false);
-      });
+      };
       const end = (e: PointerEvent, cancelled: boolean): void => {
-        if (!drag || e.pointerId !== drag.id) return;
+        if (!drag || drag.el !== el || e.pointerId !== drag.id) return;
         const t = drag;
         drag = null;
+        deaf();
         if (!t.moved) {
           if (!cancelled && isTap(0, pressMs(t.stamp, e.timeStamp, t.t0, performance.now()))) (g.tap ?? d.toggle)();
           return;
@@ -193,8 +207,8 @@ export function createDrawer(o: DrawerOptions): Drawer {
         t.el.addEventListener('click', swallow, { capture: true, once: true });
         window.setTimeout(() => t.el.removeEventListener('click', swallow, { capture: true }), 0);
       };
-      el.addEventListener('pointerup', (e) => end(e, false));
-      el.addEventListener('pointercancel', (e) => end(e, true));
+      const up = (e: PointerEvent): void => end(e, false);
+      const cancel = (e: PointerEvent): void => end(e, true);
     },
   };
   // F12 (owner 4 Dec: the inventory was gone after a tab switch): a press that is cut off by the tab going to the background never gets
