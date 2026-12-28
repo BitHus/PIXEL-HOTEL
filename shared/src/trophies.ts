@@ -24,7 +24,7 @@ import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import { MATERIAL_TYPES, getMaterialType, isMaterialId } from './materials.ts';
 import { RETIRED_BAR_TYPES } from './modularBar.ts';
-import { BAKEHOUSE_PIECES } from './moreItems.ts';
+import { itemSetOf } from './moreItems.ts';
 import { LANDMARKS } from './realm/landmarks.ts';
 import { LANTERN_HUNT_COUNT, lanternsFound } from './realm/lanternHunt.ts';
 import { LIFE_FLAGS_DEFAULT } from './realm/lifeFlags.ts';
@@ -138,7 +138,7 @@ export function trophyExcluded(id: string): boolean {
   if (id === WORLD_LOCK_ID) return true; // OWN WORLDS: a tool for keeping a world, not a thing to collect
   if (isNewKitchenItem(id)) return true; // LEARNING RECIPES: the recipe book is their completion; old sets never move
   if (id === 'grain_mill' || id === 'pressed_wheat') return true; // THE KITCHEN CHAIN: a later chapter's pieces; old sets never move
-  if (BAKEHOUSE_PIECES.includes(id)) return true; // THE OLD BAKEHOUSE (SAVE 84): a set of its own; old sets never move
+  if (itemSetOf(id)) return true; // THE ITEM SETS (SAVE 84): sets of their own; old sets never move
   if (id === 'cellar_cask') return true; // BIG CASKS (SAVE 78): every new cellar comes with two; old sets never move
   if (id === 'silver_ore' || id === 'gold_ore' || id === 'cobalt_ore') return true; // the later metals (SAVE 76); old sets never move
   if (isWildFindId(id)) return true; // BIG-LAND-4: the wild finds live in the Land tab (no counters on the land); old sets never move
