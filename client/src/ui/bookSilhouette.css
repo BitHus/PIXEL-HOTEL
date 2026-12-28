@@ -12,3 +12,17 @@
   font-family: var(--font), sans-serif;
   font-size: 20px;
 }
+/* The tapped silhouette's one line: where to get it. */
+#ui .book-panel .book-where {
+  font-size: 14px;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+#ui .book-panel .trophy-miss.tappable {
+  min-height: 44px;
+  cursor: pointer;
+}
+#ui .book-panel .trophy-miss.picked {
+  border-radius: 8px;
+  box-shadow: 0 0 0 2px var(--ui-accent, #feae34);
+}

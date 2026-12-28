@@ -67,6 +67,7 @@ export { baitKept, escapeSizeT, escapeText, escapedBig } from './fishEscape.ts';
 export { castToward } from './castToward.ts';
 export { castPool, castWaitMult, castWaterAt, DEPTH_FAMILIES, featurePool, fishSpotsAt, lakeCastSession, nextStreak, spotAt, streakReady, waterDepthAt, type CastWater, type FishSpot, type FishSpotsNow, type WaterDepth } from './fishSpots.ts';
 export * from './book.ts';
+export * from './whereToFind.ts';
 export * from './bookLand.ts';
 export * from './bookFinds.ts';
 export * from './tavernGifts.ts';

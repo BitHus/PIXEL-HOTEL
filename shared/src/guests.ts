@@ -130,7 +130,7 @@ import { firstRegular, friendLine, meetRegular, pickRegular, regularGems, regula
 import { keepsakeSeat, keepsakeSitLine, placedKeepsake, seatByKeepsake } from './keepsakeSeat.ts';
 import { regularChat } from './regularChat.ts';
 import { busyHint } from './regularHint.ts';
-import { blockRemark, wornRemark } from './regularRemark.ts';
+import { blockRemark, roomRemark, wornRemark } from './regularRemark.ts';
 import { worldAskStep } from './regularWorldAsk.ts';
 import { eveningWishLine } from './eveningGuest.ts';
 import { noteWishServed, stepWishGroup, wishGroupOf, wishGroupOffers } from './wishGroup.ts';
@@ -796,8 +796,8 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
       }
       // BIG-TAV-2 slice 1: else a place regular names one thing from today's world to bring back, or smiles at the thing you brought.
       if (sitReg && !sitSaid) {
-        // GUEST OF THE EVENING: last of all, tonight's guest says the wish (once a day; eveningGuest.ts). The older lines keep their turn.
-        const asked = worldAskStep(s, sitReg, at) ?? showMeStep(s, sitReg, at) ?? eveningWishLine(s, sitReg, at); // BIG-TAV-2 SHOW ME: else "show me a find" + a lead
+        // GUEST OF THE EVENING: after those, tonight's guest says the wish (once a day; eveningGuest.ts). The older lines keep their turn.
+        const asked = worldAskStep(s, sitReg, at) ?? showMeStep(s, sitReg, at) ?? eveningWishLine(s, sitReg, at) ?? roomRemark(s, sitReg, at); // BIG-TAV-2 SHOW ME: else "show me a find" + a lead; at the very last your pet, showpiece or rare furniture
         if (asked) {
           s = asked.state;
           events.push({ t: 'say', guestId: c.id, text: asked.text });

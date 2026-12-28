@@ -1,5 +1,5 @@
 // The Book (step 9e): everything the player ever found. Tabs Materials, Furniture, Food and crops,
-// Enemies; one card per entry in a grid. Never seen: the icon's own silhouette and no name (D8 P2; "???" only where no icon of the
+// Enemies; one card per entry in a grid. Never seen: the icon's own silhouette and no name, a tap says where to get it (D8 P2; "???" only where no icon of the
 // thing itself exists: regulars, the land, the legendary road). Seen: the icon
 // in colour, the name in its rank colour and ONE status line ("Found 4", "Killed 12"); a tap opens the
 // detail sheet (rank, counts, dates, stamps, drops, where to find it; bookCardText.ts). The header shows "n / N found" for the tab, the
@@ -75,6 +75,9 @@ import {
   type LandGroup,
   type MaterialId,
   type Player,
+  WHERE_UNKNOWN,
+  whereToFind,
+  whereToMeet,
 } from '@pixel-hotel/shared';
 import { type BookFact, bookCardFacts, bookCardStatus } from './bookCardText.ts';
 import {
@@ -294,6 +297,11 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
       toggle();
     });
   };
+  /** A thing not found yet: its silhouette, no name, and the ONE line that says where to get it (shared whereToFind.ts). */
+  const unfoundSheet = (url: string, kind: BookEntry['kind'], id: string, p: Player): HTMLElement[] => [
+    sheetHead(url, 'Not found yet', id, null, false),
+    el('div', 'book-where', kind === 'enemy' ? whereToMeet(id) : (whereToFind(id, p) ?? WHERE_UNKNOWN)),
+  ];
   /** The sheet's head: the icon, the name in its rank colour. */
   const sheetHead = (url: string, name: string, id: string, rank: BookEntry['rank'] | null, seen = true): HTMLElement => {
     const h = el('div', 'book-sheet-head');
@@ -417,6 +425,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     c.appendChild(icon(iconUrl(e), seen !== undefined));
     if (!seen) {
       c.append(el('div', 'book-sub book-status', 'Not found yet'));
+      tappable(c, e.key, () => unfoundSheet(iconUrl(e), e.kind, e.id, p));
       return c;
     }
     setRank(c, e.id, e.rank);
@@ -692,7 +701,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     m.append(el('i'), el('span', '', trophyMetalWord(r.metal)));
     return m;
   };
-  /** The unfolded part: the prize, the how-to line and the missing entries (??? until the Book knows them; never where). */
+  /** The unfolded part: the prize, the how-to line and the missing entries (??? until the Book knows them; a tap on a silhouette says where). */
   const trophyUnfold = (r: TrophyRow): HTMLElement => {
     const box = el('div', 'trophy-unfold');
     const prize = el('div', 'trophy-prize');
@@ -718,6 +727,11 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
       if (kind !== 'other') chip.append(icon(kind === 'enemy' ? enemyIconUrl(id) : iconUrl({ kind: kind === 'material' ? 'material' : 'furniture', id }), false));
       // D8 P2: the silhouette says it; the '???' stays only where there is no picture.
       if (kind === 'other' || label !== '???') chip.append(el('span', 'trophy-miss-name', label));
+      if (kind !== 'other' && label === '???') {
+        // The chip sits in an unfolded row, not in the grid: the sheet may cover it, so it scrolls clear.
+        tappable(chip, `miss:${r.id}:${id}`, () => unfoundSheet(iconUrl({ kind, id }), kind, id, trophyFacts!.player));
+        chip.addEventListener('click', () => chip.scrollIntoView({ block: 'nearest' }));
+      }
       list.appendChild(chip);
     }
     if (missing.length > TROPHY_MISSING_SHOWN) list.appendChild(el('div', 'trophy-miss more', `+${missing.length - TROPHY_MISSING_SHOWN} more`));

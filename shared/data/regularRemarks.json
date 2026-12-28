@@ -1,5 +1,5 @@
 {
-  "_note": "IDEAS B5 THEY NOTICE (regularRemark.ts): what a regular says, sitting down, about a rare-or-better piece you wear (worn) or a rare-or-better block placed in the tavern (block), once per regular per piece. {piece} = the clothing or block name. busy = IDEAS B8 (regularHint.ts): a served regular points at the most urgent order on a busy night, {item} = the order. chat = IDEAS B4 (regularChat.ts): two served regulars in the tavern at once trade one opener and one reply per visit, {name} = the other one's call name. Words only, no money.",
+  "_note": "IDEAS B5 THEY NOTICE (regularRemark.ts): what a regular says, sitting down, about a rare-or-better piece you wear (worn) or a rare-or-better block placed in the tavern (block), once per regular per piece. furniture = a rare-or-better piece in the tavern, shown = what a shelf or the Catch Wall holds ({cm} = the length of your best one), pet = the cat, the dog or the pet that follows you ({pet} = its name). {piece} = the clothing or block name. busy = IDEAS B8 (regularHint.ts): a served regular points at the most urgent order on a busy night, {item} = the order. chat = IDEAS B4 (regularChat.ts): two served regulars in the tavern at once trade one opener and one reply per visit, {name} = the other one's call name. Words only, no money.",
   "worn": {
     "rare": [
       "Is that a {piece}? Suits you.",
@@ -32,6 +32,52 @@
       "Is that a real {piece}? My hands are shaking.",
       "A {piece} in a tavern... the bards will sing of it.",
       "Stars above, a {piece}. Mind nobody pockets it."
+    ]
+  },
+  "furniture": {
+    "rare": [
+      "I like the {piece}. It suits the old place.",
+      "Ooh, the {piece}. You've been busy in here.",
+      "The {piece} over there... my sister would love that."
+    ],
+    "ultra_rare": [
+      "The {piece}! Folk will walk a mile to see that.",
+      "Where did you get the {piece}? No, keep your secret.",
+      "I had to look twice. The {piece}, in here!"
+    ],
+    "legendary": [
+      "Is that the {piece}? I'll keep my voice down, then.",
+      "Stars above, the {piece}. Kings make do with less.",
+      "The {piece}... I'll be telling this one for years."
+    ]
+  },
+  "shown": {
+    "items": [
+      "The {piece} on your shelf... where did you find that?",
+      "You put the {piece} on show. Quite right too.",
+      "I could look at the {piece} on that shelf all evening."
+    ],
+    "fish": [
+      "{cm} cm, that {piece} on the wall! Did it pull you in?",
+      "You caught that {piece} yourself? {cm} cm, well I never.",
+      "That {piece} on the wall keeps watching me eat."
+    ]
+  },
+  "pet": {
+    "cat": [
+      "Hello, {pet}. Keeping the mice honest?",
+      "{pet} looked at me as if I'm in the wrong chair.",
+      "A tavern with a cat is a good tavern. Isn't it, {pet}?"
+    ],
+    "dog": [
+      "There's {pet}! Who's a good dog, then?",
+      "I'd save {pet} a bite, but those eyes got it already.",
+      "{pet} wagged at me all the way in. Best welcome in town."
+    ],
+    "companion": [
+      "Is the {pet} with you? It looked right at me!",
+      "I've never seen a {pet} up close. Does it bite?",
+      "A {pet}, following you about? Lucky you."
     ]
   },
   "plinth": {

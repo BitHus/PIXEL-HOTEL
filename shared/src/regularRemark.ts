@@ -5,15 +5,20 @@
 import data from '../data/regularRemarks.json';
 import { getBlockType, isBlockId } from './blockTypes.ts';
 import { getClothing, STARTER_WARDROBE } from './clothing.ts';
+import { companionOf } from './companion.ts';
 import { REGULAR_REMARK_MIN_VISITS } from './config.ts';
+import { dogOf } from './dog.ts';
+import { getFurnitureType } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { isJewelBlock } from './jewels.ts';
-import type { Regular } from './regulars.ts';
+import { isKeepsake } from './keepsakeIds.ts';
+import { getMaterialType, isMaterialId } from './materials.ts';
+import { regularVisits, type Regular } from './regulars.ts';
 import { addSeen } from './seen.ts';
-import { showKindOf } from './showcase.ts';
+import { plaqueView, showKindOf } from './showcase.ts';
 import type { AvatarLook } from './avatar.ts';
 import type { Room } from './room.ts';
-import type { Rank, SeenMap } from './types.ts';
+import type { MaterialId, Player, Rank, SeenMap } from './types.ts';
 import { type WornFields, wornClothing } from './wardrobe.ts';
 
 type RemarkRank = Exclude<Rank, 'common'>;
@@ -102,4 +107,74 @@ export function blockRemark(r: Pick<Regular, 'id'>, room: Pick<Room, 'blocks'>, 
   const lines = BLOCK_LINES[block.rank] ?? [];
   if (lines.length === 0) return null;
   return { text: fillPiece(lines[Math.abs(Math.floor(visits)) % lines.length]!, block.name), seen: addSeen(seen, blockNotedKey(r.id, block.id), 1, at) };
+}
+
+// GUESTS SEE YOUR ROOM (28 Dec; vault 'Onderzoek verzamelen en terugkomen', idea 1): the same for your pet, a filled shelf or Catch Wall and a
+// rare-or-better piece of furniture in the tavern. One thing per sit, each thing once per regular ever ('pet_noted:', 'shown_noted:',
+// 'furni_noted:' in Player.seen, no SAVE bump). Said LAST (guests.ts): asks, thanks and the older remarks keep their turn. Words only.
+
+export const petNotedKey = (regularId: string, pet: string): string => `pet_noted:${regularId}:${pet}`;
+export const shownNotedKey = (regularId: string, id: string): string => `shown_noted:${regularId}:${id}`;
+export const furnitureNotedKey = (regularId: string, typeId: string): string => `furni_noted:${regularId}:${typeId}`;
+
+interface RoomRemark {
+  key: string;
+  text: string;
+}
+
+const lineOf = (lines: readonly string[], visits: number): string => lines[Math.abs(Math.floor(visits)) % lines.length]!;
+const rankFirst = (a: { id: string; rank: Rank }, b: { id: string; rank: Rank }): number => RANK_ORDER[b.rank] - RANK_ORDER[a.rank] || (a.id < b.id ? -1 : 1);
+
+/** The pets a guest can see in your tavern: the one that follows you, the dog, the cat (they are all there while you are). */
+function petRemarks(player: Player, regularId: string, visits: number): RoomRemark[] {
+  const out: RoomRemark[] = [];
+  const say = (kind: keyof typeof data.pet, id: string, name: string): void => {
+    out.push({ key: petNotedKey(regularId, id), text: fillPiece(lineOf(data.pet[kind], visits).replace(/\{pet\}/g, '{piece}'), name) });
+  };
+  const walking = companionOf(player);
+  const dog = dogOf(player);
+  if (walking) say('companion', walking, getMaterialType(walking as MaterialId).name);
+  if (dog) say('dog', 'dog', dog.name);
+  if (player.pet) say('cat', 'cat', player.pet.name);
+  return out;
+}
+
+/** What the shelves and the Catch Wall in this room show, rarest first (a jewel on its plinth has its own line: plinthRemark). */
+function shownRemarks(state: GameState, regularId: string, visits: number): RoomRemark[] {
+  const things: { id: string; rank: Rank; text: string }[] = [];
+  for (const item of state.items) {
+    if (item.roomId !== state.tavern.roomId || !item.shown) continue;
+    const kind = showKindOf(item.typeId);
+    if (kind === 'fish') {
+      const p = plaqueView(state, item);
+      if (p) things.push({ id: p.id, rank: p.rank, text: fillPiece(lineOf(data.shown.fish, visits).replace('{cm}', String(p.cm)), p.name) });
+    } else if (kind === 'items') {
+      for (const id of item.shown.ids) {
+        if (!id || !isMaterialId(id)) continue;
+        const m = getMaterialType(id);
+        things.push({ id, rank: m.rank, text: fillPiece(lineOf(data.shown.items, visits), m.name) });
+      }
+    }
+  }
+  return things.sort(rankFirst).map((t) => ({ key: shownNotedKey(regularId, t.id), text: t.text }));
+}
+
+/** Rare-or-better furniture in this room, rarest first. Not a showcase (what it holds speaks) and not a regular's own keepsake. */
+function furnitureRemarks(state: GameState, regularId: string, visits: number): RoomRemark[] {
+  const ids = new Set(state.items.filter((i) => i.roomId === state.tavern.roomId).map((i) => i.typeId));
+  return [...ids]
+    .map(getFurnitureType)
+    .filter((t) => t.rank !== 'common' && !t.show && !isKeepsake(t.id))
+    .sort(rankFirst)
+    .map((t) => ({ key: furnitureNotedKey(regularId, t.id), text: fillPiece(lineOf(data.furniture[t.rank as RemarkRank], visits), t.name) }));
+}
+
+/** The remark on your room now, or null: from REGULAR_REMARK_MIN_VISITS visits on; your pet first, then what you show, then the furniture. */
+export function roomRemark(state: GameState, r: Pick<Regular, 'id'>, at: number): { state: GameState; text: string } | null {
+  const visits = regularVisits(state.player.seen, r.id);
+  if (visits < REGULAR_REMARK_MIN_VISITS) return null;
+  const { seen } = state.player;
+  const fresh = (list: readonly RoomRemark[]): RoomRemark | undefined => list.find((x) => !seen[x.key]);
+  const hit = fresh(petRemarks(state.player, r.id, visits)) ?? fresh(shownRemarks(state, r.id, visits)) ?? fresh(furnitureRemarks(state, r.id, visits));
+  return hit ? { state: { ...state, player: { ...state.player, seen: addSeen(seen, hit.key, 1, at) } }, text: hit.text } : null;
 }
