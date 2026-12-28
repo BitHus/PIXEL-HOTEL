@@ -1,35 +1,11 @@
 // HUD ICONS R15 (4 Dec, owner: every HUD / Menu icon in ONE smooth style): the remaining pixel HUD and Menu glyphs as baked ICON CHARMS,
 // the same family as hudCharms3d.ts (chunky rounded parts, matte, key light top-left, no outline). Each one is drawn to read as a
-// black silhouette at 24 px: one big shape, at most one emblem on it. Also the R14 weak ones: the bag is now a tall BACKPACK (light body,
-// dark flap, two buckles, a pocket) instead of a low briefcase, the workshop anvil is silver on an oak stump with a glowing bar, the house
+// black silhouette at 24 px: one big shape, at most one emblem on it. Also the R14 weak ones:
+// the workshop anvil is silver on an oak stump with a glowing bar, the house
 // is taller and fills its tile.
 import { C, arc, co, cy, ext, rb, sp, to, xf, type Part, type Shape } from './charmGeo.ts';
 
 type P2 = readonly [number, number];
-
-// BAG (fix R14): a tall backpack seen from the front. Body one step LIGHTER (oak) than the flap (walnut), so flap vs body reads at 24 px.
-const PACK_FLAP: readonly P2[] = [[-0.56, 0.5], [0.56, 0.5], [0.56, 0.16], ...arc(0.3, 0.16, 0.26, 0, -Math.PI / 2, 5), ...arc(-0.3, 0.16, 0.26, -Math.PI / 2, -Math.PI, 5)];
-function backpack(): Part[] {
-  return [
-    { geo: rb(1.16, 1.5, 0.66, 0.36), c: C.clay, p: [0, -0.12, 0] },
-    // the shoulder straps showing at both sides
-    { geo: rb(0.14, 1.36, 0.2, 0.06), c: C.ink, p: [-0.6, -0.04, -0.18] },
-    { geo: rb(0.14, 1.36, 0.2, 0.06), c: C.ink, p: [0.6, -0.04, -0.18] },
-    { geo: to(0.42, 0.07, Math.PI), c: C.ink, p: [0, 0.6, -0.22], s: [1.4, 0.5, 1] },
-    // the dark flap over the top, folded down the front
-    { geo: rb(1.2, 0.34, 0.7, 0.16), c: C.walnut, p: [0, 0.5, 0] },
-    { geo: ext(PACK_FLAP, 0.08, 0.04), c: C.walnut, p: [0, 0.06, 0.34] },
-    // two straps from the flap down onto the pocket, each with a brass buckle
-    ...[-0.3, 0.3].flatMap((x): Part[] => [
-      { geo: rb(0.13, 0.5, 0.05, 0.02), c: C.walnut, p: [x, -0.22, 0.43] },
-      { geo: rb(0.22, 0.17, 0.07, 0.03), c: C.amber, p: [x, -0.14, 0.47] },
-    ]),
-    // the front pocket (lighter)
-    { geo: rb(0.9, 0.44, 0.18, 0.1), c: C.oak, p: [0, -0.6, 0.32] },
-    // the carry loop
-    { geo: to(0.2, 0.07, Math.PI), c: C.walnut, p: [0, 0.66, 0] },
-  ];
-}
 
 // WORKSHOP (fix R14): a SILVER anvil on an oak stump, a glowing orange bar on its face (warm, light, not grey on navy).
 function anvil(): Part[] {
@@ -255,7 +231,6 @@ function more(): Part[] {
 
 /** The R15 HUD charm shapes (merged into HUD_SHAPES). */
 export const HUD_SHAPES_R15: Readonly<Record<string, Shape>> = {
-  hud_backpack: { pose: 'stand', turn: 0.55, parts: () => backpack() },
   hud_anvil: { pose: 'stand', turn: 0.25, parts: () => anvil() },
   hud_house: { pose: 'stand', turn: 0.35, parts: () => house() },
   hud_tunic: { pose: 'face', parts: () => tunic() },
