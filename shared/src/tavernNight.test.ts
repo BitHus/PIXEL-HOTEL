@@ -115,6 +115,17 @@ describe('tavern night: the rush', () => {
 });
 
 describe('tavern night: early end, save, card', () => {
+  it('going down to the own cellar keeps the night: the clock runs on to its end', () => {
+    let s = ring(withAle(), 0);
+    const cellar = () => ({ ...tavernWorld(s, false), cellarHere: true });
+    const one = stepTavern(s, cellar(), SHOP_TICK_MS, seededRng(1), SHOP_TICK_MS);
+    expect(nightActive(one.state.tavern)).toBe(true);
+    expect(one.state.tavern.night!.leftMs).toBe(s.tavern.night!.leftMs - SHOP_TICK_MS);
+    s = { ...s, tavern: { ...s.tavern, night: { ...s.tavern.night!, leftMs: SHOP_TICK_MS } } };
+    const end = stepTavern(s, cellar(), SHOP_TICK_MS, seededRng(1), SHOP_TICK_MS);
+    expect(nightCard(end.state.tavern)?.ended).toBe('done');
+  });
+
   it('leaving the tavern, closing the sign or a catch-up ends it early; the card still shows', () => {
     const s = ring(withAle(), 0);
     const left = stepNight(s, SHOP_TICK_MS, false);
