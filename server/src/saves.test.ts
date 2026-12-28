@@ -72,7 +72,7 @@ describe('OLD CLIENT GUARD: a lower save version never replaces a newer one', ()
     expect(back.bag).toEqual(full.bag);
   });
 
-  it('SAVE 79 to 83: a full level 100 save on the server loads whole, comes back with the hearth and the Hearthkeeper set, and 79 to 82 never replaces it', () => {
+  it('SAVE 79 to 84: a full level 100 save on the server loads whole, comes back with the hearth and the Hearthkeeper set, and 79 to 83 never replaces it', () => {
     const base = createNewPlayer(undefined, 0);
     const grown = { ...base, player: { ...base.player, level: 100, xp: LEVEL_TOTAL_XP[99]!, dog: { name: 'Bramble', day: 2, digs: 1, at: 5 } } };
     const old = arrangeState(applyChange(grown, { reason: 'debug', materials: Object.fromEntries(MATERIAL_TYPES.map((m) => [m.id, 3])), addFurniture: FURNITURE_TYPES.map((f) => f.id).filter((f) => f !== 'great_hearth') }, 1)!);
@@ -84,7 +84,7 @@ describe('OLD CLIENT GUARD: a lower save version never replaces a newer one', ()
     expect(read.state).toEqual(old);
     const got = claimLevelGifts(read.state, 2)!;
     expect(putSave(db, id, toSaveText(got, NOW - 4000), NOW, 2).ok).toBe(true);
-    for (const v of [79, 80, 81, 82]) expect(putSave(db, id, at(v, NOW - 1000), NOW, 2)).toMatchObject({ ok: false, error: 'newer_on_server' });
+    for (const v of [79, 80, 81, 82, 83]) expect(putSave(db, id, at(v, NOW - 1000), NOW, 2)).toMatchObject({ ok: false, error: 'newer_on_server' });
     const back = readSave(getSave(db, id)!.text);
     expect(back).toMatchObject({ ok: true, migrated: false, dropped: 0 });
     expect(back.ok && back.state).toEqual(got);

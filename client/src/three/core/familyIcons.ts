@@ -183,6 +183,8 @@ const LISTED: readonly string[] = [
   'curio_fox_skull',
   // MI-15 Hearth Supper (18 Dec): 8 pieces, 6 dishes, the Hearth Host clothes
   'log_basket', 'spice_rack', 'herb_swag', 'cheese_board', 'pewter_rack', 'copper_kettle', 'mulling_cauldron', 'ember_punch_bowl', 'great_hearth',
+  // THE OLD BAKEHOUSE (28 Dec)
+  'bakehouse_sack', 'bakehouse_peels', 'bakehouse_board', 'bakehouse_loaf', 'bakehouse_chest', 'bakehouse_crock', 'bakehouse_trough', 'bakehouse_oven',
   'hearth_porridge', 'root_hash', 'winter_roots_bake', 'spiced_plum_pudding', 'pepper_pot', 'ember_hearth_pie',
   'felt_boots', 'toasting_fork', 'candle_crown', 'ember_shawl',
   // MI-16 faces and footwear (19 Dec, --set=clothes --ids=...): the Master Builder set + pack pieces

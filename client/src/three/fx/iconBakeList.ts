@@ -244,6 +244,8 @@ export const FURNITURE_ICONS: readonly string[] = [
   'great_hearth',
   // SHOWPIECES (models/showpieces.ts; bake: --set=furniture --ids=stone_dragon,frog_butler,fire_dragon; the earned pets: --set=misc --ids=pet_kiwi,pet_fox,...)
   'stone_dragon', 'frog_butler', 'fire_dragon',
+  // THE OLD BAKEHOUSE (models/bakehouse.ts + showpieces.ts; bake: --set=furniture --ids=<the 8>)
+  'bakehouse_sack', 'bakehouse_peels', 'bakehouse_board', 'bakehouse_loaf', 'bakehouse_chest', 'bakehouse_crock', 'bakehouse_trough', 'bakehouse_oven',
 ];
 /** ICONS R11 kept 43 pieces on their old picture; ICONS R12 moved all of them to FURNITURE_ICONS (27 Dec: gold_ingot
  *  too, it shows its bar on the cushion). A piece whose world model loses its identity at 32 px goes back here, with the reason in a comment. */

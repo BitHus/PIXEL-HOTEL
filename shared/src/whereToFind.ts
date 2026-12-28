@@ -34,7 +34,7 @@ export interface Finder extends RecipeKnower {
   seen: SeenMap;
 }
 
-const TAB: Readonly<Record<string, string>> = { crafting: 'Crafting', carpentry: 'Carpentry', dye: 'Dye tub' };
+const TAB: Readonly<Record<string, string>> = { crafting: 'Crafting', carpentry: 'Carpentry', dye: 'Dye tub', order: 'Carpentry' };
 const nameOf = (id: string): string => (isMaterialId(id) ? getMaterialType(id).name : getFurnitureType(id).name);
 
 /** 'a', 'a and b', 'a, b and c'. */
@@ -72,7 +72,8 @@ function spliced(seed: string, seen: SeenMap): string | null {
 
 /** A made thing: its Workshop tab. Null when a part of it cannot be had. */
 function made(recipe: Recipe, who: Finder): string | null {
-  return Object.keys(recipe.inputs).every((id) => whereToFind(id, who) !== null) ? `Make it in the Workshop, ${TAB[recipe.station ?? 'crafting']} tab.` : null;
+  // A kitchen order asks for flour and bread, which every kitchen makes.
+  return recipe.station === 'order' || Object.keys(recipe.inputs).every((id) => whereToFind(id, who) !== null) ? `Make it in the Workshop, ${TAB[recipe.station ?? 'crafting']} tab.${recipe.needsSet ? ` The order opens with ${recipe.needsSet} other pieces of the Old Bakehouse.` : ''}` : null;
 }
 
 function festival(id: string): string | null {

@@ -14,6 +14,14 @@ aurora_glass_seed
 baggy
 baggy_seed
 bait_barrel
+bakehouse_board
+bakehouse_chest
+bakehouse_crock
+bakehouse_loaf
+bakehouse_oven
+bakehouse_peels
+bakehouse_sack
+bakehouse_trough
 banner
 banner_block_seed
 banner_stand
