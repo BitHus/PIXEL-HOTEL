@@ -763,6 +763,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           shake = Math.max(shake, e.hit ? 0.16 : 0.08);
           break;
         case 'no_target':
+          audio3d.fight('swing', 1); // GELUID34: a blow into the air is heard too
           fight.miss(); // C3: the disc shakes; no words over the fight
           break;
         case 'unstuck':
@@ -831,6 +832,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           haptic('hurt');
           break;
         case 'potion':
+          audio3d.mine('drink');
           hud.float(`+${e.healed}`, 'heal', avatarAt(1.9));
           break;
         case 'eat':

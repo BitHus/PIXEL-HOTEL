@@ -297,7 +297,12 @@ class Audio3d {
   }
 
   /** Plays a built cue when a voice is free (voiceLimiter.ts); noise parts with a start offset are scheduled. */
-  private cue(parts: readonly CuePart[], opts: StartOpts & { bus?: SoundBus }): boolean {
+  private cue(parts: readonly CuePart[], opts: StartOpts & { bus?: SoundBus }): void {
+    this.tryCue(parts, opts);
+  }
+
+  /** As cue(); false when no voice was free or the gap had not passed. */
+  private tryCue(parts: readonly CuePart[], opts: StartOpts & { bus?: SoundBus }): boolean {
     if (!this.sound || !this.voices.tryStart(performance.now(), cueMs(parts), opts)) return false;
     // Everything of the surroundings (Ambience and the barrel organ) has its own output: Sound fx at 0 leaves it playing.
     const bus = opts.bus ?? (opts.priority === 'ambient' ? 'amb' : 'fx');
@@ -493,7 +498,7 @@ class Audio3d {
   private quietToast: RegExp | null = null;
   /** GELUID34: the mine's finds and fixtures (mineCues3d.ts); `share` 0..1 = lanterns burning. */
   mine(kind: MineCue, share = 0): void {
-    if (!this.cue(mineCue(kind, Math.random, share), { key: `mine_${kind}`, gapMs: MINE_GAP_MS[kind] })) return;
+    if (!this.tryCue(mineCue(kind, Math.random, share), { key: `mine_${kind}`, gapMs: MINE_GAP_MS[kind] })) return;
     this.quietNoteUntil = performance.now() + TOAST_QUIET_MS;
     this.quietToast = MINE_TOAST[kind];
   }
