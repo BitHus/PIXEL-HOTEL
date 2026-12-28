@@ -13,6 +13,8 @@ export const SAVE_TROUBLE_NOTICE = 'Your progress could not be saved on this dev
 export const NOT_BOUGHT_NOTICE = 'Nothing was bought: this device cannot save right now (storage is full or blocked).';
 /** After a smelt, forge or craft that could not be written. */
 export const NOT_MADE_NOTICE = 'Nothing was made or used up: this device cannot save right now (storage is full or blocked).';
+/** The same halfway a Max craft or smelt: `made` of them are done and saved, only the rest is not. */
+export const notMadeNotice = (made = 0): string => (made > 0 ? `${made} made and saved. The rest was not made or used up: this device cannot save right now (storage is full or blocked).` : NOT_MADE_NOTICE);
 /** After a trophy that could not be written (progressApi.claimTrophy). */
 export const NOT_TAKEN_NOTICE = 'The trophy still waits for you: this device cannot save right now (storage is full or blocked).';
 export const FROM_BACKUP_NOTICE = 'Your save could not be read, so the automatic backup was loaded. Your old save is kept on this device.';

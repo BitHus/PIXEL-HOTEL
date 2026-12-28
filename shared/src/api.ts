@@ -54,7 +54,7 @@ import type { MidwinterStallView, MidwinterStallProblem } from './events/midwint
 import type { SeasonLook } from './seasons.ts';
 import type { AwaySummary } from './awaySummary.ts';
 import type { ClawInput, ClawOutcome, ClawRefusal, ClawView } from './claw.ts';
-import type { TrophyRow } from './trophies.ts';
+import type { TrophyClaim, TrophyRow } from './trophies.ts';
 import type { CarnivalProblem, CarnivalView } from './carnivalGames.ts';
 import type { CarnivalGameId } from './carnivalGrounds.ts';
 import type { CarnivalPrize } from './carnivalPrizes.ts';
@@ -622,7 +622,8 @@ export interface GameAPI extends RealmGameAPI {
   dungeonPause(): Promise<void>;
   dungeonResume(): Promise<void>;
   /** Crafts a recipe (shared/data/recipes.json). Null without all ingredients; else what it made (a style recipe: empty list). */
-  craft(recipeId: string): Promise<GainList | null>;
+  /** `madeBefore` (Max): how many this tap already made; it only words the notice when the device cannot save. */
+  craft(recipeId: string, madeBefore?: number): Promise<GainList | null>;
   /** SH7 + GP3-3: tries a set on the Workshop bench (bench.ts): a right set records its recipes in Player.benchFound, a miss counts toward the nearest one. Takes and gives nothing. Null for a bad bench or one the bag does not hold. */
   benchTry(slots: readonly BenchSlot[]): Promise<BenchTryResult | null>;
   /** Buys gear or a potion in the Blacksmith. Null if owned, at the potion limit, or gold is short. */
@@ -934,8 +935,8 @@ export interface GameAPI extends RealmGameAPI {
   claimBookReward(tab: BookTab, percent: number): Promise<BookClaim | null>;
   /** TP1 TROPHIES (trophies.ts): the Book's Trophies rows (sets, then the 3 Pocket Barrels, then the showpieces with their feats). Empty while the kill switch is off (TROPHIES_ENABLED / ?trophies=1). */
   getTrophies(): Promise<TrophyRow[]>;
-  /** TP1: takes a READY trophy (a set id, a trophy furniture id or a showpiece's id; typeId is a pet's id for a pet): its bound piece into the bag (ledger 'trophy', no gems, no gold). Null = not ready, taken, unknown or the switch is off. */
-  claimTrophy(id: string): Promise<{ ok: true; typeId: string } | null>;
+  /** TP1: takes a READY trophy (a set id, a trophy furniture id or a showpiece's id; typeId is a pet's id for a pet): its bound piece into the bag (ledger 'trophy', no gems, no gold). Null = not ready, taken, unknown or the switch is off; ok false = it is ready but this device cannot save (the save notice says so, it stays ready). */
+  claimTrophy(id: string): Promise<TrophyClaim | null>;
   // ---------- SK-1: the skill tree v2 (shared/src/skills.ts; one linked graph, a separate point pool) ----------
   /** The tree with the player's ranks, the points (earned, spent, free) and why a node is locked. */
   getSkills(): Promise<SkillsView>;
@@ -977,7 +978,7 @@ export interface GameAPI extends RealmGameAPI {
    *  MINE LIFT (SAVE 53): `depth` 1 (default) or a reached lift depth (liftDepths(player)); free. */
   mineStart(depth?: number): Promise<DungeonRun | null>;
   /** Smelts one bar (3 ore + the fee). Null without the ore or the gold. */
-  smelt(bar: BarId): Promise<GainList | null>;
+  smelt(bar: BarId, madeBefore?: number): Promise<GainList | null>;
   /** Makes the next gear piece at the forge (it replaces the one before). F-A: a rod fitting id (rodUpgrades.ts) fits it to the owned rod (empty list back).
    *  M-E: a mine gear id (mineGear.ts) makes one copy of that clothing piece (the piece back as the gain). Null if it cannot. */
   forge(piece: GearId | MineGearId): Promise<GainList | null>;

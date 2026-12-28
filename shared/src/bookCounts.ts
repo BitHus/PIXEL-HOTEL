@@ -6,6 +6,7 @@
 // the highest count on a tab (and the heaviest fish on the Fish tab).
 import { BOOK_STAMP_STEPS } from './config.ts';
 import { bookEntries, type BookEntry, type BookTab } from './book.ts';
+import { otherFoes } from './bookFoes.ts';
 import { isCatchId } from './fish.ts';
 import { fishWeightG, formatWeight } from './fishWeight.ts';
 import { MATERIAL_TYPES } from './materials.ts';
@@ -119,13 +120,15 @@ export function fieldNotes(seen: SeenMap, e: EntryRef & Pick<BookEntry, 'drops'>
  */
 export function bestOfLines(player: { seen: SeenMap; fishRecords?: Record<string, FishRecord> }, tab: BookTab): string[] {
   const lines: string[] = [];
-  let best: { e: BookEntry; c: BookCount } | null = null;
+  let best: { e: Pick<BookEntry, 'name'>; c: BookCount } | null = null;
   for (const e of bookEntries(tab)) {
     if (e.kind === 'recipe') continue;
     const c = bookCounts(player.seen, e);
     const h = c[c.length - 1];
     if (h && h.n > 0 && (!best || h.n > best.c.n)) best = { e, c: h };
   }
+  // A foe without a card of its own can be the most killed one too.
+  if (tab === 'enemies') for (const f of otherFoes(player.seen)) if (f.beaten > (best?.c.n ?? 0)) best = { e: f, c: count('killed', f.beaten) };
   if (best) lines.push(`Most ${best.c.verb}: ${best.e.name} (${best.c.n})`);
   if (tab === 'fish' && player.fishRecords) {
     let heavy: { name: string; cm: number; g: number } | null = null;
