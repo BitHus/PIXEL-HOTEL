@@ -129,7 +129,7 @@ function takeBatch(state: GameState, work: Work, r: StationRecipe, at: number): 
  */
 export function returnOrphanWorks(state: GameState, at: number): GameState {
   let next = state;
-  for (const work of state.tavern.works) {
+  for (const work of state.tavern.works ?? []) { // the migrations before SAVE 75 come here with a tavern that has no list yet
     if (work.uid === OVEN_UID ? stationAt(state, OVEN_UID) !== null : state.items.some((i) => i.uid === work.uid)) continue;
     const r = stationRecipe(work.recipe);
     if (!r) continue; // a recipe of a newer build stays as it is

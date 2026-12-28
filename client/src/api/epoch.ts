@@ -112,17 +112,20 @@ function readList(storage: SaveStorage): string[] {
   }
 }
 
-/** Writes `archive` under a free archive key and checks it reads back; the key, or null when the storage refused (nothing removed then). */
+/** Writes `archive` under a free archive key and in the list, and checks that both read back; the key, or null when the storage refused (nothing removed then). */
 function writeArchive(storage: SaveStorage, archive: SaveArchive): string | null {
   const text = JSON.stringify(archive);
   let n = 1;
   let key = archiveKey(archive.toEpoch, archive.savedAt, n);
   while (storage.get(key) !== null && storage.get(key) !== text) key = archiveKey(archive.toEpoch, archive.savedAt, ++n);
+  const wasThere = storage.get(key) !== null; // the same archive, left by an earlier try
   if (!storage.set(key, text) || storage.get(key) !== text) return null;
   const list = readList(storage);
-  if (!list.includes(key)) list.push(key);
-  storage.set(ARCHIVE_LIST_KEY, JSON.stringify(list));
-  return key;
+  if (list.includes(key)) return key;
+  if (storage.set(ARCHIVE_LIST_KEY, JSON.stringify([...list, key])) && readList(storage).includes(key)) return key;
+  // An archive nobody can find is no archive: the saves stay where they are.
+  if (!wasThere) storage.remove(key);
+  return null;
 }
 
 export interface EpochResult {
