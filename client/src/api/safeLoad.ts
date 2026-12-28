@@ -11,6 +11,8 @@ import type { SaveStorage } from './saveStorage.ts';
 export const SAVE_TROUBLE_NOTICE = 'Your progress could not be saved on this device (storage is full or blocked). You can keep playing, but it may be lost when you close the page.';
 /** After a purchase that could not be written (LocalGameAPI.commitPaid). */
 export const NOT_BOUGHT_NOTICE = 'Nothing was bought: this device cannot save right now (storage is full or blocked).';
+/** After a smelt, forge or craft that could not be written. */
+export const NOT_MADE_NOTICE = 'Nothing was made or used up: this device cannot save right now (storage is full or blocked).';
 /** After a trophy that could not be written (progressApi.claimTrophy). */
 export const NOT_TAKEN_NOTICE = 'The trophy still waits for you: this device cannot save right now (storage is full or blocked).';
 export const FROM_BACKUP_NOTICE = 'Your save could not be read, so the automatic backup was loaded. Your old save is kept on this device.';

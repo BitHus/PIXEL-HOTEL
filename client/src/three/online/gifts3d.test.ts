@@ -74,3 +74,50 @@ it('the box shows at once, and stays closed when it is closed before the answer'
   await settle();
   expect(t.ui.children).toHaveLength(0);
 });
+
+// REVIEW 647: an answer that comes late, and a bag that cannot be saved.
+function setupOpen(receive: () => string, state: GiftView['state'] = 'pending') {
+  const t = setup({ ...GIFT, state });
+  const giftReceive = vi.fn(async () => receive());
+  const giftAck = vi.fn(async () => ({ ok: true, value: true }));
+  const toasts: string[] = [];
+  const ui = new Part();
+  const cloud = { giftBox: t.giftBox, giftClaim: t.later, giftAck } as unknown as CloudApi;
+  const gifts = createGifts3d({ ui: asEl(ui), api: { giftReceive } as unknown as GameAPI, cloud, toast: (x) => void toasts.push(x), ready: () => true, addTile: () => new Part('button') as unknown as HTMLButtonElement });
+  return { ...t, ui, toasts, gifts, giftReceive, giftAck };
+}
+it('account switch discards a late gift claim: nothing into the bag, no confirmation', async () => {
+  const t = setupOpen(() => 'added');
+  t.gifts.openBox();
+  await settle();
+  t.ui.button('Open')!.click();
+  t.gifts.reset(); // another account signed in while the server was thinking
+  t.answers[0]!({ ok: true, value: { ...GIFT, state: 'opened' } });
+  await settle();
+  expect(t.giftReceive).not.toHaveBeenCalled();
+  expect(t.giftAck).not.toHaveBeenCalled();
+});
+it('account switch while opened gifts are being finished: the rest waits for its own account', async () => {
+  const t = setupOpen(() => (t.gifts.reset(), 'added'), 'opened');
+  t.giftBox.mockResolvedValueOnce({ ok: true, value: { on: true, off: false, sentToday: 0, gifts: [{ ...GIFT, state: 'opened' }, { ...GIFT, id: 2, state: 'opened' }] } });
+  t.gifts.openBox();
+  await settle();
+  expect(t.giftReceive).toHaveBeenCalledTimes(1);
+  expect(t.giftAck).not.toHaveBeenCalled();
+});
+it('failed gift save sends no acknowledgement and the retry confirms exactly once', async () => {
+  let full = true;
+  const t = setupOpen(() => (full ? 'not_saved' : 'added'));
+  t.gifts.openBox();
+  await settle();
+  t.ui.button('Open')!.click();
+  t.answers[0]!({ ok: true, value: { ...GIFT, state: 'opened' } });
+  await settle();
+  expect(t.giftAck).not.toHaveBeenCalled();
+  full = false;
+  t.ui.button('Open')!.click();
+  t.answers[1]!({ ok: true, value: { ...GIFT, state: 'opened' } });
+  await settle();
+  expect(t.giftAck).toHaveBeenCalledTimes(1);
+  expect(t.toasts.filter((x) => x.includes('is in your bag'))).toHaveLength(1);
+});

@@ -1,12 +1,13 @@
 // O1 + O2 SAVE SAFETY: the pull on start / on return never changes a save (here or in the cloud) without the player's yes.
 // Real CloudSave on a memory storage against a small stateful fake server (no network, no real account).
 import fc from 'fast-check';
+import { SAVE_BACKUP_KEY, saveKey } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
 import { CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_SESSION_KEY, createCloudSave } from './cloudSave.ts';
 import { createCloudPull, RETURN_CHECK_MS, type PullSides } from './cloudPull.ts';
 import { memoryStorage } from './saveStorage.ts';
 
-const SAVE_KEY = 'the-save';
+const SAVE_KEY = saveKey();
 const file = (savedAt: number, tag: string, level = 1) => JSON.stringify({ version: 55, savedAt, state: { tag, player: { level, wallet: { gems: 10 } } } });
 
 interface World {
@@ -216,6 +217,27 @@ describe('O1 on return', () => {
   });
 });
 
+describe('REVIEW 647: the same save time is not the same save', () => {
+  it('equal timestamps with different saves require a choice on startup, and nothing goes up before it', async () => {
+    const r = rig({ localAt: 100, cloudAt: 100, lastSync: null });
+    expect(await r.pull.start()).toBe('declined');
+    expect([r.asked.load.length, r.asked.choose.length]).toEqual([0, 1]);
+    expect(r.storage.get(CLOUD_LASTSYNC_KEY)).toBeNull();
+    const cloud = createCloudSave({ baseUrl: 'https://server.test' }, r.storage, fakeServer(r.w));
+    expect(await cloud.pushIfAhead(file(200, 'local', 4))).toEqual({ ok: true, action: 'behind' });
+    expect(r.w.puts).toEqual([]);
+  });
+  it('really the same save: nothing is asked, also when the game wrote its own save again since it opened (then the backup is the opened one)', async () => {
+    for (const at of [SAVE_KEY, SAVE_BACKUP_KEY]) {
+      const r = rig({ localAt: 100, cloudAt: 100, lastSync: null });
+      if (at === SAVE_BACKUP_KEY) r.storage.set(SAVE_KEY, file(150, 'local', 3));
+      r.storage.set(at, r.w.cloudText!);
+      expect(await r.pull.start()).toBe('none');
+      expect(r.storage.get(CLOUD_LASTSYNC_KEY)).toBe('100');
+    }
+  });
+});
+
 describe('SAVE SAFETY property: without a yes nothing changes', () => {
   it('for any save times and any refusal, no upload, no import, the local save and the sync time stay', async () => {
     await fc.assert(
@@ -233,8 +255,7 @@ describe('SAVE SAFETY property: without a yes nothing changes', () => {
           expect(r.w.puts).toEqual([]);
           expect(r.imported).toEqual([]);
           expect(r.storage.get(SAVE_KEY)).toBe(before.save);
-          // Only when both sides ARE the same save and no sync was known, that fact is noted (27 Dec: opened from the backup of the cloud save).
-          expect(r.storage.get(CLOUD_LASTSYNC_KEY)).toBe(before.last ?? (localAt !== null && localAt === cloudAt ? String(cloudAt) : null));
+          expect(r.storage.get(CLOUD_LASTSYNC_KEY)).toBe(before.last); // the two saves differ here, also when their times are equal
           expect(r.w.cloudText).toBe(before.cloud);
         },
       ),

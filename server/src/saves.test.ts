@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { gunzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FURNITURE_TYPES, MATERIAL_TYPES, LEVEL_TOTAL_XP, SAVE_VERSION, applyChange, arrangeState, claimLevelGifts, createNewPlayer, deviceSecretFromBytes, readSave, toSaveText } from '@pixel-hotel/shared';
 import { openDb, type Db } from './db.ts';
@@ -112,6 +113,29 @@ describe('27 DEC: the backups are spread over time (ten uploads in a row used to
   });
   afterEach(() => db.close());
   const ages = (now: number): number[] => listBackups(db, id).map((b) => now - b.savedAt);
+
+  // REVIEW 647: not only that a backup exists, but that the right game comes out of it.
+  const goldOf = (text: string): number => (JSON.parse(text) as { state: { player: { wallet: { gold: number } } } }).state.player.wallet.gold;
+  const rows = () => db.prepare('SELECT revision, version, saved_at, blob FROM save_backups WHERE account_id = ? ORDER BY revision').all(id) as { revision: number; saved_at: number; blob: Buffer }[];
+  it('each backup decompresses to its original save', () => {
+    const sent = Array.from({ length: 6 }, (_, i) => textAt(NOW + i * 5000, SAVE_VERSION, 100 + i));
+    sent.forEach((text, i) => expect(putSave(db, id, text, NOW + i * 5000, 10).ok).toBe(true));
+    expect(rows().map((r) => gunzipSync(r.blob).toString('utf8'))).toEqual(sent.slice(0, -1));
+    expect(rows().map((r) => r.saved_at)).toEqual(sent.slice(0, -1).map((_, i) => NOW + i * 5000));
+    expect(goldOf(getSave(db, id)!.text)).toBe(105);
+  });
+  it('failed save replacement preserves current save and all backups', () => {
+    for (let i = 0; i < 4; i++) expect(putSave(db, id, textAt(NOW + i * 5000, SAVE_VERSION, 100 + i), NOW + i * 5000, 2, false).ok).toBe(true);
+    const before = { rows: rows(), meta: getSaveMeta(db, id), text: getSave(db, id)!.text };
+    expect(before.rows).toHaveLength(2); // the next one pushes a backup out, so a half write would show
+    db.exec("CREATE TRIGGER broken BEFORE UPDATE ON saves BEGIN SELECT RAISE(ABORT, 'disk'); END");
+    const next = textAt(NOW + 60_000, SAVE_VERSION, 900);
+    expect(() => putSave(db, id, next, NOW + 60_000, 2, false)).toThrow('disk');
+    expect({ rows: rows(), meta: getSaveMeta(db, id), text: getSave(db, id)!.text }).toEqual(before);
+    db.exec('DROP TRIGGER broken');
+    expect(putSave(db, id, next, NOW + 60_000, 2, false).ok).toBe(true);
+    expect(goldOf(getSave(db, id)!.text)).toBe(900);
+  });
 
   it('a busy minute keeps the last hour, yesterday and last week', () => {
     const now = NOW + 40 * DAY + HOUR / 2;

@@ -196,14 +196,20 @@ export function createGifts3d(d: Gifts3dDeps): Gifts3d {
     p.append(acts);
   }
 
-  /** Open: claim on the server, into the bag once per id, then acknowledge. */
+  /**
+   * Open: claim on the server, into the bag once per id, then acknowledge. Another account in between: it stops there; the server keeps
+   * the gift as opened, and the next look of its own account finishes it.
+   */
   async function open(g: GiftView, quiet = false): Promise<void> {
+    const mine = account;
     const c = g.state === 'opened' ? ({ ok: true, value: g } as const) : await d.cloud.giftClaim(g.id);
+    if (mine !== account) return;
     if (!c.ok) {
       if (!quiet) d.toast(giftErrorText(c.error));
       return;
     }
     const r = await d.api.giftReceive(c.value.id, c.value.item);
+    if (mine !== account) return;
     if (r === 'not_saved') return quiet ? undefined : d.toast('The game could not save. Try again');
     if (r === 'unknown') return quiet ? undefined : d.toast('This gift is newer than your game. Reload the game to open it');
     await d.cloud.giftAck(c.value.id);
@@ -236,7 +242,10 @@ export function createGifts3d(d: Gifts3dDeps): Gifts3d {
     sentToday = r.value.sentToday;
     box = r.value.gifts;
     // Opened but not acknowledged (a crash or a lost answer): finish it now, exactly once per id (the save remembers).
-    for (const g of box.filter((x) => x.state === 'opened')) await open(g, true);
+    for (const g of box.filter((x) => x.state === 'opened')) {
+      await open(g, true);
+      if (mine !== account) return;
+    }
     if (box.some((g) => g.state === 'opened')) {
       const again = await d.cloud.giftBox();
       if (mine !== account) return;

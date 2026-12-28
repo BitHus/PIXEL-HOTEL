@@ -609,9 +609,9 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   }
 
   /** The same for a purchase: null = it could not be written, so nothing was bought (commitPaid). */
-  payGains(next: GameState): GainList | null {
+  payGains(next: GameState, refused?: string): GainList | null {
     const gains = gainsSince(this.state, next);
-    return this.commitPaid(next) ? gains : null;
+    return this.commitPaid(next, refused) ? gains : null;
   }
 
   /** A fishing line that is cast (not saved: a reload loses it, and nothing is lost with it). */
