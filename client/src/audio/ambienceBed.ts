@@ -38,7 +38,7 @@ export class AmbienceBed {
   private active = false;
   private stopTimer = 0;
 
-  /** Called once the audio context exists; `master` is the sound master gain (so Sound off silences the bed). */
+  /** Called once the audio context exists; `master` is the ambience output (so Sound off silences the bed). */
   attach(ctx: AudioContext, master: GainNode): void {
     this.ctx = ctx;
     this.out = ctx.createGain();

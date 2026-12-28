@@ -773,6 +773,7 @@ export function setupMine3d(h: Mine3dHooks) {
         for (const c of e.cells) fx.sparkle((c % cols) + 0.5, 0.4, Math.floor(c / cols) + 0.5, hex('gold'), 10, 1.1);
         shake = Math.max(shake, 0.15);
         haptic('break');
+        audio3d.mine('vault');
         // R21-CHEST-1c: the floor's ladder chest stands in it, closed, in its tier.
         const chest = r.events.find((x) => x.t === 'pouch_drop' && x.chest);
         toast(chest?.t === 'pouch_drop' ? `The cracked wall gives way: a hidden vault with a ${containerTitle(chest.tier, 'chest')}!` : 'The cracked wall gives way: a hidden vault!');
@@ -792,6 +793,7 @@ export function setupMine3d(h: Mine3dHooks) {
         gearToast(e);
       } else if (e.t === 'ladder_found') {
         map.revealLadder();
+        audio3d.mine('ladder');
         shake = Math.max(shake, 0.1);
         // MINE 10 Dec: the ladder's welcome: warm sparks rise out of the hole.
         fx.sparkle(r.map.exit.c + 0.5, 0.3, r.map.exit.r + 0.5, hex('butter'), 18, 1.2);
@@ -812,6 +814,7 @@ export function setupMine3d(h: Mine3dHooks) {
         faceCell(e.cell);
         const cols = r.map.cols;
         fx.sparkle((e.cell % cols) + 0.5, 0.6, Math.floor(e.cell / cols) + 0.5, hex('butter'), 8, 0.6);
+        audio3d.mine(r.dig?.kinds[e.cell] === 'lantern_lit' ? 'lanternOn' : 'lanternOff', e.lit / Math.max(1, e.total));
         if (!hollowRuleSaid) {
           hollowRuleSaid = true;
           // RT5 PUZZLE POCKET: a little ring on an ordinary depth names what it guards.
@@ -819,31 +822,37 @@ export function setupMine3d(h: Mine3dHooks) {
         }
       } else if (e.t === 'hollow_open') {
         haptic('break');
+        audio3d.mine('chestUnlock');
         const h = r.dig?.hollow;
         if (h) fx.sparkle((h.chest % r.map.cols) + 0.5, 0.6, Math.floor(h.chest / r.map.cols) + 0.5, hex('gold'), 24, 1.2);
         toast('Every lantern burns, the chest is open! Dig it to take what is inside.');
       } else if (e.t === 'hollow_locked') {
         faceCell(e.cell);
+        audio3d.mine('chestLocked');
         toast("The miners' chest is locked. Light every lantern first.");
       } else if (e.t === 'hollow_chest') {
         haptic('break');
+        audio3d.mine('chestLoot');
         toast(e.pocket ? `The miners' chest: ${e.items} things for your bag.` : `The miners' chest: ${e.items} things for your bag. Rest a while, then climb home.`);
       } else if (e.t === 'cart_banked') {
         // M5 ORE CART: the bag rode up safe from the depth above; a carry-out can no longer cost any of it.
         haptic('break');
         cart.depart(r, r.map.spawn.x / U, r.map.spawn.y / U, prefersReducedMotion());
+        audio3d.mine('cart');
         toast(e.items > 0 ? `Ore cart: ${e.items} ${e.items === 1 ? 'thing rides' : 'things ride'} up safe. Your bag is empty again.` : 'Ore cart: your gems ride up safe.');
       } else if (e.t === 'dig_too_hard') toast('Too hard: mithril needs a steel pickaxe. Bram forges one at The Square Anvil.');
       else if (e.t === 'wall_shut') {
         // M3: the rock settles: the side not taken is gone.
         const cols = r.map.cols;
         fx.puff((e.cell % cols) + 0.5, 0.4, Math.floor(e.cell / cols) + 0.5, 8, 0.24);
+        audio3d.mine('wall');
         shake = Math.max(shake, 0.12);
         toast('The rock settles: the other way is shut.');
       } else if (e.t === 'wall_heart') {
         const cols = r.map.cols;
         fx.sparkle((e.cell % cols) + 0.5, 0.6, Math.floor(e.cell / cols) + 0.5, hex('gold'), 24, 1.2);
         haptic('break');
+        audio3d.mine('heart');
         toast(`The heart of the vein: +${e.qty} ${itemName(e.item)}!`);
       } else if (e.t === 'vein_heart') {
         // VEIN HEARTS: what still stood of the vein keeps its look until the pickaxe lands, then it crumbles away from the heart, node by node.
@@ -854,6 +863,7 @@ export function setupMine3d(h: Mine3dHooks) {
         const words = r.events.some((x) => x.t === 'seam_cleared' || x.t === 'tally_full') ? null : heartWords(e);
         void waitImpact(brokeMs).then(() => {
           if (!active || run?.map.n !== floorN) return;
+          audio3d.mine('heart');
           if (words) toast(words);
           fx.sparkle((e.cell % cols) + 0.5, 0.7, Math.floor(e.cell / cols) + 0.5, hex('gold'), 22, 1.2);
           for (const { cell, wait } of crumbleOrder(e.crumbled, e.cell, cols, prefersReducedMotion())) {
@@ -963,7 +973,10 @@ export function setupMine3d(h: Mine3dHooks) {
       else if (e.t === 'unstuck_no') toast('Not now: something is after you.');
       // rope_start: the bar under the beam says 'Climbing out... stand still' and fills; no second text (playtest 24 Dec).
       else if (e.t === 'rope_broken') toast(e.why === 'hurt' ? 'The rope slipped: you were hurt.' : 'You let go of the rope.');
-      else if (e.t === 'potion') toast(`+${e.healed} hp`);
+      else if (e.t === 'potion') {
+        audio3d.mine('drink');
+        toast(`+${e.healed} hp`);
+      }
       else if (e.t === 'gem_pickup') {
         // EC14: a gem stack fires one event per piece: one clink per GEM_SFX_GAP_MS.
         const now = performance.now();

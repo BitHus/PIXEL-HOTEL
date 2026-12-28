@@ -4,12 +4,12 @@ import type { CuePart, Rng } from './cues3d.ts';
 import { footstep, type Surface } from './surfaces3d.ts';
 
 export type ActCue =
-  | 'hop' | 'axe' | 'treeFall' | 'anvil' | 'knock' | 'lift'
+  | 'hop' | 'knife' | 'axe' | 'treeFall' | 'anvil' | 'knock' | 'lift'
   | 'gas' | 'gasBurst' | 'crack' | 'caveIn' | 'roll' | 'mimic' | 'slam' | 'fallen';
 
 /** At least this long between two of the same (ms). */
 export const ACT_GAP_MS: Record<ActCue, number> = {
-  hop: 160, axe: 90, treeFall: 400, anvil: 90, knock: 500, lift: 900,
+  hop: 160, knife: 90, axe: 90, treeFall: 400, anvil: 90, knock: 500, lift: 900,
   gas: 500, gasBurst: 200, crack: 250, caveIn: 300, roll: 200, mimic: 400, slam: 200, fallen: 1500,
 };
 
@@ -21,6 +21,12 @@ export function actCue(kind: ActCue, rng: Rng, k = 1): CuePart[] {
       return [
         { t: 'hiss', s: 0.07, g: 0.075, filter: 'bandpass', freq: 900 * v },
         { t: 'hiss', s: 0.08, g: 0.055, filter: 'bandpass', freq: 1500 * v, at: 0.04 },
+      ];
+    case 'knife': // a kitchen knife through food onto the board: a short slice and a light tap (`k` up = a neat cut)
+      return [
+        { t: 'hiss', s: 0.045, g: 0.055, filter: 'highpass', freq: 3200 * v, a: 0.01 },
+        { t: 'tone', wave: 'triangle', f0: 620 * v, f1: 430 * v, s: 0.045, g: 0.065, delay: 0.035 },
+        { t: 'hiss', s: 0.025, g: 0.045, filter: 'bandpass', freq: 1500 * v, at: 0.035 },
       ];
     case 'axe': // the blade bites into wood: a dry tok
       return [

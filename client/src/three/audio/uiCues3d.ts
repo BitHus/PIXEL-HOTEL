@@ -6,7 +6,7 @@ export type ToastCue = 'fanfare' | 'quest' | 'error' | 'good' | 'info';
 
 /** D19 LF15: a finished quest or commission, or a guide step's cheer word (game/guideFocus.ts CHEERS). */
 const QUEST = /^(quest|commission) done\b|^(nice|well done|great|lovely|good work)!$/;
-const WARN = /not enough|cannot|can't|nothing|refused|too |no .* left|need more|you need|full|blocked|not grown|opens at/;
+const WARN = /not enough|cannot|can't|nothing|refused|too |no .* left|need more|you need|no way|did not fit|not now|full|blocked|not grown|opens at/;
 const UP = /^level \d+!|rank up|new rank|upgraded to level|reached rank|renown rank/;
 const GOOD = /gem|gold|coin|book|recipe|unlocked|new |caught|collected|ready/;
 

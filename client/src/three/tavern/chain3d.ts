@@ -138,7 +138,7 @@ export function setupChain3d(h: ChainHooks) {
     collect,
     /** The doll puts its hands to it. */
     started(kind: StationKind): void {
-      if (kind === 'oven') return audio3d.sfx('pourStart');
+      if (kind === 'oven') return audio3d.kitchenCue('pan'); // the dish slides in: metal, not beer
       h.me.c.gesture('stir', WORK_MS);
       audio3d.sfx('chop');
     },

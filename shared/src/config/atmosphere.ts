@@ -33,8 +33,8 @@ export const WALK_PUFF_MS = 320;
 /** A standing customer shifts 1 px to a side for IDLE_SHIFT_HOLD_MS, once every IDLE_SHIFT_EVERY_MS. */
 export const IDLE_SHIFT_EVERY_MS = 2600;
 export const IDLE_SHIFT_HOLD_MS = 700;
-/** Sound: the volume a new player starts with (0 to 1; quiet on purpose). */
-export const SOUND_DEFAULT_VOLUME = 0.35;
+/** Sound: the effects volume a new player starts with (0 to 1, squared into the gain; 0.35 was hard to hear on a phone). */
+export const SOUND_DEFAULT_VOLUME = 0.5;
 /** I3 AMBIENT SOUND: the Settings 'Ambience' slider (0 to 1) a new player starts with; 0.6 = the designed level of the beds (ambienceGain 1). */
 export const AMBIENCE_DEFAULT_VOLUME = 0.6;
 /** I3: crossfade between two places' ambience beds, in seconds (about 95% of the way). */
