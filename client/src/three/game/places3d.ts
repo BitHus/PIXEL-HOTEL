@@ -46,7 +46,8 @@ import { levelLock } from './lockText.ts';
 import { PLACE_LOAD_FAILED } from '../core/lazyPart.ts';
 import { placeCode } from './lazyCode.ts';
 import { registerShapeWorld } from '../world.ts';
-import { TRAVEL_ROOMS_EVENT } from './travelTabs.ts';
+import type { StageId } from '@pixel-hotel/shared';
+import { TRAVEL_PICK_EVENT, TRAVEL_ROOMS_EVENT } from './travelTabs.ts';
 import { worldsPanel } from '../square/worldsRoute.ts';
 
 /** What a room kind adds: its taps (true = used) and its per-frame update. */
@@ -495,6 +496,14 @@ export function setupPlaces3d(h: Places3dHooks) {
   globalThis.addEventListener?.(TRAVEL_ROOMS_EVENT, () => {
     panels.show('travel');
     travel.showRooms();
+  });
+  // 27 DEC: 'Show me' on a New card and the places in Try next open the map with that place picked.
+  globalThis.addEventListener?.(TRAVEL_PICK_EVENT, (e) => {
+    travel.pick((e as CustomEvent<StageId>).detail);
+    panels.show('travel');
+  });
+  panels.onChange(() => {
+    if (panels.open !== 'travel') travel.pick(null);
   });
   /** Shows a public room of the Grand Hotel (no api room switch: it is data): fade, the view, the avatar, the room hooks. */
   const showPublic = (scene: PublicScene, at: Point, swapped?: () => void): Promise<boolean> => showData(scene.room, viewItemsOf(scene), at, swapped);

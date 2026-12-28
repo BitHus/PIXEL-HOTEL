@@ -11,6 +11,7 @@ import type { SaveStorage } from '../../api/saveStorage.ts';
 import { el } from '../../ui/dom.ts';
 import { setStageView, stageLockLine, stageOpen } from './stageStore.ts';
 import { type LockProgress } from './lockText.ts';
+import { TRAVEL_PICK_EVENT } from './travelTabs.ts';
 import { GUIDE_EVENT, type GuideEventDetail } from './guideEvents3d.ts';
 
 export const STAGE_SEEN_KEY = 'pixel-hotel.stage-seen';
@@ -40,6 +41,9 @@ export interface Staging3dHooks {
   worldsShown?(): boolean;
   /** FH-B: staged things the first-steps guide teaches itself (shared guideTaught: the land chapter): no New card for them. Absent = none. */
   taught?(): readonly StageId[];
+  /** 27 DEC: true while the player stands in the own tavern. Orders and visitors there hold a card back only then: elsewhere patience does not
+   *  run (guests.ts), an order left open would keep every card away for good. Absent = in the tavern. */
+  inTavern?(): boolean;
   /** The device clock (ms); tests pass their own. Default Date.now. */
   clock?(): number;
 }
@@ -52,6 +56,9 @@ export interface Staging3d {
 }
 
 const POLL_MS = 1500;
+
+/** 27 DEC: the places the Map can show: their card has a second button, Show me (the map opens with the place picked; nothing travels). */
+export const SHOW_ME_STAGES: readonly StageId[] = ['lake', 'crypt', 'mine', 'worlds', 'carnival'];
 
 /** T13C-4: does the guide step's quiet time (STAGE_CARD_GUIDE_QUIET_MS) hold this card back? A new card and a card waiting off screen: yes;
  *  a card the player is reading: no (it never vanishes because the step moved on). */
@@ -78,6 +85,7 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
   let guestBusy = false;
   let guestsIn = false;
   let guestRevision = 0;
+  const home = (): boolean => h.inTavern?.() ?? true;
   // Regulars speak on arrival and departure too. Other visitors need the space for their order.
   const needsSpace = (guests: readonly Guest[]) => guests.some(g => g.regular || (g.phase === 'order' && g.order !== null));
 
@@ -96,7 +104,9 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
   ok.type = 'button';
   const tips = el('button', 'btn stage3d-tips');
   tips.type = 'button';
-  card.append(tag, title, line, how, ok, tips);
+  const show = el('button', 'btn stage3d-ok stage3d-show', 'Show me');
+  show.type = 'button';
+  card.append(tag, title, line, how, ok, tips, show);
   h.ui.append(card);
   let showing: StageId | null = null;
   // Only the first successful land action folds the explanation. A manual choice
@@ -105,6 +115,7 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
   const drawTips = (): void => {
     const folded = showing === 'land' && landFolded === true;
     tips.hidden = showing !== 'land';
+    show.hidden = showing === null || !SHOW_ME_STAGES.includes(showing);
     tips.textContent = folded ? 'Land tips' : 'Hide tips';
     tips.setAttribute('aria-expanded', String(!folded));
     card.setAttribute('data-folded', String(folded));
@@ -131,6 +142,12 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
     showing = null;
     card.hidden = true;
   });
+  show.addEventListener('click', () => {
+    const place = showing;
+    if (place === null || card.hidden || show.hidden) return;
+    ok.click();
+    globalThis.dispatchEvent?.(new CustomEvent(TRAVEL_PICK_EVENT, { detail: place }));
+  });
 
   /** A place already used or visited: no card, also not one still waiting off screen. The land card on screen stays: its tips are for there. */
   const markPlace = (id: StageId): void => {
@@ -149,7 +166,7 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
     guestRevision++;
     guestBusy = needsSpace(e.guests);
     guestsIn = atTable(e.guests);
-    if (guestBusy && showing !== null) card.hidden = true;
+    if (guestBusy && home() && showing !== null) card.hidden = true;
   });
 
   /** The one next thing at the foot of the Menu's tiles: its name, how far, and how to earn more. Not while the guide still leads. */
@@ -216,7 +233,7 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
 
   const canShow = (fresh = false): boolean => {
     const age = fresh ? h.guideStepAgeMs?.() : undefined;
-    return stageCardNow({ now: clock(), lastAt, guideOn: h.guideOn?.() ?? false, served, orderWaiting: guestBusy, guestsSeated: fresh && guestsIn, busy: h.busy(), ...(age !== undefined ? { guideStepAgeMs: age } : {}), ...(fresh ? { guideStepActive: h.guideStepActive?.() ?? false } : {}) });
+    return stageCardNow({ now: clock(), lastAt, guideOn: h.guideOn?.() ?? false, served, orderWaiting: home() && guestBusy, guestsSeated: fresh && home() && guestsIn, busy: h.busy(), ...(age !== undefined ? { guideStepAgeMs: age } : {}), ...(fresh ? { guideStepActive: h.guideStepActive?.() ?? false } : {}) });
   };
 
   // Leave the beds tappable during a garden visit. Keep other discoveries unread until the player returns.

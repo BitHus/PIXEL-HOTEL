@@ -182,6 +182,7 @@ export * from './secondTable.ts';
 export * from './quietJobs.ts';
 export * from './commissions.ts';
 export * from './tryNext.ts';
+export * from './explorePlaces.ts';
 export * from './claw.ts';
 export * from './trophies.ts';
 export * from './showcase.ts';

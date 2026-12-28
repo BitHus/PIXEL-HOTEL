@@ -120,7 +120,7 @@ describe('first-hour key list', () => {
   // The literal keys must still be the ones the 3D files use (a renamed key would silently survive a reset).
   const src = (p: string): string => readFileSync(new URL(p, import.meta.url), 'utf8');
   const all = [
-    src('../three/game/progress3d.ts'), src('../three/game/staging3d.ts'), src('../three/game/stepTimings3d.ts'), src('../three/game/welcomeBack3d.ts'),
+    src('../three/game/progress3d.ts'), src('../three/game/staging3d.ts'), src('../three/game/ownRoomSeen.ts'), src('../three/game/stepTimings3d.ts'), src('../three/game/welcomeBack3d.ts'),
     src('../three/game/oldHand3d.ts'), src('../three/tavern/guestNotice3d.ts'), src('../three/tavern/layoutOffer3d.ts'), src('../three/game/hotelShapePicker3d.ts'),
     src('../three/realm/realmArrivalPlan.ts'), src('../three/realm/realmArrival3d.ts'), src('../three/realm/landTodayCard3d.ts'),
   ].join('\n');

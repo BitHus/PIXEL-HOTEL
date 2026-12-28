@@ -8,17 +8,18 @@ import { GEAR_PIECES, type GearPiece, type GearSlot } from './gear.ts';
 import { nextPiece } from './forge.ts';
 import type { MaterialId, Player } from './types.ts';
 import type { SupplyGoal } from './supplyHint.ts';
+import { EXPLORE_TEXT, type ExplorePlace } from './explorePlaces.ts';
 
 export const TRY_NEXT_COUNT = 3;
 /** A goal that ends at the bar counts this much closer (0..1 of "remaining"). */
 export const TRY_NEXT_BAR_BONUS = 0.15;
 
-export type TryNextLoop = 'table' | 'commission' | 'brew' | 'cook' | 'supply' | 'plant' | 'quest' | 'book' | 'gear';
+export type TryNextLoop = 'table' | 'commission' | 'brew' | 'cook' | 'supply' | 'plant' | 'quest' | 'book' | 'gear' | 'explore';
 /** Where Go leads: a panel, the travel map, or just a hint when the thing stands in the tavern. */
-export type TryNextGo = 'commissions' | 'quests' | 'book' | 'workshop' | 'forge' | 'travel' | 'tavern' | 'square' | 'land';
+export type TryNextGo = 'commissions' | 'quests' | 'book' | 'workshop' | 'forge' | 'travel' | 'tavern' | 'square' | 'land' | 'explore';
 
 /** Fixed loop order: the tie-break (the tavern loops first). */
-const LOOP_ORDER: readonly TryNextLoop[] = ['table', 'commission', 'brew', 'cook', 'supply', 'quest', 'plant', 'book', 'gear'];
+const LOOP_ORDER: readonly TryNextLoop[] = ['table', 'commission', 'brew', 'cook', 'supply', 'quest', 'plant', 'book', 'gear', 'explore'];
 
 export interface TryNextFacts {
   now: number;
@@ -43,6 +44,8 @@ export interface TryNextFacts {
   supply?: SupplyGoal | null;
   /** PACE 23 Dec: the open second-table goal (secondTable.ts): the gems in the wallet and what the two chairs cost. Absent / null = not open. */
   table?: { gems: number; cost: number } | null;
+  /** 27 DEC: explorePlaces.ts: ways to play that are open but never tried, best first. Absent = none. */
+  explore?: readonly ExplorePlace[];
 }
 
 /** T13C-3 (tester 13 Dec C): the staged thing a loop's Go opens; a loop whose thing the Menu still hides is not offered. */
@@ -74,6 +77,8 @@ export interface TryNextGoal {
   score: number;
   /** True when the goal ends at the bar. */
   atBar: boolean;
+  /** An 'explore' goal: which place. */
+  place?: ExplorePlace;
 }
 
 const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
@@ -177,10 +182,13 @@ function candidates(f: TryNextFacts): TryNextGoal[] {
   return out;
 }
 
-/** The goals to show: at most `count`, best first, never two from the same loop. */
+/** The goals to show: at most `count`, best first, never two from the same loop. 27 DEC: a place never tried keeps the last row (the waiting
+ *  work always won, so fishing, the crypt, the mine, the own room and online were never named); more such places only fill empty rows. */
 export function tryNext(f: TryNextFacts, count = TRY_NEXT_COUNT): TryNextGoal[] {
-  return candidates(f)
+  const places = (f.explore ?? []).map((place): TryNextGoal => ({ loop: 'explore', go: 'explore', place, ...EXPLORE_TEXT[place], score: 1, atBar: false }));
+  const work = candidates(f)
     .filter((g) => f.open === undefined || LOOP_STAGE[g.loop] === undefined || f.open.includes(LOOP_STAGE[g.loop]!))
     .sort((a, b) => a.score - b.score || LOOP_ORDER.indexOf(a.loop) - LOOP_ORDER.indexOf(b.loop))
-    .slice(0, count);
+    .slice(0, places.length > 0 && count > 1 ? count - 1 : count);
+  return [...work, ...places].slice(0, count);
 }

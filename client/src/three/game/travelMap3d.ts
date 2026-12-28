@@ -74,6 +74,12 @@ export interface GrandPin {
  *  with a padlock (it opens nothing; the ladder decides when it opens). */
 export const PIN_STAGE: Partial<Record<PinId, StageId>> = { realm: 'land', farm: 'land', lakeside: 'lake', mine: 'mine', dungeon: 'crypt', carnival: 'carnival' };
 
+/** The spot a staged thing is shown on: its own, or the land's (its card has the button Your worlds). null = not on this map. */
+export function stagePin(id: StageId): PinId | null {
+  if (id === 'land' || id === 'worlds') return 'realm';
+  return (Object.keys(PIN_STAGE) as PinId[]).find((p) => PIN_STAGE[p] === id) ?? null;
+}
+
 /** The places reached through the town, while they exist on this page. */
 export interface TownWays {
   beach?: { here: boolean };
@@ -170,6 +176,8 @@ export interface TravelMapOptions {
 export interface TravelMap {
   readonly el: HTMLElement;
   refresh(cards: readonly PlaceCard[]): void;
+  /** The next drawing has this staged place picked, also over the guide's own pick; null = forget it (the map closed). */
+  pick(id: StageId | null): void;
   /** Opens on the Rooms list (the hotel desk, the lift's Find a room). */
   showRooms(): void;
   refreshVisits(): void;
@@ -227,6 +235,7 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
   let lastCards: readonly PlaceCard[] = [];
   /** The place picked on the board (one tap picks, Go there or a second tap travels: door intent). */
   let sel: PinId | null = null;
+  let asked: PinId | null = null;
 
   // BIG-ALL-8: World (this panel) / Town (the town map, swapped in place); the strip is rebuilt per render because Town comes with the square.
   const tabsHost = el('div', 'tm-tabs-host');
@@ -255,7 +264,8 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
     for (const p of pins) if (p.place && !p.locked) p.wish = wishes[p.place];
     // The guide's place is picked when the map opens, so one tap on Go there follows the guide.
     const guided = pins.find((p) => p.id === guidePin() && !p.here);
-    if (guided && sel !== guided.id) sel = guided.id;
+    if (asked) sel = asked;
+    else if (guided && sel !== guided.id) sel = guided.id;
     if (sel && !pins.some((p) => p.id === sel && !p.here)) sel = null;
     const here = pins.find((p) => p.here);
 
@@ -338,6 +348,7 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
       // A second tap on the picked place travels; the first one only picks (nothing travels by accident).
       if (sel === p.id && canGo(p)) return travelTo(p);
       sel = p.id;
+      asked = null;
       showPick();
     };
     const pics = pins.map((p) => mapArtImg(PIC[p.id], 1, 'tm-pic', p.locked !== null));
@@ -555,6 +566,10 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
     },
     refreshVisits() {
       if (view === 'rooms') refreshVisits();
+    },
+    pick(id) {
+      asked = id === null ? null : stagePin(id);
+      if (asked) view = 'map';
     },
     showRooms() {
       view = 'rooms';

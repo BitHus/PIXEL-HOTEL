@@ -11,6 +11,8 @@ export const TRAVEL_SHEET_TITLE = 'Map';
 export const TRAVEL_TAB_NAMES: Record<TravelTab, string> = { world: 'World', town: 'Town' };
 /** The Map panel asks for its Rooms list (sent by the hotel desk / lift; places3d.ts listens). */
 export const TRAVEL_ROOMS_EVENT = 'travel-rooms';
+/** The Map panel opens with this staged place picked (detail = its StageId): Try next and the New cards; one tap on Go there travels. */
+export const TRAVEL_PICK_EVENT = 'travel-pick';
 
 /** The tabs shown: Town only while the town exists (the castle square is on). */
 export function travelTabsShown(town: boolean): TravelTab[] {

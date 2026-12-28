@@ -125,7 +125,7 @@ export async function setupTavernHud3d(h: TavernHud3dHooks) {
   setupPondPanel3d({ api, ui, panels, toast, addToMenu: hud.addToMenu, bagChanged: h.bagChanged });
   const oneWorld = worldModeOf(new URLSearchParams(pageSearch()).get('world'), storage.get(WORLD_MODE_KEY)) === 'one';
   const landDoor = landDoorOn(oneWorld ? 'one' : 'worlds');
-  setupTryNext3d({ api, ui, panels, toast, oneWorld, landDoor, addToMenu: hud.addToMenu, openCommissions: () => void tavern.openCommissions(),
+  setupTryNext3d({ api, ui, panels, toast, storage, oneWorld, landDoor, addToMenu: hud.addToMenu, openCommissions: () => void tavern.openCommissions(),
     gardenHere: () => landDoor && h.view.room.kind === 'shop' && h.view.room.id === tavern.store.view.roomId
       && !ui.classList.contains('away-from-tavern') && !document.body.classList.contains('in-realm3d')
       && innDoorWalkSpot(h.view.room, REALM_DOOR_ID) !== null,

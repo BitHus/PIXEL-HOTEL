@@ -54,9 +54,10 @@ export function newcomerSends(s: { watching: LiveWatchSpace | null; granted: boo
   return s.watching !== null && s.granted && s.storeSpace === s.watching && s.standing;
 }
 
-/** The one in-place offer: while watching, once at least one other player is drawn, never again on this device. */
-export function watchOfferDue(s: { watching: boolean; others: number; offered: boolean }): boolean {
-  return s.watching && s.others > 0 && !s.offered;
+/** The one in-place offer: while watching, once at least one other player is drawn, never again on this device. 27 DEC: `busy` = the
+ * first-steps guide leads (its end and Try next too) or a panel is open: one thing at a time, the offer comes after. */
+export function watchOfferDue(s: { watching: boolean; busy?: boolean; others: number; offered: boolean }): boolean {
+  return s.watching && !s.busy && s.others > 0 && !s.offered;
 }
 
 /** The offer text (one line, in place on the square / lobby). */
