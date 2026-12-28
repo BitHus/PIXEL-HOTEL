@@ -16,6 +16,7 @@ import { introStreet, STREET_HAZE } from './introStreet3d.ts';
 import { titleSound } from './titleSound.ts';
 import './title3d.css';
 import { pageSearch } from '../../api/pageQuery.ts';
+import { frameDue } from '../core/framePace.ts';
 
 const COINS = 30;
 const PLAYOUT_S = 1.45;
@@ -297,7 +298,9 @@ function showTitle3d(parent: HTMLElement, ready?: Promise<unknown>): Promise<voi
     if (new URLSearchParams(pageSearch()).has('poster')) Object.assign(window, { titlePoster: { scene, camera, renderer, logo } });
     addEventListener('resize', fit);
 
-    let last = performance.now();
+    // FRAME CAP (core/framePace.ts): a phone of 120 Hz draws the title 60 times a second, like the game. The first frame is always due.
+    const capped = matchMedia('(pointer: coarse)').matches;
+    let last = performance.now() - 20;
     let t = 0;
     let outAt = 0;
     /** Play came before the game's code: the title waits, and ends the moment the code is in. */
@@ -412,10 +415,10 @@ function showTitle3d(parent: HTMLElement, ready?: Promise<unknown>): Promise<voi
     const camTo = target.clone().add(new THREE.Vector3(0, 0.25, 1.2));
     const lookAt = new THREE.Vector3();
 
-    const frame = (): void => {
+    const frame = (now: number): void => {
       raf = requestAnimationFrame(frame);
-      const now = performance.now();
-      const dt = Math.min(0.05, (now - last) / 1000);
+      if (capped && !frameDue(now, last)) return;
+      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
       last = now;
       t += dt;
       if (state === 'intro' && t > 1.6) state = 'idle';
@@ -474,7 +477,7 @@ function showTitle3d(parent: HTMLElement, ready?: Promise<unknown>): Promise<voi
       }
       renderer.render(scene, camera);
     };
-    frame();
+    frame(performance.now());
     // The first picture is drawn: fade in over the start picture, then take that away.
     if (splash) {
       requestAnimationFrame(() => {

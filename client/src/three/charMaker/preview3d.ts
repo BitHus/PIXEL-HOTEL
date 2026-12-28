@@ -3,6 +3,7 @@
 // left alone. Its own small WebGL renderer, made and disposed with the screen. No game rules here.
 import * as THREE from 'three';
 import { DOLL_LIGHT } from '../core/dollLight.ts';
+import { frameDue } from '../core/framePace.ts';
 import type { AvatarLook } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
 import { hex } from '../kit.ts';
@@ -171,9 +172,11 @@ export function createLookPreview(cls: string, look: AvatarLook, zoom = 1, fit =
   canvas.addEventListener('pointerup', up);
   canvas.addEventListener('pointercancel', up);
 
+  const capped = matchMedia('(pointer: coarse)').matches; // FRAME CAP (core/framePace.ts), like the game
   let last = performance.now();
   let t = 0;
   renderer.setAnimationLoop((now: number) => {
+    if (capped && !frameDue(now, last)) return;
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     t += dt;
