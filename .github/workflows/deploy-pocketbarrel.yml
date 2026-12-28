@@ -3,7 +3,7 @@
 #   POCKETBARREL_HOST        the VPS IP
 #   POCKETBARREL_SSH_KEY     a NEW private deploy key (ed25519) whose public half is in root's authorized_keys
 #   POCKETBARREL_KNOWN_HOSTS output of `ssh-keyscan <ip>` (pins the server key)
-# U2 (14 Dec): the server goes along when server/ or shared/ changed since the LIVE server's build (health "build"), after a DB backup;
+# U2 (14 Dec): the server goes along when server/, shared/ or tools/ops changed since the LIVE server's build (health "build"), after a DB backup;
 # the client is published atomically (tools/ops/publish-client.sh: assets first, index.html, version.json, manifest, sw.js last).
 # Without them the job says "skipped" and stays green. Uses tools/deploy.sh, same as the PC.
 name: Deploy to pocketbarrel.com
@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       server:
-        description: "Also deploy the server (auto = when the SAVE_VERSION differs or server/ or shared/ changed since the LIVE server's build)"
+        description: "Also deploy the server (auto = when the SAVE_VERSION differs or server/, shared/ or tools/ops changed since the LIVE server's build)"
         type: choice
         options: [auto, "yes", "no"]
         default: auto

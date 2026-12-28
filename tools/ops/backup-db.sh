@@ -1,27 +1,75 @@
 #!/usr/bin/env bash
 # Daily sqlite backup with rotation. Run by pocketbarrel-backup.timer as the pocketbarrel user.
-# Env (all optional): PB_DB, PB_BACKUP_DIR, PB_BACKUP_KEEP (days kept), PB_BACKUP_REMOTE (off-box target, e.g.
-# "user@host:/backups/pb/" for rsync; EMPTY = local only; set it in /etc/pocketbarrel.env once decided).
+# Env (all optional): PB_DB, PB_BACKUP_DIR, PB_BACKUP_KEEP (days kept; the newest 7 always stay), PB_BACKUP_MIN_FREE_MB (left free on the
+# disk, 200), PB_BACKUP_REMOTE (off-box target, e.g. "user@host:/backups/pb/" for rsync; EMPTY = local only; set it in /etc/pocketbarrel.env).
+# ROW CHECK: when accounts or saves collapsed since the last good backup, the copy is kept apart as pb-suspect-*, no good backup is
+# removed and the run FAILS. After a drop that was meant: PB_BACKUP_ACCEPT_DROP=1 for one run (docs/OPS.md 7).
+# .last-good in PB_BACKUP_DIR = the counts of the last good backup; its age is what /api/health calls the age of the backup.
 set -euo pipefail
+. "$(dirname "$0")/db-lib.sh"
 DB="${PB_DB:-/var/lib/pocketbarrel/pb.sqlite}"
 DIR="${PB_BACKUP_DIR:-/var/backups/pocketbarrel}"
 KEEP="${PB_BACKUP_KEEP:-14}"
+MIN_FREE_MB="${PB_BACKUP_MIN_FREE_MB:-200}"
 REMOTE="${PB_BACKUP_REMOTE:-}"
+GOOD="$DIR/.last-good"
 umask 077
-if [ ! -s "$DB" ]; then echo "refusing to back up: database missing or empty: $DB" >&2; exit 1; fi
-if [ "$(sqlite3 "$DB" "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='accounts';")" != "1" ]; then
-  echo "refusing to back up: no accounts table in $DB" >&2; exit 1
-fi
+fail() { echo "backup FAILED: $*" >&2; exit 1; }
+
+[ -s "$DB" ] || fail "database missing or empty: $DB"
 mkdir -p "$DIR"
-OUT="$DIR/pb-$(date -u +%Y%m%d-%H%M%S).sqlite"
-# .backup is safe while the server writes (WAL), unlike cp.
-sqlite3 "$DB" ".backup '$OUT'"
-if [ "$(sqlite3 "$OUT" 'PRAGMA integrity_check;')" != "ok" ]; then
-  echo "backup failed integrity check: $OUT" >&2
-  rm -f "$OUT"
-  exit 1
+# Half copies of a run that broke off (the trap does the same after a normal failure). Nothing else is ever called .tmp-pb-*.
+clean() { rm -f "${DIR:?}"/.tmp-pb-*; }
+clean
+trap clean EXIT
+STAMP="$(date -u +%Y%m%d-%H%M%S)"
+TMP="$DIR/.tmp-pb-$STAMP.sqlite"
+good_files() { ls -1 "$DIR" | grep -E '^pb-[0-9].*\.sqlite\.gz$' || true; }
+
+# Good backups older than KEEP days go, but never one of the newest 7 (weeks of failed runs must not eat them all).
+prune() {
+  good_files | sort -r | tail -n +8 | while IFS= read -r f; do find "$DIR/$f" -mtime +"$KEEP" -delete; done
+}
+# The plain copy and its gzip stand on the disk together for a moment.
+NEED_KB=$((2 * ($(size_kb "$DB") + $(size_kb "$DB-wal")) + MIN_FREE_MB * 1024))
+if [ "$(free_kb "$DIR")" -lt "$NEED_KB" ]; then prune; fi
+FREE_KB="$(free_kb "$DIR")"
+[ "$FREE_KB" -ge "$NEED_KB" ] || fail "disk too full: $((FREE_KB / 1024)) MB free, $((NEED_KB / 1024)) MB needed; nothing written"
+
+# What the last good backup held. No note yet (first run of this version): count the newest backup itself.
+BEFORE=""
+if [ -s "$GOOD" ]; then
+  BEFORE="$(head -n 1 "$GOOD")"
+else
+  NEWEST="$(good_files | sort | tail -n 1)"
+  if [ -n "$NEWEST" ] && gunzip -c "$DIR/$NEWEST" > "$TMP" && [ "$(db_problem "$TMP")" = ok ]; then BEFORE="$(db_counts "$TMP")"; fi
+  clean
 fi
-gzip -f "$OUT"
-find "$DIR" -name 'pb-*.sqlite.gz' -mtime +"$KEEP" -delete
-if [ -n "$REMOTE" ]; then rsync -a "$DIR/" "$REMOTE"; fi
-echo "backup ok: $OUT.gz"
+[[ "$BEFORE" =~ ^[0-9]+\ [0-9]+$ ]] || BEFORE="0 0"
+
+# .backup is safe while the server writes (WAL), unlike cp.
+sqlite3 "$DB" ".backup '$TMP'"
+P="$(db_problem "$TMP")"
+[ "$P" = ok ] || fail "the copy is not good: $P"
+NOW="$(db_counts "$TMP")"
+[[ "$NOW" =~ ^[0-9]+\ [0-9]+$ ]] || fail "could not count the accounts"
+gzip -c "$TMP" > "$TMP.gz"
+gzip -t "$TMP.gz"
+
+if [ "${PB_BACKUP_ACCEPT_DROP:-0}" != 1 ] && { collapsed "${BEFORE% *}" "${NOW% *}" || collapsed "${BEFORE#* }" "${NOW#* }"; }; then
+  mv "$TMP.gz" "$DIR/pb-suspect-$STAMP.sqlite.gz"
+  # Only the newest 3 suspect copies stay.
+  { ls -1 "$DIR" | grep -E '^pb-suspect-' || true; } | sort -r | tail -n +4 | while IFS= read -r f; do rm -f "${DIR:?}/${f:?}"; done
+  fail "accounts and saves collapsed: '$BEFORE' in the last good backup, '$NOW' now. Kept apart as pb-suspect-$STAMP.sqlite.gz; no good backup was removed. See docs/OPS.md 7"
+fi
+
+OUT="$DIR/pb-$STAMP.sqlite.gz"
+mv "$TMP.gz" "$OUT"
+printf '%s\n' "$NOW" > "$DIR/.tmp-pb-good"
+mv "$DIR/.tmp-pb-good" "$GOOD"
+clean
+prune
+# After a good backup old suspect copies go too (a deleted account must not live on in them).
+find "$DIR" -maxdepth 1 -name 'pb-suspect-*.sqlite.gz' -mtime +"$KEEP" -delete
+if [ -n "$REMOTE" ]; then rsync -a --exclude='.*' "$DIR/" "$REMOTE" || fail "the local backup is good ($OUT), the copy to the other machine is not"; fi
+echo "backup ok: $OUT (accounts and saves: $NOW)"

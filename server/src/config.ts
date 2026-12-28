@@ -44,6 +44,8 @@ export interface ServerConfig {
   accountsMax: number;
   /** D4: with less free disk than this (MB) no new account is made (503 server_full); players who have one go on. */
   diskMinFreeMb: number;
+  /** The folder of the daily database backups: /api/health says when the last good one is too old. '' = not watched (local development). */
+  backupDir: string;
   /** Password hashes (bcrypt) running at once at most; more answers 429 (one CPU must stay free for the game). */
   authBusyMax: number;
   /** Live sockets per client IP at once, and new sockets per IP per minute (defaults LIVE_SOCKETS_PER_IP / LIVE_UPGRADES_PER_IP_MIN). */
@@ -120,6 +122,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     registerPerHour: num(env.PB_REGISTER_PER_HOUR, 120),
     accountsMax: num(env.PB_ACCOUNTS_MAX, 20_000),
     diskMinFreeMb: num(env.PB_DISK_MIN_FREE_MB, 500),
+    backupDir: (env.PB_BACKUP_DIR ?? '').trim(),
     authBusyMax: num(env.PB_AUTH_BUSY_MAX, 4),
     wsPerIp: num(env.PB_WS_PER_IP, LIVE_SOCKETS_PER_IP),
     wsUpgradesPerIpMin: num(env.PB_WS_UPGRADES_PER_MIN, LIVE_UPGRADES_PER_IP_MIN),

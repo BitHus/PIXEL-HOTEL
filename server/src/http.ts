@@ -10,7 +10,8 @@ import { deleteOwnAccount } from './accountDelete.ts';
 import { authenticate, checkLogin, createSession, endSession, knownAddress, hashIp, registerAccount } from './accounts.ts';
 import type { ServerConfig } from './config.ts';
 import type { Db } from './db.ts';
-import { DISK_WARN_USED, readDisk, type Disk } from './disk.ts';
+import { noteDbFailure, recentDbFailures } from './dbFailures.ts';
+import { BACKUP_MAX_AGE_MS, DISK_WARN_USED, lastBackupAt, readDisk, type Disk } from './disk.ts';
 import { flagsOn, isOn } from './flags.ts';
 import { ackGift, claimGift, giftBox, pruneGifts, refuseGift, sendGift, setGiftsOff } from './gifts.ts';
 import { bigCatchState, claimBigCatch, pruneBigCatch, reelBigCatchPulls, reportBigCatchFish, type BigCatchError } from './bigCatch.ts';
@@ -147,6 +148,12 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
   let diskSaid = -Infinity;
   /** D4: too little room on the disk for more accounts (every account may keep a save and its backups). */
   const diskLow = (): boolean => (disk()?.freeBytes ?? Infinity) < config.diskMinFreeMb * 1_000_000;
+  /** For /api/health, which anyone may read: words only, no sizes, paths, counts or error texts. The numbers are in the log. */
+  const storageState = (): { disk: 'ok' | 'low' | 'unknown'; writes: 'ok' | 'failing'; backup: 'ok' | 'old' | 'unknown' } => ({
+    disk: disk() === null ? 'unknown' : diskLow() ? 'low' : 'ok',
+    writes: recentDbFailures().length > 0 ? 'failing' : 'ok',
+    backup: config.backupDir === '' ? 'unknown' : Date.now() - lastBackupAt(config.backupDir) > BACKUP_MAX_AGE_MS ? 'old' : 'ok',
+  });
   /** Runs one bcrypt-heavy step, or answers 429 when authBusyMax of them already run (a login flood cannot eat the one CPU). */
   const withAuthSlot = async <T,>(fn: () => Promise<T>): Promise<T> => {
     if (authBusy >= config.authBusyMax) throw new HttpError(429, 'rate_limited');
@@ -186,7 +193,12 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
 
     if (path === '/api/health' && method === 'GET') {
       db.prepare('SELECT 1').get();
-      return send(res, 200, { ok: true, time: t, saveVersion: SAVE_VERSION, flags: flagsOn(db, config.flagEnv), invite: config.invite !== '', build: config.build }, origin);
+      const storage = storageState();
+      // ?strict=1 is for the watcher (OPS 7): 503 when something is wrong. The plain answer stays 200: a full disk must not make a deploy
+      // roll back or the game think the server is gone.
+      const bad = storage.disk === 'low' || storage.writes === 'failing' || storage.backup === 'old';
+      const status = bad && url.searchParams.get('strict') === '1' ? 503 : 200;
+      return send(res, status, { ok: true, time: t, saveVersion: SAVE_VERSION, flags: flagsOn(db, config.flagEnv), invite: config.invite !== '', build: config.build, storage }, origin);
     }
 
     if (path === '/api/register' && method === 'POST') {
@@ -508,6 +520,7 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
     route(req, res, origin).catch((e: unknown) => {
       if (res.headersSent) return;
       if (e instanceof HttpError) return send(res, e.status, { error: e.code, ...(e.waitMs > 0 ? { waitMs: e.waitMs } : {}) }, origin);
+      noteDbFailure(e);
       // Never leak internals or log secrets.
       console.error('server error', e instanceof Error ? e.message : 'unknown');
       send(res, 500, { error: 'server_error' }, origin);
@@ -516,6 +529,8 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
 
   const sweep = (): void => {
     const t = now();
+    // A small real write every sweep: a broken disk shows in /api/health also while nobody plays.
+    safely('write check', () => void db.prepare('UPDATE schema_version SET v = v').run());
     for (const l of [registerAll, registerPerIp, loginPerIp, loginPerNameIp, loginMissPerName, savePerAccount, heavySavePerAccount, generalPerIp, visitMissPerAccount, visitMissPerIp, visitPerAccount, reportPerAccount, reportPerAccountDay, sharePerAccount, nameClaimPerAccount, nameClaimPerIp, deletePerIp, deletePerAccount, guestCreatePerIp, guestCreatePerIpDay, guestSessionPerIp, guestSessionPerDevice, upgradePerAccount, upgradePerIp, recoverPerIp, recoverPerName]) l.sweep(t);
     safely('prune sessions', () => void db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(t));
     recentVisits.sweep(t);

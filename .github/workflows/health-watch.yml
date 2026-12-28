@@ -1,0 +1,32 @@
+# Watches the live server from outside: disk, failed writes, the age of the backup (/api/health?strict=1 answers 503), the certificates.
+# A red run = GitHub mails whoever last changed the schedule below. INERT until the repository VARIABLE HEALTH_WATCH is 1
+# (Settings > Secrets and variables > Actions > Variables; docs/OPS.md 7). No secret is used: it reads what anyone can read.
+name: Health watch
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  watch:
+    if: vars.HEALTH_WATCH == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Server, disk, writes, backup
+        run: |
+          code=$(curl -sS -m 20 --retry 3 --retry-delay 20 --retry-all-errors -o health.json -w '%{http_code}' 'https://server.pocketbarrel.com/api/health?strict=1')
+          echo "HTTP $code"; cat health.json; echo
+          [ "$code" = 200 ]
+      - name: Certificates good for 14 more days
+        if: always()
+        run: |
+          bad=0
+          for h in pocketbarrel.com server.pocketbarrel.com; do
+            pem=$(openssl s_client -connect "$h:443" -servername "$h" </dev/null 2>/dev/null) || { echo "$h: no certificate read"; bad=1; continue; }
+            printf '%s' "$pem" | openssl x509 -noout -enddate -checkend 1209600 || { echo "$h: certbot does not renew it"; bad=1; }
+          done
+          exit $bad

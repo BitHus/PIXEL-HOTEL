@@ -1,9 +1,13 @@
+import { mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SAVE_VERSION, createNewPlayer, toSaveText } from '@pixel-hotel/shared';
 import { passwordProblem, usernameProblem } from './accounts.ts';
 import { loadConfig } from './config.ts';
 import { openDb, type Db } from './db.ts';
+import { forgetDbFailures, noteDbFailure, recentDbFailures } from './dbFailures.ts';
 import { readDisk } from './disk.ts';
 import { createApiServer, createApp } from './http.ts';
 import { RateLimiter } from './rateLimit.ts';
@@ -315,5 +319,45 @@ describe('D4: a disk that is almost full', () => {
     expect(readDisk(':memory:')).toBeNull();
     expect(readDisk('no/such/folder/pb.sqlite')).toBeNull();
     expect(readDisk('package.json')!.freeBytes).toBeGreaterThan(0);
+  });
+});
+
+describe('health says when saves are at risk', () => {
+  it('disk, failed writes and the age of the backup, in words only; 503 only for ?strict=1', async () => {
+    let free = 600e6;
+    const dir = mkdtempSync(join(tmpdir(), 'pb-health-'));
+    const config = loadConfig({ PB_IP_KEY: 'k', PB_BACKUP_DIR: dir });
+    const server = createApiServer({ config, db, now: () => now, disk: () => ({ freeBytes: free, totalBytes: 40e9 }) });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/health`;
+    const ask = async (): Promise<unknown[]> => {
+      const strict = await fetch(`${at}?strict=1`);
+      return [(await fetch(at)).status, strict.status, ((await strict.json()) as { storage: unknown }).storage];
+    };
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    forgetDbFailures();
+    expect(await ask()).toEqual([200, 503, { disk: 'ok', writes: 'ok', backup: 'old' }]); // no backup yet
+    writeFileSync(join(dir, '.last-good'), '3 3');
+    expect(await ask()).toEqual([200, 200, { disk: 'ok', writes: 'ok', backup: 'ok' }]);
+    const old = Date.now() / 1000 - 27 * 3600;
+    utimesSync(join(dir, '.last-good'), old, old);
+    free = 400e6;
+    expect(await ask()).toEqual([200, 503, { disk: 'low', writes: 'ok', backup: 'old' }]);
+    // The write of every sweep finds a database that takes nothing.
+    db.pragma('query_only = ON');
+    createApp({ config, db, now: () => now, disk: () => null }).sweep();
+    db.pragma('query_only = OFF');
+    expect(await ask()).toEqual([200, 503, { disk: 'low', writes: 'failing', backup: 'old' }]);
+    expect(recentDbFailures(Date.now() + 16 * 60_000)).toEqual([]); // over after a quarter of an hour
+    forgetDbFailures();
+    for (const code of ['SQLITE_CONSTRAINT_UNIQUE', 'SQLITE_ERROR', 'EPIPE', 5]) noteDbFailure({ code });
+    noteDbFailure(null);
+    expect(recentDbFailures()).toEqual([]);
+    noteDbFailure({ code: 'SQLITE_FULL' });
+    expect(recentDbFailures()).toHaveLength(1);
+    forgetDbFailures();
+    err.mockRestore();
+    await new Promise<void>((r) => server.close(() => r()));
+    rmSync(dir, { recursive: true, force: true });
   });
 });

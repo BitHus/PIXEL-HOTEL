@@ -28,7 +28,7 @@ Opens 22, 80, 443 only (port 8080 stays closed, nginx proxies to 127.0.0.1). WAR
 ```
 POCKETBARREL_HOST=<ip> DEPLOY_SERVER=1 tools/deploy.sh <git-ref>
 ```
-This also redeploys the client (as before). The server step uploads shared/ server/ and root package files to `/opt/pocketbarrel/releases/<time>`, runs `npm ci` there (builds better-sqlite3; needs build-essential and python3: `apt-get install -y build-essential python3`), points `/opt/pocketbarrel/current` at it, restarts, checks `/api/health` and rolls back to the previous release when that fails. Five releases are kept. Without `DEPLOY_SERVER=1` the script does what it did before.
+This also redeploys the client (as before). The server step uploads shared/ server/ and root package files to `/opt/pocketbarrel/releases/<time>`, runs `npm ci` there (builds better-sqlite3; needs build-essential and python3: `apt-get install -y build-essential python3`), points `/opt/pocketbarrel/current` at it, restarts, checks that `/api/health` answers with `build` = the deployed commit (29 Dec; so never set `PB_BUILD` in the env) and rolls back to the previous release when that fails; then the client is not deployed either. Five releases are kept. Without `DEPLOY_SERVER=1` the script does what it did before.
 The very first run needs the unit (step 4) installed first, so do step 4 before step 3 or the restart fails (then it just reports the failure).
 
 ### Deploy order for a SAVE_VERSION bump (O1)
@@ -43,7 +43,7 @@ systemctl enable --now pocketbarrel-backup.timer
 systemctl status pocketbarrel-server --no-pager
 curl -s http://127.0.0.1:8080/api/health
 ```
-The server runs as user `pocketbarrel`, restarts on failure (3 s, max 5 in 60 s), cannot write outside `/var/lib/pocketbarrel`.
+The server runs as user `pocketbarrel`, restarts on failure (3 s, max 5 in 60 s), cannot write outside `/var/lib/pocketbarrel`. A deploy brings the scripts of tools/ops along, NOT the unit files, the nginx file or the env: copy those by hand when they change.
 
 ## 5. nginx and certificate (as root)
 ```
@@ -64,9 +64,24 @@ REVIEW 6-9 (17 Nov): `/api/health` also returns `saveVersion`; deploy.sh compare
 
 SAVE BACKUPS PER ACCOUNT (27 Dec, server/src/saves.ts backupsToDrop): table `save_backups` keeps the newest `PB_BACKUPS_KEPT` (10) replaced saves plus the last one of each of the newest 24 hours, 14 days and 8 weeks that have one (at most 56 rows). No DB migration; rows already there stay under the same rule. Guests keep only the newest ones.
 
-`pocketbarrel-backup.timer` runs `tools/ops/backup-db.sh` daily at about 03:30 as `pocketbarrel`: sqlite `.backup` (safe while the server writes), integrity check, gzip into `PB_BACKUP_DIR`, delete files older than `PB_BACKUP_KEEP` days (14). Test: `systemctl start pocketbarrel-backup && ls -l /var/backups/pocketbarrel`; list timers: `systemctl list-timers pocketbarrel-backup.timer`.
-OFF-BOX TARGET (open, owner decides): set `PB_BACKUP_REMOTE=user@host:/path/` in `/etc/pocketbarrel.env` (rsync over ssh; the `pocketbarrel` user needs its own key) or any other target. Empty = local only, which does NOT survive losing the VPS.
-Restore: stop the server, `gunzip -c backup.sqlite.gz > /var/lib/pocketbarrel/pb.sqlite`, remove stale `pb.sqlite-wal` and `-shm`, `chown pocketbarrel:pocketbarrel`, start.
+`pocketbarrel-backup.timer` runs `tools/ops/backup-db.sh` daily at about 03:30 as `pocketbarrel` (changed 29 Dec):
+1. Room first: it needs twice the database plus `PB_BACKUP_MIN_FREE_MB` (200) free; else it fails and writes nothing.
+2. sqlite `.backup` into a `.tmp-pb-*` file (safe while the server writes), integrity check, tables there. A failed run leaves no temp file; one that was cut off is cleaned by the next run.
+3. ROW CHECK against the last good backup (`.last-good` in the backup folder: named accounts, their saves; guests do not count). Nothing left, or more than 20% and at least 3 gone = the run FAILS, the copy is kept as `pb-suspect-<time>.sqlite.gz` (newest 3, gone after 14 days once backups are good again) and no good backup is removed.
+4. gzip into `PB_BACKUP_DIR`; files older than `PB_BACKUP_KEEP` days (14) go, but the newest 7 always stay.
+Test: `systemctl start pocketbarrel-backup && ls -la /var/backups/pocketbarrel`; why did it fail: `journalctl -u pocketbarrel-backup -n 20`; timers: `systemctl list-timers pocketbarrel-backup.timer`.
+"accounts and saves collapsed": FIRST find out why (wrong `PB_DB`? an empty new file?). Do not deploy, do not delete backups. Only when the drop was meant, once: `sudo -u pocketbarrel bash -c 'set -a; . /etc/pocketbarrel.env; PB_BACKUP_ACCEPT_DROP=1 bash /opt/pocketbarrel/current/tools/ops/backup-db.sh'`.
+OFF-BOX TARGET (open, owner decides): set `PB_BACKUP_REMOTE=user@host:/path/` in `/etc/pocketbarrel.env` (rsync over ssh; the `pocketbarrel` user needs its own key) or any other target. Empty = local only, which does NOT survive losing the VPS. Until then `bash tools/backup-to-desktop.sh` on the PC is the only copy elsewhere, and only as often as somebody runs it (29 Dec: it now starts the checked server backup and fetches that file).
+
+RESTORE (29 Dec; never unpack over the live file by hand). As root on the VPS, `R=/opt/pocketbarrel/current/tools/ops/restore-db.sh`:
+- `bash $R /var/backups/pocketbarrel/pb-<time>.sqlite.gz` = CHECK ONLY: unpacks beside the live database, checks it, prints accounts, saves and the newest save of the backup and of the live one, cleans up. The server keeps running, nothing changes. REHEARSE THIS MONTHLY.
+- the same with `--swap` = the same checks, then: stop the server, move the live database (with its `-wal`) to `/var/lib/pocketbarrel/before-restore-<time>/`, move the checked copy in, start, wait for `/api/health`. When anything fails the old database goes back by itself. It refuses a backup with far fewer accounts or saves than the live one (`--accept-drop` when meant; the next backup then needs `PB_BACKUP_ACCEPT_DROP=1` once, see above).
+- Accounts deleted after the backup was made come back with it: delete them again (`adminCli delete-user`). Remove `before-restore-*` by hand when all is well. What players saved after the backup is gone from the cloud, not from their device: the game asks which one to keep.
+
+WATCHING (29 Dec). `/api/health` has `storage`: `disk` ok / low (under `PB_DISK_MIN_FREE_MB`) / unknown, `writes` ok / failing (SQLite refused a write in the last 15 minutes; the server tries a small one every minute), `backup` ok / old (no good backup for 26 hours) / unknown (`PB_BACKUP_DIR` is not in the env). Words only, everybody can read it; the numbers are in the log. The plain answer stays 200; `/api/health?strict=1` answers 503 when one of them is wrong: point a pinger at that one.
+- `.github/workflows/health-watch.yml` asks it every 6 hours and checks that both certificates are good for 14 more days; a red run is a mail from GitHub. OFF until the repository variable `HEALTH_WATCH` = `1`.
+- Certificates (once, on the VPS): `systemctl list-timers | grep -i certbot` and `certbot renew --dry-run`.
+- Errors that repeat: `journalctl -u pocketbarrel-server --since -1day | grep -E "step failed|server error|disk:"`.
 
 ## 8. Admin: new password for a user
 No email reset exists. On the VPS as the pocketbarrel user (or root):
@@ -134,7 +149,7 @@ FIX (OWNER ONLY, registrar login): in the Registrar.eu panel set DNS records: A 
 Cause confirmed: the domain was blocked at the registrar (Registrar.eu via mijn.host) for a FAILED CONTACT VERIFICATION; nameservers sat on VERIFY1-3.REGISTRAR.EU (parking, 410). The owner re-verified the contact (the first links said 'invalid or already used': mail scanners had consumed them; a fresh mail opened in a private window worked) and set the nameservers to ns1-3.mijn.host. DNS A records point to 149.245.246.67. The VPS never failed. Then: DB backup (/var/backups/pocketbarrel/pb-20261202-055350-predeploy.sqlite), `DEPLOY_SERVER=1 tools/deploy.sh eee6b12` (server release 20261202-055346, SAVE 53 on both), site 200, www 301, /api/health 200 saveVersion 53. NOTE: watch the domain's contact-verification mail in future registrar changes.
 
 ## AUTO DEPLOY (prepared 3 Dec, owner said yes; NOT active until the PC steps are done)
-Workflow `.github/workflows/deploy-pocketbarrel.yml`: every push to main runs `npm run check`, then `tools/deploy.sh` (client, published atomically by tools/ops/publish-client.sh; the server too, after a DB backup, when the SAVE_VERSION differs or server/, shared/ or the package files changed since the LIVE server's build, U2 14 Dec, NOTES U1 + U2; manual run: Actions > Deploy to pocketbarrel.com > Run workflow, server auto/yes/no). Without the secrets it skips and stays green. The key never enters a cloud session or the repo.
+Workflow `.github/workflows/deploy-pocketbarrel.yml`: every push to main runs `npm run check`, then `tools/deploy.sh` (client, published atomically by tools/ops/publish-client.sh; the server too, after a DB backup, when the SAVE_VERSION differs or server/, shared/, tools/ops or the package files changed since the LIVE server's build, U2 14 Dec, NOTES U1 + U2; manual run: Actions > Deploy to pocketbarrel.com > Run workflow, server auto/yes/no). Without the secrets it skips and stays green. The key never enters a cloud session or the repo.
 PC steps (once, about 5 minutes):
 1. New key, only for deploys: `ssh-keygen -t ed25519 -N "" -C pb-deploy -f ~/.ssh/pb_deploy`
 2. Allow it on the VPS: `ssh-copy-id -i ~/.ssh/pb_deploy.pub root@<ip>` (or append the .pub line to /root/.ssh/authorized_keys)
