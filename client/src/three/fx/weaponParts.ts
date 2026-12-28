@@ -48,8 +48,7 @@ const guardArm = (h: Hue, s: number, reach: number, lift: number): ToolPart =>
   p(h, bar([[s * 0.1, -0.34, 0.085, 0.11, 0.9], [s * reach * 0.8, -0.34 + lift, 0.07, 0.09, 1], [s * reach, -0.34 + lift, 0.12, 0.13, 1.1], [s * (reach + 0.1), -0.34 + lift, 0.07, 0.08, 1.2]]));
 
 /** An axe head to side `s`: three upright rows of points [x, foot, top] from the eye out, then the ground edge, bowed out by `bow`. */
-function axeHead(s: 1 | -1, eye: readonly [number, number, number], mid: readonly [number, number, number], grind: readonly [number, number, number], edge: readonly [number, number, number], bow: number, face: Hue, rim: Hue, glow?: number): ToolPart[] {
-  const N = 6;
+function axeHead(s: 1 | -1, eye: readonly [number, number, number], mid: readonly [number, number, number], grind: readonly [number, number, number], edge: readonly [number, number, number], bow: number, face: Hue, rim: Hue, glow?: number, N = 6): ToolPart[] {
   const row = (r: readonly [number, number, number], half: number, curve: number, shade: number) => Array.from({ length: N + 1 }, (_, i) => {
     const t = i / N;
     return [s * (r[0] + curve * (1 - (2 * t - 1) ** 2)), r[1] + (r[2] - r[1]) * t, half, shade * (0.9 + 0.2 * t)] as const;
@@ -152,7 +151,7 @@ const BUILD: Readonly<Record<WeaponId, () => ToolPart[]>> = {
   // Two dark moons, a cold edge, a thorn of bone on top.
   gravemoon_axe: () => [
     ...haft(-1.34, 1.0, 0.11, EDGE, [C.dusk, '#3f3a52']),
-    ...([1, -1] as const).flatMap((s) => axeHead(s, [0.1, 0.5, 0.92], [0.28, 0.46, 0.96], [0.46, 0.0, 1.42], [0.56, -0.1, 1.52], 0.24, DUSK, [C.cyan, '#8fe3ea'], 0.35)),
+    ...([1, -1] as const).flatMap((s) => axeHead(s, [0.1, 0.5, 0.92], [0.28, 0.46, 0.96], [0.46, 0.0, 1.42], [0.56, -0.1, 1.52], 0.24, DUSK, [C.cyan, '#8fe3ea'], 0.35, 5)),
     p(DARK, block(0.34, 0.54, 0.34, 0.08), [0, 0.71, 0]),
     thorn(BONE, 0.9, 0.06, 0.5, 0.1, 0, 0),
     collar(EDGE, 0.36, 0.17), binding(PURPLE, 0.15, ...LONG),
