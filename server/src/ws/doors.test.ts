@@ -267,6 +267,34 @@ describe('a closed door never stops a report', () => {
       expect(await b.c.next('mute_state')).toEqual({ t: 'mute_state', sid: a.sid, on: true });
     });
   }
+  it('both walk on to the same square: a room line still brings its own text and room, a line of someone else brings none', async () => {
+    await start();
+    const ann = await player('Ann');
+    const bob = await player('Bob');
+    const cat = await player('Cat');
+    door(ann.id, 'open');
+    const a = await online(ann.token, roomOf('Ann'));
+    const b = await online(bob.token, roomOf('Ann'));
+    const c = await online(cat.token, roomOf('Ann'));
+    const heard = async (from: Client, text: string) => {
+      from.send({ t: 'chat', text });
+      return ((await b.c.next('chat', (m) => m.t === 'chat' && m.text === text)) as Extract<LiveServerMessage, { t: 'chat' }>).lineId;
+    };
+    const rude = await heard(a.c, 'you are all silly');
+    const other = await heard(c.c, 'lovely room');
+    now += 10_000;
+    for (const x of [a, c, b]) {
+      x.c.send({ t: 'join', space: 'square', look });
+      await x.c.next('space_state', (m) => m.t === 'space_state' && m.space === 'square');
+    }
+    await heard(a.c, 'nice weather');
+    expect(await reported(b.c, a.sid, other)).toEqual({ t: 'reported', sid: a.sid });
+    expect(listReports(db)[0]).toMatchObject({ space: 'square', target: 'Ann', note: '' });
+    db.prepare('DELETE FROM reports').run();
+    expect(await reported(b.c, a.sid, rude)).toEqual({ t: 'reported', sid: a.sid });
+    expect(listReports(db)[0]).toMatchObject({ space: roomOf('Ann'), reporter: 'Bob', target: 'Ann', note: 'you are all silly' });
+    expect(listReports(db)[0]!.context.map((l) => l.text)).toEqual(['you are all silly', 'lovely room']);
+  });
   it('only who was in the room with them, and only for 5 minutes', async () => {
     await start();
     const ann = await player('Ann');

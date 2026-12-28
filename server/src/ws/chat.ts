@@ -74,20 +74,24 @@ export function createLiveChat(deps: {
   const leftRooms = new Map<number, LeftRoom[]>();
 
   /** A member of the asker's space now, one that left it less than LIVE_REPORT_LEFT_MS ago, or one from a room the asker left that lately. */
-  const findMet = (c: ChatConn, sid: number, t: number): { sid: number; accountId: number; space: string; lines: readonly Line[] } | null => {
-    if (sid === c.sid) return null;
+  function* allMet(c: ChatConn, sid: number, t: number): Generator<{ sid: number; accountId: number; space: string; lines: readonly Line[] }> {
+    if (sid === c.sid) return;
     const id = c.space?.def.id;
     if (id !== undefined) {
       const met = (accountId: number) => ({ sid, accountId, space: id, lines: recent.get(id) ?? [] });
-      for (const o of deps.conns()) if (o.sid === sid && o !== c && o.accountId !== null && o.space === c.space) return met(o.accountId);
+      for (const o of deps.conns()) if (o.sid === sid && o !== c && o.accountId !== null && o.space === c.space) yield met(o.accountId);
       const g = gone.get(id)?.find((x) => x.sid === sid && t - x.at <= LIVE_REPORT_LEFT_MS);
-      if (g && g.accountId !== c.accountId) return met(g.accountId);
+      if (g && g.accountId !== c.accountId) yield met(g.accountId);
     }
     for (const r of c.accountId === null ? [] : (leftRooms.get(c.accountId) ?? [])) {
       const accountId = t - r.at <= LIVE_REPORT_LEFT_MS ? r.people.get(sid) : undefined;
-      if (accountId !== undefined && accountId !== c.accountId && exists.get(accountId)) return { sid, accountId, space: r.space, lines: r.lines };
+      if (accountId !== undefined && accountId !== c.accountId && exists.get(accountId)) yield { sid, accountId, space: r.space, lines: r.lines };
     }
-    return null;
+  }
+  /** Where they met: the place the reported line was said in (both may have walked on together since), else the first one. */
+  const findMet = (c: ChatConn, sid: number, t: number, lineId?: number) => {
+    const met = [...allMet(c, sid, t)];
+    return (lineId === undefined ? undefined : met.find((o) => chatLine(db, lineId, o.space, o.accountId) !== null)) ?? met[0] ?? null;
   };
 
   return {
@@ -128,7 +132,7 @@ export function createLiveChat(deps: {
 
     report(c, m, t) {
       if (c.accountId === null) return send(c, { t: 'error', code: 'not_in_space' });
-      const o = findMet(c, m.sid, t);
+      const o = findMet(c, m.sid, t, m.lineId);
       if (!o) return send(c, { t: 'error', code: c.space ? 'no_member' : 'not_in_space' });
       if (!reportsPerAccount.take(String(c.accountId), t) || !reportsPerDay.take(String(c.accountId), t)) return; // quiet: a report flood is dropped
       const id = o.space;
