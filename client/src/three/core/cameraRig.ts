@@ -3,7 +3,7 @@
 // between ISO_ZOOM_MIN and ISO_ZOOM_MAX, and the camera follows the avatar only as far as needed.
 import { holdZoomVisit, startZoomVisit, zoomVisitStep, type ZoomVisit } from './zoomVisit.ts';
 import * as THREE from 'three';
-import { cameraSnap, followShared, rememberYaw, sessionYaw, yawSync } from './cameraPrefs.ts';
+import { cameraSnap, followShared, releaseYaw, rememberYaw, sessionYaw, yawSync } from './cameraPrefs.ts';
 import { cameraOffset, clampZoom, DRAG_TURN_RAD_PER_PX, FOLLOW_DEADZONE, followTarget, frameZoom, ISO_DISTANCE, ISO_VIEW_H, ISO_YAW0, panGround, spanZoomFloor, turnAbout } from './isoCamera.ts';
 import type { FishShot } from '../game/fishShot.ts';
 import { FREE_BOTTOM, freeArea, PHONE_MAX_W, STACK_H } from './freeArea.ts';
@@ -355,7 +355,9 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       yawCtl.reset(homeYaw ?? ISO_YAW0);
       settleAt = null;
       settleTurn = true; // T15D-6: the compass view settles like a turn (it framed the room in the lower half with sky above)
-      keep();
+      // The place's first view is lent, never the player's own turn: the next place opens at its own first view (play test 28 Dec).
+      releaseYaw(me);
+      ownYaw = homeYaw === null ? null : sessionYaw();
       if (look.on) {
         look = FREE_LOOK_OFF;
         recentring = home !== null;

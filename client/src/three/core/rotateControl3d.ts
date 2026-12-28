@@ -4,7 +4,7 @@
 // It only calls the camera's resetYaw (a room rig, a run or the realm camera); no rules here, no loop of its own: tick() runs in the frame loop.
 import { el } from '../../ui/dom.ts';
 import { ISO_YAW0 } from './isoCamera.ts';
-import { compassShown } from './compassShow.ts';
+import { compassShown, compassStale } from './compassShow.ts';
 import './rotateControl3d.css';
 
 /** What the control drives: the camera of the room, the crypt, the mine or the realm. */
@@ -18,7 +18,7 @@ export interface YawTarget {
 }
 
 export interface RotateControl3d {
-  /** Frame loop: moves the compass needle (writes only when the yaw changed). */
+  /** Frame loop: moves the compass needle (writes only when the yaw or the place's first view changed). */
   tick(): void;
   root: HTMLElement;
 }
@@ -53,17 +53,18 @@ export function setupRotateControl3d(ui: HTMLElement, target: () => YawTarget): 
   window.setInterval(place, 400);
   window.addEventListener('resize', place);
 
-  let shown = Number.NaN;
+  let shown: { yaw: number; home: number } | null = null;
   let turned: boolean | null = null;
   return {
     root,
     tick() {
       const t = target();
       const y = t.yaw;
-      if (Math.abs(y - shown) < 0.002) return;
-      shown = y;
+      const home = t.homeYaw ?? ISO_YAW0;
+      if (!compassStale(shown, y, home)) return;
+      shown = { yaw: y, home };
       // CALM SCREEN 20 DEC: the compass only shows while the view is turned off its first view (a tap there would do nothing).
-      const on = compassShown(y, t.homeYaw ?? ISO_YAW0);
+      const on = compassShown(y, home);
       if (on !== turned) {
         turned = on;
         root.classList.toggle('rot3d-home', !on);

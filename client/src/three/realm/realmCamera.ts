@@ -2,7 +2,7 @@
 // 30 degrees down, 45 degrees plus quarter turns), locked on the avatar in 3D (it follows the avatar up hills and towers, eased, unlike
 // the flat room rig core/cameraRig.ts), PC turns in quarter steps, pinch and wheel zoom.
 import * as THREE from 'three';
-import { cameraSnap, followShared, rememberYaw, sessionYaw, yawSync } from '../core/cameraPrefs.ts';
+import { cameraSnap, followShared, releaseYaw, rememberYaw, sessionYaw, yawSync } from '../core/cameraPrefs.ts';
 import { cameraOffset, clampZoom, panGround, DRAG_TURN_RAD_PER_PX, ISO_DISTANCE, ISO_VIEW_H } from '../core/isoCamera.ts';
 import { FREE_LOOK_OFF, freeLookPan, freeLookStep } from '../core/freeLook.ts';
 import { dampK, GLIDE_REST_MS, stepGlide, trackGlide } from '../core/mouseFeel.ts';
@@ -113,7 +113,7 @@ export function createRealmCamera(start: THREE.Vector3): VoxelCamera {
       follow();
       yawCtl.reset();
       endLook();
-      keep();
+      releaseYaw(me); // the first view is nobody's own turn: the next place opens at its own (core/cameraPrefs.ts)
     },
     snapNow() {
       follow();

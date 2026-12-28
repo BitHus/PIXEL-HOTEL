@@ -67,4 +67,23 @@ describe('a place yaw stays local (H2)', () => {
     settle(rig);
     expect(sessionYaw()).not.toBeCloseTo(ISO_YAW0, 3);
   });
+  it('PLAY TEST 28 DEC: a compass tap lets the own turn go, so the next place opens at its own first view', () => {
+    rememberYaw(ISO_YAW0);
+    const rig = createCameraRig({ x: 0, z: 0 });
+    rig.setHomeYaw(-0.6);
+    rig.turn(1);
+    settle(rig);
+    expect(hasChosenYaw()).toBe(true);
+    rig.resetYaw();
+    settle(rig);
+    expect(rig.yaw).toBeCloseTo(-0.6, 3);
+    expect(hasChosenYaw()).toBe(false);
+    expect(sessionYaw()).toBeCloseTo(ISO_YAW0, 5);
+    rig.setHomeYaw(null);
+    settle(rig);
+    expect(Math.cos(rig.yaw - ISO_YAW0)).toBeCloseTo(1, 5);
+    // a turn after it counts again
+    rig.turn(1);
+    expect(hasChosenYaw()).toBe(true);
+  });
 });
