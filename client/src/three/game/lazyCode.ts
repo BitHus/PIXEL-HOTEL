@@ -36,7 +36,7 @@ export function quietMoment(calm: () => boolean, maxMs = PLACE_WAIT_MS): Promise
 
 /** One after the other, in the order a player gets there, each at a quiet moment (running new code takes a phone a few frames); a failed one is
  *  fetched again when the player goes there. */
-export async function fetchPlaces(quiet: () => Promise<void> = async () => {}, places: Readonly<Record<string, () => Promise<unknown>>> = { furniture: loadPlaygroundFurniture, ...placeCode }): Promise<void> {
+export async function fetchPlaces(quiet: () => Promise<void> = async () => {}, places: Readonly<Record<string, () => Promise<unknown>>> = { ...placeCode, furniture: loadPlaygroundFurniture }): Promise<void> {
   for (const get of Object.values(places)) {
     await quiet();
     await get().catch(() => undefined);
