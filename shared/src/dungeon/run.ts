@@ -56,7 +56,7 @@ import { pairUp } from './duos.ts';
 import { startPacks, type PackState } from './fight2Packs.ts';
 import type { FoeMove, FoeMoveKind } from './foeMoves.ts';
 import { floorShrine, type BoonId, type ShrineState } from './shrine.ts';
-import type { BossState } from './bossPhases.ts';
+import { watcherSeed, type BossState } from './bossPhases.ts';
 import { floorTraps, type TrapKind, type TrapState } from './traps.ts';
 import { startCacheFloor, type CacheState } from './caches.ts';
 import type { MineShaft, ShaftId } from './mineShafts.ts';
@@ -709,6 +709,8 @@ export interface DungeonRun {
   ironSkinFloor?: number;
   /** D17 CRYPT 3 (life runs started with the switches): the Bone King fights in phases (bossPhases.ts); this floor's traps (traps.ts). */
   bossPhases?: true;
+  /** THE STONE WATCHER (bossPhases.ts; config WATCHER_ENABLED): set on a trip whose boss is him instead of the king. */
+  watcher?: true;
   traps?: TrapState;
   /** CRYPT COUNTED CACHES (caches.ts, life runs started with CACHES_ENABLED): this floor's cache count and the items kept on death. */
   caches?: CacheState;
@@ -854,6 +856,8 @@ export interface NewRunOptions {
   life?: boolean;
   /** D17 CRYPT 3 (life runs only): false = no boss phases / no traps for this run (missing = the config switches). The simulation's old columns. */
   bossPhases?: boolean;
+  /** THE STONE WATCHER (life runs with fight2): true = the seed may pick him as the boss (bank.ts startRun passes WATCHER_ENABLED; missing = always the king). */
+  watcher?: boolean;
   traps?: boolean;
   /** Counted caches (life runs) / the mine floor tally (cave runs): false = off for this run (missing = the config switches). The simulation's 'before' columns. */
   caches?: boolean;
@@ -944,7 +948,7 @@ function withLife(run0: DungeonRun, o: NewRunOptions): DungeonRun {
   // D23: floor 1's shrine (its own rng; not solid, so nothing else moves).
   const shrine = floorShrine(o.seed, 1, s.plan, s.smash, []);
   // D17 CRYPT 3: the king's phases and floor 1's traps (their own rng; not solid, so nothing else moves).
-  const phases = BOSS_PHASES_ENABLED && o.bossPhases !== false ? { bossPhases: true as const } : {};
+  const phases = BOSS_PHASES_ENABLED && o.bossPhases !== false ? { bossPhases: true as const, ...(o.watcher && o.fight2 && watcherSeed(o.seed) ? { watcher: true as const } : {}) } : {};
   const traps = TRAPS_ENABLED && o.traps !== false ? { traps: floorTraps(o.seed, 1, s.plan, s.smash, shrine ?? undefined, run.tier) } : {};
   // Counted caches: floor 1's chests + the carved stash (no rng).
   const caches = CACHES_ENABLED && o.caches !== false ? { caches: startCacheFloor(undefined, 1, s.plan.chests, s.smash.stash) } : {};

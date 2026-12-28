@@ -45,6 +45,32 @@ function layDown(o: THREE.Object3D): void {
 /** The floor height a fallen piece's lowest point rests at (world units; just over the floor tiles). */
 const DEBRIS_REST_Y = 0.015;
 
+const at = new THREE.Vector3();
+/** 28 Dec: a piece of a skinned body (the Stone Watcher's rags and cloak) as it hangs right now: a plain mesh round its own middle, seen from his
+ *  front, so it can tumble and lie down like the king's armour. */
+function bakeSkin(c: THREE.SkinnedMesh, yaw: number, out: THREE.Group): void {
+  c.skeleton.update();
+  const p = c.geometry.getAttribute('position');
+  const flat = new Float32Array(p.count * 3);
+  const back = new THREE.Matrix4().makeRotationY(-yaw);
+  const box = new THREE.Box3();
+  for (let i = 0; i < p.count; i++) {
+    c.getVertexPosition(i, at).applyMatrix4(c.matrixWorld).applyMatrix4(back);
+    box.expandByPoint(at);
+    at.toArray(flat, i * 3);
+  }
+  const mid = box.getCenter(new THREE.Vector3());
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(flat, 3));
+  g.setAttribute('color', c.geometry.getAttribute('color').clone());
+  g.setIndex(c.geometry.index!.clone());
+  g.translate(-mid.x, -mid.y, -mid.z);
+  g.computeVertexNormals();
+  out.add(new THREE.Mesh(g, (c.material as THREE.Material).clone()));
+  out.position.copy(mid.applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw));
+  out.rotation.set(0, yaw, 0);
+}
+
 export class Boss3d {
   private readonly group = new THREE.Group();
   private readonly rings: THREE.InstancedMesh;
@@ -103,9 +129,11 @@ export class Boss3d {
           add(c, own);
         }
       };
-      add(joint, copy);
+      const skin = joint.children.find((c) => c instanceof THREE.SkinnedMesh);
+      if (!skin) add(joint, copy);
       copy.userData.lies = joint.userData.lies;
-      joint.matrixWorld.decompose(copy.position, copy.quaternion, copy.scale);
+      if (skin) bakeSkin(skin, model.rotation.y, copy);
+      else joint.matrixWorld.decompose(copy.position, copy.quaternion, copy.scale);
       this.group.add(copy);
       const out = Math.atan2(copy.position.x - model.position.x, copy.position.z - model.position.z) + (i % 2 ? 0.5 : -0.5);
       // OPEN VISUALS 18 Dec: a piece thrown backwards landed behind him, hidden by his own body and cloak; they now always fall toward
@@ -133,7 +161,7 @@ export class Boss3d {
         if (j) j.visible = false;
       }
       const b = e.boss;
-      if (!b.move || b.move === 'melee' || e.windupMs <= 0 || !run) continue;
+      if (!b.move || b.move === 'melee' || b.move === 'sweep' || e.windupMs <= 0 || !run) continue;
       const k = windupProgressOf(run, e);
       const spots = b.move === 'slam' ? [b.at ?? e] : (b.spots ?? []);
       const rad = (b.move === 'slam' ? BOSS_SLAM_RADIUS_PX : BOSS_RAIN_RADIUS_PX) / U;

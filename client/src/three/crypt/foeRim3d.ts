@@ -19,12 +19,13 @@ export class FoeRim3d {
   private readonly mat = new THREE.MeshBasicMaterial({ color: PALE, side: THREE.BackSide, fog: false, toneMapped: false });
 
   constructor(private readonly root: THREE.Object3D) {
+    const wide = WIDE * ((root.userData.rimScale as number | undefined) ?? 1); // a body that is scaled up from its file says so
     this.mat.onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader
-        .replace('#include <begin_vertex>', `vec3 transformed = position + normalize(normal) * ${WIDE};`)
+        .replace('#include <begin_vertex>', `vec3 transformed = position + normalize(normal) * ${wide.toFixed(5)};`)
         .replace('#include <project_vertex>', `vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);\n  mvPosition.z -= ${BEHIND};\n  gl_Position = projectionMatrix * mvPosition;`);
     };
-    this.mat.customProgramCacheKey = () => 'foe-rim1';
+    this.mat.customProgramCacheKey = () => `foe-rim1|${wide.toFixed(5)}`;
   }
 
   private build(): THREE.Mesh[] {

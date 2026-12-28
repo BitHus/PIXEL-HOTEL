@@ -32,7 +32,7 @@ export const BOSS_PATTERN: { readonly 2: readonly BossMoveId[]; readonly 3: read
   2: ['slam', 'melee'],
   3: ['rain', 'melee', 'slam'],
 };
-export type BossMoveId = 'melee' | 'slam' | 'rain';
+export type BossMoveId = 'melee' | 'slam' | 'rain' | 'sweep';
 /** Phase 3 waits this share of his attack cooldown between moves (he is angrier). */
 export const BOSS_P3_COOLDOWN_MULT = 0.85;
 /** SLAM: a ring around the spot he stands on; it hits within this radius (px) after the wind-up. Walk out (80 px/s: 88 px in the
@@ -48,6 +48,25 @@ export const BOSS_RAIN_RADIUS_PX = 26;
 export const BOSS_RAIN_SPREAD_PX = 48;
 export const BOSS_RAIN_REACH_PX = 160;
 export const BOSS_RAIN_HIT: readonly [number, number] = [4, 6];
+
+// ---- THE STONE WATCHER (28 Dec, manager; Codex advice 649 points 3 to 9) ----
+// The second fighter of the boss floor: the king's hp, xp, speed, phases, openings and loot (his enemy kind stays 'bone_king', so the Book, the
+// prizes and the tiers count him too), but two blows of his own in EVERY phase: the slam above and a sweep. Only in runs started with run.watcher.
+/** Kill switch: false = new crypt runs never meet him. */
+export const WATCHER_ENABLED = true;
+/** One in this many crypt trips (by the run's seed) has him instead of the king. */
+export const WATCHER_ONE_IN = 3;
+/** SWEEP: one arm through the cone of a skeleton's sweep (SWEEP_REACH_PX, SWEEP_ARC_DEG). It turns with you until the lock, then the way is fixed:
+ *  walk behind his arm or roll. Starts from ATTACK_REACH like his slam. Parry makes it longer, like the king's blow. */
+export const WATCHER_SWEEP_WINDUP_MS = 900;
+export const WATCHER_SWEEP_LOCK_MS = 600;
+export const WATCHER_SWEEP_HIT: readonly [number, number] = [5, 7];
+/** His blows per phase, in turn. */
+export const WATCHER_PATTERN: { readonly 1: readonly BossMoveId[]; readonly 2: readonly BossMoveId[]; readonly 3: readonly BossMoveId[] } = {
+  1: ['slam', 'sweep'],
+  2: ['sweep', 'sweep', 'slam'],
+  3: ['slam', 'sweep'],
+};
 
 // ---- TRAPS WITH A WARNING ----
 /** Traps per floor (index floor - 1, the last value for deeper floors): spike plates and dart walls. */

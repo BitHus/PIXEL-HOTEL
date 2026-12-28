@@ -97,7 +97,9 @@ interface MobView {
   /** 24 Dec: its attack between the rule's steps: wind-up, swing, way back (mobs/wire.ts). */
   beat: Beat;
   /** The Bone King's last move, kept through its follow-through. */
-  act?: 'melee' | 'slam' | 'rain';
+  act?: 'melee' | 'slam' | 'rain' | 'sweep';
+  /** The Bone King standing in for the Stone Watcher, whose file is not here yet: he is drawn anew when it is. */
+  standIn?: boolean;
   /** C6: when the leap left the floor (s; -9 = on the floor). */
   airAt: number;
   head?: THREE.Object3D | null;
@@ -290,11 +292,20 @@ export class CryptMobs3d {
       if (e.hp <= 0) continue;
       alive.add(e.id);
       let v = this.mobs.get(e.id);
+      if (v?.standIn && cryptSkins.stone_watcher) {
+        this.group.remove(v.root);
+        v.rim?.dispose();
+        v.bar.dispose();
+        v.mob?.dispose();
+        this.mobs.delete(e.id);
+        v = undefined;
+      }
       if (!v) {
         // C-C ELDER (shared elders.ts): the mob's elite look (outline + circling gold embers, mobs/createMob.ts) and a bigger body.
         // 24 Dec: the boss is the Bone King or The Last Pour, by the trip's seed (bossLook.ts).
         const boss = e.kind === 'bone_king' && !e.mimic ? bossLookOf(run) : null;
-        const kind = boss?.kind ?? mobKindOf(e, false);
+        const standIn = boss?.kind === 'stone_watcher' && !cryptSkins.stone_watcher;
+        const kind = standIn ? 'bone_king' : (boss?.kind ?? mobKindOf(e, false));
         const mob = BLOCKY_MOBS ? createMob(kind, { seed: e.id, ...(boss ? { finish: boss.finish } : {}), small: e.kind === 'ooze_bit', ...(e.elder ? { elite: true } : {}), ...(run.fight2 ? { hurtTone: 'white' as const, standout: true } : {}) }, cryptSkins[kind]) : undefined;
         const root = mob ? mob.root : buildEnemy(e.kind, e.mimic);
         const size = (e.elder ? ELDER_SCALE : 1) * (run.fight2 ? FIGHT2_SCALE : 1);
@@ -331,7 +342,7 @@ export class CryptMobs3d {
         // 24 Dec: the plain ring of the later kinds lies on the floor too, under the bodies (it was painted over them).
         if (run.fight2 && !honest) tell.ground.traverse((o) => { if (o instanceof THREE.Mesh) (o.material as THREE.Material).depthTest = true; });
         if (foeMoveKind(run, e)) tell.ground.scale.setScalar(0); // C6: its own shape lies on the floor (foeTells3d.ts)
-        v = { root, body, wings: [body.getObjectByName('wingL'), body.getObjectByName('wingR')].filter((w): w is THREE.Object3D => !!w), mats, base: mats.map((m) => m.emissive.clone()), bar, tag, x: e.x / U, z: e.y / U, hitAt: -9, kind: e.kind, top, tell, kx: 0, kz: 0, mob, sleep: foeAsleep(run, e) ? 1 : 0, beat: new Beat(), airAt: -9, sx: 0, sz: 0, rim: mob && run.fight2 ? new FoeRim3d(mob.root) : null };
+        v = { root, body, wings: [body.getObjectByName('wingL'), body.getObjectByName('wingR')].filter((w): w is THREE.Object3D => !!w), mats, base: mats.map((m) => m.emissive.clone()), bar, tag, x: e.x / U, z: e.y / U, hitAt: -9, kind: e.kind, top, tell, kx: 0, kz: 0, mob, sleep: foeAsleep(run, e) ? 1 : 0, beat: new Beat(), airAt: -9, sx: 0, sz: 0, rim: mob && run.fight2 ? new FoeRim3d(mob.root) : null, ...(standIn ? { standIn } : {}) };
         this.mobs.set(e.id, v);
         this.group.add(root);
       }
@@ -374,7 +385,7 @@ export class CryptMobs3d {
       if (v.root.visible) this.shade.spot(v.root.position.x, v.root.position.z, (v.mob?.radius ?? 0.35) * v.root.scale.x, up + (e.kind === 'bat' ? 0.6 : e.kind === 'bite_book' ? 0.3 * (1 - v.sleep) : 0));
       // D11: beyond the light, an awake enemy in sight shows two glinting eyes (darkEyes.ts) that look at the avatar.
       if (eyesShown < EYES_MAX && !asleep && eyesInDark(run, e, v.root.visible, inSight, { x: avatar.x * U, y: avatar.z * U })) this.eyePair(eyesShown++, v, e.id, t, avatar);
-      const ownRing = e.boss?.move === 'slam' || e.boss?.move === 'rain' || e.ringing === true; // boss3d.ts draws where those land; a bell hurts nobody
+      const ownRing = e.boss?.move === 'slam' || e.boss?.move === 'rain' || e.boss?.move === 'sweep' || e.ringing === true; // boss3d.ts (the sweep: foeTells3d.ts) draws where those land; a bell hurts nobody
       v.tell.update(v.root.visible && !ownRing ? e.windupMs : 0, t, !v.root.visible || ownRing || ((e.staggerMs ?? 0) > 0 && e.kind !== 'bone_king'));
       const reel = Math.max(e.staggerMs ?? 0, e.boss?.staggerMs ?? 0);
       if (e.kind === 'bone_king') {

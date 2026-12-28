@@ -71,7 +71,7 @@ import {
 const RUNS = Number(process.argv[2] ?? 1000);
 const ROUNDS: DungeonRoundId[] = process.argv[3] ? [Number(process.argv[3]) as DungeonRoundId] : [1, 2];
 /** L7: `dodge-only` as the third argument prints just the L7 table. */
-const ONLY_DODGE = process.argv[4] === 'dodge-only' || process.argv[4] === 'crypt2-only' || process.argv[4] === 'crypt3-only' || process.argv[4] === 'caches-only' || process.argv[4] === 'runes-only' || process.argv[4] === 'depth-only' || process.argv[4] === 'elders-only' || process.argv[4] === 'elder-tier-only' || process.argv[4] === 'fight2-only' || process.argv[4] === 'tiers-only';
+const ONLY_DODGE = process.argv[4] === 'dodge-only' || process.argv[4] === 'crypt2-only' || process.argv[4] === 'crypt3-only' || process.argv[4] === 'caches-only' || process.argv[4] === 'runes-only' || process.argv[4] === 'depth-only' || process.argv[4] === 'elders-only' || process.argv[4] === 'elder-tier-only' || process.argv[4] === 'watcher-only' || process.argv[4] === 'fight2-only' || process.argv[4] === 'tiers-only';
 /** CRYPT TIERS: `tiers` / `tiers-only` adds the ordinary crypt against tier I to V section. */
 const TIERS_SIM = process.argv[4] === 'tiers' || process.argv[4] === 'tiers-only';
 /** C-C ELDERS: `elders` / `elders-only` adds the without / with elders section. */
@@ -844,6 +844,50 @@ if (FIGHT2_SIM) {
         console.log(
           `${String(level).padEnd(8)}${row((x) => pct(x.left / RUNS), 6).padStart(25)}   ${row((x) => (x.fightMs / Math.max(1, x.fights) / 1000).toFixed(2), 5).padStart(31)}   ${row((x) => (x.fights / RUNS).toFixed(1), 5).padStart(28)}   ${row((x) => (x.ms / RUNS / 60000).toFixed(1), 4).padStart(24)}   ${row((x) => num(x.value / RUNS), 5).padStart(28)}   ${(pk.packs / RUNS).toFixed(1).padStart(9)}  ${(pk.packSize / Math.max(1, pk.packs)).toFixed(1).padStart(4)}  ${(pk.wakes / RUNS).toFixed(1).padStart(4)}  ${(pk.rooms / RUNS).toFixed(1).padStart(7)}  ${(pk.roomMs / Math.max(1, pk.rooms) / 1000).toFixed(1).padStart(6)}`,
         );
+      }
+    }
+  }
+}
+
+// ---------- THE STONE WATCHER (argument `watcher-only`): the live crypt with ALWAYS the king against ALWAYS the watcher on the same seeds, with
+// a bot that never rolls and one that rolls. Gate: he is as hard as the king, whose place he takes on one trip in WATCHER_ONE_IN.
+//   npm run simulate:dungeon -- 300 2 watcher-only 5,8,12 ----------
+if (process.argv[4] === 'watcher-only') {
+  const levels = (process.argv[5] ?? '1,5,8,12').split(',').map(Number);
+  console.log(`\n=== STONE WATCHER vs BONE KING, live crypt, bare gear, no potions, 500 ms bot, ${RUNS} runs per cell ===`);
+  console.log('level  bot     boss      survive  boss met  won when met  hp lost to him  fight s  value/run');
+  for (const level of levels) {
+    let xp = 0;
+    while (levelForXp(xp) < level) xp += 5;
+    for (const rolls of [false, true]) {
+      for (const watcher of [false, true]) {
+        const a = { left: 0, met: 0, won: 0, hurt: 0, ms: 0, value: 0 };
+        for (let i = 1; i <= RUNS; i++) {
+          const rng = seededRng(i * 7 + 500);
+          let run = newRun({ seed: i, round: 2, xp, gear: [], potions: 0, dodge: true, mobs: true, life: true, runes: true, runeOneFloor: true, moodRules: true, elders: true, fight2: true, mobs2: true, duos: true, foeMoves: true, varied: true, library: true });
+          if (watcher) run = { ...run, watcher: true };
+          const bot: BotState = { goal: null };
+          let from = -1;
+          while ((run.status === 'active' || run.status === 'exit_choice') && run.timeMs < MAX_RUN_MS) {
+            const roll = rolls ? (dodgeInput(run, 500) ?? moveDodge(run, 500)) : null;
+            if (roll) bot.goal = null;
+            const boss = run.enemies.find((e) => e.kind === 'bone_king')?.id;
+            run = step(run, roll ? [roll] : botInputs(run, bot), 500, rng);
+            for (const e of run.events) {
+              if (boss === undefined) continue;
+              if (from < 0 && (e.t === 'windup' || e.t === 'hit') && e.enemyId === boss) from = run.timeMs;
+              if (e.t === 'enemy_hit' && e.enemyId === boss) a.hurt += e.damage;
+              if (e.t === 'kill' && e.enemyId === boss) {
+                a.won++;
+                a.ms += run.timeMs - from;
+              }
+            }
+          }
+          if (from >= 0) a.met++;
+          if (run.status === 'left') a.left++;
+          a.value += bagValue(run.banked);
+        }
+        console.log(`${String(level).padEnd(7)}${(rolls ? 'rolls' : 'plain').padEnd(8)}${(watcher ? 'watcher' : 'king').padEnd(10)}${pct(a.left / RUNS).padStart(7)}  ${String(a.met).padStart(8)}  ${pct(a.won / Math.max(1, a.met)).padStart(12)}  ${(a.hurt / Math.max(1, a.met)).toFixed(1).padStart(14)}  ${(a.ms / Math.max(1, a.won) / 1000).toFixed(1).padStart(7)}  ${num(a.value / RUNS).padStart(9)}`);
       }
     }
   }
