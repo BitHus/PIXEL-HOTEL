@@ -183,7 +183,7 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
     const start = folkNext(day, i, -1, -1).stop;
     const look = townLook3d(guestLook(f.look), f.look + i, winter, folkLooks);
     folkLooks.push(look);
-    const c = new Character(look, { ...stops[start]!.at }, f.speed, 200 + i);
+    const c = new Character(look, { ...stops[start]!.at }, f.speed, 200 + i, true);
     c.face(YAW[stops[start]!.face]);
     c.root.rotation.y = YAW[stops[start]!.face];
     // Contact shadows only (the dolls' own shadow-map pass would cost about 1.4k triangles each: the square's budget, NOTES CS2).
@@ -202,7 +202,7 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
         const seed = standerSeed(def.id, i);
         const look = townLook3d(guestLook(2000 + seed), seed, winter, pair);
         pair.push(look);
-        const c = new Character(look, { x: (cell[0] + 0.5) * BUILD_CELL, y: (cell[1] + 0.5) * BUILD_CELL }, 0, 600 + standers.length + i);
+        const c = new Character(look, { x: (cell[0] + 0.5) * BUILD_CELL, y: (cell[1] + 0.5) * BUILD_CELL }, 0, 600 + standers.length + i, true);
         c.root.traverse((o) => void (o.castShadow = false));
         group.add(c.root);
         cullDolls(c.root);

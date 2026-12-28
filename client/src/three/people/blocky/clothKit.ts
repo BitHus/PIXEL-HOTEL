@@ -8,7 +8,8 @@ import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import type { BoneName, MatKind } from '../rig3d.ts';
 import type { BlockyBuilder, PartOpts } from './builder.ts';
-import { DETAIL, FIT, type DetailName } from '../rugged/detail.ts';
+import type { DetailName } from '../rugged/detail.ts';
+import { shellParts } from '../rugged/fast.ts';
 
 type F = BlockyBuilder;
 const TAU = Math.PI * 2;
@@ -85,9 +86,17 @@ export function shell(f: F, bone: BoneName, rings: readonly Ring[], paint: Paint
     else cols = Math.max(open ? 4 : 5, Math.round(cols * f.lean));
   }
   // a detailed doll is cut finer: only shells that have no pattern of their own round them
-  if (f.P.detail && f.lean === 1 && !folds && !opts.ts && !opts.cell && !opts.keep && cols <= 14 && (typeof paint !== 'function' || rings.every((_, j) => Array.from({ length: cols }, (_x, i) => String(paint(i, j)) === String(paint(0, j))).every(Boolean)))) cols = Math.round(cols * 1.6);
-  let ni = open ? cols + 1 : cols;
+  if (f.P.detail && f.lean === 1 && !folds && !opts.ts && !opts.cell && !opts.keep && cols <= 14 && (typeof paint !== 'function' || rings.every((_, j) => Array.from({ length: cols }, (_x, i) => String(paint(i, j)) === String(paint(0, j))).every(Boolean)))) cols = Math.round(cols * 1.25);
   const nj = rings.length;
+  const pick = typeof paint === 'function' ? paint : Array.isArray(paint) && !(paint.length === 2 && typeof paint[1] === 'string' && KINDS.has(paint[1])) ? (_i: number, j: number) => (paint as readonly Paint[])[Math.min(j, paint.length - 1)]! : () => paint as Paint;
+  // the dark inside of a hem or neck is never seen from the game camera: a very full outfit leaves it out
+  const unseen = (j: number): boolean => f.lean < 0.7 && nj > 3 && bone !== 'skirt' && opts.bone2 !== 'skirt' && ((j === nj - 2 && (rings[j + 1]!.sh ?? 1) <= 0.5) || (j === 0 && (rings[0]!.sh ?? 1) <= 0.5));
+  if (f.P.detail) {
+    const [x, y, z] = opts.at ?? [0, 0, 0];
+    for (const g of shellParts(rings, pick, opts, cols, folds, f.tex, unseen)) f.add(bone, g.geo, g.c, x, y, z, { ...opts.o, kind: g.kind, bone2: opts.bone2, tex: g.tex });
+    return;
+  }
+  let ni = open ? cols + 1 : cols;
   const crease = opts.crease ?? 0.78;
   const P: THREE.Vector3[][] = [];
   const S: number[][] = [];
@@ -129,30 +138,18 @@ export function shell(f: F, bone: BoneName, rings: readonly Ring[], paint: Paint
     return n.lengthSq() < 1e-14 ? n.set(0, 1, 0) : n.normalize();
   };
   const N = P.map((col, i) => col.map((_, j) => normal(i, j)));
-  const pick = typeof paint === 'function' ? paint : Array.isArray(paint) && !(paint.length === 2 && typeof paint[1] === 'string' && KINDS.has(paint[1])) ? (_i: number, j: number) => (paint as readonly Paint[])[Math.min(j, paint.length - 1)]! : () => paint as Paint;
-  const groups = new Map<string, { c: PaletteName; kind: MatKind; pos: number[]; nor: number[]; col: number[]; w: number[]; uv: number[]; tex: DetailName | null }>();
-  // the cloth laid flat, in units: round the shell at its widest ring, and down its middle column
-  const flatU: number[] = [0];
-  const flatV: number[] = [0];
-  if (f.P.detail) {
-    const wide = rings.reduce((b, r, j) => (r.rx + r.rz > rings[b]!.rx + rings[b]!.rz ? j : b), 0);
-    for (let i = 1; i <= ni; i++) flatU.push(flatU[i - 1]! + P[i % ni]![wide]!.distanceTo(P[i - 1]![wide]!));
-    for (let j = 1; j < nj; j++) flatV.push(flatV[j - 1]! + P[0]![j]!.distanceTo(P[0]![j - 1]!));
-  }
+  const groups = new Map<string, { c: PaletteName; kind: MatKind; pos: number[]; nor: number[]; col: number[]; w: number[] }>();
   const last = open ? ni - 1 : ni;
   const e1 = new THREE.Vector3();
   const e2 = new THREE.Vector3();
   for (let i = 0; i < last; i++) {
     for (let j = 0; j < nj - 1; j++) {
       const p = pick(i - lip, j);
-      // the dark inside of a hem or neck is never seen from the game camera: a very full outfit leaves it out
-      if (f.lean < 0.7 && nj > 3 && bone !== 'skirt' && opts.bone2 !== 'skirt' && ((j === nj - 2 && (rings[j + 1]!.sh ?? 1) <= 0.5) || (j === 0 && (rings[0]!.sh ?? 1) <= 0.5))) continue;
-      if (!p) continue;
+      if (!p || unseen(j)) continue;
       const [c, kind] = typeof p === 'string' ? [p, opts.kind ?? ('matte' as MatKind)] : p;
-      const tex = f.P.detail ? (opts.tex?.(j) ?? f.tex) : null;
-      const key = `${c}|${kind}|${tex}`;
+      const key = `${c}|${kind}`;
       let g = groups.get(key);
-      if (!g) groups.set(key, (g = { c, kind, pos: [], nor: [], col: [], w: [], uv: [], tex }));
+      if (!g) groups.set(key, (g = { c, kind, pos: [], nor: [], col: [], w: [] }));
       const i2 = (i + 1) % ni;
       const k = opts.cell?.(i - lip, j) ?? 1;
       for (const tri of [[[i, j], [i, j + 1], [i2, j + 1]], [[i, j], [i2, j + 1], [i2, j]]] as const) {
@@ -168,11 +165,6 @@ export function shell(f: F, bone: BoneName, rings: readonly Ring[], paint: Paint
           const s = S[x]![y]! * k;
           g.col.push(s, s, s);
           g.w.push(rings[y]!.w ?? 0);
-          if (f.P.detail) {
-            const t = tex ?? 'wool';
-            const round = open ? (t === 'patch' ? 1 / flatU[ni - 1]! : 1 / DETAIL[t]) : Math.max(1, Math.round(flatU[ni]! / DETAIL[t])) / flatU[ni]!;
-            g.uv.push(flatU[x === 0 && i === ni - 1 && !open ? ni : x]! * round, FIT.has(t) ? y - j : flatV[y]! / DETAIL[t]);
-          }
         }
       }
     }
@@ -180,8 +172,7 @@ export function shell(f: F, bone: BoneName, rings: readonly Ring[], paint: Paint
   const [ax, ay, az] = opts.at ?? [0, 0, 0];
   for (const g of groups.values()) {
     const geo = bufferOf(g.pos, g.nor, g.col, opts.bone2 ? g.w : null);
-    if (g.uv.length) geo.setAttribute('flat', new THREE.Float32BufferAttribute(g.uv, 2));
-    f.add(bone, geo, g.c, ax, ay, az, { ...opts.o, kind: g.kind, bone2: opts.bone2, tex: g.tex });
+    f.add(bone, geo, g.c, ax, ay, az, { ...opts.o, kind: g.kind, bone2: opts.bone2 });
   }
 }
 const KINDS = new Set<string>(['matte', 'metal', 'glow', 'sheen', 'spark', 'ember', 'wing']);

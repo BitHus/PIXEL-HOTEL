@@ -193,7 +193,7 @@ describe('blocky avatar', () => {
   // DOLL CHARACTERS (owner 2 Dec): three doll variants behind BLOCKY_DOLL_VARIANT; ids, bones and the triangle cap stay.
   describe('doll variants', () => {
     it('picks a doll by default and the choice constant is one of A, B, C, D, off', () => {
-      expect(['A', 'B', 'C', 'D', 'off']).toContain(BLOCKY_DOLL_VARIANT);
+      expect(['A', 'B', 'C', 'D', 'E', 'off']).toContain(BLOCKY_DOLL_VARIANT);
       expect(BLOCKY === VARIANTS.B || Object.values(DOLLS).includes(BLOCKY)).toBe(true);
     });
 

@@ -7,10 +7,12 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { hex } from '../../kit.ts';
 import { BLOCKY_MATS, detailMats } from './rim.ts';
-import { autoDetail, closeShade, clothTone, layUv, massesOf, type DetailName } from '../rugged/detail.ts';
+import type { DetailName } from '../rugged/detail.ts';
+import { bakeDetail } from '../rugged/fast.ts';
 import { fxClock } from './rarityFx.ts';
 import { BONE_INDEX, BONES, type BoneName, type MatKind } from '../rig3d.ts';
 import { BLOCKY, faceLines, type Proportions } from './proportions.ts';
+import { RefLru } from './refLru.ts';
 import { prism, roundedBox, spike, type RoundSpec } from './shapes.ts';
 
 const KINDS: MatKind[] = ['matte', 'metal', 'glow', 'sheen', 'spark', 'ember', 'wing', 'sky'];
@@ -135,6 +137,9 @@ interface Piece {
   tex: DetailName | null;
 }
 
+/** The kept slots (plain data, nothing on the video card): about ten full outfits. */
+const SLOTS = new RefLru<{ pieces: Piece[]; plain: Piece[]; hemFront: number | null; belted: boolean; bootTop: number }>(64, () => {});
+
 const geoCache = new Map<string, THREE.BufferGeometry>();
 function cached(key: string, make: () => THREE.BufferGeometry): THREE.BufferGeometry {
   let g = geoCache.get(key);
@@ -158,6 +163,18 @@ function footShade(g: THREE.BufferGeometry): Float32Array {
   const out = new Float32Array(pos.count);
   for (let i = 0; i < pos.count; i++) out[i] = 1 - 0.14 * (1 - Math.min(1, (pos.getY(i) - min.y) / h)) * Math.min(1, h / 0.08) - 0.14 * Math.max(0, -nor.getY(i));
   return out;
+}
+
+const restAt = new Map<Proportions, THREE.Vector3[]>();
+/** Where every bone is at rest in model space. */
+function bonesAt(P: Proportions): THREE.Vector3[] {
+  let at = restAt.get(P);
+  if (!at) {
+    const bones = makeBlockyBones(P);
+    bones[0]!.updateMatrixWorld(true);
+    restAt.set(P, (at = bones.map((b) => new THREE.Vector3().setFromMatrixPosition(b.matrixWorld))));
+  }
+  return at;
 }
 
 const e = new THREE.Euler();
@@ -199,7 +216,27 @@ export class BlockyBuilder {
   bootTop = 0;
   readonly plain = new Set<Piece>();
 
+  /** A hat that covers the crown of the head all round is worn (figure.ts sets it before the head is built). */
+  lowHat = false;
+
   constructor(readonly P: Proportions = BLOCKY) {}
+
+  /** One slot of a detailed doll (its head, a top, a hat ...), kept: a change of one piece, or a next guest in the same boots, uses the
+   *  others as they are. `key` = the piece and every colour it is drawn in; what it takes from the slots before it is added here. */
+  part(key: string, draw: () => void): void {
+    if (!this.P.detail) return draw();
+    const full = `${this.P.id}|${this.lean}|${this.tuck}|${this.hemFront}|${this.belted}|${this.bootTop}|${[...this.skin].join('.')}|${key}`;
+    const slot = SLOTS.acquire(full, () => {
+      const from = this.pieces.length;
+      draw();
+      const pieces = this.pieces.splice(from);
+      return { pieces, plain: pieces.filter((p) => this.plain.has(p)), hemFront: this.hemFront, belted: this.belted, bootTop: this.bootTop };
+    });
+    SLOTS.release(full);
+    this.pieces.push(...slot.pieces);
+    for (const p of slot.plain) this.plain.add(p);
+    ({ hemFront: this.hemFront, belted: this.belted, bootTop: this.bootTop } = slot);
+  }
 
   /** Everything built so far is the doll itself, not clothes: no baked shade on it. */
   sealDoll(): void {
@@ -271,20 +308,20 @@ export class BlockyBuilder {
   }
   /** Every part in model space, merged: one geometry with one group per material kind used. */
   bake(): { geo: THREE.BufferGeometry; mats: THREE.Material[] } {
+    if (this.P.detail) {
+      const { geo, kinds } = bakeDetail(this.pieces, this.P, bonesAt(this.P), CLOTH_TONES, (p) => this.plain.has(p as Piece), this.skin, KINDS);
+      return { geo, mats: kinds.map((k) => detailMats()[k]) };
+    }
     const bones = makeBlockyBones(this.P);
     bones[0]!.updateMatrixWorld(true);
     const byKind = new Map<MatKind, THREE.BufferGeometry[]>();
     const col = new THREE.Color();
-    const masses = this.P.detail ? massesOf(this.P) : null;
-    const vp = new THREE.Vector3();
-    const vn = new THREE.Vector3();
     for (const p of this.pieces) {
       const bi = BONE_INDEX[p.bone];
       const g = p.geo.clone();
       g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(bones[bi]!.matrixWorld, p.m));
       const n = g.getAttribute('position').count;
       col.set(p.hex ?? (this.plain.has(p) ? undefined : CLOTH_TONES[p.color]) ?? hex(p.color));
-      if (this.P.detail && !p.hex && !this.plain.has(p) && !this.skin.has(p.color)) clothTone(col);
       const shade = p.geo.getAttribute('color'); // the tools and the cloth shells carry a baked shade (fx/toolGeo.ts, clothKit.ts)
       const w2 = p.bone2 ? g.getAttribute('w2') : undefined;
       const b2 = p.bone2 ? BONE_INDEX[p.bone2] : 0;
@@ -296,10 +333,6 @@ export class BlockyBuilder {
         col.toArray(c, i * 3);
         if (shade) for (let k = 0; k < 3; k++) c[i * 3 + k]! *= shade.getComponent(i, k);
         else if (soft) for (let k = 0; k < 3; k++) c[i * 3 + k]! *= soft[i]!;
-        if (masses && p.kind !== 'glow' && p.kind !== 'spark' && p.kind !== 'ember') {
-          const s = closeShade(masses, p.bone, vp.fromBufferAttribute(g.getAttribute('position'), i), vn.fromBufferAttribute(g.getAttribute('normal'), i));
-          for (let k = 0; k < 3; k++) c[i * 3 + k]! *= s;
-        }
         si[i * 4] = bi;
         sw[i * 4] = 1;
         if (w2) {
@@ -309,10 +342,6 @@ export class BlockyBuilder {
         }
       }
       g.deleteAttribute('w2');
-      if (this.P.detail) {
-        g.deleteAttribute('flat');
-        g.setAttribute('detail', layUv(p.geo, p.tex ?? autoDetail(p.color, p.kind, p.bone, this.plain.has(p) || this.skin.has(p.color))));
-      }
       g.setAttribute('color', new THREE.BufferAttribute(c, 3));
       g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
       g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
@@ -326,7 +355,7 @@ export class BlockyBuilder {
       const list = byKind.get(k);
       if (!list) continue;
       parts.push(mergeGeometries(list, false)!);
-      mats.push((this.P.detail ? detailMats() : BLOCKY_MATS)[k]);
+      mats.push(BLOCKY_MATS[k]);
       for (const g of list) g.dispose();
     }
     const geo = mergeGeometries(parts, true)!;

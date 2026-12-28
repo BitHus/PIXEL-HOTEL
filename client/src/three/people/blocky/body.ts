@@ -1,10 +1,25 @@
 // The parts every blocky look has: head, ears, nose, cheeks, the face (eyes, joy arcs, four mouths on their own
 // bones for blink and moods) and the two mittens. Limbs are drawn by the clothes (skin where bare), so nothing is drawn twice.
+import * as THREE from 'three';
 import type { Look } from '../look3d.ts';
 import type { BlockyBuilder } from './builder.ts';
 import { DOLL_BROWS, dollFace, faceLines, headFrontZ, HEAD_BOTTOM } from './proportions.ts';
 import { shell, type Ring } from './clothKit.ts';
 import { curve, flatPoly, oval } from './shapes.ts';
+
+const cutHeads = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+/** A head without what lies higher than y (from its middle): under a low hat the crown is never seen, and both ride on the head bone. */
+function withoutCrown(geo: THREE.BufferGeometry, y: number): THREE.BufferGeometry {
+  let g = cutHeads.get(geo);
+  if (!g) {
+    const [pos, nor] = [geo.getAttribute('position'), geo.getAttribute('normal')];
+    const keep = Array.from({ length: pos.count }, (_, k) => k).filter((k) => { const i = k - (k % 3); return Math.min(pos.getY(i), pos.getY(i + 1), pos.getY(i + 2)) < y; });
+    const take = (a: typeof pos): THREE.Float32BufferAttribute => new THREE.Float32BufferAttribute(keep.flatMap((k) => [a.getX(k), a.getY(k), a.getZ(k)]), 3);
+    g = new THREE.BufferGeometry().setAttribute('position', take(pos)).setAttribute('normal', take(nor));
+    cutHeads.set(geo, g);
+  }
+  return g;
+}
 
 /** The doll face: a plain head, two round dot eyes with one glint, a small blush, a tiny mouth. No nose, no ears. */
 function buildDollFace(f: BlockyBuilder, L: Look): void {
@@ -13,7 +28,9 @@ function buildDollFace(f: BlockyBuilder, L: Look): void {
   const D = dollFace(P);
   const k = D.k;
   if (P.detail) [D.eyeW, D.eyeH] = [D.eyeW * 0.86, D.eyeH * 0.9];
-  f.span('head', P.headW, HEAD_BOTTOM, HEAD_BOTTOM + P.headH, P.headD, L.skin[1], 0, 0, { r: P.headR, top: P.headR * 1.05, bot: P.headR * 0.85, s: P.detail ? 6 : P.soft && f.lean === 1 ? 4 : 3 });
+  f.span('head', P.headW, HEAD_BOTTOM, HEAD_BOTTOM + P.headH, P.headD, L.skin[1], 0, 0, { r: P.headR, top: P.headR * 1.05, bot: P.headR * 0.85, s: P.detail ? 4 : P.soft && f.lean === 1 ? 4 : 3 });
+  const skull = f.pieces[f.pieces.length - 1]!;
+  if (P.detail && f.lowHat) skull.geo = withoutCrown(skull.geo, P.headH / 2 - 0.1);
   for (const sx of [-1, 1]) {
     const x = sx * F.eyeX;
     f.add('eyes', oval(D.eyeW, D.eyeH, P.detail ? 18 : 10), 'ink', x, 0, 0.005);
@@ -76,7 +93,7 @@ export function buildHead(f: BlockyBuilder, L: Look): void {
 }
 
 /** Columns of a mitten. */
-const mittenCols = (f: BlockyBuilder): number => (f.P.detail ? 14 : 8);
+const mittenCols = (f: BlockyBuilder): number => (f.P.detail ? 9 : 8);
 /** The two mittens (always skin): soft blocks with a thumb nub. */
 export function buildHands(f: BlockyBuilder, L: Look): void {
   const h = f.P.hand;
@@ -85,7 +102,7 @@ export function buildHands(f: BlockyBuilder, L: Look): void {
     for (const [bone, side] of [['handL', 1], ['handR', -1]] as const) {
       const r = (y: number, k: number): Ring => ({ y: y * h, rx: k * h * 0.96, rz: k * h, z: 0.003, e: 0.8 });
       shell(f, bone, [r(0.26, 0.3), r(0.12, 0.46), r(-0.2, 0.52), r(-0.5, 0.42), r(-0.68, 0.22), r(-0.72, f.P.detail ? 0 : 0.02)], L.skin[1], { cols: mittenCols(f), turn: 0.5 });
-      f.ball(bone, h * 0.2, L.skin[1], side * h * 0.3, -0.012, h * 0.42, 0.9, 1.2, 1, f.P.detail ? 3 : 1);
+      f.ball(bone, h * 0.2, L.skin[1], side * h * 0.3, -0.012, h * 0.42, 0.9, 1.2, 1, f.P.detail ? 2 : 1);
     }
     return;
   }

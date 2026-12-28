@@ -2,6 +2,9 @@
 // DOLL CHARACTERS (owner 2 Dec: "very simple, not really people, more little dolls; clothes are the star"): three doll variants
 // (dA cube head, dB bean, dC toy) plus the old B ('off'). ONE constant below picks what the game uses.
 import { pageSearch } from '../../../api/pageQuery.ts';
+import { BLOCKY_DOLL_VARIANT, type DollChoice } from './flag.ts';
+
+export { BLOCKY_DOLL_VARIANT };
 
 export interface Proportions {
   id: 'A' | 'B' | 'C' | 'dA' | 'dB' | 'dC' | 'dD' | 'dE';
@@ -60,10 +63,8 @@ export const DOLLS: Record<'A' | 'B' | 'C' | 'D' | 'E', Proportions> = {
   E: { id: 'dE', name: 'Doll E: rugged', doll: true, soft: true, detail: true, armOut: 0.17, hipY: 0.41, legX: 0.122, legW: 0.2, torsoW: 0.49, torsoH: 0.45, torsoD: 0.36, taper: 0.98, headW: 0.56, headH: 0.475, headD: 0.52, headR: 0.15, armX: 0.292, armW: 0.158, upper: 0.18, fore: 0.15, hand: 0.18 },
 };
 
-/** WHICH FIGURE THE GAME USES (the owner flips it here): 'A' | 'B' | 'C' = a doll, 'off' = the old cosy three-head (B above).
+/** Which figure the game uses is BLOCKY_DOLL_VARIANT in flag.ts (the owner flips it there); 'off' = the old cosy three-head (B above).
  *  In a dev build the page URL can override it: ?doll=A|B|C|D|E|off (tools and sheets). */
-export type DollChoice = 'A' | 'B' | 'C' | 'D' | 'E' | 'off';
-export const BLOCKY_DOLL_VARIANT: DollChoice = 'D';
 
 function chosen(): DollChoice {
   try {

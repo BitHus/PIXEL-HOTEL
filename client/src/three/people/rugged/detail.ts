@@ -11,7 +11,7 @@ export const DETAIL = {
   strap: 0.17, patch: 0.1, rope: 0.11, brocade: 0.17, fur: 0.17, knit: 0.15, twill: 0.13, seam: 0.12,
 } as const;
 export type DetailName = keyof typeof DETAIL;
-const NAMES = Object.keys(DETAIL) as DetailName[];
+export const NAMES = Object.keys(DETAIL) as DetailName[];
 /** Bands: the pattern runs along the part and fits its height exactly (a hem with its stitches, a strap with its two seams, a rope). */
 export const FIT: ReadonlySet<DetailName> = new Set(['hem', 'strap', 'patch', 'rope', 'seam']);
 
@@ -66,7 +66,8 @@ export function layUv(g: THREE.BufferGeometry, tex: DetailName): THREE.Float32Bu
   return new THREE.Float32BufferAttribute(out, 3);
 }
 
-/** The big round masses of the doll at rest, to shade what lies close under or between them (in the bake: no light, no triangle, no cost per frame). */
+/** The big round masses of the doll at rest, to shade what lies close under or between them (in the bake, fast.ts: no light, no triangle, no cost
+ *  per frame). */
 export function massesOf(P: Proportions): { c: THREE.Vector3; r: number; not: RegExp }[] {
   const chest = P.hipY + 0.02;
   const v = (x: number, y: number, z = 0): THREE.Vector3 => new THREE.Vector3(x, y, z);
@@ -83,15 +84,4 @@ export function massesOf(P: Proportions): { c: THREE.Vector3; r: number; not: Re
     out.push({ c: v(s * P.legX, P.hipY * 0.55), r: P.legW * 0.5, not: leg }, { c: v(s * P.legX, 0.07, 0.05), r: P.legW * 0.62, not: leg });
   }
   return out;
-}
-const Q = new THREE.Vector3();
-/** 1 = open to the light, lower = tucked in close (at least 0.45). */
-export function closeShade(masses: ReturnType<typeof massesOf>, bone: BoneName, p: THREE.Vector3, n: THREE.Vector3): number {
-  let k = 1;
-  for (const m of masses) {
-    if (m.not.test(bone)) continue;
-    const d2 = Math.max(Q.subVectors(m.c, p).lengthSq(), m.r * m.r);
-    k *= 1 - Math.max(0, (Q.dot(n) / Math.sqrt(d2)) * 0.75 + 0.25) * ((m.r * m.r) / d2) * 0.62;
-  }
-  return Math.max(0.45, k);
 }
