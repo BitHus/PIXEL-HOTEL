@@ -57,6 +57,7 @@ import { CryptMobs3d } from './cryptMobs3d.ts';
 import { CryptFx3d, rareHoldS } from './cryptFx3d.ts';
 import { GroundShade3d } from './groundShade3d.ts';
 import { bossLookOf } from './bossLook.ts';
+import { loadWatcher, WATCHER_THUD_S } from './watcherSkin.ts';
 import { bossBar } from './cryptBeats.ts';
 import { TIER_WORD } from '../../ui/surpriseCardText.ts';
 import type { OpenRequest } from '../fx/surpriseOpen3d.ts';
@@ -334,6 +335,9 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   let zzzAt = 0;
   /** CRYPT 10 DEC: the boss was seen on this floor (the intro played; the bar shows while it lives). */
   let bossSeen = false;
+  /** THE STONE WATCHER: his sweep was explained this trip; and when and where his body hits the floor. */
+  let sweepSaid = false;
+  let thud: { at: number; x: number; z: number } | null = null;
   /** CRYPT 10 DEC: the avatar's draw-only knock when hurt (clock s, unit direction away from the foe). */
   let hurtAt = -9;
   let hurtDir = { x: 0, z: 0 };
@@ -434,6 +438,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     landmark = floorLandmark(r.map);
     woken = false;
     bossSeen = false;
+    thud = null;
     hud.boss(null);
     standAt(r);
     rig.setBounds(r.map.cols, r.map.rows);
@@ -454,6 +459,12 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   }
 
   async function enter(r: DungeonRun, paused: boolean): Promise<void> {
+    // THE STONE WATCHER: his file is fetched while you walk the first floors. Only a trip saved on his own floor waits for it, at most 3 seconds.
+    sweepSaid = false;
+    if (r.watcher) {
+      const here = loadWatcher();
+      if (r.floor >= r.maxFloors) await Promise.race([here, new Promise((ok) => window.setTimeout(ok, 3000))]);
+    }
     // A saved run comes in at once, behind the title. A new one under the dusk cover: before, its hearts and buttons stood over the square
     // for 1 to 2.5 s while the graphics driver made the crypt's shaders (S27b-4). The run's clock waits until you see it.
     if (paused || !h.arrive) {
@@ -780,7 +791,10 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           const body = mobs.where(e.enemyId);
           // The Last Pour breaks into oak and brew, not into bones.
           if (body && e.kind === 'bone_king' && bossLookOf(r).kind === 'last_pour') fx.kill(['#733e39', '#feae34'], body, hitDir.x, hitDir.z, prefersReducedMotion(), { splinters: true, count: 18, dust: '#b86f50' });
-          else if (body && e.kind === 'slime') fx.kill(['#e8b796', '#8b9bb4'], body, hitDir.x, hitDir.z, prefersReducedMotion()); // clay and its blue lid
+          else if (body && e.kind === 'bone_king' && r.watcher) {
+            fx.kill(['#8b9bb4', '#5a6988'], body, hitDir.x, hitDir.z, prefersReducedMotion(), { splinters: false, count: 8, dust: '#8b9bb4' });
+            thud = { at: clockS + WATCHER_THUD_S, x: body.x, z: body.z };
+          } else if (body && e.kind === 'slime') fx.kill(['#e8b796', '#8b9bb4'], body, hitDir.x, hitDir.z, prefersReducedMotion()); // clay and its blue lid
           else if (body) fx.kill(e.kind, body, hitDir.x, hitDir.z, prefersReducedMotion());
           // D2 M2: an ooze splits into two little blobs that hop apart and melt (look only); a loose skull goes with its skeleton.
           if (body && e.kind === 'slime') h.sfx?.('break'); // 28 Dec: the crypt's slime is an Urnling, it breaks like a pot
@@ -959,15 +973,25 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         case 'boss_phase':
           bossFx.drop(mobs.modelOf(e.enemyId), e.pieces, prefersReducedMotion());
           hud.float(e.phase === 2 ? bossLookOf(r).crack : bossLookOf(r).fallen, 'xp', enemyPoint(e.enemyId));
-          hud.bossHint(e.phase === 2 ? 'Watch for the slam!' : bossLookOf(r).rainHint);
+          hud.bossHint(bossLookOf(r).hints[e.phase - 2]!);
           h.sfx?.('break', 0.2);
           haptic('break');
           shake = Math.max(shake, 0.2);
           break;
         case 'boss_move':
-          if (e.move !== 'melee') hud.float(e.move === 'slam' ? 'slam!' : bossLookOf(r).rain, 'hurt', enemyPoint(e.enemyId));
+          if (e.move !== 'melee') hud.float(e.move === 'rain' ? bossLookOf(r).rain : `${e.move}!`, 'hurt', enemyPoint(e.enemyId));
+          if (e.move === 'sweep' && !sweepSaid) {
+            sweepSaid = true;
+            hud.bossHint('Get behind his arm!');
+          }
           break;
         case 'boss_land':
+          if (e.move === 'sweep') break; // 'foe_land' has its swish
+          if (r.watcher && e.move === 'slam') {
+            // His fists: the dust jumps up along the edge the red circle had.
+            const foe = r.enemies.find((x) => x.id === e.enemyId);
+            for (let i = 0; foe && i < 6; i++) fx.puff({ x: foe.x / U + Math.cos(i * 1.047) * 1.7, z: foe.y / U + Math.sin(i * 1.047) * 1.7 }, '#8b9bb4', prefersReducedMotion());
+          }
           if (e.move !== 'melee') audio3d.act('slam', e.move === 'slam' ? 1 : 1.4);
           if (e.move !== 'melee') shake = Math.max(shake, e.move === 'slam' ? 0.16 : 0.08);
           break;
@@ -1438,6 +1462,12 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       runes.update(t, r, fog.seen, prefersReducedMotion());
       gateCard.update(r, calm);
       bossFx.update(dt, r, (id) => mobs.modelOf(id));
+      if (thud && clockS >= thud.at) {
+        for (const k of [-0.7, 0, 0.7]) fx.puff({ x: thud.x + k, z: thud.z + 0.3 }, '#8b9bb4', prefersReducedMotion());
+        audio3d.act('slam', 1.2);
+        shake = Math.max(shake, 0.18);
+        thud = null;
+      }
       traps.update(t, r, fog.seen, prefersReducedMotion());
       life.update(dt, t, r, fog.seen, woken, new Set(r.enemies.filter((x) => x.head).map((x) => x.id)), calm);
       if (r.packs && t - duoAt > 0.3) {
