@@ -36,6 +36,7 @@
 }
 .trophy-row.taken {
   background: var(--cream);
+  color: #3e2731; /* the panel's light text does not read on cream */
 }
 .trophy-row.later {
   opacity: 0.6;

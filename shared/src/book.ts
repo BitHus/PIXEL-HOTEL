@@ -34,7 +34,7 @@ import { isSaplingId } from './treeData.ts';
 import { enemyKey } from './seen.ts';
 import { SPLICE_RECIPES, SPLICE_SEEDS, isSpliceResult, pairKey } from './splice.ts';
 import { poolResultSeeds } from './spliceRule.ts';
-import { BOOK_GEM_RANK, CARNIVAL_PET_IDS, KIWI_PET_ID, VISITORS_BOOK_ID } from './config.ts';
+import { BOOK_GEM_RANK, CARNIVAL_PET_IDS, EARNED_PET_IDS, VISITORS_BOOK_ID } from './config.ts';
 import { gemDrop } from './gems.ts';
 import type { Rank, Rng, SeenMap } from './types.ts';
 
@@ -164,7 +164,7 @@ export function sourceOf(id: string): string {
   // EV3-1 (owner L4): limited event pieces name their event and year ("Midwinter Lights 2026").
   if (MIDWINTER_IDS.includes(id)) parts.unshift(midwinterData.label);
   if (id === RETIRED_TABLE || RETIRED_BAR_TYPES.includes(id)) parts.push('Retired (old saves)');
-  if (isTrophy(id) || id === KIWI_PET_ID) parts.push('Trophies'); // TP1: a full set's trophy (never a Book entry)
+  if (isTrophy(id) || EARNED_PET_IDS.includes(id)) parts.push('Trophies'); // TP1: a full set's trophy (never a Book entry)
   if (isKeepsake(id)) parts.push("A regular's story"); // RG2: the end of a regular's story (shown on their Regulars page, never a Furniture entry)
   // A piece ONLY a level gives says which level; anything with another source keeps its own line.
   const level = parts.length > 0 ? undefined : (levelGiftData.gifts as { level: number; furniture?: string[] }[]).find((g) => g.furniture?.includes(id))?.level;
@@ -214,7 +214,7 @@ function buildBookEntries(tab: BookTab): BookEntry[] {
   // BIG-LAND-4: the wild finds live in the Land tab (bookLand.ts), so the Blocks tab's percent and paid rewards never move either.
   // LEARNING RECIPES: the things of SAVE 74 have the recipe book, so no percent or paid reward of an older save moves.
   // RB3: the jewel blocks have their own Jewels page (bookPanel 'jewels', jewels.ts jewelBook), so the Blocks tab's percent never moves.
-  return MATERIAL_TYPES.filter((m) => !isFamilyBlock(m.id) && !isFamilySeed(m.id) && !isWildFindId(m.id) && !JEWEL_BLOCKS.has(m.id) && m.id !== WORLD_LOCK_ID && m.id !== KIWI_PET_ID && !isNewKitchenItem(m.id)).filter((m) => (tab === 'materials' ? m.group === 'material' : tab === 'blocks' ? m.group === 'block' : tab === 'food' && ['seed', 'crop', 'food', 'drink'].includes(m.group))).map((m) => ({ key: m.id, id: m.id, kind: 'material' as const, name: m.name, rank: m.rank, source: sourceOf(m.id) }));
+  return MATERIAL_TYPES.filter((m) => !isFamilyBlock(m.id) && !isFamilySeed(m.id) && !isWildFindId(m.id) && !JEWEL_BLOCKS.has(m.id) && m.id !== WORLD_LOCK_ID && !EARNED_PET_IDS.includes(m.id) && !isNewKitchenItem(m.id)).filter((m) => (tab === 'materials' ? m.group === 'material' : tab === 'blocks' ? m.group === 'block' : tab === 'food' && ['seed', 'crop', 'food', 'drink'].includes(m.group))).map((m) => ({ key: m.id, id: m.id, kind: 'material' as const, name: m.name, rank: m.rank, source: sourceOf(m.id) }));
 }
 
 /** Is this entry found (the Splice tab: a pool seed when ever owned, a recipe when its pair was spliced)? */

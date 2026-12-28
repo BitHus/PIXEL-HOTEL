@@ -248,6 +248,7 @@ feast_table_seed
 feather_cap
 felt_boots
 fernback_trout
+fire_dragon
 firefly_hedge_seed
 fish_basket
 fish_tank
@@ -547,9 +548,12 @@ peddler_hat
 peddler_pack
 pet_basket
 pet_ember_mouse
+pet_fox
 pet_kiwi
 pet_lantern_moth
 pet_pocket_dragon
+pet_sky_serpent
+pet_star_ray
 pewter_rack
 pick_rack
 picket_fence

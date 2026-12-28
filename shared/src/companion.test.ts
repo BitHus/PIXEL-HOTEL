@@ -12,9 +12,9 @@ const withPet = (id: string, n = 1): GameState => {
 };
 
 describe('carnival pet companion', () => {
-  it('only the three carnival pets and the kiwi follow', () => {
+  it('only the three carnival pets and the earned ones follow', () => {
     for (const id of COMPANION_PET_IDS) expect(isCompanionPet(id)).toBe(true);
-    expect(COMPANION_PET_IDS).toEqual([...CARNIVAL_PET_IDS, 'pet_kiwi']);
+    expect(COMPANION_PET_IDS).toEqual([...CARNIVAL_PET_IDS, 'pet_kiwi', 'pet_fox', 'pet_star_ray', 'pet_sky_serpent']);
     expect(isCompanionPet('wood')).toBe(false);
   });
   it('a new save has nobody out', () => {

@@ -9,7 +9,7 @@
 import { BRANCH_RAMPS, C, METALS, type Ramp } from './iconCharms3d.ts';
 import { DRINK_CHARMS, drinkShapeId } from './drinkCharms3d.ts';
 import { FISH_CHARMS, fishShapeId } from './fishCharms3d.ts';
-import { CLOTHING, FOOD_TYPES, MATERIAL_TYPES, SURPRISE_TIERS, getFurnitureType, type SurpriseCarrier } from '@pixel-hotel/shared';
+import { CLOTHING, EARNED_PET_IDS, FOOD_TYPES, MATERIAL_TYPES, SURPRISE_TIERS, getFurnitureType, type SurpriseCarrier } from '@pixel-hotel/shared';
 
 export interface BakeItem {
   /** Path under client/src/assets, e.g. 'ui/icons/pickaxe.png'. */
@@ -242,15 +242,15 @@ export const FURNITURE_ICONS: readonly string[] = [
   'grain_mill',
   // The gift of level 75 (models/greatHearth.ts; bake: --set=furniture --ids=great_hearth)
   'great_hearth',
-  // SHOWPIECES (models/showpieces.ts; bake: --set=furniture --ids=stone_dragon,frog_butler; the kiwi: --set=misc --ids=pet_kiwi)
-  'stone_dragon', 'frog_butler',
+  // SHOWPIECES (models/showpieces.ts; bake: --set=furniture --ids=stone_dragon,frog_butler,fire_dragon; the earned pets: --set=misc --ids=pet_kiwi,pet_fox,...)
+  'stone_dragon', 'frog_butler', 'fire_dragon',
 ];
 /** ICONS R11 kept 43 pieces on their old picture; ICONS R12 moved all of them to FURNITURE_ICONS (27 Dec: gold_ingot
  *  too, it shows its bar on the cushion). A piece whose world model loses its identity at 32 px goes back here, with the reason in a comment. */
 export const FURNITURE_KEEP_OLD: readonly string[] = [];
 /** TP5: share of a model's visible height cut off the BOTTOM of its icon (the fit then frames the rest): a trophy's wide plinth
  *  took half the picture, so the topper is the read; the plinth's top and name plate still show. */
-export const ICON_CROP_BOTTOM = (id: string): number => (id.startsWith('trophy_') ? 0.3 : id === 'market_banner_pole' ? 0.4 : id === 'stone_dragon' ? 0.34 : 0); // TW0: the pole's tub + bare shaft; the streamer and token are the read
+export const ICON_CROP_BOTTOM = (id: string): number => (id.startsWith('trophy_') ? 0.3 : id === 'market_banner_pole' ? 0.4 : id === 'stone_dragon' ? 0.34 : id === 'fire_dragon' ? 0.4 : 0); // TW0: the pole's tub + bare shaft; the streamer and token are the read
 /** ICONS R12: own bake turn (rotation y, radians) for a model whose identifying face is not its +z front at the stand turn (-0.12):
  *  0.45 = the +z face nearly square to the camera (yaw 45 deg - 0.33: anchor, coins, scarecrow arms); -0.45 = the +x face (swing sign board). */
 export const ICON_TURN: Readonly<Record<string, number>> = {
@@ -384,7 +384,7 @@ export function bakeList(nodeBranch: Readonly<Record<string, string>>): BakeItem
   for (const [id, [shape, ramp]] of Object.entries(MATERIAL_CHARMS)) if (!PIXEL_RAW.has(id)) out.push({ out: `sprites/icons/${id}.png`, shape, ramp, size: 32, group: 'material' });
   for (const [id, [shape, ramp]] of Object.entries(LOOT_CHARMS)) out.push({ out: `sprites/icons/${id}.png`, shape, ramp, size: 32, group: 'material' });
   for (const [id, [shape, ramp]] of Object.entries(KEEPSAKE_CHARMS)) out.push({ out: `sprites/icons/${id}.png`, shape, ramp, size: 32, group: 'misc' });
-  out.push({ out: 'sprites/icons/pet_kiwi.png', shape: 'obj', obj: 'pet:pet_kiwi', ramp: NO_RAMP, size: 32, group: 'misc' });
+  for (const id of EARNED_PET_IDS) out.push({ out: `sprites/icons/${id}.png`, shape: 'obj', obj: `pet:${id}`, ramp: NO_RAMP, size: 32, group: 'misc' });
   // FISH ICONS R1 (fx/fishCharms3d.ts): the 12 catch fish, one silhouette each, same parts as the 3D catch show
   for (const [id, ramp] of Object.entries(FISH_CHARMS)) out.push({ out: `sprites/icons/${id}.png`, shape: fishShapeId(id), ramp, size: 32, group: 'fish' });
   for (const id of CROP_ICONS) if (!PIXEL_RAW.has(id)) out.push({ out: `sprites/icons/${id}.png`, shape: 'crop', crop: id, ramp: NO_RAMP, size: 32, group: 'crop' });

@@ -7,7 +7,7 @@ import { carnivalPool } from './carnivalPrizes.ts';
 import { CLAW_PRIZES } from './claw.ts';
 import { CLOTHING } from './clothing.ts';
 import { commissionPool } from './commissions.ts';
-import { CLAW_ENABLED, DUNGEON_ROUND, MINE_GEAR_ENABLED, REALM_GEN, TIDY_ENABLED, TRAY_MAX, TROPHIES_ENABLED, TROPHY_BARREL_STEPS } from './config.ts';
+import { CLAW_ENABLED, DUNGEON_ROUND, EARNED_PET_IDS, MINE_GEAR_ENABLED, REALM_GEN, TIDY_ENABLED, TRAY_MAX, TROPHIES_ENABLED, TROPHY_BARREL_STEPS } from './config.ts';
 import { RECIPES } from './crafting.ts';
 import { LOOT_TABLES } from './dungeon/loot.ts';
 import { MINE_GEAR, mineGearCost } from './mineGear.ts';
@@ -75,9 +75,10 @@ function takeN(state: GameState, n: number, sets: readonly TrophySet[] = trophyS
 }
 
 describe('showpieces', () => {
-  const done = (state: GameState): GameState => ({ ...state, player: { ...state.player, mineDeepest: 10, splicesFound: Array.from({ length: 25 }, (_, i) => `a${i}+b`), seen: { ...state.player.seen,
-    'crypttier:5': { count: 1, firstSeenAt: 1 }, 'served:root_ale': { count: 1000, firstSeenAt: 1 }, turnip: { count: 300, firstSeenAt: 1 }, wheat: { count: 200, firstSeenAt: 1 },
-    coal: { count: 400, firstSeenAt: 1 }, 'enemy:slime': { count: 400, firstSeenAt: 1 }, 'felled:tree': { count: 75, firstSeenAt: 1 }, [FISH_TYPES[0]!.id]: { count: 150, firstSeenAt: 1 } } } });
+  const done = (state: GameState): GameState => ({ ...state, player: { ...state.player, level: 40, mineDeepest: 10, splicesFound: Array.from({ length: 25 }, (_, i) => `a${i}+b`), seen: { ...state.player.seen,
+    'crypttier:5': { count: 1, firstSeenAt: 1 }, 'served:root_ale': { count: 2000, firstSeenAt: 1 }, turnip: { count: 300, firstSeenAt: 1 }, wheat: { count: 200, firstSeenAt: 1 },
+    coal: { count: 400, firstSeenAt: 1 }, 'enemy:slime': { count: 400, firstSeenAt: 1 }, 'felled:tree': { count: 200, firstSeenAt: 1 }, gold_bar: { count: 40, firstSeenAt: 1 }, 'elder:slime': { count: 25, firstSeenAt: 1 }, 'enemy:bone_king': { count: 25, firstSeenAt: 1 },
+    berry: { count: 60, firstSeenAt: 1 }, brown_cap: { count: 40, firstSeenAt: 1 }, starcore: { count: 1, firstSeenAt: 1 }, hearthstar: { count: 1, firstSeenAt: 1 }, moonwell: { count: 1, firstSeenAt: 1 }, old_king_barbel: { count: 1, firstSeenAt: 1 }, [FISH_TYPES[0]!.id]: { count: 150, firstSeenAt: 1 } } } });
 
   it('a new player has none; every feat counts what the save already keeps', () => {
     for (const s of SHOWPIECES) {
@@ -97,15 +98,17 @@ describe('showpieces', () => {
       expect(claimTrophy(got, p.id, 10)).toBeNull();
     }
     expect(claimTrophy({ ...s, player: { ...s.player, mineDeepest: 9 } }, 'stone_dragon', 9)).toBeNull();
+    const without = (key: string): GameState => { const { [key]: _gone, ...seen } = s.player.seen; return { ...s, player: { ...s.player, seen } }; };
+    for (const [id, key] of [['fire_dragon', 'gold_bar'], ['pet_fox', 'felled:tree'], ['pet_star_ray', 'moonwell'], ['pet_sky_serpent', 'old_king_barbel']] as const) expect(claimTrophy(without(key), id, 9), id).toBeNull();
   });
   it('no pool, pack, recipe, stall or carnival gives one, and none can be traded', () => {
     const pools = JSON.stringify([RECIPES, LOOT_TABLES, CLAW_PRIZES, BEACH_OFFERS, RANKS.map((r) => (['pet', 'furniture', 'clothing'] as const).map((k) => carnivalPool(k, r))), commissionPool(100)]);
     for (const p of SHOWPIECES) {
       expect(pools.includes(p.prize), p.id).toBe(false);
       expect(sourceOf(p.prize)).toBe('Trophies');
-      expect(lineBlocked((p.prize === 'pet_kiwi' ? { kind: 'material', id: p.prize, qty: 1 } : { kind: 'furniture', typeId: p.prize, qty: 1 }) as never), p.id).toBe('untradeable');
+      expect(lineBlocked((EARNED_PET_IDS.includes(p.prize) ? { kind: 'material', id: p.prize, qty: 1 } : { kind: 'furniture', typeId: p.prize, qty: 1 }) as never), p.id).toBe('untradeable');
     }
-    expect(bookEntries('materials').some((e) => e.id === 'pet_kiwi')).toBe(false);
+    expect(bookEntries('materials').some((e) => EARNED_PET_IDS.includes(e.id))).toBe(false);
   });
 });
 
@@ -159,9 +162,9 @@ describe('TP1 trophies: data', () => {
   });
 
   it('3. every trophy is a bound, free, appeal-0 piece for both rooms; each belongs to exactly one set, barrel or showpiece', () => {
-    const ids = [...trophySets().map((s) => s.trophy), ...TROPHY_BARRELS.map((b) => b.trophy), 'stone_dragon', 'frog_butler'];
-    expect(ids).toHaveLength(27);
-    expect(new Set(ids).size).toBe(27);
+    const ids = [...trophySets().map((s) => s.trophy), ...TROPHY_BARRELS.map((b) => b.trophy), 'stone_dragon', 'frog_butler', 'fire_dragon'];
+    expect(ids).toHaveLength(28);
+    expect(new Set(ids).size).toBe(28);
     const rows = FURNITURE_TYPES.filter((f) => isTrophy(f.id)).map((f) => f.id);
     expect(rows.sort()).toEqual([...ids].sort());
     for (const id of ids) {
