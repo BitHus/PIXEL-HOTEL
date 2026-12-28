@@ -5,7 +5,7 @@ import { setStageView, stageLockLine } from './stageStore.ts';
 
 describe('lock words', () => {
   it('say what you have, what it takes and how to earn more', () => {
-    expect(stageLock('worlds', { renown: 120, level: 1 })).toEqual({ hint: '120 of 280 renown', locked: `120 of 280 renown. Serve guests: ${RENOWN_BASE} or more each.` });
+    expect(stageLock('worlds', { renown: 120, level: 1 })).toEqual({ hint: '120 of 310 renown', locked: `120 of 310 renown. Serve guests: ${RENOWN_BASE} or more each.` });
     expect(renownLock(980, 1000).hint).toBe('980 of 1,000 renown');
     expect(levelLock(1, 2).locked).toBe('Level 1 of 2. Serve guests to level up.');
   });
@@ -29,7 +29,7 @@ describe('stageLockLine', () => {
   it('names the thing and the count while it is closed; null when open or for an older save', () => {
     const view = { staged: true, open: ['land' as const], next: null };
     setStageView(view, { renown: 120, level: 2 });
-    expect(stageLockLine('castle')).toBe(`The great hall: 120 of 560 renown. Serve guests: ${RENOWN_BASE} or more each.`);
+    expect(stageLockLine('castle')).toBe(`The great hall: 120 of 270 renown. Serve guests: ${RENOWN_BASE} or more each.`);
     expect(stageLockLine('land')).toBeNull();
     setStageView({ ...view, staged: false }, { renown: 0, level: 1 });
     expect(stageLockLine('castle')).toBeNull();

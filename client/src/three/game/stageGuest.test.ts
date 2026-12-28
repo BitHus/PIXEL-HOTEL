@@ -211,11 +211,11 @@ it('tester 22 Dec: standing in the place counts as seen; a card waiting for it i
 it('LOCKS SAY HOW FAR: the poll fills the renown and level; a step that only waits for a level reads the tavern', async () => {
   const t = await fixture();
   Object.assign(t.api, {
-    getStaging: async () => ({ staged: true, open: ['land', 'lake', 'crypt', 'mine'], next: { id: 'worlds', renownLeft: 160, level: 1 } }),
+    getStaging: async () => ({ staged: true, open: ['land', 'lake', 'crypt', 'mine'], next: { id: 'worlds', renownLeft: 190, level: 1 } }),
     getPlayer: async () => ({ seen: {}, level: 3 }),
   });
   await t.stage.refresh();
-  expect(stageLockLine('worlds')).toContain('120 of 280 renown');
+  expect(stageLockLine('worlds')).toContain('120 of 310 renown');
   Object.assign(t.api, {
     getStaging: async () => ({ staged: true, open: ['land', 'lake', 'crypt'], next: { id: 'mine', renownLeft: 0, level: 3 } }),
     getTavern: async () => ({ guests: [], renown: { renown: 90 } }),
@@ -223,7 +223,7 @@ it('LOCKS SAY HOW FAR: the poll fills the renown and level; a step that only wai
   });
   await t.stage.refresh();
   expect(stageLockLine('mine')).toContain('Level 2 of 3');
-  expect(stageLockLine('worlds')).toContain('90 of 280 renown');
+  expect(stageLockLine('worlds')).toContain('90 of 310 renown');
 });
 
 it('27 Dec: an order left open at home holds no card back while the player is elsewhere; home again it waits', async () => {
