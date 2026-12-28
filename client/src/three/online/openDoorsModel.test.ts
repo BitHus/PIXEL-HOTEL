@@ -1,8 +1,22 @@
 import { DOORS_OFF_WAIT_MS, DOORS_POLL_MS, LIVE_DOORS_GAP_MS } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
-import { applyDoors, doorsAskDue, listedHere, newDoorsState, recentVisit, todayExtrasOf, visitAgain } from './openDoorsModel.ts';
+import { applyDoors, doorsAskDue, listedHere, newDoorsState, recentVisit, roomDoors, todayExtrasOf, visitAgain } from './openDoorsModel.ts';
 
 describe('open doors model', () => {
+  it('only a visitor may use the last listing for two minutes from the answer, never from a later request', () => {
+    const rows = [{ name: 'Ann', inside: 3 }];
+    const doors = { ...applyDoors(newDoorsState(), { on: true, rows }, 500), askedAt: 2500 };
+    const context = { member: 'Lou', connected: true, joined: 'room:ann' as const, visiting: true, until: 0, now: 120499, recent: recentVisit('Lou', 'Ann') };
+    expect(roomDoors(doors, context)).toMatchObject({ rows, stale: true, again: null });
+    expect(roomDoors(doors, { ...context, now: 120500 })).toMatchObject({ rows: [], stale: false });
+    expect(roomDoors(doors, { ...context, visiting: false }).rows).toEqual([]);
+    expect(roomDoors(doors, { ...context, member: null }).rows).toEqual([]);
+    expect(roomDoors(doors, { ...context, connected: false })).toMatchObject({ rows: [], available: false });
+    expect(roomDoors(applyDoors(doors, { on: false, rows }, 501), context)).toMatchObject({ rows: [], available: false });
+    const lobby = { ...context, joined: 'hotel' as const, now: 600, visiting: false };
+    expect(roomDoors(doors, lobby).rows).toEqual([]);
+    expect(roomDoors(doors, { ...lobby, until: 601 })).toMatchObject({ rows, again: 'Ann', stale: false });
+  });
   it('offers the current door for the last host only to the same member', () => {
     const recent = recentVisit('Lou', ' Ann   Bee ');
     const on = applyDoors(newDoorsState(), { on: true, rows: [{ name: 'Bo', inside: 3 }, { name: 'Ann Bee', inside: 2 }] }, 0);

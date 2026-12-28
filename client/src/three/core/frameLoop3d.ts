@@ -1,3 +1,4 @@
+import { rememberRoom } from '../hotel/suitePhoto.ts';
 import { roomApart } from '@pixel-hotel/shared';
 // THE ONE FRAME LOOP (3D, split out of main.ts, NOTES MAIN SPLIT; code health 8: every per-frame job runs here, the guides through a
 // tick hook instead of their own requestAnimationFrame loops and setIntervals). In the mine or the crypt their own scene and camera
@@ -102,6 +103,7 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
   const xray = createAvatarXray();
   /** D18 T11: a small dust puff at the feet when a walk starts and when it stops. */
   const dust = dustStart();
+  let suiteOnScreen = false;
   const runTicks = (now: number): void => {
     for (const tick of h.ticks) tick(now);
   };
@@ -224,6 +226,10 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
     const through = (eye === rig.camera && (places.current.shade === true || townAvatar() !== null)) || view.avatarBehind;
     xray.update(me.c.root, (through || behind) && me.c.root.visible, through ? 'through' : false);
     view.world.cull?.(eye); // SQ3: the square's tight box cull (after every camera move of this frame)
+    // One extra overview frame on departure. Never photograph the arrival or a public room.
+    const suite = view.room.kind === 'hotel' && places.own && eye === rig.camera;
+    if (suiteOnScreen && places.switching && suite) rememberRoom(stage.renderer, stage.scene, rig.camera, view, side);
+    suiteOnScreen = suite && !places.switching;
     const draw = (): void => stage.renderer.render(stage.scene, eye);
     if (!worldCovered() && (eye !== rig.camera || !worldResting())) eye !== rig.camera && h.drawEye ? h.drawEye(draw) : draw(); // a drawn close look fills a phone's screen
   }

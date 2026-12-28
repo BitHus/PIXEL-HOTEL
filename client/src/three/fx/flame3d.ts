@@ -105,8 +105,9 @@ const geos = new Map<string, THREE.BufferGeometry>();
 /** CH6 'props at 1.3x': a flame of the old size param is drawn 1.4x as big (the cone was too small to read on a phone). */
 export const FLAME_SCALE = 1.4;
 
-/** 'tongues' = the common flame; 'hearth' = three fat drops side by side on a wide bed of logs (the great hearth). Both one draw call. */
-export type FlameLook = 'tongues' | 'hearth';
+/** 'tongues' = the common flame; 'hearth' = three fat drops side by side on a wide bed of logs (the great hearth); 'candle' = one slim tongue for a
+ * small candle on a model near its triangle limit (50 triangles, no embers). Each one draw call. */
+export type FlameLook = 'tongues' | 'hearth' | 'candle';
 const DROP: Ramp = [[0, 'gold'], [0.3, 'orange'], [0.6, 'orange'], [1, 'red']];
 
 /** The flame of size s (the old cone was 0.55 s wide and 1.8 s tall), base at y = 0. Cached per size and look; never dispose it. */
@@ -121,15 +122,18 @@ export function flameGeometry(size: number, look: FlameLook = 'tongues'): THREE.
     tongue(b, 0.4 * s, 1.55 * s, -1.24 * s, 0.1 * s, 0.06, 0, DROP, 2.1, 5);
     tongue(b, 0.36 * s, 1.4 * s, 1.18 * s, 0.1 * s, -0.06, 0, DROP, 4.2, 5);
     tongue(b, 0.62 * s, 2.45 * s, 0, 0, 0, 0, DROP, 0);
-  } else {
+  } else if (look === 'candle') tongue(b, 0.62 * s, 2.0 * s, 0, 0, 0, 0, MAIN, 0, 4);
+  else {
     tongue(b, 0.34 * s, 1.15 * s, -0.3 * s, 0.04 * s, 0.32, 0.05, SIDE, 2.1);
     tongue(b, 0.3 * s, 1.0 * s, 0.3 * s, -0.05 * s, -0.36, -0.05, SIDE, 4.2);
     tongue(b, 0.3 * s, 1.25 * s, 0.04 * s, -0.24 * s, 0, -0.3, SIDE, 5.3);
     tongue(b, 0.52 * s, 2.0 * s, 0, 0.02 * s, 0, 0, MAIN, 0);
   }
-  ember(b, 0.075 * s, -0.22 * s, 1.0 * s, 0.1 * s, 0.0, 2.2 * s);
-  ember(b, 0.06 * s, 0.2 * s, 1.2 * s, -0.05 * s, 0.37, 2.0 * s);
-  ember(b, 0.065 * s, 0.02 * s, 1.5 * s, 0.12 * s, 0.71, 2.4 * s);
+  if (look !== 'candle') {
+    ember(b, 0.075 * s, -0.22 * s, 1.0 * s, 0.1 * s, 0.0, 2.2 * s);
+    ember(b, 0.06 * s, 0.2 * s, 1.2 * s, -0.05 * s, 0.37, 2.0 * s);
+    ember(b, 0.065 * s, 0.02 * s, 1.5 * s, 0.12 * s, 0.71, 2.4 * s);
+  }
   g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 4));
@@ -139,7 +143,7 @@ export function flameGeometry(size: number, look: FlameLook = 'tongues'): THREE.
   g.setAttribute('aHalo', new THREE.Float32BufferAttribute(b.halo, 3));
   // Generous bounds: sway, embers and the glow reach past the still shape.
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.2 * s, 0), 3 * s);
-  g.boundingBox = new THREE.Box3(new THREE.Vector3(-1.8 * s, -0.2 * s, -1.8 * s), new THREE.Vector3(1.8 * s, 3.8 * s, 1.8 * s));
+  g.boundingBox = new THREE.Box3(new THREE.Vector3(-1.8 * s, -0.2 * s, -1.8 * s), new THREE.Vector3(1.8 * s, (look === 'candle' ? 2.1 : 3.8) * s, 1.8 * s));
   g.userData.shared = true;
   geos.set(key, g);
   return g;

@@ -49,5 +49,5 @@ export function maybeShapeHint(room: Room, items: readonly FurnitureItem[], hote
   } catch {
     return;
   }
-  toast('Your room: pick its shape in Menu, then Room.');
+  toast('Your room: pick its shape in Menu, then Remodel.');
 }

@@ -111,7 +111,7 @@ export const GARMENT_VIEWS: Readonly<Record<string, GarmentView>> = {
   // backs), the motes and glints left out of the still
   wader_boots: { turn: 0.9, lift: -0.25 },
   ashcloth_wraps: { turn: 0.5, lift: -0.25 },
-  grit_kerchief: { turn: 0, lift: -0.55 },
+  grit_kerchief: { turn: 0.46, lift: -0.32 },
   hollow_mask: { turn: 0, lift: -0.5, noFx: true },
   pearlscale_mantle: { turn: PI, lift: -0.45, noFx: true },
   vigil_cloak: { turn: PI - 0.45, lift: -0.3, noFx: true },

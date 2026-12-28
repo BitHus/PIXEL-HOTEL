@@ -9,7 +9,7 @@ import { MINER_SEAT_TOP } from '../models/minerLodge.ts';
 import { FISHER_LIE_TOP, FISHER_SEAT_TOP } from '../models/fishersRest.ts';
 import * as THREE from 'three';
 import {
-  BIG_SQUARE_SHAPE, CELLAR_BUILD_COST, farmPlaceShown, parkArrival, cellarCaskCap, CELLAR_UNLOCK_LEVEL, doorTapAt, doorWalkPoint, getFurnitureType, innDoorHint, innDoorWalkSpot, isPublicRoomId,
+  HOTEL_LOBBY_ID, BIG_SQUARE_SHAPE, CELLAR_BUILD_COST, farmPlaceShown, parkArrival, cellarCaskCap, CELLAR_UNLOCK_LEVEL, doorTapAt, doorWalkPoint, getFurnitureType, innDoorHint, innDoorWalkSpot, isPublicRoomId,
   isMaterialId, suiteArrival, type AvatarLook, type FurnitureItem, type GameAPI, type Inventory, type Point, type PublicScene, type Room, type RoomKind, type RoomState, type StallId, SOUTH_BEACH_ROOM_ID,
 } from '@pixel-hotel/shared';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
@@ -30,7 +30,9 @@ import type { Hotel3d } from '../hotel/hotel3d.ts';
 import type { DoorPush } from '../core/doorPush3d.ts';
 import { viewItemsOf } from '../hotel/publicGuard.ts';
 import type { Square3d } from '../square/square3d.ts';
-import { bindReception, onlineLinks } from '../online/onlineLinks.ts';
+import { createRoomList } from '../hotel/roomList3d.ts';
+import { enterFromLand } from '../hotel/roomListModel.ts';
+import { onlineLinks } from '../online/onlineLinks.ts';
 import { bigCatchToday } from '../outdoors/bigCatchWire3d.ts';
 import type { StallBuys } from '../square/stallPanel3d.ts';
 import { SQUARE_GO_EVENT, squareGoFrom } from '../square/squareFlag.ts';
@@ -113,6 +115,7 @@ export interface Places3dHooks {
   ui: HTMLElement;
   panels: Panels;
   toast: Toast;
+  inRun?(): boolean;
   view: RoomView3d;
   me: OwnAvatar3d;
   gold(): number;
@@ -431,7 +434,7 @@ export function setupPlaces3d(h: Places3dHooks) {
     const there = away();
     await (there ? leaveThen(there, next) : next());
   };
-  // H1: the Worlds panel is the TRAVEL map (pins + Rooms tab); the plain card list stays in the 2D game (ui/travelPanel.ts).
+  // H1: the Worlds panel is the TRAVEL map (pins and a link to Rooms); the plain card list stays in the 2D game (ui/travelPanel.ts).
   /** Into the Grand Hotel lobby by its front door (leaves the realm first). */
   const goGrand = (): void => void toTown(() => hotel?.enterLobby());
   /** Onto the castle square by its south arch (leaves the realm first). */
@@ -451,16 +454,7 @@ export function setupPlaces3d(h: Places3dHooks) {
   const travel = createTravelMap(h.ui, {
     oneWorld: h.oneWorld ?? false,
     go: goPlace,
-    myRoom: () => goPlace('hotel'),
-    rooms: () => hotel?.source.rows() ?? [],
-    visitAgain: () => onlineLinks()?.visitAgain()?.name ?? null,
-    revisit: async (name) => {
-      const links = onlineLinks();
-      if (!links || links.visitAgain()?.name !== name) return false;
-      panels.close();
-      return links.revisit(name);
-    },
-    visit: (id) => void toTown(() => hotel?.visitRoom(id)),
+    showRooms,
     grand: { status: () => hotel?.status() ?? '', here: () => (hotel?.inHotel ?? false) && away() === null, go: goGrand },
     ...(h.square ? { square: { status: () => square?.status() ?? '', here: () => (square?.inSquare ?? false) && away() === null, go: goSquare } } : {}),
     ways: () => ({ ...(h.square ? { beach: { here: beach?.inBeach ?? false } } : {}), ...(h.square && h.carnival ? { carnival: { here: carnival?.inGrounds ?? false } } : {}) }),
@@ -469,7 +463,6 @@ export function setupPlaces3d(h: Places3dHooks) {
     worlds: { shown: () => worldsLinks()?.shown() ?? false, hereName: () => worldsLinks()?.hereName() ?? null, open: () => worldsLinks()?.open() },
     town: { here: () => worldsPanel() === 'townMap', open: (lookFor) => square?.openTownMap(lookFor) }, // only on the square, so it is there
   });
-  bindReception(() => { if (panels.open === 'travel') travel.refreshVisits(); });
   // BIG-LAND-6 step 1 (owner 18 Dec): farming happens on your land; the old farm room keeps a pin only while plants still grow on it
   // (shared farmPlaceShown). Read when the sheet opens; the pin comes or goes with the answer.
   panels.add('travel', travel.el, () => {
@@ -492,10 +485,14 @@ export function setupPlaces3d(h: Places3dHooks) {
   // SPEELTEST 25 DEC: a message with a button came up while the map was open, the sheet shrank for it and the tap meant for 'Go there' opened
   // the Wardrobe. Messages wait until the map is closed (they show one by one then); whatever the map itself has to say stands on its card.
   panels.onChange(() => holdToasts(travel, panels.open === 'travel' || panels.open === 'townMap'));
-  // P4 ONE TRAVEL SHEET: the Town map's Rooms tab opens this sheet on its Rooms tab.
-  globalThis.addEventListener?.(TRAVEL_ROOMS_EVENT, () => {
-    panels.show('travel');
-    travel.showRooms();
+  const list = createRoomList(h.ui, panels, {
+    toast,
+    residents: () => hotel?.source.rows() ?? [],
+    here: () => !away() && (!!square?.inSquare || view.room.id === HOTEL_LOBBY_ID || !!visit?.inside),
+    mine: () => goPlace('hotel'),
+    lobby: goGrand,
+    resident: id => void toTown(() => hotel?.visitRoom(id)),
+    offline: () => toast('Online play is unavailable here.'),
   });
   // 27 DEC: 'Show me' on a New card and the places in Try next open the map with that place picked.
   globalThis.addEventListener?.(TRAVEL_PICK_EVENT, (e) => {
@@ -512,6 +509,13 @@ export function setupPlaces3d(h: Places3dHooks) {
   panels.onChange(() => {
     if (panels.open !== 'travel') travel.pick(null);
   });
+  function showRooms(): void {
+    if (h.inRun?.()) return toast('Finish your run first.');
+    if (busy) return;
+    panels.show('rooms');
+    if (!townIn) void loadTown().then(list.refresh, () => list.error('Could not load rooms. Try again.'));
+  }
+  globalThis.addEventListener?.(TRAVEL_ROOMS_EVENT, showRooms);
   /** Shows a public room of the Grand Hotel (no api room switch: it is data): fade, the view, the avatar, the room hooks. */
   const showPublic = (scene: PublicScene, at: Point, swapped?: () => void): Promise<boolean> => showData(scene.room, viewItemsOf(scene), at, swapped);
   /** Shows a data room (the hotel's public rooms, the castle square): `items` are the pieces the room view draws.
@@ -598,10 +602,7 @@ export function setupPlaces3d(h: Places3dHooks) {
       show: showPublic,
       look: () => look,
       openSuite,
-      showTravel: (rooms) => {
-        if (rooms) travel.showRooms();
-        panels.show('travel');
-      },
+      showTravel: rooms => rooms ? showRooms() : panels.show('travel'),
       // CS2: with the square on, the lobby's front door opens onto it (the Grand Hotel pin still drops you in the lobby).
       ...(h.square ? { outside: () => void square?.enter('hotel') } : {}),
       playing: () => panels.open === null && !busy, // DOOR INTENT: no door button under a panel or during a switch
@@ -740,6 +741,10 @@ export function setupPlaces3d(h: Places3dHooks) {
     openSuite,
     /** Shows a data room (no api room switch); ONLINE S2 visits use it. False = busy. */
     showData,
+    showVisit(...args: Parameters<typeof showData>): Promise<boolean> {
+      if (busy || h.inRun?.()) return Promise.resolve(false);
+      return enterFromLand(toTown, () => showData(...args));
+    },
     /** ONLINE S2: the visited-room place (online/visit3d.ts); while `inside`, taps go to it and every room switch calls its exit() first. */
     attachVisit(v: VisitPlace3d): void {
       visit = v;

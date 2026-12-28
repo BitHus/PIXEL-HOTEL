@@ -11,6 +11,7 @@
 import { FIRST_TEN_KEY, GUIDE_FIRST_SEED_KEY, GUIDE_V2_KEY, LAND_DEED_KEY, START_TRIAL_KEY } from '@pixel-hotel/shared';
 import { CLOUD_ENDED_KEY, CLOUD_GUEST_OFF_KEY, CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_OWNER_KEY, CLOUD_SENT_KEY, CLOUD_SESSION_KEY } from './cloudSave.ts';
 import { EPOCH_NOTE_KEY, PLAYER_RESET_MARK, archiveForPlayerReset } from './epoch.ts';
+import { clearHotelPicture } from './hotelPicture.ts';
 import type { SaveStorage } from './saveStorage.ts';
 
 /** The word the second step asks for (any case, spaces around ignored). */
@@ -92,6 +93,7 @@ export function resetForNewGame(storage: SaveStorage, raw: SaveStorage | null, n
   const a = archiveForPlayerReset(storage, now);
   if (a.failed) return { ok: false, signedOut: false };
   const signedOut = storage.get(CLOUD_SESSION_KEY) !== null;
+  clearHotelPicture(storage);
   for (const k of RESET_CLOUD_KEYS) storage.remove(k);
   // Signed out means out: the device does not quietly start a guest and upload the fresh game (same as cloud logout).
   if (signedOut) storage.set(CLOUD_GUEST_OFF_KEY, '1');

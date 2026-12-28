@@ -59,15 +59,37 @@ export const SHOES: Record<string, Piece> = {
     const r = boots(f, a, { shaft: 0.175, wide: 0.006, toe: 0.02, cuff: b, cuffOut: 0.034, cuffH: 0.06 });
     each(f, (bone, _sx, y) => sew(f, bone, r.slice(3), patch(0.12, 0.018, 0.01), b, 0, y + 0.092));
   },
-  // common: a thick wooden sole, rope wound over the toes and round the ankle
+  // Sheet 01. Two rope arches and a sling behind the heel, all anchored in the oak footbed.
   rope_sandals: (f, a, b) => {
     const k = f.P.legW / 2;
-    boots(f, a, { shaft: 0.1, sole: b, soleH: 0.034, rim: 0.03, toe: 0.05, high: 0.05, wide: 0.002 });
+    const skin = [...f.skin][1];
+    f.bootTop = 0.105;
     each(f, (bone, sx, y) => {
-      const rope = (yy: number, g: number, tilt: number): void => shell(f, bone, [{ y: yy + 0.014, rx: k + g, rz: k + g + 0.006, at: (th) => ({ dy: tilt * Math.cos(th) }) }, { y: yy - 0.014, rx: k + g + 0.002, rz: k + g + 0.008, sh: 0.76, at: (th) => ({ dy: tilt * Math.cos(th) }) }], 'tan', { cols: 8, turn: 0.5 });
-      rope(y + 0.12, 0.014, 0.012);
-      rope(y + 0.085, 0.034, 0.018);
-      for (const s of [-1, 1]) f.add(bone, patch(0.15, 0.026, 0.02), 'tan', 0, y + 0.074, k + 0.052, { rz: s * 0.5 * sx, rx: -0.85 });
+      const x = sx * Math.max(0, k + 0.029 - f.P.legX);
+      const bed = (h: number, inset: number, sh = 1): Ring => ({
+        y: y + h, x, z: 0.069, rx: k + 0.022 - inset, rz: k + 0.096 - inset, sh, e: 0.55,
+      });
+      shell(f, bone, [
+        { ...bed(0.041, 0), rx: 0, rz: 0 }, bed(0.041, 0.009), bed(0.032, 0),
+        bed(0.007, 0, 0.8), bed(0, 0.007), { ...bed(0, 0), rx: 0, rz: 0 },
+      ], [b, b, 'walnut', 'walnut', 'walnut'], { cols: 10 });
+      // The standalone charm has no skin palette. Its straps stay open without the foot.
+      if (skin) f.bare(() => f.box(bone, 2 * k - 0.005, 0.062, 2 * k + 0.123, skin, x, y + 0.065, 0.069, { r: 0.029 }));
+      const rope = (z: number, rise: number, tilt: number): void => {
+        const band = (depth: number, thickness: number, sh: number): Ring => ({
+          y: depth, rx: k - 0.008 + thickness, rz: rise + thickness, sh, e: 0.57,
+        });
+        shell(f, bone, [
+          band(0.021, 0, 0.65), band(0.016, 0.019, 1), band(-0.016, 0.019, 1),
+          band(-0.021, 0, 0.7), band(0.021, 0, 0.65),
+        ], a, {
+          at: [x, y + 0.031, z], o: { rx: -PI / 2 + tilt },
+          cols: 8, arc: () => [-PI / 2, PI / 2], cell: i => i % 2 ? 0.86 : 1,
+        });
+      };
+      rope(k + 0.094, 0.064, 0);
+      rope(k - 0.008, 0.078, 0.32);
+      rope(-k + 0.052, 0.088, -0.78);
     });
   },
   // rare, SHEEN: oxblood riding boots to the knee, a flaring cuff, a gold buckled strap, a spur behind
@@ -129,13 +151,24 @@ export const SHOES: Record<string, Piece> = {
       f.add(bone, button(0.03, 0.02, 8), b, 0, y + 0.128, k + 0.034, { kind: 'sheen' });
     });
   },
-  // ultra rare, TWINKLE + GLOW: night-blue boots with a glowing star on the toe and a pair of feathered wings at each ankle
-  starstep_boots: (f, a, b) => {
+  // Sheet 19. Night-blue leather, an ivory cuff and two folded fins beside the heel (out, not far back: a seated doll must not poke its neighbour).
+  starstep_boots: (f, a) => {
     const k = f.P.legW / 2;
-    boots(f, a, { shaft: 0.165, wide: 0.006, toe: 0.02, cuff: b, cuffOut: 0.02, cuffH: 0.026, sole: 'dusk' });
+    boots(f, a, { shaft: 0.211, wide: 0.01, toe: 0.042, round: true, high: 0.084, cuff: 'cream', cuffOut: 0.02, cuffH: 0.048, sole: 'dusk', soleH: 0.037 });
     each(f, (bone, sx, y) => {
-      for (const [rz, len, c, glow] of [[1.0, 0.39, a, false], [1.32, 0.33, 'sky', false], [0.72, 0.25, b, true]] as const) f.add(bone, blade(0.11, len, 0.02, 1, 0.6), c, sx * (k + 0.012), y + 0.08, -0.01 - rz * 0.02, { rz: -sx * rz, kind: glow ? 'glow' : 'matte' });
-      f.add(bone, glintGeo(0.045, 74 + (sx > 0 ? 1 : 0)), 'white', sx * (k + 0.24), y + 0.28, 0.02, { kind: 'spark' });
+      const fin = (h: number, out: number, z: number, width: number, sh = 1): Ring => ({
+        x: sx * (k + out), y: y + h, z, rx: Math.min(width, 0.019), rz: width, e: 1, sh,
+      });
+      shell(f, bone, [
+        fin(0.225, 0.28, -0.14, 0), fin(0.179, 0.185, -0.11, 0.064),
+        fin(0.144, 0.066, -0.07, 0.082), fin(0.1, 0.025, -0.016, 0.054, 0.78),
+        fin(0.061, 0.012, 0.026, 0, 0.65),
+      ], a, { cols: 6 });
+      shell(f, bone, [
+        fin(0.114, 0.225, -0.11, 0), fin(0.118, 0.132, -0.08, 0.075),
+        fin(0.082, 0.049, -0.026, 0.071), fin(0.056, 0.02, 0.037, 0, 0.7),
+      ], [['sky', 'glow'], 'sky', 'sky'], { cols: 6 });
+      f.add(bone, glintGeo(0.034, 74 + (sx > 0 ? 1 : 0)), 'white', sx * (k + 0.2), y + 0.179, -0.11, { kind: 'spark' });
     });
   },
   // rare, SHEEN: tall work boots on a thick dark sole with iron cleats out to the side, a copper buckle

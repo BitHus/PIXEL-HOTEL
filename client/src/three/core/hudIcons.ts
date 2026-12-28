@@ -30,6 +30,7 @@ export const HUD_ICON = {
   food: 'run_food',
   leave: 'run_leave',
   room: 'house',
+  rooms: 'key',
   // K1 slice 5: the commission board's Menu tile (the artist may draw a notice-board PNG named 'board' later).
   commissions: 'board',
   // TRADE WINDOW (debug ?tradetest only for now): the Menu tile of the test trade.

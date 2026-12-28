@@ -1,0 +1,41 @@
+﻿import { describe, expect, it } from 'vitest';
+import { ROOMS_EMPTY, roomsView, type RoomRow, playerRooms, playerLine, enterFromLand } from './roomListModel.ts';
+
+describe('Grand Hotel', () => {
+  const doors = [{name:'Zoë',inside:2},{name:'Mila',inside:0},{name:'Ada',inside:2},{name:'Pip',inside:12}];
+  it('pins Visit again once, orders by count then name and marks full rooms', () => {
+    const rows = playerRooms(doors, '', 'Mila');
+    expect(rows.map(r => r.name)).toEqual(['Mila','Pip','Ada','Zoë']);
+    expect(rows.map(r => r.badge)).toEqual(['','Full','2','2']);
+    expect(rows[1]?.full).toBe(true);
+    expect(playerRooms(doors, " MILA'S ", null)).toHaveLength(1);
+    expect(playerRooms(doors, 'nobody', null)).toHaveLength(0);
+  });
+  it('gives one reason in priority order', () => {
+    expect(playerLine(false,false,false)).toMatch(/Go online/);
+    expect(playerLine(true,false,false)).toMatch(/square/);
+    expect(playerLine(true,true,false)).toMatch(/not available/);
+    expect(playerLine(true,true,true)).toMatch(/No player/);
+  });
+  it('leaves land before requesting a player by name', async () => {
+    const order: string[] = [];
+    expect(await enterFromLand(async next => {order.push('leave'); await next();}, async () => {order.push('visit'); return true;})).toBe(true);
+    expect(order).toEqual(['leave','visit']);
+  });
+});
+
+describe('roomsView', () => {
+  const rows: RoomRow[] = [
+    { id: 'a', name: 'First night', owner: 'Old Oak', townsfolk: true },
+    { id: 'b', name: 'Moon hall', owner: 'Ann Hearth', townsfolk: true },
+  ];
+  it('an empty list gives the empty state', () => {
+    expect(roomsView([], '')).toEqual({ rows: [], empty: ROOMS_EMPTY });
+  });
+  it('keeps the order of the ladder, searches by room and by resident', () => {
+    expect(roomsView(rows, '').rows.map((r) => r.id)).toEqual(['a', 'b']);
+    expect(roomsView(rows, ' oak ').rows.map((r) => r.id)).toEqual(['a']);
+    expect(roomsView(rows, 'MOON').rows.map((r) => r.id)).toEqual(['b']);
+    expect(roomsView(rows, 'zzz').empty).toContain('zzz');
+  });
+});

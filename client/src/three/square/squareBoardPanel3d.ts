@@ -1,7 +1,7 @@
 // THE SQUARE'S TODAY BOARD panel (docs/PLAN-NEXT-8DEC.md 3 job 9): one Lantern Dark side panel (panelShell, one panel at a time) with the
 // lines of shared squareBoardToday.ts: each a small card, a title and one sentence. A newcomer gets the one empty line. Informs only:
-// no buttons, nothing to buy, nothing timed. No rules here. JOB 6: under the 'Open doors' line, one button per open room (online, PB_DOORS;
-// tap = visit by public name, the same visit as typing it) and 'All open doors' when there are more than TODAY_DOOR_ROWS.
+// no buttons, nothing to buy, nothing timed. No rules here. JOB 6: under the 'Rooms' line, one button per open room (online, PB_DOORS;
+// tap = visit by public name, the same visit as typing it) and 'All rooms' when there are more than TODAY_DOOR_ROWS.
 import { openDoorText, type OpenDoor, type TodayExtras, type TownToday } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
@@ -9,7 +9,7 @@ import type { Panels } from '../../ui/panels.ts';
 import './squareBoardPanel3d.css';
 
 export const TODAY_PANEL_ID = 'squareToday' as const;
-/** JOB 6: open rooms shown as rows on the board at most (the rest behind 'All open doors'). */
+/** JOB 6: open rooms shown as rows on the board at most (the rest behind 'All rooms'). */
 export const TODAY_DOOR_ROWS = 4;
 
 /** JOB 6: the open doors under the board's doors line. */
@@ -57,7 +57,7 @@ export function createTodayPanel(h: { ui: HTMLElement; panels: Panels; today(ext
       card.appendChild(b);
     }
     if (d.rows.length > TODAY_DOOR_ROWS) {
-      const all = el('button', 'btn st-door st-door-all', 'All open doors');
+      const all = el('button', 'btn st-door st-door-all', 'All rooms');
       all.type = 'button';
       all.addEventListener('click', () => {
         h.panels.close();

@@ -7,13 +7,14 @@ import { CURRENCY_ICONS } from './pixelIconsCurrency.ts';
 import { UI_ICONS } from './pixelIconsUi.ts';
 import { sharpenSvg } from './smoothIcons.ts';
 import { gemCrystalUrl } from './gemCrystal.ts';
+import keyUrl from '../assets/sprites/icons/key.png?url';
 
 // PixelLab 32 x 32 icons (docs/PLAN-PIXELLAB-ART.md, owner 19 Nov): client/src/assets/ui/icons/<icon name>.png wins over the code map of the same name.
 const ART_URLS = import.meta.glob('../assets/ui/icons/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 // 26 Dec: ui/pixel/icons wins over ui/icons (names the 3D bake list still writes at 64 px: the tools and two run actions). All made by
 // art-src/ui-icons/knoppen-26dec/build.py: 32 px, Endesga 32, one dark rim, like every bag picture.
 const PIXEL_URLS = import.meta.glob('../assets/ui/pixel/icons/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
-const ART: Record<string, string> = {};
+const ART: Record<string, string> = { key: keyUrl };
 for (const [path, url] of [...Object.entries(ART_URLS), ...Object.entries(PIXEL_URLS)]) ART[path.slice(path.lastIndexOf('/') + 1, -4)] = url;
 const currencyGems = ['gem-small', 'payGem', 'gem', 'gems'];
 for (const name of currencyGems) ART[name] = gemCrystalUrl();
@@ -770,6 +771,7 @@ const SKILLS_ICON = {
 const ICONS = { ...BASE_ICONS, ...MEDIEVAL_ICONS, ...CURRENCY_ICONS, ...UI_ICONS, ...SKILLS_ICON };
 
 export type IconName =
+  | 'key'
   | keyof typeof ICONS
   | 'account' | 'packs' | 'pickaxe' | 'lookaround' | 'sleep' | 'glass' | 'board' | 'camera'
   // PLAN-3D-UI icons (PNG only, client/src/assets/ui/icons): the 3D HUD, menu tiles and run buttons.

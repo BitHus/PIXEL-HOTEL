@@ -10,7 +10,7 @@ import type { BlockyBuilder } from './builder.ts';
 import { blade, button, sew, shell, type Ring } from './clothKit.ts';
 import { cape, clasp, mantle } from './garments.ts';
 import { emberGeo, glintGeo } from './rarityFx.ts';
-import { flatPoly, oval, ring } from './shapes.ts';
+import { flatPoly, oval } from './shapes.ts';
 
 type F = BlockyBuilder;
 type Piece = (f: F, a: PaletteName, b: PaletteName) => void;
@@ -104,56 +104,57 @@ const pearlscale_mantle: Piece = (f, a, b) => {
 
 // ====================== LODESTAR (mine pouches) ======================
 
-/** gold (slate + orchid): GEODE PAULDRONS: a split grey geode sitting on each shoulder with a white crust in the crack and three
- *  FAT glowing orchid crystals growing OUT of it sideways, far past the arm (the outline), a harness strap with a gold buckle, three
- *  glints in the crystals. ART PASS 22 Dec: the crystals were thin blades that rose in front of the face; they are six-sided
- *  columns with a point now and stay beside the head. */
+/** Split stone cups hug the upper arms. Keep the long crystal outside the brim. */
 const geode_pauldrons: Piece = (f, a, b) => {
-  const P = f.P;
-  const h = P.torsoH;
+  const h = f.P.torsoH;
   for (const [s, sx] of SIDES) {
-    f.ball(`arm${s}`, 0.2, a, sx * 0.05, -0.04, 0, 1.15, 0.72, 1.25, 1);
-    f.ball(`arm${s}`, 0.13, 'white', sx * 0.13, 0.03, 0, 1.0, 0.6, 1.15, 1);
-    // the big crystal: a shaded column with a glowing point; [from x, from y, thickness, length, lean out from straight up]
-    const [dx, dy, wd, len, out] = [0.1, 0.06, 0.13, 0.42, 1.16];
-    const [ux, uy] = [sx * Math.sin(out), Math.cos(out)];
-    const col = len * 0.55;
-    f.box(`arm${s}`, wd, col, wd, b, sx * dx + (ux * col) / 2, dy + (uy * col) / 2, 0.01, { s: 0, rz: -sx * out, ry: PI / 4, taperBot: 0.75 });
-    f.spike(`arm${s}`, wd * 1.02, len - col, wd * 1.02, 'rose', sx * dx + ux * col, dy + uy * col, 0.01, { rz: -sx * out, kind: 'glow' });
-    // two smaller points beside it
-    f.spike(`arm${s}`, 0.13, 0.26, 0.13, 'rose', sx * 0.17, 0.07, -0.03, { rz: -sx * 0.72, kind: 'glow' });
-    f.spike(`arm${s}`, 0.12, 0.26, 0.12, b, sx * 0.14, 0.0, 0.05, { rz: -sx * 1.5, kind: 'glow' });
-    glint(f, `arm${s}`, s === 'L' ? 81 : 82, sx * 0.42, 0.32, 0.06);
+    const bone = `arm${s}` as const;
+    const edge = (y: number, rx: number, rz: number, sh: number): Ring => ({
+      x: sx * 0.08, y, rx, rz, sh, e: 0.85, at: th => ({ dy: sx * 0.048 * Math.sin(th) }),
+    });
+    shell(f, bone, [edge(0.06, 0.015, 0.015, 0.7), edge(0.083, 0.212, 0.192, 1),
+      edge(0.035, 0.24, 0.208, 0.95), edge(-0.104, 0.222, 0.182, 0.8), edge(-0.165, 0.077, 0.072, 0.55)],
+      ['white', a, a, a], { cols: 4, turn: 0.5, flat: true });
+    f.box(bone, 0.15, 0.193, 0.15, b, sx * 0.212, 0.151, 0, { s: 0, rz: -sx * 0.69, taperBot: 0.72 });
+    f.spike(bone, 0.15, 0.141, 0.15, b, sx * 0.273, 0.225, 0, { rz: -sx * 0.69, kind: 'glow' });
+    f.spike(bone, 0.119, 0.197, 0.116, b, sx * 0.092, 0.064, 0.093, { rz: -sx * 0.57, kind: 'glow' });
+    glint(f, bone, s === 'L' ? 81 : 82, sx * 0.269, 0.225, 0.08);
   }
   f.box('chest', 0.06, h * 1.25, 0.02, 'walnut', 0, h * 0.5, frontZ(f) + 0.016, { s: 0, rz: 0.72, rx: -0.1 });
   f.add('chest', oval(0.08, 0.08, 6), 'gold', 0.02, h * 0.52, frontZ(f) + 0.034, { kind: 'metal' });
-  glint(f, 'chest', 83, 0.04, h * 0.55, frontZ(f) + 0.08, 0.04);
 };
 
-/** diamond (steel + cyan): the STARSEAM LANTERN, a shape no other piece has: a tall steel crook, and hanging from it a caged STAR
- *  as big as the doll's head, a white core in eight glowing rays, a streamer of small stars under it, motes rising off the light. */
+/** Split mountain glass on a steel crook. Both jaws grip the top so the point hangs free. */
 const starseam_lantern: Piece = (f, a, b) => {
   const lean = 0.32;
-  const at = (h: number): [number, number] => [-Math.sin(lean) * h, Math.cos(lean) * h];
-  const [mx, my] = at(0.33);
-  f.box('handL', 0.055, 1.34, 0.055, a, mx, my, 0.02, { s: 0, rz: lean, kind: 'metal' });
-  const [tx, ty] = at(1.0);
-  f.box('handL', 0.36, 0.05, 0.05, a, tx - 0.155, ty, 0.02, { s: 0, kind: 'metal' });
-  const cx = tx - 0.3;
-  const cy = ty - 0.42;
-  f.box('handL', 0.018, 0.1, 0.018, a, cx, ty - 0.05, 0.02, { s: 0, kind: 'metal' });
-  f.ball('handL', 0.13, 'white', cx, cy, 0.02, 1, 1, 0.8, 1, { kind: 'glow' });
-  for (let k = 0; k < 8; k++) {
-    const ang = (k * PI) / 4;
-    const long = k % 2 === 0;
-    f.spike('handL', long ? 0.15 : 0.12, long ? 0.31 : 0.2, 0.07, long ? b : 'white', cx + Math.sin(ang) * 0.075, cy + Math.cos(ang) * 0.075, 0.02, { rz: -ang, kind: 'glow' });
-  }
-  f.add('handL', ring(0.225, 0.185, 8), a, cx, cy, 0.022, { kind: 'metal' });
-  // the seam: two small stars falling away under the lantern
-  const trail: [number, number, number, PaletteName][] = [[-0.03, -0.48, 0.095, b], [0.045, -0.6, 0.07, 'white']];
-  for (const [dx, dy, r, c] of trail) {
-    f.add('handL', oval(r * 2, r * 2, 4), c, cx + dx, cy + dy, 0.02, { kind: 'glow' });
-    f.add('handL', oval(r * 2, r * 2, 4), c, cx + dx, cy + dy, 0.021, { rz: PI / 4, kind: 'glow' });
+  const tx = -Math.sin(lean), ty = Math.cos(lean);
+  const cx = tx - 0.43, cy = ty - 0.51;
+  const steel = (x: number, y: number, w: number, h: number, d: number, rz = 0): void =>
+    f.box('handL', w, h, d, a, x, y, 0.02, { s: 0, rz, kind: 'metal' });
+  steel(tx * 0.33, ty * 0.33, 0.061, 1.34, 0.061, lean);
+  steel(tx - 0.174, ty, 0.388, 0.062, 0.062);
+  steel(cx + 0.04, ty - 0.04, 0.065, 0.154, 0.065, -PI / 4);
+  steel(cx, ty - 0.122, 0.114, 0.11, 0.114);
+  f.box('handL', 0.158, 0.564, 0.325, 'white', cx, cy, 0.02, { s: 0, kind: 'glow', taperBot: 0.48 });
+  for (const [, sx] of SIDES) {
+    steel(cx + sx * 0.122, cy + 0.287, 0.105, 0.324, 0.26, sx * 1.02);
+    const facet = (dx: number, dy: number, rx: number, rz: number, sh: number): Ring =>
+      ({ x: cx + sx * dx, y: cy + dy, z: 0.02, rx, rz, sh, e: 0.92 });
+    const glass = [
+      facet(0.079, 0.35, 0.002, 0.002, 0.56),
+      facet(0.145, 0.209, 0.136, 0.212, 1),
+      facet(0.194, 0.018 + sx * 0.06, 0.176, 0.293, 0.88),
+      facet(0.125, -0.212, 0.124, 0.196, 0.65),
+      facet(0.06, -0.356 - sx * 0.053, 0.001, 0.001, 0.89),
+    ];
+    // Six contiguous luminous faces, shaded separately to keep the cut visible in darkness.
+    for (let i = 0; i < 6; i++) {
+      const start = (i + 0.5) * PI / 3;
+      shell(f, 'handL', glass, b, {
+        cols: 1, keep: true, arc: () => [start, start + PI / 3], flat: true,
+        kind: 'glow', cell: () => i % 2 ? 0.58 : 0.96,
+      });
+    }
   }
   const at2: [number, number][] = [[-0.3, 0.1], [0.3, 0.16], [-0.18, 0.34], [0.2, 0.4], [0.02, -0.34]];
   at2.forEach(([x, y], i) => mote(f, 'handL', i % 2 ? 'white' : b, (i * 0.127 + 0.03) % 1, cx + x, cy + y, 0.05));
@@ -175,15 +176,7 @@ const tallow_lantern: Piece = (f, a, b) => {
   f.spike('handL', 0.05, 0.075, 0.05, 'butter', 0, y + 0.03, 0, { kind: 'glow' });
 };
 
-/** silver (silver + slate): ASHCLOTH WRAPS: pale ash-grey grave cloth wound round foot and shin, two dark windings slanting across
- *  the shin, and at each outer ankle a KNOT whose loose end is a wide ribbon that stands out past the leg and then hangs down to the
- *  floor with a dark tip (the outline); a small gold pin holds each wrap (the sheen). ART PASS 22 Dec: the loose ends were thin
- *  flat slivers that read as sticks; a ribbon has width and a bend. */
-
-/** diamond (dusk + butter): the VIGIL CLOAK, a shape no other piece has: a great dusk cloak hung from a broad shoulder yoke, wider
- *  than the head, falling to the floor far past the arms with a glowing hem, and SIX lit candles standing on the yoke, three on each
- *  shoulder beside the head, the tallest nearest the head. ART PASS 22 Dec: the candles floated round the head in a ring; they
- *  stand on the cloak now. */
+/** A folded cloak with two wax-filled pewter cups on its padded yoke. */
 const vigil_cloak: Piece = (f, a, b) => {
   const h = f.P.torsoH;
   cape(f, { up: 0.035, out: 0.44, back: 0.32, folds: 5, depth: 0.06, arc: 1.42, c: a, lining: 'night', trim: b, trimKind: 'glow', trimH: 0.05 });
@@ -192,15 +185,16 @@ const vigil_cloak: Piece = (f, a, b) => {
   const cl = clasp(f, m, 0.42, b);
   f.add('chest', button(0.05, 0.03, 8), b, 0, cl.y, cl.z - 0.006, { kind: 'glow' });
   for (const [, sx] of SIDES) {
-    // three candles on the shoulder, the tallest nearest the head
-    for (const [x0, tall, z] of [[0.43, 0.27, -0.03], [0.5, 0.18, 0.055], [0.51, 0.13, -0.09]] as const) {
-      const x = sx * x0;
-      const y0 = h - 0.06 - (x0 - 0.43) * 0.6;
-      f.box('chest', 0.07, tall, 0.07, 'cream', x, y0 + tall / 2, z, { s: 0 });
-      f.spike('chest', 0.07, 0.13, 0.07, 'orange', x, y0 + tall, z, { kind: 'glow' });
-      f.spike('chest', 0.045, 0.075, 0.045, 'butter', x, y0 + tall + 0.005, z + 0.022, { kind: 'glow' });
-      mote(f, 'chest', x0 > 0.45 ? 'white' : b, (x0 * 3.1 + (sx > 0 ? 0.4 : 0.05)) % 1, x, y0 + tall + 0.2, z);
+    const x = sx * 0.51, y = h - 0.105;
+    const wax = (dy: number, r: number, sh = 1): Ring => ({ x, y: y + dy, rx: r, rz: r, sh, e: 1 });
+    shell(f, 'chest', [wax(0.186, 0.003), wax(0.187, 0.098), wax(0.057, 0.104, 0.8),
+      wax(0.063, 0.148), wax(0.003, 0.119, 0.66)], [['cream', 'glow'], 'cream', ['silver', 'metal'], ['slate', 'metal']], { cols: 6 });
+    f.box('chest', 0.022, 0.053, 0.022, 'walnut', x, y + 0.205, 0, { s: 0, rz: 0.16 });
+    for (const [dx, drop] of [[0.033, 0.159], [-0.04, 0.099]] as const) {
+      f.box('chest', 0.057, drop, 0.065, 'cream', x + dx, y + 0.075 - drop / 2, 0.126, { s: 0, taperBot: 0.72, kind: 'glow' });
     }
+    f.spike('chest', 0.072, 0.112, 0.072, b, x, y + 0.215, 0, { kind: 'glow' });
+    mote(f, 'chest', b, sx > 0 ? 0.4 : 0.05, x, y + 0.26, 0);
   }
   mote(f, 'chest', b, 0.71, 0, h + 0.75, -0.2);
 };

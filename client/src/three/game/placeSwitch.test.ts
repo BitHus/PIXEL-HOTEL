@@ -5,7 +5,8 @@ import { PLACE_LOAD_FAILED } from '../core/lazyPart.ts';
 import { placeCode } from './lazyCode.ts';
 import { setupPlaces3d, type Places3dHooks, type RunPlace3d } from './places3d.ts';
 
-vi.mock('./travelMap3d.ts', () => ({ createTravelMap: () => ({ el: {}, refresh() {}, refreshVisits() {}, showRooms() {} }) }));
+vi.mock('./travelMap3d.ts', () => ({ createTravelMap: () => ({ el: {}, refresh() {}, pick() {} }) }));
+vi.mock('../hotel/roomList3d.ts', () => ({ createRoomList: () => ({ el: {}, refresh() {}, error() {} }) }));
 
 const AT = { x: 32, y: 32 };
 const room = (id: number, kind = 'hotel') => ({ id, kind, w: 320, h: 320, shape: 'x' }) as unknown as Room;
@@ -116,6 +117,17 @@ describe('to your land from the castle square', () => {
     s.places.goPlace('realm');
     await settle();
     expect(s.log.filter((l) => l === 'land')).toHaveLength(1);
+  });
+  it('leaves the land before applying the rules of a visited room', async () => {
+    s.places.goPlace('realm');
+    await settle();
+    expect(active).toBe(true);
+    const visited = room(-54);
+    const swapped = vi.fn(() => expect(active).toBe(false));
+    expect(await s.places.showVisit(visited, [], AT, swapped)).toBe(true);
+    expect(swapped).toHaveBeenCalledTimes(1);
+    expect(s.view.room).toBe(visited);
+    expect(s.places.switching).toBe(false);
   });
   it('a run from the land is asked first: no leaves you on the land, yes ends in a real place', async () => {
     s.places.goPlace('realm');

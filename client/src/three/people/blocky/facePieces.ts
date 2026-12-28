@@ -125,16 +125,19 @@ export const FACE_PIECES: Record<string, Piece> = {
     f.add('head', glintGeo(0.045, 73), 'white', 0.42, ey + 0.2, 0.2, { kind: 'spark' });
     f.add('head', glintGeo(0.055, 71), 'white', -0.5, ey + 0.32, 0.05, { kind: 'spark' });
   },
-  // bronze (clay + slate): a wide work cloth wound high round the lower head, two slate stripes, a side knot with two long ends
+  // A deep folded kerchief, tied past the cheek so the knot reads from the front.
   grit_kerchief: (f, a, b) => {
-    const L = faceLines(f.P);
-    const hi = (s: number): number => L.eyeY - 0.06 + 0.035 * Math.min(1, Math.abs(s) / 0.7);
-    const lo = (s: number): number => -0.015 + 0.05 * Math.min(1, Math.abs(s) / 0.5);
-    for (const y of [0.105, 0.06]) pin(f, patch(0.33, 0.022, 0.004), b, 0, y, { out: 0.024, hang: 0.1 });
-    headBand(f, a, all(f), hi, lo, { g: 0.02, rows: [0, 1], hang: 0.1, rim: false });
-    const { p } = onHead(f.P, 0.6, 0.11, 0.03);
-    f.ball('head', 0.06, a, p.x, p.y, p.z, 1, 1, 1, 1);
-    for (const [rz, len, c] of [[-1.9, 0.23, a], [-2.55, 0.19, b]] as const) f.add('head', blade(0.11, len, 0.02, 1, 0.75), c, p.x, p.y, p.z, { rz, ry: 0.35 });
+    const eye = faceLines(f.P).eyeY;
+    const hi = (s: number): number => eye - 0.068 + 0.028 * Math.min(1, Math.abs(s) / 0.7);
+    const lo = (s: number): number => -0.087 + 0.139 * Math.min(1, Math.abs(s) / 0.53);
+    headBand(f, a, [...all(f), 0].sort((x, y) => x - y), hi, lo, { g: 0.027, hang: 0.1, rim: false });
+    headBand(f, a, [-0.5, -0.3, 0, 0.3, 0.5], hi, s => hi(s) - 0.069 + 0.055 * Math.abs(s),
+      { g: 0.041, hang: 0.1, rim: false });
+    const { p } = onHead(f.P, 0.6, 0.121, 0.04);
+    f.ball('head', 0.074, b, p.x, p.y, p.z, 1, 0.92, 1, 1);
+    for (const [rz, len] of [[-1.29, 0.206], [-2.64, 0.247]] as const) {
+      f.add('head', blade(0.132, len, 0.024, 1, 0.69), b, p.x, p.y, p.z, { rz, ry: 0.35 });
+    }
   },
   // gold (white + night), TWINKLE: a bone mask over the whole face, two deep hollow eyes with a cold light, a stitched mouth, dark horns
   hollow_mask: (f, a, b) => {

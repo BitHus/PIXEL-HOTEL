@@ -89,8 +89,8 @@
 #ui .travel-map .tm-go { flex: none; min-height: 44px; padding: 0 14px; font-family: var(--font), sans-serif; font-size: 15px; }
 #ui .travel-map .tm-go[hidden] { display: none; }
 
-#ui .travel-map .tm-rows, #ui .travel-map .tm-rooms { display: flex; flex-direction: column; gap: 4px; }
-#ui .travel-map .tm-row, #ui .travel-map .tm-room {
+#ui .travel-map .tm-rows { display: flex; flex-direction: column; gap: 4px; }
+#ui .travel-map .tm-row {
   position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px;
   min-height: 48px; padding: 4px 64px 4px 10px; box-sizing: border-box; text-align: left; cursor: pointer;
   font-family: var(--font), sans-serif; color: var(--ui-text, #ead4aa);
@@ -99,8 +99,8 @@
 #ui .travel-map .tm-row { flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; padding-left: 6px; }
 #ui .travel-map .tm-row-pic { flex: none; width: 52px; height: 42px; object-fit: none; }
 #ui .travel-map .tm-row-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-#ui .travel-map .tm-room { padding-right: 10px; }
-#ui .travel-map .tm-row:not(:disabled):hover, #ui .travel-map .tm-room:hover { border-color: var(--ui-accent, #feae34); }
+
+#ui .travel-map .tm-row:not(:disabled):hover { border-color: var(--ui-accent, #feae34); }
 #ui .travel-map .tm-row:disabled { cursor: default; }
 #ui .travel-map .tm-row.here { background: #feae34; color: #181425; }
 #ui .travel-map .tm-row-name { font-size: 15px; line-height: 18px; }
@@ -108,14 +108,9 @@
 /* READABLE 9 DEC: a locked row (opacity 0.7) times the sub line (0.85) left 'Opens at level 3' at 0.6: the lock reads from the tag. */
 #ui .travel-map .tm-row.locked { opacity: 0.85; }
 #ui .travel-map .tm-row .lock-tag, #ui .travel-map .tm-row .here-tag { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); margin: 0; }
-#ui .travel-map .tm-rooms-open, #ui .travel-map .tm-back { min-height: 44px; font-family: var(--font), sans-serif; }
-#ui .travel-map .tm-rooms-title { margin: 2px 4px 0; font-family: var(--font), sans-serif; font-size: 15px; color: var(--ui-text, #ead4aa); }
+#ui .travel-map .tm-rooms-open { min-height: 44px; font-family: var(--font), sans-serif; }
 
-#ui .travel-map .tm-search {
-  min-height: 44px; box-sizing: border-box; width: 100%; padding: 0 10px; font-family: var(--font), sans-serif; font-size: 15px;
-  color: var(--ui-text, #ead4aa); background: rgba(32, 18, 17, 0.85); border: 1px solid var(--ui-lit); border-radius: var(--r-s, 6px);
-}
-#ui .travel-map .tm-empty { margin: 6px 4px; font-size: 14px; line-height: 18px; color: var(--ui-soft); text-align: center; }
+
 
 /* A phone: two actions stand side by side (the picture steps out), so the card keeps its height and stays in sight. */
 @media (max-width: 999px) {
@@ -141,4 +136,4 @@
   #ui .travel-map .panel-body { padding: 4px 8px; gap: 4px; }
 }
 
-#ui .travel-map .tm-again .tm-row-sub { color: var(--ui-accent, #feae34); opacity: 1; }
+

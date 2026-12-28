@@ -46,7 +46,7 @@ export interface RoomPanel {
 const sizeText = (room: Room): string => `Size ${room.w / BUILD_CELL} x ${room.h / BUILD_CELL} cells`;
 
 export function createRoomPanel(parent: HTMLElement, hooks: RoomHooks): RoomPanel {
-  const shell = panelShell(parent, 'room-panel', 'Room');
+  const shell = panelShell(parent, 'room-panel', 'Remodel');
   const panel = shell.el;
   const title = shell.title;
   const body = el('div', 'panel-section');

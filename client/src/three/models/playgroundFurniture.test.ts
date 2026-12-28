@@ -1,9 +1,42 @@
 import { getFurnitureType } from '@pixel-hotel/shared';
-import { Mesh } from 'three';
+import { Box3, Mesh, PointLight } from 'three';
 import { expect, it } from 'vitest';
+import { flames } from '../kit.ts';
 import { furnitureModel } from '../models.ts';
+import { glowPartsOf, markGlowParts } from '../room/glowParts.ts';
 import { modelStats } from './common.ts';
 import { PLAYGROUND_FURNITURE } from './playgroundFurniture.ts';
+
+it('keeps the record fish visible behind the glass and clear of the tank edges', () => {
+  const tank = furnitureModel('fish_tank', 32, 32);
+  const glass = tank.children.find(o => o instanceof Mesh && o.material.transparent);
+  if (!(glass instanceof Mesh)) throw new Error('Missing transparent glass');
+  expect(glass.material.depthWrite).toBe(false);
+  expect(glass.material.opacity).toBeLessThan(0.3);
+  const box = new Box3().setFromObject(glass);
+  // The old tank allowed 0.74 x 0.46 x 0.46 around the swim path.
+  expect(box.min.x).toBeLessThanOrEqual(-0.36);
+  expect(box.max.x).toBeGreaterThanOrEqual(0.36);
+  expect(box.min.y).toBeLessThan(0.135);
+  expect(box.max.y).toBeGreaterThan(0.54);
+  expect(box.min.z).toBeLessThan(-0.21);
+  expect(box.max.z).toBeGreaterThan(0.21);
+});
+
+it('mounts the chandelier against the wall with a single shared source of light', () => {
+  const lamp = furnitureModel('pearl_chandelier', 40, 4);
+  const box = new Box3().setFromObject(lamp);
+  expect(box.min.z).toBeCloseTo(-0.06, 3);
+  expect(box.min.y).toBeGreaterThan(0.6);
+  expect(box.max.y).toBeLessThanOrEqual(54 / 32);
+  const lights = lamp.children.filter(o => o instanceof PointLight);
+  expect(lights).toHaveLength(1);
+  // In the shared flame list, so the frame loop flickers it and dims it by day.
+  expect(flames.find(f => f.light === lights[0])?.base).toBe(1.8);
+  // The other four flames would go out with it if this lamp ever gets a switch.
+  markGlowParts(lamp);
+  expect(glowPartsOf(lamp)).toHaveLength(1);
+});
 
 it.each(Object.keys(PLAYGROUND_FURNITURE))('%s uses static, painted and shared Blender geometry', id => {
   const t = getFurnitureType(id);
@@ -14,6 +47,7 @@ it.each(Object.keys(PLAYGROUND_FURNITURE))('%s uses static, painted and shared B
   expect(tris).toBeGreaterThanOrEqual(800);
   expect(tris).toBeLessThanOrEqual(2000);
   first.traverse(part => {
+    if (flames.some(f => f.mesh === part)) return; // a live candle flame is never merged
     expect(part.userData.live).toBeFalsy();
     expect(part.userData.dynamic).toBeFalsy();
   });

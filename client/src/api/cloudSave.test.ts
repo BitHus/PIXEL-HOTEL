@@ -47,6 +47,25 @@ describe('decideSync: the newest savedAt wins', () => {
 });
 
 describe('CloudSave with a fake server', () => {
+  it('discards both room picture formats on account switch and logout', async () => {
+    const storage = memoryStorage({
+      [CLOUD_SESSION_KEY]: JSON.stringify({ token: 'A', username: 'Ann' }),
+      hotelPicture: 'legacy',
+      'hotelPicture:v2': 'room A',
+    });
+    const c = createCloudSave(cfg, storage, fakeFetch({
+      'POST /api/login': { status: 200, body: { token: 'B', username: 'Ben' } },
+      'POST /api/logout': { status: 200 },
+    }).fn);
+    expect(c.username()).toBe('Ann');
+    expect(await c.login('Ben', 'correct horse')).toEqual({ ok: true });
+    expect(storage.get('hotelPicture')).toBeNull();
+    expect(storage.get('hotelPicture:v2')).toBeNull();
+    storage.set('hotelPicture:v2', 'room B');
+    await c.logout();
+    expect(storage.get('hotelPicture:v2')).toBeNull();
+  });
+
   it('register and login keep the session; logout clears it', async () => {
     const storage = memoryStorage();
     const { fn, calls } = fakeFetch({
@@ -207,10 +226,12 @@ describe('sync conflicts', () => {
     await c.login('Ann', 'pw123456');
     await c.syncNow(local(10));
     expect(storage.get(CLOUD_LASTSYNC_KEY)).toBe('10');
+    storage.set('hotelPicture:v2', 'room');
     storage.set(HOUSE_RULES_KEY, acceptHouseRules(acceptHouseRules(null, 'ann', 1), 'Bo', 2));
     expect(await c.deleteAccount('pw123456')).toEqual({ ok: true });
     expect(needsHouseRules(storage.get(HOUSE_RULES_KEY), 'Ann')).toBe(true); // a new Ann reads the house rules herself
     expect(needsHouseRules(storage.get(HOUSE_RULES_KEY), 'Bo')).toBe(false);
+    expect(storage.get('hotelPicture:v2')).toBeNull();
     expect(f.calls.at(-1)).toMatchObject({ url: 'https://server.example/api/account/delete', method: 'POST', auth: 'Bearer T1', body: JSON.stringify({ password: 'pw123456' }) });
     expect(c.username()).toBeNull();
     for (const k of [CLOUD_SESSION_KEY, CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY]) expect(storage.get(k)).toBeNull();
@@ -222,6 +243,7 @@ describe('sync conflicts', () => {
     const storage = memoryStorage();
     const c = createCloudSave(cfg, storage, fakeFetch(answers).fn);
     await c.login('Ann', 'pw123456');
+    storage.set('hotelPicture:v2', 'room');
     expect(await c.deleteAccount('nope')).toEqual({ ok: false, error: 'bad_password' });
     expect(c.username()).toBe('Ann');
     answers['POST /api/account/delete'] = { status: 429, body: { error: 'rate_limited' } };
@@ -230,7 +252,9 @@ describe('sync conflicts', () => {
     expect(await c.deleteAccount('pw123456')).toEqual({ ok: false, error: 'network' });
     expect(c.username()).toBe('Ann');
     answers['POST /api/account/delete'] = { status: 401, body: { error: 'unauthorized' } };
+    expect(storage.get('hotelPicture:v2')).toBe('room');
     expect(await c.deleteAccount('pw123456')).toEqual({ ok: false, error: 'unauthorized' });
+    expect(storage.get('hotelPicture:v2')).toBeNull();
     expect(c.username()).toBeNull();
   });
 

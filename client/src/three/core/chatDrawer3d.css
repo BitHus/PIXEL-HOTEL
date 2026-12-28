@@ -1,12 +1,16 @@
 /* CHAT DRAWER (core/chatDrawer3d.ts, NOTES 3D DRAWERS + CHAT BAR): closed = only a thin handle bar in the top bar's free gap; the log
    sheet slides down from behind the top bar. Lantern Dark, radii 4 / 8 / full, 44 px touch, var(--font) only. The wrapper clips the
    sheet, so the hidden log never covers the top bar and takes no touches. */
+#ui .ch3d,
+#ui .ch3d-handle {
+  --ch-top: calc(var(--hud3d-top-h, 52px) + 2px + env(safe-area-inset-top));
+  --ch-start: max(var(--ch-top), calc(var(--ft-bottom, 0px) + 2px));
+}
 #ui .ch3d {
   --ch-span: 300px;
-  --ch-top: calc(var(--hud3d-top-h, 52px) + 2px + env(safe-area-inset-top));
   position: fixed;
   /* Under the top bar, and under the compact first-steps line when it shows (--ft-bottom, as the panels do). */
-  top: max(var(--ch-top), calc(var(--ft-bottom, 0px) + 2px));
+  top: var(--ch-start);
   left: calc(8px + env(safe-area-inset-left));
   /* Above the speech bubble (9) and the guide line (lowered to 5 while open), under the emote wheel (30). */
   z-index: 10;
@@ -17,7 +21,8 @@
 }
 
 /* Phone, the first-steps line showing (guideCard3d.ts, #ui.g2-on: 48 px tall under the top bar): the sheet opens under it. */
-#ui.g2-on .ch3d {
+#ui.g2-on .ch3d,
+#ui.g2-on .ch3d-handle {
   --ch-top: calc(var(--hud3d-top-h, 52px) + 4px + 48px + 6px + env(safe-area-inset-top));
 }
 
@@ -144,6 +149,8 @@
   cursor: grab;
   pointer-events: auto;
 }
+#ui .ch3d-handle.ch3d-below { top: var(--ch-start); }
+#ui .ch3d.ch3d-below { top: calc(var(--ch-start) + 44px); }
 #ui .ch3d-grip {
   position: relative;
   display: block;
@@ -245,3 +252,8 @@ body.in-crypt3d #ui .ch3d-handle {
 /* HI4 BADGE RULE (core/hudBadges.ts): the unread dot is 8 px with a 2 px ink ring; it queues when two other HUD dots show. */
 #ui .ch3d-dot { width: 8px; height: 8px; outline: 0; box-shadow: 0 0 0 2px #181425; }
 #ui .ch3d-handle.badge-queued .ch3d-dot { display: none; }
+
+/* In the hotel the grip sits over the room, below the bar. Keep the panel clear. */
+#ui .ch3d-handle.ch3d-below .ch3d-grip { background: #e4c59b; box-shadow: 0 0 0 2px #271614; }
+#ui:has(.panel:not([hidden]):not(.panel-leaving)) .ch3d-handle.ch3d-below,
+#ui:has(.hotel-list:not([hidden])) .place-ribbon { visibility: hidden; }

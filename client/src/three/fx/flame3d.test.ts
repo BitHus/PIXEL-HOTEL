@@ -10,6 +10,9 @@ describe('chunky flame', () => {
     for (const a of ['color', 'aSway', 'aPh', 'aEmber', 'aHalo']) expect(g.attributes[a], a).toBeDefined();
     expect(g.attributes.color!.itemSize).toBe(4);
   });
+  it('a candle is one slim tongue of at most 50 triangles', () => {
+    expect(flameGeometry(0.03, 'candle').attributes.position!.count / 3).toBeLessThanOrEqual(50);
+  });
   it('a flame mesh is never merged and shares one material', () => {
     const a = flameMesh(0.1);
     const b = flameMesh(0.2);

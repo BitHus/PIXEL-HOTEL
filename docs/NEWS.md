@@ -1,3 +1,5 @@
+- 28 Dec (local). The fish tank and the pearl chandelier have a new model. So have the rope sandals, starstep boots, landing net, vigil cloak, grit kerchief, candle helm, geode shoulders and starseam lantern, all with a new bag picture.
+- 28 Dec (local). Rooms in the Grand Hotel shows a picture card for the lobby, each resident and your own room. The picture of your own room stays on this device and is cleared when you sign out or start over.
 - 28 Dec (local). Safety: a new account under a deleted login name reads the house rules, a report keeps the line you saw, closing your door puts visitors out at once, and a sent-out player without a name shows when.
 - 28 Dec (local). Going down to your cellar no longer ends the tavern night, so the mice count. Your last bait stays picked when it comes back, Hearthstar and Moonwell keep their light on a full land, and no glow hangs where a hearth wall sank.
 - 27 Dec (local): Dig keeps its beat while you steer. Releasing the stick stops you after an attack, and switching apps ends held attacks in the crypt.

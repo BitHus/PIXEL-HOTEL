@@ -56,7 +56,9 @@ export const isUnreadLine = (l: ChatLine, me = 'You'): boolean => (l.kind === 's
  * `over` (the middle of the chat sheet) it sits right above the sheet as far as the gap allows (on a wide screen it floated at the top
  * centre, far from the box); without it, centred in the gap.
  */
-export function handleSlot(chipRight: number, topLeft: number, over?: number): { left: number; width: number } | null {
+export function handleSlot(chipRight: number, topLeft: number, over?: number, below = false): { left: number; width: number } | null {
+  // In the hotel the place button owns the top gap. The grip has its own row over the sheet.
+  if (below && over !== undefined) return { left: Math.round(over - HANDLE_W / 2), width: HANDLE_W };
   const gap = topLeft - chipRight - 8;
   if (gap < HANDLE_MIN_W) return null;
   const width = Math.min(HANDLE_W, gap);
@@ -125,7 +127,10 @@ export function createChatDrawer(h: ChatDrawerHooks): ChatDrawer {
     const cr = chip?.getBoundingClientRect();
     const tr = top?.getBoundingClientRect();
     const wr = wrap.getBoundingClientRect();
-    const slot = handleSlot(cr && cr.width > 0 ? cr.right : 56, tr && tr.width > 0 ? tr.left : innerWidth - 8, wr.width > 0 ? wr.left + wr.width / 2 : undefined);
+    const below = !!top?.querySelector('.hud3d-place')?.getClientRects().length;
+    const slot = handleSlot(cr && cr.width > 0 ? cr.right : 56, tr && tr.width > 0 ? tr.left : innerWidth - 8, wr.width > 0 ? wr.left + wr.width / 2 : undefined, below);
+    handle.classList.toggle('ch3d-below', below);
+    wrap.classList.toggle('ch3d-below', below);
     handle.classList.toggle('ch3d-nofit', slot === null);
     if (!slot) return;
     handle.style.left = `${slot.left}px`;
@@ -134,13 +139,17 @@ export function createChatDrawer(h: ChatDrawerHooks): ChatDrawer {
   placeHandle();
   if (typeof ResizeObserver === 'function') {
     const ro = new ResizeObserver(placeHandle);
-    for (const sel of ['.hud3d-info', '.hud3d-top']) {
+    for (const sel of ['.hud3d-info', '.hud3d-top', '.hud3d-place']) {
       const e = h.ui.querySelector(sel);
       if (e) ro.observe(e);
     }
   }
   // The top bar may be built after the chat: place again once the page has laid out.
-  requestAnimationFrame(placeHandle);
+  requestAnimationFrame(() => {
+    placeHandle();
+    const hotelButton = h.ui.querySelector('.hud3d-place');
+    if (hotelButton) new MutationObserver(placeHandle).observe(hotelButton, { attributes: true, attributeFilter: ['hidden'] });
+  });
 
   const lineEl = (l: ChatLine): HTMLElement => {
     const p = el('div', `ch3d-line ch3d-${l.kind}`);

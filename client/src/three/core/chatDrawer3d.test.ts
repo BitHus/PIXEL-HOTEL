@@ -14,6 +14,10 @@ describe('chat bar handle (owner 2 Dec)', () => {
     expect(handleSlot(56, 112)).toEqual({ left: 60, width: 48 });
     expect(handleSlot(56, 107)).toBeNull();
   });
+  it('keeps chat below the hotel bar even when the gems leave no gap', () => {
+    expect(handleSlot(56, 90, 180, true)).toEqual({ left: 136, width: 88 });
+    expect(handleSlot(110, 1024, 248, true)).toEqual({ left: 204, width: 88 });
+  });
   it('CH-1: sits right above the chat sheet as far as the gap allows', () => {
     // desktop 1920: chip ends at 110, the top bar starts at 1660, the sheet's middle is at 248
     expect(handleSlot(110, 1660, 248)).toEqual({ left: 204, width: 88 });

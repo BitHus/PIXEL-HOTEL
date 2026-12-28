@@ -45,9 +45,9 @@ import { createVisitPanel3d, type VisitPanel3d } from './visitPanel3d.ts';
 import { createWatchOffer3d } from './watchOffer3d.ts';
 import { createGifts3d, type Gifts3d } from './gifts3d.ts';
 import { mayWatch, newcomerSends, newcomersOnByHealth, WATCH_HEALTH_MS, WATCH_HOLD_MS, watchAgainDue, watchHealthDue, watchOfferDue, watchOnByHealth, watchWanted } from './watchSquare.ts';
-import { createOpenDoors3d, type OpenDoors3d } from './openDoors3d.ts';
-import { refreshReception, setOnlineLinks } from './onlineLinks.ts';
-import { applyDoors, doorsAskDue, doorsSpace, listedHere, newDoorsState, todayExtrasOf, visitAgain as recentDoor } from './openDoorsModel.ts';
+import { TRAVEL_ROOMS_EVENT } from '../game/travelTabs.ts';
+import { ROOMS_REFRESH_EVENT, setOnlineLinks } from './onlineLinks.ts';
+import { applyDoors, doorsAskDue, doorsSpace, listedHere, newDoorsState, roomDoors, todayExtrasOf } from './openDoorsModel.ts';
 import type { OpenDoor, TodayExtras } from '@pixel-hotel/shared';
 import { pageSearch } from '../../api/pageQuery.ts';
 import { BUILD_CELL, ghostStage } from '@pixel-hotel/shared';
@@ -116,7 +116,7 @@ export interface Online3dDeps {
   visits?: {
     api: GameAPI;
     ui: HTMLElement;
-    /** The one-panel system: the Online and Open doors panels join it. */
+    /** The one-panel system used by Online and Rooms. */
     panels: Panels;
     seats: Place3d;
     show(room: Room, items: FurnitureItem[], at: Point, swapped?: () => void): Promise<boolean>;
@@ -144,8 +144,7 @@ export interface Online3d {
   readonly chatOn: boolean;
   /** Every frame (frame loop ticks). */
   tick(now: number): void;
-  /** JOB 6 OPEN DOORS: the list card (null without the visits hooks). openDoors() = false while the list is not usable (off, not a member). */
-  doors: OpenDoors3d | null;
+  /** Show the same Rooms panel as the hotel desk. */
   openDoors(): boolean;
   /** JOB 6: the square Today board's live numbers (open doors, other players on the square). */
   todayExtras(): TodayExtras;
@@ -326,29 +325,31 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
       });
   }
   const offer = createWatchOffer3d({ ui: d.visits?.ui ?? document.body, storage: d.storage, pick: () => tapTile() });
-  // JOB 6 OPEN DOORS (server PB_DOORS): the list asked from the square / the Grand Hotel entrance and its card (made below).
+  // The square and the hotel entrance poll PB_DOORS. The shared Rooms panel also opens elsewhere.
   let doorsState = newDoorsState();
   let peopleDoorsUntil = 0;
   let refreshAfterVisit = false;
-  let doorsCard: OpenDoors3d | null = null;
+  const roomsOpen = () => v?.panels.open === 'rooms';
+  function refreshRooms(): void {
+    if (roomsOpen()) globalThis.dispatchEvent(new CustomEvent(ROOMS_REFRESH_EVENT));
+  }
   const doorsMember = (): boolean => gate() === 'ready' && nameKnown === 'set' && socket.ready && !socket.watchOnly;
-  function visitAgain(): OpenDoor | null {
-    if (!visit?.recent || !doorsMember() || store.space !== joined) return null;
-    return recentDoor(visit.recent, member(), doorsState, joined, peopleDoorsUntil, performance.now());
-  }
-  async function revisit(name: string): Promise<boolean> {
-    if (!visit || visitAgain()?.name !== name || !(await rules.ensure())) return false;
+  const currentDoors = () => roomDoors(doorsState, {
+    member: member(), connected: doorsMember() && joined !== null && store.space === joined,
+    joined, visiting: !!visit?.key, recent: visit?.recent ?? null, until: peopleDoorsUntil, now: performance.now(),
+  });
+  async function visitDoor(name: string, error?: (text: string) => void): Promise<boolean> {
+    const user = member();
+    if (!visit || !user) return false;
+    const again = currentDoors().again === name;
+    if (!(await rules.ensure()) || member() !== user) return false;
     // The host may have closed their door while the house rules were open.
-    const row = visitAgain();
-    return row?.name === name && visit.visit(row.name);
-  }
-  async function visitDoor(name: string): Promise<boolean> {
-    if (!visit || !(await rules.ensure())) return false;
-    return visit.visit(name);
+    if (again && currentDoors().again !== name) return false;
+    return visit.visit(name, error);
   }
   function openDoorsNow(): boolean {
-    if (!doorsCard || !doorsMember() || doorsState.on === false) return false;
-    doorsCard.open();
+    if (!v) return false;
+    globalThis.dispatchEvent(new CustomEvent(TRAVEL_ROOMS_EVENT));
     return true;
   }
   function askDoors(now: number, wanted: boolean): void {
@@ -362,11 +363,9 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     if (m.t === 'doors') {
       refreshAfterVisit = false;
       doorsState = applyDoors(doorsState, m, performance.now());
-      if (!doorsState.on && doorsCard?.isOpen) doorsCard.close();
-      peopleDoorsUntil = doorsState.on && doorsState.rows.length ? performance.now() + DOORS_POLL_MS : 0;
+      peopleDoorsUntil = doorsState.on && doorsSpace(joined) ? performance.now() + DOORS_POLL_MS : 0;
       panel?.refresh();
-      doorsCard?.refresh();
-      refreshReception?.();
+      refreshRooms();
       return;
     }
     if (watching) {
@@ -383,8 +382,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
       peopleDoorsUntil = 0;
       // Reception needs a new listing even after a short trip. Respect the socket gap until the first reply.
       refreshAfterVisit = !!visit?.recent && doorsSpace(m.space);
-      doorsCard?.refresh();
-      refreshReception?.();
+      refreshRooms();
     }
     chat.apply(m, performance.now());
     if (m.t === 'space_state') {
@@ -401,10 +399,12 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
       else if (FINAL_ERRORS.includes(m.code)) heldFor = session.token;
       if (m.code === 'no_public_name') {
         visit?.resetRecent();
+        doorsState = newDoorsState();
         // The server has no name for us (claimed nowhere yet, or the name was reset): ask for it.
         ownKey = null;
         ownName = null;
         nameKnown = 'none';
+        refreshRooms();
         if (!nameCard.isOpen && !nameOffered) {
           nameOffered = true;
           nameCard.open();
@@ -558,16 +558,16 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
       }
       goingOnline = false;
       syncTile();
+      refreshRooms();
     });
   }
   function leaveSpace(): void {
     refreshAfterVisit = false;
     peopleDoorsUntil = 0;
-    doorsCard?.refresh();
-    refreshReception?.();
     if (joined?.startsWith('room:') && store.space === joined) chat.roomLeft(performance.now());
     if (joined) socket.leave();
     joined = null;
+    refreshRooms();
     card.close();
     chat.clear();
     store.clear();
@@ -596,7 +596,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     nameCard.close();
     gifts?.reset();
     doorsState = newDoorsState();
-    doorsCard?.close();
+    refreshRooms();
     syncTile();
   }
 
@@ -644,15 +644,18 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
       syncTile();
     }
     if (!joined) return watchTick(now);
-    if (doorsCard?.isOpen && socket.ready !== wasReady) doorsCard.refresh();
+    if (socket.ready !== wasReady) refreshRooms();
     wasReady = socket.ready;
+    if (doorsState.cacheUntil && now >= doorsState.cacheUntil) {
+      doorsState = { ...doorsState, rows: [], cacheUntil: 0 };
+      if (visit?.key) refreshRooms();
+    }
     if (peopleDoorsUntil && (now >= peopleDoorsUntil || !socket.ready)) {
       peopleDoorsUntil = 0;
       panel?.refresh();
-      doorsCard?.refresh();
-      refreshReception?.();
+      refreshRooms();
     }
-    if (store.space === joined) askDoors(now, refreshAfterVisit || !!doorsCard?.isOpen);
+    if (store.space === joined) askDoors(now, refreshAfterVisit || roomsOpen());
     // A stop (stick let go, an arrival short of the target): tell the server where we stand.
     const walking = d.me.c.walking;
     const last = walks.lastSent;
@@ -762,23 +765,11 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
             syncTile();
           },
         },
-        openDoors: () => openDoorsNow(),
+        openDoors: openDoorsNow,
         sentOut: (box) => void sendOut.renderList(box),
       })
     : null;
   if (panel) afterName.push(() => panel.isOpen && panel.open());
-  // JOB 6: the open doors card (tap a row = the same visit by name as typing it, house rules first).
-  doorsCard = v && visit
-    ? createOpenDoors3d({
-        ui: v.ui,
-        panels: v.panels,
-        rows: () => (doorsState.on === null || !socket.ready ? null : doorsState.rows),
-        ask: () => askDoors(performance.now(), true),
-        visit: (name) => visitDoor(name),
-        visitAgain,
-        revisit,
-      })
-    : null;
   syncTile();
   const api: Online3d = {
     socket,
@@ -797,8 +788,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     visit,
     card,
     gifts,
-    doors: doorsCard,
-    openDoors: () => openDoorsNow(),
+    openDoors: openDoorsNow,
     doorRows: () => (doorsState.on === true && doorsMember() ? doorsState.rows : []),
     visitDoor,
     todayExtras() {
@@ -812,8 +802,8 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     todayExtras: api.todayExtras,
     doorRows: api.doorRows,
     visitDoor,
-    visitAgain,
-    revisit,
+    roomDoors: currentDoors,
+    goOnline: tapTile,
     giftsWaiting: async () => (gifts ? gifts.waiting() : null),
     openGifts: () => gifts?.openBox(),
     parkSeatsHeld: () => {

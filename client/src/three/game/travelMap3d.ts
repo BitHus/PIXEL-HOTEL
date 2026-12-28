@@ -4,7 +4,7 @@
 // 'You' pointer. DOOR INTENT: one tap PICKS a place (the card under the board says what it is), Go there or a second tap travels through
 // go(place), the same entry as before (places3d.ts). The park (pond, lawn and wood in one) is the spot 'Park'.
 // South Beach and the carnival are reached through the town, so their card leads to the square. Under it every place as a row and
-// the Grand Hotel's Rooms list (My room, the residents' example rooms, Search). Pins come from the pure travelPins(); rooms from roomsView().
+// the Grand Hotel's Rooms list (My room, the residents' example rooms, Search). Pins come from travelPins().
 import { el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Place, PlaceCard } from '../../ui/travelPanel.ts';
@@ -15,7 +15,6 @@ import { type MapArt, mapArtCanvas, mapArtImg, paintWorldBoard, type Road } from
 import type { StageId } from '@pixel-hotel/shared';
 import { lockProgress, stageOpen } from './stageStore.ts';
 import { lockPart, type LockProgress, stageLock } from './lockText.ts';
-import { EMPTY_LINES } from '../../ui/emptyLines.ts';
 import { TRAVEL_SHEET_TITLE, travelTabStrip, travelTabsShown } from './travelTabs.ts';
 
 /** The map's spots. 'grand' = the Grand Hotel (H2), 'farm' only while the old farm room still grows, 'lakeside' = the Park (pond and
@@ -119,46 +118,13 @@ export function travelPins(cards: readonly PlaceCard[], oneWorld: boolean, grand
   return pins;
 }
 
-// ---------- ROOMS tab ----------
-
-export interface RoomRow {
-  id: string;
-  /** What the room is: "Fisher's hut". */
-  name: string;
-  /** Who lives there. */
-  owner: string;
-  /** An example room of the hotel's townsfolk (always labelled, never shown as a player's: no stars, no counts). */
-  townsfolk: boolean;
-}
-
-export interface RoomsView {
-  rows: RoomRow[];
-  /** Why the list is empty (null = it is not). */
-  empty: string | null;
-}
-
-export const ROOMS_EMPTY = EMPTY_LINES.rooms;
-
-/** Searches by room or resident (case, spaces ignored at the ends); the order stays the ladder of the data (cheap first). `all` is empty until the town's code is in. */
-export function roomsView(all: readonly RoomRow[], query: string): RoomsView {
-  const q = query.trim().toLowerCase();
-  const rows = all.filter((r) => q === '' || r.name.toLowerCase().includes(q) || r.owner.toLowerCase().includes(q));
-  if (rows.length > 0) return { rows, empty: null };
-  return { rows, empty: q !== '' ? `No room named "${query.trim()}".` : ROOMS_EMPTY };
-}
+// ---------- The sheet ----------
 
 export interface TravelMapOptions {
   oneWorld: boolean;
   /** A tap on a pin / row that is open and not here. */
   go(place: Place): void;
-  /** Opens the player's own suite (My room). */
-  myRoom(): void;
-  /** The rooms of others (townsfolk now, listed rooms online later). Optional: none = the empty state. */
-  rooms?(): RoomRow[];
-  /** Opens a listed room, read-only. */
-  visit?(id: string): void;
-  visitAgain?(): string | null;
-  revisit?(name: string): Promise<boolean>;
+  showRooms(): void;
   /** H2: the Grand Hotel pin goes live (status line, here, walk in by the front door). Absent = Coming soon. */
   grand?: { status(): string; here(): boolean; go(): void };
   /** CS1: the castle square pin (flag on). Absent = no pin. */
@@ -178,12 +144,7 @@ export interface TravelMap {
   refresh(cards: readonly PlaceCard[]): void;
   /** The next drawing has this staged place picked, also over the guide's own pick; null = forget it (the map closed). */
   pick(id: StageId | null): void;
-  /** Opens on the Rooms list (the hotel desk, the lift's Find a room). */
-  showRooms(): void;
-  refreshVisits(): void;
 }
-
-type View = 'map' | 'rooms';
 
 /** The drawing of each place. */
 const PIC: Record<PinId, MapArt> = { tavern: 'tavern', realm: 'land', farm: 'farm', grand: 'hotel', square: 'square', lakeside: 'park', mine: 'mine', dungeon: 'crypt', beach: 'beach', carnival: 'carnival' };
@@ -230,8 +191,6 @@ export function pickLine(p: Pick<Pin, 'here' | 'locked' | 'status'>): { line: st
 
 export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): TravelMap {
   const shell = panelShell(parent, 'travel-panel worlds-panel travel-map', TRAVEL_SHEET_TITLE);
-  let view: View = 'map';
-  let query = '';
   let lastCards: readonly PlaceCard[] = [];
   /** The place picked on the board (one tap picks, Go there or a second tap travels: door intent). */
   let sel: PinId | null = null;
@@ -457,11 +416,7 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
     }
     const roomsBtn = el('button', 'btn tm-rooms-open', 'Rooms in the Grand Hotel');
     roomsBtn.type = 'button';
-    roomsBtn.addEventListener('click', () => {
-      view = 'rooms';
-      render();
-      shell.body.scrollTop = 0; // the button sits at the foot of the map page
-    });
+    roomsBtn.addEventListener('click', opts.showRooms);
     townNote = (line) => {
       if (pins.some((p) => p.id === 'square')) sel = 'square';
       showPick(line);
@@ -473,89 +428,18 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
   /** The Town tab away from town: says so in the pick card (set by the World page). */
   let townNote: (line: string) => void = () => {};
 
-  let refreshVisits = (): void => {};
-  function roomsTab(): HTMLElement[] {
-    const back = el('button', 'btn tm-back', 'Back to the map');
-    back.type = 'button';
-    back.addEventListener('click', () => {
-      view = 'map';
-      render();
-    });
-    const search = el('input', 'tm-search');
-    search.type = 'search';
-    search.placeholder = 'Search rooms';
-    search.maxLength = 24;
-    search.value = query;
-    search.setAttribute('aria-label', 'Search rooms by name');
-    const list = el('div', 'tm-rooms');
-    let shown: string | null = null;
-    const fill = (): void => {
-      shown = opts.visitAgain?.() ?? null;
-      const items: HTMLElement[] = [];
-      if (query.trim() === '') {
-        const mine = el('button', 'tm-room mine');
-        mine.type = 'button';
-        mine.append(el('span', 'tm-row-name', 'My room'), el('span', 'tm-row-sub', 'Your own hotel room'));
-        mine.addEventListener('click', () => opts.myRoom());
-        items.push(mine);
-      }
-      const host = shown;
-      if (host && opts.revisit && host.toLowerCase().includes(query.trim().toLowerCase())) {
-        const again = el('button', 'tm-room tm-again');
-        again.type = 'button';
-        again.append(el('span', 'tm-row-name', host), el('span', 'tm-row-sub', 'Visit again'));
-        again.addEventListener('click', async () => {
-          if (again.disabled || !opts.revisit) return;
-          if (opts.visitAgain?.() !== host) return fill();
-          again.disabled = true;
-          try { await opts.revisit(host); }
-          finally { again.disabled = false; }
-        });
-        items.push(again);
-      }
-      // The residents apart, under a heading of their own: example rooms, not players.
-      const v = roomsView(opts.rooms?.() ?? [], query);
-      if (v.rows.length > 0) items.push(el('p', 'tm-rooms-title', 'Townsfolk rooms: see what you can get'));
-      for (const r of v.rows) {
-        const b = el('button', 'tm-room');
-        b.type = 'button';
-        b.append(el('span', 'tm-row-name', r.name), el('span', 'tm-row-sub', `${r.owner}${r.townsfolk ? ' · Townsfolk' : ''}`));
-        b.addEventListener('click', () => opts.visit?.(r.id));
-        items.push(b);
-      }
-      if (v.empty !== null) items.push(el('p', 'tm-empty', v.empty));
-      list.replaceChildren(...items);
-    };
-    refreshVisits = () => {
-      if ((opts.visitAgain?.() ?? null) !== shown) fill();
-    };
-    search.addEventListener('input', () => {
-      query = search.value;
-      fill();
-    });
-    fill();
-    return [back, search, list];
-  }
-
   function render(): void {
     const strip = travelTabStrip(travelTabsShown(opts.town !== undefined && opts.square !== undefined), (t) => {
       if (t === 'town') {
         if (opts.town?.here()) return opts.town.open();
         // Away from town the Town page has nothing to walk to: say how to get there (the square is picked, Go there walks in).
-        if (view !== 'map') {
-          view = 'map';
-          render();
-        }
         return townNote('The Town page opens in town. Go to Castle Square first.');
       }
-      if (view === 'map') return;
-      view = 'map';
-      render();
     });
     strip.light('world');
     strip.button('town')?.classList.toggle('away', !(opts.town?.here() ?? false));
     tabsHost.replaceChildren(strip.el);
-    content.replaceChildren(...(view === 'map' ? mapTab() : roomsTab()));
+    content.replaceChildren(...mapTab());
   }
 
   return {
@@ -564,17 +448,8 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
       lastCards = cards;
       render();
     },
-    refreshVisits() {
-      if (view === 'rooms') refreshVisits();
-    },
     pick(id) {
       asked = id === null ? null : stagePin(id);
-      if (asked) view = 'map';
-    },
-    showRooms() {
-      view = 'rooms';
-      query = '';
-      render();
     },
   };
 }

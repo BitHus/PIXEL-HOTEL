@@ -41,6 +41,7 @@ import { setCameraSnap } from './core/cameraPrefs.ts';
 import { setupRotateControl3d } from './core/rotateControl3d.ts';
 import { createCameraRig } from './core/cameraRig.ts';
 import { createChatBus } from './core/chatBus.ts';
+import { showHotelRooms } from './core/placePill3d.ts';
 import { setupChatEmotes3d } from './core/chatWire3d.ts';
 import { installFamilyIcons } from './core/familyIcons.ts';
 import { installSmoothIcons } from '../ui/smoothIcons.ts';
@@ -386,6 +387,7 @@ async function start(): Promise<void> {
   if (worldMode === 'one') api.roomBlocks = false; // W4: new blocks and block seeds go on the land, not in rooms (device pref, not the save)
   // THE ROOMS (game/rooms3d.ts): the room switch and its Worlds cards, paint mode, the Room panel, the lakeside.
   const { places, paint, roomPanel, lake } = setupRooms3d({
+    inRun: () => mine.active || crypt.active,
     api, ui, panels, toast, popups, scene: stage.scene, view, me, first, build, blocks, roomDrops, tavern, hud, worldMode, rayAt, lightRoom,
     gold: () => gold,
     unseen: (swap) => unseenSwap(stage.renderer, stage.scene, () => rig.camera, swap),
@@ -654,13 +656,14 @@ async function start(): Promise<void> {
   });
   // HUD CUT (owner 2 Dec): the emote wheel opens from a Menu tile (and T, and the chat drawer's wheel button); its round button is hidden (hud3d.css).
   hud.addToMenu('emotes', 'Emotes', 'Emotes and phrases (T)', () => emotes.open());
+  hud.addToMenu('rooms', 'Rooms', 'Rooms in the Grand Hotel', showHotelRooms);
   // ONLINE (online/onlineTile3d.ts, owner 7 Dec late): part of every cloud-save build (VITE_CLOUD_SAVE=1 + VITE_SERVER_URL); else null and nothing is added.
   const online = setupOnline3d({ env: trialEnv(import.meta.env) as Record<string, string>, storage: storage3d, openAccount: () => { if (panels.open !== 'account') panels.toggle('account'); }, scene: stage.scene, me, look: self.look, roomId: () => view.room.id, away: () => mine.active || crypt.active || realm.active, addToMenu: hud.addToMenu, toast, chat: chatBus, toScreen, plates: names.plates,
     // S2: visit a suite by public name (online/visit3d.ts) + the own suite as a live room.
     shown: () => ({ room: view.room, items: view.items }),
     wave: () => emotes.play('wave'),
     sparkle: (x, y, z) => particles.burst('dust', x, y, z, 14, [1, 0.83, 0.35]),
-    visits: { api, ui, panels, seats: places.seats, show: places.showData, openSuite: places.openSuite, attach: places.attachVisit, playing: () => panels.open === null && !places.switching },
+    visits: { api, ui, panels, seats: places.seats, show: places.showVisit, openSuite: places.openSuite, attach: places.attachVisit, playing: () => panels.open === null && !places.switching },
   });
   if (online) chatLive.on = () => online.chatOn;
   // L2e S3 THE BIG CATCH (outdoors/bigCatchWire3d.ts; flag OFF, ?bigcatch=1): the park card, the Old One in the pond, the Today board line.
@@ -672,6 +675,7 @@ async function start(): Promise<void> {
   });
   await inventory.refresh();
   hud.showOpenSign(view.room.kind === 'shop');
+  hud.setHotelPill(places.keyNow());
   audio3d.setPlace(view.room.kind);
   const stats = addMenuExtras3d(hud.menu, stage.renderer, storage3d, () => api.halt(), toast); // sound, debug stats, save file, cave debug
   addResetRow3d(hud.menu, ui, storage3d, browserStorage(), () => api.halt()); // RESET ACCOUNT: the red row at the bottom of Settings

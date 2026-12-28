@@ -21,6 +21,8 @@ function playedDevice(signedIn: boolean): ReturnType<typeof memoryStorage> {
     [GUIDE_V2_KEY]: '{"active":false,"legacyDone":false,"done":["walk"],"skipped":[],"bonus":[]}',
     'pixel-hotel.stage-seen': 'mine,crypt',
     'pixel-hotel.prefs': '{"sound":false}',
+    hotelPicture: 'legacy',
+    'hotelPicture:v2': 'photo',
     [CLOUD_AGE_OK_KEY]: '1',
     [CLOUD_DEVICE_KEY]: 'secret',
     ...(signedIn ? { [CLOUD_SESSION_KEY]: '{"token":"t","username":"keeper"}', [CLOUD_LASTSYNC_KEY]: String(T - 500), [CLOUD_LASTSYNC_USER_KEY]: 'keeper' } : {}),
@@ -68,6 +70,8 @@ describe('resetForNewGame', () => {
     expect(archiveKeys(s)).toEqual([r.archivedTo]);
     expect(s.get(GUIDE_V2_KEY)).toBeNull();
     expect(s.get('pixel-hotel.stage-seen')).toBeNull();
+    expect(s.get('hotelPicture')).toBeNull();
+    expect(s.get('hotelPicture:v2')).toBeNull();
     expect(s.get('pixel-hotel.prefs')).toBe('{"sound":false}');
     expect(s.get(EPOCH_KEY)).toBe(String(WORLD_EPOCH));
     expect(raw.get('pb_shape_hint')).toBeNull();
@@ -96,6 +100,7 @@ describe('resetForNewGame', () => {
     expect(resetForNewGame(full, null, T)).toEqual({ ok: false, signedOut: false });
     expect(presentSaveKeys(s)).toEqual(snapshot);
     expect(s.get(CLOUD_SESSION_KEY)).not.toBeNull();
+    expect(s.get('hotelPicture:v2')).toBe('photo');
     expect(s.get(GUIDE_V2_KEY)).not.toBeNull();
   });
 

@@ -24,7 +24,6 @@ import { buildFigures, buildLobbyLife, type LobbyLife3d } from './lobbyLife3d.ts
 import { createPublicGuard } from './publicGuard.ts';
 import { createResidentInfo } from './residentInfo3d.ts';
 import { audio3d } from '../audio/audio3d.ts';
-import { onlineLinks } from '../online/onlineLinks.ts';
 import { createDoorWatch, type DoorHere, matMiddle, OUT_DOWN, OUT_UP, tapsDoorway } from '../game/doorIntent.ts';
 
 export interface Hotel3dHooks {
@@ -243,7 +242,7 @@ export function setupHotel3d(h: Hotel3dHooks) {
       case 'hotel_desk':
       case 'guest_ledger':
       case 'key_pigeonholes':
-        // The keeper's desk: one directory (the Travel map's Rooms tab), from the front of the desk.
+        // The keeper's desk: one directory, from the front of the desk.
         return walkThen({ x: 9 * 32, y: 2 * 32 + 16 }, () => h.showTravel(true));
       case 'fire_bowl':
         // GH-NEXT lobby life: the fire pops a burst of sparks and the hearth teller looks up with her next line.
@@ -252,10 +251,6 @@ export function setupHotel3d(h: Hotel3dHooks) {
           life?.talk('teller', me.pos);
         });
       case 'hotel_notice_board':
-        // JOB 6: online with the list on, the board is the OPEN DOORS list (rooms open now, tap one to walk in).
-        return upTo(hit.uid, () => {
-          if (!onlineLinks()?.openDoors()) toast('House rules: be kind, wave back, no selling.');
-        });
       case 'portrait_frame':
         // The rooms worth seeing: the list of them, one tap to walk in.
         return upTo(hit.uid, () => h.showTravel(true));
