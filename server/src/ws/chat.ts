@@ -1,5 +1,5 @@
 // S3 LIVE CHAT on the hub (docs/PLAN-ONLINE-TEST-2ACC.md S3; behind PB_CHAT, default OFF). Public lines in the member's current shared
-// space only, no private messages. Per line: PB_CHAT on, in a space, no moderation mute, then the pure gate (filter, slow mode, repeat;
+// space only, no private messages; in a visited room only while its host is there. Per line: PB_CHAT on, in a space, no moderation mute, then the pure gate (filter, slow mode, repeat;
 // shared/src/net/liveChat.ts). A refused line goes to NO ONE ('chat_refused' to the sender only). A sent line is logged (chat_log, 7 days,
 // no IPs) and broadcast to the space except to members who muted the speaker. Mute = the player's own list (player_mutes, persists).
 // Report = a row in reports with the last LIVE_CHAT_CONTEXT lines of the space (S6: a reported line that scrolled by comes from chat_log with
@@ -7,7 +7,7 @@
 // AU-3: a member who just LEFT stays reportable and mutable by its old sid for LIVE_REPORT_LEFT_MS (memory only: sid, account, name, time).
 
 import {
-  chatGate, LIVE_CHAT_CONTEXT, LIVE_LEFT_KEEP_MAX, LIVE_REPORT_LEFT_MS, LIVE_REPORTS_PER_DAY, LIVE_REPORTS_PER_MIN, type ChatGateState, type LiveClientMessage, type LiveServerMessage,
+  chatGate, LIVE_CHAT_CONTEXT, LIVE_CHAT_FILTERED_MAX, LIVE_CHAT_FILTERED_MS, LIVE_CHAT_WINDOW_MS, LIVE_LEFT_KEEP_MAX, LIVE_REPORT_LEFT_MS, LIVE_REPORTS_PER_DAY, LIVE_REPORTS_PER_MIN, liveRoomKey, liveRoomKeyOf, newChatGate, type ChatGateState, type LiveClientMessage, type LiveServerMessage,
 } from '@pixel-hotel/shared';
 import type { Db } from '../db.ts';
 import { addChatReport, chatContext, chatLine, chatMutedUntil, logChat, setMute, type ContextLine } from '../moderation.ts';
@@ -21,7 +21,6 @@ export interface ChatConn {
   space: LiveSpace | null;
   /** Account ids this member muted (loaded at auth). */
   mutes: Set<number>;
-  gate: ChatGateState;
 }
 
 interface Line extends ContextLine {
@@ -63,6 +62,9 @@ export function createLiveChat(deps: {
   const recent = new Map<string, Line[]>();
   const reportsPerAccount = new RateLimiter(LIVE_REPORTS_PER_MIN, 60_000);
   const reportsPerDay = new RateLimiter(LIVE_REPORTS_PER_DAY, 86_400_000);
+  /** S13: the pace of an account, not of a socket (reconnecting made it start over). */
+  const gates = new Map<number, ChatGateState>();
+  const filteredPerAccount = new RateLimiter(LIVE_CHAT_FILTERED_MAX, LIVE_CHAT_FILTERED_MS);
   const exists = db.prepare('SELECT 1 FROM accounts WHERE id = ?');
   /** AU-3: per space, members who left lately (bounded: LIVE_LEFT_KEEP_MAX per space, LIVE_REPORT_LEFT_MS each). */
   const gone = new Map<string, { sid: number; accountId: number; at: number }[]>();
@@ -98,6 +100,8 @@ export function createLiveChat(deps: {
     sweep(t) {
       reportsPerAccount.sweep(t);
       reportsPerDay.sweep(t);
+      filteredPerAccount.sweep(t);
+      for (const [id, g] of gates) if (t - (g.sent.at(-1) ?? -Infinity) >= LIVE_CHAT_WINDOW_MS) gates.delete(id);
       for (const [id, list] of leftRooms) if (list.every((r) => t - r.at > LIVE_REPORT_LEFT_MS)) leftRooms.delete(id);
     },
     chat(c, m, t) {
@@ -105,10 +109,15 @@ export function createLiveChat(deps: {
       if (!deps.chatOn()) return send(c, { t: 'chat_refused', reason: 'off' });
       const space = c.space;
       if (!space) return send(c, { t: 'chat_refused', reason: 'not_in_space' });
+      const hostKey = liveRoomKeyOf(space.def.id);
+      if (hostKey !== null && ![...space.members.values()].some((o) => liveRoomKey(o.name) === hostKey)) return send(c, { t: 'chat_refused', reason: 'host_away' });
       const until = chatMutedUntil(db, c.accountId, t);
       if (until !== null) return send(c, { t: 'chat_refused', reason: 'muted', until });
-      const g = chatGate(c.gate, m.text, t);
-      c.gate = g.state;
+      const who = String(c.accountId);
+      if (filteredPerAccount.blocked(who, t)) return send(c, { t: 'chat_refused', reason: 'slow' });
+      const g = chatGate(gates.get(c.accountId) ?? newChatGate(), m.text, t);
+      gates.set(c.accountId, g.state);
+      if (!g.ok && g.reason === 'filtered') filteredPerAccount.take(who, t);
       if (!g.ok) return send(c, { t: 'chat_refused', reason: g.reason });
       const id = space.def.id;
       const lineId = logChat(db, id, c.accountId, c.name, g.text, t);

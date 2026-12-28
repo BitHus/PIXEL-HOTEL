@@ -139,6 +139,8 @@ export type ApiErrorCode =
   | 'no_save' | 'not_a_save' | 'too_new' | 'too_old' | 'invalid' | 'bad_time' | 'bad_state' | 'newer_on_server'
   | 'bad_title' | 'no_room' | 'no_player' | 'not_visitable' | 'bad_public_name' | 'public_name_taken' | 'public_name_set'
   | 'bad_invite' | 'not_tester'
+  /** An admin closed this player's rooms for a while: the door cannot be opened now (403). */
+  | 'room_locked'
   /** OPEN PUBLIC USE (7 Dec): the account cap is reached (503). */
   | 'server_full'
   /** L20 GIFTS (net/gift.ts). */
@@ -237,6 +239,7 @@ export interface PublicRoomsPage {
 }
 /** POST rooms/block body: the owner keeps an account out of all their rooms (or lets it back in). */
 export type BlockRequest =
+  /** @deprecated 28 Dec (S8): the server refuses it (400). Still here only because client/src/api/cloudApi.test.ts builds one. */
   | { username: string; blocked: boolean }
   /** SEND OUT (27 Dec): by PUBLIC NAME, the only name a client knows of another player. 404 no_player = nobody has that name. */
   | { publicName: string; blocked: boolean }

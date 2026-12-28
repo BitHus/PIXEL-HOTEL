@@ -145,6 +145,26 @@ describe('S3 chat on the hub', () => {
     expect((await refusedOf(a.c)).reason).toBe('slow');
   });
 
+  it('S13: signing in again does not reset the pace; 5 filtered lines and the account waits half a minute', async () => {
+    await start();
+    const token = await account('Alice');
+    const a = await joinWith(token);
+    await say(a.c, 'one');
+    await chatOf(a.c, 'one');
+    const again = await joinWith(token); // replaces the first socket, same clock
+    again.c.send({ t: 'chat', text: 'two' });
+    expect((await refusedOf(again.c)).reason).toBe('slow');
+    for (let i = 0; i < 5; i++) {
+      await say(again.c, 'my site is evil dot com');
+      expect((await refusedOf(again.c)).reason).toBe('filtered');
+    }
+    await say(again.c, 'hello');
+    expect((await refusedOf(again.c)).reason).toBe('slow');
+    now += 30_000;
+    await say(again.c, 'hello');
+    await chatOf(again.c, 'hello');
+  });
+
   it('mute: B stops hearing A (A is not told), it holds across a reconnect, unmute brings lines back', async () => {
     await start();
     const a = await joined('Alice');

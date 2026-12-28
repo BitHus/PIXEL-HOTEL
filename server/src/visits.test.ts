@@ -10,7 +10,7 @@ import { openDb, type Db } from './db.ts';
 import { createApiServer } from './http.ts';
 import { RateLimiter } from './rateLimit.ts';
 import { RecentVisits, VISIT_REPORT_MS } from './recentVisits.ts';
-import { CODE_ALPHABET, cleanTitle, listPublic, newVisitCode, normalizeCode, PUBLIC_PAGE_SIZE, setShare } from './rooms.ts';
+import { claimPublicName, CODE_ALPHABET, cleanTitle, listPublic, newVisitCode, normalizeCode, PUBLIC_PAGE_SIZE, refreshShares, setShare } from './rooms.ts';
 import { buildRoomView, FALLBACK_NAME, viewName } from './roomView.ts';
 import { putSave } from './saves.ts';
 
@@ -19,6 +19,7 @@ let db: Db;
 let base = '';
 let close: () => Promise<void>;
 
+const accountOf = (username: string): number => (db.prepare('SELECT id FROM accounts WHERE username = ?').get(username) as { id: number }).id;
 const SECRET_GOLD = 987_654_321;
 const SECRET_GEMS = 876_543_219;
 
@@ -327,7 +328,7 @@ describe('sharing a room', () => {
     next.items = next.items.filter((i) => i.uid !== 90_001);
     expect((await send('PUT', a, '/api/save', toSaveText(next, now))).status).toBe(200);
     const body = await json<{ view: { owner: { name: string }; items: unknown[]; savedAt: number } }>(await get(b, `/api/visit/${s.code}`));
-    expect(body.view).toMatchObject({ owner: { name: 'Bo' }, items: [], savedAt: now });
+    expect(body.view).toMatchObject({ owner: { name: 'Bo' }, items: [], savedAt: 0 });
     expect((await json<{ rooms: { owner: string }[] }>(await get(b, '/api/rooms/public'))).rooms[0]!.owner).toBe('Bo');
     tick();
     const moved = hostState();
@@ -417,23 +418,25 @@ describe('abuse cases', () => {
   it('a blocked visitor gets the same 404 and does not see the room on the board; unblocking restores it', async () => {
     const a = await host();
     const b = await register('Visitor');
+    claimPublicName(db, accountOf('Visitor'), 'Rude Rudy');
+    claimPublicName(db, accountOf('Host'), 'Cosy Corner');
     const c = await register('Other');
     const s = await share(a, { roomId: roomIdOf('hotel'), visibility: 'listed' });
-    expect((await send('POST', a, '/api/rooms/block', { username: 'visitor', blocked: true })).status).toBe(200);
+    expect((await send('POST', a, '/api/rooms/block', { publicName: 'rude rudy', blocked: true })).status).toBe(200);
     const r = await get(b, `/api/visit/${s.code}`);
     expect(r.status).toBe(404);
     expect(await r.json()).toEqual({ error: 'no_room' });
     expect((await json<{ rooms: unknown[] }>(await get(b, '/api/rooms/public'))).rooms).toEqual([]);
     expect((await get(c, `/api/visit/${s.code}`)).status).toBe(200);
     expect((await json<{ rooms: unknown[] }>(await get(c, '/api/rooms/public'))).rooms).toHaveLength(1);
-    // An unknown name looks the same as a known one; bad input is refused; blocking yourself does nothing.
-    expect((await send('POST', a, '/api/rooms/block', { username: 'Nobody', blocked: true })).status).toBe(200);
-    expect((await send('POST', a, '/api/rooms/block', { username: 'Host', blocked: true })).status).toBe(200);
+    // An unknown name says so; bad input and yourself are refused.
+    expect((await send('POST', a, '/api/rooms/block', { publicName: 'Nobody', blocked: true })).status).toBe(404);
+    expect((await send('POST', a, '/api/rooms/block', { publicName: 'Cosy Corner', blocked: true })).status).toBe(400);
     expect((await get(a, `/api/visit/${s.code}`)).status).toBe(200);
-    expect((await send('POST', a, '/api/rooms/block', { username: 'Visitor' })).status).toBe(400);
-    expect((await send('POST', a, '/api/rooms/block', { username: 7, blocked: true })).status).toBe(400);
+    expect((await send('POST', a, '/api/rooms/block', { publicName: 'Rude Rudy' })).status).toBe(400);
+    expect((await send('POST', a, '/api/rooms/block', { publicName: 7, blocked: true })).status).toBe(400);
     expect(db.prepare('SELECT COUNT(*) AS n FROM visit_blocks').get()).toEqual({ n: 1 });
-    expect((await send('POST', a, '/api/rooms/block', { username: 'Visitor', blocked: false })).status).toBe(200);
+    expect((await send('POST', a, '/api/rooms/block', { publicName: 'Rude Rudy', blocked: false })).status).toBe(200);
     expect((await get(b, `/api/visit/${s.code}`)).status).toBe(200);
   });
   it('reports are stored with the session account (never a sent id), validated and limited to 5 per minute', async () => {
@@ -461,11 +464,59 @@ describe('abuse cases', () => {
     tick();
     for (let i = 0; i < 5; i++) expect((await send('POST', b, '/api/visit/report', { code: s.code, kind: 'other' })).status).toBe(200);
     expect((await send('POST', b, '/api/visit/report', { code: s.code, kind: 'other' })).status).toBe(429);
-    expect(db.prepare('SELECT COUNT(*) AS n FROM reports').get()).toEqual({ n: 6 });
+    expect(db.prepare('SELECT kind, note FROM reports ORDER BY id').all()).toEqual([{ kind: 'room', note: 'rude  sign' }, { kind: 'other', note: '' }]); // D8: one line per room and kind
+  });
+  it('D8: the same report again is added to the open one, notes joined; a handled, full or day-old one starts a new line; 20 a day', async () => {
+    const a = await host();
+    const b = await register('Visitor');
+    const s = await share(a, { roomId: roomIdOf('hotel'), visibility: 'open' });
+    const report = async (note?: string) => (await send('POST', b, '/api/visit/report', { code: s.code, kind: 'room', note })).status;
+    const notes = () => (db.prepare('SELECT note FROM reports ORDER BY id').all() as { note: string }[]).map((r) => r.note);
+    for (const n of ['rude sign', 'bad words', 'rude sign', undefined]) expect(await report(n)).toBe(200);
+    expect(notes()).toEqual(['rude sign | bad words']);
+    tick();
+    const long = ['x', 'y', 'z'].map((c) => c.repeat(120));
+    for (const n of long) expect(await report(n)).toBe(200);
+    expect(notes()).toEqual([`rude sign | bad words | ${long[0]} | ${long[1]}`, long[2]]); // nothing written is lost
+    db.prepare("UPDATE reports SET status = 'done'").run();
+    expect(await report('again')).toBe(200);
+    expect(notes()).toHaveLength(3);
+    let ok = 8;
+    for (let i = 0; i < 20; i++) {
+      tick();
+      if ((await report('more')) === 200) ok++;
+    }
+    expect(ok).toBe(20);
+    now += 86_400_000;
+    expect(await report('next day')).toBe(200);
+    expect(notes()).toHaveLength(4);
+  });
+  it('an unreadable save leaves the door, code and title; a room gone from a readable save closes it', async () => {
+    const a = await host();
+    const b = await register('Visitor');
+    const s = await share(a, { roomId: roomIdOf('hotel'), visibility: 'open', title: 'Cosy corner' });
+    const id = accountOf('Host');
+    const good = (db.prepare('SELECT blob FROM saves WHERE account_id = ?').get(id) as { blob: Buffer }).blob;
+    db.prepare('UPDATE saves SET blob = ? WHERE account_id = ?').run(gzipSync(Buffer.from('{"broken":1}')), id);
+    refreshShares(db, id, now);
+    expect(await json<object>(await get(b, `/api/visit/${s.code}`))).toMatchObject({ title: 'Cosy corner' });
+    db.prepare('UPDATE saves SET blob = ? WHERE account_id = ?').run(good, id);
+    refreshShares(db, id, now);
+    expect((await get(b, `/api/visit/${s.code}`)).status).toBe(200);
+  });
+  it('S14: a staff name in the save is never shown; a public name always wins', async () => {
+    const a = await host('Host', 'Admin');
+    const b = await register('Visitor');
+    const s = await share(a, { roomId: roomIdOf('hotel'), visibility: 'open' });
+    const owner = async () => (await json<{ view: { owner: { name: string } } }>(await get(b, `/api/visit/${s.code}`))).view.owner.name;
+    expect(await owner()).toBe(FALLBACK_NAME);
+    claimPublicName(db, accountOf('Host'), 'Cosy Corner');
+    expect(await owner()).toBe('Cosy Corner');
   });
   it('a visitor can still report a room after its owner closed it, changed the code or sent the visitor out', async () => {
     const a = await host();
     const b = await register('Visitor');
+    claimPublicName(db, accountOf('Visitor'), 'Rude Rudy');
     const hotel = roomIdOf('hotel');
     const report = (code: string | null) => send('POST', b, '/api/visit/report', { code, kind: 'room' });
     const closed = await share(a, { roomId: hotel, visibility: 'open' });
@@ -480,7 +531,7 @@ describe('abuse cases', () => {
     expect((await report(rotated.code)).status).toBe(200);
     const last = await share(a, { roomId: hotel, visibility: 'open' });
     expect((await get(b, `/api/visit/${last.code}`)).status).toBe(200);
-    expect((await send('POST', a, '/api/rooms/block', { username: 'Visitor', blocked: true })).status).toBe(200);
+    expect((await send('POST', a, '/api/rooms/block', { publicName: 'Rude Rudy', blocked: true })).status).toBe(200);
     expect((await report(last.code)).status).toBe(200);
     const idOf = (n: string) => (db.prepare('SELECT id FROM accounts WHERE username = ?').get(n) as { id: number }).id;
     expect(db.prepare('SELECT DISTINCT reporter_id AS r, target_id AS t, room_id AS room FROM reports').all()).toEqual([{ r: idOf('Visitor'), t: idOf('Host'), room: hotel }]);

@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { LIVE_AUTOMUTE_MS, LIVE_CHAT_LOG_MS } from '@pixel-hotel/shared';
 import { createSession, registerAccount, sha256 } from './accounts.ts';
 import { setBan } from './admin.ts';
-import { clientIp } from './clientIp.ts';
+import { clientIp, limitIp } from './clientIp.ts';
 import { configProblems, loadConfig } from './config.ts';
 import { migrate, openDb, SCHEMA_VERSION, type Db } from './db.ts';
 import { createApiServer } from './http.ts';
@@ -156,6 +156,17 @@ describe('open public use: limits', () => {
     expect(clientIp(req(undefined, '::ffff:9.9.9.9'), true)).toBe('9.9.9.9');
   });
 
+  it('S11: one IPv6 connection (/64) is one address for the limits; IPv4 stays per address', () => {
+    const same = ['2001:db8:1:2::1', '2001:DB8:1:2:ffff:ffff:ffff:ffff', '2001:0db8:0001:0002::', '2001:db8:1:2::1.2.3.4', '2001:db8:1:2:0:0:0:9%eth0'];
+    for (const ip of same) expect(limitIp(ip), ip).toBe('2001:db8:1:2::/64');
+    expect(limitIp('2001:db8:1:3::1')).toBe('2001:db8:1:3::/64');
+    expect(limitIp('2001:db8::1')).toBe('2001:db8:0:0::/64');
+    expect(limitIp('::1')).toBe('0:0:0:0::/64');
+    expect(limitIp('1::2:3:4:5:6:7')).toBe('1:0:2:3::/64');
+    for (const ip of ['::ffff:1.2.3.4', '::FFFF:102:304', '0:0:0:0:0:ffff:1.2.3.4', '1.2.3.4']) expect(limitIp(ip), ip).toBe('1.2.3.4');
+    expect(limitIp('unknown')).toBe('unknown');
+  });
+
   it('config: register and auth caps must be sane', () => {
     expect(configProblems({ PB_REGISTER_PER_HOUR: '0' }).join()).toMatch(/REGISTER_PER_HOUR/);
     expect(configProblems({ PB_ACCOUNTS_MAX: '0' }).join()).toMatch(/ACCOUNTS_MAX/);
@@ -187,6 +198,21 @@ describe('open public use: register caps over HTTP', () => {
     expect((await reg(base, 'User2', '10.0.0.2')).status).toBe(201);
     const third = await reg(base, 'User3', '10.0.0.3');
     expect(third.status).toBe(429);
+  });
+
+  it('S11: wrong input never closes sign-up for others; one IPv6 network counts as one address', async () => {
+    const { base } = await serve({ PB_REGISTER_PER_HOUR: '2' });
+    for (let i = 0; i < 6; i++) expect((await reg(base, 'x', `10.0.1.${i}`)).status).toBe(400);
+    expect((await reg(base, 'User1', '10.0.0.1')).status).toBe(201);
+    expect((await reg(base, 'User1', '10.0.0.2')).status).toBe(409);
+    expect((await reg(base, 'User2', '10.0.0.2')).status).toBe(201);
+  });
+
+  it('S11: one IPv6 network counts as one address', async () => {
+    const { base } = await serve({});
+    const codes: number[] = [];
+    for (let i = 1; i <= 4; i++) codes.push((await reg(base, `User${i}`, `2001:db8:1:2::${i}`)).status);
+    expect(codes).toEqual([201, 201, 201, 429]);
   });
 
   it('past PB_ACCOUNTS_MAX register answers 503 server_full; per IP stays 3 an hour', async () => {

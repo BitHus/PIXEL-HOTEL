@@ -12,11 +12,12 @@
 //   node --import tsx server/src/adminCli.ts reports [all] [limit]            (NEW reports, oldest first, with the reported line + context)
 //   node --import tsx server/src/adminCli.ts report-done <id> [id...]         (mark handled; they leave the 'reports' list)
 //   node --import tsx server/src/adminCli.ts chat-mute <username> <minutes>   (0 = lift)
+//   node --import tsx server/src/adminCli.ts close-room <username> <days>     (shuts the doors of that player's rooms; 0 = lift; the player opens them again)
 //   node --import tsx server/src/adminCli.ts reset-name <username>            (clears the public name; the player must pick a new one)
 //   node --import tsx server/src/adminCli.ts name-audit                       (AU-1/2, read only: names claimed before 9 Dec that are staff / NPC names, non A-Z or look-alikes)
 // A password is read from stdin (one line, never from argv, so it stays out of the process list and shell history).
 import { createInterface } from 'node:readline';
-import { deleteAccount, setBan, setPassword } from './admin.ts';
+import { closeRooms, deleteAccount, setBan, setPassword } from './admin.ts';
 import { loadConfig } from './config.ts';
 import { openDb } from './db.ts';
 import { isServerFlag } from './flagNames.ts';
@@ -27,7 +28,7 @@ import { listTesters, setTester } from './testers.ts';
 
 const [cmd, username, ...rest] = process.argv.slice(2);
 const usage = (): never => {
-  console.error('usage: adminCli.ts set-password <username> | ban <username> <days> <reason> | unban <username> | delete-user <username> --yes | cleanup-guests [days] [--dry-run] | tester <username> on|off | testers | flag <name> on|off|env | flags | online | reports [all] [limit] | report-done <id...> | chat-mute <username> <minutes> | reset-name <username> | name-audit');
+  console.error('usage: adminCli.ts set-password <username> | ban <username> <days> <reason> | unban <username> | delete-user <username> --yes | cleanup-guests [days] [--dry-run] | tester <username> on|off | testers | flag <name> on|off|env | flags | online | reports [all] [limit] | report-done <id...> | chat-mute <username> <minutes> | close-room <username> <days> | reset-name <username> | name-audit');
   process.exit(2);
 };
 const config = loadConfig();
@@ -145,6 +146,12 @@ if (cmd === 'set-password') {
   db.close();
   if (!r.ok) fail(r.error);
   else console.log(r.until === null ? `${username} may chat again` : `${username} chat-muted until ${new Date(r.until).toISOString()}`);
+} else if (cmd === 'close-room') {
+  const db = openDb(config.dbPath);
+  const r = closeRooms(db, username, rest[0] === undefined ? NaN : Number(rest[0]), Date.now());
+  db.close();
+  if (!r.ok) fail(r.error);
+  else console.log(r.until === null ? `${username} may open the door again (it stays closed until the player does)` : `${username}: rooms closed until ${new Date(r.until).toISOString()}; visitors are out within 5 s`);
 } else if (cmd === 'reset-name') {
   const db = openDb(config.dbPath);
   const r = resetPublicName(db, username);
