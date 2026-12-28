@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   type DeviceHints,
+  lowerTier,
   median,
   nextQualityPref,
   parseQualityPref,
@@ -8,6 +9,9 @@ import {
   PROBE_STEP_MS,
   QUALITY,
   qualityRowLabel,
+  REMEMBER_MS,
+  rememberedText,
+  rememberedTier,
   shadowRedrawNow,
   startTier,
   tierAfterProbe,
@@ -28,6 +32,7 @@ describe('quality tier from device hints', () => {
     expect(tierFromHints({ ...s24, memoryGB: 2 })).toBe('low');
     expect(tierFromHints({ ...s24, memoryGB: 3 })).toBe('low');
     expect(tierFromHints({ ...s24, cores: 4 })).toBe('low');
+    expect(tierFromHints({ ...s24, cores: 4, memoryGB: null })).toBe('medium');
     expect(tierFromHints({ ...pc, cores: 2 })).toBe('low');
     expect(tierFromHints({ ...pc, memoryGB: 2 })).toBe('low');
   });
@@ -43,14 +48,24 @@ describe('startup probe', () => {
     expect(tierAfterProbe('high', frames(16))).toBe('high');
     expect(tierAfterProbe('low', frames(5))).toBe('low');
   });
-  it('steps one down when slow, to Low when very slow', () => {
+  it('High goes to Medium when slow; Low only when very slow (a phone held at 30 fps stays Medium)', () => {
     expect(tierAfterProbe('high', frames(PROBE_STEP_MS + 5))).toBe('medium');
-    expect(tierAfterProbe('medium', frames(PROBE_STEP_MS + 5))).toBe('low');
+    expect(tierAfterProbe('medium', frames(PROBE_STEP_MS + 5))).toBe('medium');
+    expect(tierAfterProbe('medium', frames(PROBE_DROP_MS + 5))).toBe('low');
     expect(tierAfterProbe('high', frames(PROBE_DROP_MS + 5))).toBe('low');
   });
   it('ignores too short a probe and single spikes', () => {
     expect(tierAfterProbe('high', [100, 100])).toBe('high');
     expect(tierAfterProbe('high', [...frames(16), 300, 300, 300])).toBe('high');
+  });
+  it('remembers what it found for a week, and measures again after an old or broken value', () => {
+    const text = rememberedText('low', 1000);
+    expect(rememberedTier(text, 1000 + REMEMBER_MS)).toBe('low');
+    expect(rememberedTier(text, 1001 + REMEMBER_MS)).toBeNull();
+    expect(rememberedTier(text, 999)).toBeNull();
+    for (const bad of [null, '', '{', 'null', '7', '{"tier":"ultra","at":1000}', '{"tier":"low"}']) expect(rememberedTier(bad, 1000), String(bad)).toBeNull();
+    expect(lowerTier('high', 'medium')).toBe('medium');
+    expect(lowerTier('low', 'medium')).toBe('low');
   });
   it('median', () => {
     expect(median([])).toBe(0);

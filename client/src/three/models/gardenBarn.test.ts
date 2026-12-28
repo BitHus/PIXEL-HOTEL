@@ -4,6 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { HAND_MADE, furnitureModel } from '../models.ts';
 import { GARDEN_BARN_MODELS } from './gardenBarn.ts';
 import { modelStats } from './common.ts';
+import { loadPlaygroundFurniture } from './playgroundFurniture.ts';
+
+await loadPlaygroundFurniture();
 
 const liveParts = (g: THREE.Object3D): THREE.Object3D[] => {
   const out: THREE.Object3D[] = [];

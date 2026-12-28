@@ -33,6 +33,7 @@ import { audio3d } from '../audio/audio3d.ts';
 import { mayRestart, PAID_AGAIN_LABEL, reportMinigame, restartOf } from '../carnival/minigameBus.ts';
 import { hex, matLook, reducedMotion, U } from '../kit.ts';
 import { furnitureModel } from '../models.ts';
+import { frameDue } from '../core/framePace.ts';
 import { rb } from '../models/chunky.ts';
 import { clawSignMat } from '../models/chunky5.ts';
 import { clawHead, PILE_COLORS } from '../models/clawParts.ts';
@@ -117,6 +118,9 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
   let pos = { x: 0, z: 0 };
   let swing = 0;
   let raf = 0;
+  /** FRAME CAP (core/framePace.ts), like the game: a 120 Hz phone draws 60 a second. The try itself runs on real time. */
+  const capped = matchMedia('(pointer: coarse)').matches;
+  let drawnAt = Number.NEGATIVE_INFINITY;
 
   // ---- the close-up scene (made on first open) ----
   let renderer: THREE.WebGLRenderer | null = null;
@@ -410,8 +414,11 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
     if (t >= m.stageMaxMs) press(); // a stage that waits too long stops (or drops) by itself
   }
 
-  function frame(): void {
+  function frame(beat: number): void {
     if (!renderer) return;
+    raf = panels.open === 'claw' ? requestAnimationFrame(frame) : 0; // asked first: a skipped beat keeps the loop alive
+    if (capped && !frameDue(beat, drawnAt)) return;
+    drawnAt = beat;
     const w = Math.max(1, view.clientWidth);
     const hgt = Math.max(1, view.clientHeight);
     const c = renderer.domElement;
@@ -425,7 +432,6 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
     anim?.(now);
     lights(now);
     renderer.render(scene, camera);
-    raf = panels.open === 'claw' ? requestAnimationFrame(frame) : 0;
   }
   const kick = (): void => {
     if (!raf && panels.open === 'claw') raf = requestAnimationFrame(frame);

@@ -9,7 +9,10 @@ import { furnitureModel } from '../models.ts';
 import { heldModel } from '../people/held3d.ts';
 import { HELD_IDS, type HeldId } from '../people/look3d.ts';
 import { carryModel } from '../tavern/carryModels3d.ts';
+import { loadPlaygroundFurniture } from './playgroundFurniture.ts';
 import { checkGeometry, findingLine, type GeoAllow, type GeoCheck, type GeoFinding, type GeoOptions } from './geometryCheck.ts';
+
+await loadPlaygroundFurniture(); // the late pieces: never check their stand-in
 
 export interface Family {
   ids: readonly string[];

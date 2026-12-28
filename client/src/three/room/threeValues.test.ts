@@ -5,6 +5,9 @@ import { furnitureModel } from '../models.ts';
 import { U } from '../kit.ts';
 import { PEOPLE_MIN_RATIO, STEP_RATIO, contrastOver, floorTint, luminance, readsOffFloor } from './threeValues.ts';
 import { lookFor } from './styleLooks.ts';
+import { loadPlaygroundFurniture } from '../models/playgroundFurniture.ts';
+
+await loadPlaygroundFurniture();
 
 const TAVERN_FLOOR = floorTint(lookFor('floor', 'bare', 'shop').colors);
 

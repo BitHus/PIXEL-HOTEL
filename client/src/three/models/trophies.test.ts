@@ -6,6 +6,9 @@ import { HAND_MADE, furnitureModel } from '../models.ts';
 import { modelStats } from './common.ts';
 import { SoftPart, softMat } from './softBake.ts';
 import { plinth, TROPHY_MODELS, trophyMetal } from './trophies.ts';
+import { loadPlaygroundFurniture } from './playgroundFurniture.ts';
+
+await loadPlaygroundFurniture();
 
 describe('TP3 + TP5 trophy art (plinth kit + 25 toppers)', () => {
   const ids = Object.keys(TROPHY_MODELS);

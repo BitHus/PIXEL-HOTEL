@@ -5,6 +5,9 @@ import { FURNITURE_TYPES } from '@pixel-hotel/shared';
 import { furnitureAhead, furnitureModel } from '../models.ts';
 import { dropUnused, instance, instanceAhead } from './common.ts';
 import { aheadList, PREBUILD_MAX, runSlice } from './prebuild.ts';
+import { loadPlaygroundFurniture } from './playgroundFurniture.ts';
+
+await loadPlaygroundFurniture();
 
 /** Every mesh of a model with its material and all its numbers. */
 function print(g: THREE.Object3D): string[] {

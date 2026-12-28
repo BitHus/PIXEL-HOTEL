@@ -4,6 +4,9 @@ import { FURNITURE_TYPES } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
 import { furnitureModel } from '../models.ts';
 import { coplanarHits } from './coplanar.ts';
+import { loadPlaygroundFurniture } from './playgroundFurniture.ts';
+
+await loadPlaygroundFurniture();
 
 describe('furniture models have no z-fighting coplanar faces', () => {
   it('every registered type', () => {

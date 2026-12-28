@@ -4,6 +4,9 @@ import {
 import { Box3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { furnitureModel } from '../models.ts';
+import { loadPlaygroundFurniture } from '../models/playgroundFurniture.ts';
+
+await loadPlaygroundFurniture();
 
 // The shared placement rule cannot inspect Three meshes. Measure the floor-to-top
 // distance here, including overhangs such as the pot on the stove, before any wall lift.
