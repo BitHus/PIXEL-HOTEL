@@ -178,8 +178,8 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     rng: Rng = Math.random,
   ): { api: LocalGameAPI; notice: string | null } {
     const mark = newTabMark();
-    storage.set(SAVE_TAB_KEY, mark);
-    const tabMark = storage.get(SAVE_TAB_KEY); // read back: a full storage keeps the old mark, and then that one counts
+    // Our own mark, never read back: another tab may have written its mark in between. Only a full storage keeps the old one, and then that counts.
+    const tabMark = storage.set(SAVE_TAB_KEY, mark) ? mark : storage.get(SAVE_TAB_KEY);
     const current = storage.get(saveKey());
     const older = olderSaves(storage).map((o) => o.text);
     const backup = storage.get(SAVE_BACKUP_KEY);
@@ -789,7 +789,11 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     return !(sync > 0) || now > sync + this.stampBump ? now : sync + ++this.stampBump;
   }
 
-  /** Writes the save. False = it is not on the device (full or blocked storage, a locked old save, or another tab has the game): told once. */
+  /**
+   * Writes the save. False = it is not on the device (full or blocked storage, a locked old save, or another tab has the game): told once.
+   * A write that failed stays waiting (saveDirty): the next save or flush brings it. The mark is looked at again AFTER the write: a tab that
+   * opened in between read the save from before it, so this one stops and its last change does not count here.
+   */
   save(): boolean {
     this.saveDirty = false;
     if (this.saveTimer !== null) {

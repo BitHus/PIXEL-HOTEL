@@ -12,11 +12,8 @@ export const giftsApi = {
     const next = takeGift(h.state, item, to, key, h.now());
     if (!next) return false;
     // Only a gift the save really let go of may be sent (a full storage, or a second tab: else it is given AND kept).
-    const before = h.state;
-    h.commit(next);
-    if (h.save()) return true;
-    h.adopt(before);
-    return false;
+    // ONE write: a second one could fail after the first, and the refused gift would go out after a reload.
+    return h.commitStored(next);
   },
   async giftsOut(h: LocalGameAPI): Promise<GiftOut[]> {
     return [...(h.state.player.gifts?.out ?? [])];
@@ -29,8 +26,8 @@ export const giftsApi = {
     const r = receiveGift(h.state, id, item, h.now());
     if (!r) return 'not_saved';
     if (r.unknown) return 'unknown';
-    if (r.added) h.commit(r.state);
+    if (r.added) return h.commit(r.state) ? 'added' : 'not_saved';
     // 'had' may be in memory only (the write failed the first time): the server hears of it only when the save holds it.
-    return h.save() ? (r.added ? 'added' : 'had') : 'not_saved';
+    return h.save() ? 'had' : 'not_saved';
   },
 };

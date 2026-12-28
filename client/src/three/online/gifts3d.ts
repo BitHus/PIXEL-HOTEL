@@ -184,7 +184,7 @@ export function createGifts3d(d: Gifts3dDeps): Gifts3d {
           const sender = await d.cloud.giftAccount();
           if (mine !== account || sender?.tag !== tag || !sender.current()) return;
           const key = tag + newGiftKey(Math.random);
-          if (!(await d.api.giftTake(item, name, key))) return d.toast(giftErrorText('blocked'));
+          if (!(await d.api.giftTake(item, name, key))) return d.toast(giftErrorText('not_taken')); // mostly a save that could not be written
           close();
           await deliver(key, name, item, true);
         } finally {
