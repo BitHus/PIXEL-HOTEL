@@ -209,6 +209,8 @@ export type LiveServerMessage =
   | { t: 'mute_state'; sid: number; on: boolean }
   /** S3: your report was stored. */
   | { t: 'reported'; sid: number }
+  /** Your report was NOT stored: too many of them; again after `waitMs`. */
+  | { t: 'report_refused'; sid: number; waitMs: number }
   /** F8: the public profile of member sid (a whitelist built from the stored save; net/profile.ts). */
   | { t: 'profile'; sid: number; profile: PublicProfile }
   /** OPEN DOORS: on false = PB_DOORS is off (rows empty). Rows: public name + people inside, nothing else (net/doors.ts). */

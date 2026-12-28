@@ -7,7 +7,7 @@ import { PARK_LINES, parkIdleLine, parkTapLine, type ParkTalkStop } from './park
 import { TOWN_TALK_LINES, townTalkFacts } from './townTalk.ts';
 
 const STOPS: ParkTalkStop[] = ['pier', 'bench', 'stroll'];
-const all = (): string[] => [...PARK_LINES.pier, ...PARK_LINES.bench, ...PARK_LINES.stroll, ...PARK_LINES.tap];
+const all = (): string[] => [...PARK_LINES.pier, ...PARK_LINES.bench, ...PARK_LINES.stroll, ...PARK_LINES.fire, ...PARK_LINES.tap];
 
 describe('park talk data', () => {
   it('every kind has lines; short, plain, no pressure, no money words, no bad words', () => {

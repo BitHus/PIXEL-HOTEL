@@ -224,6 +224,7 @@ describe('S3 chat on the hub', () => {
       await chatOf(b.c, `line ${i}`);
     }
     let answered = 0;
+    const no = () => b.c.msgs.filter((m) => m.t === 'report_refused');
     for (let i = 0; i < 25; i++) {
       now += 30_000;
       b.c.send({ t: 'report', sid: a.sid, kind: 'rude', lineId: line.lineId });
@@ -232,6 +233,8 @@ describe('S3 chat on the hub', () => {
       answered = b.c.msgs.filter((m) => m.t === 'reported').length;
     }
     expect(answered).toBe(20);
+    expect(no()).toHaveLength(5); // the rest is refused in words, never silently
+    expect(no().at(-1)).toEqual({ t: 'report_refused', sid: a.sid, waitMs: 86_400_000 - 24 * 30_000 });
     const reps = listReports(db);
     expect(reps).toHaveLength(1);
     expect(reps[0]!.note).toBe('you are all silly');

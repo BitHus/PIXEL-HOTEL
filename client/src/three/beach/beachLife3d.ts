@@ -9,6 +9,7 @@ import { softMat } from '../models/softBake.ts';
 import { shade } from '../square/stallKit3d.ts';
 import { bake, bakedGlow, bakedPlain, freeTemplate } from '../square/squareBake.ts';
 import { boat, RED } from './beachKit3d.ts';
+import { CRAB_SWAY, CRABS, crabZ, stepCrab, type Crab } from './crabs.ts';
 
 export function baked(parent: THREE.Object3D, build: (g: THREE.Group) => void): THREE.Group {
   const template = new THREE.Group();
@@ -28,7 +29,6 @@ export function baked(parent: THREE.Object3D, build: (g: THREE.Group) => void): 
 
 const GULL_HOMES = [[12.6, 29.4], [25, 19], [36, 16.8], [50, 17.6], [66.5, 18.6], [72.2, 23]] as const;
 const SCARE = 2.1;
-const CRABS = [[28.5, 21.6], [56, 21.4], [64.2, 23.2]] as const;
 /** Where smoke rises: the smoke hut's chimney and the fire bowl. */
 const SMOKE = [[36.22, 3.4, 6.88], [39.5, 0.5, 18.5]] as const;
 
@@ -68,10 +68,11 @@ export function createBeachLife(root: THREE.Group, snow: boolean) {
   // Gulls and crabs: one rounded skin per kind (animals/animalHerd.ts).
   const herd = new AnimalHerd(group, GULL_HOMES.length + CRABS.length, 'beach-animals', 3_000, true);
   const gulls: Gull[] = GULL_HOMES.map((home, i) => ({ x: home[0], y: 0, z: home[1], yaw: 0, home, phase: i * 2.1, flying: 0, away: false }));
+  const crabs: Crab[] = CRABS.map(() => ({ run: 0, hide: 0 }));
   // Before the first update (and for good under reduced motion) they stand still at home.
   herd.begin();
   for (const g of gulls) herd.put('gull', g.x, 0, g.z, g.phase);
-  for (const [x, z] of CRABS) herd.put('crab', x, 0, z, 0);
+  for (const [x, z] of CRABS) herd.put('crab', x, 0, crabZ(x, z), 0);
   herd.end();
 
   const puffs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.13, 1), new THREE.MeshStandardMaterial({ color: 0xc0cbdc, roughness: 1, transparent: true, opacity: 0.32, depthWrite: false }), SMOKE.length * 3);
@@ -93,11 +94,14 @@ export function createBeachLife(root: THREE.Group, snow: boolean) {
       sail.position.y = -0.35 + Math.sin(t * 0.9) * 0.05;
       sail.rotation.z = Math.sin(t * 0.7) * 0.04;
       herd.begin();
-      // Crabs: short sideways dashes with pauses, snipping now and then.
+      // Crabs: short sideways dashes with pauses, snipping now and then; away from your feet (crabs.ts).
       CRABS.forEach(([cx, cz], i) => {
         const c = t * 0.45 + i * 0.37;
-        const run = (c % 1) < 0.45;
-        herd.put('crab', cx + 1.1 * Math.sin((Math.floor(c) + Math.min(1, (c % 1) * 2.2)) * 1.7), run ? Math.abs(Math.sin(t * 30)) * 0.012 : 0, cz, 0, { step: run ? Math.sin(t * 34) * 0.7 : 0, tail: Math.abs(Math.sin(t * 2.6 + i)) * 0.35 });
+        const x = cx + CRAB_SWAY * Math.sin((Math.floor(c) + Math.min(1, (c % 1) * 2.2)) * 1.7);
+        const was = crabs[i]!;
+        const now = (crabs[i] = stepCrab(was, x, cz, { x: px, z: pz }, dt));
+        const run = (c % 1) < 0.45 || now.run !== was.run;
+        herd.put('crab', x + now.run, (run ? Math.abs(Math.sin(t * 30)) * 0.012 : 0) - now.hide * 0.17, crabZ(x + now.run, cz), 0, { step: run ? Math.sin(t * 34) * 0.7 : 0, tail: Math.abs(Math.sin(t * 2.6 + i)) * 0.35 });
       });
       SMOKE.forEach(([x, y, z], i) => [0, 1, 2].forEach((k) => {
         const age = (t * 0.3 + k / 3) % 1;

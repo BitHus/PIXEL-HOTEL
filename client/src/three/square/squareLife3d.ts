@@ -261,7 +261,7 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
 
   // SQ9 PLAZA LIFE BY THE HOUR: the hour roles (gate guards, crier, busker, lamplighter), the fountain rim seats, the ways in and out.
   const spots = plazaSpots(scene, grid);
-  const roles = createPlazaRoles({ group, spots, bubbles, path: (a, b) => squarePath(scene, a, b, grid), me: () => town.me?.() ?? null, news: () => town.news?.() ?? { craving: null, festival: null }, hail: () => town.hail?.() ?? null });
+  const roles = createPlazaRoles({ group, spots, bubbles, path: (a, b) => squarePath(scene, a, b, grid), me: () => town.me?.() ?? null, news: () => town.news?.() ?? { craving: null, festival: null }, hail: () => town.hail?.() ?? null, tend: (lamp) => night.tend(lamp) });
   const rimTaken = new Set<number>();
   const crateFree = new Set(Array.from({ length: CARRY_SLOTS }, (_, k) => k));
   let row: PlazaHour | null = null;
@@ -574,11 +574,8 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
       return {
         say(text: string) {
           const me = town.me?.() ?? null;
-          if (me && !t.c.walking) {
-            const yaw = yawTo(t.c.pos, me);
-            t.c.face(yaw);
-            t.c.root.rotation.y = yaw;
-          }
+          if (t.c.walking) t.c.paused = true; // stops for you, walks on when the words are gone
+          if (me && !t.c.seated) t.c.face(yawTo(t.c.pos, me));
           // A standing walker lingers while it talks; an idler waits before its next look round (a pair keeps its own rhythm).
           if (t.f && !t.f.c.walking) t.f.wait = Math.max(t.f.wait, readingMs(text));
           if (t.st && !t.st.mate) t.st.wait = Math.max(t.st.wait, readingMs(text));
@@ -598,6 +595,7 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
         lookAround();
       }
       bubbles.update(now);
+      for (const { c } of talkers) if (c.paused) c.paused = bubbles.talking(c.root);
       asker?.update(dt, t);
       const reduced = reducedMotion();
       // SQ9: the hour table, read at once on opening (everybody in place) and then every PLAZA_HOUR_CHECK_MS (walk in / out).
@@ -637,7 +635,7 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
       }
       tavernWalk.update(dt, t);
       critters.update(dt, t, town.me?.() ?? null, reduced);
-      night.update(dt, t, reduced);
+      night.update(dt, t, reduced, roles.lampRound());
       shadows.sync();
     },
     dispose() {

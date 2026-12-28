@@ -34,7 +34,7 @@ import { waitImpact } from '../people/strike.ts';
 import { createSnowfall3d } from '../realm/snowfall3d.ts';
 import { matsMesh, roadMat } from '../room/doorMats3d.ts';
 import type { RoomView3d } from '../room/roomView.ts';
-import { KEEPER_NAME, keeperLine, lighthouseLine } from '../square/beachKeeper.ts';
+import { keeperReply, lighthouseLine, type StormStep } from '../square/beachKeeper.ts';
 import { openBeachTrade } from '../square/beachTrade.ts';
 import { waveAt } from '../square/shoreWave.ts';
 import { createSnowLookout, lookoutPile, lookoutStand } from '../square/snowLookout3d.ts';
@@ -121,6 +121,8 @@ export function setupBeach3d(h: Beach3dHooks) {
   const tried = new Set<number>();
   let toolUntil = 0;
   let hobbSaid = 0;
+  /** The step of the storm bottle he last spoke on, and how often since. */
+  let hobbOn: { step: StormStep | null; n: number } = { step: null, n: 0 };
   let hobbWaved = false;
   let glance = -1;
   let glanced = false;
@@ -339,8 +341,10 @@ export function setupBeach3d(h: Beach3dHooks) {
     hobb.face(Math.atan2(at().x - B.keeper.x, at().y - B.keeper.y));
     hobb.gesture('talk', 1400);
     const s = stormBottleProgress(seen);
-    toast(hobbSaid === 0 && s === 'lighthouse' ? `${KEEPER_NAME}: My knees cannot do those stairs. Go up and light her, will you?` : keeperLine(hobbSaid, beachDay(Date.now())));
-    hobbSaid++;
+    if (hobbOn.step !== s) hobbOn = { step: s, n: 0 };
+    const own = s === 'done' || hobbOn.n % 3 !== 0;
+    toast(keeperReply(s, hobbOn.n++, hobbSaid, beachDay(Date.now())));
+    if (own) hobbSaid++;
   }
   function readPost(): void {
     const s = sea();

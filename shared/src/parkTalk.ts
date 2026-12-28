@@ -7,12 +7,13 @@ import { TOWN_IDLE_TALK_PCT } from './config.ts';
 import { type TownTalkFacts, townTalkLine } from './townTalk.ts';
 
 /** The kinds of stop a park stroller says an idle line at. */
-export type ParkTalkStop = 'pier' | 'bench' | 'stroll';
+export type ParkTalkStop = 'pier' | 'bench' | 'stroll' | 'fire';
 
 export interface ParkLines {
   pier: string[];
   bench: string[];
   stroll: string[];
+  fire: string[];
   tap: string[];
 }
 

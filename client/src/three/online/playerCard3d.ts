@@ -17,6 +17,7 @@ import type * as THREE from 'three';
 import { el, textButton } from '../../ui/dom.ts';
 import { rankName } from '../../ui/rank.ts';
 import { createLookPreview, type LookPreview } from '../charMaker/preview3d.ts';
+import { REPORT_OFFLINE } from './liveChat3d.ts';
 import { REPORT_KINDS, REPORT_LABELS } from './liveChatModel.ts';
 import type { LiveSocket } from './liveSocket.ts';
 import type { PresenceStore } from './presence.ts';
@@ -157,7 +158,7 @@ export function createPlayerCard3d(d: PlayerCardDeps): PlayerCard3d {
     for (const kind of REPORT_KINDS) {
       k.append(
         textButton(REPORT_LABELS[kind as ChatReportKind], () => {
-          d.socket.report(sid, kind, line ?? lastLine.get(sid));
+          if (d.socket.report(sid, kind, line ?? lastLine.get(sid)) === false) d.toast(REPORT_OFFLINE);
           k.replaceChildren();
         }),
       );

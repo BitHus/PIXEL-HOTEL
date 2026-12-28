@@ -11,7 +11,7 @@ import { CLOUD_SESSION_KEY, CLOUD_TIMEOUT_MS, endCloudSession, timeLimit, type C
 import type { SaveStorage } from './saveStorage.ts';
 
 export type CloudApiError = ApiErrorCode | 'network' | 'bad_answer' | `http_${number}`;
-export type CloudApiResult<T> = { ok: true; value: T } | { ok: false; error: CloudApiError };
+export type CloudApiResult<T> = { ok: true; value: T } | { ok: false; error: CloudApiError; /** rate_limited: ms until it may be tried again, when the server says so. */ waitMs?: number };
 
 export interface CloudApi {
   /** True when a session is stored (signed in through the Account section). */
@@ -79,8 +79,8 @@ export function createCloudApi(cfg: CloudConfig, storage: SaveStorage, fetchFn: 
     }
     if (res.status === 401) endCloudSession(storage, t); // the session ended: sign in again
     if (res.status < 200 || res.status >= 300) {
-      const e = (parsed as { error?: unknown } | null)?.error;
-      return { ok: false, error: typeof e === 'string' ? (e as ApiErrorCode) : `http_${res.status}` };
+      const { error: e, waitMs } = (parsed ?? {}) as { error?: unknown; waitMs?: unknown };
+      return { ok: false, error: typeof e === 'string' ? (e as ApiErrorCode) : `http_${res.status}`, ...(typeof waitMs === 'number' && waitMs > 0 ? { waitMs } : {}) };
     }
     return check(parsed) ? { ok: true, value: parsed } : { ok: false, error: 'bad_answer' };
   }

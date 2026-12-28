@@ -30,6 +30,7 @@ import {
   islandGen,
   standingWonder,
   world4,
+  lockHereProblem,
   WORLD_LOCK_ID,
   type WorldCard,
   type WorldsView,
@@ -635,6 +636,8 @@ export function setupRealm3d(h: Realm3dHooks) {
   let grid: RealmGrid | null = null;
   /** OWN WORLDS: the land shown (or prepared) now: 0 = the home land. */
   let worldId = 0;
+  /** OWN WORLDS: your worlds as they were on arrival (and after a lock went down): the lock's ghost asks them. */
+  let worldsSeen: WorldsView | null = null;
   let otherCrops = 0;
   /** OWN WORLDS: the wide view on arrival in a world, so its landmark is seen whole; it eases away with the first steps. */
   let wide: { zoom: number; far: number; aim: THREE.Vector3; k: number; leaving: boolean; see: THREE.Vector3[]; turned: THREE.Quaternion } | null = null;
@@ -1022,7 +1025,8 @@ export function setupRealm3d(h: Realm3dHooks) {
     }
     worldId = v.worldId;
     otherCrops = v.otherCrops;
-    const card = id === 0 ? null : worldNow(await api.getWorlds());
+    worldsSeen = id === 0 ? null : await api.getWorlds();
+    const card = worldsSeen && worldNow(worldsSeen);
     realm = v.realm;
     clockOffset = v.at - performance.now();
     skyTz = -new Date(v.at).getTimezoneOffset();
@@ -1515,7 +1519,7 @@ export function setupRealm3d(h: Realm3dHooks) {
             // OWN WORLDS: say at once when a lock has no use here; else its own question.
             const v = await api.getWorlds();
             const here = worldNow(v);
-            const no = !v.on ? 'off' : !here ? 'lock_home' : here.status !== 'wild' ? 'lock_there' : v.kept.length >= v.keptMax ? 'kept_max' : null;
+            const no = lockHereProblem(v, worldId);
             if (no) return refused(no, false), null;
             if (retry && !(await askWorldLock(h.ui, here!.title))) return null;
             if (!stillCurrent()) return null;
@@ -1716,6 +1720,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     haptic('break');
     me.c.gesture('cheer', 1200);
     const id = worldId;
+    void api.getWorlds().then((v) => void (worldsSeen = v));
     setTimeout(() => {
       if (active && worldId === id) h.worldLocked?.(id);
     }, LOCK_GLOW_MS);
@@ -1768,6 +1773,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     moveMode: h.moveMode,
     bonus: () => bonus,
     otherCrops: () => otherCrops,
+    lockProblem: () => (worldsSeen ? lockHereProblem(worldsSeen, worldId) : worldId === 0 ? 'lock_home' : null),
     clock: () => clock,
     hopPaused: (now) => hopPauseOn((now - lastPlaceAt) * 1000, placedStill),
     act: (kind, cell, face, quiet) => act(kind, cell, face, quiet),

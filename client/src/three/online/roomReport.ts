@@ -2,6 +2,7 @@
 // away or closed the door: the server keeps the visit (server/src/recentVisits.ts). No DOM here.
 import type { ReportKind } from '@pixel-hotel/shared';
 import type { CloudApi } from '../../api/cloudApi.ts';
+import { waitWords } from './waitText.ts';
 
 /** The visited room that can be reported now. */
 export interface ReportableRoom {
@@ -18,9 +19,9 @@ export const ROOM_REPORT_KINDS: readonly { kind: ReportKind; label: string }[] =
   { kind: 'other', label: 'Something else' },
 ];
 
-export function roomReportErrorText(error: string): string {
+export function roomReportErrorText(error: string, waitMs?: number): string {
   if (error === 'network') return 'Not sent: no connection. Try again.';
-  if (error === 'rate_limited') return 'Not sent: too many reports. Wait a minute.';
+  if (error === 'rate_limited') return `Not sent: too many reports. Wait ${waitWords(waitMs)}.`;
   if (error === 'unauthorized') return 'Not sent: sign in again first.';
   if (error === 'no_room') return 'Not sent: this room is closed now.';
   return 'Not sent. Try again.';
@@ -64,7 +65,7 @@ export function createRoomReport(d: { cloud: Pick<CloudApi, 'report'>; room(): R
       const r = await d.cloud.report({ code, kind });
       sending = null;
       if (r.ok) done.add(code);
-      d.toast(r.ok ? 'Report received. Thank you.' : roomReportErrorText(r.error));
+      d.toast(r.ok ? 'Report received. Thank you.' : roomReportErrorText(r.error, r.waitMs));
       d.changed();
     },
   };
