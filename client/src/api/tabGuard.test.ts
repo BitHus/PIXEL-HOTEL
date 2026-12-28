@@ -18,7 +18,7 @@ function browser() {
         lost = l;
         before?.();
       },
-      wait: (ms) => new Promise((ok) => setTimeout(() => (waited.push(ms), ok()), 5)),
+      wait: (ms) => new Promise((ok) => setTimeout(() => (waited.push(ms), ok()), 100)), // far longer than the 2 ms a busy tab is late, as in real life (700 ms)
       sleep: () => void (me.asleep = true),
     };
   };
