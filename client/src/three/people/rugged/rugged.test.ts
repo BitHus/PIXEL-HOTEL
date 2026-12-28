@@ -17,7 +17,7 @@ describe('trial doll E', () => {
   });
   it.each(Object.keys(OUTFITS))('%s: whole numbers everywhere and at most 9000 triangles', (n) => {
     const f = new BlockyBuilder(DOLLS.E);
-    buildBlocky(f, OUTFITS[n as keyof typeof OUTFITS]);
+    buildBlocky(f, OUTFITS[n]!);
     for (const p of f.pieces) expect([...(p.geo.getAttribute('position').array as Float32Array)].every(Number.isFinite)).toBe(true);
     expect(f.triangles()).toBeGreaterThan(3000);
     expect(f.triangles()).toBeLessThanOrEqual(9000);

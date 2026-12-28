@@ -45,7 +45,7 @@ function rimmed(base: THREE.Material, extra?: typeof addSheen, extraKey = 'sheen
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 rimColor;')
       .replace('#include <color_fragment>', `#include <color_fragment>\n  diffuseColor.rgb *= 1.0 - smoothstep(0.55, 0.9, min(min(diffuseColor.r, diffuseColor.g), diffuseColor.b)) * ${WHITE_DIM.toFixed(2)};`)
-      .replace('#include <opaque_fragment>', `float rimK = pow(1.0 - clamp(abs(dot(normalize(vNormal), normalize(vViewPosition))), 0.0, 1.0), ${POWER.toFixed(1)});\n  outgoingLight += rimColor * rimK * ${strength.toFixed(2)};\n  float skinK = clamp((diffuseColor.r - diffuseColor.b) * 3.0, 0.0, 1.0) * step(0.45, diffuseColor.r);\n  outgoingLight += diffuseColor.rgb * vec3(1.0, 0.72, 0.5) * skinK * ${(SKIN_FILL * skin).toFixed(3)};\n  outgoingLight += diffuseColor.rgb * vec3(1.0, 0.86, 0.7) * ${(PEOPLE_FILL * fill).toFixed(3)};\n#include <opaque_fragment>`);
+      .replace('#include <opaque_fragment>', `float rimK = pow(1.0 - clamp(abs(dot(normalize(vNormal), normalize(vViewPosition))), 0.0, 1.0), ${POWER.toFixed(1)});\n  outgoingLight += rimColor * rimK * ${strength.toFixed(2)};\n  float skinK = clamp((diffuseColor.r - diffuseColor.b) * 3.0, 0.0, 1.0) * step(0.45, diffuseColor.r);\n  outgoingLight += diffuseColor.rgb * vec3(1.0, 0.72, 0.5) * skinK * ${(SKIN_FILL * skin).toFixed(2)};\n  outgoingLight += diffuseColor.rgb * vec3(1.0, 0.86, 0.7) * ${(PEOPLE_FILL * fill).toFixed(2)};\n#include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => `peopleRim${strength}${POWER}${SKIN_FILL}${WHITE_DIM}${PEOPLE_FILL * fill}${skin}${extra ? extraKey : ''}`;
   return m;
