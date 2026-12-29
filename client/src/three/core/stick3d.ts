@@ -7,8 +7,8 @@
 // TWO THUMBS (?controls=thumbs, docs/PLAN-PHONE-CONTROLS-RUNS.md T2): the zone is core/thumbs.ts zoneOf (16 px edge guard, safe area, top bar,
 // mirrored for the left hand); in runs and the realm the stick shows after STICK_SHOW_MS_RUN of rest, and its quick tap acts on a THING only.
 import type { Screen } from './input.ts';
-import { TAP_MOVE_PX, TAP_MS } from './input.ts';
-import { pressMs } from './mouseFeel.ts';
+import { tapLimits } from './calmControls.ts';
+import { pressMs, TAP_MS } from './mouseFeel.ts';
 import { dragBase, inStickZone, type MoveMode, NO_STICK, STICK_R, stickOn, type StickVec, stickVec, tapWalkOn } from './moveMode.ts';
 import { stickTapRoute } from './gestures.ts';
 import { type ThumbCtx, zoneOf } from './thumbs.ts';
@@ -61,7 +61,7 @@ export function createStick3d(canvas: HTMLElement, ui: HTMLElement, h: Stick3dHo
   ui.append(rest, baseEl, thumbEl);
 
   let sawTouch = matchMedia('(pointer: coarse)').matches;
-  let held: { id: number; start: Screen; t: number; stamp: number; base: Screen; last: Screen; moved: boolean; shown: boolean; thumbs: ThumbCtx | null; lastPush: number } | null = null;
+  let held: { limits: ReturnType<typeof tapLimits>; id: number; start: Screen; t: number; stamp: number; base: Screen; last: Screen; moved: boolean; shown: boolean; thumbs: ThumbCtx | null; lastPush: number } | null = null;
   let showTimer = 0;
   let vec: StickVec = NO_STICK;
   let waiting = false;
@@ -93,7 +93,7 @@ export function createStick3d(canvas: HTMLElement, ui: HTMLElement, h: Stick3dHo
   canvas.addEventListener('pointermove', (e) => {
     if (!held || e.pointerId !== held.id) return;
     const at = { x: e.clientX, y: e.clientY };
-    if (Math.hypot(at.x - held.start.x, at.y - held.start.y) >= TAP_MOVE_PX) held.moved = true;
+    if (Math.hypot(at.x - held.start.x, at.y - held.start.y) >= held.limits.px) held.moved = true;
     // AUDIT 2 DEC: the stick only shows (and steers) once the thumb drags or holds; a quick tap never flashes a ring.
     held.last = at;
     if (waiting || (!held.moved && !held.shown)) return;
@@ -106,7 +106,7 @@ export function createStick3d(canvas: HTMLElement, ui: HTMLElement, h: Stick3dHo
     const thumbs = held.thumbs;
     // TWO THUMBS: a stick that showed (a rest of STICK_SHOW_MS_RUN) never acts at release.
     // CR1: timed by the events' own stamps, and a press whose stick never showed (its timer starved by a busy frame) is still a tap.
-    const short = !cancelled && !held.moved && (pressMs(held.stamp, e.timeStamp, held.t, performance.now()) < TAP_MS || (!thumbs && !held.shown)) && !(thumbs && held.shown);
+    const short = !cancelled && !held.moved && (pressMs(held.stamp, e.timeStamp, held.t, performance.now()) < held.limits.ms || (!thumbs && !held.shown)) && !(thumbs && held.shown);
     release();
     if (!short) return;
     const at = { x: e.clientX, y: e.clientY };
@@ -137,7 +137,7 @@ export function createStick3d(canvas: HTMLElement, ui: HTMLElement, h: Stick3dHo
       if (thumbs ? zoneOf(e.clientX, e.clientY, thumbs) !== 'move' : !inStickZone(e.clientX, e.clientY, innerWidth, innerHeight)) return false;
       const at = { x: e.clientX, y: e.clientY };
       const now = performance.now();
-      held = { id: e.pointerId, start: at, t: now, stamp: e.timeStamp, base: at, last: at, moved: false, shown: false, thumbs, lastPush: now };
+      held = { limits: tapLimits(e.pointerType), id: e.pointerId, start: at, t: now, stamp: e.timeStamp, base: at, last: at, moved: false, shown: false, thumbs, lastPush: now };
       const id = e.pointerId;
       // A still hold past the tap time shows the stick where the thumb rests (ready to drag).
       showTimer = window.setTimeout(() => {
@@ -145,7 +145,7 @@ export function createStick3d(canvas: HTMLElement, ui: HTMLElement, h: Stick3dHo
         held.shown = true;
         h.engaged?.();
         show(held.base, held.base);
-      }, thumbs && thumbs.place !== 'room' ? STICK_SHOW_MS_RUN : TAP_MS);
+      }, thumbs && thumbs.place !== 'room' && held.limits.ms === TAP_MS ? STICK_SHOW_MS_RUN : held.limits.ms);
       return true;
     },
     get vec() {

@@ -69,6 +69,7 @@ import {
   REEL_SHADOW_K, REEL_SHADOW_OPACITY, shadowShimmers, tugBuzz, tugNow,
 } from './fishLook.ts';
 import { CARD_H, CATCH_MAX_ZOOM, catchPoints, crownHides, linePoints, SHOT_MAX_ZOOM, shotFree, stripH, type FishShot } from './fishShot.ts';
+import { fishingElapsed } from '../core/calmControls.ts';
 import { CATCH_LEAP_MS } from './fishFeel.ts';
 import { reelClicks, ROD_FEEL } from './rodFeel.ts';
 import { stageOpen } from './stageStore.ts';
@@ -793,7 +794,7 @@ export function setupLake3d(h: Lake3dHooks) {
 
   /** The hooked fish jumps clear of the water beside the bobber (never toward the pier: the side with room). */
   function fightLeap(s: FishSession): void {
-    if (s.cm === null || leap.busy) return;
+    if (reducedMotion() || s.cm === null || leap.busy) return;
     lastLeapAt = performance.now();
     const want = s.fishFace === 'right' ? 1 : -1;
     const side = (want > 0 ? pull.right : pull.left) >= 0.5 ? want : pull.right >= pull.left ? 1 : -1;
@@ -949,6 +950,11 @@ export function setupLake3d(h: Lake3dHooks) {
         audio3d.fishCue('nibble');
       } else if (e.t === 'caught') {
         // FISHING FEEL 17 DEC: the catch flies out of the water to the angler (glowing from rare up), a ring in the rank colour.
+        audio3d.fishCue('landed', 0, e.chest ? chestRank(e.chest) : e.rank);
+        if (reducedMotion()) {
+          leap.clear();
+          continue;
+        }
         splash.burst(at, 1.4);
         MARK_AT.copy(at).setY(target?.y ?? at.y);
         rings.add(MARK_AT, 'wide', e.chest ? (chestColor(e.chest) ?? '#ffffff') : e.rank === 'common' ? '#ffffff' : (PALETTE[RANK_COLORS[e.rank]] ?? '#ffffff'), 1.3);
@@ -963,7 +969,6 @@ export function setupLake3d(h: Lake3dHooks) {
           landing = true;
           fishPose('land');
         }
-        audio3d.fishCue('landed', 0, e.chest ? chestRank(e.chest) : e.rank);
       } else if (e.t === 'escaped') {
         if (baitBack !== undefined) {
           baitReturned(baitBack);
@@ -978,7 +983,7 @@ export function setupLake3d(h: Lake3dHooks) {
         toast((s.chest ? chestLostText(s.chest, 'missed', chestLeft) : 'Too slow: the bobber came back up.') + progress, retryAction(round));
       }
       else if (e.t === 'early') {
-        toast((nibbled ? 'Only a nibble! Wait until the bobber is gone.' : 'Too early! Wait until the bobber goes under.') + progress, retryAction(round));
+        toast((nibbled ? 'Only a nibble!' : 'Too early!') + ' Cast again when the float lights up. Tap when it sinks.' + progress, retryAction(round));
         earlyAt = performance.now();
       }
     }
@@ -1014,7 +1019,7 @@ export function setupLake3d(h: Lake3dHooks) {
       const add = nowShow().show({
         id: caught.id, badge, rank: caught.rank, cm: caught.cm, record: caught.record, ...(caught.recordKind ? { recordKind: caught.recordKind } : {}),
         ...(extra ? { extra } : {}), ...(round ? { note: threeCastText(round) } : step ? { note: step } : {}), stars: moment.stars, holdMs: moment.holdMs,
-        delayMs: caught.cm !== null ? CATCH_LEAP_MS[caught.rank] : 0,
+        delayMs: caught.cm !== null && !reducedMotion() ? CATCH_LEAP_MS[caught.rank] : 0,
         ...(recast ? { again: recast } : {}),
         ...(active && !inPond && fish && h.toTavern ? {
           tavern: () => {
@@ -1271,7 +1276,7 @@ export function setupLake3d(h: Lake3dHooks) {
     end.y = Math.max(end.y + 0.14 * BOBBER_SCALE, castAge === null ? wy : -Infinity);
     sag = castAge !== null ? 0.18 : sagStep(sag, lineSag(st.look, tip.distanceTo(end), strain), st.look, dtMs);
     drawLine(tip, end, sag, red, t);
-    acc += dtMs;
+    acc += fishingElapsed(s.phase, dtMs);
     if (stepping.busy) return;
     const inputs = queue.splice(0);
     const dt = acc;

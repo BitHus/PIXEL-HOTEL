@@ -5,7 +5,8 @@
 // createDrawer only feeds pointer events to them. Grab areas are HTML over the canvas, so they never fight the stick (it only takes
 // fingers that land on the canvas): a drawer wins only on its own handle and peek.
 
-import { pressMs } from './mouseFeel.ts';
+import { tapLimits } from './calmControls.ts';
+import { DEFAULT_TAP, pressMs } from './mouseFeel.ts';
 
 /** Which edge the drawer comes from: 'bottom' opens by dragging UP, 'top' opens by dragging DOWN. */
 export type DrawerSide = 'top' | 'bottom';
@@ -13,8 +14,8 @@ export type DrawerSide = 'top' | 'bottom';
 /** A release faster than this (CSS px per ms, about 500 px/s) toward open or closed decides by direction alone. */
 export const DRAWER_FLICK_PX_MS = 0.5;
 /** A press that moved less than this (CSS px) and lasted less than DRAWER_TAP_MS is a tap (the room's TAP thresholds). */
-export const DRAWER_TAP_PX = 8;
-export const DRAWER_TAP_MS = 300;
+export const DRAWER_TAP_PX = DEFAULT_TAP.px;
+export const DRAWER_TAP_MS = DEFAULT_TAP.ms;
 /** The release speed looks back this far (ms). */
 export const DRAWER_VELOCITY_WINDOW_MS = 100;
 /** The slide after a release or a toggle (ms; reduced motion: none). */
@@ -61,7 +62,7 @@ export function releaseVelocity(samples: readonly DragSample[], windowMs = DRAWE
 }
 
 /** A press that stayed put and was short: a tap. */
-export const isTap = (movedPx: number, ms: number): boolean => movedPx < DRAWER_TAP_PX && ms < DRAWER_TAP_MS;
+export const isTap = (movedPx: number, ms: number, limits = DEFAULT_TAP): boolean => movedPx < limits.px && ms < limits.ms;
 
 /** Below this screen height (CSS px: a phone held sideways) the inventory takes all the room under the top bar. */
 export const DRAWER_SHORT_H = 500;
@@ -124,7 +125,7 @@ const taken = new WeakSet<Event>();
 export function createDrawer(o: DrawerOptions): Drawer {
   let open = false;
   let p = 0;
-  let drag: { id: number; startY: number; startX: number; startP: number; t0: number; stamp: number; samples: DragSample[]; moved: boolean; el: HTMLElement } | null = null;
+  let drag: { limits: ReturnType<typeof tapLimits>; id: number; startY: number; startX: number; startP: number; t0: number; stamp: number; samples: DragSample[]; moved: boolean; el: HTMLElement } | null = null;
 
   const settle = (next: boolean): void => {
     if (next && o.canOpen && !o.canOpen()) next = false;
@@ -159,7 +160,7 @@ export function createDrawer(o: DrawerOptions): Drawer {
         window.addEventListener('pointermove', move, true);
         window.addEventListener('pointerup', up, true);
         window.addEventListener('pointercancel', cancel, true);
-        drag = { id: e.pointerId, startY: e.clientY, startX: e.clientX, startP: p, t0: performance.now(), stamp: e.timeStamp, samples: [{ t: performance.now(), y: e.clientY }], moved: false, el };
+        drag = { limits: tapLimits(e.pointerType), id: e.pointerId, startY: e.clientY, startX: e.clientX, startP: p, t0: performance.now(), stamp: e.timeStamp, samples: [{ t: performance.now(), y: e.clientY }], moved: false, el };
       });
       const deaf = (): void => {
         window.removeEventListener('pointermove', move, true);
@@ -175,7 +176,7 @@ export function createDrawer(o: DrawerOptions): Drawer {
         drag.samples.push({ t: now, y: e.clientY });
         if (drag.samples.length > 12) drag.samples.shift();
         const moved = Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY);
-        if (!drag.moved && moved < DRAWER_TAP_PX) return;
+        if (!drag.moved && moved < drag.limits.px) return;
         if (!drag.moved && o.canOpen && !open && !o.canOpen()) return;
         if (!drag.moved) {
           drag.moved = true;
@@ -195,7 +196,7 @@ export function createDrawer(o: DrawerOptions): Drawer {
         drag = null;
         deaf();
         if (!t.moved) {
-          if (!cancelled && isTap(0, pressMs(t.stamp, e.timeStamp, t.t0, performance.now()))) (g.tap ?? d.toggle)();
+          if (!cancelled && isTap(0, pressMs(t.stamp, e.timeStamp, t.t0, performance.now()), t.limits)) (g.tap ?? d.toggle)();
           return;
         }
         settle(cancelled ? t.startP >= 0.5 : snapOpen(p, releaseVelocity(t.samples), o.side));

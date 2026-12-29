@@ -1,0 +1,1 @@
+- 29 Dec (local). The bag is easier to read and tap. Turn on Calm controls for more time to tap, hook a fish and read your catch card.

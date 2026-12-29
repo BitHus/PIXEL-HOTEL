@@ -39,7 +39,7 @@ export function createBoardPanel(h: { ui: HTMLElement; panels: Panels; board(): 
     else
       for (const r of b.requests) {
         const row = el('div', `sb-req${r.filled ? ' done' : ''}`);
-        row.append(el('span', 'sb-req-name', `${r.qty} x ${r.name}`), el('span', 'sb-req-have', r.filled ? 'Handed in' : `You have ${r.have}`));
+        row.append(el('span', 'sb-req-name', `${r.qty} x ${r.name}`), el('span', 'sb-req-have', r.filled ? '✓ Handed in' : `You have ${r.have}`));
         reqs.appendChild(row);
       }
     if (b.commissionsOpen) reqs.appendChild(el('p', 'sb-note', stageLockLine('commissions') ?? 'Hand them in at the board in your tavern.'));

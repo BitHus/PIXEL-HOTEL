@@ -90,7 +90,7 @@
 #ui .inv3d-find {
   flex: 1 1 112px;
   min-width: 72px;
-  height: 36px;
+  height: 44px;
   box-sizing: border-box;
   padding: 0 10px;
   border: 0;
@@ -98,7 +98,7 @@
   background: var(--ui-cell, #181425);
   box-shadow: inset 0 0 0 1px var(--ui-lit, #3a4466);
   color: var(--ui-text, #ead4aa);
-  font: 14px var(--font), sans-serif;
+  font: var(--fs) var(--font), sans-serif;
   outline: none;
 }
 #ui .inv3d-find:focus {
@@ -156,7 +156,7 @@
 #ui .inv3d-info-sub,
 #ui .inv3d-hint {
   color: var(--ui-muted);
-  font-size: 13px;
+  font-size: var(--fs-sm);
 }
 /* THE CHAIN LINE (GP3-12, chainEl in inventoryDrawer3d.ts): "Next: A > B > C" on its own full-width row under the name and the actions.
    A muted label, cream steps, a small drawn chevron BEFORE every later step: a wrapped line starts with its arrow and a step that fits
@@ -171,7 +171,7 @@
   padding: 4px 2px 2px;
   border-top: 1px solid var(--ui-lit);
   font-family: var(--font), sans-serif;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   line-height: 18px;
   color: var(--ui-text);
 }
@@ -204,7 +204,8 @@
   gap: 6px;
   margin-left: auto;
 }
-#ui .inv3d-act {
+#ui .inv3d.ui-panel .btn.inv3d-act {
+  font-size: var(--fs-sm);
   min-height: 44px;
   min-width: 44px;
   font-family: var(--font), sans-serif;
@@ -306,7 +307,7 @@
   color: var(--ui-muted);
 }
 #ui .inv3d-sort-v {
-  font-size: 13px;
+  font-size: var(--fs-sm);
 }
 
 /* SH2: slot badges. Top-left = hotbar key, bottom-right = count, bottom-left = the word 'new' (the latest three). */
@@ -380,9 +381,9 @@
   white-space: nowrap;
 }
 #ui .inv3d.ui-panel .btn.inv3d-sort .inv3d-sort-k,
-#ui .inv3d.ui-panel .btn.inv3d-sort .inv3d-sort-v { font-size: 13px; }
+#ui .inv3d.ui-panel .btn.inv3d-sort .inv3d-sort-v { font-size: var(--fs-sm); }
 #ui .inv3d-find {
-  height: 40px;
+  min-height: 44px;
   background: var(--ui-well);
   box-shadow: var(--ui-surface);
 }
@@ -424,12 +425,9 @@
 #ui .inv3d-grid .inv3d-cell { touch-action: pan-y; }
 #ui .inv3d-info-words { overflow-wrap: anywhere; }
 
-#ui .inv3d-info.equip { flex-wrap: nowrap; min-height: 52px; }
-#ui .inv3d-info.equip .inv3d-info-words { flex: 1 1 0; }
-#ui .inv3d-info.equip .inv3d-acts { flex-wrap: nowrap; gap: 4px; }
-#ui .inv3d-info.equip .inv3d-act { padding: 0 6px; font-size: 13px; }
+#ui .inv3d-info.equip .inv3d-acts { gap: 4px; }
+#ui .inv3d-info.equip .inv3d-act { padding: 0 6px; }
 #ui .inv3d-info.equip .inv3d-act::after { content: none; }
-#ui .inv3d-info.equip .inv3d-info-sub { font-size: 12px; }
 @media (max-width: 380px) {
   #ui .inv3d-info.equip .inv3d-info-icon { display: none; }
 }
@@ -464,7 +462,11 @@
   box-shadow: 0 -4px 18px rgba(20, 8, 6, 0.4);
 }
 #ui .inv3d > .inv3d-head { margin: 2px 3px 0 5px; }
-#ui .inv3d-find { padding: 0 8px; font-size: 13px; }
+#ui .inv3d-find { padding: 0 8px; }
+@media (max-width: 400px) {
+  #ui .inv3d.ui-panel .btn.inv3d-sort { flex-direction: column; gap: 0; padding: 0 6px; line-height: 18px; }
+  #ui .inv3d-info.equip .inv3d-acts { flex-basis: 100%; }
+}
 #ui .inv3d > .inv3d-grid { padding: 2px 6px; }
 #ui .inv3d > .inv3d-info { margin: 0 6px 4px; }
 #ui .inv3d.ui-panel .btn { border-radius: 10px; }

@@ -16,8 +16,8 @@
   display: flex; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 6px; min-height: 32px; align-items: center;
   background: var(--ui-cell, #181425); color: var(--ui-text, #ead4aa); font-size: var(--fs-md, 15px);
 }
-#ui .square-board-panel .sb-req.done { opacity: 0.6; }
-#ui .square-board-panel .sb-req-have { color: var(--ui-muted); font-size: var(--fs-sm, 13px); }
+#ui .square-board-panel .sb-req.done .sb-req-have { color: var(--ui-text); }
+#ui .square-board-panel .sb-req-have { flex: none; color: var(--ui-muted); font-size: var(--fs-sm, 13px); }
 #ui .square-board-panel .sb-note { margin: 0; color: var(--ui-muted); font-size: var(--fs-sm, 13px); }
 #ui .square-board-panel .sb-rules { margin: 0; padding-left: 18px; color: var(--ui-text, #ead4aa); font-size: var(--fs-sm, 13px); }
 #ui .square-errand-panel .sb-handin { align-self: stretch; }

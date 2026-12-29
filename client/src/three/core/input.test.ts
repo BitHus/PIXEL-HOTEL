@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { attachInput, type InputHooks } from './input.ts';
+import { loadCalmControls, tapLimits, toggleCalmControls } from './calmControls.ts';
 import { PAIR_FOLLOW_MS, PAIR_WAIT_MS, pairVerdict, PRESS_WAIT_MS } from './gestures.ts';
 
 /** Fingers on a canvas without a browser: the left half is the stick's (core/stick3d.ts), the right half presses. */
@@ -52,6 +53,52 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+describe('calm touch controls', () => {
+  const storage = { get: () => null, set: () => true, remove: () => {} };
+  beforeEach(() => toggleCalmControls(storage));
+  afterEach(() => loadCalmControls(storage));
+
+  it('defaults to normal taps on a new device and remembers the choice locally', () => {
+    const data = new Map<string, string>();
+    const device = { ...storage, get: (key: string) => data.get(key) ?? null,
+      set: (key: string, value: string) => !!data.set(key, value) };
+    loadCalmControls(device);
+    expect(tapLimits('touch')).toEqual({ px: 8, ms: 300 });
+    toggleCalmControls(device);
+    loadCalmControls(storage);
+    expect(tapLimits('touch').ms).toBe(300);
+    loadCalmControls(device);
+    expect(tapLimits('touch')).toEqual({ px: 12, ms: 450 });
+  });
+
+  it('lets a slow tap drift 11 px without starting a pan or walk', () => {
+    const r = rig({ press: () => false });
+    r.down(1, 260, 500);
+    vi.advanceTimersByTime(449);
+    r.move(1, 271, 500);
+    r.up(1, 271, 500);
+    expect(r.log).toEqual(['tap']);
+    expect(tapLimits('mouse')).toEqual({ px: 8, ms: 300 });
+  });
+  it('walks at 450 ms and pans at 12 px', () => {
+    const r = rig({ press: () => false });
+    r.down(1, 260, 500);
+    vi.advanceTimersByTime(450);
+    r.up(1, 260, 500);
+    r.down(2, 260, 500);
+    r.move(2, 272, 500);
+    r.up(2, 272, 500);
+    expect(r.log).toEqual(['hold', 'pan']);
+  });
+  it('uses the same limits for a claimed press', () => {
+    const r = rig();
+    r.down(1, 260, 500);
+    vi.advanceTimersByTime(400);
+    r.up(1, 270, 500);
+    expect(r.log).toEqual(['press', 'release tap']);
+  });
 });
 
 describe('a twist never digs or walks (play test 3, 25 Dec 2026)', () => {
