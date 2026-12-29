@@ -22,6 +22,7 @@ const USES: Partial<Record<ToolSlot, ToolUse>> = {
   rod: { spots: ['lakeside', 'land', 'beach'], home: 'lakeside', where: 'Hold it to fish: the park, South Beach and your land.' },
   axe: { spots: ['lakeside', 'beach', ...BLOCK_SPOTS], home: 'lakeside', where: 'Hold it to chop trees. Wooden blocks break faster with it.' },
   pickaxe: { spots: ['lakeside', 'beach', ...BLOCK_SPOTS], home: 'mine', where: 'Hold it for the mine and for ore rocks. Stone blocks break faster with it.' },
+  net: { spots: [], home: 'mine', where: 'Hold it in the mine and tap an insect.' },
   shovel: { spots: BLOCK_SPOTS, home: 'realm', where: 'Hold it to dig soil blocks faster.' },
   bucket: { spots: ['land'], home: 'realm', where: 'Used on your land.' },
   can: { spots: ['land'], home: 'realm', where: 'Used on your land.' },

@@ -1,12 +1,14 @@
 // 3D ITEM PICTURES (owner: one uniform look; docs/RESEARCH-ART-UNIFORM.md 4.6). The 3D page does NOT load the 2D sprite set: the old painterly item
 // PNGs would bring the mixed style back. Only the PNGs listed here, drawn in the approved icon family, are used; every other item keeps its code shape.
 // A later art batch adds its ids to BOTH lists below (the PNG is assets/sprites/icons/<id>.png). Nothing is loaded at boot: an <img> shows the URL.
-import { BLOCK_TYPES, HAND_WEAPONS, ITEM_SETS } from '@pixel-hotel/shared';
+import { BLOCK_TYPES, BUG_TYPES, HAND_WEAPONS, ITEM_SETS } from '@pixel-hotel/shared';
 import { useFamilyIcons } from '../../ui/itemIcon.ts';
 
 /** Item ids whose icons/<id>.png is family art. Today: the gear of art-src/ui-icons/gear.mjs. */
 const LISTED: readonly string[] = [
-  'starter_sword', 'starter_pickaxe', 'starter_axe', 'starter_rod',
+  'starter_sword', 'starter_pickaxe', 'starter_axe', 'starter_rod', 'starter_net',
+  // THE CALM MINE (29 Dec): the insects, from the owner's sheet meshy-agent-insecten.png
+  ...BUG_TYPES.map((b) => b.id),
   'copper_sword', 'iron_sword', 'mithril_sword',
   ...HAND_WEAPONS.map((w) => w.id),
   'leather_armor', 'iron_armor', 'mithril_armor',
@@ -128,7 +130,7 @@ const LISTED: readonly string[] = [
   'market_stall', 'market_price_easel', 'market_crate_stack', 'market_scales', 'market_banner_pole', 'market_lantern_sign',
   'market_trade_sign', 'market_barrel_seat', 'food_counter',
   // C5 showcase pieces (fx/iconBakeList.ts FURNITURE_ICONS, baked from models/showcase.ts)
-  'curio_shelf', 'best_catch_plaque', 'jewel_plinth',
+  'curio_shelf', 'best_catch_plaque', 'jewel_plinth', 'bug_jar',
   // RG2 regulars' keepsakes (fx/iconBakeList.ts FURNITURE_ICONS, baked from models/keepsakes.ts)
   'keepsake_flour_barrel', 'keepsake_washing_basket', 'keepsake_lucky_net', 'keepsake_work_lamp', 'keepsake_mine_lantern', 'keepsake_herb_posy',
   // D10 the four places' regulars' keepsakes (fx/iconBakeList.ts FURNITURE_ICONS, baked 15 Dec from models/keepsakes.ts)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BAKEHOUSE_PIECES, ITEM_SETS, SAVE_VERSION, claimTrophy, setCompanion, WOODS_NODES, applyChange, buildCellar, claimLevelGifts, fillCask, LEVEL_TOTAL_XP, stashPieces, craft, createNewPlayer, getRecipe, readSave, toSaveText } from './index.ts';
+import { BAKEHOUSE_PIECES, ITEM_SETS, SAVE_VERSION, claimTrophy, setCompanion, WOODS_NODES, applyChange, buildCellar, claimLevelGifts, fillCask, LEVEL_TOTAL_XP, stashPieces, craft, createNewPlayer, getRecipe, giveBasicTools, newCaveRun, readSave, toSaveText } from './index.ts';
 import { idsFingerprint, repairKnownIds } from './saveIds.ts';
 
 /**
@@ -38,6 +38,7 @@ const KNOWN_IDS_AT: Record<number, string> = {
   83: '929:e0b7c3e0', // + FOUR MESHY BEASTS: 1 furniture type (fire_dragon); the fox, the star ray and the sky serpent are materials
   84: '969:64e63847', // + THE OLD BAKEHOUSE: 8 furniture types (bakehouse_*) + THE RACK SETS: 24 (lodge_*, armoury_*, alchemy_*) + THE VELVET PARLOUR: 8 (parlour_*); WEAPONS IN THE HAND add 10 gear ids and Equipped.weapon (repair never drops gear: no new repair ids, weapons.test.ts)
   85: '1005:53014eec', // + THE COLOUR SETS: 36 furniture types (smithy_*, sea_*, lord_*, lamps_*, wizard_*, ruin_*)
+  86: '1006:9fa85642', // + THE CALM MINE: the bug_jar
 };
 /** Bumps for a changed GameState shape only: these repeat the id list of the version before them. */
 const SHAPE_ONLY = [70, 72, 74, 76, 77, 79, 81];
@@ -53,6 +54,37 @@ describe('old client guard', () => {
     const lines = Object.entries(KNOWN_IDS_AT).filter(([v]) => !SHAPE_ONLY.includes(Number(v))).map(([, ids]) => ids);
     expect(new Set(lines).size).toBe(lines.length);
     expect(Math.max(...Object.keys(KNOWN_IDS_AT).map(Number))).toBe(SAVE_VERSION);
+  });
+
+  it('THE CALM MINE: a SAVE 85 save halfway a mine visit with foes loads at 86 with everything it had, the net added, and the visit goes on calm', () => {
+    const s0 = giveBasicTools(createNewPlayer(undefined, 1_000), 'pickaxe');
+    const rich = applyChange(s0, { reason: 'debug', gems: 777, materials: { iron_ore: 9, root_ale: 3, bone: 4 } }, 1_100)!;
+    const old = { ...rich, player: { ...rich.player, mineVisits: 6, gear: rich.player.gear.filter((g) => g !== 'basic_net') } };
+    const begun = newCaveRun({ seed: 11, xp: 40, gear: ['basic_pickaxe'], potions: 1, depth: 4, critters: true });
+    const run: typeof begun = { ...begun, player: { ...begun.player, xp: 55 }, bag: { ...begun.bag, gems: 21, slots: [{ kind: 'material', id: 'copper_ore', qty: 7 }] } };
+    expect(run.enemies.length).toBeGreaterThan(0);
+    const file = JSON.parse(toSaveText({ ...old, run }, 2_000)) as { version: number };
+    file.version = 85;
+    const r = readSave(JSON.stringify(file));
+    expect(r.ok && [r.migrated, r.dropped, r.returnedToBag]).toEqual([true, 0, 0]);
+    if (!r.ok) return;
+    const { run: now, ...rest } = r.state;
+    const { run: _none, ...before } = { ...old, run };
+    expect(rest).toEqual({ ...before, player: { ...before.player, gear: [...before.player.gear, 'basic_net'] } });
+    expect(now).toMatchObject({ calm: true, enemies: [], bag: run.bag, floor: run.floor, seed: run.seed, player: { xp: 55, potions: 1, hp: run.player.hp, x: run.player.x, y: run.player.y } });
+    expect(now!.dig!.bugs!.length).toBeGreaterThanOrEqual(run.enemies.length);
+  });
+
+  it('THE CALM MINE: a Bug Jar and the insect in it survive save and load; who never went down gets the net later', () => {
+    const s = createNewPlayer(undefined, 1_000);
+    const jar = { ...s.items[0]!, uid: 990, typeId: 'bug_jar', shown: { ids: ['frost_cricket'] } };
+    const full = { ...s, nextUid: 991, items: [...s.items, jar] };
+    const r = readSave(toSaveText(full, 2_000));
+    expect(r.ok && r.state.items.find((i) => i.uid === 990)?.shown).toEqual({ ids: ['frost_cricket'] });
+    const file = JSON.parse(toSaveText(s, 2_000)) as { version: number };
+    file.version = 85;
+    const old = readSave(JSON.stringify(file));
+    expect(old.ok && old.state).toEqual(s);
   });
 
   it('THE COLOUR SETS: a SAVE 84 save with the older sets loads at 85 unchanged, and all 36 pieces survive repair, lit or not, placed and in the bag', () => {

@@ -5,7 +5,7 @@
     { "depth": 2, "name": "Rust Hollows", "tint": "clay", "deep": "walnut", "echo": 0.3 },
     { "depth": 3, "name": "Mossy Seep", "tint": "lime", "deep": "pine", "echo": 0.35 },
     { "depth": 4, "name": "Slate Narrows", "tint": "steel", "deep": "night", "echo": 0.45 },
-    { "depth": 5, "name": "Warden's Hall", "tint": "cream", "deep": "outline", "echo": 0.7 },
+    { "depth": 5, "name": "Great Stone Hall", "tint": "cream", "deep": "outline", "echo": 0.7 },
     { "depth": 6, "name": "Glimmer Deeps", "tint": "cyan", "deep": "pine", "echo": 0.55 },
     { "depth": 7, "name": "Amber Vaults", "tint": "gold", "deep": "walnut", "echo": 0.5 },
     { "depth": 8, "name": "Violet Roots", "tint": "orchid", "deep": "plum", "echo": 0.6 },

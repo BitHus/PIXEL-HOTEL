@@ -53,6 +53,7 @@ export * from './config/dailyCrypt.ts';
 export * from './config/cryptLife.ts';
 export * from './config/foeMoves.ts';
 export * from './config/moreMobs.ts';
+export * from './config/mineBugs.ts';
 export * from './config/libraryFoes.ts';
 export * from './config/duos.ts';
 export * from './config/cryptVariety.ts';

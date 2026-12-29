@@ -95,6 +95,7 @@ export const dungeonApi = {
   async dungeonInput(h: LocalGameAPI, input: DungeonInput): Promise<RunUpdate | null> {
     const run = h.state.run;
     if (!run || h.runPaused) return null;
+    if (input.t === 'catch' && toolProblem(h.state.player, 'net')) return null; // THE CALM MINE: an insect is caught with the net in the hand
     return h.applyRun(step(run, [input], 0, h.rng));
   },
 

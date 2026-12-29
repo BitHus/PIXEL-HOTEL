@@ -181,16 +181,16 @@ export const shaftName = (s: MineShaft): string =>
 /** What a shaft's card says: what it gives and what it asks. True for the floor at `depth`. */
 export function shaftWords(s: MineShaft, depth: number): { name: string; gives: string; asks: string } {
   const name = shaftName(s);
-  const warden = depth % CAVE_GUARDIAN_EVERY === 0;
+  const great = depth % CAVE_GUARDIAN_EVERY === 0; // THE CALM MINE: no monsters to name; a great stone lies on that ladder
   switch (s.id) {
     case 'spring':
-      return { name, gives: warden ? 'Heals you. Only a warden' : 'Heals you. No monsters', asks: 'Less ore' };
+      return { name, gives: 'Heals you', asks: great ? 'Less ore, a great stone' : 'Less ore, few insects' };
     case 'grove':
-      return { name, gives: 'Mushrooms to pick', asks: 'Less ore, slimes' };
+      return { name, gives: 'Mushrooms to pick', asks: 'Less ore, more insects' };
     case 'rift':
-      return { name, gives: `${SHAFT_RIFT_CRYSTALS} more crystals`, asks: 'Bats, less ore' };
+      return { name, gives: `${SHAFT_RIFT_CRYSTALS} more crystals`, asks: 'Less ore, more insects' };
     case 'works':
-      return { name, gives: `${SHAFT_WORKS_CRATES} buried ore crates`, asks: 'Skeletons' };
+      return { name, gives: `${SHAFT_WORKS_CRATES} buried ore crates`, asks: 'More insects' };
     case 'lode':
       return { name, gives: s.ore === 'mithril' ? 'Veins of mithril' : `Mostly ${s.ore ?? 'iron'} ore`, asks: 'The floor is loose' };
   }

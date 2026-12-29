@@ -11,12 +11,13 @@ import { ownedPiece } from './gear.ts';
 import type { GearId, HandSlot, Player } from './types.ts';
 
 /** The slots an action needs a tool in. */
-export type NeededTool = 'rod' | 'axe' | 'pickaxe' | 'weapon';
+export type NeededTool = 'rod' | 'axe' | 'pickaxe' | 'weapon' | 'net';
 
+/** The slots an old save got filled (not the insect net: that is taken in the mine, at the first insect). */
 export const NEEDED_TOOLS: readonly NeededTool[] = ['rod', 'axe', 'pickaxe', 'weapon'];
 
 /** The free first tier of each needed slot. */
-export const BASIC_TOOL: Readonly<Record<NeededTool, GearId>> = { rod: 'basic_rod', axe: 'basic_axe', pickaxe: 'basic_pickaxe', weapon: 'basic_sword' };
+export const BASIC_TOOL: Readonly<Record<NeededTool, GearId>> = { rod: 'basic_rod', axe: 'basic_axe', pickaxe: 'basic_pickaxe', weapon: 'basic_sword', net: 'basic_net' };
 
 /** True for a basic tier id (it proves nothing about the workshop: staging.ts). */
 export function isBasicTool(id: string): boolean {
@@ -67,6 +68,13 @@ export function migrateEquipped(state: GameState): GameState {
     else if (ownedPiece(gear, 'weapon') === null) gear = [...gear, BASIC_TOOL.weapon];
   }
   return { ...state, player: { ...p, gear, equipped } };
+}
+
+/** MIGRATION 85 -> 86 (THE CALM MINE): whoever already dug in the mine has the insect net at once (it is free anyway); nothing else changes. */
+export function migrateNet(state: GameState): GameState {
+  const p = state.player;
+  if (!Array.isArray(p.gear) || p.gear.includes('basic_net') || !(p.mineVisits > 0)) return state;
+  return { ...state, player: { ...p, gear: [...p.gear, 'basic_net'] } };
 }
 
 /** The state with every empty needed slot filled by its basic tier, and `hand` in the hand (tests, bots and simulations). */

@@ -2,10 +2,10 @@
 // Pure lookups over the shared data (recipes, food, drinks, forge, splice, crops, seeds, loot, packs, fish, mine blocks). The reverse
 // index is built once, on the first question, and cached. No rules here and nothing is changed: the card only reads.
 import {
-  BEACH_FINDS, BEACH_OFFERS, BEACH_PIER_KIT, BEACH_WEEKLY_OFFERS, BEACH_TIDE_MS, REALM_POUR_REACH, BLOCK_TYPES, CARNIVAL_PET_IDS, CATCH_TYPES, CROP_TYPES, DRINK_TYPES, FIXED_FOOD_TYPES, STATION_RECIPES, FORGE, GEAR_PIECES, HAND_WEAPONS, getHandWeapon, LOOT_TABLES, MINE_BLOCKS, orderSet, MINE_CRITTER_DROP_CHANCE, MINE_CRITTER_FINDS, PACK_TYPES,
+  BEACH_FINDS, BEACH_OFFERS, BEACH_PIER_KIT, BEACH_WEEKLY_OFFERS, BEACH_TIDE_MS, REALM_POUR_REACH, BLOCK_TYPES, CARNIVAL_PET_IDS, CATCH_TYPES, CROP_TYPES, DRINK_TYPES, FIXED_FOOD_TYPES, STATION_RECIPES, FORGE, GEAR_PIECES, HAND_WEAPONS, getHandWeapon, LOOT_TABLES, MINE_BLOCKS, orderSet, BUG_TYPES, DIG_DEPTH_MAX, MINE_CRITTER_FINDS, PACK_TYPES,
   CLOTHING, CLOTHING_SETS, PICK_UPGRADES, RECIPES, ROD_UPGRADES, SHOWPIECES, SPECIAL_RECIPES, SPLICE_SEEDS, TAILOR_GOODS, axeEffect, blockPrice, catalogPrice, catalogTypes, getClothing, getFurnitureType,
   getGear, getMaterialType, isCompanionPet, isMaterialId, isRoofBlock, packOdds, pairKey, pickaxeEffect, rankOf, shovelEffect,
-  type ClothingSlot, type GearPiece, type Rank, type WateringCanType, knowsRecipe } from '@pixel-hotel/shared';
+  type ClothingSlot, type GearPiece, type NetType, type Rank, type WateringCanType, knowsRecipe } from '@pixel-hotel/shared';
 import { moneyText } from './moneyWord.ts';
 import { starterTool } from './starterTools.ts';
 
@@ -189,9 +189,11 @@ export function buildItemLinks(): Index {
   // WA4: a place / weather / night fish lives only in the land water (fish.json `only`), never at the lake.
   for (const c of CATCH_TYPES) push(ix.foundIn, c.id, { text: c.only ? 'Fishing in the land water' : 'Fishing at the lake', note: c.kind === 'fish' ? 'fish' : 'junk' });
   for (const m of MINE_BLOCKS) if (m.drop) push(ix.foundIn, m.drop.item, { text: `${m.name} in the mine`, note: 'dig' });
-  // M-G: slimes and bats in the mine drop bone and crystal (shared/src/dungeon/mineCritters.ts).
-  for (const kind of ['slime', 'bat'] as const) {
-    for (const f of MINE_CRITTER_FINDS[kind]) push(ix.foundIn, f.item, { text: `${kind === 'bat' ? 'Bats' : 'Slimes'} in the mine`, note: `${Math.round(MINE_CRITTER_DROP_CHANCE * 100)}% drop` });
+  // M-G, THE CALM MINE: insects carry the bone and crystal the slimes and bats dropped (shared/src/dungeon/mineBugs.ts).
+  for (const item of new Set((['slime', 'bat'] as const).flatMap((kind) => MINE_CRITTER_FINDS[kind].map((f) => f.item)))) push(ix.foundIn, item, { text: 'Insects in the mine', note: 'Now and then' });
+  for (const b of BUG_TYPES) {
+    push(ix.foundIn, b.id, { text: 'Insects in the mine', note: b.to >= DIG_DEPTH_MAX ? `Depth ${b.from} and deeper` : `Depth ${b.from} to ${b.to}` });
+    push(ix.usedIn, b.id, { ...item('bug_jar'), note: 'On show' });
   }
   for (const s of SHOWPIECES) push(ix.foundIn, s.prize, { text: 'Trophies in your Book', note: 'Earned by your deeds' });
   for (const id of CARNIVAL_PET_IDS) push(ix.foundIn, id, { text: 'The carnival', note: 'Prize' });
@@ -211,8 +213,9 @@ const SLOT_NAMES: Record<ClothingSlot, string> = {
   hair: 'Hair', hat: 'Hat', face: 'Face', top: 'Top', outer: 'Outer layer', back: 'Back', hand: 'Hand', bottoms: 'Bottoms', shoes: 'Shoes',
 };
 
-function gearUse(piece: GearPiece | WateringCanType): string {
+function gearUse(piece: GearPiece | WateringCanType | NetType): string {
   switch (piece.slot) {
+    case 'net': return 'Hold it in the mine and tap an insect.';
     case 'can': return 'You cannot water plants yet.';
     case 'bucket': return 'Tap water to fill the bucket. Pour into an enclosed hole on your land to make a pond. On open land it runs downhill like a little spring for up to ' + REALM_POUR_REACH + ' blocks, then dries to a small puddle.';
     case 'hoe': return 'Retired tool. Plant one seed per tap.';

@@ -7,7 +7,7 @@ import { getHandWeapon, HAND_WEAPONS, ownedAxe, ownedPickaxe, ownedRod, ownedSho
 import { mat, matLook } from '../kit.ts';
 import { C as HUE, ic } from '../fx/charmGeo.ts';
 import { bar, col, ngon, partGeo, soft } from '../fx/toolGeo.ts';
-import { axeLean, axeParts, broomParts, bucketParts, canParts, eyeParts, hammerParts, ladleLean, ladleParts, lanternLean, lanternParts, pickLean, pickParts, reelParts, rodGripParts, rodLean, ROD_LOOKS, ROD_RINGS, shovelParts, swordParts, TOOL_METAL, type PickTier, type RodTier, type SwordTier, type ToolPart } from '../fx/toolTiers3d.ts';
+import { axeLean, axeParts, broomParts, bucketParts, canParts, eyeParts, hammerParts, ladleLean, ladleParts, lanternLean, lanternParts, netParts, pickLean, pickParts, reelParts, rodGripParts, rodLean, ROD_LOOKS, ROD_RINGS, shovelParts, swordParts, TOOL_METAL, type PickTier, type RodTier, type SwordTier, type ToolPart } from '../fx/toolTiers3d.ts';
 import { SPEAR_FIST, WEAPON_AURA, WEAPON_FIST, weaponParts, type WeaponAuraSpec } from '../fx/weaponParts.ts';
 import type { HeldId } from './look3d.ts';
 import { HOLDS, type HoldId } from './pose3d.ts';
@@ -82,6 +82,8 @@ const BUILD: Record<HeldId, (a: Add) => void> = {
   ladle: (a) => placed(a, ladleParts(undefined, undefined, 1.35), LADLE_K),
   // 27 DEC the smith's hammer, the same parts as its picture; only in the hand at the forge (station/forge3d.ts).
   hammer: (a) => placed(a, hammerParts({ ...TOOL_METAL.iron, m: TOOL_METAL.iron.d }), HAMMER_K),
+  // 29 DEC the insect net (fx/toolTiers3d.ts netParts, as its picture).
+  net: (a) => hafted(a, netParts()),
   // The townsfolk's light copies (TOWN_TOOLS).
   pickaxe_lite: (a) => placed(a, pickLean(), HAFT_K),
   axe_lite: (a) => placed(a, axeLean(), HAFT_K),
@@ -325,6 +327,8 @@ export const GRIP: Readonly<Record<HeldId, Grip>> = {
   pickaxe: PICK, pickaxe_copper: PICK, pickaxe_iron: PICK, pickaxe_steel: PICK, pickaxe_lite: PICK,
   axe: AXE, axe_copper: AXE, axe_iron: AXE, axe_steel: AXE, axe_lite: AXE,
   shovel: SHOVEL, shovel_copper: SHOVEL, shovel_steel: SHOVEL,
+  // The mouth of the bag ahead.
+  net: SHOVEL,
   sword: grip([0, 0, 0], SWORD_GRIP, Math.PI / 2),
   fight_sword: SWORD_AT, fight_sword_copper: SWORD_AT, fight_sword_iron: SWORD_AT, fight_sword_mithril: SWORD_AT,
   ...perWeapon((id) => (getHandWeapon(id)?.kind === 'spear' ? SPEAR_AT : WEAPON_AT)),
@@ -388,6 +392,7 @@ const LOW: Partial<Record<HeldId, LowRest>> = {
   pickaxe_lite: { turn: ahead(0.1, 0.3, 1, 1).multiply(turned(0, -0.75, 0)), at: REST_AT, stay: 0.7 },
   axe: { turn: ahead(0.1, 0.24, 1, 1), at: REST_AT, stay: 0.7 },
   shovel: { turn: ahead(0.1, 0.06, 1, 0), at: REST_AT, stay: 0.7 },
+  net: { turn: ahead(0.1, 0.55, 1, 0), at: REST_AT, stay: 0.7 },
   sword: { turn: ahead(0.12, -0.18, 1, -1).multiply(turned(0, 0.35, 0)), at: new THREE.Vector3(), stay: 2.5 },
 };
 /** TRIAL (the owner chooses): the sword held low the same way. `?rest=sword` on a local host. */
@@ -400,7 +405,7 @@ export const lowRestOf = (id: HeldId | null): LowRest | undefined => {
 /** The arm pose that goes with it. */
 export const holdOf = (id: HeldId | null): HoldId | undefined => (id === 'bucket_full' ? 'bucket' : id !== null && id in HOLDS ? (id as HoldId) : undefined);
 /** The tools that rest on the shoulder and strike (people/pose3d.ts TOOL_HOLD, 'chop'). */
-export const STRIKE_TOOLS: readonly HeldId[] = ['pickaxe', 'axe', 'shovel'];
+export const STRIKE_TOOLS: readonly HeldId[] = ['pickaxe', 'axe', 'shovel', 'net'];
 /** How much bigger the mitten is round the haft of such a tool. */
 export const TOOL_FIST = 1.52;
 export const ROD_FIST = 1.35;

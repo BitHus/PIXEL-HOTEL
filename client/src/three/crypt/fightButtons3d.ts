@@ -1,4 +1,4 @@
-// Q9 + Q10 FIGHT BUTTONS (owner 1 Dec), shared by the 3D crypt and the dig mine (draw + input only; the rules are shared/src/dungeon/combat.ts):
+// Q9 + Q10 FIGHT BUTTONS (owner 1 Dec), shared by the 3D crypt and the dig mine (there it digs and nets, no roll: 29 Dec) (draw + input only; the rules are shared/src/dungeon/combat.ts):
 // - ATTACK (sword disc, 64 px): a press hits the nearest enemy in reach at once (dungeonInput 'attack' hold), HOLDING repeats at the weapon
 //   pace until the finger lifts ('attack_release') or the target dies. PC: F held does the same.
 // - DODGE (52 px disc with a cooldown ring): a short roll with a moment of safety (dungeonInput 'dodge'). PC: Space (or Shift).
@@ -38,6 +38,7 @@ export interface FightButtons3d {
 /** What the button says for each meaning, with its own picture when the hand is not what is used. */
 const MEANING: Readonly<Record<ActionLabel, { word: string; icon?: IconName; title: string }>> = {
   attack: { word: 'Hit', title: 'Hit the nearest enemy (hold to keep swinging) [F]' },
+  catch: { word: 'Catch', title: 'Net the insect beside you [F]' },
   dig: { word: 'Dig', title: 'Dig the block ahead (hold to keep digging) [F]' },
   none: { word: 'Hit', title: 'Nothing in reach [F]' },
   use: { word: 'Use', icon: 'act_use', title: 'Open the chest [F]' },
@@ -67,7 +68,8 @@ export function createFightButtons3d(ui: HTMLElement, place: 'crypt' | 'mine', h
   // RT1 (FIXLIST M-2): the roll arrow alone read as a 'refresh' button: the word 'Roll' is always with it.
   secondFace(dodge, 'dodge', 'Roll');
   dodge.append(el('span', 'key-hint', 'Space'));
-  wrap.append(dodge, attack);
+  if (place === 'crypt') wrap.append(dodge); // THE CALM MINE: nothing to roll away from
+  wrap.append(attack);
   ui.append(wrap);
 
   let holding: number | null = null;
@@ -110,7 +112,7 @@ export function createFightButtons3d(ui: HTMLElement, place: 'crypt' | 'mine', h
   window.addEventListener('keydown', (e) => {
     if (wrap.hidden || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
     const k = e.key.toLowerCase();
-    if (k === ' ' || k === 'shift') {
+    if (place === 'crypt' && (k === ' ' || k === 'shift')) {
       const act = roll.down(k === ' ', e.repeat, h.live());
       if (act !== 'pass') e.preventDefault();
       if (act === 'roll') h.dodge();
@@ -159,7 +161,7 @@ export function createFightButtons3d(ui: HTMLElement, place: 'crypt' | 'mine', h
       else attack.dataset.act = m;
       attack.classList.toggle('dim', m === 'none');
       face.set(say.word, say.icon ?? null);
-      attack.setAttribute('aria-label', m === 'dig' ? 'Dig' : m === null ? 'Attack' : say.word);
+      attack.setAttribute('aria-label', m === 'dig' ? 'Dig' : m === 'catch' ? 'Catch' : m === null ? 'Attack' : say.word);
       attack.title = say.title;
     },
     show(on) {

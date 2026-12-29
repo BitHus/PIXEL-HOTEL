@@ -6,7 +6,7 @@
 // 'lunch_box'); finishRun gives back the food not eaten (after death the box is lost: step.ts empties it).
 
 import { addSeen, elderKey, enemyKey } from '../seen.ts';
-import { CRYPT_LIFE_ENABLED, CRYPT_VARIETY_ENABLED, DUOS_ENABLED, ELDER_ENABLED, FIGHT2_ENABLED, FOE_MOVES_ENABLED, FLOOR_MOOD_RULES_ENABLED, RUNE_GATE_ENABLED, RUNE_GATE_ONE_FLOOR, DIG_DEPTH_MAX, DUNGEON_KEY_COST, MINE_CAVES_ENABLED, MINE_LIFT_DEPTHS, MINE_UNLOCK_LEVEL, MORE_MOBS_CRYPT_ENABLED, LIBRARY_FOES_ENABLED, MORE_MOBS_MINE_ENABLED, WATCHER_ENABLED } from '../config.ts';
+import { CRYPT_LIFE_ENABLED, CRYPT_VARIETY_ENABLED, DUOS_ENABLED, ELDER_ENABLED, FIGHT2_ENABLED, FOE_MOVES_ENABLED, FLOOR_MOOD_RULES_ENABLED, RUNE_GATE_ENABLED, RUNE_GATE_ONE_FLOOR, DIG_DEPTH_MAX, DUNGEON_KEY_COST, MINE_CAVES_ENABLED, MINE_LIFT_DEPTHS, MINE_UNLOCK_LEVEL, MORE_MOBS_CRYPT_ENABLED, LIBRARY_FOES_ENABLED, MINE_CALM_ENABLED, MORE_MOBS_MINE_ENABLED, WATCHER_ENABLED } from '../config.ts';
 import { isFoodId } from '../materials.ts';
 import type { GameState } from '../gameState.ts';
 import { addXp } from '../levels.ts';
@@ -98,7 +98,7 @@ export function startMine(state: GameState, seed: number, depth = 1, at?: number
   const visit = p.mineVisits + 1;
   const opts = { seed, xp: p.xp, gear: activeGear(p), potions: p.potions, skills: bonusesOf(p), worn: workingClothing(p, state.look) }; // M-E: worn mine gear
   const seam = at === undefined ? null : seamAt(at);
-  const run = MINE_CAVES_ENABLED ? newCaveRun({ ...opts, depth, seam, critters: MORE_MOBS_MINE_ENABLED, ...(surpriseOn('mine_pouch') || surpriseOn('mine_chest') ? { pouches: { first: firstSurprisePending(p.seen, 'mine') } } : {}) }) : newDigRun(opts); // MINE CAVES: on since slice 3 (kill switch)
+  const run = MINE_CAVES_ENABLED ? newCaveRun({ ...opts, depth, seam, critters: MORE_MOBS_MINE_ENABLED, calm: MINE_CALM_ENABLED, ...(surpriseOn('mine_pouch') || surpriseOn('mine_chest') ? { pouches: { first: firstSurprisePending(p.seen, 'mine') } } : {}) }) : newDigRun(opts); // MINE CAVES: on since slice 3 (kill switch)
   return { state: grantEarnedHats({ ...state, player: { ...p, potions: 0, mineVisits: visit } }, at ?? 0), run };
 }
 
@@ -112,6 +112,8 @@ export function finishRun(state: GameState, run: DungeonRun, at: number): GameSt
     else furniture.push(s.typeId);
   }
   // The food not eaten comes home (empty after death): not a new find for the Book.
+  // THE CALM MINE: every insect netted comes home, also when you were carried out.
+  for (const [id, n] of Object.entries(run.bugs ?? {})) materials[id as MaterialId] = (materials[id as MaterialId] ?? 0) + (n ?? 0);
   const broughtBack: Partial<Record<MaterialId, number>> = {};
   for (const id of run.player.food) {
     materials[id] = (materials[id] ?? 0) + 1;

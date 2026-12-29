@@ -123,7 +123,7 @@ export interface Crypt3dHooks {
   /** TWO THUMBS: the cell ping (core/tapPing3d.ts); far = red with a shake. */
   ping?(at: Screen, far: boolean): void;
   /** THE HAND (game/inventory3d.ts): what you chose to hold in this run. */
-  hand?(): 'pickaxe' | 'weapon' | null;
+  hand?(): 'pickaxe' | 'weapon' | 'net' | null;
   /** Something the bar shows changed (game/runSlots.ts). */
   barChanged?(): void;
   /** The result screen's button text ("Back to the tavern"). */

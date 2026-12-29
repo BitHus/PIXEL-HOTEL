@@ -54,7 +54,7 @@ export interface Runs3dHooks {
   /** The bag, wallet and HUD follow (inventory3d refresh). */
   refresh(): Promise<void>;
   /** THE HAND and THE BAR in a run (inventory3d.ts). */
-  hand?(): 'pickaxe' | 'weapon' | null;
+  hand?(): 'pickaxe' | 'weapon' | 'net' | null;
   barChanged?(): void;
   pinHarvest(id: string): Promise<void>;
   visitKitchen(crop: CropId): void;
