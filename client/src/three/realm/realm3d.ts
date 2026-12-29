@@ -1862,7 +1862,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     act: (kind, cell, face, quiet) => act(kind, cell, face, quiet),
     sweepHit: (cell) => act('punch', cell, null, true, false, true),
     reachFor: (kind, cell, face) => act(kind, cell, face, true, false, true), // LAND HOLD: a place / plant drag out of reach walks closer
-    stoneHuntActive: stoneHunt.active,
+    landMark: () => landMark.mark,
     // FIRST HOUR 18 DEC: the guide's marked block is the fist's target when nothing (or a growing plant) is in front (realmInput3d guideFist).
     guideBlock: () => (landMark.mark?.shape === 'block' ? landMark.mark.cell : null),
     guidePunch: () => (landMark.mark?.shape === 'block' && isPunchMarkStep(guideLandStep().step) ? landMark.mark.cell : null),
@@ -2302,6 +2302,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         landMark.set(stoneHunt.update() ?? pickGuideMark(landMark.mark));
         arrival.hush(landMark.mark?.shape === 'block');
       }
+      landMark.yield(input.aimShows);
       landMark.update(t, prefersReducedMotion());
       arrival.update(t, feet, () => finds.stats().spots, view.needs, prefersReducedMotion());
       water?.update(t);
@@ -2464,6 +2465,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       arrival: () => arrival.stats(),
       /** LAND MARKS: what the guide marks on the land now (null = nothing). */
       landMark: () => landMark.mark,
+      landMarkShown: () => landMark.group.visible,
       arrivalForget: () => arrival.forget(),
       arrivalSkip: () => arrival.skip(),
       /** LW3 DAILY WILD FINDS: flag, today's open finds, drawn, instances, draw calls, the spots; findTap = the press path on a find. */

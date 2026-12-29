@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isPunchMarkStep, LAND_MARK, type LandMarkWorld, landMarkGlow, landMarkSeed, landMarkStep, nearestPlantTop, nearestPunch, pickLandMark, punchRank, sameLandMark } from './guideMarkPlan.ts';
+import { aimLeads, isPunchMarkStep, LAND_MARK, type LandMarkWorld, landMarkGlow, landMarkSeed, landMarkStep, nearestPlantTop, nearestPunch, pickLandMark, punchRank, sameLandMark } from './guideMarkPlan.ts';
 
 /** Flat grass lawn: top block y 4 (stand level 5), dirt under it, stone below. */
 const lawn = (x: number, y: number, z: number): string => (y > 4 ? '' : y === 4 ? 'grass' : y >= 2 ? 't:dirt' : 't:stone');
@@ -177,6 +177,22 @@ describe('land mark: harvest', () => {
     expect(pickLandMark('harvest', world({ plants: twins }))?.cell).toEqual({ x: 8, y: 4, z: 10 }); // 8 and 12 are as near: the lower x
     expect(pickLandMark('harvest', world({ plants: [...twins].reverse() }))?.cell).toEqual({ x: 8, y: 4, z: 10 });
     expect(pickLandMark('harvest', world())).toBeNull();
+  });
+});
+
+describe('one highlight on the land (owner 30 Dec: two of them while waiting for the plant)', () => {
+  const idle = { acting: false, block: false, pointing: false };
+  it('walking about on a phone, only the plant you wait for is marked; no mark = the aim box as always', () => {
+    expect(aimLeads({ calm: true }, idle)).toBe(false);
+    expect(aimLeads({ calm: false }, idle)).toBe(false);
+    expect(aimLeads(null, idle)).toBe(true);
+  });
+  it('a finger at work shows what it hits; only a waiting mark gives way to a block in the hand or the mouse', () => {
+    for (const calm of [true, false]) expect(aimLeads({ calm }, { ...idle, acting: true })).toBe(true);
+    for (const h of [{ ...idle, block: true }, { ...idle, pointing: true }]) {
+      expect(aimLeads({ calm: true }, h)).toBe(true);
+      expect(aimLeads({ calm: false }, h)).toBe(false);
+    }
   });
 });
 
