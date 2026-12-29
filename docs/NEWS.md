@@ -1,3 +1,4 @@
+- Ten more old clothes have a new, much richer model: the leaf jerkin, poncho, bell skirt, glowcap helm, dusk wings, geode pauldrons, ruff, bouquet, feast half-mask and steel sabatons. Names, colours and what you own stay the same.
 - 29 Dec (local). Ten old clothes have a new, much richer model, each with a character of its own: the doublet, patch coat, motley doublet, jester cap, lanternfish hood, fur mantle, moth wings, tankard, hollow mask and gilded slippers. Names, colours and what you own stay the same.
 - A doll or a piece of furniture that fails to load tries again instead of staying invisible or a box.
 - The bag is sorted: tools and weapons first, blocks last.
