@@ -73,7 +73,7 @@ export function createMenuPanel(parent: HTMLElement, hooks: MenuHooks): MenuPane
   let chips: readonly OrderChip[] = [];
   const mark = tabBar(
     shell.tabs,
-    [['serve', 'food', 'Serve'], ['menu', 'journal', 'Menu']] as const,
+    [['serve', 'food', 'Serve', 'tankard'], ['menu', 'journal', 'Menu', 'menu_board']] as const,
     (t) => {
       // The till can reopen on Menu after a recipe trip. Re-selecting that tab
       // should leave the player at the open Regulars list, not jump to the taps.

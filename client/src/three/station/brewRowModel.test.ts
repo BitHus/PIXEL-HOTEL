@@ -1,8 +1,16 @@
 import { brewCards } from '@pixel-hotel/shared';
 import { expect, it } from 'vitest';
-import { brewOrder, missingLine } from './brewRowModel.ts';
+import { brewOrder, brewPurpose, missingLine } from './brewRowModel.ts';
 
 const cards = brewCards({ carrot: 3, turnip: 1 });
+
+it('compares brew uses and only names a customer after meeting them', () => {
+  const seen = { 'regular:hob_wicket': { count: 1, firstSeenAt: 0 } };
+  expect(brewPurpose('root_ale', {})).toBe('Quick refill');
+  expect(brewPurpose('root_ale', seen)).toContain('Hob likes it fresh');
+  expect(brewPurpose('pumpkin_stout', {})).toBe('Large batch');
+  expect(brewPurpose('moonmilk_porter', {})).toBe('Special brew');
+});
 
 it('what you came for first, then the last brew (also when it is grey), then what the bag can brew', () => {
   const ids = brewOrder(cards, [undefined, 'sweetmead', 'root_ale', 'sweetmead']).map((c) => c.id);

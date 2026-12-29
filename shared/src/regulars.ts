@@ -9,6 +9,9 @@
 // (houseBonus.ts `regular` part) and so stays INSIDE its price cap: never extra gems on top. No streaks, no expiry, no pressure: a regular you
 // missed simply comes another time. The Book's Regulars view and the visit count live in Player.seen under 'regular:<id>' (no SAVE bump).
 
+import { getDrinkType, isDrinkId, isFoodId } from './materials.ts';
+import { recipeTastes, type Taste } from './recipeKnown.ts';
+import type { CaskTier } from './casks.ts';
 import data from '../data/regulars.json';
 import { REGULAR_EVENING_WEIGHT, REGULAR_EVERY, REGULAR_FAV_GEMS, REGULAR_TASTE_GEMS } from './config.ts';
 import type { GameState } from './gameState.ts';
@@ -28,6 +31,9 @@ export interface Regular {
   favourite: string;
   /** GT-1 tastes: menu families they also like. */
   tastes: string[];
+  flavour?: Taste;
+  wish?: string;
+  age?: CaskTier;
   /** The seed of their look (guestLook), so a regular always looks the same. */
   lookSeed: number;
   lines: { arrive: string[]; fav: string[]; plain: string[] };
@@ -102,13 +108,17 @@ export function regularKey(id: string): string {
 export function regularWish(r: Regular, item: string): RegularWish | null {
   const fam = menuFamily(item);
   if (fam === menuFamily(r.favourite)) return 'fav';
-  return r.tastes.some((t) => menuFamily(t) === fam) ? 'taste' : null;
+  if (r.tastes.some(t => menuFamily(t) === fam)) return 'taste';
+  // Broad wishes apply to food. A basic ale alone should not bring in the miner.
+  return r.flavour && isFoodId(item) && recipeTastes(item).includes(r.flavour) ? 'taste' : null;
 }
 
 /** The offers the regular looks at first: their favourite (any tier), else their tastes, else none. */
 export function wishOffers<T extends { id: string }>(r: Regular, offers: readonly T[]): T[] {
   const fav = offers.filter((o) => regularWish(r, o.id) === 'fav');
-  return fav.length > 0 ? fav : offers.filter((o) => regularWish(r, o.id) === 'taste');
+  const matches = fav.length > 0 ? fav : offers.filter((o) => regularWish(r, o.id) === 'taste');
+  const preferred = matches.filter(o => isDrinkId(o.id) && (getDrinkType(o.id).tier ?? 'fresh') === r.age);
+  return preferred.length ? preferred : matches;
 }
 
 /**

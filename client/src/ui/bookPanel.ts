@@ -158,6 +158,13 @@ const LAND_ICONS: Record<LandGroup, IconName> = { landmark: 'map', wild: 'sprout
 
 const TAB_ICONS: Record<BookTab, IconName> = { materials: 'wood', blocks: 'bricks', furniture: 'chair', food: 'food', fish: 'fish', enemies: 'sword', splice: 'hammer' };
 
+/** 29 DEC (owner: the tab pictures were out of date): each tab wears the bag picture of a thing on its page, each in its own colour. It is read
+ *  from the item itself, so a new picture of the item is a new picture of the tab; the icon names above stay for the 2D game. */
+export const TAB_ITEMS: Record<BookView, string> = {
+  materials: 'wood', blocks: 'moss_block', jewels: 'crystal', finds: 'sea_chest', furniture: 'parlour_chair', food: 'turnip', fish: 'pebble_perch',
+  insects: 'glow_beetle', enemies: 'lodge_skull', splice: 'quartz_seed', land: 'oak_sapling', trophies: 'trophy_barrel_gold', works: 'purple_porcelain', regulars: 'tankard',
+};
+
 /** Enemy pictures, drawn in code (placeholders): rows of palette letters, '.' = empty. */
 const ENEMY_ART: Record<string, { rows: string[]; colors: Record<string, number> }> = {
   slime: { rows: ['........', '..aaaa..', '.abbbba.', 'abobboba', 'abbbbbba', 'abbbbbba', '.aaaaaa.', '........'], colors: { a: 13, b: 12, o: 6 } },
@@ -984,7 +991,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
   const mark = tabBar(
     shell.tabs,
     // TESTER 19 DEC R3 L2: Jewels right after Blocks (at the end of the row it sat far off a phone screen).
-    [...BOOK_TABS.flatMap((t): (readonly [BookView, IconName, string])[] => (t === 'blocks' ? [[t, TAB_ICONS[t], BOOK_TAB_NAMES[t]], ['jewels', 'gem-small', 'Jewels'], ...(bookFinds({ seen: {}, wardrobe: {} }).length > 0 ? [['finds', 'surprise_chest_gold', 'Finds'] as const] : []), ['insects', 'insect', 'Insects']] : [[t, TAB_ICONS[t], BOOK_TAB_NAMES[t]]])), ...(opts.land ? [['land', 'map', LAND_TAB_NAME] as const] : []), ...(opts.trophies ? [['trophies', 'level', 'Trophies'] as const] : []), ['works', 'board', 'Block works'] as const, ['regulars', 'heart', 'Regulars'] as const],
+    ([...BOOK_TABS.flatMap((t): (readonly [BookView, IconName, string])[] => (t === 'blocks' ? [[t, TAB_ICONS[t], BOOK_TAB_NAMES[t]], ['jewels', 'gem-small', 'Jewels'], ...(bookFinds({ seen: {}, wardrobe: {} }).length > 0 ? [['finds', 'surprise_chest_gold', 'Finds'] as const] : []), ['insects', 'insect', 'Insects']] : [[t, TAB_ICONS[t], BOOK_TAB_NAMES[t]]])), ...(opts.land ? [['land', 'map', LAND_TAB_NAME] as const] : []), ...(opts.trophies ? [['trophies', 'level', 'Trophies'] as const] : []), ['works', 'board', 'Block works'] as const, ['regulars', 'heart', 'Regulars'] as const] as (readonly [BookView, IconName, string])[]).map(([id, icon, label]) => [id, icon, label, TAB_ITEMS[id]] as const),
     (t) => {
       tab = t;
       closeSheet();

@@ -17,7 +17,7 @@ export function updatePairings(host: HTMLElement, seen: SeenMap, rows: readonly 
   let fold = host.querySelector<HTMLDetailsElement>('.pairing-list');
   if (!fold) {
     fold = el('details', 'pairing-list');
-    fold.append(el('summary'), el('div', 'pairing-rows'));
+    fold.append(el('summary'), el('div', 'catalog-sub', 'Serve both to one group for up to 1 extra gem within the house bonus.'), el('div', 'pairing-rows'));
     host.replaceChildren(fold);
   }
   const stocked = pairs.filter(p => !p.hints.length).length;

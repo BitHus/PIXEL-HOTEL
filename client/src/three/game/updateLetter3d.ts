@@ -9,7 +9,7 @@
 // and no update letter (shared letterPick).
 // MB-1..3 (13 Dec): Quill only flies once the disc can be SEEN (the guide hides it in the first steps: he used to fly past with no
 // letter anywhere), he flies TO the disc (was: to the screen middle) and drops the letter into it; bird + letter are baked charms.
-import { LETTER_BIRD, LETTER_WRITER, UPDATE_LETTERS, letterDay, letterNote, letterPick, lettersDue, pastLetters, type UpdateLetter } from '@pixel-hotel/shared';
+import { LETTER_BIRD, LETTER_WRITER, UPDATE_LETTERS, letterDay, letterNote, letterPick, lettersDue, pastLetters, type GameState, type UpdateLetter } from '@pixel-hotel/shared';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import { el } from '../../ui/dom.ts';
 import { audio3d } from '../audio/audio3d.ts';
@@ -31,6 +31,7 @@ export interface UpdateLetter3dHooks {
   storage: SaveStorage;
   ui: HTMLElement;
   letters?: readonly UpdateLetter[];
+  context: () => { state: GameState; at: number };
   /** LF1: how old the save is (ms), null = unknown (an old save). Read when the letter is picked. */
   saveAgeMs?: () => number | null;
 }
@@ -153,7 +154,7 @@ export function setupUpdateLetter3d(h: UpdateLetter3dHooks) {
     const head = letterHead(badgeOf(sealArt(l.seal, 3)), welcome ? 'Welcome' : letterStamp(l.id), l.title);
     const body = el('div', 'letter-body');
     scrollFade(body);
-    const note = letterNote(l);
+    const note = letterNote(l, h.context());
     if (note) body.append(el('strong', '', 'Update'), el('p', 'letter-line', note), el('strong', '', 'Original letter'));
     body.append(...l.lines.map((t) => el('p', 'letter-line', t)));
     if (l.ps) body.append(el('p', 'letter-ps', l.ps));

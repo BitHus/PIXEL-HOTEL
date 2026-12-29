@@ -336,6 +336,21 @@ describe('cloud save', () => {
     await post('/api/logout', {}, auth(a));
     expect((await meta(c)).alone).toBeUndefined();
   });
+  it.each([0, -5000])('783: a second sign in is never `alone`, also with the clock standing still or set back (%i ms)', async (step) => {
+    const alone = async (t: string) => (await (await fetch(base + '/api/save/meta', { headers: auth(t) })).json() as { alone?: boolean }).alone;
+    const a = await register('Ann');
+    expect((await put(a, saveText(now))).status).toBe(200);
+    expect(await alone(a)).toBe(true);
+    now += step;
+    const b = ((await (await post('/api/login', { username: 'Ann', password: 'correct horse' })).json()) as { token: string }).token;
+    expect([await alone(a), await alone(b)]).toEqual([undefined, undefined]);
+    await post('/api/logout', {}, auth(b));
+    expect(await alone(a)).toBeUndefined();
+    // A third sign in at the registration's own time does not make it true again.
+    const c = createSession(db, 1, 'ip', 30, now - step);
+    await post('/api/logout', {}, auth(a));
+    expect(await alone(c)).toBeUndefined();
+  });
   it('exact retries with the original proof succeed without adding backups', async () => {
     const { a, b, id, send, read } = await twoDevices();
     const at = now;

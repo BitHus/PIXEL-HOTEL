@@ -145,6 +145,9 @@ export const REGULAR_HINT_MIN_WAITING = 2;
 export const REGULAR_FAV_GEMS = 2;
 /** ... and this many for a dish or drink of their taste. */
 export const REGULAR_TASTE_GEMS = 1;
+export const PAIRING_GEMS = 1;
+export const GUEST_TASTE_EVERY = 5;
+export const CELLAR_PARTY_DAY = 6; // Saturday, UTC
 // RG2 REGULARS REFRESH + F5-1 THE USUAL (regularsStory.ts). Friendship pays NO money: hearts, story steps and one bound keepsake only.
 /** Friendship points for one heart each (points = visits + REGULAR_REQUEST_POINTS x requests served + usuals poured right). 5 hearts = the whole story. */
 export const REGULAR_HEART_STEPS = [1, 4, 8, 13, 20] as const;

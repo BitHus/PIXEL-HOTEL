@@ -1,7 +1,7 @@
 // The bar's Regulars fold. Future preparation is an explicit choice, separate from tonight.
 import {
   addSeen, CROP_TYPES, eveningsLabel, getDrinkType, getFoodType, getMaterialType, isDrinkId, isFoodId, isMaterialId,
-  openRequest, pendingAsk, regularKey, regularLook, regularOf, regularRows, type Guest, type NightCard,
+  openRequest, pendingAsk, regularKey, regularLook, regularOf, regularPalate, regularRows, type Guest, type NightCard,
   regularsOn, requestDue, weekdayOf, WEEKDAY_NAMES, WORLD_ASK_REGULARS, type DrinkId, type FoodId, type Inventory, type MaterialId, type RegularRow, type SeenMap,
 } from '@pixel-hotel/shared';
 import { el, textButton } from '../../ui/dom.ts';
@@ -212,10 +212,12 @@ export function createTonightList() {
         const info = el('div', 'catalog-info');
         info.style.flex = '1 1 125px';
         const name = getMaterialType(item).name;
+        const regular = regularOf(row.id);
+        const palate = regular && row.met ? regularPalate(regular) : '';
         info.append(el('strong', 'catalog-name', row.name),
           el('span', 'catalog-sub', row.request ? row.timing + ' · ' + name + (row.onMenu ? ' (on the menu)' : '')
             : row.onMenu ? name + ' on the menu' : 'Loves ' + name),
-          el('span', 'catalog-sub', days));
+          el('span', 'catalog-sub', [days, palate].filter(Boolean).join(' · ')));
         const icons = el('div');
         icons.style.cssText = 'display:grid;justify-items:center';
         const face = el('img', 'tonight-face');

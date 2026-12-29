@@ -112,7 +112,7 @@ export type TownRow = { kind: 'pin'; pin: TownPin; way: string } | { kind: 'exit
 /** Every place the board can walk you to, in reading order: the doors, the festival's stall, the stalls, the other pins, the open ways out
  *  (one named like a pin is that pin's row already; a road for later cannot be walked, so it has no row). */
 export function townRows(from: Cell, pins: readonly TownPin[], exits: readonly TownExitView[] = townExits()): TownRow[] {
-  const rank: Record<TownPin['kind'], number> = { tavern: 0, hotel: 1, event: 2, stall: 3, board: 4, fountain: 5 };
+  const rank: Record<TownPin['kind'], number> = { tavern: 0, hotel: 1, chest: 2, event: 3, stall: 4, board: 5, fountain: 6 };
   const names = new Set(pins.map((p) => p.name));
   return [
     ...pins.map((p, i) => ({ p, i })).sort((a, b) => rank[a.p.kind] - rank[b.p.kind] || a.i - b.i).map(({ p }): TownRow => ({ kind: 'pin', pin: p, way: pinWay(from, p) })),

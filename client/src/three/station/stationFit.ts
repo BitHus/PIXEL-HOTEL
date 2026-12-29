@@ -43,6 +43,14 @@ export function fitCasks(slots: readonly { slot: number; cask: Cask | null }[], 
   return { puts };
 }
 
+/** A chosen amount goes into exactly one cask, even on a hold. Check the latest bag and cask capacity. */
+export function splitCask(plan: Fit, mugs: number): Fit {
+  if (plan.why !== undefined) return plan;
+  const first = plan.puts[0];
+  if (!first || !Number.isInteger(mugs) || mugs < 1 || mugs > first.qty) return no('Choose fewer mugs for this drink.');
+  return { puts: [{ slot: first.slot, qty: mugs }] };
+}
+
 /** One dish into a food counter: `picked` first, then the slot that holds the dish, then a free one. `all` = every slot that takes it. */
 export function fitStash(cards: readonly StashCard[], id: string, have: number, all = false, picked: number | null = null): Fit {
   if (isDrinkId(id)) return no('Drinks go on a tap, not on the food counter.');

@@ -1,4 +1,4 @@
-import { feetCell, inRealmReach, isFoodSeed, isRipe, realmKey, type Plant, type RealmBody, type RealmCell } from '@pixel-hotel/shared';
+import { feetCell, inRealmReach, isFoodSeed, isRipe, realmKey, type GameAPI, type Plant, type RealmBody, type RealmCell, type SeedId } from '@pixel-hotel/shared';
 
 type Plants = Readonly<Record<string, Plant>>;
 const neighbours = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
@@ -25,6 +25,10 @@ export function ripeBed(plants: Plants, start: RealmCell, body: RealmBody, at: n
   if (!row.length) return null;
   return {
     x: body.x, z: body.z,
+    seed,
+    cells: row.map(r => r.cell),
+    matchesPick: (cell: RealmCell, p: Plant) =>
+      p.seed === seed && !p.with && row.some(r => realmKey(r.cell) === realmKey(cell) && r.plantedAt === p.plantedAt),
     contains: (cell: RealmCell) => row.some(r => realmKey(r.cell) === realmKey(cell)),
     next(current: Plants, from: RealmBody, now: number, reach: number): RealmCell | null {
       const f = feetCell(from);
@@ -35,4 +39,52 @@ export function ripeBed(plants: Plants, start: RealmCell, body: RealmBody, at: n
       return null;
     },
   };
+}
+
+export type Replant = { seed: SeedId; cells: readonly RealmCell[] };
+
+/** Leave time to walk over loose seeds. A new task or leaving the patch ends the offer. */
+export function nearBed(plan: Replant, body: RealmBody, bonus: number): boolean {
+  const feet = feetCell(body);
+  return plan.cells.some(cell => inRealmReach(feet, cell, bonus));
+}
+
+/** Only offer the original bed when every host was actually harvested. */
+export function trackBed() {
+  let bed: ReturnType<typeof ripeBed> = null;
+  const picked = new Set<string>();
+  return (plants: Plants, cell: RealmCell, body: RealmBody, at: number, bonus: number): Replant | null => {
+    const key = realmKey(cell);
+    const plant = plants[key];
+    if (!plant || !bed?.matchesPick(cell, plant) || picked.has(key)) {
+      bed = ripeBed(plants, cell, body, at, bonus);
+      picked.clear();
+    }
+    if (!bed) return null;
+    picked.add(key);
+    if (picked.size !== bed.cells.length) return null;
+    const { seed, cells } = bed;
+    bed = null;
+    return { seed, cells };
+  };
+}
+
+/** Visit one empty host per seed. Recheck on arrival because realmPlant splices an occupied host. */
+export async function replantBed(plan: Replant, h: {
+  api: Pick<GameAPI, 'realmPlant'>;
+  current(): boolean;
+  walk(to: RealmCell): Promise<boolean>;
+  empty(cell: RealmCell): boolean;
+  planted(cell: RealmCell): Promise<void>;
+  refused(problem: string): void;
+}) {
+  for (const cell of plan.cells) {
+    if (!h.current() || !h.empty(cell)) return;
+    if (!(await h.walk({ ...cell, y: cell.y + 1 }))) return;
+    if (!h.current() || !h.empty(cell)) return;
+    const result = await h.api.realmPlant(cell, plan.seed, false);
+    if (result.kind === 'refused') return h.refused(result.problem);
+    if (result.kind !== 'planted') return;
+    await h.planted(cell);
+  }
 }

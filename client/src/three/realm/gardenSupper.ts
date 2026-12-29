@@ -1,5 +1,5 @@
-import { CROP_TYPES, type RealmDrop } from '@pixel-hotel/shared';
-import { cropSupper } from '../../ui/fishSupper.ts';
+import { CROP_TYPES, type CropType, type MaterialId, type RealmDrop } from '@pixel-hotel/shared';
+import { cropSupper, stoveRecipes } from '../../ui/fishSupper.ts';
 
 type Pickup = Pick<RealmDrop, 'from' | 'item' | 'qty'>;
 
@@ -13,12 +13,18 @@ export function fullBagHint(drops: readonly Pick<RealmDrop, 'from' | 'item' | 'f
   return 'Bag full: make room, then walk over it.';
 }
 
-/** Only an actual harvest from the ground, with a matching recipe at the stove. */
-export function gardenSupper(picked: readonly Pickup[]) {
+/** The bag already includes these drops. Prefer a ready meal across the whole pickup. */
+export function gardenSupper(picked: readonly Pickup[], bag: Partial<Record<MaterialId, number>>) {
+  const { ready, missing } = stoveRecipes(bag);
+  let firstShort: CropType | undefined;
   for (const drop of picked) {
     if (drop.from !== 'harvest' || drop.qty < 1) continue;
     const crop = CROP_TYPES.find(c => c.id === drop.item);
-    if (crop && cropSupper(crop.id, id => id === crop.id ? drop.qty : 0)) return crop;
+    if (!crop || !(bag[crop.id] ?? 0)) continue;
+    const dish = ready.find(food => Object.hasOwn(food.inputs, crop.id));
+    if (dish) return { crop, line: `At the stove: ${dish.name}.` };
+    if (!firstShort && missing.some(food => Object.hasOwn(food.inputs, crop.id))) firstShort = crop;
   }
-  return null;
+  const line = firstShort && cropSupper(firstShort.id, id => bag[id] ?? 0);
+  return firstShort && line ? { crop: firstShort, line } : null;
 }

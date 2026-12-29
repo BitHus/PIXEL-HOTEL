@@ -1,7 +1,13 @@
+- 29 Dec (local). The tabs of the Workshop, Skills and Bar wear the pictures of the bag too.
+- 29 Dec (local). Choose ingredients to suit your guests and keep some mugs fresh while the rest age.
+- 29 Dec (local). Look for green leaves when planting, preview seed mixes, replant a bed, find a dish for your harvest or build a garden entrance.
+- 29 Dec (local). Find your golden chest on the town map even after Midwinter ends.
+- 29 Dec (local). Visitors now see the same hotel room floors, walls, front door and garden as the owner.
+- 29 Dec (local). The Book's tabs wear the pictures of the bag, each in its own colour.
 - 29 Dec (local). Guide hints follow your order and next step. Clearer tips for supplies, tools, seeds and old letters.
 - 29 Dec (local). The fireplace in your tavern now has smooth, round fieldstones, just like its first drawing, and the name board over it is gone.
 - 29 Dec (local). The dishes in your bag keep the pictures you know; the new dishes stand on the table.
-- 29 dec (lokaal). In het hotel hoor je zachte piano en geplukte snaren, in de hal ook stemmen, stappen en de liftbel. Eten en traplopen in de crypte, gerechten en drank ophalen en tafels afvegen hebben elk een eigen klank.
+- 29 Dec (local). You can hear soft piano and plucked strings in the hotel. In the lobby you also hear voices, footsteps and the lift bell. Eating, using the stairs in the crypt, picking up food or drinks and wiping tables each have their own sound.
 - 29 Dec (local). Precious blocks on your land need a long press, saplings keep room to grow, and missed treasure chests wait separately in the park and on your land. Hotel visits keep the right entrance, stair direction and hanging height. One World checks both splice seeds, and the crypt warns you when the day changes.
 - 29 Dec (local). Most floors and walls you can pick are now their own material. Floors: long oak boards, sawn limestone, a deep red wool carpet with a gold-edged border, big blue glazed tiles, red-and-cream clay tiles, broken slate, pebble fans. Walls: half-timber, red brick, blue boards, castle stone, dark panelling, green panels, ivy, thatched reed, a red-and-cream bakery check, and a painted dusk behind far hills. These walls run from floor to beam with real timbers and stones on them, and the shop shows the same picture as your room.
 - 29 Dec (local). The bag is easier to read and tap. Turn on Calm controls for more time to tap, hook a fish and read your catch card.

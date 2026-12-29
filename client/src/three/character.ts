@@ -6,7 +6,7 @@ import { fadeMesh } from './people/ghostMats.ts';
 import { castLight } from './people/blocky/dollShadow.ts';
 import { dropReached } from './people/gait.ts';
 import * as THREE from 'three';
-import { blinkClosed, type Point } from '@pixel-hotel/shared';
+import { blinkClosed, LEVEL_LIFT_TAU_MS, type Point } from '@pixel-hotel/shared';
 import { U } from './kit.ts';
 import { prefersReducedMotion } from './core/drawer3d.ts';
 import { figureOf } from './people/figure3d.ts';
@@ -90,6 +90,13 @@ export class Character {
   private seatY = DEFAULT_SEAT_Y;
   /** ST3 / STYLE 7: the ground height under the figure (world units; block stacks and stair ramps). The owner eases it; 0 = the floor. */
   groundY = 0;
+
+  easeGround(target: number, dt: number): void {
+    const k = 1 - Math.exp(-(dt * 1000) / LEVEL_LIFT_TAU_MS);
+    const y = this.groundY + (target - this.groundY) * k;
+    this.groundY = Math.abs(target - y) < 0.002 ? target : y;
+  }
+
   private gest: Gesture | null = null;
   private gestUntil = Infinity;
   /** When the gesture started (the frame clock), for the one-shot actions. */
