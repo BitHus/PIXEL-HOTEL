@@ -27,7 +27,8 @@ export function dressPet(id: string, p: CompanionParts, m: Model): void {
   const own = new Set<THREE.Material>(); // of the file itself: the glowing cubes a pet gets below wear a shared one
   m.scene.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
-    o.castShadow = o.receiveShadow = true;
+    o.castShadow = false; // it has its soft pool (companion3d.ts): one shadow, as the dog (30 Dec)
+    o.receiveShadow = true;
     own.add(o.material as THREE.Material);
   });
   p.free = () => {

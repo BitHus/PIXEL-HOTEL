@@ -37,7 +37,7 @@ export class DogBody {
   /** Where it was and how fast it goes over the ground (units a second): its steps follow what it really does. */
   private was: { x: number; z: number } | null = null;
   private pace = 0;
-  private readonly herd = new AnimalHerd(this.group, 1, 'own-dog', Infinity, true, true);
+  private readonly herd = new AnimalHerd(this.group, 1, 'own-dog', Infinity, false, true);
   private readonly shadow = contactShadow();
   private readonly clods: THREE.InstancedMesh;
   private readonly hearts: { m: THREE.Mesh; age: number; x: number; y: number }[] = [];

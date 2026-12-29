@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { describe, expect, it } from 'vitest';
+import { DogBody } from './dogBody3d.ts';
 import { type CockerFile, type CockerPose, CockerRig, gaitOf } from './cocker3d.ts';
 
 const SCALE = 1.5;
@@ -42,6 +43,18 @@ const run = (rig: CockerRig, p: Partial<CockerPose>, s: number, still = false): 
 };
 
 describe('the cocker', () => {
+  it('has ONE shadow (owner 30 Dec: he saw two): the soft pool on the ground, no second one from the sun', async () => {
+    const casts = (root: THREE.Object3D): string[] => {
+      const out: string[] = [];
+      root.traverse((o) => { if (o.castShadow) out.push(o.name); });
+      return out;
+    };
+    expect(casts(new CockerRig(await read(), SCALE).root)).toEqual([]);
+    const body = new DogBody();
+    body.draw({ x: 0, y: 0, z: 0, yaw: 0, speed: 0, mode: 'stand' }, 0.016, 0, false); // the small dog until the file is in
+    expect(casts(body.group)).toEqual([]);
+    expect(body.group.children.filter((o) => o.name === 'contactShadow')).toHaveLength(1);
+  });
   it('stands, walks, runs, sits, sniffs and digs with its feet on the floor', async () => {
     const src = await read();
     const size: Record<string, [number, number]> = {};
