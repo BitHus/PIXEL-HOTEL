@@ -2,6 +2,25 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { createShopHubPanel } from './shopHubPanel.ts';
 import { asEl, Part } from './testDom.ts';
 
+vi.mock('./itemIcon.ts', async importOriginal => ({
+  ...await importOriginal<typeof import('./itemIcon.ts')>(), materialIconUrl: () => '',
+}));
+vi.mock('./itemCard.ts', () => ({ anyItemIconUrl: () => null }));
+vi.mock('./pixelIcons.ts', () => ({ pixelIconUrl: () => '' }));
+
+it('opens the seed purchase flow on the first catalog tap, even with an empty purse', () => {
+  const search = Object.assign(new Part('input'), { value: 'turnip' });
+  vi.stubGlobal('document', { createElement: (tag: string) => tag === 'input' ? search : Object.assign(new Part(tag), { clientWidth: 0 }) });
+  vi.stubGlobal('window', new EventTarget());
+  const host = new Part();
+  const buySeeds = vi.fn();
+  createShopHubPanel(asEl(host), { buySeeds } as unknown as Parameters<typeof createShopHubPanel>[1]);
+  search.dispatchEvent(new Event('input'));
+  expect(buySeeds).not.toHaveBeenCalled();
+  host.all().find(n => n.dataset.id === 'turnip_seed')!.click();
+  expect(buySeeds).toHaveBeenCalledExactlyOnceWith('turnip_seed');
+});
+
 afterEach(() => { vi.unstubAllGlobals(); });
 
 it('keeps focus when typing more text into the catalog search', () => {

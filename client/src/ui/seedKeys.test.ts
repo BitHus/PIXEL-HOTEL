@@ -41,7 +41,8 @@ vi.mock('./panelShell.ts', () => ({
     el.append(body, strip);
     return { el, body, strip, title: new Part() };
   },
-  priceTag: () => new Part(), gemImg: () => new Part(), iconBox: () => new Part(),
+  priceTag: (price: number) => Object.assign(new Part(), { textContent: String(price) }),
+  gemImg: () => new Part(), iconBox: () => new Part(),
 }));
 vi.mock('./rank.ts', () => ({ setRank() {}, rankName: () => new Part() }));
 vi.mock('./itemIcon.ts', () => ({ materialIconUrl: () => '' }));
@@ -68,6 +69,31 @@ const ask = (extra?: HTMLElement, gold = 100) => confirmBuy(asEl(body), {
   name: 'Turnip seeds', detail: '', price: 2, yes: 'Buy 1', gold, more: { label: 'Buy 5', price: 10 }, extra,
 });
 const button = (text: string) => body.all().find(n => n.textContent === text)!;
+
+it.each([5, 10])('reviews %i units before spending and recalculates the receipt', async batch => {
+  const reply = confirmBuy(asEl(body), { name: 'Item', detail: '', price: 2, gold: 20, batch });
+  const balance = () => body.all().find(n => n.className.includes('slip-total'))!.all().at(-1)?.textContent;
+  const total = () => body.all().find(n => n.className.includes('hang-tag'))!.textContent;
+  expect(total()).toBe('2');
+  expect(balance()).toBe('18');
+  button(String(batch)).focus();
+  press();
+  expect(total()).toBe(String(batch * 2));
+  expect(balance()).toBe(String(20 - batch * 2));
+  button(`Buy ${batch} for ${batch * 2}`).click();
+  expect(await reply).toBe('more');
+});
+
+it('shows the exact shortage and permits switching back to one', async () => {
+  const reply = confirmBuy(asEl(body), { name: 'Seeds', detail: '', price: 3, gold: 8, batch: 5 });
+  button('5').click();
+  expect(button('Missing').parent!.all().at(-1)?.textContent).toBe('7');
+  expect(button('Buy 5 for 15').disabled).toBe(true);
+  button('1').click();
+  expect(button('Left').parent!.all().at(-1)?.textContent).toBe('5');
+  button('Buy 1 for 3').click();
+  expect(await reply).toBe(true);
+});
 
 it.each([['Cancel', false], ['✗', false], ['Buy 5 for 10', 'more'], ['Buy 1 for 2', true]] as const)(
   'Enter activates %s only', async (name, answer) => {
