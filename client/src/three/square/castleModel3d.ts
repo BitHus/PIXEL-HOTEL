@@ -17,10 +17,10 @@ export type CastlePiece = (typeof CASTLE_PIECES)[number];
 export interface CastleFile { geo: Record<CastlePiece, THREE.BufferGeometry>; map: THREE.Texture | null }
 
 interface Place { piece: CastlePiece; x: number; z: number; k?: number; turn?: number }
-const WEST: readonly Place[] = [{ piece: 'muur_west', x: 0, z: -0.5 }, { piece: 'toren', x: -1.6, z: -0.6 }];
 /** The meshes and what stands in each. The walls carry their own x (the file is made for the 48-wide town with its gate at 24). */
 export const CASTLE_PLACES: Readonly<Record<string, readonly Place[]>> = {
-  'castle-gate-west': [{ piece: 'poort', x: 24, z: -0.35 }, ...WEST],
+  'castle-gate-west': [{ piece: 'poort', x: 24, z: -0.35 }, { piece: 'muur_west', x: 0, z: -0.5 }],
+  'castle-west-tower': [{ piece: 'toren', x: -1.6, z: -0.6 }], // apart: a phone at the gate never sees it (it pays for the Grand Hotel)
   'castle-east': [{ piece: 'muur_oost', x: 0, z: -0.5 }, { piece: 'toren', x: 49.6, z: -0.6, turn: 0.8 }],
   'castle-keep': [{ piece: 'burcht', x: 24.77, z: -6.9 }, { piece: 'toren_ver', x: 19.5, z: -9.1, k: 1.29, turn: 0.4 }],
   'castle-far-west': [-4, 12].map((x) => ({ piece: 'toren_ver', x, z: -16.3 })),
@@ -28,13 +28,13 @@ export const CASTLE_PLACES: Readonly<Record<string, readonly Place[]>> = {
 };
 /** The gate, the keep and the walls beside them have a light twin (ONE mesh for all) for a phone that is zoomed out: there a window is a few pixels wide. */
 const TWIN: readonly Place[] = [{ piece: 'poort_ver', x: 24, z: -0.35 }, { piece: 'muur_west', x: 0, z: -0.5 }, { piece: 'muur_oost', x: 0, z: -0.5 }, ...[-1.6, 49.6].map((x) => ({ piece: 'toren_ver', x, z: -0.6, k: 1.14 }) as const), { piece: 'burcht_ver', x: 24.77, z: -6.9 }, { piece: 'toren_ver', x: 19.5, z: -9.1, k: 1.29, turn: 0.4 }];
-const TWIN_OF = ['castle-gate-west', 'castle-east', 'castle-keep'];
+const TWIN_OF = ['castle-gate-west', 'castle-west-tower', 'castle-east', 'castle-keep'];
 /** An upright screen below this zoom (play is 1) draws the twin; it goes again a little above it, so a pinch at the edge does not flicker. */
-const TWIN_ZOOM = 0.76;
+export const TWIN_ZOOM = 0.76;
 /** What is left standing while the castle is sunk: the low whole wall with the round feet of the towers. */
 const FOOT: Place = { piece: 'voet', x: 0, z: -0.5 };
 /** Only what stands at the town throws a shadow: the keep's would fall behind the wall, away from the town. */
-const CASTS = new Set(['castle-gate-west', 'castle-east']);
+const CASTS = new Set(['castle-gate-west', 'castle-west-tower', 'castle-east']);
 /** What a lit pane burns at by day and at night (the picture is bright orange by itself already). */
 const PANE_DAY = 0.22;
 const PANE_NIGHT = 0.9;
@@ -54,19 +54,21 @@ function join(file: CastleFile, places: readonly Place[]): THREE.BufferGeometry 
 /** The height the castle is cut at now, and how bright its panes burn: one castle stands at a time, so its materials live as long as the page. */
 const fall = { value: 99 };
 const panes = { value: PANE_DAY };
-const shadow = cutShadow('vCutP.y > uCut', 'castle', fall);
+/** The shadow of what sinks (also the hotel's). */
+export const castleShadow = cutShadow('vCutP.y > uCut', 'castle', fall);
 const kept = new Map<string, [THREE.MeshStandardMaterial, THREE.MeshStandardMaterial]>();
-/** The sinking walls' material and the foot's. */
-function castleMaterials(map: THREE.Texture | null, snow: THREE.Color | null): [THREE.MeshStandardMaterial, THREE.MeshStandardMaterial] {
-  const key = `${snow ? 1 : 0}`;
+/** The sinking walls' material and the foot's. The hotel beside the gate wears them too, with its own picture and `glow` = its door's light: GLSL that
+ * may add to totalEmissiveRadiance (casC = the picture's colour, casPane = a lit pane, vCasP = the place in the town). */
+export function castleMaterials(map: THREE.Texture | null, snow: THREE.Color | null, glow = ''): [THREE.MeshStandardMaterial, THREE.MeshStandardMaterial] {
+  const key = `${snow ? 1 : 0}:${glow}`;
   let m = kept.get(key);
-  if (!m) kept.set(key, (m = [castleMaterial(map, fall, snow), castleMaterial(map, { value: 99 }, snow)]));
+  if (!m) kept.set(key, (m = [castleMaterial(map, fall, snow, glow), castleMaterial(map, { value: 99 }, snow, glow)]));
   return m;
 }
 
 /** The castle's material. `fall` = the height it is cut at now. Panes: the orange of a lit window burns by itself, as the houses' windows do. Snow lies on
  * every face that looks up; the edges of the rows of slate stay bare and show through a little. */
-function castleMaterial(map: THREE.Texture | null, fall: { value: number }, snow: THREE.Color | null): THREE.MeshStandardMaterial {
+function castleMaterial(map: THREE.Texture | null, fall: { value: number }, snow: THREE.Color | null, glow: string): THREE.MeshStandardMaterial {
   // Both sides: the backs are left out (northBacks.ts), so at the edge of the turn you meet the inside of the front wall, not a hole.
   const m = new THREE.MeshStandardMaterial({ map, roughness: 0.9, metalness: 0, side: THREE.DoubleSide });
   m.onBeforeCompile = (s) => {
@@ -89,9 +91,9 @@ function castleMaterial(map: THREE.Texture | null, fall: { value: number }, snow
           float ribs = 0.88 + 0.26 * clamp(dot(casC, vec3(0.33)) * 3.0, 0.0, 0.46);
           diffuseColor.rgb = mix(diffuseColor.rgb, uSnow * ribs, lie * 0.94);
         }` : ''}`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += casC * casPane * uPane;');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += casC * casPane * uPane;\n' + glow);
   };
-  m.customProgramCacheKey = () => `castle1:${snow ? 1 : 0}`;
+  m.customProgramCacheKey = () => `castle1:${snow ? 1 : 0}:${glow}`;
   return m;
 }
 
@@ -156,7 +158,7 @@ export function buildCastleModel(group: THREE.Group, at: { gateX: number; w: num
       mesh.name = name;
       mesh.castShadow = casts;
       mesh.receiveShadow = true;
-      if (m === cut) mesh.customDepthMaterial = shadow;
+      if (m === cut) mesh.customDepthMaterial = castleShadow;
       made.push(mesh);
       return mesh;
     };

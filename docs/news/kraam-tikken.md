@@ -1,1 +1,0 @@
-- A tap on the bubble over a seller or a station now works that thing. A tree or bench in front of the fish stall takes its own tap, and the fishmonger's bubble shows a fish.

@@ -128,8 +128,13 @@ function castleGround(t: THREE.Group, x0: number, x1: number, deep: number, mid:
   for (let i = 0; i < 16; i++) painted(poly(t, flags, [[mid, 0.026, Z(1.7)], rim[i]!, rim[(i + 1) % 16]!], [0, 1, 0]), 'stone');
   // Under the gate: no grass between the towers' feet and the square's paving.
   painted(poly(t, flags, [[mid - 1.6, 0.012, 0.04], [mid + 1.6, 0.012, 0.04], [mid + 1.6, 0.012, Z(0.2)], [mid - 1.6, 0.012, Z(0.2)]], [0, 1, 0]), 'stone');
-  ribbon(verge, 0.01, 1.12, 0.55, 1, 22, road);
-  ribbon(earth, 0.016, 0.82, 0.3, 3, 22, road);
+  // West it ends at the back of the Grand Hotel (its house reaches 4.4 into the yard, hotelModel3d.ts), east it swings onto the paved yard.
+  const west = (f: number, s: number): readonly [number, number, number] => [x0 + 0.6 + f * (mid - 7.4 - x0), 0, Z(4.9 + Math.sin(f * 11) * 0.22 + (1 - f) * 1.4) - s];
+  const east = (f: number, s: number): readonly [number, number, number] => road(0.5 + f * 0.5, s);
+  for (const side of [west, east]) {
+    ribbon(verge, 0.01, 1.12, 0.55, 1, 11, side);
+    ribbon(earth, 0.016, 0.82, 0.3, 3, 11, side);
+  }
   ribbon(earth, 0.02, 1.6, 0.26, 4, 4, walk);
   // The kitchen garden: earth beds either side of the walk, a row of heads on each; a bed lies fallow here and there.
   const heads: PaletteName[] = snow ? ['white', 'silver', 'white'] : ['green', 'lime', 'plum'];

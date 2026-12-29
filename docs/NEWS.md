@@ -1,3 +1,11 @@
+- 29 Dec (local). A new thing in the bag wears a small gold dot in the corner; the word no longer lies over the picture.
+- 29 Dec (local). Beer comes in a real tankard: iron bands and thick foam over the rim, for all eighteen beers and ciders. Thirteen more stews and fish dishes have a clear picture of their own.
+- 29 Dec (local). The Grand Hotel is new: a tall timbered house beside the castle gate, its doors open on a warm hall, with a striped awning, lanterns, flags and a guest's luggage. In midwinter snow lies on its roofs.
+- Puddock the guide frog has a new look: a hooded cloak, half-closed knowing eyes and a lantern staff that glows softly in the dark. He waves when he sits down beside you, and his picture in the guide card matches.
+- A tap on the bubble over a seller or a station now works that thing. A tree or bench in front of the fish stall takes its own tap, and the fishmonger's bubble shows a fish.
+- South Beach has the new fish stall too, and the smoke hut hangs real silver dace. The mounted fish is a stripe pike, pebble perch swim in a new fish tank until you catch your own, and a fish you drop looks like the fish it is.
+- 29 Dec (local). Eighteen dishes have a new picture of their own (stews, roasts and broths), the nine fish pies show their own fish, and aged drinks wear one clear mark: a barrel (aged), a red bow (vintage) or a gold crown (reserve).
+- 29 Dec (local). Twelve skills show clear pictures (a pot on the fire, an apple tree, walking boots and more), and ember stone and cinder block no longer look the same in the bag.
 - 29 Dec (local). Four pictures over the sellers are redrawn, big and clear: a table with a mug, a seedling in a pot, an anvil with a hot bar and a parcel with a red bow.
 - 29 Dec (local). Menu, shop and skill pictures: clearer fish, bread, potion, cooking pot, bricks, logs, chair, seedling and way out; the Shop button is now a market stall instead of a third book.
 - 29 Dec (local). The castle is new: a stone gatehouse with round towers, a tall keep with lit windows, and walls with a covered walk under blue slate all along the north of the town. In midwinter snow lies on every roof.

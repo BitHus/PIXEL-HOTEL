@@ -22,6 +22,8 @@ import { BeastRig } from '../animals/beastRig.ts';
 import { readBeast } from '../animals/beastRig.testkit.ts';
 import type { CastleModel } from './castleModel3d.ts';
 import { readCastle } from './castleModel.testkit.ts';
+import type { HotelModel } from './hotelModel3d.ts';
+import { readHotel } from './hotelModel.testkit.ts';
 import { bigRoadIds, lineCells, roadCells, squareRoom, TAPSTRAAT, withDogCorner } from '@pixel-hotel/shared';
 import { spanZoomFloor } from '../core/isoCamera.ts';
 import { squareZoomSpan } from '../outdoors/arrivalView.ts';
@@ -49,7 +51,8 @@ function trisOf(m: THREE.Mesh, f?: THREE.Frustum): number {
     return n;
   }
   const g = m.geometry as THREE.BufferGeometry;
-  const per = g.index ? g.index.count : (g.getAttribute('position')?.count ?? 0);
+  const all = g.index ? g.index.count : (g.getAttribute('position')?.count ?? 0);
+  const per = Math.max(0, Math.min(all, g.drawRange.start + g.drawRange.count) - g.drawRange.start); // the hotel leaves out the side that looks away
   return (per / 3) * ((m as THREE.InstancedMesh).isInstancedMesh ? (m as THREE.InstancedMesh).count : 1);
 }
 
@@ -133,7 +136,8 @@ describe('castle square triangle budget', () => {
     parent.traverse((o) => o.userData.beast && beasts.push(o.userData.beast as Beast));
     expect(beasts.map((x) => x.kind).sort()).toEqual(dog ? ['donkey', 'wolfhound'] : ['donkey']);
     for (const x of beasts) x.arrive(new BeastRig(await readBeast(x.kind), x.kind));
-    (world.group.userData.castle as CastleModel).arrive(await readCastle()); // 29 DEC: and so does the castle
+    (world.group.userData.castle as CastleModel).arrive(await readCastle()); // 29 DEC: and so do the castle and the Grand Hotel
+    (world.group.userData.hotel as HotelModel).arrive(await readHotel());
     parent.updateMatrixWorld(true);
     return {
       parent,
@@ -361,12 +365,16 @@ describe('castle square triangle budget', () => {
       expect(parts.reduce((n, m) => n + trisOf(m), 0), side).toBeLessThan(3_200);
     }
     // Play test 28 Dec: seen from behind, the castle side sinks: every light that hangs on it goes out of sight too (a loose orange square in the snow).
-    const north = b.world.children.filter((o) => o.name.startsWith('town-castle-'));
-    expect(north.map((o) => o.name)).toContain('town-castle-yard-lights');
-    for (let i = 0; i < 200; i++) b.cutaway(0, -1, 0.05);
-    expect(north.some((o) => o.visible)).toBe(false);
+    // 29 DEC: they are the last stretch of the one glow mesh (a draw call less), marked gone.
+    const gone = named('town-glow')!.geometry.getAttribute('aGone').array as Float32Array;
+    const out = (): number => gone.reduce((n, x) => n + x, 0);
     for (let i = 0; i < 200; i++) b.cutaway(0, 1, 0.05);
-    expect(north.every((o) => o.visible)).toBe(true);
+    const before = out();
+    for (let i = 0; i < 200; i++) b.cutaway(0, -1, 0.05);
+    expect(out()).toBeGreaterThan(before);
+    expect(gone.at(-1)).toBe(1);
+    for (let i = 0; i < 200; i++) b.cutaway(0, 1, 0.05);
+    expect(gone.at(-1)).toBe(0);
     // No island: nothing of the town lies under the ground (the old plate's rim and underside went down to -6).
     b.world.updateMatrixWorld(true);
     const all = new THREE.Box3().setFromObject(b.world);
