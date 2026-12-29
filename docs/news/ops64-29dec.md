@@ -1,1 +1,0 @@
-- 29 Dec (local). The server now makes a checked backup before every update, and a backup can be put back safely without losing the old data.
