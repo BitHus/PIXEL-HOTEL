@@ -1,3 +1,4 @@
+- 29 Dec (local). Choose ingredients to suit your guests and keep some mugs fresh while the rest age.
 - 29 Dec (local). Look for green leaves when planting, preview seed mixes, replant a bed, find a dish for your harvest or build a garden entrance.
 - 29 Dec (local). Find your golden chest on the town map even after Midwinter ends.
 - 29 Dec (local). Visitors now see the same hotel room floors, walls, front door and garden as the owner.
