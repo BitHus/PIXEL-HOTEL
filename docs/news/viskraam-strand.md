@@ -1,0 +1,1 @@
+- South Beach has the new fish stall too, and the smoke hut hangs real silver dace. The mounted fish is a stripe pike, pebble perch swim in a new fish tank until you catch your own, and a fish you drop looks like the fish it is.

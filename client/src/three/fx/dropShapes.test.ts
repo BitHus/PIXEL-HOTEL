@@ -20,7 +20,7 @@ describe('drop shapes (what a ground drop looks like)', () => {
     expect('#' + (stone.material as THREE.MeshStandardMaterial).color.getHexString()).toBe(itemColor('gem').toLowerCase());
   });
   it('every model is a group named chunk with at most 4 small meshes, above the ground', () => {
-    for (const id of ['dirt', 'planks', 'turnip_seed', 'turnip', 'wood', 'copper_ore', 'gold', 'gem', 'cloth', 'no_such_item']) {
+    for (const id of ['dirt', 'planks', 'turnip_seed', 'turnip', 'wood', 'copper_ore', 'gold', 'gem', 'cloth', 'stripe_pike', 'pebble_perch', 'no_such_item']) {
       const g = dropChunk(id, '#c0a060');
       expect(g.name, id).toBe('chunk');
       let n = 0;

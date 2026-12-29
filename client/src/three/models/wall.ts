@@ -159,18 +159,6 @@ function batWingFan(g: THREE.Group, w: number): void {
   bl(g, 0.045, brass(), cx, cyy, W + 0.16, 0);
 }
 
-function mountedFish(g: THREE.Group, w: number): void {
-  plaque(g, w * 0.9, 0.5, 0.95, 'oak');
-  const body = bl(g, 0.24, iron('steel'), -0.05, 1.2, W + 0.12, 1);
-  body.scale.set(1.6, 0.7, 0.35);
-  bl(g, 0.12, 'silver', -0.08, 1.15, W + 0.15, 0).scale.set(2, 0.5, 0.3);
-  const tail = cy(g, 0, 0.16, 0.2, iron('slate'), 0.42, 1.2, W + 0.12, 4);
-  tail.rotation.z = Math.PI / 2;
-  tail.position.set(0.44, 1.2, W + 0.12);
-  bl(g, 0.03, 'ink', -0.34, 1.24, W + 0.2, 0);
-  bx(g, 0.3, 0.05, 0.01, brass(), 0, 1.0, W + 0.065, 0);
-}
-
 function fishingNet(g: THREE.Group, w: number): void {
   for (let i = 0; i < 6; i++) {
     const x = -w * 0.4 + (i * w * 0.8) / 5;
@@ -218,7 +206,6 @@ export const WALL_MODELS: Record<string, Build> = {
   antler_mount: antlerMount,
   wall_torch: wallTorch,
   bat_wing_fan: (g, w) => batWingFan(g, w),
-  mounted_fish: (g, w) => mountedFish(g, w),
   fishing_net: (g, w) => fishingNet(g, w),
   pearl_chandelier: pearlChandelier,
 };

@@ -1,5 +1,5 @@
 // SOUTH BEACH, the houses and stalls of the shore (27 Dec, sheets strandhuizen and strandkramen): boathouse, smoke hut, keeper's cottage, Nella's
-// stall, the fish stall and the net rack. One family: worn stones at the foot, crooked driftwood or squared timber, big shingles or sailcloth.
+// stall and the net rack (the fish stall is a model: outdoors/fishStall3d.ts). One family: worn stones at the foot, crooked driftwood or squared timber, big shingles or sailcloth.
 // Each stands inside its solid of southBeach.json, is finished on all four sides and wears its own snow. Parts: beachKit3d.ts. No rules here.
 import * as THREE from 'three';
 import { painted } from '../nature/paint3d.ts';
@@ -138,18 +138,12 @@ export function smokeHut(p: T, x: number, z: number, snow: boolean): void {
   }
   door(at(g, 0, 0.04, D / 2 + 0.08), 0.8, 1.42, TIMBER, shade('#a37553'));
   for (const s of [-1, 1]) stick(g, 0.12, 1.55, 0.12, TIMBER_L, s * 0.47, 0, D / 2 + 0.06);
-  // The rail with split fish on both long sides.
+  // The rail for the fish on both long sides.
   for (const s of [1, -1]) {
     const e = at(g, (s * W) / 2 + s * 0.3, 0, 0, (s * Math.PI) / 2);
     pole(e, [-0.95, 1.3, 0], [0.95, 1.3, 0], 0.045, 0.045, TIMBER_L, PALE);
     for (const k of [-0.88, 0.88]) beam(e, [k, 1.26, 0], [k, 1.4, -0.3], 0.07, TIMBER);
-    for (let i = 0; i < 4; i++) {
-      const f = at(e, -0.6 + i * 0.4, 1.26, 0.02);
-      stick(f, 0.02, 0.08, 0.02, HEMP, 0, -0.06, 0);
-      const c = i % 2 ? shade('#b98a66') : shade('#c69c78');
-      sheet(f, [[[0, -0.62, 0], [0, -0.62, 0], [0, -0.62, 0], [0, -0.62, 0], [0, -0.62, 0]], ring(0.045, -0.52), ring(0.1, -0.32), ring(0.085, -0.14), ring(0.02, -0.05)], c, (m) => [m.x, 0, m.z]);
-      for (const k of [1, -1] as const) poly(f, c, [[0, -0.52, k * 0.006], [0.1, -0.66, k * 0.006], [0, -0.61, k * 0.006], [-0.1, -0.66, k * 0.006]], [0, 0, k]);
-    }
+    for (let i = 0; i < 4; i++) stick(at(e, -0.6 + i * 0.4, 1.26, 0.02), 0.02, 0.08, 0.02, HEMP, 0, -0.06, 0); // the fish on them: smokedPlaces()
   }
   // The vent with its own little roof, on the middle of the ridge.
   const v = at(g, 0, r.ridge + 0.12, 0.25);
@@ -168,6 +162,16 @@ export function smokeHut(p: T, x: number, z: number, snow: boolean): void {
   if (snow) snowPad(w, 0, 0.68, 0, 0.6, 0.36, 0.1, 3);
 }
 const ring = (r: number, y: number): V3[] => [[r, y, 0], [0, y, r * 0.4], [-r, y, 0], [0, y, -r * 0.4], [r, y, 0]];
+
+/** Where the smoked fish hang on the hut's rails (outdoors/fishStall3d.ts smokedOf): each by its own string, a flank to the outside. */
+export function smokedPlaces(x: number, z: number): THREE.Matrix4[] {
+  const out: THREE.Matrix4[] = [];
+  for (const s of [1, -1]) for (let i = 0; i < 4; i++) {
+    const m = new THREE.Matrix4().makeRotationY((s * Math.PI) / 2 + (i % 2 ? 0.16 : -0.1));
+    out.push(m.setPosition(x + s * 1.52, 1.22, z - s * (-0.6 + i * 0.4)));
+  }
+  return out;
+}
 
 /** THE KEEPER'S COTTAGE: limewashed, grey corner stones, a blue door under a hood, one window with flowers. */
 export function keeperCottage(p: T, x: number, z: number, snow: boolean): void {
@@ -268,40 +272,6 @@ export function nellaStall(p: T, x: number, z: number, snow: boolean): void {
   ballish(g, 0.16, top + 0.05, zc + 0.24, 0.07, shell1, 1.4, 0.8, 1);
   coil(g, 0.52, top, zc + 0.2, 0.14, 2, ROPE, 0.045);
   basket(g, 1.08, top, zc + 0.2);
-}
-
-/** THE FISH STALL: three crates of ice on a slant over two barrels, a bucket beside; blue and cream sailcloth. */
-export function fishStall(p: T, x: number, z: number, snow: boolean): void {
-  const g = at(p, x, 0, z);
-  clothFrame(g, 2.75, -0.82, 0.82, 2.4, 1.95, BLUE, 6, snow, 13);
-  backWall(g, 2.5, 0.85, -0.82);
-  for (const k of [-0.72, 0.72]) cask(g, k, 0, 0.35, 0.8);
-  const t = at(g, 0, 0.66, 0.3);
-  t.rotation.x = 0.3;
-  block(t, 2.4, 0.08, 1.0, TIMBER, 0, -0.06, 0);
-  for (let i = -1; i <= 1; i++) {
-    const c = at(t, i * 0.79, 0.02, 0);
-    for (const s of [-1, 1]) {
-      block(c, 0.76, 0.18, 0.07, TIMBER_L, 0, 0, s * 0.45);
-      block(c, 0.07, 0.18, 0.86, TIMBER_L, s * 0.345, 0, 0);
-    }
-    boxFaces(c, 0.64, 0.02, 0.84, shade('#e4edf6'), 0, 0.09, 0, [2]);
-    for (let k = 0; k < 6; k++) ballish(c, -0.24 + (k % 3) * 0.24, 0.11, k < 3 ? -0.36 : 0.36, 0.085, k % 2 ? SNOW : SNOW_D, 1.1, 0.6, 0.8);
-    const tone = i === 0 ? CORAL : FISH;
-    for (const s of [-1, 1]) {
-      ballish(c, 0.03, 0.17, s * 0.15, 0.13, tone, 1.65, 0.6, 0.8);
-      const f = at(c, -0.23, 0.17, s * 0.15);
-      for (const q of [-1, 1]) block(f, 0.11, 0.05, 0.09, tone, -0.02, -0.02, q * 0.045).rotation.y = q * 0.5;
-      ballish(c, 0.19, 0.215, s * 0.15 + 0.045, 0.022, DARK);
-    }
-  }
-  // The bucket stands inside the stall's own cells.
-  const b = at(g, 1.12, 0, 0.72);
-  const row = (r: number, h: number): V3[] => Array.from({ length: 9 }, (_, k): V3 => [Math.cos((k / 8) * Math.PI * 2) * r, h, Math.sin((k / 8) * Math.PI * 2) * r]);
-  sheet(b, [row(0.15, 0), row(0.2, 0.34)], (_r, c) => (c % 2 ? TIMBER : TIMBER_L), (m) => [m.x, 0, m.z]);
-  sheet(b, [row(0.2, 0.34), row(0.16, 0.34), row(0.15, 0.22)], TIMBER_L, (m) => [-m.x, m.y > 0.33 ? 9 : 0, -m.z]);
-  sheet(b, [row(0.16, 0.24), row(0, 0.24)], shade('#5fa9c9'), () => [0, 1, 0]);
-  sheet(b, [row(0.176, 0.1), row(0.187, 0.16)], IRON, (m) => [m.x, 0, m.z]);
 }
 
 /** THE NET RACK, along z: three posts, a rail, a green net with cork floats on the side of the path and one on the other. */

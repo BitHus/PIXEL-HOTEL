@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { describe, expect, it } from 'vitest';
-import { STALL_BODY, STALL_SELLER, STALL_TRIS, stallOf } from './fishStall3d.ts';
+import { smokedPlaces } from '../beach/beachHouses3d.ts';
+import { STALL_BODY, STALL_SELLER, smokedOf, STALL_TRIS, stallOf } from './fishStall3d.ts';
 
 const FILE = readFileSync(new URL('../../assets/models/fish-stall.glb', import.meta.url));
 
@@ -30,6 +31,19 @@ describe('the fishmonger\'s stall', () => {
     const tris = white.children.reduce((n, o) => n + (o as THREE.Mesh<THREE.BufferGeometry>).geometry.index!.count / 3, 0);
     expect(tris).toBeLessThanOrEqual(STALL_TRIS + 500);
     expect(FILE.length).toBeLessThan(750 * 1024);
+  });
+
+  it('hangs its smoked fish by the mouth at the places given, light, and never on the stall itself', async () => {
+    const scene = await shapes();
+    const places = smokedPlaces(35.5, 7.5);
+    const m = smokedOf(scene, places);
+    expect(m.count).toBe(places.length);
+    expect(m.geometry.index!.count / 3).toBeLessThanOrEqual(240);
+    m.computeBoundingBox();
+    expect(m.boundingBox!.max.y).toBeCloseTo(1.22, 1);
+    expect(m.boundingBox!.min.y).toBeGreaterThan(0.5);
+    expect(m.boundingBox!.max.x - m.boundingBox!.min.x).toBeLessThan(3.4);
+    expect(stallOf(scene, true).getObjectByName('smoked')).toBeUndefined();
   });
 
   it('stands on the ground inside what a tap may hit, and leaves the seller his place', async () => {

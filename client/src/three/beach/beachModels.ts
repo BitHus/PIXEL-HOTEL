@@ -8,7 +8,7 @@ import { painted } from '../nature/paint3d.ts';
 import { shade } from '../nature/plants3d.ts';
 import { shade as shade3 } from '../square/stallKit3d.ts';
 import { poly } from '../square/townPieces3d.ts';
-import { boathouse, fishStall, keeperCottage, nellaStall, netRack, quayGoods, smokeHut } from './beachHouses3d.ts';
+import { boathouse, keeperCottage, nellaStall, netRack, quayGoods, smokeHut } from './beachHouses3d.ts';
 import {
   ballish, BARK, BLUE, boat, box3, cask, coil, DARK, DRIFT, DRIFT_D, DRIFT_L, flameDrop, HEMP, IRON, lampPost, logSeat, PALE, pole, RED, rnd, ROPE, SAIL, sailRoof, sheet, shingles, SNOW, snowPad, stone, stump, TIMBER, TIMBER_L, windings,
 } from './beachKit3d.ts';
@@ -167,11 +167,14 @@ export function pier(p: P, snow = false): void {
   rowboat(p, 9.1, -0.58, 33.8, 1.7, RED, false, snow);
 }
 
+/** What comes in with the fish stall's file (beachScene3d.ts): the stall's middle, and the hut whose rails hold fish. */
+export const FISH_STALL = { x: 20.5, z: 7 } as const;
+export const SMOKE_HUT = { x: 35.5, z: 7.5 } as const;
+
 export function market(p: P, snow = false): void {
   nellaStall(p, 27, 7.5, snow);
-  fishStall(p, 20.5, 7, snow);
   netRack(p, 31.5, 9.5, snow);
-  smokeHut(p, 35.5, 7.5, snow);
+  smokeHut(p, SMOKE_HUT.x, SMOKE_HUT.z, snow);
   // Tables made of cask lids, sawn stumps round them, and flags from post to post.
   for (const [x, z] of [[23.4, 13.8], [30.3, 14.6]] as const) {
     pole(p, [x, 0, z], [x, 0.54, z], 0.24, 0.15, BARK, TIMBER, 0, 1, 8);

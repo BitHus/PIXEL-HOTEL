@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { Character } from '../character.ts';
 import { roleLook } from '../people/roles3d.ts';
 import type { Look } from '../people/look3d.ts';
-import { createFrogModel, FROG_STYLE, FROG_STYLES, type FrogModel, type FrogStyle } from '../game/frogModel3d.ts';
+import { createFrogModel, type FrogModel } from '../game/frogModel3d.ts';
 import { throatPuff } from '../game/guideFrog.ts';
 import { blinkClosed } from '@pixel-hotel/shared';
 
@@ -19,12 +19,6 @@ export const INTRO_TAKES: readonly IntroTake[] = ['mug', 'lantern'];
 export function introTake(search: string): IntroTake {
   const v = new URLSearchParams(search).get('introv');
   return (INTRO_TAKES as readonly string[]).includes(v ?? '') ? (v as IntroTake) : 'mug';
-}
-
-/** The frog's dress for the concept sheet (?frogv=lamp|wizard|keeper on the dev server); default FROG_STYLE. */
-export function introFrogStyle(search: string): FrogStyle {
-  const v = new URLSearchParams(search).get('frogv');
-  return (FROG_STYLES as readonly string[]).includes(v ?? '') ? (v as FrogStyle) : FROG_STYLE;
 }
 
 function takeLook(take: IntroTake): Look {
@@ -40,7 +34,7 @@ const DOLL_SCALE = 1.75;
 const GREET_EVERY_S = 4.2;
 export const BARREL_AT = new THREE.Vector3(-1.05, 0.06, -0.35);
 export const BARREL_S = 1.05;
-const FROG_SIZE = 2.2;
+const FROG_SIZE = 2.05;
 
 export interface IntroCast {
   readonly doll: Character;
@@ -54,7 +48,7 @@ export interface IntroCast {
   dispose(): void;
 }
 
-export function createIntroCast(scene: THREE.Scene, take: IntroTake, frogStyle: FrogStyle = FROG_STYLE): IntroCast {
+export function createIntroCast(scene: THREE.Scene, take: IntroTake): IntroCast {
   const holder = new THREE.Group();
   holder.scale.setScalar(DOLL_SCALE);
   holder.position.set(0.25, 0.06, 0.25);
@@ -66,7 +60,7 @@ export function createIntroCast(scene: THREE.Scene, take: IntroTake, frogStyle: 
   // Owner 18 Dec: a friendly wave with a mug in the other hand: the mug rides the left hand bone (the right one waves).
   if (take === 'mug') doll.holdLeft('mug');
 
-  const frog = createFrogModel(frogStyle);
+  const frog = createFrogModel();
   frog.root.scale.setScalar(FROG_SIZE);
   frog.root.position.set(BARREL_AT.x, BARREL_AT.y + 0.92 * BARREL_S, BARREL_AT.z);
   frog.root.rotation.y = 0.12; // toward the camera and the doll
@@ -99,13 +93,15 @@ export function createIntroCast(scene: THREE.Scene, take: IntroTake, frogStyle: 
       const glance = !still && beat > 0 && beat < 1.8 ? Math.sin(Math.PI * beat / 1.8) ** 2 : 0;
       frog.root.rotation.y = 0.12 + glance * 0.26;
       frog.lift.rotation.z = -glance * 0.07;
-      frog.face(t, glance, 0.35 + glance * 0.4, !still && blinkClosed(ms, 11));
+      const joy = joyAt >= 0 && t - joyAt < 1.6;
+      frog.face(glance, 0.35 + glance * 0.4, !still && !joy && blinkClosed(ms, 11), joy ? 1 : 0);
+      frog.wave(!still && beat > 0.5 ? (beat - 0.5) / 1.5 : 0); // he waves along, a moment after the keeper
       if (joyAt >= 0) {
         const k = Math.min(1, (t - joyAt) / 0.9);
         frog.lift.position.y = Math.max(0, Math.sin(Math.min(1, k / 0.7) * Math.PI)) * 0.3;
         frog.lift.rotation.y = Math.min(1, k / 0.7) * Math.PI * 2;
       }
-      frog.tick(performance.now());
+      frog.tick(performance.now(), still);
     },
     celebrate() {
       cheerUntil = lastNow + 2;

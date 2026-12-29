@@ -3,14 +3,21 @@ import * as THREE from 'three';
 import { expect, it } from 'vitest';
 import { BEACH_TIDE_MS, beachBlocked, beachTide, beachTideSpots, SOUTH_BEACH, SOUTH_BEACH_TOWER_H, southBeachRoom, TOWER } from '@pixel-hotel/shared';
 import { feetY, groundY, HIGH_SHORE, SEA_HIGH, SEA_LOWEST, seaY } from './beachLand.ts';
-import { BUILT, towerWall } from './beachModels.ts';
+import { BUILT, FISH_STALL, towerWall } from './beachModels.ts';
 import { palm } from './palm3d.ts';
 import { buildSouthBeachWorld, snowTops } from './beachScene3d.ts';
 import { createBeachThings } from './beachThings3d.ts';
+import { STALL_BODY, STALL_TRIS } from '../outdoors/fishStall3d.ts';
 import { findLanding } from '../square/shoreWave.ts';
 
 it('every solid of the data is a built thing', () => {
   expect([...BUILT].sort()).toEqual([...new Set(SOUTH_BEACH.solids.map((s) => s.id))].sort());
+});
+
+it('the fish stall stands inside its own cells', () => {
+  const s = SOUTH_BEACH.solids.find((o) => o.id === 'fishstall') as { c: number; row: number; w: number; h: number };
+  const [x, z] = [FISH_STALL.x + STALL_BODY.x, FISH_STALL.z + STALL_BODY.z];
+  expect([x - STALL_BODY.hw >= s.c - 0.1, x + STALL_BODY.hw <= s.c + s.w + 0.1, z - STALL_BODY.hd >= s.row - 0.2, z + STALL_BODY.hd <= s.row + s.h + 0.2]).toEqual([true, true, true, true]);
 });
 
 it('feet stand on the drawn ground wherever there is sand, on the pier and on the tower', () => {
@@ -53,7 +60,8 @@ it.each([true, false])('snow %s: the whole shore stays under 160k triangles in o
     const p = o.geometry.getAttribute('position');
     for (let i = 0; i < p.array.length; i += 97) expect(Number.isFinite(p.array[i])).toBe(true);
   });
-  expect(tris).toBeLessThan(160_000);
+  // The fish stall and the smoked fish come in from their file (at most this much, outdoors/fishStall3d.test.ts).
+  expect(tris + STALL_TRIS + 500 + 8 * 240).toBeLessThan(160_000);
   expect(meshes).toBeLessThan(75);
   const scene = new THREE.Scene();
   scene.add(world.group);

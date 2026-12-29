@@ -2,11 +2,13 @@
 // town to the pond, with the seller behind the counter. A tap on the stall or the seller walks you to the counter and opens it
 // (fishmongerPanel3d.ts). Wraps the lakeside place like the pier board does: with a line out every tap stays the fishing's own.
 import * as THREE from 'three';
-import { WOODS, type GameAPI, type Point, type Room } from '@pixel-hotel/shared';
+import { PARK_RESTS, WOODS, type GameAPI, type Point, type Room } from '@pixel-hotel/shared';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { Character } from '../character.ts';
 import { personCue } from '../core/cueShapes.ts';
+import type { Cue } from '../core/nearCue.ts';
+import { sellerIcon } from '../core/shopPicture.ts';
 import { YAW } from '../core/facing.ts';
 import type { Lake3d } from '../game/lakePlay3d.ts';
 import { U } from '../kit.ts';
@@ -34,6 +36,22 @@ const SELLER = { x: AT.x + STALL_SELLER.x, z: AT.y + STALL_SELLER.z };
 /** What a tap may hit. */
 const BODY = { ...STALL_BODY, x: AT.x + STALL_BODY.x, z: AT.y + STALL_BODY.z };
 
+/** The benches and logs of the park, as boxes to tap (they are no near cues). */
+const RESTS: readonly Box[] = PARK_RESTS.map((r) => ({ x: r.x, z: r.z, hw: 0.8, hd: 0.8, h: 0.6 }));
+type Box = NonNullable<Cue['body']>;
+
+/** Does the finger meet something of the park before it meets the stall (`stallAt` = how far along the ray that is)? A tree or a bench in front of
+ *  the stall is then what was meant, not the stall behind it. */
+export function nearerThing(ray: THREE.Ray, stallAt: number, cues: readonly Cue[], more: readonly Box[] = RESTS): boolean {
+  const at = new THREE.Vector3();
+  const box = new THREE.Box3();
+  return [...cues.map((c) => c.body ?? { x: c.x, z: c.z, hw: c.hw, hd: c.hd, h: c.top }), ...more].some((b) => {
+    box.min.set(b.x - b.hw, 0, b.z - b.hd);
+    box.max.set(b.x + b.hw, b.h, b.z + b.hd);
+    return ray.intersectBox(box, at) !== null && at.distanceTo(ray.origin) < stallAt;
+  });
+}
+
 export function addFishmonger(lake: Lake3d, h: FishmongerHooks): { open(): void } {
   const base = { tap: lake.tap, cues: lake.cues, update: lake.update, enter: lake.enter, leave: lake.leave, walkedAway: lake.walkedAway };
   let stall: THREE.Group | null = null;
@@ -52,8 +70,7 @@ export function addFishmonger(lake: Lake3d, h: FishmongerHooks): { open(): void 
     here.name = 'fishmonger';
     here.position.set(AT.x, 0, AT.y);
     stall = here;
-    // Until the file is in, the seller stands there alone; without a net the next visit asks again.
-    loadFishStall(woodsDress().snow).then((g) => void here.add(g), () => undefined);
+    void loadFishStall(woodsDress().snow).then((g) => here.add(g));
     seller = new Character(roleLook('fishmonger'), { x: SELLER.x * U, y: SELLER.z * U }, 0);
     seller.face(YAW.down);
     seller.groundY = STALL_SELLER.step; // chest and hands over the counter
@@ -80,7 +97,10 @@ export function addFishmonger(lake: Lake3d, h: FishmongerHooks): { open(): void 
       walkUp.cancel();
       return base.tap(ray, ground);
     }
-    // The pond's own things in front of the stall win when they are nearer.
+    if (nearerThing(ray.ray, hit.distanceTo(ray.ray.origin), base.cues?.() ?? [])) {
+      walkUp.cancel();
+      if (base.tap(ray, ground)) return true;
+    }
     goThere();
     return true;
   };
@@ -90,7 +110,7 @@ export function addFishmonger(lake: Lake3d, h: FishmongerHooks): { open(): void 
   };
   lake.cues = () => {
     const out = base.cues?.() ?? [];
-    if (stall) out.push(personCue('fishmonger', FISH_COUNTER, 'shop', { over: { x: SELLER.x, z: SELLER.z }, body: BODY }));
+    if (stall) out.push(personCue('fishmonger', FISH_COUNTER, 'shop', { over: { x: SELLER.x, z: SELLER.z }, body: BODY, ...sellerIcon('fishmonger') }));
     return out;
   };
   lake.update = (dt, t, yaw) => {
