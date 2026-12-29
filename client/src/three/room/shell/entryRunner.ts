@@ -35,3 +35,24 @@ export function buildEntryRunner(room: Room, stat: THREE.Group): boolean {
   });
   return true;
 }
+
+/** The same weave on out of the front door: over the sill, down the two steps (outerDoor.ts buildOuterStep) and a stretch onto the path.
+ * cx, z = the doorway's middle on the wall line; +z = outside. */
+export function buildDoorRunner(stat: THREE.Object3D, cx: number, z: number): void {
+  const lay = (colour: THREE.Material, wide: number, up: number, z0: number, z1: number, y0: number, y1: number): void => {
+    const flat = y0 === y1;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(wide, flat ? z1 - z0 : y0 - y1), colour);
+    if (flat) m.rotation.x = -Math.PI / 2;
+    m.position.set(cx, (y0 + y1) / 2 + (flat ? up : 0), (z0 + z1) / 2 + (flat ? 0 : up));
+    m.receiveShadow = true;
+    stat.add(m);
+  };
+  // [from z, to z, from y, to y]: flat pieces and the drops over the nose of each step.
+  const way = [[0, 0.205, 0.022, 0.022], [0.205, 0.205, 0.022, -0.018], [0.205, 0.535, -0.018, -0.018], [0.535, 0.535, -0.018, -0.326], [0.535, 0.865, -0.326, -0.326], [0.865, 0.865, -0.326, -0.625], [0.865, 2.15, -0.625, -0.625]] as const;
+  for (const [z0, z1, y0, y1] of way) {
+    const end = z1 > 2;
+    lay(BORDER, 1.3, 0, z + z0, z + z1, y0, y1);
+    lay(YARN, 1.08, 0.004, z + z0, z + z1 - (end ? 0.12 : 0), y0, y1);
+    lay(MADDER, 0.98, 0.008, z + z0, z + z1 - (end ? 0.17 : 0), y0, y1);
+  }
+}

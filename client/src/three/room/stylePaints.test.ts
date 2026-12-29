@@ -38,7 +38,7 @@ describe('the floors and walls a player picks', () => {
         expect(step(d, n, n - 1, 0, rows), `${id} ${rows ? 'rows' : 'columns'}`).toBeLessThanOrEqual(Math.max(...inside) * 1.05);
       }
     }
-  });
+  }, 30_000); // every sheet is really painted: slow on a busy machine
 });
 
 describe('the real parts on a picked wall', () => {

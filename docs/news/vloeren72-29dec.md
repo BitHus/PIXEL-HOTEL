@@ -1,0 +1,3 @@
+- 29 Dec (local). Riveted copper plates for your wall and an old garden floor with moss and clover, both drawn new.
+- 29 Dec (local). The word boards are gone. A runner and two lanterns lead out to town, a round rug lies at your own door, lit lanterns mean the tavern is open, and a pickaxe and a stone lantern mark the mine and the crypt on your land.
+- 29 Dec (local). Tap the shut carnival gate to hear when it opens.

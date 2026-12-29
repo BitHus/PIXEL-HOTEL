@@ -133,7 +133,7 @@ export class ChopScene3d extends CloseLook3d {
   constructor(scene: THREE.Scene) {
     super('chopSet', chopView, 1.75);
     // A table in the taproom: a guest who walks between the lens and the board is not drawn; behind the board they are.
-    this.away = (o) => o.name === 'wordSign' || o.name === 'particles3d' || (o.parent?.name === 'guests3d' && this.root.worldToLocal(o.getWorldPosition(BY)).z > -0.3);
+    this.away = (o) => o.name === 'particles3d' || (o.parent?.name === 'guests3d' && this.root.worldToLocal(o.getWorldPosition(BY)).z > -0.3);
     this.mood = { white: 0.7, lamp: 0.55, sky: 0.8, fill: 1.05 };
     this.wall = panWall({ value: 1 });
     this.shade = new THREE.Mesh(new THREE.PlaneGeometry(0.035, 1).rotateX(-Math.PI / 2), shader({}, `
