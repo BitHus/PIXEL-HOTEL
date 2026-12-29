@@ -48,8 +48,8 @@ export class CloseLook3d {
   /** The light of this look: how far the lamps go to white and what is left of their power, how far the sky goes to white and how strong it is. */
   protected mood = { white: 0.8, lamp: 0.5, sky: 0.75, fill: 1.25 };
 
-  /** What does not belong in this look (drawn for the room's view: the words on the doors). */
-  protected away = (o: THREE.Object3D): boolean => o.name === 'wordSign';
+  /** What does not belong in this look (drawn for the room's view). */
+  protected away = (_o: THREE.Object3D): boolean => false;
 
   /** `view` = the lens at rest in the set's own frame; `clear` = nothing nearer than this before the thing you look at is drawn (a wall behind the doll). */
   constructor(name: string, private readonly view: (w: number, h: number) => View, private readonly clear: number) {

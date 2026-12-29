@@ -84,7 +84,13 @@ class Pic:
         for (x, y), c in cells.items(): self.dot(x, y, c)
 
 
-def tankard(pic, tone, head, wood):
+# The metal of the mug or cup tells the age (30 Dec, owner: built in, no thing stuck on): plain iron, bronze (aged), silver (vintage), gold (reserve).
+# [light, mid, shade, deep]
+METAL = {None: ('steel', 'slate', 'dusk', 'night'), 'aged': ('sand', 'clay', 'oak', 'walnut'), 'vintage': ('white', 'silver', 'steel', 'slate'),
+         'reserve': ('butter', 'gold', 'clay', 'clay')}
+
+
+def tankard(pic, tone, head, metal, wood):
     """The mugs from the sheets of 29 Dec in the drink's own colours: mug-glass.png (thick glass, iron bands, foam over the rim) for the beers,
     mug-wood.png (staves, two thin bands, one big window that is blue in the file) for the ciders and warm drinks."""
     im = Image.open(os.path.join(os.path.dirname(__file__), 'mug-wood.png' if wood else 'mug-glass.png')).convert('RGBA')
@@ -105,24 +111,36 @@ def tankard(pic, tone, head, wood):
                 elif n == 'crimson' and x > 14 or y >= 23: n = deep
                 else: n = li if n in ('orange', 'cream') else mid
             elif n in ('white', 'silver') and x < 21 and (y <= 11 or y <= 16 and x <= 9): n = head[n == 'silver']
+            if metal:
+                hi, m, sh, _ = METAL[metal]
+                if wood:  # the two bands and the handle
+                    if metal == 'aged': hi, m, sh = 'cream', 'sand', 'rust'  # brighter bronze, else it drowns in the wood
+                    if y in (12, 24) and n in ('steel', 'slate', 'dusk', 'silver'): n = hi if x < 15 else m
+                    elif y in (13, 25) and x <= 21 and n in ('walnut', 'steel', 'slate', 'dusk', 'outline'): n = sh
+                    elif x >= 23 and n in ('oak', 'walnut', 'tan', 'clay', 'outline'): n = hi if n in ('tan', 'clay') else m if n == 'oak' else sh if y >= 21 or x >= 26 else m
+                elif x >= 21 or y >= 26 or (y >= 22 and (x <= 5 or x >= 19)) or 10 <= y <= 14 and x >= 9:  # the bands, the foot and the handle
+                    if n in ('slate', 'dusk', 'night') or n in ('white', 'silver', 'steel') and y >= 12:
+                        n = {'white': hi, 'silver': hi, 'slate': hi, 'steel': m, 'dusk': hi if x < 12 else m, 'night': sh}[n]
             pic.dot(x, y, n)
 
 
-def goblet(pic, tone, _):
+def goblet(pic, tone, _, metal):
+    hi, li, sh, deep = METAL[metal]
     widths = [9, 9, 9, 9, 9, 9, 8, 8, 7, 6, 4]
     for i, w in enumerate(widths):
         y = 8 + i
         pic.box(14 - w, y, 14 + w, y, tone[1])
         pic.box(14 - w, y, 14 - w + 2, y, tone[0]); pic.box(14 + w - 3, y, 14 + w, y, tone[2])
-    pic.box(5, 6, 23, 7, 'butter'); pic.box(16, 7, 23, 7, 'gold')
+    pic.box(5, 6, 23, 7, hi); pic.box(16, 7, 23, 7, li)
     pic.box(7, 10, 7, 14, 'white')
-    pic.box(10, 19, 18, 19, 'gold'); pic.box(12, 20, 16, 20, 'gold')
-    pic.box(13, 21, 15, 25, 'gold'); pic.box(13, 21, 13, 25, 'butter'); pic.box(12, 22, 16, 23, 'gold'); pic.dot(12, 22, 'butter')
-    pic.box(10, 26, 18, 26, 'gold'); pic.box(7, 27, 21, 28, 'gold'); pic.box(7, 27, 13, 27, 'butter'); pic.box(8, 29, 20, 29, 'clay')
+    pic.box(10, 19, 18, 19, li); pic.box(12, 20, 16, 20, li)
+    pic.box(13, 21, 15, 25, li); pic.box(13, 21, 13, 25, hi); pic.box(12, 22, 16, 23, li); pic.dot(12, 22, hi)
+    pic.box(10, 26, 18, 26, li); pic.box(7, 27, 21, 28, li); pic.box(7, 27, 13, 27, hi); pic.box(8, 29, 20, 29, sh)
     pic.ring()
 
 
-def flask(pic, tone, _):
+def flask(pic, tone, _, metal):
+    hi, li, sh, deep = METAL[metal]
     half = [5, 8, 9, 10, 11, 11, 12, 12, 12, 12, 11, 11, 10, 9, 7]
     for i, w in enumerate(half):
         y = 15 + i
@@ -130,11 +148,13 @@ def flask(pic, tone, _):
     pic.box(6, 28, 24, 28, tone[2]); pic.box(8, 29, 22, 29, tone[2])
     pic.box(12, 7, 18, 14, 'silver'); pic.box(12, 7, 13, 14, 'white'); pic.box(18, 7, 18, 14, 'steel'); pic.box(11, 7, 19, 8, 'silver')
     pic.box(12, 2, 18, 6, 'oak'); pic.box(12, 2, 14, 6, 'clay'); pic.box(12, 2, 18, 2, 'sand')
+    pic.box(11, 11, 19, 14, li); pic.box(11, 11, 13, 14, hi); pic.box(17, 11, 19, 14, sh); pic.box(7, 28, 23, 28, li); pic.box(7, 28, 12, 28, hi); pic.box(8, 29, 22, 29, sh)
     pic.box(6, 19, 6, 23, 'white'); pic.dot(7, 17, 'white')
     pic.ring()
 
 
-def horn(pic, tone, _):
+def horn(pic, tone, _, metal):
+    hi, li, sh, deep = METAL[metal]
     # The tube from the wide mouth (upper left) round to the point (upper right): discs that shrink along a curve.
     path = [(11, 13, 7.5), (11, 15, 7.4), (12, 17, 7), (13, 18.5, 6.4), (15, 20, 5.7), (17, 21, 5), (19, 21, 4.3), (21, 20.5, 3.7), (23, 19.5, 3.1), (25, 18, 2.6), (26, 16, 2.1), (27, 14, 1.6), (27.5, 12, 1.1)]
     for k, c in ((0, 'sand'), (1, 'cream')):
@@ -145,22 +165,17 @@ def horn(pic, tone, _):
                     if (x - cx + k * 0.9) ** 2 + (y - cy + k * 0.9) ** 2 <= rr * rr: pic.dot(x, y, c)
     for y in range(3, 10):
         for x in range(32): pic.p.pop((x, y), None)
-    pic.box(3, 10, 19, 13, 'gold'); pic.box(3, 10, 11, 11, 'butter'); pic.box(16, 12, 19, 13, 'clay'); pic.box(4, 9, 18, 9, tone[2])
+    pic.box(3, 10, 19, 13, li); pic.box(3, 10, 11, 11, hi); pic.box(16, 12, 19, 13, sh); pic.box(4, 9, 18, 9, tone[2])
     pic.box(5, 16, 6, 18, 'white')
-    pic.box(26, 11, 28, 13, 'gold'); pic.dot(26, 11, 'butter')
-    pic.box(12, 26, 18, 27, 'gold'); pic.box(8, 28, 22, 29, 'gold'); pic.box(8, 28, 13, 28, 'butter'); pic.box(9, 29, 22, 29, 'clay')
+    pic.box(26, 11, 28, 13, li); pic.dot(26, 11, hi)
+    pic.box(12, 26, 18, 27, li); pic.box(8, 28, 22, 29, li); pic.box(8, 28, 13, 28, hi); pic.box(9, 29, 22, 29, sh)
     pic.ring()
-
-
-# The cask tier: one plain thing at the bottom right (sheets of 29 Dec): a barrel, a red bow, a gold crown.
-TIERS = {t: Image.open(os.path.join(os.path.dirname(__file__), f'mark_{t}.png')).convert('RGBA') for t in ('aged', 'vintage', 'reserve')}
-TIERS = {t: m.crop(m.getbbox()) for t, m in TIERS.items()}
 
 
 def draw(id_, tier=None):
     vessel, tone, head, mark = SPEC[id_]
     pic = Pic()
-    {'glass': lambda p, t, h: tankard(p, t, h, False), 'pint': lambda p, t, h: tankard(p, t, h, True), 'goblet': goblet, 'flask': flask, 'horn': horn}[vessel](pic, tone, head)
+    {'glass': lambda p, t, h, m: tankard(p, t, h, m, False), 'pint': lambda p, t, h, m: tankard(p, t, h, m, True), 'goblet': goblet, 'flask': flask, 'horn': horn}[vessel](pic, tone, head, tier)
     if mark:
         g = GARNISH[mark]
         at = {'glass': (13, 9), 'pint': (13, 8), 'goblet': (17, 9), 'flask': (11, 28), 'horn': (8, 9)}[vessel]
@@ -171,12 +186,6 @@ def draw(id_, tier=None):
     pic.p = {(x + dx, y + dy): c for (x, y), c in pic.p.items()}
     im = Image.new('RGBA', (32, 32), (0, 0, 0, 0))
     for (x, y), c in pic.p.items(): im.putpixel((x, y), P[c])
-    if tier:  # the drink to the left, the mark one pixel from the corner
-        art = im.crop(im.getbbox())
-        m, top = TIERS[tier], im.getbbox()[1]
-        im = Image.new('RGBA', (32, 32), (0, 0, 0, 0))
-        im.paste(art, (1, top))
-        im.alpha_composite(m, (31 - m.width, 31 - m.height))
     return im
 
 
@@ -187,4 +196,4 @@ if __name__ == '__main__':
     assert sorted(want) == sorted(SPEC), set(want) ^ set(SPEC)
     for i in want:
         draw(i).save(f'{out}/{i}.png', optimize=True)
-        for t in TIERS: draw(i, t).save(f'{out}/{i}_{t}.png', optimize=True)
+        for t in ('aged', 'vintage', 'reserve'): draw(i, t).save(f'{out}/{i}_{t}.png', optimize=True)

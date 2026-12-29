@@ -96,3 +96,19 @@ export function buildOuterStep(stat: THREE.Object3D, cx: number, z: number): voi
   box(stat, 1.9, 0.04, 0.04, STONE_DARK, cx, -0.06, z + 0.51, 0);
   box(stat, 2.04, 0.04, 0.04, STONE_DARK, cx, -0.37, z + 0.84, 0);
 }
+
+/** Two low lanterns on posts at the foot of the tavern's steps (29 Dec: they and the runner show the way to town; a board 'Town' stood here). Low: the
+ * room stays in sight from outside. They stand on the yard's ground, in the room's static batch with the windows' lit glass. */
+export function buildStepLanterns(stat: THREE.Object3D, cx: number, z: number, glass: THREE.Material): void {
+  for (const s of [-1, 1]) {
+    const at = (w: number, h: number, c: Parameters<typeof box>[4], y: number, r = 0): void => void box(stat, w, h, w, c, cx + s * 1.38, y, z + 1.05, r);
+    at(0.36, 0.14, STONE_LIT, -0.67, 0.03);
+    at(0.17, 0.86, BEAM, -0.54, 0.02);
+    at(0.28, 0.07, BEAM, 0.32, 0.02);
+    at(0.22, 0.04, IRON, 0.39);
+    at(0.17, 0.26, glass, 0.43);
+    for (const [dx, dz] of [[-1, -1], [-1, 1], [1, -1], [1, 1]] as const) box(stat, 0.035, 0.27, 0.035, IRON, cx + s * 1.38 + dx * 0.095, 0.42, z + 1.05 + dz * 0.095, 0);
+    cyl(stat, 0.04, 0.2, 0.14, IRON, cx + s * 1.38, 0.69, z + 1.05, 4).rotation.y = Math.PI / 4;
+    at(0.05, 0.06, IRON, 0.82);
+  }
+}

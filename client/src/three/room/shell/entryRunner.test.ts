@@ -2,8 +2,9 @@
 import * as THREE from 'three';
 import { BUILD_CELL, createNewPlayer, createRoom, doorX, doorY, roomAtLevel, type Room } from '@pixel-hotel/shared';
 import { openAnnexRoom } from '../../../../../shared/src/tavernTest.ts';
+import { DOOR_HALF } from './outerDoor.ts';
 import { mergeStatic } from '../mergeStatic.ts';
-import { buildEntryRunner } from './entryRunner.ts';
+import { buildDoorRunner, buildEntryRunner } from './entryRunner.ts';
 
 const start = createNewPlayer();
 const tavern = start.rooms.find(room => room.id === start.tavern.roomId)!;
@@ -50,4 +51,23 @@ describe('woven entrance runner', () => {
       expect(tris).toBeLessThan(600);
     }
   });
+});
+
+it('runs on out of the door, down the steps onto the path, inside the doorway and never in the air', () => {
+  const stat = new THREE.Group();
+  buildDoorRunner(stat, 9, 16);
+  stat.updateMatrixWorld(true);
+  const b = new THREE.Box3().setFromObject(stat, true);
+  expect(b.min.x).toBeGreaterThan(9 - DOOR_HALF);
+  expect(b.max.x).toBeLessThan(9 + DOOR_HALF);
+  expect(b.min.z).toBeCloseTo(16);
+  expect(b.min.y).toBeGreaterThan(-0.65);
+  // Over the sill and every tread (outerDoor.ts buildOuterStep: tops 0.02, -0.02, -0.33 and the path at -0.65) it lies at most 0.04 up.
+  const ray = new THREE.Raycaster();
+  for (const [z, top] of [[0.1, 0.02], [0.4, -0.02], [0.7, -0.33], [1.8, -0.65]] as const) {
+    ray.set(new THREE.Vector3(9, 2, 16 + z), new THREE.Vector3(0, -1, 0));
+    const y = ray.intersectObjects(stat.children)[0]!.point.y;
+    expect(y).toBeGreaterThan(top);
+    expect(y).toBeLessThan(top + 0.04);
+  }
 });

@@ -1,10 +1,10 @@
 // TW-NPC TOWNSFOLK TO YOUR TAVERN, the PURE part (ROADMAP TW-NPC; looks only: no rule, number, SAVE, GameAPI or server change).
-// (1) GUESTS ON THE SQUARE: while your tavern's sign says OPEN, the guests the tavern's own timer is about to let in (TavernView.arrival,
+// (1) GUESTS ON THE SQUARE: while your tavern's lanterns burn (open), the guests the tavern's own timer is about to let in (TavernView.arrival,
 //     read-only, the same picture as the land road's walkers, realm/roadFolkPlan.ts) walk from a town way in (the south arch or the hotel
 //     side) to your tavern's door and go in. Their id is the id the guest gets inside, so the look matches the guest you then find in the
 //     tavern. Nothing is decided here: the timer, the guest rate and the money stay the rule's. Never more than TW_WALKERS_MAX at once,
 //     never more than the places the rule could still fill.
-// (2) A PASSER-BY AT THE CLOSED DOOR: while the sign says CLOSED, now and then a townsperson walks up to the door, reads the sign, shrugs
+// (2) A PASSER-BY AT THE CLOSED DOOR: while they are dark (closed), now and then a townsperson walks up to the door, looks at the dark lanterns, shrugs
 //     and walks on. Pure in (seed, count): no rng, no clock.
 import { roadGroupLook, type RoadTavern } from '../realm/roadFolkPlan.ts';
 import { critterHash } from '../realm/critterPlan.ts';
@@ -39,7 +39,7 @@ export const TW_PEEK_READ_MS = 2_800;
 /** A passer-by only says its line while you are this near (px): far away the bubble would only take one of the three on screen. */
 export const TW_PEEK_HEAR_PX = 12 * 32;
 /** What a passer-by says at the closed door (calm, never a push to open). */
-export const TW_PEEK_LINES: readonly string[] = ['Closed. Another time, then.', 'Shut today? I will come back.', 'Hm, the sign says closed.', 'Next time, maybe.', 'Closed... I smelled the stew from the arch.'];
+export const TW_PEEK_LINES: readonly string[] = ['Closed. Another time, then.', 'Shut today? I will come back.', 'Hm, the lanterns are out.', 'Next time, maybe.', 'Closed... I smelled the stew from the arch.'];
 
 /** A guest group's walk on the square: the ids (= the guests' look seeds), and how far along each one starts (ms of walking skipped, 0 = at the way in). */
 export interface GuestWalk {

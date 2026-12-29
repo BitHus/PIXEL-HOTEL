@@ -1,1 +1,0 @@
-- The aquarium is all new: heavy oak and iron, clear water, waving plants and rising bubbles, with your own fish in it. And there are four more to make at the Workshop: a bowl on a stool, a porthole for the wall, a tall column and a long tank for five fish.

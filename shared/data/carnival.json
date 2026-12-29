@@ -9,7 +9,6 @@
   "arrival": { "col": 2, "row": 7 },
   "exit": { "col": 0, "row": 6, "w": 1, "h": 2 },
   "gate": { "col": 5, "row": 6 },
-  "sign": { "col": 4, "row": 5 },
   "fences": [
     { "col": 5, "row": 0 },
     { "col": 5, "row": 8 }
@@ -24,8 +23,7 @@
     { "id": "carnival_booth", "name": "Game booth", "w": 3, "d": 2 },
     { "id": "carnival_prize_booth", "name": "Prize booth", "w": 4, "d": 2 },
     { "id": "carnival_fence", "name": "Fair fence", "w": 1, "d": 6 },
-    { "id": "carnival_gate", "name": "Fair gate", "w": 1, "d": 2 },
-    { "id": "carnival_sign", "name": "Gate sign", "w": 1, "d": 1 }
+    { "id": "carnival_gate", "name": "Fair gate", "w": 1, "d": 2 }
   ],
   "booths": [
     { "id": "darts", "game": "darts", "name": "Three Darts", "keeper": "Wren", "blurb": "Three darts at the board. Swipe up to throw.", "col": 7, "row": 1, "tent": ["crimson", "cream"], "open": true },

@@ -1,5 +1,5 @@
 // L2c: the invisible tap boxes of the carnival grounds (the stalls3d.ts pattern): one box over each game tent, the prize tent and the
-// gate with its hour sign. A tap ray that hits one names what was tapped; nothing here draws. No rules.
+// gate. A tap ray that hits one names what was tapped; nothing here draws. No rules.
 import * as THREE from 'three';
 import { CARNIVAL, CARNIVAL_BOOTHS, CARNIVAL_PRIZE_BOOTH_ID, carnivalBoothRect, type CarnivalScene } from '@pixel-hotel/shared';
 import { U } from '../kit.ts';
@@ -30,9 +30,8 @@ export function buildBoothHits(_scene: CarnivalScene): BoothHits {
     const r = carnivalBoothRect(id)!;
     add(id === CARNIVAL_PRIZE_BOOTH_ID ? { kind: 'prizes' } : { kind: 'booth', id }, r.x / U, r.y / U, r.w / U, r.h / U, TALL[id] ?? 2.9);
   }
-  // The gate (both leaves and the arch) and the hour sign beside it.
+  // The gate (both leaves and the arch): shut, it says when the fair opens.
   add({ kind: 'gate' }, CARNIVAL.gate.col + 0.2, CARNIVAL.gate.row - 0.3, 0.6, 2.6, 2.8);
-  add({ kind: 'gate' }, CARNIVAL.sign.col - 0.3, CARNIVAL.sign.row + 0.3, 1.6, 0.4, 1.9);
   // The big tent behind the rope: a tap answers too.
   add({ kind: 'tent' }, BIG_TENT.x - BIG_TENT.r, BIG_TENT.z - BIG_TENT.r, 2 * BIG_TENT.r, 2 * BIG_TENT.r, BIG_TENT.h * 0.8);
   return {

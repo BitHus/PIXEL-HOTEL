@@ -108,7 +108,7 @@ export class PanScene3d extends CloseLook3d {
   constructor(scene: THREE.Scene) {
     super('panSet', panView, 1.75);
     // The room's steam puffs are balls for a view from far away; the pan has its own steam.
-    this.away = (o) => o.name === 'wordSign' || o.name === 'particles3d';
+    this.away = (o) => o.name === 'particles3d';
     this.mood = { white: 0.55, lamp: 0.55, sky: 0.8, fill: 0.95 };
     const time = { value: 0 };
     this.wall = panWall(time);

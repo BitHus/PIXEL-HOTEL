@@ -1,6 +1,6 @@
 // THE GARDEN GATE ON THE LAND (owner 23 Dec: no little houses on your land): the way back to the tavern is a low gate that stands ajar in a
-// bit of picket fence, with a name board on a post and one small lantern. No wall, no roof: nothing hides the avatar, so nothing has to
-// fade. Original code-built geometry in cell units. DRAW CALLS: four (one vertex-coloured mesh, the lantern's glow, the board, the light mat).
+// bit of picket fence, with one small lantern (its name board went on 29 Dec). No wall, no roof: nothing hides the avatar, so nothing has to
+// fade. Original code-built geometry in cell units. DRAW CALLS: three (one vertex-coloured mesh, the lantern's glow, the light mat).
 // Where it stands is pure: gardenGatePlan.ts.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -18,7 +18,6 @@ const EMBER = rampHex('ember');
 /** The picket tops over the ground (cells): the arrival's birds sit here (realmArrivalPlan.ts). */
 export const FENCE_TOP = 0.78;
 const POST_H = 1.05;
-const BOARD = { w: 1.9, h: 0.475, x: -1.5, y: 1.55 };
 
 type Parts = THREE.BufferGeometry[];
 
@@ -36,41 +35,6 @@ function box(parts: Parts, w: number, h: number, d: number, m: THREE.Matrix4, co
 const at = (x: number, y: number, z: number, ry = 0, rz = 0): THREE.Matrix4 =>
   new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, ry, rz, 'YXZ')).setPosition(x, y, z);
 
-/** The name board: a plank with the tavern's name (canvas texture, nearest filter, the page font). */
-function signTexture(name: string): THREE.CanvasTexture {
-  const W = 256;
-  const H = 64;
-  const c = document.createElement('canvas');
-  c.width = W;
-  c.height = H;
-  const g = c.getContext('2d')!;
-  g.fillStyle = WOOD[1]!;
-  g.fillRect(0, 0, W, H);
-  g.fillStyle = WOOD[2]!;
-  g.fillRect(4, 4, W - 8, H - 8);
-  const font = (typeof getComputedStyle === 'function' ? getComputedStyle(document.body).getPropertyValue('--font').trim() : '') || 'monospace';
-  let size = 34;
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.font = `bold ${size}px ${font}`;
-  const fit = W - 24;
-  const w = g.measureText(name).width;
-  if (w > fit) {
-    size = Math.max(12, Math.floor((size * fit) / w));
-    g.font = `bold ${size}px ${font}`;
-  }
-  g.fillStyle = WOOD[0]!;
-  g.fillText(name, W / 2 + 2, H / 2 + 3);
-  g.fillStyle = EMBER[4]!;
-  g.fillText(name, W / 2, H / 2 + 1);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.magFilter = THREE.NearestFilter;
-  t.minFilter = THREE.LinearFilter;
-  t.generateMipmaps = false;
-  return t;
-}
-
 export interface GardenGate {
   group: THREE.Group;
   picks: WayPick[];
@@ -79,8 +43,8 @@ export interface GardenGate {
   dispose(): void;
 }
 
-/** Builds the gate for this land, in world cell coordinates. `name` is the board's text. */
-export function createGardenGate(plan: GatePlan, name: string, cut: CutUniforms): GardenGate {
+/** Builds the gate for this land, in world cell coordinates. */
+export function createGardenGate(plan: GatePlan, cut: CutUniforms): GardenGate {
   const group = new THREE.Group();
   group.name = 'realm-garden-gate';
   const solid: Parts = [];
@@ -114,9 +78,6 @@ export function createGardenGate(plan: GatePlan, name: string, cut: CutUniforms)
       box(solid, 0.25, 0.08, 0.25, at(dx + Math.sign(dx) * 0.5, y + 0.94, 0), WOOD[3]!);
     }
   });
-  // The name board on its own post behind the fence, read from both sides.
-  box(solid, 0.16, BOARD.y + 0.36, 0.16, at(BOARD.x, (BOARD.y + 0.36) / 2, -0.2), WOOD[2]!);
-  box(solid, BOARD.w + 0.1, BOARD.h + 0.1, 0.08, at(BOARD.x, BOARD.y, -0.08), WOOD[1]!);
   // The lantern stands on the right gate post.
   box(solid, 0.2, 0.05, 0.2, at(0.56, POST_H + 0.12, 0), STONE[0]!);
   box(glow, 0.15, 0.2, 0.15, at(0.56, POST_H + 0.24, 0), EMBER[4]!);
@@ -132,11 +93,7 @@ export function createGardenGate(plan: GatePlan, name: string, cut: CutUniforms)
   body.castShadow = true;
   body.receiveShadow = true;
   const lamp = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
-  const tex = signTexture(name);
-  const front = new THREE.PlaneGeometry(BOARD.w, BOARD.h).translate(BOARD.x, BOARD.y, -0.035);
-  const back = new THREE.PlaneGeometry(BOARD.w, BOARD.h).rotateY(Math.PI).translate(BOARD.x, BOARD.y, -0.125);
-  const board = merged([front, back], new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 }));
-  group.add(body, merged(glow, lamp), board);
+  group.add(body, merged(glow, lamp));
   const own = group.children.map((o) => (o as THREE.Mesh).material as THREE.Material);
   for (const m of own) withCut(m, cut, false);
   const mat = matsMesh([gateMat(plan)]); // the shared mat material: never disposed here, its geometry goes with the group's
@@ -147,13 +104,12 @@ export function createGardenGate(plan: GatePlan, name: string, cut: CutUniforms)
   });
   return {
     group,
-    picks: [pick(-0.75, 0.75, POST_H + 0.4), pick(BOARD.x - BOARD.w / 2, BOARD.x + BOARD.w / 2, BOARD.y + BOARD.h / 2)],
+    picks: [pick(-0.75, 0.75, POST_H + 0.4)],
     setGlow(k): void {
       lamp.color.setScalar(0.35 + 0.65 * Math.max(0, Math.min(1, k)));
     },
     dispose(): void {
       group.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
-      tex.dispose();
       for (const m of own) m.dispose();
     },
   };

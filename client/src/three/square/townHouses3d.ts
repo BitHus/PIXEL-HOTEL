@@ -10,6 +10,7 @@
 // (townFade3d.ts). TRIANGLES: flat things are PLATES (2), small pieces against a wall OPEN boxes (8); a house is about 300 to 400.
 // Original code-built art, Endesga palette names only. No rules here: a house is a blocking data piece; only the tavern has a door.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { backLife } from './townBacks3d.ts';
 import { pictureOf, pictureWindow } from './townPictures3d.ts';
 import { chimneyKind, TAVERN_SMOKE_SCALE, TOWN, TOWN_LANDMARKS, townFacades, type FacadeLook, type PaletteName, type ShopSign, type TownBuilding } from '@pixel-hotel/shared';
@@ -207,13 +208,15 @@ function shopSign(p: THREE.Object3D, x: number, front: number, kind: ShopSign): 
   hangingThing(p, x, y, zc, kind);
 }
 
-/** SQ5 YOUR TAVERN'S FRONT (docs/PLAN-SQUARE-POLISH.md SQ5): where the two word boards of the front stand, in the house's own frame
- * (x along the front from its middle, z out of the front plane, y = the board's middle). The words themselves are planes of the stall
- * sign atlas (stalls3d.ts, one draw call); the wooden backs are built here. */
-// The plaque HANGS from the eave's front edge (out 0.36, the eave stands 0.3 out): flat on the wall the eave hid it from the town camera.
-export const TAVERN_PLAQUE = { x: 0, y: 2.22, out: 0.36, w: 2.08, h: 0.52 } as const;
-/** The OPEN / CLOSED board hangs on an iron arm, on the left corner over the beer-garden table (never over a walkway). */
-export const TAVERN_BOARD = { x: -2.34, y: 1.6, out: 0.62, w: 1.12, h: 0.28 } as const;
+/** YOUR TAVERN'S LANTERNS say whether it is open (29 Dec: no word boards): a big one on an iron arm out of the left corner, over the beer-garden table
+ * (never over a walkway), and one either side of the door. Lit = open, dark = closed. The cages are built here; their glass is one small mesh of
+ * the stalls (stalls3d.ts), because it changes. [x along the front, y of the glass's foot, z out of the front plane, width, height], house frame. */
+const TAVERN_LAMP = { x: -2.34, y: 1.2, out: 0.62, w: 0.3, h: 0.38 } as const;
+const DOOR_LAMP = { x: 0.98, y: 1.08 } as const;
+const TAVERN_GLASS: readonly (readonly [number, number, number, number, number])[] = [
+  [TAVERN_LAMP.x, TAVERN_LAMP.y, TAVERN_LAMP.out, TAVERN_LAMP.w, TAVERN_LAMP.h],
+  ...[-1, 1].map((s) => [s * DOOR_LAMP.x, DOOR_LAMP.y + 0.03, 0.24, 0.14, 0.24] as const),
+];
 
 /** A chunky barrel lying along x (the hanging sign) or standing (`up`): two open tubes that bulge at the middle, a dark hoop round the
  * bulge and ONE lid (the top of a standing cask, the +x end of the lying sign: the end the town camera sees). About 42 triangles. */
@@ -256,7 +259,7 @@ function tavernGable(p: THREE.Object3D, h: HouseDims, look: FacadeLook, snow: bo
     poly(p, wood, [[s * lx, low + 0.05, out + 0.01], [s * lx, low + 0.05, zAt(low)], [s * lx, low - 0.16, zAt(low)], [s * lx, low - 0.16, out + 0.01]], [s, 0, 0]);
   }
   painted(poly(p, plasterOf(look), [[-lx + 0.12, low - 0.12, front], [lx - 0.12, low - 0.12, front], [0, peak - 0.05, front]], [0, 0, 1]), 'plaster');
-  // The tie beam over the plaque, the ridge beam with its head.
+  // The tie beam, the ridge beam with its head.
   openBox(p, lx * 2 - 0.1, 0.15, 0.14, wood, 0, low - 0.16, front + 0.06);
   if (snow) littleSnow(p, 0, out + 0.04, zAt(peak) - 0.05, lx, peak + 0.02, low, { small: false, lobe: 1, thick: 0.17, mid: mx / lx, notch: 0.7, tip: 0.86, yAt: (u) => (u < mx ? peak + ((mid + 0.05 - peak) * u) / mx : mid + 0.05 + ((low - mid - 0.05) * (u - mx)) / (lx - mx)) + 0.03 });
   else shell(p, 0.17, 0.13, out - zAt(peak) + 0.1, look.ridge, 0, peak - 0.02, (out + zAt(peak)) / 2);
@@ -281,7 +284,7 @@ function tavernFoot(p: THREE.Object3D, h: HouseDims): void {
 }
 
 /** YOUR TAVERN's front: the landmark of the town (SQ5). A stone plinth, an arched door with one leaf open on the warm room, a fanlight,
- * lanterns either side, the name plaque over the door, the OPEN / CLOSED board on its iron arm, a bench and two casks
+ * lanterns either side and a big one on an iron arm (lit while you are open), a bench and two casks
  * by the wall, flower boxes under the upper windows and a flagstone DOORSTEP (4 x 2 cells, the plaza's stone) out to the street. */
 function tavernFront(p: THREE.Object3D, w: number, wallH: number, front: number): void {
   const t = front + 0.03;
@@ -324,28 +327,23 @@ function tavernFront(p: THREE.Object3D, w: number, wallH: number, front: number)
   // The step: a stone tread at the door and a wider one under it, out over the doorstep flags.
   openBox(p, 1.5, 0.05, 0.5, 'tan', 0, 0, front + 0.25);
   openBox(p, 1.2, 0.04, 0.26, 'sand', 0, 0.05, front + 0.13);
-  // Lanterns either side of the door, the name plaque over it on a walnut board with gold corner studs.
-  for (const s of [-1, 1]) wallLantern(p, s * 0.98, 1.08, front);
+  // Lanterns either side of the door (the cages; the light: tavernGlass below).
+  for (const s of [-1, 1]) wallLantern(p, s * DOOR_LAMP.x, DOOR_LAMP.y, front, false);
   // 21 Dec BRAND (one tavern front through the chain): the ONE crimson banner beside the door, as on the title, the land and the map.
   // 24 DEC: on a rod, its foot cut to a point (a flat red plate read as a second door).
   openBox(p, 0.5, 0.05, 0.08, 'walnut', 1.5, 1.2, front + 0.09);
   scallop(p, 'crimson', 1.3, 1.2, 1.7, 1.2, front + 0.1, 0.6, 0.82, 1);
   plate(p, 0.14, 0.14, 'gold', 1.5, 0.78, front + 0.106).rotation.z = Math.PI / 4;
-  const P = TAVERN_PLAQUE;
-  openBox(p, P.w + 0.14, P.h + 0.14, 0.06, 'walnut', P.x, P.y - P.h / 2 - 0.07, front + P.out - 0.035);
-  for (const s of [-1, 1]) {
-    plate(p, 0.04, 0.16, 'night', P.x + s * 0.8, P.y + P.h / 2 + 0.06, front + P.out - 0.035);
-    for (const yy of [-1, 1]) plate(p, 0.06, 0.06, 'gold', P.x + s * (P.w / 2 + 0.03), P.y + yy * (P.h / 2 + 0.03) - 0.03, front + P.out - 0.003);
-  }
-  // The OPEN / CLOSED board on two chains under an iron arm with a brace, out of the left corner.
-  const B = TAVERN_BOARD;
-  const armY = B.y + B.h / 2 + 0.2;
-  openBox(p, 0.06, 0.06, B.out + 0.22, 'night', B.x, armY, front + (B.out + 0.22) / 2);
-  const brace = plate(p, 0.05, 0.5, 'night', B.x, armY - 0.36, front + 0.2, 'x+');
+  // The big lantern on a chain under an iron arm with a brace, out of the left corner.
+  const B = TAVERN_LAMP;
+  const [lampTop, armY, lz] = [B.y + B.h, B.y + B.h + 0.36, front + B.out];
+  openBox(p, 0.07, 0.07, B.out + 0.16, 'night', B.x, armY, front + (B.out + 0.16) / 2);
+  const brace = plate(p, 0.06, 0.5, 'night', B.x, armY - 0.36, front + 0.2, 'x+');
   brace.rotation.x = -0.72;
-  for (const s of [-1, 1]) plate(p, 0.03, 0.2, 'night', B.x + s * 0.34, B.y + B.h / 2, front + B.out);
-  openBox(p, 0.74, 0.04, 0.04, 'night', B.x, armY - 0.01, front + B.out);
-  openBox(p, B.w + 0.08, B.h + 0.08, 0.04, 'walnut', B.x, B.y - B.h / 2 - 0.04, front + B.out);
+  openBox(p, 0.05, 0.2, 0.05, 'night', B.x, lampTop + 0.17, lz);
+  cone(p, 0.32, 0.22, 'night', B.x, lampTop, lz, 4);
+  openBox(p, B.w + 0.1, 0.06, B.w + 0.1, 'night', B.x, B.y - 0.06, lz);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) openBox(p, 0.05, B.h, 0.05, 'night', B.x + sx * (B.w / 2), B.y, lz + sz * (B.w / 2));
   // Ground-floor windows, upper windows with shutters and flower boxes.
   for (const sx of [-w / 2 + 0.7, w / 2 - 0.7]) windowAt(p, sx, 0.75, t, 0.7, 0.6, glass, null, 'walnut', false);
   for (const sx of [-w / 4, w / 4]) {
@@ -366,15 +364,13 @@ function tavernFront(p: THREE.Object3D, w: number, wallH: number, front: number)
   painted(plate(p, 4.0, deep, tint('silver', 'tan', 0.3), 0, 0.014, z0 + deep / 2, 'y'), 'stone');
 }
 
-/** SQ5: the world pose of one of the tavern front's word boards (TAVERN_PLAQUE / TAVERN_BOARD): its middle and its turn (radians). */
-export function tavernBoardPose(b: TownBuilding, which: 'plaque' | 'board'): { x: number; y: number; z: number; yaw: number; w: number; h: number } {
+/** The glass of the tavern's three lanterns, in the town (one geometry: stalls3d.ts lights it or leaves it dark). */
+export function tavernGlass(b: TownBuilding): THREE.BufferGeometry {
   const h = dims(b, false);
-  const s = which === 'plaque' ? TAVERN_PLAQUE : TAVERN_BOARD;
-  const lx = s.x;
-  const lz = h.D / 2 + s.out + (which === 'board' ? 0.03 : 0);
-  const cos = Math.cos(h.yaw);
-  const sin = Math.sin(h.yaw);
-  return { x: b.col + b.w / 2 + lx * cos + lz * sin, y: s.y, z: b.row + b.d / 2 - lx * sin + lz * cos, yaw: h.yaw, w: s.w, h: s.h };
+  const parts = TAVERN_GLASS.map(([x, y, z, w, tall]) => new THREE.BoxGeometry(w, tall, w).translate(x, y + tall / 2, h.D / 2 + z));
+  const g = mergeGeometries(parts)!;
+  for (const q of parts) q.dispose();
+  return g.rotateY(h.yaw).translate(b.col + b.w / 2, 0, b.row + b.d / 2);
 }
 
 /** The ground floor's build on a wall plane z (`len` long): STONE (silver with a few darker blocks) or BRICK (red with mortar courses

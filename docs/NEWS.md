@@ -1,3 +1,8 @@
+- The aquarium is all new: heavy oak and iron, clear water, waving plants and rising bubbles, with your own fish in it. And there are four more to make at the Workshop: a bowl on a stool, a porthole for the wall, a tall column and a long tank for five fish.
+- 29 Dec (local). Riveted copper plates for your wall and an old garden floor with moss and clover, both drawn new.
+- 29 Dec (local). The word boards are gone. A runner and two lanterns lead out to town, a round rug lies at your own door, lit lanterns mean the tavern is open, and a pickaxe and a stone lantern mark the mine and the crypt on your land.
+- 29 Dec (local). Tap the shut carnival gate to hear when it opens.
+- 30 Dec (local). Aged drinks show their age in the metal of the mug or cup: bronze for aged, silver for vintage, gold for reserve; porridge and smoked dace have a better picture.
 - 29 Dec (local). Open Furniture sets in the Workshop to preview each piece and see what you still need.
 - 29 Dec (local). A new thing in the bag wears a small gold dot in the corner; the word no longer lies over the picture.
 - 29 Dec (local). Beer comes in a real tankard: iron bands and thick foam over the rim, for all twelve beers; ciders and warm drinks come in a wooden mug with a big window. Thirteen more stews and fish dishes have a clear picture of their own.
