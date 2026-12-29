@@ -30,6 +30,9 @@
 }
 .buy-band .hang-tag { align-self: center; margin-top: 0; }
 .buy-band .buy-have { flex: 1 1 120px; }
+.buy-quantities { display: flex; align-items: center; gap: 8px; }
+.buy-quantities .btn { min-width: 44px; min-height: 44px; }
+.buy-quantities .btn[aria-pressed="true"] { outline: 2px solid var(--ui-cream, #ead4aa); }
 
 /* Tiles: what you have is a plain line in the card's own column, never a badge over the picture. */
 #ui .tile-hub .shop-card.hub-card .shop-card-own {

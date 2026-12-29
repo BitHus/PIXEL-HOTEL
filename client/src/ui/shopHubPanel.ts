@@ -1,8 +1,7 @@
 // THE CATALOG AS A TILE HUB (UI-HUB, owner 4 Dec): the Catalog opens on big picture tiles (2 per row on a phone) instead of a tab row.
 // A tile is a category from shared/data/shopHub.json (shared/src/shopHub.ts builds the tree: every sellable thing in exactly one leaf,
-// empty tiles hidden, counts); a tap opens its sub-page (sub-tiles or the item cards) with a Back chip and the path. A tap on a thing
-// only PICKS it: the info bar at the foot names it (rank colour), explains it in one line and shows the price and what you own, with
-// Back and Buy beside it. Buy runs the SAME hooks as the old tab view (catalogPanel.ts), so every buy still asks first (confirmBuy).
+// empty tiles hidden, counts); a tap opens its sub-page (sub-tiles or the item cards) with a Back chip and the path.
+// Loose goods open the same confirmation as a stall. Room styles keep the trial bar.
 // Packs: a pack tile opens that pack's full card (everything inside and the rank odds, the fairness rule) before Buy can be pressed.
 // Escape / Back = one step back (picked thing, then one level, then the panel closes). It opens on its first page every time (18 Dec).
 // The old tab view stays the fallback (?shophub=0) until the tester has seen this one; both give a CatalogPanel.
@@ -263,7 +262,7 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
       onPick: () => pick(g),
     });
 
-  /** One thing as a card, in the one order (R21-GT-3): picture, name, price (or Owned), what you have. A tap picks it; Buy is in the info bar. */
+  /** One thing as a card, in the one order (R21-GT-3): picture, name, price (or Owned), what you have. A tap opens the purchase card. */
   const goodCard = (g: HubGood): HTMLElement => {
     const has = isOwned(g);
     const poor = !has && purse(g) < g.price;
@@ -273,7 +272,8 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
     c.dataset.id = g.id; // FIRST HOUR 18 DEC: the decorate step marks the candle stand by its id
     // T13B-4: the guide's decorate step marks a wall piece inside the catalog (game/guideFocus.ts panelMarkSelectors).
     if (g.kind === 'furniture' && getFurnitureType(g.id).wall === true) c.dataset.wall = '1';
-    c.setAttribute('aria-pressed', String(picked?.key === g.key));
+    if (g.kind === 'style') c.setAttribute('aria-pressed', String(picked?.key === g.key));
+    else c.setAttribute('aria-haspopup', 'dialog');
     if (g.rank !== null) {
       setRank(c, g.id);
       if (anyItemIconUrl(g.id) !== null) tipItem(c, g.id);
@@ -287,7 +287,7 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
     const n = has ? '' : haveShort(ownCount(g), placedCount(g));
     c.appendChild(el('span', 'shop-card-own', n));
     c.setAttribute('aria-label', has ? `${g.name}, owned` : `${g.name}, ${g.price}${n ? `, ${n.toLowerCase()}` : ''}`);
-    c.addEventListener('click', () => pick(g));
+    c.addEventListener('click', () => g.kind === 'style' ? pick(g) : buy(g));
     return c;
   };
 
