@@ -1,3 +1,4 @@
+- 29 Dec (local). The mine is calm: no more fighting. Rocks rustle, and ten kinds of insects crawl out: hold the net, tap one and walk up calmly. The Book has an Insects page, and a Bug Jar shows your best catch in the tavern. A great stone lies on the ladder of depth 5 and 10, and the rock around the cave is quiet now.
 - 29 Dec (local). A real fieldstone fireplace burns in your tavern: an oak mantel with two copper pans, a kettle over the flames, a pile of logs and a short chimney.
 - 29 Dec (local). Ten dishes look good enough to eat, on the table and in your bag: pumpkin pie, soup in a loaf, grilled perch, a castle pie and more. The cheese board has a real cut wheel, and every ore in the mine has its own rock that splits in two before it breaks.
 - 29 Dec (local). New animals with their own way of moving: a striped tom in your tavern, a pack donkey in town, a grey wolfhound on its rounds, an otter on the river bank and a badger on the hidden trail.
