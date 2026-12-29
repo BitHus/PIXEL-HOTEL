@@ -599,6 +599,11 @@ export type PourResult =
   | { empty: false; state: GameState; guestId: number; item: MaterialId; standUid: number | null; slot: number | null; /** 3e: a dish came from this stash slot. */ stash?: { pieceUid: number; slot: number }; /** D22: this pour filled a PITCHER for these guests (the first = guestId); its mugs are the last ones on the tray. Absent = one mug. */ pitcher?: number[] }
   | { empty: true; state: GameState; guestId: number; item: MaterialId };
 
+/** Record even trip zero when stock actually leaves a tap or stash. A bare pickUpOrder moves no stock. */
+function stockTrip(t: TavernState) {
+  return { trip: t.trip ?? 0, ...tripOnLoad(t) };
+}
+
 /**
  * At the bar (step T1): the player takes the next order. A dish is picked up as before (pickUpOrder). A DRINK is poured: one mug comes off
  * the first tap that holds it and is in the player's hands. If no tap holds it (the player unloaded it after the order) nothing is
@@ -613,7 +618,7 @@ export function pourOrder(state: GameState, pick?: { standUid: number; slot: num
     if (!plate) return { empty: true, state: withTavern(state, { ...noteNightRanOut(state.tavern, n.item, 'stash'), serveQueue: n.queue.slice(1) }), guestId: n.guestId, item: n.item };
     // 2.7: the last plate of that dish left the stash during a night: the card says it ran out.
     const noted = platesInStash(plate.stash, n.item) <= 0 ? { ...state, tavern: noteNightRanOut(state.tavern, n.item, 'stash') } : state;
-    const r = pickUpOrder(withTavern(noted, { stash: plate.stash }))!;
+    const r = pickUpOrder(withTavern(noted, { stash: plate.stash, trip: noted.tavern.trip ?? 0 }))!;
     return { empty: false, state: r.state, guestId: r.guestId, item: r.item, standUid: null, slot: null, stash: { pieceUid: plate.from.pieceUid, slot: plate.from.slot } };
   }
   const picked = pick ? tapOf(state.tavern.taps, pick.standUid, pick.slot) : undefined;
@@ -626,12 +631,12 @@ export function pourOrder(state: GameState, pick?: { standUid: number; slot: num
     const jugTaps = setTap(state.tavern.taps, { ...tap, mugs: tap.mugs - jug.length });
     const jugNoted = mugsOnTaps(jugTaps, n.item) <= 0 ? { ...state, tavern: noteNightRanOut(state.tavern, n.item, 'tap') } : state;
     const queue = n.queue.filter((id) => !jug.includes(id));
-    return { empty: false, state: withTavern(jugNoted, { ...tripOnLoad(state.tavern), taps: jugTaps, serveQueue: queue, tray: [...state.tavern.tray, ...pitcherMugs(n.item, jug.length, groupId)] }), guestId: n.guestId, item: n.item, standUid: tap.standUid, slot: tap.slot, pitcher: jug };
+    return { empty: false, state: withTavern(jugNoted, { ...stockTrip(state.tavern), taps: jugTaps, serveQueue: queue, tray: [...state.tavern.tray, ...pitcherMugs(n.item, jug.length, groupId)] }), guestId: n.guestId, item: n.item, standUid: tap.standUid, slot: tap.slot, pitcher: jug };
   }
   const taps = setTap(state.tavern.taps, { ...tap, mugs: tap.mugs - 1 });
   // 2.7: the last mug of that drink left the taps during a night: the card says it ran dry.
   const noted = mugsOnTaps(taps, n.item) <= 0 ? { ...state, tavern: noteNightRanOut(state.tavern, n.item, 'tap') } : state;
-  return { empty: false, state: withTavern(noted, { ...tripOnLoad(state.tavern), taps, serveQueue: n.queue.slice(1), tray: [...state.tavern.tray, { item: n.item }] }), guestId: n.guestId, item: n.item, standUid: tap.standUid, slot: tap.slot };
+  return { empty: false, state: withTavern(noted, { ...stockTrip(state.tavern), taps, serveQueue: n.queue.slice(1), tray: [...state.tavern.tray, { item: n.item }] }), guestId: n.guestId, item: n.item, standUid: tap.standUid, slot: tap.slot };
 }
 
 /** The guestId of a pour nobody is queued for (guests have ids below 0). */
@@ -643,7 +648,7 @@ export function pourAhead(state: GameState, standUid: number, slot: number): (Po
   if (!tap || tap.mugs < 1 || state.tavern.tray.length >= trayMaxFor(state)) return null;
   const taps = setTap(state.tavern.taps, { ...tap, mugs: tap.mugs - 1 });
   const noted = mugsOnTaps(taps, tap.drink) <= 0 ? { ...state, tavern: noteNightRanOut(state.tavern, tap.drink, 'tap') } : state;
-  return { empty: false, state: withTavern(noted, { ...tripOnLoad(state.tavern), taps, tray: [...state.tavern.tray, { item: tap.drink }] }), guestId: NO_GUEST, item: tap.drink, standUid, slot };
+  return { empty: false, state: withTavern(noted, { ...stockTrip(state.tavern), taps, tray: [...state.tavern.tray, { item: tap.drink }] }), guestId: NO_GUEST, item: tap.drink, standUid, slot };
 }
 
 /** Forgets the serve queue (the orders stay open). Mugs already on the tray stay there (tray.ts returnTray puts them back). */

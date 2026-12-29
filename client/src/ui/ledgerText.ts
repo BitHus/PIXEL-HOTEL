@@ -7,6 +7,7 @@ import { tierLabel } from './caskText.ts';
 export interface LedgerRow {
   rackUid: number;
   upstairs?: boolean;
+  packed?: boolean;
   slot: number;
   drink: MaterialId;
   mugs: number;
@@ -34,14 +35,15 @@ export function ledgerTime(ms: number): string {
   return `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}`;
 }
 
-export function cellarLedger(casks: readonly Cask[], caps: Readonly<Record<number, CaskCap>>, now: number, room: Pick<Room, 'kind' | 'plants'> | null, guests: TavernView['guests'], skills?: Bonuses, cellarItems?: readonly { uid: number }[]): Ledger {
+export function cellarLedger(casks: readonly Cask[], caps: Readonly<Record<number, CaskCap>>, now: number, room: Pick<Room, 'kind' | 'plants'> | null, guests: TavernView['guests'], skills?: Bonuses, cellarItems?: readonly { uid: number }[], bagItems: readonly { uid: number }[] = []): Ledger {
   const rows = casks.map((c): LedgerRow => {
     const cap = caps[c.rackUid] ?? 'vintage';
     const tier = caskTier(c, now, cap, skills);
     const nextInMs = nextTierInMs(c.drink, Math.max(0, now - c.startedAt), cap, skills);
     const best = nextInMs === 0;
-    const upstairs = cellarItems !== undefined && !cellarItems.some(i => i.uid === c.rackUid);
-    return { rackUid: c.rackUid, upstairs, slot: c.slot, drink: c.drink, mugs: c.mugs, tier, best, nextInMs, say: best ? 'Ready' : `${tierLabel(NEXT[tier] ?? cap)} in ${ledgerTime(nextInMs)}` };
+    const packed = bagItems.some(i => i.uid === c.rackUid);
+    const upstairs = !packed && cellarItems !== undefined && !cellarItems.some(i => i.uid === c.rackUid);
+    return { rackUid: c.rackUid, upstairs, packed, slot: c.slot, drink: c.drink, mugs: c.mugs, tier, best, nextInMs, say: best ? 'Ready' : `${tierLabel(NEXT[tier] ?? cap)} in ${ledgerTime(nextInMs)}` };
   }).sort((a, b) => a.nextInMs - b.nextInMs || a.rackUid - b.rackUid || a.slot - b.slot);
   const plants = room?.kind === 'cellar' ? plantList(room as Room).map((p) => p.plant) : null;
   const ripe = plants?.filter((p) => p.readyAt <= now).length ?? 0;
@@ -53,7 +55,7 @@ export function cellarLedger(casks: readonly Cask[], caps: Readonly<Record<numbe
 }
 
 export function rowName(r: LedgerRow): string {
-  return `${r.mugs} × ${getMaterialType(r.drink).name}${r.upstairs ? ' · Go upstairs' : ''}`;
+  return `${r.mugs} × ${getMaterialType(r.drink).name}${r.packed ? ' · In bag' : r.upstairs ? ' · Go upstairs' : ''}`;
 }
 
 export function bedsLine(b: NonNullable<Ledger['beds']>): string {

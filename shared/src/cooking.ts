@@ -98,10 +98,14 @@ export function startCook(state: GameState, stoveUid: number, food: string, qty:
   if (!knowsRecipe(state.player, food) || !placedStove(state, stoveUid) || cookOf(state.tavern.cooks, stoveUid)) return null;
   const type = getFoodType(food);
   const used: Partial<Record<MaterialId, number>> = {};
-  for (const [id, n] of Object.entries(batchInputs(type, qty)) as [MaterialId, number][]) used[id] = -n;
+  const inputs = batchInputs(type, qty);
+  for (const [id, n] of Object.entries(inputs) as [MaterialId, number][]) {
+    if ((state.player.materials[id] ?? 0) < n) return null;
+    used[id] = -n;
+  }
   // Thrifty cook: a unit of the inputs is kept with the skill's chance (only with an rng and the skill).
   const b = bonusesOf(state.player);
-  const kept = rng ? inputsKept(batchInputs(type, qty), b, rng) : {};
+  const kept = rng ? inputsKept(inputs, b, rng) : {};
   for (const [id, n] of Object.entries(kept)) used[id as MaterialId] = (used[id as MaterialId] ?? 0) + n;
   const paid = applyChange(state, { reason: 'cook', materials: used, note: `cooking ${qty} x ${food}` }, at);
   const bonus = prepBonus(state.items, state.rooms.find((r) => r.id === state.items.find((i) => i.uid === stoveUid)?.roomId), stoveUid, b);
