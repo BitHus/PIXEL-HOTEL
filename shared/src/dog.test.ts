@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { APPROVED_WALLET_HOUR } from './balanceFaucets.ts';
 import { DOG_DIG_GAP_MS, DOG_DIGS_PER_DAY, DOG_PRICE } from './config.ts';
-import { adoptDog, DOG_CORNER, DOG_FINDS, dogCornerFront, dogDig, dogOf, type DogPlace, dogView, renameDog, withDogCorner } from './dog.ts';
+import { adoptDog, DOG_CORNER, DOG_FINDS, dogCornerFront, dogDig, dogOf, type DogPlace, dogView, withDogCorner } from './dog.ts';
 import type { GameState } from './gameState.ts';
 import { getMaterialType } from './materials.ts';
 import { createNewPlayer } from './newPlayer.ts';
@@ -46,9 +46,7 @@ describe('the dog', () => {
     expect(r.state.player.wallet.gems).toBe(0);
     expect(r.state.ledger.at(-1)).toMatchObject({ reason: 'dog', gemsDelta: -DOG_PRICE });
     expect(adoptDog(r.state, 'Two', NOW, true)).toEqual({ problem: 'have' });
-    expect(dogOf(renameDog(r.state, 'Barley')!.player)!.name).toBe('Barley');
-    expect(renameDog(r.state, '!')).toBeNull();
-    expect(renameDog(s, 'Barley')).toBeNull();
+    expect(dogOf(r.state.player)!.name).toBe('Old Bean'); // named once: a second adoption never touches it
   });
   it('digs up one common thing, a few a day with a pause between, never money', () => {
     let s = withDog();

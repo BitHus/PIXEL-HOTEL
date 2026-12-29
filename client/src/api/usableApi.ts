@@ -1,6 +1,6 @@
 // LocalGameAPI helpers: usable furniture and the cat (step 9g-2). One area, like the other *Api files.
 
-import { adoptDog, dogDig, dogView, renameDog, renamePet, useItem, type DogPlace, type DogProblem, type MaterialId, type UseResult } from '@pixel-hotel/shared';
+import { adoptDog, dogDig, dogView, renamePet, useItem, type DogPlace, type DogProblem, type MaterialId, type UseResult } from '@pixel-hotel/shared';
 import { stagingOn } from './stageFlag.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
 
@@ -27,12 +27,6 @@ export const usableApi = {
     if ('problem' in r) return r;
     if (!h.commitPaid(r.state)) return { problem: 'gems' }; // a purchase that cannot be saved is refused
     return { name: r.name };
-  },
-  async renameDog(h: LocalGameAPI, name: string): Promise<boolean> {
-    const next = renameDog(h.state, name);
-    if (!next) return false;
-    h.commit(next);
-    return true;
   },
   async dogDig(h: LocalGameAPI, place: DogPlace): Promise<MaterialId | null> {
     const r = dogDig(h.state, place, h.now(), h.rng);

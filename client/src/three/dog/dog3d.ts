@@ -1,10 +1,9 @@
 // YOUR DOG (shared dog.ts; adopted at Maud's corner, dogCorner3d.ts): it walks behind you along your own footsteps in every room, on the
 // square, the park, the beach and your land (it is drawn in whatever scene your doll stands in) and stays out of the mine and the crypt.
 // In your tavern it goes and rests by the fire, away from the cat's rug. Outdoors it now and then stops, sniffs and digs something up
-// (GameAPI.dogDig: the rules and the daily limit live there). A tap pets it, with Rename in the line. Where it stands is never saved.
+// (GameAPI.dogDig: the rules and the daily limit live there). A tap pets it. Its name was given once, on the adoption card (owner 30 Dec: never asked again). Where it stands is never saved.
 import * as THREE from 'three';
 import { buildNavGrid, catStools, doorY, doorZoneRect, dogOf, getMaterialType, rankOf, roomBlockers, type DogPlace, type GameAPI, type MaterialId, type NavGrid, type Player, type Point } from '@pixel-hotel/shared';
-import { confirmBuy } from '../../ui/confirmBuy.ts';
 import type { Toast } from '../../ui/toast.ts';
 import type { Sfx3d } from '../audio/audioMap3d.ts';
 import { napRugs } from '../cat/catNap.ts';
@@ -14,7 +13,6 @@ import { easeToward, pushTrail, trailPoint, type TrailPoint } from '../pet/compa
 import type { RoomView3d } from '../room/roomView.ts';
 import { DogBody, type DogMode } from './dogBody3d.ts';
 import { dogStart } from './dogCorner3d.ts';
-import { dogNameField, NAME_RULE } from './dogName.ts';
 import { dogRestPath } from './dogRest.ts';
 
 const MAX_DT = 0.1;
@@ -281,25 +279,13 @@ export function setupDog3d(h: Dog3dHooks) {
   function pet(): true {
     body!.pat();
     h.sfx('woof');
-    h.toast(`${name} leans into your hand.`, { label: 'Rename', run: () => void rename() });
+    h.toast(`${name} leans into your hand.`);
     return true;
-  }
-
-  async function rename(): Promise<void> {
-    if (name === null) return;
-    const field = dogNameField(name);
-    const asked = confirmBuy(h.ui, { name, detail: 'What should your dog be called?', price: null, noPrice: true, title: 'Name your dog', yes: 'Rename', extra: field });
-    window.setTimeout(() => field.focus(), 30);
-    if ((await asked) !== true) return;
-    if (!(await h.api.renameDog(field.value))) return h.toast(NAME_RULE);
-    name = field.value.replace(/\s+/g, ' ').trim();
-    h.toast(`Your dog is now called ${name}.`);
   }
 
   return {
     onPlayer,
     tick,
-    rename,
     /** A room tap: true when it was for the dog. */
     tap: (ray: THREE.Raycaster): boolean => !!body?.hit(ray.ray) && !h.guestUnder(ray) && pet(),
     /** A press on your land with an empty hand: only while the dog sits (a trotting dog is never in the way of a punch). */

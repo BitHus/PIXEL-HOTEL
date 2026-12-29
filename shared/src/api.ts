@@ -878,10 +878,8 @@ export interface GameAPI extends RealmGameAPI {
   renamePet(name: string): Promise<boolean>;
   /** THE DOG (dog.ts): Maud's corner at the castle square, its price, its name once it is yours, and whether it may dig now. */
   getDog(): Promise<DogView>;
-  /** Takes the dog home under this name for DogView.price gems (ledger 'dog'). */
+  /** Takes the dog home under this name (given once, never changed) for DogView.price gems (ledger 'dog'). */
   adoptDog(name: string): Promise<{ name: string } | { problem: DogProblem }>;
-  /** False = no dog or a bad name. */
-  renameDog(name: string): Promise<boolean>;
   /** The dog digs outdoors: one common thing into the bag. Null = no dog, too soon, or enough for today. */
   dogDig(place: DogPlace): Promise<MaterialId | null>;
   /** The emote playing now, or null. */
