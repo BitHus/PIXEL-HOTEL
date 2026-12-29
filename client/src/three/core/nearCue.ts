@@ -13,9 +13,9 @@ export type CueAct =
   | 'talk' | 'shop' | 'read' | 'task' | 'look' | 'book' | 'play' | 'open' | 'dig' | 'pick' | 'down' | 'light'
   | 'home' | 'rod' | 'axe' | 'pickaxe' | 'pour' | 'food' | 'cook' | 'brew' | 'sit';
 
-/** The approved picture of each action (nothing new is drawn for this). */
+/** The approved picture of each action (nothing new is drawn for this). A seller shows its own wares instead (shopPicture.ts). */
 export const CUE_ICON: Readonly<Record<CueAct, IconName>> = {
-  talk: 'chat', shop: 'purse', read: 'board', task: 'quest', look: 'look', book: 'book', play: 'star', open: 'act_use', dig: 'shovel', pick: 'sprout',
+  talk: 'chat', shop: 'sign_open', read: 'board', task: 'quest', look: 'look', book: 'book', play: 'star', open: 'act_use', dig: 'shovel', pick: 'sprout',
   down: 'act_down', home: 'house', light: 'lantern', rod: 'rod', axe: 'axe', pickaxe: 'pickaxe', pour: 'potion', food: 'food', cook: 'pot', brew: 'potion', sit: 'chair',
 };
 /** The tool an action needs (the bubble always shows it; without it the rim turns amber and the ring stays softer). */
