@@ -14,7 +14,7 @@ import { createApiServer } from './http.ts';
 import { addChatReport, chatContext, chatLine, chatMutedUntil, closeReports, FORMER_PLAYER, listReports, logChat, pruneReports } from './moderation.ts';
 import { claimPublicName, loadState } from './rooms.ts';
 import { buildRoomView, VIEW_ITEMS_MAX } from './roomView.ts';
-import { getSaveMeta, putSave, timeLimited } from './saves.ts';
+import { putSave, timeLimited } from './saves.ts';
 import { createLiveProfiles } from './ws/profile.ts';
 import { LiveSpace } from './ws/space.ts';
 
@@ -115,7 +115,7 @@ describe('S2: a made-up save cannot freeze the server', () => {
     expect(timeLimited(() => 7, 50)).toEqual({ value: 7 });
     expect(() => timeLimited(() => { throw new Error('own'); }, 50)).toThrow('own');
     // The next honest save is read as before.
-    expect(putSave(db, id, toSaveText(player(), T0), T0, 3, true, getSaveMeta(db, id)!.proof).ok).toBe(true);
+    expect(putSave(db, id, toSaveText(player(), T0), T0, 3).ok).toBe(true);
   });
   it('D7: the player card reads a stored save through the same check', async () => {
     const id = await acc('Alice');
@@ -133,12 +133,9 @@ describe('S2: a made-up save cannot freeze the server', () => {
     const session = async (name: string): Promise<{ authorization: string }> => ({ authorization: `Bearer ${createSession(db, await acc(name), 'ip', 30, now)}` });
     const a = await session('Alice');
     const b = await session('Bobby');
-    const proofs = new Map<Record<string, string>, string>();
     const put = async (headers: Record<string, string>, text: string): Promise<number> => {
       now += 2100;
-      const res = await fetch(base + '/api/save/revision?proof=' + (proofs.get(headers) ?? 'empty'), { method: 'PUT', headers, body: text });
-      if (res.ok) proofs.set(headers, (await res.json() as { proof: string }).proof);
-      return res.status;
+      return (await fetch(`${base}/api/save`, { method: 'PUT', headers, body: text })).status;
     };
     expect(await put(a, toSaveText(player(), T0))).toBe(200);
     for (let i = 0; i < 20; i++) expect(await put(a, slowText(T0))).toBe(429);

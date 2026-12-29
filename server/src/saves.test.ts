@@ -4,11 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FURNITURE_TYPES, MATERIAL_TYPES, LEVEL_TOTAL_XP, SAVE_VERSION, applyChange, arrangeState, claimLevelGifts, createNewPlayer, deviceSecretFromBytes, readSave, toSaveText } from '@pixel-hotel/shared';
 import { openDb, type Db } from './db.ts';
 import { createGuest } from './guests.ts';
-import { BACKUP_BYTES_MAX, backupsOverWeight, backupsToDrop, getSave, getSaveMeta, listBackups, putSave as store, saveStateError } from './saves.ts';
-
-// Sequential fixture writes have the last acknowledged revision.
-const putSave = (db: Db, id: number, text: string, now: number, keep: number, spread = true) =>
-  store(db, id, text, now, keep, spread, getSaveMeta(db, id)?.proof);
+import { BACKUP_BYTES_MAX, backupsOverWeight, backupsToDrop, getSave, getSaveMeta, listBackups, putSave, saveStateError } from './saves.ts';
 
 const NOW = 1_800_000_000_000;
 const textAt = (at: number, version = SAVE_VERSION, gold = 100): string => {
@@ -30,32 +26,18 @@ describe('OLD CLIENT GUARD: a lower save version never replaces a newer one', ()
   });
   afterEach(() => db.close());
 
-  it('a rollback binary cannot replace an existing save on the migrated database', () => {
-    const first = textAt(NOW - 1);
-    expect(store(db, id, first, NOW, 2).ok).toBe(true);
-    const before = getSaveMeta(db, id)!;
-    const insert = 'INSERT INTO saves (account_id, revision, version, saved_at, blob) VALUES (?, 2, 1, 0, ?)';
-    const legacy = insert + ' ON CONFLICT(account_id) DO UPDATE SET revision = excluded.revision, version = excluded.version, saved_at = excluded.saved_at, blob = excluded.blob';
-    for (const sql of [legacy, insert.replace('INSERT', 'INSERT OR REPLACE')]) {
-      expect(() => db.prepare(sql).run(id, Buffer.from('old'))).toThrow('save revision required');
-    }
-    expect(() => db.prepare('UPDATE saves SET saved_at = 0 WHERE account_id = ?').run(id)).toThrow('save revision required');
-    expect(getSave(db, id)).toEqual({ text: first, meta: before });
-    expect(store(db, id, textAt(NOW), NOW, 2, true, before.proof).ok).toBe(true);
-  });
-
   it('a restored database can repeat both the revision number and time without reusing the proof', () => {
-    expect(store(db, id, textAt(1), NOW, 2).ok).toBe(true);
+    expect(putSave(db, id, textAt(1), NOW, 2).ok).toBe(true);
     const base = getSaveMeta(db, id)!;
     db.exec('SAVEPOINT restore');
-    expect(store(db, id, textAt(2), NOW, 2, true, base.proof).ok).toBe(true);
+    expect(putSave(db, id, textAt(2), NOW, 2, true, base.proof).ok).toBe(true);
     const lost = getSaveMeta(db, id)!;
     db.exec('ROLLBACK TO restore; RELEASE restore');
     const other = textAt(2, SAVE_VERSION, 200);
-    expect(store(db, id, other, NOW, 2, true, base.proof).ok).toBe(true);
+    expect(putSave(db, id, other, NOW, 2, true, base.proof).ok).toBe(true);
     expect(getSaveMeta(db, id)).toMatchObject({ revision: lost.revision, savedAt: lost.savedAt });
     expect(getSaveMeta(db, id)?.proof).not.toBe(lost.proof);
-    expect(store(db, id, textAt(3), NOW, 2, true, lost.proof)).toMatchObject({ ok: false, error: 'newer_on_server' });
+    expect(putSave(db, id, textAt(3), NOW, 2, true, lost.proof)).toMatchObject({ ok: false, error: 'newer_on_server' });
     expect(getSave(db, id)?.text).toBe(other);
   });
 

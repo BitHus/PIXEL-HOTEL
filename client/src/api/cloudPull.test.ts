@@ -25,7 +25,7 @@ function fakeServer(w: World): typeof fetch {
     const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
     if (method === 'GET' && path === '/api/save/meta') return w.cloudAt === null ? json(404, { error: 'no_save' }) : json(200, { proof: 'tester.' + w.cloudAt, savedAt: w.cloudAt });
     if (method === 'GET' && path === '/api/save') return w.cloudText === null ? json(404, { error: 'no_save' }) : json(200, { proof: 'tester.' + w.cloudAt, savedAt: w.cloudAt, save: JSON.parse(w.cloudText) });
-    if (method === 'PUT' && path === '/api/save/revision') {
+    if (method === 'PUT' && path === '/api/save') {
       const body = String(init?.body);
       const at = (JSON.parse(body) as { savedAt: number }).savedAt;
       w.puts.push(body);

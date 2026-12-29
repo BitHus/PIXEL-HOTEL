@@ -26,6 +26,7 @@ function world() {
   });
   const calls: { method: string; path: string; who: string | null; signal: boolean }[] = [];
   const w = {
+    legacy: false,
     saves,
     proofs,
     calls,
@@ -54,15 +55,17 @@ function world() {
       const mine = saves[token];
       const at = mine === undefined ? null : (JSON.parse(mine) as { savedAt: number }).savedAt;
       const version = mine === undefined ? null : (JSON.parse(mine) as { version: number }).version;
-      if (path === '/api/save/meta') return at === null ? json(404, { error: 'no_save' }) : json(200, { revision: 1, savedAt: at, version, proof: proofs[token] });
-      if (path === '/api/save' && method === 'GET') return at === null ? json(404, { error: 'no_save' }) : json(200, { savedAt: at, proof: proofs[token], save: JSON.parse(mine!) });
-      if (path === '/api/save/revision' && method === 'PUT') {
+      const meta = { revision: 1, savedAt: at, version, proof: w.legacy ? undefined : proofs[token] };
+      if (path === '/api/save/meta') return at === null ? json(404, { error: 'no_save' }) : json(200, { ...meta, base: true });
+      if (path === '/api/save' && method === 'GET') return at === null ? json(404, { error: 'no_save' }) : json(200, { ...meta, save: JSON.parse(mine!) });
+      if (path === '/api/save' && method === 'PUT') {
         const text = String(init?.body);
         const f = JSON.parse(text) as { savedAt: number; version: number };
-        if (u.searchParams.get('proof') !== (proofs[token] ?? 'empty')) return json(409, { error: 'newer_on_server' });
+        if (u.searchParams.get('base') !== String(at ?? 0)) return json(409, { error: 'newer_on_server' });
+        if (!w.legacy && u.searchParams.get('proof') !== (proofs[token] ?? 'empty')) return json(409, { error: 'newer_on_server' });
         if (at !== null && (at >= f.savedAt || version! > f.version)) return json(409, { error: 'newer_on_server' });
         saves[token] = text;
-        return json(200, { savedAt: f.savedAt, proof: proofs[token] });
+        return json(200, { savedAt: f.savedAt, revision: 2, proof: w.legacy ? undefined : proofs[token] });
       }
       return json(404, { error: 'not_found' });
     }) as unknown as typeof fetch,
@@ -305,7 +308,7 @@ describe('12 and 13: slow, lost and closing uploads', () => {
       if (existing) w.saves.Ann = save(100, 'ann');
       const storage = memoryStorage(session('Ann', existing ? 100 : null));
       const c = createCloudSave(cfg, storage, w.fetch);
-      w.loseAnswer = (path, method) => path === '/api/save/revision' && method === 'PUT';
+      w.loseAnswer = (path, method) => path === '/api/save' && method === 'PUT';
       expect(await c.pushIfAhead(save(200, 'ann'))).toEqual({ ok: false, error: 'network' });
       expect(tagOf(w.saves.Ann)).toBe('ann');
       w.loseAnswer = null;
@@ -328,25 +331,47 @@ describe('12 and 13: slow, lost and closing uploads', () => {
     await c.pushIfAhead(save(200, 'ann'));
     w.calls.length = 0;
     expect(await c.pushIfAhead(save(300, 'ann'))).toEqual({ ok: true, action: 'uploaded' });
-    expect(w.calls.map((x) => `${x.method} ${x.path}`)).toEqual(['GET /api/save/meta', 'PUT /api/save/revision']);
+    expect(w.calls.map((x) => `${x.method} ${x.path}`)).toEqual(['GET /api/save/meta', 'PUT /api/save']);
     w.saves.Ann = save(350, 'phone');
     expect(await c.pushIfAhead(save(400, 'ann'))).toEqual({ ok: true, action: 'behind' });
     expect(tagOf(w.saves.Ann)).toBe('phone');
   });
-  it('709: a server rollback with only timestamp checks never receives an upload', async () => {
+  it('a rollback still accepts uploads, checks the base and supports downloads', async () => {
     const w = world();
+    w.legacy = true;
     w.saves.Ann = save(100, 'ann');
-    const c = createCloudSave(cfg, memoryStorage(session('Ann', 100)), w.fetch);
-    w.raw = (path) => path === '/api/save/meta' ? new Response(JSON.stringify({ savedAt: 100, base: true, revision: 1 })) : null;
-    expect(await c.pushIfAhead(save(200, 'ann'))).toEqual({ ok: false, error: 'cloud_too_new' });
-    expect(w.calls.some(x => x.method === 'PUT')).toBe(false);
-    expect(tagOf(w.saves.Ann)).toBe('ann');
+    const storage = memoryStorage(session('Ann', 100));
+    const c = createCloudSave(cfg, storage, w.fetch);
+    expect(await c.pushIfAhead(save(200, 'ann'))).toEqual({ ok: true, action: 'uploaded' });
+    expect(storage.get(CLOUD_PROOF_KEY)).toBeNull();
+    expect(c.lastSyncedAt()).toBe(200);
+    w.before = (_, method) => { if (method === 'PUT') w.saves.Ann = save(250, 'phone'); };
+    expect(await c.pushIfAhead(save(300, 'ann'))).toMatchObject({ action: 'behind' });
+    expect(await c.syncNow(null)).toMatchObject({ action: 'download', text: save(250, 'phone') });
+  });
+  it.each([false, true])('offline guests resume automatically after upgrading (lost reply: %s)', async (lost) => {
+    const w = world();
+    w.saves.G = save(100, 'guest');
+    const st = memoryStorage({
+      [CLOUD_SESSION_KEY]: JSON.stringify({ token: 'G', username: '', guest: true }),
+      [CLOUD_LASTSYNC_USER_KEY]: '(guest)',
+      [CLOUD_LASTSYNC_KEY]: lost ? '50' : '100',
+      ...(lost ? { [CLOUD_SENT_KEY]: '100' } : {}),
+    });
+    const c = createCloudSave(cfg, st, w.fetch);
+    expect(await c.checkCloud(200)).toMatchObject({ action: 'none' });
+    expect(await c.pushIfAhead(save(200, 'offline'))).toMatchObject({ action: 'uploaded' });
+    expect(w.saves.G).toBe(save(200, 'offline'));
+    expect(st.get(CLOUD_PROOF_KEY)).toContain(w.proofs.G);
+    w.saves.G = save(200, 'changed');
+    expect(await c.pushIfAhead(save(300, 'later'))).toMatchObject({ action: 'behind' });
+    expect(w.saves.G).toBe(save(200, 'changed'));
   });
 });
 
 describe('19 and 20: an account switch while a request is under way', () => {
   it('Ann\'s upload never lands in Bob\'s account and never marks Bob as synced', async () => {
-    for (const at of ['/api/save/meta', '/api/save/revision']) {
+    for (const at of ['/api/save/meta', '/api/save']) {
       const w = world();
       w.saves.Bob = save(50, 'bob');
       w.saves.Ann = save(100, 'ann');
@@ -523,7 +548,7 @@ describe('CODEX REVIEW 27 DEC: uploads that did not land, and a cloud that moves
     w.saves.Ann = save(100, 'mine');
     const c = createCloudSave(cfg, memoryStorage(session('Ann', 100)), w.fetch);
     await c.checkCloud(100);
-    w.loseAnswer = (path, method) => path === '/api/save/revision' && method === 'PUT';
+    w.loseAnswer = (path, method) => path === '/api/save' && method === 'PUT';
     expect((await c.pushIfAhead(save(200, 'mine'))).ok).toBe(false);
     w.loseAnswer = null;
     expect(await c.pushIfAhead(save(300, 'mine'))).toEqual({ ok: true, action: 'uploaded' });
@@ -535,7 +560,7 @@ describe('CODEX REVIEW 27 DEC: uploads that did not land, and a cloud that moves
     expect(await c.syncNow(save(150, 'pc'))).toMatchObject({ action: 'conflict', remoteAt: 200 });
     w.saves.Ann = save(250, 'phone, later');
     expect(await c.resolve('local', save(150, 'pc'), 400, 200, 'Ann.200')).toEqual({ ok: false, error: 'cloud_changed' });
-    w.before = (path, method) => void (method === 'PUT' && path === '/api/save/revision' && (w.saves.Ann = save(260, 'phone, last')));
+    w.before = (path, method) => void (method === 'PUT' && path === '/api/save' && (w.saves.Ann = save(260, 'phone, last')));
     expect(await c.resolve('local', save(150, 'pc'), 400, 250, 'Ann.r1')).toEqual({ ok: false, error: 'cloud_changed' });
     w.before = null;
     expect(tagOf(w.saves.Ann)).toBe('phone, last');
@@ -593,7 +618,7 @@ describe('CODEX REVIEW 27 DEC: uploads that did not land, and a cloud that moves
     for (const body of ['<html>', '{}', JSON.stringify({ savedAt: 7 })]) {
       const w = world();
       w.saves.Ann = save(100, 'old');
-      w.raw = (path, method) => (path === '/api/save/revision' && method === 'PUT' ? new Response(body, { status: 200 }) : null);
+      w.raw = (path, method) => (path === '/api/save' && method === 'PUT' ? new Response(body, { status: 200 }) : null);
       const c = createCloudSave(cfg, memoryStorage(session('Ann', 100)), w.fetch);
       expect(await c.pushIfAhead(save(300, 'new'))).toEqual({ ok: false, error: 'network' });
       expect(c.lastSyncedAt()).toBe(100);

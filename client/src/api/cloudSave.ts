@@ -264,7 +264,12 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
     const v = raw === null ? NaN : Number(raw);
     return Number.isFinite(v) && v >= 0 ? v : null;
   };
-  // A time left by an older client cannot authorize replacement.
+  // The live server returns a numeric revision but no opaque proof. Keep using
+  // its timestamp comparison during rollback, without persisting a fake proof.
+  const proofOf = (body: Answer['body']): string | null => {
+    if (body.proof === undefined && Number.isInteger(body.revision)) return '';
+    return typeof body.proof === 'string' && body.proof.includes('.') ? body.proof : null;
+  };
   const readProof = (): string | null => {
     try {
       const record = JSON.parse(storage.get(CLOUD_PROOF_KEY) ?? 'null');
@@ -276,7 +281,7 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
     const s = readSession();
     if (!s || s.token !== by?.token) return;
     storage.remove(CLOUD_PROOF_KEY);
-    if (storage.set(CLOUD_LASTSYNC_KEY, String(at))) storage.set(CLOUD_PROOF_KEY, JSON.stringify({ savedAt: at, proof }));
+    if (storage.set(CLOUD_LASTSYNC_KEY, String(at)) && proof) storage.set(CLOUD_PROOF_KEY, JSON.stringify({ savedAt: at, proof }));
     storage.remove(CLOUD_SENT_KEY);
     storage.remove(CLOUD_OPENED_VERSION_KEY);
     if (s.guest) storage.set(CLOUD_LASTSYNC_USER_KEY, GUEST_SYNC_USER);
@@ -293,24 +298,28 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
 
   /** The cloud's save time (null = the server SAYS there is none), after the session `s`. Any answer that does not say so clearly is an error: 'no save' would be uploaded over. */
   async function readMeta(s: Session | null): Promise<{ ok: true; remoteAt: number | null; tooNew: boolean; proof: string; conflict?: boolean } | { ok: false; error: CloudError }> {
-    const r = await call(API_PATHS.saveMeta + '?protocol=revision', { auth: s });
-    if (r?.status === 404 && r.body.error === 'no_save') return { ok: true, remoteAt: null, tooNew: false, proof: 'empty', conflict: readLast() !== null };
+    const r = await call(API_PATHS.saveMeta, { auth: s });
+    if (r?.status === 404 && r.body.error === 'no_save') return { ok: true, remoteAt: null, tooNew: false, proof: 'empty', conflict: !s?.guest && readLast() !== null };
     const at = r?.body.savedAt;
     // A page of something in between (a wifi login page, a proxy during a deploy) is no answer of our server.
     if (r?.status === 404 || (r?.status === 200 && typeof at !== 'number')) return { ok: false, error: 'network' };
     if (r?.status !== 200 || typeof at !== 'number') return { ok: false, error: errorOf(r) };
-    const proof = r.body.proof;
-    if (typeof proof !== 'string' || !proof.includes('.')) return { ok: false, error: 'cloud_too_new' };
+    const proof = proofOf(r.body);
+    if (proof === null || (!proof && r.body.base !== true)) return { ok: false, error: 'network' };
     const prior = readProof();
     const previousAt = readLast();
     const restored = previousAt !== null && at < previousAt;
-    const differentAccount = prior !== null && prior.split('.')[0] !== proof.split('.')[0];
+    const differentAccount = !!proof && prior !== null && prior.split('.')[0] !== proof.split('.')[0];
     const raw = storage.get(CLOUD_SENT_KEY);
     const sent = pendingUpload(raw);
     let conflict = false;
     if (!restored && !differentAccount && sent?.savedAt === at && readSession()?.token === s?.token) {
       conflict = true;
-      if (sent.fingerprint) {
+      if (s?.guest && raw === String(at)) {
+        // A pre-upgrade guest's pending write belongs to this device alone.
+        writeLast(at, s, proof);
+        conflict = false;
+      } else if (sent.fingerprint) {
         const cloud = await fetchCloud(s);
         if (!cloud.ok) return cloud;
         if (cloud.proof !== proof || cloud.savedAt !== at || savedAtOf(cloud.text) !== at) return { ok: false, error: 'cloud_changed' };
@@ -325,7 +334,7 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
     const last = readLast();
     if (opened !== null && last !== null && at <= last && typeof r.body.version === 'number' && r.body.version > Number(opened) && readSession()?.token === s?.token) forgetSync();
     const base = readProof();
-    conflict ||= restored || differentAccount || (at === readLast() && base !== null && base !== proof);
+    conflict ||= restored || differentAccount || (!!proof && at === readLast() && base !== null && base !== proof);
     return { ok: true, remoteAt: at, proof, tooNew: typeof r.body.version === 'number' && r.body.version > SAVE_VERSION, conflict };
   }
   type Meta = Extract<Awaited<ReturnType<typeof readMeta>>, { ok: true }>;
@@ -333,18 +342,22 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
     const { remoteAt, proof } = meta;
     if (localAt !== null && (meta.conflict || otherOwner(s) !== null)) return 'ask';
     const base = readProof();
-    const plan = planSync(localAt, remoteAt, base ? readLast() : null);
-    if (plan === 'upload' && remoteAt !== null && base !== proof) return 'ask';
+    // A guest has only one device. Its last live timestamp can bridge an offline
+    // upgrade. Once a receipt exists even guests must match the exact revision.
+    const legacy = !proof || (base === null && s?.guest && storage.get(CLOUD_LASTSYNC_USER_KEY) === GUEST_SYNC_USER);
+    const plan = planSync(localAt, remoteAt, legacy || base ? readLast() : null);
+    if (plan === 'upload' && remoteAt !== null && !legacy && base !== proof) return 'ask';
     return plan;
   }
 
-  async function put(s: Session | null, text: string, proof: string): Promise<CloudResult> {
+  async function put(s: Session | null, text: string, { proof, remoteAt }: Pick<Meta, 'proof' | 'remoteAt'>): Promise<CloudResult> {
     const at = savedAtOf(text);
     const marker = JSON.stringify({ savedAt: at, fingerprint: await fingerprint(text) });
     if (readSession()?.token !== s?.token) return { ok: false, error: 'unauthorized' };
     const sentBefore = storage.get(CLOUD_SENT_KEY);
     if (at !== null && s) storage.set(CLOUD_SENT_KEY, marker);
-    const r = await call(`${API_PATHS.saveRevision}?proof=${encodeURIComponent(proof)}`, { method: 'PUT', auth: s, headers: { 'content-type': 'application/json' }, body: text });
+    const path = `${API_PATHS.save}?base=${remoteAt ?? 0}` + (proof ? `&proof=${encodeURIComponent(proof)}` : '');
+    const r = await call(path, { method: 'PUT', auth: s, headers: { 'content-type': 'application/json' }, body: text });
     if (!r || r.status !== 200) {
       // Refused = not in the cloud: another device may have stamped the same time. An earlier upload without an answer may still be ours.
       if (r?.status === 409 && readSession()?.token === s?.token && storage.get(CLOUD_SENT_KEY) === marker) {
@@ -353,8 +366,9 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
       }
       return { ok: false, error: errorOf(r) };
     }
-    if (r.body.savedAt !== at || typeof r.body.proof !== 'string' || !r.body.proof.includes('.')) return { ok: false, error: 'network' }; // a page of something in between (wifi login, proxy), not our server
-    if (at !== null) writeLast(at, s, r.body.proof);
+    const stored = proofOf(r.body);
+    if (r.body.savedAt !== at || stored === null) return { ok: false, error: 'network' };
+    if (at !== null) writeLast(at, s, stored);
     return { ok: true };
   }
   const savedAtOf = (text: string | null): number | null => {
@@ -380,8 +394,8 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
     if (!got || got.status !== 200 || typeof got.body.save !== 'object' || got.body.save === null) return { ok: false, error: errorOf(got) };
     const save = got.body.save as { savedAt?: unknown };
     const at = typeof got.body.savedAt === 'number' ? got.body.savedAt : typeof save.savedAt === 'number' ? save.savedAt : 0;
-    const proof = got.body.proof;
-    if (typeof proof !== 'string' || !proof.includes('.')) return { ok: false, error: 'cloud_too_new' };
+    const proof = proofOf(got.body);
+    if (proof === null) return { ok: false, error: 'network' };
     if (save.savedAt !== at || readSession()?.token !== s?.token) return { ok: false, error: 'cloud_changed' };
     const text = JSON.stringify(got.body.save);
     fetched = { text, proof, session: s };
@@ -489,7 +503,7 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
     async deleteAccount(password) {
       const was = readSession();
       const guest = was?.guest === true;
-      const r = await call(API_PATHS.accountDelete, { ...json(guest ? { device: readDevice() ?? '', confirmDelete: true } : { password }), auth: true });
+      const r = await call(API_PATHS.accountDelete, { ...json(guest ? { device: readDevice() ?? '' } : { password }), auth: true });
       if (!r || r.status !== 200) return { ok: false, error: errorOf(r) };
       if (guest) storage.remove(CLOUD_DEVICE_KEY);
       storage.set(CLOUD_GUEST_OFF_KEY, '1');
@@ -515,11 +529,11 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
       const remoteAt = meta.remoteAt ?? 0;
       const text = localText === null ? null : restampSave(localText, remoteAt, now);
       if (text === null) return { ok: false, error: 'not_a_save' };
-      const up = await put(s, text, meta.proof);
+      const up = await put(s, text, meta);
       if (!up.ok && up.error === 'newer_on_server' && seenAt !== undefined) return { ok: false, error: 'cloud_changed' };
       return up.ok ? { ok: true, action: 'kept', text, savedAt: savedAtOf(text) ?? remoteAt } : up;
     },
-    uploadLocal: (localText) => put(readSession(), localText, 'empty'),
+    uploadLocal: (localText) => put(readSession(), localText, { proof: 'empty', remoteAt: null }),
     async pushIfAhead(localText) {
       const s = readSession();
       const localAt = savedAtOf(localText);
@@ -536,7 +550,7 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
         return { ok: true, action: 'unchanged' };
       }
       if (plan !== 'upload' || meta.tooNew) return { ok: true, action: 'behind' };
-      const up = await put(s, localText, meta.proof);
+      const up = await put(s, localText, meta);
       if (up.ok) return { ok: true, action: 'uploaded' };
       return up.error === 'newer_on_server' ? { ok: true, action: 'behind' } : up;
     },
@@ -589,7 +603,7 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
         return { ok: true, action: 'conflict', localAt: localAt as number, remoteAt, ...(remoteAt === null ? {} : { proof: meta.proof }), ...(owner === null ? {} : { owner }) };
       }
       if (action === 'upload') {
-        const up = await put(s, localText as string, meta.proof);
+        const up = await put(s, localText as string, meta);
         return up.ok ? { ok: true, action: 'uploaded' } : up;
       }
       const c = await fetchCloud(s);

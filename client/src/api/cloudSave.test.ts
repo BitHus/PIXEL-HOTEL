@@ -16,7 +16,7 @@ function fakeFetch(answers: Record<string, { status: number; body?: unknown } | 
     const a = answers[key];
     if (a === 'network' || a === undefined) throw new TypeError('offline');
     // As the real server: a stored save is answered with its own save time.
-    const stored = key === 'PUT /api/save/revision' && a.status === 200 ? { proof: 'tester.fresh', savedAt: (JSON.parse(String(init?.body)) as { savedAt: number }).savedAt } : {};
+    const stored = key === 'PUT /api/save' && a.status === 200 ? { proof: 'tester.fresh', savedAt: (JSON.parse(String(init?.body)) as { savedAt: number }).savedAt } : {};
     return new Response(JSON.stringify({ ...(a.body as object | undefined), ...stored }), { status: a.status });
   }) as unknown as typeof fetch;
   return { fn, calls };
@@ -103,13 +103,13 @@ describe('CloudSave with a fake server', () => {
     const storage = memoryStorage({ [CLOUD_SESSION_KEY]: JSON.stringify({ token: 'T', username: 'Tester' }), ...synced(1000) });
     const answers = {
       'GET /api/save/meta': { status: 200, body: { revision: 3, proof: 'tester.shared', version: 32, savedAt: 1000 } },
-      'PUT /api/save/revision': { status: 200, body: { revision: 4, version: 32, savedAt: 2000 } },
+      'PUT /api/save': { status: 200, body: { revision: 4, version: 32, savedAt: 2000 } },
       'GET /api/save': { status: 200, body: { revision: 3, proof: 'tester.shared', version: 32, savedAt: 1000, save: { version: 32, savedAt: 1000, state: { cloud: true } } } },
     };
     const f = fakeFetch(answers);
     const c = createCloudSave(cfg, storage, f.fn);
     expect(await c.syncNow(local(2000))).toEqual({ ok: true, action: 'uploaded' });
-    expect(f.calls.find((x) => x.method === 'PUT')).toMatchObject({ url: cfg.baseUrl + '/api/save/revision?proof=tester.shared', auth: 'Bearer T', body: local(2000) });
+    expect(f.calls.find((x) => x.method === 'PUT')).toMatchObject({ url: cfg.baseUrl + '/api/save?base=1000&proof=tester.shared', auth: 'Bearer T', body: local(2000) });
     const fresh = createCloudSave(cfg, memoryStorage({ [CLOUD_SESSION_KEY]: storage.get(CLOUD_SESSION_KEY)! }), f.fn);
     const down = await fresh.syncNow(null);
     expect(down).toMatchObject({ ok: true, action: 'download', savedAt: 1000 });
@@ -120,10 +120,10 @@ describe('CloudSave with a fake server', () => {
 
   it('sync with no cloud save uploads; with no local save downloads; the server can still refuse an upload', async () => {
     const storage = memoryStorage({ [CLOUD_SESSION_KEY]: JSON.stringify({ token: 'T', username: 'Tester' }) });
-    const none = createCloudSave(cfg, storage, fakeFetch({ 'GET /api/save/meta': { status: 404, body: { error: 'no_save' } }, 'PUT /api/save/revision': { status: 200 } }).fn);
+    const none = createCloudSave(cfg, storage, fakeFetch({ 'GET /api/save/meta': { status: 404, body: { error: 'no_save' } }, 'PUT /api/save': { status: 200 } }).fn);
     expect(await none.syncNow(local(10))).toEqual({ ok: true, action: 'uploaded' });
     expect(await none.syncNow(null)).toEqual({ ok: true, action: 'unchanged' });
-    const race = createCloudSave(cfg, memoryStorage({ [CLOUD_SESSION_KEY]: storage.get(CLOUD_SESSION_KEY)! }), fakeFetch({ 'GET /api/save/meta': { status: 404, body: { error: 'no_save' } }, 'PUT /api/save/revision': { status: 409, body: { error: 'newer_on_server' } } }).fn);
+    const race = createCloudSave(cfg, memoryStorage({ [CLOUD_SESSION_KEY]: storage.get(CLOUD_SESSION_KEY)! }), fakeFetch({ 'GET /api/save/meta': { status: 404, body: { error: 'no_save' } }, 'PUT /api/save': { status: 409, body: { error: 'newer_on_server' } } }).fn);
     expect(await race.syncNow(local(10))).toEqual({ ok: false, error: 'newer_on_server' });
   });
 
@@ -144,7 +144,7 @@ describe('sync conflicts', () => {
   const session = { [CLOUD_SESSION_KEY]: JSON.stringify({ token: 'T', username: 'Tester' }) };
   const answers = {
     'GET /api/save/meta': { status: 200, body: { revision: 3, proof: 'tester.shared', version: 32, savedAt: 1500 } },
-    'PUT /api/save/revision': { status: 200, body: { revision: 4, version: 32, savedAt: 2600 } },
+    'PUT /api/save': { status: 200, body: { revision: 4, version: 32, savedAt: 2600 } },
     'GET /api/save': { status: 200, body: { revision: 3, proof: 'tester.shared', version: 32, savedAt: 1500, save: { version: 32, savedAt: 1500, state: { cloud: true } } } },
   };
 
@@ -210,7 +210,7 @@ describe('sync conflicts', () => {
     expect(await behind.pushIfAhead(local(2000))).toEqual({ ok: true, action: 'behind' }); // both changed
     expect(await behind.pushIfAhead(local(900))).toEqual({ ok: true, action: 'behind' }); // the cloud is newer
     expect(f.calls.filter((x) => x.method === 'GET' && x.url.endsWith('/api/save'))).toHaveLength(0);
-    const race = createCloudSave(cfg, memoryStorage({ ...session, ...synced(1500) }), fakeFetch({ ...answers, 'PUT /api/save/revision': { status: 409, body: { error: 'newer_on_server' } } }).fn);
+    const race = createCloudSave(cfg, memoryStorage({ ...session, ...synced(1500) }), fakeFetch({ ...answers, 'PUT /api/save': { status: 409, body: { error: 'newer_on_server' } } }).fn);
     expect(await race.pushIfAhead(local(2000))).toEqual({ ok: true, action: 'behind' });
     const off = createCloudSave(cfg, memoryStorage({ ...session, ...synced(1500) }), fakeFetch({}).fn);
     expect(await off.pushIfAhead(local(2000))).toEqual({ ok: false, error: 'network' });
@@ -344,7 +344,7 @@ describe('L8 guest (docs/PLAN-GUEST-ACCOUNTS.md)', () => {
 
   it('a guest uploads and syncs like an account', async () => {
     const storage = memoryStorage();
-    const { fn, calls } = fakeFetch({ 'POST /api/guest': guestOk, 'GET /api/save/meta': { status: 404, body: { error: 'no_save' } }, 'PUT /api/save/revision': { status: 200, body: { revision: 1, version: 32, savedAt: 50 } } });
+    const { fn, calls } = fakeFetch({ 'POST /api/guest': guestOk, 'GET /api/save/meta': { status: 404, body: { error: 'no_save' } }, 'PUT /api/save': { status: 200, body: { revision: 1, version: 32, savedAt: 50 } } });
     const c = createCloudSave(cfg, storage, fn, bytes);
     await c.ensureGuest();
     expect(await c.pushIfAhead(local(50))).toEqual({ ok: true, action: 'uploaded' });
@@ -357,7 +357,7 @@ describe('L8 guest (docs/PLAN-GUEST-ACCOUNTS.md)', () => {
     const { fn, calls } = fakeFetch({
       'POST /api/guest': guestOk,
       'GET /api/save/meta': { status: 404, body: { error: 'no_save' } },
-      'PUT /api/save/revision': { status: 200 },
+      'PUT /api/save': { status: 200 },
       'POST /api/guest/upgrade': { status: 200, body: { username: 'Mira', recoveryCode: 'ABCDEFGHJKMNPQRSTUVW' } },
     });
     const c = createCloudSave(cfg, storage, fn, bytes);
@@ -428,7 +428,7 @@ describe('L8 guest (docs/PLAN-GUEST-ACCOUNTS.md)', () => {
     const b = fakeFetch({ 'POST /api/account/delete': { status: 200, body: { ok: true } } });
     const c2 = createCloudSave(cfg, storage, b.fn, bytes);
     expect(await c2.deleteAccount('(guest)')).toEqual({ ok: true });
-    expect(JSON.parse(b.calls[0]!.body!)).toEqual({ device: SECRET, confirmDelete: true });
+    expect(JSON.parse(b.calls[0]!.body!)).toEqual({ device: SECRET });
     expect([c2.signedIn(), c2.guestOff(), storage.get(CLOUD_DEVICE_KEY)]).toEqual([false, true, null]);
     expect((await c2.ensureGuest()).ok).toBe(false);
   });

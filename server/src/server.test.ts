@@ -29,7 +29,7 @@ const post = (path: string, body: unknown, headers: Record<string, string> = {})
   fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
 const auth = (token: string) => ({ authorization: `Bearer ${token}` });
 const put = (token: string, text: string, known?: number | string) =>
-  fetch(`${base}/api/save${typeof known === 'string' ? '/revision?proof=' + known : known === undefined ? '' : `?base=${known}`}`, { method: 'PUT', headers: { ...auth(token), 'content-type': 'application/json' }, body: text });
+  fetch(`${base}/api/save${typeof known === 'string' ? '?proof=' + known : known === undefined ? '' : `?base=${known}`}`, { method: 'PUT', headers: { ...auth(token), 'content-type': 'application/json' }, body: text });
 
 async function register(name = 'Tester', pw = 'correct horse'): Promise<string> {
   const r = await post('/api/register', { username: name, password: pw, age13: true });
@@ -143,16 +143,16 @@ describe('register and login', () => {
 
   it('sessions expire after the sliding window and logout ends one', async () => {
     const token = await register();
-    expect((await fetch(`${base}/api/save/meta?protocol=revision`, { headers: auth(token) })).status).toBe(404); // valid session, no save yet
+    expect((await fetch(`${base}/api/save/meta`, { headers: auth(token) })).status).toBe(404); // valid session, no save yet
     now += 29 * 86_400_000;
-    expect((await fetch(`${base}/api/save/meta?protocol=revision`, { headers: auth(token) })).status).toBe(404); // still valid, renewed
+    expect((await fetch(`${base}/api/save/meta`, { headers: auth(token) })).status).toBe(404); // still valid, renewed
     now += 29 * 86_400_000;
-    expect((await fetch(`${base}/api/save/meta?protocol=revision`, { headers: auth(token) })).status).toBe(404); // the renewal kept it alive
+    expect((await fetch(`${base}/api/save/meta`, { headers: auth(token) })).status).toBe(404); // the renewal kept it alive
     now += 31 * 86_400_000;
-    expect((await fetch(`${base}/api/save/meta?protocol=revision`, { headers: auth(token) })).status).toBe(401);
+    expect((await fetch(`${base}/api/save/meta`, { headers: auth(token) })).status).toBe(401);
     const t2 = ((await (await post('/api/login', { username: 'Tester', password: 'correct horse' })).json()) as { token: string }).token;
     expect((await post('/api/logout', {}, auth(t2))).status).toBe(200);
-    expect((await fetch(`${base}/api/save/meta?protocol=revision`, { headers: auth(t2) })).status).toBe(401);
+    expect((await fetch(`${base}/api/save/meta`, { headers: auth(t2) })).status).toBe(401);
   });
 
   it('CORS: only the configured origin is echoed; the health check is open', async () => {
@@ -168,7 +168,7 @@ describe('cloud save', () => {
   const proofOf = async (response: Response) => {
     expect(response.status).toBe(200);
     const { proof } = await response.json() as { proof: string };
-    expect(proof).toMatch(/^[a-f0-9]{32}\.[a-f0-9]{32}$/);
+    expect(proof).toMatch(/^[a-f0-9]{32}\.[a-f0-9]{32}\.\d+$/);
     return proof;
   };
   async function twoDevices() {
@@ -201,27 +201,61 @@ describe('cloud save', () => {
     expect(got.revision).toBe(1);
     expect(got.save.version).toBe(SAVE_VERSION);
     expect(got.save.state.player.wallet.gold).toBe(250);
-    const cached = await fetch(base + '/api/save/meta', { headers: auth(token) });
-    expect(cached.status).toBe(409);
-    expect(await cached.json()).toMatchObject({ error: 'cloud_too_new', reloadRequired: true });
-    const meta = await (await fetch(`${base}/api/save/meta?protocol=revision`, { headers: auth(token) })).json();
-    expect(meta).toEqual({ revision: 1, version: SAVE_VERSION, savedAt: now - 1000, proof: expect.any(String) });
+    const meta = await (await fetch(`${base}/api/save/meta`, { headers: auth(token) })).json();
+    expect(meta).toEqual({ revision: 1, version: SAVE_VERSION, savedAt: now - 1000, base: true, proof: expect.any(String) });
   });
 
-  it('a cached client that missed a refusal cannot use the winning time or session to overwrite', async () => {
-    const { a, b, send, read } = await twoDevices();
+  it('the newest savedAt wins: an older upload is refused with the server meta, an equal or newer one is taken', async () => {
+    const token = await register();
+    now += 10_000;
+    await put(token, saveText(now - 500, 300));
+    now += 2_100;
+    const old = await put(token, saveText(now - 5000, 111));
+    expect(old.status).toBe(409);
+    expect(await old.json()).toMatchObject({ error: 'newer_on_server', current: { savedAt: now - 2_100 - 500 } });
+    now += 2_100;
+    expect((await put(token, saveText(now - 100, 400))).status).toBe(200);
+    const got = (await (await fetch(`${base}/api/save`, { headers: auth(token) })).json()) as { revision: number; save: { state: { player: { wallet: { gold: number } } } } };
+    expect(got.revision).toBe(2);
+    expect(got.save.state.player.wallet.gold).toBe(400);
+  });
+
+  it('27 DEC ?base=: an upload replaces only the save it knows; without it everything is as before', async () => {
+    const token = await register();
+    const send = (base: string, at: number) => {
+      now += 2_100;
+      return fetch(`${base_()}/api/save${base}`, { method: 'PUT', headers: { ...auth(token), 'content-type': 'application/json' }, body: saveText(at) });
+    };
+    const base_ = () => base;
+    const t0 = now;
+    expect((await send('?base=5', t0)).status).toBe(409); // it thinks there is one
+    expect((await send('?base=0', t0)).status).toBe(200);
+    const meta = await fetch(`${base}/api/save/meta`, { headers: auth(token) });
+    expect(await meta.json()).toMatchObject({ savedAt: t0, base: true });
+    expect((await send(`?base=${t0}`, t0 + 10)).status).toBe(200);
+    const late = await send(`?base=${t0}`, t0 + 20); // another device was first
+    expect(late.status).toBe(409);
+    expect(await late.json()).toMatchObject({ error: 'newer_on_server', current: { savedAt: t0 + 10 } });
+    expect((await send('?base=x', t0 + 30)).status).toBe(400);
+    expect((await send('', t0 + 30)).status).toBe(200); // an older client
+  });
+
+  it('0f2f365aa client can autosave over a new client and still replace an equal timestamp without proof', async () => {
+    const { a, b, send, read, id } = await twoDevices();
     const at = now;
-    const winner = saveText(at, 300);
-    expect((await send(a, winner)).status).toBe(200);
-    expect((await send(b, saveText(at, 100), 0)).status).toBe(409); // reply lost
-    for (const token of [a, b]) {
-      for (const base of [undefined, 0, at]) {
-        const response = await send(token, saveText(at + 1, 200), base);
-        expect(response.status).toBe(409);
-        expect(await response.json()).toMatchObject({ error: 'cloud_too_new', reloadRequired: true });
-      }
-    }
-    expect(await read()).toMatchObject({ revision: 1, save: JSON.parse(winner) });
+    const proof = await proofOf(await send(a, saveText(at), 'empty'));
+    // Replay the cached client's readMeta and pushIfAhead. It knows only base and savedAt.
+    const response = await fetch(base + '/api/save/meta', { headers: auth(b) });
+    expect(response.status).toBe(200);
+    const meta = await response.json() as { base: boolean; savedAt: number };
+    expect(meta).toMatchObject({ base: true, savedAt: at });
+    expect((await send(b, saveText(at + 1), meta.savedAt)).status).toBe(200);
+    const replacement = saveText(at + 1, 200);
+    expect((await send(b, replacement, at + 1)).status).toBe(200);
+    expect((await send(b, replacement)).status).toBe(200);
+    expect((await send(a, saveText(at + 2), proof)).status).toBe(409);
+    expect(await read()).toMatchObject({ revision: 4, save: JSON.parse(replacement) });
+    expect(listBackups(db, id).map((s) => s.revision)).toEqual([3, 2, 1]);
   });
 
   it('reusing a deleted name never reuses its account identity or permits its proof', async () => {
@@ -229,15 +263,14 @@ describe('cloud save', () => {
     const old = await proofOf(await put(first, saveText(300), 'empty'));
     expect((await post('/api/account/delete', { password: 'correct horse' }, auth(first))).status).toBe(200);
     const next = await register();
-    const empty = await fetch(base + '/api/save/meta?protocol=revision', { headers: auth(next) });
+    const empty = await fetch(base + '/api/save/meta', { headers: auth(next) });
     expect(empty.status).toBe(404);
-    const { accountId } = await empty.json() as { accountId: string };
-    expect(accountId).not.toBe(old.split('.')[0]);
+    expect(await empty.json()).toEqual({ error: 'no_save' });
     const proof = await proofOf(await put(next, saveText(200), 'empty'));
-    expect(proof.split('.')[0]).toBe(accountId);
+    expect(proof.split('.')[0]).not.toBe(old.split('.')[0]);
     now += 2_100;
     expect((await put(next, saveText(400), old)).status).toBe(409);
-    expect(await proofOf(await fetch(base + '/api/save/meta?protocol=revision', { headers: auth(next) }))).toBe(proof);
+    expect(await proofOf(await fetch(base + '/api/save/meta', { headers: auth(next) }))).toBe(proof);
   });
 
   it('zero is a save time, only empty means create', async () => {
@@ -258,14 +291,14 @@ describe('cloud save', () => {
     const outfit = (piece: string) => toSaveText({ ...s, player: { ...s.player, wardrobe: { ...s.player.wardrobe, [piece]: 2 } } }, at);
     const first = outfit('gold_crown');
     expect((await send(a, first, 0)).status).toBe(200);
-    const other = await send(b, outfit('cloak'), await proofOf(await fetch(base + '/api/save/meta?protocol=revision', { headers: auth(b) })));
+    const other = await send(b, outfit('cloak'), await proofOf(await fetch(base + '/api/save/meta', { headers: auth(b) })));
     expect(other.status).toBe(409);
     expect(await other.json()).toMatchObject({ error: 'newer_on_server', current: { revision: 1, savedAt: at } });
     expect(await read()).toMatchObject({ revision: 1, save: JSON.parse(first) });
     expect(listBackups(db, id)).toEqual([]);
   });
 
-  it('697 #3: only the first device can advance a shared base, even if the other sends a later time without base', async () => {
+  it('697 #3: only the first device can advance a shared base, even if the other sends a later time', async () => {
     const { a, b, id, send, read } = await twoDevices();
     const at = now;
     const proof = await proofOf(await send(a, saveText(at)));
@@ -275,28 +308,26 @@ describe('cloud save', () => {
     const late = await send(a, stale, proof);
     expect(late.status).toBe(409);
     expect(await late.json()).toMatchObject({ error: 'newer_on_server', current: { revision: 2, savedAt: at + 1 } });
-    expect((await send(a, stale)).status).toBe(409);
     expect(await read()).toMatchObject({ revision: 2, save: JSON.parse(first) });
     expect(listBackups(db, id).map((s) => s.savedAt)).toEqual([at]);
     expect((await send(b, saveText(at + 3, 201), next)).status).toBe(200);
   });
 
-  it('exact retries succeed even with the original base and never add backups or transfer legacy write access', async () => {
+  it('exact retries with the original proof succeed without adding backups', async () => {
     const { a, b, id, send, read } = await twoDevices();
     const at = now;
     const first = saveText(at);
     const proof = await proofOf(await send(a, first, 'empty'));
-    for (const retry of [await send(a, first, 0), await send(b, first)]) {
+    for (const retry of [await send(a, first, 'empty'), await send(b, first, proof)]) {
       expect(retry.status).toBe(200);
       expect(await retry.json()).toEqual({ revision: 1, version: SAVE_VERSION, savedAt: at, proof });
     }
-    expect((await send(b, saveText(at + 1, 111))).status).toBe(409);
     expect(await read()).toMatchObject({ revision: 1, save: JSON.parse(first) });
     expect(listBackups(db, id)).toEqual([]);
     expect((await send(a, saveText(at + 2, 222), proof)).status).toBe(200);
   });
 
-  it('migration 12 keeps the save and session and requires the new proof', async () => {
+  it('migration from 10 keeps saves and sessions writable by the 0f2f365aa server after rollback', async () => {
     const old = new Database(':memory:');
     old.pragma('foreign_keys = ON');
     migrate(old, 10);
@@ -310,14 +341,35 @@ describe('cloud save', () => {
     db.close();
     await start({}, old);
     const next = saveText(at + 1, 200);
-    expect((await put(token, next)).status).toBe(409);
+    expect(db.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name IN ('accounts', 'saves')").all()).toEqual([]);
     const read = await fetch(`${base}/api/save`, { headers: auth(token) });
     expect(await read.clone().json()).toMatchObject({ revision: 7, save: JSON.parse(existing) });
     now += 2_100;
     const proof = await proofOf(await put(token, next, await proofOf(read)));
+
+    // Frozen SQL from 0f2f365aa server/src/saves.ts. A rollback must support both UPSERT paths.
+    const cur = db.prepare('SELECT revision, version, saved_at AS savedAt, blob FROM saves WHERE account_id = ?').get(1) as { revision: number; version: number; savedAt: number; blob: Buffer };
+    db.prepare('INSERT OR REPLACE INTO save_backups (account_id, revision, version, saved_at, blob) VALUES (?, ?, ?, ?, ?)').run(1, cur.revision, cur.version, cur.savedAt, cur.blob);
+    const write = db.prepare('INSERT INTO saves (account_id, revision, version, saved_at, blob) VALUES (?, ?, ?, ?, ?) ON CONFLICT(account_id) DO UPDATE SET revision = excluded.revision, version = excluded.version, saved_at = excluded.saved_at, blob = excluded.blob');
+    const rollback = saveText(at + 2, 201);
+    write.run(1, cur.revision + 1, SAVE_VERSION, at + 2, gzipSync(rollback));
+    db.prepare("INSERT INTO accounts (id, username, pw_hash, created_at, age_ok, age_ok_at) VALUES (2, 'New', 'h', 1, 1, 1)").run();
+    write.run(2, 1, SAVE_VERSION, at, gzipSync(existing));
+    const other = createSession(db, 2, 'ip', 30, now);
+    const get = (t: string) => fetch(base + '/api/save', { headers: auth(t) });
+    const first = await proofOf(await get(other));
+    expect((await put(other, next, first)).status).toBe(200);
+
+    // Re-upgrade sees the live server's replacement even though it never touched save_id.
+    const replaced = await get(token);
+    expect(await replaced.clone().json()).toMatchObject({ revision: 9, save: JSON.parse(rollback) });
+    const current = await proofOf(replaced);
+    expect(current).not.toBe(proof);
     now += 2_100;
-    expect((await put(token, saveText(at + 2, 201), proof)).status).toBe(200);
-    expect(listBackups(db, 1).map((s) => s.revision)).toEqual([8, 7]);
+    expect((await put(token, saveText(at + 3), proof)).status).toBe(409);
+    now += 2_100;
+    expect((await put(token, saveText(at + 3), current)).status).toBe(200);
+    expect(listBackups(db, 1).map((s) => s.revision)).toEqual([9, 8, 7]);
   });
 
   it('keeps backups of replaced saves, at most the configured number', async () => {
@@ -355,7 +407,7 @@ describe('cloud save', () => {
     now += 2_100;
     const negative = await put(token, saveText(now, -5));
     expect(((await negative.json()) as { error: string }).error).toBe('bad_state');
-    const meta = (await (await fetch(`${base}/api/save/meta?protocol=revision`, { headers: auth(token) })).json()) as { revision: number };
+    const meta = (await (await fetch(`${base}/api/save/meta`, { headers: auth(token) })).json()) as { revision: number };
     expect(meta.revision).toBe(1);
   });
 

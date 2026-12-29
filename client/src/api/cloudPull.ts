@@ -72,7 +72,7 @@ export function createCloudPull(d: CloudPullDeps): CloudPull {
         return 'failed';
       }
       if (r.action === 'none') return 'none';
-      if ((r.proof ?? r.remoteAt) === declinedAt) return 'declined';
+      if ((r.proof || r.remoteAt) === declinedAt) return 'declined';
       const peek = await d.cloud.peekCloud();
       const sides: PullSides = {
         local: saveSummary(d.localText()),
@@ -84,7 +84,7 @@ export function createCloudPull(d: CloudPullDeps): CloudPull {
       };
       const choice: 'local' | 'cloud' | null = r.action === 'offer_load' ? ((await d.offerLoad(sides)) ? 'cloud' : null) : await d.chooseSide(sides);
       if (choice === null) {
-        declinedAt = r.proof ?? r.remoteAt;
+        declinedAt = r.proof || r.remoteAt;
         return 'declined';
       }
       // The yes: resolve fetches the cloud save (or re-stamps and uploads this device's) ); then the game loads it.

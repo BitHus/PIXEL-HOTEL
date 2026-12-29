@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { SAVE_PROMPT_RECORD_KEY, saveKey } from '@pixel-hotel/shared';
 import { backBeforeCloud, hasBeforeCloud } from '../../api/beforeCloud.ts';
-import { CLOUD_DEVICE_KEY, CLOUD_LASTSYNC_KEY, CLOUD_OWNER_KEY, CLOUD_SESSION_KEY, type PushResult } from '../../api/cloudSave.ts';
+import { CLOUD_DEVICE_KEY, CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_OWNER_KEY, CLOUD_SESSION_KEY, type PushResult } from '../../api/cloudSave.ts';
 import { LocalGameAPI } from '../../api/localGameAPI.ts';
 import { memoryStorage } from '../../api/saveStorage.ts';
 import { cloudConfig2d } from '../../game/cloudFlag2d.ts';
@@ -20,7 +20,7 @@ function setup(answers: Record<string, { status: number; body?: unknown }>) {
     calls.push(key);
     const a = answers[key];
     if (!a) throw new TypeError('offline');
-    const stored = key === 'PUT /api/save/revision' && a.status === 200
+    const stored = key === 'PUT /api/save' && a.status === 200
       ? { savedAt: JSON.parse(String(init?.body)).savedAt, proof: 'tester.fresh' } : {};
     return new Response(JSON.stringify(a.body ?? stored), { status: a.status });
   }) as unknown as typeof fetch;
@@ -47,7 +47,7 @@ describe('3D cloud save wiring', () => {
     const s = setup({
       'POST /api/login': { status: 200, body: { token: 't', username: 'Ann' } },
       'GET /api/save/meta': { status: 404, body: { error: 'no_save' } },
-      'PUT /api/save/revision': { status: 200 },
+      'PUT /api/save': { status: 200 },
     });
     s.storage.set(saveKey(), file(10));
     expect(s.timers).toHaveLength(0);
@@ -55,14 +55,14 @@ describe('3D cloud save wiring', () => {
     s.storage.set(saveKey(), file(20));
     expect(s.timers).toHaveLength(1);
     s.timers[0]!();
-    await vi.waitFor(() => expect(s.calls).toContain('PUT /api/save/revision'));
+    await vi.waitFor(() => expect(s.calls).toContain('PUT /api/save'));
   });
 
   it('too_new says Server updating once (TEXT TRIM 15 Dec: shorter toast) and retries later', async () => {
     const s = setup({
       'POST /api/login': { status: 200, body: { token: 't', username: 'Ann' } },
       'GET /api/save/meta': { status: 404, body: { error: 'no_save' } },
-      'PUT /api/save/revision': { status: 409, body: { error: 'too_new', saveVersion: 40 } },
+      'PUT /api/save': { status: 409, body: { error: 'too_new', saveVersion: 40 } },
     });
     await s.c.cloud.login('Ann', 'pw123456');
     s.storage.set(saveKey(), file(20));
@@ -93,7 +93,7 @@ describe('L8 guests on the 3D page', () => {
     const c = wireCloud3d(env, { storage, toast: () => {}, fetchFn, setTimer: (fn) => timers.push(fn), clearTimer: () => {} })!;
     return { base, storage, calls, timers, c };
   }
-  const guestOk = { 'POST /api/guest': { status: 201, body: { token: 'G', guest: true } }, 'GET /api/save/meta': { status: 404, body: { error: 'no_save' } }, 'PUT /api/save/revision': { status: 200 } };
+  const guestOk = { 'POST /api/guest': { status: 201, body: { token: 'G', guest: true } }, 'GET /api/save/meta': { status: 404, body: { error: 'no_save' } }, 'PUT /api/save': { status: 200 } };
 
   it('guests are off unless VITE_GUEST_ACCOUNTS=1: nothing is asked of the server', async () => {
     const s = guestSetup(ON, guestOk);
@@ -121,8 +121,24 @@ describe('L8 guests on the 3D page', () => {
     expect(s.base.get(CLOUD_DEVICE_KEY)).toBeNull();
     expect(s.timers).toHaveLength(1); // auto.changed()
     await s.c.auto.flush();
-    expect(s.calls).toEqual(['POST /api/guest', 'GET /api/save/meta', 'PUT /api/save/revision']);
+    expect(s.calls).toEqual(['POST /api/guest', 'GET /api/save/meta', 'PUT /api/save']);
     expect(await quietGuest(s.c)).toBe('no'); // already a guest
+  });
+
+  it('an existing offline guest retries on reconnect without opening a panel', async () => {
+    const answers: Record<string, { status: number; body: unknown }> = {};
+    const s = guestSetup(GUEST, answers);
+    s.storage.set(CLOUD_SESSION_KEY, JSON.stringify({ token: 'G', guest: true, username: '' }));
+    s.storage.set(CLOUD_LASTSYNC_USER_KEY, '(guest)');
+    s.storage.set(CLOUD_LASTSYNC_KEY, '100');
+    s.storage.set(saveKey(), file(200));
+    await s.c.auto.flush();
+    expect(s.calls).toEqual(['GET /api/save/meta']);
+    answers['GET /api/save/meta'] = { status: 200, body: { savedAt: 100, proof: 'guest.first' } };
+    answers['PUT /api/save'] = { status: 200, body: { savedAt: 200, proof: 'guest.next' } };
+    s.timers[s.timers.length - 1]!();
+    await vi.waitFor(() => expect(s.c.cloud.lastSyncedAt()).toBe(200));
+    expect(s.calls).toEqual(['GET /api/save/meta', 'GET /api/save/meta', 'PUT /api/save']);
   });
 
   it('a server that is away or full is a quiet failure; switched off on the device = not tried', async () => {

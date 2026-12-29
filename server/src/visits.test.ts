@@ -92,13 +92,8 @@ async function start(): Promise<void> {
 
 const auth = (token: string) => ({ authorization: `Bearer ${token}`, 'content-type': 'application/json' });
 const get = (token: string, path: string) => fetch(base + path, { headers: auth(token) });
-const send = async (method: string, token: string, path: string, body: unknown) => {
-  if (path === '/api/save') {
-    const meta = await get(token, '/api/save/meta?protocol=revision');
-    path += '/revision?proof=' + (meta.ok ? (await json<{ proof: string }>(meta)).proof : 'empty');
-  }
-  return fetch(base + path, { method, headers: auth(token), body: typeof body === 'string' ? body : JSON.stringify(body) });
-};
+const send = (method: string, token: string, path: string, body: unknown) =>
+  fetch(base + path, { method, headers: auth(token), body: typeof body === 'string' ? body : JSON.stringify(body) });
 const json = async <T>(r: Response): Promise<T> => (await r.json()) as T;
 
 async function register(name: string): Promise<string> {
@@ -534,10 +529,10 @@ describe('abuse cases', () => {
     const s = await share(a, { roomId: roomIdOf('hotel'), visibility: 'open', title: 'Cosy corner' });
     const id = accountOf('Host');
     const good = (db.prepare('SELECT blob FROM saves WHERE account_id = ?').get(id) as { blob: Buffer }).blob;
-    db.prepare('UPDATE saves SET blob = ?, save_id = lower(hex(randomblob(16))) WHERE account_id = ?').run(gzipSync(Buffer.from('{"broken":1}')), id);
+    db.prepare('UPDATE saves SET blob = ? WHERE account_id = ?').run(gzipSync(Buffer.from('{"broken":1}')), id);
     refreshShares(db, id, now);
     expect(await json<object>(await get(b, `/api/visit/${s.code}`))).toMatchObject({ title: 'Cosy corner' });
-    db.prepare('UPDATE saves SET blob = ?, save_id = lower(hex(randomblob(16))) WHERE account_id = ?').run(good, id);
+    db.prepare('UPDATE saves SET blob = ? WHERE account_id = ?').run(good, id);
     refreshShares(db, id, now);
     expect((await get(b, `/api/visit/${s.code}`)).status).toBe(200);
   });
