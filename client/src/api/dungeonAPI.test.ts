@@ -474,7 +474,11 @@ describe('SAVE 83 -> 84 with a run going (bundle 29 Dec)', () => {
     const cave = newCaveRun({ seed: 5, xp: 0, gear: [], potions: 2 });
     const before = stateWith(100, { run: { ...cave, enemies: [], bag: { ...cave.bag, slots: [{ kind: 'material', id: 'copper_ore', qty: 4 }], gold: 6 } } });
     const { api } = load(as83(before));
-    expect(api.state.run).toEqual(JSON.parse(JSON.stringify(before.run)));
+    // SAVE 86 (THE CALM MINE): the visit is the same one, with insects for the foes.
+    const { calm, dig, enemies, ...rest } = api.state.run!;
+    const { dig: digWas, enemies: _foes, ...was } = JSON.parse(JSON.stringify(before.run)) as DungeonRun;
+    expect(rest).toEqual(was);
+    expect([calm, enemies, dig!.kinds, dig!.hits]).toEqual([true, [], digWas!.kinds, digWas!.hits]);
     expect(api.state.player.wallet).toEqual(before.player.wallet);
     expect(api.state.player.materials).toEqual(before.player.materials);
     await api.dungeonResume();

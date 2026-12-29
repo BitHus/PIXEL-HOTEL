@@ -4,6 +4,7 @@ import type { SeedId } from './types.ts';
 import { SPLICE_RECIPES } from './splice.ts';
 import { isFamilyBlock, isFamilySeed } from './blockFamilies.ts';
 import { poolResultSeeds } from './spliceRule.ts';
+import { BUG_TYPES, isBugId } from './bugTypes.ts';
 import { BOOK_REWARD_STEPS, EARNED_PET_IDS, GEM_DROP_MULT, RARE_DROP_CHANCE } from './config.ts';
 import { BOOK_REWARDS, BOOK_TABS, bookEntries, bookFoundFirst, bookProgress, bookRewards, bookTotal, claimBookReward, isBookKeepsake, newEntries, openBook, sourceOf } from './book.ts';
 import { STARTER_WARDROBE, getClothing } from './clothing.ts';
@@ -121,7 +122,8 @@ describe('the Book (step 9e)', () => {
     expect(BOOK_TABS).toEqual(['materials', 'blocks', 'furniture', 'food', 'fish', 'enemies', 'splice']);
     const keys = BOOK_TABS.flatMap((t) => bookEntries(t).map((e) => e.key));
     expect(new Set(keys).size).toBe(keys.length);
-    for (const m of MATERIAL_TYPES.filter((x) => !isFamilyBlock(x.id) && !isFamilySeed(x.id) && !isWildFindId(x.id) && !isJewelBlock(x.id) && x.id !== 'world_lock' && !EARNED_PET_IDS.includes(x.id) && !isNewKitchenItem(x.id))) expect(keys).toContain(m.id); // RB3: jewels (RB7: and the Sevenfold) have their own page // SPLICE TREE S1: its blocks wait for their own tab (S2); BIG-LAND-4: the wild finds are in the Land tab
+    for (const b of BUG_TYPES) expect(keys).not.toContain(b.id); // THE CALM MINE: their own page, Insects (percentages do not move)
+    for (const m of MATERIAL_TYPES.filter((x) => !isBugId(x.id) && !isFamilyBlock(x.id) && !isFamilySeed(x.id) && !isWildFindId(x.id) && !isJewelBlock(x.id) && x.id !== 'world_lock' && !EARNED_PET_IDS.includes(x.id) && !isNewKitchenItem(x.id))) expect(keys).toContain(m.id); // RB3: jewels (RB7: and the Sevenfold) have their own page // SPLICE TREE S1: its blocks wait for their own tab (S2); BIG-LAND-4: the wild finds are in the Land tab
     for (const m of MATERIAL_TYPES.filter((x) => isNewKitchenItem(x.id))) expect(keys).not.toContain(m.id); // SAVE 74: the recipe book has them (percentages do not move)
     for (const id of EARNED_PET_IDS) expect(keys).not.toContain(id); // SHOWPIECES: in the Trophies tab (percentages do not move)
     expect(keys).not.toContain('world_lock'); // OWN WORLDS: a tool for keeping a world, no collectible (percentages do not move)

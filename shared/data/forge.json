@@ -17,6 +17,7 @@
     {"id": "iron_armor", "name": "Iron armour", "slot": "armor", "needs": "leather_armor", "bars": {"iron_bar": 5}, "damageReduction": 2, "minDamage": 1, "icon": {"shape": "armor", "colors": ["silver", "steel"]}},
     {"id": "mithril_armor", "name": "Mithril armour", "slot": "armor", "needs": "iron_armor", "bars": {"mithril_bar": 5}, "damageReduction": 3, "minDamage": 1, "icon": {"shape": "armor", "colors": ["cyan", "sky"]}},
     {"id": "basic_pickaxe", "name": "Basic pickaxe", "slot": "pickaxe", "needs": null, "bars": {}, "hitsPerSwing": 1, "minesMithril": false, "icon": {"shape": "pickaxe", "colors": ["slate", "oak"]}},
+    {"id": "basic_net", "name": "Insect net", "slot": "net", "needs": null, "bars": {}, "icon": {"shape": "net", "colors": ["oak", "cream", "green"]}},
     {"id": "copper_pickaxe", "name": "Copper pickaxe", "slot": "pickaxe", "needs": "basic_pickaxe", "bars": {"copper_bar": 3}, "hitsPerSwing": 1.5, "minesMithril": false, "icon": {"shape": "pickaxe", "colors": ["orange", "oak"]}},
     {"id": "iron_pickaxe", "name": "Iron pickaxe", "slot": "pickaxe", "needs": "copper_pickaxe", "bars": {"iron_bar": 3}, "hitsPerSwing": 2, "minesMithril": false, "icon": {"shape": "pickaxe", "colors": ["silver", "oak"]}},
     {"id": "steel_pickaxe", "name": "Steel pickaxe", "slot": "pickaxe", "needs": "iron_pickaxe", "bars": {"iron_bar": 5, "copper_bar": 2}, "hitsPerSwing": 2.5, "minesMithril": true, "icon": {"shape": "pickaxe", "colors": ["steel", "oak"]}},

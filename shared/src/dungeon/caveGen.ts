@@ -18,6 +18,8 @@ import {
   CAVE_NODE_FILL,
   CAVE_NODE_FILL_MAX,
   CAVE_NODE_FILL_PER_DEPTH,
+  CALM_OPEN_NODE_EVERY,
+  CALM_SPAWN_CLEAR,
   CAVE_NODE_SPAWN_CLEAR,
   CAVE_GUARDIAN_EVERY,
   CAVE_GUARDIAN_HP_MULT,
@@ -55,7 +57,7 @@ import { blockWeight, getMineBlock, nodeWeights, rareWeights, veinWeights, type 
 import { getMineCave } from './mineCaves.ts';
 import { placeRockFinds } from './rockFinds.ts';
 import { planVault } from './mineBands.ts';
-import { blockSteps, cheapestRoute, inBand, NEIGH, pickWeighted, rollCaves, wigglePath, type DigCave, type DigPlan, type GenGeom } from './mineGen.ts';
+import { blockSteps, cheapestRoute, inBand, NEIGH, NEIGH8, pickWeighted, rollCaves, wigglePath, type DigCave, type DigPlan, type GenGeom } from './mineGen.ts';
 import type { DigHazard, DigState, DungeonBlock, DungeonMap, Enemy } from './run.ts';
 
 /** The cave floor's geometry: a 2-block bedrock rim all round (caves open inside it). */
@@ -259,8 +261,9 @@ function hasFreeNeighbour(layer: NodeLayer, cell: number): boolean {
 }
 
 /** `seam` (RT3, mineSeam.ts): the day's seam; it changes only the floor of its own depth. `varied`: a drawn shape and the floor's own ore day
- *  (mineVariety.ts); without it the rolled caves, as before. `bold`: the floor under the bold shaft, another one than under the calm. */
-export function generateCaveFloor(seed: number, depth: number, seam: Pick<MineSeam, 'depth' | 'kind'> | null = null, varied = false, bold = false): CavePlan {
+ *  (mineVariety.ts); without it the rolled caves, as before. `bold`: the floor under the bold shaft, another one than under the calm.
+ *  `calm` (THE CALM MINE, 29 Dec): ore and rock lie against the cave's wall, so the middle and the place you come down stay open to walk. */
+export function generateCaveFloor(seed: number, depth: number, seam: Pick<MineSeam, 'depth' | 'kind'> | null = null, varied = false, bold = false, calm = false): CavePlan {
   const g = CAVE_GEOM;
   const rng = floorRng(seed, 2000 + depth);
 
@@ -334,6 +337,22 @@ export function generateCaveFloor(seed: number, depth: number, seam: Pick<MineSe
     rng,
     layer.kinds.flatMap((_, cell) => (open[cell] ? [cell] : [])),
   );
+  if (calm) {
+    // Against the wall first, every CALM_OPEN_NODE_EVERYth cell from the open; close to the start last.
+    const wall = (cell: number): boolean => NEIGH8.some(([dc, dr]) => !open[cell + dr * g.cols + dc]);
+    const clear = (cell: number): boolean => blockSteps(cell, spawn, g.cols) > CALM_SPAWN_CLEAR;
+    const edge = order.filter((cell) => clear(cell) && wall(cell));
+    const middle = order.filter((cell) => clear(cell) && !wall(cell));
+    const rest = order.filter((cell) => !clear(cell));
+    order.length = 0;
+    let e = 0;
+    let m = 0;
+    while (e < edge.length || m < middle.length) {
+      const inOpen = m < middle.length && (e >= edge.length || (order.length + 1) % CALM_OPEN_NODE_EVERY === 0);
+      order.push(inOpen ? middle[m++]! : edge[e++]!);
+    }
+    order.push(...rest);
+  }
   let cursor = 0;
   /** The next cell of the shuffled floor that can hold a node (null when none is left). */
   const nextCell = (ok: (cell: number) => boolean = anywhere): number | null => {

@@ -785,6 +785,8 @@ export type IconName =
   | 'gem-small'
   // ICON CHARMS R1 (3 Dec): the rendered shovel (art only, ui/icons/shovel.png).
   | 'shovel'
+  // THE CALM MINE (29 Dec): the Book's insect page (ui/icons/insect.png, the glow beetle's bag picture).
+  | 'insect'
   // SURPRISE LADDER: the baked containers (ui/icons/surprise_<carrier>_<tier>.png).
   | `surprise_${'pouch' | 'chest' | 'geode'}_${'bronze' | 'silver' | 'gold' | 'diamond'}`;
 

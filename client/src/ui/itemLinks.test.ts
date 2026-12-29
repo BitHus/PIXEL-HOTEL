@@ -180,7 +180,7 @@ describe('pick and rod fittings on item cards', () => {
     for (const id of ['bone', 'crystal']) {
       const shown = clipLines(fittingsFirst(itemLinks(id).usedIn)).shown;
       expect(shown.some((l) => /Pick fitting/.test(l.note ?? '')), id).toBe(true);
-      expect(itemLinks(id).foundIn.some((l) => /in the mine/.test(l.text) && /Slimes|Bats/.test(l.text)), id).toBe(true);
+      expect(itemLinks(id).foundIn.some((l) => l.text === 'Insects in the mine'), id).toBe(true);
     }
     expect(fittingsFirst([{ note: 'a' }, { note: 'Rod fitting' }, { note: 'b' }])).toEqual([{ note: 'Rod fitting' }, { note: 'a' }, { note: 'b' }]);
   });

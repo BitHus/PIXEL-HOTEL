@@ -110,6 +110,7 @@ broom
 bucket
 bucket_full
 buckler
+bug_jar
 buoy_lamp
 call_bell
 call_bell_seed
@@ -787,6 +788,7 @@ starcore_seed
 starseam_lantern
 starstep_boots
 starter_axe
+starter_net
 starter_pickaxe
 starter_rod
 starter_sword

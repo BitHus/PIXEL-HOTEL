@@ -50,7 +50,7 @@ describe('TWO SHAFTS: the offer', () => {
       const w = shaftWords(s, d);
       expect(w.name.length * w.gives.length * w.asks.length).toBeGreaterThan(0);
     }
-    expect(shaftWords({ id: 'spring' }, 5).gives).toContain('warden');
+    expect(shaftWords({ id: 'spring' }, 5).asks).toContain('great stone');
   });
 });
 

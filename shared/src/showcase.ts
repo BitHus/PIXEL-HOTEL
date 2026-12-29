@@ -5,8 +5,10 @@
 //   updates itself when you beat the record. Nothing is held.
 // - 'jewel' (RB4 the Jewel Plinth, 1 slot): the shelf rule for ONE jewel block (jewels.ts isJewelBlock, RB11: the Sevenfold too): it moves out of the bag onto the plinth
 //   (ledger 'display') and back, the same take-back and orphan return; nothing else may stand on it.
+// - 'bug' (SAVE 86, the Bug Jar, 1 slot): the shelf rule for ONE insect of the mine (bugTypes.ts): it lives in the jar and goes back to the bag.
 // Pure: time comes in as `at`; no rng.
 import { BUILD_CELL, SHOWCASE_APPEAL_MAX, SHOWCASE_FILLED_APPEAL, TROPHY_LENGTH } from './config.ts';
+import { isBugId } from './bugTypes.ts';
 import { FISH_TYPES } from './fish.ts';
 import { fishWeightG, formatWeight } from './fishWeight.ts';
 import { getFurnitureType } from './furniture.ts';
@@ -17,11 +19,11 @@ import { applyChange } from './ledger.ts';
 import { getMaterialType, isMaterialId } from './materials.ts';
 import type { FishRecord, FurnitureItem, MaterialId, Point, Rank } from './types.ts';
 
-export type ShowKind = 'items' | 'fish' | 'jewel';
+export type ShowKind = 'items' | 'fish' | 'jewel' | 'bug';
 
 /** True for the kinds that HOLD a bag thing (shelf, plinth): it moves out of the bag while it is on show. */
 export function holdsBagThings(kind: ShowKind | null): boolean {
-  return kind === 'items' || kind === 'jewel';
+  return kind === 'items' || kind === 'jewel' || kind === 'bug';
 }
 
 /** What a piece shows off, or null for every other piece. */
@@ -90,7 +92,7 @@ export function setShown(state: GameState, uid: number, slot: number, id: string
     notFound[old] = 1;
   }
   if (id !== null) materials[id as MaterialId] = (materials[id as MaterialId] ?? 0) - 1;
-  const where = kind === 'jewel' ? 'plinth' : 'shelf';
+  const where = kind === 'jewel' ? 'plinth' : kind === 'bug' ? 'jar' : 'shelf';
   const note = id === null ? `off the ${where}: ${old}` : old === null ? `on the ${where}: ${id}` : `${where} swap: ${old} -> ${id}`;
   const moved = applyChange(state, { reason: 'display', materials, notFound, note }, at);
   if (!moved) return null;
@@ -171,6 +173,7 @@ export function biggestRecord(state: Pick<GameState, 'player'>): PlaqueView | nu
 export function isShowableId(kind: ShowKind, id: string): boolean {
   // RB11: the Sevenfold may stand on the plinth too (isJewelBlock = the six + the Sevenfold).
   if (kind === 'jewel') return isJewelBlock(id) && isMaterialId(id);
+  if (kind === 'bug') return isBugId(id);
   return kind === 'items' ? isMaterialId(id) : FISH_TYPES.some((f) => f.id === id);
 }
 
