@@ -1,1 +1,2 @@
 - 29 Dec (local). The crypt walls are made anew: arched niches with skulls and bones, wall graves with a stone coffin, candle niches, coloured windows, bookcases, shields with swords, casks, water-spouting gargoyles, overgrown arches, banners, torches and chains.
+- 29 Dec (local). Five pieces of crypt furniture have new models: the bone chair, the bone throne, the coffin table, the toothy chest and the shard lantern.
