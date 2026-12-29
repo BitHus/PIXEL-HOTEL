@@ -381,20 +381,20 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     if (picked !== null && !visible.some(e => e.id === picked)) picked = null;
     const fresh = newIds(meta, entries);
     const cell = (e: InvEntry): HTMLElement => {
-      // SH2: 'new' on the latest new things, a heart for favourites, a check for what is held or worn.
+      // SH2: a gold dot on the latest new things, a heart for favourites, a check for what is held or worn.
       const marks: HTMLElement[] = [];
       if (isFavourite(meta, e.id)) marks.push(badgeIcon('heart', 'Favourite'));
       if (h.equipped(e.id) || e.id === bagBait()?.dish) marks.push(badgeIcon('check', 'In use'));
       // ST3-5: the shared slot grammar (ui/slot.ts); the aria-label keeps the plain 'name, count' form.
       const c = buildSlot({
         cls: 'inv3d-cell', icon: bagIcon(e), rank: e.rank, count: e.count, alwaysCount: e.kind === 'material',
-        label: `${e.name}, ${e.count}`, marks, key: e.hotbar !== null ? String(e.hotbar + 1) : undefined,
+        label: `${e.name}, ${e.count}${fresh.has(e.id) ? ', new' : ''}`, marks, key: e.hotbar !== null ? String(e.hotbar + 1) : undefined,
       });
       c.dataset.id = e.id;
       tipItem(c, e.id); // 3.15b: hold a cell = item card
       c.title = `${e.name} (${e.count})`;
       if (fresh.has(e.id)) {
-        c.append(el('span', 'inv3d-new', 'new'));
+        c.append(el('span', 'inv3d-new'));
         c.classList.add('is-new');
       }
       if (hotbarable(e) && e.bagSlot) {
