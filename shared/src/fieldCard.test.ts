@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fieldCard, fieldErrandLine, fieldUseLine, growLeftWords, notePouchSeed, plantName, pouchSeeds, seedRipeLine } from './fieldCard.ts';
 import { splice } from './splice.ts';
+import { seedRank } from './seeds.ts';
 import { pairKey } from './spliceData.ts';
 import type { Plant } from './room.ts';
 import type { SeedId } from './types.ts';
@@ -79,6 +80,17 @@ describe('FV6 field card', () => {
       expect(fresh.lines.join(' ')).not.toContain(plantName(result));
       const known = fieldCard({ plant, now: T0 + 10_000, found: [pairKey(a, b)], watering: false });
       expect(known.lines[0]).toBe(`It grows into ${plantName(result)}.`);
+    }
+  });
+
+  it('uses the hybrid rank in either planting order, even before discovery', () => {
+    const a = 'pumpkin_seed' as SeedId;
+    const b = 'potato_seed' as SeedId;
+    const rank = seedRank(splice(a, b)!);
+    for (const found of [[], [pairKey(a, b)]]) {
+      const card = (seed: SeedId, partner: SeedId) =>
+        fieldCard({ plant: turnip({ seed, with: partner }), now: T0 + 10_000, found, watering: false });
+      expect([card(a, b).rank, card(b, a).rank]).toEqual([rank, rank]);
     }
   });
 

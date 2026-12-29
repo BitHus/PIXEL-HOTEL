@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BLOCK_HIT_COOLDOWN_MS, HOLD_PLACE_MS } from '@pixel-hotel/shared';
+import { AXE_COOLDOWN_MS, BLOCK_HIT_COOLDOWN_MS, HOLD_PLACE_MS, WOODS_NODES, WOODS_ROCK_COOLDOWN_MS } from '@pixel-hotel/shared';
 import { HoldControl, type HoldResult, type HoldTarget } from './holdControl.ts';
 
 function setup(answer: (t: HoldTarget, n: number) => HoldResult = () => 'go') {
@@ -26,6 +26,24 @@ function setup(answer: (t: HoldTarget, n: number) => HoldResult = () => 'go') {
 }
 
 describe('HoldControl', () => {
+  it('uses the park pickaxe interval on ore and the axe interval after sliding to a tree', async () => {
+    let now = 0;
+    const hits: number[] = [];
+    const control = new HoldControl({ now: () => now, walking: () => false, hit: async () => { hits.push(now); return 'go'; } });
+    control.start({ kind: 'woods', index: WOODS_NODES.findIndex(n => n.kind === 'rock') });
+    for (let frame = 1; frame <= 27; frame++) {
+      await Promise.resolve();
+      now = frame * 1000 / 60;
+      control.tick();
+    }
+    expect(hits).toEqual([0, WOODS_ROCK_COOLDOWN_MS]);
+    await Promise.resolve();
+    control.retarget({ kind: 'woods', index: WOODS_NODES.findIndex(n => n.kind === 'tree') });
+    now += AXE_COOLDOWN_MS;
+    control.tick();
+    expect(hits).toHaveLength(3);
+  });
+
   it('hits at once on start, then at the cooldown rate, one request per hit', async () => {
     const { control, hits, advance } = setup();
     control.start({ kind: 'block', c: 3, r: 3 });

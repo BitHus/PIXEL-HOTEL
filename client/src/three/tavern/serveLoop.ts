@@ -2,13 +2,13 @@
 // ONE-TAP CARRY (trial, ?autocarry=1 or Settings, default off): the mug just poured for the guest you tapped is carried at once by the
 // EXISTING carry action (GameAPI.carryHeld); no shared rule changes. The carry ARC (the mug flies from the orders chip to the guest),
 // the PERFECT STREAK (a look-only counter by the gauge: the tip does not change). No DOM, no time, no randomness here.
-import { getMaterialType, guestsTrayCanServe, type Guest, type MaterialId, type TavernState } from '@pixel-hotel/shared';
+import { getMaterialType, guestsTrayCanServe, riddleOpen, type Guest, type MaterialId, type TavernState } from '@pixel-hotel/shared';
 import type { TableStop } from '../../api/apiShared.ts';
 
 /** Use the departing guest's last visible order and the tray still in hand. */
 export function spareTrayItem(guestId: number, view: Pick<TavernState, 'guests' | 'tray'>): MaterialId | null {
   const order = view.guests.find(g => g.id === guestId && g.phase === 'order')?.order;
-  if (!order || order.riddle || !view.tray.some(m => m.item === order.item)) return null;
+  if (!order || riddleOpen(order) || !view.tray.some(m => m.item === order.item)) return null;
   return order.item;
 }
 

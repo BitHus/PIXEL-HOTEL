@@ -58,6 +58,7 @@ export interface TavernHud3dHooks {
 export async function setupTavernHud3d(h: TavernHud3dHooks) {
   const { api, ui, panels, popups, storage, stage, chatBus } = h;
   const hud = createHud(ui, panels, {
+    isNight: () => stage.night,
     toggleNight: () => stage.setNight(!stage.night),
     togglePixel: () => stage.setPixel(!stage.pixel),
     togglePickup: () => {

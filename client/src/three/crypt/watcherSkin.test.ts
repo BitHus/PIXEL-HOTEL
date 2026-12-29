@@ -147,28 +147,31 @@ describe('the Stone Watcher', () => {
     m.dispose();
   });
 
-  it('the rags fall in phase 2 and the cloak in phase 3, as pieces that lie on the floor', () => {
+  it.each([false, true])('rags and cloak lie flat inside the arena (reduced motion %s)', (reduced) => {
     const m = make();
     const scene = new THREE.Scene();
     scene.add(m.root);
-    m.root.position.set(5, 0, 5);
+    const arena = { x: 5, y: 5, w: 8, h: 8 };
+    m.root.position.set(5.3, 0, 12.7);
     m.root.rotation.y = 0.7;
     const fx = new Boss3d(scene);
     const run = { enemies: [{ id: 1, kind: 'bone_king', windupMs: 0, boss: { phase: 3, n: 0, staggerMs: 0, off: [...BOSS_ARMOR_PIECES[2], ...BOSS_ARMOR_PIECES[3]] } }] } as unknown as DungeonRun;
     const hung = new THREE.Box3().setFromPoints(points(m, 'cloak'));
-    fx.drop(m.root, BOSS_ARMOR_PIECES[2], false);
-    fx.drop(m.root, BOSS_ARMOR_PIECES[3], false);
+    fx.drop(m.root, BOSS_ARMOR_PIECES[2], reduced, arena);
+    fx.drop(m.root, BOSS_ARMOR_PIECES[3], reduced, arena);
     const pieces = scene.getObjectByName('crypt-boss-fx')!.children.filter((o) => o instanceof THREE.Group);
     expect(pieces).toHaveLength(3);
     scene.updateMatrixWorld(true);
     const first = new THREE.Box3().setFromObject(pieces[2]!, true);
-    expect(first.getCenter(new THREE.Vector3()).distanceTo(hung.getCenter(new THREE.Vector3()))).toBeLessThan(0.1);
+    if (!reduced) expect(first.getCenter(new THREE.Vector3()).distanceTo(hung.getCenter(new THREE.Vector3()))).toBeLessThan(0.1);
     for (let i = 0; i < 80; i++) fx.update(0.03, run, () => m.root);
     for (const p of ['pauldron_l', 'pauldron_r', 'breastplate']) expect(m.root.getObjectByName(armorJoint(p))!.visible).toBe(false);
     for (const o of pieces) {
       const box = new THREE.Box3().setFromObject(o, true);
       expect(box.min.y).toBeCloseTo(0.015, 2);
-      expect(box.max.y).toBeLessThan(0.85);
+      expect(box.max.y).toBeLessThan(o === pieces[1] ? 0.85 : 0.15);
+      expect(Math.min(box.min.x, box.min.z)).toBeGreaterThanOrEqual(5 - 1e-5);
+      expect(Math.max(box.max.x, box.max.z)).toBeLessThanOrEqual(13 + 1e-5);
     }
     m.dispose();
   });

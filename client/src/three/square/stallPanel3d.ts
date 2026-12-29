@@ -26,7 +26,10 @@ import { stageLockLine } from '../game/stageStore.ts';
 import { cropBoxSection, type CropBoxHooks } from './cropBox3d.ts';
 import { sellerLook } from './townDress3d.ts';
 import { seedCountIncreased } from './seedReturn.ts';
+import { stallSearch } from './stallSearch.ts';
 import './stallPanel3d.css';
+
+type ShelfView = StallView & { catalog: StallRow[]; packHome: HTMLElement };
 
 /** The buys a stall row can use (the catalog's own flows: confirm, then one GameAPI call). */
 export interface StallBuys {
@@ -227,14 +230,21 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
   };
 
   /** The rest of the goods, with a search over everything the stall sells (the goods on show above too). */
-  function searchList(v: StallView, rows: readonly StallRow[], gems: number, title: string): HTMLElement[] {
+  function searchList(v: ShelfView, rows: readonly StallRow[], gems: number, title: string): HTMLElement[] {
     const all = el('div', 'card-grid stall-shelf stall-all');
+    const packs = el('div');
     const empty = el('p', 'stall-empty', 'Nothing here by that name.');
     const fill = (): void => {
-      const q = query.trim().toLowerCase();
-      const shown = q === '' ? rows : v.rows.filter((r) => r.name.toLowerCase().includes(q));
-      all.replaceChildren(...shown.map((r) => card(r, gems)));
-      empty.hidden = shown.length > 0;
+      const q = query.trim();
+      const { goods, packs: found } = q ? stallSearch(v.catalog, q) : { goods: rows, packs: [] };
+      // Move pack results below the input, restoring the current odds card when cleared.
+      if (q) v.packHome.replaceChildren();
+      else if (v.packHome.hidden) v.packHome.replaceChildren(...packSection({ ...v, rows: v.catalog }, gems));
+      v.packHome.hidden = !!q;
+      packs.replaceChildren(...packSection({ ...v, rows: found }, gems));
+      packs.hidden = !packs.childElementCount;
+      all.replaceChildren(...goods.map((r) => card(r, gems)));
+      empty.hidden = goods.length > 0 || !packs.hidden;
     };
     const out: HTMLElement[] = [el('h3', 'stall-sub', title)];
     // A short list needs no search.
@@ -253,12 +263,12 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
       out.push(search);
     }
     fill();
-    out.push(all, empty);
+    out.push(packs, all, empty);
     return out;
   }
 
   /** CS2: the weekly front table + the rest (the seed barrow and the carpenter). Every ware stands on the shelf once. */
-  function frontTableBody(v: StallView, gems: number): HTMLElement[] {
+  function frontTableBody(v: ShelfView, gems: number): HTMLElement[] {
     // A short list (the seed barrow) is all front table: one shelf, no heading needed for two.
     // CS2 (owner CQ3): the front table is a weekly spotlight, the same for everyone; next week's is shown so nothing is a surprise.
     if (v.rows.length <= v.front.length) return searchList(v, v.rows, gems, 'On the shelf');
@@ -268,7 +278,7 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
   }
 
   /** CS3 (Q4): Always here (the fixed rows) + This week (one row, next week named) + Also here (the rest: everything stays for sale). */
-  async function fixedBody(v: StallView, gems: number): Promise<HTMLElement[]> {
+  async function fixedBody(v: ShelfView, gems: number): Promise<HTMLElement[]> {
     const out: HTMLElement[] = [];
     if (v.opens === 'forge') {
       const forge = textButton('Open the forge', () => h.buys.openForge(), 'primary stall-forge');
@@ -320,8 +330,10 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
     placed = (await h.placed?.()) ?? {};
     const gems = h.gems();
     // R21-PACK-1: packs have their own rows; the loose goods lists never hold them (the parcel counter shows only packs).
-    const v = all.opens === 'packs' ? all : { ...all, rows: all.rows.filter((r) => r.kind !== 'packs') };
-    const packs = all.opens === 'packs' ? [] : packSection(all, gems);
+    const packHome = el('div');
+    const v = { ...all, catalog: all.rows, packHome, rows: all.opens === 'packs' ? all.rows : stallSearch(all.rows, '').goods };
+    if (all.opens !== 'packs') packHome.append(...packSection(all, gems));
+    const packs = packHome.childElementCount ? [packHome] : [];
     shell.title.textContent = v.sign;
     // The panel wears the stall's own awning (woodwork.css): the same colour as the cloth over its counter in town.
     const cloth = getStall(current)?.awning ?? '';

@@ -324,6 +324,10 @@
   text-shadow: var(--ui-hud-text-shadow, 0 1px 0 #181425, 1px 0 0 #181425, 0 -1px 0 #181425, -1px 0 0 #181425);
   pointer-events: none;
 }
+/* A 99+ count and 'new' cannot share the bottom row of a 48px cell. */
+#ui .inv3d-cell .slot-n ~ .inv3d-new {
+  bottom: calc(5px + var(--fs-xs));
+}
 #ui .inv3d-badge {
   width: 14px;
   height: 12px;
