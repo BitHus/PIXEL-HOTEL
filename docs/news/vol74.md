@@ -1,0 +1,1 @@
+- Full screen can be chosen in the Menu.
