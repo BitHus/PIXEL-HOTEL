@@ -15,7 +15,7 @@ import { el, textButton } from '../../ui/dom.ts';
 import { gemImg } from '../../ui/panelShell.ts';
 import { buildSlot } from '../../ui/slot.ts';
 import { slotCountText, slotLabel } from '../../ui/slotModel.ts';
-import { dropSlots, fitsFirst, type Fit } from './stationFit.ts';
+import { dropSlots, fitsFirst, splitCask, type Fit } from './stationFit.ts';
 import './stationBag3d.css';
 
 /** One slot of the station as it shows now. */
@@ -48,6 +48,8 @@ export interface StationBagHooks {
   title(): string;
   /** The line while something in the bag fits. */
   hint: string;
+  /** Casks only. Keep some fresh mugs in the bag for the taps. */
+  splitMugs?: boolean;
   /** Goes before every other line: something only the player can settle now ('Off your menu' + its button). */
   first?(): StationLine | null;
   /** An empty slot, for a screen reader. */
@@ -132,6 +134,8 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
   head.append(title, more);
   const line = el('div', 'sb-line');
   line.setAttribute('role', 'status');
+  const amount = h.splitMugs ? el('select', 'sb-mugs') : null;
+  amount?.setAttribute('aria-label', 'Mugs to age');
   const grid = el('div', 'inv3d-grid sb-grid');
   sheet.append(head, line, grid);
   root.append(slotsEl, sheet);
@@ -201,6 +205,16 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
     root.setAttribute('aria-label', h.title());
     more.replaceChildren(...(extra ? [textButton(extra.label, () => h.extra?.()?.run())] : []));
     line.replaceChildren(el('span', '', l.line), ...(l.label && l.run ? [textButton(l.label, () => lineText().run?.(), 'primary sb-need')] : []));
+    if (amount) {
+      const max = entries.reduce((n, e, i) => lit[i] ? Math.max(n, h.fit(e.id, e.count, false, picked).puts[0]?.qty ?? 0) : n, 0);
+      if (max > 1) {
+        const previous = Number(amount.value);
+        amount.replaceChildren(new Option('Fill cask', '0'));
+        for (let n = 1; n <= max; n++) amount.append(new Option(`Age ${n} mug${n === 1 ? '' : 's'}`, String(n)));
+        if (previous <= max) amount.value = String(previous);
+        line.append(amount);
+      } else amount.value = '0';
+    }
     slotsEl.replaceChildren(
       ...slots.map((s) => {
         const b = buildSlot({ cls: `sb-slot${s.done ? ' done' : ''}${s.slot === picked ? ' on' : ''}`, icon: s.icon, count: s.count, alwaysCount: true, label: s.icon ? `${s.count} ${s.name}. ${s.note ?? ''}${s.worth ? ` Worth ${s.worth.now} gems each${s.worth.next === null ? '' : `, then ${s.worth.next}`}.` : ''} ${s.act ?? 'Tap to take it back'}` : h.empty });
@@ -257,14 +271,18 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
 
   const cellOf = (id: string): HTMLElement | null => [...grid.children].find((c): c is HTMLElement => (c as HTMLElement).dataset.id === id) ?? null;
   /** One after the other: every quick tap plans with what the one before it left. */
-  const putIn = (id: string, all: boolean, slot: number | null = null, at?: DOMRect): void => void (queue = queue.then(() => putNow(id, all, slot, at)).catch(() => {}));
+  const putIn = (id: string, all: boolean, slot: number | null = null, at?: DOMRect): void => {
+    const mugs = Number(amount?.value ?? 0);
+    queue = queue.then(() => putNow(id, all, slot, mugs, at)).catch(() => {});
+  };
 
   /** Resolves when the goods are in; the flight lands by itself. */
-  async function putNow(id: string, all: boolean, slot: number | null, at?: DOMRect): Promise<void> {
+  async function putNow(id: string, all: boolean, slot: number | null, mugs: number, at?: DOMRect): Promise<void> {
     const cell = cellOf(id);
     if (root.hidden || !cell) return;
     const have = inventoryEntries(h.inventory()).find((e) => e.id === id && e.kind === 'material')?.count ?? 0;
-    const plan = h.fit(id, have, all, slot ?? picked);
+    const fit = h.fit(id, have, all, slot ?? picked);
+    const plan = mugs ? splitCask(fit, mugs) : fit;
     if (plan.why !== undefined) {
       cell.classList.remove('no');
       void cell.offsetWidth;
@@ -524,6 +542,7 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
       letGo(null);
       swipe = null;
       picked = slot;
+      if (amount) amount.value = '0';
       lead = item;
       order = null;
       cells = '';

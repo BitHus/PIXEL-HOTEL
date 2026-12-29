@@ -5,9 +5,10 @@
 // SWITCH OFF (RECIPES_ENABLED): everybody knows every recipe of before SAVE 74 and nobody the 20 new ones, whatever Player.recipes holds.
 
 import data from '../data/recipePages.json';
+import slots from '../data/slotRecipes.json';
 import { RECIPES_ENABLED } from './config/recipes.ts';
 import { DRINK_TYPES, FOOD_TYPES, TIER_DRINK_TYPES } from './materials.ts';
-import { menuFamilyOf } from './slotRecipes.ts';
+import { menuFamilyOf, slotOfDish } from './slotRecipes.ts';
 
 export type Taste = 'hearty' | 'sweet' | 'fresh' | 'salty' | 'smoky' | 'strange';
 export type RecipeWay = 'start' | 'find' | 'step' | 'renown' | 'regular' | 'deed' | 'stall' | 'pot';
@@ -78,7 +79,17 @@ export function knowsRecipe(who: RecipeKnower | null | undefined, item: string):
   return who.recipes.includes(page.id);
 }
 
-export const recipeTastes = (item: string): readonly Taste[] => recipePage(item)?.tastes ?? [];
+// Keep the method's taste (e.g. smoky for a roast) and add the chosen ingredient's.
+// Resolve once per variant, since guests compare every offer when ordering.
+const variantTastes = new Map<string, readonly Taste[]>();
+for (const food of FOOD_TYPES) {
+  const slot = slotOfDish(food.id);
+  if (!slot) continue;
+  const base = recipePage(food.id)?.tastes ?? [];
+  const taste = (slots.ingredientTaste as Record<string, Taste>)[slot.member];
+  variantTastes.set(food.id, taste && !base.includes(taste) ? [...base, taste] : base);
+}
+export const recipeTastes = (item: string): readonly Taste[] => variantTastes.get(item) ?? recipePage(item)?.tastes ?? [];
 
 /** The bag items that came with SAVE 74 (five gathered ingredients, the new dishes and drinks): kept out of the old Book tabs and trophy sets. */
 export const RECIPE_INGREDIENTS: readonly string[] = ['hop_cone', 'river_mint', 'sea_kelp', 'cave_salt', 'wild_honey'];

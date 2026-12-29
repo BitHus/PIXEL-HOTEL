@@ -3,9 +3,22 @@ import { FIXED_FOOD_TYPES, FOOD_TYPES, getFoodType, getMaterialType, CROP_TYPES 
 import { SLOT_FAMILIES, SLOT_TEMPLATES, expandSlotFoods, menuFamilyOf, slotChoices, slotDishName, slotDishValue, slotOfDish, slotShadowed } from './slotRecipes.ts';
 import { SLOT_VALUE_SHARE } from './config.ts';
 import { canCookWith } from './cooking.ts';
+import { recipeTastes } from './recipeKnown.ts';
 
 describe('free-slot recipes (TC 7)', () => {
   const slotFoods = expandSlotFoods();
+  it('layers the chosen ingredient on the recipe without changing the family or doubling a taste', () => {
+    expect(recipeTastes('root_pot_carrot')).toEqual(['hearty', 'sweet']);
+    expect(recipeTastes('root_pot_leek')).toEqual(['hearty', 'fresh']);
+    expect(recipeTastes('root_pot')).toEqual(['hearty']);
+    expect(recipeTastes('root_roast_leek')).toEqual(['smoky', 'fresh']);
+    expect(recipeTastes('fruit_glaze_pepper')).toEqual(['sweet', 'smoky']);
+    expect(recipeTastes('fish_pie_mudfin')).toEqual(['salty']);
+    expect(recipeTastes('fish_pie_pond_loach')).toEqual(['salty', 'fresh']);
+    expect(recipeTastes('fish_pie_silver_dace')).toEqual(['salty', 'smoky']);
+    expect(recipeTastes('root_ale_vintage')).toEqual(['hearty']);
+    expect(recipeTastes('fish_pie_unknown')).toEqual([]);
+  });
   it('expands every template x member into one normal dish with a unique id and name', () => {
     const n = SLOT_TEMPLATES.reduce((a, t) => a + SLOT_FAMILIES.find((f) => f.id === t.family)!.members.length, 0);
     expect(slotFoods).toHaveLength(n);

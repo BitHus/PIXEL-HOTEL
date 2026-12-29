@@ -27,7 +27,21 @@ it('offers the porter before the last squash becomes a bake', () => {
   expect(lastHarvest(crop, { butter_squash: 1, barley: 2 })).toBe(drink);
 });
 
-it('leaves normal crops and a possible split alone and requires every ingredient', () => {
+it('offers Frost cider before the pudding uses both berries, only when the carrot is there', () => {
+  const berries = { berry: 2, carrot: 1 };
+  expect(stoveRecipes(berries, 'berry').ready.map(f => f.id)).toContain('berry_pudding');
+  expect(lastHarvest('berry', berries)).toBe('frost_cider');
+  expect(lastHarvest('berry', { berry: 2 })).toBeUndefined();
+  expect(lastHarvest('berry', { berry: 4, carrot: 1 })).toBeUndefined();
+});
+
+it('offers the same choice for plain crops when the barrel needs the entire stock', () => {
+  expect(lastHarvest('carrot', { carrot: 3 })).toBe('carrot_cider');
+  expect(lastHarvest('carrot', { carrot: 4 })).toBeUndefined();
+  expect(lastHarvest('pumpkin', { pumpkin: 1, potato: 2 })).toBe('pumpkin_stout');
+});
+
+it('leaves starter ale and a possible split alone and requires every ingredient', () => {
   const extra = { ...bag, butter_squash: 2 };
   expect(splitHarvest(bake, extra, crop, 1, false)?.drink).toBe('harvest_porter');
   expect(lastHarvest(crop, extra)).toBeUndefined();

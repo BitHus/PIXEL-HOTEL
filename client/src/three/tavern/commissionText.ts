@@ -1,6 +1,6 @@
 // K1 slices 5 + 6 (3D): the words of the commission board and the cravings chalkboard. Pure text from what the GameAPI returned
 // (shared/src/commissions.ts, cravings.ts); no rules here.
-import { getMaterialType, rankInfo, type CommissionBoard, type CommissionCard, type CommissionRefusal, type MaterialId, type WeekCravings } from '@pixel-hotel/shared';
+import { getMaterialType, rankInfo, seasonalAlternative, type CommissionBoard, type CommissionCard, type CommissionRefusal, type MaterialId, type RecipeKnower, type WeekCravings } from '@pixel-hotel/shared';
 import { moneyWords } from '../../ui/moneyWord.ts';
 
 const nameOf = (id: string): string => getMaterialType(id as MaterialId).name;
@@ -68,6 +68,12 @@ export function weekLabel(i: number): string {
 /** One chalkboard row: "Carrot cider + Potato stew". */
 export function cravingLine(w: Pick<WeekCravings, 'drink' | 'dish'>): string {
   return `${nameOf(w.drink)} + ${nameOf(w.dish)}`;
+}
+
+export function weeklyCravingLine(w: WeekCravings, who: RecipeKnower): string {
+  if (w.taste) return nameOf(w.drink) + ' + something ' + w.taste;
+  const alternative = seasonalAlternative(w, who);
+  return cravingLine(w) + (alternative ? ' or ' + nameOf(alternative) : '');
 }
 
 /** GP3-10 found pairings: "Pairings found: Root ale + Roasted turnip, ..." or, with none yet, "Pairings: 14 of 14 to find". Never names an unfound pair. */
