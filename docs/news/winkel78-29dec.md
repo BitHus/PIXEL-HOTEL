@@ -1,0 +1,2 @@
+- 29 Dec (local). Eighteen dishes have a new picture of their own (stews, roasts and broths), the nine fish pies show their own fish, and aged drinks wear one clear mark: a barrel (aged), a red bow (vintage) or a gold crown (reserve).
+- 29 Dec (local). Twelve skills show clear pictures (a pot on the fire, an apple tree, walking boots and more), and ember stone and cinder block no longer look the same in the bag.
