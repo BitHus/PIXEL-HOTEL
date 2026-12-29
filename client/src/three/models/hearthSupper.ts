@@ -17,6 +17,8 @@ import { disc, dot } from './chunky2.ts';
 import { Craft } from './craft.ts';
 import { hook, hungMug, rackEnd, spiceRack, standingPlate } from './fittings.ts';
 import { planks } from './homeCraft.ts';
+import { netGeometry } from './smallNet.ts';
+import { DISH_NETS } from '../tavern/dishNets.ts';
 import type { LiveRecipe } from './rareFinds.ts';
 
 const WALL = -0.06; // the wall plane (models/wall.ts W)
@@ -68,18 +70,16 @@ function herbSwag(g: THREE.Group, w: number): void {
   bx(g, 0.1, 0.12, 0.03, 'cream', 0, 1.36, WALL + 0.14, 0.01);
 }
 
-// ---- CHEESE BOARD (common, on a surface): a round oak board with a handle, a butter cheese wheel with a wedge cut out (the cut face
-// paler) with a smaller orange wheel stacked on it, the wedge lying beside it, three dark grapes and a little knife. ----
+// ---- CHEESE BOARD (common, on a surface): the owner's cut cheese wheel on its board (29 Dec, Desktop/meshy/ronde5-29dec; art-src/models/dishes.json). ----
+let cheeseGeo: THREE.BufferGeometry | null = null;
+const cheeseMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
 function cheeseBoard(g: THREE.Group): void {
-  cy(g, 0.34, 0.34, 0.05, 'oak', 0, 0, 0, 16);
-  bx(g, 0.16, 0.04, 0.09, 'oak', 0.38, 0.005, 0, 0.015);
-  cy(g, 0.17, 0.17, 0.16, 'butter', -0.06, 0.05, -0.04, 14);
-  cy(g, 0.11, 0.11, 0.12, 'orange', -0.08, 0.21, -0.06, 12); // a smaller red-rind wheel stacked on top
-  bx(g, 0.16, 0.15, 0.02, 'cream', -0.06, 0.055, 0.1, 0.005).rotation.y = 0.5;
-  const wedge = bx(g, 0.16, 0.1, 0.09, 'butter', 0.16, 0.05, 0.12, 0.01);
-  wedge.rotation.y = -0.4;
-  for (const [x, z] of [[0.16, -0.14], [0.2, -0.08], [0.12, -0.1]] as const) dot(g, 0.035, 'plum', x, 0.085, z);
-  bx(g, 0.2, 0.012, 0.03, iron('steel'), -0.12, 0.06, 0.22, 0).rotation.y = 0.3;
+  const m = new THREE.Mesh((cheeseGeo ??= netGeometry(DISH_NETS.cheese_board!, 0.9)), cheeseMat);
+  m.castShadow = m.receiveShadow = true;
+  m.position.y = 0.045;
+  g.add(m);
+  cy(g, 0.37, 0.37, 0.045, 'oak', 0, 0, 0, 16);
+  bx(g, 0.16, 0.035, 0.09, 'oak', 0.42, 0.005, 0, 0.015);
 }
 
 // ---- PEWTER PLATE RACK (rare, wall): a walnut rack with curled ends (models/fittings.ts), three pewter plates standing behind a gilded rail,
