@@ -1,1 +1,0 @@
-- 29 Dec (local). Find your golden chest on the town map even after Midwinter ends.

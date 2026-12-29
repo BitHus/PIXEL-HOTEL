@@ -1,3 +1,4 @@
+- 29 Dec (local). Find your golden chest on the town map even after Midwinter ends.
 - 29 Dec (local). Visitors now see the same hotel room floors, walls, front door and garden as the owner.
 - 29 Dec (local). The Book's tabs wear the pictures of the bag, each in its own colour.
 - 29 Dec (local). Guide hints follow your order and next step. Clearer tips for supplies, tools, seeds and old letters.
