@@ -10,9 +10,8 @@
 - 29 Dec (local). A new player starts at once: the name is already filled in (change it any time in Settings), the frog says one short line, the first guest walks in sooner, and one hold on the order card walks to the tap and pours.
 - 29 Dec (local). The mine is calm: no more fighting. Rocks rustle, and ten kinds of insects crawl out: hold the net, tap one and walk up calmly. The Book has an Insects page, and a Bug Jar shows your best catch in the tavern. A great stone lies on the ladder of depth 5 and 10, and the rock around the cave is quiet now.
 - 29 Dec (local). A real fieldstone fireplace burns in your tavern: an oak mantel with two copper pans, a kettle over the flames, a pile of logs and a short chimney.
-- 29 Dec (local). Ten dishes look good enough to eat, on the table and in your bag: pumpkin pie, soup in a loaf, grilled perch, a castle pie and more. The cheese board has a real cut wheel, and every ore in the mine has its own rock that splits in two before it breaks.
+- 29 Dec (local). Ten dishes look good enough to eat on the table: pumpkin pie, soup in a loaf, grilled perch, a castle pie and more. The cheese board has a real cut wheel, and every ore in the mine has its own rock that splits in two before it breaks.
 - 29 Dec (local). New animals with their own way of moving: a striped tom in your tavern, a pack donkey in town, a grey wolfhound on its rounds, an otter on the river bank and a badger on the hidden trail.
-- 29 Dec (local). Every fifth floor of the mine is now kept by a giant toad: it ducks, leaps and comes down hard on the circle.
 - 29 Dec (local). Tavern hints now point to Hoop & Stave for taps and food counters. The carnival shows the ticket price once, and skill resets and pack prices are clearer.
 - 29 Dec (local). Sync now tells you when this device is out of storage, instead of saying all is saved. Sliding over a drink no longer starts a brew, and a second finger on the hand button no longer stops your chopping.
 - 29 Dec (local). The server now makes a checked backup before every update, and a backup can be put back safely without losing the old data.
