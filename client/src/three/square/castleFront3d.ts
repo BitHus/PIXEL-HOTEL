@@ -102,7 +102,7 @@ function drumTower(p: THREE.Object3D, k: CastleKit, x: number, side: 1 | -1): vo
   const turned = (a: number, f: () => void): void => k.at(x, z, a, () => k.at(0, face, 0, f));
   turned((side * Math.PI) / 3, () => k.window(0, 3.3, 0, 0.34, 0.5));
   onFace(p, x, z, (side * Math.PI) / 3, face, (g) => glass(g, 0, 3.3, 0, 0.34, 0.5));
-  for (const a of [(-side * Math.PI) / 3, Math.PI * 0.75, -Math.PI * 0.75]) turned(a, () => k.slit(0, 3.2, 0));
+  turned((-side * Math.PI) / 3, () => k.slit(0, 3.2, 0)); // none on the yard side: the castle is sunk before the camera sees it
   turned(0, () => {
     k.slit(0, 5.05 - 0.2, 0);
     k.banner(0, 4.55, 0, 0.62, 1.15);
@@ -197,6 +197,9 @@ function gatehouse(p: THREE.Object3D, k: CastleKit, gx: number): void {
   const deck = { tone: k.snow ? TONE.snow : shaded(L.foot, 0.95).tone, surf: k.snow ? SURF.none : SURF.dressed };
   k.poly(deck, [[gx - half, h + 0.45, front + 0.4], [gx + half, h + 0.45, front + 0.4], [gx + half, h + 0.45, back - 0.1], [gx - half, h + 0.45, back - 0.1]], [0, 1, 0]);
   k.merlons(gx - 1.3, gx + 1.3, h + 0.46, front + 0.16, 0.46, 0.66, 0.5, 0.32);
+  // While the castle side is sunk: a stone lid over both flanks and behind the passage.
+  for (const s of [-1, 1]) k.lid(s < 0 ? gx - half : gx + r, s < 0 ? gx - r : gx + half, back, front);
+  k.lid(gx - r, gx + r, back, deep);
   // The yard side: its own door, the same parapet.
   plankDoor(faceFrame(p, gx, back, Math.PI), 0, 0, GATE_W, GATE_SPRING - 0.1);
   k.at(gx, back, Math.PI, () => {
@@ -224,7 +227,7 @@ function keep(p: THREE.Object3D, k: CastleKit, gx: number): void {
       const z = across / 2;
       k.strip(L.foot, -along / 2, along / 2, [[0, z + 0.16], [0.42, z + 0.13], [0.62, z]]);
       k.face(L.stone, -along / 2, along / 2, 0.62, h - 0.36, z);
-      k.strip(L.trim, -along / 2, along / 2, [[h - 0.36, z], [h - 0.24, z + 0.13], [h - 0.08, z + 0.13]]);
+      k.strip(L.trim, -along / 2, along / 2, [[h - 0.36, z], [h - 0.24, z + 0.13], [h - 0.08, z + 0.13], [h - 0.08, z + 0.1]]);
       k.strip(L.stone, -along / 2, along / 2, [[h - 0.08, z + 0.1], [h + 0.12, z + 0.1]]);
       if (i < 2) k.merlons(-w / 2 + 0.75, w / 2 - 0.75, h + 0.12, z - 0.14, 0.46, 0.68, 0.5, 0.42, { chamfer: 0 });
       else k.poly(deck, [[-along / 2, h + 0.12, z + 0.1], [along / 2, h + 0.12, z + 0.1], [along / 2, h + 0.12, z - 0.1], [-along / 2, h + 0.12, z - 0.1]], [0, 1, 0]);

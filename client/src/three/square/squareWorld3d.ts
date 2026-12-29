@@ -43,7 +43,7 @@ const TIGHT_CULL = /^town-(q\d|block-|back-|scape-|ring-|north-stone)/;
 import { BACK_NORTH_LIGHTS, buildTownBackdrop, townLandGeometry } from './townBackdrop3d.ts';
 import { buildOuterRing, ringOn } from './outerRing3d.ts';
 import { buildNorthWall, buildTownWall, type WallPlan } from './townWall3d.ts';
-import { CastleKit } from './castleKit3d.ts';
+import { CastleKit, STUMP_H, stumpOnly } from './castleKit3d.ts';
 import { smithChimney } from './stallMarks.ts';
 import { createTownSmoke } from './townSmoke3d.ts';
 import { createTownWater } from './townWater3d.ts';
@@ -293,7 +293,7 @@ export function buildSquareWorld(room: Room): World {
   const sideExits = TOWN.exits.filter((x) => x.dir === 'left' || x.dir === 'right').map((x) => ({ dir: x.dir as 'left' | 'right', row: x.row }));
   if (tapGate) sideExits.push({ dir: 'right', row: (tapGate.r0 + tapGate.r1 + 1) / 2 }); // W1b: the east wall opens behind the Tappoort
   const outCells = [...canalCells()].map((k) => k.split(',').map(Number) as [number, number]).filter(([, r]) => r === h - 1).map(([c]) => c);
-  // 29 DEC: the castle and its curtain stand in the castle's own stones (castleKit3d.ts), five meshes that are each culled alone (measured: the fewest triangles per window for the same number of draw calls); the low wall is another.
+  // 29 DEC: the castle and its curtain stand in the castle's own stones (castleKit3d.ts), four meshes that are each culled alone (measured: gate and east wall in one saves a draw call); the low wall is another.
   const canalGate = TOWN.canal?.gate ? ([TOWN.canal.gate.col + TOWN.canal.w / 2, TOWN.canal.w / 2 - 0.12] as const) : null;
   const wallPlan: WallPlan = {
     w, h, northH: WALL_H, northGaps: castleWallGaps(front), sideExits, archL: SQUARE_ARCH_COL - 1, archR: SQUARE_ARCH_COL + 1,
@@ -301,8 +301,8 @@ export function buildSquareWorld(room: Room): World {
     waterGate: canalGate, wallTowers: [5.5, w - 8.5], snow: snowy,
   };
   const wallMesh = buildTownWall(t, wallPlan);
-  const stones = { west: new CastleKit(snowy), gate: new CastleKit(snowy), east: new CastleKit(snowy), keep: new CastleKit(snowy), outer: new CastleKit(snowy) };
-  buildNorthWall(t, stones, wallPlan);
+  const stones = { west: new CastleKit(snowy), gate: new CastleKit(snowy), keep: new CastleKit(snowy), outer: new CastleKit(snowy) };
+  buildNorthWall(t, { west: stones.west, east: stones.gate, outer: stones.outer }, wallPlan);
   buildCastleFront(t, stones.gate, stones.keep, front);
   // The arrow-board posts at the side roads (roads for later).
   for (const e of TOWN.exits.filter((x) => x.dir === 'left' || x.dir === 'right')) {
@@ -364,7 +364,8 @@ export function buildSquareWorld(room: Room): World {
   const ring = ringOn() ? buildOuterRing(w, h, snowy) : null;
   for (const m of buildTownBackdrop(w, h, TOWN.exits, snowy, ring !== null)) group.add(m);
   if (ring) for (const m of ring.meshes) group.add(m);
-  group.add(wallMesh, stones.west.mesh('town-north-stone-west', true), stones.gate.mesh('town-north-stone-gate', true), stones.east.mesh('town-north-stone-east', true));
+  const fronts = [stones.west.mesh('town-north-stone-west', true), stones.gate.mesh('town-north-stone-gate', true)];
+  group.add(wallMesh, ...fronts);
   const behind = [stones.keep.mesh('town-north-stone-keep', true), stones.outer.mesh('town-north-stone-outer', true)];
   group.add(...behind);
   // TM7 REAL HOUSES (townHouses3d.ts): every BLOCK of houses is ONE baked mesh with its own material, culled on its own, and it fades
@@ -529,13 +530,14 @@ export function buildSquareWorld(room: Room): World {
       camera.updateMatrixWorld();
       boxCull.apply(frustumOf(camera));
       ring?.afterCull();
+      for (const m of fronts) stumpOnly(m, sink < 0.6);
       if (sink < 0.6) for (const m of behind) m.visible = false; // sunk below the ground: nothing of it is left to draw
     },
     cutaway(camX: number, camZ: number, dt: number) {
       const len = Math.hypot(camX, camZ) || 1;
       stepTownFade(blocks, { x: camX / len, z: camZ / len }, dt);
       // CLEAR SIGHT (22 Dec): the castle side sinks to a low wall while the camera is behind it.
-      const want = camZ / len < -0.25 ? 0.55 : 7.5;
+      const want = camZ / len < -0.25 ? STUMP_H : 7.5;
       sink += (want - sink) * (reducedMotion() ? 1 : 1 - Math.exp(-dt * 6));
       setNearCut(sink > 7.3 ? 99 : sink);
       sign.visible = sink > 3.4;

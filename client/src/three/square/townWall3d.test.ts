@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { buildNorthWall, buildTownWall, LOW, type WallPlan } from './townWall3d.ts';
-import { CastleKit, TILE } from './castleKit3d.ts';
+import { CastleKit, castleMaterial, STUMP_H, STUMP_Z, TILE } from './castleKit3d.ts';
 
 const ctx = new Proxy({}, { get: () => () => {}, set: () => true });
 (globalThis as { document?: unknown }).document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => ctx, style: {} }) };
@@ -81,5 +81,23 @@ describe('town wall', () => {
     const pos = mesh.geometry.getAttribute('position');
     for (let i = 0; i < pos.count; i++) if (pos.getZ(i) > 1) expect(pos.getY(i)).toBeLessThan(1.6);
     expect(LOW.h + LOW.walkH).toBeLessThan(1);
+  });
+
+  it('sunk castle side: the stump comes first in the mesh and nothing below the cut is left out of it', () => {
+    const k = new CastleKit();
+    buildNorthWall(new THREE.Group(), { west: k, east: k, outer: k }, plan(false));
+    const g = k.geometry();
+    const pos = g.getAttribute('position');
+    const stump = g.userData.stump as number;
+    expect(stump).toBeGreaterThan(300);
+    expect(stump).toBeLessThan(pos.count / 2);
+    for (let i = stump; i < pos.count; i++) expect(pos.getY(i) >= STUMP_H || pos.getZ(i) <= STUMP_Z + 1e-6 || i % 3 !== 0 || [0, 1, 2].every((j) => pos.getY(i + j) >= STUMP_H)).toBe(true);
+  });
+
+  it('the castle shader has no unfilled template text (one slip and the whole castle is gone)', () => {
+    const s = { uniforms: {}, vertexShader: '#include <common>#include <begin_vertex>', fragmentShader: '#include <common>#include <color_fragment>#include <normal_fragment_maps>' };
+    castleMaterial(true).onBeforeCompile(s as never, null as never);
+    expect(s.fragmentShader).toContain(`vAt.z < ${STUMP_Z.toFixed(2)}`);
+    expect(s.fragmentShader + s.vertexShader).not.toContain('${');
   });
 });

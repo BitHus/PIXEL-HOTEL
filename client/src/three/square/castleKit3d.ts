@@ -59,6 +59,15 @@ export function castleSurfaces(): THREE.DataArrayTexture {
   return t;
 }
 
+/** While the castle side is sunk, everything north of this line is gone; what stands south of it keeps a low stump. The end towers' whole foot does. */
+export const STUMP_Z = -2.13;
+/** How high the stump of the sunk castle side is (squareWorld3d.ts cutaway eases to it). */
+export const STUMP_H = 0.55;
+/** Draws only the stump of a castle mesh (the rest would be thrown away pixel by pixel), or all of it. */
+export function stumpOnly(m: THREE.Mesh, on: boolean): void {
+  m.geometry.setDrawRange(0, on ? (m.geometry.userData.stump as number) : Infinity);
+}
+
 /** The castle's material: vertex colours, the surface picture as shade and relief, moss at the foot of the stones, and (`cut`) the near cut of the
  * castle side (nature/paint3d.ts: it sinks to a low wall while the camera looks from behind it). */
 export function castleMaterial(cut: boolean): THREE.MeshStandardMaterial {
@@ -79,7 +88,7 @@ export function castleMaterial(cut: boolean): THREE.MeshStandardMaterial {
         varying vec3 vAt;
         vec3 surfPx = vec3(0.5);`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        ${cut ? 'if (vAt.y > (vAt.z < -1.3 ? uCut - 0.65 : uCut)) discard;' : ''}
+        ${cut ? `if (vAt.y > (vAt.z < ${STUMP_Z.toFixed(2)} ? uCut - 0.65 : uCut)) discard;` : ''}
         int surfL = int(vSurf.z + 0.5);
         if (surfL > 0) {
           surfPx = texture(uSurf, vec3(vSurf.xy / ${TILE.toFixed(1)}, float(surfL - 1))).rgb;
@@ -245,13 +254,24 @@ export class CastleKit {
     }
   }
 
-  /** The finished geometry (position, normal, colour, surf = u, v, surface). */
+  /** The finished geometry (position, normal, colour, surf = u, v, surface). The triangles that still show while the castle side is sunk come first:
+   * userData.stump = how many vertices that is (stumpOnly). */
   geometry(): THREE.BufferGeometry {
+    const low: number[] = [];
+    const high: number[] = [];
+    for (let i = 0; i < this.pos.length; i += 9) {
+      const p = this.pos;
+      const stays = Math.min(p[i + 1]!, p[i + 4]!, p[i + 7]!) < STUMP_H && Math.max(p[i + 2]!, p[i + 5]!, p[i + 8]!) > STUMP_Z;
+      (stays ? low : high).push(i);
+    }
+    const order = [...low, ...high];
+    const sorted = (a: readonly number[]): THREE.Float32BufferAttribute => new THREE.Float32BufferAttribute(order.flatMap((i) => a.slice(i, i + 9)), 3);
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
-    g.setAttribute('surf', new THREE.Float32BufferAttribute(this.srf, 3));
+    g.setAttribute('position', sorted(this.pos));
+    g.setAttribute('normal', sorted(this.nor));
+    g.setAttribute('color', sorted(this.col));
+    g.setAttribute('surf', sorted(this.srf));
+    g.userData.stump = low.length * 3;
     g.computeBoundingSphere();
     return g;
   }
@@ -322,8 +342,8 @@ export class CastleKit {
       const [R, zf] = [r + t + (key ? t * 0.35 : 0), z + deep + (key ? 0.04 : 0)];
       const P = (q: number, rr: number, zz: number): V3 => [x + Math.cos(q) * rr, y + Math.sin(q) * rr, zz];
       const look = shaded(L.trim, k % 2 ? 0.9 : 1.02);
-      const g = 0.012; // the joint between two wedges
-      this.poly(look, [P(a + g, r, zf), P(b - g, r, zf), P(b - g, R, zf), P(a + g, R, zf)], [0, 0, 1]);
+      this.poly(look, [P(a, r, zf), P(b, r, zf), P(b, R, zf), P(a, R, zf)], [0, 0, 1]); // wedge against wedge, their tones tell them apart
+      if (key && r > 0.3) for (const [q, s] of [[a, 1], [b, -1]] as const) this.poly(shaded(look, 0.85), [P(q, r, zf - 0.04), P(q, R, zf - 0.04), P(q, R, zf), P(q, r, zf)], [Math.sin(q) * s, -Math.cos(q) * s, 0]);
       this.poly(look, [P(a, R, zf), P(b, R, zf), P(b, R, z), P(a, R, z)], [Math.cos(mid), Math.sin(mid), 0]);
       if (r > 0.3) this.poly(shaded(look, 0.7), [P(a, r, zf), P(b, r, zf), P(b, r, z), P(a, r, z)], [-Math.cos(mid), -Math.sin(mid), 0]);
     }
@@ -387,9 +407,14 @@ export class CastleKit {
     }
   }
 
+  /** The same lid for a square part. */
+  lid(x0: number, x1: number, z0: number, z1: number): void {
+    this.poly(shaded(L.foot, 0.9), [[x0, 0.54, z0], [x1, 0.54, z0], [x1, 0.54, z1], [x0, 0.54, z1]], [0, 1, 0]);
+  }
+
   /** What shows of a hollow part while the castle side is sunk (the near cut at 0.55): a stone lid just under the cut, not the grass inside. */
   stump(x: number, z: number, r: number): void {
-    this.round(shaded(L.foot, 0.9), x, z, [[r, 0.5], [0, 0.501]], 8);
+    this.round(shaded(L.foot, 0.9), x, z, [[r + 0.02, 0.545], [0, 0.546]], 12);
   }
 
   /** A ROUND TOWER: a broad foot, the shaft, a corbelled crown with openings between its merlons under a stepped slate roof. `plain` = far away:
@@ -398,27 +423,14 @@ export class CastleKit {
     const fine = look === 'fine';
     if (fine) this.round(L.foot, x, z, [[r + 0.22, 0], [r, 0.62]], sides, r);
     this.round(L.stone, x, z, [[r, fine ? 0.62 : 0], [r, h - 0.34]], sides);
-    this.round(L.trim, x, z, [[r, h - 0.34], [r + 0.2, h - 0.02], [r + 0.2, h + 0.14]], sides, r + 0.2);
+    this.round(L.trim, x, z, [[r, h - 0.34], [r + 0.2, h - 0.02], [r + 0.2, h + 0.14], [r + 0.16, h + 0.14]], sides, r + 0.2);
     this.round(shaded(L.stone, 1.03), x, z, [[r + 0.16, h + 0.14], [r + 0.16, h + 0.42]], sides);
     const [y, n, R] = [h + 0.42, 6, r + 0.16];
     if (look === 'plain') return this.roundRoof(x, z, R + 0.22, y, roofH, sides, 2);
-    this.round(L.dark, x, z, [[R - 0.2, y - 0.1], [R - 0.2, y + 0.42]], 8);
+    this.round(L.foot, x, z, [[R, y], [R - 0.24, y]], sides); // the floor of the openings
+    this.round(L.dark, x, z, [[R - 0.2, y - 0.02], [R - 0.2, y + 0.42]], 6);
     const w = ((2 * Math.PI * R) / n) * 0.62;
     for (let i = 0; i < n; i++) this.at(x, z, (2 * Math.PI * i) / n, () => this.block(shaded(L.block, 0.97 + (i % 3) * 0.04), 0, y, R - 0.12, w, 0.42, 0.28, { chamfer: 0, no: 'bt' })); // their backs stand before the dark
-    this.roundRoof(x, z, R + 0.24, y + 0.42, roofH, sides, fine && r > 0.9 && roofH > 2.4 ? 4 : 3);
-  }
-
-  /** Worked corner stones up both corners of a face w wide, long and short in turn; they stand out of the face and round the corner. */
-  quoins(w: number, y0: number, y1: number, z: number): void {
-    const n = Math.max(2, Math.round((y1 - y0) / 0.46));
-    const h = (y1 - y0) / n;
-    for (let i = 0; i < n; i++) for (const s of [-1, 1] as const) {
-      const [a, b] = i % 2 ? [0.32, 0.5] : [0.5, 0.32];
-      const [x, zz] = [(s * w) / 2 + s * 0.05, z + 0.05];
-      const look = shaded(L.trim, i % 2 ? 0.93 : 1);
-      const [lo, hi] = [y0 + i * h + 0.02, y0 + (i + 1) * h - 0.02];
-      this.poly(look, [[x, lo, zz], [x - s * a, lo, zz], [x - s * a, hi, zz], [x, hi, zz]], [0, 0, 1]);
-      this.poly(look, [[x, lo, zz], [x, lo, zz - b], [x, hi, zz - b], [x, hi, zz]], [s, 0, 0]);
-    }
+    this.roundRoof(x, z, R + 0.24, y + 0.42, roofH, sides, 3);
   }
 }

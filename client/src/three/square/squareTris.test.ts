@@ -44,7 +44,8 @@ function trisOf(m: THREE.Mesh, f?: THREE.Frustum): number {
     return n;
   }
   const g = m.geometry as THREE.BufferGeometry;
-  const per = g.index ? g.index.count : (g.getAttribute('position')?.count ?? 0);
+  // 29 DEC: a draw range counts as drawn (the renderer sends only that part: the castle side draws just its stump while it is sunk).
+  const per = Math.min(g.index ? g.index.count : (g.getAttribute('position')?.count ?? 0), g.drawRange.count);
   return (per / 3) * ((m as THREE.InstancedMesh).isInstancedMesh ? (m as THREE.InstancedMesh).count : 1);
 }
 

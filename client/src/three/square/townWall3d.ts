@@ -52,14 +52,14 @@ function curtain(k: CastleKit, x0: number, x1: number, H: number, gaps: readonly
   const side = (a: number, b: number, foot: number): void => {
     k.strip(L.foot, a, b, [[0, half + foot], [0.42, half + foot - 0.04], [0.62, half]]);
     k.face(L.stone, a, b, 0.62, H - 0.42, half);
-    k.strip(L.trim, a, b, [[H - 0.42, half], [H - 0.3, half + out], [H - 0.14, half + out]]);
+    k.strip(L.trim, a, b, [[H - 0.42, half], [H - 0.3, half + out], [H - 0.14, half + out], [H - 0.14, half + out - 0.03]]); // its ledge runs in to the parapet: no slit
     k.strip(L.stone, a, b, [[H - 0.14, half + out - 0.03], [H + 0.14, half + out - 0.03]]);
   };
   k.at(0, mid, 0, () => side(x0, x1, CURTAIN.foot - CURTAIN.face));
   k.at(0, mid, Math.PI, () => side(-x1, -x0, 0.18));
   const z = half + out - 0.03;
   k.at(0, mid, 0, () => k.poly(snowy(shaded(L.foot, 0.95), k.snow), [[x0, H + 0.14, z], [x1, H + 0.14, z], [x1, H + 0.14, -z], [x0, H + 0.14, -z]], [0, 1, 0]));
-  k.at(0, mid, 0, () => k.poly(shaded(L.foot, 0.9), [[x0, 0.5, half], [x1, 0.5, half], [x1, 0.5, -half], [x0, 0.5, -half]], [0, 1, 0])); // the lid of the sunk wall (CastleKit.stump)
+  k.at(0, mid, 0, () => k.poly(shaded(L.foot, 0.9), [[x0, 0.53, half + 0.095], [x1, 0.53, half + 0.095], [x1, 0.53, -half - 0.06], [x0, 0.53, -half - 0.06]], [0, 1, 0])); // the lid of the sunk wall (CastleKit.stump)
   // Merlons as deep as the wall is thick, one rhythm along the whole run, evenly filling each free stretch.
   const free: [number, number][] = [];
   let a = x0;
@@ -80,7 +80,7 @@ function buttress(k: CastleKit, x: number, H: number): void {
 
 /** A SQUARE TOWER in the curtain: a storey above the wall walk, dark openings under a stepped slate roof, a lit window, a cloth. */
 function wallTower(t: THREE.Object3D, k: CastleKit, x: number, H: number): void {
-  const [w, front, back, h] = [2.1, CURTAIN.foot, -1.6, H + 1.0];
+  const [w, front, back, h] = [2.1, -0.17, -1.6, H + 1.0]; // the wall's foot runs on before it, and its cloth ends at the street's edge
   const [z, d] = [(front + back) / 2, front - back];
   for (const [rot, along, across] of [[0, w, d], [Math.PI, w, d], [Math.PI / 2, d, w], [-Math.PI / 2, d, w]] as const)
     k.at(x, z, rot, () => {
@@ -88,13 +88,14 @@ function wallTower(t: THREE.Object3D, k: CastleKit, x: number, H: number): void 
       const [a, b] = [-along / 2, along / 2];
       k.face(L.stone, a, b, 0, h - 0.3, f);
       // Over the street's edge a crown may stand out: it is far above every head.
-      k.strip(L.trim, a - 0.1, b + 0.1, [[h - 0.3, f], [h - 0.18, f + 0.1], [h - 0.02, f + 0.1]]);
+      k.strip(L.trim, a - 0.1, b + 0.1, [[h - 0.3, f], [h - 0.18, f + 0.1], [h - 0.02, f + 0.1], [h - 0.02, f + 0.07]]);
       k.strip(L.stone, a - 0.07, b + 0.07, [[h - 0.02, f + 0.07], [h + 0.22, f + 0.07]]);
+      k.strip(L.foot, a - 0.07, b + 0.07, [[h + 0.22, f + 0.07], [h + 0.22, f - 0.13]]); // the floor of the openings, in to the dark
       k.face(L.dark, a + 0.1, b - 0.1, h + 0.2, h + 0.66, f - 0.12);
       const n = along > 1.9 ? 3 : 2;
       for (let i = 0; i < n; i++) k.block(shaded(L.block, 0.96 + i * 0.04), a + 0.18 + (i * (along - 0.36)) / (n - 1), h + 0.22, f - 0.06, 0.42, 0.44, 0.26, { chamfer: 0, no: 'bt' });
-      if (rot === 0) k.quoins(along, 0.02, h - 0.3, f - 0.055); // the two street corners
     });
+  k.lid(x - w / 2, x + w / 2, back, front); // while the wall is sunk
   k.squareRoof(x, z, w + 0.6, d + 0.6, h + 0.66, 1.9, 3);
   k.at(x, front, 0, () => {
     k.window(0, H - 0.4, 0, 0.4, 0.5);
@@ -246,7 +247,7 @@ export function buildTownWall(t: THREE.Object3D, plan: WallPlan): THREE.Mesh {
     const x = side === 'left' ? -0.32 : w + 0.32;
     const rows = plan.sideExits.filter((e) => e.dir === side).map((e) => e.row).sort((a, b) => a - b);
     const runs: [number, number][] = [];
-    let z = 0.2;
+    let z = -0.35; // its first stones stand inside the castle's curtain
     for (const r of rows) {
       runs.push([z, r - 1.72]);
       z = r + 1.72;
