@@ -85,20 +85,24 @@ class Pic:
 
 
 def tankard(pic, tone, head, wood):
-    """The tankard from the sheet of 29 Dec (mug-glass.png, mug-wood.png: iron bands, foam over the rim) in the drink's own colours."""
+    """The mugs from the sheets of 29 Dec in the drink's own colours: mug-glass.png (thick glass, iron bands, foam over the rim) for the beers,
+    mug-wood.png (staves, two thin bands, one big window that is blue in the file) for the ciders and warm drinks."""
     im = Image.open(os.path.join(os.path.dirname(__file__), 'mug-wood.png' if wood else 'mug-glass.png')).convert('RGBA')
     name = {c: n for n, c in P.items()}
     li, mid, deep = tone
-    x0, x1, top = (9, 19, 17) if wood else (5, 20, 15)  # the window with the drink
     for y in range(32):
         for x in range(32):
             c = im.getpixel((x, y))
             if not c[3]: continue
             n = name[c]
-            if x0 <= x < x1 and top <= y <= 24 and n not in ('ink', 'white', 'silver', 'steel', 'slate', 'dusk', 'night') and not (wood and n in ('outline', 'walnut', 'oak')):
-                if not wood and x in (5, x1 - 1): n = 'steel' if x > 5 else 'silver'  # the thick glass
-                elif y <= top + 2 and n in ('butter', 'gold', 'clay', 'cream'): n = li
-                elif n == 'crimson' and x > (15 if wood else 14) or y >= 23: n = deep
+            if wood:
+                if n == 'cyan': n = li
+                elif n == 'sky': n = deep if x >= 17 or y >= 22 else mid
+                elif n in ('white', 'silver', 'cream') and y <= 11: n = head[n != 'white' or x >= 18 or y >= 9]
+            elif 5 <= x < 20 and 15 <= y <= 24 and n not in ('ink', 'white', 'silver', 'steel', 'slate', 'dusk', 'night'):
+                if x in (5, 19): n = 'steel' if x > 5 else 'silver'  # the thick glass
+                elif y <= 17 and n in ('butter', 'gold', 'clay', 'cream'): n = li
+                elif n == 'crimson' and x > 14 or y >= 23: n = deep
                 else: n = li if n in ('orange', 'cream') else mid
             elif n in ('white', 'silver') and x < 21 and (y <= 11 or y <= 16 and x <= 9): n = head[n == 'silver']
             pic.dot(x, y, n)
@@ -159,8 +163,8 @@ def draw(id_, tier=None):
     {'glass': lambda p, t, h: tankard(p, t, h, False), 'pint': lambda p, t, h: tankard(p, t, h, True), 'goblet': goblet, 'flask': flask, 'horn': horn}[vessel](pic, tone, head)
     if mark:
         g = GARNISH[mark]
-        at = {'glass': (13, 9), 'pint': (13, 9), 'goblet': (17, 9), 'flask': (11, 28), 'horn': (8, 9)}[vessel]
-        pic.stamp(g, at[0], max(2, at[1] - len(g)) if vessel != 'flask' else 20)
+        at = {'glass': (13, 9), 'pint': (13, 8), 'goblet': (17, 9), 'flask': (11, 28), 'horn': (8, 9)}[vessel]
+        pic.stamp(g, at[0], max(1 if vessel == 'pint' else 2, at[1] - len(g)) if vessel != 'flask' else 20)
     # Centred in the frame on what is seen, 1 px clear all round.
     xs, ys = [x for x, _ in pic.p], [y for _, y in pic.p]
     dx, dy = (31 - min(xs) - max(xs)) // 2, (31 - min(ys) - max(ys)) // 2

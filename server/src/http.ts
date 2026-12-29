@@ -414,19 +414,21 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
       const fail = (error: GiftError): never => {
         throw new HttpError(error === 'gone' || error === 'not_found' ? 404 : error === 'off' ? 403 : 409, error);
       };
-      if (path === '/api/gifts' && method === 'GET') return send(res, 200, giftsOn ? { on: true, ...giftBox(db, who.accountId, t) } : { on: false, gifts: [], off: false, sentToday: 0 }, origin);
+      // SAVE 89 exists both with and without support for sized gifts.
+      const fishSizes = url.searchParams.get('fishSizes') === '1';
+      if (path === '/api/gifts' && method === 'GET') return send(res, 200, giftsOn ? { on: true, ...giftBox(db, who.accountId, t, fishSizes) } : { on: false, gifts: [], off: false, sentToday: 0 }, origin);
       const body = method === 'POST' ? parseJson(await readBody(req, SMALL_BODY_MAX)) : {};
       if (path === '/api/gifts/send' && method === 'POST') {
         const r = sendGift(db, who.accountId, body, giftsOn, t);
         return r.ok ? send(res, 200, { id: r.id }, origin) : fail(r.error);
       }
       if (path === '/api/gifts/ack' && method === 'POST') {
-        const r = ackGift(db, who.accountId, body.id, t);
+        const r = ackGift(db, who.accountId, body.id, t, fishSizes);
         return r.ok ? send(res, 200, { ok: true }, origin) : fail(r.error);
       }
       if (!giftsOn) fail('off');
       if (path === '/api/gifts/claim' && method === 'POST') {
-        const r = claimGift(db, who.accountId, body.id, t);
+        const r = claimGift(db, who.accountId, body.id, t, fishSizes);
         return r.ok ? send(res, 200, { gift: r.gift }, origin) : fail(r.error);
       }
       if (path === '/api/gifts/refuse' && method === 'POST') {

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { applyChange } from '../ledger.ts';
 import { DEFAULT_NEW_PLAYER, createNewPlayer } from '../newPlayer.ts';
 import {
-  GIFT_CLAIMED_KEEP, giftBlocked, giftDelivered, giftableItems, isGiftKey, newGiftKey, parseGiftItem, receiveGift, refundGift, takeGift,
+  GIFT_CLAIMED_KEEP, giftBlocked, giftDelivered, giftableItems, isGiftKey, newGiftKey, parseGiftItem, pendingGift, receiveGift, refundGift, takeGift,
 } from './gift.ts';
 import type { GameState } from '../gameState.ts';
 
@@ -60,6 +60,20 @@ describe('send: out of the bag first, then delivered or refunded', () => {
     expect(d.player.gifts?.out).toEqual([]);
     expect(count(d, 'turnip')).toBe(count(s, 'turnip') - 1);
     expect(giftDelivered(d, KEY)).toBe(d);
+  });
+  it.each(['small', 'large', 'huge'] as const)('both SAVE 89 formats keep a %s fish on retry and refund', (fishSize) => {
+    const item = { kind: 'material', id: 'mudfin' } as const;
+    const fishSizes = { small: 0, large: 0, huge: 0, [fishSize]: 1 };
+    const sized = { ...item, fishSize };
+    for (const gift of [{ item, fishSizes }, { item: sized }]) {
+      const rec = { key: KEY, to: 'Anna Inn', at: 10, ...gift };
+      const s = fresh();
+      s.player.gifts = { claimed: [], out: [rec] };
+      expect(pendingGift(rec).item).toEqual(sized);
+      const back = refundGift(s, KEY, 20);
+      expect(back.player.fishSizes?.mudfin).toEqual(fishSizes);
+      expect(refundGift(back, KEY, 21)).toBe(back);
+    }
   });
   it('refused: back into the bag exactly once', () => {
     const s = fresh();

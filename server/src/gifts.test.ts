@@ -46,12 +46,13 @@ describe('the size of a fish (review 863)', () => {
   it('is there when the gift is opened, sent back or not opened in time; an older gift has none', () => {
     const { db, a, b } = freshDb();
     const one = sendGift(db, a, { to: 'Bob Inn', item: FISH, key: KEY }, true, now) as { id: number };
-    expect(claimGift(db, b, one.id, now)).toMatchObject({ ok: true, gift: { item: FISH } });
+    expect(claimGift(db, b, one.id, now, true)).toMatchObject({ ok: true, gift: { item: FISH } });
     const two = sendGift(db, a, { to: 'Bob Inn', item: FISH, key: 'key0000000000002' }, true, now + DAY) as { id: number };
     expect(refuseGift(db, b, two.id, now + DAY).ok).toBe(true);
-    expect(giftBox(db, a, now + DAY).gifts[0]).toMatchObject({ returned: true, item: FISH });
+    expect(giftBox(db, a, now + DAY).gifts).toEqual([]);
+    expect(giftBox(db, a, now + DAY, true).gifts[0]).toMatchObject({ returned: true, item: FISH });
     const three = sendGift(db, a, { to: 'Bob Inn', item: FISH, key: 'key0000000000003' }, true, now + 2 * DAY) as { id: number };
-    expect(giftBox(db, a, now + 2 * DAY + GIFT_EXPIRE_MS + 1).gifts.find((g) => g.id === three.id)).toMatchObject({ returned: true, item: FISH });
+    expect(giftBox(db, a, now + 2 * DAY + GIFT_EXPIRE_MS + 1, true).gifts.find((g) => g.id === three.id)).toMatchObject({ returned: true, item: FISH });
     const old = sendGift(db, a, { to: 'Bob Inn', item: { kind: 'material', id: 'mudfin' }, key: 'key0000000000004' }, true, now + 3 * DAY) as { id: number };
     expect(claimGift(db, b, old.id, now + 3 * DAY)).toMatchObject({ gift: { item: { kind: 'material', id: 'mudfin' } } });
   });
@@ -242,6 +243,25 @@ describe('HTTP routes behind PB_GIFTS', () => {
     expect(box.on).toBe(false);
     const r = await post(base, a, '/api/gifts/send', { to: 'Bob Inn', item: TURNIP, key: KEY });
     expect(r.status).toBe(403);
+  });
+  it.each(['small', 'large', 'huge'])('SAVE 85 cannot collect or acknowledge a %s fish, even after a lost claim response', async (fishSize) => {
+    const { base } = await serve({ PB_GIFTS: '1' });
+    const a = await user(base, 'anna');
+    const b = await user(base, 'bob');
+    const item = { kind: 'material', id: 'mudfin', fishSize };
+    const { id } = await (await post(base, a, '/api/gifts/send', { to: 'Bob Inn', item, key: KEY })).json() as { id: number };
+    const sizes = '?fishSizes=1';
+    const box = async (query = '') => (await fetch(base + '/api/gifts' + query, { headers: { authorization: `Bearer ${b}` } })).json();
+    expect(await box()).toMatchObject({ gifts: [] });
+    expect((await post(base, b, '/api/gifts/claim', { id })).status).toBe(404);
+    expect(await box(sizes)).toMatchObject({ gifts: [{ id, item, state: 'pending' }] });
+    expect(await (await post(base, b, '/api/gifts/claim' + sizes, { id })).json()).toMatchObject({ gift: { id, item } });
+    expect(await box()).toMatchObject({ gifts: [] });
+    expect((await post(base, b, '/api/gifts/claim', { id })).status).toBe(404);
+    expect((await post(base, b, '/api/gifts/ack', { id })).status).toBe(404);
+    expect(await box(sizes)).toMatchObject({ gifts: [{ id, item, state: 'opened' }] });
+    expect((await post(base, b, '/api/gifts/ack' + sizes, { id })).status).toBe(200);
+    expect(await box(sizes)).toMatchObject({ gifts: [] });
   });
   it('on: send, box, open, ack, switch; no session = 401', async () => {
     const { base } = await serve({ PB_GIFTS: '1' });
