@@ -1,1 +1,0 @@
-- 29 Dec (local). Ten old clothes have a new, much richer model, each with a character of its own: the doublet, patch coat, motley doublet, jester cap, lanternfish hood, fur mantle, moth wings, tankard, hollow mask and gilded slippers. Names, colours and what you own stay the same.
