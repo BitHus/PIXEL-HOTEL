@@ -21,7 +21,7 @@ export const OUTSKIRT_GAP = 2;
 const RUN_PAST = 5;
 /** A house keeps this far (cells, from its nearest edge) from a road's middle line. */
 const ROAD_CLEAR = 2.5;
-const ROOFS = ['crimson', 'red', 'rust', 'slate', 'shingle', 'thatch', 'dusk', 'crimson'] as const;
+const ROOFS = ['brick', 'slate', 'brown', 'moss'] as const;
 
 /** The outskirt houses of a w x h town with these exits, in a stable order (south west-to-east, then west, then east, north-to-south). */
 export function outskirtHouses(w: number, h: number, exits: readonly TownExit[]): OutskirtHouse[] {

@@ -1,6 +1,7 @@
 // TM2 TOWN LOOK PASS (docs/PLAN-TOWN-MAP.md 5): which look every house facade of the town wears and which banner hangs on a lamp post.
 // Pure picks from the town data (stalls.json square.town.buildings) and the festival data (squareFestivals.json banner): no time, no rng.
 // Looks only: nothing here sells, pays, stores or blocks. The 3D pieces are client/src/three/square/townHouses3d.ts and squareWorld3d.ts.
+import { roofHue, type RoofHue, type RoofPattern } from './config/roofs.ts';
 import type { PaletteName } from './palette.ts';
 import { TOWN, type TownBuilding } from './square.ts';
 import type { SquareFestival } from './squareFestival.ts';
@@ -28,6 +29,9 @@ export interface FacadeLook {
   chimney: boolean;
   /** YOUR TAVERN: lit windows, the half-open door, its own sign. */
   tavern: boolean;
+  /** 29 DEC: the roof's hue out of the town's one family, and its pattern (by the kind of building). */
+  roof: RoofHue;
+  roofPattern: RoofPattern;
   /** TM7 (docs/PLAN-TOWN-CITY.md 5): the roof's two tile tones (courses alternate) and its ridge. */
   tiles: [PaletteName, PaletteName];
   ridge: PaletteName;
@@ -72,26 +76,16 @@ const TIMBERS: readonly PaletteName[] = ['walnut', 'walnut', 'outline', 'oak'];
 const AWNINGS: readonly [PaletteName, PaletteName][] = [['crimson', 'cream'], ['forest', 'cream'], ['navy', 'cream'], ['plum', 'butter'], ['orange', 'cream'], ['pine', 'sand']];
 const SHUTTERS: readonly PaletteName[] = ['forest', 'navy', 'crimson', 'pine', 'plum'];
 const BLOOMS: readonly PaletteName[] = ['red', 'butter', 'orchid', 'white', 'orange', 'rose'];
-/** The roof tile kinds of the town: a tile colour, its second course tone and the ridge. Unknown names tile in their own colour. */
-export const ROOF_TILES: Readonly<Record<string, { tiles: [PaletteName, PaletteName]; ridge: PaletteName }>> = {
-  crimson: { tiles: ['crimson', 'red'], ridge: 'plum' },
-  red: { tiles: ['red', 'rust'], ridge: 'crimson' },
-  rust: { tiles: ['rust', 'clay'], ridge: 'walnut' },
-  // 21 Dec brand: your tavern's plum roof (title, land, square, map).
-  plum: { tiles: ['plum', 'night'], ridge: 'outline' },
+/** The roof hues of the town in palette names (the flat maps and icons; the 3D roofs take ROOF_HUES itself): tile, second course, ridge. */
+export const ROOF_TILES: Readonly<Record<RoofHue, { tiles: [PaletteName, PaletteName]; ridge: PaletteName }>> = {
   slate: { tiles: ['slate', 'steel'], ridge: 'night' },
-  // TM10 critic pass (roofs were all red tile or slate): straw THATCH on barns and stables, brown wood SHINGLES on sheds and
-  // workshops, dark blue-grey DUSK slate on the watch and gate houses.
-  thatch: { tiles: ['sand', 'tan'], ridge: 'oak' },
-  shingle: { tiles: ['walnut', 'oak'], ridge: 'outline' },
-  dusk: { tiles: ['dusk', 'slate'], ridge: 'night' },
-  // 24 Dec: the corner shop's blue tiles (the market stalls sheet).
-  navy: { tiles: ['navy', 'sky'], ridge: 'oak' },
+  moss: { tiles: ['forest', 'green'], ridge: 'pine' },
+  brick: { tiles: ['rust', 'oak'], ridge: 'walnut' },
+  brown: { tiles: ['walnut', 'oak'], ridge: 'outline' },
 };
-/** The colour of the few odd (weathered) tiles on a roof of these two tones. */
-export function roofOddTile(tiles: readonly [PaletteName, PaletteName]): PaletteName {
-  return tiles[0] === 'slate' || tiles[0] === 'dusk' ? 'navy' : tiles[0] === 'sand' ? 'oak' : tiles[0] === 'walnut' ? 'tan' : 'clay';
-}
+/** What a building is roofed with: barns, workshops, cottages and the chapel in straight shingles, every other house in rounded tiles. */
+export const roofPattern = (b: Pick<TownBuilding, 'shape'>): RoofPattern =>
+  (b.shape === 'barn' || b.shape === 'workshop' || b.shape === 'cottage' || b.shape === 'chapel' ? 'shingles' : 'tiles');
 
 /** A small whole-number hash of two numbers (stable, no rng). */
 const mix = (a: number, b: number): number => {
@@ -129,7 +123,8 @@ export function facadeLook(b: TownBuilding, index: number): FacadeLook {
   const count = tavern ? 0 : k % 4 === 0 ? 0 : index % 3 === 1 && b.floors > 1 ? 2 : 1;
   const boxes: PaletteName[][] = [];
   for (let i = 0; i < count; i++) boxes.push([0, 1, 2].map((j) => BLOOMS[mix(k + i * 3 + j, index + j) % BLOOMS.length]!));
-  const roof = ROOF_TILES[b.roof] ?? { tiles: [b.roof as PaletteName, b.roof as PaletteName] as [PaletteName, PaletteName], ridge: 'walnut' as PaletteName };
+  const hue = roofHue(b.roof);
+  const roof = ROOF_TILES[hue];
   const extras = b.extras ?? [];
   const upper = b.floors > 1;
   return {
@@ -140,6 +135,8 @@ export function facadeLook(b: TownBuilding, index: number): FacadeLook {
     sign: !tavern && isSign(b.sign) ? b.sign : null,
     chimney: hasChimney(b, index),
     tavern,
+    roof: hue,
+    roofPattern: roofPattern(b),
     tiles: roof.tiles,
     ridge: roof.ridge,
     jetty: !tavern && upper && (extras.includes('jetty') || variant === 'braced'),

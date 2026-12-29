@@ -100,6 +100,7 @@ export * from './fishMarket.ts';
 export * from './fishFinds.ts';
 export * from './fishTrade.ts';
 export * from './config/fishFinds.ts';
+export * from './config/roofs.ts';
 export { baitEffectText, baitFishIds, baitOffers, defaultBait, FAMILY_FISH_WORDS, FAMILY_LABEL, stillOffered, type BaitOffer } from './fishBaitOffer.ts';
 export * from './hats.ts';
 export * from './text.ts';

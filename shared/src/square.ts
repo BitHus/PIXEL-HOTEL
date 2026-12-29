@@ -153,7 +153,7 @@ export interface TownBuilding {
   floors: number;
   /** The side its door is on (default 'down' = south). */
   front: HouseFront;
-  /** The roof tiles: a palette name ('crimson', 'red', 'rust', 'slate' ...). */
+  /** The roof's hue: slate, moss, brick or brown (config/roofs.ts; older names are translated there). */
   roof: string;
   name: string;
   /** TM2: a hanging shop sign (townLook.ts ShopSign); looks only. */

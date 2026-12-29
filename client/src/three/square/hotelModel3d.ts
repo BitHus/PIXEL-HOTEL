@@ -113,7 +113,7 @@ export function buildHotelModel(group: THREE.Group, at: { doorX: number; snow: T
       if (mesh) return;
       plain?.removeFromParent();
       plain?.geometry.dispose();
-      const [cut, still] = castleMaterials(file.map, at.snow, doorGlow(at.doorX)); // cut where the castle is cut
+      const [cut, still] = castleMaterials(file.map, at.snow, doorGlow(at.doorX), 'moss'); // cut where the castle is cut
       const add = (name: HotelPiece, m: THREE.Material): THREE.Mesh => {
         const placed = file.geo[name].clone().translate(at.doorX, 0, HOTEL.front);
         const o = new THREE.Mesh(name === 'hotel_voet' ? placed : dropNorthBacks(placed), m);

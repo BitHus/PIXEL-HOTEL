@@ -14,6 +14,7 @@ export type Tones = readonly [string, string, string];
 
 export const ROOFS = {
   crimson: [E.red, E.wine, E.ink], red: [E.orange, E.red, E.wine], rust: [E.orange, E.rust, E.brown2], slate: [E.grey2, E.grey3, E.grey4],
+  moss: [E.green3, E.green4, E.black], brick: [E.rust, E.brown2, E.ink], brown: [E.brown1, E.brown2, E.ink],
   thatch: [E.gold, E.tan, E.brown1], shingle: [E.brown1, E.brown2, E.ink], dusk: [E.grey3, E.grey4, E.black], navy: [E.blue, E.blue2, E.grey4], plum: [E.plum, E.plum1, E.ink],
 } satisfies Record<string, Tones>;
 

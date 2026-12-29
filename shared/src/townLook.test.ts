@@ -63,7 +63,7 @@ describe('TM7 TOWN LOOK: roofs and extras', () => {
     const kinds = new Set(TOWN.buildings.map((b) => b.roof));
     expect(kinds.size).toBeGreaterThanOrEqual(3);
     expect(kinds.has('slate')).toBe(true);
-    for (const k of kinds) expect(ROOF_TILES[k], k).toBeDefined();
+    for (const k of kinds) expect(ROOF_TILES[k as keyof typeof ROOF_TILES], k).toBeDefined();
   });
 
   it('jetties, dormers, balconies and sheds come from the data; a one-floor house never jetties, a gable front never has a dormer', () => {

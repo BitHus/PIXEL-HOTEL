@@ -5,15 +5,11 @@
 // (squareBake.ts) turns them into vertex colours, `painted` lays the shared stone / tile / plank pattern on them. Undersides are never drawn.
 // Original code-built art, palette colours and mixes of them. No rules here.
 import * as THREE from 'three';
-import { hex, mat } from '../kit.ts';
+import { mat } from '../kit.ts';
 import { painted, type Pattern } from '../nature/paint3d.ts';
+import { tileTone } from './roofTone.ts';
 import { ringSnow, spire } from './snowCap3d.ts';
 import { boxFaces, disc, material, openBox, plate, poly, tint, tube, type Tone } from './townPieces3d.ts';
-
-/** A muted teal the palette has no two-colour mix for: pine and cyan with a little steel. */
-const mixed = (cyan: number, steel: number): THREE.Material => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex('pine')).lerp(new THREE.Color(hex('cyan')), cyan).lerp(new THREE.Color(hex('steel')), steel), roughness: 0.9 });
-const TEAL = mixed(0.17, 0.2);
-const TEAL_LOW = mixed(0.09, 0.15);
 
 /** The castle's stone (body, pale trim, dark foot), its iron, its blue slates and the hotel's teal ones. */
 export const CASTLE = {
@@ -21,10 +17,10 @@ export const CASTLE = {
   trim: (): Tone => tint('silver', 'white', 0.25),
   foot: (): Tone => tint('steel', 'slate', 0.45),
   iron: (): Tone => tint('slate', 'steel', 0.8),
-  slate: (): Tone => tint('navy', 'steel', 0.3),
-  slateLow: (): Tone => tint('navy', 'steel', 0.18),
-  teal: (): Tone => TEAL,
-  tealLow: (): Tone => TEAL_LOW,
+  slate: (): Tone => tileTone('slate'),
+  slateLow: (): Tone => tileTone('slate', 0.12),
+  teal: (): Tone => tileTone('moss'),
+  tealLow: (): Tone => tileTone('moss', 0.12),
   wood: (): Tone => tint('walnut', 'oak', 0.55),
 };
 
