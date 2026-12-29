@@ -13,6 +13,7 @@ import { readEffects } from '../core/particles3d.ts';
 import { U } from '../kit.ts';
 import { claimSeason, seasonRun, seasonShown } from '../core/seasonOnce.ts';
 import { frontCue, personCue } from '../core/cueShapes.ts';
+import { sellerIcon } from '../core/shopPicture.ts';
 import type { Cue } from '../core/nearCue.ts';
 import { matsMesh, roadMat, stepMat } from '../room/doorMats3d.ts';
 import { createSnowfall3d } from '../realm/snowfall3d.ts';
@@ -354,8 +355,8 @@ export function setupSquare3d(h: Square3dHooks) {
       const out: Cue[] = [];
       for (const s of stalls?.sellers() ?? []) {
         const [front, rect] = [stallFront(s.id), stallRect(s.id)];
-        // The purse on top of the name plate; while the seller calls out, the words have that place and only the ring shows.
-        if (front && rect) out.push(frontCue(`stall:${s.id}`, front, s.at, 1.75, 'shop', rect, { mute: life?.saying(s.root) ?? false, named: true }));
+        // What this seller sells, on top of the name plate; while the seller calls out, the words have that place and only the ring shows.
+        if (front && rect) out.push(frontCue(`stall:${s.id}`, front, s.at, 1.75, 'shop', rect, { ...sellerIcon(s.id), mute: life?.saying(s.root) ?? false, named: true }));
       }
       if (eventStall) {
         const front = festivalStallFront(eventStall);
