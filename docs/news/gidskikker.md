@@ -1,1 +1,0 @@
-- Puddock the guide frog has a new look: a hooded cloak, half-closed knowing eyes and a lantern staff that glows softly in the dark. He waves when he sits down beside you, and his picture in the guide card matches.

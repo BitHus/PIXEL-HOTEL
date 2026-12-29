@@ -66,7 +66,8 @@ describe('the castle model', () => {
     expect(gate.max.x).toBeGreaterThan(gateX + DRUM.off + DRUM.r);
     expect(gate.max.x).toBeLessThan(gateX + DRUM.off + DRUM.r + 0.6);
     expect(gate.max.z).toBeLessThan(1.35); // the round feet only: walking is in the free middle, the first row under the towers is blocked
-    expect(gate.min.x).toBeLessThan(0);
+    expect(gate.min.x).toBeLessThan(box('castle-west-tower').max.x); // the wall runs into its corner tower
+    expect(box('castle-west-tower').min.x).toBeLessThan(0);
     expect(box('castle-east').max.x).toBeGreaterThan(SQUARE_W);
     expect(box('castle-east').min.x).toBeLessThan(gate.max.x); // wall and tower meet
     for (const n of Object.keys(CASTLE_PLACES)) expect(box(n).max.y, n).toBeLessThan(CASTLE_TOP);

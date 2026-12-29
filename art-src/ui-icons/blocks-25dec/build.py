@@ -599,10 +599,12 @@ def p_lattice(f, l):
 @pat('cinder', 'lava')
 def p_lava(f, l):
     if l['pattern'] == 'cinder':
-        f.mat = 'dusk'
-        P['stone'](f, l)
-        f.c = [[('=orange' if t == -2 else 'dusk', t) for _, t in r] for r in f.c]
-        f.dots({'L': [(8, 6), (5, 8), (8, 3)], 'R': [(5, 6), (5, 2), (5, 11)], 'T': [(6, 7), (6, 3), (9, 11)]}[f.kind], 0, '=butter')
+        # near-black lumps in broad fire, as its face in the world (ember stone is the light grey one with a thin glowing vein)
+        fill(f, 0, '=orange')
+        for x, y, w, h in {'L': [(0, 0, 5, 5), (7, 0, 7, 4), (2, 7, 6, 6), (10, 6, 4, 6)], 'R': [(0, 1, 6, 5), (8, 0, 6, 4), (0, 8, 4, 6), (6, 6, 7, 6)],
+                           'T': [(0, 1, 6, 5), (8, 0, 5, 4), (1, 8, 5, 5), (8, 6, 6, 6)]}[f.kind]:
+            f.stone(x, y, w, h, -1, 'ink')
+        f.dots({'L': [(5, 5), (6, 5), (6, 6), (9, 5)], 'R': [(6, 5), (7, 5), (5, 6), (4, 7)], 'T': [(6, 6), (7, 5), (7, 7), (6, 5)]}[f.kind], 0, '=butter')
         return
     fill(f, 0, 'crimson')
     f.rect(2, 2, 4, 3, 1, 'crimson')
@@ -1174,6 +1176,11 @@ def o_rime(f, l):
 
 @over('embers')
 def o_embers(f, l):
+    if l['pattern'] == 'stone':  # one thin vein over the light grey stones
+        pts = {'L': [(0, 4), (4, 6), (7, 11), (13, 9)], 'R': [(0, 9), (5, 7), (8, 2), (13, 4)], 'T': [(1, 10), (5, 8), (8, 9), (12, 3)]}[f.kind]
+        f.line(pts, 0, '=orange', 2)
+        f.line(pts, 0, '=gold')
+        return
     n = 0
     for y in range(f.n):
         for x in range(f.n):
@@ -1311,7 +1318,7 @@ def framed(px, size):
 
 
 def looks():
-    out = subprocess.run(['node', str(ROOT / 'node_modules/tsx/dist/cli.mjs'), str(Path(__file__).with_name('looks.ts'))], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    out = subprocess.run(['node', '--import', 'tsx', '--import', Path(__file__).with_name('assets.mjs').as_uri(), str(Path(__file__).with_name('looks.ts'))], cwd=ROOT, capture_output=True, text=True, check=True).stdout
     ls = json.loads(out)
     for l in ls:
         if l['pattern'] == 'hawser':
@@ -1322,7 +1329,7 @@ def looks():
             l['pattern'] = 'strata'  # slate lies in layers; else it is the same picture as stone
         elif l['id'] == 'cinder':
             l['base'] = 'walnut'  # burnt brown, not the blue-black of flint
-        elif l['id'] in ('stone', 'stone_stairs', 'stone_slab', 'stone_post'):
+        elif l['id'] in ('stone', 'ember_stone', 'stone_stairs', 'stone_slab', 'stone_post'):
             l['base'] = 'steel'  # plain stone is the light grey one, slate the dark one
         elif l['base'] == 'rose' and l['shape'] != 'model':
             l['base'] = 'salt' if l['id'] == 'rock_salt' else 'granite'

@@ -48,9 +48,10 @@ import { createTownSmoke } from './townSmoke3d.ts';
 import { createTownWater } from './townWater3d.ts';
 import { TORCH_SINK, townDarkNow } from './townNight3d.ts';
 import { buildFountain, plazaBench } from './fountain3d.ts';
-import { buildCastleFront, castleFires, WING } from './castleFront3d.ts';
+import { buildCastleFront, castleFires } from './castleFront3d.ts';
 import { dropNorthBacks, SINK_AT } from './northBacks.ts';
 import { buildCastleModel, loadCastle } from './castleModel3d.ts';
+import { buildHotelModel, loadHotel } from './hotelModel3d.ts';
 import { arrowBoard, lanternPost, tileRoof, timberPost, WOOD, WOOD_LIGHT } from './streetPieces3d.ts';
 import { cone, tube } from './townPieces3d.ts';
 import { bakeTodayBoard, TODAY_BOARD_LAMP } from './squareBoard3d.ts';
@@ -161,40 +162,6 @@ export function flowerBed(p: THREE.Object3D, x: number, z: number, cw: number, c
     }
 }
 
-/** The Grand Hotel's sign: warm wood, gold letters, the page font. */
-function hotelSign(): THREE.Mesh {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 48;
-  const g = c.getContext('2d')!;
-  g.fillStyle = hex('walnut');
-  g.fillRect(0, 0, 256, 48);
-  g.fillStyle = hex('crimson');
-  g.fillRect(4, 4, 248, 40);
-  g.fillStyle = 'rgba(255,240,200,0.18)';
-  g.fillRect(4, 4, 248, 3);
-  const font = (typeof getComputedStyle === 'function' ? getComputedStyle(document.body).getPropertyValue('--font').trim() : '') || 'monospace';
-  g.font = `bold 24px ${font}`;
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillStyle = hex('outline');
-  g.fillText('Grand Hotel', 129, 27);
-  g.fillStyle = hex('butter');
-  g.fillText('Grand Hotel', 128, 25);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.magFilter = THREE.NearestFilter;
-  tex.minFilter = THREE.LinearFilter;
-  tex.generateMipmaps = false;
-  // 24 DEC: the town's own material, so the sign opens round the player with the wall it hangs on.
-  const m = natureMaterial();
-  Object.assign(m, { map: tex, roughness: 0.7, vertexColors: false });
-  m.userData.ownTexture = true;
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.41), m);
-  mesh.rotation.x = -0.12;
-  return mesh;
-}
-
 /** Parts the glow triangles that stand on the castle side (z < 1) above a low wall from the rest. */
 function splitGlow(geo: THREE.BufferGeometry | null): [THREE.BufferGeometry | null, THREE.BufferGeometry | null] {
   if (!geo) return [null, null];
@@ -286,9 +253,8 @@ export function buildSquareWorld(room: Room): World {
 
   // Everything static goes into one template, then is baked.
   const t = new THREE.Group();
-  // SQ4 CASTLE FRONT (castleFront3d.ts): the gatehouse at the north exit, the keep behind it and the Grand Hotel door as the castle's guest
-  // wing (square.hotelDoor); the wall's own merlons leave room for them.
-  const front = { gateX: TOWN.exits.find((e) => e.id === 'north')?.col ?? midX, doorX: SQUARE_HOTEL_DOOR.col + SQUARE_HOTEL_DOOR.w / 2, doorW: SQUARE_HOTEL_DOOR.w, snow: snowy };
+  // SQ4 CASTLE FRONT (castleFront3d.ts): the grille and torches of the gate at the north exit; castle and Grand Hotel are files (below).
+  const front = { gateX: TOWN.exits.find((e) => e.id === 'north')?.col ?? midX, snow: snowy };
   // CS-1 TOWN WALL (townWall3d.ts, 18 Dec): the whole town wall (castle curtain, south wall with its gatehouse at the arch, side walls with
   // gate piers, interval and corner towers) in one ashlar look: the bodies are ONE textured mesh, the small pieces bake with the town.
   const sideExits = TOWN.exits.filter((x) => x.dir === 'left' || x.dir === 'right').map((x) => ({ dir: x.dir as 'left' | 'right', row: x.row }));
@@ -446,17 +412,24 @@ export function buildSquareWorld(room: Room): World {
     block.glow = { gone: null!, start: at, count };
     at += count;
   }
-  const glow = joinBaked([...(townGlow ? [townGlow] : []), ...blockGlow.map((g) => g.geo)]);
+  // The castle side's own lights (the yard's too) are the last stretch: out with the walls they hang on when that side sinks.
+  const yardLights = group.getObjectByName(BACK_NORTH_LIGHTS) as THREE.Mesh | undefined;
+  yardLights?.removeFromParent();
+  const north = [castleGlow, yardLights?.geometry].filter((g) => g != null);
+  const glow = joinBaked([...(townGlow ? [townGlow] : []), ...blockGlow.map((g) => g.geo), ...north]);
+  const gone = new THREE.BufferAttribute(new Float32Array(at + north.reduce((n, g) => n + g.getAttribute('position').count, 0)), 1);
   if (glow) {
-    const gone = new THREE.BufferAttribute(new Float32Array(at), 1);
     glow.setAttribute('aGone', gone);
     for (const { block } of blockGlow) block.glow!.gone = gone;
+    group.add(Object.assign(new THREE.Mesh(glow, bakedGlow), { name: 'town-glow' }));
   }
-  if (glow) group.add(Object.assign(new THREE.Mesh(glow, bakedGlow), { name: 'town-glow' }));
-  /** Every light of the castle side is ONE mesh (the yard's own when it is there): it goes out of sight with the walls it hangs on. */
-  let northLights = group.getObjectByName(BACK_NORTH_LIGHTS) as THREE.Mesh | undefined;
-  if (castleGlow && northLights) northLights.geometry = joinBaked([northLights.geometry, castleGlow])!;
-  else if (castleGlow) group.add((northLights = Object.assign(new THREE.Mesh(castleGlow, bakedGlow), { name: 'town-castle-lights' })));
+  let northLit = true;
+  const lightNorth = (on: boolean): void => {
+    if (on === northLit) return;
+    northLit = on;
+    gone.array.fill(on ? 0 : 1, at);
+    gone.needsUpdate = true;
+  };
   // TM9: the mill's water wheel: one small baked mesh turning on its axle (still under reduced motion).
   let wheel: THREE.Mesh | null = null;
   const wt = wheelTemplate();
@@ -500,11 +473,6 @@ export function buildSquareWorld(room: Room): World {
   const smoke = createTownSmoke([...townChimneys(), ...smithChimney()]);
   group.add(smoke.mesh);
 
-  // The hotel's sign over the door: one small texture, one plane.
-  const sign = hotelSign();
-  sign.position.set(front.doorX, 3.05, WING.front + WING.bay + 0.13);
-  group.add(sign);
-
   calmTown(group, snowy);
   // After calmTown: the flame's picture is shared by every fire in the game.
   const fires = castleFires(front.gateX);
@@ -520,6 +488,11 @@ export function buildSquareWorld(room: Room): World {
   group.userData.castle = castle;
   if (typeof document !== 'undefined' && typeof location !== 'undefined') void loadCastle().then((f) => castle.arriveSlowly(f)).catch(() => {}); // no net: the plain walls stay
 
+  // THE GRAND HOTEL (hotelModel3d.ts) beside its gate, the same way.
+  const hotel = buildHotelModel(group, { doorX: SQUARE_HOTEL_DOOR.col + SQUARE_HOTEL_DOOR.w / 2, snow: snowy ? SNOW_TOP : null }, (o) => boxCull.add(o));
+  group.userData.hotel = hotel;
+  if (typeof document !== 'undefined' && typeof location !== 'undefined') void loadHotel().then((f) => hotel.arrive(f)).catch(() => {});
+
   let sink = 7.5;
   setNearCut(99);
   return {
@@ -532,6 +505,7 @@ export function buildSquareWorld(room: Room): World {
       boxCull.apply(frustumOf(camera));
       castle.afterCull(camera);
       castle.light(townDarkNow());
+      hotel.afterCull(camera);
       ring?.afterCull();
     },
     cutaway(camX: number, camZ: number, dt: number) {
@@ -541,10 +515,11 @@ export function buildSquareWorld(room: Room): World {
       const want = camZ / len < SINK_AT ? 0.55 : 7.5;
       sink += (want - sink) * (reducedMotion() ? 1 : 1 - Math.exp(-dt * 6));
       setNearCut(sink > 7.3 ? 99 : sink);
-      castle.sink(sink > 7.3 ? 1 : (sink - 0.55) / 6.95);
-      sign.visible = sink > 3.4;
+      const whole = sink > 7.3 ? 1 : (sink - 0.55) / 6.95;
+      castle.sink(whole);
+      hotel.sink(whole);
       fires.visible = sink > TORCH_SINK;
-      if (northLights) northLights.visible = sink > 3.4;
+      lightNorth(sink > 3.4);
     },
     animate(tt: number) {
       smoke.update(tt);

@@ -29,7 +29,7 @@ const body = async () => {
 };
 const part = (frog: ReturnType<typeof createFrogModel>, name: string) => frog.lift.children.filter((c) => c.name === name) as Mesh[];
 
-describe('Puddock, the hooded guide frog', () => {
+describe('Frawg, the hooded guide frog', () => {
   it('has a body light enough for a phone, on the ground and as tall as the plain one', async () => {
     const b = await body();
     const box = new Box3().setFromBufferAttribute(b.geometry.getAttribute('position') as never).applyMatrix4(b.matrixWorld);
