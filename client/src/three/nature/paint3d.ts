@@ -158,7 +158,7 @@ export function natureMaterial(o: NatureMaterialOpts = {}): THREE.MeshStandardMa
         varying vec3 vNatN;
         ${CRISP_GLSL}${cut ? GROUND_NOISE : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        ${cut ? 'if ((vNatP.z < 1.0 || (vNatP.z < 2.2 && vNatP.y > 1.3 && abs(vNatP.x - 24.0) < 6.0)) && vNatP.y > (vNatP.z < -1.3 ? uCut - 0.65 : uCut)) discard;' : ''}
+        ${cut ? 'if ((vNatP.z < 1.4 || (vNatP.z < 2.2 && vNatP.y > 1.3 && abs(vNatP.x - 24.0) < 6.0)) && vNatP.y > (vNatP.z < -1.3 ? uCut - 0.65 : uCut)) discard;' : ''}
         {
           int natL = int(vPat + 0.5);
           if (natL > 0 && natL < 8) {

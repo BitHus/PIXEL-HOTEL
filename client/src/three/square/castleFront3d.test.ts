@@ -4,10 +4,10 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { BUILD_CELL, onSquareHotelDoor, SQUARE_HOTEL_DOOR, squareGrid, squareHotelArrival, squarePath, squareScene, squareArrival, TOWN } from '@pixel-hotel/shared';
 import { bakeParts, freeTemplate } from './squareBake.ts';
-import { buildCastleFront, castleBraziers, castleWallGaps, DRUM, WING, type CastleFrontAt } from './castleFront3d.ts';
+import { buildCastleFront, castleBraziers, DRUM, WING, type CastleFrontAt } from './castleFront3d.ts';
 
 const gateCol = TOWN.exits.find((e) => e.id === 'north')!.col;
-const at: CastleFrontAt = { gateX: gateCol, doorX: SQUARE_HOTEL_DOOR.col + SQUARE_HOTEL_DOOR.w / 2, doorW: SQUARE_HOTEL_DOOR.w, wallH: 3 };
+const at: CastleFrontAt = { gateX: gateCol, doorX: SQUARE_HOTEL_DOOR.col + SQUARE_HOTEL_DOOR.w / 2, doorW: SQUARE_HOTEL_DOOR.w };
 
 function build(a: CastleFrontAt): { tris: number; glowTris: number; box: THREE.Box3 } {
   const t = new THREE.Group();
@@ -25,11 +25,9 @@ describe('SQ4 castle front', () => {
   it('stays inside its triangle budget (the whole front, baked)', () => {
     const b = build(at);
     console.info('castle front tris', { solid: b.tris, glow: b.glowTris });
-    // Measured 7 Dec: 1,126 solid + 140 glow. The slice's budget is +2.2k for the whole town (the old keep, hotel door, banners and
-    // the Baker's house it replaced paid for most of it: squareTris.test.ts). SQ6 ALL SIDES (owner 7 Dec): the finished backs and sides
-    // and the castle yard add about 780 (keep back 396, gatehouse back 120, wing back 104, yard 154, tower slits): 1,894 + 210 measured.
-    // They bake into the OUTSKIRTS mesh (no shadow, no extra draw call).
-    expect(b.tris + b.glowTris).toBeLessThan(2_300);
+    // 29 DEC: only the hotel, the gate's grille, two torches and the yard's things are left here (the castle itself: castleModel3d.test.ts), so this
+    // cap came DOWN from 2,300.
+    expect(b.tris + b.glowTris).toBeLessThan(1_300);
     expect(b.glowTris).toBeGreaterThan(20); // lit windows, braziers, the warm door, lanterns
   });
 
@@ -48,11 +46,10 @@ describe('SQ4 castle front', () => {
     expect(moved.box.max.x).toBeCloseTo(b.box.max.x + 3, 1);
   });
 
-  it('the guest wing and the gate towers do not overlap; the wall merlons leave both out; braziers flank the gate', () => {
-    expect(at.doorX + WING.half).toBeLessThanOrEqual(at.gateX - DRUM.off + DRUM.r + 0.05);
-    const gaps = castleWallGaps(at);
-    expect(gaps[0]![0]).toBeLessThan(at.gateX - DRUM.off);
-    expect(gaps[1]![1]).toBeGreaterThan(at.doorX + WING.half);
+  it('the guest wing ends inside the gate tower and not past its middle; the torches flank the gate', () => {
+    // Its roof once stuck out through the tower's slates.
+    expect(at.doorX + WING.right).toBeLessThan(at.gateX - DRUM.off - 0.2);
+    expect(at.doorX + WING.right).toBeGreaterThan(at.gateX - DRUM.off - DRUM.r);
     const [l, r] = castleBraziers(at.gateX);
     expect(l!.x + r!.x).toBeCloseTo(2 * at.gateX, 5);
     expect(l!.z).toBeGreaterThan(0);

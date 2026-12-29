@@ -20,6 +20,8 @@ import { ringOn } from './outerRing3d.ts';
 import type { Beast } from '../animals/beast3d.ts';
 import { BeastRig } from '../animals/beastRig.ts';
 import { readBeast } from '../animals/beastRig.testkit.ts';
+import type { CastleModel } from './castleModel3d.ts';
+import { readCastle } from './castleModel.testkit.ts';
 import { bigRoadIds, lineCells, roadCells, squareRoom, TAPSTRAAT, withDogCorner } from '@pixel-hotel/shared';
 import { spanZoomFloor } from '../core/isoCamera.ts';
 import { squareZoomSpan } from '../outdoors/arrivalView.ts';
@@ -131,6 +133,7 @@ describe('castle square triangle budget', () => {
     parent.traverse((o) => o.userData.beast && beasts.push(o.userData.beast as Beast));
     expect(beasts.map((x) => x.kind).sort()).toEqual(dog ? ['donkey', 'wolfhound'] : ['donkey']);
     for (const x of beasts) x.arrive(new BeastRig(await readBeast(x.kind), x.kind));
+    (world.group.userData.castle as CastleModel).arrive(await readCastle()); // 29 DEC: and so does the castle
     parent.updateMatrixWorld(true);
     return {
       parent,
@@ -161,6 +164,8 @@ describe('castle square triangle budget', () => {
         if (only && !only.has(`${c},${r}`)) continue;
         for (const yaw of YAWS) {
           const cam = windowCamera({ x: c + 0.5, z: r + 0.5 }, yaw, zoom, aspect);
+          // 29 DEC: as the game's frame loop does it: behind the castle its side is sunk and not drawn.
+          b.cutaway(Math.sin(yaw), Math.cos(yaw), 10);
           b.cull(cam);
           for (const m of meshes) (m.userData.look as ((c: THREE.Camera) => void) | undefined)?.(cam); // the animals' herd picks its skins per camera
           const f = frustumOf(cam);
@@ -385,7 +390,10 @@ describe('castle square triangle budget', () => {
 // each culled alone). The PHONE worst windows below grew +3.4k (play zoom) and +5k-6.2k / +9 calls (zoomed all the way out).
 // VILLAGE IN NATURE 22 DEC (owner: forest, paths, trees): the wood round the walls (about 6k, never all in view) lifts the whole-town sum; the
 // windows a player really sees grew by at most 2.5k at the farthest zoom (the forest casts no shadow, five houses and the wall towers paid the rest).
-const WHOLE_CAPS = { plain: 120_000, winter: 120_000 };
+// THE CASTLE 29 DEC (the owner chose it from the sheet; castleModel3d.ts, 9.4k triangles for the 2k-3k of boxes it replaced): the SUM of the whole town
+// grew to 120.9k, 125.1k with Maud's corner. No screen draws that sum: the worst PC window stays at 79k and keeps its cap of 120k (WINDOW_CAPS), and
+// every phone cap below stayed as it was.
+const WHOLE_CAPS = { plain: 126_000, winter: 126_000 };
 /** Draw calls: the whole town (TM5 had 72) and the phone's worst window (TM5 had 53: at most +10). */
 // 4 Dec critic pass: the backdrop sides are cut in three (each culled alone: the phone window lost 2.7k triangles and, with the
 // dolls' contact shadows culled, 11 calls), and the town's static mesh is cut in nine parts + one mesh of long pieces (walls, canal bed), so the whole town may count 120.
@@ -414,4 +422,4 @@ const SQ3_PHONE_ROOM = 46_000; // 22 Dec: + 0.7k for the village green (trees, b
 // the snow, and the hills keep summer's layout under snow (no reshuffle). The rest is the booth seller (a doll, 1.5k) and the bulbs.
 const ZOOMED_OUT_CAPS = { tris: 62_500, winterTris: 64_000, calls: 84 };
 /** The worst camera window: the phone is the real limit. */
-const WINDOW_CAPS = { plainPhone: 45_000, plainPc: WHOLE_CAPS.plain, winterPhone: 48_000, winterPc: WHOLE_CAPS.winter };
+const WINDOW_CAPS = { plainPhone: 45_000, plainPc: 120_000, winterPhone: 48_000, winterPc: 120_000 };

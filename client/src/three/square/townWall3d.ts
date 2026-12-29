@@ -1,5 +1,5 @@
-// CS-1 TOWN WALL, VILLAGE IN NATURE (owner 22 Dec): the wall round the castle town. The castle's own curtain on the north side keeps its height (the
-// castle front stands against it; the client lets it sink while you look from behind it: nature/paint3d.ts setNearCut). The other three sides, once a
+// CS-1 TOWN WALL, VILLAGE IN NATURE (owner 22 Dec): the wall round the castle town. The castle's own wall on the north side is
+// part of the castle's file (castleModel3d.ts). The other three sides, once a
 // tall battlement with towers that filled half the picture at 90 and 180 degrees, are now a LOW MOSSY FIELDSTONE WALL you look over, with uneven cap
 // stones, open gate piers at the side roads and a small roofed timber gate with two lanterns at the south arch. LOOK ONLY: every face stands on the
 // town's edge or outside it, so walking, exits and rules are untouched. The bodies are ONE painted mesh (stone pattern); the small pieces bake with the
@@ -20,9 +20,6 @@ export const LOW = { h: 0.62, walkH: 0.13, walkOut: 0.06, merlonW: 0.56 } as con
 export interface WallPlan {
   w: number;
   h: number;
-  /** The north (castle) wall's height and the x ranges its merlons leave out (the castle front stands there). */
-  northH: number;
-  northGaps: readonly (readonly [number, number])[];
   /** The side roads: which side and the middle row of the gap. */
   sideExits: readonly { dir: 'left' | 'right'; row: number }[];
   /** The south arch: the x of its two inner edges. */
@@ -43,8 +40,6 @@ const PZ = 4;
 const NZ = 5;
 /** Warm grey fieldstone, its mossy top. */
 const STONE = mix('silver', 'tan', 0.42);
-/** The castle's own cool stone (buildingParts3d.ts CASTLE.stone): its curtain belongs to the gatehouse, not to the village wall. */
-const CASTLE_STONE = mix('silver', 'steel', 0.62);
 const MOSS = mix('silver', 'green', 0.62);
 const OPEN = [PX_, NX, PY, PZ, NZ] as const;
 
@@ -81,12 +76,6 @@ function slab(list: THREE.BufferGeometry[], x0: number, x1: number, y0: number, 
 
 // ---- The small pieces (baked with the town) -----------------------------------------------------------------------------------------
 
-/** A merlon (an open-bottomed block) with a snow cap in midwinter. */
-function merlon(t: THREE.Object3D, x: number, y: number, z: number, w: number, d: number, h: number, snow: boolean): void {
-  painted(shell(t, w, h, d, CASTLE.stone(), x, y, z), 'stone');
-  if (snow) plate(t, w + 0.04, d + 0.04, 'white', x, y + h + 0.012, z, 'y');
-}
-
 // ---- The wall -----------------------------------------------------------------------------------------------------------------------
 
 /** Builds the town wall: the small pieces go into `t` (the town's baked template), the bodies come back as ONE painted mesh. */
@@ -94,23 +83,6 @@ export function buildTownWall(t: THREE.Object3D, plan: WallPlan): THREE.Mesh {
   const { w, h, snow } = plan;
   const bodies: THREE.BufferGeometry[] = [];
   const top = LOW.h + LOW.walkH;
-  const dark = 0.78;
-
-  // THE NORTH CURTAIN (the castle's own wall: as high and deep as before, the round towers at its ends stay): one body, a darker plinth
-  // on its yard side, the wall walk. The town side keeps its face flush (the water gate and the castle front stand against it).
-  const nz0 = -0.95;
-  const nz1 = -0.05;
-  // 28 DEC: the wall stops inside the gate towers (the first gap), so the castle gate is a real opening with a passage behind it.
-  const gate = plan.northGaps[0] ?? [w + 3, w + 3];
-  const k72 = !!(globalThis as { __k72?: boolean }).__k72;
-  const runs = k72 ? [] : [[-3, gate[0] + 1], [gate[1] - 1, w + 3]] as const;
-  for (const [a, b] of runs) slab(bodies, a, b, 0, plan.northH, nz0, nz1, [PY, PZ, NZ], 1, null, CASTLE_STONE);
-  for (const [a, b] of runs) slab(bodies, a, b, 0, 0.5, nz0 - 0.08, nz0, [PY, NZ], dark, null, CASTLE_STONE);
-  if (!k72) slab(bodies, -3.05, w + 3.05, plan.northH, plan.northH + 0.16, nz0 - 0.12, nz1 + 0.1, OPEN, 1.06, null, CASTLE_STONE);
-  for (let x = -2.75; x < w + 3 && !k72; x += 1.5) {
-    if (plan.northGaps.some(([a, b]) => x + 0.3 > a && x - 0.3 < b)) continue;
-    merlon(t, x, plan.northH + 0.16, -0.5, 0.6, 0.8, 0.5, snow);
-  }
 
   // THE LOW WALL: fieldstone with uneven cap stones (snow or moss on top), south in two runs either side of the gate, the sides open at the roads.
   const cover = snow ? new THREE.Color(1, 1, 1) : MOSS;
@@ -180,9 +152,6 @@ export function buildTownWall(t: THREE.Object3D, plan: WallPlan): THREE.Mesh {
     t.add(g);
     gableSnow(g, { len: span + 0.2, run: 0.42, yAt: (u) => 2.99 - u, seed: 3, small: true, thick: 0.14, lobe: 0.9 });
   }
-  // Snow on the castle wall's walk in midwinter (the low walls have theirs above).
-  if (snow) plate(t, w + 6.1, 1.0, 'white', w / 2, plan.northH + 0.172, -0.5, 'y');
-
   const geo = mergeGeometries(bodies, false)!;
   for (const g of bodies) g.dispose();
   geo.computeBoundingSphere();

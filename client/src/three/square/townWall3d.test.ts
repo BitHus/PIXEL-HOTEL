@@ -11,7 +11,7 @@ const ctx = new Proxy({}, { get: () => () => {}, set: () => true });
 const W = 48;
 const H = 36;
 const plan = (snow: boolean): WallPlan => ({
-  w: W, h: H, northH: 3, northGaps: [[20, 28]], sideExits: [{ dir: 'left', row: 22 }, { dir: 'right', row: 15 }], archL: 23, archR: 25, canalOut: [6, 8], snow,
+  w: W, h: H, sideExits: [{ dir: 'left', row: 22 }, { dir: 'right', row: 15 }], archL: 23, archR: 25, canalOut: [6, 8], snow,
 });
 
 /** How far a box reaches into the town rectangle (0 = it stays outside). */

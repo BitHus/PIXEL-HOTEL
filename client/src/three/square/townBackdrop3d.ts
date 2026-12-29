@@ -6,6 +6,7 @@
 // Owner 4 Dec: the near row outside the south and side walls is NORMAL-SIZE town houses (townOutskirts.ts); 25 Dec: the castle's halls are
 // that same house builder too. A far tree is about 30 triangles. No rules here: nothing is walked.
 import * as THREE from 'three';
+import { dropNorthBacks } from './northBacks.ts';
 import { farTree } from '../nature/plants3d.ts';
 import { seasonLeaf } from './townSeason3d.ts';
 import { facadeLook, type PaletteName, type TownBuilding, type TownExit } from '@pixel-hotel/shared';
@@ -115,15 +116,25 @@ function castleGround(t: THREE.Group, x0: number, x1: number, deep: number, mid:
     const rim = (k: number, s: number): readonly [number, number, number] => at(k / n, s * (half + (hash2(k, seed, s + 3) - 0.5) * wob));
     for (let k = 0; k < n; k++) painted(poly(t, m, [rim(k, -1), rim(k + 1, -1), rim(k + 1, 1), rim(k, 1)].map(([x, , z]) => [x, y, z] as const), [0, 1, 0]), 'earth');
   };
-  const road = (f: number, s: number): readonly [number, number, number] => [x0 + 0.6 + f * (x1 - x0 - 1.2), 0, Z(7 + Math.sin(f * 21) * 0.22) - s];
-  const walk = (f: number, s: number): readonly [number, number, number] => [mid + s, 0, Z(-0.4 + f * (deep + 0.2))];
-  ribbon(verge, 0.01, 1.12, 0.55, 1, 14, road);
-  ribbon(earth, 0.016, 0.82, 0.3, 3, 14, road);
-  ribbon(earth, 0.02, 1.6, 0.26, 4, 8, walk);
+  // The cart road swings in front of the keep, over the paved yard behind the gate; the walk runs on from the keep's back door to the far gate.
+  const road = (f: number, s: number): readonly [number, number, number] => {
+    const x = x0 + 0.6 + f * (x1 - x0 - 1.2);
+    const t = Math.min(1, Math.max(0, (Math.abs(x - mid) - 6.6) / 6));
+    return [x, 0, Z(1.6 + 5.4 * t * t * (3 - 2 * t) + Math.sin(f * 21) * 0.22) - s];
+  };
+  const walk = (f: number, s: number): readonly [number, number, number] => [mid + s, 0, Z(8.4 + f * (deep - 8.6))];
+  const flags = snow ? own('#b9bfcb') : own('#8f8f97');
+  const rim = Array.from({ length: 16 }, (_v, i) => [mid + 7.6 * Math.sign(Math.cos((i * Math.PI) / 8)) * Math.abs(Math.cos((i * Math.PI) / 8)) ** 0.4 + (hash2(i, 5, 31) - 0.5) * 0.3, 0.026, Z(1.7 - 1.65 * Math.sign(Math.sin((i * Math.PI) / 8)) * Math.abs(Math.sin((i * Math.PI) / 8)) ** 0.4)] as const);
+  for (let i = 0; i < 16; i++) painted(poly(t, flags, [[mid, 0.026, Z(1.7)], rim[i]!, rim[(i + 1) % 16]!], [0, 1, 0]), 'stone');
+  // Under the gate: no grass between the towers' feet and the square's paving.
+  painted(poly(t, flags, [[mid - 1.6, 0.012, 0.04], [mid + 1.6, 0.012, 0.04], [mid + 1.6, 0.012, Z(0.2)], [mid - 1.6, 0.012, Z(0.2)]], [0, 1, 0]), 'stone');
+  ribbon(verge, 0.01, 1.12, 0.55, 1, 22, road);
+  ribbon(earth, 0.016, 0.82, 0.3, 3, 22, road);
+  ribbon(earth, 0.02, 1.6, 0.26, 4, 4, walk);
   // The kitchen garden: earth beds either side of the walk, a row of heads on each; a bed lies fallow here and there.
   const heads: PaletteName[] = snow ? ['white', 'silver', 'white'] : ['green', 'lime', 'plum'];
   for (const s of [-1, 1]) for (let b = 0; b < 2; b++) {
-    const bx = mid + s * (5.2 + b * 2.7);
+    const bx = mid + s * (13 + b * 2.7);
     painted(poly(t, soil, [[bx - 1.1, 0.05, Z(2.3)], [bx + 1.1, 0.05, Z(2.3)], [bx + 1.05, 0.05, Z(4.9)], [bx - 1.05, 0.05, Z(4.9)]], [0, 1, 0]), snow ? 'snow' : 'earth');
     for (let r = 0; r < 2; r++) for (let k = 0; k < 3; k++) {
       if (hash2(k, r + b * 2, s + 9) > 0.86) continue;
@@ -166,7 +177,7 @@ function sideTemplate(side: BackdropSide, w: number, h: number, exits: readonly 
     const b = at(ub, vb);
     patch(g, Math.min(a.x, b.x), Math.min(a.z, b.z), Math.max(a.x, b.x), Math.max(a.z, b.z), m, y);
   };
-  // THE CASTLE (north, behind the town's wall): a stone yard, a second curtain wall with towers, long slate-roofed halls.
+  // THE CASTLE (north, behind the town's wall): a stone yard, the gate of the second wall, long slate-roofed halls.
   const castle = side === 'north' ? { x0: -4, x1: w + 4, deep: 15 } : null;
   if (castle) {
     // DB-7 (tester 14 Dec B: "flat grey slabs behind the wall read as unfinished"): the inner yard is a LAWN with flagstone paths (the
@@ -174,7 +185,7 @@ function sideTemplate(side: BackdropSide, w: number, h: number, exits: readonly 
     // the curtain wall has merlons, a gate and banners, a few round trees stand on the grass. Cheap: quads and plain boxes (no rounding).
     const mid = (castle.x0 + castle.x1) / 2;
     castleGround(t, castle.x0, castle.x1, castle.deep, mid, snow);
-    for (let v = 0.2, n = 0; v < castle.deep - 0.8; v += 1.5, n++)
+    for (let v = 8.9, n = 0; v < castle.deep - 0.8; v += 1.5, n++)
       for (const s of [-1, 1]) {
         // Worn flagstones: none of them quite square or in line.
         const [x, f] = [mid + s * 0.75 + (hash2(n, s, 5) - 0.5) * 0.16, -1.3 - v - 0.62];
@@ -183,19 +194,11 @@ function sideTemplate(side: BackdropSide, w: number, h: number, exits: readonly 
         painted(poly(t, tint((n + (s > 0 ? 1 : 0)) % 2 ? 'steel' : 'silver', 0.18, snow), [[x - c(0, a), 0.03, f - c(1, b)], [x + c(2, a), 0.03, f - c(3, b)], [x + c(1, a), 0.03, f + c(2, b)], [x - c(3, a), 0.03, f + c(0, b)]], [0, 1, 0]), 'stone');
       }
     const z = -1.3 - castle.deep;
-    const k72 = !!(globalThis as { __k72?: boolean }).__k72;
-    if (!k72) painted(boxFaces(t, castle.x1 - castle.x0, 2.6, 0.9, tint('steel', 0.12, snow), mid, 0, z, [4, 5]), 'stone');
-    if (!k72) boxFaces(t, castle.x1 - castle.x0 + 0.2, 0.14, 1.1, tint('silver', 0.12, snow), mid, 2.6, z, [2, 4, 5]);
-    // Merlons along the top, the keep gate (dark arch + oak doors) at the end of the path, a banner either side of it.
-    for (let x = castle.x0 + 1.2; x < castle.x1 - 1 && !k72; x += 3) boxFaces(t, 1, 0.5, 0.9, tint('steel', 0.1, snow), x, 2.74, z, [0, 1, 2, 4]);
+    // The wall itself and its round towers belong to the castle's file (castleModel3d.ts); here its gate at the end of the path, a banner either side.
     plate(t, 2.6, 2, tint('ink', 0.1, snow), mid, 0, z + 0.46);
     painted(plate(t, 2.2, 1.7, tint('walnut', 0.1, snow), mid, 0, z + 0.52), 'planks');
     for (const s of [-1, 1]) plate(t, 0.7, 1.4, tint('crimson', 0.1, snow), mid + s * 2.4, 1.1, z + 0.5);
     for (const x of [castle.x0, castle.x1]) painted(boxFaces(t, 0.9, 2.2, castle.deep, tint('steel', 0.08, snow), x, 0, -1.3 - castle.deep / 2, [0, 1, 2]), 'stone');
-    if (!k72) for (const x of [castle.x0, mid - 12, mid + 12, castle.x1]) {
-      painted(tube(t, 1.25, 1.35, 3.8, tint('steel', 0.14, snow), x, 0, z, 6), 'stone');
-      painted(tube(t, 0.01, 1.5, 2.2, tint(snow ? 'white' : 'plum', 0.14, snow), x, 3.8, z, 6), snow ? 'snow' : 'tiles');
-    }
     // The halls are the town's own houses (timber frame, roof edge, snow cap), 25 Dec: they stood there as bare boxes with a door.
     const halls: [number, number, number, number][] = [[6, 9, 7, 3], [15, 11, 5, 3], [w - 7, 9, 7, 3], [w - 16, 11, 5, 3], [3, 4, 4, 3], [w - 3, 4, 4, 3]];
     halls.forEach(([x, v, hw, hd], i) => {
@@ -208,7 +211,7 @@ function sideTemplate(side: BackdropSide, w: number, h: number, exits: readonly 
     // A few round trees on the lawns (between the halls and the path).
     const leaf = tint(seasonLeaf('green'), 0.12, snow);
     const trunk = tint('walnut', 0.12, snow);
-    for (const [u, v] of [[mid - 8, 3.2], [mid + 8, 3.2], [mid - 3.5, 12.4], [mid + 3.5, 12.4]] as const) tree(t, u, -1.3 - v, 1, leaf, trunk, true, snow);
+    for (const [u, v] of [[mid - 8.8, 5.8], [mid + 9.6, 5.8], [mid - 3.5, 12.4], [mid + 3.5, 12.4]] as const) tree(t, u, -1.3 - v, 1, leaf, trunk, true, snow);
   }
   const inCastle = (u: number, v: number): boolean => !!castle && u > castle.x0 - 1.5 && u < castle.x1 + 1.5 && v < castle.deep + 1.6;
   // The roads run on out of the gates as swaying ribbons with cart tracks (townLandscape3d.ts).
@@ -331,8 +334,9 @@ export function buildTownBackdrop(w: number, h: number, exits: readonly TownExit
       bins[Math.max(0, Math.min(BACKDROP_PARTS - 1, Math.floor((u / len) * BACKDROP_PARTS)))]!.push(p.geo);
     }
     bins.forEach((list, i) => {
-      const geo = joinBaked(list);
-      if (!geo) return;
+      const all = joinBaked(list);
+      if (!all) return;
+      const geo = side === 'north' ? dropNorthBacks(all) : all;
       geo.computeBoundingSphere();
       const m = new THREE.Mesh(geo, bakedNorth);
       m.name = `town-back-${side}-${i}`;

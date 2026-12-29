@@ -84,7 +84,7 @@ def lighten(o, img, want, whole=None):
 
 
 # Where nothing may be simplified: the tower's gallery and slits.
-WHOLE = {'toren': lambda x, y, z: 0.2 < z < 0.38 or 0.48 < z < 0.66}
+WHOLE = {'toren': lambda x, y, z: 0.2 < z < 0.38 or 0.48 < z < 0.66 or z > 0.95, 'poort': lambda x, y, z: z > 0.95}
 
 
 def gallery(o, bm, z0):
@@ -157,6 +157,19 @@ def half(name):
             if all(abs(v.co.x) < 0.15 and 0.17 < v.co.z - z0 < 0.41 for v in piece):
                 print('PORTCULLIS piece', len(piece)); bmesh.ops.delete(bm, geom=piece, context='VERTS')
         gallery(o, bm, z0)
+    # The knobs on the roofs came out pink: they are turned oak, their picture taken from the brownest beam of the same piece.
+    uvl = bm.loops.layers.uv[0]; pics = []
+    for m in o.data.materials:
+        im = next(n.image for n in m.node_tree.nodes if n.type == 'TEX_IMAGE'); a = np.empty(len(im.pixels), np.float32); im.pixels.foreach_get(a); pics.append(a.reshape(im.size[1], im.size[0], -1))
+    middle = lambda f: sum((l[uvl].uv for l in f.loops), Vector((0, 0))) / len(f.loops)
+    def shade(f):
+        a = pics[f.material_index]; u = middle(f); x, y = int(u.x % 1 * a.shape[1]), int(u.y % 1 * a.shape[0]); return a[max(0, y - 3):y + 4, max(0, x - 3):x + 4, :3].mean((0, 1))
+    oak = min((f for f in bm.faces if f.calc_area() > 1e-5), key=lambda f: abs(shade(f) - np.array((0.40, 0.24, 0.13))).sum()); u, mi = middle(oak), oak.material_index
+    knob = [f for f in bm.faces if f.calc_center_median().z - z0 > 0.9 and shade(f)[0] > shade(f)[2] * 1.2]
+    for f in knob:
+        f.material_index = mi
+        for l in f.loops: l[uvl].uv = u + Vector((l.vert.co.x % 0.1, l.vert.co.y % 0.1)) * 0.03
+    print('PART knob', len(knob), 'oak', shade(oak).round(2))
     drop_unseen(bm)
     if name == 'poort':
         # Between the gable's beams Meshy left holes: a plaster panel behind them, its colour from the drawn sheet.
@@ -344,6 +357,6 @@ wall('muur_achter', -4, 52, sides=(-1,))
 low('voet', [(-1.6, 22), (26, 49.6)], [(-1.6, 0, 1.45), (49.6, 0, 1.45), (21.62, -0.25, 1.15), (26.38, -0.25, 1.15)])
 for o in list(bpy.data.objects):
     if o.type != 'MESH': bpy.data.objects.remove(o)
-bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_image_format='WEBP', export_image_quality=88, export_yup=True, export_apply=True)
+bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_image_format='WEBP', export_image_quality=80, export_yup=True, export_apply=True)
 pic.filepath_raw = OUT.replace('.glb', '.png'); pic.file_format = 'PNG'; pic.save()
 print('OUT', OUT)
