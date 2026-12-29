@@ -72,6 +72,10 @@ export const MATERIAL_CHARMS: Readonly<Record<string, readonly [string, Ramp]>> 
  *  dungeon key / gold / health potion move into the baked family (owner: the gem and drink charms are the benchmark). Same rules as
  *  MATERIAL_CHARMS (3 tones of one ramp + ONE accent); 32 px, sprites/icons/<id>.png, baked with --set=material. */
 export const LOOT_CHARMS: Readonly<Record<string, readonly [string, Ramp]>> = {
+  // The fishmonger's bait (29 Dec, fx/baitCharms3d.ts).
+  bait_crumbs: ['bt_crumbs', { d: C.clay, m: C.sand, l: C.cream, a: C.oak }],
+  bait_grub: ['bt_grub', { d: C.sand, m: C.cream, l: C.white, a: C.walnut }],
+  bait_shrimp: ['bt_shrimp', { d: C.navy, m: C.sky, l: C.cyan, a: C.rose }],
   bone: ['lt_bone', { d: C.tan, m: C.cream, l: C.white, a: C.sand }],
   royal_bone: ['lt_royal_bone', { d: C.tan, m: C.cream, l: C.white, a: C.amber }],
   bone_dust: ['lt_bone_dust', { d: C.tan, m: C.cream, l: C.white, a: C.sand }],

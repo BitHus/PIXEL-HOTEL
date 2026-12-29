@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FISH_FAMILIES } from './fish.ts';
+import { FISH_FAMILIES, type FishFamily } from './fish.ts';
 import { baitDishes } from './fishBait.ts';
 import { baitEffectText, baitFishIds, baitOffers, defaultBait, stillOffered } from './fishBaitOffer.ts';
 
@@ -14,7 +14,7 @@ describe('bait offers (GP3-9 client)', () => {
     for (const o of offers) {
       expect(o.dish).toBe(dish);
       expect(o.count).toBe(3);
-      expect(baitDishes(o.family)).toContain(dish);
+      expect(baitDishes(o.family as FishFamily)).toContain(dish);
     }
   });
   it('BAIT 4 DEC: a roasted turnip is ONE offer (pond), not one per family; plain effect words; fish icons cheapest first', () => {

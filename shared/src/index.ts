@@ -95,7 +95,8 @@ export {
 } from './guideV2.ts';
 export * from './frogStory.ts';
 export * from './guideStock.ts';
-export { BAIT_FAMILY, BAIT_RANK_FLOOR, baitDishes, baitFamilyOf, baitFitsRanks, baitMinValue, baitOk, baitPool } from './fishBait.ts';
+export { BAIT_FAMILY, BAIT_RANK_FLOOR, baitDishes, baitFamilyOf, baitFitsRanks, baitMinValue, baitOk, baitPool, baitPull, type BaitAim } from './fishBait.ts';
+export * from './fishMarket.ts';
 export { baitEffectText, baitFishIds, baitOffers, defaultBait, FAMILY_FISH_WORDS, FAMILY_LABEL, stillOffered, type BaitOffer } from './fishBaitOffer.ts';
 export * from './hats.ts';
 export * from './text.ts';

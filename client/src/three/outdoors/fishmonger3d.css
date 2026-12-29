@@ -1,0 +1,25 @@
+/* THE FISHMONGER'S COUNTER (outdoors/fishmongerPanel3d.ts): Lantern Dark, every target at least 44 px. */
+#ui .fishmonger .panel-body { display: flex; flex-direction: column; gap: 8px; padding: 8px; }
+#ui .fm-row {
+  flex: none; box-sizing: border-box; width: 100%; font-family: var(--font), sans-serif; color: var(--ui-text, #ead4aa); background: var(--ui-card); border: 0; border-radius: 10px;
+  box-shadow: inset 0 1px 0 rgba(255, 220, 160, 0.22), inset 0 0 0 1px #8a5a38, 0 0 0 1px #2a120c, 0 3px 0 #2a120c;
+}
+#ui .fm-row.on { box-shadow: inset 0 0 0 2px var(--ui-accent, #feae34), 0 0 0 1px #2a120c, 0 3px 0 #2a120c; }
+#ui .fm-head { display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: 100%; min-height: 60px; padding: 6px 8px; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-radius: 10px; }
+#ui button.fm-head { cursor: pointer; touch-action: pan-y; }
+#ui button.fm-head:hover, #ui button.fm-head:focus-visible { outline: none; background: rgba(255, 220, 160, 0.08); }
+#ui .fm-pic { flex: none; width: 48px; height: 48px; box-shadow: inset 0 0 0 2px var(--rank-color, #8a5a38); }
+#ui .fm-pic .slot-icon { width: 32px; height: 32px; image-rendering: pixelated; }
+#ui .fm-words { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 16px; line-height: 19px; overflow-wrap: anywhere; }
+#ui .fm-sub { font-size: 13px; line-height: 16px; color: var(--ui-soft); }
+#ui .fm-count { flex: none; font-size: 16px; font-variant-numeric: tabular-nums; }
+#ui .fm-head .catalog-price { flex: none; min-width: 44px; justify-content: flex-end; font-size: 16px; }
+#ui .fm-acts { display: flex; align-items: center; justify-content: flex-end; gap: 6px; padding: 0 8px 8px; }
+#ui .fm-acts .btn, #ui .fishmonger .fm-all { min-height: 44px; min-width: 44px; padding: 0 10px; font-family: var(--font), sans-serif; font-size: 15px; }
+#ui .fm-qty { min-width: 28px; text-align: center; font-size: 18px; font-variant-numeric: tabular-nums; }
+#ui .fm-have { margin-right: auto; font-size: 14px; color: var(--ui-soft); }
+#ui .fm-sell, #ui .fm-buy, #ui .fm-all { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+#ui .fm-sell { margin-left: auto; }
+#ui .fishmonger .fm-all { width: 100%; min-height: 48px; font-size: 17px; }
+#ui .fm-line, #ui .fm-said { margin: 2px 4px; font-family: var(--font), sans-serif; font-size: 14px; line-height: 19px; color: var(--ui-soft); }
+#ui .fm-said { color: #a6e8a0; }

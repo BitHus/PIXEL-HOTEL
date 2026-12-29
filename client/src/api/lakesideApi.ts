@@ -15,7 +15,10 @@ import {
   baitKept,
   baitOk,
   baitPool,
-  FISH_FAMILIES,
+  baitPull,
+  buyBait,
+  sellFish,
+  type FishLine,
   FISH_DEPTH_ENABLED,
   castPool,
   castWaterAt,
@@ -111,7 +114,7 @@ export const lakesideApi = {
     } else {
       if (bait) {
         // GP3-9: the lake only (realm water: hook not wired). The dish is used up when the line goes in.
-        if (!FISH_FAMILIES.includes(bait.family) || !baitOk(bait.dish, bait.family)) return null;
+        if (!baitOk(bait.dish, bait.family)) return null;
         const paid = applyChange(h.state, { reason: 'fish', materials: { [bait.dish]: -1 } as Partial<Record<MaterialId, number>>, note: `bait ${bait.dish}` }, h.now());
         if (!paid) return null;
         h.commit(paid);
@@ -120,7 +123,7 @@ export const lakesideApi = {
       // F1 + F2 (FISH_DEPTH_ENABLED): where the bobber lands tilts the catch within its rank (depth, hot spot), a hot spot and a full
       // streak shorten the wait, and the perfect strike window is set (fishSpots.ts).
       const cast = FISH_DEPTH_ENABLED && h.fishCastAt ? castWaterAt(h.fishCastAt, h.now()) : null;
-      const s = newWaterSession('lake', h.rng, h.state.player.gear, bonusesOf(h.state.player), cast ? castPool(cast, pool) : pool);
+      const s = newWaterSession('lake', h.rng, h.state.player.gear, bonusesOf(h.state.player), cast ? castPool(cast, pool) : pool, baitPull(bait?.dish));
       const lake = FISH_DEPTH_ENABLED ? lakeCastSession(s, cast, h.fishStreak) : s;
       // SURPRISE LADDER V5: about one cast in 30 a chest is on the line instead of the catch (a remembered one comes back first; the
       // land's water: realmWaterApi.bodySession).
@@ -128,6 +131,21 @@ export const lakesideApi = {
       h.fish = bait ? { ...line, bait: bait.dish } : line; // BAIT KEPT (fishEscape.ts): remembered for a perfect escape
     }
     return structuredClone(h.fish);
+  },
+
+  async sellFish(h: LocalGameAPI, lines: readonly FishLine[], kept = false): Promise<{ gems: number } | null> {
+    const r = sellFish(h.state, lines, h.now(), kept);
+    if (!r) return null;
+    h.commit(r.state);
+    return { gems: r.gems };
+  },
+
+  async buyBait(h: LocalGameAPI, id: string, qty: number): Promise<GainList | null> {
+    const next = buyBait(h.state, id, qty, h.now());
+    if (!next) return null;
+    const gains = gainsSince(h.state, next);
+    h.commit(next);
+    return gains;
   },
 
   async fishStep(h: LocalGameAPI, inputs: readonly FishInput[], dtMs: number): Promise<FishUpdate | null> {

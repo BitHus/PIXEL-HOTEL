@@ -9,6 +9,7 @@ import { C, arc, ca, co, cy, ext, ic, line, rb, sp, to, type Part, type Ramp, ty
 import { SKILL_SHAPES } from './skillCharms3d.ts';
 import { DRINK_SHAPES } from './drinkCharms3d.ts';
 import { MATERIAL_SHAPES } from './materialCharms3d.ts';
+import { BAIT_SHAPES } from './baitCharms3d.ts';
 import { LOOT_SHAPES } from './lootCharms3d.ts';
 import { RECIPE_SHAPES } from './recipeCharms3d.ts';
 import { KEEPSAKE_SHAPES } from './keepsakeCharms3d.ts';
@@ -227,6 +228,7 @@ const SHAPES: Record<string, Shape> = {
   ...MATERIAL_SHAPES,
   // ---- LOOT CHARMS R1 (icon audit 4 Dec, fx/lootCharms3d.ts): monster drops, valuables, dyes, key, gold, potion ----
   ...LOOT_SHAPES,
+  ...BAIT_SHAPES,
   // ---- KEEPSAKE CHARMS R3 (icon audit 4 Dec, fx/keepsakeCharms3d.ts): armors, carnival, pets, water things, Midwinter ----
   ...KEEPSAKE_SHAPES,
   // ---- LEARNING RECIPES R4 (fx/recipeCharms3d.ts): the five gathered ingredients ----

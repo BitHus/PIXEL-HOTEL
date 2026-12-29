@@ -310,7 +310,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     const acts = el('span', 'inv3d-acts');
     if (family) {
       const active = bagBait()?.dish === e.id;
-      acts.append(button(active ? 'Unhook' : 'Use bait', baitEffectText(family), () => toggleBait(e), 'primary'));
+      acts.append(button(active ? 'Unhook' : 'Use bait', baitEffectText(family, e.id), () => toggleBait(e), 'primary'));
     }
     if (action) acts.append(button(action, action + ' ' + e.name, () => h.equip(e), 'primary'));
     if (e.kind === 'furniture') {
@@ -434,7 +434,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
       header.append(el('span', '', label + (bait ? ' on hook' : ' needed to fish')));
       if (bait) header.append(button('Remove', 'Fish without bait', () => { setBagBait(null); draw(); }));
       nodes.push(header);
-      nodes.push(el('div', 'inv3d-bait', entries.some(eligibleBaitFamily) ? 'Pick a dish below, then tap Use bait.' : 'Cook a bait dish, such as Roasted turnip.'));
+      nodes.push(el('div', 'inv3d-bait', entries.some(eligibleBaitFamily) ? 'Pick a bait below, then tap Use bait.' : 'Buy bait at the fishmonger by the pond, or cook a dish such as Roasted turnip.'));
       const holder = el('div', 'inv3d-bait-goal');
       createBagFishGoal(holder, dish => {
         picked = dish;

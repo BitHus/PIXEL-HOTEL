@@ -30,6 +30,9 @@ aurora_glass_seed
 baggy
 baggy_seed
 bait_barrel
+bait_crumbs
+bait_grub
+bait_shrimp
 bakehouse_board
 bakehouse_chest
 bakehouse_crock

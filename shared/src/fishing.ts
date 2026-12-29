@@ -17,6 +17,8 @@
 // caught fish goes into the bag through the ledger (reason 'fish'), and its size into
 // Player.biggest if it is a record.
 
+import type { BaitPull } from './fishBait.ts';
+import { noteCaughtSize } from './fishMarket.ts';
 import { grantEarnedHats } from './hats.ts';
 import {
   FISH_BAR,
@@ -183,14 +185,23 @@ export function fishPowerOf(type: Pick<CatchType, 'minCm' | 'maxCm'>, cm: number
   return 1 + FISH_SIZE_POWER * t;
 }
 
+/** The length of a catch, cm (null for a thing). A bait's `lean` pulls it to the long end; without one every length is as likely. */
+export function rollCm(type: CatchType, rng: Rng, lean = 0): number | null {
+  if (type.kind !== 'fish') return null;
+  const lo = type.minCm ?? 10;
+  const hi = type.maxCm ?? 30;
+  return lean > 0 ? Math.min(hi, lo + Math.floor((hi - lo + 1) * rng() ** (1 / (1 + lean)))) : rngInt(rng, lo, hi);
+}
+
 /** A new session: the line is cast. The rod comes from the player's gear (`gear`). */
-export function newFishSession(rng: Rng, gear: readonly string[] = [], skill?: Bonuses, pool?: readonly CatchType[]): FishSession {
+export function newFishSession(rng: Rng, gear: readonly string[] = [], skill?: Bonuses, pool?: readonly CatchType[], pull?: BaitPull): FishSession {
   const rod = ownedRod(gear as never);
   const odds = 1 + (skill?.rankOddsPct ?? 0) / 100; // Trophy hunter: the rarer ranks come a little more often
   const mult: Partial<Record<Rank, number>> = { ...(rod?.rankMultiplier ?? {}) };
   if (odds !== 1) for (const r of RANKS) if (r !== 'common') mult[r] = (mult[r] ?? 1) * odds;
+  if (pull) for (const r of RANKS) mult[r] = (mult[r] ?? 1) * (pull.rankMultiplier[r] ?? 1);
   const { type, rank } = rollCatch(rng, mult, pool);
-  const cm = type.kind === 'fish' ? rngInt(rng, type.minCm ?? 10, type.maxCm ?? 30) : null;
+  const cm = rollCm(type, rng, pull?.sizeLean);
   const fit = rodBoost(gear); // F-A rod fittings (rodUpgrades.ts): bite window, box, drag; never the rank odds
   const boxSize = effective(FISH_BOX_BASE + (rod?.boxBonus ?? 0) + fit.boxBonus, 'boxSizePct', skill); // Wide box
   return {
@@ -568,6 +579,7 @@ export function bankCatchResult(state: GameState, s: FishSession, at: number, rn
     }
   }
   if (s.cm !== null && s.cm > (biggest[type.id] ?? 0)) biggest[type.id] = s.cm;
-  const player = { ...next.player, biggest, ...(fishRecords ? { fishRecords } : {}) };
+  const banked = { ...next.player, biggest, ...(fishRecords ? { fishRecords } : {}) };
+  const player = s.cm !== null && type.kind === 'fish' ? noteCaughtSize(banked, state.player, type.id, s.cm) : banked;
   return { state: grantXp(grantEarnedHats({ ...next, player }, at), { t: 'fish', rank: s.rank }, at), record };
 }

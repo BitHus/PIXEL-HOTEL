@@ -402,6 +402,14 @@ export type FishId =
 export type ThingId = 'old_boot' | 'driftwood' | 'shell' | 'glass_bottle' | 'pearl' | 'sunken_crown'
   // MI-12 flotsam
   | 'cork_float' | 'rusty_key' | 'message_bottle' | 'seaglass_heart';
+/** THE FISHMONGER'S BAIT (SAVE 87, fishBaits.json). */
+export type ShopBaitId = 'bait_crumbs' | 'bait_grub' | 'bait_shrimp';
+/** How many fish of one kind in the bag are small, large and huge; the rest of the stack is medium (fishMarket.ts). */
+export interface FishSizeCount {
+  small: number;
+  large: number;
+  huge: number;
+}
 export type TreeDropId = 'resin' | 'amber' | 'golden_acorn';
 /**
  * Every stackable good: the dungeon materials plus the farm's seeds, crops and food (step 9b). They
@@ -419,7 +427,7 @@ export type BaseDrinkId = 'root_ale' | 'carrot_cider' | 'pumpkin_stout' | 'glowc
 export type DrinkTier = 'aged' | 'vintage' | 'reserve';
 /** A drink item: the plain drink, or its aged / vintage tier (`root_ale_aged`, built from drinks.json by materials.ts). */
 export type DrinkId = BaseDrinkId | `${BaseDrinkId}_${DrinkTier}`;
-export type MaterialId = BaseMaterialId | BugId | BlockId | SeedId | CropId | FoodId | FishId | ThingId | TreeDropId | DrinkId;
+export type MaterialId = BaseMaterialId | BugId | BlockId | SeedId | CropId | FoodId | FishId | ThingId | ShopBaitId | TreeDropId | DrinkId;
 /** What kind of stackable good it is. */
 export type MaterialGroup = 'block' | 'material' | 'seed' | 'crop' | 'food' | 'fish' | 'thing' | 'drink';
 
@@ -476,6 +484,9 @@ export type LedgerReason =
   | 'quest'
   | 'chop'
   | 'fish'
+  // THE FISHMONGER (29 Dec): fish sold for gems, and shop bait bought.
+  | 'fish_sale'
+  | 'bait'
   // Blocks (step BG5): a block put in a cell, a block broken (it comes back, maybe a seed and gems).
   | 'block_place'
   | 'block_break'
@@ -686,6 +697,8 @@ export interface Player {
   biggest: Record<string, number>;
   /** FISH RECORDS (SAVE 47): the best catch of each fish species (cm, grams by fishWeightG, when). Display only: never changes a payout. */
   fishRecords?: Record<string, FishRecord>;
+  /** THE FISHMONGER (SAVE 87): the sizes of the fish in the bag, by kind. Missing = all medium. Read it with fishMarket.ts fishStock. */
+  fishSizes?: Record<string, FishSizeCount>;
   /** How many mine visits were started (step 9c; mithril rocks from visit MITHRIL_FROM_VISIT on). */
   mineVisits: number;
   /** MINE LIFT (SAVE 53): the deepest mine depth ever reached (1 = none yet); the lift starts a visit at 4 or 7 once reached. */

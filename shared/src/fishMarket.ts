@@ -1,0 +1,180 @@
+// THE FISHMONGER (owner 29 Dec 2026; numbers: config/fishMarket.ts): fish are sold here for gems, one, several or a whole pile, and shop bait is
+// bought here. This is the ONE exception to 'no selling to a trader' (owner 13 Dec) and it counts for fish only.
+//   SIZES: a stack in the bag is only a number, so Player.fishSizes remembers how many of a kind are small, large and huge; the rest is medium
+//   (fish from before SAVE 87, too). Fish that leave another way (pan, gift, fitting) take the smallest first: ledger.ts calls spendSmallest.
+//   KEPT BACK: an ultra rare or legendary fish, and the one that is your record when it is large or huge, never go with 'sell all': the caller has
+//   to say `kept: true`, which the counter only does after a question of its own. The Book's records are never touched by a sale.
+// Pure: the time is passed in.
+import baitData from '../data/fishBaits.json';
+import { BAIT_BUY_MAX, FISH_PRICE_FACTOR, FISH_PRICE_POWER, FISH_SIZE_FROM, FISH_SIZE_PAY, FISH_SIZES } from './config.ts';
+import { CATCH_TYPES, FISH_TYPES, type CatchType } from './fish.ts';
+import type { GameState } from './gameState.ts';
+import type { Icon } from './icons.ts';
+import { applyChange } from './ledger.ts';
+import type { FishSizeCount, MaterialId, Player, Rank, ShopBaitId } from './types.ts';
+
+export type FishSize = (typeof FISH_SIZES)[number];
+
+/** A bait the fishmonger sells: it works in every water and lures no single family; the better one shifts the odds and the size. */
+export interface ShopBait {
+  id: ShopBaitId;
+  name: string;
+  /** Gems for one. */
+  price: number;
+  rank: Rank;
+  baseValue: number;
+  color: number;
+  icon: Icon;
+  /** Times the rod's own rank odds. */
+  rankMultiplier: Partial<Record<Rank, number>>;
+  /** 0 = every length as likely; higher leans to the long end (fishing.ts rollCm). */
+  sizeLean: number;
+  gives: string;
+}
+export const SHOP_BAITS = baitData as ShopBait[];
+export const getShopBait = (id: string): ShopBait | null => SHOP_BAITS.find((b) => b.id === id) ?? null;
+
+const fishOf = (id: string): CatchType | null => FISH_TYPES.find((f) => f.id === id) ?? null;
+
+/** The size class of a caught fish (a length of a kind without a range counts as medium). */
+export function fishSizeOf(type: Pick<CatchType, 'minCm' | 'maxCm'>, cm: number): FishSize {
+  if (type.minCm === undefined || type.maxCm === undefined || type.maxCm <= type.minCm) return 'medium';
+  const t = (cm - type.minCm) / (type.maxCm - type.minCm);
+  return [...FISH_SIZES].reverse().find((s) => t >= FISH_SIZE_FROM[s]) ?? 'small';
+}
+
+/** What the fishmonger pays for one fish, in gems (0 = not a fish). */
+export function fishPrice(id: string, size: FishSize): number {
+  const f = fishOf(id);
+  return f ? Math.max(1, Math.round(FISH_PRICE_FACTOR * f.baseValue ** FISH_PRICE_POWER * FISH_SIZE_PAY[size])) : 0;
+}
+
+type Sized = Pick<Player, 'materials' | 'fishSizes'>;
+const NONE: FishSizeCount = { small: 0, large: 0, huge: 0 };
+const whole = (n: unknown): number => (typeof n === 'number' && Number.isFinite(n) && n > 0 ? Math.floor(n) : 0);
+
+/** How many of a kind the bag holds per size class; always adds up to the stack. */
+export function fishStock(p: Sized, id: string): Record<FishSize, number> {
+  let left = whole(p.materials[id as MaterialId]);
+  const c = p.fishSizes?.[id] ?? NONE;
+  const take = (n: unknown): number => {
+    const k = Math.min(left, whole(n));
+    left -= k;
+    return k;
+  };
+  const huge = take(c.huge);
+  const large = take(c.large);
+  const small = take(c.small);
+  return { small, medium: left, large, huge };
+}
+
+const packSizes = (s: Record<FishSize, number>): FishSizeCount | null => (s.small + s.large + s.huge > 0 ? { small: s.small, large: s.large, huge: s.huge } : null);
+function withSizes(sizes: Player['fishSizes'], id: string, s: Record<FishSize, number>): Player['fishSizes'] {
+  const out = { ...sizes };
+  const c = packSizes(s);
+  if (c) out[id] = c;
+  else delete out[id];
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/** The sizes after `n` fish of a kind left the bag without anyone choosing which: the smallest go first. `p` = before they left. */
+export function spendSmallest(p: Sized, id: string, n: number): Player['fishSizes'] {
+  if (!p.fishSizes?.[id]) return p.fishSizes;
+  const s = fishStock(p, id);
+  let left = n;
+  for (const k of FISH_SIZES) {
+    const go = Math.min(s[k], left);
+    s[k] -= go;
+    left -= go;
+  }
+  return withSizes(p.fishSizes, id, s);
+}
+
+/** The sizes after a catch of `cm` (`after` = the player with the fish already in the bag). */
+export function noteCaughtSize(after: Player, before: Player, id: string, cm: number): Player {
+  const f = fishOf(id);
+  if (!f) return after;
+  const s = fishStock(before, id);
+  s[fishSizeOf(f, cm)] += 1;
+  const fishSizes = withSizes(after.fishSizes, id, s);
+  const { fishSizes: _old, ...rest } = after;
+  return fishSizes ? { ...rest, fishSizes } : rest;
+}
+
+export interface FishRow {
+  id: string;
+  name: string;
+  rank: Rank;
+  size: FishSize;
+  qty: number;
+  /** Gems for one. */
+  price: number;
+  /** How many of these 'sell all' leaves in the bag, and why. */
+  kept: number;
+  why?: 'record' | 'rare';
+}
+
+/** Everything the counter buys now, best paid first. */
+export function fishRows(p: Pick<Player, 'materials' | 'fishSizes' | 'fishRecords' | 'biggest'>): FishRow[] {
+  const out: FishRow[] = [];
+  for (const f of CATCH_TYPES) {
+    if (f.kind !== 'fish' || !p.materials[f.id as MaterialId]) continue;
+    const stock = fishStock(p, f.id);
+    const cm = Math.max(p.fishRecords?.[f.id]?.cm ?? 0, p.biggest[f.id] ?? 0);
+    const best = cm > 0 ? fishSizeOf(f, cm) : null;
+    const rare = f.rank === 'ultra_rare' || f.rank === 'legendary';
+    for (const size of FISH_SIZES) {
+      const qty = stock[size];
+      if (qty === 0) continue;
+      const record = !rare && size === best && (size === 'large' || size === 'huge');
+      out.push({ id: f.id, name: f.name, rank: f.rank, size, qty, price: fishPrice(f.id, size), kept: rare ? qty : record ? 1 : 0, ...(rare ? { why: 'rare' as const } : record ? { why: 'record' as const } : {}) });
+    }
+  }
+  return out.sort((a, b) => b.price - a.price || a.name.localeCompare(b.name));
+}
+
+export interface FishLine {
+  id: string;
+  size: FishSize;
+  qty: number;
+}
+export const fishSaleGems = (lines: readonly FishLine[]): number => lines.reduce((n, l) => n + l.qty * fishPrice(l.id, l.size), 0);
+
+/** 'Sell all': every fish that is not kept back. */
+export const sellAllLines = (rows: readonly FishRow[]): FishLine[] => rows.filter((r) => r.qty > r.kept).map((r) => ({ id: r.id, size: r.size, qty: r.qty - r.kept }));
+
+/** Sells fish for gems through the ledger. Null = nothing sold: a bad line, more than the bag holds, or a kept fish without `kept`. */
+export function sellFish(state: GameState, lines: readonly FishLine[], at: number, kept = false): { state: GameState; gems: number } | null {
+  if (lines.length === 0) return null;
+  const rows = fishRows(state.player);
+  const wanted = new Map<string, number>();
+  for (const l of lines) {
+    if (!Number.isInteger(l.qty) || l.qty < 1) return null;
+    wanted.set(`${l.id}:${l.size}`, (wanted.get(`${l.id}:${l.size}`) ?? 0) + l.qty);
+  }
+  const out: Record<string, number> = {};
+  let fishSizes = state.player.fishSizes;
+  let gems = 0;
+  for (const [key, qty] of wanted) {
+    const row = rows.find((r) => `${r.id}:${r.size}` === key);
+    if (!row || qty > row.qty - (kept ? 0 : row.kept)) return null;
+    gems += qty * row.price;
+    const before = { materials: { [row.id]: (state.player.materials[row.id as MaterialId] ?? 0) + (out[row.id] ?? 0) }, ...(fishSizes ? { fishSizes } : {}) } as Sized;
+    const s = fishStock(before, row.id);
+    s[row.size] -= qty;
+    fishSizes = withSizes(fishSizes, row.id, s);
+    out[row.id] = (out[row.id] ?? 0) - qty;
+  }
+  const n = -Object.values(out).reduce((a, b) => a + b, 0);
+  const next = applyChange(state, { reason: 'fish_sale', gems, materials: out as Partial<Record<MaterialId, number>>, note: `sold ${n} fish` }, at);
+  if (!next) return null;
+  const { fishSizes: _old, ...player } = next.player;
+  return { state: { ...next, player: fishSizes ? { ...player, fishSizes } : player }, gems };
+}
+
+/** Buys shop bait. Null = unknown bait, a bad number or too few gems. */
+export function buyBait(state: GameState, id: string, qty: number, at: number): GameState | null {
+  const b = getShopBait(id);
+  if (!b || !Number.isInteger(qty) || qty < 1 || qty > BAIT_BUY_MAX) return null;
+  return applyChange(state, { reason: 'bait', gems: -b.price * qty, materials: { [b.id]: qty } as Partial<Record<MaterialId, number>>, note: `bought ${qty} ${b.id}` }, at);
+}

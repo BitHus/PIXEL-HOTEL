@@ -519,6 +519,9 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   // Same version: + THE RUGGED OUTFITS, no shape change either. 18 clothing ids and six look colours: an older build does not know them. Nothing is taken or
   // put on; what the save already earned comes with the next catch, crypt run or order served (hats.ts).
   84: (state) => state,
+  // 86 -> 87 (THE FISHMONGER, 29 Dec): new optional Player.fishSizes (how many fish in the bag are small, large, huge). Missing = every fish counts as
+  // medium, so an older bag needs nothing filled in. Three new bag ids (bait_*, repair never drops those): an older build does not know them.
+  86: (state) => state,
   // 85 -> 86 (THE CALM MINE, 29 Dec): no fighting in the mine. A visit in progress goes on calm on the same floor (dungeon/mineBugs.ts calmRun: its
   // foes become insects that pay the same, the warden becomes the great stone; bag, drops, xp, hp and what was dug stay). New ids: ten insects
   // (bag items, repair never drops those), the insect net (gear; whoever dug here before has it) and one furniture type, the bug_jar (OLD CLIENT

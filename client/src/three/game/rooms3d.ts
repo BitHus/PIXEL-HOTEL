@@ -21,6 +21,7 @@ import { maybeAskLayout } from '../tavern/layoutOffer3d.ts';
 import type { setupTavernLife3d } from '../tavern/tavernLife3d.ts';
 import type { BlockPlay3d } from './blockPlay3d.ts';
 import { addDuckFeeding } from '../outdoors/duckFeed3d.ts';
+import { addFishmonger } from '../outdoors/fishmonger3d.ts';
 import { addParkTalk } from '../outdoors/parkTalk3d.ts';
 import { addParkWood } from '../woods/parkWood3d.ts';
 import { addPondJoys } from '../outdoors/pondJoys3d.ts';
@@ -194,8 +195,9 @@ export function setupRooms3d(h: Rooms3dHooks) {
     ...(h.square?.sunFollow ? { sunFollow: h.square.sunFollow } : {}),
     playing: () => panels.open === null,
   });
+  const fishmonger = addFishmonger(lake, { api, ui, me, panels, toast, scene: h.scene, changed: () => void h.refresh() }); // sell fish, buy bait (outdoors/fishmonger3d.ts)
   addParkTalk(lake, { api, me }); // PARK TALK: tap a park stroller = one line (outdoors/parkTalk3d.ts)
   places.register(['lakeside'], lake);
   places.register(['farm'], places.seats);
-  return { places, paint, roomPanel, lake };
+  return { places, paint, roomPanel, lake, fishmonger };
 }

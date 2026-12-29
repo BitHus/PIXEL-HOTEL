@@ -1,6 +1,7 @@
 // Every change to gold, materials or owned furniture goes through applyChange and is written to
 // the ledger (brief section 9). Pure: the time is passed in.
 
+import { spendSmallest } from './fishMarket.ts';
 import type { GameState } from './gameState.ts';
 import { getFurnitureType } from './furniture.ts';
 import { LEDGER_KEEP, LEDGER_TRIM_AT } from './config.ts';
@@ -54,9 +55,11 @@ export function applyChange(state: GameState, change: Change, at: number): GameS
   const gems = (p.wallet.gems ?? 0) + (change.gems ?? 0);
   if (gems < 0 || !Number.isInteger(gems)) return null;
   const materials = { ...p.materials };
+  let fishSizes = p.fishSizes;
   for (const [id, n] of Object.entries(change.materials ?? {}) as [MaterialId, number][]) {
     const next = (materials[id] ?? 0) + n;
     if (next < 0 || !Number.isInteger(next)) return null;
+    if (n < 0 && fishSizes?.[id]) fishSizes = spendSmallest({ materials: p.materials, fishSizes }, id, -n); // the smallest fish go first
     if (next === 0) delete materials[id];
     else materials[id] = next;
   }
@@ -129,7 +132,7 @@ export function applyChange(state: GameState, change: Change, at: number): GameS
   const leveled = newFinds > 0 ? addXp(p, xpFor({ t: 'book_entry', count: newFinds })) : p;
   const next: GameState = {
     ...state,
-    player: { ...leveled, wallet: { gold, gems }, materials, seen, wardrobe },
+    player: { ...leveled, wallet: { gold, gems }, materials, seen, wardrobe, ...(p.fishSizes ? { fishSizes } : {}) },
     items: [...state.items.filter((i) => !remove.has(i.uid)), ...returned, ...added],
     nextUid,
     ledger: [...state.ledger, entry],

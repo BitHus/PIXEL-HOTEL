@@ -13,7 +13,7 @@ import { bagBait, baitReturned, recordBagCatch, refreshBagBait, setBagFishRecord
 import * as THREE from 'three';
 import {
   atJetty, AXE_COOLDOWN_MS, bandOdds, getSurpriseSource, escapeText, BASE_CATCH_TYPES, FISH_REEL_FULL, FISH_REEL_START, bobberState, dragRoom, fishTopSpeed, FISH_STREAK_N, CHOP_REACH_PX, FISH_NIBBLE_PULSE_MS, FISH_TICK_MS, PALETTE, RANK_COLORS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, weighInTalkLine, weighInView, type WeighInView,
-  isPaletteName, nearestPondCast, pondRoom, onParkGate, paletteColor, pondBobberCell, pondOf, REALM_POND_WATER_TOP, treeAnchor, treeAt, treeStand, type FishInput, type FishUpdate, type FishBait, type FishSession, type GameAPI, type LakesideView, type MaterialId, type Point, type RealmCell, type RealmGrid, type Room,
+  isPaletteName, fishPrice, fishSizeOf, nearestPondCast, pondRoom, onParkGate, paletteColor, pondBobberCell, pondOf, REALM_POND_WATER_TOP, treeAnchor, treeAt, treeStand, type FishInput, type FishUpdate, type FishBait, type FishSession, type GameAPI, type LakesideView, type MaterialId, type Point, type RealmCell, type RealmGrid, type Room,
   nextRod, nextRodLine,
   pageFilledBy,
   type SeenMap,
@@ -1023,7 +1023,7 @@ export function setupLake3d(h: Lake3dHooks) {
       const fish = type.kind === 'fish';
       const add = nowShow().show({
         id: caught.id, badge, rank: caught.rank, cm: caught.cm, record: caught.record, ...(caught.recordKind ? { recordKind: caught.recordKind } : {}),
-        ...(extra ? { extra } : {}), ...(round ? { note: threeCastText(round) } : step ? { note: step } : {}), stars: moment.stars, holdMs: moment.holdMs,
+        ...(extra ? { extra } : {}), ...(round ? { note: threeCastText(round) } : step ? { note: step } : fish && caught.cm !== null ? { note: `The fishmonger pays ${fishPrice(caught.id, fishSizeOf(type, caught.cm))} gems.` } : {}), stars: moment.stars, holdMs: moment.holdMs,
         delayMs: caught.cm !== null && !reducedMotion() ? CATCH_LEAP_MS[caught.rank] : 0,
         ...(recast ? { again: recast } : {}),
         ...(active && !inPond && fish && h.toTavern ? {

@@ -1,6 +1,13 @@
 # OWNER-BESLISSINGEN (30 nov 2026, 1 lijst, kort antwoord)
 
 
+## 29 Dec 2026 (owner): fish can be sold, bait can be bought
+- Owner: "er moet ook een manier komen om de vissen gewoon te verkopen zoals in pixelworlds" and "daar koop je bait, vis je. en dan kan je weer nieuwe bait halen en heb je winst".
+- FOR FISH ONLY this replaces the 13 Dec rule "no selling of items to a trader". Every other item stays as it was: not for sale.
+- The fishmonger stands by the pond in the town park. Kind and size set the price; the price shows before you sell and a sale asks once. A rare fish and your record size stay out of 'Sell all' and ask in their own words. Records in the Fish Book stay.
+- A bare hook always works, so nobody needs gems to fish. The gems that used to drop with a catch moved for the most part into the sale.
+- Numbers: shared/src/config/fishMarket.ts, shared/data/fishBaits.json; gate: balanceFishMarket.test.ts; table: npm run simulate.
+
 ## 27 Dec 2026 (owner): highest level 100, and what the high levels bring
 - The highest player level is 100 (was 30). Levels 1 to 30 keep their xp; past 30 each step is 10 xp bigger than the one before, hp and skill points come once per 5 levels. No SAVE bump.
 - From level 40: skip the cook, tap and cut games. NOT BUILT YET.

@@ -15,7 +15,8 @@ import type { BookTab } from './book.ts';
 import type { BarId, CropId, DrinkId, DrinkTier, FoodId, FurnitureItem, GearId, MaterialId, Player, Point, Facing, Rank, SeedId, StyleKind, HandSlot, Equipped } from './types.ts';
 import type { PlacedPlace } from './placedPlaces.ts';
 import type { FishInput, FishSession } from './fishing.ts';
-import type { FishFamily } from './fish.ts';
+import type { BaitAim } from './fishBait.ts';
+import type { FishLine } from './fishMarket.ts';
 import type { BiteNow } from './fishBites.ts';
 import type { FishSpot } from './fishSpots.ts';
 import type { ChopKind } from './woodcut.ts';
@@ -397,7 +398,7 @@ export interface ChopUpdate {
 /** GP3-9: the dish (food id) used as bait and the family it aims at. */
 export interface FishBait {
   dish: string;
-  family: FishFamily;
+  family: BaitAim;
 }
 
 export interface CastPlan {
@@ -926,6 +927,10 @@ export interface GameAPI extends RealmGameAPI {
   /** Casts the line (rolls the catch with the player's rod). Null if not on the lakeside; a running session is kept. */
   /** GP3-9: with `bait` a cooked dish from the bag is used up and the cast rolls only fish of that family (rare or better); refused (null) if the dish is not in the bag or not valid bait for the family. */
   fishStart(bait?: FishBait): Promise<FishSession | null>;
+  /** THE FISHMONGER (fishMarket.ts): sells fish from the bag for gems. `kept` = the player said yes to the fish 'sell all' leaves alone (ultra rare, legendary, a big record). Null = refused, nothing sold. */
+  sellFish(lines: readonly FishLine[], kept?: boolean): Promise<{ gems: number } | null>;
+  /** Buys shop bait for gems. Null = refused (unknown, too many at once, too few gems). */
+  buyBait(id: string, qty: number): Promise<GainList | null>;
   /** Moves the session on: the inputs first, then dtMs (100 ms ticks). A catch is banked at once. Null without a session. */
   fishStep(inputs: readonly FishInput[], dtMs: number): Promise<FishUpdate | null>;
   /** Stops fishing without a result (the player walked away). */
