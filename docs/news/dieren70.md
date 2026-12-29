@@ -1,0 +1,1 @@
+- 29 Dec (local). The crypt has new things in it: a stone coffin with its lid ajar, a headless knight, pillars with ivy and roses, glowing crystals, candles, bone heaps, painted urns, an old cage and a giant mushroom. At home the skull lamp is now a heap of bones with a red candle, and the horned skull stands on a pillar's head.
