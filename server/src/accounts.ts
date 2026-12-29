@@ -80,6 +80,12 @@ export function createSession(db: Db, accountId: number, ipHash: string, session
 /** How often accounts.last_seen is written (the guest cleanup counts days, so an hour is fine and saves a write per request). */
 export const LAST_SEEN_STEP_MS = 3_600_000;
 
+/** One session, made before `savedAt`: no other device wrote the save of that time. */
+export function onlySession(db: Db, accountId: number, savedAt: number): boolean {
+  const s = db.prepare('SELECT count(*) AS n, min(created_at) AS since FROM sessions WHERE account_id = ?').get(accountId) as { n: number; since: number };
+  return s.n === 1 && s.since <= savedAt;
+}
+
 export function authenticate(db: Db, token: string | null, sessionDays: number, now: number): { accountId: number; username: string; guest: boolean } | null {
   if (!token || token.length > 200) return null;
   const h = sha256(token);

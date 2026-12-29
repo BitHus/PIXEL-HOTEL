@@ -313,21 +313,30 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
     const raw = storage.get(CLOUD_SENT_KEY);
     const sent = pendingUpload(raw);
     let conflict = false;
-    if (!restored && !differentAccount && sent?.savedAt === at && readSession()?.token === s?.token) {
+    // THE FIRST LOOK AFTER THE UPDATE of a named account: the client before it noted times only, also of an upload the server had refused, and two
+    // devices with slow clocks can stamp the same time (731, 746). So a time alone is no shared past: the save must be on this device (the
+    // running one, or the one the game opened with), or no other device can have written it (`alone`, from the server). Else the player chooses.
+    if (proof && !restored && s && !s.guest && storage.get(CLOUD_PROOF_KEY) === null && (raw === String(at) || previousAt === at) && !(sent?.savedAt === at && sent.fingerprint) && readSession()?.token === s.token) {
+      let mine = r.body.alone === true;
+      if (!mine) {
+        const cloud = await fetchCloud(s);
+        if (!cloud.ok) return cloud;
+        if (cloud.proof !== proof) return { ok: false, error: 'cloud_changed' };
+        mine = [storage.get(saveKey()), storage.get(SAVE_BACKUP_KEY)].some((t) => sameText(t, cloud.text));
+      }
+      if (mine) writeLast(at, s, proof);
+      else conflict = true;
+    } else if (!restored && !differentAccount && sent?.savedAt === at && readSession()?.token === s?.token) {
       conflict = true;
       if (s?.guest && raw === String(at)) {
         // Guest saves belong to this device alone.
         writeLast(at, s, proof);
         conflict = false;
-      } else if (sent.fingerprint || storage.get(CLOUD_PROOF_KEY) === null) {
+      } else if (sent.fingerprint) {
         const cloud = await fetchCloud(s);
         if (!cloud.ok) return cloud;
         if (cloud.proof !== proof || cloud.savedAt !== at || savedAtOf(cloud.text) !== at) return { ok: false, error: 'cloud_changed' };
-        // The client before this update noted only the time, also of an upload the server refused (731): then the save itself must be the
-        // one on this device (the running one, or the one the game opened with).
-        const mine = sent.fingerprint ? await fingerprint(cloud.text) === sent.fingerprint
-          : [storage.get(saveKey()), storage.get(SAVE_BACKUP_KEY)].some((t) => sameText(t, cloud.text));
-        if (mine && storage.get(CLOUD_SENT_KEY) === raw && readSession()?.token === s?.token) {
+        if (await fingerprint(cloud.text) === sent.fingerprint && storage.get(CLOUD_SENT_KEY) === raw && readSession()?.token === s?.token) {
           writeLast(at, s, proof);
           conflict = false;
         }
@@ -346,11 +355,9 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
     const { remoteAt, proof } = meta;
     if (localAt !== null && (meta.conflict || otherOwner(s) !== null)) return 'ask';
     const base = readProof();
-    // A pre-update sync has no proof key. A stale key is not a legacy sync:
-    // a cached client may have advanced the timestamp after a lost rejection.
-    const user = s?.guest ? GUEST_SYNC_USER : s?.username.toLowerCase();
-    const legacy = !proof || (base === null && storage.get(CLOUD_LASTSYNC_USER_KEY) === user &&
-      (s?.guest || storage.get(CLOUD_PROOF_KEY) === null));
+    // A sync from before the update has no proof. For a guest (one device) its time still counts; for a named account readMeta looked inside
+    // the save, and what it could not match is a question.
+    const legacy = !proof || (base === null && !!s?.guest && storage.get(CLOUD_LASTSYNC_USER_KEY) === GUEST_SYNC_USER);
     const plan = planSync(localAt, remoteAt, legacy || base ? readLast() : null);
     if (plan === 'upload' && remoteAt !== null && !legacy && base !== proof) return 'ask';
     return plan;

@@ -317,6 +317,17 @@ describe('cloud save', () => {
     expect((await send(b, saveText(at + 3, 201), next)).status).toBe(200);
   });
 
+  it('746: `alone` only for the one session that was there before the save', async () => {
+    const meta = async (t: string) => await (await fetch(base + '/api/save/meta', { headers: auth(t) })).json() as { alone?: boolean };
+    const a = await register('Ann');
+    now += 5000;
+    expect((await put(a, saveText(now - 1000))).status).toBe(200);
+    expect((await meta(a)).alone).toBe(true);
+    const b = ((await (await post('/api/login', { username: 'Ann', password: 'correct horse' })).json()) as { token: string }).token;
+    expect((await meta(a)).alone).toBeUndefined();
+    await post('/api/logout', {}, auth(a));
+    expect((await meta(b)).alone).toBeUndefined(); // signed in after the save was made: it may be of another device
+  });
   it('exact retries with the original proof succeed without adding backups', async () => {
     const { a, b, id, send, read } = await twoDevices();
     const at = now;
@@ -506,6 +517,9 @@ describe('health says when saves are at risk', () => {
     db.pragma('query_only = OFF');
     expect(await ask()).toEqual([200, 503, { disk: 'low', writes: 'failing', backup: 'old' }]);
     expect(recentDbFailures(Date.now() + 16 * 60_000)).toEqual([]); // over after a quarter of an hour
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 6.5 * 3_600_000);
+    expect((await ask())[2]).toMatchObject({ writes: 'failed' }); // the 6-hourly watch still sees it
+    clock.mockRestore();
     forgetDbFailures();
     for (const code of ['SQLITE_CONSTRAINT_UNIQUE', 'SQLITE_ERROR', 'EPIPE', 5]) noteDbFailure({ code });
     noteDbFailure(null);
