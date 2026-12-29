@@ -13,7 +13,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Every test file in its own fresh worker (vitest.config.ts): the slow, strict way, next to the faster run on the PC.
       - run: npm test
+        env:
+          VITEST_ISOLATE: '1'
       - run: npm run typecheck
       - run: npm run build
   # P4: screenshot test of 5 fixed screens at 412x915 against e2e/visual/baselines (npm run visual:update refreshes them).
