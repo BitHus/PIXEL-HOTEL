@@ -1,1 +1,0 @@
-- 29 dec (lokaal). In het hotel hoor je zachte piano en geplukte snaren, in de hal ook stemmen, stappen en de liftbel. Eten en traplopen in de crypte, gerechten en drank ophalen en tafels afvegen hebben elk een eigen klank.
