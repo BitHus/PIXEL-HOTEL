@@ -288,7 +288,7 @@
     {
       "id": "frog_butler",
       "prize": "frog_butler",
-      "hint": "Puddock's cousin. He only stands in a house that has done a bit of everything.",
+      "hint": "Frawg's cousin. He only stands in a house that has done a bit of everything.",
       "feats": [
         { "label": "Serve orders", "rule": { "kind": "seen", "prefix": "served:", "min": 1000 } },
         { "label": "Harvest crops", "rule": { "kind": "crops", "min": 500 } },
