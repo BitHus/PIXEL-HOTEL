@@ -12,6 +12,7 @@ import { blockLook } from '../blocks/blockLooks.ts';
 import { lookMaterials } from '../blocks/blocks3d.ts';
 import { reducedMotion } from '../kit.ts';
 import { PLAQUE_TEXT_SPOT, SHOWCASE_SPOTS } from '../models/showcase.ts';
+import { fishLate, loadFish } from '../fx/fishModels3d.ts';
 import { mountedFish } from './mountedFish.ts';
 import type { RoomView3d } from './roomView.ts';
 
@@ -114,8 +115,9 @@ function plinthThings(item: FurnitureItem): THREE.Group {
 /** Frees what a group made for itself (the plate text); shared geometry, fish parts and icon materials stay cached. */
 function dropOwn(g: THREE.Object3D): void {
   g.traverse((o) => {
-    if (!o.userData.own) return;
     const m = o as THREE.Mesh;
+    if (o.userData.ownShape) m.geometry.dispose();
+    if (!o.userData.own) return;
     m.geometry.dispose();
     const mat = m.material as THREE.MeshBasicMaterial;
     mat.map?.dispose();
@@ -179,7 +181,8 @@ export function setupShowcase3d(h: { scene: THREE.Scene; view: RoomView3d; api: 
         if (kind === 'jewel' && g.children.length && h.picking() && !reducedMotion()) lift = { uid: item.uid };
       } else {
         // The plaque: its record is read live (a better catch changes it), so it asks every sync.
-        void h.api.getShowcase(item.uid).then((v) => {
+        void h.api.getShowcase(item.uid).then(async (v) => {
+          if (v?.plaque && fishLate(v.plaque.id)) await loadFish(v.plaque.id).catch(() => undefined);
           if (run !== gen) return;
           const k = `${key}|${v?.plaque?.line ?? ''}`;
           if (pieces.get(item.uid)?.key === k) return;

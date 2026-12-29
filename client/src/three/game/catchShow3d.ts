@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { PALETTE, PALETTE_NAMES, RANK_COLORS, RANK_NAMES, type MaterialId, fishWeightG, formatWeight, getCatchType, paletteColor, readingMs, type PaletteName, type Rank } from '@pixel-hotel/shared';
 import { C as CHARM, withCharmDetail } from '../fx/charmGeo.ts';
 import { fishCharmParts } from '../fx/fishCharms3d.ts';
+import { evenSides, fishModel, loadFish } from '../fx/fishModels3d.ts';
 import { starText } from '../outdoors/fishShowCatch3d.ts';
 import { hintLine } from '../../ui/hintLine.ts';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
@@ -53,14 +54,22 @@ export const RANK_MS: Record<Rank, number> = { common: 6000, rare: 7500, ultra_r
 
 const pal = (n: string | undefined, fallback: PaletteName): PaletteName => (n && PALETTE_NAMES.includes(n as PaletteName) ? (n as PaletteName) : fallback);
 
-/** FISH ICONS R1 (SAME-MODEL RULE): the held-up fish is built from the SAME charm parts as its bag icon (fx/fishCharms3d.ts), at half
- *  the segment count; a non-fish catch (boot, shell) keeps a fish silhouette in its own icon colours. Head to -x, lying in the xy plane.
- *  `bold` = the picture version with the big eye and larger marks (the catch wall: read from across the room). */
-export function buildFish3d(id: string, colors: readonly string[], bold = false): THREE.Group {
+/** One fish, everywhere the same: held up, leaping, on the catch wall, in the tank (fx/fishModels3d.ts). Head to -x, lying in the xy plane. Its
+ *  file is asked for here too; until it is in, the block fish of the dishes stands in. A non-fish catch (boot, shell) keeps a fish
+ *  silhouette in its own icon colours. */
+export function buildFish3d(id: string, colors: readonly string[]): THREE.Group {
   const g = new THREE.Group();
-  const fallback = { d: paletteColor(pal(colors[1], 'steel')), m: paletteColor(pal(colors[0], 'silver')), l: CHARM.cream };
-  const { parts, roll } = withCharmDetail(0.5, () => fishCharmParts(id, fallback, bold, true));
   const inner = new THREE.Group();
+  g.add(inner);
+  const own = fishModel(id);
+  if (own) {
+    inner.add(new THREE.Mesh(own.geo, own.mat));
+    inner.rotation.z = -0.12; // a little nose-up
+    return g;
+  }
+  if (typeof document !== 'undefined') loadFish(id).catch(() => undefined);
+  const fallback = { d: paletteColor(pal(colors[1], 'steel')), m: paletteColor(pal(colors[0], 'silver')), l: CHARM.cream };
+  const { parts, roll } = withCharmDetail(0.5, () => fishCharmParts(id, fallback));
   for (const p of parts) {
     evenSides(p.geo);
     const m = new THREE.Mesh(p.geo, fishMat(p.c, p.flat ?? false, p.geo.hasAttribute('color')));
@@ -71,22 +80,7 @@ export function buildFish3d(id: string, colors: readonly string[], bold = false)
   }
   inner.rotation.z = roll * 0.5; // a little nose-up, like the icon
   inner.scale.setScalar(0.72); // the charm is about 2 units long; the old showcase fish was about 1.4
-  g.add(inner);
   return g;
-}
-/** 29 DEC (owner: another colour on each side). The paint is the same left and right, the light was not: a flank and its flat fins look straight
- *  at the sun or straight away from it. Every normal leans to the fish's own back (the plane between its sides), so the flanks get nearly the
- *  same light while back and belly keep their shape. */
-export const SIDE_K = 0.26;
-export function evenSides(geo: THREE.BufferGeometry): void {
-  const n = geo.getAttribute('normal');
-  if (!n) return;
-  const v = new THREE.Vector3();
-  for (let i = 0; i < n.count; i++) {
-    v.fromBufferAttribute(n, i);
-    v.set(v.x * 0.7, v.y * 0.6 + 0.7, v.z * SIDE_K).normalize();
-    n.setXYZ(i, v.x, v.y, v.z);
-  }
 }
 const fishMats = new Map<string, THREE.Material>();
 function fishMat(c: string, flat: boolean, vertexColors: boolean): THREE.Material {

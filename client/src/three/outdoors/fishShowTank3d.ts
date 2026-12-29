@@ -9,6 +9,7 @@
 // yet, says what the tank is for.
 import * as THREE from 'three';
 import { AQUARIUM_FISH_MAX, AQUARIUM_TANKS_MAX, getCatchType, swimAt, tankFish, type FishRecord, type FurnitureItem, type GameAPI, type TankFish } from '@pixel-hotel/shared';
+import { fishModel, loadFish } from '../fx/fishModels3d.ts';
 import { mergedFishMesh } from '../fx/fishShowMerge.ts';
 import { buildFish3d } from '../game/catchShow3d.ts';
 import { weeklyFish } from '../game/fishGoal.ts';
@@ -59,9 +60,8 @@ function fishMesh(f: TankFish): ShownFish | null {
   }
   const src = buildFish3d(f.id, colors);
   const m = mergedFishMesh(src);
-  src.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
   if (!m) return null;
-  const own = swimMat();
+  const own = swimMat((fishModel(f.id)?.mat as THREE.MeshStandardMaterial | undefined)?.map ?? null);
   m.material = own.mat;
   m.scale.setScalar(tankFishScale(f));
   return { ...own, mesh: m, style: swimStyle(f.id) };
@@ -123,8 +123,10 @@ export function setupFishShowTank3d(h: { scene: THREE.Scene; view: RoomView3d; a
     lastRead = now;
     void h.api
       .getPlayer()
-      .then((p) => {
-        fish = tankFish(p.fishRecords as Record<string, FishRecord> | undefined, AQUARIUM_FISH_MAX, weeklyFish(Date.now()).id);
+      .then(async (p) => {
+        const next = tankFish(p.fishRecords as Record<string, FishRecord> | undefined, AQUARIUM_FISH_MAX, weeklyFish(Date.now()).id);
+        await Promise.all(next.map((f) => loadFish(f.id).catch(() => undefined))); // they come in as themselves
+        fish = next;
         fishKey = fish.map((f) => `${f.id}:${f.cm}`).join(',');
         rebuild();
       })

@@ -1,9 +1,10 @@
 // CATCH WALL (25 Dec): the bigger-looking board must hang everywhere the old plaque hung, and the fish must show the record.
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { CATCH_TYPES, getFurnitureType } from '@pixel-hotel/shared';
 import { furnitureModel } from '../models.ts';
 import { PLATE_Y } from '../models/showcase.ts';
+import { putAllFish } from '../fx/fishModels.testkit.ts';
 import { mountedFish } from './mountedFish.ts';
 
 const boxOf = (o: THREE.Object3D) => new THREE.Box3().setFromObject(o, true);
@@ -12,6 +13,7 @@ const t = getFurnitureType('best_catch_plaque');
 const OLD = { foot: 0.0698, top: 1.15 };
 
 describe('catch wall', () => {
+  beforeAll(putAllFish);
   it('keeps the old footprint and hanging height, so no room that has one changes', () => {
     expect([t.w, t.d, t.height]).toEqual([48, 6, 34]);
     const b = boxOf(furnitureModel(t.id, t.w, t.d));
