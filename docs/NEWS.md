@@ -1,3 +1,4 @@
+- 29 Dec (local). The Grand Hotel is new: a tall timbered house beside the castle gate, its doors open on a warm hall, with a striped awning, lanterns, flags and a guest's luggage. In midwinter snow lies on its roofs.
 - Puddock the guide frog has a new look: a hooded cloak, half-closed knowing eyes and a lantern staff that glows softly in the dark. He waves when he sits down beside you, and his picture in the guide card matches.
 - A tap on the bubble over a seller or a station now works that thing. A tree or bench in front of the fish stall takes its own tap, and the fishmonger's bubble shows a fish.
 - South Beach has the new fish stall too, and the smoke hut hangs real silver dace. The mounted fish is a stripe pike, pebble perch swim in a new fish tank until you catch your own, and a fish you drop looks like the fish it is.
