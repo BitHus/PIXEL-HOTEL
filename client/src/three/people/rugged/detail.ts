@@ -9,6 +9,7 @@ import type { Proportions } from '../blocky/proportions.ts';
 export const DETAIL = {
   skin: 0.4, linen: 0.2, wool: 0.24, leather: 0.28, boot: 0.3, metal: 0.26, quilt: 0.15, hem: 0.15,
   strap: 0.17, patch: 0.1, rope: 0.11, brocade: 0.17, fur: 0.17, knit: 0.15, twill: 0.13, seam: 0.12,
+  wood: 0.2, glaze: 0.42, scale: 0.2, silk: 0.36, vein: 1,
 } as const;
 export type DetailName = keyof typeof DETAIL;
 export const NAMES = Object.keys(DETAIL) as DetailName[];
