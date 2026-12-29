@@ -9,7 +9,7 @@ export const CRYPT_PIECES = [
   'sarcophagus', 'coffin', 'bones', 'urns', 'grave', 'knight', 'greatcap', 'cage', 'rosepillar', 'gembowl', 'pillar', 'drums', 'lowwall', 'skullrubble', 'brazier', 'candelabrum', 'candles', 'fountain', 'cask', 'crystal',
 ] as const;
 export type CryptPiece = (typeof CRYPT_PIECES)[number];
-interface Piece { geo: THREE.BufferGeometry; wicks: THREE.Vector3[] }
+export interface Piece { geo: THREE.BufferGeometry; wicks: THREE.Vector3[] }
 interface Kit { pieces: ReadonlyMap<CryptPiece, Piece>; mat: THREE.MeshStandardMaterial; glow: THREE.MeshStandardMaterial }
 
 /** What shines by itself in the dark: the great mushroom, the crystals and the bowl of stones. */
@@ -35,27 +35,32 @@ export const MADE: Partial<Record<PropLook, readonly CryptPiece[]>> = {
 let kit: Kit | null = null;
 let coming: Promise<void> | null = null;
 
-/** Takes the pieces out of the file's scene (also for the tests, which read the file themselves). */
-export function takeKit(scene: THREE.Object3D): Kit {
+/** Takes the named pieces, their flames' places and the one material out of a baked file's scene (cryptWalls3d.ts too). */
+export function takePieces<T extends string>(scene: THREE.Object3D, ids: readonly T[], file: string): { pieces: Map<T, Piece>; mat: THREE.MeshStandardMaterial } {
   scene.updateMatrixWorld(true);
-  const pieces = new Map<CryptPiece, Piece>();
+  const pieces = new Map<T, Piece>();
   let mat: THREE.MeshStandardMaterial | null = null;
-  for (const id of CRYPT_PIECES) {
+  for (const id of ids) {
     const o = scene.getObjectByName(id) as THREE.Mesh | undefined;
-    if (!o?.isMesh) throw new Error(`${id}: not in crypt-props.glb`);
+    if (!o?.isMesh) throw new Error(`${id}: not in ${file}`);
     mat ??= o.material as THREE.MeshStandardMaterial;
     pieces.set(id, { geo: o.geometry.clone().applyMatrix4(o.matrixWorld), wicks: [] });
   }
   scene.traverse((o) => {
-    const id = /^wick_([a-z]+)/.exec(o.name)?.[1] as CryptPiece | undefined;
+    const id = /^(?:wick|fire)_([a-z]+)/.exec(o.name)?.[1] as T | undefined;
     if (id) pieces.get(id)?.wicks.push(o.getWorldPosition(new THREE.Vector3()));
   });
   if (mat!.map) mat!.map.anisotropy = 4;
-  const glow = mat!.clone();
+  return { pieces, mat: mat! };
+}
+
+export function takeKit(scene: THREE.Object3D): Kit {
+  const { pieces, mat } = takePieces(scene, CRYPT_PIECES, 'crypt-props.glb');
+  const glow = mat.clone();
   glow.emissive.set('#ffffff');
   glow.emissiveMap = glow.map;
   glow.emissiveIntensity = 0.28;
-  return { pieces, mat: mat!, glow };
+  return { pieces, mat, glow };
 }
 
 /** The file, once for the page. Never throws: without it the old shapes stay, and the next trip asks again. */

@@ -15,6 +15,7 @@ import { dressGeometry } from '../mine/caveDress3d.ts';
 import { gemShapeGeometry } from '../fx/gemShapes.ts';
 import type { PropLook } from './cryptLayout.ts';
 import { madeProp } from './cryptProps3d.ts';
+import { wallPiece, wallPropMaterial } from './cryptWalls3d.ts';
 
 export type Fire = { x: number; y: number; z: number; size: number };
 
@@ -304,7 +305,18 @@ export function buildProp(g: THREE.Group, look: PropLook, seed: number, acrossX 
       }
       break;
     }
-    case 'shelf':
+    case 'shelf': {
+      // 29 Dec: the made bookcase of the walls twice, back to back (the camera goes round it); until its file is in, the plain one.
+      const books = wallPiece('books');
+      if (books) {
+        for (const turn of [0, Math.PI]) {
+          const half = new THREE.Mesh(books.geo, wallPropMaterial());
+          half.rotation.y = turn;
+          g.add(half);
+        }
+        skullProp(g, 0.2, 1.49, 0, 0.9, 0.3);
+        break;
+      }
       // A free-standing bookcase, open on both sides (the camera goes round it): sides, top, foot, a middle board, three rows of books.
       for (const sx of [-1, 1]) bx(g, 0.07, 1.42, 0.42, 'oak', sx * 0.43, 0, 0, 0.012);
       bx(g, 1.0, 0.09, 0.48, 'oak', 0, 1.4, 0, 0.02);
@@ -324,6 +336,7 @@ export function buildProp(g: THREE.Group, look: PropLook, seed: number, acrossX 
       });
       skullProp(g, 0.2, 1.49, 0, 0.9, 0.3);
       break;
+    }
     case 'statue':
       // STATUE R1: a hooded stone guardian on a plinth, both hands on a sword planted point-down (cryptGuardian, one soft mesh).
       bx(g, 0.62, 0.28, 0.62, rock('mid'), 0, 0, 0, 0.04);
