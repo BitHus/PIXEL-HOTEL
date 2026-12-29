@@ -105,7 +105,7 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
   };
 
   /** One swing or pick. 'go' = hold on, 'stop' = done or refused, 'walk' = walking to it first. */
-  async function use(i: number): Promise<'go' | 'stop' | 'walk'> {
+  async function use(i: number): Promise<'go' | 'stop' | 'walk' | 'retry'> {
     const n = WOODS_NODES[i];
     const my = visit;
     if (!n || !nodes?.ready(i)) return 'stop';
@@ -121,7 +121,7 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
     const from = { ...me.pos };
     const { result: r, gains } = await api.hitWoods(n.id, from);
     if (my !== visit || !nodes) return 'stop';
-    if (r.kind === 'cooldown') return 'go';
+    if (r.kind === 'cooldown') return 'retry';
     if (r.kind === 'resting') return 'stop';
     if (r.kind === 'refused') {
       hushKind();
@@ -156,8 +156,7 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
     h.bagChanged();
     return 'stop';
   }
-  // Every thing is a 'tree' to the hold (its index in WOODS_NODES): the same press, slide and repeat as the park's trees.
-  const hold = new HoldControl({ now: () => performance.now(), walking: () => me.c.walking, hit: async (t) => (t.kind === 'tree' ? use(t.index) : 'stop') });
+  const hold = new HoldControl({ now: () => performance.now(), walking: () => me.c.walking, hit: async (t) => (t.kind === 'woods' ? use(t.index) : 'stop') });
 
   const restingLine = (n: WoodsNode): string => (n.kind === 'tree' ? 'This tree grows back later.' : n.kind === 'rock' ? 'Only rubble now. New ore shows later.' : 'Picked. It grows back in a few hours.');
 
@@ -237,7 +236,7 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
       const i = nodes.pick(ray);
       if (i !== null && nodes.ready(i)) {
         castGen++;
-        hold.start({ kind: 'tree', index: i });
+        hold.start({ kind: 'woods', index: i });
         return true;
       }
     }
@@ -246,7 +245,7 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
   lake.move = (s, ray, ground) => {
     if (!hold.repeating || !nodes) return base.move(s, ray, ground);
     const i = nodes.pick(ray);
-    if (i !== null && nodes.ready(i)) hold.retarget({ kind: 'tree', index: i });
+    if (i !== null && nodes.ready(i)) hold.retarget({ kind: 'woods', index: i });
   };
   lake.release = () => {
     hold.stop();

@@ -141,12 +141,14 @@ export function fieldCard(i: FieldCardInput): FieldCard {
   const ripe = stage === 'full';
   const lines: string[] = [];
   let title = plantName(plant.seed);
+  let rank = seedRank(plant.seed);
   let harvestSeed = plant.with ? null : plant.seed;
   if (plant.with) {
     title = `${plantName(plant.seed)} + ${plantName(plant.with)}`;
     // The clue: what the pair would make, read as if the second seed went in now (the same preview the splice dialog shows).
     const { with: partner, ...first } = plant;
     const p = splicePreview({ ...first, readyAt: Number.POSITIVE_INFINITY }, partner, i.found, now);
+    rank = p.rank ?? rank;
     const t = spliceDialogText(p);
     if (t.resultId && isSeedId(t.resultId)) {
       lines.push(`It grows into ${plantName(t.resultId)}.`);
@@ -183,7 +185,7 @@ export function fieldCard(i: FieldCardInput): FieldCard {
   }
   return {
     title,
-    rank: seedRank(plant.with ?? plant.seed),
+    rank,
     stage,
     stageText: STAGE_WORDS[stage],
     timeText: growLeftWords(readyInMs(plant, now)),

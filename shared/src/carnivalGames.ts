@@ -53,7 +53,7 @@ export const carnivalWinLine = (game: CarnivalGameId): string => game === 'claw'
 export function carnivalBestLine(game: CarnivalGameId, best: number): string | null {
   if (game === 'claw') return null;
   const b = Number.isFinite(best) ? Math.max(0, Math.floor(best)) : 0;
-  if (b <= 0) return 'Your best: no round yet.';
+  if (b <= 0) return 'No personal best yet.';
   return `Your best: ${UNIT[game](b)}.${carnivalWon(game, b) ? ' That would win a token.' : ''}`;
 }
 
