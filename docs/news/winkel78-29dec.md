@@ -1,1 +1,2 @@
 - 29 Dec (local). Four pictures over the sellers are redrawn, big and clear: a table with a mug, a seedling in a pot, an anvil with a hot bar and a parcel with a red bow.
+- 29 Dec (local). Menu, shop and skill pictures: clearer fish, bread, potion, cooking pot, bricks, logs, chair, seedling and way out; the Shop button is now a market stall instead of a third book.
