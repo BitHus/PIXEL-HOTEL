@@ -22101,3 +22101,10 @@ shared/src/dungeon/duos.ts `pairUp` is the LAST pass over a crypt floor (newRun 
 - See-through dolls (core/avatarXray3d.ts) skip additive materials: painted as a colour they became dark blots (seen in the crypt).
 - A wide cape: character.ts swings it less than a normal cape and folds it (scale z) when seated, so it stays out of the floor and off the chair back.
 - Look: `node e2e/tools/hearthkeeper-27dec.mjs <port> <outdir> --only=turn,walk,sit,dark,card` (closes its own browser after 85 s).
+
+## Faster tests: kept workers (TEMPO65, 29 Dec)
+- vitest.config.ts sorts every test file by its content: `kept` (no mocks, spies, timers, globals or browser storage) shares a worker that keeps shared/ and Three.js loaded; `fast` = its own fresh worker per file; `slow` as before. Loading modules used to cost twice the tests themselves.
+- No state travels between files (vitest.setup.ts): client modules and test helpers load again for every file, and the rules load again as soon as a file changed any exported data in them. Needs a really fresh start for another reason: `// @fresh-worker` + why at the top of the test.
+- `VITEST_ISOLATE=1` = every file its own worker, the old way. CI always runs like that.
+- `tools/quick-check.sh` = typecheck + the tests of your changed files + the data and budget guards (tools/quick-check-pick.mjs holds the list). A new guard test: give it a name that ends in Budget, Tris or Height, or let it read FURNITURE or files; then it is picked by itself.
+- News goes in docs/news/<branch>.md; tools/news-bundle.mjs puts it in NEWS.md at bundling.
