@@ -1,3 +1,4 @@
+- A doll or a piece of furniture that fails to load tries again instead of staying invisible or a box.
 - The bag is sorted: tools and weapons first, blocks last.
 - The 3D Menu now lets you enter or exit full screen. On iPhone Safari, tap Full screen for home screen instructions.
 - Full screen can be chosen in the Menu.

@@ -1,1 +1,0 @@
-- A doll or a piece of furniture that fails to load tries again instead of staying invisible or a box.
