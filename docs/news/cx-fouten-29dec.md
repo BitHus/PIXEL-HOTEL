@@ -1,0 +1,1 @@
+- 29 Dec (local). Long Nights still counts work you did after local midnight on December 15 before the switch to UTC.

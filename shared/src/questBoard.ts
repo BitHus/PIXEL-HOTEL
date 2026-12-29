@@ -239,6 +239,7 @@ interface EventRun {
   event: EventDef;
   startKey: string;
   startMs: number;
+  progressStartMs?: number;
   endMs: number;
 }
 
@@ -247,11 +248,16 @@ export function activeEvent(day: DayInfo | string): EventRun | null {
   const { key: dayKey, nowMs, startMs } = typeof day === 'string' ? dayInfo(Date.parse(`${day}T00:00:00Z`), 0) : day;
   const md = dayKey.slice(5);
   const year = Number(dayKey.slice(0, 4));
+  const localMidnight = (key: string) => startMs + (dayIndex(key) - dayIndex(dayKey)) * 86_400_000;
   for (const event of QUEST_DATA.events) {
     if (event.id === 'midwinter_lights') {
       if (!midwinterOpen(nowMs)) continue;
-      const window = midwinterWindow(midwinterYear(nowMs));
-      return { event, startKey: new Date(window.startMs).toISOString().slice(0, 10), ...window };
+      const festivalYear = midwinterYear(nowMs);
+      const window = midwinterWindow(festivalYear);
+      const startKey = new Date(window.startMs).toISOString().slice(0, 10);
+      // The 2026 run switched to UTC mid-event. Keep work from either opening without changing festival hours.
+      const progressStartMs = festivalYear === 2026 ? Math.min(window.startMs, localMidnight(startKey)) : window.startMs;
+      return { event, startKey, ...window, progressStartMs };
     }
     const wraps = event.to < event.from;
     const inside = wraps ? md >= event.from || md <= event.to : md >= event.from && md <= event.to;
@@ -259,7 +265,6 @@ export function activeEvent(day: DayInfo | string): EventRun | null {
     const startYear = wraps && md <= event.to ? year - 1 : year;
     const startKey = `${startYear}-${event.from}`;
     const lastKey = `${wraps ? startYear + 1 : startYear}-${event.to}`;
-    const localMidnight = (key: string) => startMs + (dayIndex(key) - dayIndex(dayKey)) * 86_400_000;
     return { event, startKey, startMs: localMidnight(startKey), endMs: localMidnight(lastKey) + 86_400_000 };
   }
   return null;
@@ -359,9 +364,9 @@ function dayBefore(day: DayInfo): DayInfo {
 
 /** An event's rows for the run that began on startKey (AD7 #2: a staged save sees only the quests it can do; a taken one always shows). */
 function eventRows(state: GameState, run: EventRun, open: readonly StageId[] | undefined): QuestRow[] {
-  const { event: ev, startKey, startMs, endMs } = run;
+  const { event: ev, startKey, progressStartMs = run.startMs, endMs } = run;
   return ev.quests
-    .map((q) => ({ q, r: row(state, 'event', `event:${ev.id}:${startKey}:${q.id}`, q, startMs, endMs) }))
+    .map((q) => ({ q, r: row(state, 'event', `event:${ev.id}:${startKey}:${q.id}`, q, progressStartMs, endMs) }))
     .filter(({ q, r }) => !open || questOpen(q, open) || r.claimed || r.ready)
     .map(({ r }) => r);
 }
