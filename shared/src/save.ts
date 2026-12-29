@@ -521,6 +521,8 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   84: (state) => state,
   // 87 -> 88 (RARE FINDS OF THE WATER, 29 Dec): no shape change. New ids only: two bag items (merrow_scale, drowned_star), three clothes (reedbrim_hat,
   // pocket_vest, eelskin_waders) and two rods in Player.gear (merrow_rod, star_rod): an older build does not know them (OLD CLIENT GUARD).
+  // Same version: + A FISH KEEPS ITS SIZE outside the bag. Optional only: fishSizes on a drop, a showcase, a gift under way and a pan, and
+  // RealmState.pondSizes. Missing = medium, so a fish that already lies or swims somewhere needs nothing.
   87: (state) => state,
   // 86 -> 87 (THE FISHMONGER, 29 Dec): new optional Player.fishSizes (how many fish in the bag are small, large, huge). Missing = every fish counts as
   // medium, so an older bag needs nothing filled in. Three new bag ids (bait_*, repair never drops those): an older build does not know them.

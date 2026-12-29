@@ -210,7 +210,8 @@ export interface FurnitureItem {
   z?: number;
   /** C5 SHOWCASE (optional, no SAVE bump): one id or null per slot. An 'items' piece holds ONE of each id outside the bag (ledger 'display'; back to the
    *  bag when the piece is picked up); a 'fish' piece names a species of Player.fishRecords (nothing is held, the record is read live). */
-  shown?: { ids: (string | null)[] };
+  /** `fishSizes`: per slot, the size of a fish on show (missing = medium). */
+  shown?: { ids: (string | null)[]; fishSizes?: (FishSizeCount | null)[] };
 }
 
 // ---------- Avatars (section 8) ----------
@@ -642,6 +643,8 @@ export interface GiftOut {
   to: string;
   item: GiftItem;
   at: number;
+  /** A fish: its size, for when the server refuses it. */
+  fishSizes?: FishSizeCount;
 }
 /** L2e S3 THE BIG CATCH, the save side (bigCatch.ts). `solo` = today's meter and event without the server (a BigCatchDay, plain data). */
 export interface PlayerBigCatch {

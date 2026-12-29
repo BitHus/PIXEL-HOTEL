@@ -4,7 +4,7 @@
 // GEAR: merrow scales for fishing clothes and a rod; the Drowned Star, once you have one, on top with its two ways, each asked twice.
 // No rules here: prices, sizes and what is kept back come from shared fishMarket.ts, every sale goes through GameAPI.
 import {
-  baitEffectText, FISH_SIZE_NAMES, fishRows, fishSaleGems, getMaterialType, RANK_COLORS, PALETTE, sellAllLines, SHOP_BAITS, FISH_TRADES, fishTradeProblem, getClothing, getFishTrade, getPiece, takesStar, type FishTrade, type GameState, type Player, type FishLine, type FishRow, type GameAPI, type MaterialId, type ShopBait,
+  baitEffectText, FISH_SIZE_NAMES, fishRows, fishSaleGems, getMaterialType, RANK_COLORS, PALETTE, sellAllLines, SHOP_BAITS, FISH_TRADES, fishTradeProblem, getClothing, getFishTrade, getPiece, keepHearted, takesStar, type FishTrade, type GameState, type Player, type FishLine, type FishRow, type GameAPI, type MaterialId, type ShopBait,
 } from '@pixel-hotel/shared';
 import { confirmBuy, type BuyQuestion } from '../../ui/confirmBuy.ts';
 import { el } from '../../ui/dom.ts';
@@ -14,7 +14,10 @@ import type { Panels } from '../../ui/panels.ts';
 import { rarityNameEl } from '../../ui/rarityName.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
+import { browserStorage } from '../../api/saveStorage.ts';
+import { prefixedStorage } from '../core/storage3d.ts';
 import { bagBait, refreshBagBait, setBagBait } from '../game/bagBait.ts';
+import { isFavourite, META_KEY, parseMeta } from '../game/inventoryMeta3d.ts';
 import './fishmonger3d.css';
 
 export interface FishmongerPanelHooks {
@@ -41,6 +44,7 @@ export function saleQuestion(r: FishRow, qty: number): BuyQuestion {
   const price = qty * r.price;
   const base = { name: `${qty > 1 ? `${qty} × ` : ''}${r.name}`, price, yes: 'Sell' };
   if (qty <= r.qty - r.kept) return { ...base, title: 'Sell this fish?', detail: `${sizeWord(r)}, ${r.price} ${many(r.price, 'gem')} each.`, no: 'Not now' };
+  if (r.why === 'heart') return { ...base, title: 'Sell one you marked?', detail: `${sizeWord(r)}. You put a heart on this fish in your bag.`, no: 'Keep it', risky: true };
   if (r.why === 'rare') return { ...base, title: 'Sell a rare fish?', detail: `${sizeWord(r)}. You do not catch this one often.`, no: 'Keep it', risky: true };
   return { ...base, title: 'Sell your best one?', detail: `${sizeWord(r)}: the size of your record. The Fish Book keeps the record.`, no: 'Keep it', risky: true };
 }
@@ -59,7 +63,7 @@ export function tradeQuestions(t: FishTrade): BuyQuestion[] {
   const first: BuyQuestion = { title: rod ? 'Trade for this rod?' : 'Trade for this?', name, detail: `${t.gives}${rod ? ' It takes the place of your rod; its fittings stay.' : ' Works while you wear it.'}`, price: null, otherPrice: takesStar(t) ? `Drowned Star and ${costWords(t)}` : costWords(t), yes: 'Trade', no: 'Not now' };
   return takesStar(t) ? [
     { ...first, title: 'Put the star on a rod?', yes: 'Make it', no: 'Keep it', risky: true },
-    { title: 'Really use the star?', name, detail: 'The Drowned Star stays on this rod for good. You cannot take it off or sell it after.', price: null, otherPrice: 'Drowned Star', yes: 'Yes, make it', no: 'Keep it', risky: true },
+    { title: 'Really use the star?', name, detail: `The Drowned Star and ${costWords(t)} go into this rod for good. You cannot take them out or sell it after.`, price: null, otherPrice: first.otherPrice, yes: 'Yes, make it', no: 'Keep it', risky: true },
   ] : [first];
 }
 
@@ -106,7 +110,9 @@ export function setupFishmongerPanel(h: FishmongerPanelHooks) {
     gems = p.wallet.gems;
     who = { ...p, materials: bag as Player['materials'] };
     refreshBagBait(bag);
-    rows = fishRows({ ...p, materials: bag });
+    // The hearts are the bag's own marks on this device; read again each time, they can change while the counter is closed.
+    const marks = parseMeta(prefixedStorage(browserStorage()).get(META_KEY));
+    rows = keepHearted(fishRows({ ...p, materials: bag }), (id) => isFavourite(marks, id));
     if (picked) {
       const r = rows.find((x) => rowKey(x) === picked!.key);
       picked = r ? { key: picked.key, qty: Math.min(picked.qty, r.qty) } : null;
@@ -146,7 +152,7 @@ export function setupFishmongerPanel(h: FishmongerPanelHooks) {
     head.type = 'button';
     head.setAttribute('aria-expanded', String(on));
     const words = el('span', 'fm-words');
-    const note = r.why === 'record' ? 'Record, 1 kept' : r.why === 'rare' ? 'Rare, kept back' : '';
+    const note = r.why === 'record' ? 'Record, 1 kept' : r.why === 'rare' ? 'Rare, kept back' : r.why === 'heart' ? '♥ Kept' : '';
     words.append(rarityNameEl(r.name, r.rank), el('span', 'fm-sub', `${sizeWord(r)}${note ? ` · ${note}` : ''}`));
     head.append(picture(r.id, r.rank), words, el('span', 'fm-count', `×${r.qty}`), priceTag(r.price, undefined, 'gems', 'payGem'));
     head.addEventListener('click', () => {
@@ -188,7 +194,7 @@ export function setupFishmongerPanel(h: FishmongerPanelHooks) {
     const stay = rows.reduce((a, r) => a + r.kept, 0);
     void once(() => sell(lines, {
       title: 'Sell all these fish?', name: `${n} fish`, price: fishSaleGems(lines), yes: 'Sell', no: 'Not now',
-      detail: stay > 0 ? `${stay} ${many(stay, 'fish stays', 'fish stay')} in your bag: rare ones and your record size.` : 'Everything in the list.',
+      detail: stay > 0 ? `${stay} ${many(stay, 'fish stays', 'fish stay')} in your bag: rare ones, your record size and what you marked with a heart.` : 'Everything in the list.',
       image: materialIconUrl(lines[0]!.id as MaterialId),
     }, false));
   }

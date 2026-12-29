@@ -6,6 +6,7 @@ import { REALM_GEN_WORLD, WORLD_CHARS_MAX, WORLD_LOCK_GEMS, WORLD_LOCK_ID, WORLD
 import { cleanDisplayName } from './clothing.ts';
 import type { GainList } from './gains.ts';
 import type { GameState } from './gameState.ts';
+import { addSizes } from './fishMarket.ts';
 import { applyChange } from './ledger.ts';
 import { isMaterialId } from './materials.ts';
 import { publicNameAllowed } from './net/chatFilter.ts';
@@ -21,7 +22,7 @@ import { placeCellOf, type Face } from './realm/target.ts';
 import { realmRegrowMs, realmTreeTrunkAt } from './realm/trees.ts';
 import type { RealmBody } from './realm/walk.ts';
 import { worldById, type OwnWorld, type WorldsState } from './realm/worldState.ts';
-import type { MaterialId } from './types.ts';
+import type { FishSizeCount, MaterialId } from './types.ts';
 
 export type WorldProblem =
   | RealmProblem
@@ -153,6 +154,18 @@ export function worldReturns(realm: RealmState): WorldItems {
   return out as WorldItems;
 }
 
+/** The sizes of the fish among worldReturns, in the pond or lying about. */
+function worldFishSizes(realm: RealmState): Record<string, FishSizeCount> {
+  const out: Record<string, FishSizeCount> = {};
+  const add = (id: string, s: FishSizeCount | undefined): void => {
+    const sum = addSizes(out[id], s);
+    if (sum) out[id] = sum;
+  };
+  for (const [cell, fish] of Object.entries(realm.pondStock ?? {})) for (const f of fish) add(f, realm.pondSizes?.[`${cell}|${f}`]);
+  for (const d of realm.drops) add(d.item, d.fishSizes);
+  return out;
+}
+
 // ---------- the screen ----------
 
 function cardOf(w: OwnWorld, here: number): WorldCard {
@@ -200,7 +213,7 @@ export function seekWorld(state: GameState, offerId: string, replace: boolean, a
   let next = state;
   const returned = worlds.wild ? worldReturns(worlds.wild.realm) : {};
   if (Object.keys(returned).length > 0) {
-    const back = applyChange(state, { reason: 'world_return', materials: returned, note: `world ${worlds.wild!.id}` }, at);
+    const back = applyChange(state, { reason: 'world_return', materials: returned, fishSizes: worldFishSizes(worlds.wild!.realm), note: `world ${worlds.wild!.id}` }, at);
     if (!back) return refuse('no_world'); // cannot happen (only gains): never throw a world away without its things
     next = back;
   }

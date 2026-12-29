@@ -21,7 +21,7 @@ import {
 } from './config.ts';
 import { gemStacks } from './gemStacks.ts';
 import { rankOf } from './ranks.ts';
-import type { Point, Rank } from './types.ts';
+import type { FishSizeCount, Point, Rank } from './types.ts';
 
 /** 'pop' = flying out on the arc, 'rest' = lying still, 'magnet' = flying to the avatar. */
 export type DropState = 'pop' | 'rest' | 'magnet';
@@ -50,6 +50,8 @@ export interface Drop {
 export interface DropItem {
   item: string;
   qty: number;
+  /** Fish out of the bag: how many are small, large, huge. */
+  fishSizes?: FishSizeCount;
   rank?: Rank;
 }
 

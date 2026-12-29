@@ -13,11 +13,12 @@ import { inRooms, kitchenRoomIds } from './workRooms.ts';
 import { chopSavedMs } from './chopping.ts';
 import { prepBonus } from './kitchen.ts';
 import type { GameState } from './gameState.ts';
+import { sizesGone } from './fishMarket.ts';
 import { applyChange } from './ledger.ts';
 import { knowsRecipe } from './recipeKnown.ts';
 import { grantXp } from './xp.ts';
 import { FOOD_TYPES, getFoodType, isFoodId, type FoodType } from './materials.ts';
-import type { FoodId, FurnitureItem, MaterialId } from './types.ts';
+import type { FishSizeCount, FoodId, FurnitureItem, MaterialId } from './types.ts';
 
 export { FOOD_TYPES };
 
@@ -31,6 +32,8 @@ export interface Cook {
   readyAt: number;
   /** STIR THE PAN: this batch was stirred well (once per batch). Missing = not stirred (also every batch of an older save). */
   stirred?: true;
+  /** The sizes of the fish in the pan, for when the stove is gone before it is done (missing = medium). */
+  fishSizes?: Record<string, FishSizeCount>;
 }
 
 /** How long one batch of a recipe takes, ms: its own cookMs, else the default for its rank. */
@@ -109,7 +112,8 @@ export function startCook(state: GameState, stoveUid: number, food: string, qty:
   for (const [id, n] of Object.entries(kept)) used[id as MaterialId] = (used[id as MaterialId] ?? 0) + n;
   const paid = applyChange(state, { reason: 'cook', materials: used, note: `cooking ${qty} x ${food}` }, at);
   const bonus = prepBonus(state.items, state.rooms.find((r) => r.id === state.items.find((i) => i.uid === stoveUid)?.roomId), stoveUid, b);
-  return paid && withCooks(paid, [...paid.tavern.cooks, { stoveUid, food, qty, ...(bonus > 0 ? { bonus } : {}), readyAt: at + cookMs(type, b) - chopSavedMs(state, stoveUid, food, cuts) }]);
+  const fishSizes = paid && sizesGone(state.player, paid.player);
+  return paid && withCooks(paid, [...paid.tavern.cooks, { stoveUid, food, qty, ...(fishSizes ? { fishSizes } : {}), ...(bonus > 0 ? { bonus } : {}), readyAt: at + cookMs(type, b) - chopSavedMs(state, stoveUid, food, cuts) }]);
 }
 
 /** How far the spoon went round after `heldMs` of holding: 0..STIR_MAX_TURN, 1 = one full turn. */
@@ -165,7 +169,7 @@ export function returnOrphanCooks(state: GameState, at: number): GameState {
   for (const cook of state.tavern.cooks) {
     if (state.items.some((i) => i.uid === cook.stoveUid)) continue;
     const inputs = batchInputs(getFoodType(cook.food), cook.qty);
-    const r = applyChange(next, { reason: 'cook', materials: inputs, notFound: inputs, note: `stove gone: ${cook.food}` }, at);
+    const r = applyChange(next, { reason: 'cook', materials: inputs, notFound: inputs, ...(cook.fishSizes ? { fishSizes: cook.fishSizes } : {}), note: `stove gone: ${cook.food}` }, at);
     if (r) next = withCooks(r, r.tavern.cooks.filter((c) => c.stoveUid !== cook.stoveUid));
   }
   return next;

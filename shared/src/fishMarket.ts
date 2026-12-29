@@ -90,6 +90,30 @@ export function spendSmallest(p: Sized, id: string, n: number): Player['fishSize
   return withSizes(p.fishSizes, id, s);
 }
 
+/** Which sizes left the bag between two moments, by kind (undefined = none but medium). Whoever holds the fish now keeps this, for the way back. */
+export function sizesGone(before: Sized, after: Sized): Player['fishSizes'] {
+  let out: Player['fishSizes'];
+  for (const id of Object.keys(before.fishSizes ?? {})) {
+    const [b, a] = [fishStock(before, id), fishStock(after, id)];
+    out = withSizes(out, id, { small: Math.max(0, b.small - a.small), medium: 0, large: Math.max(0, b.large - a.large), huge: Math.max(0, b.huge - a.huge) });
+  }
+  return out;
+}
+
+/** Two piles of one kind together (undefined = all medium). */
+export function addSizes(a: FishSizeCount | null | undefined, b: FishSizeCount | null | undefined): FishSizeCount | undefined {
+  if (!a || !b) return a ?? b ?? undefined;
+  return { small: whole(a.small) + whole(b.small), large: whole(a.large) + whole(b.large), huge: whole(a.huge) + whole(b.huge) };
+}
+
+/** The sizes after `n` fish of a kind came back into the bag, `came` of them not medium. `p` = before they came. */
+export function returnSizes(p: Sized, id: string, n: number, came: FishSizeCount): Player['fishSizes'] {
+  const back = fishStock({ materials: { [id]: n }, fishSizes: { [id]: came } }, id);
+  const s = fishStock(p, id);
+  for (const k of FISH_SIZES) s[k] += back[k];
+  return withSizes(p.fishSizes, id, s);
+}
+
 /** The sizes after a catch of `cm` (`after` = the player with the fish already in the bag). */
 export function noteCaughtSize(after: Player, before: Player, id: string, cm: number): Player {
   const f = fishOf(id);
@@ -111,7 +135,7 @@ export interface FishRow {
   price: number;
   /** How many of these 'sell all' leaves in the bag, and why. */
   kept: number;
-  why?: 'record' | 'rare';
+  why?: 'record' | 'rare' | 'heart';
 }
 
 /** Everything the counter buys now, best paid first. */
@@ -139,6 +163,9 @@ export interface FishLine {
   qty: number;
 }
 export const fishSaleGems = (lines: readonly FishLine[]): number => lines.reduce((n, l) => n + l.qty * fishPrice(l.id, l.size), 0);
+
+/** The rows with the player's own hearts (Kept in the bag, a mark of this device): all of those are kept back, whatever their rank or size. */
+export const keepHearted = (rows: readonly FishRow[], hearted: (id: string) => boolean): FishRow[] => rows.map((r) => (hearted(r.id) ? { ...r, kept: r.qty, why: 'heart' } : r));
 
 /** 'Sell all': every fish that is not kept back. */
 export const sellAllLines = (rows: readonly FishRow[]): FishLine[] => rows.filter((r) => r.qty > r.kept).map((r) => ({ id: r.id, size: r.size, qty: r.qty - r.kept }));

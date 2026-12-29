@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyChange, bankCatch, baitOffers, baitOk, buyBait, createNewPlayer, FISH_TYPES, fishPrice, fishRows, fishSaleGems, fishSizeOf, fishStock, getCatchType, newFishSession, sellAllLines, sellFish, SHOP_BAITS, type FishSession, type GameState } from './index.ts';
+import { applyChange, bankCatch, baitOffers, baitOk, buyBait, createNewPlayer, FISH_TYPES, fishPrice, fishRows, fishSaleGems, fishSizeOf, fishStock, getCatchType, keepHearted, newFishSession, sellAllLines, sellFish, SHOP_BAITS, type FishSession, type GameState } from './index.ts';
 import { rollCm } from './fishing.ts';
 import { FOOD_TYPES } from './materials.ts';
 import { seededRng } from './rng.ts';
@@ -100,5 +100,16 @@ describe('the fishmonger', () => {
     expect(mean(1)).toBeGreaterThan(mean(0) + 1);
     expect(fishSizeOf(f, f.minCm!)).toBe('small');
     expect(fishSizeOf(f, f.maxCm!)).toBe('huge');
+  });
+});
+
+describe('hearts', () => {
+  it("'Sell all' leaves every fish with a heart, common ones too, and only asked for by name they go", () => {
+    let s = applyChange(createNewPlayer(undefined, 1_000), { reason: 'debug', materials: { mudfin: 5, old_king_barbel: 1 } }, 1_100)!;
+    s = { ...s, player: { ...s.player, fishSizes: { mudfin: { small: 2, large: 0, huge: 0 } } } };
+    const rows = keepHearted(fishRows(s.player), (id) => id === 'mudfin');
+    expect(rows.filter((r) => r.id === 'mudfin').map((r) => [r.kept, r.why])).toEqual([[3, 'heart'], [2, 'heart']]);
+    expect(sellAllLines(rows).some((l) => l.id === 'mudfin')).toBe(false);
+    expect(sellAllLines(keepHearted(fishRows(s.player), () => false))).toEqual(sellAllLines(fishRows(s.player)));
   });
 });
