@@ -1,7 +1,7 @@
-// FLOORS TO CHOOSE FROM (29 Dec, round 4): the garden floor made better (0 = as he saw it, 1 = improved) and three new crypt floors beside the old one. A trial only: nothing
+// FLOORS TO CHOOSE FROM (29 Dec, round 5): the garden floor made better (0 = as he saw it, 1 = improved) and the live crypt floor polished (0 = as it is). A trial only: nothing
 // in the game uses this file. e2e/tools/style-choice.mjs lays them in the running game. The picked ones move to room/stylePaints.ts, then this file goes.
-import { softNoise, tileHash } from '../fx/surfaceTiles.ts';
-import { cracks, layRandom, list, mod, type Paint, pick, rgb, Sheet, slab } from '../room/stylePaints.ts';
+import { flagsField, GAP, softNoise, tileHash } from '../fx/surfaceTiles.ts';
+import { cracks, list, mod, type Paint, pick, rgb, Sheet } from '../room/stylePaints.ts';
 
 const gardenOld: Paint = (g, _r, _c, n) => {
   const s = new Sheet(n);
@@ -101,79 +101,69 @@ const gardenNew: Paint = (g, _r, _c, n) => {
   s.draw(g);
 };
 
-// ---- CRYPT ---- What the picked floors share: one material that reads at once, stones of two cells and more, tones close together, thin quiet joints.
-const cryptA: Paint = (g, _r, _c, n) => {
-  // Grave slabs: long pale-blue stones side by side, each with a plain worn border cut into it, as on the floor of an old vault. Nothing is written on them.
-  const s = new Sheet(n, rgb('#696975'));
-  const stone = list('#9a9ba8 #a2a2ad #9394a3 #9c98a5');
-  const rows = [[5, 3, 4, 4], [4, 5, 4, 3], [3, 4, 5, 4], [4, 4, 3, 5]];
-  for (let r = 0; r < 8; r++) {
-    let x0 = [0, 2, 5, 2, 4, 2, 4, 6][r]! * 32;
-    for (const [i, long] of rows[(r * 3) % 4]!.entries()) {
-      const [y0, W] = [r * 64, long * 32];
-      slab(s, x0 + 1, y0 + 1, W - 2, 62, pick(stone, r, i, 82), r * 4 + i + 3000, { round: 3, rough: 1, cloud: 0.03, rim: 0.1 });
-      // Every third stone or so has its border: a shallow groove, worn soft.
-      if (tileHash(r, i, 83) < 0.38) for (let y = 9; y <= 54; y++) for (let x = 9; x <= W - 10; x++) {
-        const e = Math.min(x - 9, W - 10 - x, y - 9, 54 - y);
-        if (e < 4 && (e < 3 || (x - 9 === e || y - 9 === e))) s.mul(x0 + x, y0 + y, e === 3 ? 1.08 : e === 0 ? 0.9 : 0.86);
-      }
-      x0 += W;
-    }
-  }
-  s.draw(g);
-};
-const cryptB: Paint = (g, _r, _c, n) => {
-  // Basalt: the floor of a cave the crypt was cut into. Great six-sided stones, blue-grey, fitted by nature, worn smooth.
+// ---- CRYPT ---- He likes the floor as it is (29 Dec): the same stones on the same places, only finished better.
+const cryptPolished: Paint = (g, _r, _c, n) => {
+  // The live flags (styleLooks.ts flagstones, 256 px) painted twice as fine: 64 px a cell. The stepped corners become round ones, every stone gets one clear
+  // tone, a lit rim and a shaded foot that follow its shape; the joint lies deep. The scratch across every stone becomes a soft hollow on some.
   const s = new Sheet(n);
-  const [W, H] = [n / 7, n / 8];
-  const joint = rgb('#54586a');
-  const stone = list('#7d8395 #848a9a #767d90 #888d9c #7a8093');
-  const at = (i: number, j: number): [number, number] => {
-    const [a, b] = [mod(i, 7), mod(j, 8)];
-    return [(i + 0.5 + (mod(j, 2) ? 0.5 : 0) + (tileHash(a, b, 86) - 0.5) * 0.17) * W, (j + 0.5 + (tileHash(a, b, 87) - 0.5) * 0.17) * H];
+  const f = flagsField(256, 256, 21, 32, 4);
+  // How much stone lies around a pixel (0..1). A small look round rounds the stepped corners and keeps the joint as wide as it was (over a half = stone);
+  // a wider one gives the slope of the edge.
+  const blur = (from: Float32Array, r: number): Float32Array => {
+    let near = from;
+    for (const [step, line] of [[1, n], [n, 1], [1, n], [n, 1]] as const) { // along the rows, then the columns, twice; a running sum
+      const next = new Float32Array(n * n);
+      for (let l = 0; l < n; l++) {
+        let sum = 0;
+        for (let o = -r; o <= r; o++) sum += near[l * line + mod(o, n) * step]!;
+        for (let i = 0; i < n; i++) {
+          next[l * line + i * step] = sum / (2 * r + 1);
+          sum += near[l * line + ((i + r + 1) % n) * step]! - near[l * line + ((i - r + n) % n) * step]!;
+        }
+      }
+      near = next;
+    }
+    return near;
   };
-  s.each((x, y) => {
-    const [ci, cj] = [Math.floor(x / W), Math.floor(y / H)];
-    let [best, bi, bj, bx, by] = [1e9, 0, 0, 0, 0];
-    for (let j = cj - 1; j <= cj + 1; j++) for (let i = ci - 1; i <= ci + 1; i++) {
-      const [px, py] = at(i, j);
-      const d = (x - px) ** 2 + (y - py) ** 2;
-      if (d < best) [best, bi, bj, bx, by] = [d, i, j, px, py];
+  const part = new Float32Array(n * n);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) part[y * n + x] = f.part[Math.floor((y * 256) / n) * 256 + Math.floor((x * 256) / n)] === GAP ? 0 : 1;
+  const near = blur(part, 1);
+  const wide = blur(near.map((v) => (v > 0.5 ? 1 : 0)), 2);
+  const on = (x: number, y: number): boolean => near[mod(y, n) * n + mod(x, n)]! > 0.5;
+  const at = (x: number, y: number): number => wide[mod(y, n) * n + mod(x, n)]!;
+  // Which stone a pixel belongs to.
+  const id = new Int16Array(n * n).fill(-1);
+  const todo: number[] = [];
+  let count = 0;
+  for (let i = 0; i < n * n; i++) {
+    if (near[i]! <= 0.5 || id[i]! >= 0) continue;
+    id[i] = count;
+    todo.push(i);
+    while (todo.length) {
+      const p = todo.pop()!;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const q = mod(Math.floor(p / n) + dy, n) * n + mod((p % n) + dx, n);
+        if (near[q]! > 0.5 && id[q]! < 0) { id[q] = count; todo.push(q); }
+      }
     }
-    let e = 99; // how far the nearest side is, and on which side the light falls
-    let lit = 0;
-    for (let j = bj - 1; j <= bj + 1; j++) for (let i = bi - 1; i <= bi + 1; i++) {
-      if (i === bi && j === bj) continue;
-      const [px, py] = at(i, j);
-      const l = Math.hypot(px - bx, py - by);
-      const d = ((x - px) ** 2 + (y - py) ** 2 - best) / (2 * l);
-      if (d < e) { e = d; lit = -(px - bx + py - by) / l; }
-    }
-    const v = softNoise(x, y, n, n, 32, 88) * 0.65 + softNoise(x, y, n, n, 8, 89) * 0.35;
-    if (e < 1.1) return s.put(x, y, joint);
-    s.put(x, y, pick(stone, mod(bi, 7), mod(bj, 8), 90), e < 3 ? 1 + lit * 0.13 : v > 0.6 ? 1.035 : v < 0.38 ? 0.965 : 1);
-  });
-  s.draw(g);
-};
-const cryptC: Paint = (g, _r, _c, n) => {
-  // The damp vault: big square-cut stones, warm grey, and soft moss that comes up out of the joints in a few corners and leaves the rest clean.
-  const s = new Sheet(n, rgb('#5f615c'));
-  const stone = list('#a19c98 #a9a39c #989592 #a49d9d');
-  const moss = list('#6d7d58 #788861 #63734f');
-  const near = new Uint8Array(n * n);
-  for (const [i, j, w, h, id] of layRandom(16, 1769, [[4, 3], [3, 3], [2, 3], [3, 2], [3, 3]])) {
-    const [x0, y0, W, H] = [i * 32, j * 32, w * 32, h * 32];
-    slab(s, x0 + 1, y0 + 1, W - 2, H - 2, pick(stone, id, 91), id + 4000, { round: 4, rough: 1.2, cloud: 0.03, rim: 0.11 });
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) near[mod(y0 + y, n) * n + mod(x0 + x, n)] = Math.min(x, y, W - 1 - x, H - 1 - y, 60);
+    count++;
   }
+  const stone = list('#5f6272 #666977 #575b6b #646270 #5b616e #6d6f7a');
+  const joint = rgb('#323341');
   s.each((x, y) => {
-    const wet = softNoise(x, y, n, n, 128, 92) * 0.7 + softNoise(x, y, n, n, 32, 93) * 0.3;
-    const reach = (wet - 0.5) * 24 + (softNoise(x, y, n, n, 8, 94) - 0.5) * 7;
-    const e = near[y * n + x]!;
-    if (wet > 0.5 && e < reach) s.put(x, y, pick(moss, x >> 1, y >> 1, 95), e > reach - 1.2 ? 0.88 : 1);
+    const me = id[y * n + x]!;
+    const e = at(x, y);
+    if (me < 0) return s.put(x, y, joint, on(x - 2, y - 2) ? 0.8 : 1.04);
+    const [dx, dy] = [at(x + 2, y) - at(x - 2, y), at(x, y + 2) - at(x, y - 2)];
+    const lit = (dx + dy) / (Math.hypot(dx, dy) + 0.02) / 1.42;
+    const v = softNoise(x, y, n, n, 32, 102 + (me % 5)) * 0.65 + softNoise(x, y, n, n, 64, 103) * 0.35;
+    const face = tileHash(me, 104) > 0.6 && v < 0.44 ? 0.93 : v > 0.62 ? 1.05 : 1;
+    s.put(x, y, pick(stone, me, 101), e < 0.8 ? 1.02 + lit * 0.24 : e < 0.985 ? face * (1 + lit * 0.09) : face);
   });
   s.draw(g);
 };
 
 /** Per floor style: its trials; null = the floor as it is in the game now. */
-export const TRIALS: Record<string, readonly (Paint | null)[]> = { garden_pavers: [gardenOld, gardenNew], crypt_flagstones: [null, cryptA, cryptB, cryptC] };
+export const TRIALS: Record<string, readonly (Paint | null)[]> = { garden_pavers: [gardenOld, gardenNew], crypt_flagstones: [null, cryptPolished] };
+/** Trials painted finer than the usual 32 px a cell. */
+export const FINE: Record<string, number> = { crypt_flagstones: 64 };

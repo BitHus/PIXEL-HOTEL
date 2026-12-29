@@ -79,7 +79,7 @@ function board(s: Sheet, x0: number, y0: number, len: number, wide: number, c: R
 // four came out (garden pavers and crypt flags still wait and keep their old look, styleLooks.ts): big parts, tones close together, quiet joints. They have a sheet of 512 px (16 cells), so no room shows the repeat.
 
 /** Slabs of whole units (`sizes` in units, a size named twice comes twice as often) that fill a sheet wrapping on all sides: [x, y, w, h, number]. */
-export function layRandom(cells: number, seed: number, sizes: readonly (readonly [number, number])[]): [number, number, number, number, number][] {
+function layRandom(cells: number, seed: number, sizes: readonly (readonly [number, number])[]): [number, number, number, number, number][] {
   const used = new Uint8Array(cells * cells);
   const out: [number, number, number, number, number][] = [];
   const free = (i: number, j: number, w: number, h: number): boolean => {
