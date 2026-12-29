@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DRINK_TYPES, FOOD_TYPES } from './materials.ts';
-import { PAIRINGS, foundPairings, pairingAtTable, pairingKey, pairingOf, recordPairing } from './pairings.ts';
+import { PAIRINGS, foundPairings, markPaired, pairingAtTable, pairingKey, pairingOf, recordPairing } from './pairings.ts';
 
 describe('found pairings (GP3-10, Player.seen)', () => {
   it('key is pairing:<drink>+<dish> and found pairs come back in list order', () => {
@@ -37,5 +37,12 @@ describe('pairings (GP3-10)', () => {
     const st = { tavern: { guests: [g(-1, -1, 'root_ale', 'eat'), g(-2, -1, '', 'order'), g(-3, -3, 'roasted_turnip', 'eat')] } } as never;
     expect(pairingAtTable(st, -2, 'roasted_turnip')?.drink).toBe('root_ale');
     expect(pairingAtTable(st, -3, 'roasted_turnip')).toBeNull();
+  });
+  it('keeps the mark on an order copy without adding anything to the save', () => {
+    const order = { item: 'root_ale', price: 9, coins: 9 } as const;
+    const copy = { ...markPaired(order) };
+    expect(JSON.stringify(copy)).toBe(JSON.stringify(order));
+    const guests = [{ id: -1, groupId: -1, phase: 'eat', order: copy }, { id: -2, groupId: -1 }];
+    expect(pairingAtTable({ tavern: { guests } } as never, -2, 'potato_stew')).toBeNull();
   });
 });

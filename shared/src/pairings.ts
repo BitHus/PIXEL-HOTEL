@@ -2,6 +2,7 @@
 // adds a small renown. The second plate or mug can earn a gem within the house cap. A fixed list; order does not matter.
 import { menuFamily } from './houseBonus.ts';
 import type { GameState } from './gameState.ts';
+import type { GuestOrder } from './tavern.ts';
 import { addSeen } from './seen.ts';
 import type { SeenMap } from './types.ts';
 
@@ -35,16 +36,28 @@ export function pairingOf(a: string, b: string): { drink: string; dish: string }
   return PAIRINGS.find((p) => (p.drink === a && p.dish === b) || (p.drink === b && p.dish === a)) ?? null;
 }
 
-/** The pairing a guest's new item makes with what the rest of its group is eating now (or null). */
-export function pairingAtTable(state: Pick<GameState, 'tavern'>, guestId: number, item: string): { drink: string; dish: string } | null {
+// Object spreads retain the mark, JSON does not. On load, catch-up clears eating guests.
+const paired = Symbol('paired');
+export function markPaired(order: GuestOrder): GuestOrder {
+  const marked = { ...order, [paired]: true };
+  return marked;
+}
+
+/** Find one unused order in this group and keep its owner for delivery. */
+export function pairingMatchAtTable(state: Pick<GameState, 'tavern'>, guestId: number, item: string) {
   const me = state.tavern.guests.find((g) => g.id === guestId);
-  if (!me) return null;
+  if (!me || (me.order && paired in me.order)) return null;
   for (const g of state.tavern.guests) {
     if (g.id === guestId || g.groupId !== me.groupId || g.phase !== 'eat' || !g.order) continue;
-    const p = pairingOf(g.order.item, item);
-    if (p) return p;
+    if (paired in g.order) continue;
+    const pairing = pairingOf(g.order.item, item);
+    if (pairing) return { pairing, partnerId: g.id };
   }
   return null;
+}
+
+export function pairingAtTable(state: Pick<GameState, 'tavern'>, guestId: number, item: string) {
+  return pairingMatchAtTable(state, guestId, item)?.pairing ?? null;
 }
 
 /** The Player.seen key of a pairing (no SAVE bump: the same keys as errands). The count = times served. */

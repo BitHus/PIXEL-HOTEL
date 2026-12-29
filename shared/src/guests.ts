@@ -145,7 +145,7 @@ import { askHint, favouriteSeat, noteRequestServed, regularLook, requestDue, req
 import type { FurnitureItem, MaterialId, Player, Point, Reaction, Rng, SeenMap } from './types.ts';
 import { isRiddleGuest, makeRiddle, riddleOpen } from './riddle.ts';
 import { noteDelivery } from './wholeRound.ts';
-import { PAIRING_RENOWN, pairingAtTable, recordPairing } from './pairings.ts';
+import { PAIRING_RENOWN, markPaired, pairingMatchAtTable, recordPairing } from './pairings.ts';
 import { grantEarnedHats } from './hats.ts';
 import { isSeen, recordServed } from './seen.ts';
 import { applyChange } from './ledger.ts';
@@ -381,7 +381,8 @@ export function deliverOrder(state: GameState, rng: Rng, guestId: number, at = 0
   const hold = taken.mug;
   const tip = pourTip(hold.perfect === true, guest.order?.price ?? 0);
   const perfect = hold.perfect === true;
-  const pairing = pairingAtTable(state, guest.id, hold.item);
+  const match = pairingMatchAtTable(state, guest.id, hold.item);
+  const pairing = match?.pairing;
   let order = guest.order ? { ...guest.order, coins: guest.order.coins + tip, ...(tip > 0 ? { tip } : {}), ...(perfect ? { perfect: true } : {}) } : null;
   if (pairing && order) {
     // Paid once, on delivery of the second item. Keep the perfect pour separate.
@@ -389,6 +390,7 @@ export function deliverOrder(state: GameState, rng: Rng, guestId: number, at = 0
     const room = houseBonusCap(order.price) - extra.menu - extra.seat - (extra.regular ?? 0);
     const bonus = Math.min(PAIRING_GEMS, room);
     if (bonus > 0) order = { ...order, coins: order.coins + bonus, extra: { ...extra, menu: extra.menu + bonus } };
+    order = markPaired(order);
   }
   // The roll stays for the first guest too, so the rng streams do not shift.
   const rolled = Math.round(between(rng, GUEST_EAT_MIN_MS, GUEST_EAT_MAX_MS) * companyStay(state, guest));
@@ -398,7 +400,10 @@ export function deliverOrder(state: GameState, rng: Rng, guestId: number, at = 0
   const served0 = withTavern(state, {
     tray: taken.tray,
     serveQueue: state.tavern.serveQueue.filter(id => id !== guestId),
-    guests: state.tavern.guests.map((g) => (g.id === guest.id ? eating : g)),
+    guests: state.tavern.guests.map((g) => {
+      if (g.id === guest.id) return eating;
+      return g.id === match?.partnerId && g.order ? { ...g, order: markPaired(g.order) } : g;
+    }),
   });
   // K1 slice 4: every guest served gives renown.
   // 2.7: a running night counts what was handed over (the best seller line).
@@ -1192,8 +1197,13 @@ export function catchUpTavern(state: GameState, w: TavernWorld, at: number, rng:
     for (const seat of picks ?? []) {
       const c = newGuest(id--, first, rng, seat, seat);
       const offered = menuOffers(s);
-      const craved = activeCravings(s.tavern.renown, state.tavern.updatedAt + t, s.player); // the week the guest came in
-      const choice = chooseCraved(tasteOffers(offered, rng, bonusesOf(s.player)), craved, rampOn ? Math.max(c.tolerance, MENU_FACE_TOLERANCE) : c.tolerance, rng);
+      const arrival = state.tavern.updatedAt + t;
+      const craved = activeCravings(s.tavern.renown, arrival, s.player);
+      const preference = firstGuestsPatient(s.player.seen, s.tavern.renown)
+        ? null : guestPreference(c, offered, (picks?.length ?? 0) > 1, arrival);
+      const tol = rampOn ? Math.max(c.tolerance, MENU_FACE_TOLERANCE) : c.tolerance;
+      const wish = preference ? chooseOrder(preference.offers, tol, rng) : null;
+      const choice = wish?.order ? wish : chooseCraved(tasteOffers(offered, rng, bonusesOf(s.player)), craved, tol, rng);
       const taken = choice?.order ? reserve(s, choice.order.id, at) : null;
       if (!choice?.order || !taken) continue;
       const o = choice.order;

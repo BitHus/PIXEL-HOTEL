@@ -1,0 +1,1 @@
+- 29 Dec (local). Replanting skips blocked spots, each order pairs once, and guests keep their preferences while you are away.
