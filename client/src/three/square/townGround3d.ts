@@ -5,7 +5,7 @@
 // dark contact shadow under every house, stall, tree and prop. Midwinter: drifts on the grass, trodden earth on the paths. The ground MESH is the
 // town's rectangle with the canal cut out (the water lies lower, townCanal3d.ts). 0 triangles, 0 draw calls more. Looks only, no rules.
 import * as THREE from 'three';
-import { fountainRect, isCanalWater, STALL_D, STALL_W, STALLS, TOWN, type HouseFront, type PaletteName, type TownBuilding, type TownGroundAt } from '@pixel-hotel/shared';
+import { fountainRect, isCanalWater, SQUARE_HOTEL_DOOR, STALL_D, STALL_W, STALLS, TOWN, type HouseFront, type PaletteName, type TownBuilding, type TownGroundAt } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
 import { between, blob, COBBLE_GREY, cobble, paintCobbles, paintFlags, paintFoot, paintGrass, paintPaths, paintSnow, paintSpot, pavingStone, tuft, windingLine, type G, type Line } from '../nature/groundPaint.ts';
@@ -58,6 +58,13 @@ export function trodden(buildings: readonly TownBuilding[] = TOWN.buildings): { 
 /** The ways you walk most, laid with flat stones: from the plaza to the castle gate, the south arch, the bridge, the east road and your tavern. The other
  * streets stay trodden earth. */
 export const FLAGGED: ReadonlySet<string> = new Set(['castle_walk', 'gate_street', 'bridge_street', 'fair_road', 'tap_lane']);
+
+/** THE FORECOURT (29 Dec): one strip of flat stones along the castle, from the hotel's corner past the right gate tower, so no grass shows between the
+ * paving, the door steps and the towers' feet. It follows the gate and the hotel door of the data. */
+export const FORECOURT: { pts: Line; w: number } = {
+  pts: [[SQUARE_HOTEL_DOOR.col + SQUARE_HOTEL_DOOR.w / 2 - 2.7, 0.25], [(TOWN.exits.find((e) => e.id === 'north')?.col ?? 24) + 3.7, 0.25]],
+  w: 1.9,
+};
 
 /** How far a point is from a line, in cells. */
 function lineDist(line: Line, x: number, y: number): number {
@@ -263,10 +270,10 @@ export function townGroundTexture(cols: number, rows: number, dress: GroundDress
   paintGrass(g, cols, rows, PX, { snow });
   if (snow) paintSnow(g, cols, rows, PX, 1); // no thawed spots: they read as dark holes in the square (27 DEC)
   const little = trodden();
-  paintPaths(g, [...TOWN.streets.map((s) => ({ pts: s.pts, w: s.w + 0.25 })), ...little, ...(dress.paths ?? [])], PX, { snow, taupe: true });
+  paintPaths(g, [...TOWN.streets.map((s) => ({ pts: s.pts, w: s.w + 0.25 })), ...little, FORECOURT, ...(dress.paths ?? [])], PX, { snow, taupe: true });
   if (snow) paintTroddenSnow(g, TOWN.streets.filter((s) => !FLAGGED.has(s.id)).map((s) => windingLine(s.pts)));
   for (const [i, t] of little.slice(0, TOWN.buildings.length).entries()) stepStones(g, t.pts, snow, i);
-  flagWays(g, [...TOWN.streets.filter((s) => FLAGGED.has(s.id)), ...(dress.paths ?? [])], snow);
+  flagWays(g, [...TOWN.streets.filter((s) => FLAGGED.has(s.id)), FORECOURT, ...(dress.paths ?? [])], snow);
   stallFloors(g, PX, snow);
   plaza(g, snow);
   decks(g);

@@ -16,6 +16,7 @@ import { U } from '../kit.ts';
 import { squareFestival } from './squareFestival3d.ts';
 import { castleBraziers } from './castleFront3d.ts';
 import { bakedGlow } from './squareBake.ts';
+import { nearCut } from '../nature/paint3d.ts';
 import { POST_LAMP } from './stallKit3d.ts';
 import { outskirtHouses } from './townOutskirts.ts';
 import { ringOn } from './outerRing3d.ts';
@@ -181,6 +182,9 @@ export interface TownNight {
  * unlit amber glass by day, the Midwinter bulbs still read as colour. */
 export const GLOW_DAY_SHARE = 0.5;
 
+/** Under this height of the sinking castle side its torches are out of sight, and so is their light. */
+export const TORCH_SINK = 2.4;
+
 /** MW1: how dark the square shows right now (0 day .. 1 night), null while no square is open. squareWorld3d.ts gives it to the water. */
 let shownDark: number | null = null;
 export const townDarkNow = (): number | null => shownDark;
@@ -249,6 +253,20 @@ export function createTownNight(parent: THREE.Object3D, scene: SquareScene, w: n
     for (const hi of dirty) (meshes[hi]!.geometry.getAttribute('color') as THREE.BufferAttribute).needsUpdate = true;
   }
 
+  // 29 DEC: the light under the gate's torches goes out with them when the castle side sinks (squareWorld3d.ts hides the fires at this height).
+  const torches = halves.flatMap((list, hi) => list.map((p, qi) => ({ p, hi, qi })).filter((o) => o.p.kind === 'brazier'));
+  let torchesOn = true;
+  function paintTorches(on: boolean): void {
+    if (on === torchesOn) return;
+    torchesOn = on;
+    for (const o of torches) {
+      const tone = townPoolTone(o.p.rgb, on ? o.p.k : 0);
+      const col = meshes[o.hi]!.geometry.getAttribute('color') as THREE.BufferAttribute;
+      for (let q = 0; q < 4; q++) col.setXYZ(o.qi * 4 + q, tone[0], tone[1], tone[2]);
+      col.needsUpdate = true;
+    }
+  }
+
   // SQ6 HOUR GRADE (TOWN 10 DEC: its own piece, createHourGrade, so the town park grades by the same clock).
   const snow = squareFestival()?.snow ?? false;
   const grade = createHourGrade(parent, hour, snow);
@@ -281,6 +299,7 @@ export function createTownNight(parent: THREE.Object3D, scene: SquareScene, w: n
       }
       firstFrame = false;
       paintLamps(reduced);
+      paintTorches(nearCut() > TORCH_SINK);
       bakedGlow.color.setScalar(GLOW_DAY_SHARE + (1 - GLOW_DAY_SHARE) * dark);
       const flick = reduced ? 1 : 0.95 + 0.035 * Math.sin(t * 2.3) + 0.02 * Math.sin(t * 5.9 + 1);
       mat.opacity = Math.min(1, c.pools) * flick;

@@ -1,12 +1,14 @@
 // For the tests: an animal's file without its picture (node cannot decode it).
 import { readFileSync } from 'node:fs';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import type { BeastFile, BeastKind } from './beastRig.ts';
 
 export const beastBytes = (kind: BeastKind): Buffer => readFileSync(new URL(`../../assets/models/${kind}.glb`, import.meta.url));
 
-export function readBeast(kind: BeastKind): Promise<BeastFile> {
-  const b = beastBytes(kind);
+export const readBeast = (kind: BeastKind): Promise<BeastFile> => readPlainGlb(beastBytes(kind));
+
+/** Any model file, its pictures left out. */
+export function readPlainGlb(b: Buffer): Promise<GLTF> {
   const len = b.readUInt32LE(12);
   const j = JSON.parse(b.subarray(20, 20 + len).toString()) as Record<string, unknown>;
   for (const k of ['images', 'textures', 'extensionsUsed', 'extensionsRequired']) delete j[k];

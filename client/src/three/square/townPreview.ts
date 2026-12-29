@@ -49,6 +49,8 @@ async function main(): Promise<void> {
   setSquareFestival(festival);
   const world = buildSquareWorld(squareRoom());
   scene.add(world.group);
+  const { loadCastle } = await import('./castleModel3d.ts');
+  await (world.group.userData.castle as import('./castleModel3d.ts').CastleModel).arriveSlowly(await loadCastle());
   world.night?.(night); // WT1: the water's night look
   // SQ5: ?closed=1 shows the tavern front's board on CLOSED.
   const v = await api.getSquare();
@@ -78,6 +80,7 @@ async function main(): Promise<void> {
     for (let i = 0; i < frames; i++) {
       world.animate(i / 30);
       world.cutaway(g.x, g.z, 1 / 30);
+      world.cull?.(camera);
       stalls.update(1 / 30, i / 30);
       life.update(1 / 30, i / 30);
     }
