@@ -7,19 +7,19 @@
 import { grain, softNoise, tileHash } from '../fx/surfaceTiles.ts';
 
 type G = CanvasRenderingContext2D;
-type RGB = readonly [number, number, number];
-type Paint = (g: G, rnd: () => number, c: unknown, n: number) => void;
+export type RGB = readonly [number, number, number];
+export type Paint = (g: G, rnd: () => number, c: unknown, n: number) => void;
 
 /** How many texels a wall has per unit. */
 export const WALL_PX = 48;
 
-const rgb = (h: string): RGB => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-const list = (s: string): RGB[] => s.split(' ').map(rgb);
-const mod = (a: number, n: number): number => ((a % n) + n) % n;
-const pick = <T>(a: readonly T[], ...h: [number, number, number?]): T => a[Math.floor(tileHash(...h) * a.length)]!;
+export const rgb = (h: string): RGB => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+export const list = (s: string): RGB[] => s.split(' ').map(rgb);
+export const mod = (a: number, n: number): number => ((a % n) + n) % n;
+export const pick = <T>(a: readonly T[], ...h: [number, number, number?]): T => a[Math.floor(tileHash(...h) * a.length)]!;
 
 /** A square of pixels that wraps: put a colour, or make one lighter (k > 1) or darker (k < 1). */
-class Sheet {
+export class Sheet {
   readonly n: number;
   readonly d: Uint8ClampedArray;
   constructor(n: number, fill: RGB = [0, 0, 0]) {
@@ -67,7 +67,7 @@ function piece(s: Sheet, x0: number, y0: number, w: number, h: number, c: RGB, s
 }
 
 /** One board along x (`up` = standing), with grain, a knot, a lit edge and a shaded one. */
-function board(s: Sheet, x0: number, y0: number, len: number, wide: number, c: RGB, seed: number, up = false, soft = 1): void {
+export function board(s: Sheet, x0: number, y0: number, len: number, wide: number, c: RGB, seed: number, up = false, soft = 1): void {
   const at = (a: number, b: number, f: (x: number, y: number) => void): void => (up ? f(x0 + b, y0 + a) : f(x0 + a, y0 + b));
   for (let b = 0; b < wide; b++) for (let a = 0; a < len; a++) at(a, b, (x, y) => s.put(x, y, c, b === 0 ? 1.16 : b === wide - 1 ? 0.8 : 1));
   grain(null, 0, 0, len, wide, seed, (a, b, k) => at(a, b, (x, y) => s.mul(x, y, 1 + (k - 1) * soft)));
@@ -186,7 +186,7 @@ const rush: Paint = (g, _r, _c, n) => {
 };
 
 /** Broken slabs: for a pixel the nearest point of a loose grid that wraps: [its number, how far the edge is, x and y from the point]. */
-function cracks(n: number, cells: number, seed: number): (x: number, y: number) => [number, number, number, number] {
+export function cracks(n: number, cells: number, seed: number): (x: number, y: number) => [number, number, number, number] {
   const w = n / cells;
   const pts = Array.from({ length: cells * cells }, (_, h) => [((h % cells) + 0.18 + tileHash(h, seed, 1) * 0.64) * w, (Math.floor(h / cells) + 0.18 + tileHash(h, seed, 2) * 0.64) * w] as const);
   return (x, y) => {

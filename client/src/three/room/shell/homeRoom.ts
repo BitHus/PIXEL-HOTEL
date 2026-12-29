@@ -66,7 +66,7 @@ export function homeWallFrame(g: THREE.Group, i: number, hasWindow: boolean, gla
 type Band = readonly [from: number, to: number, wood: THREE.Material];
 const BORDER: readonly Band[] = [[0.34, 0.4, INLAY_PALE], [0.4, 0.62, INLAY_DARK], [0.62, 0.68, INLAY_PALE]];
 /** A chosen floor's own border (29 Dec): it runs along the walls, and round a painted patch, which so reads as a laid rug or a tiled hearth. */
-const BORDERS: Record<string, readonly Band[]> = {
+export const BORDERS: Record<string, readonly Band[]> = {
   red_carpet: [[0, 0.05, tone('#b98d4a')], [0.05, 0.2, tone('#4b546c')], [0.2, 0.25, tone('#b98d4a')]],
   basket_oak: [[0, 0.2, tone('#7b5540')], [0.2, 0.25, tone('#c39a62')]],
   stone_tiles: [[0, 0.18, tone('#6e7278')], [0.18, 0.21, tone('#8b857b')]],
