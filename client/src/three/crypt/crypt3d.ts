@@ -105,7 +105,7 @@ const RUN_CATCHUP_MS = 500;
 
 /** Chips fly into the run bar money pill (the top-bar gem pill is not the run counter). One per page. */
 const runMoneyFly = createMoneyFly(() => document.querySelector<HTMLElement>('.run-gems'));
-export type CryptSfx = 'punch' | 'break' | 'squish' | 'squishSplit' | 'collect' | 'coins' | 'door';
+export type CryptSfx = 'punch' | 'break' | 'squish' | 'squishSplit' | 'collect' | 'coins' | 'door' | 'stairs';
 
 export interface Crypt3dHooks {
   api: GameAPI;
@@ -849,6 +849,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           hud.float(`+${e.healed}`, 'heal', avatarAt(1.9));
           break;
         case 'eat':
+          audio3d.act('eat');
           hud.float(e.healed > 0 ? `+${e.healed}` : 'yum', 'heal', avatarAt(1.9));
           break;
         case 'stairs':
@@ -863,7 +864,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
             const intro = runesIntro(r); // BIG-CRYPT-1: arriving on the rune gate floor
             if (intro) say(intro);
           }
-          h.sfx?.('door');
+          h.sfx?.('stairs');
           break;
         // C5 RUNE GATE: a key taken (its count over the head, a cool pillar), the last one unseals the stairs.
         case 'rune': {

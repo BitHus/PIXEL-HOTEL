@@ -5,13 +5,41 @@
 // The looping murmur bed itself stays in audio/sound.ts setAmbience (scaled by the guests).
 
 import type { BedScene, SoundZone } from '../../audio/ambienceMix.ts';
+import type { CuePart } from './cues3d.ts';
 import { indoorCues, type IndoorZone } from './indoorZones3d.ts';
 
-export type AmbienceScene = 'tavern' | 'outdoor' | 'cellar' | 'beach' | 'carnival' | 'mine' | 'crypt';
-export type AmbientCue = 'crackle' | 'chatter' | 'laugh' | 'wind' | 'bird' | 'cricket' | 'frog' | 'gull' | 'creak' | 'hum' | 'sizzle' | 'bubble' | 'pot' | 'embers' | 'drip' | 'woodcreak' | 'cavedrip' | 'draft' | 'deep';
+export type AmbienceScene = 'tavern' | 'outdoor' | 'cellar' | 'beach' | 'carnival' | 'mine' | 'crypt' | 'hotel';
+type HotelCue = 'hallVoices' | 'hallSteps' | 'hallBell';
+export type AmbientCue = HotelCue | 'crackle' | 'chatter' | 'laugh' | 'wind' | 'bird' | 'cricket' | 'frog' | 'gull' | 'creak' | 'hum' | 'sizzle' | 'bubble' | 'pot' | 'embers' | 'drip' | 'woodcreak' | 'cavedrip' | 'draft' | 'deep';
+
+/** Distant lobby sounds with pauses between them. The lift keeps its familiar bell but loses the loud gate. */
+export function hotelAmbience(cue: HotelCue, rng: () => number): CuePart[] {
+  const v = 0.94 + rng() * 0.12;
+  if (cue === 'hallBell') {
+    const hz = 1047 * v;
+    return [
+      { t: 'tone', wave: 'sine', f0: hz, f1: hz, s: 0.72, g: 0.006, a: 0.014 },
+      { t: 'tone', wave: 'sine', f0: hz * 2.4, f1: hz * 2.4, s: 0.22, g: 0.001, a: 0.01 },
+    ];
+  }
+  if (cue === 'hallSteps') {
+    const pace = 0.36 + rng() * 0.16;
+    return [0, pace, 2 * pace].map((delay, i): CuePart => ({
+      t: 'tone', wave: 'triangle', f0: (i === 1 ? 205 : 185) * v, f1: 94 * v,
+      s: 0.12, g: 0.016 - i * 0.004, a: 0.008, delay,
+    }));
+  }
+  // Two overlapping voices under a swell of filtered noise.
+  return [
+    { t: 'hiss', filter: 'bandpass', freq: 490 * v, s: 1.6 + rng() * 0.6, g: 0.018, a: 0.38 },
+    { t: 'tone', wave: 'triangle', f0: 166 * v, f1: 141 * v, s: 0.65, g: 0.005, a: 0.15 },
+    { t: 'tone', wave: 'triangle', f0: 217 * v, f1: 234 * v, s: 0.52, g: 0.004, a: 0.12, delay: 0.32 + rng() * 0.22 },
+  ];
+}
 
 /** The ambience of a place: the tavern (kind 'shop', and a kitchen room) or outdoors (farm, lakeside; the realm plays as 'farm'). */
 export function ambienceScene(place: string | null): AmbienceScene | null {
+  if (place === 'hotelLobby') return 'hotel';
   if (place === 'shop' || place === 'kitchen') return 'tavern';
   if (place === 'cellar') return 'cellar';
   if (place === 'farm' || place === 'lakeside') return 'outdoor';
@@ -45,6 +73,9 @@ export interface AmbienceState {
 
 /** Gap between two of a cue in ms [min, max] (the random gap is drawn in between). Chatter gaps shrink with the crowd. */
 export const AMBIENT_GAP_MS: Record<AmbientCue, readonly [number, number]> = {
+  hallVoices: [3500, 9000],
+  hallSteps: [9000, 22000],
+  hallBell: [45000, 105000],
   crackle: [800, 4000],
   chatter: [2500, 6500],
   laugh: [9000, 22000],
@@ -68,6 +99,7 @@ export const AMBIENT_GAP_MS: Record<AmbientCue, readonly [number, number]> = {
 
 /** The cues that may play now. Chatter needs a guest; a laugh needs a few (crowd >= 0.3); birds by day, crickets by night. */
 export function cuesFor(s: AmbienceState): AmbientCue[] {
+  if (s.scene === 'hotel') return ['hallVoices', 'hallSteps', 'hallBell'];
   if (s.scene === 'tavern' && s.indoor && s.indoor !== 'hall') return indoorCues(s.indoor, s.kitchen);
   if (s.scene === 'tavern') {
     const out: AmbientCue[] = ['crackle'];

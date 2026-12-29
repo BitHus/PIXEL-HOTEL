@@ -22,6 +22,7 @@ import { anyItemIconUrl } from '../ui/itemCard.ts';
 import { itemName } from '../ui/itemLinks.ts';
 import { createPanels } from '../ui/panels.ts';
 import { audio3d } from './audio/audio3d.ts';
+import { roomSound } from './audio/audioMap3d.ts';
 import { setupBuild3d } from './build/build3d.ts';
 import { setupCat3d } from './cat/cat3d.ts';
 import { setupDog3d, type Dog3d } from './dog/dog3d.ts';
@@ -703,7 +704,7 @@ async function start(): Promise<void> {
   await inventory.refresh();
   hud.showOpenSign(view.room.kind === 'shop');
   hud.setHotelPill(places.keyNow());
-  audio3d.setPlace(view.room.kind);
+  audio3d.setPlace(roomSound(view.room));
   const stats = addMenuExtras3d(hud.menu, stage.renderer, storage3d, () => api.halt(), toast); // sound, debug stats, save file, cave debug
   addResetRow3d(hud.menu, ui, storage3d, browserStorage(), () => api.halt()); // RESET ACCOUNT: the red row at the bottom of Settings
   if (game.notice) toast(game.notice);
