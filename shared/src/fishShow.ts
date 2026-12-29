@@ -41,7 +41,7 @@ export function tankFish(records: Readonly<Record<string, FishRecord>> | undefin
  *  then they fill up from the first. Each tank starts where the one before it stopped, so other tanks show other fish; a fish swims once in a tank. */
 export function shareFish(fish: readonly TankFish[], fits: readonly number[], most: number): TankFish[][] {
   if (!fish.length) return fits.map(() => []);
-  const n = fits.map((_, i) => (i < most ? 1 : 0));
+  const n: number[] = fits.map((_, i) => (i < most ? 1 : 0));
   let left = most - n.reduce((a, b) => a + b, 0);
   for (const [i, room] of fits.entries()) {
     const more = n[i] ? Math.min(left, Math.min(room, fish.length) - 1) : 0;
