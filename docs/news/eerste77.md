@@ -1,1 +1,0 @@
-- 29 Dec (local). A new player starts at once: the name is already filled in (change it any time in Settings), the frog says one short line, the first guest walks in sooner, and one hold on the order card walks to the tap and pours.
