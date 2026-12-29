@@ -117,7 +117,7 @@ export class ForgeScene3d extends CloseLook3d {
     super('forgeSet', forgeView, 1.5);
     // The town's sparks and puffs are balls for the view from far away.
     // 27 DEC (play test: a passer-by's hat filled the picture): who walks between the lens and the anvil is not drawn meanwhile.
-    this.away = (o) => o.name === 'wordSign' || o.name === 'particles3d'
+    this.away = (o) => o.name === 'particles3d'
       || (o.userData.doll === true && o !== own() && o.name !== 'seller_square_anvil' && inTheWay(this.root.worldToLocal(o.getWorldPosition(V3))));
     this.bar = new THREE.Mesh(new RoundedBoxGeometry(1, 1, 1, 3, 0.12).translate(0, 0.5, 0), shader({ uC: { value: new THREE.Color() }, uHot: { value: 0 } }, `
       uniform vec3 uC; uniform float uHot;

@@ -7,7 +7,7 @@
 // roof's back edge: from any side at least one of them shows.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BUILD_CELL, getStall, STALLS, STALL_D, STALL_W, TOWN, tavernFrontWords, type PaletteName, type Point, type StallDef, type StallId, type SquareView } from '@pixel-hotel/shared';
+import { BUILD_CELL, getStall, STALLS, STALL_D, STALL_W, TOWN, type PaletteName, type Point, type StallDef, type StallId, type SquareView } from '@pixel-hotel/shared';
 import { TOWN_TOOLS } from '../people/held3d.ts';
 import { Character } from '../character.ts';
 import { natureMaterial } from '../nature/paint3d.ts';
@@ -26,7 +26,7 @@ import { FIRE, FORGE_BOX, flicker, inFire } from './stallMarks.ts';
 import { stallRoof } from './stallModels3d.ts';
 import { roofLook, type RoofLook } from './stallRoofs3d.ts';
 import { STALL_SIGN } from './stallKit3d.ts';
-import { plate, tavernBoardPose } from './townHouses3d.ts';
+import { plate, tavernGlass } from './townHouses3d.ts';
 import { BADGE_H, BADGE_W, stallBadge } from './stallSigns.ts';
 
 export { COUNTER_BACK, COUNTER_FRONT, SELLER_Z, SHELF_FRONT } from './stallBooths3d.ts';
@@ -71,15 +71,6 @@ function coveredTemplate(snow: boolean): THREE.Group {
   return t;
 }
 
-/** One WORD board of the sign atlas (the tavern's front): its words, the colour band under them, and a small second line. */
-interface SignBoard {
-  sign: string;
-  band: PaletteName;
-  sub: string | null;
-  /** SQ5: big letters (the tavern's OPEN / CLOSED board: one short word that must read from the far camera). */
-  big?: boolean;
-}
-
 /** A stall's small sign (stallSigns.ts stallBadge) is drawn PX_PER texels per art pixel in a CELL_W x CELL_H slot (a padding ring keeps mip levels apart). */
 const PX_PER = 4;
 const CELL_W = BADGE_W * PX_PER + 16;
@@ -96,18 +87,15 @@ interface UvRect {
 }
 
 /**
- * The sign atlas (ONE texture, ONE material, the signs merged into ONE mesh): first a grid of stall PLAQUES (stallSigns.ts: a plain
- * painted board in the stall's colour and shape; a covered stall gets a grey one), then the word boards under it (the
- * tavern's boards: the page font, warm wood and gold letters, 256 x 64). Returns the texture and the UV rectangle of each plaque and board.
+ * The sign atlas (ONE texture, ONE material, the signs merged into ONE mesh): a grid of stall PLAQUES (stallSigns.ts: a plain
+ * painted board in the stall's colour and shape; a covered stall gets a grey one). Returns the texture and the UV rectangle of each plaque.
  */
-function signAtlas(plaques: readonly { id: StallId; ring: PaletteName; closed: boolean }[], words: readonly SignBoard[]): { tex: THREE.CanvasTexture; plaque: UvRect[]; word: UvRect[] } {
+function signAtlas(plaques: readonly { id: StallId; ring: PaletteName; closed: boolean }[]): { tex: THREE.CanvasTexture; plaque: UvRect[] } {
   const rows = Math.ceil(plaques.length / EMBLEM_COLS);
   const W = Math.max(256, EMBLEM_COLS * CELL_W);
-  const H = 64;
-  const top = rows * CELL_H;
   const c = document.createElement('canvas');
   c.width = W;
-  c.height = top + H * words.length;
+  c.height = rows * CELL_H;
   const g = c.getContext('2d')!;
   const uv = (x0: number, y0: number, w: number, h: number): UvRect => ({ u0: x0 / W, u1: (x0 + w) / W, v0: 1 - (y0 + h) / c.height, v1: 1 - y0 / c.height });
   const plaque = plaques.map((p, i) => {
@@ -122,47 +110,13 @@ function signAtlas(plaques: readonly { id: StallId; ring: PaletteName; closed: b
     );
     return uv(x0, y0, BADGE_W * PX_PER, BADGE_H * PX_PER);
   });
-  const font = (typeof getComputedStyle === 'function' ? getComputedStyle(document.body).getPropertyValue('--font').trim() : '') || 'monospace';
-  const word = words.map((s, i) => {
-    const y0 = top + i * H;
-    const BW = 256;
-    g.fillStyle = hex('walnut');
-    g.fillRect(0, y0, BW, H);
-    g.fillStyle = hex('oak');
-    g.fillRect(4, y0 + 4, BW - 8, H - 8);
-    g.fillStyle = 'rgba(255,240,200,0.18)';
-    g.fillRect(4, y0 + 4, BW - 8, 3);
-    g.fillStyle = hex(s.band);
-    g.fillRect(4, y0 + H - 10, BW - 8, 6);
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    let size = s.big ? 44 : 26;
-    g.font = `bold ${size}px ${font}`;
-    const fit = BW - 28;
-    const tw = g.measureText(s.sign).width;
-    if (tw > fit) {
-      size = Math.max(12, Math.floor((size * fit) / tw));
-      g.font = `bold ${size}px ${font}`;
-    }
-    const cy = y0 + (s.sub === null ? H / 2 - 2 : H / 2 - 9);
-    g.fillStyle = hex('outline');
-    g.fillText(s.sign, BW / 2 + 1, cy + 2);
-    g.fillStyle = hex('butter');
-    g.fillText(s.sign, BW / 2, cy);
-    if (s.sub !== null) {
-      g.font = `${14}px ${font}`;
-      g.fillStyle = hex('cream');
-      g.fillText(s.sub, BW / 2, y0 + H / 2 + 13);
-    }
-    return uv(0, y0, BW, H);
-  });
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.magFilter = THREE.NearestFilter;
   // Mip levels: a 128 px plaque seen at 20-30 px from the far camera stays a clean picture instead of a shimmer.
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true;
-  return { tex: t, plaque, word };
+  return { tex: t, plaque };
 }
 
 /** A plane whose UVs show one rectangle of the atlas. */
@@ -281,13 +235,7 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
   // PLAIN SIGNS (owner 24 Dec: no logos on things): a stall's sign is a plain board in its colour and shape (stallSigns.ts), not its name: the name stays in the stall
   // panel title, the town map label and the seller's nameplate. Same count of planes as the old word boards: 0 new triangles or calls.
   // NO FESTIVAL WORDS (owner 26 Dec): the event stall is known by its crimson canopy, lights, lanterns and parcels (squareFestival3d.ts).
-  const words: SignBoard[] = [];
-  // SQ5 YOUR TAVERN'S FRONT: the name plaque and the OPEN / CLOSED board are two more word rows (the wooden backs are in townHouses3d.ts).
-  const tavernHouse = TOWN.buildings.find((b) => b.typeId === 'town_tavern') ?? null;
-  const tavernWords = tavernFrontWords(view.tavern);
-  const tavernRow = words.length;
-  if (tavernHouse) words.push({ sign: tavernWords.plaque, band: 'crimson', sub: null }, { sign: tavernWords.board, band: tavernWords.band, sub: null, big: true });
-  const atlas = signAtlas(STALLS.map((s) => ({ id: s.id, ring: s.awning as PaletteName, closed: !isOpen(s) })), words);
+  const atlas = signAtlas(STALLS.map((s) => ({ id: s.id, ring: s.awning as PaletteName, closed: !isOpen(s) })));
   // alphaTest: the plaque's rounded corners are cut away (no blending, so no sort cost).
   // A little self-light (the same atlas): a tilted dark plaque under the awning's shade still reads at the far camera.
   // 24 DEC: the town's own material, so a sign opens round the player together with the roof it hangs on (it stayed in the air alone).
@@ -313,19 +261,15 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
     if (front) add(APRON_BADGE.w, APRON_BADGE.h, 0, STALL_W / 2, front.y, front.z);
     add(APRON_BADGE.w, APRON_BADGE.h, Math.PI, STALL_W / 2, back.y, back.z);
   });
-  // The tavern's two word boards are a mesh of their own: its house does not open round you, the whole block fades, and they with it.
+  // YOUR TAVERN'S LANTERNS (29 Dec, they took the place of the OPEN / CLOSED board): lit = open, dark = closed. A mesh of their own: the tavern does
+  // not open round you, its whole block fades, and they with it.
   let unfollow = (): void => {};
+  const tavernHouse = TOWN.buildings.find((b) => b.typeId === 'town_tavern');
   if (tavernHouse) {
-    const boards = (['plaque', 'board'] as const).map((which, k) => {
-      const pose = tavernBoardPose(tavernHouse, which);
-      const g = atlasPlane(pose.w, pose.h, atlas.word[tavernRow + k]!);
-      g.rotateY(pose.yaw);
-      g.translate(pose.x, pose.y, pose.z);
-      return g;
-    });
-    const material = Object.assign(natureMaterial(), signLook);
-    const mesh = new THREE.Mesh(mergeAll(boards), material);
-    mesh.name = 'tavern-words';
+    const lit = view.tavern?.open !== false;
+    const material = new THREE.MeshStandardMaterial(lit ? { color: '#c9701c', emissive: '#f58a1f', emissiveIntensity: 0.9 } : { color: '#33405c', roughness: 0.35 });
+    const mesh = new THREE.Mesh(tavernGlass(tavernHouse), material);
+    mesh.name = 'tavern-lanterns';
     group.add(mesh);
     owned.push(mesh.geometry, material);
     unfollow = followTownBlock({ block: tavernHouse.block, mesh, material });

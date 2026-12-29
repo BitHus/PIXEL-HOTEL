@@ -1084,7 +1084,6 @@ export function setupRealm3d(h: Realm3dHooks) {
     if (active) return worldId === id;
     if (preloading) await preloading;
     const v = await api.enterRealm(id);
-    const tavernName = h.portal?.() ? (await api.getPlayer()).innName || 'Your Tavern' : '';
     if (!v) {
       toast(id === 0 ? 'Your land cannot be entered now.' : 'That world cannot be entered now.');
       return false;
@@ -1143,7 +1142,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     let faceYaw: number | null = null;
     const plan = h.portal?.() && grid ? gatePlan(grid) : null;
     if (plan && grid && chunks) {
-      const gate = createGardenGate(plan, tavernName, chunks.cut);
+      const gate = createGardenGate(plan, chunks.cut);
       scene.add(gate.group);
       portal = { cell: plan.door, gate, plan, armed: true };
       const ds = plan.doorstep;

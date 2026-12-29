@@ -21,6 +21,8 @@ const OAK = tone('#7d5d47', PAT.planks);
 const NAVY = tone('#567199', PAT.planks);
 const SHELF = tone('#8a5f42', PAT.planks);
 const BRICKRED = tone('#944c43');
+const COPPER = tone('#ea9c72');
+COPPER.roughness = 0.35;
 const LEAF = [tone('#4d7f3b'), tone('#3b6832'), tone('#639548')];
 
 function metal(c: string): THREE.MeshStandardMaterial {
@@ -29,10 +31,6 @@ function metal(c: string): THREE.MeshStandardMaterial {
   m.roughness = 0.45;
   return m;
 }
-
-/** Real parts of a wall that is only being tried out (shots/wallTrials.ts); empty in the game. */
-export type DressPart = (on: (c: THREE.Material, w: number, h: number, out: number, x: number, y: number) => THREE.Mesh, i: number, hasWindow: boolean, post: boolean) => void;
-export const EXTRA_DRESS: Record<string, DressPart> = {};
 
 /** The real parts of one wall piece (1 wide, local +z = into the room; the wall's face lies at z = -0.01). `i` = its number along the wall. */
 export function dressWall(g: THREE.Group, dress: string, i: number, open: boolean, hasWindow: boolean, post: boolean): void {
@@ -127,7 +125,9 @@ export function dressWall(g: THREE.Group, dress: string, i: number, open: boolea
     case 'reed':
       on(OAK, 1.02, 0.1, 0.05, 0, 0);
       break;
-    default:
-      EXTRA_DRESS[dress]?.(on, i, hasWindow, post);
+    case 'copper':
+      // The foot of the kettle: one rolled band.
+      on(COPPER, 1.02, 0.09, 0.045, 0, 0);
+      break;
   }
 }

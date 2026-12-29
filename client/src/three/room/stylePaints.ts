@@ -6,6 +6,8 @@
 // or a curtain sits at its true height on every wall. Light comes from the top-left. No emblems.
 import { flagsField, GAP, grain, softNoise, tileHash } from '../fx/surfaceTiles.ts';
 import { boneDado, catacomb, skullNiche } from './boneWalls.ts';
+import { copperPlates } from './copperWall.ts';
+import { gardenStones } from './gardenFloor.ts';
 
 type G = CanvasRenderingContext2D;
 export type RGB = readonly [number, number, number];
@@ -570,16 +572,16 @@ const cryptflags: Paint = (g, _r, _c, n) => {
   s.draw(g);
 };
 
-export const FLOOR_PAINTS: Record<string, Paint> = { wideplanks, stonetiles, carpet, basket, checker, rush, slate, pebbles: fans, glaze, cryptflags };
+export const FLOOR_PAINTS: Record<string, Paint> = { wideplanks, stonetiles, carpet, basket, checker, rush, slate, pebbles: fans, glaze, cryptflags, garden: gardenStones };
 /** Floors on a sheet of 512 px (16 x 16 cells) instead of 256: big slabs and long boards need the room. */
-export const WIDE_FLOORS: readonly string[] = ['wideplanks', 'stonetiles', 'carpet', 'glaze'];
+export const WIDE_FLOORS: readonly string[] = ['wideplanks', 'stonetiles', 'carpet', 'glaze', 'garden'];
 /** Floors painted twice as fine (64 px a cell): 512 px over 8 x 8 cells. */
 export const FINE_FLOORS: readonly string[] = ['cryptflags'];
-export const WALL_PAINTS: Record<string, Paint> = { timber, panels, brick, batten, castle, wainscot, ivy, nightsky, bakery, reed, bone: catacomb, bonedado: boneDado, niche: skullNiche };
+export const WALL_PAINTS: Record<string, Paint> = { timber, panels, brick, batten, castle, wainscot, ivy, nightsky, bakery, reed, bone: catacomb, bonedado: boneDado, niche: skullNiche, copper: copperPlates };
 /** Walls on a sheet of 8 x 8 units instead of 4 x 4: a view may not come back within a wall. */
-export const WIDE_WALLS: readonly string[] = ['nightsky'];
+export const WIDE_WALLS: readonly string[] = ['nightsky', 'copper'];
 /** Walls painted twice as fine (96 px a unit): 384 px over 4 x 4 units. */
 export const FINE_WALLS: readonly string[] = ['bone', 'bonedado', 'niche'];
 
 /** Shine: [roughness, metalness]; everything else is matt. */
-export const SHINE: Record<string, readonly [number, number]> = { copper: [0.45, 0.35], glaze: [0.55, 0], bakery: [0.6, 0], panels: [0.7, 0] };
+export const SHINE: Record<string, readonly [number, number]> = { copper: [0.36, 0], glaze: [0.55, 0], bakery: [0.6, 0], panels: [0.7, 0] };

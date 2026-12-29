@@ -8,8 +8,7 @@ import { shellOn } from './shell/shellFlags.ts';
 import { WALL_FACE } from './itemPose.ts';
 import { mergeStatic } from './mergeStatic.ts';
 import { buildDoorMats } from './doorMats3d.ts';
-import { BEAM, BOARD, BOARD_LIT, BRICK, BRICK_LIT, IRON, IRON_LIT, STONE, STONE_DARK, STONE_LIT } from './shell/tones.ts';
-import { wordSign } from './wordSign3d.ts';
+import { BEAM, BOARD, BOARD_LIT, BRICK, BRICK_LIT, IRON, IRON_LIT, STONE, STONE_DARK, STONE_LIT, tone } from './shell/tones.ts';
 
 export const DOOR_H = 1.75;
 
@@ -61,15 +60,10 @@ export function buildDoors(room: Room): THREE.Group {
     // TAVERN SLICE 5 (plan A5, T3): the suite door (both sides) is a carved oak double door under a crescent-moon crest; its lantern hangs
     // on the wall beside it (world.ts suiteLanterns: the wall's lit-glass batch, no new draw call).
     if (shellOn() && d.id.includes('suite')) {
-      suiteDoor(g, w);
-      // FIRST HOUR 23 DEC (blind playtest: the biggest door was taken for the way to town): a board on an arm over the door says whose it is.
-      const board = d.id === 'tavern_to_suite' ? wordSign('Your room') : null;
-      if (board) box(g, 0.06, 0.06, 0.9, 'walnut', 0, 2.42, 0.45, 0);
+      // FIRST HOUR 23 DEC (blind playtest: the biggest door was taken for the way to town): from the tavern it looks like the door of a home, with a
+      // round rug, and its lantern beside it (29 Dec: the board 'Your room' that hung over it is gone).
+      suiteDoor(g, w, d.id === 'tavern_to_suite');
       mergeStatic(g, lite);
-      if (board) {
-        board.position.set(0, 2.2, 0.82);
-        g.add(board);
-      }
       group.add(g);
       continue;
     }
@@ -430,7 +424,10 @@ function stoneArch(g: THREE.Group, H: number, R: number, wedges = 9): void {
  * stones, brass ring pulls, a navy mat with a gold edge. Same size and spot as every Inn door (the tap target is the group); nothing
  * reaches past the door spot into the room but the mat.
  */
-function suiteDoor(g: THREE.Group, w: number): void {
+/** The braided rug before your own door, from its rim to its middle. */
+const RUG = [tone('#34486a'), tone('#c0ad8a'), tone('#8a2f35'), tone('#c0ad8a'), tone('#5d7a5a')];
+
+function suiteDoor(g: THREE.Group, w: number, home: boolean): void {
   const R = w / 2 - 0.3;
   const H = DOOR_H - 0.5;
   stoneArch(g, H, R);
@@ -451,7 +448,17 @@ function suiteDoor(g: THREE.Group, w: number): void {
     g.add(ring);
   }
   box(g, 2 * R + 0.3, 0.05, 0.3, STONE_LIT, 0, 0, 0.24, 0);
-  // The mat: the spot you walk onto (as wide as every Inn door's).
+  // The mat: the spot you walk onto (as wide as every Inn door's). At home: a half-round braided rug.
+  if (home) {
+    RUG.forEach((c, i) => {
+      const r = 0.96 - i * 0.17;
+      const ring = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.016 + i * 0.004, 20, 1, false, -Math.PI / 2, Math.PI), c);
+      ring.position.set(0, 0.008 + i * 0.002, 0.18);
+      ring.receiveShadow = true;
+      g.add(ring);
+    });
+    return;
+  }
   box(g, w - 0.3, 0.03, 0.6, 'navy', 0, 0, 0.55, 0);
   for (const s of [-1, 1]) box(g, w - 0.36, 0.008, 0.05, 'gold', 0, 0.03, 0.55 + s * 0.24, 0);
 }

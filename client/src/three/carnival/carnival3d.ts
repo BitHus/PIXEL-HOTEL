@@ -306,7 +306,7 @@ export function setupCarnival3d(h: Carnival3dHooks) {
     const v = await api.getCarnival(tz());
     if (!v.on) return false;
     const next = carnivalScene(v.gate.open);
-    setCarnivalLook({ open: v.gate.open, sign: v.gate.sign });
+    setCarnivalLook({ open: v.gate.open });
     const items = carnivalViewItems(next);
     if (!(await h.show(next.room, items, at, () => guard.enter(next, () => me.pos, { lookup: carnivalLookup, viewItems: items, anchor: carnivalArrival() })))) return false;
     const first = scene === null;

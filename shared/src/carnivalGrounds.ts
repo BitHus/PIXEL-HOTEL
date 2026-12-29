@@ -1,5 +1,5 @@
 // L2c THE CARNIVAL GROUNDS (owner L14): the fair field beside the town as a DATA ROOM (like the castle square: negative id, never saved).
-// Pure layout only: the room, its pieces (booths, fence, the gate while closed, the sign post), the nav grid, where you arrive, the road
+// Pure layout only: the room, its pieces (booths, fence, the gate while closed), the nav grid, where you arrive, the road
 // back to town, and which TOWN EXIT leads here (stalls.json square.town.exits, the exit with to 'carnival': data, easy to move).
 // The 3D look is client/src/three/carnival/. No time, no rng: `open` is passed in (carnival.ts isCarnivalOpen).
 import data from '../data/carnival.json';
@@ -37,7 +37,6 @@ export interface CarnivalData {
   arrival: { col: number; row: number };
   exit: { col: number; row: number; w: number; h: number };
   gate: { col: number; row: number };
-  sign: { col: number; row: number };
   fences: { col: number; row: number }[];
   path: { c: number; r: number; w: number; h: number }[];
   types: { id: string; name: string; w: number; d: number }[];
@@ -101,7 +100,7 @@ export interface CarnivalScene {
 const GATE_UID = -4100;
 export const carnivalBoothUid = (id: string): number => (id === CARNIVAL_PRIZE_BOOTH_ID ? -4050 : -4000 - CARNIVAL_BOOTHS.findIndex((b) => b.id === id));
 
-/** The scene: the booths, the prize booth, the fence, the sign post and (only while CLOSED) the shut gate. */
+/** The scene: the booths, the prize booth, the fence and (only while CLOSED) the shut gate. */
 export function carnivalScene(open: boolean): CarnivalScene {
   const room = carnivalRoom();
   const items: FurnitureItem[] = [];
@@ -112,7 +111,6 @@ export function carnivalScene(open: boolean): CarnivalScene {
   for (const b of CARNIVAL_BOOTHS) add(carnivalBoothUid(b.id), 'carnival_booth', b.col, b.row);
   add(carnivalBoothUid(CARNIVAL_PRIZE_BOOTH_ID), 'carnival_prize_booth', CARNIVAL.prizeBooth.col, CARNIVAL.prizeBooth.row);
   CARNIVAL.fences.forEach((f, i) => add(-4200 - i, 'carnival_fence', f.col, f.row));
-  add(-4300, 'carnival_sign', CARNIVAL.sign.col, CARNIVAL.sign.row);
   if (!open) add(GATE_UID, 'carnival_gate', CARNIVAL.gate.col, CARNIVAL.gate.row);
   return { place: 'carnival', room, open, items };
 }

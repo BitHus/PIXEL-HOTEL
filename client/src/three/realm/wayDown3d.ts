@@ -1,7 +1,7 @@
 // THE WAY DOWN ON YOUR LAND (owner 23 Dec: no little houses on your land; until then a hut stood here, W7 of docs/PLAN-WORLD-BLEND.md).
 // Two openings in the ground of the shaft plot, side by side: the MINE MOUTH (a timber rim round a hole, a ladder that sticks out, ember
-// light from below) and the CRYPT STEPS (a low stone kerb, steps going down into cool light, two rune stones). Between them one signpost
-// with a board for each and a small lantern. Nothing is taller than the avatar.
+// light from below) and the CRYPT STEPS (a low stone kerb, steps going down into cool light, two rune stones). What stands beside each says which is
+// which, without words (29 Dec): a PICKAXE leans on the mine's rim, a STONE LANTERN burns cool by the crypt. Nothing is taller than the avatar.
 // THE HOLES ARE REAL TO THE EYE, not to the land: no block changes. The inside is ordinary geometry below the ground whose shader draws a
 // pixel only where the view ray came in through the opening, at the depth of the opening (holeShader). So it is right from every side.
 // DRAW CALLS: three plus one shadow (the part above the ground, the inside, the mats). Original code-built geometry, cell units.
@@ -39,13 +39,12 @@ const MINE_DEEP = 1.02;
 const CRYPT_DEEP = 1.16;
 const HOLE_LIFT = 0.04;
 
-// ---- The atlas: two boards on top, the swatches below (map = colour, emissive = glow). ----
-const AW = 256;
-const AH = 128;
+// ---- What glows: one small texture of four swatches (the colour itself is the vertex colour). ----
+const AW = 128;
+const AH = 32;
 type Swatch = 'solid' | 'warm' | 'dim' | 'cool';
 const SWATCH_X: Record<Swatch, number> = { solid: 16, warm: 48, dim: 80, cool: 112 };
 const SWATCH_GLOW: Record<Swatch, string> = { solid: '#000000', warm: EMBER[3]!, dim: EMBER[1]!, cool: WATER[2]! };
-const SIGN_RECT = { mine: { x: 0, y: 0, w: 128, h: 48 }, crypt: { x: 128, y: 0, w: 128, h: 48 } } as const;
 
 type Parts = THREE.BufferGeometry[];
 
@@ -56,7 +55,7 @@ function paint(geo: THREE.BufferGeometry, color: string, sw: Swatch = 'solid'): 
   const col = new Float32Array(n * 3);
   const uv = new Float32Array(n * 2);
   const u = SWATCH_X[sw] / AW;
-  const v = 1 - 96 / AH;
+  const v = 0.5;
   for (let i = 0; i < n; i++) {
     col.set([c.r, c.g, c.b], i * 3);
     uv.set([u, v], i * 2);
@@ -75,66 +74,21 @@ function box(parts: Parts, w: number, h: number, d: number, cx: number, cy: numb
   parts.push(paint(g, color, sw));
 }
 
-/** A board's two faces showing its atlas rectangle (white vertex colour: the texture shows as drawn), read from both sides. */
-function signFaces(which: keyof typeof SIGN_RECT, w: number, h: number, t: number): THREE.BufferGeometry[] {
-  return [0, Math.PI].map((ry) => {
-    const g = paint(new THREE.PlaneGeometry(w, h), '#ffffff');
-    const r = SIGN_RECT[which];
-    const uv = g.getAttribute('uv') as THREE.BufferAttribute;
-    // PlaneGeometry's 4 corners in order: (0,1) (1,1) (0,0) (1,0).
-    const corners = [0, 1, 1, 1, 0, 0, 1, 0];
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, (r.x + corners[i * 2]! * r.w) / AW, 1 - (r.y + r.h) / AH + (corners[i * 2 + 1]! * r.h) / AH);
-    return g.translate(0, 0, t).rotateY(ry);
-  });
-}
-
-function drawSign(g: CanvasRenderingContext2D, r: { x: number; y: number; w: number; h: number }, text: string, ink: string): void {
-  g.fillStyle = WOOD[2]!;
-  g.fillRect(r.x, r.y, r.w, r.h);
-  g.fillStyle = WOOD[1]!;
-  g.fillRect(r.x, r.y, r.w, 3);
-  g.fillRect(r.x, r.y + r.h - 3, r.w, 3);
-  g.fillRect(r.x, r.y, 3, r.h);
-  g.fillRect(r.x + r.w - 3, r.y, 3, r.h);
-  const font = (typeof getComputedStyle === 'function' ? getComputedStyle(document.body).getPropertyValue('--font').trim() : '') || 'monospace';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.font = `bold 32px ${font}`;
-  g.fillStyle = WOOD[0]!;
-  g.fillText(text, r.x + r.w / 2 + 1, r.y + r.h / 2 + 2);
-  g.fillStyle = ink;
-  g.fillText(text, r.x + r.w / 2, r.y + r.h / 2 + 1);
-}
-
-function atlasTextures(): { map: THREE.CanvasTexture; glow: THREE.CanvasTexture } {
-  const mk = (draw: (g: CanvasRenderingContext2D) => void): THREE.CanvasTexture => {
-    const c = document.createElement('canvas');
-    c.width = AW;
-    c.height = AH;
-    const g = c.getContext('2d')!;
-    draw(g);
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.magFilter = THREE.NearestFilter;
-    t.minFilter = THREE.LinearFilter;
-    t.generateMipmaps = false;
-    return t;
-  };
-  const map = mk((g) => {
-    g.fillStyle = '#ffffff';
-    g.fillRect(0, 0, AW, AH);
-    drawSign(g, SIGN_RECT.mine, 'Mine', EMBER[4]!);
-    drawSign(g, SIGN_RECT.crypt, 'Crypt', WATER[4]!);
-  });
-  const glow = mk((g) => {
-    g.fillStyle = '#000000';
-    g.fillRect(0, 0, AW, AH);
-    for (const sw of Object.keys(SWATCH_X) as Swatch[]) {
-      g.fillStyle = SWATCH_GLOW[sw];
-      g.fillRect(SWATCH_X[sw] - 16, 64, 32, 64);
-    }
-  });
-  return { map, glow };
+function glowTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = AW;
+  c.height = AH;
+  const g = c.getContext('2d')!;
+  for (const sw of Object.keys(SWATCH_X) as Swatch[]) {
+    g.fillStyle = SWATCH_GLOW[sw];
+    g.fillRect(SWATCH_X[sw] - 16, 0, 32, AH);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.magFilter = THREE.NearestFilter;
+  t.minFilter = THREE.LinearFilter;
+  t.generateMipmaps = false;
+  return t;
 }
 
 /**
@@ -268,20 +222,32 @@ export function createWayDown(e: ShaftEntrance, cut: CutUniforms | null): WayDow
     for (const f of [-1, 1]) box(over, 0.08, 0.16, 0.02, x, 0.36, z + f * 0.105, WATER[3]!, 'cool');
   }
 
-  // ---- One signpost between the two, a board to each side, a small lantern on top. ----
-  const px = (mx1 + cx0) / 2;
-  const pz = -0.1;
-  box(over, 0.13, 1.42, 0.13, px, 0.71, pz, WOOD[2]!);
-  for (const [which, s, y] of [['mine', -1, 1.14], ['crypt', 1, 0.8]] as const) {
-    const w = 0.84;
-    const h = 0.315;
-    const parts = [paint(new THREE.BoxGeometry(w + 0.06, h + 0.06, 0.06), WOOD[1]!).toNonIndexed(), ...signFaces(which, w, h, 0.032).map((q) => q.toNonIndexed())];
-    // Both boards turn to the start camera (south-east of a south face), where a new player reads them first.
-    for (const q of parts) over.push(q.translate(s * (w / 2 - 0.04), 0, 0.09).rotateY(0.45).translate(px, y, pz));
+  // ---- The mine's pickaxe: it stands on its handle in the front corner and leans back on the rim, its head up. ----
+  const pick: Parts = [];
+  box(pick, 0.09, 1.12, 0.09, 0, 0.56, 0, WOOD[3]!);
+  box(pick, 0.11, 0.2, 0.11, 0, 0.2, 0, WOOD[1]!); // the grip
+  box(pick, 0.17, 0.2, 0.17, 0, 1.03, 0, STONE[1]!); // the eye
+  for (const s of [-1, 1]) {
+    box(pick, 0.27, 0.13, 0.12, s * 0.19, 1.04, 0, STONE[3]!, 'solid', { z: s * -0.14 });
+    box(pick, 0.23, 0.09, 0.09, s * 0.4, 0.975, 0, STONE[4]!, 'solid', { z: s * -0.42 });
   }
-  box(over, 0.2, 0.05, 0.2, px, 1.44, pz, STONE[0]!);
-  box(over, 0.15, 0.2, 0.15, px, 1.56, pz, EMBER[4]!, 'warm');
-  box(over, 0.22, 0.07, 0.22, px, 1.69, pz, STONE[0]!);
+  const px = mx0 - 0.02;
+  const pz = mz1 + 0.31;
+  const lay = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-0.3, 0.35, 0, 'YXZ')).setPosition(px, 0, pz);
+  for (const q of pick) over.push(q.applyMatrix4(lay));
+
+  // ---- The crypt's stone lantern, between the two holes: a foot, a pillar, a fire box with cool light on four sides, a wide cap. ----
+  const lx = cx0 - 0.4;
+  const lampZ = -0.62;
+  const turned = (r0: number, r1: number, h: number, y: number, color: string, sw: Swatch = 'solid'): void =>
+    void over.push(paint(new THREE.CylinderGeometry(r1, r0, h, 4, 1).rotateY(Math.PI / 4).translate(lx, y + h / 2, lampZ).toNonIndexed(), color, sw));
+  turned(0.27, 0.24, 0.14, 0, STONE[2]!);
+  turned(0.13, 0.11, 0.5, 0.14, STONE[3]!);
+  turned(0.13, 0.23, 0.1, 0.64, STONE[3]!);
+  box(over, 0.22, 0.24, 0.22, lx, 0.86, lampZ, WATER[4]!, 'cool');
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(over, 0.07, 0.25, 0.07, lx + sx * 0.115, 0.86, lampZ + sz * 0.115, STONE[3]!);
+  turned(0.34, 0.1, 0.17, 0.98, STONE[4]!);
+  turned(0.06, 0.04, 0.09, 1.15, STONE[3]!);
 
   // Uneven ground (older lands): a stone bed carries the openings at one level.
   if (e.low < e.level) {
@@ -315,8 +281,8 @@ export function createWayDown(e: ShaftEntrance, cut: CutUniforms | null): WayDow
     return g;
   };
   const pits = [inside(mine, MINE_HOLE), inside(crypt, CRYPT_HOLE)];
-  const { map, glow } = atlasTextures();
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map, emissiveMap: glow, emissive: '#ffffff', roughness: 0.85 });
+  const glow = glowTexture();
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, emissiveMap: glow, emissive: '#ffffff', roughness: 0.85 });
   const holeMat = mat.clone();
   holeShader(holeMat, e.level + HOLE_LIFT);
   if (cut) withCut(mat, cut);
@@ -335,13 +301,12 @@ export function createWayDown(e: ShaftEntrance, cut: CutUniforms | null): WayDow
     picks: [
       { box: area(MINE_HOLE, 0.35), cell: e.mine },
       { box: area([mx - 0.3, mz0 - 0.1, mx + 0.3, mz0 + 0.25], 0.86), cell: e.mine },
-      { box: area([px - 0.85, pz - 0.3, px - 0.06, pz + 0.3], 1.32), cell: e.mine },
+      { box: area([px - 0.35, mz1, px + 0.35, pz + 0.1], 1.1), cell: e.mine },
       { box: area(CRYPT_HOLE, 0.35), cell: e.crypt },
-      { box: area([px + 0.06, pz - 0.3, px + 0.85, pz + 0.3], 0.98), cell: e.crypt },
+      { box: area([lx - 0.27, lampZ - 0.27, lx + 0.27, lampZ + 0.27], 1.2), cell: e.crypt },
     ],
     dispose(): void {
       group.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
-      map.dispose();
       glow.dispose();
       mat.dispose();
       holeMat.dispose();

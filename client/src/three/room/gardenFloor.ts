@@ -1,22 +1,7 @@
-// FLOORS TO CHOOSE FROM (29 Dec, round 5): the garden floor made better (0 = as he saw it, 1 = improved). A trial only: nothing
-// in the game uses this file. e2e/tools/style-choice.mjs lays them in the running game. The picked ones move to room/stylePaints.ts, then this file goes.
+// THE GARDEN FLOOR (picked 29 Dec): broken garden stone with turf between, on a sheet of 512 px over 16 x 16 cells.
+// stylePaints.ts and this file import each other: only functions here, nothing runs while loading.
 import { softNoise, tileHash } from '../fx/surfaceTiles.ts';
-import { cracks, list, mod, type Paint, pick, rgb, Sheet } from '../room/stylePaints.ts';
-
-const gardenOld: Paint = (g, _r, _c, n) => {
-  const s = new Sheet(n);
-  const near = cracks(n, 9, 13);
-  const stone = list('#a69d8f #9b9590 #aba08f #a1978a #938f8a');
-  const grass = list('#5f7047 #56663f #687a4d');
-  s.each((x, y) => {
-    const [wx, wy] = [x + (softNoise(x, y, n, n, 16, 41) - 0.5) * 7, y + (softNoise(x, y, n, n, 16, 42) - 0.5) * 7];
-    const [id, e, dx, dy] = near(mod(wx, n), mod(wy, n));
-    if (e < 5) return s.put(x, y, pick(grass, x >> 1, y >> 2, 3));
-    const cloud = softNoise(x, y, n, n, 16, 43);
-    s.put(x, y, pick(stone, id, 44), e < 7 ? (dx + dy < 0 ? 1.1 : 0.86) : cloud > 0.62 ? 1.035 : cloud < 0.36 ? 0.965 : 1);
-  });
-  s.draw(g);
-};
+import { list, mod, type Paint, pick, rgb, Sheet } from './stylePaints.ts';
 
 /** Fitted broken stones on a wrapping sheet: the number of the stone at every pixel and how far (px) its edge is. A heavy stone pushes its neighbours
  * back, so there are big and small ones (`vary` 0..1); none has a waist, and the corners are rounded. */
@@ -26,7 +11,7 @@ function fitted(n: number, cells: number, seed: number, vary: number): { id: Int
   const id = new Int16Array(n * n);
   const edge = new Float32Array(n * n);
   const near = new Float64Array(25 * 3);
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+  for (let y = 0; y < n; y += 2) for (let x = 0; x < n; x += 2) {
     const [qx, qy] = [x + (softNoise(x, y, n, n, 32, seed) - 0.5) * 9 + (softNoise(x, y, n, n, 8, seed + 1) - 0.5) * 3, y + (softNoise(x, y, n, n, 32, seed + 2) - 0.5) * 9 + (softNoise(x, y, n, n, 8, seed + 3) - 0.5) * 3];
     const [ci, cj] = [Math.floor(qx / w), Math.floor(qy / w)];
     let [best, mine, k] = [0, 0, 0];
@@ -46,6 +31,15 @@ function fitted(n: number, cells: number, seed: number, vary: number): { id: Int
     id[y * n + x] = mine;
     edge[y * n + x] = sum > 0 ? -Math.log(sum) * 2.8 : 40;
   }
+  // Reckoned at every second pixel, the ones between are the mean (a quarter of the time; two stones only meet under the turf).
+  for (let y = 0; y < n; y += 2) for (let x = 1; x < n; x += 2) {
+    id[y * n + x] = id[y * n + x - 1]!;
+    edge[y * n + x] = (edge[y * n + x - 1]! + edge[y * n + mod(x + 1, n)]!) / 2;
+  }
+  for (let y = 1; y < n; y += 2) for (let x = 0; x < n; x++) {
+    id[y * n + x] = id[(y - 1) * n + x]!;
+    edge[y * n + x] = (edge[(y - 1) * n + x]! + edge[mod(y + 1, n) * n + x]!) / 2;
+  }
   return { id, edge };
 }
 /** How the light (from the top left) falls on the slope at a pixel: -1 dark to 1 lit. */
@@ -55,7 +49,7 @@ const slope = (e: Float32Array, n: number, x: number, y: number): number => {
   return l < 0.4 ? 0 : (dx + dy) / l / 1.42;
 };
 
-const gardenNew: Paint = (g, _r, _c, n) => {
+export const gardenStones: Paint = (g, _r, _c, n) => {
   // Broken garden stone, better: big and small pieces worn hollow at the rims, each its own stone; soft turf between them that hangs over the edges,
   // a tuft where three stones meet and now and then a daisy.
   const s = new Sheet(n);
@@ -65,6 +59,7 @@ const gardenNew: Paint = (g, _r, _c, n) => {
   const gapAt = (x: number, y: number): number => 1.9 + softNoise(x, y, n, n, 32, 58) * 3.2 + tileHash(x >> 1, y >> 1, 59) * 1.3;
   const isStone = new Uint8Array(n * n);
   s.each((x, y) => { if (edge[y * n + x]! > gapAt(x, y)) isStone[y * n + x] = 1; });
+  const worn = new Float32Array(n * n); // the hollows of a stone, one value for 2 x 2 pixels
   s.each((x, y) => {
     const i = y * n + x;
     if (!isStone[i]) {
@@ -77,7 +72,8 @@ const gardenNew: Paint = (g, _r, _c, n) => {
     const lit = slope(edge, n, x, y);
     // A steep rim, a soft shoulder, a nearly flat face with one worn plane in it.
     let k = e < 2.2 ? 1 + lit * 0.2 : e < 7 ? 1 + lit * 0.085 : 1;
-    const v = softNoise(x + id[i]! * 8, y, n, n, 32, 63) * 0.65 + softNoise(x, y, n, n, 8, 64) * 0.35;
+    const j = (y & ~1) * n + (x & ~1);
+    const v = worn[j] || (worn[j] = softNoise(x + id[i]! * 8, y, n, n, 32, 63) * 0.65 + softNoise(x, y, n, n, 8, 64) * 0.35);
     if (e >= 2.2) k *= v > 0.6 ? 1.045 : v < 0.38 ? 0.95 : 1;
     if (e > 5 && tileHash(x >> 1, y >> 1, 65) > 0.997) k *= 0.9; // a pit
     s.put(x, y, c, k);
@@ -100,6 +96,3 @@ const gardenNew: Paint = (g, _r, _c, n) => {
   }
   s.draw(g);
 };
-
-/** Per floor style: its trials; null = the floor as it is in the game now. */
-export const TRIALS: Record<string, readonly (Paint | null)[]> = { garden_pavers: [gardenOld, gardenNew] };
