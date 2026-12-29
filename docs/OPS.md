@@ -202,4 +202,6 @@ GET /api/save/meta still advertises base support. New clients send both base and
 
 The previous server can run on the migrated database. It checks base and advances revision even when it leaves save_id untouched. After re-upgrade the revision invalidates stale proofs. A save created during rollback receives its ID on first access. A health check alone does not test saving. Run tools/check-cloud-rollback.mjs with node --import tsx from a checkout containing 0f2f365aa.
 
+After a database restore every updated device asks once which game to keep. A page still open on an older client does not: when another device uploaded a save with an earlier time after the restore, that page can replace it without asking (found 29 Dec in a random two-device test; the live release does the same). The replaced save stays in save_backups. So do not restore right after a release while old pages are still open, unless there is no other way.
+
 New clients keep the guest key when signing into a named account. Older clients may still delete the guest on login.
