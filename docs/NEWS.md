@@ -1,3 +1,4 @@
+- 29 Dec (local). You can press Play on the first picture while the game loads.
 - 29 Dec (local). Phone: the house rules and every account sheet now keep their buttons on screen, also with the keyboard open; the text scrolls.
 - 29 Dec (local). Your first turnip grows in 45 seconds, and you can choose a skill at level 2.
 - 29 Dec (local). The tabs of the Workshop, Skills and Bar wear the pictures of the bag too.
