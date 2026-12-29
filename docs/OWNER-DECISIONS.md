@@ -272,3 +272,13 @@ STILL OPEN (not answered): Lake and Woods becomes the town park (L2e), with the 
   3. The money word on screen is "gems". Remaining "coins" texts: ROADMAP R21-WORD-1.
   4. Blender headless belongs to the art tools (see above).
   5. SAVE and GameAPI changes: allowed without asking when there is a tested migration and nothing can be lost, always reported. Ask first when saves could be lost or the live server is affected in a risky way. Deploying still needs the owner's yes.
+
+## L23 (29 Dec, owner): LOOKS, FISH SALES, THE BIG TOWN, WORKING
+- NO flat text signboards: remove them and show places by shape and props.
+- ICONS: the old pixel icon style is "perfect". Never a 3D render as an icon; icons must be clearly distinct.
+- FISH MAY BE SOLD to the fishmonger (fish only; replaces "no selling to a trader" for fish), with a bait loop and rare finds. CLAUDE.md section 9 still has the old line.
+- Fishing rods on icons: long, straight, sturdy, the same pole across tiers.
+- Castle, square and market become ONE big roomy map like the woods (Travellers Rest), walking out of the castle and a part outside the walls included. The current models are beautiful and stay; the problem is that it feels cramped, like rooms. Show the design before building.
+- Approved: the castle proposal, the hotel proposal, all three bone walls, the polished crypt floor. Rejected: the vendor coin-pouch icon and the first fish stall; fish on the stall must be our own fish.
+- Meshy may be spent down to 500, on the most important things. Codex always has 4 tasks, web research too (all aspects of the five games, Pixel Worlds fishing clothes).
+- The manager manages the whole project; finished work is collected into one big bundle and shipped when finished and checked.

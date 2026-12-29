@@ -2,9 +2,9 @@
 
 - [x] 28 Dec, local hotel step 1. Rooms photo cards and account cleanup. Merged from Codex (reviewed).
 
-> 27 Dec: LIVE is 44ae1cbad (released 27 Dec ~03:52). Not yet live: see the NOW block and vault 06 Team/Nu bezig. The ordered backlog under NOW below dates from 23 Dec.
+> Live version and running work: pixel-hotel-team/WORKERS-RESUME.md and vault 06 Team/Nu bezig. Current order: the 29 DEC block below; older blocks are backlog.
 
-**ORDER:** see 'Top 10' under NOW (23 Dec). The order line of 22 Dec is in ROADMAP-DONE.md.
+**ORDER:** 29 DEC block first, then the 27 Dec top ten. The order line of 22 Dec is in ROADMAP-DONE.md.
 
 **WHO LEADS WHAT (owner 22 Dec):** Growtopia, Pixel Worlds, Cubic Castles = blocks, gameplay, events, socials; Habbo = currency and socials; Travellers Rest = look, tavern, town and nature.
 
@@ -16,16 +16,18 @@
 
 **GAMEPLAY PER AREA (owner 22 Dec: it must be clear for everything):** for every area the player sees what to do, what the choice is and what it gives, and each area feeds another (vault 03 Ontwerp/Spelen per onderdeel.md). A feature is done only when that is visible without explanation.
 
-## 28 DEC: AFTER SAVE 81 (manager)
+## 29 DEC: NOW (manager; owner decisions: OWNER-DECISIONS L23)
 
-1. Release: claude/bundle-21dec is green (cb552f505, SAVE 81); not live yet. Backup, server first, then site.
-2. Safety: closing a room must not block reports (vault: Vijf kleine verbeteringen).
-3. Ten verified client bugs (pixel-hotel-team/audit-27dec/bugs-fixplan.md).
-4. Merge eersteuur29 (one staging test fails); review Codex code branches before anything is merged.
-5. Phone quality plan (telefoon-plan.md); tavern mood 14 points (herberg-sfeer.md); land and farm 21 ideas (land-ideeen.md).
-6. Owner-chosen: hotel room list B (photo cards); build all new sheets (furniture, wings, capes, pets).
-7. Codex does: bug hunts, server and phone checks, research, first 3D models, drawing prompts. Claude: steering, judging, saves, release.
+One big bundle (claude/bundel-30dec); ship it when finished and checked.
 
+1. Finish the bundle. Already merged: fishmonger with bait and rare finds, fish book, calm mine with insects, first five minutes, castle and town walls (first round), models in the game. Not merged yet: floors and walls, second castle round, hotel branches.
+2. ONE big roomy town (castle, square, market, outside the walls; keep the models). Design shown first. Research: Codex 834, 840, 841, 847, 848, 849, 862.
+3. Remove flat text signboards; old-style, distinct pixel icons (no 3D renders): Codex 842, 861. Long straight rods on every tier.
+4. Castle and hotel as approved; three bone walls and the polished crypt floor; fish stall anew with our own fish.
+5. Fishing outfits: Codex 858, 860.
+6. Then the idea bundles A-F (first A and B) from Codex 859: vault 06 Team/Bouwlijst.
+
+Still open from 29 Dec morning: room and tavern floors and walls, own crypt generation with hand-made rooms, armor. From 28 Dec: room closing must not block reports, client audit (audit-27dec), phone quality and tavern mood plans.
 
 ## 27 DEC: ORDER (owner: "do what you think is good for the roadmap"; nothing removed)
 
@@ -58,7 +60,7 @@ Source of order: Game vault `06 Team/Bouwlijst.md` (kept by the manager; grows a
 
 ## NOW / NEXT / LATER / OWNER QUESTIONS (22 Dec)
 
-**Owner 29 Dec (after the next bundle: building first):** (1) put the made models into the game (animals, food and ore, big pieces); (2) castle and town walls; (3) room and tavern floors and walls; (4) MINE: no fighting, collectable insects, better maps, spawn places and mining feel, calm outer rock ring; (5) CRYPT: own generation with hand-made rooms, better walls when turning; combat stays here; (6) armor. Research: vault '03 Ontwerp/Mijn en crypte - onderzoek 29 dec'.
+**Owner 29 Dec:** see the 29 DEC block above. Mine: no fighting, collectable insects; combat stays in the crypt (vault '03 Ontwerp/Mijn en crypte - onderzoek 29 dec').
 
 - [x] 28 Dec, local only. Four growth stages for every block seed, each within one cell, with the rank marks of the seed picture. Run `node tools/bake-tree-skins.mjs` after block art changes.
 - [x] 28 Dec, from Codex (reviewed). Reworked eight wearable models, the fish tank and pearl chandelier, with ten hand-drawn icons. Existing unlocks and placement rules apply.
