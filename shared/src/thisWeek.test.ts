@@ -54,6 +54,16 @@ describe('this week on the wall calendar', () => {
     expect(ids(known, Date.parse('2026-12-23T12:00:00Z'))[0]).toBe('festival');
   });
 
+  it('only describes a decorated town while the festival is running, even in a partial week', () => {
+    const start = Date.UTC(2026, 11, 15);
+    const end = Date.UTC(2027, 0, 6);
+    expect(ids(known, start - 1)).not.toContain('festival');
+    expect(ids(known, start)).toContain('festival');
+    expect(ids(known, end - 1)).toContain('festival');
+    expect(ids(known, end)).not.toContain('festival');
+    expect(ids(known, Date.UTC(2027, 0, 10))).not.toContain('festival');
+  });
+
   it('reads a list like a sentence', () => {
     expect(nameList(['Turnip'])).toBe('Turnip');
     expect(nameList(['Turnip', 'Carrot', 'Barley'])).toBe('Turnip, carrot and barley');

@@ -6,7 +6,7 @@ import { el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
-import { guestLimitLine, nextStepLine, rankUpText, RENOWN_HOW, renownBarLine, renownTitle } from './renownText.ts';
+import { tavernGoalLine, guestLimitLine, nextStepLine, rankUpText, RENOWN_HOW, renownBarLine, renownTitle } from './renownText.ts';
 import type { TavernStore } from './tavernStore.ts';
 
 export interface Renown3dHooks {
@@ -55,6 +55,8 @@ export function setupRenown3d(ui: HTMLElement, h: Renown3dHooks) {
     const v = store.view.renown;
     const title = el('div', 'catalog-name', renownTitle(v));
     head.replaceChildren(title, bar(v), el('div', 'catalog-sub', renownBarLine(v)), el('div', 'catalog-sub', guestLimitLine(v, store.player.level, h.seats?.(), firstGuestsPatient(store.player.seen, v.renown))));
+    const goal = tavernGoalLine(v.renown, store.view.signature?.name, store.view.house?.marks.some(m => m.id === 'full_house' && m.earned));
+    if (goal) head.append(el('div', 'catalog-sub', goal));
     if (recipesOn()) {
       const next = el('div', 'catalog-sub');
       head.append(next);

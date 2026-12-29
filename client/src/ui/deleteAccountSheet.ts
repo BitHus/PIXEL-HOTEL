@@ -6,6 +6,7 @@ import './accountSheets.css';
 import type { CloudResult } from '../api/cloudSave.ts';
 import { DELETE_PASSWORD_MAX, DELETE_TEXT, GUEST_DELETE_TEXT, GUEST_NO_PASSWORD, PRIVACY_DELETE_URL, deleteIntro, deleteNext, deleteQuestion, deleteSends, deleteStart, type DeleteEvent, type DeleteState } from './deleteAccountFlow.ts';
 import { el, textButton } from './dom.ts';
+import { sheetShade } from './sheetShade.ts';
 
 export interface DeleteSheetDeps {
   username: string;
@@ -131,10 +132,8 @@ export function askDeleteAccount(parent: HTMLElement, d: DeleteSheetDeps): Promi
 
     box.append(title, body, message, buttons);
     shade.append(box);
-    shade.addEventListener('pointerdown', (e) => {
-      if (e.target === shade) cancel();
-    });
     parent.append(shade);
+    sheetShade(shade, () => cancel());
     open = cancel;
     window.addEventListener('keydown', onKey, true);
     draw();

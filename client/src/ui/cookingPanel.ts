@@ -11,7 +11,7 @@ import { cropPair } from './cropPair.ts';
 import { moneyText } from './moneyWord.ts';
 import { rankName } from './rank.ts';
 import {
-  batchInputs, bonusesOf, slotOfDish, slotFamily, stoveBatchMaxOf, cookMs, cookReadyInMs, getDrinkType, getFoodType, getMaterialType, maxBatchWith,
+  batchInputs, bonusesOf, recipeTastes, slotOfDish, stoveBatchMaxOf, cookMs, cookReadyInMs, getDrinkType, getFoodType, getMaterialType, maxBatchWith,
   cookYield, againCookQty, foundPairings, openRequest, regularVisits, REGULARS, REGULARS_ENABLED, type Cook, type DrinkId, type FoodEffect, type FoodType, type MaterialId, type Player,
 } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
@@ -25,6 +25,22 @@ import { helpFold, iconBox, panelShell } from './panelShell.ts';
 import { stationHead, stationWork } from './stationWork.ts';
 
 export type RecipeInput = { id: MaterialId; have: number; need: number };
+
+/** Include a choice of catches when the bag can fill a pie. Keep the existing crop order. */
+export function stoveIngredients(bag: Player['materials'], recipes = stoveRecipes(bag)): MaterialId[] {
+  const ingredients = heldStoveCrops(bag, recipes);
+  for (const food of recipes.ready) {
+    const slot = slotOfDish(food.id);
+    if (slot?.template.family === 'fish') ingredients.push(slot.member as MaterialId);
+  }
+  return ingredients;
+}
+
+export function dishDescription(food: FoodType): string {
+  const tastes = recipeTastes(food.id).join(' and ');
+  const description = tastes ? tastes[0]!.toUpperCase() + tastes.slice(1) + '. ' : '';
+  return description + foodEffectText(food.effect);
+}
 
 export function hasFishIngredient(inputs: readonly RecipeInput[]): boolean {
   return inputs.some(i => i.have > 0 && isBaseFish(i.id));
@@ -265,7 +281,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     const ingredient = variant && premium > 0 ? getMaterialType(variant.member as MaterialId).name.toLowerCase() : '';
     info.append(
       el('div', 'catalog-sub', `${moneyText(f.baseValue)} each${ingredient ? `. Includes +${premium} for ${ingredient}.` : ''}`),
-      el('div', 'catalog-sub', `${variant ? `Free slot: ${slotFamily(variant.template.family).label}. ` : ''}${foodEffectText(f.effect)}`),
+      el('div', 'catalog-sub', dishDescription(f)),
     );
     if (n < qty && (can0 || (crop && qty > 1))) info.append(el('div', 'catalog-sub cook-missing', batchShortage(f, p.materials, qty)));
     if (can0 && (bonus > 0 || n < qty)) {
@@ -339,7 +355,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     }
     readyKey = undefined;
     const recipes = stoveRecipes(player?.materials ?? {});
-    const crops = player ? heldStoveCrops(player.materials, recipes) : [];
+    const crops = player ? stoveIngredients(player.materials, recipes) : [];
     if (crop && !crops.includes(crop)) crop = undefined;
     const step = el('div', 'panel-info cook-batch');
     const minus = textButton('-', () => { qty = Math.max(1, qty - 1); render(); }, 'cook-step');
@@ -411,8 +427,8 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     const brew = crop && hooks.barrelRecipe && lastHarvest(crop, p.materials);
     const visit = brew && hooks.barrelRecipe?.(brew);
     // Both repeat and recipe buttons spend the filtered crop. The cook skill can still spare it.
-    const choice = visit && brew && crop && p.materials[crop] === 1
-      ? 'Last ' + getMaterialType(crop).name.toLowerCase() + '. Cook or brew ' + getDrinkType(brew).name + '.' : '';
+    const choice = visit && brew && crop
+      ? 'Last ' + p.materials[crop] + ' x ' + getMaterialType(crop).name.toLowerCase() + '. Cook or brew ' + getDrinkType(brew).name + '.' : '';
     if (againEl && showAgain) showCropHint(againEl.querySelector('button')!, warning(showAgain.inputs, againN) || choice);
     if (visit && brew) {
       const button = textButton('Walk to barrel: ' + getDrinkType(brew).name, visit, 'recipe-jump cook-barrel');

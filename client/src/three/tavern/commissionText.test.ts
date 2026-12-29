@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { boardClosedText, boardDayLine, cardPay, cardState, cardTitle, cravingHow, cravingLine, handInToast, pairingsLine, refusalText, weekLabel } from './commissionText.ts';
+import { cravings, CRAVING_TASTE_EVERY } from '@pixel-hotel/shared';
+import { boardClosedText, boardDayLine, cardPay, cardState, cardTitle, cravingHow, cravingLine, handInToast, pairingsLine, refusalText, weekLabel, weeklyCravingLine } from './commissionText.ts';
 
 describe('commission board and cravings words', () => {
   it('board lines', () => {
@@ -17,6 +18,9 @@ describe('commission board and cravings words', () => {
     expect(handInToast(22, 16, 2)).toBe('Commission done: +22 gems, +16 renown, +2 carnival tickets.');
   });
   it('chalkboard lines', () => {
+    const week = cravings(900 * CRAVING_TASTE_EVERY);
+    expect(weeklyCravingLine(week, {})).toContain(cravingLine(week) + ' or ');
+    expect(weeklyCravingLine({ ...week, drink: 'root_ale', taste: 'sweet' }, {})).toBe('Root ale + something sweet');
     expect([0, 1, 2].map(weekLabel)).toEqual(['This week', 'Next week', 'In 2 weeks']);
     expect(cravingLine({ drink: 'root_ale', dish: 'potato_stew' })).toBe('Root ale + Potato stew');
     expect(cravingHow(false, 2)).toContain('rank 2 (Warm stop)');

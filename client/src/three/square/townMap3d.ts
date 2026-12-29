@@ -35,6 +35,7 @@ export interface TownMapHooks {
   me(): Point;
   /** A tap on a pin: walk there (the panel closes first). */
   goPin(pin: TownPin): void;
+  chestWaiting(): boolean;
   /** A tap on an open exit arrow (any exit id of the town data: shared townExitWalk knows where it walks). */
   goExit(id: string): void;
   /** The Travel map (the button under the board). */
@@ -169,6 +170,7 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
   let stallCount = 0;
   let look: TownZoomLook | null = null;
   /** BIG-ALL-6: the festival's own stall on the square this visit (null = none): one more pin, laid out like the key places. */
+  let chestWaiting = false;
   let eventStall: FestivalStall | null = null;
 
   // ---- Text widths: measured in the page with the label's own type (at the zoom's font), so a placed word is never wider than its box. ----
@@ -218,7 +220,7 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     if (w <= 0 || hgt <= 0 || pinEls.length === 0) return;
     const me = townHere(h.me());
     const lk = applyLook();
-    const lay = townBoardLayout({ w, h: hgt }, measure, { x: (me.x / 100) * w, y: (me.y / 100) * hgt }, exits, lk, eventStall);
+    const lay = townBoardLayout({ w, h: hgt }, measure, { x: (me.x / 100) * w, y: (me.y / 100) * hgt }, exits, lk, eventStall, chestWaiting);
     lastLay = lay;
     here.style.left = `${(me.x / 100) * w}px`;
     here.style.top = `${(me.y / 100) * hgt}px`;
@@ -584,6 +586,7 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
   /** A pin's drawn mark (the board and the list show the same one). */
   const pinDot = (p: TownPin, row = false): HTMLElement => {
     // The town's own picture shows a place that is no stall; its row shows the same drawing small.
+    if (p.kind === 'chest') return el('span', 'tw-dot tw-chest');
     if (row && p.kind !== 'stall') return mapArtImg(p.kind === 'event' ? 'stall' : p.kind, 1);
     const dot = el('span', 'tw-dot');
     dot.setAttribute('aria-hidden', 'true');
@@ -601,7 +604,7 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
   const pinButton = (p: TownPin): HTMLButtonElement => {
     const b = el('button', `tw-pin pin-${p.id} kind-${p.kind}`);
     b.type = 'button';
-    if (p.kind === 'stall') b.append(pinDot(p));
+    if (p.kind === 'stall' || p.kind === 'chest') b.append(pinDot(p));
     const sub = pinSub(p);
     b.title = `${p.name}: ${sub}`;
     b.setAttribute('aria-label', `${p.name}. ${sub}`);
@@ -662,7 +665,8 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     const fair = h.carnival?.() === true;
     const park = h.park?.() === true;
     eventStall = squareFestival()?.stall ?? null;
-    const v = townMap(fair, park, eventStall);
+    chestWaiting = h.chestWaiting();
+    const v = townMap(fair, park, eventStall, chestWaiting);
     aspect = v.w > 0 && v.h > 0 ? v.w / v.h : 4 / 3;
     stallCount = v.pins.filter((p) => p.kind === 'stall').length;
     zoom = 0;

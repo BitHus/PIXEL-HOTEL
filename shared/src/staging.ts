@@ -5,10 +5,10 @@
 // back (renown and level never drop, used stays used). An older save (no Player.staged) keeps everything open. No SAVE bump.
 import stagingData from '../data/staging.json';
 import { WORLD_LOCK_ID } from './config/worlds.ts';
-import { STAGE_CARD_AFTER_SERVED, STAGE_CARD_GAP_MS, STAGE_CARD_GUIDE_QUIET_MS, STAGING_ENABLED } from './config/staging.ts';
+import { MILL_HARVESTS, STAGE_CARD_AFTER_SERVED, STAGE_CARD_GAP_MS, STAGE_CARD_GUIDE_QUIET_MS, STAGING_ENABLED } from './config/staging.ts';
 import type { GameState } from './gameState.ts';
 import { getFurnitureType } from './furniture.ts';
-import { CROP_TYPES } from './materials.ts';
+import { CROP_TYPES, getMaterialType, isMaterialId } from './materials.ts';
 import { STARTER_WARDROBE } from './clothing.ts';
 import { isTrophy } from './trophyIds.ts';
 import { isBasicTool } from './toolNeed.ts';
@@ -17,7 +17,7 @@ import { isBasicTool } from './toolNeed.ts';
 export const ALWAYS_OPEN = ['tavern', 'square', 'hotel', 'online'] as const;
 export type AlwaysOpenId = (typeof ALWAYS_OPEN)[number];
 
-export const STAGE_IDS = ['land', 'lake', 'crypt', 'mine', 'quests', 'commissions', 'dog', 'mill', 'tailor', 'castle', 'worlds', 'workshop', 'carnival', 'book', 'cellar', 'skills', 'cravings', 'claw', 'photo', 'showcase', 'bench', 'trophies', 'bardsBeat', 'wishGroup'] as const;
+export const STAGE_IDS = ['land', 'lake', 'crypt', 'mine', 'quests', 'commissions', 'dog', 'tailor', 'mill', 'castle', 'worlds', 'workshop', 'carnival', 'book', 'cellar', 'skills', 'cravings', 'bench', 'showcase', 'wishGroup', 'claw', 'photo', 'trophies', 'bardsBeat'] as const;
 export type StageId = (typeof STAGE_IDS)[number];
 
 /**
@@ -47,7 +47,7 @@ export interface StageStep {
   how: string;
 }
 
-/** The problems of the ladder data (empty = valid): every StageId once, in STAGE_IDS order, renown rising, texts present. */
+/** The problems of the ladder data (empty = valid): every StageId once, in STAGE_IDS order, renown rising except for level-only skills, texts present. */
 export function validateStaging(raw: unknown): string[] {
   const err: string[] = [];
   if (!Array.isArray(raw)) return ['ladder is not a list'];
@@ -56,7 +56,9 @@ export function validateStaging(raw: unknown): string[] {
   let last = 0;
   for (const s of raw as Record<string, unknown>[]) {
     const at = String(s?.id);
-    if (typeof s.renown !== 'number' || !Number.isInteger(s.renown) || s.renown <= last) err.push(`${at}: renown must be a whole number above the step before`);
+    if (at === 'skills') {
+      if (s.renown !== 0 || s.level !== 2) err.push('skills: level 2 alone');
+    } else if (typeof s.renown !== 'number' || !Number.isInteger(s.renown) || s.renown <= last) err.push(`${at}: renown must be a whole number above the step before`);
     else last = s.renown;
     if (s.level !== undefined && !(typeof s.level === 'number' && Number.isInteger(s.level) && s.level >= 1)) err.push(`${at}: level must be a whole number from 1`);
     for (const k of ['title', 'line', 'how']) if (typeof s[k] !== 'string' || (s[k] as string).trim() === '') err.push(`${at}: ${k} missing`);
@@ -84,6 +86,8 @@ export interface StageFacts {
   level: number;
   /** Things the save shows were already used (they stay open whatever the ladder says). */
   used: StageId[];
+  /** A milestone opens the feature but leaves its introduction due. */
+  earned?: StageId[];
 }
 
 /** The facts of a save. `used` = evidence already in the save: the land entered, a fish caught, a crypt enemy met, a mine visit, a cellar, a crafted piece, a Book reward, a skill bought. */
@@ -102,6 +106,8 @@ export function stageFacts(state: GameState): StageFacts {
     if (st) used.push(st);
   }
   if (p.dog) used.push('dog');
+  // Wheat seeds used to be available before the new mill threshold. Keep that supply open.
+  if (p.seen?.wheat_seed?.count) used.push('mill');
   if (p.cellarRoomId !== undefined && p.cellarRoomId !== null) used.push('cellar');
   if ((p.gear ?? []).some((g) => !isBasicTool(g))) used.push('workshop'); // TOOLS 21 DEC: a basic rod, axe or pickaxe is taken on the spot, not at the workshop
   if ((p.benchFound ?? []).length > 0) used.push('workshop', 'bench');
@@ -113,13 +119,28 @@ export function stageFacts(state: GameState): StageFacts {
   if (Object.keys(p.skills?.ranks ?? {}).length > 0) used.push('skills');
   // EI-R2: any piece beyond the start set (a pack, a deed hat, a tailor buy) = clothes are already in use: the tailor's goods show.
   if (Object.entries(p.wardrobe ?? {}).some(([id, n]) => n > 0 && !STARTER_WARDROBE.includes(id))) used.push('tailor');
-  return { staged: p.staged === true, renown: state.tavern?.renown ?? 0, level: p.level, used: STAGE_IDS.filter((id) => used.includes(id)) };
+  const earned: StageId[] = [];
+  if (p.mineDeepest >= 2) earned.push('workshop');
+  if (p.splicesFound?.length) earned.push('worlds');
+  if (Object.keys(p.seen ?? {}).some((id) => {
+    if (!isMaterialId(id) || !p.seen[id]?.count) return false;
+    const item = getMaterialType(id);
+    return item.group !== 'fish' && item.rank !== 'common';
+  })) earned.push('book');
+  let harvests = state.quests?.folded?.harvest?.n ?? 0;
+  if (harvests < MILL_HARVESTS) {
+    for (const e of state.ledger ?? []) {
+      if (e.reason === 'harvest' && ++harvests >= MILL_HARVESTS) break;
+    }
+  }
+  if (harvests >= MILL_HARVESTS) earned.push('mill');
+  return { earned, staged: p.staged === true, renown: state.tavern?.renown ?? 0, level: p.level, used: STAGE_IDS.filter((id) => used.includes(id)) };
 }
 
 /** The staged things open for these facts, in ladder order. Off (enabled false) or an older save = all of them. */
 export function unlockedFrom(f: StageFacts, enabled: boolean = STAGING_ENABLED): StageId[] {
   if (!enabled || !f.staged) return [...STAGE_IDS];
-  return STAGE_LADDER.filter((s) => f.used.includes(s.id) || (f.renown >= s.renown && f.level >= s.level)).map((s) => s.id);
+  return STAGE_LADDER.filter((s) => f.used.includes(s.id) || f.earned?.includes(s.id) || (f.renown >= s.renown && f.level >= s.level)).map((s) => s.id);
 }
 
 /** THE RULE: the staged things this save shows now (ALWAYS_OPEN things are always shown on top of these). */

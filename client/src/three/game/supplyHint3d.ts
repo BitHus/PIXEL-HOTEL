@@ -6,7 +6,7 @@
 // 27 DEC: goods in the bag while the taps or the counter are empty (nobody comes then): that line stays until they are filled.
 import { recipeViewer } from '../../api/recipeViewer.ts';
 import './supplyHint3d.css';
-import { buyInstead, CROP_TYPES, readingMs, supplyGoal, supplyHint, isRestock, type GameAPI, type Plant, type Player, type SupplyHint } from '@pixel-hotel/shared';
+import { buyInstead, CROP_TYPES, lowAleLine, readingMs, supplyGoal, supplyHint, isRestock, type GameAPI, type Plant, type Player, type SupplyHint } from '@pixel-hotel/shared';
 import { squareEnabled } from '../square/squareFlag.ts';
 import { afterHarvest } from './plantedSupply.ts';
 import { el, setHidden } from '../../ui/dom.ts';
@@ -25,6 +25,7 @@ export interface SupplyHint3dHooks {
   restock?(kind: 'tap' | 'counter'): void;
   /** Optional: true while the first-steps guide runs (else the guide card on screen counts). */
   guideOn?(): boolean;
+  warnLowAle?(line: string): boolean;
 }
 
 export interface SupplyHint3d {
@@ -71,6 +72,7 @@ export function setupSupplyHint3d(h: SupplyHint3dHooks): SupplyHint3d {
   h.ui.append(line);
   let hint: SupplyHint | null = null;
   let dismissed: string | null = null;
+  let warned = false;
   let at = -Infinity;
   let asking = false;
   // Planting and harvesting require leaving the inn. Read the garden at most once per visit.
@@ -109,7 +111,9 @@ export function setupSupplyHint3d(h: SupplyHint3dHooks): SupplyHint3d {
       const [p, tv, menuRows] = await Promise.all([h.api.getPlayer(), h.api.getTavern(), h.api.getMenu()]);
       if (here !== visit) return;
       const base = tv.open === false ? null : supplyHint({ materials: p.materials, tavern: tv, menuRows, landOpen: stageOpen('land'), who: p });
-      if (base?.kind === 'grow' || base?.kind === 'plant') {
+      const low = !warned && h.warnLowAle && !base && tv.open !== false && !tv.guests.some(g => g.phase === 'order')
+        ? lowAleLine(p.materials, tv, p) : null;
+      if (low || base?.kind === 'grow' || base?.kind === 'plant') {
         if (!here.plants) {
           here.plants = [];
           const { land } = await h.api.getFarm();
@@ -117,7 +121,11 @@ export function setupSupplyHint3d(h: SupplyHint3dHooks): SupplyHint3d {
           if (land?.growing || land?.ripe) here.plants = Object.values((await h.api.getRealm(0)).realm.plants);
         }
         if (here !== visit) return;
-        hint = plantingLine(base, p.materials, here.plants);
+        hint = base && plantingLine(base, p.materials, here.plants);
+        if (low && !h.busy() && !h.seedWalk?.()) {
+          const line = lowAleLine(afterHarvest(p.materials, here.plants), tv, p);
+          if (line && h.warnLowAle?.(line)) warned = true;
+        }
       } else hint = base;
       if (hint === null) dismissed = null; // stock came back: the next shortage may speak again
     } catch {

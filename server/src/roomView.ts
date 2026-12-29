@@ -2,57 +2,12 @@
 // never a spread), so nothing private can ride along: no wallet, inventory, bag, hotbar, ledger, tavern state, run, quests, other rooms,
 // account or player ids. Only what is needed to DRAW the room: floor, walls, placed furniture, blocks, plants, the owner's look and display name.
 
-import { BUILD_CELL, cleanDisplayName, createRoom, DISPLAY_NAME_MAX, publicNameAllowed, roomScore, showKindOf, viewLevel, viewShown, type AvatarLook, type Facing, type GameState, type Room, type RoomKind } from '@pixel-hotel/shared';
+import { BUILD_CELL, cleanDisplayName, createRoom, DISPLAY_NAME_MAX, publicNameAllowed, ROOM_VIEW_VERSION, roomScore, showKindOf, stairFacing, viewHanging, viewLevel, viewShown, type AvatarLook, type GameState, type Room, type RoomKind, type RoomView, type RoomViewItem, type RoomViewPlant } from '@pixel-hotel/shared';
 
-/** Bump when the shape below changes. */
-export const ROOM_VIEW_VERSION = 1;
+export { ROOM_VIEW_VERSION, type RoomView, type RoomViewItem, type RoomViewPlant };
 
 /** The room kinds a visitor may see (PLAN-ONLINE decision 4: OWNER 19 Nov: hotel room only for now, garden and public spaces later, never the tavern). */
 export const VISITABLE_KINDS: readonly RoomKind[] = ['hotel']; // owner 19 Nov: online = hotel room, garden (TBD), public spaces; never the tavern
-
-export interface RoomViewItem {
-  uid: number;
-  typeId: string;
-  x: number;
-  y: number;
-  facing: Facing;
-  onItemUid: number | null;
-  on?: boolean;
-  /** SHOWCASES FOR VISITORS (19 Dec): what a curio shelf / plaque shows (checked ids, empty slot = null). */
-  shown?: (string | null)[];
-  /** The plaque's ONE species record (cm, g); never the rest of the host's fish book. */
-  rec?: { cm: number; g: number };
-}
-
-export interface RoomViewPlant {
-  seed: string;
-  plantedAt: number;
-  readyAt: number;
-  with?: string;
-}
-
-export interface RoomView {
-  v: number;
-  owner: { name: string; look: AvatarLook };
-  room: {
-    kind: RoomKind;
-    level: number;
-    shape: string;
-    w: number;
-    h: number;
-    floorStyle: string;
-    floorCells: Record<string, string>;
-    wallStyle: string;
-    /** Block ids per cell, bottom first (key "col,row"). */
-    blocks: Record<string, string[]>;
-    plants: Record<string, RoomViewPlant>;
-  };
-  items: RoomViewItem[];
-  /** 1 to 5 (shared roomScore). */
-  stars: number;
-  /** The savedAt of the host's save this view was built from. */
-  savedAt: number;
-}
 
 /** S2 (audit 27 Dec): pieces in one view at most (the largest suite has 468 floor cells). */
 export const VIEW_ITEMS_MAX = 1500;
@@ -105,10 +60,14 @@ export function buildRoomView(state: GameState, roomId: number, savedAt: number)
   const floorCells: Record<string, string> = {};
   for (const [k, v] of Object.entries(room.floorCells ?? {})) if (onPlan(k) && id(v)) floorCells[k] = v;
   const blocks: Record<string, string[]> = {};
+  const blockFacings: Record<string, number[]> = {};
   for (const [k, stack] of Object.entries(room.blocks ?? {})) {
     if (!onPlan(k) || !Array.isArray(stack)) continue;
-    const ids = stack.map((b) => id(b?.id)).filter(Boolean).slice(0, 8);
-    if (ids.length) blocks[k] = ids;
+    const cells = stack.filter(b => id(b?.id)).slice(0, 8);
+    if (!cells.length) continue;
+    blocks[k] = cells.map(b => b.id);
+    const facings = cells.map(b => stairFacing(b.facing));
+    if (facings.some(Boolean)) blockFacings[k] = facings;
   }
   const plants: Record<string, RoomViewPlant> = {};
   for (const [k, p] of Object.entries(room.plants ?? {})) {
@@ -122,6 +81,7 @@ export function buildRoomView(state: GameState, roomId: number, savedAt: number)
     if (items.length >= VIEW_ITEMS_MAX) break;
     if (i.roomId !== room.id || !id(i.typeId) || !FACINGS.includes(i.facing)) continue;
     const item: RoomViewItem = { uid: num(i.uid), typeId: i.typeId, x: num(i.x), y: num(i.y), facing: i.facing, onItemUid: typeof i.onItemUid === 'number' ? i.onItemUid : null };
+    Object.assign(item, viewHanging(i));
     if (i.on === false) item.on = false;
     const shown = viewShown({ typeId: i.typeId, shown: Array.isArray(i.shown?.ids) ? i.shown.ids : undefined });
     if (shown) {
@@ -144,6 +104,7 @@ export function buildRoomView(state: GameState, roomId: number, savedAt: number)
     room: {
       kind: room.kind, level, shape: id(room.shape), w: room.w, h: room.h,
       floorStyle: id(room.floorStyle), floorCells, wallStyle: id(room.wallStyle), blocks, plants,
+      ...(Object.keys(blockFacings).length ? { blockFacings } : {}),
     },
     items,
     stars,

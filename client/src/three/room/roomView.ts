@@ -378,9 +378,9 @@ export class RoomView3d {
   }
 
   /** TAVERN LOOK 13 DEC (plan S3): the room shell's shelves and pans step aside for every placed wall item (its model's box). */
-  private shellYield(): void {
+  private shellYield(redress = false): void {
     this.coveredWall.clear();
-    if (!this.world.shellYield && this.world.shellKey === undefined) return;
+    if (!redress && !this.world.shellYield && this.world.shellKey === undefined) return;
     // A previous fit was temporary. Recheck the player's chosen height before merging the wall batch.
     for (const m of this.models.values()) if (m.wall) m.model.position.y = m.placedY;
     this.group.updateMatrixWorld(true);
@@ -400,7 +400,8 @@ export class RoomView3d {
     }
     const items = boxes.filter(({ b }) => !b.isEmpty()).map(({ b, floor }) => ({ minX: b.min.x, maxX: b.max.x, minY: b.min.y, maxY: b.max.y, minZ: b.min.z, maxZ: b.max.z, ...(floor ? { floor: true } : {}) }));
     // T13C-1: the fixed shell parts (kitchen hearth, cellar ribs and casks) are laid out round the wall items: rebuild when that changes.
-    if (this.world.shellKey !== undefined && shellPlanKey(shellPlan(this.room, items)) !== this.world.shellKey) {
+    if (redress || (this.world.shellKey !== undefined && shellPlanKey(shellPlan(this.room, items)) !== this.world.shellKey)) {
+      if (redress) this.still.release();
       this.group.remove(this.world.group);
       disposeGeometry(this.world.group);
       this.world = buildWorld(wornRoom(this.room, this.trial), items);
@@ -409,6 +410,13 @@ export class RoomView3d {
       this.onWorldRebuilt?.();
     }
     this.world.shellYield?.(items);
+  }
+
+  /** Replace the seasonal scenery alone. Furniture, doors, walking and interactions stay in place. */
+  refreshSeason(): void {
+    if (this.waiting || (this.room.kind !== 'shop' && this.room.kind !== 'farm' && this.room.shape !== 'carnival_grounds')) return;
+    this.shellYield(true);
+    this.world.shellPools?.(lightPoolPlan(this.items, this.room.id));
   }
 
   /** T13C-1: called after the building was rebuilt for the wall items (the owner re-applies night and day to the new world). */

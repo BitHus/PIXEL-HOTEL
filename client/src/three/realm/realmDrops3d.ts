@@ -22,7 +22,8 @@ import { GemLayer } from '../fx/gems3d.ts';
 import { guideEvent } from '../game/guideEvents3d.ts';
 import { createLanternHunt3d } from './lanternHunt3d.ts';
 import { dropModel } from '../mine/mineMobs3d.ts';
-import { crossNext } from './crossNext.ts';
+import { crossNext, type BuildSite } from './crossNext.ts';
+import { crossPosts3d } from './crossPosts3d.ts';
 
 const GLOW: Partial<Record<Rank, number>> = { rare: 0xd8dee9, ultra_rare: 0xffc83d, legendary: 0xff4fd8 };
 /** RARE BLOCKS (7 Dec): the extra pickup pop per rank (colour, particles): the world rank colours sky / orchid / gold. */
@@ -55,9 +56,10 @@ export interface RealmDrops3dHooks {
   /** Something went into the bag (hotbar counts). */
   bagChanged(): void;
   pinHarvest(id: string): Promise<void>;
+  buildSite(): BuildSite | null;
   wildDirt?(): void;
   stoneFound?(): void;
-  harvestTrip?(crop: CropType): void;
+  harvestTrip?(crop: CropType, line: string): void;
   onLand(): boolean;
   gemHead(): { x: number; y: number };
   /** BIG-LAND-4 THE MUSHROOM RING: every drops step says whether the avatar stands in it (null = not) and the gift it left, if any. */
@@ -117,8 +119,9 @@ export function setupRealmDrops3d(h: RealmDrops3dHooks) {
   /** How many drops flew into the bag (e2e). */
   let picked = 0;
   const offered = new Set<string>();
+  const posts = crossPosts3d(group, h.buildSite, h.toast);
 
-  const take = (v: RealmDropsView): void => {
+  const take = async (v: RealmDropsView): Promise<void> => {
     drops = v.drops;
     for (const d of [...v.picked, ...v.banked]) {
       const view = views.get(d.id);
@@ -137,11 +140,20 @@ export function setupRealmDrops3d(h: RealmDrops3dHooks) {
       const offer = crossNext(v.picked, offered);
       if (offer) {
         offered.add(offer.item);
-        h.toast(offer.text, { label: 'Hotbar', keepDuringDoubleTap: true, run: () => void h.pinHarvest(offer.item) });
+        h.toast(offer.text, {
+          label: 'Hotbar', keepDuringDoubleTap: true,
+          run() {
+            if (!h.onLand()) return;
+            posts.offer(offer.item);
+            void h.pinHarvest(offer.item);
+          },
+        });
       } else if (v.picked.some(d => d.from === 'block_break' && d.item === 'dirt_seed')) h.wildDirt?.();
-      else {
-        const crop = gardenSupper(v.picked);
-        if (crop) h.harvestTrip?.(crop);
+      else if (h.harvestTrip && v.picked.some(d => d.from === 'harvest' && !d.item.endsWith('_seed'))) {
+        const { materials } = await h.api.getInventory();
+        if (drops !== v.drops || !h.onLand()) return;
+        const meal = gardenSupper(v.picked, materials);
+        if (meal) h.harvestTrip(meal.crop, meal.line);
       }
     }
     h.ring?.(v.ring ?? null);
@@ -169,6 +181,7 @@ export function setupRealmDrops3d(h: RealmDrops3dHooks) {
 
   return {
     update(dt: number, t: number): void {
+      posts.update();
       wait -= dt * 1000;
       if (wait <= 0) {
         wait = SHOP_TICK_MS;
@@ -256,6 +269,7 @@ export function setupRealmDrops3d(h: RealmDrops3dHooks) {
       wait = 0;
     },
     clear(): void {
+      posts.clear();
       harvestGems.clear();
       parts.clear();
       views.clear();

@@ -11,7 +11,7 @@ import { RAMP_START_TOAST } from './renownText.ts';
 import {
   NO_GUEST, stoveBatchMaxOf, tapFor, trayFull, tapCards, tapOf, OVEN_UID, BARREL_REACH_PX, barrels, stoves, type DrinkId, type FoodId, type CropId, bagDishes, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestPatience, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
   standPointFor, tapCapOf, stashPieces, stashPoint, houseGlance, innDoorSpots, supplyGoal, supplyHint, isRestock, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, isFoodId, firstGuestsPatient, secondTableOpen, tavernSeats, kitchenZone, type FurnitureItem, type GameAPI, type MaterialId, type MenuRowView, type Point, type Room,
-  paletteColor,
+  paletteColor, type SeasonLook,
   BAR_PATIENCE_WARN_MS,
 } from '@pixel-hotel/shared';
 import type { GainPopups } from '../../ui/gainPopups.ts';
@@ -46,6 +46,7 @@ import type { RoomView3d } from '../room/roomView.ts';
 import { BarLooks3d } from './barLooks3d.ts';
 import { TableCandles3d } from './tableCandles3d.ts';
 import { FeastCandles3d } from './feastCandles3d.ts';
+import { seasonWatch } from '../game/seasonWatch.ts';
 import { TavernMoments3d } from './moments3d.ts';
 import { seatHeight, wantedItem } from './guestPose.ts';
 import { isThrone, throneDip, throneWatchers } from './throneSeat.ts';
@@ -315,10 +316,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   // MIDWINTER LIGHTS: a candle on each table and a few guests in winter clothes, only while the season look is on (no light rig change).
   // JANUARY 28 DEC: a calm winter keeps the warm clothes; the festival's candles are packed away.
   const candles = new TableCandles3d(h.scene, room);
-  const season = await api.getSeason();
-  guests.winter = season !== null;
-  const festive = season?.festive === true;
-  candles.setSeason(festive);
+  const checkSeason = seasonWatch();
   // MIDWINTER FEAST: an order lights the next candle on that table; all three lit = tap them and raise a toast with the guests (a moment, no pay).
   const feast = new FeastCandles3d({
     scene: h.scene, candles, particles: h.particles, say: (text) => toast(text),
@@ -332,7 +330,14 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       guests.react(at, 8, 'cheer', FEAST_TOAST_MS);
     },
   });
-  feast.setSeason(festive);
+  const dressTavern = (season: SeasonLook | null): void => {
+    guests.winter = season !== null;
+    const festive = season?.festive === true;
+    candles.setSeason(festive);
+    feast.setSeason(festive);
+    candles.sync();
+  };
+  dressTavern(await api.getSeason());
   // D26 TAVERN MOMENTS: closing dims the room, opening lights the candles one by one; the tip jar on the bar (moments3d.ts).
   const moments = new TavernMoments3d({ scene: h.scene, room, ui: h.ui });
   let menuRows: readonly MenuRowView[] = [];
@@ -1686,6 +1691,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       return true;
     },
     update(dt: number, t: number, cameraYaw: number): void {
+      const season = checkSeason(Date.now());
+      if (season !== undefined) dressTavern(season);
       presence.look(performance.now(), inTavernNow());
       if (throneAt) {
         throneAt.since ??= t;

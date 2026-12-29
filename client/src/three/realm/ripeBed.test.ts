@@ -1,11 +1,70 @@
 import { expect, it } from 'vitest';
 import { hitRealmPlant, plantRealmSeed, realmKey, type Plant } from '@pixel-hotel/shared';
 import { realmKit } from '../../../../shared/src/realm/testKit.ts';
-import { ripeBed } from './ripeBed.ts';
+import { nearBed, replantBed, ripeBed, trackBed } from './ripeBed.ts';
 
 const body = { x: 8.5, y: 5, z: 8.5 };
 const root = { x: 9, y: 4, z: 8 };
 const ready: Plant = { seed: 'turnip_seed', plantedAt: 1, readyAt: 4 };
+
+it('allows walking across a picked bed to gather seeds but ends the offer away from the bed', () => {
+  const plan = { seed: ready.seed, cells: [root, { ...root, x: 10 }] };
+  expect(nearBed(plan, { ...body, x: 13.5 }, 0)).toBe(true);
+  expect(nearBed(plan, { ...body, x: 14.5 }, 0)).toBe(false);
+});
+
+it('offers the whole original patch only after its last pick, never a splice', () => {
+  const pick = trackBed();
+  const second = { ...root, z: 7 };
+  expect(pick({ '9,4,8': ready, '9,4,7': ready }, root, body, 5, 0)).toBeNull();
+  expect(pick({ '9,4,7': ready }, second, body, 6, 0)).toEqual({ seed: ready.seed, cells: [root, second] });
+  expect(pick({ '9,4,8': { ...ready, with: 'potato_seed' } }, root, body, 6, 0)).toBeNull();
+});
+
+it('walks onto the soil before each single-seed planting and stops at an empty bag', async () => {
+  const { s, g, ground } = realmKit({ potato_seed: 2 });
+  let state = s;
+  const cells = [0, 1, -1, 2].map(dz => ({ ...ground, z: ground.z + dz }));
+  const events: string[] = [];
+  let feet = body;
+  await replantBed({ cells, seed: 'potato_seed' }, {
+    current: () => true,
+    empty: cell => !state.realm.plants[realmKey(cell)],
+    async walk(to) {
+      events.push('walk');
+      feet = { ...to, x: to.x + 0.5, z: to.z + 0.5 };
+      return true;
+    },
+    api: {
+      async realmPlant(cell, seed, sweep) {
+        expect(sweep).toBe(false);
+        expect(feet).toEqual({ x: cell.x + 0.5, y: cell.y + 1, z: cell.z + 0.5 });
+        const result = plantRealmSeed(state, g, cell, seed, 10, feet);
+        if (!result.ok) return { kind: 'refused', problem: result.problem };
+        state = result.state;
+        return { kind: 'planted', cell, changed: [], gains: [] };
+      },
+    },
+    async planted() { events.push('plant'); },
+    refused: reason => events.push(reason),
+  });
+  expect(events).toEqual(['walk', 'plant', 'walk', 'plant', 'walk', 'empty']);
+  expect(state.player.materials.potato_seed ?? 0).toBe(0);
+  expect(Object.keys(state.realm.plants)).toEqual(cells.slice(0, 2).map(realmKey));
+});
+
+it.each(['cancel', 'occupied', 'blocked'])('spends no seed after %s on the way', async reason => {
+  let walking = false;
+  await replantBed({ cells: [root], seed: ready.seed }, {
+    current: () => !walking || reason !== 'cancel',
+    empty: () => !walking || reason !== 'occupied',
+    async walk() { walking = true; return reason !== 'blocked'; },
+    api: { realmPlant: async () => { throw Error('unexpected planting'); } },
+    planted: async () => {},
+    refused: () => {},
+  });
+  expect(walking).toBe(true);
+});
 
 it('only connects ripe, matching, reachable food on the same level', () => {
   const plants: Record<string, Plant> = {

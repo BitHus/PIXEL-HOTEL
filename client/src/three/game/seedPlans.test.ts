@@ -31,4 +31,12 @@ describe('seed barrow recipe planning', () => {
   it('prefers a recipe with all the other ingredients in stock', () => {
     expect(seedPlans(crop('potato'), { pumpkin: 1 })[1]).toMatchObject({ need: 2, output: '8 mugs', missing: [] });
   });
+
+  it('offers enough for two root ale batches, counting guaranteed yield, crops and seeds in the bag', () => {
+    expect(seedPlans(crop('potato'), { turnip: 3 })[1]).toMatchObject({
+      name: 'Root ale x2', need: 2, output: '14 mugs', plant: 1, buy: 1, cost: 6, missing: ['Turnip x1'],
+    });
+    expect(seedPlans(crop('turnip'), { potato: 2 })[1]).toMatchObject({ need: 4, buy: 2, cost: 8, missing: [] });
+    expect(seedPlans(crop('turnip'), { turnip: 2, turnip_seed: 1 })[1]).toMatchObject({ plant: 1, buy: 0 });
+  });
 });

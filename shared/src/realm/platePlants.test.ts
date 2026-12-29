@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { REALM_BUCKET_CAP } from '../config/realmWater.ts';
 import { REALM_CROP_CAP, REALM_GEN_PLATE, REALM_LAND_PLANT_CAP, REALM_PLANT_CAP, REALM_PLATE_CROP_CAP, REALM_PLATE_SEED_TREE_CAP } from '../config/realm.ts';
 import { SEED_GROW_MS } from '../config/farm.ts';
+import { FIRST_TURNIP_MS } from '../config/pace.ts';
 import type { GameState } from '../gameState.ts';
 import type { Plant } from '../room.ts';
 import { seedGrowMs } from '../seeds.ts';
@@ -44,7 +45,7 @@ describe('LAND PLATE S4: farming on the plate', () => {
     if (!soil.ok) throw new Error(soil.problem);
     const crop = plantRealmSeed(soil.state, g, soil.cell, 'turnip_seed', 1001, body);
     if (!crop.ok) throw new Error(crop.problem);
-    expect(crop.state.realm.plants[key(soil.cell)]!.readyAt).toBe(1001 + seedGrowMs('turnip_seed'));
+    expect(crop.state.realm.plants[key(soil.cell)]!.readyAt).toBe(1001 + FIRST_TURNIP_MS);
     // a seed tree also grows on ANY block (stone holds no soil)
     const st = placeRealmBlock(s, g, { ...ground, x: ground.x - 2, n: up }, 'stone', 1000, body);
     if (!st.ok) throw new Error(st.problem);

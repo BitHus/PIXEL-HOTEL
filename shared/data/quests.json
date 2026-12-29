@@ -48,7 +48,7 @@
       "name": "Long Nights",
       "from": "12-15",
       "to": "01-05",
-      "blurb": "Long nights and a full tavern. Three cosy goals while Midwinter Lights runs (its stall is in the Catalog).",
+      "blurb": "Long nights and a full tavern. Finish three cosy goals during Midwinter Lights.",
       "twist": "Runs beside the Midwinter Lights festival.",
       "quests": [
         { "id": "ml_brew", "text": "Collect 3 batches from the barrel.", "reasons": ["brew"], "measure": "made", "target": 3, "gems": 25 },

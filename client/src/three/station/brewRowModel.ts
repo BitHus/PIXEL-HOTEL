@@ -1,6 +1,13 @@
 // The brew row's order and its one line about what is missing (pure, tested). Drawn by brewRow3d.ts.
-import type { BrewCard, DrinkId, MaterialId } from '@pixel-hotel/shared';
+import { brewFans, getDrinkType, type BrewCard, type DrinkId, type MaterialId, type SeenMap } from '@pixel-hotel/shared';
 import { shortages, type RecipeInput } from '../../ui/cookingPanel.ts';
+
+/** Describe the usual batch, independent of temporary speed boosts. */
+export function brewPurpose(id: DrinkId, seen: SeenMap): string {
+  const d = getDrinkType(id);
+  const use = d.rank === 'ultra_rare' ? 'Special brew' : d.minutes <= 15 && d.mugs >= 6 ? 'Quick refill' : d.mugs >= 7 ? 'Large batch' : '';
+  return [use, brewFans(id, seen)].filter(Boolean).join(' · ');
+}
 
 /** `first` leads in its own order (what you came for, then what you brewed last). The rest: what the bag can brew before what it cannot; `sortRest` false
  *  leaves everything after `first` where it stood. */

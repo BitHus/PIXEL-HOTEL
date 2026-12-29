@@ -1,5 +1,6 @@
 // GP3-10 PAIRINGS (docs/RESEARCH-GAMEPLAY-3DEC.md): a named drink + dish served at ONE table (the same group) within the visit toasts and
-// adds a small renown. Renown only (display ladder, no gems, no gold, no faucet). A fixed list; order does not matter.
+// adds a small renown. The second plate or mug can earn a gem within the house cap. A fixed list; order does not matter.
+import { menuFamily } from './houseBonus.ts';
 import type { GameState } from './gameState.ts';
 import { addSeen } from './seen.ts';
 import type { SeenMap } from './types.ts';
@@ -22,10 +23,15 @@ export const PAIRINGS: readonly { drink: string; dish: string }[] = [
   { drink: 'glowcap_tonic', dish: 'cap_skewers' },
   { drink: 'moonmilk_porter', dish: 'sunmelon_tart' },
   { drink: 'root_ale', dish: 'grilled_perch' },
+  { drink: 'frost_cider', dish: 'smoked_trout' },
+  { drink: 'frost_cider', dish: 'smoked_dace' },
+  { drink: 'plum_wine', dish: 'berry_pudding' },
 ];
 
 /** The pairing of two items (any order), or null. */
 export function pairingOf(a: string, b: string): { drink: string; dish: string } | null {
+  a = menuFamily(a);
+  b = menuFamily(b);
   return PAIRINGS.find((p) => (p.drink === a && p.dish === b) || (p.drink === b && p.dish === a)) ?? null;
 }
 

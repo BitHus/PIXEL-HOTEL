@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FORGE, getDrinkType, STASH_CAP, stashCards, tapCards, type Cask } from '@pixel-hotel/shared';
-import { dropSlots, fitCasks, fitForge, fitsFirst, fitStash, fitTaps } from './stationFit.ts';
+import { dropSlots, fitCasks, fitForge, fitsFirst, fitStash, fitTaps, splitCask } from './stationFit.ts';
 
 const cards = (taps: { slot: number; drink: string; mugs: number }[]) => tapCards([7], taps.map((t) => ({ ...t, standUid: 7 })) as never, {}, 12);
 
@@ -27,6 +27,18 @@ describe('slot + bag: casks', () => {
   const cask = (slot: number): { slot: number; cask: Cask | null } => ({ slot, cask: { rackUid: 1, slot, drink: 'root_ale', mugs: 3, startedAt: 0 } });
   const free = (slot: number) => ({ slot, cask: null });
   const brew = getDrinkType('root_ale').mugs;
+  it('lets the player age four mugs and keep three even on a hold, in the chosen slot', () => {
+    const plan = fitCasks([free(0), free(1)], 'root_ale', 7, true, 1);
+    expect(splitCask(plan, 4).puts).toEqual([{ slot: 1, qty: 4 }]);
+    expect(splitCask(plan, 1).puts).toEqual([{ slot: 1, qty: 1 }]);
+    expect(splitCask(fitCasks([free(0), free(1)], 'root_ale', 12, true), 4).puts).toEqual([{ slot: 0, qty: 4 }]);
+    expect(plan.puts).toEqual([{ slot: 1, qty: 7 }]);
+  });
+  it('rejects a stale split or a smaller brew without losing the usual refusals', () => {
+    expect(splitCask(fitCasks([free(0)], 'root_ale', 2), 4).puts).toEqual([]);
+    expect(splitCask(fitCasks([free(0)], 'moonmilk_porter', 12), 6).puts).toEqual([]);
+    expect(splitCask(fitCasks([free(0)], 'root_ale_aged', 5), 3).why).toMatch(/aged already/);
+  });
   it('a whole brew goes into the first free cask, a hold fills them all', () => {
     expect(fitCasks([cask(0), free(1), free(2)], 'root_ale', brew + 2).puts).toEqual([{ slot: 1, qty: brew }]);
     expect(fitCasks([cask(0), free(1), free(2)], 'root_ale', brew + 2, true).puts).toEqual([{ slot: 1, qty: brew }, { slot: 2, qty: 2 }]);

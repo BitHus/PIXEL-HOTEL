@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { HOTEL_LOBBY_ID, liveSpaceDef, seatSpots, SQUARE_ROOM_ID, START_LOOK, type LiveSpaceDef } from '@pixel-hotel/shared';
+import { BUILD_CELL, createRoom, HOTEL_LOBBY_ID, liveRoomSpace, liveSpaceDef, seatSpots, SQUARE_ROOM_ID, START_LOOK, VISIT_ROOM_ID, type LiveSpaceDef } from '@pixel-hotel/shared';
+import { BLOCK_H } from '../blocks/blockLayout.ts';
 import { describe, expect, it } from 'vitest';
 import {
   emoteIdFromLabel, liveSpaceForRoom, onlineErrorText, onlineGate, onlineStatusText, onlineTileLabel, pickDrawn, REMOTE_SNAP_PX, remoteMove, seatUidAt, WALK_SEND_GAP_MS, WalkThrottle,
@@ -120,6 +121,22 @@ describe('tile texts', () => {
 });
 
 describe('remote avatars (three.js scene, no renderer)', () => {
+  it('places other players on suite stairs and resets pooled figures on the floor', () => {
+    const scene = new THREE.Scene();
+    const r = new RemoteAvatars3d(scene);
+    const room = createRoom(VISIT_ROOM_ID, 'hotel', 1, 1);
+    room.blocks['2,2'] = [{ id: 'plank_stairs', facing: 1, hits: 0, hitAt: 0 }];
+    const own = { x: BUILD_CELL, y: BUILD_CELL };
+    const def = liveRoomSpace('room:ann', room, [], own);
+    const x = 2.75 * BUILD_CELL, y = 2.5 * BUILD_CELL;
+    r.update([av(1, x, y)], own, 1, def, 0);
+    expect(scene.children[0]!.position.y).toBeCloseTo(0.75 * BLOCK_H);
+    const head = r.headOf(1)!.y;
+    r.update([av(2, own.x, own.y)], own, 1, def, 16);
+    expect(scene.children[0]!.position.y).toBe(0);
+    expect(r.headOf(2)!.y).toBeLessThan(head);
+  });
+
   it('draws others only, pools figures, follows positions and seats', () => {
     const scene = new THREE.Scene();
     const r = new RemoteAvatars3d(scene);

@@ -9,6 +9,9 @@ const due = (s: GuideV2State): string | null => frogBeatDue(s.told ?? [], { curr
 const stored = (o: object): GuideV2State => parseGuideV2(JSON.stringify({ active: true, legacyDone: false, done: [], skipped: [], bonus: [], turnStep: true, barrelSteps: true, landSteps: true, ...o }), null);
 
 describe("the frog's story: data", () => {
+  it('names the next barrel ingredients after collection', () => {
+    expect(FROG_BEATS.find(b => b.when === 'now:load_tap')?.lines[0]).toContain('2 turnips and 1 potato');
+  });
   it('lines and talks are short, plain and say tavern; every trigger names a real step', () => {
     for (const l of [...FROG_BEATS.flatMap((b) => b.lines), ...FROG_RETELL, ...FROG_MUTTERS]) {
       expect(l.split(/\s+/).length, l).toBeLessThanOrEqual(FROG_LINE_MAX_WORDS);

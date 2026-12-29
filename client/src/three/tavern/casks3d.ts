@@ -113,7 +113,8 @@ export function setupCasks3d(h: Casks3dHooks): Casks3d {
   const bag = createStationBag(h.ui, {
     id: 'casks',
     title: () => (rack === null ? 'Casks' : typeOf(rack).name),
-    hint: 'Tap a drink to fill up. Tap a cask to take it out, now or later.',
+    hint: 'Tap a drink to age it. Tap a cask to collect.',
+    splitMugs: true,
     empty: 'Empty: tap a drink in your bag',
     inventory: () => store.inv,
     slots: () => (rack === null ? [] : views(rack).map((v) => v.cask ? {
@@ -247,7 +248,7 @@ export function setupCasks3d(h: Casks3dHooks): Casks3d {
   panels.add('ledger', ledger.el);
   const board = new LedgerBoard3d(h.room.group);
   const boardAt = (): THREE.Vector3 | null => (h.room.room.kind === 'cellar' ? h.room.world.ledgerBoard?.() ?? null : null);
-  const readLedger = () => cellarLedger(store.view.casks, store.view.caskCaps, Date.now(), h.room.room, store.view.guests, store.skills, h.room.items, store.inv.furniture);
+  const readLedger = () => cellarLedger(store.view.casks, store.view.caskCaps, Date.now(), h.room.room, store.view.guests, store.skills, h.room.items, store.inv.furniture, store.player.seen);
   const syncLedger = (): void => {
     if (h.room.room.kind !== 'cellar') return void board.sync(null, []);
     const now = readLedger();
