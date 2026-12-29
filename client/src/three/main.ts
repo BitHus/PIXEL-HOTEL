@@ -94,6 +94,7 @@ import { placeOfRun, resumeRun3d, setupRuns3d } from './game/runs3d.ts';
 import { createNextPlace, placeCode, quietMoment } from './game/lazyCode.ts';
 import { setupSoundWire3d } from './game/soundWire3d.ts';
 import { apartZoneAt } from './tavern/apartZones3d.ts';
+import { addRenameRow3d } from './game/renameRow3d.ts';
 import { addMenuExtras3d, addResetRow3d, addSettingsRows3d } from './game/settingsRows3d.ts';
 import { setupPwa } from '../pwa/pwaClient.ts';
 import { beginBarStart, clearBarStart, setupStartBar3d, startChoice } from './game/startBar3d.ts';
@@ -514,6 +515,10 @@ async function start(): Promise<void> {
   const rows = addSettingsRows3d({ stuck: () => void (realm.active ? realm.respawn() : places.toEntrance().then((ok) => ok || toast('One moment, then try again.'))), names, menu: hud.menu, storage: storage3d, toast, particles, welcome, letter, worldMode, modes, releaseStick: () => input.stick.release(), thumbsChanged: () => stickHint.sync(), snapNow: () => rig.snapNow() });
   // F5-10 OLD-HAND START: Settings > Controls 'First-hour guide' (skip / bring back). Owner 18 Dec: a new game always starts the guide, no question.
   addOldHandSetting({ api, menu: hud.menu, ui, toast });
+  addRenameRow3d({ api, menu: hud.menu, ui, toast, name: own.name, renamed: (p) => {
+    setTavernName(p.innName);
+    if (view.room.kind === 'shop' && !view.held) view.setRoom(view.room, view.items); // the board over the hearth
+  } });
   let placesIn = (): void => {};
   /** The first place stands and the likely next one's code is in: the offline worker may fetch the whole game now. */
   const firstShown = new Promise<void>((done) => (placesIn = done));

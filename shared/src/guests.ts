@@ -47,6 +47,7 @@ import {
   COMPANY_STAY,
   GUEST_NO_MENU_MAX_MS,
   GUEST_NO_MENU_MIN_MS,
+  FIRST_GUEST_EAT_MS,
   FIRST_ORDER_AFTER_MS,
   MENU_FACE_TOLERANCE,
   GUEST_NO_SEAT_MS,
@@ -378,8 +379,11 @@ export function deliverOrder(state: GameState, rng: Rng, guestId: number, at = 0
   const tip = pourTip(hold.perfect === true, guest.order?.price ?? 0);
   const perfect = hold.perfect === true;
   const order = guest.order ? { ...guest.order, coins: guest.order.coins + tip, ...(tip > 0 ? { tip } : {}), ...(perfect ? { perfect: true } : {}) } : null;
+  // The roll stays for the first guest too, so the rng streams do not shift.
+  const rolled = Math.round(between(rng, GUEST_EAT_MIN_MS, GUEST_EAT_MAX_MS) * companyStay(state, guest));
+  const stay = guest.id === CUSTOMER_FIRST_ID && state.tavern.renown === 0 ? Math.min(rolled, FIRST_GUEST_EAT_MS) : rolled;
   // C6 / GT9 / FH3: a visitor's hand-over is noted (the wish is judged when they leave; visitors.ts).
-  const eating: Guest = noteServed({ ...guest, order, phase: 'eat', waitMs: Math.round(between(rng, GUEST_EAT_MIN_MS, GUEST_EAT_MAX_MS) * companyStay(state, guest)), sipInMs: between(rng, GUEST_SIP_MIN_MS, GUEST_SIP_MAX_MS) }, hold.item, perfect, (guest.order?.craved ?? 0) > 0);
+  const eating: Guest = noteServed({ ...guest, order, phase: 'eat', waitMs: stay, sipInMs: between(rng, GUEST_SIP_MIN_MS, GUEST_SIP_MAX_MS) }, hold.item, perfect, (guest.order?.craved ?? 0) > 0);
   const served0 = withTavern(state, {
     tray: taken.tray,
     serveQueue: state.tavern.serveQueue.filter(id => id !== guestId),

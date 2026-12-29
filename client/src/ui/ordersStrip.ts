@@ -49,7 +49,7 @@ export function createOrdersStrip(
     onServeAll?: () => void;
     /**
      * CR5 (cold reader 8 Dec, the card says 'Hold anywhere to pour'): a press on a chip; true = the pour took it (it fills while held,
-     * onChipRelease ends it) and the click that follows does nothing more.
+     * onChipRelease ends it) and the click that follows does nothing more. 29 Dec: a waiting drink is taken too: the same press walks there first.
      */
     onChipPress?: (guestId: number) => boolean;
     onChipRelease?: () => void;
@@ -208,25 +208,22 @@ export function createOrdersStrip(
           // CR5: a hold on the chip pours while a pour waits (or the avatar walks to the tap for it); no item card on order chips.
           let pressed = false;
           let swallow = false;
+          let finger = -1;
+          const release = (e: PointerEvent): void => {
+            if (!pressed || e.pointerId !== finger) return;
+            pressed = false;
+            for (const t of ['pointerup', 'pointercancel'] as const) window.removeEventListener(t, release);
+            h.onChipRelease?.();
+          };
           button.addEventListener('pointerdown', (e) => {
             swallow = false;
             if (e.button !== 0 || !h.onChipPress?.(c.guestId)) return;
             pressed = true;
             swallow = true;
-            try {
-              button.setPointerCapture(e.pointerId);
-            } catch {
-              /* a synthetic event: no capture */
-            }
+            finger = e.pointerId;
+            // On the window, not by pointer capture: the strip may be drawn again or step away under the finger while the avatar walks.
+            for (const t of ['pointerup', 'pointercancel'] as const) window.addEventListener(t, release);
           });
-          const release = (): void => {
-            if (!pressed) return;
-            pressed = false;
-            h.onChipRelease?.();
-          };
-          button.addEventListener('pointerup', release);
-          button.addEventListener('pointercancel', release);
-          button.addEventListener('lostpointercapture', release);
           button.addEventListener('contextmenu', (e) => e.preventDefault());
           button.addEventListener('click', (e) => {
             e.stopPropagation();

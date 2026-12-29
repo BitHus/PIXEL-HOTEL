@@ -33,7 +33,7 @@ describe('the next guest after a handover', () => {
     const plate = chip(-3, 'grilled_perch', 'waiting');
     expect(followingGuest({ ...served, item: plate.item }, [plate])?.nextId).toBe(-3);
     expect(chipLeadWord(plate)).toBe('Tap to fetch');
-    expect(chipLeadWord(second)).toBe('Tap to pour');
+    expect(chipLeadWord(second)).toBe('Hold to pour');
   });
 });
 
@@ -58,8 +58,8 @@ describe('orders cards 9 Dec (look only)', () => {
     const pair = [table, bar];
     expect(chipVerb(bar, 'Root ale', pair)).toBe('Bar: Root ale');
     expect(chipVerb(table, 'Root ale', pair)).toBe('Table: Root ale');
-    expect(chipVerb(table, 'Root ale', [table])).toBe('Wants Root ale: tap here');
-    expect(chipVerb(table, 'Root ale', [table, { ...bar, riddle: 'Guess!' }])).toBe('Wants Root ale: tap here');
+    expect(chipVerb(table, 'Root ale', [table])).toBe('Wants Root ale: hold here');
+    expect(chipVerb(table, 'Root ale', [table, { ...bar, riddle: 'Guess!' }])).toBe('Wants Root ale: hold here');
     // TESTER 19 DEC LIVE M2: the one-line matching card says it short ('Hold anywhere to ...' was cut); a single card keeps the long line.
     expect(chipVerb({ ...bar, state: 'pouring' }, 'Root ale', pair)).toBe('Hold to pour');
     expect(chipVerb({ ...bar, state: 'queued' }, 'Root ale', pair)).toBe('To the tap...');
@@ -171,7 +171,7 @@ describe('FIRST MINUTES: chip cards with a verb line', () => {
     expect(ordersLearning(ORDERS_LEARN_RENOWN)).toBe(false);
   });
   it('the verb follows the state: tap, going, hold, hand over / carry; a riddle asks for the guess', () => {
-    expect(chipVerb(chip(1, 'root_ale', 'waiting'), 'Root ale')).toBe('Wants Root ale: tap here');
+    expect(chipVerb(chip(1, 'root_ale', 'waiting'), 'Root ale')).toBe('Wants Root ale: hold here');
     expect(chipVerb(chip(1, 'root_ale', 'queued'), 'Root ale')).toBe('Going to the tap...');
     expect(chipVerb(chip(1, 'root_ale', 'pouring'), 'Root ale')).toBe('Hold anywhere to pour');
     expect(chipVerb(chip(1, 'root_ale', 'ready', 'bar'), 'Root ale')).toBe('Tap here to hand it over');
@@ -197,7 +197,7 @@ describe('chipShort (serve 17 Dec)', () => {
 });
 describe('chipLeadWord + leadChip (CALM SCREEN 20 DEC: one card speaks, and says what a tap does)', () => {
   it('the lead card says the action', () => {
-    expect(chipLeadWord(chip(1, 'root_ale', 'waiting'))).toBe('Tap to pour');
+    expect(chipLeadWord(chip(1, 'root_ale', 'waiting'))).toBe('Hold to pour');
     expect(chipLeadWord(chip(1, 'root_ale', 'ready'))).toBe('Tap to serve');
     expect(chipLeadWord(chip(1, 'root_ale', 'pouring'))).toBe('Hold to pour');
     expect(chipLeadWord(chip(1, 'root_ale', 'queued'))).toBe('');

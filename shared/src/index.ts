@@ -78,6 +78,7 @@ export * from './npcNav.ts';
 export * from './npcTalk.ts';
 export * from './economy.ts';
 export * from './clothing.ts';
+export * from './playerName.ts';
 export * from './wardrobe.ts';
 export * from './clothingSets.ts';
 export * from './tailorStall.ts';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AWAY_ORDERS_MAX, GUEST_EAT_MAX_MS, GUEST_GROUP_STAGGER_MS, GUEST_EAT_MIN_MS, GUEST_MAX, FIRST_GUESTS_RENOWN, GUEST_PATIENCE_MS, SHOP_TICK_MS } from './config.ts';
+import { AWAY_ORDERS_MAX, FIRST_GUEST_DELAY_MS, GUEST_EAT_MAX_MS, GUEST_GROUP_STAGGER_MS, GUEST_EAT_MIN_MS, GUEST_MAX, FIRST_GUESTS_RENOWN, GUEST_PATIENCE_MS, SHOP_TICK_MS } from './config.ts';
 import { inStaffZone, staffZones } from './npcNav.ts';
 import type { GameState } from './gameState.ts';
 import { catchUpTavern, deliverOrder, rollGroupSize, stepTavern, type TavernEvent } from './guests.ts';
@@ -116,7 +116,8 @@ describe('guests: seating and groups (step 9t)', () => {
     let s = withLongTable(applyChange(withAle(), { reason: 'debug', materials: { root_ale: 50 } }, 0)!);
     s = atLevel(s, 7); // Test seat grouping independently of starter admission limits.
     let seen = false;
-    s = runTavern(s, 0, 20 * MIN, seededRng(7), true, (x) => {
+    // Three free seats at one table for a group of three is luck: about 1 seed in 4 shows it in 20 minutes (29 Dec: seed 7 did, before the first guest came sooner).
+    s = runTavern(s, 0, 20 * MIN, seededRng(2), true, (x) => {
       const byGroup = new Map<number, number[]>();
       const seats = tavernSeats(x.items, x.tavern.roomId);
       for (const g of x.tavern.guests) {
@@ -176,7 +177,8 @@ describe('guests: the order and serve chain (step 9t)', () => {
     s = requestServe(s, guest.id)!;
     const picked = pickUpOrder(s)!;
     expect(picked.item).toBe('root_ale');
-    const served = deliverOrder(picked.state, rng, guest.id)!;
+    // Past the very first guest, who drinks at most FIRST_GUEST_EAT_MS (client/src/api/firstMinutesAPI.test.ts).
+    const served = deliverOrder({ ...picked.state, tavern: { ...picked.state.tavern, renown: 1 } }, rng, guest.id)!;
     expect(served).toMatchObject({ guestId: guest.id, item: 'root_ale' });
     expect(served.state.player.xp - picked.state.player.xp).toBe(2); // SK-2: an order handed over (not a perfect pour)
     s = served.state;
@@ -352,7 +354,7 @@ describe('guests: the away rule (step 9t)', () => {
     expect(again.arrived).toBe(0);
     expect(again.state.tavern.guests).toEqual(s.tavern.guests);
     // A short break brings nobody yet (the first guests come after a moment).
-    expect(catchUpTavern(s0, tavernWorld(s0, false), 3000, seededRng(19)).arrived).toBe(0);
+    expect(catchUpTavern(s0, tavernWorld(s0, false), FIRST_GUEST_DELAY_MS - 1000, seededRng(19)).arrived).toBe(0);
   });
 
   it('a break while guests are in: who was eating has finished and left coins, who waits stays, the rest is gone', () => {

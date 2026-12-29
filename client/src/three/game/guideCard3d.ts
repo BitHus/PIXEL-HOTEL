@@ -53,6 +53,8 @@ export interface GuideTalk {
   next: string;
   /** More lines follow: the quiet Skip shows. */
   more: boolean;
+  /** One line in all: with a task under it there is no button (a tap on the card or the clock ends it). */
+  only?: boolean;
   onNext(): void;
   onSkip(): void;
 }
@@ -326,7 +328,8 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
   function drawTalk(t: GuideTalk, task: string | null = null): void {
     card.classList.remove('open', 'forced', 'pinned', 'g2-cheer', 'g2-turn', 'g2-quiet');
     card.classList.add('g2-talk');
-    who.hidden = talkRow.hidden = false;
+    who.hidden = false;
+    talkRow.hidden = t.only === true && task !== null;
     who.textContent = t.who;
     text.textContent = t.line;
     talkNext.textContent = t.next;
