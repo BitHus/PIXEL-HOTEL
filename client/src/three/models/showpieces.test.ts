@@ -70,6 +70,38 @@ describe.each(RACKS.map((s) => [s.id, s] as const))('the file of the %s set', (n
   });
 });
 
+const COLOURS = ITEM_SETS.filter((s) => ['smithy', 'sea', 'lord', 'lamps', 'wizard', 'ruin'].includes(s.id));
+describe.each(COLOURS.map((s) => [s.id, s] as const))('the file of the %s colour set', (name, set) => {
+  const file = readFileSync(new URL(`../../assets/models/set-${name}.glb`, import.meta.url));
+  const j = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString('utf8')) as Gltf;
+  const meshes = j.nodes.filter((n) => n.mesh !== undefined);
+  const partsOf = (id: string): Gltf['nodes'] => meshes.filter((n) => n.name!.replace(/^(glow|turn)_/, '') === id);
+  const pos = (n: Gltf['nodes'][number]) => j.accessors[j.meshes[n.mesh!]!.primitives[0]!.attributes.POSITION]!;
+
+  it('holds its six pieces on one material and one picture, at most 1250 triangles a piece, 380 KB together', () => {
+    expect([...new Set(meshes.map((n) => n.name!.replace(/^(glow|turn)_/, '')))].sort()).toEqual([...set.pieces].sort());
+    expect([j.materials.length, j.images!.length]).toEqual([1, 1]);
+    for (const id of set.pieces) expect(partsOf(id).reduce((a, n) => a + j.accessors[j.meshes[n.mesh!]!.primitives[0]!.indices]!.count / 3, 0), id).toBeLessThanOrEqual(1250);
+    expect(file.length).toBeLessThanOrEqual(380 * 1024);
+  });
+
+  it('every piece stands on its foot or hangs on its wall, as big as its data says; what can be lit has its glass, coals or wick', () => {
+    for (const id of set.pieces) {
+      const t = getFurnitureType(id);
+      const at = (k: 'min' | 'max', a: number) => partsOf(id).map((n) => pos(n)[k][a]! + (n.translation?.[a] ?? 0));
+      const min = [0, 1, 2].map((a) => Math.min(...at('min', a)));
+      const max = [0, 1, 2].map((a) => Math.max(...at('max', a)));
+      expect(Math.abs(max[1]! - Math.max(...(t.art as { boxes: { z: number; h: number }[] }).boxes.map((b) => b.z + b.h)) / 32), `${id} high`).toBeLessThan(0.03);
+      expect(min[1]!, `${id} foot`).toBeCloseTo(t.wall ? 0.25 : 0, 2);
+      expect(Math.max(-min[0]!, max[0]!) * 2, `${id} wide`).toBeLessThanOrEqual(t.w / 32 + 0.005);
+      if (t.wall) expect([min[2]! > -0.07, max[2]! < 0.55], `${id} deep`).toEqual([true, true]);
+      else expect(Math.max(-min[2]!, max[2]!) * 2, `${id} deep`).toBeLessThanOrEqual(t.d / 32 + 0.005);
+      const has = (tag: string): boolean => j.nodes.some((n) => n.name === `${tag}_${id}`);
+      expect(t.use === 'toggle', `${id} answers a tap`).toBe(has('turn') || (!!t.light && (has('glow') || has('fire'))));
+    }
+  });
+});
+
 it('a piece of a set is its own mesh, with a flame only where the file marks one', () => {
   const scene = new THREE.Group();
   for (const id of ['alchemy_candle', 'alchemy_egg']) scene.add(Object.assign(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial()), { name: id }));
@@ -84,7 +116,7 @@ it('a piece of a set is its own mesh, with a flame only where the file marks one
 });
 
 it('the build copies the shape (the template may drop it) and leans the flame forward', () => {
-  expect([...SHOWPIECE_IDS].sort()).toEqual([...Object.keys(FILES), ...RACKS.flatMap((s) => s.pieces)].sort());
+  expect([...SHOWPIECE_IDS].sort()).toEqual([...Object.keys(FILES), ...RACKS.flatMap((s) => s.pieces), ...COLOURS.flatMap((s) => s.pieces)].sort());
   const scene = new THREE.Group();
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
   const at = new THREE.Object3D();

@@ -70,7 +70,9 @@ describe('lights from furniture data', () => {
       // MI-15 Hearth Supper (shared/data/furniture/hearthSupper.json)
       'mulling_cauldron', 'ember_punch_bowl',
       // The gift of level 75 (shared/data/furniture/levelRewards.json)
-      'great_hearth', 'stone_dragon', 'fire_dragon', 'bakehouse_oven', 'alchemy_candle', 'parlour_candelabrum'].sort());
+      'great_hearth', 'stone_dragon', 'fire_dragon', 'bakehouse_oven', 'alchemy_candle', 'parlour_candelabrum',
+      // THE COLOUR SETS (shared/data/furniture/colourSets.json)
+      'smithy_forge', 'sea_lantern', 'lord_candles', 'lamps_dish', 'lamps_candles', 'lamps_red', 'lamps_blue', 'lamps_brazier', 'lamps_post', 'wizard_orb', 'wizard_staff', 'ruin_crystal'].sort());
     for (const t of FURNITURE_TYPES) {
       if (!t.light) continue;
       expect(PALETTE[t.light.color]).toBeDefined();

@@ -32,6 +32,9 @@
     "icon-sheet": "node tools/icon-sheet.mjs",
     "model-check": "node tools/model-check.mjs",
     "model-shot": "node tools/model-shot.mjs",
+    "model-import": "node tools/model-import.mjs",
+    "model-review": "node tools/model-review.mjs",
+    "model-icons": "node tools/model-icons.mjs",
     "scale-sheet": "node tools/scale-sheet.mjs",
     "anim-shot": "node tools/anim-shot.mjs",
     "grip-sheet": "node tools/grip-sheet.mjs"
