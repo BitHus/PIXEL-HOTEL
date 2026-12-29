@@ -23,7 +23,7 @@ try {
     localStorage.setItem('ph3d:updateLettersOff', '1');
     localStorage.setItem('ph3d:pixel-hotel.guide-v2', JSON.stringify({ active: false, legacyDone: true, done: [], skipped: [], bonus: [] }));
   });
-  const url = (h) => `http://127.0.0.1:${port}/three.html?e2e&stage=0&notitle&hour=${h}`;
+  const url = (h) => `http://localhost:${port}/three.html?e2e&stage=0&notitle&hour=${h}`;
   const shot = (n) => page.screenshot({ path: `${out}/${n}.png` });
   const ready = async () => { await page.waitForFunction(() => window.__ph3d?.view?.room.kind === 'shop', null, { timeout: 90000 }); await page.waitForTimeout(3500); };
   const goTo = async (x, y) => { await page.evaluate(([a, b]) => window.__ph3d.api.walk({ x: a, y: b }).then((p) => p && window.__ph3d.me.follow(p, null, false)), [x, y]); await page.waitForTimeout(600); await page.waitForFunction(() => !window.__ph3d.me.c.walking, null, { timeout: 15000 }).catch(() => console.log('still walking')); await page.waitForTimeout(900); };

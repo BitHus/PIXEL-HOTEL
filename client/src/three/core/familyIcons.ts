@@ -1,7 +1,7 @@
 // 3D ITEM PICTURES (owner: one uniform look; docs/RESEARCH-ART-UNIFORM.md 4.6). The 3D page does NOT load the 2D sprite set: the old painterly item
 // PNGs would bring the mixed style back. Only the PNGs listed here, drawn in the approved icon family, are used; every other item keeps its code shape.
 // A later art batch adds its ids to BOTH lists below (the PNG is assets/sprites/icons/<id>.png). Nothing is loaded at boot: an <img> shows the URL.
-import { BLOCK_TYPES, HAND_WEAPONS } from '@pixel-hotel/shared';
+import { BLOCK_TYPES, HAND_WEAPONS, ITEM_SETS } from '@pixel-hotel/shared';
 import { useFamilyIcons } from '../../ui/itemIcon.ts';
 
 /** Item ids whose icons/<id>.png is family art. Today: the gear of art-src/ui-icons/gear.mjs. */
@@ -184,21 +184,8 @@ const LISTED: readonly string[] = [
   'curio_fox_skull',
   // MI-15 Hearth Supper (18 Dec): 8 pieces, 6 dishes, the Hearth Host clothes
   'log_basket', 'spice_rack', 'herb_swag', 'cheese_board', 'pewter_rack', 'copper_kettle', 'mulling_cauldron', 'ember_punch_bowl', 'great_hearth',
-  // THE OLD BAKEHOUSE (28 Dec)
-  'bakehouse_sack', 'bakehouse_peels', 'bakehouse_board', 'bakehouse_loaf', 'bakehouse_chest', 'bakehouse_crock', 'bakehouse_trough', 'bakehouse_oven',
-  // THE RACK SETS (28 Dec)
-  'lodge_mug', 'lodge_trap', 'lodge_quiver', 'lodge_pack', 'lodge_pike', 'lodge_boar', 'lodge_bear', 'lodge_skull',
-  'armoury_shield', 'armoury_sword', 'armoury_mace', 'armoury_axe', 'armoury_crossbow', 'armoury_helm', 'armoury_horn', 'armoury_gargoyle',
-  'alchemy_mortar', 'alchemy_flask', 'alchemy_book', 'alchemy_candle', 'alchemy_crystal', 'alchemy_raven', 'alchemy_cauldron', 'alchemy_egg',
-  // THE VELVET PARLOUR (28 Dec)
-  'parlour_stool', 'parlour_chair', 'parlour_rug', 'parlour_bench', 'parlour_table', 'parlour_settle', 'parlour_candelabrum', 'parlour_high_seat',
-  // THE COLOUR SETS (29 Dec, models/showpieces.ts; bake: --set=furniture --ids=<the 36>)
-  'smithy_coal', 'smithy_tools', 'smithy_tub', 'smithy_bellows', 'smithy_grindstone', 'smithy_forge',
-  'sea_crabs', 'sea_shell', 'sea_chest', 'sea_lantern', 'sea_wheel', 'sea_ship',
-  'lord_roast', 'lord_fruit', 'lord_wine', 'lord_goblet', 'lord_candles', 'lord_crown',
-  'lamps_dish', 'lamps_candles', 'lamps_red', 'lamps_blue', 'lamps_brazier', 'lamps_post',
-  'wizard_books', 'wizard_vials', 'wizard_glass', 'wizard_still', 'wizard_orb', 'wizard_staff',
-  'ruin_column', 'ruin_wall', 'ruin_drums', 'ruin_urn', 'ruin_knight', 'ruin_crystal',
+  // The item sets (moreItems.ts), every piece of them; bake a new set with npm run model-icons.
+  ...ITEM_SETS.flatMap((s) => s.pieces),
   'hearth_porridge', 'root_hash', 'winter_roots_bake', 'spiced_plum_pudding', 'pepper_pot', 'ember_hearth_pie',
   'felt_boots', 'toasting_fork', 'candle_crown', 'ember_shawl',
   // MI-16 faces and footwear (19 Dec, --set=clothes --ids=...): the Master Builder set + pack pieces

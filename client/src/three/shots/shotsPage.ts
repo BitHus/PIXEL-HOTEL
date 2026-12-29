@@ -1,5 +1,6 @@
 // DEV-ONLY page of `npm run model-shot` and `npm run anim-shot` (client/three-shots.html; never built). The tools (tools/*-shot.mjs) call window.__shots.
 import { scaleSheet } from './scaleSheet.ts';
+import { reviewOld, reviewSheet } from './reviewSheet.ts';
 import { modelBuild, modelFrame, modelOld, modelSheet, modelTrace } from './modelShot.ts';
 
 // Loaded when asked for: an old tree (--old) may lack what these need, and still shows its models.
@@ -10,4 +11,4 @@ const grip = () => import('./gripSheet.ts');
 const gripSheet = async (...a: Parameters<Awaited<ReturnType<typeof grip>>['gripSheet']>) => (await grip()).gripSheet(...a);
 const swingSheet = async (...a: Parameters<Awaited<ReturnType<typeof grip>>['swingSheet']>) => (await grip()).swingSheet(...a);
 
-Object.assign(globalThis, { __shots: { modelBuild, modelTrace, modelFrame, modelOld, modelSheet, animSheet, animFilm, gripSheet, swingSheet, scaleSheet } });
+Object.assign(globalThis, { __shots: { modelBuild, modelTrace, modelFrame, modelOld, modelSheet, animSheet, animFilm, gripSheet, swingSheet, scaleSheet, reviewOld, reviewSheet } });

@@ -385,7 +385,6 @@ def build(name, items):
     print('SET', name, 'KB', round(os.path.getsize(f) / 1024), 'map used', round(used, 2))
 
 
-if __name__ == '__main__':  # build_colour_sets.py borrows the tools above
-    for name, items in SETS.items():
-        if not ONLY or name in ONLY:
-            build(name, items)
+for name, items in SETS.items():
+    if not ONLY or name in ONLY:
+        build(name, items)

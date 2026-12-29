@@ -1,0 +1,57 @@
+{
+  "about": "THE COLOUR SETS (29 Dec 2026), the racks the owner chose. npm run model-import -- art-src/models/colour-sets.json   (what each word means: top of tools/model-import.mjs)",
+  "src": "C:/Users/ajren/Desktop/meshy/rek3-28dec/",
+  "picture": 640,
+  "furniture": "shared/data/furniture/colourSets.json",
+  "recipes": "shared/data/recipesColourSets.json",
+  "sets": {
+    "smithy": { "file": "smidse-samen.glb", "pieces": {
+        "smithy_coal": {"node": "kolenemmer", "high": 0.5, "tris": 640, "glow": {"hue": [-0.03, 0.13], "full": 0.62, "light": 0.5, "z": [0.72, 1]}, "name": "Bucket of hot coals", "rank": "common", "icon": ["bowl", "slate", "orange"], "color": 23, "inputs": {"coal": 8, "iron_bar": 1}},
+        "smithy_tools": {"node": "gereedschapskist", "high": 0.52, "tris": 760, "name": "Smith's toolbox", "rank": "common", "icon": ["box", "forest", "steel"], "color": 14, "inputs": {"planks": 4, "iron_bar": 1}},
+        "smithy_tub": {"node": "koelton", "wide": 0.86, "tris": 640, "name": "Copper-hooped quench tub", "rank": "common", "icon": ["barrel", "walnut", "clay"], "color": 5, "inputs": {"planks": 6, "copper_bar": 2}},
+        "smithy_bellows": {"node": "blaasbalg", "high": 0.85, "tris": 760, "name": "Red leather bellows", "rank": "rare", "icon": ["post", "crimson", "walnut"], "color": 7, "inputs": {"cloth": 4, "red_dye": 1, "planks": 4, "copper_bar": 1}},
+        "smithy_grindstone": {"node": "slijpsteen", "high": 0.92, "tris": 800, "turn": {"cut": "y<.355", "axle": [0.5, 0.355, 0.665]}, "name": "Great grindstone", "rank": "ultra_rare", "icon": ["post", "silver", "forest"], "color": 21, "use": "toggle", "inputs": {"stone": 16, "planks": 6, "iron_bar": 2, "gold_nugget": 2}},
+        "smithy_forge": {"node": "smidsoven", "high": 1.75, "tris": 1100, "flames": [[0.5, 0.24, 0.27]], "glow": {"hue": [-0.03, 0.13], "full": 0.62, "light": 0.5, "x": [0.2, 0.8], "y": [0, 0.3], "z": [0.12, 0.55]}, "name": "Red brick forge", "rank": "legendary", "icon": ["stove", "rust", "slate", "orange"], "color": 0, "use": "toggle", "light": {"radius": 104, "color": 9, "flicker": 0.8}, "inputs": {"brick": 30, "coal": 24, "iron_bar": 5, "cobalt_bar": 2}}
+    } },
+    "sea": { "file": "zee-samen.glb", "pieces": {
+        "sea_crabs": {"node": "krabbenmand", "high": 0.58, "tris": 1200, "name": "Crab basket", "rank": "common", "icon": ["bowl", "red", "oak"], "color": 8, "inputs": {"driftwood": 4, "cloth": 2, "red_dye": 1}},
+        "sea_shell": {"node": "schelp", "high": 0.36, "tris": 480, "name": "Striped conch", "rank": "common", "onTop": true, "icon": ["shell", "rose", "cream"], "color": 29, "inputs": {"shell": 2, "stone": 2}},
+        "sea_chest": {"node": "zeekist", "wide": 0.92, "tris": 760, "name": "Rope-handled sea chest", "rank": "common", "icon": ["box", "pine", "gold"], "color": 15, "inputs": {"driftwood": 6, "copper_bar": 2, "cloth": 1}},
+        "sea_lantern": {"node": "scheepslamp", "high": 0.48, "tris": 560, "flames": [[0.5, 0.5, 0.25]], "glow": {"hue": [0.3, 0.5], "full": 0.4, "z": [0.1, 0.55]}, "name": "Green ship's lantern", "rank": "rare", "onTop": true, "icon": ["lamp", "green", "gold"], "color": 13, "use": "toggle", "light": {"radius": 64, "color": 12, "flicker": 0.25}, "inputs": {"glass_bottle": 2, "copper_bar": 2, "resin": 1}},
+        "sea_wheel": {"node": "stuurwiel", "high": 0.95, "tris": 1100, "wall": true, "turn": {"axle": [0.5, 0.5, 0.5]}, "name": "Old ship's wheel", "rank": "ultra_rare", "icon": ["sign", "pine", "walnut", "gold"], "color": 5, "use": "toggle", "inputs": {"driftwood": 12, "gold_bar": 1, "shell": 4}},
+        "sea_ship": {"node": "modelschip", "high": 1.0, "tris": 1000, "turn": {"cut": "z>.115", "axle": [0.5, 0.5, 0.115], "lid": [0.05, 0.035, 0.02]}, "name": "The Red Sail", "rank": "legendary", "icon": ["sign", "red", "cream", "pine"], "color": 8, "use": "toggle", "inputs": {"driftwood": 16, "cloth": 10, "red_dye": 2, "pearl": 2, "gold_bar": 2}}
+    } },
+    "lord": { "file": "heer-samen.glb", "pieces": {
+        "lord_roast": {"node": "braadschotel", "wide": 0.62, "tris": 600, "name": "Roast on a silver dish", "rank": "common", "onTop": true, "icon": ["plate", "oak", "silver"], "color": 4, "inputs": {"potato": 2, "carrot": 1, "silver_bar": 1}},
+        "lord_fruit": {"node": "fruitschaal", "high": 0.42, "tris": 760, "name": "Bowl of ripe fruit", "rank": "common", "onTop": true, "icon": ["bowl", "red", "gold"], "color": 8, "inputs": {"hedge_plum": 1, "berry": 1, "copper_bar": 1}},
+        "lord_wine": {"node": "wijnfles", "high": 0.44, "tris": 560, "name": "Green wine flask", "rank": "common", "onTop": true, "icon": ["jug", "forest", "gold"], "color": 14, "inputs": {"glass": 2, "copper_bar": 1, "berry": 1}},
+        "lord_goblet": {"node": "bokaal", "high": 0.36, "tris": 640, "name": "Goblet with red stones", "rank": "rare", "onTop": true, "icon": ["mug", "silver", "crimson"], "color": 20, "inputs": {"silver_bar": 2, "gold_nugget": 1, "crystal": 1}},
+        "lord_candles": {"node": "kandelaar", "high": 0.56, "tris": 760, "wicks": 3, "name": "Silver candelabra", "rank": "ultra_rare", "onTop": true, "icon": ["lamp", "silver", "crimson"], "color": 20, "use": "toggle", "light": {"radius": 88, "color": 10, "flicker": 0.4}, "inputs": {"silver_bar": 5, "resin": 3, "red_dye": 1}},
+        "lord_crown": {"node": "kroon", "high": 0.46, "tris": 900, "name": "Crown on red velvet", "rank": "legendary", "onTop": true, "icon": ["crown", "gold", "crimson"], "color": 10, "inputs": {"gold_bar": 7, "gem": 3, "cloth": 6, "red_dye": 2}}
+    } },
+    "lamps": { "file": "licht-samen.glb", "pieces": {
+        "lamps_dish": {"node": "kaarshouder", "wide": 0.42, "tris": 560, "wicks": 1, "name": "Red candle in a dish", "rank": "common", "onTop": true, "icon": ["lamp", "red", "gold"], "color": 8, "use": "toggle", "light": {"radius": 56, "color": 9, "flicker": 0.5}, "inputs": {"copper_bar": 1, "resin": 1}},
+        "lamps_candles": {"node": "kaarsengroep", "high": 0.44, "tris": 720, "flames": [[0.51, 0.525, 1], [0.24, 0.43, 0.71], [0.77, 0.43, 0.68], [0.4, 0.26, 0.54]], "name": "Plate of old candles", "rank": "common", "onTop": true, "icon": ["lamp", "cream", "rust"], "color": 2, "use": "toggle", "light": {"radius": 64, "color": 9, "flicker": 0.5}, "inputs": {"resin": 2, "clay": 3, "cloth": 1}},
+        "lamps_red": {"node": "rodelantaarn", "high": 0.5, "tris": 640, "flames": [[0.5, 0.5, 0.28]], "glow": {"hue": [-0.05, 0.045], "full": 0.6, "light": 0.3, "z": [0.08, 0.62]}, "name": "Red glass lantern", "rank": "common", "onTop": true, "icon": ["lamp", "red", "gold"], "color": 8, "use": "toggle", "light": {"radius": 64, "color": 8, "flicker": 0.25}, "inputs": {"glass": 2, "red_dye": 1, "copper_bar": 1}},
+        "lamps_blue": {"node": "blauwelantaarn", "high": 0.5, "tris": 680, "glow": {"hue": [0.5, 0.7], "full": 0.5, "light": 0.3, "z": [0.05, 0.58]}, "name": "Blue glass lantern", "rank": "rare", "onTop": true, "icon": ["lamp", "sky", "rust"], "color": 17, "use": "toggle", "light": {"radius": 64, "color": 17, "flicker": 0.15}, "inputs": {"glass": 3, "blue_dye": 1, "iron_bar": 1}},
+        "lamps_brazier": {"node": "vuurkorf", "high": 0.8, "tris": 800, "flames": [[0.5, 0.5, 0.86]], "glow": {"hue": [-0.03, 0.13], "full": 0.62, "light": 0.5, "z": [0.72, 1]}, "name": "Brass-bound fire bowl", "rank": "ultra_rare", "icon": ["lamp", "slate", "gold", "orange"], "color": 23, "use": "toggle", "light": {"radius": 104, "color": 9, "flicker": 0.8}, "inputs": {"iron_bar": 5, "copper_bar": 3, "coal": 12}},
+        "lamps_post": {"node": "lantaarnpaal", "high": 1.75, "tris": 1000, "flames": [[0.77, 0.5, 0.32]], "glow": {"hue": [0.04, 0.16], "full": 0.6, "light": 0.6, "x": [0.5, 1], "z": [0.2, 0.62]}, "name": "The lamplighter's post", "rank": "legendary", "icon": ["lamp", "walnut", "red", "gold"], "color": 5, "use": "toggle", "light": {"radius": 120, "color": 10, "flicker": 0.25}, "inputs": {"planks": 16, "iron_bar": 5, "glass": 6, "amber": 2, "gold_bar": 3}}
+    } },
+    "wizard": { "file": "magie-samen.glb", "pieces": {
+        "wizard_books": {"node": "boekenstapel", "wide": 0.42, "tris": 1000, "name": "Three locked tomes", "rank": "common", "onTop": true, "icon": ["plate", "crimson", "navy"], "color": 7, "inputs": {"cloth": 5, "copper_bar": 1, "green_dye": 1}},
+        "wizard_vials": {"node": "flessenrek", "wide": 0.48, "tris": 700, "name": "Rack of three draughts", "rank": "common", "onTop": true, "icon": ["jug", "red", "green", "sky"], "color": 5, "inputs": {"glass": 3, "planks": 2, "purple_dye": 1}},
+        "wizard_glass": {"node": "zandloper", "high": 0.46, "tris": 720, "level": true, "name": "Rose sand hourglass", "rank": "common", "onTop": true, "icon": ["post", "rose", "gold"], "color": 29, "inputs": {"glass": 2, "bone_dust": 4, "copper_bar": 1}},
+        "wizard_still": {"node": "distilleerketel", "high": 0.92, "tris": 800, "name": "Copper still", "rank": "rare", "icon": ["barrel", "clay", "gold"], "color": 1, "inputs": {"copper_bar": 5, "brick": 6}},
+        "wizard_orb": {"node": "glazenbol", "high": 0.52, "tris": 800, "glow": {"hue": [0.68, 0.85], "full": 0.4, "z": [0.3, 1]}, "name": "Seeing glass", "rank": "ultra_rare", "onTop": true, "icon": ["gem", "plum", "gold"], "color": 27, "use": "toggle", "light": {"radius": 72, "color": 27, "flicker": 0.1}, "inputs": {"crystal": 6, "purple_dye": 3, "gold_bar": 1}},
+        "wizard_staff": {"node": "toverstaf", "high": 1.05, "tris": 900, "glow": {"hue": [0.02, 0.13], "full": 0.65, "light": 0.5, "z": [0.62, 1]}, "name": "The Amber Staff", "rank": "legendary", "icon": ["gem", "orange", "walnut"], "color": 9, "use": "toggle", "light": {"radius": 96, "color": 9, "flicker": 0.15}, "inputs": {"amber": 4, "crystal": 6, "moon_membrane": 1, "wood": 12}}
+    } },
+    "ruin": { "file": "ruine-samen.glb", "pieces": {
+        "ruin_column": {"node": "zuilstomp", "high": 1.0, "tris": 700, "name": "Broken column", "rank": "common", "icon": ["post", "cream", "green"], "color": 2, "inputs": {"stone": 10, "dirt": 2}},
+        "ruin_wall": {"node": "laagmuurtje", "wide": 1.3, "tris": 800, "name": "Mossy wall with blue flowers", "rank": "common", "icon": ["counter", "steel", "green", "sky"], "color": 21, "inputs": {"stone": 12, "dirt": 3}},
+        "ruin_drums": {"node": "zuiltrommels", "high": 0.77, "tris": 1200, "mirror": 0.88, "name": "Fallen column", "rank": "common", "icon": ["barrel", "cream", "red"], "color": 2, "inputs": {"stone": 12, "dirt": 3}},
+        "ruin_urn": {"node": "bloemenvaas", "high": 0.92, "tris": 1200, "name": "Overgrown flower urn", "rank": "rare", "icon": ["plant", "cream", "green", "red"], "color": 2, "inputs": {"marble": 8, "dirt": 4, "red_dye": 1}},
+        "ruin_knight": {"node": "riddersteen", "high": 1.45, "tris": 900, "name": "The headless knight", "rank": "ultra_rare", "icon": ["armor", "steel", "green"], "color": 21, "inputs": {"stone": 30, "iron_bar": 3, "royal_bone": 2}},
+        "ruin_crystal": {"node": "kristalsteen", "high": 1.1, "tris": 900, "mirror": 0.62, "glow": {"hue": [0.42, 0.56], "full": 0.35, "z": [0.45, 1]}, "name": "Heart of the ruins", "rank": "legendary", "icon": ["gem", "cyan", "slate", "green"], "color": 18, "use": "toggle", "light": {"radius": 96, "color": 18, "flicker": 0.1}, "inputs": {"crystal": 12, "stone": 20, "diamond": 2}}
+    } }
+  }
+}
