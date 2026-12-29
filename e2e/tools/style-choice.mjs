@@ -7,7 +7,7 @@ import fs from 'node:fs';
 const [port, out, ...rest] = process.argv.slice(2);
 const only = rest.find((a) => a.startsWith('--only='))?.slice(7).split(',');
 // style: [kind, what the other surface wears, how many]
-const STYLES = { garden_pavers: ['floor', 'ivy_brick', 2], crypt_flagstones: ['floor crypt', 'fieldstone', 2], bone_wall: ['wall', 'stone_tiles', 4], copper_panels: ['wall', 'wood_planks', 3] };
+const STYLES = { garden_pavers: ['floor', 'ivy_brick', 2], copper_panels: ['wall', 'wood_planks', 3] };
 fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 for (const [shot, kind, hour, viewport, sides] of [['groot', 'hotel', 12, { width: 760, height: 620 }, 'floor crypt wall'], ['spel', 'shop', 20, { width: 360, height: 780 }, 'floor'], ['spel', 'hotel', 20, { width: 360, height: 780 }, 'crypt wall']]) {

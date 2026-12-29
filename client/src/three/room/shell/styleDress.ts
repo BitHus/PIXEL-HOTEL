@@ -16,6 +16,7 @@ const BURNT = tone('#a65a48');
 const LIMED = tone('#b3a592');
 const GREEN = tone('#558670');
 const GILT = metal('#c79a4a');
+const SLAB = tone('#b3b2ba');
 const OAK = tone('#7d5d47', PAT.planks);
 const NAVY = tone('#567199', PAT.planks);
 const SHELF = tone('#8a5f42', PAT.planks);
@@ -110,6 +111,18 @@ export function dressWall(g: THREE.Group, dress: string, i: number, open: boolea
     case 'bakery':
       on(BRICKRED, 1.02, 0.08, 0.045, 0, 0);
       on(SHELF, 1.02, 0.06, 0.06, 0, 0.94);
+      break;
+    case 'bone':
+      // A stone foot, and a ledge that closes the stack.
+      on(SLAB, 1.02, 0.07, 0.05, 0, 0);
+      on(SLAB, 1.02, 0.08, 0.06, 0, 0.94);
+      break;
+    case 'bonedado':
+      on(OAK, 1.02, 0.1, 0.05, 0, 0);
+      on(OAK, 1.02, 0.08, 0.06, 0, 0.94);
+      break;
+    case 'niche':
+      on(SLAB, 1.02, 0.07, 0.05, 0, 0);
       break;
     case 'reed':
       on(OAK, 1.02, 0.1, 0.05, 0, 0);

@@ -1,3 +1,4 @@
+- 29 Dec (local). The bone wall is drawn anew, with real skulls on stacked bones. Two new dark walls to craft: a long bone wall and a skull niche wall. The crypt floor for your room has cleaner, rounder stones.
 - 29 Dec (local). The tabs of the Workshop, Skills and Bar wear the pictures of the bag too.
 - 29 Dec (local). Choose ingredients to suit your guests and keep some mugs fresh while the rest age.
 - 29 Dec (local). Look for green leaves when planting, preview seed mixes, replant a bed, find a dish for your harvest or build a garden entrance.

@@ -1,5 +1,4 @@
-// WALLS TO CHOOSE FROM (29 Dec, round 2): three directions for the copper wall, and (round 3) the bone wall drawn from a sheet: pictures of 384 px = 4 units,
-// baked by art-src/bone-wall/bake.py. A trial only: nothing in the game uses this file.
+// WALLS TO CHOOSE FROM (29 Dec, round 2): three directions for the copper wall. A trial only: nothing in the game uses this file.
 // e2e/tools/style-choice.mjs lays them in the running game on the real wall material. The picked ones move to room/stylePaints.ts and shell/styleDress.ts,
 // then this file goes. A sheet is 384 px = 8 units, 48 px a unit; its last row is the floor line. A wall is 2.14 units (103 px) high under its plate,
 // its windows stand from 1.0 to 1.9 (px 48 to 91): what matters stands under them.
@@ -84,18 +83,14 @@ const copperC: Paint = (g, _r, _c, n) => {
 };
 
 /** Per wall style: its variants: a painter, the address of a picture, or null = the wall as it is in the game now. */
-const bone = (name: string): string => new URL(`./bone/${name}.png`, import.meta.url).href;
-export const TRIALS: Record<string, readonly (Paint | string | null)[]> = { bone_wall: [null, bone('A'), bone('B'), bone('C')], copper_panels: [copperA, copperB, copperC] };
+export const TRIALS: Record<string, readonly (Paint | null)[]> = { copper_panels: [copperA, copperB, copperC] };
 /** How it takes the light: [roughness, metalness]. Without a line: matt. */
 export const TRIAL_SHINE: Record<string, readonly [number, number]> = { copper_panels: [0.36, 0] };
 
-const [SLAB, OAK, COPPER] = [tone('#b3b2ba'), tone('#7d5d47', PAT.planks), tone('#ea9c72')];
+const COPPER = tone('#ea9c72');
 COPPER.roughness = 0.35;
 /** The real parts that go with a variant (its style id and number): `on(tone, w, h, out, x, y)`. */
 export const TRIAL_DRESS: Record<string, DressPart> = {
-  bone_wall1: (on) => { on(SLAB, 1.02, 0.07, 0.05, 0, 0); on(SLAB, 1.02, 0.08, 0.06, 0, 0.94); },
-  bone_wall2: (on) => { on(OAK, 1.02, 0.1, 0.05, 0, 0); on(OAK, 1.02, 0.08, 0.06, 0, 0.94); },
-  bone_wall3: (on) => void on(SLAB, 1.02, 0.07, 0.05, 0, 0),
   copper_panels0: (on) => { on(COPPER, 1.02, 0.09, 0.045, 0, 0); on(COPPER, 1.02, 0.05, 0.05, 0, 0.92); },
   copper_panels1: (on) => void on(COPPER, 1.02, 0.09, 0.045, 0, 0),
   copper_panels2: (on) => { on(COPPER, 1.02, 0.09, 0.045, 0, 0); on(COPPER, 1.02, 0.05, 0.05, 0, 0.92); },

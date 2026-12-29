@@ -1,10 +1,11 @@
 """The bone wall's pictures, baked from one drawn sheet (sheet.png, 29 Dec): cut every bone out, bring it down to whole pixels (96 a unit) in one small set of
 tones, and lay them on a quiet wall that repeats along its length. lime.raw / stone.raw = the plain wall behind, from the game's own painters (384 x 384 RGBA).
-Usage: python art-src/bone-wall/bake.py   ->  client/src/three/shots/bone/{A,B,C}.png"""
-import math, os
+The walls themselves are painted in the game (client/src/three/room/boneWalls.ts) from the same parts; the three pictures here are the approved look.
+Usage: python art-src/bone-wall/bake.py <folder for A/B/C.png>   ->  also client/src/three/room/boneParts.json"""
+import json, math, os, sys
 from collections import deque
 from PIL import Image, ImageDraw
-HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, '../../client/src/three/shots/bone')
+HERE = os.path.dirname(os.path.abspath(__file__)); OUT = sys.argv[1]
 N = 384; HOLE = (52, 42, 52)
 sheet = Image.open(os.path.join(HERE, 'sheet.png')).convert('RGB')
 
@@ -93,3 +94,25 @@ def niches():
     return o
 os.makedirs(OUT, exist_ok=True)
 for name, make in (('A', catacomb), ('B', upright), ('C', niches)): make().save(os.path.join(OUT, name + '.png'), optimize=True)
+
+# The parts for the game: one character a pixel, '.' = nothing.
+need = {'skull': [pixel(skulls[i], w=39 if i != 4 else 36) for i in range(5)], 'bigSkull': [pixel(skulls[i], w=45) for i in (2, 0)],
+        'end': [pixel(e, w=25) for e in ends], 'deepEnd': [pixel(e, w=26) for e in ends], 'bigEnd': [pixel(e, w=29) for e in ends], 'long': [pixel(b, h=80) for b in long]}
+CH = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
+tones = []
+def text(im):
+    out = []
+    for y in range(im.height):
+        row = ''
+        for x in range(im.width):
+            r, g, b, a = im.getpixel((x, y))
+            if not a: row += '.'; continue
+            c = '#%02x%02x%02x' % (r, g, b)
+            if c not in tones: tones.append(c)
+            row += CH[tones.index(c)]
+        out.append(row)
+    return out
+data = {k: [text(p) for p in v] for k, v in need.items()}
+with open(os.path.join(HERE, '../../client/src/three/room/boneParts.json'), 'w', encoding='utf-8', newline='\n') as f:
+    f.write(json.dumps({'tones': tones, **data}, separators=(',', ':')) + '\n')
+print(len(tones), 'tones')

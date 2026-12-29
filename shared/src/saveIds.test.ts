@@ -41,11 +41,29 @@ const KNOWN_IDS_AT: Record<number, string> = {
   86: '1006:9fa85642', // + THE CALM MINE: the bug_jar
   87: '1006:9fa85642', // THE FISHMONGER: a shape bump (Player.fishSizes) and three bait ids, bag items repair never drops
   88: '1006:9fa85642', // RARE FINDS OF THE WATER: two bag items, three clothes, two rods (repair never drops bag items, clothing or gear), no new repair ids
+  89: '1006:9fa85642', // TWO MORE BONE WALLS: wall styles long_bone_wall and skull_niche_wall (repair never drops a style), no new repair ids
 };
 /** Bumps for a changed GameState shape only: these repeat the id list of the version before them. */
-const SHAPE_ONLY = [70, 72, 74, 76, 77, 79, 81, 87, 88];
+const SHAPE_ONLY = [70, 72, 74, 76, 77, 79, 81, 87, 88, 89];
 
 describe('old client guard', () => {
+  it('TWO MORE BONE WALLS: a SAVE 88 room with the bone wall and the crypt floor loads at 89 unchanged, and both new walls survive a save and a load', () => {
+    const s = createNewPlayer(undefined, 1_000);
+    const own = (ids: readonly string[], wall: string) => ({ ...s, player: { ...s.player, unlockedStyles: [...s.player.unlockedStyles, ...ids.map((id) => `wall:${id}`), 'floor:crypt_flagstones'] }, rooms: s.rooms.map((r, i) => (i ? r : { ...r, wallStyle: wall, floorStyle: 'crypt_flagstones' })) });
+    const old = own(['bone_wall'], 'bone_wall');
+    const file = JSON.parse(toSaveText(old, 2_000)) as { version: number };
+    file.version = 88;
+    const r = readSave(JSON.stringify(file));
+    expect(r.ok && r.migrated).toBe(true);
+    expect(r.ok && r.dropped).toBe(0);
+    expect(r.ok && r.state).toEqual(old);
+    for (const id of ['long_bone_wall', 'skull_niche_wall']) {
+      const now = own(['bone_wall', id], id);
+      const back = readSave(toSaveText(now, 2_000));
+      expect(back.ok && back.state).toEqual(now);
+    }
+  });
+
   it('the ids save repair keeps are pinned for this SAVE_VERSION (a new id needs a bump)', () => {
     const now = idsFingerprint(repairKnownIds());
     expect(KNOWN_IDS_AT[SAVE_VERSION], `new or changed repair ids (${now}): bump SAVE_VERSION and add a line for it`).toBe(now);
