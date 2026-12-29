@@ -55,14 +55,15 @@ export function orderHouseBonus(offerIds: readonly string[], item: string, price
   return houseBonus(price, menuBonus(menuBreadth([...offerIds, item])), seatGems, regularGems);
 }
 
-/** What the Menu panel says about variety, e.g. "Variety: 4 things, +2 gems a guest (add 1 for +3)". */
+/** What the Menu panel says about variety, limited by the price of each sale. */
 export function varietyLine(breadth: number): string {
   const now = menuBonus(breadth);
-  const things = `${breadth} ${breadth === 1 ? 'thing' : 'things'}`;
-  if (now >= MENU_BREADTH_MAX) return `Variety: ${things}, +${now} gems a guest (the most)`;
+  const types = `${breadth} ${breadth === 1 ? 'type' : 'types'}`;
+  const bonus = (n: number) => `up to ${n} extra ${n === 1 ? 'gem' : 'gems'} per sale`;
+  if (now >= MENU_BREADTH_MAX) return `${types} · ${bonus(now)} (max)`;
   const next = Math.min(MENU_BREADTH_MAX, now + MENU_BREADTH_PER);
-  if (now === 0) return `Variety: ${things}, add ${MENU_BREADTH_FREE + 1 - breadth} for +${next} a guest`;
-  return `Variety: ${things}, +${now} ${now === 1 ? 'gem' : 'gems'} a guest (add 1 for +${next})`;
+  if (now === 0) return `${types} · Add ${MENU_BREADTH_FREE + 1 - breadth} for ${bonus(next)}`;
+  return `${types} · ${bonus(now)} (add 1 for +${next})`;
 }
 
 /** The variety line for the Menu panel rows: what guests can order now (on and in stock), families counted once. */

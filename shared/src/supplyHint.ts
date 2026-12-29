@@ -103,8 +103,8 @@ export function supplyGoal(materials: Partial<Record<MaterialId, number>>, landO
   const main = buy[0] ?? plant[0]!;
   const title = `Get ${best.gaps.map((id) => cropPlural(crop(id).name)).join(' and ')} for ${drink.name.toLowerCase()}`;
   const parts = [`${drink.name} needs ${recipe}.`];
-  for (const id of plant) parts.push(`Plant your ${materials[crop(id).seed]} ${crop(id).seedName.toLowerCase()} on Your land.`);
-  if (buy.length > 0) parts.push(`The Seed Barrow on the castle square sells ${buy.map((id) => crop(id).seedName.toLowerCase()).join(' and ')}${landOpen ? ' to grow on Your land.' : '.'}`);
+  for (const id of plant) parts.push(`Plant ${crop(id).seedName.toLowerCase()} on your land.`);
+  if (buy.length > 0) parts.push(`Buy ${buy.map((id) => crop(id).seedName.toLowerCase()).join(' and ')} at the Seed Barrow in Castle Square.`);
   return { crop: main, go: buy.length > 0 ? 'square' : 'land', title, why: parts.join(' ') };
 }
 
@@ -126,9 +126,9 @@ export function supplyHint(i: SupplyInput): SupplyHint | null {
   if (t.taps.some((x) => x.mugs > 0) || (t.tray?.length ?? 0) > 0 || t.stash.some((s) => s.plates > 0)) return null;
   // 27 DEC (play test: seven ales in the bag, both taps dry, no guest came and nothing said why): what is only in the bag serves nobody
   // (serveReady.ts canServeSoon), so the line says where it goes.
-  if (stock.mugs > 0) return { kind: 'tap', item: null, line: 'Taps are empty, nobody comes. Tap to refill' };
-  if (Object.entries(i.materials).some(([id, n]) => (n ?? 0) > 0 && isFoodId(id))) return { kind: 'counter', item: null, line: 'Food counter is empty. Tap to fill it' };
-  if (stock.canBrew) return { kind: 'brew', item: null, line: 'Nothing to pour: brew ale at the barrel' };
+  if (stock.mugs > 0) return { kind: 'tap', item: null, line: 'Tap to refill your taps and attract guests.' };
+  if (Object.entries(i.materials).some(([id, n]) => (n ?? 0) > 0 && isFoodId(id))) return { kind: 'counter', item: null, line: 'Tap to restock the food counter.' };
+  if (stock.canBrew) return { kind: 'brew', item: null, line: 'Brew a drink at the barrel.' };
   if (stock.canCook) return { kind: 'cook', item: null, line: 'Nothing to serve: cook at the stove' };
   const crop = missingCrop(i.materials, i.who);
   if (crop === null) return null;

@@ -138,8 +138,8 @@ export function buildItemLinks(): Index {
     for (const [k, n] of Object.entries(u.fish)) push(ix.usedIn, k, { text: u.name, note: `Rod fitting at the Forge, needs ${n}` });
     push(ix.usedIn, u.thing, { text: u.name, note: 'Rod fitting at the Forge' });
   }
-  for (const id of ['granite', 'granite_seed']) push(ix.foundIn, id, { text: 'Your Land', note: 'Wild pink boulders' });
-  for (const id of ['dirt_seed', 'stone_seed']) push(ix.foundIn, id, { text: 'Your Land', note: id === 'dirt_seed' ? 'Break dirt or grass' : 'Break stone' });
+  for (const id of ['granite', 'granite_seed']) push(ix.foundIn, id, { text: 'Your land', note: 'Wild pink boulders' });
+  for (const id of ['dirt_seed', 'stone_seed']) push(ix.foundIn, id, { text: 'Your land', note: id === 'dirt_seed' ? 'Break dirt or grass' : 'Break stone' });
   push(ix.foundIn, 'health_potion', { text: 'Blacksmith' });
   for (const { id } of catalogTypes()) {
     push(ix.foundIn, id, { text: 'Catalog · Furniture', note: moneyText(catalogPrice(id)), catalogFurniture: true });
@@ -213,7 +213,7 @@ const SLOT_NAMES: Record<ClothingSlot, string> = {
 
 function gearUse(piece: GearPiece | WateringCanType): string {
   switch (piece.slot) {
-    case 'can': return 'When watering is enabled, select the can on your land and tap a young plant to water it.';
+    case 'can': return 'You cannot water plants yet.';
     case 'bucket': return 'Tap water to fill the bucket. Pour into an enclosed hole on your land to make a pond. On open land it runs downhill like a little spring for up to ' + REALM_POUR_REACH + ' blocks, then dries to a small puddle.';
     case 'hoe': return 'Retired tool. Plant one seed per tap.';
     case 'weapon': return `Tap it on the hotbar to hold it. Deals ${piece.attackMin} to ${piece.attackMax} damage per hit.`;
@@ -287,9 +287,9 @@ export function orchardHint(id: string): string | undefined {
   if (id === 'sea_brick') return 'Blue-green bricks for a harbour wall. A full block indoors and on land.';
   if (id === 'limewash') return 'Pale plaster with flecks of brick. A full block indoors and on land.';
   if (id === 'grape_trellis') return 'A turning fence in rooms. A full block on land.';
-  if (id === 'granite_seed') return 'Break a wild pink boulder on Your Land. Plant the seed to grow granite or cross it with another seed.';
+  if (id === 'granite_seed') return 'Break a pink boulder on your land. Plant the seed to grow granite or splice it with another seed.';
   if (id === 'dirt_seed' || id === 'stone_seed') return 'Try Dirt and Stone together. Plant one seed, then tap the young plant with the other seed selected.';
-  if (id === 'granite') return 'Look for pink boulders on Your Land. Dig below them for a seam.';
+  if (id === 'granite') return 'Dig beneath pink boulders on your land to find granite.';
   if (id === 'terracotta_edge') return 'A low step in rooms. A full block on land.';
   return undefined;
 }

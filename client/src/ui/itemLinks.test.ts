@@ -72,7 +72,7 @@ describe('itemLinks', () => {
     expect(itemFacts('lantern_block').line).toContain('land');
   });
   it('distinguishes room shapes from land cubes in the bag', () => {
-    expect(itemLinks('granite_seed').foundIn).toContainEqual({ text: 'Your Land', note: 'Wild pink boulders' });
+    expect(itemLinks('granite_seed').foundIn).toContainEqual({ text: 'Your land', note: 'Wild pink boulders' });
     expect(itemFacts('granite_seed').line).toContain('pink boulder');
     for (const id of ['stone_seed', 'dirt_seed']) expect(itemFacts(id).line).toContain('Dirt and Stone');
     expect(itemFacts('grape_trellis').line).toMatch(/fence.*full block on land/);
@@ -96,7 +96,7 @@ describe('itemLinks', () => {
   it('explains the tools you hold and the forge upgrade path', () => {
     for (const piece of GEAR_PIECES) expect(itemFacts(piece.id).line, piece.id).not.toBe('An item.');
     expect(itemFacts('bucket').line).toMatch(/fill.*pond/);
-    expect(itemFacts('watering_can').line).toContain('young plant');
+    expect(itemFacts('watering_can').line).toBe('You cannot water plants yet.');
     expect(itemFacts('iron_pickaxe').line).toContain('hold it for the mine');
     expect(itemLinks('iron_pickaxe').madeFrom.some(l => l.id === 'copper_pickaxe')).toBe(true);
     expect(itemLinks('copper_pickaxe').usedIn.some(l => l.id === 'iron_pickaxe')).toBe(true);

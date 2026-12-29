@@ -31,8 +31,11 @@ describe('skills panel text', () => {
   it('marks nodes no rule reads yet, prints the respec cost and the unlearn button', () => {
     expect(notActiveYet(node(view(2), 'bait_saver'))).toBe(true);
     expect(notActiveYet(node(view(2), 'lantern'))).toBe(false);
-    expect(respecText(view(2))).toBe('Respec: free (3 left)');
-    expect(respecText(view(2, { quick_feet: 1 }, { freeReset: true }))).toBe('Respec: free (new tree)');
+    expect(respecText(view(2))).toBe('Reset skills · Free (3 left)');
+    expect(respecText(view(2, { quick_feet: 1 }, { freeReset: true }))).toBe('Reset skills · Free (new tree)');
+    const paid = view(2, { quick_feet: 1 }, { respecs: 3 });
+    expect(paid.respecCost).toBeGreaterThan(0);
+    expect(respecText(paid)).toBe(`Reset skills · ${paid.respecCost} gems`);
     const v = view(5, { quick_feet: 1 });
     expect(unlearnText(node(v, 'quick_feet'))).toBe('Unlearn (10 gems)');
     expect(unlearnText(node(v, 'steady_hands'))).toBe('');
