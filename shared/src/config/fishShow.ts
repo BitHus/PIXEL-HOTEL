@@ -3,8 +3,8 @@
 
 /** At most this many of YOUR caught species swim in one fish tank (draw budget: each fish is a few small meshes). */
 export const AQUARIUM_FISH_MAX = 3;
-/** At most this many fish tanks in one room show your fish (the rest show one). */
-export const AQUARIUM_TANKS_MAX = 2;
+/** At most this many fish swim in all the tanks of one room together (every fish is a draw of its own; as many as before 30 Dec: 2 x 3 and 8 x 1). */
+export const AQUARIUM_ROOM_FISH = 14;
 /** A catch at least this share of your best of that species (and below it) is a near record: the card says 'So close'. */
 export const NEAR_RECORD_SHARE = 0.92;
 /** Size stars on the catch card: the share of the species' size range (minCm..maxCm) a catch needs for 2 and for 3 stars. */

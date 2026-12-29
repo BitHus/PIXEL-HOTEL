@@ -104,9 +104,9 @@ describe('the places that show fish', () => {
     expect(pictured(scene)).toEqual([true, true, true]);
     tank.dispose();
   });
-  it('the tank without a catch: two pebble perch swim, a third tank has one, and the tap still says what it is for', async () => {
+  it('the tank without a catch: two pebble perch swim in each, a bowl holds one, and the tap still says what it is for', async () => {
     const { setupFishShowTank3d } = await import('../outdoors/fishShowTank3d.ts');
-    const three = { items: [1, 2, 3].map((uid) => ({ uid, typeId: 'fish_tank' })), model: () => Object.assign(new THREE.Group(), { visible: true }), pick: () => ({ uid: 1 }) } as unknown as RoomView3d;
+    const three = { items: [1, 2, 3].map((uid) => ({ uid, typeId: uid === 3 ? 'fish_bowl' : 'fish_tank' })), model: () => Object.assign(new THREE.Group(), { visible: true }), pick: () => ({ uid: 1 }) } as unknown as RoomView3d;
     const scene = new THREE.Scene();
     const toast = vi.fn();
     const tank = setupFishShowTank3d({ scene, view: three, api: { getPlayer: async () => ({}) } as unknown as GameAPI, toast });

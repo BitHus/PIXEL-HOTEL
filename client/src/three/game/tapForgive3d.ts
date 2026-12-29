@@ -8,7 +8,7 @@
 // (the caller skips aim while a block or seed is selected); build mode stays exact (build.tap runs first).
 
 import * as THREE from 'three';
-import { bigTapsOn, distanceToRect, getFurnitureType, GUIDE_DOOR_TAP_PX, guestsTrayCanServe, interactPriority, machineStates, onMainDoor, pointOnFloor, tapOptions, type FurnitureItem, type Point, type TavernView } from '@pixel-hotel/shared';
+import { AQUARIUM_PIECES, bigTapsOn, distanceToRect, getFurnitureType, GUIDE_DOOR_TAP_PX, guestsTrayCanServe, interactPriority, machineStates, onMainDoor, pointOnFloor, tapOptions, type FurnitureItem, type Point, type TavernView } from '@pixel-hotel/shared';
 import { loadPrefs } from '../../api/prefs.ts';
 import { browserStorage } from '../../api/saveStorage.ts';
 import { U } from '../kit.ts';
@@ -174,7 +174,7 @@ export function setupTapForgive3d(h: TapForgive3dHooks) {
         const p = g ? forgivePick(at, [g], opts()) : null;
         if (p?.hit) return p;
       }      // These local interactions have no standard use tag. Keep direct hits.
-      if (hit?.typeId === 'fish_tank' || hit?.typeId === 'song_stand' || hit?.typeId === 'skull_trophy' || hit?.typeId === 'pick_rack') return 'exact';
+      if (hit?.typeId === 'fish_tank' || AQUARIUM_PIECES.includes(hit?.typeId ?? '') || hit?.typeId === 'song_stand' || hit?.typeId === 'skull_trophy' || hit?.typeId === 'pick_rack') return 'exact';
       // A tiny lamp on a table shares the chair's touch radius. Respect a direct hit on the lamp.
       if (hit) {
         const piece = getFurnitureType(hit.typeId);

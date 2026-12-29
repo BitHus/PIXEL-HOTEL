@@ -37,18 +37,36 @@ export function tankFish(records: Readonly<Record<string, FishRecord>> | undefin
   return out.slice(0, max);
 }
 
+/** Shares the fish out over the tanks of a room: `fits` = how many each tank holds, in a fixed order. Every tank gets one while there is room for `most` in all,
+ *  then they fill up from the first. Each tank starts where the one before it stopped, so other tanks show other fish; a fish swims once in a tank. */
+export function shareFish(fish: readonly TankFish[], fits: readonly number[], most: number): TankFish[][] {
+  if (!fish.length) return fits.map(() => []);
+  const n: number[] = fits.map((_, i) => (i < most ? 1 : 0));
+  let left = most - n.reduce((a, b) => a + b, 0);
+  for (const [i, room] of fits.entries()) {
+    const more = n[i] ? Math.min(left, Math.min(room, fish.length) - 1) : 0;
+    n[i]! += more;
+    left -= more;
+  }
+  let at = 0;
+  return n.map((k) => Array.from({ length: k }, () => fish[at++ % fish.length]!));
+}
+
 /** Where fish `i` of `n` is at time `tS` (seconds) inside a box of half sizes hx, hy, hz around (0, cy, 0), and which way it faces.
- *  A slow Lissajous loop per fish (its own speed and phase), so it glides and turns smoothly and never leaves the box. `yaw` turns a
+ *  A slow Lissajous loop per fish (its own speed, phase and, with company, its own height and depth, so they do not swim through each other), so it glides and turns smoothly and never leaves the box. `yaw` turns a
  *  model whose head points to -x so it heads along its motion. */
 export function swimAt(i: number, n: number, tS: number, box: { hx: number; hy: number; hz: number; cy: number }): { x: number; y: number; z: number; yaw: number } {
   const ph = (i / Math.max(1, n)) * Math.PI * 2 + i * 0.7;
   const w = 0.32 + (i % 3) * 0.07; // each fish its own pace
+  const lane = n > 1 ? ((i % n) / (n - 1)) * 2 - 1 : 0; // -1..1: its height among the others
+  const deep = n > 1 ? (((i * 2) % n) / (n - 1)) * 2 - 1 : 0;
+  const free = n > 1 ? 0.45 : 1;
   const ax = Math.sin(tS * w + ph);
   const az = Math.sin(tS * w * 1.7 + ph * 1.3);
   const ay = Math.sin(tS * w * 0.6 + ph * 2.1);
   const dx = Math.cos(tS * w + ph) * w * box.hx;
-  const dz = Math.cos(tS * w * 1.7 + ph * 1.3) * w * 1.7 * box.hz;
-  return { x: ax * box.hx, y: box.cy + ay * box.hy, z: az * box.hz, yaw: Math.atan2(dz, -dx) };
+  const dz = Math.cos(tS * w * 1.7 + ph * 1.3) * w * 1.7 * box.hz * free;
+  return { x: ax * box.hx, y: box.cy + (ay * free + lane * (1 - free)) * box.hy, z: (az * free + deep * (1 - free)) * box.hz, yaw: Math.atan2(dz, -dx) };
 }
 
 /** The near-record moment (K5): 'record' = above your old best (or the first of its kind), 'close' = within NEAR_RECORD_SHARE of it

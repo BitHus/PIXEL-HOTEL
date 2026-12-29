@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { getFurnitureType, ITEM_SETS } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
+import { AQUARIUM_IDS } from './aquariums.ts';
 import { buildOf, rackBuild, SHOWPIECE_IDS } from './showpieces.ts';
 
 interface Gltf {
@@ -116,7 +117,7 @@ it('a piece of a set is its own mesh, with a flame only where the file marks one
 });
 
 it('the build copies the shape (the template may drop it) and leans the flame forward', () => {
-  expect([...SHOWPIECE_IDS].sort()).toEqual([...Object.keys(FILES), ...RACKS.flatMap((s) => s.pieces), ...COLOURS.flatMap((s) => s.pieces), 'skull_lamp', 'skull_trophy'].sort());
+  expect([...SHOWPIECE_IDS].sort()).toEqual([...Object.keys(FILES), ...RACKS.flatMap((s) => s.pieces), ...COLOURS.flatMap((s) => s.pieces), 'skull_lamp', 'skull_trophy', ...AQUARIUM_IDS].sort());
   const scene = new THREE.Group();
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
   const at = new THREE.Object3D();

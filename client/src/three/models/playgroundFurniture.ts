@@ -48,7 +48,7 @@ interface Part {
 /** The pieces whose shape comes from that file. */
 export const PLAYGROUND_IDS: ReadonlySet<string> = new Set([
   'trophy_barrel_bronze', 'trophy_barrel_silver', 'trophy_barrel_gold', 'greedy_guts', 'minecart_bench', 'pit_prop_shelf',
-  'ore_cart', 'ore_sampler', 'coal_scuttle', 'winch', 'shard_obelisk', 'crop_crates', 'fish_tank', 'pearl_chandelier',
+  'ore_cart', 'ore_sampler', 'coal_scuttle', 'winch', 'shard_obelisk', 'crop_crates', 'pearl_chandelier',
 ]);
 /** Empty until the file is in. */
 export const PLAYGROUND_FURNITURE: Record<string, Build> = {};
