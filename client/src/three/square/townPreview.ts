@@ -47,8 +47,46 @@ async function main(): Promise<void> {
   const api = LocalGameAPI.open(memoryStorage({ [saveKey()]: toSaveText(base, 0) }), () => 1000, () => 0.5).api;
   const festival = squareFestivalAt(Date.UTC(2026, 6, 15), q.get('season'));
   setSquareFestival(festival);
+  const k72 = q.get('kasteel') === '72';
+  Object.assign(globalThis, { __k72: k72 });
   const world = buildSquareWorld(squareRoom());
   scene.add(world.group);
+  if (k72) {
+    const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+    const { nearCut } = await import('../nature/paint3d.ts');
+    const g = await new GLTFLoader().loadAsync('/k72/kasteel.glb');
+    const whole = new THREE.MeshStandardMaterial().copy((g.scene.getObjectByName('poort') as THREE.Mesh).material as THREE.MeshStandardMaterial);
+    whole.map!.anisotropy = 4;
+    const cut = whole.clone();
+    cut.shadowSide = THREE.DoubleSide;
+    cut.onBeforeCompile = (s) => {
+      s.uniforms.uCut = { get value() { return nearCut(); } };
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vH;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvH = (modelMatrix * vec4(position, 1.0)).y;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vH;\nuniform float uCut;').replace('#include <color_fragment>', '#include <color_fragment>\nif (uCut < 90.0 && vH > uCut - 0.55) discard;');
+    };
+    const put = (n: string, x: number, z: number, k = 1, turn = 0): void => {
+      const m = new THREE.Mesh((g.scene.getObjectByName(n) as THREE.Mesh).geometry, n === 'voet' ? whole : cut);
+      m.position.set(x, 0, z);
+      m.scale.setScalar(k);
+      m.rotation.y = turn;
+      m.castShadow = m.receiveShadow = true;
+      scene.add(m);
+    };
+    put('poort', 24, -0.35);
+    put('burcht', 24.77, -6.9);
+    put('toren', -1.6, -0.6);
+    put('toren', 49.6, -0.6, 1, 0.8);
+    put('toren', 19.5, -9.1, 1.12, 0.4);
+    for (const x of [-4, 12, 36, 52]) put('toren_ver', x, -16.3);
+    const { portcullis } = await import('./buildingParts3d.ts');
+    const iron = new THREE.Group();
+    portcullis(iron, 24, -0.1, 1.86, 2.0, q.get('open') === '1' ? 1.7 : 0);
+    if (q.get('still') === '1' || Number(q.get('yaw') ?? 45) < 90) scene.add(iron);
+    put('muur_west', 0, -0.6);
+    put('muur_oost', 0, -0.6);
+    put('muur_achter', 0, -16.3);
+    put('voet', 0, -0.6);
+  }
   world.night?.(night); // WT1: the water's night look
   // SQ5: ?closed=1 shows the tavern front's board on CLOSED.
   const v = await api.getSquare();
@@ -64,6 +102,13 @@ async function main(): Promise<void> {
     model.rotation.y = freeYaw(YAW[item.facing], item.rot);
     scene.add(model);
   }
+  if (q.get('pop')) {
+    const { doll } = await import('../shots/scaleSheet.ts');
+    const [px, pz] = pair(q.get('pop'), [24, 2.6]);
+    const d = doll();
+    d.position.set(px, 0, pz);
+    scene.add(d);
+  }
   let camera = windowCamera({ x: 24, z: 30 }, Math.PI / 4, 1, innerWidth / innerHeight);
   const shot = (o: { at?: [number, number]; yaw?: number; zoom?: number; fade?: [number, number] | null; clear?: number | null }): void => {
     const at = o.at ?? [24, 30];
@@ -77,7 +122,7 @@ async function main(): Promise<void> {
     const frames = 40 + Math.round(Math.max(0, Number(q.get('run') ?? 0)) * 30);
     for (let i = 0; i < frames; i++) {
       world.animate(i / 30);
-      world.cutaway(g.x, g.z, 1 / 30);
+      if (q.get('still') === '1') world.cutaway(0, 1, 1); else world.cutaway(g.x, g.z, 1 / 30);
       stalls.update(1 / 30, i / 30);
       life.update(1 / 30, i / 30);
     }

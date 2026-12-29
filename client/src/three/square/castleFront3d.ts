@@ -413,12 +413,13 @@ function castleYard(p: THREE.Object3D, gx: number, snow: boolean): void {
 /** Builds the whole castle front into the town template `p` (baked by the caller). */
 export function buildCastleFront(p: THREE.Object3D, at: CastleFrontAt): void {
   const snow = at.snow ?? false;
-  keep(p, at.gateX, snow);
-  gatehouse(p, at.gateX, snow);
-  drumTower(p, at.gateX - DRUM.off, -1, snow);
-  drumTower(p, at.gateX + DRUM.off, 1, snow);
+  const old = !(globalThis as { __k72?: boolean }).__k72;
+  if (old) keep(p, at.gateX, snow);
+  if (old) gatehouse(p, at.gateX, snow);
+  if (old) drumTower(p, at.gateX - DRUM.off, -1, snow);
+  if (old) drumTower(p, at.gateX + DRUM.off, 1, snow);
   guestWing(p, at.doorX, at.doorW, snow);
-  gatehouseBack(p, at.gateX, snow);
+  if (old) gatehouseBack(p, at.gateX, snow);
   guestWingBack(p, at.doorX, at.wallH);
   castleYard(p, at.gateX, snow);
 }

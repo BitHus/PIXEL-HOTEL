@@ -102,6 +102,7 @@ export function canalBridges(p: THREE.Object3D, snow = false): void {
 
 /** TM9: the WATER GATE where the canal comes in under the castle wall (wall face at z = 0, top at wallH): a dark arch with voussoirs,
  * buttresses and a half-raised iron grille; and the low arch where it leaves under the south wall. */
+import { archRing } from './buildingParts3d.ts';
 export function canalGates(p: THREE.Object3D, wallH: number, snow = false): void {
   const canal = TOWN.canal;
   if (!canal?.gate) return;
@@ -110,7 +111,8 @@ export function canalGates(p: THREE.Object3D, wallH: number, snow = false): void
   const top = Math.min(1.35, wallH - 1.2);
   plate(p, half * 2, top, 'outline', cx, 0, -0.02);
   plate(p, half * 2 - 0.5, 0.2, 'outline', cx, top, -0.02);
-  for (let k = 0; k <= 6; k++) {
+  if ((globalThis as { __k72?: boolean }).__k72) archRing(p, cx, top - 0.62, -0.02, half, half + 0.3, 0.26, 9);
+  else for (let k = 0; k <= 6; k++) {
     const a = (Math.PI * k) / 6;
     box(p, 0.42, 0.28, 0.16, k % 2 ? 'silver' : 'steel', cx + Math.cos(a) * (half + 0.12), top - 0.1 + Math.sin(a) * 0.46, 0.03, 0);
   }

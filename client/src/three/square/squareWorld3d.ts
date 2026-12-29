@@ -298,8 +298,8 @@ export function buildSquareWorld(room: Room): World {
   });
   buildCastleFront(t, front);
   // Towers at the two ends of the castle wall.
-  roundTower(t, -1.6, -0.6, 1.3, 4.6, 2.9, 'crimson', snowy);
-  roundTower(t, w + 1.6, -0.6, 1.3, 4.6, 2.9, 'crimson', snowy);
+  if (!(globalThis as { __k72?: boolean }).__k72) roundTower(t, -1.6, -0.6, 1.3, 4.6, 2.9, 'crimson', snowy);
+  if (!(globalThis as { __k72?: boolean }).__k72) roundTower(t, w + 1.6, -0.6, 1.3, 4.6, 2.9, 'crimson', snowy);
   // The arrow-board posts at the side roads (roads for later).
   for (const e of TOWN.exits.filter((x) => x.dir === 'left' || x.dir === 'right')) {
     const gap0 = e.row - 1.4;
@@ -532,7 +532,7 @@ export function buildSquareWorld(room: Room): World {
       sink += (want - sink) * (reducedMotion() ? 1 : 1 - Math.exp(-dt * 6));
       setNearCut(sink > 7.3 ? 99 : sink);
       sign.visible = sink > 3.4;
-      fires.visible = sink > 2.4;
+      fires.visible = sink > 2.4 && !(globalThis as { __k72?: boolean }).__k72;
       for (const o of northLights) o.visible = sink > 3.4;
     },
     animate(tt: number) {
