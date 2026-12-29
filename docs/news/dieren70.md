@@ -1,2 +1,0 @@
-- 29 Dec (local). The fireplace in your tavern now has smooth, round fieldstones, just like its first drawing, and the name board over it is gone.
-- 29 Dec (local). The dishes in your bag keep the pictures you know; the new dishes stand on the table.
