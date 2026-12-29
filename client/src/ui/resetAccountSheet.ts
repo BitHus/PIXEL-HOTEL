@@ -5,6 +5,7 @@
 import './accountSheets.css';
 import { RESET_TEXT, resetNext, resetStart, resetWordOk, type ResetEvent, type ResetState } from '../api/accountReset.ts';
 import { el, textButton } from './dom.ts';
+import { sheetShade } from './sheetShade.ts';
 
 let open: (() => void) | null = null;
 
@@ -93,10 +94,8 @@ export function askResetAccount(parent: HTMLElement, signedIn: boolean): Promise
 
     box.append(title, body, buttons);
     shade.append(box);
-    shade.addEventListener('pointerdown', (e) => {
-      if (e.target === shade) cancel();
-    });
     parent.append(shade);
+    sheetShade(shade, () => cancel());
     open = cancel;
     window.addEventListener('keydown', onKey, true);
     draw();

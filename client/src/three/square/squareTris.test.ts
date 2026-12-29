@@ -315,7 +315,7 @@ describe('castle square triangle budget', () => {
     console.info('square tris on the roads (W0)', out);
   }, 240_000);
 
-  it('TM3: the town is TOWN_COLS x TOWN_ROWS part meshes that stay inside their part, one outskirts mesh and one glow mesh', async () => {
+  it('TM3: the town is TOWN_COLS x TOWN_ROWS part meshes that stay inside their part, and one glow mesh', async () => {
     const b = await build('midwinter');
     const room = squareRoom();
     const w = room.w / 32;
@@ -346,11 +346,11 @@ describe('castle square triangle budget', () => {
     });
     // No part carries most of the town.
     for (const m of quads) expect(trisOf(m!)).toBeLessThan(sum * 0.3);
-    expect(named('town-outskirts')?.castShadow).toBe(false);
+    // 29 DEC: with the ring round the town nothing is left for the outskirts mesh (the keep has its own file); the yard's things go with the north parts.
+    expect(named('town-outskirts')).toBeUndefined();
     // TM6a NO PLATE: the land runs on past the walls (it is part of the outskirts mesh) and four backdrop sides stand round the town; none casts a shadow.
-    named('town-outskirts')!.geometry.computeBoundingBox();
     const land = new THREE.Box3();
-    for (const o of b.world.children) if (o.name === 'town-outskirts' || o.name.startsWith('town-ring-')) land.expandByObject(o);
+    for (const o of b.world.children) if (o.name.startsWith('town-ring-')) land.expandByObject(o);
     expect(land.max.x).toBeGreaterThan(w + 50);
     // CS-1 OUTER RING (outerRing3d.ts): the ring replaces the south, west and east sides; the north side (the castle's yard) stays.
     for (const side of ringOn() ? ['north'] : ['north', 'south', 'west', 'east']) {

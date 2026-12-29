@@ -15,7 +15,7 @@ const tris = (m: THREE.Mesh): number => (m.geometry.index?.count ?? m.geometry.g
 
 async function hotel(): Promise<{ model: ReturnType<typeof buildHotelModel>; of(n: string): THREE.Mesh; shown(): string[] }> {
   const group = new THREE.Group();
-  const model = buildHotelModel(group, { doorX, snow: false }, () => {});
+  const model = buildHotelModel(group, { doorX, snow: null }, () => {});
   expect(group.getObjectByName('hotel-stand-in')).toBeDefined(); // no hole beside the gate while the file is on its way
   model.arrive(await readHotel());
   expect(group.getObjectByName('hotel-stand-in')).toBeUndefined();

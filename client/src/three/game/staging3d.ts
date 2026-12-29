@@ -6,7 +6,7 @@
 // shift is done (three guests served and nobody at a table), and at most one card shows per STAGE_CARD_GAP_MS (A3, shared/src/staging.ts stageCardNow; the last Got it = device storage).
 // The cards already shown are device storage (no save change); a fresh staged game (nothing open yet) starts the list again.
 import './staging3d.css';
-import { parseStageSeen, PLACE_STAGES, servedTotal, stageCardNow, stageCardsDue, stageStep, type GameAPI, type Guest, type StageId, type StageView } from '@pixel-hotel/shared';
+import { cellarSavingHint, parseStageSeen, PLACE_STAGES, servedTotal, stageCardNow, stageCardsDue, stageStep, timelyCards, type GameAPI, type Guest, type Player, type StageId, type StageView } from '@pixel-hotel/shared';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import { cardUp } from '../../ui/cardTurn.ts';
 import { el } from '../../ui/dom.ts';
@@ -42,6 +42,8 @@ export interface Staging3dHooks {
   placeNow?(): StageId | null;
   /** T14-3: false while the first-steps guide still hides the Worlds disc (hudReveal.ts): a card that says "Open Worlds" waits. Absent = shown. */
   worldsShown?(): boolean;
+  /** The guide remembers completed harvests across restarts. */
+  harvested?(): boolean;
   /** FH-B: staged things the first-steps guide teaches itself (shared guideTaught: the land chapter): no New card for them. Absent = none. */
   taught?(): readonly StageId[];
   /** 27 DEC: true while the player stands in the own tavern. Orders and visitors there hold a card back only then: elsewhere patience does not
@@ -77,6 +79,7 @@ export function waitsForWorlds(how: string, worldsShown: boolean): boolean {
 
 export function setupStaging3d(h: Staging3dHooks): Staging3d {
   let seen: StageId[] = parseStageSeen(h.store.get(STAGE_SEEN_KEY));
+  let harvested = false;
   let due: StageId[] = [];
   let used: readonly StageId[] = [];
   let at = -Infinity;
@@ -130,8 +133,9 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
     drawTips();
   });
   h.ui.ownerDocument.defaultView?.addEventListener(GUIDE_EVENT, e => {
-    if (landFolded !== undefined || seen.includes('land') || !h.ui.ownerDocument.body.classList.contains('in-realm3d')) return;
     const { name } = (e as CustomEvent<GuideEventDetail>).detail;
+    if (name === 'plant_harvested') harvested = true;
+    if (landFolded !== undefined || seen.includes('land') || !h.ui.ownerDocument.body.classList.contains('in-realm3d')) return;
     if (!['block_punched', 'block_placed', 'plant_planted', 'splice_done', 'plant_harvested'].includes(name)) return;
     landFolded = true;
     if (showing === 'land') drawTips();
@@ -172,19 +176,20 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
     if (guestBusy && home() && showing !== null) card.hidden = true;
   });
 
-  /** The one next thing at the foot of the Menu's tiles: its name, how far, and how to earn more. Not while the guide still leads. */
+  /** One goal at the foot of the Menu. While saving for the cellar it replaces the usual next unlock. */
   const nextUp = el('p', 'gm3d-next');
-  const drawNext = (next: StageView['next']): void => {
+  const drawNext = (next: StageView['next'], player?: Player): void => {
     if (!nextUp.parentElement) h.ui.ownerDocument.querySelector('.gm3d-grid')?.append(nextUp);
+    const goal = player && player.cellarRoomId == null ? cellarSavingHint(player.wallet.gems) : null;
     const line = next && !h.guideOn?.() ? stageLockLine(next.id) : null;
-    nextUp.hidden = line === null;
-    nextUp.textContent = line === null ? '' : `Next: ${line}`;
+    nextUp.hidden = goal === null && line === null;
+    nextUp.textContent = goal ?? (line === null ? '' : `Next: ${line}`);
   };
 
   /** What the player has, for the lock lines. The view says the renown itself, unless its next step only waits for a level. */
-  const progressOf = async (next: NonNullable<StageView['next']>): Promise<LockProgress> => ({
+  const progressOf = async (next: NonNullable<StageView['next']>, player: Player): Promise<LockProgress> => ({
     renown: next.renownLeft > 0 ? stageStep(next.id).renown - next.renownLeft : (await h.api.getTavern()).renown.renown,
-    level: (await h.api.getPlayer()).level,
+    level: player.level,
   });
 
   const hideTiles = (): void => {
@@ -205,8 +210,10 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
     asking = true;
     try {
       const v = await h.api.getStaging();
-      setStageView(v, v.next ? await progressOf(v.next) : undefined);
-      drawNext(v.next);
+      const player = v.next ? await h.api.getPlayer() : undefined;
+      const progress = v.next && player ? await progressOf(v.next, player) : undefined;
+      setStageView(v, progress);
+      drawNext(v.next, player);
       // A fresh staged game (nothing open yet) starts the shown list again (a tester's second new game on this device).
       if (v.staged && v.open.length === 0 && seen.length > 0) {
         landFolded = undefined;
@@ -217,18 +224,21 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
       }
       used = v.used ?? [];
       if (showing !== null && PLACE_STAGES.includes(showing) && used.includes(showing)) markPlace(showing);
-      due = stageCardsDue(v.staged, v.open, seen, h.taught?.() ?? [], used);
+      const pending = stageCardsDue(v.staged, v.open, seen, h.taught?.() ?? [], used);
+      const filter = (p: Player, renown: number) => timelyCards(pending, used, p, renown, harvested || !!h.harvested?.());
+      const ready = player && progress ? filter(player, progress.renown) : undefined;
       hideTiles();
       // A3: only read the tavern and the served count while a card is due or showing (cheap otherwise).
-      if (showing !== null || due.some((id) => !seen.includes(id))) {
+      if (showing !== null || (ready ?? pending).length > 0) {
         const revision = guestRevision;
-        const [tv, p] = await Promise.all([h.api.getTavern(), h.api.getPlayer()]);
+        const [tv, p] = await Promise.all([h.api.getTavern(), player ?? h.api.getPlayer()]);
+        due = ready ?? filter(p, tv.renown.renown);
         if (revision === guestRevision) {
           guestBusy = needsSpace(tv.guests);
           guestsIn = atTable(tv.guests);
         }
         served = servedTotal(p.seen ?? {});
-      }
+      } else due = [];
     } finally {
       asking = false;
     }

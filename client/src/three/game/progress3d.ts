@@ -1690,7 +1690,7 @@ export function setupProgress3d(h: Progress3dHooks) {
   };
   // FH-B: the guide's land chapter teaches the land itself: no "Your land" New card while it runs or once its land_walk step was done.
   // The square's name offer (online/watchOffer3d.ts) holds a New card too: one card at a time, both ways.
-  const staging = setupStaging3d({ api, ui, store: v2Store, busy: () => panels.open !== null || h.menuOpen() || h.runOn() !== null || h.fishing?.() === true || deed.shown || ui.querySelector('.wo3d-offer') !== null, chestDue: () => h.chestDue?.() === true, guideOn: () => v2On() || endAt !== null, guideStepAgeMs: () => v2StuckMs, guideStepActive: () => v2StepOn, placeNow: stagePlaceNow, inTavern: () => h.roomKind() === 'shop' && !h.inRealm?.() && h.runOn() === null, worldsShown: () => !ui.classList.contains('g2-hide-worlds'), taught: () => guideTaught(v2) }); // T14-3
+  const staging = setupStaging3d({ api, ui, store: v2Store, harvested: () => v2.done.includes('harvest_land'), busy: () => talk.talking || panels.open !== null || h.menuOpen() || h.runOn() !== null || h.fishing?.() === true || deed.shown || ui.querySelector('.wo3d-offer') !== null, chestDue: () => h.chestDue?.() === true, guideOn: () => v2On() || endAt !== null, guideStepAgeMs: () => v2StuckMs, guideStepActive: () => v2StepOn, placeNow: stagePlaceNow, inTavern: () => h.roomKind() === 'shop' && !h.inRealm?.() && h.runOn() === null, worldsShown: () => !ui.classList.contains('g2-hide-worlds'), taught: () => guideTaught(v2) }); // T14-3
   /**
    * One step of the guides, called by the one frame loop (core/frameLoop3d.ts) every frame, also during a run (code health 8: was two
    * permanent requestAnimationFrame loops and three setIntervals): the pointer + peek, the V2 mark, the polls at 250 / 400 / 5000 ms.
@@ -1719,7 +1719,13 @@ export function setupProgress3d(h: Progress3dHooks) {
     panels.show('workshop');
   };
   window.addEventListener('forge-open', openForge); // T13B-7: Try next's tool goal (tryNext3d.ts)
-  return { onPlayer, storyTap, guide, guideOn: v2On, refreshHint, tick, openForge, steps: FIRST_TEN_STEPS.length };
+  const warnLowAle = (line: string): boolean => {
+    if (!storyOn || talk.talking || talk.beat || !v2.done.includes('load_tap') || endAt !== null ||
+      h.inRealm?.() || !v2Seen?.calm || v2Seen.guest || h.chestDue?.() || ui.querySelector('.stage3d:not([hidden])')) return false;
+    talk.chat([line]);
+    return true;
+  };
+  return { onPlayer, storyTap, warnLowAle, guide, guideOn: v2On, refreshHint, tick, openForge, steps: FIRST_TEN_STEPS.length };
 }
 
 export type Progress3d = ReturnType<typeof setupProgress3d>;

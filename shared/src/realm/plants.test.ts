@@ -3,6 +3,7 @@ import { BLOCK_HIT_COOLDOWN_MS } from '../config/blocks.ts';
 import { COMPANION_GROW_MULT, SEED_GROW_MS } from '../config/farm.ts';
 import { REALM_LAND_PLANT_CAP, REALM_PLANT_CAP } from '../config/realm.ts';
 import { ledgerMaterials } from '../testState.ts';
+import { foldLedger } from '../ledgerFold.ts';
 import { R_LAVA, setCell } from './grid.ts';
 import { placeRealmBlock } from './place.ts';
 import { hitRealmPlant, plantRealmSeed, realmPlantProblem, spliceRealmSeed } from './plants.ts';
@@ -14,6 +15,21 @@ const up = [0, 1, 0] as const;
 const key = (c: { x: number; y: number; z: number }): string => `${c.x},${c.y},${c.z}`;
 
 describe('realm plants (S2)', () => {
+  it('only the first turnip grows in 45 seconds, even after replanting or folding the ledger', () => {
+    const { s, g, ground, body } = realmKit();
+    const planted = plantRealmSeed(s, g, ground, 'turnip_seed', 1000, body);
+    if (!planted.ok) throw new Error(planted.problem);
+    expect(hitRealmPlant(planted.state, ground, 45_999, 0, always(0), body)).toMatchObject({ problem: 'unripe', leftMs: 1 });
+    const picked = hitRealmPlant(planted.state, ground, 46_000, 0, always(0), body);
+    if (!picked.ok) throw new Error(picked.problem);
+    const legacy = { ...s, player: { ...s.player, staged: undefined } };
+    for (const before of [picked.state, foldLedger(picked.state, 1), legacy]) {
+      const again = plantRealmSeed(before, g, ground, 'turnip_seed', 50_000, body);
+      if (!again.ok) throw new Error(again.problem);
+      expect(again.state.realm.plants[key(ground)]!.readyAt).toBe(170_000);
+    }
+  });
+
   it('a basic block seed on grass grows and multiplies: the harvest gives the block and the seed back (+1 extra on rng 0)', () => {
     const { s, g, ground, body } = realmKit();
     const p = plantRealmSeed(s, g, ground, 'dirt_seed', 1000, body);

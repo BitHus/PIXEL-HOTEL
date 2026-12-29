@@ -44,7 +44,7 @@ vi.mock('./panelShell.ts', () => ({
   priceTag: () => new Part(), gemImg: () => new Part(), iconBox: () => new Part(),
 }));
 vi.mock('./rank.ts', () => ({ setRank() {}, rankName: () => new Part() }));
-vi.mock('./itemIcon.ts', () => ({ materialIconUrl: () => '' }));
+vi.mock('./itemIcon.ts', () => ({ materialIconUrl: () => '', clothingIconUrl: () => '' }));
 vi.mock('../three/charMaker/thumbs3d.ts', () => ({ thumbOfLook: () => '' }));
 
 beforeEach(() => {
@@ -141,6 +141,23 @@ it.each(['Escape', 'Cancel', 'Buy 5 for 10', 'Buy 1 for 2'])('restores focus aft
   expect(press('Enter', false, root)).toBe(true);
   expect(walk).not.toHaveBeenCalled();
   if (bought) { active.click(); expect(walk).toHaveBeenCalledTimes(1); }
+});
+
+it('Sela explains Wardrobe on the first visit with clothes for sale', async () => {
+  const state = createNewPlayer(undefined, 0);
+  const panel = createStallPanel({
+    ui: asEl(body), panels: { open: 'stall', add() {}, show() {}, close() {} },
+    stall: async () => squareView(state).stalls.find(v => v.id === 'loose_thread'),
+    gems: () => state.player.wallet.gems,
+  } as unknown as StallPanelHooks);
+  const hint = () => (panel.el as unknown as Part).all().some(p => p.textContent.includes('Wardrobe'));
+  await panel.open('loose_thread');
+  expect(hint()).toBe(false);
+  state.tavern.renown = 230;
+  await panel.open('loose_thread');
+  expect(hint()).toBe(true);
+  await panel.open('loose_thread');
+  expect(hint()).toBe(false);
 });
 
 it('AUDIT 27 DEC: no game key gets past an open question, and they work again after it', async () => {

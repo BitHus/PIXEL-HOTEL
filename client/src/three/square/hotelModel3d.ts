@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { retryDownload } from '../models/retryDownload.ts';
 import { painted } from '../nature/paint3d.ts';
 import { CASTLE } from './buildingParts3d.ts';
-import { castleMaterial, CASTLE_TOP } from './castleModel3d.ts';
+import { castleMaterials, castleShadow, TWIN_ZOOM } from './castleModel3d.ts';
 import { dropNorthBacks } from './northBacks.ts';
 import { bakedNorth, bakeParts, freeTemplate, joinBaked } from './squareBake.ts';
 import { mat } from '../kit.ts';
@@ -19,8 +19,6 @@ export interface HotelFile { geo: Record<HotelPiece, THREE.BufferGeometry>; map:
 
 /** Its front wall's z (the file's own zero), and how far it reaches from the middle of its door. East it ends at the gate tower. */
 export const HOTEL = { front: 0.2, left: 3.63, right: 2.03, back: 4.55 } as const;
-/** An upright screen below this zoom (play is 1) draws the light twin; it goes again a little above it, so a pinch at the edge does not flicker. */
-const FAR_ZOOM = 0.76;
 
 /** The warm light of the open door: the hall behind it (brightest low in the middle, darker to the arch), and its shine on the leaves, the arch and
  * the underside of the awning. It burns by day too: you must see from the square that you can go in. */
@@ -67,16 +65,15 @@ function standIn(doorX: number): THREE.Mesh | null {
 export interface HotelModel {
   /** The file is in: the real house steps in for the plain one. */
   arrive(file: HotelFile): void;
-  /** How far the castle side has sunk (1 = whole, 0 = down to its foot). */
+  /** How far the castle side has sunk (1 = whole, 0 = down to its foot); the cut itself is the castle's (castleModel3d.ts). */
   sink(whole: number): void;
   /** After the box cull of this frame: one of the three is drawn (house, light twin, foot), the foot also under a sinking house. */
   afterCull(camera?: THREE.Camera): void;
 }
 
-export function buildHotelModel(group: THREE.Group, at: { doorX: number; snow: boolean }, cull: (o: THREE.Object3D) => void): HotelModel {
+export function buildHotelModel(group: THREE.Group, at: { doorX: number; snow: THREE.Color | null }, cull: (o: THREE.Object3D) => void): HotelModel {
   const plain = standIn(at.doorX);
   if (plain) group.add(plain);
-  const fall = { value: 99 };
   let mesh: Record<HotelPiece, THREE.Mesh> | null = null;
   let whole = 1;
   let far = false;
@@ -85,7 +82,7 @@ export function buildHotelModel(group: THREE.Group, at: { doorX: number; snow: b
       if (mesh) return;
       plain?.removeFromParent();
       plain?.geometry.dispose();
-      const cut = castleMaterial(file.map, fall, at.snow, doorGlow(at.doorX));
+      const [cut, still] = castleMaterials(file.map, at.snow, doorGlow(at.doorX)); // cut where the castle is cut
       const add = (name: HotelPiece, m: THREE.Material): THREE.Mesh => {
         const placed = file.geo[name].clone().translate(at.doorX, 0, HOTEL.front);
         const o = new THREE.Mesh(name === 'hotel_voet' ? placed : dropNorthBacks(placed), m);
@@ -93,21 +90,21 @@ export function buildHotelModel(group: THREE.Group, at: { doorX: number; snow: b
         o.name = { hotel: 'hotel-house', hotel_ver: 'hotel-house-small', hotel_voet: 'hotel-foot' }[name];
         o.castShadow = name !== 'hotel_voet';
         o.receiveShadow = true;
+        if (m === cut) o.customDepthMaterial = castleShadow;
         group.add(o);
         cull(o);
         return o;
       };
-      mesh = { hotel: add('hotel', cut), hotel_ver: add('hotel_ver', cut), hotel_voet: add('hotel_voet', castleMaterial(file.map, { value: 99 }, at.snow)) };
+      mesh = { hotel: add('hotel', cut), hotel_ver: add('hotel_ver', cut), hotel_voet: add('hotel_voet', still) };
       this.afterCull();
     },
     sink(k) {
       whole = k;
-      fall.value = k >= 1 ? 99 : k * CASTLE_TOP;
     },
     afterCull(camera) {
       if (!mesh) return;
       const c = camera as THREE.OrthographicCamera | undefined;
-      if (c?.isOrthographicCamera) far = c.right < c.top && c.zoom < FAR_ZOOM * (far ? 1.06 : 1);
+      if (c?.isOrthographicCamera) far = c.right < c.top && c.zoom < TWIN_ZOOM * (far ? 1.06 : 1);
       const up = whole >= 0.02;
       mesh.hotel.visible &&= up && !far;
       mesh.hotel_ver.visible &&= up && far;

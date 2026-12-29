@@ -4,6 +4,11 @@ import { HUD_ALL, hudReveal } from './hudReveal.ts';
 const g = (done: string[], active = true) => ({ active, done, skipped: [] as string[] });
 
 describe('first minutes HUD reveal', () => {
+  it('opens Catalog and Build for a chair while brewing at home, leaving the letter for later', () => {
+    const brewing = g(['walk', 'pour', 'brew']);
+    expect(hudReveal(brewing, 'turn', false, true)).toMatchObject({ shop: true, letter: false });
+    expect(hudReveal(brewing, 'plant_turnip', false, false).shop).toBe(false);
+  });
   it('before the first guest is served only the guide target shows: no hotbar, compass, Worlds, Catalog, Build or letter', () => {
     expect(hudReveal(g(['walk']), 'pour', false)).toEqual({ worlds: false, shop: false, letter: false, hotbar: false, compass: false });
   });
