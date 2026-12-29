@@ -1,25 +1,25 @@
 // THE FLOORS AND WALLS A PLAYER PICKS (29 Dec, owner: "not impressed by the different ones you can choose"): every choice its own material, its own
 // laying pattern and its own colours, so two of them are never told apart by a shade alone. Made ourselves after the sheets surfaces, floors-more and
-// walls-doors and after real rooms: wide boards with bow-tie keys, limestone octagons with slate corners, star-and-cross tiles, fan-laid pebbles; limewash
+// walls-doors and after real rooms: long oak boards, sawn limestone, big glazed tiles, fan-laid pebbles; limewash
 // between timbers, Flemish bond, painted boards, rubble stone, a painted chamber (gold stars over a painted curtain).
-// Whole pixels, seeded, wrapping on both sides. FLOORS: 256 px over 8 x 8 cells. WALLS: 192 px over 4 x 4 units, row n - 1 = the floor line, so a dado
+// Whole pixels, seeded, wrapping on both sides. FLOORS: 32 px a cell, a sheet of 8 or 16 cells. WALLS: 192 px over 4 x 4 units, row n - 1 = the floor line, so a dado
 // or a curtain sits at its true height on every wall. Light comes from the top-left. No emblems.
 import { grain, softNoise, tileHash } from '../fx/surfaceTiles.ts';
 
 type G = CanvasRenderingContext2D;
-export type RGB = readonly [number, number, number];
-export type Paint = (g: G, rnd: () => number, c: unknown, n: number) => void;
+type RGB = readonly [number, number, number];
+type Paint = (g: G, rnd: () => number, c: unknown, n: number) => void;
 
 /** How many texels a wall has per unit. */
 export const WALL_PX = 48;
 
-export const rgb = (h: string): RGB => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-export const list = (s: string): RGB[] => s.split(' ').map(rgb);
-export const mod = (a: number, n: number): number => ((a % n) + n) % n;
-export const pick = <T>(a: readonly T[], ...h: [number, number, number?]): T => a[Math.floor(tileHash(...h) * a.length)]!;
+const rgb = (h: string): RGB => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const list = (s: string): RGB[] => s.split(' ').map(rgb);
+const mod = (a: number, n: number): number => ((a % n) + n) % n;
+const pick = <T>(a: readonly T[], ...h: [number, number, number?]): T => a[Math.floor(tileHash(...h) * a.length)]!;
 
 /** A square of pixels that wraps: put a colour, or make one lighter (k > 1) or darker (k < 1). */
-export class Sheet {
+class Sheet {
   readonly n: number;
   readonly d: Uint8ClampedArray;
   constructor(n: number, fill: RGB = [0, 0, 0]) {
@@ -67,7 +67,7 @@ function piece(s: Sheet, x0: number, y0: number, w: number, h: number, c: RGB, s
 }
 
 /** One board along x (`up` = standing), with grain, a knot, a lit edge and a shaded one. */
-export function board(s: Sheet, x0: number, y0: number, len: number, wide: number, c: RGB, seed: number, up = false, soft = 1): void {
+function board(s: Sheet, x0: number, y0: number, len: number, wide: number, c: RGB, seed: number, up = false, soft = 1): void {
   const at = (a: number, b: number, f: (x: number, y: number) => void): void => (up ? f(x0 + b, y0 + a) : f(x0 + a, y0 + b));
   for (let b = 0; b < wide; b++) for (let a = 0; a < len; a++) at(a, b, (x, y) => s.put(x, y, c, b === 0 ? 1.16 : b === wide - 1 ? 0.8 : 1));
   grain(null, 0, 0, len, wide, seed, (a, b, k) => at(a, b, (x, y) => s.mul(x, y, 1 + (k - 1) * soft)));
@@ -75,65 +75,90 @@ export function board(s: Sheet, x0: number, y0: number, len: number, wide: numbe
 
 // ---- FLOORS ----
 
-const wideplanks: Paint = (g, _r, _c, n) => {
-  // Boards as wide as the tree gave: honey oak, no two rows alike, forged nails, and a dark bow-tie key where a board had split.
-  const s = new Sheet(n, rgb('#4d3322'));
-  const oak = list('#b98c5a #a87a4a #c49a69 #9b7047 #b48352');
-  let y = 0;
-  for (const [r, h] of [26, 20, 30, 22, 28, 20, 32, 24, 26, 28].entries()) {
-    const off = Math.round(tileHash(r, 5) * n);
-    const cut = Math.round(n * (0.4 + tileHash(r, 6) * 0.2));
-    for (const [i, x0, len] of [[0, off, cut], [1, off + cut, n - cut]] as const) {
-      board(s, x0 + 1, y, len - 1, h - 1, oak[(r * 2 + i * 3 + (r >> 2)) % oak.length]!, r * 7 + i);
-      for (const nx of [4, len - 4]) for (const ny of [5, h - 7]) {
-        s.rect(x0 + nx, y + ny, 2, 2, rgb('#3b2a22'));
-        s.mul(x0 + nx, y + ny, 1.3);
-      }
-      if (h > 25 && (r + i) % 3 === 0) {
-        const [kx, ky] = [x0 + (len >> 1), y + (h >> 1)];
-        for (let dx = -6; dx <= 6; dx++) for (let dy = -4; dy <= 4; dy++) if (Math.abs(dy) <= 1 + Math.abs(dx) * 0.5) s.put(kx + dx, ky + dy, rgb('#6b412b'), dy < -Math.abs(dx) * 0.5 ? 1.15 : 1);
-      }
+// 29 Dec, round 2: the owner crossed out six floors (small bright marks in a rhythm: wallpaper on a phone) and saw three new ones of each, close by. These
+// four came out (garden pavers and crypt flags still wait and keep their old look, styleLooks.ts): big parts, tones close together, quiet joints. They have a sheet of 512 px (16 cells), so no room shows the repeat.
+
+/** Slabs of whole units (`sizes` in units, a size named twice comes twice as often) that fill a sheet wrapping on all sides: [x, y, w, h, number]. */
+function layRandom(cells: number, seed: number, sizes: readonly (readonly [number, number])[]): [number, number, number, number, number][] {
+  const used = new Uint8Array(cells * cells);
+  const out: [number, number, number, number, number][] = [];
+  const free = (i: number, j: number, w: number, h: number): boolean => {
+    for (let b = 0; b < h; b++) for (let a = 0; a < w; a++) if (used[mod(j + b, cells) * cells + mod(i + a, cells)]) return false;
+    return true;
+  };
+  // Every row starts at a column of its own, and a few slabs of the last row go down first: else a straight joint runs along each edge of the sheet.
+  for (let j = -1; j < cells; j++) for (let k = 0; k < cells; k++) {
+    const i = mod(k + Math.floor(tileHash(mod(j, cells), 9, seed) * (cells >> 1)) * 2, cells);
+    if ((j < 0 && k % 6 > 0) || !free(i, j, 1, 1)) continue;
+    const at = Math.floor(tileHash(i, j, seed) * sizes.length);
+    let size: readonly [number, number] = [1, 1];
+    for (let k = 0; k < sizes.length; k++) {
+      const [w, h] = sizes[(at + k) % sizes.length]!;
+      if (free(i, j, w, h)) { size = [w, h]; break; }
     }
+    for (let b = 0; b < size[1]; b++) for (let a = 0; a < size[0]; a++) used[mod(j + b, cells) * cells + mod(i + a, cells)] = 1;
+    out.push([i, mod(j, cells), size[0], size[1], out.length]);
+  }
+  return out;
+}
+
+/** One big worn slab: soft corners, an edge that wanders `rough` pixels, wide pale and dark clouds, a thin light and shade along the rim. */
+function slab(s: Sheet, x0: number, y0: number, w: number, h: number, c: RGB, seed: number, o: { round: number; rough: number; cloud: number; rim: number }): void {
+  const wander = (t: number, side: number): number => {
+    const [i, f] = [Math.floor(t / 9), (t % 9) / 9];
+    return Math.round((tileHash(seed, i, side) * (1 - f) + tileHash(seed, i + 1, side) * f) * o.rough);
+  };
+  const inside = (x: number, y: number): boolean => {
+    const [l, r, a, b] = [x - wander(y, 1), w - 1 - wander(y, 2) - x, y - wander(x, 3), h - 1 - wander(x, 4) - y];
+    if (Math.min(l, r, a, b) < 0) return false;
+    const [cx, cy] = [Math.max(0, o.round - Math.min(l, r)), Math.max(0, o.round - Math.min(a, b))];
+    return cx * cx + cy * cy <= o.round * o.round + 1;
+  };
+  // The shape once (each pixel is asked for its neighbours too), with an empty rim round it.
+  const W = w + 2;
+  const mask = new Uint8Array(W * (h + 2));
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (inside(x, y)) mask[(y + 1) * W + x + 1] = 1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const at = (y + 1) * W + x + 1;
+    if (!mask[at]) continue;
+    const v = softNoise(x0 + x + seed * 37, y0 + y + seed * 53, 4096, 4096, 16, 4) * 0.7 + softNoise(x0 + x + seed * 37, y0 + y + seed * 53, 4096, 4096, 8, 5) * 0.3;
+    let k = 1 + (v > 0.6 ? 1 : v < 0.38 ? -1 : 0) * o.cloud;
+    if (!mask[at - 1] || !mask[at - W]) k = 1 + o.rim;
+    else if (!mask[at + 1] || !mask[at + W]) k = 1 - o.rim * 1.3;
+    s.put(x0 + x, y0 + y, c, k);
+  }
+}
+
+const wideplanks: Paint = (g, _r, _c, n) => {
+  // Old oak boards: long, one family of brown, thin seams, soft grain. Only the grain and a rare knot tell one from the next.
+  const s = new Sheet(n, rgb('#5c4436'));
+  const oak = list('#92705a #997761 #8b6952 #957359 #8e6e5a');
+  const wide = [23, 26, 21, 24, 28, 22, 25, 23, 27, 21]; // 240 a round; the last boards take what is left
+  for (let y = 0, r = 0; y < n; r++) {
+    const h = n - y < 40 ? n - y : wide[r % wide.length]!;
+    const off = Math.round((r * 0.382 + tileHash(r, 5) * 0.14) * n);
+    const cuts = [0, 0.29 + tileHash(r, 6) * 0.1, 0.62 + tileHash(r, 7) * 0.12, 1].map((f) => Math.round(f * n));
+    for (let i = 0; i < 3; i++) board(s, off + cuts[i]! + 1, y, cuts[i + 1]! - cuts[i]! - 1, h - 1, oak[(r * 2 + i * 3 + (r >> 2)) % oak.length]!, r * 7 + i, false, 0.6);
     y += h;
   }
   s.draw(g);
 };
 
-const octagons: Paint = (g, _r, _c, n) => {
-  // Pale limestone octagons with a small slate square on every corner (the floor of a rich hall).
-  const s = new Sheet(n);
-  const stone = list('#cfcac0 #c2bdb4 #d8d3c9 #c8c5c0 #bbb7b0');
-  const slate = list('#4f5b6b #5b6777 #46515f');
-  s.each((x, y) => {
-    const [i, j] = [Math.floor(x / 32), Math.floor(y / 32)];
-    const [u, v] = [x - i * 32, y - j * 32];
-    const [a, b] = [Math.min(u, 32 - u), Math.min(v, 32 - v)];
-    if (a + b < 9) {
-      const [ci, cj] = [mod(Math.round(x / 32), n / 32), mod(Math.round(y / 32), n / 32)];
-      const lean = x - Math.round(x / 32) * 32 + y - Math.round(y / 32) * 32;
-      s.put(x, y, pick(slate, ci, cj, 2), a + b > 6.5 ? (lean < 0 ? 1.22 : 0.76) : 1);
-    } else if (a + b < 10.5 || u === 0 || v === 0) s.put(x, y, rgb('#837d74'));
-    else {
-      const vein = Math.abs(softNoise(x, y, n, n, 32, 8) - 0.5) < 0.013;
-      const lit = u === 1 || v === 1 || (a + b < 12 && u + v < 32 && (u < 16 && v < 16));
-      const dark = u === 31 || v === 31 || (a + b < 12 && u > 16 && v > 16);
-      s.put(x, y, pick(stone, i, j, 1), lit ? 1.3 : dark ? 0.86 : vein ? 0.92 : 1);
-    }
-  });
+const stonetiles: Paint = (g, _r, _c, n) => {
+  // (1769: of 4000 layings the one with the most big tiles and the shortest straight joints.) Sawn limestone in big tiles of three sizes, close-jointed, the way an old hall is paved: plain grey stone, worn smooth.
+  const s = new Sheet(n, rgb('#827f7b'));
+  const stone = list('#a5a29d #aba8a3 #9f9c98 #a8a49e #a29f9c');
+  for (const [i, j, w, h, id] of layRandom(n / 32, 1769, [[2, 2], [2, 2], [3, 2], [2, 1], [1, 2]])) slab(s, i * 32, j * 32, w * 32 - 1, h * 32 - 1, pick(stone, id, 3), id, { round: 2, rough: 0, cloud: 0.025, rim: 0.09 });
   s.draw(g);
 };
 
 const carpet: Paint = (g, _r, _c, n) => {
-  // Knotted wool: a madder field, a gold lattice with stepped corners, and in every field a navy lozenge with a small square cream heart (never a cross).
+  // Deep red wool, plain: the pile lies in broad soft strokes, one way a hair lighter, the other a hair darker. All its pattern is in the border (homeRoom.ts).
   const s = new Sheet(n);
-  const [madder, deep, gold, navy, cream] = list('#942a3b #7f2132 #b0824a #323f66 #d3c19c') as [RGB, RGB, RGB, RGB, RGB];
+  const wool = rgb('#9c3a43');
   s.each((x, y) => {
-    const step = (t: number): number => Math.floor(t / 2) * 2;
-    const [u, v] = [step(Math.abs(mod(x, 64) - 31.5)), step(Math.abs(mod(y, 64) - 31.5))];
-    const d = u + v; // 0 = the heart of a field, 32 = the lattice, over it the heart of the next field
-    const e = d > 32 ? 64 - d : d;
-    const c = e >= 31 ? gold : e >= 27 ? deep : e < 1 ? cream : e < 9 ? navy : e < 11 ? gold : madder;
-    s.put(x, y, c, y % 2 ? 0.93 : (x + (y >> 1)) % 4 === 0 ? 1.05 : 1);
+    const lie = softNoise(x, y, n, n, 128, 7) * 0.5 + softNoise(x, y, n, n, 32, 8) * 0.5;
+    s.put(x, y, wool, 0.92 + lie * 0.15 + (tileHash(x >> 1, y >> 1, 5) - 0.5) * 0.08);
   });
   s.draw(g);
 };
@@ -186,7 +211,7 @@ const rush: Paint = (g, _r, _c, n) => {
 };
 
 /** Broken slabs: for a pixel the nearest point of a loose grid that wraps: [its number, how far the edge is, x and y from the point]. */
-export function cracks(n: number, cells: number, seed: number): (x: number, y: number) => [number, number, number, number] {
+function cracks(n: number, cells: number, seed: number): (x: number, y: number) => [number, number, number, number] {
   const w = n / cells;
   const pts = Array.from({ length: cells * cells }, (_, h) => [((h % cells) + 0.18 + tileHash(h, seed, 1) * 0.64) * w, (Math.floor(h / cells) + 0.18 + tileHash(h, seed, 2) * 0.64) * w] as const);
   return (x, y) => {
@@ -248,78 +273,17 @@ const fans: Paint = (g, _r, _c, n) => {
 };
 
 const glaze: Paint = (g, _r, _c, n) => {
-  // Star-and-cross tiles: cobalt stars between turquoise crosses, a cream joint, glaze pooled darker on the rims and a glint on each star.
-  const s = new Sheet(n);
-  const cobalt = list('#2f57a3 #294c91 #3a65b2 #26458a');
-  const sea = list('#43879a #4b91a2 #3d7d91');
-  s.each((x, y) => {
-    const [i, j] = [Math.floor(x / 32), Math.floor(y / 32)];
-    const [u, v] = [x - i * 32 - 15.5, y - j * 32 - 15.5];
-    const [a, b] = [Math.abs(u), Math.abs(v)];
-    const star = Math.min(Math.max(a, b) - 11.3, (a + b) / 1.4142 - 11.3); // below 0 = in the star
-    if (Math.abs(star) < 0.75) return s.put(x, y, rgb('#aebcbd'));
-    if (star < 0) {
-      const heart = a + b;
-      const c = heart < 3 ? rgb('#dfd9c6') : heart < 5 ? rgb('#c79c52') : pick(cobalt, i, j, 1);
-      return s.put(x, y, c, heart < 5 ? 1 : star > -2 ? 0.82 : u > -8 && u < -3 && v > -9 && v < -6 ? 1.34 : 1);
-    }
-    const [ci, cj] = [mod(Math.round(x / 32), n / 32), mod(Math.round(y / 32), n / 32)];
-    s.put(x, y, pick(sea, ci, cj, 2), star < 2 ? 0.86 : mod(x + 3, 32) < 4 && mod(y + 4, 32) < 2 ? 1.3 : 1);
-  });
-  s.draw(g);
-};
-
-const pavers: Paint = (g, _r, _c, n) => {
-  // Round stepping stones in deep moss, daisies and clover between them.
-  const s = new Sheet(n);
-  const moss = list('#566f34 #4b6330 #62803a');
-  s.each((x, y) => s.put(x, y, moss[Math.min(2, Math.floor((softNoise(x, y, n, n, 16, 3) * 0.6 + softNoise(x, y, n, n, 4, 9) * 0.4) * 3.3))]!));
-  const stone = list('#b3aca0 #a49f97 #beb6a7 #9c9a96 #ada08f');
-  for (let j = 0; j < 7; j++) for (let i = 0; i < 7; i++) {
-    const id = j * 7 + i;
-    const w = n / 7;
-    const [cx, cy, r] = [(i + 0.5 + (j % 2 ? 0.22 : -0.22)) * w + (tileHash(id, 1) - 0.5) * 5, (j + 0.5) * w + (tileHash(id, 2) - 0.5) * 5, 14 + tileHash(id, 3) * 3.5];
-    const c = pick(stone, id, 4);
-    for (let y = -20; y <= 21; y++) for (let x = -20; x <= 21; x++) {
-      const [px, py] = [Math.round(cx + x), Math.round(cy + y)];
-      const d = Math.hypot(x, y * 1.06) + Math.sin(Math.atan2(y, x) * 3 + id) * 1.1;
-      if (d > r + 1.6) continue;
-      if (d > r) s.mul(px, py, 0.62);
-      else s.put(px, py, c, d > r - 2 ? (x + y < 0 ? 1.26 : 0.76) : y - x * 0.4 > r * 0.25 ? 0.94 : 1);
+  // Large glazed tiles, two by two cells, all one deep blue that runs lighter to one corner; a thin grey joint.
+  const s = new Sheet(n, rgb('#6f83a0'));
+  const blue = list('#4e72a4 #486a9b #5479ac #4c6f9f');
+  for (let j = 0; j < n / 64; j++) for (let i = 0; i < n / 64; i++) {
+    const id = j * 8 + i;
+    slab(s, i * 64, j * 64, 62, 62, pick(blue, i, j, 71), id + 60, { round: 1, rough: 0, cloud: 0.02, rim: 0.1 });
+    for (let y = 1; y < 61; y++) for (let x = 1; x < 61; x++) {
+      const run = (x + y) / 122 + (softNoise(x + id * 80, y, 8192, 8192, 16, 72) - 0.5) * 0.5;
+      s.mul(i * 64 + x, j * 64 + y, run < 0.3 ? 1.1 : run < 0.52 ? 1.04 : run > 0.82 ? 0.93 : 1);
     }
   }
-  for (let k = 0; k < 64; k++) {
-    const [x, y] = [Math.floor(tileHash(k, 7) * n), Math.floor(tileHash(k, 8) * n)];
-    const i = (y * n + x) * 4;
-    if (s.d[i + 1]! <= s.d[i]! * 1.15) continue; // on a stone
-    const petal = rgb(k % 3 ? '#ece6d8' : '#d58a9c');
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) s.put(x + dx, y + dy, petal);
-    s.put(x, y, rgb('#d8ab4c'));
-  }
-  s.draw(g);
-};
-
-/** The cracks of the crypt floor that still glow: runs of pixels from a corner of a slab inward. Also the glow map. */
-function cryptCracks(s: Sheet, k: number): void {
-  for (let i = 0; i < 9; i++) {
-    let [x, y] = [Math.floor(((i % 3) + 0.2 + tileHash(i, 1) * 0.6) * (s.n / 3)), Math.floor((Math.floor(i / 3) + 0.2 + tileHash(i, 2) * 0.6) * (s.n / 3))];
-    const [dx, dy] = [tileHash(i, 3) > 0.5 ? 1 : -1, tileHash(i, 4) > 0.5 ? 1 : -1];
-    const len = 16 + Math.floor(tileHash(i, 5) * 18);
-    for (let t = 0; t < len; t++) {
-      if (tileHash(i * 50 + t, 6) > 0.45) x += dx;
-      else y += dy;
-      const end = Math.min(1, (len - t) / 8);
-      s.put(x, y, rgb('#63d8b4'), k * (0.45 + 0.55 * end));
-      if (t % 7 === 3) s.put(x + dx, y - dy, rgb('#3d9d8b'), k);
-    }
-  }
-}
-const crypt: Paint = (g, _r, _c, n) => {
-  // Grave slabs, violet-black and sunken, and an old cold light that comes up through the cracks.
-  const s = new Sheet(n, rgb('#23222f'));
-  const tones = list('#70717f #666775 #7b7c89 #6d6676');
-  slabRows(s, n, 32, 46, tones, 6, { round: 3, plane: 0.1, wob: true });
-  cryptCracks(s, 1);
   s.draw(g);
 };
 
@@ -592,14 +556,15 @@ const nightsky: Paint = (g, _r, _c, n) => {
 };
 
 /** The painters of the styles a player picks, by pattern name (styleLooks.json). */
-export const FLOOR_PAINTS: Record<string, Paint> = { wideplanks, octagons, carpet, basket, checker, rush, slate, pebbles: fans, glaze, pavers, crypt };
+export const FLOOR_PAINTS: Record<string, Paint> = { wideplanks, stonetiles, carpet, basket, checker, rush, slate, pebbles: fans, glaze };
+/** Floors on a sheet of 512 px (16 x 16 cells) instead of 256: big slabs and long boards need the room. */
+export const WIDE_FLOORS: readonly string[] = ['wideplanks', 'stonetiles', 'carpet', 'glaze'];
 export const WALL_PAINTS: Record<string, Paint> = { timber, panels, brick, batten, castle, wainscot, ivy, copper, bone, reed, bakery, nightsky };
 
 /** The parts of a look that give a little light of their own (the rare ones): the same pixels on black. */
 export const GLOWS: Record<string, { k: number; paint: (g: G, n: number) => void }> = {
   nightsky: { k: 0.55, paint: (g, n) => { const s = new Sheet(n); stars(s, 1); s.draw(g); } },
-  crypt: { k: 0.7, paint: (g, n) => { const s = new Sheet(n); cryptCracks(s, 1); s.draw(g); } },
 };
 
 /** Shine: [roughness, metalness]; everything else is matt. */
-export const SHINE: Record<string, readonly [number, number]> = { copper: [0.42, 0.4], glaze: [0.52, 0], bakery: [0.6, 0], octagons: [0.7, 0], panels: [0.7, 0] };
+export const SHINE: Record<string, readonly [number, number]> = { copper: [0.42, 0.4], glaze: [0.55, 0], bakery: [0.6, 0], panels: [0.7, 0] };

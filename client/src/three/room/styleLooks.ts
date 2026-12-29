@@ -6,9 +6,9 @@ import { registerStylePreview } from '../../render/stylePaint.ts';
 import { cobbleField, type FieldTone, flagsField, grassField, herringboneField, paintField, planksField, plasterField, tilesField, trueHex } from '../fx/surfaceTiles.ts';
 import { hex, pixelTexture } from '../kit.ts';
 import data from './styleLooks.json';
-import { FLOOR_PAINTS, GLOWS, SHINE, WALL_PAINTS, WALL_PX } from './stylePaints.ts';
+import { FLOOR_PAINTS, GLOWS, SHINE, WALL_PAINTS, WALL_PX, WIDE_FLOORS } from './stylePaints.ts';
 
-export const FLOOR_PATTERNS: readonly string[] = ['planks', 'tiles', 'flagstones', 'grass', 'soil', 'quarry', 'boards', 'herringbone', 'parquet', 'hearthstone', 'hallstone', ...Object.keys(FLOOR_PAINTS)];
+export const FLOOR_PATTERNS: readonly string[] = ['planks', 'tiles', 'flagstones', 'grass', 'soil', 'quarry', 'boards', 'herringbone', 'parquet', 'hearthstone', 'hallstone', 'pavers', ...Object.keys(FLOOR_PAINTS)];
 export const WALL_PATTERNS: readonly string[] = ['plaster', 'hedge', 'stone', 'fieldstone', ...Object.keys(WALL_PAINTS)];
 
 /**
@@ -184,13 +184,37 @@ const PAINT: Record<string, (g: G, rnd: () => number, c: StyleLook['colors'], n:
     // Fieldstone: rough stones of mixed size with a chisel plane, soft mortar between.
     paintField(g, flagsField(n, n, 11, 16, 6, [0.88, 1, 1.06, 0.94], 0.5, 0.06), toneOf(a, mortar, b, 0.35, 'white', GREY.stone));
   },
+  pavers(g, rnd, [a, b, moss], n) {
+    // Garden pavers: round flat stones of many sizes, jittered on a loose grid, moss between them.
+    g.fillStyle = hex(moss);
+    g.fillRect(0, 0, n, n);
+    for (let i = 0; i < 260; i++) {
+      g.fillStyle = 'rgba(160,200,90,0.10)';
+      g.fillRect(Math.floor(rnd() * n), Math.floor(rnd() * n), 2, 1);
+    }
+    const disc = (cx: number, cy: number, r: number): void => {
+      for (let dy = -r; dy <= r; dy++) {
+        const half = Math.round(Math.sqrt(r * r - dy * dy));
+        for (const ox of [-n, 0, n]) for (const oy of [-n, 0, n]) g.fillRect(cx - half + ox, cy + dy + oy, half * 2, 1);
+      }
+    };
+    for (let gy = 0; gy < n; gy += 32) for (let gx = 0; gx < n; gx += 32) {
+      const r = 12 + Math.floor(rnd() * 4);
+      const cx = gx + 16 + Math.floor((rnd() - 0.5) * 8);
+      const cy = gy + 16 + Math.floor((rnd() - 0.5) * 8);
+      g.fillStyle = tone(rnd() < 0.7 ? a : b, 0.86 + rnd() * 0.1);
+      disc(cx, cy, r);
+      g.fillStyle = 'rgba(255,255,255,0.05)';
+      disc(cx - 2, cy - 2, Math.max(2, r - 7));
+    }
+  },
   // The styles a player picks (29 Dec).
   ...FLOOR_PAINTS,
   ...WALL_PAINTS,
 };
 
-/** The side of a look's texture in pixels: a floor covers 8 x 8 cells, a wall 4 x 4 units. */
-const sizeOf = (kind: StyleKind, pattern: string): number => (kind === 'floor' ? BIG : pattern in WALL_PAINTS ? WALL_SPAN * WALL_PX : WORLD_WALLS.includes(pattern) ? WALL_SPAN * 32 : 32);
+/** The side of a look's texture in pixels: a floor covers 8 x 8 cells (WIDE_FLOORS 16 x 16), a wall 4 x 4 units. */
+const sizeOf = (kind: StyleKind, pattern: string): number => (kind === 'floor' ? (WIDE_FLOORS.includes(pattern) ? BIG * 2 : BIG) : pattern in WALL_PAINTS ? WALL_SPAN * WALL_PX : WORLD_WALLS.includes(pattern) ? WALL_SPAN * 32 : 32);
 
 const mats = new Map<string, THREE.MeshStandardMaterial>();
 /** One shared material per look (floor or wall), with its pixel texture. */
@@ -202,8 +226,8 @@ export function styleMaterial(kind: StyleKind, look: StyleLook): THREE.MeshStand
     const paint = PAINT[look.pattern] ?? PAINT.plaster!;
     const texture = (draw: (g: G, rnd: () => number) => void): THREE.CanvasTexture => {
       const tex = pixelTexture(n, draw);
-      // MI-4: a big floor texture spans 8 x 8 cells (the floor UVs give 2 cells per texture), still 32 px per cell.
-      if (kind === 'floor') tex.repeat.set(64 / BIG, 64 / BIG);
+      // MI-4: a big floor texture spans 8 x 8 cells, a wide one 16 x 16 (the floor UVs give 2 cells per texture), still 32 px per cell.
+      if (kind === 'floor') tex.repeat.set(64 / n, 64 / n);
       tex.anisotropy = 4; // seen at a slant: joints stay thin lines instead of a blur
       return tex;
     };
@@ -223,9 +247,12 @@ export function styleMaterial(kind: StyleKind, look: StyleLook): THREE.MeshStand
   return m;
 }
 
-/** MI-4: a small preview picture of a style look (catalog, stall, Workshop cards): the 3D painter itself. A floor shows 2 x 2 cells, a wall the
+/** MI-4: a small preview picture of a style look (catalog, stall, Workshop cards): the 3D painter itself. A floor shows 2 x 2 cells (one with big slabs 4 x 4), a wall the
  * two units over the floor line (its dado and what is above it). */
+const swatches = new Map<string, string>(); // painted once: a stall shows a row of them
 export function lookPreviewUrl(kind: StyleKind, id: string): string | null {
+  const made = swatches.get(`${kind}:${id}`);
+  if (made) return made;
   const look = lookFor(kind, id);
   const paint = PAINT[look.pattern];
   if (!paint || typeof document === 'undefined') return null;
@@ -234,7 +261,7 @@ export function lookPreviewUrl(kind: StyleKind, id: string): string | null {
   src.width = src.height = n;
   let seed = 7;
   paint(src.getContext('2d')!, () => (seed = (seed * 16807) % 2147483647) / 2147483647, look.colors, n);
-  const px = kind === 'floor' ? 64 : n / 2;
+  const px = kind === 'floor' ? (n > BIG ? 128 : 64) : n / 2;
   const out = document.createElement('canvas');
   out.width = out.height = px;
   out.getContext('2d')!.drawImage(src, 0, kind === 'floor' ? 0 : n - px, px, px, 0, 0, px, px);
@@ -248,6 +275,8 @@ export function lookPreviewUrl(kind: StyleKind, id: string): string | null {
       for (let k = 0; k < 42; k++) for (const kx of [k, 41 - k]) g.fillRect(x + 6 + kx, 60 + Math.round(k * 0.68), 2, 5);
     }
   }
-  return out.toDataURL();
+  const url = out.toDataURL();
+  swatches.set(`${kind}:${id}`, url);
+  return url;
 }
 registerStylePreview((kind, id) => (table[kind][id] ? lookPreviewUrl(kind, id) : null));
