@@ -5,7 +5,7 @@ import { bagBait, createBagFishGoal, setBagBait } from './bagBait.ts';
 // the picked item's line with its actions (Place, Off hotbar, Keep, Card, Drop). BAG 10 DEC (owner): a TAP on a furniture piece, block or
 // seed puts it ON THE HOTBAR and picks it (a block or seed goes into the hand); INSPECT = hold (finger) or right-click (mouse) = the item
 // card (ui/itemTip.ts). Drag the handle down, tap outside, Escape or I closes it. The model (stack order) is inventoryModel3d.ts; the GameAPI calls stay in inventory3d.ts.
-import { baitEffectText, HOTBAR_SLOTS, getMaterialType, isMaterialId, type MaterialId } from '@pixel-hotel/shared';
+import { baitEffectText, HOTBAR_SLOTS, getMaterialType, isMaterialId, type MaterialId, type Sized } from '@pixel-hotel/shared';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import { moneyText } from '../../ui/moneyWord.ts';
 import { el, typing } from '../../ui/dom.ts';
@@ -21,6 +21,7 @@ import {
 } from './inventoryMeta3d.ts';
 import './inventoryDrawer3d.css';
 import { EMPTY_LINES } from '../../ui/emptyLines.ts';
+import { fishWorth } from '../../ui/fishWorth.ts';
 import { WHERE_HEAD, WHERE_NOTHING, whereMore, type WhereAnswer, type WhereHit } from './whereIs.ts';
 
 
@@ -36,6 +37,8 @@ export interface InventoryDrawerHooks {
   /** GP3-6 / GP3-12: the loop line for a material ("Next: Root ale at the barrel -> the taps"), or null. */
   next?(id: string): string | null;
   furnitureMix?(id: string): string | null;
+  /** The bag with the sizes of its fish: a fish shows what the fishmonger pays. */
+  fishBag?(): Sized;
   /** The hotbar element: the peek row (the handle goes on it, it rides up with the sheet). */
   hotbar: HTMLElement;
   /** The Bag button at the hotbar's right end (toggles the drawer). */
@@ -302,7 +305,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     const sub = action ? 'Double-tap: ' + action
       : family ? 'x' + e.count + (bagBait()?.dish === e.id ? ' - on hook' : ' - tap Use bait')
       : e.kind === 'furniture' && e.count && h.usable(e.id) ? 'x' + e.count + ' - tap Place' + where
-      : e.kind === 'tool' ? h.toolNote?.(e) ?? e.description ?? 'Automatic' : `x${e.count}${e.kind === 'material' ? `, worth ${moneyText(getMaterialType(e.id as MaterialId).baseValue)} each` : ''}${where}`;
+      : e.kind === 'tool' ? h.toolNote?.(e) ?? e.description ?? 'Automatic' : `x${e.count}${e.kind === 'material' ? `, ${fishWorth(e.id, h.fishBag?.()) ?? `worth ${moneyText(getMaterialType(e.id as MaterialId).baseValue)}`} each` : ''}${where}`;
     words.append(rarityNameEl(e.name, e.rank), el('span', 'inv3d-info-sub', sub));
     // GP3-6 / GP3-12: one calm line with where this goes next in the loop (shared chainLine), only when the data has one.
     const next = e.kind === 'material' ? h.next?.(e.id) : e.kind === 'furniture' ? h.furnitureMix?.(e.id) : null;

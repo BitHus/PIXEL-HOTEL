@@ -186,7 +186,9 @@ export function createGifts3d(d: Gifts3dDeps): Gifts3d {
           const key = tag + newGiftKey(Math.random);
           if (!(await d.api.giftTake(item, name, key))) return d.toast(giftErrorText('not_taken')); // mostly a save that could not be written
           close();
-          await deliver(key, name, item, true);
+          // What the save let go of: a fish goes out in its own size.
+          const sent = (await d.api.giftsOut()).find((o) => o.key === key)?.item ?? item;
+          await deliver(key, name, sent, true);
         } finally {
           busy = false;
         }

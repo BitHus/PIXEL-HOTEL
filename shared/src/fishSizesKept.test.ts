@@ -7,7 +7,7 @@ import { fishPrice, fishRows, fishStock, type FishSize } from './fishMarket.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import { getMaterialType } from './materials.ts';
-import { refundGift, takeGift } from './net/gift.ts';
+import { parseGiftItem, receiveGift, refundGift, takeGift } from './net/gift.ts';
 import { createNewPlayer } from './newPlayer.ts';
 import { newRealm } from './realm/state.ts';
 import { dropRealmItem } from './realm/drops.ts';
@@ -143,6 +143,20 @@ describe('a fish keeps its size', () => {
     const key = 'a'.repeat(16);
     const sent = takeGift(s, { kind: 'material', id: 'mudfin' as MaterialId }, 'Robin', key, T)!;
     expect(stockOf(refundGift(reload(sent), key, T), 'mudfin').huge).toBe(1);
+  });
+
+  it('an accepted gift: the size travels with it, small, medium, large and huge', () => {
+    for (const size of ['small', 'medium', 'large', 'huge'] as const) {
+      const sent = takeGift(withFish('mudfin', { [size]: 1 }), { kind: 'material', id: 'mudfin' as MaterialId }, 'Robin', 'a'.repeat(16), T)!;
+      const wire = parseGiftItem(JSON.parse(JSON.stringify(reload(sent).player.gifts!.out[0]!.item)))!;
+      const got = receiveGift(withFish('mudfin', { small: 1 }), 7, wire, T)!.state;
+      expect(stockOf(got, 'mudfin')[size], size).toBe(size === 'small' ? 2 : 1);
+      expect(stockOf(got, 'mudfin').small).toBe(size === 'small' ? 2 : 1);
+    }
+    expect(parseGiftItem({ kind: 'material', id: 'mudfin' })).toEqual({ kind: 'material', id: 'mudfin' });
+    expect(parseGiftItem({ kind: 'material', id: 'mudfin', fishSize: 'giant' })).toBeNull();
+    expect(parseGiftItem({ kind: 'material', id: 'mudfin', fishSize: { huge: 99 } })).toBeNull();
+    expect(parseGiftItem({ kind: 'material', id: 'turnip', fishSize: 'huge' })).toBeNull();
   });
 
   it('a fish that was already out before this version still comes back, as medium', () => {

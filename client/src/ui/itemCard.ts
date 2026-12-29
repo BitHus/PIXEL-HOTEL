@@ -1,10 +1,11 @@
 // ITEM CARD (IT 7, docs/RESEARCH-ITEMS.md): a compact card for any item: icon, name in rarity style, rank, a one-line description and
 // the three sections Made from / Used in / Found in (ui/itemLinks.ts, at most CARD_MAX_LINES each then "+N more"). Read only.
-import { GEAR_PIECES, getFishTrade, isWeaponId, companionLine, firstFoundText, lineageText, provenanceText, spliceLineage, RANK_NAMES, REALM_ISLAND_W, getClothing, getFurnitureType, getMineGear, goldPieceValue, isCompanionPet, isMaterialId, isRoofBlock, isSeedId, knowsRecipe, seedRipeLine, type GearId, type MaterialId } from '@pixel-hotel/shared';
+import { type Sized, GEAR_PIECES, getFishTrade, isWeaponId, companionLine, firstFoundText, lineageText, provenanceText, spliceLineage, RANK_NAMES, REALM_ISLAND_W, getClothing, getFurnitureType, getMineGear, goldPieceValue, isCompanionPet, isMaterialId, isRoofBlock, isSeedId, knowsRecipe, seedRipeLine, type GearId, type MaterialId } from '@pixel-hotel/shared';
 import { recipeViewer } from '../api/recipeViewer.ts';
 import './itemCard.css';
 import './gardenBorder.css';
 import { cropSupper } from './fishSupper.ts';
+import { fishWorth } from './fishWorth.ts';
 import { BED_SIZES, PATH_EDGES, gardenBlock, gardenBorder } from './gardenBorder.ts';
 import { ROOF_WIDTHS, roofPlan } from './roofPlan.ts';
 import { beaconPlan } from './beaconPlan.ts';
@@ -96,7 +97,7 @@ export function setItemCardExtra(f: typeof extra): void {
 }
 
 /** SPLICE LINEAGE (GP3-11): the player's splice data for the card ({ found: Player.splicesFound, seen: Player.seen }), set by the game; null = none. */
-let lineageData: (() => { found: readonly string[]; seen: Record<string, { count: number; firstSeenAt: number }> } | null) | null = null;
+let lineageData: (() => { found: readonly string[]; seen: Record<string, { count: number; firstSeenAt: number }>; bag?: Sized } | null) | null = null;
 export function setItemCardLineage(f: typeof lineageData): void {
   lineageData = f;
 }
@@ -333,10 +334,11 @@ export function buildItemCard(id: string, close: () => void, pair?: PairAction):
   if (url) head.append(iconBox(url, 'confirm-icon'));
   const who = el('div', 'ic-who');
   const goldWorth = goldPieceValue(id);
+  const fish = fishWorth(id, pd?.bag);
   const sold = links.foundIn.find(line => line.catalogFurniture || line.catalogBlock);
   const meta = sold?.note
     ? `${RANK_NAMES[f.rank]} · Catalog ${sold.note}`
-    : `${RANK_NAMES[f.rank]}${goldWorth > 0 ? `, worth ${goldWorth} gold` : f.value !== null ? `, worth ${moneyText(f.value)}` : ''}`;
+    : `${RANK_NAMES[f.rank]}${goldWorth > 0 ? `, worth ${goldWorth} gold` : fish ? `, ${fish}` : f.value !== null ? `, worth ${moneyText(f.value)}` : ''}`;
   // Keep the catalog category and every alternative source without editing cached links.
   if (sold?.note) links.foundIn = links.foundIn.map(line => line === sold ? { text: line.text } : line);
   const name = rarityNameEl(f.name, f.rank, 'div');

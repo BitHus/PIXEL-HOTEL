@@ -49,6 +49,15 @@ export function saleQuestion(r: FishRow, qty: number): BuyQuestion {
   return { ...base, title: 'Sell your best one?', detail: `${sizeWord(r)}: the size of your record. The Fish Book keeps the record.`, no: 'Keep it', risky: true };
 }
 
+/** What 'Sell all' leaves in the bag, naming only what is there. Pure. */
+export function stayText(rows: readonly FishRow[]): string {
+  const stay = rows.reduce((a, r) => a + r.kept, 0);
+  if (stay === 0) return 'Everything in the list.';
+  const has = (why: FishRow['why']): boolean => rows.some((r) => r.kept > 0 && r.why === why);
+  const what = [has('rare') ? 'your rare fish' : '', has('record') ? 'one of your record size' : '', has('heart') ? 'what you marked with a heart' : ''].filter(Boolean);
+  return `${stay} ${many(stay, 'fish stays', 'fish stay')} in your bag: ${what.length > 1 ? `${what.slice(0, -1).join(', ')} and ${what.at(-1)}` : what[0]}.`;
+}
+
 const scaleWords = (n: number): string => `${n} merrow ${many(n, 'scale')}`;
 /** What a trade costs, in words: '18 merrow scales and 900 gems'. */
 const costWords = (t: FishTrade): string => [t.materials.merrow_scale ? scaleWords(t.materials.merrow_scale) : '', t.gems > 0 ? `${t.gems} gems` : ''].filter(Boolean).join(' and ');
@@ -191,10 +200,9 @@ export function setupFishmongerPanel(h: FishmongerPanelHooks) {
   function sellAll(): void {
     const lines = sellAllLines(rows);
     const n = lines.reduce((a, l) => a + l.qty, 0);
-    const stay = rows.reduce((a, r) => a + r.kept, 0);
     void once(() => sell(lines, {
       title: 'Sell all these fish?', name: `${n} fish`, price: fishSaleGems(lines), yes: 'Sell', no: 'Not now',
-      detail: stay > 0 ? `${stay} ${many(stay, 'fish stays', 'fish stay')} in your bag: rare ones, your record size and what you marked with a heart.` : 'Everything in the list.',
+      detail: stayText(rows),
       image: materialIconUrl(lines[0]!.id as MaterialId),
     }, false));
   }

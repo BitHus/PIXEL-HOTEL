@@ -257,7 +257,8 @@ export function itemFacts(id: string): { name: string; rank: Rank; line: string;
     if (m.group === 'thing' || m.group === 'fish') {
       const row = CATCH_TYPES.find((c) => c.id === id);
       const line = row?.line ?? (row?.only ? row.hint ?? 'A fish from your land.' : undefined);
-      if (line) return { name, rank, line, value: m.baseValue };
+      // A fish has no fixed worth: the card tells what the fishmonger pays (ui/fishWorth.ts).
+      if (line) return { name, rank, line, value: m.group === 'fish' ? null : m.baseValue };
     }
     if (id === 'lantern_block') return { name, rank, line: 'Place on your land for light. Smelt copper ore at the Forge, then use Carpentry.', value: m.baseValue };
     if (isCompanionPet(id)) return { name, rank, line: 'A pet. Let it out and it follows you.', value: m.baseValue };
@@ -269,7 +270,7 @@ export function itemFacts(id: string): { name: string; rank: Rank; line: string;
       material: 'A material', block: 'A building block you can place by hand', seed: 'A seed you plant', crop: 'A crop from the farm',
       food: 'A dish cooked at the stove', drink: 'A drink for the taps', fish: 'A fish from the lake', thing: 'Something fished up',
     };
-    return { name, rank, line: `${kind[m.group] ?? 'An item'}.`, value: m.baseValue };
+    return { name, rank, line: `${kind[m.group] ?? 'An item'}.`, value: m.group === 'fish' ? null : m.baseValue };
   }
   try {
     const f = getFurnitureType(id);
