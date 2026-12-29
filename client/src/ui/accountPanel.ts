@@ -107,7 +107,7 @@ export function createAccountPanel(parent: HTMLElement, hooks: AccountHooks): Ac
     const user = cloud.username();
     const guest = hooks.guest !== undefined && cloud.isGuest();
     const ended = cloud.sessionEnded();
-    const trouble = user === null ? null : (hooks.trouble?.() ?? null);
+    const trouble = user === null && !guest ? null : (hooks.trouble?.() ?? null);
     const other = cloud.otherOwner();
     const why = trouble === null ? '' : trouble !== 'behind' ? ` Not saving online now: ${accountMessage(trouble)}` : other ? ` This device holds ${other}'s game. Tap Sync now to choose.` : ` ${accountMessage('newer_on_server')}`;
     note.textContent = user
@@ -115,7 +115,7 @@ export function createAccountPanel(parent: HTMLElement, hooks: AccountHooks): Ac
       : ended
         ? `You were signed out, ${ended}. Log in again to keep saving online. Your game is safe on this device.`
       : guest
-        ? `Playing as a guest. Your game is saved online for THIS DEVICE only (last: ${saveTime(cloud.lastSyncedAt())}). Save it with a name to keep it for good.`
+        ? `Playing as a guest on this device. Last synced: ${saveTime(cloud.lastSyncedAt())}.${why || ' Save it with a name to keep it for good.'}`
         : 'Not signed in. Your game is only on this device.';
     for (const x of [name, pass, loginBtn]) x.hidden = user !== null;
     for (const x of [ageRow, privacy, registerBtn]) x.hidden = user !== null || guest; // a guest upgrades instead of registering a second account
@@ -127,7 +127,8 @@ export function createAccountPanel(parent: HTMLElement, hooks: AccountHooks): Ac
         if (on) show();
       });
     }
-    for (const x of [logoutBtn, syncBtn]) x.hidden = user === null;
+    logoutBtn.hidden = user === null;
+    syncBtn.hidden = user === null && !guest;
     deleteBtn.hidden = user === null || !hooks.deleteAccount;
     for (const x of [upgradeBtn, stopBtn, haveOne]) x.hidden = !guest;
     startBtn.hidden = !hooks.guest || guest || user !== null || !cloud.guestOff();
@@ -160,7 +161,7 @@ export function createAccountPanel(parent: HTMLElement, hooks: AccountHooks): Ac
       const details = { local: saveSummary(hooks.localSaveText()), cloud: peek.ok ? saveSummary(peek.text) : null, now: hooks.now(), ...(r.owner === undefined ? {} : { owner: r.owner }) };
       const choice = await askSaveConflict(parent, r.localAt, r.remoteAt, details);
       if (choice === null) return say('Nothing changed. Tap Sync now to choose later.');
-      const done = await cloud.resolve(choice, hooks.localSaveText(), hooks.now(), r.remoteAt);
+      const done = await cloud.resolve(choice, hooks.localSaveText(), hooks.now(), r.remoteAt, r.proof);
       if (!done.ok && done.error === 'cloud_changed') return handleSync(await cloud.syncNow(hooks.localSaveText())); // asks again, with the newer save
       if (!done.ok) return say(accountMessage(done.error));
       if (choice === 'local') {

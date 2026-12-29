@@ -1,11 +1,13 @@
 // SQLite (better-sqlite3, synchronous). Numbered migrations run in order; schema_version remembers where we are.
 
 import Database from 'better-sqlite3';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 export type Db = Database.Database;
 
+// ONLY ADD (tables, columns, indexes; from 5 on, db.test.ts): a failed deploy goes back to the previous release ON THE NEWER DATABASE, because
+// putting the old database back would lose saves. Something that must go or change shape: stop using it in one release, change it in a later one.
 const MIGRATIONS: readonly string[] = [
   // 1: accounts, sessions, saves, save backups (PLAN-ONLINE section 2, stage A)
   `CREATE TABLE accounts (
@@ -184,12 +186,16 @@ const MIGRATIONS: readonly string[] = [
    );`,
   // 10: an admin closed this player's rooms until then (adminCli close-room; ms, NULL = not). Additive: an older release starts on this DB.
   'ALTER TABLE accounts ADD COLUMN rooms_closed_until INTEGER;',
+  // 11: old servers can still insert and replace saves. They always advance revision.
+  'ALTER TABLE saves ADD COLUMN save_id TEXT;',
 ];
 
 /** The newest schema version (the number of migrations). */
 export const SCHEMA_VERSION = MIGRATIONS.length;
 
 export function openDb(path: string): Db {
+  // tools/ops/restore-db.sh leaves this file when a restore was cut off between a database and its -wal: opening half of it would lose saves.
+  if (existsSync(`${path}.swapping`)) throw new Error('a database restore was cut off: docs/OPS.md 7 RESTORE');
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const db = new Database(path);
   if (path !== ':memory:') db.pragma('journal_mode = WAL');

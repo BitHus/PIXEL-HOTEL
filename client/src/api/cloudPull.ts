@@ -60,7 +60,7 @@ export function createCloudPull(d: CloudPullDeps): CloudPull {
   let hiddenAt: number | null = null;
   let hiddenLocalAt: number | null = null;
   /** The cloud save time the player already said 'not now' to (asked again only when the cloud moves on). */
-  let declinedAt: number | null | undefined;
+  let declinedAt: string | number | null | undefined;
 
   async function check(localAt: number | null): Promise<PullOutcome> {
     if (busy || !d.cloud.signedIn()) return 'skipped';
@@ -72,7 +72,7 @@ export function createCloudPull(d: CloudPullDeps): CloudPull {
         return 'failed';
       }
       if (r.action === 'none') return 'none';
-      if (r.remoteAt === declinedAt) return 'declined';
+      if ((r.proof || r.remoteAt) === declinedAt) return 'declined';
       const peek = await d.cloud.peekCloud();
       const sides: PullSides = {
         local: saveSummary(d.localText()),
@@ -84,11 +84,11 @@ export function createCloudPull(d: CloudPullDeps): CloudPull {
       };
       const choice: 'local' | 'cloud' | null = r.action === 'offer_load' ? ((await d.offerLoad(sides)) ? 'cloud' : null) : await d.chooseSide(sides);
       if (choice === null) {
-        declinedAt = r.remoteAt;
+        declinedAt = r.proof || r.remoteAt;
         return 'declined';
       }
       // The yes: resolve fetches the cloud save (or re-stamps and uploads this device's) ); then the game loads it.
-      const done = await d.cloud.resolve(choice, d.localText(), d.now(), r.remoteAt);
+      const done = await d.cloud.resolve(choice, d.localText(), d.now(), r.remoteAt, r.proof);
       if (!done.ok && done.error === 'cloud_changed') {
         busy = false;
         return await check(localAt); // another device saved while the card was open: ask again, with that save

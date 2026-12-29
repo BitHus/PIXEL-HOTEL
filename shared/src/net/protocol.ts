@@ -192,6 +192,8 @@ export interface OnlineStatusResponse {
 // --- cloud save ---
 /** PUT save body = the client's save file text { version, savedAt, state } (at most 1 MB). */
 export interface CloudSaveMeta {
+  /** Opaque save identity including the revision. Absent on the previous server. */
+  proof?: string;
   revision: number;
   version: number;
   savedAt: number;
@@ -200,10 +202,10 @@ export interface CloudSaveMeta {
 export interface CloudSaveResponse extends CloudSaveMeta {
   save: { version: number; savedAt: number; state: unknown };
 }
-/** PUT save refused with 409 because the cloud copy is newer (newest savedAt wins). */
+/** A stale base or proof gets 409. */
 export interface SaveConflictResponse {
   error: 'newer_on_server';
-  current: CloudSaveMeta;
+  current?: CloudSaveMeta;
 }
 
 // --- visits (read only) ---

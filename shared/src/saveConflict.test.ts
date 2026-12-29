@@ -26,9 +26,11 @@ describe('planSync', () => {
     expect(planSync(9, 7, 5)).toBe('ask');
     expect(planSync(7, 9, 5)).toBe('ask');
   });
-  it('falls back to the newest when neither is past the last sync', () => {
-    expect(planSync(4, 3, 5)).toBe('upload');
-    expect(planSync(3, 4, 5)).toBe('download');
+  it('asks whenever the cloud moved backwards, even on a tie', () => {
+    expect(planSync(400, 200, 300)).toBe('ask');
+    expect(planSync(4, 3, 5)).toBe('ask');
+    expect(planSync(3, 4, 5)).toBe('ask');
+    expect(planSync(3, 3, 5)).toBe('ask');
   });
 });
 

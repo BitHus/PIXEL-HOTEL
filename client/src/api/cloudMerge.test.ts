@@ -13,15 +13,17 @@ it('a cloud save from a device whose clock is ahead: loaded, then the next play 
   const fetchFn = (async (url: string, init?: RequestInit) => {
     const u = new URL(url);
     if (init?.method === 'PUT') {
-      if (u.searchParams.get('base') !== null && Number(u.searchParams.get('base')) !== savedAt(cloud)) return new Response('{"error":"newer_on_server"}', { status: 409 });
+      if (u.searchParams.get('proof') !== 'ann.first') return new Response('{"error":"newer_on_server"}', { status: 409 });
       cloud = String(init.body);
     }
-    return new Response(JSON.stringify({ revision: 1, version: 1, savedAt: savedAt(cloud), base: true }), { status: 200 });
+    return new Response(JSON.stringify({ revision: 1, version: 1, savedAt: savedAt(cloud), proof: init?.method === 'PUT' ? 'ann.next' : 'ann.first', save: JSON.parse(cloud) }), { status: 200 });
   }) as typeof fetch;
   const storage = memoryStorage({ [CLOUD_SESSION_KEY]: JSON.stringify({ token: 't', username: 'Ann' }) });
   const { api } = LocalGameAPI.open(storage, () => 1_000);
   const c = createCloudSave({ baseUrl: 'https://server.test' }, storage, fetchFn);
-  const text = cloud;
+  const download = await c.syncNow(null);
+  if (!download.ok || download.action !== 'download') throw new Error('Expected cloud save');
+  const text = download.text;
   expect(replaceKeeping(storage, text, (t) => api.importSave(t))).toEqual({ ok: true });
   c.markLoaded(text);
   expect(api.save()).toBe(true);

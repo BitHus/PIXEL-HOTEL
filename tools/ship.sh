@@ -11,5 +11,5 @@ if [ "${1:-}" = "--server" ]; then
 fi
 git push origin HEAD:main
 if [ "${1:-}" = "--server" ]; then DEPLOY_SERVER=1 bash tools/deploy.sh "$REF"; else bash tools/deploy.sh "$REF"; fi
-curl -fsS -o /dev/null -w "site %{http_code}\n" https://pocketbarrel.com/
-curl -fsS https://server.pocketbarrel.com/api/health | head -c 250; echo
+curl -fsS -m 10 -o /dev/null -w "site %{http_code}\n" https://pocketbarrel.com/
+curl -fsS -m 10 https://server.pocketbarrel.com/api/health | head -c 250; echo
