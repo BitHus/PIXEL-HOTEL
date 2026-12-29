@@ -9,7 +9,7 @@ import { townLook3d } from '../../square/townDress3d.ts';
 import { ROLES, ROLE_ONLY, roleLook } from '../roles3d.ts';
 import { BONE_INDEX, BONES } from '../rig3d.ts';
 import { faceFor, JOINTS, poseFor } from '../pose3d.ts';
-import { BLOCKY, BLOCKY_BROW_Y, BLOCKY_MAX_TRIS, DETAIL_MAX_TRIS, blockyFigureOf, blockyPartsMissing, blockySkinnedFigure, buildBlocky, faceLines, VARIANTS } from './figure.ts';
+import { BLOCKY, BLOCKY_BROW_Y, BLOCKY_MAX_TRIS, DETAIL_MAX_TRIS, TOWN_DETAIL_TRIS, blockyFigureOf, blockyPartsMissing, blockySkinnedFigure, buildBlocky, faceLines, VARIANTS } from './figure.ts';
 import { BLOCKY_DOLL_VARIANT, dollFace, DOLLS, HEAD_BOTTOM, headFrontZ } from './proportions.ts';
 import { BlockyBuilder, CLOTH_TONES, restPositions } from './builder.ts';
 import { BOTTOMS, OUTER, TOPS } from './clothes.ts';
@@ -132,6 +132,17 @@ describe('blocky avatar', () => {
     expect(max, at).toBeLessThan(DETAIL_MAX_TRIS);
     for (let i = 0; i < 120; i++) for (const winter of [false, true]) expect(tris(guestLook3d(guestLook(i), winter)), `guest ${i}`).toBeLessThan(BLOCKY_MAX_TRIS);
     for (let i = 0; i < 120; i++) for (const winter of [false, true]) expect(tris(townLook3d(guestLook(i), i, winter)), `town ${i}`).toBeLessThan(BLOCKY_MAX_TRIS);
+  });
+
+  it('keeps the heaviest found outfits, crowd guests and the new shoes within bounds (review 30 Dec)', () => {
+    const extras = { hat: 'knight_helm', outer: 'sellsword_surcoat', back: 'keg_pack', hand: 'bouquet', face: 'dust_goggles', shoesStyle: 'rope_sandals', apron: true };
+    for (const top of ['motley_doublet', 'roadworn_jerkin', 'tidewatch_coat']) expect(tris({ ...base(), bottoms: 'kilt', ...extras, top }), top).toBeLessThan(DETAIL_MAX_TRIS);
+    for (const i of [3103, 3520, 3801]) for (const L of [guestLook3d(guestLook(i)), townLook3d(guestLook(i), i)]) expect(tris(L), `crowd ${i}`).toBeLessThan(TOWN_DETAIL_TRIS);
+    for (const shoesStyle of ['gilded_slippers']) {
+      const g = blockyFigureOf({ ...base(), shoesStyle }).geo;
+      g.computeBoundingBox();
+      expect(g.boundingBox!.min.y, shoesStyle).toBeGreaterThan(-0.002);
+    }
   });
 
   it('uses only Endesga 32 vertex colours (times a baked shade) and shares one geometry per look', () => {

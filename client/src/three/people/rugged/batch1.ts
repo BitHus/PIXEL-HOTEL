@@ -429,7 +429,7 @@ export const shoes: Record<string, (f: F, a: PaletteName, b: PaletteName) => voi
       const z = k - 0.01;
       const out = (d: number, yy: number): Point => [sx * (Math.sin(splay) * d), y + yy, z + Math.cos(splay) * d];
       // the silk nose of the shoe, as wide as the shoe where it starts, then the golden curl it runs into, one line
-      const way: Point[] = [out(-0.03, 0.064), out(0.07, 0.06), out(0.18, 0.046), out(0.295, 0.042), out(0.38, 0.07), out(0.376, 0.132), out(0.312, 0.15), out(0.292, 0.118)];
+      const way: Point[] = [out(-0.03, 0.078), out(0.07, 0.074), out(0.18, 0.064), out(0.295, 0.06), out(0.38, 0.076), out(0.376, 0.132), out(0.312, 0.15), out(0.292, 0.118)];
       const thick = (q: number): number => 0.064 * (1 - q) ** 0.85 + 0.011;
       const line = new THREE.CatmullRomCurve3(way.map((p) => V(...p)));
       const part = (a: number, e: number, n: number): Point[] => Array.from({ length: n }, (_, i) => line.getPoint(a + ((e - a) * i) / (n - 1)).toArray() as unknown as Point);
