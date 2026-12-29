@@ -548,7 +548,7 @@ const outers: Record<string, Outer> = {
     const deep = ramp4(a)[2];
     const m = shoulders(f, a, { low: f.P.torsoH * 0.55, out: 0.145, gap: 0.62, tex: 'wool', tear: 0.022, seed: 2 });
     armCloth(f, a);
-    rolls(f, a, 'wool', { n: 1, out: 0.05, y: 0.01, dip: 0.05 });
+    rolls(f, a, 'wool', { n: 1, out: 0.05, y: -0.015, dip: 0.05 });
     const c = backCloth(f, a, { up: 0.17, out: 0.09, tex: 'wool', tear: 0.07, seed: 21, lining: deep });
     foldMend(f, 'cape', c, '#a8794a', PI - 0.32, 0.17, -0.36, -0.47, folds(13, 0.07));
     for (let i = 0; i < 3; i++) rope(f, 'cape', [[-0.17 + i * 0.03, -0.4, 0], [-0.165 + i * 0.03, -0.36, 0]].map(([x, y]) => {
@@ -627,7 +627,7 @@ function net(f: F): void {
     const side = 1 - Math.abs(2 * a - 1);
     const drop = 0.34 * Math.max(0, Math.abs(2 * a - 1) - 0.42) / 0.58;
     const x = -(0.1 + 0.245 * b + 0.035 * side * b);
-    const y = h + 0.045 - 0.05 * b * b * (1 + side) - 0.05 * (1 - side) - drop * (1.02 - 0.2 * b);
+    const y = h - 0.012 + 0.057 * Math.min(1, b * 2.5) - 0.05 * b * b * (1 + side) - 0.05 * (1 - side) - drop * (1.02 - 0.2 * b);
     return [x, y, Math.cos(t) * (D + 0.062 - 0.04 * b * b)];
   };
   // off the body at (a, b): it lies on it, so only the outside of every cord is drawn

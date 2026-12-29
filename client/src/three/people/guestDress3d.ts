@@ -126,7 +126,7 @@ export function dressGuest(look: AvatarLook, winter = false, share = WINTER_GUES
 
 /** The 3D look of a guest (HOOK: tavern/guests3d.ts uses this instead of lookOf(g.look)). */
 export function guestLook3d(look: AvatarLook, winter = false): Look {
-  return dyed(dressGuest(look, winter), look);
+  return { ...dyed(dressGuest(look, winter), look), town: true }; // one of many: the lighter cut (tavernBudget.test.ts)
 }
 
 // VISITORS 23 DEC (blind playtest: "they all wear the same red hat"): a hat or outer piece has ONE fixed colour pair (its icon), so every

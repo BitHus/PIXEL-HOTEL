@@ -26,7 +26,7 @@ function clouds(L: Look): Cloud[] {
   buildBlocky(f, L);
   return f.pieces.map((p) => {
     const m = new THREE.Matrix4().multiplyMatrices(bones[BONE_INDEX[p.bone]]!.matrixWorld, p.m);
-    const pos = p.geo.getAttribute('position');
+    const pos = (p.geo.index ? p.geo.toNonIndexed() : p.geo).getAttribute('position'); // doll E's cloth shares its corners
     const pts: THREE.Vector3[] = [];
     const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
     for (let i = 0; i < pos.count; i += 3) {

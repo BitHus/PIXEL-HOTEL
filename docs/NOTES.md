@@ -22108,3 +22108,4 @@ shared/src/dungeon/duos.ts `pairUp` is the LAST pass over a crypt floor (newRun 
 - GUEST_LOOK_COLORS is frozen (a guest picks by place in the list); LOOK_COLORS = that list + the player's new colours at the end.
 - clothingDye.ts recolours bag pictures by tint: the pictures have their own colours since 27 Dec, so palette matching did nothing.
 - A figure that may come in with others passes `soon` (Character, 5th argument): its body is built within the 4 ms a frame of figureQueue.ts.
+- Look.town = the lighter cut for crowds: square, inside guests (guestLook3d), lobby, hall. About 1200 triangles against 2500 in full (TOWN_DETAIL_TRIS, dropSmall). The own doll and other players keep the full cut (at most DETAIL_MAX_TRIS). Count a doll by its index: `position.count / 3` is wrong for doll E.

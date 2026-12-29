@@ -27,6 +27,7 @@ const PORTER_SPEED = 46;
 /** The 3D look of a lobby figure (clothing ids kept, palette names to ramps; no hair in 3D). */
 export function lobbyLook3d(l: LobbyLook): Look {
   const out: Look = {
+    town: true, // one of many: the lighter cut (lobbyBudget.test.ts)
     skin: ramp4(l.skin as PaletteName),
     hair: ramp4('walnut'),
     hairStyle: 'short',

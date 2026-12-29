@@ -117,7 +117,7 @@ export const SHOES: Record<string, Piece> = {
     boots(f, b, { shaft: 0.1, sole: 'gold', soleH: 0.02, rim: 0.008, cuff: a, cuffOut: 0.014, cuffH: 0.024 });
     each(f, (bone, sx, y) => {
       const z = f.P.legW / 2 + 0.045;
-      const [ty, tz] = curl(f, bone, a, y, z, 0.54, 0.15, 'metal', -1.5, -sx * SPLAY);
+      const [ty, tz] = curl(f, bone, a, y, z, 0.57, 0.15, 'metal', -1.5, -sx * SPLAY);
       f.ball(bone, 0.04, 'butter', sx * Math.sin(SPLAY) * (tz - z + 0.03), ty, z - 0.03 + (tz - z + 0.03) * Math.cos(SPLAY), 1, 1, 1, 1, { kind: 'metal' });
       f.add(bone, glintGeo(0.045, 40 + (sx > 0 ? 1 : 0)), 'white', sx * 0.1, y + 0.2, z + 0.3, { kind: 'spark' });
     });
@@ -201,7 +201,7 @@ export const SHOES: Record<string, Piece> = {
     for (const s of SIDES) {
       const sx = sideOf(s);
       const q = (y: number, g: number, sh = 1, w = 0): Ring => ({ y, rx: k + g, rz: k + g + 0.01, x: sx * Math.max(0, k + g - 0.1), sh, w });
-      shell(f, `thigh${s}`, [q(-0.034, -0.004, 0.5), q(-0.044, 0.046), q(-0.1, 0.06, 0.85, 0.2), q(-0.104, 0.012, 0.7, 0.3), q(-0.18, 0.016, 0.9, 1)], [b, b, a, a], { cols: 6, turn: 0.5, bone2: `shin${s}` });
+      shell(f, `thigh${s}`, [q(-0.034, -0.004, 0.5), q(-0.044, 0.046), q(-0.1, 0.06, 0.85, 0.2), q(-0.104, 0.012, 0.7, 0.3), q(-0.18 - Math.max(0, f.P.hipY - 0.355), 0.016, 0.9, 1)], [b, b, a, a], { cols: 6, turn: 0.5, bone2: `shin${s}` });
       f.add(`thigh${s}`, flatPoly([[-0.03, -0.022], [0.03, -0.022], [0.03, 0.022], [-0.03, 0.022]]), 'gold', sx * 0.012, -0.074, k + 0.072, { kind: 'sheen' });
     }
   },
