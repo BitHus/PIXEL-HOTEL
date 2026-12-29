@@ -138,7 +138,7 @@ describe('blocky avatar', () => {
     const extras = { hat: 'knight_helm', outer: 'sellsword_surcoat', back: 'keg_pack', hand: 'bouquet', face: 'dust_goggles', shoesStyle: 'rope_sandals', apron: true };
     for (const top of ['motley_doublet', 'roadworn_jerkin', 'tidewatch_coat']) expect(tris({ ...base(), bottoms: 'kilt', ...extras, top }), top).toBeLessThan(DETAIL_MAX_TRIS);
     for (const i of [3103, 3520, 3801]) for (const L of [guestLook3d(guestLook(i)), townLook3d(guestLook(i), i)]) expect(tris(L), `crowd ${i}`).toBeLessThan(TOWN_DETAIL_TRIS);
-    for (const shoesStyle of ['gilded_slippers']) {
+    for (const shoesStyle of ['gilded_slippers', 'steel_sabatons']) {
       const g = blockyFigureOf({ ...base(), shoesStyle }).geo;
       g.computeBoundingBox();
       expect(g.boundingBox!.min.y, shoesStyle).toBeGreaterThan(-0.002);

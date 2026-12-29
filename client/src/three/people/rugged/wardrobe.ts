@@ -10,8 +10,9 @@ import { blade, button, feather, place, raised, ringAt, ringPoint, sew, shell, t
 import { bodyRings, boots, legs, seat, shinLen, SIDES, sideOf } from '../blocky/garments.ts';
 import { BOTTOMS, OUTER, TOPS } from '../blocky/clothes.ts';
 import { HATS } from '../blocky/hats.ts';
-import { FACE, HAND, SHOES } from '../blocky/slots.ts';
+import { BACK, FACE, HAND, SHOES } from '../blocky/slots.ts';
 import * as batch1 from './batch1.ts';
+import * as batch2 from './batch2.ts';
 import { HEAD_BOTTOM, headFrontZ } from '../blocky/proportions.ts';
 import { curve } from '../blocky/shapes.ts';
 import type { DetailName } from './detail.ts';
@@ -407,7 +408,7 @@ export function register(): void {
   Object.assign(SHOES, shoes);
   Object.assign(FACE, faces);
   // the old clothes remade, batch by batch: their own rank effects, hat data and waist apron stay as they were
-  for (const b of [batch1]) {
+  for (const b of [batch1, batch2]) {
     Object.assign(TOPS, b.tops);
     Object.assign(OUTER, b.outers);
     Object.assign(HAND, b.hands);
@@ -415,6 +416,8 @@ export function register(): void {
     Object.assign(SHOES, b.shoes);
     for (const [id, build] of Object.entries(b.hats)) HATS[id] = { ...HATS[id]!, build, covers: true };
   }
+  Object.assign(BACK, batch2.backs);
+  Object.assign(BOTTOMS, batch2.bottoms);
   for (const [id, build] of Object.entries(hats)) HATS[id] = { build, covers: true, hides: 'all', fallback: ['steel', 'gold'] };
 }
 

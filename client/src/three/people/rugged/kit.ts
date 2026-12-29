@@ -514,3 +514,111 @@ export function fin(foot: readonly THREE.Vector3[], tip: readonly THREE.Vector3[
   const m = a!.getAttribute('position').count;
   return indexed(cat('position'), cat('normal'), cat('color'), cat('flat'), [...a!.index!.array, ...[...b!.index!.array].map((q) => q + m)]);
 }
+
+// ---------- leaves, crystals, webs, plumes (batch 2, 30 Dec) ----------
+/** Which way a ring faces at an angle (a rounded box is not a circle). */
+export function ringOut(r: Ring, th: number, up = 0): THREE.Vector3 {
+  const t = ringPoint({ ...r, at: undefined }, th + 0.05).sub(ringPoint({ ...r, at: undefined }, th - 0.05));
+  return new THREE.Vector3(-t.z, 0, t.x).normalize().setY(up).normalize();
+}
+/** Joins geometries that carry their own colours and lay. */
+export function joined(gs: readonly THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const cat = (k: string): number[] => gs.flatMap((g) => [...(g.getAttribute(k).array as Float32Array)]);
+  let from = 0;
+  const index: number[] = [];
+  for (const g of gs) {
+    for (const i of g.index!.array) index.push(i + from);
+    from += g.getAttribute('position').count;
+  }
+  return indexed(cat('position'), cat('normal'), cat('color'), cat('flat'), index);
+}
+/** Moves and turns a geometry into place before it is joined. */
+export const moved = (g: THREE.BufferGeometry, x: number, y: number, z: number, r: readonly [number, number, number] = [0, 0, 0], s = 1): THREE.BufferGeometry =>
+  g.clone().applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), new THREE.Vector3(s, s, s)));
+/** A cupped leaf, petal or plume hanging down from its foot at the origin, facing +z: `prof` = its half width (shares of w / 2) from foot to tip,
+ *  `curl` bends its tip out (+z), `jag` cuts its edges. Painted from foot to tip, its middle rib lighter. */
+export function leaf(len: number, w: number, o: { curl?: number; rows?: number; prof?: readonly number[]; jag?: number; run: readonly (readonly [number, Rgb])[]; rib?: Rgb; both?: boolean; cup?: number }): THREE.BufferGeometry {
+  const prof = o.prof ?? [0.2, 0.82, 1, 0.72, 0];
+  const n = o.rows ?? 4;
+  const wide = (q: number): number => { const t = q * (prof.length - 1); const i = Math.min(prof.length - 2, Math.floor(t)); return prof[i]! + (prof[i + 1]! - prof[i]!) * (t - i); };
+  const curl = o.curl ?? 0.5;
+  let [y, z] = [0, 0];
+  const row = Array.from({ length: n + 1 }, (_, j) => {
+    const q = j / n;
+    if (j) { const a = curl * (q - 0.5 / n); y -= (Math.cos(a) * len) / n; z += (Math.sin(a) * len) / n; }
+    const cut = o.jag && j > 0 && j < n ? (j % 2 ? 1 + o.jag : 1 - o.jag) : 1;
+    return { y, z, q, h: (w / 2) * wide(q) * cut };
+  });
+  const cup = o.cup ?? 0.22;
+  const grid = [-1, 0, 1].map((s) => row.map((r) => new THREE.Vector3(s * r.h, r.y, r.z - Math.abs(s) * r.h * cup)));
+  const rib = o.rib;
+  const col = (i: number, j: number): Rgb => { const c = blend(o.run, row[j]!.q); return i === 1 ? (rib ? mix(c, rib, 0.7) : mix(c, [1, 1, 1], 0.12)) : mix(c, [0, 0, 0], 0.18); };
+  const lay = (i: number, j: number): readonly [number, number] => [(i - 1) * 0.16, row[j]!.q * 0.8];
+  const face = surface(grid, col, lay, { flip: true });
+  return o.both ? joined([face, surface(grid.map((c) => c.map((p) => p.clone().setZ(p.z - 0.006))), (i, j) => mix(col(i, j), [0, 0, 0], 0.3), lay)]) : face;
+}
+/** A crystal with flat faces: a prism of `n` sides and a point, dark at its foot. */
+export function crystal(r: number, len: number, n: number, foot: Rgb, tip: Rgb, slant = 0.25): THREE.BufferGeometry {
+  const [pos, nor, col, flat, index]: number[][] = [[], [], [], [], []] as number[][];
+  const P = (i: number, k: number): THREE.Vector3 => { const a = (i / n) * TAU; const w = r * (k ? 1 : 0.72); return new THREE.Vector3(Math.sin(a) * w, k ? len * (0.68 + slant * 0.3 * Math.sin(a + 0.7)) : 0, Math.cos(a) * w); };
+  const top = new THREE.Vector3(r * slant, len, 0);
+  const add = (q: THREE.Vector3[], c: Rgb[]): void => {
+    const m = new THREE.Vector3().subVectors(q[1]!, q[0]!).cross(new THREE.Vector3().subVectors(q[2]!, q[0]!)).normalize();
+    const b = pos!.length / 3;
+    q.forEach((p, i) => { pos!.push(...p.toArray()); nor!.push(...m.toArray()); col!.push(...c[i]!); flat!.push(i % 2, p.y / 0.4); });
+    index!.push(b, b + 1, b + 2, ...(q.length === 4 ? [b, b + 2, b + 3] : []));
+  };
+  for (let i = 0; i < n; i++) {
+    const lit = i % 2 ? 0.8 : 1; // one face catches the light, the next does not
+    const s = (c: Rgb): Rgb => [c[0] * lit, c[1] * lit, c[2] * lit];
+    const mid = mix(foot, tip, 0.62);
+    add([P(i, 0), P(i + 1, 0), P(i + 1, 1), P(i, 1)], [s(foot), s(foot), s(mid), s(mid)]);
+    add([P(i, 1), P(i + 1, 1), top], [s(mid), s(mid), tip]);
+  }
+  return indexed(pos!, nor!, col!, flat!, index!);
+}
+/** The skin between fingers: from a root to the tips, its edge sagging between them, blown a little; both faces. `mirror` = the other side. */
+export function web(root: Point, tips: readonly Point[], o: { per: number; rows: readonly number[]; sag: number; blow: number; run: readonly (readonly [number, Rgb])[]; mirror?: boolean }): THREE.BufferGeometry {
+  const R = new THREE.Vector3(...root);
+  const grid: THREE.Vector3[][] = [];
+  const at: number[] = [];
+  for (let i = 0; i < tips.length - 1; i++) for (let k = i ? 1 : 0; k <= o.per; k++) {
+    const t = k / o.per;
+    const hang = 4 * t * (1 - t);
+    const e = new THREE.Vector3(...tips[i]!).lerp(new THREE.Vector3(...tips[i + 1]!), t).sub(R).multiplyScalar(1 - o.sag * hang);
+    grid.push(o.rows.map((q) => R.clone().addScaledVector(e, q).add(new THREE.Vector3(0, 0, -o.blow * hang * Math.sin(q * 2.4)))));
+    at.push(hang);
+  }
+  const col = (i: number, j: number): Rgb => mix(blend(o.run, o.rows[j]!), [0, 0, 0], 0.3 * (1 - at[i]!));
+  const lay = (i: number, j: number): readonly [number, number] => [grid[i]![j]!.x / 0.35, grid[i]![j]!.y / 0.35];
+  return joined([true, false].map((front) => surface(grid.map((c) => c.map((p) => p.clone().setZ(p.z + (front ? 0.005 : -0.005)))), col, lay, { flip: front !== !!o.mirror })));
+}
+/** A garden rose, face up: an outer cup of five petals, two rolled ones inside. */
+export function rose(r: number, out: Rgb, heart: Rgb, fine: boolean): THREE.BufferGeometry {
+  const cup = (k: number, y: number, turn: number, dark: number): THREE.BufferGeometry => {
+    const g = lathe([[0.2 * r * k, y - 0.55 * r], [0.82 * r * k, y - 0.25 * r], [1.05 * r * k, y + 0.2 * r], [0.96 * r * k, y + 0.36 * r], [0.6 * r * k, y + 0.12 * r]], fine ? (k === 1 ? 10 : 6) : 5, () => 1, (th, j) => 1 + (j > 0 ? 0.1 : 0) * Math.cos(th * 5 + turn));
+    const c = g.getAttribute('color');
+    const p = g.getAttribute('position');
+    for (let i = 0; i < c.count; i++) { const q = mix(heart, out, Math.max(0, Math.min(1, dark + (p.getY(i) - y + 0.5 * r) / r))); c.setXYZ(i, ...(q as [number, number, number])); }
+    return g;
+  };
+  return joined(fine ? [cup(1, 0, 0, 0), cup(0.66, 0.16 * r, 2, -0.15), cup(0.34, 0.32 * r, 1, 0)] : [cup(1, 0, 0, 0), cup(0.5, 0.25 * r, 2, 0)]);
+}
+/** A tied bow with two tails, made facing +z. */
+export function bowKnot(f: F, bone: BoneName, c: Paint, p: THREE.Vector3, size: number, o: { back?: boolean; tail?: number; tex?: DetailName; hex?: string } = {}): void {
+  const d = o.back ? -1 : 1;
+  const s = size;
+  const [x, y, z] = [p.x, p.y, p.z];
+  const seg = steps(f, 6, 3);
+  const kind = Array.isArray(c) ? c[1] : undefined;
+  const col = (Array.isArray(c) ? c[0] : c) as PaletteName;
+  const strip = (pts: readonly Point[], r: (t: number) => number, wide: number): void => f.add(bone, cordGeo(pts, r, { seg, sides: 4, wide, size: 0.2 }), col, 0, 0, 0, { kind, hex: o.hex });
+  f.as(o.tex ?? 'silk', () => {
+    for (const q of [-1, 1]) {
+      strip([[x, y, z], [x + q * s * 0.55, y + s * 0.34, z + d * s * 0.22], [x + q * s * 1.05, y + s * 0.12, z + d * s * 0.12], [x + q * s * 0.6, y - s * 0.16, z + d * s * 0.2], [x, y - s * 0.02, z + d * 0.004]], (t) => s * (0.05 + 0.09 * Math.sin(t * PI)), 1.9);
+      const l = o.tail ?? 1;
+      strip([[x, y - s * 0.04, z + d * 0.004], [x + q * s * 0.22, y - s * 0.5 * l, z + d * s * 0.12], [x + q * s * 0.42, y - s * l, z + d * s * 0.06]], (t) => s * (0.05 + 0.06 * t), 2);
+    }
+    f.ball(bone, s * 0.17, col, x, y, z + d * s * 0.1, 1.1, 1, 0.8, 1, { kind, hex: o.hex });
+  });
+}
