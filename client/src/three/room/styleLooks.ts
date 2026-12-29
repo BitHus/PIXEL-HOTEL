@@ -9,7 +9,7 @@ import data from './styleLooks.json';
 import { FINE_FLOORS, FINE_WALLS, FLOOR_PAINTS, SHINE, WALL_PAINTS, WALL_PX, WIDE_FLOORS, WIDE_WALLS } from './stylePaints.ts';
 
 export const FLOOR_PATTERNS: readonly string[] = ['planks', 'tiles', 'flagstones', 'grass', 'soil', 'quarry', 'boards', 'herringbone', 'parquet', 'hearthstone', 'hallstone', 'pavers', ...Object.keys(FLOOR_PAINTS)];
-export const WALL_PATTERNS: readonly string[] = ['plaster', 'hedge', 'stone', 'fieldstone', 'copper', ...Object.keys(WALL_PAINTS)];
+export const WALL_PATTERNS: readonly string[] = ['plaster', 'hedge', 'stone', 'fieldstone', ...Object.keys(WALL_PAINTS)];
 
 /**
  * MI-4 CALM FLOORS (owner: loud repeating floors are disliked): these floor patterns paint ONE BIG 256 px texture that covers 8 x 8 cells
@@ -206,21 +206,6 @@ const PAINT: Record<string, (g: G, rnd: () => number, c: StyleLook['colors'], n:
       disc(cx, cy, r);
       g.fillStyle = 'rgba(255,255,255,0.05)';
       disc(cx - 2, cy - 2, Math.max(2, r - 7));
-    }
-  },
-  // A wall whose new look waits for the owner's pick (29 Dec): still the 32 px picture per wall piece.
-  copper(g, rnd, [a, b, rivet], n) {
-    // Copper panels: four riveted sheets per cell, each a slightly different warm shine.
-    for (let y = 0; y < n; y += 16) for (let x = 0; x < n; x += 16) {
-      g.fillStyle = tone(a, 0.66 + rnd() * 0.08);
-      g.fillRect(x, y, 16, 16);
-      g.fillStyle = 'rgba(255,240,200,0.10)';
-      g.fillRect(x + 1, y + 1, 14, 1);
-      g.fillStyle = tone(b, 0.85);
-      g.fillRect(x, y + 15, 16, 1);
-      g.fillRect(x + 15, y, 1, 16);
-      g.fillStyle = hex(rivet);
-      for (const [px, py] of [[2, 2], [12, 2], [2, 12], [12, 12]] as const) g.fillRect(x + px, y + py, 1, 1);
     }
   },
   // The styles a player picks (29 Dec).

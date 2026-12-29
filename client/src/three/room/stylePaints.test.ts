@@ -21,8 +21,8 @@ const step = (d: Uint8ClampedArray, n: number, a: number, b: number, rows: boole
 
 describe('the floors and walls a player picks', () => {
   const picked = STYLE_TYPES.filter((s) => s.appeal > 0);
-  // Their new looks wait for the owner's pick (29 Dec): until then they keep the old one.
-  const waiting = ['garden_pavers', 'copper_panels'];
+  // Its new look waits for the owner's pick (29 Dec): until then it keeps the old one.
+  const waiting = ['garden_pavers'];
   it('every one has its own painter: no two share a pattern', () => {
     for (const kind of ['floor', 'wall'] as const) {
       const looks = picked.filter((s) => s.kind === kind).map((s) => [s.id, lookFor(kind, s.id).pattern] as const);
