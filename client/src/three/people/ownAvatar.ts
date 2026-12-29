@@ -2,7 +2,7 @@
 // the waiter's tray (the mugs and dishes of TavernView.tray) with both arms forward. Nothing here decides where it may go.
 import * as THREE from 'three';
 import type { AvatarLook, DrinkId, FoodId, MaterialId, Point } from '@pixel-hotel/shared';
-import { HOTEL_WALK_SPEED, LEVEL_LIFT_TAU_MS } from '@pixel-hotel/shared';
+import { HOTEL_WALK_SPEED } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
 import { U } from '../kit.ts';
 import { trayModel } from '../room/itemModel.ts';
@@ -164,9 +164,7 @@ export class OwnAvatar3d {
     // The figure rises onto block stacks and walks up stair ramps; a full-block step eases instead of jumping.
     // The mine and the crypt have a flat floor of their own: the heights of the place outside do not count there.
     const target = this.runMode || this.c.seated || this.c.lying ? 0 : (this.ground?.(this.c.pos) || this.stepY?.(this.c.pos) || 0);
-    const k = 1 - Math.exp(-(dt * 1000) / LEVEL_LIFT_TAU_MS);
-    const y = this.c.groundY + (target - this.c.groundY) * k;
-    this.c.groundY = Math.abs(target - y) < 0.002 ? target : y;
+    this.c.easeGround(target, dt);
     // A run drives the figure itself (it only places it here).
     this.c.gait = this.runMode ? 1 : stepGait(this.c.gait, routeLeft(this.c.pos, this.c.route), dt);
     this.c.update(dt, t);

@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { fadeMesh } from '../people/ghostMats.ts';
 import { DANCE_LOOP_MS, EMOTE_MS, isDance, LIVE_FIXED_SEAT_UID, LIVE_WALK_SPEED, NEWCOMER_LABEL, PARK_SEAT_Y, type EmoteId, type LiveSpaceDef, type Point } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
+import { groundY } from '../blocks/blockLayout.ts';
 import { YAW } from '../core/facing.ts';
 import { emoteLook } from '../game/emotes3dModel.ts';
 import { floatAbove } from '../people/blocky/heights.ts';
@@ -59,11 +60,12 @@ export class RemoteAvatars3d {
     for (const [sid, e] of this.live) if (!keep.has(sid)) this.release(sid, e);
     for (const a of draw) {
       let e = this.live.get(a.sid);
+      const fresh = !e;
       if (!e) {
         e = this.take(a);
         if (this.faded) this.fadeFigure(e.c, true);
       }
-      this.follow(e, a, def, now);
+      this.follow(e, a, def, now, fresh, dt);
       e.c.update(dt, now / 1000);
     }
   }
@@ -158,7 +160,7 @@ export class RemoteAvatars3d {
     this.pool.push(e.c);
   }
 
-  private follow(e: Entry, a: RemoteAvatar, def: LiveSpaceDef | null, now: number): void {
+  private follow(e: Entry, a: RemoteAvatar, def: LiveSpaceDef | null, now: number, snap: boolean, dt: number): void {
     const c = e.c;
     e.name = a.name;
     e.newcomer = a.newcomer === true;
@@ -184,11 +186,18 @@ export class RemoteAvatars3d {
     if (!seatKey) {
       const move = remoteMove(c.pos, a);
       if (move === 'snap') {
+        snap = true;
         c.stop();
         c.pos = { x: a.x, y: a.y };
       } else if (move === 'walk') c.walk([c.pos, { x: a.x, y: a.y }]);
       else if (!c.walking) c.face(YAW[a.facing]);
     }
+    // Sample the drawn walk, not the server target. Pooled dolls start at their new height.
+    if (def?.id.startsWith('room:') && !c.seated) {
+      const height = groundY(def.room, c.pos);
+      if (snap) c.groundY = height;
+      else c.easeGround(height, dt);
+    } else c.groundY = 0;
     // Emotes: a new one plays its gesture and face; walking ends it (the same as the own avatar).
     if (a.emote && a.emote.at !== e.emoteAt) {
       e.emoteAt = a.emote.at;

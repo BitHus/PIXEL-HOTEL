@@ -3,7 +3,7 @@
 // into it, a woven mat before a real door. Look only: no cell, no light, no save. The wall style and floor style a player picks still show:
 // the style fills the wall over the rail, and the inlay stays off every painted cell. The Grand Hotel's shared rooms keep their own look.
 import * as THREE from 'three';
-import { BUILD_CELL, doorX, doorY, floorStyleAt, isPublicRoomId, rectInsideFloor, type Room } from '@pixel-hotel/shared';
+import { BUILD_CELL, doorX, doorY, floorStyleAt, isPublicRoomId, rectInsideFloor, VISIT_ROOM_ID, type Room } from '@pixel-hotel/shared';
 import { box } from '../../kit.ts';
 import { BEAM, BOARD, BOARD_LIT, RAIL, tone } from './tones.ts';
 
@@ -21,7 +21,8 @@ const INLAY_PALE = tone('#c39a62');
 /** world.ts WALL_H. */
 const WALL_H = 2.3;
 
-export const isHomeRoom = (room: Room): boolean => room.kind === 'hotel' && !isPublicRoomId(room.id);
+/** Visual shell only. The temporary visit stays read-only and public for access checks. */
+export const isHomeRoom = (room: Room): boolean => room.kind === 'hotel' && (room.id === VISIT_ROOM_ID || !isPublicRoomId(room.id));
 
 /** One wall piece; local +z points into the room. Never deeper than the old piece (0.3 at the sill). */
 export function homeWallPiece(g: THREE.Group, i: number, hasWindow: boolean, glass: THREE.Material, upper: THREE.Material, doorway: boolean): void {

@@ -1,0 +1,1 @@
+- 29 Dec (local). Visitors now see the same hotel room floors, walls, front door and garden as the owner.
