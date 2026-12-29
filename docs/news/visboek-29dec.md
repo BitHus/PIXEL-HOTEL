@@ -1,1 +1,0 @@
-- 29 Dec (local). THE FISH BOOK: the Book's Fish tab is now five pages of six. Tap a fish to see it large, turn it with your finger, poke it, and find your biggest on a ruler. A fish you miss shows its dark shape and where to look. Fill a page and its frame turns gold: its fish can then be seen in gold.
