@@ -11,6 +11,7 @@ import { natureMaterial, painted, PAT } from '../nature/paint3d.ts';
 import { shade as mix } from '../nature/plants3d.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
 import { CASTLE } from './buildingParts3d.ts';
+import { tileTone } from './roofTone.ts';
 import { cone, plate, poly, shell } from './townPieces3d.ts';
 import { gableSnow } from './snowCap3d.ts';
 
@@ -142,7 +143,7 @@ export function buildTownWall(t: THREE.Object3D, plan: WallPlan): THREE.Mesh {
   const span = gr[1] - gl[0] + 0.3;
   shell(t, span, 0.2, 0.24, 'walnut', mid, 2.38, gz + 0.04);
   for (const s of [-1, 1] as const) {
-    painted(poly(t, 'rust', [[mid - span / 2 - 0.1, 2.98, gz + 0.04], [mid + span / 2 + 0.1, 2.98, gz + 0.04], [mid + span / 2 + 0.1, 2.56, gz + 0.04 + s * 0.42], [mid - span / 2 - 0.1, 2.56, gz + 0.04 + s * 0.42]], [0, 1, s]), 'tiles');
+    painted(poly(t, tileTone('brick'), [[mid - span / 2 - 0.1, 2.98, gz + 0.04], [mid + span / 2 + 0.1, 2.98, gz + 0.04], [mid + span / 2 + 0.1, 2.56, gz + 0.04 + s * 0.42], [mid - span / 2 - 0.1, 2.56, gz + 0.04 + s * 0.42]], [0, 1, s]), 'tiles');
     poly(t, 'walnut', [[mid - span / 2 - 0.1, 2.48, gz + 0.04 + s * 0.42], [mid + span / 2 + 0.1, 2.48, gz + 0.04 + s * 0.42], [mid + span / 2 + 0.1, 2.57, gz + 0.04 + s * 0.42], [mid - span / 2 - 0.1, 2.57, gz + 0.04 + s * 0.42]], [0, 0, s]);
     poly(t, 'oak', [[mid + s * (span / 2), 2.96, gz + 0.04], [mid + s * (span / 2), 2.55, gz - 0.3], [mid + s * (span / 2), 2.55, gz + 0.42]], [s, 0, 0]);
   }
