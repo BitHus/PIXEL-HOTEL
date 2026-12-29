@@ -9,9 +9,9 @@
 // yet, says what the tank is for.
 import * as THREE from 'three';
 import { AQUARIUM_FISH_MAX, AQUARIUM_TANKS_MAX, getCatchType, swimAt, tankFish, type FishRecord, type FurnitureItem, type GameAPI, type TankFish } from '@pixel-hotel/shared';
-import { fishModel, loadFish } from '../fx/fishModels3d.ts';
+import { fishLate, fishModel, fishSoon, onFishIn } from '../fx/fishModels3d.ts';
 import { mergedFishMesh } from '../fx/fishShowMerge.ts';
-import { buildFish3d } from '../game/catchShow3d.ts';
+import { buildFish3d, freeFish } from '../game/catchShow3d.ts';
 import { weeklyFish } from '../game/fishGoal.ts';
 import { reducedMotion } from '../kit.ts';
 import type { RoomView3d } from '../room/roomView.ts';
@@ -33,6 +33,8 @@ const REFRESH_MS = 10_000;
 
 /** Self-lit (swimMat): an aquarium light, readable behind the glass at night too. */
 interface ShownFish extends SwimMat {
+  /** Its place among all fish of the tank: one that is still coming keeps its place free. */
+  slot: number;
   mesh: THREE.Mesh;
   style: SwimStyle;
 }
@@ -51,7 +53,7 @@ export function showTanks(items: readonly FurnitureItem[]): FurnitureItem[] {
   return items.filter((i) => TANK_TYPES.has(i.typeId)).sort((a, b) => a.uid - b.uid).slice(0, AQUARIUM_TANKS_MAX);
 }
 
-function fishMesh(f: TankFish): ShownFish | null {
+function fishMesh(f: TankFish, slot: number): ShownFish | null {
   let colors: readonly string[] = [];
   try {
     colors = getCatchType(f.id).icon.colors;
@@ -60,11 +62,12 @@ function fishMesh(f: TankFish): ShownFish | null {
   }
   const src = buildFish3d(f.id, colors);
   const m = mergedFishMesh(src);
+  freeFish(src);
   if (!m) return null;
   const own = swimMat((fishModel(f.id)?.mat as THREE.MeshStandardMaterial | undefined)?.map ?? null);
   m.material = own.mat;
   m.scale.setScalar(tankFishScale(f));
-  return { ...own, mesh: m, style: swimStyle(f.id) };
+  return { ...own, slot, mesh: m, style: swimStyle(f.id) };
 }
 
 export interface FishShowTank3d {
@@ -84,6 +87,10 @@ export function setupFishShowTank3d(h: { scene: THREE.Scene; view: RoomView3d; a
   let seenItems: readonly FurnitureItem[] | null = null;
   let lastRead = -Infinity;
   let reading = false;
+  let gone = false;
+  /** Fish we waited long enough for: until their file is in, the stand-in swims. */
+  const waited = new Set<string>();
+  const shows = (f: TankFish): 'own' | 'stand-in' | 'coming' => (!fishLate(f.id) ? 'own' : waited.has(f.id) ? 'stand-in' : 'coming');
 
   const drop = (uid: number): void => {
     const t = tanks.get(uid);
@@ -97,23 +104,26 @@ export function setupFishShowTank3d(h: { scene: THREE.Scene; view: RoomView3d; a
   };
 
   const rebuild = (): void => {
+    if (gone) return;
+    fishKey = fish.map((f) => `${f.id}:${f.cm}:${shows(f)}`).join(',');
     const want = showTanks(h.view.items);
     const keep = new Set(want.map((i) => i.uid));
     for (const uid of [...tanks.keys()]) if (!keep.has(uid)) drop(uid);
     for (const item of want) {
-      if (tanks.get(item.uid)?.key === fishKey) continue;
+      const was = tanks.get(item.uid);
+      if (was?.key === fishKey) continue;
       drop(item.uid);
       const g = new THREE.Group();
       g.matrixAutoUpdate = false;
       const meshes: ShownFish[] = [];
-      for (const f of fish) {
-        const m = fishMesh(f);
+      for (const [slot, f] of fish.entries()) {
+        const m = shows(f) === 'coming' ? null : fishMesh(f, slot);
         if (!m) continue;
         g.add(m.mesh);
         meshes.push(m);
       }
       root.add(g);
-      tanks.set(item.uid, { key: fishKey, g, fish: meshes, pushed: 0, dartAt: -Infinity });
+      tanks.set(item.uid, { key: fishKey, g, fish: meshes, pushed: was?.pushed ?? 0, dartAt: was?.dartAt ?? -Infinity }); // the others swim on
     }
   };
 
@@ -123,12 +133,17 @@ export function setupFishShowTank3d(h: { scene: THREE.Scene; view: RoomView3d; a
     lastRead = now;
     void h.api
       .getPlayer()
-      .then(async (p) => {
-        const next = tankFish(p.fishRecords as Record<string, FishRecord> | undefined, AQUARIUM_FISH_MAX, weeklyFish(Date.now()).id);
-        await Promise.all(next.map((f) => loadFish(f.id).catch(() => undefined))); // they come in as themselves
-        fish = next;
-        fishKey = fish.map((f) => `${f.id}:${f.cm}`).join(',');
+      .then((p) => {
+        fish = tankFish(p.fishRecords as Record<string, FishRecord> | undefined, AQUARIUM_FISH_MAX, weeklyFish(Date.now()).id);
         rebuild();
+        // Each on its own: a slow one keeps only itself waiting. One that failed is asked for again at the next read.
+        for (const f of fish) {
+          if (!fishLate(f.id)) continue;
+          void fishSoon(f.id).then(() => {
+            waited.add(f.id);
+            rebuild();
+          });
+        }
       })
       .catch(() => undefined)
       .finally(() => {
@@ -136,12 +151,14 @@ export function setupFishShowTank3d(h: { scene: THREE.Scene; view: RoomView3d; a
       });
   };
 
+  const stop = onFishIn((id) => fish.some((f) => f.id === id) && rebuild());
+
   let lastNow = 0;
   const tap = (ray: THREE.Raycaster): boolean => {
     const item = h.view.pick(ray);
     const t = item ? tanks.get(item.uid) : undefined;
     if (!t) return false;
-    if (t.fish.length === 0) {
+    if (fish.length === 0) {
       h.toast?.('Catch fish at the lake: your best ones swim here.');
       return true;
     }
@@ -170,7 +187,7 @@ export function setupFishShowTank3d(h: { scene: THREE.Scene; view: RoomView3d; a
       model.updateWorldMatrix(true, false);
       t.g.matrix.copy(model.matrixWorld);
       t.g.matrixWorldNeedsUpdate = true;
-      const n = t.fish.length;
+      const n = fish.length;
       const k = Number.isFinite(t.dartAt) ? (now - t.dartAt) / DART_MS : -1;
       if (k >= 1) {
         t.pushed += DART_PUSH_S;
@@ -179,7 +196,7 @@ export function setupFishShowTank3d(h: { scene: THREE.Scene; view: RoomView3d; a
       // Reduced motion: a dart still moves them on (a jump, no glide), so the tap visibly answers.
       const push = t.pushed + (k > 0 && k < 1 ? (reducedMotion() ? DART_PUSH_S : dartPush(k)) : 0);
       const shiver = k > 0 && k < 1 && !reducedMotion() ? Math.sin(k * 40) * 0.25 * (1 - k) : 0;
-      t.fish.forEach(({ mesh: m, swim, style }, i) => {
+      t.fish.forEach(({ mesh: m, swim, style, slot: i }) => {
         const at = tS + push + (uid % 97) * 1.3;
         const p = swimAt(i, n, at, TANK_BOX);
         m.position.set(p.x, p.y, p.z);
@@ -195,6 +212,8 @@ export function setupFishShowTank3d(h: { scene: THREE.Scene; view: RoomView3d; a
     update,
     tap,
     dispose(): void {
+      gone = true;
+      stop();
       for (const uid of [...tanks.keys()]) drop(uid);
       h.scene.remove(root);
     },

@@ -12,10 +12,12 @@ import { blockLook } from '../blocks/blockLooks.ts';
 import { lookMaterials } from '../blocks/blocks3d.ts';
 import { reducedMotion } from '../kit.ts';
 import { PLAQUE_TEXT_SPOT, SHOWCASE_SPOTS } from '../models/showcase.ts';
-import { fishLate, loadFish } from '../fx/fishModels3d.ts';
+import { fishLate, fishSoon, onFishIn } from '../fx/fishModels3d.ts';
 import { mountedFish } from './mountedFish.ts';
 import type { RoomView3d } from './roomView.ts';
 
+/** A plaque that shows a stand-in asks for its fish again this often (ms). */
+const FISH_AGAIN_MS = 15_000;
 /** Size of a thing's picture on a shelf (units; a cubby is about 0.5 wide). */
 const THING = 0.34;
 /** RB4: the plinth jewel's cube size (units) and its slow turn (radians a second) and bob (units). */
@@ -140,6 +142,9 @@ export function setupShowcase3d(h: { scene: THREE.Scene; view: RoomView3d; api: 
   // Only a changed display gets a lift. Loading a furnished room leaves its jewels at rest.
   let lift: { uid: number; start?: number } | null = null;
   let gen = 0;
+  /** The fish on show that are still a stand-in, by piece; and when to ask again. */
+  const standIns = new Map<number, string>();
+  let askAt = Infinity;
 
   // On phones the picker covers the plinth. Start when it slides away, then finish even if reopened.
   const reveal = (t: number, still: boolean): number => {
@@ -161,6 +166,7 @@ export function setupShowcase3d(h: { scene: THREE.Scene; view: RoomView3d; api: 
     root.remove(p.g);
     dropOwn(p.g);
     pieces.delete(uid);
+    standIns.delete(uid);
   };
 
   const sync = (): void => {
@@ -182,26 +188,35 @@ export function setupShowcase3d(h: { scene: THREE.Scene; view: RoomView3d; api: 
       } else {
         // The plaque: its record is read live (a better catch changes it), so it asks every sync.
         void h.api.getShowcase(item.uid).then(async (v) => {
-          if (v?.plaque && fishLate(v.plaque.id)) await loadFish(v.plaque.id).catch(() => undefined);
+          const id = v?.plaque?.id;
+          if (id) await fishSoon(id); // it comes in as itself, or as the stand-in when that takes long
           if (run !== gen) return;
-          const k = `${key}|${v?.plaque?.line ?? ''}`;
+          const late = id !== undefined && fishLate(id);
+          const k = `${key}|${v?.plaque?.line ?? ''}|${late}`;
+          if (late) askAt = performance.now() + FISH_AGAIN_MS;
           if (pieces.get(item.uid)?.key === k) return;
           drop(item.uid);
           const g = plaqueThings(v?.plaque ?? null);
           g.matrixAutoUpdate = false;
           root.add(g);
           pieces.set(item.uid, { key: k, g });
+          if (late) standIns.set(item.uid, id);
         });
       }
     }
     for (const uid of [...pieces.keys()]) if (!keep.has(uid)) drop(uid);
   };
 
+  onFishIn((id) => [...standIns.values()].includes(id) && sync());
+
   let seenItems: readonly FurnitureItem[] | null = null;
   const update = (): void => {
     // RoomView3d.setItems makes a new list on every change (a move, a room change, a thing put on a shelf): then the things follow.
     if (h.view.items !== seenItems) {
       seenItems = h.view.items;
+      sync();
+    } else if (standIns.size > 0 && performance.now() > askAt) {
+      askAt = performance.now() + FISH_AGAIN_MS;
       sync();
     }
     const t = performance.now() / 1000;

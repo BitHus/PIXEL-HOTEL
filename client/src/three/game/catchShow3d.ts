@@ -76,11 +76,18 @@ export function buildFish3d(id: string, colors: readonly string[]): THREE.Group 
     if (p.p) m.position.set(...p.p);
     if (p.r) m.rotation.set(...p.r);
     if (p.s) m.scale.set(...p.s);
+    m.userData.ownShape = true; // a model's shape is shared, this one is not
     inner.add(m);
   }
   inner.rotation.z = roll * 0.5; // a little nose-up, like the icon
   inner.scale.setScalar(0.72); // the charm is about 2 units long; the old showcase fish was about 1.4
   return g;
+}
+/** Frees the shapes a fish made for itself; those of a loaded model belong to every fish of its kind. */
+export function freeFish(fish: THREE.Object3D): void {
+  fish.traverse((o) => {
+    if (o.userData.ownShape) (o as THREE.Mesh).geometry.dispose();
+  });
 }
 const fishMats = new Map<string, THREE.Material>();
 function fishMat(c: string, flat: boolean, vertexColors: boolean): THREE.Material {
@@ -131,9 +138,7 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
     if (fishObj) {
       root.remove(fishObj);
       freeHeldCopies(fishObj);
-      fishObj.traverse((o) => {
-        if ((o as THREE.Mesh).geometry) (o as THREE.Mesh).geometry.dispose();
-      });
+      freeFish(fishObj);
       fishObj = null;
     }
     for (const s of sparks) root.remove(s);
@@ -225,7 +230,7 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
         fishObj = buildFish3d(c.id, type.icon.colors);
         const k = heldScale(c.cm, c.rank);
         hung = hangs(c.cm);
-        mouthAt = new THREE.Box3().setFromObject(fishObj).min.x * k;
+        mouthAt = new THREE.Box3().setFromObject(fishObj).min.x * k - 0.08; // only its lips in the fist: the head shows
         fishObj.scale.setScalar(k);
         root.add(fishObj);
         showHeld(fishObj);

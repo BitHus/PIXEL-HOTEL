@@ -37,28 +37,58 @@ export function evenSides(geo: THREE.BufferGeometry): void {
   }
 }
 
+const watchers = new Set<(id: string) => void>();
+/** Runs `f` each time a model comes in, however late (a stand-in on show makes way for it). Returns the way to stop. */
+export function onFishIn(f: (id: string) => void): () => void {
+  watchers.add(f);
+  return () => void watchers.delete(f);
+}
+
 /** Takes the shape and picture of a species in: head to -x, back up, FISH_LONG long, even light on both flanks. */
 export function putFish(id: string, file: THREE.BufferGeometry, map: THREE.Texture | null): void {
   const geo = file.clone().rotateY(Math.PI).scale(FISH_LONG, FISH_LONG, FISH_LONG);
   evenSides(geo);
   ready.set(id, { geo, mat: new THREE.MeshStandardMaterial({ map, roughness: 0.62, metalness: 0 }) });
+  for (const f of [...watchers]) f(id);
 }
 
+/** A file that is not in after this long counts as failed, so it may be asked for again (it is still welcome when it does come). */
+export const FISH_GIVE_UP_MS = 20_000;
 /** Fetches the model of a fish, once; nothing for any other id. A load that failed may be tried again. */
 export function loadFish(id: string): Promise<void> {
   const url = fileOf(id);
   if (!url || ready.has(id)) return Promise.resolve();
   let p = coming.get(id);
   if (!p) {
-    p = import('three/addons/loaders/GLTFLoader.js')
+    const load = import('three/addons/loaders/GLTFLoader.js')
       .then(({ GLTFLoader }) => new GLTFLoader().loadAsync(url))
       .then(({ scene }) => {
+        if (ready.has(id)) return; // a second try was faster
         scene.updateMatrixWorld(true);
         const m = scene.getObjectByProperty('isMesh', true) as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+        // The loader only warns about a picture it cannot read: that would be a white fish for the whole visit.
+        if (!m.material.map) throw new Error(`fish ${id}: no picture`);
         putFish(id, m.geometry.applyMatrix4(m.matrixWorld), m.material.map);
-      })
-      .finally(() => coming.delete(id));
+      });
+    p = new Promise<void>((yes, no) => {
+      const t = setTimeout(() => no(new Error(`fish ${id}: too slow`)), FISH_GIVE_UP_MS);
+      load.then(yes, no).finally(() => clearTimeout(t));
+    }).finally(() => coming.delete(id));
     coming.set(id, p);
   }
   return p;
 }
+
+/** How long a place waits for a fish to come in as itself before the stand-in is shown. */
+export const FISH_PATIENCE_MS = 2500;
+/** Settles when the model is in, when it failed, or when patience runs out; never rejects. */
+export const fishSoon = (id: string): Promise<void> => {
+  if (!fishLate(id)) return Promise.resolve();
+  return new Promise((done) => {
+    const t = setTimeout(done, FISH_PATIENCE_MS);
+    loadFish(id).catch(() => undefined).finally(() => {
+      clearTimeout(t);
+      done();
+    });
+  });
+};

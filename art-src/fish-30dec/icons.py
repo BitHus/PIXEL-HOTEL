@@ -5,7 +5,7 @@
 import re, sys
 from pathlib import Path
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 ICONS = ROOT / 'client/src/assets/sprites/icons'
@@ -15,7 +15,7 @@ assert len(PAL) == 32, len(PAL)
 NAMED = {n: rgb(h.lower()) for n, h in re.findall(r"(\w+): '#([0-9a-fA-F]{6})'", (ROOT / 'client/src/three/fx/charmGeo.ts').read_text(encoding='utf8'))}
 DARK = (0x18, 0x14, 0x25)
 # id: from dark to light, each with its share of the fish: one hue the palette has no neighbour for, or marks that must show
-RAMP = dict(glass_sturgeon='forest .10 sky .30 cyan .28 silver .20 white .12', moonscale_eel='navy .14 slate .28 steel .30 silver .18 white .10', dune_goby='walnut .10 oak .16 sand .44 cream .30')
+RAMP = dict(glass_sturgeon='forest .10 sky .30 cyan .28 silver .20 white .12', moonscale_eel='navy .14 slate .28 steel .30 silver .18 white .10', grotto_blindfish='slate .16 steel .26 silver .33 white .25', dune_goby='walnut .10 oak .16 sand .44 cream .30')
 LONG = 34  # degrees for a long fish; a deep one lies flatter
 def lab(c):
     c = np.asarray(c, float) / 255
@@ -37,12 +37,14 @@ def eye_of(a):
     y, x = np.unravel_index(np.argmin(s), s.shape)
     return x, y
 EYE = {}
+# the blindfish: the spine that shines through and the gill where its eyeless head begins
+MARKS = dict(grotto_blindfish=(([(48, 45), (100, 42), (150, 45)], 7, 'slate'), ([(166, 42), (170, 56), (166, 74)], 9, 'rose')))
 # id: the colours of this fish by hand (palette names), where the nearest ones read wrong
 INK = dict(
     mistveil_roach='orchid silver white rose', glowgill='plum dusk navy butter amber', frostfin_char='steel sky silver white slate',
     clover_tench='forest green lime pine butter', moss_catfish='pine forest green lime walnut oak',
     lodestone_gar='dusk slate steel rust oak clay', northlight_char='navy dusk plum orchid cyan sky silver', stormwhisker='night plum wine orchid butter amber', icebell_minnow='sky cyan silver white navy',
-    drizzle_darter='slate steel sky silver white', grotto_blindfish='rose peach silver cream rose', mudfin='walnut oak tan sand cream', reed_minnow='forest green lime cream',
+    drizzle_darter='slate steel sky silver white', mudfin='walnut oak tan sand cream', reed_minnow='forest green lime cream',
     fernback_trout='forest green lime butter cream', pond_loach='walnut oak tan sand cream')
 def make(i, colours=7):
     im = Image.open(HERE / 'sheet' / f'{i}.png').convert('RGBA')
@@ -59,7 +61,7 @@ def make(i, colours=7):
     k = 30 / max(p.size); W, H = round(p.width * k), round(p.height * k)
     s = np.asarray(p.convert('RGBa').resize((W, H), Image.BOX).convert('RGBA')).astype(float)
     m = np.asarray(mark.resize((W, H), Image.BOX)).astype(float); eyy, exx = np.unravel_index(m.argmax(), m.shape)
-    body = s[..., 3] > 105
+    body = s[..., 3] > (62 if i == 'grotto_blindfish' else 105)   # its feelers are thin
     c = s[..., :3]; mean = c[body].mean(0)
     c = mean + (c - mean) * 1.28; g = c.mean(2, keepdims=True); c = np.clip(g + (c - g) * 1.22 + 10, 0, 255)
     d = ((lab(c)[:, :, None] - PL[None, None]) ** 2 * [1, 1.6, 1.6]).sum(3)
@@ -79,6 +81,9 @@ def make(i, colours=7):
                 if q[y, x] < 0: continue
                 n = [q[b, a_] for a_, b in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1), (x + 1, y + 1), (x - 1, y - 1), (x + 1, y - 1), (x - 1, y + 1)) if 0 <= a_ < W and 0 <= b < H and q[b, a_] >= 0]
                 if n and q[y, x] not in n: q[y, x] = max(set(n), key=n.count)
+    for line, wide, name in MARKS.get(i, ()):   # marks that the small size would lose, laid over the sheet picture
+        z = Image.new('L', pad.size); ImageDraw.Draw(z).line([(x + ox, y + oy) for x, y in line], fill=255, width=wide)
+        z = np.asarray(turn(z).crop(box).resize((W, H), Image.BOX)); q[(z > 118) & body] = PAL.index(NAMED[name])
     out = Image.new('RGBA', (32, 32)); X, Y = (32 - W) // 2, (32 - H) // 2
     for y in range(H):
         for x in range(W):
