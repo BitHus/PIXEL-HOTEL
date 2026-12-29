@@ -1,3 +1,4 @@
+- 29 Dec (local). Replanting skips blocked spots, each order pairs once, and guests keep their preferences while you are away.
 - 29 Dec (local). Long Nights still counts work you did after local midnight on December 15 before the switch to UTC.
 - 29 Dec (local). The bubble over a seller now shows what is sold there (a chair, a barrel, a cap, a lantern...) instead of a coin pouch: every stall on the square, Nella at the beach and the carnival's Prize Tent.
 - The fishmonger by the park pond has a real stall now: a striped cloth, fish on ice, a weighing scale and a gull asleep on the post. Every fish on it is one from your own fish book.
