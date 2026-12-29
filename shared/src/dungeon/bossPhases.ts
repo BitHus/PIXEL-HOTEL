@@ -216,7 +216,8 @@ function landMove(r: DungeonRun, e: Enemy, b: BossState, rng: Rng, hooks: BossHo
   if ((!inside || rolled) && !openBoss(r, e) && !rolled) r.events.push({ t: 'enemy_miss', enemyId: e.id });
   if (move === 'sweep' && e.move) r.events.push({ t: 'foe_land', enemyId: e.id, move: 'sweep', x: e.x, y: e.y, dx: e.move.dx, dy: e.move.dy, hit: inside && !rolled });
   delete e.move;
-  r.events.push({ t: 'boss_land', enemyId: e.id, move });
+  const at = b.at ?? e; // the middle bossMoveReaches measures from
+  r.events.push({ t: 'boss_land', enemyId: e.id, move, x: at.x, y: at.y });
 }
 
 /**

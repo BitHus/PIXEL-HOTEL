@@ -2,7 +2,7 @@
 // Pure lookups over the shared data (recipes, food, drinks, forge, splice, crops, seeds, loot, packs, fish, mine blocks). The reverse
 // index is built once, on the first question, and cached. No rules here and nothing is changed: the card only reads.
 import {
-  BEACH_FINDS, BEACH_OFFERS, BEACH_PIER_KIT, BEACH_WEEKLY_OFFERS, BEACH_TIDE_MS, REALM_POUR_REACH, BLOCK_TYPES, CARNIVAL_PET_IDS, CATCH_TYPES, CROP_TYPES, DRINK_TYPES, FIXED_FOOD_TYPES, STATION_RECIPES, FORGE, GEAR_PIECES, HAND_WEAPONS, getHandWeapon, LOOT_TABLES, MINE_BLOCKS, MINE_CRITTER_DROP_CHANCE, MINE_CRITTER_FINDS, PACK_TYPES,
+  BEACH_FINDS, BEACH_OFFERS, BEACH_PIER_KIT, BEACH_WEEKLY_OFFERS, BEACH_TIDE_MS, REALM_POUR_REACH, BLOCK_TYPES, CARNIVAL_PET_IDS, CATCH_TYPES, CROP_TYPES, DRINK_TYPES, FIXED_FOOD_TYPES, STATION_RECIPES, FORGE, GEAR_PIECES, HAND_WEAPONS, getHandWeapon, LOOT_TABLES, MINE_BLOCKS, orderSet, MINE_CRITTER_DROP_CHANCE, MINE_CRITTER_FINDS, PACK_TYPES,
   CLOTHING, CLOTHING_SETS, PICK_UPGRADES, RECIPES, ROD_UPGRADES, SHOWPIECES, SPECIAL_RECIPES, SPLICE_SEEDS, TAILOR_GOODS, axeEffect, blockPrice, catalogPrice, catalogTypes, getClothing, getFurnitureType,
   getGear, getMaterialType, isCompanionPet, isMaterialId, isRoofBlock, packOdds, pairKey, pickaxeEffect, rankOf, shovelEffect,
   type ClothingSlot, type GearPiece, type Rank, type WateringCanType, knowsRecipe } from '@pixel-hotel/shared';
@@ -106,7 +106,15 @@ export function buildItemLinks(): Index {
     push(ix.foundIn, result, { text: 'Nella on South Beach', note: 'Weekly rotation after Beacon in a Bottle' });
   }
   // Workshop: furniture, floors and walls.
-  for (const r of RECIPES) make(r.makes, r.station === 'carpentry' ? 'Carpentry' : 'Workshop', r.inputs);
+  for (const r of RECIPES) {
+    const how = r.station === 'carpentry' ? 'Carpentry' : 'Workshop';
+    if (r.needsSet === undefined) make(r.makes, how, r.inputs);
+    else {
+      // A set order that opens later says so on both cards: its own and those of what it uses.
+      const first = `${r.needsSet} other pieces of ${orderSet(r).name}`;
+      make(r.makes, `${how}, opens after ${first}`, r.inputs);
+    }
+  }
   // Tavern: the stove cooks dishes, the barrel brews drinks.
   for (const f of FIXED_FOOD_TYPES) if (knowsRecipe(undefined, f.id)) make(f.id, f.at === 'oven' ? 'Bread oven' : 'Stove', f.inputs, { kitchen: true });
   for (const r of STATION_RECIPES) if (!r.dish) make(r.makes, r.station === 'mill' ? 'Hand mill' : 'Prep table', r.inputs, { kitchen: true });

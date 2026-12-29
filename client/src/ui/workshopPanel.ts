@@ -214,6 +214,12 @@ export function recipeIconUrl(r: Recipe): string {
   return r.makesKind === 'furniture' ? furnitureIconUrl(r.makes) : makesStyle(r) ? stylePreviewUrl(r.makesKind, r.makes) : materialIconUrl(r.makes as MaterialId);
 }
 
+/** Everything a weapon row shows that can change: made or not, may it be made, how much you have of what it uses. */
+export function weaponRowKey(w: HandWeapon, p: Pick<Player, 'gear' | 'materials'>): string {
+  const problem = weaponProblem({ player: p }, w.id);
+  return problem === 'owned' ? problem : [problem ?? 'ready', ...Object.keys(w.cost).map((id) => p.materials[id as MaterialId] ?? 0)].join(' ');
+}
+
 export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): WorkshopPanel {
   const shell = panelShell(parent, 'workshop-panel', 'Workshop');
   const panel = shell.el;
@@ -461,7 +467,17 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     return t;
   };
   /** WEAPONS IN THE HAND: one weapon beside the sword ladder: what it uses, Forge; the sword it asks for says itself. */
+  const weaponRows = new Map<string, { key: string; row: HTMLElement }>();
+  /** Ten rows, and the Forge draws again on every bag change: a row is made anew only when something on it changed. */
   const weaponRow = (w: HandWeapon, p: Player): HTMLElement => {
+    const key = weaponRowKey(w, p);
+    const old = weaponRows.get(w.id);
+    if (old?.key === key) return old.row;
+    const row = makeWeaponRow(w, p);
+    weaponRows.set(w.id, { key, row });
+    return row;
+  };
+  const makeWeaponRow = (w: HandWeapon, p: Player): HTMLElement => {
     const problem = weaponProblem({ player: p }, w.id);
     const t = el('div', `forge-tier ${problem === 'owned' ? 'done' : problem === 'no_sword' ? 'locked' : 'next'}`);
     const info = el('div', 'catalog-info');
@@ -477,7 +493,9 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       info.append(needs);
     }
     if (problem === 'no_sword') info.append(el('div', 'catalog-sub', `Forge the ${getPiece(w.needs).name.toLowerCase()} first.`));
-    t.append(iconSlot(img(gearIconUrl(w.id))), info);
+    const slot = iconSlot(img(gearIconUrl(w.id)));
+    slot.classList.add('weapon-slot', `rank-${w.rank}`); // the rank's frame, as in the bag
+    t.append(slot, info);
     if (problem === null || problem === 'missing') {
       const b = textButton('Forge', atForge(gearIconUrl(w.id), (q) => q.gear.length, () => hooks.weapon?.(w)), 'forge-go');
       b.disabled = problem !== null;

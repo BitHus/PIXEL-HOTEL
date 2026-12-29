@@ -1,4 +1,4 @@
-import { BEACH_FINDS, BEACH_OFFERS, BEACH_WEEKLY_OFFERS, GEAR_PIECES, POTION, RARE_FINDS, BLOCK_TYPES, blockPrice, catalogPrice, catalogTypes } from '@pixel-hotel/shared';
+import { BEACH_FINDS, BEACH_OFFERS, BEACH_WEEKLY_OFFERS, GEAR_PIECES, POTION, RARE_FINDS, RECIPES, orderSet, BLOCK_TYPES, blockPrice, catalogPrice, catalogTypes } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
 import { moneyText } from './moneyWord.ts';
 import { CARD_MAX_LINES, buildItemLinks, clipLines, fittingsFirst, itemFacts, itemLinks, itemName } from './itemLinks.ts';
@@ -190,4 +190,17 @@ it('28 DEC: a pet says what it does and where it comes from, a showpiece where i
   for (const id of ['pet_fox', 'pet_sky_serpent', 'pet_ember_mouse']) expect(itemFacts(id).line).toBe('A pet. Let it out and it follows you.');
   for (const id of ['pet_fox', 'pet_sky_serpent', 'fire_dragon']) expect(itemLinks(id).foundIn).toContainEqual({ text: 'Trophies in your Book', note: 'Earned by your deeds' });
   expect(itemLinks('pet_ember_mouse').foundIn[0]!.text).toBe('The carnival');
+});
+
+describe('set orders', () => {
+  it('a recipe that opens later says how many other pieces it waits for, on its own card and on its ingredients', () => {
+    const late = RECIPES.filter((r) => r.needsSet !== undefined);
+    expect(late.length).toBeGreaterThan(0);
+    for (const r of late) {
+      const says = `opens after ${r.needsSet} other pieces of ${orderSet(r).name}`;
+      expect(itemLinks(r.makes).madeFrom.some((l) => l.note?.includes(says)), r.id).toBe(true);
+      for (const id of Object.keys(r.inputs)) expect(itemLinks(id).usedIn.some((l) => l.id === r.makes && l.note?.includes(says)), `${r.id} from ${id}`).toBe(true);
+    }
+    for (const r of RECIPES.filter((x) => !late.some((l) => l.makes === x.makes))) expect(itemLinks(r.makes).madeFrom.some((l) => l.note?.includes('opens after')), r.id).toBe(false);
+  });
 });

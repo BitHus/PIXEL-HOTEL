@@ -642,10 +642,10 @@ export type RunEvent =
   | { t: 'cart_banked'; items: number; gems: number }
   | { t: 'iron_skin'; enemyId: number; saved: number }
   /** D17 CRYPT 3: the Bone King entered phase 2 / 3 (pieces = armour ids that fell off now); a phase move started (its wind-up ms, his
-   *  spot, the rain's circles) / landed; a trap fired (hit = it hurt the player; a roll gives an extra 'dodged'). */
+   *  spot, the rain's circles) / landed (the spot it struck: the slam's middle stays where it began, he may be pushed off it); a trap fired (hit = it hurt the player; a roll gives an extra 'dodged'). */
   | { t: 'boss_phase'; enemyId: number; phase: 2 | 3; pieces: string[] }
   | { t: 'boss_move'; enemyId: number; move: BossMoveId; ms: number; x: number; y: number; spots?: Point[] }
-  | { t: 'boss_land'; enemyId: number; move: BossMoveId }
+  | { t: 'boss_land'; enemyId: number; move: BossMoveId; x: number; y: number }
   | { t: 'trap_fire'; id: number; kind: TrapKind; hit: boolean }
   /** C5 RUNE GATE: a rune key was taken (got of need on this floor); the last one opened the stairs down. */
   | { t: 'rune'; id: number; x: number; y: number; got: number; need: number }
