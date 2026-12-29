@@ -1117,7 +1117,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       const r = await api.collectCook(uid);
       if (r) {
         catchSupper.collected(r.food, uid);
-        audio3d.sfx('collect');
+        audio3d.act('plate');
         await store.refresh(); // first: the stove must be free before Again looks for one
         panels.collected(r, uid);
         return true;
@@ -1153,7 +1153,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     if (brew && brewReady(brew, Date.now())) {
       const r = await collectBrew(uid);
       if (r) {
-        audio3d.sfx('collect');
+        audio3d.act('bottle');
         await Promise.all([store.refresh(), readWinter()]); // first: the barrel must be free before Again looks for one
         panels.collected(r);
         return true;

@@ -98,6 +98,22 @@ export function playBass(e: VoiceEnv, out: AudioNode, hz: number, t: number, dur
   }
 }
 
+/** Felt piano. The hammer's upper partials fade before the body of the note. */
+export function playPiano(e: VoiceEnv, out: AudioNode, hz: number, t: number, dur: number, peak: number): void {
+  const body = Math.min(1.8, dur + 0.24);
+  for (const [ratio, level, length] of [[1, 0.78, body], [2.002, 0.18, body * 0.52], [3.008, 0.04, 0.16]] as const) {
+    const string = osc(e, 'sine', hz * ratio, 0, t);
+    const env = e.ctx.createGain();
+    env.gain.setValueAtTime(0, t);
+    env.gain.linearRampToValueAtTime(peak * level, t + 0.012);
+    env.gain.exponentialRampToValueAtTime(peak * level * 0.006, t + length);
+    env.gain.linearRampToValueAtTime(0, t + length + 0.04);
+    string.connect(env).connect(out);
+    string.start(t);
+    string.stop(t + length + 0.05);
+  }
+}
+
 /** A soft glassy bell: a sine plus an inharmonic partial, long decay. */
 export function playBell(e: VoiceEnv, out: AudioNode, hz: number, t: number, peak: number): void {
   const g = e.ctx.createGain();

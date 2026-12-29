@@ -6,7 +6,7 @@
 import { TRACKS, type Track, type TrackId, type VoiceRole } from './musicData.ts';
 import { makeImpulse, pulseCoeffs } from './musicFx.ts';
 import { accentFor, chordNotes, dottedEighth, dropout, humanize, leadLift, mulberry32, roleLevel, swingDelay } from './musicForm.ts';
-import { NOTE_PEAK, playBass, playBell, playDrone, playDrum, playLead, playPad, playPluck, type VoiceEnv } from './musicVoices.ts';
+import { NOTE_PEAK, playBass, playBell, playDrone, playDrum, playLead, playPad, playPiano, playPluck, type VoiceEnv } from './musicVoices.ts';
 import { crossfadeGains, eventsBetween, fadePlan, loopSteps, noteHz, parseTrack, stepSeconds, volumeGain, type NoteEvent, type ParsedVoice } from './sequencer.ts';
 
 const TICK_MS = 100;
@@ -292,7 +292,8 @@ export class Music {
     if (hz === null) return;
     if (v.role === 'lead') {
       hz *= 2 ** (leadLift(tr, abs) / 12);
-      playLead(e, out, v.wave, hz, t, dur, peak, h.cents);
+      if (tr.leadInstrument === 'piano') playPiano(e, out, hz, t, dur, peak);
+      else playLead(e, out, v.wave, hz, t, dur, peak, h.cents);
     } else if (v.role === 'bass') playBass(e, out, hz, t, dur, peak);
     else if (v.role === 'bell') playBell(e, out, hz, t, peak);
     else if (v.role === 'drone') playDrone(e, out, hz, t, dur, peak);
