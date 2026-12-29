@@ -1,0 +1,11 @@
+{
+ "about": "Crypt furniture for a room, put together from made pieces (29 Dec 2026): the bone heap with a red candle on the skull, and the horned skull on a pillar's head. art-src/blender/pack_crypt.py; flame = where the small flame burns (x, back, up).",
+ "out": "client/src/assets/models/crypt-decor.glb",
+ "px": 1024, "cage": 0.03, "ao": 0.4, "lift": 1.12, "quality": 78,
+ "pieces": {
+  "skull_lamp": { "file": "ronde5-29dec/crypte/bottenhoop", "axis": "x", "size": 0.98, "keep": [0.27, 1], "tris": 1150, "flame": [0.0, 0.0, 0.77] },
+  "skull_lamp+candle": { "file": "rek3-28dec/licht/kaarshouder", "axis": "z", "size": 0.6, "keep": [0.6, 1], "tris": 170, "at": [0.0, 0.0, 0.525] },
+  "skull_trophy": { "file": "rek3-28dec/ruine/zuil", "axis": "z", "size": 1.38, "keep": [0.72, 1], "tris": 330, "grey": 0.85 },
+  "skull_trophy+skull": { "file": "rek2-28dec/rek1-huis/monsterschedel", "axis": "x", "size": 0.8, "tris": 1000, "at": [0.0, 0.02, 0.375] }
+ }
+}

@@ -52,6 +52,7 @@ import { createFightButtons3d } from './fightButtons3d.ts';
 import { createSlashFx3d, FOE_BANDS, SLASH_LOOKS } from './slashFx3d.ts';
 import { canSee, nearestOnScreen } from './cryptLayout.ts';
 import { buildCoin } from './cryptModels.ts';
+import { cryptPropsIn, loadCryptProps } from './cryptProps3d.ts';
 import { CryptMap3d } from './cryptMap3d.ts';
 import { CryptMobs3d } from './cryptMobs3d.ts';
 import { CryptFx3d, rareHoldS } from './cryptFx3d.ts';
@@ -463,6 +464,9 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     // waits for it: until it is here the Bone King stands in, and he is drawn anew when it comes (cryptMobs3d.ts standIn).
     sweepSaid = false;
     if (r.watcher) void loadWatcher();
+    // The made props (cryptProps3d.ts): plain shapes stand in; when the file comes later than you, the floor is drawn again.
+    const late = !cryptPropsIn();
+    void loadCryptProps().then(() => { if (late && cryptPropsIn() && active && run) map.setFloor(run); });
     // A saved run comes in at once, behind the title. A new one under the dusk cover: before, its hearts and buttons stood over the square
     // for 1 to 2.5 s while the graphics driver made the crypt's shaders (S27b-4). The run's clock waits until you see it.
     if (paused || !h.arrive) {
