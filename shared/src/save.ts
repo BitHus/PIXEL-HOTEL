@@ -518,7 +518,8 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   84: (state) => state,
   // 83 -> 84 (THE OLD BAKEHOUSE, 28 Dec): no shape change. Eight furniture types (bakehouse_*): an older build would drop them (OLD CLIENT GUARD,
   // saveIds.test.ts). What was found is Player.seen, as for every piece; nothing is given on load. Same version: + THE RACK SETS, 24 furniture
-  // types (lodge_*, armoury_*, alchemy_*); no shape change either. + THE VELVET PARLOUR, 8 (parlour_*).
+  // types (lodge_*, armoury_*, alchemy_*); no shape change either. + THE VELVET PARLOUR, 8 (parlour_*). + WEAPONS IN THE HAND: ten gear ids and an
+  // optional Equipped.weapon; missing = the ladder sword, so a save without it keeps its own sword (weapons.test.ts).
   83: (state) => state,
   // 82 -> 83 (FOUR MESHY BEASTS, 28 Dec): no shape change. One furniture type (fire_dragon) and three pets (pet_fox, pet_star_ray,
   // pet_sky_serpent): an older build would drop the dragon and not know the pets (OLD CLIENT GUARD, saveIds.test.ts). Whoever already did the

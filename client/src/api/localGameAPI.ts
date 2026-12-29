@@ -355,6 +355,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async moveSlot(from: SlotRef, to: SlotRef): Promise<SlotLayout | null> { return roomsApi.moveSlot(this, from, to); }
   async toolToHotbar(slot: HandSlot, index?: number): Promise<SlotLayout | null> { return roomsApi.toolToHotbar(this, slot, index); }
   async holdTool(slot: HandSlot | null): Promise<Equipped | null> { return roomsApi.holdTool(this, slot); }
+  async wieldWeapon(id: GearId): Promise<Equipped | null> { return roomsApi.wieldWeapon(this, id); }
   async setArmor(change: { on?: boolean; show?: boolean }): Promise<Equipped | null> { return roomsApi.setArmor(this, change); }
   async hotbarToBag(index: number): Promise<SlotLayout | null> { return roomsApi.hotbarToBag(this, index); }
   async tidyBag(tab: BagTab, how: 'sort' | 'stack'): Promise<SlotLayout> { return roomsApi.tidyBag(this, tab, how); }

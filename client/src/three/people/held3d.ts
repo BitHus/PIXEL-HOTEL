@@ -3,11 +3,12 @@
 // round, laid on the one hand anchor (blocky/attach.ts PALM), and how it is turned in the fist. grip.test.ts holds every id to it.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { ownedAxe, ownedPickaxe, ownedRod, ownedShovel, ownedWeapon, type GearId, type PaletteName } from '@pixel-hotel/shared';
+import { getHandWeapon, HAND_WEAPONS, ownedAxe, ownedPickaxe, ownedRod, ownedShovel, ownedWeapon, type GearId, type PaletteName, type WeaponId, type WeaponKind } from '@pixel-hotel/shared';
 import { mat, matLook } from '../kit.ts';
 import { C as HUE, ic } from '../fx/charmGeo.ts';
 import { bar, col, ngon, partGeo, soft } from '../fx/toolGeo.ts';
 import { axeLean, axeParts, broomParts, bucketParts, canParts, eyeParts, hammerParts, ladleLean, ladleParts, lanternLean, lanternParts, pickLean, pickParts, reelParts, rodGripParts, rodLean, ROD_LOOKS, ROD_RINGS, shovelParts, swordParts, TOOL_METAL, type PickTier, type RodTier, type SwordTier, type ToolPart } from '../fx/toolTiers3d.ts';
+import { SPEAR_FIST, WEAPON_AURA, WEAPON_FIST, weaponParts, type WeaponAuraSpec } from '../fx/weaponParts.ts';
 import type { HeldId } from './look3d.ts';
 import { HOLDS, type HoldId } from './pose3d.ts';
 import { PALM } from './blocky/attach.ts';
@@ -25,6 +26,11 @@ const ROD_TILT = 0.9;
 const ROD_GRIP = 0.14;
 /** The butt, seen from the fist. */
 const ROD_BUTT = [0, -ROD_GRIP * Math.cos(ROD_TILT), -ROD_GRIP * Math.sin(ROD_TILT)] as const;
+
+/** One entry for every weapon of shared/data/weapons.json. */
+function perWeapon<T>(make: (id: WeaponId) => T): Record<`fight_${WeaponId}`, T> {
+  return Object.fromEntries(HAND_WEAPONS.map((w) => [`fight_${w.id}`, make(w.id)])) as Record<`fight_${WeaponId}`, T>;
+}
 
 const BUILD: Record<HeldId, (a: Add) => void> = {
   mug: (a) => placed(a, MUG, 0.95),
@@ -66,6 +72,7 @@ const BUILD: Record<HeldId, (a: Add) => void> = {
   fight_sword_copper: (a) => blade(a, 'copper'),
   fight_sword_iron: (a) => blade(a, 'iron'),
   fight_sword_mithril: (a) => blade(a, 'mithril'),
+  ...perWeapon((id) => (a) => placed(a, weaponParts(id), SWORD_K)),
   // These hang from the fist by the bar of their bail (y = 0); their long side runs with the walk (TOOL_GRIP turns x to the front).
   lantern: (a) => placed(a, lanternParts(), LANTERN_K),
   can: (a) => placed(a, canParts().map((q) => ({ ...q, ...(q.c === HUE.steel ? { world: '#7c8f9c' } : {}) })), 0.265),
@@ -268,8 +275,18 @@ function rodButt(tier: RodTier): ToolPart[] {
 }
 /** A line ring at a share of the pole, its eye on the underside. */
 const rodEye = (tier: RodTier, share: number): ToolPart[] => eyeParts(ROD_LOOKS[tier], poleW(tier, share) + 0.004).map((q) => ({ ...q, geo: q.geo.rotateY(-Math.PI / 2) }));
-/** The held things that are a sword: the raised guard and the slashes (pose3d.ts). */
-export const isSword = (id: HeldId | null): boolean => id === 'sword' || (id !== null && id.startsWith('fight_sword'));
+/** The held things you fight with: the raised guard and the slashes (pose3d.ts). */
+export const isSword = (id: HeldId | null): boolean => id === 'sword' || (id !== null && id.startsWith('fight_'));
+/** The light round it, in the held model's own space (null = none). */
+export function weaponAuraOf(id: HeldId | null): WeaponAuraSpec | null {
+  const w = id?.startsWith('fight_') ? getHandWeapon(id.slice(6)) : undefined;
+  const a = w && WEAPON_AURA[w.id];
+  if (!a) return null;
+  const at = (p: readonly [number, number]): readonly [number, number] => [p[0] * SWORD_K, (p[1] - (w.kind === 'spear' ? SPEAR_FIST : WEAPON_FIST)) * SWORD_K];
+  return { ...a, inner: at(a.inner), outer: at(a.outer), spread: a.spread * SWORD_K, glow: a.glow * SWORD_K };
+}
+/** Which swing it has (pose3d.ts ACTIONS, crypt/slashFx3d.ts). */
+export const weaponKindOf = (id: HeldId | null): WeaponKind => (id?.startsWith('fight_') ? getHandWeapon(id.slice(6))?.kind : undefined) ?? 'sword';
 
 /** A blade leaves the fist 0.8 rad from the forearm line toward the front (the slashes in pose3d.ts read with it). */
 export const SWORD_GRIP = Math.PI - 0.8;
@@ -288,6 +305,9 @@ export interface Grip {
 const grip = (at: Grip['at'], rx = 0, ry = 0): Grip => ({ at, rx, ry });
 /** Both edges of the blade lie in the plane of an overhead blow; for a flat slash the wrist rolls (pose3d.ts FLAT). */
 const SWORD_AT = grip([0, -0.68 * SWORD_K, 0], SWORD_GRIP, Math.PI / 2);
+/** The working edge (+x) ahead, down in a blow from above. */
+const WEAPON_AT = grip([0, WEAPON_FIST * SWORD_K, 0], SWORD_GRIP, -Math.PI / 2);
+const SPEAR_AT = grip([0, SPEAR_FIST * SWORD_K, 0], SWORD_GRIP, -Math.PI / 2);
 /** The middle of the leather. */
 const HAFT_AT = [0, -0.42 * HAFT_K, 0] as const;
 /** Both points in the swing. */
@@ -307,6 +327,7 @@ export const GRIP: Readonly<Record<HeldId, Grip>> = {
   shovel: SHOVEL, shovel_copper: SHOVEL, shovel_steel: SHOVEL,
   sword: grip([0, 0, 0], SWORD_GRIP, Math.PI / 2),
   fight_sword: SWORD_AT, fight_sword_copper: SWORD_AT, fight_sword_iron: SWORD_AT, fight_sword_mithril: SWORD_AT,
+  ...perWeapon((id) => (getHandWeapon(id)?.kind === 'spear' ? SPEAR_AT : WEAPON_AT)),
   rod: ROD, rod_copper: ROD, rod_mithril: ROD, rod_lite: ROD,
   lantern: HANG, lantern_lite: HANG, bucket: HANG, bucket_full: HANG,
   // By the leather on top (it was held by the little ear at the back, the real handle empty).

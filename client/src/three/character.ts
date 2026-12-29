@@ -9,7 +9,8 @@ import { U } from './kit.ts';
 import { prefersReducedMotion } from './core/drawer3d.ts';
 import { figureOf } from './people/figure3d.ts';
 import { bodyMesh, loadBody, onBody } from './people/body3d.ts';
-import { fistOf, HELD_REST, HELD_TIP, heldModel, HOLD_FIST, holdOf, isSword, lowRestOf, type LowRest, ROD_CRANK, ROD_CRANK_GRIP, ROD_JOINT, ROD_SEGS, STRIKE_TOOLS, type ToolShapes } from './people/held3d.ts';
+import { fistOf, HELD_REST, HELD_TIP, heldModel, HOLD_FIST, holdOf, isSword, lowRestOf, type LowRest, ROD_CRANK, ROD_CRANK_GRIP, ROD_JOINT, ROD_SEGS, STRIKE_TOOLS, type ToolShapes, weaponKindOf, weaponAuraOf } from './people/held3d.ts';
+import { WeaponAura } from './people/weaponAura3d.ts';
 /** Scratch for Character.bendHeld. */
 const BEND_V = new THREE.Vector3();
 const BEND_AXIS = new THREE.Vector3();
@@ -106,9 +107,10 @@ export class Character {
   /** FISHING FEEL 17 DEC: the held rod is the bendable one. */
   private heldBend = false;
   private bagTool: HeldId | null = null;
-  /** A cast or delivery temporarily takes priority. Restore the selected tool when it ends. */
+  /** A cast or delivery temporarily takes priority. Restore the selected tool when it ends. A weapon always takes the place of a weapon: the crypt
+   *  holds yours over the bag's own tool, and another one tapped on the bar has to show at once. */
   equipTool(id: HeldId | null): void {
-    const replace = this.heldId === null || this.heldId === this.bagTool;
+    const replace = this.heldId === null || this.heldId === this.bagTool || (isSword(this.heldId) && isSword(id));
     this.bagTool = id;
     if (replace) this.hold(id);
   }
@@ -128,6 +130,8 @@ export class Character {
     this.hold(id, this.heldBend);
   }
   private heldObj: THREE.Object3D | null = null;
+  /** The light round an ultra rare weapon (people/weaponAura3d.ts); null for everything else. */
+  private aura: WeaponAura | null = null;
   /** HAND 25 DEC: how the thing sits in the fist of a working arm, and 0..1 how much it hangs in its own rest turn instead (HELD_REST). */
   private readonly heldGrip = new THREE.Quaternion();
   private heldLevel = 1;
@@ -224,6 +228,8 @@ export class Character {
 
   /** Call when the figure is removed for good: frees its skeleton and gives the cached look back. */
   dispose(): void {
+    this.aura?.dispose();
+    this.aura = null;
     this.disposeMesh();
   }
 
@@ -369,6 +375,9 @@ export class Character {
     if (this.heldObj) dropHeld(this.heldObj);
     this.heldObj = id ? heldModel(this.shapes[id] ?? id, bend) : null;
     this.heldId = id;
+    this.aura?.dispose();
+    const aura = weaponAuraOf(id);
+    this.aura = aura ? new WeaponAura(this.root, aura) : null;
     this.lowRest = lowRestOf(id && (this.shapes[id] ?? id));
     this.heldBend = bend;
     // TOOLS 24 DEC: a thick haft vanished the mitten; round a tool the fist closes bigger, as on the design sheet (the tool keeps its own size)
@@ -603,7 +612,7 @@ export class Character {
     const full = this.handFull;
     this.showHeld();
     const low = this.lowHeld(dt, t);
-    const target = poseFor({ low, state: this.state, gesture: this.gest, carry: this.carrying, phase: this.phase, t, gt: t - this.gestAt, seed: this.seed, walkMix: this.walkMix * (1 - this.swimMix), swim: this.swimMix, stroke: this.walkMix, stride: this.stride, step: BLOCKY_CHARACTERS ? hemStep(this.look) : 1, st: t - this.satAt, tool: full && this.heldId !== null && STRIKE_TOOLS.includes(this.heldId), sword: full && isSword(this.heldId), hold: this.heldBend || !full ? undefined : holdOf(this.heldId), holdL: holdOf(this.leftId), worn: this.look.hand ?? undefined, lute, gdur: Number.isFinite(this.gestUntil) ? this.gestUntil - this.gestAt : undefined, amp: this.gestAmp, pull: this.pull, left: this.left, air: this.air });
+    const target = poseFor({ low, state: this.state, gesture: this.gest, carry: this.carrying, phase: this.phase, t, gt: t - this.gestAt, seed: this.seed, walkMix: this.walkMix * (1 - this.swimMix), swim: this.swimMix, stroke: this.walkMix, stride: this.stride, step: BLOCKY_CHARACTERS ? hemStep(this.look) : 1, st: t - this.satAt, tool: full && this.heldId !== null && STRIKE_TOOLS.includes(this.heldId), sword: full && isSword(this.heldId), kind: weaponKindOf(this.heldId), hold: this.heldBend || !full ? undefined : holdOf(this.heldId), holdL: holdOf(this.leftId), worn: this.look.hand ?? undefined, lute, gdur: Number.isFinite(this.gestUntil) ? this.gestUntil - this.gestAt : undefined, amp: this.gestAmp, pull: this.pull, left: this.left, air: this.air });
     if (BLOCKY_CHARACTERS && (BLOCKY.id === 'dA' || BLOCKY.soft)) {
       seatLegs(target.rot, this.state === 'sit', this.look.shoesStyle, k, this.bone('thighL'), this.bone('thighR'), hemStep(this.look) < 1);
     }
@@ -665,6 +674,7 @@ export class Character {
     if (this.heldBend || this.reach > 0) this.reachReel(dt);
     this.faceUpdate(t);
     this.place();
+    if (this.aura && this.heldObj) this.aura.update(t, this.heldObj, full, this.gest?.startsWith('slash') ?? false, prefersReducedMotion());
     // Seated or lying: the body is higher over the floor, so the disc shrinks a little; lying stretches it.
     placeShadow(this.shadow, this.root.position.y, this.state === 'idle' ? 0 : Math.min(0.5, this.seatY) * 0.6, this.state === 'lie' ? 1.35 : 1);
     if ((moving || walking) && this.path.length === 0) {

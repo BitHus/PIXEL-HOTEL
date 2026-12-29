@@ -66,7 +66,13 @@ import {
   type MineGear,
   SEVENFOLD,
   isJewelId,
+  HAND_WEAPONS,
+  getPiece,
+  ownedWeapon,
+  weaponProblem,
+  type HandWeapon,
 } from '@pixel-hotel/shared';
+import { rarityNameEl } from './rarityName.ts';
 import { el, textButton } from './dom.ts';
 import { clothingIconUrl, furnitureIconUrl, gearIconUrl, materialIconUrl, potionIconUrl } from './itemIcon.ts';
 import { panelShell, priceTag, tabBar } from './panelShell.ts';
@@ -86,6 +92,8 @@ export interface WorkshopHooks {
   /** qty (GP3-2 Max): how many bars in one tap; absent = 1. */
   smelt(bar: BarId, qty?: number): void;
   forge(piece: GearPiece): void;
+  /** WEAPONS IN THE HAND: makes one (weapons.ts) through GameAPI.forge(id). Absent = none listed (the frozen 2D game). */
+  weapon?(w: HandWeapon): void;
   /** F-A: fits a rod fitting (rodUpgrades.ts) through GameAPI.forge(id). Absent = no fittings listed (the frozen 2D game). */
   rodUpgrade?(u: RodUpgrade): void;
   /** M-C: fits a pick fitting (pickUpgrades.ts) through GameAPI.forge(id). Absent = no pick fittings listed (the frozen 2D game). */
@@ -204,6 +212,12 @@ const barsText = (bars: GearPiece['bars']): [BarId, number][] => Object.entries(
 /** The picture of what a recipe makes. */
 export function recipeIconUrl(r: Recipe): string {
   return r.makesKind === 'furniture' ? furnitureIconUrl(r.makes) : makesStyle(r) ? stylePreviewUrl(r.makesKind, r.makes) : materialIconUrl(r.makes as MaterialId);
+}
+
+/** Everything a weapon row shows that can change: made or not, may it be made, how much you have of what it uses. */
+export function weaponRowKey(w: HandWeapon, p: Pick<Player, 'gear' | 'materials'>): string {
+  const problem = weaponProblem({ player: p }, w.id);
+  return problem === 'owned' ? problem : [problem ?? 'ready', ...Object.keys(w.cost).map((id) => p.materials[id as MaterialId] ?? 0)].join(' ');
 }
 
 export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): WorkshopPanel {
@@ -452,6 +466,43 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     }
     return t;
   };
+  /** WEAPONS IN THE HAND: one weapon beside the sword ladder: what it uses, Forge; the sword it asks for says itself. */
+  const weaponRows = new Map<string, { key: string; row: HTMLElement }>();
+  /** Ten rows, and the Forge draws again on every bag change: a row is made anew only when something on it changed. */
+  const weaponRow = (w: HandWeapon, p: Player): HTMLElement => {
+    const key = weaponRowKey(w, p);
+    const old = weaponRows.get(w.id);
+    if (old?.key === key) return old.row;
+    const row = makeWeaponRow(w, p);
+    weaponRows.set(w.id, { key, row });
+    return row;
+  };
+  const makeWeaponRow = (w: HandWeapon, p: Player): HTMLElement => {
+    const problem = weaponProblem({ player: p }, w.id);
+    const t = el('div', `forge-tier ${problem === 'owned' ? 'done' : problem === 'no_sword' ? 'locked' : 'next'}`);
+    const info = el('div', 'catalog-info');
+    const name = el('div', 'catalog-name');
+    name.append(rarityNameEl(w.name, w.rank), ...(problem === 'owned' ? [' (yours)'] : []));
+    info.append(name, el('div', 'catalog-sub', w.line));
+    if (problem !== 'owned') {
+      const needs = el('div', 'recipe-needs');
+      for (const [id, n] of Object.entries(w.cost) as [MaterialId, number][]) {
+        const have = p.materials[id] ?? 0;
+        needs.append(el('span', have < n ? 'need short' : 'need', `${getMaterialType(id).name} ${have}/${n}`));
+      }
+      info.append(needs);
+    }
+    if (problem === 'no_sword') info.append(el('div', 'catalog-sub', `Forge the ${getPiece(w.needs).name.toLowerCase()} first.`));
+    const slot = iconSlot(img(gearIconUrl(w.id)));
+    slot.classList.add('weapon-slot', `rank-${w.rank}`); // the rank's frame, as in the bag
+    t.append(slot, info);
+    if (problem === null || problem === 'missing') {
+      const b = textButton('Forge', atForge(gearIconUrl(w.id), (q) => q.gear.length, () => hooks.weapon?.(w)), 'forge-go');
+      b.disabled = problem !== null;
+      t.append(b);
+    }
+    return t;
+  };
   /** M-E: one mine gear piece: what it does when worn, what it uses (a bar + mine finds), Make (again = a spare). */
   const mineGearRow = (g: MineGear, p: Player): HTMLElement => {
     const have = p.wardrobe[g.id] ?? 0;
@@ -526,6 +577,15 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       for (const slot of ['weapon', 'armor', 'pickaxe', 'axe', 'shovel', 'hoe', 'rod', 'bucket'] as const) {
         if (!forgeSlotOpen(slot)) continue;
         upgrades.append(tree(slot, p));
+        if (slot === 'weapon' && hooks.weapon) {
+          const box = el('div', 'forge-tree');
+          const title = el('h3', 'forge-slot');
+          title.append(pixelIcon(SLOT_ICON.weapon), el('span', '', 'Weapons'));
+          const best = ownedWeapon(p.gear);
+          box.append(title, el('div', 'panel-info', `Pick the one you like: each hits as hard as your best sword${best ? ` (${best.attackMin} to ${best.attackMax})` : ''}, with its own swing. You keep them all.`));
+          for (const w of HAND_WEAPONS) box.append(weaponRow(w, p));
+          upgrades.append(box);
+        }
         // M-E: mine gear (clothes made from a bar and mine finds) right under the pickaxe tree (TESTER 19 DEC: it sat after the Bucket).
         if (slot === 'pickaxe' && hooks.mineGear && MINE_GEAR_ENABLED) {
           const box = el('div', 'forge-tree');

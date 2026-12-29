@@ -127,6 +127,7 @@ import { setupBigCatch3d } from './outdoors/bigCatchWire3d.ts';
 import { setupSupplyHint3d } from './game/supplyHint3d.ts';
 import { pageSearch } from '../api/pageQuery.ts';
 import { runWorldEpoch, takeResetNote } from '../api/epoch.ts';
+import { applyRankColors, RANKS_3D } from '../ui/rank.ts';
 
 /** The open game, for the start-error path. */
 let opened: LocalGameAPI | null = null;
@@ -147,6 +148,7 @@ async function start(): Promise<void> {
   const host = document.getElementById('game');
   const ui = document.getElementById('ui');
   if (!host || !ui) throw new Error('#game or #ui element missing');
+  applyRankColors(ui, RANKS_3D); // the frames of rare things in the bag, the bar, the shops and the Book
   if (!webglAvailable()) return showNoWebgl();
   installButtonSpring(); // D18 T7: every button springs the same, with a short buzz
   installSmoothIcons(); // B0: baked 96 px block icons are shown smooth, pixel icons crisp
