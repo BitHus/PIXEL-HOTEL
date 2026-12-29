@@ -7,7 +7,7 @@ import { API_PATHS, GUEST_PATHS, LIVE_REPORTS_PER_DAY, SAVE_VERSION, type ApiErr
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { deleteOwnAccount } from './accountDelete.ts';
-import { authenticate, checkLogin, createSession, endSession, knownAddress, hashIp, registerAccount, sha256 } from './accounts.ts';
+import { authenticate, checkLogin, createSession, endSession, knownAddress, hashIp, registerAccount } from './accounts.ts';
 import type { ServerConfig } from './config.ts';
 import type { Db } from './db.ts';
 import { DISK_WARN_USED, readDisk, type Disk } from './disk.ts';
@@ -137,7 +137,7 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
   const recoverPerName = new RateLimiter(5, 3_600_000);
   let lastGuestCleanup = 0;
   /** What a guest session may call; everything else (public name, sharing, visits, reports, later chat and trade) is 403 until the upgrade. */
-  const GUEST_ALLOWED: readonly string[] = ['/api/logout', '/api/save', '/api/save/meta', '/api/account/delete', GUEST_PATHS.guestUpgrade];
+  const GUEST_ALLOWED: readonly string[] = ['/api/logout', '/api/save', API_PATHS.saveRevision, '/api/save/meta', '/api/account/delete', GUEST_PATHS.guestUpgrade];
 
   const clientIp = (req: IncomingMessage): string => realClientIp(req, config.trustProxy);
   // OPEN PUBLIC USE (7 Dec): new accounts per hour on the whole server, and password hashes running at once.
@@ -288,10 +288,17 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
       return send(res, 200, { ok: true }, origin);
     }
 
+    // Cached clients already understand cloud_too_new and show a reload instruction.
+    const reload = () => send(res, 409, { error: 'cloud_too_new', reloadRequired: true, message: 'Keep your local game and reload to sync.' }, origin);
     if (path === '/api/save/meta' && method === 'GET') {
       const meta = getSaveMeta(db, who.accountId);
-      if (!meta) throw new HttpError(404, 'no_save');
-      return send(res, 200, { ...meta, base: true }, origin); // base: this server compares ?base= below
+      if (!meta) {
+        const { accountId } = db.prepare('SELECT sync_id AS accountId FROM accounts WHERE id = ?').get(who.accountId) as { accountId: string };
+        return send(res, 404, { error: 'no_save', accountId }, origin);
+      }
+      // Stop cached sync planners before they can treat a time as a receipt or import over local progress.
+      if (url.searchParams.get('protocol') !== 'revision') return reload();
+      return send(res, 200, meta, origin);
     }
 
     if (path === '/api/save' && method === 'GET') {
@@ -300,14 +307,16 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
       return send(res, 200, { ...s.meta, save: JSON.parse(s.text) as unknown }, origin);
     }
 
-    if (path === '/api/save' && method === 'PUT') {
+    // A distinct route keeps new clients from writing through an older server that ignores proof.
+    if ((path === '/api/save' || path === API_PATHS.saveRevision) && method === 'PUT') {
       if (heavySavePerAccount.blocked(String(who.accountId), t) || !savePerAccount.take(String(who.accountId), t)) throw new HttpError(429, 'rate_limited');
       const baseText = url.searchParams.get('base');
       if (baseText !== null && !/^\d{1,16}$/.test(baseText)) throw new HttpError(400, 'bad_request');
+      const legacy = path === '/api/save';
+      const proof = legacy ? (Number(baseText) === 0 ? 'empty' : 'legacy') : url.searchParams.get('proof');
+      if (!proof) return reload();
       const text = await readBody(req, config.saveMaxBytes);
-      const r = putSave(db, who.accountId, text, t, who.guest ? config.guestBackupsKept : config.backupsKept, !who.guest, {
-        base: baseText === null ? null : Number(baseText), sessionHash: sha256(token),
-      });
+      const r = putSave(db, who.accountId, text, t, who.guest ? config.guestBackupsKept : config.backupsKept, !who.guest, proof);
       if (r.ok ? r.heavy : r.slow) heavySavePerAccount.take(String(who.accountId), t);
       if (!r.ok && r.slow) throw new HttpError(429, 'rate_limited'); // the client tries again later without a word (it may have been the server)
       if (r.ok) {
@@ -316,7 +325,7 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
         deps.saveStored?.(who.accountId);
         return send(res, 200, r.meta, origin);
       }
-      if (r.error === 'newer_on_server') return send(res, 409, { error: r.error, current: r.current }, origin);
+      if (r.error === 'newer_on_server') return legacy ? reload() : send(res, 409, { error: r.error, current: r.current }, origin);
       if (r.error === 'too_new') return send(res, 409, { error: r.error, saveVersion: SAVE_VERSION }, origin);
       throw new HttpError(422, r.error === 'bad_state' ? saveStateError(text) : r.error);
     }
@@ -338,6 +347,8 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
       if (!deletePerIp.take(hashIp(ip, config.ipKey), t) || !deletePerAccount.take(me, t)) throw new HttpError(429, 'rate_limited');
       const body = parseJson(await readBody(req, SMALL_BODY_MAX));
       if (who.guest) {
+        // Old clients also sent { device } automatically on login, before any transfer.
+        if (body.confirmDelete !== true) return reload();
         // A guest has no password: the device secret is asked again instead.
         const g = deleteGuestOwn(db, who.accountId, body.device);
         if (!g.ok) throw g.error === 'bad_device' ? new HttpError(403, 'bad_device') : new HttpError(401, 'unauthorized');

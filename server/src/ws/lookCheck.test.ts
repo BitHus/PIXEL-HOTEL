@@ -173,14 +173,16 @@ describe('AD6 server-checked look', () => {
 
   it('a save that lags the client: the next stored upload re-sends the member with the piece on (not to the member itself)', async () => {
     await start();
-    const savedAt = now; // seeded before Ann's session, so the first upload must identify its base
     const ann = await player('Annuser', null);
     const a = await inSpace(ann.token, CROWNED);
     const seen = await seenBy(a.sid);
     expect(seen.look.hat).toBeUndefined();
     // The auto sync arrives a few seconds later with the new pieces (through the real save route).
     now += 5_000;
-    const res = await fetch(`http://127.0.0.1:${port}/api/save?base=${savedAt}`, {
+    const path = 'http://127.0.0.1:' + port + '/api/save';
+    const meta = await fetch(path + '/meta?protocol=revision', { headers: { authorization: 'Bearer ' + ann.token } });
+    const { proof } = await meta.json() as { proof: string };
+    const res = await fetch(path + '/revision?proof=' + proof, {
       method: 'PUT',
       headers: { authorization: `Bearer ${ann.token}`, 'content-type': 'application/json', origin: ORIGIN },
       body: saveWith({ ember_robe: 1, moonweave: 1, gold_crown: 1, cloak: 1 }, now),
@@ -197,7 +199,8 @@ describe('AD6 server-checked look', () => {
     // An upload that changes nothing shown sends nothing.
     now += 5_000;
     const before = seen.bob.msgs.length;
-    const again = await fetch(`http://127.0.0.1:${port}/api/save`, {
+    const next = await res.json() as { proof: string };
+    const again = await fetch(path + '/revision?proof=' + next.proof, {
       method: 'PUT',
       headers: { authorization: `Bearer ${ann.token}`, 'content-type': 'application/json', origin: ORIGIN },
       body: saveWith({ ember_robe: 1, moonweave: 1, gold_crown: 1, cloak: 1 }, now),

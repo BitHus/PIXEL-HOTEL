@@ -20,7 +20,9 @@ function setup(answers: Record<string, { status: number; body?: unknown }>) {
     calls.push(key);
     const a = answers[key];
     if (!a) throw new TypeError('offline');
-    return new Response(JSON.stringify(a.body ?? {}), { status: a.status });
+    const stored = key === 'PUT /api/save/revision' && a.status === 200
+      ? { savedAt: JSON.parse(String(init?.body)).savedAt, proof: 'tester.fresh' } : {};
+    return new Response(JSON.stringify(a.body ?? stored), { status: a.status });
   }) as unknown as typeof fetch;
   const timers: (() => void)[] = [];
   const toast = vi.fn();
@@ -45,7 +47,7 @@ describe('3D cloud save wiring', () => {
     const s = setup({
       'POST /api/login': { status: 200, body: { token: 't', username: 'Ann' } },
       'GET /api/save/meta': { status: 404, body: { error: 'no_save' } },
-      'PUT /api/save': { status: 200 },
+      'PUT /api/save/revision': { status: 200 },
     });
     s.storage.set(saveKey(), file(10));
     expect(s.timers).toHaveLength(0);
@@ -53,15 +55,14 @@ describe('3D cloud save wiring', () => {
     s.storage.set(saveKey(), file(20));
     expect(s.timers).toHaveLength(1);
     s.timers[0]!();
-    await new Promise((r) => setTimeout(r, 0));
-    expect(s.calls).toContain('PUT /api/save');
+    await vi.waitFor(() => expect(s.calls).toContain('PUT /api/save/revision'));
   });
 
   it('too_new says Server updating once (TEXT TRIM 15 Dec: shorter toast) and retries later', async () => {
     const s = setup({
       'POST /api/login': { status: 200, body: { token: 't', username: 'Ann' } },
       'GET /api/save/meta': { status: 404, body: { error: 'no_save' } },
-      'PUT /api/save': { status: 409, body: { error: 'too_new', saveVersion: 40 } },
+      'PUT /api/save/revision': { status: 409, body: { error: 'too_new', saveVersion: 40 } },
     });
     await s.c.cloud.login('Ann', 'pw123456');
     s.storage.set(saveKey(), file(20));
@@ -92,7 +93,7 @@ describe('L8 guests on the 3D page', () => {
     const c = wireCloud3d(env, { storage, toast: () => {}, fetchFn, setTimer: (fn) => timers.push(fn), clearTimer: () => {} })!;
     return { base, storage, calls, timers, c };
   }
-  const guestOk = { 'POST /api/guest': { status: 201, body: { token: 'G', guest: true } }, 'GET /api/save/meta': { status: 404, body: { error: 'no_save' } }, 'PUT /api/save': { status: 200 } };
+  const guestOk = { 'POST /api/guest': { status: 201, body: { token: 'G', guest: true } }, 'GET /api/save/meta': { status: 404, body: { error: 'no_save' } }, 'PUT /api/save/revision': { status: 200 } };
 
   it('guests are off unless VITE_GUEST_ACCOUNTS=1: nothing is asked of the server', async () => {
     const s = guestSetup(ON, guestOk);
@@ -120,7 +121,7 @@ describe('L8 guests on the 3D page', () => {
     expect(s.base.get(CLOUD_DEVICE_KEY)).toBeNull();
     expect(s.timers).toHaveLength(1); // auto.changed()
     await s.c.auto.flush();
-    expect(s.calls).toEqual(['POST /api/guest', 'GET /api/save/meta', 'PUT /api/save']);
+    expect(s.calls).toEqual(['POST /api/guest', 'GET /api/save/meta', 'PUT /api/save/revision']);
     expect(await quietGuest(s.c)).toBe('no'); // already a guest
   });
 

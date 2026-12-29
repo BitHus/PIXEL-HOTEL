@@ -29,7 +29,7 @@ const post = (path: string, body: unknown, headers: Record<string, string> = {})
   fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
 const auth = (token: string) => ({ authorization: `Bearer ${token}` });
 const put = (token: string, text: string, known?: number | string) =>
-  fetch(`${base}/api/save${known === undefined ? '' : `?base=${known}`}`, { method: 'PUT', headers: { ...auth(token), 'content-type': 'application/json' }, body: text });
+  fetch(`${base}/api/save${typeof known === 'string' ? '/revision?proof=' + known : known === undefined ? '' : `?base=${known}`}`, { method: 'PUT', headers: { ...auth(token), 'content-type': 'application/json' }, body: text });
 
 async function register(name = 'Tester', pw = 'correct horse'): Promise<string> {
   const r = await post('/api/register', { username: name, password: pw, age13: true });
@@ -143,16 +143,16 @@ describe('register and login', () => {
 
   it('sessions expire after the sliding window and logout ends one', async () => {
     const token = await register();
-    expect((await fetch(`${base}/api/save/meta`, { headers: auth(token) })).status).toBe(404); // valid session, no save yet
+    expect((await fetch(`${base}/api/save/meta?protocol=revision`, { headers: auth(token) })).status).toBe(404); // valid session, no save yet
     now += 29 * 86_400_000;
-    expect((await fetch(`${base}/api/save/meta`, { headers: auth(token) })).status).toBe(404); // still valid, renewed
+    expect((await fetch(`${base}/api/save/meta?protocol=revision`, { headers: auth(token) })).status).toBe(404); // still valid, renewed
     now += 29 * 86_400_000;
-    expect((await fetch(`${base}/api/save/meta`, { headers: auth(token) })).status).toBe(404); // the renewal kept it alive
+    expect((await fetch(`${base}/api/save/meta?protocol=revision`, { headers: auth(token) })).status).toBe(404); // the renewal kept it alive
     now += 31 * 86_400_000;
-    expect((await fetch(`${base}/api/save/meta`, { headers: auth(token) })).status).toBe(401);
+    expect((await fetch(`${base}/api/save/meta?protocol=revision`, { headers: auth(token) })).status).toBe(401);
     const t2 = ((await (await post('/api/login', { username: 'Tester', password: 'correct horse' })).json()) as { token: string }).token;
     expect((await post('/api/logout', {}, auth(t2))).status).toBe(200);
-    expect((await fetch(`${base}/api/save/meta`, { headers: auth(t2) })).status).toBe(401);
+    expect((await fetch(`${base}/api/save/meta?protocol=revision`, { headers: auth(t2) })).status).toBe(401);
   });
 
   it('CORS: only the configured origin is echoed; the health check is open', async () => {
@@ -165,6 +165,12 @@ describe('register and login', () => {
 });
 
 describe('cloud save', () => {
+  const proofOf = async (response: Response) => {
+    expect(response.status).toBe(200);
+    const { proof } = await response.json() as { proof: string };
+    expect(proof).toMatch(/^[a-f0-9]{32}\.[a-f0-9]{32}$/);
+    return proof;
+  };
   async function twoDevices() {
     const a = await register();
     const login = await post('/api/login', { username: 'Tester', password: 'correct horse' });
@@ -172,11 +178,11 @@ describe('cloud save', () => {
     const { token: b } = (await login.json()) as { token: string };
     expect(a).not.toBe(b);
     const { id } = db.prepare('SELECT id FROM accounts').get() as { id: number };
-    const send = (token: string, text: string, known?: number) => {
+    const send = (token: string, text: string, known?: number | string) => {
       now += 2_100; // space requests beyond the account rate limit
       return put(token, text, known);
     };
-    const read = async () => (await fetch(`${base}/api/save`, { headers: auth(a) })).json();
+    const read = async () => (await fetch(base + '/api/save', { headers: auth(a) })).json();
     return { a, b, id, send, read };
   }
 
@@ -195,42 +201,54 @@ describe('cloud save', () => {
     expect(got.revision).toBe(1);
     expect(got.save.version).toBe(SAVE_VERSION);
     expect(got.save.state.player.wallet.gold).toBe(250);
-    const meta = await (await fetch(`${base}/api/save/meta`, { headers: auth(token) })).json();
-    expect(meta).toEqual({ revision: 1, version: SAVE_VERSION, savedAt: now - 1000, base: true });
+    const cached = await fetch(base + '/api/save/meta', { headers: auth(token) });
+    expect(cached.status).toBe(409);
+    expect(await cached.json()).toMatchObject({ error: 'cloud_too_new', reloadRequired: true });
+    const meta = await (await fetch(`${base}/api/save/meta?protocol=revision`, { headers: auth(token) })).json();
+    expect(meta).toEqual({ revision: 1, version: SAVE_VERSION, savedAt: now - 1000, proof: expect.any(String) });
   });
 
-  it('an older client can keep saving in the same session, but cannot go backwards', async () => {
-    const token = await register();
-    now += 10_000;
-    await put(token, saveText(now - 500, 300));
-    now += 2_100;
-    const old = await put(token, saveText(now - 5000, 111));
-    expect(old.status).toBe(409);
-    expect(await old.json()).toMatchObject({ error: 'newer_on_server', current: { savedAt: now - 2_100 - 500 } });
-    now += 2_100;
-    expect((await put(token, saveText(now - 100, 400))).status).toBe(200);
-    const got = (await (await fetch(`${base}/api/save`, { headers: auth(token) })).json()) as { revision: number; save: { state: { player: { wallet: { gold: number } } } } };
-    expect(got.revision).toBe(2);
-    expect(got.save.state.player.wallet.gold).toBe(400);
+  it('a cached client that missed a refusal cannot use the winning time or session to overwrite', async () => {
+    const { a, b, send, read } = await twoDevices();
+    const at = now;
+    const winner = saveText(at, 300);
+    expect((await send(a, winner)).status).toBe(200);
+    expect((await send(b, saveText(at, 100), 0)).status).toBe(409); // reply lost
+    for (const token of [a, b]) {
+      for (const base of [undefined, 0, at]) {
+        const response = await send(token, saveText(at + 1, 200), base);
+        expect(response.status).toBe(409);
+        expect(await response.json()).toMatchObject({ error: 'cloud_too_new', reloadRequired: true });
+      }
+    }
+    expect(await read()).toMatchObject({ revision: 1, save: JSON.parse(winner) });
   });
 
-  it('checks the base on the first upload and allows the same session to continue without it', async () => {
-    const token = await register();
-    const send = (known: number | string | undefined, at: number) => {
-      now += 2_100;
-      return put(token, saveText(at), known);
-    };
-    const t0 = now;
-    expect((await send(5, t0)).status).toBe(409); // it thinks there is one
-    expect((await send(0, t0)).status).toBe(200);
-    const meta = await fetch(`${base}/api/save/meta`, { headers: auth(token) });
-    expect(await meta.json()).toMatchObject({ savedAt: t0, base: true });
-    expect((await send(t0, t0 + 10)).status).toBe(200);
-    const late = await send(t0, t0 + 20);
-    expect(late.status).toBe(409);
-    expect(await late.json()).toMatchObject({ error: 'newer_on_server', current: { savedAt: t0 + 10 } });
-    expect((await send('x', t0 + 30)).status).toBe(400);
-    expect((await send(undefined, t0 + 30)).status).toBe(200);
+  it('reusing a deleted name never reuses its account identity or permits its proof', async () => {
+    const first = await register();
+    const old = await proofOf(await put(first, saveText(300), 'empty'));
+    expect((await post('/api/account/delete', { password: 'correct horse' }, auth(first))).status).toBe(200);
+    const next = await register();
+    const empty = await fetch(base + '/api/save/meta?protocol=revision', { headers: auth(next) });
+    expect(empty.status).toBe(404);
+    const { accountId } = await empty.json() as { accountId: string };
+    expect(accountId).not.toBe(old.split('.')[0]);
+    const proof = await proofOf(await put(next, saveText(200), 'empty'));
+    expect(proof.split('.')[0]).toBe(accountId);
+    now += 2_100;
+    expect((await put(next, saveText(400), old)).status).toBe(409);
+    expect(await proofOf(await fetch(base + '/api/save/meta?protocol=revision', { headers: auth(next) }))).toBe(proof);
+  });
+
+  it('zero is a save time, only empty means create', async () => {
+    const { a, send, read } = await twoDevices();
+    expect((await send(a, saveText(0), 'stale')).status).toBe(409);
+    const proof = await proofOf(await send(a, saveText(0), 'empty'));
+    expect((await send(a, saveText(10), 'empty')).status).toBe(409);
+    const next = await proofOf(await send(a, saveText(10), proof));
+    expect(next).not.toBe(proof);
+    expect(next.split('.')[0]).toBe(proof.split('.')[0]);
+    expect(await read()).toMatchObject({ revision: 2, savedAt: 10, proof: next });
   });
 
   it('697 #2: even with the current base, a different wardrobe at the same millisecond is a conflict', async () => {
@@ -240,7 +258,7 @@ describe('cloud save', () => {
     const outfit = (piece: string) => toSaveText({ ...s, player: { ...s.player, wardrobe: { ...s.player.wardrobe, [piece]: 2 } } }, at);
     const first = outfit('gold_crown');
     expect((await send(a, first, 0)).status).toBe(200);
-    const other = await send(b, outfit('cloak'), at);
+    const other = await send(b, outfit('cloak'), await proofOf(await fetch(base + '/api/save/meta?protocol=revision', { headers: auth(b) })));
     expect(other.status).toBe(409);
     expect(await other.json()).toMatchObject({ error: 'newer_on_server', current: { revision: 1, savedAt: at } });
     expect(await read()).toMatchObject({ revision: 1, save: JSON.parse(first) });
@@ -250,36 +268,35 @@ describe('cloud save', () => {
   it('697 #3: only the first device can advance a shared base, even if the other sends a later time without base', async () => {
     const { a, b, id, send, read } = await twoDevices();
     const at = now;
-    expect((await send(a, saveText(at))).status).toBe(200);
+    const proof = await proofOf(await send(a, saveText(at)));
     const first = saveText(at + 1, 200);
-    expect((await send(b, first, at)).status).toBe(200);
+    const next = await proofOf(await send(b, first, proof));
     const stale = saveText(at + 2, 300);
-    for (const known of [at, undefined]) {
-      const late = await send(a, stale, known);
-      expect(late.status).toBe(409);
-      expect(await late.json()).toMatchObject({ error: 'newer_on_server', current: { revision: 2, savedAt: at + 1 } });
-    }
+    const late = await send(a, stale, proof);
+    expect(late.status).toBe(409);
+    expect(await late.json()).toMatchObject({ error: 'newer_on_server', current: { revision: 2, savedAt: at + 1 } });
+    expect((await send(a, stale)).status).toBe(409);
     expect(await read()).toMatchObject({ revision: 2, save: JSON.parse(first) });
     expect(listBackups(db, id).map((s) => s.savedAt)).toEqual([at]);
-    expect((await send(b, saveText(at + 3, 201))).status).toBe(200);
+    expect((await send(b, saveText(at + 3, 201), next)).status).toBe(200);
   });
 
   it('exact retries succeed even with the original base and never add backups or transfer legacy write access', async () => {
     const { a, b, id, send, read } = await twoDevices();
     const at = now;
     const first = saveText(at);
-    expect((await send(a, first, 0)).status).toBe(200);
+    const proof = await proofOf(await send(a, first, 'empty'));
     for (const retry of [await send(a, first, 0), await send(b, first)]) {
       expect(retry.status).toBe(200);
-      expect(await retry.json()).toEqual({ revision: 1, version: SAVE_VERSION, savedAt: at });
+      expect(await retry.json()).toEqual({ revision: 1, version: SAVE_VERSION, savedAt: at, proof });
     }
     expect((await send(b, saveText(at + 1, 111))).status).toBe(409);
     expect(await read()).toMatchObject({ revision: 1, save: JSON.parse(first) });
     expect(listBackups(db, id)).toEqual([]);
-    expect((await send(a, saveText(at + 2, 222))).status).toBe(200);
+    expect((await send(a, saveText(at + 2, 222), proof)).status).toBe(200);
   });
 
-  it('migration 11 keeps the save and session but requires a known base before legacy uploads can resume', async () => {
+  it('migration 12 keeps the save and session and requires the new proof', async () => {
     const old = new Database(':memory:');
     old.pragma('foreign_keys = ON');
     migrate(old, 10);
@@ -295,11 +312,11 @@ describe('cloud save', () => {
     const next = saveText(at + 1, 200);
     expect((await put(token, next)).status).toBe(409);
     const read = await fetch(`${base}/api/save`, { headers: auth(token) });
-    expect(await read.json()).toMatchObject({ revision: 7, save: JSON.parse(existing) });
+    expect(await read.clone().json()).toMatchObject({ revision: 7, save: JSON.parse(existing) });
     now += 2_100;
-    expect((await put(token, next, at)).status).toBe(200);
+    const proof = await proofOf(await put(token, next, await proofOf(read)));
     now += 2_100;
-    expect((await put(token, saveText(at + 2, 201))).status).toBe(200);
+    expect((await put(token, saveText(at + 2, 201), proof)).status).toBe(200);
     expect(listBackups(db, 1).map((s) => s.revision)).toEqual([8, 7]);
   });
 
@@ -308,9 +325,10 @@ describe('cloud save', () => {
     db.close();
     await start({ PB_BACKUPS_KEPT: '3' });
     const token = await register();
+    let proof = 'empty';
     for (let i = 0; i < 6; i++) {
       now += 2_100;
-      expect((await put(token, saveText(now, 100 + i))).status).toBe(200);
+      proof = await proofOf(await put(token, saveText(now, 100 + i), proof));
     }
     const id = (db.prepare('SELECT id FROM accounts').get() as { id: number }).id;
     expect(listBackups(db, id).map((b) => b.revision)).toEqual([5, 4, 3]);
@@ -337,7 +355,7 @@ describe('cloud save', () => {
     now += 2_100;
     const negative = await put(token, saveText(now, -5));
     expect(((await negative.json()) as { error: string }).error).toBe('bad_state');
-    const meta = (await (await fetch(`${base}/api/save/meta`, { headers: auth(token) })).json()) as { revision: number };
+    const meta = (await (await fetch(`${base}/api/save/meta?protocol=revision`, { headers: auth(token) })).json()) as { revision: number };
     expect(meta.revision).toBe(1);
   });
 
@@ -358,10 +376,10 @@ describe('cloud save', () => {
 
   it('limits uploads: one per 2 seconds per account and a size cap', async () => {
     const token = await register();
-    expect((await put(token, saveText(now))).status).toBe(200);
-    expect((await put(token, saveText(now))).status).toBe(429);
+    const proof = await proofOf(await put(token, saveText(now)));
+    expect((await put(token, saveText(now), proof)).status).toBe(429);
     now += 2_100;
-    expect((await put(token, saveText(now))).status).toBe(200);
+    expect((await put(token, saveText(now), proof)).status).toBe(200);
     await close();
     db.close();
     await start({ PB_SAVE_MAX_BYTES: '1000' });

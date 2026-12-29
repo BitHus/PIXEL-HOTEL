@@ -1,7 +1,7 @@
 // SAVE SAFETY (27 Dec, audit saves-en-geld.md): two tabs, a slow device clock, gifts that could not be stored. Nothing owned may go.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyChange, createNewPlayer, FORGE, readSave, SAVE_BACKUP_KEY, SAVE_VERSION, saveKey, toSaveText, type GiftItem, type MaterialId } from '@pixel-hotel/shared';
-import { CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_SESSION_KEY, createCloudSave } from './cloudSave.ts';
+import { CLOUD_PROOF_KEY, CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_SESSION_KEY, createCloudSave } from './cloudSave.ts';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { createCloudPull, type PullSides } from './cloudPull.ts';
 import { recipeViewer } from './recipeViewer.ts';
@@ -167,17 +167,17 @@ describe('a device clock that runs behind', () => {
     const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
     const fetchFn = (async (url: string, init?: RequestInit) => {
       const path = new URL(url).pathname;
-      if (path === '/api/save/meta') return json(200, { savedAt: w.at });
-      if (init?.method !== 'PUT') return json(200, { savedAt: w.at, save: JSON.parse(w.text) });
+      if (path === '/api/save/meta') return json(200, { proof: 'tester.' + w.at, savedAt: w.at });
+      if (init?.method !== 'PUT') return json(200, { proof: 'tester.' + w.at, savedAt: w.at, save: JSON.parse(w.text) });
       const at = (JSON.parse(String(init.body)) as { savedAt: number }).savedAt;
-      if (at < w.at) return json(409, { error: 'newer_on_server' });
+      if (new URL(url).searchParams.get('proof') !== 'tester.' + w.at || at <= w.at) return json(409, { error: 'newer_on_server' });
       w.at = at;
       w.text = String(init.body);
-      return json(200, { savedAt: at });
+      return json(200, { proof: 'tester.' + at, savedAt: at });
     }) as unknown as typeof fetch;
     return { w, fetchFn };
   }
-  const session = { [CLOUD_SESSION_KEY]: JSON.stringify({ token: 'T', username: 'Tester' }), [CLOUD_LASTSYNC_KEY]: String(T), [CLOUD_LASTSYNC_USER_KEY]: 'tester' };
+  const session = { [CLOUD_PROOF_KEY]: JSON.stringify({ savedAt: T, proof: 'tester.' + T }), [CLOUD_SESSION_KEY]: JSON.stringify({ token: 'T', username: 'Tester' }), [CLOUD_LASTSYNC_KEY]: String(T), [CLOUD_LASTSYNC_USER_KEY]: 'tester' };
   const at = (n: number): string => JSON.stringify({ ...(JSON.parse(start()) as object), savedAt: n });
 
   it('keeps saving online after a cloud save from a later clock was loaded', async () => {

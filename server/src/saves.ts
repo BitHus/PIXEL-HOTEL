@@ -15,8 +15,10 @@ export interface SaveMeta {
   savedAt: number;
 }
 
+type CurrentSave = SaveMeta & { proof: string };
+
 export type PutResult =
-  | { ok: true; meta: SaveMeta; retry?: true; /** D1: reading it took longer than SAVE_READ_HEAVY_MS. */ heavy?: true }
+  | { ok: true; meta: CurrentSave; retry?: true; /** D1: reading it took longer than SAVE_READ_HEAVY_MS. */ heavy?: true }
   | { ok: false; error: 'bad_json' | 'not_a_save' | 'too_new' | 'too_old' | 'invalid' | 'bad_time' | 'bad_state' | 'newer_on_server'; current?: SaveMeta; /** D1: reading it was stopped at SAVE_READ_MAX_MS. */ slow?: true };
 
 /** Cheap invariants of a readable state: no negative wallet, unique furniture uids. */
@@ -112,16 +114,23 @@ export function parseFile(text: string): unknown {
   }
 }
 
-export function getSaveMeta(db: Db, accountId: number): SaveMeta | null {
-  const r = db.prepare('SELECT revision, version, saved_at AS savedAt FROM saves WHERE account_id = ?').get(accountId) as SaveMeta | undefined;
-  return r ?? null;
+const META = "revision, version, saved_at AS savedAt, sync_id || '.' || save_id AS proof";
+const SOURCE = 'FROM saves JOIN accounts ON accounts.id = saves.account_id WHERE account_id = ?';
+
+export function getSaveMeta(db: Db, accountId: number): CurrentSave | null {
+  return (db.prepare(`SELECT ${META} ${SOURCE}`).get(accountId) as CurrentSave | undefined) ?? null;
+}
+
+function readRow(db: Db, accountId: number) {
+  return db.prepare(`SELECT ${META}, blob ${SOURCE}`).get(accountId) as (CurrentSave & { blob: Buffer }) | undefined;
 }
 
 /** The stored save file text and its meta. */
-export function getSave(db: Db, accountId: number): { meta: SaveMeta; text: string } | null {
-  const r = db.prepare('SELECT revision, version, saved_at AS savedAt, blob FROM saves WHERE account_id = ?').get(accountId) as (SaveMeta & { blob: Buffer }) | undefined;
-  if (!r) return null;
-  return { meta: { revision: r.revision, version: r.version, savedAt: r.savedAt }, text: gunzipSync(r.blob).toString('utf8') };
+export function getSave(db: Db, accountId: number): { meta: CurrentSave; text: string } | null {
+  const row = readRow(db, accountId);
+  if (!row) return null;
+  const { blob, ...meta } = row;
+  return { meta, text: gunzipSync(blob).toString('utf8') };
 }
 
 const HOUR_MS = 3_600_000;
@@ -166,7 +175,7 @@ export function backupsOverWeight(rows: readonly { revision: number; bytes: numb
 
 /** `backupsKept` = the newest replaced saves that always stay; `spread` also keeps older ones over time (off for guests). */
 export function putSave(db: Db, accountId: number, text: string, now: number, backupsKept: number, spread = true,
-  writer?: { base: number | null; sessionHash: string }): PutResult {
+  proof = 'empty'): PutResult {
   const file = parseFile(text) as { version: number; savedAt: unknown } | null;
   if (uploadTooBig(file)) return { ok: false, error: 'bad_state' };
   if (typeof file?.version === 'number' && Number.isInteger(file.version) && file.version < SAVE_VERSION_MIN) return { ok: false, error: 'too_old' };
@@ -183,7 +192,7 @@ export function putSave(db: Db, accountId: number, text: string, now: number, ba
   if (stateProblem(read.state)) return { ok: false, error: 'bad_state' };
   const blob = gzipSync(Buffer.from(text, 'utf8'));
   return db.transaction((): PutResult => {
-    const cur = db.prepare('SELECT revision, version, saved_at AS savedAt, blob FROM saves WHERE account_id = ?').get(accountId) as (SaveMeta & { blob: Buffer }) | undefined;
+    const cur = readRow(db, accountId);
     if (cur) {
       const { blob: previous, ...current } = cur;
       // A retry can carry the old base. It must not transfer legacy write access.
@@ -191,15 +200,8 @@ export function putSave(db: Db, accountId: number, text: string, now: number, ba
         return { ok: true, meta: current, retry: true, ...(heavy ? { heavy } : {}) };
       }
       const conflict = { ok: false, error: 'newer_on_server', current } as const;
-      if (current.savedAt >= savedAt || current.version > file.version) return conflict;
-      if (writer?.base === null) {
-        const owns = db.prepare('SELECT 1 FROM sessions WHERE account_id = ? AND token_hash = ? AND last_save_revision = ?')
-          .get(accountId, writer.sessionHash, current.revision);
-        if (!owns) return conflict;
-      } else if (writer && (writer.base === 0 || writer.base !== current.savedAt)) {
-        return conflict; // zero always means the client expects an empty cloud
-      }
-    } else if (writer && writer.base !== null && writer.base !== 0) {
+      if (current.proof !== proof || current.savedAt >= savedAt || current.version > file.version) return conflict;
+    } else if (proof !== 'empty') {
       return { ok: false, error: 'newer_on_server' };
     }
     const revision = (cur?.revision ?? 0) + 1;
@@ -209,10 +211,12 @@ export function putSave(db: Db, accountId: number, text: string, now: number, ba
       for (const revision of backupsToDrop(listBackups(db, accountId), backupsKept, spread)) drop.run(accountId, revision);
       const sizes = db.prepare('SELECT revision, LENGTH(blob) AS bytes FROM save_backups WHERE account_id = ? ORDER BY revision DESC').all(accountId) as { revision: number; bytes: number }[];
       for (const revision of backupsOverWeight(sizes, backupsKept)) drop.run(accountId, revision);
+      db.prepare('UPDATE saves SET revision = ?, version = ?, saved_at = ?, blob = ?, save_id = lower(hex(randomblob(16))) WHERE account_id = ?')
+        .run(revision, file.version, savedAt, blob, accountId);
+    } else {
+      db.prepare('INSERT INTO saves (account_id, revision, version, saved_at, blob) VALUES (?, ?, ?, ?, ?)').run(accountId, revision, file.version, savedAt, blob);
     }
-    db.prepare('INSERT INTO saves (account_id, revision, version, saved_at, blob) VALUES (?, ?, ?, ?, ?) ON CONFLICT(account_id) DO UPDATE SET revision = excluded.revision, version = excluded.version, saved_at = excluded.saved_at, blob = excluded.blob').run(accountId, revision, file.version, savedAt, blob);
-    if (writer) db.prepare('UPDATE sessions SET last_save_revision = ? WHERE account_id = ? AND token_hash = ?').run(revision, accountId, writer.sessionHash);
-    return { ok: true, meta: { revision, version: file.version, savedAt }, ...(heavy ? { heavy } : {}) };
+    return { ok: true, meta: getSaveMeta(db, accountId)!, ...(heavy ? { heavy } : {}) };
   }).immediate();
 }
 

@@ -27,6 +27,9 @@ export const API_PATHS = {
   login: '/api/login',
   logout: '/api/logout',
   save: '/api/save',
+  /** PUT ?proof=empty creates a save. Replacement requires the exact shared proof. */
+  saveRevision: '/api/save/revision',
+  /** GET ?protocol=revision. An older planner must reload before syncing an existing save. */
   saveMeta: '/api/save/meta',
   roomsMine: '/api/rooms/mine',
   roomsShare: '/api/rooms/share',
@@ -136,7 +139,7 @@ export function newPublicNameProblem(name: string): NewPublicNameProblem | null 
 export type ApiErrorCode =
   | 'bad_request' | 'bad_json' | 'too_large' | 'rate_limited' | 'unauthorized' | 'not_found' | 'server_error'
   | 'age_required' | UsernameProblem | PasswordProblem | 'username_taken' | 'bad_login' | 'bad_password' | 'banned'
-  | 'no_save' | 'not_a_save' | 'too_new' | 'too_old' | 'invalid' | 'bad_time' | 'bad_state' | 'newer_on_server'
+  | 'no_save' | 'not_a_save' | 'too_new' | 'too_old' | 'invalid' | 'bad_time' | 'bad_state' | 'newer_on_server' | 'cloud_too_new'
   | 'bad_title' | 'no_room' | 'no_player' | 'not_visitable' | 'bad_public_name' | 'public_name_taken' | 'public_name_set'
   | 'bad_invite' | 'not_tester'
   /** An admin closed this player's rooms for a while: the door cannot be opened now (403). */
@@ -192,6 +195,8 @@ export interface OnlineStatusResponse {
 // --- cloud save ---
 /** PUT save body = the client's save file text { version, savedAt, state } (at most 1 MB). */
 export interface CloudSaveMeta {
+  /** Opaque account and save identity. The numeric revision only orders backups. */
+  proof: string;
   revision: number;
   version: number;
   savedAt: number;
@@ -200,10 +205,10 @@ export interface CloudSaveMeta {
 export interface CloudSaveResponse extends CloudSaveMeta {
   save: { version: number; savedAt: number; state: unknown };
 }
-/** PUT save refused with 409 because the cloud copy is newer (newest savedAt wins). */
+/** A stale base or non-advancing replacement gets 409, including after a restore. */
 export interface SaveConflictResponse {
   error: 'newer_on_server';
-  current: CloudSaveMeta;
+  current?: CloudSaveMeta;
 }
 
 // --- visits (read only) ---

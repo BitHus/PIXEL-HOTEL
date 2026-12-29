@@ -9,7 +9,7 @@ import { openDb, type Db } from '../db.ts';
 import { setFlag } from '../flags.ts';
 import { createApiServer, createApp, liveHubOf } from '../http.ts';
 import { claimPublicName, setBlockByPublicName, setShare } from '../rooms.ts';
-import { putSave } from '../saves.ts';
+import { getSaveMeta, putSave } from '../saves.ts';
 import { setTester } from '../testers.ts';
 import { roomSpaceFor } from './roomSpace.ts';
 import { LIVE_JOINS_MAX, LIVE_JOINS_MS, LIVE_WAITING_MAX, sendOrCut, type LiveHub } from './hub.ts';
@@ -539,7 +539,7 @@ describe('D2: joining costs one save read, not one per join', () => {
     expect(first?.id).toBe('room:alice pub');
     expect(space('room:alice pub', id)).toBe(first);
     expect(space('room:alice pub', id + 1)).toBeNull(); // a closed door stays closed for others
-    expect(putSave(db, id, save(now + 1), now, 3).ok).toBe(true);
+    expect(putSave(db, id, save(now + 1), now, 3, true, getSaveMeta(db, id)!.proof).ok).toBe(true);
     expect(space('room:alice pub', id)).not.toBe(first);
   });
 });

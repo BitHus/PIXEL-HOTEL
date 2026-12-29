@@ -160,7 +160,7 @@ export function createAccountPanel(parent: HTMLElement, hooks: AccountHooks): Ac
       const details = { local: saveSummary(hooks.localSaveText()), cloud: peek.ok ? saveSummary(peek.text) : null, now: hooks.now(), ...(r.owner === undefined ? {} : { owner: r.owner }) };
       const choice = await askSaveConflict(parent, r.localAt, r.remoteAt, details);
       if (choice === null) return say('Nothing changed. Tap Sync now to choose later.');
-      const done = await cloud.resolve(choice, hooks.localSaveText(), hooks.now(), r.remoteAt);
+      const done = await cloud.resolve(choice, hooks.localSaveText(), hooks.now(), r.remoteAt, r.proof);
       if (!done.ok && done.error === 'cloud_changed') return handleSync(await cloud.syncNow(hooks.localSaveText())); // asks again, with the newer save
       if (!done.ok) return say(accountMessage(done.error));
       if (choice === 'local') {

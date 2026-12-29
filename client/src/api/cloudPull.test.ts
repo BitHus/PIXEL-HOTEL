@@ -3,7 +3,7 @@
 import fc from 'fast-check';
 import { SAVE_BACKUP_KEY, saveKey } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
-import { CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_SESSION_KEY, createCloudSave } from './cloudSave.ts';
+import { CLOUD_PROOF_KEY, CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_SESSION_KEY, createCloudSave } from './cloudSave.ts';
 import { createCloudPull, RETURN_CHECK_MS, type PullSides } from './cloudPull.ts';
 import { memoryStorage } from './saveStorage.ts';
 
@@ -23,16 +23,16 @@ function fakeServer(w: World): typeof fetch {
     const path = new URL(url).pathname;
     if (w.down) throw new TypeError('offline');
     const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
-    if (method === 'GET' && path === '/api/save/meta') return w.cloudAt === null ? json(404, { error: 'no_save' }) : json(200, { savedAt: w.cloudAt });
-    if (method === 'GET' && path === '/api/save') return w.cloudText === null ? json(404, { error: 'no_save' }) : json(200, { savedAt: w.cloudAt, save: JSON.parse(w.cloudText) });
-    if (method === 'PUT' && path === '/api/save') {
+    if (method === 'GET' && path === '/api/save/meta') return w.cloudAt === null ? json(404, { error: 'no_save' }) : json(200, { proof: 'tester.' + w.cloudAt, savedAt: w.cloudAt });
+    if (method === 'GET' && path === '/api/save') return w.cloudText === null ? json(404, { error: 'no_save' }) : json(200, { proof: 'tester.' + w.cloudAt, savedAt: w.cloudAt, save: JSON.parse(w.cloudText) });
+    if (method === 'PUT' && path === '/api/save/revision') {
       const body = String(init?.body);
       const at = (JSON.parse(body) as { savedAt: number }).savedAt;
       w.puts.push(body);
       if (w.cloudAt !== null && at <= w.cloudAt) return json(409, { error: 'newer_on_server' }); // the server never takes an older save
       w.cloudAt = at;
       w.cloudText = body;
-      return json(200, { savedAt: at });
+      return json(200, { proof: 'tester.' + at, savedAt: at });
     }
     return json(404, {});
   }) as unknown as typeof fetch;
@@ -62,6 +62,7 @@ function rig(o: {
   const init: Record<string, string> = {};
   if (o.signedIn !== false) init[CLOUD_SESSION_KEY] = JSON.stringify({ token: 'T', username: 'Tester' });
   if (o.lastSync !== null) {
+    init[CLOUD_PROOF_KEY] = JSON.stringify({ savedAt: o.lastSync, proof: 'tester.' + o.lastSync });
     init[CLOUD_LASTSYNC_KEY] = String(o.lastSync);
     init[CLOUD_LASTSYNC_USER_KEY] = 'tester';
   }
@@ -225,6 +226,13 @@ describe('REVIEW 647: the same save time is not the same save', () => {
     expect(r.storage.get(CLOUD_LASTSYNC_KEY)).toBeNull();
     const cloud = createCloudSave({ baseUrl: 'https://server.test' }, r.storage, fakeServer(r.w));
     expect(await cloud.pushIfAhead(file(200, 'local', 4))).toEqual({ ok: true, action: 'behind' });
+    expect(r.w.puts).toEqual([]);
+  });
+  it('a matching backup cannot authorize a different active save at the same time', async () => {
+    const r = rig({ localAt: 100, cloudAt: 100, lastSync: null });
+    r.storage.set(SAVE_BACKUP_KEY, r.w.cloudText!);
+    expect(await r.pull.start()).toBe('declined');
+    expect(r.storage.get(CLOUD_PROOF_KEY)).toBeNull();
     expect(r.w.puts).toEqual([]);
   });
   it('really the same save: nothing is asked, also when the game wrote its own save again since it opened (then the backup is the opened one)', async () => {

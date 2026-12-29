@@ -8,7 +8,7 @@ import { configProblems, loadConfig } from './config.ts';
 import { migrate, openDb, SCHEMA_VERSION, type Db } from './db.ts';
 import { cleanupGuests, countGuests, createGuest, deleteGuestOwn, expiredGuests, guestByDevice, recoverAccount, upgradeGuest } from './guests.ts';
 import { createApiServer } from './http.ts';
-import { getSave, listBackups, putSave } from './saves.ts';
+import { getSaveMeta, getSave, listBackups, putSave } from './saves.ts';
 
 const DAY = 86_400_000;
 const NOW = 1_800_000_000_000;
@@ -126,7 +126,7 @@ describe('upgrade: the SAME account gets a name and a password', () => {
     const id = guest(db, 1);
     const token = createSession(db, id, 'ip', 30, NOW);
     expect(putSave(db, id, saveText(NOW - 2000), NOW, 2).ok).toBe(true);
-    expect(putSave(db, id, saveText(NOW - 1000), NOW, 2).ok).toBe(true);
+    expect(putSave(db, id, saveText(NOW - 1000), NOW, 2, true, getSaveMeta(db, id)!.proof).ok).toBe(true);
     const before = getSave(db, id)?.text;
     const r = await upgradeGuest(db, id, good, 4, NOW + 50);
     if (!r.ok) throw new Error(r.error);
@@ -250,7 +250,7 @@ describe('guest delete and cleanup', () => {
     const reg = await registerAccount(db, { username: 'Reg', password: 'long-enough-pw', age13: true }, 4, NOW - 400 * DAY);
     for (const id of [old, active, young, upgraded]) {
       putSave(db, id, saveText(NOW - 500 * DAY), NOW - 400 * DAY, 2);
-      putSave(db, id, saveText(NOW - 499 * DAY), NOW - 400 * DAY, 2);
+      putSave(db, id, saveText(NOW - 499 * DAY), NOW - 400 * DAY, 2, true, getSaveMeta(db, id)!.proof);
     }
     const oldToken = createSession(db, old, 'ip', 400, NOW - 61 * DAY);
     const token = createSession(db, active, 'ip', 400, NOW - 61 * DAY);
@@ -364,7 +364,7 @@ describe('HTTP guest endpoints', () => {
     const r = await json(rec);
     expect(r).toEqual({ token: expect.any(String), username: 'Mira', recoveryCode: expect.stringMatching(/^[A-Z2-9]{20}$/) });
     expect((await call('GET', API_PATHS.saveMeta, undefined, token)).status).toBe(401); // old sessions ended
-    expect((await call('GET', API_PATHS.saveMeta, undefined, r.token as string)).status).toBe(200);
+    expect((await call('GET', API_PATHS.saveMeta + '?protocol=revision', undefined, r.token as string)).status).toBe(200);
     expect((await post(API_PATHS.login, { username: 'Mira', password: 'correct horse' })).status).toBe(401);
     expect((await post(API_PATHS.login, { username: 'Mira', password: 'new horse pw' })).status).toBe(200);
   });
@@ -389,9 +389,12 @@ describe('HTTP guest endpoints', () => {
   it('a guest keeps 2 replaced saves, an account 10', async () => {
     await start(ON);
     const token = (await json(await post(GUEST_PATHS.guest, { device: secret(1) }))).token as string;
+    let proof = 'empty';
     for (let i = 0; i < 5; i++) {
       now += 3000;
-      expect((await call('PUT', API_PATHS.save, saveText(now - 1000), token)).status).toBe(200);
+      const response = await call('PUT', API_PATHS.save + '/revision?proof=' + proof, saveText(now - 1000), token);
+      expect(response.status).toBe(200);
+      proof = (await json(response)).proof as string;
     }
     expect(count(db, 'save_backups')).toBe(2);
   });
@@ -400,12 +403,15 @@ describe('HTTP guest endpoints', () => {
     await start(ON);
     const token = (await json(await post(GUEST_PATHS.guest, { device: secret(1) }))).token as string;
     await call('PUT', API_PATHS.save, saveText(now - 1000), token);
-    const wrong = await post(API_PATHS.accountDelete, { device: secret(2) }, token);
+    const automatic = await post(API_PATHS.accountDelete, { device: secret(1) }, token);
+    expect(automatic.status).toBe(409);
+    expect(count(db, 'saves')).toBe(1);
+    const wrong = await post(API_PATHS.accountDelete, { confirmDelete: true, device: secret(2) }, token);
     expect(wrong.status).toBe(403);
     expect((await json(wrong)).error).toBe('bad_device');
-    expect((await post(API_PATHS.accountDelete, { password: '!' }, token)).status).toBe(403);
+    expect((await post(API_PATHS.accountDelete, { confirmDelete: true, password: '!' }, token)).status).toBe(403);
     expect(count(db, 'accounts')).toBe(1);
-    const ok = await post(API_PATHS.accountDelete, { device: secret(1) }, token);
+    const ok = await post(API_PATHS.accountDelete, { confirmDelete: true, device: secret(1) }, token);
     expect(ok.status).toBe(200);
     expect(count(db, 'accounts') + count(db, 'saves') + count(db, 'sessions')).toBe(0);
     expect((await call('GET', API_PATHS.saveMeta, undefined, token)).status).toBe(401);

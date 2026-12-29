@@ -2,7 +2,7 @@
 // the page reloads after the load, and the start of that game makes the save just opened (the cloud's) the backup.
 // Going back swaps the two, so it can be undone, and forgets the sync time: the next sync asks which game the cloud keeps.
 import { SAVE_BACKUP_KEY, saveKey } from '@pixel-hotel/shared';
-import { CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_OWNER_KEY, CLOUD_SENT_KEY } from './cloudSave.ts';
+import { CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_PROOF_KEY, CLOUD_OWNER_KEY, CLOUD_SENT_KEY } from './cloudSave.ts';
 import type { SaveStorage } from './saveStorage.ts';
 
 export const BEFORE_CLOUD_KEY = 'pixel-hotel.save.beforecloud';
@@ -58,7 +58,7 @@ export function backBeforeCloud(storage: SaveStorage, importSave: Import): Repla
   if (!kept) return { ok: false, message: FAILED };
   const r = replaceKeeping(storage, kept.text, importSave);
   if (!r.ok) return r;
-  for (const k of [CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_SENT_KEY]) storage.remove(k);
+  for (const k of [CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_PROOF_KEY, CLOUD_SENT_KEY]) storage.remove(k);
   if (kept.owner !== null && kept.owner !== '(guest)') storage.set(CLOUD_OWNER_KEY, kept.owner);
   return { ok: true };
 }

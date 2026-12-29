@@ -187,6 +187,32 @@ const MIGRATIONS: readonly string[] = [
   // 11: only the session that wrote the current revision can continue without ?base.
   // Existing sessions have no proof of authorship until their next checked write.
   'ALTER TABLE sessions ADD COLUMN last_save_revision INTEGER;',
+  // 12: revision counters and account rowids can repeat after restoring a database.
+  // A rollback to a pre-12 binary must fail closed on this database. Its UPSERT
+  // (or INSERT OR REPLACE) trips the insert guard, a plain UPDATE the second guard.
+  `ALTER TABLE accounts ADD COLUMN sync_id TEXT;
+   UPDATE accounts SET sync_id = lower(hex(randomblob(16)));
+   CREATE UNIQUE INDEX accounts_sync_id ON accounts(sync_id);
+   CREATE TRIGGER assign_sync_id AFTER INSERT ON accounts BEGIN
+     UPDATE accounts SET sync_id = lower(hex(randomblob(16))) WHERE id = NEW.id;
+   END;
+   CREATE TRIGGER immutable_sync_id BEFORE UPDATE OF sync_id ON accounts
+   WHEN OLD.sync_id IS NOT NULL AND NEW.sync_id IS NOT OLD.sync_id BEGIN
+     SELECT RAISE(ABORT, 'immutable sync identity');
+   END;
+   ALTER TABLE saves ADD COLUMN save_id TEXT;
+   UPDATE saves SET save_id = lower(hex(randomblob(16)));
+   CREATE TRIGGER first_save_only BEFORE INSERT ON saves
+   WHEN EXISTS (SELECT 1 FROM saves WHERE account_id = NEW.account_id) BEGIN
+     SELECT RAISE(ABORT, 'save revision required');
+   END;
+   CREATE TRIGGER assign_save_id AFTER INSERT ON saves BEGIN
+     UPDATE saves SET save_id = lower(hex(randomblob(16))) WHERE account_id = NEW.account_id;
+   END;
+   CREATE TRIGGER require_save_revision BEFORE UPDATE ON saves
+   WHEN NEW.save_id IS NULL OR NEW.save_id IS OLD.save_id BEGIN
+     SELECT RAISE(ABORT, 'save revision required');
+   END;`,
 ];
 
 /** The newest schema version (the number of migrations). */
