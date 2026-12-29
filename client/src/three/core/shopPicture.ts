@@ -7,7 +7,7 @@ import { tabPictureUrl } from '../../ui/tabIcons.ts';
 
 const OWN = import.meta.glob('../../assets/ui/pixel/sellers/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 
-export type SellerId = StallId | 'nella' | 'prizes';
+export type SellerId = StallId | 'nella' | 'prizes' | 'fishmonger';
 
 /** An item id, or `tab:<name>` for a picture of the shop's own tab row (hats are no single item),
  *  or `own:<name>` for a picture made for the bubble. */
@@ -24,6 +24,7 @@ export const SELLER_WARES: Readonly<Record<SellerId, string>> = {
   tinker_rack: 'brass_wall_lantern',
   bolt_bobbin: 'banner',
   nella: 'sea_shell',
+  fishmonger: 'pebble_perch',
   prizes: 'claw_plush_dragon',
 };
 

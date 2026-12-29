@@ -183,6 +183,8 @@ export interface InputRouter3dHooks {
   tapOrderDisc(guestId: number): void;
   /** EVERY TAP ANSWERS AT ONCE: a small ring under the finger, with a soft tick on a thing (`thing`; the walk there comes after). */
   answer?(at: Screen, thing: boolean): void;
+  /** A finger on a near cue's bubble: the point of the thing it belongs to (core/nearCue3d.ts bubbleAt); null = no bubble there. */
+  bubble?(at: Screen): Screen | null;
   /** A press a place took for itself (hold to chop, to dig): no tap follows, the near cue still answers it. */
   taken?(at: Screen): void;
   inventory: Inventory3d;
@@ -346,8 +348,12 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
   let dragAt: Screen | null = null;
   /** The camera a held Z / C spins (REVIEW L2). */
   let spunOn: { spin(dir: -1 | 0 | 1): void } | null = null;
+  let onBubble: Screen | null = null;
   const acts: Parameters<typeof attachInput>[1] = {
-    press: (at) => {
+    press: (finger) => {
+      // A finger on a bubble works its thing: one choice for the whole touch.
+      onBubble = build.busy || paint.active ? null : (h.bubble?.(finger) ?? null);
+      const at = onBubble ?? finger;
       const rn = h.runOn();
       if (rn) return rn.press(at);
       owner = null;
@@ -392,7 +398,8 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
         places.current.hands?.move(r, view.groundPoint(r));
       }
     },
-    release: (at, tap, cancelled) => {
+    release: (finger, tap, cancelled) => {
+      const at = (tap ? onBubble : null) ?? finger;
       dragFrom = dragAt = null;
       const rn = h.runOn();
       if (rn) {
@@ -425,7 +432,9 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
     pressWait: (at) => (h.fight() || timed(at) ? 0 : PRESS_WAIT_MS),
     pairWait: (at) => (timed(at) ? 0 : h.fight() ? PRESS_WAIT_MS : PAIR_WAIT_MS),
     undecided: (on) => stick.wait(on),
-    tap: (roomTap = (at) => {
+    tap: (roomTap = (finger) => {
+      const at = onBubble ?? finger;
+      onBubble = null;
       // A tap on the room with a panel open only closes the panel.
       if (panels.open !== null) return panels.close();
       if (h.glass?.tap(at)) return;

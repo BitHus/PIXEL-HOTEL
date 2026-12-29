@@ -13,6 +13,20 @@ export type CueAct =
   | 'talk' | 'shop' | 'read' | 'task' | 'look' | 'book' | 'play' | 'open' | 'dig' | 'pick' | 'down' | 'light'
   | 'home' | 'rod' | 'axe' | 'pickaxe' | 'pour' | 'food' | 'cook' | 'brew' | 'sit';
 
+/** A bubble on the screen now (its middle and size, CSS px) and the point of the thing it belongs to. */
+export interface BubbleSpot { x: number; y: number; size: number; aim: { x: number; y: number } }
+/** THE BUBBLE IS A BUTTON (29 Dec): a tap on it works the thing under it, never what happens to lie behind the disc. At least a 44 px finger wide;
+ *  the nearest one wins. Null = no bubble there. */
+export function bubbleAim(spots: readonly BubbleSpot[], at: { x: number; y: number }): { x: number; y: number } | null {
+  let best: BubbleSpot | null = null;
+  let near = Infinity;
+  for (const s of spots) {
+    const d = Math.hypot(at.x - s.x, at.y - s.y);
+    if (d <= Math.max(22, s.size / 2) && d < near) [best, near] = [s, d];
+  }
+  return best?.aim ?? null;
+}
+
 /** The approved picture of each action (nothing new is drawn for this). A seller shows its own wares instead (shopPicture.ts). */
 export const CUE_ICON: Readonly<Record<CueAct, IconName>> = {
   talk: 'chat', shop: 'sign_open', read: 'board', task: 'quest', look: 'look', book: 'book', play: 'star', open: 'act_use', dig: 'shovel', pick: 'sprout',

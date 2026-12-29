@@ -3,6 +3,7 @@
 // fat parts (>= 0.12 structure), rounded, 3 tones, no black, ids / footprints / fire spots / seat height unchanged.
 import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
+import { buildFish3d } from '../game/catchShow3d.ts';
 import { ball } from './boneCraft.ts';
 import { Craft } from './craft.ts';
 import { pearlBall } from './shine.ts';
@@ -43,19 +44,23 @@ function brassWallLantern(g: THREE.Group): void {
   ring(g, 0.06, 0.022, brass(), 0, 1.22, 0.16, 8).rotation.x = 0;
 }
 
-/** Mounted fish: an oak plaque on the wall, a fat silver fish with a tail fin and an eye, a brass tag. */
+/** Mounted fish: a stripe pike of the fish book (the fish it is crafted with), its far flank sunk into an oak plaque; a plain brass tag. */
+export const MOUNTED_FISH = 'stripe_pike';
+const MOUNTED_LONG = 1.2;
 function mountedFish(g: THREE.Group, w: number): void {
-  rb(g, w * 0.92, 0.62, 0.12, 'oak', 0, 0.86, WALL + 0.06, 0.05);
-  rb(g, w * 0.82, 0.5, 0.05, 'walnut', 0, 0.92, WALL + 0.14, 0.03);
-  const body = sph(g, 0.3, iron('steel'), -0.08, 1.16, WALL + 0.26);
-  body.scale.set(1.5, 0.78, 0.5);
-  const belly = sph(g, 0.2, 'silver', -0.1, 1.07, WALL + 0.3);
-  belly.scale.set(1.5, 0.55, 0.5);
-  ex(g, [[0, 0], [0.26, 0.2], [0.26, -0.2]], 0.07, 'slate', 0.34, 1.16, WALL + 0.2, 0.02);
-  ex(g, [[0, 0], [0.18, 0.14], [0.3, 0]], 0.06, 'steel', -0.14, 1.3, WALL + 0.22, 0.015);
-  dot(g, 0.06, 'cream', -0.4, 1.2, WALL + 0.4);
-  dot(g, 0.03, 'night', -0.4, 1.2, WALL + 0.45);
-  rb(g, 0.34, 0.1, 0.04, brass(), 0, 0.85, WALL + 0.155, 0.02);
+  rb(g, w * 0.94, 0.54, 0.09, 'oak', 0, 0.86, WALL + 0.045, 0.04);
+  rb(g, w * 0.84, 0.42, 0.05, 'walnut', 0, 0.92, WALL + 0.1, 0.03);
+  const fish = buildFish3d(MOUNTED_FISH, []);
+  for (const o of fish.children) o.rotation.z = 0;
+  const box = new THREE.Box3().setFromObject(fish, true);
+  const mid = box.getCenter(new THREE.Vector3());
+  const k = MOUNTED_LONG / (box.max.x - box.min.x);
+  fish.scale.setScalar(k);
+  fish.position.set(-mid.x * k, 1.13 - mid.y * k, WALL + 0.14 - mid.z * k);
+  // The bake frees what it is given: the fish's own shape is everybody's.
+  fish.traverse((o) => o instanceof THREE.Mesh && (o.geometry = o.geometry.clone()));
+  g.add(fish);
+  rb(g, 0.3, 0.07, 0.03, brass(), 0, 0.875, WALL + 0.1, 0.015);
 }
 
 /** Bat wing fan: two fat leathery wings of chunky vanes on a dusk boss, a brass nub. */

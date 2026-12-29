@@ -170,12 +170,6 @@ function fishTank(g: THREE.Group): void {
   bx(g, 0.72, 0.05, 0.44, 'sand', 0, 0.085, 0, 0);
   for (const s of [-1, 1]) for (const z of [-1, 1]) rb(g, 0.07, 0.48, 0.07, 'oak', s * 0.375, 0.08, z * 0.235, 0.02);
   rb(g, 0.84, 0.07, 0.56, 'tan', 0, 0.54, 0, 0.03);
-  const f = sph(g, 0.08, 'orange', 0.08, 0.34, 0.05);
-  f.scale.set(1.5, 1, 0.6);
-  const tail = cy(g, 0, 0.06, 0.09, 'orange', 0, 0, 0, 4);
-  tail.rotation.z = -Math.PI / 2;
-  tail.position.set(-0.07, 0.34, 0.05);
-  dot(g, 0.055, 'butter', -0.2, 0.24, -0.06).scale.set(1.5, 1, 0.6);
   for (const x of [-0.24, 0.24]) cy(g, 0.015, 0.04, 0.26, 'green', x, 0.13, -0.1, 5);
 }
 

@@ -10,7 +10,7 @@ import { flameMesh } from '../fx/flame3d.ts';
 import { barrel } from '../models/barrel.ts';
 import { INTRO_TEXT } from './introText.ts';
 import { createLogo3d, LOGO_VOXELS } from './logo3d.ts';
-import { BARREL_AT, BARREL_S, createIntroCast, introFrogStyle, introTake } from './introCast3d.ts';
+import { BARREL_AT, BARREL_S, createIntroCast, introTake } from './introCast3d.ts';
 import { introFacade, introFlurry, snowMonth } from './introSet3d.ts';
 import { introStreet, STREET_HAZE } from './introStreet3d.ts';
 import { titleSound } from './titleSound.ts';
@@ -176,7 +176,7 @@ function showTitle3d(parent: HTMLElement, ready?: Promise<unknown>): Promise<voi
     shadow.position.set(BARREL_AT.x, 0.065, BARREL_AT.z);
     shadow.scale.setScalar(0.6);
     const take = introTake(pageSearch());
-    const cast = createIntroCast(scene, take, introFrogStyle(pageSearch()));
+    const cast = createIntroCast(scene, take);
     // The candlelit tavern front behind the stage, two lantern posts, and snow (winter) or embers (introSet3d.ts).
     const facade = introFacade(scene);
     own.push(facade);

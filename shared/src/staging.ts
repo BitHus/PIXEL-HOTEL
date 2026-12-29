@@ -17,7 +17,7 @@ import { isBasicTool } from './toolNeed.ts';
 export const ALWAYS_OPEN = ['tavern', 'square', 'hotel', 'online'] as const;
 export type AlwaysOpenId = (typeof ALWAYS_OPEN)[number];
 
-export const STAGE_IDS = ['land', 'lake', 'crypt', 'mine', 'quests', 'commissions', 'dog', 'tailor', 'mill', 'castle', 'worlds', 'workshop', 'carnival', 'book', 'cellar', 'skills', 'cravings', 'bench', 'showcase', 'wishGroup', 'claw', 'photo', 'trophies', 'bardsBeat'] as const;
+export const STAGE_IDS = ['land', 'lake', 'crypt', 'mine', 'quests', 'commissions', 'dog', 'tailor', 'mill', 'castle', 'worlds', 'workshop', 'furnitureSets', 'carnival', 'book', 'cellar', 'skills', 'cravings', 'bench', 'showcase', 'wishGroup', 'claw', 'photo', 'trophies', 'bardsBeat'] as const;
 export type StageId = (typeof STAGE_IDS)[number];
 
 /**
@@ -207,7 +207,8 @@ export function stageCardNow(m: StageCardMoment, gapMs: number = STAGE_CARD_GAP_
 /** The next locked step (for a "next up" line): its id and the renown still to earn; null when all are open or the save is not staged. */
 export function nextStage(f: StageFacts, enabled: boolean = STAGING_ENABLED): { id: StageId; renownLeft: number; level: number } | null {
   const open = unlockedFrom(f, enabled);
-  const s = STAGE_LADDER.find((x) => !open.includes(x.id));
+  // Sets are available as soon as Workshop opens. Only their introduction waits.
+  const s = STAGE_LADDER.find((x) => x.id !== 'furnitureSets' && !open.includes(x.id));
   return s ? { id: s.id, renownLeft: Math.max(0, s.renown - f.renown), level: s.level } : null;
 }
 

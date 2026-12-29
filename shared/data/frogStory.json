@@ -1,7 +1,7 @@
 {
   "_help": "THE FROG'S STORY (23 Dec, vault 'Verhaal met de kikker'), read by shared/src/frogStory.ts. The guide frog tells it on his own guide card, one line at a time, in the player's tavern. when: start = the walk step waits (a new game), now:<step> = that guideV2.json step is on the card, done:<step> = it was done. A line has at most 16 words; a talk at most 3 lines. 28 DEC: chapters 2 to 4, one line a step: the card keeps the step's own line (what to tap, per device) under his words, so he never says how, and never says something that may not be true yet (a crop that still grows). land = also told on your land, not only in the tavern. A chapter's last talk is never passed over. Never an instruction that differs from the step's own line. retell = the frog by the hearth, tapped after the first steps are over (existing players): the chapter told once, then the mutters in turn. No rewards here.",
   "_first29dec": "FIRST FIVE MINUTES 29 DEC: ch1_hello is ONE short line and ends when a guest orders; who he was and what went wrong is told while the first ale brews (ch1_end).",
-  "speaker": "Puddock",
+  "speaker": "Frawg",
   "chapters": [
     {
       "id": 1,
@@ -9,7 +9,7 @@
       "lastStep": "brew",
       "beats": [
         { "id": "ch1_hello", "when": "start", "lines": [
-          "Down here! I am Puddock, and this tavern is yours now."
+          "Down here! I am Frawg, and this tavern is yours now."
         ] },
         { "id": "ch1_ember", "when": "now:light_hearth", "lines": [
           "Brr! There is still an ember in there."

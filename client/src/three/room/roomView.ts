@@ -7,7 +7,7 @@ import { fadedFlameMaterial, flameMaterial } from '../fx/flame3d.ts';
 import { dropFlames, flames, inside, U } from '../kit.ts';
 import { cloneFinished } from '../models/finish.ts';
 import { BARE_TOP } from '../models/shopCraft.ts';
-import { furnitureModel, SURFACE_Y } from '../models.ts';
+import { furnitureModel, mountedLate, SURFACE_Y } from '../models.ts';
 import { playgroundLate } from '../models/playgroundFurniture.ts';
 import { showpieceLate } from '../models/showpieces.ts';
 import { outfitDummy3d } from '../people/outfitDummy3d.ts';
@@ -321,7 +321,7 @@ export class RoomView3d {
       const rack = item.typeId === 'coat_rack' ? this.rackOutfits.get(item.uid) : undefined;
       // SHOP SET 25 DEC: a stall dressed with goods clears them as soon as the player puts something on it.
       const bare = BARE_TOP[item.typeId] !== undefined && this.items.some((i) => i.onItemUid === item.uid) ? BARE_TOP[item.typeId] : undefined;
-      const key = `${bare ?? item.typeId}:${item.x}:${item.y}:${item.facing}:${item.onItemUid ?? ''}:${under ? `${under.x}:${under.y}:${under.facing}` : ''}:${item.rot ?? 0}:${item.wallSide ?? ''}:${item.z ?? 0}${rack ? ':' + rack.key : ''}:${lifts.get(item.uid) ?? 0}${playgroundLate(item.typeId) || showpieceLate(item.typeId) ? ':late' : ''}`;
+      const key = `${bare ?? item.typeId}:${item.x}:${item.y}:${item.facing}:${item.onItemUid ?? ''}:${under ? `${under.x}:${under.y}:${under.facing}` : ''}:${item.rot ?? 0}:${item.wallSide ?? ''}:${item.z ?? 0}${rack ? ':' + rack.key : ''}:${lifts.get(item.uid) ?? 0}${playgroundLate(item.typeId) || showpieceLate(item.typeId) || mountedLate(item.typeId) ? ':late' : ''}`;
       const had = this.models.get(item.uid);
       if (had?.key === key) continue;
       if (had) this.dropModel(had.model);

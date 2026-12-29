@@ -101,8 +101,8 @@ export function pageSource(p: RecipePage): string {
     case 'regular': return `${REGULARS.find((r) => r.id === p.from)?.name ?? 'A regular'}’s family recipe.`;
     case 'stall': return 'One of Morwen’s pages.';
     case 'pot': return 'Found by trying things together.';
-    case 'deed': return 'A page from Puddock’s torn book.';
-    default: return 'From Puddock’s own book.';
+    case 'deed': return 'A page from Frawg’s torn book.';
+    default: return 'From Frawg’s own book.';
   }
 }
 

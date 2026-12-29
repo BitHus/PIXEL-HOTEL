@@ -54,11 +54,11 @@ SPEC = {
     'plum_wine': ('goblet', ('orchid', 'plum', 'night'), None, 'plum'),
     'emberroot_toddy': ('pint', ('rose', 'red', 'crimson'), ('butter', 'gold'), 'root'),
     'hedgerow_ale': ('glass', ('lime', 'green', 'forest'), ('white', 'silver'), 'hop'),
-    'riverbank_cordial': ('pint', ('white', 'butter', 'gold'), ('white', 'lime'), 'mint'),
+    'riverbank_cordial': ('pint', ('white', 'butter', 'gold'), ('white', 'silver'), 'mint'),
     'tidewater_sour': ('glass', ('cyan', 'sky', 'navy'), ('white', 'silver'), 'kelp'),
     'lampblack_ale': ('glass', ('slate', 'dusk', 'night'), ('sand', 'clay'), 'coal'),
     'golden_hive_ale': ('glass', ('white', 'butter', 'gold'), ('cream', 'sand'), 'comb'),
-    'bramble_hop': ('pint', ('rose', 'orchid', 'plum'), ('white', 'rose'), 'bramble'),
+    'bramble_hop': ('pint', ('rose', 'orchid', 'plum'), ('white', 'skin'), 'bramble'),
     'gravelight_stout': ('glass', ('dusk', 'night', 'ink'), ('cyan', 'sky'), 'glow'),
     'kings_mead': ('horn', ('butter', 'gold', 'orange'), None, 'crown'),
 }
@@ -84,55 +84,28 @@ class Pic:
         for (x, y), c in cells.items(): self.dot(x, y, c)
 
 
-def column(pic, x0, x1, y0, y1, tone):
-    """The drink seen from the side: light at the left, deep at the right and along the foot."""
+def tankard(pic, tone, head, wood):
+    """The mugs from the sheets of 29 Dec in the drink's own colours: mug-glass.png (thick glass, iron bands, foam over the rim) for the beers,
+    mug-wood.png (staves, two thin bands, one big window that is blue in the file) for the ciders and warm drinks."""
+    im = Image.open(os.path.join(os.path.dirname(__file__), 'mug-wood.png' if wood else 'mug-glass.png')).convert('RGBA')
+    name = {c: n for n, c in P.items()}
     li, mid, deep = tone
-    pic.box(x0, y0, x1, y1, mid)
-    pic.box(x0, y0, x0 + 2, y1, li)
-    pic.box(x1 - 2, y0, x1, y1, deep)
-    pic.box(x0 + 1, y1, x1, y1, deep)
-
-
-def foam(pic, x0, x1, y, tone):
-    li, sh = tone
-    pic.box(x0, y, x1, y + 5, li)
-    pic.box(x0 + 1, y - 1, x0 + 6, y - 1, li)
-    pic.box(x0 + 2, y - 2, x0 + 5, y - 2, li)
-    pic.box(x0 + 8, y - 1, x1 - 1, y - 1, li)
-    pic.box(x0 + 9, y - 2, x1 - 3, y - 2, li)
-    for x in range(x0, x1 + 1): pic.dot(x, y + 5, sh)
-    pic.box(x1 - 1, y + 1, x1, y + 5, sh)
-    pic.dot(x0 + 7, y + 1, sh); pic.dot(x0 + 8, y + 2, sh)
-    # One drip over the rim.
-    pic.box(x0 + 3, y + 5, x0 + 5, y + 7, li); pic.dot(x0 + 4, y + 8, sh); pic.dot(x0 + 5, y + 7, sh)
-
-
-def handle(pic, x, y, li, sh):
-    pic.box(x, y, x + 5, y + 2, li); pic.box(x + 4, y + 1, x + 6, y + 10, li); pic.box(x, y + 9, x + 5, y + 11, sh); pic.box(x + 6, y + 3, x + 6, y + 9, sh)
-
-
-def glass(pic, tone, head):
-    handle(pic, 20, 15, 'silver', 'steel')
-    pic.box(3, 11, 20, 29, 'silver')
-    column(pic, 4, 19, 11, 26, tone)
-    pic.box(20, 12, 20, 29, 'steel'); pic.box(4, 28, 20, 29, 'steel'); pic.box(3, 27, 19, 27, 'white')
-    pic.box(6, 18, 6, 24, 'white')
-    for x, y in ((11, 24), (14, 21), (12, 19)): pic.dot(x, y, tone[0])
-    foam(pic, 3, 20, 9, head)
-    pic.ring()
-
-
-def pint(pic, tone, head):
-    handle(pic, 20, 15, 'oak', 'walnut')
-    pic.box(3, 11, 20, 29, 'oak')
-    pic.box(3, 11, 5, 29, 'clay'); pic.box(18, 11, 20, 29, 'walnut')
-    for x in (8, 12, 16): pic.box(x, 11, x, 29, 'walnut')
-    # The painted belly carries the drink's colour, an iron hoop above and below.
-    column(pic, 3, 20, 17, 25, tone)
-    for y in (16, 26):
-        pic.box(3, y, 20, y, 'slate'); pic.box(4, y, 7, y, 'silver')
-    foam(pic, 3, 20, 9, head)
-    pic.ring()
+    for y in range(32):
+        for x in range(32):
+            c = im.getpixel((x, y))
+            if not c[3]: continue
+            n = name[c]
+            if wood:
+                if n == 'cyan': n = li
+                elif n == 'sky': n = deep if x >= 17 or y >= 22 else mid
+                elif n in ('white', 'silver', 'cream') and y <= 11: n = head[n != 'white' or x >= 18 or y >= 9]
+            elif 5 <= x < 20 and 15 <= y <= 24 and n not in ('ink', 'white', 'silver', 'steel', 'slate', 'dusk', 'night'):
+                if x in (5, 19): n = 'steel' if x > 5 else 'silver'  # the thick glass
+                elif y <= 17 and n in ('butter', 'gold', 'clay', 'cream'): n = li
+                elif n == 'crimson' and x > 14 or y >= 23: n = deep
+                else: n = li if n in ('orange', 'cream') else mid
+            elif n in ('white', 'silver') and x < 21 and (y <= 11 or y <= 16 and x <= 9): n = head[n == 'silver']
+            pic.dot(x, y, n)
 
 
 def goblet(pic, tone, _):
@@ -179,38 +152,31 @@ def horn(pic, tone, _):
     pic.ring()
 
 
-# The cask tier is a plain blob of wax: its own SHAPE and colour per tier, never a mark in it (owner 24 Dec: no symbols on anything).
-SEAL = {
-    'aged': ['..oooo..', '.ohhwwo.', 'ohhwwwwo', 'ohwwwwso', 'owwwwwso', 'owwwwsso', '.owssso.', '..oooo..'],
-    'vintage': ['oooooooo', 'ohhhhhwo', 'ohwwwwso', 'ohwwwwso', 'ohwwwwso', 'ohwwwwso', 'owssssso', 'oooooooo'],
-    'reserve': ['...oo...', '..ohho..', '.ohhwwo.', 'ohhwwwso', 'owwwwsso', '.owwsso.', '..osso..', '...oo...'],
-}
-TIERS = {
-    'aged': dict(o='outline', w='sand', h='cream', s='clay'),
-    'vintage': dict(o='outline', w='red', h='rose', s='crimson'),
-    'reserve': dict(o='ink', w='orchid', h='rose', s='plum'),
-}
+# The cask tier: one plain thing at the bottom right (sheets of 29 Dec): a barrel, a red bow, a gold crown.
+TIERS = {t: Image.open(os.path.join(os.path.dirname(__file__), f'mark_{t}.png')).convert('RGBA') for t in ('aged', 'vintage', 'reserve')}
+TIERS = {t: m.crop(m.getbbox()) for t, m in TIERS.items()}
 
 
 def draw(id_, tier=None):
     vessel, tone, head, mark = SPEC[id_]
     pic = Pic()
-    {'glass': glass, 'pint': pint, 'goblet': goblet, 'flask': flask, 'horn': horn}[vessel](pic, tone, head)
+    {'glass': lambda p, t, h: tankard(p, t, h, False), 'pint': lambda p, t, h: tankard(p, t, h, True), 'goblet': goblet, 'flask': flask, 'horn': horn}[vessel](pic, tone, head)
     if mark:
         g = GARNISH[mark]
-        at = {'glass': (12, 9), 'pint': (12, 9), 'goblet': (17, 9), 'flask': (11, 28), 'horn': (8, 9)}[vessel]
-        pic.stamp(g, at[0], max(2, at[1] - len(g)) if vessel != 'flask' else 20)
+        at = {'glass': (13, 9), 'pint': (13, 8), 'goblet': (17, 9), 'flask': (11, 28), 'horn': (8, 9)}[vessel]
+        pic.stamp(g, at[0], max(1 if vessel == 'pint' else 2, at[1] - len(g)) if vessel != 'flask' else 20)
     # Centred in the frame on what is seen, 1 px clear all round.
     xs, ys = [x for x, _ in pic.p], [y for _, y in pic.p]
     dx, dy = (31 - min(xs) - max(xs)) // 2, (31 - min(ys) - max(ys)) // 2
     pic.p = {(x + dx, y + dy): c for (x, y), c in pic.p.items()}
-    if tier:
-        c = TIERS[tier]
-        for y, row in enumerate(SEAL[tier]):
-            for x, ch in enumerate(row):
-                if ch != '.': pic.dot(22 + x, 23 + y, c[ch])
     im = Image.new('RGBA', (32, 32), (0, 0, 0, 0))
     for (x, y), c in pic.p.items(): im.putpixel((x, y), P[c])
+    if tier:  # the drink to the left, the mark one pixel from the corner
+        art = im.crop(im.getbbox())
+        m, top = TIERS[tier], im.getbbox()[1]
+        im = Image.new('RGBA', (32, 32), (0, 0, 0, 0))
+        im.paste(art, (1, top))
+        im.alpha_composite(m, (31 - m.width, 31 - m.height))
     return im
 
 
