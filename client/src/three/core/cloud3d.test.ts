@@ -3,7 +3,7 @@ import { SAVE_PROMPT_RECORD_KEY, saveKey } from '@pixel-hotel/shared';
 import { backBeforeCloud, hasBeforeCloud } from '../../api/beforeCloud.ts';
 import { CLOUD_DEVICE_KEY, CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_OWNER_KEY, CLOUD_SESSION_KEY, type PushResult } from '../../api/cloudSave.ts';
 import { LocalGameAPI } from '../../api/localGameAPI.ts';
-import { syncedText } from '../../ui/accountText.ts';
+import { NOT_STORED_TEXT, syncedText } from '../../ui/accountText.ts';
 import { memoryStorage } from '../../api/saveStorage.ts';
 import { cloudConfig2d } from '../../game/cloudFlag2d.ts';
 import { LAST_SYNC_MS, lastSync, loadCloudText, quietGuest, savePromptNow, wireCloud3d } from './cloud3d.ts';
@@ -207,6 +207,13 @@ describe('27 DEC: loading a cloud save, and logging out', () => {
     const full = { ...storage, set: () => false };
     loadCloudText(at(9, 'cloud'), { saveNow: () => {}, importSave: () => (loads++, { ok: true }) }, { storage: full, toast: () => {} }, { markLoaded: () => loads++ }, () => loads++);
     expect(loads).toBe(0);
+  });
+  it('746: the last changes cannot be written = the cloud save is not loaded over them', () => {
+    const storage = memoryStorage({ [saveKey()]: at(1, 'here') });
+    const said: string[] = [];
+    let loads = 0;
+    loadCloudText(at(9, 'cloud'), { saveNow: () => false, importSave: () => (loads++, { ok: true }) }, { storage, toast: (t) => said.push(t) }, { markLoaded: () => loads++ }, () => loads++);
+    expect([loads, said, storage.get(saveKey())]).toEqual([0, [NOT_STORED_TEXT], at(1, 'here')]);
   });
   it('a real game: a save that cannot be written is refused and the game stays', () => {
     const storage = memoryStorage();

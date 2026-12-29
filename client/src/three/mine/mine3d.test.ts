@@ -248,7 +248,9 @@ describe('mine view (25 Dec): the doll stays whole and the screen holds cave', (
   it('things on the rock: one per 3 x 3 block at most, never over cave floor or the avatar', () => {
     const rocks = boulders(massCells(20.5, 20.5, g, () => false, () => false), 20.5, 20.5, g);
     const open = rockFeatures(rocks, ['spire'], () => false, 20.5, 20.5, g).filter((x) => x.fits);
-    expect(open.length).toBeGreaterThan(10);
+    // THE CALM RING (owner 29 Dec): a few, not a row of them (before: more than 10 here).
+    expect(open.length).toBeGreaterThan(3);
+    expect(open.length).toBeLessThan(15);
     expect(new Set(open.map((x) => `${Math.floor(x.at.x / 3)},${Math.floor(x.at.z / 3)}`)).size).toBe(open.length);
     for (const x of open) expect(x.at.h + ROCK_PROP_H.spire * x.size).toBeLessThanOrEqual(dollCeiling(x.at.x, x.at.z, 0.6, 20.5, 20.5, g));
     expect(rockFeatures(rocks, ['spire'], () => true, 20.5, 20.5, g).some((x) => x.fits)).toBe(false);
@@ -264,6 +266,17 @@ describe('mine view (25 Dec): the doll stays whole and the screen holds cave', (
 });
 
 describe('mine rocks after the sheet (24 Dec)', () => {
+  it('a rock keeps its size when it is hit: the geode and the clod know one size, whatever size is asked', () => {
+    for (const id of ['crystal', 'dirt'] as const) {
+      const wide = (['small', 'normal', 'big'] as const).flatMap((size) => ([0, 1] as const).map((state) => {
+        const g = nodeGeometry(id, mineBandAt(4), state, size);
+        g.computeBoundingBox();
+        return g.boundingBox!.max.x - g.boundingBox!.min.x;
+      }));
+      for (const w of wide) expect(w, id).toBeCloseTo(wide[0]!, 1);
+    }
+  });
+
   const KINDS = MINE_BLOCKS.map((b) => b.id).filter((id) => id !== 'bedrock' && !/lantern|chest/.test(id));
   it('the state follows the real hits: whole, cracked, nearly broken with one hit to go', () => {
     expect([0, 1].map((h) => nodeState(h, 2))).toEqual([0, 1]);

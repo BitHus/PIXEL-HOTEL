@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { buildWalkGrid, doorX, findPath, guestLook, parkBlockers, parkIdleLine, parkRoom, readingMs, WOODS, type NavGrid, type Point, type Room } from '@pixel-hotel/shared';
 import { AnimalHerd } from '../animals/animalHerd.ts';
 import { parkAnimals } from './parkAnimals.ts';
+import { parkBeasts } from './parkBeasts.ts';
 import { Character } from '../character.ts';
 import { hex, U } from '../kit.ts';
 import { cullDolls } from '../square/squareQuadrants.ts';
@@ -95,6 +96,8 @@ export interface ParkLifeOpts {
   weighInLine?: (seed: number) => string | null;
   /** The pet walking with you (parkAnimals.ts). */
   petOut?: () => string | null;
+  /** Where you stand (cells): the otter and the badger look up when you come close. */
+  me?: () => { x: number; z: number };
 }
 
 /** The park's life for the lakeside room (the park is on): add `group` to the place, call update every frame, dispose on leave. */
@@ -110,7 +113,8 @@ export function createParkLife(room: Room, day: number, opts: ParkLifeOpts = {})
   const owner: number[] = plan.seats.map(() => NOBODY);
   const owned: { dispose(): void }[] = [];
   const animals = parkAnimals(group, WOODS.arrival.x - 1, WOODS.arrival.y, opts.petOut);
-  owned.push(animals);
+  const beasts = parkBeasts(group);
+  owned.push(animals, beasts);
 
   // ---------- Bench tap boxes (invisible) ----------
   const hitMat = new THREE.MeshBasicMaterial({ visible: false });
@@ -431,6 +435,7 @@ export function createParkLife(room: Room, day: number, opts: ParkLifeOpts = {})
     },
     update(dt, t, reduced) {
       animals.update(dt, reduced);
+      beasts.update(Math.min(dt, 0.1), opts.me?.() ?? null, reduced);
       if (!reduced) tAt = t;
       nowMs += dt * 1000;
       bubbles.update(nowMs);

@@ -14,6 +14,7 @@ import { getFurnitureType, behindPoint } from './furniture.ts';
 import { footprintCenter } from './placing.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
+import { riddleOpen } from './riddle.ts';
 import { forget, remember } from './slotMemo.ts';
 import { DRINK_TYPES, TIER_DRINK_TYPES, isDrinkId } from './materials.ts';
 import type { Guest, TavernState } from './tavern.ts';
@@ -42,14 +43,18 @@ export function mugsOnTaps(taps: readonly Tap[], drink: string): number {
   return taps.reduce((n, t) => n + (t.drink === drink ? t.mugs : 0), 0);
 }
 
-/** The mugs of a drink guests have ordered and the player has not poured yet. */
-export function spokenFor(guests: readonly Guest[], drink: string): number {
-  return guests.filter((g) => g.phase === 'order' && g.order?.item === drink).length;
+/** Only a load from stock covers an order. An unsolved riddle still needs its own serving. */
+export function spokenFor(guests: readonly Guest[], item: string, tavern?: Pick<TavernState, 'tray' | 'trip'>): number {
+  const orders = guests.filter((g) => g.phase === 'order' && g.order?.item === item);
+  if (tavern?.trip === undefined || !tavern.tray.length) return orders.length;
+  const ready = tavern.tray.filter((m) => m.item === item).length;
+  const reserved = orders.filter((g) => riddleOpen(g.order)).length;
+  return Math.max(reserved, orders.length - ready);
 }
 
-/** What a new order of this drink can still count on: the mugs on the taps minus the open orders (not below 0). `guests` lets a step pass its own list. */
-export function stockFor(tavern: Pick<TavernState, 'taps' | 'guests'>, drink: string, guests: readonly Guest[] = tavern.guests): number {
-  return Math.max(0, mugsOnTaps(tavern.taps, drink) - spokenFor(guests, drink));
+/** Mugs on the taps minus orders still to pour. `guests` lets a step pass its own list. */
+export function stockFor(tavern: Pick<TavernState, 'taps' | 'guests' | 'tray' | 'trip'>, drink: string, guests: readonly Guest[] = tavern.guests): number {
+  return Math.max(0, mugsOnTaps(tavern.taps, drink) - spokenFor(guests, drink, tavern));
 }
 
 function standOn(state: GameState, standUid: number): FurnitureItem | undefined {

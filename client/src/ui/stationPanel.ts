@@ -15,7 +15,7 @@ import './stationPanel.css';
 
 export const STATION_WORDS: Readonly<Record<StationKind, { name: string; verb: string; doing: string; help: string }>> = {
   mill: { name: 'Hand mill', verb: 'Grind', doing: 'Grinding', help: 'Grain becomes flour, beets become sugar.' },
-  prep: { name: 'Prep table', verb: 'Make', doing: 'Making', help: 'Knead flour into dough, roll krokets. Beside a stove it also adds a dish to every batch.' },
+  prep: { name: 'Prep table', verb: 'Make', doing: 'Making', help: 'Make dough or roll krokets. In the kitchen, each prep table touching the stove adds 1 dish per batch, normally up to 2 extra.' },
   oven: { name: 'Bread oven', verb: 'Bake', doing: 'Baking', help: 'Dough becomes bread and sweet loaves.' },
 };
 

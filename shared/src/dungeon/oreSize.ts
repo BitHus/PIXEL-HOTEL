@@ -5,7 +5,7 @@
 // No new block or item, no saved shape: `dig.sizes` is a loose field of the run (missing = every node normal, as in a run saved before).
 // Laid after the hearts with its own rng (salt 14000 + depth): nothing else on the floor moves. Pure.
 
-import { MINE_DAY_SIZES, ORE_SIZE_BIG, ORE_SIZE_SMALL } from '../config.ts';
+import { GREAT_STONE_HITS, MINE_DAY_SIZES, ORE_SIZE_BIG, ORE_SIZE_SMALL } from '../config.ts';
 import { floorRng } from './layoutCommon.ts';
 import { getMineBlock } from './mineBlocks.ts';
 import { isVeinKind } from './mineTally.ts';
@@ -20,9 +20,10 @@ type Sized = Pick<DigState, 'kinds' | 'sizes'>;
 export const oreSizeAt = (d: Sized | undefined | null, cell: number): OreSize => (isVeinKind(d?.kinds[cell] ?? '', true) ? d!.sizes?.[cell] ?? 'normal' : 'normal');
 
 /** The hits a node takes: its kind's own, by its size (never below 1); a crate or a cracked wall as before (findHits). */
-export function nodeHits(d: Sized & Pick<DigState, 'finds' | 'hearts'>, cell: number, findHitsLess = 0): number {
+export function nodeHits(d: Sized & Pick<DigState, 'finds' | 'hearts' | 'great'>, cell: number, findHitsLess = 0): number {
   const kind = d.kinds[cell];
   if (!kind) return 0;
+  if (d.great?.cell === cell) return GREAT_STONE_HITS; // THE CALM MINE: the great stone on the ladder
   const base = findHits(d, cell, getMineBlock(kind).hits, findHitsLess);
   const size = oreSizeAt(d, cell);
   const big = size === 'big' || (d.sizes !== undefined && d.hearts?.some((h) => h.cell === cell && h.kind === kind));

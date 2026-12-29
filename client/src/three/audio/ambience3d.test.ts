@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AmbienceClock, ambienceScene, cuesFor, gapMs, type AmbientCue } from './ambience3d.ts';
+import { AmbienceClock, ambienceScene, cuesFor, gapMs, hotelAmbience, type AmbientCue } from './ambience3d.ts';
 
 const run = (clock: AmbienceClock, s: Parameters<AmbienceClock['tick']>[0], ms: number): Map<AmbientCue, number> => {
   const n = new Map<AmbientCue, number>();
@@ -18,7 +18,23 @@ describe('ambience scenes', () => {
     expect(ambienceScene('farm')).toBe('outdoor');
     expect(ambienceScene('lakeside')).toBe('outdoor');
     expect(ambienceScene('hotel')).toBeNull();
+    expect(ambienceScene('hotelLobby')).toBe('hotel');
     expect(ambienceScene('mine')).toBe('mine'); // R22-AUDIO-1: drops and draught (actionCues3d.test.ts)
+  });
+  it('keeps lobby passers-by quiet and the distant lift rare', () => {
+    const clock = new AmbienceClock();
+    const lobby = { scene: ambienceScene('hotelLobby'), crowd: 0, night: false };
+    const n = run(clock, lobby, 120_000);
+    expect(n.get('hallVoices')).toBeGreaterThan(n.get('hallSteps')!);
+    expect(n.get('hallSteps')).toBeGreaterThan(4);
+    expect(n.get('hallBell')).toBeGreaterThan(0);
+    expect(n.get('hallBell')).toBeLessThanOrEqual(2);
+    expect(run(clock, { ...lobby, scene: ambienceScene('hotel') }, 120_000).size).toBe(0);
+    for (const cue of ['hallVoices', 'hallSteps', 'hallBell'] as const) {
+      const soft = hotelAmbience(cue, () => 0);
+      expect(soft).not.toEqual(hotelAmbience(cue, () => 1));
+      expect(soft.reduce((sum, p) => sum + p.g, 0)).toBeLessThan(0.04);
+    }
   });
   it('an empty tavern only crackles; guests chatter, a fuller room laughs', () => {
     expect(cuesFor({ scene: 'tavern', crowd: 0, night: false })).toEqual(['crackle']);

@@ -128,8 +128,9 @@ function candidates(f: TryNextFacts): TryNextGoal[] {
     const { chairs, cost, gems } = f.table;
     const short = Math.max(0, cost - gems);
     const more = chairs === 1 ? 'one more chair' : `${chairs === 2 ? 'two' : chairs} more chairs`;
-    if (chairs === 0) add({ loop: 'table', go: 'tavern', atBar: true, remaining: 0, title: 'Company at the table', why: 'You have a seat in your bag: put it at your table.' });
-    else add({ loop: 'table', go: 'square', atBar: true, remaining: 0.15 + 0.5 * (short / cost), title: 'Company at the table', why: short === 0 ? `You have the ${cost} gems for ${more}: Plank & Peg on the castle square.` : `${gems} of ${cost} gems for ${more} at your table. Your guests pay for ${chairs === 1 ? 'it' : 'them'}.` });
+    const goal = 'Set 3 seats at one table or 1 at each of two tables.';
+    if (chairs === 0) add({ loop: 'table', go: 'tavern', atBar: true, remaining: 0, title: 'Company at the table', why: `${goal} Use seats in your bag.` });
+    else add({ loop: 'table', go: 'square', atBar: true, remaining: 0.15 + 0.5 * (short / cost), title: 'Company at the table', why: `${goal} ${short === 0 ? cost : `${gems} of ${cost}`} gems for ${more}: Plank & Peg.` });
   }
 
   if (f.commissions?.open) {

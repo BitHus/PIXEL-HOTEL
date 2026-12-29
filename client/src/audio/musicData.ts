@@ -2,7 +2,7 @@
 // NOTE is a pitch like D5, F#4, Bb3, or "-" for a rest; on a noise voice the tokens are drums: k (kick), s (snare), h (hat).
 // Every voice of a track must add up to exactly track.bars * track.stepsPerBar steps (sequencer.test.ts checks it).
 
-export type TrackId = 'tavern' | 'title' | 'dungeon' | 'mine' | 'lakeside' | 'farm';
+export type TrackId = 'tavern' | 'title' | 'dungeon' | 'mine' | 'lakeside' | 'farm' | 'hotel';
 export type VoiceWave = 'square' | 'triangle' | 'sine' | 'sawtooth' | 'noise';
 
 /** What a voice is: it picks the synth (filter, detune, sub, vibrato), the sends and the humanising. */
@@ -29,6 +29,7 @@ export interface Track {
   stepsPerBar: number;
   bars: number;
   voices: readonly Voice[];
+  leadInstrument?: 'piano';
   /** One chord per bar, space separated; "D+A" = two chords in one bar (OB-9). Drives the pad and the arp. */
   chords: string;
   /** Pad level 0 to 1 (the pad is generated from the chords). */
@@ -132,6 +133,30 @@ const title: Track = {
   ],
 };
 
+// Grand Hotel. Five four-bar sections against a sixteen-bar tune move the rests on each pass.
+const hotel: Track = {
+  id: 'hotel',
+  bpm: 72,
+  stepsPerBeat: 2,
+  stepsPerBar: 8,
+  bars: 16,
+  chords: 'C Em7 F G Am7 Em F Dm7 F C Dm7 G Em7 Am7 F G',
+  pad: 0.46,
+  arp: { style: 'cycle', every: 4, octave: 3, gain: 0.24 },
+  leadInstrument: 'piano',
+  plan: ['full', 'tune', 'breath', 'full', 'intro'],
+  reverb: { seconds: 1.45, damp: 0.72, mix: 0.75 },
+  voices: [{
+    role: 'lead', wave: 'sine', gain: 0.42,
+    pattern: bars(
+      '-:2 G4:3 E4:3', 'D4:4 -:4', 'A3:2 C4:3 G4:3', 'D4:5 -:3',
+      'E4:4 -:2 C4:2', 'B3:4 G3:2 -:2', '-:3 A3:2 C4:3', 'F4:4 -:4',
+      'C4:3 A4:2 G4:3', 'E4:5 -:3', '-:2 F4:2 D4:4', 'B3:3 -:5',
+      'G3:3 B3:2 D4:3', 'C4:5 -:3', 'A3:4 -:1 C4:3', 'D4:3 -:5',
+    ),
+  }],
+};
+
 // DUNGEON: dark and sparse, A minor, 70 bpm, a low drone and a heartbeat.
 const dungeon: Track = {
   id: 'dungeon',
@@ -212,4 +237,4 @@ const farm: Track = {
   ],
 };
 
-export const TRACKS: Record<TrackId, Track> = { tavern, title, dungeon, mine, lakeside, farm };
+export const TRACKS: Record<TrackId, Track> = { tavern, title, hotel, dungeon, mine, lakeside, farm };

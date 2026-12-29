@@ -382,7 +382,7 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
       return bar.set({ picture: null, name: buildStyle.name, line });
     }
     if (here) return bar.set({ picture: coverPictures(here.cover, here.link)[0] ?? null, name: here.name, line: here.page ? here.line : `${here.line} ${here.kind === 'group' ? 'Tap a tile to look inside.' : 'Tap a thing to read about it.'}` });
-    bar.set({ picture: null, name: packsOnly ? 'Packs' : 'The catalog', line: query.trim() !== '' ? 'Tap a thing to read about it. Buy asks first.' : 'Tap a tile to look inside. Nothing is bought until you press Buy and say yes.' });
+    bar.set({ picture: null, name: packsOnly ? 'Packs' : 'The catalog', line: query.trim() !== '' ? 'Tap an item for details. Confirm before buying.' : 'Tap a category to browse. Every purchase needs confirmation.' });
   };
 
   function draw(top: boolean): void {
@@ -397,6 +397,8 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
     if (picked && !scope.goods.includes(picked)) picked = null;
     const here = at[at.length - 1] ?? null;
     const keep = shell.body.scrollTop;
+    // Both search pages move the input to a detached row, which clears focus.
+    const typing = document.activeElement === search;
     const out: HTMLElement[] = [];
     if (here) {
       const steps = [{ name: 'Catalog', go: () => go([]) }, ...at.map((t, i) => ({ name: t.name, go: () => go(path.slice(0, i + 1)) }))];
@@ -439,7 +441,6 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
       } else out.push(cards(here.goods));
       if (here.goods.some((g) => g.kind === 'pack')) out.push(spareCard(packsData));
     }
-    const typing = document.activeElement === search;
     page.replaceChildren(...out);
     page.classList.toggle('hub-in', top);
     if (typing) search.focus();

@@ -9,9 +9,22 @@ import { recipeViewer } from '../../api/recipeViewer.ts';
 import { GUIDE_END_GIVE_UP_MS, GUIDE_END_TRYNEXT_MS, innDoorSpots, type Room, canCookWith, FOOD_TYPES, guideV2CanDoNow, slotShadowed, type GuideV2State, type GuideV2Target, type MaterialId, type StashSlot, knowsRecipe } from '@pixel-hotel/shared';
 
 /** FIRST MINUTES 20 DEC: every guide line is a short full sentence: what to do and with which control (the pill shows it too). */
-export const SERVE_FIRST_LINE = 'Serve your guests: tap the glowing order card';
-/** 28 DEC: what Hint says while such a line stands in for the step's own (Hint went on about the step: a card or a barrel that is not there). */
-export const SERVE_FIRST_HINT = 'Tap the order card, hold to pour, then tap the card again to serve.';
+export const SERVE_FIRST_LINE = 'Press and hold the order card to pour';
+
+export function orderPrompt(drink: boolean, state: string | undefined, autoCarry: boolean) {
+  if (state === 'guess') return { line: 'Tap the card to guess the order', hint: 'Pick what you think the guest wants.' };
+  if (state === 'refill') return { line: 'Tap the card to refill the tap', hint: 'Choose the drink in your bag to refill.' };
+  if (state === 'ready') return { line: 'Tap the glowing order card to serve', hint: 'The order is on your tray. Tap its card to deliver it.' };
+  if (!drink) return state === 'waiting'
+    ? { line: 'Tap the order card to serve food', hint: 'One tap picks up the dish and serves it.' }
+    : { line: 'Wait for the dish to arrive', hint: 'You are fetching the dish.' };
+  return {
+    line: SERVE_FIRST_LINE,
+    hint: autoCarry ? 'Hold to pour. One-tap carry delivers the mug if no other pour is queued.'
+      : 'Hold to pour. Tap the card when the mug is ready.',
+  };
+}
+
 export const BACK_TO_TAVERN_HINT = 'Tap Worlds and pick Your tavern, or walk back the way you came.';
 export const UPSTAIRS_HINT = 'Walk to the stairs you came down: they lead up to your tavern.';
 /** The decorate step with a wall piece already in the bag: the bag is taught here, once, in a natural moment (BAG 10 DEC tap rule). */

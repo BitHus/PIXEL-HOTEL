@@ -14,8 +14,20 @@ export interface UpdateLetter {
   doodle: LetterDoodle;
   /** 3 to 6 short player-facing lines. */
   lines: readonly string[];
+  /** Current guidance shown separately from the original letter. */
+  notice?: 'bell' | 'midwinter';
+  note?: string;
   /** The writer's funny postscript (optional). */
   ps?: string;
+}
+
+const notices = {
+  bell: 'From Renown rank 1, tap the register → Menu → More → Ring the bell. Closing or leaving ends the night. Ring again 20 minutes after the start.',
+  midwinter: 'Midwinter ends on 5 January. Spend leftover tickets through 12 January 2027 (UTC).',
+};
+
+export function letterNote(l: UpdateLetter): string {
+  return [l.notice && notices[l.notice], l.note].filter(Boolean).join(' ');
 }
 
 export const UPDATE_LETTERS: readonly UpdateLetter[] = (data as { letters: UpdateLetter[] }).letters;
@@ -82,7 +94,8 @@ export function checkLetters(letters: readonly UpdateLetter[]): string[] {
     if (prev && prev.id <= l.id) bad.push(`${l.id}: not newest first`);
     if (l.lines.length < 3 || l.lines.length > 6) bad.push(`${l.id}: needs 3 to 6 lines`);
     if (l.title.trim() === '') bad.push(`${l.id}: empty title`);
-    for (const t of [...l.lines, l.ps ?? '']) {
+    if (l.notice && !(l.notice in notices)) bad.push(`${l.id}: unknown notice`);
+    for (const t of [...l.lines, l.ps ?? '', letterNote(l)]) {
       if (/\bSAVE\b|\bflag\b|\bGameAPI\b/i.test(t)) bad.push(`${l.id}: internal wording in "${t}"`);
       // LF1: retired features (owner 3 Dec L8: no multi-block tools) must not be promised in a letter.
       if (/whole row|several blocks at once/i.test(t)) bad.push(`${l.id}: retired feature in "${t}"`);

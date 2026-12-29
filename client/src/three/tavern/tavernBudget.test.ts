@@ -5,7 +5,7 @@
 // they count by measured allowances (NOTES TAVPERF: e2e/_tav10_after.mjs on a production build). Headless: no WebGL.
 // Also: a mug or plate on the table / tray is BAKED (carryModels3d.ts) and the table layer is ONE merged batch (livingTables3d.ts),
 // so the count of things on the tables cannot grow the draw calls again (before: 11 meshes x 2 passes per mug).
-import { setTavernName } from '../room/shell/nameBoard.ts';
+import { HEARTH_TRIS } from '../room/shell/hallHearth.ts';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { KitchenDishes3d } from './kitchenDishes3d.ts';
@@ -148,8 +148,13 @@ describe('TAVPERF the tavern stays inside the phone budget', () => {
     const state = opening === 'new, filled' ? filled(createNewPlayer()) : createNewPlayer(OPENING_BEFORE_22DEC);
     const room = state.rooms.find((r) => r.id === state.player.shopRoomId)!;
     const scene = new THREE.Scene();
-    setTavernName("Sixteen Letters1's Tavern"); // the board over the hearth, the longest name
     const view = new RoomView3d(scene, room, state.items);
+    // The owner's hearth is a file that comes in later (hallHearth.ts): one draw call of its own instead of the plain surround.
+    const hearth = view.group.getObjectByName('hall-hearth')!;
+    hearth.clear();
+    const shape = new THREE.BoxGeometry(2.1, 2.44, 0.9).translate(0.1, 1.22, -0.15);
+    shape.setIndex(Array.from({ length: HEARTH_TRIS * 3 }, (_, i) => i % 24));
+    hearth.add(new THREE.Mesh(shape, new THREE.MeshStandardMaterial()));
     const stoveUid = view.items.find(i => i.typeId === 'stove')!.uid;
     const barrelUid = view.items.find(i => i.typeId === 'brewing_barrel')!.uid;
     const pieceUid = view.items.find(i => i.typeId === 'serving_hatch')!.uid;

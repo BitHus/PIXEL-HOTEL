@@ -261,6 +261,19 @@ describe.skipIf(!existsSync(BASH))('tools/ops', { timeout: 120_000 }, () => {
     expect(readFileSync(aside('before-restore-'), 'utf8')).toBe('garbage');
   });
 
+  it('746: no database before and the swap fails: the server is not started, also later, so nobody gets an empty one', () => {
+    mkdirSync(`${dir}/data`);
+    const f = put('pb-20261201-030000.sqlite.gz', archive(2));
+    const r = restore([f, '--swap', '--accept-drop'], { FAKE_NO_MV: '1' });
+    expect(r).toMatchObject({ code: 1, out: expect.stringContaining('left stopped') as unknown });
+    expect(existsSync(`${dir}/systemctl.log`) && readFileSync(`${dir}/systemctl.log`, 'utf8')).not.toContain('start');
+    expect(() => openDb(dbFile)).toThrow('restore was cut off');
+    expect(existsSync(dbFile)).toBe(false);
+    expect(restore([f, '--swap', '--accept-drop'])).toMatchObject({ code: 0 });
+    expect(count(dbFile)).toBe(2);
+    openDb(dbFile).close();
+  });
+
   it('saves that are still in a -wal count: of a plain backup file, and of the live database that is put aside', () => {
     /** A database as a power cut leaves it: `n` accounts, the last 2 only in the -wal. */
     const cut = (to: string, n: number): void => {

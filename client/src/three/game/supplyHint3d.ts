@@ -55,7 +55,7 @@ export function supplyLineOf(h: SupplyHint | null, dismissed: string | null): st
   return keyOf(h) === dismissed ? null : h.line;
 }
 
-export const keyOf = (h: SupplyHint): string => `${h.kind}:${h.item ?? ''}`;
+export const keyOf = (h: SupplyHint): string => `${h.kind}:${h.kind === 'menu' ? h.line : h.item ?? ''}`;
 
 /** OP-2: how long the line stays before it goes away by itself: its reading time plus a moment to look where it points. */
 export const SUPPLY_LINE_EXTRA_MS = 2500;
@@ -106,9 +106,9 @@ export function setupSupplyHint3d(h: SupplyHint3dHooks): SupplyHint3d {
     const here = visit;
     asking = true;
     try {
-      const [p, tv] = await Promise.all([h.api.getPlayer(), h.api.getTavern()]);
+      const [p, tv, menuRows] = await Promise.all([h.api.getPlayer(), h.api.getTavern(), h.api.getMenu()]);
       if (here !== visit) return;
-      const base = tv.open === false ? null : supplyHint({ materials: p.materials, tavern: tv, landOpen: stageOpen('land'), who: p });
+      const base = tv.open === false ? null : supplyHint({ materials: p.materials, tavern: tv, menuRows, landOpen: stageOpen('land'), who: p });
       if (base?.kind === 'grow' || base?.kind === 'plant') {
         if (!here.plants) {
           here.plants = [];
@@ -118,7 +118,7 @@ export function setupSupplyHint3d(h: SupplyHint3dHooks): SupplyHint3d {
         }
         if (here !== visit) return;
         hint = plantingLine(base, p.materials, here.plants);
-      } else hint = isRestock(base) && tv.guests?.some((g) => g.phase === 'order') ? null : base; // a waiting guest's own card says the next step
+      } else hint = base;
       if (hint === null) dismissed = null; // stock came back: the next shortage may speak again
     } catch {
       hint = null;

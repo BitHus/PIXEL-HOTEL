@@ -5,7 +5,7 @@
 import { saveSummary } from '@pixel-hotel/shared';
 import type { CloudResult, CloudSave, SyncResult } from '../api/cloudSave.ts';
 import './accountSheets.css';
-import { accountMessage, saveTime, syncedText } from './accountText.ts';
+import { accountMessage, saveTime, syncedText, NOT_STORED_TEXT } from './accountText.ts';
 import { DELETE_TEXT } from './deleteAccountFlow.ts';
 import { newTabLink } from './deleteAccountSheet.ts';
 import { el, textButton } from './dom.ts';
@@ -145,9 +145,10 @@ export function createAccountPanel(parent: HTMLElement, hooks: AccountHooks): Ac
     });
   };
 
-  /** The save on the device goes up, so what still waits is written first. */
+  /** The save on the device goes up (or is replaced), so what still waits is written first; when that fails nothing is synced. */
+  const stored = (): boolean => hooks.storeNow?.() ?? true;
   async function syncNow(): Promise<void> {
-    hooks.storeNow?.();
+    if (!stored()) return say(NOT_STORED_TEXT);
     return handleSync(await cloud.syncNow(hooks.localSaveText()));
   }
 
@@ -158,6 +159,7 @@ export function createAccountPanel(parent: HTMLElement, hooks: AccountHooks): Ac
       return say(accountMessage(r.error));
     }
     if (r.action === 'download') {
+      if (!stored()) return say(NOT_STORED_TEXT);
       say('Loading the cloud save...');
       hooks.importCloudSave(r.text);
       return;
@@ -169,18 +171,19 @@ export function createAccountPanel(parent: HTMLElement, hooks: AccountHooks): Ac
       const details = { local: saveSummary(hooks.localSaveText()), cloud: peek.ok ? saveSummary(peek.text) : null, now: hooks.now(), ...(r.owner === undefined ? {} : { owner: r.owner }) };
       const choice = await askSaveConflict(parent, r.localAt, r.remoteAt, details);
       if (choice === null) return say('Nothing changed. Tap Sync now to choose later.');
+      if (!stored()) return say(NOT_STORED_TEXT);
       const done = await cloud.resolve(choice, hooks.localSaveText(), hooks.now(), r.remoteAt, r.proof);
       if (!done.ok && done.error === 'cloud_changed') return syncNow(); // asks again, with the newer save
       if (!done.ok) return say(accountMessage(done.error));
       if (choice === 'local') {
         hooks.keepLocal();
-        return say(syncedText('kept', hooks.storeNow?.() ?? true));
+        return say(syncedText('kept', stored()));
       }
       say('Loading the cloud save...');
       hooks.importCloudSave(done.text);
       return;
     }
-    say(syncedText(r.action, hooks.storeNow?.() ?? true));
+    say(syncedText(r.action, stored()));
   }
 
   const enter = (run: () => Promise<CloudResult>, okText: string) =>

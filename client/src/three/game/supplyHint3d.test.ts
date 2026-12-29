@@ -13,7 +13,7 @@ function seedReturn(overrides = {}) {
   vi.stubGlobal('document', {createElement: () => line});
   const ui = {append:vi.fn(), querySelector:()=>null};
   let busy = false, here = true, available = true;
-  const api = {getPlayer:async()=>({materials:{}}), getTavern:async()=>({}), ...overrides} as unknown as GameAPI;
+  const api = {getPlayer:async()=>({materials:{}}), getTavern:async()=>({}), getMenu:async()=>[], ...overrides} as unknown as GameAPI;
   const supply = setupSupplyHint3d({ui:ui as unknown as HTMLElement, api, inTavern:()=>here,
     busy:()=>busy, seedWalk:()=>available ? walk : null});
   return {walk, ui, ...supply, tap:()=>line.dispatchEvent(new Event('click')),
@@ -29,12 +29,35 @@ it('keeps the original advice for an empty garden and splices, uses potato seeds
   });
 });
 
+it('points to the menu for disabled stock, then to the counter when the last plate is reserved', async () => {
+  const dish = 'roasted_turnip';
+  let on = false;
+  const s = seedReturn({
+    getPlayer: async () => ({ materials: { [dish]: 1 } }),
+    getMenu: async () => [{ id: dish, on }],
+    getTavern: async () => ({
+      taps: [], cooks: [], brews: [], stash: [{ dish, plates: 1 }],
+      guests: on ? [{ phase: 'order', order: { item: dish } }] : [],
+    }),
+  });
+  s.ready(false);
+  s.tick(0);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  s.tick(1);
+  expect(s.shown()).toContain('Register → Menu');
+  on = true;
+  s.tick(2000);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  s.tick(2001);
+  expect(s.shown()).toContain('food counter');
+});
+
 it('only checks standing crops once per short visit and waits quietly for both crops', async () => {
   let mugs = 1;
   const plants = [{seed:'turnip_seed'}];
   const getRealm = vi.fn(async () => ({realm:{plants}}));
   const getFarm = vi.fn(async () => ({land:{growing:plants.length}}));
-  const s = seedReturn({getRealm, getFarm, getTavern:async()=>({brews:[], cooks:[], taps:[{mugs}], stash:[]})});
+  const s = seedReturn({getRealm, getFarm, getTavern:async()=>({brews:[], cooks:[], taps:[{mugs, drink:'root_ale'}], stash:[]})});
   s.ready(false);
   const poll = async (ms: number) => {
     s.tick(ms);

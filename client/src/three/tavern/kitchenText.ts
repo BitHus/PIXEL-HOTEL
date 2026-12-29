@@ -23,6 +23,7 @@ const MADE: Readonly<Record<StationKind, (from: string) => string>> = {
 
 /** Where a missing ingredient comes from. Keep splice pairs and undiscovered destinations private. */
 export function ingredientHint(id: MaterialId, materials: Player['materials'] = {}, landOpen = true): string | null {
+  if (id === 'flour') return MADE.mill('2 wheat or 2 barley');
   const made = stationMaking(id);
   if (made && !made.dish) return MADE[made.station](getMaterialType(Object.keys(made.inputs)[0] as MaterialId).name.toLowerCase());
   const crop = CROP_TYPES.find((c) => c.id === id);

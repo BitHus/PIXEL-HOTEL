@@ -194,6 +194,8 @@ export interface OnlineStatusResponse {
 export interface CloudSaveMeta {
   /** Opaque save identity including the revision. Absent on the previous server. */
   proof?: string;
+  /** On GET /api/save/meta: the account was never signed in anywhere after its registration on this device, so no other device wrote the save. */
+  alone?: boolean;
   revision: number;
   version: number;
   savedAt: number;
@@ -271,6 +273,8 @@ export interface RoomViewItem {
   typeId: string;
   x: number;
   y: number;
+  wallSide?: 'left' | 'right' | 'front';
+  z?: number;
   facing: Facing;
   onItemUid: number | null;
   on?: boolean;
@@ -302,6 +306,8 @@ export interface RoomView {
     wallStyle: string;
     /** Block ids per cell, bottom first (key "col,row"). */
     blocks: Record<string, string[]>;
+    /** Optional, parallel to blocks. Older views and unturned stacks face north. */
+    blockFacings?: Record<string, number[]>;
     plants: Record<string, RoomViewPlant>;
   };
   items: RoomViewItem[];

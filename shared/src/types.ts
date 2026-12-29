@@ -1,5 +1,6 @@
 // Plain data types from the brief (sections 5, 7, 8, 9, 10). No logic here.
 
+import type { BugId } from './bugTypes.ts';
 import type { Icon } from './icons.ts';
 
 // ---------- Common ----------
@@ -123,7 +124,7 @@ export interface FurnitureType {
   topFace?: { dx: number; dy: number; w: number; d: number };
   /** C5 SHOWCASE (showcase.ts): what this piece shows off. 'items' = up to showSlots things moved out of the bag (curio shelf); 'fish' = one species
    *  of Player.fishRecords, read live (best-catch plaque); 'jewel' = one jewel block moved out of the bag (RB4 jewel plinth). Missing = not a showcase piece. */
-  show?: 'items' | 'fish' | 'jewel';
+  show?: 'items' | 'fish' | 'jewel' | 'bug';
   /** C5: how many things a showcase piece shows (missing = 1). */
   showSlots?: number;
   /** F1: the Tavern claw cabinet (claw.ts): a tap opens the claw panel. */
@@ -418,7 +419,7 @@ export type BaseDrinkId = 'root_ale' | 'carrot_cider' | 'pumpkin_stout' | 'glowc
 export type DrinkTier = 'aged' | 'vintage' | 'reserve';
 /** A drink item: the plain drink, or its aged / vintage tier (`root_ale_aged`, built from drinks.json by materials.ts). */
 export type DrinkId = BaseDrinkId | `${BaseDrinkId}_${DrinkTier}`;
-export type MaterialId = BaseMaterialId | BlockId | SeedId | CropId | FoodId | FishId | ThingId | TreeDropId | DrinkId;
+export type MaterialId = BaseMaterialId | BugId | BlockId | SeedId | CropId | FoodId | FishId | ThingId | TreeDropId | DrinkId;
 /** What kind of stackable good it is. */
 export type MaterialGroup = 'block' | 'material' | 'seed' | 'crop' | 'food' | 'fish' | 'thing' | 'drink';
 
@@ -578,7 +579,7 @@ export interface LedgerEntry {
 }
 
 /** The one hand holds the tool of a slot (every forge slot but the armor). */
-export type HandSlot = 'weapon' | 'pickaxe' | 'axe' | 'shovel' | 'hoe' | 'rod' | 'bucket' | 'can';
+export type HandSlot = 'weapon' | 'pickaxe' | 'net' | 'axe' | 'shovel' | 'hoe' | 'rod' | 'bucket' | 'can';
 /** What you can dress for (kits, and the clothing bonuses of package 3). */
 export type WearActivity = 'fishing' | 'mining' | 'fighting' | 'chopping' | 'farming' | 'tavern';
 /** The look fields that hold a worn piece of clothing. */
@@ -602,7 +603,7 @@ export interface Equipped {
 
 /** Gear made at the forge (section 10c, shared/data/forge.json). Player.gear holds at most one
  *  piece per slot (weapon, armor, pickaxe): an upgrade replaces the piece before it. */
-export type GearId = 'basic_sword' | 'basic_pickaxe' | 'basic_axe' | 'basic_rod' | 'copper_sword' | 'iron_sword' | 'mithril_sword' | 'leather_armor' | 'iron_armor' | 'mithril_armor' | 'copper_pickaxe' | 'iron_pickaxe' | 'steel_pickaxe' | 'copper_axe' | 'iron_axe' | 'steel_axe' | 'copper_shovel' | 'iron_shovel' | 'steel_shovel' | 'wide_hoe' | 'copper_reel_rod' | 'mithril_rod' | 'bucket' | 'watering_can' | RodUpgradeId | PickUpgradeId | WeaponId;
+export type GearId = 'basic_sword' | 'basic_pickaxe' | 'basic_axe' | 'basic_rod' | 'basic_net' | 'copper_sword' | 'iron_sword' | 'mithril_sword' | 'leather_armor' | 'iron_armor' | 'mithril_armor' | 'copper_pickaxe' | 'iron_pickaxe' | 'steel_pickaxe' | 'copper_axe' | 'iron_axe' | 'steel_axe' | 'copper_shovel' | 'iron_shovel' | 'steel_shovel' | 'wide_hoe' | 'copper_reel_rod' | 'mithril_rod' | 'bucket' | 'watering_can' | RodUpgradeId | PickUpgradeId | WeaponId;
 /** WEAPONS IN THE HAND (shared/data/weapons.json, weapons.ts): kept in Player.gear beside the sword ladder; Equipped.weapon says which one you hold. */
 export type WeaponId = 'tavern_sword' | 'woodland_axe' | 'oak_cudgel' | 'boar_spear' | 'harbour_cutlass' | 'bearded_axe' | 'flanged_mace' | 'winged_spear' | 'thorn_mace' | 'gravemoon_axe';
 /** F-A rod fittings (shared/data/rodUpgrades.json, rodUpgrades.ts): kept in Player.gear next to the rod they fit. */

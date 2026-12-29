@@ -317,6 +317,13 @@ it('distinguishes cellar collection from missing stations and ignores shortcuts 
     api: {}, store: { view: { ...tavern, renown: { renown: 0 } }, player }, toast, carryBatch, panels: { add: vi.fn() },
     items: () => placed, room: () => ({ id }),
   } as unknown as TavernPanelHooks);
+  placed = [];
+  panel.openTaps();
+  panel.openStash();
+  expect(toast).toHaveBeenCalledWith('Place a tap stand on the bar. Hoop & Stave sells them in Castle Square.');
+  expect(toast).toHaveBeenCalledWith('Place a food counter on the bar. Buy one at Hoop & Stave in Castle Square.');
+  placed = items;
+  toast.mockClear();
   const taps = vi.spyOn(panel, 'openTaps').mockImplementation(() => {});
   const hatch = vi.spyOn(panel, 'openStash').mockImplementation(() => {});
   const collect = () => {

@@ -1,0 +1,7 @@
+/* The name box in the 'Your name' card (renameRow3d.ts): the maker's own box (.cm3d-name-input), on its own row. */
+#ui .rename3d {
+  flex: none;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 10px 0;
+}

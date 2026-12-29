@@ -12,7 +12,7 @@ import type { BarId, GearId, Rank } from './types.ts';
 
 export type GearSlot = 'weapon' | 'armor' | 'pickaxe' | 'axe' | 'shovel' | 'hoe' | 'rod' | 'bucket';
 /** FV7: every forge slot; 'can' (the watering can) stays out of GearSlot until the workshop panel lists it (its slot tables are Record<GearSlot>). */
-export type ToolSlot = GearSlot | 'can';
+export type ToolSlot = GearSlot | 'can' | 'net';
 
 interface PieceBase {
   id: GearId;
@@ -66,6 +66,10 @@ export interface RodType extends PieceBase {
   gravityScale: number;
   /** FISHING LADDER: the line holds this many times as long under a hard pull before it snaps (1 = the basic rod). */
   lineHold: number;
+}
+/** SAVE 86: the insect net (one tier, free): held in the mine to net insects (dungeon/mineBugs.ts). Like the can it stays out of the GearPiece union: the forge does not list it. */
+export interface NetType extends PieceBase {
+  slot: 'net';
 }
 /** WG4: the bucket carries water in the realm (shared/src/realm/water.ts; how much: config REALM_BUCKET_CAP). */
 export interface BucketType extends PieceBase {

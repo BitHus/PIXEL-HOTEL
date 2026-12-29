@@ -14,7 +14,7 @@ import { mergeGains,
   hitPlant, plantSeed, spliceSeed, buyGear, SHOP_CATCH_UP_GAP_MS, SHOP_TICK_MS, applyStyle, paintFloor, buyCatalog,
   catchUpTavern, stepTavern, collectBrew, upgradeRoom,
   feedDucks,
-  configForChoice, SAVE_BACKUP_KEY, START_CROPS, applyChange, cleanChatText, createNewPlayer, pickUpItem, readSave,
+  configForChoice, renamePlayer, SAVE_BACKUP_KEY, START_CROPS, applyChange, cleanChatText, createNewPlayer, pickUpItem, readSave,
   levelCard, type LevelCard, saveKey, saveSummary, arrangeState, learnDue, type PotResult, type RecipeBookView, type StepsClaimed, hotbarToBag, moveSlot, toSaveText, type BookClaim, type TrophyClaim, type TrophyRow, type QuestBoard, type SurveyBoard, type SkillsView, type GainList, type BarId, type GearId, type MineGearId,
   type PackOpenResult, type BlockResult, type ToyResult, type CastPlan, type FishBait, type ChopUpdate, type FishInput, type FishSession,
   type FishUpdate, type FishChestMemo, type LakesideView, type BookTab, type FarmView, type FoodId, type StirGrade, type SeedId, type DungeonInput,
@@ -301,6 +301,13 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     this.grid = this.buildGrid();
     this.tavernGrid = null;
     return true;
+  }
+
+  async renamePlayer(name: string): Promise<Player | null> {
+    const next = renamePlayer(this.state, name);
+    if (!next) return null;
+    this.commit(next);
+    return structuredClone(next.player);
   }
 
   /** A copy of the whole state (tests, debugging). */
@@ -624,7 +631,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   /** F2: lake catches in a row (not saved: a reload starts again). */
   fishStreak = 0;
   /** SURPRISE LADDER V5: a chest that got away waits in its water for the next casts (fishChest.ts; not saved). */
-  fishChestMemo: FishChestMemo | null = null;
+  readonly fishChestMemo: Record<'lake' | 'realm', FishChestMemo | null> = { lake: null, realm: null };
 
   lakesideView(): LakesideView { return lakesideApi.lakesideView(this); }
 

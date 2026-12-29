@@ -3,7 +3,7 @@
 // part of the model: room/showcase3d.ts draws them at SHOWCASE_SPOTS (model space), so the merged room batch never has to change.
 // Footprints and heights match shared/data/furniture.json (curio_shelf 64 x 8 px, 40 high; best_catch_plaque 48 x 6 px, 34 high).
 import * as THREE from 'three';
-import { brass, cy, type Build } from './common.ts';
+import { brass, cy, glass, type Build } from './common.ts';
 import { rb, sph } from './chunky.ts';
 import { Craft } from './craft.ts';
 import { curioShelf } from './racks.ts';
@@ -103,10 +103,29 @@ function jewelPlinth(g: THREE.Group, w: number): void {
   for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) sph(g, 0.03, brass(), x * W * 0.22, PLINTH_TOP, z * W * 0.22);
 }
 
+// ---- THE BUG JAR (29 Dec; 20 px, 30 high): a glass jar on an oak foot, moss and a twig inside, a cork lid under a tied cloth ----
+const JAR_FLOOR = 0.13;
+
+function bugJar(g: THREE.Group): void {
+  cy(g, 0.27, 0.29, 0.07, 'oak', 0, 0, 0, 14);
+  cy(g, 0.235, 0.235, 0.045, 'forest', 0, 0.07, 0, 12);
+  for (const [x, z, r] of [[-0.12, 0.09, 0.055], [0.13, -0.08, 0.065], [0.03, -0.15, 0.05]] as const) sph(g, r, 'green', x, 0.115, z).scale.y = 0.55;
+  const twig = cy(g, 0.012, 0.018, 0.34, 'walnut', 0.12, 0.1, -0.1, 5);
+  twig.rotation.z = 0.32;
+  cy(g, 0.255, 0.255, 0.48, glass('silver', 0.2), 0, 0.07, 0, 16);
+  cy(g, 0.2, 0.255, 0.07, glass('silver', 0.3), 0, 0.55, 0, 16);
+  // One long light on the glass.
+  rb(g, 0.022, 0.26, 0.012, 'white', -0.13, 0.22, 0.222, 0.006);
+  cy(g, 0.215, 0.225, 0.05, 'cream', 0, 0.62, 0, 14);
+  cy(g, 0.222, 0.222, 0.022, 'crimson', 0, 0.61, 0, 14);
+  cy(g, 0.15, 0.16, 0.05, 'tan', 0, 0.67, 0, 12);
+}
+
 /** C5: where a showcase piece's things go, in model space (x, y = bottom of the thing, z = in front of the wall). */
 export const SHOWCASE_SPOTS: Record<string, readonly { x: number; y: number; z: number }[]> = {
   curio_shelf: SHELF_X.map((x) => ({ x, y: SHELF_LEDGE + 0.03, z: 0.07 })),
   jewel_plinth: [{ x: 0, y: PLINTH_TOP + 0.12, z: 0 }],
+  bug_jar: [{ x: 0, y: JAR_FLOOR, z: 0 }],
 };
 /** The catch wall's brass plate (model space) for the record text. */
 export const PLAQUE_TEXT_SPOT = { x: 0, y: PLATE_Y, z: PANEL_Z + 0.031, w: 0.47, h: 0.11 };
@@ -116,4 +135,5 @@ export const SHOWCASE_MODELS: Record<string, Build> = {
   curio_shelf: (g, w) => curioShelf(g, w, SHELF_LEDGE, SHELF_X),
   best_catch_plaque: (g) => catchWall(g),
   jewel_plinth: (g, w) => jewelPlinth(g, w),
+  bug_jar: (g) => bugJar(g),
 };

@@ -2,7 +2,7 @@
 // shadow pass together) leaves room for the furniture under the shared cap of 120 calls and 90,000 triangles. Never raise it.
 import { expect, it } from 'vitest';
 import * as THREE from 'three';
-import { createRoom } from '@pixel-hotel/shared';
+import { createRoom, STYLE_TYPES } from '@pixel-hotel/shared';
 import { buildWorld } from '../../world.ts';
 import { SHADOW_ONLY_LAYER } from '../mergeStatic.ts';
 
@@ -26,4 +26,27 @@ it.each([1, 3] as const)('the cellar of level %i stays under 70 calls and 35,000
   expect(calls).toBeLessThanOrEqual(70);
   expect(tris).toBeLessThanOrEqual(35_000);
   expect(lights).toBeLessThanOrEqual(2);
+});
+
+/** Triangles (main and shadow pass) and draw calls of a room's building. */
+function cost(kind: 'shop' | 'hotel', floorStyle: string, wallStyle: string): { calls: number; tris: number } {
+  const w = buildWorld({ ...createRoom(5, kind, 1, 1), floorStyle, wallStyle });
+  let [calls, tris] = [0, 0];
+  w.group.traverseVisible((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const passes = (o.layers.isEnabled(SHADOW_ONLY_LAYER) ? 0 : 1) + (m.castShadow ? 1 : 0);
+    calls += passes;
+    tris += ((m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position!.count) / 3) * passes;
+  });
+  return { calls, tris };
+}
+it.each(['shop', 'hotel'] as const)('29 Dec: a picked floor and wall cost a %s at most 5,000 triangles and 12 calls more than the bare room', (kind) => {
+  const bare = cost(kind, 'bare', 'bare');
+  for (const s of STYLE_TYPES.filter((t) => t.appeal > 0)) {
+    const c = s.kind === 'floor' ? cost(kind, s.id, 'bare') : cost(kind, 'bare', s.id);
+    if (process.env.PB_COST) console.log(kind, s.id, c.tris - bare.tris, c.calls - bare.calls, 'of', bare.tris, bare.calls);
+    expect(c.tris - bare.tris, s.id).toBeLessThanOrEqual(5_000);
+    expect(c.calls - bare.calls, s.id).toBeLessThanOrEqual(12);
+  }
 });

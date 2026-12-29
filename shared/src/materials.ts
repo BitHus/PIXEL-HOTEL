@@ -7,6 +7,7 @@ import materialData from '../data/materials.json';
 import cropData from '../data/crops.json';
 import foodData from '../data/food.json';
 import drinkData from '../data/drinks.json';
+import { BUG_TYPES } from './bugTypes.ts';
 import { CATCH_TYPES } from './fish.ts';
 import { expandSlotFoods } from './slotRecipes.ts';
 import { BLOCK_TYPES } from './blockTypes.ts';
@@ -144,6 +145,8 @@ export const MATERIAL_TYPES: MaterialType[] = [
   ...[...DRINK_TYPES, ...TIER_DRINK_TYPES].map((d): MaterialType => ({ id: d.id, name: d.name, baseValue: d.baseValue, color: d.color, icon: d.icon, rank: d.rank, group: 'drink' })),
   // The lakeside's catches (step 9f): fish and the things fished up.
   ...CATCH_TYPES.map((c): MaterialType => ({ id: c.id, name: c.name, baseValue: c.baseValue, color: c.color, icon: c.icon, rank: c.rank, group: c.kind })),
+  // THE MINE'S INSECTS (SAVE 86, bugTypes.ts): netted in the mine, shown in a jar.
+  ...BUG_TYPES.map((b): MaterialType => ({ id: b.id, name: b.name, baseValue: b.baseValue, color: b.color, icon: b.icon, rank: b.rank, group: 'material' })),
 ];
 
 const BY_ID = new Map(MATERIAL_TYPES.map((m) => [m.id, m]));

@@ -4,6 +4,8 @@
 // until the thumb is up and quiet (pressGuard.ts); every other toast waits until the card is gone (toastHold.ts). A tap beside the card
 // ends it and goes to the game. Rare and up: glow, sparks and a longer stay. One shared group, reused for every catch.
 
+import { calmControls } from '../core/calmControls.ts';
+import { reducedMotion } from '../kit.ts';
 import { freeHeldCopies, showHeld } from '../core/avatarXray3d.ts';
 import * as THREE from 'three';
 import { PALETTE, PALETTE_NAMES, RANK_COLORS, RANK_NAMES, type MaterialId, fishWeightG, formatWeight, getCatchType, paletteColor, readingMs, type PaletteName, type Rank } from '@pixel-hotel/shared';
@@ -160,10 +162,10 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
   // A tap beside the card ends it and stays a game tap (cast there, walk there); on the card only its buttons act.
   const onTap = (e: Event): void => {
     if (life <= 0 || age <= AGAIN_GUARD_MS || (e.target instanceof Element && card?.contains(e.target))) return;
-    age = Math.max(age, life - 250);
+    life = Math.min(life, age + 250);
   };
   const onKey = (e: KeyboardEvent): void => {
-    if (life > 0 && age > 0 && e.key === 'Escape') age = Math.max(age, life - 250);
+    if (life > 0 && age > 0 && e.key === 'Escape') life = Math.min(life, age + 250);
   };
   window.addEventListener('pointerdown', onTap, { capture: true, passive: true });
   window.addEventListener('keydown', onKey);
@@ -235,7 +237,7 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
         root.add(fishObj);
         showHeld(fishObj);
       }
-      const nSparks = RANK_SPARKS[c.rank];
+      const nSparks = reducedMotion() ? 0 : RANK_SPARKS[c.rank];
       if (nSparks > 0) {
         sparkMat = new THREE.MeshBasicMaterial({ color: rankHex });
         for (let i = 0; i < nSparks; i++) {
@@ -286,7 +288,7 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
       h.ui.classList.add('catch-on');
       holdToasts(holder, true);
       age = -(c.delayMs ?? 0);
-      life = Math.max(RANK_MS[c.rank] + (said ? readingMs(said) : 0), c.holdMs ?? 0);
+      life = calmControls() ? Infinity : Math.max(RANK_MS[c.rank] + (said ? readingMs(said) : 0), c.holdMs ?? 0);
       burst = nSparks > 0 ? 1 : 0;
       if (age >= 0) reveal();
       // Inventory arrives after the catch. Never attach the line to a later catch.
@@ -313,20 +315,25 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
           return false;
         });
       }
-      const k = Math.min(1, age / 220);
+      const still = reducedMotion();
+      const k = still ? 1 : Math.min(1, age / 220);
       const p = h.anchor();
       if (Math.hypot(p.x - stood.x, p.z - stood.z) > 0.4) return clear();
-      root.position.set(p.x, h.headTop() + 0.5 + Math.sin(t * 2) * 0.03 - (1 - k) * 0.25, p.z);
+      root.position.set(p.x, h.headTop() + 0.5 + (still ? 0 : Math.sin(t * 2) * 0.03) - (1 - k) * 0.25, p.z);
       if (fishObj && hung) {
         // From the hand by its mouth, head up, side to the camera; it swings out and comes to rest.
         root.position.copy(h.hand());
-        const swing = 0.5 * Math.exp(-age / 420) * Math.sin(age / 85) + Math.sin(t * 2.2) * 0.05;
+        const swing = still ? 0 : 0.5 * Math.exp(-age / 420) * Math.sin(age / 85) + Math.sin(t * 2.2) * 0.05;
         fishObj.rotation.set(0, yaw, swing - Math.PI / 2);
         fishObj.position.set(-mouthAt * Math.sin(swing) * Math.cos(yaw), mouthAt * Math.cos(swing), mouthAt * Math.sin(swing) * Math.sin(yaw));
       } else if (fishObj) {
         // Its side to the camera, a slow sway: the fish is always a fish, never a thin edge.
-        fishObj.rotation.y = yaw + Math.sin(t * 1.6) * 0.35;
-        fishObj.rotation.z = Math.sin(t * 3) * 0.08;
+        fishObj.rotation.y = yaw + (still ? 0 : Math.sin(t * 1.6) * 0.35);
+        fishObj.rotation.z = still ? 0 : Math.sin(t * 3) * 0.08;
+      }
+      if (still && burst > 0) {
+        burst = 0;
+        for (const s of sparks) s.visible = false;
       }
       if (burst > 0) {
         burst = Math.max(0, 1 - age / 900);

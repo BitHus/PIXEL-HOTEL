@@ -5,11 +5,13 @@ import { footstep, type Surface } from './surfaces3d.ts';
 
 export type ActCue =
   | 'hop' | 'knife' | 'axe' | 'treeFall' | 'anvil' | 'knock' | 'lift'
+  | 'eat' | 'plate' | 'bottle' | 'wipe'
   | 'gas' | 'gasBurst' | 'crack' | 'caveIn' | 'roll' | 'mimic' | 'slam' | 'fallen';
 
 /** At least this long between two of the same (ms). */
 export const ACT_GAP_MS: Record<ActCue, number> = {
   hop: 160, knife: 90, axe: 90, treeFall: 400, anvil: 90, knock: 500, lift: 900,
+  eat: 350, plate: 240, bottle: 300, wipe: 300,
   gas: 500, gasBurst: 200, crack: 250, caveIn: 300, roll: 200, mimic: 400, slam: 200, fallen: 1500,
 };
 
@@ -27,6 +29,32 @@ export function actCue(kind: ActCue, rng: Rng, k = 1): CuePart[] {
         { t: 'hiss', s: 0.045, g: 0.055, filter: 'highpass', freq: 3200 * v, a: 0.01 },
         { t: 'tone', wave: 'triangle', f0: 620 * v, f1: 430 * v, s: 0.045, g: 0.065, delay: 0.035 },
         { t: 'hiss', s: 0.025, g: 0.045, filter: 'bandpass', freq: 1500 * v, at: 0.035 },
+      ];
+    case 'eat': // a little crunch, then a low swallow
+      return [
+        { t: 'hiss', s: 0.045, g: 0.052, filter: 'bandpass', freq: 2100 * v },
+        { t: 'hiss', s: 0.06, g: 0.042, filter: 'bandpass', freq: 1250 * v, at: 0.035 },
+        { t: 'tone', wave: 'sine', f0: 310 * v, f1: 145 * v, s: 0.105, g: 0.034, delay: 0.16 },
+        { t: 'hiss', s: 0.12, g: 0.03, filter: 'bandpass', freq: 500 * v, a: 0.025, at: 0.16 },
+      ];
+    case 'plate': // pottery lifts off the counter, cutlery taps the rim
+      return [
+        { t: 'hiss', s: 0.055, g: 0.039, filter: 'bandpass', freq: 920 * v },
+        { t: 'tone', wave: 'triangle', f0: 690 * v, f1: 680 * v, s: 0.12, g: 0.032 },
+        { t: 'tone', wave: 'sine', f0: 1510 * v, f1: 1505 * v, s: 0.13, g: 0.019, delay: 0.075 },
+        { t: 'tone', wave: 'sine', f0: 2320 * v, f1: 2310 * v, s: 0.07, g: 0.009, delay: 0.075 },
+      ];
+    case 'bottle': // glass, then liquid surges up the neck and settles
+      return [
+        { t: 'tone', wave: 'sine', f0: 1120 * v, f1: 1110 * v, s: 0.18, g: 0.023 },
+        { t: 'hiss', s: 0.19, g: 0.042, filter: 'bandpass', freq: 680 * v, a: 0.045, at: 0.035 },
+        { t: 'tone', wave: 'sine', f0: 235 * v, f1: 430 * v, s: 0.085, g: 0.033, delay: 0.07 },
+        { t: 'tone', wave: 'sine', f0: 290 * v, f1: 370 * v, s: 0.065, g: 0.021, delay: 0.17 },
+      ];
+    case 'wipe': // two cloth strokes, lighter on the return
+      return [
+        { t: 'hiss', s: 0.125, g: 0.054, filter: 'bandpass', freq: 1230 * v, a: 0.035 },
+        { t: 'hiss', s: 0.11, g: 0.042, filter: 'bandpass', freq: 900 * v, a: 0.03, at: 0.155 },
       ];
     case 'axe': // the blade bites into wood: a dry tok
       return [

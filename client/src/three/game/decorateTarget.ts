@@ -55,7 +55,18 @@ export function tavernPieceCount(roomKind: string, items: readonly { typeId: str
   return roomKind === 'shop' ? items.filter((i) => !isKitchenPiece(i.typeId)).length : items.filter((i) => isWall(i.typeId)).length;
 }
 
-/** T13C-2: the line while the piece waits in the bag but the player is not in the tavern (it only goes up there). */
+export function decorateHint(phase: DecoratePhase, here: boolean): string {
+  if (decorateAway(phase, here)) return 'Return to your tavern. Your furniture is in your bag.';
+  switch (phase) {
+    case 'buy': return 'Open First buys. Put a chair by a table.';
+    case 'leave_build': return 'Close Build. Open your bag and pick your furniture.';
+    case 'bag': return 'Tap Place, pick a free spot, then press Place again.';
+    case 'aim': return 'Pick a clear spot on the wall, then press Place.';
+    case 'aim_free': return 'Pick a clear spot, then press Place.';
+    case 'place': return 'Press Place to confirm or tap another spot.';
+  }
+}
+
 export const DECORATE_AWAY = { line: 'Go into your tavern, then open your bag' } as const;
 
 /** FIRST HOUR 18 DEC: the 'buy' line: the Catalog's First buys tile and a chair (25 Dec: one more guest; any tavern piece ticks). */

@@ -110,6 +110,7 @@ export function handTool(id: string) {
   if (isWeaponId(id)) return { model: `fight_${id}`, punch: false } as const; // WEAPONS IN THE HAND: its own shape and swing
   const slot = starterTool(id)?.slot ?? GEAR_PIECES.find(g => g.id === id)?.slot;
   if (slot === 'weapon' || slot === 'rod') return { model: slot === 'weapon' ? 'sword' : 'rod', punch: false } as const;
+  if (slot === 'net') return { model: 'net', punch: false } as const;
   if (slot === 'pickaxe' || slot === 'axe' || slot === 'shovel') return { model: slot, punch: true } as const;
   return null;
 }
@@ -134,6 +135,22 @@ export const barTakesHand = (chosen: boolean, tool: string | null, stack: string
 /** A Hold offer may add a shortcut only in a gap left after painting the other tools. */
 export function canAddShortcut(rendered: readonly ({ id: string } | null)[], id: string): boolean {
   return rendered.includes(null) && !rendered.some(entry => entry?.id === id);
+}
+
+/** Older tool shortcuts that fit alongside the latest bag selection. */
+export function besideTools<T extends Pick<InvEntry, 'id' | 'kind'>>(
+  slots: readonly (T | null)[], stacks: readonly T[], beside: readonly string[], quick: T | undefined, visible = slots.length,
+): T[] {
+  const out: T[] = [];
+  const reserve = quick && !slots.includes(quick) ? 1 : 0;
+  const gaps = slots.slice(0, visible).filter(s => !s).length - reserve;
+  for (const id of beside) {
+    if (out.length >= gaps) break;
+    const e = stacks.find(s => s.id === id && s.kind === 'tool');
+    if (!e || e === quick || slots.includes(e) || out.includes(e)) continue;
+    out.push(e);
+  }
+  return out;
 }
 
 /** The slot a new stack may push off a full bar: the last filled one that does not hold what is in the hand. Pure. */
@@ -756,7 +773,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     ];
     const seen = visibleSlots();
     extrasShown = runExtras(extrasShown, r);
-    const ids = runSlots(slots.slice(0, seen).map(s => s?.id ?? null), { pickaxe: best('pickaxe'), weapon: best('weapon') }, r.place, id => (stacks.some(s => s.id === id && s.kind === 'tool') ? toolSlotOf(id) : null), extrasShown);
+    const ids = runSlots(slots.slice(0, seen).map(s => s?.id ?? null), { pickaxe: best('pickaxe'), weapon: best('weapon'), net: best('net') }, r.place, id => (stacks.some(s => s.id === id && s.kind === 'tool') ? toolSlotOf(id) : null), extrasShown);
     ids.forEach((id, i) => { slots[i] = id === null ? null : extra.find(e => e.id === id) ?? stacks.find(s => s.id === id) ?? null; });
   }
 
@@ -769,14 +786,12 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     const before = quickSlot;
     quickSlot = null;
     for (const [i, key] of at) slots[i] = stacks.find(e => e.id === gearId(key)) ?? null;
-    for (const id of beside) {
-      const e = stacks.find(s => s.id === id && s.kind === 'tool');
-      const free = slots.slice(0, visibleSlots()).indexOf(null);
-      if (!e || slots.includes(e) || free < 0) continue;
-      slots[free] = e;
-      at.set(free, toolKey(id));
-    }
     const quick = stacks.find(e => e.id === quickId);
+    for (const e of besideTools(slots, stacks, beside, quick, visibleSlots())) {
+      const free = slots.slice(0, visibleSlots()).indexOf(null);
+      slots[free] = e;
+      at.set(free, toolKey(e.id));
+    }
     if (!quick || slots.includes(quick)) quickId = null;
     else {
       const free = slots.slice(0, visibleSlots()).indexOf(null);
@@ -801,7 +816,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     hotbar.refresh(slots.map(e => {
       if (!e) return { typeId: null, count: 0, usable: false, name: '' };
       if (r) {
-        const usable = e.id === RUN_POTION ? r.potions > 0 && !r.healthy : e.id === RUN_FOOD ? r.food > 0 : e.kind === 'tool' && (toolSlotOf(e.id) === 'weapon' || (toolSlotOf(e.id) === 'pickaxe' && r.place === 'mine'));
+        const usable = e.id === RUN_POTION ? r.potions > 0 && !r.healthy : e.id === RUN_FOOD ? r.food > 0 : e.kind === 'tool' && (r.place === 'mine' ? ['pickaxe', 'net'] : ['weapon']).includes(toolSlotOf(e.id) ?? '');
         return { typeId: e.id, icon: e.icon ?? bagIcon(e), count: e.count, usable, name: e.name, keep: true };
       }
       const usable = e.kind === 'furniture' ? fitsRoomKind(getFurnitureType(e.id), room)
@@ -852,10 +867,10 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     get held(): string | null {
       return material;
     },
-    /** THE HAND in a run: the pickaxe or the weapon chosen on the bar. */
-    get runHand(): 'pickaxe' | 'weapon' | null {
+    /** THE HAND in a run: the pickaxe, the insect net or the weapon chosen on the bar. */
+    get runHand(): 'pickaxe' | 'weapon' | 'net' | null {
       const slot = toolHeld === null ? null : toolSlotOf(gearId(toolHeld));
-      return slot === 'weapon' || slot === 'pickaxe' ? slot : null;
+      return slot === 'weapon' || slot === 'pickaxe' || slot === 'net' ? slot : null;
     },
     /** Called after every step of a run: the bar is drawn again only when what it shows changed. */
     runChanged(): void {

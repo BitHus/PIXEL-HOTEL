@@ -7,10 +7,11 @@ import type { Toast } from '../../ui/toast.ts';
 
 /** What the toast says when the tool is missing (one line, the place's own words). */
 export const TOOL_NEED_TEXT: Readonly<Record<NeededTool, string>> = {
-  rod: 'You need a fishing rod. A spare one hangs by the water: take it, it is free.',
+  rod: 'Take this fishing rod. It is free.',
   axe: 'You need an axe. A spare one waits by the trees: take it, it is free.',
-  pickaxe: 'You need a pickaxe. One stands in the rack at the mine door: take it, it is free.',
-  weapon: 'You need a sword. An old one stands by the crypt door: take it, it is free.',
+  pickaxe: 'Take this pickaxe. It is free.',
+  net: 'You need an insect net. One hangs by the mine door: take it, it is free.',
+  weapon: 'Take this sword. It is free.',
 };
 
 /** What the toast and its button say when the tool is yours but not in your hand (true in the bag and on the bar: tester 27 Dec). */
@@ -18,6 +19,7 @@ export const TOOL_HOLD_TEXT: Readonly<Record<NeededTool, readonly [line: string,
   rod: ['You need your fishing rod in your hand.', 'Hold rod'],
   axe: ['You need your axe in your hand.', 'Hold axe'],
   pickaxe: ['You need your pickaxe in your hand.', 'Hold pickaxe'],
+  net: ['You need your insect net in your hand.', 'Hold net'],
   weapon: ['You need your sword in your hand.', 'Hold sword'],
 };
 
@@ -26,6 +28,7 @@ export const TOOL_TAKEN_TEXT: Readonly<Record<NeededTool, string>> = {
   rod: 'Fishing rod: yours to keep. Tap water to cast.',
   axe: 'Axe: yours to keep. Tap a tree to chop it.',
   pickaxe: 'Pickaxe: yours to keep.',
+  net: 'Insect net: yours to keep. Now tap the insect.',
   weapon: 'Sword: yours to keep. Now you can enter the crypt.',
 };
 
@@ -50,7 +53,7 @@ export async function lacksTool(api: Pick<GameAPI, 'getPlayer'>, slot: NeededToo
 /** The hint while it is still being read is not said again; within the repeat time a later try gets the short form (24 Dec: it kept coming back). */
 export const OFFER_QUIET_MS = 6000;
 export const OFFER_SHORT_MS = 90_000;
-const TOOL_SHORT_TEXT: Readonly<Record<NeededTool, string>> = { rod: 'No rod yet.', axe: 'No axe yet.', pickaxe: 'No pickaxe yet.', weapon: 'No sword yet.' };
+const TOOL_SHORT_TEXT: Readonly<Record<NeededTool, string>> = { rod: 'No rod yet.', axe: 'No axe yet.', pickaxe: 'No pickaxe yet.', weapon: 'No sword yet.', net: 'No net yet.' };
 
 /** What to say on a refusal now: the whole hint, its short form, or nothing. `fullAt` / `lastAt` = when each was last said (ms). */
 export function offerForm(fullAt: number, lastAt: number, now: number): 'full' | 'short' | null {

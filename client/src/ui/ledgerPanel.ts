@@ -19,7 +19,7 @@ export function createLedgerPanel(parent: HTMLElement, hooks: { openRack(uid: nu
   return {
     el: shell.el,
     update(l: Ledger): void {
-      const next = JSON.stringify([l.rows.map((r) => [r.rackUid, r.slot, r.mugs, r.drink, r.say, r.upstairs]), l.beds, l.waiting]);
+      const next = JSON.stringify([l.rows.map((r) => [r.rackUid, r.slot, r.mugs, r.drink, r.say, r.upstairs, r.packed]), l.beds, l.waiting]);
       if (next === key) return;
       key = next;
       const slate = el('div', 'ledger-slate');
@@ -30,7 +30,8 @@ export function createLedgerPanel(parent: HTMLElement, hooks: { openRack(uid: nu
         img.src = caskIconUrl(r.drink, r.tier);
         img.alt = '';
         b.append(img, el('span', 'ledger-name', rowName(r)), el('span', 'ledger-say', r.say));
-        b.addEventListener('click', r.upstairs ? hooks.upstairs : () => hooks.openRack(r.rackUid, r.slot));
+        if (r.packed) b.disabled = true;
+        else b.addEventListener('click', r.upstairs ? hooks.upstairs : () => hooks.openRack(r.rackUid, r.slot));
         slate.append(b);
       }
       if (!l.rows.length) slate.append(el('div', 'ledger-empty', 'No cask is ripening. Fill one in the cellar.'));

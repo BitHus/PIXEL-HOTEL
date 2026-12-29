@@ -3,6 +3,8 @@
 // 57 dishes were five shapes in another colour. The vessel stays when the dish is eaten; everything marked `contents` goes with the food.
 // A new dish needs a line here (carryModels3d.test.ts fails otherwise).
 import * as THREE from 'three';
+import { netGeometry } from '../models/smallNet.ts';
+import { DISH_NETS } from './dishNets.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { itemColor } from '../core/itemColor.ts';
 import { C as CHARM, taper, withCharmDetail } from '../fx/charmGeo.ts';
@@ -592,8 +594,26 @@ const SLOTS: readonly (readonly [RegExp, (g: G, member: string) => void])[] = [
   [/^fish_pie_(.+)$/, fishPie],
 ];
 
-/** Builds the dish into `g`; false = an unknown id, which gets a plain helping in its own colour. */
+const NET_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
+const nets = new Map<string, THREE.BufferGeometry>();
+
+/**
+ * Builds the dish into `g`; false = an unknown id, which gets a plain helping in its own colour. 29 Dec: a dish with a model of its own (dishNets.ts) is that model;
+ * its empty plate is still the recipe's below, made only when somebody has eaten it (carryModels3d.ts setCarryEmpty).
+ */
 export function buildDish(g: G, item: string): boolean {
+  const net = DISH_NETS[item];
+  if (!net) return buildRecipe(g, item);
+  let geo = nets.get(item);
+  if (!geo) nets.set(item, (geo = netGeometry(net, 0.9)));
+  const m = new THREE.Mesh(geo, NET_MAT);
+  m.castShadow = true;
+  m.userData.contents = true;
+  g.add(m);
+  g.userData.leftover = (into: G) => buildRecipe(into, item);
+  return true;
+}
+function buildRecipe(g: G, item: string): boolean {
   const own = DISHES[item];
   if (own) {
     own(g);

@@ -1,4 +1,4 @@
-// F5-10 OLD-HAND START (ROADMAP FH-S): Settings > Controls 'First-hour guide' skips the guided first hour and opens every place
+// F5-10 OLD-HAND START (ROADMAP FH-S): Settings > Controls 'First-hour guide' skips the guided first hour and removes staged unlocks
 // (api.setOldHand(true), shared/src/oldHand.ts: staged off, + event 'guide-skip-all', progress3d.ts) or brings it back (staged again +
 // 'guide-replay'). OWNER 18 DEC: the tutorial is the DEFAULT for every new game with no question: the one-time 'Played before? Skip the
 // guide / Show me around' card a new game on a device that played before got is GONE (with its device key pb_played); this Settings row
@@ -11,11 +11,11 @@ import './oldHand3d.css';
 
 export const OLD_HAND_TEXT = {
   title: 'Skip the guide?',
-  lead: 'End the guided first hour and open every place now.',
+  lead: 'Skip the guide. The mine still needs level 3.',
   sub: 'You can undo it in Settings.',
   skip: 'Skip the guide',
   stay: 'Keep the guide',
-  done: 'Every place is open. Have fun!',
+  done: 'Guide skipped. Level limits still apply.',
   undone: 'The guide and the first hour start again.',
 } as const;
 
@@ -51,9 +51,9 @@ export function addOldHandSetting(o: { api: GameAPI; menu: GameMenu; ui: HTMLEle
         ask(o.ui).then((yes) => (yes ? skip(o.api, o.toast).then(read) : undefined));
         return;
       }
-      o.toast('Every place is already open.');
+      o.toast('No guide to skip.');
     },
-    'Skip the guided first hour and open every place, or bring the guide back',
+    'Skip or restart the guide. Level limits still apply.',
     'Controls',
   );
 }

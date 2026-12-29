@@ -16,6 +16,8 @@ it('offers only open places never used, the pillars before the room and online',
 it('mixing seeds comes first, once two kinds of block seeds are there and until the first mix', () => {
   expect(firstMix({ dirt_seed: 1, stone_seed: 2 }, [])).toBe(true);
   expect(firstMix({ dirt_seed: 3, stone_seed: 0, turnip_seed: 4 }, [])).toBe(false);
+  expect(firstMix({ dirt_seed: 1, song_block_seed: 1 }, [])).toBe(false);
+  expect(firstMix({ song_block_seed: 1, dirt_seed: 1, stone_seed: 1 }, undefined)).toBe(true);
   expect(firstMix({ dirt_seed: 1, stone_seed: 2 }, ['dirt+stone'])).toBe(false);
   expect(explorePlaces(view(['land', 'lake']), { ...none, canMix: true })).toEqual(['splice', 'lake']);
   expect(explorePlaces(view([]), { ...none, canMix: true })).toEqual([]);

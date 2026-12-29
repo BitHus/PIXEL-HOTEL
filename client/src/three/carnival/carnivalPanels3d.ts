@@ -46,10 +46,9 @@ export function createCarnivalPanels(h: CarnivalPanelsHooks) {
   const blurb = el('p', 'carn-line');
   const win = el('p', 'carn-line carn-win');
   const mine = el('p', 'carn-line carn-best');
-  const cost = el('p', 'carn-line');
   const have = el('p', 'carn-line carn-have');
-  const fair = el('p', 'carn-note', 'A round pays no gems. A win gives a prize token for the Prize Tent.');
-  booth.body.append(who, blurb, win, mine, cost, have, fair);
+  const fair = el('p', 'carn-note', 'Win a prize token for the Prize Tent. No gems are paid out here.');
+  booth.body.append(who, blurb, win, mine, have, fair);
   const playBtn = button('Play');
   const boothClose = button('Close');
   booth.strip.append(playBtn, boothClose);
@@ -66,7 +65,6 @@ export function createCarnivalPanels(h: CarnivalPanelsHooks) {
     const bestLine = game && h.best ? carnivalBestLine(game, h.best(game)) : null;
     mine.textContent = bestLine ?? '';
     mine.hidden = bestLine === null;
-    cost.textContent = `A round costs ${v.ticketsPerGame} carnival ticket${v.ticketsPerGame === 1 ? '' : 's'}.`;
     const block = playBlock(v, boothId);
     have.textContent = block ?? ticketsLine(v.tickets);
     playBtn.disabled = block !== null;
@@ -82,13 +80,13 @@ export function createCarnivalPanels(h: CarnivalPanelsHooks) {
   const prize = panelShell(h.ui, 'carnival-panel carnival-prize-panel', 'Prize Tent');
   const pWho = el('div', 'carn-who');
   const pHave = el('p', 'carn-line carn-have');
-  const oddsHead = el('h3', 'carn-sub', 'What one prize token can be');
+  const oddsHead = el('h3', 'carn-sub', 'Prize odds');
   const odds = el('div', 'carn-odds');
-  const pFair = el('p', 'carn-note', 'The rank is drawn first, then the prize. A piece you already have becomes a spare. Tokens come from won rounds; nothing here is sold.');
+  const pFair = el('p', 'carn-note', 'A rank is drawn first, then a prize. Duplicates become spares.');
   const result = el('div', 'carn-result');
   result.setAttribute('aria-live', 'polite');
   prize.body.append(pWho, pHave, oddsHead, odds, pFair, result);
-  const drawBtn = button('Draw a prize (1 token)');
+  const drawBtn = button('Draw (1 token)');
   const prizeClose = button('Close');
   prize.strip.append(drawBtn, prizeClose);
   let busy = false;

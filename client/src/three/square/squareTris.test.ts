@@ -17,7 +17,10 @@ import { setSquareFestival } from './squareFestival3d.ts';
 import { frustumOf, LONG_SPAN, OUTSKIRTS, OUTSKIRTS_MARGIN, TOWN_COLS, TOWN_ROWS, windowCamera } from './squareQuadrants.ts';
 import { BACKDROP_PARTS } from './townBackdrop3d.ts';
 import { ringOn } from './outerRing3d.ts';
-import { bigRoadIds, lineCells, roadCells, squareRoom, TAPSTRAAT } from '@pixel-hotel/shared';
+import type { Beast } from '../animals/beast3d.ts';
+import { BeastRig } from '../animals/beastRig.ts';
+import { readBeast } from '../animals/beastRig.testkit.ts';
+import { bigRoadIds, lineCells, roadCells, squareRoom, TAPSTRAAT, withDogCorner } from '@pixel-hotel/shared';
 import { spanZoomFloor } from '../core/isoCamera.ts';
 import { squareZoomSpan } from '../outdoors/arrivalView.ts';
 
@@ -120,9 +123,14 @@ describe('castle square triangle budget', () => {
     parent.add(world.group);
     buildStalls(parent, { ...(await api.getSquare()), festival });
     // SQ9: the plaza's people by the hour (plazaHours.ts); no hour = no clock here = the honey day (midday, the busiest hour).
-    buildSquareLife(parent, squareScene(big), 1, null, hour === undefined ? {} : { hour: () => hour });
+    buildSquareLife(parent, withDogCorner(squareScene(big), dog), 1, null, hour === undefined ? {} : { hour: () => hour });
     if (dog) createDogCorner({ api, ui: null as never, toast: () => {}, gems: () => 0, me: () => ({ x: 0, z: 0 }), here: () => false, changed: () => {} }, parent, festival !== null, { ...(await api.getDog()), corner: true }).update(0, 0);
     setSquareFestival(null);
+    // 29 DEC: the animals from a file count too (in the game they step in after their download; nothing downloads here).
+    const beasts: Beast[] = [];
+    parent.traverse((o) => o.userData.beast && beasts.push(o.userData.beast as Beast));
+    expect(beasts.map((x) => x.kind).sort()).toEqual(dog ? ['donkey', 'wolfhound'] : ['donkey']);
+    for (const x of beasts) x.arrive(new BeastRig(await readBeast(x.kind), x.kind));
     parent.updateMatrixWorld(true);
     return {
       parent,

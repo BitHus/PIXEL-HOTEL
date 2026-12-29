@@ -5,8 +5,7 @@ import { yardSky } from './yard/yard3d.ts';
 import '../api/previewStorageInstall.ts';
 import './styles3d.ts';
 import * as THREE from 'three';
-import { setTavernName } from './room/shell/nameBoard.ts';
-import { brewLengthMs, brewReadyInMs, defaultTavernName, LANTERN_GLASS_ENABLED, machineStates, hasTool, MINE_UNLOCK_LEVEL, startsOnSquare, type FurnitureItem, type Player, type StallId } from '@pixel-hotel/shared';
+import { brewLengthMs, brewReadyInMs, LANTERN_GLASS_ENABLED, machineStates, hasTool, MINE_UNLOCK_LEVEL, startsOnSquare, type FurnitureItem, type Player, type StallId } from '@pixel-hotel/shared';
 import type { LocalGameAPI } from '../api/localGameAPI.ts';
 import { loadPrefs } from '../api/prefs.ts';
 import { browserStorage } from '../api/saveStorage.ts';
@@ -22,6 +21,7 @@ import { anyItemIconUrl } from '../ui/itemCard.ts';
 import { itemName } from '../ui/itemLinks.ts';
 import { createPanels } from '../ui/panels.ts';
 import { audio3d } from './audio/audio3d.ts';
+import { roomSound } from './audio/audioMap3d.ts';
 import { setupBuild3d } from './build/build3d.ts';
 import { setupCat3d } from './cat/cat3d.ts';
 import { setupDog3d, type Dog3d } from './dog/dog3d.ts';
@@ -94,6 +94,7 @@ import { placeOfRun, resumeRun3d, setupRuns3d } from './game/runs3d.ts';
 import { createNextPlace, placeCode, quietMoment } from './game/lazyCode.ts';
 import { setupSoundWire3d } from './game/soundWire3d.ts';
 import { apartZoneAt } from './tavern/apartZones3d.ts';
+import { addRenameRow3d } from './game/renameRow3d.ts';
 import { addMenuExtras3d, addResetRow3d, addSettingsRows3d } from './game/settingsRows3d.ts';
 import { setupPwa } from '../pwa/pwaClient.ts';
 import { beginBarStart, clearBarStart, setupStartBar3d, startChoice } from './game/startBar3d.ts';
@@ -210,9 +211,6 @@ async function start(): Promise<void> {
   // Outdoor kinds build their own ground (no tavern building): the farm and the lakeside.
   registerWorld(['farm'], buildFarmWorld);
   registerShapeWorld(PARK_SHAPE, () => buildParkWorld());
-  // TAVERN 22 DEC: the board over the tavern's hearth carries the tavern's own name (known before the first room is built).
-  const own = await api.getPlayer();
-  setTavernName(own.innName.trim() || defaultTavernName(own.name));
   performance.mark('pb-room');
   const view = new RoomView3d(stage.scene, room, items, squareFirst);
   onPlaygroundFurniture(() => view.redrawLate());
@@ -514,6 +512,7 @@ async function start(): Promise<void> {
   const rows = addSettingsRows3d({ stuck: () => void (realm.active ? realm.respawn() : places.toEntrance().then((ok) => ok || toast('One moment, then try again.'))), names, menu: hud.menu, storage: storage3d, toast, particles, welcome, letter, worldMode, modes, releaseStick: () => input.stick.release(), thumbsChanged: () => stickHint.sync(), snapNow: () => rig.snapNow() });
   // F5-10 OLD-HAND START: Settings > Controls 'First-hour guide' (skip / bring back). Owner 18 Dec: a new game always starts the guide, no question.
   addOldHandSetting({ api, menu: hud.menu, ui, toast });
+  addRenameRow3d({ api, menu: hud.menu, ui, toast, name: (await api.getPlayer()).name });
   let placesIn = (): void => {};
   /** The first place stands and the likely next one's code is in: the offline worker may fetch the whole game now. */
   const firstShown = new Promise<void>((done) => (placesIn = done));
@@ -703,7 +702,7 @@ async function start(): Promise<void> {
   await inventory.refresh();
   hud.showOpenSign(view.room.kind === 'shop');
   hud.setHotelPill(places.keyNow());
-  audio3d.setPlace(view.room.kind);
+  audio3d.setPlace(roomSound(view.room));
   const stats = addMenuExtras3d(hud.menu, stage.renderer, storage3d, () => api.halt(), toast); // sound, debug stats, save file, cave debug
   addResetRow3d(hud.menu, ui, storage3d, browserStorage(), () => api.halt()); // RESET ACCOUNT: the red row at the bottom of Settings
   if (game.notice) toast(game.notice);

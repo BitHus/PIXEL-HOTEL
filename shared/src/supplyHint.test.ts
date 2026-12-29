@@ -1,6 +1,7 @@
 // A4 OUT OF SUPPLY LINE: supplyHint.ts.
 import { describe, expect, it } from 'vitest';
 import type { SupplyInput } from './supplyHint.ts';
+import type { Guest } from './tavern.ts';
 import { cropPlural, missingCrop, supplyGoal, supplyHint } from './supplyHint.ts';
 import { createNewPlayer } from './newPlayer.ts';
 import { getDrinkType } from './materials.ts';
@@ -26,10 +27,21 @@ describe('supplyHint', () => {
   });
   it('no line while anything can be served or is on its way', () => {
     expect(supplyHint(inp({}, { taps: [{ standUid: 1, slot: 0, drink: 'root_ale', mugs: 3 }] }))).toBeNull();
-    expect(supplyHint(inp({}, { tray: [{ item: 'root_ale' }] }))).toBeNull();
-    expect(supplyHint(inp({}, { stash: [{ pieceUid: 1, slot: 0, dish: 'roasted_turnip', plates: 1 }] }))).toBeNull();
+    const menu = { roasted_turnip: { on: true, price: 1 } };
+    expect(supplyHint(inp({}, { menu, stash: [{ pieceUid: 1, slot: 0, dish: 'roasted_turnip', plates: 1 }] }))).toBeNull();
     expect(supplyHint(inp({}, { brews: [{ barrelUid: 1, drink: 'root_ale', readyAt: 9 }] }))).toBeNull();
-    expect(supplyHint(inp({}, { cooks: [{ stoveUid: 1, food: 'roasted_turnip', qty: 1, readyAt: 9 }] }))).toBeNull();
+    expect(supplyHint(inp({}, { menu, cooks: [{ stoveUid: 1, food: 'roasted_turnip', qty: 1, readyAt: 9 }] }))).toBeNull();
+  });
+  it('only counts stock a new guest can order', () => {
+    expect(supplyHint(inp({}, { tray: [{ item: 'root_ale' }] }))?.kind).toBe('grow');
+    const guests = [{ phase: 'order', order: { item: 'root_ale' } }] as Guest[];
+    const tap = { standUid: 1, slot: 0, drink: 'root_ale' as const, mugs: 1 };
+    expect(supplyHint(inp({}, { guests, taps: [tap] }))?.kind).toBe('grow');
+    expect(supplyHint(inp({ root_ale: 1 }, { guests, taps: [tap] }))?.kind).toBe('tap');
+    expect(supplyHint(inp({}, { guests, taps: [{ ...tap, mugs: 2 }] }))).toBeNull();
+    const off = { root_ale: { on: false, price: 1 } };
+    expect(supplyHint(inp({}, { menu: off, taps: [tap] }))?.kind).toBe('menu');
+    expect(supplyHint(inp({}, { menu: off, brews: [{ barrelUid: 1, drink: 'root_ale', readyAt: 9 }] }))?.kind).toBe('menu');
   });
   it('27 Dec: ale or a dish that is only in the bag serves nobody: the line sends it to the tap or the counter', () => {
     expect(supplyHint(inp({ root_ale: 7 }))?.kind).toBe('tap');
@@ -40,6 +52,7 @@ describe('supplyHint', () => {
   });
   it('can brew = start a brew; seeds in the bag = plant them; land not open = the seed stall', () => {
     expect(supplyHint(inp({ turnip: 2, potato: 1 }))?.kind).toBe('brew');
+    expect(supplyHint(inp({ carrot: 3 }))?.line).toBe('Brew a drink at the barrel.');
     expect(supplyHint(inp({ turnip_seed: 3 }))).toEqual({ kind: 'plant', item: 'turnip', line: 'Out of turnips: plant seeds on your land' });
     expect(supplyHint(inp({}, {}, false))).toEqual({ kind: 'buy', item: 'turnip', line: 'Out of turnips: buy seeds in the square' });
   });
@@ -56,7 +69,7 @@ describe('supplyHint', () => {
   it('T14-2 supplyGoal: the end of the first hour (1 turnip, 3 turnip seeds, no potato) names the potato and the Seed Barrow', () => {
     const g = supplyGoal({ turnip: 1, turnip_seed: 3 }, true);
     expect(g).toMatchObject({ crop: 'potato', go: 'square', title: 'Get turnips and potatoes for root ale' });
-    expect(g!.why).toBe('Root ale needs 2 turnips + 1 potato. Plant your 3 turnip seeds on Your land. The Seed Barrow on the castle square sells potato seeds to grow on Your land.');
+    expect(g!.why).toBe('Root ale needs 2 turnips + 1 potato. Plant turnip seeds on your land. Buy potato seeds at the Seed Barrow in Castle Square.');
   });
   it('T14-2 gate: on a new staged save the place the dry line names is open by the time the starter drinks are served', () => {
     const s = createNewPlayer();

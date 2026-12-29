@@ -27,6 +27,20 @@ describe('actions with a sound of their own', () => {
   it('a repeat varies in pitch', () => {
     expect(actCue('axe', () => 0)).not.toEqual(actCue('axe', () => 0.9));
   });
+  it('food, drink and cleaning vary gently and finish before a repeat', () => {
+    for (const kind of ['eat', 'plate', 'bottle', 'wipe'] as const) {
+      const parts = actCue(kind, mid);
+      expect(parts).not.toEqual(actCue(kind, () => 0));
+      expect(cueMs(parts)).toBeLessThan(ACT_GAP_MS[kind]);
+      expect(Math.max(...parts.map((p) => p.g))).toBeLessThan(0.06);
+    }
+  });
+  it('wiping has two separate strokes with a quieter return', () => {
+    const strokes = actCue('wipe', mid);
+    expect(strokes.map((p) => p.t)).toEqual(['hiss', 'hiss']);
+    expect(strokes[1]!.at).toBeGreaterThan(strokes[0]!.s);
+    expect(strokes[1]!.g).toBeLessThan(strokes[0]!.g);
+  });
   it('the gas swells and is over before it bursts', () => {
     const g = actCue('gas', mid).map((p) => p.g);
     expect([...g].sort((a, b) => a - b)).toEqual(g);

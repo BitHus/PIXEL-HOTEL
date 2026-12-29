@@ -54,9 +54,12 @@ export function accountMessage(error: string): string {
   return 'Something went wrong. Try again later.';
 }
 
+/** The running game could not be written to this device: syncing would send, or replace, the save from before the last changes. */
+export const NOT_STORED_TEXT = 'Not everything is saved: this device cannot save right now (storage is full or blocked). Your last changes are lost when you close the page. Free some space, then tap Sync now again.';
+
 /** Sync now is done. `stored` false = the last changes are only in the running game (storage full): the cloud got the save from before them. */
 export function syncedText(action: 'uploaded' | 'unchanged' | 'kept', stored: boolean): string {
-  if (!stored) return 'Not everything is saved: this device cannot save right now (storage is full or blocked). Your last changes are lost when you close the page. Free some space, then tap Sync now again.';
+  if (!stored) return NOT_STORED_TEXT;
   return action === 'uploaded' ? 'Saved to the cloud.' : action === 'kept' ? 'Keeping this device. Saved to the cloud.' : 'Already up to date.';
 }
 

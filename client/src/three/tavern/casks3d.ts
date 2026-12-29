@@ -169,7 +169,7 @@ export function setupCasks3d(h: Casks3dHooks): Casks3d {
     await after();
     const notice = `${done.map((d) => `${d.mugs} × ${d.name}`).join(', ')} in your bag.`;
     const walk = upstairs;
-    if (h.room.room.kind !== 'cellar' || !walk) toast(`${notice} Tap a tap to put them on.`);
+    if (h.room.room.kind !== 'cellar' || !walk) toast(`${notice} Hold or right-click a tap to open its slots and refill.`);
     else toast(notice, { label: 'Upstairs', keepDuringDoubleTap: true, run: walk });
     return true;
   }
@@ -247,7 +247,7 @@ export function setupCasks3d(h: Casks3dHooks): Casks3d {
   panels.add('ledger', ledger.el);
   const board = new LedgerBoard3d(h.room.group);
   const boardAt = (): THREE.Vector3 | null => (h.room.room.kind === 'cellar' ? h.room.world.ledgerBoard?.() ?? null : null);
-  const readLedger = () => cellarLedger(store.view.casks, store.view.caskCaps, Date.now(), h.room.room, store.view.guests, store.skills, h.room.items);
+  const readLedger = () => cellarLedger(store.view.casks, store.view.caskCaps, Date.now(), h.room.room, store.view.guests, store.skills, h.room.items, store.inv.furniture);
   const syncLedger = (): void => {
     if (h.room.room.kind !== 'cellar') return void board.sync(null, []);
     const now = readLedger();
