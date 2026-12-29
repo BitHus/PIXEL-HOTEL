@@ -4,6 +4,8 @@
 /** A press is a tap only when it moved less than this (CSS px) and was shorter than TAP_MS (CLAUDE.md INPUT). */
 export const TAP_MOVE_PX = 8;
 export const TAP_MS = 300;
+export const DEFAULT_TAP = { px: TAP_MOVE_PX, ms: TAP_MS };
+export const CALM_TAP = { px: 12, ms: 450 };
 /** Zoom ease time (s): the wheel is a little softer than a pinch, which must follow the fingers closely. */
 export const WHEEL_ZOOM_SMOOTH_S = 0.14;
 export const PINCH_ZOOM_SMOOTH_S = 0.06;
@@ -51,9 +53,9 @@ export function smoothZoom(s: Damped, goal: number, smoothS: number, dtS: number
 export type DragClass = 'tap' | 'drag' | 'hold' | 'pending';
 
 /** Sorts a press that is still down (or just ended): under 8 px it is a tap if short, a hold if long; 8 px or more it is a drag. */
-export function classifyPress(movedPx: number, ms: number, ended: boolean): DragClass {
-  if (movedPx >= TAP_MOVE_PX) return 'drag';
-  if (ms >= TAP_MS) return 'hold';
+export function classifyPress(movedPx: number, ms: number, ended: boolean, limits = DEFAULT_TAP): DragClass {
+  if (movedPx >= limits.px) return 'drag';
+  if (ms >= limits.ms) return 'hold';
   return ended ? 'tap' : 'pending';
 }
 

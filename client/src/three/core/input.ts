@@ -7,6 +7,7 @@
 // finger never turns. PC: the RIGHT mouse button dragged sideways turns the room (hooks.drag, hooks.dragEnd settles it), Z / C turn a step
 // (held = they spin: hooks.spin). Q and E belong to the game (E uses / pours, Q drinks a potion). A press that something claims first (the pour: hooks.press) belongs to it until release.
 
+import { tapLimits } from './calmControls.ts';
 import { classifyPress, pressMs, TAP_MOVE_PX, TAP_MS, wheelZoomFactor } from './mouseFeel.ts';
 import { angleDelta, TWIST_START, twistStep } from './yawCtl.ts';
 import { joinsTwist, PAIR_JOIN_MS, pairVerdict, turnKeyDir } from './gestures.ts';
@@ -15,7 +16,7 @@ import { MID_PAN_START, midPanStep, midpoint } from './freeLook.ts';
 // A press is a tap only when it moved less than TAP_MOVE_PX (CSS px) and was shorter than TAP_MS (mouseFeel.ts classifyPress).
 export { TAP_MOVE_PX, TAP_MS };
 /** Held this long (and not a drag), the press walks toward the pointer (a drag before it moves the view, owner 29 Nov). */
-export const HOLD_WALK_MS = 300;
+export const HOLD_WALK_MS = TAP_MS;
 /** A turn key held this long (ms) goes from one step to a steady spin. */
 const SPIN_AFTER_MS = 350;
 
@@ -82,7 +83,7 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
   const owned = new Map<number, { x: number; y: number; t: number; stamp: number; last: Screen }>();
   /** TWO THUMBS: pointers ignored until they lift (a palm). */
   const ignored = new Set<number>();
-  let down: { id: number; x: number; y: number; t: number; stamp: number; claimed: boolean; waiting: boolean; armed: boolean; holding: boolean; panning: boolean; last: Screen } | null = null;
+  let down: { limits: ReturnType<typeof tapLimits>; id: number; x: number; y: number; t: number; stamp: number; claimed: boolean; waiting: boolean; armed: boolean; holding: boolean; panning: boolean; last: Screen } | null = null;
   /** The right mouse button is turning the room: its pointer id and last x (CSS px). */
   let turning: { id: number; x: number; y: number; moved: number } | null = null;
   /** PC MOUSE: the middle button (bit 4) or SHIFT + left drag (bit 1, FREE LOOK 4 Dec) pans the view (pointer id, last point, its buttons bit). */
@@ -150,7 +151,7 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
       if (!down || down.claimed || down.panning || h.canHold?.() === false) return;
       down.holding = true;
       h.hold(down.last);
-    }, Math.max(0, HOLD_WALK_MS - (performance.now() - down.t)));
+    }, Math.max(0, down.limits.ms - (performance.now() - down.t)));
   };
   /** TWIST OR WALK: the stick's finger and the pressing one, both still new and unmoved (gestures.ts pairVerdict decides). */
   let pair: { stick: number; from: Screen; t: number; movedAt: number; wait: number; timer: number } | null = null;
@@ -262,7 +263,7 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
       return;
     }
     const at = { x: e.clientX, y: e.clientY };
-    down = { id: e.pointerId, ...at, t: now, stamp: e.timeStamp, claimed: false, waiting: true, armed: false, holding: false, panning: false, last: at };
+    down = { limits: tapLimits(e.pointerType), id: e.pointerId, ...at, t: now, stamp: e.timeStamp, claimed: false, waiting: true, armed: false, holding: false, panning: false, last: at };
     window.clearTimeout(holdTimer);
     if (e.pointerType === 'mouse' || h.blocked()) return begin();
     // TWIST OR WALK: the stick's finger went down just before and has not moved: these two may be a twist.
@@ -329,12 +330,12 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
     const before = down.last;
     down.last = { x: e.clientX, y: e.clientY };
     if (pair) return judge();
-    if (down.waiting && Math.hypot(down.last.x - down.x, down.last.y - down.y) >= TAP_MOVE_PX) begin(); // it slides: one finger, it acts now
+    if (down.waiting && Math.hypot(down.last.x - down.x, down.last.y - down.y) >= down.limits.px) begin(); // it slides: one finger, it acts now
     if (down.holding) return h.hold(down.last);
     if (down.claimed) return h.move(down.last);
     if (h.blocked()) return;
     if (down.panning) h.pan(down.last.x - before.x, down.last.y - before.y);
-    else if (Math.hypot(down.last.x - down.x, down.last.y - down.y) >= TAP_MOVE_PX) {
+    else if (Math.hypot(down.last.x - down.x, down.last.y - down.y) >= down.limits.px) {
       down.panning = true;
       window.clearTimeout(holdTimer);
       if (e.pointerType === 'mouse') cursor('grabbing');
@@ -385,7 +386,7 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
     const ms = pressMs(d.stamp, e.timeStamp, d.t, performance.now());
     if (d.claimed) {
       const at = { x: e.clientX, y: e.clientY };
-      h.release(at, !cancelled && Math.hypot(at.x - d.x, at.y - d.y) < TAP_MOVE_PX && ms < TAP_MS, cancelled);
+      h.release(at, !cancelled && classifyPress(Math.hypot(at.x - d.x, at.y - d.y), ms, true, d.limits) === 'tap', cancelled);
       return;
     }
     if (d.panning) {
@@ -398,8 +399,8 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
     // CR1: a still press is a TAP when it was short by the event stamps, or when the hold-walk never began although it was armed (a busy
     // main thread starves the hold timer: such a press used to be neither a tap nor a hold and did nothing). A hold-walk that only began
     // because the lift waited behind a long frame is still a tap when the stamps say it was short.
-    const still = Math.hypot(dx, dy) < TAP_MOVE_PX;
-    if (classifyPress(Math.hypot(dx, dy), ms, true) === 'tap' || (still && d.armed && !d.holding)) {
+    const moved = Math.hypot(dx, dy);
+    if (classifyPress(moved, ms, true, d.limits) === 'tap' || (moved < d.limits.px && d.armed && !d.holding)) {
       h.tap({ x: e.clientX, y: e.clientY });
     }
   };

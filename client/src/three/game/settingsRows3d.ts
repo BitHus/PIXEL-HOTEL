@@ -12,6 +12,7 @@ import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { autoCarryOn } from '../tavern/serveLoop.ts';
 import { cameraSnap, setCameraSnap } from '../core/cameraPrefs.ts';
+import { calmControls, loadCalmControls, toggleCalmControls } from '../core/calmControls.ts';
 import { watchContextLoss3d } from '../core/contextLoss3d.ts';
 import { canVibrate, setVibrationOn, vibrationOn } from '../core/haptics3d.ts';
 import { type DebugStats3d, setupDebugStats3d } from '../core/debugStats3d.ts';
@@ -59,6 +60,13 @@ export function addSettingsRows3d(h: SettingsRows3dHooks): { quickBreak(): boole
     menu.close();
     h.stuck();
   }, 'Puts you back at the entrance of this place. You lose nothing', 'Controls');
+  loadCalmControls(storage);
+  menu.addSetting(
+    () => `Calm controls: ${calmControls() ? 'on' : 'off'}`,
+    () => toggleCalmControls(storage),
+    'More time to tap and hook a fish. Catch cards stay until you choose, tap outside or walk away.',
+    'Controls',
+  );
   // AF2 particle kit: Settings > Effects: Full (PC default) / Light (phone default); main.ts set the stored level when it made the pool.
   let effects: EffectsLevel = readEffects();
   menu.addSetting(() => `Effects: ${effects === 'full' ? 'Full' : 'Light'}`, () => {

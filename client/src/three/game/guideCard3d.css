@@ -64,7 +64,7 @@
 #ui .g2.open .g2-text { -webkit-line-clamp: unset; }
 /* One guide at a time: while V2 runs the old first-steps card stays out. */
 #ui.g2-on .first-ten.compact.ui-panel { display: none !important; }
-#ui .g2-wait { display: block; font-family: var(--font), sans-serif; font-size: 13px; line-height: 15px; opacity: 0.85; }
+#ui .g2-wait { display: block; font-family: var(--font), sans-serif; font-size: var(--fs-sm); line-height: 16px; }
 #ui .g2-wait.ready { opacity: 1; color: #f6c453; }
 #ui .g2-more { display: none; flex: 1 1 100%; flex-direction: column; gap: 6px; padding: 2px 0 4px 4px; }
 #ui .g2.open .g2-more { display: flex; }
@@ -75,7 +75,7 @@
 #ui .g2.ui-panel .btn.primary { background: var(--btn-gold); box-shadow: var(--btn-gold-sh); color: var(--ui-line); }
 #ui .g2-row .btn[hidden], #ui .g2-hint[hidden] { display: none; }
 #ui .g2-skip.holding { box-shadow: inset 0 -2px 0 var(--ui-muted, #8b9bb4); }
-#ui .g2-hint { font-family: var(--font), sans-serif; font-size: 13px; line-height: 16px; opacity: 0.9; }
+#ui .g2-hint { font-family: var(--font), sans-serif; font-size: var(--fs-sm); line-height: 16px; }
 #ui .g2-list { display: flex; flex-direction: column; gap: 4px; }
 #ui .g2-step {
   display: flex;
@@ -89,14 +89,13 @@
   background: rgba(32, 18, 17, 0.6);
   color: #fff6e0;
   font-family: var(--font), sans-serif;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   text-align: left;
   cursor: pointer;
 }
 #ui .g2-step.now { box-shadow: inset 0 0 0 1px #feae34; }
 #ui .g2-step.sel { background: rgba(254, 174, 52, 0.25); }
-#ui .g2-step:not(.now):not(.ready):not(.sel) { opacity: 0.6; }
-#ui .g2-step-s { flex: none; font-size: var(--fs-2xs); opacity: 0.85; }
+#ui .g2-step-s { flex: none; font-size: var(--fs-sm); }
 /* The mark on a HUD button target (hotbar, gem pill, menu, Worlds, Catalog): ui/guideGlow.css (GUIDE PULSE 9 Dec: the control itself breathes
    a glow that follows its own shape; the old box-shadow glow was a SQUARE round the round discs). */
 @keyframes g2-pulse { 50% { transform: scale(1.25); } }
@@ -279,9 +278,6 @@ body.in-crypt3d #ui .g2.ui-panel, body.in-mine3d #ui .g2.ui-panel { display: non
 #ui .g2.pinned.g2-turn .g2-short { flex: 0 1 auto; }
 #ui .g2.pinned.g2-turn .g2-gesture { margin: 0; }
 
-/* CALM SCREEN 20 DEC (owner phone shot: guide pill, toast and a speech line all at once): ONE text has the floor. While a toast shows
-   (#ui.toast-lane) the folded guide pill's words step back (dimmed, nothing moves; the frog disc stays) and come back when the toast is
-   gone; a regular's speech line waits meanwhile (tavern/lineTurn.ts). A guide pill that glows (the guide needs it now) stays full. */
-#ui .g2.pinned .g2-short { transition: opacity 0.25s ease-out; }
+/* Give the toast or arrival message its turn without moving the control or showing faint text. */
 #ui.toast-lane .g2.pinned:not(.g2-glow) .g2-short,
-body.place-arriving #ui .g2.pinned:not(.g2-glow) .g2-short { opacity: 0.35; }
+body.place-arriving #ui .g2.pinned:not(.g2-glow) .g2-short { display: none; }
