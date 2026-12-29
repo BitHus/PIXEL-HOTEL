@@ -111,7 +111,7 @@ import { setupVisitors3d } from './visitors3d.ts';
 import { moneyFly } from '../fx/moneyFly3d.ts';
 import { loadPrefs } from '../../api/prefs.ts';
 import { flyCarryArc } from './carryArc3d.ts';
-import { autoCarryOn, autoCarryTarget, rescueGuest, secondStopHint, spareTrayItem } from './serveLoop.ts';
+import { autoCarryOn, autoCarryTarget, secondStopHint } from './serveLoop.ts';
 import { createPresence } from './presence.ts';
 import { pourArrived } from './pourArrive.ts';
 import { reducedMotion, U } from '../kit.ts';
@@ -937,7 +937,6 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     `${perfect ? 'Perfect pour!' : 'Poured.'} ${carried ? 'On its way to the guest.' : 'Now tap the guest who wants it.'}`;
   /** CR7: the tired-of-waiting toast was shown this session. */
   let unhappySaid = false;
-  let previousGuests = store.view.guests;
   /** The pour waiting for its 'tray' event to be carried at once (one-tap carry on). */
   type PendingPour = { guestId: number; perfect: boolean; refillShown?: boolean };
   let pouredFor: PendingPour | null = null;
@@ -1216,8 +1215,6 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     moments.onEvent(e); // D26: a tip drops in the jar
     switch (e.t) {
       case 'guests':
-        // The guest list clears a departing guest's order just before the unhappy event.
-        previousGuests = store.view.guests;
         store.view = { ...store.view, guests: e.guests };
         payNotes.observe(e.guests);
         guests.sync(e.guests);
@@ -1309,18 +1306,10 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         const inTavern = inTavernNow();
         // 27 Dec: nor for a guest whose wait ran out while you were elsewhere and you have only just walked back in.
         if (!inTavern || presence.look(performance.now(), true) < BAR_PATIENCE_WARN_MS) break;
-        const spare = spareTrayItem(e.guestId, { guests: previousGuests, tray: store.view.tray });
-        if (spare) {
-          const name = getMaterialType(spare).name;
-          const next = rescueGuest(spare, store.view, e.guestId);
-          if (next === null) toast(`A guest left. Keep the ${name} for the next one.`);
-          else toast(`A guest left. Someone else wants the ${name}.`, { label: 'Serve it', keepDuringDoubleTap: true, run: () => {
-            if (!inTavernNow()) return;
-            // Whoever waits longest NOW: the one of a moment ago may be served or gone.
-            const now = rescueGuest(spare, store.view, e.guestId);
-            if (now === null) toast('Nobody waits for it now.');
-            else void serveTap(now);
-          } });
+        // CALM SCREEN 30 DEC (owner, serving on the phone): with a mug in hand no lesson and never a button. While other orders wait, the card
+        // that greys away says it (and the next guest who wants the mug turns green by itself); else one short line.
+        if (store.view.tray.length > 0) {
+          toast('A guest left.', undefined, 'echo');
           break;
         }
         // CR7 (cold reader 8 Dec): a guest who leaves unserved says so (always while the tavern is new, then once a session).

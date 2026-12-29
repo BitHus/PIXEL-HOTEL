@@ -2,22 +2,8 @@
 // ONE-TAP CARRY (trial, ?autocarry=1 or Settings, default off): the mug just poured for the guest you tapped is carried at once by the
 // EXISTING carry action (GameAPI.carryHeld); no shared rule changes. The carry ARC (the mug flies from the orders chip to the guest),
 // the PERFECT STREAK (a look-only counter by the gauge: the tip does not change). No DOM, no time, no randomness here.
-import { getMaterialType, guestsTrayCanServe, riddleOpen, type Guest, type MaterialId, type TavernState } from '@pixel-hotel/shared';
+import { getMaterialType, guestsTrayCanServe, type Guest, type TavernState } from '@pixel-hotel/shared';
 import type { TableStop } from '../../api/apiShared.ts';
-
-/** Use the departing guest's last visible order and the tray still in hand. */
-export function spareTrayItem(guestId: number, view: Pick<TavernState, 'guests' | 'tray'>): MaterialId | null {
-  const order = view.guests.find(g => g.id === guestId && g.phase === 'order')?.order;
-  if (!order || riddleOpen(order) || !view.tray.some(m => m.item === order.item)) return null;
-  return order.item;
-}
-
-/** SAVE THE ORDER (28 Dec, plan 625 point 8): who else waits for this thing on your tray, the least patient first. An unguessed riddle never tells. */
-export function rescueGuest(item: MaterialId, view: Pick<TavernState, 'guests' | 'tray'>, gone?: number): number | null {
-  const can = new Set(guestsTrayCanServe(view));
-  const waiting = view.guests.filter((g) => g.id !== gone && can.has(g.id) && g.order?.item === item);
-  return waiting.sort((a, b) => a.patienceMs - b.patienceMs || a.id - b.id)[0]?.id ?? null;
-}
 
 /** Suggest the least patient guest among the remaining eligible tables. */
 export function secondStopHint(stops: readonly TableStop[], guests: readonly Guest[]): string | null {

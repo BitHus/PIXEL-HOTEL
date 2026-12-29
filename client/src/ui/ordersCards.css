@@ -7,7 +7,7 @@
      ready = green card that breathes + check (gold star = a perfect pour, it tips), hurry = red card that wiggles now and then;
    - the tray is a wooden TRAY with TRAY_MAX sockets: mugs drop in, empty sockets show the room left; Put back is a small disc;
    - a served card pops (gold check, coin sparks) and folds away; a guest who left fades grey; new cards grow in. Nothing jumps: cards
-     fold their width, the tray always shows while orders do, Grab all / Serve all float above the row.
+     fold their width; Grab all floats above the row while the tray is empty, Serve all is a button IN the tray (30 Dec).
    Sizes match ordersStripLogic.ts (CARD_PITCH 56 = card 50 + gap 6, TRAY_BLOCK_W 180, MORE_BADGE_W 30). Touch: every card 50 x 64
    (plus the 6 px gap), mugs 44 x 44, Put back 44 hit. prefers-reduced-motion: no motion at all (ordersStrip.ts also skips the leave and land steps). */
 
@@ -481,8 +481,8 @@
 #ui .orders-strip.ev .orders-putback::after { content: ''; position: absolute; inset: -7px; }
 #ui .orders-strip.ev .orders-putback:active { transform: scale(0.94); }
 
-/* ---- Grab all / Serve all float above the row (no width, no jump) ---- */
-#ui .orders-strip.ev .orders-bulk:not([hidden]) {
+/* ---- Grab all floats above the row (no width, no jump); Serve all is the tray's own button ---- */
+#ui .orders-strip.ev .orders-bulk.grab-all:not([hidden]) {
   position: absolute;
   bottom: calc(100% + 10px);
   min-height: 34px;
@@ -497,8 +497,28 @@
   animation: orders-card-pop 0.3s ease-out both;
 }
 #ui .orders-strip.ev .orders-bulk.grab-all { left: 0; }
-#ui .orders-strip.ev .orders-bulk.serve-all { right: 0; --ring: #3e8948; background: linear-gradient(180deg, #b8f08a 0%, #63c74d 100%); box-shadow: inset 0 2px 0 rgba(246, 255, 224, 0.8), inset 0 0 0 2px #3e8948, 0 0 0 1px #181425, 0 2px 0 #1f4a2a; }
-#ui .orders-strip.ev .orders-bulk::after { inset: -5px -2px; }
+/* The size of one mug place, where Put back stands otherwise: the tray never grows (ordersStripLogic trayBlockWidth). */
+#ui .orders-strip.ev .orders-bulk.serve-all:not([hidden]) {
+  flex: none;
+  width: 46px;
+  height: 44px;
+  min-height: 44px;
+  margin: 0 0 0 2px;
+  padding: 0;
+  white-space: normal;
+  border: 0;
+  border-radius: 16px;
+  font: 13px/14px var(--font), sans-serif;
+  color: #14240f;
+  background: linear-gradient(180deg, #b8f08a 0%, #63c74d 100%);
+  box-shadow: inset 0 2px 0 rgba(246, 255, 224, 0.8), inset 0 0 0 2px #3e8948, 0 0 0 1px #181425, 0 2px 0 #1f4a2a;
+  animation: orders-card-pop 0.3s ease-out both;
+}
+#ui .orders-strip.ev .orders-bulk.serve-all:active { transform: scale(0.95); }
+#ui .orders-strip.ev .orders-bulk.serve-all::after { inset: -5px 0; }
+/* ONE TEXT AT A TIME (30 Dec): while a message shows, the speaking card is quiet (its colour still says ready). */
+#ui.toast-lane .orders-strip.ev .orders-chip .orders-verb:not([hidden]) { visibility: hidden; }
+#ui .orders-strip.ev .orders-bulk.grab-all::after { inset: -5px -2px; }
 
 /* ---- motion ---- */
 @keyframes orders-card-in {
@@ -569,16 +589,13 @@
   #ui .orders-strip.ev .orders-chip[data-state='pouring']::after { background-position: 0 70%, 0 0; }
 }
 
-/* TESTER 9 DEC T3: Grab all / Serve all float 10 px above the row (34 px tall): while one shows, a toast over the row moves up by that
+/* TESTER 9 DEC T3: Grab all floats 10 px above the row (34 px tall): while it shows, a toast over the row moves up by that
    lane, so 'Perfect pour! Now tap the guest who wants it.' is never cut off under the button. */
 #ui:has(.orders-strip.ev:not([hidden]) .orders-chip:not(.leaving) .orders-verb:not([hidden])) {
   --orders-next-h: 20px;
 }
 #ui:has(.orders-strip.ev:not([hidden])):not(:has(.panel:not([hidden]):not(.panel-leaving))) .toast {
   margin-bottom: var(--orders-next-h, 0px);
-}
-#ui:has(.orders-strip.ev:not([hidden]) .serve-all:not([hidden])):not(:has(.panel:not([hidden]):not(.panel-leaving))) .toast {
-  margin-bottom: 48px;
 }
 #ui:has(.orders-strip.ev:not([hidden]) .grab-all:not([hidden])):not(:has(.panel:not([hidden]):not(.panel-leaving))) .toast {
   margin-bottom: calc(48px + var(--orders-next-h, 0px));

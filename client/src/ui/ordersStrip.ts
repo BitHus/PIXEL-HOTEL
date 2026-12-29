@@ -77,7 +77,6 @@ export function createOrdersStrip(
     h.onPutBack();
   });
   // OA-11: the tray is a small pill of icons (no title); 'Put back' is a small button inside it.
-  trayEl.append(trayIcons, putBack);
   // TF-7: Grab all (queues one pour per open order of the most urgent item) and Serve all (one tour with the whole tray).
   const bulk = (cls: string, text: string, title: string, on: (() => void) | undefined): HTMLButtonElement => {
     const b = el('button', `orders-bulk ${cls}`, text);
@@ -94,7 +93,10 @@ export function createOrdersStrip(
   const serveBtn = bulk('serve-all', 'Serve all', 'Walk one tour and serve every order the tray can', h.onServeAll);
   const moreEl = el('span', 'orders-more');
   moreEl.hidden = true;
-  root.append(chipsEl, moreEl, grabBtn, serveBtn, trayEl);
+  // CALM SCREEN 30 DEC (owner, on the phone: 'that is really far too much'): the tray is the ONE carry control. Serve all lives in it, in the
+  // place of Put back, only while it can serve two or more; Grab all waits until the tray is empty again.
+  trayEl.append(trayIcons, putBack, serveBtn);
+  root.append(chipsEl, moreEl, grabBtn, trayEl);
   const CHIP_CAP: Record<string, number> = { phone: 4, tablet: 5, desktop: 6 };
   const shown = new Map<number, { button: HTMLButtonElement; img: HTMLImageElement; bar: HTMLElement; badge: HTMLElement; verb: HTMLElement; needs: HTMLElement; needsKey: string; item: MaterialId; state: OrderChip['state'] }>();
   const reduced = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -136,7 +138,7 @@ export function createOrdersStrip(
       root.classList.toggle('learn', learning);
       lastChips = allChips;
       root.hidden = allChips.length === 0 && tray.length === 0;
-      grabBtn.hidden = !showGrabAll(allChips, max - tray.length);
+      grabBtn.hidden = !showGrabAll(allChips, tray.length);
       serveBtn.hidden = !showServeAll(allChips);
       setH();
       // OA-11: the chips that fit (the least patient first); the rest is a +N badge.
@@ -267,7 +269,7 @@ export function createOrdersStrip(
         // SERVE 17 DEC: the everyday cards wear one short state word each (Pour / Going / Hold / Serve), the next ready one 'Next'.
         // CALM SCREEN 20 DEC: the everyday row has ONE speaking card (the next to serve, else the first) saying what a tap does
         // ('Tap to pour' / 'Tap to serve' / 'Hold to pour'); the other cards wear no word.
-        let verbText = learning && learn ? chipVerb(c, learn.name(c.item), chips, refill) : c === leadChip(chips, next) ? chipLeadWord(c, refill) : '';
+        let verbText = learning && learn ? chipVerb(c, learn.name(c.item), chips, refill) : serveBtn.hidden && c === leadChip(chips, next) ? chipLeadWord(c, refill) : ''; // Serve all speaks for them
         if (learning && c === next) verbText = matching ? MATCHING_NEXT : `Next · ${verbText}`;
         if (following && learn) {
           const who = chips.length === 1 ? `Next guest · ${learn.name(c.item)}` : 'Next guest';
@@ -313,7 +315,7 @@ export function createOrdersStrip(
       trayEl.hidden = tray.length === 0;
       trayEl.classList.toggle('empty', tray.length === 0);
       trayEl.classList.toggle('full', tray.length >= max);
-      putBack.hidden = tray.length === 0;
+      putBack.hidden = tray.length === 0 || !serveBtn.hidden;
       trayEl.dataset.count = `${tray.length}/${max}`;
       // Tester 18 Dec (412 wide, 4+ orders: the first card cut at x 0): a safety net under the sum above. Still past an edge on a phone =
       // one card fewer from the next sync on (until the number of orders changes). A card that is folding away does not count.
