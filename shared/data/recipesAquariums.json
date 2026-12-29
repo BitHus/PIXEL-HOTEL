@@ -1,6 +1,6 @@
 [
-  {"id":"fish_bowl","makes":"fish_bowl","makesKind":"furniture","station":"order","inputs":{"glass_bottle":1,"wood":4,"sea_kelp":1}},
+  {"id":"fish_bowl","makes":"fish_bowl","makesKind":"furniture","station":"order","inputs":{"glass_bottle":1,"wood":4,"shell":1}},
   {"id":"porthole_tank","makes":"porthole_tank","makesKind":"furniture","station":"order","inputs":{"glass_bottle":2,"driftwood":6,"copper_bar":3}},
   {"id":"column_tank","makes":"column_tank","makesKind":"furniture","station":"order","inputs":{"glass_bottle":4,"stone":8,"iron_bar":1}},
-  {"id":"long_tank","makes":"long_tank","makesKind":"furniture","station":"order","inputs":{"glass_bottle":8,"planks":8,"iron_bar":2,"shell":3,"sea_kelp":4}}
+  {"id":"long_tank","makes":"long_tank","makesKind":"furniture","station":"order","inputs":{"glass_bottle":8,"planks":8,"iron_bar":2,"shell":6}}
 ]

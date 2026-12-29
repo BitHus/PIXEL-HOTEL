@@ -18,11 +18,11 @@ export interface AquariumSpec {
 }
 /** Every furniture type that shows your fish. */
 export const AQUARIUMS: Readonly<Record<string, AquariumSpec>> = {
-  fish_tank: { box: { hx: 0.205, hy: 0.09, hz: 0.085, cy: 0.46 }, fish: 3, scale: 1.15 },
+  fish_tank: { box: { hx: 0.205, hy: 0.09, hz: 0.078, cy: 0.46 }, fish: 3, scale: 1.15 },
   fish_bowl: { box: { hx: 0.075, hy: 0.045, hz: 0.045, cy: 0.755 }, fish: 1, scale: 0.88 },
   column_tank: { box: { hx: 0.07, hy: 0.36, hz: 0.055, cy: 0.98 }, fish: 3, scale: 0.95 },
-  porthole_tank: { box: { hx: 0.17, hy: 0.08, hz: 0.012, cy: 0.805 }, z: 0.125, fish: 2, scale: 0.9 },
-  long_tank: { box: { hx: 0.66, hy: 0.1, hz: 0.09, cy: 0.69 }, fish: 5, scale: 1.2 },
+  porthole_tank: { box: { hx: 0.17, hy: 0.08, hz: 0.012, cy: 0.805 }, z: 0.168, fish: 2, scale: 0.9 },
+  long_tank: { box: { hx: 0.66, hy: 0.1, hz: 0.078, cy: 0.69 }, fish: 5, scale: 1.2 },
 };
 export const AQUARIUM_IDS: readonly string[] = Object.keys(AQUARIUMS);
 
@@ -58,7 +58,7 @@ function moving<M extends THREE.Material>(m: M, code: string, key: string): M {
 export function aquariumMaterials(map: THREE.Texture | null): { wood: THREE.Material; inside: THREE.Material; water: THREE.Material } {
   return {
     wood: new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.78 }),
-    inside: moving(new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.9, side: THREE.DoubleSide, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.12 }), WAVE, 'aquarium-in1'),
+    inside: moving(new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.9, side: THREE.DoubleSide, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.16 }), WAVE, 'aquarium-in1'),
     water: moving(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }), WATER, 'aquarium-water1'),
   };
 }
