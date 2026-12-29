@@ -2,15 +2,12 @@
 // never a spread), so nothing private can ride along: no wallet, inventory, bag, hotbar, ledger, tavern state, run, quests, other rooms,
 // account or player ids. Only what is needed to DRAW the room: floor, walls, placed furniture, blocks, plants, the owner's look and display name.
 
-import { BUILD_CELL, cleanDisplayName, createRoom, DISPLAY_NAME_MAX, publicNameAllowed, roomScore, showKindOf, stairFacing, viewHanging, viewLevel, viewShown, type AvatarLook, type RoomView, type RoomViewItem, type RoomViewPlant, type GameState, type Room, type RoomKind } from '@pixel-hotel/shared';
+import { BUILD_CELL, cleanDisplayName, createRoom, DISPLAY_NAME_MAX, publicNameAllowed, ROOM_VIEW_VERSION, roomScore, showKindOf, stairFacing, viewHanging, viewLevel, viewShown, type AvatarLook, type GameState, type Room, type RoomKind, type RoomView, type RoomViewItem, type RoomViewPlant } from '@pixel-hotel/shared';
 
-/** Bump when the shape below changes. */
-export const ROOM_VIEW_VERSION = 1;
+export { ROOM_VIEW_VERSION, type RoomView, type RoomViewItem, type RoomViewPlant };
 
 /** The room kinds a visitor may see (PLAN-ONLINE decision 4: OWNER 19 Nov: hotel room only for now, garden and public spaces later, never the tavern). */
 export const VISITABLE_KINDS: readonly RoomKind[] = ['hotel']; // owner 19 Nov: online = hotel room, garden (TBD), public spaces; never the tavern
-
-export type { RoomView, RoomViewItem, RoomViewPlant } from '@pixel-hotel/shared';
 
 /** S2 (audit 27 Dec): pieces in one view at most (the largest suite has 468 floor cells). */
 export const VIEW_ITEMS_MAX = 1500;

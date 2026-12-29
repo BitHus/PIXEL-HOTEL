@@ -905,13 +905,14 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   }
   // GH-NEXT (Grand Hotel, public rooms): seen looking south the stones ran to the rim over dark grass and read as a STAIRCASE IN THE SKY.
   // There they lie on a dirt bed and stop well inside the island, ending in a few tufts.
-  const pathEnd = isPublicRoomId(room.id) ? Math.min(radius - 2.6, doorZ + 3.1 - cz) : radius - 0.5;
+  const shortPath = isPublicRoomId(room.id) && !isHomeRoom(room);
+  const pathEnd = shortPath ? Math.min(radius - 2.6, doorZ + 3.1 - cz) : radius - 0.5;
   let lastStone = doorZ;
   for (let z = doorZ + 0.7; !cellar && !yard && Math.hypot(0, z - cz) < pathEnd; z += 0.75) {
     box(outside, 1.1 + rnd() * 0.3, 0.08, 0.55, 'tan', doorCx + (rnd() - 0.5) * 0.35, 0, z).castShadow = false;
     lastStone = z;
   }
-  if (isPublicRoomId(room.id) && lastStone > doorZ) {
+  if (shortPath && lastStone > doorZ) {
     const len = lastStone - doorZ + 0.2;
     box(outside, 1.9, 0.03, len, 'clay', doorCx, -0.005, doorZ + len / 2, 0).castShadow = false;
     for (const [dx, dz] of [[-0.75, 0.25], [0.7, 0.05], [-0.25, 0.55], [0.35, 0.6]] as const) {

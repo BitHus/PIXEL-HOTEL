@@ -3,7 +3,7 @@
 // down to the cellar) with three chevrons that light one after another TOWARD the door (a calm 1.2 s wave). The sign is the shape (chevrons +
 // glow), not the colour (colour blind safe). Look only: no rule, no tap target (door intent stays doorIntent.ts / places3d.ts).
 // Pure parts here (which place a door leads to, its colour, the wave); doorMats3d.ts draws them.
-import { CASTLE_ROOM_ID, isPublicRoomId, type InnDoorId, type PaletteName, type Room } from '@pixel-hotel/shared';
+import { CASTLE_ROOM_ID, isPublicRoomId, VISIT_ROOM_ID, type InnDoorId, type PaletteName, type Room } from '@pixel-hotel/shared';
 
 /** Where a doorway leads, as the player reads it. */
 /** DOORS D5 (18 Dec): 'hall' = the square's castle gate into the great hall, 'mine' / 'crypt' = the ways down on your land. */
@@ -42,6 +42,7 @@ export const DOOR_GLOW: Record<DoorPlace, PaletteName> = {
 export function frontPlace(room: Pick<Room, 'id' | 'kind'>, park = false): DoorPlace | null {
   if (room.id === CASTLE_ROOM_ID) return 'square';
   if (room.kind === 'lakeside') return park ? 'square' : null;
+  if (room.id === VISIT_ROOM_ID && room.kind === 'hotel') return 'suite';
   if (isPublicRoomId(room.id)) return null;
   return room.kind === 'shop' ? 'square' : room.kind === 'hotel' ? 'landing' : null;
 }
