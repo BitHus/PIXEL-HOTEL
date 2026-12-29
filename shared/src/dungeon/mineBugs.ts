@@ -7,7 +7,7 @@
 import {
   BUG_CALM_SPEED, BUG_CATCH_PX, BUG_CIRCLE_PX, BUG_CRAWL_SPEED, BUG_CREEP_MS, BUG_CREEP_SPEED, BUG_DASH_MS, BUG_DASH_SPEED, BUG_FLY_MS, BUG_IN_ROCK_SHARE, BUG_LAND_MS, BUG_LEAD_PX, BUG_LEAD_SPEED,
   BUG_REST_MS, BUG_ROUND_MS, BUG_RUSTLE_PX, BUG_SHY_PX, BUG_SHY_REST_MS, BUG_UNDER_MS, BUG_UP_MS, BUGS_PER_FLOOR_MIN, CALM_SPAWN_CLEAR, CATCH_CALM_PX, CATCH_WALK_SPEED, DUNGEON_TICK_MS, GREAT_STONE_AT,
-  GREAT_STONE_BUGS, MOTH_NEAR_PX, MOTH_SEES_PX, MOTH_SPEED, type EnemyKind,
+  GREAT_STONE_BUGS, GREAT_STONE_HITS, MOTH_NEAR_PX, MOTH_SEES_PX, MOTH_SPEED, type EnemyKind,
 } from '../config.ts';
 import { BUG_TYPES, getBug, type BugId } from '../bugTypes.ts';
 import { cellAt, findPath, isCellFree, type NavGrid } from '../nav.ts';
@@ -110,8 +110,15 @@ const cellPoint = (map: Pick<DungeonMap, 'cols'>, cell: number): Point => blockC
 export function calmRun(run: DungeonRun): DungeonRun {
   if (run.place !== 'mine' || !run.dig?.cave || run.dig.bugs) return run;
   const c = calmFloor({ map: run.map, enemies: run.enemies, dig: run.dig }, run.seed, run.dig.depth, { rocks: new Set(Object.keys(run.dig.hits).map(Number)) });
+  // The fight you were in goes on where it was: the warden's lost hp are hits in the stone, and helpers it already called do not come again.
+  const g = run.dig.guardian;
+  const w = g && run.enemies.find((e) => e.id === g.id);
+  const hits = w && w.maxHp > 0 ? Math.floor(Math.max(0, 1 - w.hp / w.maxHp) * GREAT_STONE_HITS) : 0;
+  const dig: DigState = c.dig.great && g
+    ? { ...c.dig, great: { ...c.dig.great, stage: g.phase === 3 ? 2 : g.phase === 2 ? 1 : 0 }, hits: hits > 0 ? { ...c.dig.hits, [c.dig.great.cell]: Math.min(hits, GREAT_STONE_HITS - 1) } : c.dig.hits }
+    : c.dig;
   const { attackHold: _hold, roll: _roll, ...player } = run.player;
-  return { ...run, calm: true, enemies: [], dig: c.dig, player: { ...player, targetEnemyId: null, pendingHit: false } };
+  return { ...run, calm: true, enemies: [], dig, player: { ...player, targetEnemyId: null, pendingHit: false } };
 }
 
 /** The great stone still on the ladder of this floor, or undefined. */
@@ -144,6 +151,11 @@ export function catchInput(r: DungeonRun, id: number): boolean {
   if (!b || b.node !== undefined) return false;
   Object.assign(r.player, { targetBug: id, targetDig: null, pendingDig: false, path: [] });
   return true;
+}
+
+/** The net left the hand: the catch is off and you stop where you are (GameAPI, before every step; the run itself does not know the hand). */
+export function dropCatch(run: DungeonRun): DungeonRun {
+  return run.player.targetBug == null ? run : { ...run, player: { ...run.player, targetBug: null, path: [] } };
 }
 
 /** Before the player walks: the way to the insect (found again when it has moved off the end of the way). */

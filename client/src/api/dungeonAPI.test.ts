@@ -64,6 +64,28 @@ describe('mine pouches (surprise ladder V3)', () => {
   });
 });
 
+describe('the insect net (the calm mine)', () => {
+  it('swapping the net away on the way to an insect ends the catch; with the net in the hand it is netted', async () => {
+    for (const swap of [true, false]) {
+      const cave = newCaveRun({ seed: 4, xp: 0, gear: [], potions: 0, calm: true });
+      const at = blockCenter(3, 3);
+      const bug = { ...cave.dig!.bugs![0]!, id: 1, kind: 'stone_woodlouse' as const, x: at.x + 90, y: at.y, act: 'rest' as const, ms: 60_000 };
+      delete bug.node;
+      const base = stateWith(100);
+      const hold = (hand: 'net' | 'pickaxe') => ({ ...base.player.equipped!, hand });
+      const { api } = open({ ...base, run: { ...cave, map: openMap(), player: { ...cave.player, x: at.x, y: at.y }, dig: { ...cave.dig!, kinds: openMap().blocks.map(() => '' as const), hazards: [], bugs: [bug] } }, player: { ...base.player, gear: [...base.player.gear, 'basic_net'], equipped: hold('net') } });
+      await api.dungeonResume();
+      expect((await api.dungeonInput({ t: 'catch', id: 1 }))!.run.player.targetBug).toBe(1);
+      await api.dungeonAdvance(100);
+      if (swap) await api.holdTool('pickaxe');
+      const { run: after } = (await api.dungeonAdvance(4000))!;
+      expect(after.bugs?.stone_woodlouse ?? 0).toBe(swap ? 0 : 1);
+      expect(after.player.targetBug ?? null).toBeNull();
+      expect(after.dig!.bugs).toHaveLength(swap ? 1 : 0);
+    }
+  });
+});
+
 describe('run chest (surprise ladder V4)', () => {
   it('leaving pays one chest home, saved with the bank and reported once; the first is bronze', async () => {
     const { api, storage } = open(stateWith(100, { run: handRun({ status: 'exit_choice' }) }));
