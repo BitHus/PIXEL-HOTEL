@@ -1,3 +1,4 @@
+- 29 Dec (local). Sync now tells you when this device is out of storage, instead of saying all is saved. Sliding over a drink no longer starts a brew, and a second finger on the hand button no longer stops your chopping.
 - 29 Dec (local). The castle and the town walls are new: rounded stones that run on from wall to tower, big arches, a water gate over the canal, two wall towers and slate roofs in steps. Everything joins up from every side.
 - 29 Dec (local). The server now makes a checked backup before every update, and a backup can be put back safely without losing the old data.
 - 29 Dec (local). Playing on two devices is safer: one device can no longer quietly replace the newer progress of the other. If both played on, the game asks which one to keep.
