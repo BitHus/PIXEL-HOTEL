@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createNextPlace, PLACE_WAIT_MS, quietMoment } from './lazyCode.ts';
+import { createNextPlace, placeCode, PLACE_WAIT_MS, quietMoment } from './lazyCode.ts';
 
 const log: string[] = [];
 afterEach(() => {
@@ -37,26 +37,26 @@ describe('only the likely next place comes in ahead', () => {
     };
     const next = createNextPlace(
       { inTavern: () => w.inTavern, nearFrontDoor: () => w.nearDoor, quiet: async () => void log.push('quiet') },
-      { town: place('town'), land: place('land') }, () => void log.push('faces'),
+      { town: place('town') },
     );
     return { w, next };
   }
 
-  it('the land with its block faces from the tavern; the town only after the next way in', async () => {
+  it('staying in the tavern or coming back through it fetches no place', async () => {
     const { w, next } = world();
     next.tick(0);
     expect(log).toEqual([]); // nothing before the first picture
     await next.start();
-    expect(log).toEqual(['quiet', 'land', 'quiet', 'faces']);
+    expect(log).toEqual(['quiet']);
     for (let t = 0; t < 60_000; t += 100) next.tick(t);
     await settle();
-    expect(log).toHaveLength(4); // staying in the tavern fetches nothing more
+    expect(log).toHaveLength(1); // staying in the tavern fetches nothing more
     w.inTavern = false;
     next.tick(60_000);
     w.inTavern = true;
     next.tick(60_100);
     await settle();
-    expect(log.slice(4)).toEqual(['quiet', 'town']);
+    expect(log).toEqual(['quiet']);
   });
 
   it('near the front door the town comes at once, and once', async () => {
@@ -72,23 +72,23 @@ describe('only the likely next place comes in ahead', () => {
     expect(log).toEqual(['town']);
   });
 
-  it('a start on the square fetches nothing until the player comes home', async () => {
+  it('a start on the square fetches nothing even on returning home', async () => {
     const { w, next } = world(false);
     await next.start();
     expect(log).toEqual(['quiet']);
     w.inTavern = true;
     next.tick(1);
     await settle();
-    expect(log).toEqual(['quiet', 'quiet', 'land', 'quiet', 'faces']);
+    expect(log).toEqual(['quiet']);
   });
 
-  it('no line: nothing breaks, near the door it is asked again after a while, and coming home asks for the land again', async () => {
+  it('no line: nothing breaks, near the door it is asked again after a while, and a successful retry sticks', async () => {
     const { w, next } = world();
     w.noLine = true;
     await next.start();
     w.nearDoor = true;
     log.length = 0;
-    for (let t = 0; t < 10_001; t += 100) next.tick(t);
+    for (let t = 0; t < 10_001; t += 100) { next.tick(t); await settle(); }
     await settle();
     expect(log).toEqual(['town', 'town', 'town']);
     w.nearDoor = w.inTavern = false;
@@ -97,7 +97,19 @@ describe('only the likely next place comes in ahead', () => {
     w.inTavern = true;
     log.length = 0;
     next.tick(20_100);
+    w.nearDoor = true;
+    next.tick(20_200);
     await settle();
-    expect(log).toEqual(['quiet', 'land', 'quiet', 'faces']);
+    next.tick(30_000);
+    expect(log).toEqual(['town']);
   });
+});
+
+vi.mock('../blocks/faceAtlas.ts', () => ({ loadFaceSheet: () => log.push('faces') }));
+vi.mock('../realm/realmPart3d.ts', () => ({ setupRealm3d: () => {} }));
+
+it('starts the block sheet with the land request from the door or map', async () => {
+  const land = placeCode.land();
+  expect(log).toEqual(['faces']);
+  expect((await land).setupRealm3d).toBeDefined();
 });

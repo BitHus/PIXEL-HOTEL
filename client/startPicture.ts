@@ -13,13 +13,13 @@ const box = (p: Place, top: string): string => `left:calc(50% + ${p.x} * var(--u
 /** The same framing as title3d.ts fit(): px per world unit, for the tall and the wide picture. */
 const unit = (vh: string): string => `#boot-splash{--u:min(100vw / 4.8, 78${vh} / 6.3)}@media (min-aspect-ratio:5/4){#boot-splash{--u:min(100${vh} / 5.6, 100vw / 9.6)}}`;
 
-/** Fills the two marks in three.html: the phone's picture before the splash, the wide ones after it (a phone paints before they are in). */
+/** Fills the two marks in three.html: the phone picture and the season for the wide CSS images. */
 export function posterHtml(html: string, assets: string): string {
   const at = JSON.parse(readFileSync(resolve(assets, 'title/poster.json'), 'utf8')) as PosterPlaces;
   const pic = (name: string): string => data(resolve(assets, 'title', name));
   const places = `@media (min-aspect-ratio:5/4){#boot-splash{--title-x:calc(50% + ${at.wideLogo.x} * var(--u));--title-y:calc(50vh + ${at.wideLogo.y} * var(--u))}.start-pic{${box(at.wide, '50%')}}}`;
   const tall = `<style>:root{--title-night:${data(resolve(assets, 'ui/painted/title_night.webp'))}}${unit('vh')}@supports (height:1dvh){${unit('dvh')}}.start-pic{${box(at.stage, '45%')};--stage:${pic('poster_stage.webp')}}${places}</style>`;
-  const wide = `<script>{const m=new Date().getMonth();document.documentElement.classList.toggle('snow-month',m===11||m<2)}</script><style>@media (min-aspect-ratio:5/4){.start-pic{--wide-small:${pic('poster_wide_small.webp')}}.snow-month .start-pic{--wide-small:${pic('poster_wide_snow_small.webp')}}}</style>`;
+  const wide = `<script>{const m=new Date().getMonth();document.documentElement.classList.toggle('snow-month',m===11||m<2)}</script>`;
   return html.replace('<!--start-picture-->', () => tall).replace('<!--start-picture-wide-->', () => wide);
 }
 

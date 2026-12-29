@@ -50,6 +50,7 @@ import { installSmoothIcons } from '../ui/smoothIcons.ts';
 import '../ui/smoothIcons.css';
 import { installThumbs3d } from './thumbs/installThumbs3d.ts';
 import { installSharpIcons } from '../ui/sharpIcon.ts';
+import { servingView } from './core/servingView.ts';
 import { setupFirstView3d } from './core/firstView3d.ts';
 import { startFrameLoop3d } from './core/frameLoop3d.ts';
 import { freeArea } from './core/freeArea.ts';
@@ -84,7 +85,7 @@ import { setupBedchamberLife3d } from './room/bedchamberLife3d.ts';
 import { setupInteractive3d } from './room/interactive3d.ts';
 import { StationWork3d, townSparks } from './room/stationWork3d.ts';
 import { REALM_DOOR_ID, WORLD_MODE_KEY, landDoorOn, nearRealmDoor, worldModeOf } from './game/oneWorld.ts';
-import { setupForge3d } from './station/forge3d.ts';
+import { lazyForge } from './station/lazyForge.ts';
 import { setupProgress3d, type Progress3d } from './game/progress3d.ts';
 import { setupRoomDrops3d } from './game/roomDrops3d.ts';
 import { setupRooms3d } from './game/rooms3d.ts';
@@ -114,8 +115,8 @@ import type { Realm3d } from './realm/realm3d.ts';
 import { setupDowsing3d } from './game/dowsing3d.ts';
 import { setupPlacedMark3d } from './game/placedMark3d.ts';
 import { RoomView3d } from './room/roomView.ts';
-import { loadPlaygroundFurniture, onPlaygroundFurniture, PLAYGROUND_IDS } from './models/playgroundFurniture.ts';
-import { loadShowpiece, onShowpiece, SHOWPIECE_IDS } from './models/showpieces.ts';
+import { onPlaygroundFurniture } from './models/playgroundFurniture.ts';
+import { onShowpiece } from './models/showpieces.ts';
 import { runTitle3d, titleGone, titleStay } from './title/title3d.ts';
 import { playArrival3d } from './title/arrival3d.ts';
 import { registerShapeWorld, registerWorld } from './world.ts';
@@ -140,8 +141,6 @@ const e2eAll = (): boolean => {
 
 /** The square may take this long to come at a start; then the tavern is shown (the square follows as soon as it can), ms. */
 const SQUARE_WAIT_MS = 20_000;
-/** A slow line keeps the first picture back this long at most for the shape of a late piece; then its older model stands in (ms). */
-const LATE_FURNITURE_MS = 6000;
 /** The first quiet seconds are for the places and pictures that come in behind the start. */
 const PREBUILD_START_MS = 3000;
 
@@ -199,12 +198,7 @@ async function start(): Promise<void> {
   api.pickupFilter = loadPrefs(storage3d).pickup; // PICKUP FILTER: the device setting (Settings: Pick up)
   const { room, items, avatars } = game.room;
 
-  // FIRST LOAD 5: a player who owns one of the late pieces sees it at once: its shape comes in now, and a tavern that has one waits for it.
-  const latePieces = items.filter((i) => PLAYGROUND_IDS.has(i.typeId) || SHOWPIECE_IDS.has(i.typeId));
-  const lateFurniture = latePieces.length
-    ? Promise.all([...new Set(latePieces.map((i) => i.typeId))].map((id) => (PLAYGROUND_IDS.has(id) ? loadPlaygroundFurniture() : loadShowpiece(id)).catch(() => undefined)))
-    : null;
-  if (lateFurniture && !squareFirst && latePieces.some((i) => i.roomId === room.id)) await Promise.race([lateFurniture, new Promise((ok) => setTimeout(ok, LATE_FURNITURE_MS))]);
+  // RoomView draws stand-ins immediately and requests only the models it needs.
   performance.mark('pb-stage');
   const stage = createStage(host, new THREE.Vector3(room.w / U / 2, 0.6, room.h / U / 2));
   addLamps(stage, room.w / U, room.h / U);
@@ -363,7 +357,7 @@ async function start(): Promise<void> {
   /** The player level (the mine's Worlds card gate). */
   let level = 1;
   /** SLOT + BAG at the smith's anvil (station/forge3d.ts), made after the progress screens. */
-  let forge: ReturnType<typeof setupForge3d> | null = null;
+  let forge: ReturnType<typeof lazyForge> | null = null;
   // R21-HB-E SHOW ME (game/placedMark3d.ts): the bag's search points at a thing that stands in this room.
   const placedMark = setupPlacedMark3d({ scene: stage.scene, ui, view, rig, avatar: () => me.c.root.position, bagOwnsView: () => bagOwnsView(ui, rig) });
   // THE BAG AND THE CATALOG (game/bag3d.ts): hotbar, bag drawer, catalog.
@@ -505,7 +499,7 @@ async function start(): Promise<void> {
   const names = setupNameplates3d({
     scene: stage.scene, camera: rig.camera, api, storage: storage3d, roomId: () => view.room.id,
     own: () => ({ x: me.c.root.position.x, z: me.c.root.position.z }),
-    away: () => mine.active || crypt.active || realm.active || panels.open === 'forge' || forge?.scene.on === true || panels.open === 'stash' || panels.open === 'taps' || panels.open === 'casks', // no name through a station's slots
+    away: () => mine.active || crypt.active || realm.active || panels.open === 'forge' || forge?.scene?.on === true || panels.open === 'stash' || panels.open === 'taps' || panels.open === 'casks', // no name through a station's slots
     viewH: () => stage.canvas.clientHeight || innerHeight,
   });
   chatBus.on((l) => { if (l.who) names.plates.noteSaid(l.who, performance.now()); });
@@ -514,7 +508,7 @@ async function start(): Promise<void> {
   addOldHandSetting({ api, menu: hud.menu, ui, toast });
   addRenameRow3d({ api, menu: hud.menu, ui, toast, name: (await api.getPlayer()).name });
   let placesIn = (): void => {};
-  /** The first place stands and the likely next one's code is in: the offline worker may fetch the whole game now. */
+  /** The first place stands and the browser has had a quiet moment: the offline worker may fetch the whole game now. */
   const firstShown = new Promise<void>((done) => (placesIn = done));
   void firstShown.then(() => window.setTimeout(() => stage.quality.startProbe(), PROBE_START_MS)); // 2.9: only with the Auto flag on
   // A1 INSTALLABLE APP (pwa/pwaClient.ts): the service worker (production only), the 'New version' chip, Settings > App rows.
@@ -646,7 +640,7 @@ async function start(): Promise<void> {
       open: inventory.drawer.isOpen,
     }),
   });
-  forge = setupForge3d({
+  forge = lazyForge({
     api, ui, panels, me, scene: stage.scene, toScreen,
     here: () => (places.square()?.inSquare ?? false) && !places.away(),
     bagChanged: () => {
@@ -654,7 +648,7 @@ async function start(): Promise<void> {
       void tavern.store.refresh();
     },
     gear: () => progress?.openForge(),
-  });
+  }, toast);
   const startBar = setupStartBar3d({
     api, ui, panels, toast, storage: storage3d, menu: hud.menu,
     room: () => view.room,
@@ -819,14 +813,13 @@ async function start(): Promise<void> {
   if ((window as { __ph3d?: object }).__ph3d) Object.assign((window as unknown as { __ph3d: object }).__ph3d, { dowsing });
   // THE ONE FRAME LOOP (core/frameLoop3d.ts): the guides tick in it too (no extra animation loops or intervals).
   const bagLift = bagLiftTick(ui, rig, () => me.c.root.position); // T15-6: the avatar stays above the hotbar while the bag is open
-  /** The nearest guest who waits for what is in the player's hands, while the view is free to come closer (firstView3d.ts serving). */
-  const mugFor = (): { x: number; y: number } | null => {
-    const v = tavern.store.view;
-    if (v.tray.length === 0 || roomAway() || tavern.closeUp || rig.freeLooking || build.busy || panels.open !== null) return null;
-    const far = (g: { x: number; y: number }): number => Math.hypot(g.x - me.pos.x, g.y - me.pos.y);
-    return v.guests.filter((g) => g.phase === 'order' && v.tray.some((m) => m.item === g.order?.item)).sort((a, b) => far(a) - far(b))[0] ?? null;
+  const serving = servingView();
+  const followOrders = (now: number): void => {
+    const { guests, tray } = tavern.store.view;
+    const free = !roomAway() && !tavern.closeUp && !rig.freeLooking && !build.busy && panels.open === null;
+    first.serving(now, serving.update(guests, tray, free && tray.length ? me.pos : null));
+    first.orders(now, serving.orders, free && !me.c.walking);
   };
-  // FIRST LOAD 6 (game/lazyCode.ts): only the place the player most likely goes to next is fetched ahead.
   const nextPlace = createNextPlace({
     inTavern: () => !roomAway() && places.keyNow() === 'shop',
     nearFrontDoor: () => nearRealmDoor(me.pos, doorPoint(view.room)),
@@ -839,19 +832,18 @@ async function start(): Promise<void> {
     viewFocus: () => lake.focus(),
     fishShot: () => lake.shot(),
     eye: () => (closeEye = forge?.eye(rig.camera) ?? tavern.eye(rig.camera)),
-    eyeGround: () => (forge?.scene.on ? forge.scene.ground() : tavern.eyeGround()),
-    drawEye: (render) => (forge?.scene.on ? forge.scene.draw(stage.scene, render) : tavern.drawEye(render)),
+    eyeGround: () => (forge?.scene?.on ? forge.scene.ground() : tavern.eyeGround()),
+    drawEye: (render) => (forge?.scene?.on ? forge.scene.draw(stage.scene, render) : tavern.drawEye(render)),
     pondHand: () => lake.pond.inHand,
-    ticks: [bagLift, (now) => forge?.tick(now), (now) => nearCue.update(now), () => roomHand.update(), (now) => dog?.tick(now), recipes.tick, (now) => first.serving(now, mugFor()), (now) => first.orders(now, tavern.store.view.guests.filter((g) => g.phase === 'order' && g.order !== null), !roomAway() && !tavern.closeUp && !me.c.walking && !rig.freeLooking && !build.busy && panels.open === null), (now) => placedMark.update(now), usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => stationWork.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, nextPlace.tick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now), (now) => companion?.tick(now), (now) => dowsing.tick(now), (now) => surprise.update(now)],
+    ticks: [bagLift, (now) => forge?.tick(now), (now) => nearCue.update(now), () => roomHand.update(), (now) => dog?.tick(now), recipes.tick, followOrders, (now) => placedMark.update(now), usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => stationWork.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, nextPlace.tick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now), (now) => companion?.tick(now), (now) => dowsing.tick(now), (now) => surprise.update(now)],
   });
   performance.mark('pb-wired');
-  // The first frame is drawn: the title's last picture goes, and the likely next place's code comes in behind it.
+  // The first frame is drawn: the title's last picture goes, and door preloading can start.
   const showFirst = (): void => void requestAnimationFrame(() => requestAnimationFrame(() => {
     titleGone();
     void nextPlace.start().finally(placesIn);
     const warm = (o: THREE.Object3D): void => void stage.renderer.compileAsync(o, rig.camera, stage.scene).catch(() => undefined);
     tavern.warmPour(warm);
-    if (forge) warm(forge.scene.root);
     window.setTimeout(() => (calm = () => !me.c.walking && !realm.walking && !mine.active && !crypt.active && !build.placer.active && !tavern.pour.waiting && !tavern.closeUp && !lake.fishing && !rig.freeLooking), PREBUILD_START_MS);
   }));
   if (squareFirst) {

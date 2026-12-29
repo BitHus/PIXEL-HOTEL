@@ -24,3 +24,15 @@ export function panelRest(size: () => { width: number; height: number } | null, 
     return false;
   };
 }
+
+/** Only the last visual pass can rest. Keep close-ups and the departure photo current. */
+export function roomVisualStep() {
+  let elapsed = 0;
+  return (dt: number, resting: boolean, closeUp: boolean, switching: boolean): number | null => {
+    elapsed += dt;
+    if (resting && !closeUp && !switching) return null;
+    const step = elapsed;
+    elapsed = 0;
+    return step;
+  };
+}

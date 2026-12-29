@@ -30,10 +30,12 @@
     :root[data-size='phone'] #ui .orders-strip[class][class] > * { flex: 0 0 auto; min-width: max-content; }
     /* THE START PICTURE (26 Dec, owner: "you must see something immediately"): the title's own scene as a picture INSIDE this page, on screen
        before any script, style or font has come in; title3d.ts fades the live title in on the same spot. The pictures and the places of
-       .start-pic come from tools/title-poster.mjs, put in by posterPage() in vite.config.ts. Below them: three candle dots where Play will be. */
+       .start-pic come from tools/title-poster.mjs, put in by posterPage() in vite.config.ts. Below them: Play, then three candle dots. */
     html { background: #141a33; }
     #boot-splash { position: fixed; inset: 0; z-index: 150; overflow: hidden; background: #141a33 var(--title-night) 50% 0 / cover no-repeat; pointer-events: none; }
     .start-pic { position: absolute; background: var(--stage) 0 0 / 100% 100% no-repeat; }
+    #boot-play { pointer-events: auto; cursor: pointer; min-width: 200px; justify-content: center; border: 0; border-radius: 999px; background: linear-gradient(#ffcf62, #f8af35, #e28a1e); color: #2a120c; font: bold 32px var(--font, system-ui), sans-serif; box-shadow: 0 0 0 3px #2a120c, 0 0 0 7px #7a4630, 0 10px 0 #2a120c; }
+    #boot-play:disabled, #boot-play:enabled + .title3d-dots { display: none; }
     .title3d-dots { position: absolute; left: 50%; bottom: max(64px, 11vh); height: 64px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; }
     .title3d-dots i { width: 12px; height: 12px; border-radius: 50%; background: #feae34; box-shadow: 0 0 0 2px #181425, 0 0 14px rgba(254, 174, 52, 0.45); opacity: 0.35; animation: boot-dot 1.2s ease-in-out infinite; }
     .title3d-dots i:nth-child(2) { animation-delay: 0.2s; }
@@ -42,9 +44,9 @@
     /* The wide title (WIDE_ASPECT 1.25 in title3d.ts): Play stands under the logo on the left. */
     @media (min-aspect-ratio: 5/4) {
       #boot-splash { background: #141a33; }
-      /* The small picture is in the page; the sharp one is a file and takes over when it is in. */
-      .start-pic { background-image: url('./src/assets/title/poster_wide.webp'), var(--wide-small); }
-      .snow-month .start-pic { background-image: url('./src/assets/title/poster_wide_snow.webp'), var(--wide-small); }
+      /* Only wide screens request the small preview and its sharp replacement. */
+      .start-pic { background-image: url('./src/assets/title/poster_wide.webp'), url('./src/assets/title/poster_wide_small.webp'); }
+      .snow-month .start-pic { background-image: url('./src/assets/title/poster_wide_snow.webp'), url('./src/assets/title/poster_wide_snow_small.webp'); }
       .title3d-dots { left: var(--title-x); top: calc(var(--title-y) + clamp(58px, 14vh, 170px)); bottom: auto; height: clamp(64px, 10vh, 108px); }
     }
     @keyframes boot-dot { 40% { opacity: 1; transform: translateY(-4px); } }
@@ -53,7 +55,12 @@
 </head>
 <body>
   <!--start-picture-->
-  <div id="boot-splash" aria-hidden="true"><div class="start-pic"></div><div class="title3d-dots"><i></i><i></i><i></i></div></div>
+  <div id="boot-splash">
+    <div class="start-pic"></div>
+    <button id="boot-play" type="button" class="title3d-dots">Play</button>
+    <div class="title3d-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+  </div>
+  <script>{const play=document.getElementById('boot-play');play.onclick=()=>{play.disabled=true}}</script>
   <!--start-picture-wide-->
   <div id="game"></div>
   <div id="ui"></div>
