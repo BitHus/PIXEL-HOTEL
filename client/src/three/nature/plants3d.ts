@@ -204,8 +204,16 @@ export function bloomsOn(p: P, x: number, y: number, z: number, r: number, seed:
   f.mesh(p, 'none', 0, 0, 0);
 }
 
+export interface Flower { x: number; y: number; z: number; r: number; colour: PaletteName; /** The way it leans (radians round the y axis). */ away: number }
+/** Open flowers, each where the caller wants it, as one mesh (6 triangles a flower). */
+export function openFlowers(p: P, list: readonly Flower[]): void {
+  const m = new Mass();
+  for (const f of list) fiveStar(m, f.x, f.y, f.z, f.r, col(f.colour), f.away, 0.04);
+  m.mesh(p, 'none', 0, 0, 0);
+}
+
 /** An open flower tilted outward: a five-pointed cup and a gold heart (6 triangles). */
-function fiveStar(m: Mass, x: number, y: number, z: number, r: number, c: THREE.Color, a: number): void {
+function fiveStar(m: Mass, x: number, y: number, z: number, r: number, c: THREE.Color, a: number, pale = 0.25): void {
   const [ca, sa] = [Math.cos(a), Math.sin(a)];
   // Its own plane leans half outward, half up.
   const at = (k: number, rr: number, up: number): [number, number, number] => {
@@ -214,7 +222,7 @@ function fiveStar(m: Mass, x: number, y: number, z: number, r: number, c: THREE.
     return [x + ca * (up * r - u * 0.6) - sa * w, y + u * 0.8 + up * r * 0.8, z + sa * (up * r - u * 0.6) + ca * w];
   };
   const back = [x - ca, y - 1, z - sa] as const;
-  const edge = c.clone().lerp(WHITE, 0.25);
+  const edge = c.clone().lerp(WHITE, pale);
   for (let k = 0; k < 5; k++) facet(m, at(k, 0, 0.02), at(k - 0.42, 1, 0.22), at(k + 0.42, 1, 0.22), c, edge, edge, back, 0);
   facet(m, at(0, 0.34, 0.3), at(1.67, 0.34, 0.3), at(3.33, 0.34, 0.3), col('gold'), col('gold'), col('butter'), back, 0);
 }

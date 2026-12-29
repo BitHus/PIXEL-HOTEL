@@ -44,7 +44,7 @@ function clearTop(id: string, x: number, z: number, half: Point): boolean {
     case 'hunters_table': return inside(1.43, .45) && away(0, 0, .42) && away(-.95, 0, .25) && away(1, .02, .2);
     case 'feast_table': return inside(1.96, .95) && away(-.62, 0, .36) && away(.62, 0, .27) && away(-1.3, 0, .12) && away(1.3, 0, .12);
     case 'glazed_table': return inside(.90, .41);
-    case 'coffin_table': return inside(.78, .25) && away(-.32, 0, .21);
+    case 'coffin_table': return inside(.8, .2);
     case 'table_for_two': return inside(.92, .43) && away(0, 0, .11) && away(0, -.2, .14)
       && away(-.552, 0, .15) && away(.552, 0, .15);
     case 'prep_table': return inside(.98, .46) && away(-.3, .02, .34)

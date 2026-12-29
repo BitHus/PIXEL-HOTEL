@@ -9,6 +9,7 @@ import { DEFAULT_MOOD_DRESSING, isPaletteName, type DungeonMap, type MoodDressin
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hex, reducedMotion } from '../kit.ts';
 import { fadeToFog, type FadeUniforms } from './cryptGround3d.ts';
+import { cryptWallsIn, wallMaterial, wallPiece } from './cryptWalls3d.ts';
 import { CRYPT_CHAMFER, cellHash, hungDrop, SIDES } from './cryptLayout.ts';
 import { CHAIN_CAP, SCONCE_CAP, WEB_CAP, dressingCells, rimEdges, rimWarmth, type Dressing, type RimEdge } from './cryptDressing.ts';
 
@@ -70,11 +71,8 @@ function sconceGeo(): THREE.BufferGeometry {
 }
 
 /** The two tiny candle flames of a sconce (unlit material, no light). */
-function sconceFlameGeo(): THREE.BufferGeometry {
-  return mergeGeometries([
-    new THREE.OctahedronGeometry(0.03, 0).scale(0.8, 1.6, 0.8).translate(-0.04, 1.27, 0.15),
-    new THREE.OctahedronGeometry(0.026, 0).scale(0.8, 1.6, 0.8).translate(0.045, 1.215, 0.17),
-  ])!;
+function sconceFlameGeo(at: readonly { x: number; y: number; z: number }[] = [{ x: -0.04, y: 1.24, z: 0.15 }, { x: 0.045, y: 1.185, z: 0.17 }]): THREE.BufferGeometry {
+  return mergeGeometries(at.map((w, i) => new THREE.OctahedronGeometry(i ? 0.027 : 0.03, 0).scale(0.8, 1.6, 0.8).translate(w.x, w.y + 0.03, w.z)))!;
 }
 
 /** A sagging quarter web in a top corner (corner at the origin, walls along +x and +z): a fan of 6 triangles. */
@@ -195,7 +193,9 @@ export class CryptDressing3d {
   private readonly e = new THREE.Euler();
   private readonly tint = new THREE.Color();
 
-  constructor(private readonly group: THREE.Group, dim: FadeUniforms) {
+  private made = false;
+
+  constructor(private readonly group: THREE.Group, private readonly dim: FadeUniforms) {
     const metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.45 });
     fadeToFog(metal, dim);
     this.chains = instanced(chainGeo(), metal, CHAIN_CAP);
@@ -204,10 +204,29 @@ export class CryptDressing3d {
     const webMat = (this.webMat = new THREE.MeshBasicMaterial({ map: webTexture(), color: hex('steel'), transparent: true, opacity: 0.7, alphaTest: 0.5, side: THREE.DoubleSide, depthWrite: false }));
     fadeToFog(webMat, dim);
     this.webs = instanced(webGeo(), webMat, WEB_CAP);
+    this.chains.name = 'crypt-chain';
+    this.sconces.name = 'crypt-sconce';
     this.rims.renderOrder = 2;
     this.lantern.renderOrder = 1;
     this.lantern.frustumCulled = false;
     group.add(this.rims, this.lantern, this.chains, this.sconces, this.sconceFlames, this.webs);
+  }
+
+  /** 29 DEC: the made sconce and chain (cryptWalls3d.ts) take the place of the plain ones once their file is in. */
+  private takeMade(): void {
+    if (this.made || !cryptWallsIn()) return;
+    this.made = true;
+    const mat = wallMaterial(this.dim);
+    const sconce = wallPiece('sconce')!;
+    (this.chains.material as THREE.Material).dispose();
+    const chain = wallPiece('chain')!.geo.clone();
+    chain.computeBoundingBox();
+    chain.translate(0, 0.04 - chain.boundingBox!.max.y, 0); // it turns round its top link
+    for (const [mesh, geo] of [[this.chains, chain], [this.sconces, sconce.geo], [this.sconceFlames, sconceFlameGeo(sconce.wicks.map((w) => ({ x: w.x, y: w.y - 0.015, z: w.z })))]] as const) {
+      mesh.geometry.dispose();
+      mesh.geometry = geo;
+    }
+    this.chains.material = this.sconces.material = mat;
   }
 
   /**
@@ -216,6 +235,7 @@ export class CryptDressing3d {
    */
   setFloor(m: DungeonMap, skip: ReadonlySet<number>, fire: string, reach: number, dark: boolean, look: MoodDressing = DEFAULT_MOOD_DRESSING): void {
     this.cols = m.cols;
+    this.takeMade();
     this.dressing = dressingCells(m, skip, look);
     this.webMat.color.set(paletteHex(look.webTint, 'steel'));
     this.flameHex = paletteHex(look.sconceFlame, 'butter');

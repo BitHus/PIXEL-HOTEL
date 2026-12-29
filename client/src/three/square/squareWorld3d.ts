@@ -16,12 +16,12 @@
 // SQ1 PLAZA DRESS (docs/PLAN-SQUARE-POLISH.md): the fountain is the wide two-tier one with a sit rim (fountain3d.ts); the lamp posts are
 // 4-sided (open post and glass, a pyramid roof: half the triangles) in dusk iron, and only the 8 PLAZA lamps carry a banner; the flower
 // beds' flowers are plates. Paid for inside the slice: the phone's worst window stays within +0.3k (squareTris.test.ts).
+import { flowerBed } from './flowerBed3d.ts';
 import * as THREE from 'three';
 import {
   BIG_SQUARE_SHAPE, BUILD_CELL, SQUARE_H, SQUARE_W, TAPSTRAAT, canalCells, facadeLook, tapBuildings, tapGatePassage, tapProps, fountainRect, lampBanner, onPlaza, SQUARE_ARCH_COL, SQUARE_BOARD_CELL, SQUARE_HOTEL_DOOR, squareLookup, squareScene, TOWN, townFacades, type LampBanner, type PaletteName, type Room,
 } from '@pixel-hotel/shared';
 import { box, cyl, hex, mat, reducedMotion, U } from '../kit.ts';
-import { hash2 } from '../outdoors/outdoorKit.ts';
 import type { World } from '../world.ts';
 import { natureCutShadow, natureMaterial, painted, setNearCut } from '../nature/paint3d.ts';
 import { bakeHide, bakeParts, bakedGlow, bakedNorth, bakedPlain, bakedSolid, freeTemplate, joinBaked } from './squareBake.ts';
@@ -53,9 +53,9 @@ import { dropNorthBacks, SINK_AT } from './northBacks.ts';
 import { buildCastleModel, loadCastle } from './castleModel3d.ts';
 import { buildHotelModel, loadHotel } from './hotelModel3d.ts';
 import { arrowBoard, lanternPost, tileRoof, timberPost, WOOD, WOOD_LIGHT } from './streetPieces3d.ts';
-import { cone, tube } from './townPieces3d.ts';
+import { tube } from './townPieces3d.ts';
 import { bakeTodayBoard, TODAY_BOARD_LAMP } from './squareBoard3d.ts';
-import { seasonLeaf, seasonOfPage, seasonTint, setTownSeason } from './townSeason3d.ts';
+import { seasonOfPage, seasonTint, setTownSeason } from './townSeason3d.ts';
 
 /** The wall's height and the merlons on top (world units). */
 const WALL_H = 3.0;
@@ -123,44 +123,6 @@ function seasonBanner(fest: ReturnType<typeof squareFestival>, i: number): LampB
   return { ...b, cloth: cloth[i % cloth.length]! };
 }
 
-/** A raised flower bed (w x d cells, centred on x, z): a soil box, a low picket fence round it, flowers in rows (plain boxes: 24 tris a flower,
- * the square's triangle budget). */
-export function flowerBed(p: THREE.Object3D, x: number, z: number, cw: number, cd: number, seed: number, snow = false): void {
-  const w = cw - 0.2;
-  const d = cd - 0.2;
-  box(p, w, 0.14, d, 'walnut', x, 0, z, 0);
-  box(p, w - 0.12, 0.04, d - 0.12, snow ? 'white' : 'oak', x, 0.14, z, 0);
-  // Low fence: rails on all four sides, pickets every 0.3.
-  for (const sz of [-1, 1]) box(p, w + 0.1, 0.05, 0.04, 'cream', x, 0.3, z + sz * (d / 2 + 0.05), 0);
-  for (const sx of [-1, 1]) box(p, 0.04, 0.05, d + 0.1, 'cream', x + sx * (w / 2 + 0.05), 0.3, z, 0);
-  const picket = (px: number, pz: number): void => void box(p, 0.06, 0.42, 0.04, 'cream', px, 0, pz, 0);
-  const step = 0.9; // TOWN MAP slice 1: half the pickets (the bigger town's triangle budget)
-  for (let i = 0; i <= Math.round(w / step); i++) {
-    const px = x - w / 2 + (i * w) / Math.round(w / step);
-    picket(px, z - d / 2 - 0.05);
-    picket(px, z + d / 2 + 0.05);
-  }
-  for (let i = 1; i < Math.round(d / step); i++) {
-    const pz = z - d / 2 + (i * d) / Math.round(d / step);
-    picket(x - w / 2 - 0.05, pz);
-    picket(x + w / 2 + 0.05, pz);
-  }
-  // Flowers: a leafy tuft (a 4-sided pyramid) with a bloom on top, in the warm square colours. SQ1: was two boxes (24 triangles), now
-  // 10 (the beds by the hotel door are in the phone's worst window).
-  // SQ6: the blooms and the leafy tufts follow the season (townSeason3d.ts; summer = as drawn).
-  // MIDWINTER BUDGET 19 DEC: under snow the bed is a white blanket inside its fence (as the plaza tubs' foot beds already were).
-  if (snow) return;
-  const blooms = seasonTint().blooms;
-  const nx = Math.max(2, Math.round(w / 0.8));
-  const nz = Math.max(1, Math.round(d / 0.55));
-  for (let i = 0; i < nx; i++)
-    for (let k = 0; k < nz; k++) {
-      const fx = x - w / 2 + ((i + 0.5) * w) / nx + (hash2(i, k, seed) - 0.5) * 0.12;
-      const fz = z - d / 2 + ((k + 0.5) * d) / nz + (hash2(k, i, seed + 1) - 0.5) * 0.12;
-      cone(p, 0.16, 0.26, seasonLeaf((i + k) % 3 ? 'green' : 'forest'), fx, 0.16, fz, 4);
-      plate(p, 0.16, 0.16, blooms[Math.floor(hash2(i, k, seed + 2) * blooms.length)]!, fx, 0.4, fz, 'y');
-    }
-}
 
 /** Parts the glow triangles that stand on the castle side (z < 1) above a low wall from the rest. */
 function splitGlow(geo: THREE.BufferGeometry | null): [THREE.BufferGeometry | null, THREE.BufferGeometry | null] {

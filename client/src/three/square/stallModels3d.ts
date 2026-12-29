@@ -476,8 +476,8 @@ export const STALL_MODELS: Readonly<Record<StallId, StallModel>> = {
       const tip: V3 = [2.42, 3.42, 0.56];
       rows.push(rows[6]!.map(() => tip));
       const mid = (r: number): V3 => [0, 1, 2].map((k) => (rows[r]!.slice(1).reduce((s, p) => s + p[k]!, 0) + rows[r + 1]!.slice(1).reduce((s, p) => s + p[k]!, 0)) / (2 * n)) as V3;
-      skin(t, rows, (r, c) => (r === 2 ? CLOTH : tileTone('brick', r < 2 && c % 2 ? 0.14 : 0)), (r) => (r < 2 ? C : mid(r)));
-      lobes(t, eave, 0.2, (i) => (i % 2 ? CLOTH : tileTone('brick')), C);
+      skin(t, rows, (r, c) => (r === 2 ? CLOTH : r < 2 && c % 2 ? PLUM_D : PLUM), (r) => (r < 2 ? C : mid(r)));
+      lobes(t, eave, 0.2, (i) => (i % 2 ? CLOTH : PLUM), C);
       stick(t, 0.035, 0.16, 0.035, GOLD, tip[0], tip[1] - 0.14, tip[2]);
       lump(t, 0.09, GOLD, tip[0], tip[1] - 0.18, tip[2]);
       round(t, 0.05, 0.12, 0.24, GOLD_D, tip[0], tip[1] - 0.46, tip[2], 6);

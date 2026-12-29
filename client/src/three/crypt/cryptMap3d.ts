@@ -23,6 +23,7 @@ import { CryptDressing3d, paletteHex } from './cryptDressing3d.ts';
 import { cryptCapTexture, cryptStoneFace, pillarGeometry, rockGeometry, worldScaleSides } from '../fx/wallStone3d.ts';
 import { createWaterLook, tagWater, type WaterLook } from '../fx/waterLook3d.ts';
 import { inView, RiseFall, type ViewHalf } from '../core/riseFall.ts';
+import { bannerFor, cryptWallsIn, wallMaterial, wallPiece } from './cryptWalls3d.ts';
 import { CryptBays3d } from './cryptBays3d.ts';
 import { CryptClutter3d, type ClutterBreak } from './cryptClutter3d.ts';
 import { PUDDLE_ROOMS, clutterSpots, floorTile, roomCells, wallBays, wallLayer, waterCells, type Bay, type RoomCell } from './cryptRooms.ts';
@@ -208,6 +209,10 @@ export class CryptMap3d {
   /** FIXLIST S-11: wall banners (rod, cloth, gold), they sink with their wall. */
   private readonly bannerGeos = wallBannerGeos();
   private readonly bannerMeshes: THREE.InstancedMesh[];
+  /** 29 DEC: the made banners (cryptWalls3d.ts) once their file is in: a red one, a blue one and a pale one dyed in the floor's colour. */
+  private madeBanners: Record<'bannerred' | 'bannerblue' | 'banner', THREE.InstancedMesh> | null = null;
+  /** Where a torch's fire burns: height and how far out of the wall. */
+  private torchFire = { x: 0, y: 1.29, z: 0.04 };
   private wallBanners: { c: number; r: number; navy: boolean }[] = [];
   /** 27 Dec: how far up every wall, dim rock and gate stands (key = its cell; a gate -1 - cell) and what is drawn of it now (0 = low, or not drawn). */
   private readonly rise = new RiseFall();
@@ -300,6 +305,8 @@ export class CryptMap3d {
       instanced(this.bannerGeos.cloth, cloth, 16),
       instanced(this.bannerGeos.gold, new THREE.MeshStandardMaterial({ color: hex('gold'), roughness: 0.4, metalness: 0.45, emissive: hex('gold'), emissiveIntensity: 0.15 }), 16),
     ];
+    this.bannerMeshes[1]!.name = 'crypt-banner';
+    this.brackets.name = 'crypt-torch';
     this.group.add(...this.bannerMeshes);
     this.stairBeam = buildStairs(this.stairs);
     this.stairLight.position.set(0, 0.9, 0);
@@ -323,6 +330,22 @@ export class CryptMap3d {
     );
     this.glows.push({ m: top, base: top.emissiveIntensity });
     this.dressing = new CryptDressing3d(this.group, this.dim);
+  }
+
+  /** 29 DEC: the made torch holder and banners take the place of the plain ones once their file is in. */
+  private takeWalls(): void {
+    if (this.madeBanners || !cryptWallsIn()) return;
+    const mat = wallMaterial(this.dim);
+    const banner = (id: 'bannerred' | 'bannerblue' | 'banner'): THREE.InstancedMesh => instanced(wallPiece(id)!.geo, mat, 16);
+    this.madeBanners = { bannerred: banner('bannerred'), bannerblue: banner('bannerblue'), banner: banner('banner') };
+    for (const [id, mesh] of Object.entries(this.madeBanners)) this.group.add(Object.assign(mesh, { name: `crypt-${id}` }));
+    for (const mesh of this.bannerMeshes) mesh.visible = false;
+    const torch = wallPiece('torch')!;
+    (this.brackets.material as THREE.Material).dispose();
+    this.brackets.geometry = torch.geo;
+    this.brackets.material = mat;
+    const w = torch.wicks[0]!;
+    this.torchFire = { x: w.x, y: w.y, z: w.z };
   }
 
   /** The floor's light (a plain one, or the dark twist's): draws only, no material is rebuilt. */
@@ -456,6 +479,7 @@ export class CryptMap3d {
     const busy = new Set([...this.torches.map((t) => t.r * m.cols + t.c), ...this.wallBanners.map((b) => (b.r - 1) * m.cols + b.c)]);
     // BIG-CRYPT-1 19 Dec: the mood's own wall dressing (how many chains / sconces / webs, web and flame colours, banner cloths).
     this.moodDress = moodDressing(mood);
+    this.takeWalls();
     this.bays = wallBays(m, this.places, busy);
     this.bays3d.setFloor(this.bays);
     let niches = 0;
@@ -743,25 +767,35 @@ export class CryptMap3d {
         const up = this.upAt(c.r * cols + c.c);
         if (up <= 0 || !seen.has((c.r + 1) * cols + c.c) || t >= 64) continue;
         // A torch on a pillar sits on the column's face (radius 0.3, not the block's 0.5).
-        this.m.makeTranslation(c.c + 0.5, 0.95 - hungDrop(up), c.r + 1.04 - (this.pillarSet.has(c.r * cols + c.c) ? 0.2 : 0));
+        this.m.makeTranslation(c.c + 0.5, (this.madeBanners ? 0 : 0.95) - hungDrop(up), c.r + (this.madeBanners ? 1 : 1.04) - (this.pillarSet.has(c.r * cols + c.c) ? 0.2 : 0));
         this.brackets.setMatrixAt(t++, this.m);
       }
       this.brackets.count = t;
       this.brackets.instanceMatrix.needsUpdate = true;
       let b = 0;
       const [rodM, clothM, goldM] = this.bannerMeshes as [THREE.InstancedMesh, THREE.InstancedMesh, THREE.InstancedMesh];
+      const made = this.madeBanners;
+      if (made) for (const mesh of Object.values(made)) mesh.count = 0;
       for (const wb of this.wallBanners) {
         const wall = (wb.r - 1) * cols + wb.c;
         const up = this.upAt(wall);
         if (up <= 0 || !seen.has(wb.r * cols + wb.c) || this.pillarSet.has(wall)) continue;
+        const dye = this.moodDress.banners[wb.navy ? 0 : 1];
+        if (made) {
+          const mesh = made[bannerFor(dye)];
+          if (mesh.count >= 16) continue;
+          mesh.setColorAt(mesh.count, this.tint.set(mesh === made.banner ? paletteHex(dye, 'navy') : '#ffffff').multiplyScalar(this.litAt(wb.r * cols + wb.c) * (mesh === made.banner ? 1.8 : 1)));
+          mesh.setMatrixAt(mesh.count++, this.m.makeTranslation(wb.c + 0.5, -hungDrop(up), wb.r));
+          continue;
+        }
         this.m.makeTranslation(wb.c + 0.5, -hungDrop(up), wb.r + 0.5);
         for (const mesh of this.bannerMeshes) mesh.setMatrixAt(b, this.m);
-        clothM.setColorAt(b, this.tint.set(paletteHex(this.moodDress.banners[wb.navy ? 0 : 1], wb.navy ? 'navy' : 'crimson')));
+        clothM.setColorAt(b, this.tint.set(paletteHex(dye, wb.navy ? 'navy' : 'crimson')));
         b++;
       }
-      for (const mesh of [rodM, clothM, goldM]) {
-        mesh.count = b;
-        mesh.visible = b > 0;
+      for (const mesh of made ? Object.values(made) : [rodM, clothM, goldM]) {
+        if (!made) mesh.count = b;
+        mesh.visible = mesh.count > 0;
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       }
@@ -826,7 +860,7 @@ export class CryptMap3d {
       if (up <= 0 || !seen.has((c.r + 1) * this.cols + c.c)) continue;
       const k = 0.85 + Math.sin(t * 11 + i * 1.7) * 0.1 + Math.sin(t * 23 + i) * 0.05;
       const low = this.look.flame;
-      this.m.compose(this.v.set(c.c + 0.5, 1.29 - hungDrop(up), c.r + 1.04 - (this.pillarSet.has(c.r * this.cols + c.c) ? 0.2 : 0)), this.q, this.s.set(0.4 + 0.6 * low, k * low, 0.4 + 0.6 * low));
+      this.m.compose(this.v.set(c.c + 0.5 + this.torchFire.x, this.torchFire.y - hungDrop(up), c.r + 1 + this.torchFire.z - (this.pillarSet.has(c.r * this.cols + c.c) ? 0.2 : 0)), this.q, this.s.set(0.4 + 0.6 * low, k * low, 0.4 + 0.6 * low));
       this.flames.setColorAt(n, this.flameTint);
       this.flames.setMatrixAt(n++, this.m);
     }

@@ -30,6 +30,7 @@ const RACKS: readonly { pieces: readonly string[]; file: () => Promise<string>; 
   { pieces: ['skull_lamp', 'skull_trophy'], file: () => import('../../assets/models/crypt-decor.glb?url').then((m) => m.default) },
   // 30 Dec: the fish tanks (models/aquariums.ts).
   { pieces: AQUARIUM_IDS, file: () => import('../../assets/models/aquariums.glb?url').then((m) => m.default), build: aquariumBuild },
+  { pieces: ['bone_chair', 'bone_throne', 'coffin_table', 'mimic_chest', 'shard_lantern'], file: () => import('../../assets/models/crypt-furniture.glb?url').then((m) => m.default) },
 ];
 export const SHOWPIECE_IDS: ReadonlySet<string> = new Set([...Object.keys(FILES), ...RACKS.flatMap((r) => r.pieces)]);
 /** The pieces whose file is in. */
@@ -158,6 +159,11 @@ export function rackBuild(scene: GLTF['scene'], id: string): Build {
       g.add(l);
     }
     if (id === 'ruin_crystal') heartOf(g);
+    if (id === 'mimic_chest') for (const x of [-0.13, 0.13]) { // it looks at you out of the dark under its lid
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), mat('gold', 1.2));
+      eye.position.set(x, 0.5, 0.05);
+      g.add(eye);
+    }
     const [size, light, reach] = FLAMES[id] ?? [0.06, 1.2, 3];
     for (let i = 1; ; i++) {
       const wick = scene.getObjectByName(`fire_${id}${i > 1 ? `_${i}` : ''}`);
