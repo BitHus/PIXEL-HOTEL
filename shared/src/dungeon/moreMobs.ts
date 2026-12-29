@@ -206,6 +206,11 @@ function wormTick(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng, h: MoreMobHo
 
 // ---------- Glint Beetle ----------
 
+/** The beetle stands still for you: it sits by its vein, or you fell too far behind. */
+export function beetleWaits(e: Pick<Enemy, 'path' | 'x' | 'y'>, player: Point): boolean {
+  return e.path.length === 0 || dist(e, player) > BEETLE_LEAD_PX;
+}
+
 function beetleTick(r: DungeonRun, e: Enemy, grid: NavGrid): void {
   const dig = r.dig;
   if (!dig) return;
@@ -220,7 +225,7 @@ function beetleTick(r: DungeonRun, e: Enemy, grid: NavGrid): void {
     }
     if (e.vein === undefined) return gone(r, e);
   }
-  if (e.path.length === 0 || dist(e, r.player) > BEETLE_LEAD_PX) return;
+  if (beetleWaits(e, r.player)) return;
   e.repathMs -= TICK;
   if (e.repathMs <= 0) walkTo(r, e, e.vein!, grid); // the floor may have changed
   let left = (ENEMIES.glint_beetle.speed * TICK) / 1000;

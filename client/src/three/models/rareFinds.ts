@@ -29,6 +29,8 @@ export interface LiveRecipe {
   live: true;
   /** Turns round its own y axis (rad/s). */
   spin?: number;
+  /** Turns round z, its face to you (rad/s): a crank, a ship's wheel. Switched off it runs out and stays where it is. */
+  roll?: number;
   /** Floats up and down: [amplitude, cycles per second]. */
   bob?: [number, number];
   /** Leans round z: [radians, cycles per second] (a crown in a breeze). */
@@ -39,6 +41,8 @@ export interface LiveRecipe {
   glint?: [number, number];
   /** Rises from y0 to y0 + span and shrinks away, once per `every` seconds (a ring of light up a bell jar). */
   rise?: [number, number];
+  /** Slowly swells upward and sinks again: [share of its height, seconds a round] (dough that rises). */
+  swell?: [number, number];
   /** The motion stops (and the part rests) while the piece is switched off (use 'toggle'). */
   offStill?: boolean;
   /** MI-14 a drape (the stage curtain): while the piece is ON the part's x scale eases to this (gathered open at its pivot, the outer

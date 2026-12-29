@@ -2,6 +2,7 @@
 // Every hair, top, bottoms, hat, outer and role, plus the poses, seen with the game camera (orthographic 2:1 iso, yaw 45, 30 down).
 // ?turn=0..3 ?zoom=N ?night=1 ?rows=hair,top,bottoms,hat,outer,role,pose,dolls,scene ?guest=N (base look) ?yaw=deg ?pitch=deg
 import * as THREE from 'three';
+import { SHADOW_ONLY_LAYER } from '../room/mergeStatic.ts';
 import { CLOTHING, getFurnitureType, guestLook, PALETTE_NAMES, type AvatarLook, type PaletteName } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
 import { Character, type Gesture, type Look } from '../character.ts';
@@ -29,6 +30,7 @@ scene.background = new THREE.Color(night ? '#141a33' : '#3a4466');
 const hemi = new THREE.HemisphereLight(night ? '#6f7fc4' : '#fff4e0', night ? '#2a1a24' : '#8a6a4a', night ? 1.1 : 1.6);
 const sun = new THREE.DirectionalLight(night ? '#8ea4ff' : '#ffe9c2', night ? 0.6 : 2.4);
 sun.castShadow = true;
+sun.shadow.camera.layers.enable(SHADOW_ONLY_LAYER); // the dolls' light shadow twins (people/blocky/dollShadow.ts)
 sun.shadow.mapSize.set(2048, 2048);
 scene.add(hemi, sun, sun.target);
 
@@ -261,6 +263,17 @@ if (rowsWanted.includes('ei') || rowsWanted.includes('r2') || rowsWanted.include
     }
   });
   row++;
+}
+// ?rows=wear&wear=top:jerkin,back:short_cape;outer:tabard,shoesStyle:riding_boots = any pieces worn together, a row each: eight sides, walking (two sides), seated.
+if (rowsWanted.includes('wear')) for (const set of (params.get('wear') ?? '').split(';')) {
+  const look = { ...base, bottoms: 'trousers', ...Object.fromEntries(set.split(',').map((q) => q.split(':'))) } as Look;
+  const turned = (a: number) => (c: Character): void => { c.face(a); c.root.rotation.y = a; };
+  addRow([
+    ...Array.from({ length: 8 }, (_, i) => ({ name: String(i * 45), look, act: turned(((i + 1) * Math.PI) / 4) })),
+    { name: 'walk', look, act: (c) => c.walk([c.pos, { x: c.pos.x, y: c.pos.y + 100000 }]) },
+    { name: 'walk', look, act: (c) => c.walk([c.pos, { x: c.pos.x, y: c.pos.y - 100000 }]) },
+    { name: 'sit', look, act: (c) => c.sit(c.pos, 0) },
+  ]);
 }
 if (rowsWanted.includes('hair'))addRow(ids('hair').map((id) => ({ name: id, look: { ...base, hairStyle: id } })));
 if (rowsWanted.includes('top')) addRow(ids('top').map((id) => ({ name: id, look: { ...base, top: id } })));

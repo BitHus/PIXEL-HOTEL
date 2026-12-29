@@ -7,7 +7,8 @@ import { blockLook } from '../../blocks/blockLooks.ts';
 import { lookOf, type Look } from '../look3d.ts';
 import { BONE_INDEX } from '../rig3d.ts';
 import { BlockyBuilder, makeBlockyBones } from './builder.ts';
-import { BLOCKY_MAX_TRIS, blockyFigureOf, buildBlocky } from './figure.ts';
+import { DETAIL_MAX_TRIS, blockyFigureOf, buildBlocky } from './figure.ts';
+import { BLOCKY, DOLLS } from './proportions.ts';
 import { CLOTH_RARITY, EMBER_MAX, lookRarity, OUTLINE_RULE, pieceRarity } from './rarityFx.ts';
 
 const pi = (n: string): number => PALETTE_NAMES.indexOf(n as PaletteName);
@@ -16,8 +17,8 @@ const plain = (): Look => lookOf({ ...guestLook(3), skin: pi('skin'), shirt: pi(
 /** The 7 pack pieces of EI-A1 with their slot. */
 const PACK: [string, 'top' | 'bottoms'][] = [['hoodie', 'top'], ['jerkin', 'top'], ['kilt', 'bottoms'], ['breeches', 'bottoms'], ['wayfarer_cloak', 'top'], ['moonweave', 'bottoms'], ['ember_robe', 'top']];
 const wear = (id: string, slot: 'top' | 'bottoms'): Look => ({ ...plain(), [slot]: id });
-const built = (L: Look): BlockyBuilder => {
-  const f = new BlockyBuilder();
+const built = (L: Look, P = BLOCKY): BlockyBuilder => {
+  const f = new BlockyBuilder(P);
   buildBlocky(f, L);
   return f;
 };
@@ -26,6 +27,7 @@ const built = (L: Look): BlockyBuilder => {
 const CELL = 0.01;
 const X0 = -1.2;
 const Y0 = -0.6;
+const count = (g: THREE.BufferGeometry): number => (g.index ?? g.getAttribute('position')).count / 3;
 const GW = 240;
 const GH = 260;
 /** The black shape of a look seen from yaw `yaw` (radians round the doll), 30 degrees down; glints and embers left out. */
@@ -43,7 +45,7 @@ function shape(L: Look, yaw: number): Uint8Array {
   for (const pc of f.pieces) {
     if (pc.kind === 'spark' || pc.kind === 'ember') continue;
     m.multiplyMatrices(bones[BONE_INDEX[pc.bone]]!.matrixWorld, pc.m);
-    const pos = pc.geo.getAttribute('position');
+    const pos = (pc.geo.index ? pc.geo.toNonIndexed() : pc.geo).getAttribute('position');
     const P: [number, number][] = [];
     for (let i = 0; i < pos.count; i++) {
       v.fromBufferAttribute(pos, i).applyMatrix4(m);
@@ -152,18 +154,18 @@ describe('EI-A1 rarity ladder (clothes)', () => {
   });
 
   it('triangle budget: each piece within the plan (top 320 / bottoms 180 + its effect parts) and every doll under the cap', () => {
-    const tris = (L: Look): number => blockyFigureOf(L).geo.getAttribute('position').count / 3;
+    const tris = (L: Look): number => count(blockyFigureOf(L).geo);
     const doll = tris(plain());
-    expect(tris({ ...plain(), top: 'last_table_waistcoat', hat: 'last_table_cap' })).toBeLessThan(BLOCKY_MAX_TRIS);
+    expect(tris({ ...plain(), top: 'last_table_waistcoat', hat: 'last_table_cap' })).toBeLessThan(DETAIL_MAX_TRIS);
     const rows: string[] = [`plain doll ${doll}`];
     for (const [id, slot] of PACK) {
       const t = tris(wear(id, slot));
       rows.push(`${id} ${t}`);
-      expect(t, id).toBeLessThan(BLOCKY_MAX_TRIS);
+      expect(t, id).toBeLessThan(DETAIL_MAX_TRIS);
     }
     // The heaviest pack mix (legendary robe + ultra rare bell + a crown) still fits.
-    expect(tris({ ...plain(), top: 'ember_robe', bottoms: 'moonweave', hat: 'gold_crown' })).toBeLessThan(BLOCKY_MAX_TRIS);
-    expect(tris({ ...plain(), top: 'wayfarer_cloak', bottoms: 'kilt', outer: 'belt' })).toBeLessThan(BLOCKY_MAX_TRIS);
+    expect(tris({ ...plain(), top: 'ember_robe', bottoms: 'moonweave', hat: 'gold_crown' })).toBeLessThan(DETAIL_MAX_TRIS);
+    expect(tris({ ...plain(), top: 'wayfarer_cloak', bottoms: 'kilt', outer: 'belt' })).toBeLessThan(DETAIL_MAX_TRIS);
     console.info(`[EI-A1 tris] ${rows.join(' | ')}`);
   });
 });
@@ -234,7 +236,8 @@ describe('EI-A2 new slot pieces on the rarity ladder', () => {
   });
   it('SURPRISE LADDER V6: every set piece inside its slot budget (hat 300, outer 160, back 280, hand 140, face 80, shoes 80 over the plain boots; a diamond piece may spend 1.5x)', () => {
     const BUDGET: Record<string, number> = { hat: 300, outer: 160, back: 280, hand: 140, face: 80, shoesStyle: 80 };
-    const n = (L: Look): number => built(L).pieces.reduce((s, p) => s + p.geo.getAttribute('position').count / 3, 0);
+    // the plan's numbers are for the plain cut; doll E cuts smooth cloth finer and has a cap for the whole doll (DETAIL_MAX_TRIS)
+    const n = (L: Look): number => built(L, DOLLS.D).pieces.reduce((s, p) => s + count(p.geo), 0);
     const rows: string[] = [];
     const over: string[] = [];
     for (const [id, field] of A2.slice(-15)) {

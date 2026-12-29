@@ -1,0 +1,483 @@
+{
+ "smithy": {
+  "print": "e577943b5c1f",
+  "kb": 309,
+  "pieces": {
+   "smithy_coal": {
+    "size": [
+     0.528,
+     0.506,
+     0.5
+    ],
+    "top": 0.5,
+    "tris": {
+     "body": 611,
+     "glow_": 29
+    },
+    "flames": 0
+   },
+   "smithy_tools": {
+    "size": [
+     0.578,
+     0.394,
+     0.52
+    ],
+    "top": 0.52,
+    "tris": {
+     "body": 760
+    },
+    "flames": 0
+   },
+   "smithy_tub": {
+    "size": [
+     0.86,
+     0.869,
+     0.638
+    ],
+    "top": 0.638,
+    "tris": {
+     "body": 640
+    },
+    "flames": 0
+   },
+   "smithy_bellows": {
+    "size": [
+     0.709,
+     0.826,
+     0.85
+    ],
+    "top": 0.85,
+    "tris": {
+     "body": 760
+    },
+    "flames": 0
+   },
+   "smithy_grindstone": {
+    "size": [
+     0.986,
+     0.976,
+     0.92
+    ],
+    "top": 0.92,
+    "tris": {
+     "body": 738,
+     "turn_": 118
+    },
+    "flames": 0
+   },
+   "smithy_forge": {
+    "size": [
+     1.575,
+     1.354,
+     1.75
+    ],
+    "top": 1.75,
+    "tris": {
+     "body": 1068,
+     "glow_": 32
+    },
+    "flames": 1
+   }
+  }
+ },
+ "sea": {
+  "print": "6926ac59fef9",
+  "kb": 366,
+  "pieces": {
+   "sea_crabs": {
+    "size": [
+     0.618,
+     0.622,
+     0.58
+    ],
+    "top": 0.58,
+    "tris": {
+     "body": 1200
+    },
+    "flames": 0
+   },
+   "sea_shell": {
+    "size": [
+     0.444,
+     0.345,
+     0.36
+    ],
+    "top": 0.36,
+    "tris": {
+     "body": 480
+    },
+    "flames": 0
+   },
+   "sea_chest": {
+    "size": [
+     0.92,
+     0.403,
+     0.633
+    ],
+    "top": 0.633,
+    "tris": {
+     "body": 760
+    },
+    "flames": 0
+   },
+   "sea_lantern": {
+    "size": [
+     0.32,
+     0.288,
+     0.48
+    ],
+    "top": 0.48,
+    "tris": {
+     "body": 536,
+     "glow_": 24
+    },
+    "flames": 1
+   },
+   "sea_wheel": {
+    "size": [
+     0.928,
+     0.334,
+     0.95
+    ],
+    "top": 1.2,
+    "tris": {
+     "body": 28,
+     "turn_": 1100
+    },
+    "flames": 0
+   },
+   "sea_ship": {
+    "size": [
+     0.898,
+     0.401,
+     1
+    ],
+    "top": 1,
+    "tris": {
+     "body": 134,
+     "turn_": 1014
+    },
+    "flames": 0
+   }
+  }
+ },
+ "lord": {
+  "print": "56d820795dea",
+  "kb": 272,
+  "pieces": {
+   "lord_roast": {
+    "size": [
+     0.62,
+     0.499,
+     0.228
+    ],
+    "top": 0.228,
+    "tris": {
+     "body": 600
+    },
+    "flames": 0
+   },
+   "lord_fruit": {
+    "size": [
+     0.426,
+     0.402,
+     0.42
+    ],
+    "top": 0.42,
+    "tris": {
+     "body": 760
+    },
+    "flames": 0
+   },
+   "lord_wine": {
+    "size": [
+     0.289,
+     0.301,
+     0.44
+    ],
+    "top": 0.44,
+    "tris": {
+     "body": 560
+    },
+    "flames": 0
+   },
+   "lord_goblet": {
+    "size": [
+     0.28,
+     0.272,
+     0.36
+    ],
+    "top": 0.36,
+    "tris": {
+     "body": 640
+    },
+    "flames": 0
+   },
+   "lord_candles": {
+    "size": [
+     0.592,
+     0.317,
+     0.56
+    ],
+    "top": 0.56,
+    "tris": {
+     "body": 760
+    },
+    "flames": 3
+   },
+   "lord_crown": {
+    "size": [
+     0.521,
+     0.404,
+     0.46
+    ],
+    "top": 0.46,
+    "tris": {
+     "body": 900
+    },
+    "flames": 0
+   }
+  }
+ },
+ "lamps": {
+  "print": "40ca83f1f5df",
+  "kb": 297,
+  "pieces": {
+   "lamps_dish": {
+    "size": [
+     0.42,
+     0.33,
+     0.36
+    ],
+    "top": 0.36,
+    "tris": {
+     "body": 560
+    },
+    "flames": 1
+   },
+   "lamps_candles": {
+    "size": [
+     0.415,
+     0.404,
+     0.44
+    ],
+    "top": 0.44,
+    "tris": {
+     "body": 720
+    },
+    "flames": 4
+   },
+   "lamps_red": {
+    "size": [
+     0.32,
+     0.313,
+     0.5
+    ],
+    "top": 0.5,
+    "tris": {
+     "body": 500,
+     "glow_": 140
+    },
+    "flames": 1
+   },
+   "lamps_blue": {
+    "size": [
+     0.337,
+     0.332,
+     0.5
+    ],
+    "top": 0.5,
+    "tris": {
+     "body": 517,
+     "glow_": 163
+    },
+    "flames": 0
+   },
+   "lamps_brazier": {
+    "size": [
+     0.784,
+     0.795,
+     0.8
+    ],
+    "top": 0.8,
+    "tris": {
+     "body": 713,
+     "glow_": 87
+    },
+    "flames": 1
+   },
+   "lamps_post": {
+    "size": [
+     1.433,
+     0.809,
+     1.75
+    ],
+    "top": 1.75,
+    "tris": {
+     "body": 792,
+     "glow_": 208
+    },
+    "flames": 1
+   }
+  }
+ },
+ "wizard": {
+  "print": "ab2926e58793",
+  "kb": 298,
+  "pieces": {
+   "wizard_books": {
+    "size": [
+     0.42,
+     0.374,
+     0.346
+    ],
+    "top": 0.346,
+    "tris": {
+     "body": 1000
+    },
+    "flames": 0
+   },
+   "wizard_vials": {
+    "size": [
+     0.48,
+     0.243,
+     0.343
+    ],
+    "top": 0.343,
+    "tris": {
+     "body": 700
+    },
+    "flames": 0
+   },
+   "wizard_glass": {
+    "size": [
+     0.337,
+     0.356,
+     0.46
+    ],
+    "top": 0.46,
+    "tris": {
+     "body": 720
+    },
+    "flames": 0
+   },
+   "wizard_still": {
+    "size": [
+     0.958,
+     0.639,
+     0.92
+    ],
+    "top": 0.92,
+    "tris": {
+     "body": 800
+    },
+    "flames": 0
+   },
+   "wizard_orb": {
+    "size": [
+     0.46,
+     0.489,
+     0.52
+    ],
+    "top": 0.52,
+    "tris": {
+     "body": 670,
+     "glow_": 330
+    },
+    "flames": 0
+   },
+   "wizard_staff": {
+    "size": [
+     0.56,
+     0.429,
+     1.05
+    ],
+    "top": 1.05,
+    "tris": {
+     "body": 756,
+     "glow_": 144
+    },
+    "flames": 0
+   }
+  }
+ },
+ "ruin": {
+  "print": "1ff3be4c5c3c",
+  "kb": 371,
+  "pieces": {
+   "ruin_column": {
+    "size": [
+     0.803,
+     0.74,
+     1
+    ],
+    "top": 1,
+    "tris": {
+     "body": 700
+    },
+    "flames": 0
+   },
+   "ruin_wall": {
+    "size": [
+     1.3,
+     0.551,
+     0.874
+    ],
+    "top": 0.874,
+    "tris": {
+     "body": 800
+    },
+    "flames": 0
+   },
+   "ruin_drums": {
+    "size": [
+     0.984,
+     0.97,
+     0.77
+    ],
+    "top": 0.77,
+    "tris": {
+     "body": 1200
+    },
+    "flames": 0
+   },
+   "ruin_urn": {
+    "size": [
+     0.841,
+     0.777,
+     0.92
+    ],
+    "top": 0.92,
+    "tris": {
+     "body": 1164
+    },
+    "flames": 0
+   },
+   "ruin_knight": {
+    "size": [
+     0.848,
+     0.673,
+     1.45
+    ],
+    "top": 1.45,
+    "tris": {
+     "body": 900
+    },
+    "flames": 0
+   },
+   "ruin_crystal": {
+    "size": [
+     0.752,
+     0.746,
+     1.1
+    ],
+    "top": 1.1,
+    "tris": {
+     "body": 716,
+     "glow_": 184
+    },
+    "flames": 0
+   }
+  }
+ }
+}

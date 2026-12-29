@@ -18,6 +18,10 @@ export { buildWaistApron, capeSpec, OUTER } from './outers.ts';
 type F = BlockyBuilder;
 type Part = (f: F, L: Look) => void;
 const PI = Math.PI;
+/** A mantle lies over the shoulders: caps and leaves on them would come through its cloth. */
+const mantled = (L: Look): boolean => L.outer === 'cloak' || ['short_cape', 'pearlscale_mantle', 'vigil_cloak', 'hearthkeeper_mantle'].includes(L.back ?? '');
+/** A cape hangs down the back: a hem that stands out behind would come through it. */
+const caped = (L: Look): boolean => mantled(L) || L.outer === 'fur_mantle' || L.back === 'pilgrim_cape';
 
 /** Round-toed boots with a dark sole (look.shoes); doll D has real boots: a taller shaft with a rolled cuff and a full round toe. */
 export function buildShoes(f: F, L: Look): void {
@@ -73,12 +77,16 @@ export const TOPS: Record<string, Part> = {
     body(f, 'sand');
     shortSleeves(f, 'sand', L.skin[1], 0.45);
   },
-  // sheet: a plain soft shirt, a ribbed neck, turned sleeve edges
+  // 29 DEC (list of ugliest things: "bare, modern"): a linen work shirt: a slit at the throat drawn shut with a cord, wide sleeves with a turned hem
   t_shirt: (f, L) => {
     const T = L.topColor;
+    const h = f.P.torsoH;
     const r = body(f, T[1]);
-    shortSleeves(f, T[1], L.skin[1], 0.85, T[1]);
+    shortSleeves(f, T[1], L.skin[1], 0.85, T[2]);
     shell(f, 'chest', [{ ...r[1]!, y: r[1]!.y + 0.006, sh: 1 }, { ...r[1]!, y: r[1]!.y + 0.02, rx: r[1]!.rx * 0.72, rz: r[1]!.rz * 0.84, sh: 0.9 }].reverse(), T[2], { cols: 12, turn: 0.5 });
+    vNeck(f, r, T[3], 0.12, 0.05);
+    laces(f, r, LIGHT.has(T[1]) ? 'walnut' : 'cream', h - 0.115, h - 0.03, 1, 0.07);
+    for (const sx of [-1, 1]) sew(f, 'chest', r, patch(0.016, 0.07, 0.01), LIGHT.has(T[1]) ? 'walnut' : 'cream', sx * 0.022, h - 0.165, { out: 0.006, rz: sx * 0.16 });
   },
   // sheet: a laced throat and full sleeves gathered at the wrist
   long_sleeve: (f, L) => {
@@ -181,7 +189,7 @@ export const TOPS: Record<string, Part> = {
     puffSleeves(f, (i) => (i % 2 ? pale : T[1]), T[2], 'gold');
     tabs(f, T[1], 'gold', 8, 0.115, 0.07);
   },
-  // a roomy hooded smock: the hood lying full on the shoulders behind the head, a pouch pocket, ribbed cuffs and band
+  // 29 DEC: a woollen hooded smock: the hood lying full on the shoulders behind the head, a brass clasp at the throat, two leather toggles, bound cuffs and hem
   hoodie: (f, L) => {
     const T = L.topColor;
     const h = f.P.torsoH;
@@ -200,11 +208,12 @@ export const TOPS: Record<string, Part> = {
       { y: h - 0.075, rx: 0.19, rz: 0.13, z: -0.02, sh: 0.55, at: (th) => ({ dy: -roll(th) * 0.14 }) },
     ];
     shell(f, 'chest', hr, [T[3], T[2], T[1], T[1]], { cols: 12, turn: 0.5 });
-    sew(f, 'chest', r, raised([[-0.13, -0.055], [0.13, -0.055], [0.13, 0.0], [0.075, 0.06], [-0.075, 0.06], [-0.13, 0.0]], 0.018, 0.012), T[0], 0, h * 0.24);
-    for (const sx of [-1, 1]) {
-      sew(f, 'chest', r, patch(0.018, 0.1, 0.012), 'cream', sx * 0.055, h - 0.115, { out: 0.006 });
-      sew(f, 'chest', r, button(0.017), 'cream', sx * 0.055, h - 0.17, { out: 0.006 });
+    sew(f, 'chest', r, patch(0.022, h * 0.62, 0.01), T[2], 0, h * 0.42);
+    for (const y of [h * 0.52, h * 0.28]) {
+      sew(f, 'chest', r, patch(0.13, 0.022, 0.012), 'walnut', 0, y, { out: 0.006 });
+      sew(f, 'chest', r, button(0.02), 'tan', 0, y, { out: 0.014 });
     }
+    buttons(f, r, 'gold', 0, [h - 0.1], 0.036);
     f.hemFront = Math.max(f.hemFront ?? 0, D + 0.035);
   },
   // sheet: a full apron over a shirt with rolled sleeves: bib, straps, big pocket, skirt wrapping round, a bow at the back
@@ -260,9 +269,9 @@ export const TOPS: Record<string, Part> = {
     const r = waistcoat(f, T[1], { open: 0.3, edge: acc, lining: T[3], grow: 0.022, low: 0 });
     // Under a tabard the crossed laces came through its cloth and read as an emblem (owner: no marks).
     if (L.outer !== 'tabard') laces(f, r, 'cream', h * 0.3, h * 0.72, 3, 0.1);
-    for (const s of SIDES) shoulderCap(f, s, [[0.19, 0.0, T[1]], [0.15, 0.045, T[2]]], 'gold', 'sheen');
+    if (!mantled(L)) for (const s of SIDES) shoulderCap(f, s, [[0.19, 0.0, T[1]], [0.15, 0.045, T[2]]], 'gold', 'sheen');
     if (L.outer !== 'tabard') for (const sx of [-1, 1]) buttons(f, r, 'gold', sx * 0.165, [h * 0.3, h * 0.55], 0.02, 'sheen');
-    tabs(f, T[1], acc, 8, 0.17, 0.12);
+    tabs(f, T[1], acc, 8, 0.17, 0.12, caped(L));
     belt(f, T[3], 'gold', 'sheen', { h: 0.075, size: 0.062, grow: 0.03 });
   },
   // ultra rare, TWINKLE. Sheet: a long hooded cloak, the hood UP round the head, broad gold edges, a plain gold clasp, an earth-brown
@@ -437,7 +446,7 @@ export const TOPS: Record<string, Part> = {
     belt(f, 'walnut', 'gold');
   },
   // Greenfinger, rare, SHEEN: a jerkin of overlapping leaves: leaf rows on the chest, big leaf epaulettes, a leaf skirt, a gold buckle
-  leaf_jerkin: (f) => {
+  leaf_jerkin: (f, L) => {
     const [T, acc] = fixedRamp('leaf_jerkin', 'green');
     const h = f.P.torsoH;
     const W = f.P.torsoW / 2;
@@ -447,7 +456,7 @@ export const TOPS: Record<string, Part> = {
     leafRow(f, 'chest', r, h * 0.92, 8, 0.15, 0.17, [T[1], acc], 0.5);
     leafRow(f, 'chest', r, h * 0.55, 8, 0.15, 0.17, [acc, T[1]], 0);
     leafRow(f, 'skirt', [{ y: 0.06, rx: W, rz: D }, { y: -0.1, rx: W + 0.07, rz: D + 0.07 }], 0.03, 10, 0.15, 0.17, [T[1], acc], 0.5, 0.42);
-    for (const s of SIDES) {
+    if (!mantled(L)) for (const s of SIDES) {
       const sx = sideOf(s);
       for (const [z, len, dn, c] of [[0.05, 0.25, 0.0, T[1]], [-0.05, 0.25, 0.0, T[2]], [0, 0.24, -0.42, acc]] as const) f.add(`arm${s}`, blade(0.15, len, 0.025), c, -sx * 0.035, 0.05, z, { rz: -sx * (1.45 - dn), rx: z * 3 });
     }
@@ -501,6 +510,7 @@ export const TOPS: Record<string, Part> = {
     const [T, acc] = fixedRamp('pauldrons', 'silver');
     const C = ramp4(acc);
     const h = f.P.torsoH;
+    const wide = f.P.armW > 0.14 ? 1.08 : 1; // stout arms: the plates still stand well past them
     const W = f.P.torsoW / 2;
     const D = f.P.torsoD / 2;
     body(f, C[1], { low: 0 });
@@ -518,7 +528,7 @@ export const TOPS: Record<string, Part> = {
     belt(f, 'walnut', 'gold');
     for (const s of SIDES) {
       const sx = sideOf(s);
-      shoulderCap(f, s, [[0.235, -0.075, T[2]], [0.225, -0.01, T[1]], [0.2, 0.055, T[0]]], 'gold', 'metal', 'metal');
+      shoulderCap(f, s, [[0.235 * wide, -0.075, T[2]], [0.225 * wide, -0.01, T[1]], [0.2 * wide, 0.055, T[0]]], 'gold', 'metal', 'metal');
       f.add(`arm${s}`, glintGeo(0.05, s === 'L' ? 41 : 42), 'white', sx * 0.17, 0.13, 0.12, { kind: 'spark' });
     }
     glint(f, 'chest', 'white', 0.045, 43, 0.12, h + 0.02, D + 0.06);
@@ -546,11 +556,13 @@ function puffSleeves(f: F, pane: (i: number, s: 'L' | 'R') => PaletteName, lower
   }
 }
 /** A skirt of `n` separate tabs under the belt, each edged with a trim. */
-function tabs(f: F, c: PaletteName, trim: PaletteName, n: number, len: number, out: number): void {
+function tabs(f: F, c: PaletteName, trim: PaletteName, n: number, len: number, out: number, flatBack = false): void {
   const W = f.P.torsoW / 2;
   const D = f.P.torsoD / 2;
   // three columns a tab: its two corners and the slit between two tabs, which runs up
-  const at = (th: number): { dy: number } => ({ dy: Math.cos(th * n) < -0.4 ? len * 0.62 : 0 });
+  // under a cape they hang straight down behind (flatBack)
+  const near = (W + 0.02) / (W + out);
+  const at = (th: number): { dy: number; k: number } => ({ dy: Math.cos(th * n) < -0.4 ? len * 0.62 : 0, k: flatBack ? 1 - (1 - near) * Math.min(1, Math.max(0, 0.4 - Math.cos(th)) * 2) : 1 });
   const r: Ring[] = [
     { y: 0.03, rx: W, rz: D },
     { y: -len + 0.045, rx: W + out * 0.8, rz: D + out * 0.8, at },

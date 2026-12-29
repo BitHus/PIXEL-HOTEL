@@ -2,6 +2,7 @@ import { build, defineConfig, type Plugin } from 'vite';
 import { resolve } from 'node:path';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { posterHtml, stylesAfterPicture } from './startPicture.ts';
+import { BLOCKY_DOLL_VARIANT } from './src/three/people/blocky/flag.ts';
 import { VERSION_FILE, buildIdOf, versionInfoOf } from './src/pwa/pwaRules.ts';
 
 // Owner 29 Nov: the 3D game replaces the 2D one. The build serves three.html as the start page
@@ -61,7 +62,9 @@ function pwaWorker(): Plugin {
         for (const n of [...(meta?.importedAssets ?? []), ...(meta?.importedCss ?? [])]) seen.add(n);
       };
       walk(entry.fileName);
-      files = [...seen].filter((n) => bundle[n] !== undefined).sort();
+      // the detailed doll's cloth picture (180 KB): only while that doll is the live one
+      const unused = (n: string): boolean => (BLOCKY_DOLL_VARIANT as string) !== 'E' && n.includes('doll-detail');
+      files = [...seen].filter((n) => bundle[n] !== undefined && !unused(n)).sort();
     },
     async closeBundle() {
       const dir = resolve(__dirname, 'dist');

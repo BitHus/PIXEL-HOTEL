@@ -1,6 +1,7 @@
+import { FISH_EARLY_LOCK_MS, fishRecastReady } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
 import {
-  BITE_DROP, bobberPose, biteRings, glide, DIVE_RATE, RING_MS, standAside, ASIDE, fishGlint, GLINT_EVERY_MS, NIBBLE_WEIGHT, NIBBLE_WOBBLE_MS, sagStep, waterRing, CATCH_LEAP_MS, fightLeapNow, openingMove, OPENING_MS, LEAP_GAP_MS, LEAP_GLOW, leapArc, lineHum, lineSag, ROD_MAX, ROD_MIN, rodKick, rodLoad, springStep, thrashSplash, type RodSpring,
+  BITE_DROP, castRecovery, FIGHT_MARK_MS, fightMark, READY_MS, bobberPose, biteRings, glide, DIVE_RATE, RING_MS, standAside, ASIDE, fishGlint, GLINT_EVERY_MS, NIBBLE_WEIGHT, NIBBLE_WOBBLE_MS, sagStep, waterRing, CATCH_LEAP_MS, fightLeapNow, openingMove, OPENING_MS, LEAP_GAP_MS, LEAP_GLOW, leapArc, lineHum, lineSag, ROD_MAX, ROD_MIN, rodKick, rodLoad, springStep, thrashSplash, type RodSpring,
 } from './fishFeel.ts';
 
 const settle = (target: number, ms = 3000): RodSpring => {
@@ -186,6 +187,29 @@ describe('leaps', () => {
     expect(peak('dart', 'dip') + peak('dive', 'side') + peak('heavy', 'side')).toBe(0);
     expect(openingMove('dive', OPENING_MS)).toEqual({ dip: 0, out: 0, side: 0 });
     expect(openingMove(undefined, 300)).toEqual({ dip: 0, out: 0, side: 0 });
+  });
+  it('every way of fighting leaves its own mark in the first second; a thing or a chest none; reduced motion holds it still', () => {
+    for (const style of ['heavy', 'dart', 'dive'] as const) {
+      expect(fightMark(style, 0)).toBeNull();
+      expect(fightMark(style, FIGHT_MARK_MS)).toBeNull();
+      expect(fightMark(style, 400)!.opacity).toBeGreaterThan(0.8); // clear while you look
+      expect(fightMark(style, 980)!.opacity).toBeLessThan(0.1); // and gone without a pop
+      const [a, b] = [fightMark(style, 300, true)!, fightMark(style, 600, true)!];
+      expect({ ...a, opacity: 0 }).toEqual({ ...b, opacity: 0 });
+    }
+    expect(fightMark('heavy', 800)!.scale).toBeGreaterThan(fightMark('heavy', 200)!.scale);
+    expect(fightMark('dart', 500)!.drawn).toBeGreaterThan(fightMark('dart', 100)!.drawn);
+    expect(fightMark('dive', 800)!.scale).toBeLessThan(fightMark('dive', 200)!.scale);
+    expect(fightMark('dive', 800)!.turn).toBeGreaterThan(fightMark('dive', 200)!.turn);
+    expect(fightMark(undefined, 300)).toBeNull();
+  });
+  it('after a too early pull the float lights up exactly when the next cast can go', () => {
+    expect(castRecovery(FISH_EARLY_LOCK_MS - 1)).toEqual({ glow: 0, swell: 1 });
+    expect(fishRecastReady(0, FISH_EARLY_LOCK_MS)).toBe(true);
+    expect(castRecovery(FISH_EARLY_LOCK_MS)!.glow).toBe(1);
+    expect(castRecovery(FISH_EARLY_LOCK_MS + READY_MS / 2)!.swell).toBeGreaterThan(1.2);
+    expect(castRecovery(FISH_EARLY_LOCK_MS + READY_MS / 2, true)).toEqual({ glow: 1, swell: 1 });
+    expect(castRecovery(FISH_EARLY_LOCK_MS + READY_MS)).toBeNull();
   });
   it('rare things look rare: longer hang time and a stronger glow per rank', () => {
     const ranks = ['common', 'rare', 'ultra_rare', 'legendary'] as const;

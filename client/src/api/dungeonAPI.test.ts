@@ -464,3 +464,63 @@ describe('a run and a phone that closes the game (audit 27 Dec)', () => {
     expect((await again.dungeonInput({ t: 'attack', hold: true }))!.run.events.filter((e) => e.t === 'hit')).toHaveLength(1);
   });
 });
+
+describe('SAVE 83 -> 84 with a run going (bundle 29 Dec)', () => {
+  /** The save of the build before this bundle. */
+  const as83 = (state: GameState): string => JSON.stringify({ ...(JSON.parse(toSaveText(state, 0)) as object), version: 83 });
+  const load = (text: string) => LocalGameAPI.open(memoryStorage({ [saveKey(83)]: text }), clock, seededRng(9));
+
+  it('a mine visit loads unchanged from a SAVE 83 save, goes on, and survives the next save and reload', async () => {
+    const cave = newCaveRun({ seed: 5, xp: 0, gear: [], potions: 2 });
+    const before = stateWith(100, { run: { ...cave, enemies: [], bag: { ...cave.bag, slots: [{ kind: 'material', id: 'copper_ore', qty: 4 }], gold: 6 } } });
+    const { api } = load(as83(before));
+    expect(api.state.run).toEqual(JSON.parse(JSON.stringify(before.run)));
+    expect(api.state.player.wallet).toEqual(before.player.wallet);
+    expect(api.state.player.materials).toEqual(before.player.materials);
+    await api.dungeonResume();
+    await api.dungeonAdvance(500);
+    await api.dungeonPause();
+    const now = JSON.parse(JSON.stringify(api.state.run)) as DungeonRun;
+    expect(now.timeMs).toBeGreaterThan(before.run!.timeMs);
+    const again = LocalGameAPI.open(memoryStorage({ [saveKey()]: toSaveText(api.state, 0) }), clock, seededRng(9)).api;
+    expect(again.state.run!.bag).toEqual(before.run!.bag);
+    expect(again.state.run!.timeMs).toBe(now.timeMs);
+  });
+
+  it('a visit to the old rock mine in a SAVE 83 save ends with everything kept, and is still gone after the next reload', async () => {
+    const rock = newMineRun({ seed: 5, visit: 1, xp: 0, gear: [], potions: 2 });
+    const before = stateWith(100, { run: { ...rock, bag: { ...rock.bag, slots: [{ kind: 'material', id: 'copper_ore', qty: 4 }], gold: 6 } } });
+    const { api, notice } = load(as83(before));
+    expect(notice).toContain(DIG_RUN_RETIRED_NOTICE);
+    const again = LocalGameAPI.open(memoryStorage({ [saveKey()]: toSaveText(api.state, 0) }), clock, seededRng(9)).api;
+    expect(again.state.run).toBeNull();
+    expect(again.state.player.materials.copper_ore).toBe((before.player.materials.copper_ore ?? 0) + 4);
+    expect(again.state.player.wallet.gems).toBe(106);
+    expect(again.state.player.potions).toBe(before.player.potions + 2);
+  });
+
+  it('the Stone Watcher: saved in the middle of a sweep, in every phase, the fight goes on after a reload as if nothing happened', async () => {
+    const at = blockCenter(3, 3);
+    for (const phase of [1, 2, 3] as const) for (const tier of [1, 4]) {
+      const boss = { ...enemyAt(1, at.x + 32, at.y, 'bone_king'), hp: 60, boss: { phase, n: 1, staggerMs: 0, off: [] } };
+      const run = handRun({ enemies: [boss], bossPhases: true, fight2: true, watcher: true, tier });
+      const { api } = open(stateWith(100, { run: { ...run, player: { ...run.player, hp: 500, maxHp: 500 } } }));
+      await api.dungeonResume();
+      for (let i = 0; i < 80 && api.state.run!.enemies[0]!.boss?.move !== 'sweep'; i++) await api.dungeonAdvance(100);
+      expect(api.state.run!.enemies[0]!.boss?.move, `phase ${phase} tier ${tier}`).toBe('sweep');
+      await api.dungeonPause();
+      const again = LocalGameAPI.open(memoryStorage({ [saveKey()]: toSaveText(api.state, 0) }), clock, seededRng(9)).api;
+      expect(again.state.run).toEqual(JSON.parse(JSON.stringify(api.state.run)));
+      expect(again.state.run!.watcher).toBe(true);
+      const blows = async (a: LocalGameAPI): Promise<unknown[]> => {
+        await a.dungeonResume();
+        const out: unknown[] = [];
+        for (let i = 0; i < 80; i++) for (const e of (await a.dungeonAdvance(100))!.run.events) if (e.t === 'boss_move' || e.t === 'boss_land') out.push([e.t, e.move]);
+        return out;
+      };
+      const [on, reloaded] = [await blows(api), await blows(again)];
+      expect(on.length).toBeGreaterThan(3);
+      expect(reloaded).toEqual(on);
+    }
+  });
+});

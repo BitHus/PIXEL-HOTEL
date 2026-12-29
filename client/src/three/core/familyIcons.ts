@@ -1,13 +1,14 @@
 // 3D ITEM PICTURES (owner: one uniform look; docs/RESEARCH-ART-UNIFORM.md 4.6). The 3D page does NOT load the 2D sprite set: the old painterly item
 // PNGs would bring the mixed style back. Only the PNGs listed here, drawn in the approved icon family, are used; every other item keeps its code shape.
 // A later art batch adds its ids to BOTH lists below (the PNG is assets/sprites/icons/<id>.png). Nothing is loaded at boot: an <img> shows the URL.
-import { BLOCK_TYPES } from '@pixel-hotel/shared';
+import { BLOCK_TYPES, HAND_WEAPONS, ITEM_SETS } from '@pixel-hotel/shared';
 import { useFamilyIcons } from '../../ui/itemIcon.ts';
 
 /** Item ids whose icons/<id>.png is family art. Today: the gear of art-src/ui-icons/gear.mjs. */
 const LISTED: readonly string[] = [
   'starter_sword', 'starter_pickaxe', 'starter_axe', 'starter_rod',
   'copper_sword', 'iron_sword', 'mithril_sword',
+  ...HAND_WEAPONS.map((w) => w.id),
   'leather_armor', 'iron_armor', 'mithril_armor',
   'copper_pickaxe', 'iron_pickaxe', 'steel_pickaxe', 'copper_axe', 'iron_axe', 'steel_axe', 'wide_hoe', 'copper_shovel', 'iron_shovel', 'steel_shovel',
   'copper_reel_rod', 'mithril_rod',
@@ -183,6 +184,8 @@ const LISTED: readonly string[] = [
   'curio_fox_skull',
   // MI-15 Hearth Supper (18 Dec): 8 pieces, 6 dishes, the Hearth Host clothes
   'log_basket', 'spice_rack', 'herb_swag', 'cheese_board', 'pewter_rack', 'copper_kettle', 'mulling_cauldron', 'ember_punch_bowl', 'great_hearth',
+  // The item sets (moreItems.ts), every piece of them; bake a new set with npm run model-icons.
+  ...ITEM_SETS.flatMap((s) => s.pieces),
   'hearth_porridge', 'root_hash', 'winter_roots_bake', 'spiced_plum_pudding', 'pepper_pot', 'ember_hearth_pie',
   'felt_boots', 'toasting_fork', 'candle_crown', 'ember_shawl',
   // MI-16 faces and footwear (19 Dec, --set=clothes --ids=...): the Master Builder set + pack pieces
@@ -195,6 +198,9 @@ const LISTED: readonly string[] = [
   'tallow_lantern', 'wardens_cowl', 'ashcloth_wraps', 'hollow_mask', 'vigil_cloak',
   // THE HEARTHKEEPER SET (27 Dec): the gifts of levels 30, 55, 80 and 100
   'hearthkeeper_boots', 'hearthkeeper_shirt', 'hearthkeeper_hat', 'hearthkeeper_mantle',
+  // THE RUGGED OUTFITS (29 Dec, SAVE 85): Long Road, Tidewatch, Sellsword, High Feast, Market Day
+  'roadworn_jerkin', 'roadworn_trousers', 'roadworn_boots', 'roadworn_cloak', 'tidewatch_net', 'tidewatch_hat', 'tidewatch_coat', 'sellsword_gambeson', 'sellsword_helm', 'sellsword_surcoat',
+  'feast_hose', 'feast_boots', 'feast_beret', 'feast_doublet', 'feast_mantle', 'marketday_dress', 'marketday_apron', 'marketday_kerchief',
   // LEARNING RECIPES R4 (24 Dec): five ingredients, eight drinks with their cask tiers, twelve dishes (bake: icon-bake.mjs --ids=...)
   'hop_cone', 'river_mint', 'sea_kelp', 'cave_salt', 'wild_honey', 'hedgerow_ale',
   'riverbank_cordial', 'tidewater_sour', 'lampblack_ale', 'golden_hive_ale', 'bramble_hop', 'gravelight_stout',

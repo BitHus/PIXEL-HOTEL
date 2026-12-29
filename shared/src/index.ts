@@ -101,6 +101,7 @@ export * from './guideTrail.ts';
 export * from './levels.ts';
 export * from './xp.ts';
 export * from './gear.ts';
+export * from './weapons.ts';
 export * from './crafting.ts';
 export * from './bench.ts';
 export * from './rareFinds.ts';

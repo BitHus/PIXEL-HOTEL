@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { getFurnitureType } from '@pixel-hotel/shared';
 import { furnitureModel } from '../models.ts';
+import { showpieceLate } from '../models/showpieces.ts';
 import { ruleOf, SCALE_RULE_IDS, scaleFault } from './scaleRules.ts';
 
 describe('the big things keep their size beside the doll (owner 27 Dec: "super small")', () => {
-  it.each(SCALE_RULE_IDS)('%s', (id) => {
+  // A shape that is a file of its own is only its stand-in here: showpieces.test.ts measures the file, `npm run model-review` holds it to its rule.
+  it.each(SCALE_RULE_IDS.filter((id) => !showpieceLate(id)))('%s', (id) => {
     const t = getFurnitureType(id);
     const g = furnitureModel(id, t.w, t.d);
     g.updateMatrixWorld(true);

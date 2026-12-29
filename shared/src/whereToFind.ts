@@ -8,7 +8,7 @@ import { BLOCK_TYPES } from './blockTypes.ts';
 import { isClawPrize } from './claw.ts';
 import { BIG_CATCH_ENABLED, CARNIVAL_PET_IDS, VISITORS_BOOK_ID } from './config.ts';
 import { WOODS_TREES } from './config/woods.ts';
-import { RECIPES, type Recipe } from './crafting.ts';
+import { orderSet, RECIPES, type Recipe } from './crafting.ts';
 import { ENEMY_TABLES, getLootTable, type EnemyTableId } from './dungeon/loot.ts';
 import { GEM_CHANCE, MINE_DEEP_BANDS } from './config/mine.ts';
 import { MINE_BLOCKS } from './dungeon/mineBlocks.ts';
@@ -36,7 +36,7 @@ export interface Finder extends RecipeKnower {
   roomBlocks?: boolean;
 }
 
-const TAB: Readonly<Record<string, string>> = { crafting: 'Crafting', carpentry: 'Carpentry', dye: 'Dye tub' };
+const TAB: Readonly<Record<string, string>> = { crafting: 'Crafting', carpentry: 'Carpentry', dye: 'Dye tub', order: 'Carpentry' };
 const nameOf = (id: string): string => (isMaterialId(id) ? getMaterialType(id).name : getFurnitureType(id).name);
 
 /** 'a', 'a and b', 'a, b and c'. */
@@ -79,7 +79,8 @@ function spliced(seed: string, seen: SeenMap): string | null {
 
 /** A made thing: its Workshop tab. Null when a part of it cannot be had. */
 function made(recipe: Recipe, who: Finder): string | null {
-  return Object.keys(recipe.inputs).every((id) => whereToFind(id, who) !== null) ? `Make it in the Workshop, ${TAB[recipe.station ?? 'crafting']} tab.` : null;
+  // An order of a set always says where it is made: its parts are everyday things, or the order itself names them.
+  return recipe.station === 'order' || Object.keys(recipe.inputs).every((id) => whereToFind(id, who) !== null) ? `Make it in the Workshop, ${TAB[recipe.station ?? 'crafting']} tab.${recipe.needsSet ? ` The order opens with ${recipe.needsSet} other pieces of ${orderSet(recipe).name.replace(/^The /, 'the ')}.` : ''}` : null;
 }
 
 function festival(id: string): string | null {

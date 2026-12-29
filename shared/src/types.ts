@@ -586,6 +586,8 @@ export type WornFields = 'top' | 'bottoms' | 'hat' | 'outer' | 'back' | 'hand' |
 export interface Equipped {
   /** The SLOT in the hand, not the piece: an upgrade stays in the hand. Null = the fist. */
   hand: HandSlot | null;
+  /** WEAPONS IN THE HAND: which weapon the slot 'weapon' is (weapons.ts wieldedWeapon). Missing = the sword of the ladder. */
+  weapon?: WeaponId;
   /** Armor on: its protection counts. */
   armor: boolean;
   /** Armor drawn over the clothes. */
@@ -600,7 +602,9 @@ export interface Equipped {
 
 /** Gear made at the forge (section 10c, shared/data/forge.json). Player.gear holds at most one
  *  piece per slot (weapon, armor, pickaxe): an upgrade replaces the piece before it. */
-export type GearId = 'basic_sword' | 'basic_pickaxe' | 'basic_axe' | 'basic_rod' | 'copper_sword' | 'iron_sword' | 'mithril_sword' | 'leather_armor' | 'iron_armor' | 'mithril_armor' | 'copper_pickaxe' | 'iron_pickaxe' | 'steel_pickaxe' | 'copper_axe' | 'iron_axe' | 'steel_axe' | 'copper_shovel' | 'iron_shovel' | 'steel_shovel' | 'wide_hoe' | 'copper_reel_rod' | 'mithril_rod' | 'bucket' | 'watering_can' | RodUpgradeId | PickUpgradeId;
+export type GearId = 'basic_sword' | 'basic_pickaxe' | 'basic_axe' | 'basic_rod' | 'copper_sword' | 'iron_sword' | 'mithril_sword' | 'leather_armor' | 'iron_armor' | 'mithril_armor' | 'copper_pickaxe' | 'iron_pickaxe' | 'steel_pickaxe' | 'copper_axe' | 'iron_axe' | 'steel_axe' | 'copper_shovel' | 'iron_shovel' | 'steel_shovel' | 'wide_hoe' | 'copper_reel_rod' | 'mithril_rod' | 'bucket' | 'watering_can' | RodUpgradeId | PickUpgradeId | WeaponId;
+/** WEAPONS IN THE HAND (shared/data/weapons.json, weapons.ts): kept in Player.gear beside the sword ladder; Equipped.weapon says which one you hold. */
+export type WeaponId = 'tavern_sword' | 'woodland_axe' | 'oak_cudgel' | 'boar_spear' | 'harbour_cutlass' | 'bearded_axe' | 'flanged_mace' | 'winged_spear' | 'thorn_mace' | 'gravemoon_axe';
 /** F-A rod fittings (shared/data/rodUpgrades.json, rodUpgrades.ts): kept in Player.gear next to the rod they fit. */
 export type RodUpgradeId = 'rodup_copper_keen' | 'rodup_copper_wide' | 'rodup_mithril_keen' | 'rodup_mithril_steady';
 /** M-C pick fittings (shared/data/pickUpgrades.json, pickUpgrades.ts): kept in Player.gear; they fit a pickaxe tier and every better one. */

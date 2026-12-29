@@ -1,7 +1,8 @@
 // TOOLS 21 DEC packages B + C (vault 03 Ontwerp 'Toolsysteem, spec' R5 to R7): where a tool works, and the words of its card (the tiers, the
 // next piece at the forge with what you have of it). Pure: the bag (three/game/inventory3d.ts) adds the buttons.
-import { GEAR_PIECES, getMaterialType, nextPick, nextPiece, nextRod, nextRodLine, type GearId, type MaterialId, type RoomKind, type ToolSlot } from '@pixel-hotel/shared';
+import { GEAR_PIECES, getMaterialType, isWeaponId, nextPick, nextPiece, nextRod, nextRodLine, type GearId, type MaterialId, type Rank, type RoomKind, type ToolSlot } from '@pixel-hotel/shared';
 import { starterTool } from './starterTools.ts';
+import type { ToastPart } from './toast.ts';
 
 /** Where the hand is now: a room kind, your land, or a public place where nothing in the bag is used. */
 export type ToolSpot = RoomKind | 'land' | 'town' | 'beach';
@@ -30,7 +31,7 @@ export const HOME_NAME: Readonly<Record<ToolHome, string>> = { lakeside: 'park',
 
 /** The forge slot of a bag row (a starter row or a forged piece), or null. */
 export function toolSlotOf(id: string): ToolSlot | null {
-  return starterTool(id)?.slot ?? GEAR_PIECES.find((g) => g.id === id)?.slot ?? null;
+  return starterTool(id)?.slot ?? GEAR_PIECES.find((g) => g.id === id)?.slot ?? (isWeaponId(id) ? 'weapon' : null);
 }
 
 /** May this tool go in the hand here? */
@@ -55,6 +56,11 @@ export function toolReadyText(id: string, name: string, spot: ToolSpot): string 
   if (slot === 'pickaxe' && (spot === 'lakeside' || spot === 'beach')) return `${name} in hand. Tap a rock to break it.`;
   if (slot === 'weapon') return `${name} in hand.`;
   return `${name} ready. Tap a matching block to break it.`;
+}
+
+/** The same line as toast parts: every tool and weapon shows its own picture (tester 29 Dec: an axe showed a bag, a spear a book). */
+export function toolReadyToast(e: { id: string; name: string; rank: Rank }, icon: string, spot: ToolSpot): ToastPart[] {
+  return [{ name: e.name, rank: e.rank, icon }, toolReadyText(e.id, e.name, spot).slice(e.name.length)];
 }
 
 export interface ToolTier {

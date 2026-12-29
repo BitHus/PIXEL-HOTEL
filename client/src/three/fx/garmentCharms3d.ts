@@ -15,12 +15,14 @@ import { HATS } from '../people/blocky/hats.ts';
 import { BACK_MI6_ICON } from '../people/blocky/backPieces.ts';
 import { BACK, FACE, HAND, HAND_ICON, SHOES } from '../people/blocky/slots.ts';
 import { buildLanternWings } from '../people/blocky/wings.ts';
+import { register } from '../people/rugged/wardrobe.ts';
 import { HEAD_BOTTOM } from '../people/blocky/proportions.ts';
 import { BLOCKY_MATS } from '../people/blocky/rim.ts';
 import { C, ca, co, cy, ext, line, rb, sp, to, type Part } from './charmGeo.ts';
 import { meshes } from './dishCharms3d.ts';
 const clothColor = (n: PaletteName): string => CLOTH_TONES[n] ?? paletteColor(n); // the same cloth tones as on the doll
 
+register();
 const PI = Math.PI;
 
 /** WINGS 10 DEC: in the bag picture the wings' upper fans are raised by this (degrees), so the wide pair fills the square. */
@@ -116,6 +118,14 @@ export const GARMENT_VIEWS: Readonly<Record<string, GarmentView>> = {
   pearlscale_mantle: { turn: PI, lift: -0.45, noFx: true },
   vigil_cloak: { turn: PI - 0.45, lift: -0.3, noFx: true },
   hearthkeeper_boots: { turn: 1.1, lift: -0.25 },
+  // THE RUGGED OUTFITS (SAVE 85): cloaks from behind, boots from the side
+  roadworn_boots: { turn: 1.1, lift: -0.25 },
+  feast_boots: { turn: 1.1, lift: -0.25 },
+  roadworn_cloak: { turn: PI - 0.35, lift: -0.35, dye: { crimson: '#a22a3a', plum: '#8a1f38' } },
+  feast_mantle: { turn: PI - 0.35, lift: -0.35, dye: { crimson: '#a22a3a', plum: '#8a1f38' } },
+  sellsword_surcoat: { dye: { crimson: '#a22a3a', plum: '#8a1f38' } },
+  feast_doublet: { dye: { crimson: '#a22a3a', plum: '#8a1f38' } },
+  feast_beret: { dye: { crimson: '#a22a3a', plum: '#8a1f38' } },
   hearthkeeper_hat: { turn: 0.25, lift: -0.35 },
   hearthkeeper_shirt: { dye: { crimson: '#a22a3a', plum: '#8a1f38', walnut: '#d9915a' } },
   hearthkeeper_mantle: { turn: PI - 0.3, lift: -0.35, noFx: true },
@@ -235,14 +245,14 @@ function beltCharm(): THREE.Group {
  *  stride did not help (the legs are too stubby to read). Like the belt, the bag picture of a pair of trousers is the garment itself, laid
  *  out front-on: waistband, hip yoke, two long legs splayed a little, cuffs; each id keeps the doll's own details (patches, garters and
  *  stockings, the gathered baggy hem, hose stripes) in its clothing icon colours. Built facing +z. */
-export const LEGWEAR_IDS = ['trousers', 'shorts', 'patched', 'breeches', 'baggy', 'striped_hose'] as const;
+export const LEGWEAR_IDS = ['trousers', 'shorts', 'patched', 'breeches', 'baggy', 'striped_hose', 'roadworn_trousers', 'feast_hose'] as const;
 function legwearCharm(id: string): THREE.Group {
   const [an, bn] = (getClothing(id)?.icon?.colors as PaletteName[] | undefined) ?? ['navy', 'sky'];
   // EI-A2: breeches are OAK buckskin on the doll (cream read as bare skin, EI-A1), so the picture is too
   const A = clothColor(id === 'breeches' ? 'oak' : an!), B = clothColor(bn!);
   const seam = C.ink;
   const short = id === 'breeches';
-  const wide = id === 'baggy' ? 0.66 : id === 'striped_hose' ? 0.44 : id === 'breeches' ? 0.62 : 0.54;
+  const wide = id === 'baggy' ? 0.66 : id === 'striped_hose' || id === 'feast_hose' ? 0.44 : id === 'breeches' ? 0.62 : 0.54;
   const len = id === 'shorts' ? 0.6 : short ? 0.78 : 1.5;
   const top = 0.38; // where the legs part
   const parts: Part[] = [

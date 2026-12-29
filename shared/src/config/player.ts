@@ -12,13 +12,22 @@ export const START_FARM_ROOM_ID = 3;
 export const START_LAKESIDE_ROOM_ID = 4;
 /** The starting avatar look (palette indices; styles are clothing.json ids). */
 export const START_LOOK = { skin: 30, hair: 5, hairStyle: 'short', top: 'tunic', shirt: 7, bottoms: 'trousers', legs: 23, shoes: 6 } as const;
+/** What the character maker opens with, so what most new players wear: the roadworn clothes in rust and walnut (oak and slate looked pale in the dark tavern). */
+export const MAKER_LOOK = { ...START_LOOK, top: 'roadworn_jerkin', shirt: 0, bottoms: 'roadworn_trousers', legs: 5 } as const;
 /** Colour choices per look slot (palette indices), for character creation and the Avatar panel. */
-export const LOOK_COLORS = {
+/** Colours a GUEST is drawn in. Never lengthen a list: a guest's look is picked by its place in it, so every regular would change. */
+export const GUEST_LOOK_COLORS = {
   skin: [30, 31, 3, 4, 5],
   hair: [5, 6, 0, 1, 10, 2, 24, 20],
   top: [7, 13, 16, 27, 0, 14, 9, 22, 2],
   bottoms: [23, 5, 24, 15, 6, 14, 27, 7],
   shoes: [6, 5, 25, 4, 23],
+} as const;
+/** Colours the player may pick (SAVE 85: + oak, gold, sky, steel tops and cream, slate bottoms). */
+export const LOOK_COLORS = {
+  ...GUEST_LOOK_COLORS,
+  top: [...GUEST_LOOK_COLORS.top, 4, 10, 17, 21],
+  bottoms: [...GUEST_LOOK_COLORS.bottoms, 2, 22],
 } as const;
 /** Display names: at most this many letters, digits and spaces. */
 export const DISPLAY_NAME_MAX = 16;
@@ -32,7 +41,7 @@ export const BAG_COLUMNS = 9;
 export const BAG_COLUMNS_PHONE = 6;
 /** Version of the save format. Bump it (and add a migration in save.ts) when GameState changes, AND when a new block, furniture, seed or
  *  tree id is added (an older build's save repair drops ids it does not know, then saves over the newer save: saveIds.test.ts). */
-export const SAVE_VERSION = 83;
+export const SAVE_VERSION = 85;
 /** CODE HEALTH 5: tavern-event saves are coalesced into one write per this window (ms); hide, pagehide, import, export and confirmStarted write at once. */
 export const SAVE_COALESCE_MS = 500;
 /**

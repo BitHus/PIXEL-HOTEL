@@ -10,7 +10,7 @@ import { BLOCKY } from './blocky/proportions.ts';
 import type { Joint, JointName, Pose } from './pose3d.ts';
 
 /** DOLL D (24 Dec): how far the hanging arms stand out from the body (radians); the hands turn back by the same, so what they hold hangs straight. */
-export const ARM_OUT = BLOCKY.soft ? 0.3 : 0.09;
+export const ARM_OUT = BLOCKY.armOut ?? (BLOCKY.soft ? 0.3 : 0.09);
 
 export type EmoteGesture = 'laugh' | 'dance1' | 'dance2' | 'dance3' | 'dance4' | 'kiss' | 'jump' | 'bow' | 'yawn' | 'point' | 'shrug';
 export const EMOTE_GESTURES: readonly EmoteGesture[] = ['laugh', 'dance1', 'dance2', 'dance3', 'dance4', 'kiss', 'jump', 'bow', 'yawn', 'point', 'shrug'];

@@ -8,6 +8,8 @@ import {
   HOLD_IDLE,
   HOLD_PLACE_MS,
   DUNGEON_TICK_MS,
+  WOODS_NODES,
+  WOODS_ROCK_COOLDOWN_MS,
   holdCarry,
   holdStart,
   holdStop,
@@ -19,6 +21,7 @@ export type HoldTarget =
   | { kind: 'block'; c: number; r: number }
   | { kind: 'plant'; c: number; r: number }
   | { kind: 'tree'; index: number }
+  | { kind: 'woods'; index: number }
   | { kind: 'rock'; id: number }
   /** Placing blocks along cells (the cells come from push()). */
   | { kind: 'line'; c: number; r: number };
@@ -54,6 +57,8 @@ export function holdCooldown(target: HoldTarget): number {
       return DUNGEON_TICK_MS;
     case 'tree':
       return AXE_COOLDOWN_MS;
+    case 'woods':
+      return WOODS_NODES[target.index]?.kind === 'rock' ? WOODS_ROCK_COOLDOWN_MS : AXE_COOLDOWN_MS;
     case 'line':
       return HOLD_PLACE_MS;
     default:
@@ -130,7 +135,7 @@ export class HoldControl {
     }
     const same =
       t.kind === target.kind &&
-      (t.kind === 'tree' && target.kind === 'tree'
+      ('index' in t && 'index' in target
         ? t.index === target.index
         : t.kind === 'rock' && target.kind === 'rock'
           ? t.id === target.id

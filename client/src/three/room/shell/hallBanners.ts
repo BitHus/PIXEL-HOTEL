@@ -8,8 +8,9 @@ import { disc, slab, type YieldBatch } from './shellKit.ts';
 import { BEAM, BOARD, BOARD_LIT, IRON, tone } from './tones.ts';
 import { wallThings } from './wallClutter.ts';
 
-const CLOAK = tone('#31457e');
-const CROCK = tone('#3350a0');
+const CLOAK = tone('#3b4560');
+const CROCK = tone('#465a7c');
+const SCARF = tone('#7c3a38');
 const STRAW = tone('#d6b06a');
 const PARCHMENT = tone('#e6d3a8');
 const RIVER = tone('#5f86b8');
@@ -67,7 +68,7 @@ const pegs: Piece = (g) => {
   // The cloak hangs in three folds from its collar.
   slab(g, 0.16, 0.1, 0.09, CLOAK, -0.19, 1.77, 0.155);
   for (const [x, w, h] of [[-0.3, 0.12, 0.62], [-0.19, 0.12, 0.68], [-0.08, 0.12, 0.6]] as const) slab(g, w - 0.006, h, 0.08 + (x === -0.19 ? 0.025 : 0), CLOAK, x, 1.78 - h, 0.15);
-  slab(g, 0.08, 0.42, 0.05, 'crimson', 0.1, 1.44, 0.155);
+  slab(g, 0.08, 0.42, 0.05, SCARF, 0.1, 1.44, 0.155);
   slab(g, 0.084, 0.03, 0.054, 'cream', 0.1, 1.48, 0.155);
   disc(g, 0.13, 0.03, STRAW, 0.29, 1.78, 0.18, 10);
   disc(g, 0.075, 0.08, STRAW, 0.29, 1.78, 0.2, 8);

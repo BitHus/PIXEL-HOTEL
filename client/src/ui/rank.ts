@@ -5,9 +5,12 @@
 import { PALETTE, RANKS, RANK_COLORS, rankOf, type Rank } from '@pixel-hotel/shared';
 import { applyRarity } from './rarityName.ts';
 
+/** The ranks the 3D game colours: a common name keeps the text colour of its own panel (the config's brown is for the old cream panels). */
+export const RANKS_3D: readonly Rank[] = RANKS.filter((r) => r !== 'common');
+
 /** Puts the rank colours on the UI root (once, at start). */
-export function applyRankColors(root: HTMLElement): void {
-  for (const r of RANKS) root.style.setProperty(`--rank-${r}`, PALETTE[RANK_COLORS[r]] ?? '#000000');
+export function applyRankColors(root: HTMLElement, ranks: readonly Rank[] = RANKS): void {
+  for (const r of ranks) root.style.setProperty(`--rank-${r}`, PALETTE[RANK_COLORS[r]] ?? '#000000');
 }
 
 export function rankClassOf(rank: Rank): string {

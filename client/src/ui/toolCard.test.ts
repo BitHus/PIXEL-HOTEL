@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { MaterialId } from '@pixel-hotel/shared';
-import { toolCard, toolReadyText, toolWorksAt } from './toolCard.ts';
+import { HAND_WEAPONS, type MaterialId } from '@pixel-hotel/shared';
+import { toolCard, toolReadyText, toolReadyToast, toolWorksAt } from './toolCard.ts';
 
 const stock = (have: Record<string, number>) => (id: MaterialId) => have[id] ?? 0;
 
@@ -22,6 +22,9 @@ describe('where a tool works', () => {
     expect(toolReadyText('starter_axe', 'Basic axe', 'town')).toBe('Basic axe in hand. Use it in the park.');
     expect(toolReadyText('copper_shovel', 'Copper shovel', 'town')).toBe('Copper shovel in hand. Use it on your land.');
     expect(toolReadyText('starter_pickaxe', 'Basic pickaxe', 'town')).toBe('Basic pickaxe in hand. Use it in the mine.');
+  });
+  it('every weapon says the same line with its own picture', () => {
+    for (const w of HAND_WEAPONS) expect(toolReadyToast(w, `${w.id}.png`, 'shop')).toEqual([{ name: w.name, rank: w.rank, icon: `${w.id}.png` }, ' in hand.']);
   });
 });
 

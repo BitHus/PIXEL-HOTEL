@@ -15,6 +15,7 @@ import { FISH_TYPES } from './fish.ts';
 import { FURNITURE_TYPES, getFurnitureType } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { isGoldPiece } from './goldFurni.ts';
+import { isRuggedPiece } from './hats.ts';
 import { applyChange } from './ledger.ts';
 import { DRINK_TYPES, FOOD_TYPES } from './materials.ts';
 import { createNewPlayer } from './newPlayer.ts';
@@ -248,7 +249,7 @@ describe('TP1 trophies: state and claim', () => {
 
   it('8. wardrobe and hats: free pieces count from a new save', () => {
     const w = set('wardrobe');
-    const free = CLOTHING.filter((c) => ['top', 'bottoms', 'outer'].includes(c.slot) && (c.free || c.starter)).length;
+    const free = CLOTHING.filter((c) => ['top', 'bottoms', 'outer'].includes(c.slot) && (c.free || c.starter) && !isRuggedPiece(c.id)).length; // SAVE 85: the rugged outfits stand apart
     expect(free).toBeGreaterThan(0);
     expect(trophyProgress(fresh(), w).found).toBe(free);
     expect(trophyState(fill(fresh(), w), w)).toBe('ready');
@@ -300,7 +301,7 @@ describe('TP1 trophies: state and claim', () => {
   });
 
   it('10. Book hygiene: the Furniture tab, the Book total and New! never include a trophy', () => {
-    expect(bookEntries('furniture')).toHaveLength(287); // LEVEL REWARDS: + great hearth (level 75). BIG CASKS: + cellar cask. KITCHEN CHAIN: + hand mill, pressed wheat. THE TAVERN LOOP: + food counter. RB4: + jewel plinth. MI-15: + 8 Hearth Supper pieces. MI-9: + 12 claw prizes; MI-13: + 19 pressed blooms + 8 wild curios. South Beach adds Beacon in a Bottle. MI-11: + 12 Garden and Barn pieces.
+    expect(bookEntries('furniture')).toHaveLength(363); // THE COLOUR SETS: + 36 (shown, not counted). THE ITEM SETS: + 8 of the Old Bakehouse and 24 of the rack sets and 8 of the Velvet Parlour (shown, not counted). LEVEL REWARDS: + great hearth (level 75). BIG CASKS: + cellar cask. KITCHEN CHAIN: + hand mill, pressed wheat. THE TAVERN LOOP: + food counter. RB4: + jewel plinth. MI-15: + 8 Hearth Supper pieces. MI-9: + 12 claw prizes; MI-13: + 19 pressed blooms + 8 wild curios. South Beach adds Beacon in a Bottle. MI-11: + 12 Garden and Barn pieces.
     expect(bookEntries('furniture').filter(e => e.id === 'beacon_bottle')).toHaveLength(1);
     expect(bookEntries('furniture').some((e) => isTrophy(e.id))).toBe(false);
     const full = fill(fresh(), set('fish'));

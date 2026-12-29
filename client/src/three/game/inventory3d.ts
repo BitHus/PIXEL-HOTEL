@@ -9,14 +9,14 @@ import type { BagOutfit } from '../charMaker/avatar3d.ts';
 import {
   chainLine, countInInventory, fitsRoomKind, getBlockType, getFurnitureType, getMaterialType, hotbarAutoFill, hotbarBare, hotbarPutSlot, HOTBAR_SLOTS, isBlockId, isMaterialId, isSeedId, rankOf,
   roomDropsHere, type PlacedPlace, type GameAPI, type Inventory, type MaterialId, type Player, type Room,
-  GEAR_PIECES, isBasicTool, getClothing, isCompanionPet, couldTryPairs, couldTryPartners, glowingSeeds, markGlowed,
-  SOUTH_BEACH_ROOM_ID, type HandSlot,
+  BASIC_TOOL, GEAR_PIECES, isBasicTool, isWeaponId, ownedHandWeapons, ownedWeapon, wieldedWeapon, getClothing, isCompanionPet, couldTryPairs, couldTryPartners, glowingSeeds, markGlowed,
+  SOUTH_BEACH_ROOM_ID, type GearId, type HandSlot,
 } from '@pixel-hotel/shared';
 import { browserStorage } from '../../api/saveStorage.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
 import { askDrop } from '../../ui/dropDialog.ts';
 import { openItemCard, setItemCardLineage, setItemCardStock, setItemCardTool, type ToolCardAction } from '../../ui/itemCard.ts';
-import { toolCard, toolReadyText, toolSlotOf, toolUse, toolWorksAt, type ToolHome, type ToolSpot } from '../../ui/toolCard.ts';
+import { toolCard, toolReadyToast, toolSlotOf, toolUse, toolWorksAt, type ToolHome, type ToolSpot } from '../../ui/toolCard.ts';
 import { attachItemTip, TIP_ATTR, tipItem } from '../../ui/itemTip.ts';
 import { gearIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
 import { starterTool, starterTools } from '../../ui/starterTools.ts';
@@ -34,7 +34,7 @@ import { whereIs } from './whereIs.ts';
 import { setHandPicture } from '../core/handButton3d.ts';
 import { HUD_ICON } from '../core/hudIcons.ts';
 import { pixelIconUrl } from '../../ui/pixelIcons.ts';
-import { RUN_FOOD, RUN_POTION, runBarWord, runSlots, type RunBarSource } from './runSlots.ts';
+import { RUN_FOOD, RUN_POTION, runBarWord, runExtras, runSlots, type RunBarSource } from './runSlots.ts';
 import { inventoryEntries, type InvEntry } from './inventoryModel3d.ts';
 
 export interface Inventory3dHooks {
@@ -107,6 +107,7 @@ export function toolSlotsAt(hotbar: readonly (string | null | undefined)[], tool
 
 /** Starting tools and their forged replacements share the same held models and Punch behaviour. */
 export function handTool(id: string) {
+  if (isWeaponId(id)) return { model: `fight_${id}`, punch: false } as const; // WEAPONS IN THE HAND: its own shape and swing
   const slot = starterTool(id)?.slot ?? GEAR_PIECES.find(g => g.id === id)?.slot;
   if (slot === 'weapon' || slot === 'rod') return { model: slot === 'weapon' ? 'sword' : 'rod', punch: false } as const;
   if (slot === 'pickaxe' || slot === 'axe' || slot === 'shovel') return { model: slot, punch: true } as const;
@@ -130,11 +131,20 @@ export function hotbarToolTaps() {
  */
 export const barTakesHand = (chosen: boolean, tool: string | null, stack: string | null): boolean => chosen || (tool === null && stack === null);
 
+/** A Hold offer may add a shortcut only in a gap left after painting the other tools. */
+export function canAddShortcut(rendered: readonly ({ id: string } | null)[], id: string): boolean {
+  return rendered.includes(null) && !rendered.some(entry => entry?.id === id);
+}
+
 /** The slot a new stack may push off a full bar: the last filled one that does not hold what is in the hand. Pure. */
 export function slotToGive(hotbar: readonly (string | null)[], held: string | null): number | null {
   for (let i = hotbar.length - 1; i >= 0; i--) if (hotbar[i] && hotbar[i] !== held) return i;
   return null;
 }
+
+/** The forged tools the bag shows. An old save can still hold several swords: only the best one counts (wieldWeapon refuses the others), so only that one has a row. Pure. */
+export const shownTools = (gear: readonly GearId[]) =>
+  GEAR_PIECES.filter(g => gear.includes(g.id) && !isBasicTool(g.id) && (g.slot !== 'weapon' || g.id === ownedWeapon(gear)?.id));
 
 /** A forged tool takes the place of the one it replaces (hand, shortcuts): the row of `id`, else the row of the same tool slot. Pure. */
 export function toolNow(id: string, rows: readonly { id: string; kind: string }[]): string {
@@ -173,8 +183,12 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   let handRead = false;
   /** The can and the bucket only work on your land: elsewhere they wait in the hand, and the land gets them back on the way in. */
   let waterLive = false;
+  /** WEAPONS IN THE HAND: the bag row of the weapon last held (null = the sword you forged). */
+  let weaponNow: string | null = null;
   let bagTapTold = false;
   let runWord = '';
+  /** The potions and lunch box this run has shown (runExtras); null = no run. */
+  let extrasShown: string[] | null = null;
   const spot = (): ToolSpot => (h.anywhere?.() === true ? 'land' : h.room().id === SOUTH_BEACH_ROOM_ID ? 'beach' : town ? 'town' : h.room().kind);
   /** South Beach shows the bag to look at only, but its tools do work there. */
   const beachTool = (e: InvEntry | null | undefined): boolean => e?.kind === 'tool' && spot() === 'beach' && toolWorksAt(e.id, 'beach');
@@ -276,7 +290,10 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     putAway();
     dropTool();
     toolHeld = toolKey(e.id);
-    void api.holdTool(toolSlotOf(e.id) as HandSlot);
+    const slot = toolSlotOf(e.id) as HandSlot;
+    if (slot === 'weapon') weaponNow = isWeaponId(e.id) ? e.id : null;
+    if (slot === 'weapon') void api.wieldWeapon((starterTool(e.id) ? BASIC_TOOL.weapon : e.id) as GearId); // which weapon, too
+    else void api.holdTool(slot);
     const tool = handTool(e.id);
     if (tool) h.holdTool(tool.model);
     else if (h.toolSlots?.().some(t => t.id === toolHeld)) {
@@ -334,7 +351,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       paintBar();
     } else {
       grip(e);
-      if (!water) toast(toolReadyText(e.id, e.name, spot()));
+      if (!water) toast(toolReadyToast(e, bagIcon(e), spot()));
     }
     drawer.refresh(stacks);
   }
@@ -693,11 +710,13 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     }
     setItemCardLineage(() => ({ found: p.splicesFound, seen: p.seen }));
     const liveTools = h.toolSlots?.() ?? [];
-    const tools = GEAR_PIECES.filter(g => p.gear.includes(g.id) && !isBasicTool(g.id)).map(g => { // TOOLS 21 DEC: a basic tier shows as its starter row
+    const tools = shownTools(p.gear).map(g => { // TOOLS 21 DEC: a basic tier shows as its starter row
       const live = liveTools.find(t => t.id === toolKey(g.id));
       return { id: g.id, name: g.name, icon: live?.icon ?? gearIconUrl(g.id), title: live?.title ?? toolUse(g.id)?.where ?? 'Worn by itself' };
     });
-    stacks = inventoryEntries(inv, p.wardrobe, [...starterTools(p.gear), ...tools], p.potions);
+    const weapons = ownedHandWeapons(p.gear).map(w => ({ id: w.id, name: w.name, icon: gearIconUrl(w.id), title: w.line }));
+    weaponNow = wieldedWeapon(p)?.id ?? null;
+    stacks = inventoryEntries(inv, p.wardrobe, [...starterTools(p.gear), ...tools, ...weapons], p.potions);
     if (!quickRead) {
       quickRead = true;
       if (quickId === null) quickId = storage.get(QUICK_KEY) ?? null;
@@ -712,25 +731,32 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     waterLive = water;
     if (!handRead) {
       handRead = true;
-      const had = stacks.find(e => e.kind === 'tool' && toolSlotOf(e.id) === (p.equipped?.hand ?? ''));
+      const had = rowOf(p.equipped?.hand ?? '');
       if (had && toolHeld === null && material === null) grip(had);
       else if (toolHeld === null) void api.holdTool(null);
     }
     drawer.refresh(stacks);
   }
 
-  /** The bar of a run over the painted slots (runSlots.ts): the best pickaxe and weapon, the potions and the lunch box. */
+  /** The bag row of a tool slot; of the weapons the one you hold, else the sword (the first). */
+  const rowOf = (slot: string): InvEntry | undefined => {
+    const rows = stacks.filter(s => s.kind === 'tool' && toolSlotOf(s.id) === slot);
+    return rows.find(s => s.id === weaponNow) ?? rows[0];
+  };
+
+  /** The bar of a run over the painted slots (runSlots.ts): your own slots, a pickaxe or weapon when you have none on it, the potions and lunch box you carry. */
   function runPaint(r: RunBarSource, slots: (InvEntry | null)[]): void {
     const best = (slot: string): string | undefined => {
       const rows = stacks.filter(s => s.kind === 'tool' && toolSlotOf(s.id) === slot);
-      return (rows.find(s => toolKey(s.id) === toolHeld) ?? rows.at(-1))?.id;
+      return (rows.find(s => toolKey(s.id) === toolHeld) ?? (slot === 'weapon' ? rowOf(slot) : rows.at(-1)))?.id;
     };
     const extra: InvEntry[] = [
       { id: RUN_POTION, kind: 'potion', tab: 'food', name: 'Potion', rank: 'common', count: r.potions, hotbar: null, bagSlot: null },
       { id: RUN_FOOD, kind: 'potion', icon: pixelIconUrl(HUD_ICON.food), tab: 'food', name: 'Lunch box', rank: 'common', count: r.food, hotbar: null, bagSlot: null },
     ];
     const seen = visibleSlots();
-    const ids = runSlots(slots.slice(0, seen).map(s => s?.id ?? null), { pickaxe: best('pickaxe'), weapon: best('weapon') }, r.place, id => stacks.some(s => s.id === id && s.kind === 'tool'));
+    extrasShown = runExtras(extrasShown, r);
+    const ids = runSlots(slots.slice(0, seen).map(s => s?.id ?? null), { pickaxe: best('pickaxe'), weapon: best('weapon') }, r.place, id => (stacks.some(s => s.id === id && s.kind === 'tool') ? toolSlotOf(id) : null), extrasShown);
     ids.forEach((id, i) => { slots[i] = id === null ? null : extra.find(e => e.id === id) ?? stacks.find(s => s.id === id) ?? null; });
   }
 
@@ -759,6 +785,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     }
     const r = run();
     if (r) runPaint(r, slots);
+    else extrasShown = null;
     if (r) bagButton.dataset.run = `${r.bag}/${r.bagMax}`;
     else delete bagButton.dataset.run;
     if (toolHeld !== null) {
@@ -871,12 +898,12 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     /** The 'Hold axe' button of a refusal (toolTake3d.ts): the tool of `slot` goes into the hand, wherever you stand. False = you have none. */
     async holdSlot(slot: HandSlot): Promise<boolean> {
       if (reserving) await reserving;
-      const find = () => stacks.find(s => s.kind === 'tool' && toolSlotOf(s.id) === slot);
+      const find = () => rowOf(slot);
       if (!find()) await refresh(); // just taken
       const e = find();
       if (!e || !handTool(e.id)) return false;
       if (toolHeld === toolKey(e.id)) return true;
-      if (![...toolAt.values()].includes(toolKey(e.id))) setQuick(e.id); // in a free slot, if there is one
+      if (canAddShortcut(rendered, e.id)) setQuick(e.id);
       grip(e);
       drawer.refresh(stacks);
       return true;

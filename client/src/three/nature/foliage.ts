@@ -60,7 +60,9 @@ export const WINTER_V = 0.5;
 export const LEAF_SNOW_GLSL = `
 vec4 leafSnow(sampler2D leaves, vec2 at) {
   vec3 w = texture2D(leaves, at + vec2(0.0, ${WINTER_V.toFixed(1)})).rgb;
-  return vec4(w, at.x + at.y < 0.006 ? -1.0 : smoothstep(0.55, 0.85, w.b / max(w.g, 0.01)));
+  // Under the two bark tiles lie the town's painted doors and windows (square/townPictures3d.ts), not snow.
+  bool bark = at.x > 0.5 && at.y > 0.33334 && at.y < 0.5;
+  return vec4(w, at.x + at.y < 0.006 ? -1.0 : bark ? 0.0 : smoothstep(0.55, 0.85, w.b / max(w.g, 0.01)));
 }`;
 const MAP_R = 0.47;
 /** A place inside a tile (0..1 both ways). */

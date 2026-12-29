@@ -10,7 +10,7 @@ const f = vi.hoisted(() => {
     if (cls === 'hud3d-pill-n') labels.push(n);
     return n;
   };
-  const menu = { isOpen: false, flags: { hidden: false }, addSetting() {}, addTile() {}, changed() {},
+  const menu = { isOpen: false, flags: { hidden: false }, addSetting: vi.fn(), addTile() {}, changed() {},
     onChange(cb: () => void) { this.changed = cb; } };
   return { menu, read: vi.fn(), labels, node, pending: 0, landed: () => {}, fallback: vi.fn(), announce: vi.fn() };
 });
@@ -51,6 +51,17 @@ afterEach(() => {
   harvestGems.clear();
   vi.unstubAllGlobals();
   vi.useRealTimers();
+});
+
+it('shows the scene lighting at startup and after toggling Day / Night', () => {
+  let night = true;
+  f.menu.addSetting.mockClear();
+  createHud(f.node() as never, {} as never, { isNight: () => night, toggleNight: () => { night = !night; } } as never);
+  const [label, toggle] = f.menu.addSetting.mock.calls[0]!;
+  expect(label()).toBe('Day / Night: night');
+  toggle();
+  expect(night).toBe(false);
+  expect(label()).toBe('Day / Night: day');
 });
 
 it('keeps folded notices until the visible Menu row closes, including after a Settings-only visit', () => {

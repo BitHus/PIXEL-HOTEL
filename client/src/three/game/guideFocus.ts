@@ -297,10 +297,10 @@ export function guideEndStep(ms: number, busy: boolean): 'wait' | 'open' | 'toas
   return ms < GUIDE_END_GIVE_UP_MS ? 'wait' : 'toast';
 }
 
-/** A few happy words for a finished step (picked by how many are done, so a row of steps does not repeat one word). */
-const CHEERS: readonly string[] = ['Nice!', 'Well done!', 'Great!', 'Lovely!', 'Good work!'];
+/** A few dry innkeeper's words for a finished step (28 Dec: no classroom praise; audio/uiCues3d.ts STEP knows them) (picked by how many are done, so a row of steps does not repeat one word). */
+const CHEERS: readonly string[] = ['That will do.', 'Sound work.', 'Neatly done.', 'That is settled.', 'Good work.'];
 export function cheerWord(doneCount: number): string {
-  return CHEERS[Math.max(0, doneCount) % CHEERS.length] ?? 'Nice!';
+  return CHEERS[Math.max(0, doneCount) % CHEERS.length] ?? 'Good work.';
 }
 /** How long the cheer shows on the pill (ms): short and happy, never in the way of the next step. */
 export const GUIDE_CHEER_MS = 1600;

@@ -3,7 +3,7 @@
 // so they are drawn with the model and follow it; this only sets their local transform each frame. Look only: no rule, no state, nothing
 // is given or taken. A piece switched off (item.on false) rests its offStill parts; reduced motion or the low quality tier = all still.
 import * as THREE from 'three';
-import { BARDS_CORNER_PIECES, CLAW_SHELF2_PIECES, FISHERS_REST_PIECES, GARDEN_BARN_PIECES, HEARTH_SUPPER_PIECES, isRareFindPiece, MINER_LODGE_PIECES, WILD_CURIOS, type FurnitureItem } from '@pixel-hotel/shared';
+import { BARDS_CORNER_PIECES, CLAW_SHELF2_PIECES, FISHERS_REST_PIECES, GARDEN_BARN_PIECES, HEARTH_SUPPER_PIECES, isRareFindPiece, MINER_LODGE_PIECES, WILD_CURIOS, itemSetOf, type FurnitureItem } from '@pixel-hotel/shared';
 import { activeQuality } from '../core/qualityStage3d.ts';
 import { reducedMotion } from '../kit.ts';
 import type { LiveRecipe } from '../models/rareFinds.ts';
@@ -17,9 +17,11 @@ export interface LivePose {
   rotZ: number;
   scale: number;
   visible: boolean;
+  /** Its height as a share of itself. */
+  tall: number;
 }
 
-const REST: LivePose = { dy: 0, dx: 0, rotY: 0, rotZ: 0, scale: 1, visible: true };
+const REST: LivePose = { dy: 0, dx: 0, rotY: 0, rotZ: 0, scale: 1, visible: true, tall: 1 };
 
 /** Pure: the pose of a live part at time t (seconds). `still` = rest (switched off / reduced motion): a rise ring and a glint hide then. */
 export function livePose(r: Partial<LiveRecipe>, t: number, still: boolean): LivePose {
@@ -47,6 +49,7 @@ export function livePose(r: Partial<LiveRecipe>, t: number, still: boolean): Liv
     p.dy = f * span;
     p.scale = Math.max(0.05, 1 - f * 0.55) * (f < 0.85 ? 1 : (1 - f) / 0.15);
   }
+  if (r.swell) p.tall = 1 + r.swell[0] * (0.5 - 0.5 * Math.cos((t / r.swell[1]) * Math.PI * 2));
   return p;
 }
 
@@ -60,12 +63,21 @@ export function gatherStep(k: number, target: number, dt: number, span: number):
   return target > k ? Math.min(target, k + step) : Math.max(target, k - step);
 }
 
+/** Pure: a wheel's speed one frame on: it gathers way and runs out in about a second. */
+export function rollSpeed(v: number, target: number, dt: number): number {
+  const n = v + (target - v) * Math.min(1, dt * 3);
+  return Math.abs(n - target) < 0.005 ? target : n;
+}
+
 interface Part {
   o: THREE.Object3D;
   r: Partial<LiveRecipe>;
   base: { y: number; x: number; ry: number; rz: number; s: number };
   /** MI-14: a drape's x scale now (gather recipe only). */
   k?: number;
+  /** A wheel's angle and speed now (roll recipe only). */
+  a?: number;
+  v?: number;
 }
 
 /** Finds a model's live parts once and remembers their rest pose. */
@@ -98,7 +110,7 @@ export function setupRareFindLife3d(h: { view: RoomView3d }): { update(now: numb
     if (changed) {
       seen = h.view.items;
       // MI-5 + MI-7 + MI-14 + MI-11 + MI-9 + MI-13: the lodge's, Fisher's Rest's and Bard's Corner's live parts too
-      mine = seen.filter((i) => isRareFindPiece(i.typeId) || MINER_LODGE_PIECES.includes(i.typeId) || FISHERS_REST_PIECES.includes(i.typeId) || BARDS_CORNER_PIECES.includes(i.typeId) || GARDEN_BARN_PIECES.includes(i.typeId) || HEARTH_SUPPER_PIECES.includes(i.typeId) || CLAW_SHELF2_PIECES.includes(i.typeId) || WILD_CURIOS.includes(i.typeId) || i.typeId.startsWith('pressed_'));
+      mine = seen.filter((i) => isRareFindPiece(i.typeId) || MINER_LODGE_PIECES.includes(i.typeId) || FISHERS_REST_PIECES.includes(i.typeId) || BARDS_CORNER_PIECES.includes(i.typeId) || GARDEN_BARN_PIECES.includes(i.typeId) || HEARTH_SUPPER_PIECES.includes(i.typeId) || CLAW_SHELF2_PIECES.includes(i.typeId) || WILD_CURIOS.includes(i.typeId) || itemSetOf(i.typeId) !== undefined || i.typeId.startsWith('pressed_'));
     }
     const dt = lastNow > 0 ? Math.min(0.1, (now - lastNow) / 1000) : 0;
     lastNow = now;
@@ -123,7 +135,13 @@ export function setupRareFindLife3d(h: { view: RoomView3d }): { update(now: numb
         o.rotation.y = base.ry + p.rotY;
         o.rotation.z = base.rz + p.rotZ;
         o.scale.setScalar(base.s * p.scale);
+        o.scale.y *= p.tall;
         o.visible = p.visible;
+        if (part.r.roll !== undefined) {
+          part.v = allStill ? 0 : rollSpeed(part.v ?? (off ? 0 : part.r.roll), off ? 0 : part.r.roll, dt);
+          part.a = ((part.a ?? 0) + part.v * dt) % (Math.PI * 2);
+          o.rotation.z = base.rz + part.a;
+        }
         if (part.r.gather !== undefined) {
           // A drape follows the switch (state, not motion): eased, or at once under reduced motion / the low tier.
           const target = off ? 1 : part.r.gather;

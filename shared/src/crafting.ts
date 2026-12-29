@@ -19,12 +19,21 @@ import gardenBarnRecipes from '../data/recipesGardenBarn.json';
 import bloomsRecipes from '../data/recipesBlooms.json';
 // MI-15 HEARTH SUPPER (4 carpentry pieces: pewter plate rack, copper kettle, mulling cauldron, ember punch bowl).
 import hearthSupperRecipes from '../data/recipesHearthSupper.json';
+// THE OLD BAKEHOUSE (28 Dec): 8 kitchen orders and two extras that open with the set (needsSet).
+import bakehouseRecipes from '../data/recipesBakehouse.json';
+// THE RACK SETS (28 Dec): 24 orders, three sets of eight.
+import rackSetRecipes from '../data/recipesRackSets.json';
+// THE VELVET PARLOUR (28 Dec): 8 orders, the rich red set.
+import parlourRecipes from '../data/recipesParlour.json';
+// THE COLOUR SETS (29 Dec): 36 orders in six sets.
+import colourSetRecipes from '../data/recipesColourSets.json';
+import { ITEM_SETS, itemSetOf, setFound, type ItemSet } from './moreItems.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import { styleKey } from './newPlayer.ts';
 import type { MaterialId } from './types.ts';
 
-export type RecipeStation = 'carpentry' | 'crafting' | 'dye';
+export type RecipeStation = 'carpentry' | 'crafting' | 'dye' | 'order';
 
 export interface Recipe {
   id: string;
@@ -33,13 +42,15 @@ export interface Recipe {
   makesKind: 'furniture' | 'floor' | 'wall' | 'material';
   /** SH1: items made per craft (makesKind 'material' only; default 1). */
   qty?: number;
-  /** Which Workshop tab lists it: 'carpentry' (MA-1: furniture made from blocks), 'dye' (SH1: the Dye tub); without it, the Crafting tab. */
-  station?: 'carpentry' | 'dye';
+  /** Which Workshop tab lists it: 'carpentry' (MA-1: furniture made from blocks), 'dye' (SH1: the Dye tub), 'order' (an order of an item set, its own part of the Carpentry tab); without it, the Crafting tab. */
+  station?: 'carpentry' | 'dye' | 'order';
+  /** Opens once this many OTHER pieces of its set (orderSet) were found. */
+  needsSet?: number;
   /** Materials and BLOCK ids alike: blocks are stackable items in Player.materials (group 'block'), so canCraft and craft treat them like any material. */
   inputs: Partial<Record<MaterialId, number>>;
 }
 
-export const RECIPES = [...(recipeData as Recipe[]), ...(bedchamberRecipes as Recipe[]), ...(minerLodgeRecipes as Recipe[]), ...(fishersRestRecipes as Recipe[]), ...(bardsCornerRecipes as Recipe[]), ...(gardenBarnRecipes as Recipe[]), ...(bloomsRecipes as Recipe[]), ...(hearthSupperRecipes as Recipe[])];
+export const RECIPES = [...(recipeData as Recipe[]), ...(bedchamberRecipes as Recipe[]), ...(minerLodgeRecipes as Recipe[]), ...(fishersRestRecipes as Recipe[]), ...(bardsCornerRecipes as Recipe[]), ...(gardenBarnRecipes as Recipe[]), ...(bloomsRecipes as Recipe[]), ...(hearthSupperRecipes as Recipe[]), ...(bakehouseRecipes as Recipe[]), ...(rackSetRecipes as Recipe[]), ...(parlourRecipes as Recipe[]), ...(colourSetRecipes as Recipe[])];
 
 /** True for a recipe whose result is a stackable item (dyes, stained glass), made again and again like furniture. */
 export function makesItem(recipe: Recipe): boolean {
@@ -67,8 +78,19 @@ export function getRecipe(id: string): Recipe {
   return r;
 }
 
-/** True if the player has every ingredient (and does not already own the style it makes). */
+/** The item set an order belongs to; the two extras (white dye, bakery wall) are the Old Bakehouse's. */
+export function orderSet(recipe: Recipe): ItemSet {
+  return itemSetOf(recipe.makes) ?? ITEM_SETS[0]!;
+}
+
+/** False while a set order still waits for more pieces of its set. */
+export function orderOpen(recipe: Recipe, seen: GameState['player']['seen']): boolean {
+  return recipe.needsSet === undefined || setFound(orderSet(recipe), seen, recipe.makes) >= recipe.needsSet;
+}
+
+/** True if the order is open, the player has every ingredient (and does not already own the style it makes). */
 export function canCraft(recipe: Recipe, state: GameState): boolean {
+  if (!orderOpen(recipe, state.player.seen)) return false;
   if (makesStyle(recipe) && state.player.unlockedStyles.includes(styleKey(recipe.makesKind, recipe.makes))) return false;
   return Object.entries(recipe.inputs).every(([id, n]) => (state.player.materials[id as MaterialId] ?? 0) >= (n ?? 0));
 }

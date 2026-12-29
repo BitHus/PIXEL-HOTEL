@@ -212,11 +212,33 @@ export function buildProp(g: THREE.Group, look: PropLook, seed: number, acrossX 
       for (const y of [0.3, 1.1]) bx(g, 0.94, 0.08, 0.2, iron('dusk'), 0, y, -0.3, 0.01);
       bl(g, 0.06, 'gold', 0.3, 0.75, -0.2, 0);
       break;
-    case 'barrel':
-      cy(g, 0.3, 0.27, 0.72, 'oak', 0, 0, 0, 12);
-      for (const y of [0.12, 0.56]) cy(g, 0.315, 0.315, 0.05, iron('dusk'), 0, y, 0, 12);
-      cy(g, 0.26, 0.26, 0.03, 'walnut', 0, 0.72, 0, 12);
+    case 'barrel': {
+      // 29 DEC: an old cask like the tavern's: a belly, staves of two woods, four iron hoops, a sunk lid with boards; moss on its foot and one stave broken off.
+      const k = new THREE.Group();
+      k.rotation.y = seed * 1.3;
+      g.add(k);
+      const prof = [[0.25, 0], [0.305, 0.17], [0.325, 0.36], [0.305, 0.55], [0.25, 0.72]] as const;
+      const broken = seed % 3 === 0 ? 2 : -1;
+      for (let i = 0; i < 10; i++) {
+        const top = i === broken ? 3 : prof.length;
+        const pos: number[] = [];
+        const at = (j: number, e: number): number[] => { const a = ((i + (e ? 0.97 : 0.03)) / 10) * Math.PI * 2; const [r, y] = prof[j]!; return [Math.sin(a) * r, y, Math.cos(a) * r]; };
+        for (let j = 0; j + 1 < top; j++) pos.push(...at(j, 0), ...at(j, 1), ...at(j + 1, 1), ...at(j, 0), ...at(j + 1, 1), ...at(j + 1, 0));
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        geo.computeVertexNormals();
+        k.add(new THREE.Mesh(geo, mat(i % 3 === 1 ? 'clay' : 'oak')));
+      }
+      cy(k, 0.243, 0.24, 0.655, 'outline', 0, 0.02, 0, 10); // the dark inside, seen through the gap of the lost stave
+      for (const x of [-0.13, 0, 0.13]) bx(k, 0.12, 0.03, 0.42 - Math.abs(x) * 0.8, x ? 'oak' : 'clay', x, 0.67, 0, 0.006);
+      for (const [y, r] of [[0.05, 0.272], [0.2, 0.317], [0.46, 0.32], [0.66, 0.272]] as const) {
+        const hoop = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.045, 10, 1, true), iron('dusk'));
+        hoop.position.y = y + 0.022;
+        k.add(hoop);
+      }
+      for (const [a, r] of [[0.6, 0.1], [1.3, 0.07], [3.9, 0.09]] as const) bl(k, r, a > 2 ? 'forest' : 'pine', Math.sin(a) * 0.27, 0.02, Math.cos(a) * 0.27, 0).scale.y = 0.6;
       break;
+    }
     case 'crate': {
       // S-20 (owner: "plain flat boxes"): a slatted supply crate, original: corner posts, three planks a side with dark gaps, a
       // diagonal brace on every face, iron corner caps and a plank lid. Variants by seed: a smaller crate stacked on top (turned),
@@ -504,27 +526,29 @@ function beamTexture(): THREE.CanvasTexture {
 }
 
 /**
- * The stairs down at the exit: a dark well with steps sinking into it, a GOLD-trimmed stone frame and a cold glow rising out of it
- * (RUN 3D-3 #6: it must stand out on dark stone). Static parts are merged; returns the beam material (the map pulses it).
+ * The stairs down at the exit: a dark well with steps sinking into it, a chipped stone frame with tarnished brass edges and cold light between the steps
+ * (RUN 3D-3 #6: it must stand out on dark stone; 28 Dec: no arcade portal any more, so the brass is dull and the light stays low). Static parts are merged; returns the beam material (the map pulses it).
  */
 export function buildStairs(g: THREE.Group): THREE.MeshBasicMaterial {
   bx(g, 1, 0.06, 1, dark(), 0, -0.02, 0, 0.01);
   for (let i = 0; i < 4; i++) bx(g, 0.8, 0.04, 0.2, stone(), 0, 0.02 - i * 0.002, -0.3 + i * 0.2, 0.01);
   for (let i = 0; i < 4; i++) bx(g, 0.8, 0.05, 0.18, mat('ink'), 0, 0.03, -0.3 + i * 0.2 + 0.02, 0.005).scale.set(1 - i * 0.18, 1, 1);
-  cy(g, 0.42, 0.42, 0.02, glow('cyan', 1.1), 0, 0.03, 0, 16);
+  for (let i = 0; i < 4; i++) bx(g, 0.78 - i * 0.14, 0.012, 0.035, glow('cyan', 0.9), 0, 0.082, -0.37 + i * 0.2, 0);
   // The frame: stone kerbs on all four sides with a gold edge on top (catches the eye like the chests).
   for (const s of [-1, 1]) {
     bx(g, 0.12, 0.22, 1, 'slate', s * 0.46, 0, 0, 0.02);
-    bx(g, 0.05, 0.03, 1.02, glow('gold', 0.55), s * 0.46, 0.22, 0, 0.01);
+    bx(g, 0.05, 0.03, 1.02, glow('oak', 0.3), s * 0.46, 0.22, 0, 0.01);
     bx(g, 0.8, 0.14, 0.1, 'slate', 0, 0, s * 0.46, 0.02);
-    bx(g, 0.8, 0.03, 0.05, glow('gold', 0.55), 0, 0.14, s * 0.46, 0.01);
+    bx(g, 0.8, 0.03, 0.05, glow('oak', 0.3), 0, 0.14, s * 0.46, 0.01);
   }
-  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) bl(g, 0.05, glow('gold', 0.8), x * 0.46, 0.26, z * 0.46, 0);
+  // Corner stones, one of them broken off, and two chips on the floor.
+  for (const [x, z, h] of [[-1, -1, 0.34], [1, -1, 0.31], [-1, 1, 0.33], [1, 1, 0.19]] as const) bx(g, 0.17, h, 0.17, stone(), x * 0.45, 0, z * 0.45, 0.025);
+  for (const [x, z, s, a] of [[0.33, 0.4, 0.09, 0.5], [0.24, 0.33, 0.055, 1.1]] as const) bx(g, s, s * 0.7, s, 'slate', x, 0.08, z, 0.01).rotation.y = a;
   mergeStatic(g);
-  rimAll(g, '#8fe8ff', 0.8, 2);
+  rimAll(g, '#8fe8ff', 0.6, 2);
   const beamMat = new THREE.MeshBasicMaterial({ color: PALETTE[18], alphaMap: beamTexture(), transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 1.5, 16, 1, true), beamMat);
-  beam.position.y = 0.75;
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.38, 0.8, 16, 1, true), beamMat);
+  beam.position.y = 0.42;
   beam.userData.dynamic = true;
   g.add(beam);
   return beamMat;

@@ -9,7 +9,7 @@ import { mergeStatic } from '../room/mergeStatic.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 
 /** Table pieces that get a candle (guest tables; not prep tables, the bar or the cask / barrel tables, which carry work, nor the hunter's table: its antlers stand in the middle). */
-export const CANDLE_TABLES: ReadonlySet<string> = new Set(['table', 'long_table', 'trestle_table', 'round_table', 'feast_table', 'honey_table']);
+export const CANDLE_TABLES: ReadonlySet<string> = new Set(['table', 'long_table', 'trestle_table', 'round_table', 'feast_table', 'honey_table', 'parlour_table']);
 
 /** These have a burning candle of their own in the middle (models/tavernCraft.ts): it is the middle one, only the side ones are added (28 Dec: two stood in each other). */
 const OWN_CANDLE: ReadonlySet<string> = new Set(['table', 'round_table']);

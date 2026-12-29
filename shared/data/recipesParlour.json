@@ -1,0 +1,10 @@
+[
+  {"id": "parlour_stool", "makes": "parlour_stool", "makesKind": "furniture", "station": "order", "inputs": {"planks": 4, "cloth": 3, "red_dye": 1, "copper_bar": 1}},
+  {"id": "parlour_chair", "makes": "parlour_chair", "makesKind": "furniture", "station": "order", "inputs": {"planks": 6, "cloth": 4, "red_dye": 1, "copper_bar": 2}},
+  {"id": "parlour_rug", "makes": "parlour_rug", "makesKind": "furniture", "station": "order", "inputs": {"cloth": 14, "red_dye": 2, "gold_nugget": 1}},
+  {"id": "parlour_bench", "makes": "parlour_bench", "makesKind": "furniture", "station": "order", "inputs": {"planks": 10, "cloth": 6, "red_dye": 2, "copper_bar": 2}},
+  {"id": "parlour_table", "makes": "parlour_table", "makesKind": "furniture", "station": "order", "inputs": {"planks": 16, "cloth": 4, "red_dye": 1, "copper_bar": 4}},
+  {"id": "parlour_settle", "makes": "parlour_settle", "makesKind": "furniture", "station": "order", "inputs": {"planks": 20, "cloth": 12, "red_dye": 3, "gold_bar": 2}},
+  {"id": "parlour_candelabrum", "makes": "parlour_candelabrum", "makesKind": "furniture", "station": "order", "inputs": {"planks": 2, "copper_bar": 2, "gold_bar": 3}},
+  {"id": "parlour_high_seat", "makes": "parlour_high_seat", "makesKind": "furniture", "station": "order", "needsSet": 7, "inputs": {"planks": 24, "cloth": 16, "red_dye": 4, "gold_bar": 6}}
+]

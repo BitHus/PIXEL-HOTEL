@@ -8,8 +8,7 @@
 //           + ONE accent per node (SKILL ICONS R2: every node its own shape, fx/skillCharms3d.ts).
 import { BRANCH_RAMPS, C, METALS, type Ramp } from './iconCharms3d.ts';
 import { DRINK_CHARMS, drinkShapeId } from './drinkCharms3d.ts';
-import { FISH_CHARMS, fishShapeId } from './fishCharms3d.ts';
-import { CLOTHING, EARNED_PET_IDS, FOOD_TYPES, MATERIAL_TYPES, SURPRISE_TIERS, getFurnitureType, type SurpriseCarrier } from '@pixel-hotel/shared';
+import { CLOTHING, HAND_WEAPONS, EARNED_PET_IDS, FOOD_TYPES, ITEM_SETS, MATERIAL_TYPES, SURPRISE_TIERS, getFurnitureType, type SurpriseCarrier } from '@pixel-hotel/shared';
 
 export interface BakeItem {
   /** Path under client/src/assets, e.g. 'ui/icons/pickaxe.png'. */
@@ -47,6 +46,7 @@ const TOOL_ITEMS: readonly [string, string, Ramp][] = [
   ['copper_reel_rod', 'rod_copper', METALS.copper!], ['mithril_rod', 'rod_mithril', METALS.mithril!],
   ['bucket', 'bucket', METALS.iron!], ['bucket_full', 'bucket_full', METALS.iron!],
   ['watering_can', 'watering_can', METALS.copper!], // FV7
+  ...HAND_WEAPONS.map((w): [string, string, Ramp] => [w.id, `weapon_${w.id}`, METALS.iron!]), // WEAPONS IN THE HAND (fx/weaponParts.ts)
 ];
 // MATERIAL ICON FAMILY R10: ores are ONE rock (d = the rock, m / l = the metal, a = ONE accent lump), so copper (orange + a verdigris
 // lump), iron (silver on a dusk rock) and mithril (sky on a night rock) differ by more than a hue; coal = a dark heap with one ember.
@@ -244,6 +244,8 @@ export const FURNITURE_ICONS: readonly string[] = [
   'great_hearth',
   // SHOWPIECES (models/showpieces.ts; bake: --set=furniture --ids=stone_dragon,frog_butler,fire_dragon; the earned pets: --set=misc --ids=pet_kiwi,pet_fox,...)
   'stone_dragon', 'frog_butler', 'fire_dragon',
+  // The item sets (moreItems.ts), every piece of them; bake a new set with npm run model-icons.
+  ...ITEM_SETS.flatMap((s) => s.pieces),
 ];
 /** ICONS R11 kept 43 pieces on their old picture; ICONS R12 moved all of them to FURNITURE_ICONS (27 Dec: gold_ingot
  *  too, it shows its bar on the cushion). A piece whose world model loses its identity at 32 px goes back here, with the reason in a comment. */
@@ -254,6 +256,7 @@ export const ICON_CROP_BOTTOM = (id: string): number => (id.startsWith('trophy_'
 /** ICONS R12: own bake turn (rotation y, radians) for a model whose identifying face is not its +z front at the stand turn (-0.12):
  *  0.45 = the +z face nearly square to the camera (yaw 45 deg - 0.33: anchor, coins, scarecrow arms); -0.45 = the +x face (swing sign board). */
 export const ICON_TURN: Readonly<Record<string, number>> = {
+  lodge_trap: 0.7, lodge_pack: 0.45, lodge_pike: 0.78, armoury_helm: 0.62, armoury_gargoyle: 0.62, // THE RACK SETS: their face to the camera
   renown_swing_sign: -0.45, pot_belly_stove: 0.6, skull_lamp: 0.6, gold_ingot: 0.2, great_hearth: 0.45,
   box_bed: 0.65, net_hammock: -0.4, // the bed through the open doors; the net from the side, not its end
 };
@@ -261,6 +264,7 @@ export const ICON_TURN: Readonly<Record<string, number>> = {
 export const ICON_FRONT = 0.42;
 /** The bake's camera pitch per furniture model (radians): a low piece from higher (its top is the read), the rest near the game's 30 degrees. */
 export function iconPitch(id: string): number {
+  if (id === 'lodge_trap' || id === 'lodge_pike' || id === 'armoury_helm' || id === 'armoury_gargoyle') return 0.14; // eye to eye: the jaws, the fish, the slit, the scowl
   if (id === 'skull_lamp' || id === 'skull_trophy') return 0.35;
   const t = getFurnitureType(id);
   return !t.wall && t.height < 40 && t.height > 6 ? 0.6 : 0.5;
@@ -385,8 +389,6 @@ export function bakeList(nodeBranch: Readonly<Record<string, string>>): BakeItem
   for (const [id, [shape, ramp]] of Object.entries(LOOT_CHARMS)) out.push({ out: `sprites/icons/${id}.png`, shape, ramp, size: 32, group: 'material' });
   for (const [id, [shape, ramp]] of Object.entries(KEEPSAKE_CHARMS)) out.push({ out: `sprites/icons/${id}.png`, shape, ramp, size: 32, group: 'misc' });
   for (const id of EARNED_PET_IDS) out.push({ out: `sprites/icons/${id}.png`, shape: 'obj', obj: `pet:${id}`, ramp: NO_RAMP, size: 32, group: 'misc' });
-  // FISH ICONS R1 (fx/fishCharms3d.ts): the 12 catch fish, one silhouette each, same parts as the 3D catch show
-  for (const [id, ramp] of Object.entries(FISH_CHARMS)) out.push({ out: `sprites/icons/${id}.png`, shape: fishShapeId(id), ramp, size: 32, group: 'fish' });
   for (const id of CROP_ICONS) if (!PIXEL_RAW.has(id)) out.push({ out: `sprites/icons/${id}.png`, shape: 'crop', crop: id, ramp: NO_RAMP, size: 32, group: 'crop' });
   // Food seed sacks and saplings are drawn pixel pictures since 25 Dec (art-src/ui-icons/seeds-25dec/build.py): the bake must not write over them.
   // Dishes are pixel pictures since 24 Dec (art-src/ui-icons/dishes-24dec/build.py): the bake must not write over them.

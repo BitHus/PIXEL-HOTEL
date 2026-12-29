@@ -480,14 +480,14 @@ export class RoomView3d {
   }
 
   /** GH-NEXT: the Grand Hotel's shared rooms (public ids) merge lite: one-segment rounding + a coarse shadow proxy (mergeStatic.ts). L5: the tavern too. */
-  private lite(): MergeOptions {
+  private lite(tiled = false): MergeOptions {
     // HOTEL 10 DEC: the own hotel room too, and lite batches are split into ROOM_CHUNK tiles (frustum culling).
     const lite = isPublicRoomId(this.room.id) || this.room.kind === 'shop' || this.room.kind === 'hotel' || (this.room.kind === 'cellar' && tavernLeanOn());
     // HOTEL 13 DEC: the Grand Hotel (lobby, landings) also merges LEAN (hidden faces gone, part-by-part shadows; same picture).
     // CELLAR 13 DEC: the tavern's furniture merges lean too, untiled (its budget is short of draw calls, not triangles).
     const tavern = (this.room.kind === 'shop' || this.room.kind === 'cellar') && tavernLeanOn();
     const lean = this.room.shape.startsWith('grand_') || tavern;
-    return lite ? { lite, lean, chunk: ROOM_CHUNK, untiled: tavern, house: this.room.kind === 'shop', ...(this.room.kind === 'shop' ? { paint: 'furniture' as const } : {}) } : { lite };
+    return lite ? { lite, lean, chunk: ROOM_CHUNK, untiled: tavern && !tiled, house: this.room.kind === 'shop', ...(this.room.kind === 'shop' ? { paint: 'furniture' as const } : {}) } : { lite };
   }
 
   /** Rebuilds all merged item meshes (after items or the hidden set change; never per frame). */
@@ -568,7 +568,7 @@ export class RoomView3d {
       if (!this.hidden.has(uid) && !fade) tall.push(...meshes);
     }
     if (this.room.kind === 'shop') tall.push(...barFront(this.items, this.hidden, this.fading));
-    mergeInto(tall, this.batchTall, this.lite());
+    mergeInto(tall, this.batchTall, this.lite(true));
   }
 
   /**

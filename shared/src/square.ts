@@ -215,7 +215,7 @@ export interface TownProp {
   /** Looks only: a turn (quarter turns) or a colour pick. */
   turn?: number;
 }
-/** TM10: a washing line between two points (cells, looks only; hangs above head height). */
+/** TM10: a washing line between two posts (cells, looks only; in a kitchen garden, where nobody walks). */
 export interface TownLine {
   from: [number, number];
   to: [number, number];

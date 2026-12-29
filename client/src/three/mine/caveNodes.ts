@@ -18,7 +18,8 @@ type Tones = readonly [string, string, string];
 const TONES: Readonly<Record<string, Tones>> = {
   crack: ['#1c1620', '#1c1620', '#1c1620'],
   pebble: ['#4b4d55', '#888c94', '#bcc0c6'],
-  leaf: ['#5c6d1c', '#9fae2c', '#dce05a'],
+  turf: ['#33491f', '#5d7f33', '#9db855'],
+  root: ['#5b3d2a', '#a37a50', '#d8b487'],
   water: ['#3f5f8c', '#6c92bb', '#a9cbe2'],
   reed: ['#4d5f1c', '#8b9f2e', '#c6cf58'],
   glaze: ['#b85c33', '#d98149', '#f2ad6e'],
@@ -29,7 +30,7 @@ const ROCK: Tones = ['#2c2e36', '#5d626d', '#a0a6b1'];
 /** The body of a node: stone is a little greyer than the rock round the ore; earth and clay are their own. */
 const BODY: Readonly<Record<string, Tones>> = {
   stone: ['#3f4249', '#7d828b', '#bcc0c7'],
-  dirt: ['#4a2217', '#8f4826', '#bd6d3a'],
+  dirt: ['#4a2e22', '#84583a', '#bd9063'],
   clay: ['#6b2620', '#b04a30', '#dd7d54'],
   crystal: ['#38333f', '#6d6575', '#a69db0'],
 };

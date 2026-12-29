@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { PALETTE, PALETTE_NAMES, RANK_COLORS, RANK_NAMES, type MaterialId, fishWeightG, formatWeight, getCatchType, paletteColor, readingMs, type PaletteName, type Rank } from '@pixel-hotel/shared';
 import { C as CHARM, withCharmDetail } from '../fx/charmGeo.ts';
 import { fishCharmParts } from '../fx/fishCharms3d.ts';
+import { evenSides, fishModel, loadFish } from '../fx/fishModels3d.ts';
 import { starText } from '../outdoors/fishShowCatch3d.ts';
 import { hintLine } from '../../ui/hintLine.ts';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
@@ -53,25 +54,40 @@ export const RANK_MS: Record<Rank, number> = { common: 6000, rare: 7500, ultra_r
 
 const pal = (n: string | undefined, fallback: PaletteName): PaletteName => (n && PALETTE_NAMES.includes(n as PaletteName) ? (n as PaletteName) : fallback);
 
-/** FISH ICONS R1 (SAME-MODEL RULE): the held-up fish is built from the SAME charm parts as its bag icon (fx/fishCharms3d.ts), at half
- *  the segment count; a non-fish catch (boot, shell) keeps a fish silhouette in its own icon colours. Head to -x, lying in the xy plane.
- *  `bold` = the picture version with the big eye and larger marks (the catch wall: read from across the room). */
-export function buildFish3d(id: string, colors: readonly string[], bold = false): THREE.Group {
+/** One fish, everywhere the same: held up, leaping, on the catch wall, in the tank (fx/fishModels3d.ts). Head to -x, lying in the xy plane. Its
+ *  file is asked for here too; until it is in, the block fish of the dishes stands in. A non-fish catch (boot, shell) keeps a fish
+ *  silhouette in its own icon colours. */
+export function buildFish3d(id: string, colors: readonly string[]): THREE.Group {
   const g = new THREE.Group();
-  const fallback = { d: paletteColor(pal(colors[1], 'steel')), m: paletteColor(pal(colors[0], 'silver')), l: CHARM.cream };
-  const { parts, roll } = withCharmDetail(0.5, () => fishCharmParts(id, fallback, bold));
   const inner = new THREE.Group();
+  g.add(inner);
+  const own = fishModel(id);
+  if (own) {
+    inner.add(new THREE.Mesh(own.geo, own.mat));
+    inner.rotation.z = -0.12; // a little nose-up
+    return g;
+  }
+  if (typeof document !== 'undefined') loadFish(id).catch(() => undefined);
+  const fallback = { d: paletteColor(pal(colors[1], 'steel')), m: paletteColor(pal(colors[0], 'silver')), l: CHARM.cream };
+  const { parts, roll } = withCharmDetail(0.5, () => fishCharmParts(id, fallback));
   for (const p of parts) {
+    evenSides(p.geo);
     const m = new THREE.Mesh(p.geo, fishMat(p.c, p.flat ?? false, p.geo.hasAttribute('color')));
     if (p.p) m.position.set(...p.p);
     if (p.r) m.rotation.set(...p.r);
     if (p.s) m.scale.set(...p.s);
+    m.userData.ownShape = true; // a model's shape is shared, this one is not
     inner.add(m);
   }
   inner.rotation.z = roll * 0.5; // a little nose-up, like the icon
   inner.scale.setScalar(0.72); // the charm is about 2 units long; the old showcase fish was about 1.4
-  g.add(inner);
   return g;
+}
+/** Frees the shapes a fish made for itself; those of a loaded model belong to every fish of its kind. */
+export function freeFish(fish: THREE.Object3D): void {
+  fish.traverse((o) => {
+    if (o.userData.ownShape) (o as THREE.Mesh).geometry.dispose();
+  });
 }
 const fishMats = new Map<string, THREE.Material>();
 function fishMat(c: string, flat: boolean, vertexColors: boolean): THREE.Material {
@@ -122,9 +138,7 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
     if (fishObj) {
       root.remove(fishObj);
       freeHeldCopies(fishObj);
-      fishObj.traverse((o) => {
-        if ((o as THREE.Mesh).geometry) (o as THREE.Mesh).geometry.dispose();
-      });
+      freeFish(fishObj);
       fishObj = null;
     }
     for (const s of sparks) root.remove(s);
@@ -216,7 +230,7 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
         fishObj = buildFish3d(c.id, type.icon.colors);
         const k = heldScale(c.cm, c.rank);
         hung = hangs(c.cm);
-        mouthAt = new THREE.Box3().setFromObject(fishObj).min.x * k;
+        mouthAt = new THREE.Box3().setFromObject(fishObj).min.x * k - 0.08; // only its lips in the fist: the head shows
         fishObj.scale.setScalar(k);
         root.add(fishObj);
         showHeld(fishObj);

@@ -206,6 +206,13 @@ export function isStandalone(d: DeviceFacts): boolean {
   return d.displayStandalone === true || d.navigatorStandalone === true;
 }
 
+export function fullscreenEntry(d: DeviceFacts, supported: boolean, active: boolean): 'hidden' | 'enter' | 'exit' | 'ios-hint' {
+  if (isStandalone(d)) return 'hidden';
+  if (active) return 'exit';
+  if (supported) return 'enter';
+  return isIosSafari(d) ? 'ios-hint' : 'hidden';
+}
+
 /** Which install help Settings shows: the browser's own prompt (when it offered one), the iOS Safari hint, or nothing. */
 export function installOffer(d: DeviceFacts, promptReady: boolean): 'prompt' | 'ios-hint' | 'none' {
   if (isStandalone(d)) return 'none';

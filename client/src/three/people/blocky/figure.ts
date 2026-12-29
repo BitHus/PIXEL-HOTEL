@@ -9,8 +9,9 @@
 // look and proportion. Same contract as people/figure3d.ts (figureOf / partsMissing), so character.ts only swaps imports.
 // A missing part id is never silently swapped: blockyPartsMissing() lists it and the figure warns once.
 // WIRED IN (30 Nov, Q13): character.ts uses it behind BLOCKY_CHARACTERS (blocky/flag.ts; false = the old Blender body).
-import type * as THREE from 'three';
-import { fixedColors, lookKey, type Look } from '../look3d.ts';
+import * as THREE from 'three';
+import { START_LOOK } from '@pixel-hotel/shared';
+import { fixedColors, lookKey, lookOf, type Look } from '../look3d.ts';
 import { BlockyBuilder } from './builder.ts';
 import { buildHands, buildHead } from './body.ts';
 import { BOTTOMS, buildShoes, buildWaistApron, OUTER, TOPS } from './clothes.ts';
@@ -18,6 +19,10 @@ import { HATS } from './hats.ts';
 import { BACK, buildNewSlots, FACE, HAND, SHOES } from './slots.ts';
 import { BLOCKY, faceLines, type Proportions } from './proportions.ts';
 import { RefLru } from './refLru.ts';
+import { detailMats } from './rim.ts';
+import { NO_APRON, register } from '../rugged/wardrobe.ts';
+
+register();
 
 export { blockySkinnedFigure } from './builder.ts';
 export { BLOCKY, VARIANTS, faceLines, type Proportions } from './proportions.ts';
@@ -62,30 +67,38 @@ const HEM_STEP: Readonly<Record<string, number>> = {
 export const hemStep = (L: Look): number => Math.min(HEM_STEP[L.top] ?? 1, HEM_STEP[L.bottoms] ?? 1, HEM_STEP[L.outer ?? ''] ?? 1);
 
 export function buildBlocky(f: BlockyBuilder, L: Look): void {
-  buildHead(f, L);
-  buildHands(f, L);
-  f.sealDoll();
+  const hat = L.hat ? HATS[L.hat] : undefined;
+  f.lowHat = !!hat?.covers;
+  const skin = L.skin.join('.');
+  // every slot goes through f.part: a detailed doll keeps it (its key names all of the look that its builder reads)
+  f.part(`head ${skin} ${f.lowHat}`, () => {
+    buildHead(f, L);
+    buildHands(f, L);
+    f.sealDoll();
+  });
   f.skin = new Set(L.skin.slice(0, 3));
   // EI-R2: a shoe piece replaces the plain coloured boots.
+  f.heelCloth = L.outer === 'tabard' || FLOOR_ROBES.has(L.top);
   const shoe = L.shoesStyle ? SHOES[L.shoesStyle] : undefined;
-  if (shoe && L.shoesStyle) shoe(f, ...fixedColors(L.shoesStyle, ['walnut', 'tan']));
-  else buildShoes(f, L);
+  f.part(shoe ? `shoes ${L.shoesStyle}` : `shoes ${L.shoes.join('.')}`, () => {
+    if (shoe && L.shoesStyle) shoe(f, ...fixedColors(L.shoesStyle, ['walnut', 'tan']));
+    else buildShoes(f, L);
+  });
   // Bottoms before tops (a waist apron clears the widest hem of both); the top draws torso and sleeves.
   // EI-A1: a floor-length robe hides whatever bottoms are worn: plain legs under it (no hidden kilt or bell costs triangles).
-  (FLOOR_ROBES.has(L.top) ? BOTTOMS.trousers : BOTTOMS[L.bottoms])?.(f, L);
+  f.part(`bottoms ${L.bottoms} ${L.legsColor.join('.')} ${skin} ${L.top}`, () => (FLOOR_ROBES.has(L.top) ? BOTTOMS.trousers : BOTTOMS[L.bottoms])?.(f, L));
   f.tuck = TUCKED.has(L.bottoms) && !FLOOR_ROBES.has(L.top);
-  TOPS[L.top]?.(f, L);
+  f.part(`top ${L.top} ${L.topColor.join('.')} ${skin} ${L.hat} ${L.outer}`, () => TOPS[L.top]?.(f, L));
   // NO HAIR, NO BROWS (owner 3 Dec late, ROADMAP L11, FIXLIST O22 option C): a look's hair style and hair colour stay
   // (saves, roles, guests) but draw nothing; a hat sits on the bare head.
-  const hat = L.hat ? HATS[L.hat] : undefined;
   if (hat && L.hat) {
     const [a, b, c] = L.hatDye ?? fixedColors(L.hat, hat.fallback);
-    hat.build(f, a, b, c);
+    f.part(`hat ${L.hat} ${a} ${b} ${c}`, () => hat.build(f, a, b, c));
   }
   if (L.outer && OUTER[L.outer]) {
     const [a, b] = L.outerDye ?? fixedColors(L.outer, ['walnut', 'gold']);
-    OUTER[L.outer]!(f, a, b);
-  } else if (L.apron) buildWaistApron(f);
+    f.part(`outer ${L.outer} ${a} ${b}`, () => OUTER[L.outer!]!(f, a, b));
+  } else if (L.apron && !NO_APRON.has(L.top)) buildWaistApron(f);
   // EI-R2: back, hand and face pieces and the set extra (people/blocky/slots.ts).
   buildNewSlots(f, L, (id) => fixedColors(id, ['walnut', 'gold']));
 }
@@ -115,14 +128,22 @@ function bakeLook(L: Look, P: Proportions): Baked {
     const f = new BlockyBuilder(P);
     f.lean = lean;
     buildBlocky(f, L);
-    if (lean === LEAN[LEAN.length - 1] || f.triangles() < (L.town ? TOWN_MAX_TRIS : lean > 0.65 ? BLOCKY_MAX_TRIS - 10 : BLOCKY_PLAYER_MAX_TRIS - 40)) return f.bake();
+    if (P.detail && L.town) f.dropSmall();
+    if (P.detail && L.town && lean === LEAN[LEAN.length - 1]) f.coarsenTo(TOWN_DETAIL_TRIS);
+    else if (P.detail && lean === LEAN[LEAN.length - 1]) f.coarsenTo(DETAIL_MAX_TRIS); // eight heavy pieces at once
+    if (P.detail && (L.town ? f.triangles() < TOWN_DETAIL_TRIS : f.triangles() < DETAIL_MAX_TRIS)) return f.bake();
+    if (lean === LEAN[LEAN.length - 1] || f.triangles() < (L.town ? (P.detail ? TOWN_DETAIL_TRIS : TOWN_MAX_TRIS) : lean > 0.65 ? BLOCKY_MAX_TRIS - 10 : BLOCKY_PLAYER_MAX_TRIS - 40)) return f.bake();
   }
   throw new Error('unreachable');
 }
+/** Doll E (a trial, Proportions.detail): the most triangles of one dressed doll. */
+export const DETAIL_MAX_TRIS = 4300;
 const LEAN = [1, 0.8, 0.65, 0.5, 0.4] as const;
 /** DOLL 24 DEC: the finest cut of a town doll (Look.town), and the size at which a full outfit is cut coarser still. */
 export const TOWN_LEAN = 0.65;
 export const TOWN_MAX_TRIS = 1450;
+/** The same for doll E: its town dolls pay for the richer clothes with coarser rounds, so the square costs what it did (squareTris.test.ts). */
+export const TOWN_DETAIL_TRIS = 1150;
 
 /** The baked geometry and materials of a look, with one reference taken: call `release()` when the figure goes away. */
 export function acquireBlockyFigure(L: Look, P: Proportions = BLOCKY): Baked & { release: () => void } {
@@ -138,6 +159,30 @@ export function acquireBlockyFigure(L: Look, P: Proportions = BLOCKY): Baked & {
       cache.release(key);
     },
   };
+}
+
+/** This look is baked already: a figure of it costs nothing to make. */
+export const blockyFigureReady = (L: Look, P: Proportions = BLOCKY): boolean => cache.has(bakeKey(L, P));
+
+let fallback: Baked | null = null;
+/** One visible doll on the same bones, independent of the failing outfit and detail textures. */
+export function blockyFallback(): Baked {
+  return fallback ??= bakeLook(lookOf(START_LOOK), { ...BLOCKY, detail: false });
+}
+
+let standIn: Baked | null = null;
+/** What a figure is while its look waits to be built (figureQueue.ts): it draws nothing, but it is as big as a doll (culling) and has a
+ *  detailed doll's materials (so they are compiled in time). Shared and never disposed. */
+export function blockyStandIn(): Baked {
+  if (standIn) return standIn;
+  const geo = new THREE.BoxGeometry(0.84, 1.3, 0.84);
+  geo.translate(0, 0.65, 0);
+  const n = geo.getAttribute('position').count;
+  geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(new Uint16Array(n * 4), 4));
+  geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(Array.from({ length: n * 4 }, (_, i) => (i % 4 ? 0 : 1)), 4));
+  geo.clearGroups();
+  const m = detailMats();
+  return (standIn = { geo, mats: [m.matte, m.metal] });
 }
 
 /** Looks currently cached (tests). */

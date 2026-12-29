@@ -100,8 +100,11 @@ export function buildTownWall(t: THREE.Object3D, plan: WallPlan): THREE.Mesh {
   // on its yard side, the wall walk. The town side keeps its face flush (the water gate and the castle front stand against it).
   const nz0 = -0.95;
   const nz1 = -0.05;
-  slab(bodies, -3, w + 3, 0, plan.northH, nz0, nz1, [PY, PZ, NZ], 1, null, CASTLE_STONE);
-  slab(bodies, -3, w + 3, 0, 0.5, nz0 - 0.08, nz0, [PY, NZ], dark, null, CASTLE_STONE);
+  // 28 DEC: the wall stops inside the gate towers (the first gap), so the castle gate is a real opening with a passage behind it.
+  const gate = plan.northGaps[0] ?? [w + 3, w + 3];
+  const runs = [[-3, gate[0] + 1], [gate[1] - 1, w + 3]] as const;
+  for (const [a, b] of runs) slab(bodies, a, b, 0, plan.northH, nz0, nz1, [PY, PZ, NZ], 1, null, CASTLE_STONE);
+  for (const [a, b] of runs) slab(bodies, a, b, 0, 0.5, nz0 - 0.08, nz0, [PY, NZ], dark, null, CASTLE_STONE);
   slab(bodies, -3.05, w + 3.05, plan.northH, plan.northH + 0.16, nz0 - 0.12, nz1 + 0.1, OPEN, 1.06, null, CASTLE_STONE);
   for (let x = -2.75; x < w + 3; x += 1.5) {
     if (plan.northGaps.some(([a, b]) => x + 0.3 > a && x - 0.3 < b)) continue;

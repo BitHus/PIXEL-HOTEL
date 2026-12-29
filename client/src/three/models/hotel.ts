@@ -3,7 +3,7 @@
 // floor at y = 0; wall pieces have their back on the wall plane (z = W) and y = 0 at the item's bottom (as models/wall.ts).
 // The types live in shared/data/hotelRooms.json, not in the furniture registry, so models.ts never sees them: hotelModel() builds and caches.
 // ART POLISH LIST (for the art lead, later): every piece here is a first pass; see docs/NOTES.md GRAND HOTEL LOBBY (art polish).
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { U } from '../kit.ts';
 import { bl, brass, bx, cy, fire, glow, instance, ring, rod, type Build } from './common.ts';
@@ -146,24 +146,71 @@ function chest(g: THREE.Group): void {
   bl(g, 0.05, glow('butter', 1.2), 0, 0.68, 0, 0);
 }
 
-/** The fiddle rug (6 x 3, walkable): an orchid field (plum read too dark over the floor, R6), a gold border and six round butter step discs. */
+/** The fiddle rug (6 x 3, walkable). 28 DEC (audit: "a hot pink sheet with yellow rings"): a village weave. A madder-red field in uneven stripes, an
+ * indigo border with a row of ochre lozenges, a cream line either side of it, six woven roundels as the steps of the dance (worn in the middle), knotted
+ * fringes on the short ends. All one mesh with its own colours: the weave is in the geometry's stripes, not in a picture. */
 function fiddleRug(g: THREE.Group, w: number, d: number): void {
-  bx(g, w * 0.98, 0.02, d * 0.96, 'orchid', 0, 0, 0, 0);
-  for (const s of [-1, 1]) {
-    bx(g, w * 0.98, 0.004, 0.14, 'plum', 0, 0.02, s * d * 0.41, 0);
-    bx(g, 0.14, 0.004, d * 0.96, 'plum', s * w * 0.45, 0.02, 0, 0);
+  const pos: number[] = [];
+  const col: number[] = [];
+  const c = new THREE.Color();
+  const tri = (pts: readonly (readonly [number, number])[], y: number, tone: string, k = 1): void => {
+    c.set(tone).multiplyScalar(k);
+    for (let i = 1; i + 1 < pts.length; i++) for (const [x, z] of [pts[0]!, pts[i]!, pts[i + 1]!]) { pos.push(x, y, z); col.push(c.r, c.g, c.b); }
+  };
+  const quad = (x0: number, z0: number, x1: number, z1: number, y: number, tone: string, k = 1): void => tri([[x0, z0], [x0, z1], [x1, z1], [x1, z0]], y, tone, k);
+  const [W2, D2] = [w * 0.47, d * 0.48];
+  const [RED, WINE, INDIGO, OCHRE, CREAM, MOSS] = ['#9c3b32', '#7f2c2f', '#2f3d5e', '#c08a45', '#d9c39a', '#5d6b45'];
+  quad(-W2, -D2, W2, D2, 0.012, INDIGO!);
+  // Cream lines, then the field in woven stripes: each a little lighter or darker, as hand-dyed wool is.
+  quad(-W2 + 0.07, -D2 + 0.07, W2 - 0.07, D2 - 0.07, 0.014, CREAM!);
+  quad(-W2 + 0.11, -D2 + 0.11, W2 - 0.11, D2 - 0.11, 0.016, INDIGO!, 0.92);
+  const [fx, fz] = [W2 - 0.46, D2 - 0.46];
+  quad(-fx - 0.05, -fz - 0.05, fx + 0.05, fz + 0.05, 0.018, CREAM!);
+  const N = 26;
+  for (let i = 0; i < N; i++) {
+    const [a, b] = [-fx + (i / N) * fx * 2, -fx + ((i + 1) / N) * fx * 2];
+    const wine = i % 13 === 3 || i % 13 === 9;
+    quad(a, -fz, b, fz, 0.02, wine ? WINE! : RED!, 0.92 + ((i * 7) % 5) * 0.045);
   }
+  // The lozenges in the border, ochre and moss in turn.
+  const lozenge = (x: number, z: number, along: boolean, k: number): void => {
+    const [a, b] = along ? [0.15, 0.1] : [0.1, 0.15];
+    const at = (s: number): (readonly [number, number])[] => [[x - a * s, z], [x, z + b * s], [x + a * s, z], [x, z - b * s]];
+    tri(at(1), 0.02, k % 2 ? OCHRE! : CREAM!);
+    tri(at(0.52), 0.022, k % 2 ? RED! : MOSS!);
+  };
+  const edge = 0.285;
+  const nx = Math.round((w * 0.88) / 0.42);
   for (const s of [-1, 1]) {
-    bx(g, w * 0.94, 0.006, 0.08, 'gold', 0, 0.02, s * d * 0.42, 0);
-    bx(g, 0.08, 0.006, d * 0.86, 'gold', s * w * 0.46, 0.02, 0, 0);
+    for (let i = 0; i < nx; i++) lozenge(-W2 + edge + (i / (nx - 1)) * (W2 - edge) * 2, s * (D2 - edge), true, i);
+    for (let i = 1; i < 5; i++) lozenge(s * (W2 - edge), -D2 + edge + (i / 5) * (D2 - edge) * 2, false, i);
   }
+  // Six roundels: a toothed ring, an indigo ground, an ochre rosette round a red heart; the wool is worn pale where the feet turn.
+  const disc = (x: number, z: number, r: number, n: number, y: number, tone: string, tooth = 0, k = 1): void =>
+    void Array.from({ length: n }, (_, i) => { const at = (j: number): readonly [number, number] => { const q = (j / n) * Math.PI * 2; const e = r * (j % 2 ? 1 - tooth : 1); return [x + Math.sin(q) * e, z + Math.cos(q) * e]; }; tri([[x, z], at(i), at(i + 1)], y, tone, k); });
   for (let i = 0; i < 6; i++) {
-    const x = -w * 0.3 + (i % 3) * w * 0.3;
-    const z = i < 3 ? -d * 0.18 : d * 0.18;
-    cy(g, 0.32, 0.32, 0.012, 'butter', x, 0.02, z, 12);
-    cy(g, 0.22, 0.22, 0.014, 'plum', x, 0.025, z, 12);
+    const x = -w * 0.27 + (i % 3) * w * 0.27;
+    const z = i < 3 ? -d * 0.165 : d * 0.165;
+    disc(x, z, 0.4, 32, 0.022, CREAM!, 0.12);
+    disc(x, z, 0.33, 16, 0.024, i % 2 ? MOSS! : INDIGO!);
+    disc(x, z, 0.25, 16, 0.026, OCHRE!, 0.24);
+    disc(x, z, 0.17, 12, 0.027, i % 2 ? RED! : WINE!);
+    disc(x, z, 0.09, 8, 0.028, CREAM!);
   }
+  // The fringe: short knotted strands, uneven.
+  for (const s of [-1, 1]) for (let i = 0; i < 34; i++) {
+    const z = -D2 + 0.03 + (i / 33) * (D2 * 2 - 0.06);
+    const [x0, x1] = [s * W2, s * (W2 + 0.09 + ((i * 5) % 4) * 0.012)];
+    const pts: (readonly [number, number])[] = [[x0, z - 0.022], [x0, z + 0.022], [x1, z + 0.012 + ((i * 3) % 3) * 0.006], [x1, z - 0.012]];
+    tri(s > 0 ? [...pts] : [...pts].reverse(), 0.012, CREAM!, 0.82 + (i % 3) * 0.07);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_v, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.add(new THREE.Mesh(geo, WOOL));
 }
+const WOOL = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
 
 /** A door plate frame (the name, stars, hat and ribbon are a canvas texture on its face: hotel/plates3d.ts). */
 function plate(g: THREE.Group, w: number): void {

@@ -1,6 +1,6 @@
 // THE BAR IN A RUN (owner 26 Dec, scheme B): the mine and the crypt keep the same bar under your thumb, so you choose there what you hold.
-// Your own slots stay where they are; what a run needs (pickaxe, weapon, potion, food) fills the free slots first, then takes the place of
-// a stack that has no use down there. Only a picture: the saved bar never changes. Potion and food are the run's own counters. Pure.
+// Your own slots stay where they are; what a run needs (a pickaxe in the mine, a weapon, the potions and food you carry) fills the free
+// slots first, then takes the place of a stack that has no use down there. Only a picture: the saved bar never changes. Potion and food are the run's own counters. Pure.
 
 export const RUN_POTION = '@potion';
 export const RUN_FOOD = '@food';
@@ -21,25 +21,49 @@ export interface RunBarSource {
   openBag(): void;
 }
 
-/** The ids per slot. `pickaxe` / `weapon` = the best one you have, `isTool` = a slot that stays when there is no room left. */
+/** The run's own counters on the bar, in the order you first had them. One that runs out stays until the run ends, so no slot ever moves;
+ *  one you never had takes no slot. `had` = null at the start of a run. */
+export function runExtras(had: readonly string[] | null, r: Pick<RunBarSource, 'place' | 'potions' | 'food'>): string[] {
+  const out = [...(had ?? [])];
+  if (r.potions > 0 && !out.includes(RUN_POTION)) out.push(RUN_POTION);
+  if (r.place === 'crypt' && r.food > 0 && !out.includes(RUN_FOOD)) out.push(RUN_FOOD);
+  return out;
+}
+
+/** The ids per slot. EVERY WEAPON YOU PUT ON THE BAR STAYS WHERE IT IS (tester 29 Dec: a potion or lunch box took its place and the slots
+ *  moved with the weapon you held). `need` = the best one you have, added only when the bar holds none of its kind. `slotOf` = the kind of a
+ *  tool, null = not a tool. */
 export function runSlots(
   own: readonly (string | null)[],
   need: { pickaxe?: string | undefined; weapon?: string | undefined },
   place: RunPlace,
-  isTool: (id: string) => boolean,
+  slotOf: (id: string) => string | null,
+  extras: readonly string[] = [],
 ): (string | null)[] {
   const out = [...own];
   const last = (gone: (id: string) => boolean): number => {
     for (let i = out.length - 1; i >= 0; i--) if (out[i] !== null && gone(out[i]!)) return i;
     return -1;
   };
-  const want = [need.pickaxe, need.weapon, RUN_POTION, place === 'crypt' ? RUN_FOOD : undefined].filter((x): x is string => x !== undefined);
-  for (const id of want) {
-    if (out.includes(id)) continue;
-    let at = out.indexOf(null);
-    if (at < 0) at = last((x) => !want.includes(x) && !isTool(x));
-    if (at < 0) at = last((x) => !want.includes(x));
-    if (at >= 0) out[at] = id;
+  const isExtra = (id: string): boolean => id.startsWith('@');
+  const useful = (id: string): boolean => isExtra(id) || slotOf(id) === 'weapon' || (place === 'mine' && slotOf(id) === 'pickaxe');
+  /** A free slot, else a stack with no use down there: things first, tools as the last. */
+  const room = (): number => {
+    const free = out.indexOf(null);
+    if (free >= 0) return free;
+    const thing = last((id) => !useful(id) && slotOf(id) === null);
+    return thing >= 0 ? thing : last((id) => !useful(id));
+  };
+  for (const kind of place === 'mine' ? (['pickaxe', 'weapon'] as const) : (['weapon'] as const)) {
+    const id = need[kind];
+    if (id === undefined || out.some((x) => x !== null && slotOf(x) === kind)) continue;
+    let at = room();
+    if (at < 0) at = out.length - 1; // a bar full of the other kind: without a pickaxe there is no mining
+    out[at] = id;
+  }
+  for (const id of extras) {
+    const at = out.includes(id) ? -1 : room();
+    if (at >= 0) out[at] = id; // no room beside your weapons: it stays off the bar
   }
   return out;
 }

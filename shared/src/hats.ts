@@ -4,6 +4,7 @@
 import { applyChange } from './ledger.ts';
 import { hatCatalogPrice, getClothing } from './clothing.ts';
 import { FISH_TYPES } from './fish.ts';
+import { servedTotal } from './firstGuests.ts';
 import type { GameState } from './gameState.ts';
 import { enemyKey, FELLED_KEY, isSeen, recordFelled, seenCount } from './seen.ts';
 import clawPrizeData from '../data/clawPrizes.json';
@@ -46,6 +47,15 @@ export const VINE_WRAP_SPLICES = 25;
 export const PAULDRONS_KINGS = 2;
 /** EI-A3 piece 24: different tavern claw prizes found (Book) that earn the jester cap (the special pile opens at 8; OWNER OPEN). */
 export const JESTER_CAP_CLAW_FINDS = 12;
+/** THE RUGGED OUTFITS (SAVE 85): fish caught (net, hat) and kinds of fish (coat); foes felled (gambeson, helm, surcoat); orders served
+ *  (beret, doublet, mantle). All counted by older saves too. */
+export const TIDEWATCH_DEEDS = { net: 5, hat: 25, coatKinds: 12 } as const;
+export const SELLSWORD_DEEDS = { gambeson: 15, helm: 50, surcoat: 150 } as const;
+export const FEAST_DEEDS = { beret: 40, doublet: 120, mantle: 300 } as const;
+/** The pieces those deeds give: the client says so once when one comes in (progress3d.ts). */
+export const RUGGED_DEED_IDS = ['tidewatch_net', 'tidewatch_hat', 'tidewatch_coat', 'sellsword_gambeson', 'sellsword_helm', 'sellsword_surcoat', 'feast_beret', 'feast_doublet', 'feast_mantle'] as const;
+/** Any piece of the five rugged outfits, bought or earned. */
+export const isRuggedPiece = (id: string): boolean => /^(roadworn|tidewatch|sellsword|feast|marketday)_/.test(id) && !!getClothing(id);
 const CLAW_PRIZE_IDS: readonly string[] = (clawPrizeData as { prizes: { id: string }[] }).prizes.map((p) => p.id);
 
 /**
@@ -62,10 +72,12 @@ export function earnedHats(p: Pick<Player, 'seen' | 'mineVisits'> & { splicesFou
   if (isSeen(p.seen, 'sunken_crown')) out.push('sunken_crown_hat');
   if (p.mineVisits >= MINER_CAP_VISITS) out.push('miner_lamp_cap');
   // MI-3: two hand pieces are deeds too (same once-per-account grant, reason 'deed')
-  if (FISH_TYPES.filter((f) => isSeen(p.seen, f.id)).length >= LANDING_NET_KINDS) out.push('landing_net');
+  const kinds = FISH_TYPES.filter((f) => isSeen(p.seen, f.id)).length;
+  const caught = FISH_TYPES.reduce((n, f) => n + seenCount(p.seen, f.id), 0);
+  if (kinds >= LANDING_NET_KINDS) out.push('landing_net');
   if (seenCount(p.seen, enemyKey('bone_king')) >= EMBER_TORCH_KINGS) out.push('ember_torch');
   // MI-6: four back pieces are deeds too
-  if (FISH_TYPES.reduce((n, f) => n + seenCount(p.seen, f.id), 0) >= FISH_BASKET_CATCHES) out.push('fish_basket');
+  if (caught >= FISH_BASKET_CATCHES) out.push('fish_basket');
   if (p.mineVisits >= ORE_HOD_VISITS) out.push('ore_hod');
   if (seenCount(p.seen, enemyKey('mimic')) >= BUCKLER_MIMICS) out.push('buckler');
   if (seenCount(p.seen, enemyKey('bone_king')) >= DUSK_WINGS_KINGS) out.push('dusk_wings');
@@ -78,6 +90,17 @@ export function earnedHats(p: Pick<Player, 'seen' | 'mineVisits'> & { splicesFou
   if (splices >= VINE_WRAP_SPLICES) out.push('vine_wrap');
   if (seenCount(p.seen, enemyKey('bone_king')) >= PAULDRONS_KINGS) out.push('pauldrons');
   if (CLAW_PRIZE_IDS.filter((id) => isSeen(p.seen, id)).length >= JESTER_CAP_CLAW_FINDS) out.push('jester_cap');
+  if (caught >= TIDEWATCH_DEEDS.net) out.push('tidewatch_net');
+  if (caught >= TIDEWATCH_DEEDS.hat) out.push('tidewatch_hat');
+  if (kinds >= TIDEWATCH_DEEDS.coatKinds) out.push('tidewatch_coat');
+  const foes = Object.entries(p.seen).reduce((n, [k, v]) => (k.startsWith(enemyKey('')) ? n + v.count : n), 0);
+  if (foes >= SELLSWORD_DEEDS.gambeson) out.push('sellsword_gambeson');
+  if (foes >= SELLSWORD_DEEDS.helm) out.push('sellsword_helm');
+  if (foes >= SELLSWORD_DEEDS.surcoat) out.push('sellsword_surcoat');
+  const served = servedTotal(p.seen);
+  if (served >= FEAST_DEEDS.beret) out.push('feast_beret');
+  if (served >= FEAST_DEEDS.doublet) out.push('feast_doublet');
+  if (served >= FEAST_DEEDS.mantle) out.push('feast_mantle');
   return out;
 }
 

@@ -8,6 +8,13 @@ const cask = (slot: number, ageMin: number, now: number): Cask => ({ rackUid: 1,
 const now = 10_000 * MIN;
 
 describe('cellarLedger', () => {
+  it('marks only batches outside the cellar for the upstairs route', () => {
+    const here = cask(0, 0, now);
+    const above = { ...here, rackUid: 2 };
+    const { rows } = cellarLedger([here, above], {}, now, null, [], undefined, [{ uid: 1 }]);
+    expect(rows.map(r => r.upstairs)).toEqual([false, true]);
+    expect(rowName(rows[1]!)).toContain('Go upstairs');
+  });
   it('puts what is ready first, then what changes soonest', () => {
     const l = cellarLedger([cask(0, 0, now), cask(1, m.vintage + 1, now), cask(2, m.aged - 1, now)], { 1: 'vintage' }, now, null, []);
     expect(l.rows.map((r) => r.slot)).toEqual([1, 2, 0]);

@@ -1,0 +1,12 @@
+[
+  {"id": "bakehouse_sack", "makes": "bakehouse_sack", "makesKind": "furniture", "station": "order", "inputs": {"flour": 3}},
+  {"id": "bakehouse_peels", "makes": "bakehouse_peels", "makesKind": "furniture", "station": "order", "inputs": {"bread": 2, "planks": 2}},
+  {"id": "bakehouse_board", "makes": "bakehouse_board", "makesKind": "furniture", "station": "order", "inputs": {"bread": 1, "planks": 2}},
+  {"id": "bakehouse_loaf", "makes": "bakehouse_loaf", "makesKind": "furniture", "station": "order", "inputs": {"bread": 3}},
+  {"id": "bakehouse_chest", "makes": "bakehouse_chest", "makesKind": "furniture", "station": "order", "inputs": {"bread": 4, "flour": 4, "planks": 4}},
+  {"id": "bakehouse_crock", "makes": "bakehouse_crock", "makesKind": "furniture", "station": "order", "inputs": {"sukerbole": 3, "glass": 2}},
+  {"id": "bakehouse_trough", "makes": "bakehouse_trough", "makesKind": "furniture", "station": "order", "inputs": {"bread": 12, "sukerbole": 6}},
+  {"id": "bakehouse_oven", "makes": "bakehouse_oven", "makesKind": "furniture", "station": "order", "needsSet": 7, "inputs": {"bread": 20, "sukerbole": 10, "flour": 10}},
+  {"id": "flour_white_dye", "makes": "white_dye", "makesKind": "material", "station": "order", "needsSet": 2, "inputs": {"flour": 3}},
+  {"id": "bakery_check", "makes": "bakery_check", "makesKind": "wall", "station": "order", "needsSet": 4, "inputs": {"planks": 4, "white_dye": 1}}
+]

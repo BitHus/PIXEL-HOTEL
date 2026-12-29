@@ -18,6 +18,7 @@ import './progress3d.css';
 import '../../ui/surveyCard.css';
 import * as THREE from 'three';
 import {
+  RUGGED_DEED_IDS, getClothing,
   CATCH_TYPES, tapCards, LAND_DOOR_TARGET, FIRST_TEN_STEPS, GEMS_GAIN_ID, GUIDE_V2_KEY, bonusGuideV2, guideV2Current, guideV2ForPlayer, guideV2Resolved, TOWN_DOOR_STOCKED_LINE, guideV2Forced, guideV2Step, parseGuideV2, serializeGuideV2, skipGuideV2, skipGuideV2Forced, skipGuideV2All,
   starterSeedsFor, tickGuideV2, replayGuideV2, guideV2Finished, brewCards, type GuideV2State, LEVEL_TOTAL_XP, MINE_UNLOCK_LEVEL, firstTenGoal, getFurnitureType, isBasicTool, getMaterialType, rodUpgradeCost, pickUpgradeCost, mineGearCost, mineGearName, surveyUnlocked, guestsTrayCanServe, guidePointerKind,
   guideAutoEvents, guideBrewWait, brewWaitPoints, type BrewWait, guideStock, guideWaiting, newEntries, pointsFree, travelGuide, squarePointerAt, xpForNextLevel,
@@ -279,6 +280,20 @@ export function setupProgress3d(h: Progress3dHooks) {
         await madeReveal(ok, seenBefore, piece.name, 'Yours forever.', true);
       }
       toast(ok ? `${piece.name}: yours forever.` : 'You need more bars.');
+      await after();
+    },
+    // WEAPONS IN THE HAND (weapons.ts): beside the sword, never instead of it.
+    weapon: async (w) => {
+      const uses = Object.entries(w.cost).map(([id, n]) => `${n} ${getMaterialType(id as never).name}`).join(', ');
+      if (!(await confirmBuy(ui, { name: w.name, detail: `${w.line} Your sword stays yours. Uses ${uses}.`, price: null, noPrice: true, yes: 'Forge' }))) return;
+      const seenBefore = (await api.getPlayer()).seen;
+      const ok = await api.forge(w.id);
+      if (ok) {
+        popups.show(ok);
+        haptic('craft');
+        await madeReveal(ok, seenBefore, w.name, 'Yours forever.', true);
+      }
+      toast(ok ? [{ name: w.name, rank: w.rank, icon: gainIconUrl(w.id, w.rank) }, ': in your bag, with the tools. Tap it to hold it.'] : 'You need more for this.');
       await after();
     },
     // F-A: a rod fitting (rodUpgrades.ts) goes through the same GameAPI.forge call; the fish and the thing are used up.
@@ -563,6 +578,17 @@ export function setupProgress3d(h: Progress3dHooks) {
   /** RUN 3D-5 #18: set once the guide v2 state exists (below); an untouched guide of a returning player becomes done. */
   let guideVeteran: ((level: number) => void) | null = null;
 
+  /** SAVE 85: clothes earned by a deed (hats.ts RUGGED_DEED_IDS), said once and never in a run or over a panel or card. */
+  let deedsKnown: Set<string> | null = null;
+  const tellClothes = (p: Player): void => {
+    const have = RUGGED_DEED_IDS.filter((id) => p.seen[id]);
+    if (!deedsKnown) return void (deedsKnown = new Set(have));
+    const fresh = have.filter((id) => !deedsKnown!.has(id));
+    if (!fresh.length || h.runOn() !== null || panels.open !== null || levelNews || cardUp(ui, 'level') !== null) return;
+    for (const id of fresh) deedsKnown.add(id);
+    toast(fresh.length > 2 ? `You earned ${fresh.length} new pieces of clothing.` : `Earned: ${fresh.map((id) => getClothing(id)!.name).join(' and ')}.`, { label: 'Wardrobe', run: () => panels.show('wardrobe') });
+  };
+
   /** Every bag / wallet refresh (inventory3d onPlayer) lands here. */
   function onPlayer(p: Player, bagFurniture: readonly { typeId: string }[] = []): void {
     player = p;
@@ -585,6 +611,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     workshop.refresh(p, pieces);
     rareFinds.onPlayer(p);
     chase.onPlayer(p);
+    tellClothes(p);
     if (panels.open === 'book') book.refresh(p);
     else bookBtn.querySelector<HTMLElement>('.new-dot')!.hidden = newEntries(p.seen, p.bookOpenedAt).length === 0;
     if (trophies) {

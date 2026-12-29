@@ -52,9 +52,6 @@ function rareClothes(): Part[] {
     { geo: sp(0.05), c: C.red, p: [-0.27, 0.92, 0.4] },
     { geo: ext(FEATHER, 0.05, 0.02), c: C.cream, p: [-0.62, 1.2, 0.0], r: [0, 0, 0.6], s: [1.4, 1.5, 1] },
     { geo: ext(xf(FEATHER, 0.75), 0.04, 0.015), c: C.orchid, p: [-0.52, 1.16, 0.06], r: [0, 0, 0.4], s: [1.3, 1.4, 1] },
-    // sparkles (rare): one big star upper right, one small lower left
-    { geo: ext(star(4, 0.17, 0.05), 0.05, 0.02), c: C.butter, p: [0.86, 0.66, 0.2] },
-    { geo: ext(star(4, 0.11, 0.035), 0.04, 0.015), c: C.white, p: [-0.88, 0.32, 0.2] },
   ];
   return out;
 }
@@ -102,13 +99,12 @@ function cube(x: number, y: number, z: number, c: string, top: string | null, ry
   if (top) out.push({ geo: rb(s + 0.03, s * 0.32, s + 0.03, 0.06), c: top, p: [x, y + s * 0.36, z], r: [0, ry, 0] });
   return out;
 }
-/** Rare packs share the silver trim: a red wax seal with a star on the front, and two sparkles. */
+/** Rare packs share the silver trim: a plain wax seal with a pressed rim over two strips of worn leather (28 Dec: no floating stars). */
 function rareSeal(y: number, z: number): Part[] {
   return [
     { geo: cy(0.2, 0.2, 0.07, 24), c: C.wine, p: [0, y, z], r: [Math.PI / 2, 0, 0] },
-    { geo: ext(star(5, 0.12, 0.055), 0.03, 0.012), c: C.rose, p: [0, y, z + 0.05] },
-    { geo: ext(star(4, 0.17, 0.05), 0.05, 0.02), c: C.white, p: [0.92, 0.6, 0.2] },
-    { geo: ext(star(4, 0.11, 0.035), 0.04, 0.015), c: C.white, p: [-0.9, 0.36, 0.2] },
+    { geo: to(0.15, 0.03), c: C.rust, p: [0, y, z + 0.035] },
+    ...[-1, 1].map((s): Part => ({ geo: rb(0.12, 0.34, 0.04, 0.015), c: C.oak, p: [s * 0.1, y - 0.24, z - 0.02], r: [0, 0, s * 0.22] })),
   ];
 }
 // ---- RARE BLOCKS (R21-PACK-1): the same crate in dark wood with silver bands, a wax seal, and only rare-looking blocks in the heap ----

@@ -209,7 +209,7 @@ export class GuestViews3d {
       seen.add(g.id);
       let v = this.views.get(g.id);
       if (!v) {
-        const c = new Character(guestLook3dOf(g, this.winter), { x: g.x, y: g.y }, g.speed);
+        const c = new Character(guestLook3dOf(g, this.winter), { x: g.x, y: g.y }, g.speed, undefined, true);
         this.root.add(c.root);
         const gag = oddKindOf(g.odd)?.gag ?? null;
         v = { off: { x: 0, y: 0 }, c, pathKey: '', doing: null, moment: null, shown: null, seatYaw: null, phase: g.phase, toasting: false, speed: g.speed, pace: 1, g, patAt: this.now, gag, satAt: null, helmet: null, look: null };

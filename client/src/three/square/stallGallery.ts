@@ -1,6 +1,7 @@
 // Dev only (three-stalls.html, not in the build): one market stall alone, as the game bakes and paints it, with its seller, under the town's day
 // light (e2e/tools/stall-alone.mjs makes the sheet beside the drawing). seen() tells which triangles any camera can see (stallHidden.json).
 import * as THREE from 'three';
+import { SHADOW_ONLY_LAYER } from '../room/mergeStatic.ts';
 import { BUILD_CELL, STALLS, STALL_W, type StallId } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
 import { YAW } from '../core/facing.ts';
@@ -36,6 +37,7 @@ function shot(id: StallId, yaw: number, w: number, h: number, half = 2.45, snow 
   sun.position.set(-14 + 1.5, 24, 10);
   sun.target.position.set(1.5, 0, 1);
   sun.castShadow = true;
+  sun.shadow.camera.layers.enable(SHADOW_ONLY_LAYER); // the dolls' light shadow twins (people/blocky/dollShadow.ts)
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5 });
   sun.shadow.bias = -0.0006;

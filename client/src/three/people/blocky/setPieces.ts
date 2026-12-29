@@ -114,7 +114,7 @@ const geode_pauldrons: Piece = (f, a, b) => {
     });
     shell(f, bone, [edge(0.06, 0.015, 0.015, 0.7), edge(0.083, 0.212, 0.192, 1),
       edge(0.035, 0.24, 0.208, 0.95), edge(-0.104, 0.222, 0.182, 0.8), edge(-0.165, 0.077, 0.072, 0.55)],
-      ['white', a, a, a], { cols: 4, turn: 0.5, flat: true });
+      ['white', a, a, a], { cols: 4, turn: 0.5, flat: true, keep: true });
     f.box(bone, 0.15, 0.193, 0.15, b, sx * 0.212, 0.151, 0, { s: 0, rz: -sx * 0.69, taperBot: 0.72 });
     f.spike(bone, 0.15, 0.141, 0.15, b, sx * 0.273, 0.225, 0, { rz: -sx * 0.69, kind: 'glow' });
     f.spike(bone, 0.119, 0.197, 0.116, b, sx * 0.092, 0.064, 0.093, { rz: -sx * 0.57, kind: 'glow' });

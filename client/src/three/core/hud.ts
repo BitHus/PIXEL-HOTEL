@@ -35,6 +35,7 @@ import './toastLane3d.css';
 import '../../ui/layers.css';
 
 export interface HudHooks {
+  isNight(): boolean;
   toggleNight(): void;
   togglePixel(): void;
   /** Flips the pickup filter (Everything / Rare and better, a device pref); returns the new value. */
@@ -235,12 +236,8 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   announceNewCravingsWeek();
 
   // Settings page rows (RUN 3D-1 #13: Pixel look says what it does; the stage draws at a third of the resolution).
-  let night = false;
   let pixelOn = false;
-  menu.addSetting(() => (night ? 'Day / Night: night' : 'Day / Night: day'), () => {
-    h.toggleNight();
-    night = !night;
-  });
+  menu.addSetting(() => (h.isNight() ? 'Day / Night: night' : 'Day / Night: day'), () => h.toggleNight());
   menu.addSetting(() => (pixelOn ? 'Pixel look: on' : 'Pixel look: off'), () => {
     h.togglePixel();
     pixelOn = !pixelOn;

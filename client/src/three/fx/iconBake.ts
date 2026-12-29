@@ -13,6 +13,8 @@ import { BLOCK_TYPES, FURNITURE_TYPES, getFurnitureType } from '@pixel-hotel/sha
 import { furnitureModel } from '../models.ts';
 import { loadPlaygroundFurniture } from '../models/playgroundFurniture.ts';
 import { loadShowpiece, SHOWPIECE_IDS } from '../models/showpieces.ts';
+import { loadFish } from './fishModels3d.ts';
+import { PLAQUE_ICON_FISH } from './showcaseCharm3d.ts';
 import { fatBarrel } from '../models/chunky.ts';
 import { iron } from '../models/common.ts';
 import { dropFlames } from '../kit.ts';
@@ -137,7 +139,7 @@ function build(item: BakeItem): THREE.Group {
   if (extra) inner.add(extra(shape.turn ?? 0));
   const g = new THREE.Group();
   if (shape.pose === 'face') {
-    const isTool = ['pickaxe', 'axe', 'shovel', 'sword', 'hammer', 'rod', 'rodcharm'].includes(item.shape.replace(/_(starter|copper|iron|steel|mithril)$/, ''));
+    const isTool = item.shape.startsWith('weapon_') || ['pickaxe', 'axe', 'shovel', 'sword', 'hammer', 'rod', 'rodcharm'].includes(item.shape.replace(/_(starter|copper|iron|steel|mithril)$/, ''));
     if (isTool) inner.rotation.z = -Math.PI / 4;
     else if (shape.roll) inner.rotation.z = shape.roll;
     const tilt = new THREE.Group();
@@ -254,7 +256,7 @@ const SET = q.get('set');
 /** ICONS R12 dev: ?set=furnall&ids=a,b bakes only those furniture types. */
 const IDS = q.get('ids')?.split(',');
 const list = (SET === 'surpriseopen' ? surpriseOpenReview() : SET === 'beer' ? beerVariants() : SET === 'hud' ? [...HUD_BAKE] : SET === 'hudcand' ? [...HUD_CANDIDATES] : SET === 'packs' ? [...PACK_BAKE] : SET === 'hub' ? [...HUB_BAKE] : SET === 'furnall' ? furnitureReview(FURNITURE_TYPES.map((t) => t.id).filter((id) => !IDS || IDS.includes(id))) : bakeList(nodeBranch).filter((it) => !SET || it.group === SET)).filter((it) => !ONLY || it.out.includes(ONLY)).filter((it) => !IDS || SET === 'furnall' || IDS.some((id) => it.out.endsWith('/' + id + '.png'))); // MI: --ids also picks icons of the other sets
-await Promise.all([loadPlaygroundFurniture(), petsReady(), ...[...SHOWPIECE_IDS].map(loadShowpiece)]);
+await Promise.all([loadPlaygroundFurniture(), petsReady(), ...[...SHOWPIECE_IDS].map(loadShowpiece), loadFish(PLAQUE_ICON_FISH)]);
 await new Promise<void>((ok) => onFaceSheet(ok)); // the seeds wear the faces of their blocks
 await loadBlockTones(BLOCK_TYPES.map((b) => b.id));
 const result: Record<string, Record<number, string>> = {};

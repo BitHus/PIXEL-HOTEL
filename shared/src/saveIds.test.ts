@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SAVE_VERSION, claimTrophy, setCompanion, WOODS_NODES, applyChange, buildCellar, claimLevelGifts, fillCask, LEVEL_TOTAL_XP, stashPieces, craft, createNewPlayer, getRecipe, readSave, toSaveText } from './index.ts';
+import { BAKEHOUSE_PIECES, ITEM_SETS, SAVE_VERSION, claimTrophy, setCompanion, WOODS_NODES, applyChange, buildCellar, claimLevelGifts, fillCask, LEVEL_TOTAL_XP, stashPieces, craft, createNewPlayer, getRecipe, readSave, toSaveText } from './index.ts';
 import { idsFingerprint, repairKnownIds } from './saveIds.ts';
 
 /**
@@ -36,6 +36,8 @@ const KNOWN_IDS_AT: Record<number, string> = {
   81: '926:78cd059c', // THE HEARTHKEEPER SET: 4 clothing ids (repair never drops clothing), no new repair ids
   82: '928:52256f38', // + SHOWPIECES: 2 furniture types (stone_dragon, frog_butler); the kiwi is a material
   83: '929:e0b7c3e0', // + FOUR MESHY BEASTS: 1 furniture type (fire_dragon); the fox, the star ray and the sky serpent are materials
+  84: '969:64e63847', // + THE OLD BAKEHOUSE: 8 furniture types (bakehouse_*) + THE RACK SETS: 24 (lodge_*, armoury_*, alchemy_*) + THE VELVET PARLOUR: 8 (parlour_*); WEAPONS IN THE HAND add 10 gear ids and Equipped.weapon (repair never drops gear: no new repair ids, weapons.test.ts)
+  85: '1005:53014eec', // + THE COLOUR SETS: 36 furniture types (smithy_*, sea_*, lord_*, lamps_*, wizard_*, ruin_*)
 };
 /** Bumps for a changed GameState shape only: these repeat the id list of the version before them. */
 const SHAPE_ONLY = [70, 72, 74, 76, 77, 79, 81];
@@ -51,6 +53,68 @@ describe('old client guard', () => {
     const lines = Object.entries(KNOWN_IDS_AT).filter(([v]) => !SHAPE_ONLY.includes(Number(v))).map(([, ids]) => ids);
     expect(new Set(lines).size).toBe(lines.length);
     expect(Math.max(...Object.keys(KNOWN_IDS_AT).map(Number))).toBe(SAVE_VERSION);
+  });
+
+  it('THE COLOUR SETS: a SAVE 84 save with the older sets loads at 85 unchanged, and all 36 pieces survive repair, lit or not, placed and in the bag', () => {
+    const colour = ['smithy', 'sea', 'lord', 'lamps', 'wizard', 'ruin'];
+    const pieces = ITEM_SETS.filter((s) => colour.includes(s.id)).flatMap((s) => s.pieces);
+    const older = ITEM_SETS.filter((s) => !colour.includes(s.id)).flatMap((s) => s.pieces);
+    const materials: Record<string, number> = {};
+    for (const id of pieces) for (const [m, n] of Object.entries(getRecipe(id).inputs)) materials[m] = (materials[m] ?? 0) + n!;
+    const old = applyChange(createNewPlayer(undefined, 1_000), { reason: 'debug', gems: 90, materials, addFurniture: ['fire_dragon', ...older] }, 1_500)!;
+    const file = JSON.parse(toSaveText(old, 2_000)) as { version: number };
+    file.version = 84;
+    const r = readSave(JSON.stringify(file));
+    expect(r).toMatchObject({ ok: true, migrated: true, dropped: 0, returnedToBag: 0 });
+    if (!r.ok) return;
+    expect(r.state).toEqual(old);
+    let got = r.state;
+    for (const id of pieces) got = craft(getRecipe(id), got, 3_000)!;
+    got = { ...got, items: got.items.map((i) => (i.typeId === 'lamps_post' ? { ...i, roomId: got.tavern.roomId, x: 160, y: 160, on: false } : i.typeId === 'ruin_wall' ? { ...i, roomId: got.tavern.roomId, x: 320, y: 160 } : i)) };
+    const again = readSave(toSaveText(got, 5_000));
+    expect(again).toMatchObject({ ok: true, migrated: false, dropped: 0 });
+    expect(again.ok && [...older, ...pieces].filter((id) => again.state.items.some((i) => i.typeId === id))).toEqual([...older, ...pieces]);
+    expect(again.ok && again.state.items.find((i) => i.typeId === 'lamps_post')?.on).toBe(false);
+    expect(again.ok && again.state.player.seen).toEqual(got.player.seen);
+  });
+
+  it('THE RACK SETS + THE VELVET PARLOUR: a SAVE 83 save loads at 84 unchanged, and all 32 pieces survive repair, on the wall, on the floor and in the bag', () => {
+    const pieces = ITEM_SETS.filter((s) => ['lodge', 'armoury', 'alchemy', 'parlour'].includes(s.id)).flatMap((s) => s.pieces);
+    const base = createNewPlayer(undefined, 1_000);
+    const materials: Record<string, number> = {};
+    for (const id of pieces) for (const [m, n] of Object.entries(getRecipe(id).inputs)) materials[m] = (materials[m] ?? 0) + n!;
+    const old = applyChange(base, { reason: 'debug', gems: 90, materials, addFurniture: ['fire_dragon'] }, 1_500)!;
+    const file = JSON.parse(toSaveText(old, 2_000)) as { version: number };
+    file.version = 83;
+    const r = readSave(JSON.stringify(file));
+    expect(r).toMatchObject({ ok: true, migrated: true, dropped: 0, returnedToBag: 0 });
+    if (!r.ok) return;
+    expect(r.state).toEqual(old);
+    let got = r.state;
+    for (const id of pieces) got = craft(getRecipe(id), got, 3_000)!;
+    got = { ...got, items: got.items.map((i) => (i.typeId === 'alchemy_cauldron' || i.typeId === 'parlour_high_seat' ? { ...i, roomId: got.tavern.roomId, x: i.typeId === 'alchemy_cauldron' ? 160 : 320, y: 160 } : i)) };
+    const again = readSave(toSaveText(got, 5_000));
+    expect(again).toMatchObject({ ok: true, migrated: false, dropped: 0 });
+    expect(again.ok && pieces.filter((id) => again.state.items.some((i) => i.typeId === id))).toEqual(pieces);
+    expect(again.ok && again.state.player.seen).toEqual(got.player.seen);
+  });
+
+  it('THE OLD BAKEHOUSE: a SAVE 83 save loads at 84 unchanged, and all eight pieces survive repair, in the room and in the bag', () => {
+    const base = createNewPlayer(undefined, 1_000);
+    const old = applyChange(base, { reason: 'debug', gems: 90, materials: { flour: 40, bread: 60, sukerbole: 30, planks: 8, glass: 2 }, addFurniture: ['fire_dragon'] }, 1_500)!;
+    const file = JSON.parse(toSaveText(old, 2_000)) as { version: number };
+    file.version = 83;
+    const r = readSave(JSON.stringify(file));
+    expect(r).toMatchObject({ ok: true, migrated: true, dropped: 0, returnedToBag: 0 });
+    if (!r.ok) return;
+    expect(r.state).toEqual(old);
+    let got = r.state;
+    for (const id of BAKEHOUSE_PIECES) got = craft(getRecipe(id), got, 3_000)!;
+    got = { ...got, items: got.items.map((i) => (i.typeId === 'bakehouse_oven' ? { ...i, roomId: got.tavern.roomId, x: 160, y: 160 } : i)) };
+    const again = readSave(toSaveText(got, 5_000));
+    expect(again).toMatchObject({ ok: true, migrated: false, dropped: 0 });
+    expect(again.ok && BAKEHOUSE_PIECES.filter((id) => again.state.items.some((i) => i.typeId === id))).toEqual(BAKEHOUSE_PIECES);
+    expect(again.ok && again.state.player.seen).toEqual(got.player.seen);
   });
 
   it('FOUR MESHY BEASTS: a SAVE 82 save with the older showpieces loads at 83 unchanged, what was done before counts, and all four survive repair', () => {

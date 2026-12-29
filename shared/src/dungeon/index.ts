@@ -46,9 +46,9 @@ export { diveOf, foeMoveKind, foeMoveReaches, leapRadiusPx, type FoeMove, type F
 export { BOON_IDS, boonInfo, floorShrine, hasBoon, planShrine, SHRINE_BOONS, shrineChoiceOpen, torchMult, type BoonId, type BoonInfo, type ShrineState } from './shrine.ts';
 export * from './floorMood.ts';
 export { applyLibraryFoes } from './libraryFoes.ts';
-export { applyCryptMobs, applyMineMobs, isHarmless, lidGuards, miteLoot, richCells } from './moreMobs.ts';
+export { applyCryptMobs, applyMineMobs, beetleWaits, isHarmless, lidGuards, miteLoot, richCells } from './moreMobs.ts';
 export { applyNewMobs, isNewMobKind, newMobsOnOf, ramLaneOf } from './newMobs.ts';
-export { bossExposedPlus, bossMoveReaches, bossMoveWindup, bossNextMove, bossPhased, bossPhaseOf, type BossPhase, type BossState } from './bossPhases.ts';
+export { bossExposedPlus, bossMoveReaches, bossMoveWindup, bossNextMove, bossPhased, bossPhaseOf, watcherSeed, type BossPhase, type BossState } from './bossPhases.ts';
 export { dartLine, floorTraps, planTraps, TRAP_ID_BASE, trapCells, trapFiresIn, trapLook, trapPhaseMs, trapReaches, trapWarnProgress, type Trap, type TrapKind, type TrapLook, type TrapState } from './traps.ts';
 export { cacheLabel, type CacheState } from './caches.ts';
 export { floorRunes, noRunes, planRunes, runeLabel, runesSealed, runeTick, type RuneKey, type RuneState } from './runeGate.ts';

@@ -1,5 +1,5 @@
 // M5 ORE CART (art, 18 Dec): the small walnut ore cart that waits beside the ladder hole on a cart depth (cartBanksHere: 3, 6, 9), on
-// a short stub of rail, heaped with copper, iron and gold ore and one blue gem. ONE merged mesh with vertex colours (one draw call,
+// a short stub of rail, heaped with dark ore rock, a little metal and one raw gem. ONE merged mesh with vertex colours (one draw call,
 // about 300 triangles), original low-poly shape, palette colours only. It shows once the ladder is open and its cell is seen, and pops
 // in with the ladder. When the bag rides up (event cart_banked, read on the NEW depth) the cart shows beside the arrival spot, rolls a
 // little, then lifts up the shaft and shrinks away with a puff of dust and gold sparks. Draws only: the rule is shared/oreCart.ts.
@@ -46,19 +46,14 @@ function cartGeometry(): THREE.BufferGeometry {
   // A push handle at the back.
   parts.push(part(box(0.04, 0.16, 0.04), outline, -0.4, 0.33, -0.12), part(box(0.04, 0.16, 0.04), outline, -0.4, 0.33, 0.12));
   parts.push(part(new THREE.CylinderGeometry(0.025, 0.025, 0.3, 6).rotateX(Math.PI / 2), oak, -0.42, 0.5, 0));
-  // The ore heap: rock and ore lumps above the rim, the brightest on top.
-  const heap: [string, number, number, number, number][] = [
-    [hex('slate'), -0.18, 0.45, -0.08, 0.11],
-    [hex('rust'), 0.15, 0.46, 0.07, 0.11],
-    [hex('steel'), 0.02, 0.47, -0.1, 0.1],
-    [hex('clay'), -0.12, 0.47, 0.1, 0.09],
-    [hex('silver'), 0.2, 0.46, -0.1, 0.08],
-    [hex('gold'), 0.0, 0.55, 0.03, 0.1],
-    [hex('clay'), -0.05, 0.56, -0.06, 0.08],
-    [hex('butter'), 0.08, 0.6, -0.01, 0.05],
-    [hex('sky'), -0.15, 0.54, 0.0, 0.055],
+  // The heap (28 Dec: were round sweets): split dark rock, rust veins on it, and only here and there a bit of metal and one raw stone.
+  const heap: [string, number, number, number, number, number, number][] = [
+    ['#4d4a50', -0.19, 0.46, -0.06, 0.15, 0.4, 0.3], ['#5d5a60', 0.17, 0.46, 0.06, 0.15, 1.3, -0.4], ['#45424a', 0.02, 0.47, -0.1, 0.14, 2.2, 0.6],
+    ['#56525a', -0.06, 0.48, 0.11, 0.13, 0.9, -0.2], ['#4d4a50', 0.21, 0.47, -0.11, 0.11, 2.8, 0.2], ['#625e64', -0.01, 0.55, 0.01, 0.15, 1.7, 0.5],
   ];
-  for (const [c, x, y, z, r] of heap) parts.push(part(lump(r), c, x, y, z));
+  for (const [c, x, y, z, r, turn, lean] of heap) parts.push(part(new THREE.IcosahedronGeometry(r, 0).scale(1.1, 0.72, 0.85).rotateY(turn), c, x, y, z, 0, lean));
+  for (const [c, x, y, z, w, turn] of [['#8a4a30', -0.2, 0.545, -0.03, 0.13, 0.6], ['#8a4a30', 0.17, 0.545, 0.08, 0.12, -0.7], ['#97603c', 0.03, 0.645, 0.02, 0.12, 0.3]] as const) parts.push(part(box(w, 0.035, 0.04).rotateY(turn), c, x, y - 0.02, z));
+  parts.push(part(lump(0.045), '#b98a3c', 0.1, 0.6, 0.08), part(lump(0.035), '#b98a3c', -0.13, 0.57, 0.08), part(new THREE.OctahedronGeometry(0.05), '#4f7c96', -0.08, 0.61, -0.05));
   return merge(parts);
 }
 

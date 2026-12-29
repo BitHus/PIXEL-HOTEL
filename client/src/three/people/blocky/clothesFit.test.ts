@@ -10,7 +10,8 @@ import { BlockyBuilder, makeBlockyBones } from './builder.ts';
 import { buildBlocky } from './figure.ts';
 import { DOLLS, HEAD_BOTTOM } from './proportions.ts';
 
-const P = DOLLS.D;
+// DOLL=E npx vitest run ...: the same check on the trial body (what a refit has to mend)
+const P = process.env.DOLL === 'D' ? DOLLS.D : DOLLS.E;
 const FIELD = { top: 'top', bottoms: 'bottoms', hat: 'hat', outer: 'outer', back: 'back', hand: 'hand', face: 'face', shoes: 'shoesStyle' } as const;
 const plain = (): Look => ({ ...roleLook('waiter'), top: 't_shirt', bottoms: 'trousers', hat: undefined, outer: undefined, held: undefined, apron: false });
 const ids = (slot: keyof typeof FIELD): string[] => CLOTHING.filter((c) => c.slot === slot).map((c) => c.id);
@@ -25,7 +26,7 @@ function clouds(L: Look): Cloud[] {
   buildBlocky(f, L);
   return f.pieces.map((p) => {
     const m = new THREE.Matrix4().multiplyMatrices(bones[BONE_INDEX[p.bone]]!.matrixWorld, p.m);
-    const pos = p.geo.getAttribute('position');
+    const pos = (p.geo.index ? p.geo.toNonIndexed() : p.geo).getAttribute('position'); // doll E's cloth shares its corners
     const pts: THREE.Vector3[] = [];
     const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
     for (let i = 0; i < pos.count; i += 3) {
@@ -70,7 +71,7 @@ const own = (id: string, slot: keyof typeof FIELD): Cloud[] => {
   return clouds({ ...plain(), [FIELD[slot]]: id }).slice(n.pieces.length);
 };
 
-describe('clothes fit doll D', () => {
+describe('clothes fit the live doll (E)', () => {
   it('nothing floats: every part of every piece hangs on the doll', () => {
     const bad: string[] = [];
     for (const slot of Object.keys(FIELD) as (keyof typeof FIELD)[]) for (const id of ids(slot)) {

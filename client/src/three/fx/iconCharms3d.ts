@@ -13,7 +13,8 @@ import { LOOT_SHAPES } from './lootCharms3d.ts';
 import { RECIPE_SHAPES } from './recipeCharms3d.ts';
 import { KEEPSAKE_SHAPES } from './keepsakeCharms3d.ts';
 import { axeParts, bucketParts, canParts, hammerParts, pickParts, rodIconParts, shovelParts, swordParts } from './toolTiers3d.ts';
-import { FISH_SHAPES } from './fishCharms3d.ts';
+import { weaponIconParts } from './weaponParts.ts';
+import { HAND_WEAPONS } from '@pixel-hotel/shared';
 
 export { C, type Part, type Pose, type Ramp, type Shape, type V3 } from './charmGeo.ts';
 
@@ -85,6 +86,7 @@ const SHAPES: Record<string, Shape> = {
   ...Object.fromEntries((['starter', 'copper', 'iron', 'steel'] as const).map((t) => [`axe_${t}`, { pose: 'face', parts: () => axeParts(t) } satisfies Shape])),
   ...Object.fromEntries((['copper', 'iron', 'steel'] as const).map((t) => [`shovel_${t}`, { pose: 'face', parts: () => shovelParts(t) } satisfies Shape])),
   ...Object.fromEntries((['starter', 'copper', 'mithril'] as const).map((t) => [`rod_${t}`, { pose: 'face', parts: () => rodIconParts(t) } satisfies Shape])),
+  ...Object.fromEntries(HAND_WEAPONS.map((w) => [`weapon_${w.id}`, { pose: 'face', parts: () => weaponIconParts(w.id) } satisfies Shape])),
   bucket: { pose: 'stand', parts: () => bucketParts(false) },
   bucket_full: { pose: 'stand', parts: () => bucketParts(true) },
   watering_can: { pose: 'stand', turn: 0.62, parts: () => canParts() },
@@ -222,7 +224,6 @@ const SHAPES: Record<string, Shape> = {
   ...DRINK_SHAPES,
   // ---- the material family (MATERIAL ICON FAMILY R10, fx/materialCharms3d.ts) ----
   ...MATERIAL_SHAPES,
-  ...FISH_SHAPES,
   // ---- LOOT CHARMS R1 (icon audit 4 Dec, fx/lootCharms3d.ts): monster drops, valuables, dyes, key, gold, potion ----
   ...LOOT_SHAPES,
   // ---- KEEPSAKE CHARMS R3 (icon audit 4 Dec, fx/keepsakeCharms3d.ts): armors, carnival, pets, water things, Midwinter ----

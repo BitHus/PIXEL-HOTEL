@@ -8,7 +8,7 @@ import { RAMPS } from '../core/ramps.ts';
 /** Top heights of the surfaces in this file (units). */
 export const TAVERN_SURFACES: Record<string, number> = {
   bar: 1.12, counter: 1.12, counter_ext: 1.12, table: 0.82, long_table: 0.82, trestle_table: 0.8, round_table: 0.82,
-  hunters_table: 0.86, feast_table: 0.86, honey_table: 0.74, barrel_table: 0.9, cask_table: 0.94,
+  hunters_table: 0.86, feast_table: 0.86, honey_table: 0.74, barrel_table: 0.9, cask_table: 0.94, parlour_table: 0.82,
 };
 
 /** A bar run of w cells: dark body, raised front panels, clay top, brass foot rail. */

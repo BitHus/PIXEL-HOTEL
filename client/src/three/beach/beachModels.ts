@@ -218,27 +218,41 @@ export function cove(p: P, snow: boolean): void {
   for (let i = 0; i < 4; i++) pole(f, [Math.cos(i * 1.571 + 0.5) * 0.3, 0.1, Math.sin(i * 1.571 + 0.5) * 0.3], [Math.cos(i * 1.571 + 0.7) * -0.04, 0.42, Math.sin(i * 1.571 + 0.7) * -0.04], 0.09, 0.075, DARK, shade3('#7a4a34'), 0, i, 6);
   for (const [x, z, r, h, c] of [[0, 0, 0.19, 0.72, '#ff7a2a'], [-0.17, 0.13, 0.12, 0.44, '#f2542b'], [0.18, 0.06, 0.12, 0.5, '#f2542b'], [0.02, 0.17, 0.1, 0.36, '#ffb347']] as const) flameDrop(f, x, 0.26, z, r, h, shade3(c, 1.2));
   for (const [a, d] of [[0.6, 1.7], [2.7, 1.8], [4.9, 1.7]] as const) logSeat(at(p, 39.5 + Math.cos(a) * d, 0, 18.5 + Math.sin(a) * d, -a + Math.PI / 2), 1.45, a, snow);
-  if (!snow) for (const [x, z, c] of [[34.6, 20.4, RED], [44.2, 19.4, BLUE], [52.6, 18.2, shade3('#d9a548')]] as const) {
+  // Shade (28 Dec: were holiday parasols; 29 Dec: striped): a deep red and cream cloth over a driftwood yard, a blanket on the sand with a second one rolled up in rope.
+  if (!snow) for (const [x, z, c] of [[34.6, 20.4, '#8c4c44'], [44.2, 19.4, '#566f82'], [52.6, 18.2, '#a5874e']] as const) {
     stone(p, x, 0, z, 0.5, 0.17, 0.5, x, 0, undefined, 0.85);
-    pole(p, [x, 0.05, z], [x, 2.35, z], 0.06, 0.05, TIMBER, TIMBER_L, 0, 1, 7);
-    parasol(p, x, 2.28, z, c);
-    painted(slab(p, 1.6, 0.05, 0.8, c, x + 1.0, 0.0, z + 0.65), 'none');
-    for (const k of [-0.62, 0.62]) painted(slab(p, 0.2, 0.055, 0.8, SAIL, x + 1.0 + k, 0.0, z + 0.65), 'none');
-    ballish(p, x + 0.42, 0.12, z + 0.65, 0.17, SAIL, 0.75, 0.7, 1.6);
+    pole(p, [x, 0.05, z], [x + 0.05, 2.42, z], 0.075, 0.06, DRIFT, DRIFT_L, 0.03, 1, 7);
+    sailShade(p, x, 2.2, z);
+    painted(slab(p, 1.6, 0.05, 0.8, shade3('#8b7a66'), x + 1.0, 0.0, z + 0.65), 'none');
+    for (const k of [-0.7, 0.7]) painted(slab(p, 0.08, 0.055, 0.8, shade3(c), x + 1.0 + k, 0.0, z + 0.65), 'none');
+    pole(p, [x + 0.42, 0.14, z + 0.35], [x + 0.42, 0.14, z + 0.95], 0.12, 0.12, shade3(c), shade3('#8b7a66'), 0, 2, 8);
+    for (const k of [0.5, 0.8]) pole(p, [x + 0.42, 0.14, z + k - 0.025], [x + 0.42, 0.14, z + k + 0.025], 0.132, 0.132, HEMP, HEMP, 0, 3, 8);
   }
   rowboat(p, 48, 0, 21, 0.35, RED, true, snow);
 }
-/** A sun shade: eight bent panels by turns coloured and cream, a scalloped hem, closed underneath. */
-function parasol(p: P, x: number, y: number, z: number, c: Tone): void {
-  const ringAt = (r: number, h: number, cut = 0): [number, number, number][] => Array.from({ length: 17 }, (_, k) => {
-    const a = (k / 16) * Math.PI * 2;
-    const q = r * (k % 2 ? 1 : 0.985);
-    return [x + Math.cos(a) * q, y + h - (k % 2 ? cut : 0), z + Math.sin(a) * q];
-  });
-  const rows = [ringAt(0, 0.12), ringAt(0.45, 0.02), ringAt(0.9, -0.2), ringAt(1.2, -0.46), ringAt(1.23, -0.58, 0.1)];
-  sheet(p, rows, (_r, k) => ((k >> 1) % 2 ? SAIL : c), (m) => [m.x - x, m.y - y + 1.4, m.z - z]);
-  sheet(p, rows.map((r) => r.map(([a, b, d]): [number, number, number] => [x + (a - x) * 0.985, b - 0.025, z + (d - z) * 0.985])), shade3('#d8d0c4'), (m) => [x - m.x, y - m.y - 1.4, z - m.z]);
-  ballish(p, x, y + 0.16, z, 0.08, TIMBER_L);
+/** A striped cloth slung over a yard, deep red and cream by turns, the cream sun-worn here and there: it hangs down on both sides, its torn edge tied down with two ropes a side. */
+function sailShade(p: P, x: number, y: number, z: number): void {
+  const half = 1.05;
+  pole(p, [x - half - 0.12, y, z], [x + half + 0.12, y + 0.05, z], 0.06, 0.05, DRIFT, DRIFT_L, 0.03, x, 7);
+  windings(p, x, y - 0.09, z, 0.075, 2);
+  const cols = 8;
+  const at3 = (k: number, i: number, lift: number): [number, number, number] => {
+    const u = (k / cols) * 2 - 1;
+    const f = Math.abs(i) / 2;
+    // Belly between the ropes, a torn lower edge.
+    const y1 = y + 0.075 - f * 0.42 - f * f * 0.16 + (Math.abs(i) === 2 ? u * u * 0.05 - rnd(k * 3 + i + x) * 0.09 : 0);
+    return [x + u * half * (1 + f * 0.06), y1 + lift, z + Math.sign(i) * f * 0.98];
+  };
+  const rows = (lift: number): [number, number, number][][] => [-2, -1, 0, 1, 2].map((i) => Array.from({ length: cols + 1 }, (_, k) => at3(k, i, lift)));
+  const [red, redWorn, cream, creamWorn] = [shade3('#8f2430'), shade3('#9c3338'), shade3('#ead9b4'), shade3('#dbc79d')];
+  sheet(p, rows(0), (r, k) => (k % 2 ? ((k + r) % 3 ? cream : creamWorn) : (k + r) % 3 ? red : redWorn), (m) => [0, 1, (m.z - z) * 0.5]);
+  sheet(p, rows(-0.025), (_r, k) => (k % 2 ? shade3('#b8a582') : shade3('#6e1f29')), (m) => [0, -1, (z - m.z) * 0.3]);
+  for (const s of [-1, 1]) for (const q of [-2, 2]) {
+    const [a, b, d] = at3(s < 0 ? 0 : cols, q, 0);
+    const foot = [a + s * 0.12, 0, d + Math.sign(q) * 0.55] as const;
+    pole(p, [a, b, d], [...foot], 0.016, 0.016, HEMP, HEMP, 0, 1, 4);
+    pole(p, [foot[0], 0, foot[2]], [foot[0] + s * 0.05, 0.2, foot[2] + Math.sign(q) * 0.06], 0.04, 0.035, DRIFT_D, DRIFT_D, 0, 2, 5);
+  }
 }
 
 /** Slat fences that hold the dunes and driftwood the storms left: along the way up to the bell and above the pools. */

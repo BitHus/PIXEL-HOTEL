@@ -46,8 +46,14 @@ async function entries(): Promise<Entry[]> {
   ];
 }
 
+/** Pieces whose shape is a file of its own (models/showpieces.ts) are fetched first: otherwise you judge their stand-in blocks. */
+export async function loadLate(ids: readonly string[]): Promise<void> {
+  const late = await import(/* @vite-ignore */ new URL('../models/showpieces.ts', import.meta.url).href).then((m) => m as typeof import('../models/showpieces.ts'), () => null);
+  if (late) await Promise.all(ids.filter((id) => late.SHOWPIECE_IDS.has(id)).map(late.loadShowpiece));
+}
+
 /** The size of what you see (a moving part that is hidden at rest does not count). */
-function boxOf(o: THREE.Object3D): THREE.Box3 {
+export function boxOf(o: THREE.Object3D): THREE.Box3 {
   const box = new THREE.Box3();
   o.updateMatrixWorld(true);
   const v = new THREE.Vector3();
@@ -60,7 +66,7 @@ function boxOf(o: THREE.Object3D): THREE.Box3 {
   return box;
 }
 
-function doll(): THREE.Object3D {
+export function doll(): THREE.Object3D {
   const look = { ...lookOf(guestLook(3)), skin: ramp4('skin') };
   delete look.hat;
   delete look.held;
@@ -70,7 +76,7 @@ function doll(): THREE.Object3D {
   return c.root;
 }
 /** How high the doll stands, in cells (measured on its skinned mesh). */
-function dollHigh(root: THREE.Object3D): number {
+export function dollHigh(root: THREE.Object3D): number {
   root.updateMatrixWorld(true);
   let top = 0;
   root.traverse((o) => {
@@ -92,6 +98,7 @@ export async function scaleSheet(ids: readonly string[], groups: readonly string
   await loadPlaygroundFurniture();
   const all = await entries();
   const list = ids.length ? ids.flatMap((id) => all.filter((e) => e.id === id)) : all.filter((e) => want.includes(e.group));
+  await loadLate(list.map((e) => e.id));
   const high = dollHigh(doll());
   const lines: { h: number; things: { o: THREE.Object3D; x: number; row: ScaleRow }[]; dolls: number[] }[] = [];
   const rows: ScaleRow[] = [];

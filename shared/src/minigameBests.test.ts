@@ -74,7 +74,8 @@ describe('minigame bests (FUN 19 Dec)', () => {
     expect(carnivalBestLine('claw', 5)).toBeNull();
     for (const g of CARNIVAL_GAME_IDS) {
       if (g === 'claw') continue;
-      expect(carnivalBestLine(g, 0)).toBe('Your best: no round yet.');
+      // An all-miss round and an unplayed game both have a best of zero.
+      expect(carnivalBestLine(g, 0)).toBe('No personal best yet.');
       expect(carnivalBestLine(g, carnivalWinScore(g) - 1)).not.toContain('token');
       expect(carnivalBestLine(g, carnivalWinScore(g))).toContain('would win a token');
     }

@@ -1,5 +1,5 @@
 ﻿import { describe, expect, it } from 'vitest';
-import { ROOMS_EMPTY, roomsView, type RoomRow, playerRooms, playerLine, enterFromLand } from './roomListModel.ts';
+import { ROOMS_EMPTY, roomsView, residentForGo, type RoomRow, playerRooms, playerLine, enterFromLand } from './roomListModel.ts';
 
 describe('Grand Hotel', () => {
   const doors = [{name:'Zoë',inside:2},{name:'Mila',inside:0},{name:'Ada',inside:2},{name:'Pip',inside:12}];
@@ -31,6 +31,12 @@ describe('roomsView', () => {
   ];
   it('an empty list gives the empty state', () => {
     expect(roomsView([], '')).toEqual({ rows: [], empty: ROOMS_EMPTY });
+  });
+  it('Go opens an exact resident room or owner, preserving exact player visits', () => {
+    expect(residentForGo(rows, [], ' MOON hall ')).toBe('b');
+    expect(residentForGo(rows, [], 'ann hearth')).toBe('b');
+    expect(residentForGo(rows, [], 'moon')).toBeUndefined();
+    expect(residentForGo(rows, [{ name: 'Moon Hall', inside: 0 }], 'moon hall')).toBeUndefined();
   });
   it('keeps the order of the ladder, searches by room and by resident', () => {
     expect(roomsView(rows, '').rows.map((r) => r.id)).toEqual(['a', 'b']);

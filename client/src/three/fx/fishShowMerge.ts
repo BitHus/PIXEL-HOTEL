@@ -1,5 +1,5 @@
-// D14 FISH TO SHOW: one fish model (game/catchShow3d.ts buildFish3d, the same charm parts as its bag icon) merged into ONE mesh with
-// vertex colours, so a fish in the aquarium costs one draw call instead of one per part. Look only.
+// D14 FISH TO SHOW: one fish model (game/catchShow3d.ts buildFish3d) merged into ONE mesh with vertex colours (and its own picture), so a
+// fish in the aquarium costs one draw call instead of one per part. Look only.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -20,8 +20,9 @@ export function mergeFishGeometry(g: THREE.Object3D): THREE.BufferGeometry | nul
     const nrm = src.getAttribute('normal');
     if (nrm) geo.setAttribute('normal', nrm.clone());
     if (!geo.getAttribute('normal')) geo.computeVertexNormals();
-    geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld));
     const mat = (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.MeshStandardMaterial | undefined;
+    if (mat?.map) geo.setAttribute('uv', src.getAttribute('uv').clone());
+    geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld));
     tmpColor.copy(mat?.color ?? new THREE.Color('#ffffff'));
     const n = geo.getAttribute('position').count;
     const col = new Float32Array(n * 3);
