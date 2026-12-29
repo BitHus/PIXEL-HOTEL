@@ -1,0 +1,3 @@
+- 29 Dec (local). New animals with their own way of moving: a striped tom in your tavern, a pack donkey in town, a grey wolfhound on its rounds, an otter on the river bank and a badger on the hidden trail.
+- 29 Dec (local). Every fifth floor of the mine is now kept by a giant toad: it ducks, leaps and comes down hard on the circle.
+- Left for later (29 Dec, not started): the animals without bones (sheep, owl, raven, heron), the curled cat on the town bench and the horse are still the old ones; the giant toad needs a look in a full fight, its light is dark.

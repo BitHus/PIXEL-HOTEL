@@ -17,8 +17,9 @@ import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { seatHeight } from '../tavern/guestPose.ts';
 import { fadeStep } from '../game/usableFx.ts';
+import { Beast } from '../animals/beast3d.ts';
 import { applyCatPose, buildCat, heartMesh, type CatParts } from './catModel.ts';
-import { blendTarget, CAT_BLEND_S, turnToward, type CatBlend } from './catPose.ts';
+import { blendTarget, CAT_BLEND_S, catBeast, turnToward, type CatBlend } from './catPose.ts';
 import { huntPose, huntToys, spawnHunt, stepHunt, type CatHunt, type HuntStep } from './catHunt.ts';
 import { napRugs, spawnNap, stepNap, tavernHearthSpot, type CatNap, type NapRug } from './catNap.ts';
 
@@ -35,6 +36,8 @@ const TURN_RATE = 9;
 /** A hop's arc on top of the stool height (units), and the seat height of a stool without its own (units). */
 const HOP_ARC = 0.25;
 const STOOL_SEAT_Y = 0.5;
+/** The long stretch after a sleep (s). */
+const STRETCH_S = 1.6;
 /** The own avatar this close to a seat point (world px) while seated has that stool. */
 const OWN_SEAT_PX = 20;
 
@@ -61,6 +64,10 @@ export function setupCat3d(h: Cat3dHooks) {
   let roomId = -1;
   /** Built once: every room she comes back in shows the same model. */
   let model: CatParts | null = null;
+  /** 29 DEC: the striped tom from a file (animals/beastRig.ts); the small one above stands in until he is here. */
+  let tom: Beast | null = null;
+  /** Waking up he stretches first: seconds left. */
+  let stretchS = 0;
   let cat: { brain: PetBrain; parts: CatParts; blend: CatBlend; yaw: number; inBasket: number; loved: boolean; perch: CatPerch; hunt: CatHunt; nap: CatNap } | null = null;
   /** Your tavern's room id (she walks there too). */
   let tavernId: number | null = null;
@@ -141,6 +148,10 @@ export function setupCat3d(h: Cat3dHooks) {
     const w = petWorldOf(grid, { x: h.me.pos.x, y: h.me.pos.y }, basket);
     if (!cat) {
       const parts = (model ??= buildCat());
+      if (!tom) {
+        const small = parts.torso.parent!;
+        tom = new Beast('cat', parts.root, 1, () => (small.visible = false));
+      }
       // In the tavern without a basket she comes in beside you.
       const brain = spawnPet(basket ?? { x: h.me.pos.x, y: h.me.pos.y }, nowMs);
       cat = { brain, parts, blend: { walk: 0, sit: 1, sleep: 0 }, yaw: brain.dir > 0 ? Math.PI / 2 : -Math.PI / 2, inBasket: basket ? 1 : 0, loved: false, perch: spawnPerch(nowMs, Math.random), hunt: spawnHunt(nowMs, Math.random), nap: spawnNap(nowMs, Math.random) };
@@ -218,12 +229,20 @@ export function setupCat3d(h: Cat3dHooks) {
       if (!cat.loved) spawnHeart();
       cat.loved = true;
     } else cat.loved = false;
-    applyCatPose(cat.parts, cat.blend, t, purring);
     const hp = huntPose(hunting ?? { crouch: 0, wiggle: 0, leap: 0, bat: 0 }, t);
-    cat.parts.torso.position.y -= hp.drop;
-    cat.parts.torso.rotation.z = hp.roll;
-    cat.parts.frontR.rotation.x += hp.paw;
-    cat.parts.tail.rotation.y += hp.tail;
+    if (tom?.here) {
+      if (cat.blend.sleep > 0.9) stretchS = STRETCH_S;
+      else if (target.walk > 0 || hunting || onPerch) stretchS = 0;
+      else if (cat.blend.sleep < 0.1) stretchS = Math.max(0, stretchS - dt);
+      const still = reducedMotion();
+      tom.pose(catBeast(cat.blend, t, { purring, hunt: hp, stretch: still ? 0 : Math.sin((1 - stretchS / STRETCH_S) * Math.PI) * (stretchS > 0 ? 1 : 0), speed: dt > 0 ? Math.hypot(dx, dy) / U / dt : 0 }, still), dt, t, still);
+    } else {
+      applyCatPose(cat.parts, cat.blend, t, purring);
+      cat.parts.torso.position.y -= hp.drop;
+      cat.parts.torso.rotation.z = hp.roll;
+      cat.parts.frontR.rotation.x += hp.paw;
+      cat.parts.tail.rotation.y += hp.tail;
+    }
     lift += hp.lift;
     cat.parts.root.position.set(px / U, BASKET_LIFT * cat.inBasket + lift, py / U);
     cat.parts.root.rotation.y = cat.yaw;

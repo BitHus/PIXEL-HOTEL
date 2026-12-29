@@ -1,7 +1,7 @@
 // GP3-8 3D side of the cave guardian and the ore lodes (pure helpers; the rules are shared/src/dungeon/caveGuardian.ts + caveGen lodes).
 import { DUNGEON_BLOCK, runLadderHint, type RunEvent, type DungeonRun, type PortalHint } from '@pixel-hotel/shared';
 
-/** Size of the guardian next to a normal skeleton. */
+/** Size of the guardian (the giant toad, toadSkin.ts; its stand-in is a skeleton). */
 export const GUARDIAN_SCALE = 1.6;
 /** Phase tints (hex): 1 none, 2 amber, 3 angry red. */
 export const GUARDIAN_TINTS: Readonly<Record<1 | 2 | 3, number | null>> = { 1: null, 2: 0xd9a441, 3: 0xc2362b };
@@ -45,8 +45,8 @@ export function ladderHintAfterGuardian(run: DungeonRun): PortalHint | null {
 
 /** Toast + shake for a guardian event, or null for any other event. */
 export function guardianFeedback(e: RunEvent): { toast: string; shake: number } | null {
-  if (e.t === 'guardian_blocks') return { toast: 'The guardian keeps the ladder shut. Defeat it first.', shake: 0.08 };
-  if (e.t === 'guardian_phase') return { toast: e.phase === 2 ? 'The guardian roars and calls slimes!' : 'The guardian is enraged! More slimes!', shake: 0.2 };
-  if (e.t === 'guardian_down') return { toast: 'The guardian falls! The ladder is open.', shake: 0.25 };
+  if (e.t === 'guardian_blocks') return { toast: 'The giant toad keeps the ladder shut. Defeat it first.', shake: 0.08 };
+  if (e.t === 'guardian_phase') return { toast: e.phase === 2 ? 'The giant toad croaks and calls slimes!' : 'The giant toad is furious! More slimes!', shake: 0.2 };
+  if (e.t === 'guardian_down') return { toast: 'The giant toad falls! The ladder is open.', shake: 0.25 };
   return null;
 }
