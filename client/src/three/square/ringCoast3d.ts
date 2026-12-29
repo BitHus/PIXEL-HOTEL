@@ -49,9 +49,12 @@ function seaAndBeach(b: RingBuilder, t: RingTones, rnd: () => number): void {
   const SEA = mix('navy', 'sky', 0.5);
   const SHALLOW = mix('cyan', SEA, 0.45);
   const SURF2 = mix('white', SEA, 0.5);
-  // The sea: one strip per shore sample, from the water's edge out past any view.
-  for (let i = 0; i + 1 < sp.length; i++) {
-    const a = sp[i]!, c = sp[i + 1]!;
+  // 29 DEC: the long bands along the water take every second sample (a bend there is far wider than two samples): a thousand triangles for the town.
+  const half = <T>(l: readonly T[]): T[] => l.filter((_q, i) => i % 2 === 0 || i === l.length - 1);
+  const far = half(sp);
+  // The sea: one strip per piece of shore, from the water's edge out past any view.
+  for (let i = 0; i + 1 < far.length; i++) {
+    const a = far[i]!, c = far[i + 1]!;
     b.at((a[0] + c[0]) / 2, (a[1] + SEA_Z1) / 2);
     b.flat([[a[0], a[1]], [a[0], SEA_Z1], [c[0], SEA_Z1], [c[0], c[1]]], 0.05, SEA);
   }
@@ -74,17 +77,17 @@ function seaAndBeach(b: RingBuilder, t: RingTones, rnd: () => number): void {
   for (let x0 = BEACH_X0; x0 < BEACH_X1; x0 += 8) {
     const x1 = Math.min(BEACH_X1, x0 + 8);
     const pts: [number, number][] = [];
-    for (let x = x0; x <= x1 + 1e-6; x += 1) pts.push([x, duneZ(x)]);
-    for (let x = x1; x >= x0 - 1e-6; x -= 1) pts.push([x, shoreZ(x) + 0.6]);
+    for (let x = x0; x <= x1 + 1e-6; x += 2) pts.push([x, duneZ(x)]);
+    for (let x = x1; x >= x0 - 1e-6; x -= 2) pts.push([x, shoreZ(x) + 0.6]);
     b.at((x0 + x1) / 2, 50);
     b.flat(pts, 0.06, SAND);
   }
   const beach = sp.filter((p) => p[0] > BEACH_X0 && p[0] < BEACH_X1);
-  b.ribbon(beach.map((p) => [p[0], p[1] - 0.9] as [number, number]), 1.8, 0.065, t.snow ? mix('tan', 'white', 0.3) : pal('tan')); // wet sand
-  b.ribbon(beach.map((p) => [p[0], p[1] - 3.2] as [number, number]), 0.5, 0.066, mix(SAND, 'white', 0.3)); // the dry high-water line
-  b.ribbon(beach.map((p) => [p[0], p[1] + 2.6] as [number, number]), 4.2, 0.062, SHALLOW); // shallows
-  b.ribbon(sp.map((p) => [p[0], p[1] + 0.45] as [number, number]), 0.7, 0.07, mix('white', SEA, 0.05)); // surf
-  b.ribbon(sp.map((p) => [p[0], p[1] + 3.4] as [number, number]), 0.35, 0.072, SURF2); // second wave
+  b.ribbon(half(beach).map((p) => [p[0], p[1] - 0.9] as [number, number]), 1.8, 0.065, t.snow ? mix('tan', 'white', 0.3) : pal('tan')); // wet sand
+  b.ribbon(half(beach).map((p) => [p[0], p[1] - 3.2] as [number, number]), 0.5, 0.066, mix(SAND, 'white', 0.3)); // the dry high-water line
+  b.ribbon(half(beach).map((p) => [p[0], p[1] + 2.6] as [number, number]), 4.2, 0.062, SHALLOW); // shallows
+  b.ribbon(far.map((p) => [p[0], p[1] + 0.45] as [number, number]), 0.7, 0.07, mix('white', SEA, 0.05)); // surf
+  b.ribbon(far.map((p) => [p[0], p[1] + 3.4] as [number, number]), 0.35, 0.072, SURF2); // second wave
   // Dune grass along the top of the beach (Midwinter: pale and bent).
   const grass = t.snow ? ['#b9a78c', '#a8987f', '#c7b79c'].map((k) => new THREE.Color(k)) : ['lime', 'green', 'sand'].map((k) => pal(k as PaletteName));
   let tuft = 0;
@@ -100,12 +103,17 @@ function seaAndBeach(b: RingBuilder, t: RingTones, rnd: () => number): void {
   }
   // Rocks and sea stacks where the ranges meet the sea, both ends of the beach.
   const rockTone: PaletteName[] = ['steel', 'slate', 'steel', 'silver'];
+  // (29 Dec: past a beach's length from the sand a rock is a plain 8-face one, without its small neighbour.)
   for (const p of sp) {
     if (p[0] > BEACH_X0 + 2 && p[0] < BEACH_X1 - 2) continue;
     if (p[0] < -100 || p[0] > 140) continue;
     b.at(p[0], p[1]);
-    if (rnd() < 0.9) b.gem(1 + rnd() * 1.2, rockTone[Math.floor(rnd() * 4)]!, p[0] + (rnd() - 0.5), 0.2 + rnd() * 0.5, p[1] - 0.4 - rnd() * 2, 1 + rnd() * 0.5, 0.7 + rnd() * 0.7, 1, rnd() * 6, true);
-    if (rnd() < 0.6) b.gem(0.5 + rnd() * 0.7, rnd() < 0.5 ? 'slate' : 'dusk', p[0] + (rnd() - 0.5) * 1.2, 0.1, p[1] + 0.2 + rnd() * 1.6, 1.2, 0.7, 1, rnd() * 6);
+    const near = p[0] > -64 && p[0] < 112;
+    if (rnd() < 0.9) b.gem(1 + rnd() * 1.2, rockTone[Math.floor(rnd() * 4)]!, p[0] + (rnd() - 0.5), 0.2 + rnd() * 0.5, p[1] - 0.4 - rnd() * 2, 1 + rnd() * 0.5, 0.7 + rnd() * 0.7, 1, rnd() * 6, near);
+    if (rnd() < 0.6) {
+      const [r, c, x, z, turn] = [0.5 + rnd() * 0.7, rnd() < 0.5 ? 'slate' as const : 'dusk' as const, p[0] + (rnd() - 0.5) * 1.2, p[1] + 0.2 + rnd() * 1.6, rnd() * 6];
+      if (near) b.gem(r, c, x, 0.1, z, 1.2, 0.7, 1, turn);
+    }
     if (rnd() < 0.2) {
       const sx = p[0] + (rnd() - 0.5) * 2;
       const sz = p[1] + 3 + rnd() * 6;

@@ -98,7 +98,7 @@ export const NATURE_KINDS: Readonly<Record<string, Kind>> = {
     const n = len > 1 ? 3 : 2;
     for (let i = 0; i < n; i++) posyLeaves(g, ((i + 0.5) / n - 0.5) * (len - 0.1), h - 0.05, (i % 2 ? -0.05 : 0.05), n === 3 ? 0.34 : 0.29, seed + i * 2, look, 3);
   },
-  /** A fenced vegetable garden: dark beds with cabbages, carrots and beans, a rail fence with an open corner. Under snow: white rows. */
+  /** A fenced vegetable garden: dark beds with cabbages, carrots, pumpkins, beet and beans (28 Dec: a row of each), a rail fence with an open corner. Under snow: white rows. */
   garden(p, x, z, w, d, seed, snow) {
     const look = natureLook(snow);
     const [x0, x1, z0, z1] = [x - w / 2 + 0.12, x + w / 2 - 0.12, z - d / 2 + 0.12, z + d / 2 - 0.12];
@@ -116,11 +116,13 @@ export const NATURE_KINDS: Readonly<Record<string, Kind>> = {
       const n = Math.round((w - 0.8) / 0.62);
       for (let i = 0; i < n; i++) {
         const px = x - (w - 1.0) / 2 + (i * (w - 1.0)) / Math.max(1, n - 1);
-        const kind = (seed + r) % 3;
+        const kind = (seed + r) % 5;
         const at = { pos: [], nrm: [], col: [] } as Soup;
         const put = (rx: number, ry: number, y: number, leaves: number, tone: LeafTone): void => leafDome(at, px, y, rz, { rx, ry, n: leaves, yaw: i * 1.3 + r, seed: seed + i + r * 5, open: true, droop: 0.25, snow: snow ? 0.6 : 0 }, tone);
         if (kind === 0) put(0.24, 0.27, 0.15, 5, leafTone('green', 'lime', 'lime')); // cabbage
         else if (kind === 1) put(0.18, 0.34, 0.12, 4, leafTone('forest', 'green', 'lime')); // carrots: bushy tops
+        else if (kind === 2) put(0.22, 0.19, 0.13, 5, leafTone('rust', 'orange', 'gold')); // pumpkins
+        else if (kind === 3) put(0.19, 0.3, 0.12, 5, leafTone('plum', 'crimson', 'green')); // beet: red leaves
         else put(0.16, 0.5, 0.13, 4, leafTone('pine', seasonLeaf('forest'), seasonLeaf('green'))); // beans
         g.push(at);
       }
@@ -247,10 +249,10 @@ export function townForest(p: P, w: number, h: number, part: number, snow = fals
   const look = natureLook(snow);
   forestSpots(w, h).forEach((t, i) => {
     if (partOf(t.x, t.z, w, h) !== part) return;
-    if (t.kind === 'bush') bush(p, t.x, t.z, 1.15, i, look, i % 3 === 0);
+    if (t.kind === 'bush') bush(p, t.x, t.z, 1.15, i, look, i % 6 === 0);
     else tree(p, t.kind, t.x, t.z, t.s, i + 3, look, true);
     footBlot(p, t.x, t.z, t.kind === 'bush' ? 0.7 : 1.05 * t.s, snow);
-    if (i % 9 === 4) rock(p, t.x + 0.9, t.z + 0.5, 0.8, i, look);
-    if (i % 13 === 6) stump(p, t.x - 1, t.z + 0.6, 1, look);
+    if (i % 18 === 4) rock(p, t.x + 0.9, t.z + 0.5, 0.8, i, look);
+    if (i % 26 === 6) stump(p, t.x - 1, t.z + 0.6, 1, look);
   });
 }

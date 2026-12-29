@@ -77,12 +77,16 @@ export const TOPS: Record<string, Part> = {
     body(f, 'sand');
     shortSleeves(f, 'sand', L.skin[1], 0.45);
   },
-  // sheet: a plain soft shirt, a ribbed neck, turned sleeve edges
+  // 29 DEC (list of ugliest things: "bare, modern"): a linen work shirt: a slit at the throat drawn shut with a cord, wide sleeves with a turned hem
   t_shirt: (f, L) => {
     const T = L.topColor;
+    const h = f.P.torsoH;
     const r = body(f, T[1]);
-    shortSleeves(f, T[1], L.skin[1], 0.85, T[1]);
+    shortSleeves(f, T[1], L.skin[1], 0.85, T[2]);
     shell(f, 'chest', [{ ...r[1]!, y: r[1]!.y + 0.006, sh: 1 }, { ...r[1]!, y: r[1]!.y + 0.02, rx: r[1]!.rx * 0.72, rz: r[1]!.rz * 0.84, sh: 0.9 }].reverse(), T[2], { cols: 12, turn: 0.5 });
+    vNeck(f, r, T[3], 0.12, 0.05);
+    laces(f, r, LIGHT.has(T[1]) ? 'walnut' : 'cream', h - 0.115, h - 0.03, 1, 0.07);
+    for (const sx of [-1, 1]) sew(f, 'chest', r, patch(0.016, 0.07, 0.01), LIGHT.has(T[1]) ? 'walnut' : 'cream', sx * 0.022, h - 0.165, { out: 0.006, rz: sx * 0.16 });
   },
   // sheet: a laced throat and full sleeves gathered at the wrist
   long_sleeve: (f, L) => {
@@ -185,7 +189,7 @@ export const TOPS: Record<string, Part> = {
     puffSleeves(f, (i) => (i % 2 ? pale : T[1]), T[2], 'gold');
     tabs(f, T[1], 'gold', 8, 0.115, 0.07);
   },
-  // a roomy hooded smock: the hood lying full on the shoulders behind the head, a pouch pocket, ribbed cuffs and band
+  // 29 DEC: a woollen hooded smock: the hood lying full on the shoulders behind the head, a brass clasp at the throat, two leather toggles, bound cuffs and hem
   hoodie: (f, L) => {
     const T = L.topColor;
     const h = f.P.torsoH;
@@ -204,11 +208,12 @@ export const TOPS: Record<string, Part> = {
       { y: h - 0.075, rx: 0.19, rz: 0.13, z: -0.02, sh: 0.55, at: (th) => ({ dy: -roll(th) * 0.14 }) },
     ];
     shell(f, 'chest', hr, [T[3], T[2], T[1], T[1]], { cols: 12, turn: 0.5 });
-    sew(f, 'chest', r, raised([[-0.13, -0.055], [0.13, -0.055], [0.13, 0.0], [0.075, 0.06], [-0.075, 0.06], [-0.13, 0.0]], 0.018, 0.012), T[0], 0, h * 0.24);
-    for (const sx of [-1, 1]) {
-      sew(f, 'chest', r, patch(0.018, 0.1, 0.012), 'cream', sx * 0.055, h - 0.115, { out: 0.006 });
-      sew(f, 'chest', r, button(0.017), 'cream', sx * 0.055, h - 0.17, { out: 0.006 });
+    sew(f, 'chest', r, patch(0.022, h * 0.62, 0.01), T[2], 0, h * 0.42);
+    for (const y of [h * 0.52, h * 0.28]) {
+      sew(f, 'chest', r, patch(0.13, 0.022, 0.012), 'walnut', 0, y, { out: 0.006 });
+      sew(f, 'chest', r, button(0.02), 'tan', 0, y, { out: 0.014 });
     }
+    buttons(f, r, 'gold', 0, [h - 0.1], 0.036);
     f.hemFront = Math.max(f.hemFront ?? 0, D + 0.035);
   },
   // sheet: a full apron over a shirt with rolled sleeves: bib, straps, big pocket, skirt wrapping round, a bow at the back

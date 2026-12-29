@@ -4,15 +4,16 @@
 // blocking data piece of whole cells (shared square.ts), built here inside its footprint so nobody walks through it. Low poly on
 // purpose (boxes, 6 and 8-sided rounds); all baked into the town's quadrant meshes. Original code-built art. No rules here.
 import * as THREE from 'three';
-import { TOWN, type PaletteName, type TownLine, type TownProp } from '@pixel-hotel/shared';
+import { TOWN, type PaletteName, type TownProp } from '@pixel-hotel/shared';
 import { ball, box, cyl, mat } from '../kit.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
 import { painted } from '../nature/paint3d.ts';
 import { bush } from '../nature/plants3d.ts';
 import { arrowBoard, bellyBarrel, framedCrate, IRON, STONE, STONE_LIGHT, tileRoof, timberBench, timberPost, WOOD, WOOD_DARK, WOOD_LIGHT } from './streetPieces3d.ts';
 import { ivy, NATURE_KINDS, natureLook, posyLeaves, wheel } from './townNature3d.ts';
-import { boxFaces, cone, material, plate, poly, shell, STRAW, tint, type Tone, tube } from './townPieces3d.ts';
+import { boxFaces, cone, disc, material, plate, poly, shell, STRAW, tint, type Tone, tube } from './townPieces3d.ts';
 import { pillow } from './snowCap3d.ts';
+import { washingLine } from './washing3d.ts';
 import { seasonLeaf, seasonTint, townSeason } from './townSeason3d.ts';
 
 type P = THREE.Object3D;
@@ -71,6 +72,8 @@ const SUMMER_BLOOMS: readonly PaletteName[] = ['red', 'butter', 'orchid', 'white
 /** SQ6: the blooms of this visit's season (summer = as drawn). */
 const blooms = (): readonly PaletteName[] => (townSeason() === 'summer' ? SUMMER_BLOOMS : seasonTint().blooms);
 
+/** Hay is a warm gold, not the grey of old thatch (29 Dec: the bales read as wrapped rocks). */
+const HAY = new THREE.MeshStandardMaterial({ color: '#dbb765', roughness: 0.95 });
 /** A straw bale (l along x) on its foot at (x, y, z): full round edges, two ropes that press into it. 58 triangles. */
 export function bale(p: P, l: number, h: number, d: number, x: number, y: number, z: number): void {
   const c = 0.13;
@@ -83,10 +86,10 @@ export function bale(p: P, l: number, h: number, d: number, x: number, y: number
   for (let r = 0; r + 1 < rows.length; r++)
     for (let i = 0; i < 8; i++) {
       const [q0, q1, q2, q3] = [rows[r]![i]!, rows[r]![(i + 1) % 8]!, rows[r + 1]![(i + 1) % 8]!, rows[r + 1]![i]!];
-      painted(poly(p, STRAW, [q0, q1, q2, q3], [q0[0] + q1[0] - 2 * x, r === 2 ? 0.6 : 0, q0[2] + q1[2] - 2 * z]), 'thatch');
+      painted(poly(p, HAY, [q0, q1, q2, q3], [q0[0] + q1[0] - 2 * x, r === 2 ? 0.6 : 0, q0[2] + q1[2] - 2 * z]), 'thatch');
     }
   const t = rows[3]!;
-  for (const q of [[0, 1, 2, 3], [0, 3, 4, 7], [4, 5, 6, 7]] as const) painted(poly(p, STRAW, q.map((i) => t[i]!), [0, 1, 0]), 'thatch');
+  for (const q of [[0, 1, 2, 3], [0, 3, 4, 7], [4, 5, 6, 7]] as const) painted(poly(p, HAY, q.map((i) => t[i]!), [0, 1, 0]), 'thatch');
   for (const s of [-1, 1]) painted(boxFaces(p, 0.07, h + 0.015, d + 0.03, tint('walnut', 'tan', 0.45), x + s * l * 0.22, y, z, [2, 4, 5]), 'none');
 }
 
@@ -139,12 +142,28 @@ const BUILD: Record<string, (p: P, x: number, z: number, w: number, d: number, s
       posyLeaves(p, x + dx, 0.34 * s, z + dz, 0.27 * s, seed + (s === 1 ? 0 : 3), look, 3);
     }
   },
-  /** A stack of split firewood between two stakes. */
+  /** A stack of round logs between two stakes, bark outside and pale ends (28 Dec: it was four straight planks). */
   woodpile(p, x, z, _w, _d, seed, snow) {
-    for (const s of [-1, 1]) box(p, 0.06, 0.7, 0.06, 'walnut', x + s * 0.4, 0, z, 0);
-    for (let k = 0; k < 3; k++) box(p, 0.72, 0.17, 0.42 - k * 0.03, k % 2 ? 'tan' : 'oak', x, k * 0.18, z, 0);
-    box(p, 0.72, 0.04, 0.44, seed % 2 ? 'sand' : 'tan', x, 0.54, z, 0);
-    if (snow) pillow(p, 0.8, 0.5, 0.17, x, 0.57, z, seed);
+    for (const s of [-1, 1]) boxFaces(p, 0.07, 0.72, 0.07, 'walnut', x, 0, z + s * 0.36, [0, 1, s > 0 ? 4 : 5]);
+    const R = 0.125;
+    [3, 2, 1].forEach((n, row) => {
+      for (let i = 0; i < n; i++) {
+        const [cy, cz, k] = [R + row * 0.21, z + (i - (n - 1) / 2) * 0.235, seed + i * 3 + row * 5];
+        const [a, b] = [x - 0.36 - (k % 3) * 0.025, x + 0.36 + (k % 4) * 0.02];
+        const at = (q: number, u: number): readonly [number, number, number] => { const t = (q / 5) * Math.PI * 2 + 0.3 * (k % 3); return [u, cy + Math.cos(t) * R, cz + Math.sin(t) * R]; };
+        for (let q = 0; q < 5; q++) {
+          if (row === 0 && i === 1) break; // the middle log below: the others lie over its bark
+          const t = ((q + 0.5) / 5) * Math.PI * 2 + 0.3 * (k % 3);
+          if (Math.cos(t) < -0.45) continue; // its underside
+          painted(poly(p, tint('walnut', 'oak', 0.25 + (k % 3) * 0.2), [at(q, a), at(q + 1, a), at(q + 1, b), at(q, b)], [0, Math.cos(t), Math.sin(t)]), 'planks');
+        }
+        for (const [u, s] of [[a, -1], [b, 1]] as const) {
+          const tone = tint('sand', 'tan', 0.3 + (k % 3) * 0.2);
+          poly(p, tone, [at(0, u), at(1.25, u), at(2.5, u), at(3.75, u)], [s, 0, 0]);
+        }
+      }
+    });
+    if (snow) pillow(p, 0.8, 0.5, 0.17, x, 0.6, z, seed);
   },
   /** A small round tavern table with two mugs and a stool. */
   table(p, x, z) {
@@ -178,9 +197,19 @@ const BUILD: Record<string, (p: P, x: number, z: number, w: number, d: number, s
     g.add(top);
     bale(top, L * 0.9, H, W * 0.95, 0, 0, 0);
     if (snow) pillow(top, L * 0.98, W * 1.04, 0.28, 0, H - 0.02, 0, 4);
-    const fork = box(g, 0.05, 1.3, 0.05, 'walnut', 0, 0, 0, 0);
-    fork.position.set(Math.max(w, d) / 2 - 0.2, 0.65, -Math.min(w, d) / 2 + 0.2);
-    fork.rotation.z = 0.2;
+    // Loose stalks at the foot, and a hay fork with three tines that leans on the bales.
+    for (let i = 0; i < 7; i++) {
+      const [q, r] = [i * 0.9 + 0.3, 0.2 + (i % 3) * 0.06];
+      const [cx, cz] = [Math.cos(q) * (L / 2 + 0.06), Math.sin(q) * (wide ? W + 0.08 : W / 2 + 0.06)];
+      poly(g, HAY, [[cx - r, 0.02, cz - 0.03], [cx + r, 0.02, cz + 0.05 * (i % 2 ? 1 : -1)], [cx, 0.09, cz + 0.05]], [0, 1, 0]);
+    }
+    const fork = new THREE.Group();
+    fork.position.set(L / 2 + 0.36, 0, 0.18);
+    fork.rotation.z = 0.3;
+    g.add(fork);
+    painted(boxFaces(fork, 0.05, 1.25, 0.05, 'walnut', 0, 0, 0, [0, 1, 4, 5]), 'none');
+    boxFaces(fork, 0.05, 0.05, 0.32, 'slate', 0, 1.22, 0, [0, 1, 2, 4, 5]);
+    for (const t of [-0.13, 0, 0.13]) cone(fork, 0.03, 0.34, 'steel', 0, 1.26, t, 3);
   },
   /** The gate yard's hand cart with sacks. */
   handcart(p, x, z) {
@@ -212,8 +241,24 @@ const BUILD: Record<string, (p: P, x: number, z: number, w: number, d: number, s
   },
   /** A stack of sawn timber on two bearers. */
   timber(p, x, z, w) {
-    for (const s of [-1, 1]) box(p, 0.12, 0.1, 0.8, 'walnut', x + s * (w / 2 - 0.4), 0, z, 0);
-    for (let k = 0; k < 3; k++) for (let i = 0; i < 3 - (k === 2 ? 1 : 0); i++) box(p, w - 0.3, 0.14, 0.22, (i + k) % 2 ? 'oak' : 'tan', x + (k % 2) * 0.06, 0.1 + k * 0.15, z - 0.26 + i * 0.26 + (k === 2 ? 0.13 : 0), 0);
+    for (const s of [-1, 1]) boxFaces(p, 0.12, 0.12, 0.92, 'walnut', x + s * (w / 2 - 0.4), 0, z, [0, 1, 4, 5]);
+    // 29 DEC: felled trunks with bark and pale sawn ends, three below and two on top, none of them quite as long as the next (they were square bars like bricks).
+    const R = 0.15;
+    for (let k = 0; k < 2; k++) for (let i = 0; i < 3 - k; i++) {
+      const n = k * 3 + i;
+      const len = w - 0.42 + (n % 3) * 0.1;
+      const g = new THREE.Group();
+      g.position.set(x + ((n * 7) % 5 - 2) * 0.03, 0.1 + R + k * 0.25, z + (i - (2 - k) / 2) * 0.29);
+      g.rotation.set(n * 0.9, 0, 0);
+      p.add(g);
+      const bark = painted(tube(g, R * (n % 2 ? 1 : 0.88), R * (n % 2 ? 0.88 : 1), len, tint('walnut', 'oak', 0.2 + (n % 3) * 0.25), 0, 0, 0, 5), 'planks');
+      bark.position.set(0, 0, 0);
+      bark.rotation.z = Math.PI / 2;
+      for (const s of [-1, 1]) {
+        const r = R * ((n % 2 ? 1 : -1) * s > 0 ? 0.88 : 1);
+disc(g, r * 0.97, tint('sand', 'tan', 0.25 + (n % 3) * 0.2), (s * len) / 2, 0, 0, 5).rotation.y = (s * Math.PI) / 2;
+      }
+    }
   },
   barrels(p, x, z, _w, _d, seed) {
     barrel(p, x - 0.2, z - 0.15);
@@ -319,41 +364,8 @@ export function townProp(p: P, prop: TownProp, index: number, snow = false): voi
 
 export const PROP_KINDS: readonly string[] = Object.keys(BUILD);
 
-/** A washing line: a rope that sags between two points above head height, with five or six cloths. */
-export function washingLine(p: P, line: TownLine, index: number): void {
-  const [x0, z0] = line.from;
-  const [x1, z1] = line.to;
-  const len = Math.hypot(x1 - x0, z1 - z0);
-  if (len < 0.5) return;
-  const yaw = Math.atan2(x1 - x0, z1 - z0);
-  const g = new THREE.Group();
-  g.position.set(x0, 0, z0);
-  g.rotation.y = yaw; // local +z runs along the line
-  const top = 2.75;
-  const sag = 0.22;
-  const n = Math.max(3, Math.round(len / 0.55));
-  const cloths: PaletteName[] = ['white', 'cream', 'sky', 'rose', 'butter', 'white', 'lime', 'orchid'];
-  for (let i = 0; i < n; i++) {
-    const u0 = i / n;
-    const u1 = (i + 1) / n;
-    const y0 = top - Math.sin(u0 * Math.PI) * sag;
-    const y1 = top - Math.sin(u1 * Math.PI) * sag;
-    const seg = box(g, 0.025, 0.025, Math.hypot(len / n, y1 - y0), 'tan', 0, 0, 0, 0);
-    seg.position.set(0, (y0 + y1) / 2, ((u0 + u1) / 2) * len);
-    seg.rotation.x = -Math.atan2(y1 - y0, len / n);
-    if (i === 0 || i === n - 1) continue;
-    const h = 0.34 + hash2(index, i, 3) * 0.3;
-    const cw = (len / n) * 0.74;
-    for (const s of [1, -1]) {
-      const c = plate(g, cw, h, cloths[(index * 3 + i) % cloths.length]!, 0, (y0 + y1) / 2 - h - 0.02, ((u0 + u1) / 2) * len, s === 1 ? 'x+' : 'x-');
-      c.castShadow = true;
-    }
-  }
-  p.add(g);
-}
-
 /** Every prop and washing line of the town data. */
 export function townProps(p: P, snow = false, props: readonly TownProp[] = TOWN.props): void {
   props.forEach((prop, i) => townProp(p, prop, i, snow)); // W1b: the big world passes its props (tapstraat.ts tapProps: two moved aside)
-  TOWN.lines.forEach((l, i) => washingLine(p, l, i));
+  TOWN.lines.forEach((l, i) => washingLine(p, l, i, snow));
 }

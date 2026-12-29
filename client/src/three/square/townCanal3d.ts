@@ -5,10 +5,11 @@
 // posts and the mill's WATER WHEEL (its own small mesh: it turns; still under reduced motion). Everything else bakes into the town's
 // quadrant meshes. Original code-built art. No rules here: the water cells block in the shared nav grid.
 import * as THREE from 'three';
-import { canalCells, isCanalWater, onBridge, SQUARE_H, SQUARE_W, TOWN, waterRuns, type PaletteName } from '@pixel-hotel/shared';
+import { canalCells, isCanalWater, onBridge, SQUARE_H, SQUARE_W, TOWN, type PaletteName } from '@pixel-hotel/shared';
 import { box, cyl, mat } from '../kit.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
 import { plate } from './townHouses3d.ts';
+import { iceThings } from './townIce3d.ts';
 
 /** How far the water lies under the street (cells). */
 export const WATER_Y = -0.34;
@@ -22,28 +23,23 @@ function quayPlate(p: THREE.Object3D, x: number, z: number, len: number, dx: num
   p.add(m);
 }
 
-/** The water and the quay walls (TM6). `ice` = a festival with snow: the canal lies pale and still. */
+/** The water and the quay walls (TM6). `ice` = a festival with snow: the canal lies frozen. */
 export function canalBed(p: THREE.Object3D, ice = false): void {
   if (!TOWN.canal) return;
   // Open water: a DARK bed here; the moving surface is the town's one water mesh (townWater3d.ts) a hair above it.
-  const tones: PaletteName[] = ice ? ['white', 'silver', 'white'] : ['navy', 'navy', 'navy'];
+  // 28 DEC: under snow the ice is a painted mesh of its own (townIce3d.ts); only what the frost caught is baked here.
+  if (ice) iceThings(p, WATER_Y);
   // The bed runs under the bridges too (their decks are ground cells above it).
-  for (let r = 0; r < SQUARE_H; r++) {
+  for (let r = 0; r < (ice ? 0 : SQUARE_H); r++) {
     let start = -1;
     for (let c = 0; c <= SQUARE_W; c++) {
       const wet = c < SQUARE_W && canalCells().has(`${c},${r}`);
       if (wet && start < 0) start = c;
       else if (!wet && start >= 0) {
-        plate(p, c - start, 1, tones[r % tones.length]!, (start + c) / 2, WATER_Y, r + 0.5, 'y');
+        plate(p, c - start, 1, 'navy', (start + c) / 2, WATER_Y, r + 0.5, 'y');
         start = -1;
       }
     }
-  }
-  // Scratches on the ice: short pale strokes, a fixed scatter (open water shimmers in the shader instead).
-  for (const run of waterRuns()) {
-    if (!ice || hash2(run.c, run.r, 5) > 0.55) continue; // only the ice keeps its baked scratches
-    const x = run.c + 0.3 + hash2(run.r, run.c, 6) * Math.max(0.2, run.n - 1);
-    plate(p, 0.5 + hash2(run.c, run.r, 7) * 0.4, 0.07, ice ? 'silver' : 'cyan', x, WATER_Y + 0.012, run.r + 0.3 + hash2(run.r, 2, 8) * 0.4, 'y');
   }
   // Quay walls: every water cell edge whose neighbour is land (or the town's edge) gets a stone face looking at the water.
   const dirs: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
