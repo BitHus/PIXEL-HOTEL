@@ -38,7 +38,7 @@ import { createAvatarXray } from './avatarXray3d.ts';
 import type { Particles3d } from './particles3d.ts';
 import type { Stage } from './stage.ts';
 import { setWorldResting, worldCovered, worldResting } from '../drawn/cover.ts';
-import { frameDue, panelRest } from './framePace.ts';
+import { frameDue, panelRest, roomVisualStep } from './framePace.ts';
 
 export interface FrameLoop3dHooks {
   api: LocalGameAPI;
@@ -103,6 +103,7 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
   const xray = createAvatarXray();
   /** D18 T11: a small dust puff at the feet when a walk starts and when it stops. */
   const dust = dustStart();
+  const visualStep = roomVisualStep();
   let suiteOnScreen = false;
   const runTicks = (now: number): void => {
     for (const tick of h.ticks) tick(now);
@@ -205,8 +206,11 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
     rig.toScreen(headAt.set(me.c.root.position.x, floatAbove(me.c.headTopY()), me.c.root.position.z), head); // DOLL HEIGHTS
     popups.update(head);
     emotes.update(head);
+    const eye = h.eye?.() ?? rig.camera;
+    const visualDt = visualStep(dt, worldResting(), eye !== rig.camera, places.switching);
+    if (visualDt === null) return;
     const still = reducedMotion();
-    view.updateVases(dt, build.busy, still);
+    view.updateVases(visualDt, build.busy, still);
     for (const f of flames) {
       const k = flameFactor(f.phase, t, still);
       f.mesh.scale.set(1, k * 1.08, 1);
@@ -214,9 +218,8 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
     }
     view.world.animate(t);
     stage.setWarmth(view.world.hearthWarmth?.() ?? 1); // the hall fire warms the whole room (tavern/hearthWarmth.ts)
-    const eye = h.eye?.() ?? rig.camera;
     const side = h.eyeGround?.() ?? g;
-    view.world.cutaway(side.x, side.z, dt);
+    view.world.cutaway(side.x, side.z, visualDt);
     view.cutaway(side);
     if (eye === rig.camera) view.fadeBlockers(me.c.root.position, g, now);
     // Only behind the service partition. Stop before the counter so legs stay hidden behind the bar.

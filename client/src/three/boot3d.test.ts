@@ -21,6 +21,12 @@ describe('first load split', () => {
     expect(boot).not.toMatch(/^import '\.\/main\.ts'/m);
   });
 
+  it('starts drawing without a furniture download barrier and listens for both replacements', () => {
+    const main = read('./main.ts');
+    expect(main).not.toMatch(/loadPlaygroundFurniture|loadShowpiece|LATE_FURNITURE_MS/);
+    for (const event of ['onPlaygroundFurniture', 'onShowpiece']) expect(main).toContain(event + '(() => view.redrawLate())');
+  });
+
   it('the shared rules package is free of import side effects (the bundler keeps only the rules a chunk uses)', () => {
     const pkg = JSON.parse(read('../../../shared/package.json')) as { sideEffects?: unknown };
     expect(pkg.sideEffects).toBe(false);
@@ -40,6 +46,17 @@ describe('the start picture (26 Dec)', () => {
     expect(page.match(/rel="stylesheet"/g)).toHaveLength(2); // style.css and the built one, both after the picture
     expect(page.indexOf('a.css')).toBeGreaterThan(splash);
     expect(page).not.toContain('<!--start-picture');
+  });
+
+  it('offers Play before the module and leaves both wide previews to the wide layout', () => {
+    const page = posterHtml(read('../../three.html'), assets);
+    expect(page).toContain('<button id="boot-play"');
+    expect(page).toContain('play.onclick=()=>{play.disabled=true}');
+    expect(page.indexOf('play.onclick=')).toBeLessThan(page.indexOf('src="./src/three/boot3d.ts"'));
+    expect(page.match(/data:image\/webp;base64,/g)).toHaveLength(2);
+    const wide = page.slice(page.indexOf('@media (min-aspect-ratio: 5/4)'), page.indexOf('@keyframes boot-dot'));
+    expect(wide).toContain('poster_wide_small.webp');
+    expect(wide).toContain('poster_wide_snow_small.webp');
   });
 
   it('stays small: a phone waits for the whole page before its scripts run', () => {
