@@ -45,7 +45,6 @@ banner_stand_seed
 bar
 bar_stool
 bard_stool
-bark_chub
 barrel
 barrel_table
 bat_wing
@@ -191,7 +190,6 @@ cloak_seed
 clogs
 cloth
 clover_patch
-clover_tench
 coal
 coal_scuttle
 coat_rack
@@ -214,7 +212,6 @@ copper_plate_seed
 copper_reel_rod
 copper_shovel
 copper_sword
-copper_trout
 cork_float
 counter
 counter_ext
@@ -246,8 +243,6 @@ dowsing_lantern
 driftwood
 driftwood_bench
 driftwood_log
-drizzle_darter
-dune_goby
 dusk_wings
 dust_goggles
 echo_fang
@@ -259,7 +254,6 @@ ember_lamp_seed
 ember_punch_bowl
 ember_robe
 ember_shawl
-ember_shiner
 ember_slate_seed
 ember_stone_bricks_seed
 ember_stone_seed
@@ -279,7 +273,6 @@ feast_table
 feast_table_seed
 feather_cap
 felt_boots
-fernback_trout
 fire_dragon
 firefly_hedge_seed
 fish_basket
@@ -288,7 +281,6 @@ fisher_hat
 fishing_net
 flanged_mace
 flaxbloom_seed
-flint_bass
 flint_seed
 flint_wall_seed
 flower_bed_seed
@@ -302,7 +294,6 @@ frost_brick_seed
 frost_cider_seed
 frost_fern
 frosted_stone
-frostfin_char
 fur_mantle
 gall_ink_seed
 garden_well
@@ -326,7 +317,6 @@ glass_bottle
 glass_cabinet
 glass_lamp
 glass_seed
-glass_sturgeon
 glaze_seed
 glazed_marble_seed
 glazed_roof_tiles_seed
@@ -334,7 +324,6 @@ glazed_sandstone_seed
 glazed_table
 glazed_terracotta_seed
 glowcap_helm
-glowgill
 glowshroom_seed
 gold
 gold_crown
@@ -369,7 +358,6 @@ greenleaf_wings
 greenleaf_wings_seed
 grit_kerchief
 grit_seed
-grotto_blindfish
 gumball_chair
 gumdrop_lamp
 half_mask
@@ -404,7 +392,6 @@ hunters_table
 hunters_table_seed
 hurdy_gurdy
 hurdy_gurdy_seed
-icebell_minnow
 iron_armor
 iron_axe
 iron_brazier
@@ -452,7 +439,6 @@ lamps_post
 lamps_red
 landing_net
 lantern_block_seed
-lantern_carp
 lantern_post
 lanternfish_hood
 last_table_cap
@@ -466,7 +452,6 @@ leather_boots
 ledge_seed
 lichen_seed
 linen_press
-lodestone_gar
 lodge_bear
 lodge_boar
 lodge_mug
@@ -524,8 +509,6 @@ mimic_chest
 mimic_tongue
 minecart_bench
 miner_lamp_cap
-mirage_koi
-mistveil_roach
 mithril_armor
 mithril_lantern
 mithril_rod
@@ -535,7 +518,6 @@ monocle
 moon_mask
 moon_membrane
 moonmilk_porter_seed
-moonscale_eel
 moonveil_screen
 moonward_setting
 moonweave
@@ -544,7 +526,6 @@ moonwell_seed
 mooring_net
 mortar_seed
 moss_block_seed
-moss_catfish
 mossy_carved_stone_seed
 mossy_chalk_seed
 mossy_granite_bricks_seed
@@ -558,7 +539,6 @@ mossy_stone_seed
 moth_wings
 motley_doublet
 mounted_fish
-mudfin
 mug_shelf
 mulberry_seed
 mulling_cauldron
@@ -569,14 +549,12 @@ night_candle
 night_pearl
 nightpearl_orrery
 nightstand
-northlight_char
 oak_cudgel
 oak_log_seed
 oak_stairs_seed
 obsidian_seed
 oilskin_slicker
 old_boot
-old_king_barbel
 old_one_scale
 orange_dye
 orange_planks_seed
@@ -610,7 +588,6 @@ pearl_chandelier
 pearl_shell
 pearl_table
 pearlscale_mantle
-pebble_perch
 peddler_hat
 peddler_pack
 pet_basket
@@ -645,7 +622,6 @@ polished_marble_seed
 polished_sandstone_seed
 polished_stone_seed
 poncho
-pond_loach
 porcelain_seed
 pot_belly_stove
 potted_flowers
@@ -686,7 +662,6 @@ red_planks_seed
 red_plaster_seed
 red_porcelain_seed
 reed_bundle
-reed_minnow
 register
 renown_copper_still
 renown_gilded_cask
@@ -736,7 +711,6 @@ rusty_buckle
 rusty_key
 sailor_cap
 sand_seed
-sandglass_carp
 sandstone_brick_slab_seed
 sandstone_brick_stairs_seed
 sandstone_bricks_seed
@@ -770,7 +744,6 @@ shop_rug
 short_cape
 shorts
 sign
-silver_dace
 sink
 skirt
 skull_cap
@@ -833,10 +806,8 @@ stone_planter
 stone_post_seed
 stone_seed
 stone_stairs_seed
-stormwhisker
 straw_hat
 straw_pallet
-stripe_pike
 striped_hose
 striped_shirt
 sugarglass_vase
@@ -844,7 +815,6 @@ sundial
 sunken_crown
 sunken_crown_hat
 sunken_throne
-sunspot_bream
 sunstone_seed
 sunward_setting
 surefoot_boots

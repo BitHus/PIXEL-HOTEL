@@ -4,6 +4,7 @@
 // 2 draw calls while shown. Arcs and timings: fishFeel.ts (pure, tested).
 import * as THREE from 'three';
 import { PALETTE, RANK_COLORS, type Rank } from '@pixel-hotel/shared';
+import { freeFish } from './catchShow3d.ts';
 import { CATCH_LEAP_HEIGHT, CATCH_LEAP_MS, FIGHT_LEAP_HEIGHT, FIGHT_LEAP_MS, LEAP_GLOW, leapArc } from './fishFeel.ts';
 
 type V3 = { x: number; y: number; z: number };
@@ -32,7 +33,7 @@ export function createFishLeap() {
     body.visible = tail.visible = true;
     if (!real) return;
     fish.remove(real);
-    real.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+    freeFish(real);
     real = null;
   };
   const start = (a: V3, b: V3, h: number, dur: number, size: number, rank: Rank, land: ((at: THREE.Vector3) => void) | null): void => {
