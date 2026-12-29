@@ -5,7 +5,7 @@
 import { saveSummary } from '@pixel-hotel/shared';
 import type { CloudResult, CloudSave, SyncResult } from '../api/cloudSave.ts';
 import './accountSheets.css';
-import { accountMessage, saveTime } from './accountText.ts';
+import { accountMessage, saveTime, syncedText } from './accountText.ts';
 import { DELETE_TEXT } from './deleteAccountFlow.ts';
 import { newTabLink } from './deleteAccountSheet.ts';
 import { el, textButton } from './dom.ts';
@@ -16,6 +16,8 @@ export interface AccountHooks {
   cloud: CloudSave;
   /** The stored save file text of this device (with its real savedAt), or null. */
   localSaveText(): string | null;
+  /** Writes the changes that still wait. False = the running game is not on this device (storage full or blocked). */
+  storeNow?(): boolean;
   /** Loads a cloud save (the game reloads). */
   importCloudSave(text: string): void;
   /** The cloud save needs a newer version of the game: offers the reload. */
@@ -143,6 +145,12 @@ export function createAccountPanel(parent: HTMLElement, hooks: AccountHooks): Ac
     });
   };
 
+  /** The save on the device goes up, so what still waits is written first. */
+  async function syncNow(): Promise<void> {
+    hooks.storeNow?.();
+    return handleSync(await cloud.syncNow(hooks.localSaveText()));
+  }
+
   /** Applies a finished sync: download = import (reload), conflict = ask, else a status line. */
   async function handleSync(r: SyncResult): Promise<void> {
     if (!r.ok) {
@@ -162,17 +170,17 @@ export function createAccountPanel(parent: HTMLElement, hooks: AccountHooks): Ac
       const choice = await askSaveConflict(parent, r.localAt, r.remoteAt, details);
       if (choice === null) return say('Nothing changed. Tap Sync now to choose later.');
       const done = await cloud.resolve(choice, hooks.localSaveText(), hooks.now(), r.remoteAt, r.proof);
-      if (!done.ok && done.error === 'cloud_changed') return handleSync(await cloud.syncNow(hooks.localSaveText())); // asks again, with the newer save
+      if (!done.ok && done.error === 'cloud_changed') return syncNow(); // asks again, with the newer save
       if (!done.ok) return say(accountMessage(done.error));
       if (choice === 'local') {
         hooks.keepLocal();
-        return say('Keeping this device. Saved to the cloud.');
+        return say(syncedText('kept', hooks.storeNow?.() ?? true));
       }
       say('Loading the cloud save...');
       hooks.importCloudSave(done.text);
       return;
     }
-    say(r.action === 'uploaded' ? 'Saved to the cloud.' : 'Already up to date.');
+    say(syncedText(r.action, hooks.storeNow?.() ?? true));
   }
 
   const enter = (run: () => Promise<CloudResult>, okText: string) =>
@@ -182,7 +190,7 @@ export function createAccountPanel(parent: HTMLElement, hooks: AccountHooks): Ac
       if (!r.ok) return say(accountMessage(r.error));
       say(okText);
       show();
-      await handleSync(await cloud.syncNow(hooks.localSaveText()));
+      await syncNow();
     });
   registerBtn.onclick = enter(
     () => cloud.register(name.value.trim(), pass.value, age.checked, inviteNeeded ? invite.value.trim() : undefined),
@@ -195,7 +203,7 @@ export function createAccountPanel(parent: HTMLElement, hooks: AccountHooks): Ac
     await cloud.logout();
     say(sent ? 'Signed out. Your game stays on this device.' : 'Signed out. Your last changes could not be saved online: they are on this device only.');
   });
-  syncBtn.onclick = guard(async () => handleSync(await cloud.syncNow(hooks.localSaveText())));
+  syncBtn.onclick = guard(async () => syncNow());
 
   deleteBtn.onclick = guard(async () => {
     const r = await hooks.deleteAccount?.();
@@ -209,7 +217,7 @@ export function createAccountPanel(parent: HTMLElement, hooks: AccountHooks): Ac
     if (!(await hooks.guest?.recover())) return;
     say('New password set. You are signed in.');
     show();
-    await handleSync(await cloud.syncNow(hooks.localSaveText()));
+    await syncNow();
   });
   startBtn.onclick = guard(async () => say((await hooks.guest?.start()) ?? ''));
   stopBtn.onclick = guard(async () => {

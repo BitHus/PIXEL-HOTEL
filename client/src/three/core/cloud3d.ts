@@ -124,7 +124,9 @@ export interface Cloud3dUi {
   addToMenu(icon: HudIcon, label: string, tip: string, on: () => void): HTMLElement;
   importSave(text: string): { ok: boolean; message?: string };
   /** Writes the running game to the device now (LocalGameAPI.save). */
-  saveNow(): void;
+  saveNow(): boolean | void;
+  /** Writes the changes that still wait; false = they are not on the device. */
+  storeNow?(): boolean;
   /** The one Menu: Settings > Account gets 'Delete account' (only while signed in). */
   menu: Pick<GameMenu, 'addSetting' | 'close'>;
   /** O1: the savedAt of the save the game was opened from (LocalGameAPI.openedSavedAt); null = a new game. */
@@ -157,15 +159,15 @@ export function loadCloudText(text: string, h: Pick<Cloud3dUi, 'importSave' | 's
 }
 
 /** The last changes go up before a log out. False = they could not (too slow, no network, a choice still open). */
-export async function lastSync(cloud: Pick<CloudSave, 'pushIfAhead'>, saveNow: () => void, text: () => string | null, wait: (ms: number) => Promise<void>): Promise<boolean> {
-  saveNow();
+export async function lastSync(cloud: Pick<CloudSave, 'pushIfAhead'>, saveNow: () => boolean | void, text: () => string | null, wait: (ms: number) => Promise<void>): Promise<boolean> {
+  const stored = saveNow() !== false; // not on the device = the push below lacks the last changes
   const send = async (): Promise<boolean> => {
     let r = await cloud.pushIfAhead(text());
     if (!r.ok && r.error === 'rate_limited') {
       await wait(LAST_SYNC_AGAIN_MS);
       r = await cloud.pushIfAhead(text());
     }
-    return r.ok && r.action !== 'behind';
+    return stored && r.ok && r.action !== 'behind';
   };
   return Promise.race([send(), wait(LAST_SYNC_MS).then(() => false)]);
 }
@@ -245,6 +247,7 @@ export function setupCloud3d(env: CloudEnv, d: Cloud3dDeps, h: Cloud3dUi): Cloud
       : undefined,
     cloud: c.cloud,
     localSaveText: () => d.storage.get(saveKey()),
+    ...(h.storeNow ? { storeNow: h.storeNow } : {}),
     importCloudSave: (text) => loadCloudText(text, h, d, c.cloud),
     keepLocal: () => h.saveNow(),
     cloudTooNew: () => offerReload(h.ui),

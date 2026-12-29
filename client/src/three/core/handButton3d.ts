@@ -127,7 +127,9 @@ export function createRoomHand(ui: HTMLElement, h: RoomHandHooks): { update(): v
     }
     down();
   });
-  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) btn.addEventListener(t, up);
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) btn.addEventListener(t, (e) => {
+    if (e.pointerId === pointer) up(); // a second finger on the button ends nothing
+  });
   btn.addEventListener('contextmenu', (e) => e.preventDefault());
   addEventListener('keydown', (e) => {
     const t = e.target as HTMLElement | null;
