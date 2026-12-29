@@ -206,7 +206,7 @@ describe('cloud save', () => {
     expect(got.save.version).toBe(SAVE_VERSION);
     expect(got.save.state.player.wallet.gold).toBe(250);
     const meta = await (await fetch(`${base}/api/save/meta`, { headers: auth(token) })).json();
-    expect(meta).toEqual({ revision: 1, version: SAVE_VERSION, savedAt: now - 1000, base: true, proof: expect.any(String) });
+    expect(meta).toEqual({ revision: 1, alone: true, version: SAVE_VERSION, savedAt: now - 1000, base: true, proof: expect.any(String) });
   });
 
   it('the newest savedAt wins: an older upload is refused with the server meta, an equal or newer one is taken', async () => {
@@ -317,16 +317,24 @@ describe('cloud save', () => {
     expect((await send(b, saveText(at + 3, 201), next)).status).toBe(200);
   });
 
-  it('746: `alone` only for the one session that was there before the save', async () => {
+  it('772: `alone` only while registering was the only sign in ever, whoever signs out in whatever order', async () => {
     const meta = async (t: string) => await (await fetch(base + '/api/save/meta', { headers: auth(t) })).json() as { alone?: boolean };
+    const login = async () => ((await (await post('/api/login', { username: 'Ann', password: 'correct horse' })).json()) as { token: string }).token;
     const a = await register('Ann');
     now += 5000;
     expect((await put(a, saveText(now - 1000))).status).toBe(200);
     expect((await meta(a)).alone).toBe(true);
-    const b = ((await (await post('/api/login', { username: 'Ann', password: 'correct horse' })).json()) as { token: string }).token;
+    now += 5000;
+    const b = await login();
     expect((await meta(a)).alone).toBeUndefined();
+    // B saves and signs out: A is the only session left, older than the save, and still not its writer.
+    expect((await put(b, saveText(now), now - 6000)).status).toBe(200);
+    expect((await post('/api/logout', {}, auth(b))).status).toBe(200);
+    expect((await meta(a)).alone).toBeUndefined();
+    now += 5000;
+    const c = await login();
     await post('/api/logout', {}, auth(a));
-    expect((await meta(b)).alone).toBeUndefined(); // signed in after the save was made: it may be of another device
+    expect((await meta(c)).alone).toBeUndefined();
   });
   it('exact retries with the original proof succeed without adding backups', async () => {
     const { a, b, id, send, read } = await twoDevices();

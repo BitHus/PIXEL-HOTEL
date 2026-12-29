@@ -194,7 +194,7 @@ export interface OnlineStatusResponse {
 export interface CloudSaveMeta {
   /** Opaque save identity including the revision. Absent on the previous server. */
   proof?: string;
-  /** On GET /api/save/meta: this is the account's only session and it is older than the save, so no other device wrote it. */
+  /** On GET /api/save/meta: the account was never signed in anywhere after its registration on this device, so no other device wrote the save. */
   alone?: boolean;
   revision: number;
   version: number;

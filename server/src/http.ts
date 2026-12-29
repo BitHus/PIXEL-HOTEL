@@ -303,7 +303,7 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
     if (path === '/api/save/meta' && method === 'GET') {
       const meta = getSaveMeta(db, who.accountId);
       if (!meta) throw new HttpError(404, 'no_save');
-      return send(res, 200, { ...meta, base: true, ...(onlySession(db, who.accountId, meta.savedAt) ? { alone: true } : {}) }, origin); // base: this server compares ?base= below
+      return send(res, 200, { ...meta, base: true, ...(onlySession(db, who.accountId) ? { alone: true } : {}) }, origin); // base: this server compares ?base= below
     }
 
     if (path === '/api/save' && method === 'GET') {
