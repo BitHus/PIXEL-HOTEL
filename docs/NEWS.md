@@ -1,3 +1,4 @@
+- 29 Dec (local). Tavern hints now point to Hoop & Stave for taps and food counters. The carnival shows the ticket price once, and skill resets and pack prices are clearer.
 - 29 Dec (local). Sync now tells you when this device is out of storage, instead of saying all is saved. Sliding over a drink no longer starts a brew, and a second finger on the hand button no longer stops your chopping.
 - 29 Dec (local). The server now makes a checked backup before every update, and a backup can be put back safely without losing the old data.
 - 29 Dec (local). Playing on two devices is safer: one device can no longer quietly replace the newer progress of the other. If both played on, the game asks which one to keep.
