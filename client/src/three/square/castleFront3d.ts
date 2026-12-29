@@ -6,17 +6,14 @@
 // is your tavern's colour alone), a deep arch of wedge stones round a light iron portcullis, forked crimson cloths with a mended patch, a stepped keep
 // with slate shoulders and a tall crown between two slim turrets. The hotel is its own building now: white limestone under teal tiles, a gabled
 // middle bay with a tall round-headed door, a runner out to the square. The courses of loose stone plates are gone (the painted stone draws them).
-// 29 DEC (owner: "the castle and the walls are still the same"): gatehouse, drum towers and keep are put together from castleKit3d.ts, one stone, one
-// window, one roof. Their stonework is its own mesh (squareWorld3d.ts); wood, iron, glass and the guest wing still bake into the town.
 // ALL SIDES (owner 7 Dec): the free camera turns round the town, so backs and sides are finished too and the yard behind the wall has a path, a well,
 // barrels, crates, a weapon rack and a hay cart. Original code-built art, palette colours and mixes of them.
 import * as THREE from 'three';
 import { flameInstanced } from '../fx/flame3d.ts';
 import { mat } from '../kit.ts';
 import { painted } from '../nature/paint3d.ts';
-import { archRing, archWindow, CASTLE, faceFrame, head, plankDoor, portcullis, quoins, roundWindow } from './buildingParts3d.ts';
-import { type CastleKit, L, shaded, SURF, TONE } from './castleKit3d.ts';
-import { gableSnow, pillow } from './snowCap3d.ts';
+import { archRing, archWindow, CASTLE, faceFrame, flag, forkedBanner, head, merlons, plankDoor, portcullis, quoins, ring, roundWindow, towerRoof } from './buildingParts3d.ts';
+import { gableSnow, pillow, ringSnow, spire } from './snowCap3d.ts';
 import { littleSnow } from './townRoofs3d.ts';
 import { boxFaces, cone, disc, material, openBox, plate, poly, shell, STRAW, tint, tube, type Tone } from './townPieces3d.ts';
 
@@ -60,8 +57,30 @@ export function castleWallGaps(at: CastleFrontAt): [number, number][] {
 
 /** The two wall torches (world units): where their fire burns (pure; the night pools sit under them). */
 export function castleBraziers(gateX: number): { x: number; y: number; z: number }[] {
-  const z = DRUM.z + DRUM.r * Math.cos(Math.PI / 12) + 0.15 + 0.96 * Math.sin(TORCH_LEAN);
+  const z = DRUM.z + DRUM.r * Math.cos(Math.PI / 8) + 0.15 + 0.96 * Math.sin(TORCH_LEAN);
   return [-1, 1].map((s) => ({ x: gateX + s * DRUM.off, y: BRAZIER_Y - 0.62 + 0.96 * Math.cos(TORCH_LEAN), z }));
+}
+
+/** An 8-sided round with a FLAT face toward the square (+z), lit as a round: an open tube of castle stone (16 triangles). y = its bottom. */
+function oct(p: THREE.Object3D, rTop: number, rBottom: number, h: number, color: Tone, x: number, y: number, z: number, pat: 'stone' | 'none' = 'stone'): void {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBottom, h, 8, 1, true, Math.PI / 8), material(color));
+  m.position.set(x, y + h / 2, z);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  p.add(painted(m, pat));
+}
+
+/** A castle stone body without its underside. */
+const body = (p: THREE.Object3D, w: number, h: number, d: number, color: Tone, x: number, y: number, z: number): THREE.Mesh => painted(shell(p, w, h, d, color, x, y, z), 'stone');
+
+/** A ROUND TOWER: a battered foot, the shaft, a flared pale ring under a parapet, slates and a flag. */
+export function roundTower(p: THREE.Object3D, x: number, z: number, r: number, h: number, roofH: number, cloth: Tone, snow: boolean): void {
+  oct(p, r + 0.08, r + 0.15, 0.5, CASTLE.foot(), x, 0, z);
+  oct(p, r, r + 0.08, h - 0.5, CASTLE.stone(), x, 0.5, z); // as wide as the foot it stands on (a green hairline of grass shone through the gap)
+  oct(p, r + 0.22, r + 0.01, 0.34, CASTLE.trim(), x, h, z, 'none');
+  oct(p, r + 0.22, r + 0.22, 0.46, CASTLE.stone(), x, h + 0.34, z);
+  towerRoof(p, r + 0.42, roofH, x, h + 0.8, z, snow, true);
+  flag(p, x, h + 0.8 + roofH - 0.15, z, 1.1, cloth, 0.85);
 }
 
 /** 29 DEC (manager: "still orange cones"): A REAL TORCH on the tower: an iron wall plate with two arms and rings, an ash pole that leans out of them,
@@ -92,58 +111,35 @@ export function castleFires(gateX: number): THREE.InstancedMesh {
   return m;
 }
 
-/** One drum tower of the gate: a round tower with the castle's windows and slits, a forked cloth and a wall torch. */
-function drumTower(p: THREE.Object3D, k: CastleKit, x: number, side: 1 | -1): void {
+/** One drum tower of the gate: the round tower with lit shuttered windows, slits, a forked cloth and a wall torch. */
+function drumTower(p: THREE.Object3D, x: number, side: 1 | -1, snow: boolean): void {
   const { z, r, h } = DRUM;
-  k.tower(x, z, r, h, DRUM.roofH);
-  k.stump(x, z, r);
-  k.flag(x, h + 0.84 + DRUM.roofH, z, 1.05, 0.85);
-  const face = r * Math.cos(Math.PI / 12); // the flat of a twelve-sided round
-  const turned = (a: number, f: () => void): void => k.at(x, z, a, () => k.at(0, face, 0, f));
-  turned((side * Math.PI) / 3, () => k.window(0, 3.3, 0, 0.34, 0.5));
-  onFace(p, x, z, (side * Math.PI) / 3, face, (g) => glass(g, 0, 3.3, 0, 0.34, 0.5));
-  turned((-side * Math.PI) / 3, () => k.slit(0, 3.2, 0)); // none on the yard side: the castle is sunk before the camera sees it
-  turned(0, () => {
-    k.slit(0, 5.05 - 0.2, 0);
-    k.banner(0, 4.55, 0, 0.62, 1.15);
-  });
-  wallTorch(p, x, BRAZIER_Y, z + face);
+  roundTower(p, x, z, r, h, DRUM.roofH, 'crimson', snow);
+  const flat = r * Math.cos(Math.PI / 8);
+  const face = z + flat; // the flat front face
+  const turned = (a: number): THREE.Group => {
+    const f = faceFrame(p, x, z, a);
+    const g = new THREE.Group();
+    g.position.z = flat + 0.02;
+    f.add(g);
+    return g;
+  };
+  archWindow(turned((side * Math.PI) / 4), 0, 3.35, 0, true, CASTLE.wood(), 0.32, 0.5);
+  plate(turned((-side * Math.PI) / 4), 0.12, 0.6, 'outline', 0, 3.3, 0.02);
+  // ALL SIDES: two slits on the yard side.
+  for (const a of [Math.PI * 0.75, -Math.PI * 0.75]) plate(turned(a), 0.12, 0.6, 'outline', 0, 3.3, 0.02);
+  plate(p, 0.12, 0.5, 'outline', x, 5.2, face + 0.02);
+  forkedBanner(p, x, 4.75, face + 0.02, 0.6, 1.25, 'crimson');
+  wallTorch(p, x, BRAZIER_Y, face);
 }
 
-/** A template group on a turned face, for the glowing glass (the kit draws the stones round it). */
-function onFace(p: THREE.Object3D, x: number, z: number, rotY: number, out: number, f: (g: THREE.Object3D) => void): void {
-  const g = new THREE.Group();
-  g.position.z = out;
-  faceFrame(p, x, z, rotY).add(g);
-  f(g);
-}
-
-/** The lit glass of a castle window (it bakes into the castle's glow mesh): warm below, a little deeper in its head. */
-function glass(p: THREE.Object3D, x: number, y: number, z: number, w = 0.42, h = 0.58): void {
-  plate(p, w, h, mat('orange', 1.15), x, y, z + 0.03);
-  head(p, w / 2, mat('orange', 0.95), x, y + h, z + 0.03, 4);
-}
-
-/** A window with its glass on a face `out` in front of (x, z), turned by rotY. */
-function litWindow(p: THREE.Object3D, k: CastleKit, x: number, z: number, rotY: number, out: number, dx: number, y: number, w = 0.42, h = 0.58): void {
-  k.at(x, z, rotY, () => k.at(0, out, 0, () => k.window(dx, y, 0, w, h)));
-  onFace(p, x, z, rotY, out, (g) => glass(g, dx, y, 0, w, h));
-}
-
-/** The keep's windows: the same glass in the flat frame. */
-function farLit(p: THREE.Object3D, k: CastleKit, x: number, z: number, rotY: number, out: number, dx: number, y: number, w = 0.42, h = 0.58): void {
-  k.at(x, z, rotY, () => k.at(0, out, 0, () => k.farWindow(dx, y, 0, w, h)));
-  onFace(p, x, z, rotY, out, (g) => glass(g, dx, y, 0, w, h));
-}
-
-/** The gatehouse between the drum towers: a deep arch with the portcullis, a lit guard room over it, a parapet on corbels, a plank threshold. */
-function gatehouse(p: THREE.Object3D, k: CastleKit, gx: number): void {
+/** The gatehouse between the drum towers: a deep arch with the portcullis, a lit guard room over it, the machicolated parapet, a plank threshold. */
+function gatehouse(p: THREE.Object3D, gx: number, snow: boolean): void {
   const { half, h, front, back } = GATEHOUSE;
   // 28 DEC (audit: "a flat orange sheet in the gate"): the block has a real opening. Its front is built round the arch, and behind it runs a
   // passage (no vault: nobody can look up): paved floor, stone sides, two oak leaves swung back on their straps, and the light of the hall at its end.
   const [r, deep] = [GATE_W / 2, front - 1.75];
-  k.at(gx, (front + back) / 2, Math.PI, () => k.face(L.stone, -half, half, 0, h, (front - back) / 2), gx);
-  for (const s of [-1, 1]) k.at(gx, (front + back) / 2, (s * Math.PI) / 2, () => k.face(L.stone, (back - front) / 2, (front - back) / 2, 0, h, half));
+  painted(boxFaces(p, half * 2, h, front - back, CASTLE.stone(), gx, 0, (front + back) / 2, [0, 1, 2, 5]), 'stone');
   const on = gateOpen ? 1 : 0;
   // Floor, sides and end: lit from the hall, dark at the mouth (the shade lies in the corners).
   const lit = (pts: V3[], light: readonly number[], out: V3, glow: boolean): void => {
@@ -152,17 +148,17 @@ function gatehouse(p: THREE.Object3D, k: CastleKit, gx: number): void {
     const at = m.geometry.getAttribute('position');
     const col: number[] = [];
     for (let i = 0; i < at.count; i++) {
-      const j = pts.findIndex((q) => Math.hypot(q[0] - at.getX(i), q[1] - at.getY(i), q[2] - at.getZ(i)) < 1e-3);
-      const c = cold.clone().lerp(warm, light[j]!);
+      const k = pts.findIndex((q) => Math.hypot(q[0] - at.getX(i), q[1] - at.getY(i), q[2] - at.getZ(i)) < 1e-3);
+      const c = cold.clone().lerp(warm, light[k]!);
       col.push(c.r, c.g, c.b);
     }
     m.geometry.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     if (!glow) painted(m, 'stone');
   };
-  const SIDES = 9;
-  const arc = (i: number, z: number): [number, number, number] => [gx + Math.cos((Math.PI * i) / SIDES) * r, GATE_SPRING + Math.sin((Math.PI * i) / SIDES) * r, z];
+  const SIDES = 5;
+  const arc = (k: number, z: number): [number, number, number] => [gx + Math.cos((Math.PI * k) / SIDES) * r, GATE_SPRING + Math.sin((Math.PI * k) / SIDES) * r, z];
   for (const s of [-1, 1]) {
-    k.face(L.stone, s < 0 ? gx - half : gx + r, s < 0 ? gx - r : gx + half, 0, h, front);
+    painted(plate(p, half - r, h, CASTLE.stone(), gx + s * ((half + r) / 2), 0, front), 'stone');
     lit([[gx + s * r, 0, front], [gx + s * r, GATE_SPRING + r, front], [gx + s * r, GATE_SPRING + r, deep], [gx + s * r, 0, deep]], [0.3, 0.2, on * 0.5, on * 0.9], [-s, 0, 0], false);
     if (!gateOpen) continue;
     // The leaf stands open a little way off the wall; iron straps with a spear end.
@@ -175,96 +171,95 @@ function gatehouse(p: THREE.Object3D, k: CastleKit, gx: number): void {
     plate(door, 0.07, GATE_SPRING, 'walnut', 0, 0.03, 0, 'z');
     for (const y of [0.42, 1.72]) poly(door, 'night', [[-s * 0.02, y, 0], [-s * 0.02, y + 0.14, 0], [-s * 0.02, y + 0.07, -0.66]], [-s, 0, 0]);
   }
-  for (let i = 0; i < SIDES; i++) {
-    const [a, b] = [arc(i, front), arc(i + 1, front)];
-    k.poly(L.stone, [a, b, [b[0], h, front], [a[0], h, front]], [0, 0, 1]);
+  for (let k = 0; k < SIDES; k++) {
+    const [a, b] = [arc(k, front), arc(k + 1, front)];
+    painted(poly(p, CASTLE.stone(), [a, b, [b[0], h, front], [a[0], h, front]], [0, 0, 1]), 'stone');
   }
   lit([[gx - r, 0.03, front + 0.02], [gx + r, 0.03, front + 0.02], [gx + r, 0.03, deep], [gx - r, 0.03, deep]], [0.12, 0.12, on * 0.85, on * 0.85], [0, 1, 0], false);
   const hall: V3 = [gx, 0.75, deep + 0.01];
   const rim: V3[] = [[r, 0], [r, GATE_SPRING + r], [-r, GATE_SPRING + r], [-r, 0]].map(([x, y]) => [gx + x!, y!, deep + 0.01] as const);
   if (!gateOpen) plate(p, GATE_W, GATE_SPRING + r, 'outline', gx, 0, deep + 0.01);
-  else rim.forEach((q, i) => lit([hall, q, rim[(i + 1) % rim.length]!], [1, q[1] < 0.1 ? 0.55 : 0.22, rim[(i + 1) % rim.length]![1] < 0.1 ? 0.55 : 0.22], [0, 0, 1], true));
-  portcullis(p, gx, front - 0.108, GATE_W, GATE_SPRING, gateOpen ? GATE_SPRING + 0.12 : 0);
-  // The jambs and the ring stand well out of the wall, so the opening lies deep. Three big stones a side.
-  for (const s of [-1, 1]) for (let i = 0; i < 3; i++)
-    k.block(shaded(L.trim, i % 2 ? 0.9 : 1), gx + s * (r + 0.16 + (i % 2 ? 0 : 0.03)), (GATE_SPRING / 3) * i, front + 0.13, i % 2 ? 0.32 : 0.38, GATE_SPRING / 3 - 0.015, 0.26, { chamfer: 0, no: 'bt' });
-  k.arch(gx, GATE_SPRING, front, r, 0.34, 0.28, 9);
-  litWindow(p, k, gx, front, 0, 0, 0, 3.92, 0.46, 0.36);
-  // The parapet stands out on corbels with dark drop holes between them.
-  k.face(L.dark, gx - half, gx + half, h - 0.36, h, front + 0.012);
-  for (const dx of [-0.96, -0.48, 0, 0.48, 0.96]) k.strip(shaded(L.trim, 0.92), gx + dx - 0.12, gx + dx + 0.12, [[h - 0.44, front], [h - 0.2, front + 0.3], [h, front + 0.34]], true);
-  k.strip(L.stone, gx - half, gx + half, [[h, front + 0.4], [h + 0.46, front + 0.4]]);
-  const deck = { tone: k.snow ? TONE.snow : shaded(L.foot, 0.95).tone, surf: k.snow ? SURF.none : SURF.dressed };
-  k.poly(deck, [[gx - half, h + 0.45, front + 0.4], [gx + half, h + 0.45, front + 0.4], [gx + half, h + 0.45, back - 0.1], [gx - half, h + 0.45, back - 0.1]], [0, 1, 0]);
-  k.merlons(gx - 1.3, gx + 1.3, h + 0.46, front + 0.16, 0.46, 0.66, 0.5, 0.32);
-  // While the castle side is sunk: a stone lid over both flanks and behind the passage.
-  for (const s of [-1, 1]) k.lid(s < 0 ? gx - half : gx + r, s < 0 ? gx - r : gx + half, back, front);
-  k.lid(gx - r, gx + r, back, deep);
-  // The yard side: its own door, the same parapet.
-  plankDoor(faceFrame(p, gx, back, Math.PI), 0, 0, GATE_W, GATE_SPRING - 0.1);
-  k.at(gx, back, Math.PI, () => {
-    k.strip(L.trim, -half, half, [[h - 0.12, 0], [h, 0.1], [h + 0.1, 0.1]]);
-    k.strip(L.stone, -half, half, [[h + 0.1, 0.1], [h + 0.46, 0.1]]);
-    k.merlons(-1.3, 1.3, h + 0.46, -0.14, 0.46, 0.66, 0.5, 0.32, { chamfer: 0 });
-  });
+  else rim.forEach((q, k) => lit([hall, q, rim[(k + 1) % rim.length]!], [1, q[1] < 0.1 ? 0.55 : 0.22, rim[(k + 1) % rim.length]![1] < 0.1 ? 0.55 : 0.22], [0, 0, 1], true));
+  const zf = front + 0.012;
+  portcullis(p, gx, zf - 0.12, GATE_W, GATE_SPRING, gateOpen ? GATE_SPRING + 0.12 : 0);
+  // The jambs and the ring stand well out of the wall, so the opening lies deep.
+  for (const s of [-1, 1]) painted(boxFaces(p, 0.32, GATE_SPRING, 0.26, CASTLE.trim(), gx + s * (GATE_W / 2 + 0.16), 0, front + 0.13, [0, 1, 4]), 'stone');
+  archRing(p, gx, GATE_SPRING, front, GATE_W / 2, GATE_W / 2 + 0.32, 0.26, 7);
+  archWindow(p, gx, 3.95, front, true, null, 0.46, 0.4);
+  // The machicolated parapet: corbels under a walk that stands out, dark drop holes between them, merlons on top.
+  plate(p, half * 2, 0.34, 'outline', gx, h - 0.34, front + 0.015);
+  for (const dx of [-1.05, -0.35, 0.35, 1.05]) boxFaces(p, 0.24, 0.34, 0.4, CASTLE.trim(), gx + dx, h - 0.34, front + 0.2, [0, 1, 4]);
+  painted(openBox(p, half * 2 + 0.3, 0.5, 0.7, CASTLE.stone(), gx, h, front + 0.18), 'stone');
+  merlons(faceFrame(p, gx, front + 0.53, 0), -1.35, 1.35, h + 0.5, 0, 3, 0.56, snow);
   // The bridge planks laid down before the gate.
   painted(plate(p, GATE_W + 0.3, 0.8, 'oak', gx, 0.022, front + 0.72, 'y'), 'planks');
 }
 
-/** The keep behind the gatehouse: a broad lower hall with slate shoulders and four corner turrets, a tall upper hall under a steep stepped roof
- * between two slim turrets, a flag, lit windows on every side. */
-function keep(p: THREE.Object3D, k: CastleKit, gx: number): void {
+/** A four-sided slate roof (w x d) in two layers with a dark eave. */
+function squareRoof(p: THREE.Object3D, w: number, d: number, h: number, x: number, y: number, z: number, snow: boolean): void {
+  const one = (top: number, low: number, y0: number, hh: number, tone: Tone, pat: 'tiles' | 'none'): void => void ring(p, top * Math.SQRT1_2, low * Math.SQRT1_2, hh, tone, x, y0, z, pat, 4).scale.set(w, 1, d);
+  one(1, 1, y - 0.14, 0.14, CASTLE.foot(), 'none');
+  one(0.68, 1, y, h * 0.24, snow ? CASTLE.foot() : CASTLE.slateLow(), 'tiles');
+  one(0, 0.74, y + h * 0.22, h * 0.78, CASTLE.slate(), 'tiles');
+  if (!snow) return;
+  const at = spire(0, 0, 0.75 * Math.SQRT1_2, y + h * 0.22, y + h, 4, Math.PI / 4);
+  ringSnow(p, { sides: 4, lobes: 3, mid: 0.6, seed: 9, thick: 0.22, tip: 0.94, notch: 0.84, at: (t, k) => { const [u, v, q] = at(t, k); return [x + u * w, v, z + q * d]; } });
+}
+
+/** The keep behind the gatehouse: a broad lower hall with slate shoulders and four corner turrets, a tall upper hall with a steep crown between two
+ * slim turrets, a flag, lit windows on every side (bakes into the outskirts). */
+function keep(p: THREE.Object3D, gx: number, snow: boolean): void {
   const { w, h, front, d, upW, upH, roofH } = KEEP;
   const cz = front - d / 2;
+  body(p, w, h, d, CASTLE.stone(), gx, 0, cz);
   const uz = cz - 0.2;
   const ud = d - 1.2;
-  const deck = { tone: k.snow ? TONE.snow : shaded(L.foot, 0.95).tone, surf: k.snow ? SURF.none : SURF.dressed };
-  k.poly(deck, [[gx - w / 2, h, front], [gx + w / 2, h, front], [gx + w / 2, h, front - d], [gx - w / 2, h, front - d]], [0, 1, 0]);
-  // The four faces of both halls: a battered foot, a string course under the parapet, merlons front and back.
-  const sides = [[0, w, d, upW, ud], [Math.PI, w, d, upW, ud], [Math.PI / 2, d, w, ud, upW], [-Math.PI / 2, d, w, ud, upW]] as const;
-  sides.forEach(([rot, along, across, upAlong, upAcross], i) => {
-    k.at(gx, cz, rot, () => {
-      const z = across / 2;
-      k.strip(L.foot, -along / 2, along / 2, [[0, z + 0.16], [0.42, z + 0.13], [0.62, z]]);
-      k.face(L.stone, -along / 2, along / 2, 0.62, h - 0.36, z);
-      k.strip(L.trim, -along / 2, along / 2, [[h - 0.36, z], [h - 0.24, z + 0.13], [h - 0.08, z + 0.13], [h - 0.08, z + 0.1]]);
-      k.strip(L.stone, -along / 2, along / 2, [[h - 0.08, z + 0.1], [h + 0.12, z + 0.1]]);
-      if (i < 2) k.merlons(-w / 2 + 0.75, w / 2 - 0.75, h + 0.12, z - 0.14, 0.46, 0.68, 0.5, 0.42, { chamfer: 0 });
-      else k.poly(deck, [[-along / 2, h + 0.12, z + 0.1], [along / 2, h + 0.12, z + 0.1], [along / 2, h + 0.12, z - 0.1], [-along / 2, h + 0.12, z - 0.1]], [0, 1, 0]);
-    });
-    k.at(gx, uz, rot, () => {
-      const z = upAcross / 2;
-      k.face(L.stone, -upAlong / 2, upAlong / 2, h, h + upH - 0.3, z);
-      k.strip(L.trim, -upAlong / 2, upAlong / 2, [[h + upH - 0.3, z], [h + upH - 0.16, z + 0.14], [h + upH + 0.02, z + 0.14]]);
-    });
-  });
-  k.squareRoof(gx, uz, upW + 0.7, ud + 0.7, h + upH, roofH);
-  k.flag(gx, h + upH + roofH + 0.1, uz, KEEP.flagTop - (h + upH + roofH + 0.1), 1.4);
+  body(p, upW, upH, ud, CASTLE.stone(), gx, h, uz);
+  squareRoof(p, upW + 0.6, ud + 0.6, roofH, gx, h + upH, uz, snow);
+  flag(p, gx, h + upH + roofH - 0.2, uz, KEEP.flagTop - (h + upH + roofH - 0.2), 'crimson', 1.4);
   for (const s of [-1, 1] as const) {
     // The slate shoulders lean against the upper hall.
     const [x0, x1] = [gx + s * (upW / 2 - 0.02), gx + s * (w / 2 - 0.3)];
-    const [z0, z1] = [front - 0.55, front - d + 0.55];
-    const [top, low] = [h + 1.5, h + 0.25];
-    const run = Math.hypot(x1 - x0, top - low);
-    k.poly(L.slate, [[x0, top, z0], [x0, top, z1], [x1, low, z1], [x1, low, z0]], [s, 1, 0], [[z0, run], [z1, run], [z1, 0], [z0, 0]]);
-    k.poly(shaded(L.slateLow, 0.75), [[x1, low, z0], [x1, low, z1], [x1, low - 0.12, z1], [x1, low - 0.12, z0]], [s, 0, 0]);
-    if (k.snow) littleSnow(p, x0, z0 + 0.03, z1 - 0.03, Math.abs(x1 - x0), top, low, { small: false, lobe: 1.4, thick: 0.18 });
-    for (const [z, o] of [[z0, 1], [z1, -1]] as const) k.poly(L.stone, [[x0, h, z], [x1, h, z], [x1, low, z], [x0, top, z]], [0, 0, o]);
-    for (const tz of [front - 0.1, front - d + 0.1]) k.tower(gx + s * (w / 2 - 0.1), tz, 0.68, h + 0.75, 1.75, 8, 'plain');
-    const [sx, sz] = [gx + s * (upW / 2), uz + ud / 2];
-    k.round(L.stone, sx, sz, [[0.42, h], [0.42, h + upH + 0.5]], 8);
-    k.round(L.trim, sx, sz, [[0.42, h + upH + 0.5], [0.52, h + upH + 0.66], [0.52, h + upH + 0.8]], 8);
-    k.roundRoof(sx, sz, 0.66, h + upH + 0.8, 1.35, 8, 3);
+    const [z0, z1] = [front - 0.3, front - d + 0.3];
+    const top = h + 1.5;
+    painted(poly(p, CASTLE.slate(), [[x0, top, z0], [x0, top, z1], [x1, h + 0.2, z1], [x1, h + 0.2, z0]], [s, 1, 0]), 'tiles');
+    if (snow) littleSnow(p, x0, z0 + 0.03, z1 - 0.03, Math.abs(x1 - x0), top, h + 0.2, { small: false, lobe: 1.4, thick: 0.18 });
+    for (const [z, o] of [[z0, 1], [z1, -1]] as const) painted(poly(p, CASTLE.stone(), [[x0, h, z], [x1, h, z], [x1, h + 0.2, z], [x0, top, z]], [0, 0, o]), 'stone');
+    for (const tz of [front - 0.1, front - d + 0.1]) {
+      const tx = gx + s * (w / 2 - 0.1);
+      oct(p, 0.66, 0.66, h + 1.0, CASTLE.stone(), tx, 0, tz);
+      if (tz > front - 1) oct(p, 0.8, 0.66, 0.26, CASTLE.trim(), tx, h + 1.0, tz, 'none');
+      towerRoof(p, 0.98, 1.9, tx, h + 1.26, tz, snow);
+    }
+    const sx = gx + s * (upW / 2);
+    const sz = uz + ud / 2;
+    oct(p, 0.42, 0.42, upH + 0.7, CASTLE.stone(), sx, h, sz);
+    towerRoof(p, 0.62, 1.5, sx, h + upH + 0.7, sz, snow);
   }
-  for (const x of [-1.9, 0, 1.9]) farLit(p, k, gx, front, 0, 0, x, 4.5);
-  for (const x of [-1.05, 0, 1.05]) farLit(p, k, gx, uz + ud / 2, 0, 0, x, h + (x === 0 ? 1.12 : 0.95), 0.42, 0.66);
-  for (const x of [-2.1, 2.1]) farLit(p, k, gx, front - d, Math.PI, 0, x, 4.4);
-  plankDoor(faceFrame(p, gx, front - d - 0.14, Math.PI), 0, 0, 1.2, 1.8);
-  farLit(p, k, gx, uz - ud / 2, Math.PI, 0, 0, h + 0.95);
+  // The four faces: a front row of merlons, round-headed windows.
+  const f = faceFrame(p, gx, front, 0);
+  merlons(f, -w / 2 + 0.7, w / 2 - 0.7, h, 0, 5, 0.62, snow);
+  for (const x of [-1.9, 0, 1.9]) archWindow(f, x, 4.6, 0, true);
+  const u = faceFrame(p, gx, uz + ud / 2, 0);
+  for (const x of [-1.05, 0, 1.05]) archWindow(u, x, h + (x === 0 ? 1.15 : 0.95), 0, true, null, 0.44, 0.7);
+  const b = faceFrame(p, gx, front - d, Math.PI);
+  for (const x of [-2.1, 2.1]) archWindow(b, x, 4.4, 0, true);
+  plankDoor(b, 0, 0, 1.2, 1.8);
+  merlons(b, -w / 2 + 0.7, w / 2 - 0.7, h, 0, 3, 0.62, snow);
+  archWindow(faceFrame(p, gx, uz - ud / 2, Math.PI), 0, h + 0.95, 0, true);
   for (const s of [-1, 1]) {
-    farLit(p, k, gx + s * (w / 2), cz, s * (Math.PI / 2), 0, 0, 4.4);
-    farLit(p, k, gx + s * (upW / 2), uz, s * (Math.PI / 2), 0, 0, h + 1.72, 0.34, 0.36);
+    archWindow(faceFrame(p, gx + s * (w / 2), cz, s * (Math.PI / 2)), 0, 4.4, 0, true);
+    archWindow(faceFrame(p, gx + s * (upW / 2), uz, s * (Math.PI / 2)), 0, h + 1.75, 0, s < 0, null, 0.36, 0.4);
   }
+}
+
+/** The gatehouse seen from the castle yard: the yard gate, the parapet's back, merlons. */
+function gatehouseBack(p: THREE.Object3D, gx: number, snow: boolean): void {
+  const { half, h, front, back } = GATEHOUSE;
+  const g = faceFrame(p, gx, back, Math.PI);
+  plankDoor(g, 0, 0, GATE_W, GATE_SPRING - 0.1);
+  painted(plate(g, half * 2 + 0.3, 0.5, CASTLE.stone(), 0, h, back - front + 0.17), 'stone');
+  merlons(g, -half + 0.1, half - 0.1, h, 0, 3, 0.62, snow);
 }
 
 /** The Grand Hotel as the castle's guest wing: white limestone under teal tiles, a gabled middle bay with a tall round-headed door standing open on a
@@ -364,7 +359,7 @@ function guestWing(p: THREE.Object3D, dx: number, doorW: number, snow: boolean):
   painted(poly(p, wall, [[dx - gw + 0.2, h - 0.05, zb], [dx + gw - 0.2, h - 0.05, zb], [dx, peak - 0.08, zb]], [0, 0, 1]), 'plaster');
   roundWindow(p, dx, h + 0.46, zb, 0.27);
   // A chimney on the west end.
-  painted(shell(p, 0.5, 1.5, 0.5, stone, dx - half + 0.55, h + 0.5, rz - 0.2), 'stone');
+  body(p, 0.5, 1.5, 0.5, stone, dx - half + 0.55, h + 0.5, rz - 0.2);
   shell(p, 0.64, 0.14, 0.64, CASTLE.foot(), dx - half + 0.55, h + 2.0, rz - 0.2);
   if (snow) pillow(p, 0.72, 0.72, 0.26, dx - half + 0.55, h + 2.14, rz - 0.2);
 }
@@ -382,18 +377,18 @@ function guestWingBack(p: THREE.Object3D, dx: number, wallH: number): void {
 
 /** A little castle-yard life between the town wall and the keep: a flagstone path from the yard gate to the keep, a well, barrels, crates,
  * a weapon rack and a hay cart (all low-poly, baked with the outskirts). */
-function castleYard(p: THREE.Object3D, k: CastleKit, gx: number, snow: boolean): void {
+function castleYard(p: THREE.Object3D, gx: number, snow: boolean): void {
   const z0 = GATEHOUSE.back;
   const z1 = KEEP.front;
   plate(p, 1.5, z0 - z1, snow ? 'white' : 'cream', gx, 0.012, (z0 + z1) / 2, 'y');
   // The well, east of the path.
   const wx = gx + 2.6;
   const wz = (z0 + z1) / 2;
-  k.round(L.stone, wx, wz, [[0.56, 0], [0.5, 0.45]], 8);
-  k.round(L.trim, wx, wz, [[0.57, 0.45], [0.57, 0.56], [0.4, 0.56]], 8);
+  ring(p, 0.5, 0.55, 0.55, CASTLE.trim(), wx, 0, wz, 'stone');
   disc(p, 0.44, 'navy', wx, 0.5, wz, 8).rotation.x = -Math.PI / 2;
   for (const s of [-1, 1]) tube(p, 0.04, 0.04, 1.1, 'walnut', wx + s * 0.48, 0, wz, 3);
-  k.roundRoof(wx, wz, 0.78, 1.1, 0.6, 8, 2);
+  ring(p, 0, 0.76, 0.55, CASTLE.slate(), wx, 1.1, wz, 'tiles');
+  if (snow) ringSnow(p, { sides: 4, seed: 6, thick: 0.1, at: spire(wx, wz, 0.76, 1.1, 1.65, 8, Math.PI / 8) });
   // Barrels and crates against the keep's front corner (west), a weapon rack and a hay cart (east of the well).
   for (const [x, z] of [[-2.9, -3.7], [-2.35, -3.85]] as const) {
     tube(p, 0.26, 0.26, 0.62, 'oak', gx + x, 0, z, 6);
@@ -415,15 +410,15 @@ function castleYard(p: THREE.Object3D, k: CastleKit, gx: number, snow: boolean):
   }
 }
 
-/** Builds the whole castle front: the stonework of the gate into the kit `k`, of the keep and its yard into `yard`, wood, cloth, glass and the guest wing into the town template
- * `p` (baked by the caller). */
-export function buildCastleFront(p: THREE.Object3D, k: CastleKit, yard: CastleKit, at: CastleFrontAt): void {
+/** Builds the whole castle front into the town template `p` (baked by the caller). */
+export function buildCastleFront(p: THREE.Object3D, at: CastleFrontAt): void {
   const snow = at.snow ?? false;
-  keep(p, yard, at.gateX);
-  gatehouse(p, k, at.gateX);
-  drumTower(p, k, at.gateX - DRUM.off, -1);
-  drumTower(p, k, at.gateX + DRUM.off, 1);
+  keep(p, at.gateX, snow);
+  gatehouse(p, at.gateX, snow);
+  drumTower(p, at.gateX - DRUM.off, -1, snow);
+  drumTower(p, at.gateX + DRUM.off, 1, snow);
   guestWing(p, at.doorX, at.doorW, snow);
+  gatehouseBack(p, at.gateX, snow);
   guestWingBack(p, at.doorX, at.wallH);
-  castleYard(p, yard, at.gateX, snow);
+  castleYard(p, at.gateX, snow);
 }
