@@ -1997,6 +1997,11 @@
   width: min(640px, calc(100vw - var(--side-col) - 2 * var(--edge)));
 }
 
+/* Below 1500 px the wide Forge reaches the middle of the screen: the Open lantern steps back while it is up (its word lay over the tabs). */
+@media (min-width: 681px) and (max-width: 1500px) {
+  #ui:has(> .workshop-panel.wide:not([hidden])) .hud3d-sign { visibility: hidden; }
+}
+
 .forge-grid {
   display: grid;
   grid-template-columns: 1fr 1.3fr;
@@ -2249,6 +2254,11 @@
 
   .catalog-panel {
     width: min(430px, calc(100vw - var(--side-col) - 2 * var(--edge)));
+  }
+
+  /* Tester 29 Dec: at 340 px its six tabs ran past the panel, the Forge tab under the Worlds globe (workshopTabs.test.ts). */
+  .workshop-panel:not(.wide) {
+    width: min(450px, calc(100vw - var(--side-col) - 2 * var(--edge)));
   }
 
   .charmaker-side {
