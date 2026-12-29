@@ -191,6 +191,13 @@ const LISTED: readonly string[] = [
   'alchemy_mortar', 'alchemy_flask', 'alchemy_book', 'alchemy_candle', 'alchemy_crystal', 'alchemy_raven', 'alchemy_cauldron', 'alchemy_egg',
   // THE VELVET PARLOUR (28 Dec)
   'parlour_stool', 'parlour_chair', 'parlour_rug', 'parlour_bench', 'parlour_table', 'parlour_settle', 'parlour_candelabrum', 'parlour_high_seat',
+  // THE COLOUR SETS (29 Dec, models/showpieces.ts; bake: --set=furniture --ids=<the 36>)
+  'smithy_coal', 'smithy_tools', 'smithy_tub', 'smithy_bellows', 'smithy_grindstone', 'smithy_forge',
+  'sea_crabs', 'sea_shell', 'sea_chest', 'sea_lantern', 'sea_wheel', 'sea_ship',
+  'lord_roast', 'lord_fruit', 'lord_wine', 'lord_goblet', 'lord_candles', 'lord_crown',
+  'lamps_dish', 'lamps_candles', 'lamps_red', 'lamps_blue', 'lamps_brazier', 'lamps_post',
+  'wizard_books', 'wizard_vials', 'wizard_glass', 'wizard_still', 'wizard_orb', 'wizard_staff',
+  'ruin_column', 'ruin_wall', 'ruin_drums', 'ruin_urn', 'ruin_knight', 'ruin_crystal',
   'hearth_porridge', 'root_hash', 'winter_roots_bake', 'spiced_plum_pudding', 'pepper_pot', 'ember_hearth_pie',
   'felt_boots', 'toasting_fork', 'candle_crown', 'ember_shawl',
   // MI-16 faces and footwear (19 Dec, --set=clothes --ids=...): the Master Builder set + pack pieces

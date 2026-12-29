@@ -29,6 +29,8 @@ export interface LiveRecipe {
   live: true;
   /** Turns round its own y axis (rad/s). */
   spin?: number;
+  /** Turns round z, its face to you (rad/s): a crank, a ship's wheel. Switched off it runs out and stays where it is. */
+  roll?: number;
   /** Floats up and down: [amplitude, cycles per second]. */
   bob?: [number, number];
   /** Leans round z: [radians, cycles per second] (a crown in a breeze). */
