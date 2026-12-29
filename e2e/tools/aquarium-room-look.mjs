@@ -26,6 +26,8 @@ try {
     await page.waitForTimeout(900);
     await page.evaluate(() => [...document.querySelectorAll('.workshop-panel button')].find((x) => /carpentry/i.test(x.textContent + (x.getAttribute('aria-label') ?? '')))?.click());
     await page.waitForTimeout(700);
+    await page.locator('.workshop-browse').click({ timeout: 5000 }).catch((e) => console.log('sets', String(e).slice(0, 120)));
+    await page.waitForTimeout(500);
     await page.locator('.workshop-orders-head').last().click({ timeout: 5000 }).catch((e) => console.log('orders head', String(e).slice(0, 120)));
     await page.waitForTimeout(700);
     await shot('werkplaats');

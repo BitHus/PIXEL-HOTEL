@@ -231,7 +231,7 @@ def face(g, pts, cols, uv=(0, 0), uvs=None):
     for i in range(1, len(ids) - 1): g.t.append((ids[0], ids[i], ids[i + 1]))
 
 
-def surface(g, ring, y, inner=0.86):
+def surface(g, ring, y, line=None):
     """The water's skin from above: a bright line along the glass, clear in the middle (the fish must show through)."""
     n = len(ring); c = (sum(p[0] for p in ring) / n, sum(p[1] for p in ring) / n)
     dmin = min(math.hypot(p[0] - c[0], p[1] - c[1]) for p in ring)
@@ -240,7 +240,7 @@ def surface(g, ring, y, inner=0.86):
     P = lambda p, dy=0: (p[0], y + dy, p[1])
     for j in range(n):
         q = (j + 1) % n
-        face(g, [P(a[j]), P(a[q]), P(b[q]), P(b[j])], LINE)
+        face(g, [P(a[j]), P(a[q]), P(b[q]), P(b[j])], line or LINE)
         soft = (0.25, 0.75, 0.85, 0.5)
         face(g, [P(b[j]), P(b[q]), P(e[q]), P(e[j])], [soft, soft, SURF, SURF], (2, 0))
         face(g, [P(e[j]), P(e[q]), P(c)], SURF, (2, 0))
@@ -281,7 +281,7 @@ def boxglass(name, hx, hz, y0, yw, y1, shaft, bub, streak=True):
     surface(g, ring, yw); shafts(g, shaft, -hz * 0.45, y0 + 0.05, yw - 0.005); bubbles(g, bub, y0 + 0.05, yw - 0.01)
 
 
-def roundglass(name, prof, yw, shaft, bub, y0, n=18, rim=None):
+def roundglass(name, prof, yw, shaft, bub, y0, n=18, rim=None, line=None):
     """Turned glass: (radius, height); the water stands to yw."""
     g = node('glass_' + name); pts = []
     for (r0, h0), (r1, h1) in zip(prof, prof[1:]):
@@ -310,7 +310,7 @@ def roundglass(name, prof, yw, shaft, bub, y0, n=18, rim=None):
                 c0 = (0.86, 0.98, 1, 0.5 if i in (0, 1) else 0.3)
                 face(g, [Q(j, i), Q(j + 1, i), Q(j + 1, i + 1), Q(j, i + 1)], c0)
     rw = next(r for r, h in pts if abs(h - yw) < 1e-6) - 0.004
-    surface(g, [(math.sin(j / n * 2 * math.pi) * rw, math.cos(j / n * 2 * math.pi) * rw) for j in range(n)], yw)
+    surface(g, [(math.sin(j / n * 2 * math.pi) * rw, math.cos(j / n * 2 * math.pi) * rw) for j in range(n)], yw, line=line)
     if shaft: shafts(g, shaft, -0.05, y0 + 0.03, yw - 0.005, 0.07)
     bubbles(g, bub, y0 + 0.03, yw - 0.01)
 
@@ -363,7 +363,7 @@ def bowl_r(y): return max(0.0, rb * math.sqrt(max(0, 1 - ((y - c) / (rb * 0.93))
 sand(I, bowl_r(0.60) - 0.012, bowl_r(0.60) - 0.012, 0.515, 0.60, round_=0.48, bump=0.012)
 for i, (x, z, r) in enumerate([(0.0, 0.12, 0.05), (0.09, 0.09, 0.032), (-0.09, 0.115, 0.026), (0.02, -0.1, 0.05)]): pebble(I, x, 0.605, z, r, i + 1)
 bush(I, -0.09, 0.6, -0.03, 0.23, 5, 0.06, 4, 0.4, reach=0.6); coral(I, 0.115, 0.6, -0.01, 0.17, 2)
-roundglass(B, prof + [(0.168, 0.948)], 0.87, None, [(0.04, 0.0, 0.014), (-0.06, 0.05, 0.011), (0.09, -0.06, 0.012)], 0.61, 18, rim=(0.172, 0.962, 0.02))
+roundglass(B, prof, 0.84, None, [(0.04, 0.0, 0.014), (-0.06, 0.05, 0.011), (0.09, -0.06, 0.012)], 0.61, 18, rim=(0.160, 0.924, 0.02), line=(0.25, 0.75, 0.85, 0.5))  # a soft water line: a bright one read as a second rim
 
 # ---- 3. THE TALL COLUMN ----------------------------------------------------------------------------------------------------------------------
 C = 'column_tank'
