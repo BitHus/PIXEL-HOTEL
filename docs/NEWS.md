@@ -1,3 +1,5 @@
+- 29 Dec (local). Four pictures over the sellers are redrawn, big and clear: a table with a mug, a seedling in a pot, an anvil with a hot bar and a parcel with a red bow.
+- 29 Dec (local). Menu, shop and skill pictures: clearer fish, bread, potion, cooking pot, bricks, logs, chair, seedling and way out; the Shop button is now a market stall instead of a third book.
 - 29 Dec (local). The castle is new: a stone gatehouse with round towers, a tall keep with lit windows, and walls with a covered walk under blue slate all along the north of the town. In midwinter snow lies on every roof.
 - 29 Dec (local). Tap an item to review your purchase, choose a quantity and see how many gems you will have left.
 - 29 Dec (local). Replanting skips blocked spots, each order pairs once, and guests keep their preferences while you are away.
