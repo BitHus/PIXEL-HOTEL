@@ -1,3 +1,5 @@
+- 29 Dec (local). The castle is new: a stone gatehouse with round towers, a tall keep with lit windows, and walls with a covered walk under blue slate all along the north of the town. In midwinter snow lies on every roof.
+- 29 Dec (local). Tap an item to review your purchase, choose a quantity and see how many gems you will have left.
 - 29 Dec (local). Replanting skips blocked spots, each order pairs once, and guests keep their preferences while you are away.
 - 29 Dec (local). Long Nights still counts work you did after local midnight on December 15 before the switch to UTC.
 - 29 Dec (local). The bubble over a seller now shows what is sold there (a chair, a barrel, a cap, a lantern...) instead of a coin pouch: every stall on the square, Nella at the beach and the carnival's Prize Tent.

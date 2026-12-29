@@ -1,1 +1,0 @@
-- 29 Dec (local). Tap an item to review your purchase, choose a quantity and see how many gems you will have left.

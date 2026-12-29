@@ -1,1 +1,0 @@
-- 29 Dec (local). The castle is new: a stone gatehouse with round towers, a tall keep with lit windows, and walls with a covered walk under blue slate all along the north of the town. In midwinter snow lies on every roof.
