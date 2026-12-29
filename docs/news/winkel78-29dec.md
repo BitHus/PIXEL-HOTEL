@@ -1,1 +1,2 @@
 - 29 Dec (local). A new thing in the bag wears a small gold dot in the corner; the word no longer lies over the picture.
+- 29 Dec (local). Beer comes in a real tankard: iron bands and thick foam over the rim, for all eighteen beers and ciders. Thirteen more stews and fish dishes have a clear picture of their own.
