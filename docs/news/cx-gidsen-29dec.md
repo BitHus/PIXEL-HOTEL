@@ -1,1 +1,0 @@
-- 29 Dec (local). Your first turnip grows in 45 seconds, and you can choose a skill at level 2.
