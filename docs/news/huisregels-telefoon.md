@@ -1,1 +1,0 @@
-- 29 Dec (local). Phone: the house rules and every account sheet now keep their buttons on screen, also with the keyboard open; the text scrolls.
