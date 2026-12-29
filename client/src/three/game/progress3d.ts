@@ -362,7 +362,7 @@ export function setupProgress3d(h: Progress3dHooks) {
       }
       await after();
     });
-  }, { land: bookLandOn(lifeFlags()), roomBlocks: () => h.roomBlocks?.(), collect, ...(trophies ? { trophies } : {}) });
+  }, { land: bookLandOn(lifeFlags()), roomBlocks: () => h.roomBlocks?.(), collect, fish: { viewer: async () => (await import('./fishViewer3d.ts')).createFishViewer(), pageFull: () => audio3d.feel('ceremony', 'rare') }, ...(trophies ? { trophies } : {}) });
   trophies?.attach(book);
   startLandSightings(() => Date.now()); // LW13: critters and weather seen on the land (this device only; behind ?life=1)
   // A pickup can immediately offer Hotbar. Keep the harvest shortcut independent of that toast.
