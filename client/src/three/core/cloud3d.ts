@@ -11,7 +11,7 @@ import type { SaveStorage } from '../../api/saveStorage.ts';
 import { SAVE_PROMPT_LINES, SAVE_PROMPT_RECORD_KEY, guestFlags, parseSavePromptRecord, saveKey, savePromptDue, savePromptFacts, savePromptShown, type SavePromptReason } from '@pixel-hotel/shared';
 import { guestCardOpen, showAgeLine, showSavePrompt } from '../../ui/accountGuestPrompt.ts';
 import { createAccountPanel } from '../../ui/accountPanel.ts';
-import { accountMessage, cloudNotSavingText } from '../../ui/accountText.ts';
+import { NOT_STORED_TEXT, accountMessage, cloudNotSavingText } from '../../ui/accountText.ts';
 import { askUpgrade } from '../../ui/accountUpgradeSheet.ts';
 import { DELETE_TEXT, GUEST_DELETE_TEXT, PRIVACY_URL } from '../../ui/deleteAccountFlow.ts';
 import { askDeleteAccount } from '../../ui/deleteAccountSheet.ts';
@@ -150,11 +150,12 @@ const LAST_SYNC_AGAIN_MS = 2_200;
  * synced. Refused (storage full) = nothing changed, and the next push still sees the cloud as newer.
  */
 export function loadCloudText(text: string, h: Pick<Cloud3dUi, 'importSave' | 'saveNow'>, d: Pick<Cloud3dDeps, 'storage' | 'toast'>, cloud: Pick<CloudSave, 'markLoaded'>, reload: () => void = () => window.location.reload()): void {
-  h.saveNow();
+  // Not on the device = the kept game would miss the last changes: nothing is replaced.
+  if (h.saveNow() === false) return d.toast(NOT_STORED_TEXT);
   const r = replaceKeeping(d.storage, text, h.importSave);
   if (!r.ok) return d.toast(r.message);
   cloud.markLoaded(text);
-  h.saveNow(); // stamped after the sync time, so it is this device's newer play
+  h.saveNow(); // stamped after the sync time, so it is this device's newer play (refused = the loaded save itself opens, which is in sync)
   reload();
 }
 

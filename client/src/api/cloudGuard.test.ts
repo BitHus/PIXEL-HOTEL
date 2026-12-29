@@ -27,6 +27,8 @@ function world() {
   const calls: { method: string; path: string; who: string | null; signal: boolean }[] = [];
   const w = {
     legacy: false,
+    /** The server knows of no other device of this account. */
+    alone: false,
     saves,
     proofs,
     calls,
@@ -56,7 +58,7 @@ function world() {
       const at = mine === undefined ? null : (JSON.parse(mine) as { savedAt: number }).savedAt;
       const version = mine === undefined ? null : (JSON.parse(mine) as { version: number }).version;
       const meta = { revision: 1, savedAt: at, version, proof: w.legacy ? undefined : proofs[token] };
-      if (path === '/api/save/meta') return at === null ? json(404, { error: 'no_save' }) : json(200, { ...meta, base: true });
+      if (path === '/api/save/meta') return at === null ? json(404, { error: 'no_save' }) : json(200, { ...meta, base: true, ...(w.alone ? { alone: true } : {}) });
       if (path === '/api/save' && method === 'GET') return at === null ? json(404, { error: 'no_save' }) : json(200, { ...meta, save: JSON.parse(mine!) });
       if (path === '/api/save' && method === 'PUT') {
         const text = String(init?.body);
@@ -356,6 +358,7 @@ describe('12 and 13: slow, lost and closing uploads', () => {
     expect(await createCloudSave(cfg, st, w.fetch).pushIfAhead(save(100, 'start'))).toMatchObject({ action: 'uploaded' });
     expect(st.get(CLOUD_PROOF_KEY)).toBeNull();
     w.legacy = false;
+    w.alone = true;
     const c = createCloudSave(cfg, st, w.fetch);
     expect(await c.checkCloud(200)).toMatchObject({ action: 'none' });
     expect(await c.pushIfAhead(save(200, 'offline'))).toMatchObject({ action: 'uploaded' });
@@ -401,6 +404,26 @@ describe('12 and 13: slow, lost and closing uploads', () => {
       expect(await b.pushIfAhead(save(102, 'b'))).toMatchObject({ action: 'behind' });
       expect(tagOf(w.saves.Ann)).toBe('a');
     }
+  });
+  it('746: after the update the same time is no shared past: another save with it is never replaced without a question', async () => {
+    const start = (local: string, backup: string | null, sent: string | null = null) => {
+      const w = world();
+      const st = memoryStorage({ ...session('Ann'), [CLOUD_LASTSYNC_KEY]: '100', [CLOUD_LASTSYNC_USER_KEY]: 'ann', [saveKey()]: local, ...(backup ? { [SAVE_BACKUP_KEY]: backup } : {}), ...(sent ? { [CLOUD_SENT_KEY]: sent } : {}) });
+      return { w, st, c: createCloudSave(cfg, st, w.fetch) };
+    };
+    for (const sent of [null, '150']) {
+      const x = start(save(200, 'b'), save(100, 'b'), sent);
+      x.w.saves.Ann = save(100, 'a'); // the other device, at the same time
+      expect(await x.c.checkCloud(200)).toMatchObject({ action: 'conflict' });
+      expect(await x.c.pushIfAhead(save(200, 'b'))).toMatchObject({ action: 'behind' });
+      expect(await x.c.syncNow(save(200, 'b'))).toMatchObject({ action: 'conflict' });
+      expect(tagOf(x.w.saves.Ann)).toBe('a');
+    }
+    // The synced save is still on this device: no question.
+    const same = start(save(200, 'on'), save(100, 'mine'));
+    same.w.saves.Ann = save(100, 'mine');
+    expect(await same.c.checkCloud(200)).toMatchObject({ action: 'none' });
+    expect(await same.c.pushIfAhead(save(200, 'on'))).toMatchObject({ action: 'uploaded' });
   });
   it('715: a guest upload with a lost reply leaves the timestamp the previous client reads', async () => {
     const w = world();

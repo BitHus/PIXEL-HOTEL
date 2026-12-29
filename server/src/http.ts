@@ -7,10 +7,10 @@ import { API_PATHS, GUEST_PATHS, LIVE_REPORTS_PER_DAY, SAVE_VERSION, type ApiErr
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { deleteOwnAccount } from './accountDelete.ts';
-import { authenticate, checkLogin, createSession, endSession, knownAddress, hashIp, registerAccount } from './accounts.ts';
+import { authenticate, checkLogin, createSession, endSession, knownAddress, hashIp, onlySession, registerAccount } from './accounts.ts';
 import type { ServerConfig } from './config.ts';
 import type { Db } from './db.ts';
-import { noteDbFailure, recentDbFailures } from './dbFailures.ts';
+import { DB_FAILURE_WATCH_MS, noteDbFailure, recentDbFailures } from './dbFailures.ts';
 import { BACKUP_MAX_AGE_MS, DISK_WARN_USED, lastBackupAt, readDisk, type Disk } from './disk.ts';
 import { flagsOn, isOn } from './flags.ts';
 import { ackGift, claimGift, giftBox, pruneGifts, refuseGift, sendGift, setGiftsOff } from './gifts.ts';
@@ -149,9 +149,9 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
   /** D4: too little room on the disk for more accounts (every account may keep a save and its backups). */
   const diskLow = (): boolean => (disk()?.freeBytes ?? Infinity) < config.diskMinFreeMb * 1_000_000;
   /** For /api/health, which anyone may read: words only, no sizes, paths, counts or error texts. The numbers are in the log. */
-  const storageState = (): { disk: 'ok' | 'low' | 'unknown'; writes: 'ok' | 'failing'; backup: 'ok' | 'old' | 'unknown' } => ({
+  const storageState = (): { disk: 'ok' | 'low' | 'unknown'; writes: 'ok' | 'failing' | 'failed'; backup: 'ok' | 'old' | 'unknown' } => ({
     disk: disk() === null ? 'unknown' : diskLow() ? 'low' : 'ok',
-    writes: recentDbFailures().length > 0 ? 'failing' : 'ok',
+    writes: recentDbFailures().length > 0 ? 'failing' : recentDbFailures(Date.now(), DB_FAILURE_WATCH_MS).length > 0 ? 'failed' : 'ok',
     backup: config.backupDir === '' ? 'unknown' : Date.now() - lastBackupAt(config.backupDir) > BACKUP_MAX_AGE_MS ? 'old' : 'ok',
   });
   /** Runs one bcrypt-heavy step, or answers 429 when authBusyMax of them already run (a login flood cannot eat the one CPU). */
@@ -196,7 +196,7 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
       const storage = storageState();
       // ?strict=1 is for the watcher (OPS 7): 503 when something is wrong. The plain answer stays 200: a full disk must not make a deploy
       // roll back or the game think the server is gone.
-      const bad = storage.disk === 'low' || storage.writes === 'failing' || storage.backup === 'old';
+      const bad = storage.disk === 'low' || storage.writes !== 'ok' || storage.backup === 'old';
       const status = bad && url.searchParams.get('strict') === '1' ? 503 : 200;
       return send(res, status, { ok: true, time: t, saveVersion: SAVE_VERSION, flags: flagsOn(db, config.flagEnv), invite: config.invite !== '', build: config.build, storage }, origin);
     }
@@ -303,7 +303,7 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
     if (path === '/api/save/meta' && method === 'GET') {
       const meta = getSaveMeta(db, who.accountId);
       if (!meta) throw new HttpError(404, 'no_save');
-      return send(res, 200, { ...meta, base: true }, origin); // base: this server compares ?base= below
+      return send(res, 200, { ...meta, base: true, ...(onlySession(db, who.accountId, meta.savedAt) ? { alone: true } : {}) }, origin); // base: this server compares ?base= below
     }
 
     if (path === '/api/save' && method === 'GET') {

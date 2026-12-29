@@ -123,6 +123,12 @@ if ! put_in "$NEW" "$KEPT"; then
   # The rename is the last step: the live path still has the old database. Its -wal goes back when it was already taken away.
   if [ -e "$KEPT/pb.sqlite-wal" ] && [ ! -e "$DB-wal" ]; then ln "$KEPT/pb.sqlite-wal" "$DB-wal" || fail "the server is left stopped; the whole old database is in $KEPT"; fi
   sync
+  if [ ! -s "$DB" ]; then
+    # There was no database before: a started server (also after a reboot) would make an empty one for everybody. The mark keeps it from starting.
+    echo "nowhere: there was none before the restore of $STAMP" > "$MARK"
+    sync
+    fail "the swap did not go through and there is no database: the server is left stopped. Restore again with --swap --accept-drop"
+  fi
   unmark
   systemctl start "$UNIT" || true
   fail "the swap did not go through; the old database is still in place (also in $KEPT)"
