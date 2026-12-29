@@ -50,7 +50,7 @@ export function softNoise(x: number, y: number, w: number, h: number, cell: numb
 }
 
 /** Long wandering grain lines on one board that lies along x: (x, y) = its top-left inside the seams. */
-function grain(f: Field, x: number, y: number, w: number, h: number, seed: number, put2: (x: number, y: number, k: number) => void = (a, b, k) => mul(f, a, b, k)): void {
+export function grain(f: Field | null, x: number, y: number, w: number, h: number, seed: number, put2: (x: number, y: number, k: number) => void = (a, b, k) => { if (f) mul(f, a, b, k); }): void {
   const knot = w > 26 && h > 7 && tileHash(seed, 1) < 0.34 ? Math.round(w * (0.25 + tileHash(seed, 2) * 0.5)) : -99;
   const mid = h >> 1;
   for (let row = 1; row < h - 1; row += 2) {
