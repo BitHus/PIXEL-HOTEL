@@ -8,7 +8,8 @@ import type * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { box } from '../kit.ts';
 import { plate } from './townHouses3d.ts';
-import { poly, scallop } from './townPieces3d.ts';
+import { clothTone } from './roofTone.ts';
+import { poly, scallop, type Tone } from './townPieces3d.ts';
 
 export const AWNING_BACK = 2.75;
 export const AWNING_FRONT = 2.3;
@@ -32,13 +33,13 @@ function panel(t: THREE.Object3D, x0: number, x1: number, z0: number, y0: number
 
 /** MARKET M1: a roof sheet from (z0, y0) to (z1, y1) across x0..x1 as ONE quad looking up (2 triangles; it was a 12-triangle slab): the
  * lining under it and the aprons round it (roofTrim) close what a thin sheet would leave open. */
-export function sheet(t: THREE.Object3D, x0: number, x1: number, z0: number, y0: number, z1: number, y1: number, color: PaletteName, lift = 0): THREE.Mesh {
+export function sheet(t: THREE.Object3D, x0: number, x1: number, z0: number, y0: number, z1: number, y1: number, color: Tone, lift = 0): THREE.Mesh {
   const up = 0.055 + lift;
   return poly(t, color, [[x0, y0 + up, z0], [x1, y0 + up, z0], [x1, y1 + up, z1], [x0, y1 + up, z1]], [0, 1, 0]);
 }
 
 /** The colour of cloth cell (i along the counter, k front to back). */
-function clothAt(cloth: AwningCloth, awning: PaletteName, i: number, k: number): PaletteName {
+function clothAt(cloth: AwningCloth, awning: Tone, i: number, k: number): Tone {
   if (cloth === 'plain') return awning;
   if (cloth === 'check') return (i + k) % 2 ? 'cream' : awning;
   return i % 2 ? 'cream' : awning;
@@ -70,10 +71,10 @@ export const APRON_DROP = 0.24;
  * back of the roof: the stall is light inside), an APRON down both sides along the slope and one along the back edge with a cream hem
  * (the front has its own valance or eave). Flat two-sided quads: 18 to 48 triangles a roof. `over` = how far the roof sticks out past the stall's ends.
  */
-export function roofTrim(t: THREE.Object3D, W: number, left: readonly [number, number][], right: readonly [number, number][], color: PaletteName, lining: PaletteName, hem: PaletteName | null = 'cream', over = 0.02): void {
+export function roofTrim(t: THREE.Object3D, W: number, left: readonly [number, number][], right: readonly [number, number][], color: Tone, lining: PaletteName, hem: PaletteName | null = 'cream', over = 0.02): void {
   const x0 = -over;
   const x1 = W + over;
-  const both = (pts: [number, number, number][], tone: PaletteName, out: [number, number, number]): void => {
+  const both = (pts: [number, number, number][], tone: Tone, out: [number, number, number]): void => {
     poly(t, tone, pts, out);
     poly(t, tone, pts.map(([x, y, z]) => [x - out[0] * 0.008, y, z - out[2] * 0.008] as [number, number, number]), [-out[0], -out[1], -out[2]]);
   };
@@ -95,7 +96,8 @@ export function awningBackY(shape: AwningShape): number {
 }
 
 /** The canopy of a stall (width W) in its shape and cloth, with a scalloped valance along the front edge. */
-export function awning(t: THREE.Object3D, W: number, shape: AwningShape, cloth: AwningCloth, color: PaletteName): void {
+export function awning(t: THREE.Object3D, W: number, shape: AwningShape, cloth: AwningCloth, dye: PaletteName): void {
+  const color = clothTone(dye);
   const n = 6;
   const w = W / n;
   for (let i = 0; i < n; i++) {
@@ -109,7 +111,7 @@ export function awning(t: THREE.Object3D, W: number, shape: AwningShape, cloth: 
   }
   // The valance: a short drop of cloth per stripe (seen from both sides) in a round scallop; a plain cloth carries a cream border.
   for (let i = 0; i < n; i++) {
-    const c: PaletteName = cloth === 'plain' ? 'cream' : i % 2 ? 'cream' : color;
+    const c: Tone = cloth === 'plain' ? 'cream' : i % 2 ? 'cream' : color;
     for (const s of [1, -1] as const) scallop(t, c, w * i, AWNING_FRONT + 0.05, w * (i + 1), AWNING_FRONT + 0.05, AWNING_EDGE + 0.075 + s * 0.004, 0.14, 0.3, s);
   }
   roofTrim(t, W, awningProfile(shape, -0.5, n), awningProfile(shape, n - 0.5, n), color, 'cream');

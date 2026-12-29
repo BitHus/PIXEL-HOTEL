@@ -5,8 +5,9 @@
 //   the LAND BRIDGE (W8 later) at the road's end with its CLOSED little gate, and past it the road running on to a wooden roadblock with a board.
 // World units = cells (x east, z south), y up. Palette colours only. No rules.
 import * as THREE from 'three';
-import { TAPSTRAAT, TOWN, tapGatePassage, townRoad, type PaletteName } from '@pixel-hotel/shared';
+import { TAPSTRAAT, TOWN, roofHue, tapGatePassage, townRoad } from '@pixel-hotel/shared';
 import { cone, disc, plate, poly, shell, tint, tube, type Tone } from './townPieces3d.ts';
+import { tileTone } from './roofTone.ts';
 import { FLOOR_H, FLOOR_H0 } from './townHouses3d.ts';
 
 /** The passage's clear height under the gatehouse floor (a doll is about 1.3 tall). */
@@ -29,7 +30,7 @@ function barrel(p: THREE.Object3D, x: number, y: number, z: number, r = 0.26): v
 function tappoort(p: THREE.Object3D, g: { c0: number; c1: number; r0: number; r1: number }, snow: boolean): void {
   const house = TOWN.buildings.find((b) => b.name === TAPSTRAAT.gateHouse);
   const floors = house?.floors ?? 3;
-  const roofTone: PaletteName = snow ? 'white' : ((house?.roof as PaletteName | undefined) ?? 'dusk');
+  const roofTone: Tone = snow ? 'white' : tileTone(roofHue(house?.roof ?? 'slate'));
   const x0 = g.c0 + 0.08, x1 = g.c1 + 1 - 0.02;
   const z0 = g.r0 - 0.2, z1 = g.r1 + 1;
   const w = x1 - x0, d = z1 - z0, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
@@ -89,7 +90,7 @@ function buitenweg(p: THREE.Object3D, snow: boolean): void {
   const shed: [number, number] = [pts[2]![0] - 2.6, (pts[2]![1] + end[1]) / 2];
   shell(p, 2, 1.3, 1.5, tint('oak', 'walnut', 0.3), shed[0], 0, shed[1]);
   plate(p, 0.7, 1, 'walnut', shed[0], 0, shed[1] + 0.755);
-  poly(p, snow ? 'white' : 'clay', [[shed[0] - 1.15, 1.3, shed[1] + 0.9], [shed[0] + 1.15, 1.3, shed[1] + 0.9], [shed[0] + 1.15, 1.85, shed[1] - 0.9], [shed[0] - 1.15, 1.85, shed[1] - 0.9]], [0, 1, 1]);
+  poly(p, snow ? 'white' : tileTone('brown'), [[shed[0] - 1.15, 1.3, shed[1] + 0.9], [shed[0] + 1.15, 1.3, shed[1] + 0.9], [shed[0] + 1.15, 1.85, shed[1] - 0.9], [shed[0] - 1.15, 1.85, shed[1] - 0.9]], [0, 1, 1]);
   // THE LAND BRIDGE (W8 opens it) and the roadblock past it, in the road's own frame (local +x = along the last leg, +z = its right side).
   const g = new THREE.Group();
   g.position.set(end[0], 0, end[1]);

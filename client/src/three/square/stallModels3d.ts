@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { barGeometry, metalMaterial } from '../models/metals3d.ts';
 import { STALL_W, type StallId } from '@pixel-hotel/shared';
 import { painted } from '../nature/paint3d.ts';
+import { tileTone } from './roofTone.ts';
 import { boxFaces, disc, plate, poly, tube, type Tone } from './townPieces3d.ts';
 import { ANVIL, FIRE, MOUTH } from './stallMarks.ts';
 import { roofLook, type RoofLook } from './stallRoofs3d.ts';
@@ -65,15 +66,11 @@ function snowSlope(t: T, x0: number, x1: number, z0: number, y0: number, s: 1 | 
 }
 const GREEN = shade('#587c4a');
 const RED = shade('#9a4240');
-const RED_D = shade('#7f3535');
 const VAT = shade('#b8763f');
 const VAT_D = shade('#a56736');
-const SLATE = shade('#66718a');
 const PLUM = shade('#6b4560');
 const PLUM_D = shade('#573850');
 const NAVY = shade('#3c5478');
-const NAVY_D = shade('#2c3f5e');
-const NAVY_L = shade('#52708f');
 const FORGE = shade('#8f9399');
 const FORGE_L = shade('#b5b2ae');
 const FORGE_M = shade('#9da1a6');
@@ -90,11 +87,9 @@ const COAL_HOT = shade('#c8432a');
 const TEAL = shade('#4b827a');
 const TEAL_D = shade('#3e6e68');
 const GOLD = shade('#c29a4c');
-const GOLD_L = shade('#d3b16c');
 const GOLD_D = shade('#99743a');
 const SKY = shade('#6a93ab');
 const SKY_D = shade('#577f98');
-const RUST = shade('#b1643f');
 const RUST_D = shade('#975233');
 const ROSE = shade('#a5645c');
 const ROSE_D = shade('#8a4a48');
@@ -245,7 +240,7 @@ export const STALL_MODELS: Readonly<Record<StallId, StallModel>> = {
       const xs = steps(7, -0.18, W + 0.18);
       const sag = (x: number): number => -0.15 * (1 - ((x - 1.5) / 1.68) ** 2);
       const rows = pulled([[-0.3, 2.34], [0.0, 2.6], [0.42, 3.04], [0.85, 2.66], [EDGE, 2.38]], xs, sag);
-      const c = (i: number): Tone => (i % 2 ? CLOTH : GREEN);
+      const c = (i: number): Tone => (i % 2 ? CLOTH : tileTone('moss'));
       skin(t, rows, (_r, i) => c(i), MID);
       lobes(t, rows[0]!, 0.24, c, MID);
       lobes(t, rows[4]!, 0.24, c, MID);
@@ -302,7 +297,7 @@ export const STALL_MODELS: Readonly<Record<StallId, StallModel>> = {
     ...badge(),
     build(t) {
       const xs = steps(9, -0.2, W + 0.2);
-      const tone = (_r: number, i: number): Tone => (i % 2 ? RED : RED_D);
+      const tone = (_r: number, i: number): Tone => tileTone('brown', i % 2 ? 0 : 0.14);
       const slopes: V3[][] = pulled([[-0.32, 2.2], [0.55, GABLE_RISE + 0.1], [EDGE + 0.05, 2.2]], xs);
       for (const k of [0, 1]) skin(t, [slopes[k]!, slopes[k + 1]!], tone, MID, 'planks');
       for (const k of [0, 2]) lobes(t, slopes[k]!, 0.09, (i) => tone(0, i + 1), MID, true);
@@ -366,7 +361,7 @@ export const STALL_MODELS: Readonly<Record<StallId, StallModel>> = {
         return [x, 2.18 + Math.sin(a) * R(x) * f * 1.06, 0.6 + Math.cos(a) * R(x) * f];
       };
       const rows = Array.from({ length: n + 1 }, (_, k) => xs.map((x) => arc(x, k)));
-      for (let k = 0; k < n; k++) skin(t, [rows[k]!, rows[k + 1]!], () => (k % 2 ? VAT : VAT_D), [1.5, 2.1, 0.6]);
+      for (let k = 0; k < n; k++) skin(t, [rows[k]!, rows[k + 1]!], () => tileTone('brown', k % 2 ? 0 : 0.12), [1.5, 2.1, 0.6]);
       for (const x of [0.34, 1.5, 2.66]) skin(t, Array.from({ length: n + 1 }, (_, k) => [arc(x - 0.09, k, 1.035), arc(x + 0.09, k, 1.035)]), () => IRON, [1.5, 2.1, 0.6]);
       // The two heads, set back a little inside a pale rim.
       for (const [x, s] of [[-0.32, -1], [W + 0.32, 1]] as const) {
@@ -424,14 +419,14 @@ export const STALL_MODELS: Readonly<Record<StallId, StallModel>> = {
           const xs = steps(6, -e, W + e).map((x, i) => (i === 0 || i === 6 ? x : x + (k % 2) * 0.22 - 0.11));
           const lift = 0.09;
           for (let i = 0; i < 6; i++) {
-            const c = [SLATE, shade('#717c95'), shade('#5d6881')][(i + k * 2 + (s > 0 ? 1 : 0)) % 3]!;
+            const c = [tileTone('slate'), tileTone('slate', -0.07), tileTone('slate', 0.1)][(i + k * 2 + (s > 0 ? 1 : 0)) % 3]!;
             const [a, b] = [xs[i]!, xs[i + 1]!];
             poly(t, c, [[a, y(u0) + 0.02, z(u0)], [b, y(u0) + 0.02, z(u0)], [b, y(u1) + lift, z(u1)], [a, y(u1) + lift, z(u1)]], [0, 1, s]);
           }
-          poly(t, shade('#4b546d'), [[-e, y(u1) + lift, z(u1)], [W + e, y(u1) + lift, z(u1)], [W + e, y(u1) - 0.02, z(u1)], [-e, y(u1) - 0.02, z(u1)]], [0, 0, s]);
-          for (const [x, o] of [[-e, -1], [W + e, 1]] as const) poly(t, shade('#4b546d'), [[x, y(u0) + 0.02, z(u0)], [x, y(u1) + lift, z(u1)], [x, y(u1) - 0.05, z(u1)], [x, y(u0) - 0.12, z(u0)]], [o, 0, 0]);
+          poly(t, tileTone('slate', 0.3), [[-e, y(u1) + lift, z(u1)], [W + e, y(u1) + lift, z(u1)], [W + e, y(u1) - 0.02, z(u1)], [-e, y(u1) - 0.02, z(u1)]], [0, 0, s]);
+          for (const [x, o] of [[-e, -1], [W + e, 1]] as const) poly(t, tileTone('slate', 0.3), [[x, y(u0) + 0.02, z(u0)], [x, y(u1) + lift, z(u1)], [x, y(u1) - 0.05, z(u1)], [x, y(u0) - 0.12, z(u0)]], [o, 0, 0]);
         }
-      for (let i = 0; i < 5; i++) chunk(t, 0.68, 0.17, 0.3, i % 2 ? SLATE : shade('#717c95'), 0.12 + i * 0.69, 2.98 + (i % 2) * 0.012, 0.58);
+      for (let i = 0; i < 5; i++) chunk(t, 0.68, 0.17, 0.3, tileTone('slate', i % 2 ? 0 : -0.07), 0.12 + i * 0.69, 2.98 + (i % 2) * 0.012, 0.58);
       truss(t, 2.95, 0.12, 2.88, 0.58);
     },
     body(t) {
@@ -481,8 +476,8 @@ export const STALL_MODELS: Readonly<Record<StallId, StallModel>> = {
       const tip: V3 = [2.42, 3.42, 0.56];
       rows.push(rows[6]!.map(() => tip));
       const mid = (r: number): V3 => [0, 1, 2].map((k) => (rows[r]!.slice(1).reduce((s, p) => s + p[k]!, 0) + rows[r + 1]!.slice(1).reduce((s, p) => s + p[k]!, 0)) / (2 * n)) as V3;
-      skin(t, rows, (r, c) => (r === 2 ? GOLD : r < 2 && c % 2 ? PLUM_D : PLUM), (r) => (r < 2 ? C : mid(r)));
-      lobes(t, eave, 0.2, (i) => (i % 2 ? PLUM_D : PLUM), C);
+      skin(t, rows, (r, c) => (r === 2 ? CLOTH : tileTone('brick', r < 2 && c % 2 ? 0.14 : 0)), (r) => (r < 2 ? C : mid(r)));
+      lobes(t, eave, 0.2, (i) => (i % 2 ? CLOTH : tileTone('brick')), C);
       stick(t, 0.035, 0.16, 0.035, GOLD, tip[0], tip[1] - 0.14, tip[2]);
       lump(t, 0.09, GOLD, tip[0], tip[1] - 0.18, tip[2]);
       round(t, 0.05, 0.12, 0.24, GOLD_D, tip[0], tip[1] - 0.46, tip[2], 6);
@@ -549,22 +544,22 @@ export const STALL_MODELS: Readonly<Record<StallId, StallModel>> = {
       const lo = box4(-0.34, W + 0.34, -0.36, EDGE + 0.06, 2.3);
       const hi = box4(0.72, 2.28, 0.36, 0.8, 2.92);
       // Flat sides with crisp corners: each side is a sheet of its own.
-      for (const [a, b] of [[0, 4], [4, 6], [6, 10], [10, 12]] as const) skin(t, [lo.slice(a, b + 1), hi.slice(a, b + 1)], () => NAVY, MID);
+      for (const [a, b] of [[0, 4], [4, 6], [6, 10], [10, 12]] as const) skin(t, [lo.slice(a, b + 1), hi.slice(a, b + 1)], () => tileTone('slate'), MID, 'planks');
       // The seams between the boards (a thin dark line, a hair above the roof) and a pale batten on the four hips.
       for (let i = 0; i < 12; i++) {
         const hip = i === 0 || i === 4 || i === 6 || i === 10;
         const [a, b] = [lo[i]!, hi[i]!];
         if (hip) {
-          beam(t, [a[0], a[1] + 0.01, a[2]], [b[0], b[1] + 0.01, b[2]], 0.09, NAVY_L);
+          beam(t, [a[0], a[1] + 0.01, a[2]], [b[0], b[1] + 0.01, b[2]], 0.09, tileTone('slate', 0.25));
           continue;
         }
         const wide = 0.025;
         const [dx, dz] = i < 4 || (i > 6 && i < 10) ? [wide, 0] : [0, wide];
         const up = (p: V3, s: number): V3 => [p[0] + dx * s, p[1] + 0.014, p[2] + dz * s];
-        poly(t, NAVY_D, [up(a, -1), up(a, 1), up(b, 1), up(b, -1)], [0, 1, 0]);
+        poly(t, tileTone('slate', 0.4), [up(a, -1), up(a, 1), up(b, 1), up(b, -1)], [0, 1, 0]);
       }
-      lobes(t, lo, 0.15, () => NAVY_L, MID, true);
-      chunk(t, 1.72, 0.15, 0.58, NAVY_L, 1.5, 2.87, 0.58, 0.05);
+      lobes(t, lo, 0.15, () => tileTone('slate', 0.12), MID, true);
+      chunk(t, 1.72, 0.15, 0.58, tileTone('slate', 0.25), 1.5, 2.87, 0.58, 0.05);
     },
     body(t) {
       frame(t, { counter: [1.0, 2.12] });
@@ -631,11 +626,11 @@ export const STALL_MODELS: Readonly<Record<StallId, StallModel>> = {
     build(t) {
       const p: [number, number][] = [[-0.42, 2.34], [-0.08, 2.62], [0.28, 3.1], [0.56, 3.34], [1.1, 3.04], [1.8, 2.72], [2.6, 2.46], [W + 0.42, 2.38]];
       const rows = p.map(([x, y]) => [-0.34, 0.27, 0.88, EDGE + 0.02].map((z) => [x, y, z] as V3));
-      skin(t, rows, (_r, c) => (c % 2 ? TEAL_D : TEAL), [1.2, 1.8, 0.58]);
+      skin(t, rows, (_r, c) => tileTone('moss', c % 2 ? 0.14 : 0), [1.2, 1.8, 0.58], 'planks');
       for (const [z, s] of [[EDGE + 0.02, 1], [-0.34, -1]] as const) {
         for (let i = 0; i + 1 < p.length; i++) {
           const [[x0, y0], [x1, y1]] = [p[i]!, p[i + 1]!];
-          poly(t, TEAL_D, [[x0, y0, z], [x1, y1, z], [x1, y1 - 0.13, z], [x0, y0 - 0.13, z]], [0, 0, s]);
+          poly(t, tileTone('moss', 0.25), [[x0, y0, z], [x1, y1, z], [x1, y1 - 0.13, z], [x0, y0 - 0.13, z]], [0, 0, s]);
           // The boarded gable under it.
           const g = z - s * 0.16;
           if (i > 0 && i < 6) poly(t, i % 2 ? WOOD : shade('#84614a'), [[x0, y0 - 0.02, g], [x1, y1 - 0.02, g], [x1, 2.2, g], [x0, 2.2, g]], [0, 0, s]);
@@ -752,8 +747,8 @@ export const STALL_MODELS: Readonly<Record<StallId, StallModel>> = {
       const xs = [-0.34, 0.02, 0.76, 1.5, 2.24, 2.98, W + 0.34];
       const dy = (x: number): number => 0.1 * Math.abs((x - 1.5) / 1.5) ** 2 - (Math.abs(x - 1.5) > 1.7 ? 0.36 : 0);
       const rows = pulled(prof, xs, dy);
-      skin(t, rows, (_r, c) => (c % 2 ? GOLD_L : GOLD), MID);
-      for (const k of [0, 5]) lobes(t, rows[k]!, 0.1, () => GOLD_D, MID, true);
+      skin(t, rows, (_r, c) => (c % 2 ? CLOTH : tileTone('brown')), MID);
+      for (const k of [0, 5]) lobes(t, rows[k]!, 0.1, () => tileTone('brown', 0.14), MID, true);
     },
     body(t) {
       frame(t);
@@ -802,10 +797,10 @@ export const STALL_MODELS: Readonly<Record<StallId, StallModel>> = {
         xs.map((x) => [x, rod(x) - 0.3, 0.9]),
         xs.map((x) => [x, 2.34 + wave(x), EDGE]),
       ];
-      skin(t, rows, (_r, c) => (c % 2 ? SKY : SKY_D), MID);
+      skin(t, rows, (_r, c) => (c % 2 ? CLOTH : tileTone('slate')), MID);
       for (const k of [0, 4]) {
-        lobes(t, rows[k]!, 0.12, (i) => (i % 2 ? SKY : SKY_D), MID, true);
-        lobes(t, rows[k]!.map(([x, y, z]) => [x, y - 0.12, z]), 0.09, () => CLOTH, MID, true);
+        lobes(t, rows[k]!, 0.12, (i) => (i % 2 ? CLOTH : tileTone('slate')), MID, true);
+        lobes(t, rows[k]!.map(([x, y, z]) => [x, y - 0.12, z]), 0.09, () => tileTone('slate', 0.12), MID, true);
       }
       // The tall post, the bent beam and the loops that carry the cloth.
       stick(t, 0.2, 1.24, 0.2, WOOD, -0.14, 2.2, 0.4);
@@ -870,8 +865,8 @@ export const STALL_MODELS: Readonly<Record<StallId, StallModel>> = {
         return [...p, p[0]!];
       };
       const rows = [sq(1.78, 0.94, 2.38, 0.1), sq(1.14, 0.6, 2.62), sq(0.6, 0.34, 2.98), sq(0.22, 0.15, 3.48)];
-      for (let s = 0; s < 4; s++) skin(t, rows.map((r) => r.slice(s * 2, s * 2 + 3)), (_r, c) => (c ? RUST : RUST_D), [1.5, 1.6, 0.56]);
-      lobes(t, rows[0]!, 0.13, (i) => (i % 2 ? RUST_D : RUST), [1.5, 1.6, 0.56], true);
+      for (let s = 0; s < 4; s++) skin(t, rows.map((r) => r.slice(s * 2, s * 2 + 3)), (_r, c) => (c ? CLOTH : tileTone('brick')), [1.5, 1.6, 0.56]);
+      lobes(t, rows[0]!, 0.13, (i) => (i % 2 ? CLOTH : tileTone('brick')), [1.5, 1.6, 0.56], true);
       round(t, 0.2, 0.26, 0.2, WOOD_L, 1.5, 3.44, 0.56);
     },
     body(t) {
@@ -936,8 +931,8 @@ export const STALL_MODELS: Readonly<Record<StallId, StallModel>> = {
       const rows = [eave, ring(n, 1.5, 0.56, 1.0, 0.56, 2.66, 0.1), ring(n, 1.5, 0.56, 0.42, 0.28, 3.06), ring(n, 1.5, 0.56, 0.1, 0.09, 3.42)];
       const flax = [shade('#d2c09a'), shade('#c8b48c'), shade('#d8c8a6')] as const;
       const patch = shade('#a98c68');
-      skin(t, rows, (r, i) => (r === 0 ? ROSE_D : (r === 1 && i % 7 === 2) || (r === 2 && i === 12) ? patch : flax[(i * 2 + r) % 3]!), C);
-      lobes(t, eave, 0.25, (i) => (i % 5 === 3 ? flax[1] : ROSE_D), C);
+      skin(t, rows, (r, i) => (r === 0 ? tileTone('moss') : (r === 1 && i % 7 === 2) || (r === 2 && i === 12) ? patch : flax[(i * 2 + r) % 3]!), C);
+      lobes(t, eave, 0.25, (i) => (i % 2 ? flax[1] : tileTone('moss')), C);
       round(t, 0.09, 0.13, 0.12, WOOD, 1.5, 3.4, 0.56);
       lump(t, 0.16, WOOD_L, 1.5, 3.62, 0.56);
       // The pennant on its own pole behind the right post.
@@ -946,8 +941,8 @@ export const STALL_MODELS: Readonly<Record<StallId, StallModel>> = {
       lying(t, 0.045, 0.6, WOOD, 3.38, 3.2, 0.12, 'x', 5, WOOD_L);
       for (const s of [1, -1]) {
         const z = 0.12 + s * 0.012;
-        poly(t, ROSE_D, [[3.22, 3.18, z], [3.62, 3.18, z], [3.62, 2.56, z], [3.42, 2.7, z]], [0, 0, s]);
-        poly(t, ROSE_D, [[3.22, 3.18, z], [3.42, 2.7, z], [3.22, 2.56, z]], [0, 0, s]);
+        poly(t, tileTone('moss'), [[3.22, 3.18, z], [3.62, 3.18, z], [3.62, 2.56, z], [3.42, 2.7, z]], [0, 0, s]);
+        poly(t, tileTone('moss'), [[3.22, 3.18, z], [3.42, 2.7, z], [3.22, 2.56, z]], [0, 0, s]);
         poly(t, CLOTH, [[3.22, 3.06, z + s * 0.006], [3.62, 3.06, z + s * 0.006], [3.62, 2.98, z + s * 0.006], [3.22, 2.98, z + s * 0.006]], [0, 0, s]);
       }
     },

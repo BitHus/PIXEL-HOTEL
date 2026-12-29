@@ -10,14 +10,15 @@ import { addSoup } from '../nature/plants3d.ts';
 import { leafDome, leafTone, type Soup } from '../nature/foliage.ts';
 import { BLUE, PALE, pole, RED, rnd, SAIL, sheet, SNOW, SNOW_D, TIMBER, TIMBER_L } from '../beach/beachKit3d.ts';
 import { block, chunk, IRON, lid, shade, STONE, STONE_D, stick, type T, type V3 } from './stallKit3d.ts';
+import { tileTone } from './roofTone.ts';
 import { gableSnow, ringSnow } from './snowCap3d.ts';
 import { bakeHide } from './squareBake.ts';
 import { boxFaces, plate, poly, type Tone } from './townPieces3d.ts';
 
 const TAU = Math.PI * 2;
 const LIME = shade('#ebe7df');
-const SLATE = shade('#4d7199');
-const SLATE_D = shade('#3a5474');
+const SLATE = tileTone('slate');
+const SLATE_D = tileTone('slate', 0.3);
 const GREYWOOD = shade('#8d7d70');
 const EARTH = shade('#7b5a49');
 const EARTH_D = shade('#6a4c40');
@@ -170,7 +171,7 @@ export function boathouse(p: T, snow: boolean): void {
       const last = i === courses - 1;
       const [xa, xb] = [wide(u0), wide(u1) + 0.02];
       const [y0, y1] = [roofY(u0) + 0.02, roofY(u1) + 0.12];
-      const tone = i % 2 ? SLATE : shade('#567ba4');
+      const tone = i % 2 ? SLATE : tileTone('slate', -0.08);
       painted(poly(g, tone, [[-xa, y0, s * u0], [xa, y0, s * u0], [xb, y1, s * u1], [-xb, y1, s * u1]], [0, 1, s]), 'tiles');
       const n = last ? 8 : 1;
       for (let k = 0; k < n; k++) {

@@ -8,9 +8,9 @@
 // Original code-built art, Endesga palette names only. No rules here.
 import * as THREE from 'three';
 import { type ChimneyKind, type FacadeLook, type PaletteName } from '@pixel-hotel/shared';
-import { hex, mat } from '../kit.ts';
 import { painted } from '../nature/paint3d.ts';
 import { gableSnow, type GableSnow, pillow, SNOW_NOTCH } from './snowCap3d.ts';
+import { roofPat, tileTone } from './roofTone.ts';
 import { boxFaces, cone, plate, poly, shell, tint, tube, type Tone } from './townPieces3d.ts';
 
 /** The shape of a house in its own frame (townHouses3d.ts dims). */
@@ -65,22 +65,6 @@ export function roofAt(h: HouseDims, y: number): number {
   return a;
 }
 
-/** 24 DEC (the town building sheet): FIRED CLAY, not paint. The bright red and orange tile names of the town data come out as brick and terracotta;
- * the slates, shingles and straw keep their colour. */
-const CLAY: Partial<Record<PaletteName, [PaletteName, PaletteName, number]>> = { crimson: ['crimson', 'oak', 0.4], red: ['rust', 'walnut', 0.22], rust: ['rust', 'oak', 0.62], walnut: ['walnut', 'oak', 0.3] };
-const fired = new Map<string, THREE.MeshStandardMaterial>();
-/** The tile colour of a roof name; `dark` = this much of the way to dark timber (the next course, the ridge, a lip), in the same hue. */
-export function tileTone(t: PaletteName, dark = 0): Tone {
-  const key = `${t}:${dark}`;
-  let m = fired.get(key);
-  if (!m) {
-    const [a, b, k] = CLAY[t] ?? [t, t, 0];
-    const c = new THREE.Color(hex(a)).lerp(new THREE.Color(hex(b)), k).lerp(new THREE.Color(hex('outline')), dark);
-    m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 });
-    fired.set(key, m);
-  }
-  return m;
-}
 /** Barge boards, fascias and ridge beams: brown timber on every roof. */
 const boardTone = (look: FacadeLook): Tone => (look.tavern ? look.ridge : look.timber === 'outline' ? tint('outline', 'walnut', 0.5) : tint('walnut', 'oak', 0.25));
 
@@ -89,11 +73,11 @@ export const plasterOf = (look: FacadeLook): Tone => tint(look.plaster, look.was
 
 /** One slope in the roof frame (ridge along x at z 0, falling toward z = s * run). `yAt(u)` = the slope's height u from the ridge. */
 function slope(r: THREE.Object3D, len: number, run: number, yAt: (u: number) => number, s: 1 | -1, look: FacadeLook, seed: number, snow: boolean, edge: Tone): void {
-  const [t0, t1] = look.tiles;
-  const shades: Tone[] = look.tavern ? [mat(t0), tint(t0, t1, 0.28), mat(t0), tint(t0, t1, 0.55)] : [tileTone(t0), tileTone(t0, 0.1), tileTone(t0), tileTone(t0, 0.18)];
-  const lipTone = look.tavern ? tint(t0, 'outline', 0.5) : tileTone(t0, 0.6);
+  const t0 = look.roof;
+  const shades: Tone[] = [tileTone(t0), tileTone(t0, 0.1), tileTone(t0), tileTone(t0, 0.18)];
+  const lipTone = tileTone(t0, 0.6);
   // 22 DEC: the painted pattern (nature/paint3d.ts) draws the tiles, so a slope needs fewer, wider courses.
-  const pat = look.tiles[0] === 'sand' ? 'thatch' : 'tiles';
+  const pat = roofPat(look.roofPattern);
   const n = Math.max(3, Math.min(5, Math.round(run / 0.5)));
   const x0 = -len / 2;
   const x1 = len / 2;
@@ -134,7 +118,7 @@ export function roof(p: THREE.Object3D, h: HouseDims, look: FacadeLook, seed: nu
   r.position.set(0, 0, h.jut / 2);
   const yAt = (u: number): number => roofY(h, u);
   const edge = boardTone(look);
-  const cap: Tone = look.tavern ? look.ridge : tileTone(look.tiles[0], 0.4);
+  const cap: Tone = tileTone(look.roof, 0.4);
   slope(r, len, h.half, yAt, 1, look, seed, snow, edge);
   slope(r, len, h.half, yAt, -1, look, seed + 1, snow, edge);
   if (snow) gableSnow(r, { len: len + 0.02, run: h.half, yAt: (u) => yAt(u) + BASE + LIP, seed, small: far });
@@ -191,14 +175,14 @@ export function dormer(p: THREE.Object3D, h: HouseDims, look: FacadeLook, x: num
   plate(p, 0.44, 0.42, look.timber, x, base + 0.1, front + 0.006);
   plate(p, 0.34, 0.33, 'navy', x, base + 0.14, front + 0.012);
   plate(p, 0.04, 0.33, look.timber, x, base + 0.14, front + 0.016);
-  const t = tileTone(look.tiles[0]);
+  const t = tileTone(look.roof);
   const peak = base + 0.95;
   const eaveY = base + 0.6;
   const zf = front + 0.08;
   // 24 DEC: each slope ends in the VALLEY where it meets the big roof (they stuck out on the far side of the ridge).
   const zAt = (y: number): number => h.jut / 2 + roofAt(h, y) - 0.05;
   for (const s of [-1, 1] as const) {
-    painted(poly(p, t, [[x, peak, zf], [x, peak, zAt(peak)], [x + s * 0.46, eaveY, zAt(eaveY)], [x + s * 0.46, eaveY, zf]], [s, 1, 0]), look.tiles[0] === 'sand' ? 'thatch' : 'tiles');
+    painted(poly(p, t, [[x, peak, zf], [x, peak, zAt(peak)], [x + s * 0.46, eaveY, zAt(eaveY)], [x + s * 0.46, eaveY, zf]], [s, 1, 0]), roofPat(look.roofPattern));
     poly(p, look.timber, [[x, peak + 0.03, zf + 0.01], [x + s * 0.48, eaveY + 0.02, zf + 0.01], [x + s * 0.48, eaveY - 0.08, zf + 0.01], [x, peak - 0.09, zf + 0.01]], [0, 0, 1]);
   }
   if (snow) littleSnow(p, x, zf + 0.03, zAt(peak), 0.46, peak, eaveY);

@@ -11,7 +11,8 @@ import { painted } from '../nature/paint3d.ts';
 import { gableSnow, pillow, ringSnow, spire } from './snowCap3d.ts';
 import { backLife } from './townBacks3d.ts';
 import { pictureOf, pictureWindow } from './townPictures3d.ts';
-import { chimney, chimneyLocal, littleSnow, plasterOf, roof, tileTone, type HouseDims } from './townRoofs3d.ts';
+import { roofPat, tileTone } from './roofTone.ts';
+import { chimney, chimneyLocal, littleSnow, plasterOf, roof, type HouseDims } from './townRoofs3d.ts';
 import { boxFaces, cone, disc, leaf, openBox, plate, poly, shell, STRAW, tint, tube, wallLantern, type Tone } from './townPieces3d.ts';
 
 type P = THREE.Object3D;
@@ -69,10 +70,8 @@ function walls(g: P, h: HouseDims, body: Tone, pat: 'plaster' | 'stone' | 'plank
 /** A hipped BELL-CAST roof in two layers, thick at the eave: thatch or tiles. */
 function bellRoof(g: P, b: TownBuilding, h: HouseDims, look: FacadeLook, snow: boolean): void {
   const { W, D, wallH, ridgeY } = h;
-  const thatch = b.roof === 'thatch';
-  const pat = thatch ? 'thatch' : 'tiles';
-  const [t0, t1] = look.tiles;
-  const [a, c, under] = thatch || t0 === 'navy' ? [tint(t0, t1, 0.15), tint(t0, t1, 0.6), tint(t0, 'walnut', 0.35)] : [tileTone(t0), tileTone(t0, 0.1), tileTone(t0, 0.5)];
+  const pat = roofPat(look.roofPattern);
+  const [a, c, under] = [tileTone(look.roof), tileTone(look.roof, 0.1), tileTone(look.roof, 0.5)];
   const [ex, ez] = [W / 2 + 0.34, D / 2 + 0.34];
   const along = W >= D;
   const hip = Math.min(ex, ez) * 0.72;
@@ -94,7 +93,7 @@ function bellRoof(g: P, b: TownBuilding, h: HouseDims, look: FacadeLook, snow: b
     const dy = i === 0 ? 0.1 : 0.17;
     for (let s = 0; s < 4; s++) {
       const [p0, p1] = [e[s]!, e[(s + 1) % 4]!];
-      painted(poly(g, under, [p0, p1, [p1[0], p1[1] - dy, p1[2]], [p0[0], p0[1] - dy, p0[2]]], outs[s]!), thatch ? 'thatch' : 'planks');
+      painted(poly(g, under, [p0, p1, [p1[0], p1[1] - dy, p1[2]], [p0[0], p0[1] - dy, p0[2]]], outs[s]!), 'planks');
     }
   });
   if (snow) {
@@ -169,7 +168,7 @@ function cornerShop(g: P, b: TownBuilding, h: HouseDims, look: FacadeLook, snow:
   const zf = D / 2 + 0.56;
   const [peak, low, half] = [2.16, 1.36, 0.82];
   for (const s of [-1, 1] as const) {
-    painted(poly(g, tint(look.tiles[0], look.tiles[1], 0.3), [[px, peak, zf], [px, peak, 0.55], [px + s * half, low, 0.9], [px + s * half, low, zf]], [s, 1, 0]), 'tiles');
+    painted(poly(g, tileTone(look.roof, 0.05), [[px, peak, zf], [px, peak, 0.55], [px + s * half, low, 0.9], [px + s * half, low, zf]], [s, 1, 0]), 'tiles');
     poly(g, wood, [[px, peak + 0.05, zf + 0.01], [px + s * half, low + 0.05, zf + 0.01], [px + s * half, low - 0.13, zf + 0.01], [px, peak - 0.18, zf + 0.01]], [0, 0, 1]);
     poly(g, wood, [[px + s * half, low + 0.05, zf + 0.01], [px + s * half, low + 0.05, D / 2], [px + s * half, low - 0.13, D / 2], [px + s * half, low - 0.13, zf + 0.01]], [s, 0, 0]);
     boxFaces(g, 0.15, low - 0.1, 0.15, wood, px + s * 0.62, 0.2, zf - 0.14, [0, 1, 4, 5]);
@@ -231,9 +230,8 @@ function barn(g: P, h: HouseDims, look: FacadeLook, snow: boolean): void {
   const [len, half] = h.ridge === 'x' ? [W + 0.36, D / 2 + 0.32] : [D + 0.36, W / 2 + 0.32];
   const rise = ridgeY - wallH;
   const prof: [number, number][] = [[0, ridgeY], [half * 0.56, wallH + rise * 0.66], [half, wallH - 0.12]];
-  const [t0, t1] = look.tiles;
-  const pat = look.tiles[0] === 'sand' ? 'thatch' : 'tiles';
-  const tones: Tone[] = [tint(t0, t1, 0.1), tint(t0, t1, 0.5)];
+  const pat = roofPat(look.roofPattern);
+  const tones: Tone[] = [tileTone(look.roof), tileTone(look.roof, 0.1)];
   for (const s of [1, -1] as const)
     for (let i = 0; i < 2; i++) {
       const [[u0, y0], [u1, y1]] = [prof[i]!, prof[i + 1]!];
@@ -298,7 +296,7 @@ function windmill(g: P, h: HouseDims, look: FacadeLook, snow: boolean): void {
   for (const [y, k] of [[0.95, 0.95], [2.35, 0.795]] as const) tower(R * k, R * k, y - 0.06, y + 0.06, 'walnut', 'none');
   // The cap: a shingled dome with a finial, looking the way of the front.
   tower(R * 0.72, R * 0.7, 3.8, 4.0, 'walnut', 'planks');
-  const cap = tileTone('crimson');
+  const cap = tileTone('brick');
   tower(R * 0.8, R * 0.5, 3.98, 4.72, cap, 'tiles');
   if (snow) ringSnow(g, { sides: 8, seed: 5, mid: 0.6, thick: 0.18, at: (t, k) => { const [r, y] = k < 0.62 ? [(R * 0.5 * k) / 0.62, 5.3 - (0.58 * k) / 0.62] : [R * 0.5 + (R * 0.3 * (k - 0.62)) / 0.38, 4.72 - (0.74 * (k - 0.62)) / 0.38]; const a = t * Math.PI * 2 + Math.PI / 8; return [Math.sin(a) * r, y, Math.cos(a) * r]; } });
   else tower(R * 0.5, 0.02, 4.72, 5.3, cap, 'tiles');
@@ -375,7 +373,7 @@ function chapel(g: P, h: HouseDims, look: FacadeLook, seed: number, snow: boolea
   painted(shell(g, 0.62, 0.4, 0.62, 'silver', 0, ty, tz), 'stone');
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) shell(g, 0.12, 0.5, 0.12, 'walnut', sx * 0.23, ty + 0.4, tz + sz * 0.23);
   tube(g, 0.08, 0.16, 0.24, 'gold', 0, ty + 0.52, tz, 7);
-  painted(cone(g, 0.56, 1.0, 'dusk', 0, ty + 0.88, tz, 4), 'tiles');
+  painted(cone(g, 0.56, 1.0, tileTone('slate'), 0, ty + 0.88, tz, 4), 'tiles');
   if (snow) ringSnow(g, { sides: 4, seed: 3, thick: 0.09, tip: 0.86, notch: 0.6, at: spire(0, tz, 0.56, ty + 0.88, ty + 1.88, 4, Math.PI / 4) });
   cone(g, 0.06, 0.3, 'gold', 0, ty + 1.8, tz);
 }

@@ -3,6 +3,7 @@
 // few meshes that are culled apart, and get one material that knows three things: the lit panes, midwinter's snow and the sinking castle side.
 // Until the file is in, a plain stone stand-in keeps the north closed. Looks only, no rules here.
 import * as THREE from 'three';
+import { ROOF_HUES, type RoofHue } from '@pixel-hotel/shared';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { retryDownload } from '../models/retryDownload.ts';
 import { cutShadow, painted } from '../nature/paint3d.ts';
@@ -59,31 +60,35 @@ export const castleShadow = cutShadow('vCutP.y > uCut', 'castle', fall);
 const kept = new Map<string, [THREE.MeshStandardMaterial, THREE.MeshStandardMaterial]>();
 /** The sinking walls' material and the foot's. The hotel beside the gate wears them too, with its own picture and `glow` = its door's light: GLSL that
  * may add to totalEmissiveRadiance (casC = the picture's colour, casPane = a lit pane, vCasP = the place in the town). */
-export function castleMaterials(map: THREE.Texture | null, snow: THREE.Color | null, glow = ''): [THREE.MeshStandardMaterial, THREE.MeshStandardMaterial] {
-  const key = `${snow ? 1 : 0}:${glow}`;
+export function castleMaterials(map: THREE.Texture | null, snow: THREE.Color | null, glow = '', roof: RoofHue = 'slate'): [THREE.MeshStandardMaterial, THREE.MeshStandardMaterial] {
+  const key = `${snow ? 1 : 0}:${roof}:${glow}`;
   let m = kept.get(key);
-  if (!m) kept.set(key, (m = [castleMaterial(map, fall, snow, glow), castleMaterial(map, { value: 99 }, snow, glow)]));
+  if (!m) kept.set(key, (m = [castleMaterial(map, fall, snow, glow, roof), castleMaterial(map, { value: 99 }, snow, glow, roof)]));
   return m;
 }
 
 /** The castle's material. `fall` = the height it is cut at now. Panes: the orange of a lit window burns by itself, as the houses' windows do. Snow lies on
  * every face that looks up; the edges of the rows of slate stay bare and show through a little. */
-function castleMaterial(map: THREE.Texture | null, fall: { value: number }, snow: THREE.Color | null, glow: string): THREE.MeshStandardMaterial {
+function castleMaterial(map: THREE.Texture | null, fall: { value: number }, snow: THREE.Color | null, glow: string, roof: RoofHue): THREE.MeshStandardMaterial {
   // Both sides: the backs are left out (northBacks.ts), so at the edge of the turn you meet the inside of the front wall, not a hole.
   const m = new THREE.MeshStandardMaterial({ map, roughness: 0.9, metalness: 0, side: THREE.DoubleSide });
   m.onBeforeCompile = (s) => {
     s.uniforms.uFall = fall;
     s.uniforms.uPane = panes;
+    s.uniforms.uRoof = { value: new THREE.Color(ROOF_HUES[roof]) };
     s.uniforms.uSnow = { value: snow ?? new THREE.Color() };
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vCasP;\nvarying vec3 vCasN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCasP = (modelMatrix * vec4(position, 1.0)).xyz;\nvCasN = mat3(modelMatrix) * normal;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vCasP;\nvarying vec3 vCasN;\nuniform float uFall;\nuniform float uPane;\nuniform vec3 uSnow;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vCasP;\nvarying vec3 vCasN;\nuniform float uFall;\nuniform float uPane;\nuniform vec3 uRoof;\nuniform vec3 uSnow;')
       .replace('#include <map_fragment>', `#include <map_fragment>
         if (vCasP.y > uFall) discard;
         vec3 casC = diffuseColor.rgb;
         float casPane = smoothstep(0.22, 0.4, casC.r) * smoothstep(0.05, 0.1, casC.g / max(casC.r, 0.001)) * (1.0 - smoothstep(0.07, 0.13, casC.b / max(casC.r, 0.001)));
+        // The roofs wear the town's own hue (shared config/roofs.ts): the picture's blue or teal slates keep only their light and dark.
+        float casRoof = smoothstep(1.4, 2.2, casC.b / max(casC.r, 0.004));
+        diffuseColor.rgb = mix(diffuseColor.rgb, uRoof * clamp(dot(casC, vec3(0.2126, 0.7152, 0.0722)) / 0.125, 0.3, 1.35), casRoof);
         ${snow ? `{
           vec3 face = normalize(cross(dFdx(vCasP), dFdy(vCasP))); // the face's own slope: the file's normals are rounded over the rows of slate
           float up = abs(face.y);
@@ -93,7 +98,7 @@ function castleMaterial(map: THREE.Texture | null, fall: { value: number }, snow
         }` : ''}`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += casC * casPane * uPane;\n' + glow);
   };
-  m.customProgramCacheKey = () => `castle1:${snow ? 1 : 0}:${glow}`;
+  m.customProgramCacheKey = () => `castle2:${snow ? 1 : 0}:${glow}`;
   return m;
 }
 

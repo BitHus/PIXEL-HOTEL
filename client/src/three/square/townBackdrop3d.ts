@@ -209,7 +209,7 @@ function sideTemplate(side: BackdropSide, w: number, h: number, exits: readonly 
     halls.forEach(([x, v, hw, hd], i) => {
       const b: TownBuilding = {
         typeId: `town_h_${hw}x${hd}`, col: Math.round(x - hw / 2), row: Math.round(-1.3 - v - hd / 2), w: hw, d: hd, floors: 1, front: 'down',
-        roof: i % 2 ? 'crimson' : 'slate', name: `Castle hall ${i}`, block: 'castle_yard',
+        roof: i % 2 ? 'moss' : 'slate', name: `Castle hall ${i}`, block: 'castle_yard',
       };
       houseFacade(t, b, facadeLook(b, OUTSKIRT_LOOK_INDEX + i), snow, true);
     });

@@ -8,7 +8,8 @@ import * as THREE from 'three';
 import type { FacadeLook } from '@pixel-hotel/shared';
 import { cone, disc, plate, poly, shell, tube, type Tone } from './townPieces3d.ts';
 import { ringSnow, spire as spireAt } from './snowCap3d.ts';
-import { littleSnow, plasterOf, roofAt, tileTone, type HouseDims } from './townRoofs3d.ts';
+import { tileTone } from './roofTone.ts';
+import { littleSnow, plasterOf, roofAt, type HouseDims } from './townRoofs3d.ts';
 import { painted } from '../nature/paint3d.ts';
 
 /** The highest point a crown may reach (the town test keeps every house under 7). */
@@ -51,7 +52,7 @@ function hall(p: THREE.Object3D, h: HouseDims, look: FacadeLook, snow: boolean):
   plate(p, 0.04, 0.22, 'outline', 0, cy - 0.02, zf + 0.008);
   plate(p, 0.17, 0.04, 'outline', 0.07, cy - 0.02, zf + 0.008);
   const tz = h.jut / 2;
-  belfry(p, 0, tz, 0.66, h.ridgeY - 0.2, Math.min(h.ridgeY + 0.75, CROWN_TOP - 1.0), 'slate', snow);
+  belfry(p, 0, tz, 0.66, h.ridgeY - 0.2, Math.min(h.ridgeY + 0.75, CROWN_TOP - 1.0), tileTone('slate'), snow);
   plate(p, 0.3, 0.1, 'gold', 0, CROWN_TOP - 0.24, tz, 'x+');
   banner(p, 0, h.wallH - 0.14, zf, 0.4, 0.86, 'crimson', look.timber);
 }
@@ -86,7 +87,7 @@ function guild(p: THREE.Object3D, h: HouseDims, look: FacadeLook, snow: boolean)
   const plaster = plasterOf(look);
   poly(p, plaster, [[-gw / 2, y0, zf], [gw / 2, y0, zf], [gw / 2, eaveY, zf], [-gw / 2, eaveY, zf]], [0, 0, 1]);
   poly(p, plaster, [[-gw / 2, eaveY, zf], [gw / 2, eaveY, zf], [0, peak, zf]], [0, 0, 1]);
-  const roofTone: Tone = tileTone(look.tiles[0]);
+  const roofTone: Tone = tileTone(look.roof);
   const zAt = (y: number): number => h.jut / 2 + roofAt(h, y) - 0.05;
   for (const s of [-1, 1] as const) {
     painted(poly(p, roofTone, [[0, peak + 0.06, zf + 0.14], [0, peak + 0.06, zAt(peak + 0.06)], [s * (gw / 2 + 0.16), eaveY - 0.06, zAt(eaveY - 0.06)], [s * (gw / 2 + 0.16), eaveY - 0.06, zf + 0.14]], [s, 1, 0]), 'tiles');

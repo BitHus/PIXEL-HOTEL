@@ -1,0 +1,1 @@
+- The town's roofs are one family now: slate blue, moss, brick and brown, all equally dark, in three patterns that come back; castle, Grand Hotel, well and market stalls join in.
