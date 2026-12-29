@@ -9,7 +9,7 @@ afterEach(() => {
   setStageView(null);
 });
 
-async function fixture(id: 'land' | 'workshop' | 'lake' = 'land', inGarden = false, extra: { used?: StageId[]; placeNow?: () => StageId | null; inTavern?: () => boolean; chestDue?: () => boolean; guideOn?: () => boolean; guideStepActive?: () => boolean } = {}) {
+async function fixture(id: 'land' | 'workshop' | 'lake' = 'land', inGarden = false, extra: { harvested?: () => boolean; used?: StageId[]; placeNow?: () => StageId | null; inTavern?: () => boolean; chestDue?: () => boolean; guideOn?: () => boolean; guideStepActive?: () => boolean } = {}) {
   class Node extends EventTarget {
     hidden = false;
     click() { this.dispatchEvent(new Event('click')); }
@@ -33,11 +33,11 @@ async function fixture(id: 'land' | 'workshop' | 'lake' = 'land', inGarden = fal
   let guests: Guest[] = [];
   const api = {
     getStaging: async () => ({staged:true, open:[id], used: extra.used ?? []}),
-    getTavern: vi.fn(async () => ({guests})),
-    getPlayer: async () => ({seen:{}}),
+    getTavern: vi.fn(async () => ({guests, renown: { renown: 20 }})),
+    getPlayer: async () => ({seen:{}, level: 1, wallet: { gems: 100 }}),
     onTavern(fn: typeof notify) { notify = fn; },
   };
-  const stage = setupStaging3d({api:api as unknown as GameAPI, ui:ui as unknown as HTMLElement, store, busy:()=>busy, clock:()=>42_000, ...extra});
+  const stage = setupStaging3d({api:api as unknown as GameAPI, ui:ui as unknown as HTMLElement, store, busy:()=>busy, clock:()=>42_000, harvested: () => true, ...extra});
   stage.tick(0);
   await new Promise(resolve => setTimeout(resolve, 0)); // allow the first tick's poll to finish
   stage.tick(1);
@@ -102,6 +102,21 @@ it('keeps a manual fold through panels and a manual reopen through the first act
   t.tips.dispatchEvent(new Event('click'));
   t.act('planted');
   expect(t.title.hidden).toBe(false);
+});
+
+it('waits for a successful harvest before introducing the park even without the guide', async () => {
+  const t = await fixture('lake', false, { harvested: () => false });
+  expect(t.card.hidden).toBe(true);
+  t.act('planted');
+  await t.stage.refresh();
+  t.stage.tick(2);
+  expect(t.title.textContent).toBe('');
+  t.act('harvested');
+  t.act('refused', false);
+  await t.stage.refresh();
+  t.stage.tick(3);
+  expect(t.title.textContent).toBe('The park');
+  expect(t.card.hidden).toBe(false);
 });
 
 it('keeps Town park off the crop beds and restores the unread card on return', async () => {
@@ -177,13 +192,13 @@ it('keeps quiet during a live order even if an earlier empty poll completes late
   t.update({phase:'enter'});
   expect(t.card.hidden).toBe(false);
   expect(t.api.getTavern).toHaveBeenCalledTimes(1);
-  let done!: (value: {guests:Guest[]}) => void;
+  let done!: (value: {guests:Guest[]; renown:{renown:number}}) => void;
   t.api.getTavern.mockImplementationOnce(() => new Promise(resolve => { done = resolve; }));
   const old = t.stage.refresh();
   await vi.waitFor(() => expect(done).toBeDefined());
   t.update({phase:'order',order:{item:'root_ale',price:5,coins:5}});
   expect(t.card.hidden).toBe(true);
-  done({guests:[]});
+  done({guests:[], renown:{renown:20}});
   await old;
   t.stage.tick(100);
   expect(t.card.hidden).toBe(true);
@@ -214,14 +229,14 @@ it('LOCKS SAY HOW FAR: the poll fills the renown and level; a step that only wai
   const t = await fixture();
   Object.assign(t.api, {
     getStaging: async () => ({ staged: true, open: ['land', 'lake', 'crypt', 'mine'], next: { id: 'worlds', renownLeft: 190, level: 1 } }),
-    getPlayer: async () => ({ seen: {}, level: 3 }),
+    getPlayer: async () => ({ seen: {}, wallet: { gems: 100 }, level: 3 }),
   });
   await t.stage.refresh();
   expect(stageLockLine('worlds')).toContain('120 of 310 renown');
   Object.assign(t.api, {
     getStaging: async () => ({ staged: true, open: ['land', 'lake', 'crypt'], next: { id: 'mine', renownLeft: 0, level: 3 } }),
     getTavern: async () => ({ guests: [], renown: { renown: 90 } }),
-    getPlayer: async () => ({ seen: {}, level: 2 }),
+    getPlayer: async () => ({ seen: {}, wallet: { gems: 100 }, level: 2 }),
   });
   await t.stage.refresh();
   expect(stageLockLine('mine')).toContain('Level 2 of 3');

@@ -6,6 +6,7 @@ import { HOUSE_RULES } from '@pixel-hotel/shared';
 import { PRIVACY_URL } from './deleteAccountFlow.ts';
 import { newTabLink } from './deleteAccountSheet.ts';
 import { el, textButton } from './dom.ts';
+import { sheetShade } from './sheetShade.ts';
 
 let open: ((yes: boolean) => void) | null = null;
 
@@ -37,22 +38,22 @@ export function askHouseRules(parent: HTMLElement): Promise<boolean> {
     const later = textButton(HOUSE_RULES.decline, () => finish(false), 'quiet');
     const buttons = el('div', 'sheet-buttons');
     buttons.append(later, agree);
-    box.append(
-      el('h2', 'panel-title plate', HOUSE_RULES.title),
+    // The text scrolls, the two buttons never do: "I agree" was below the screen on a phone (owner, 29 Dec).
+    const body = el('div', 'sheet-body');
+    body.append(
       el('p', 'panel-note', HOUSE_RULES.intro),
       rules,
       el('p', 'panel-note', HOUSE_RULES.consequence),
       el('p', 'panel-note', HOUSE_RULES.help),
       newTabLink('Privacy', PRIVACY_URL),
-      buttons,
     );
+    box.append(el('h2', 'panel-title plate', HOUSE_RULES.title), body, buttons);
     shade.append(box);
-    shade.addEventListener('pointerdown', (e) => {
-      if (e.target === shade) finish(false);
-    });
     parent.append(shade);
+    sheetShade(shade, () => finish(false));
     open = finish;
     window.addEventListener('keydown', onKey, true);
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); // the name or chat field's keyboard goes first
     agree.focus();
   });
 }

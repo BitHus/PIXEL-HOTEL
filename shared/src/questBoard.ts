@@ -4,7 +4,8 @@
 // no penalty, no countdown, nothing to buy (CLAUDE.md 13). Rewards are small gems (ECON-1, were gold) through applyChange reason 'quest'.
 
 import questData from '../data/quests.json';
-import { FOLD_BUCKET_MS, HINTS, STARTER_DAILY_DAYS } from './config.ts';
+import { FOLD_BUCKET_MS, HINTS, STARTER_DAILY_DAYS, midwinterWindow } from './config.ts';
+import { midwinterOpen, midwinterYear } from './events/midwinter.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import { carnivalTicketsForQuest } from './carnival.ts';
@@ -111,7 +112,7 @@ export function isStarterDay(state: Pick<GameState, 'ledger' | 'quests'>, day: D
 export interface EventDef {
   id: string;
   name: string;
-  /** 'MM-DD' (local); `to` before `from` = the period wraps over New Year. */
+  /** 'MM-DD' (local except Long Nights, which follows midwinterWindow); `to` before `from` wraps over New Year. */
   from: string;
   to: string;
   blurb: string;
@@ -133,12 +134,14 @@ export const QUEST_DATA = questData as QuestData;
 export interface DayInfo {
   key: string;
   startMs: number;
+  /** Same local day can straddle two UTC dates. Keep the instant for festival quests. */
+  nowMs: number;
 }
 export function dayInfo(nowMs: number, tzOffsetMinRaw: number): DayInfo {
   const tzOffsetMin = Math.max(-840, Math.min(720, Math.round(Number.isFinite(tzOffsetMinRaw) ? tzOffsetMinRaw : 0))); // real zones only
   const local = nowMs - tzOffsetMin * 60_000;
   const dayStartLocal = Math.floor(local / 86_400_000) * 86_400_000;
-  return { key: new Date(dayStartLocal).toISOString().slice(0, 10), startMs: dayStartLocal + tzOffsetMin * 60_000 };
+  return { key: new Date(dayStartLocal).toISOString().slice(0, 10), startMs: dayStartLocal + tzOffsetMin * 60_000, nowMs };
 }
 
 function hash(s: string): number {
@@ -232,16 +235,32 @@ export function dailySlots(dayKey: string, level: number, opts: DailyPoolOpts = 
   return result.flatMap((q, i) => (q ? [{ quest: q, standIn: slots[i]!.standIn }] : []));
 }
 
-/** The event running on a day key, with the key of the day this run of it began (claims are per run, so it can come back next year). */
-export function activeEvent(dayKey: string): { event: EventDef; startKey: string } | null {
+interface EventRun {
+  event: EventDef;
+  startKey: string;
+  startMs: number;
+  endMs: number;
+}
+
+/** Claims are per run. A bare calendar key refers to midnight UTC. */
+export function activeEvent(day: DayInfo | string): EventRun | null {
+  const { key: dayKey, nowMs, startMs } = typeof day === 'string' ? dayInfo(Date.parse(`${day}T00:00:00Z`), 0) : day;
   const md = dayKey.slice(5);
   const year = Number(dayKey.slice(0, 4));
   for (const event of QUEST_DATA.events) {
+    if (event.id === 'midwinter_lights') {
+      if (!midwinterOpen(nowMs)) continue;
+      const window = midwinterWindow(midwinterYear(nowMs));
+      return { event, startKey: new Date(window.startMs).toISOString().slice(0, 10), ...window };
+    }
     const wraps = event.to < event.from;
     const inside = wraps ? md >= event.from || md <= event.to : md >= event.from && md <= event.to;
     if (!inside) continue;
     const startYear = wraps && md <= event.to ? year - 1 : year;
-    return { event, startKey: `${startYear}-${event.from}` };
+    const startKey = `${startYear}-${event.from}`;
+    const lastKey = `${wraps ? startYear + 1 : startYear}-${event.to}`;
+    const localMidnight = (key: string) => startMs + (dayIndex(key) - dayIndex(dayKey)) * 86_400_000;
+    return { event, startKey, startMs: localMidnight(startKey), endMs: localMidnight(lastKey) + 86_400_000 };
   }
   return null;
 }
@@ -335,14 +354,14 @@ function dailyRows(state: GameState, d: DayInfo, pool: DailyPoolOpts): QuestRow[
 /** The local day before `day` (its key and midnight; a 23 or 25 hour day is fine: only the key and its start are used). */
 function dayBefore(day: DayInfo): DayInfo {
   const key = new Date(Date.parse(`${day.key}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
-  return { key, startMs: day.startMs - 86_400_000 };
+  return { key, startMs: day.startMs - 86_400_000, nowMs: day.nowMs - 86_400_000 };
 }
 
 /** An event's rows for the run that began on startKey (AD7 #2: a staged save sees only the quests it can do; a taken one always shows). */
-function eventRows(state: GameState, ev: EventDef, startKey: string, day: DayInfo, open: readonly StageId[] | undefined): QuestRow[] {
-  // The event counts from the local day it began; the zone is taken from today's start (day.startMs is local midnight).
+function eventRows(state: GameState, run: EventRun, open: readonly StageId[] | undefined): QuestRow[] {
+  const { event: ev, startKey, startMs, endMs } = run;
   return ev.quests
-    .map((q) => ({ q, r: row(state, 'event', `event:${ev.id}:${startKey}:${q.id}`, q, eventStartMs(startKey, day)) }))
+    .map((q) => ({ q, r: row(state, 'event', `event:${ev.id}:${startKey}:${q.id}`, q, startMs, endMs) }))
     .filter(({ q, r }) => !open || questOpen(q, open) || r.claimed || r.ready)
     .map(({ r }) => r);
 }
@@ -356,17 +375,21 @@ export function questBoard(state: GameState, day: DayInfo, pool: DailyPoolOpts =
     .filter((r) => r.ready)
     .map((r) => ({ ...r, late: true }));
   const daily = [...today, ...late];
-  const active = activeEvent(day.key);
+  const active = activeEvent(day);
   let event: QuestBoard['event'] = active
-    ? { id: active.event.id, name: active.event.name, blurb: active.event.blurb, twist: active.event.twist, rows: eventRows(state, active.event, active.startKey, day, pool.open) }
+    ? { id: active.event.id, name: active.event.name, blurb: active.event.blurb, twist: active.event.twist, rows: eventRows(state, active, pool.open) }
     : null;
   // AD7 #7: an event that ended yesterday keeps its done, untaken rows for one more day.
-  const ended = activeEvent(yday.key);
+  const ended = activeEvent(yday);
   if (ended && ended.event.id !== active?.event.id) {
-    const rows = eventRows(state, ended.event, ended.startKey, day, pool.open)
+    const rows = eventRows(state, ended, pool.open)
       .filter((r) => r.ready)
       .map((r) => ({ ...r, late: true }));
-    if (rows.length > 0) event = event ? { ...event, rows: [...event.rows, ...rows] } : { id: ended.event.id, name: ended.event.name, blurb: ended.event.blurb, twist: ended.event.twist, rows };
+    if (rows.length > 0) {
+      event = event
+        ? { ...event, rows: [...event.rows, ...rows] }
+        : { id: ended.event.id, name: ended.event.name, blurb: 'The event has ended. Collect the rewards you earned.', twist: ended.event.twist, rows };
+    }
   }
   const achievements = [...hintRows(state), ...QUEST_DATA.achievements.map((q) => row(state, 'achievement', `ach:${q.id}`, q, 0))];
   const ready = [...daily, ...(event?.rows ?? []), ...achievements].filter((r) => r.ready).length;
@@ -376,11 +399,6 @@ export function questBoard(state: GameState, day: DayInfo, pool: DailyPoolOpts =
 /** AD7 #1: the board without the old 2D first-run hint rows (first_*; never claimable, so nothing to take is lost). The 3D Quests panel uses it. */
 export function withoutHintRows(board: QuestBoard): QuestBoard {
   return { ...board, achievements: board.achievements.filter((r) => !r.claimId.startsWith('first_')) };
-}
-
-function eventStartMs(startKey: string, day: DayInfo): number {
-  const days = Math.round((Date.parse(`${day.key}T00:00:00Z`) - Date.parse(`${startKey}T00:00:00Z`)) / 86_400_000);
-  return day.startMs - days * 86_400_000;
 }
 
 /** Takes the reward of one ready row: gems (and, with the carnival on, its carnival tickets) through the ledger (reason 'quest'). Null when it is not ready, not on the board, or already taken. Old dated daily claims are dropped. */

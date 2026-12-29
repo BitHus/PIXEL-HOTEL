@@ -290,6 +290,16 @@ describe('nobody asks the impossible', () => {
     for (const h of hints) expect(START_RECIPES).not.toContain(h.id);
     expect(recipeHints(save({ recipes: RECIPE_PAGES.map((p) => p.id) }))).toEqual([]);
   });
+
+  it('shows a visiting regular’s clue and reachable trial pot riddles ahead of ordinary crop hints', () => {
+    const seen = { 'regular:tam_rook': 1, royal_jelly: 1, wild_honey: 2 };
+    const waiting = recipeHints(save({ seen, renown: TRIAL_POT_RENOWN - 1 }));
+    expect(waiting[0]).toMatchObject({ id: 'smoked_trout', hint: expect.stringContaining('Tam') });
+    expect(waiting.map((h) => h.id)).not.toContain('kings_mead');
+    const open = recipeBook(save({ seen, renown: TRIAL_POT_RENOWN, recipes: [...START_RECIPES, 'smoked_trout'] }));
+    expect(open.toFind[0]).toMatchObject({ id: 'kings_mead', hint: expect.stringContaining('royal') });
+    expect(open.toFind.map((h) => h.id)).not.toContain('smoked_trout');
+  });
 });
 
 describe('SAVE 74', () => {

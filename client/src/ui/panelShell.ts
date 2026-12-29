@@ -37,13 +37,13 @@ export function panelShell(parent: HTMLElement, cls: string, title = ''): PanelS
 }
 
 /** Puts icon tabs in `host`; returns the function that marks the open one. */
-export function tabBar<T extends string>(host: HTMLElement, defs: readonly (readonly [T, IconName, string])[], onPick: (id: T) => void): (id: T) => void {
-  const buttons = defs.map(([id, icon, label]) => {
+export function tabBar<T extends string>(host: HTMLElement, defs: readonly (readonly [T, IconName, string, item?: string])[], onPick: (id: T) => void): (id: T) => void {
+  const buttons = defs.map(([id, icon, label, item]) => {
     const b = el('button', 'btn tab-btn');
     b.type = 'button';
     b.title = label;
     b.setAttribute('aria-label', label);
-    b.append(tabIcon(icon), el('span', 'tab-name', label));
+    b.append(tabIcon(icon, item), el('span', 'tab-name', label));
     b.addEventListener('click', () => onPick(id));
     host.appendChild(b);
     return [id, b] as const;

@@ -5,7 +5,7 @@ import { updatePairings } from './pairingBoard3d.ts';
 import { guideEvent } from '../game/guideEvents3d.ts';
 import { festivalLine, isCraved, marketNote, type MenuRowView, type CalendarWeek, type GameAPI, type WeekCravings, type WeeklyRoundUp } from '@pixel-hotel/shared';
 import { el, textButton } from '../../ui/dom.ts';
-import { cravingHow, cravingLine, weekLabel } from './commissionText.ts';
+import { cravingHow, weeklyCravingLine, weekLabel } from './commissionText.ts';
 import type { TavernStore } from './tavernStore.ts';
 import { stageOpen } from '../game/stageStore.ts';
 
@@ -78,7 +78,7 @@ export function setupCravings3d(h: { api: GameAPI; store: TavernStore; openWeek?
       board.weeks.forEach((w, i) => {
         const c = el('div', `renown-card craving-week${i === 0 && board!.open ? ' now' : ''}`);
         c.dataset.week = String(w.week);
-        c.append(el('div', 'catalog-name', weekLabel(i)), el('div', 'renown-unlock', cravingLine(w)));
+        c.append(el('div', 'catalog-name', weekLabel(i)), el('div', 'renown-unlock', weeklyCravingLine(w, h.store.player)));
         cols.append(c);
       });
       const note = marketNote(week); // I5: one calm weekly line, no price, no timer

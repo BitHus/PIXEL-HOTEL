@@ -3,6 +3,7 @@
 // at most REALM_PLANT_CAP plants. Growth, splicing and the harvest reuse the farm's pure parts (farm.ts harvestPlant / harvestToState,
 // splice.ts); the ledger reasons are the room ones ('plant', 'splice', 'harvest'), notes "<seed>@realm@x,y,z". Plants do not block walking.
 import { REALM_CROP_CAP, REALM_GEN_PLATE, REALM_LAND_PLANT_CAP, REALM_PLANT_CAP, REALM_PLATE_CROP_CAP, REALM_PLATE_SEED_TREE_CAP } from '../config/realm.ts';
+import { FIRST_TURNIP_MS } from '../config/pace.ts';
 import { harvestPlant, harvestToState, isRipe, readyInMs, type HarvestRoll } from '../farm.ts';
 import { allWorlds } from './worldState.ts';
 import type { GameState } from '../gameState.ts';
@@ -118,7 +119,11 @@ export function plantRealmSeed(state: GameState, g: RealmGrid, host: RealmCell, 
   const key = realmKey(host);
   const paid = applyChange(state, { reason: 'plant', materials: { [seed]: -1 }, note: `${seed}@realm@${key}` }, at);
   if (!paid) return { ok: false, problem: 'empty' };
-  const plant: Plant = { seed, plantedAt: at, readyAt: at + growMsScaled(seedGrowMs(seed), bonusesOf(state.player)) };
+  // Folded plant records no longer identify the seed. Never grant another fast crop after losing that history.
+  const firstTurnip = seed === 'turnip_seed' && state.player.staged === true && !state.quests.folded?.plant
+    && !state.ledger.some((e) => e.reason === 'plant' && (e.materials?.turnip_seed ?? 0) < 0);
+  const growMs = growMsScaled(seedGrowMs(seed), bonusesOf(state.player));
+  const plant: Plant = { seed, plantedAt: at, readyAt: at + (firstTurnip ? Math.min(growMs, FIRST_TURNIP_MS) : growMs) };
   const plants = applyCompanions({ ...state.realm.plants, [key]: plant }, key, realmNeighbourKeys(host), at); // GP3-7 companion rows
   return { ok: true, state: { ...paid, realm: { ...state.realm, plants } } };
 }

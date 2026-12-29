@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SupplyInput } from './supplyHint.ts';
 import type { Guest } from './tavern.ts';
-import { cropPlural, missingCrop, supplyGoal, supplyHint } from './supplyHint.ts';
+import { cropPlural, lowAleLine, missingCrop, supplyGoal, supplyHint } from './supplyHint.ts';
 import { createNewPlayer } from './newPlayer.ts';
 import { getDrinkType } from './materials.ts';
 import { RENOWN_BASE, START_CROPS, START_FARM_SEEDS, TAVERN_START_DRINK } from './config.ts';
@@ -13,6 +13,16 @@ const empty: SupplyInput['tavern'] = { taps: [], tray: [], stash: [], brews: [],
 const inp = (materials: SupplyInput['materials'], tavern: Partial<SupplyInput['tavern']> = {}, landOpen = true): SupplyInput => ({ materials, tavern: { ...empty, ...tavern }, landOpen });
 
 describe('supplyHint', () => {
+  it('warns at two mugs only when the next brew is missing ingredients', () => {
+    const bar = (mugs: number) => ({ taps: [{ standUid: 1, slot: 0, drink: 'root_ale' as const, mugs }], brews: [] });
+    expect(lowAleLine({ turnip: 2 }, bar(2))).toBe('2 mugs left! Get potatoes for root ale.');
+    expect(lowAleLine({ potato: 1 }, bar(1))).toContain('Get turnips');
+    expect(lowAleLine({}, bar(0))).toBeNull();
+    expect(lowAleLine({}, bar(3))).toBeNull();
+    expect(lowAleLine({ root_ale: 1 }, bar(2))).toBeNull();
+    expect(lowAleLine({ turnip: 2, potato: 1 }, bar(2))).toBeNull();
+    expect(lowAleLine({}, { ...bar(2), brews: [{ barrelUid: 1, drink: 'root_ale', readyAt: 9 }] })).toBeNull();
+  });
   it('the cliff: nothing in the bag, nothing on the taps = "Out of turnips: grow more on your land"', () => {
     const h = supplyHint(inp({}));
     expect(h).toEqual({ kind: 'grow', item: 'turnip', line: 'Out of turnips: grow more on your land' });

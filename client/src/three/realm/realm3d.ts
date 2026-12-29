@@ -8,6 +8,8 @@ import * as THREE from 'three';
 import { SHADOW_ONLY_LAYER } from '../room/mergeStatic.ts';
 import {
   BLOCK_HEAL_MS,
+  seedProduct,
+  readingMs,
   rankOf,
   getCell,
   R_WATER,
@@ -129,6 +131,7 @@ import { askSplice } from '../../game/spliceDialog.ts';
 import { PreciousBeam3d } from '../fx/preciousBeam3d.ts';
 import { askPrecious, askWorldLock } from '../game/preciousAsk3d.ts';
 import { approveRealmSplice } from './realmSplice.ts';
+import { nearBed, replantBed, trackBed, type Replant } from './ripeBed.ts';
 import { createRealmInput3d, toolKind } from './realmInput3d.ts';
 import { kindColors, meshLookOf, rgb } from './realmLooks.ts';
 import { RealmPlants3d } from './realmPlants3d.ts';
@@ -169,6 +172,7 @@ import { gridOf, syncChunks } from './realmSync.ts';
 import { RealmWalker } from './realmWalker.ts';
 import { createGardenGate, type GardenGate } from './gardenGate3d.ts';
 import { createMidwinterLanterns3d } from './midwinterLanterns3d.ts';
+import { seasonWatch } from '../game/seasonWatch.ts';
 import { createSnowfall3d } from './snowfall3d.ts';
 import { readEffects } from '../core/particles3d.ts';
 import { rankBreakFeel } from '../fx/feelMoments3d.ts';
@@ -352,7 +356,8 @@ export function setupRealm3d(h: Realm3dHooks) {
   h.stage.quality.onChange(landShadows);
   createSkyBackdrop(scene, -22); // LOOK 21 DEC point 3: sky gradient, mist sea and night stars behind the land (1 triangle, colour from scene.background)
   const lavaLights: THREE.PointLight[] = [];
-  /** ST3-1: the outdoor season look of this visit (null = plain); api.getSeason() on entering and preloading. */
+  const checkSeason = seasonWatch();
+  /** ST3-1: the outdoor look on entering, preloading and at a change of season. */
   let season: SeasonLook | null = null;
   const snow = createSnowfall3d(scene);
   // LW7 SKY CLOCK + WEATHER (lifeFlags().sky, ?life=1): the land's sky follows the real local hour and the seeded weather (skyLook.ts);
@@ -486,18 +491,23 @@ export function setupRealm3d(h: Realm3dHooks) {
     },
   });
   let harvestTrip = 0;
+  let foundPairs: readonly string[] = [];
   const drops = setupRealmDrops3d({
     api,
     parent: scene,
     toast,
     popups: h.popups,
     avatar: () => walker?.feet ?? { x: 0, y: 0, z: 0 },
-    bagChanged: h.bagChanged,
+    bagChanged() {
+      h.bagChanged();
+      if (offer) void countSeeds(offer); // Returned seeds count only once picked up.
+    },
     pinHarvest: h.pinHarvest,
-    harvestTrip(crop) {
+    buildSite: () => active && grid && realm && walker ? { grid, realm, body: walker.body, tool: input.tool } : null,
+    harvestTrip(crop, line) {
       if (!active || respawning || homeButton.hidden || !h.portalUsed) return;
       const trip = ++harvestTrip;
-      toast(crop.name, {
+      toast(line, {
         label: 'To stove', keepDuringDoubleTap: true,
         run() {
           if (!active || respawning || trip !== harvestTrip || homeButton.hidden) return;
@@ -753,6 +763,59 @@ export function setupRealm3d(h: Realm3dHooks) {
   h.ui.append(nextPlank);
   let plankPending = false;
   let plankReadyAt = 0;
+
+  // Share the next-step space with the pier. The stove suggestion keeps its own toast.
+  const replant = document.createElement('button');
+  replant.type = 'button';
+  replant.className = 'btn replant-bed';
+  replant.hidden = true;
+  replant.dataset.toastAvoid = '';
+  h.ui.append(replant);
+  let harvested = trackBed();
+  type BedOffer = Replant & { until: number; count: number };
+  let offer: BedOffer | null = null;
+  async function countSeeds(plan: BedOffer) {
+    const stock = (await api.getInventory()).materials[plan.seed] ?? 0;
+    if (offer !== plan) return;
+    plan.count = Math.min(stock, plan.cells.length);
+    replant.textContent = `Replant ${getMaterialType(seedProduct(plan.seed)).name.toLowerCase()} ×${plan.count}`;
+  }
+  function showBed() {
+    if (offer && (!walker || !nearBed(offer, walker.body, bonus) || offer.until <= performance.now())) offer = null;
+    const hidden = !offer?.count || !nextPlank.hidden || busy || !!walker?.walking || input.airborne || input.steering;
+    if (hidden !== replant.hidden) replant.hidden = hidden;
+  }
+  replant.addEventListener('click', () => {
+    showBed();
+    if (!offer || replant.hidden || !walker || !grid || !replant.getClientRects().length) return;
+    const plan = { seed: offer.seed, cells: offer.cells.slice(0, offer.count) }, w = walker, g = grid;
+    offer = null;
+    replant.hidden = true;
+    const intent = ++actionIntent;
+    const current = () => active && !respawning && walker === w && intent === actionIntent && !busy && !input.airborne && !input.steering;
+    void replantBed(plan, {
+      api, current,
+      empty: cell => !!realm && realmPlantProblem(realm, g, cell, plan.seed, null, bonus, otherCrops) === null,
+      async walk(to) {
+        reportHere();
+        const path = await api.realmWalk(to);
+        if (!current()) return false;
+        if (!path?.reached) {
+          reportStand(true);
+          return false;
+        }
+        return new Promise<boolean>(done => w.follow(path.path, () => done(true)));
+      },
+      async planted(cell) {
+        if (!active || walker !== w) return;
+        h.block('placed', { id: 'dirt' });
+        await refresh();
+        h.bagChanged();
+        guideBlockEvents('planted', undefined, { c: cell.x, r: cell.z }, plan.seed, null);
+      },
+      refused: problem => refused(problem, false),
+    });
+  });
 
   function plankGoal() {
     if (!active || !walker || respawning || input.tool || input.airborne || input.steering || h.lake?.pond.fishing) return null;
@@ -1052,6 +1115,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     await lanterns.sync(); // EV3-1: the Midwinter lanterns (nothing while the event is closed)
     const player = await api.getPlayer();
     hasFirstStone = !!player.seen.stone_seed || !!player.materials.stone_seed;
+    foundPairs = player.splicesFound ?? [];
     bonus = realmReachBonus(player);
     tier = sweepTierOf(player.gear);
     kit = toolKitOf(player.gear);
@@ -1200,6 +1264,8 @@ export function setupRealm3d(h: Realm3dHooks) {
   async function respawn(): Promise<void> {
     if (!active || respawning || !grid || !walker) return;
     respawning = true;
+    offer = null;
+    replant.hidden = true;
     pierTrail.cancelReturn();
     course.reset();
     actionIntent++;
@@ -1259,6 +1325,9 @@ export function setupRealm3d(h: Realm3dHooks) {
     jumps.clear();
     arrival.clear();
     harvestTrip++;
+    harvested = trackBed();
+    offer = null;
+    replant.hidden = true;
     stoneHunt.reset();
     landMark.set(null);
     pierTrail.clear();
@@ -1439,7 +1508,10 @@ export function setupRealm3d(h: Realm3dHooks) {
     if (!grid || !walker || busy) return null;
     if (kind === 'punch' && finds.punch(cell, quiet)) return null; // LW3: the Action button / E on a find digs it up (a tap, no repeat)
     if (kind === 'punch' && wild.punch(cell, quiet)) return null; // BIG-LAND-4: a punch on a wild find's cell takes it
-    if (!quiet && retry) actionIntent++;
+    if (!quiet && retry) {
+      actionIntent++;
+      offer = null;
+    }
     if (!quiet) reportHere();
     busy = true;
     let res: RealmResult;
@@ -1624,6 +1696,10 @@ export function setupRealm3d(h: Realm3dHooks) {
         h.bagChanged();
         break;
       case 'harvested': {
+        if (res.recipe) foundPairs = [...foundPairs, res.recipe];
+        const plan = realm && harvested(realm.plants, cell, walker.body, apiNow(), bonus);
+        const intent = actionIntent;
+        offer = null;
         const rewards = alreadyShown ? harvestGems.withoutGems(res.gains) : !document.hidden && !prefersReducedMotion() && moneyFly().canFly()
           ? harvestGems.start(cell, hitPlant, res.gains, performance.now())
           : res.gains;
@@ -1636,6 +1712,10 @@ export function setupRealm3d(h: Realm3dHooks) {
         gains(rewards);
         drops.poke();
         h.bagChanged();
+        if (plan && active && !respawning && actionIntent === intent) {
+          offer = { ...plan, count: 0, until: performance.now() + readingMs('Replant this bed', 6000) };
+          void countSeeds(offer);
+        }
         break;
       }
       case 'giant_hit': {
@@ -1762,6 +1842,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   }
 
   const input = createRealmInput3d({
+    foundPairs: () => foundPairs,
     stairStock: async (id) => ((await api.getInventory()).materials[id] ?? 0) > 0,
     plantAt: (ray) => plants.pickPlant(ray),
     canvas: h.stage.canvas,
@@ -2144,6 +2225,13 @@ export function setupRealm3d(h: Realm3dHooks) {
     },
     frame(dt: number, t: number): void {
       if (!active || !grid || !walker || !chunks || !fx) return;
+      const nextSeason = checkSeason(Date.now());
+      if (nextSeason !== undefined) {
+        season = nextSeason;
+        applySeason();
+        if (realm) setPieces(grid, realm);
+        void lanterns.sync();
+      }
       clock = t;
       const aimed = respawning ? null : input.frame(dt);
       spirit.update(dt);
@@ -2270,6 +2358,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         }
       }
       updatePlankButton();
+      showBed();
       if (!respawning) course.frame(grid, fc, !input.airborne, feet, me.c.root, performance.now());
       toys.update(t, feet);
       rares.update(dt, t, feet, skyNow ? skyNow.look.night : h.stage.night, prefersReducedMotion());

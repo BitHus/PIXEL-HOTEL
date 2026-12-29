@@ -32,6 +32,8 @@ export interface SkillsPanel {
 }
 
 const BRANCH_ICON: Record<SkillBranch, IconName> = { tavern: 'pot', kitchen: 'food', farm: 'sprout', fishing: 'fish', mining: 'hammer', dungeon: 'sword', home: 'house' };
+/** The item whose bag picture the branch's tab wears. */
+const BRANCH_ITEM: Record<SkillBranch, string> = { tavern: 'tankard', kitchen: 'copper_kettle', farm: 'turnip', fishing: 'pebble_perch', mining: 'iron_pickaxe', dungeon: 'lodge_skull', home: 'bed' };
 /** One picture per skill node (existing pixel icons; a node not listed uses its branch icon). */
 const NODE_ICON: Record<string, IconName> = {
   quick_feet: 'shoe', steady_hands: 'hammer', roomy_tavern: 'house', keen_eye: 'book', big_batch: 'food', wide_kegs: 'pot', cellar_racks: 'bricks',
@@ -51,21 +53,9 @@ export function createSkillsPanel(parent: HTMLElement, hooks: SkillsHooks): Skil
   let view: SkillsView | null = null;
   let tab: SkillBranch = 'tavern';
   let busy = false;
-  const mark = tabBar(shell.tabs, SKILL_BRANCHES.map((b) => [b, BRANCH_ICON[b], BRANCH_NAMES[b]] as const), (b) => {
+  const mark = tabBar(shell.tabs, SKILL_BRANCHES.map((b) => [b, BRANCH_ICON[b], BRANCH_NAMES[b], BRANCH_ITEM[b]] as const), (b) => {
     tab = b;
     draw();
-  });
-
-  // Branch tabs: the staged emblem (32 x 32, whole pixels) replaces the code icon; a missing picture keeps the fallback.
-  SKILL_BRANCHES.forEach((b, i) => {
-    const url = skillIconUrl(`branch_${b}`);
-    const btn = shell.tabs.children[i];
-    if (!url || !btn) return;
-    const img = el('img', 'skill-emblem');
-    img.src = url;
-    img.alt = '';
-    img.draggable = false;
-    btn.firstElementChild?.replaceWith(img);
   });
 
   const apply = (next: SkillsView | null): void => {

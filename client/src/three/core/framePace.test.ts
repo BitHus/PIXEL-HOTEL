@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { REST_DRAW_MS, frameDue, panelRest } from './framePace.ts';
+import { REST_DRAW_MS, frameDue, panelRest, roomVisualStep } from './framePace.ts';
 
 /** Frames drawn in one second on a screen of `hz`, and the longest and shortest gap between two of them (beats). */
 function second(hz: number): { drawn: number; even: boolean } {
@@ -37,4 +37,19 @@ it('rests the world behind a full panel, and draws at once when it closes', () =
   expect(count(2300, 'book')).toBeLessThanOrEqual(5);
   expect(rest(3300, null)).toBe(false);
   expect(rest(3316, null)).toBe(false);
+});
+
+it('runs the visual pass four times a second behind a full panel, preserving elapsed time and close-ups', () => {
+  const rest = panelRest(() => ({ width: 360, height: 760 }), () => 360 * 780);
+  const step = roomVisualStep();
+  const drawn: number[] = [];
+  for (let t = 0; t < 1000; t += 10) {
+    const dt = step(0.01, rest(t, 'menu'), false, false);
+    if (dt !== null) drawn.push(dt);
+  }
+  expect(drawn).toHaveLength(4);
+  expect(drawn[1]).toBeCloseTo(0.25);
+  expect(step(0.01, true, true, false)).toBeCloseTo(0.25);
+  expect(step(0.01, true, false, true)).toBe(0.01);
+  expect(step(0.01, rest(1020, null), false, false)).toBe(0.01);
 });

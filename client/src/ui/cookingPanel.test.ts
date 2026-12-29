@@ -1,7 +1,17 @@
 import { expect, it } from 'vitest';
 import { addSeen, getFoodType, noteRequestServed, recordPairing, regularKey } from '@pixel-hotel/shared';
-import { batchShortage, hasFishIngredient, recipePairingHints, recipeRequestHints, shortages } from './cookingPanel.ts';
+import { batchShortage, dishDescription, hasFishIngredient, recipePairingHints, recipeRequestHints, shortages, stoveIngredients } from './cookingPanel.ts';
 import { stoveRecipes } from './fishSupper.ts';
+
+it('lets the cook narrow ready pies by catch and compare their tastes before spending a potato', () => {
+  const bag = { silver_dace: 1, pond_loach: 1, potato: 1 };
+  expect(stoveIngredients(bag)).toEqual(['potato', 'silver_dace', 'pond_loach']);
+  expect(stoveIngredients({ ...bag, potato: 0 })).toEqual([]);
+  const pies = stoveRecipes(bag, 'pond_loach').ready.filter(f => f.id.startsWith('fish_pie_'));
+  expect(pies.map(f => f.id)).toEqual(['fish_pie_pond_loach']);
+  expect(dishDescription(pies[0]!)).toBe('Salty and fresh. Heals 14 hp.');
+  expect(dishDescription(getFoodType('fish_pie_silver_dace'))).toBe('Salty and smoky. Heals 14 hp.');
+});
 
 it('shows only the current open dish for a met regular and skips drinks and completed requests', () => {
   const id = 'nell_brackwater';

@@ -2,10 +2,11 @@
 // discovery, the renamed winter quest event, yesterday's finished dailies kept one more day, and the claw token pouch that says when it is full.
 import { describe, expect, it } from 'vitest';
 import { applyChange } from './ledger.ts';
+import { foldLedger } from './ledgerFold.ts';
 import { createNewPlayer } from './newPlayer.ts';
 import { QUEST_DATA, activeEvent, claimQuest, dailyQuests, dailySlots, dayInfo, questBoard, questOpen, withoutHintRows, type QuestDef } from './questBoard.ts';
 import { STAGE_IDS, type StageId } from './staging.ts';
-import { CLAW_TOKEN_CAP, CLAW_TOKENS_NIGHT, HINTS } from './config.ts';
+import { CLAW_TOKEN_CAP, CLAW_TOKENS_NIGHT, HINTS, midwinterWindow } from './config.ts';
 import { clawPouchFullText, clawTokensLostBy, clawTokensOver } from './claw.ts';
 import { endNight, nightCard } from './tavernNight.ts';
 import type { GameState } from './gameState.ts';
@@ -108,6 +109,43 @@ describe('AD7 #4: one Midwinter Lights only', () => {
     const l = UPDATE_LETTERS.find((x) => x.id === '2026-12-14')!;
     expect(l.lines.some((t) => /No land of your own yet/.test(t))).toBe(true);
     expect(checkLetters(UPDATE_LETTERS)).toEqual([]);
+  });
+});
+
+describe('Long Nights follows Midwinter in UTC while dailies stay local', () => {
+  const { startMs, endMs } = midwinterWindow(2026);
+  const brew = QUEST_DATA.events.find((e) => e.id === 'midwinter_lights')!.quests.find((q) => q.id === 'ml_brew')!;
+  const claimId = 'event:midwinter_lights:2026-12-15:ml_brew';
+
+  it.each([-60, 480])('starts and ends at the festival boundary with offset %i', (offset) => {
+    const s = doQuest(createNewPlayer(undefined, 0), brew, startMs - 1);
+    const board = (at: number) => questBoard(s, dayInfo(at, offset));
+    expect(board(startMs - 1).event).toBeNull();
+    expect(board(startMs).event?.rows).toHaveLength(3);
+    expect(board(endMs - 1).event?.rows.find((r) => r.claimId === claimId)).toMatchObject({ progress: brew.target - 1, ready: false });
+    expect(board(endMs).event).toBeNull();
+    expect(board(endMs).daily[0]!.claimId).toContain(offset < 0 ? '2027-01-06' : '2027-01-05');
+  });
+
+  it.each([false, true])('excludes the batch at the cutoff from both board and payout (folded = %s)', (fold) => {
+    const s = doQuest(createNewPlayer(undefined, 0), brew, endMs - brew.target + 1);
+    const state = fold ? foldLedger(s, 0) : s;
+    const day = dayInfo(endMs + 3_600_000, 0);
+    expect(questBoard(state, day).event).toBeNull();
+    expect(claimQuest(state, claimId, day, day.startMs + 3_600_000)).toBeNull();
+  });
+
+  it('keeps an earned reward for exactly one UTC day and pays once', () => {
+    const s = doQuest(createNewPlayer(undefined, 0), brew, endMs - brew.target);
+    const at = endMs + 86_400_000 - 1;
+    const day = dayInfo(at, -60);
+    expect(questBoard(s, day).event).toMatchObject({ blurb: expect.stringContaining('ended'), rows: [{ claimId, late: true, ready: true }] });
+    const paid = claimQuest(s, claimId, day, at)!;
+    expect(paid.player.wallet.gems).toBe(s.player.wallet.gems + brew.gems);
+    expect(claimQuest(paid, claimId, day, at)).toBeNull();
+    expect(claimQuest(s, claimId, dayInfo(at + 1, 480), at + 1)).toBeNull();
+    expect(questBoard(s, dayInfo(midwinterWindow(2027).startMs, 480)).event?.rows.find((r) => r.claimId.endsWith(':ml_brew')))
+      .toMatchObject({ progress: 0, claimId: 'event:midwinter_lights:2027-12-15:ml_brew' });
   });
 });
 

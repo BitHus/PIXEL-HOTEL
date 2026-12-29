@@ -14,7 +14,7 @@ import { cropWarning } from '../../ui/showFirst.ts';
 import { buildSlot } from '../../ui/slot.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { haptic } from '../core/haptics3d.ts';
-import { brewOrder, missingLine } from './brewRowModel.ts';
+import { brewOrder, brewPurpose, missingLine } from './brewRowModel.ts';
 import { flyPicture } from './stationBag3d.ts';
 import './brewRow3d.css';
 
@@ -155,8 +155,10 @@ export function createBrewRow(ui: HTMLElement, h: BrewRowHooks): BrewRow {
     img.src = materialIconUrl(id);
     img.alt = '';
     const words = el('div');
+    const purpose = brewPurpose(id, h.seen?.() ?? {});
     words.append(
       el('strong', 'br-name', own > 0 ? `${d.name} (${own} in bag)` : d.name),
+      ...(purpose ? [el('div', '', purpose)] : []),
       el('div', '', `${brewMugsOf(c.mugs, skills)} mugs in ${cookTimeText(h.timeOf?.(id) ?? brewMs(id, skills))}`),
       el('div', '', `One mug is worth ${c.value} ${moneyWords()}.${d.tip > 0 ? ' Guests tip extra.' : ''}`),
     );

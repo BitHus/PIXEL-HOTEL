@@ -15,6 +15,17 @@ beforeEach(() => readRecipesFlag('?recipes=1'));
 afterEach(() => setRecipesOn());
 
 describe('learning recipes through GameAPI', () => {
+  it('lets the cook solve a trial pot riddle without spending the ingredients', async () => {
+    const materials = { royal_jelly: 1, wild_honey: 2 };
+    const api = start((s) => ({ ...s, player: { ...s.player, materials }, tavern: { ...s.tavern, renown: 600 } }));
+    expect((await api.getRecipes()).pot).toBe(true);
+    const items = ['wild_honey', 'royal_jelly', 'wild_honey'];
+    expect(await api.tryPot(items)).toMatchObject({ kind: 'learned', recipes: ['kings_mead'] });
+    expect((await api.getRecipes()).known).toContain('kings_mead');
+    expect(await api.tryPot(items)).toMatchObject({ kind: 'known' });
+    expect((await api.getPlayer()).materials).toEqual(materials);
+  });
+
   it('collects the steps, takes a page, buys one and shows the news once', async () => {
     const api = start((s) => ({ ...s, player: { ...s.player, wallet: { ...s.player.wallet, gems: 400 }, seen: { ...s.player.seen, carrot: { count: 1, firstSeenAt: T } } }, tavern: { ...s.tavern, renown: 150 } }));
     const r = (await api.claimRenownSteps())!;

@@ -70,6 +70,26 @@ export function titleGone(): void {
 let comeBack: (() => void) | null = null;
 export const titleWait = (): void => comeBack?.();
 
+/** Both ways through Play keep the picture until the maker or the first room is ready. */
+function holdPicture(root: HTMLElement, parent: HTMLElement, cover?: HTMLElement): void {
+  let removing = 0;
+  const fade = (): void => {
+    root.classList.add('coming');
+    removing = window.setTimeout(() => root.remove(), GONE_FADE_MS);
+  };
+  comeBack = () => {
+    if (leave) return;
+    window.clearTimeout(removing);
+    cover?.classList.remove('on');
+    if (!root.isConnected) parent.appendChild(root);
+    void root.offsetWidth; // from clear, so it fades in
+    root.classList.remove('coming');
+    leave = fade; // no longest stay here: the game's code may still be on its way (main.ts starts the clock)
+  };
+  leave = fade;
+  titleStay(STAY_MAX_MS);
+}
+
 function showTitle3d(parent: HTMLElement, ready?: Promise<unknown>): Promise<void> {
   // FIRST LOAD 2 (26 Dec): three.html already shows a picture of THIS scene (#boot-splash, tools/title-poster.mjs). The title fades in over it
   // on the same spot, so the logo stands where it stood (no drop-in on top of a logo that is already there).
@@ -77,6 +97,14 @@ function showTitle3d(parent: HTMLElement, ready?: Promise<unknown>): Promise<voi
   if (titleSkipped()) {
     splash?.remove();
     return Promise.resolve();
+  }
+  const early = document.getElementById('boot-play') as HTMLButtonElement | null;
+  if (early) early.onclick = null;
+  if (splash && early?.disabled) {
+    // Play was already pressed while the modules were loading. No renderer or second tap needed.
+    early.remove();
+    splash.classList.add('title3d', 'gone');
+    return Promise.resolve(ready).then(() => holdPicture(splash, parent));
   }
   return new Promise((resolve) => {
     const root = document.createElement('div');
@@ -86,7 +114,8 @@ function showTitle3d(parent: HTMLElement, ready?: Promise<unknown>): Promise<voi
     renderer.toneMappingExposure = 1.25;
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     root.appendChild(renderer.domElement);
-    const play = document.createElement('button');
+    const play = early ?? document.createElement('button');
+    play.removeAttribute('id');
     play.className = 'title3d-play';
     play.type = 'button';
     play.textContent = INTRO_TEXT.play;
@@ -341,22 +370,7 @@ function showTitle3d(parent: HTMLElement, ready?: Promise<unknown>): Promise<voi
         cover.classList.add('on');
         showWaiting(true);
       }
-      let removing = 0;
-      const fade = (): void => {
-        root.classList.add('coming');
-        removing = window.setTimeout(() => root.remove(), GONE_FADE_MS);
-      };
-      comeBack = () => {
-        if (leave) return;
-        window.clearTimeout(removing);
-        cover.classList.remove('on');
-        if (!root.isConnected) parent.appendChild(root);
-        void root.offsetWidth; // from clear, so it fades in
-        root.classList.remove('coming');
-        leave = fade; // no longest stay here: the game's code may still be on its way (main.ts starts the clock)
-      };
-      leave = fade;
-      titleStay(STAY_MAX_MS);
+      holdPicture(root, parent, cover);
       setTimeout(resolve, SETTLE_MS);
     };
 

@@ -19,10 +19,11 @@ export function createLedgerPanel(parent: HTMLElement, hooks: { openRack(uid: nu
   return {
     el: shell.el,
     update(l: Ledger): void {
-      const next = JSON.stringify([l.rows.map((r) => [r.rackUid, r.slot, r.mugs, r.drink, r.say, r.upstairs, r.packed]), l.beds, l.waiting]);
+      const next = JSON.stringify([l.rows.map((r) => [r.rackUid, r.slot, r.mugs, r.drink, r.say, r.value, r.fan, r.upstairs, r.packed]), l.beds, l.waiting, l.party]);
       if (next === key) return;
       key = next;
       const slate = el('div', 'ledger-slate');
+      slate.append(el('div', 'ledger-line', l.party));
       for (const r of l.rows) {
         const b = el('button', `ledger-row tier-${r.tier}${r.best ? ' best' : ''}`);
         b.type = 'button';
@@ -30,6 +31,8 @@ export function createLedgerPanel(parent: HTMLElement, hooks: { openRack(uid: nu
         img.src = caskIconUrl(r.drink, r.tier);
         img.alt = '';
         b.append(img, el('span', 'ledger-name', rowName(r)), el('span', 'ledger-say', r.say));
+        b.append(el('span', 'ledger-value', r.value));
+        if (r.fan) b.append(el('span', 'ledger-value', r.fan));
         if (r.packed) b.disabled = true;
         else b.addEventListener('click', r.upstairs ? hooks.upstairs : () => hooks.openRack(r.rackUid, r.slot));
         slate.append(b);

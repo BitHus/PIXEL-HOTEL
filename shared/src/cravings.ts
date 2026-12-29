@@ -5,10 +5,13 @@
 // a craved sale pays CRAVING_BONUS of the price more (rounded, at least 1, outside the house-bonus cap) and with CRAVING_WANT_CHANCE a guest wants
 // a craved thing first (the rng is only used when one is on the menu). Pure.
 
-import { CRAVING_BONUS, CRAVING_FROM_RANK, CRAVING_TASTE_EVERY, CRAVING_TASTES, CRAVING_WANT_CHANCE, CRAVING_WEEKS_SHOWN } from './config.ts';
+import { CRAVING_BONUS, CRAVING_FROM_RANK, CRAVING_TASTE_EVERY, CRAVING_TASTES, CRAVING_WANT_CHANCE, CRAVING_WEEKS_SHOWN, FARM_ORDER_ENABLED, WEIGH_IN_ENABLED } from './config.ts';
+import { farmBoxOf } from './farmOrders.ts';
+import { weighInTarget } from './weighIn.ts';
 import { menuFamily } from './houseBonus.ts';
-import { CROP_TYPES, DRINK_TYPES, FIXED_FOOD_TYPES, isDrinkId } from './materials.ts';
-import { isNewRecipe, knowsRecipe, RECIPE_PAGES, recipesOn, recipeTastes, type RecipeKnower, type Taste } from './recipeKnown.ts';
+import { CROP_TYPES, DRINK_TYPES, FIXED_FOOD_TYPES, FOOD_TYPES } from './materials.ts';
+import { isNewRecipe, knowsRecipe, recipesOn, recipeTastes, type RecipeKnower, type Taste } from './recipeKnown.ts';
+import { slotShadowed } from './slotRecipes.ts';
 import { renownRankOf } from './renown.ts';
 import type { MenuOffer } from './tavern.ts';
 import type { Rng } from './types.ts';
@@ -82,7 +85,20 @@ export interface WeekCravings {
 }
 
 /** The dish recipes a player can make with a taste. */
-const tasty = (taste: Taste, who?: RecipeKnower): string[] => RECIPE_PAGES.filter((p) => !isDrinkId(p.id) && recipeTastes(p.id).includes(taste) && knowsRecipe(who, p.id)).map((p) => p.id);
+const tasty = (taste: Taste, who?: RecipeKnower): string[] => FOOD_TYPES.filter(f => recipeTastes(f.id).includes(taste) && knowsRecipe(who, f.id)).map(f => f.id);
+
+/** On the taste-week cadence, when there's no broad taste wish, one local alternative
+ * counts towards the same craving. Keep the full seeded rotation on the board. */
+export function seasonalAlternative(c: WeekCravings, who?: RecipeKnower): string | undefined {
+  if (c.taste || c.week % CRAVING_TASTE_EVERY !== 0) return;
+  const harvest = (c.week / CRAVING_TASTE_EVERY) % 2 === 0;
+  if (harvest ? !FARM_ORDER_ENABLED : !WEIGH_IN_ENABLED) return;
+  const ingredients = harvest ? Object.keys(farmBoxOf(c.week).ask) : [weighInTarget(c.week).id];
+  const dishes = FOOD_TYPES.filter(f => f.id !== c.dish && !f.at && !isNewRecipe(f.id)
+    && (!harvest || fromPlainCrops(f.inputs)) && ingredients.some(id => Object.hasOwn(f.inputs, id))
+    && knowsRecipe(who, f.id) && !slotShadowed(f.id));
+  return dishes.length ? dishes[Math.abs(c.week) % dishes.length]!.id : undefined;
+}
 
 /** The craved drink and dish of a week index: only things this player can make. Pure: the same week and the same recipes give the same pair. */
 export function cravings(week: number, who?: RecipeKnower): WeekCravings {
@@ -111,12 +127,14 @@ export function cravingsOpen(renown: number | undefined): boolean {
 export function activeCravings(renown: number | undefined, atMs: number, who?: RecipeKnower): string[] {
   if (!cravingsOpen(renown)) return [];
   const c = cravings(weekIndexOf(atMs), who);
-  return c.taste ? [c.drink, ...tasty(c.taste, who)] : [c.drink, c.dish];
+  if (c.taste) return [c.drink, ...tasty(c.taste, who)];
+  const alternative = seasonalAlternative(c, who);
+  return alternative ? [c.drink, c.dish, alternative] : [c.drink, c.dish];
 }
 
 /** True when an id (a ripened drink counts as its plain drink) is one of the craved ids. */
 export function isCraved(id: string, craved: readonly string[]): boolean {
-  return craved.length > 0 && craved.includes(menuFamily(id));
+  return craved.length > 0 && (craved.includes(id) || craved.includes(menuFamily(id)));
 }
 
 /** The craving pay of one sale at this price: CRAVING_BONUS of the price, rounded, at least 1 (0 when not craved). */

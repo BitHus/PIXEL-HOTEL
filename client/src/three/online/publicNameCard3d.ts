@@ -7,6 +7,7 @@ import { newPublicNameProblem } from '@pixel-hotel/shared';
 import type { CloudApi } from '../../api/cloudApi.ts';
 import { el, textButton } from '../../ui/dom.ts';
 import type { HouseRulesGate } from '../../ui/houseRulesGate.ts';
+import { sheetShade } from '../../ui/sheetShade.ts';
 import { waitWords } from './waitText.ts';
 
 /** Same limits as the server (server/src/rooms.ts cleanPublicName). */
@@ -86,7 +87,7 @@ export function createPublicNameCard(d: PublicNameCardDeps): PublicNameCard {
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-modal', 'true');
     box.setAttribute('aria-label', 'Choose your public name');
-    const form = el('form');
+    const form = el('form', 'sheet-form');
     const field = el('label', 'sheet-field', 'Public name');
     const input = el('input', 'name-input public-name-input');
     input.type = 'text';
@@ -146,18 +147,17 @@ export function createPublicNameCard(d: PublicNameCardDeps): PublicNameCard {
     go.type = 'submit';
     const buttons = el('div', 'sheet-buttons');
     buttons.append(later, go);
-    form.append(field, msg, buttons);
-    box.append(
-      el('h2', 'panel-title plate', 'Your public name'),
+    const body = el('div', 'sheet-body');
+    body.append(
       el('p', 'panel-note', 'Players see this name and use it to visit your room. Use 3–16 letters (A–Z), digits or spaces.'),
       el('p', 'panel-note', 'Never use your real name. You can’t change this name later.'),
-      form,
+      field,
     );
+    form.append(body, msg, buttons);
+    box.append(el('h2', 'panel-title plate', 'Your public name'), form);
     s.append(box);
-    s.addEventListener('pointerdown', (e) => {
-      if (e.target === s) close();
-    });
     d.ui.append(s);
+    sheetShade(s, close);
     shade = s;
     window.addEventListener('keydown', onKey, true);
     input.focus();
