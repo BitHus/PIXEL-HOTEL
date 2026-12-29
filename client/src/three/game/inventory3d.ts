@@ -137,6 +137,22 @@ export function canAddShortcut(rendered: readonly ({ id: string } | null)[], id:
   return rendered.includes(null) && !rendered.some(entry => entry?.id === id);
 }
 
+/** Older tool shortcuts that fit alongside the latest bag selection. */
+export function besideTools<T extends Pick<InvEntry, 'id' | 'kind'>>(
+  slots: readonly (T | null)[], stacks: readonly T[], beside: readonly string[], quick: T | undefined, visible = slots.length,
+): T[] {
+  const out: T[] = [];
+  const reserve = quick && !slots.includes(quick) ? 1 : 0;
+  const gaps = slots.slice(0, visible).filter(s => !s).length - reserve;
+  for (const id of beside) {
+    if (out.length >= gaps) break;
+    const e = stacks.find(s => s.id === id && s.kind === 'tool');
+    if (!e || e === quick || slots.includes(e) || out.includes(e)) continue;
+    out.push(e);
+  }
+  return out;
+}
+
 /** The slot a new stack may push off a full bar: the last filled one that does not hold what is in the hand. Pure. */
 export function slotToGive(hotbar: readonly (string | null)[], held: string | null): number | null {
   for (let i = hotbar.length - 1; i >= 0; i--) if (hotbar[i] && hotbar[i] !== held) return i;
@@ -770,14 +786,12 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     const before = quickSlot;
     quickSlot = null;
     for (const [i, key] of at) slots[i] = stacks.find(e => e.id === gearId(key)) ?? null;
-    for (const id of beside) {
-      const e = stacks.find(s => s.id === id && s.kind === 'tool');
-      const free = slots.slice(0, visibleSlots()).indexOf(null);
-      if (!e || slots.includes(e) || free < 0) continue;
-      slots[free] = e;
-      at.set(free, toolKey(id));
-    }
     const quick = stacks.find(e => e.id === quickId);
+    for (const e of besideTools(slots, stacks, beside, quick, visibleSlots())) {
+      const free = slots.slice(0, visibleSlots()).indexOf(null);
+      slots[free] = e;
+      at.set(free, toolKey(e.id));
+    }
     if (!quick || slots.includes(quick)) quickId = null;
     else {
       const free = slots.slice(0, visibleSlots()).indexOf(null);
