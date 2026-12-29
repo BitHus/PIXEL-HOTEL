@@ -10,7 +10,7 @@ import { el } from './dom.ts';
 import { needChip } from './cookingPanel.ts';
 import { materialIconUrl } from './itemIcon.ts';
 import { setSmallIcon } from './sharpIcon.ts';
-import { MATCHING_NEXT, ORDERS_LEARN_CAP, bestGuestForTrayItem, cardsThatFit, chipLeadWord, chipMood, chipTitle, chipVerb, followingGuest, leadChip, matchingOrder, needsTapRefill, perfectReady, showGrabAll, showServeAll, trayBlockWidth, visibleOrders, type Delivery, type OrderMake } from './ordersStripLogic.ts';
+import { MATCHING_NEXT, ORDERS_LEARN_CAP, bestGuestForTrayItem, cardsThatFit, chipLeadWord, chipMood, chipTitle, chipVerb, followingGuest, leadChip, matchingOrder, needsTapRefill, perfectReady, serveControls, trayBlockWidth, visibleOrders, type Delivery, type OrderMake } from './ordersStripLogic.ts';
 import './ordersStrip.css';
 import './ordersCards.css';
 
@@ -138,8 +138,11 @@ export function createOrdersStrip(
       root.classList.toggle('learn', learning);
       lastChips = allChips;
       root.hidden = allChips.length === 0 && tray.length === 0;
-      grabBtn.hidden = !showGrabAll(allChips, tray.length);
-      serveBtn.hidden = !showServeAll(allChips);
+      const control = serveControls(allChips, tray.length);
+      grabBtn.hidden = !control.grabAll;
+      serveBtn.hidden = control.serveAll === 0;
+      const serveSay = `Serve ${control.serveAll}`;
+      if (!serveBtn.hidden && serveBtn.textContent !== serveSay) serveBtn.textContent = serveSay;
       setH();
       // OA-11: the chips that fit (the least patient first); the rest is a +N badge.
       const size = document.documentElement.dataset.size ?? 'desktop';
@@ -269,7 +272,7 @@ export function createOrdersStrip(
         // SERVE 17 DEC: the everyday cards wear one short state word each (Pour / Going / Hold / Serve), the next ready one 'Next'.
         // CALM SCREEN 20 DEC: the everyday row has ONE speaking card (the next to serve, else the first) saying what a tap does
         // ('Tap to pour' / 'Tap to serve' / 'Hold to pour'); the other cards wear no word.
-        let verbText = learning && learn ? chipVerb(c, learn.name(c.item), chips, refill) : serveBtn.hidden && c === leadChip(chips, next) ? chipLeadWord(c, refill) : ''; // Serve all speaks for them
+        let verbText = learning && learn ? chipVerb(c, learn.name(c.item), chips, refill) : control.cardSpeaks && c === leadChip(chips, next) ? chipLeadWord(c, refill) : ''; // Serve all speaks for them
         if (learning && c === next) verbText = matching ? MATCHING_NEXT : `Next · ${verbText}`;
         if (following && learn) {
           const who = chips.length === 1 ? `Next guest · ${learn.name(c.item)}` : 'Next guest';
@@ -315,7 +318,7 @@ export function createOrdersStrip(
       trayEl.hidden = tray.length === 0;
       trayEl.classList.toggle('empty', tray.length === 0);
       trayEl.classList.toggle('full', tray.length >= max);
-      putBack.hidden = tray.length === 0 || !serveBtn.hidden;
+      putBack.hidden = !control.putBack;
       trayEl.dataset.count = `${tray.length}/${max}`;
       // Tester 18 Dec (412 wide, 4+ orders: the first card cut at x 0): a safety net under the sum above. Still past an edge on a phone =
       // one card fewer from the next sync on (until the number of orders changes). A card that is folding away does not count.

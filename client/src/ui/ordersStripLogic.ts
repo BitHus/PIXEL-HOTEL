@@ -38,6 +38,13 @@ export function showServeAll(chips: readonly OrderChip[]): boolean {
   return chips.filter((c) => c.state === 'ready').length >= 2;
 }
 
+/** CALM SCREEN 30 DEC (owner, serving on the phone): ONE serving control at a time. Empty tray = the cards, and Grab all over them. Mugs on the
+ *  tray = the tray, with Put back, or in its place 'Serve 2' (serveAll = how many, 0 = no button) from two orders on (then no card speaks beside it). */
+export function serveControls(chips: readonly OrderChip[], onTray: number): { grabAll: boolean; serveAll: number; putBack: boolean; cardSpeaks: boolean } {
+  const serveAll = onTray > 0 && showServeAll(chips) ? chips.filter((c) => c.state === 'ready').length : 0;
+  return { grabAll: showGrabAll(chips, onTray), serveAll, putBack: onTray > 0 && serveAll === 0, cardSpeaks: serveAll === 0 };
+}
+
 /** A tap on a tray icon serves the open order of that item with the least patience (the chips come least patience first), or null. */
 export function bestGuestForTrayItem(chips: readonly OrderChip[], item: MaterialId): number | null {
   const open = chips.filter((c) => c.item === item && c.riddle === undefined && c.state !== 'pouring');

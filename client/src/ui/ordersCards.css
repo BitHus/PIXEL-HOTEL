@@ -458,6 +458,8 @@
   background: rgba(58, 30, 26, 0.45);
   box-shadow: inset 0 0 0 2px rgba(255, 220, 180, 0.22);
 }
+/* A phone shows only what is on the tray (30 Dec, calm serving); a full tray says so itself. */
+:root[data-size='phone'] #ui .orders-strip.ev .orders-socket { display: none; }
 /* Put back: a small disc with a cream turn-back arrow (the words stay for screen readers). */
 #ui .orders-strip.ev .orders-putback {
   position: relative;
