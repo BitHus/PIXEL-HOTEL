@@ -33,8 +33,10 @@ const itemOf = (r: Row): GiftItem | null => {
     return null;
   }
 };
-const view = (r: Row): GiftView | null => {
+// Older clients also collect opened gifts straight from the box, without another claim.
+const view = (r: Row, fishSizes: boolean): GiftView | null => {
   const item = itemOf(r);
+  if (!fishSizes && item?.kind === 'material' && item.fishSize) return null;
   return item ? { id: r.id, from: r.giver_name, item, at: r.created_at, state: r.state === 'opened' ? 'opened' : 'pending', returned: r.returned === 1, ...(r.giver_id === null ? { giverGone: true as const } : {}) } : null;
 };
 
@@ -85,30 +87,31 @@ function flipBack(db: Db, id: number, giverId: number | null, now: number): void
 }
 
 /** The box: unopened and opened-not-acknowledged gifts, the switch, and how many were sent today. */
-export function giftBox(db: Db, accountId: number, now: number): { gifts: GiftView[]; off: boolean; sentToday: number } {
+export function giftBox(db: Db, accountId: number, now: number, fishSizes = false): { gifts: GiftView[]; off: boolean; sentToday: number } {
   expireGifts(db, now);
   const rows = db.prepare("SELECT * FROM gifts WHERE receiver_id = ? AND state IN ('pending', 'opened') ORDER BY id LIMIT ?").all(accountId, GIFT_BOX_MAX * 2) as Row[];
   const off = (db.prepare('SELECT gifts_off AS off FROM accounts WHERE id = ?').get(accountId) as { off: number } | undefined)?.off === 1;
   const day = Math.floor(now / DAY_MS) * DAY_MS;
   const sentToday = (db.prepare('SELECT COUNT(*) AS n FROM gifts WHERE giver_id = ? AND created_at >= ?').get(accountId, day) as { n: number }).n;
-  return { gifts: rows.map(view).filter((v): v is GiftView => v !== null), off, sentToday };
+  return { gifts: rows.map(r => view(r, fishSizes)).filter((v): v is GiftView => v !== null), off, sentToday };
 }
 
 /** OPEN: pending -> opened; an opened one is handed out again (the client adds it once by id). Done / refused / not yours = 'gone'. */
-export function claimGift(db: Db, accountId: number, id: unknown, now: number): GiftResult<{ gift: GiftView }> {
+export function claimGift(db: Db, accountId: number, id: unknown, now: number, fishSizes = false): GiftResult<{ gift: GiftView }> {
   if (typeof id !== 'number' || !Number.isInteger(id) || id <= 0) return { ok: false, error: 'bad_request' };
   const r = db.prepare("SELECT * FROM gifts WHERE id = ? AND receiver_id = ? AND state IN ('pending', 'opened')").get(id, accountId) as Row | undefined;
   if (!r) return { ok: false, error: 'gone' };
+  const v = view({ ...r, state: 'opened' }, fishSizes);
+  if (!v) return { ok: false, error: 'gone' };
   if (r.state === 'pending') db.prepare("UPDATE gifts SET state = 'opened', changed_at = ? WHERE id = ? AND state = 'pending'").run(now, id);
-  const v = view({ ...r, state: 'opened' });
-  return v ? { ok: true, gift: v } : { ok: false, error: 'gone' };
+  return { ok: true, gift: v };
 }
 
 /** The save holds it now: opened -> done (never handed out again). Repeats are fine. */
-export function ackGift(db: Db, accountId: number, id: unknown, now: number): GiftResult<object> {
+export function ackGift(db: Db, accountId: number, id: unknown, now: number, fishSizes = false): GiftResult<object> {
   if (typeof id !== 'number' || !Number.isInteger(id) || id <= 0) return { ok: false, error: 'bad_request' };
-  const r = db.prepare('SELECT state FROM gifts WHERE id = ? AND receiver_id = ?').get(id, accountId) as { state: string } | undefined;
-  if (!r) return { ok: false, error: 'gone' };
+  const r = db.prepare('SELECT * FROM gifts WHERE id = ? AND receiver_id = ?').get(id, accountId) as Row | undefined;
+  if (!r || !view(r, fishSizes)) return { ok: false, error: 'gone' };
   if (r.state === 'opened') db.prepare("UPDATE gifts SET state = 'done', changed_at = ? WHERE id = ?").run(now, id);
   return { ok: true };
 }

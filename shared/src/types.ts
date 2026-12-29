@@ -644,6 +644,8 @@ export interface GiftOut {
   to: string;
   item: GiftItem;
   at: number;
+  /** Earlier SAVE 89 gifts stored the size here instead of on the item. */
+  fishSizes?: FishSizeCount;
 }
 /** L2e S3 THE BIG CATCH, the save side (bigCatch.ts). `solo` = today's meter and event without the server (a BigCatchDay, plain data). */
 export interface PlayerBigCatch {
