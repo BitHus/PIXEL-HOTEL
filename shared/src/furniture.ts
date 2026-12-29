@@ -46,6 +46,7 @@ import bakehouseFurnitureData from '../data/furniture/bakehouse.json';
 import rackSetFurnitureData from '../data/furniture/rackSets.json';
 import parlourFurnitureData from '../data/furniture/parlour.json';
 import colourSetFurnitureData from '../data/furniture/colourSets.json';
+import aquariumFurnitureData from '../data/furniture/aquariums.json';
 import { APPROACH_REACH_PX, BUILD_CELL, CASHIER_BEHIND_PX, CASK_SLOTS, CELLAR_RACK_MAX_BY_LEVEL, PLACE_FREE_GAP, WALL_WINDOWS_FREE_BACK,
   STAFF_ZONE_DEPTH_PX,
   STAFF_ZONE_SIDE_PX, SNAP, WALL_BAND } from './config.ts';
@@ -110,6 +111,8 @@ export const FURNITURE_TYPES = [
   ...(parlourFurnitureData as FurnitureType[]),
   // THE COLOUR SETS: smithy, sea, lord's table, lamps, wizard, ruins: 36 pieces, only from Workshop orders (recipesColourSets.json; client models/showpieces.ts).
   ...(colourSetFurnitureData as FurnitureType[]),
+  // THE AQUARIUMS: four more fish tanks, only from Workshop orders (recipesAquariums.json; client models/aquariums.ts); the first fish_tank stays in furniture.json.
+  ...(aquariumFurnitureData as FurnitureType[]),
 ];
 
 const TYPES_BY_ID = new Map(FURNITURE_TYPES.map((t) => [t.id, t]));

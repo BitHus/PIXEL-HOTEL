@@ -27,22 +27,6 @@ it('the shapes come in late: known before, told once, and the list of ids is the
   expect([...PLAYGROUND_IDS].some(playgroundLate)).toBe(false);
 });
 
-it('keeps the record fish visible behind the glass and clear of the tank edges', () => {
-  const tank = furnitureModel('fish_tank', 32, 32);
-  const glass = tank.children.find(o => o instanceof Mesh && o.material.transparent);
-  if (!(glass instanceof Mesh)) throw new Error('Missing transparent glass');
-  expect(glass.material.depthWrite).toBe(false);
-  expect(glass.material.opacity).toBeLessThan(0.3);
-  const box = new Box3().setFromObject(glass);
-  // The old tank allowed 0.74 x 0.46 x 0.46 around the swim path.
-  expect(box.min.x).toBeLessThanOrEqual(-0.36);
-  expect(box.max.x).toBeGreaterThanOrEqual(0.36);
-  expect(box.min.y).toBeLessThan(0.135);
-  expect(box.max.y).toBeGreaterThan(0.54);
-  expect(box.min.z).toBeLessThan(-0.21);
-  expect(box.max.z).toBeGreaterThan(0.21);
-});
-
 it('mounts the chandelier against the wall with a single shared source of light', () => {
   const lamp = furnitureModel('pearl_chandelier', 40, 4);
   const box = new Box3().setFromObject(lamp);

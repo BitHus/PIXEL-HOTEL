@@ -42,11 +42,25 @@ const KNOWN_IDS_AT: Record<number, string> = {
   87: '1006:9fa85642', // THE FISHMONGER: a shape bump (Player.fishSizes) and three bait ids, bag items repair never drops
   88: '1006:9fa85642', // RARE FINDS OF THE WATER: two bag items, three clothes, two rods (repair never drops bag items, clothing or gear), no new repair ids
   89: '1006:9fa85642', // TWO MORE BONE WALLS: wall styles long_bone_wall and skull_niche_wall (repair never drops a style), no new repair ids
+  90: '1010:c64d4f63', // + THE AQUARIUMS: 4 furniture types (fish_bowl, porthole_tank, column_tank, long_tank)
 };
 /** Bumps for a changed GameState shape only: these repeat the id list of the version before them. */
 const SHAPE_ONLY = [70, 72, 74, 76, 77, 79, 81, 87, 88, 89];
 
 describe('old client guard', () => {
+  it('THE AQUARIUMS: a SAVE 89 room with a fish tank loads at 90 unchanged, and the four new tanks survive a save and a load', () => {
+    const s = createNewPlayer(undefined, 1_000);
+    const old = { ...s, nextUid: 991, items: [...s.items, { ...s.items[0]!, uid: 990, typeId: 'fish_tank' }] };
+    const file = JSON.parse(toSaveText(old, 2_000)) as { version: number };
+    file.version = 89;
+    const r = readSave(JSON.stringify(file));
+    expect(r.ok && [r.migrated, r.dropped]).toEqual([true, 0]);
+    expect(r.ok && r.state).toEqual(old);
+    const four = ['fish_bowl', 'porthole_tank', 'column_tank', 'long_tank'];
+    const now = readSave(toSaveText({ ...s, items: [...s.items, ...four.map((typeId, i) => ({ ...s.items[0]!, uid: 991 + i, typeId }))] }, 2_000));
+    expect(now.ok && now.dropped).toBe(0);
+    expect(now.ok && now.state.items.filter((i) => four.includes(i.typeId))).toHaveLength(4);
+  });
   it('TWO MORE BONE WALLS: a SAVE 88 room with the bone wall and the crypt floor loads at 89 unchanged, and both new walls survive a save and a load', () => {
     const s = createNewPlayer(undefined, 1_000);
     const own = (ids: readonly string[], wall: string) => ({ ...s, player: { ...s.player, unlockedStyles: [...s.player.unlockedStyles, ...ids.map((id) => `wall:${id}`), 'floor:crypt_flagstones'] }, rooms: s.rooms.map((r, i) => (i ? r : { ...r, wallStyle: wall, floorStyle: 'crypt_flagstones' })) });

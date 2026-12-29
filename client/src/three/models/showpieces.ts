@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { ITEM_SETS } from '@pixel-hotel/shared';
 import { mat } from '../kit.ts';
+import { AQUARIUM_IDS, aquariumBuild } from './aquariums.ts';
 import { brass, fire, glow as lamp, type Build } from './common.ts';
 import type { LiveRecipe } from './rareFinds.ts';
 import { retryDownload } from './retryDownload.ts';
@@ -20,13 +21,15 @@ const FILES: Readonly<Record<string, () => Promise<string>>> = {
  *  THE COLOUR SETS (29 Dec): six pieces a file, the same way, plus parts that shine or turn. A new set needs no line here: `npm run model-import`
  *  makes models/set-<id of its row in ITEM_SETS>.glb and that file is found by its name. */
 const SET_FILES = import.meta.glob<string>('../../assets/models/set-*.glb', { query: '?url', import: 'default' });
-const RACKS: readonly { pieces: readonly string[]; file: () => Promise<string> }[] = [
+const RACKS: readonly { pieces: readonly string[]; file: () => Promise<string>; build?: typeof rackBuild }[] = [
   ...ITEM_SETS.flatMap((s) => {
     const file = SET_FILES[`../../assets/models/set-${s.id}.glb`];
     return file ? [{ pieces: s.pieces, file }] : [];
   }),
   // 29 Dec: old crypt furniture made anew out of made pieces (art-src/blender/pack_crypt.py). No set of the rules: they keep their own ways to be earned.
   { pieces: ['skull_lamp', 'skull_trophy'], file: () => import('../../assets/models/crypt-decor.glb?url').then((m) => m.default) },
+  // 30 Dec: the fish tanks (models/aquariums.ts).
+  { pieces: AQUARIUM_IDS, file: () => import('../../assets/models/aquariums.glb?url').then((m) => m.default), build: aquariumBuild },
 ];
 export const SHOWPIECE_IDS: ReadonlySet<string> = new Set([...Object.keys(FILES), ...RACKS.flatMap((r) => r.pieces)]);
 /** The pieces whose file is in. */
@@ -53,7 +56,7 @@ export function loadShowpiece(id: string): Promise<void> {
       return new GLTFLoader().loadAsync(url);
     })
       .then((gltf) => {
-        for (const p of rack?.pieces ?? [id]) SHOWPIECE_MODELS[p] = rack ? rackBuild(gltf.scene, p) : buildOf(gltf.scene, p);
+        for (const p of rack?.pieces ?? [id]) SHOWPIECE_MODELS[p] = rack ? (rack.build ?? rackBuild)(gltf.scene, p) : buildOf(gltf.scene, p);
         for (const then of told) then();
       })
       .finally(() => coming.delete(key));

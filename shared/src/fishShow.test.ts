@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { AQUARIUM_FISH_MAX, HOLD_UP_MS, NEAR_RECORD_SHARE } from './config/fishShow.ts';
 import { getCatchType } from './fish.ts';
-import { holdUpMs, nearRecord, nearRecordLine, sizeShare, sizeStars, swimAt, tankFish } from './fishShow.ts';
+import { holdUpMs, nearRecord, nearRecordLine, shareFish, sizeShare, sizeStars, swimAt, tankFish } from './fishShow.ts';
 
 const rec = (cm: number) => ({ cm, g: 1, at: 0 });
 
@@ -113,4 +113,30 @@ describe('holdUpMs (K7)', () => {
     expect(holdUpMs('ultra_rare')).toBeGreaterThan(holdUpMs('rare'));
     expect(holdUpMs('rare')).toBeGreaterThan(holdUpMs('common'));
   });
+});
+
+describe('shareFish (30 Dec: more than one aquarium in a room)', () => {
+  const fish = tankFish({ mudfin: { cm: 10, count: 1 }, reed_minnow: { cm: 6, count: 1 }, stripe_pike: { cm: 50, count: 1 }, silver_dace: { cm: 9, count: 1 } } as never, 9);
+  const ids = (fits: number[], most: number, of = fish) => shareFish(of, fits, most).map((t) => t.map((f) => f.id));
+  it('a tank takes as many as fit, the next one shows the next fish, and no fish swims twice in one tank', () => {
+    const got = ids([3, 5, 1], 14);
+    expect(got.map((t) => t.length)).toEqual([3, 4, 1]);
+    expect(got[0]).toEqual(fish.slice(0, 3).map((f) => f.id));
+    expect(got[1]![0]).toBe(fish[3]!.id);
+    for (const t of got) expect(new Set(t).size).toBe(t.length);
+  });
+  it('never more than the room may hold: every tank one first, then they fill up from the first', () => {
+    expect(ids([3, 3, 3, 3], 6).map((t) => t.length)).toEqual([3, 1, 1, 1]);
+    expect(ids([3, 3, 3], 2).map((t) => t.length)).toEqual([1, 1, 0]);
+    expect(ids([3, 1], 14, [])).toEqual([[], []]);
+  });
+});
+
+it('fish in one tank keep apart: at every moment two of them differ in height or place', () => {
+  const box = { hx: 0.24, hy: 0.09, hz: 0.085, cy: 0.46 };
+  for (let t = 0; t < 300; t += 0.5) {
+    const p = [0, 1, 2].map((i) => swimAt(i, 3, t, box));
+    for (const [a, b] of [[0, 2]] as const) expect(p[b]!.y - p[a]!.y).toBeGreaterThan(0);
+    for (const q of p) expect(Math.abs(q.x) <= box.hx && Math.abs(q.y - box.cy) <= box.hy && Math.abs(q.z) <= box.hz).toBe(true);
+  }
 });

@@ -519,6 +519,9 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   // Same version: + THE RUGGED OUTFITS, no shape change either. 18 clothing ids and six look colours: an older build does not know them. Nothing is taken or
   // put on; what the save already earned comes with the next catch, crypt run or order served (hats.ts).
   84: (state) => state,
+  // 89 -> 90 (THE AQUARIUMS, 30 Dec): no shape change. Four new furniture types (fish_bowl, porthole_tank, column_tank, long_tank): an older build does
+  // not know them (OLD CLIENT GUARD). The fish_tank keeps its id.
+  89: (state) => state,
   // 88 -> 89 (TWO MORE BONE WALLS, 29 Dec): no shape change. Two wall styles, long_bone_wall and skull_niche_wall: an older build has no such style
   // (OLD CLIENT GUARD). The bone wall keeps its id: rooms that wear it get the new picture.
   88: (state) => state,

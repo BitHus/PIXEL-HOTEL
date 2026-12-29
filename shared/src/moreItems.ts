@@ -134,9 +134,13 @@ export const LAMPS_PIECES: readonly string[] = ['lamps_dish', 'lamps_candles', '
 export const WIZARD_PIECES: readonly string[] = ['wizard_books', 'wizard_vials', 'wizard_glass', 'wizard_still', 'wizard_orb', 'wizard_staff'];
 export const RUIN_PIECES: readonly string[] = ['ruin_column', 'ruin_wall', 'ruin_drums', 'ruin_urn', 'ruin_knight', 'ruin_crystal'];
 
+/** THE AQUARIUMS (30 Dec, owner: "a few sizes and shapes, something for everyone"): four more fish tanks beside the plain fish_tank (shared/data/furniture/
+ *  aquariums.json + recipesAquariums.json; client models/aquariums.ts). Your own fish swim in each. No piece waits for another: a player picks the one that fits. */
+export const AQUARIUM_PIECES: readonly string[] = ['fish_bowl', 'porthole_tank', 'column_tank', 'long_tank'];
+
 /** A set of furniture made from orders at the Workshop (Recipe.station 'order'). */
 export interface ItemSet {
-  id: 'bakehouse' | 'lodge' | 'armoury' | 'alchemy' | 'parlour' | 'smithy' | 'sea' | 'lord' | 'lamps' | 'wizard' | 'ruin';
+  id: 'bakehouse' | 'lodge' | 'armoury' | 'alchemy' | 'parlour' | 'smithy' | 'sea' | 'lord' | 'lamps' | 'wizard' | 'ruin' | 'aquariums';
   name: string;
   /** One line over its orders. */
   text: string;
@@ -157,6 +161,7 @@ export const ITEM_SETS: readonly ItemSet[] = [
   { id: 'lamps', name: "The Lamplighter's Shed", text: 'Candles and coloured glass for dark corners. Tap one to light it or put it out.', source: 'Order at the Workshop', pieces: LAMPS_PIECES },
   { id: 'wizard', name: "The Wizard's Study", text: 'Books, bottles and things that glow, for crystal, glass and dye.', source: 'Order at the Workshop', pieces: WIZARD_PIECES },
   { id: 'ruin', name: 'The Old Ruins', text: 'Mossy stone from a place nobody remembers, for stone and a little green.', source: 'Order at the Workshop', pieces: RUIN_PIECES },
+  { id: 'aquariums', name: "The Fishkeeper's Corner", text: 'Water behind glass, small to large. The best fish you caught swim in it.', source: 'Order at the Workshop', pieces: AQUARIUM_PIECES },
 ];
 const SET_OF = new Map(ITEM_SETS.flatMap((s) => s.pieces.map((id) => [id, s] as const)));
 /** The set a piece belongs to. */

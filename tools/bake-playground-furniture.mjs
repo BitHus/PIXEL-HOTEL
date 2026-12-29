@@ -19,7 +19,6 @@ const sources = {
   winch: 'winch',
   shard_obelisk: 'shard_obelisk',
   crop_crates: 'atelier/tavern-motion/crop_crates',
-  fish_tank: 'fish_tank',
   pearl_chandelier: 'pearl_chandelier',
 };
 const result = {};
@@ -61,8 +60,6 @@ for (const [id, source] of Object.entries(sources)) {
       if (id === 'trophy_barrel_gold' && (point.y > .854 || Math.abs(point.y - .841) < .001)) point.y += .045;
       // The top brackets lay in the plane of the wooden rim and flickered (coplanar.test.ts).
       if (id === 'ore_sampler' && mesh.material.name === 'Metal' && Math.abs(point.y - 1.2348) < .0001) point.y += .002;
-      // The glass stood in the plane of the sand and flickered (coplanar.test.ts).
-      if (id === 'fish_tank' && mesh.material.name === 'Glass') { point.x += Math.sign(point.x) * .006; point.z += Math.sign(point.z) * .002; }
       if (id === 'greedy_guts') point.y += .14;
       if (id === 'winch' && point.y > 0) point.y += .05;
       const n = new Vector3().fromBufferAttribute(normal, i);
@@ -77,11 +74,6 @@ for (const [id, source] of Object.entries(sources)) {
     const groups = new Map();
     for (let i = 0; i < geo.index.count; i += 3) {
       const a = geo.index.getX(i);
-      // The two made-up fish of the drawing stay out: the fish of the fish book swim there (outdoors/fishShowTank3d.ts).
-      if (id === 'fish_tank' && [0, 1, 2].every(k => {
-        const at = geo.index.getX(i + k) * 12;
-        return bytes.readInt16LE(at + 2) >= 2000 && ['255,118,64', '77,122,175', '31,24,39', '255,223,173'].includes([...bytes.subarray(at + 9, at + 12)].join());
-      })) continue;
       let finish = mesh.material.name;
       if (id === 'pearl_chandelier') {
         const tint = new Color().fromBufferAttribute(color, a).getHexString();
