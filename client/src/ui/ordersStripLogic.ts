@@ -102,7 +102,7 @@ export function chipTitle(c: ChipAction, refill = false): string {
   if (c.state === 'ready') return c.where === 'bar' ? `A mug is ready: tap to hand it over (${where})` : `A mug is ready: tap to carry it over (${where})`;
   if (c.state === 'pouring') return `Pouring now (${where})`;
   if (c.state === 'queued') return `Waiting to be poured (${where})`;
-  return `Tap to pour this order (${where})`;
+  return `Hold to pour this order (${where})`;
 }
 
 /**
@@ -198,7 +198,7 @@ export function chipLeadWord(c: Pick<OrderChip, 'item' | 'state' | 'riddle'>, re
   if (c.state === 'pouring') return 'Hold to pour';
   if (c.state === 'queued') return '';
   if (isFoodId(c.item)) return 'Tap to fetch';
-  return 'Tap to pour';
+  return 'Hold to pour';
 }
 
 /** CALM SCREEN 20 DEC: the card that speaks: the next one to serve, else the first card (the least patient). */
@@ -243,5 +243,6 @@ export function chipVerb(c: ChipAction, name: string, visible: readonly ChipActi
   if (c.state === 'ready') return c.where === 'bar' ? 'Tap here to hand it over' : 'Tap here to carry it over';
   if (c.state === 'pouring') return 'Hold anywhere to pour';
   if (c.state === 'queued') return 'Going to the tap...';
-  return `Wants ${name}: tap here`;
+  // 29 Dec: one hold walks to the tap and pours (tavernLife3d.ts chipPress); a dish is fetched with a tap.
+  return `Wants ${name}: ${isFoodId(c.item) ? 'tap' : 'hold'} here`;
 }

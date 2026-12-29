@@ -10,7 +10,7 @@ import type { WearActivity, Equipped, GearId, HandSlot, Player, WeaponId } from 
 import { clothingCount, WORN_FIELDS, wornClothing, type WornFields } from './wardrobe.ts';
 
 /** Every slot that can be in the hand (all forge slots but the armor). */
-export const HAND_SLOTS: readonly HandSlot[] = ['weapon', 'pickaxe', 'axe', 'shovel', 'hoe', 'rod', 'bucket', 'can'];
+export const HAND_SLOTS: readonly HandSlot[] = ['weapon', 'pickaxe', 'net', 'axe', 'shovel', 'hoe', 'rod', 'bucket', 'can'];
 export const ACTIVITIES: readonly WearActivity[] = ['fishing', 'mining', 'fighting', 'chopping', 'farming', 'tavern'];
 
 /** The ids only: weapons.ts itself reads this file. */

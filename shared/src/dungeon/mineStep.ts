@@ -45,6 +45,7 @@ import { veinHeartOnBreak } from './veinHeart.ts';
 import { wallVeinOnBreak } from './wallVein.ts';
 import { wornHazardDamage } from '../mineGear.ts';
 import { isHarmless } from './moreMobs.ts';
+import { greatStoneAt, greatStoneStep } from './mineBugs.ts';
 import type { DungeonBlock, DungeonRun } from './run.ts';
 
 /** What step.ts gives the dig code: the run's loot bag (with its popups and left-behind events) and the gem piles. */
@@ -56,6 +57,8 @@ export interface DigHooks {
   dropGems(rank: Rank, at: { x: number; y: number }): void;
   /** SK-2: run xp (ore dug, a rare block broken). */
   gainXp(xp: number): void;
+  /** THE CALM MINE: the great stone on `cell` broke: what the warden paid. */
+  greatDown?(cell: number, at: { x: number; y: number }): void;
 }
 
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }): number => Math.hypot(a.x - b.x, a.y - b.y);
@@ -83,6 +86,7 @@ export function digInput(r: DungeonRun, c: number, row: number, now: number, rng
   const kind = d.kinds[cell];
   if (!kind || getMineBlock(kind).unbreakable) return;
   p.targetDig = cell;
+  if (p.targetBug != null) p.targetBug = null;
   p.targetEnemyId = null;
   p.pendingHit = false;
   p.targetRockId = null;
@@ -164,7 +168,7 @@ function blast(r: DungeonRun, cell: number): void {
       const k = kinds[i];
       if (k !== 'stone' && k !== 'dirt') continue;
       if (d.finds?.[i]) continue; // D4 M2: a find (gas, fossil, crate) is opened only by a swing
-      if (d.cave && i === d.ladder && guardianBlocksLadder(r)) continue; // GP3-8: shut while the guardian lives
+      if (d.cave && i === d.ladder && (guardianBlocksLadder(r) || d.great)) continue; // GP3-8: shut while the guardian lives; the great stone only gives way to swings
       kinds[i] = '';
       blocks[i] = 'floor';
       delete d.hits[i];
@@ -233,7 +237,9 @@ function swing(r: DungeonRun, cell: number, now: number, rng: Rng, hooks: DigHoo
     const strong = (p.skill?.doubleStrikePct ?? 0) > 0 && rng() < (p.skill?.doubleStrikePct ?? 0) / 100; // Double strike
     const total = (d.hits[cell] ?? 0) + p.hitsPerSwing * (strong ? 2 : 1) * mult;
     d.rev += 1;
-    if (total < nodeHits(d, cell, p.pickFit?.findHitsLess)) {
+    const need = nodeHits(d, cell, p.pickFit?.findHitsLess);
+    if (greatStoneAt(d, cell)) greatStoneStep(r, total / need);
+    if (total < need) {
       d.hits[cell] = total;
       r.events.push({ t: 'dig', cell, hits: total, ...(timed ? { timed: true as const } : {}) });
       return;
@@ -252,6 +258,7 @@ function swing(r: DungeonRun, cell: number, now: number, rng: Rng, hooks: DigHoo
   if (d.cave) {
     d.broken = (d.broken ?? 0) + 1; // the ladder hint counts the nodes broken on this depth
     if (cell === d.ladder) r.events.push({ t: 'ladder_found', cell });
+    if (d.great?.cell === cell) hooks.greatDown?.(cell, digCellCenter(cell, r.map.cols));
     if (b.filler) {
       // MINE CAVES slice 3: every XP_TABLE.rocks.every plain rock nodes broken give rocks.xp (the rest carries over).
       const n = (d.rocksXp ?? 0) + 1;
@@ -425,6 +432,7 @@ export function ladderHintOn(r: DungeonRun): boolean {
   if (d.kinds[d.ladder] === '') return true;
   if (r.timeMs - (d.enteredMs ?? 0) >= LADDER_PITY_MS) return true;
   if ((d.broken ?? 0) >= (d.depth <= 1 ? LADDER_HINT_NODES_FIRST : LADDER_HINT_NODES)) return true;
+  if (d.bugs) return (d.mobs ?? 0) > 0 && d.bugs.length === 0; // THE CALM MINE: every insect of the floor caught
   return (d.mobs ?? 0) > 0 && r.enemies.every(isHarmless);
 }
 
@@ -451,6 +459,7 @@ export function ropeUpInput(r: DungeonRun, now: number): void {
   const p = r.player;
   if (!r.dig || r.status !== 'active' || p.ropeUpAt != null) return;
   p.ropeUpAt = now + ROPE_UP_MS;
+  if (p.targetBug != null) p.targetBug = null;
   p.path = [];
   p.targetDig = null;
   p.pendingDig = false;

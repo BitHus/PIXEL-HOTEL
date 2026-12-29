@@ -21,6 +21,7 @@
 
 import {
   ATTACK_REACH,
+  CAVE_GUARDIAN_KIND,
   CAVE_GUARDIAN_WINDUP_PLUS_MS,
   CHEST_OPEN_REACH,
   DEATH_GOLD_LOSS,
@@ -102,6 +103,8 @@ import { tallyBonus, withTally } from './mineTally.ts';
 import { generateHollow, isHollowDepth } from './mineHollow.ts';
 import { bagThings, cartBanksHere } from './oreCart.ts';
 import { mineCritterDrop } from './mineCritters.ts';
+import { bugAfterWalk, bugTick, bugWalkTarget, calmFloor, catchInput, catchPace, type MineBug } from './mineBugs.ts';
+import { getBug } from '../bugTypes.ts';
 import { attackTarget, isDodgeSafe, isFoe, isRolling as rollingAt, rollTick, startDodge, useTarget } from './combat.ts';
 import { damageTakenOf, enemyWindupOf, foodHealOf, heavyHitOf, maxHpScaled, oreQtyOf, pickCooldownOf, potionHealOf, rockGemChanceOf, runSpeedOf } from '../skillRules.ts';
 
@@ -167,7 +170,7 @@ function cloneRun(run: DungeonRun): DungeonRun {
     enemies: run.enemies.map((e) => ({ ...e })),
     chests: run.chests.map((c) => ({ ...c })),
     rocks: run.rocks.map((x) => ({ ...x })),
-    ...(run.dig ? { dig: { ...run.dig, hits: { ...run.dig.hits }, hazards: run.dig.hazards.map((h) => ({ ...h })), rare: [...run.dig.rare] } } : {}),
+    ...(run.dig ? { dig: { ...run.dig, hits: { ...run.dig.hits }, hazards: run.dig.hazards.map((h) => ({ ...h })), rare: [...run.dig.rare], ...(run.dig.bugs ? { bugs: run.dig.bugs.map((b) => ({ ...b })) } : {}), ...(run.dig.great ? { great: { ...run.dig.great } } : {}) } } : {}),
     pickups: run.pickups.map((x) => ({ ...x })),
     ...(run.drops ? { drops: run.drops.map((x) => ({ ...x })) } : {}),
     ...(run.dodge ? { dodge: { ...run.dodge, shots: (run.dodge.shots ?? []).map((x) => ({ ...x })), beams: (run.dodge.beams ?? []).map((x) => ({ ...x })), emitters: run.dodge.emitters ?? [] } } : {}),
@@ -176,6 +179,7 @@ function cloneRun(run: DungeonRun): DungeonRun {
     lost: { ...run.lost },
     kills: { ...run.kills },
     met: [...run.met],
+    ...(run.bugs ? { bugs: { ...run.bugs } } : {}),
     ...(run.packs ? { packs: clonePacks(run.packs) } : {}),
     ...(run.elderMet ? { elderMet: [...run.elderMet] } : {}),
     ...(run.elderKills ? { elderKills: { ...run.elderKills } } : {}),
@@ -245,7 +249,8 @@ function applyInput(r: DungeonRun, input: DungeonInput, rng: Rng): void {
   }
   const grid = dungeonNavGrid(r.map);
   // J6: walking, digging or hitting breaks a rope-up channel.
-  if (input.t === 'click_point' || input.t === 'click_dig' || input.t === 'click_enemy' || input.t === 'click_rock' || input.t === 'dodge' || input.t === 'attack') ropeUpBreak(r, 'moved');
+  if (input.t === 'click_point' || input.t === 'click_dig' || input.t === 'click_enemy' || input.t === 'click_rock' || input.t === 'dodge' || input.t === 'attack' || input.t === 'catch') ropeUpBreak(r, 'moved');
+  if (p.targetBug != null && (input.t === 'click_point' || input.t === 'click_dig' || input.t === 'rope_up' || input.t === 'unstuck')) p.targetBug = null;
   // Q10: walking, digging or a tap on something else ends a held attack.
   if (input.t === 'click_point' || input.t === 'click_dig' || input.t === 'click_rock' || input.t === 'click_enemy' || input.t === 'attack_release') p.attackHold = false;
   // D2 C3: any other walk or fight input drops the walk to a breakable.
@@ -272,6 +277,8 @@ function applyInput(r: DungeonRun, input: DungeonInput, rng: Rng): void {
     p.pendingDig = false;
   } else if (input.t === 'click_dig') {
     digInput(r, input.c, input.r, now, rng, digHooks(r, rng), input.tap === true);
+  } else if (input.t === 'catch') {
+    catchInput(r, input.id);
   } else if (input.t === 'click_rock') {
     const rock = r.rocks.find((x) => x.id === input.id);
     if (!rock) return;
@@ -348,6 +355,7 @@ function applyInput(r: DungeonRun, input: DungeonInput, rng: Rng): void {
  * stairs ask the exit choice. Nothing in reach = a 'no_use' event.
  */
 function useInput(r: DungeonRun, rng: Rng): void {
+  if (r.player.targetBug != null) r.player.targetBug = null;
   const u = useTarget(r);
   if (u === null) {
     if (smashNearest(r, smashHooks(r, rng))) return; // D2 C3: a breakable in reach
@@ -505,6 +513,7 @@ function digHooks(r: DungeonRun, rng: Rng): DigHooks {
     },
     dropGems: (rank, at) => dropGems(r, 'rock', rank, at, rng),
     gainXp: (xp) => gainRunXp(r, xp),
+    greatDown: (cell, at) => greatStoneDown(r, cell, at, rng),
   };
 }
 
@@ -780,6 +789,27 @@ function kill(r: DungeonRun, e: Enemy, rng: Rng): void {
   }
 }
 
+/** THE CALM MINE: an insect was netted. It pays what the foe it stands in for paid (xp, mine find, gem roll); an extra one its own xp. */
+function caught(r: DungeonRun, b: MineBug, rng: Rng): void {
+  const depth = r.dig!.depth;
+  const xp = Math.max(getBug(b.kind).xp, b.from ? ENEMIES[b.from].xp : 0);
+  r.bugs = { ...r.bugs, [b.kind]: (r.bugs?.[b.kind] ?? 0) + 1 };
+  r.events.push({ t: 'bug_caught', bugId: b.id, kind: b.kind, xp, x: b.x, y: b.y });
+  gainRunXp(r, xp);
+  if (!b.from) return;
+  const find = b.from === 'pebble_mite' ? miteLoot(depth) : mineCritterDrop(r.seed, depth, b.id, b.from);
+  if (find) dropLoot(r, [find], b);
+  dropGems(r, 'kill', ENEMY_GEM_RANK[b.from], b, rng);
+}
+
+/** THE CALM MINE: the great stone broke: all the warden paid (its xp, ONE roll of the skeleton table, its gem roll) lies there. */
+function greatStoneDown(r: DungeonRun, cell: number, at: Point, rng: Rng): void {
+  gainRunXp(r, ENEMIES[CAVE_GUARDIAN_KIND].xp);
+  dropGems(r, 'kill', ENEMY_GEM_RANK[CAVE_GUARDIAN_KIND], at, rng);
+  dropLoot(r, rollLoot(getLootTable('skeleton'), rng), at);
+  r.events.push({ t: 'great_down', cell });
+}
+
 /** 3.2: a dying Twin Ooze leaves TWIN_OOZE_SPLIT_COUNT small ones on the floor beside it (never in a wall; they wait before their first wind-up). */
 function splitOoze(r: DungeonRun, e: Enemy): void {
   let id = r.enemies.reduce((m, x) => Math.max(m, x.id), e.id) + 1;
@@ -895,13 +925,14 @@ function deeper(r: DungeonRun, shaft: MineShaft | null = null): void {
   // MINE CAVES: a cave run goes on in caves; an old dig run (no dig.cave) keeps the dig mine until it ends.
   // BIG-MINE-1: past the last depth a cave visit reaches THE LANTERN HOLLOW (mineHollow.ts; only when the run's maxFloors allows it).
   const critters = <T extends Parameters<typeof applyMineMobs>[0]>(p: T): T => (r.critters ? applyMineMobs(p, r.seed, r.floor + 1, r.player.minesMithril) : p);
-  const digPlan = r.dig
+  const foesPlan = r.dig
     ? r.dig.cave
       ? isHollowDepth(r.floor + 1)
         ? generateHollow(r.seed, r.floor + 1)
-        : critters(withOreSizes(withVeinHearts(withShaft(caveFloor(r.seed, r.floor + 1, r.seam ?? null, r.pockets === true, r.varied === true, shaft !== null && !isCalmShaft(shaft.id)), r.seed, r.floor + 1, shaft), r.seed, r.floor + 1, r.dig.hearts !== undefined), r.seed, r.floor + 1, r.dig.sizes !== undefined))
+        : critters(withOreSizes(withVeinHearts(withShaft(caveFloor(r.seed, r.floor + 1, r.seam ?? null, r.pockets === true, r.varied === true, shaft !== null && !isCalmShaft(shaft.id), r.calm === true), r.seed, r.floor + 1, shaft), r.seed, r.floor + 1, r.dig.hearts !== undefined), r.seed, r.floor + 1, r.dig.sizes !== undefined))
       : generateDigMine(r.seed, r.floor + 1)
     : null;
+  const digPlan = foesPlan && r.calm ? calmFloor(foesPlan, r.seed, r.floor + 1) : foesPlan;
   let plan = digPlan ?? generateFloor(r.seed, r.floor + 1, r.round, undefined, r.varied === true);
   // RT2 TODAY'S CRYPT: every floor of a daily run gets its twist.
   const twist = !digPlan && r.place === 'crypt' ? runTwist(r) : null;
@@ -972,6 +1003,7 @@ function deeper(r: DungeonRun, shaft: MineShaft | null = null): void {
   p.path = [];
   p.targetDig = null;
   p.pendingDig = false;
+  if (p.targetBug != null) p.targetBug = null;
   p.targetEnemyId = null;
   p.pendingHit = false;
   p.attackHold = false;
@@ -1008,6 +1040,7 @@ function tick(r: DungeonRun, rng: Rng): void {
   const now = r.timeMs;
   const p = r.player;
   const hpBefore = p.hp;
+  const wasAt = { x: p.x, y: p.y };
   let grid = dungeonNavGrid(r.map);
 
   // The mine's lantern: when it goes out the player walks out with everything.
@@ -1028,6 +1061,7 @@ function tick(r: DungeonRun, rng: Rng): void {
 
   // The dig mine: walk next to the block being dug.
   digWalkTarget(r, grid);
+  bugWalkTarget(r, grid);
 
   // Q9: a roll moves the player instead of walking; no hit while it lasts.
   const rolling = rollTick(r, now, grid);
@@ -1037,7 +1071,7 @@ function tick(r: DungeonRun, rng: Rng): void {
     const end = p.path[p.path.length - 1];
     if (!end || distance(end, target) > ENEMY_STOP_PX) p.path = findPath(grid, p, target)?.slice(1) ?? [];
   }
-  if (!rolling) p.path = walk(p, p.path, (runSpeedOf(PLAYER_DUNGEON_SPEED, p.skill) * (moodRuleOf(r)?.playerSpeed ?? 1) * TICK) / 1000); // BIG-CRYPT-1 'Damp'
+  if (!rolling) p.path = walk(p, p.path, ((catchPace(r) ?? runSpeedOf(PLAYER_DUNGEON_SPEED, p.skill) * (moodRuleOf(r)?.playerSpeed ?? 1)) * TICK) / 1000); // BIG-CRYPT-1 'Damp'
   if (!rolling && target && distance(p, target) <= PLAYER_ATTACK_REACH) {
     p.path = [];
     if (p.pendingHit && now >= p.attackReadyAt) hit(r, target, now, rng);
@@ -1054,6 +1088,9 @@ function tick(r: DungeonRun, rng: Rng): void {
   if (r.dig) {
     digAfterWalk(r, now, rng, digHooks(r, rng));
     digHazardTick(r);
+    bugTick(r, dungeonNavGrid(r.map), distance(p, wasAt));
+    const bug = bugAfterWalk(r);
+    if (bug) caught(r, bug, rng);
     guardianStep(r);
     grid = dungeonNavGrid(r.map);
     if (p.hp <= 0) {

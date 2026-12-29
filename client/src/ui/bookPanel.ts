@@ -11,6 +11,7 @@ import {
   itemSetOf,
   setFound,
   bookFinds,
+  bugPage,
   jewelBook,
   legendaryRoad,
   workRuleCards,
@@ -41,6 +42,7 @@ import {
   stampsLine,
   tabStamps,
   bookRewards,
+  dateLabel,
   bookTotal,
   getFurnitureType,
   getMaterialType,
@@ -146,7 +148,7 @@ export interface BookPanelOptions {
 const TREASURE_REFUSED = 'Only a treasure you still have (in the bag, on a plinth or in a room) can go on your card.';
 
 /** G4 REGULARS: an extra Book view (no rewards, not in the Book percent): the six locals, met or not. */
-type BookView = BookTab | 'regulars' | 'land' | 'trophies' | 'works' | 'jewels' | 'finds';
+type BookView = BookTab | 'regulars' | 'land' | 'trophies' | 'works' | 'jewels' | 'finds' | 'insects';
 
 /** LW13: one picture per land group (placeholders from the house icon set until the artist draws each entry). */
 const LAND_ICONS: Record<LandGroup, IconName> = { landmark: 'map', wild: 'sprout', find: 'shovel', critter: 'sprout', weather: 'look' };
@@ -664,6 +666,32 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     mark(tab);
   };
 
+  // ---------- THE CALM MINE: the Insects page (shared bugTypes.ts bugPage); its own page, no reward, not in the Book's percent ----------
+  const drawInsects = (p: Player): void => {
+    const page = bugPage(p.seen);
+    const line = el('div', 'book-progress');
+    line.append(el('span', 'book-found', `${page.found} / ${page.total} netted`));
+    head.replaceChildren(el('div', 'catalog-name', 'Insects'), line, el('div', 'panel-info', 'They live in the mine. Hold your net and tap one. A Bug Jar shows it in your tavern.'));
+    grid.replaceChildren(...page.rows.map(({ bug, count, firstSeenAt }) => {
+      const found = firstSeenAt !== null;
+      const url = materialIconUrl(bug.id);
+      const c = el('div', `book-card${found ? '' : ' unseen'}`);
+      const name = found ? rankName('div', 'book-name', bug.name, bug.id) : el('div', 'book-name', '???');
+      if (found) setRank(name, bug.id, bug.rank);
+      c.append(icon(url, found), name, el('div', `${found ? 'book-count' : 'book-sub'} book-status`, found ? `Netted ${count}` : bug.from === 1 ? 'From depth 1' : `From depth ${bug.from}`));
+      tappable(c, `bug:${bug.id}`, () => [
+        sheetHead(url, found ? bug.name : 'Not netted yet', bug.id, found ? bug.rank : null, found),
+        factList([
+          ...(found ? [{ label: 'Rank', value: RANK_NAMES[bug.rank] }, { label: 'Netted', value: String(count) }, { label: 'First', value: dateLabel(firstSeenAt) }, { label: 'In your bag', value: String(p.materials[bug.id] ?? 0) }] : []),
+          { label: 'Lives', value: bug.home },
+          { label: 'Netting it', value: bug.tip },
+        ]),
+      ]);
+      return c;
+    }));
+    mark(tab);
+  };
+
   const drawRegulars = (p: Player): void => {
     const line = el('div', 'book-progress');
     line.append(el('span', 'book-found', `${regularsMet(p.seen)} / ${REGULARS.length} met`));
@@ -857,6 +885,10 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
       drawFinds(p);
       return keepSheet();
     }
+    if (tab === 'insects') {
+      drawInsects(p);
+      return keepSheet();
+    }
     if (tab === 'regulars') {
       drawRegulars(p);
       return keepSheet();
@@ -924,7 +956,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
   const mark = tabBar(
     shell.tabs,
     // TESTER 19 DEC R3 L2: Jewels right after Blocks (at the end of the row it sat far off a phone screen).
-    [...BOOK_TABS.flatMap((t): (readonly [BookView, IconName, string])[] => (t === 'blocks' ? [[t, TAB_ICONS[t], BOOK_TAB_NAMES[t]], ['jewels', 'gem-small', 'Jewels'], ...(bookFinds({ seen: {}, wardrobe: {} }).length > 0 ? [['finds', 'surprise_chest_gold', 'Finds'] as const] : [])] : [[t, TAB_ICONS[t], BOOK_TAB_NAMES[t]]])), ...(opts.land ? [['land', 'map', LAND_TAB_NAME] as const] : []), ...(opts.trophies ? [['trophies', 'level', 'Trophies'] as const] : []), ['works', 'board', 'Block works'] as const, ['regulars', 'heart', 'Regulars'] as const],
+    [...BOOK_TABS.flatMap((t): (readonly [BookView, IconName, string])[] => (t === 'blocks' ? [[t, TAB_ICONS[t], BOOK_TAB_NAMES[t]], ['jewels', 'gem-small', 'Jewels'], ...(bookFinds({ seen: {}, wardrobe: {} }).length > 0 ? [['finds', 'surprise_chest_gold', 'Finds'] as const] : []), ['insects', 'insect', 'Insects']] : [[t, TAB_ICONS[t], BOOK_TAB_NAMES[t]]])), ...(opts.land ? [['land', 'map', LAND_TAB_NAME] as const] : []), ...(opts.trophies ? [['trophies', 'level', 'Trophies'] as const] : []), ['works', 'board', 'Block works'] as const, ['regulars', 'heart', 'Regulars'] as const],
     (t) => {
       tab = t;
       closeSheet();

@@ -1,5 +1,5 @@
 // THE BAR IN A RUN (owner 26 Dec, scheme B): the mine and the crypt keep the same bar under your thumb, so you choose there what you hold.
-// Your own slots stay where they are; what a run needs (a pickaxe in the mine, a weapon, the potions and food you carry) fills the free
+// Your own slots stay where they are; what a run needs (a pickaxe and the insect net in the mine, a weapon in the crypt, the potions and food you carry) fills the free
 // slots first, then takes the place of a stack that has no use down there. Only a picture: the saved bar never changes. Potion and food are the run's own counters. Pure.
 
 export const RUN_POTION = '@potion';
@@ -35,7 +35,7 @@ export function runExtras(had: readonly string[] | null, r: Pick<RunBarSource, '
  *  tool, null = not a tool. */
 export function runSlots(
   own: readonly (string | null)[],
-  need: { pickaxe?: string | undefined; weapon?: string | undefined },
+  need: { pickaxe?: string | undefined; weapon?: string | undefined; net?: string | undefined },
   place: RunPlace,
   slotOf: (id: string) => string | null,
   extras: readonly string[] = [],
@@ -46,7 +46,7 @@ export function runSlots(
     return -1;
   };
   const isExtra = (id: string): boolean => id.startsWith('@');
-  const useful = (id: string): boolean => isExtra(id) || slotOf(id) === 'weapon' || (place === 'mine' && slotOf(id) === 'pickaxe');
+  const useful = (id: string): boolean => isExtra(id) || (place === 'mine' ? slotOf(id) === 'pickaxe' || slotOf(id) === 'net' : slotOf(id) === 'weapon');
   /** A free slot, else a stack with no use down there: things first, tools as the last. */
   const room = (): number => {
     const free = out.indexOf(null);
@@ -54,7 +54,7 @@ export function runSlots(
     const thing = last((id) => !useful(id) && slotOf(id) === null);
     return thing >= 0 ? thing : last((id) => !useful(id));
   };
-  for (const kind of place === 'mine' ? (['pickaxe', 'weapon'] as const) : (['weapon'] as const)) {
+  for (const kind of place === 'mine' ? (['pickaxe', 'net'] as const) : (['weapon'] as const)) {
     const id = need[kind];
     if (id === undefined || out.some((x) => x !== null && slotOf(x) === kind)) continue;
     let at = room();

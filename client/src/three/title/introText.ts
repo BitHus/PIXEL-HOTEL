@@ -7,9 +7,7 @@ export const INTRO_TEXT = {
   makerTitle: 'Make your character',
   step1: 'Your tavern keeper',
   nameLabel: 'Name',
-  namePlaceholder: 'Your name',
-  nameMissing: 'Pick a name first.',
   nameLetters: 'Only letters, digits and spaces, please.',
-  keepHint: 'The top and legs you pick are yours.',
+  keepHint: 'These clothes are yours. Change your name any time.',
   go: 'Open my tavern',
 } as const;

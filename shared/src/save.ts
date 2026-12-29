@@ -32,7 +32,8 @@ import type { GameState } from './gameState.ts';
 import { REALM_GEN } from './config/realm.ts';
 import { migrateWardrobe } from './wardrobe.ts';
 import { markApartOffer } from './tavernLayout.ts';
-import { migrateEquipped } from './toolNeed.ts';
+import { calmRun } from './dungeon/mineBugs.ts';
+import { migrateEquipped, migrateNet } from './toolNeed.ts';
 
 export interface SaveFile {
   version: number;
@@ -518,6 +519,15 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   // Same version: + THE RUGGED OUTFITS, no shape change either. 18 clothing ids and six look colours: an older build does not know them. Nothing is taken or
   // put on; what the save already earned comes with the next catch, crypt run or order served (hats.ts).
   84: (state) => state,
+  // 85 -> 86 (THE CALM MINE, 29 Dec): no fighting in the mine. A visit in progress goes on calm on the same floor (dungeon/mineBugs.ts calmRun: its
+  // foes become insects that pay the same, the warden becomes the great stone; bag, drops, xp, hp and what was dug stay). New ids: ten insects
+  // (bag items, repair never drops those), the insect net (gear; whoever dug here before has it) and one furniture type, the bug_jar (OLD CLIENT
+  // GUARD, saveIds.test.ts). The foes met in the mine stay in the Book.
+  85: (state) => {
+    if (!isObject(state) || !isObject(state.player)) return state;
+    const s = migrateNet(state as unknown as GameState);
+    return s.run ? { ...s, run: calmRun(s.run) } : s;
+  },
   // 83 -> 84 (THE OLD BAKEHOUSE, 28 Dec): no shape change. Eight furniture types (bakehouse_*): an older build would drop them (OLD CLIENT GUARD,
   // saveIds.test.ts). What was found is Player.seen, as for every piece; nothing is given on load. Same version: + THE RACK SETS, 24 furniture
   // types (lodge_*, armoury_*, alchemy_*); no shape change either. + THE VELVET PARLOUR, 8 (parlour_*). + WEAPONS IN THE HAND: ten gear ids and an

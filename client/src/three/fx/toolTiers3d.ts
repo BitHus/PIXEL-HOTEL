@@ -230,6 +230,26 @@ export function shovelParts(tier: ShovelTier): ToolPart[] {
   ];
 }
 
+/** THE INSECT NET (29 Dec): the family's haft, an iron hoop and a deep cloth bag; the mouth looks ahead, the bag trails behind it.
+ *  The picture (icon) has a wider hoop turned half away, so the bag is seen from the side: at 32 px a net from the front is a spoon. */
+export function netParts(icon = false): ToolPart[] {
+  const r = icon ? 0.62 : 0.42;
+  const yaw = icon ? 0.7 : 0;
+  const y = 0.72;
+  // Up the outside of the bag to its tip and back along the inside: a cloth with two sides.
+  const out = ([[1, 0], [0.98, -0.2], [0.86, -0.42], [0.6, -0.62], [0.24, -0.74], [0, -0.77]] as const).map(([x, h]) => [x * r, h * (icon ? 1.45 : 1)] as const);
+  const bag = [...out, ...out.slice(0, -1).reverse().map(([x, h]) => [Math.max(0, x - 0.035), h + (h < 0 ? 0.05 : 0)] as const)];
+  const cloth = new THREE.LatheGeometry(bag.map(([x, h]) => new THREE.Vector2(x, h)), 14).rotateX(Math.PI / 2).rotateY(yaw).translate(0, y, 0);
+  return [
+    ...haft(y - r - 0.02, false, 0.8),
+    { geo: cloth, c: icon ? C.white : C.cream, world: '#e6dcc6' },
+    // The threads of the bag, in the picture.
+    ...(icon ? [[0.6, -0.42], [0.86, -0.2]].map(([k, h]) => ({ geo: new THREE.TorusGeometry(r * (k! + 0.17), 0.035, 5, 18).translate(0, 0, h! * 1.45).rotateY(yaw).translate(0, y, 0), c: C.steel })) : []),
+    { geo: new THREE.TorusGeometry(r, icon ? 0.1 : 0.052, 6, 22).rotateY(yaw).translate(0, y, 0), c: icon ? C.slate : C.silver, world: '#8f9bab' },
+    { geo: new THREE.CylinderGeometry(0.1, 0.12, 0.16, 8).translate(0, y - r - 0.06, 0), c: IRON },
+  ];
+}
+
 /** The smith's hammer (a picture only: buttons and tabs): a square head with a face at both ends. */
 export function hammerParts(k: Ramp): ToolPart[] {
   const h = (x: number, r: number, s?: number): readonly [number, number, number, number, number] => [x, 0.8, r, r, s ?? 1];
