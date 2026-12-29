@@ -9,9 +9,11 @@ import { setTavernName } from '../room/shell/nameBoard.ts';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { KitchenDishes3d } from './kitchenDishes3d.ts';
-import { STASH_SLOTS, createNewPlayer, getRoomShape, OPENING_BEFORE_22DEC, TAVERN_FULL_ITEMS, type GameState, DRINK_TYPES, kitchenZone, tavernSeats, FOOD_TYPES, GUEST_MAX, TIER_DRINK_TYPES, type Guest, type MaterialId, type Mess } from '@pixel-hotel/shared';
+import { STASH_SLOTS, createNewPlayer, getRoomShape, OPENING_BEFORE_22DEC, TAVERN_FULL_ITEMS, type GameState, DRINK_TYPES, kitchenZone, tavernSeats, FOOD_TYPES, GUEST_MAX, MAKER_LOOK, TIER_DRINK_TYPES, type Guest, type MaterialId, type Mess } from '@pixel-hotel/shared';
 import { SHADOW_ONLY_LAYER } from '../room/mergeStatic.ts';
 import { frustumOf, windowCamera } from '../square/squareQuadrants.ts';
+import { blockyFigureOf, DETAIL_MAX_TRIS } from '../people/blocky/figure.ts';
+import { lookOf } from '../people/look3d.ts';
 import { RoomBatch } from '../room/roomBatch.ts';
 import { RoomView3d } from '../room/roomView.ts';
 import { landTris } from '../yard/landTris.ts';
@@ -31,6 +33,11 @@ const CALLS_GUARD = 80;
 const TRIS_MAX = 90_000;
 /** Measured per person in the browser (412 x 915, 10 Dec): a doll = 2 skinned meshes, ~1,200 triangles, main + shadow pass. Rounded up. */
 const PERSON = { calls: 5, tris: 2_500 };
+/**
+ * OPEN (29 Dec, SAVE 85): PERSON still fits a guest (the lighter town cut), but not the PLAYER's own doll, which keeps the full cut and draws
+ * its shadow with it. The test prints the whole with the real doll; that number is over the cap. The guard below does not see it yet:
+ * room or doll has to get lighter first, the cap stays.
+ */
 /**
  * OPEN (TAVPERF 10 Dec): the THEORETICAL full house (every seat eating + a leftover at every seat + a full tray, the worst camera window,
  * every caster in the shadow pass) is about 99k triangles; the played peaks measure under 90k (NOTES TAVPERF). Until the room itself gets
@@ -221,6 +228,9 @@ describe('TAVPERF the tavern stays inside the phone budget', () => {
       `tavern peak: room ${roomCost.main} + ${roomCost.shadow} calls / ${roomCost.tris} tris; tables + tray + tip jar ${things.calls - roomCost.calls} calls / ${things.tris - roomCost.tris} tris; ` +
         `people ${people} x ${PERSON.calls} / ${PERSON.tris}; live ${LIVE.calls} / ${LIVE.tris}; whole ${calls} calls, ${tris} triangles`,
     );
+    const own = 2 * (blockyFigureOf(lookOf(MAKER_LOOK)).geo.index!.count / 3);
+    const real = (doll: number): number => tris - PERSON.tris + doll;
+    console.log(`  with the player's real doll (main + shadow): new game ${own} -> whole ${real(own)}; fullest outfit ${2 * DETAIL_MAX_TRIS} -> at most ${real(2 * DETAIL_MAX_TRIS)}; cap ${TRIS_MAX}`);
     expect(calls).toBeLessThanOrEqual(CALLS_GUARD);
     expect(CALLS_GUARD).toBeLessThanOrEqual(CALLS_MAX);
     expect(tris).toBeLessThanOrEqual(TRIS_GUARD);

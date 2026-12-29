@@ -27,6 +27,8 @@ const HIDE = '#7a4a2b';
 const HIDE_DARK = '#4f301f';
 const HIDE_RED = '#74352a';
 const LINEN = '#d9cdb2';
+/** Unbleached linen: white sleeves looked pale and cold in the candlelit tavern, and the roadworn jerkin is what everybody starts in. */
+const WHEAT = '#e6c49a';
 const ROPE = '#c9a873';
 const IRON = '#9aa3b2';
 const BRASS = '#d9a441';
@@ -348,9 +350,9 @@ const tops: Record<string, (f: F, L: Look) => void> = {
   roadworn_jerkin: (f, L) => {
     const h = f.P.torsoH;
     const T = L.topColor;
-    const r = sleeves(f, 'cream', { tex: 'linen', skin: L.skin[1], end: 0.84, puff: 0.03, gather: true });
+    const r = tintRings(f, WHEAT, () => sleeves(f, 'cream', { tex: 'linen', skin: L.skin[1], end: 0.84, puff: 0.03, gather: true }));
     bracers(f, r, HIDE, -f.P.upper - f.P.fore * 0.53, -f.P.upper - f.P.fore * 0.82, false);
-    const s = front(f, 'cream', 'linen', 0.05, 1.05);
+    const s = tintRings(f, WHEAT, () => front(f, 'cream', 'linen', 0.05, 1.05));
     const o = openBody(f, T[1], { tex: 'leather', hem: 'strap', grow: 0.016, low: -0.01, gaps: [0.95, 0.8, 0.52, 0.2, 0.03, 0.03], lining: HIDE_DARK });
     // laces over the open throat
     for (let i = 0; i < 3; i++) for (const d of [-1, 1]) {
@@ -448,8 +450,8 @@ const tops: Record<string, (f: F, L: Look) => void> = {
   },
 };
 /** Draws in a shade and gives the rings back. */
-function tintRings(f: F, hex: string, draw: () => Ring[]): Ring[] {
-  let r: Ring[] = [];
+function tintRings<T>(f: F, hex: string, draw: () => T): T {
+  let r!: T;
   tint(f, hex, () => { r = draw(); });
   return r;
 }

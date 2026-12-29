@@ -1,3 +1,5 @@
+- 30 Dec (local). A new doll with richer clothes. Five outfits (Long Road, Tidewatch, Sellsword, High Feast, Market Day): some pieces are for sale at Sela, others you earn by fishing, fighting and serving. A new tavern keeper starts in warm rust and walnut clothes.
+- 30 Dec (local). Six new furniture sets of six to make in the Workshop: smithy, sea, lord, lamps, wizard and ruins.
 - 29 Dec. Ten weapons to forge and fight with; rare ones look rare. Rare things have a coloured frame in the bag.
 - 29 Dec. New furniture collections, a new guardian in the crypt, and changes to the mine and fishing.
 - 29 Dec. On a PC every Workshop tab can be clicked again. In the crypt your weapons stay where you put them on the bar.
