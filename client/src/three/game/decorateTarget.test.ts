@@ -20,9 +20,11 @@ describe('decorateTarget (cold reader round 3: the wall step marked the register
     // In the tavern nothing changes.
     expect(decorateLine('bag', true)?.line).toBe('Open your bag, tap the piece, then Place');
     expect(decorateTarget('decorate', wall, 'bag', true)).toEqual({ kind: 'hudButton', button: 'hotbar' });
-    // The Catalog marks (Buy, a wall card, the tiles) only while no wall piece is in the bag: the glow asked for a second banner.
-    const buy = '.ui-panel:has(.hub-card[data-wall].on) .hub-info-act:not(:disabled)';
+    // The item itself opens confirmation. Never mark a second purchase after it lands in the bag.
+    const buy = '.hub-card[data-id="chair"]:not(.poor)';
     expect(panelMarkSelectors('decorate', null, false)).toContain(buy);
+    expect(panelMarkSelectors('decorate', null, false)).toContain('.hub-card[data-wall]:not(.poor):not(.owned)');
+    expect(panelMarkSelectors('decorate', null, false).some(s => s.includes('hub-info-act'))).toBe(false);
     expect(panelMarkSelectors('decorate', null, true)).not.toContain(buy);
     expect(panelMarkSelectors('decorate', null, true).some((s) => s.includes('hub-'))).toBe(false);
     expect(panelMarkSelectors('decorate', null, true, true)).toEqual([]);
@@ -60,6 +62,7 @@ describe('T13B-1 the decorate step says the right thing in every sub-state', () 
     // FIRST HOUR 18 DEC: the buy phase names the Catalog path (the pill said only 'Decorate'), and the chair (25 Dec: chair first) is in First buys.
     expect(decorateLine('buy')?.line).toMatch(/gems.*chair/);
     expect(hub.featured.keys).toContain('furniture:chair');
+    expect(guide.steps.find(s => s.id === 'decorate')?.hint).toMatch(/tap a chair.*confirm/i);
     expect(v(false, true, { wall: false, valid: true })).toBe('place');
     expect(v(false, true, { wall: false, valid: false })).toBe('aim_free');
     expect(decorateLine('aim_free')?.line).not.toMatch(/wall/i);

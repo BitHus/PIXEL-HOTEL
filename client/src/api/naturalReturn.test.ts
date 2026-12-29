@@ -10,9 +10,10 @@ const stew = 'potato_stew';
 const visits = regularKey(hob);
 const requests = requestKey(hob);
 
-// Monday is Hob's evening. The seed fixes group sizes, seats and the normal choice of order.
+// On Sunday none of the stew regulars has evening priority. Guest -12 cycles back to Hob
+// after Maudie and Brannoc (who likes hearty food). The seeds fix group sizes and seats.
 // Close on the empty tap, so the first evening ends through the player's normal supply loop.
-const monday = Date.UTC(2026, 11, 21, 19);
+const sunday = Date.UTC(2026, 11, 20, 19);
 const tick = 200;
 
 async function closeAfterFirstVisit(api: LocalGameAPI, advance: () => void) {
@@ -50,7 +51,7 @@ async function closeAfterFirstVisit(api: LocalGameAPI, advance: () => void) {
 }
 
 async function serveReturningHob() {
-  let now = monday;
+  let now = sunday;
   const advance = () => { now += tick; };
   const open = async (text: string, seed: number) => {
     const { api } = LocalGameAPI.open(memoryStorage({ [saveKey()]: text }), () => now, seededRng(seed));

@@ -27,7 +27,7 @@ it('walks onto the soil before each single-seed planting and stops at an empty b
   const cells = [0, 1, -1, 2].map(dz => ({ ...ground, z: ground.z + dz }));
   const events: string[] = [];
   let feet = body;
-  await replantBed({ cells, seed: 'potato_seed' }, {
+  await replantBed({ cells, seed: 'potato_seed', count: cells.length }, {
     current: () => true,
     empty: cell => !state.realm.plants[realmKey(cell)],
     async walk(to) {
@@ -47,23 +47,49 @@ it('walks onto the soil before each single-seed planting and stops at an empty b
     },
     async planted() { events.push('plant'); },
     refused: reason => events.push(reason),
+    partial: () => { throw Error('already reported empty bag'); },
   });
   expect(events).toEqual(['walk', 'plant', 'walk', 'plant', 'walk', 'empty']);
   expect(state.player.materials.potato_seed ?? 0).toBe(0);
   expect(Object.keys(state.realm.plants)).toEqual(cells.slice(0, 2).map(realmKey));
 });
 
+it.each([2, 4])('skips an unreachable host and plants up to the offered count of %i', async count => {
+  const cells = [8, 9, 10, 11].map(z => ({ ...root, z }));
+  const planted: number[] = [];
+  const reports: number[] = [];
+  await replantBed({ cells, seed: ready.seed, count }, {
+    current: () => true,
+    empty: () => true,
+    walk: async to => to.z !== 9,
+    api: {
+      async realmPlant(cell) {
+        planted.push(cell.z);
+        return { kind: 'planted', cell, changed: [], gains: [] };
+      },
+    },
+    planted: async () => {},
+    refused: reason => { throw Error(reason); },
+    partial: done => reports.push(done),
+  });
+  expect(planted).toEqual(count === 2 ? [8, 10] : [8, 10, 11]);
+  expect(reports).toEqual(count === 2 ? [] : [3]);
+});
+
 it.each(['cancel', 'occupied', 'blocked'])('spends no seed after %s on the way', async reason => {
   let walking = false;
-  await replantBed({ cells: [root], seed: ready.seed }, {
+  const reports: number[] = [];
+  await replantBed({ cells: [root], seed: ready.seed, count: 1 }, {
     current: () => !walking || reason !== 'cancel',
     empty: () => !walking || reason !== 'occupied',
     async walk() { walking = true; return reason !== 'blocked'; },
     api: { realmPlant: async () => { throw Error('unexpected planting'); } },
     planted: async () => {},
     refused: () => {},
+    partial: done => reports.push(done),
   });
   expect(walking).toBe(true);
+  expect(reports).toEqual(reason === 'cancel' ? [] : [0]);
 });
 
 it('only connects ripe, matching, reachable food on the same level', () => {

@@ -788,7 +788,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   replant.addEventListener('click', () => {
     showBed();
     if (!offer || replant.hidden || !walker || !grid || !replant.getClientRects().length) return;
-    const plan = { seed: offer.seed, cells: offer.cells.slice(0, offer.count) }, w = walker, g = grid;
+    const plan = offer, w = walker, g = grid;
     offer = null;
     replant.hidden = true;
     const intent = ++actionIntent;
@@ -814,6 +814,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         guideBlockEvents('planted', undefined, { c: cell.x, r: cell.z }, plan.seed, null);
       },
       refused: problem => refused(problem, false),
+      partial: done => toast(`Replanted ${done} of ${plan.count}. Some spots were blocked.`),
     });
   });
 

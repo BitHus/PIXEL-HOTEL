@@ -6,6 +6,7 @@
 // quadrant meshes. Original code-built art. No rules here: the water cells block in the shared nav grid.
 import * as THREE from 'three';
 import { canalCells, isCanalWater, onBridge, SQUARE_H, SQUARE_W, TOWN, type PaletteName } from '@pixel-hotel/shared';
+import { archRing } from './buildingParts3d.ts';
 import { box, cyl, mat } from '../kit.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
 import { plate } from './townHouses3d.ts';
@@ -110,10 +111,7 @@ export function canalGates(p: THREE.Object3D, wallH: number, snow = false): void
   const top = Math.min(1.35, wallH - 1.2);
   plate(p, half * 2, top, 'outline', cx, 0, -0.02);
   plate(p, half * 2 - 0.5, 0.2, 'outline', cx, top, -0.02);
-  for (let k = 0; k <= 6; k++) {
-    const a = (Math.PI * k) / 6;
-    box(p, 0.42, 0.28, 0.16, k % 2 ? 'silver' : 'steel', cx + Math.cos(a) * (half + 0.12), top - 0.1 + Math.sin(a) * 0.46, 0.03, 0);
-  }
+  archRing(p, cx, top - 0.62, -0.02, half, half + 0.3, 0.26, 9);
   for (const s of [-1, 1]) {
     box(p, 0.4, top + 0.1, 0.4, 'steel', cx + s * (half + 0.34), 0, 0.14, 0);
     box(p, 0.48, 0.1, 0.48, snow ? 'white' : 'silver', cx + s * (half + 0.34), top + 0.1, 0.14, 0);

@@ -519,9 +519,12 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   // Same version: + THE RUGGED OUTFITS, no shape change either. 18 clothing ids and six look colours: an older build does not know them. Nothing is taken or
   // put on; what the save already earned comes with the next catch, crypt run or order served (hats.ts).
   84: (state) => state,
+  // 88 -> 89 (TWO MORE BONE WALLS, 29 Dec): no shape change. Two wall styles, long_bone_wall and skull_niche_wall: an older build has no such style
+  // (OLD CLIENT GUARD). The bone wall keeps its id: rooms that wear it get the new picture.
+  88: (state) => state,
   // 87 -> 88 (RARE FINDS OF THE WATER, 29 Dec): no shape change. New ids only: two bag items (merrow_scale, drowned_star), three clothes (reedbrim_hat,
   // pocket_vest, eelskin_waders) and two rods in Player.gear (merrow_rod, star_rod): an older build does not know them (OLD CLIENT GUARD).
-  // Same version: + A FISH KEEPS ITS SIZE outside the bag. Optional only: fishSizes on a drop, a showcase, a gift under way and a pan, and
+  // Same version: + A FISH KEEPS ITS SIZE outside the bag. Optional only: fishSizes on a drop, a showcase, a pan (GiftItem.fishSize on a gift under way), and
   // RealmState.pondSizes. Missing = medium, so a fish that already lies or swims somewhere needs nothing.
   87: (state) => state,
   // 86 -> 87 (THE FISHMONGER, 29 Dec): new optional Player.fishSizes (how many fish in the bag are small, large, huge). Missing = every fish counts as

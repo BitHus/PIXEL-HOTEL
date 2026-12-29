@@ -19,7 +19,7 @@ export const LONG = OUTSKIRTS + 1;
 export const LONG_SPAN = 8;
 export const TOWN_BINS = LONG + 1;
 /** A part whose middle lies farther than this (cells) outside the town's rectangle is outskirts. */
-export const OUTSKIRTS_MARGIN = 2.2;
+export const OUTSKIRTS_MARGIN = 4.2;
 
 /** The bin of a part with ground middle (cx, cz) in a town of w x h cells. */
 export function townBin(cx: number, cz: number, w: number, h: number, margin = OUTSKIRTS_MARGIN): number {

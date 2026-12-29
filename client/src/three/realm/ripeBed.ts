@@ -69,22 +69,29 @@ export function trackBed() {
   };
 }
 
-/** Visit one empty host per seed. Recheck on arrival because realmPlant splices an occupied host. */
-export async function replantBed(plan: Replant, h: {
+/** Count successful plants, so a blocked host leaves its seed for the next one.
+ * Recheck on arrival because realmPlant splices an occupied host. */
+export async function replantBed(plan: Replant & { count: number }, h: {
   api: Pick<GameAPI, 'realmPlant'>;
   current(): boolean;
   walk(to: RealmCell): Promise<boolean>;
   empty(cell: RealmCell): boolean;
   planted(cell: RealmCell): Promise<void>;
   refused(problem: string): void;
+  partial(done: number): void;
 }) {
+  let done = 0;
   for (const cell of plan.cells) {
-    if (!h.current() || !h.empty(cell)) return;
-    if (!(await h.walk({ ...cell, y: cell.y + 1 }))) return;
-    if (!h.current() || !h.empty(cell)) return;
+    if (!h.current() || done >= plan.count) return;
+    if (!h.empty(cell)) continue;
+    if (!(await h.walk({ ...cell, y: cell.y + 1 }))) continue;
+    if (!h.current()) return;
+    if (!h.empty(cell)) continue;
     const result = await h.api.realmPlant(cell, plan.seed, false);
     if (result.kind === 'refused') return h.refused(result.problem);
     if (result.kind !== 'planted') return;
+    done++;
     await h.planted(cell);
   }
+  if (done < plan.count && h.current()) h.partial(done);
 }

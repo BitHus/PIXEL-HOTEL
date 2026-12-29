@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyChange, bankCatch, baitOffers, baitOk, buyBait, createNewPlayer, FISH_TYPES, fishPrice, fishRows, fishSaleGems, fishSizeOf, fishStock, getCatchType, keepHearted, newFishSession, sellAllLines, sellFish, SHOP_BAITS, type FishSession, type GameState } from './index.ts';
+import { applyChange, bankCatch, baitOffers, baitOk, buyBait, createNewPlayer, FISH_TYPES, fishPrice, fishPriceRange, fishRows, fishSaleGems, fishSizeOf, fishStock, getCatchType, keepHearted, newFishSession, sellAllLines, sellFish, SHOP_BAITS, whereToFind, type FishSession, type GameState } from './index.ts';
 import { rollCm } from './fishing.ts';
 import { FOOD_TYPES } from './materials.ts';
 import { seededRng } from './rng.ts';
@@ -46,7 +46,7 @@ describe('the fishmonger', () => {
     s = land(s, 'pond_loach', 14);
     const lines = [{ id: 'pond_loach', size: 'medium' as const, qty: 2 }, { id: 'pond_loach', size: 'small' as const, qty: 1 }];
     const before = gemsOf(s);
-    const r = sellFish(s, lines, T)!;
+    const r = sellFish(s, lines, T, true)!; // the small one is the record: sold by name, not with 'Sell all'
     expect(r.gems).toBe(fishSaleGems(lines));
     expect(gemsOf(r.state)).toBe(before + r.gems);
     expect(fishStock(r.state.player, 'pond_loach')).toEqual({ small: 0, medium: 1, large: 0, huge: 0 });
@@ -61,7 +61,7 @@ describe('the fishmonger', () => {
     for (const bad of [[], [{ ...one, qty: 3 }], [{ ...one, qty: 0 }], [{ ...one, qty: -1 }], [{ ...one, qty: 1.5 }], [{ ...one, qty: 1 }, { ...one, qty: 2 }], [{ id: 'mudfin', size: 'huge' as const, qty: 1 }]]) expect(sellFish(s, bad, T, true)).toBeNull();
   });
 
-  it('keeps back rare catches and your big record, unless you say so', () => {
+  it('keeps back rare catches and one of your record size, unless you say so', () => {
     let s = fresh({ mudfin: 2, moonscale_eel: 1, old_king_barbel: 1 });
     s = land(land(s, 'mudfin', 18), 'mudfin', 18); // two huge ones: one is the record
     const rows = fishRows(s.player);
@@ -111,5 +111,31 @@ describe('hearts', () => {
     expect(rows.filter((r) => r.id === 'mudfin').map((r) => [r.kept, r.why])).toEqual([[3, 'heart'], [2, 'heart']]);
     expect(sellAllLines(rows).some((l) => l.id === 'mudfin')).toBe(false);
     expect(sellAllLines(keepHearted(fishRows(s.player), () => false))).toEqual(sellAllLines(fishRows(s.player)));
+  });
+});
+
+describe('the promise of Sell all (review 863)', () => {
+  it('no rare fish goes, of any rank above common, and one of your record size stays whatever that size is', () => {
+    for (const f of FISH_TYPES.filter((x) => x.rank !== 'common')) {
+      const s = fresh({ [f.id]: 3 });
+      expect(sellAllLines(fishRows(s.player)), f.id).toEqual([]);
+      expect(sellFish(s, [{ id: f.id, size: 'medium', qty: 1 }], T), f.id).toBeNull();
+      expect(sellFish(s, [{ id: f.id, size: 'medium', qty: 1 }], T, true), f.id).not.toBeNull();
+    }
+    for (const [cm, size] of [[8, 'small'], [13, 'medium'], [18, 'huge']] as const) {
+      const s = land(land(fresh(), 'mudfin', cm), 'mudfin', cm);
+      expect(sellAllLines(fishRows(s.player)), size).toEqual([{ id: 'mudfin', size, qty: 1 }]);
+    }
+  });
+  it('the price of a fish is what the counter pays: your sizes, else all it can be', () => {
+    expect(fishPriceRange('mudfin', fresh({ mudfin: 2 }).player)).toEqual([2, 2]);
+    expect(fishPriceRange('mudfin', { materials: { mudfin: 3 }, fishSizes: { mudfin: { small: 1, large: 0, huge: 1 } } })).toEqual([1, 5]);
+    expect(fishPriceRange('mudfin')).toEqual([1, 5]);
+    expect(fishPriceRange('turnip')).toBeNull();
+  });
+  it('the Book tells the odds as they are: the scale likes a rare fish, the star does not care', () => {
+    expect(whereToFind('merrow_scale', {} as never)).toMatch(/rarer the fish/);
+    expect(whereToFind('drowned_star', {} as never)).toMatch(/thousand/);
+    expect(whereToFind('drowned_star', {} as never)).not.toMatch(/rarer/);
   });
 });

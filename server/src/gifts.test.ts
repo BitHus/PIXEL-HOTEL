@@ -41,6 +41,26 @@ describe('migration 8', () => {
   });
 });
 
+describe('the size of a fish (review 863)', () => {
+  const FISH = { kind: 'material', id: 'mudfin', fishSize: 'huge' };
+  it('is there when the gift is opened, sent back or not opened in time; an older gift has none', () => {
+    const { db, a, b } = freshDb();
+    const one = sendGift(db, a, { to: 'Bob Inn', item: FISH, key: KEY }, true, now) as { id: number };
+    expect(claimGift(db, b, one.id, now)).toMatchObject({ ok: true, gift: { item: FISH } });
+    const two = sendGift(db, a, { to: 'Bob Inn', item: FISH, key: 'key0000000000002' }, true, now + DAY) as { id: number };
+    expect(refuseGift(db, b, two.id, now + DAY).ok).toBe(true);
+    expect(giftBox(db, a, now + DAY).gifts[0]).toMatchObject({ returned: true, item: FISH });
+    const three = sendGift(db, a, { to: 'Bob Inn', item: FISH, key: 'key0000000000003' }, true, now + 2 * DAY) as { id: number };
+    expect(giftBox(db, a, now + 2 * DAY + GIFT_EXPIRE_MS + 1).gifts.find((g) => g.id === three.id)).toMatchObject({ returned: true, item: FISH });
+    const old = sendGift(db, a, { to: 'Bob Inn', item: { kind: 'material', id: 'mudfin' }, key: 'key0000000000004' }, true, now + 3 * DAY) as { id: number };
+    expect(claimGift(db, b, old.id, now + 3 * DAY)).toMatchObject({ gift: { item: { kind: 'material', id: 'mudfin' } } });
+  });
+  it('a size nobody knows, or one on something that is no fish, is refused', () => {
+    const { db, a } = freshDb();
+    for (const item of [{ ...FISH, fishSize: 'giant' }, { ...FISH, fishSize: 7 }, { ...TURNIP, fishSize: 'huge' }]) expect(sendGift(db, a, { to: 'Bob Inn', item, key: KEY }, true, now)).toEqual({ ok: false, error: 'blocked' });
+  });
+});
+
 describe('send', () => {
   it('a replay of the same key answers the same gift, even when the switch went off meanwhile', () => {
     const { db, a, b } = freshDb();

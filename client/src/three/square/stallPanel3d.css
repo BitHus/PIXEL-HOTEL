@@ -37,7 +37,13 @@
 /* THE SHELF (Bouwlijst 54, 23 Dec; replaces the one-column rows of 21 Dec): oak planks across the panel, three wares wide at 360 px. Each ware:
    its picture standing on the plank, the price on the plank's edge, the name under it. The whole ware is the button. */
 #ui .stall-panel .panel-body { gap: 6px; }
-#ui .stall-panel .panel-body > * { flex: none; }
+#ui .stall-panel .stall-list { display: contents; }
+#ui .stall-panel .panel-body > *, #ui .stall-panel .stall-list > * { flex: none; }
+#ui .stall-panel .stall-short, #ui .stall-panel .stall-from {
+  max-width: 100%; margin: 2px 0; white-space: normal; overflow-wrap: anywhere;
+  font-size: var(--fs-sm, 13px); line-height: 1.2;
+}
+#ui .stall-panel .stall-from { color: var(--ui-muted); }
 #ui .stall-panel .stall-head { gap: 8px; }
 #ui .stall-panel .stall-portrait { width: 40px; height: 40px; box-shadow: inset 0 1px 0 var(--ui-lit, #3a4466), 0 0 0 2px var(--ui-accent, #feae34); }
 #ui .stall-panel .stall-namerow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
