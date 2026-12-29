@@ -1,0 +1,1 @@
+- 29 Dec (local). A new thing in the bag wears a small gold dot in the corner; the word no longer lies over the picture.

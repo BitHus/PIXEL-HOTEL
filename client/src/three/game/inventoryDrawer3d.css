@@ -310,24 +310,20 @@
   font-size: var(--fs-sm);
 }
 
-/* SH2: slot badges. Top-left = hotbar key, bottom-right = count, bottom-left = the word 'new' (the latest three). */
+/* SH2: slot badges. Top-left = hotbar key, bottom-right = count, bottom-left = a small gold dot: new (the word lay over the picture). */
 #ui .inv3d-cell {
   overflow: hidden;
 }
 #ui .inv3d-new {
   position: absolute;
-  left: 3px;
-  bottom: 3px;
-  color: var(--ui-accent, #feae34);
-  font-family: var(--font), sans-serif;
-  font-size: var(--fs-2xs);
-  line-height: 1;
-  text-shadow: var(--ui-hud-text-shadow, 0 1px 0 #181425, 1px 0 0 #181425, 0 -1px 0 #181425, -1px 0 0 #181425);
+  left: 4px;
+  bottom: 4px;
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--ui-line, #181425);
+  border-radius: 50%;
+  background: var(--ui-accent, #feae34);
   pointer-events: none;
-}
-/* A 99+ count and 'new' cannot share the bottom row of a 48px cell. */
-#ui .inv3d-cell .slot-n ~ .inv3d-new {
-  bottom: calc(5px + var(--fs-xs));
 }
 #ui .inv3d-badge {
   width: 14px;
