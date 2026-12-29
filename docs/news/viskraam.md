@@ -1,0 +1,1 @@
+- The fishmonger by the park pond has a real stall now: a striped cloth, fish on ice, a weighing scale and a gull asleep on the post. Every fish on it is one from your own fish book.
