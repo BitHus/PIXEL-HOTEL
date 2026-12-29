@@ -28,7 +28,7 @@ describe('the Grand Hotel model', () => {
     const { of } = await hotel();
     const [house, small, foot] = ['hotel-house', 'hotel-house-small', 'hotel-foot'].map((n) => tris(of(n))) as [number, number, number];
     console.info('hotel tris', { house, small, foot });
-    expect(house).toBeLessThan(2_400);
+    expect(house).toBeLessThan(2_550);
     expect(small).toBeLessThan(850);
     expect(foot).toBeLessThan(1_000);
     expect(statSync(new URL('../../assets/models/hotel.glb', import.meta.url)).size).toBeLessThan(800_000);

@@ -20,7 +20,8 @@ interface Place { piece: CastlePiece; x: number; z: number; k?: number; turn?: n
 const WEST: readonly Place[] = [{ piece: 'muur_west', x: 0, z: -0.5 }, { piece: 'toren', x: -1.6, z: -0.6 }];
 /** The meshes and what stands in each. The walls carry their own x (the file is made for the 48-wide town with its gate at 24). */
 export const CASTLE_PLACES: Readonly<Record<string, readonly Place[]>> = {
-  'castle-gate-west': [{ piece: 'poort', x: 24, z: -0.35 }, ...WEST],
+  'castle-west': WEST, // apart from the gate: a phone at the gate does not draw 24 cells of wall (it pays for the hotel's house)
+  'castle-gate': [{ piece: 'poort', x: 24, z: -0.35 }],
   'castle-east': [{ piece: 'muur_oost', x: 0, z: -0.5 }, { piece: 'toren', x: 49.6, z: -0.6, turn: 0.8 }],
   'castle-keep': [{ piece: 'burcht', x: 24.77, z: -6.9 }, { piece: 'toren_ver', x: 19.5, z: -9.1, k: 1.29, turn: 0.4 }],
   'castle-far-west': [-4, 12].map((x) => ({ piece: 'toren_ver', x, z: -16.3 })),
@@ -28,13 +29,13 @@ export const CASTLE_PLACES: Readonly<Record<string, readonly Place[]>> = {
 };
 /** The gate and the keep have a light twin (ONE mesh for both) for a phone that is zoomed out: there a window is a few pixels wide. */
 const TWIN: readonly Place[] = [{ piece: 'poort_ver', x: 24, z: -0.35 }, ...WEST, { piece: 'burcht_ver', x: 24.77, z: -6.9 }, { piece: 'toren_ver', x: 19.5, z: -9.1, k: 1.29, turn: 0.4 }];
-const TWIN_OF = ['castle-gate-west', 'castle-keep'];
+const TWIN_OF = ['castle-west', 'castle-gate', 'castle-keep'];
 /** An upright screen below this zoom (play is 1) draws the twin; it goes again a little above it, so a pinch at the edge does not flicker. */
 export const TWIN_ZOOM = 0.76;
 /** What is left standing while the castle is sunk: the low whole wall with the round feet of the towers. */
 const FOOT: Place = { piece: 'voet', x: 0, z: -0.5 };
 /** Only what stands at the town throws a shadow: the keep's would fall behind the wall, away from the town. */
-const CASTS = new Set(['castle-gate-west', 'castle-east']);
+const CASTS = new Set(['castle-west', 'castle-gate', 'castle-east']);
 /** What a lit pane burns at by day and at night (the picture is bright orange by itself already). */
 const PANE_DAY = 0.22;
 const PANE_NIGHT = 0.9;

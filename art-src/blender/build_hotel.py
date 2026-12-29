@@ -1,17 +1,17 @@
 # THE GRAND HOTEL (29 Dec, owner: "the hotel needs a rework too, it stands out now beside the castle"). The house was drawn from the castle's own
 # picture and modelled by Meshy; this script closes its holes, turns faces that lie inside out, brings stone, slate and oak to the castle's colours
 # and adds what says HOTEL without a word on it: a striped awning, hanging lanterns, two plain flags, a guest's luggage.
-# Run: blender -b -P art-src/blender/build_hotel.py -- <source dir> <out.glb>      Source dir: ruw/hotel.glb
+# Run: blender -b -P art-src/blender/build_hotel.py -- <source dir> <out.glb> <castle.glb>      Source dir: ruw/hotel.glb
 # Blender axes: x right, -y = the town side (three +z), z up. The middle of the DOOR stands on x 0; y 0 = the front of the stone wall.
 # Out: 'hotel' (sinks with the castle), 'hotel_ver' (the same with far fewer triangles, for a phone that is zoomed out) and 'hotel_voet' (the low
 # foot that stands in while it is sunk).
-TRIS, FAR_TRIS = 2350, 800
+TRIS, FAR_TRIS = 2500, 800
 import bpy, bmesh, sys, math
 import numpy as np
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 
-SRC, OUT = sys.argv[sys.argv.index('--') + 1:][:2]
+SRC, OUT, CASTLE = sys.argv[sys.argv.index('--') + 1:][:3]
 HEIGHT = 8.4      # cells to the chimney tops; the gatehouse is 7.0, the keep 11.8
 FOOT = 0.6        # what stays while the castle side is sunk: over the castle's own low wall (0.55) that runs through it
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -81,7 +81,7 @@ if cloth:
 bm.normal_update(); bm.faces.ensure_lookup_table()
 tree = BVHTree.FromBMesh(bm)
 dirs = [Vector((math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e))) for e in (0.05, 0.35, 0.65, 0.95, 1.2) for a in [i * math.pi / 12 for i in range(24)]]
-flip, dead, both = [], [], []
+flip, dead = [], []
 for f in bm.faces:
     c = f.calc_center_median(); spots = [c] + [c.lerp(v.co, 0.75) for v in f.verts]; hits = {}
     for s in (1, -1):
@@ -89,10 +89,8 @@ for f in bm.faces:
         hits[s] = sum(n.dot(d) > 0.05 and tree.ray_cast(p + n * 1e-4 + d * 1e-4, d)[0] is None for p in spots for d in dirs)
     if hits[1] + hits[-1] == 0: dead.append(f)
     elif hits[-1] > hits[1] * 3: flip.append(f)
-    elif hits[-1] > 8: both.append(f)   # a thin leaf or cloth: it gets a back
 print('FLIP', len(flip), 'UNSEEN', len(dead), 'of', len(bm.faces))
-back = [g for g in bmesh.ops.duplicate(bm, geom=both)['geom'] if isinstance(g, bmesh.types.BMFace)]; print('BACKS', len(back))
-bmesh.ops.reverse_faces(bm, faces=flip + back); bmesh.ops.delete(bm, geom=dead, context='FACES')
+bmesh.ops.reverse_faces(bm, faces=flip); bmesh.ops.delete(bm, geom=dead, context='FACES')
 k = HEIGHT / max(v.co.z for v in bm.verts)
 for v in bm.verts: v.co = Vector((v.co.x * k, (v.co.y - wall_y) * k, v.co.z * k))
 
@@ -268,7 +266,7 @@ def flag(x, y, z, high):
     at = lambda i: Vector((x - 0.72 * long_ * i / cols, y - 0.69 * long_ * i / cols - 0.09 * math.sin(i * 1.5), z + high - 0.12 - 0.05 * i + 0.04 * math.sin(i * 1.5)))
     def strip(i0, i1):
         def f(t):
-            for side in (0, 1):
+            for side in (1,):   # one leaf: the game draws both sides
                 rows = []
                 for i in range(i0, i1 + 1):
                     p = at(i); h = 0.62 - 0.03 * i; mid = p - Vector((0, 0, h / 2))
@@ -286,14 +284,14 @@ flag(-1.85, ry, 8.2, 1.7); flag(0.3, ry, 8.2, 1.7)
 tx, ty = -2.2, -0.42
 add('foot', TAN, box(0.95, 0.56, 0.4, 0.03), (tx, ty, 0.02)); add('foot', OAK, lid(0.93, 0.55, 0.22, 0.42), (tx, ty, 0))
 for q in (-0.28, 0.28):
-    add('foot', DARK, box(0.08, 0.6, 0.42, 0.015), (tx + q, ty, 0.02)); add('foot', DARK, lid(0.08, 0.59, 0.24, 0.43), (tx + q, ty, 0))
-add('foot', COPPER, box(0.12, 0.05, 0.13, 0.015), (tx, ty - 0.29, 0.34))
+    add('foot', DARK, box(0.08, 0.6, 0.42, 0), (tx + q, ty, 0.02)); add('foot', DARK, lid(0.08, 0.59, 0.24, 0.43), (tx + q, ty, 0))
+add('foot', COPPER, box(0.12, 0.05, 0.13, 0), (tx, ty - 0.29, 0.34))
 add('foot', RED, box(0.62, 0.36, 0.2, 0.04), (tx - 0.05, ty, 0.62), 0.16)
-add('foot', TAN, box(0.07, 0.38, 0.22, 0.01), (tx - 0.2, ty - 0.025, 0.61), 0.16); add('foot', TAN, box(0.07, 0.38, 0.22, 0.01), (tx + 0.1, ty + 0.024, 0.61), 0.16)
+add('foot', TAN, box(0.07, 0.38, 0.22, 0), (tx - 0.2, ty - 0.025, 0.61), 0.16); add('foot', TAN, box(0.07, 0.38, 0.22, 0), (tx + 0.1, ty + 0.024, 0.61), 0.16)
 add('foot', SEA, turned([(0.19, 0), (0.19, 0.17)], 12), (tx - 0.02, ty, 0.82)); add('foot', WHITE, turned([(0.21, 0.13), (0.21, 0.21), (0.18, 0.24)], 12), (tx - 0.02, ty, 0.82))
-add('foot', SEA, box(0.46, 0.28, 0.42, 0.07, seg=2), (tx + 0.78, ty - 0.06, 0), -0.25)
-add('foot', TAN, box(0.48, 0.3, 0.07, 0.02), (tx + 0.78, ty - 0.06, 0.25), -0.25)
-add('foot', TAN, box(0.2, 0.05, 0.1, 0.02), (tx + 0.78, ty - 0.06, 0.4), -0.25)
+add('foot', SEA, box(0.46, 0.28, 0.42, 0.07), (tx + 0.78, ty - 0.06, 0), -0.25)
+add('foot', TAN, box(0.48, 0.3, 0.07, 0), (tx + 0.78, ty - 0.06, 0.25), -0.25)
+add('foot', TAN, box(0.2, 0.05, 0.1, 0), (tx + 0.78, ty - 0.06, 0.4), -0.25)
 
 # ---- The foot: the lowest slice of the house, closed on top -------------------------------------------------------------------------------------
 fm = bm.copy(); fu = fm.loops.layers.uv[0]
@@ -351,19 +349,43 @@ def done(name, b_, parts):
 
 
 bpy.data.objects.remove(o)
-done('hotel', bm, extra['house'] + extra['foot']); done('hotel_voet', fm, extra['foot'])
-def fewer(name, want, of=None):
+done('hotel_voet', fm, extra['foot'])
+done('hotel', bm, [])
+los = bmesh.new(); los.loops.layers.uv.new('UVMap'); done('klein', los, extra['house'] + extra['foot'])
+# ---- What nobody can ever see goes: the camera turns freely but keeps its tilt, and from behind the whole house sinks (northBacks.ts LOOKS). The house
+# itself and the castle's gate and wall stand in the way.
+rays = [Vector((math.sin(a) * math.sqrt(1 - up * up), -math.cos(a) * math.sqrt(1 - up * up), up)) for up in (0.38, 0.5, 0.68) for a in [(i - 9) / 9 * math.radians(96) for i in range(19)]]
+bpy.ops.import_scene.gltf(filepath=CASTLE); full = bmesh.new()
+for n, at_ in (('hotel', Matrix()), ('klein', Matrix()), ('poort', Matrix.Translation((5, 0.55, 0))), ('muur_west', Matrix.Translation((-19, 0.7, 0)))):   # castleModel3d.ts CASTLE_PLACES, from the door
+    q = bpy.data.objects[n]; me = q.data.copy(); me.transform(at_ @ q.matrix_world); full.from_mesh(me)
+full.normal_update(); way = BVHTree.FromBMesh(full); full.free()
+def seen_(f):
+    c_, vs, n_ = f.calc_center_median(), [v.co for v in f.verts], f.normal
+    k0 = max(2, math.ceil(math.sqrt(f.calc_area()) / 0.18))   # a big face is looked at in many spots
+    spots = [c_] + [c_.lerp(a.lerp(b_, j / k0), i / k0 * 0.96) for a, b_ in zip(vs, vs[1:] + vs[:1]) for i in range(1, k0 + 1) for j in range(k0)]
+    for d in rays:
+        k_ = n_.dot(d)
+        if abs(k_) > 0.03 and any(way.ray_cast(p_ + n_ * math.copysign(0.004, k_) + d * 0.004, d)[0] is None for p_ in spots): return True
+    return False
+def tidy(name, want=None, of=None):
     q = bpy.data.objects[of or name]
     if of: q = q.copy(); q.data = q.data.copy(); q.name = q.data.name = name; S.collection.objects.link(q)
-    bpy.ops.object.select_all(action='DESELECT'); q.select_set(True); bpy.context.view_layer.objects.active = q
-    n = lambda: sum(len(f.vertices) - 2 for f in q.data.polygons)
+    n = lambda: sum(len(f.vertices) - 2 for f in q.data.polygons); was = n()
     t = bmesh.new(); t.from_mesh(q.data); t.normal_update()
-    bmesh.ops.delete(t, geom=[f for f in t.faces if f.normal.y > 0.96 and f.calc_center_median().y > 0.3], context='FACES')   # nobody sees its back: it sinks (northBacks.ts)
-    bmesh.ops.remove_doubles(t, verts=t.verts, dist=0.004)
-    bmesh.ops.dissolve_limit(t, angle_limit=math.radians(2), verts=t.verts, edges=t.edges, delimit={'UV', 'MATERIAL'}); bmesh.ops.triangulate(t, faces=t.faces); t.to_mesh(q.data); t.free(); print('PART flat', name, n())
-    if n() > want: d = q.modifiers.new('d', 'DECIMATE'); d.ratio = want / n(); bpy.ops.object.modifier_apply(modifier='d')
-    bpy.ops.object.shade_smooth_by_angle(angle=math.radians(35)); print('PART', name, n())
-fewer('hotel_ver', FAR_TRIS, 'hotel'); fewer('hotel', TRIS)
+    if not of:
+        bmesh.ops.delete(t, geom=[f for f in t.faces if not seen_(f)], context='FACES')
+        bmesh.ops.remove_doubles(t, verts=t.verts, dist=0.004)
+        bmesh.ops.dissolve_limit(t, angle_limit=math.radians(2), verts=t.verts, edges=t.edges, delimit={'UV', 'MATERIAL'}); bmesh.ops.triangulate(t, faces=t.faces)
+    t.to_mesh(q.data); t.free(); print('PART seen', name, was, n())
+    bpy.ops.object.select_all(action='DESELECT'); q.select_set(True); bpy.context.view_layer.objects.active = q
+    if want and n() > want: d = q.modifiers.new('d', 'DECIMATE'); d.ratio = want / n(); bpy.ops.object.modifier_apply(modifier='d')
+    bpy.ops.object.shade_smooth_by_angle(angle=math.radians(35)); print('PART', name, n()); return n()
+def put_on(name, small):
+    bpy.ops.object.select_all(action='DESELECT'); bpy.data.objects[small].select_set(True); q = bpy.data.objects[name]; q.select_set(True); bpy.context.view_layer.objects.active = q; bpy.ops.object.join()
+bits = tidy('klein'); tidy('hotel'); far = tidy('klein_ver', 200, 'klein')
+tidy('hotel_ver', FAR_TRIS - far, 'hotel'); tidy('hotel_', TRIS - bits, 'hotel')
+bpy.data.objects.remove(bpy.data.objects['hotel']); bpy.data.objects['hotel_'].name = 'hotel'
+put_on('hotel_ver', 'klein_ver'); put_on('hotel', 'klein')
 for x in list(bpy.data.objects):
     if x.name not in ('hotel', 'hotel_voet', 'hotel_ver'): bpy.data.objects.remove(x)
 bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_image_format='WEBP', export_image_quality=80, export_yup=True, export_apply=True)

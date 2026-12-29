@@ -62,11 +62,11 @@ describe('the castle model', () => {
   it('stands round the gate of the data, and its wall closes the whole north side', async () => {
     const { of } = await castle();
     const box = (n: string): THREE.Box3 => new THREE.Box3().setFromObject(of(n));
-    const gate = box('castle-gate-west');
+    const gate = box('castle-gate');
     expect(gate.max.x).toBeGreaterThan(gateX + DRUM.off + DRUM.r);
     expect(gate.max.x).toBeLessThan(gateX + DRUM.off + DRUM.r + 0.6);
     expect(gate.max.z).toBeLessThan(1.35); // the round feet only: walking is in the free middle, the first row under the towers is blocked
-    expect(gate.min.x).toBeLessThan(0);
+    expect(box('castle-west').min.x).toBeLessThan(0);
     expect(box('castle-east').max.x).toBeGreaterThan(SQUARE_W);
     expect(box('castle-east').min.x).toBeLessThan(gate.max.x); // wall and tower meet
     for (const n of Object.keys(CASTLE_PLACES)) expect(box(n).max.y, n).toBeLessThan(CASTLE_TOP);
@@ -79,9 +79,9 @@ describe('the castle model', () => {
       model.afterCull(windowCamera({ x: 24, z: 10 }, 0, zoom, aspect));
       return all.filter((m) => m.visible && /gate|keep|small/.test(m.name)).map((m) => m.name);
     };
-    expect(at(1, 360 / 780)).toEqual(['castle-gate-west', 'castle-keep']);
+    expect(at(1, 360 / 780)).toEqual(['castle-gate', 'castle-keep']);
     expect(at(0.54, 360 / 780)).toEqual(['castle-small']);
-    expect(at(0.54, 16 / 9)).toEqual(['castle-gate-west', 'castle-keep']);
+    expect(at(0.54, 16 / 9)).toEqual(['castle-gate', 'castle-keep']);
   });
 
   it('is not drawn while it is sunk: only its low foot stays', async () => {
@@ -95,7 +95,7 @@ describe('the castle model', () => {
     for (const m of all) m.visible = true;
     model.sink(1);
     model.afterCull();
-    expect(of('castle-gate-west').visible).toBe(true);
+    expect(of('castle-gate').visible).toBe(true);
     expect(of('castle-foot').visible).toBe(false);
   });
 });

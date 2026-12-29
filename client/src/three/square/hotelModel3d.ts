@@ -31,7 +31,7 @@ const doorGlow = (doorX: number): string => /* glsl */ `
       // The floor runs in: boards, and a red runner that narrows toward the back.
       float in_ = clamp(hDoor.y / 0.36, 0.0, 1.0);
       vec3 boards = mix(vec3(0.24, 0.1, 0.035), vec3(0.42, 0.18, 0.05), in_);
-      hall = mix(mix(boards, vec3(0.45, 0.03, 0.03), step(abs(hDoor.x), 0.42 - 0.18 * in_)), hall, step(0.36, hDoor.y));
+      hall = mix(mix(boards, vec3(0.26, 0.015, 0.02), step(abs(hDoor.x), 0.42 - 0.18 * in_)), hall, step(0.36, hDoor.y));
       totalEmissiveRadiance = hall;
       diffuseColor.rgb *= 0.3;
     } else if (vCasP.z > ${(HOTEL.front - 0.25).toFixed(2)}) {

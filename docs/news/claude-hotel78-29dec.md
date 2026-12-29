@@ -1,0 +1,1 @@
+- 29 Dec (local). The Grand Hotel is new: a tall timbered house beside the castle gate, its doors open on a warm hall, with a striped awning, lanterns, flags and a guest's luggage. In midwinter snow lies on its roofs.

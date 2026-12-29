@@ -412,17 +412,24 @@ export function buildSquareWorld(room: Room): World {
     block.glow = { gone: null!, start: at, count };
     at += count;
   }
-  const glow = joinBaked([...(townGlow ? [townGlow] : []), ...blockGlow.map((g) => g.geo)]);
+  // The castle side's own lights (the yard's too) are the last stretch: out with the walls they hang on when that side sinks.
+  const yardLights = group.getObjectByName(BACK_NORTH_LIGHTS) as THREE.Mesh | undefined;
+  yardLights?.removeFromParent();
+  const north = [castleGlow, yardLights?.geometry].filter((g) => g != null);
+  const glow = joinBaked([...(townGlow ? [townGlow] : []), ...blockGlow.map((g) => g.geo), ...north]);
+  const gone = new THREE.BufferAttribute(new Float32Array(at + north.reduce((n, g) => n + g.getAttribute('position').count, 0)), 1);
   if (glow) {
-    const gone = new THREE.BufferAttribute(new Float32Array(at), 1);
     glow.setAttribute('aGone', gone);
     for (const { block } of blockGlow) block.glow!.gone = gone;
+    group.add(Object.assign(new THREE.Mesh(glow, bakedGlow), { name: 'town-glow' }));
   }
-  if (glow) group.add(Object.assign(new THREE.Mesh(glow, bakedGlow), { name: 'town-glow' }));
-  /** Every light of the castle side is ONE mesh (the yard's own when it is there): it goes out of sight with the walls it hangs on. */
-  let northLights = group.getObjectByName(BACK_NORTH_LIGHTS) as THREE.Mesh | undefined;
-  if (castleGlow && northLights) northLights.geometry = joinBaked([northLights.geometry, castleGlow])!;
-  else if (castleGlow) group.add((northLights = Object.assign(new THREE.Mesh(castleGlow, bakedGlow), { name: 'town-castle-lights' })));
+  let northLit = true;
+  const lightNorth = (on: boolean): void => {
+    if (on === northLit) return;
+    northLit = on;
+    gone.array.fill(on ? 0 : 1, at);
+    gone.needsUpdate = true;
+  };
   // TM9: the mill's water wheel: one small baked mesh turning on its axle (still under reduced motion).
   let wheel: THREE.Mesh | null = null;
   const wt = wheelTemplate();
@@ -512,7 +519,7 @@ export function buildSquareWorld(room: Room): World {
       castle.sink(whole);
       hotel.sink(whole);
       fires.visible = sink > TORCH_SINK;
-      if (northLights) northLights.visible = sink > 3.4;
+      lightNorth(sink > 3.4);
     },
     animate(tt: number) {
       smoke.update(tt);

@@ -364,12 +364,16 @@ describe('castle square triangle budget', () => {
       expect(parts.reduce((n, m) => n + trisOf(m), 0), side).toBeLessThan(3_200);
     }
     // Play test 28 Dec: seen from behind, the castle side sinks: every light that hangs on it goes out of sight too (a loose orange square in the snow).
-    const north = b.world.children.filter((o) => o.name.startsWith('town-castle-'));
-    expect(north.map((o) => o.name)).toContain('town-castle-yard-lights');
-    for (let i = 0; i < 200; i++) b.cutaway(0, -1, 0.05);
-    expect(north.some((o) => o.visible)).toBe(false);
+    // 29 DEC: they are the last stretch of the one glow mesh (a draw call less), marked gone.
+    const gone = named('town-glow')!.geometry.getAttribute('aGone').array as Float32Array;
+    const out = (): number => gone.reduce((n, x) => n + x, 0);
     for (let i = 0; i < 200; i++) b.cutaway(0, 1, 0.05);
-    expect(north.every((o) => o.visible)).toBe(true);
+    const before = out();
+    for (let i = 0; i < 200; i++) b.cutaway(0, -1, 0.05);
+    expect(out()).toBeGreaterThan(before);
+    expect(gone.at(-1)).toBe(1);
+    for (let i = 0; i < 200; i++) b.cutaway(0, 1, 0.05);
+    expect(gone.at(-1)).toBe(0);
     // No island: nothing of the town lies under the ground (the old plate's rim and underside went down to -6).
     b.world.updateMatrixWorld(true);
     const all = new THREE.Box3().setFromObject(b.world);
