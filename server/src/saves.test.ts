@@ -26,6 +26,21 @@ describe('OLD CLIENT GUARD: a lower save version never replaces a newer one', ()
   });
   afterEach(() => db.close());
 
+  it('rolls back the replacement and backup if recording its writer fails', () => {
+    const session = db.prepare("INSERT INTO sessions (token_hash, account_id, created_at, expires_at, ip_hash) VALUES (?, ?, 0, ?, 'ip')");
+    for (const hash of ['a', 'b']) session.run(hash, id, NOW + 1000);
+    const first = textAt(NOW - 1);
+    const next = textAt(NOW);
+    const a = { base: null, sessionHash: 'a' };
+    expect(putSave(db, id, first, NOW, 2, true, a).ok).toBe(true);
+    db.exec("CREATE TRIGGER broken BEFORE UPDATE OF last_save_revision ON sessions BEGIN SELECT RAISE(ABORT, 'disk'); END");
+    expect(() => putSave(db, id, next, NOW, 2, true, { base: NOW - 1, sessionHash: 'b' })).toThrow('disk');
+    db.exec('DROP TRIGGER broken');
+    expect(getSave(db, id)).toMatchObject({ text: first, meta: { revision: 1 } });
+    expect(listBackups(db, id)).toEqual([]);
+    expect(putSave(db, id, next, NOW, 2, true, a).ok).toBe(true);
+  });
+
   it('distinguishes excessive counts from damage for cloud uploads', () => {
     for (const [version, limit] of [[76, 3000], [77, 10000]] as const) {
       const file = (n: number) => JSON.stringify({ version, state: { items: Array(n).fill({}) } });

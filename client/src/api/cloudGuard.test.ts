@@ -4,7 +4,7 @@ import { applyChange, createNewPlayer, SAVE_VERSION, saveKey, toSaveText } from 
 import { describe, expect, it } from 'vitest';
 import { createCloudApi } from './cloudApi.ts';
 import { createCloudAutoSync, CLOUD_AUTOSYNC_MS, CLOUD_AUTOSYNC_RETRY_MS } from './cloudAutoSync.ts';
-import { CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_OWNER_KEY, CLOUD_SESSION_KEY, createCloudSave } from './cloudSave.ts';
+import { CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_OWNER_KEY, CLOUD_SENT_KEY, CLOUD_SESSION_KEY, createCloudSave } from './cloudSave.ts';
 import { createCloudPull, type PullSides } from './cloudPull.ts';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage } from './saveStorage.ts';
@@ -176,6 +176,37 @@ describe('12 and 13: slow, lost and closing uploads', () => {
     expect(w.calls.length).toBeGreaterThan(2);
     expect(w.calls.every((x) => x.signal)).toBe(true);
   });
+  it('697 #2: a lost rejection and different wardrobes at the same millisecond keep both copies after restart', async () => {
+    const w = world({ base: true });
+    const state = createNewPlayer(undefined, 0);
+    const outfit = (piece: string) => toSaveText({ ...state, player: { ...state.player, wardrobe: { ...state.player.wardrobe, [piece]: 2 } } }, 200);
+    const local = outfit('cloak');
+    const remote = outfit('gold_crown');
+    const storage = memoryStorage({ ...session('Ann', 100), [saveKey()]: local });
+    w.saves.Ann = save(100, 'both');
+    w.before = (_, method) => { if (method === 'PUT') w.saves.Ann = remote; };
+    w.loseAnswer = (_, method) => method === 'PUT';
+    expect(await createCloudSave(cfg, storage, w.fetch).pushIfAhead(local)).toEqual({ ok: false, error: 'network' });
+    w.before = w.loseAnswer = null;
+    const c = createCloudSave(cfg, storage, w.fetch);
+    expect(await c.checkCloud(200)).toMatchObject({ action: 'conflict' });
+    expect(await c.syncNow(local)).toMatchObject({ action: 'conflict' });
+    expect(await c.pushIfAhead(save(300, 'played on'))).toMatchObject({ action: 'behind' });
+    expect(w.calls.filter(x => x.method === 'PUT')).toHaveLength(1);
+    expect(c.lastSyncedAt()).toBe(100);
+    expect(storage.get(saveKey())).toBe(local);
+    expect(w.saves.Ann).toBe(remote);
+  });
+  it('never promotes an old timestamp-only upload marker to a shared base', async () => {
+    const w = world({ base: true });
+    w.saves.Ann = save(200, 'phone');
+    const storage = memoryStorage({ ...session('Ann', 100), [CLOUD_SENT_KEY]: '200' });
+    const c = createCloudSave(cfg, storage, w.fetch);
+    expect(await c.pushIfAhead(save(300, 'pc'))).toMatchObject({ action: 'behind' });
+    expect(await c.syncNow(save(200, 'pc'))).toMatchObject({ action: 'conflict' });
+    expect(c.lastSyncedAt()).toBe(100);
+    expect(w.calls.some(x => x.method === 'PUT')).toBe(false);
+  });
   it('an upload whose answer got lost is recognised later: no false "two saves"', async () => {
     for (const base of [false, true]) {
       const w = world({ base });
@@ -186,6 +217,13 @@ describe('12 and 13: slow, lost and closing uploads', () => {
       expect(tagOf(w.saves.Ann)).toBe('ann');
       w.loseAnswer = null;
       const next = createCloudSave(cfg, storage, w.fetch); // the page was closed; the game opens again
+      w.loseAnswer = (path, method) => path === '/api/save' && method === 'GET';
+      expect(await next.checkCloud(200)).toEqual({ ok: false, error: 'network' });
+      expect(next.lastSyncedAt()).toBe(100);
+      w.loseAnswer = null;
+      expect(await next.checkCloud(200)).toMatchObject({ action: 'none' });
+      expect(next.lastSyncedAt()).toBe(200);
+      expect(storage.get(CLOUD_SENT_KEY)).toBeNull();
       expect(await next.pushIfAhead(save(300, 'later'))).toEqual({ ok: true, action: 'uploaded' });
       expect(tagOf(w.saves.Ann)).toBe('later');
     }
@@ -383,7 +421,7 @@ describe('CODEX REVIEW 27 DEC: uploads that did not land, and a cloud that moves
     expect(await b.syncNow(save(101, 'b'))).toMatchObject({ ok: true, action: 'conflict' });
     expect(tagOf(w.saves.Ann)).toBe('a');
   });
-  it('an upload whose answer got lost is still ours after the next one is refused', async () => {
+  it('checks a lost answer before the next fast upload can replace its fingerprint', async () => {
     const w = world({ base: true });
     w.saves.Ann = save(100, 'mine');
     const c = createCloudSave(cfg, memoryStorage(session('Ann', 100)), w.fetch);

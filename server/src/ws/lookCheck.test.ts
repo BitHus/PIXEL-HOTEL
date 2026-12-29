@@ -173,13 +173,14 @@ describe('AD6 server-checked look', () => {
 
   it('a save that lags the client: the next stored upload re-sends the member with the piece on (not to the member itself)', async () => {
     await start();
+    const savedAt = now; // seeded before Ann's session, so the first upload must identify its base
     const ann = await player('Annuser', null);
     const a = await inSpace(ann.token, CROWNED);
     const seen = await seenBy(a.sid);
     expect(seen.look.hat).toBeUndefined();
     // The auto sync arrives a few seconds later with the new pieces (through the real save route).
     now += 5_000;
-    const res = await fetch(`http://127.0.0.1:${port}/api/save`, {
+    const res = await fetch(`http://127.0.0.1:${port}/api/save?base=${savedAt}`, {
       method: 'PUT',
       headers: { authorization: `Bearer ${ann.token}`, 'content-type': 'application/json', origin: ORIGIN },
       body: saveWith({ ember_robe: 1, moonweave: 1, gold_crown: 1, cloak: 1 }, now),

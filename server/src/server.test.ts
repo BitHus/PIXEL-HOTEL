@@ -1,9 +1,11 @@
 import type { AddressInfo } from 'node:net';
+import { gzipSync } from 'node:zlib';
+import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SAVE_VERSION, createNewPlayer, toSaveText } from '@pixel-hotel/shared';
-import { passwordProblem, usernameProblem } from './accounts.ts';
+import { createSession, passwordProblem, usernameProblem } from './accounts.ts';
 import { loadConfig } from './config.ts';
-import { openDb, type Db } from './db.ts';
+import { migrate, openDb, type Db } from './db.ts';
 import { readDisk } from './disk.ts';
 import { createApiServer, createApp } from './http.ts';
 import { RateLimiter } from './rateLimit.ts';
@@ -14,8 +16,8 @@ let db: Db;
 let base = '';
 let close: () => Promise<void>;
 
-async function start(overrides: Record<string, string> = {}): Promise<void> {
-  db = openDb(':memory:');
+async function start(overrides: Record<string, string> = {}, database = openDb(':memory:')): Promise<void> {
+  db = database;
   const config = loadConfig({ PB_BCRYPT_COST: '4', PB_IP_KEY: 'test-key', PB_ORIGINS: 'https://pocketbarrel.com', ...overrides });
   const server = createApiServer({ config, db, now: () => now });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
@@ -26,7 +28,8 @@ async function start(overrides: Record<string, string> = {}): Promise<void> {
 const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
   fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
 const auth = (token: string) => ({ authorization: `Bearer ${token}` });
-const put = (token: string, text: string) => fetch(`${base}/api/save`, { method: 'PUT', headers: { ...auth(token), 'content-type': 'application/json' }, body: text });
+const put = (token: string, text: string, known?: number | string) =>
+  fetch(`${base}/api/save${known === undefined ? '' : `?base=${known}`}`, { method: 'PUT', headers: { ...auth(token), 'content-type': 'application/json' }, body: text });
 
 async function register(name = 'Tester', pw = 'correct horse'): Promise<string> {
   const r = await post('/api/register', { username: name, password: pw, age13: true });
@@ -162,6 +165,21 @@ describe('register and login', () => {
 });
 
 describe('cloud save', () => {
+  async function twoDevices() {
+    const a = await register();
+    const login = await post('/api/login', { username: 'Tester', password: 'correct horse' });
+    expect(login.status).toBe(200);
+    const { token: b } = (await login.json()) as { token: string };
+    expect(a).not.toBe(b);
+    const { id } = db.prepare('SELECT id FROM accounts').get() as { id: number };
+    const send = (token: string, text: string, known?: number) => {
+      now += 2_100; // space requests beyond the account rate limit
+      return put(token, text, known);
+    };
+    const read = async () => (await fetch(`${base}/api/save`, { headers: auth(a) })).json();
+    return { a, b, id, send, read };
+  }
+
   it('needs a session', async () => {
     expect((await fetch(`${base}/api/save`)).status).toBe(401);
     expect((await fetch(`${base}/api/save`, { method: 'PUT', body: saveText(now) })).status).toBe(401);
@@ -181,7 +199,7 @@ describe('cloud save', () => {
     expect(meta).toEqual({ revision: 1, version: SAVE_VERSION, savedAt: now - 1000, base: true });
   });
 
-  it('the newest savedAt wins: an older upload is refused with the server meta, an equal or newer one is taken', async () => {
+  it('an older client can keep saving in the same session, but cannot go backwards', async () => {
     const token = await register();
     now += 10_000;
     await put(token, saveText(now - 500, 300));
@@ -196,24 +214,93 @@ describe('cloud save', () => {
     expect(got.save.state.player.wallet.gold).toBe(400);
   });
 
-  it('27 DEC ?base=: an upload replaces only the save it knows; without it everything is as before', async () => {
+  it('checks the base on the first upload and allows the same session to continue without it', async () => {
     const token = await register();
-    const send = (base: string, at: number) => {
+    const send = (known: number | string | undefined, at: number) => {
       now += 2_100;
-      return fetch(`${base_()}/api/save${base}`, { method: 'PUT', headers: { ...auth(token), 'content-type': 'application/json' }, body: saveText(at) });
+      return put(token, saveText(at), known);
     };
-    const base_ = () => base;
     const t0 = now;
-    expect((await send('?base=5', t0)).status).toBe(409); // it thinks there is one
-    expect((await send('?base=0', t0)).status).toBe(200);
+    expect((await send(5, t0)).status).toBe(409); // it thinks there is one
+    expect((await send(0, t0)).status).toBe(200);
     const meta = await fetch(`${base}/api/save/meta`, { headers: auth(token) });
     expect(await meta.json()).toMatchObject({ savedAt: t0, base: true });
-    expect((await send(`?base=${t0}`, t0 + 10)).status).toBe(200);
-    const late = await send(`?base=${t0}`, t0 + 20); // another device was first
+    expect((await send(t0, t0 + 10)).status).toBe(200);
+    const late = await send(t0, t0 + 20);
     expect(late.status).toBe(409);
     expect(await late.json()).toMatchObject({ error: 'newer_on_server', current: { savedAt: t0 + 10 } });
-    expect((await send('?base=x', t0 + 30)).status).toBe(400);
-    expect((await send('', t0 + 30)).status).toBe(200); // an older client
+    expect((await send('x', t0 + 30)).status).toBe(400);
+    expect((await send(undefined, t0 + 30)).status).toBe(200);
+  });
+
+  it('697 #2: even with the current base, a different wardrobe at the same millisecond is a conflict', async () => {
+    const { a, b, id, send, read } = await twoDevices();
+    const at = now;
+    const s = createNewPlayer(undefined, 0);
+    const outfit = (piece: string) => toSaveText({ ...s, player: { ...s.player, wardrobe: { ...s.player.wardrobe, [piece]: 2 } } }, at);
+    const first = outfit('gold_crown');
+    expect((await send(a, first, 0)).status).toBe(200);
+    const other = await send(b, outfit('cloak'), at);
+    expect(other.status).toBe(409);
+    expect(await other.json()).toMatchObject({ error: 'newer_on_server', current: { revision: 1, savedAt: at } });
+    expect(await read()).toMatchObject({ revision: 1, save: JSON.parse(first) });
+    expect(listBackups(db, id)).toEqual([]);
+  });
+
+  it('697 #3: only the first device can advance a shared base, even if the other sends a later time without base', async () => {
+    const { a, b, id, send, read } = await twoDevices();
+    const at = now;
+    expect((await send(a, saveText(at))).status).toBe(200);
+    const first = saveText(at + 1, 200);
+    expect((await send(b, first, at)).status).toBe(200);
+    const stale = saveText(at + 2, 300);
+    for (const known of [at, undefined]) {
+      const late = await send(a, stale, known);
+      expect(late.status).toBe(409);
+      expect(await late.json()).toMatchObject({ error: 'newer_on_server', current: { revision: 2, savedAt: at + 1 } });
+    }
+    expect(await read()).toMatchObject({ revision: 2, save: JSON.parse(first) });
+    expect(listBackups(db, id).map((s) => s.savedAt)).toEqual([at]);
+    expect((await send(b, saveText(at + 3, 201))).status).toBe(200);
+  });
+
+  it('exact retries succeed even with the original base and never add backups or transfer legacy write access', async () => {
+    const { a, b, id, send, read } = await twoDevices();
+    const at = now;
+    const first = saveText(at);
+    expect((await send(a, first, 0)).status).toBe(200);
+    for (const retry of [await send(a, first, 0), await send(b, first)]) {
+      expect(retry.status).toBe(200);
+      expect(await retry.json()).toEqual({ revision: 1, version: SAVE_VERSION, savedAt: at });
+    }
+    expect((await send(b, saveText(at + 1, 111))).status).toBe(409);
+    expect(await read()).toMatchObject({ revision: 1, save: JSON.parse(first) });
+    expect(listBackups(db, id)).toEqual([]);
+    expect((await send(a, saveText(at + 2, 222))).status).toBe(200);
+  });
+
+  it('migration 11 keeps the save and session but requires a known base before legacy uploads can resume', async () => {
+    const old = new Database(':memory:');
+    old.pragma('foreign_keys = ON');
+    migrate(old, 10);
+    old.prepare("INSERT INTO accounts (id, username, pw_hash, created_at, age_ok, age_ok_at) VALUES (1, 'Old', 'h', 1, 1, 1)").run();
+    const token = createSession(old, 1, 'ip', 30, now);
+    const at = now;
+    const existing = saveText(at);
+    old.prepare('INSERT INTO saves (account_id, revision, version, saved_at, blob) VALUES (1, 7, ?, ?, ?)').run(SAVE_VERSION, at, gzipSync(existing));
+    migrate(old);
+    await close();
+    db.close();
+    await start({}, old);
+    const next = saveText(at + 1, 200);
+    expect((await put(token, next)).status).toBe(409);
+    const read = await fetch(`${base}/api/save`, { headers: auth(token) });
+    expect(await read.json()).toMatchObject({ revision: 7, save: JSON.parse(existing) });
+    now += 2_100;
+    expect((await put(token, next, at)).status).toBe(200);
+    now += 2_100;
+    expect((await put(token, saveText(at + 2, 201))).status).toBe(200);
+    expect(listBackups(db, 1).map((s) => s.revision)).toEqual([8, 7]);
   });
 
   it('keeps backups of replaced saves, at most the configured number', async () => {

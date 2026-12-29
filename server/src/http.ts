@@ -7,7 +7,7 @@ import { API_PATHS, GUEST_PATHS, LIVE_REPORTS_PER_DAY, SAVE_VERSION, type ApiErr
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { deleteOwnAccount } from './accountDelete.ts';
-import { authenticate, checkLogin, createSession, endSession, knownAddress, hashIp, registerAccount } from './accounts.ts';
+import { authenticate, checkLogin, createSession, endSession, knownAddress, hashIp, registerAccount, sha256 } from './accounts.ts';
 import type { ServerConfig } from './config.ts';
 import type { Db } from './db.ts';
 import { DISK_WARN_USED, readDisk, type Disk } from './disk.ts';
@@ -305,14 +305,13 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
       const baseText = url.searchParams.get('base');
       if (baseText !== null && !/^\d{1,16}$/.test(baseText)) throw new HttpError(400, 'bad_request');
       const text = await readBody(req, config.saveMaxBytes);
-      // ?base= (27 Dec): the savedAt of the cloud save this upload replaces (0 = none). Another one is there now = another device was
-      // first: refused, so the client asks the player. No await between this look and the write. An older client sends none.
-      const there = baseText === null ? null : getSaveMeta(db, who.accountId);
-      if (baseText !== null && (there?.savedAt ?? 0) !== Number(baseText)) return send(res, 409, { error: 'newer_on_server', ...(there ? { current: there } : {}) }, origin);
-      const r = putSave(db, who.accountId, text, t, who.guest ? config.guestBackupsKept : config.backupsKept, !who.guest);
+      const r = putSave(db, who.accountId, text, t, who.guest ? config.guestBackupsKept : config.backupsKept, !who.guest, {
+        base: baseText === null ? null : Number(baseText), sessionHash: sha256(token),
+      });
       if (r.ok ? r.heavy : r.slow) heavySavePerAccount.take(String(who.accountId), t);
       if (!r.ok && r.slow) throw new HttpError(429, 'rate_limited'); // the client tries again later without a word (it may have been the server)
       if (r.ok) {
+        if (r.retry) return send(res, 200, r.meta, origin);
         refreshShares(db, who.accountId, t);
         deps.saveStored?.(who.accountId);
         return send(res, 200, r.meta, origin);

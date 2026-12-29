@@ -184,6 +184,9 @@ const MIGRATIONS: readonly string[] = [
    );`,
   // 10: an admin closed this player's rooms until then (adminCli close-room; ms, NULL = not). Additive: an older release starts on this DB.
   'ALTER TABLE accounts ADD COLUMN rooms_closed_until INTEGER;',
+  // 11: only the session that wrote the current revision can continue without ?base.
+  // Existing sessions have no proof of authorship until their next checked write.
+  'ALTER TABLE sessions ADD COLUMN last_save_revision INTEGER;',
 ];
 
 /** The newest schema version (the number of migrations). */
