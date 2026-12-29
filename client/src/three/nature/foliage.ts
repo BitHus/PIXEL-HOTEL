@@ -552,8 +552,8 @@ export function pineSkirt(out: Soup, x: number, y: number, z: number, r: number,
   if (!o.open) for (let k = 0; k < n; k++) smooth(out, heart, down(o.full ? lip(k) : rim(k)), down(o.full ? lip(k + 1) : rim(k + 1)));
 }
 
-/** The leafy dome of a berry bush: painted rows of pointed leaves on a round heap with a ragged rim. 50 triangles, `coarse` 24. Middle (x, y, z). */
-export function leafyDome(out: Soup, x: number, y: number, z: number, r: number, h: number, yaw: number, tone: LeafTone, coarse = false, snow = false): void {
+/** The leafy dome of a berry bush: painted rows of pointed leaves on a round heap with a ragged rim. 50 triangles, `coarse` 24, coarse and `sunk` 18 (it stands in soil at y: no tips below it). Middle (x, y, z). */
+export function leafyDome(out: Soup, x: number, y: number, z: number, r: number, h: number, yaw: number, tone: LeafTone, coarse = false, snow = false, sunk = false): void {
   const n = coarse ? 6 : 10;
   const c = snow ? WHITE : tone.hi;
   const at = (a: number, th: number, k: number): Corner => {
@@ -576,7 +576,7 @@ export function leafyDome(out: Soup, x: number, y: number, z: number, r: number,
       smooth(out, m, t1, q);
       smooth(out, m, at(a + step / 2, 1.72, 0.98), i % 2 ? t0 : t1);
     }
-    if (coarse) smooth(out, t0, at(a + step / 2, 1.9, 0.95), t1);
+    if (coarse && !sunk) smooth(out, t0, at(a + step / 2, 1.9, 0.95), t1);
   }
 }
 
