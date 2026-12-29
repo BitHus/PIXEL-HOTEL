@@ -127,6 +127,18 @@ describe('staged discovery: a NEW player', () => {
     expect(parseStageSeen('land,nope,crypt')).toEqual(['land', 'crypt']);
     expect(parseStageSeen(null)).toEqual([]);
   });
+  it('introduces furniture sets once after Workshop without advertising a second lock', () => {
+    const s = fresh();
+    const card = stageStep('furnitureSets');
+    const before = stageView(withRenown(s, card.renown - 1, 3));
+    expect(before.open).toContain('workshop');
+    expect(before.open).not.toContain(card.id);
+    expect(before.next?.id).toBe('carnival');
+    const open = unlocked(withRenown(s, card.renown, 3));
+    expect(stageCardsDue(true, open, before.open)).toEqual([card.id]);
+    expect(card.how).toMatch(/Menu.*Workshop.*Furniture sets.*Crafting.*Carpentry/);
+    expect(stageCardsDue(true, open, parseStageSeen(open.join(',')))).toEqual([]);
+  });
   it('next up names the first locked step and the renown still to earn', () => {
     expect(nextStage(stageFacts(fresh()))).toEqual({ id: 'land', renownLeft: STAGE_LADDER[0]!.renown, level: 1 });
     expect(nextStage({ staged: false, renown: 0, level: 1, used: [] })).toBeNull();

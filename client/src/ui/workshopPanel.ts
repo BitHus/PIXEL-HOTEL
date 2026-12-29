@@ -41,7 +41,6 @@ import {
   type Recipe,
   RANK_NAMES,
   maxCrafts,
-  ITEM_SETS,
   setFound,
   orderOpen,
   orderSet,
@@ -81,6 +80,7 @@ import { stylePreviewUrl } from '../render/stylePaint.ts';
 import { forgeMade } from './stationPicture.ts';
 import { forgeHead } from './stationWork.ts';
 import { createWorkshopBench } from './workshopBench.ts';
+import { ingredientLabel, workshopSets } from './workshopSets.ts';
 import type { BenchSlot, BenchTryResult } from '@pixel-hotel/shared';
 
 export type WorkshopTab = 'bench' | 'crafting' | 'carpentry' | 'dye' | 'blacksmith' | 'forge';
@@ -226,6 +226,7 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
   const list = el('div', 'catalog-list');
   shell.body.append(list);
   let tab: WorkshopTab = 'crafting';
+  let browsingSets = false;
   let lanternFirst = false;
   let said: { recipe: string; text: string } | null = null;
   let player: Player | null = null;
@@ -237,6 +238,7 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
   const setTab = (next: WorkshopTab, fromCopper = false): void => {
     if (next !== tab) forgeMade(null);
     tab = next;
+    browsingSets = false;
     lanternFirst = fromCopper;
     said = null;
     draw();
@@ -260,8 +262,8 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     box.appendChild(content);
     return box;
   };
-  const img = (src: string): HTMLImageElement => {
-    const i = el('img', 'slot-icon');
+  const img = (src: string, cls = 'slot-icon'): HTMLImageElement => {
+    const i = el('img', cls);
     i.src = src;
     i.alt = '';
     return i;
@@ -277,7 +279,9 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     for (const [id, n] of Object.entries(r.inputs) as [MaterialId, number][]) {
       const have = p.materials[id] ?? 0;
       if (have < n) ok = false;
-      const part = el('span', have < n ? 'need short' : 'need', `${getMaterialType(id).name} ${have}/${n}`);
+      const name = getMaterialType(id).name;
+      const part = el('span', have < n ? 'need short' : 'need', r.station === 'order' && r.makesKind === 'furniture'
+        ? ingredientLabel(name, have, n) : `${name} ${have}/${n}`);
       needs.append(part);
     }
     // The amount you have: a made thing counts itself, furniture is counted in the bag.
@@ -322,22 +326,46 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     return row;
   };
 
-  /** The orders of an item set, folded to one line so the everyday pieces stay near the top. One set open at a time. */
+  const browseButton = (): HTMLButtonElement => {
+    const button = textButton('Furniture sets', () => {
+      browsingSets = true;
+      draw();
+      shell.body.scrollTop = 0;
+    }, 'primary workshop-browse');
+    button.prepend(img(furnitureIconUrl('sea_ship'), 'workshop-preview'));
+    return button;
+  };
+
+  /** Show the whole collection before opening its recipes. */
   let ordersOpen: ItemSet['id'] | null = null;
-  const setOrders = (set: ItemSet, p: Player): HTMLElement => {
+  const setOrders = ({ set, recipes }: typeof workshopSets[number], p: Player): HTMLElement => {
     const box = el('details', 'workshop-orders');
     box.name = 'workshop-orders';
     box.open = ordersOpen === set.id;
     const head = el('summary', 'workshop-orders-head');
-    head.append(iconSlot(img(furnitureIconUrl(set.pieces.at(-1)!))), el('span', 'workshop-orders-name', set.name), el('span', 'workshop-orders-count', `${setFound(set, p.seen)} / ${set.pieces.length}`));
+    const strip = el('span', 'workshop-pieces');
+    for (const id of set.pieces) {
+      const picture = img(furnitureIconUrl(id), 'workshop-preview');
+      picture.title = getFurnitureType(id).name;
+      picture.classList.toggle('found', p.seen[id] !== undefined);
+      strip.append(picture);
+    }
+    head.append(el('span', 'workshop-orders-name', set.name), el('span', 'workshop-orders-count', `${setFound(set, p.seen)}/${set.pieces.length}`), strip);
     box.append(head);
-    // The rows are made when the set opens (five sets of eight, and the tab is drawn again on every bag change): on the press itself, so it never opens empty.
+    // Build the recipe rows only for the open set, including after a bag change.
     const fill = (): void => {
       if (box.childElementCount > 1) return;
-      box.append(el('div', 'panel-info', set.text), ...recipesAt('order').filter((x) => orderSet(x) === set).map((r) => recipeRow(r, p)));
+      box.append(el('div', 'panel-info', set.text), ...recipes.map((r) => recipeRow(r, p)));
     };
     if (box.open) fill();
-    head.addEventListener('click', fill);
+    head.addEventListener('click', () => {
+      if (box.open) return;
+      fill();
+      // Wait until the previous set has folded before positioning the new recipes.
+      requestAnimationFrame(() => {
+        if (box.open && box.isConnected) head.scrollIntoView({ block: 'start' });
+      });
+    });
     box.addEventListener('toggle', () => {
       if (box.open) fill();
       if (box.open) ordersOpen = set.id;
@@ -536,9 +564,14 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     list.replaceChildren();
     const p = player;
     if (!p) return;
-    if (tab === 'bench' && bench) {
+    if (browsingSets) {
+      list.append(textButton(tab === 'crafting' ? 'Back to Crafting' : 'Back to Carpentry', () => setTab(tab)),
+        el('div', 'panel-info', 'Furniture sets · Tap a set to see recipes. The count shows pieces found.'),
+        ...workshopSets.map(group => setOrders(group, p)));
+    } else if (tab === 'bench' && bench) {
       bench.draw(list, p);
     } else if (tab === 'crafting') {
+      list.append(browseButton());
       list.append(el('div', 'panel-info', 'Make crypt and lake furniture and styles from the materials you bring back.'));
       const all = recipesAt('crafting');
       for (const r of all.filter((x) => !isRareFindPiece(x.id))) list.append(recipeRow(r, p));
@@ -547,11 +580,12 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       list.append(el('h3', 'rare-finds-head', 'Rare finds'), el('div', 'panel-info', 'Each rare find from the crypt, the mine or a golden tree is the heart of one special piece. Decor only: it makes your rooms shine.'));
       for (const r of all.filter((x) => isRareFindPiece(x.id))) list.append(recipeRow(r, p, ready));
     } else if (tab === 'carpentry') {
+      list.append(browseButton());
       list.append(el('div', 'panel-info', 'Make room furniture or a lantern block for your land. Crafting here costs materials only. Missing ingredients are marked.'));
-      // Come from the copper: the lantern block on top, then the sets as always.
+      // Come from the copper: keep the lantern block first.
       const first = (r: Recipe): boolean => lanternFirst && r.id === 'lantern_block';
       const recipes = recipesAt('carpentry');
-      list.append(...recipes.filter(first).map((r) => recipeRow(r, p)), ...ITEM_SETS.map((s) => setOrders(s, p)));
+      list.append(...recipes.filter(first).map((r) => recipeRow(r, p)));
       for (const r of recipes) if (!first(r)) list.append(recipeRow(r, p));
     } else if (tab === 'dye') {
       list.append(el('div', 'panel-info', 'Boil crops into dye, then tint clear glass with it: 4 glass and 1 dye make 4 stained glass blocks you can see through.'));
