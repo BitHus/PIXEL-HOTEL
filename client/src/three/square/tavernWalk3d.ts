@@ -1,6 +1,6 @@
 // TW-NPC TOWNSFOLK TO YOUR TAVERN in 3D (the plan: tavernWalk.ts). Looks only: a small pool of town dolls (made once, hidden while
 // unused, so the square's merged contact shadows count them) walks the guests the tavern timer is about to let in from a way into town
-// to your tavern's door, where they go in; while the sign says CLOSED a passer-by now and then walks up, reads the sign, shrugs and walks
+// to your tavern's door, where they go in; while they are dark (closed) a passer-by now and then walks up, looks at the dark lanterns, shrugs and walks
 // on. No rule, no money, no GameAPI call here: the tavern reading comes in through `tavern()`.
 import * as THREE from 'three';
 import { guestLook, type Point } from '@pixel-hotel/shared';
@@ -127,7 +127,7 @@ export function createTavernWalk(h: TavernWalkHooks): TavernWalk3d {
     s.mode = 'out';
     s.c.walk(pts, () => hide(s));
   };
-  /** A passer-by at the closed door: reads the sign, shrugs, says its line when you are near. */
+  /** A passer-by at the closed door: looks at the dark lanterns, shrugs, says its line when you are near. */
   const readSign = (s: Slot): void => {
     s.mode = 'read';
     s.t = TW_PEEK_READ_MS;

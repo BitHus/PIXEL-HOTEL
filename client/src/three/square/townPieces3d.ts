@@ -115,11 +115,12 @@ export function scallop(p: THREE.Object3D, color: Tone, x0: number, y0: number, 
   poly(p, color, [q(0, side), q(1, side), q(0.5, drop)], [0, 0, s]);
 }
 
-/** One wall lantern: an iron arm, a little cage with warm glass and a pointed cap (lit by the bake's glow mesh at dusk). */
-export function wallLantern(p: THREE.Object3D, x: number, y: number, z: number): void {
+/** One wall lantern: an iron arm, a little cage with warm glass and a pointed cap (lit by the bake's glow mesh at dusk; `glass` false = the cage
+ * alone, someone else puts the light in). */
+export function wallLantern(p: THREE.Object3D, x: number, y: number, z: number, glass = true): void {
   openBox(p, 0.05, 0.05, 0.26, 'night', x, y + 0.36, z + 0.13);
   openBox(p, 0.18, 0.05, 0.18, 'night', x, y - 0.02, z + 0.24);
-  openBox(p, 0.14, 0.24, 0.14, mat('gold', 1.6), x, y + 0.03, z + 0.24);
+  if (glass) openBox(p, 0.14, 0.24, 0.14, mat('gold', 1.6), x, y + 0.03, z + 0.24);
   cone(p, 0.15, 0.16, 'night', x, y + 0.27, z + 0.24, 4);
 }
 
