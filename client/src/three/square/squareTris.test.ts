@@ -22,6 +22,8 @@ import { BeastRig } from '../animals/beastRig.ts';
 import { readBeast } from '../animals/beastRig.testkit.ts';
 import type { CastleModel } from './castleModel3d.ts';
 import { readCastle } from './castleModel.testkit.ts';
+import type { HotelModel } from './hotelModel3d.ts';
+import { readHotel } from './hotelModel.testkit.ts';
 import { bigRoadIds, lineCells, roadCells, squareRoom, TAPSTRAAT, withDogCorner } from '@pixel-hotel/shared';
 import { spanZoomFloor } from '../core/isoCamera.ts';
 import { squareZoomSpan } from '../outdoors/arrivalView.ts';
@@ -133,7 +135,8 @@ describe('castle square triangle budget', () => {
     parent.traverse((o) => o.userData.beast && beasts.push(o.userData.beast as Beast));
     expect(beasts.map((x) => x.kind).sort()).toEqual(dog ? ['donkey', 'wolfhound'] : ['donkey']);
     for (const x of beasts) x.arrive(new BeastRig(await readBeast(x.kind), x.kind));
-    (world.group.userData.castle as CastleModel).arrive(await readCastle()); // 29 DEC: and so does the castle
+    (world.group.userData.castle as CastleModel).arrive(await readCastle()); // 29 DEC: and so do the castle and the Grand Hotel
+    (world.group.userData.hotel as HotelModel).arrive(await readHotel());
     parent.updateMatrixWorld(true);
     return {
       parent,

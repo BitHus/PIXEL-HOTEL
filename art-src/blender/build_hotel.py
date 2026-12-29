@@ -3,7 +3,9 @@
 # and adds what says HOTEL without a word on it: a striped awning, hanging lanterns, two plain flags, a guest's luggage.
 # Run: blender -b -P art-src/blender/build_hotel.py -- <source dir> <out.glb>      Source dir: ruw/hotel.glb
 # Blender axes: x right, -y = the town side (three +z), z up. The middle of the DOOR stands on x 0; y 0 = the front of the stone wall.
-# Out: 'hotel' (sinks with the castle) and 'hotel_voet' (the low foot that stays, with the luggage).
+# Out: 'hotel' (sinks with the castle), 'hotel_ver' (the same with far fewer triangles, for a phone that is zoomed out) and 'hotel_voet' (the low
+# foot that stands in while it is sunk).
+TRIS, FAR_TRIS = 2350, 800
 import bpy, bmesh, sys, math
 import numpy as np
 from mathutils import Vector, Matrix
@@ -11,7 +13,7 @@ from mathutils.bvhtree import BVHTree
 
 SRC, OUT = sys.argv[sys.argv.index('--') + 1:][:2]
 HEIGHT = 8.4      # cells to the chimney tops; the gatehouse is 7.0, the keep 11.8
-FOOT = 0.55       # what stays while the castle side is sunk
+FOOT = 0.6        # what stays while the castle side is sunk: over the castle's own low wall (0.55) that runs through it
 bpy.ops.wm.read_factory_settings(use_empty=True)
 S = bpy.context.scene
 bpy.ops.import_scene.gltf(filepath=f'{SRC}/ruw/hotel.glb')
@@ -141,7 +143,11 @@ bm.normal_update(); big = [f for f in roof if f.is_valid and of_gable(f)]; print
 shorten(roof, 0.3)
 # What moved up now runs in front of the gable's plaster: it stops at the gable's own right edge.
 bm.normal_update()
-over = [f for f in bm.faces if f not in set(big) and 0.28 < f.calc_center_median().x < 1.9 and f.calc_center_median().z > 5.42 and f.calc_center_median().y < 2.3 and abs(f.normal.x) < 0.3
+pic0 = np.empty(img.size[0] * img.size[1] * 4, np.float32); img.pixels.foreach_get(pic0); pic0 = pic0.reshape(img.size[1], img.size[0], 4)
+def slate(f):
+    u = sum((l[uvl].uv for l in f.loops), Vector((0, 0))) / len(f.loops); q = pic0[int(u.y % 1 * img.size[1]) % img.size[1], int(u.x % 1 * img.size[0]) % img.size[0]]
+    return q[1] > q[0] * 1.2 and q[2] > q[0] * 1.2
+over = [f for f in bm.faces if f not in set(big) and slate(f) and 0.28 < f.calc_center_median().x < 1.9 and f.calc_center_median().z > 5.2 and f.calc_center_median().y < 2.3 and abs(f.normal.x) < 0.3
         and (f.normal.y < -0.3 or f.calc_center_median().y < 0.3) and not any(v.co.x < 0.28 for v in f.verts)]
 g = over + list({e for f in over for e in f.edges}) + list({v for f in over for v in f.verts})
 bmesh.ops.bisect_plane(bm, geom=g, plane_co=(1.42, 0, 5.33), plane_no=Vector((2.22, 0, 1.37)).normalized(), clear_inner=True); print('OVER', len(over))
@@ -152,10 +158,14 @@ print('ROOF turned', len(wrong)); bmesh.ops.reverse_faces(bm, faces=wrong)
 # Meshy painted the door on the far wall inside: it comes forward into the arch, and the empty passage behind it goes.
 deep = [f for f in bm.faces if f.normal.y < -0.9 and 3.3 < f.calc_center_median().y < 3.9 and all(v.co.z < 2.2 and abs(v.co.x) < 1 for v in f.verts)]; print('DOOR faces', len(deep))
 door = [q for q in bmesh.ops.split(bm, geom=deep)['geom'] if isinstance(q, bmesh.types.BMVert)]
-for v in door: v.co.y = 0.27
+for v in door: v.co.y = 0.2
 held = set(door)
+deep = list({f for v in door for f in v.link_faces})
 inside = [v for v in bm.verts if v not in held and abs(v.co.x) < 0.86 and 0.02 < v.co.z < 1.75 and 0.28 < v.co.y < 1.8]
 for v in inside: v.co.y = 0.28
+# How the door lies in the picture: (x, z) to uv.
+q = sorted((l for f in deep for l in f.loops), key=lambda l: l.vert.co.x + l.vert.co.z); A = np.array([[l.vert.co.x, l.vert.co.z, 1] for l in q]); B = np.array([list(l[uvl].uv) for l in q])
+DOOR = np.linalg.lstsq(A, B, rcond=None)[0]
 
 # ---- Colours: the castle's (see build_castle.py), slate in the hotel's own sea green -------------------------------------------------------------
 W, HH = img.size; px = np.empty(W * HH * 4, np.float32); img.pixels.foreach_get(px); px = px.reshape(HH, W, 4)
@@ -178,7 +188,7 @@ own[oak] *= np.array([0.50, 0.33, 0.22], np.float32) / c[oak].mean(0)
 own[cloth_] *= np.array([0.60, 0.075, 0.10], np.float32) / c[cloth_].mean(0)
 kk = (kk * 0.93)[..., None]
 px[..., :3] = np.clip(own * (1 - kk) + neutral * kk, 0, 1); px[..., 3] = 1
-pic = bpy.data.images.new('hotel', W, HH, alpha=False); pic.pixels.foreach_set(px.ravel()); pic.update(); pic.pack()
+pic = bpy.data.images.new('hotel', W, HH, alpha=False); pic.pixels.foreach_set(px.ravel()); pic.scale(1536, 1536); pic.update(); pic.pack()
 
 
 def patch(want, size=24):
@@ -287,6 +297,25 @@ add('foot', TAN, box(0.2, 0.05, 0.1, 0.02), (tx + 0.78, ty - 0.06, 0.4), -0.25)
 
 # ---- The foot: the lowest slice of the house, closed on top -------------------------------------------------------------------------------------
 fm = bm.copy(); fu = fm.loops.layers.uv[0]
+# The house itself stands open: the two leaves swung out, the warm hall behind them (one glowing panel; hotelModel3d.ts lights it).
+bmesh.ops.delete(bm, geom=[f for f in deep if f.is_valid], context='FACES')
+ARCH = [(0.79, 0.94), (0.77, 1.13), (0.7, 1.33), (0.54, 1.5), (0.37, 1.585), (0.2, 1.64), (0, 1.66)]
+hall = bm.faces.new([bm.verts.new((x, 0.2, z)) for x, z in [(-0.82, 0.0), (0.82, 0.0)] + [(x + 0.03, z + 0.02) for x, z in ARCH[:-1]] + [(0, 1.69)] + [(-x - 0.03, z + 0.02) for x, z in ARCH[-2::-1]]])
+for l in hall.loops: l[uvl].uv = GLASS[:2]
+for sd in (-1, 1):
+    pts = [(0.01, 0.04), (0.78, 0.04)] + [(x - 0.01, z - 0.02) for x, z in ARCH[:-1]] + [(0.01, 1.64)]
+    turn_ = Matrix.Translation((sd * 0.79, 0.04, 0)) @ Matrix.Rotation(sd * math.radians(74), 4, 'Z') @ Matrix.Translation((-sd * 0.79, 0, 0))
+    uv_ = lambda x, z: tuple(float(t) for t in np.array([x, z, 1]) @ DOOR)
+    rows = [[bm.verts.new(turn_ @ Vector((sd * x, y, z))) for x, z in pts] for y in (-0.04, 0.04)]
+    for row, want in zip(rows, (-1, 1)):
+        f = bm.faces.new(row); f.normal_update()
+        if f.normal.dot(turn_.to_3x3() @ Vector((0, want, 0))) < 0: f.normal_flip()
+        for l in f.loops: x, z = pts[row.index(l.vert)]; l[uvl].uv = uv_(sd * x, z)
+    mid = turn_ @ Vector((sd * 0.4, 0, 0.8))
+    for i in range(len(pts)):
+        j = (i + 1) % len(pts); f = bm.faces.new((rows[0][i], rows[0][j], rows[1][j], rows[1][i])); f.normal_update()
+        if f.normal.dot(f.calc_center_median() - mid) < 0: f.normal_flip()
+        for l in f.loops: l[uvl].uv = OAK[:2]
 cut = bmesh.ops.bisect_plane(fm, geom=fm.verts[:] + fm.edges[:] + fm.faces[:], plane_co=(0, 0, FOOT), plane_no=(0, 0, 1), clear_outer=True)
 xs = [v.co.x for v in fm.verts if v.co.z > FOOT - 0.01]; ys = [v.co.y for v in fm.verts if v.co.z > FOOT - 0.01 and v.co.x < -1.3]
 x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys); print('FOOT', x0, x1, y0, y1)
@@ -322,8 +351,20 @@ def done(name, b_, parts):
 
 
 bpy.data.objects.remove(o)
-done('hotel', bm, extra['house']); done('hotel_voet', fm, extra['foot'])
+done('hotel', bm, extra['house'] + extra['foot']); done('hotel_voet', fm, extra['foot'])
+def fewer(name, want, of=None):
+    q = bpy.data.objects[of or name]
+    if of: q = q.copy(); q.data = q.data.copy(); q.name = q.data.name = name; S.collection.objects.link(q)
+    bpy.ops.object.select_all(action='DESELECT'); q.select_set(True); bpy.context.view_layer.objects.active = q
+    n = lambda: sum(len(f.vertices) - 2 for f in q.data.polygons)
+    t = bmesh.new(); t.from_mesh(q.data); t.normal_update()
+    bmesh.ops.delete(t, geom=[f for f in t.faces if f.normal.y > 0.96 and f.calc_center_median().y > 0.3], context='FACES')   # nobody sees its back: it sinks (northBacks.ts)
+    bmesh.ops.remove_doubles(t, verts=t.verts, dist=0.004)
+    bmesh.ops.dissolve_limit(t, angle_limit=math.radians(2), verts=t.verts, edges=t.edges, delimit={'UV', 'MATERIAL'}); bmesh.ops.triangulate(t, faces=t.faces); t.to_mesh(q.data); t.free(); print('PART flat', name, n())
+    if n() > want: d = q.modifiers.new('d', 'DECIMATE'); d.ratio = want / n(); bpy.ops.object.modifier_apply(modifier='d')
+    bpy.ops.object.shade_smooth_by_angle(angle=math.radians(35)); print('PART', name, n())
+fewer('hotel_ver', FAR_TRIS, 'hotel'); fewer('hotel', TRIS)
 for x in list(bpy.data.objects):
-    if x.name not in ('hotel', 'hotel_voet'): bpy.data.objects.remove(x)
-bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_image_format='WEBP', export_image_quality=88, export_yup=True, export_apply=True)
+    if x.name not in ('hotel', 'hotel_voet', 'hotel_ver'): bpy.data.objects.remove(x)
+bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_image_format='WEBP', export_image_quality=80, export_yup=True, export_apply=True)
 print('OUT', OUT)

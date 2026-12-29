@@ -43,8 +43,9 @@ function join(file: CastleFile, places: readonly Place[]): THREE.BufferGeometry 
 }
 
 /** The castle's material. `fall` = the height it is cut at now. Panes: the orange of a lit window burns by itself, as the houses' windows do. Snow lies on
- * every face that looks up; the edges of the rows of slate stay bare and show through a little. */
-function castleMaterial(map: THREE.Texture | null, fall: { value: number }, snow: boolean): THREE.MeshStandardMaterial {
+ * every face that looks up; the edges of the rows of slate stay bare and show through a little. The hotel beside it wears it too: `glow` = its own
+ * light, GLSL that may add to totalEmissiveRadiance (casC = the picture's colour, vCasP = the place in the town). */
+export function castleMaterial(map: THREE.Texture | null, fall: { value: number }, snow: boolean, glow = ''): THREE.MeshStandardMaterial {
   // Both sides: the backs are left out (northBacks.ts), so at the edge of the turn you meet the inside of the front wall, not a hole.
   const m = new THREE.MeshStandardMaterial({ map, roughness: 0.9, metalness: 0, side: THREE.DoubleSide });
   m.onBeforeCompile = (s) => {
@@ -65,9 +66,9 @@ function castleMaterial(map: THREE.Texture | null, fall: { value: number }, snow
           float ribs = 0.86 + 0.3 * clamp(dot(casC, vec3(0.33)) * 3.0, 0.0, 0.46);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.66, 0.73, 0.82) * ribs, lie * 0.94);
         }` : ''}`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += casC * casPane * 0.85;');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += casC * casPane * 0.85;\n' + glow);
   };
-  m.customProgramCacheKey = () => `castle1:${snow ? 1 : 0}`;
+  m.customProgramCacheKey = () => `castle1:${snow ? 1 : 0}:${glow}`;
   return m;
 }
 
