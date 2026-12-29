@@ -9,7 +9,7 @@ import type { Inventory } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
 import { haptic } from '../core/haptics3d.ts';
 import { bagIcon } from '../game/inventoryDrawer3d.ts';
-import { inventoryEntries, type InvEntry } from '../game/inventoryModel3d.ts';
+import { groupBagEntries, inventoryEntries, type InvEntry } from '../game/inventoryModel3d.ts';
 import { reducedMotion } from '../kit.ts';
 import { el, textButton } from '../../ui/dom.ts';
 import { gemImg } from '../../ui/panelShell.ts';
@@ -167,18 +167,17 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
   };
   const fits = (e: InvEntry): boolean => e.kind === 'material' && h.fit(e.id, e.count, false, picked).puts.length > 0;
 
-  /** The bag in its standing order; what ran out keeps its (dimmed) place, new things join at the end. */
+  /** The bag in its standing order; what ran out keeps its (dimmed) place, new things join the end of their group. */
   const inOrder = (all: readonly InvEntry[]): InvEntry[] => {
     if (!order) {
       const sorted = fitsFirst(all, fits);
       const top = sorted.findIndex((e) => e.id === lead);
       if (top > 0) sorted.unshift(...sorted.splice(top, 1));
-      order = sorted.map((e) => e.id);
       return sorted;
     }
     const now = new Map(all.map((e) => [e.id, e]));
     const old = new Map(entries.map((e) => [e.id, e]));
-    order.push(...all.filter((e) => !order!.includes(e.id)).map((e) => e.id));
+    order.push(...all.filter((e) => !old.has(e.id)).map((e) => e.id));
     return order.flatMap((id) => {
       const e = now.get(id) ?? old.get(id);
       return e ? [now.has(id) ? e : { ...e, count: 0 }] : [];
@@ -190,7 +189,8 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
     const slots = h.slots();
     if (picked !== null && !slots.some((s) => s.slot === picked && s.icon === null)) picked = null;
     const all = inventoryEntries(h.inventory()).filter((e) => !root.classList.contains('low') || (h.shows?.(e.id) ?? true));
-    entries = inOrder(all);
+    entries = groupBagEntries(inOrder(all));
+    order = entries.map(e => e.id);
     const lit = entries.map(fits);
     const l = lineText();
     const extra = h.extra?.() ?? null;
@@ -219,7 +219,7 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
       }),
     );
     // The buttons stay the same ones while the order stands: a press that is on its way still finds its item.
-    const ids = order!.join();
+    const ids = order.join();
     if (ids !== cells) {
       cells = ids;
       const top = grid.scrollTop;
@@ -303,7 +303,7 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
     const g = grid.getBoundingClientRect();
     const flight = fly(src, at ?? b.getBoundingClientRect(), new DOMRect(g.left + 4, g.top + 4, 48, 48));
     await h.take(slot);
-    order = null; // back in the bag, and at the front where it can be seen
+    order = null; // back at the front of its group
     await flight;
     update(true);
   }

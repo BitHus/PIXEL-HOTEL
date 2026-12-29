@@ -17,6 +17,7 @@ import {
   type TradeLine,
   type TradeSession,
 } from '@pixel-hotel/shared';
+import { bagPriority, materialTab } from './inventoryModel3d.ts';
 import { el, textButton } from '../../ui/dom.ts';
 import { openItemCard } from '../../ui/itemCard.ts';
 import { attachItemTip, tipItem } from '../../ui/itemTip.ts';
@@ -167,6 +168,8 @@ export function setupTrade3d(h: Trade3dHooks) {
       ...(Object.entries(inv.materials) as [MaterialId, number | undefined][]).flatMap(([id, n]): TradeLine[] => ((n ?? 0) > 0 ? [{ kind: 'material', id, qty: n ?? 0 }] : [])),
       ...inv.furniture.map((f): TradeLine => ({ kind: 'furniture', uid: f.uid, typeId: f.typeId })),
     ];
+    const priority = (l: TradeLine) => bagPriority(l.kind === 'material' ? materialTab(l.id) : 'other', lineItemId(l));
+    lines.sort((a, b) => priority(a) - priority(b));
     for (const l of lines) {
       const n = left(l);
       if (n <= 0) continue;

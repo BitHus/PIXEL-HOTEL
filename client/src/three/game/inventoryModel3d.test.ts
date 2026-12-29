@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CLOTHING, FURNITURE_TYPES, MATERIAL_TYPES, baitOffers, emptyBag, type Inventory, type MaterialId } from '@pixel-hotel/shared';
-import { bagGrid, ownedBlockKits, filterEntries, freeHotbarSlot, INV_TABS, inventoryEntries, inventorySections, materialTab, parseTab, seedsApart, tabCounts } from './inventoryModel3d.ts';
+import { bagGrid, ownedBlockKits, filterEntries, freeHotbarSlot, INV_TABS, inventoryEntries, inventorySections, materialTab, parseTab, groupBagEntries, tabCounts } from './inventoryModel3d.ts';
 
 const ofGroup = (g: string): MaterialId => MATERIAL_TYPES.find((m) => m.group === g)!.id;
 const block = ofGroup('block');
@@ -131,10 +131,10 @@ describe('inventory drawer model', () => {
       const groups = inventorySections(filterEntries(entries, tab), tab);
       expect(groups).toEqual(all.filter(s => s.entries[0]!.tab === tab));
       expect(groups.map(s => s.entries.map(e => e.id))).toEqual(tab === 'seeds'
-        ? [['potato_seed', 'turnip_seed'], ['dirt_seed'], ['hurdy_gurdy_seed']]
-        : [['straw_hat'], ['tunic', 'apron'], ['lute']]);
+        ? [['potato_seed', 'turnip_seed'], ['hurdy_gurdy_seed'], ['dirt_seed']]
+        : [['lute'], ['tunic'], ['straw_hat'], ['apron']]);
     }
-    expect(all.at(-1)?.label).toBe('Spliced seeds');
+    expect(all.at(-1)?.label).toBe('Blocks');
     expect(inventorySections([], 'all')).toEqual([]);
   });
 
@@ -157,16 +157,22 @@ describe('inventory drawer model', () => {
     expect(tabCounts(e)).toMatchObject({ all: 4, blocks: 1, food: 1, furniture: 1, other: 1, seeds: 0, clothes: 0 });
   });
 
-  it('D21: the All tab puts the seeds apart after the rest, keeping the order inside each part; other tabs stay as they are', () => {
+  it('keeps the input order within each of the four bag groups without moving hotbar slots', () => {
     const i = inv();
-    i.materials[seed] = 3;
-    i.hotbar = [seed, block, null, null, null, null];
-    const e = inventoryEntries(i);
-    expect(e[0]!.id).toBe(seed);
-    const all = seedsApart(e, 'all');
-    expect(all.map((x) => x.id)).toEqual([...e.filter((x) => x.tab !== 'seeds').map((x) => x.id), seed]);
-    expect(all.length).toBe(e.length);
-    expect(seedsApart(e, 'blocks').map((x) => x.id)).toEqual(e.map((x) => x.id));
+    i.hotbar = ['stone', 'mudfin', 'hurdy_gurdy_seed', 'turnip_seed', 'stone_seed', 'root_ale'];
+    for (const id of i.hotbar) if (id) i.materials[id as MaterialId] = 1;
+    const tools = ['watering_can', 'iron_sword'].map(id => ({ id, name: id, title: id, icon: id }));
+    const before = structuredClone(i);
+    const entries = Object.freeze(inventoryEntries(i, { lute: 1 }, tools));
+    const grouped = groupBagEntries(entries);
+    expect(grouped.map(e => e.id)).toEqual([
+      'watering_can', 'iron_sword', 'mudfin', 'turnip_seed', 'root_ale', crop,
+      'hurdy_gurdy_seed', chair, wood, 'lute', 'stone', 'stone_seed',
+    ]);
+    expect(bagGrid(entries)).toEqual(grouped);
+    expect(inventorySections(entries, 'all').flatMap(section => section.entries)).toEqual(grouped);
+    expect(grouped.filter(e => e.hotbar !== null).map(e => e.hotbar)).toEqual([1, 3, 5, 2, 0, 4]);
+    expect(i).toEqual(before);
   });
 
   it('D21: the last filter chip reads back; nothing or a strange word = All', () => {
@@ -181,13 +187,13 @@ describe('inventory drawer model', () => {
   });
 });
 
-it('packs block seeds directly before blocks and keeps all other stacks, slots and search intact', () => {
+it('puts blocks and block seeds last in slot order and keeps all other stacks, slots and search intact', () => {
   const i = inv();
   i.hotbar = ['stone', 'turnip_seed', 'dirt_seed', 'dirt', 'stone_seed', null];
   Object.assign(i.materials, { stone: 3, dirt: 4, dirt_seed: 5, stone_seed: 6, turnip_seed: 7 });
   const entries = inventoryEntries(i);
   const items = bagGrid(entries);
-  expect(items.slice(0, 4).map(e => e.id)).toEqual(['dirt_seed', 'stone_seed', 'stone', 'dirt']);
+  expect(items.slice(-4).map(e => e.id)).toEqual(['stone', 'dirt_seed', 'dirt', 'stone_seed']);
   expect(items.map(e => e.id).sort()).toEqual(entries.map(e => e.id).sort());
   expect(bagGrid(entries, 'Dirt').map(e => e.hotbar)).toEqual([2, 3]);
 });
