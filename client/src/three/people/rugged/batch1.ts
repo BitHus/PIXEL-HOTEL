@@ -64,7 +64,7 @@ export const tops: Record<string, (f: F, L: Look) => void> = {
       f.as('linen', () => tint(f, LACE, () => shell(f, `arm${s}`, [{ ...c, y: c.y - 0.002, rx: a + 0.02, rz: a + 0.024 }, { ...c, y: c.y - 0.034, rx: a + 0.034, rz: a + 0.036, at: folds(7, 0.1) }, { ...c, y: c.y - 0.02, rx: a - 0.01, rz: a - 0.01, sh: 0.5 }], 'cream', { cols: 14, bone2: `fore${s}` })));
     }
     puffs(f, !!L.outer, 0.056, 0.62, 6, (i) => (i % 2 ? T[1] : 'cream'), GOLD, 'silk');
-    const b = bodyRings(f, { grow: 0.014, low: -0.05, flare: -0.012 });
+    const b = bodyRings(f, { grow: 0.014, low: -0.1, flare: 0 });
     f.as('quilt', () => shell(f, 'chest', b, T[1], { cols: 18, turn: 0.5, keep: rich(f) }));
     // braid: from the shoulders slanting in to the waist, and down the middle under the buttons
     const down: Ring[] = [b[1]!, b[2]!, b[3]!, { ...ringAt(b, 0.04), y: 0.04 }];
@@ -140,7 +140,7 @@ export const tops: Record<string, (f: F, L: Look) => void> = {
     const r = sleeves(f, (s) => (s === 'L' ? B : A), { tex: 'silk', hem: 'seam', skin: L.skin[1], end: 0.84, puff: 0.02 });
     puffs(f, !!L.outer, 0.052, 0.6, 6, (i, s) => (i % 3 === 0 ? 'gold' : i % 3 === 1 ? A : s === 'L' ? B : B), GOLD, 'silk');
     const cols = 20;
-    const b = bodyRings(f, { grow: 0.014, low: -0.05, flare: -0.012 });
+    const b = bodyRings(f, { grow: 0.014, low: -0.1, flare: 0 });
     f.as('silk', () => shell(f, 'chest', b, (i) => (i < cols / 2 ? A : B), { cols, keep: rich(f) }));
     const gemGeo = raised([[0, -0.085], [0.052, 0], [0, 0.085], [-0.052, 0]], 0.012, 0.012, 0.6);
     const small = raised([[0, -0.034], [0.022, 0], [0, 0.034], [-0.022, 0]], 0.012, 0.006, 0.7);
@@ -338,10 +338,11 @@ export const hands: Record<string, (f: F, a: PaletteName, b: PaletteName) => voi
 
 // ---------- face ----------
 /** One half of a stiff mask round a real eye hole: rings from the hole out to the edge, each point `lift` off the skin, painted by `shade`. */
-function half(f: F, sx: 1 | -1, eye: readonly [number, number], hole: readonly [number, number], edge: readonly (readonly [number, number])[], rows: readonly number[], lift: (s: number, y: number, k: number) => number, colour: (s: number, y: number, k: number) => Rgb): THREE.BufferGeometry {
+function half(f: F, sx: 1 | -1, eye: readonly [number, number], hole: readonly [number, number], edge: readonly (readonly [number, number])[], rows: readonly number[], lift: (s: number, y: number, k: number) => number, colour: (s: number, y: number, k: number) => Rgb, cut: (th: number) => number = () => 1): THREE.BufferGeometry {
   const pt = edge.map(([s, y]) => {
     const th = Math.atan2((y - eye[1]) / hole[1], (s - eye[0]) / hole[0]);
-    const [s0, y0] = [eye[0] + Math.cos(th) * hole[0], eye[1] + Math.sin(th) * hole[1]];
+    const c = cut(th);
+    const [s0, y0] = [eye[0] + Math.cos(th) * hole[0] * c, eye[1] + Math.sin(th) * hole[1] * c];
     return rows.map((k) => [s0 + (s - s0) * k, y0 + (y - y0) * k, k] as const);
   });
   return surface(pt.map((c) => c.map(([s, y, k]) => onHead(f.P, sx * s, y, lift(s, y, k)).p)), (i, j) => colour(...pt[i]![j]!), (i, j) => { const q = pt[i % pt.length]![j]!; return [(q[0] * sx) / 0.42, q[1] / 0.42]; }, { closed: true, flip: sx > 0 });
@@ -356,6 +357,63 @@ function scratch(f: F, way: readonly (readonly [number, number])[], w: number, h
     return [-1, 1].map((d) => onHead(f.P, s - ((b[1] - a[1]) / l) * q * d, y + ((b[0] - a[0]) / l) * q * d, g(s, y) + 0.01).p);
   });
   f.as('skin', () => { for (const flip of [false, true]) painted(f, 'head', surface(grid, () => rgb(hex as `#${string}`), (i, j) => [i, j], { flip })); });
+}
+/** What holds a mask on: a dark thong from its edges (`from` along the head) round the back. */
+function thong(f: F, from: number, hi: number, lo: number): void {
+  const back = headBack(f.P);
+  f.as('leather', () => { for (const sx of [-1, 1]) headBand(f, 'walnut', Array.from({ length: 9 }, (_, i) => (from + ((back - from) * i) / 8) * sx), () => hi, () => lo, { g: 0.012 }); });
+}
+/** HOLLOW MASK, CHOICE B (the owner picks; `faces.hollow_mask`, the skull, is what the game wears until then): the old mask's own face, a broad flat
+ *  plate with six-sided eyes, a cold diamond in each and a straight slit for a mouth, now carved, chipped and lashed on, its bent horns ringed. */
+export function hollowMaskFlat(f: F): void {
+  const P = f.P;
+  const plain = !P.detail || f.lean < 0.6;
+  const { eyeX: ex, eyeY: ey } = faceLines(P);
+  const [kx, ky] = [P.headW / 0.56, P.headH / 0.475];
+  // the half plate, going round, and the edge point straight out from the eye in a direction
+  const plate = ([[0, 0.012], [0.2, 0.03], [0.31, 0.095], [0.355, 0.2], [0.34, 0.31], [0.25, 0.385], [0, 0.415]] as const).map(([x, y]) => [x * kx, y * ky] as const);
+  const reach = (th: number): readonly [number, number] => {
+    const [c, d] = [Math.cos(th), Math.sin(th)];
+    let best = 9;
+    plate.forEach((p, i) => {
+      const q = plate[(i + 1) % plate.length]!;
+      const [vx, vy] = [q[0] - p[0], q[1] - p[1]];
+      const det = vx * d - vy * c;
+      if (Math.abs(det) < 1e-9) return;
+      const t = (vx * (p[1] - ey) - vy * (p[0] - ex)) / det;
+      const u = (c * (p[1] - ey) - d * (p[0] - ex)) / det;
+      if (t > 0 && u > -1e-6 && u < 1 + 1e-6) best = Math.min(best, t);
+    });
+    return [ex + c * best, ey + d * best];
+  };
+  const norm = (t: number): number => ((t % TAU) + TAU) % TAU;
+  const turns = plain ? [0, 1, 2, 3, 4, 5].map((i) => (i * TAU) / 6) : [...Array.from({ length: 18 }, (_, i) => (i * TAU) / 18), ...plate.map((p) => norm(Math.atan2(p[1] - ey, p[0] - ex)))].sort((x, y) => x - y).filter((t, i, l) => i === 0 || t - l[i - 1]! > 0.03);
+  const hex6 = (th: number): number => Math.cos(PI / 6) / Math.cos((norm(th) % (PI / 3)) - PI / 6);
+  const R = 0.078 * kx;
+  const lift = (s: number, y: number, k = 0.5): number => {
+    const brow = 0.012 / (1 + Math.exp(-(y / ky - 0.285) / 0.008));
+    const nose = 0.02 * Math.exp(-((s / kx / 0.022) ** 2)) * Math.exp(-(((y / ky - 0.2) / 0.09) ** 2));
+    return (k > 0.99 ? 0.008 : 0.032) + (brow + nose) * (k > 0.99 ? 0.4 : 1);
+  };
+  const [clay, smoke, dark] = [rgb('#f1ede2'), rgb('#aaa5a4'), rgb('#4b4657')];
+  const paint = (s: number, y: number, k: number): Rgb => (k < 0.02 ? dark : k > 0.99 ? mix(clay, smoke, 0.8) : mix(clay, smoke, Math.min(1, Math.max(0, 0.4 - k) + 0.35 * Math.max(0, 0.09 - y / ky) * 10 + 0.35 * Math.max(0, Math.abs(s) / kx - 0.27) * 10)));
+  for (const sx of [-1, 1] as const) {
+    // one corner knocked off
+    const edge = turns.map((t) => { const [s, y] = reach(t); const n = sx > 0 && !plain ? Math.exp(-(((t - 0.62) / 0.12) ** 2)) * 0.24 : 0; return [s + (ex - s) * n, y + (ey - y) * n] as const; });
+    painted(f, 'head', half(f, sx, [ex, ey], [R, R], edge, plain ? [0, 1] : [0, 0.1, 0.5, 0.9, 1], (s, y, k) => (k < 0.02 ? 0.014 : lift(s, y, k)), paint, hex6), 0, 0, 0, { tex: 'glaze' });
+    f.as('skin', () => tint(f, '#14121f', () => pin(f, oval(R * 2.1, R * 2.1, plain ? 5 : 12), 'night', sx * ex, ey, { out: plain ? 0.026 : 0.016 })));
+    if (!plain) pin(f, oval(0.056, 0.066, 4), 'cyan', sx * ex, ey - 0.006, { out: 0.024, kind: 'glow' });
+    // the bent horns: out, then straight up
+    const { p } = onHead(P, sx * 0.3 * kx, 0.365 * ky, 0.0);
+    const pts: Point[] = [[p.x - sx * 0.02, p.y - 0.03, p.z - 0.02], [p.x + sx * 0.07, p.y + 0.01, p.z], [p.x + sx * 0.135, p.y + 0.06, p.z], [p.x + sx * 0.15, p.y + 0.15, p.z], [p.x + sx * 0.135, p.y + 0.38, p.z - 0.01]];
+    f.as('leather', () => tube(f, 'head', plain ? [pts[0]!, pts[2]!, pts[4]!] : pts, (q) => 0.056 * (1 - 0.93 * q ** 1.3) * (plain ? 1 : 1 + 0.12 * Math.abs(Math.sin(q * 14))), plain ? 3 : 16, plain ? 3 : 7, [[0, rgb('#2c2a3d')], [0.6, rgb('#4d4a68')], [1, rgb('#a9a3b8')]]));
+    spark(f, 'head', sx < 0 ? 91 : 92, p.x + sx * 0.22, p.y + 0.3, p.z + 0.05);
+  }
+  f.as('skin', () => tint(f, '#14121f', () => pin(f, oval(0.2 * kx, plain ? 0.03 : 0.034, plain ? 4 : 8), 'night', 0, 0.082 * ky, { out: 0.036 })));
+  if (plain) return;
+  scratch(f, [[0.29 * kx, 0.3 * ky], [0.24 * kx, 0.325 * ky], [0.215 * kx, 0.3 * ky], [0.17 * kx, 0.315 * ky]], 0.0042, '#4b4657', lift);
+  scratch(f, [[-0.2 * kx, 0.045 * ky], [-0.19 * kx, 0.075 * ky], [-0.215 * kx, 0.095 * ky], [-0.2 * kx, 0.12 * ky]], 0.0038, '#4b4657', lift);
+  thong(f, 0.32 * kx, ey + 0.04, ey + 0.005);
 }
 export const faces: Record<string, (f: F, a: PaletteName, b: PaletteName) => void> = {
   // a spirit's face of pale fired clay: a heavy brow over deep empty sockets with one cold spark, black tears, a small open mouth, cracks, and
@@ -404,14 +462,13 @@ export const faces: Record<string, (f: F, a: PaletteName, b: PaletteName) => voi
       // a crack from the chip
       scratch(f, [e(0.215, 0.33), e(0.18, 0.345), e(0.165, 0.315), e(0.135, 0.31), e(0.125, 0.27)], 0.0042, '#4b4657', lift);
     });
-    // what holds it on: a dark thong round the back of the head
-    f.as('leather', () => { for (const sx of [-1, 1]) headBand(f, 'walnut', Array.from({ length: 9 }, (_, i) => 0.25 * kx + ((headBack(P) - 0.25 * kx) * i) / 8).map((s) => s * sx), () => ey + 0.05, () => ey + 0.015, { g: 0.012 }); });
+    thong(f, 0.25 * kx, ey + 0.05, ey + 0.015);
   },
 };
 
 // ---------- shoes ----------
 export const shoes: Record<string, (f: F, a: PaletteName, b: PaletteName) => void> = {
-  // the court dancer: magenta silk with gold piping and a stitched jewel, a golden toe that runs out and curls right over to a bell
+  // the court dancer: magenta silk with gold piping and a stitched jewel, a toe that is part of the shoe: it narrows, rises and ends in a small golden curl with a bell
   gilded_slippers: (f, _a, b) => {
     const k = f.P.legW / 2;
     const from = f.pieces.length;
@@ -422,19 +479,24 @@ export const shoes: Record<string, (f: F, a: PaletteName, b: PaletteName) => voi
       const sx = sideOf(s);
       const bone = `shin${s}` as const;
       const y = -shinLen(f);
-      const z = k + 0.03;
-      const out = (d: number, yy: number): Point => [sx * Math.sin(splay) * d, y + yy, z + Math.cos(splay) * d];
-      // the toe
-      const toe: Point[] = [out(-0.05, 0.052), out(0.08, 0.04), out(0.23, 0.045), out(0.375, 0.1), out(0.415, 0.205), out(0.35, 0.27), out(0.29, 0.23)];
-      f.as('skin', () => f.add(bone, cordGeo(toe, (q) => 0.05 * (1 - 0.8 * q ** 0.7) + 0.003, { seg: steps(f, 16, 5), sides: steps(f, 8, 4), size: 0.3, wide: 1.35, shade: (q) => 0.86 + 0.14 * Math.min(1, q * 3) }), 'gold', 0, 0, 0, { hex: '#f0bb48', kind: M }));
-      const e = toe[6]!;
-      f.add(bone, bell(0.032, rich(f)), 'gold', e[0], e[1] - 0.03, e[2], { kind: M, hex: '#f6cf63' });
+      const z = k - 0.01;
+      const out = (d: number, yy: number): Point => [sx * (Math.sin(splay) * d), y + yy, z + Math.cos(splay) * d];
+      // the silk nose of the shoe, as wide as the shoe where it starts, then the golden curl it runs into, one line
+      const way: Point[] = [out(-0.03, 0.064), out(0.07, 0.06), out(0.18, 0.046), out(0.295, 0.042), out(0.38, 0.07), out(0.376, 0.132), out(0.312, 0.15), out(0.292, 0.118)];
+      const thick = (q: number): number => 0.064 * (1 - q) ** 0.85 + 0.011;
+      const line = new THREE.CatmullRomCurve3(way.map((p) => V(...p)));
+      const part = (a: number, e: number, n: number): Point[] => Array.from({ length: n }, (_, i) => line.getPoint(a + ((e - a) * i) / (n - 1)).toArray() as unknown as Point);
+      const cut = 0.5;
+      f.as('silk', () => f.add(bone, cordGeo(part(0, cut + 0.004, 6), (q) => thick(q * cut), { seg: steps(f, 8, 3), sides: steps(f, 10, 5), size: 0.3, wide: 1.12, shade: (q) => 0.94 + 0.06 * q }), b, 0, 0, 0));
+      f.as('skin', () => f.add(bone, cordGeo(part(cut, 1, 9), (q) => thick(cut + q * (1 - cut)) + 0.012 * Math.max(0, 1 - q * 5), { seg: steps(f, 14, 5), sides: steps(f, 8, 4), size: 0.3 }), 'gold', 0, 0, 0, { hex: '#f0bb48', kind: M }));
+      const e = way[way.length - 1]!;
+      f.add(bone, bell(0.022, rich(f)), 'gold', e[0], e[1] - 0.02, e[2], { kind: M, hex: '#f6cf63' });
       // a cut stone in a gold setting on the instep, gold beads down from it
-      const at = (d: number, yy: number, px = 0): THREE.Vector3 => V(sx * Math.sin(splay) * d + px, y + yy, z + Math.cos(splay) * d);
-      const n = V(0, 0.8, 0.6);
-      if (rich(f)) place(f, bone, raised([[0, -0.036], [0.03, 0], [0, 0.036], [-0.03, 0]], 0.012, 0.004, 0.8), 'gold', at(-0.005, 0.101), n, { kind: M });
-      place(f, bone, raised([[0, -0.024], [0.019, 0], [0, 0.024], [-0.019, 0]], 0.022, 0.008, 0.7), 'cyan', at(0.0, 0.108), n);
-      spark(f, bone, 40 + (sx > 0 ? 1 : 0), sx * 0.1, y + 0.2, z + 0.32, 0.045);
+      const at = (d: number, yy: number, px = 0): THREE.Vector3 => V(sx * (Math.sin(splay) * d) + px, y + yy, z + Math.cos(splay) * d);
+      const n = V(sx * 0.2, 0.9, 0.35);
+      if (rich(f)) place(f, bone, raised([[0, -0.036], [0.03, 0], [0, 0.036], [-0.03, 0]], 0.012, 0.004, 0.8), 'gold', at(0.052, 0.121), n, { kind: M });
+      place(f, bone, raised([[0, -0.024], [0.019, 0], [0, 0.024], [-0.019, 0]], 0.022, 0.008, 0.7), 'cyan', at(0.056, 0.128), n);
+      spark(f, bone, 40 + (sx > 0 ? 1 : 0), sx * 0.1, y + 0.24, z + 0.26, 0.045);
     }
   },
 };

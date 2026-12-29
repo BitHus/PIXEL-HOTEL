@@ -433,3 +433,5 @@ export const OUTFITS: Readonly<Record<string, Look>> = {
   mixGreen: outfit('tan', { top: 'roadworn_jerkin', topC: 'forest', bottoms: 'feast_hose', legsC: 'tan', shoes: 'feast_boots', outer: 'roadworn_cloak', outerDye: ['sky', 'gold'], hat: 'feast_beret', hatDye: ['green', 'gold'] }),
   mixPlum: outfit('oak', { top: 'tidewatch_coat', topC: 'plum', bottoms: 'roadworn_trousers', legsC: 'forest', shoes: 'roadworn_boots', outer: 'feast_mantle', outerDye: ['navy', 'gold'], hat: 'marketday_kerchief', hatDye: ['orange', 'gold'] }),
 };
+/** Drawn, but not in the game: looks the owner still has to choose between (shots/dollSheet.ts shows them under these names). */
+export const CHOICES = { face: { hollow_mask_b: batch1.hollowMaskFlat } };
