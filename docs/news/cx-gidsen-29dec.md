@@ -1,0 +1,1 @@
+- 29 Dec (local). Guide hints follow your order and next step. Clearer tips for supplies, tools, seeds and old letters.

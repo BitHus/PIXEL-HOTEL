@@ -7,11 +7,11 @@ import type { Toast } from '../../ui/toast.ts';
 
 /** What the toast says when the tool is missing (one line, the place's own words). */
 export const TOOL_NEED_TEXT: Readonly<Record<NeededTool, string>> = {
-  rod: 'You need a fishing rod. A spare one hangs by the water: take it, it is free.',
+  rod: 'Take this fishing rod. It is free.',
   axe: 'You need an axe. A spare one waits by the trees: take it, it is free.',
-  pickaxe: 'You need a pickaxe. One stands in the rack at the mine door: take it, it is free.',
+  pickaxe: 'Take this pickaxe. It is free.',
   net: 'You need an insect net. One hangs by the mine door: take it, it is free.',
-  weapon: 'You need a sword. An old one stands by the crypt door: take it, it is free.',
+  weapon: 'Take this sword. It is free.',
 };
 
 /** What the toast and its button say when the tool is yours but not in your hand (true in the bag and on the bar: tester 27 Dec). */

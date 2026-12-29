@@ -258,6 +258,7 @@ export function createOrdersStrip(
         s.badge.textContent = c.where === 'bar' ? 'B' : 'T';
         s.button.classList.toggle('mixed-target', targets.has(c));
         const refill = needsTapRefill(c, allChips, learn?.taps);
+        s.button.dataset.guideAction = c.riddle !== undefined ? 'guess' : refill ? 'refill' : c.state;
         const matching = learning && matchingOrder(c, chips);
         const following = !matching && delivery?.nextId === c.guestId;
         s.button.classList.toggle('matching-order', matching);

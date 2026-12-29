@@ -184,10 +184,10 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   /** The out-of-supply line (shared supplyHint.ts) when the crops are gone (buy / plant / grow), '' = said elsewhere, else null. */
   async function supplyLine(): Promise<string | null> {
     try {
-      const [p, tv] = await Promise.all([api.getPlayer(), api.getTavern()]);
-      const base = supplyHint({ materials: p.materials, tavern: tv, landOpen: stageOpen('land'), who: p });
+      const [p, tv, menuRows] = await Promise.all([api.getPlayer(), api.getTavern(), api.getMenu()]);
+      const base = supplyHint({ materials: p.materials, tavern: tv, menuRows, landOpen: stageOpen('land'), who: p });
       const hint = base?.kind === 'grow' ? plantingLine(base, p.materials, Object.values((await api.getRealm(0)).realm.plants)) : base;
-      if (isRestock(hint) && tv.open !== false) return ''; // the line at the top says it, and stays (game/supplyHint3d.ts)
+      if ((isRestock(hint) || hint?.kind === 'menu') && tv.open !== false) return ''; // the line at the top says it (game/supplyHint3d.ts)
       return hint !== null && (hint.kind === 'buy' || hint.kind === 'plant' || hint.kind === 'grow') ? `${hint.line}.` : null;
     } catch {
       return null;

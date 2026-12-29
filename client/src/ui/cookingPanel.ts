@@ -357,7 +357,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     const showAgain = lastFood && (!crop || Object.hasOwn(lastFood.inputs, crop)) ? lastFood : undefined;
     again = showAgain && againN > 0 ? { food: showAgain.id, qty: againN } : null;
     // The long help is folded behind a small "?" so the recipes show first (TESTER RUN 2: 5 lines before the first recipe).
-    const help = helpFold(bonus > 0 ? `Prep tables next to this stove add ${bonus} dish${bonus === 1 ? '' : 'es'} to every batch, free.` : 'A prep table next to a stove in the kitchen annex adds a dish to every batch.', `One batch at a time, up to ${batchMax()} dishes. Tap the stove when ready.`);
+    const help = helpFold(bonus > 0 ? `Prep tables touching this stove add ${bonus} dish${bonus === 1 ? '' : 'es'} to every batch, free.` : 'In the kitchen, put a prep table flush against the stove for 1 extra dish per batch.', `One batch at a time, up to ${batchMax()} dishes. Tap the stove when ready.`);
     const gardenFocused = panel.querySelector('.cook-garden:focus');
     const barrelFocused = panel.querySelector('.cook-barrel:focus');
     const prior = top.querySelector<HTMLElement>('.cook-crops');

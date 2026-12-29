@@ -6,6 +6,8 @@ import { levelToast } from '../tavern/renownText.ts';
 import { createLevelPanel } from '../../ui/levelPanel.ts';
 import { cardUp } from '../../ui/cardTurn.ts';
 import { giftName, thingText, withGiftLine } from '../../ui/levelText.ts';
+import { loadPrefs } from '../../api/prefs.ts';
+import { autoCarryOn } from '../tavern/serveLoop.ts';
 import { pageSearch } from '../../api/pageQuery.ts';
 import { recordFirstPour, recordGuideSteps } from './stepTimings3d.ts';
 import '../../ui/quests.css';
@@ -64,9 +66,9 @@ import { audio3d } from '../audio/audio3d.ts';
 import { showMade } from '../../ui/packBoxes.ts';
 import { madeMoment } from '../../ui/packBoxesPlan.ts';
 import { gainIconUrl } from '../../ui/itemIcon.ts';
-import { decorateAway, decorateLine, decoratePhase, decorateTarget, decorPieceInBag, tavernPieceCount } from './decorateTarget.ts';
+import { decorateAway, decorateLine, decorateHint, decoratePhase, decorateTarget, decorPieceInBag, tavernPieceCount } from './decorateTarget.ts';
 import { createGuideWay } from '../square/townWay.ts';
-import { orderLeads, BACK_TO_TAVERN_LINE, restockStep, SERVE_FIRST_LINE, cropGrowingLine, cropReadyAt, turnipReadyAt, SERVE_FIRST_HINT, BACK_TO_TAVERN_HINT, UPSTAIRS_HINT, gardenStepsAside, goodsInHand, keptStep, stepStarted, cellarReturn, cheerWord, guideCovered, guideEndStep, guideTeaching, type CookGarden, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, turnipPrompt, type CookPhase, panelMarkSelectors, recoverCookStep, serveBeforeLeaving, servableDrinkWaiting, servableOrderWaiting, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
+import { orderLeads, BACK_TO_TAVERN_LINE, restockStep, orderPrompt, cropGrowingLine, cropReadyAt, turnipReadyAt, BACK_TO_TAVERN_HINT, UPSTAIRS_HINT, gardenStepsAside, goodsInHand, keptStep, stepStarted, cellarReturn, cheerWord, guideCovered, guideEndStep, guideTeaching, type CookGarden, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, turnipPrompt, type CookPhase, panelMarkSelectors, recoverCookStep, serveBeforeLeaving, servableDrinkWaiting, servableOrderWaiting, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
 import { hudColumnLeft, PEEK_IDLE, PEEK_WINDOW_MS, peekEase, peekSafeRect, peekShift, peekStep, peekZoom, peekZoomDoor } from './guidePeek.ts';
 import { type FirstGuestView, firstGuestHint } from './firstGuestWait.ts';
 import type { HudIcon } from '../core/hudIcons.ts';
@@ -180,11 +182,7 @@ const PEEK_ARROW = 64;
 const PEEK_SIDE = 24;
 /** R3 M7: the garden door's extra side room in the peek (its frame reaches about a cell past its ring on a phone). */
 const DOOR_PEEK_PAD = 40;
-/** R3 L3: the pour step's line once the mug is poured (the guest waits for it). FIRST MINUTES 20 DEC: it names the glowing card (the
- *  guide's mark), not the guest. */
-const POUR_SERVE_LINE = 'Tap the glowing order card to serve';
 const NO_SEEDS_HINT = 'Out of turnip seeds. The Seed Barrow on the castle square sells them: tap Worlds to go there.';
-const POUR_SERVE_HINT = 'The mug is on your tray. Tap the order card and you carry it to your guest, who pays after drinking.';
 /** HUD 27 DEC (S27-7: the view went back after 2.6 s and the barrel was off the screen again): these first steps keep the view that shows
  *  you and the thing to tap until it is tapped, you walk or you zoom. */
 const HOLD_VIEW_STEPS: readonly string[] = [GUIDE_HEARTH_STEP, 'brew'];
@@ -1476,14 +1474,20 @@ export function setupProgress3d(h: Progress3dHooks) {
     const elsewhere = !there && !upstairs && !inRealm && !onSquare && h.runOn() === null && !roaming() && h.roomKind() !== 'shop' && step?.target.kind === 'building' && step.target.building === 'tavern';
     // The restock step names its own press, also once its lesson is done (the card would show the next step of the path).
     const restockLine = restock && step?.id === restock ? step.text : null;
-    // TESTER 19 DEC R3 L3: the pour step with a poured mug in hand (its order card says "Serve next") names the serve, not "Pour ale".
-    const mugReady = step?.id === 'pour' && inTavernNow && ui.querySelector('.orders-strip:not([hidden]) .orders-chip[data-state="ready"]') !== null;
+    const chip = v2ServeFirst || (step?.id === 'pour' && inTavernNow)
+      ? pointCard() ?? ui.querySelector<HTMLElement>('.orders-strip:not([hidden]) .orders-chip') : null;
+    const order = chip ? orderPrompt(isDrinkId(chip.dataset.item ?? ''), chip.dataset.guideAction, autoCarryOn(pageSearch(), loadPrefs(v2Store).autoCarry)) : null;
     // FIRST MINUTES 20 DEC: ONE sentence for the card and the pill (the brew wait keeps its clock in the sentence).
     const stocked = step?.id === 'square' && inTavernNow && v2HasPotato;
-    v2Card.setOverride(
-      upstairs ? 'Take the stairs back to the tavern' : elsewhere ? BACK_TO_TAVERN_LINE : fgWait ? fgWait.line : v2ServeFirst ? SERVE_FIRST_LINE : decNow ? decNow.line : stillBrewing ? `${BREW_STILL_LINE}: ${wait.clock}` : harvestWaits ? cropGrowingLine(brewClock(cropLeft)) : mugReady ? POUR_SERVE_LINE : restockLine ? restockLine : stocked ? TOWN_DOOR_STOCKED_LINE.text : (cookNow?.line ?? null),
-      upstairs ? UPSTAIRS_HINT : elsewhere ? BACK_TO_TAVERN_HINT : fgWait ? fgWait.hint : v2ServeFirst ? SERVE_FIRST_HINT : decNow || stillBrewing || harvestWaits ? null : mugReady ? POUR_SERVE_HINT : !restockLine && stocked ? TOWN_DOOR_STOCKED_LINE.hint : seedHint?.aim === 'none' ? NO_SEEDS_HINT : null,
-    );
+    const guidePrompt = upstairs ? { line: 'Take the stairs back to the tavern', hint: UPSTAIRS_HINT }
+      : elsewhere ? { line: BACK_TO_TAVERN_LINE, hint: BACK_TO_TAVERN_HINT }
+      : fgWait ?? order ?? (decNow && decPh ? { line: decNow.line, hint: decorateHint(decPh, inTavernNow || ghost !== null) }
+      : stillBrewing ? { line: BREW_STILL_LINE + ': ' + wait.clock, hint: 'Tap the barrel when the ale is ready.' }
+      : harvestWaits ? { line: cropGrowingLine(brewClock(cropLeft)), hint: 'Punch the crop once it is ripe.' }
+      : restockLine ? { line: restockLine, hint: step?.hint }
+      : stocked ? { line: TOWN_DOOR_STOCKED_LINE.text, hint: TOWN_DOOR_STOCKED_LINE.hint }
+      : cookNow ? { line: cookNow.line, hint: seedHint?.aim === 'none' ? NO_SEEDS_HINT : null } : null);
+    v2Card.setOverride(guidePrompt?.line ?? null, guidePrompt?.hint ?? null);
     // FIRST MINUTES 20 DEC: while the guide teaches a hands-on step here and now, chatter, banners and 'chatter' toasts wait (#ui.g2-teach:
     // regulars3d.ts, eventPennant3d.ts, ui/toastSource.ts).
     ui.classList.toggle('g2-teach', guideTeaching({
