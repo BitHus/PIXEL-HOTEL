@@ -21,14 +21,12 @@ const step = (d: Uint8ClampedArray, n: number, a: number, b: number, rows: boole
 
 describe('the floors and walls a player picks', () => {
   const picked = STYLE_TYPES.filter((s) => s.appeal > 0);
-  // Its new look waits for the owner's pick (29 Dec): until then it keeps the old one.
-  const waiting = ['garden_pavers'];
   it('every one has its own painter: no two share a pattern', () => {
     for (const kind of ['floor', 'wall'] as const) {
       const looks = picked.filter((s) => s.kind === kind).map((s) => [s.id, lookFor(kind, s.id).pattern] as const);
       const pats = looks.map(([, p]) => p);
       expect(new Set(pats).size).toBe(pats.length);
-      for (const [id, p] of looks) expect(p in (kind === 'floor' ? FLOOR_PAINTS : WALL_PAINTS), id).toBe(!waiting.includes(id));
+      for (const [id, p] of looks) expect(p in (kind === 'floor' ? FLOOR_PAINTS : WALL_PAINTS), id).toBe(true);
     }
   });
   it('they repeat without a seam (a floor both ways, a wall along its length)', () => {

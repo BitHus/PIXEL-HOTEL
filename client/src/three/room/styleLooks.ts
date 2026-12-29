@@ -185,7 +185,7 @@ const PAINT: Record<string, (g: G, rnd: () => number, c: StyleLook['colors'], n:
     paintField(g, flagsField(n, n, 11, 16, 6, [0.88, 1, 1.06, 0.94], 0.5, 0.06), toneOf(a, mortar, b, 0.35, 'white', GREY.stone));
   },
   pavers(g, rnd, [a, b, moss], n) {
-    // Garden pavers: round flat stones of many sizes, jittered on a loose grid, moss between them.
+    // The brewhouse floor (apartShell.ts): round flat stones of many sizes, jittered on a loose grid, moss between them.
     g.fillStyle = hex(moss);
     g.fillRect(0, 0, n, n);
     for (let i = 0; i < 260; i++) {

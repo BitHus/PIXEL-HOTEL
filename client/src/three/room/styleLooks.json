@@ -15,7 +15,7 @@
     "rush_matting": { "pattern": "rush", "colors": ["sand", "tan", "oak"] },
     "slate_flags": { "pattern": "slate", "colors": ["slate", "steel", "dusk"] },
     "blue_glaze_tiles": { "pattern": "glaze", "colors": ["navy", "sky", "steel"] },
-    "garden_pavers": { "pattern": "pavers", "colors": ["silver", "steel", "forest"] }
+    "garden_pavers": { "pattern": "garden", "colors": ["silver", "steel", "forest"] }
   },
   "wall": {
     "bare": { "pattern": "plaster", "colors": ["sand", "tan", "oak"] },

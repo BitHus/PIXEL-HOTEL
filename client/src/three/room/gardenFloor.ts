@@ -1,4 +1,5 @@
 // THE GARDEN FLOOR (picked 29 Dec): broken garden stone with turf between, on a sheet of 512 px over 16 x 16 cells.
+// stylePaints.ts and this file import each other: only functions here, nothing runs while loading.
 import { softNoise, tileHash } from '../fx/surfaceTiles.ts';
 import { list, mod, type Paint, pick, rgb, Sheet } from './stylePaints.ts';
 
@@ -10,7 +11,7 @@ function fitted(n: number, cells: number, seed: number, vary: number): { id: Int
   const id = new Int16Array(n * n);
   const edge = new Float32Array(n * n);
   const near = new Float64Array(25 * 3);
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+  for (let y = 0; y < n; y += 2) for (let x = 0; x < n; x += 2) {
     const [qx, qy] = [x + (softNoise(x, y, n, n, 32, seed) - 0.5) * 9 + (softNoise(x, y, n, n, 8, seed + 1) - 0.5) * 3, y + (softNoise(x, y, n, n, 32, seed + 2) - 0.5) * 9 + (softNoise(x, y, n, n, 8, seed + 3) - 0.5) * 3];
     const [ci, cj] = [Math.floor(qx / w), Math.floor(qy / w)];
     let [best, mine, k] = [0, 0, 0];
@@ -29,6 +30,15 @@ function fitted(n: number, cells: number, seed: number, vary: number): { id: Int
     }
     id[y * n + x] = mine;
     edge[y * n + x] = sum > 0 ? -Math.log(sum) * 2.8 : 40;
+  }
+  // Reckoned at every second pixel, the ones between are the mean (a quarter of the time; two stones only meet under the turf).
+  for (let y = 0; y < n; y += 2) for (let x = 1; x < n; x += 2) {
+    id[y * n + x] = id[y * n + x - 1]!;
+    edge[y * n + x] = (edge[y * n + x - 1]! + edge[y * n + mod(x + 1, n)]!) / 2;
+  }
+  for (let y = 1; y < n; y += 2) for (let x = 0; x < n; x++) {
+    id[y * n + x] = id[(y - 1) * n + x]!;
+    edge[y * n + x] = (edge[(y - 1) * n + x]! + edge[mod(y + 1, n) * n + x]!) / 2;
   }
   return { id, edge };
 }
@@ -49,6 +59,7 @@ export const gardenStones: Paint = (g, _r, _c, n) => {
   const gapAt = (x: number, y: number): number => 1.9 + softNoise(x, y, n, n, 32, 58) * 3.2 + tileHash(x >> 1, y >> 1, 59) * 1.3;
   const isStone = new Uint8Array(n * n);
   s.each((x, y) => { if (edge[y * n + x]! > gapAt(x, y)) isStone[y * n + x] = 1; });
+  const worn = new Float32Array(n * n); // the hollows of a stone, one value for 2 x 2 pixels
   s.each((x, y) => {
     const i = y * n + x;
     if (!isStone[i]) {
@@ -61,7 +72,8 @@ export const gardenStones: Paint = (g, _r, _c, n) => {
     const lit = slope(edge, n, x, y);
     // A steep rim, a soft shoulder, a nearly flat face with one worn plane in it.
     let k = e < 2.2 ? 1 + lit * 0.2 : e < 7 ? 1 + lit * 0.085 : 1;
-    const v = softNoise(x + id[i]! * 8, y, n, n, 32, 63) * 0.65 + softNoise(x, y, n, n, 8, 64) * 0.35;
+    const j = (y & ~1) * n + (x & ~1);
+    const v = worn[j] || (worn[j] = softNoise(x + id[i]! * 8, y, n, n, 32, 63) * 0.65 + softNoise(x, y, n, n, 8, 64) * 0.35);
     if (e >= 2.2) k *= v > 0.6 ? 1.045 : v < 0.38 ? 0.95 : 1;
     if (e > 5 && tileHash(x >> 1, y >> 1, 65) > 0.997) k *= 0.9; // a pit
     s.put(x, y, c, k);
