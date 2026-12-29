@@ -1,6 +1,5 @@
 // ICON CHARMS R1: every charm shape builds, uses Endesga 32 only; the bake list covers every skill node, branch and tab; the shipped
 // PNGs have their size and sit centred on their visible box (one size class: the visible box fills most of the square).
-import { DISH_NETS } from '../tavern/dishNets.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { PNG } from 'pngjs';
@@ -138,7 +137,7 @@ describe('CROPS, ORES AND BARS AS PIXELS 24 DEC', () => {
 });
 
 describe('DISH PICTURES 24 DEC', () => {
-  it('every dish has a 64 px and a 32 px picture: hard pixels, Endesga 32, one piece, one dark rim (made from its 3D model: its own colours, at most 20, owner 27 Dec); every dish its own, the free-slot dishes too; the bake leaves them alone', () => {
+  it('every dish has a 64 px and a 32 px picture: hard pixels, Endesga 32, one piece, one dark rim; every dish its own, the free-slot dishes too; the bake leaves them alone', () => {
     const outs = new Set(list.map((i) => i.out));
     for (const [dir, n] of [['dishes', 64], ['icons', 32]] as const) {
       const seen = new Set<string>();
@@ -150,10 +149,7 @@ describe('DISH PICTURES 24 DEC', () => {
         const at = (x: number, y: number): number => (x < 0 || y < 0 || x >= n || y >= n ? 0 : data[(y * n + x) * 4 + 3]!);
         const near = (i: number): number[][] => [[(i % n) + 1, Math.floor(i / n)], [(i % n) - 1, Math.floor(i / n)], [i % n, Math.floor(i / n) + 1], [i % n, Math.floor(i / n) - 1]];
         const full = [...Array(n * n).keys()].filter((i) => data[i * 4 + 3]! > 0);
-        const hexOf = (i: number): string => `#${data.subarray(i * 4, i * 4 + 3).toString('hex')}`;
-        const model = DISH_NETS[id] !== undefined;
-        if (model) expect(new Set(full.map(hexOf)).size, f).toBeLessThanOrEqual(20);
-        const bad = full.filter((i) => data[i * 4 + 3] !== 255 || (!model && !PAL.has(hexOf(i))) || (near(i).some(([x, y]) => !at(x!, y!)) && data[i * 4]! + data[i * 4 + 1]! + data[i * 4 + 2]! > 90));
+        const bad = full.filter((i) => data[i * 4 + 3] !== 255 || !PAL.has(`#${data.subarray(i * 4, i * 4 + 3).toString('hex')}`) || (near(i).some(([x, y]) => !at(x!, y!)) && data[i * 4]! + data[i * 4 + 1]! + data[i * 4 + 2]! > 90));
         expect(bad, f).toEqual([]);
         const todo = [full[0]!];
         const met = new Set(todo);

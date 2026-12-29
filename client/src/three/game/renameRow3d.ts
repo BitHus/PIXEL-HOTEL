@@ -1,13 +1,13 @@
 // THE FIRST FIVE MINUTES (29 Dec): the maker gives you a name, so changing it later must be easy: Settings > Controls 'Name: Bramble'. One box, Save.
 // The rules are shared/src/playerName.ts, through GameAPI.renamePlayer.
-import { cleanDisplayName, DISPLAY_NAME_MAX, type GameAPI, type Player } from '@pixel-hotel/shared';
+import { cleanDisplayName, DISPLAY_NAME_MAX, type GameAPI } from '@pixel-hotel/shared';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
 import { el } from '../../ui/dom.ts';
 import type { Toast } from '../../ui/toast.ts';
 import type { GameMenu } from '../core/gameMenu3d.ts';
 import './renameRow3d.css';
 
-export function addRenameRow3d(h: { api: GameAPI; menu: GameMenu; ui: HTMLElement; toast: Toast; name: string; renamed(p: Player): void }): void {
+export function addRenameRow3d(h: { api: GameAPI; menu: GameMenu; ui: HTMLElement; toast: Toast; name: string }): void {
   let now = h.name;
   const ask = async (): Promise<void> => {
     const box = el('input', 'cm3d-name-input rename3d');
@@ -26,7 +26,6 @@ export function addRenameRow3d(h: { api: GameAPI; menu: GameMenu; ui: HTMLElemen
     if (!p) return h.toast('Only letters, digits and spaces, please.');
     now = p.name;
     row.querySelector('.gm3d-opt-name')!.textContent = `Name: ${now}`;
-    h.renamed(p);
     h.toast(`Hello, ${p.name}!`);
   };
   const row = h.menu.addSetting(() => `Name: ${now}`, () => {

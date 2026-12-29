@@ -5,8 +5,7 @@ import { yardSky } from './yard/yard3d.ts';
 import '../api/previewStorageInstall.ts';
 import './styles3d.ts';
 import * as THREE from 'three';
-import { setTavernName } from './room/shell/nameBoard.ts';
-import { brewLengthMs, brewReadyInMs, defaultTavernName, LANTERN_GLASS_ENABLED, machineStates, hasTool, MINE_UNLOCK_LEVEL, startsOnSquare, type FurnitureItem, type Player, type StallId } from '@pixel-hotel/shared';
+import { brewLengthMs, brewReadyInMs, LANTERN_GLASS_ENABLED, machineStates, hasTool, MINE_UNLOCK_LEVEL, startsOnSquare, type FurnitureItem, type Player, type StallId } from '@pixel-hotel/shared';
 import type { LocalGameAPI } from '../api/localGameAPI.ts';
 import { loadPrefs } from '../api/prefs.ts';
 import { browserStorage } from '../api/saveStorage.ts';
@@ -212,9 +211,6 @@ async function start(): Promise<void> {
   // Outdoor kinds build their own ground (no tavern building): the farm and the lakeside.
   registerWorld(['farm'], buildFarmWorld);
   registerShapeWorld(PARK_SHAPE, () => buildParkWorld());
-  // TAVERN 22 DEC: the board over the tavern's hearth carries the tavern's own name (known before the first room is built).
-  const own = await api.getPlayer();
-  setTavernName(own.innName.trim() || defaultTavernName(own.name));
   performance.mark('pb-room');
   const view = new RoomView3d(stage.scene, room, items, squareFirst);
   onPlaygroundFurniture(() => view.redrawLate());
@@ -516,10 +512,7 @@ async function start(): Promise<void> {
   const rows = addSettingsRows3d({ stuck: () => void (realm.active ? realm.respawn() : places.toEntrance().then((ok) => ok || toast('One moment, then try again.'))), names, menu: hud.menu, storage: storage3d, toast, particles, welcome, letter, worldMode, modes, releaseStick: () => input.stick.release(), thumbsChanged: () => stickHint.sync(), snapNow: () => rig.snapNow() });
   // F5-10 OLD-HAND START: Settings > Controls 'First-hour guide' (skip / bring back). Owner 18 Dec: a new game always starts the guide, no question.
   addOldHandSetting({ api, menu: hud.menu, ui, toast });
-  addRenameRow3d({ api, menu: hud.menu, ui, toast, name: own.name, renamed: (p) => {
-    setTavernName(p.innName);
-    if (view.room.kind === 'shop' && !view.held) view.setRoom(view.room, view.items); // the board over the hearth
-  } });
+  addRenameRow3d({ api, menu: hud.menu, ui, toast, name: (await api.getPlayer()).name });
   let placesIn = (): void => {};
   /** The first place stands and the likely next one's code is in: the offline worker may fetch the whole game now. */
   const firstShown = new Promise<void>((done) => (placesIn = done));

@@ -3,7 +3,7 @@
 import { cleanDisplayName, defaultTavernName } from './clothing.ts';
 import type { GameState } from './gameState.ts';
 
-/** Names the maker suggests: short enough for the board over the hearth, and nobody who already lives in the town. */
+/** Names the maker suggests: short enough for a sign, and nobody who already lives in the town. */
 export const SUGGESTED_NAMES: readonly string[] = [
   'Acorn', 'Alder', 'Barley', 'Birch', 'Bramble', 'Briar', 'Bracken', 'Brook', 'Bumble', 'Clover',
   'Dandelion', 'Dapple', 'Ember', 'Fable', 'Fennel', 'Fern', 'Ginger', 'Hazel', 'Heather', 'Hopkin',
