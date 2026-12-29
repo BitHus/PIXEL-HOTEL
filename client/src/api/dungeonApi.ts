@@ -22,6 +22,7 @@ import {
   activeGear,
   workingClothing,
   toolProblem,
+  dropCatch,
   smelt,
   startMine,
   noteMineDepth,
@@ -64,6 +65,10 @@ import { newMobsRunOption } from './mobsFlag.ts';
 import { NOT_MADE_NOTICE, notMadeNotice } from './safeLoad.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
 
+/** THE CALM MINE: a catch under way ends when the net is no longer in the hand (swapped on the way to the insect). */
+const netCheck = (h: LocalGameAPI, run: DungeonRun): DungeonRun =>
+  run.player.targetBug != null && toolProblem(h.state.player, 'net') ? dropCatch(run) : run;
+
 /** Games whose finished run could not be booked: the log says it once, not on every step. */
 const unbooked = new WeakSet<LocalGameAPI>();
 
@@ -96,14 +101,14 @@ export const dungeonApi = {
     const run = h.state.run;
     if (!run || h.runPaused) return null;
     if (input.t === 'catch' && toolProblem(h.state.player, 'net')) return null; // THE CALM MINE: an insect is caught with the net in the hand
-    return h.applyRun(step(run, [input], 0, h.rng));
+    return h.applyRun(step(netCheck(h, run), [input], 0, h.rng));
   },
 
   async dungeonAdvance(h: LocalGameAPI, dtMs: number): Promise<RunUpdate | null> {
     const run = h.state.run;
     if (!run) return null;
     if (h.runPaused || !(dtMs > 0)) return { run, result: null, gains: [] };
-    return h.applyRun(step(run, [], dtMs, h.rng));
+    return h.applyRun(step(netCheck(h, run), [], dtMs, h.rng));
   },
 
   async dungeonPause(h: LocalGameAPI): Promise<void> {

@@ -7,6 +7,8 @@ import { giveBasicTools } from '../toolNeed.ts';
 import { seededRng } from '../rng.ts';
 import type { GearId } from '../types.ts';
 import { finishRun, startMine } from './bank.ts';
+import { readSave, toSaveText } from '../save.ts';
+import { guardianStep } from './caveGuardian.ts';
 import { blockAt } from './grid.ts';
 import { simulateMine } from './caveSim.ts';
 import { bugFor, bugOut, calmFloor, calmRun, type MineBug } from './mineBugs.ts';
@@ -257,6 +259,41 @@ describe('the calm mine: the save', () => {
     expect(felled.dig!.great).toBeUndefined(); // the warden was beaten already: no stone in its place
     const crypt = { ...mid, place: 'crypt' as const };
     expect(calmRun(crypt)).toBe(crypt);
+  });
+
+  it.each([[1, 0.9, 4], [2, 0.5, 2], [3, 0.2, 0]] as const)('a warden saved in phase %i keeps its progress: the stone has the same damage and calls only the helpers still to come', (phase, left, still) => {
+    let old: DungeonRun | undefined;
+    for (let seed = 1; !old && seed < 60; seed++) {
+      const r = visit(seed, CAVE_GUARDIAN_EVERY, false);
+      if (r.dig!.guardian) old = r;
+    }
+    const mid = JSON.parse(JSON.stringify(old!)) as DungeonRun;
+    const foes = mid.enemies.length;
+    const warden = mid.enemies.find((e) => e.id === mid.dig!.guardian!.id)!;
+    for (const f of phase === 3 ? [0.5, left] : [left]) { // through every phase, as in the fight
+      warden.hp = Math.round(warden.maxHp * f);
+      guardianStep(mid);
+    }
+    expect(mid.dig!.guardian!.phase).toBe(phase);
+    expect(mid.enemies).toHaveLength(foes + 4 - still);
+    const s = createNewPlayer(undefined, 1000);
+    const file = JSON.parse(toSaveText({ ...s, run: mid }, 2000)) as { version: number };
+    file.version = 85;
+    const read = readSave(JSON.stringify(file));
+    if (!read.ok) throw new Error('the save was refused');
+    const r = read.state.run!;
+    const { cell, stage } = r.dig!.great!;
+    expect(stage).toBe(phase - 1);
+    expect(r.dig!.hits[cell] ?? 0).toBe(Math.floor((1 - warden.hp / warden.maxHp) * GREAT_STONE_HITS));
+    expect(r.dig!.bugs!.length).toBe(Math.max(BUGS_PER_FLOOR_MIN, mid.enemies.length - 1)); // the helpers that came are insects now, each once
+
+    const { cols } = r.map;
+    const side = [1, -1, cols, -cols].map((o) => cell + o).find((i) => r.dig!.kinds[i] === '')!;
+    const put: DungeonRun = { ...r, dig: { ...r.dig!, hazards: [], bugs: [] }, player: { ...r.player, x: ((side % cols) + 0.5) * DUNGEON_BLOCK, y: (Math.floor(side / cols) + 0.5) * DUNGEON_BLOCK } };
+    const dig: DungeonInput = { t: 'click_dig', c: cell % cols, r: Math.floor(cell / cols) };
+    const { events } = play(put, 12_000, [dig], (x) => (x.dig!.kinds[cell] && x.timeMs >= x.player.pickReadyAt ? dig : null));
+    expect(events.filter((e) => e.t === 'bug_out')).toHaveLength(still);
+    expect(events.filter((e) => e.t === 'great_down')).toHaveLength(1);
   });
 
   it('every insect is a real bag item with a rank', () => {

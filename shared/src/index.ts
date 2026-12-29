@@ -58,7 +58,7 @@ export * from './gains.ts';
 export * from './seen.ts';
 export * from './fish.ts';
 export * from './bugTypes.ts';
-export { bugOut, calmRun, greatStoneAt, nearBug, rustlingCells, type MineBug } from './dungeon/mineBugs.ts';
+export { bugOut, calmRun, dropCatch, greatStoneAt, nearBug, rustlingCells, type MineBug } from './dungeon/mineBugs.ts';
 export * from './fishWhen.ts';
 export * from './fishBites.ts';
 export * from './lakeLayout.ts';
