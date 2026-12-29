@@ -245,12 +245,12 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
   const markTab = tabBar(
     shell.tabs,
     [
-      ['crafting', 'hammer', 'Crafting'],
-      ...(hooks.benchTry ? ([['bench', 'stack', 'Bench']] as const) : []),
-      ['carpentry', 'chair', 'Carpentry'],
-      ['dye', 'pot', 'Dye tub'],
-      ['blacksmith', 'potion', 'Potions'],
-      ['forge', 'workshop', 'Forge'],
+      ['crafting', 'hammer', 'Crafting', 'smithy_tools'],
+      ...(hooks.benchTry ? ([['bench', 'stack', 'Bench', 'prep_table']] as const) : []),
+      ['carpentry', 'chair', 'Carpentry', 'parlour_chair'],
+      ['dye', 'pot', 'Dye tub', 'blue_dye'],
+      ['blacksmith', 'potion', 'Potions', 'health_potion'],
+      ['forge', 'workshop', 'Forge', 'anvil'],
     ] as const,
     (t) => setTab(t),
   );
