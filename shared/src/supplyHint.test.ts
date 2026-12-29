@@ -40,6 +40,7 @@ describe('supplyHint', () => {
   });
   it('can brew = start a brew; seeds in the bag = plant them; land not open = the seed stall', () => {
     expect(supplyHint(inp({ turnip: 2, potato: 1 }))?.kind).toBe('brew');
+    expect(supplyHint(inp({ carrot: 3 }))?.line).toBe('Brew a drink at the barrel.');
     expect(supplyHint(inp({ turnip_seed: 3 }))).toEqual({ kind: 'plant', item: 'turnip', line: 'Out of turnips: plant seeds on your land' });
     expect(supplyHint(inp({}, {}, false))).toEqual({ kind: 'buy', item: 'turnip', line: 'Out of turnips: buy seeds in the square' });
   });
@@ -56,7 +57,7 @@ describe('supplyHint', () => {
   it('T14-2 supplyGoal: the end of the first hour (1 turnip, 3 turnip seeds, no potato) names the potato and the Seed Barrow', () => {
     const g = supplyGoal({ turnip: 1, turnip_seed: 3 }, true);
     expect(g).toMatchObject({ crop: 'potato', go: 'square', title: 'Get turnips and potatoes for root ale' });
-    expect(g!.why).toBe('Root ale needs 2 turnips + 1 potato. Plant your 3 turnip seeds on Your land. The Seed Barrow on the castle square sells potato seeds to grow on Your land.');
+    expect(g!.why).toBe('Root ale needs 2 turnips + 1 potato. Plant turnip seeds on your land. Buy potato seeds at the Seed Barrow in Castle Square.');
   });
   it('T14-2 gate: on a new staged save the place the dry line names is open by the time the starter drinks are served', () => {
     const s = createNewPlayer();

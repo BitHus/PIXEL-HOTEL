@@ -248,6 +248,9 @@ export function dollCeiling(x: number, z: number, radius: number, ax: number, az
   return DOLL_FOOT_H + Math.max(0, ahead - radius - 0.3) * 0.5;
 }
 
+/** The height of the rock round the cave: under the cave wall, so the wall is the edge you see. */
+export const MASS_H = 0.8;
+
 export interface Boulder {
   /** World units: its middle, width and height; `id` is stable for hashing. */
   x: number;
@@ -263,8 +266,9 @@ export function boulders(cells: readonly { c: number; r: number; h: number }[], 
   const left = new Map(cells.map((m) => [key(m.c, m.r), m]));
   const out: Boulder[] = [];
   const put = (x: number, z: number, w: number, limit: number, id: number): void => {
-    const h = Math.min(limit, dollCeiling(x, z, w / 2, ax, az, g), ROCK_H * (0.55 + cellHash(id, 28) * 0.6));
-    out.push({ x, z, w: w * (0.9 + cellHash(id, 29) * 0.22), h: h * (0.62 + cellHash(id, 30) * 0.38), id });
+    // THE CALM RING (owner 29 Dec): one low, even bed of rock; the cave is the busy part.
+    const h = Math.min(limit, dollCeiling(x, z, w / 2, ax, az, g), MASS_H);
+    out.push({ x, z, w: w * (0.96 + cellHash(id, 29) * 0.1), h: h * (0.9 + cellHash(id, 30) * 0.1), id });
   };
   for (const m of cells) {
     const c = m.c - (((m.c % 2) + 2) % 2);
@@ -323,7 +327,7 @@ export function rockFeatures(rocks: readonly Boulder[], kinds: readonly RockProp
   };
   const out: RockFeature[] = [];
   for (const [k, list] of blocks) {
-    if (cellHash(k, 50) < 0.3) continue;
+    if (cellHash(k, 50) < 0.86) continue; // here and there one thing, never a row of them
     const kind = kinds[Math.floor(cellHash(k, 51) * kinds.length)]!;
     list.sort((a, b) => cellHash(a.id, 52) - cellHash(b.id, 52));
     let taken = false;

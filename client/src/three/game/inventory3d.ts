@@ -110,6 +110,7 @@ export function handTool(id: string) {
   if (isWeaponId(id)) return { model: `fight_${id}`, punch: false } as const; // WEAPONS IN THE HAND: its own shape and swing
   const slot = starterTool(id)?.slot ?? GEAR_PIECES.find(g => g.id === id)?.slot;
   if (slot === 'weapon' || slot === 'rod') return { model: slot === 'weapon' ? 'sword' : 'rod', punch: false } as const;
+  if (slot === 'net') return { model: 'net', punch: false } as const;
   if (slot === 'pickaxe' || slot === 'axe' || slot === 'shovel') return { model: slot, punch: true } as const;
   return null;
 }
@@ -756,7 +757,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     ];
     const seen = visibleSlots();
     extrasShown = runExtras(extrasShown, r);
-    const ids = runSlots(slots.slice(0, seen).map(s => s?.id ?? null), { pickaxe: best('pickaxe'), weapon: best('weapon') }, r.place, id => (stacks.some(s => s.id === id && s.kind === 'tool') ? toolSlotOf(id) : null), extrasShown);
+    const ids = runSlots(slots.slice(0, seen).map(s => s?.id ?? null), { pickaxe: best('pickaxe'), weapon: best('weapon'), net: best('net') }, r.place, id => (stacks.some(s => s.id === id && s.kind === 'tool') ? toolSlotOf(id) : null), extrasShown);
     ids.forEach((id, i) => { slots[i] = id === null ? null : extra.find(e => e.id === id) ?? stacks.find(s => s.id === id) ?? null; });
   }
 
@@ -801,7 +802,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     hotbar.refresh(slots.map(e => {
       if (!e) return { typeId: null, count: 0, usable: false, name: '' };
       if (r) {
-        const usable = e.id === RUN_POTION ? r.potions > 0 && !r.healthy : e.id === RUN_FOOD ? r.food > 0 : e.kind === 'tool' && (toolSlotOf(e.id) === 'weapon' || (toolSlotOf(e.id) === 'pickaxe' && r.place === 'mine'));
+        const usable = e.id === RUN_POTION ? r.potions > 0 && !r.healthy : e.id === RUN_FOOD ? r.food > 0 : e.kind === 'tool' && (r.place === 'mine' ? ['pickaxe', 'net'] : ['weapon']).includes(toolSlotOf(e.id) ?? '');
         return { typeId: e.id, icon: e.icon ?? bagIcon(e), count: e.count, usable, name: e.name, keep: true };
       }
       const usable = e.kind === 'furniture' ? fitsRoomKind(getFurnitureType(e.id), room)
@@ -852,10 +853,10 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     get held(): string | null {
       return material;
     },
-    /** THE HAND in a run: the pickaxe or the weapon chosen on the bar. */
-    get runHand(): 'pickaxe' | 'weapon' | null {
+    /** THE HAND in a run: the pickaxe, the insect net or the weapon chosen on the bar. */
+    get runHand(): 'pickaxe' | 'weapon' | 'net' | null {
       const slot = toolHeld === null ? null : toolSlotOf(gearId(toolHeld));
-      return slot === 'weapon' || slot === 'pickaxe' ? slot : null;
+      return slot === 'weapon' || slot === 'pickaxe' || slot === 'net' ? slot : null;
     },
     /** Called after every step of a run: the bar is drawn again only when what it shows changed. */
     runChanged(): void {

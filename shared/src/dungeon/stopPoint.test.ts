@@ -66,13 +66,13 @@ describe('stop point', () => {
     expect(next.player.hp).toBe(5 + stopPoint(r).heal);
   });
 
-  it('mine news is true: a warden exactly where the cave has one, every depth has a line of phone length', () => {
+  it('mine news is true: a great stone exactly where the cave has one, every depth has a line of phone length', () => {
     const r = mine(1);
     for (let d = 2; d <= DIG_DEPTH_MAX + 1; d++) {
       const line = mineNews(r, d);
       expect(line.length).toBeLessThanOrEqual(64);
-      if (d <= DIG_DEPTH_MAX) expect(line.includes('warden')).toBe(generateCaveFloor(5, d).dig.guardian !== undefined);
-      expect(line.includes('warden')).toBe(d % CAVE_GUARDIAN_EVERY === 0);
+      if (d <= DIG_DEPTH_MAX) expect(line.includes('great stone')).toBe(generateCaveFloor(5, d).dig.guardian !== undefined);
+      expect(line.includes('great stone')).toBe(d % CAVE_GUARDIAN_EVERY === 0);
     }
     expect(mineNews({ ...r, player: { ...r.player, minesMithril: false } }, 2)).not.toContain('mithril');
   });

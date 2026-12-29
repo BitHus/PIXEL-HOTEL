@@ -1,0 +1,17 @@
+{
+  "about": "THE DISHES OF ROUND 5 (29 Dec 2026) that are already on our menu. art-src/blender/pack_small.py explains the words.",
+  "out": "client/src/three/tavern/dishNets.ts", "name": "DISH_NETS", "type": "../models/smallNet.ts",
+  "models": {
+    "cheese_board": {"file": "eten2/kaaswiel.glb", "wide": 0.65, "deep": 0.65, "tris": 440, "board": 1.24},
+    "beet_stew": {"file": "eten/bietenstoofpot.glb", "wide": 0.37, "deep": 0.38, "high": 0.31, "tris": 496},
+    "grilled_perch": {"file": "eten/vis-op-plank.glb", "wide": 0.411, "deep": 0.382, "tris": 496},
+    "honey_cakes": {"file": "eten/honingkoeken.glb", "wide": 0.38, "deep": 0.38, "tris": 496},
+    "berry_pudding": {"file": "eten/bessenpudding.glb", "wide": 0.38, "deep": 0.38, "high": 0.31, "tris": 496},
+    "stuffed_cabbage": {"file": "eten/gevulde-kool.glb", "wide": 0.4, "deep": 0.38, "tris": 496},
+    "carrot_soup": {"file": "eten/soep-in-brood.glb", "wide": 0.38, "deep": 0.38, "tris": 496},
+    "pumpkin_pie": {"file": "eten2/pompoentaart.glb", "wide": 0.38, "deep": 0.38, "tris": 496},
+    "miners_pasty": {"file": "eten2/mijnwerkerspastei.glb", "wide": 0.42, "deep": 0.4, "tris": 496},
+    "cap_skewers": {"file": "eten2/spiezen.glb", "wide": 0.43, "deep": 0.4, "tris": 496},
+    "ember_hearth_pie": {"file": "eten2/kasteeltaart.glb", "wide": 0.38, "deep": 0.38, "high": 0.31, "tris": 496}
+  }
+}

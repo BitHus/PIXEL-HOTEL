@@ -72,6 +72,8 @@ import type { SurpriseTier } from '../config/surprise.ts';
 import { applyTwist, getDailyTwist } from './dailyTwists.ts';
 import { generateDigMine, type DigPlan } from './mineGen.ts';
 import type { MineBlockId } from './mineBlocks.ts';
+import type { BugId } from '../bugTypes.ts';
+import { calmFloor, type MineBug } from './mineBugs.ts';
 
 export type DungeonBlock = 'floor' | 'wall';
 export type DungeonRoundId = 1 | 2;
@@ -216,6 +218,10 @@ export interface DigState {
   water?: number[];
   /** TWO SHAFTS (mineShafts.ts): the shaft the player took down to this floor; missing = a plain floor. */
   shaft?: MineShaft;
+  /** THE CALM MINE (mineBugs.ts): the floor's insects (set = this floor has no foes, `mobs` then counts the insects it began with), and the
+   *  great stone on the ladder of depth 5 and 10 (stage = how many times insects crawled out). Missing = a floor with foes, as before. */
+  bugs?: MineBug[];
+  great?: { cell: number; stage: 0 | 1 | 2 };
 }
 
 /** D4 M2: a geode (a rare node opened by GEODE_TAPS timed taps; `taps` so far), a gas pocket, a fossil (bone), or a buried crate holding
@@ -465,6 +471,8 @@ export interface RunPlayer {
   /** MG-3 dig mine: the cell index (row * cols + col) the player walks to and digs, and one accepted tap waiting to land. */
   targetDig?: number | null;
   pendingDig?: boolean;
+  /** THE CALM MINE: the insect the player walks to and picks up on arrival (missing or null = none). */
+  targetBug?: number | null;
   /** D4 M1 pick rhythm (pickRhythm.ts): the queued swing came from a timed fresh tap; a too-early fresh tap broke the rhythm (both cleared by the next swing). */
   pendingTimed?: boolean;
   rhythmBroken?: boolean;
@@ -605,6 +613,14 @@ export type RunEvent =
   | { t: 'guardian_phase'; phase: 2 | 3 }
   /** GP3-8: the guardian fell; its fixed reward went to the ground. */
   | { t: 'guardian_down' }
+  /** THE CALM MINE (mineBugs.ts): an insect crawled out of its broken rock (or the great stone), dashed off, sits by its rich node, or was
+   *  caught; the great stone cracked a stage further / broke (what the warden paid lies there). */
+  | { t: 'bug_out'; bugId: number; kind: BugId; x: number; y: number }
+  | { t: 'bug_run'; bugId: number }
+  | { t: 'bug_vein'; bugId: number; cell: number }
+  | { t: 'bug_caught'; bugId: number; kind: BugId; xp: number; x: number; y: number }
+  | { t: 'great_crack'; cell: number; stage: 1 | 2 }
+  | { t: 'great_down'; cell: number }
   /** `held` (M-E): ms the worn Surefoot boots added to this crack's tell. */
   | { t: 'cave_crack'; cell: number; held?: number; roof?: true }
   /** `saved` (M-E): hurt the worn Padded mine coat took off this cave-in. */
@@ -687,6 +703,8 @@ export interface DungeonRun {
   /** LIBRARY FOES (libraryFoes.ts): set only on a crypt run started with them: Biting Books and Ink Spirits. */
   library?: true;
   critters?: true;
+  /** THE CALM MINE (mineBugs.ts): a mine visit without foes: insects to catch instead. Missing = the old foes. */
+  calm?: true;
   /** RT2 TODAY'S CRYPT (dailyRun.ts): set only on a daily run: its UTC day and twist id (every floor gets the twist; a clear pays shards once a day). */
   daily?: { day: number; twist: string };
   /** D2 CRYPT LIFE (cryptLife.ts): set only on a crypt run started with CRYPT_LIFE_ENABLED: personality, breakables, landmark choice. */
@@ -758,6 +776,8 @@ export interface DungeonRun {
   /** The Book (step 9e): kills per enemy type ('slime', 'mimic', ...) and the types met, kept after death like xp. */
   kills: Partial<Record<string, number>>;
   met: string[];
+  /** THE CALM MINE: the insects netted this visit. They take no bag slot and are never lost: finishRun banks them, also when you were carried out. */
+  bugs?: Partial<Record<BugId, number>>;
   /** BOOK ELDERS (19 Dec): the elder kinds that noticed the player and the elders felled per kind; finishRun writes them as Player.seen
    *  'elder:<kind>' keys (count = felled, 0 = met). Optional: missing = none (older saved runs). */
   elderMet?: string[];
@@ -794,6 +814,8 @@ export type DungeonInput =
   | { t: 'click_rock'; id: number }
   /** MG-3: dig the block at this cell (walks next to it first). tap (D4 M1) = a fresh press, not a held repeat (only it can be timed). */
   | { t: 'click_dig'; c: number; r: number; tap?: boolean }
+  /** THE CALM MINE: walk up to insect `id` and net it (the caller asks first that the net is in the hand: toolNeed.ts). */
+  | { t: 'catch'; id: number }
   /** The mine: walk out now with everything (always allowed). */
   | { t: 'leave' }
   /** J6: the dig mine's safe way out from anywhere: a ROPE_UP_MS channel (damage or a new walk breaks it), then it banks everything. */
@@ -850,6 +872,8 @@ export interface NewRunOptions {
   /** LIBRARY FOES (libraryFoes.ts; only with fight2 and foeMoves). */
   library?: boolean;
   critters?: boolean;
+  /** THE CALM MINE (cave visits): true = no foes, insects instead (bank.ts startMine passes MINE_CALM_ENABLED; missing = as before). */
+  calm?: boolean;
   /** RT2 TODAY'S CRYPT: the daily run's day and twist (the seed is that day's dailyCryptSeed); missing = a random run. Crypt only. */
   daily?: { day: number; twist: string };
   /** D2 CRYPT LIFE (crypt only): true = personality, breakables and the landmark choice (cryptLife.ts). */
@@ -968,8 +992,8 @@ export function newDigRun(o: NewRunOptions): DungeonRun {
 }
 
 /** A cave floor as it is played: the cave, the metals in its coal, its puzzle pocket, the veins in its walls (M3) and its caps (M4), each with its own rng. */
-export function caveFloor(seed: number, depth: number, seam: DungeonRun['seam'] | null, pockets: boolean, varied = false, bold = false) {
-  const base = generateCaveFloor(seed, depth, seam, varied, bold);
+export function caveFloor(seed: number, depth: number, seam: DungeonRun['seam'] | null, pockets: boolean, varied = false, bold = false, calm = false) {
+  const base = generateCaveFloor(seed, depth, seam, varied, bold, calm);
   const water = base.dig.water;
   const wet = water ? { ...base, dig: { ...base.dig, kinds: maskWater(base.dig.kinds, water) } } : base; // rooms and veins are cut into rock, never into water
   const plan = withCaps(withWallVeins(withPocket(withMetals(wet, seed, depth), seed, depth, pockets), seed, depth), seed, depth);
@@ -983,15 +1007,16 @@ export function newCaveRun(o: NewRunOptions & { depth?: number; seam?: DungeonRu
   // RT5 PUZZLE POCKET (minePocket.ts): laid after the floor is made (own rng); the run remembers it for the floors below.
   const pockets = MINE_POCKET_ENABLED && o.pocket !== false;
   const varied = MINE_VARIETY_ENABLED && o.varied !== false;
-  const hearted = withVeinHearts(caveFloor(o.seed, depth, o.seam ?? null, pockets, varied), o.seed, depth, VEIN_HEARTS_ENABLED && o.hearts !== false);
+  const hearted = withVeinHearts(caveFloor(o.seed, depth, o.seam ?? null, pockets, varied, false, o.calm === true), o.seed, depth, VEIN_HEARTS_ENABLED && o.hearts !== false);
   const cave = withOreSizes(hearted, o.seed, depth, ORE_SIZES_ENABLED && o.sizes !== false);
-  const plan = o.critters ? applyMineMobs(cave, o.seed, depth, ownedPickaxe(o.gear)?.minesMithril ?? false) : cave;
+  const foes = o.critters ? applyMineMobs(cave, o.seed, depth, ownedPickaxe(o.gear)?.minesMithril ?? false) : cave;
+  const plan = o.calm ? calmFloor(foes, o.seed, depth) : foes;
   const run = runFrom(o, plan, 1, 'mine');
   // MINE FLOOR TALLY: the floor's veins (no rng); the run remembers the choice for the floors below (dig.tally present or not).
   const dig = MINE_TALLY_ENABLED && o.tally !== false ? withTally(plan.dig, plan.map.cols, run.player.minesMithril) : plan.dig;
   // BIG-MINE-1 THE LANTERN HOLLOW (mineHollow.ts): a visit started with it has one floor past DIG_DEPTH_MAX (step.ts deeper builds it).
   const maxFloors = MINE_HOLLOW_ENABLED && o.hollow !== false ? DIG_DEPTH_MAX + 1 : DIG_DEPTH_MAX;
-  return { ...run, floor: depth, maxFloors, lanternEndsAt: null, dig, ...(o.critters ? { critters: true as const } : {}), ...(o.seam ? { seam: o.seam } : {}), ...(pockets ? { pockets: true as const } : {}), ...(MINE_SHAFTS_ENABLED && o.shafts !== false ? { shafts: true as const } : {}), ...(varied ? { varied: true as const } : {}), ...(o.pouches ? { pouches: startPouches(o.seed, depth, dig, o.pouches.first) } : {}) };
+  return { ...run, floor: depth, maxFloors, lanternEndsAt: null, dig, ...(o.critters ? { critters: true as const } : {}), ...(o.calm ? { calm: true as const } : {}), ...(o.seam ? { seam: o.seam } : {}), ...(pockets ? { pockets: true as const } : {}), ...(MINE_SHAFTS_ENABLED && o.shafts !== false ? { shafts: true as const } : {}), ...(varied ? { varied: true as const } : {}), ...(o.pouches ? { pouches: startPouches(o.seed, depth, dig, o.pouches.first) } : {}) };
 }
 
 /** A new mine visit (step 9c): a fresh small layout from the seed; `visit` is its number (1 = first). */

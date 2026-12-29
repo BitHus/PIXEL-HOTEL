@@ -3,6 +3,7 @@
 // is Player.seen (seen.ts).
 
 import { stationMaking } from './stations.ts';
+import { isBugId } from './bugTypes.ts';
 import { isNewKitchenItem } from './recipeKnown.ts';
 import { RENOWN_RANKS } from './renown.ts';
 import { isClawPrize } from './claw.ts';
@@ -92,7 +93,7 @@ const MIDWINTER_IDS: readonly string[] = [
  * rewards stay reachable for a player who joins after the event. Event rows (events.json, eventFrame.ts) must list their limited ids here.
  */
 // The pieces of an item set (moreItems.ts ITEM_SETS) count for their own set only, so no percent or paid reward of an older save moves.
-const KEEPSAKE_IDS: ReadonlySet<string> = new Set([...MIDWINTER_IDS, ...ITEM_SETS.flatMap((s) => s.pieces)]);
+const KEEPSAKE_IDS: ReadonlySet<string> = new Set([...MIDWINTER_IDS, ...ITEM_SETS.flatMap((s) => s.pieces), 'bug_jar']); // 'bug_jar': the mine's Insects page (SAVE 86)
 const RIPENED_TIER = /_(aged|vintage|reserve)$/;
 
 export function isBookKeepsake(id: string): boolean {
@@ -215,8 +216,9 @@ function buildBookEntries(tab: BookTab): BookEntry[] {
   // SPLICE TREE S1: the tree's blocks and seeds stay out of the old tabs, so their percentages and paid rewards never move (their own tab: S2).
   // BIG-LAND-4: the wild finds live in the Land tab (bookLand.ts), so the Blocks tab's percent and paid rewards never move either.
   // LEARNING RECIPES: the things of SAVE 74 have the recipe book, so no percent or paid reward of an older save moves.
+  // THE CALM MINE: the insects have their own page (bugTypes.ts bugPage), so the Materials tab's percent never moves.
   // RB3: the jewel blocks have their own Jewels page (bookPanel 'jewels', jewels.ts jewelBook), so the Blocks tab's percent never moves.
-  return MATERIAL_TYPES.filter((m) => !isFamilyBlock(m.id) && !isFamilySeed(m.id) && !isWildFindId(m.id) && !JEWEL_BLOCKS.has(m.id) && m.id !== WORLD_LOCK_ID && !EARNED_PET_IDS.includes(m.id) && !isNewKitchenItem(m.id)).filter((m) => (tab === 'materials' ? m.group === 'material' : tab === 'blocks' ? m.group === 'block' : tab === 'food' && ['seed', 'crop', 'food', 'drink'].includes(m.group))).map((m) => ({ key: m.id, id: m.id, kind: 'material' as const, name: m.name, rank: m.rank, source: sourceOf(m.id) }));
+  return MATERIAL_TYPES.filter((m) => !isFamilyBlock(m.id) && !isFamilySeed(m.id) && !isWildFindId(m.id) && !JEWEL_BLOCKS.has(m.id) && m.id !== WORLD_LOCK_ID && !EARNED_PET_IDS.includes(m.id) && !isNewKitchenItem(m.id) && !isBugId(m.id)).filter((m) => (tab === 'materials' ? m.group === 'material' : tab === 'blocks' ? m.group === 'block' : tab === 'food' && ['seed', 'crop', 'food', 'drink'].includes(m.group))).map((m) => ({ key: m.id, id: m.id, kind: 'material' as const, name: m.name, rank: m.rank, source: sourceOf(m.id) }));
 }
 
 /** Is this entry found (the Splice tab: a pool seed when ever owned, a recipe when its pair was spliced)? */

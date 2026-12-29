@@ -57,8 +57,8 @@ export function setupShowcasePanel3d(h: ShowcasePanelHooks): ShowcasePanel3d {
     shell.title.textContent = getFurnitureType(v.typeId).name;
     shell.body.replaceChildren();
     if (v.visit) return drawVisit(v);
-    if (v.kind === 'items' || v.kind === 'jewel') {
-      if (v.kind === 'jewel') return drawPlinth(v);
+    if (v.kind === 'items' || v.kind === 'jewel' || v.kind === 'bug') {
+      if (v.kind === 'jewel' || v.kind === 'bug') return drawPlinth(v);
       shell.body.append(el('div', 'panel-info', 'Pick a ledge, then a thing from your bag. It waits here, out of the bag, until you take it off or pick the shelf up.'));
       const row = el('div', 'showcase-slots');
       v.slots.forEach((s, i) => {
@@ -110,7 +110,7 @@ export function setupShowcasePanel3d(h: ShowcasePanelHooks): ShowcasePanel3d {
 
   // SHOWCASES FOR VISITORS (19 Dec): someone else's shelf or plaque on a visit: what it shows, look only (no bag, no buttons).
   const drawVisit = (v: ShowcaseView): void => {
-    if (v.kind === 'items' || v.kind === 'jewel') {
+    if (v.kind === 'items' || v.kind === 'jewel' || v.kind === 'bug') {
       const row = el('div', 'showcase-slots');
       for (const s of v.slots) {
         const b = el('div', `showcase-slot${s ? ` ${rankClassOf(s.rank)}` : ''}`);
@@ -139,11 +139,12 @@ export function setupShowcasePanel3d(h: ShowcasePanelHooks): ShowcasePanel3d {
     if (shown) row.append(textButton('To bag', () => set(0, null), 'showcase-off'));
     shell.body.append(row);
     if (shown && !choices.length) return;
+    const jar = v.kind === 'bug';
     shell.body.append(el('div', 'panel-info', shown
-      ? `Swap jewels to send ${shown.name} back to your bag.`
-      : 'Your jewel stays yours. Take it back any time.'));
+      ? `Swap ${jar ? 'insects' : 'jewels'} to send ${shown.name} back to your bag.`
+      : `Your ${jar ? 'insect' : 'jewel'} stays yours. Take it back any time.`));
     if (!choices.length) {
-      shell.body.append(el('div', 'panel-info', 'Make a jewel block at the carpentry bench.'));
+      shell.body.append(el('div', 'panel-info', jar ? 'Net an insect in the mine first.' : 'Make a jewel block at the carpentry bench.'));
       return;
     }
     shell.body.append(el('h3', '', 'From your bag'), choiceList(choices, c => set(0, c.id), '', shown ? 'Swap' : 'Display'));

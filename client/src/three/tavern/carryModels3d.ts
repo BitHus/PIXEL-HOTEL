@@ -332,8 +332,19 @@ export function drawCalls(o: THREE.Object3D): { main: number; shadow: number } {
 
 /** An empty leftover (a drunk mug, an eaten plate): hides the drink, the food and the steam, keeps the vessel. */
 export function setCarryEmpty(g: THREE.Object3D, empty: boolean): void {
+  // A dish that is one model (dishNets.ts) gets its empty plate now.
+  for (const o of empty ? [g, ...g.children] : []) {
+    const make = o.userData.leftover as ((into: THREE.Group) => void) | undefined;
+    if (!make) continue;
+    delete o.userData.leftover;
+    const plate = new THREE.Group();
+    plate.userData.emptyOnly = true;
+    make(plate);
+    o.add(plate);
+  }
   g.traverse((o) => {
     if (o.userData.contents) o.visible = !empty;
+    else if (o.userData.emptyOnly) o.visible = empty;
     else if (o.userData.glass) (o as THREE.Mesh).material = empty ? o.userData.glass.empty : o.userData.glass.full;
   });
 }

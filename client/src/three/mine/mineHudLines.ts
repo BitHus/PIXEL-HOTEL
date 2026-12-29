@@ -13,7 +13,7 @@ export function showHp(r: Pick<DungeonRun, 'player' | 'enemies'>): boolean {
 }
 
 /** What this floor holds, one plain sentence part per line (empty = nothing to count). */
-export function floorLines(r: Pick<DungeonRun, 'floor' | 'maxFloors' | 'dig' | 'seam'>, deepest: number): string[] {
+export function floorLines(r: Pick<DungeonRun, 'floor' | 'maxFloors' | 'dig' | 'seam' | 'bugs'>, deepest: number): string[] {
   const out: string[] = [];
   const hollow = hollowLabel(r.dig);
   const lit = hollow ? /(\d+)\/(\d+)/.exec(hollow) : null;
@@ -30,6 +30,8 @@ export function floorLines(r: Pick<DungeonRun, 'floor' | 'maxFloors' | 'dig' | '
   // M3: veins in the wall whose fork is not decided yet.
   const wall = (r.dig?.walls ?? []).filter((v) => v.took === undefined).length;
   if (wall > 0) out.push(wall === 1 ? 'A vein runs into the wall here' : `Veins that run into the wall: ${wall}`);
+  const netted = Object.values(r.bugs ?? {}).reduce((n, x) => n + (x ?? 0), 0);
+  if (netted > 0) out.push(netted === 1 ? '1 insect in your jar' : `${netted} insects in your jars`);
   const cart = r.dig?.cave ? nextCartDepth(r.floor, r.maxFloors) : null;
   if (cart !== null) out.push(cart === r.floor ? 'Ore cart: on this floor' : `Ore cart: at depth ${cart}`);
   if (deepest > r.floor) out.push(`Your deepest: ${deepest}`);

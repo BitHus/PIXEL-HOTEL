@@ -1,6 +1,6 @@
 // THE STOP POINT (23 Dec; vault 'Diep - mijn en crypt' point 5): what the cards at the mine's ladder and the crypt's stairs say, always the
 // same three lines in the same order: what you CARRY, what a FALL would cost, what is NEW one floor down. One card, no extra popup.
-// Everything is read from the run and the rules that really run (the caches, the ward, the ore cart, the warden's depths), so a line can
+// Everything is read from the run and the rules that really run (the caches, the ward, the ore cart, the great stone's depths), so a line can
 // never promise something else than what happens. Pure: no rng, no clock.
 
 import { BOSS_FLOOR, CAVE_GUARDIAN_EVERY, DUNGEON_ROUNDS, MINE_DEATH_ORE_LOSS } from '../config.ts';
@@ -74,15 +74,15 @@ function riskText(r: DungeonRun): { text: string; calm: boolean } {
 export function mineNews(r: Pick<DungeonRun, 'maxFloors' | 'seam' | 'player' | 'dig'>, depth: number): string {
   const cart = r.dig?.cave === true && isCartDepth(depth, r.maxFloors);
   const news = depthNews(r, depth);
-  if (!cart) return news ?? `${mineDepthLook(depth).name}: more ore, tougher monsters`;
+  if (!cart) return news ?? `${mineDepthLook(depth).name}: more ore, rarer insects`;
   return news ? `${news}. A cart takes your bag up` : `${mineDepthLook(depth).name}: an ore cart to send your bag up`;
 }
 
 /** What a depth has of its own; null = nothing special. */
 function depthNews(r: Pick<DungeonRun, 'seam' | 'player'>, depth: number): string | null {
   const name = mineDepthLook(depth).name;
-  if (isHollowDepth(depth)) return `${name}: no monsters, an old miners' chest`;
-  if (depth % CAVE_GUARDIAN_EVERY === 0) return `${name}: a warden guards the ladder`;
+  if (isHollowDepth(depth)) return `${name}: an old miners' chest`;
+  if (depth % CAVE_GUARDIAN_EVERY === 0) return `${name}: a great stone on the ladder`;
   if (r.seam?.depth === depth) return `${name}: today's rich seam`;
   const band = deepBandAt(depth);
   if (band && band.from === depth) return `${name}: stone can hold ${band.block}`;

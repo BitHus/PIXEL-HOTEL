@@ -149,8 +149,8 @@ export function createPublicNameCard(d: PublicNameCardDeps): PublicNameCard {
     form.append(field, msg, buttons);
     box.append(
       el('h2', 'panel-title plate', 'Your public name'),
-      el('p', 'panel-note', 'Other players see this name over your head and use it to visit your room. 3 to 16 letters (A to Z), digits or spaces.'),
-      el('p', 'panel-note', 'Never use your real name. You choose it once: it cannot be changed later.'),
+      el('p', 'panel-note', 'Players see this name and use it to visit your room. Use 3–16 letters (A–Z), digits or spaces.'),
+      el('p', 'panel-note', 'Never use your real name. You can’t change this name later.'),
       form,
     );
     s.append(box);

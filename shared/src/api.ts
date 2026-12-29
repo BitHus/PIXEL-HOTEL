@@ -523,6 +523,8 @@ export interface GameAPI extends RealmGameAPI {
   needsNewPlayer(): Promise<boolean>;
   /** Starts the game with the chosen name, look and room shapes. False = not allowed. */
   createPlayer(choice: NewPlayerChoice): Promise<boolean>;
+  /** The player takes another name (playerName.ts; the tavern called after the old one follows). Null = not allowed or the same. */
+  renamePlayer(name: string): Promise<Player | null>;
   // ---------- Step 7: catalog, rooms ----------
   /** Walk behind the bar (the staff spot, where orders are carried from). Null = no way there. */
   serve(uid: number): Promise<ServeResult | null>;

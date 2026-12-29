@@ -409,9 +409,9 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     need: () => {
       const cards = counterCards();
       const free = cards.find(c => c.dish === null);
-      if (!free) return { line: hatchIds().some(isCounter) ? 'Every slot is taken. Tap a slot to take it back.' : 'Every slot is taken. Hoop & Stave on the castle square sells a second counter for your bar.' };
+      if (!free) return { line: hatchIds().some(isCounter) ? 'All slots are taken. Tap a dish to take it back.' : 'Counter full. Buy another at Hoop & Stave in Castle Square.' };
       const n = cards.map(c => c.dish === null ? slotAt('stash', c.pieceUid, c.slot) : undefined).find(x => x !== undefined);
-      return n ? { line: `${n.name}. ${n.line}.`, label: n.label, run: () => n.run() } : { line: 'No cooked dish in your bag. Cook one at the stove and take it.' };
+      return n ? { line: `${n.name}. ${n.line}.`, label: n.label, run: () => n.run() } : { line: 'Cook a dish at the stove and collect it first.' };
     },
     extra: () => (stashView(hatchIds(), store.view.stash, store.view.lastLoaded, store.inv.materials).canRefill ? { label: 'Refill all', run: refillStash } : null),
     anchor: () => (counter === null ? null : h.stationAt?.(counter) ?? null),
@@ -666,7 +666,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     },
     openTaps(uid, slot) {
       const uids = standUids();
-      if (uids.length === 0) return toast('There is no tap stand on your bar. Buy one in the catalog (Tavern) and put it on the bar.');
+      if (uids.length === 0) return toast('Place a tap stand on the bar. Hoop & Stave sells them in Castle Square.');
       const cards = cardsOf(uids);
       // Not from a tap in the room: the stand that can use something from the bag, else one with an empty tap.
       tapStand = uid !== undefined && uids.includes(uid) ? uid : (cards.find((c) => c.options.length > 0) ?? cards.find((c) => c.drink === null) ?? cards[0]!).standUid;
@@ -683,7 +683,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     },
     openStash(dish, uid) {
       const uids = hatchIds();
-      if (uids.length === 0) return toast('There is no food counter in your tavern. Place one (Bag or Catalog, Tavern) to serve dishes.');
+      if (uids.length === 0) return toast('Place a food counter on the bar. Buy one at Hoop & Stave in Castle Square.');
       const can = (u: number): boolean => Object.keys(store.inv.materials).some(id => fits(u, id));
       const at = uid !== undefined && uids.includes(uid) ? uid
         : (dish && uids.find(u => fits(u, dish))) || uids.find(u => wantedDish(u)) || uids.find(can) || uids.find(u => counterCards(u).some(c => c.dish === null)) || uids[0]!;

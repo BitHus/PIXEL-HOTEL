@@ -873,7 +873,7 @@ class Audio3d {
     tinks.type = 'button';
     tinks.className = 'btn small';
     const tinkLabel = (): void => {
-      tinks.textContent = p.gemTink ? 'Gem tinks: on' : 'Gem tinks: off';
+      tinks.textContent = p.gemTink ? 'Gem sounds on' : 'Gem sounds off';
     };
     tinkLabel();
     tinks.addEventListener('click', () => {

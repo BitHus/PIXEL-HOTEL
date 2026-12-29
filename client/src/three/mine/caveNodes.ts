@@ -2,11 +2,14 @@
 // geometry (mineRocks.ts, after the owner's sheet: one geometry per kind and state, baked vertex colours, so one InstancedMesh per kind), the RIM boxes (the dark low lip of the bedrock round the floor, merged per chunk with room/mergeStatic.ts)
 // and the LADDER (a dark hole, a wooden ladder top, a soft light). Draws only: no rules, no state.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CRYSTAL_VIOLET, type MineBlockId } from '@pixel-hotel/shared';
 import { hex, mat } from '../kit.ts';
 import { mergeInto } from '../room/mergeStatic.ts';
 import type { MineBandLook } from './mineBand.ts';
-import { isSizedOre, oreCrumb, oreParts, rockParts, SHEET_PX, wallLumps, wallRib, type NodeState, type RockPart, type RockSize } from './mineRocks.ts';
+import { cracksOver, isSizedOre, oreCrumb, oreParts, rockParts, SHEET_PX, wallLumps, wallRib, type NodeState, type RockPart, type RockSize } from './mineRocks.ts';
+import { ORE_NETS } from './oreNets.ts';
+import { readNet } from '../models/smallNet.ts';
 import { mist, patchMaterial } from './mineMist3d.ts';
 
 /** Kinds that are plain rock or clods (no ore on them). */
@@ -71,6 +74,35 @@ function paint(parts: readonly RockPart[], tones: (tone: string) => Tones, glow:
   return g;
 }
 
+/** 29 Dec: how wide an ore model stands in a size (units; its height goes along, nothing is stretched). A heart keeps the cut gem of the owner's sheet. */
+const NET_WIDE: Readonly<Record<RockSize, number>> = { small: 0.66, normal: 0.92, big: 1.11, heart: 0 };
+
+/** The owner's ore models (art-src/blender/pack_small.py) as a node: their own colours with a hint of the band in the rock, their ore shining. */
+function netNode(kind: string, host: THREE.Color, state: NodeState, size: RockSize): THREE.BufferGeometry | null {
+  const wide = NET_WIDE[size];
+  const net = ORE_NETS[state === 2 ? `${kind}:broken` : kind];
+  const whole = ORE_NETS[kind];
+  if (!net || !whole || !wide) return null;
+  const k = wide / (whole.box[3]! - whole.box[0]!);
+  const { pos, col, ore } = readNet(net);
+  const c = new THREE.Color();
+  const shine = new Float32Array(ore.length);
+  for (let i = 0; i < pos.length; i++) pos[i] = pos[i]! * k;
+  ore.forEach((o, i) => {
+    if (o) shine[i] = GLOW[kind] ?? 0;
+    else c.fromArray(col, i * 3).lerp(host, 0.1).toArray(col, i * 3);
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setAttribute('aGlow', new THREE.BufferAttribute(shine, 1));
+  g.computeVertexNormals();
+  if (state !== 1) return g;
+  const at = (i: number) => [pos[i * 3]! * SHEET_PX, pos[i * 3 + 1]! * SHEET_PX, pos[i * 3 + 2]! * SHEET_PX] as const;
+  const tris = Array.from({ length: pos.length / 9 }, (_, t) => [at(t * 3), at(t * 3 + 1), at(t * 3 + 2)] as const);
+  return mergeGeometries([g, paint(cracksOver(tris, whole.box[4]! * k * SHEET_PX), () => TONES.crack!, 0)]);
+}
+
 const geos = new Map<string, THREE.BufferGeometry>();
 
 /** The geometry of a node kind in a band and a state (cached; true size, floor at y 0, front to +z): the sheet's rock, with a hint of the band's own colour. */
@@ -78,6 +110,11 @@ export function nodeGeometry(kind: MineBlockId, band: MineBandLook, state: NodeS
   const key = `${kind}|${band.id}|${state}|${size}`;
   let g = geos.get(key);
   if (g) return g;
+  const model = netNode(kind, new THREE.Color(hex(band.host.base)), state, isSizedOre(kind) ? size : 'normal'); // the geode and the clod know one size
+  if (model) {
+    geos.set(key, model);
+    return model;
+  }
   const own = 0.1; // a hint of the band, not its brown
   const host = [band.host.dark, band.host.base, band.host.light];
   const body = (BODY[kind] ?? ROCK).map((t, i) => `#${new THREE.Color(t).lerp(new THREE.Color(hex(host[i]!)), own).getHexString()}`) as unknown as Tones;
