@@ -28,7 +28,7 @@ function stall({ bakeStall, bakedSolid, bakedGlow }: StallKit, id: (typeof STALL
 }
 
 /** The beach has no list: the small buildings it exports as (parent, x, z, snow). An older tree may lack some. */
-const BEACH = ['nellaStall', 'fishStall', 'netRack', 'smokeHut', 'boathouse', 'keeperCottage'] as const;
+const BEACH = ['nellaStall', 'netRack', 'smokeHut', 'boathouse', 'keeperCottage'] as const;
 
 interface Entry { id: string; group: string; make: () => THREE.Object3D }
 async function entries(): Promise<Entry[]> {

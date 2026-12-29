@@ -18,7 +18,7 @@ import { GOLD_MODELS } from './models/gold.ts';
 import { CHUNKY_MODELS } from './models/chunky.ts';
 import { CHUNKY2_MODELS } from './models/chunky2.ts';
 import { CHUNKY3_MODELS } from './models/chunky3.ts';
-import { CHUNKY4_MODELS } from './models/chunky4.ts';
+import { CHUNKY4_MODELS, MOUNTED_FISH } from './models/chunky4.ts';
 import { MIDWINTER_MODELS } from './models/midwinter.ts';
 import { CHUNKY5_MODELS } from './models/chunky5.ts';
 import { TROPHY_MODELS } from './models/trophies.ts';
@@ -45,6 +45,7 @@ import { STATION_MODELS } from './models/stations.ts';
 import { SHOP_CRAFT_MODELS, SHOP_SURFACES } from './models/shopCraft.ts';
 import { SHOP_CRAFT_MODELS_2 } from './models/shopCraft2.ts';
 import { pageSearch } from '../api/pageQuery.ts';
+import { fishLate } from './fx/fishModels3d.ts';
 import { loadPlaygroundFurniture, PLAYGROUND_FURNITURE, playgroundLate } from './models/playgroundFurniture.ts';
 import { loadShowpiece, SHOWPIECE_MODELS, showpieceLate } from './models/showpieces.ts';
 
@@ -102,6 +103,9 @@ function modelOfType(typeId: string): string | undefined {
   }
 }
 
+/** The wall's fish is still a stand-in (fx/fishModels3d.ts; asking for the model fetches it). */
+export const mountedLate = (typeId: string): boolean => typeId === 'mounted_fish' && fishLate(MOUNTED_FISH);
+
 /** The template key of a furniture model and what builds it (footprint in world px, as in the data). */
 function recipe(typeId: string, wPx: number, dPx: number): { key: string; build: (raw: THREE.Group) => void } {
   const w = wPx / U;
@@ -114,7 +118,7 @@ function recipe(typeId: string, wPx: number, dPx: number): { key: string; build:
     if (typeof document === 'undefined') throw new Error(`${typeId}: await loadPlaygroundFurniture() first`); // tests and tools: never check the stand-in
     loadPlaygroundFurniture().catch(() => undefined);
   }
-  const showLate = showpieceLate(typeId);
+  const showLate = showpieceLate(typeId) || mountedLate(typeId);
   if (showLate && typeof document !== 'undefined') loadShowpiece(typeId).catch(() => undefined);
   const tint = !HAND_MADE[typeId] && hand ? tintOfType(typeId) : undefined; // only reused models (modelOf) are tinted
   return { key: `${typeId}:${wPx}x${dPx}${late || showLate ? ':late' : ''}`, build: (raw) => {
