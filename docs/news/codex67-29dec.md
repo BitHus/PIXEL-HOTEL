@@ -1,0 +1,1 @@
+- The rod offer no longer shifts your bar, the Watcher's cloak falls flat, and the new label no longer covers big stack numbers.

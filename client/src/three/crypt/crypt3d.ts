@@ -970,7 +970,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           break;
         // D17 CRYPT 3: his armour clatters off (a stagger: hit him now), his phase moves are named, a trap fires.
         case 'boss_phase':
-          bossFx.drop(mobs.modelOf(e.enemyId), e.pieces, prefersReducedMotion());
+          bossFx.drop(mobs.modelOf(e.enemyId), e.pieces, prefersReducedMotion(), r.map.rooms.at(-1));
           hud.float(e.phase === 2 ? bossLookOf(r).crack : bossLookOf(r).fallen, 'xp', enemyPoint(e.enemyId));
           hud.bossHint(bossLookOf(r).hints[e.phase - 2]!);
           h.sfx?.('break', 0.2);

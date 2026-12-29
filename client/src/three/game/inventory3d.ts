@@ -131,6 +131,11 @@ export function hotbarToolTaps() {
  */
 export const barTakesHand = (chosen: boolean, tool: string | null, stack: string | null): boolean => chosen || (tool === null && stack === null);
 
+/** A Hold offer may add a shortcut only in a gap left after painting the other tools. */
+export function canAddShortcut(rendered: readonly ({ id: string } | null)[], id: string): boolean {
+  return rendered.includes(null) && !rendered.some(entry => entry?.id === id);
+}
+
 /** The slot a new stack may push off a full bar: the last filled one that does not hold what is in the hand. Pure. */
 export function slotToGive(hotbar: readonly (string | null)[], held: string | null): number | null {
   for (let i = hotbar.length - 1; i >= 0; i--) if (hotbar[i] && hotbar[i] !== held) return i;
@@ -898,7 +903,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       const e = find();
       if (!e || !handTool(e.id)) return false;
       if (toolHeld === toolKey(e.id)) return true;
-      if (![...toolAt.values()].includes(toolKey(e.id))) setQuick(e.id); // in a free slot, if there is one
+      if (canAddShortcut(rendered, e.id)) setQuick(e.id);
       grip(e);
       drawer.refresh(stacks);
       return true;
