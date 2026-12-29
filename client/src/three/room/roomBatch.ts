@@ -5,6 +5,11 @@
 // Without WEBGL_multi_draw three.js draws the parts one by one: same picture, the old number of calls.
 import * as THREE from 'three';
 import { SHADOW_ONLY_LAYER } from './mergeStatic.ts';
+import { cutOut, tileLists } from './tiles.ts';
+
+/** A part of this many triangles or more is drawn tile by tile (ROOM_TILE units), so the camera can leave out what it does not see of a long wall or a floor. */
+const SPLIT_MIN_TRIS = 400;
+const ROOM_TILE = 2;
 
 const ghosts = new Map<THREE.Side, THREE.Material>();
 function ghost(side: THREE.Side): THREE.Material {
@@ -19,6 +24,8 @@ interface Part {
   batch: THREE.BatchedMesh;
   id: number;
   geo: number;
+  /** Set when this is one tile of the original: its triangles there (tiles.ts). */
+  cut: number[] | null;
   /** The version of the original's corners (a yielding shelf folds its own away in place). */
   version: number;
   tris: number;
@@ -80,7 +87,11 @@ export class RoomBatch extends THREE.Group {
       const proxy = first.userData.shadowProxy === true;
       const verts = list.reduce((n, m) => n + m.geometry.attributes.position!.count, 0);
       const index = list.reduce((n, m) => n + (m.geometry.index?.count ?? 0), 0);
-      const batch = new THREE.BatchedMesh(list.length, verts, index, mat);
+      const cuts = list.map((m): (number[] | null)[] => {
+        const pos = m.geometry.attributes.position as THREE.BufferAttribute;
+        return proxy || m.geometry.index || pos.count / 3 < SPLIT_MIN_TRIS ? [null] : tileLists(pos, ROOM_TILE);
+      });
+      const batch = new THREE.BatchedMesh(cuts.reduce((n, k) => n + k.length, 0), verts, index, mat);
       batch.sortObjects = false;
       batch.perObjectFrustumCulled = !proxy; // the sun's box holds the whole room
       batch.frustumCulled = false;
@@ -91,13 +102,19 @@ export class RoomBatch extends THREE.Group {
         batch.layers.set(SHADOW_ONLY_LAYER);
       }
       batch.raycast = () => {};
-      for (const src of list) {
-        const geo = batch.addGeometry(src.geometry);
-        const id = batch.addInstance(geo);
-        batch.setVisibleAt(id, false);
-        this.parts.push({ src, mat, batch, id, geo, version: (src.geometry.attributes.position as THREE.BufferAttribute).version, tris: (src.geometry.index ?? src.geometry.attributes.position!).count / 3, shown: false, at: new THREE.Matrix4().set(...(new Array(16).fill(NaN) as Parameters<THREE.Matrix4['set']>)) });
+      list.forEach((src, i) => {
+        const version = (src.geometry.attributes.position as THREE.BufferAttribute).version;
+        for (const cut of cuts[i]!) {
+          const g = cut ? cutOut(src.geometry, cut) : src.geometry;
+          const geo = batch.addGeometry(g);
+          if (cut) g.dispose();
+          const id = batch.addInstance(geo);
+          batch.setVisibleAt(id, false);
+          const tris = cut ? cut.length : (src.geometry.index ?? src.geometry.attributes.position!).count / 3;
+          this.parts.push({ src, mat, batch, id, geo, cut, version, tris, shown: false, at: new THREE.Matrix4().set(...(new Array(16).fill(NaN) as Parameters<THREE.Matrix4['set']>)) });
+        }
         src.material = ghost(mat.side);
-      }
+      });
       this.add(batch);
     }
   }
@@ -121,7 +138,9 @@ export class RoomBatch extends THREE.Group {
       const v = (p.src.geometry.attributes.position as THREE.BufferAttribute).version;
       if (v !== p.version) {
         p.version = v;
-        p.batch.setGeometryAt(p.geo, p.src.geometry);
+        const g = p.cut ? cutOut(p.src.geometry, p.cut) : p.src.geometry;
+        p.batch.setGeometryAt(p.geo, g);
+        if (p.cut) g.dispose();
       }
       p.src.updateWorldMatrix(true, false);
       m4.multiplyMatrices(inv, p.src.matrixWorld);

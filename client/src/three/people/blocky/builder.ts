@@ -8,6 +8,7 @@ import type { PaletteName } from '@pixel-hotel/shared';
 import { hex } from '../../kit.ts';
 import { BLOCKY_MATS, detailMats } from './rim.ts';
 import type { DetailName } from '../rugged/detail.ts';
+import { coarser } from './coarser.ts';
 import { bakeDetail } from '../rugged/fast.ts';
 import { fxClock } from './rarityFx.ts';
 import { BONE_INDEX, BONES, type BoneName, type MatKind } from '../rig3d.ts';
@@ -177,6 +178,16 @@ function bonesAt(P: Proportions): THREE.Vector3[] {
   return at;
 }
 
+/** The cells of a crowd doll's coarser cut (units; a guest is about 35 px high, so 0.04 is 1 px of it). */
+const COARSER = [0.02, 0.03, 0.04, 0.05, 0.06] as const;
+/** The largest loose bit (a buckle, a toggle, a bow) such a doll may lose. */
+const LOOSE_BIT = 0.2;
+/** The longest side of a piece. */
+function sizeOf(g: THREE.BufferGeometry): number {
+  if (!g.boundingBox) g.computeBoundingBox();
+  const { min, max } = g.boundingBox!;
+  return Math.max(max.x - min.x, max.y - min.y, max.z - min.z);
+}
 const e = new THREE.Euler();
 const q = new THREE.Quaternion();
 const one = new THREE.Vector3(1, 1, 1);
@@ -227,7 +238,7 @@ export class BlockyBuilder {
    *  others as they are. `key` = the piece and every colour it is drawn in; what it takes from the slots before it is added here. */
   part(key: string, draw: () => void): void {
     if (!this.P.detail) return draw();
-    const full = `${this.P.id}|${this.lean}|${this.tuck}|${this.hemFront}|${this.belted}|${this.bootTop}|${[...this.skin].join('.')}|${key}`;
+    const full = `${this.P.id}|${this.lean}|${this.tuck}|${this.hemFront}|${this.belted}|${this.bootTop}|${this.heelCloth}|${[...this.skin].join('.')}|${key}`;
     const slot = SLOTS.acquire(full, () => {
       const from = this.pieces.length;
       draw();
@@ -308,11 +319,24 @@ export class BlockyBuilder {
   dropSmall(): void {
     const keep = this.pieces.filter((p) => {
       if (!/^(chest|skirt|cape|arm|thigh|shin|hips|foot)/.test(p.bone)) return true;
-      if (!p.geo.boundingBox) p.geo.computeBoundingBox();
-      const b = p.geo.boundingBox!;
-      return Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z) >= 0.07;
+      return sizeOf(p.geo) >= 0.07;
     });
     this.pieces.splice(0, this.pieces.length, ...keep);
+  }
+
+  /** Still over `target`: the clothes are cut coarser step by step (coarser.ts), then their smallest loose bits go. Never the doll's own head, face
+   *  and hands. */
+  coarsenTo(target: number): void {
+    const own = this.pieces.slice();
+    const worn = (p: Piece): boolean => !this.plain.has(p) && p.bone !== 'eyes';
+    for (const cell of COARSER) {
+      if (this.triangles() < target) return;
+      this.pieces.splice(0, this.pieces.length, ...own.map((p) => (worn(p) ? { ...p, geo: coarser(p.geo, cell) } : p)));
+    }
+    for (const p of this.pieces.filter((q) => worn(q) && sizeOf(q.geo) < LOOSE_BIT).sort((a, b) => sizeOf(a.geo) - sizeOf(b.geo))) {
+      if (this.triangles() < target) return;
+      this.pieces.splice(this.pieces.indexOf(p), 1);
+    }
   }
 
   /** Triangles so far. */

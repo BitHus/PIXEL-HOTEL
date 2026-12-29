@@ -128,6 +128,7 @@ function bakeLook(L: Look, P: Proportions): Baked {
     f.lean = lean;
     buildBlocky(f, L);
     if (P.detail && L.town) f.dropSmall();
+    if (P.detail && L.town && lean === LEAN[LEAN.length - 1]) f.coarsenTo(TOWN_DETAIL_TRIS);
     if (P.detail && (L.town ? f.triangles() < TOWN_DETAIL_TRIS : f.triangles() < DETAIL_MAX_TRIS)) return f.bake();
     if (lean === LEAN[LEAN.length - 1] || f.triangles() < (L.town ? (P.detail ? TOWN_DETAIL_TRIS : TOWN_MAX_TRIS) : lean > 0.65 ? BLOCKY_MAX_TRIS - 10 : BLOCKY_PLAYER_MAX_TRIS - 40)) return f.bake();
   }
