@@ -23,8 +23,7 @@ export const CASTLE_PLACES: Readonly<Record<string, readonly Place[]>> = {
   'castle-gate': [{ piece: 'poort', x: 24, z: -0.35 }],
   'castle-east': [{ piece: 'muur_oost', x: 0, z: -0.5 }, { piece: 'toren', x: 49.6, z: -0.6, turn: 0.8 }],
   'castle-keep': [{ piece: 'burcht', x: 24.77, z: -6.9 }, { piece: 'toren', x: 19.5, z: -9.1, k: 1.12, turn: 0.4 }],
-  'castle-far-west': [{ piece: 'toren_ver', x: -4, z: -16.3 }, { piece: 'toren_ver', x: 12, z: -16.3 }],
-  'castle-far-east': [{ piece: 'muur_achter', x: 0, z: -16.3 }, { piece: 'toren_ver', x: 36, z: -16.3 }, { piece: 'toren_ver', x: 52, z: -16.3 }],
+  'castle-far': [{ piece: 'muur_achter', x: 0, z: -16.3 }, ...[-4, 12, 36, 52].map((x) => ({ piece: 'toren_ver', x, z: -16.3 }) as const)],
 };
 /** What is left standing while the castle is sunk: the low whole wall with the round feet of the towers. */
 const FOOT: Place = { piece: 'voet', x: 0, z: -0.5 };

@@ -10,7 +10,7 @@ from mathutils import Vector
 SRC, OUT, *REST = sys.argv[sys.argv.index('--') + 1:]
 SIZE = int(REST[0]) if REST else 2048
 # name: height in cells, triangles it may cost
-PARTS = {'poort': (7.0, 2600), 'burcht': (11.8, 2800), 'toren': (7.4, 1000), 'toren_ver': (6.4, 260)}   # toren_ver = the far one, on the second wall
+PARTS = {'poort': (7.0, 2450), 'burcht': (11.8, 2650), 'toren': (7.4, 920), 'toren_ver': (6.4, 260)}   # toren_ver = the far one, on the second wall
 BAY, STRIP_PX, STRIP_H, REPS = 1.61, 578, 273, 3   # one bay of the wall in cells; the strip in pixels; how often it lies across the picture
 WALL_V = REPS and (STRIP_H / (STRIP_PX * REPS))     # the wall's share of the picture's height
 bpy.ops.wm.read_factory_settings(use_empty=True)
