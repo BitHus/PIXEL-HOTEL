@@ -1,1 +1,0 @@
-- 29 Dec (local). The castle and the town walls are new: rounded stones that run on from wall to tower, big arches, a water gate over the canal, two wall towers and slate roofs in steps. Everything joins up from every side.
