@@ -1,4 +1,4 @@
-// PHONE VIEW 20 DEC (tester 20 Dec #9): the garden arch (the kitchen's way out to your land) carries a sprout sign and two lit lanterns,
+// PHONE VIEW 20 DEC (tester 20 Dec #9): the garden arch (the kitchen's way out to your land) carries two lit lanterns,
 // inside the door's own width and close to the wall, so it reads as the way out without any HUD text.
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
@@ -8,7 +8,7 @@ describe('landSign', () => {
   const w = 2;
   const H = DOOR_H - 0.45;
   const g = new THREE.Group();
-  landSign(g, w, H);
+  landSign(g, w);
   g.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(g);
 
@@ -20,7 +20,7 @@ describe('landSign', () => {
     expect(box.max.y).toBeLessThanOrEqual(H + (w / 2 - 0.12) + 1e-6);
   });
 
-  it('lights the two lantern glasses with ONE material (one draw call); the light behind the sign stands in the arch', () => {
+  it('lights the two lantern glasses with ONE material ', () => {
     const lit: THREE.Mesh[] = [];
     const glowing = new Set<THREE.Material>();
     g.traverse((o) => {
