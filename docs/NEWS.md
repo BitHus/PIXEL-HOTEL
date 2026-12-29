@@ -1,3 +1,4 @@
+- The fishmonger by the park pond has a real stall now: a striped cloth, fish on ice, a weighing scale and a gull asleep on the post. Every fish on it is one from your own fish book.
 - 29 Dec (local). The fishmonger by the pond in the park buys your fish (bigger and rarer pays more) and sells three kinds of bait.
 - 29 Dec (local). A merrow scale comes up with your fish now and then: the fishmonger trades them for fishing clothes and a better rod. And about one catch in a thousand brings up the Drowned Star.
 - 29 Dec (local). The crypt has new things in it: a stone coffin with its lid ajar, a headless knight, pillars with ivy and roses, glowing crystals, candles, bone heaps, painted urns, an old cage and a giant mushroom. At home the skull lamp is now a heap of bones with a red candle, and the horned skull stands on a pillar's head.
