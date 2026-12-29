@@ -1,3 +1,4 @@
+- 30 Dec (local). Aged drinks show their age in the metal of the mug or cup: bronze for aged, silver for vintage, gold for reserve; porridge and smoked dace have a better picture.
 - 29 Dec (local). Open Furniture sets in the Workshop to preview each piece and see what you still need.
 - 29 Dec (local). A new thing in the bag wears a small gold dot in the corner; the word no longer lies over the picture.
 - 29 Dec (local). Beer comes in a real tankard: iron bands and thick foam over the rim, for all twelve beers; ciders and warm drinks come in a wooden mug with a big window. Thirteen more stews and fish dishes have a clear picture of their own.
