@@ -1,3 +1,6 @@
+- 29 Dec (local). Open Furniture sets in the Workshop to preview each piece and see what you still need.
+- 29 Dec (local). A new thing in the bag wears a small gold dot in the corner; the word no longer lies over the picture.
+- 29 Dec (local). Beer comes in a real tankard: iron bands and thick foam over the rim, for all twelve beers; ciders and warm drinks come in a wooden mug with a big window. Thirteen more stews and fish dishes have a clear picture of their own.
 - 29 Dec (local). A new thing in the bag wears a small gold dot in the corner; the word no longer lies over the picture.
 - 29 Dec (local). Beer comes in a real tankard: iron bands and thick foam over the rim, for all eighteen beers and ciders. Thirteen more stews and fish dishes have a clear picture of their own.
 - 29 Dec (local). The Grand Hotel is new: a tall timbered house beside the castle gate, its doors open on a warm hall, with a striped awning, lanterns, flags and a guest's luggage. In midwinter snow lies on its roofs.
