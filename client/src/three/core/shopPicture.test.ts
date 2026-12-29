@@ -17,11 +17,11 @@ describe('the picture over a seller', () => {
     });
     expect(new Set(urls).size).toBe(urls.length);
   });
-  it('a stall that names its goods shows one of them', () => {
+  it('a stall that names its goods shows one of them, or a picture made for its bubble', () => {
     for (const s of STALLS) {
       const ware = SELLER_WARES[s.id];
       const ids = getStall(s.id)!.sells.flatMap((x) => ('ids' in x && x.kind === 'furniture' ? (x.ids ?? []) : [])) as string[];
-      if (ids.length) expect(ids, s.id).toContain(ware);
+      if (ids.length && !ware.startsWith('own:')) expect(ids, s.id).toContain(ware);
     }
   });
   it('the disc grows with the picture and is never smaller than it was', () => {

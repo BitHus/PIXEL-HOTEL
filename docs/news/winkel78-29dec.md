@@ -1,0 +1,1 @@
+- 29 Dec (local). Four pictures over the sellers are redrawn, big and clear: a table with a mug, a seedling in a pot, an anvil with a hot bar and a parcel with a red bow.
