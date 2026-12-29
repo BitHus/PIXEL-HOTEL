@@ -67,11 +67,13 @@ export function createGameMenu(ui: HTMLElement, panels: Panels): GameMenu {
   fullscreen.type = 'button';
   const notice = el('div', 'gm3d-opt-hint');
   notice.setAttribute('role', 'status');
-  head.append(backBtn, title, fullscreen, x);
+  const controls = el('div', 'gm3d-controls');
+  controls.append(backBtn, title, fullscreen, x);
+  head.append(controls, notice);
   const flags = el('div', 'gm3d-flags');
   const grid = el('div', 'gm3d-grid');
   const settings = el('div', 'gm3d-settings');
-  box.append(head, notice, flags, grid, settings);
+  box.append(head, flags, grid, settings);
 
   // The fullscreen display mode also matches a normal tab after requestFullscreen().
   const entry = () => fullscreenEntry({

@@ -10,7 +10,8 @@
 // A missing part id is never silently swapped: blockyPartsMissing() lists it and the figure warns once.
 // WIRED IN (30 Nov, Q13): character.ts uses it behind BLOCKY_CHARACTERS (blocky/flag.ts; false = the old Blender body).
 import * as THREE from 'three';
-import { fixedColors, lookKey, type Look } from '../look3d.ts';
+import { START_LOOK } from '@pixel-hotel/shared';
+import { fixedColors, lookKey, lookOf, type Look } from '../look3d.ts';
 import { BlockyBuilder } from './builder.ts';
 import { buildHands, buildHead } from './body.ts';
 import { BOTTOMS, buildShoes, buildWaistApron, OUTER, TOPS } from './clothes.ts';
@@ -161,6 +162,12 @@ export function acquireBlockyFigure(L: Look, P: Proportions = BLOCKY): Baked & {
 
 /** This look is baked already: a figure of it costs nothing to make. */
 export const blockyFigureReady = (L: Look, P: Proportions = BLOCKY): boolean => cache.has(bakeKey(L, P));
+
+let fallback: Baked | null = null;
+/** One visible doll on the same bones, independent of the failing outfit and detail textures. */
+export function blockyFallback(): Baked {
+  return fallback ??= bakeLook(lookOf(START_LOOK), { ...BLOCKY, detail: false });
+}
 
 let standIn: Baked | null = null;
 /** What a figure is while its look waits to be built (figureQueue.ts): it draws nothing, but it is as big as a doll (culling) and has a

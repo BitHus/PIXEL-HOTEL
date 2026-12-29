@@ -8,6 +8,7 @@ import { ITEM_SETS } from '@pixel-hotel/shared';
 import { mat } from '../kit.ts';
 import { brass, fire, glow as lamp, type Build } from './common.ts';
 import type { LiveRecipe } from './rareFinds.ts';
+import { retryDownload } from './retryDownload.ts';
 
 const FILES: Readonly<Record<string, () => Promise<string>>> = {
   stone_dragon: () => import('../../assets/models/dragon-statue.glb?url').then((m) => m.default),
@@ -43,8 +44,10 @@ export function loadShowpiece(id: string): Promise<void> {
   if (!file || !showpieceLate(id)) return Promise.resolve();
   let p = coming.get(key);
   if (!p) {
-    p = Promise.all([import('three/addons/loaders/GLTFLoader.js'), file()])
-      .then(([{ GLTFLoader }, url]) => new GLTFLoader().loadAsync(url))
+    p = retryDownload(async () => {
+      const [{ GLTFLoader }, url] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), file()]);
+      return new GLTFLoader().loadAsync(url);
+    })
       .then((gltf) => {
         for (const p of rack?.pieces ?? [id]) SHOWPIECE_MODELS[p] = rack ? rackBuild(gltf.scene, p) : buildOf(gltf.scene, p);
         for (const then of told) then();
