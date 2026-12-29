@@ -167,8 +167,9 @@ export const OUTER: Record<string, Outer> = {
   fur_mantle: (f, a, b) => {
     const h = f.P.torsoH;
     cape(f, { up: 0.2, out: 0.12, back: 0.12, folds: 4, depth: 0.035, arc: 1.25, c: b, lining: 'walnut', trim: a, trimH: 0.05 });
-    const rx = f.P.headW / 2 + 0.16;
-    const rz = f.P.headD / 2 + 0.11;
+    // wider than the head, and past the shoulders of a doll whose head is small
+    const rx = Math.max(f.P.headW / 2 + 0.16, f.P.armX + 0.21);
+    const rz = Math.max(f.P.headD / 2 + 0.11, f.P.torsoD / 2 + 0.2);
     const y = h - 0.05;
     const tuft = (th: number): { dy: number } => ({ dy: -0.03 * Math.max(0, Math.cos(th * 11)) });
     const r: Ring[] = [

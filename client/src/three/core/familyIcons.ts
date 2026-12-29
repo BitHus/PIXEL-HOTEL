@@ -204,6 +204,9 @@ const LISTED: readonly string[] = [
   'tallow_lantern', 'wardens_cowl', 'ashcloth_wraps', 'hollow_mask', 'vigil_cloak',
   // THE HEARTHKEEPER SET (27 Dec): the gifts of levels 30, 55, 80 and 100
   'hearthkeeper_boots', 'hearthkeeper_shirt', 'hearthkeeper_hat', 'hearthkeeper_mantle',
+  // THE RUGGED OUTFITS (29 Dec, SAVE 85): Long Road, Tidewatch, Sellsword, High Feast, Market Day
+  'roadworn_jerkin', 'roadworn_trousers', 'roadworn_boots', 'roadworn_cloak', 'tidewatch_net', 'tidewatch_hat', 'tidewatch_coat', 'sellsword_gambeson', 'sellsword_helm', 'sellsword_surcoat',
+  'feast_hose', 'feast_boots', 'feast_beret', 'feast_doublet', 'feast_mantle', 'marketday_dress', 'marketday_apron', 'marketday_kerchief',
   // LEARNING RECIPES R4 (24 Dec): five ingredients, eight drinks with their cask tiers, twelve dishes (bake: icon-bake.mjs --ids=...)
   'hop_cone', 'river_mint', 'sea_kelp', 'cave_salt', 'wild_honey', 'hedgerow_ale',
   'riverbank_cordial', 'tidewater_sour', 'lampblack_ale', 'golden_hive_ale', 'bramble_hop', 'gravelight_stout',

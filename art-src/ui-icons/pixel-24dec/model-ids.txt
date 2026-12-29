@@ -268,8 +268,13 @@ ember_torch
 eye_patch
 fairy_cap
 farm_barrel
+feast_beret
+feast_boots
+feast_doublet
+feast_hose
 feast_long_bench
 feast_long_table
+feast_mantle
 feast_table
 feast_table_seed
 feather_cap
@@ -488,6 +493,9 @@ market_price_easel
 market_scales
 market_stall
 market_trade_sign
+marketday_apron
+marketday_dress
+marketday_kerchief
 mason_apron
 mason_trowel
 menu_board
@@ -685,6 +693,10 @@ rimed_stone_bricks_seed
 rimed_stone_seed
 ringbearer_hand
 river_mint
+roadworn_boots
+roadworn_cloak
+roadworn_jerkin
+roadworn_trousers
 rock_salt_seed
 rocking_chair
 rod_rack
@@ -720,6 +732,9 @@ sea_kelp
 sea_pebbles
 seaglass_heart
 seed_basket
+sellsword_gambeson
+sellsword_helm
+sellsword_surcoat
 serving_hatch
 shard_obelisk
 shelf
@@ -830,6 +845,9 @@ thorn_mace
 throne_piece
 tide_clock
 tidestone_seed
+tidewatch_coat
+tidewatch_hat
+tidewatch_net
 toadstool_seed
 toasting_fork
 tool_rack

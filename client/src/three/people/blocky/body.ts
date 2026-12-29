@@ -28,12 +28,12 @@ function buildDollFace(f: BlockyBuilder, L: Look): void {
   const D = dollFace(P);
   const k = D.k;
   if (P.detail) [D.eyeW, D.eyeH] = [D.eyeW * 0.86, D.eyeH * 0.9];
-  f.span('head', P.headW, HEAD_BOTTOM, HEAD_BOTTOM + P.headH, P.headD, L.skin[1], 0, 0, { r: P.headR, top: P.headR * 1.05, bot: P.headR * 0.85, s: P.detail ? 4 : P.soft && f.lean === 1 ? 4 : 3 });
+  f.span('head', P.headW, HEAD_BOTTOM, HEAD_BOTTOM + P.headH, P.headD, L.skin[1], 0, 0, { r: P.headR, top: P.headR * 1.05, bot: P.headR * 0.85, s: P.soft && f.lean === 1 ? 4 : 3 });
   const skull = f.pieces[f.pieces.length - 1]!;
   if (P.detail && f.lowHat) skull.geo = withoutCrown(skull.geo, P.headH / 2 - 0.1);
   for (const sx of [-1, 1]) {
     const x = sx * F.eyeX;
-    f.add('eyes', oval(D.eyeW, D.eyeH, P.detail ? 18 : 10), 'ink', x, 0, 0.005);
+    f.add('eyes', oval(D.eyeW, D.eyeH, P.detail && f.lean === 1 ? 18 : 10), 'ink', x, 0, 0.005);
     f.add('eyes', oval(0.028 * k, 0.03 * k, 6), 'white', x - 0.014 * k, 0.026 * k, 0.009);
     f.add('eyesJoy', curve(0.096 * k, -0.04 * k, 0.03 * k, 4), 'ink', x, 0, 0.007);
     const cx = sx * 0.3 * P.headW;
@@ -102,7 +102,7 @@ export function buildHands(f: BlockyBuilder, L: Look): void {
     for (const [bone, side] of [['handL', 1], ['handR', -1]] as const) {
       const r = (y: number, k: number): Ring => ({ y: y * h, rx: k * h * 0.96, rz: k * h, z: 0.003, e: 0.8 });
       shell(f, bone, [r(0.26, 0.3), r(0.12, 0.46), r(-0.2, 0.52), r(-0.5, 0.42), r(-0.68, 0.22), r(-0.72, f.P.detail ? 0 : 0.02)], L.skin[1], { cols: mittenCols(f), turn: 0.5 });
-      f.ball(bone, h * 0.2, L.skin[1], side * h * 0.3, -0.012, h * 0.42, 0.9, 1.2, 1, f.P.detail ? 2 : 1);
+      f.ball(bone, h * 0.2, L.skin[1], side * h * 0.3, -0.012, h * 0.42, 0.9, 1.2, 1, f.P.detail && f.lean === 1 ? 2 : 1);
     }
     return;
   }

@@ -1,20 +1,23 @@
-// The trial body E and its wardrobe (29 Dec): it exists beside the live doll, never instead of it, and keeps to its triangle limit.
+// Doll E (live since SAVE 85) and its wardrobe: real items, within the triangle limit.
 import { describe, expect, it } from 'vitest';
-import { CLOTHING } from '@pixel-hotel/shared';
+import { getClothing } from '@pixel-hotel/shared';
 import { BlockyBuilder } from '../blocky/builder.ts';
 import { blockyFigureOf, blockyStandIn, buildBlocky, DETAIL_MAX_TRIS } from '../blocky/figure.ts';
 import { BLOCKY, DOLLS } from '../blocky/proportions.ts';
 import type { Look } from '../look3d.ts';
-import { OUTFITS, register } from './wardrobe.ts';
+import { ROLE_ONLY } from '../roles3d.ts';
+import { OUTFITS } from './wardrobe.ts';
 
-register();
-describe('trial doll E', () => {
-  it('the live doll stays D, without the detail texture', () => {
-    expect(BLOCKY).toBe(DOLLS.D);
-    expect(DOLLS.D.detail).toBeFalsy();
+describe('doll E', () => {
+  it('is the live doll, with the detail texture', () => {
+    expect(BLOCKY).toBe(DOLLS.E);
+    expect(DOLLS.E.detail).toBe(true);
   });
-  it('no trial piece is in the game data', () => {
-    expect(CLOTHING.filter((c) => c.id.startsWith('rug_'))).toEqual([]);
+  it('every piece of the outfits is a real item; the faces are for townsfolk only', () => {
+    for (const l of Object.values(OUTFITS)) {
+      for (const id of [l.top, l.bottoms, l.shoesStyle, l.outer, l.hat]) if (id) expect(getClothing(id), id).toMatchObject({ pack: false, free: false });
+      if (l.face) expect(ROLE_ONLY.face).toContain(l.face);
+    }
   });
   it.each(Object.keys(OUTFITS))('%s: whole numbers everywhere and within the triangle limit', (n) => {
     const f = new BlockyBuilder(DOLLS.E);
@@ -45,6 +48,9 @@ describe('trial doll E', () => {
     expect(n).toBeLessThan(geo.index!.count / 2);
     expect(geo.groups.reduce((s, g) => s + g.count, 0)).toBe(geo.index!.count);
     expect(geo.groups).toHaveLength(mats.length);
+  });
+  it('the older doll takes every piece too (the switch in flag.ts can go back)', () => {
+    for (const [n, look] of Object.entries(OUTFITS)) expect(blockyFigureOf(look, DOLLS.D).geo.getAttribute('position').count, n).toBeGreaterThan(3000);
   });
   it('the stand-in draws nothing and is as big as a doll', () => {
     const { geo } = blockyStandIn();

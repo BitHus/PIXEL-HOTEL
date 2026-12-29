@@ -4,8 +4,8 @@ import { HAT_IDS, hatBoxes, hatPart } from './hatParts.ts';
 import { EMOTE_KINDS, emotePose } from './emoteAnim.ts';
 
 describe('hats (B2)', () => {
-  it('has 26 unique hats, palette colours, all facings, inside a sane box above the shoulders', () => {
-    expect(new Set(HAT_IDS).size).toBe(26); // MI-15: + the candle crown; M-E: + the glowcap helm
+  it('has 30 unique hats, palette colours, all facings, inside a sane box above the shoulders', () => {
+    expect(new Set(HAT_IDS).size).toBe(30); // SAVE 85: + four of the rugged outfits; MI-15: + the candle crown; M-E: + the glowcap helm
     for (const id of HAT_IDS) {
       for (const f of ['down', 'up', 'right'] as const) {
         const ps = hatBoxes(id, f)!;

@@ -4,19 +4,20 @@
 // rule (owner: "orange hair on tan skin", "white hair on a cream top"): hair vs skin, top vs hair, top vs skin and legs vs top
 // must differ by a minimum OKLab distance, else the next colour of the same list is taken. Pure and seeded by the LOOK itself
 // (not the guest id), so a regular (guestLook(lookSeed)) always looks the same. The player's own look never comes here.
-import { LOOK_COLORS, PALETTE, PALETTE_NAMES, seasonAt, seasonForceFrom, type AvatarLook, type PaletteName } from '@pixel-hotel/shared';
+import { GUEST_LOOK_COLORS, PALETTE, PALETTE_NAMES, seasonAt, seasonForceFrom, type AvatarLook, type PaletteName } from '@pixel-hotel/shared';
 import { pageSearch } from '../../api/pageQuery.ts';
 import { lookOf, type Dye, type Look } from './look3d.ts';
 
+const many = <T>(xs: readonly T[], n: number): T[] => Array.from({ length: n }, () => xs).flat();
 /** Townsfolk wardrobe (clothing.json ids). Weighted by repetition: everyday pieces come up more often.
  *  EI-A1 (owner 7 Dec "rare things must LOOK rare"): NO ultra rare or legendary piece here (the wayfarer cloak and the
  *  flower crown left; guestDress3d.test checks every rank), so what a guest wears never makes a pack piece look common. */
 export const GUEST_WARDROBE = {
   hair: ['short', 'long', 'ponytail', 'buzz', 'braids', 'bob', 'curly', 'mohawk', 'spiky', 'top_knot', 'crown_braid', 'pigtails', 'bowl', 'bowl', 'fluffy', 'side_swept'],
-  top: ['tunic', 'tunic', 'jerkin', 'vest', 'long_sleeve', 't_shirt', 'hoodie', 'smock', 'striped_shirt', 'kirtle', 'doublet', 'patch_coat', 'poncho'],
-  bottoms: ['trousers', 'trousers', 'trousers', 'breeches', 'skirt', 'skirt', 'bell_skirt', 'baggy', 'shorts', 'overalls', 'patched'],
-  hat: ['straw_hat', 'straw_hat', 'wool_cap', 'feather_cap', 'fisher_hat', 'hood_coif', 'peddler_hat', 'sailor_cap', 'plumed_beret'],
-  outer: ['belt', 'belt', 'cloak', 'rope_sash', 'coin_purse'],
+  top: ['tunic', 'tunic', 'jerkin', 'vest', 'long_sleeve', 't_shirt', 'hoodie', 'smock', 'striped_shirt', 'kirtle', 'doublet', 'patch_coat', 'poncho', ...many(['roadworn_jerkin', 'roadworn_jerkin', 'marketday_dress', 'sellsword_gambeson'], 3)],
+  bottoms: ['trousers', 'trousers', 'trousers', 'breeches', 'skirt', 'skirt', 'bell_skirt', 'baggy', 'shorts', 'overalls', 'patched', ...many(['roadworn_trousers', 'roadworn_trousers', 'feast_hose'], 4)],
+  hat: ['straw_hat', 'straw_hat', 'wool_cap', 'feather_cap', 'fisher_hat', 'hood_coif', 'peddler_hat', 'sailor_cap', 'plumed_beret', ...many(['marketday_kerchief', 'tidewatch_hat'], 3)],
+  outer: ['belt', 'belt', 'cloak', 'rope_sash', 'coin_purse', ...many(['roadworn_cloak', 'marketday_apron'], 2)],
 } as const;
 /** About one guest in three wears a hat, one in six an outer piece. */
 export const GUEST3D_HAT_CHANCE = 0.34;
@@ -60,9 +61,9 @@ function pickApart(list: readonly number[], from: number, avoid: [PaletteName, n
 /** Colours fixed against clashes (palette indices, the AvatarLook way). */
 export function unclash(look: AvatarLook): AvatarLook {
   const skin = nameOf(look.skin);
-  const hair = pickApart(LOOK_COLORS.hair, look.hair, [[skin, CLASH.hairSkin]]);
-  const shirt = pickApart(LOOK_COLORS.top, look.shirt, [[nameOf(hair), CLASH.topHair], [skin, CLASH.topSkin]]);
-  const legs = pickApart(LOOK_COLORS.bottoms, look.legs, [[nameOf(shirt), CLASH.legsTop]]);
+  const hair = pickApart(GUEST_LOOK_COLORS.hair, look.hair, [[skin, CLASH.hairSkin]]);
+  const shirt = pickApart(GUEST_LOOK_COLORS.top, look.shirt, [[nameOf(hair), CLASH.topHair], [skin, CLASH.topSkin]]);
+  const legs = pickApart(GUEST_LOOK_COLORS.bottoms, look.legs, [[nameOf(shirt), CLASH.legsTop]]);
   return { ...look, hair, shirt, legs };
 }
 
@@ -141,10 +142,14 @@ export const HAT_DYES: Readonly<Record<string, readonly Dye[]>> = {
   peddler_hat: [['walnut', 'gold'], ['slate', 'silver'], ['forest', 'sand'], ['plum', 'cream']],
   sailor_cap: [['cream', 'forest'], ['silver', 'plum'], ['white', 'walnut']],
   plumed_beret: [['navy', 'gold'], ['forest', 'gold'], ['orchid', 'gold']],
+  marketday_kerchief: [['rust', 'cream'], ['sky', 'white'], ['forest', 'butter'], ['plum', 'rose'], ['silver', 'white']],
+  tidewatch_hat: [['oak', 'tan'], ['forest', 'green'], ['slate', 'steel'], ['walnut', 'oak']],
   tavern_keeper_hat: [['dusk', 'silver'], ['forest', 'gold'], ['oak', 'cream']],
 };
 export const OUTER_DYES: Readonly<Record<string, readonly Dye[]>> = {
   long_scarf: [['navy', 'white'], ['forest', 'butter'], ['gold', 'rust'], ['plum', 'cream'], ['sky', 'white'], ['cream', 'walnut'], ['orange', 'cream']],
+  roadworn_cloak: [['navy', 'gold'], ['forest', 'gold'], ['walnut', 'gold'], ['plum', 'gold'], ['slate', 'gold']],
+  marketday_apron: [['cream', 'white'], ['tan', 'cream'], ['sky', 'white'], ['silver', 'white']],
   cloak: [['navy', 'night'], ['walnut', 'outline'], ['plum', 'night'], ['slate', 'dusk'], ['oak', 'walnut']],
 };
 /** The main dye stands at least this far from the skin, the top and the other dyed piece. */

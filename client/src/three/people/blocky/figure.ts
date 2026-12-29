@@ -19,6 +19,9 @@ import { BACK, buildNewSlots, FACE, HAND, SHOES } from './slots.ts';
 import { BLOCKY, faceLines, type Proportions } from './proportions.ts';
 import { RefLru } from './refLru.ts';
 import { detailMats } from './rim.ts';
+import { NO_APRON, register } from '../rugged/wardrobe.ts';
+
+register();
 
 export { blockySkinnedFigure } from './builder.ts';
 export { BLOCKY, VARIANTS, faceLines, type Proportions } from './proportions.ts';
@@ -94,7 +97,7 @@ export function buildBlocky(f: BlockyBuilder, L: Look): void {
   if (L.outer && OUTER[L.outer]) {
     const [a, b] = L.outerDye ?? fixedColors(L.outer, ['walnut', 'gold']);
     f.part(`outer ${L.outer} ${a} ${b}`, () => OUTER[L.outer!]!(f, a, b));
-  } else if (L.apron) buildWaistApron(f);
+  } else if (L.apron && !NO_APRON.has(L.top)) buildWaistApron(f);
   // EI-R2: back, hand and face pieces and the set extra (people/blocky/slots.ts).
   buildNewSlots(f, L, (id) => fixedColors(id, ['walnut', 'gold']));
 }
@@ -124,8 +127,9 @@ function bakeLook(L: Look, P: Proportions): Baked {
     const f = new BlockyBuilder(P);
     f.lean = lean;
     buildBlocky(f, L);
-    if (P.detail && f.triangles() < DETAIL_MAX_TRIS) return f.bake();
-    if (lean === LEAN[LEAN.length - 1] || f.triangles() < (L.town ? TOWN_MAX_TRIS : lean > 0.65 ? BLOCKY_MAX_TRIS - 10 : BLOCKY_PLAYER_MAX_TRIS - 40)) return f.bake();
+    if (P.detail && L.town) f.dropSmall();
+    if (P.detail && (L.town ? f.triangles() < TOWN_DETAIL_TRIS : f.triangles() < DETAIL_MAX_TRIS)) return f.bake();
+    if (lean === LEAN[LEAN.length - 1] || f.triangles() < (L.town ? (P.detail ? TOWN_DETAIL_TRIS : TOWN_MAX_TRIS) : lean > 0.65 ? BLOCKY_MAX_TRIS - 10 : BLOCKY_PLAYER_MAX_TRIS - 40)) return f.bake();
   }
   throw new Error('unreachable');
 }
@@ -135,6 +139,8 @@ const LEAN = [1, 0.8, 0.65, 0.5, 0.4] as const;
 /** DOLL 24 DEC: the finest cut of a town doll (Look.town), and the size at which a full outfit is cut coarser still. */
 export const TOWN_LEAN = 0.65;
 export const TOWN_MAX_TRIS = 1450;
+/** The same for doll E: its town dolls pay for the richer clothes with coarser rounds, so the square costs what it did (squareTris.test.ts). */
+export const TOWN_DETAIL_TRIS = 1150;
 
 /** The baked geometry and materials of a look, with one reference taken: call `release()` when the figure goes away. */
 export function acquireBlockyFigure(L: Look, P: Proportions = BLOCKY): Baked & { release: () => void } {

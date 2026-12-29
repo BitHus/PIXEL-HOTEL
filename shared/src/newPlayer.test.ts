@@ -124,8 +124,8 @@ describe('a new player from character creation (step 7b)', () => {
 
   it('only free clothing is selectable at the start', () => {
     expect(selectableClothing('hair').map((c) => c.id)).toEqual(['short', 'long', 'ponytail', 'buzz', 'pigtails', 'bowl', 'fluffy', 'side_swept']);
-    expect(selectableClothing('top').map((c) => c.id)).toEqual(['t_shirt', 'long_sleeve', 'vest', 'smock', 'striped_shirt', 'kirtle', 'doublet', 'tunic']);
-    expect(selectableClothing('bottoms').map((c) => c.id)).toEqual(['trousers', 'shorts', 'skirt', 'patched', 'striped_hose']);
+    expect(selectableClothing('top').map((c) => c.id)).toEqual(['roadworn_jerkin', 't_shirt', 'long_sleeve', 'vest', 'smock', 'striped_shirt', 'kirtle', 'doublet', 'tunic']);
+    expect(selectableClothing('bottoms').map((c) => c.id)).toEqual(['roadworn_trousers', 'trousers', 'shorts', 'skirt', 'patched', 'striped_hose']);
     for (const c of CLOTHING.filter((x) => !x.free && !x.starter)) expect(selectableClothing(c.slot).some((x) => x.id === c.id)).toBe(false);
     // Unlocked later (catalog or dungeon): then it shows.
     expect(selectableClothing('hair', ['mohawk']).map((c) => c.id)).toContain('mohawk');

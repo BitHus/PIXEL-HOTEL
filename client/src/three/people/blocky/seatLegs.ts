@@ -18,9 +18,10 @@ export function seatLegs(rot: Pose['rot'], seated: boolean, style: string | unde
     rot.shinR.y = toe;
     rot.shinL.y = -toe;
   }
+  const apart = Math.max(1, BLOCKY.legW / 0.165); // stouter legs: the crossed slippers lie further apart
   const z = long ? 0.012 : hem ? -0.055 : 0.08;
-  thighL.position.z = blend(thighL.position.z, seated ? (curl ? 0.172 : z) : 0, k);
-  thighR.position.z = blend(thighR.position.z, seated ? (curl ? -0.082 : z) : 0, k);
+  thighL.position.z = blend(thighL.position.z, seated ? (curl ? 0.172 * apart : z) : 0, k);
+  thighR.position.z = blend(thighR.position.z, seated ? (curl ? -0.082 * apart : z) : 0, k);
   thighR.position.x = blend(thighR.position.x, seated && curl ? 0.18 : BLOCKY.legX, k);
   thighL.position.x = -thighR.position.x;
 }

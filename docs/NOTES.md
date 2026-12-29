@@ -22101,3 +22101,10 @@ shared/src/dungeon/duos.ts `pairUp` is the LAST pass over a crypt floor (newRun 
 - See-through dolls (core/avatarXray3d.ts) skip additive materials: painted as a colour they became dark blots (seen in the crypt).
 - A wide cape: character.ts swings it less than a normal cape and folds it (scale z) when seated, so it stays out of the floor and off the chair back.
 - Look: `node e2e/tools/hearthkeeper-27dec.mjs <port> <outdir> --only=turn,walk,sit,dark,card` (closes its own browser after 85 s).
+
+## THE RUGGED OUTFITS + DOLL E LIVE (29 Dec, branch claude/pop62-29dec; SAVE 85)
+- flag.ts BLOCKY_DOLL_VARIANT = 'E'. Five sets (long_road, tidewatch, sellsword, high_feast, market_day), 18 clothing ids; drawn in people/rugged/wardrobe.ts (figure.ts and garmentCharms3d.ts call register()). `isRuggedPiece` keeps them out of the old trophies.
+- Earned by counts the save already had (hats.ts TIDEWATCH_DEEDS / SELLSWORD_DEEDS / FEAST_DEEDS) or bought from Sela; deliverOrder calls grantEarnedHats too. progress3d.ts says once what came in.
+- GUEST_LOOK_COLORS is frozen (a guest picks by place in the list); LOOK_COLORS = that list + the player's new colours at the end.
+- clothingDye.ts recolours bag pictures by tint: the pictures have their own colours since 27 Dec, so palette matching did nothing.
+- A figure that may come in with others passes `soon` (Character, 5th argument): its body is built within the 4 ms a frame of figureQueue.ts.

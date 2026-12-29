@@ -22,6 +22,8 @@
     "slate": ["silver", "slate", "dusk", "night"],
     "dusk": ["slate", "dusk", "night", "ink"],
     "pine": ["forest", "pine", "night", "ink"],
-    "ink": ["night", "ink", "ink", "ink"]
+    "ink": ["night", "ink", "ink", "ink"],
+    "sky": ["cyan", "sky", "navy", "dusk"],
+    "steel": ["silver", "steel", "slate", "dusk"]
   }
 }

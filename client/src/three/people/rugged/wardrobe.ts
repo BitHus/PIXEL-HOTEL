@@ -1,7 +1,7 @@
 // THE RUGGED WARDROBE (29 Dec, owner chose 'poppetje B'): five outfits cut for doll E (Proportions.detail), each of separate pieces: top, bottoms, hat,
-// outer and shoes, so they swap and dye like every other piece. A TRIAL: these ids are not in clothing.json and no save can hold them; the module is
-// loaded only by the dev tools (register()). Main colours come from the Look (topColor, legsColor, outerDye, hatDye); leather, linen and iron
-// have shades of their own.
+// outer and shoes, so they swap and dye like every other piece. Real items since SAVE 85 (clothing.json); the two faces (laugh_lines, old_scar)
+// are for townsfolk only (roles3d.ts ROLE_ONLY). figure.ts calls register(). Main colours come from the Look (topColor, legsColor, outerDye,
+// hatDye); leather, linen and iron have shades of their own.
 import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import type { BlockyBuilder } from '../blocky/builder.ts';
@@ -136,7 +136,9 @@ function cordGeo(pts: readonly Point[], r: number, o: { closed?: boolean; seg: n
 }
 /** A rope along points. */
 function rope(f: F, bone: BoneName, pts: readonly Point[], r = 0.013, hex = ROPE, closed = false, seg = 0, out?: (t: number) => Point): void {
-  f.as('rope', () => tint(f, hex, () => f.add(bone, cordGeo(pts, r, { closed, seg: seg || pts.length * 3, sides: r < 0.014 ? 3 : 4, out }), 'tan', 0, 0, 0)));
+  const n = seg || pts.length * 3;
+  const far = f.lean < 0.7; // a doll of the town, seen small: half the steps
+  f.as('rope', () => tint(f, hex, () => f.add(bone, cordGeo(pts, r, { closed, seg: far ? Math.max(3, Math.ceil(n / 2)) : n, sides: far || r < 0.014 ? 3 : 4, out }), 'tan', 0, 0, 0)));
 }
 /** A strap round a tube of rings between two heights, with a sewn edge. */
 function strap(f: F, bone: BoneName, r: readonly Ring[], y: number, h: number, out: number, hex: string, bone2?: BoneName): Ring[] {
@@ -199,7 +201,7 @@ function openBody(f: F, c: Paint, o: { tex: DetailName; hem?: DetailName; grow: 
   const at = (y: number, sh = 1): Ring => ({ ...ringAt(r0, y), y, sh });
   const r = [{ ...r0[0]!, sh: 0.8 }, { ...r0[1]!, sh: 1 }, at(h * 0.72), at(h * 0.4), at(o.low + 0.04), at(o.low + 0.001, 0.94)];
   f.as(o.tex, () => shell(f, 'chest', r, c, {
-    ts: [0, 0.03, 0.09, 0.17, 0.25, 0.33, 0.42, 0.5, 0.58, 0.67, 0.75, 0.83, 0.91, 0.97, 1],
+    ts: f.lean < 0.7 ? [0, 0.09, 0.25, 0.4, 0.5, 0.6, 0.75, 0.91, 1] : [0, 0.03, 0.09, 0.17, 0.25, 0.33, 0.42, 0.5, 0.58, 0.67, 0.75, 0.83, 0.91, 0.97, 1],
     arc: (j) => [o.gaps[j]!, TAU - o.gaps[j]!],
     lip: [0.94, 0.03],
     tex: (j) => (j === 4 ? o.hem ?? 'hem' : null),
@@ -303,6 +305,14 @@ function shoulders(f: F, c: Paint, o: { low: number; out: number; gap: number; t
   f.as(o.tex, () => shell(f, 'chest', r, c, { cols, keep: true, ...(g ? { arc: () => [g, TAU - g] as const, lip: [0.92, 0.02] as const } : { turn: 0.5 }), tex: (j) => (j === 2 && o.hem !== null ? o.hem ?? 'hem' : null) }));
   return r;
 }
+/** The cloak where it lies over the arm: it goes up with the arm, so a raised sleeve lifts the cloth and does not come through it. */
+function armCloth(f: F, c: Paint): void {
+  const a = f.P.armW / 2;
+  for (const s of SIDES) {
+    const R = (y: number, g: number, sh = 1): Ring => ({ y, rx: a + g, rz: a + g + 0.008, x: -sideOf(s) * 0.006, sh, e: 0.85 });
+    f.as('wool', () => shell(f, `arm${s}`, [{ ...R(0.088, -0.05), x: -sideOf(s) * 0.03 }, R(0.055, 0.034), R(-0.03, 0.046), { ...R(-0.115, 0.048, 0.92), at: torn(5, 0.016, 6) }, R(-0.1, 0.0, 0.4)], c, { cols: 10, keep: true }));
+  }
+}
 /** Leather or iron plates over one shoulder, on the arm (they go up with it). */
 function pauldron(f: F, s: 'L' | 'R', hex: string, tex: DetailName, metal: boolean, n = 3): void {
   const sx = sideOf(s);
@@ -335,7 +345,7 @@ const bracers = (f: F, r: Record<'L' | 'R', Ring[]>, hex: string, y0: number, y1
 };
 const tops: Record<string, (f: F, L: Look) => void> = {
   // the adventurer: a leather jerkin (dye) laced over a linen shirt, a belt with a pouch and a coil of rope
-  rug_jerkin: (f, L) => {
+  roadworn_jerkin: (f, L) => {
     const h = f.P.torsoH;
     const T = L.topColor;
     const r = sleeves(f, 'cream', { tex: 'linen', skin: L.skin[1], end: 0.84, puff: 0.03, gather: true });
@@ -356,7 +366,7 @@ const tops: Record<string, (f: F, L: Look) => void> = {
     coil(f, 0.17, -0.055, f.P.torsoD / 2 + 0.05);
   },
   // the old fisher: a long wool coat (dye) hanging open over a brown waistcoat, torn at the hem, a rope for a belt with a bone hook
-  rug_coat: (f, L) => {
+  tidewatch_coat: (f, L) => {
     const T = L.topColor;
     const r = sleeves(f, T[1], { tex: 'wool', skin: L.skin[1], end: 0.72, puff: 0.022, wide: 0.012, tear: 0.012 });
     const s = tintRings(f, '#6d5443', () => front(f, 'walnut', 'wool', -0.05, 0.9));
@@ -379,7 +389,7 @@ const tops: Record<string, (f: F, L: Look) => void> = {
     rolls(f, 'steel', 'knit', { n: 3, out: 0.034, y: -0.004, dip: 0.035 });
   },
   // the sellsword: a quilted gambeson (dye) to the thigh, studded bracers
-  rug_gambeson: (f, L) => {
+  sellsword_gambeson: (f, L) => {
     const T = L.topColor;
     const r = sleeves(f, T[1], { tex: 'quilt', hem: null, skin: L.skin[1], end: 0.84, puff: 0.026, wide: 0.012 });
     bracers(f, r, HIDE, -f.P.upper - f.P.fore * 0.08, -f.P.upper - f.P.fore * 0.8, true);
@@ -387,7 +397,7 @@ const tops: Record<string, (f: F, L: Look) => void> = {
     skirts(f, T[1], { up: 0.2, out: 0.06, tex: 'quilt', hem: 'seam', grow: 0.01, wave: 0.012, waves: 6 });
   },
   // the feast coat: rich cloth (dye) with a woven pattern and gold braid, slashed puffed shoulders, gold buttons, a lace cuff
-  rug_doublet: (f, L) => {
+  feast_doublet: (f, L) => {
     const h = f.P.torsoH;
     const T = L.topColor;
     const a = f.P.armW / 2;
@@ -415,7 +425,7 @@ const tops: Record<string, (f: F, L: Look) => void> = {
     ruff(f);
   },
   // the market dress: a fine bright dress (dye), laced bodice, white puffed sleeves and collar, a full skirt to the ankle
-  rug_dress: (f, L) => {
+  marketday_dress: (f, L) => {
     const h = f.P.torsoH;
     const T = L.topColor;
     tint(f, '#f1ebdc', () => sleeves(f, 'cream', { tex: 'linen', skin: L.skin[1], end: 0.66, puff: 0.05, wide: 0.004, hem: 'seam', gather: true }));
@@ -490,11 +500,11 @@ const trousers = (f: F, c: Paint, tex: DetailName, o: { thigh: number; knee: num
 };
 const bottoms: Record<string, (f: F, L: Look) => void> = {
   // stout wool, full at the knee, stuffed into the boots
-  rug_trousers: (f, L) => {
+  roadworn_trousers: (f, L) => {
     trousers(f, L.legsColor[1], 'wool', { thigh: 0.008, knee: 0.018, hem: 0.018 });
   },
   // fine hose with a garter and a bow under the knee
-  rug_hose: (f, L) => {
+  feast_hose: (f, L) => {
     trousers(f, L.legsColor[1], 'twill', { thigh: 0.0, knee: -0.01, hem: -0.01 });
   },
 };
@@ -502,7 +512,7 @@ const bottoms: Record<string, (f: F, L: Look) => void> = {
 // ---------- shoes ----------
 const shoes: Record<string, (f: F, a: PaletteName, b: PaletteName) => void> = {
   // heavy worn boots, mud on them, a buckled strap over the trouser leg
-  rug_boots: (f) => {
+  roadworn_boots: (f) => {
     const k = f.P.legW / 2;
     f.as('boot', () => tint(f, '#6a4e3a', () => {
       const from = f.pieces.length;
@@ -521,7 +531,7 @@ const shoes: Record<string, (f: F, a: PaletteName, b: PaletteName) => void> = {
     }
   },
   // polished boots with a turned-down cuff
-  rug_fine_boots: (f) => {
+  feast_boots: (f) => {
     f.as('leather', () => {
       const from = f.pieces.length;
       boots(f, 'walnut', { shaft: 0.205, wide: 0.002, toe: 0.035, high: 0.085, soleH: 0.024, round: true, sole: 'outline', cuff: 'tan', cuffOut: 0.024, cuffH: 0.055 });
@@ -534,9 +544,10 @@ const shoes: Record<string, (f: F, a: PaletteName, b: PaletteName) => void> = {
 type Outer = (f: F, a: PaletteName, b: PaletteName) => void;
 const outers: Record<string, Outer> = {
   // a worn wool cloak (dye): thrown over the shoulders, torn and mended, a leather plate over the right shoulder
-  rug_cloak: (f, a) => {
+  roadworn_cloak: (f, a) => {
     const deep = ramp4(a)[2];
-    const m = shoulders(f, a, { low: f.P.torsoH * 0.55, out: 0.13, gap: 0.62, tex: 'wool', tear: 0.022, seed: 2 });
+    const m = shoulders(f, a, { low: f.P.torsoH * 0.55, out: 0.145, gap: 0.62, tex: 'wool', tear: 0.022, seed: 2 });
+    armCloth(f, a);
     rolls(f, a, 'wool', { n: 1, out: 0.05, y: 0.01, dip: 0.05 });
     const c = backCloth(f, a, { up: 0.17, out: 0.09, tex: 'wool', tear: 0.07, seed: 21, lining: deep });
     foldMend(f, 'cape', c, '#a8794a', PI - 0.32, 0.17, -0.36, -0.47, folds(13, 0.07));
@@ -552,9 +563,9 @@ const outers: Record<string, Outer> = {
     }
   },
   // a fishing net over the right shoulder
-  rug_net: (f) => net(f),
+  tidewatch_net: (f) => net(f),
   // the surcoat (dye): a torn cloth front and back, belted, an iron shoulder, a dagger
-  rug_surcoat: (f, a) => {
+  sellsword_surcoat: (f, a) => {
     const r0 = bodyRings(f, { grow: 0.026, low: 0.0 });
     for (const d of [0, PI]) {
       f.as('wool', () => shell(f, 'chest', r0.slice(0, 5), a, { cols: 10, keep: true, arc: (j) => [d - [1.2, 1.15, 0.92, 0.88, 0.88][j]!, d + [1.2, 1.15, 0.92, 0.88, 0.88][j]!] }));
@@ -571,7 +582,7 @@ const outers: Record<string, Outer> = {
     dagger(f);
   },
   // the feast mantle: heavy cloth (dye) with gold braid, a fur collar with dark tips, a gold clasp
-  rug_mantle: (f, a, b) => {
+  feast_mantle: (f, a, b) => {
     backCloth(f, a, { up: 0.1, out: 0.11, tex: 'twill', hem: 'brocade', lining: b, liningTex: 'twill', wave: 0.085 });
     const h = f.P.torsoH;
     f.as('fur', () => tint(f, '#f3ead9', () => {
@@ -595,7 +606,7 @@ const outers: Record<string, Outer> = {
     });
   },
   // a clean apron (dye) with a pocket, tied behind
-  rug_apron: (f, a) => {
+  marketday_apron: (f, a) => {
     const g = 0.03;
     f.as('linen', () => {
       const s = skirts(f, a, { up: 0.13, out: 0.185, tex: 'linen', hem: 'hem', grow: g, arc: [-0.85, 0.85], cols: 20, wave: 0.045, waves: 10 });
@@ -659,7 +670,7 @@ const dims = (f: F): { hw: number; hd: number; t: number } => ({ hw: f.P.headW /
 type HatFn = (f: F, a: PaletteName, b: PaletteName, c?: PaletteName) => void;
 const hats: Record<string, HatFn> = {
   // a sou'wester of soft old felt (dye): a dented crown, a wide wavy torn brim, a patch
-  rug_floppy: (f, a) => {
+  tidewatch_hat: (f, a) => {
     const { hw, hd, t } = dims(f);
     const e = 0.72;
     const wavy = (amp: number) => (th: number): { dy: number; k: number; sh: number } => ({ dy: amp * (0.55 * Math.sin(th * 3 + 0.8) + 0.4 * Math.sin(th * 5 + 2) + 0.35 * Math.cos(th)) + (amp > 0.03 ? -0.012 * rnd(Math.round(th * 7), 3) : 0), k: 1 + 0.03 * Math.sin(th * 4), sh: 0.92 + 0.08 * Math.sin(th * 3 + 0.8) });
@@ -672,7 +683,7 @@ const hats: Record<string, HatFn> = {
     mend(f, 'head', crown, '#9c7a55', -0.13, t - 0.02, 0.12, 0.115, 0.2);
   },
   // an iron skullcap with a riveted band over a leather hood that buckles under the chin
-  rug_helm: (f) => {
+  sellsword_helm: (f) => {
     const { hw, hd, t } = dims(f);
     const e = 0.6;
     const R = (y: number, g: number, o: Partial<Ring> = {}): Ring => ({ y, rx: hw + g, rz: hd + g, e, z: -0.006, ...o });
@@ -689,7 +700,7 @@ const hats: Record<string, HatFn> = {
     rivets(f, 'head', R(t - 0.124, 0.058), Array.from({ length: 12 }, (_, i) => ((i + 0.5) / 12) * TAU), 0.017, '#c9ced8');
   },
   // a wide velvet cap (dye) with a gold band and a white plume
-  rug_beret: (f, a, b) => {
+  feast_beret: (f, a, b) => {
     const { hw, hd, t } = dims(f);
     const e = 0.85;
     const slouch = (k: number) => (th: number): { dy: number; k: number; sh: number } => ({ dy: 0.035 * k * Math.sin(th - 0.5), k: 1 + 0.02 * k * Math.cos(th * 8), sh: 0.9 + 0.1 * Math.cos(th * 8) });
@@ -704,7 +715,7 @@ const hats: Record<string, HatFn> = {
     tint(f, '#f0c052', () => f.add('head', button(0.036, 0.024, 12), 'gold', p.x + 0.006, p.y - 0.012, p.z + 0.01, { ry: 0.95, kind: M }));
   },
   // a tied headscarf (dye) with a sewn edge
-  rug_kerchief: (f, a) => {
+  marketday_kerchief: (f, a) => {
     const { hw, hd, t } = dims(f);
     const e = 0.62;
     // low behind, high over the brow
@@ -726,20 +737,23 @@ const line = (f: F, x: number, y: number, w: number, bend: number, t: number, he
   f.as('skin', () => tint(f, hex, () => f.add('head', curve(w, bend, t, 5), 'rust', x, y, headFrontZ(f.P, x, y) + 0.004, { rz })));
 const faces: Record<string, (f: F) => void> = {
   // two laugh lines under each eye
-  rug_wrinkles: (f) => {
+  laugh_lines: (f) => {
     const y = 0.37 * f.P.headH;
     for (const s of [-1, 1]) for (const [d, w] of [[0.058, 0.05], [0.075, 0.036]] as const) line(f, s * (0.215 * f.P.headW + 0.022), y - d, w, 0.012, 0.006, '#b9775a', s * 0.35);
   },
   // an old scar over the left cheek
-  rug_scar: (f) => {
+  old_scar: (f) => {
     const y = 0.25 * f.P.headH;
     line(f, 0.315 * f.P.headW, y, 0.11, 0.006, 0.009, '#c0665c', 0.75);
     line(f, 0.315 * f.P.headW + 0.012, y + 0.004, 0.032, 0, 0.007, '#c0665c', -0.75);
   },
 };
 
+/** Belted coats and dresses that go without the keeper's waist apron: it would hide the piece you put on. */
+export const NO_APRON: ReadonlySet<string> = new Set(Object.keys(tops));
+
 let done = false;
-/** Puts the trial pieces in the doll's part tables (dev tools only). */
+/** Puts the pieces in the doll's part tables (blocky/figure.ts, once). */
 export function register(): void {
   if (done) return;
   done = true;
@@ -755,14 +769,14 @@ const outfit = (skin: PaletteName, o: { top: string; topC: PaletteName; bottoms:
   skin: ramp4(skin), hair: ramp4('walnut'), hairStyle: 'short', top: o.top, topColor: ramp4(o.topC), bottoms: o.bottoms, legsColor: ramp4(o.legsC), shoes: ramp4('walnut'),
   shoesStyle: o.shoes, outer: o.outer, outerDye: o.outerDye, hat: o.hat, hatDye: o.hatDye, face: o.face,
 });
-/** The five trial outfits, and the first one's pieces in other dyes and mixes. */
+/** The five outfits as on the owner's sheet, and the first one's pieces in other dyes and mixes. */
 export const OUTFITS: Readonly<Record<string, Look>> = {
-  adventurer: outfit('skin', { top: 'rug_jerkin', topC: 'oak', bottoms: 'rug_trousers', legsC: 'slate', shoes: 'rug_boots', outer: 'rug_cloak', outerDye: ['crimson', 'gold'] }),
-  fisher: outfit('skin', { top: 'rug_coat', topC: 'gold', bottoms: 'rug_trousers', legsC: 'dusk', shoes: 'rug_boots', outer: 'rug_net', hat: 'rug_floppy', hatDye: ['navy', 'sky'], face: 'rug_wrinkles' }),
-  sellsword: outfit('skin', { top: 'rug_gambeson', topC: 'steel', bottoms: 'rug_trousers', legsC: 'slate', shoes: 'rug_boots', outer: 'rug_surcoat', outerDye: ['crimson', 'gold'], hat: 'rug_helm', face: 'rug_scar' }),
-  feast: outfit('skin', { top: 'rug_doublet', topC: 'crimson', bottoms: 'rug_hose', legsC: 'cream', shoes: 'rug_fine_boots', outer: 'rug_mantle', outerDye: ['crimson', 'gold'], hat: 'rug_beret', hatDye: ['crimson', 'gold'] }),
-  market: outfit('skin', { top: 'rug_dress', topC: 'sky', bottoms: 'rug_hose', legsC: 'cream', shoes: 'rug_fine_boots', outer: 'rug_apron', outerDye: ['green', 'lime'], hat: 'rug_kerchief', hatDye: ['cream', 'gold'] }),
+  adventurer: outfit('skin', { top: 'roadworn_jerkin', topC: 'oak', bottoms: 'roadworn_trousers', legsC: 'slate', shoes: 'roadworn_boots', outer: 'roadworn_cloak', outerDye: ['crimson', 'gold'] }),
+  fisher: outfit('skin', { top: 'tidewatch_coat', topC: 'gold', bottoms: 'roadworn_trousers', legsC: 'dusk', shoes: 'roadworn_boots', outer: 'tidewatch_net', hat: 'tidewatch_hat', hatDye: ['navy', 'sky'], face: 'laugh_lines' }),
+  sellsword: outfit('skin', { top: 'sellsword_gambeson', topC: 'steel', bottoms: 'roadworn_trousers', legsC: 'slate', shoes: 'roadworn_boots', outer: 'sellsword_surcoat', outerDye: ['crimson', 'gold'], hat: 'sellsword_helm', face: 'old_scar' }),
+  feast: outfit('skin', { top: 'feast_doublet', topC: 'crimson', bottoms: 'feast_hose', legsC: 'cream', shoes: 'feast_boots', outer: 'feast_mantle', outerDye: ['crimson', 'gold'], hat: 'feast_beret', hatDye: ['crimson', 'gold'] }),
+  market: outfit('skin', { top: 'marketday_dress', topC: 'sky', bottoms: 'feast_hose', legsC: 'cream', shoes: 'feast_boots', outer: 'marketday_apron', outerDye: ['green', 'lime'], hat: 'marketday_kerchief', hatDye: ['cream', 'gold'] }),
   // the same pieces, other dyes and mixes
-  mixGreen: outfit('tan', { top: 'rug_jerkin', topC: 'forest', bottoms: 'rug_hose', legsC: 'tan', shoes: 'rug_fine_boots', outer: 'rug_cloak', outerDye: ['sky', 'gold'], hat: 'rug_beret', hatDye: ['green', 'gold'] }),
-  mixPlum: outfit('oak', { top: 'rug_coat', topC: 'plum', bottoms: 'rug_trousers', legsC: 'forest', shoes: 'rug_boots', outer: 'rug_mantle', outerDye: ['navy', 'gold'], hat: 'rug_kerchief', hatDye: ['orange', 'gold'] }),
+  mixGreen: outfit('tan', { top: 'roadworn_jerkin', topC: 'forest', bottoms: 'feast_hose', legsC: 'tan', shoes: 'feast_boots', outer: 'roadworn_cloak', outerDye: ['sky', 'gold'], hat: 'feast_beret', hatDye: ['green', 'gold'] }),
+  mixPlum: outfit('oak', { top: 'tidewatch_coat', topC: 'plum', bottoms: 'roadworn_trousers', legsC: 'forest', shoes: 'roadworn_boots', outer: 'feast_mantle', outerDye: ['navy', 'gold'], hat: 'marketday_kerchief', hatDye: ['orange', 'gold'] }),
 };

@@ -2,7 +2,7 @@
 // rig's bone names and order (so the poses drive it) and stands with its feet on the floor.
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { CLOTHING, guestLook, PALETTE } from '@pixel-hotel/shared';
+import { CLOTHING, guestLook, PALETTE, isRuggedPiece } from '@pixel-hotel/shared';
 import { lookOf, type Look } from '../look3d.ts';
 import { guestLook3d } from '../guestDress3d.ts';
 import { townLook3d } from '../../square/townDress3d.ts';
@@ -25,6 +25,9 @@ const SLOTS = Object.keys(TABLE) as Slot[];
 const tris = (L: Look): number => blockyFigureOf(L).geo.getAttribute('position').count / 3;
 const base = (): Look => ({ ...roleLook('waiter'), hat: undefined, outer: undefined, held: undefined });
 const idsOf = (slot: Slot): string[] => [...CLOTHING.filter((c) => c.slot === slot).map((c) => c.id), ...((ROLE_ONLY as Record<string, readonly string[]>)[slot] ?? [])];
+
+/** The townsfolk in clothes that every doll can wear (the rugged outfits have shades and sizes of their own). */
+const plainRoles = (): string[] => Object.keys(ROLES).filter((id) => { const l = roleLook(id); return ![l.top, l.bottoms, l.outer, l.hat, l.shoesStyle].some((p) => p && isRuggedPiece(p)); });
 
 describe('blocky avatar', () => {
   it('has a part for every clothing id, role-only piece, role and guest', () => {
@@ -138,8 +141,9 @@ describe('blocky avatar', () => {
       const k = Math.max(r, g, b) / Math.max(c.r, c.g, c.b, 1e-6);
       return k > 0.2 && k < 1.01 && Math.abs(c.r * k - r) < 0.004 && Math.abs(c.g * k - g) < 0.004 && Math.abs(c.b * k - b) < 0.004;
     });
-    for (const id of Object.keys(ROLES)) {
-      const c = blockyFigureOf(roleLook(id)).geo.getAttribute('color');
+    // the detailed doll E lays its own cloth shades (rugged/detail.ts): the palette rule is read on the plain cut of the same pieces
+    for (const id of plainRoles()) {
+      const c = blockyFigureOf(roleLook(id), DOLLS.D).geo.getAttribute('color');
       for (let i = 0; i < c.count; i++) {
         const key = `${c.getX(i).toFixed(3)},${c.getY(i).toFixed(3)},${c.getZ(i).toFixed(3)}`;
         if (seen.has(key)) continue;
@@ -213,11 +217,12 @@ describe('blocky avatar', () => {
       let max = 0;
       for (const slot of SLOTS) {
         for (const id of idsOf(slot)) {
+          if (isRuggedPiece(id)) continue; // cut for doll E: its own cap is in rugged.test.ts
           const L = { ...base(), [FIELD[slot]]: id } as Look;
           max = Math.max(max, blockyFigureOf(L, P).geo.getAttribute('position').count / 3);
         }
       }
-      for (const id of Object.keys(ROLES)) max = Math.max(max, blockyFigureOf(roleLook(id), P).geo.getAttribute('position').count / 3);
+      for (const id of plainRoles()) max = Math.max(max, blockyFigureOf(roleLook(id), P).geo.getAttribute('position').count / 3);
       expect(max).toBeLessThan(BLOCKY_MAX_TRIS);
     });
 

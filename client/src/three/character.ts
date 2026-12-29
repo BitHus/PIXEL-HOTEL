@@ -202,6 +202,7 @@ export class Character {
       this.releaseFigure = made.release;
       mesh.geometry = made.geo;
       mesh.material = made.mats.length === 1 ? made.mats[0]! : made.mats;
+      delete mesh.userData.ghostOrig; // a doll faded while it waited (online/remoteAvatars3d.ts) has its own materials now
     });
   }
 

@@ -37,9 +37,10 @@ const KNOWN_IDS_AT: Record<number, string> = {
   82: '928:52256f38', // + SHOWPIECES: 2 furniture types (stone_dragon, frog_butler); the kiwi is a material
   83: '929:e0b7c3e0', // + FOUR MESHY BEASTS: 1 furniture type (fire_dragon); the fox, the star ray and the sky serpent are materials
   84: '969:64e63847', // + THE OLD BAKEHOUSE: 8 furniture types (bakehouse_*) + THE RACK SETS: 24 (lodge_*, armoury_*, alchemy_*) + THE VELVET PARLOUR: 8 (parlour_*); WEAPONS IN THE HAND add 10 gear ids and Equipped.weapon (repair never drops gear: no new repair ids, weapons.test.ts); 84 has not shipped yet
+  85: '969:64e63847', // THE RUGGED OUTFITS: 18 clothing ids and six look colours (repair never drops clothing), no new repair ids
 };
 /** Bumps for a changed GameState shape only: these repeat the id list of the version before them. */
-const SHAPE_ONLY = [70, 72, 74, 76, 77, 79, 81];
+const SHAPE_ONLY = [70, 72, 74, 76, 77, 79, 81, 85];
 
 describe('old client guard', () => {
   it('the ids save repair keeps are pinned for this SAVE_VERSION (a new id needs a bump)', () => {

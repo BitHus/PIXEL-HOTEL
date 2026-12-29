@@ -81,7 +81,9 @@ export function shell(f: F, bone: BoneName, rings: readonly Ring[], paint: Paint
   const open = !!opts.arc;
   let folds = opts.folds;
   // a very full outfit is cut a little coarser (builder.lean, figure.ts): only shells without a pattern round them
-  if (f.lean < 1 && !opts.ts && !opts.cell && !opts.keep && (typeof paint !== 'function' || rings.every((_, j) => Array.from({ length: cols }, (_x, i) => String(paint(i, j)) === String(paint(0, j))).every(Boolean)))) {
+  // (a town doll of the detailed kind, about 35 px high, is cut coarser all over: `keep` counts for the dolls you stand next to)
+  const keep = opts.keep && !(f.P.detail && f.lean < 0.7);
+  if (f.lean < 1 && !opts.ts && !opts.cell && !keep && (typeof paint !== 'function' || rings.every((_, j) => Array.from({ length: cols }, (_x, i) => String(paint(i, j)) === String(paint(0, j))).every(Boolean)))) {
     if (folds) cols = 2 * (folds = Math.max(4, Math.round(folds * f.lean)));
     else cols = Math.max(open ? 4 : 5, Math.round(cols * f.lean));
   }

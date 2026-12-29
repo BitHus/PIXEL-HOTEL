@@ -73,7 +73,7 @@ export function createTavernWalk(h: TavernWalkHooks): TavernWalk3d {
   const winter = guestWinter(); // the same clothes outside as at the table inside
   const slots: Slot[] = [];
   for (let k = 0; k < TW_OUTSIDE_MAX; k++) {
-    const c = new Character(guestLook3d(guestLook(1 + k), winter), { ...h.front }, TW_WALK_PX_S, 950 + k);
+    const c = new Character(guestLook3d(guestLook(1 + k), winter), { ...h.front }, TW_WALK_PX_S, 950 + k, true);
     c.root.traverse((o) => void (o.castShadow = false));
     c.root.visible = false;
     h.group.add(c.root);

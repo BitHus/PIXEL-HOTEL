@@ -47,7 +47,7 @@ export function buildHallLife(parent: THREE.Object3D): HallLife3d {
 
   for (const def of CASTLE_FIGURES) {
     const at = castleFigureAt(def);
-    const c = new Character(lobbyLook3d(def.look), at, 0, 800 + figures.size);
+    const c = new Character(lobbyLook3d(def.look), at, 0, 800 + figures.size, true);
     const home = YAW[def.face];
     c.face(home);
     c.root.rotation.y = home;

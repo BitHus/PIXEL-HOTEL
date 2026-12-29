@@ -304,6 +304,17 @@ export class BlockyBuilder {
     this.add(bone, cached(`k${w.toFixed(3)}:${h.toFixed(3)}:${d.toFixed(3)}`, () => spike(w, h, d)), color, x, y, z, o);
   }
 
+  /** A doll of the town is about 35 px high: studs, buttons and eyelets under 2 px of it are left out (never on the face). */
+  dropSmall(): void {
+    const keep = this.pieces.filter((p) => {
+      if (!/^(chest|skirt|cape|arm|thigh|shin|hips|foot)/.test(p.bone)) return true;
+      if (!p.geo.boundingBox) p.geo.computeBoundingBox();
+      const b = p.geo.boundingBox!;
+      return Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z) >= 0.07;
+    });
+    this.pieces.splice(0, this.pieces.length, ...keep);
+  }
+
   /** Triangles so far. */
   triangles(): number {
     return this.pieces.reduce((n, p) => n + (p.geo.index ? p.geo.index.count : p.geo.getAttribute('position').count) / 3, 0);
@@ -320,11 +331,13 @@ export class BlockyBuilder {
     const col = new THREE.Color();
     for (const p of this.pieces) {
       const bi = BONE_INDEX[p.bone];
-      const g = p.geo.clone();
+      // the older dolls take the rugged pieces too (?doll=D, or the switch in flag.ts put back): their cords share corners and carry detail
+      const g = p.geo.index ? p.geo.toNonIndexed() : p.geo.clone();
+      g.deleteAttribute('flat');
       g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(bones[bi]!.matrixWorld, p.m));
       const n = g.getAttribute('position').count;
       col.set(p.hex ?? (this.plain.has(p) ? undefined : CLOTH_TONES[p.color]) ?? hex(p.color));
-      const shade = p.geo.getAttribute('color'); // the tools and the cloth shells carry a baked shade (fx/toolGeo.ts, clothKit.ts)
+      const shade = g.getAttribute('color'); // the tools and the cloth shells carry a baked shade (fx/toolGeo.ts, clothKit.ts)
       const w2 = p.bone2 ? g.getAttribute('w2') : undefined;
       const b2 = p.bone2 ? BONE_INDEX[p.bone2] : 0;
       const soft = !shade && p.kind !== 'glow' && p.kind !== 'spark' && p.kind !== 'ember' && p.kind !== 'wing' && p.color !== 'ink' && !this.plain.has(p) && !this.skin.has(p.color) ? footShade(g) : null;

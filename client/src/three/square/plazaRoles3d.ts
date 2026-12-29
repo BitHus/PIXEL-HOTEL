@@ -65,7 +65,7 @@ interface Role {
 export function createPlazaRoles(o: PlazaRolesInput): PlazaRoles {
   const made: Character[] = [];
   const doll = (look: Look, at: Point, seed: number): Character => {
-    const c = new Character(look, { ...at }, ROLE_SPEED, seed);
+    const c = new Character(look, { ...at }, ROLE_SPEED, seed, true);
     c.setToolShapes(TOWN_TOOLS);
     c.root.traverse((x) => void (x.castShadow = false));
     o.group.add(c.root);
