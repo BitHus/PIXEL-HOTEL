@@ -7,19 +7,19 @@
 import { grain, softNoise, tileHash } from '../fx/surfaceTiles.ts';
 
 type G = CanvasRenderingContext2D;
-type RGB = readonly [number, number, number];
-type Paint = (g: G, rnd: () => number, c: unknown, n: number) => void;
+export type RGB = readonly [number, number, number];
+export type Paint = (g: G, rnd: () => number, c: unknown, n: number) => void;
 
 /** How many texels a wall has per unit. */
 export const WALL_PX = 48;
 
-const rgb = (h: string): RGB => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-const list = (s: string): RGB[] => s.split(' ').map(rgb);
-const mod = (a: number, n: number): number => ((a % n) + n) % n;
-const pick = <T>(a: readonly T[], ...h: [number, number, number?]): T => a[Math.floor(tileHash(...h) * a.length)]!;
+export const rgb = (h: string): RGB => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+export const list = (s: string): RGB[] => s.split(' ').map(rgb);
+export const mod = (a: number, n: number): number => ((a % n) + n) % n;
+export const pick = <T>(a: readonly T[], ...h: [number, number, number?]): T => a[Math.floor(tileHash(...h) * a.length)]!;
 
 /** A square of pixels that wraps: put a colour, or make one lighter (k > 1) or darker (k < 1). */
-class Sheet {
+export class Sheet {
   readonly n: number;
   readonly d: Uint8ClampedArray;
   constructor(n: number, fill: RGB = [0, 0, 0]) {
@@ -103,7 +103,7 @@ function layRandom(cells: number, seed: number, sizes: readonly (readonly [numbe
 }
 
 /** One big worn slab: soft corners, an edge that wanders `rough` pixels, wide pale and dark clouds, a thin light and shade along the rim. */
-function slab(s: Sheet, x0: number, y0: number, w: number, h: number, c: RGB, seed: number, o: { round: number; rough: number; cloud: number; rim: number }): void {
+export function slab(s: Sheet, x0: number, y0: number, w: number, h: number, c: RGB, seed: number, o: { round: number; rough: number; cloud: number; rim: number }): void {
   const wander = (t: number, side: number): number => {
     const [i, f] = [Math.floor(t / 9), (t % 9) / 9];
     return Math.round((tileHash(seed, i, side) * (1 - f) + tileHash(seed, i + 1, side) * f) * o.rough);
@@ -211,7 +211,7 @@ const rush: Paint = (g, _r, _c, n) => {
 };
 
 /** Broken slabs: for a pixel the nearest point of a loose grid that wraps: [its number, how far the edge is, x and y from the point]. */
-function cracks(n: number, cells: number, seed: number): (x: number, y: number) => [number, number, number, number] {
+export function cracks(n: number, cells: number, seed: number): (x: number, y: number) => [number, number, number, number] {
   const w = n / cells;
   const pts = Array.from({ length: cells * cells }, (_, h) => [((h % cells) + 0.18 + tileHash(h, seed, 1) * 0.64) * w, (Math.floor(h / cells) + 0.18 + tileHash(h, seed, 2) * 0.64) * w] as const);
   return (x, y) => {
@@ -304,10 +304,10 @@ function slabRows(s: Sheet, h: number, row: number, wide: number, tones: readonl
 
 // ---- WALLS ---- (y counted from the floor up: top(n, y) = its row)
 
-const top = (n: number, y: number): number => n - 1 - y;
+export const top = (n: number, y: number): number => n - 1 - y;
 
 /** Limewash with trowel strokes. */
-function lime(s: Sheet, c: RGB, from: number, seed: number, depth = 0.05): void {
+export function lime(s: Sheet, c: RGB, from: number, seed: number, depth = 0.05): void {
   for (let y = from; y < s.n; y++) for (let x = 0; x < s.n; x++) {
     const v = softNoise(x, y, s.n, s.n, 48, seed) * 0.6 + softNoise(x, y, s.n, s.n, 12, seed + 5) * 0.4;
     s.put(x, top(s.n, y), c, v > 0.6 ? 1 + depth * 2 : v < 0.38 ? 1 - depth : 1);

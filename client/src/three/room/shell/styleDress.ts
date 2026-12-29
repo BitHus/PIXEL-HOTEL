@@ -29,6 +29,10 @@ function metal(c: string): THREE.MeshStandardMaterial {
   return m;
 }
 
+/** Real parts of a wall that is only being tried out (shots/wallTrials.ts); empty in the game. */
+export type DressPart = (on: (c: THREE.Material, w: number, h: number, out: number, x: number, y: number) => THREE.Mesh, i: number, hasWindow: boolean, post: boolean) => void;
+export const EXTRA_DRESS: Record<string, DressPart> = {};
+
 /** The real parts of one wall piece (1 wide, local +z = into the room; the wall's face lies at z = -0.01). `i` = its number along the wall. */
 export function dressWall(g: THREE.Group, dress: string, i: number, open: boolean, hasWindow: boolean, post: boolean): void {
   /** A flat part standing `out` proud of the face; y = its bottom. */
@@ -117,5 +121,7 @@ export function dressWall(g: THREE.Group, dress: string, i: number, open: boolea
     case 'nightsky':
       on(GILT, 1.02, 0.05, 0.03, 0, 1.0);
       break;
+    default:
+      EXTRA_DRESS[dress]?.(on, i, hasWindow, post);
   }
 }
