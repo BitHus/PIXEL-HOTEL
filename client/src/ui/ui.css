@@ -3910,10 +3910,19 @@
 .drop-count { min-width: 3ch; text-align: center; font-family: var(--font); font-size: 18px; }
 .bag-info .bag-drop { margin-left: 6px; min-height: 32px; }
 
-/* THE OLD BAKEHOUSE (28 Dec): the kitchen orders of a set, one foldable line on top of the Carpentry tab. */
+/* Workshop collections use the same buttons, slots and recipe rows as Crafting. */
+.workshop-panel .workshop-browse { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; }
+.workshop-preview { width: 36px; height: 36px; object-fit: contain; image-rendering: pixelated; }
 .workshop-orders { display: flex; flex-direction: column; border-bottom: 1px solid var(--wood); padding-bottom: 6px; margin-bottom: 6px; }
-.workshop-orders-head { display: flex; align-items: center; gap: 10px; min-height: 48px; cursor: pointer; list-style: none; font-size: var(--fs-md); }
+.workshop-orders-head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 6px; min-height: 48px; cursor: pointer; list-style: none; font-size: var(--fs-md); }
 .workshop-orders-head::-webkit-details-marker { display: none; }
-.workshop-orders-name { flex: 1; font-weight: 700; }
+.workshop-orders-name { font-weight: 700; }
+/* Leave room for whole-pixel sizing. At 52px a 32px picture can snap up to 64px. */
+.workshop-pieces { grid-area: 2 / 1 / 3 / -1; display: flex; gap: 5px; justify-content: center; }
+.workshop-pieces .workshop-preview { flex: 1 1 0; min-width: 0; max-width: 48px; height: auto; aspect-ratio: 1; background: var(--slot-bg); border-radius: 4px; }
+.workshop-pieces .found { box-shadow: inset 0 -3px var(--ui-accent); }
+.workshop-panel .workshop-orders .catalog-row.missing .slot-icon { filter: none; opacity: 1; }
+.workshop-orders .catalog-name.rk-ultra_rare { margin-right: 10px; }
+#ui .workshop-orders .recipe-needs .need { display: block; max-width: 100%; box-sizing: border-box; white-space: normal; }
 .workshop-orders-head::after { content: ''; width: 8px; height: 8px; margin: 0 8px 4px 2px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform 0.15s; }
 .workshop-orders[open] > .workshop-orders-head::after { transform: rotate(-135deg); margin-bottom: -4px; }

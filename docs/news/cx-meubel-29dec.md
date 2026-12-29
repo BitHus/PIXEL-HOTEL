@@ -1,0 +1,1 @@
+- 29 Dec (local). Open Furniture sets in the Workshop to preview each piece and see what you still need.
