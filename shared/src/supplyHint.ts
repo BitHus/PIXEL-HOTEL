@@ -133,7 +133,7 @@ export function supplyHint(i: SupplyInput): SupplyHint | null {
   // Match serveReady: only unreserved stock and batches on the menu attract new guests.
   const on = (id: MaterialId) => i.menuRows?.find(r => r.id === id)?.on ?? t.menu?.[id]?.on ?? defaultMenuEntry(id).on;
   if (t.brews.some(b => on(b.drink)) || t.cooks.some(c => on(c.food))) return null;
-  const stockView = { taps: t.taps, stash: t.stash, guests: t.guests ?? [] };
+  const stockView = { taps: t.taps, stash: t.stash, guests: t.guests ?? [], tray: t.tray ?? [], trip: t.trip };
   const available = [
     ...t.taps.map(x => x.drink).filter(id => stockFor(stockView, id) > 0),
     ...t.stash.map(x => x.dish).filter(id => stashStockFor(stockView, id) > 0),
