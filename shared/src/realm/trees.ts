@@ -258,6 +258,15 @@ export function realmTrees(realm: RealmState, g: RealmGrid, at: number, regrowMs
   return out;
 }
 
+/** Reserve the eventual trunk for building without making a sprout taller for walking. */
+export function plantedTrunkAt(realm: Pick<RealmState, 'trees'>, cell: RealmCell): boolean {
+  if (!realm.trees) return false;
+  for (let k = 1; k <= REALM_TREE_HEIGHT; k++) {
+    if (isPlanted(realm.trees[realmKey({ ...cell, y: cell.y - k })])) return true;
+  }
+  return false;
+}
+
 /** Planted trees on the land (for REALM_TREE_CAP). */
 export const plantedTreeCount = (realm: Pick<RealmState, 'trees'>): number => Object.values(realm.trees ?? {}).filter(isPlanted).length;
 

@@ -271,6 +271,8 @@ export interface RoomViewItem {
   typeId: string;
   x: number;
   y: number;
+  wallSide?: 'left' | 'right' | 'front';
+  z?: number;
   facing: Facing;
   onItemUid: number | null;
   on?: boolean;
@@ -302,6 +304,8 @@ export interface RoomView {
     wallStyle: string;
     /** Block ids per cell, bottom first (key "col,row"). */
     blocks: Record<string, string[]>;
+    /** Optional, parallel to blocks. Older views and unturned stacks face north. */
+    blockFacings?: Record<string, number[]>;
     plants: Record<string, RoomViewPlant>;
   };
   items: RoomViewItem[];

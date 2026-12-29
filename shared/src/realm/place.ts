@@ -17,7 +17,7 @@ import { protectedPlot } from './plots.ts';
 import { inRealmReach } from './reach.ts';
 import { realmKey, type RealmState } from './state.ts';
 import { feetCell, openCellProblem, placeCellOf, type Face } from './target.ts';
-import { realmRegrowMs, realmTreeTrunkAt } from './trees.ts';
+import { plantedTrunkAt, realmRegrowMs, realmTreeTrunkAt } from './trees.ts';
 import { bodyCells, type RealmBody } from './walk.ts';
 
 export type RealmProblem =
@@ -90,12 +90,13 @@ export const realmReachBonus = (player: Player): number => Math.max(0, blockReac
  * Why a block cannot go into `cell` now (null = it can): too_high, outside, taken (a block, or the cell over a planted host), avatar,
  * stairs (on a stair's top), support (nothing solid next to it), reach. `body` null = no reach and no body check (tests, the server's own).
  */
-export function realmPlaceProblem(realm: Pick<RealmState, 'plants'>, g: RealmGrid, cell: RealmCell, body: RealmBody | null, bonus = 0): RealmProblem | null {
+export function realmPlaceProblem(realm: Pick<RealmState, 'plants' | 'trees'>, g: RealmGrid, cell: RealmCell, body: RealmBody | null, bonus = 0): RealmProblem | null {
   if (cell.y >= g.h || cell.y > realmBuildTop(g.gen)) return 'too_high'; // GEN 3: the plate builds up to REALM_PLATE_BUILD_TOP
   if (protectedPlot(g, cell.x, cell.z)) return 'protected';
   const open = openCellProblem(g, cell, body ? bodyCells(body) : []);
   if (open) return open;
   if (realm.plants[realmKey({ x: cell.x, y: cell.y - 1, z: cell.z })]) return 'taken';
+  if (plantedTrunkAt(realm, cell)) return 'tree';
   const below = kindOf(g, cell.x, cell.y - 1, cell.z);
   if (realmNoTop(below)) return 'stairs'; // S4: a half slab and a post have no flat top either
   const next = [

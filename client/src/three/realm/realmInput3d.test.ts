@@ -1,12 +1,12 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { OrthographicCamera, Vector3 } from 'three';
-import { baseCell, breakable, getCell, kindIndex, newGrid, R_AIR, R_WATER, REALM_MAX, realmPlaceProblem, setCell, type Plant, type RealmCell } from '@pixel-hotel/shared';
+import { baseCell, breakable, getCell, kindIndex, newGrid, PRECIOUS_HOLD_MS, R_AIR, R_WATER, REALM_MAX, realmPlaceProblem, setCell, type Plant, type RealmCell } from '@pixel-hotel/shared';
 import { AIM_LIFT_PX, AIM_MS, aimPoint, createRealmInput3d, PICK_REST_S, REPEAT_MS, type RealmInputHooks } from './realmInput3d.ts';
 
 vi.mock('../blocks/ghost3d.ts', () => ({ Ghost3d: class {}, GhostTag: class {} }));
 afterEach(() => { vi.unstubAllGlobals(); });
 
-function controls(planted: { kind: 'planted' } | null = null, pond?: { fishing: boolean; tap?: unknown }, rod = false) {
+function controls(planted: { kind: 'planted' } | null = null, pond?: { fishing: boolean; tap?: unknown }, rod = false, sweep = false) {
   const label = vi.fn(), toast = vi.fn();
   vi.stubGlobal('addEventListener', vi.fn());
   vi.stubGlobal('innerWidth', 360);
@@ -31,11 +31,28 @@ function controls(planted: { kind: 'planted' } | null = null, pond?: { fishing: 
     moveMode: () => 'both', harvest: { now: () => 5, pick: async () => { actions.push('pick'); } },
     stick: () => ({ x: 0, y: 0, m: 0 }), camera: look,
     busy: () => false, hopPaused: () => false, moved() {}, stopped() {}, label, toast, rod: () => rod, walkArrive: vi.fn(), ...(pond ? { pond } : {}),
+    ...(sweep ? { sweepHit: async () => { actions.push('punch'); return null; } } : {}),
     act: async (kind: string) => { actions.push(kind); return kind === 'plant' ? planted : null; },
   } as unknown as RealmInputHooks);
   const tick = (ms: number) => { time += ms / 1000; input.frame(ms / 1000); };
   return { label, input, actions, tick, plants, grid, camera: look };
 }
+
+it.each(['action', 'press', 'sweep'] as const)('738 waits for a full hold on Hearthstar via %s', method => {
+  const { input, actions, tick, grid } = controls(null, undefined, false, method === 'sweep');
+  setCell(grid, 5, 3, 4, kindIndex(grid, 'hearthstar'));
+  const at = { x: 270, y: 320 };
+  const down = () => method === 'action' ? input.action(true) : input.press(at);
+  down();
+  tick(100);
+  if (method === 'action') input.action(false);
+  else input.release(at, true);
+  down();
+  tick(PRECIOUS_HOLD_MS - 1);
+  expect(actions).toEqual([]);
+  tick(REPEAT_MS + 1);
+  expect(actions).toEqual(['punch']);
+});
 
 it('ends a mining drag at a ripe crop and never repeats into its soil', () => {
   const { input, actions, tick, plants } = controls();

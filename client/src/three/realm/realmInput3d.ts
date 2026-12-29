@@ -29,6 +29,7 @@ import {
   isFoodSeed,
   isRoofBlock,
   isPreciousBlock,
+  PRECIOUS_HOLD_MS,
   isRipe,
   kindOf,
   realmBlockId,
@@ -223,6 +224,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
   /** The press: where it went down and whether it acted (a press that did not act may still be a tap-walk). */
   let press: { at: Screen; acted: boolean; look?: Screen } | null = null;
   let actionHeld = false;
+  let actionDownAt = 0;
   let lastAction = -Infinity;
   let lastRepeat = -Infinity;
   let steering = false;
@@ -560,7 +562,8 @@ export function createRealmInput3d(h: RealmInputHooks) {
         sweeping.sweep!.currentLook = null;
         held = sweeping;
       }
-      if (!picked) void h.act(kind, { x: hit.x, y: hit.y, z: hit.z }, null, quiet);
+      // Initial presses and walk-up taps never hit a precious block. Only repeat() can do that.
+      if (!picked && sweepLook(hit) !== 'precious') void h.act(kind, { x: hit.x, y: hit.y, z: hit.z }, null, quiet);
     }
   }
 
@@ -737,6 +740,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     seedPunched = kind === 'seed' && punch;
     const b = body();
     if (b) kept = { t, x: b.x, z: b.z };
+    if (punch && waitingForHold(t, actionDownAt)) return;
     if (punch) void h.act('punch', t, null, repeated);
     else if (kind === 'seed') sow(t, repeated, !bed);
     // A place target is the free cell; the face is the block it rests on, looking into the cell.
@@ -760,6 +764,10 @@ export function createRealmInput3d(h: RealmInputHooks) {
     return getCell(g, c.x, c.y, c.z) === baseCell(g.gen, g.seed, c.x, c.y, c.z) ? 'ground' : 'block';
   }
 
+  function waitingForHold(c: RealmCell, downAt: number): boolean {
+    return h.clock() - downAt < PRECIOUS_HOLD_MS / 1000 && sweepLook(c) === 'precious';
+  }
+
   /** A held press or the Action button repeats at the beat; the finger's target stays its world cell. */
   function repeat(): void {
     const now = h.clock();
@@ -772,7 +780,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     if (held.kind === 'punch' && held.sweep && h.sweepHit) {
       // HOLD AND SWEEP: the block in work until it is gone, then the next swept one; out of reach the avatar walks closer first.
       const t = sweepTarget(held.sweep, sweepLook);
-      if (!t) return;
+      if (!t || waitingForHold(t, held.at)) return;
       held.cell = t;
       if (!inRealmReach(f, t, h.bonus()) && h.walker()?.walking) return; // on the way: the beat waits for the arrival
       lastRepeat = now;
@@ -787,7 +795,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
       return;
     }
     const c = held.cell;
-    if (held.kind === 'punch' && (stopAtPlant(c) || !breakable(g, c.x, c.y, c.z))) return;
+    if (held.kind === 'punch' && (stopAtPlant(c) || !breakable(g, c.x, c.y, c.z) || waitingForHold(c, held.at))) return;
     if (!inRealmReach(f, c, h.bonus())) return;
     lastRepeat = now;
     if (held.kind === 'plant') return; // one seed per press
@@ -1141,7 +1149,10 @@ export function createRealmInput3d(h: RealmInputHooks) {
     action(down: boolean): void {
       if (down === actionHeld || (down && h.pond?.fishing)) return; // the hands hold the rod
       actionHeld = down;
-      if (down) actOnTarget(false);
+      if (down) {
+        actionDownAt = h.clock();
+        actOnTarget(false);
+      }
     },
     /** The Jump button / Space went down (W-B3: a real jump on the next frame; buffered just before a landing, coyote just after a ledge). */
     jump(): void {
