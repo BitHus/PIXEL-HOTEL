@@ -204,7 +204,8 @@ const A2: [string, keyof Look][] = [
 const INSIDE_HEAD = new Set(['spectacles', 'eye_patch', 'kerchief_mask', 'monocle']);
 /** The gifts of levels 30, 55, 80 and 100. */
 const HEARTH: [string, keyof Look][] = [['hearthkeeper_boots', 'shoesStyle'], ['hearthkeeper_shirt', 'top'], ['hearthkeeper_hat', 'hat'], ['hearthkeeper_mantle', 'back']];
-A2.unshift(...HEARTH);
+/** The fishmonger's three (29 Dec). */
+A2.unshift(...HEARTH, ['reedbrim_hat', 'hat'], ['pocket_vest', 'outer'], ['eelskin_waders', 'shoesStyle']);
 describe('EI-A2 new slot pieces on the rarity ladder', () => {
   const on = (id: string, field: keyof Look): Look => ({ ...plain(), [field]: id });
   it('each carries its rank effect and no other', () => {

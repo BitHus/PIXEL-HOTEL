@@ -112,6 +112,8 @@ export const GARMENT_VIEWS: Readonly<Record<string, GarmentView>> = {
   // SURPRISE LADDER V6 (22 Dec): boots from the side, masks square on, back pieces from behind (the shell and the cloak are their
   // backs), the motes and glints left out of the still
   wader_boots: { turn: 0.9, lift: -0.25 },
+  eelskin_waders: { turn: 0.9, lift: -0.25 },
+  pocket_vest: { turn: 0.2, lift: -0.4 },
   ashcloth_wraps: { turn: 0.5, lift: -0.25 },
   grit_kerchief: { turn: 0.46, lift: -0.32 },
   hollow_mask: { turn: 0, lift: -0.5, noFx: true },

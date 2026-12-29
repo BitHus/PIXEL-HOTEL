@@ -57,6 +57,7 @@ import { blockPrice } from './economy.ts';
 import { getPack, packOdds, packPool, type PackItem, type PackType } from './packs.ts';
 import { RANKS } from './ranks.ts';
 import { getLootTable, rollLoot, type LootTableId } from './dungeon/loot.ts';
+import { meanSaleOfRank } from './balanceFishMarket.ts';
 import { CATCH_TYPES } from './fish.ts';
 import { fellLoot } from './woodcut.ts';
 import { CRAVING_SALE_SHARE_ASSUMED, DUNGEON_KEY_COST, HOUSE_BONUS_ASSUMED } from './config.ts';
@@ -85,7 +86,8 @@ export const BLOCK_FARM_BREAKS_PER_HOUR = 600;
 /** Expected gems of one event of a source whose thing has this rank (the closed form of gemDrop). */
 export function gemsPerEvent(source: GemSource, rank: Rank): number {
   const g = GEMS[source];
-  return g.chance * dropAmount(mean(g.min, g.max)) * GEM_RANK_MULT[rank];
+  // THE FISHMONGER (29 Dec): a catch pays twice, a little at the water and the rest at the counter; the wallet counts both.
+  return g.chance * dropAmount(mean(g.min, g.max)) * GEM_RANK_MULT[rank] + (source === 'fish' ? meanSaleOfRank(rank) : 0);
 }
 
 /** Expected gems of one block broken in a room: 0 since 30 Nov (K2; blocks there were placed or grown by the player, blockDrops pays no gems). The rank is kept for the call sites. */

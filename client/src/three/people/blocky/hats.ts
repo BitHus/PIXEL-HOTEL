@@ -190,6 +190,19 @@ export const HATS: Record<string, HatDef> = {
     h.shell([h.r(0.2, -0.3, { e: 0.8 }), h.r(0.196, -0.11, { e: 0.6 }), h.r(0.17, -0.05), h.r(0.02, 0.0), ...br.slice(1)], [a, a, a, a, a, b, a]);
     h.shell([h.r(0.085, -0.02, { sh: 0.75 }), h.r(0.08, -0.004), h.r(0.026, 0.01, { sh: 0.86 })], b);
   } },
+  // rare, the fishmonger's: a broad flat hat woven of reeds, a green band, a cattail and two blades of reed stuck in it, a brass hook (the sheen)
+  reedbrim_hat: { hides: 'front', fallback: ['sand', 'forest'], build: (f, a, b) => {
+    const h = hat(f, -0.09);
+    const br = brimRings(h, 0.235, 0.05);
+    h.shell([h.r(0.2, -0.27, { e: 0.8 }), h.r(0.19, -0.1, { e: 0.6 }), h.r(0.1, -0.03), h.r(0.02, 0.0), ...br.slice(1)], (i, j) => (j >= 4 ? 'oak' : j % 2 ? a : 'tan'));
+    h.shell([h.r(0.088, -0.018, { sh: 0.75 }), h.r(0.083, -0.002), h.r(0.024, 0.012, { sh: 0.86 })], b);
+    const x = h.hw + 0.015;
+    h.put(blade(0.05, 0.36, 0.014, 1, 0.5), 'green', x, 0.05, 0.03, { rz: -0.62, rx: -0.2 });
+    h.put(blade(0.045, 0.27, 0.014, 1, 0.5), b, x, 0.05, 0.09, { rz: -0.95, rx: 0.1 });
+    f.box('head', 0.02, 0.24, 0.02, 'tan', x + 0.03, seat(f) + 0.15, -0.06, { s: 0, rz: -0.22 });
+    f.box('head', 0.055, 0.12, 0.055, 'walnut', x + 0.075, seat(f) + 0.31, -0.06, { r: 0.022, s: 1, rz: -0.22 });
+    h.on(oval(0.05, 0.07, 7), 'gold', h.r(0.055, 0.008), -0.5, 0.01, { kind: 'sheen' });
+  } },
   // rare: a bandit's cap of black cloth, its band knotted behind (no skull: owner 24 Dec, no symbols)
   skull_cap: { hides: 'front', fallback: ['night', 'slate'], build: (f, a, b) => {
     const h = hat(f, -0.06);

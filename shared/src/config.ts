@@ -296,3 +296,4 @@ export * from './config/tools.ts';
 export * from './config/surprise.ts';
 export * from './config/worlds.ts';
 export * from './config/recipes.ts';
+export * from './config/fishMarket.ts';

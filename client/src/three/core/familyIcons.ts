@@ -1,7 +1,7 @@
 // 3D ITEM PICTURES (owner: one uniform look; docs/RESEARCH-ART-UNIFORM.md 4.6). The 3D page does NOT load the 2D sprite set: the old painterly item
 // PNGs would bring the mixed style back. Only the PNGs listed here, drawn in the approved icon family, are used; every other item keeps its code shape.
 // A later art batch adds its ids to BOTH lists below (the PNG is assets/sprites/icons/<id>.png). Nothing is loaded at boot: an <img> shows the URL.
-import { BLOCK_TYPES, BUG_TYPES, HAND_WEAPONS, ITEM_SETS } from '@pixel-hotel/shared';
+import { BLOCK_TYPES, BUG_TYPES, SHOP_BAITS, HAND_WEAPONS, ITEM_SETS } from '@pixel-hotel/shared';
 import { useFamilyIcons } from '../../ui/itemIcon.ts';
 
 /** Item ids whose icons/<id>.png is family art. Today: the gear of art-src/ui-icons/gear.mjs. */
@@ -9,11 +9,13 @@ const LISTED: readonly string[] = [
   'starter_sword', 'starter_pickaxe', 'starter_axe', 'starter_rod', 'starter_net',
   // THE CALM MINE (29 Dec): the insects, from the owner's sheet meshy-agent-insecten.png
   ...BUG_TYPES.map((b) => b.id),
+  // THE FISHMONGER (29 Dec): his bait (fx/baitCharms3d.ts)
+  ...SHOP_BAITS.map((b) => b.id),
   'copper_sword', 'iron_sword', 'mithril_sword',
   ...HAND_WEAPONS.map((w) => w.id),
   'leather_armor', 'iron_armor', 'mithril_armor',
   'copper_pickaxe', 'iron_pickaxe', 'steel_pickaxe', 'copper_axe', 'iron_axe', 'steel_axe', 'wide_hoe', 'copper_shovel', 'iron_shovel', 'steel_shovel',
-  'copper_reel_rod', 'mithril_rod',
+  'copper_reel_rod', 'mithril_rod', 'merrow_rod', 'star_rod', 'merrow_scale', 'drowned_star',
   'potato', 'turnip', 'onion', 'cloth', 'turnip_seed', 'potato_seed', 'carrot_seed', 'pumpkin_seed', 'beet_seed', 'leek_seed', 'onion_seed', 'pepper_seed', 'berry_seed', 'brown_cap_seed', 'sunmelon_seed', 'honey_root_seed', 'glowcap_spore',
   'root_ale', 'roasted_turnip', 'potato_stew', 'carrot_soup',
   // R7b drinks + dishes (art-src/ui-icons/r7-drinks.mjs): the other 9 drinks, the 30 cask tiers (<drink>_aged|vintage|reserve, a wax seal), 15 dishes
@@ -202,7 +204,7 @@ const LISTED: readonly string[] = [
   'hearthkeeper_boots', 'hearthkeeper_shirt', 'hearthkeeper_hat', 'hearthkeeper_mantle',
   // THE RUGGED OUTFITS (29 Dec, SAVE 85): Long Road, Tidewatch, Sellsword, High Feast, Market Day
   'roadworn_jerkin', 'roadworn_trousers', 'roadworn_boots', 'roadworn_cloak', 'tidewatch_net', 'tidewatch_hat', 'tidewatch_coat', 'sellsword_gambeson', 'sellsword_helm', 'sellsword_surcoat',
-  'feast_hose', 'feast_boots', 'feast_beret', 'feast_doublet', 'feast_mantle', 'marketday_dress', 'marketday_apron', 'marketday_kerchief',
+  'reedbrim_hat', 'pocket_vest', 'eelskin_waders', 'feast_hose', 'feast_boots', 'feast_beret', 'feast_doublet', 'feast_mantle', 'marketday_dress', 'marketday_apron', 'marketday_kerchief',
   // LEARNING RECIPES R4 (24 Dec): five ingredients, eight drinks with their cask tiers, twelve dishes (bake: icon-bake.mjs --ids=...)
   'hop_cone', 'river_mint', 'sea_kelp', 'cave_salt', 'wild_honey', 'hedgerow_ale',
   'riverbank_cordial', 'tidewater_sour', 'lampblack_ale', 'golden_hive_ale', 'bramble_hop', 'gravelight_stout',

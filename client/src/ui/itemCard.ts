@@ -1,6 +1,6 @@
 // ITEM CARD (IT 7, docs/RESEARCH-ITEMS.md): a compact card for any item: icon, name in rarity style, rank, a one-line description and
 // the three sections Made from / Used in / Found in (ui/itemLinks.ts, at most CARD_MAX_LINES each then "+N more"). Read only.
-import { GEAR_PIECES, isWeaponId, companionLine, firstFoundText, lineageText, provenanceText, spliceLineage, RANK_NAMES, REALM_ISLAND_W, getClothing, getFurnitureType, getMineGear, goldPieceValue, isCompanionPet, isMaterialId, isRoofBlock, isSeedId, knowsRecipe, seedRipeLine, type GearId, type MaterialId } from '@pixel-hotel/shared';
+import { GEAR_PIECES, getFishTrade, isWeaponId, companionLine, firstFoundText, lineageText, provenanceText, spliceLineage, RANK_NAMES, REALM_ISLAND_W, getClothing, getFurnitureType, getMineGear, goldPieceValue, isCompanionPet, isMaterialId, isRoofBlock, isSeedId, knowsRecipe, seedRipeLine, type GearId, type MaterialId } from '@pixel-hotel/shared';
 import { recipeViewer } from '../api/recipeViewer.ts';
 import './itemCard.css';
 import './gardenBorder.css';
@@ -22,6 +22,11 @@ import { tradeNote } from './itemTradeNote.ts';
 import { ticketSpendLine } from './ticketHint.ts';
 
 /** The picture of any item id, or null. */
+/** What a piece of the fishmonger's clothes does while fishing, or null. */
+export function fishWearLine(id: string): string | null {
+  const t = getFishTrade(id);
+  return t?.effect ? `Worn while you fish: ${t.gives[0]!.toLowerCase()}${t.gives.slice(1)}` : null;
+}
 /** The mine effect line of the three mine gear clothes, or null. */
 export function mineGearLine(id: string): string | null {
   const g = getMineGear(id);
@@ -352,6 +357,7 @@ export function buildItemCard(id: string, close: () => void, pair?: PairAction):
     el('p', 'ic-line', isSeedId(id) ? seedRipeLine(id, new Date().getHours()) : f.line),
     ...(tool?.tiers.length ? [tierRow(tool.tiers)] : []),
     ...(tool?.lines ?? []).map((line) => el('p', 'ic-line', line)),
+    ...(fishWearLine(id) ? [el('p', 'ic-line ic-minegear', fishWearLine(id)!)] : []),
     ...(mineGearLine(id) ? [el('p', 'ic-line ic-minegear', mineGearLine(id)!)] : []),
     ...(id === 'lantern_block' || id === 'sea_brick' || id === 'shell_tile' ? [el('p', 'ic-line ic-beacon',
       'Build a lighthouse on Your Land. Stack Sea brick, Lantern block and Terracotta edge from bottom to top. Place Shell tile against the Sea brick and a Glass block on the tile, beside the lantern.',

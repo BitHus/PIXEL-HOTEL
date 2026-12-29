@@ -5,7 +5,7 @@
 import { PANEL_SHOW_EVENT } from './lazyDraw.ts';
 import { panelPurse, syncPurses } from './panelShell.ts';
 
-export type PanelName = 'recipes' | 'worlds' | 'beach' | 'bag' | 'catalog' | 'room' | 'avatar' | 'chat' | 'settings' | 'workshop' | 'travel' | 'cooking' | 'station' | 'brewing' | 'menu' | 'taps' | 'stash' | 'casks' | 'forge' | 'pantry' | 'ledger' | 'book' | 'quests' | 'skills' | 'account' | 'night' | 'renown' | 'commissions' | 'mugtower' | 'claw' | 'barrelbowling' | 'bardbeat' | 'trade' | 'goldExchange' | 'firstNight' | 'landNote' | 'riddle' | 'midwinter' | 'stall' | 'trynext' | 'squareBoard' | 'squareToday' | 'squareErrand' | 'pond' | 'townMap' | 'carnivalBooth' | 'carnivalPrize' | 'carnivalDarts' | 'showcase' | 'wardrobe' | 'rack' | 'home' | 'week' | 'wishGroup' | 'level' | 'online' | 'rooms';
+export type PanelName = 'recipes' | 'worlds' | 'beach' | 'bag' | 'catalog' | 'room' | 'avatar' | 'chat' | 'settings' | 'workshop' | 'travel' | 'cooking' | 'station' | 'brewing' | 'menu' | 'taps' | 'stash' | 'casks' | 'forge' | 'pantry' | 'ledger' | 'book' | 'quests' | 'skills' | 'account' | 'night' | 'renown' | 'commissions' | 'mugtower' | 'claw' | 'barrelbowling' | 'bardbeat' | 'trade' | 'goldExchange' | 'firstNight' | 'landNote' | 'riddle' | 'midwinter' | 'stall' | 'trynext' | 'squareBoard' | 'squareToday' | 'squareErrand' | 'pond' | 'townMap' | 'carnivalBooth' | 'carnivalPrize' | 'carnivalDarts' | 'showcase' | 'wardrobe' | 'rack' | 'home' | 'week' | 'wishGroup' | 'level' | 'online' | 'rooms' | 'fishmonger';
 
 export interface Panels {
   readonly open: PanelName | null;
@@ -23,7 +23,7 @@ export interface Panels {
 /** How long the slide-out lasts (matches skin.css .panel-leaving). */
 const LEAVE_MS = 130;
 /** FIXLIST O19: panels where money matters get the small gem purse in their header (phone: the panel covers the HUD gem pill). */
-export const PURSE_PANELS: ReadonlySet<PanelName> = new Set<PanelName>(['catalog', 'stall', 'workshop', 'skills', 'goldExchange']);
+export const PURSE_PANELS: ReadonlySet<PanelName> = new Set<PanelName>(['catalog', 'stall', 'workshop', 'skills', 'goldExchange', 'fishmonger']);
 const reducedMotion = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function createPanels(): Panels {

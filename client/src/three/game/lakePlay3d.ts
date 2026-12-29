@@ -13,7 +13,7 @@ import { bagBait, baitReturned, recordBagCatch, refreshBagBait, setBagFishRecord
 import * as THREE from 'three';
 import {
   atJetty, AXE_COOLDOWN_MS, bandOdds, getSurpriseSource, escapeText, BASE_CATCH_TYPES, FISH_REEL_FULL, FISH_REEL_START, bobberState, dragRoom, fishTopSpeed, FISH_STREAK_N, CHOP_REACH_PX, FISH_NIBBLE_PULSE_MS, FISH_TICK_MS, PALETTE, RANK_COLORS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, weighInTalkLine, weighInView, type WeighInView,
-  isPaletteName, nearestPondCast, pondRoom, onParkGate, paletteColor, pondBobberCell, pondOf, REALM_POND_WATER_TOP, treeAnchor, treeAt, treeStand, type FishInput, type FishUpdate, type FishBait, type FishSession, type GameAPI, type LakesideView, type MaterialId, type Point, type RealmCell, type RealmGrid, type Room,
+  isPaletteName, fishPrice, fishSizeOf, nearestPondCast, pondRoom, onParkGate, paletteColor, pondBobberCell, pondOf, REALM_POND_WATER_TOP, treeAnchor, treeAt, treeStand, type FishInput, type FishUpdate, type FishBait, type FishSession, type GameAPI, type LakesideView, type MaterialId, type Point, type RealmCell, type RealmGrid, type Room,
   nextRod, nextRodLine,
   pageFilledBy,
   type SeenMap,
@@ -45,7 +45,7 @@ import { CAST_LOOSE_MS } from '../people/pose3d.ts';
 import { loadFish } from '../fx/fishModels3d.ts';
 import { buildFish3d, hangs, heldScale, setupCatchShow3d } from './catchShow3d.ts';
 import { catchBadge, threeCasts, threeCastText, type ThreeCastRound } from './threeCasts.ts';
-import { catchMoment, RECORD_TUNE } from '../outdoors/fishShowCatch3d.ts';
+import { catchMoment, RECORD_TUNE, STAR_TUNE } from '../outdoors/fishShowCatch3d.ts';
 import type { Place3d } from './places3d.ts';
 import { guideEvent } from './guideEvents3d.ts';
 import { waitImpact } from '../people/strike.ts';
@@ -889,7 +889,7 @@ export function setupLake3d(h: Lake3dHooks) {
     h.afterChange();
   };
 
-  const apply = (s: FishSession, caught: FishUpdate['caught'], baitBack?: string, weighIn?: FishUpdate['weighIn'], chestLeft = 0): void => {
+  const apply = (s: FishSession, caught: FishUpdate['caught'], baitBack?: string, weighIn?: FishUpdate['weighIn'], chestLeft = 0, find?: FishUpdate['find']): void => {
     session = s.phase === 'done' ? null : s;
     const round = s.phase === 'done' ? finishRound(caught, s.chest != null) : null;
     const progress = round ? ' · ' + threeCastText(round) : '';
@@ -1011,7 +1011,8 @@ export function setupLake3d(h: Lake3dHooks) {
       const paidMark = topMark(weighIn);
       if (paidMark) window.setTimeout(() => audio3d.day('weighIn', paidMark), 500); // 19 DEC SOUND: after the catch sting
       const filled = caught.recordKind === 'first' ? pageFilledBy(bookSeen, caught.id) : null; // THE FISH BOOK: the sixth of its page
-      const extra = weighText ? weighText : filled ? `${filled.name} is full! Look in your Book.` : caught.recordKind === 'record' && old > 0 ? `Old best: ${old} cm`
+      const star = find === 'drowned_star';
+      const extra = find === 'merrow_scale' ? 'A merrow scale came up with it! The fishmonger trades for these.' : weighText ? weighText : filled ? `${filled.name} is full! Look in your Book.` : caught.recordKind === 'record' && old > 0 ? `Old best: ${old} cm`
         : caught.recordKind === 'first' && !inPond && !river && inBase && pondFound ? `New in your Book (${Math.min(pondFound.total, pondFound.found + 1)} of ${pondFound.total} here)`
         : caught.recordKind === 'first' ? 'New in your Book!' : moment.closeLine ?? (badge && old > 0 ? `Your best: ${old} cm` : '');
       recordBagCatch(caught.id, caught.cm, old);
@@ -1021,9 +1022,30 @@ export function setupLake3d(h: Lake3dHooks) {
       // F2 THE CATCH IS ONE MOMENT: the fish flies in, the angler turns to the camera and holds it up, and one card says everything.
       const recast = again;
       const fish = type.kind === 'fish';
-      const add = nowShow().show({
+      if (star) window.setTimeout(() => { audio3d.tune(STAR_TUNE); haptic('catch'); }, 420);
+      const add = nowShow().show(star ? {
+        // THE DROWNED STAR (29 Dec): one catch in a thousand. The fish waits in the gain chips: this moment is the star's.
+        id: 'drowned_star', rank: 'legendary', cm: null, treasure: { name: 'Drowned Star', line: 'It fell into the water before there was a town, and it still shines.' }, extra: 'The fishmonger can put it on a rod. Or keep it.', holdMs: 14_000,
+        ...(recast ? { again: recast } : {}),
+        held: (on) => {
+          if (!on) {
+            if (me.c.gestureNow === 'holdup') me.c.gesture(null);
+            if (cast === gen) putRodAway();
+            if (lateGains.length > 0) h.popups.show(lateGains);
+            lateGains = [];
+            return;
+          }
+          landing = false;
+          line.visible = false;
+          me.c.bendHeld(null, 0);
+          leap.clear();
+          if (me.c.walking) return putRodAway();
+          me.c.face(camYaw);
+          me.c.gesture('holdup');
+        },
+      } : {
         id: caught.id, badge, rank: caught.rank, cm: caught.cm, record: caught.record, ...(caught.recordKind ? { recordKind: caught.recordKind } : {}),
-        ...(extra ? { extra } : {}), ...(round ? { note: threeCastText(round) } : step ? { note: step } : {}), stars: moment.stars, holdMs: moment.holdMs,
+        ...(extra ? { extra } : {}), ...(round ? { note: threeCastText(round) } : step ? { note: step } : fish && caught.cm !== null ? { note: `The fishmonger pays ${fishPrice(caught.id, fishSizeOf(type, caught.cm))} gems.` } : {}), stars: moment.stars, holdMs: moment.holdMs,
         delayMs: caught.cm !== null && !reducedMotion() ? CATCH_LEAP_MS[caught.rank] : 0,
         ...(recast ? { again: recast } : {}),
         ...(active && !inPond && fish && h.toTavern ? {
@@ -1049,8 +1071,8 @@ export function setupLake3d(h: Lake3dHooks) {
           else me.c.gesture('holdup');
         },
       });
-      const first = tellOnce(caught.id); // the card says what it is for, no toast after it
-      if (fish) supper = { id: caught.id, first, add };
+      const first = !star && tellOnce(caught.id); // the card says what it is for, no toast after it
+      if (fish && !star) supper = { id: caught.id, first, add };
       else if (first) void sayUse(caught.id, add);
       if (!supper) void readBook();
       // The jetty's row: what was new is known now.
@@ -1291,11 +1313,11 @@ export function setupLake3d(h: Lake3dHooks) {
       if (my !== gen) return;
       if (!u) return endFishing();
       // V5: a chest's loot flies out of the opening itself. F2: what came with a catch pops up when its card closes (the fish itself is on it).
-      if (u.caught) lateGains = u.gains.filter((g) => g.itemId !== u.caught!.id || g.rank !== 'common');
+      if (u.caught) lateGains = u.gains.filter((g) => (u.find === 'drowned_star' ? g.itemId !== u.find : g.itemId !== u.caught!.id || g.rank !== 'common'));
       else if (u.gains.length > 0 && !u.surprise) h.popups.show(u.gains);
       const ew = endWord(u.streak, FISH_STREAK_N); // F2: this catch filled the streak: the next bite comes quick
       if (ew) word.show(ew, bobber.position.clone());
-      apply(u.session, u.caught, u.baitBack, u.weighIn, u.chestLeft);
+      apply(u.session, u.caught, u.baitBack, u.weighIn, u.chestLeft, u.find);
       if (u.surprise) openChest(u.surprise);
       if (u.pondRenown) toast(u.pondRenown.text); // WG8b: a record from your own pond
     });

@@ -7,22 +7,34 @@
 // OWNER OPEN: which dish lures which family (the map below); no ranked number changed.
 
 import { knowsRecipe } from './recipeKnown.ts';
-import { FISH_TYPES, type CatchType, type FishFamily } from './fish.ts';
+import { BASE_CATCH_TYPES, FISH_TYPES, type CatchType, type FishFamily } from './fish.ts';
 import { FOOD_TYPES } from './cooking.ts';
 import { RANKS } from './ranks.ts';
+import baitData from '../data/fishBaits.json';
 import type { Rank } from './types.ts';
 
 /** A bait cast rolls only fish of the family at this rank or better (no junk, no commons). */
 export const BAIT_RANK_FLOOR: Rank = 'rare';
 
-/** The catches a bait cast can roll: fish of the family at or above the floor. */
-export function baitPool(family: FishFamily): CatchType[] {
+/** What a bait aims at: a dish lures ONE family, the fishmonger's bait any fish of the water (fishMarket.ts SHOP_BAITS: odds and size instead). */
+export type BaitAim = FishFamily | 'any';
+
+/** How a shop bait changes the roll of a cast (fishing.ts); undefined for a dish. */
+export interface BaitPull {
+  rankMultiplier: Partial<Record<Rank, number>>;
+  sizeLean: number;
+}
+export const baitPull = (id: string | undefined): BaitPull | undefined => baitData.find((b) => b.id === id);
+
+/** The catches a bait cast can roll: fish of the family at or above the floor; 'any' = every fish of the base table, no junk. */
+export function baitPool(family: BaitAim): CatchType[] {
+  if (family === 'any') return BASE_CATCH_TYPES.filter((c) => c.kind === 'fish');
   const floor = RANKS.indexOf(BAIT_RANK_FLOOR);
   return FISH_TYPES.filter((f) => !f.only && f.family?.includes(family) && RANKS.indexOf(f.rank) >= floor);
 }
 
 /** The cheapest catch a bait cast of this family can bring. */
-export function baitMinValue(family: FishFamily): number {
+export function baitMinValue(family: BaitAim): number {
   const pool = baitPool(family);
   return pool.length === 0 ? 0 : Math.min(...pool.map((f) => f.baseValue));
 }
@@ -36,18 +48,20 @@ export const BAIT_FAMILY: Readonly<Record<string, FishFamily>> = {
 };
 
 /** The family a dish lures, or null (not bait). */
-export function baitFamilyOf(dishId: string): FishFamily | null {
+export function baitFamilyOf(dishId: string): BaitAim | null {
+  if (baitPull(dishId)) return 'any';
   return BAIT_FAMILY[dishId] ?? null;
 }
 
 /** A dish (food id) works as bait only for ITS family and only while its value is under that family's cheapest catch. */
-export function baitOk(dishId: string, family: FishFamily): boolean {
+export function baitOk(dishId: string, family: BaitAim): boolean {
+  if (family === 'any') return baitPull(dishId) !== undefined;
   const food = FOOD_TYPES.find((f) => f.id === dishId);
   return !!food && BAIT_FAMILY[dishId] === family && food.baseValue < baitMinValue(family);
 }
 
 /** True when a water whose tier lets these ranks bite holds bait fish of the family (a small pond has only commons: bait finds nothing). */
-export function baitFitsRanks(family: FishFamily, ranks: readonly Rank[]): boolean {
+export function baitFitsRanks(family: BaitAim, ranks: readonly Rank[]): boolean {
   return baitPool(family).some((f) => ranks.includes(f.rank));
 }
 

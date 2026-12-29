@@ -78,5 +78,7 @@ export function rodClick(tier: RodTier, rng: Rng): CuePart[] {
     { t: 'tone', wave: 'triangle', f0: 760 * v, f1: 620 * v, s: 0.028, g: 0.016 },
     { t: 'hiss', s: 0.012, g: 0.012, filter: 'bandpass', freq: 2600 },
   ];
+  if (tier === 'merrow') return [{ t: 'tone', wave: 'sine', f0: 1250 * v, f1: 1650 * v, s: 0.04, g: 0.012 }]; // a wet little plip
+  if (tier === 'star') return [{ t: 'tone', wave: 'sine', f0: 2637 * v, f1: 2637 * v, s: 0.07, g: 0.008 }, { t: 'tone', wave: 'sine', f0: 3951 * v, f1: 3951 * v, s: 0.05, g: 0.004 }]; // glass
   return [{ t: 'tone', wave: 'sine', f0: 2350 * v, f1: 2250 * v, s: 0.04, g: 0.01 }, { t: 'hiss', s: 0.008, g: 0.008, filter: 'highpass', freq: 5200 }];
 }

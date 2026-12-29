@@ -7,7 +7,7 @@ import { getHandWeapon, HAND_WEAPONS, ownedAxe, ownedPickaxe, ownedRod, ownedSho
 import { mat, matLook } from '../kit.ts';
 import { C as HUE, ic } from '../fx/charmGeo.ts';
 import { bar, col, ngon, partGeo, soft } from '../fx/toolGeo.ts';
-import { axeLean, axeParts, broomParts, bucketParts, canParts, eyeParts, hammerParts, ladleLean, ladleParts, lanternLean, lanternParts, netParts, pickLean, pickParts, reelParts, rodGripParts, rodLean, ROD_LOOKS, ROD_RINGS, shovelParts, swordParts, TOOL_METAL, type PickTier, type RodTier, type SwordTier, type ToolPart } from '../fx/toolTiers3d.ts';
+import { axeLean, axeParts, broomParts, bucketParts, canParts, eyeParts, hammerParts, ladleLean, ladleParts, lanternLean, lanternParts, netParts, pickLean, pickParts, reelParts, rodGripParts, rodLean, rodTrim, ROD_LOOKS, ROD_RINGS, shovelParts, swordParts, TOOL_METAL, type PickTier, type RodTier, type SwordTier, type ToolPart } from '../fx/toolTiers3d.ts';
 import { SPEAR_FIST, WEAPON_AURA, WEAPON_FIST, weaponParts, type WeaponAuraSpec } from '../fx/weaponParts.ts';
 import type { HeldId } from './look3d.ts';
 import { HOLDS, type HoldId } from './pose3d.ts';
@@ -58,6 +58,8 @@ const BUILD: Record<HeldId, (a: Add) => void> = {
   rod: (a) => rodParts(a, 'starter'),
   rod_copper: (a) => rodParts(a, 'copper'),
   rod_mithril: (a) => rodParts(a, 'mithril'),
+  rod_merrow: (a) => rodParts(a, 'merrow'),
+  rod_star: (a) => rodParts(a, 'star'),
   sword: (a) => {
     a(B(0.04, 0.13, 0.04), 'walnut', 0, 0, 0);
     a(B(0.06, 0.05, 0.06), metal('gold'), 0, -0.08, 0);
@@ -249,11 +251,12 @@ function polePart(tier: RodTier, shares: readonly number[], wide = 1): ToolPart 
 function rodParts(a: Add, tier: RodTier): void {
   const k = ROD_LOOKS[tier];
   const all: ToolPart[] = [
-    polePart(tier, k.tip ? [0, 0.4, 0.62, 0.82, 1] : [0, 0.3, 0.5, 0.68, 0.84, 1]),
+    polePart(tier, k.trim ? [0, 0.55, 1] : k.tip ? [0, 0.4, 0.62, 0.82, 1] : [0, 0.3, 0.5, 0.68, 0.84, 1]),
     ...rodButt(tier),
     // The bare cuffs and the line down to its hook: the open eyes made a tangle of it from a few steps away.
-    ...ROD_RINGS.flatMap((s) => rodEye(tier, s).slice(0, 1).map((q) => ({ ...q, p: [0, s * ROD_LEN, rodBow(s)] as const, r: [Math.atan((rodBow(s + 0.01) - rodBow(s)) / 0.01 / ROD_LEN), 0, 0] as const }))),
-    ...(k.tip ? [{ geo: ic(0.04), c: k.tip, p: [0, ROD_LEN - 0.03, rodBow(1)] as const }] : []),
+    ...(k.trim ? ROD_RINGS.slice(k.trim === 'star' ? 2 : 1) : ROD_RINGS).flatMap((s) => rodEye(tier, s).slice(0, 1).map((q) => ({ ...q, p: [0, s * ROD_LEN, rodBow(s)] as const, r: [Math.atan((rodBow(s + 0.01) - rodBow(s)) / 0.01 / ROD_LEN), 0, 0] as const }))),
+    ...(k.tip && k.trim !== 'star' ? [{ geo: ic(0.04), c: k.tip, p: [0, ROD_LEN - 0.03, rodBow(1)] as const }] : []),
+    ...trimOf(tier, 1),
   ];
   for (const q of all) a(partGeo(q), toolMat(q.c, q.glow), ...ROD_BUTT, ROD_TILT);
   // It hangs straight down when the rod stands at rest (HELD_REST).
@@ -268,6 +271,8 @@ const LINE: readonly ToolPart[] = [
 ];
 /** The pole's half width at a share of its length. */
 const poleW = (tier: RodTier, share: number): number => (0.026 - 0.014 * share) * ROD_LOOKS[tier].thick;
+/** The scales or the star on the pole. */
+const trimOf = (tier: RodTier, wide: number): ToolPart[] => rodTrim(tier, (s) => [0, s * ROD_LEN, rodBow(s)], 1, poleW(tier, 0.35) * wide);
 /** Grip, butt and reel (at the pole's right side, just above the fist: you see the wheel from the front and from behind). */
 function rodButt(tier: RodTier): ToolPart[] {
   const k = ROD_LOOKS[tier];
@@ -332,7 +337,7 @@ export const GRIP: Readonly<Record<HeldId, Grip>> = {
   sword: grip([0, 0, 0], SWORD_GRIP, Math.PI / 2),
   fight_sword: SWORD_AT, fight_sword_copper: SWORD_AT, fight_sword_iron: SWORD_AT, fight_sword_mithril: SWORD_AT,
   ...perWeapon((id) => (getHandWeapon(id)?.kind === 'spear' ? SPEAR_AT : WEAPON_AT)),
-  rod: ROD, rod_copper: ROD, rod_mithril: ROD, rod_lite: ROD,
+  rod: ROD, rod_copper: ROD, rod_mithril: ROD, rod_merrow: ROD, rod_star: ROD, rod_lite: ROD,
   lantern: HANG, lantern_lite: HANG, bucket: HANG, bucket_full: HANG,
   // By the leather on top (it was held by the little ear at the back, the real handle empty).
   can: HANG,
@@ -421,7 +426,7 @@ export const fistOf = (id: HeldId | null): number => (id === null ? 1 : STRIKE_T
 export const HELD_TIP = 'heldTip';
 /** FISHING 14 Dec: the rod's tip in the model's own space: the rest of the pole above the fist along its turned axis (0, cos, sin). */
 const ROD_TIP = [0, (ROD_LEN - ROD_GRIP) * Math.cos(ROD_TILT), (ROD_LEN - ROD_GRIP) * Math.sin(ROD_TILT)] as const;
-const TIPS: Partial<Record<HeldId, readonly [number, number, number]>> = { rod: ROD_TIP, rod_copper: ROD_TIP, rod_mithril: ROD_TIP };
+const TIPS: Partial<Record<HeldId, readonly [number, number, number]>> = { rod: ROD_TIP, rod_copper: ROD_TIP, rod_mithril: ROD_TIP, rod_merrow: ROD_TIP, rod_star: ROD_TIP };
 
 const templates = new Map<HeldId, THREE.Group>();
 
@@ -491,6 +496,7 @@ function rodModel(tier: RodTier): THREE.Group {
     // Small rings: just round the pole.
     ...ROD_RINGS.flatMap((s) => eyeParts(look, poleW(tier, s) * ROD_WIDE * 0.86).map((q) => ({ ...q, geo: q.geo.rotateY(-Math.PI / 2), p: [0, s * ROD_LEN, rodBow(s)] as const }))),
     ...(look.tip ? [{ geo: ic(0.05), c: look.tip, p: [0, ROD_LEN - 0.03, rodBow(1)] as const }] : []),
+    ...trimOf(tier, ROD_WIDE),
   ]);
   for (const m of skin) {
     const at = m.geometry.getAttribute('position');
@@ -526,7 +532,7 @@ function ownRod(rod: THREE.Group): THREE.Group {
 }
 const bendRods = new Map<RodTier, THREE.Group>();
 /** The held things that are a rod, and their tier. */
-const ROD_TIERS: Partial<Record<HeldId, RodTier>> = { rod: 'starter', rod_copper: 'copper', rod_mithril: 'mithril' };
+const ROD_TIERS: Partial<Record<HeldId, RodTier>> = { rod: 'starter', rod_copper: 'copper', rod_mithril: 'mithril', rod_merrow: 'merrow', rod_star: 'star' };
 export const rodTierOf = (id: HeldId): RodTier => ROD_TIERS[id] ?? 'starter';
 
 /** WHAT YOU FORGED IS WHAT YOU CARRY (Bouwlijst 67): the shape of the pickaxe, sword and rod in the hand for this gear. The hand still
@@ -542,7 +548,7 @@ export function toolShapesOf(gear: readonly GearId[]): ToolShapes {
     shovel: shovel === 'copper_shovel' ? 'shovel_copper' : shovel === 'steel_shovel' ? 'shovel_steel' : 'shovel',
     pickaxe: pick === 'copper_pickaxe' ? 'pickaxe_copper' : pick === 'iron_pickaxe' ? 'pickaxe_iron' : pick === 'steel_pickaxe' ? 'pickaxe_steel' : 'pickaxe',
     sword: sword === 'copper_sword' ? 'fight_sword_copper' : sword === 'iron_sword' ? 'fight_sword_iron' : sword === 'mithril_sword' ? 'fight_sword_mithril' : 'fight_sword',
-    rod: rod === 'copper_reel_rod' ? 'rod_copper' : rod === 'mithril_rod' ? 'rod_mithril' : 'rod',
+    rod: rod === 'copper_reel_rod' ? 'rod_copper' : rod === 'mithril_rod' ? 'rod_mithril' : rod === 'merrow_rod' ? 'rod_merrow' : rod === 'star_rod' ? 'rod_star' : 'rod',
   };
 }
 export type ToolShapes = Partial<Record<HeldId, HeldId>>;
