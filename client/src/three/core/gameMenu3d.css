@@ -27,12 +27,15 @@
   animation: panel-pop 0.12s steps(3);
 }
 
-#ui .gm3d-head {
+#ui .gm3d-controls {
   display: flex;
   align-items: center;
   gap: 8px;
   min-height: 44px;
-  margin-bottom: 8px;
+}
+
+#ui .gm3d-head .gm3d-opt-hint {
+  padding: 0 8px 8px 0;
 }
 
 #ui .gm3d-title {
@@ -45,6 +48,7 @@
 }
 
 #ui .gm3d-x,
+#ui .gm3d-fullscreen,
 #ui .gm3d-backbtn {
   min-width: 44px;
   min-height: 44px;
@@ -68,6 +72,7 @@
   image-rendering: pixelated;
 }
 
+#ui .gm3d-fullscreen[hidden],
 #ui .gm3d-backbtn[hidden] {
   display: none;
 }

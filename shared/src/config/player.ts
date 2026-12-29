@@ -12,6 +12,8 @@ export const START_FARM_ROOM_ID = 3;
 export const START_LAKESIDE_ROOM_ID = 4;
 /** The starting avatar look (palette indices; styles are clothing.json ids). */
 export const START_LOOK = { skin: 30, hair: 5, hairStyle: 'short', top: 'tunic', shirt: 7, bottoms: 'trousers', legs: 23, shoes: 6 } as const;
+/** What the character maker opens with, so what most new players wear: the roadworn clothes in rust and walnut (oak and slate looked pale in the dark tavern). */
+export const MAKER_LOOK = { ...START_LOOK, top: 'roadworn_jerkin', shirt: 0, bottoms: 'roadworn_trousers', legs: 5 } as const;
 /** Colour choices per look slot (palette indices), for character creation and the Avatar panel. */
 /** Colours a GUEST is drawn in. Never lengthen a list: a guest's look is picked by its place in it, so every regular would change. */
 export const GUEST_LOOK_COLORS = {

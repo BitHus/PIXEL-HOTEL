@@ -1,6 +1,7 @@
 // Shared by model-shot and anim-shot (dev only): the REAL lights of the places (core/stage.ts, crypt/cryptLook.ts), a neutral studio, the
 // orthographic camera and a sheet to draw tiles on. Studio light flatters, so the tools always show the place's own light beside it.
 import * as THREE from 'three';
+import { SHADOW_ONLY_LAYER } from '../room/mergeStatic.ts';
 import { FLOOR_MOODS } from '@pixel-hotel/shared';
 import { CRYPT_LOOK } from '../crypt/cryptLook.ts';
 import { hex } from '../kit.ts';
@@ -56,6 +57,7 @@ studio.background = new THREE.Color('#c9cdd2');
 const key = new THREE.DirectionalLight('#ffffff', 2.2);
 const sky = new THREE.HemisphereLight('#ffffff', '#8d9096', 1.7);
 key.castShadow = true;
+key.shadow.camera.layers.enable(SHADOW_ONLY_LAYER); // the dolls' light shadow twins (people/blocky/dollShadow.ts)
 key.shadow.mapSize.set(1024, 1024);
 key.shadow.bias = -0.0006;
 key.shadow.normalBias = 0.02;

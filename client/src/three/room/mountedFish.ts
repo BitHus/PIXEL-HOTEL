@@ -14,7 +14,7 @@ const FISH_TALL = 0.72;
 /** The trophy: the species' own model, level, as long as the record says (shared trophyLength), its hidden half cut flat on the board. */
 export function mountedFish(id: string, cm: number): THREE.Group {
   const type = getCatchType(id);
-  const fish = buildFish3d(id, type.icon.colors, true);
+  const fish = buildFish3d(id, type.icon.colors);
   for (const o of fish.children) o.rotation.z = 0;
   const box = new THREE.Box3().setFromObject(fish, true);
   const size = box.getSize(new THREE.Vector3());
@@ -39,7 +39,7 @@ export function mountedFish(id: string, cm: number): THREE.Group {
       p.setXYZ(i, v.x, v.y, v.z);
     }
     m.geometry = geo;
-    m.userData.own = true;
+    m.userData.ownShape = true; // its picture is every such fish's
   });
   const g = new THREE.Group();
   fish.scale.setScalar(k);

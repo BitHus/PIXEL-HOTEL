@@ -5,6 +5,7 @@
 // are pooled (a hidden Character gets a new look instead of a new skeleton). Name plates come from people/nameplate3d.ts through
 // plateSource (kind 'player': they fade in when near). No rules here: positions come from the server, decisions from onlineSpace.ts.
 import * as THREE from 'three';
+import { fadeMesh } from '../people/ghostMats.ts';
 import { DANCE_LOOP_MS, EMOTE_MS, isDance, LIVE_FIXED_SEAT_UID, LIVE_WALK_SPEED, NEWCOMER_LABEL, PARK_SEAT_Y, type EmoteId, type LiveSpaceDef, type Point } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
 import { YAW } from '../core/facing.ts';
@@ -18,8 +19,6 @@ import type { RemoteAvatar } from './presence.ts';
 
 /** F8: half the width (world units) of a remote figure's tap box (a little wider than the own one: a finger on a moving figure). */
 const PICK_HALF = 0.45;
-/** O3: how see-through the others are while the own connection is lost (ghostStage 'faded'). */
-const GHOST_OPACITY = 0.35;
 const pickBox = new THREE.Box3();
 const pickHit = new THREE.Vector3();
 
@@ -78,40 +77,14 @@ export class RemoteAvatars3d {
 
   /** O3 GHOSTS: true = the own connection dropped a while ago; the others are drawn see-through (ghostStage 'faded'). */
   private faded = false;
-  /** Shared see-through copies of the figures' materials (the originals are shared by every doll: never changed themselves). */
-  private readonly ghostMats = new Map<THREE.Material, THREE.Material>();
   setFaded(on: boolean): void {
     if (on === this.faded) return;
     this.faded = on;
     for (const e of this.live.values()) this.fadeFigure(e.c, on);
   }
-  private ghostOf(m: THREE.Material): THREE.Material {
-    let g = this.ghostMats.get(m);
-    if (!g) {
-      g = m.clone();
-      // clone() leaves the shader's extra parts out: without them the see-through doll went dark
-      g.onBeforeCompile = m.onBeforeCompile;
-      g.customProgramCacheKey = m.customProgramCacheKey;
-      g.transparent = true;
-      g.opacity = GHOST_OPACITY;
-      g.depthWrite = false;
-      this.ghostMats.set(m, g);
-    }
-    return g;
-  }
   private fadeFigure(c: Character, on: boolean): void {
     c.root.traverse((o) => {
-      const m = o as THREE.Mesh;
-      if (!m.isMesh) return;
-      const ud = m.userData as { ghostOrig?: THREE.Material | THREE.Material[] };
-      if (on && !ud.ghostOrig) {
-        ud.ghostOrig = m.material;
-        // cloth and metal are two materials on one doll
-        m.material = Array.isArray(m.material) ? m.material.map((k) => this.ghostOf(k)) : this.ghostOf(m.material);
-      } else if (!on && ud.ghostOrig) {
-        m.material = ud.ghostOrig;
-        delete ud.ghostOrig;
-      }
+      if ((o as THREE.Mesh).isMesh && !o.userData.xray) fadeMesh(o as THREE.Mesh, on); // not the shadow twin (blocky/dollShadow.ts)
     });
   }
 

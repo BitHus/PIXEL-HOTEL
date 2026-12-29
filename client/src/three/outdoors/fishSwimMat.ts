@@ -29,10 +29,10 @@ const VERTEX = `#include <begin_vertex>
   transformed.z += along * along * (uSwim.y * sin(uSwim.x - uSwim.z * along) + uSwim.w);`;
 
 export interface SwimMat { mat: THREE.MeshBasicMaterial; swim: THREE.Vector4 }
-/** Self-lit fish (vertex colours) with its own beat: swim = phase, width, lag, turn bend. All of them share one shader program. */
-export function swimMat(): SwimMat {
+/** Self-lit fish (vertex colours, and its own picture) with its own beat: swim = phase, width, lag, turn bend. All of them share one shader program. */
+export function swimMat(map: THREE.Texture | null = null): SwimMat {
   const swim = new THREE.Vector4();
-  const mat = new THREE.MeshBasicMaterial({ vertexColors: true });
+  const mat = new THREE.MeshBasicMaterial({ vertexColors: true, map });
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uSwim = { value: swim };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uSwim;').replace('#include <begin_vertex>', VERTEX);

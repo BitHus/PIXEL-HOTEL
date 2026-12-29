@@ -1,4 +1,4 @@
-// DOLL B DETAIL (29 Dec): draws the 16 tileable detail layers of the rugged doll (cloth grain, stitches, leather, metal ...) and writes them as one
+// DOLL B DETAIL (29 Dec): draws the 21 tileable detail layers of the rugged doll (cloth grain, stitches, leather, metal ...) and writes them as one
 // picture: per layer a row of three grey tiles: height | shade | thread. The game turns the heights into normals (people/rugged/detailTex.ts).
 //   node tools/doll-detail.mjs [preview.png]
 import sharp from 'sharp';
@@ -129,10 +129,43 @@ const L = {
     const q = L.twill(u, v), e = Math.min(v, 1 - v), st = stitches(u, e - 0.22, 0.07, 10, 0.7);
     return { h: 0.6 * q.h + 0.4 * st + 0.2 * step(0, 0.1, e), s: q.s * (0.8 + 0.2 * step(0, 0.14, e)), t: 0.9 * st };
   },
+  // two staves side by side, the grain along them
+  wood: (u, v) => {
+    const x = mod(u * 2, 1), k = Math.floor(mod(u * 2, 2)), e = Math.min(x, 1 - x), groove = step(0.07, 0.015, e);
+    const wob = 0.05 * noise(u, v, 4, 3, 300 + k), g = noise(u + wob, v, 40, 2, 301), b = noise(u + wob, v, 14, 1, 302), f = noise(u, v, 90, 8, 303);
+    const kx = mod(u * 2, 2) - (k ? 1.45 : 0.55), kn = Math.hypot(kx * 1.6, (v - (k ? 0.72 : 0.3)) * 1.3), knot = step(0.13, 0.05, kn), ring = 0.5 + 0.5 * Math.sin(kn * 90);
+    return { h: 0.45 + 0.3 * g + 0.15 * f - 0.6 * groove - 0.15 * knot, s: (0.72 + 0.26 * g + 0.2 * b + 0.06 * f + (k ? -0.08 : 0.04)) * (1 - 0.55 * groove) * (1 - 0.32 * knot * ring), t: 0 };
+  },
+  // pale fired clay: smooth, a few hairline cracks, a little smoke
+  glaze: (u, v) => {
+    const [d1, d2] = cells(u + 0.03 * noise(u, v, 8, 8, 310), v + 0.03 * noise(u, v, 8, 8, 311), 5, 312), c = step(0.035, 0.008, d2 - d1) * step(0.42, 0.6, noise(u, v, 4, 4, 313)), q = fbm(u, v, 3, 314, 4);
+    return { h: 0.6 - 0.45 * c + 0.05 * q, s: (0.9 + 0.2 * q) * (1 - 0.5 * c), t: 0 };
+  },
+  // overlapping round scales, wet
+  scale: (u, v) => {
+    // a scale hangs down (+v) over the row under it, its tip round
+    let q = null;
+    for (const up of [1, 0]) {
+      const row = Math.floor(v * 6) - up, y = v * 6 - row, x = u * 5 + (mod(row, 2) ? 0.5 : 0), X = mod(x, 1) - 0.5;
+      const d = y < 0.75 ? Math.abs(X) * 1.6 * (0.6 + 0.4 * y) : Math.hypot(X, (y - 0.75) * 0.9) / 0.52;
+      if (!q && (d < 1 || !up)) q = { d: Math.min(1, d), y, id: hash(mod(Math.floor(x), 5), mod(row, 6), 320) };
+    }
+    return { h: 0.3 + 0.35 * Math.min(1, q.y) * (1 - q.d ** 6) + 0.2 * (1 - q.d), s: (0.5 + 0.34 * step(0.1, 1.1, q.y) + 0.16 * step(0.6, 0.88, q.d) * step(1, 0.92, q.d) + 0.14 * (q.id - 0.5)) * (1 - 0.35 * step(0.92, 1, q.d)) + 0.12, t: 0 };
+  },
+  silk: (u, v) => {
+    const a = fbm(u, v, 3, 330, 3), l = noise(u, v, 6, 1, 331), f = noise(u, v, 128, 8, 332);
+    return { h: 0.5 * a + 0.1 * f, s: 0.82 + 0.2 * a + 0.16 * l + 0.05 * f, t: 0 };
+  },
+  // ribs of a wing or a fin along v, small ones between them, powder
+  vein: (u, v) => {
+    const x = mod(u * 3 + 0.05 * Math.sin(v * 6.283), 1), e = Math.min(x, 1 - x), rib = step(0.075, 0.02, e), y = mod(v * 7 + Math.abs(x - 0.5) * 2.4, 1), side = step(0.1, 0.03, Math.min(y, 1 - y)) * 0.45;
+    const p = noise(u, v, 90, 90, 340), b = fbm(u, v, 4, 341, 3), k = Math.max(rib, side);
+    return { h: 0.4 + 0.5 * rib + 0.2 * side, s: (0.94 + 0.1 * p + 0.12 * (b - 0.5)) * (1 - 0.42 * k), t: 0 };
+  },
   plain: () => ({ h: 0.5, s: 1, t: 0 }),
 };
 // the order is DETAIL in detailTex.ts
-const names = ['skin', 'linen', 'wool', 'leather', 'boot', 'metal', 'quilt', 'hem', 'strap', 'patch', 'rope', 'brocade', 'fur', 'knit', 'twill', 'seam'];
+const names = ['skin', 'linen', 'wool', 'leather', 'boot', 'metal', 'quilt', 'hem', 'strap', 'patch', 'rope', 'brocade', 'fur', 'knit', 'twill', 'seam', 'wood', 'glaze', 'scale', 'silk', 'vein'];
 const img = Buffer.alloc(N * 3 * N * names.length);
 names.forEach((n, k) => {
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {

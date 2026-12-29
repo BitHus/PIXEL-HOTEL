@@ -1,3 +1,14 @@
+- Ten more old clothes have a new, much richer model: the leaf jerkin, poncho, bell skirt, glowcap helm, dusk wings, geode pauldrons, ruff, bouquet, feast half-mask and steel sabatons. Names, colours and what you own stay the same.
+- 29 Dec (local). Ten old clothes have a new, much richer model, each with a character of its own: the doublet, patch coat, motley doublet, jester cap, lanternfish hood, fur mantle, moth wings, tankard, hollow mask and gilded slippers. Names, colours and what you own stay the same.
+- A doll or a piece of furniture that fails to load tries again instead of staying invisible or a box.
+- The bag is sorted: tools and weapons first, blocks last.
+- The 3D Menu now lets you enter or exit full screen. On iPhone Safari, tap Full screen for home screen instructions.
+- Full screen can be chosen in the Menu.
+- The rod offer no longer shifts your bar, the Watcher's cloak falls flat, and the new label no longer covers big stack numbers.
+- Eight fixes: serving after a riddle, cellar batches, hybrid rarity, stall search, Moon hall, park mining speed, carnival score, day/night label.
+- 30 Dec (local). All 30 fish look new: in your hands, on the catch wall, in the fish tank and in the bag.
+- 30 Dec (local). A new doll with richer clothes. Five outfits (Long Road, Tidewatch, Sellsword, High Feast, Market Day): some pieces are for sale at Sela, others you earn by fishing, fighting and serving. A new tavern keeper starts in warm rust and walnut clothes.
+- 30 Dec (local). Six new furniture sets of six to make in the Workshop: smithy, sea, lord, lamps, wizard and ruins.
 - 29 Dec. Ten weapons to forge and fight with; rare ones look rare. Rare things have a coloured frame in the bag.
 - 29 Dec. New furniture collections, a new guardian in the crypt, and changes to the mine and fishing.
 - 29 Dec. On a PC every Workshop tab can be clicked again. In the crypt your weapons stay where you put them on the bar.

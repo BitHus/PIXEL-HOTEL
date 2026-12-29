@@ -58,6 +58,8 @@ Source of order: Game vault `06 Team/Bouwlijst.md` (kept by the manager; grows a
 
 ## NOW / NEXT / LATER / OWNER QUESTIONS (22 Dec)
 
+**Owner 29 Dec (after the next bundle: building first):** (1) put the made models into the game (animals, food and ore, big pieces); (2) castle and town walls; (3) room and tavern floors and walls; (4) MINE: no fighting, collectable insects, better maps, spawn places and mining feel, calm outer rock ring; (5) CRYPT: own generation with hand-made rooms, better walls when turning; combat stays here; (6) armor. Research: vault '03 Ontwerp/Mijn en crypte - onderzoek 29 dec'.
+
 - [x] 28 Dec, local only. Four growth stages for every block seed, each within one cell, with the rank marks of the seed picture. Run `node tools/bake-tree-skins.mjs` after block art changes.
 - [x] 28 Dec, from Codex (reviewed). Reworked eight wearable models, the fish tank and pearl chandelier, with ten hand-drawn icons. Existing unlocks and placement rules apply.
 - [x] 28 Dec, local only. Great hearth and Hearthkeeper mantle visual pass. The cap still looks cool in daylight. Check the rotated hearth at dusk and with the fire out.

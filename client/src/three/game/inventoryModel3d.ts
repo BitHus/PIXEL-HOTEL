@@ -2,12 +2,12 @@
 // search filter. No DOM. Only stacks with stock are shown, even when pinned to the hotbar.
 // Order: the hotbar first (its key shows on the cell), then the bag's Furniture tab, then its Materials tab, each in slot order (so Sort
 // and Stack still decide it), then the wardrobe and tools. Sections keep the chosen order within each group.
-import { baitFamilyOf, baitOk, countInInventory, getClothing, getFurnitureType, getGear, getMaterialType, groupBySeedFamily, seedFamily, isMaterialId, rankOf, type Inventory, type MaterialId, type Rank } from '@pixel-hotel/shared';
+import { baitFamilyOf, baitOk, countInInventory, getClothing, getFurnitureType, getGear, getMaterialType, SEED_FAMILY_LABEL, seedFamily, isMaterialId, rankOf, type Inventory, type MaterialId, type Rank } from '@pixel-hotel/shared';
 import { BUILD_STYLES } from '../../ui/buildStyles.ts';
-import { WARDROBE_SLOTS, WARDROBE_SLOT_LABEL } from '../charMaker/wardrobeModel3d.ts';
+import { WARDROBE_SLOT_LABEL } from '../charMaker/wardrobeModel3d.ts';
 
 export type InvTab = 'all' | 'blocks' | 'seeds' | 'bait' | 'food' | 'furniture' | 'clothes' | 'tools' | 'other';
-export const INV_TABS: readonly InvTab[] = ['all', 'blocks', 'seeds', 'bait', 'food', 'furniture', 'clothes', 'tools', 'other'];
+export const INV_TABS: readonly InvTab[] = ['all', 'tools', 'food', 'bait', 'seeds', 'furniture', 'clothes', 'other', 'blocks'];
 export const INV_TAB_LABEL: Readonly<Record<InvTab, string>> = {
   all: 'All',
   blocks: 'Blocks',
@@ -141,17 +141,22 @@ export function tabCounts(entries: readonly InvEntry[]): Record<InvTab, number> 
   return c;
 }
 
-const SECTION_ORDER: readonly InvEntry['tab'][] = ['blocks', 'food', 'furniture', 'clothes', 'tools', 'other', 'seeds'];
-
-function grouped(entries: readonly InvEntry[], key: (entry: InvEntry) => string): Map<string, InvEntry[]> {
-  const groups = new Map<string, InvEntry[]>();
-  for (const e of entries) {
-    const label = key(e);
-    const group = groups.get(label);
-    if (group) group.push(e);
-    else groups.set(label, [e]);
+/** Weapons enter the drawer as tools. Only crop and block seeds follow their harvest. */
+export function bagPriority(tab: InvEntry['tab'], id: string): number {
+  if (tab === 'tools') return 0;
+  if (tab === 'food') return 1;
+  if (tab === 'blocks') return 3;
+  if (tab === 'seeds') {
+    const family = seedFamily(id);
+    if (family === 'food') return 1;
+    if (family === 'block') return 3;
   }
-  return groups;
+  return 2;
+}
+
+/** Stable display order. Never sort the source slots or the player's hotbar. */
+export function groupBagEntries(entries: readonly InvEntry[]): InvEntry[] {
+  return [...entries].sort((a, b) => bagPriority(a.tab, a.id) - bagPriority(b.tab, b.id));
 }
 
 /** One continuous bag. Preserve the chosen sort within each family, even for pinned items. */
@@ -160,38 +165,31 @@ export function bagGrid(entries: readonly InvEntry[], query = ''): InvEntry[] {
   const visible = style
     ? entries.filter(e => kits.get(style)?.has(e.id) || fold(e.name).includes(fold(style)))
     : filterEntries(entries, 'all', query);
-  const seeds: InvEntry[] = [];
-  const rest: InvEntry[] = [];
-  for (const e of visible) {
-    if (e.tab === 'seeds' && seedFamily(e.id) === 'block') seeds.push(e);
-    else rest.push(e);
-  }
-  return seeds.concat(inventorySections(rest, 'all').flatMap(section => section.entries));
+  return groupBagEntries(visible);
 }
 
-/** Entries have already been filtered and sorted. Keep the seed families together at the end of All. */
+/** Keep category headings, with seed families at the same priority as in the grid. */
 export function inventorySections(entries: readonly InvEntry[], tab: InvTab): { label: string; entries: InvEntry[] }[] {
   if (tab === 'bait') return entries.length ? [{ label: INV_TAB_LABEL.bait, entries: [...entries] }] : [];
   const sections: { label: string; entries: InvEntry[] }[] = [];
-  const tabs = grouped(entries, e => e.tab);
-  for (const category of tab === 'all' ? SECTION_ORDER : [tab]) {
-    const stacks = tabs.get(category);
-    if (!stacks) continue;
-    if (category === 'seeds') {
-      for (const group of groupBySeedFamily(stacks, e => e.id)) sections.push({ label: group.label, entries: group.items });
-    } else if (category === 'clothes') {
-      const bySlot = grouped(stacks, e => getClothing(e.id)?.slot ?? 'hair');
-      for (const slot of [...WARDROBE_SLOTS, 'hair'] as const) {
-        const group = bySlot.get(slot);
-        if (group) sections.push({ label: slot === 'hair' ? 'Hair' : WARDROBE_SLOT_LABEL[slot], entries: group });
-      }
-    } else if (category === 'food' || category === 'other') {
-      for (const [label, group] of grouped(stacks, materialSection)) sections.push({ label, entries: group });
-    } else {
-      sections.push({ label: INV_TAB_LABEL[category], entries: stacks });
-    }
+  for (const entry of groupBagEntries(entries)) {
+    if (tab !== 'all' && entry.tab !== tab) continue;
+    const label = sectionLabel(entry);
+    const last = sections.at(-1);
+    if (last?.label === label) last.entries.push(entry);
+    else sections.push({ label, entries: [entry] });
   }
   return sections;
+}
+
+function sectionLabel(e: InvEntry): string {
+  if (e.tab === 'seeds') return SEED_FAMILY_LABEL[seedFamily(e.id)];
+  if (e.tab === 'clothes') {
+    const slot = getClothing(e.id)?.slot ?? 'hair';
+    return slot === 'hair' ? 'Hair' : WARDROBE_SLOT_LABEL[slot];
+  }
+  if (e.tab === 'food' || e.tab === 'other') return materialSection(e);
+  return INV_TAB_LABEL[e.tab];
 }
 
 function materialSection(e: InvEntry): string {
@@ -209,15 +207,6 @@ function materialSection(e: InvEntry): string {
       if (e.id.endsWith('_ore') || e.id.endsWith('_bar') || ['coal', 'gold_nugget', 'gem', 'diamond', 'crystal'].includes(e.id)) return 'Ores, bars & gems';
       return 'Materials';
   }
-}
-
-/**
- * D21 (H15, owner wish 7 Dec): in the All tab the seeds sit APART from the rest: everything else first, then the seeds as one group (under a
- * 'Seeds' header in the drawer); the order inside each part stays as given (sort mode). Other tabs are returned as they are.
- */
-export function seedsApart(entries: readonly InvEntry[], tab: InvTab): InvEntry[] {
-  if (tab !== 'all') return [...entries];
-  return [...entries.filter((e) => e.tab !== 'seeds'), ...entries.filter((e) => e.tab === 'seeds')];
 }
 
 /** D21: the device key of the last filter chip (localStorage via the drawer's storage; never in the save). */

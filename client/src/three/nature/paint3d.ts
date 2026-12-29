@@ -6,13 +6,14 @@
 // - NOTHING IS CUT OPEN ROUND THE PLAYER (24 DEC, owner: the dotted hole looked like a glitch): the doll itself shows through (core/avatarXray3d.ts);
 // - the NEAR CUT: the castle side sinks to a low wall while the camera looks at the town from behind it, like a room's near wall.
 // Use natureMaterial() for any baked mesh (bakeParts writes `pat`); the land and the woodland can use the same. No rules here.
+import { DRIFT_LOOK, EARTH_LOOK, GRASS_LOOK, GROUND_NOISE } from './groundLook.ts';
 import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { cobbleField, coursesField, CRISP_GLSL, type Field, flagsField, planksField, plasterField, turned } from '../fx/surfaceTiles.ts';
 import { hex } from '../kit.ts';
 import { leafTexture } from './foliage.ts';
 
-export const PAT = { none: 0, planks: 1, stone: 2, tiles: 3, thatch: 4, plaster: 5, leaves: 6, brick: 7, /** Snow: plain here; the yard's shader draws drifts on it (yard/yard3d.ts). */ snow: 8 } as const;
+export const PAT = { none: 0, planks: 1, stone: 2, tiles: 3, thatch: 4, plaster: 5, leaves: 6, brick: 7, /** Snow: plain here; the yard's shader draws drifts on it (yard/yard3d.ts). */ snow: 8, /** Grass: plain here; the yard's shader draws a meadow on it. */ grass: 9, /** Trodden earth, drawn by the castle side's material only. */ earth: 10 } as const;
 export type Pattern = keyof typeof PAT;
 
 const N = 64;
@@ -155,7 +156,7 @@ export function natureMaterial(o: NatureMaterialOpts = {}): THREE.MeshStandardMa
         varying float vPat;
         varying vec3 vNatP;
         varying vec3 vNatN;
-        ${CRISP_GLSL}`)
+        ${CRISP_GLSL}${cut ? GROUND_NOISE : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         ${cut ? 'if ((vNatP.z < 1.0 || (vNatP.z < 2.2 && vNatP.y > 1.3 && abs(vNatP.x - 24.0) < 6.0)) && vNatP.y > (vNatP.z < -1.3 ? uCut - 0.65 : uCut)) discard;' : ''}
         {
@@ -174,10 +175,11 @@ export function natureMaterial(o: NatureMaterialOpts = {}): THREE.MeshStandardMa
             float natK = natL == 1 ? ${SCALE[1]!.toFixed(2)} : natL == 2 ? ${SCALE[2]!.toFixed(2)} : natL == 3 ? ${SCALE[3]!.toFixed(2)} : natL == 4 ? ${SCALE[4]!.toFixed(2)} : natL == 5 ? ${SCALE[5]!.toFixed(2)} : natL == 6 ? ${SCALE[6]!.toFixed(2)} : ${SCALE[7]!.toFixed(2)};
             diffuseColor.rgb = trueTone(diffuseColor.rgb, natL == 1 ? 0.18 : natL == 2 ? 0.45 : natL == 5 ? 0.3 : 0.0) * crispTile(uPat, natUv * natK, float(natL), 64.0).r * 2.0;
           }
+          ${cut ? GRASS_LOOK + EARTH_LOOK + DRIFT_LOOK : ''}
           diffuseColor.rgb *= mix(0.66, 1.0, smoothstep(0.0, 0.5, vNatP.y${ground === 0 ? '' : ` + ${(-ground).toFixed(2)}`} + max(0.0, vNatN.y) * 0.5));
         }`);
   };
-  m.customProgramCacheKey = () => `nature4:${cut ? 1 : 0}${ground === 0 ? '' : `:${ground}`}`;
+  m.customProgramCacheKey = () => `nature5:${cut ? 1 : 0}${ground === 0 ? '' : `:${ground}`}`;
   return m;
 }
 

@@ -2,6 +2,7 @@
 // (e2e/tools/town-shots.mjs -> docs/art-sheets/town-city-*.png). ?at=c,r ?yaw=deg ?zoom=1 ?season=midwinter ?night=1 ?closed=1 ?fade=c,r (the
 // avatar's cell for the house fade) ?run=seconds (let the town live that long first: walkers walk, pairs talk in bubbles). window.__town.shot({ at, yaw, zoom }) moves the camera and draws one frame.
 import * as THREE from 'three';
+import { SHADOW_ONLY_LAYER } from '../room/mergeStatic.ts';
 import { applyChange, createNewPlayer, getFurnitureType, saveKey, squareFestivalAt, squareRoom, squareScene, squareViewItems, toSaveText } from '@pixel-hotel/shared';
 import { LocalGameAPI } from '../../api/localGameAPI.ts';
 import { YAW } from '../core/facing.ts';
@@ -35,6 +36,7 @@ async function main(): Promise<void> {
   const hemi = new THREE.HemisphereLight(night ? '#6f7fc4' : '#fff4e0', night ? '#2a1a24' : '#8a6a4a', night ? 1.5 : 1.7);
   const sun = new THREE.DirectionalLight(night ? '#8ea4ff' : '#ffe9c2', night ? 1.1 : 2.4);
   sun.castShadow = true;
+  sun.shadow.camera.layers.enable(SHADOW_ONLY_LAYER); // the dolls' light shadow twins (people/blocky/dollShadow.ts)
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24 });
   sun.shadow.bias = -0.0006;

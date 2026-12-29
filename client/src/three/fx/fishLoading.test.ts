@@ -1,0 +1,124 @@
+// What happens when a fish file is slow, broken or late (review 30 Dec): never a white fish for good, never a whole tank waiting on one file,
+// and a stand-in always makes way for the real fish.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as THREE from 'three';
+import type { GameAPI } from '@pixel-hotel/shared';
+import type { RoomView3d } from '../room/roomView.ts';
+
+type Answer = 'ok' | 'no picture' | 'error' | 'hangs';
+const net = vi.hoisted(() => ({ answer: {} as Record<string, string>, asked: [] as string[], late: {} as Record<string, () => void> }));
+vi.mock('three/addons/loaders/GLTFLoader.js', async () => {
+  const T = await import('three');
+  const scene = (map: boolean) => ({ scene: new T.Group().add(new T.Mesh(new T.BoxGeometry(1, 0.4, 0.2), new T.MeshStandardMaterial({ map: map ? new T.Texture() : null }))) });
+  return {
+    GLTFLoader: class {
+      loadAsync(url: string): Promise<unknown> {
+        const id = /([a-z_]+)\.glb/.exec(url)![1]!;
+        net.asked.push(id);
+        const a = net.answer[id] ?? 'ok';
+        if (a === 'error') return Promise.reject(new Error('404'));
+        if (a === 'hangs') return new Promise((yes) => (net.late[id] = () => yes(scene(true))));
+        return Promise.resolve(scene(a === 'ok'));
+      }
+    },
+  };
+});
+const set = (id: string, a: Answer): void => void (net.answer[id] = a);
+const soon = async (ms = 0): Promise<void> => void (await vi.advanceTimersByTimeAsync(ms));
+
+beforeEach(() => {
+  vi.resetModules();
+  vi.useFakeTimers();
+  net.answer = {};
+  net.asked.length = 0;
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe('one fish file', () => {
+  it('a picture that cannot be read is a failed load, and the next try can succeed', async () => {
+    const f = await import('./fishModels3d.ts');
+    set('mudfin', 'no picture');
+    await expect(f.loadFish('mudfin')).rejects.toThrow('no picture');
+    expect(f.fishLate('mudfin')).toBe(true);
+    set('mudfin', 'ok');
+    await f.loadFish('mudfin');
+    expect((f.fishModel('mudfin')!.mat as THREE.MeshStandardMaterial).map).not.toBeNull();
+  });
+  it('a stalled download is given up, may be asked again, and is still welcome late', async () => {
+    const f = await import('./fishModels3d.ts');
+    const came: string[] = [];
+    f.onFishIn((id) => came.push(id));
+    set('mudfin', 'hangs');
+    const failed = expect(f.loadFish('mudfin')).rejects.toThrow('too slow');
+    await soon(f.FISH_GIVE_UP_MS + 10);
+    await failed;
+    f.loadFish('mudfin').catch(() => undefined);
+    await soon();
+    expect(net.asked).toEqual(['mudfin', 'mudfin']);
+    net.late.mudfin!();
+    await soon();
+    expect(came).toEqual(['mudfin']);
+    expect(f.fishLate('mudfin')).toBe(false);
+  });
+  it('putting a fish away frees a stand-in, never the shared model', async () => {
+    const f = await import('./fishModels3d.ts');
+    const { buildFish3d, freeFish } = await import('../game/catchShow3d.ts');
+    const freed = (o: THREE.Object3D): number => {
+      let n = 0;
+      o.traverse((m) => (m as THREE.Mesh).geometry?.addEventListener('dispose', () => n++));
+      freeFish(o);
+      return n;
+    };
+    expect(freed(buildFish3d('mudfin', []))).toBeGreaterThan(0);
+    await f.loadFish('mudfin');
+    expect(freed(buildFish3d('mudfin', []))).toBe(0);
+  });
+});
+
+describe('the places that show fish', () => {
+  const view = (typeId: string) => ({ items: [{ uid: 1, typeId }], model: () => Object.assign(new THREE.Group(), { visible: true }) }) as unknown as RoomView3d;
+  const pictured = (o: THREE.Object3D): boolean[] => {
+    const out: boolean[] = [];
+    o.traverse((m) => (m as THREE.Mesh).isMesh && out.push(((m as THREE.Mesh).material as THREE.MeshBasicMaterial).map != null));
+    return out;
+  };
+  it('the tank: one stalled fish keeps only itself waiting, then stands in, then comes as itself', async () => {
+    const { setupFishShowTank3d } = await import('../outdoors/fishShowTank3d.ts');
+    const { FISH_PATIENCE_MS } = await import('./fishModels3d.ts');
+    set('stripe_pike', 'hangs');
+    const rec = { cm: 40, count: 1 };
+    const api = { getPlayer: async () => ({ fishRecords: { mudfin: { ...rec, cm: 12 }, stripe_pike: rec, silver_dace: { ...rec, cm: 10 } } }) } as unknown as GameAPI;
+    const scene = new THREE.Scene();
+    const toast = vi.fn();
+    const tank = setupFishShowTank3d({ scene, view: view('fish_tank'), api, toast });
+    tank.update(0);
+    await soon();
+    expect(pictured(scene)).toEqual([true, true]);
+    await soon(FISH_PATIENCE_MS);
+    expect(pictured(scene).sort()).toEqual([false, true, true]);
+    net.late.stripe_pike!();
+    await soon();
+    expect(pictured(scene)).toEqual([true, true, true]);
+    tank.dispose();
+  });
+  it('the catch wall: a stand-in after a failed load asks again and makes way', async () => {
+    const pen = { measureText: () => ({ width: 1 }), fillText: () => undefined };
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => pen }), documentElement: { classList: { contains: () => false } }, addEventListener: () => undefined });
+    const { setupShowcase3d } = await import('../room/showcase3d.ts');
+    set('mudfin', 'error');
+    const api = { getShowcase: async () => ({ plaque: { id: 'mudfin', cm: 12, line: '12 cm' } }) } as unknown as GameAPI;
+    const scene = new THREE.Scene();
+    const show = setupShowcase3d({ scene, view: view('best_catch_plaque'), api, picking: () => false });
+    show.update();
+    await soon(50);
+    expect(pictured(scene)).toContain(false); // the stand-in has colours, no picture (the brass plate has one)
+    set('mudfin', 'ok');
+    await soon(16_000);
+    show.update();
+    await soon(50);
+    expect(pictured(scene)).toEqual([true, true]); // the fish with its picture, and the brass plate
+  });
+});

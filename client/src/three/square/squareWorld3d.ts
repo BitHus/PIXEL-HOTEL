@@ -27,7 +27,8 @@ import { natureMaterial, painted, setNearCut } from '../nature/paint3d.ts';
 import { bakeHide, bakeParts, bakedGlow, bakedNorth, bakedPlain, bakedSolid, freeTemplate, joinBaked } from './squareBake.ts';
 import { dressSquare, squareFestival } from './squareFestival3d.ts';
 import { houseBounds, houseFacade, plate, sailsPose, townChimneys } from './townHouses3d.ts';
-import { canalBed, canalBridges, canalGates, canalHole, canalPosts, wheelMount, wheelPose, wheelTemplate } from './townCanal3d.ts';
+import { canalBed, canalBridges, canalGates, canalHole, canalPosts, WATER_Y, wheelMount, wheelPose, wheelTemplate } from './townCanal3d.ts';
+import { createTownIce } from './townIce3d.ts';
 import { stepTownFade, townBlocks, type FadeBlock } from './townFade3d.ts';
 import { townGroundGeometry, townGroundTexture } from './townGround3d.ts';
 import { FOREST_PARTS, townForest, townGreens } from './townNature3d.ts';
@@ -47,7 +48,7 @@ import { createTownSmoke } from './townSmoke3d.ts';
 import { createTownWater } from './townWater3d.ts';
 import { townDarkNow } from './townNight3d.ts';
 import { buildFountain, plazaBench } from './fountain3d.ts';
-import { buildCastleFront, castleWallGaps, roundTower, WING } from './castleFront3d.ts';
+import { buildCastleFront, castleFires, castleWallGaps, roundTower, WING } from './castleFront3d.ts';
 import { arrowBoard, lanternPost, tileRoof, timberPost, WOOD, WOOD_LIGHT } from './streetPieces3d.ts';
 import { cone, tube } from './townPieces3d.ts';
 import { bakeTodayBoard, TODAY_BOARD_LAMP } from './squareBoard3d.ts';
@@ -318,9 +319,11 @@ export function buildSquareWorld(room: Room): World {
   townGreens(t, props, snowy); // VILLAGE 22 DEC: tufts and flowers on the open grass
   const f = fountainRect();
   if (f) buildFountain(t, f, snowy);
-  // ALL open water (the canal, the fountain's basin, bowl and falls) is ONE animated mesh; ice in a snowy festival is baked instead.
+  // ALL open water (the canal, the fountain's basin, bowl and falls) is ONE animated mesh; in a snowy festival the canal is painted ice (townIce3d.ts), the fountain's is baked.
   const water = snowy ? null : createTownWater(f ? { x: f.c + f.w / 2, z: f.r + f.h / 2 } : null);
   if (water) group.add(water.mesh);
+  const ice = snowy ? createTownIce(WATER_Y) : null;
+  if (ice) group.add(ice);
   noticeBoard(t, SQUARE_BOARD_CELL.col + 1, SQUARE_BOARD_CELL.row + 0.7);
   // JOB 9: the Today board strapped to the plaza lamp south-east of the fountain (squareBoard3d.ts; baked, in the lamp's own cell).
   bakeTodayBoard(t, snowy);
@@ -500,6 +503,9 @@ export function buildSquareWorld(room: Room): World {
   group.add(sign);
 
   calmTown(group, snowy);
+  // After calmTown: the flame's picture is shared by every fire in the game.
+  const fires = castleFires(front.gateX);
+  group.add(fires);
 
   // SQ3 BUDGET ROOM: the static parts (town parts, house blocks, backdrop sides, landscape sides) get the tight box cull (squareCull.ts).
   const boxCull = new BoxCull();
@@ -526,6 +532,7 @@ export function buildSquareWorld(room: Room): World {
       sink += (want - sink) * (reducedMotion() ? 1 : 1 - Math.exp(-dt * 6));
       setNearCut(sink > 7.3 ? 99 : sink);
       sign.visible = sink > 3.4;
+      fires.visible = sink > 2.4;
       for (const o of northLights) o.visible = sink > 3.4;
     },
     animate(tt: number) {

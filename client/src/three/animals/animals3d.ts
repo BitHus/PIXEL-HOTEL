@@ -353,13 +353,15 @@ const horse = (): THREE.BufferGeometry => {
   c.bead(new THREE.TorusGeometry(0.19, 0.036, 6, 14).rotateX(1.0), 'crimson', [0, 0.72, 0.31]);
   return c.build();
 };
+/** 29 DEC: a warm grey-brown coat with a dark mane and a woven red blanket (all one grey, face and mane were lost). */
+const DONKEY = blend(blend('steel', 'walnut', 0.38), 'silver', 0.12);
 const donkey = (): THREE.BufferGeometry => {
   const c = hoofed({
-    coat: blend('steel', 'silver', 0.15), pale: PALE, dark: blend('dusk', 'slate', 0.3), y: 0.47, r: 0.165, len: 0.68, neckTo: [0, 0.68, 0.38], neckR: [0.125, 0.095], nose: [0, 0.54, 0.56], headR: [0.125, 0.09],
-    leg: { x: 0.09, r0: 0.07, r1: 0.05 }, ear: { w: 0.04, h: 0.11, out: 0.3 }, cell: 0.085, mane: true,
+    coat: DONKEY, pale: PALE, dark: blend('ink', 'walnut', 0.45), y: 0.47, r: 0.165, len: 0.68, neckTo: [0, 0.68, 0.38], neckR: [0.125, 0.095], nose: [0, 0.54, 0.56], headR: [0.125, 0.09],
+    leg: { x: 0.09, r0: 0.07, r1: 0.05 }, ear: { w: 0.04, h: 0.11, out: 0.3 }, cell: 0.085, mane: true, cloth: 'rust',
   });
-  c.bead(tube([[0, 0.55, -0.29], [0, 0.46, -0.37], [0, 0.32, -0.39]], 0.03, 0.022, 6), blend('steel', 'silver', 0.15), [0, 0, 0]);
-  c.bead(bean(0.04, 0.065, 0.04, 6, 5), blend('dusk', 'slate', 0.3), [0, 0.3, -0.39]);
+  c.bead(tube([[0, 0.55, -0.29], [0, 0.46, -0.37], [0, 0.32, -0.39]], 0.03, 0.022, 6), DONKEY, [0, 0, 0]);
+  c.bead(bean(0.04, 0.065, 0.04, 6, 5), blend('ink', 'walnut', 0.45), [0, 0.3, -0.39]);
   return c.build();
 };
 function goat(): THREE.BufferGeometry {

@@ -15,7 +15,6 @@ import { KEEPSAKE_SHAPES } from './keepsakeCharms3d.ts';
 import { axeParts, bucketParts, canParts, hammerParts, pickParts, rodIconParts, shovelParts, swordParts } from './toolTiers3d.ts';
 import { weaponIconParts } from './weaponParts.ts';
 import { HAND_WEAPONS } from '@pixel-hotel/shared';
-import { FISH_SHAPES } from './fishCharms3d.ts';
 
 export { C, type Part, type Pose, type Ramp, type Shape, type V3 } from './charmGeo.ts';
 
@@ -225,7 +224,6 @@ const SHAPES: Record<string, Shape> = {
   ...DRINK_SHAPES,
   // ---- the material family (MATERIAL ICON FAMILY R10, fx/materialCharms3d.ts) ----
   ...MATERIAL_SHAPES,
-  ...FISH_SHAPES,
   // ---- LOOT CHARMS R1 (icon audit 4 Dec, fx/lootCharms3d.ts): monster drops, valuables, dyes, key, gold, potion ----
   ...LOOT_SHAPES,
   // ---- KEEPSAKE CHARMS R3 (icon audit 4 Dec, fx/keepsakeCharms3d.ts): armors, carnival, pets, water things, Midwinter ----

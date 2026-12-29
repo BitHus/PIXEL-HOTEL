@@ -1,10 +1,8 @@
-// FISH ICONS R1 + FISH BODIES (24 Dec, owner's sheet fish-bodies.png): every catch fish = one of the SIX BODY TYPES of fx/fishBodies3d.ts
-// (pike, bream, catfish, perch, eel, puffer) with its own colours, fins, marks and extras. One model everywhere (SAME-MODEL RULE): the baked
-// bag icon (fx/iconBake.ts, e2e/tools/icon-bake.mjs --set=fish), the catch show, the aquarium, the plaque and the dishes.
-// Common = one calm pattern and small fins. Rare = a strong pattern, two-tone fins, bigger. Ultra rare = long veils or armour and a bright
-// second colour. Legendary = a sign of its own (the Old King's crown, the northlight's banded sail).
-// Pose 'face': the fish lies in the picture plane, head to the LEFT, nose lifted (roll) so a long fish uses the square.
-import { C, type Part, type Ramp, type Shape } from './charmGeo.ts';
+// FISH BODIES (24 Dec, owner's sheet fish-bodies.png): every catch fish = one of the SIX BODY TYPES of fx/fishBodies3d.ts (pike, bream,
+// catfish, perch, eel, puffer) with its own colours, fins, marks and extras. Since 30 Dec the fish you see in the world are the models of
+// fx/fishModels3d.ts and the bag pictures are made from the same sheets (art-src/fish-30dec); this set still makes the fish IN the dishes
+// (tavern/dishParts3d.ts, fx/dishCharms3d.ts), the shadow of a rare fish (fishLookOf) and the stand-in while a model is on its way.
+import { C, type Part, type Ramp } from './charmGeo.ts';
 import { fishBodyGeometry, type FishBody, type FishSpec } from './fishBodies3d.ts';
 import type { ShadowLook } from '../game/fishShape.ts';
 
@@ -103,21 +101,13 @@ export const FISH_CHARMS: Readonly<Record<string, Ramp>> = {
   northlight_char: { d: C.navy, m: C.cyan, l: C.white, a: C.lime },
 };
 
-
 /** Roll of the picture (radians, negative = nose up-left), so a long fish fills the square like the other icons. */
 const ROLL: Readonly<Record<FishBody, number>> = { pike: -0.6, bream: -0.3, catfish: -0.36, perch: -0.4, eel: -0.25, puffer: -0.12 };
-
-export const fishShapeId = (id: string): string => `fi_${id}`;
 
 /** One part: the whole fish with its colours in the corners (`geo` has a colour attribute, so its base colour is white). */
 const parts = (b: Build, k: Ramp, bold = false): Part[] => [{ geo: fishBodyGeometry({ ...b, bold, d: k.d, m: k.m, l: k.l, a: k.a ?? k.l }), c: C.white }];
 
-export const FISH_SHAPES: Record<string, Shape> = Object.fromEntries(
-  Object.entries(BUILDS).map(([id, b]) => [fishShapeId(id), { pose: 'face', roll: ROLL[b.body], parts: (k: Ramp) => parts(b, k, true) } satisfies Shape]),
-);
-
-/** Parts of a fish for the 3D world (catch show, aquarium, plaque); unknown ids get the mudfin body in their own ramp. `bold` = the
- *  picture version (bag icon, dishes): the same fish with a big eye and larger marks. */
+/** Parts of a fish; unknown ids get the mudfin body in their own ramp. `bold` = the picture version (a dish's icon): a big eye and larger marks. */
 export function fishCharmParts(id: string, fallback?: Ramp, bold = false): { parts: Part[]; roll: number } {
   const b = BUILDS[id] ?? FALLBACK;
   return { parts: parts(b, FISH_CHARMS[id] ?? fallback ?? FISH_CHARMS.mudfin!, bold), roll: ROLL[b.body] };

@@ -5,6 +5,7 @@
 // (realmHit), places (realmPlace) and plants (realmPlant), then draws what the answer says. Input: realmInput3d.ts. The Worlds card
 // "My realm" enters (askEnter); Worlds again leaves (leave). Nothing here decides what is allowed.
 import * as THREE from 'three';
+import { SHADOW_ONLY_LAYER } from '../room/mergeStatic.ts';
 import {
   BLOCK_HEAL_MS,
   rankOf,
@@ -335,6 +336,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   const hemi = new THREE.HemisphereLight('#fff4e0', '#c8a888', 2.3);
   const sun = new THREE.DirectionalLight('#ffe9c2', 2.3);
   sun.castShadow = true;
+  sun.shadow.camera.layers.enable(SHADOW_ONLY_LAYER); // the dolls' light shadow twins (people/blocky/dollShadow.ts)
   sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 1, far: 80 });
   sun.shadow.bias = -0.0008;

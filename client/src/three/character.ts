@@ -2,6 +2,8 @@
 // avatar, geometry baked once per look and shared. It walks paths made by the shared nav rules (world px), idles, sits, lies,
 // carries the tray and plays gestures (wave, cheer, eat, drink); the face blinks and shows a mood.
 // Public API kept: walk, sit, face, stop, walking, update, pos, root, seated, speed. Added: lie, carry, gesture, setMood, hold, setLook.
+import { fadeMesh } from './people/ghostMats.ts';
+import { castLight } from './people/blocky/dollShadow.ts';
 import { dropReached } from './people/gait.ts';
 import * as THREE from 'three';
 import { blinkClosed, type Point } from '@pixel-hotel/shared';
@@ -27,7 +29,7 @@ import { STRIKE_NUDGE_AMP, STRIKE_NUDGE_MS, strikeTiming } from './people/strike
 import type { HeldId, Look } from './people/look3d.ts';
 import { faceFor, gestureBlend, JOINTS, poseFor, putsAway, usesHeld, WORN_HOLDS, type BodyState, type Gesture, type JointName, type Mood, type Pose } from './people/pose3d.ts';
 import { BONE_INDEX, HIP_Y, skinnedFigure, type BoneName } from './people/rig3d.ts';
-import { BLOCKY_BROW_Y, BLOCKY_HIP_Y, hemStep, acquireBlockyFigure, blockyFigureReady, blockySkinnedFigure, blockyStandIn } from './people/blocky/figure.ts';
+import { BLOCKY_BROW_Y, BLOCKY_HIP_Y, hemStep, acquireBlockyFigure, blockyFallback, blockyFigureReady, blockySkinnedFigure, blockyStandIn } from './people/blocky/figure.ts';
 import { buildSoon } from './people/figureQueue.ts';
 import { attachPoints, PALM, type AttachName } from './people/blocky/attach.ts';
 import { BLOCKY_CHARACTERS } from './people/blocky/flag.ts';
@@ -185,6 +187,7 @@ export class Character {
   /** Swaps the whole look (clothes, colours); pose and place stay. */
   setLook(look: Look, soon = false): void {
     this.look = look;
+    const faded = !!this.mesh?.userData.ghostOrig; // see-through while the connection is away (people/ghostMats.ts): it stays so in new clothes
     this.disposeMesh();
     const later = soon && BLOCKY_CHARACTERS && !!BLOCKY.detail && !blockyFigureReady(look);
     const acq = later ? { ...blockyStandIn(), release: () => {} } : BLOCKY_CHARACTERS ? acquireBlockyFigure(look) : null;
@@ -193,6 +196,8 @@ export class Character {
     const { mesh, bones } = BLOCKY_CHARACTERS ? blockySkinnedFigure(geo, mats) : skinnedFigure(geo, mats);
     this.mesh = mesh;
     this.bones = bones;
+    if (BLOCKY_CHARACTERS && !later) castLight(mesh);
+    if (faded) fadeMesh(mesh, true);
     this.root.add(mesh);
     for (const [name, group] of this.sockets) this.placeSocket(name, group);
     const held = this.heldId;
@@ -201,13 +206,28 @@ export class Character {
     this.hold(held ?? look.held ?? null);
     if (this.leftId) this.holdLeft(this.leftId);
     if (!later) return;
-    this.releaseFigure = buildSoon(() => {
-      const made = acquireBlockyFigure(look);
-      this.releaseFigure = made.release;
+    const show = (made: ReturnType<typeof blockyStandIn>, detailed: boolean): void => {
+      const away = !!mesh.userData.ghostOrig; // it was faded while it waited: its real materials take over and fade too
+      if (away) fadeMesh(mesh, false);
       mesh.geometry = made.geo;
       mesh.material = made.mats.length === 1 ? made.mats[0]! : made.mats;
-      delete mesh.userData.ghostOrig; // a doll faded while it waited (online/remoteAvatars3d.ts) has its own materials now
+      if (detailed && mesh.castShadow) castLight(mesh);
+      if (away) fadeMesh(mesh, true);
+    };
+    let made: ReturnType<typeof acquireBlockyFigure> | undefined;
+    const cancel = buildSoon(() => {
+      try {
+        made ??= acquireBlockyFigure(look);
+      } catch (error) {
+        show(blockyFallback(), false); // visible during the retry and if it fails too
+        throw error;
+      }
+      show(made, true);
     });
+    this.releaseFigure = () => {
+      cancel();
+      made?.release();
+    };
   }
 
   /** DOLL D: groups on the fixed attach points (blocky/attach.ts), made when first asked for; they move to the new bones on setLook. */
