@@ -22,6 +22,8 @@ export interface HatDef {
   build: (f: F, a: PaletteName, b: PaletteName, accent?: PaletteName) => void;
   hides: 'front' | 'all';
   fallback: [PaletteName, PaletteName];
+  /** It sits low all round the head: the crown under it is never seen (a detailed doll leaves it out). */
+  covers?: boolean;
   /** r3: head bone y of the hat's lower edge (the hair tucks under it). Default: just over the hat seat. */
   low?: (f: F) => number;
   /** r3: a ring that rests on the head (flowers, a thin circlet). Since NO HAIR (3 Dec late) it hugs the bare head. */

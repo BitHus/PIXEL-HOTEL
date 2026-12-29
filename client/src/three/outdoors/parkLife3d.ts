@@ -227,7 +227,7 @@ export function createParkLife(room: Room, day: number, opts: ParkLifeOpts = {})
     const speed = PARK_FOLK_SPEED[0] + parkHash(day, who, 5) * (PARK_FOLK_SPEED[1] - PARK_FOLK_SPEED[0]);
     const look = townLook3d(guestLook(4000 + seed), seed, winter, looks);
     looks.push(look);
-    const c = new Character(look, px(plan.outside), speed, 700 + who);
+    const c = new Character(look, px(plan.outside), speed, 700 + who, true);
     c.root.traverse((o) => void (o.castShadow = false));
     group.add(c.root);
     cullDolls(c.root);

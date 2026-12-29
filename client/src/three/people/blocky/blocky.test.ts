@@ -2,14 +2,14 @@
 // rig's bone names and order (so the poses drive it) and stands with its feet on the floor.
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { CLOTHING, guestLook, PALETTE } from '@pixel-hotel/shared';
+import { CLOTHING, guestLook, PALETTE, isRuggedPiece } from '@pixel-hotel/shared';
 import { lookOf, type Look } from '../look3d.ts';
 import { guestLook3d } from '../guestDress3d.ts';
 import { townLook3d } from '../../square/townDress3d.ts';
 import { ROLES, ROLE_ONLY, roleLook } from '../roles3d.ts';
 import { BONE_INDEX, BONES } from '../rig3d.ts';
 import { faceFor, JOINTS, poseFor } from '../pose3d.ts';
-import { BLOCKY, BLOCKY_BROW_Y, BLOCKY_MAX_TRIS, BLOCKY_PLAYER_MAX_TRIS, blockyFigureOf, blockyPartsMissing, blockySkinnedFigure, buildBlocky, faceLines, VARIANTS } from './figure.ts';
+import { BLOCKY, BLOCKY_BROW_Y, BLOCKY_MAX_TRIS, DETAIL_MAX_TRIS, blockyFigureOf, blockyPartsMissing, blockySkinnedFigure, buildBlocky, faceLines, VARIANTS } from './figure.ts';
 import { BLOCKY_DOLL_VARIANT, dollFace, DOLLS, HEAD_BOTTOM, headFrontZ } from './proportions.ts';
 import { BlockyBuilder, CLOTH_TONES, restPositions } from './builder.ts';
 import { BOTTOMS, OUTER, TOPS } from './clothes.ts';
@@ -22,9 +22,13 @@ type Slot = keyof typeof TABLE;
 const FIELD = { top: 'top', bottoms: 'bottoms', hat: 'hat', outer: 'outer', back: 'back', hand: 'hand', face: 'face', shoes: 'shoesStyle' } as const;
 const SLOTS = Object.keys(TABLE) as Slot[];
 
-const tris = (L: Look): number => blockyFigureOf(L).geo.getAttribute('position').count / 3;
+const count = (g: THREE.BufferGeometry): number => (g.index ?? g.getAttribute('position')).count / 3;
+const tris = (L: Look): number => count(blockyFigureOf(L).geo);
 const base = (): Look => ({ ...roleLook('waiter'), hat: undefined, outer: undefined, held: undefined });
 const idsOf = (slot: Slot): string[] => [...CLOTHING.filter((c) => c.slot === slot).map((c) => c.id), ...((ROLE_ONLY as Record<string, readonly string[]>)[slot] ?? [])];
+
+/** The townsfolk in clothes that every doll can wear (the rugged outfits have shades and sizes of their own). */
+const plainRoles = (): string[] => Object.keys(ROLES).filter((id) => { const l = roleLook(id); return ![l.top, l.bottoms, l.outer, l.hat, l.shoesStyle].some((p) => p && isRuggedPiece(p)); });
 
 describe('blocky avatar', () => {
   it('has a part for every clothing id, role-only piece, role and guest', () => {
@@ -90,13 +94,13 @@ describe('blocky avatar', () => {
       for (const id of idsOf(slot)) {
         const L = { ...base(), [FIELD[slot]]: id } as Look;
         const g = blockyFigureOf(L).geo;
-        expect(tris(L), id).toBeLessThan(BLOCKY_MAX_TRIS);
+        expect(tris(L), id).toBeLessThan(DETAIL_MAX_TRIS);
         expect(g.getAttribute('skinIndex').count).toBe(g.getAttribute('position').count);
         expect(Array.from(g.getAttribute('position').array).every(Number.isFinite), id).toBe(true);
         expect(Array.from(g.getAttribute('normal').array).every(Number.isFinite), id).toBe(true);
       }
     }
-    for (const id of Object.keys(ROLES)) expect(tris(roleLook(id)), id).toBeLessThan(BLOCKY_MAX_TRIS);
+    for (const id of Object.keys(ROLES)) expect(tris(roleLook(id)), id).toBeLessThan(DETAIL_MAX_TRIS);
   });
 
   it('stays under the cap in the heaviest mix of pieces', () => {
@@ -125,7 +129,7 @@ describe('blocky avatar', () => {
       }
     }
     // EI-A1: the heaviest PLAYER mix has the player cap; every dressed guest stays under the guest cap.
-    expect(max, at).toBeLessThan(BLOCKY_PLAYER_MAX_TRIS);
+    expect(max, at).toBeLessThan(DETAIL_MAX_TRIS);
     for (let i = 0; i < 120; i++) for (const winter of [false, true]) expect(tris(guestLook3d(guestLook(i), winter)), `guest ${i}`).toBeLessThan(BLOCKY_MAX_TRIS);
     for (let i = 0; i < 120; i++) for (const winter of [false, true]) expect(tris(townLook3d(guestLook(i), i, winter)), `town ${i}`).toBeLessThan(BLOCKY_MAX_TRIS);
   });
@@ -138,8 +142,9 @@ describe('blocky avatar', () => {
       const k = Math.max(r, g, b) / Math.max(c.r, c.g, c.b, 1e-6);
       return k > 0.2 && k < 1.01 && Math.abs(c.r * k - r) < 0.004 && Math.abs(c.g * k - g) < 0.004 && Math.abs(c.b * k - b) < 0.004;
     });
-    for (const id of Object.keys(ROLES)) {
-      const c = blockyFigureOf(roleLook(id)).geo.getAttribute('color');
+    // the detailed doll E lays its own cloth shades (rugged/detail.ts): the palette rule is read on the plain cut of the same pieces
+    for (const id of plainRoles()) {
+      const c = blockyFigureOf(roleLook(id), DOLLS.D).geo.getAttribute('color');
       for (let i = 0; i < c.count; i++) {
         const key = `${c.getX(i).toFixed(3)},${c.getY(i).toFixed(3)},${c.getZ(i).toFixed(3)}`;
         if (seen.has(key)) continue;
@@ -193,7 +198,7 @@ describe('blocky avatar', () => {
   // DOLL CHARACTERS (owner 2 Dec): three doll variants behind BLOCKY_DOLL_VARIANT; ids, bones and the triangle cap stay.
   describe('doll variants', () => {
     it('picks a doll by default and the choice constant is one of A, B, C, D, off', () => {
-      expect(['A', 'B', 'C', 'D', 'off']).toContain(BLOCKY_DOLL_VARIANT);
+      expect(['A', 'B', 'C', 'D', 'E', 'off']).toContain(BLOCKY_DOLL_VARIANT);
       expect(BLOCKY === VARIANTS.B || Object.values(DOLLS).includes(BLOCKY)).toBe(true);
     });
 
@@ -213,11 +218,12 @@ describe('blocky avatar', () => {
       let max = 0;
       for (const slot of SLOTS) {
         for (const id of idsOf(slot)) {
+          if (isRuggedPiece(id)) continue; // cut for doll E: its own cap is in rugged.test.ts
           const L = { ...base(), [FIELD[slot]]: id } as Look;
-          max = Math.max(max, blockyFigureOf(L, P).geo.getAttribute('position').count / 3);
+          max = Math.max(max, count(blockyFigureOf(L, P).geo));
         }
       }
-      for (const id of Object.keys(ROLES)) max = Math.max(max, blockyFigureOf(roleLook(id), P).geo.getAttribute('position').count / 3);
+      for (const id of plainRoles()) max = Math.max(max, count(blockyFigureOf(roleLook(id), P).geo));
       expect(max).toBeLessThan(BLOCKY_MAX_TRIS);
     });
 

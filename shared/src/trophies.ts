@@ -14,6 +14,7 @@ import midwinterData from '../data/midwinter.json';
 import { bookEntries, sourceOf } from './book.ts';
 import { CLAW_PRIZES } from './claw.ts';
 import { CLOTHING, type ClothingSlot } from './clothing.ts';
+import { isRuggedPiece } from './hats.ts';
 import { CLAW_ENABLED, TROPHIES_ENABLED, TROPHY_BARREL_STEPS } from './config.ts';
 import { RECIPES } from './crafting.ts';
 import { ENEMY_TABLES } from './dungeon/loot.ts';
@@ -138,6 +139,7 @@ export function trophyExcluded(id: string): boolean {
   if (id === WORLD_LOCK_ID) return true; // OWN WORLDS: a tool for keeping a world, not a thing to collect
   if (isNewKitchenItem(id)) return true; // LEARNING RECIPES: the recipe book is their completion; old sets never move
   if (id === 'grain_mill' || id === 'pressed_wheat') return true; // THE KITCHEN CHAIN: a later chapter's pieces; old sets never move
+  if (isRuggedPiece(id)) return true; // THE RUGGED OUTFITS (SAVE 85): sets of their own; old sets never move
   if (itemSetOf(id)) return true; // THE ITEM SETS (SAVE 84): sets of their own; old sets never move
   if (id === 'cellar_cask') return true; // BIG CASKS (SAVE 78): every new cellar comes with two; old sets never move
   if (id === 'silver_ore' || id === 'gold_ore' || id === 'cobalt_ore') return true; // the later metals (SAVE 76); old sets never move

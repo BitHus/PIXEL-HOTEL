@@ -1,6 +1,6 @@
 // What a guest looks like and where guests come from (step 9d, kept by 9t and S1). Pure.
 
-import { CUSTOMER_KIND_WEIGHTS, CUSTOMER_OUTSIDE_PX, CUSTOMER_TOLERANCE_MAX, CUSTOMER_TOLERANCE_MIN, LOOK_COLORS } from './config.ts';
+import { CUSTOMER_KIND_WEIGHTS, CUSTOMER_OUTSIDE_PX, CUSTOMER_TOLERANCE_MAX, CUSTOMER_TOLERANCE_MIN, GUEST_LOOK_COLORS } from './config.ts';
 import type { AvatarLook } from './avatar.ts';
 import { doorPoint } from './furniture.ts';
 import type { CustomerKind } from './npcTalk.ts';
@@ -15,7 +15,7 @@ export function outsidePoint(room: Room): Point {
 }
 
 /**
- * A guest's look from the free clothing and LOOK_COLORS, the same every time for the same id
+ * A guest's look from the free clothing and GUEST_LOOK_COLORS, the same every time for the same id
  * (seeded by the id, so it survives a reload).
  */
 /** The pieces that have layer PNGs (client/src/assets/sprites/avatar): guests are drawn from these, so they use the layered sprites, not the box fallback. */
@@ -31,14 +31,14 @@ export const GUEST_HAT_CHANCE = 0.25;
 export function guestLook(id: number): AvatarLook {
   const rng = seededRng(Math.imul(Math.abs(id) + 1, 0x9e3779b1) ^ 0x5bd1e995);
   const look: AvatarLook = {
-    skin: rngPick(rng, LOOK_COLORS.skin),
-    hair: rngPick(rng, LOOK_COLORS.hair),
+    skin: rngPick(rng, GUEST_LOOK_COLORS.skin),
+    hair: rngPick(rng, GUEST_LOOK_COLORS.hair),
     hairStyle: rngPick(rng, GUEST_SPRITE_PIECES.hairStyle),
     top: rngPick(rng, GUEST_SPRITE_PIECES.top),
-    shirt: rngPick(rng, LOOK_COLORS.top),
+    shirt: rngPick(rng, GUEST_LOOK_COLORS.top),
     bottoms: rngPick(rng, GUEST_SPRITE_PIECES.bottoms),
-    legs: rngPick(rng, LOOK_COLORS.bottoms),
-    shoes: rngPick(rng, LOOK_COLORS.shoes),
+    legs: rngPick(rng, GUEST_LOOK_COLORS.bottoms),
+    shoes: rngPick(rng, GUEST_LOOK_COLORS.shoes),
   };
   return rng() < GUEST_HAT_CHANCE ? { ...look, hat: rngPick(rng, GUEST_SPRITE_PIECES.hat) } : look;
 }

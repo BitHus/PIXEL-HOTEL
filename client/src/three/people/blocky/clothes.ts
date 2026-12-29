@@ -505,6 +505,7 @@ export const TOPS: Record<string, Part> = {
     const [T, acc] = fixedRamp('pauldrons', 'silver');
     const C = ramp4(acc);
     const h = f.P.torsoH;
+    const wide = f.P.armW > 0.14 ? 1.08 : 1; // stout arms: the plates still stand well past them
     const W = f.P.torsoW / 2;
     const D = f.P.torsoD / 2;
     body(f, C[1], { low: 0 });
@@ -522,7 +523,7 @@ export const TOPS: Record<string, Part> = {
     belt(f, 'walnut', 'gold');
     for (const s of SIDES) {
       const sx = sideOf(s);
-      shoulderCap(f, s, [[0.235, -0.075, T[2]], [0.225, -0.01, T[1]], [0.2, 0.055, T[0]]], 'gold', 'metal', 'metal');
+      shoulderCap(f, s, [[0.235 * wide, -0.075, T[2]], [0.225 * wide, -0.01, T[1]], [0.2 * wide, 0.055, T[0]]], 'gold', 'metal', 'metal');
       f.add(`arm${s}`, glintGeo(0.05, s === 'L' ? 41 : 42), 'white', sx * 0.17, 0.13, 0.12, { kind: 'spark' });
     }
     glint(f, 'chest', 'white', 0.045, 43, 0.12, h + 0.02, D + 0.06);

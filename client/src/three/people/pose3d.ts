@@ -399,7 +399,7 @@ const HAMMER_LEFT = { armL: [-0.75, 0, -0.3], foreL: [-0.55, 0, 0] } as const;
 const HAMMER_STRIKE: StrikeKeys = {
   rest: { ...HAMMER_LEFT, armR: [-1.4, 0, 0.8], foreR: [-0.5, 0, 0], handR: [0.75, 0, 0], chest: [0.05, 0.06, 0], head: [0.06, -0.04, 0], footL: 0.05 },
   wind: { ...HAMMER_LEFT, armR: [-2.5, 0, 0.75], foreR: [-0.35, 0, 0], handR: [0.45, 0, 0], chest: [-0.1, 0.24, 0], head: [0.08, -0.18, 0], footL: 0.05, squash: -0.05 },
-  hit: { ...HAMMER_LEFT, armR: [-2.12, 0, 0.1], foreR: [-0.05, 0, 0], handR: [1.02, 0, 0], chest: [0.08, -0.12, 0], head: [0, 0.08, 0], footL: 0.05, squash: 0.03, arc: 0.1 },
+  hit: { ...HAMMER_LEFT, armR: [-2.0, 0, 0.1], foreR: [-0.05, 0, 0], handR: [1.0, 0, 0], chest: [0.08, -0.12, 0], head: [0, 0.08, 0], footL: 0.05, squash: 0.03, arc: 0.1 },
   recoil: { ...HAMMER_LEFT, armR: [-1.98, 0, 0.25], foreR: [-0.05, 0, 0], handR: [1.05, 0, 0], chest: [0.04, -0.1, 0], head: [-0.08, 0.08, 0], footL: 0.05, squash: -0.01 },
 };
 /** Fist jab with the same timing: cock the fist back, the whole body turns and steps into the blow, a small recoil, back. */

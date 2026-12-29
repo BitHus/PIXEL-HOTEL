@@ -666,6 +666,11 @@ Object.assign(OUTER, { padded_mine_coat: OUTER.tabard! });
 // The Hearthkeeper set (level gifts): the same nearest-piece map.
 Object.assign(HATS, { hearthkeeper_hat: HATS.feather_cap! });
 Object.assign(TOPS, { hearthkeeper_shirt: TOPS.long_sleeve! });
+// The rugged outfits (SAVE 85): the same nearest-piece map.
+Object.assign(HATS, { tidewatch_hat: HATS.fisher_hat!, sellsword_helm: HATS.knight_helm!, feast_beret: HATS.plumed_beret!, marketday_kerchief: HATS.hood_coif! });
+Object.assign(TOPS, { roadworn_jerkin: TOPS.jerkin!, tidewatch_coat: TOPS.patch_coat!, sellsword_gambeson: TOPS.long_sleeve!, feast_doublet: TOPS.doublet!, marketday_dress: TOPS.kirtle! });
+Object.assign(BOTTOMS, { roadworn_trousers: BOTTOMS.trousers!, feast_hose: BOTTOMS.breeches! });
+Object.assign(OUTER, { roadworn_cloak: OUTER.cloak!, tidewatch_net: OUTER.belt!, sellsword_surcoat: OUTER.tabard!, feast_mantle: OUTER.cloak!, marketday_apron: OUTER.belt! });
 // SURPRISE LADDER V6: the old Blender body (off: BLOCKY_CHARACTERS) maps the set pieces to its nearest shapes.
 Object.assign(HATS, { lanternfish_hood: HATS.hood_coif!, candle_brim_helm: HATS.kettle_helm!, wardens_cowl: HATS.hood_coif! });
 Object.assign(OUTER, { oilskin_slicker: OUTER.cloak!, geode_pauldrons: OUTER.tabard! });

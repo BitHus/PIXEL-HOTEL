@@ -13,12 +13,19 @@ export const START_LAKESIDE_ROOM_ID = 4;
 /** The starting avatar look (palette indices; styles are clothing.json ids). */
 export const START_LOOK = { skin: 30, hair: 5, hairStyle: 'short', top: 'tunic', shirt: 7, bottoms: 'trousers', legs: 23, shoes: 6 } as const;
 /** Colour choices per look slot (palette indices), for character creation and the Avatar panel. */
-export const LOOK_COLORS = {
+/** Colours a GUEST is drawn in. Never lengthen a list: a guest's look is picked by its place in it, so every regular would change. */
+export const GUEST_LOOK_COLORS = {
   skin: [30, 31, 3, 4, 5],
   hair: [5, 6, 0, 1, 10, 2, 24, 20],
   top: [7, 13, 16, 27, 0, 14, 9, 22, 2],
   bottoms: [23, 5, 24, 15, 6, 14, 27, 7],
   shoes: [6, 5, 25, 4, 23],
+} as const;
+/** Colours the player may pick (SAVE 85: + oak, gold, sky, steel tops and cream, slate bottoms). */
+export const LOOK_COLORS = {
+  ...GUEST_LOOK_COLORS,
+  top: [...GUEST_LOOK_COLORS.top, 4, 10, 17, 21],
+  bottoms: [...GUEST_LOOK_COLORS.bottoms, 2, 22],
 } as const;
 /** Display names: at most this many letters, digits and spaces. */
 export const DISPLAY_NAME_MAX = 16;

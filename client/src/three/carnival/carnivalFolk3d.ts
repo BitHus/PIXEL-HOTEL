@@ -29,7 +29,7 @@ export function createCarnivalFolk(): CarnivalFolk {
   group.name = 'carnival-folk';
   const all: Character[] = [];
   const add = (role: string, p: Point, speed: number, y = 0): Character => {
-    const c = new Character(sellerLook(role), p, speed, 300 + all.length);
+    const c = new Character(sellerLook(role), p, speed, 300 + all.length, true);
     c.groundY = y;
     c.root.traverse((o) => void (o.castShadow = false));
     group.add(c.root);

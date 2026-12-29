@@ -85,22 +85,29 @@ export class RemoteAvatars3d {
     this.faded = on;
     for (const e of this.live.values()) this.fadeFigure(e.c, on);
   }
+  private ghostOf(m: THREE.Material): THREE.Material {
+    let g = this.ghostMats.get(m);
+    if (!g) {
+      g = m.clone();
+      // clone() leaves the shader's extra parts out: without them the see-through doll went dark
+      g.onBeforeCompile = m.onBeforeCompile;
+      g.customProgramCacheKey = m.customProgramCacheKey;
+      g.transparent = true;
+      g.opacity = GHOST_OPACITY;
+      g.depthWrite = false;
+      this.ghostMats.set(m, g);
+    }
+    return g;
+  }
   private fadeFigure(c: Character, on: boolean): void {
     c.root.traverse((o) => {
       const m = o as THREE.Mesh;
-      if (!m.isMesh || Array.isArray(m.material)) return;
-      const ud = m.userData as { ghostOrig?: THREE.Material };
+      if (!m.isMesh) return;
+      const ud = m.userData as { ghostOrig?: THREE.Material | THREE.Material[] };
       if (on && !ud.ghostOrig) {
-        let g = this.ghostMats.get(m.material);
-        if (!g) {
-          g = m.material.clone();
-          g.transparent = true;
-          g.opacity = GHOST_OPACITY;
-          g.depthWrite = false;
-          this.ghostMats.set(m.material, g);
-        }
         ud.ghostOrig = m.material;
-        m.material = g;
+        // cloth and metal are two materials on one doll
+        m.material = Array.isArray(m.material) ? m.material.map((k) => this.ghostOf(k)) : this.ghostOf(m.material);
       } else if (!on && ud.ghostOrig) {
         m.material = ud.ghostOrig;
         delete ud.ghostOrig;
@@ -161,7 +168,7 @@ export class RemoteAvatars3d {
       c.setMood('neutral');
       c.pos = { x: a.x, y: a.y };
     } else {
-      c = new Character(look, { x: a.x, y: a.y }, LIVE_WALK_SPEED * REMOTE_CATCH_UP);
+      c = new Character(look, { x: a.x, y: a.y }, LIVE_WALK_SPEED * REMOTE_CATCH_UP, undefined, true);
     }
     c.root.rotation.y = YAW[a.facing];
     c.face(YAW[a.facing]);

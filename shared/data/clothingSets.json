@@ -16,6 +16,11 @@
     { "id": "old_mooring", "name": "Old Mooring", "color": "cyan", "loop": "lake", "pieces": ["lanternfish_hood", "oilskin_slicker", "pearlscale_mantle", "mooring_net", "wader_boots"] },
     { "id": "lodestar", "name": "Lodestar", "color": "magenta", "loop": "mine", "pieces": ["candle_brim_helm", "geode_pauldrons", "ore_sling_pack", "starseam_lantern", "grit_kerchief"] },
     { "id": "gravewarden", "name": "Gravewarden", "color": "white", "loop": "crypt", "pieces": ["wardens_cowl", "vigil_cloak", "tallow_lantern", "hollow_mask", "ashcloth_wraps"] },
-    { "id": "hearthkeeper", "name": "Hearthkeeper", "color": "cyan", "loop": "tavern", "pieces": ["hearthkeeper_boots", "hearthkeeper_shirt", "hearthkeeper_hat", "hearthkeeper_mantle"] }
+    { "id": "hearthkeeper", "name": "Hearthkeeper", "color": "cyan", "loop": "tavern", "pieces": ["hearthkeeper_boots", "hearthkeeper_shirt", "hearthkeeper_hat", "hearthkeeper_mantle"] },
+    { "id": "long_road", "name": "Long Road", "color": "rust", "loop": "square", "pieces": ["roadworn_jerkin", "roadworn_trousers", "roadworn_boots", "roadworn_cloak"] },
+    { "id": "tidewatch", "name": "Tidewatch", "color": "navy", "loop": "lake", "pieces": ["tidewatch_hat", "tidewatch_coat", "tidewatch_net", "roadworn_trousers", "roadworn_boots"] },
+    { "id": "sellsword", "name": "Sellsword", "color": "crimson", "loop": "crypt", "pieces": ["sellsword_helm", "sellsword_gambeson", "sellsword_surcoat", "roadworn_trousers", "roadworn_boots"] },
+    { "id": "high_feast", "name": "High Feast", "color": "gold", "loop": "tavern", "pieces": ["feast_beret", "feast_doublet", "feast_mantle", "feast_hose", "feast_boots"] },
+    { "id": "market_day", "name": "Market Day", "color": "sky", "loop": "square", "pieces": ["marketday_kerchief", "marketday_dress", "marketday_apron", "feast_hose", "feast_boots"] }
   ]
 }

@@ -142,6 +142,7 @@ import type { FurnitureItem, MaterialId, Player, Point, Reaction, Rng, SeenMap }
 import { isRiddleGuest, makeRiddle, riddleOpen } from './riddle.ts';
 import { noteDelivery } from './wholeRound.ts';
 import { PAIRING_RENOWN, pairingAtTable, recordPairing } from './pairings.ts';
+import { grantEarnedHats } from './hats.ts';
 import { isSeen, recordServed } from './seen.ts';
 import { applyChange } from './ledger.ts';
 import { clothingCount } from './wardrobe.ts';
@@ -405,7 +406,8 @@ export function deliverOrder(state: GameState, rng: Rng, guestId: number, at = 0
   // GP2 THE WHOLE ROUND: the trip this guest was served on; a whole table group on one trip raises a toast (wholeRound.ts).
   const secondTable = route === 'manual_second' && guest.seated && guest.kind2 !== 'bar' && !!guest.seat && hold.pitcher === undefined;
   const awarded = wiped || secondTable ? grantLastTableDeeds(served1, at, !!wiped, secondTable) : served1;
-  const { state: served, round } = noteDelivery(awarded, guest.id);
+  // THE FEAST CLOTHES (hats.ts FEAST_DEEDS) are earned by serving.
+  const { state: served, round } = noteDelivery(grantEarnedHats(awarded, at), guest.id);
   // SK-2: xp for every order handed over (a perfect pour adds a little).
   return { state: grantXp(served, { t: 'order', perfect: hold.perfect === true }, 0), guestId: guest.id, item: hold.item, perfect: hold.perfect === true, tip, round, ...(pairing ? { pairing } : {}) };
 }

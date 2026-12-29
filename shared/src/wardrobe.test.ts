@@ -37,8 +37,8 @@ describe('EI-R1 the wardrobe', () => {
     expect(MIGRATIONS[54]).toBeTypeOf('function');
   });
 
-  it('the start set is every free top and bottoms plus the tunic (13), no hair', () => {
-    expect(STARTER_WARDROBE).toHaveLength(13);
+  it('the start set is every free top and bottoms plus the tunic, the roadworn jerkin and trousers (15), no hair', () => {
+    expect(STARTER_WARDROBE).toHaveLength(15);
     expect(STARTER_WARDROBE).toContain('tunic');
     expect(STARTER_WARDROBE.every((id) => CLOTHING.find((c) => c.id === id)!.slot !== 'hair')).toBe(true);
   });

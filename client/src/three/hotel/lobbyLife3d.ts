@@ -27,6 +27,7 @@ const PORTER_SPEED = 46;
 /** The 3D look of a lobby figure (clothing ids kept, palette names to ramps; no hair in 3D). */
 export function lobbyLook3d(l: LobbyLook): Look {
   const out: Look = {
+    town: true, // one of many: the lighter cut (lobbyBudget.test.ts)
     skin: ramp4(l.skin as PaletteName),
     hair: ramp4('walnut'),
     hairStyle: 'short',
@@ -90,7 +91,7 @@ export function buildFigures(parent: THREE.Object3D, scene: PublicScene, cast: F
   const pending: { at: number; f: Figure; text: string }[] = [];
 
   const add = (def: Omit<LobbyFigure, 'col' | 'row'>, at: Point, home: number, notices: boolean, speed = 0): Figure => {
-    const c = new Character(lobbyLook3d(def.look), at, speed, 700 + figures.size);
+    const c = new Character(lobbyLook3d(def.look), at, speed, 700 + figures.size, true);
     c.face(home);
     c.root.rotation.y = home;
     // Contact shadows only (a doll in the shadow-map pass costs about 1.4k triangles: the lobby's budget, NOTES GRAND HOTEL 7 DEC).

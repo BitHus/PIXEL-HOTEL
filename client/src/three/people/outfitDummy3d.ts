@@ -53,6 +53,7 @@ export function outfitDummy3d(outfit: AvatarLook): THREE.Group {
   const { geo } = f.bake();
   geo.deleteAttribute('skinIndex');
   geo.deleteAttribute('skinWeight');
+  geo.deleteAttribute('detail'); // a detailed doll's pattern layers: the rack has its own plain material
   geo.clearGroups();
   geo.translate(0, 0.4, 0);
   geo.computeBoundingBox();

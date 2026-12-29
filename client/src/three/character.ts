@@ -27,7 +27,8 @@ import { STRIKE_NUDGE_AMP, STRIKE_NUDGE_MS, strikeTiming } from './people/strike
 import type { HeldId, Look } from './people/look3d.ts';
 import { faceFor, gestureBlend, JOINTS, poseFor, putsAway, usesHeld, WORN_HOLDS, type BodyState, type Gesture, type JointName, type Mood, type Pose } from './people/pose3d.ts';
 import { BONE_INDEX, HIP_Y, skinnedFigure, type BoneName } from './people/rig3d.ts';
-import { BLOCKY_BROW_Y, BLOCKY_HIP_Y, hemStep, acquireBlockyFigure, blockySkinnedFigure } from './people/blocky/figure.ts';
+import { BLOCKY_BROW_Y, BLOCKY_HIP_Y, hemStep, acquireBlockyFigure, blockyFigureReady, blockySkinnedFigure, blockyStandIn } from './people/blocky/figure.ts';
+import { buildSoon } from './people/figureQueue.ts';
 import { attachPoints, PALM, type AttachName } from './people/blocky/attach.ts';
 import { BLOCKY_CHARACTERS } from './people/blocky/flag.ts';
 import { DEFAULT_BED_Y, DEFAULT_SEAT_Y } from './people/blocky/seatDefaults.ts';
@@ -164,14 +165,15 @@ export class Character {
   gait = 1;
   look: Look;
 
-  constructor(look: Look, at: Point, speed: number, seed = seeds++) {
+  /** `soon`: one of a crowd: a detailed doll may be built in one of the next frames (figureQueue.ts); everything else about it is there. */
+  constructor(look: Look, at: Point, speed: number, seed = seeds++, soon = false) {
     this.pos = { ...at };
     this.speed = speed;
     this.seed = seed;
     this.look = look;
     this.root.add(this.shadow);
     this.root.userData.doll = true; // a close look finds who walks through its picture (station/forgeScene3d.ts)
-    this.setLook(look);
+    this.setLook(look, soon);
     this.place();
     // The connected body (people/body3d.ts) loads once; figures made before it swap to it when it arrives.
     if (!BLOCKY_CHARACTERS && !bodyMesh()) {
@@ -181,10 +183,11 @@ export class Character {
   }
 
   /** Swaps the whole look (clothes, colours); pose and place stay. */
-  setLook(look: Look): void {
+  setLook(look: Look, soon = false): void {
     this.look = look;
     this.disposeMesh();
-    const acq = BLOCKY_CHARACTERS ? acquireBlockyFigure(look) : null;
+    const later = soon && BLOCKY_CHARACTERS && !!BLOCKY.detail && !blockyFigureReady(look);
+    const acq = later ? { ...blockyStandIn(), release: () => {} } : BLOCKY_CHARACTERS ? acquireBlockyFigure(look) : null;
     this.releaseFigure = acq ? acq.release : null;
     const { geo, mats } = acq ?? figureOf(look);
     const { mesh, bones } = BLOCKY_CHARACTERS ? blockySkinnedFigure(geo, mats) : skinnedFigure(geo, mats);
@@ -197,6 +200,14 @@ export class Character {
     this.heldId = null;
     this.hold(held ?? look.held ?? null);
     if (this.leftId) this.holdLeft(this.leftId);
+    if (!later) return;
+    this.releaseFigure = buildSoon(() => {
+      const made = acquireBlockyFigure(look);
+      this.releaseFigure = made.release;
+      mesh.geometry = made.geo;
+      mesh.material = made.mats.length === 1 ? made.mats[0]! : made.mats;
+      delete mesh.userData.ghostOrig; // a doll faded while it waited (online/remoteAvatars3d.ts) has its own materials now
+    });
   }
 
   /** DOLL D: groups on the fixed attach points (blocky/attach.ts), made when first asked for; they move to the new bones on setLook. */

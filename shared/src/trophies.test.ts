@@ -15,6 +15,7 @@ import { FISH_TYPES } from './fish.ts';
 import { FURNITURE_TYPES, getFurnitureType } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { isGoldPiece } from './goldFurni.ts';
+import { isRuggedPiece } from './hats.ts';
 import { applyChange } from './ledger.ts';
 import { DRINK_TYPES, FOOD_TYPES } from './materials.ts';
 import { createNewPlayer } from './newPlayer.ts';
@@ -248,7 +249,7 @@ describe('TP1 trophies: state and claim', () => {
 
   it('8. wardrobe and hats: free pieces count from a new save', () => {
     const w = set('wardrobe');
-    const free = CLOTHING.filter((c) => ['top', 'bottoms', 'outer'].includes(c.slot) && (c.free || c.starter)).length;
+    const free = CLOTHING.filter((c) => ['top', 'bottoms', 'outer'].includes(c.slot) && (c.free || c.starter) && !isRuggedPiece(c.id)).length; // SAVE 85: the rugged outfits stand apart
     expect(free).toBeGreaterThan(0);
     expect(trophyProgress(fresh(), w).found).toBe(free);
     expect(trophyState(fill(fresh(), w), w)).toBe('ready');

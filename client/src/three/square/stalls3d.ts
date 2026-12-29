@@ -234,7 +234,7 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
       glows.push(b.glow);
     }
     try {
-      const c = new Character(sellerLook(s.seller.role), { x: (s.cell.c + STALL_W / 2) * BUILD_CELL, y: (s.cell.r + SELLER_Z) * BUILD_CELL }, 0, 40 + STALLS.indexOf(s));
+      const c = new Character(sellerLook(s.seller.role), { x: (s.cell.c + STALL_W / 2) * BUILD_CELL, y: (s.cell.r + SELLER_Z) * BUILD_CELL }, 0, 40 + STALLS.indexOf(s), true);
       c.setToolShapes(TOWN_TOOLS); // TOOLS 24 DEC: the light copies (before the shadow line below)
       c.face(YAW.down);
       c.root.rotation.y = YAW.down;

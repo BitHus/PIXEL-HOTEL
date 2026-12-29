@@ -18,7 +18,7 @@ export const HAT_IDS = [
   'jester_cap', // EI-A3 (frozen 2D team page: plain boxes)
   'candle_crown', // MI-15 (frozen 2D team page: plain boxes)
   'glowcap_helm', // M-E mine gear (frozen 2D team page: plain boxes)
-  'lanternfish_hood', 'candle_brim_helm', 'wardens_cowl', 'hearthkeeper_hat', // SURPRISE LADDER V6 (frozen 2D team page: plain boxes)
+  'lanternfish_hood', 'candle_brim_helm', 'wardens_cowl', 'hearthkeeper_hat', 'tidewatch_hat', 'sellsword_helm', 'feast_beret', 'marketday_kerchief', // SURPRISE LADDER V6 (frozen 2D team page: plain boxes)
 ] as const;
 export type HatId = (typeof HAT_IDS)[number];
 
@@ -67,7 +67,7 @@ function build(id: HatId, f: Facing3): Part[] {
       else if (!back) out.push([x0 + 2, -57, w - 4, 1, c(16)], [cx - 3, -59, 1, 1, c(10)], [cx + 2, -59, 1, 1, c(10)]);
       return out;
     }
-    case 'fisher_hat':
+    case 'fisher_hat': case 'tidewatch_hat':
       return [[x0 - 3, -58, w + 6, 2, c(17)], [x0 + 1, -64, w - 2, 7, c(16)], [x0 + 1, -61, w - 2, 1, c(2)], [x0 + 2, -63, 3, 2, c(17)],
         ...(back ? [] : [[x0 + 2, -57, 2, 3, c(19)] as Part, [x0 + 2, -54, 1, 1, c(20)] as Part])];
     case 'skull_cap':
@@ -83,7 +83,7 @@ function build(id: HatId, f: Facing3): Part[] {
       }
       return out;
     }
-    case 'knight_helm':
+    case 'knight_helm': case 'sellsword_helm':
       return [[x0 - 1, -66, w + 2, 11, c(20)], [x0, -66, w, 2, c(19)], [x0 - 1, -66, 2, 11, c(19)], [fr - 1, -64, 2, 9, c(21)],
         ...(back ? [] : [[x0 + (side ? 4 : 1), -58, w - (side ? 4 : 2), 2, c(25)] as Part, [cx - 1, -57, 1, 3, c(25)] as Part]),
         [cx - 1, -71, 3, 5, c(8)], [cx - 2, -69, 5, 2, c(7)]];
@@ -97,7 +97,7 @@ function build(id: HatId, f: Facing3): Part[] {
         [x0, -65, 2, 4, c(16)], [cx - 2, -67, 2, 6, c(17)], [cx + 1, -66, 2, 5, c(16)], [fr - 2, -64, 2, 3, c(17)],
         [x0 + 2, -63, 1, 3, c(13)], [fr - 4, -63, 1, 3, c(12)], [cx - 2, -68, 1, 1, c(18)],
         ...(back ? [] : [[cx - 1, -60, 2, 2, c(19)] as Part])];
-    case 'hood_coif':
+    case 'hood_coif': case 'marketday_kerchief':
       // A hood over the head with a coif framing the face and covering the neck; hides all hair.
       return [[x0 - 1, -66, w + 2, 10, c(5)], [x0, -67, w, 2, c(4)], [x0 - 1, -57, 2, 5, c(5)], [fr - 1, -57, 2, 5, c(5)],
         ...(back ? [[x0 - 1, -57, w + 2, 5, c(5)] as Part] : [[x0 + 1, -58, w - 2, 1, c(3)] as Part]), [x0 + 2, -65, 3, 2, c(7)]];
@@ -110,7 +110,7 @@ function build(id: HatId, f: Facing3): Part[] {
     case 'woodsman_cap':
       // MI-10: a rust trapper cap, a tan fur band and ear flaps.
       return [[x0, -65, w, 7, c(0)], [x0 - 1, -59, w + 2, 2, c(31)], [x0 - 2, -59, 2, 5, c(31)], [fr, -59, 2, 5, c(31)]];
-    case 'plumed_beret':
+    case 'plumed_beret': case 'feast_beret':
       // MI-10: a wide plum beret tipped to one side, a white plume.
       return [[x0 - 1, -63, w + 3, 4, c(27)], [x0, -60, w, 2, c(27)], [fr - 2, -70, 2, 8, c(19)], [fr - 2, -61, 2, 2, c(10)]];
     case 'peddler_hat':

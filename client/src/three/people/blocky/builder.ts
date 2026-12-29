@@ -6,10 +6,13 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { hex } from '../../kit.ts';
-import { BLOCKY_MATS } from './rim.ts';
+import { BLOCKY_MATS, detailMats } from './rim.ts';
+import type { DetailName } from '../rugged/detail.ts';
+import { bakeDetail } from '../rugged/fast.ts';
 import { fxClock } from './rarityFx.ts';
 import { BONE_INDEX, BONES, type BoneName, type MatKind } from '../rig3d.ts';
 import { BLOCKY, faceLines, type Proportions } from './proportions.ts';
+import { RefLru } from './refLru.ts';
 import { prism, roundedBox, spike, type RoundSpec } from './shapes.ts';
 
 const KINDS: MatKind[] = ['matte', 'metal', 'glow', 'sheen', 'spark', 'ember', 'wing', 'sky'];
@@ -107,6 +110,8 @@ export interface PartOpts {
   bone2?: BoneName;
   /** A colour of its own instead of the palette name's (in-between shades are allowed on 3D cloth). */
   hex?: string;
+  /** Its detail layer (Proportions.detail); default the builder's `tex`, else what its colour and kind suggest. */
+  tex?: DetailName | null;
 }
 /** Box options: rotation and kind, `r` = the corner radius, plus the shape (rx and rz here are ROTATIONS). */
 export type BoxOpts = PartOpts & {
@@ -129,7 +134,11 @@ interface Piece {
   /** CLOTH 24 DEC: a second bone the cloth hangs on: the geometry's `w2` attribute is its share per vertex (a sleeve over the elbow). */
   bone2?: BoneName;
   hex?: string;
+  tex: DetailName | null;
 }
+
+/** The kept slots (plain data, nothing on the video card): about ten full outfits. */
+const SLOTS = new RefLru<{ pieces: Piece[]; plain: Piece[]; hemFront: number | null; belted: boolean; bootTop: number }>(64, () => {});
 
 const geoCache = new Map<string, THREE.BufferGeometry>();
 function cached(key: string, make: () => THREE.BufferGeometry): THREE.BufferGeometry {
@@ -156,6 +165,18 @@ function footShade(g: THREE.BufferGeometry): Float32Array {
   return out;
 }
 
+const restAt = new Map<Proportions, THREE.Vector3[]>();
+/** Where every bone is at rest in model space. */
+function bonesAt(P: Proportions): THREE.Vector3[] {
+  let at = restAt.get(P);
+  if (!at) {
+    const bones = makeBlockyBones(P);
+    bones[0]!.updateMatrixWorld(true);
+    restAt.set(P, (at = bones.map((b) => new THREE.Vector3().setFromMatrixPosition(b.matrixWorld))));
+  }
+  return at;
+}
+
 const e = new THREE.Euler();
 const q = new THREE.Quaternion();
 const one = new THREE.Vector3(1, 1, 1);
@@ -172,6 +193,16 @@ export class BlockyBuilder {
    *  fringe shows below it (r3: under a hat the doll looked bald). null = no hat. */
   hatBand: number | null = null;
 
+  /** The detail layer of what is drawn now (Proportions.detail only; null = by colour and kind). */
+  tex: DetailName | null = null;
+  /** Draws with one detail layer. */
+  as(tex: DetailName, draw: () => void): void {
+    const was = this.tex;
+    this.tex = tex;
+    draw();
+    this.tex = was;
+  }
+
   /** Pieces that keep one flat colour (the doll's own head and hands). */
   /** The shirt is worn inside a skirt or waistband (figure.ts sets it before the top is cut). */
   tuck = false;
@@ -187,7 +218,27 @@ export class BlockyBuilder {
   heelCloth = false;
   readonly plain = new Set<Piece>();
 
+  /** A hat that covers the crown of the head all round is worn (figure.ts sets it before the head is built). */
+  lowHat = false;
+
   constructor(readonly P: Proportions = BLOCKY) {}
+
+  /** One slot of a detailed doll (its head, a top, a hat ...), kept: a change of one piece, or a next guest in the same boots, uses the
+   *  others as they are. `key` = the piece and every colour it is drawn in; what it takes from the slots before it is added here. */
+  part(key: string, draw: () => void): void {
+    if (!this.P.detail) return draw();
+    const full = `${this.P.id}|${this.lean}|${this.tuck}|${this.hemFront}|${this.belted}|${this.bootTop}|${[...this.skin].join('.')}|${key}`;
+    const slot = SLOTS.acquire(full, () => {
+      const from = this.pieces.length;
+      draw();
+      const pieces = this.pieces.splice(from);
+      return { pieces, plain: pieces.filter((p) => this.plain.has(p)), hemFront: this.hemFront, belted: this.belted, bootTop: this.bootTop };
+    });
+    SLOTS.release(full);
+    this.pieces.push(...slot.pieces);
+    for (const p of slot.plain) this.plain.add(p);
+    ({ hemFront: this.hemFront, belted: this.belted, bootTop: this.bootTop } = slot);
+  }
 
   /** Everything built so far is the doll itself, not clothes: no baked shade on it. */
   sealDoll(): void {
@@ -205,7 +256,7 @@ export class BlockyBuilder {
   add(bone: BoneName, geo: THREE.BufferGeometry, color: PaletteName, x: number, y: number, z: number, o: PartOpts = {}): void {
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q.setFromEuler(e.set(o.rx ?? 0, o.ry ?? 0, o.rz ?? 0)), one);
     if (this.lean < 0.55 && geo.userData.top) geo = geo.userData.top as THREE.BufferGeometry;
-    this.pieces.push({ geo, m, bone, color, kind: o.kind ?? 'matte', bone2: o.bone2, hex: o.hex });
+    this.pieces.push({ geo, m, bone, color, kind: o.kind ?? 'matte', bone2: o.bone2, hex: o.hex, tex: o.tex ?? this.tex });
   }
 
   /** Gives the parts drawn since `from` (pieces.length then) their own shade per palette name. */
@@ -253,23 +304,40 @@ export class BlockyBuilder {
     this.add(bone, cached(`k${w.toFixed(3)}:${h.toFixed(3)}:${d.toFixed(3)}`, () => spike(w, h, d)), color, x, y, z, o);
   }
 
+  /** A doll of the town is about 35 px high: studs, buttons and eyelets under 2 px of it are left out (never on the face). */
+  dropSmall(): void {
+    const keep = this.pieces.filter((p) => {
+      if (!/^(chest|skirt|cape|arm|thigh|shin|hips|foot)/.test(p.bone)) return true;
+      if (!p.geo.boundingBox) p.geo.computeBoundingBox();
+      const b = p.geo.boundingBox!;
+      return Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z) >= 0.07;
+    });
+    this.pieces.splice(0, this.pieces.length, ...keep);
+  }
+
   /** Triangles so far. */
   triangles(): number {
     return this.pieces.reduce((n, p) => n + (p.geo.index ? p.geo.index.count : p.geo.getAttribute('position').count) / 3, 0);
   }
   /** Every part in model space, merged: one geometry with one group per material kind used. */
   bake(): { geo: THREE.BufferGeometry; mats: THREE.Material[] } {
+    if (this.P.detail) {
+      const { geo, kinds } = bakeDetail(this.pieces, this.P, bonesAt(this.P), CLOTH_TONES, (p) => this.plain.has(p as Piece), this.skin, KINDS);
+      return { geo, mats: kinds.map((k) => detailMats()[k]) };
+    }
     const bones = makeBlockyBones(this.P);
     bones[0]!.updateMatrixWorld(true);
     const byKind = new Map<MatKind, THREE.BufferGeometry[]>();
     const col = new THREE.Color();
     for (const p of this.pieces) {
       const bi = BONE_INDEX[p.bone];
-      const g = p.geo.clone();
+      // the older dolls take the rugged pieces too (?doll=D, or the switch in flag.ts put back): their cords share corners and carry detail
+      const g = p.geo.index ? p.geo.toNonIndexed() : p.geo.clone();
+      g.deleteAttribute('flat');
       g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(bones[bi]!.matrixWorld, p.m));
       const n = g.getAttribute('position').count;
       col.set(p.hex ?? (this.plain.has(p) ? undefined : CLOTH_TONES[p.color]) ?? hex(p.color));
-      const shade = p.geo.getAttribute('color'); // the tools and the cloth shells carry a baked shade (fx/toolGeo.ts, clothKit.ts)
+      const shade = g.getAttribute('color'); // the tools and the cloth shells carry a baked shade (fx/toolGeo.ts, clothKit.ts)
       const w2 = p.bone2 ? g.getAttribute('w2') : undefined;
       const b2 = p.bone2 ? BONE_INDEX[p.bone2] : 0;
       const soft = !shade && p.kind !== 'glow' && p.kind !== 'spark' && p.kind !== 'ember' && p.kind !== 'wing' && p.color !== 'ink' && !this.plain.has(p) && !this.skin.has(p.color) ? footShade(g) : null;
