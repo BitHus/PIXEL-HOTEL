@@ -23,7 +23,7 @@ import { buildBackBar, openSquareHall } from './room/shell/backBar.ts';
 import { buildEntryRunner } from './room/shell/entryRunner.ts';
 import { buildOuterDoor, buildOuterStep } from './room/shell/outerDoor.ts';
 import { buildHallInlay } from './room/shell/hallInlay.ts';
-import { buildHomeFloor, homeWallPiece, isHomeRoom } from './room/shell/homeRoom.ts';
+import { buildFloorBorders, buildHomeFloor, homeWallFrame, homeWallPiece, isHomeRoom } from './room/shell/homeRoom.ts';
 import { createFloorWear } from './room/shell/floorWear.ts';
 import { buildHallBanners } from './room/shell/hallBanners.ts';
 import { HEARTH_FLAMES, HEARTH_MOUTH, HEARTH_TOP, hallHearth } from './room/shell/hallHearth.ts';
@@ -37,6 +37,7 @@ import type { Lamplit } from './core/stage.ts';
 import { type PoolDisc, poolGeometry, poolMaterial, wallSpans, type YieldBox } from './room/shell/shellKit.ts';
 import type { PoolSpot } from './room/shell/lightPoolPlan.ts';
 import { BEAM, FOOTING, IRON, PANEL, RAIL, STONE, STONE_DARK, STONE_LIT, SANDSTONE, SANDSTONE_LIT } from './room/shell/tones.ts';
+import { dressWall } from './room/shell/styleDress.ts';
 import { LIMEWASH } from './room/houseMaterial.ts';
 import { lookFor, type StyleLook, styleMaterial, WALL_SPAN } from './room/styleLooks.ts';
 
@@ -220,6 +221,18 @@ function wallPieceParts(p: THREE.Object3D, nx: number, nz: number, x: number, z:
     p.add(group);
     return;
   }
+  const dress = uppers[0]!.userData.dress as string | undefined;
+  if (dress && (look.home || look.frame)) {
+    // 29 Dec: a wall style the player picked: one face from the floor to the plate with its own real parts, between the house's own posts.
+    const post = i % 3 === 0 && !doorway;
+    box(group, 1.02, WALL_H, 0.18, uppers[0]!, 0, 0, -0.1, 0);
+    dressWall(group, dress, i, doorway, hasWindow, post);
+    if (look.home) homeWallFrame(group, i, hasWindow, glass, doorway);
+    else frameTimbers(group, i, hasWindow, glass, doorway, look.sconce !== false, look.brace !== false && dress === 'timber');
+    if (look.lamp && !doorway) wallLamp(group, glass);
+    p.add(group);
+    return;
+  }
   if (look.home) {
     homeWallPiece(group, i, hasWindow, glass, uppers[i % uppers.length]!, doorway);
     p.add(group);
@@ -237,10 +250,15 @@ function wallPieceParts(p: THREE.Object3D, nx: number, nz: number, x: number, z:
     return;
   }
   // Local +z points into the room. The upper part is a plain box: its faces carry the style texture (32 px per cell).
-  box(group, 1.02, 0.75, 0.2, trim, 0, 0, -0.1, 0);
-  box(group, 1.02, WALL_H - 0.75, 0.18, uppers[i % uppers.length]!, 0, 0.75, -0.1, 0);
+  if (dress) {
+    box(group, 1.02, WALL_H, 0.18, uppers[0]!, 0, 0, -0.1, 0);
+    dressWall(group, dress, i, doorway, hasWindow, i % 3 === 0 && !doorway);
+  } else {
+    box(group, 1.02, 0.75, 0.2, trim, 0, 0, -0.1, 0);
+    box(group, 1.02, WALL_H - 0.75, 0.18, uppers[i % uppers.length]!, 0, 0.75, -0.1, 0);
+  }
   // DOOR GLITCH (2 Dec): behind an Inn door the rail, pilaster and window stuck out through the door's planks (lit glass in the gaps).
-  if (!doorway) box(group, 1.04, 0.1, 0.26, 'oak', 0, 0.74, -0.08);
+  if (!doorway && !dress) box(group, 1.04, 0.1, 0.26, 'oak', 0, 0.74, -0.08);
   box(group, 1.04, 0.14, 0.28, trim, 0, WALL_H - 0.12, -0.08);
   if (i % 3 === 0 && !doorway) box(group, 0.16, WALL_H, 0.26, trim, -0.5, 0, -0.08);
   if (hasWindow && !doorway) {
@@ -281,6 +299,11 @@ function framePiece(group: THREE.Group, i: number, hasWindow: boolean, glass: TH
   box(group, 1.02, 0.43, 0.2, PANEL, 0, 0.32, -0.1, 0);
   box(group, 1.02, WALL_H - 0.75, 0.18, uppers[i % uppers.length]!, 0, 0.75, -0.1, 0);
   if (!doorway) trim(1.04, 0.1, 0.26, RAIL, 0, 0.74, -0.08);
+  frameTimbers(group, i, hasWindow, glass, doorway, sconce, brace);
+}
+/** The timbers of the frame: the plate, a post on its stone every third piece, the brace, the sconce, the window. */
+function frameTimbers(group: THREE.Group, i: number, hasWindow: boolean, glass: THREE.Material, doorway: boolean, sconce: boolean, brace: boolean): void {
+  const trim = (w: number, h: number, d: number, c: THREE.Material, x: number, y: number, z: number): void => void (box(group, w, h, d, c, x, y, z, 0).castShadow = false);
   box(group, 1.04, 0.2, 0.3, BEAM, 0, WALL_H - 0.18, -0.07, 0);
   if (i % 3 === 1) trim(0.13, 0.22, 0.32, IRON, 0.1, WALL_H - 0.19, -0.07);
   if (i % 3 === 0 && !doorway) {
@@ -704,6 +727,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   let signCovered = tavern && signBlocked(wallItems);
   if (shell && tavern) buildHallInlay(room, stat);
   const hasRunner = shell && tavern && buildEntryRunner(room, stat);
+  if (shell && !court) buildFloorBorders(room, stat);
   if (home) buildHomeFloor(room, stat);
   else if (!cellar && !hasRunner && !court) box(stat, 1.9, 0.06, 0.9, 'crimson', doorCx, 0.0, doorZ - 0.55);
 
