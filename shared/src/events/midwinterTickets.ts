@@ -95,7 +95,7 @@ export interface MidwinterStallView {
   open: boolean;
   /** Serving pays tickets now (false in the left-over week). */
   earning: boolean;
-  /** The left-over week, and this player still has tickets to spend. */
+  /** The left-over week, and this player still has tickets in the bag. */
   leftover: boolean;
   /** The first ms the stall is shut (real clock). */
   endMs: number;
@@ -121,29 +121,36 @@ function stallPiece(id: string): { kind: 'furniture' | 'clothing'; name: string;
   return { kind: 'furniture', name: f.name, rank: f.rank };
 }
 
+/** The booth stays visible with any tickets. Only promote it when a trade is possible. */
+export function canSpendMidwinterTickets(s: Pick<MidwinterStallView, 'rows'>): boolean {
+  return s.rows.some(row => row.canBuy);
+}
+
 /** Everything the event stall panel shows. */
 export function midwinterStallView(state: GameState, at: number, force = false): MidwinterStallView {
   const open = midwinterStallOpen(at, force);
   const earning = midwinterTicketsOpen(at, force);
   const shop = midwinterShopOf(state, at);
   const tickets = state.player.materials[MIDWINTER_TICKET] ?? 0;
+  const rows = MIDWINTER.shop.rows.map((r) => {
+    const t = stallPiece(r.id);
+    const bought = shop.bought[r.id] ?? 0;
+    const left = Math.max(0, r.stock - bought);
+    return { id: r.id, kind: t.kind, name: t.name, rank: t.rank, price: r.price, stock: r.stock, bought, left, canBuy: open && left > 0 && tickets >= r.price };
+  });
+  const leftover = open && !earning && tickets > 0;
   return {
     open,
     earning,
-    leftover: open && !earning && tickets > 0,
+    leftover,
     endMs: stallEndMs(at),
-    endsSoon: open && !earning && stallEndMs(at) - at <= MIDWINTER_WARN_MS,
+    endsSoon: leftover && canSpendMidwinterTickets({ rows }) && stallEndMs(at) - at <= MIDWINTER_WARN_MS,
     seller: { ...MIDWINTER.shop.seller },
     label: midwinterLabel(midwinterYear(at)),
     tickets,
     earned: shop.earned,
     streak: shop.streak,
-    rows: MIDWINTER.shop.rows.map((r) => {
-      const t = stallPiece(r.id);
-      const bought = shop.bought[r.id] ?? 0;
-      const left = Math.max(0, r.stock - bought);
-      return { id: r.id, kind: t.kind, name: t.name, rank: t.rank, price: r.price, stock: r.stock, bought, left, canBuy: open && left > 0 && tickets >= r.price };
-    }),
+    rows,
   };
 }
 

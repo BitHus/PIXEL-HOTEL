@@ -2,7 +2,7 @@
 // your three tasks are done. One object, no bubble: the chest's own glint, the ring and the hand button when you stand by it. One tap = the
 // doll walks up and opens it with the shared opening and card (fx/surpriseOpen3d.ts).
 import * as THREE from 'three';
-import { BUILD_CELL, festivalStallRect, getSurpriseSource, SQUARE_FESTIVALS, STALL_D, type GameAPI, type Point } from '@pixel-hotel/shared';
+import { BUILD_CELL, getSurpriseSource, midwinterChestPin, type GameAPI, type Point } from '@pixel-hotel/shared';
 import { type Cue } from '../core/nearCue.ts';
 import { thingCue } from '../core/cueShapes.ts';
 import { type Carrier3d, createCarrier3d } from '../fx/surpriseCarrier3d.ts';
@@ -18,12 +18,9 @@ export interface EventChestHooks {
   bagChanged(): void;
 }
 
-const booth = SQUARE_FESTIVALS.find((f) => f.stall?.event === 'midwinter')!.stall!;
-const stall = festivalStallRect(booth);
-/** Beside the booth's left end, on the front row (px, the middle of a cell). It stays there when the booth is gone. */
-export const EVENT_CHEST_AT: Point = { x: stall.x - BUILD_CELL / 2, y: stall.y + STALL_D * BUILD_CELL - BUILD_CELL / 2 };
-/** Where you stand to open it. */
-export const EVENT_CHEST_FRONT: Point = { x: EVENT_CHEST_AT.x, y: EVENT_CHEST_AT.y + BUILD_CELL };
+const pin = midwinterChestPin();
+export const EVENT_CHEST_AT: Point = { x: pin.col * BUILD_CELL, y: pin.row * BUILD_CELL };
+export const EVENT_CHEST_FRONT: Point = pin.walkTo;
 
 /** The opened chest is gone from the spot by then. */
 const NEXT_MS = 4000;
@@ -73,6 +70,11 @@ export function createEventChest3d(h: EventChestHooks) {
       busy = false;
     }
   };
+  const walkToChest = (): void => {
+    if (!carrier) return;
+    const now = visit;
+    h.walkThen(EVENT_CHEST_FRONT, () => void (now === visit && open()));
+  };
   const pick = (ray: THREE.Raycaster): boolean => carrier !== null && ray.ray.intersectBox(box, hitAt) !== null;
 
   return {
@@ -88,10 +90,10 @@ export function createEventChest3d(h: EventChestHooks) {
       home = null;
     },
     pick,
+    walkToChest,
     tap(ray: THREE.Raycaster): boolean {
       if (!pick(ray)) return false;
-      const now = visit;
-      h.walkThen(EVENT_CHEST_FRONT, () => void (now === visit && open()));
+      walkToChest();
       return true;
     },
     /** The ring and the hand button, no bubble (owner: one calm object). */

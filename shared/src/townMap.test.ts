@@ -14,6 +14,22 @@ import {
 } from './townMap.ts';
 
 describe('TOWN MAP slice 1: the layout', () => {
+  it('pins a waiting chest at a reachable spot with or without Wren', () => {
+    const festival = SQUARE_FESTIVALS.find(f => f.stall?.event === 'midwinter')!;
+    for (const stall of [festival.stall!, null]) {
+      const scene = withFestivalStall(squareScene(), stall ? festival : null);
+      const pins = townMap(false, false, stall, true).pins;
+      const chest = pins.find(p => p.kind === 'chest')!;
+      expect(chest.walkTo).toEqual({ x: chest.col * BUILD_CELL, y: (chest.row + 1) * BUILD_CELL });
+      expect(squarePath(scene, squareArrival(), chest.walkTo, squareGrid(scene))).not.toBeNull();
+      expect(townPins(stall).some(p => p.kind === 'chest')).toBe(false);
+      for (const w of [360, 1280]) {
+        const layout = townBoardLayout({ w, h: w * 0.75 }, t => t.length * 7, null, [], {}, stall, true);
+        expect(layout.pins.map(p => p.id)).toEqual(pins.map(p => p.id));
+      }
+    }
+  });
+
   it('the town is the big map (48 x 36) with 4 exits on its four edges', () => {
     expect(SQUARE_W).toBe(48);
     expect(SQUARE_H).toBe(36);

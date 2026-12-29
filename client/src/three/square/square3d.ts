@@ -17,13 +17,13 @@ import type { Cue } from '../core/nearCue.ts';
 import { matsMesh, roadMat, stepMat } from '../room/doorMats3d.ts';
 import { createSnowfall3d } from '../realm/snowfall3d.ts';
 import {
-  carnivalTownArrival, carnivalTownExit, parkTownExit, townExitCells, onCarnivalTownExit, onParkTownExit, parkTownArrival, getStall, onSquareArch, onSquareHotelDoor, onSquareTavernDoor, squareArchRect, squareArrival, squareHotelDoorRect, squareTavernDoorRect, townExitWalk, squareDayOf, squareHotelArrival, squareLookup, squareTavernArrival, squareScene, squareViewItems, stallFront, stallRect,
+  carnivalTownArrival, carnivalTownExit, parkTownExit, townExitCells, onCarnivalTownExit, onParkTownExit, parkTownArrival, getStall, onSquareArch, onSquareHotelDoor, onSquareTavernDoor, squareArchRect, squareArrival, squareHotelDoorRect, squareTavernDoorRect, townExitWalk, squareDayOf, squareHotelArrival, squareLookup, squareTavernArrival, stallFront, stallRect,
   type FurnitureItem, type GameAPI, type Point, type TodayExtras, type Room, type SquareScene, type StageId, type StallId, type TownPin,
   ownedClothing,
   castleGateMid, castleGateRect, castleSquareArrival, onCastleGate, townTalkLine,
   wardrobeSpares,
-  dogCornerFront, withDogCorner,
-  festivalStallFront, festivalStallRect, festivalOfVisit, isFestival, withFestivalStall, type FestivalStall, doorstepTapWins,
+  dogCornerFront,
+  festivalStallFront, festivalStallRect, type FestivalStall, doorstepTapWins,
   onRoadEnd, roadArrival, roadEndMid, roadEndRect, type Rect,
 } from '@pixel-hotel/shared';
 import type { CrierNews } from '@pixel-hotel/shared';
@@ -46,7 +46,8 @@ import { createTownClock } from './townClock3d.ts';
 import { createSnowPlay3d } from './snow3d.ts';
 import { guardHail } from './joys2.ts';
 import { createSquareSecrets } from './secrets3d.ts';
-import { setSquareFestival } from './squareFestival3d.ts';
+import { setSquareFestival, squareFestival } from './squareFestival3d.ts';
+import { squareSeasonChanged, squareVisit } from './squareSeason.ts';
 import { roadTavernOf } from '../realm/realmRoadFolk3d.ts';
 import type { RoadTavern } from '../realm/roadFolkPlan.ts';
 import { TW_POLL_MS } from './tavernWalk.ts';
@@ -138,6 +139,7 @@ export function setupSquare3d(h: Square3dHooks) {
     });
   }
   let scene: SquareScene | null = null;
+  let visitDay = 0;
   let seedsAtDoor: { id: string; route: readonly Point[] } | null = null;
   /** DOORS D1: the light mats of the square's doors (your tavern, the Grand Hotel, the south arch): one mesh while on the square. */
   let doorMats: THREE.Mesh | null = null;
@@ -211,8 +213,10 @@ export function setupSquare3d(h: Square3dHooks) {
     ui: h.ui,
     panels: h.panels,
     me: () => me.pos,
+    chestWaiting: () => chest.waiting,
     goPin: (p: TownPin) => {
       h.panels.close();
+      if (p.kind === 'chest') return chest.walkToChest();
       if (p.stall) return void talk(p.stall);
       if (p.event) return talkEvent(p.event);
       if (p.id === 'board')
@@ -295,6 +299,7 @@ export function setupSquare3d(h: Square3dHooks) {
     const s = eventStall;
     if (!s || s.event !== event) return;
     walkThen(festivalStallFront(s), () => {
+      if (eventStall?.event !== event) return;
       me.c.face(YAW.up);
       stalls?.greetEvent();
       globalThis.dispatchEvent?.(new CustomEvent('pb-hub-event', { detail: event }));
@@ -470,6 +475,12 @@ export function setupSquare3d(h: Square3dHooks) {
     },
     update(dt, t) {
       if (!scene) return;
+      // UTC day boundaries also cover Wren packing up during Quiet Winter and a sleeping tab.
+      const day = squareDayOf(Date.now());
+      if (day !== visitDay) {
+        visitDay = day;
+        void refreshSeason(scene, day);
+      }
       stalls?.update(dt, t);
       life?.update(dt, t);
       dogCorner?.update(dt, t);
@@ -589,9 +600,12 @@ export function setupSquare3d(h: Square3dHooks) {
   }
 
   async function refreshErrand(): Promise<void> {
-    if (!scene) return;
+    const here = scene;
+    if (!here) return;
+    const seed = await errandSeed();
+    if (scene !== here) return;
     life?.dispose();
-    life = buildSquareLife(view.group.parent ?? view.group, scene, squareDayOf(Date.now()), await errandSeed(), townHooks);
+    life = buildSquareLife(view.group.parent ?? view.group, here, squareDayOf(Date.now()), seed, townHooks);
   }
   async function errandSeed(): Promise<number | null> {
     const e = await api.getErrand();
@@ -610,23 +624,17 @@ export function setupSquare3d(h: Square3dHooks) {
     const fairBack = big ? roadArrival('east') : carnivalTownArrival();
     const at = from === 'hotel' ? squareHotelArrival() : from === 'tavern' ? squareTavernArrival() : from === 'carnival' ? (fairBack ?? squareArrival()) : from === 'park' ? (parkTownArrival() ?? squareArrival()) : from === 'castle' ? (castleSquareArrival() ?? squareArrival()) : squareArrival();
     // CS7: the festival of the day must be known before the world is built (it bakes into the square's static mesh).
-    const v0 = await api.getSquare();
-    // BIG-ALL-6: the festival's own stall stands only while its event stall is open (a later year's season shows no booth).
-    // After the festival only the booth is left for a week, for who still has tickets (festivalOfVisit).
-    const v = { ...v0, festival: festivalOfVisit(v0.festival, await api.getMidwinterStall().catch(() => null)) };
+    const day = squareDayOf(Date.now());
+    const [visit, seed] = await Promise.all([squareVisit(api, big), errandSeed()]);
+    const { next, v, viewItems } = visit;
     setSquareFestival(v.festival);
-    // The booth blocks walking like a stall piece (the guard's grid, the townsfolk and the snowballs read the scene).
-    const dogView = await api.getDog();
-    const next = withDogCorner(withFestivalStall(squareScene(big), v.festival), dogView.corner);
-    const viewItems = squareViewItems(next);
     hail = await keeperHail();
-    crierNews = { craving: v.board.cravingsOpen && v.board.weeks[0] ? { drink: v.board.weeks[0].drink, dish: v.board.weeks[0].dish } : null, festival: isFestival(v0.festival) ? v0.festival!.name : null };
     if (!(await h.show(next.room, viewItems, at, () => guard.enter(next, () => me.pos, { lookup: squareLookup, viewItems, anchor: at })))) {
       big = wasBig;
       return;
     }
-    scene = next;
-    eventStall = v.festival?.stall ?? null;
+    visitDay = day;
+    dress(visit, seed);
     h.sunFollow?.({ x: at.x / U, z: at.y / U });
     doorWatch.reset();
     carnivalArmed = false;
@@ -634,7 +642,6 @@ export function setupSquare3d(h: Square3dHooks) {
     castleArmed = false;
     gateSaid = false;
     const parent = view.group.parent ?? view.group;
-    stalls = buildStalls(parent, v);
     // DOORS D1 (PLAN-DOORS-14DEC 5): the same light mat as every room door, pointing into your tavern, the Grand Hotel and out by the arch.
     doorMats?.removeFromParent();
     doorMats?.geometry.dispose();
@@ -644,31 +651,57 @@ export function setupSquare3d(h: Square3dHooks) {
     const roads = [fairRoad() ? carnivalTownExit() : null, parkRoad() ? parkTownExit() : null].flatMap((e) => (e ? [roadMat(townExitCells(e), e.dir)] : []));
     doorMats = matsMesh([stepMat('tavern', squareTavernDoorRect(), 'up'), stepMat('landing', squareHotelDoorRect(), 'up'), stepMat('square', southRect(), 'down'), ...(gate ? [stepMat('hall', gate, 'up')] : []), ...roads]);
     if (doorMats) parent.add(doorMats);
+    secrets.enter(next, Date.now());
+    todayHit?.dispose();
+    todayHit = todayBoardHit(parent);
+    void chest.enter(parent);
+    me.c.face(from === 'hotel' || from === 'tavern' || from === 'castle' ? YAW.down : from === 'carnival' ? YAW.left : from === 'park' ? YAW.right : YAW.up);
+    h.hudForSquare(true);
+  }
+
+  /** Rebuild in place, keeping the avatar, camera and open panels. Ignore reads from an earlier visit. */
+  async function refreshSeason(here: SquareScene, day: number): Promise<void> {
+    const visit = await squareVisit(api, big);
+    if (!squareSeasonChanged(squareFestival(), visit.v.festival)) return;
+    const seed = await errandSeed();
+    if (scene !== here || visitDay !== day || !guard.on) return;
+    const { next, v, viewItems } = visit;
+    setSquareFestival(v.festival);
+    guard.enter(next, () => me.pos, { lookup: squareLookup, viewItems, anchor: squareArrival() });
+    view.setRoom(next.room, viewItems);
+    dress(visit, seed);
+  }
+
+  function dress(visit: Awaited<ReturnType<typeof squareVisit>>, seed: number | null): void {
+    const { next, v, news, dogView } = visit;
+    const parent = view.group.parent ?? view.group;
+    scene = next;
+    eventStall = v.festival?.stall ?? null;
+    crierNews = { craving: v.board.cravingsOpen && v.board.weeks[0] ? { drink: v.board.weeks[0].drink, dish: v.board.weeks[0].dish } : null, festival: news };
+    life?.dispose();
+    stalls?.dispose();
+    stalls = buildStalls(parent, v);
+    if (snow && v.festival?.snow) snowPlay.refreshGrid(next);
+    else if (v.festival?.snow) void snowPlay.enter(next, true);
+    else snowPlay.leave();
+    snow?.dispose();
+    snow = null;
     if (v.festival?.snow) {
       snow = createSnowfall3d(parent as THREE.Scene);
       Object.assign(snow.points.material, { size: 0.11, opacity: 0.8 }); // 24 DEC: the big square flakes read as specks on roofs and dolls
       snow.setOn(readEffects() === 'full' && !prefersReducedMotion());
     }
     // Once per device, and never beside the flag that says the same (core/seasonOnce.ts); the booth's left-over week is its own message.
-    if (v.festival) {
+    if (v.festival && visit.announce) {
       const run = v.festival.leftover && v.festival.stall ? `${seasonRun(v.festival.stall.event, Date.now())}-stall` : seasonRun(v.festival.season, Date.now());
       if (claimSeason(run)) {
         toast(v.festival.line);
         seasonShown(run);
       }
     }
-    life = buildSquareLife(parent, next, squareDayOf(Date.now()), await errandSeed(), townHooks);
+    life = buildSquareLife(parent, next, squareDayOf(Date.now()), seed, townHooks);
     dogCorner?.dispose();
     dogCorner = dogView.corner ? createDogCorner({ api, ui: h.ui, toast, gems: h.gems, me: () => me.c.root.position, here: () => scene === next && !h.panels.open, changed: h.bagChanged }, parent, !!v.festival?.snow, dogView) : null;
-    secrets.enter(next, Date.now());
-    todayHit?.dispose();
-    todayHit = todayBoardHit(parent);
-    void chest.enter(parent);
-    void api.getSeason().then((season) => {
-      if (scene === next) void snowPlay.enter(next, season !== null);
-    }); // D20: only while snow lies (Midwinter, January)
-    me.c.face(from === 'hotel' || from === 'tavern' || from === 'castle' ? YAW.down : from === 'carnival' ? YAW.left : from === 'park' ? YAW.right : YAW.up);
-    h.hudForSquare(true);
   }
 
   return {

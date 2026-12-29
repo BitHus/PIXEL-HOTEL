@@ -49,6 +49,7 @@ describe('the way in words', () => {
   it('the list holds every pin once and only the open ways out', () => {
     const rows = townRows(GATE, townPins(), townExits(undefined, false, false));
     expect(rows.filter((r) => r.kind === 'pin')).toHaveLength(townPins().length);
+    expect(townRows(GATE, townPins(null, true))[2]).toMatchObject({ pin: { kind: 'chest' } });
     expect(rows[0]).toMatchObject({ pin: { id: 'tavern' } });
     expect(rows.flatMap((r) => (r.kind === 'exit' ? [r.exit.id] : []))).toEqual(['south']); // north = the Grand Hotel's row
     expect(townRows(GATE, townPins(), townExits(undefined, true, true)).flatMap((r) => (r.kind === 'exit' ? [r.exit.id] : []))).toEqual(['south', 'west', 'east']);

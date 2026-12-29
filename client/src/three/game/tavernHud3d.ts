@@ -160,6 +160,7 @@ export async function setupTavernHud3d(h: TavernHud3dHooks) {
   const letter = setupUpdateLetter3d({
     storage,
     ui,
+    context: () => ({ state: api.state, at: api.now() }),
     saveAgeMs: () => {
       const start = saveStartMs(api.state);
       // 25 Dec: a level 9 save got the welcome letter too: who is this far is no newcomer.
