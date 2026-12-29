@@ -75,13 +75,14 @@ export interface CatalogPanel {
   refresh(gold: number, unlocked: readonly string[], room: Room, packs?: PacksData): void;
 }
 
+/** Each tab: its icon name (the 2D game) and the item whose bag picture it wears. */
 const TABS = [
-  ['home', 'chair', 'Home'],
-  ['shop', 'food', 'Tavern'],
-  ['decor', 'house', 'Decor'],
-  ['blocks', 'bricks', 'Blocks'],
-  ['seeds', 'sprout', 'Seeds'],
-  ['clothes', 'hat', 'Hats'], // TESTER 3 DEC 7: only hats are sold here (tops, legs, shoes come from the clothes packs)
+  ['home', 'chair', 'Home', 'parlour_chair'],
+  ['shop', 'food', 'Tavern', 'barrel'],
+  ['decor', 'house', 'Decor', 'candelabra'],
+  ['blocks', 'bricks', 'Blocks', 'moss_block'],
+  ['seeds', 'sprout', 'Seeds', 'turnip_seed'],
+  ['clothes', 'hat', 'Hats', 'feather_cap'], // TESTER 3 DEC 7: only hats are sold here (tops, legs, shoes come from the clothes packs)
   ['packs', 'packs', 'Packs'],
 ] as const;
 
@@ -101,7 +102,7 @@ export function growText(c: CropType): string {
 }
 
 export function createCatalogPanel(parent: HTMLElement, hooks: CatalogHooks, opts: CatalogOptions = {}): CatalogPanel {
-  const tabs: readonly (readonly [CatalogTab, (typeof TABS)[number][1] | 'glass', string])[] = opts.packsOnly ? PACKS_ONLY_TABS : TABS;
+  const tabs: readonly (readonly [CatalogTab, (typeof TABS)[number][1] | 'glass', string, item?: string])[] = opts.packsOnly ? PACKS_ONLY_TABS : TABS;
   const shell = panelShell(parent, 'catalog-panel', 'Catalog');
   const purse = el('div', 'purse-strip');
   const sortBar = el('div', 'sort-bar');
