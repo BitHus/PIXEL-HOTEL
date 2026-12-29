@@ -29,7 +29,7 @@ import { STRIKE_NUDGE_AMP, STRIKE_NUDGE_MS, strikeTiming } from './people/strike
 import type { HeldId, Look } from './people/look3d.ts';
 import { faceFor, gestureBlend, JOINTS, poseFor, putsAway, usesHeld, WORN_HOLDS, type BodyState, type Gesture, type JointName, type Mood, type Pose } from './people/pose3d.ts';
 import { BONE_INDEX, HIP_Y, skinnedFigure, type BoneName } from './people/rig3d.ts';
-import { BLOCKY_BROW_Y, BLOCKY_HIP_Y, hemStep, acquireBlockyFigure, blockyFigureReady, blockySkinnedFigure, blockyStandIn } from './people/blocky/figure.ts';
+import { BLOCKY_BROW_Y, BLOCKY_HIP_Y, hemStep, acquireBlockyFigure, blockyFallback, blockyFigureReady, blockySkinnedFigure, blockyStandIn } from './people/blocky/figure.ts';
 import { buildSoon } from './people/figureQueue.ts';
 import { attachPoints, PALM, type AttachName } from './people/blocky/attach.ts';
 import { BLOCKY_CHARACTERS } from './people/blocky/flag.ts';
@@ -206,16 +206,28 @@ export class Character {
     this.hold(held ?? look.held ?? null);
     if (this.leftId) this.holdLeft(this.leftId);
     if (!later) return;
-    this.releaseFigure = buildSoon(() => {
-      const made = acquireBlockyFigure(look);
-      this.releaseFigure = made.release;
+    const show = (made: ReturnType<typeof blockyStandIn>, detailed: boolean): void => {
       const away = !!mesh.userData.ghostOrig; // it was faded while it waited: its real materials take over and fade too
       if (away) fadeMesh(mesh, false);
       mesh.geometry = made.geo;
       mesh.material = made.mats.length === 1 ? made.mats[0]! : made.mats;
-      if (mesh.castShadow) castLight(mesh);
+      if (detailed && mesh.castShadow) castLight(mesh);
       if (away) fadeMesh(mesh, true);
+    };
+    let made: ReturnType<typeof acquireBlockyFigure> | undefined;
+    const cancel = buildSoon(() => {
+      try {
+        made ??= acquireBlockyFigure(look);
+      } catch (error) {
+        show(blockyFallback(), false); // visible during the retry and if it fails too
+        throw error;
+      }
+      show(made, true);
     });
+    this.releaseFigure = () => {
+      cancel();
+      made?.release();
+    };
   }
 
   /** DOLL D: groups on the fixed attach points (blocky/attach.ts), made when first asked for; they move to the new bones on setLook. */

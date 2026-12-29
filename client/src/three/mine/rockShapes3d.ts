@@ -3,6 +3,7 @@
 // plain brightness, so one geometry serves every depth band (the material's colour is the band's stone). Draws only.
 import * as THREE from 'three';
 import { cellHash, type RockPropKind } from './mineLayout.ts';
+import { dripstone, prism, rubble } from './caveShapes3d.ts';
 
 /** One ring of a stone: height and half width (unit cell). */
 type Ring = [y: number, half: number];
@@ -70,10 +71,13 @@ export function rockPropGeometry(kind: RockPropKind, stoneHex: string, accent: s
   const parts: Part[] = [];
   const lit = `#${new THREE.Color(wood).multiplyScalar(1.45).getHexString()}`;
   if (kind === 'spire') {
-    // Tall broken rock needles, the biggest leaning a little.
-    for (const [x, z, r, h, lean] of [[0, 0, 0.34, 1.6, 0.08], [0.34, 0.16, 0.22, 1.0, -0.22], [-0.3, 0.2, 0.18, 0.66, 0.3]] as const) {
-      parts.push([new THREE.ConeGeometry(r, h, 5, 1, true).translate(0, h / 2, 0).rotateZ(lean).translate(x, -0.05, z), stoneHex, 0]);
-    }
+    // 29 DEC: a grown cluster of dripstones in a breath of the band's stone; round normals, so mineMap3d.ts draws it with the wet material.
+    const g = dripstone('spire').clone();
+    const own = g.attributes.color!;
+    const host = new THREE.Color(stoneHex).lerp(new THREE.Color('#ffffff'), 0.62);
+    for (let i = 0; i < own.count; i++) own.setXYZ(i, own.getX(i) * host.r, own.getY(i) * host.g, own.getZ(i) * host.b);
+    g.setAttribute('aGlow', new THREE.Float32BufferAttribute(new Float32Array(own.count), 1));
+    return g;
   } else if (kind === 'beams') {
     // An old shoring frame, half fallen: two posts, the cap slid down on one side, a plank against it.
     parts.push([beam(0.17, 1.35, 0.17, -0.45, 0.62, 0, 0.06), wood, 0]);
@@ -91,10 +95,12 @@ export function rockPropGeometry(kind: RockPropKind, stoneHex: string, accent: s
     for (const z of [-0.24, 0.24]) parts.push([beam(1.5, 0.055, 0.055, -0.25, 0.08, z, 0.08), '#8b9bb4', 0]);
     for (const x of [-0.85, -0.45, -0.05]) parts.push([beam(0.13, 0.06, 0.72, x, 0.02, 0, 0.08), wood, 0]);
   } else if (kind === 'crystal') {
-    parts.push([new THREE.ConeGeometry(0.42, 0.3, 5, 1, true).translate(0, 0.12, 0), stoneHex, 0]);
-    for (const [x, z, r, lean] of [[0, 0, 0.17, 0.1], [0.24, 0.1, 0.11, -0.45], [-0.22, 0.14, 0.12, 0.5]] as const) {
-      parts.push([new THREE.OctahedronGeometry(r).scale(0.85, 2.9, 0.85).translate(0, r * 2.4, 0).rotateZ(lean).translate(x, 0, z), accent, 0.45]);
-    }
+    parts.push([rubble([[0, -0.02, 0.25], [0.2, 0.08, 0.17], [-0.19, 0.06, 0.17]], new THREE.Color(stoneHex), 4), '', 0]);
+    // Three six-sided crystals out of one foot: the accent, deep where they leave the stone and pale at the point.
+    const a = new THREE.Color(accent);
+    const [deep, mid, tip] = [a.clone().lerp(new THREE.Color('#181425'), 0.55), a.clone().lerp(new THREE.Color('#8b9bb4'), 0.18), a.clone().lerp(new THREE.Color('#ffffff'), 0.68)].map((c) => `#${c.getHexString()}`) as [string, string, string];
+    for (const [x, z, h, r, lean, way, seed] of [[0, 0, 0.95, 0.15, 0.1, 0.5, 1], [0.17, 0.08, 0.62, 0.11, 0.5, 0.5, 2], [-0.15, 0.1, 0.5, 0.1, 0.55, 2.5, 3]] as const)
+      parts.push([prism({ x, z, y: 0.06, h: h - 0.06, r, lean, way, deep, mid, tip, seed }), '', 0.3]);
   } else {
     parts.push([new THREE.ConeGeometry(0.3, 0.24, 5, 1, true).translate(0, 0.1, 0), stoneHex, 0]);
     parts.push([beam(0.1, 0.72, 0.1, 0, 0.34, 0), wood, 0]);
@@ -107,10 +113,13 @@ export function rockPropGeometry(kind: RockPropKind, stoneHex: string, accent: s
   for (const [g0, colour, shine] of parts) {
     const g = g0.index ? g0.toNonIndexed() : g0;
     g.computeVertexNormals();
-    const c = new THREE.Color(colour);
+    const c = new THREE.Color(colour || '#ffffff');
     const p = g.attributes.position!;
+    // The grown shapes (caveShapes3d.ts) bring their own shade.
+    const own = colour ? undefined : g.attributes.color;
     for (let i = 0; i < p.count; i++) {
       pos.push(p.getX(i), p.getY(i), p.getZ(i));
+      if (own) c.setRGB(own.getX(i), own.getY(i), own.getZ(i));
       const k = 0.85 + Math.max(0, g.attributes.normal!.getY(i)) * 0.35;
       col.push(c.r * k, c.g * k, c.b * k);
       glow.push(shine);

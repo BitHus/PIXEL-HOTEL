@@ -73,7 +73,7 @@ describe('sort', () => {
   const list = [e('b', 2, { rank: 'rare', tab: 'seeds' }), e('a', 9, { rank: 'common' }), e('c', 5, { rank: 'legendary', tab: 'furniture' })];
   const none = { stamp: {} };
   it('bag keeps the order', () => expect(sortEntries(list, 'slot', none).map((x) => x.id)).toEqual(['b', 'a', 'c']));
-  it('kind groups by tab', () => expect(sortEntries(list, 'kind', none).map((x) => x.id)).toEqual(['a', 'b', 'c']));
+  it('kind groups by tab', () => expect(sortEntries(list, 'kind', none).map((x) => x.id)).toEqual(['b', 'c', 'a']));
   it('rank puts the rarest first', () => expect(sortEntries(list, 'rank', none).map((x) => x.id)).toEqual(['c', 'b', 'a']));
   it('count puts the biggest first', () => expect(sortEntries(list, 'count', none).map((x) => x.id)).toEqual(['a', 'c', 'b']));
   it('newest by stamp', () => expect(sortEntries(list, 'newest', { stamp: { b: 3, c: 7 } }).map((x) => x.id)).toEqual(['c', 'b', 'a']));

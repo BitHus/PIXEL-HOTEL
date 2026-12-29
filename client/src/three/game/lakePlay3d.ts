@@ -40,6 +40,7 @@ import { heldModel, rodTierOf } from '../people/held3d.ts';
 import type { RodTier } from '../fx/toolTiers3d.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { CAST_LOOSE_MS } from '../people/pose3d.ts';
+import { loadFish } from '../fx/fishModels3d.ts';
 import { buildFish3d, hangs, heldScale, setupCatchShow3d } from './catchShow3d.ts';
 import { catchBadge, threeCasts, threeCastText, type ThreeCastRound } from './threeCasts.ts';
 import { catchMoment, RECORD_TUNE } from '../outdoors/fishShowCatch3d.ts';
@@ -663,9 +664,11 @@ export function setupLake3d(h: Lake3dHooks) {
 
   /** The fish of this line as it will be held up (its see-through copy too): the shaders are made while the bobber floats, not at the catch. */
   let fishReady: THREE.Object3D | null = null;
-  function warmFish(s: FishSession): void {
+  async function warmFish(s: FishSession): Promise<void> {
     const type = getCatchType(s.catchId);
-    if (!h.warm || s.chest || type.kind !== 'fish') return;
+    if (s.chest || type.kind !== 'fish') return;
+    await loadFish(s.catchId).catch(() => undefined); // its model comes in now, unseen
+    if (!h.warm || session !== s) return;
     const was = fishReady;
     fishReady = buildFish3d(s.catchId, type.icon.colors);
     showHeld(fishReady);

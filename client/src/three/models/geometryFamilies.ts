@@ -2,6 +2,7 @@
 // A new family: one line in FAMILIES. In a test: `expect(familyFindings('tool')).toEqual([])`.
 import type * as THREE from 'three';
 import { CATCH_TYPES, DRINK_TYPES, FOOD_TYPES, FURNITURE_TYPES, TIER_DRINK_TYPES, type MaterialId } from '@pixel-hotel/shared';
+import { FISH_MODEL_IDS, loadFish } from '../fx/fishModels3d.ts';
 import { buildFish3d } from '../game/catchShow3d.ts';
 import { createMob } from '../mobs/createMob.ts';
 import { MOB_KINDS, type MobKind } from '../mobs/mobTypes.ts';
@@ -13,6 +14,7 @@ import { loadPlaygroundFurniture } from './playgroundFurniture.ts';
 import { checkGeometry, findingLine, type GeoAllow, type GeoCheck, type GeoFinding, type GeoOptions } from './geometryCheck.ts';
 
 await loadPlaygroundFurniture(); // the late pieces: never check their stand-in
+if (typeof document !== 'undefined') await Promise.all(FISH_MODEL_IDS.map(loadFish));
 
 export interface Family {
   ids: readonly string[];
@@ -38,7 +40,7 @@ export const FAMILIES: Readonly<Record<string, Family>> = {
     },
     base: (id) => (FLIES.has(id) ? 'none' : 'floor'),
   },
-  /** The fish in the hand (the same parts as its bag icon). */
+  /** The fish in the hand. */
   fish: { ids: CATCH_TYPES.map((c) => c.id), build: (id) => buildFish3d(id, []), base: () => 'none' },
   /** Everything a hand holds. */
   tool: { ids: HELD_IDS, build: (id) => heldModel(id as HeldId), base: () => 'none' },

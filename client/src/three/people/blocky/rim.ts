@@ -51,8 +51,8 @@ function rimmed(base: THREE.Material, extra?: typeof addSheen, extraKey = 'sheen
   return m;
 }
 
-function litMat(base: THREE.Material, add: typeof addSky, key: string): THREE.Material {
-  const m = rimmed(base);
+function litMat(base: THREE.Material, add: typeof addSky, key: string, first?: typeof addSheen): THREE.Material {
+  const m = rimmed(base, first);
   const rim = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     rim.call(m, sh, r);
@@ -86,6 +86,7 @@ export function detailMats(): typeof AVATAR_MATS {
     matte: rimmed(AVATAR_MATS.matte, addDetail, 'detail', 0.12, 0.5, 1.9),
     metal: rimmed(AVATAR_MATS.metal, addDetail, 'detail', 0.12, 0.5, 1.9),
     sheen: rimmed(AVATAR_MATS.metal, (sh) => { addDetail(sh); addSheen(sh); }, 'detailSheen', 0.12, 0.5, 1.9),
+    wing: litMat(AVATAR_MATS.wing, addWingGlow, 'detailWing', addDetail),
   };
   return detailed;
 }

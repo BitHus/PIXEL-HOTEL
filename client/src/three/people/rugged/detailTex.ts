@@ -1,4 +1,4 @@
-// The one shared detail texture (16 layers of 256 x 256: slope x, slope y, shade, thread) and the shader lines that lay it on a doll's cloth.
+// The one shared detail texture (21 layers of 256 x 256: slope x, slope y, shade, thread) and the shader lines that lay it on a doll's cloth.
 // It loads the first time a detailed doll is drawn; until then the cloth is plain. Without Proportions.detail nothing here runs or downloads.
 import * as THREE from 'three';
 import { DETAIL } from './detail.ts';
@@ -6,7 +6,7 @@ import { DETAIL } from './detail.ts';
 const N = 256;
 const LAYERS = Object.keys(DETAIL).length;
 /** How deep a layer's relief is. */
-const DEEP: Partial<Record<keyof typeof DETAIL, number>> = { skin: 0.5, linen: 3, wool: 3.5, leather: 3.5, boot: 4, metal: 6, quilt: 9, hem: 6, strap: 5, patch: 4, rope: 7, brocade: 3, fur: 5, knit: 6, twill: 2.2, seam: 4 };
+const DEEP: Partial<Record<keyof typeof DETAIL, number>> = { skin: 0.5, linen: 3, wool: 3.5, leather: 3.5, boot: 4, metal: 6, quilt: 9, hem: 6, strap: 5, patch: 4, rope: 7, brocade: 3, fur: 5, knit: 6, twill: 2.2, seam: 4, wood: 6, glaze: 1.5, scale: 6, silk: 1.2, vein: 3 };
 
 let tex: THREE.DataArrayTexture | null = null;
 function detailTexture(): THREE.DataArrayTexture {
@@ -61,7 +61,9 @@ export function addDetail(sh: { uniforms: Record<string, THREE.IUniform>; vertex
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.63, 0.5, 0.31), dTex.a);`)
     .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
   if (dLayer == 3.0 || dLayer == 8.0) roughnessFactor = mix(0.72, 0.5, dTex.b);
-  if (dLayer == 11.0) roughnessFactor = 0.62;`)
+  if (dLayer == 11.0) roughnessFactor = 0.62;
+  if (dLayer == 17.0 || dLayer == 18.0) roughnessFactor = 0.42;
+  if (dLayer == 19.0) roughnessFactor = 0.5;`)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   {
     vec3 dP1 = dFdx(-vViewPosition);

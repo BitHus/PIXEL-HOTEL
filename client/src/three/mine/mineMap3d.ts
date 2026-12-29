@@ -185,6 +185,8 @@ export class MineMap3d {
   private readonly crevice: THREE.Mesh;
   private props: THREE.InstancedMesh[] = [];
   private readonly propMat: THREE.MeshStandardMaterial;
+  /** The dripstones on the rock: wet, with round normals. */
+  private readonly wetMat = mist(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0.05 }), 0.35);
   private readonly lampGlow: THREE.InstancedMesh;
   private readonly flecks: THREE.InstancedMesh;
   private readonly floorMat: THREE.MeshStandardMaterial;
@@ -412,7 +414,7 @@ export class MineMap3d {
     }
     this.props = PROP_KINDS.map((kind) => {
       const geo = rockPropGeometry(kind, `#${new THREE.Color(toneHex(band.rock)).multiplyScalar(2).getHexString()}`, hex(band.prop.accent), hex('oak'));
-      const mesh = instanced(geo, this.propMat, MAX_PROPS);
+      const mesh = instanced(geo, kind === 'spire' ? this.wetMat : this.propMat, MAX_PROPS);
       mesh.name = 'mine-mass';
       this.group.add(mesh);
       return mesh;
