@@ -129,6 +129,23 @@ export interface NatureMaterialOpts {
   ground?: number;
 }
 
+/** What the near cut takes away: `p` = the world point in the shader. */
+const CUT_TEST = (p: string): string => `(${p}.z < 1.4 || (${p}.z < 2.2 && ${p}.y > 1.3 && abs(${p}.x - 24.0) < 6.0)) && ${p}.y > (${p}.z < -1.3 ? uCut - 0.65 : uCut)`;
+
+/** A shadow material that leaves out what a sinking piece no longer shows (else its whole shadow stays on the ground). `test` = the GLSL of what goes, of `vCutP`. */
+export function cutShadow(test: string, name: string, cut: { value: number }): THREE.MeshDepthMaterial {
+  const m = new THREE.MeshDepthMaterial();
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uCut = cut;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCutP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCutP = (modelMatrix * vec4(position, 1.0)).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uCut;\nvarying vec3 vCutP;').replace('#include <map_fragment>', `if (${test}) discard;\n#include <map_fragment>`);
+  };
+  m.customProgramCacheKey = () => `cutShadow:${name}`;
+  return m;
+}
+/** The shadow of everything baked in the castle side's material (natureMaterial with `cut`). */
+export const natureCutShadow = cutShadow(CUT_TEST('vCutP'), 'nature', view.uCut);
+
 /** A vertex-coloured, painted material for baked meshes. `Material.clone()` loses the paint: call this again for another copy (the program is shared). */
 export function natureMaterial(o: NatureMaterialOpts = {}): THREE.MeshStandardMaterial {
   const cut = o.cut === true;
@@ -158,7 +175,7 @@ export function natureMaterial(o: NatureMaterialOpts = {}): THREE.MeshStandardMa
         varying vec3 vNatN;
         ${CRISP_GLSL}${cut ? GROUND_NOISE : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        ${cut ? 'if ((vNatP.z < 1.0 || (vNatP.z < 2.2 && vNatP.y > 1.3 && abs(vNatP.x - 24.0) < 6.0)) && vNatP.y > (vNatP.z < -1.3 ? uCut - 0.65 : uCut)) discard;' : ''}
+        ${cut ? `if (${CUT_TEST('vNatP')}) discard;` : ''}
         {
           int natL = int(vPat + 0.5);
           if (natL > 0 && natL < 8) {

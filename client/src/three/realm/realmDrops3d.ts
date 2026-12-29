@@ -21,6 +21,7 @@ import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { GemLayer } from '../fx/gems3d.ts';
 import { guideEvent } from '../game/guideEvents3d.ts';
 import { createLanternHunt3d } from './lanternHunt3d.ts';
+import { dropLate } from '../fx/dropShapes.ts';
 import { dropModel } from '../mine/mineMobs3d.ts';
 import { crossNext, type BuildSite } from './crossNext.ts';
 import { crossPosts3d } from './crossPosts3d.ts';
@@ -90,6 +91,7 @@ function dropProxy(item: string, rank: Rank): THREE.Group {
   let t = models.get(k);
   if (!t) {
     t = dropModel(item, rank);
+    if (dropLate(item)) return t; // its fish is still on the way: this one changes by itself, the next one is asked again
     models.set(k, t);
   }
   return t.clone();

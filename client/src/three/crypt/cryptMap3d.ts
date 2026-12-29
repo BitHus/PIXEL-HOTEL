@@ -61,7 +61,7 @@ tileGeo.setIndex([...Array.from(tileGeo.index!.array.slice(0, 18)), ...Array.fro
 const wallGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
 /** WALLS 17 DEC: a wall block with softly chamfered top edges (chunky rounded, like the game's blocks); groups: 0 sides, 1 top. */
 // CAVES LOOK 22 DEC (R21-LOOK-W9): half the inset (was 0.06), so the caps of a wall run read as one top with a fine joint, not as loose tiles.
-const blockGeo = rockGeometry(0.03, CRYPT_CHAMFER, 0);
+const blockGeo = rockGeometry(0.03, CRYPT_CHAMFER, 0, true); // the chamfers belong to the capstone, not to the masonry
 /** WALLS 17 DEC round 2: free-standing pillars (cryptLayout.pillarCells) as columns; one in the way sinks away and leaves its stump. */
 const pillarGeo = pillarGeometry(false);
 const stumpGeo = pillarGeometry(true);

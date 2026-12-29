@@ -3,7 +3,8 @@
 // layer: cryptRooms.ts. Floor tiles are 32 px a cell seen from above (canvas top = north); wall faces are 32 x 64 px, the foot at the
 // bottom, two units high, at world scale on walls of any height. Greys are warm and a little worn; the mood's tint lies over them.
 import * as THREE from 'three';
-import { cobbleField, type FieldTone, paintField, planksField } from '../fx/surfaceTiles.ts';
+import { cobbleField, type FieldTone, paintField, planksField, tileHash } from '../fx/surfaceTiles.ts';
+import bones from '../room/boneParts.json';
 import { CRYPT_WALL_H } from './cryptLayout.ts';
 import { ROOM_KINDS, TILE_COUNT, TILE_FAMILIES, WALL_VARIANTS, type RoomKind, type TileFamily } from './cryptRooms.ts';
 
@@ -27,8 +28,84 @@ const RED: Tones = { body: ['#8f2f3c', '#882b39'], lit: '#ab4148', dark: '#611f2
 const MOSS = ['#4c6b45', '#5d8050', '#3c553c'] as const;
 const BONE = ['#cbb799', '#b8a285', '#ddcfb0'] as const;
 
+/** WALLS POLISHED (29 Dec, fine: false = the old walls): the same masonry at twice the pixels. */
+export const WALL_LOOK = { fine: true };
+let fine = false; // set while a polished wall is drawn: one unit = two pixels
+
+/** One polished stone, in half units: round worn corners, its own tone, a lit rim, a shaded foot, a soft hollow in some. `seed` decides everything. */
+function fineStone(g: G, x: number, y: number, w: number, h: number, t: Tones, seed: number, wood = false): void {
+  const [W, H] = [w * 2, h * 2];
+  const R = wood ? 2 : Math.min(2.6, H / 4) + tileHash(seed, 1) * 1.6;
+  const base = rgbOf(t.body[Math.floor(tileHash(seed, 2) * t.body.length)]!);
+  const own = 0.95 + tileHash(seed, 3) * 0.13;
+  const lean = (tileHash(seed, 4) - 0.5) * 4; // some a touch warmer, some cooler
+  const [cx, cy] = [W * (0.3 + tileHash(seed, 5) * 0.4), H * (0.4 + tileHash(seed, 6) * 0.3)];
+  const hollow = !wood && W > 16 && tileHash(seed, 7) > 0.55;
+  const wob = (k: number, side: number): number => (wood ? 0 : (tileHash(seed, k >> 3, side) > 0.6 ? 1 : 0));
+  /** How far inside the stone (px): 0 or less = the joint. */
+  const deep = (i: number, j: number): number => {
+    const [l, u, a, b] = [i + 0.5 - wob(j, 11), j + 0.5 - wob(i, 12), W - i - 0.5 - wob(j, 13), H - j - 0.5 - wob(i, 14)];
+    const [dx, dy] = [Math.min(l, a), Math.min(u, b)];
+    return dx < R && dy < R ? R - Math.hypot(R - dx, R - dy) : Math.min(dx, dy);
+  };
+  for (let j = 0; j < H; j++) {
+    let from = 0;
+    let was = '';
+    for (let i = 0; i <= W; i++) {
+      let c = '';
+      const d = i < W ? deep(i, j) : 0;
+      if (d > 0) {
+        const lit = d < 3 ? deep(i + 1, j + 1) - deep(i - 1, j - 1) : 0; // over 0: the slope faces the light at the top left
+        let k = d < 1.1 ? 1 + Math.sign(lit) * (lit > 0 ? 0.3 : 0.32) : d < 3 ? 1 + Math.sign(lit) * 0.12 : 1;
+        if (d >= 3 && hollow && Math.hypot((i - cx) / (W * 0.42), (j - cy) / (H * 0.3)) < 1) k = 0.955;
+        else if (d >= 3 && j < H * 0.4 && !wood) k = 1.035;
+        c = `rgb(${[0, 1, 2].map((n) => Math.max(0, Math.min(255, Math.round((base[n]! + (n === 0 ? lean : n === 2 ? -lean : 0)) * own * k)))).join(',')})`;
+      }
+      if (c === was) continue;
+      if (was) { g.fillStyle = was; g.fillRect(x + from / 2, y + j / 2, (i - from) / 2, 0.5); }
+      [from, was] = [i, c];
+    }
+  }
+}
+const rgbOf = (h: string): readonly number[] => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+
+/** Polished masonry: every second course runs on over the edge of its cell, so no straight seam stands at each cell. The stone that crosses is the same
+ *  in every variant of a wall. */
+function fineCourses(g: G, rnd: Rnd, t: Tones, rows: readonly number[], minW: number, y0: number): void {
+  let y = y0;
+  rows.forEach((h, n) => {
+    const from = n % 2 ? -Math.round(minW * 0.6) : 0;
+    const many = Math.max(1, Math.round(S / (minW + 3)));
+    let x = from;
+    for (let i = 0; i < many; i++) {
+      const left = from + S - x;
+      const w = i === many - 1 ? left : Math.round(left / (many - i) + (i === 0 && from ? tileHash(n, 5) - 0.5 : rnd() - 0.5) * minW * 0.7);
+      const seed = i === 0 && from ? 900 + n : Math.floor(rnd() * 9999);
+      for (const o of x < 0 ? [0, S] : [0]) fineStone(g, x + o + 0.5, y + 0.5, w - 1, h - 1, t, seed);
+      x += w;
+    }
+    y += h;
+  });
+}
+/** A row of stacked bone ends in the dark, between two courses (the ossuary). Their pixels are the game's own: two a unit. */
+function boneRow(g: G, y: number, h: number, seed: number): void {
+  fillRect(g, 0, y, S, h, '#241d26');
+  const lay = (k: number, cx: number, top: number, dim: number): void => {
+    const rows = bones.end[k % 8]!;
+    const tones = bones.tones.map((c) => { const [r, gg, b] = rgbOf(c); return `rgb(${Math.round(r! * dim * 0.74 + 6)},${Math.round(gg! * dim * 0.75 + 5)},${Math.round(b! * dim * 0.72 + 7)})`; });
+    rows.forEach((row, j) => [...row].forEach((ch, i) => {
+      if (ch === '.') return;
+      const code = ch.charCodeAt(0);
+      g.fillStyle = tones[code > 96 ? code - 71 : code - 65]!;
+      g.fillRect(cx - row.length / 4 + i / 2, top + j / 2, 0.5, 0.5);
+    }));
+  };
+  for (const [line, dim] of [[0.5, 0.55], [h - 9.5, 1]] as const) for (let i = -1; i < 4; i++) lay((((i + 3) % 3) + (dim < 1 ? 3 : 0) + seed) % 8, (i * S) / 3 + (dim < 1 ? 5.3 : 0), y + line, dim);
+}
+
 /** One stone: a flat body with one chisel plane a shade darker, a lit top-left edge, a dark lower right, cut corners. No chips: they read as dirt. */
 function stone(g: G, rnd: Rnd, x: number, y: number, w: number, h: number, t: Tones): void {
+  if (fine) return fineStone(g, x, y, w, h, t, Math.floor(rnd() * 9999), t === WOOD);
   const px = (a: number, b: number, c: number, d: number, col: string): void => {
     g.fillStyle = col;
     g.fillRect(a, b, c, d);
@@ -251,6 +328,7 @@ function carpet(g: G, rnd: Rnd, i: number, alongX: boolean): void {
 function courses(g: G, rnd: Rnd, t: Tones, rows: readonly number[], minW: number, y0 = 0): void {
   // SURFACES 24 DEC: the mortar first. Without it a sliver that was too narrow for a stone stayed unpainted: a black hole in the wall.
   fillRect(g, 0, y0, S, rows.reduce((a, b) => a + b, 0), t.gap);
+  if (fine) return fineCourses(g, rnd, t, rows, minW, y0);
   let y = y0;
   rows.forEach((h, n) => {
     let x = n % 2 ? -Math.floor(minW / 2) : 0;
@@ -284,7 +362,8 @@ const WALL: Readonly<Record<RoomKind, (g: G, rnd: Rnd, i: number) => void>> = {
   },
   ossuary: (g, rnd) => {
     courses(g, rnd, EARTH, [16, 16, 16, 16], 13);
-    bonesIn(g, rnd, 1);
+    if (fine) boneRow(g, 16, 16, 0);
+    else bonesIn(g, rnd, 1);
   },
   chapel: (g, rnd) => {
     courses(g, rnd, PALE, [20, 20, 24], 15);
@@ -295,7 +374,8 @@ const WALL: Readonly<Record<RoomKind, (g: G, rnd: Rnd, i: number) => void>> = {
     g.fillStyle = GREY.dark;
     g.fillRect(0, 36, S, 6);
     g.fillStyle = GREY.lit;
-    for (let x = 1; x < S; x += 8) {
+    if (fine) { fillRect(g, 0, 36, S, 0.5, GREY.gap); fillRect(g, 0, 38, S, 0.5, '#37323f'); fillRect(g, 0, 38.5, S, 0.5, '#5a5661'); fillRect(g, 0, 41.5, S, 0.5, GREY.lit); }
+    else for (let x = 1; x < S; x += 8) {
       g.fillRect(x, 38, 5, 1);
       g.fillRect(x + 2, 37, 1, 4);
     }
@@ -326,14 +406,16 @@ function fillRect(g: G, x: number, y: number, w: number, h: number, c: string): 
   g.fillRect(x, y, w, h);
 }
 
-function arrayOf(w: number, h: number, draws: readonly ((g: G, rnd: Rnd) => void)[]): THREE.DataArrayTexture {
+function arrayOf(wide: number, high: number, draws: readonly ((g: G, rnd: Rnd) => void)[], px = 1): THREE.DataArrayTexture {
+  const [w, h] = [wide * px, high * px];
   const data = new Uint8Array(w * h * 4 * draws.length);
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
   const g = canvas.getContext('2d', { willReadFrequently: true })!;
   draws.forEach((draw, n) => {
-    g.clearRect(0, 0, w, h);
+    g.setTransform(px, 0, 0, px, 0, 0);
+    g.clearRect(0, 0, wide, high);
     draw(g, rngOf(n));
     const src = g.getImageData(0, 0, w, h).data;
     // v runs up: the canvas's last row is the texture's first.
@@ -357,7 +439,10 @@ export function floorTiles(): THREE.DataArrayTexture {
 }
 
 export function wallTiles(): THREE.DataArrayTexture {
-  return arrayOf(S, S * 2, ROOM_KINDS.flatMap((k) => Array.from({ length: WALL_VARIANTS }, (_, i) => (g: G, rnd: Rnd) => WALL[k](g, rnd, i))));
+  fine = WALL_LOOK.fine;
+  const tiles = arrayOf(S, S * 2, ROOM_KINDS.flatMap((k) => Array.from({ length: WALL_VARIANTS }, (_, i) => (g: G, rnd: Rnd) => WALL[k](g, rnd, i))), fine ? 2 : 1);
+  fine = false;
+  return tiles;
 }
 
 /**

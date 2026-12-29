@@ -1,100 +1,12 @@
-// WALLS TO CHOOSE FROM (29 Dec, round 2): three new directions for the bone wall and the copper wall. A trial only: nothing in the game uses this file.
+// WALLS TO CHOOSE FROM (29 Dec, round 2): three directions for the copper wall. A trial only: nothing in the game uses this file.
 // e2e/tools/style-choice.mjs lays them in the running game on the real wall material. The picked ones move to room/stylePaints.ts and shell/styleDress.ts,
 // then this file goes. A sheet is 384 px = 8 units, 48 px a unit; its last row is the floor line. A wall is 2.14 units (103 px) high under its plate,
 // its windows stand from 1.0 to 1.9 (px 48 to 91): what matters stands under them.
 import { PAT } from '../nature/paint3d.ts';
 import { softNoise, tileHash } from '../fx/surfaceTiles.ts';
-import { lime, list, mix, mod, type Paint, pick, type RGB, rgb, Sheet, slab, top } from '../room/stylePaints.ts';
+import { list, mix, mod, type Paint, type RGB, rgb, Sheet, top } from '../room/stylePaints.ts';
 import type { DressPart } from '../room/shell/styleDress.ts';
 import { tone } from '../room/shell/tones.ts';
-
-// ---- BONE ---- In a real ossuary the long bones lie with their round ends out, stacked like logs, and a row of skulls lies between two courses of them.
-const OLD = list('#fbf1d9 #f3e6ca #fff7e4 #ecdfc3');
-const HOLE = rgb('#3a3038');
-/** Light on a ball: nx, ny (-1..1, ny up) to a shade in four steps, so it stays pixel work. */
-const ball = (nx: number, ny: number): number => {
-  const l = -nx * 0.55 + ny * 0.7 + Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny)) * 0.45;
-  return l > 0.72 ? 1.14 : l > 0.3 ? 1 : l > -0.05 ? 0.84 : 0.64;
-};
-/** One skull, 2 r wide and about 2.2 r high, its teeth on height y0. */
-function skull(s: Sheet, cx: number, y0: number, r: number, c: RGB): void {
-  for (let y = 0; y <= r * 2.25; y++) for (let x = -Math.ceil(r); x <= r; x++) {
-    const [nx, ny] = [x / r, (y - r * 1.3) / (r * 0.95)];
-    const dome = nx * nx + ny * ny <= 1;
-    const cheek = y > r * 0.45 && y < r * 1.1 && Math.abs(nx) < 0.86;
-    const jaw = y <= r * 0.6 && Math.abs(nx) < 0.56;
-    if (!dome && !cheek && !jaw) continue;
-    const [ex, ey] = [(Math.abs(nx) - 0.42) / 0.29, (y - r * 1.05) / (r * 0.31)];
-    const nose = Math.abs(nx) < 0.16 * (1 - (y - r * 0.55) / (r * 0.34)) && y > r * 0.52 && y < r * 0.86;
-    if (ex * ex + ey * ey <= 1 || nose) { s.put(cx + x, top(s.n, y0 + y), HOLE, ey > 0.35 && !nose ? 0.75 : 1); continue; }
-    const teeth = jaw && y < r * 0.36;
-    s.put(cx + x, top(s.n, y0 + y), c, teeth ? (y === 0 ? 0.6 : mod(x + 40, 4) === 0 ? 0.62 : 0.98) : jaw && y < r * 0.45 ? 0.72 : ball(nx * 0.95, Math.max(-0.9, ny)));
-  }
-}
-/** The round end of a long bone (two knuckles and the dip between them), r = its half width. */
-function knuckle(s: Sheet, cx: number, cy: number, r: number, c: RGB): void {
-  for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
-    const side = x < 0 ? -1 : 1;
-    const [nx, ny] = [(x - side * r * 0.4) / (r * 0.6), y / (r * 0.86)];
-    if (nx * nx + ny * ny > 1) continue;
-    s.put(cx + x, top(s.n, cy + y), c, x === 0 && Math.abs(y) < r * 0.7 ? 0.7 : ball(nx * 0.9, ny * 0.9));
-  }
-}
-/** A course of bone ends, `r` half wide, its middle on height cy. */
-function course(s: Sheet, cy: number, r: number, shift: number, seed: number): void {
-  const count = Math.round(s.n / (r * 2 + 1));
-  for (let i = 0; i < count; i++) knuckle(s, Math.round(((i + shift) * s.n) / count), cy + (tileHash(i, cy, seed) > 0.7 ? 1 : 0), r, pick(OLD, i, cy, seed + 1));
-}
-const PALE = '#dcd6cd';
-const boneA: Paint = (g, _r, _c, n) => {
-  // The catacomb: a chest-high stack of bone ends with a row of big skulls laid in it, capped with stone; the wall above it is quiet lime.
-  const s = new Sheet(n);
-  lime(s, rgb(PALE), 0, 12, 0.03);
-  for (let h = 0; h < 46; h++) for (let x = 0; x < n; x++) s.put(x, top(n, h), HOLE);
-  course(s, 9, 6, 0, 3);
-  course(s, 40, 6, 0.5, 4);
-  const count = Math.round(n / 24);
-  for (let i = 0; i < count; i++) skull(s, i * 24 + 12, 14 + (tileHash(i, 5) > 0.6 ? 1 : 0), 10, pick(OLD, i, 6));
-  s.draw(g);
-};
-const boneB: Paint = (g, _r, _c, n) => {
-  // Bone panelling: long bones set upright side by side, a knee high to a man of stone, knuckles up and down; quiet lime over the rail.
-  const s = new Sheet(n);
-  lime(s, rgb(PALE), 0, 12, 0.03);
-  for (let h = 0; h < 46; h++) for (let x = 0; x < n; x++) s.put(x, top(n, h), HOLE);
-  for (let i = 0; i < n / 16; i++) {
-    const c = pick(OLD, i, 8);
-    for (let h = 5; h < 45; h++) for (let x = -7; x <= 7; x++) {
-      const end = Math.min(h - 5, 44 - h);
-      const half = end < 9 ? 0 : 3.6 + Math.max(0, 14 - end) * 0.35;
-      if (half && Math.abs(x) <= half) s.put(i * 16 + 8 + x, top(n, h), c, x < -half + 1.6 ? 1.12 : x > half - 1.6 ? 0.66 : x > 1 ? 0.86 : 1);
-    }
-    for (const up of [0, 1]) for (let y = -5; y <= 5; y++) for (let x = -7; x <= 7; x++) {
-      const [nx, ny] = [(Math.abs(x) - 3.3) / 4, y / 5.4];
-      if (nx * nx + ny * ny <= 1) s.put(i * 16 + 8 + x, top(n, (up ? 39 : 10) + y), c, Math.abs(x) < 1 && (up ? y > 1 : y < -1) ? 0.62 : ball(x / 8, ny * 0.9));
-    }
-  }
-  s.draw(g);
-};
-const boneC: Paint = (g, _r, _c, n) => {
-  // Built in: big cool blocks from floor to beam, and here and there a hollow in the wall with one large old skull that looks into the room.
-  const s = new Sheet(n, rgb('#8d8a96'));
-  const stone = list('#c3c2ca #cbcad0 #bab9c4 #c6bfc4');
-  const [H, W] = [34, 64];
-  for (let r = 0; r < 4; r++) for (let i = 0; i < n / W; i++) {
-    const [x0, h0] = [i * W + (r % 2) * (W / 2), r * H + 3];
-    slab(s, x0 + 1, top(n, h0 + H - 2), W - 2, H - 2, pick(stone, i, r, 9), i + r * 9 + 2000, { round: 3, rough: 1.2, cloud: 0.03, rim: 0.12 });
-    if (r !== 0 || i % 2) continue;
-    const cx = x0 + W / 2;
-    for (let y = 0; y <= 29; y++) for (let x = -19; x <= 19; x++) {
-      const arch = (k: number): boolean => Math.abs(x) <= k && (y <= 11 || (x / k) ** 2 + ((y - 11) / (k * 0.98)) ** 2 <= 1);
-      if (arch(17)) s.put(cx + x, top(n, h0 + 1 + y), HOLE, y < 3 ? 1.35 : x < -12 || y > 24 ? 0.7 : 0.95);
-      else if (arch(19)) s.put(cx + x, top(n, h0 + 1 + y), stone[0]!, x < 0 ? 0.72 : 1.18);
-    }
-    skull(s, cx, h0 + 3, 11, OLD[(i / 2) % 4]!);
-  }
-  s.draw(g);
-};
 
 // ---- COPPER ---- What makes copper read: clear sheets with an edge, rivets, and a big soft light that lies differently on every sheet. No stripes.
 const [CU_DEEP, CU, CU_LIT, CU_HOT] = list('#bd6746 #ef9f75 #ffc79f #ffe0c2') as [RGB, RGB, RGB, RGB];
@@ -170,18 +82,15 @@ const copperC: Paint = (g, _r, _c, n) => {
   s.draw(g);
 };
 
-/** Per wall style: its three variants. */
-export const TRIALS: Record<string, readonly Paint[]> = { bone_wall: [boneA, boneB, boneC], copper_panels: [copperA, copperB, copperC] };
+/** Per wall style: its variants: a painter, the address of a picture, or null = the wall as it is in the game now. */
+export const TRIALS: Record<string, readonly (Paint | null)[]> = { copper_panels: [copperA, copperB, copperC] };
 /** How it takes the light: [roughness, metalness]. Without a line: matt. */
 export const TRIAL_SHINE: Record<string, readonly [number, number]> = { copper_panels: [0.36, 0] };
 
-const [SLAB, OAK, COPPER] = [tone('#b3b2ba'), tone('#7d5d47', PAT.planks), tone('#ea9c72')];
+const COPPER = tone('#ea9c72');
 COPPER.roughness = 0.35;
 /** The real parts that go with a variant (its style id and number): `on(tone, w, h, out, x, y)`. */
 export const TRIAL_DRESS: Record<string, DressPart> = {
-  bone_wall0: (on) => { on(SLAB, 1.02, 0.07, 0.05, 0, 0); on(SLAB, 1.02, 0.08, 0.06, 0, 0.94); },
-  bone_wall1: (on) => { on(OAK, 1.02, 0.1, 0.05, 0, 0); on(OAK, 1.02, 0.08, 0.06, 0, 0.94); },
-  bone_wall2: (on) => void on(SLAB, 1.02, 0.07, 0.05, 0, 0),
   copper_panels0: (on) => { on(COPPER, 1.02, 0.09, 0.045, 0, 0); on(COPPER, 1.02, 0.05, 0.05, 0, 0.92); },
   copper_panels1: (on) => void on(COPPER, 1.02, 0.09, 0.045, 0, 0),
   copper_panels2: (on) => { on(COPPER, 1.02, 0.09, 0.045, 0, 0); on(COPPER, 1.02, 0.05, 0.05, 0, 0.92); },

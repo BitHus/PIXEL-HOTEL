@@ -6,7 +6,7 @@ import { bandOdds, getSurpriseSource, type FurnitureItem, type GameAPI, type Tav
 import { type IconName, pixelIconUrl } from '../../ui/pixelIcons.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
-import { BUBBLE_PX, BUBBLE_TAIL } from '../core/cueBubble.ts';
+import { BUBBLE_TAIL, bubblePx } from '../core/cueBubble.ts';
 import type { Cue } from '../core/nearCue.ts';
 import { type Carrier3d, createCarrier3d } from '../fx/surpriseCarrier3d.ts';
 import type { OpenRequest } from '../fx/surpriseOpen3d.ts';
@@ -119,7 +119,7 @@ export function setupGifts3d(h: Gifts3dHooks) {
       const { x, z } = l.carrier.root.position;
       const mid = h.toScreen(w.set(x, l.y + l.carrier.mouth / 2, z));
       const top = h.toScreen(w.set(x, l.y + topOf(l), z));
-      const d = Math.min(Math.hypot(at.x - mid.x, at.y - mid.y), Math.hypot(at.x - top.x, at.y - (top.y - BUBBLE_TAIL - BUBBLE_PX / 2)));
+      const d = Math.min(Math.hypot(at.x - mid.x, at.y - mid.y), Math.hypot(at.x - top.x, at.y - (top.y - BUBBLE_TAIL - bubblePx() / 2)));
       if (d <= bestD) [best, bestD] = [l, d];
     }
     return best;

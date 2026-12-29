@@ -15,6 +15,9 @@ import { itemColor, readableColor } from '../core/itemColor.ts';
 import { hex } from '../kit.ts';
 import { barGeometry, metalItem, metalMaterial, oreGeometry } from '../models/metals3d.ts';
 import { SEED_LOOK_ROWS, derivedSeedRow, seedLook } from './seedLooks.ts';
+import { fishLate, fishModel, onFishIn } from './fishModels3d.ts';
+import { mergedFishMesh } from './fishShowMerge.ts';
+import { buildFish3d, freeFish } from '../game/catchShow3d.ts';
 import { patternTexture, pipGeometry } from './seedPip3d.ts';
 
 /** A drop material: the old chunk's look (a little metal, a soft own glow so it reads at night). */
@@ -158,6 +161,38 @@ function dropPipMat(id: string): THREE.MeshStandardMaterial {
   }
   return m;
 }
+/** 29 DEC (owner: the fish do not look like our fish): a fallen fish is the fish of the fish book, this long, with the drops' soft own glow. */
+export const DROP_FISH_LONG = 0.44;
+const fishMats = new Map<string, THREE.MeshStandardMaterial>();
+function dropFish(id: string): THREE.Mesh | null {
+  const own = fishModel(id);
+  let m: THREE.Mesh | null;
+  if (own) {
+    let mat = fishMats.get(id);
+    if (!mat) {
+      mat = (own.mat as THREE.MeshStandardMaterial).clone();
+      mat.emissive.set('#ffffff');
+      mat.emissiveMap = mat.map;
+      mat.emissiveIntensity = mat.map ? 0.25 : 0;
+      fishMats.set(id, mat);
+    }
+    m = new THREE.Mesh(own.geo, mat); // shared, so the land's instanced drops stay one draw a kind
+  } else {
+    const src = buildFish3d(id, isMaterialId(id) ? getMaterialType(id).icon.colors : []); // this also asks for its file
+    m = mergedFishMesh(src);
+    freeFish(src);
+  }
+  if (!m) return null;
+  m.geometry.computeBoundingBox();
+  const b = m.geometry.boundingBox!;
+  const k = DROP_FISH_LONG / (b.max.x - b.min.x);
+  m.scale.setScalar(k);
+  m.position.set((-(b.min.x + b.max.x) / 2) * k, 0.06 - b.min.y * k, (-(b.min.z + b.max.z) / 2) * k);
+  return m;
+}
+/** Until its file is in, this drop shows a stand-in (then it changes by itself: never keep a copy of it). */
+export const dropLate = (item: string): boolean => fishLate(item);
+
 /** True for a seed that is drawn as a pip (a data line or a derived splice tree row); food seeds keep the plain seed. */
 export function isPipSeed(id: string): boolean {
   return !!(SEED_LOOK_ROWS[id] ?? derivedSeedRow(id));
@@ -246,10 +281,17 @@ export function dropChunk(item: string, color: string): THREE.Group {
       break;
     }
     case 'fish': {
-      add(g, new THREE.SphereGeometry(0.1, 8, 6), main, 0.02, 0.13, 0).scale.set(1.6, 0.85, 0.6);
-      const tail = add(g, new THREE.ConeGeometry(0.08, 0.12, 4), dm(accent(item, color)), -0.19, 0.13, 0);
-      tail.rotation.z = -Math.PI / 2;
-      tail.scale.z = 0.4;
+      const f = dropFish(item);
+      if (f) g.add(f);
+      if (!f || !dropLate(item)) break;
+      const stop = onFishIn((id) => {
+        if (id !== item) return;
+        stop();
+        g.remove(f);
+        f.geometry.dispose();
+        const real = dropFish(item);
+        if (real) g.add(real);
+      });
       break;
     }
     case 'mug': {

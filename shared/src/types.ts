@@ -635,7 +635,8 @@ export interface FishRecord {
 }
 
 /** L20 GIFTS: one giftable thing (a material, or a furniture TYPE: the receiver gets a new piece of it). */
-export type GiftItem = { kind: 'material'; id: MaterialId } | { kind: 'furniture'; typeId: string };
+/** `fishSize`: a fish that is not medium (missing = medium, also every gift from before 30 Dec). It travels with the gift. */
+export type GiftItem = { kind: 'material'; id: MaterialId; fishSize?: keyof FishSizeCount } | { kind: 'furniture'; typeId: string };
 /** A gift taken out of the bag, waiting for the server's answer (key = the once-only send key). */
 export interface GiftOut {
   key: string;
@@ -643,8 +644,6 @@ export interface GiftOut {
   to: string;
   item: GiftItem;
   at: number;
-  /** A fish: its size, for when the server refuses it. */
-  fishSizes?: FishSizeCount;
 }
 /** L2e S3 THE BIG CATCH, the save side (bigCatch.ts). `solo` = today's meter and event without the server (a BigCatchDay, plain data). */
 export interface PlayerBigCatch {

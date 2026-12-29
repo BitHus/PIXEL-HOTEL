@@ -14,6 +14,9 @@ export function hasTabCharm(name: string): boolean {
   return name in TAB_ART;
 }
 
+/** The tab row's own picture file, or null. */
+export const tabPictureUrl = (name: string): string | null => TAB_ART[name] ?? null;
+
 /** A picture SVG (32 x 32 view box, like pixelIcon's art path) for a 32 px pixel picture url. */
 export function renderedIcon(url: string): SVGSVGElement {
   const ns = 'http://www.w3.org/2000/svg';

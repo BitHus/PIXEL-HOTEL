@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FROG_BEAT_IDS, FROG_BEATS, FROG_CHAPTERS, FROG_LINE_MAX_WORDS, FROG_MUTTERS, FROG_RETELL, FROG_TALK_MAX_LINES, frogBeatDue, frogBeatHere, frogBeatOver, frogChat } from './frogStory.ts';
+import { FROG_BEAT_IDS, FROG_BEATS, FROG_CHAPTERS, FROG_LINE_MAX_WORDS, FROG_MUTTERS, FROG_NAME, FROG_RETELL, FROG_TALK_MAX_LINES, frogBeatDue, frogBeatHere, frogBeatOver, frogChat } from './frogStory.ts';
 import { barStartGuide } from './startBar.ts';
 import {
   currentStep, GUIDE_V2_IDS, GUIDE_V2_LEGACY_DONE, GUIDE_V2_NEW, guideV2Step, hearthCold, parseGuideV2, replayGuideV2, serializeGuideV2, skipAll, tellFrogBeat, tick, type GuideV2State,
@@ -9,6 +9,10 @@ const due = (s: GuideV2State): string | null => frogBeatDue(s.told ?? [], { curr
 const stored = (o: object): GuideV2State => parseGuideV2(JSON.stringify({ active: true, legacyDone: false, done: [], skipped: [], bonus: [], turnStep: true, barrelSteps: true, landSteps: true, ...o }), null);
 
 describe("the frog's story: data", () => {
+  it('introduces Frawg by the name shown on the guide card', () => {
+    expect(FROG_NAME).toBe('Frawg');
+    expect(FROG_BEATS.find(b => b.when === 'start')?.lines[0]).toContain(`I am ${FROG_NAME}`);
+  });
   it('names the next barrel ingredients after collection', () => {
     expect(FROG_BEATS.find(b => b.when === 'now:load_tap')?.lines[0]).toContain('2 turnips and 1 potato');
   });

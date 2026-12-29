@@ -20,6 +20,10 @@ import { ringOn } from './outerRing3d.ts';
 import type { Beast } from '../animals/beast3d.ts';
 import { BeastRig } from '../animals/beastRig.ts';
 import { readBeast } from '../animals/beastRig.testkit.ts';
+import type { CastleModel } from './castleModel3d.ts';
+import { readCastle } from './castleModel.testkit.ts';
+import type { HotelModel } from './hotelModel3d.ts';
+import { readHotel } from './hotelModel.testkit.ts';
 import { bigRoadIds, lineCells, roadCells, squareRoom, TAPSTRAAT, withDogCorner } from '@pixel-hotel/shared';
 import { spanZoomFloor } from '../core/isoCamera.ts';
 import { squareZoomSpan } from '../outdoors/arrivalView.ts';
@@ -47,7 +51,8 @@ function trisOf(m: THREE.Mesh, f?: THREE.Frustum): number {
     return n;
   }
   const g = m.geometry as THREE.BufferGeometry;
-  const per = g.index ? g.index.count : (g.getAttribute('position')?.count ?? 0);
+  const all = g.index ? g.index.count : (g.getAttribute('position')?.count ?? 0);
+  const per = Math.max(0, Math.min(all, g.drawRange.start + g.drawRange.count) - g.drawRange.start); // the hotel leaves out the side that looks away
   return (per / 3) * ((m as THREE.InstancedMesh).isInstancedMesh ? (m as THREE.InstancedMesh).count : 1);
 }
 
@@ -131,6 +136,8 @@ describe('castle square triangle budget', () => {
     parent.traverse((o) => o.userData.beast && beasts.push(o.userData.beast as Beast));
     expect(beasts.map((x) => x.kind).sort()).toEqual(dog ? ['donkey', 'wolfhound'] : ['donkey']);
     for (const x of beasts) x.arrive(new BeastRig(await readBeast(x.kind), x.kind));
+    (world.group.userData.castle as CastleModel).arrive(await readCastle()); // 29 DEC: and so do the castle and the Grand Hotel
+    (world.group.userData.hotel as HotelModel).arrive(await readHotel());
     parent.updateMatrixWorld(true);
     return {
       parent,
@@ -161,6 +168,8 @@ describe('castle square triangle budget', () => {
         if (only && !only.has(`${c},${r}`)) continue;
         for (const yaw of YAWS) {
           const cam = windowCamera({ x: c + 0.5, z: r + 0.5 }, yaw, zoom, aspect);
+          // 29 DEC: as the game's frame loop does it: behind the castle its side is sunk and not drawn.
+          b.cutaway(Math.sin(yaw), Math.cos(yaw), 10);
           b.cull(cam);
           for (const m of meshes) (m.userData.look as ((c: THREE.Camera) => void) | undefined)?.(cam); // the animals' herd picks its skins per camera
           const f = frustumOf(cam);
@@ -307,7 +316,7 @@ describe('castle square triangle budget', () => {
     console.info('square tris on the roads (W0)', out);
   }, 240_000);
 
-  it('TM3: the town is TOWN_COLS x TOWN_ROWS part meshes that stay inside their part, one outskirts mesh and one glow mesh', async () => {
+  it('TM3: the town is TOWN_COLS x TOWN_ROWS part meshes that stay inside their part, and one glow mesh', async () => {
     const b = await build('midwinter');
     const room = squareRoom();
     const w = room.w / 32;
@@ -338,11 +347,11 @@ describe('castle square triangle budget', () => {
     });
     // No part carries most of the town.
     for (const m of quads) expect(trisOf(m!)).toBeLessThan(sum * 0.3);
-    expect(named('town-outskirts')?.castShadow).toBe(false);
+    // 29 DEC: with the ring round the town nothing is left for the outskirts mesh (the keep has its own file); the yard's things go with the north parts.
+    expect(named('town-outskirts')).toBeUndefined();
     // TM6a NO PLATE: the land runs on past the walls (it is part of the outskirts mesh) and four backdrop sides stand round the town; none casts a shadow.
-    named('town-outskirts')!.geometry.computeBoundingBox();
     const land = new THREE.Box3();
-    for (const o of b.world.children) if (o.name === 'town-outskirts' || o.name.startsWith('town-ring-')) land.expandByObject(o);
+    for (const o of b.world.children) if (o.name.startsWith('town-ring-')) land.expandByObject(o);
     expect(land.max.x).toBeGreaterThan(w + 50);
     // CS-1 OUTER RING (outerRing3d.ts): the ring replaces the south, west and east sides; the north side (the castle's yard) stays.
     for (const side of ringOn() ? ['north'] : ['north', 'south', 'west', 'east']) {
@@ -356,12 +365,16 @@ describe('castle square triangle budget', () => {
       expect(parts.reduce((n, m) => n + trisOf(m), 0), side).toBeLessThan(3_200);
     }
     // Play test 28 Dec: seen from behind, the castle side sinks: every light that hangs on it goes out of sight too (a loose orange square in the snow).
-    const north = b.world.children.filter((o) => o.name.startsWith('town-castle-'));
-    expect(north.map((o) => o.name)).toContain('town-castle-yard-lights');
-    for (let i = 0; i < 200; i++) b.cutaway(0, -1, 0.05);
-    expect(north.some((o) => o.visible)).toBe(false);
+    // 29 DEC: they are the last stretch of the one glow mesh (a draw call less), marked gone.
+    const gone = named('town-glow')!.geometry.getAttribute('aGone').array as Float32Array;
+    const out = (): number => gone.reduce((n, x) => n + x, 0);
     for (let i = 0; i < 200; i++) b.cutaway(0, 1, 0.05);
-    expect(north.every((o) => o.visible)).toBe(true);
+    const before = out();
+    for (let i = 0; i < 200; i++) b.cutaway(0, -1, 0.05);
+    expect(out()).toBeGreaterThan(before);
+    expect(gone.at(-1)).toBe(1);
+    for (let i = 0; i < 200; i++) b.cutaway(0, 1, 0.05);
+    expect(gone.at(-1)).toBe(0);
     // No island: nothing of the town lies under the ground (the old plate's rim and underside went down to -6).
     b.world.updateMatrixWorld(true);
     const all = new THREE.Box3().setFromObject(b.world);
@@ -385,7 +398,10 @@ describe('castle square triangle budget', () => {
 // each culled alone). The PHONE worst windows below grew +3.4k (play zoom) and +5k-6.2k / +9 calls (zoomed all the way out).
 // VILLAGE IN NATURE 22 DEC (owner: forest, paths, trees): the wood round the walls (about 6k, never all in view) lifts the whole-town sum; the
 // windows a player really sees grew by at most 2.5k at the farthest zoom (the forest casts no shadow, five houses and the wall towers paid the rest).
-const WHOLE_CAPS = { plain: 120_000, winter: 120_000 };
+// THE CASTLE 29 DEC (the owner chose it from the sheet; castleModel3d.ts, 9.4k triangles for the 2k-3k of boxes it replaced): the SUM of the whole town
+// grew to 120.9k, 125.1k with Maud's corner. No screen draws that sum: the worst PC window stays at 79k and keeps its cap of 120k (WINDOW_CAPS), and
+// every phone cap below stayed as it was.
+const WHOLE_CAPS = { plain: 126_000, winter: 126_000 };
 /** Draw calls: the whole town (TM5 had 72) and the phone's worst window (TM5 had 53: at most +10). */
 // 4 Dec critic pass: the backdrop sides are cut in three (each culled alone: the phone window lost 2.7k triangles and, with the
 // dolls' contact shadows culled, 11 calls), and the town's static mesh is cut in nine parts + one mesh of long pieces (walls, canal bed), so the whole town may count 120.
@@ -414,4 +430,4 @@ const SQ3_PHONE_ROOM = 46_000; // 22 Dec: + 0.7k for the village green (trees, b
 // the snow, and the hills keep summer's layout under snow (no reshuffle). The rest is the booth seller (a doll, 1.5k) and the bulbs.
 const ZOOMED_OUT_CAPS = { tris: 62_500, winterTris: 64_000, calls: 84 };
 /** The worst camera window: the phone is the real limit. */
-const WINDOW_CAPS = { plainPhone: 45_000, plainPc: WHOLE_CAPS.plain, winterPhone: 48_000, winterPc: WHOLE_CAPS.winter };
+const WINDOW_CAPS = { plainPhone: 45_000, plainPc: 120_000, winterPhone: 48_000, winterPc: 120_000 };

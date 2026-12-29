@@ -7,7 +7,7 @@ import fs from 'node:fs';
 const [port, out, ...rest] = process.argv.slice(2);
 const only = rest.find((a) => a.startsWith('--only='))?.slice(7).split(',');
 // style: [kind, what the other surface wears, how many]
-const STYLES = { garden_pavers: ['floor', 'ivy_brick', 2], crypt_flagstones: ['floor crypt', 'fieldstone', 4], bone_wall: ['wall', 'stone_tiles', 3], copper_panels: ['wall', 'wood_planks', 3] };
+const STYLES = { garden_pavers: ['floor', 'ivy_brick', 2], copper_panels: ['wall', 'wood_planks', 3] };
 fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 for (const [shot, kind, hour, viewport, sides] of [['groot', 'hotel', 12, { width: 760, height: 620 }, 'floor crypt wall'], ['spel', 'shop', 20, { width: 360, height: 780 }, 'floor'], ['spel', 'hotel', 20, { width: 360, height: 780 }, 'crypt wall']]) {
@@ -39,12 +39,12 @@ for (const [shot, kind, hour, viewport, sides] of [['groot', 'hotel', 12, { widt
       const mat = looks.styleMaterial(side, looks.lookFor(side, id));
       const c = document.createElement('canvas');
       c.width = c.height = n;
-      paint(c.getContext('2d'), Math.random, [], n);
+      if (typeof paint === 'string') { const im = new Image(); im.src = paint; await im.decode(); c.getContext('2d').drawImage(im, 0, 0); } else paint(c.getContext('2d'), Math.random, [], n);
       const old = mat.map;
       const tex = new old.constructor(c);
       for (const p of ['magFilter', 'minFilter', 'wrapS', 'wrapT', 'colorSpace', 'anisotropy', 'generateMipmaps']) tex[p] = old[p];
-      if (side === 'floor') tex.repeat.set(64 / n, 64 / n);
-      else tex.repeat.set(192 / n, 192 / n);
+      if (side === 'floor') tex.repeat.set(((trial.FINE?.[id] ?? 32) * 2) / n, ((trial.FINE?.[id] ?? 32) * 2) / n);
+      else if (typeof paint === 'function') tex.repeat.set(192 / n, 192 / n); // a picture has 96 px a unit
       mat.map = tex;
       mat.emissiveMap = null;
       mat.emissive.set(0);

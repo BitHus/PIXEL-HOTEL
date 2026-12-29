@@ -17,6 +17,7 @@ import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { PanelName, Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { frontCue } from '../core/cueShapes.ts';
+import { sellerIcon } from '../core/shopPicture.ts';
 import type { Cue } from '../core/nearCue.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { YAW } from '../core/facing.ts';
@@ -199,7 +200,7 @@ export function setupCarnival3d(h: Carnival3dHooks) {
       }
       for (const id of [...CARNIVAL_BOOTHS.map((b) => b.id), CARNIVAL_PRIZE_BOOTH_ID]) {
         const [front, rect] = [carnivalBoothFront(id), carnivalBoothRect(id)];
-        if (front && rect) out.push(frontCue(`booth:${id}`, front, { x: front.x, y: front.y - U }, 1.9, id === CARNIVAL_PRIZE_BOOTH_ID ? 'shop' : 'play', rect));
+        if (front && rect) out.push(frontCue(`booth:${id}`, front, { x: front.x, y: front.y - U }, 1.9, id === CARNIVAL_PRIZE_BOOTH_ID ? 'shop' : 'play', rect, id === CARNIVAL_PRIZE_BOOTH_ID ? sellerIcon('prizes') : {}));
       }
       out.push(frontCue('tent', TENT_FRONT, { x: TENT_FRONT.x + U, y: TENT_FRONT.y }, 1.9, 'look', { x: (BIG_TENT.x - BIG_TENT.r) * U, y: (BIG_TENT.z - BIG_TENT.r) * U, w: 2 * BIG_TENT.r * U, h: 2 * BIG_TENT.r * U }, { quiet: true }));
       return out;

@@ -1,5 +1,6 @@
 /* NEAR CUE (core/nearCue3d.ts): the one bubble over the thing beside you, and the small '!' from afar. Same family as worldMarks.css:
-   cream disc, ink rim, no glow. pointer-events none: a tap goes to the world. */
+   cream disc, ink rim, no glow. pointer-events none: the router (inputRouter3d.ts `bubble`) hands a tap
+   on a bubble to its thing. */
 .near-cues {
   position: absolute;
   inset: 0;
@@ -23,9 +24,9 @@
 }
 .nc-bubble {
   box-sizing: border-box;
-  width: 36px;
-  height: 36px;
-  margin: -18px 0 0 -18px;
+  width: var(--nc, 36px); /* cueBubble.ts bubblePx */
+  height: var(--nc, 36px);
+  margin: calc(var(--nc, 36px) / -2) 0 0 calc(var(--nc, 36px) / -2);
   border: 2px solid #181425;
   border-radius: 50%;
   background: #ead4aa;

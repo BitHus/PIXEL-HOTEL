@@ -18,8 +18,10 @@ import type { World } from '../world.ts';
 import { createBeachGround } from './beachGround3d.ts';
 import { beachShore, groundY, SLOPE } from './beachLand.ts';
 import { createBeachLife } from './beachLife3d.ts';
+import { loadFishStall, loadSmoked } from '../outdoors/fishStall3d.ts';
+import { smokedPlaces } from './beachHouses3d.ts';
 import { palm, type PalmCrown } from './palm3d.ts';
-import { bellFrame, cave, cove, duneBits, gate, harbour, keeperHut, lighthouse, market, OWN_SNOW, pier, tidePools, towerWalk, wreck } from './beachModels.ts';
+import { bellFrame, cave, cove, duneBits, FISH_STALL, gate, harbour, keeperHut, lighthouse, market, OWN_SNOW, pier, SMOKE_HUT, tidePools, towerWalk, wreck } from './beachModels.ts';
 
 /** The baked parts of the shore (cells): small enough that a phone view holds two or three. */
 const CHUNK = { x: 14, z: 22 } as const;
@@ -161,6 +163,18 @@ export function buildSouthBeachWorld(_room: Room, snow = woodsDress().snow): Wor
   freeTemplate(roof);
   const caveRoof = mesh(joinBaked(roofParts.solid.map((p) => p.geo)), bakedSolid, 'beach-cave-roof');
 
+  // The fish stall and the fish on the smoke hut's rails share one file; without a net the next visit asks again.
+  let smoked: THREE.InstancedMesh | null = null;
+  let gone = false;
+  if (typeof document !== 'undefined') {
+    void loadFishStall(snow).then((g) => {
+      g.name = 'beach-fish-stall';
+      g.position.set(FISH_STALL.x, 0, FISH_STALL.z);
+      if (!gone) group.add(g);
+    });
+    loadSmoked(smokedPlaces(SMOKE_HUT.x, SMOKE_HUT.z)).then((m) => void (gone ? m.dispose() : group.add((smoked = m))), () => undefined);
+  }
+
   // ---------- the lighthouse lamp and its beam ----------
   const lampMat = new THREE.MeshStandardMaterial({ color: hex('butter'), emissive: new THREE.Color(hex('gold')), emissiveIntensity: 0, roughness: 0.4 });
   const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.2, 10), lampMat);
@@ -215,6 +229,8 @@ export function buildSouthBeachWorld(_room: Room, snow = woodsDress().snow): Wor
   view = it;
   setNearCut(99);
   group.addEventListener('removed', () => {
+    gone = true;
+    smoked?.dispose();
     grade.restore();
     land.dispose();
     swash.dispose();

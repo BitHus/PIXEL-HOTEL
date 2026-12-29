@@ -104,6 +104,31 @@ describe('the places that show fish', () => {
     expect(pictured(scene)).toEqual([true, true, true]);
     tank.dispose();
   });
+  it('the tank without a catch: two pebble perch swim, a third tank has one, and the tap still says what it is for', async () => {
+    const { setupFishShowTank3d } = await import('../outdoors/fishShowTank3d.ts');
+    const three = { items: [1, 2, 3].map((uid) => ({ uid, typeId: 'fish_tank' })), model: () => Object.assign(new THREE.Group(), { visible: true }), pick: () => ({ uid: 1 }) } as unknown as RoomView3d;
+    const scene = new THREE.Scene();
+    const toast = vi.fn();
+    const tank = setupFishShowTank3d({ scene, view: three, api: { getPlayer: async () => ({}) } as unknown as GameAPI, toast });
+    tank.update(0);
+    await soon();
+    expect(net.asked).toEqual(['pebble_perch']);
+    expect(pictured(scene)).toEqual([true, true, true, true, true]);
+    expect(tank.tap(new THREE.Raycaster())).toBe(true);
+    expect(toast.mock.calls[0]![0]).toContain('Catch fish');
+    tank.dispose();
+  });
+  it('a fallen fish: a stand-in at first, then itself, and the next one at once', async () => {
+    const { dropChunk, dropLate } = await import('./dropShapes.ts');
+    set('mudfin', 'hangs');
+    vi.stubGlobal('document', {});
+    const g = dropChunk('mudfin', '#808080');
+    await soon();
+    expect([dropLate('mudfin'), pictured(g)]).toEqual([true, [false]]);
+    net.late.mudfin!();
+    await soon();
+    expect([dropLate('mudfin'), pictured(g), pictured(dropChunk('mudfin', '#808080'))]).toEqual([false, [true], [true]]);
+  });
   it('the catch wall: a stand-in after a failed load asks again and makes way', async () => {
     const pen = { measureText: () => ({ width: 1 }), fillText: () => undefined };
     vi.stubGlobal('document', { createElement: () => ({ getContext: () => pen }), documentElement: { classList: { contains: () => false } }, addEventListener: () => undefined });
