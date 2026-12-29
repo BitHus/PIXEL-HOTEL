@@ -14,6 +14,7 @@ import type { MaterialId } from './types.ts';
 import { whereToFind } from './whereToFind.ts';
 
 const SETS = ITEM_SETS.filter((s) => ['smithy', 'sea', 'lord', 'lamps', 'wizard', 'ruin'].includes(s.id));
+const RANKS = ['common', 'rare', 'ultra_rare', 'legendary'];
 const ALL = SETS.flatMap((s) => s.pieces);
 const cost = (id: string): number => Object.entries(getRecipe(id).inputs).reduce((a, [m, n]) => a + getMaterialType(m as MaterialId).baseValue * (n ?? 0), 0);
 const paid = (ids: readonly string[]): GameState => {
@@ -24,22 +25,24 @@ const paid = (ids: readonly string[]): GameState => {
 };
 
 describe('THE COLOUR SETS', () => {
-  it('six sets of six: three or four everyday things, one or two rare, one very rare, one showpiece last', () => {
+  it('six sets of six, mostly everyday things: 22 common, 9 rare, 4 ultra rare and ONE legendary; the finest piece of a set comes last', () => {
     expect([SETS.length, new Set(ALL).size]).toEqual([6, 36]);
+    const of = (rank: string): string[] => ALL.filter((id) => getFurnitureType(id).rank === rank);
+    expect(RANKS.map((r) => of(r).length)).toEqual([22, 9, 4, 1]);
+    expect(of('legendary')).toEqual(['ruin_crystal']);
     for (const s of SETS) {
-      const ranks = s.pieces.map((id) => getFurnitureType(id).rank);
-      expect(ranks.slice(0, 3), s.id).toEqual(['common', 'common', 'common']);
-      expect(ranks.slice(3), s.id).toEqual(['rare', 'ultra_rare', 'legendary']);
+      const steps = s.pieces.map((id) => RANKS.indexOf(getFurnitureType(id).rank));
+      expect(steps, s.id).toEqual([...steps].sort((x, y) => x - y));
+      expect(steps.slice(0, 3), s.id).toEqual([0, 0, 0]);
     }
   });
 
   it('modest: worth no more than its order takes, no shinier than the rack sets, and a rarer piece costs more', () => {
     const top = { common: [2, 10], rare: [3, 30], ultra_rare: [5, 90], legendary: [10, 300] } as const;
-    for (const s of SETS) {
-      const price = s.pieces.map(cost);
-      expect(Math.max(...price.slice(0, 3)), s.id).toBeLessThan(price[3]!);
-      expect([price[3]! < price[4]!, price[4]! < price[5]!], `${s.id} ${price.join(' ')}`).toEqual([true, true]);
-    }
+    // Over all six sets: the dearest piece of a rank still costs less than the cheapest of the next.
+    const price = RANKS.map((r) => ALL.filter((id) => getFurnitureType(id).rank === r).map(cost));
+    for (const [i, p] of price.slice(1).entries()) expect(Math.max(...price[i]!), RANKS[i + 1]).toBeLessThan(Math.min(...p));
+    for (const s of SETS) expect(cost(s.pieces[5]!), s.id).toBe(Math.max(...s.pieces.map(cost)));
     for (const id of ALL) {
       const t = getFurnitureType(id);
       for (const m of Object.keys(getRecipe(id).inputs)) expect(isMaterialId(m), `${id}: ${m}`).toBe(true);

@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { ITEM_SETS } from '@pixel-hotel/shared';
 import { mat } from '../kit.ts';
-import { fire, type Build } from './common.ts';
+import { brass, fire, glow as lamp, type Build } from './common.ts';
 import type { LiveRecipe } from './rareFinds.ts';
 
 const FILES: Readonly<Record<string, () => Promise<string>>> = {
@@ -79,6 +79,46 @@ function shining(m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
   return g;
 }
 
+/** The one legendary of the colour sets: over its crystals a heart of light hangs and beats, a gold band with splinters turns round it and sparks go up. A tap lays it still. */
+function heartOf(g: THREE.Object3D): void {
+  const part = (y: number, how: Omit<LiveRecipe, 'live'>): THREE.Group => {
+    const l = new THREE.Group();
+    l.position.y = y;
+    l.userData = { live: true, offStill: true, ...how };
+    g.add(l);
+    return l;
+  };
+  // A cut stone: six sides, flat facets, so it stays a stone and not a lit patch.
+  const stone = (to: THREE.Object3D, wide: number, tall: number, m: THREE.Material, x = 0, y = 0, z = 0, sides = 4): void => {
+    for (const up of [1, -1]) {
+      const s = new THREE.Mesh(new THREE.ConeGeometry(wide, tall, sides, 1, true).toNonIndexed(), m);
+      s.geometry.computeVertexNormals();
+      if (up < 0) s.rotation.x = Math.PI;
+      s.position.set(x, y + (up * tall) / 2, z);
+      to.add(s);
+    }
+  };
+  stone(part(1.33, { beat: 0.55, spin: 0.5, bob: [0.02, 0.3] }), 0.17, 0.21, lamp('cyan', 0.35), 0, 0, 0, 6);
+  // The gold band that marks a legendary, tilted round the heart, with three splinters on it.
+  const ring = part(1.33, { spin: -0.9 });
+  const tilt = new THREE.Group();
+  tilt.rotation.x = 0.35;
+  ring.add(tilt);
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.02, 4, 20), brass());
+  band.rotation.x = Math.PI / 2;
+  tilt.add(band);
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2;
+    stone(tilt, 0.04, 0.07, lamp('white', 0.5), Math.cos(a) * 0.29, 0, Math.sin(a) * 0.29);
+  }
+  for (const [x, z, every] of [[-0.24, 0.16, 3.1], [0.26, 0.05, 3.9], [0.02, -0.26, 4.7]] as const) {
+    const l = part(0.75, { rise: [0.8, every] });
+    l.position.x = x;
+    l.position.z = z;
+    stone(l, 0.022, 0.03, lamp('white', 1.2));
+  }
+}
+
 /** One piece out of a set's file. A node called fire_<id> (fire_<id>_2 ...) is where its small flame burns; glow_<id> shines, turn_<id> moves. */
 export function rackBuild(scene: GLTF['scene'], id: string): Build {
   return (g) => {
@@ -107,6 +147,7 @@ export function rackBuild(scene: GLTF['scene'], id: string): Build {
       l.add(ray);
       g.add(l);
     }
+    if (id === 'ruin_crystal') heartOf(g);
     const [size, light, reach] = FLAMES[id] ?? [0.06, 1.2, 3];
     for (let i = 1; ; i++) {
       const wick = scene.getObjectByName(`fire_${id}${i > 1 ? `_${i}` : ''}`);
