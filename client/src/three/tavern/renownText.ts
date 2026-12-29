@@ -1,4 +1,5 @@
 // K1 slice 4 THE RENOWN LADDER: the words of the Renown panel and the rank-up toast (pure, tested in renownText.test.ts). No rules: the numbers come from the GameAPI.
+import { PARTY_GOAL_RENOWN, PARTY_HOLD_MS, PARTY_MIN_SEATS, SIGNATURE_GOAL_RENOWN, SIGNATURE_MIN_SERVED, stageStep } from '@pixel-hotel/shared';
 import { getMaterialType, isMaterialId, type RenownStep, GUEST_RAMP_ENABLED, GUEST_RAMP_LEVELS, guestBaseForLevel, guestLimitOf, RENOWN_RANKS, unlockLines, type RenownView } from '@pixel-hotel/shared';
 import { recipeName } from '../../ui/recipeBookModel.ts';
 
@@ -60,3 +61,17 @@ export function nextStepLine(next: Pick<RenownStep, 'renown' | 'make'> | null): 
 
 /** How renown is earned (the panel's foot line). */
 export const RENOWN_HOW = 'Every guest you serve gives renown: more for a varied menu, a cosy seat and a perfect pour. Renown is never lost.';
+
+/** One suggestion in the gap between rank two and the claw. Existing achievements still count. */
+export function tavernGoalLine(renown: number, signature?: string, partyDone = false): string | null {
+  if (renown >= stageStep('claw').renown || renown < stageStep('bench').renown) return null;
+  if (renown >= PARTY_GOAL_RENOWN) return partyDone
+    ? 'Full House earned! Try to fill every seat again.'
+    : `Keep all seats filled for ${PARTY_HOLD_MS / 1000} seconds to start a party. You need at least ${PARTY_MIN_SEATS} seats.`;
+  if (renown >= stageStep('wishGroup').renown) return 'Watch for a note at your door. Set a table for the group before you invite them in.';
+  if (renown >= stageStep('showcase').renown) return 'Place a curio shelf and display a favourite find.';
+  if (renown >= SIGNATURE_GOAL_RENOWN) return signature
+    ? `Try serving your house special, ${signature}.`
+    : `Serve the same dish ${SIGNATURE_MIN_SERVED} times to make it your house special.`;
+  return 'Try ingredients on the Workshop bench to discover a hidden recipe.';
+}

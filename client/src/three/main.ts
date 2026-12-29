@@ -813,6 +813,7 @@ async function start(): Promise<void> {
 
   // A4 OUT OF SUPPLY LINE (game/supplyHint3d.ts): one line in the tavern when nothing can be served ("Out of turnips: grow more on your land").
   const supply = setupSupplyHint3d({ api, ui,
+    warnLowAle: (line) => progress?.warnLowAle(line) ?? false,
     inTavern: () => view.room.kind === 'shop' && runOn() === null && !(places.square()?.inSquare ?? false),
     busy: () => panels.open !== null || hud.menu.isOpen || inventory.drawer.isOpen || build.busy || paint.active,
     restock: (kind) => (kind === 'tap' ? tavern.panels.openTaps() : tavern.panels.openStash()),

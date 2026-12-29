@@ -59,7 +59,7 @@
           "Our own ale. I have waited years for this barrel."
         ] },
         { "id": "ch3_tap", "when": "now:load_tap", "lines": [
-          "Fresh ale on my old tap. Just like old times."
+          "Fresh ale! Save 2 turnips and 1 potato for our next barrel."
         ] },
         { "id": "ch3_home", "when": "now:decorate", "lines": [
           "It still looks a little bare in here. Make it feel like home."

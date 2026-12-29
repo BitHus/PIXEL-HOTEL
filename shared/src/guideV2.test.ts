@@ -417,6 +417,11 @@ describe('starter seeds for a skipped start', () => {
 });
 
 describe('hints', () => {
+  it('points to early seating, the starter crop time and the next brew after collection', () => {
+    expect(guideV2Hint('brew')).toContain('chair in First buys');
+    expect(guideV2Hint('plant_turnip')).toContain('45 seconds');
+    expect(guideV2Hint('load_tap')).toContain('2 turnips and 1 potato');
+  });
   it('every step has a hint line', () => {
     for (const s of GUIDE_V2_STEPS) expect(guideV2Hint(s.id).length).toBeGreaterThan(0);
     expect(guideV2Hint('nope')).toBe('');

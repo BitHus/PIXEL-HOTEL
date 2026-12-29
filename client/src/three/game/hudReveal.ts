@@ -31,7 +31,7 @@ export function hudReveal(g: { active: boolean; done: readonly string[]; skipped
   return {
     // On the square the globe opens the town map, even for an early walk through the tavern door.
     worlds: onSquare || (stuck && !inTavern) || current === 'square' || resolved('square'),
-    shop: served && shopTime,
+    shop: served && (shopTime || (inTavern && resolved('brew') && !resolved('collect_brew'))),
     letter: served && shopTime,
     hotbar: served,
     compass: served,

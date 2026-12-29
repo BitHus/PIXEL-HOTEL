@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { guestLimitLine, levelToast, RAMP_START_TOAST, rankUpText, renownBarLine, renownTitle } from './renownText.ts';
+import { tavernGoalLine, guestLimitLine, levelToast, RAMP_START_TOAST, rankUpText, renownBarLine, renownTitle } from './renownText.ts';
 
 describe('renown texts', () => {
   it('shows actual capacity and announces only the increase, including a multi-level jump', () => {
@@ -35,4 +35,16 @@ describe('renown texts', () => {
     expect(rankUpText(1, 8)).toContain('Commission board');
     expect(rankUpText(99, 8)).toBe('');
   });
+});
+
+it('offers a playable goal every 80 renown up to the claw and recognises earlier successes', () => {
+  expect(tavernGoalLine(679)).toBeNull();
+  expect(tavernGoalLine(680)).toContain('bench');
+  expect(tavernGoalLine(760)).toContain('5 times');
+  expect(tavernGoalLine(839, 'Rose Pie')).toContain('Rose Pie');
+  expect(tavernGoalLine(840)).toContain('curio shelf');
+  expect(tavernGoalLine(920)).toContain('note');
+  expect(tavernGoalLine(1000)).toContain('15 seconds');
+  expect(tavernGoalLine(1079, undefined, true)).toContain('earned');
+  expect(tavernGoalLine(1080)).toBeNull();
 });
