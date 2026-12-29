@@ -119,30 +119,17 @@ function spiceBundle(g: THREE.Group): void {
   bl(g, 0.05, 'crimson', 0.1, 0.84, W + 0.12, 0);
 }
 
-/** 29 DEC: a proud stag on a carved shield (it was a cuddly head with sticks): a strong neck, a long muzzle, ears out to the side, antlers that sweep up in one bent beam with three tines. */
 function antlerMount(g: THREE.Group): void {
-  for (const [w, h, c, z] of [[0.46, 0.5, 'walnut', 0.025], [0.38, 0.42, 'oak', 0.05]] as const) {
-    bx(g, w, h * 0.6, 0.04, c, 0, 0.98 - h * 0.12, W + z, 0.02);
-    const tip = bx(g, w * 0.707, w * 0.707, 0.038, c, 0, 0, 0, 0.02);
-    tip.rotation.z = Math.PI / 4;
-    tip.position.set(0, 0.98 - h * 0.12, W + z);
-  }
-  rod(g, [0, 0.84, W + 0.04], [0, 1.02, W + 0.24], 0.115, 'clay', 8);
-  bl(g, 0.115, 'clay', 0, 1.05, W + 0.27, 1).scale.set(0.92, 0.95, 1.05);
-  rod(g, [0, 1.03, W + 0.3], [0, 0.95, W + 0.46], 0.062, 'clay', 8);
-  bl(g, 0.064, 'tan', 0, 0.94, W + 0.46, 1).scale.set(1, 0.85, 0.9);
-  bl(g, 0.028, 'outline', 0, 0.962, W + 0.51, 0);
-  bl(g, 0.09, 'tan', 0, 0.86, W + 0.17, 0).scale.set(1, 1.2, 0.7);
+  const sh = cy(g, 0.22, 0.22, 0.06, 'walnut', 0, 0, W + 0.03, 10);
+  sh.rotation.x = Math.PI / 2;
+  sh.position.y = 1.0;
+  sh.scale.set(1, 1, 1.25);
+  bl(g, 0.12, 'tan', 0, 0.98, W + 0.12, 0).scale.set(0.8, 1, 0.8);
   for (const s of [-1, 1]) {
-    bl(g, 0.02, 'outline', s * 0.078, 1.075, W + 0.345, 0);
-    const ear = bl(g, 0.075, 'clay', s * 0.17, 1.1, W + 0.22, 0);
-    ear.scale.set(1.25, 0.5, 0.4);
-    ear.rotation.z = s * 0.35;
-    // One bent beam, thinner at every joint, and its tines.
-    const beam: [number, number, number][] = [[s * 0.05, 1.13, W + 0.24], [s * 0.15, 1.24, W + 0.18], [s * 0.3, 1.33, W + 0.17], [s * 0.38, 1.46, W + 0.2], [s * 0.36, 1.6, W + 0.24]];
-    for (let i = 0; i + 1 < beam.length; i++) rod(g, beam[i]!, beam[i + 1]!, 0.027 - i * 0.004, i < 2 ? 'tan' : 'sand', 6);
-    for (let i = 1; i + 1 < beam.length; i++) bl(g, 0.028 - i * 0.004, i < 2 ? 'tan' : 'sand', ...beam[i]!, 0);
-    for (const [i, x, y, z] of [[1, 0.13, 1.33, 0.3], [2, 0.27, 1.48, 0.24], [3, 0.49, 1.55, 0.22]] as const) rod(g, beam[i]!, [s * x, y, W + z], 0.013, 'cream', 5);
+    rod(g, [s * 0.06, 1.08, W + 0.16], [s * 0.3, 1.32, W + 0.2], 0.025, 'cream');
+    rod(g, [s * 0.3, 1.32, W + 0.2], [s * 0.42, 1.5, W + 0.18], 0.02, 'cream');
+    rod(g, [s * 0.2, 1.22, W + 0.19], [s * 0.18, 1.42, W + 0.22], 0.018, 'cream');
+    rod(g, [s * 0.32, 1.34, W + 0.2], [s * 0.5, 1.36, W + 0.2], 0.016, 'cream');
   }
 }
 

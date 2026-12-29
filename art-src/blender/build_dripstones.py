@@ -1,6 +1,6 @@
 # THE MINE'S DRIPSTONES (29 Dec, owner: "they still read as stacked cones"). Grown shapes: fused columns of different thickness on a skirt of
 # flowstone, lumps where the lime ran faster, round wet tips. Built as metaballs, cut down to a phone's triangle count, and painted in the vertex
-# colours: cool grey stone, darker in the gaps (measured with rays), pale wet tips, thin warm lime bands, moss on the shoulders of some.
+# colours: wet brown-grey stone, darker in the gaps (measured with rays), dark mineral bands, wet tips, moss on the shoulders of some.
 #   blender -b -P art-src/blender/build_dripstones.py -- <out.ts> [preview folder]
 import bpy, sys, math, random, struct, base64
 from mathutils import Vector, noise
@@ -28,7 +28,8 @@ SHAPES = {
         [(0, 0, 0.46, 0.14), (0.28, 0.06, 0.27, 0.1), (-0.27, 0.05, 0.26, 0.1), (0.04, -0.26, 0.25, 0.1)]),
 }
 
-STONE, DEEP, WET, LIME, MOSS, MOSS_L = [Vector(c) for c in ((0.40, 0.43, 0.52), (0.13, 0.14, 0.21), (0.86, 0.91, 0.99), (0.60, 0.47, 0.36), (0.16, 0.27, 0.10), (0.33, 0.45, 0.16))]
+# Wet brown-grey stone with darker mineral bands (29 Dec, manager: the pale ones read as lumps of snow).
+STONE, DEEP, WET, BAND, MOSS, MOSS_L = [Vector(c) for c in ((0.42, 0.335, 0.27), (0.06, 0.043, 0.037), (0.50, 0.43, 0.36), (0.075, 0.042, 0.028), (0.09, 0.15, 0.05), (0.19, 0.27, 0.09))]
 
 
 def wipe():
@@ -96,6 +97,21 @@ def grow(name):
     me = ob.data
     for p in me.polygons:
         p.use_smooth = True
+    # Sharp dripping tips: the last stretch of every column narrows to a point (rounded metaballs and the decimation leave it blunt).
+    for v in me.vertices:
+        best = None
+        for x, y, h, rf, rt, lx, ly in cols:
+            f = min(1, v.co.z / h)
+            ax, ay = x + lx * f * f, y + ly * f * f
+            d = math.hypot(v.co.x - ax, v.co.y - ay) / (rf * (1.15 - 0.7 * f))
+            if v.co.z > h * 0.5 and v.co.z < h * 1.12 and d < 1.25 and (best is None or d < best[0]):
+                best = (d, ax, ay, f, h)
+        if best:
+            _, ax, ay, f, h = best
+            t = max(0, (f - 0.5) / 0.5)
+            k = 1 - 0.62 * t ** 1.3
+            v.co.x, v.co.y = ax + (v.co.x - ax) * k, ay + (v.co.y - ay) * k
+            v.co.z += h * 0.1 * t ** 3
     # Stand it exactly at its height.
     top = max(v.co.z for v in me.vertices)
     tall = max(c[2] for c in cols)
@@ -135,12 +151,14 @@ def paint(ob, tree, seed, moss, cols, tall):
                 tip = max(tip, min(1, max(0, (p.z / h - 0.68) / 0.32)))
         c = DEEP.lerp(STONE, min(1, max(0, ao * 1.75 - 0.5 + f * 0.3)))
         band = noise.noise(Vector((p.x * 1.5, p.y * 1.5, p.z * 9 / max(tall, 0.9) + seed)))
-        c = c.lerp(LIME, max(0, min(0.55, band * 2.4)) * (0.4 + ao * 0.6))
-        c = c.lerp(WET, tip * 0.85)
+        # Growth rings: dark mineral bands round the stone, each at its own height and strength.
+        ring = 0.5 + 0.5 * math.sin(p.z / tall * 21 + noise.noise(p * 3 + Vector((seed, 0, 0))) * 0.9)
+        c = c.lerp(BAND, min(1, max(0, ring - 0.35) / 0.45) * (0.85 + 0.3 * band) * (1 - tip * 0.6))
+        c = c.lerp(WET, tip * 0.6)
         # The upper side is wet: a pale shine where it looks up.
-        c = c.lerp(WET, max(0, n.z - 0.4) * 0.22 * ao)
+        c = c.lerp(WET, max(0, n.z - 0.4) * 0.16 * ao)
         if moss:
-            m = max(0, min(1, (n.z - 0.3) * 1.5 + noise.noise(p * 6.5 + Vector((seed, 0, 0))) * 1.9)) * (1 - tip) * moss * max(0, 1.25 - f * 1.2)
+            m = max(0, min(1, (n.z - 0.55) * 1.3 + noise.noise(p * 6.5 + Vector((seed, 0, 0))) * 1.9)) * (1 - tip) * moss * max(0, 1.25 - f * 1.2)
             if m > 0.25:
                 c = c.lerp(MOSS.lerp(MOSS_L, max(0, min(1, n.z * 0.8 + band * 0.4))), min(1, m * 1.5))
         out.append(c)

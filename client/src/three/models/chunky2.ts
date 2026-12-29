@@ -10,6 +10,7 @@ import { brass, bx, cy, fire, glass, glow, iron, ring, rod, type Build, type C }
 import { boneChairCraft, boneThroneCraft, coffinTableCraft, driftwoodBenchCraft, sunkenThroneCraft } from './boneCraft.ts';
 import { feastTableCraft, honeyTableCraft, huntersTableCraft, vineBenchCraft } from './preciousCraft.ts';
 import { stallTableCraft } from './hearthCraft.ts';
+import { stagHeadCraft } from './stagHead.ts';
 import { copperStillCraft, gildedCaskCraft } from './rewardCraft.ts';
 import { fatBarrel, fatCandle, legs, rb, sph, tankard } from './chunky.ts';
 
@@ -211,29 +212,6 @@ function spiceBundle(g: THREE.Group): void {
     for (const s of [-1, 0, 1]) sph(g, 0.07, c, x + s * 0.08, 1.24 - h + 0.02 - Math.abs(s) * 0.03, WALL + 0.16).scale.set(0.8, 1.2, 0.7);
   }
   for (const y of [0.98, 0.86, 0.75]) sph(g, 0.065, 'crimson', 0.12, y, WALL + 0.17);
-}
-
-function antlerMount(g: THREE.Group): void {
-  const sh = disc(g, 0.27, 0.08, 'oak', 0, 1.0, WALL + 0.04, 12);
-  sh.scale.set(1, 1, 1.2);
-  // STATUE R1 pass: a friendly stag head (was a plain ball): a long soft snout with a dark nose, bead eyes with a glint, leaf ears, and
-  // THICKER antler racks with round tips (the old 0.035 sticks vanished at phone size).
-  sph(g, 0.15, 'tan', 0, 1.0, WALL + 0.15).scale.set(0.9, 1, 0.9);
-  sph(g, 0.1, 'sand', 0, 0.86, WALL + 0.24).scale.set(0.85, 0.75, 1.15);
-  dot(g, 0.04, 'walnut', 0, 0.88, WALL + 0.35).scale.set(1.3, 0.8, 0.8);
-  for (const s of [-1, 1]) {
-    dot(g, 0.032, 'night', s * 0.075, 1.02, WALL + 0.27);
-    dot(g, 0.013, 'white', s * 0.075 - 0.012, 1.035, WALL + 0.297);
-    const ear = sph(g, 0.08, 'tan', s * 0.17, 1.07, WALL + 0.14);
-    ear.scale.set(1.3, 0.6, 0.45);
-    ear.rotation.z = s * 0.45;
-    rod(g, [s * 0.07, 1.1, WALL + 0.17], [s * 0.3, 1.32, WALL + 0.2], 0.058, 'cream', 6);
-    rod(g, [s * 0.3, 1.32, WALL + 0.2], [s * 0.4, 1.56, WALL + 0.18], 0.05, 'cream', 6);
-    rod(g, [s * 0.2, 1.22, WALL + 0.19], [s * 0.16, 1.46, WALL + 0.23], 0.046, 'cream', 6);
-    rod(g, [s * 0.32, 1.34, WALL + 0.2], [s * 0.52, 1.4, WALL + 0.2], 0.046, 'cream', 6);
-    dot(g, 0.06, 'cream', s * 0.3, 1.32, WALL + 0.2);
-    for (const [x, y] of [[0.4, 1.56], [0.16, 1.46], [0.52, 1.4]] as const) dot(g, 0.055, 'cream', s * x, y, WALL + 0.2);
-  }
 }
 
 // ---------- 6. renown gifts ----------
@@ -491,7 +469,7 @@ export const CHUNKY2_MODELS: Record<string, Build> = {
   fish_tank: fishTank,
   visitors_book: visitorsBook,
   spice_bundle: spiceBundle,
-  antler_mount: antlerMount,
+  antler_mount: (g) => stagHeadCraft(g),
   renown_tally_board: (g, w) => tallyBoard(g, w),
   renown_swing_sign: swingSign,
   renown_copper_still: (g) => copperStillCraft(g),

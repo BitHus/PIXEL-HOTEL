@@ -256,41 +256,82 @@ function ovenFoot(f: THREE.Group, ox: number): void {
  *  line any more (the dome and its base folded down to a pink plate over the grass). */
 function oven(f: THREE.Group, ox: number, glass: THREE.Material): void {
   const D = SHELL_DEPTH;
-  slab(f, 1.2, 0.42, 0.16 + D, STONE, ox, 0, D / 2 - 0.12);
+  hide(slab(f, 1.2, 0.42, 0.16 + D, STONE, ox, 0, D / 2 - 0.12), (_x, y) => Math.abs(y) > 0.5);
   // The log store lies in the shadow of the ledge (29 DEC: its logs were sunk in the stone, nobody saw them).
   pane(f, 0.84, 0.28, mat('outline'), ox, 0.07, D - 0.03);
-  for (const [dx, dy] of [[-0.25, 0.17], [0, 0.17], [0.25, 0.17]] as const) inlay(f, ox + dx, dy, D - 0.02, 0.21, 0.21, 'oak', 6);
+  for (const [dx, dy, len, c] of [[-0.02, 0.135, 0.76, 'walnut'], [0.05, 0.255, 0.6, 'oak']] as const) lyingLog(f, ox + dx, dy, D - 0.028, len, 0.062, c);
   slab(f, 1.2, 0.04, 0.2 + D, STONE_LIT, ox, 0.42, D / 2 - 0.1);
-  slab(f, 1.1, 0.4, 0.2 + D - 0.04, STONE, ox, 0.46, D / 2 - 0.12);
+  hide(slab(f, 1.1, 0.4, 0.2 + D - 0.04, STONE, ox, 0.46, D / 2 - 0.12), (_x, y) => Math.abs(y) > 0.5);
   archTop(f, 0.55, 0.2 + D - 0.04, STONE_LIT, ox, 0.86, D / 2 - 0.12);
   // 29 DEC (the hole looked painted on): a ring of bricks stands out round a deep mouth, embers inside.
   pane(f, 0.44, 0.24, mat('outline'), ox, 0.52, D - 0.03);
-  const vault = new THREE.Mesh(new THREE.CircleGeometry(0.22, 6, 0, Math.PI), mat('outline'));
+  const vault = new THREE.Mesh(new THREE.CircleGeometry(0.22, 5, 0, Math.PI), mat('outline'));
   vault.position.set(ox, 0.76, D - 0.03);
   dim(vault.geometry);
   f.add(vault);
-  pane(f, 0.4, 0.05, glass, ox, 0.53, D - 0.02);
-  for (const s of [-1, 1]) slab(f, 0.1, 0.25, 0.08, 'clay', ox + s * 0.27, 0.51, D - 0.04);
+  // The fire inside: a bed of embers in lumps, two charred logs crossed over it.
+  for (const [dx, w, h] of [[-0.12, 0.17, 0.11], [0.02, 0.2, 0.15], [0.14, 0.15, 0.1]] as const) {
+    for (const [m, k, z, shade] of [[mat('rust'), 1, 0, 0.25], [mat('orange'), 0.62, 0.002, 0]] as const) {
+      const ember = new THREE.Mesh(new THREE.CircleGeometry(1, 3, 0, Math.PI), m);
+      dim(ember.geometry, shade);
+      ember.scale.set((w / 2) * k, h * k, 1);
+      ember.position.set(ox + dx, 0.525, D - 0.024 + z);
+      f.add(ember);
+    }
+  }
+  pane(f, 0.3, 0.022, glass, ox, 0.526, D - 0.02);
+  for (const [dx, dy, turn] of [[-0.03, 0.572, 0.24], [0.04, 0.585, -0.32]] as const) pane(f, 0.32, 0.045, mat('walnut'), ox + dx, dy - 0.022, D - 0.012, turn, 0.5);
+  for (const s of [-1, 1]) hide(slab(f, 0.1, 0.25, 0.08, 'clay', ox + s * 0.27, 0.51, D - 0.04), BACK);
   for (let i = 0; i < 5; i++) {
     const t = ((i + 0.5) / 5) * Math.PI;
     const m = slab(f, 0.1, 0.165, 0.08, i === 2 ? STONE_LIT : i % 2 ? 'clay' : 'rust', ox, 0, D - 0.04);
     m.position.set(ox + Math.cos(t) * 0.27, 0.76 + Math.sin(t) * 0.27, D - 0.04);
     m.rotation.z = t;
+    hide(m, BACK);
   }
 }
 
+type Side = (nx: number, ny: number, nz: number) => boolean;
+const BACK: Side = (_x, _y, z) => z < -0.5;
+/** Leaves out the sides of a box that lie against other stone: nobody sees them, but the tavern's triangle budget counts them. */
+function hide(m: THREE.Mesh, side: Side): void {
+  const g = m.geometry.clone();
+  const at = g.getIndex()!;
+  const n = g.getAttribute('normal');
+  const keep: number[] = [];
+  for (let i = 0; i < at.count; i += 3) if (!side(n.getX(at.getX(i)), n.getY(at.getX(i)), n.getZ(at.getX(i)))) keep.push(at.getX(i), at.getX(i + 1), at.getX(i + 2));
+  g.setIndex(keep);
+  g.clearGroups();
+  m.geometry = g;
+}
+
+/** A round log lying along a wall, seen from its side: the front half only, pressed flat so it stays inside the wall's depth. */
+function lyingLog(g: THREE.Group, x: number, y: number, z: number, len: number, r: number, c: PaletteName): void {
+  const log = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 3, 1, true, -Math.PI / 2, Math.PI).rotateZ(Math.PI / 2).scale(1, 1, 0.3), mat(c));
+  dim(log.geometry, 0.36); // in the shade of its niche
+  log.position.set(x, y, z);
+  log.receiveShadow = true;
+  g.add(log);
+}
+
 /** One flat pane that faces the room, y = its bottom: a dark hole or embers in a wall (2 triangles; a slab costs 12). */
-function pane(g: THREE.Group, w: number, h: number, m: THREE.Material, x: number, y: number, z: number): void {
+function pane(g: THREE.Group, w: number, h: number, m: THREE.Material, x: number, y: number, z: number, turn = 0, shade = 1): void {
   const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
   face.position.set(x, y + h / 2, z);
-  dim(face.geometry);
+  face.rotation.z = turn;
+  dim(face.geometry, shade);
   g.add(face);
 }
-/** The inside of a hole: its normals look down, so no lamp of the room lights it (it shone pink-brown). */
-function dim(geo: THREE.BufferGeometry): void {
+/** What lies inside a hole: its normals turn away from the room (`k` 1 = wholly), so the lamps light it less (the hole shone pink-brown). */
+function dim(geo: THREE.BufferGeometry, k = 1): void {
   const n = geo.getAttribute('normal');
-  for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, -1, 0);
+  const v = new THREE.Vector3();
+  for (let i = 0; i < n.count; i++) {
+    v.fromBufferAttribute(n, i).lerp(AWAY, k).normalize();
+    n.setXYZ(i, v.x, v.y, v.z);
+  }
 }
+const AWAY = new THREE.Vector3(0, -0.5, -0.87);
 
 /** Flat details face into the room from an existing wall prop, sharing its cutaway and palette batch. */
 function inlay(g: THREE.Group, x: number, y: number, z: number, w: number, h: number, colour: PaletteName, sides = 8, turn = 0): void {
