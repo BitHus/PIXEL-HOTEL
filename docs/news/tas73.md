@@ -1,0 +1,1 @@
+- The bag is sorted: tools and weapons first, blocks last.
