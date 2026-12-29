@@ -168,7 +168,7 @@ export function createBrewRow(ui: HTMLElement, h: BrewRowHooks): BrewRow {
     haptic('tap');
   };
   let press: { x: number; y: number; timer: number } | null = null;
-  /** The click that ends a hold brews nothing. */
+  /** The click that ends a hold or a drag brews nothing. */
   let held = false;
   const letGo = (): void => {
     window.clearTimeout(press?.timer);
@@ -188,7 +188,10 @@ export function createBrewRow(ui: HTMLElement, h: BrewRowHooks): BrewRow {
     }, HOLD_MS) };
   });
   row.addEventListener('pointermove', (e) => {
-    if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > SLOP) letGo();
+    if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > SLOP) {
+      letGo();
+      held = true;
+    }
   });
   for (const t of ['pointerup', 'pointercancel', 'pointerleave'] as const) row.addEventListener(t, letGo);
   row.addEventListener('contextmenu', (e) => {

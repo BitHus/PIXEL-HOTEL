@@ -3,6 +3,7 @@ import { SAVE_PROMPT_RECORD_KEY, saveKey } from '@pixel-hotel/shared';
 import { backBeforeCloud, hasBeforeCloud } from '../../api/beforeCloud.ts';
 import { CLOUD_DEVICE_KEY, CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_OWNER_KEY, CLOUD_SESSION_KEY, type PushResult } from '../../api/cloudSave.ts';
 import { LocalGameAPI } from '../../api/localGameAPI.ts';
+import { syncedText } from '../../ui/accountText.ts';
 import { memoryStorage } from '../../api/saveStorage.ts';
 import { cloudConfig2d } from '../../game/cloudFlag2d.ts';
 import { LAST_SYNC_MS, lastSync, loadCloudText, quietGuest, savePromptNow, wireCloud3d } from './cloud3d.ts';
@@ -229,5 +230,20 @@ describe('27 DEC: loading a cloud save, and logging out', () => {
     expect(await lastSync(push({ ok: false, error: 'rate_limited' }, { ok: true, action: 'uploaded' }), () => {}, () => 'x', (ms) => (ms < LAST_SYNC_MS ? now() : never()))).toBe(true);
     expect(await lastSync(push({ ok: true, action: 'behind' }), () => {}, () => 'x', never)).toBe(false);
     expect(await lastSync({ pushIfAhead: () => new Promise(() => {}) }, () => {}, () => 'x', now)).toBe(false);
+    expect(await lastSync(push({ ok: true, action: 'unchanged' }), () => false, () => 'x', never)).toBe(false); // 731: storage full
+  });
+  it('731: with full storage Sync now does not say that all is saved', () => {
+    const storage = memoryStorage();
+    const { api } = LocalGameAPI.open(storage, () => 1000);
+    api.confirmStarted();
+    api.save();
+    const storeNow = (): boolean => (api.flushSave(), !api.savePending);
+    expect(syncedText('unchanged', storeNow())).toBe('Already up to date.');
+    const set = storage.set;
+    storage.set = () => false;
+    api.setLayout(api.layout());
+    expect(syncedText('unchanged', storeNow())).toContain('Not everything is saved');
+    storage.set = set;
+    expect(syncedText('uploaded', storeNow())).toBe('Saved to the cloud.');
   });
 });

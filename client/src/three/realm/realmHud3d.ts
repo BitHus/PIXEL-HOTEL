@@ -60,6 +60,7 @@ export function createRealmHud3d(ui: HTMLElement, h: RealmHudHooks): RealmHud3d 
   act.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     e.stopPropagation();
+    if (down !== null) return; // a second finger: the first one keeps the button
     try {
       act.setPointerCapture?.(e.pointerId);
     } catch {
@@ -69,7 +70,9 @@ export function createRealmHud3d(ui: HTMLElement, h: RealmHudHooks): RealmHud3d 
     act.classList.add('down');
     h.action(true);
   });
-  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) act.addEventListener(t, up);
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) act.addEventListener(t, (e) => {
+    if (e.pointerId === down) up();
+  });
   jump.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     e.stopPropagation();

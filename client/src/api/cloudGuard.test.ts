@@ -1,6 +1,6 @@
 // BUG HUNT ONLINE 27 DEC (audit points 2, 3, 7, 8, 12, 13, 19, 20, 24): the ways one save could be written over another one without a
 // question. Real CloudSave / CloudApi / autosync on memory storage against a small server that knows accounts (no network).
-import { applyChange, createNewPlayer, SAVE_VERSION, saveKey, toSaveText } from '@pixel-hotel/shared';
+import { applyChange, createNewPlayer, SAVE_BACKUP_KEY, SAVE_VERSION, saveKey, toSaveText } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
 import { createCloudApi } from './cloudApi.ts';
 import { createCloudAutoSync, CLOUD_AUTOSYNC_MS, CLOUD_AUTOSYNC_RETRY_MS } from './cloudAutoSync.ts';
@@ -366,8 +366,10 @@ describe('12 and 13: slow, lost and closing uploads', () => {
   });
   it('a named account whose last upload went out while the page closed for the update goes on without a question', async () => {
     const w = world();
-    const st = memoryStorage({ ...session('Ann'), [CLOUD_LASTSYNC_KEY]: '100', [CLOUD_LASTSYNC_USER_KEY]: 'ann', [CLOUD_SENT_KEY]: '200' });
-    w.saves.Ann = save(200, 'stored, answer never read');
+    const sent = save(200, 'stored, answer never read');
+    // The game opened from it (now the backup) and has saved again since.
+    const st = memoryStorage({ ...session('Ann'), [CLOUD_LASTSYNC_KEY]: '100', [CLOUD_LASTSYNC_USER_KEY]: 'ann', [CLOUD_SENT_KEY]: '200', [saveKey()]: save(210, 'on'), [SAVE_BACKUP_KEY]: sent });
+    w.saves.Ann = sent;
     const c = createCloudSave(cfg, st, w.fetch);
     expect(await c.checkCloud(210)).toMatchObject({ action: 'none' });
     expect(await c.pushIfAhead(save(300, 'later'))).toMatchObject({ action: 'uploaded' });
@@ -378,6 +380,27 @@ describe('12 and 13: slow, lost and closing uploads', () => {
     expect(await d.checkCloud(210)).toMatchObject({ action: 'conflict' });
     expect(await d.pushIfAhead(save(300, 'pc'))).toMatchObject({ action: 'behind' });
     expect(tagOf(w.saves.Ann)).toBe('phone');
+  });
+  it('731: an upload refused for being too fast is not noted as sent, and one the old client noted is no proof', async () => {
+    for (const old of [false, true]) {
+      const w = world();
+      w.saves.Ann = save(100, 'both');
+      const st = memoryStorage({ ...session('Ann', 100), [saveKey()]: save(101, 'b') });
+      const b = createCloudSave(cfg, st, w.fetch);
+      if (old) {
+        st.remove(CLOUD_PROOF_KEY);
+        st.set(CLOUD_SENT_KEY, '101');
+      } else {
+        w.raw = (path, method) => (method === 'PUT' ? new Response(JSON.stringify({ error: 'rate_limited' }), { status: 429 }) : null);
+        expect(await b.pushIfAhead(save(101, 'b'))).toEqual({ ok: false, error: 'rate_limited' });
+        expect(st.get(CLOUD_SENT_KEY)).toBeNull();
+        w.raw = null;
+      }
+      w.saves.Ann = save(101, 'a'); // the other device, at the same time
+      expect(await b.checkCloud(102)).toMatchObject({ action: 'conflict' });
+      expect(await b.pushIfAhead(save(102, 'b'))).toMatchObject({ action: 'behind' });
+      expect(tagOf(w.saves.Ann)).toBe('a');
+    }
   });
   it('715: a guest upload with a lost reply leaves the timestamp the previous client reads', async () => {
     const w = world();

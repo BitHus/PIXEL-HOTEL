@@ -315,16 +315,19 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
     let conflict = false;
     if (!restored && !differentAccount && sent?.savedAt === at && readSession()?.token === s?.token) {
       conflict = true;
-      if (raw === String(at) && (s?.guest || storage.get(CLOUD_PROOF_KEY) === null)) {
-        // Guest saves belong to this device alone. A named account without any proof: the last upload of the client before this update,
-        // sent as its page closed for that very update. Trusted as that client did, else nearly every player got a needless question.
+      if (s?.guest && raw === String(at)) {
+        // Guest saves belong to this device alone.
         writeLast(at, s, proof);
         conflict = false;
-      } else if (sent.fingerprint) {
+      } else if (sent.fingerprint || storage.get(CLOUD_PROOF_KEY) === null) {
         const cloud = await fetchCloud(s);
         if (!cloud.ok) return cloud;
         if (cloud.proof !== proof || cloud.savedAt !== at || savedAtOf(cloud.text) !== at) return { ok: false, error: 'cloud_changed' };
-        if (await fingerprint(cloud.text) === sent.fingerprint && storage.get(CLOUD_SENT_KEY) === raw && readSession()?.token === s?.token) {
+        // The client before this update noted only the time, also of an upload the server refused (731): then the save itself must be the
+        // one on this device (the running one, or the one the game opened with).
+        const mine = sent.fingerprint ? await fingerprint(cloud.text) === sent.fingerprint
+          : [storage.get(saveKey()), storage.get(SAVE_BACKUP_KEY)].some((t) => sameText(t, cloud.text));
+        if (mine && storage.get(CLOUD_SENT_KEY) === raw && readSession()?.token === s?.token) {
           writeLast(at, s, proof);
           conflict = false;
         }
@@ -362,8 +365,9 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
     const path = `${API_PATHS.save}?base=${remoteAt ?? 0}` + (proof ? `&proof=${encodeURIComponent(proof)}` : '');
     const r = await call(path, { method: 'PUT', auth: s, headers: { 'content-type': 'application/json' }, body: text });
     if (!r || r.status !== 200) {
-      // Refused = not in the cloud: another device may have stamped the same time. An earlier upload without an answer may still be ours.
-      if (r?.status === 409 && readSession()?.token === s?.token && storage.get(CLOUD_SENT_KEY) === marker) {
+      // Refused (also for being too fast, 731) = not in the cloud: another device may have stamped the same time. An earlier upload without an
+      // answer may still be ours.
+      if (r && r.status >= 400 && r.status < 500 && typeof r.body.error === 'string' && readSession()?.token === s?.token && storage.get(CLOUD_SENT_KEY) === marker) {
         if (sentBefore === null) storage.remove(CLOUD_SENT_KEY);
         else storage.set(CLOUD_SENT_KEY, sentBefore);
       }

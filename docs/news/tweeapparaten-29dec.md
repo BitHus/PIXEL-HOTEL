@@ -1,0 +1,1 @@
+- 29 Dec (local). Sync now tells you when this device is out of storage, instead of saying all is saved. Sliding over a drink no longer starts a brew, and a second finger on the hand button no longer stops your chopping.

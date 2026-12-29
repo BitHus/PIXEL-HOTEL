@@ -54,6 +54,12 @@ export function accountMessage(error: string): string {
   return 'Something went wrong. Try again later.';
 }
 
+/** Sync now is done. `stored` false = the last changes are only in the running game (storage full): the cloud got the save from before them. */
+export function syncedText(action: 'uploaded' | 'unchanged' | 'kept', stored: boolean): string {
+  if (!stored) return 'Not everything is saved: this device cannot save right now (storage is full or blocked). Your last changes are lost when you close the page. Free some space, then tap Sync now again.';
+  return action === 'uploaded' ? 'Saved to the cloud.' : action === 'kept' ? 'Keeping this device. Saved to the cloud.' : 'Already up to date.';
+}
+
 /** AU-4: the one quiet line when the AUTOMATIC cloud save stopped (cloudAutoSync onNotSaving). */
 export function cloudNotSavingText(error: string): string {
   const why = accountMessage(error).replace(/ Your game is safe on this device\.?$/, '');
