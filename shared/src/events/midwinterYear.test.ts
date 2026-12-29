@@ -93,7 +93,11 @@ describe('Midwinter every year', () => {
 
   it('unfinished tasks leave nothing behind, and a later year never hands out the 2026 stamp', () => {
     expect(midwinterView(oldSave({ served: 4 }), Y27)).toMatchObject({ canClaim: false, chest: 'later' });
-    expect(midwinterView(oldSave({ claimed: true, chest: true }), Y27).rewards).toEqual({ furniture: ['midwinter_lantern_string'], materials: {} });
+    const s = oldSave({ claimed: true, chest: true });
+    expect(midwinterView(s, Y27).rewards).toEqual({ furniture: ['midwinter_lantern_string'], materials: {} });
+    const paid = finish(s, Y27);
+    expect(paid.player.materials.midwinter_stamp_2026).toBeUndefined();
+    expect(midwinterView(paid, Y28).rewards.materials).toEqual({});
   });
 
   it('a device clock set back never brings a taken reward back', () => {

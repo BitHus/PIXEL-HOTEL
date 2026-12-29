@@ -169,6 +169,7 @@ import { gridOf, syncChunks } from './realmSync.ts';
 import { RealmWalker } from './realmWalker.ts';
 import { createGardenGate, type GardenGate } from './gardenGate3d.ts';
 import { createMidwinterLanterns3d } from './midwinterLanterns3d.ts';
+import { seasonWatch } from '../game/seasonWatch.ts';
 import { createSnowfall3d } from './snowfall3d.ts';
 import { readEffects } from '../core/particles3d.ts';
 import { rankBreakFeel } from '../fx/feelMoments3d.ts';
@@ -352,7 +353,8 @@ export function setupRealm3d(h: Realm3dHooks) {
   h.stage.quality.onChange(landShadows);
   createSkyBackdrop(scene, -22); // LOOK 21 DEC point 3: sky gradient, mist sea and night stars behind the land (1 triangle, colour from scene.background)
   const lavaLights: THREE.PointLight[] = [];
-  /** ST3-1: the outdoor season look of this visit (null = plain); api.getSeason() on entering and preloading. */
+  const checkSeason = seasonWatch();
+  /** ST3-1: the outdoor look on entering, preloading and at a change of season. */
   let season: SeasonLook | null = null;
   const snow = createSnowfall3d(scene);
   // LW7 SKY CLOCK + WEATHER (lifeFlags().sky, ?life=1): the land's sky follows the real local hour and the seeded weather (skyLook.ts);
@@ -2144,6 +2146,13 @@ export function setupRealm3d(h: Realm3dHooks) {
     },
     frame(dt: number, t: number): void {
       if (!active || !grid || !walker || !chunks || !fx) return;
+      const nextSeason = checkSeason(Date.now());
+      if (nextSeason !== undefined) {
+        season = nextSeason;
+        applySeason();
+        if (realm) setPieces(grid, realm);
+        void lanterns.sync();
+      }
       clock = t;
       const aimed = respawning ? null : input.frame(dt);
       spirit.update(dt);

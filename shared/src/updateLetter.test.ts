@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { NEW_SAVE_LETTER_QUIET_MS } from './config.ts';
+import { MIDWINTER_TICKET } from './events/midwinterTickets.ts';
+import { applyChange } from './ledger.ts';
+import { createNewPlayer } from './newPlayer.ts';
 import { UPDATE_LETTERS, WELCOME_LETTER, checkLetters, letterDay, letterNote, letterPick, letterToShow, lettersDue, pastLetters, type UpdateLetter } from './updateLetter.ts';
 
 const mk = (id: string): UpdateLetter => ({ id, title: 't', seal: 'ale', doodle: 'mug', lines: ['a', 'b', 'c'] });
@@ -52,10 +55,24 @@ describe('update letters', () => {
   it('keeps current guidance separate from the original letter and combines shared and specific notes', () => {
     const note = (id: string) => letterNote(UPDATE_LETTERS.find(l => l.id === id)!);
     expect(letterNote(WELCOME_LETTER)).toBe('');
-    expect(note('2027-01-07')).toContain('12 January 2027 (UTC)');
     expect(note('2026-12-01')).toContain('20 minutes after the start');
     expect(note('2026-12-01')).toContain('twice as often');
     expect(note('2026-12-16-03')).toContain('Back');
+  });
+  it('updates the Midwinter guidance when a letter is read or reopened', () => {
+    const winter = UPDATE_LETTERS.find(l => l.id === '2027-01-07')!;
+    const december = UPDATE_LETTERS.find(l => l.id === '2026-12-28')!;
+    const fresh = createNewPlayer(undefined, 0);
+    const withTickets = (n: number) => applyChange(fresh, { reason: 'debug', materials: { [MIDWINTER_TICKET]: n } }, 0)!;
+    const state = withTickets(20);
+    const at = Date.UTC(2027, 0, 7);
+    expect(letterNote(december, { state: fresh, at: Date.UTC(2026, 11, 28) })).toBe('Midwinter runs through 5 January 2027 (UTC).');
+    expect(letterNote(winter, { state, at })).toBe('Spend your Midwinter tickets at Wren’s stall through 12 January 2027 (UTC).');
+    expect(letterNote(winter, { state: fresh, at })).toBe('');
+    expect(letterNote(winter, { state: withTickets(1), at })).toBe('');
+    expect(letterNote(winter, { state, at: Date.UTC(2027, 0, 13) - 1 })).toContain('12 January 2027 (UTC)');
+    expect(letterNote(winter, { state, at: Date.UTC(2027, 0, 13) })).toBe('');
+    expect(letterNote(winter, { state, at: Date.UTC(2028, 0, 7) })).toContain('12 January 2028 (UTC)');
   });
   it('catches bad data', () => {
     expect(checkLetters([mk('2026-12-01'), mk('2026-12-03')]).length).toBeGreaterThan(0);

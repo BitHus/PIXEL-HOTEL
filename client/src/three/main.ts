@@ -119,6 +119,7 @@ import { loadShowpiece, onShowpiece, SHOWPIECE_IDS } from './models/showpieces.t
 import { runTitle3d, titleGone, titleStay } from './title/title3d.ts';
 import { playArrival3d } from './title/arrival3d.ts';
 import { registerShapeWorld, registerWorld } from './world.ts';
+import { seasonWatch } from './game/seasonWatch.ts';
 import { townDark } from './square/hourGrade.ts';
 import { askGoSquare, squareEnabled } from './square/squareFlag.ts';
 import { createHomeGo } from './game/homeGo3d.ts';
@@ -212,6 +213,7 @@ async function start(): Promise<void> {
   registerWorld(['farm'], buildFarmWorld);
   registerShapeWorld(PARK_SHAPE, () => buildParkWorld());
   performance.mark('pb-room');
+  const checkSeason = seasonWatch();
   const view = new RoomView3d(stage.scene, room, items, squareFirst);
   onPlaygroundFurniture(() => view.redrawLate());
   onShowpiece(() => view.redrawLate());
@@ -225,7 +227,10 @@ async function start(): Promise<void> {
     stage.setOpenAir?.(view.world.openAir === true);
     stage.setBackdrop?.(view.world.backdrop ?? yardSky(view.world, stage.night)); // T13C-5: the cellar lies in dark earth; a room with land round it has the hour's sky
   };
-  setInterval(() => stage.setBackdrop?.(view.world.backdrop ?? yardSky(view.world, stage.night)), 5000);
+  setInterval(() => {
+    if (checkSeason(Date.now()) !== undefined) view.refreshSeason();
+    stage.setBackdrop?.(view.world.backdrop ?? yardSky(view.world, stage.night));
+  }, 5000);
   stage.onNight(lightRoom);
   stage.onWarmth(lightGlass);
   view.onWorldRebuilt = lightRoom; // T13C-1: the building is rebuilt round a wall item (the kitchen hearth gives way)

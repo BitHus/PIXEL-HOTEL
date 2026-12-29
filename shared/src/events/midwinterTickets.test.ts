@@ -21,6 +21,7 @@ import { lineBlocked } from '../trade.ts';
 import { MIDWINTER } from './midwinter.ts';
 import {
   buyMidwinterStall,
+  canSpendMidwinterTickets,
   earnMidwinterTickets,
   MIDWINTER_TICKET,
   midwinterShopOf,
@@ -142,6 +143,22 @@ describe('EV3 Midwinter stall: limited decor for tickets only', () => {
     expect(v.rows.at(-1)?.canBuy).toBe(false);
     expect(midwinterStallView(s, MIDWINTER_STALL_END_MS).rows.every((r) => !r.canBuy)).toBe(true);
     expect(midwinterStallTotal().pieces).toBe(MIDWINTER.shop.rows.reduce((a, r) => a + r.stock, 0));
+  });
+
+  it('only reminds players who can still make a trade', () => {
+    const last = MIDWINTER_STALL_END_MS - 1;
+    const quiet = { open: true, leftover: true, endsSoon: false };
+    expect(midwinterStallView(withTickets(fresh(), 1), last)).toMatchObject(quiet);
+    let s = withTickets(fresh(), 1000);
+    for (const row of MIDWINTER.shop.rows) {
+      for (let i = 0; i < row.stock; i++) {
+        const buy = buyMidwinterStall(s, row.id, last);
+        if (!buy.ok) throw new Error(buy.problem);
+        s = buy.state;
+      }
+    }
+    expect(midwinterStallView(s, last)).toMatchObject(quiet);
+    expect(canSpendMidwinterTickets(midwinterStallView(s, last))).toBe(false);
   });
 
   it('LEFT-OVER WEEK: 7 more days to spend tickets, none earned, shut to the millisecond', () => {
