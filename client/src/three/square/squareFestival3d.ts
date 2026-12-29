@@ -39,9 +39,10 @@ function pine(t: THREE.Object3D, f: SquareFestival, x: number, z: number): void 
 }
 
 /** Snow caps on the tops the camera sees: the wall walk, the lamp heads, the notice board roof, the fountain's rim. */
-function snowCaps(t: THREE.Object3D, lamps: readonly { x: number; z: number }[]): void {
-  // The castle wall wears its own snow (castleKit3d.ts).
+function snowCaps(t: THREE.Object3D, w: number, wallH: number, lamps: readonly { x: number; z: number }[]): void {
+  // TM3: one cap per half of the wall, so each lies inside one quadrant mesh (squareQuadrants.ts).
   // MIDWINTER BUDGET 19 DEC: every cap lies on a top: its underside is never seen (and the top under it casts the shadow).
+  for (const s of [-1, 1]) bakeHide(box(t, w / 2 + 3.1, 0.05, 1.0, 'white', w / 2 + s * (w / 4 + 1.55), wallH + 0.16, -0.52, 0), 'down');
   // Stall roofs: their snow bakes with the stall itself (stalls3d.ts, stallModels3d.ts: every roof has its own outline).
   for (const l of lamps) bakeHide(box(t, 0.36, 0.05, 0.36, 'white', l.x, 2.47, l.z, 0), 'down');
   bakeHide(box(t, 1.95, 0.05, 0.46, 'white', SQUARE_BOARD_CELL.col + 1, 2.0, SQUARE_BOARD_CELL.row + 0.75, 0), 'down');
@@ -98,7 +99,7 @@ export function dressSquare(t: THREE.Object3D, f: SquareFestival, w: number, wal
     return;
   }
   if (f.tree) pine(t, f, f.tree.col + 0.5, f.tree.row + 0.5);
-  if (f.snow) snowCaps(t, lamps);
+  if (f.snow) snowCaps(t, w, wallH, lamps);
   // BIG-ALL-6: the event's stall (square3d.ts drops it from the festival while the event stall is closed: festivalWithStall).
   if (f.stall) eventStall(t, f, f.stall);
 }
