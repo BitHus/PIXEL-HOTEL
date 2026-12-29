@@ -7,6 +7,7 @@
 - The fishmonger stands by the pond in the town park. Kind and size set the price; the price shows before you sell and a sale asks once. A rare fish and your record size stay out of 'Sell all' and ask in their own words. Records in the Fish Book stay.
 - A bare hook always works, so nobody needs gems to fish. The gems that used to drop with a catch moved for the most part into the sale.
 - Numbers: shared/src/config/fishMarket.ts, shared/data/fishBaits.json; gate: balanceFishMarket.test.ts; table: npm run simulate.
+- Rare finds (owner 29 Dec: 'af en toe krijg je zeldzame items en daar kan je dan viskleding of rods mee kopen'; a treasure 'maar 1 in de 1000 worpen'): merrow scales trade for clothes and the Merrow rod; the Drowned Star (1 in 1000 catches, whatever the gear) becomes the best rod or 600 gems, asked twice. Not bound; trade between players is not built. Data: shared/data/fishFinds.json, fishTrades.json.
 
 ## 27 Dec 2026 (owner): highest level 100, and what the high levels bring
 - The highest player level is 100 (was 30). Levels 1 to 30 keep their xp; past 30 each step is 10 xp bigger than the one before, hp and skill points come once per 5 levels. No SAVE bump.

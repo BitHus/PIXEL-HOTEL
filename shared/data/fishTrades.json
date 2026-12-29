@@ -1,0 +1,8 @@
+[
+  {"id": "reedbrim_hat", "kind": "clothing", "materials": {"merrow_scale": 6}, "gems": 0, "effect": {"rankOddsPct": 4}, "gives": "Rare fish bite a little more often."},
+  {"id": "pocket_vest", "kind": "clothing", "materials": {"merrow_scale": 8}, "gems": 0, "effect": {"fishLeanPct": 10}, "gives": "The fish you hook run bigger."},
+  {"id": "eelskin_waders", "kind": "clothing", "materials": {"merrow_scale": 8}, "gems": 0, "effect": {"strikeWindowMs": 200}, "gives": "You get longer to hook a bite."},
+  {"id": "merrow_rod", "kind": "rod", "materials": {"merrow_scale": 18}, "gems": 900, "gives": "Bigger fish, a wide catch box and a line that holds."},
+  {"id": "star_rod", "kind": "rod", "materials": {"drowned_star": 1, "merrow_scale": 6}, "gems": 0, "gives": "The best rod there is. The star goes on for good."},
+  {"id": "star_sale", "kind": "sale", "materials": {"drowned_star": 1}, "gems": -600, "gives": "The fishmonger has saved up for years."}
+]

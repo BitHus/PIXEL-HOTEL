@@ -85,7 +85,7 @@ export function toolCard(id: string, gear: readonly GearId[], stock: (id: Materi
   const slot = toolSlotOf(id);
   const use = toolUse(id);
   if (!slot || !use || !LADDERS.includes(slot)) return null;
-  const pieces = GEAR_PIECES.filter((g) => g.slot === slot);
+  const pieces = GEAR_PIECES.filter((g) => g.slot === slot && (g.id !== 'star_rod' || gear.includes(g.id)));
   const have = pieces.reduce((top, g, i) => (gear.includes(g.id) ? i : top), -1);
   const tiers = pieces.map((g, i) => ({ name: g.id[0]!.toUpperCase() + g.id.slice(1).split('_')[0]!, owned: i <= have }));
   const up = nextPiece(gear, slot);

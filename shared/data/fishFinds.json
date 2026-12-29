@@ -1,0 +1,4 @@
+[
+  {"id": "merrow_scale", "name": "Merrow scale", "rank": "rare", "baseValue": 30, "color": 23, "icon": {"shape": "orb", "colors": ["cyan", "white"]}, "line": "Cool, and never quite dry. The fishmonger trades rods and clothes for these."},
+  {"id": "drowned_star", "name": "Drowned Star", "rank": "legendary", "baseValue": 1000, "color": 19, "icon": {"shape": "orb", "colors": ["cyan", "rose"]}, "line": "It fell into the water before there was a town, and it still shines. The fishmonger can mount it on a rod."}
+]

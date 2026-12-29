@@ -3,7 +3,7 @@
 // index is built once, on the first question, and cached. No rules here and nothing is changed: the card only reads.
 import {
   BEACH_FINDS, BEACH_OFFERS, BEACH_PIER_KIT, BEACH_WEEKLY_OFFERS, BEACH_TIDE_MS, REALM_POUR_REACH, BLOCK_TYPES, CARNIVAL_PET_IDS, CATCH_TYPES, CROP_TYPES, DRINK_TYPES, FIXED_FOOD_TYPES, STATION_RECIPES, FORGE, GEAR_PIECES, HAND_WEAPONS, getHandWeapon, LOOT_TABLES, MINE_BLOCKS, orderSet, BUG_TYPES, DIG_DEPTH_MAX, MINE_CRITTER_FINDS, PACK_TYPES,
-  CLOTHING, CLOTHING_SETS, PICK_UPGRADES, RECIPES, ROD_UPGRADES, SHOWPIECES, SPECIAL_RECIPES, SPLICE_SEEDS, TAILOR_GOODS, axeEffect, blockPrice, catalogPrice, catalogTypes, getClothing, getFurnitureType,
+  CLOTHING, CLOTHING_SETS, PICK_UPGRADES, FISH_TRADES, getFishTrade, WATER_FINDS, RECIPES, ROD_UPGRADES, SHOWPIECES, SPECIAL_RECIPES, SPLICE_SEEDS, TAILOR_GOODS, axeEffect, blockPrice, catalogPrice, catalogTypes, getClothing, getFurnitureType,
   getGear, getMaterialType, isCompanionPet, isMaterialId, isRoofBlock, packOdds, pairKey, pickaxeEffect, rankOf, shovelEffect,
   type ClothingSlot, type GearPiece, type NetType, type Rank, type WateringCanType, knowsRecipe } from '@pixel-hotel/shared';
 import { moneyText } from './moneyWord.ts';
@@ -123,6 +123,7 @@ export function buildItemLinks(): Index {
   for (const s of FORGE.smelting) make(s.bar, 'Forge', { [s.ore]: FORGE.orePerBar });
   for (const w of HAND_WEAPONS) make(w.id, 'Forge', w.cost);
   for (const p of GEAR_PIECES) {
+    if (p.trade) continue; // the fishmonger's, below
     if (p.slot === 'hoe') continue; // A retired tool can still be in an older save.
     make(p.id, 'Forge', p.bars);
     if (p.needs) {
@@ -134,6 +135,10 @@ export function buildItemLinks(): Index {
   for (const u of PICK_UPGRADES) {
     for (const [k, n] of Object.entries(u.finds)) push(ix.usedIn, k, { text: u.name, note: `Pick fitting at the Forge, needs ${n}` });
   }
+  // THE FISHMONGER'S TRADES (29 Dec): merrow scales and the Drowned Star.
+  for (const t of FISH_TRADES) if (t.kind !== 'sale') make(t.id, 'Fishmonger in the park', t.materials);
+  push(ix.usedIn, 'drowned_star', { text: 'The fishmonger buys it', note: `${-getFishTrade('star_sale')!.gems} gems` });
+  for (const id of ['merrow_scale', 'drowned_star']) push(ix.foundIn, id, { text: 'Fishing', note: id === 'drowned_star' ? 'About one catch in a thousand' : 'Now and then, more with rare fish' });
   for (const u of ROD_UPGRADES) {
     for (const [k, n] of Object.entries(u.fish)) push(ix.usedIn, k, { text: u.name, note: `Rod fitting at the Forge, needs ${n}` });
     push(ix.usedIn, u.thing, { text: u.name, note: 'Rod fitting at the Forge' });
@@ -224,7 +229,7 @@ function gearUse(piece: GearPiece | WateringCanType | NetType): string {
     case 'pickaxe': return 'Tap it on the hotbar to hold it for the mine and ore rocks. ' + pickaxeEffect(piece);
     case 'axe': return 'Tap it on the hotbar to hold it, then chop trees. ' + axeEffect(piece);
     case 'shovel': return 'Tap it on the hotbar to hold it. ' + shovelEffect(piece);
-    case 'rod': return 'Tap it on the hotbar to hold it. Tap water to fish. Widens the catch box and improves the odds of rare fish.';
+    case 'rod': return `Tap it on the hotbar to hold it. Tap water to fish. ${piece.trade ? getFishTrade(piece.id)?.gives ?? '' : 'Widens the catch box and improves the odds of rare fish.'}`;
   }
 }
 
@@ -258,6 +263,8 @@ export function itemFacts(id: string): { name: string; rank: Rank; line: string;
     if (isCompanionPet(id)) return { name, rank, line: 'A pet. Let it out and it follows you.', value: m.baseValue };
     const garden = orchardHint(id);
     if (garden) return { name, rank, line: garden, value: m.baseValue };
+    const find = WATER_FINDS.find((f) => f.id === id);
+    if (find) return { name, rank, line: find.line, value: m.baseValue };
     const kind: Record<string, string> = {
       material: 'A material', block: 'A building block you can place by hand', seed: 'A seed you plant', crop: 'A crop from the farm',
       food: 'A dish cooked at the stove', drink: 'A drink for the taps', fish: 'A fish from the lake', thing: 'Something fished up',

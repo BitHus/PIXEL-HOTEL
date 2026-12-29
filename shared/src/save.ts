@@ -519,6 +519,9 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   // Same version: + THE RUGGED OUTFITS, no shape change either. 18 clothing ids and six look colours: an older build does not know them. Nothing is taken or
   // put on; what the save already earned comes with the next catch, crypt run or order served (hats.ts).
   84: (state) => state,
+  // 87 -> 88 (RARE FINDS OF THE WATER, 29 Dec): no shape change. New ids only: two bag items (merrow_scale, drowned_star), three clothes (reedbrim_hat,
+  // pocket_vest, eelskin_waders) and two rods in Player.gear (merrow_rod, star_rod): an older build does not know them (OLD CLIENT GUARD).
+  87: (state) => state,
   // 86 -> 87 (THE FISHMONGER, 29 Dec): new optional Player.fishSizes (how many fish in the bag are small, large, huge). Missing = every fish counts as
   // medium, so an older bag needs nothing filled in. Three new bag ids (bait_*, repair never drops those): an older build does not know them.
   86: (state) => state,

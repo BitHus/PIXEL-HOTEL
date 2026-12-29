@@ -3,6 +3,7 @@
 // conditions, renown gifts), so it cannot drift. Null = the data knows no way to get it now: the Book then says so and never guesses.
 // The thing itself is never named. A splice pair stays the player's own discovery: at most the one seed the Splice tab hints at. Pure.
 import baitData from '../data/fishBaits.json';
+import fishFindData from '../data/fishFinds.json';
 import midwinter from '../data/midwinter.json';
 import { ENEMY_NAMES } from './book.ts';
 import { BLOCK_TYPES } from './blockTypes.ts';
@@ -199,6 +200,7 @@ export function whereToFind(id: string, who: Finder): string | null {
   const smelt = FORGE.smelting.find((s) => s.bar === id);
   if (smelt) return `Smelt ${nameOf(smelt.ore)} at the forge.`;
   if (baitData.some((b) => b.id === id)) return 'Buy it from the fishmonger in the park.';
+  if (fishFindData.some((f) => f.id === id)) return 'It comes up with a fish now and then. The rarer the fish, the better the chance.';
   if (id === 'crypt_shard') return "Clear today's crypt.";
   if (id === 'carnival_ticket') return 'Finish quests, board requests or errands.';
   if (id === 'carnival_token') return 'Score well in a game at the carnival.';

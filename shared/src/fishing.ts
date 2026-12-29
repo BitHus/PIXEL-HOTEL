@@ -18,6 +18,7 @@
 // Player.biggest if it is a record.
 
 import type { BaitPull } from './fishBait.ts';
+import { rollWaterFind, type WaterFind } from './fishFinds.ts';
 import { noteCaughtSize } from './fishMarket.ts';
 import { grantEarnedHats } from './hats.ts';
 import {
@@ -193,6 +194,9 @@ export function rollCm(type: CatchType, rng: Rng, lean = 0): number | null {
   return lean > 0 ? Math.min(hi, lo + Math.floor((hi - lo + 1) * rng() ** (1 / (1 + lean)))) : rngInt(rng, lo, hi);
 }
 
+/** How far a cast leans to the long end of a kind: the bait, the rod and what you wear together. */
+export const castLean = (gear: readonly string[], skill?: Bonuses, pull?: BaitPull): number => (pull?.sizeLean ?? 0) + (ownedRod(gear as never)?.sizeLean ?? 0) + (skill?.fishLeanPct ?? 0) / 100;
+
 /** A new session: the line is cast. The rod comes from the player's gear (`gear`). */
 export function newFishSession(rng: Rng, gear: readonly string[] = [], skill?: Bonuses, pool?: readonly CatchType[], pull?: BaitPull): FishSession {
   const rod = ownedRod(gear as never);
@@ -201,7 +205,7 @@ export function newFishSession(rng: Rng, gear: readonly string[] = [], skill?: B
   if (odds !== 1) for (const r of RANKS) if (r !== 'common') mult[r] = (mult[r] ?? 1) * odds;
   if (pull) for (const r of RANKS) mult[r] = (mult[r] ?? 1) * (pull.rankMultiplier[r] ?? 1);
   const { type, rank } = rollCatch(rng, mult, pool);
-  const cm = rollCm(type, rng, pull?.sizeLean);
+  const cm = rollCm(type, rng, castLean(gear, skill, pull));
   const fit = rodBoost(gear); // F-A rod fittings (rodUpgrades.ts): bite window, box, drag; never the rank odds
   const boxSize = effective(FISH_BOX_BASE + (rod?.boxBonus ?? 0) + fit.boxBonus, 'boxSizePct', skill); // Wide box
   return {
@@ -556,7 +560,7 @@ export function bankCatch(state: GameState, s: FishSession, at: number, rng: Rng
 export type CatchRecord = 'first' | 'record' | null;
 
 /** bankCatch plus whether it set a record (FISH RECORDS). Records are display only: no payout reads them. */
-export function bankCatchResult(state: GameState, s: FishSession, at: number, rng: Rng, opts: { noGems?: boolean; realm?: boolean } = {}): { state: GameState; record: CatchRecord } | null {
+export function bankCatchResult(state: GameState, s: FishSession, at: number, rng: Rng, opts: { noGems?: boolean; realm?: boolean } = {}): { state: GameState; record: CatchRecord; find?: WaterFind } | null {
   if (s.outcome !== 'caught' || s.chest) return null; // V5: a chest on the line is paid by fishChest.ts landFishChest, never as a fish
   const type = getCatchType(s.catchId);
   // Gems (step BG4): by the rank of the catch.
@@ -565,7 +569,9 @@ export function bankCatchResult(state: GameState, s: FishSession, at: number, rn
   const gems = opts.noGems ? 0 : gemDrop('fish', s.rank, rng);
   // Double hook: sometimes a second fish of the same kind is on the line (rng only used with the skill).
   const dbl = (state.player.skills ? bonusesOf(state.player).doubleCatchPct ?? 0 : 0) > 0 && rng() < (bonusesOf(state.player).doubleCatchPct ?? 0) / 100;
-  const next = applyChange(state, { reason: 'fish', materials: { [type.id]: dbl ? 2 : 1 } as Partial<Record<MaterialId, number>>, ...(gems > 0 ? { gems } : {}), note: `caught ${type.id}${s.cm ? ` ${s.cm} cm` : ''}${opts.realm ? ' @realm' : ''}` }, at);
+  // RARE FINDS (fishFinds.ts): in the same ledger line, so one catch stays one catch for every quest that counts them.
+  const find = rollWaterFind(s.rank, rng);
+  const next = applyChange(state, { reason: 'fish', materials: { [type.id]: dbl ? 2 : 1, ...(find ? { [find]: 1 } : {}) } as Partial<Record<MaterialId, number>>, ...(gems > 0 ? { gems } : {}), note: `caught ${type.id}${s.cm ? ` ${s.cm} cm` : ''}${find ? ` +${find}` : ''}${opts.realm ? ' @realm' : ''}` }, at);
   if (!next) return null;
   const biggest = { ...next.player.biggest };
   let record: CatchRecord = null;
@@ -581,5 +587,5 @@ export function bankCatchResult(state: GameState, s: FishSession, at: number, rn
   if (s.cm !== null && s.cm > (biggest[type.id] ?? 0)) biggest[type.id] = s.cm;
   const banked = { ...next.player, biggest, ...(fishRecords ? { fishRecords } : {}) };
   const player = s.cm !== null && type.kind === 'fish' ? noteCaughtSize(banked, state.player, type.id, s.cm) : banked;
-  return { state: grantXp(grantEarnedHats({ ...next, player }, at), { t: 'fish', rank: s.rank }, at), record };
+  return { state: grantXp(grantEarnedHats({ ...next, player }, at), { t: 'fish', rank: s.rank }, at), record, ...(find ? { find } : {}) };
 }

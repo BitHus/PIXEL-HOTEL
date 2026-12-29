@@ -424,6 +424,8 @@ export interface FishUpdate {
   weighIn?: { best: boolean; bestG: number; marks: { id: 'bronze' | 'silver' | 'gold'; prize: string }[] };
   /** SURPRISE LADDER V5 (fishChest.ts): the line brought up a chest instead of a catch (`caught` is null): opened and paid, as the card shows it. */
   surprise?: GrantedSurprise;
+  /** RARE FINDS (fishFinds.ts): what came up with the catch besides the fish (it is in `gains` too). */
+  find?: 'merrow_scale' | 'drowned_star';
   /** V5: a chest was on the line and got away (missed, escaped): the casts it still waits for in this water (0 = gone). */
   chestLeft?: number;
 }
@@ -931,6 +933,8 @@ export interface GameAPI extends RealmGameAPI {
   sellFish(lines: readonly FishLine[], kept?: boolean): Promise<{ gems: number } | null>;
   /** Buys shop bait for gems. Null = refused (unknown, too many at once, too few gems). */
   buyBait(id: string, qty: number): Promise<GainList | null>;
+  /** The fishmonger's trades (fishTrade.ts): merrow scales for clothes or a rod, the Drowned Star for its rod or gems. `sure` = yes was said twice (only the star asks for it). Null = refused. */
+  fishTrade(id: string, sure?: boolean): Promise<GainList | null>;
   /** Moves the session on: the inputs first, then dtMs (100 ms ticks). A catch is banked at once. Null without a session. */
   fishStep(inputs: readonly FishInput[], dtMs: number): Promise<FishUpdate | null>;
   /** Stops fishing without a result (the player walked away). */

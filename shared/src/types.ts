@@ -404,6 +404,8 @@ export type ThingId = 'old_boot' | 'driftwood' | 'shell' | 'glass_bottle' | 'pea
   | 'cork_float' | 'rusty_key' | 'message_bottle' | 'seaglass_heart';
 /** THE FISHMONGER'S BAIT (SAVE 87, fishBaits.json). */
 export type ShopBaitId = 'bait_crumbs' | 'bait_grub' | 'bait_shrimp';
+/** RARE FINDS OF THE WATER (SAVE 88, fishFinds.ts): the scale the fishmonger trades for, and the one treasure. */
+export type FishFindId = 'merrow_scale' | 'drowned_star';
 /** How many fish of one kind in the bag are small, large and huge; the rest of the stack is medium (fishMarket.ts). */
 export interface FishSizeCount {
   small: number;
@@ -427,7 +429,7 @@ export type BaseDrinkId = 'root_ale' | 'carrot_cider' | 'pumpkin_stout' | 'glowc
 export type DrinkTier = 'aged' | 'vintage' | 'reserve';
 /** A drink item: the plain drink, or its aged / vintage tier (`root_ale_aged`, built from drinks.json by materials.ts). */
 export type DrinkId = BaseDrinkId | `${BaseDrinkId}_${DrinkTier}`;
-export type MaterialId = BaseMaterialId | BugId | BlockId | SeedId | CropId | FoodId | FishId | ThingId | ShopBaitId | TreeDropId | DrinkId;
+export type MaterialId = BaseMaterialId | BugId | BlockId | SeedId | CropId | FoodId | FishId | ThingId | ShopBaitId | FishFindId | TreeDropId | DrinkId;
 /** What kind of stackable good it is. */
 export type MaterialGroup = 'block' | 'material' | 'seed' | 'crop' | 'food' | 'fish' | 'thing' | 'drink';
 
@@ -486,6 +488,8 @@ export type LedgerReason =
   | 'fish'
   // THE FISHMONGER (29 Dec): fish sold for gems, and shop bait bought.
   | 'fish_sale'
+  /** Merrow scales (or the Drowned Star) traded at the fishmonger (fishTrade.ts). */
+  | 'fish_trade'
   | 'bait'
   // Blocks (step BG5): a block put in a cell, a block broken (it comes back, maybe a seed and gems).
   | 'block_place'
@@ -614,7 +618,7 @@ export interface Equipped {
 
 /** Gear made at the forge (section 10c, shared/data/forge.json). Player.gear holds at most one
  *  piece per slot (weapon, armor, pickaxe): an upgrade replaces the piece before it. */
-export type GearId = 'basic_sword' | 'basic_pickaxe' | 'basic_axe' | 'basic_rod' | 'basic_net' | 'copper_sword' | 'iron_sword' | 'mithril_sword' | 'leather_armor' | 'iron_armor' | 'mithril_armor' | 'copper_pickaxe' | 'iron_pickaxe' | 'steel_pickaxe' | 'copper_axe' | 'iron_axe' | 'steel_axe' | 'copper_shovel' | 'iron_shovel' | 'steel_shovel' | 'wide_hoe' | 'copper_reel_rod' | 'mithril_rod' | 'bucket' | 'watering_can' | RodUpgradeId | PickUpgradeId | WeaponId;
+export type GearId = 'basic_sword' | 'basic_pickaxe' | 'basic_axe' | 'basic_rod' | 'basic_net' | 'copper_sword' | 'iron_sword' | 'mithril_sword' | 'leather_armor' | 'iron_armor' | 'mithril_armor' | 'copper_pickaxe' | 'iron_pickaxe' | 'steel_pickaxe' | 'copper_axe' | 'iron_axe' | 'steel_axe' | 'copper_shovel' | 'iron_shovel' | 'steel_shovel' | 'wide_hoe' | 'copper_reel_rod' | 'mithril_rod' | 'merrow_rod' | 'star_rod' | 'bucket' | 'watering_can' | RodUpgradeId | PickUpgradeId | WeaponId;
 /** WEAPONS IN THE HAND (shared/data/weapons.json, weapons.ts): kept in Player.gear beside the sword ladder; Equipped.weapon says which one you hold. */
 export type WeaponId = 'tavern_sword' | 'woodland_axe' | 'oak_cudgel' | 'boar_spear' | 'harbour_cutlass' | 'bearded_axe' | 'flanged_mace' | 'winged_spear' | 'thorn_mace' | 'gravemoon_axe';
 /** F-A rod fittings (shared/data/rodUpgrades.json, rodUpgrades.ts): kept in Player.gear next to the rod they fit. */

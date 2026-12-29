@@ -11,7 +11,7 @@ import {
   baitOk,
   baitPool,
   baitPull,
-  bonusesOf,
+  fishBonusesOf,
   waterTierOf,
   bucketOf,
   castBlocks,
@@ -165,7 +165,7 @@ export const realmWaterApi = {
     const tier = waterTierOf(factsOf(body));
     if (bait && tier && !baitFitsRanks(bait.family, tier.ranks)) bait = undefined;
     const cond = conditionsOf(h, realmApi.grid(h), body);
-    const s = newBodySession({ ...factsOf(body), region: body.region }, h.rng, h.land.player.gear, bonusesOf(h.land.player), stockedIn(h.land.realm, body), bait ? baitPool(bait.family) : undefined, cond, baitPull(bait?.dish));
+    const s = newBodySession({ ...factsOf(body), region: body.region }, h.rng, h.land.player.gear, fishBonusesOf(h.land), stockedIn(h.land.realm, body), bait ? baitPool(bait.family) : undefined, cond, baitPull(bait?.dish));
     if (!s) return null;
     if (bait) {
       const paid = applyChange(h.land, { reason: 'fish', materials: { [bait.dish]: -1 } as Partial<Record<MaterialId, number>>, note: `bait ${bait.dish}` }, h.now());

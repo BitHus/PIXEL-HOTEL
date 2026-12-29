@@ -7,6 +7,7 @@ import { getCatchType } from './fish.ts';
 import { newFishSession, rollCm } from './fishing.ts';
 import { baitPool } from './fishBait.ts';
 import { seededRng } from './rng.ts';
+import { FISH_TRADES } from './fishTrade.ts';
 
 // THE LOOP (owner 29 Dec): the sales pay for the next bait and leave a modest profit.
 const RODS = FISH_MARKET_RODS.map((r) => ({ ...r, win: landRates(r.gear) }));
@@ -45,6 +46,25 @@ describe('the fishmonger: bait, fish, profit', () => {
     const best = Math.max(...SHOP_BAITS.map((b) => baitIncome(b.id, r.gear, r.win).profit)) * castsPerHour();
     const mine = focusedGems(activities('level8').find((a) => a.id === 'mine')!);
     expect(best).toBeLessThan(mine);
+  });
+
+  it('RARE FINDS: dressed for fishing, with the best rod and bait, and every Drowned Star sold: still under an hour in the mine', () => {
+    const worn = ['reedbrim_hat', 'pocket_vest', 'eelskin_waders'];
+    const mine = focusedGems(activities('level8').find((a) => a.id === 'mine')!);
+    for (const r of RODS) for (const b of SHOP_BAITS) {
+      const x = baitIncome(b.id, r.gear, r.win, worn);
+      expect((x.profit + x.star) * castsPerHour(), `${r.name} ${b.name}`).toBeLessThan(mine);
+      expect(x.profit, `${r.name} ${b.name}`).toBeGreaterThan(baitIncome(b.id, r.gear, r.win).profit);
+    }
+  });
+
+  it('RARE FINDS: a handful of merrow scales an hour, so the first trade comes in about an hour and all of it is a week of evenings', () => {
+    const rate = (gear: typeof RODS[number], bait: string | null): number => baitIncome(bait, gear.gear, gear.win).scales * castsPerHour();
+    expect(rate(RODS[0]!, null)).toBeGreaterThan(5);
+    expect(rate(RODS.at(-1)!, 'bait_shrimp')).toBeLessThan(18);
+    const all = FISH_TRADES.reduce((n, t) => n + (t.materials.merrow_scale ?? 0), 0);
+    expect(all / rate(RODS[1]!, 'bait_grub')).toBeGreaterThan(4);
+    expect(all / rate(RODS[1]!, 'bait_grub')).toBeLessThan(8);
   });
 
   it('the sums match the real rolls', () => {

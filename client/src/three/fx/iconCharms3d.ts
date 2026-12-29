@@ -10,6 +10,7 @@ import { SKILL_SHAPES } from './skillCharms3d.ts';
 import { DRINK_SHAPES } from './drinkCharms3d.ts';
 import { MATERIAL_SHAPES } from './materialCharms3d.ts';
 import { BAIT_SHAPES } from './baitCharms3d.ts';
+import { FIND_SHAPES } from './findCharms3d.ts';
 import { LOOT_SHAPES } from './lootCharms3d.ts';
 import { RECIPE_SHAPES } from './recipeCharms3d.ts';
 import { KEEPSAKE_SHAPES } from './keepsakeCharms3d.ts';
@@ -86,7 +87,7 @@ const SHAPES: Record<string, Shape> = {
   ...Object.fromEntries((['starter', 'copper', 'iron', 'steel'] as const).map((t) => [`pickaxe_${t}`, { pose: 'face', parts: () => pickParts(t) } satisfies Shape])),
   ...Object.fromEntries((['starter', 'copper', 'iron', 'steel'] as const).map((t) => [`axe_${t}`, { pose: 'face', parts: () => axeParts(t) } satisfies Shape])),
   ...Object.fromEntries((['copper', 'iron', 'steel'] as const).map((t) => [`shovel_${t}`, { pose: 'face', parts: () => shovelParts(t) } satisfies Shape])),
-  ...Object.fromEntries((['starter', 'copper', 'mithril'] as const).map((t) => [`rod_${t}`, { pose: 'face', parts: () => rodIconParts(t) } satisfies Shape])),
+  ...Object.fromEntries((['starter', 'copper', 'mithril', 'merrow', 'star'] as const).map((t) => [`rod_${t}`, { pose: 'face', parts: () => rodIconParts(t) } satisfies Shape])),
   ...Object.fromEntries(HAND_WEAPONS.map((w) => [`weapon_${w.id}`, { pose: 'face', parts: () => weaponIconParts(w.id) } satisfies Shape])),
   bucket: { pose: 'stand', parts: () => bucketParts(false) },
   bucket_full: { pose: 'stand', parts: () => bucketParts(true) },
@@ -228,7 +229,7 @@ const SHAPES: Record<string, Shape> = {
   ...MATERIAL_SHAPES,
   // ---- LOOT CHARMS R1 (icon audit 4 Dec, fx/lootCharms3d.ts): monster drops, valuables, dyes, key, gold, potion ----
   ...LOOT_SHAPES,
-  ...BAIT_SHAPES,
+  ...BAIT_SHAPES, ...FIND_SHAPES,
   // ---- KEEPSAKE CHARMS R3 (icon audit 4 Dec, fx/keepsakeCharms3d.ts): armors, carnival, pets, water things, Midwinter ----
   ...KEEPSAKE_SHAPES,
   // ---- LEARNING RECIPES R4 (fx/recipeCharms3d.ts): the five gathered ingredients ----

@@ -401,7 +401,8 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     box.append(title);
     const current = ownedPiece(p.gear, slot);
     const next = nextPiece(p.gear, slot);
-    const tiers = GEAR_PIECES.filter((g) => g.slot === slot);
+    // The star rod is a surprise: it shows once it is yours.
+    const tiers = GEAR_PIECES.filter((g) => g.slot === slot && (g.id !== 'star_rod' || p.gear.includes(g.id)));
     const currentIndex = current ? tiers.findIndex((g) => g.id === current.id) : -1;
     const start = el('div', `forge-tier${current === null ? ' current' : ' done'}`);
     const startInfo = el('div', 'catalog-info');
@@ -417,7 +418,8 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       const t = el('div', `forge-tier ${state}`);
       const info = el('div', 'catalog-info');
       info.append(el('div', 'catalog-name', state === 'current' ? `${g.name} (yours)` : g.name), el('div', 'catalog-sub', pieceEffect(g)));
-      if (state === 'next' || state === 'locked') {
+      if (g.trade && state === 'locked') info.append(el('div', 'catalog-sub', 'The fishmonger in the park has this one, not the forge.'));
+      else if (state === 'next' || state === 'locked') {
         const needs = el('div', 'recipe-needs');
         for (const [bar, n] of barsText(g.bars)) {
           const have = p.materials[bar] ?? 0;

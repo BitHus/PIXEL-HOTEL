@@ -1,13 +1,14 @@
-// THE FISHMONGER'S COUNTER (owner 29 Dec 2026: "a way to just sell the fish"): two tabs. SELL: your fish, best paid first; tap one, choose how
+// THE FISHMONGER'S COUNTER (owner 29 Dec 2026: "a way to just sell the fish"): three tabs. SELL: your fish, best paid first; tap one, choose how
 // many, or 'Sell all' at the foot. The price is on the row and on the button, and every sale asks once; a rare fish and your record size stay out
 // of 'Sell all' and ask in their own words. BAIT: what it costs, what it brings, one or ten at a time; the bait goes on the hook here.
+// GEAR: merrow scales for fishing clothes and a rod; the Drowned Star, once you have one, on top with its two ways, each asked twice.
 // No rules here: prices, sizes and what is kept back come from shared fishMarket.ts, every sale goes through GameAPI.
 import {
-  baitEffectText, FISH_SIZE_NAMES, fishRows, fishSaleGems, getMaterialType, RANK_COLORS, PALETTE, sellAllLines, SHOP_BAITS, type FishLine, type FishRow, type GameAPI, type MaterialId, type ShopBait,
+  baitEffectText, FISH_SIZE_NAMES, fishRows, fishSaleGems, getMaterialType, RANK_COLORS, PALETTE, sellAllLines, SHOP_BAITS, FISH_TRADES, fishTradeProblem, getClothing, getFishTrade, getPiece, takesStar, type FishTrade, type GameState, type Player, type FishLine, type FishRow, type GameAPI, type MaterialId, type ShopBait,
 } from '@pixel-hotel/shared';
 import { confirmBuy, type BuyQuestion } from '../../ui/confirmBuy.ts';
 import { el } from '../../ui/dom.ts';
-import { materialIconUrl } from '../../ui/itemIcon.ts';
+import { clothingIconUrl, gearIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
 import { gemImg, iconBox, panelShell, priceTag, tabBar } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { rarityNameEl } from '../../ui/rarityName.ts';
@@ -27,7 +28,8 @@ export interface FishmongerPanelHooks {
   sold(gems: number): void;
 }
 
-type Tab = 'sell' | 'bait';
+type Tab = 'sell' | 'bait' | 'gear';
+const TITLES: Readonly<Record<Tab, string>> = { sell: 'Sell fish', bait: 'Buy bait', gear: 'Fishing gear' };
 /** A pack of bait. */
 const PACK = 10;
 const many = (n: number, one: string, more = `${one}s`): string => (n === 1 ? one : more);
@@ -43,6 +45,24 @@ export function saleQuestion(r: FishRow, qty: number): BuyQuestion {
   return { ...base, title: 'Sell your best one?', detail: `${sizeWord(r)}: the size of your record. The Fish Book keeps the record.`, no: 'Keep it', risky: true };
 }
 
+const scaleWords = (n: number): string => `${n} merrow ${many(n, 'scale')}`;
+/** What a trade costs, in words: '18 merrow scales and 900 gems'. */
+const costWords = (t: FishTrade): string => [t.materials.merrow_scale ? scaleWords(t.materials.merrow_scale) : '', t.gems > 0 ? `${t.gems} gems` : ''].filter(Boolean).join(' and ');
+/** The questions before a trade: one, or two when the Drowned Star goes. Pure. */
+export function tradeQuestions(t: FishTrade): BuyQuestion[] {
+  if (t.id === 'star_sale') return [
+    { title: 'Sell the Drowned Star?', name: 'Drowned Star', detail: 'About one catch in a thousand brings one up. Fish on, or let it go for gems?', price: -t.gems, yes: 'Sell', no: 'Keep it', risky: true },
+    { title: 'Really sell it?', name: 'Drowned Star', detail: 'It is gone for good. It also makes the best rod there is.', price: -t.gems, yes: 'Yes, sell it', no: 'Keep it', risky: true },
+  ];
+  const rod = t.kind === 'rod';
+  const name = rod ? getPiece(t.id as 'merrow_rod').name : getClothing(t.id)?.name ?? t.id;
+  const first: BuyQuestion = { title: rod ? 'Trade for this rod?' : 'Trade for this?', name, detail: `${t.gives}${rod ? ' It takes the place of your rod; its fittings stay.' : ' Works while you wear it.'}`, price: null, otherPrice: takesStar(t) ? `Drowned Star and ${costWords(t)}` : costWords(t), yes: 'Trade', no: 'Not now' };
+  return takesStar(t) ? [
+    { ...first, title: 'Put the star on a rod?', yes: 'Make it', no: 'Keep it', risky: true },
+    { title: 'Really use the star?', name, detail: 'The Drowned Star stays on this rod for good. You cannot take it off or sell it after.', price: null, otherPrice: 'Drowned Star', yes: 'Yes, make it', no: 'Keep it', risky: true },
+  ] : [first];
+}
+
 export function setupFishmongerPanel(h: FishmongerPanelHooks) {
   const { api, ui, panels } = h;
   const shell = panelShell(ui, 'fishmonger', 'Fishmonger');
@@ -50,11 +70,12 @@ export function setupFishmongerPanel(h: FishmongerPanelHooks) {
   let rows: FishRow[] = [];
   let bag: Partial<Record<MaterialId, number>> = {};
   let gems = 0;
+  let who: Player | null = null;
   let picked: { key: string; qty: number } | null = null;
   let busy = false;
   /** One line at the top after a sale or a buy. */
   let said = '';
-  const mark = tabBar(shell.tabs, [['sell', 'fish', 'Sell'], ['bait', 'rod', 'Bait']] as const, (id: Tab) => {
+  const mark = tabBar(shell.tabs, [['sell', 'fish', 'Sell'], ['bait', 'rod', 'Bait'], ['gear', 'hat', 'Gear']] as const, (id: Tab) => {
     tab = id;
     said = '';
     picked = null;
@@ -83,6 +104,7 @@ export function setupFishmongerPanel(h: FishmongerPanelHooks) {
     const [inv, p] = await Promise.all([api.getInventory(), api.getPlayer()]);
     bag = inv.materials;
     gems = p.wallet.gems;
+    who = { ...p, materials: bag as Player['materials'] };
     refreshBagBait(bag);
     rows = fishRows({ ...p, materials: bag });
     if (picked) {
@@ -216,12 +238,98 @@ export function setupFishmongerPanel(h: FishmongerPanelHooks) {
 
   const baitTab = (): HTMLElement[] => [...SHOP_BAITS.map(baitRow), el('p', 'fm-line', 'No bait? A bare hook always catches something too. One bait goes with every cast.')];
 
+  const tradeName = (t: FishTrade): string => (t.kind === 'rod' ? getPiece(t.id as 'merrow_rod').name : getClothing(t.id)?.name ?? t.id);
+  const tradeRank = (t: FishTrade): FishRow['rank'] => (t.id === 'star_rod' ? 'legendary' : t.kind === 'rod' ? 'ultra_rare' : getClothing(t.id)?.rank ?? 'rare');
+  const tradeUrl = (t: FishTrade): string => (t.kind === 'rod' ? gearIconUrl(t.id as 'merrow_rod') : clothingIconUrl(t.id)) ?? '';
+  const boxOf = (url: string, rank: FishRow['rank']): HTMLElement => {
+    const box = iconBox(url, 'fm-pic');
+    box.style.setProperty('--rank-color', PALETTE[RANK_COLORS[rank]] ?? '#ffffff');
+    return box;
+  };
+  /** '6' with a scale beside it; red when the bag holds too few. */
+  const scales = (n: number, cls = ''): HTMLElement => {
+    const e = el('span', `fm-scales${cls}`);
+    const i = document.createElement('img');
+    i.src = materialIconUrl('merrow_scale');
+    i.alt = 'merrow scales';
+    e.append(i, String(n));
+    return e;
+  };
+
+  async function trade(t: FishTrade): Promise<void> {
+    for (const q of tradeQuestions(t)) if (!(await confirmBuy(ui, { ...q, image: t.kind === 'sale' ? materialIconUrl('drowned_star') : tradeUrl(t) }))) return;
+    if (!(await api.fishTrade(t.id, takesStar(t)))) said = 'That did not work. Try again.';
+    else {
+      const paid = t.kind === 'sale' ? -t.gems : 0;
+      said = t.kind === 'sale' ? `Sold for ${paid} gems. The fishmonger holds it as if it could break.` : t.kind === 'rod' ? `The ${tradeName(t)} is yours. It is in your hand at the next cast.` : `${tradeName(t)} is in your bag. Double-tap it there to wear it.`;
+      audio3d.sfx(paid ? 'coins' : 'collect');
+      if (takesStar(t)) audio3d.fishCue('landed', 0, 'legendary');
+      h.sold(paid || 100);
+      h.changed();
+    }
+    await load();
+    shell.body.scrollTop = 0;
+  }
+
+  function tradeRow(t: FishTrade): HTMLElement {
+    const why = fishTradeProblem({ player: who! } as GameState, t.id);
+    const box = el('div', `fm-row rk-card-${tradeRank(t)}`);
+    box.dataset.trade = t.id;
+    const head = el('div', 'fm-head');
+    const words = el('span', 'fm-words');
+    words.append(rarityNameEl(tradeName(t), tradeRank(t)), el('span', 'fm-sub', t.gives));
+    head.append(boxOf(tradeUrl(t), tradeRank(t)), words);
+    const have = t.kind === 'clothing' ? who!.wardrobe[t.id] ?? 0 : 0;
+    const acts = el('div', 'fm-acts');
+    const n = t.materials.merrow_scale ?? 0;
+    acts.append(el('span', 'fm-have', why === 'have' ? (who!.gear.includes(t.id as 'merrow_rod') ? 'Yours' : 'Your rod is better') : have > 0 ? `You have ${have}` : ''));
+    if (why !== 'have') {
+      acts.append(scales(n, (bag.merrow_scale ?? 0) < n ? ' short' : ''));
+      if (t.gems > 0) acts.append(priceTag(t.gems, gems, 'gems', 'payGem'));
+      const go = button('Trade', 'primary fm-trade', () => void once(() => trade(t)));
+      go.disabled = why !== null;
+      acts.append(go);
+    }
+    box.append(head, acts);
+    return box;
+  }
+
+  /** The Drowned Star in your bag: its two ways. */
+  function starCard(): HTMLElement {
+    const [rod, sale] = [getFishTrade('star_rod')!, getFishTrade('star_sale')!];
+    const why = fishTradeProblem({ player: who! } as GameState, 'star_rod');
+    const box = el('div', 'fm-row fm-star rk-card-legendary');
+    box.dataset.trade = 'drowned_star';
+    const head = el('div', 'fm-head');
+    const words = el('span', 'fm-words');
+    words.append(rarityNameEl('Drowned Star', 'legendary'), el('span', 'fm-sub', why === 'have' ? 'You already have its rod. Keep this one, or sell it.' : 'Put it on a rod, the best there is, or sell it.'));
+    head.append(boxOf(materialIconUrl('drowned_star'), 'legendary'), words, boxOf(tradeUrl(rod), 'legendary'));
+    const acts = el('div', 'fm-acts');
+    acts.append(priced('Sell', -sale.gems, 'quiet fm-star-sell', () => void once(() => trade(sale))));
+    if (why !== 'have') {
+      const n = rod.materials.merrow_scale ?? 0;
+      const go = button('Make rod', 'primary fm-star-rod', () => void once(() => trade(rod)));
+      go.disabled = why !== null;
+      acts.append(scales(n, (bag.merrow_scale ?? 0) < n ? ' short' : ''), go);
+    }
+    box.append(head, acts);
+    return box;
+  }
+
+  function gearTab(): HTMLElement[] {
+    if (!who) return [];
+    const n = bag.merrow_scale ?? 0;
+    const purse = el('p', 'fm-line fm-purse');
+    purse.append(scales(n), el('span', '', n > 0 ? `merrow ${many(n, 'scale')} in your bag.` : 'Now and then a merrow scale comes up with your fish. I trade gear for those.'));
+    return [...((bag.drowned_star ?? 0) > 0 ? [starCard()] : []), purse, ...FISH_TRADES.filter((t) => !takesStar(t)).map(tradeRow)];
+  }
+
   function draw(): void {
     mark(tab);
-    shell.title.textContent = tab === 'sell' ? 'Sell fish' : 'Buy bait';
+    shell.title.textContent = TITLES[tab];
     const line = el('p', 'fm-said', said);
     line.setAttribute('role', 'status');
-    shell.body.replaceChildren(...(said ? [line] : []), ...(tab === 'sell' ? sellTab() : baitTab()));
+    shell.body.replaceChildren(...(said ? [line] : []), ...(tab === 'sell' ? sellTab() : tab === 'bait' ? baitTab() : gearTab()));
     const lines = tab === 'sell' ? sellAllLines(rows) : [];
     shell.strip.replaceChildren(...(lines.length > 0 ? [priced('Sell all', fishSaleGems(lines), 'primary fm-all', sellAll)] : []));
   }

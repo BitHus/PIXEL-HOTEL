@@ -17,6 +17,7 @@ import { RETIRED_BAR_TYPES } from './modularBar.ts';
 import rewardData from '../data/bookRewards.json';
 import midwinterData from '../data/midwinter.json';
 import baitData from '../data/fishBaits.json';
+import fishFindData from '../data/fishFinds.json';
 import levelGiftData from '../data/levelGifts.json';
 import { applyChange } from './ledger.ts';
 import { RECIPES } from './crafting.ts';
@@ -124,6 +125,7 @@ export function sourceOf(id: string): string {
   if (TREE_DROPS.includes(id)) parts.push('Woodcutting');
   if (isCatchId(id)) parts.push(fishingSource(id));
   if (baitData.some((b) => b.id === id)) parts.push('Fishmonger in the park');
+  if (fishFindData.some((f) => f.id === id)) parts.push('Fishing, now and then');
   if (BARS.includes(id)) parts.push('Forge');
   const material = MATERIAL_TYPES.find((m) => m.id === id);
   if (material?.group === 'seed' && id !== 'glowcap_spore' && !isSpliceResult(id) && CROP_TYPES.some((c) => c.seed === id && c.seedPrice !== null)) parts.push('Catalog');

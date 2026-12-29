@@ -649,7 +649,8 @@ Object.assign(OUTER, { long_scarf: OUTER.belt!, ruff: OUTER.tabard! });
 // MI-10 four outfits: the old Blender body (BLOCKY_CHARACTERS off) draws its nearest piece.
 Object.assign(TOPS, { check_overshirt: TOPS.long_sleeve!, patch_coat: TOPS.tunic!, motley_doublet: TOPS.long_sleeve!, leaf_jerkin: TOPS.tunic! });
 Object.assign(BOTTOMS, { vine_wrap: BOTTOMS.trousers! });
-Object.assign(HATS, { woodsman_cap: HATS.wool_cap!, plumed_beret: HATS.feather_cap!, peddler_hat: HATS.straw_hat! });
+Object.assign(HATS, { woodsman_cap: HATS.wool_cap!, plumed_beret: HATS.feather_cap!, peddler_hat: HATS.straw_hat!, reedbrim_hat: HATS.straw_hat! });
+Object.assign(OUTER, { pocket_vest: OUTER.last_table_waistcoat! });
 Object.assign(OUTER, { rope_sash: OUTER.belt!, coin_purse: OUTER.belt! });
 // EI-A3 pieces 20, 22, 24 (18 Dec): the same nearest-piece map.
 Object.assign(TOPS, { pauldrons: TOPS.long_sleeve! });

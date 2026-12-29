@@ -2,7 +2,7 @@
 // stands and the rule checks the reach. The river
 // fishes like a pond on the land: the lake's rules and catch with the longer wait, no gems, no streak, no chest, no big catch meter.
 import {
-  applyChange, baitOk, baitPool, baitPull, bonusesOf, enteredWoods, fishDone, fishRecastReady, gainsSince, toolProblem, hitWoods, newWaterSession, woodsView, woodsWaterAt, WOODS_CAST_REACH_PX,
+  applyChange, baitOk, baitPool, baitPull, fishBonusesOf, enteredWoods, fishDone, fishRecastReady, gainsSince, toolProblem, hitWoods, newWaterSession, woodsView, woodsWaterAt, WOODS_CAST_REACH_PX,
   type FishBait, type FishSession, type GainList, type MaterialId, type Point, type WoodsHitResult, type WoodsNodeView,
 } from '@pixel-hotel/shared';
 import { finitePoint } from './apiShared.ts';
@@ -22,7 +22,7 @@ export async function castWild(h: LocalGameAPI, target: Point, from: Point, wate
     if (!paid) return null;
     h.commit(paid);
   }
-  const s = newWaterSession('pond', h.rng, h.state.player.gear, bonusesOf(h.state.player), bait ? baitPool(bait.family) : undefined, baitPull(bait?.dish));
+  const s = newWaterSession('pond', h.rng, h.state.player.gear, fishBonusesOf(h.state), bait ? baitPool(bait.family) : undefined, baitPull(bait?.dish));
   h.fish = bait ? { ...s, bait: bait.dish } : s;
   h.wildLine = true;
   return structuredClone(h.fish);

@@ -4,7 +4,8 @@
 // Pure reading, like nextPick.ts: the catch card and the rod's item card say the same thing.
 import { nextPaidPiece } from './forge.ts';
 import { pullHoldS } from './fishFight.ts';
-import { ownedRod, type RodType } from './gear.ts';
+import { getFishTrade } from './fishTrade.ts';
+import { getPiece, ownedRod, type RodType } from './gear.ts';
 import { getMaterialType } from './materials.ts';
 import { rodUpgradeCost, rodUpgradesFor, type RodUpgradeEffect } from './rodUpgrades.ts';
 import type { GearId, MaterialId } from './types.ts';
@@ -16,6 +17,8 @@ export interface NextRod {
   gives: string;
   /** What is still missing (positive counts); empty = ready. */
   missing: Partial<Record<MaterialId, number>>;
+  /** The fishmonger trades it (no forge). */
+  trade?: true;
 }
 
 const missingOf = (cost: Partial<Record<MaterialId, number>>, stock: (id: MaterialId) => number): NextRod['missing'] => {
@@ -30,7 +33,7 @@ function fittingGives(e: RodUpgradeEffect): string {
   return 'a calmer catch box';
 }
 
-/** The next rod that costs bars, then the best rod's fittings one by one; null when all of it is yours. */
+/** The next rod that costs bars, then the best rod's fittings one by one, then the fishmonger's rod; null when all of it is yours. */
 export function nextRod(gear: readonly GearId[], stock: (id: MaterialId) => number): NextRod | null {
   const have = ownedRod(gear);
   const up = nextPaidPiece(gear, 'rod') as RodType | null;
@@ -39,15 +42,19 @@ export function nextRod(gear: readonly GearId[], stock: (id: MaterialId) => numb
     return { id: up.id, name: up.name, gives, missing: missingOf(up.bars, stock) };
   }
   const fit = have && rodUpgradesFor(have.id).find((u) => !(gear as readonly string[]).includes(u.id));
-  return fit ? { id: fit.id, name: fit.name, gives: fittingGives(fit.effect), missing: missingOf(rodUpgradeCost(fit), stock) } : null;
+  if (fit) return { id: fit.id, name: fit.name, gives: fittingGives(fit.effect), missing: missingOf(rodUpgradeCost(fit), stock) };
+  // THE FISHMONGER (29 Dec): after the forge's last rod comes his. The star rod is never hinted at: its star is a surprise.
+  const trade = getFishTrade('merrow_rod');
+  if (!have || !trade || getPiece(have.id).trade) return null;
+  return { id: 'merrow_rod', name: getPiece('merrow_rod').name, gives: 'fish run bigger and the line holds longer', missing: missingOf(trade.materials, stock), trade: true };
 }
 
 /** 'Next: Copper-reel rod (the line holds ...). Still needs 3 copper bars.' */
 export function nextRodLine(n: NextRod): string {
   const bits = (Object.entries(n.missing) as [MaterialId, number][]).map(([id, q]) => {
     const m = getMaterialType(id);
-    return `${q} ${m.name.toLowerCase()}${q > 1 && id.endsWith('_bar') ? 's' : ''}`;
+    return `${q} ${m.name.toLowerCase()}${q > 1 && (id.endsWith('_bar') || id === 'merrow_scale') ? 's' : ''}`;
   });
   const list = bits.length > 1 ? `${bits.slice(0, -1).join(', ')} and ${bits.at(-1)!}` : bits[0];
-  return `Next: ${n.name} (${n.gives}). ${list ? `Still needs ${list}.` : 'You have it all: make it in the Workshop.'}`;
+  return `Next: ${n.name} (${n.gives}). ${list ? `Still needs ${list}.` : n.trade ? 'You have it all: see the fishmonger in the park.' : 'You have it all: make it in the Workshop.'}`;
 }

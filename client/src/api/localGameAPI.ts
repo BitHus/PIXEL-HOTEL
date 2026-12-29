@@ -590,6 +590,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async chopTree(index: number): Promise<ChopUpdate | null> { return lakesideApi.chopTree(this, index); }
   async castAt(target: Point): Promise<CastPlan | null> { return lakesideApi.castAt(this, target); }
   async sellFish(lines: readonly FishLine[], kept?: boolean): Promise<{ gems: number } | null> { return lakesideApi.sellFish(this, lines, kept); }
+  async fishTrade(id: string, sure?: boolean): Promise<GainList | null> { return lakesideApi.fishTrade(this, id, sure); }
   async buyBait(id: string, qty: number): Promise<GainList | null> { return lakesideApi.buyBait(this, id, qty); }
   async fishStart(bait?: FishBait): Promise<FishSession | null> { return lakesideApi.fishStart(this, bait); }
   async fishStep(inputs: readonly FishInput[], dtMs: number): Promise<FishUpdate | null> { return lakesideApi.fishStep(this, inputs, dtMs); }
