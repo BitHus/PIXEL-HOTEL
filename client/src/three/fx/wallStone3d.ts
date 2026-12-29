@@ -68,16 +68,8 @@ export function cryptStoneFace(): THREE.CanvasTexture {
 
 /** Crypt wall cap: seamless rough flagstones seen from above (no cell rim), darker than the faces, matte, never a glowing tile. */
 export function cryptCapTexture(): THREE.CanvasTexture {
-  return pixelTexture(32, (g) => {
-    // CAVES LOOK 22 DEC (R21-LOOK-W9): warm dark rock, a step darker than the lit faces (MOBS + WORLD 22 DEC: the pale blue caps were the brightest thing in the crypt); two short worn joints instead of a full cross of
-    // seams with a lit lip (that cross repeated per cell and drew a grid over every wall run).
-    // 24 DEC: two flat worn patches for the forty little dashes.
-    paintField(g, plasterField(32, 32, 9, 0.09), { body: '#4a4550', shade: '#37333d', lit: '#6a6370', gap: '#37333d' });
-    g.fillStyle = '#37333d';
-    g.fillRect(3, 14, 12, 1);
-    g.fillRect(21, 4, 1, 9);
-    g.fillRect(24, 24, 5, 1);
-  });
+  // Polished (29 Dec): one worn slab a cell in soft patches, nothing drawn on it; the joints are the blocks' own chamfers.
+  return pixelTexture(64, (g) => paintField(g, plasterField(64, 64, 9, 0.07), { body: '#4a4550', shade: '#3b3742', lit: '#5d5763', gap: '#37333d' }));
 }
 
 /**
