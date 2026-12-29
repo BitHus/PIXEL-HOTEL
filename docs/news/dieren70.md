@@ -1,4 +1,0 @@
-- 29 Dec (local). A real fieldstone fireplace burns in your tavern: an oak mantel with two copper pans, a kettle over the flames, a pile of logs and a short chimney.
-- 29 Dec (local). Ten dishes look good enough to eat, on the table and in your bag: pumpkin pie, soup in a loaf, grilled perch, a castle pie and more. The cheese board has a real cut wheel, and every ore in the mine has its own rock that splits in two before it breaks.
-- 29 Dec (local). New animals with their own way of moving: a striped tom in your tavern, a pack donkey in town, a grey wolfhound on its rounds, an otter on the river bank and a badger on the hidden trail.
-- 29 Dec (local). Every fifth floor of the mine is now kept by a giant toad: it ducks, leaps and comes down hard on the circle.
