@@ -3,7 +3,9 @@ import * as THREE from 'three';
 import { BUILD_CELL, cellOnFloor, createRoom, doorY } from '@pixel-hotel/shared';
 import { openAnnexRoom } from '../../../../../shared/src/tavernTest.ts';
 import { shellPlan, shellPlanKey } from '../../world.ts';
-import { HEARTH_FLAMES, HEARTH_FLOOR_H, HEARTH_MOUTH, hallHearth } from './hallHearth.ts';
+import fs from 'node:fs';
+import path from 'node:path';
+import { HEARTH_TRIS, HEARTH_TOP, HEARTH_FLAMES, HEARTH_FLOOR_H, HEARTH_MOUTH, hallHearth } from './hallHearth.ts';
 import { SHELL_DEPTH } from './shellKit.ts';
 
 describe('hall hearth', () => {
@@ -13,6 +15,23 @@ describe('hall hearth', () => {
       expect(f.x).toBeLessThan(0);
       expect(f.y + f.s).toBeLessThan(HEARTH_MOUTH.top);
     }
+  });
+
+  it('comes as one light file with its colours and its roundness, in its own place in the wall', () => {
+    const b = fs.readFileSync(path.resolve(import.meta.dirname, '../../../assets/models/hearth.glb'));
+    const g = JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12)));
+    expect(b.length).toBeLessThan(500 * 1024);
+    expect(g.meshes).toHaveLength(1);
+    const [p] = g.meshes[0].primitives;
+    expect(g.meshes[0].primitives).toHaveLength(1);
+    expect(g.accessors[p.indices].count / 3).toBeLessThanOrEqual(HEARTH_TRIS);
+    expect(g.materials[p.material].normalTexture).toBeDefined();
+    expect(g.materials[p.material].pbrMetallicRoughness.baseColorTexture).toBeDefined();
+    const { min, max } = g.accessors[p.attributes.POSITION];
+    expect(max[2]).toBeLessThanOrEqual(SHELL_DEPTH);
+    expect(min[2]).toBeGreaterThanOrEqual(-0.85);
+    expect(max[1]).toBeCloseTo(HEARTH_TOP, 1);
+    expect(Math.max(-min[0], max[0])).toBeLessThanOrEqual(1.2);
   });
 
   it('fits inside the west wall trim and the reserved span', () => {

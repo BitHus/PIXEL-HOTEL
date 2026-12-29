@@ -5,8 +5,7 @@ import { yardSky } from './yard/yard3d.ts';
 import '../api/previewStorageInstall.ts';
 import './styles3d.ts';
 import * as THREE from 'three';
-import { setTavernName } from './room/shell/nameBoard.ts';
-import { brewLengthMs, brewReadyInMs, defaultTavernName, LANTERN_GLASS_ENABLED, machineStates, hasTool, MINE_UNLOCK_LEVEL, startsOnSquare, type FurnitureItem, type Player, type StallId } from '@pixel-hotel/shared';
+import { brewLengthMs, brewReadyInMs, LANTERN_GLASS_ENABLED, machineStates, hasTool, MINE_UNLOCK_LEVEL, startsOnSquare, type FurnitureItem, type Player, type StallId } from '@pixel-hotel/shared';
 import type { LocalGameAPI } from '../api/localGameAPI.ts';
 import { loadPrefs } from '../api/prefs.ts';
 import { browserStorage } from '../api/saveStorage.ts';
@@ -210,9 +209,6 @@ async function start(): Promise<void> {
   // Outdoor kinds build their own ground (no tavern building): the farm and the lakeside.
   registerWorld(['farm'], buildFarmWorld);
   registerShapeWorld(PARK_SHAPE, () => buildParkWorld());
-  // TAVERN 22 DEC: the board over the tavern's hearth carries the tavern's own name (known before the first room is built).
-  const own = await api.getPlayer();
-  setTavernName(own.innName.trim() || defaultTavernName(own.name));
   performance.mark('pb-room');
   const view = new RoomView3d(stage.scene, room, items, squareFirst);
   onPlaygroundFurniture(() => view.redrawLate());

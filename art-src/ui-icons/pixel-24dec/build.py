@@ -37,7 +37,7 @@ def tone(im, lift):
     rgb.putalpha(a)
     return rgb
 
-def pixels(src, lift=1.0, side=28, size=32, colours=COLOURS):
+def pixels(src, lift=1.0, side=28):
     src = src.convert('RGBA')
     box = src.getchannel('A').point(lambda v: 255 if v > 40 else 0).getbbox()
     cut = src.crop(box)
@@ -54,22 +54,22 @@ def pixels(src, lift=1.0, side=28, size=32, colours=COLOURS):
     line = Image.new('RGB', (len(body), 1))
     keys = sorted(body)
     line.putdata([s.getpixel(p)[:3] for p in keys])
-    n = colours - 1  # the rim is one of them
+    n = COLOURS - 1  # the rim is one of them
     few = line.quantize(n, Image.Quantize.MAXCOVERAGE, kmeans=8, dither=Image.Dither.NONE).convert('RGB')
     col = dict(zip(keys, few.get_flattened_data()))
-    ox, oy = (size - w) // 2, (size - h) // 2
-    out = Image.new('RGBA', (size, size))
+    ox, oy = (32 - w) // 2, (32 - h) // 2
+    out = Image.new('RGBA', (32, 32))
     for (x, y), c in col.items():
         out.putpixel((x + ox, y + oy), c + (255,))
     for x, y in col:
         for a, b in N4:
             q = (x + a, y + b)
-            if q not in col and 0 <= q[0] + ox < size and 0 <= q[1] + oy < size:
+            if q not in col and 0 <= q[0] + ox < 32 and 0 <= q[1] + oy < 32:
                 out.putpixel((q[0] + ox, q[1] + oy), DARK + (255,))
     b = out.getbbox()  # centred on what is really left
     cut = out.crop(b)
-    out = Image.new('RGBA', (size, size))
-    out.paste(cut, ((size - cut.width) // 2, (size - cut.height) // 2))
+    out = Image.new('RGBA', (32, 32))
+    out.paste(cut, ((32 - cut.width) // 2, (32 - cut.height) // 2))
     return out
 
 if __name__ == '__main__':

@@ -27,7 +27,6 @@ import { buildHomeFloor, homeWallPiece, isHomeRoom } from './room/shell/homeRoom
 import { createFloorWear } from './room/shell/floorWear.ts';
 import { buildHallBanners } from './room/shell/hallBanners.ts';
 import { HEARTH_FLAMES, HEARTH_MOUTH, HEARTH_TOP, hallHearth } from './room/shell/hallHearth.ts';
-import { buildNameBoard } from './room/shell/nameBoard.ts';
 import { buildWallCalendar, calendarBox, calendarSpot } from './room/shell/wallCalendar.ts';
 import { braceFits, sconceFits, wallThings } from './room/shell/wallClutter.ts';
 import { roomWarmth, warmShare } from './tavern/hearthWarmth.ts';
@@ -756,7 +755,6 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     buildBackBar(room, dirGroup(0, -1), kitchen.yields);
     if (calendar) buildWallCalendar(calendar, dirGroup, kitchen.yields);
     buildHallBanners(room, dirGroup, kitchen.yields, calendar);
-    if (fireWall) buildNameBoard(fireWall, hz, kitchen.yields);
     for (const f of kitchen.flames) fireSpots.push({ ...f, kitchen: true });
   }
   /** Every hearth flame in one instanced mesh (the flame shader sways each; animate() breathes them; kitchen ones hide with their wall). */

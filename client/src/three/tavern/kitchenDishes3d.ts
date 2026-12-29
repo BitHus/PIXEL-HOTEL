@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { COUNTER_STEP } from '../models/shopCraft.ts';
 import { BREW_MUG, STOVE_DISH } from '../models/stations.ts';
 import { brewReady, cookReady, getFurnitureType, recalled, STASH_SLOTS, stationRecipe, workReady, type MaterialId, type TavernView } from '@pixel-hotel/shared';
+import { RoomBatch } from '../room/roomBatch.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { bakedCarryModel, mergeBaked } from './carryModels3d.ts';
 import { hex } from '../kit.ts';
@@ -64,19 +65,25 @@ function platePile(dish: MaterialId, portions: number): THREE.Group {
 }
 
 type Kitchen = Pick<TavernView, 'brews' | 'cooks' | 'stash' | 'roomId'> & Partial<Pick<TavernView, 'lastLoaded' | 'works'>>;
-type Stations = Pick<RoomView3d, 'items' | 'model'>;
+type Stations = Pick<RoomView3d, 'items' | 'model'> & Partial<Pick<RoomView3d, 'group'>>;
 
 /** Local to each fixture so hiding, turning and moving the furniture moves the plates too. */
 export class KitchenDishes3d {
   private readonly shown = new Map<number, { key: string; group: THREE.Group }>();
+  /** 29 Dec: the dishes of all fixtures in one draw call (a few hundred triangles, collected again only when a dish comes or goes). */
+  private readonly draw = new RoomBatch(() => [...this.shown.values()].flatMap(({ group }) => group.children));
 
   clear(): void {
+    this.draw.release();
+    this.draw.removeFromParent();
     for (const { group } of this.shown.values()) remove(group);
     this.shown.clear();
   }
 
   sync(room: Stations, view: Kitchen, now: number): void {
     const keep = new Set<number>();
+    if (room.group && this.draw.parent !== room.group) room.group.add(this.draw);
+    let changed = false;
     for (const { uid, typeId, roomId } of room.items) {
       const barrel = typeId === 'brewing_barrel';
       if (roomId !== view.roomId || (!barrel && typeId !== 'stove' && typeId !== 'serving_hatch' && typeId !== 'food_counter' && typeId !== 'prep_table' && typeId !== 'brick_oven')) continue;
@@ -117,6 +124,7 @@ export class KitchenDishes3d {
       const prev = this.shown.get(uid);
       if (prev?.key === key && prev.group.parent === model) continue;
       if (prev) remove(prev.group);
+      changed = true;
       const group = new THREE.Group();
       group.userData.dynamic = true; // Keep the food out of the static room batch.
       const pitch = Math.min(0.82, 1.9 / food.length);
@@ -153,6 +161,8 @@ export class KitchenDishes3d {
       if (keep.has(uid)) continue;
       remove(group);
       this.shown.delete(uid);
+      changed = true;
     }
+    if (changed) this.draw.refresh();
   }
 }
