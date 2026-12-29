@@ -12,8 +12,9 @@ import { U } from '../kit.ts';
 import { readFileSync } from 'node:fs';
 import { DOWN_CULL_NY, LEAN_SUN, SHADOW_ONLY_LAYER } from '../room/mergeStatic.ts';
 import { RoomView3d } from '../room/roomView.ts';
-import { landTris } from '../yard/landTris.ts';
+import { trisInView } from '../room/tiles.ts';
 import { DOLL_CULL_PAD, frustumOf, windowCamera } from '../square/squareQuadrants.ts';
+import { fullestDoll, HELD_CALLS, startDoll, THROUGH_DRAWS } from '../people/blocky/dollCost.ts';
 import { buildHotelProps } from './hotelScene3d.ts';
 import { viewItemsOf } from './publicGuard.ts';
 
@@ -30,8 +31,9 @@ const CALLS_GUARD = 105;
  * together) + small held props, 23 calls, main pass only (they cast no shadow). The 8 heaviest average 1,521: rounded up.
  */
 const FIGURE = { calls: 3, tris: 1_550 };
-/** The player: a doll that casts (main + shadow pass), as in the tavern's gate. */
-const PLAYER = { calls: 5, tris: 2_500 };
+/** The player's real doll in the fullest outfit (body + shadow, something in the hand), as in the tavern's gate; drawn again as if something hid it. */
+const DOLL = fullestDoll();
+const PLAYER = { calls: DOLL.calls + HELD_CALLS + THROUGH_DRAWS, tris: DOLL.body * (1 + THROUGH_DRAWS) + DOLL.shadow };
 /** Live extras: the merged contact shadows, a spark burst, a chat bubble, the tap ring, the arrival glow. */
 const LIVE = { calls: 6, tris: 1_000 };
 
@@ -85,7 +87,7 @@ describe('HOTEL 13 DEC the Grand Hotel lobby stays inside the phone budget', () 
           for (const m of main) {
             if (m.frustumCulled && !f.intersectsObject(m)) continue;
             mainCalls++;
-            mainTris += m.name === 'yardLand' ? landTris(m as THREE.BatchedMesh, f) : trisOf(m); // the garden: only the tiles in view
+            mainTris += (m as THREE.BatchedMesh).isBatchedMesh ? trisInView(m as THREE.BatchedMesh, f) : trisOf(m); // a batch leaves out its tiles outside the view
           }
           const figures = still.filter((p) => f.intersectsSphere(ball(p))).length + (porter.some((p) => f.intersectsSphere(ball(p))) ? 1 : 0);
           const calls = mainCalls + shadowCalls + figures * FIGURE.calls + PLAYER.calls + LIVE.calls;
@@ -95,7 +97,7 @@ describe('HOTEL 13 DEC the Grand Hotel lobby stays inside the phone budget', () 
         }
     console.log(
       `lobby worst window: main ${worst.mainCalls} calls / ${worst.mainTris} tris; shadow ${shadowCalls} calls / ${shadowTris} tris; figures ${worst.figures} x ${FIGURE.tris}; ` +
-        `player + live; whole ${worst.calls} calls, ${worst.tris} triangles`,
+        `whole ${worst.calls} calls; with the start doll ${worst.tris - PLAYER.tris + startDoll().body + startDoll().shadow}, the fullest ${worst.tris - PLAYER.tris + DOLL.body + DOLL.shadow}, the fullest drawn again behind something ${worst.tris} triangles`,
     );
     expect(worst.tris).toBeLessThanOrEqual(TRIS_MAX);
     expect(worst.calls).toBeLessThanOrEqual(CALLS_GUARD);

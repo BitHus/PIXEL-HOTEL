@@ -3,7 +3,7 @@ import { el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { onlineLinks, ROOMS_REFRESH_EVENT } from '../online/onlineLinks.ts';
-import { playerLine, playerRooms, roomsView, type RoomRow } from './roomListModel.ts';
+import { playerLine, playerRooms, residentForGo, roomsView, type RoomRow } from './roomListModel.ts';
 import './roomList3d.css';
 
 const pictures = import.meta.glob('../../assets/hotel/rooms/*.webp', { eager: true, query: '?url&no-inline', import: 'default' }) as Record<string,string>;
@@ -121,7 +121,11 @@ export function createRoomList(ui: HTMLElement, panels: Panels, actions: RoomAct
   search.onkeydown = e => {
     if (e.key === 'Enter' && !e.isComposing && !e.repeat) {
       e.preventDefault();
-      void visit(search.value.trim());
+      if (pending) return;
+      const name = search.value.trim();
+      const id = residentForGo(actions.residents(), onlineLinks()?.roomDoors().rows ?? [], name);
+      if (id) actions.resident(id);
+      else void visit(name);
     }
   };
   panels.add('rooms', shell.el, () => {

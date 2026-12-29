@@ -4,6 +4,7 @@
 // windows, lanterns and their light on the ground. No shadow pass (the ground carries a painted foot under every piece), nothing to tap.
 // The far edge melts into the sky colour of the stage, so there is no rim. The room's own light is untouched: these are only more things under it.
 import * as THREE from 'three';
+import { cutOut, oneDraw, tileLists } from '../room/tiles.ts';
 import { facadeLook, type FacadeLook, TOWN_SEASON_TINTS, townLeaf, type PaletteName, type TownGrade, type TownRgb } from '@pixel-hotel/shared';
 import { mat } from '../kit.ts';
 import { windingLine } from '../nature/groundPaint.ts';
@@ -451,35 +452,15 @@ export function yardPieces(plan: YardPlan, room: YardRoom, dress: WoodsDress): T
   return t;
 }
 
-/** The side (units) of one tile of the land. Measured (tavern/tavernBudget.test.ts, worst phone window, 13.2k triangles in all): 6 = 5.3k, 8 = 6.4k, 12 = 9.5k. */
-const TILE = 6;
+/** The side (units) of one tile of the land. Measured (tavern/tavernBudget.test.ts, worst phone window, 13.2k triangles in all): 6 = 5.3k, 8 = 6.4k, 12 = 9.5k; 30 Dec: 3. */
+const TILE = 3;
 /**
  * The baked land cut into square tiles in ONE batched draw: a phone sees a small part of the village, the rest is not drawn. Same triangles, same
  * picture, still one draw call (every triangle belongs to the tile its middle lies in).
  */
 export function tiled(src: THREE.BufferGeometry, material: THREE.Material, size = TILE): THREE.BatchedMesh {
-  const pos = src.getAttribute('position');
-  const byTile = new Map<string, number[]>();
-  for (let i = 0; i + 2 < pos.count; i += 3) {
-    const mid = (a: (n: number) => number): number => Math.floor((a(i) + a(i + 1) + a(i + 2)) / 3 / size);
-    const k = `${mid((n) => pos.getX(n))},${mid((n) => pos.getZ(n))}`;
-    const list = byTile.get(k);
-    if (list) list.push(i);
-    else byTile.set(k, [i]);
-  }
-  const b = new THREE.BatchedMesh(byTile.size, pos.count, 0, material);
+  const b = oneDraw(tileLists(src.getAttribute('position') as THREE.BufferAttribute, size).map((l) => cutOut(src, l)), material);
   b.name = 'yardLand';
-  b.sortObjects = false;
-  for (const list of byTile.values()) {
-    const g = new THREE.BufferGeometry();
-    for (const [name, a] of Object.entries(src.attributes)) {
-      const arr = new Float32Array(list.length * 3 * a.itemSize);
-      list.forEach((v, i) => arr.set((a.array as Float32Array).subarray(v * a.itemSize, (v + 3) * a.itemSize), i * 3 * a.itemSize));
-      g.setAttribute(name, new THREE.BufferAttribute(arr, a.itemSize));
-    }
-    b.setMatrixAt(b.addInstance(b.addGeometry(g)), new THREE.Matrix4());
-    g.dispose();
-  }
   return b;
 }
 

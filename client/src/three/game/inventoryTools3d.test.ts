@@ -1,6 +1,6 @@
 import { createNewPlayer, wieldWeapon, type GearId } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
-import { barTakesHand, handTool, holdableTool, hotbarToolTaps, shownTools, slotToGive, toolNow } from './inventory3d.ts';
+import { barTakesHand, canAddShortcut, handTool, holdableTool, hotbarToolTaps, shownTools, slotToGive, toolNow } from './inventory3d.ts';
 
 describe('tools in hand', () => {
   it.each([
@@ -43,6 +43,14 @@ describe('tools in hand', () => {
 });
 
 describe('the hand stays (owner 27 Dec)', () => {
+  it('Hold rod adds a shortcut only if there is room beside the existing weapons and tools', () => {
+    const bar = ['dirt', 'boar_spear', 'starter_axe', 'iron_sword', 'starter_sword', 'starter_pickaxe'].map(id => ({ id }));
+    expect(canAddShortcut(bar, 'starter_rod')).toBe(false);
+    const withGap = [null, ...bar.slice(1)];
+    expect(canAddShortcut(withGap, 'starter_rod')).toBe(true);
+    expect(canAddShortcut(withGap, 'starter_axe')).toBe(false);
+  });
+
   it('a stack that lands on the bar only fills an empty hand; a double tap always takes it', () => {
     expect(barTakesHand(false, null, null)).toBe(true);
     expect(barTakesHand(false, 'starter_axe', null)).toBe(false);

@@ -8,6 +8,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { flames } from '../kit.ts';
 import { ISO_PITCH } from '../core/isoCamera.ts';
+import { oneDraw } from './tiles.ts';
 import { finishNeeds } from '../models/finish.ts';
 import { fitsHouse, houseMaterial, housePattern, houseVertices } from './houseMaterial.ts';
 import { hasLean, hiddenIn, keepTriangles, leanLook, leanShadow, type Solid, solidOf } from '../models/leanTwin.ts';
@@ -54,10 +55,13 @@ export const LEAN_SUN = new THREE.Vector3(-14, 24 - 0.6, 10).normalize();
 /**
  * HOTEL 13 DEC: the tile size (units) of a LEAN batch (the Grand Hotel), whatever ROOM_CHUNK says. Measured (hotel/lobbyBudget.test.ts,
  * worst phone window): 0 = 97k triangles / 95 calls, 4 = 86k / 114, 6 = 89k / 102 (a 3 x 3 grid over the lobby), 8 = 91k / 107.
+ * 30 DEC: the tiles share ONE draw (tiles.ts), so small ones are free. Main pass, with the yard's tiles alike: 6 = 58.0k, 4 = 51.0k, 3 = 45.3k, 2 = 43.5k; 87 calls each.
  */
-export const LEAN_CHUNK = 6;
+export const LEAN_CHUNK = 2;
 /** A merged batch smaller than this many triangles stays one mesh even when chunked. */
 export const CHUNK_MIN_TRIS = 4000;
+/** The same for a lean batch, whose tiles share one draw. */
+export const LEAN_CHUNK_MIN_TRIS = 600;
 
 /** The meshes under root that may be merged. */
 export function staticMeshes(root: THREE.Object3D): THREE.Mesh[] {
@@ -65,7 +69,7 @@ export function staticMeshes(root: THREE.Object3D): THREE.Mesh[] {
   const found: THREE.Mesh[] = [];
   const walk = (o: THREE.Object3D): void => {
     if (o !== root && o.userData.dynamic) return;
-    if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh) && !keep.has(o) && !Array.isArray(o.material)) found.push(o);
+    if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh) && !(o instanceof THREE.SkinnedMesh) && !keep.has(o) && !Array.isArray(o.material)) found.push(o);
     for (const c of o.children) walk(c);
   };
   walk(root);
@@ -150,7 +154,7 @@ export const SHADOW_ONLY_LAYER = 1;
 
 /** Writes nothing even if a camera sees the layer. One per face side, so planes keep their two-sided shadow. */
 const proxyMats = new Map<THREE.Side, THREE.Material>();
-function proxyMaterial(side: THREE.Side): THREE.Material {
+export function proxyMaterial(side: THREE.Side): THREE.Material {
   let m = proxyMats.get(side);
   if (!m) proxyMats.set(side, (m = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side })));
   return m;
@@ -291,16 +295,15 @@ export function mergeInto(meshes: readonly THREE.Mesh[], into: THREE.Object3D, o
     // Only a big batch is split into tiles (a small one would cost draw calls and save little).
     const tris = g.geos.reduce((n, x) => n + (x.attributes.position as THREE.BufferAttribute).count / 3, 0);
     const parts = new Map<string, THREE.BufferGeometry[]>();
+    const oneCall = lean && !g.mat.transparent; // all tiles in one draw
     g.geos.forEach((x, i) => {
-      const t = tris >= CHUNK_MIN_TRIS ? g.tiles[i]! : '';
+      const t = tris >= (oneCall ? LEAN_CHUNK_MIN_TRIS : CHUNK_MIN_TRIS) ? g.tiles[i]! : '';
       let list = parts.get(t);
       if (!list) parts.set(t, (list = []));
       list.push(x);
     });
-    for (const geos of parts.values()) {
-      const merged = mergeGeometries(geos, false);
-      if (!merged) continue;
-      const mesh = new THREE.Mesh(merged, g.mat);
+    const pieces = [...parts.values()].map((geos) => mergeGeometries(geos, false)).filter((x) => x !== null);
+    for (const mesh of oneCall && pieces.length > 1 ? [oneDraw(pieces, g.mat)] : pieces.map((x) => new THREE.Mesh(x, g.mat))) {
       mesh.castShadow = g.cast && !(g.mat as THREE.MeshStandardMaterial).transparent;
       mesh.receiveShadow = g.receive;
       into.add(mesh);

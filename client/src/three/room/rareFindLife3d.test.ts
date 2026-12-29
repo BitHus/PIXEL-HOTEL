@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GATHER_S, gatherStep, livePose } from './rareFindLife3d.ts';
+import { GATHER_S, gatherStep, livePose, rollSpeed } from './rareFindLife3d.ts';
 
 describe('RF-A3 rare-find live parts: pose maths', () => {
   it('still = the rest pose; rise rings and glints hide while still', () => {
@@ -34,6 +34,18 @@ describe('RF-A3 rare-find live parts: pose maths', () => {
     expect(b.dy).toBeLessThanOrEqual(1.2);
     expect(b.scale).toBeLessThan(a.scale);
   });
+});
+
+it('a wheel gathers way and runs out in about two seconds, never past its speed, and stays where it stopped', () => {
+  let v = 0;
+  for (let t = 0; t < 2.5; t += 1 / 60) {
+    const n = rollSpeed(v, -1.5, 1 / 60);
+    expect(n <= v && n >= -1.5).toBe(true);
+    v = n;
+  }
+  expect(v).toBe(-1.5);
+  for (let t = 0; t < 2.5; t += 1 / 60) v = rollSpeed(v, 0, 1 / 60);
+  expect(v).toBe(0);
 });
 
 describe('MI-14 stage curtain drapes: gather follows the switch', () => {

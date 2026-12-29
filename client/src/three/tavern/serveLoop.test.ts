@@ -18,6 +18,8 @@ describe('spareTrayItem', () => {
     expect(spareTrayItem(4, state)).toBeNull();
     departing.order!.riddle = { clues: [], text: 'Mystery', answer: 'root_ale', seat: 0 };
     expect(spareTrayItem(1, state)).toBeNull();
+    departing.order!.riddle.guess = 'root_ale';
+    expect(spareTrayItem(1, state)).toBe('root_ale');
   });
 });
 

@@ -513,7 +513,9 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   // 72 -> 73 (OWN WORLDS, 23 Dec): GameState.worlds, empty (worlds.ts). The home land stays GameState.realm, untouched. One block (world_lock,
   // no seed): an older build would drop it and the worlds (OLD CLIENT GUARD, saveIds.test.ts).
   72: (state) => (isObject(state) && state.worlds === undefined ? { ...state, worlds: emptyWorlds() } : state),
-  // 84 -> 85 (THE RUGGED OUTFITS, 29 Dec): no shape change. 18 clothing ids and six look colours: an older build does not know them. Nothing is taken or
+  // 84 -> 85 (THE COLOUR SETS, 29 Dec): no shape change. 36 furniture types (smithy_*, sea_*, lord_*, lamps_*, wizard_*, ruin_*): an older build
+  // would drop them (OLD CLIENT GUARD, saveIds.test.ts). Nothing is given on load.
+  // Same version: + THE RUGGED OUTFITS, no shape change either. 18 clothing ids and six look colours: an older build does not know them. Nothing is taken or
   // put on; what the save already earned comes with the next catch, crypt run or order served (hats.ts).
   84: (state) => state,
   // 83 -> 84 (THE OLD BAKEHOUSE, 28 Dec): no shape change. Eight furniture types (bakehouse_*): an older build would drop them (OLD CLIENT GUARD,

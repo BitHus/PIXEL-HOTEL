@@ -19,6 +19,13 @@ export interface RoomsView {
 
 export const ROOMS_EMPTY = EMPTY_LINES.rooms;
 
+/** Keep Go visits by player name when an open door and a resident share a name. */
+export function residentForGo(all: readonly RoomRow[], doors: readonly OpenDoor[], query: string): string | undefined {
+  const q = query.trim().toLowerCase();
+  if (!q || doors.some(r => r.name.toLowerCase() === q)) return;
+  return all.find(r => r.name.toLowerCase() === q || r.owner.toLowerCase() === q)?.id;
+}
+
 /** Searches by room or resident (case, spaces ignored at the ends); the order stays the ladder of the data (cheap first). `all` is empty until the town's code is in. */
 export function roomsView(all: readonly RoomRow[], query: string): RoomsView {
   const q = query.trim().toLowerCase();

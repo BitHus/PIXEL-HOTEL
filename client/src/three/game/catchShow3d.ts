@@ -59,9 +59,10 @@ const pal = (n: string | undefined, fallback: PaletteName): PaletteName => (n &&
 export function buildFish3d(id: string, colors: readonly string[], bold = false): THREE.Group {
   const g = new THREE.Group();
   const fallback = { d: paletteColor(pal(colors[1], 'steel')), m: paletteColor(pal(colors[0], 'silver')), l: CHARM.cream };
-  const { parts, roll } = withCharmDetail(0.5, () => fishCharmParts(id, fallback, bold));
+  const { parts, roll } = withCharmDetail(0.5, () => fishCharmParts(id, fallback, bold, true));
   const inner = new THREE.Group();
   for (const p of parts) {
+    evenSides(p.geo);
     const m = new THREE.Mesh(p.geo, fishMat(p.c, p.flat ?? false, p.geo.hasAttribute('color')));
     if (p.p) m.position.set(...p.p);
     if (p.r) m.rotation.set(...p.r);
@@ -72,6 +73,20 @@ export function buildFish3d(id: string, colors: readonly string[], bold = false)
   inner.scale.setScalar(0.72); // the charm is about 2 units long; the old showcase fish was about 1.4
   g.add(inner);
   return g;
+}
+/** 29 DEC (owner: another colour on each side). The paint is the same left and right, the light was not: a flank and its flat fins look straight
+ *  at the sun or straight away from it. Every normal leans to the fish's own back (the plane between its sides), so the flanks get nearly the
+ *  same light while back and belly keep their shape. */
+export const SIDE_K = 0.26;
+export function evenSides(geo: THREE.BufferGeometry): void {
+  const n = geo.getAttribute('normal');
+  if (!n) return;
+  const v = new THREE.Vector3();
+  for (let i = 0; i < n.count; i++) {
+    v.fromBufferAttribute(n, i);
+    v.set(v.x * 0.7, v.y * 0.6 + 0.7, v.z * SIDE_K).normalize();
+    n.setXYZ(i, v.x, v.y, v.z);
+  }
 }
 const fishMats = new Map<string, THREE.Material>();
 function fishMat(c: string, flat: boolean, vertexColors: boolean): THREE.Material {

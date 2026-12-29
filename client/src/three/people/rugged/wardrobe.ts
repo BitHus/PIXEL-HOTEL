@@ -15,7 +15,7 @@ import * as batch1 from './batch1.ts';
 import { HEAD_BOTTOM, headFrontZ } from '../blocky/proportions.ts';
 import { curve } from '../blocky/shapes.ts';
 import type { DetailName } from './detail.ts';
-import { PI, TAU, M, HIDE, HIDE_DARK, ROPE, IRON, BRASS, SOOT, tint, rnd, folds, mend, foldMend, buckle, type Point, cordGeo, rope, girdle, sleeves, openBody, front, skirts, rolls, rivets, backCloth, shoulders, armCloth, pauldron, bracers, tintRings, ruff, pouch, coil, knot } from './kit.ts';
+import { PI, TAU, M, HIDE, HIDE_DARK, ROPE, IRON, BRASS, SOOT, WHEAT, tint, rnd, folds, mend, foldMend, buckle, type Point, cordGeo, rope, girdle, sleeves, openBody, front, skirts, rolls, rivets, backCloth, shoulders, armCloth, pauldron, bracers, tintRings, ruff, pouch, coil, knot } from './kit.ts';
 
 type F = BlockyBuilder;
 
@@ -25,9 +25,9 @@ const tops: Record<string, (f: F, L: Look) => void> = {
   roadworn_jerkin: (f, L) => {
     const h = f.P.torsoH;
     const T = L.topColor;
-    const r = sleeves(f, 'cream', { tex: 'linen', skin: L.skin[1], end: 0.84, puff: 0.03, gather: true });
+    const r = tintRings(f, WHEAT, () => sleeves(f, 'cream', { tex: 'linen', skin: L.skin[1], end: 0.84, puff: 0.03, gather: true }));
     bracers(f, r, HIDE, -f.P.upper - f.P.fore * 0.53, -f.P.upper - f.P.fore * 0.82, false);
-    const s = front(f, 'cream', 'linen', 0.05, 1.05);
+    const s = tintRings(f, WHEAT, () => front(f, 'cream', 'linen', 0.05, 1.05));
     const o = openBody(f, T[1], { tex: 'leather', hem: 'strap', grow: 0.016, low: -0.01, gaps: [0.95, 0.8, 0.52, 0.2, 0.03, 0.03], lining: HIDE_DARK });
     // laces over the open throat
     for (let i = 0; i < 3; i++) for (const d of [-1, 1]) {

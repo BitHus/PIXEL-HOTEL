@@ -12,8 +12,10 @@ const RINGS = 4;
 /** READABLE BOSSES 23 Dec: over the floor slabs, and plain red: the old orange glow was lost on a floor lit by fire. */
 const LIFT = { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -40 } as const;
 
+type Arena = DungeonRun['map']['rooms'][number];
 interface Debris {
   obj: THREE.Object3D;
+  arena?: Arena;
   y0: number;
   vx: number;
   vz: number;
@@ -25,10 +27,17 @@ interface Debris {
 const restBox = new THREE.Box3();
 /** OPEN VISUALS 18 Dec: a settled piece lies ON the floor (its pivot is the joint, so a pivot at floor height left a pauldron half
  *  sunk through the tiles): lift or lower it so its lowest point sits just above the floor. */
-function restOnFloor(o: THREE.Object3D): void {
+function restOnFloor(o: THREE.Object3D, arena?: Arena): void {
+  // Cloth loses its hanging shape on landing. Compress only the axis now pointing up.
+  if (o.userData.cloth) o.scale[o.userData.lies === 'z' ? 'z' : 'y'] = 0.1;
   o.updateMatrixWorld(true);
   restBox.setFromObject(o);
   if (Number.isFinite(restBox.min.y)) o.position.y += DEBRIS_REST_Y - restBox.min.y;
+  if (arena) {
+    // Keep the entire fallen piece inside the arena, including the ends of the rags.
+    o.position.x += THREE.MathUtils.clamp(0, arena.x - restBox.min.x, arena.x + arena.w - restBox.max.x);
+    o.position.z += THREE.MathUtils.clamp(0, arena.y - restBox.min.z, arena.y + arena.h - restBox.max.z);
+  }
 }
 /** 24 Dec: how a tumbled piece comes to lie: square to the floor, or (a hoop: userData.lies = its axis) flat, with what hangs on it flat too. */
 function layDown(o: THREE.Object3D): void {
@@ -124,7 +133,7 @@ export class Boss3d {
   }
 
   /** 'boss_phase': the pieces fall off his model (copies tumble down; the joints are hidden by update). */
-  drop(model: THREE.Object3D | null, pieces: readonly string[], reduced: boolean): void {
+  drop(model: THREE.Object3D | null, pieces: readonly string[], reduced: boolean, arena?: Arena): void {
     if (!model) return;
     model.updateWorldMatrix(true, true);
     pieces.forEach((piece, i) => {
@@ -145,6 +154,7 @@ export class Boss3d {
       const skin = joint.children.find((c) => c instanceof THREE.SkinnedMesh);
       if (!skin) add(joint, copy);
       copy.userData.lies = joint.userData.lies;
+      copy.userData.cloth = skin?.name === 'cloak' || skin?.name === 'rags';
       if (skin) bakeSkin(skin, model.rotation.y, copy);
       else joint.matrixWorld.decompose(copy.position, copy.quaternion, copy.scale);
       this.group.add(copy);
@@ -152,11 +162,12 @@ export class Boss3d {
       // OPEN VISUALS 18 Dec: a piece thrown backwards landed behind him, hidden by his own body and cloak; they now always fall toward
       // the camera side (+z), still left or right by where they sat.
       const d: Debris = { obj: copy, y0: copy.position.y, vx: Math.sin(out) * 0.9, vz: Math.abs(Math.cos(out)) * 0.9 + 0.25, spin: new THREE.Vector3(3 + i, 2 - i, 4), age: 0, done: false };
+      if (skin && arena) d.arena = arena;
       if (reduced) {
         copy.position.set(copy.position.x + d.vx * 0.4, 0.06, copy.position.z + d.vz * 0.4);
         copy.rotation.set(0, copy.rotation.y, 0);
         if (copy.userData.lies) layDown(copy);
-        restOnFloor(copy);
+        restOnFloor(copy, d.arena);
         d.done = true;
       }
       this.debris.push(d);
@@ -209,7 +220,7 @@ export class Boss3d {
         d.done = true;
         // It settles flat-ish on the floor.
         layDown(d.obj);
-        restOnFloor(d.obj);
+        restOnFloor(d.obj, d.arena);
       }
     }
   }

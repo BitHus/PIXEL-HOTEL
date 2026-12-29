@@ -1,6 +1,7 @@
 // DEV ONLY (client/three-shots.html): one dressed doll in a pose, seen from any side, as a picture with a see-through ground. Which body: ?doll=D|E.
 //   window.__shots.dollShot({ look, pose, yaw, size }) -> a data URL; dollCost(look) -> triangles, draw calls.
 import * as THREE from 'three';
+import { SHADOW_ONLY_LAYER } from '../room/mergeStatic.ts';
 import { guestLook, type PaletteName } from '@pixel-hotel/shared';
 import { Character, type Look } from '../character.ts';
 import { blockyFigureOf } from '../people/blocky/figure.ts';
@@ -49,6 +50,7 @@ export async function dollShot(o: DollShot): Promise<string> {
   const sun = new THREE.DirectionalLight('#fff6ea', 2.6);
   sun.position.set(-3, 5, 4);
   sun.castShadow = true;
+  sun.shadow.camera.layers.enable(SHADOW_ONLY_LAYER); // the dolls' light shadow twins (people/blocky/dollShadow.ts)
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.radius = 5;
   sun.shadow.normalBias = 0.01;

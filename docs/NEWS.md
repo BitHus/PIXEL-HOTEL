@@ -1,3 +1,10 @@
+- The rod offer no longer shifts your bar, the Watcher's cloak falls flat, and the new label no longer covers big stack numbers.
+- Eight fixes: serving after a riddle, cellar batches, hybrid rarity, stall search, Moon hall, park mining speed, carnival score, day/night label.
+- 30 Dec (local). A new doll with richer clothes. Five outfits (Long Road, Tidewatch, Sellsword, High Feast, Market Day): some pieces are for sale at Sela, others you earn by fishing, fighting and serving. A new tavern keeper starts in warm rust and walnut clothes.
+- 30 Dec (local). Six new furniture sets of six to make in the Workshop: smithy, sea, lord, lamps, wizard and ruins.
+- 29 Dec. Ten weapons to forge and fight with; rare ones look rare. Rare things have a coloured frame in the bag.
+- 29 Dec. New furniture collections, a new guardian in the crypt, and changes to the mine and fishing.
+- 29 Dec. On a PC every Workshop tab can be clicked again. In the crypt your weapons stay where you put them on the bar.
 - 28 Dec (local). A very old save with an unfinished mine visit opens the mine and the crypt again, with everything you carried kept. Closing the game keeps your last steps in the mine, and a saved run no longer attacks by itself. At the darts, one key press throws one dart and the bar shows its power.
 - 28 Dec (local). In the crypt two shooters no longer wait in one group, the Ink Spirit no longer darts along a wall, the Biting Book only snaps twice from nearby, and both pay like the foe they replace. The Fire dragon now asks 1000 orders and the Sky serpent 10 Bone Kings.
 - 28 Dec (live, build d135d5aeb). A new cocker dog. Three showpieces to look at under Book > Trophies. Every block tree shows the block it grows.

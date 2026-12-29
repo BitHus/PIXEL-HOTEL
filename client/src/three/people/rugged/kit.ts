@@ -20,6 +20,8 @@ export const HIDE = '#7a4a2b';
 export const HIDE_DARK = '#4f301f';
 export const HIDE_RED = '#74352a';
 export const LINEN = '#d9cdb2';
+/** Unbleached linen: white sleeves looked pale and cold in the candlelit tavern, and the roadworn jerkin is what everybody starts in. */
+export const WHEAT = '#e6c49a';
 export const ROPE = '#c9a873';
 export const IRON = '#9aa3b2';
 export const BRASS = '#d9a441';
@@ -341,8 +343,8 @@ export const bracers = (f: F, r: Record<'L' | 'R', Ring[]>, hex: string, y0: num
   }
 };
 /** Draws in a shade and gives the rings back. */
-export function tintRings(f: F, hex: string, draw: () => Ring[]): Ring[] {
-  let r: Ring[] = [];
+export function tintRings<T>(f: F, hex: string, draw: () => T): T {
+  let r!: T;
   tint(f, hex, () => { r = draw(); });
   return r;
 }

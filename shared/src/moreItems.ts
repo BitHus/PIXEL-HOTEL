@@ -124,9 +124,19 @@ export const ALCHEMY_PIECES: readonly string[] = ['alchemy_mortar', 'alchemy_fla
  *  the Workshop for planks, cloth, red dye and your own bars; the high seat opens with the other seven. Never for sale, never by chance. */
 export const PARLOUR_PIECES: readonly string[] = ['parlour_stool', 'parlour_chair', 'parlour_rug', 'parlour_bench', 'parlour_table', 'parlour_settle', 'parlour_candelabrum', 'parlour_high_seat'];
 
+/** THE COLOUR SETS (29 Dec, the owner chose the shapes): six sets of six (shared/data/furniture/colourSets.json + recipesColourSets.json; client: one
+ *  file per set, models/showpieces.ts). Three or four everyday things, a rare one, a very rare one, and a showpiece that opens with the other five.
+ *  Lamps, crystal and forge can be lit and put out; the crank, the ship's wheel and the ship can be set going. Never for sale, never by chance. */
+export const SMITHY_PIECES: readonly string[] = ['smithy_coal', 'smithy_tools', 'smithy_tub', 'smithy_bellows', 'smithy_grindstone', 'smithy_forge'];
+export const SEA_PIECES: readonly string[] = ['sea_crabs', 'sea_shell', 'sea_chest', 'sea_lantern', 'sea_wheel', 'sea_ship'];
+export const LORD_PIECES: readonly string[] = ['lord_roast', 'lord_fruit', 'lord_wine', 'lord_goblet', 'lord_candles', 'lord_crown'];
+export const LAMPS_PIECES: readonly string[] = ['lamps_dish', 'lamps_candles', 'lamps_red', 'lamps_blue', 'lamps_brazier', 'lamps_post'];
+export const WIZARD_PIECES: readonly string[] = ['wizard_books', 'wizard_vials', 'wizard_glass', 'wizard_still', 'wizard_orb', 'wizard_staff'];
+export const RUIN_PIECES: readonly string[] = ['ruin_column', 'ruin_wall', 'ruin_drums', 'ruin_urn', 'ruin_knight', 'ruin_crystal'];
+
 /** A set of furniture made from orders at the Workshop (Recipe.station 'order'). */
 export interface ItemSet {
-  id: 'bakehouse' | 'lodge' | 'armoury' | 'alchemy' | 'parlour';
+  id: 'bakehouse' | 'lodge' | 'armoury' | 'alchemy' | 'parlour' | 'smithy' | 'sea' | 'lord' | 'lamps' | 'wizard' | 'ruin';
   name: string;
   /** One line over its orders. */
   text: string;
@@ -141,6 +151,12 @@ export const ITEM_SETS: readonly ItemSet[] = [
   { id: 'armoury', name: 'The Old Armoury', text: 'Worn arms for the wall, for bars from your own forge.', source: 'Order at the Workshop', pieces: ARMOURY_PIECES },
   { id: 'alchemy', name: "The Alchemist's Corner", text: 'Strange things for a dark shelf, from garden, mine and crypt.', source: 'Order at the Workshop', pieces: ALCHEMY_PIECES },
   { id: 'parlour', name: 'The Velvet Parlour', text: 'Dark oak, rich velvet and gilt, for cloth, dye and bars from your own forge.', source: 'Order at the Workshop', pieces: PARLOUR_PIECES },
+  { id: 'smithy', name: 'The Village Smithy', text: 'Red brick, green oak and a hot fire, for coal, stone and your own bars.', source: 'Order at the Workshop', pieces: SMITHY_PIECES },
+  { id: 'sea', name: "The Seafarer's Cabin", text: 'Off an old ship, for driftwood, shells and what the water gives.', source: 'Order at the Workshop', pieces: SEA_PIECES },
+  { id: 'lord', name: "The Lord's Table", text: 'A feast laid out for show, for your harvest, silver and gold.', source: 'Order at the Workshop', pieces: LORD_PIECES },
+  { id: 'lamps', name: "The Lamplighter's Shed", text: 'Candles and coloured glass for dark corners. Tap one to light it or put it out.', source: 'Order at the Workshop', pieces: LAMPS_PIECES },
+  { id: 'wizard', name: "The Wizard's Study", text: 'Books, bottles and things that glow, for crystal, glass and dye.', source: 'Order at the Workshop', pieces: WIZARD_PIECES },
+  { id: 'ruin', name: 'The Old Ruins', text: 'Mossy stone from a place nobody remembers, for stone and a little green.', source: 'Order at the Workshop', pieces: RUIN_PIECES },
 ];
 const SET_OF = new Map(ITEM_SETS.flatMap((s) => s.pieces.map((id) => [id, s] as const)));
 /** The set a piece belongs to. */

@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { applyChange, createNewPlayer, squareFestivalAt, squareGrid, squareScene, toSaveText, saveKey } from '@pixel-hotel/shared';
 import { LocalGameAPI } from '../../api/localGameAPI.ts';
 import { memoryStorage } from '../../api/saveStorage.ts';
+import { inNoPass } from '../people/blocky/dollShadow.ts';
 import { buildStalls } from './stalls3d.ts';
 import { createDogCorner } from '../dog/dogCorner3d.ts';
 import { buildSquareLife } from './squareLife3d.ts';
@@ -20,9 +21,10 @@ import { bigRoadIds, lineCells, roadCells, squareRoom, TAPSTRAAT } from '@pixel-
 import { spanZoomFloor } from '../core/isoCamera.ts';
 import { squareZoomSpan } from '../outdoors/arrivalView.ts';
 
-const drawn = (o: THREE.Object3D): o is THREE.Mesh => (o as THREE.Mesh).isMesh && ((o as THREE.Mesh).material as THREE.Material).visible !== false;
+const drawn = (o: THREE.Object3D): o is THREE.Mesh => (o as THREE.Mesh).isMesh && !inNoPass(o) && ((o as THREE.Mesh).material as THREE.Material).visible !== false;
 /** SQ3: the renderer skips an object that (or whose parent) is hidden (the tight box cull, the near / far switch). */
 function shown(o: THREE.Object3D): boolean {
+  if (inNoPass(o)) return false;
   for (let x: THREE.Object3D | null = o; x; x = x.parent) if (!x.visible) return false;
   return true;
 }
@@ -49,7 +51,7 @@ function trisOf(m: THREE.Mesh, f?: THREE.Frustum): number {
 function triangles(root: THREE.Object3D): number {
   let n = 0;
   root.traverseVisible((o) => {
-    if ((o as THREE.Mesh).isMesh) n += trisOf(o as THREE.Mesh);
+    if ((o as THREE.Mesh).isMesh && !inNoPass(o)) n += trisOf(o as THREE.Mesh);
   });
   return Math.round(n);
 }

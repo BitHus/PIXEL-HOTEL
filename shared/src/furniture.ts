@@ -45,6 +45,7 @@ import hearthSupperFurnitureData from '../data/furniture/hearthSupper.json';
 import bakehouseFurnitureData from '../data/furniture/bakehouse.json';
 import rackSetFurnitureData from '../data/furniture/rackSets.json';
 import parlourFurnitureData from '../data/furniture/parlour.json';
+import colourSetFurnitureData from '../data/furniture/colourSets.json';
 import { APPROACH_REACH_PX, BUILD_CELL, CASHIER_BEHIND_PX, CASK_SLOTS, CELLAR_RACK_MAX_BY_LEVEL, PLACE_FREE_GAP, WALL_WINDOWS_FREE_BACK,
   STAFF_ZONE_DEPTH_PX,
   STAFF_ZONE_SIDE_PX, SNAP, WALL_BAND } from './config.ts';
@@ -107,6 +108,8 @@ export const FURNITURE_TYPES = [
   ...(rackSetFurnitureData as FurnitureType[]),
   // THE VELVET PARLOUR: the rich red set, 8 pieces, only from Workshop orders (recipesParlour.json; client models/parlour.ts).
   ...(parlourFurnitureData as FurnitureType[]),
+  // THE COLOUR SETS: smithy, sea, lord's table, lamps, wizard, ruins: 36 pieces, only from Workshop orders (recipesColourSets.json; client models/showpieces.ts).
+  ...(colourSetFurnitureData as FurnitureType[]),
 ];
 
 const TYPES_BY_ID = new Map(FURNITURE_TYPES.map((t) => [t.id, t]));

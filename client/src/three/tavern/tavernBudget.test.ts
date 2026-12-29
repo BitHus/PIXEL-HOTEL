@@ -12,9 +12,10 @@ import { KitchenDishes3d } from './kitchenDishes3d.ts';
 import { STASH_SLOTS, createNewPlayer, getRoomShape, OPENING_BEFORE_22DEC, TAVERN_FULL_ITEMS, type GameState, DRINK_TYPES, kitchenZone, tavernSeats, FOOD_TYPES, GUEST_MAX, TIER_DRINK_TYPES, type Guest, type MaterialId, type Mess } from '@pixel-hotel/shared';
 import { SHADOW_ONLY_LAYER } from '../room/mergeStatic.ts';
 import { frustumOf, windowCamera } from '../square/squareQuadrants.ts';
+import { fullestDoll, heaviestGuest, HELD_CALLS, startDoll, PARTITION_DRAWS } from '../people/blocky/dollCost.ts';
 import { RoomBatch } from '../room/roomBatch.ts';
 import { RoomView3d } from '../room/roomView.ts';
-import { landTris } from '../yard/landTris.ts';
+import { trisInView } from '../room/tiles.ts';
 import { StationWork3d } from '../room/stationWork3d.ts';
 import { bakedCarryModel, carryModel, drawCalls, fillTray, setCarryEmpty, waiterTray } from './carryModels3d.ts';
 import { LivingTables3d } from './livingTables3d.ts';
@@ -29,8 +30,8 @@ const CALLS_MAX = 120;
 /** DRAW1 22 DEC: what the one-batch room reached at the peak (was 119-120); room for new looks, never back to the cap by accident. */
 const CALLS_GUARD = 80;
 const TRIS_MAX = 90_000;
-/** Measured per person in the browser (412 x 915, 10 Dec): a doll = 2 skinned meshes, ~1,200 triangles, main + shadow pass. Rounded up. */
-const PERSON = { calls: 5, tris: 2_500 };
+/** A guest with something in the hand, main + shadow pass, rounded up from the heaviest of 200 (people/blocky/dollCost.ts; checked below). The player is counted apart. */
+const PERSON = { calls: 5, tris: 2_250 };
 /**
  * OPEN (TAVPERF 10 Dec): the THEORETICAL full house (every seat eating + a leftover at every seat + a full tray, the worst camera window,
  * every caster in the shadow pass) is about 99k triangles; the played peaks measure under 90k (NOTES TAVPERF). Until the room itself gets
@@ -186,10 +187,10 @@ describe('TAVPERF the tavern stays inside the phone budget', () => {
           let mainTris = 0;
           for (const m of meshes) {
             if (m.frustumCulled && !f.intersectsObject(m)) continue;
-            const parts = partsOf(m)?.filter((p) => f.intersectsObject(p.src));
-            if (parts?.length === 0) continue;
+            const t = (m as THREE.BatchedMesh).isBatchedMesh ? trisInView(m as THREE.BatchedMesh, f) : trisOf(m); // a batch leaves out its pieces outside the view
+            if (t === 0) continue;
             main++;
-            mainTris += parts ? parts.reduce((k, p) => k + p.tris, 0) : m.name === 'yardLand' ? landTris(m as THREE.BatchedMesh, f) : trisOf(m);
+            mainTris += t;
           }
           worst = { main: Math.max(worst.main, main), mainTris: Math.max(worst.mainTris, mainTris) };
         }
@@ -214,12 +215,18 @@ describe('TAVPERF the tavern stays inside the phone budget', () => {
     const jar = cost(moments.parts.jar);
     expect(jar.calls).toBeLessThanOrEqual(2);
     const things = { calls: extra.calls - all.calls + roomCost.calls + jar.calls, tris: extra.tris - all.tris + roomCost.tris + jar.tris };
-    const people = n + 1; // every guest + the player
-    const calls = things.calls + people * PERSON.calls + LIVE.calls;
-    const tris = things.tris + people * PERSON.tris + LIVE.tris;
+    const heavy = heaviestGuest();
+    expect(heavy.body + heavy.shadow, 'a guest').toBeLessThanOrEqual(PERSON.tris);
+    expect(heavy.calls + HELD_CALLS).toBeLessThanOrEqual(PERSON.calls);
+    // The player's REAL doll (30 Dec), in the fullest outfit, and drawn again behind the partition (the start tavern has no cask rack).
+    const [start, full] = [startDoll(), fullestDoll()];
+    const rest = things.tris + n * PERSON.tris + LIVE.tris;
+    const calls = things.calls + n * PERSON.calls + LIVE.calls + full.calls + HELD_CALLS + PARTITION_DRAWS;
+    const tris = rest + full.body * (1 + PARTITION_DRAWS) + full.shadow;
     console.log(
       `tavern peak: room ${roomCost.main} + ${roomCost.shadow} calls / ${roomCost.tris} tris; tables + tray + tip jar ${things.calls - roomCost.calls} calls / ${things.tris - roomCost.tris} tris; ` +
-        `people ${people} x ${PERSON.calls} / ${PERSON.tris}; live ${LIVE.calls} / ${LIVE.tris}; whole ${calls} calls, ${tris} triangles`,
+        `guests ${n} x ${PERSON.tris} (heaviest ${heavy.body} + ${heavy.shadow}); live ${LIVE.calls} / ${LIVE.tris}; ` +
+        `whole with the start doll (${start.body} + ${start.shadow}) ${rest + start.body + start.shadow}, the fullest (${full.body} + ${full.shadow}) ${rest + full.body + full.shadow}, the fullest behind the partition ${tris}; ${calls} calls`,
     );
     expect(calls).toBeLessThanOrEqual(CALLS_GUARD);
     expect(CALLS_GUARD).toBeLessThanOrEqual(CALLS_MAX);

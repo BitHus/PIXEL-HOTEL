@@ -33,7 +33,7 @@ await run(async () => {
   const now = await shotsPage();
   const fresh = await shots(now);
   if (now.errors.length) console.log('page errors:', now.errors.slice(0, 3));
-  const old = flags.old === 'none' ? null : await shots(await shotsPage(oldTree(flags.old ?? '257e5b2e4')));
+  const old = flags.old === 'none' ? null : await shots(await shotsPage(oldTree(flags.old ?? '9162181a1')));
   const bits = [];
   const N = views.length;
   const row = (r, x0, y0) => r.forEach((b, i) => bits.push({ input: b, left: x0 + i * S, top: y0 + (i > N ? (S - 200) / 2 : 0) }));

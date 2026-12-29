@@ -2,6 +2,8 @@
 // avatar, geometry baked once per look and shared. It walks paths made by the shared nav rules (world px), idles, sits, lies,
 // carries the tray and plays gestures (wave, cheer, eat, drink); the face blinks and shows a mood.
 // Public API kept: walk, sit, face, stop, walking, update, pos, root, seated, speed. Added: lie, carry, gesture, setMood, hold, setLook.
+import { fadeMesh } from './people/ghostMats.ts';
+import { castLight } from './people/blocky/dollShadow.ts';
 import { dropReached } from './people/gait.ts';
 import * as THREE from 'three';
 import { blinkClosed, type Point } from '@pixel-hotel/shared';
@@ -185,6 +187,7 @@ export class Character {
   /** Swaps the whole look (clothes, colours); pose and place stay. */
   setLook(look: Look, soon = false): void {
     this.look = look;
+    const faded = !!this.mesh?.userData.ghostOrig; // see-through while the connection is away (people/ghostMats.ts): it stays so in new clothes
     this.disposeMesh();
     const later = soon && BLOCKY_CHARACTERS && !!BLOCKY.detail && !blockyFigureReady(look);
     const acq = later ? { ...blockyStandIn(), release: () => {} } : BLOCKY_CHARACTERS ? acquireBlockyFigure(look) : null;
@@ -193,6 +196,8 @@ export class Character {
     const { mesh, bones } = BLOCKY_CHARACTERS ? blockySkinnedFigure(geo, mats) : skinnedFigure(geo, mats);
     this.mesh = mesh;
     this.bones = bones;
+    if (BLOCKY_CHARACTERS && !later) castLight(mesh);
+    if (faded) fadeMesh(mesh, true);
     this.root.add(mesh);
     for (const [name, group] of this.sockets) this.placeSocket(name, group);
     const held = this.heldId;
@@ -204,9 +209,12 @@ export class Character {
     this.releaseFigure = buildSoon(() => {
       const made = acquireBlockyFigure(look);
       this.releaseFigure = made.release;
+      const away = !!mesh.userData.ghostOrig; // it was faded while it waited: its real materials take over and fade too
+      if (away) fadeMesh(mesh, false);
       mesh.geometry = made.geo;
       mesh.material = made.mats.length === 1 ? made.mats[0]! : made.mats;
-      delete mesh.userData.ghostOrig; // a doll faded while it waited (online/remoteAvatars3d.ts) has its own materials now
+      if (mesh.castShadow) castLight(mesh);
+      if (away) fadeMesh(mesh, true);
     });
   }
 

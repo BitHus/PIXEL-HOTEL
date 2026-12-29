@@ -7,7 +7,7 @@ import {
   BUILD_CELL,
   DISPLAY_NAME_MAX,
   PALETTE,
-  START_LOOK,
+  MAKER_LOOK,
   borderRects,
   cleanDisplayName,
   createRoom,
@@ -69,7 +69,7 @@ function roundBtn(text: string, label: string, on: () => void): HTMLButtonElemen
 /** The whole new-game setup on the 3D page: the character (the hotel shape is the default, picked later in the suite). */
 export function runCharMaker3d(parent: HTMLElement, closed?: AbortSignal): Promise<NewPlayerChoice> {
   return new Promise((resolve) => {
-    let look: AvatarLook = { ...START_LOOK, top: 'roadworn_jerkin', shirt: 4, bottoms: 'roadworn_trousers', legs: 22 }; // oak and slate
+    let look: AvatarLook = { ...MAKER_LOOK };
     const root = el('div', 'cm3d');
     root.setAttribute('role', 'dialog');
     root.setAttribute('aria-label', 'Make your character');

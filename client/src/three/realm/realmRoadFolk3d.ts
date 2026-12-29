@@ -10,6 +10,7 @@
 // test; Low quality draws nobody; reduced motion = walkers stand at whole steps of the road, the folk stand still.
 // Behind REALM_LIFE_ENABLED or `?life=1` (client/src/api/lifeFlags.ts). Draw only: no rule, no save, no money.
 import * as THREE from 'three';
+import { inNoPass } from '../people/blocky/dollShadow.ts';
 import { AWAY_ORDERS_MAX, guestLimitOf, guestLook, NPC_LINES, REALM_CHUNK, type RealmGrid, realmRoadWorld, type TavernView } from '@pixel-hotel/shared';
 import { lifeFlags } from '../../api/lifeFlags.ts';
 import { Character, type Look } from '../character.ts';
@@ -349,7 +350,7 @@ export class RealmRoadFolk3d {
     for (const c of this.chars.values())
       c.root.traverse((o) => {
         const mesh = o as THREE.Mesh;
-        if (!mesh.isMesh || !mesh.visible) return;
+        if (!mesh.isMesh || !mesh.visible || inNoPass(mesh)) return;
         const g = mesh.geometry;
         const n = (g.index ? g.index.count : g.getAttribute('position').count) / 3;
         if (n <= 0) return;

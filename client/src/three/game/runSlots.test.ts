@@ -1,26 +1,57 @@
 import { describe, expect, it } from 'vitest';
-import { RUN_FOOD, RUN_POTION, runSlots } from './runSlots.ts';
+import { RUN_FOOD, RUN_POTION, runExtras, runSlots } from './runSlots.ts';
 
-const tool = (id: string): boolean => id.endsWith('_t');
-const need = { pickaxe: 'pick_t', weapon: 'sword_t' };
+const slotOf = (id: string): string | null => /^(pickaxe|weapon|rod|axe|shovel)/.exec(id)?.[1] ?? null;
+const need = { pickaxe: 'pickaxe', weapon: 'weapon' };
+const both = [RUN_POTION, RUN_FOOD];
 
 describe('the bar in a run', () => {
   it('keeps your slots and fills the free ones', () => {
-    expect(runSlots(['dirt', null, 'pick_t', null, null, null], need, 'crypt', tool)).toEqual(['dirt', 'sword_t', 'pick_t', RUN_POTION, RUN_FOOD, null]);
+    expect(runSlots(['dirt', null, 'pickaxe', null, null, null], need, 'crypt', slotOf, both)).toEqual(['dirt', 'weapon', 'pickaxe', RUN_POTION, RUN_FOOD, null]);
   });
 
-  it('the mine has no lunch box', () => {
-    expect(runSlots([null, null, null, null, null, null], need, 'mine', tool)).toEqual(['pick_t', 'sword_t', RUN_POTION, null, null, null]);
+  it('the mine adds a pickaxe, the crypt does not (it has no use there)', () => {
+    const bare = [null, null, null, null, null, null];
+    expect(runSlots(bare, need, 'mine', slotOf, [RUN_POTION])).toEqual(['pickaxe', 'weapon', RUN_POTION, null, null, null]);
+    expect(runSlots(bare, need, 'crypt', slotOf)).toEqual(['weapon', null, null, null, null, null]);
   });
 
   it('a full bar gives up what has no use there, last first, tools as the last', () => {
-    expect(runSlots(['axe_t', 'dirt', 'stone', 'seed', 'rod_t', 'chair'], need, 'crypt', tool)).toEqual(['axe_t', RUN_FOOD, RUN_POTION, 'sword_t', 'rod_t', 'pick_t']);
-    expect(runSlots(['axe_t', 'rod_t', 'shovel_t', 'pick_t', 'a', 'b'], need, 'crypt', tool)).toEqual(['axe_t', 'rod_t', RUN_FOOD, 'pick_t', RUN_POTION, 'sword_t']);
+    expect(runSlots(['axe', 'dirt', 'stone', 'seed', 'rod', 'chair'], need, 'crypt', slotOf, both)).toEqual(['axe', 'dirt', RUN_FOOD, RUN_POTION, 'rod', 'weapon']);
+    expect(runSlots(['axe', 'rod', 'shovel', 'pickaxe', 'a', 'b'], need, 'mine', slotOf, [RUN_POTION])).toEqual(['axe', 'rod', 'shovel', 'pickaxe', RUN_POTION, 'weapon']);
+  });
+
+  it('every weapon on the bar stays in its slot, whichever one you hold', () => {
+    const own = ['ice', 'weapon_spear', 'weapon_axe', 'weapon_mace', 'weapon_sword', null];
+    for (const held of own.slice(1, 5)) {
+      for (const place of ['crypt', 'mine'] as const) {
+        const bar = runSlots(own, { pickaxe: 'pickaxe', weapon: held! }, place, slotOf, both);
+        expect(bar.slice(1, 5)).toEqual(own.slice(1, 5));
+        expect(bar).toEqual(runSlots(own, need, place, slotOf, both));
+      }
+    }
+    const six = ['weapon_1', 'weapon_2', 'weapon_3', 'weapon_4', 'weapon_5', 'weapon_6'];
+    expect(runSlots(six, need, 'crypt', slotOf, both)).toEqual(six);
+  });
+
+  it('a bar full of weapons still gets a pickaxe in the mine', () => {
+    const six = ['weapon_1', 'weapon_2', 'weapon_3', 'weapon_4', 'weapon_5', 'weapon_6'];
+    expect(runSlots(six, need, 'mine', slotOf, both)).toEqual([...six.slice(0, 5), 'pickaxe']);
+  });
+
+  it('an empty lunch box or potion takes no slot; one you drank up keeps its own until the end', () => {
+    expect(runExtras(null, { place: 'crypt', potions: 0, food: 0 })).toEqual([]);
+    const food = runExtras(null, { place: 'crypt', potions: 0, food: 2 });
+    expect(food).toEqual([RUN_FOOD]);
+    const found = runExtras(food, { place: 'crypt', potions: 1, food: 0 }); // eaten up, a potion found: the food slot does not move
+    expect(found).toEqual([RUN_FOOD, RUN_POTION]);
+    expect(runExtras(found, { place: 'crypt', potions: 0, food: 0 })).toEqual(found);
+    expect(runExtras(null, { place: 'mine', potions: 0, food: 3 })).toEqual([]);
   });
 
   it('leaves the saved bar alone', () => {
     const own = ['dirt', null, null, null, null, null];
-    runSlots(own, need, 'crypt', tool);
+    runSlots(own, need, 'crypt', slotOf, both);
     expect(own).toEqual(['dirt', null, null, null, null, null]);
   });
 });
