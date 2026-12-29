@@ -156,12 +156,12 @@ export const SHOES: Record<string, Piece> = {
     const k = f.P.legW / 2;
     boots(f, a, { shaft: 0.211, wide: 0.01, toe: 0.042, round: true, high: 0.084, cuff: 'cream', cuffOut: 0.02, cuffH: 0.048, sole: 'dusk', soleH: 0.037 });
     each(f, (bone, sx, y) => {
-      const near = Math.min(1, 0.083 / k); // on stouter legs the fins stand out less, so two on a bench keep clear of each other
+      const near = k > 0.09 ? 0.94 : 1; // on stouter legs the fins stand out less, so two on a bench keep clear of each other
       const fin = (h: number, out: number, z: number, width: number, sh = 1): Ring => ({
         x: sx * (k + out * near), y: y + h, z, rx: Math.min(width, 0.019), rz: width, e: 1, sh,
       });
       shell(f, bone, [
-        fin(0.225, 0.28, -0.14, 0), fin(0.179, 0.185, -0.11, 0.064),
+        ...(k > 0.09 ? [fin(0.24, 0.312, -0.097, 0)] : [fin(0.225, 0.28, -0.14, 0)]), fin(0.179, 0.185, -0.11, 0.064),
         fin(0.144, 0.066, -0.07, 0.082), fin(0.1, 0.025, -0.016, 0.054, 0.78),
         fin(0.061, 0.012, 0.026, 0, 0.65),
       ], a, { cols: 6 });

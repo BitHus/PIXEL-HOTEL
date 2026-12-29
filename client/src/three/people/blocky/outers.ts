@@ -168,7 +168,7 @@ export const OUTER: Record<string, Outer> = {
     const h = f.P.torsoH;
     cape(f, { up: 0.2, out: 0.12, back: 0.12, folds: 4, depth: 0.035, arc: 1.25, c: b, lining: 'walnut', trim: a, trimH: 0.05 });
     // wider than the head, and past the shoulders of a doll whose head is small
-    const rx = Math.max(f.P.headW / 2 + 0.16, f.P.armX + 0.21);
+    const rx = Math.max(f.P.headW / 2 + 0.16, f.P.armX + 0.225);
     const rz = Math.max(f.P.headD / 2 + 0.11, f.P.torsoD / 2 + 0.2);
     const y = h - 0.05;
     const tuft = (th: number): { dy: number } => ({ dy: -0.03 * Math.max(0, Math.cos(th * 11)) });
@@ -251,6 +251,7 @@ export const OUTER: Record<string, Outer> = {
   // one copper buckle
   padded_mine_coat: (f, a, b) => {
     const h = f.P.torsoH;
+    const pad = f.P.armW > 0.14 ? 1.1 : 1; // stout arms fill the shoulder pads
     const b0 = over(f, 0.03);
     const W = f.P.torsoW / 2;
     const D = f.P.torsoD / 2;
@@ -262,7 +263,7 @@ export const OUTER: Record<string, Outer> = {
     f.add('chest', raised([[-0.045, -0.04], [0.045, -0.04], [0.045, 0.04], [-0.045, 0.04]], 0.024, 0.012), 'orange', 0, h * 0.5, D + 0.075, { kind: 'sheen' });
     for (const s of ['L', 'R'] as const) {
       const sx = s === 'L' ? -1 : 1;
-      const k = (y: number, g: number, sh = 1): Ring => ({ y, rx: g, rz: g * 0.98, x: sx * 0.035, sh, e: 0.85 });
+      const k = (y: number, g: number, sh = 1): Ring => ({ y, rx: g * pad, rz: g * 0.98 * pad, x: sx * 0.035, sh, e: 0.85 });
       shell(f, `arm${s}`, [k(0.085, 0.03), k(0.075, 0.095), k(0.03, 0.15), k(0.005, 0.135, 0.66), k(-0.03, 0.155), k(-0.065, 0.13, 0.9), k(-0.06, 0.08, 0.45)], a, { cols: 8, turn: 0.5, o: { rz: -sx * (f.P.soft ? 0.5 : 0.3) } });
     }
     f.hemFront = Math.max(f.hemFront ?? 0, D + 0.08);
