@@ -137,18 +137,18 @@ export function createCloudApi(cfg: CloudConfig, storage: SaveStorage, fetchFn: 
       return r.ok ? { ok: true, value: r.value.players } : r;
     },
     giftBox: () =>
-      call('/api/gifts', 'GET', undefined, (b): b is { on: boolean; gifts: GiftView[]; off: boolean; sentToday: number } =>
+      call('/api/gifts?fishSizes=1', 'GET', undefined, (b): b is { on: boolean; gifts: GiftView[]; off: boolean; sentToday: number } =>
         isObj(b) && typeof b.on === 'boolean' && Array.isArray(b.gifts) && typeof b.off === 'boolean' && typeof b.sentToday === 'number'),
     async giftSend(to, item, key) {
       const r = await call('/api/gifts/send', 'POST', { to, item, key }, (b): b is { id: number } => isObj(b) && typeof b.id === 'number');
       return r.ok ? { ok: true, value: r.value.id } : r;
     },
     async giftClaim(id) {
-      const r = await call('/api/gifts/claim', 'POST', { id }, (b): b is { gift: GiftView } => isObj(b) && isObj(b.gift) && typeof b.gift.id === 'number');
+      const r = await call('/api/gifts/claim?fishSizes=1', 'POST', { id }, (b): b is { gift: GiftView } => isObj(b) && isObj(b.gift) && typeof b.gift.id === 'number');
       return r.ok ? { ok: true, value: r.value.gift } : r;
     },
     async giftAck(id) {
-      const r = await call('/api/gifts/ack', 'POST', { id }, isOk);
+      const r = await call('/api/gifts/ack?fishSizes=1', 'POST', { id }, isOk);
       return r.ok ? { ok: true, value: true } : r;
     },
     async giftRefuse(id) {

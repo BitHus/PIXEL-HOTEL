@@ -141,6 +141,14 @@ export function takeGift(state: GameState, item: GiftItem, to: string, key: stri
   return withGifts(next, { claimed: g.claimed, out: [...g.out, rec] });
 }
 
+/** Read both SAVE 89 formats for retries and refunds. */
+export function pendingGift(rec: GiftOut): GiftOut {
+  const { item } = rec;
+  if (item.kind !== 'material' || item.fishSize || !rec.fishSizes) return rec;
+  const fishSize = oneSize(rec.fishSizes);
+  return fishSize ? { ...rec, item: { ...item, fishSize } } : rec;
+}
+
 /** What a gift puts into a bag: the thing, a fish in its own size. */
 const giftGain = (item: GiftItem): Pick<Change, 'materials' | 'addFurniture' | 'fishSizes'> =>
   item.kind === 'material' ? { materials: { [item.id]: 1 }, ...(item.fishSize ? { fishSizes: { [item.id]: sizeCount(item.fishSize) } } : {}) } : { addFurniture: [item.typeId] };
@@ -157,7 +165,7 @@ export function refundGift(state: GameState, key: string, at: number): GameState
   const g = giftsOf(state);
   const rec = g.out.find((o) => o.key === key);
   if (!rec) return state;
-  const back = applyChange(state, { reason: 'gift', ...giftGain(rec.item), note: 'gift_back' }, at);
+  const back = applyChange(state, { reason: 'gift', ...giftGain(pendingGift(rec).item), note: 'gift_back' }, at);
   return withGifts(back ?? state, { claimed: g.claimed, out: g.out.filter((o) => o.key !== key) });
 }
 

@@ -1,7 +1,7 @@
 // L20 GIFTS, the save side of LocalGameAPI (shared/src/net/gift.ts): take one out of the bag for a gift, settle it when the server
 // answered, put an opened gift into the bag once per server id. Every change goes through the ledger (inside the shared rules) and is
 // written at once (commit = save): the client acknowledges a received gift only after the save holds it ('added' / 'had').
-import { giftableItems, giftDelivered, receiveGift, refundGift, takeGift, type GiftItem, type GiftOut } from '@pixel-hotel/shared';
+import { giftableItems, giftDelivered, pendingGift, receiveGift, refundGift, takeGift, type GiftItem, type GiftOut } from '@pixel-hotel/shared';
 import type { LocalGameAPI } from './localGameAPI.ts';
 
 export const giftsApi = {
@@ -16,7 +16,7 @@ export const giftsApi = {
     return h.commitStored(next);
   },
   async giftsOut(h: LocalGameAPI): Promise<GiftOut[]> {
-    return [...(h.state.player.gifts?.out ?? [])];
+    return (h.state.player.gifts?.out ?? []).map(pendingGift);
   },
   async giftSettle(h: LocalGameAPI, key: string, delivered: boolean): Promise<void> {
     const next = delivered ? giftDelivered(h.state, key) : refundGift(h.state, key, h.now());
