@@ -12,7 +12,7 @@ import type { MaterialId } from './types.ts';
 
 export interface SupplyInput {
   materials: Partial<Record<MaterialId, number>>;
-  tavern: Pick<TavernState, 'taps' | 'tray' | 'stash' | 'brews' | 'cooks'> & Partial<Pick<TavernState, 'guests' | 'menu'>>;
+  tavern: Pick<TavernState, 'taps' | 'tray' | 'trip' | 'stash' | 'brews' | 'cooks'> & Partial<Pick<TavernState, 'guests' | 'menu'>>;
   /** The client reads these separately, since the tavern view omits menu choices. */
   menuRows?: readonly { id: MaterialId; on: boolean }[];
   /** The land is open for this save (staging 'land'): crops grow there. False = the line sends the player to the seed stall. */
