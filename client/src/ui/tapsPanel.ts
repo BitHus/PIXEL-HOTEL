@@ -23,7 +23,7 @@ export function mugGauge(mugs: number, cap: number = TAP_CAP): HTMLElement {
 /** A tap with this many mugs or fewer shows the red level bar. */
 const TAP_LOW_MUGS = 3;
 
-export const TAPS_HINT = 'Load a tap with a brewed drink: guests can only order a drink that is on a tap.';
+export const TAPS_HINT = 'Guests can only order drinks loaded onto taps.';
 export const TAP_EMPTY_TEXT = 'Tap is empty';
 
 export interface TapsHooks {
@@ -148,7 +148,7 @@ export function createTapsPanel(parent: HTMLElement, hooks: TapsHooks): TapsPane
     if (key === drawn) return;
     drawn = key;
     if (cards.length === 0) {
-      list.replaceChildren(el('div', 'panel-info', 'There is no tap stand on your bar. Buy one in the catalog (Tavern) and put it on the bar.'));
+      list.replaceChildren(el('div', 'panel-info', 'Place a tap stand on the bar. Hoop & Stave sells them in Castle Square.'));
       return;
     }
     const perStand = new Map<number, number>();

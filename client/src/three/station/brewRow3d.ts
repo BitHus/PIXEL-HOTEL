@@ -85,7 +85,7 @@ export function createBrewRow(ui: HTMLElement, h: BrewRowHooks): BrewRow {
   const draw = (): void => {
     const all = brewCards(materials, h.eventDrinks?.() ?? false, recipeViewer());
     cards = brewOrder(all, order ?? [wanted, h.harvestDrink?.(), h.again.last(uid)], order === null);
-    line.textContent = said || (cards.some((c) => c.can) ? 'Tap a drink to brew it. Hold it for the recipe.' : 'Something is missing for every drink. Tap one to see what.');
+    line.textContent = said || (cards.some((c) => c.can) ? 'Tap a drink to brew it. Hold it for the recipe.' : 'Missing ingredients. Tap a drink to see what you need.');
     const craved = cards.map((c) => h.craved?.(c.id) ?? false);
     const key = JSON.stringify([cards, craved]);
     if (key === drawn) return;

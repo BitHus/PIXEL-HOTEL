@@ -10,7 +10,6 @@ import { iconBox, panelShell, tabBar } from './panelShell.ts';
 import { pixelIcon, type IconName } from './pixelIcons.ts';
 import { skillIconUrl } from './skillIcons.ts';
 import { BRANCH_NAMES, lockText, nodeSummary, notActiveYet, respecText, unlearnText } from './skillsText.ts';
-import { moneyWords } from './moneyWord.ts';
 import './skills.css';
 
 export interface SkillsHooks {
@@ -116,12 +115,12 @@ export function createSkillsPanel(parent: HTMLElement, hooks: SkillsHooks): Skil
     if (!view || busy) return;
     const cost = view.respecCost;
     const ok = await confirmBuy(parent, {
-      name: 'Respec',
-      detail: `Takes back all ${view.spent} spent skill points so you can spend them again. ${cost === 0 ? `Free (${view.respecFree} free respecs left).` : `Costs ${moneyWords()}.`}`,
+      name: 'Reset skills',
+      detail: `Get ${view.spent === 1 ? '1 skill point' : `all ${view.spent} skill points`} back to spend again.${cost === 0 ? ' This reset is free.' : ''}`,
       price: cost === 0 ? null : cost,
       noPrice: cost === 0,
-      yes: 'Respec',
-      title: 'Respec your skills?',
+      yes: 'Reset',
+      title: 'Reset skills?',
       gold: hooks.gold(),
     });
     if (!ok) return;

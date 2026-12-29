@@ -1,0 +1,1 @@
+- 29 Dec (local). Tavern hints now point to Hoop & Stave for taps and food counters. The carnival shows the ticket price once, and skill resets and pack prices are clearer.

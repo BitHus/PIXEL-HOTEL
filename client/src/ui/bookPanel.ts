@@ -627,7 +627,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     const page = jewelBook(p.seen);
     const line = el('div', 'book-progress');
     line.append(el('span', 'book-found', `${page.filter((e) => e.found).length} / ${page.length} set`), el('span', 'book-total', 'Set at the carpentry bench'));
-    head.replaceChildren(el('div', 'catalog-name', 'Jewels'), line, el('div', 'panel-info', 'Jewels are set, not grown: crystals and diamonds from the mine, with rimed or gilded blocks from your land. No seed, no pack: only the bench makes them.'));
+    head.replaceChildren(el('div', 'catalog-name', 'Jewels'), line, el('div', 'panel-info', 'Tap a jewel to see which materials you need to craft it.'));
     grid.replaceChildren(
       ...page.map((e) => {
         const c = el('div', `book-card book-jewel${e.found ? '' : ' unseen'}`);
@@ -667,7 +667,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
   const drawRegulars = (p: Player): void => {
     const line = el('div', 'book-progress');
     line.append(el('span', 'book-found', `${regularsMet(p.seen)} / ${REGULARS.length} met`));
-    head.replaceChildren(el('div', 'catalog-name', 'Regulars'), line, el('div', 'panel-info', 'Locals who come back for their favourite. Serve them well and they become friends, tell you their story and leave you a keepsake.'));
+    head.replaceChildren(el('div', 'catalog-name', 'Regulars'), line, el('div', 'panel-info', 'Serve regulars their favourites to earn friendship, stories and keepsakes.'));
     grid.replaceChildren(...REGULARS.map((r) => regularCard(r, p)));
     mark(tab);
   };
@@ -916,7 +916,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
       grid.replaceChildren(...sets, group('All furniture', `${prog.found} / ${prog.total}`), ...entries.filter((e) => !itemSetOf(e.id)).map((e) => card(e, p)));
     } else grid.replaceChildren(...entries.map((e) => (e.kind === 'recipe' ? recipeCard(e, p) : card(e, p))));
     // S-10: the round medal on a card was unexplained; a legend line says what it is (only when a card has one).
-    if (grid.querySelector('.book-seal')) head.appendChild(el('div', 'panel-info book-legend', 'Medal on a card: you found a lot of it (bronze, silver, gold).'));
+    if (grid.querySelector('.book-seal')) head.appendChild(el('div', 'panel-info book-legend', 'Collect more of an item to earn bronze, silver or gold medals.'));
     mark(tab);
     keepSheet();
   };
