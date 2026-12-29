@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { STYLE_TYPES } from '@pixel-hotel/shared';
-import { FLOOR_PAINTS, WALL_PAINTS, WALL_PX, WIDE_FLOORS } from './stylePaints.ts';
+import { FLOOR_PAINTS, WALL_PAINTS, WALL_PX, WIDE_FLOORS, WIDE_WALLS } from './stylePaints.ts';
 import { lookFor } from './styleLooks.ts';
 import { dressWall } from './shell/styleDress.ts';
 
@@ -21,19 +21,19 @@ const step = (d: Uint8ClampedArray, n: number, a: number, b: number, rows: boole
 
 describe('the floors and walls a player picks', () => {
   const picked = STYLE_TYPES.filter((s) => s.appeal > 0);
-  // The owner turned their new looks down (29 Dec); they keep the old one until he picks.
-  const waiting = ['garden_pavers', 'crypt_flagstones'];
+  // Their new looks wait for the owner's pick (29 Dec): until then they keep the old one.
+  const waiting = ['garden_pavers', 'crypt_flagstones', 'bone_wall', 'copper_panels'];
   it('every one has its own painter: no two share a pattern', () => {
     for (const kind of ['floor', 'wall'] as const) {
       const looks = picked.filter((s) => s.kind === kind).map((s) => [s.id, lookFor(kind, s.id).pattern] as const);
       const pats = looks.map(([, p]) => p);
       expect(new Set(pats).size).toBe(pats.length);
-      for (const [id, p] of looks) if (!waiting.includes(id)) expect(Object.keys(kind === 'floor' ? FLOOR_PAINTS : WALL_PAINTS)).toContain(p);
+      for (const [id, p] of looks) expect(p in (kind === 'floor' ? FLOOR_PAINTS : WALL_PAINTS), id).toBe(!waiting.includes(id));
     }
   });
   it('they repeat without a seam (a floor both ways, a wall along its length)', () => {
     for (const [set, size, ways] of [[FLOOR_PAINTS, 256, [false, true]], [WALL_PAINTS, 4 * WALL_PX, [false]]] as const) for (const [id, paint] of Object.entries(set)) {
-      const n = WIDE_FLOORS.includes(id) ? 512 : size;
+      const n = WIDE_FLOORS.includes(id) ? 512 : WIDE_WALLS.includes(id) ? size * 2 : size;
       const d = pixels(paint, n);
       for (const rows of ways) {
         const inside = Array.from({ length: n - 1 }, (_, i) => step(d, n, i, i + 1, rows));

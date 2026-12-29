@@ -6,10 +6,10 @@ import { registerStylePreview } from '../../render/stylePaint.ts';
 import { cobbleField, type FieldTone, flagsField, grassField, herringboneField, paintField, planksField, plasterField, tilesField, trueHex } from '../fx/surfaceTiles.ts';
 import { hex, pixelTexture } from '../kit.ts';
 import data from './styleLooks.json';
-import { FLOOR_PAINTS, GLOWS, SHINE, WALL_PAINTS, WALL_PX, WIDE_FLOORS } from './stylePaints.ts';
+import { FLOOR_PAINTS, SHINE, WALL_PAINTS, WALL_PX, WIDE_FLOORS, WIDE_WALLS } from './stylePaints.ts';
 
 export const FLOOR_PATTERNS: readonly string[] = ['planks', 'tiles', 'flagstones', 'grass', 'soil', 'quarry', 'boards', 'herringbone', 'parquet', 'hearthstone', 'hallstone', 'pavers', ...Object.keys(FLOOR_PAINTS)];
-export const WALL_PATTERNS: readonly string[] = ['plaster', 'hedge', 'stone', 'fieldstone', ...Object.keys(WALL_PAINTS)];
+export const WALL_PATTERNS: readonly string[] = ['plaster', 'hedge', 'stone', 'fieldstone', 'bone', 'copper', ...Object.keys(WALL_PAINTS)];
 
 /**
  * MI-4 CALM FLOORS (owner: loud repeating floors are disliked): these floor patterns paint ONE BIG 256 px texture that covers 8 x 8 cells
@@ -208,13 +208,42 @@ const PAINT: Record<string, (g: G, rnd: () => number, c: StyleLook['colors'], n:
       disc(cx - 2, cy - 2, Math.max(2, r - 7));
     }
   },
+  // Two walls whose new look waits for the owner's pick (29 Dec): still the 32 px picture per wall piece.
+  bone(g, rnd, [a, b, c], n) {
+    g.fillStyle = hex(c);
+    g.fillRect(0, 0, n, n);
+    for (let i = 0; i < 6; i++) {
+      const x = Math.floor(rnd() * (n - 10));
+      const y = Math.floor(rnd() * (n - 4));
+      g.fillStyle = hex(a);
+      g.fillRect(x, y + 1, 10, 2);
+      g.fillRect(x, y, 2, 4);
+      g.fillRect(x + 8, y, 2, 4);
+    }
+    g.fillStyle = hex(b);
+    g.fillRect(0, n - 2, n, 2);
+  },
+  copper(g, rnd, [a, b, rivet], n) {
+    // Copper panels: four riveted sheets per cell, each a slightly different warm shine.
+    for (let y = 0; y < n; y += 16) for (let x = 0; x < n; x += 16) {
+      g.fillStyle = tone(a, 0.66 + rnd() * 0.08);
+      g.fillRect(x, y, 16, 16);
+      g.fillStyle = 'rgba(255,240,200,0.10)';
+      g.fillRect(x + 1, y + 1, 14, 1);
+      g.fillStyle = tone(b, 0.85);
+      g.fillRect(x, y + 15, 16, 1);
+      g.fillRect(x + 15, y, 1, 16);
+      g.fillStyle = hex(rivet);
+      for (const [px, py] of [[2, 2], [12, 2], [2, 12], [12, 12]] as const) g.fillRect(x + px, y + py, 1, 1);
+    }
+  },
   // The styles a player picks (29 Dec).
   ...FLOOR_PAINTS,
   ...WALL_PAINTS,
 };
 
-/** The side of a look's texture in pixels: a floor covers 8 x 8 cells (WIDE_FLOORS 16 x 16), a wall 4 x 4 units. */
-const sizeOf = (kind: StyleKind, pattern: string): number => (kind === 'floor' ? (WIDE_FLOORS.includes(pattern) ? BIG * 2 : BIG) : pattern in WALL_PAINTS ? WALL_SPAN * WALL_PX : WORLD_WALLS.includes(pattern) ? WALL_SPAN * 32 : 32);
+/** The side of a look's texture in pixels: a floor covers 8 x 8 cells (WIDE_FLOORS 16 x 16), a wall 4 x 4 units (WIDE_WALLS 8 x 8). */
+const sizeOf = (kind: StyleKind, pattern: string): number => (kind === 'floor' ? (WIDE_FLOORS.includes(pattern) ? BIG * 2 : BIG) : pattern in WALL_PAINTS ? WALL_SPAN * WALL_PX * (WIDE_WALLS.includes(pattern) ? 2 : 1) : WORLD_WALLS.includes(pattern) ? WALL_SPAN * 32 : 32);
 
 const mats = new Map<string, THREE.MeshStandardMaterial>();
 /** One shared material per look (floor or wall), with its pixel texture. */
@@ -228,20 +257,14 @@ export function styleMaterial(kind: StyleKind, look: StyleLook): THREE.MeshStand
       const tex = pixelTexture(n, draw);
       // MI-4: a big floor texture spans 8 x 8 cells, a wide one 16 x 16 (the floor UVs give 2 cells per texture), still 32 px per cell.
       if (kind === 'floor') tex.repeat.set(64 / n, 64 / n);
-      tex.anisotropy = 4; // seen at a slant: joints stay thin lines instead of a blur
+      else if (WIDE_WALLS.includes(look.pattern)) tex.repeat.set(0.5, 0.5);
+      if (n > 32) tex.anisotropy = 4; // seen at a slant: joints stay thin lines instead of a blur
       return tex;
     };
     const [roughness, metalness] = SHINE[look.pattern] ?? [0.9, 0];
     m = new THREE.MeshStandardMaterial({ map: texture((g, rnd) => paint(g, rnd, look.colors, n)), roughness, metalness });
     m.userData.worldWall = kind === 'wall' && WORLD_WALLS.includes(look.pattern);
     if (kind === 'wall' && look.pattern in WALL_PAINTS) m.userData.dress = look.pattern; // foot to top, with its own timbers (room/shell/styleDress.ts)
-    const glow = GLOWS[look.pattern];
-    if (glow) {
-      // A rare one looks rare: a glow map with only the stars, or the cracks.
-      m.emissiveMap = texture((g) => glow.paint(g, n));
-      m.emissive = new THREE.Color(0xffffff);
-      m.emissiveIntensity = glow.k;
-    }
     mats.set(key, m);
   }
   return m;
@@ -261,10 +284,11 @@ export function lookPreviewUrl(kind: StyleKind, id: string): string | null {
   src.width = src.height = n;
   let seed = 7;
   paint(src.getContext('2d')!, () => (seed = (seed * 16807) % 2147483647) / 2147483647, look.colors, n);
-  const px = kind === 'floor' ? (n > BIG ? 128 : 64) : n / 2;
+  const px = kind === 'floor' ? (n > BIG ? 128 : 64) : n <= 32 ? 64 : WIDE_WALLS.includes(look.pattern) ? n / 4 : n / 2;
   const out = document.createElement('canvas');
   out.width = out.height = px;
-  out.getContext('2d')!.drawImage(src, 0, kind === 'floor' ? 0 : n - px, px, px, 0, 0, px, px);
+  if (n > 32) out.getContext('2d')!.drawImage(src, 0, kind === 'floor' ? 0 : n - px, px, px, 0, 0, px, px);
+  else for (let y = 0; y < px; y += n) for (let x = 0; x < px; x += n) out.getContext('2d')!.drawImage(src, x, y);
   if (look.pattern === 'timber') {
     // Its timbers are real parts on the wall (room/shell/styleDress.ts): the swatch shows them too.
     const g = out.getContext('2d')!;

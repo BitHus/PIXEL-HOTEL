@@ -433,125 +433,67 @@ const ivy: Paint = (g, _r, _c, n) => {
   s.draw(g);
 };
 
-const copper: Paint = (g, _r, _c, n) => {
-  // Beaten copper sheets, riveted, green where the damp ran down from the seams.
-  const s = new Sheet(n);
-  const body = list('#d58d62 #c98158 #df9b70');
-  for (let j = 0; j < n / 32; j++) for (let i = 0; i < 4; i++) {
-    const [x0, y0] = [i * 48 + (j % 2) * 24, j * 32];
-    const c = pick(body, i, j, 1);
-    for (let y = 0; y < 32; y++) for (let x = 0; x < 48; x++) {
-      const e = Math.min(x, 47 - x, y, 31 - y);
-      // Hammer marks: a loose grid of shallow bowls.
-      const [hx, hy] = [mod(x + (Math.floor(y / 6) % 2) * 3, 6) - 2.5, mod(y, 6) - 2.5];
-      const bowl = hx + hy < -2.5 ? 0.92 : hx + hy > 2.5 ? 1.1 : 1;
-      s.put(x0 + x, y0 + y, c, e === 0 ? 0.5 : x === 1 || y === 1 ? 1.32 : e === 1 ? 0.76 : bowl);
-    }
-    for (let x = 1; x < 47; x++) {
-      const run = Math.floor(softNoise(mod(x0 + x, n), j * 32, n, n, 8, 3) * 26 - 9);
-      for (let y = 1; y < run; y++) s.put(x0 + x, y0 + y, rgb(y > run - 4 ? '#8d8a62' : '#5f9f8a'), y === 1 ? 1.15 : 1);
-    }
-    for (const x of [4, 16, 31, 43]) for (const y of [3, 27]) {
-      s.rect(x0 + x, y0 + y, 2, 2, rgb('#eec08c'));
-      s.rect(x0 + x, y0 + y + 2, 3, 1, rgb('#6d3a24'));
-      s.rect(x0 + x + 2, y0 + y, 1, 2, rgb('#6d3a24'));
-    }
-  }
-  s.draw(g);
-};
-
-const SKULL = ['...######...', '.##########.', '############', '############', '#ooo####ooo#', '#ooo####ooo#', '#ooo####ooo#', '#####oo#####', '.####oo####.', '..########..', '..#o##o##o..', '..#o##o##o..'];
-const bone: Paint = (g, _r, _c, n) => {
-  // An ossuary: courses of long bones, their knuckle ends out, and between them a row of old skulls.
-  const s = new Sheet(n, rgb('#5a5460'));
-  const old = list('#ded6c2 #d2c8b2 #e6dfcd #c8bda7');
-  for (let y0 = 2; y0 < 150; y0 += 36) {
-    for (let r = 0; r < 3; r++) for (let i = 0; i < n / 8; i++) {
-      const [cx, cy] = [i * 8 + (r % 2) * 4, top(n, y0 + 3 + r * 7)];
-      const c = pick(old, i + r * 50, y0);
-      for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) {
-        const d = Math.min(Math.hypot(x + 1.4, y), Math.hypot(x - 1.4, y)) + Math.abs(y) * 0.1;
-        if (d < 2.6) s.put(cx + x, cy + y, c, x + y < -2 ? 1.1 : x + y > 2 ? 0.74 : 0.92);
-      }
-      s.put(cx, cy, rgb('#6f6455'));
-    }
-    for (let i = 0; i < n / 16; i++) {
-      const c = pick(old, i, y0, 7);
-      const y1 = top(n, y0 + 34 - (tileHash(i, y0) > 0.6 ? 1 : 0));
-      SKULL.forEach((line, y) => [...line].forEach((ch, x) => {
-        if (ch === '#') s.put(i * 16 + 2 + x, y1 + y, c, y < 2 || x < 2 ? 1.22 : x > 9 || y > 8 ? 0.78 : 1);
-      }));
-    }
-  }
-  s.draw(g);
-};
-
-const reed: Paint = (g, _r, _c, n) => {
-  // Bundled lake reed, green and gold stalks side by side, tied with three twisted ropes.
-  const s = new Sheet(n);
-  const tones = list('#a8a45c #8f9650 #bfae69 #7f8b49 #cbb877 #9aa057');
-  for (let i = 0; i < n / 4; i++) {
-    const c = pick(tones, i, 3);
-    for (let y = 0; y < n; y++) {
-      const node = mod(y + Math.floor(tileHash(i, 4) * 40), 38);
-      for (let x = 0; x < 4; x++) s.put(i * 4 + x, y, c, node === 0 ? 0.62 : node === 1 ? 1.25 : [1.02, 1.2, 0.95, 0.6][x]!);
-    }
-  }
-  for (const y0 of [20, 58, 98]) for (let x = 0; x < n; x++) {
-    for (let y = 0; y < 7; y++) {
-      const twist = mod(x + y, 8);
-      s.put(x, top(n, y0 + y), rgb('#b98f5c'), y === 0 ? 0.6 : twist < 2 ? 0.62 : twist < 4 ? 1.25 : 1);
-    }
-    s.mul(x, top(n, y0 - 1), 0.66);
-    s.mul(x, top(n, y0 - 2), 0.82);
-  }
-  s.draw(g);
-};
-
-const bakery: Paint = (g, _r, _c, n) => {
-  // The baker's wall: small glazed tiles, red and cream, up to a shelf line; warm white over it with a thin red double line.
-  const s = new Sheet(n);
-  lime(s, rgb('#e6dfd0'), 0, 8, 0.03);
-  const kinds = [list('#e3dccd #dad1bf'), list('#b04a40 #a54339 #ba564a')];
-  for (let j = 0; j < 5; j++) for (let i = 0; i < n / 8; i++) {
-    const y = top(n, 4 + j * 8 + 7);
-    s.rect(i * 8, y, 8, 8, rgb('#8f7566'));
-    piece(s, i * 8, y, 7, 7, pick(kinds[(i + j) % 2]!, i, j, 2), i * 5 + j, { round: 0, rim: 0.8 });
-    s.put(i * 8 + 2, y + 2, rgb('#ffffff'), 0.96);
-  }
-  s.rect(0, top(n, 3), n, 4, rgb('#7d3a33'));
-  for (const [y, h] of [[44, '#7d3a33'], [45, '#c9594d'], [46, '#a54339'], [92, '#b04a40'], [95, '#b04a40'], [96, '#b04a40']] as const) s.rect(0, top(n, y), n, 1, rgb(h));
-  s.draw(g);
-};
-
-/** The gold stars of the painted chamber, on the colour map and on its glow map. */
-function stars(s: Sheet, k: number): void {
-  const [gold, pale] = list('#e0b45c #f3dfa6') as [RGB, RGB];
-  for (let j = 0; j < 5; j++) for (let i = 0; i < 8; i++) {
-    const [x, y] = [i * 24 + (j % 2) * 12 + 6, top(s.n, 60 + j * 12)];
-    const r = (i + j * 3) % 4 === 0 ? 4 : (i + j) % 2 ? 2 : 3;
-    for (let a = 1; a <= r; a++) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) s.put(x + dx * a, y + dy * a, gold, k);
-    for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) s.put(x + dx, y + dy, gold, k * 0.85);
-    s.put(x, y, pale, k);
+// 29 Dec: three walls the owner picked from a sheet of three.
+const mix = (a: RGB, b: RGB, t: number): RGB => [0, 1, 2].map((i) => Math.round(a[i]! + (b[i]! - a[i]!) * Math.max(0, Math.min(1, t)))) as unknown as RGB;
+/** Panelling up to 45 px in one paint, a flat field in every unit. */
+function panelling(s: Sheet, c: RGB): void {
+  for (let h = 0; h < 46; h++) for (let x = 0; x < s.n; x++) {
+    const u = mod(x, 48);
+    const [l, r, b, t] = [u - 6, 41 - u, h - 10, 39 - h];
+    const e = Math.min(l, r, b, t);
+    s.put(x, top(s.n, h), c, h > 43 ? 1.2 : u === 0 ? 0.7 : e < 0 ? 1 : e === 0 ? (t === 0 || l === 0 ? 0.7 : 1.15) : 0.92);
   }
 }
+const [NIGHT, BLUE, DUSK, ROSE] = list('#2d4385 #4970c1 #9494da #fdc1d6') as [RGB, RGB, RGB, RGB];
 const nightsky: Paint = (g, _r, _c, n) => {
-  // The painted chamber: ultramarine with stars in gold leaf, a gilt band, and a crimson curtain painted in folds down to the floor.
+  // A painted view: dusk behind far hills, night above, a few first stars; blue panelling below.
   const s = new Sheet(n);
-  lime(s, rgb('#2c3f7c'), 0, 9, 0.028);
-  stars(s, 1);
-  const [wine, gold] = list('#8a2a40 #c99c50') as [RGB, RGB];
-  for (let x = 0; x < n; x++) {
-    const u = mod(x, 24);
-    const sag = Math.round(Math.sin((u / 24) * Math.PI) * 5); // it hangs in swags from its hooks
-    const fold = [0.72, 0.86, 1.02, 1.12, 1.2, 1.1, 0.98, 0.84][Math.floor(mod(u, 12) / 1.5)]!;
-    for (let y = 0; y < 48; y++) {
-      const drop = 45 - sag - y;
-      const c = drop < 0 ? rgb('#1f2c5a') : drop < 2 || (y > 4 && y < 8) ? gold : wine;
-      s.put(x, top(n, y), c, drop < 0 ? 1 : y === 0 || y === 1 ? fold * 0.7 : fold);
-    }
-    for (const [y, k] of [[48, 0.6], [49, 1.2], [50, 1], [51, 1], [52, 0.72]] as const) s.put(x, top(n, y), gold, y === 50 && x % 6 < 3 ? 0.7 : k);
+  s.each((x, y) => {
+    const h = n - 1 - y;
+    const a = (x / n) * Math.PI * 2;
+    const t = (h - 46) / 56 + (softNoise(x, y, n, n, 48, 16) - 0.5) * 0.12;
+    const sky = t < 0.3 ? mix(ROSE, DUSK, t / 0.3) : t < 0.62 ? mix(DUSK, BLUE, (t - 0.3) / 0.32) : mix(BLUE, NIGHT, (t - 0.62) / 0.38);
+    const far = 58 + Math.sin(a * 3) * 5 + Math.sin(a * 5 + 1) * 3;
+    const close = 52 + Math.sin(a * 2 + 2) * 4 + Math.sin(a * 7) * 1.5;
+    s.put(x, y, h < close ? rgb('#35497a') : h < far ? rgb('#6471ad') : sky);
+  });
+  for (let i = 0; i < 58; i++) {
+    const [x, h] = [Math.floor(((i * 0.618034) % 1) * n), 14 + Math.floor(tileHash(i, 21) * 88)];
+    if (h <= 78) continue;
+    s.put(x, top(n, h), rgb('#f0e6cf'));
+    if (tileHash(i, 22) > 0.5) for (const [dx, dy] of [[1, 0], [0, 1], [1, 1]] as const) s.put(x + dx, top(n, h) + dy, rgb('#f0e6cf'));
   }
+  panelling(s, rgb('#5271ad'));
+  s.draw(g);
+};
+
+const [CREAM, RED] = list('#d9d3c6 #a9564c') as [RGB, RGB];
+/** Glazed tiles of w x h px in rows from height `from` up: `red` says which are red. */
+function tiles(s: Sheet, w: number, h: number, rows: number, from: number, red: (i: number, j: number) => boolean, half = false): void {
+  for (let j = 0; j < rows; j++) for (let i = 0; i < s.n / w; i++) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const joint = x === w - 1 || y === 0;
+    const glint = w > 14 && x + (h - y) > 5 && x + (h - y) < 9 && x < 7 && y > h - 7; // one short glint, high on the left
+    s.put(i * w + x + (half && j % 2 ? w / 2 : 0), top(s.n, from + j * h + y), joint ? rgb('#9b8f84') : red(i, j) ? RED : CREAM, joint ? 1 : (glint ? 1.35 : y === h - 1 || x === 0 ? 1.12 : y === 1 || x === w - 2 ? 0.88 : 1) * (0.97 + tileHash(i, j, 31) * 0.06));
+  }
+}
+const bakery: Paint = (g, _r, _c, n) => {
+  // The baker's check: two rows of big glazed tiles, brick red and cream, and warm white over the shelf.
+  const s = new Sheet(n);
+  lime(s, rgb('#d8d2c6'), 0, 8, 0.025);
+  tiles(s, 24, 21, 2, 4, (i, j) => (i + j) % 2 === 0);
+  s.draw(g);
+};
+
+const DRY = list('#d4c29f #c7b594 #deccaa #bfb190');
+const reed: Paint = (g, _r, _c, n) => {
+  // Thatch on the wall: three deep layers of reed hanging one over the other, their ends cut straight, a shadow under every layer.
+  const s = new Sheet(n);
+  s.each((x, y) => {
+    const h = n + 1 - y - Math.floor(tileHash(x >> 1, 45) * 3);
+    const [v, layer] = [mod(h, 36), Math.floor(h / 36)]; // v = 0: the cut ends of a layer
+    const stalk = tileHash(x >> 1, layer, 46);
+    s.put(x, y, pick(DRY, Math.floor(mod(x + layer * 9, n) / 6), layer, 47), (v < 2 ? 1.2 : v > 31 ? 0.58 : v > 27 ? 0.78 : 1.06 - v * 0.007) * (stalk > 0.7 ? 1.06 : stalk < 0.3 ? 0.9 : 1));
+  });
   s.draw(g);
 };
 
@@ -559,12 +501,9 @@ const nightsky: Paint = (g, _r, _c, n) => {
 export const FLOOR_PAINTS: Record<string, Paint> = { wideplanks, stonetiles, carpet, basket, checker, rush, slate, pebbles: fans, glaze };
 /** Floors on a sheet of 512 px (16 x 16 cells) instead of 256: big slabs and long boards need the room. */
 export const WIDE_FLOORS: readonly string[] = ['wideplanks', 'stonetiles', 'carpet', 'glaze'];
-export const WALL_PAINTS: Record<string, Paint> = { timber, panels, brick, batten, castle, wainscot, ivy, copper, bone, reed, bakery, nightsky };
-
-/** The parts of a look that give a little light of their own (the rare ones): the same pixels on black. */
-export const GLOWS: Record<string, { k: number; paint: (g: G, n: number) => void }> = {
-  nightsky: { k: 0.55, paint: (g, n) => { const s = new Sheet(n); stars(s, 1); s.draw(g); } },
-};
+export const WALL_PAINTS: Record<string, Paint> = { timber, panels, brick, batten, castle, wainscot, ivy, nightsky, bakery, reed };
+/** Walls on a sheet of 8 x 8 units instead of 4 x 4: a view may not come back within a wall. */
+export const WIDE_WALLS: readonly string[] = ['nightsky'];
 
 /** Shine: [roughness, metalness]; everything else is matt. */
-export const SHINE: Record<string, readonly [number, number]> = { copper: [0.42, 0.4], glaze: [0.55, 0], bakery: [0.6, 0], panels: [0.7, 0] };
+export const SHINE: Record<string, readonly [number, number]> = { copper: [0.45, 0.35], glaze: [0.55, 0], bakery: [0.6, 0], panels: [0.7, 0] };

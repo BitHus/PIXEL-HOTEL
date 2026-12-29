@@ -46,7 +46,7 @@ for (const [shot, kind, hour, viewport, sides] of [['groot', 'hotel', 12, { widt
       mat.emissiveMap = null;
       mat.emissive.set(0);
       [mat.roughness, mat.metalness] = trial.TRIAL_SHINE?.[id] ?? [0.9, 0];
-      if (side === 'wall') { Object.assign(dress.EXTRA_DRESS, trial.TRIAL_DRESS); mat.userData.dress = `${id}${k}`; }
+      if (side === 'wall') { mat.userData.worldWall = true; Object.assign(dress.EXTRA_DRESS, trial.TRIAL_DRESS); mat.userData.dress = `${id}${k}`; }
       mat.needsUpdate = true;
       const v = window.__ph3d.view;
       window.__items ??= v.items.map((it) => ({ ...it }));

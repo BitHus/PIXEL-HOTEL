@@ -24,14 +24,14 @@
     "brick": { "pattern": "brick", "colors": ["rust", "clay", "sand"] },
     "bone_wall": { "pattern": "bone", "colors": ["cream", "slate", "night"] },
     "hedge": { "pattern": "hedge", "colors": ["forest", "green", "lime"] },
-    "reed_wall": { "pattern": "reed", "colors": ["lime", "green", "tan"] },
+    "reed_wall": { "pattern": "reed", "colors": ["sand", "tan", "oak"] },
     "plank_batten": { "pattern": "batten", "colors": ["navy", "sky", "sand"] },
     "fieldstone": { "pattern": "castle", "colors": ["silver", "steel", "slate"] },
     "green_wainscot": { "pattern": "wainscot", "colors": ["forest", "cream", "gold"] },
     "ivy_brick": { "pattern": "ivy", "colors": ["sand", "clay", "forest"] },
     "copper_panels": { "pattern": "copper", "colors": ["orange", "rust", "butter"] },
     "bakery_check": { "pattern": "bakery", "colors": ["cream", "crimson", "oak"] },
-    "night_sky_plaster": { "pattern": "nightsky", "colors": ["navy", "crimson", "gold"] }
+    "night_sky_plaster": { "pattern": "nightsky", "colors": ["navy", "sky", "butter"] }
   },
   "kindBare": {
     "shop": { "floor": { "pattern": "planks", "colors": ["walnut", "ink", "walnut"] }, "wall": { "pattern": "plaster", "colors": ["sand", "tan", "oak"] } },

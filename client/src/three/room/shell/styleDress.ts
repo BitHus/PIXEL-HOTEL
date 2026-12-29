@@ -16,10 +16,10 @@ const BURNT = tone('#a65a48');
 const LIMED = tone('#b3a592');
 const GREEN = tone('#558670');
 const GILT = metal('#c79a4a');
-const COPPER = metal('#bd7a55');
-const BONE = tone('#d6ccb6');
-const TWINE = tone('#b98f5c');
-const RED = tone('#9c4d43');
+const OAK = tone('#7d5d47', PAT.planks);
+const NAVY = tone('#567199', PAT.planks);
+const SHELF = tone('#8a5f42', PAT.planks);
+const BRICKRED = tone('#944c43');
 const LEAF = [tone('#4d7f3b'), tone('#3b6832'), tone('#639548')];
 
 function metal(c: string): THREE.MeshStandardMaterial {
@@ -103,23 +103,16 @@ export function dressWall(g: THREE.Group, dress: string, i: number, open: boolea
       on(GILT, 1.02, 0.03, 0.04, 0, 0.9);
       on(GREEN, 1.02, 0.05, 0.055, 0, 0.93);
       break;
-    case 'copper':
-      on(COPPER, 1.02, 0.1, 0.04, 0, 0);
-      if (!post) on(COPPER, 0.09, PLATE - 0.1, 0.022, -0.5, 0.1);
-      break;
-    case 'bone':
-      on(BLOCK[1]!, 1.02, 0.1, 0.05, 0, 0);
-      on(BONE, 1.02, 0.03, 0.03, 0, 0.75);
-      break;
-    case 'reed':
-      for (const y of [0.42, 1.22]) if (y < 1 || !hasWindow) on(TWINE, 1.02, 0.13, 0.026, 0, y);
+    case 'nightsky':
+      on(NAVY, 1.02, 0.12, 0.05, 0, 0);
+      on(NAVY, 1.02, 0.06, 0.055, 0, 0.93);
       break;
     case 'bakery':
-      on(RED, 1.02, 0.08, 0.045, 0, 0);
-      on(BOARD, 1.02, 0.05, 0.06, 0, 0.92);
+      on(BRICKRED, 1.02, 0.08, 0.045, 0, 0);
+      on(SHELF, 1.02, 0.06, 0.06, 0, 0.94);
       break;
-    case 'nightsky':
-      on(GILT, 1.02, 0.05, 0.03, 0, 1.0);
+    case 'reed':
+      on(OAK, 1.02, 0.1, 0.05, 0, 0);
       break;
     default:
       EXTRA_DRESS[dress]?.(on, i, hasWindow, post);
