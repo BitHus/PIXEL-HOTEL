@@ -1,3 +1,4 @@
+- 29 Dec (local). The bag is easier to read and tap. Turn on Calm controls for more time to tap, hook a fish and read your catch card.
 - 29 Dec (local). Serving keeps remaining portions on the menu, packed racks show in the cellar ledger, and cooking and brewing require all ingredients. Full bench slots stop accepting more, the last hotbar space goes to your new pick and shop search keeps focus.
 - 29 Dec (local). THE FISH BOOK: the Book's Fish tab is now five pages of six. Tap a fish to see it large, turn it with your finger, poke it, and find your biggest on a ruler. A fish you miss shows its dark shape and where to look. Fill a page and its frame turns gold: its fish can then be seen in gold.
 - 29 Dec (local). A new player starts at once: the name is already filled in (change it any time in Settings), the frog says one short line, the first guest walks in sooner, and one hold on the order card walks to the tap and pours.
