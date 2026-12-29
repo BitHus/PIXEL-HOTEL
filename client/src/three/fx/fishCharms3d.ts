@@ -104,21 +104,56 @@ export const FISH_CHARMS: Readonly<Record<string, Ramp>> = {
 };
 
 
+/** 29 DEC (owner: some fish oddly coloured): the natural skin in the 3D world: a darker back, a clear flank, a pale belly, fins of the fish's own
+ *  colour. In-between shades, 3D only; the bag icons and dishes keep their palette ramps above. */
+export const FISH_SKINS: Readonly<Record<string, Ramp & { fin: string }>> = {
+  mudfin: { d: '#5e4030', m: '#94694a', l: '#ead4aa', a: '#4a3026', fin: '#8a5c40' },
+  reed_minnow: { d: '#3f6b34', m: '#86b04a', l: '#eef0cf', a: '#35602f', fin: '#9dbb5a' },
+  pebble_perch: { d: '#47597a', m: '#8b9fba', l: '#dfe6ec', a: '#e8803a', fin: '#e8803a' },
+  silver_dace: { d: '#5d7ba0', m: '#c4d2e0', l: '#ffffff', a: '#3d9be0', fin: '#9fb4cc' },
+  pond_loach: { d: '#6b4a35', m: '#b58d62', l: '#ecd9b4', a: '#5a3c2b', fin: '#c39d70' },
+  lantern_carp: { d: '#b8451f', m: '#e8762c', l: '#f8d080', a: '#ffc44a', fin: '#f0902f' },
+  stripe_pike: { d: '#2f6130', m: '#74a23f', l: '#dfe59a', a: '#e0d96a', fin: '#ef8a35' },
+  moss_catfish: { d: '#3b5a2c', m: '#6d8a3e', l: '#d3d99a', a: '#a3cf55', fin: '#7f9c48' },
+  copper_trout: { d: '#93341f', m: '#cf6238', l: '#f1d0a0', a: '#7a1f2c', fin: '#eba045' },
+  moonscale_eel: { d: '#23497f', m: '#4f86bf', l: '#cfe4f2', a: '#f4f7ff', fin: '#8fc3e8' },
+  glass_sturgeon: { d: '#3f95a0', m: '#7fcfd0', l: '#eef8f5', a: '#e6fbff', fin: '#bfe6ea' },
+  old_king_barbel: { d: '#94561c', m: '#e0a136', l: '#fbe6a0', a: '#c9302c', fin: '#c9302c' },
+  dune_goby: { d: '#b08948', m: '#dfbd78', l: '#f7e9c4', a: '#7d5f33', fin: '#cfa560' },
+  sandglass_carp: { d: '#7d5430', m: '#e0b961', l: '#f8e8b4', a: '#f0cf6a', fin: '#edcb74' },
+  bark_chub: { d: '#5c4029', m: '#946c43', l: '#e0c492', a: '#6f8a3f', fin: '#7d9446' },
+  fernback_trout: { d: '#35682f', m: '#79ab45', l: '#eaedaa', a: '#e6b23c', fin: '#5f9a3d' },
+  grotto_blindfish: { d: '#c98f9d', m: '#ecc9cf', l: '#fbeee9', a: '#e79aa8', fin: '#e7a3b0' },
+  flint_bass: { d: '#36435f', m: '#66789a', l: '#d8dfe8', a: '#c5d0de', fin: '#b9c4d4' },
+  icebell_minnow: { d: '#4a8cc4', m: '#8fc6e8', l: '#ffffff', a: '#26437e', fin: '#b3daf0' },
+  frostfin_char: { d: '#3b6794', m: '#6f9fc8', l: '#f2f7fb', a: '#ffffff', fin: '#dcecf8' },
+  drizzle_darter: { d: '#3c5f88', m: '#6f93b5', l: '#e3ebf2', a: '#dfeaf5', fin: '#a5bfd6' },
+  glowgill: { d: '#2b2f63', m: '#454c8e', l: '#cfcbe0', a: '#f8cf45', fin: '#f3c640' },
+  sunspot_bream: { d: '#d8662a', m: '#f3a437', l: '#fde9ae', a: '#e45f28', fin: '#ea7430' },
+  ember_shiner: { d: '#7c2323', m: '#cf3f2c', l: '#f7b25a', a: '#f98f33', fin: '#e04e31' },
+  mistveil_roach: { d: '#a8a0c8', m: '#dcd6ea', l: '#ffffff', a: '#d9b3e0', fin: '#d3b2e2' },
+  clover_tench: { d: '#46592b', m: '#7d9144', l: '#ecd98f', a: '#a9cf52', fin: '#8d9c4b' },
+  stormwhisker: { d: '#3d3a66', m: '#6560a0', l: '#cfd0e6', a: '#f4d04a', fin: '#8d83c4' },
+  lodestone_gar: { d: '#4c4a52', m: '#7c7a82', l: '#cfc4b8', a: '#c9743f', fin: '#9b5636' },
+  mirage_koi: { d: '#d89e3a', m: '#fbf4e4', l: '#ffffff', a: '#cf2f34', fin: '#f3dccb' },
+  northlight_char: { d: '#2c2a6e', m: '#4a63b8', l: '#e4eefb', a: '#4fd8b0', fin: '#7b5fd0' },
+};
+
 /** Roll of the picture (radians, negative = nose up-left), so a long fish fills the square like the other icons. */
 const ROLL: Readonly<Record<FishBody, number>> = { pike: -0.6, bream: -0.3, catfish: -0.36, perch: -0.4, eel: -0.25, puffer: -0.12 };
 
 export const fishShapeId = (id: string): string => `fi_${id}`;
 
 /** One part: the whole fish with its colours in the corners (`geo` has a colour attribute, so its base colour is white). */
-const parts = (b: Build, k: Ramp, bold = false): Part[] => [{ geo: fishBodyGeometry({ ...b, bold, d: k.d, m: k.m, l: k.l, a: k.a ?? k.l }), c: C.white }];
+const parts = (b: Build, k: Ramp & { fin?: string }, bold = false): Part[] => [{ geo: fishBodyGeometry({ ...b, ...(k.fin ? { fin: k.fin } : {}), bold, d: k.d, m: k.m, l: k.l, a: k.a ?? k.l }), c: C.white }];
 
 export const FISH_SHAPES: Record<string, Shape> = Object.fromEntries(
   Object.entries(BUILDS).map(([id, b]) => [fishShapeId(id), { pose: 'face', roll: ROLL[b.body], parts: (k: Ramp) => parts(b, k, true) } satisfies Shape]),
 );
 
 /** Parts of a fish for the 3D world (catch show, aquarium, plaque); unknown ids get the mudfin body in their own ramp. `bold` = the
- *  picture version (bag icon, dishes): the same fish with a big eye and larger marks. */
-export function fishCharmParts(id: string, fallback?: Ramp, bold = false): { parts: Part[]; roll: number } {
+ *  picture version (bag icon, dishes): the same fish with a big eye and larger marks. `world` = the natural skin (held up, tank, plaque). */
+export function fishCharmParts(id: string, fallback?: Ramp, bold = false, world = false): { parts: Part[]; roll: number } {
   const b = BUILDS[id] ?? FALLBACK;
-  return { parts: parts(b, FISH_CHARMS[id] ?? fallback ?? FISH_CHARMS.mudfin!, bold), roll: ROLL[b.body] };
+  return { parts: parts(b, (world ? FISH_SKINS[id] : undefined) ?? FISH_CHARMS[id] ?? fallback ?? FISH_CHARMS.mudfin!, bold), roll: ROLL[b.body] };
 }
