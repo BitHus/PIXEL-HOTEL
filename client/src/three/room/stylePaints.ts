@@ -4,7 +4,8 @@
 // between timbers, Flemish bond, painted boards, rubble stone, a painted chamber (gold stars over a painted curtain).
 // Whole pixels, seeded, wrapping on both sides. FLOORS: 32 px a cell, a sheet of 8 or 16 cells. WALLS: 192 px over 4 x 4 units, row n - 1 = the floor line, so a dado
 // or a curtain sits at its true height on every wall. Light comes from the top-left. No emblems.
-import { grain, softNoise, tileHash } from '../fx/surfaceTiles.ts';
+import { flagsField, GAP, grain, softNoise, tileHash } from '../fx/surfaceTiles.ts';
+import { boneDado, catacomb, skullNiche } from './boneWalls.ts';
 
 type G = CanvasRenderingContext2D;
 export type RGB = readonly [number, number, number];
@@ -79,7 +80,7 @@ function board(s: Sheet, x0: number, y0: number, len: number, wide: number, c: R
 // four came out (garden pavers and crypt flags still wait and keep their old look, styleLooks.ts): big parts, tones close together, quiet joints. They have a sheet of 512 px (16 cells), so no room shows the repeat.
 
 /** Slabs of whole units (`sizes` in units, a size named twice comes twice as often) that fill a sheet wrapping on all sides: [x, y, w, h, number]. */
-export function layRandom(cells: number, seed: number, sizes: readonly (readonly [number, number])[]): [number, number, number, number, number][] {
+function layRandom(cells: number, seed: number, sizes: readonly (readonly [number, number])[]): [number, number, number, number, number][] {
   const used = new Uint8Array(cells * cells);
   const out: [number, number, number, number, number][] = [];
   const free = (i: number, j: number, w: number, h: number): boolean => {
@@ -498,12 +499,87 @@ const reed: Paint = (g, _r, _c, n) => {
 };
 
 /** The painters of the styles a player picks, by pattern name (styleLooks.json). */
-export const FLOOR_PAINTS: Record<string, Paint> = { wideplanks, stonetiles, carpet, basket, checker, rush, slate, pebbles: fans, glaze };
+const cryptflags: Paint = (g, _r, _c, n) => {
+  // Crypt flags (the look the owner likes, polished 29 Dec), 64 px a cell: heavy slabs with round corners, each its own dark slate tone, a lit rim and a
+  // shaded foot that follow its shape, a deep joint, and a soft hollow worn in some.
+  const s = new Sheet(n);
+  const wrap = n - 1; // n is a power of two
+  const f = flagsField(256, 256, 21, 32, 4);
+  // How much stone lies around a pixel (0..1). A small look round rounds the stepped corners and keeps the joint as wide as it was (over a half = stone);
+  // a wider one gives the slope of the edge.
+  const blur = (from: Float32Array, r: number): Float32Array => {
+    let near = from;
+    for (const [step, line] of [[1, n], [n, 1], [1, n], [n, 1]] as const) { // along the rows, then the columns, twice; a running sum
+      const next = new Float32Array(n * n);
+      const share = 1 / (2 * r + 1);
+      for (let l = 0; l < n; l++) {
+        let sum = 0;
+        for (let o = -r; o <= r; o++) sum += near[l * line + (o & wrap) * step]!;
+        for (let i = 0; i < n; i++) {
+          next[l * line + i * step] = sum * share;
+          sum += near[l * line + ((i + r + 1) & wrap) * step]! - near[l * line + ((i - r) & wrap) * step]!;
+        }
+      }
+      near = next;
+    }
+    return near;
+  };
+  const part = new Float32Array(n * n);
+  const k = 256 / n;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) part[y * n + x] = f.part[((y * k) | 0) * 256 + ((x * k) | 0)] === GAP ? 0 : 1;
+  const near = blur(part, 1);
+  const wide = blur(near.map((v) => (v > 0.5 ? 1 : 0)), 2);
+  const on = (x: number, y: number): boolean => near[(y & wrap) * n + (x & wrap)]! > 0.5;
+  const at = (x: number, y: number): number => wide[(y & wrap) * n + (x & wrap)]!;
+  // Which stone a pixel belongs to.
+  const id = new Int16Array(n * n).fill(-1);
+  const todo = new Int32Array(n * n);
+  let count = 0;
+  for (let i = 0; i < n * n; i++) {
+    if (near[i]! <= 0.5 || id[i]! >= 0) continue;
+    id[i] = count;
+    todo[0] = i;
+    for (let left = 1; left > 0; ) {
+      const p = todo[--left]!;
+      const [row, x] = [p - (p & wrap), p & wrap];
+      for (let k = 0; k < 4; k++) {
+        const q = k === 0 ? row + ((x + 1) & wrap) : k === 1 ? row + ((x - 1) & wrap) : k === 2 ? (p + n) % (n * n) : (p - n + n * n) % (n * n);
+        if (near[q]! > 0.5 && id[q]! < 0) { id[q] = count; todo[left++] = q; }
+      }
+    }
+    count++;
+  }
+  const stone = list('#5f6272 #666977 #575b6b #646270 #5b616e #6d6f7a');
+  const joint = rgb('#323341');
+  const tones = Array.from({ length: count }, (_, k) => pick(stone, k, 101));
+  const worn = Array.from({ length: count }, (_, k) => tileHash(k, 104) > 0.6);
+  const cloud = new Float32Array((n * n) / 4).fill(-1); // the soft light and dark, one value per 2 x 2 px
+  s.each((x, y) => {
+    const me = id[y * n + x]!;
+    const e = at(x, y);
+    if (me < 0) return s.put(x, y, joint, on(x - 2, y - 2) ? 0.8 : 1.04);
+    const at2 = (y >> 1) * (n / 2) + (x >> 1);
+    if (cloud[at2]! < 0) cloud[at2] = softNoise(x, y, n, n, 32, 102 + (me % 5)) * 0.65 + softNoise(x, y, n, n, 64, 103) * 0.35;
+    const v = cloud[at2]!;
+    const face = worn[me] && v < 0.44 ? 0.93 : v > 0.62 ? 1.05 : 1;
+    if (e >= 0.985) return s.put(x, y, tones[me]!, face);
+    const [dx, dy] = [at(x + 2, y) - at(x - 2, y), at(x, y + 2) - at(x, y - 2)];
+    const lit = (dx + dy) / (Math.sqrt(dx * dx + dy * dy) + 0.02) / 1.42;
+    s.put(x, y, tones[me]!, e < 0.8 ? 1.02 + lit * 0.24 : face * (1 + lit * 0.09));
+  });
+  s.draw(g);
+};
+
+export const FLOOR_PAINTS: Record<string, Paint> = { wideplanks, stonetiles, carpet, basket, checker, rush, slate, pebbles: fans, glaze, cryptflags };
 /** Floors on a sheet of 512 px (16 x 16 cells) instead of 256: big slabs and long boards need the room. */
 export const WIDE_FLOORS: readonly string[] = ['wideplanks', 'stonetiles', 'carpet', 'glaze'];
-export const WALL_PAINTS: Record<string, Paint> = { timber, panels, brick, batten, castle, wainscot, ivy, nightsky, bakery, reed };
+/** Floors painted twice as fine (64 px a cell): 512 px over 8 x 8 cells. */
+export const FINE_FLOORS: readonly string[] = ['cryptflags'];
+export const WALL_PAINTS: Record<string, Paint> = { timber, panels, brick, batten, castle, wainscot, ivy, nightsky, bakery, reed, bone: catacomb, bonedado: boneDado, niche: skullNiche };
 /** Walls on a sheet of 8 x 8 units instead of 4 x 4: a view may not come back within a wall. */
 export const WIDE_WALLS: readonly string[] = ['nightsky'];
+/** Walls painted twice as fine (96 px a unit): 384 px over 4 x 4 units. */
+export const FINE_WALLS: readonly string[] = ['bone', 'bonedado', 'niche'];
 
 /** Shine: [roughness, metalness]; everything else is matt. */
 export const SHINE: Record<string, readonly [number, number]> = { copper: [0.45, 0.35], glaze: [0.55, 0], bakery: [0.6, 0], panels: [0.7, 0] };
