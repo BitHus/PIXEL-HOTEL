@@ -1,6 +1,6 @@
 {
  "smithy": {
-  "print": "1ac4fcc9761a",
+  "print": "e577943b5c1f",
   "kb": 309,
   "pieces": {
    "smithy_coal": {
@@ -81,7 +81,7 @@
   }
  },
  "sea": {
-  "print": "2fa1743f6da3",
+  "print": "6926ac59fef9",
   "kb": 366,
   "pieces": {
    "sea_crabs": {
@@ -162,7 +162,7 @@
   }
  },
  "lord": {
-  "print": "02f58bc60204",
+  "print": "56d820795dea",
   "kb": 272,
   "pieces": {
    "lord_roast": {
@@ -240,7 +240,7 @@
   }
  },
  "lamps": {
-  "print": "b0bcf575ab7e",
+  "print": "40ca83f1f5df",
   "kb": 297,
   "pieces": {
    "lamps_dish": {
@@ -322,8 +322,8 @@
   }
  },
  "wizard": {
-  "print": "9d71ed2c2fcb",
-  "kb": 291,
+  "print": "ab2926e58793",
+  "kb": 298,
   "pieces": {
    "wizard_books": {
     "size": [
@@ -375,14 +375,14 @@
    },
    "wizard_orb": {
     "size": [
-     0.463,
-     0.488,
+     0.46,
+     0.489,
      0.52
     ],
     "top": 0.52,
     "tris": {
-     "body": 572,
-     "glow_": 228
+     "body": 670,
+     "glow_": 330
     },
     "flames": 0
    },
@@ -394,15 +394,15 @@
     ],
     "top": 1.05,
     "tris": {
-     "body": 757,
-     "glow_": 143
+     "body": 756,
+     "glow_": 144
     },
     "flames": 0
    }
   }
  },
  "ruin": {
-  "print": "4cdc5805d355",
+  "print": "1ff3be4c5c3c",
   "kb": 371,
   "pieces": {
    "ruin_column": {

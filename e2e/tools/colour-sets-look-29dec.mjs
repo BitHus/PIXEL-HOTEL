@@ -56,15 +56,15 @@ try {
     const put = async (id, x, y, extra = {}, reach = 6) => {
       for (let r = 0; r <= reach; r++) for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || (extra.side && dy)) continue;
-        if (await api.placeItem(own(id).uid, { center: { x: x + dx * 8, y: y + dy * 8 }, facing: 'up', snap: true, ...extra })) return [id, x + dx * 8, y + dy * 8];
+        if (await api.placeItem(own(id).uid, { center: { x: x + dx * 8, y: y + dy * 8 }, facing: ['smithy_coal', 'smithy_tools', 'sea_chest', 'sea_crabs'].includes(id) ? 'down' : 'up', snap: true, ...extra })) return [id, x + dx * 8, y + dy * 8];
       }
       return [id, 'REFUSED'];
     };
     const log = [[room.w, room.h]];
     const back = room.h - 24;
     log.push(await put('sea_wheel', 150, room.h, { side: 'front', mid: 30, facing: 'down' }, 14));
-    for (const [id, x] of [['smithy_forge', 40], ['smithy_bellows', 88], ['smithy_grindstone', 124], ['smithy_tub', 160], ['smithy_coal', 192], ['smithy_tools', 218], ['sea_chest', 250]]) log.push(await put(id, x, back, {}, 4));
-    for (const [id, x] of [['sea_ship', 40], ['sea_crabs', 76], ['ruin_column', 112], ['ruin_crystal', 150], ['ruin_knight', 188], ['ruin_urn', 224], ['lamps_post', 270]]) log.push(await put(id, x, back - 64, {}, 4));
+    for (const [id, x] of [['smithy_forge', 40], ['smithy_bellows', 88], ['smithy_grindstone', 124], ['smithy_tub', 160], ['smithy_tools', 348], ['sea_chest', 384]]) log.push(await put(id, x, back, {}, 4));
+    for (const [id, x] of [['sea_ship', 40], ['smithy_coal', 76], ['ruin_column', 112], ['ruin_crystal', 150], ['ruin_knight', 188], ['ruin_urn', 224], ['lamps_post', 324], ['sea_crabs', 380]]) log.push(await put(id, x, back - 64, {}, 4));
     for (const [id, x] of [['ruin_wall', 48], ['ruin_drums', 100], ['wizard_still', 140], ['wizard_staff', 176], ['lamps_brazier', 212]]) log.push(await put(id, x, back - 112, {}, 4));
     const small = [['sea_shell', 'sea_lantern', 'lord_goblet', 'lamps_red', 'lamps_dish'], ['lord_roast', 'lord_candles', 'lord_fruit', 'lord_wine', 'lord_crown'], ['wizard_books', 'wizard_orb', 'wizard_glass', 'lamps_blue', 'lamps_candles']];
     for (const [n, x] of [[0, 56], [1, 136], [2, 216]]) {
@@ -73,7 +73,7 @@ try {
       let k = 0;
       for (const id of small[n]) log.push(await put(id, at.x - 24 + 12 * k, at.y - 16 + (k++ % 2 ? 8 : -7), { facing: 'down' }, 2));
     }
-    log.push(await put('wizard_vials', 250, back - 100, { facing: 'down' }));
+    log.push(await put('wizard_vials', 250, back - 116, { facing: 'down' }));
     api.flushSave();
     return log;
   });
@@ -105,7 +105,11 @@ try {
     for (const i of api.state.items.filter((x) => ids.includes(x.typeId) && x.roomId !== null)) { const r = await api.useItem?.(i.uid); if (r) said.push(r.text); }
     return said;
   }, IDS)));
-  await page.waitForTimeout(3000);
+  await page.evaluate(() => window.__ph3d.api.flushSave());
+  await page.goto(url(21));
+  await ready();
+  await page.evaluate(() => window.__ph3d.rig.zoomEased(1.3));
+  await page.waitForTimeout(1500);
   await shot('evening-out');
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto(url(18));

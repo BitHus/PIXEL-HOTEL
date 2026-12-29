@@ -189,6 +189,17 @@ def piece(id, s, nr, o):
     bm.faces.layers.int.new('part')
     own, part, uv = bm.faces.layers.int['own'], bm.faces.layers.int['part'], bm.loops.layers.uv.active
     lo, hi = box(np.array([v.co[:] for v in bm.verts]))
+    if 'shine' in s:  # a glass ball: [middle x, y, z, radius] in shares of the box (radius of its height); dark below, a soft window of light above
+        x, y, z, r = s['shine']
+        mid, r = V([float(lo[i] + (hi[i] - lo[i]) * q) for i, q in enumerate((x, y, z))]), r * float(hi[2] - lo[2])
+        sun = V((-.45, -.62, .64)).normalized()
+        for f in bm.faces:
+            if any(abs((v.co - mid).length - r) > r * .07 for v in f.verts):
+                continue
+            f[part] = 2
+            for l in f.loops:
+                t = (l.vert.co - mid).normalized().dot(sun)
+                l[over] = (1, .95, 1, min(.8, (t - .8) * 5)) if t > .8 else (.05, .0, .12, max(0, min(.75, .35 - t * .5)))
     axle, turn = None, s.get('turn')
     if turn:
         split(bm, id, turn, part, over, uv)
@@ -369,6 +380,8 @@ def build(name, spec):
             h0, h1 = g['hue']  # hue from .. to (below 0 = round the corner), at least this full and this light, in these shares of the box
             inside = [g.get(k, [0, 1]) for k in 'xyz']
             for f in b.faces:
+                if f[part]:
+                    continue
                 w = (np.array(f.calc_center_median()) - lo) / (hi - lo)
                 if not all(r[0] <= w[j] <= r[1] for j, r in enumerate(inside)):
                     continue

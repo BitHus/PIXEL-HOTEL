@@ -8,7 +8,8 @@
 //   wall          hangs on the wall                                                  onTop  may stand on a table
 //   name, rank, icon [shape, colour ...], color (palette number of the stand-in box), inputs { material: n }, use + light for a lamp
 //   what it repairs: straight [x, y, z degrees], slim [from this share of its depth, what is left], level (foot and lid), mirror (front share, twice)
-//   what lives: glow { hue [from, to], full, light, x y z [from, to] }, turn { cut 'y<.355', axle [x, y, z], lid }, flames [[x, y, z]], wicks n
+//   what lives: glow { hue [from, to], full, light, x y z [from, to] }, turn { cut 'y<.355', axle [x, y, z], lid }, flames [[x, y, z]], wicks n,
+//                 shine [middle x, y, z, radius] for a glass ball
 //   (shares of its own box: x left to right, y front to back, z up)
 // By itself: middle on the origin, feet on the floor or back on the wall, loose crumbs off, one picture, colours lighter for candlelight (tone [.72, 1.1]).
 import { spawn } from 'node:child_process';
