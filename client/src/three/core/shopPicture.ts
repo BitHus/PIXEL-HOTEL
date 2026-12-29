@@ -4,7 +4,7 @@ import type { StallId } from '@pixel-hotel/shared';
 import { itemPictureUrl } from '../../ui/itemIcon.ts';
 import { tabPictureUrl } from '../../ui/tabIcons.ts';
 
-export type SellerId = StallId | 'nella' | 'prizes';
+export type SellerId = StallId | 'nella' | 'prizes' | 'fishmonger';
 
 /** An item id, or `tab:<name>` for a picture of the shop's own tab row (seeds, hats, tools and packs are no single item). */
 export const SELLER_WARES: Readonly<Record<SellerId, string>> = {
@@ -20,6 +20,7 @@ export const SELLER_WARES: Readonly<Record<SellerId, string>> = {
   tinker_rack: 'brass_wall_lantern',
   bolt_bobbin: 'banner',
   nella: 'sea_shell',
+  fishmonger: 'pebble_perch',
   prizes: 'claw_plush_dragon',
 };
 

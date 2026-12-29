@@ -167,11 +167,11 @@ export function buildSouthBeachWorld(_room: Room, snow = woodsDress().snow): Wor
   let smoked: THREE.InstancedMesh | null = null;
   let gone = false;
   if (typeof document !== 'undefined') {
-    loadFishStall(snow).then((g) => {
+    void loadFishStall(snow).then((g) => {
       g.name = 'beach-fish-stall';
       g.position.set(FISH_STALL.x, 0, FISH_STALL.z);
       if (!gone) group.add(g);
-    }, () => undefined);
+    });
     loadSmoked(smokedPlaces(SMOKE_HUT.x, SMOKE_HUT.z)).then((m) => void (gone ? m.dispose() : group.add((smoked = m))), () => undefined);
   }
 

@@ -758,6 +758,7 @@ async function start(): Promise<void> {
       cueTap(at);
     },
     taken: cueTap,
+    bubble: (at) => nearCue.bubbleAt(at),
     tapOrderDisc: tavern.tapOrderDisc,
     pourPass: (fn) => tavern.pour.setPassTap(fn),
     ...(glass ? { glass } : {}),

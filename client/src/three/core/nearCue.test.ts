@@ -1,6 +1,6 @@
 // NEAR CUE rules (nearCue.ts): one thing lit, no flicker, a tapped thing stays lit until the doll is there.
 import { describe, expect, it } from 'vitest';
-import { CUE, CUE_ICON, createCueState, cueDistance, furnitureAct, newsCues, pickCue, readyCues, type Cue } from './nearCue.ts';
+import { bubbleAim, CUE, CUE_ICON, createCueState, cueDistance, furnitureAct, newsCues, pickCue, readyCues, type Cue } from './nearCue.ts';
 import { frontCue, personCue } from './cueShapes.ts';
 import { pixelIconUrl } from '../../ui/pixelIcons.ts';
 
@@ -85,5 +85,18 @@ describe('the pictures and shapes', () => {
     expect([c.x, c.z, c.over]).toEqual([1.5, 3.5, { x: 1.5, z: 1.5 }]);
     expect(c.body).toEqual({ x: 1.5, z: 2, hw: 1.5, hd: 1, h: 1.7 });
     expect(personCue('p', { x: 32, y: 32 }).act).toBe('talk');
+  });
+});
+
+describe('a bubble is a button', () => {
+  const spots = [{ x: 100, y: 100, size: 36, aim: { x: 100, y: 160 } }, { x: 140, y: 100, size: 44, aim: { x: 150, y: 170 } }];
+  it('a tap on it aims at its own thing, the nearest one when two are close', () => {
+    expect(bubbleAim(spots, { x: 98, y: 104 })).toEqual({ x: 100, y: 160 });
+    expect(bubbleAim(spots, { x: 121, y: 100 })).toEqual({ x: 150, y: 170 });
+  });
+  it('is a finger wide (44 px) and no more: beside it the world takes the tap', () => {
+    expect(bubbleAim(spots, { x: 79, y: 100 })).not.toBeNull();
+    expect(bubbleAim(spots, { x: 77, y: 100 })).toBeNull();
+    expect(bubbleAim([], { x: 100, y: 100 })).toBeNull();
   });
 });

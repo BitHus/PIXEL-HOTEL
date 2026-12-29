@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { pixelIconUrl, type IconName } from '../../ui/pixelIcons.ts';
 import { boxScreenRect } from '../game/tapForgivePick.ts';
 import { reducedMotion } from './particles3d.ts';
-import { CUE, CUE_ICON, CUE_TOOL, CUE_WORD, createCueState, newsCues, readyCues, type Cue, type CueAct } from './nearCue.ts';
+import { bubbleAim, CUE, CUE_ICON, CUE_TOOL, CUE_WORD, createCueState, newsCues, readyCues, type BubbleSpot, type Cue, type CueAct } from './nearCue.ts';
 import { guideTarget } from './worldMarkStore.ts';
 import { distanceToRect, type Point, type Rect } from '@pixel-hotel/shared';
 import { BUBBLE_TAIL, bubblePx, createCueBubble } from './cueBubble.ts';
@@ -104,6 +104,8 @@ export function createNearCue3d(h: NearCueHooks) {
   let place: CueStage | null = null;
   /** Lit now and nothing is open: the hand button works on it. */
   let usable: Cue | null = null;
+  /** The bubbles drawn this frame: a tap on one works its thing. */
+  let spots: BubbleSpot[] = [];
 
   const readHud = (now: number): void => {
     if (now - hudAt < HUD_MS) return;
@@ -130,7 +132,13 @@ export function createNearCue3d(h: NearCueHooks) {
     if (!(x > r && x < innerWidth - r && y > r && y < innerHeight - r)) return false;
     if (hud.some((b) => x + r > b.x && x - r < b.x + b.w && y + r > b.y && y - r < b.y + b.h)) return false;
     el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+    spots.push({ x, y, size, aim: middle(s, c) });
     return true;
+  };
+  /** The middle of a thing on the screen: where a finger works it. */
+  const middle = (s: CueStage, c: Cue): Point => {
+    const b = c.body ?? { x: c.x, z: c.z, h: c.top };
+    return s.toScreen(v.set(b.x, (c.y ?? 0) + b.h / 2, b.z));
   };
   const show = (el: HTMLElement, on: boolean): void => void el.classList.toggle('on', on);
   const hideAll = (): void => {
@@ -159,6 +167,7 @@ export function createNearCue3d(h: NearCueHooks) {
       last = now;
       place = h.stage();
       usable = null;
+      spots = [];
       if (!place) {
         ring.visible = false;
         shown = null;
@@ -234,13 +243,14 @@ export function createNearCue3d(h: NearCueHooks) {
       if (shown?.id !== best.id) alpha = 0;
       return true;
     },
+    /** A tap at this point is on a bubble: the point of its thing, else null. */
+    bubbleAt: (at: Point): Point | null => bubbleAim(spots, at),
     /** THE HAND BUTTON: the word of the lit thing beside you and where it is on the screen (its middle), or null. */
     get use(): { word: string; icon: IconName | { url: string } | null; at: Point } | null {
       if (!usable || !place) return null;
-      const b = usable.body ?? { x: usable.x, z: usable.z, h: usable.top };
       // A tool's own work shows the tool in your hand; everything else the picture of its bubble (the taps a mug, a finished dish itself).
       const own = usable.ready ?? usable.icon;
-      return { word: usable.ready && usable.act !== 'open' ? 'Take' : CUE_WORD[usable.act], icon: own ? { url: own } : CUE_TOOL[usable.act] ? null : CUE_ICON[usable.act], at: place.toScreen(v.set(b.x, (usable.y ?? 0) + b.h / 2, b.z)) };
+      return { word: usable.ready && usable.act !== 'open' ? 'Take' : CUE_WORD[usable.act], icon: own ? { url: own } : CUE_TOOL[usable.act] ? null : CUE_ICON[usable.act], at: middle(place, usable) };
     },
     /** What is lit now (e2e). */
     get lit(): { id: string; act: CueAct; bubble: boolean } | null {

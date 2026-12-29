@@ -26,8 +26,8 @@ try {
     await page.waitForTimeout(1500);
     const s = await page.evaluate(() => { const f = window.__ph3d.stage.scene.getObjectByName('guide-frog'); return f?.visible ? [f.position.x, f.position.y, f.position.z, f.rotation.y] : null; });
     console.log(i, JSON.stringify(s));
-    if (i % 2 === 0 || i === 13) await shot(`game-${i}`);
-    if (s && i > 2) {
+    if (i % 2 === 0) await shot(`game-${i}`);
+    if (s && i > 4) {
       await page.evaluate(({ s: [x, y, z, r], w, h }) => {
         const { rig } = window.__ph3d, V = rig.camera.position.constructor;
         rig.faceYaw(r);
