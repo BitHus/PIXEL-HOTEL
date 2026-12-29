@@ -2,7 +2,7 @@
 import Database from 'better-sqlite3';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
-import { loadConfig } from './config.ts';
+import { buildId, loadConfig } from './config.ts';
 import { migrate, openDb, SCHEMA_VERSION, type Db } from './db.ts';
 import { flagsOn, isOn, listFlags, setFlag } from './flags.ts';
 import { createApiServer } from './http.ts';
@@ -73,6 +73,7 @@ describe('U2 build id on /api/health', () => {
     expect(loadConfig({}).build).toBe('');
     expect(loadConfig({ PB_BUILD: ' 82168b2a ' }).build).toBe('82168b2a');
     for (const bad of ['main', '82168b2a; rm -rf /', 'ABCDEF12', '123', 'f'.repeat(41)]) expect(loadConfig({ PB_BUILD: bad }).build).toBe('');
+    expect([buildId('82168b2a\n', 'abcdef12'), buildId('82168b2a', ''), buildId('', 'abcdef12'), buildId('', undefined)]).toEqual(['82168b2a', '82168b2a', 'abcdef12', '']);
     await start({ PB_BUILD: '82168b2a' });
     expect(((await (await get('/api/health')).json()) as { build: string }).build).toBe('82168b2a');
   });

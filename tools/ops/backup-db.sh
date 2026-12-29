@@ -18,6 +18,7 @@ fail() { echo "backup FAILED: $*" >&2; exit 1; }
 
 [ -s "$DB" ] || fail "database missing or empty: $DB"
 mkdir -p "$DIR"
+one_at_a_time "$(dirname "$DB")"
 # Half copies of a run that broke off (the trap does the same after a normal failure). Nothing else is ever called .tmp-pb-*.
 clean() { rm -f "${DIR:?}"/.tmp-pb-*; }
 clean
@@ -30,9 +31,8 @@ good_files() { ls -1 "$DIR" | grep -E '^pb-[0-9].*\.sqlite\.gz$' || true; }
 prune() {
   good_files | sort -r | tail -n +8 | while IFS= read -r f; do find "$DIR/$f" -mtime +"$KEEP" -delete; done
 }
-# The plain copy and its gzip stand on the disk together for a moment.
+# The plain copy and its gzip stand on the disk together for a moment. Too little room = stop: no good backup goes before a new one is proven.
 NEED_KB=$((2 * ($(size_kb "$DB") + $(size_kb "$DB-wal")) + MIN_FREE_MB * 1024))
-if [ "$(free_kb "$DIR")" -lt "$NEED_KB" ]; then prune; fi
 FREE_KB="$(free_kb "$DIR")"
 [ "$FREE_KB" -ge "$NEED_KB" ] || fail "disk too full: $((FREE_KB / 1024)) MB free, $((NEED_KB / 1024)) MB needed; nothing written"
 
@@ -65,6 +65,7 @@ fi
 
 OUT="$DIR/pb-$STAMP.sqlite.gz"
 mv "$TMP.gz" "$OUT"
+sync
 printf '%s\n' "$NOW" > "$DIR/.tmp-pb-good"
 mv "$DIR/.tmp-pb-good" "$GOOD"
 clean

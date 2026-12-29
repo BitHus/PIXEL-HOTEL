@@ -19,7 +19,7 @@ echo "client build: VITE_CLOUD_SAVE=$VITE_CLOUD_SAVE VITE_SERVER_URL=$VITE_SERVE
 
 # SAVE bump safety (O1, docs/OPS.md): the server answers 409 too_new to a client with a higher SAVE_VERSION, so the SERVER goes first.
 CLIENT_SV=$(sed -n 's/^export const SAVE_VERSION = \([0-9]*\);.*/\1/p' "$D/shared/src/config/player.ts")
-live_health() { ssh -o BatchMode=yes -i "$KEY" "root@$POCKETBARREL_HOST" 'curl -fsS http://127.0.0.1:8080/api/health 2>/dev/null' || true; }
+live_health() { ssh -o BatchMode=yes -i "$KEY" "root@$POCKETBARREL_HOST" 'curl -fsS -m 5 http://127.0.0.1:8080/api/health 2>/dev/null' || true; }
 live_sv() { live_health | sed -n 's/.*"saveVersion":\([0-9]*\).*/\1/p'; }
 live_build() { live_health | sed -n 's/.*"build":"\([0-9a-f]*\)".*/\1/p'; }
 BUILD="$(git -C "$D" rev-parse HEAD)"
@@ -43,23 +43,36 @@ if [ "${DEPLOY_SERVER:-0}" = "1" ]; then
     "mkdir -p '$REL' && tar xzf - -C '$REL' && cd '$REL' && npm ci --workspace @pixel-hotel/server --include-workspace-root --no-audit --no-fund && chown -R pocketbarrel:pocketbarrel '$REL'"
   # PREV only when `current` is a real symlink to an existing dir (a first deploy has none: then a failed check just removes the link).
   # Health check retries for about 20 s (a slow tsx start must not cause a false rollback). Good = the NEW commit answers: an old process
-  # that is still there, or a PB_BUILD left in /etc/pocketbarrel.env, is a failed deploy.
+  # that is still there is a failed deploy.
+  # THE DATABASE ON A ROLLBACK: migrations only add (server/src/db.ts, db.test.ts), so the previous release runs on the newer database and no
+  # save made meanwhile is lost. A fresh checked backup is made before the switch all the same; without one nothing is switched.
   "${SSH[@]}" bash -s -- "$REL" "$BUILD" <<'REMOTE'
 REL="$1"
 BUILD="$2"
 PREV=$(readlink /opt/pocketbarrel/current 2>/dev/null || true)
+answers() { curl -fsS -m 5 http://127.0.0.1:8080/api/health 2>/dev/null; }
+schema() { sqlite3 "$( (. /etc/pocketbarrel.env; echo "${PB_DB:-}") 2>/dev/null)" 'SELECT v FROM schema_version' 2>/dev/null || echo '?'; }
+if [ -n "$PREV" ] && [ -d "$PREV" ] && ! systemctl start pocketbarrel-backup; then
+  echo 'the database backup failed (journalctl -u pocketbarrel-backup): the server was NOT switched' >&2
+  exit 1
+fi
+SCHEMA=$(schema)
 ln -sfn "$REL" /opt/pocketbarrel/current
 systemctl restart pocketbarrel-server
 ok=0
 for _ in $(seq 1 20); do
   sleep 1
-  if curl -fsS http://127.0.0.1:8080/api/health 2>/dev/null | grep -qF "\"build\":\"$BUILD\""; then ok=1; break; fi
+  if answers | grep -qF "\"build\":\"$BUILD\""; then ok=1; break; fi
 done
 if [ "$ok" != 1 ]; then
   echo "health check failed: /api/health does not answer with build $BUILD" >&2
   if [ -n "$PREV" ] && [ -d "$PREV" ]; then
     echo "rolling back to $PREV" >&2
     ln -sfn "$PREV" /opt/pocketbarrel/current && systemctl restart pocketbarrel-server
+    back=0
+    for _ in $(seq 1 20); do sleep 1; if answers >/dev/null; then back=1; break; fi; done
+    if [ "$back" = 1 ]; then echo 'the previous release answers again' >&2; else echo 'THE PREVIOUS RELEASE DOES NOT ANSWER: journalctl -u pocketbarrel-server' >&2; fi
+    echo "database schema: $SCHEMA before, $(schema) now. The backup from just before the switch is the newest in the backup folder (docs/OPS.md 7 RESTORE)" >&2
   else
     echo 'no previous release: removing the link' >&2
     rm -f /opt/pocketbarrel/current

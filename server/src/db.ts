@@ -6,6 +6,8 @@ import { dirname } from 'node:path';
 
 export type Db = Database.Database;
 
+// ONLY ADD (tables, columns, indexes; from 5 on, db.test.ts): a failed deploy goes back to the previous release ON THE NEWER DATABASE, because
+// putting the old database back would lose saves. Something that must go or change shape: stop using it in one release, change it in a later one.
 const MIGRATIONS: readonly string[] = [
   // 1: accounts, sessions, saves, save backups (PLAN-ONLINE section 2, stage A)
   `CREATE TABLE accounts (

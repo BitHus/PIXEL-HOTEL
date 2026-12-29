@@ -26,7 +26,7 @@ try {
   const db = new Database(a[0]);
   const to = /^\\.backup '(.*)'$/.exec(a[1]);
   if (to) await db.backup(to[1]);
-  else for (const r of db.prepare(a[1]).raw().all()) console.log(r.join(sep));
+  else { const q = db.prepare(a[1]); if (q.reader) for (const r of q.raw().all()) console.log(r.join(sep)); else q.run(); }
   db.close();
 } catch (e) { console.error('Error: ' + e.message); process.exit(1); }
 `;
@@ -40,12 +40,21 @@ beforeEach(() => {
   writeFileSync(`${dir}/sqlite.mjs`, SQLITE);
   const tool = (name: string, body: string): void => writeFileSync(`${dir}/bin/${name}`, `#!/usr/bin/env bash\n${body}\n`, { mode: 0o755 });
   tool('sqlite3', `exec "${slash(process.execPath)}" "${dir}/sqlite.mjs" "$@"`);
-  tool('systemctl', `echo "$*" >> "${dir}/systemctl.log"; [ "$1" != is-active ]`);
+  // FAKE_STUCK: the server never stops; FAKE_STUCK_LATER: not after its first start. FAKE_SAVE: a player saves right after a start.
+  tool('systemctl', `L="${dir}/systemctl.log"
+case "$*" in
+  is-active*) if [ -n "\${FAKE_STUCK:-}" ] || { [ -n "\${FAKE_STUCK_LATER:-}" ] && grep -q '^start' "$L"; }; then echo deactivating; else echo inactive; exit 3; fi ;;
+  'start pocketbarrel-backup') echo backup >> "$L"; [ -z "\${FAKE_NO_BACKUP:-}" ] ;;
+  *) echo "$*" >> "$L"; if [ "$1" = start ] && [ -n "\${FAKE_SAVE:-}" ]; then sqlite3 "$PB_DB" "UPDATE saves SET revision = 77 WHERE account_id = 1"; fi ;;
+esac`);
+  tool('flock', '[ -z "${FAKE_LOCKED:-}" ]');
+  // At the moment of the swap there must be a database at the live path.
+  tool('mv', `if [ "\${@: -1}" = "$PB_DB" ]; then [ -z "\${FAKE_NO_MV:-}" ] || exit 1; if [ -s "$PB_DB" ]; then echo whole >> "${dir}/swap.log"; else echo gap >> "${dir}/swap.log"; fi; fi; exec /usr/bin/mv "$@"`);
   tool('chown', 'exit 0');
   tool('sleep', 'exit 0');
   tool('df', 'echo Avail; echo "${FAKE_FREE_KB:-9000000}"');
   // Healthy from the FAKE_HEALTHY_FROMth start on.
-  tool('curl', `n=$(grep -cE '^(re)?start' "${dir}/systemctl.log" 2>/dev/null); [ "\${n:-0}" -ge "\${FAKE_HEALTHY_FROM:-1}" ] || exit 22; echo "\${FAKE_HEALTH:-}"`);
+  tool('curl', `case " $* " in *' -m '*) ;; *) exit 99 ;; esac; n=$(grep -cE '^(re)?start' "${dir}/systemctl.log" 2>/dev/null); [ "\${n:-0}" -ge "\${FAKE_HEALTHY_FROM:-1}" ] || exit 22; echo "\${FAKE_HEALTH:-}"`);
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -140,13 +149,26 @@ describe.skipIf(!existsSync(BASH))('tools/ops', { timeout: 120_000 }, () => {
     expect(list(/^\.tmp/)).toEqual([]);
   });
 
-  it('too little disk: nothing is written; old backups go but the newest 7 always stay', () => {
+  it('too little disk: nothing is written and nothing goes; after a good backup old ones go, but the newest 7 always stay', () => {
     fill(dbFile, 3);
     for (let i = 1; i <= 9; i++) put(`pb-2026110${i}-030000.sqlite.gz`, archive(3), 40);
+    const before = list(/.*/);
     const r = backup({ FAKE_FREE_KB: '150000' });
     expect(r.code).toBe(1);
     expect(r.out).toContain('disk too full: 146 MB free');
-    expect(list(/.*/)).toEqual([3, 4, 5, 6, 7, 8, 9].map((i) => `pb-2026110${i}-030000.sqlite.gz`));
+    expect(list(/.*/)).toEqual(before);
+    expect(backup().code).toBe(0);
+    expect(list(/^pb-202611/)).toEqual([4, 5, 6, 7, 8, 9].map((i) => `pb-2026110${i}-030000.sqlite.gz`)); // and the new one
+  });
+
+  it('a second backup or restore at the same time does nothing, not even clean up', () => {
+    fill(dbFile, 3);
+    writeFileSync(`${backups}/.tmp-pb-20260101-000000.sqlite`, 'of the other one');
+    const f = put('pb-20261201-030000.sqlite.gz', archive(3));
+    expect(backup({ FAKE_LOCKED: '1' })).toMatchObject({ code: 1, out: expect.stringContaining('another backup or restore') as unknown });
+    expect(restore([f, '--swap'], { FAKE_LOCKED: '1' }).code).toBe(1);
+    expect(list(/.*/)).toEqual(['.tmp-pb-20260101-000000.sqlite', 'pb-20261201-030000.sqlite.gz']);
+    expect(existsSync(`${dir}/systemctl.log`)).toBe(false);
   });
 
   it('restore without --swap only checks: a good one, a cut-off one, one of something else', () => {
@@ -168,26 +190,77 @@ describe.skipIf(!existsSync(BASH))('tools/ops', { timeout: 120_000 }, () => {
     const r = restore([put('pb-20261201-030000.sqlite.gz', archive(6)), '--swap']);
     expect(r).toMatchObject({ code: 0 });
     expect(count(dbFile)).toBe(6);
+    expect(readFileSync(`${dir}/swap.log`, 'utf8').trim()).toBe('whole'); // one rename over a database that was there: no gap for a power cut
     const kept = readdirSync(`${dir}/data`).filter((f) => f.startsWith('before-restore-'));
     expect(kept).toHaveLength(1);
     expect(count(`${dir}/data/${kept[0]}/pb.sqlite`)).toBe(5);
     expect(readdirSync(`${dir}/data`).filter((f) => f.startsWith('.restore'))).toEqual([]);
   });
 
-  it('a server that does not start on the restored database gets the old one back', () => {
+  /** The database in the folder that starts with `name`. */
+  const aside = (name: string): string => `${dir}/data/${readdirSync(`${dir}/data`).find((f) => f.startsWith(name))}/pb.sqlite`;
+
+  it('a server that does not answer on the restored database gets the old one back; what was saved meanwhile is kept', () => {
     fill(dbFile, 5);
-    const r = restore([put('pb-20261201-030000.sqlite.gz', archive(6)), '--swap'], { FAKE_HEALTHY_FROM: '2' });
+    const r = restore([put('pb-20261201-030000.sqlite.gz', archive(6)), '--swap'], { FAKE_HEALTHY_FROM: '2', FAKE_SAVE: '1' });
     expect(r.code).toBe(1);
     expect(r.out).toContain('runs on the old database again');
     expect(count(dbFile)).toBe(5);
-    expect(readdirSync(`${dir}/data`)).toEqual(['pb.sqlite']);
+    expect(count(aside('restore-failed-'))).toBe(6);
+    const db = new Database(aside('restore-failed-'));
+    expect(db.prepare('SELECT revision FROM saves WHERE account_id = 1').get()).toEqual({ revision: 77 });
+    db.close();
+    expect(readFileSync(`${dir}/swap.log`, 'utf8').trim()).toBe('whole\nwhole');
+    expect(readdirSync(`${dir}/data`)).toHaveLength(2);
   });
 
-  it('restores also over a broken live database', () => {
+  it('a server that does not stop, or a rename that fails: both databases are still there', () => {
+    fill(dbFile, 5);
+    const f = put('pb-20261201-030000.sqlite.gz', archive(6));
+    expect(restore([f, '--swap'], { FAKE_STUCK: '1' })).toMatchObject({ code: 1, out: expect.stringContaining('no database was touched') as unknown });
+    expect(readdirSync(`${dir}/data`)).toEqual(['pb.sqlite']);
+    expect(restore([f, '--swap'], { FAKE_NO_MV: '1' })).toMatchObject({ code: 1, out: expect.stringContaining('still in place') as unknown });
+    expect(count(dbFile)).toBe(5);
+    rmSync(`${dir}/systemctl.log`);
+    rmSync(aside('before-restore-'));
+    const r = restore([f, '--swap'], { FAKE_HEALTHY_FROM: '9', FAKE_STUCK_LATER: '1' });
+    expect(r).toMatchObject({ code: 1, out: expect.stringContaining('nothing moved') as unknown });
+    expect(count(dbFile)).toBe(6);
+    const kept = readdirSync(`${dir}/data`).filter((x) => x.startsWith('before-restore-')).map((x) => `${dir}/data/${x}/pb.sqlite`).filter((x) => existsSync(x));
+    expect(kept.map(count)).toEqual([5]);
+  });
+
+  it('a live database that cannot be counted needs --accept-drop, and is kept', () => {
     mkdirSync(`${dir}/data`);
     writeFileSync(dbFile, 'garbage');
-    expect(restore([put('pb-20261201-030000.sqlite.gz', archive(2)), '--swap'])).toMatchObject({ code: 0 });
+    const f = put('pb-20261201-030000.sqlite.gz', archive(2));
+    expect(restore([f]).code).toBe(0); // only looking is fine
+    expect(restore([f, '--swap'])).toMatchObject({ code: 1, out: expect.stringContaining('nobody can say') as unknown });
+    expect(existsSync(`${dir}/systemctl.log`)).toBe(false);
+    expect(restore([f, '--swap', '--accept-drop'])).toMatchObject({ code: 0 });
     expect(count(dbFile)).toBe(2);
+    expect(readFileSync(aside('before-restore-'), 'utf8')).toBe('garbage');
+  });
+
+  it('saves that are still in a -wal count: of a plain backup file, and of the live database that is put aside', () => {
+    /** A database as a power cut leaves it: `n` accounts, the last 2 only in the -wal. */
+    const cut = (to: string, n: number): void => {
+      const f = `${dir}/cut.sqlite`;
+      fill(f, n - 2);
+      const db = openDb(f);
+      for (let i = 0; i < 2; i++) db.prepare('INSERT INTO accounts (username, pw_hash, created_at, age_ok, age_ok_at) VALUES (?, ?, 1, 1, 1)').run(`w${i}`, 'x');
+      for (const x of ['', '-wal']) writeFileSync(to + x, readFileSync(f + x));
+      db.close();
+      rmSync(f);
+      expect(statSync(`${to}-wal`).size).toBeGreaterThan(0);
+    };
+    mkdirSync(`${dir}/data`);
+    cut(dbFile, 6);
+    cut(`${backups}/plain.sqlite`, 8);
+    expect(restore([`${backups}/plain.sqlite`, '--swap'])).toMatchObject({ code: 0, out: expect.stringContaining('backup: 8 accounts') as unknown });
+    expect(count(dbFile)).toBe(8);
+    expect(count(aside('before-restore-'))).toBe(6);
+    expect(existsSync(`${backups}/plain.sqlite-wal`)).toBe(true); // the backup itself is only read
   });
 
   it('needs-server: a change in tools/ops alone deploys the server, a client change does not', () => {
@@ -209,9 +282,16 @@ describe.skipIf(!existsSync(BASH))('tools/ops', { timeout: 120_000 }, () => {
 
   it('deploy.sh: only the new commit on /api/health is a good server step', () => {
     const remote = /<<'REMOTE'\n([\s\S]*?)\nREMOTE\n/.exec(readFileSync(`${REPO}/tools/deploy.sh`, 'utf8').replaceAll('\r\n', '\n'))![1]!;
-    writeFileSync(`${dir}/remote.sh`, remote.replaceAll('/opt/pocketbarrel', `${dir}/opt`));
+    writeFileSync(`${dir}/remote.sh`, remote.replaceAll('/opt/pocketbarrel', `${dir}/opt`).replaceAll('/etc/pocketbarrel.env', `${dir}/none`));
     mkdirSync(`${dir}/opt/releases/r1`, { recursive: true });
-    const step = (build: string): ReturnType<typeof run> => run(`${dir}/remote.sh`, [`${dir}/opt/releases/r1`, 'a'.repeat(40)], { FAKE_HEALTH: JSON.stringify({ ok: true, build }) });
+    const step = (build: string, env = {}): ReturnType<typeof run> => run(`${dir}/remote.sh`, [`${dir}/opt/releases/r1`, 'a'.repeat(40)], { FAKE_HEALTH: JSON.stringify({ ok: true, build }), ...env });
+    // A release is there already and the backup fails: nothing is switched. (readlink stands in: Windows makes no real links here.)
+    const readlink = `${dir}/bin/readlink`;
+    writeFileSync(readlink, `#!/usr/bin/env bash\necho "${dir}/opt/releases/r1"\n`, { mode: 0o755 });
+    expect(step('a'.repeat(40), { FAKE_NO_BACKUP: '1' })).toMatchObject({ code: 1, out: expect.stringContaining('NOT switched') as unknown });
+    expect(readFileSync(`${dir}/systemctl.log`, 'utf8').trim()).toBe('backup');
+    expect(step('b'.repeat(40))).toMatchObject({ code: 1, out: expect.stringContaining('the previous release answers again') as unknown });
+    rmSync(readlink);
     expect(step('a'.repeat(40)).code).toBe(0);
     expect(step('b'.repeat(40))).toMatchObject({ code: 1, out: expect.stringContaining('does not answer with build') as unknown });
   });

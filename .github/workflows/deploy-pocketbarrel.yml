@@ -69,7 +69,7 @@ jobs:
           SERVER_INPUT: ${{ github.event.inputs.server || 'auto' }}
         run: |
           CLIENT_SV=$(sed -n 's/^export const SAVE_VERSION = \([0-9]*\);.*/\1/p' shared/src/config/player.ts)
-          HEALTH=$(ssh -o BatchMode=yes -i "$POCKETBARREL_KEY" "root@$POCKETBARREL_HOST" 'curl -fsS http://127.0.0.1:8080/api/health 2>/dev/null' || true)
+          HEALTH=$(ssh -o BatchMode=yes -i "$POCKETBARREL_KEY" "root@$POCKETBARREL_HOST" 'curl -fsS -m 5 http://127.0.0.1:8080/api/health 2>/dev/null' || true)
           LIVE_SV=$(printf '%s' "$HEALTH" | sed -n 's/.*"saveVersion":\([0-9]*\).*/\1/p')
           # U2: compare with the commit the LIVE server runs (health "build", written by deploy.sh), not HEAD~1: a push of several
           # commits or a shared/-only change (protocol, save rules) deploys the server too. No build id (older server) = deploy it.
@@ -90,8 +90,8 @@ jobs:
       - name: Site answers
         if: env.HAS_SECRETS == 'true'
         run: |
-          curl -fsS -o /dev/null -w "pocketbarrel.com %{http_code}\n" https://pocketbarrel.com/
-          curl -fsS https://server.pocketbarrel.com/api/health && echo
+          curl -fsS -m 20 -o /dev/null -w "pocketbarrel.com %{http_code}\n" https://pocketbarrel.com/
+          curl -fsS -m 20 https://server.pocketbarrel.com/api/health && echo
       - name: Remove key
         if: always()
         run: rm -f ~/.ssh/pb_deploy

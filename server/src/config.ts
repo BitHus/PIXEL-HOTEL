@@ -57,7 +57,7 @@ export interface ServerConfig {
   /** NEWCOMERS VISIBLE (owner 17 Dec, flag PB_NEWCOMERS): newcomer members on the server and per client IP (defaults LIVE_NEWCOMER_MAX / LIVE_NEWCOMER_PER_IP). */
   newcomerMax: number;
   newcomerPerIp: number;
-  /** U2: the git commit this server runs (PB_BUILD, or the BUILD_ID file deploy.sh writes into the release; index.ts). /api/health shows it
+  /** U2: the git commit this server runs (the BUILD_ID file deploy.sh writes into the release, else PB_BUILD; index.ts). /api/health shows it
    *  so the auto-deploy can see what changed since the LIVE server. '' = unknown (anything but 7 to 40 hex characters). */
   build: string;
 }
@@ -93,6 +93,9 @@ export function configProblems(env: Record<string, string | undefined>, config: 
   if (!Number.isInteger(config.authBusyMax) || config.authBusyMax < 1 || config.authBusyMax > 64) out.push('PB_AUTH_BUSY_MAX must be a whole number between 1 and 64');
   return out;
 }
+
+/** The commit this server runs: the BUILD_ID file of the release wins, a PB_BUILD left in the env (old, or empty) cannot hide it. */
+export const buildId = (file: string, env: string | undefined): string => file.trim() || (env ?? '');
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): ServerConfig {
   const num = (v: string | undefined, d: number): number => {
