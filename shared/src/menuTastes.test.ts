@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { deliverOrder, newGuest, stepTavern } from './guests.ts';
+import { catchUpTavern, deliverOrder, newGuest, stepTavern } from './guests.ts';
 import { cellarPartyLine, familyClue, guestPreference, menuStyle, regularPalate, tasteThanks } from './menuTastes.ts';
 import { pairingOf } from './pairings.ts';
 import { setRecipesOn } from './recipeKnown.ts';
@@ -59,6 +59,32 @@ it('lets only one person claim the last aged mug and keeps the rest of the table
   expect(events).toContainEqual({ t: 'say', guestId: -20, text: 'Something from the cellar for our table!' });
 });
 
+it('uses the group arrival day even when the player returns on Sunday', () => {
+  const s = withAle();
+  s.tavern.renown = 600;
+  s.tavern.updatedAt = 3 * 86400000 - 1000;
+  s.tavern.nextGuestInMs = 0;
+  s.tavern.taps.push({ ...s.tavern.taps[0]!, slot: 1, drink: 'root_ale_aged', mugs: 1 });
+  // Two guests. Without a Saturday preference the normal roll picks plain ale.
+  const rolls = [0.6];
+  const back = catchUpTavern(s, tavernWorld(s, false), s.tavern.updatedAt + 2000, () => rolls.shift() ?? 0.45);
+  expect(back.state.tavern.guests.map(g => g.order?.item)).toEqual(['root_ale_aged', 'root_ale']);
+});
+
+it('honours a solo guest’s taste while away after the learning period', () => {
+  const s = withAle();
+  s.tavern.nextGuestId = -5;
+  s.tavern.nextGuestInMs = 0;
+  s.tavern.taps.push({ ...s.tavern.taps[0]!, slot: 1, drink: 'plum_wine', mugs: 1 });
+  function visit(renown: number) {
+    const state = { ...s, tavern: { ...s.tavern, renown } };
+    const rolls = [0, 0.8, 0.8]; // solo, seat, chatty
+    return catchUpTavern(state, tavernWorld(state, false), 1000, () => rolls.shift() ?? 0.45).state.tavern.guests[0];
+  }
+  expect(visit(600)).toMatchObject({ kind: 'chatty', order: { item: 'plum_wine' } });
+  expect(visit(0)?.order?.item).toBe('root_ale');
+});
+
 it('describes the stocked menu, counting tiers only once', () => {
   expect(menuStyle(offers('potato_stew', 'pumpkin_stout'))).toBe('Hearty suppers');
   expect(menuStyle(offers('grilled_perch', 'frost_cider'))).toBe('Catch of the day');
@@ -89,6 +115,24 @@ it('gives the family clue once during a meal and stops when the recipe is known'
     expect(stepTavern(first.state, world, 150, rng, 150).events).not.toContainEqual({ t: 'say', guestId: -10, text: clue });
     expect(familyClue('tam_rook', { recipes: ['smoked_trout'] })).toBeUndefined();
   } finally { setRecipesOn(); }
+});
+
+it('uses both orders once and lets two fresh orders form a second pair', () => {
+  const s = withAle();
+  const rng = seededRng(2);
+  const items = ['potato_stew', 'root_ale', 'root_ale', 'potato_stew'] as const;
+  s.tavern.guests = items.map((item, i) => ({
+    ...newGuest(-1 - i, -1, rng, { x: 0, y: 0 }, null),
+    phase: 'order', order: { item, price: 9, coins: 9 },
+  }));
+  let state = s;
+  for (const [i, item] of items.entries()) {
+    const result = deliverOrder({ ...state, tavern: { ...state.tavern, tray: [{ item }] } }, rng, -1 - i)!;
+    state = result.state;
+    expect(!!result.pairing).toBe(i % 2 === 1);
+    expect(state.tavern.guests[i]!.order!.coins).toBe(9 + i % 2);
+  }
+  expect(state.player.seen['pairing:root_ale+potato_stew']?.count).toBe(2);
 });
 
 it('pays one gem on the second delivery only when the house cap has room', () => {
