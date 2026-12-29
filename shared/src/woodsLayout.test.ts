@@ -152,9 +152,9 @@ describe('the quick distance to a path (25 Dec 2026)', () => {
 });
 
 describe('the fishmonger by the pond (29 Dec)', () => {
-  it('its stall and seller stand on blocked cells beside the road, and the counter can be reached from town and from the pond', () => {
+  it('its stall, its goods and seller stand on blocked cells beside the road, and the counter can be reached from town and from the pond', () => {
     const { x, y } = WOODS.fishmonger;
-    for (const [c, r] of [[x - 1, y - 1], [x, y], [x + 1, y], [x + 1.95, y + 0.6]] as const) expect(woodsBlocked(Math.floor(c), Math.floor(r)), `${c},${r}`).toBe(true);
+    for (const [c, r] of [[x - 1, y - 1], [x, y], [x + 1, y], [x + 2, y - 0.5], [x + 2, y + 0.5]] as const) expect(woodsBlocked(Math.floor(c), Math.floor(r)), `${c},${r}`).toBe(true);
     expect(woodsBlocked(Math.floor(x), Math.floor(y + 1.5))).toBe(false);
     const seen = new Set<string>();
     const todo: [number, number][] = [[Math.floor(WOODS.arrival.x), Math.floor(WOODS.arrival.y)]];

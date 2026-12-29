@@ -1,11 +1,10 @@
-// THE FISHMONGER IN THE PARK (owner 29 Dec 2026): the blue striped fish stall of the beach sheet (beachHouses3d.ts fishStall, one drawing, no sign)
-// beside the road from town to the pond, with the seller beside it. A tap on the stall or the seller walks you to the counter and opens it
+// THE FISHMONGER IN THE PARK (owner 29 Dec 2026): his stall (fishStall3d.ts) beside the road from
+// town to the pond, with the seller behind the counter. A tap on the stall or the seller walks you to the counter and opens it
 // (fishmongerPanel3d.ts). Wraps the lakeside place like the pier board does: with a line out every tap stays the fishing's own.
 import * as THREE from 'three';
 import { WOODS, type GameAPI, type Point, type Room } from '@pixel-hotel/shared';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
-import { fishStall } from '../beach/beachHouses3d.ts';
 import { Character } from '../character.ts';
 import { personCue } from '../core/cueShapes.ts';
 import { YAW } from '../core/facing.ts';
@@ -13,8 +12,8 @@ import type { Lake3d } from '../game/lakePlay3d.ts';
 import { U } from '../kit.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { roleLook } from '../people/roles3d.ts';
-import { bake, bakedSolid, freeTemplate } from '../square/squareBake.ts';
 import { woodsDress } from '../woods/woodsSeason.ts';
+import { loadFishStall, STALL_BODY, STALL_SELLER } from './fishStall3d.ts';
 import { setupFishmongerPanel } from './fishmongerPanel3d.ts';
 import { createWalkUp } from './walkUp.ts';
 
@@ -28,12 +27,12 @@ export interface FishmongerHooks {
   changed(): void;
 }
 
-/** The stall's middle, the counter's front and the seller's own cell beside it: behind the ice the awning hides a doll from the camera. */
+/** The stall's middle, the counter's front and the seller behind the ice. */
 const AT = WOODS.fishmonger;
 export const FISH_COUNTER: Point = { x: AT.x * U, y: (AT.y + 1.5) * U };
-const SELLER = { x: AT.x + 1.95, z: AT.y + 0.6 };
+const SELLER = { x: AT.x + STALL_SELLER.x, z: AT.y + STALL_SELLER.z };
 /** What a tap may hit. */
-const BODY = { x: AT.x + 0.4, z: AT.y, hw: 1.9, hd: 1, h: 2.3 };
+const BODY = { ...STALL_BODY, x: AT.x + STALL_BODY.x, z: AT.y + STALL_BODY.z };
 
 export function addFishmonger(lake: Lake3d, h: FishmongerHooks): { open(): void } {
   const base = { tap: lake.tap, cues: lake.cues, update: lake.update, enter: lake.enter, leave: lake.leave, walkedAway: lake.walkedAway };
@@ -49,27 +48,20 @@ export function addFishmonger(lake: Lake3d, h: FishmongerHooks): { open(): void 
 
   const show = (): void => {
     if (stall) return;
-    const root = new THREE.Group();
-    fishStall(root, 0, 0, woodsDress().snow);
-    const b = bake(root);
-    freeTemplate(root);
-    stall = new THREE.Group();
-    stall.name = 'fishmonger';
-    stall.position.set(AT.x, 0, AT.y);
-    if (b.solid) {
-      const m = new THREE.Mesh(b.solid, bakedSolid);
-      m.castShadow = m.receiveShadow = true;
-      stall.add(m);
-    }
-    b.glow?.dispose();
+    const here = new THREE.Group();
+    here.name = 'fishmonger';
+    here.position.set(AT.x, 0, AT.y);
+    stall = here;
+    // Until the file is in, the seller stands there alone; without a net the next visit asks again.
+    loadFishStall(woodsDress().snow).then((g) => void here.add(g), () => undefined);
     seller = new Character(roleLook('fishmonger'), { x: SELLER.x * U, y: SELLER.z * U }, 0);
     seller.face(YAW.down);
+    seller.groundY = STALL_SELLER.step; // chest and hands over the counter
     h.scene.add(stall, seller.root);
   };
   const hide = (): void => {
     walkUp.cancel();
     stall?.removeFromParent();
-    stall?.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
     seller?.root.removeFromParent();
     seller?.dispose();
     stall = seller = null;
