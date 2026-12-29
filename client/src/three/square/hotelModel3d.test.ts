@@ -28,7 +28,7 @@ describe('the Grand Hotel model', () => {
     const { of } = await hotel();
     const [house, small, foot] = ['hotel-house', 'hotel-house-small', 'hotel-foot'].map((n) => tris(of(n))) as [number, number, number];
     console.info('hotel tris', { house, small, foot });
-    expect(house).toBeLessThan(2_550);
+    expect(house).toBeLessThan(2_250);
     expect(small).toBeLessThan(850);
     expect(foot).toBeLessThan(1_000);
     expect(statSync(new URL('../../assets/models/hotel.glb', import.meta.url)).size).toBeLessThan(800_000);
@@ -59,6 +59,15 @@ describe('the Grand Hotel model', () => {
     expect(at(1, 360 / 780)).toEqual(['hotel-house']);
     expect(at(0.54, 360 / 780)).toEqual(['hotel-house-small']);
     expect(at(0.54, 16 / 9)).toEqual(['hotel-house']);
+    // The side that looks away is left out, and the other half of the turn leaves out the other side.
+    const whole = tris(of('hotel-house')) * 3;
+    const drawnAt = (yaw: number): { start: number; count: number } => (model.afterCull(windowCamera({ x: 19, z: 5 }, yaw, 1, 1)), { ...of('hotel-house').geometry.drawRange });
+    const [a, front, b] = [drawnAt(-Math.PI / 4), drawnAt(0), drawnAt(Math.PI / 4)];
+    expect(front).toEqual({ start: 0, count: whole });
+    for (const r of [a, b]) expect(r.count).toBeLessThan(whole * 0.95);
+    expect(Math.min(a.start, b.start)).toBe(0);
+    expect(Math.max(a.start + a.count, b.start + b.count)).toBe(whole);
+    console.info('hotel drawn', a, front, b);
     model.sink(0.5);
     expect(at(1, 360 / 780)).toEqual(['hotel-house', 'hotel-foot']);
     model.sink(0);

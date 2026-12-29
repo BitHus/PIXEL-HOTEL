@@ -3,7 +3,7 @@
 // with the thing's picture, its name and the price, and two buttons: Buy and Cancel. A tap
 // outside the panel, ✗ or Escape cancels; Enter activates the focused button. Only one is open at a time.
 // UI polish step: when the player's gold is given and the price is higher, the price is red and
-// Buy is greyed out; `more` adds a second buy button (seeds: the pack of 5).
+// Buy is greyed out. The 3D shop lets players change quantity before confirming.
 
 import { el, onShadeTap, textButton } from './dom.ts';
 import { iconBox, priceTag, gemImg } from './panelShell.ts';
@@ -38,6 +38,8 @@ export interface BuyQuestion {
   gold?: number;
   /** What the price is paid in (ECON-1: default gems, the everyday money; 'gold' = the rare trade money). */
   currency?: 'gold' | 'gems';
+  /** Choose one or this many before confirming the total (3D shop). */
+  batch?: number;
   /** A second way to buy (the seed pack): its own button; the answer is then 'more'. */
   more?: { label: string; price: number };
   /** An extra class on the panel (the 3D shop skin: 'buy-sheet', three/game/shop3d.css). */
@@ -55,7 +57,7 @@ let open: ((ok: boolean | 'more') => void) | null = null;
 /** True while a question is on screen (the crypt's run stands still meanwhile). */
 export const questionOpen = (): boolean => open !== null;
 
-/** Asks; resolves true when the player confirms ('more' for the second button), false otherwise. */
+/** Resolves true for one, 'more' for the larger purchase and false on cancellation. */
 export function confirmBuy(parent: HTMLElement, q: BuyQuestion): Promise<boolean | 'more'> {
   open?.(false);
   return new Promise((resolve) => {
@@ -96,34 +98,44 @@ export function confirmBuy(parent: HTMLElement, q: BuyQuestion): Promise<boolean
     close.addEventListener('click', () => finish(false));
 
     // R21-GT-3 ONE CARD ORDER: picture, name, rank and kind, what it is, where it goes, price, what you have, then the buttons.
-    const ordered = q.facts !== undefined || (q.cls ?? '').split(' ').includes('buy-sheet');
+    const ordered = !!q.batch || q.facts !== undefined || (q.cls ?? '').split(' ').includes('buy-sheet');
     const what = el('div', `confirm-what inset${ordered ? ' buy-card' : ''}`);
     const currency = q.currency ?? 'gems';
     box.classList.toggle('confirm-gems', currency === 'gems');
     if (q.image) what.appendChild(iconBox(q.image, 'confirm-icon'));
     const info = el('div', 'confirm-info');
-    const price = q.price === null ? el('div', 'catalog-price', 'Free') : priceTag(q.price, q.gold, currency, 'payGem');
-    price.classList.add('hang-tag');
+    const priceFor = (total: number | null): HTMLElement => {
+      const tag = total === null ? el('div', 'catalog-price', 'Free') : priceTag(total, q.gold, currency, 'payGem');
+      tag.classList.add('hang-tag');
+      return tag;
+    };
     const missing = short(q.price) ? [el('div', 'confirm-short price-short', `Not enough ${currency === 'gems' ? moneyWords() : currency}.`)] : [];
+    const quantities = q.batch && q.price !== null ? el('div', 'buy-quantities') : null;
+    const band = el('div', 'buy-band');
+    const showBand = (total: number | null): void => {
+      band.replaceChildren();
+      if (q.otherPrice) band.append(el('div', 'catalog-price hang-tag', q.otherPrice));
+      else if (!q.noPrice) band.append(priceFor(total));
+      if (q.facts) band.append(el('div', 'buy-have', q.facts.have));
+    };
     if (ordered) {
       const f = q.facts;
       info.append(f?.id ? rankName('div', 'catalog-name', q.name, f.id) : el('div', 'catalog-name', q.name));
       if (f) info.append(el('div', 'buy-rank', f.kind));
-      const band = el('div', 'buy-band');
-      if (q.otherPrice) band.append(el('div', 'catalog-price hang-tag', q.otherPrice));
-      else if (!q.noPrice) band.append(price);
-      if (f) band.append(el('div', 'buy-have', f.have));
-      what.append(info, el('div', 'catalog-sub', q.detail), ...(f ? [el('div', 'buy-where', f.where)] : []), band, ...missing);
+      if (!quantities) showBand(q.price);
+      what.append(info, el('div', 'catalog-sub', q.detail), ...(f ? [el('div', 'buy-where', f.where)] : []), ...(quantities ? [quantities] : []), band, ...missing);
     } else {
       info.append(el('div', 'catalog-name', q.name), el('div', 'catalog-sub', q.detail));
-      if (!q.noPrice) info.append(price);
+      if (q.otherPrice) info.append(el('div', 'catalog-price', q.otherPrice));
+      else if (!q.noPrice) info.append(priceFor(q.price));
       info.append(...missing);
       what.appendChild(info);
     }
 
     // The shop slip: your purse, the price, a dashed rule and what is left (only when we know what the player has).
     const slip = el('div', 'slip');
-    if (q.price !== null && q.gold !== undefined) {
+    const showSlip = (total: number | null): void => {
+      if (total === null || q.gold === undefined) return;
       const line = (label: string, n: number, cls = ''): HTMLElement => {
         const r = el('div', `slip-row ${cls}`.trim());
         const amount = el('span', 'slip-amount');
@@ -132,18 +144,38 @@ export function confirmBuy(parent: HTMLElement, q: BuyQuestion): Promise<boolean
         return r;
       };
       // RUN 3D-2 #6: short of money, the last line says how much is missing (not "Left 0").
-      const last = short(q.price) ? line('Missing', q.price - q.gold, 'price-short') : line('Left', q.gold - q.price, 'slip-total');
+      const last = short(total) ? line('Missing', total - q.gold, 'price-short') : line('Left', q.gold - total, 'slip-total');
       // The ordered card has the price in its own band right above: the slip then only says purse and left.
-      slip.append(line('Your purse', q.gold), ...(ordered ? [] : [line('Price', q.price)]), el('div', 'slip-rule'), last);
-    }
+      slip.replaceChildren(line('Your purse', q.gold), ...(ordered ? [] : [line('Price', total)]), el('div', 'slip-rule'), last);
+    };
 
-    const yes = textButton(q.price === null ? (q.yes ?? 'Buy') : `${q.yes ?? 'Buy'} for ${q.price}`, () => finish(true));
+    let answer: true | 'more' = true;
+    const yes = textButton(q.price === null ? (q.yes ?? 'Buy') : `${q.yes ?? 'Buy'} for ${q.price}`, () => finish(answer));
     yes.classList.add('confirm-yes', q.risky ? 'quiet' : 'primary');
     yes.disabled = short(q.price);
     const no = textButton(q.no ?? 'Cancel', () => finish(false));
     no.classList.add(q.risky ? 'primary' : 'quiet');
     const buttons = el('div', 'confirm-buttons');
     buttons.append(...(q.risky ? [yes, no] : [no, yes]));
+    if (quantities && q.batch && q.price !== null) {
+      const unit = q.price;
+      const batch = q.batch;
+      const one = textButton('1', () => select(1));
+      const many = textButton(String(batch), () => select(batch));
+      quantities.append(el('span', '', 'Quantity'), one, many);
+      slip.setAttribute('aria-live', 'polite');
+      const select = (count: number): void => {
+        const total = unit * count;
+        answer = count === 1 ? true : 'more';
+        one.setAttribute('aria-pressed', String(count === 1));
+        many.setAttribute('aria-pressed', String(count === batch));
+        showBand(total);
+        showSlip(total);
+        yes.textContent = `Buy ${count} for ${total}`;
+        yes.disabled = short(total);
+      };
+      select(1);
+    } else showSlip(q.price);
     if (q.more) {
       const more = textButton(`${q.more.label} for ${q.more.price}`, () => finish('more'));
       more.classList.add('confirm-yes', 'primary');

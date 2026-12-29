@@ -1,6 +1,14 @@
 # OWNER-BESLISSINGEN (30 nov 2026, 1 lijst, kort antwoord)
 
 
+## 29 Dec 2026 (owner): fish can be sold, bait can be bought
+- Owner: "er moet ook een manier komen om de vissen gewoon te verkopen zoals in pixelworlds" and "daar koop je bait, vis je. en dan kan je weer nieuwe bait halen en heb je winst".
+- FOR FISH ONLY this replaces the 13 Dec rule "no selling of items to a trader". Every other item stays as it was: not for sale.
+- The fishmonger stands by the pond in the town park. Kind and size set the price; the price shows before you sell and a sale asks once. A rare fish and your record size stay out of 'Sell all' and ask in their own words. Records in the Fish Book stay.
+- A bare hook always works, so nobody needs gems to fish. The gems that used to drop with a catch moved for the most part into the sale.
+- Numbers: shared/src/config/fishMarket.ts, shared/data/fishBaits.json; gate: balanceFishMarket.test.ts; table: npm run simulate.
+- Rare finds (owner 29 Dec: 'af en toe krijg je zeldzame items en daar kan je dan viskleding of rods mee kopen'; a treasure 'maar 1 in de 1000 worpen'): merrow scales trade for clothes and the Merrow rod; the Drowned Star (1 in 1000 catches, whatever the gear) becomes the best rod or 600 gems, asked twice. Not bound; trade between players is not built. Data: shared/data/fishFinds.json, fishTrades.json.
+
 ## 27 Dec 2026 (owner): highest level 100, and what the high levels bring
 - The highest player level is 100 (was 30). Levels 1 to 30 keep their xp; past 30 each step is 10 xp bigger than the one before, hp and skill points come once per 5 levels. No SAVE bump.
 - From level 40: skip the cook, tap and cut games. NOT BUILT YET.
@@ -264,3 +272,13 @@ STILL OPEN (not answered): Lake and Woods becomes the town park (L2e), with the 
   3. The money word on screen is "gems". Remaining "coins" texts: ROADMAP R21-WORD-1.
   4. Blender headless belongs to the art tools (see above).
   5. SAVE and GameAPI changes: allowed without asking when there is a tested migration and nothing can be lost, always reported. Ask first when saves could be lost or the live server is affected in a risky way. Deploying still needs the owner's yes.
+
+## L23 (29 Dec, owner): LOOKS, FISH SALES, THE BIG TOWN, WORKING
+- NO flat text signboards: remove them and show places by shape and props.
+- ICONS: the old pixel icon style is "perfect". Never a 3D render as an icon; icons must be clearly distinct.
+- FISH MAY BE SOLD to the fishmonger (fish only; replaces "no selling to a trader" for fish), with a bait loop and rare finds. CLAUDE.md section 9 still has the old line.
+- Fishing rods on icons: long, straight, sturdy, the same pole across tiers.
+- Castle, square and market become ONE big roomy map like the woods (Travellers Rest), walking out of the castle and a part outside the walls included. The current models are beautiful and stay; the problem is that it feels cramped, like rooms. Show the design before building.
+- Approved: the castle proposal, the hotel proposal, all three bone walls, the polished crypt floor. Rejected: the vendor coin-pouch icon and the first fish stall; fish on the stall must be our own fish.
+- Meshy may be spent down to 500, on the most important things. Codex always has 4 tasks, web research too (all aspects of the five games, Pixel Worlds fishing clothes).
+- The manager manages the whole project; finished work is collected into one big bundle and shipped when finished and checked.

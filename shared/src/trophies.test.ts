@@ -141,8 +141,8 @@ describe('TP1 trophies: data', () => {
       claw: 28, // MI-9: + 12 second-shelf prizes (rule 8: a Claw trophy already earned stays)
       splice_recipes: 78, // MI-14: + the hurdy-gurdy; MI-8: + parsnip, butter squash, hedge plum, emberroot; MI-6: + the greenleaf wings; MI-3: + the bouquet; MI-1: + the Starcanopy bed; LR1: + the 5 road recipes; MORE BLOCKS 10 DEC: + 17 block recipes
       splice_seeds: 49,
-      hats: 22, // M-E the glowcap helm; MI-15 the candle crown; Nella adds the Sailor cap; EI-A3 the jester cap
-      wardrobe: 43, // M-E the padded mine coat; MI-15 the ember shawl; MI-16 the mason's apron + herald's sash; D24 adds the Last Table waistcoat; EI-A3 the pauldrons (the Midwinter fur mantle stays out, rule S1)
+      hats: 23, // M-E the glowcap helm; MI-15 the candle crown; Nella adds the Sailor cap; EI-A3 the jester cap
+      wardrobe: 44, // M-E the padded mine coat; MI-15 the ember shawl; MI-16 the mason's apron + herald's sash; D24 adds the Last Table waistcoat; EI-A3 the pauldrons (the Midwinter fur mantle stays out, rule S1)
       landmarks: 7,
       lanterns: 5,
     });
@@ -261,7 +261,7 @@ describe('TP1 trophies: state and claim', () => {
     const complete = fill(fresh(), hats);
     expect(trophyState(complete, hats)).toBe('ready');
     const old = { ...complete, player: { ...complete.player, wardrobe: { ...complete.player.wardrobe, [id]: 0 } } };
-    expect(trophyProgress(old, hats)).toEqual({ found: 21, total: 22 }); // MI-15: + the candle crown; M-E: + the glowcap helm
+    expect(trophyProgress(old, hats)).toEqual({ found: 22, total: 23 }); // MI-15: + the candle crown; M-E: + the glowcap helm
     expect(trophyState(old, hats)).toBe('locked');
     expect(trophyState(takeN(old, 1, [hats]), hats)).toBe('taken');
   });
@@ -271,7 +271,7 @@ describe('TP1 trophies: state and claim', () => {
     const complete = fill(fresh(), wardrobe);
     expect(trophyState(complete, wardrobe)).toBe('ready');
     const old = { ...complete, player: { ...complete.player, wardrobe: { ...complete.player.wardrobe, last_table_waistcoat: 0 } } };
-    expect(trophyProgress(old, wardrobe)).toEqual({ found: 42, total: 43 }); // MI-15: + the ember shawl; MI-16: + apron, sash; M-E: + the padded mine coat
+    expect(trophyProgress(old, wardrobe)).toEqual({ found: 43, total: 44 }); // MI-15: + the ember shawl; MI-16: + apron, sash; M-E: + the padded mine coat
     expect(trophyState(old, wardrobe)).toBe('locked');
     expect(trophyState(takeN(old, 1, [wardrobe]), wardrobe)).toBe('taken');
   });

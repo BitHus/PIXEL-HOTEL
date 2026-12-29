@@ -50,7 +50,7 @@ async function main(): Promise<void> {
   const world = buildSquareWorld(squareRoom());
   scene.add(world.group);
   const { loadCastle } = await import('./castleModel3d.ts');
-  (world.group.userData.castle as import('./castleModel3d.ts').CastleModel).arrive(await loadCastle());
+  await (world.group.userData.castle as import('./castleModel3d.ts').CastleModel).arriveSlowly(await loadCastle());
   (world.group.userData.hotel as import('./hotelModel3d.ts').HotelModel).arrive(await (await import('./hotelModel3d.ts')).loadHotel());
   world.night?.(night); // WT1: the water's night look
   // SQ5: ?closed=1 shows the tavern front's board on CLOSED.

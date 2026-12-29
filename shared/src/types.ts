@@ -210,7 +210,8 @@ export interface FurnitureItem {
   z?: number;
   /** C5 SHOWCASE (optional, no SAVE bump): one id or null per slot. An 'items' piece holds ONE of each id outside the bag (ledger 'display'; back to the
    *  bag when the piece is picked up); a 'fish' piece names a species of Player.fishRecords (nothing is held, the record is read live). */
-  shown?: { ids: (string | null)[] };
+  /** `fishSizes`: per slot, the size of a fish on show (missing = medium). */
+  shown?: { ids: (string | null)[]; fishSizes?: (FishSizeCount | null)[] };
 }
 
 // ---------- Avatars (section 8) ----------
@@ -402,6 +403,16 @@ export type FishId =
 export type ThingId = 'old_boot' | 'driftwood' | 'shell' | 'glass_bottle' | 'pearl' | 'sunken_crown'
   // MI-12 flotsam
   | 'cork_float' | 'rusty_key' | 'message_bottle' | 'seaglass_heart';
+/** THE FISHMONGER'S BAIT (SAVE 87, fishBaits.json). */
+export type ShopBaitId = 'bait_crumbs' | 'bait_grub' | 'bait_shrimp';
+/** RARE FINDS OF THE WATER (SAVE 88, fishFinds.ts): the scale the fishmonger trades for, and the one treasure. */
+export type FishFindId = 'merrow_scale' | 'drowned_star';
+/** How many fish of one kind in the bag are small, large and huge; the rest of the stack is medium (fishMarket.ts). */
+export interface FishSizeCount {
+  small: number;
+  large: number;
+  huge: number;
+}
 export type TreeDropId = 'resin' | 'amber' | 'golden_acorn';
 /**
  * Every stackable good: the dungeon materials plus the farm's seeds, crops and food (step 9b). They
@@ -419,7 +430,7 @@ export type BaseDrinkId = 'root_ale' | 'carrot_cider' | 'pumpkin_stout' | 'glowc
 export type DrinkTier = 'aged' | 'vintage' | 'reserve';
 /** A drink item: the plain drink, or its aged / vintage tier (`root_ale_aged`, built from drinks.json by materials.ts). */
 export type DrinkId = BaseDrinkId | `${BaseDrinkId}_${DrinkTier}`;
-export type MaterialId = BaseMaterialId | BugId | BlockId | SeedId | CropId | FoodId | FishId | ThingId | TreeDropId | DrinkId;
+export type MaterialId = BaseMaterialId | BugId | BlockId | SeedId | CropId | FoodId | FishId | ThingId | ShopBaitId | FishFindId | TreeDropId | DrinkId;
 /** What kind of stackable good it is. */
 export type MaterialGroup = 'block' | 'material' | 'seed' | 'crop' | 'food' | 'fish' | 'thing' | 'drink';
 
@@ -476,6 +487,11 @@ export type LedgerReason =
   | 'quest'
   | 'chop'
   | 'fish'
+  // THE FISHMONGER (29 Dec): fish sold for gems, and shop bait bought.
+  | 'fish_sale'
+  /** Merrow scales (or the Drowned Star) traded at the fishmonger (fishTrade.ts). */
+  | 'fish_trade'
+  | 'bait'
   // Blocks (step BG5): a block put in a cell, a block broken (it comes back, maybe a seed and gems).
   | 'block_place'
   | 'block_break'
@@ -603,7 +619,7 @@ export interface Equipped {
 
 /** Gear made at the forge (section 10c, shared/data/forge.json). Player.gear holds at most one
  *  piece per slot (weapon, armor, pickaxe): an upgrade replaces the piece before it. */
-export type GearId = 'basic_sword' | 'basic_pickaxe' | 'basic_axe' | 'basic_rod' | 'basic_net' | 'copper_sword' | 'iron_sword' | 'mithril_sword' | 'leather_armor' | 'iron_armor' | 'mithril_armor' | 'copper_pickaxe' | 'iron_pickaxe' | 'steel_pickaxe' | 'copper_axe' | 'iron_axe' | 'steel_axe' | 'copper_shovel' | 'iron_shovel' | 'steel_shovel' | 'wide_hoe' | 'copper_reel_rod' | 'mithril_rod' | 'bucket' | 'watering_can' | RodUpgradeId | PickUpgradeId | WeaponId;
+export type GearId = 'basic_sword' | 'basic_pickaxe' | 'basic_axe' | 'basic_rod' | 'basic_net' | 'copper_sword' | 'iron_sword' | 'mithril_sword' | 'leather_armor' | 'iron_armor' | 'mithril_armor' | 'copper_pickaxe' | 'iron_pickaxe' | 'steel_pickaxe' | 'copper_axe' | 'iron_axe' | 'steel_axe' | 'copper_shovel' | 'iron_shovel' | 'steel_shovel' | 'wide_hoe' | 'copper_reel_rod' | 'mithril_rod' | 'merrow_rod' | 'star_rod' | 'bucket' | 'watering_can' | RodUpgradeId | PickUpgradeId | WeaponId;
 /** WEAPONS IN THE HAND (shared/data/weapons.json, weapons.ts): kept in Player.gear beside the sword ladder; Equipped.weapon says which one you hold. */
 export type WeaponId = 'tavern_sword' | 'woodland_axe' | 'oak_cudgel' | 'boar_spear' | 'harbour_cutlass' | 'bearded_axe' | 'flanged_mace' | 'winged_spear' | 'thorn_mace' | 'gravemoon_axe';
 /** F-A rod fittings (shared/data/rodUpgrades.json, rodUpgrades.ts): kept in Player.gear next to the rod they fit. */
@@ -619,7 +635,8 @@ export interface FishRecord {
 }
 
 /** L20 GIFTS: one giftable thing (a material, or a furniture TYPE: the receiver gets a new piece of it). */
-export type GiftItem = { kind: 'material'; id: MaterialId } | { kind: 'furniture'; typeId: string };
+/** `fishSize`: a fish that is not medium (missing = medium, also every gift from before 30 Dec). It travels with the gift. */
+export type GiftItem = { kind: 'material'; id: MaterialId; fishSize?: keyof FishSizeCount } | { kind: 'furniture'; typeId: string };
 /** A gift taken out of the bag, waiting for the server's answer (key = the once-only send key). */
 export interface GiftOut {
   key: string;
@@ -686,6 +703,8 @@ export interface Player {
   biggest: Record<string, number>;
   /** FISH RECORDS (SAVE 47): the best catch of each fish species (cm, grams by fishWeightG, when). Display only: never changes a payout. */
   fishRecords?: Record<string, FishRecord>;
+  /** THE FISHMONGER (SAVE 87): the sizes of the fish in the bag, by kind. Missing = all medium. Read it with fishMarket.ts fishStock. */
+  fishSizes?: Record<string, FishSizeCount>;
   /** How many mine visits were started (step 9c; mithril rocks from visit MITHRIL_FROM_VISIT on). */
   mineVisits: number;
   /** MINE LIFT (SAVE 53): the deepest mine depth ever reached (1 = none yet); the lift starts a visit at 4 or 7 once reached. */

@@ -49,4 +49,4 @@ it.each(['shop', 'hotel'] as const)('29 Dec: a picked floor and wall cost a %s a
     expect(c.tris - bare.tris, s.id).toBeLessThanOrEqual(5_000);
     expect(c.calls - bare.calls, s.id).toBeLessThanOrEqual(12);
   }
-});
+}, 30_000); // it builds a room per style: on a busy pc that takes over 5 s

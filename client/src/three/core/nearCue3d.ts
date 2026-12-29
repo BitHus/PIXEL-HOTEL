@@ -8,7 +8,7 @@ import { reducedMotion } from './particles3d.ts';
 import { CUE, CUE_ICON, CUE_TOOL, CUE_WORD, createCueState, newsCues, readyCues, type Cue, type CueAct } from './nearCue.ts';
 import { guideTarget } from './worldMarkStore.ts';
 import { distanceToRect, type Point, type Rect } from '@pixel-hotel/shared';
-import { BUBBLE_PX, BUBBLE_TAIL, createCueBubble } from './cueBubble.ts';
+import { BUBBLE_TAIL, bubblePx, createCueBubble } from './cueBubble.ts';
 
 /** The place on screen: its things and how it is drawn (a room, or a run with a scene of its own). */
 export interface CueStage {
@@ -194,14 +194,14 @@ export function createNearCue3d(h: NearCueHooks) {
       if (say && !say.mute) {
         const tool = CUE_TOOL[say.act];
         bubble.set(say.ready ?? say.icon ?? pixelIconUrl(CUE_ICON[say.act]), !say.ready && tool !== undefined && !h.has(tool));
-        on = put(bubble.el, place, say, BUBBLE_PX, say.named ? 30 : BUBBLE_TAIL);
+        on = put(bubble.el, place, say, bubblePx(), say.named ? 30 : BUBBLE_TAIL);
       }
       bubble.show(on);
       const done = h.busy() ? [] : readyCues(list, place.me, on ? (say?.id ?? null) : null);
       products.forEach((b, i) => {
         const c = done[i];
         if (c) b.set(c.ready!);
-        b.show(!!c && put(b.el, place!, c, BUBBLE_PX, BUBBLE_TAIL));
+        b.show(!!c && put(b.el, place!, c, bubblePx(), BUBBLE_TAIL));
       });
       const fresh = h.busy() ? [] : newsCues(list, place.me, on ? (say?.id ?? null) : null);
       news.forEach((el, i) => {

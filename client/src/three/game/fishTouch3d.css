@@ -42,6 +42,8 @@
 /* FISHING LADDER: the basic rod's reel is dull iron, the copper one warm brass (as painted), the mithril one cold and bright. */
 #ui .fish-reel[data-rod='starter'] .fish-go img { filter: saturate(0.3) brightness(0.82); }
 #ui .fish-reel[data-rod='mithril'] .fish-go img { filter: hue-rotate(172deg) saturate(0.95) brightness(1.18); }
+#ui .fish-reel[data-rod='merrow'] .fish-go img { filter: hue-rotate(118deg) saturate(0.9) brightness(1.12); }
+#ui .fish-reel[data-rod='star'] .fish-go img { filter: hue-rotate(262deg) saturate(1.05) brightness(1.2); }
 /* The bite: the brass catches the light in one soft swell; a press holds it lower. */
 #ui .fish-go .reel-lit {
   left: -9px;

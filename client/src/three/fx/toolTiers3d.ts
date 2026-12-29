@@ -7,6 +7,7 @@
 // Hanging things (bucket, can, lantern): the bar in the fist lies along x at y = 0, the rest hangs under it.
 import * as THREE from 'three';
 import { C, ic, line, type Part, type Ramp, type V3 } from './charmGeo.ts';
+import { cutStone, starGem } from './findCharms3d.ts';
 import { bar, block, col, CUT, cutSq, horn, leaf, ngon, SQ, wrap, type Trace } from './toolGeo.ts';
 
 /** A part of a tool; glow = its own light in the 3D world (the icon stays flat): up to 0.5 a lift in the dark, above that a lamp. */
@@ -19,7 +20,7 @@ export type SwordTier = 'starter' | 'copper' | 'iron' | 'mithril';
 export type PickTier = 'starter' | 'copper' | 'iron' | 'steel';
 export type AxeTier = 'starter' | 'copper' | 'iron' | 'steel';
 export type ShovelTier = 'copper' | 'iron' | 'steel';
-export type RodTier = 'starter' | 'copper' | 'mithril';
+export type RodTier = 'starter' | 'copper' | 'mithril' | 'merrow' | 'star';
 
 const LEATHER = C.wine;
 const IRON = C.slate;
@@ -267,13 +268,47 @@ export interface RodLook {
   readonly reel: { readonly r: number; readonly rim: string; readonly hub: string; readonly knob: string; readonly open: boolean };
   /** The light on the tip, or none. */
   readonly tip: string | null;
+  /** What sits on the pole (rodTrim): the fishmonger's two rods. */
+  readonly trim?: 'scales' | 'star';
 }
 /** FISHING LADDER 27 DEC: far enough apart to tell on a phone's doll: a thin stick with a small reel, a stout pole with a drum, a heavy pole with a big open wheel. */
 export const ROD_LOOKS: Readonly<Record<RodTier, RodLook>> = {
   starter: { pole: C.oak, wrap: LEATHER, band: C.slate, thick: 1.6, reel: { r: 0.115, rim: C.slate, hub: C.slate, knob: C.walnut, open: false }, tip: null },
-  copper: { pole: C.walnut, wrap: LEATHER, band: C.amber, thick: 1.95, reel: { r: 0.16, rim: C.amber, hub: C.clay, knob: LEATHER, open: false }, tip: null },
+  copper: { pole: C.rust, wrap: C.night, band: C.amber, thick: 1.95, reel: { r: 0.16, rim: C.amber, hub: C.clay, knob: LEATHER, open: false }, tip: null },
   mithril: { pole: C.navy, wrap: LEATHER, band: C.silver, thick: 2.2, reel: { r: 0.2, rim: C.silver, hub: C.sky, knob: LEATHER, open: true }, tip: C.cyan },
+  // THE FISHMONGER'S RODS (29 Dec): a sea-green pole in a coat of scales with a fin; and the one with the Drowned Star itself on its tip, held by coral.
+  merrow: { pole: C.forest, wrap: C.navy, band: C.cream, thick: 2.25, reel: { r: 0.19, rim: C.white, hub: C.cyan, knob: C.navy, open: true }, tip: C.white, trim: 'scales' },
+  star: { pole: C.plum, wrap: C.night, band: C.amber, thick: 2.35, reel: { r: 0.21, rim: C.amber, hub: C.rose, knob: C.night, open: true }, tip: C.white, trim: 'star' },
 };
+/** What the fishmonger's rods carry on the pole. `pt` = a point of the pole (0 = butt, 1 = tip), `u` = one unit of the 3D rod in this picture. */
+export function rodTrim(tier: RodTier, pt: (share: number) => V3, u: number, w: number): ToolPart[] {
+  const trim = ROD_LOOKS[tier].trim;
+  if (!trim) return [];
+  if (trim === 'scales') {
+    const cup = (s: number, c: string, k: number): ToolPart => put(col([[-0.035 * u, w * 0.9, w * 0.9, 0.8], [0.03 * u, w * k, w * k, 1.1]], ngon(5), { hollow: 'first' }), c, pt(s));
+    // the fin: a sail of three rays on the back of the pole
+    const fin: [number, number][] = [[0, -0.14], [-0.075, -0.02], [-0.045, 0.0], [-0.1, 0.11], [-0.05, 0.11], [-0.07, 0.22], [0, 0.16]];
+    const [fx, fy, fz] = pt(0.56);
+    return [
+      cup(0.3, C.cyan, 1.75), cup(0.35, C.sky, 1.65), cup(0.4, C.cyan, 1.5),
+      put(cutStone(fin.map(([x, y]) => [x * u * 1.35, y * u * 1.1] as const).reverse(), 0.02 * u, undefined, [-0.02 * u, 0.02 * u]), C.cyan, [fx, fy, fz], u > 1.5 ? [0, 0, 0] : [0, -Math.PI / 2, 0], 0.25),
+    ];
+  }
+  const [tx, ty, tz] = pt(1);
+  const lie: V3 = u > 1.5 ? [0, 0, 0.12] : [0, -Math.PI / 2, 0];
+  const coral = (from: number, x: number, y: number, s: number): ToolPart => {
+    const [px, py, pz] = pt(from);
+    const g = bar([[0, 0, 0.017 * u, 0.017 * u, 0.85], [x * 0.55 * u, y * 0.45 * u, 0.015 * u, 0.015 * u], [x * u, y * u, 0.007 * u, 0.007 * u, 1.15]], ngon(u > 1.5 ? 5 : 3), undefined, false, { hollow: 'first' });
+    return put(g, C.rose, [px, py, pz], u > 1.5 ? [0, 0, 0] : [0, s, 0]);
+  };
+  return [
+    // the star stands on the tip, its face to the side: seen from every side as a star or as a bright blade
+    put(starGem(0.14 * u, 0.05 * u, 'dark'), C.sky, [tx, ty + 0.05 * u, tz], lie, 0.6),
+    put(starGem(0.14 * u, 0.05 * u, 'lit'), C.cyan, [tx, ty + 0.05 * u, tz], lie, 0.8),
+    put(starGem(0.065 * u, 0.06 * u, 'lit'), C.white, [tx, ty + 0.05 * u, tz], lie, 0.9),
+    coral(0.9, 0.07, 0.13, -1.2), coral(0.9, -0.07, 0.12, -1.2), coral(0.34, 0.085, 0.12, 0.6), coral(0.42, -0.08, 0.11, 0.6),
+  ];
+}
 /** Where the line rings sit (share of the pole's length) and the reel (length units from the butt). */
 export const ROD_RINGS = [0.42, 0.66, 0.9] as const;
 
@@ -320,23 +355,50 @@ export function rodGripParts(k: RodLook, w: number): ToolPart[] {
   ];
 }
 
-/** The icon: a short stout rod with its reel at the side, rings, the line and a float. */
+/** How far the bake leans the rod (iconBake.ts): with the camera's own tilt it runs from corner to corner. */
+export const ROD_LEAN = 0.74;
+/** The lit side of the pole in the picture: what makes it look new. */
+const ROD_SHINE: Readonly<Record<RodTier, string>> = { starter: C.sand, copper: C.orange, mithril: C.sky, merrow: C.lime, star: C.orchid };
+/** The icon (sheets 'gereedschap' and 'legend-tools-2'; owner 29 Dec: a firm, straight, new rod). ONE pole for every tier: the same length, angle
+ *  and thickness from corner to corner. Reel, bands, grip and the ornament near the tip differ and stay inside the pole's own box, so the bake
+ *  never scales a pole down to make room for them. */
 export function rodIconParts(tier: RodTier): ToolPart[] {
   const k = ROD_LOOKS[tier];
-  const w = tier === 'starter' ? 0.1 : 0.115;
-  const R = { starter: 0.3, copper: 0.37, mithril: 0.43 }[tier];
-  const face = (p: ToolPart): ToolPart => ({ ...p, geo: turned(p), p: [w * 0.6 + R * 0.55, -0.38, 0.1], r: [0, 0, 0] });
+  const [b, t] = [-1.42, 1.42]; // butt and tip
+  const half = (y: number): number => 0.145 - ((y - b) / (t - b)) * 0.055;
+  const R = 0.31;
+  const face = (p: ToolPart): ToolPart => ({ ...p, geo: turned(p), p: [0.13 + R * 0.8, -0.56, 0.1], r: [0, 0, 0] });
+  const band = (y: number): ToolPart => put(col([[-0.055, half(y) + 0.04, half(y) + 0.04, 0.95], [0.055, half(y) + 0.04, half(y) + 0.04, 1.15]], ngon(6)), tier === 'starter' ? C.steel : k.band, [0, y, 0]);
+  // straight down in the picture = this way on the pole's own axes
+  const L = 1.5;
+  const [fx, fy] = [L * Math.sin(ROD_LEAN), t - L * Math.cos(ROD_LEAN)];
+  const down = (p: ToolPart): ToolPart => ({ ...p, p: [fx, fy, 0], r: [0, 0, ROD_LEAN] });
   return [
-    put(bar([[0, -0.95, w * 1.15, w * 1.15, 0.85], [0, 0.1, w, w], [0.05, 0.75, w * 0.75, w * 0.75], [0.2, 1.15, w * 0.6, w * 0.6, 1.15]], ngon(6)), k.pole),
-    put(wrap(-1, -0.58, w * 1.65, 3), k.wrap),
-    put(block(w * 3.9, 0.2, w * 3.9, 0.05, CUT), k.tip ? C.silver : IRON, [0, -1.06, 0]),
-    // at 32 px the cuffs read, their little eyes are noise
-    ...([[0, 0.22], [0.08, 0.8]] as const).map(([x, y]) => put(col([[-0.05, w * 1.3, w * 1.3, 0.9], [0.05, w * 1.2, w * 1.2, 1.1]], ngon(6)), k.band, [x, y, 0])),
+    put(bar([[0, b, half(b), half(b), 0.95], [0, t, half(t), half(t), 1.1]], ngon(6)), k.pole),
+    put(bar([[-half(-0.6) * 0.45, -0.75, 0.065, 0.03, 1.1], [-half(t) * 0.45, t - (k.trim === 'star' ? 0.55 : 0.04), 0.045, 0.03, 1.2]], ngon(4)), ROD_SHINE[tier], [0, 0, 0.11]),
+    put(wrap(b + 0.1, -0.82, 0.2, 3), k.wrap),
+    put(block(0.38, 0.17, 0.38, 0.05, CUT), k.tip ? C.silver : C.steel, [0, b, 0]),
+    band(-0.2), band(0.42), ...(k.trim === 'star' ? [] : [band(1.02)]),
     ...reelParts(k, R).map(face),
-    ...line(0.24, 1.1, 0.78, 0.34, 0.022, C.cream),
-    put(col([[0.02, 0.03, 0.03, 0.9], [0.2, 0.17, 0.17]], ngon(8)), C.white, [0.78, 0, 0]),
-    put(col([[0.2, 0.17, 0.17], [0.34, 0.06, 0.06, 1.15]], ngon(8)), C.red, [0.78, 0, 0]),
-    ...(k.tip ? [put(ic(0.16), k.tip, [0.2, 1.2, 0])] : []),
+    ...line(0, t, fx, fy, 0.024, C.cream),
+    down(put(col([[-0.1, 0.03, 0.03, 0.9], [0.06, 0.15, 0.15]], ngon(8)), C.white)),
+    down(put(col([[0.06, 0.15, 0.15], [0.22, 0.05, 0.05, 1.15]], ngon(8)), C.red)),
+    ...(k.trim ? [] : k.tip ? [put(ic(0.12), k.tip, [0, t - 0.1, 0.05])] : []),
+    ...iconTrim(k.trim, t),
+  ];
+}
+/** The fishmonger's rods in the picture: a low fin and a pearl; the star threaded on the pole just under its tip. */
+function iconTrim(trim: RodLook['trim'], t: number): ToolPart[] {
+  if (trim === 'scales') {
+    const fin: [number, number][] = [[0, -0.3], [-0.2, -0.06], [-0.14, 0.0], [-0.26, 0.2], [-0.15, 0.2], [-0.2, 0.42], [0, 0.32]];
+    return [put(cutStone(fin.map(([x, y]) => [x, y] as const).reverse(), 0.05, undefined, [-0.05, 0.05]), C.cyan, [-0.06, 0.66, 0], undefined, 0.25), put(ic(0.12), C.white, [0, t - 0.1, 0.05])];
+  }
+  if (trim !== 'star') return [];
+  const at: V3 = [0, t - 0.4, 0.22];
+  return [
+    put(starGem(0.38, 0.1, 'dark'), C.sky, at, [0, 0, ROD_LEAN], 0.6),
+    put(starGem(0.38, 0.1, 'lit'), C.cyan, at, [0, 0, ROD_LEAN], 0.8),
+    put(starGem(0.15, 0.13, 'lit'), C.white, at, [0, 0, ROD_LEAN], 0.9),
   ];
 }
 /** The reel turned to face the picture (its axle toward the viewer). */

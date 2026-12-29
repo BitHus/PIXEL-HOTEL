@@ -1,6 +1,16 @@
+- 29 Dec (local). The castle is new: a stone gatehouse with round towers, a tall keep with lit windows, and walls with a covered walk under blue slate all along the north of the town. In midwinter snow lies on every roof.
+- 29 Dec (local). Tap an item to review your purchase, choose a quantity and see how many gems you will have left.
+- 29 Dec (local). Replanting skips blocked spots, each order pairs once, and guests keep their preferences while you are away.
+- 29 Dec (local). Long Nights still counts work you did after local midnight on December 15 before the switch to UTC.
+- 29 Dec (local). The bubble over a seller now shows what is sold there (a chair, a barrel, a cap, a lantern...) instead of a coin pouch: every stall on the square, Nella at the beach and the carnival's Prize Tent.
+- The fishmonger by the park pond has a real stall now: a striped cloth, fish on ice, a weighing scale and a gull asleep on the post. Every fish on it is one from your own fish book.
+- 29 Dec (local). The fishmonger by the pond in the park buys your fish (bigger and rarer pays more) and sells three kinds of bait.
+- 29 Dec (local). A merrow scale comes up with your fish now and then: the fishmonger trades them for fishing clothes and a better rod. And about one catch in a thousand brings up the Drowned Star.
+- 29 Dec (local). The crypt has new things in it: a stone coffin with its lid ajar, a headless knight, pillars with ivy and roses, glowing crystals, candles, bone heaps, painted urns, an old cage and a giant mushroom. At home the skull lamp is now a heap of bones with a red candle, and the horned skull stands on a pillar's head.
 - 29 Dec (local). You can press Play on the first picture while the game loads.
 - 29 Dec (local). Phone: the house rules and every account sheet now keep their buttons on screen, also with the keyboard open; the text scrolls.
 - 29 Dec (local). Your first turnip grows in 45 seconds, and you can choose a skill at level 2.
+- 29 Dec (local). The bone wall is drawn anew, with real skulls on stacked bones. Two new dark walls to craft: a long bone wall and a skull niche wall. The crypt floor for your room has cleaner, rounder stones.
 - 29 Dec (local). The tabs of the Workshop, Skills and Bar wear the pictures of the bag too.
 - 29 Dec (local). Choose ingredients to suit your guests and keep some mugs fresh while the rest age.
 - 29 Dec (local). Look for green leaves when planting, preview seed mixes, replant a bed, find a dish for your harvest or build a garden entrance.

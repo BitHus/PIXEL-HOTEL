@@ -44,6 +44,7 @@ const TOOL_ITEMS: readonly [string, string, Ramp][] = [
   ['copper_shovel', 'shovel_copper', METALS.copper!], ['iron_shovel', 'shovel_iron', METALS.iron!], ['steel_shovel', 'shovel_steel', METALS.steel!],
   ['copper_sword', 'sword_copper', METALS.copper!], ['iron_sword', 'sword_iron', METALS.iron!], ['mithril_sword', 'sword_mithril', METALS.mithril!],
   ['copper_reel_rod', 'rod_copper', METALS.copper!], ['mithril_rod', 'rod_mithril', METALS.mithril!],
+  ['merrow_rod', 'rod_merrow', METALS.mithril!], ['star_rod', 'rod_star', METALS.gold!], // the fishmonger's rods (29 Dec)
   ['bucket', 'bucket', METALS.iron!], ['bucket_full', 'bucket_full', METALS.iron!],
   ['watering_can', 'watering_can', METALS.copper!], // FV7
   ['starter_net', 'net', STARTER], // the insect net (29 Dec)
@@ -72,6 +73,13 @@ export const MATERIAL_CHARMS: Readonly<Record<string, readonly [string, Ramp]>> 
  *  dungeon key / gold / health potion move into the baked family (owner: the gem and drink charms are the benchmark). Same rules as
  *  MATERIAL_CHARMS (3 tones of one ramp + ONE accent); 32 px, sprites/icons/<id>.png, baked with --set=material. */
 export const LOOT_CHARMS: Readonly<Record<string, readonly [string, Ramp]>> = {
+  // The fishmonger's bait (29 Dec, fx/baitCharms3d.ts).
+  bait_crumbs: ['bt_crumbs', { d: C.clay, m: C.sand, l: C.cream, a: C.oak }],
+  bait_grub: ['bt_grub', { d: C.sand, m: C.cream, l: C.white, a: C.walnut }],
+  bait_shrimp: ['bt_shrimp', { d: C.navy, m: C.sky, l: C.cyan, a: C.rose }],
+  // Rare finds of the water (29 Dec, fx/findCharms3d.ts).
+  merrow_scale: ['wf_scale', { d: C.steel, m: C.sky, l: C.cyan, a: C.white }],
+  drowned_star: ['wf_star', { d: C.sky, m: C.cyan, l: C.white, a: C.rose }],
   bone: ['lt_bone', { d: C.tan, m: C.cream, l: C.white, a: C.sand }],
   royal_bone: ['lt_royal_bone', { d: C.tan, m: C.cream, l: C.white, a: C.amber }],
   bone_dust: ['lt_bone_dust', { d: C.tan, m: C.cream, l: C.white, a: C.sand }],

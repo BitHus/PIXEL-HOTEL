@@ -205,6 +205,20 @@ export const SHOES: Record<string, Piece> = {
       f.add(`thigh${s}`, flatPoly([[-0.03, -0.022], [0.03, -0.022], [0.03, 0.022], [-0.03, 0.022]]), 'gold', sx * 0.012, -0.074, k + 0.072, { kind: 'sheen' });
     }
   },
+  // rare, the fishmonger's, SHEEN: waders of eel skin to the thigh, a pale belly down the front, a fin standing out behind each calf
+  eelskin_waders: (f, a, b) => {
+    const k = f.P.legW / 2;
+    f.bootTop = 0.18;
+    boots(f, a, { shaft: 0.2, wide: 0.026, toe: 0.07, soleH: 0.028, rim: 0.014, sole: 'night' });
+    for (const s of SIDES) {
+      const sx = sideOf(s);
+      const q = (y: number, g: number, sh = 1, w = 0): Ring => ({ y, rx: k + g, rz: k + g + 0.01, x: sx * Math.max(0, k + g - 0.1), sh, w });
+      shell(f, `thigh${s}`, [q(-0.03, -0.004, 0.5), q(-0.04, 0.03), q(-0.07, 0.034, 0.9, 0.1), q(-0.074, 0.014, 0.8, 0.2), q(-0.18 - Math.max(0, f.P.hipY - 0.355), 0.014, 0.95, 1)], [b, b, a, a], { cols: 6, turn: 0.5, bone2: `shin${s}` });
+      // the fin down the outside of the calf: three rays one under the other, the top one longest, all leaning the same way
+      const y = -shinLen(f) + 0.06;
+      for (const [up, len] of [[0.125, 0.25], [0.07, 0.18], [0.02, 0.11]] as const) f.add(`shin${s}`, blade(0.1, len, 0.016, 1, 0.4), b, sx * (k + 0.012), y + up, -k * 0.4, { rz: -sx * 1.05, ry: sx * 0.35, kind: up === 0.125 ? 'sheen' : 'matte' });
+    }
+  },
   // silver, SHEEN: grey cloth wound round foot and shin, a big bow at the outer ankle, a gold pin
   ashcloth_wraps: (f, a, b) => {
     const k = f.P.legW / 2;

@@ -150,3 +150,20 @@ describe('the quick distance to a path (25 Dec 2026)', () => {
     expect(lineDistTo([[[1, 1], [1, 1]]])(4, 5)).toBe(5);
   });
 });
+
+describe('the fishmonger by the pond (29 Dec)', () => {
+  it('its stall, its goods and seller stand on blocked cells beside the road, and the counter can be reached from town and from the pond', () => {
+    const { x, y } = WOODS.fishmonger;
+    for (const [c, r] of [[x - 1, y - 1], [x, y], [x + 1, y], [x + 2, y - 0.5], [x + 2, y + 0.5]] as const) expect(woodsBlocked(Math.floor(c), Math.floor(r)), `${c},${r}`).toBe(true);
+    expect(woodsBlocked(Math.floor(x), Math.floor(y + 1.5))).toBe(false);
+    const seen = new Set<string>();
+    const todo: [number, number][] = [[Math.floor(WOODS.arrival.x), Math.floor(WOODS.arrival.y)]];
+    while (todo.length > 0) {
+      const [c, r] = todo.pop()!;
+      if (seen.has(`${c},${r}`) || c < 0 || r < 0 || c >= WOODS.w || r >= WOODS.h || woodsBlocked(c, r)) continue;
+      seen.add(`${c},${r}`);
+      todo.push([c + 1, r], [c - 1, r], [c, r + 1], [c, r - 1]);
+    }
+    expect([seen.has(`${Math.floor(x)},${Math.floor(y + 1.5)}`), seen.has('17,5')]).toEqual([true, true]);
+  });
+});

@@ -1,10 +1,11 @@
 // ITEM CARD (IT 7, docs/RESEARCH-ITEMS.md): a compact card for any item: icon, name in rarity style, rank, a one-line description and
 // the three sections Made from / Used in / Found in (ui/itemLinks.ts, at most CARD_MAX_LINES each then "+N more"). Read only.
-import { GEAR_PIECES, isWeaponId, companionLine, firstFoundText, lineageText, provenanceText, spliceLineage, RANK_NAMES, REALM_ISLAND_W, getClothing, getFurnitureType, getMineGear, goldPieceValue, isCompanionPet, isMaterialId, isRoofBlock, isSeedId, knowsRecipe, seedRipeLine, type GearId, type MaterialId } from '@pixel-hotel/shared';
+import { type Sized, GEAR_PIECES, getFishTrade, isWeaponId, companionLine, firstFoundText, lineageText, provenanceText, spliceLineage, RANK_NAMES, REALM_ISLAND_W, getClothing, getFurnitureType, getMineGear, goldPieceValue, isCompanionPet, isMaterialId, isRoofBlock, isSeedId, knowsRecipe, seedRipeLine, type GearId, type MaterialId } from '@pixel-hotel/shared';
 import { recipeViewer } from '../api/recipeViewer.ts';
 import './itemCard.css';
 import './gardenBorder.css';
 import { cropSupper } from './fishSupper.ts';
+import { fishWorth } from './fishWorth.ts';
 import { BED_SIZES, PATH_EDGES, gardenBlock, gardenBorder } from './gardenBorder.ts';
 import { ROOF_WIDTHS, roofPlan } from './roofPlan.ts';
 import { beaconPlan } from './beaconPlan.ts';
@@ -22,6 +23,11 @@ import { tradeNote } from './itemTradeNote.ts';
 import { ticketSpendLine } from './ticketHint.ts';
 
 /** The picture of any item id, or null. */
+/** What a piece of the fishmonger's clothes does while fishing, or null. */
+export function fishWearLine(id: string): string | null {
+  const t = getFishTrade(id);
+  return t?.effect ? `Worn while you fish: ${t.gives[0]!.toLowerCase()}${t.gives.slice(1)}` : null;
+}
 /** The mine effect line of the three mine gear clothes, or null. */
 export function mineGearLine(id: string): string | null {
   const g = getMineGear(id);
@@ -91,7 +97,7 @@ export function setItemCardExtra(f: typeof extra): void {
 }
 
 /** SPLICE LINEAGE (GP3-11): the player's splice data for the card ({ found: Player.splicesFound, seen: Player.seen }), set by the game; null = none. */
-let lineageData: (() => { found: readonly string[]; seen: Record<string, { count: number; firstSeenAt: number }> } | null) | null = null;
+let lineageData: (() => { found: readonly string[]; seen: Record<string, { count: number; firstSeenAt: number }>; bag?: Sized } | null) | null = null;
 export function setItemCardLineage(f: typeof lineageData): void {
   lineageData = f;
 }
@@ -328,10 +334,11 @@ export function buildItemCard(id: string, close: () => void, pair?: PairAction):
   if (url) head.append(iconBox(url, 'confirm-icon'));
   const who = el('div', 'ic-who');
   const goldWorth = goldPieceValue(id);
+  const fish = fishWorth(id, pd?.bag);
   const sold = links.foundIn.find(line => line.catalogFurniture || line.catalogBlock);
   const meta = sold?.note
     ? `${RANK_NAMES[f.rank]} · Catalog ${sold.note}`
-    : `${RANK_NAMES[f.rank]}${goldWorth > 0 ? `, worth ${goldWorth} gold` : f.value !== null ? `, worth ${moneyText(f.value)}` : ''}`;
+    : `${RANK_NAMES[f.rank]}${goldWorth > 0 ? `, worth ${goldWorth} gold` : fish ? `, ${fish}` : f.value !== null ? `, worth ${moneyText(f.value)}` : ''}`;
   // Keep the catalog category and every alternative source without editing cached links.
   if (sold?.note) links.foundIn = links.foundIn.map(line => line === sold ? { text: line.text } : line);
   const name = rarityNameEl(f.name, f.rank, 'div');
@@ -352,6 +359,7 @@ export function buildItemCard(id: string, close: () => void, pair?: PairAction):
     el('p', 'ic-line', isSeedId(id) ? seedRipeLine(id, new Date().getHours()) : f.line),
     ...(tool?.tiers.length ? [tierRow(tool.tiers)] : []),
     ...(tool?.lines ?? []).map((line) => el('p', 'ic-line', line)),
+    ...(fishWearLine(id) ? [el('p', 'ic-line ic-minegear', fishWearLine(id)!)] : []),
     ...(mineGearLine(id) ? [el('p', 'ic-line ic-minegear', mineGearLine(id)!)] : []),
     ...(id === 'lantern_block' || id === 'sea_brick' || id === 'shell_tile' ? [el('p', 'ic-line ic-beacon',
       'Build a lighthouse on Your Land. Stack Sea brick, Lantern block and Terracotta edge from bottom to top. Place Shell tile against the Sea brick and a Glass block on the tile, beside the lantern.',

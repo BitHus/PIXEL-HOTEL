@@ -258,7 +258,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
         }
         extra.append(row);
       }
-      const sure = await confirmBuy(ui, { ...question, detail, price, extra, title: 'Buy seeds?', yes: 'Buy 1', more: { label: `Buy ${SEED_PACK}`, price: price * SEED_PACK } });
+      const sure = await confirmBuy(ui, { ...question, detail, price, extra, title: 'Buy seeds?', batch: SEED_PACK });
       const qty = chosen ? await chosen : sure === 'more' ? SEED_PACK : sure ? 1 : 0;
       if (!qty) return;
       const ok = await call.seeds(seed, qty);
@@ -291,8 +291,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
         gold: h.gold(),
         cls: 'buy-sheet',
         title: 'Buy this?',
-        yes: 'Buy 1',
-        ...(isLock ? {} : { more: { label: `Buy ${BLOCK_PACK}`, price: price * BLOCK_PACK } }),
+        ...(isLock ? { yes: 'Buy 1' } : { batch: BLOCK_PACK }),
       });
       if (!sure) return;
       const qty = sure === 'more' ? BLOCK_PACK : 1;

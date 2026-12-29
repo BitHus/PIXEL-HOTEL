@@ -21,6 +21,7 @@ import { audio3d } from '../audio/audio3d.ts';
 import { Character } from '../character.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { personCue, thingCue } from '../core/cueShapes.ts';
+import { sellerIcon } from '../core/shopPicture.ts';
 import { YAW } from '../core/facing.ts';
 import { readEffects } from '../core/particles3d.ts';
 import { createDoorWatch, OUT_UP, type DoorHere } from '../game/doorIntent.ts';
@@ -444,7 +445,7 @@ export function setupBeach3d(h: Beach3dHooks) {
       });
       if (stormBottleProgress(seen) === 'shore') out.push(thingCue('bottle', B.bottle.x, B.bottle.y, 0.4, 0.7, 'open', { y: feetY(B.bottle.x, B.bottle.y) }));
       const counter = { x: B.counter.x * U, y: B.counter.y * U };
-      if (nella) out.push(personCue('nella', counter, 'shop', { over: { x: B.nella.x, z: B.nella.y }, body: { x: B.nella.x, z: B.nella.y - 0.9, hw: 1.9, hd: 1.9, h: 2.2 }, y: feetY(B.counter.x, B.counter.y) }));
+      if (nella) out.push(personCue('nella', counter, 'shop', { ...sellerIcon('nella'), over: { x: B.nella.x, z: B.nella.y }, body: { x: B.nella.x, z: B.nella.y - 0.9, hw: 1.9, hd: 1.9, h: 2.2 }, y: feetY(B.counter.x, B.counter.y) }));
       if (hobb) out.push(personCue('hobb', { x: B.keeper.x * U, y: B.keeper.y * U }, 'talk', { y: feetY(B.keeper.x, B.keeper.y), quiet: true }));
       out.push(thingCue('post', 14.5, 14.5, 0.4, 1.8, 'look', { y: feetY(14.5, 14.5), quiet: true }));
       if (high()) out.push(thingCue('lamp', B.tower.x, B.tower.y, 0.95, 1.8, 'light', { y: SOUTH_BEACH_TOWER_H, quiet: stormBottleProgress(seen) !== 'lighthouse' }));

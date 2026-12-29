@@ -39,6 +39,8 @@ export const ROLES: Record<string, RoleDef> = {
   farmer: { name: 'Farmer', skin: 'tan', hair: 'oak', hairStyle: 'short', top: 'long_sleeve', topColor: 'cream', bottoms: 'overalls', legs: 'navy', shoes: 'walnut', hat: 'straw_hat' },
   miner: { name: 'Miner', skin: 'oak', hair: 'walnut', hairStyle: 'buzz', top: 'jerkin', topColor: 'walnut', bottoms: 'trousers', legs: 'slate', shoes: 'outline', hat: 'miner_lamp_cap', held: 'pickaxe' },
   fisher: { name: 'Fisher', skin: 'sand', hair: 'silver', hairStyle: 'ponytail', top: 'tidewatch_coat', topColor: 'gold', bottoms: 'roadworn_trousers', legs: 'dusk', shoes: 'walnut', shoesStyle: 'roadworn_boots', hat: 'tidewatch_hat', outer: 'tidewatch_net', face: 'laugh_lines', held: 'rod' },
+  // The park's fishmonger (29 Dec): a big apron over sea blue, a rust cap (red with white was a Christmas hat all year).
+  fishmonger: { name: 'Fishmonger', skin: 'oak', hair: 'silver', hairStyle: 'buzz', top: 'long_sleeve', topColor: 'navy', bottoms: 'trousers', legs: 'slate', shoes: 'walnut', hat: 'wool_cap', hatDye: ['rust', 'tan'], apron: true },
   // CASTLE SQUARE sellers (docs/PLAN-CASTLE-SQUARE.md 1.2; existing pieces only in CS1).
   greengrocer: { name: 'Greengrocer', skin: 'tan', hair: 'rust', hairStyle: 'braids', top: 'marketday_dress', topColor: 'green', bottoms: 'feast_hose', legs: 'walnut', shoes: 'walnut', hat: 'straw_hat', hatDye: ['tan', 'sand', 'forest'], outer: 'marketday_apron', outerDye: ['cream', 'tan'] },
   carpenter: { name: 'Carpenter', skin: 'skin', hair: 'walnut', hairStyle: 'curly', top: 'roadworn_jerkin', topColor: 'oak', bottoms: 'roadworn_trousers', legs: 'slate', shoes: 'outline', shoesStyle: 'roadworn_boots', hat: 'wool_cap', hatDye: ['forest', 'cream'], held: 'axe' },

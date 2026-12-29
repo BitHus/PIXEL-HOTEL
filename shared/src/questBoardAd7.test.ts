@@ -122,9 +122,33 @@ describe('Long Nights follows Midwinter in UTC while dailies stay local', () => 
     const board = (at: number) => questBoard(s, dayInfo(at, offset));
     expect(board(startMs - 1).event).toBeNull();
     expect(board(startMs).event?.rows).toHaveLength(3);
-    expect(board(endMs - 1).event?.rows.find((r) => r.claimId === claimId)).toMatchObject({ progress: brew.target - 1, ready: false });
-    expect(board(endMs).event).toBeNull();
+    expect(board(endMs - 1).event?.rows.find((r) => r.claimId === claimId)).toMatchObject(
+      offset === -60 ? { progress: 3, ready: true } : { progress: 2, ready: false },
+    );
+    expect(activeEvent(dayInfo(endMs, offset))).toBeNull();
+    if (offset === -60) expect(board(endMs).event?.rows).toMatchObject([{ claimId, late: true, ready: true }]);
+    else expect(board(endMs).event).toBeNull();
     expect(board(endMs).daily[0]!.claimId).toContain(offset < 0 ? '2027-01-06' : '2027-01-05');
+  });
+
+  it.each([false, true])('keeps the first local hour of 2026 through late collection (folded = %s)', (fold) => {
+    const midnight = startMs - 3_600_000;
+    const work = doQuest(createNewPlayer(undefined, 0), brew, midnight - 1);
+    const partial = fold ? foldLedger(work, 0) : work;
+    const day = dayInfo(startMs + 1, -60);
+    expect(questBoard(partial, day).event?.rows.find((r) => r.claimId === claimId)).toMatchObject({ progress: 2, ready: false });
+    const done = applyChange(partial, { reason: 'brew', materials: { wood: 1 } }, startMs)!;
+    const late = dayInfo(endMs, -60);
+    const paid = claimQuest(done, claimId, late, endMs)!;
+    expect(paid.player.wallet.gems).toBe(done.player.wallet.gems + 25);
+    expect(claimQuest(paid, claimId, late, endMs)).toBeNull();
+  });
+
+  it('uses only UTC for the next Long Nights opening', () => {
+    const next = midwinterWindow(2027).startMs;
+    const s = doQuest(createNewPlayer(undefined, 0), brew, next - 1);
+    expect(questBoard(s, dayInfo(next + 10, -60)).event?.rows.find((r) => r.claimId.endsWith(':ml_brew')))
+      .toMatchObject({ progress: 2, ready: false });
   });
 
   it.each([false, true])('excludes the batch at the cutoff from both board and payout (folded = %s)', (fold) => {

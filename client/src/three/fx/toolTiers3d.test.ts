@@ -8,7 +8,7 @@ import { bakeList } from './iconBakeList.ts';
 const TIERS: readonly (readonly HeldId[])[] = [
   ['fight_sword', 'fight_sword_copper', 'fight_sword_iron', 'fight_sword_mithril'],
   ['pickaxe', 'pickaxe_copper', 'pickaxe_iron', 'pickaxe_steel'],
-  ['rod', 'rod_copper', 'rod_mithril'],
+  ['rod', 'rod_copper', 'rod_mithril', 'rod_merrow', 'rod_star'],
   ['axe', 'axe_copper', 'axe_iron', 'axe_steel'],
   ['shovel_copper', 'shovel', 'shovel_steel'],
 ];
@@ -36,7 +36,7 @@ describe('tool tiers', () => {
     for (const [full, lite] of Object.entries(TOWN_TOOLS) as [HeldId, HeldId][]) expect(count(lite), lite).toBeLessThan(count(full) * 0.45);
   });
   it('bakes every tier from its own shape', () => {
-    const ids = ['starter_sword', 'copper_sword', 'iron_sword', 'mithril_sword', 'starter_pickaxe', 'copper_pickaxe', 'iron_pickaxe', 'steel_pickaxe', 'starter_rod', 'copper_reel_rod', 'mithril_rod', 'starter_axe', 'copper_axe', 'iron_axe', 'steel_axe', 'copper_shovel', 'iron_shovel', 'steel_shovel'];
+    const ids = ['starter_sword', 'copper_sword', 'iron_sword', 'mithril_sword', 'starter_pickaxe', 'copper_pickaxe', 'iron_pickaxe', 'steel_pickaxe', 'starter_rod', 'copper_reel_rod', 'mithril_rod', 'merrow_rod', 'star_rod', 'starter_axe', 'copper_axe', 'iron_axe', 'steel_axe', 'copper_shovel', 'iron_shovel', 'steel_shovel'];
     const shapes = bakeList({}).filter((i) => ids.some((id) => i.out.endsWith(`icons/${id}.png`))).map((i) => i.shape);
     expect(new Set(shapes).size).toBe(ids.length);
   });

@@ -9,7 +9,9 @@
 // again with the SAME key (the server answers the same gift, never a second one). The receiver adds a gift only if its server id is
 // not in Player.gifts.claimed yet, and acknowledges it after the save holds it; the server hands an opened gift out again only until it
 // is acknowledged. What a cheating client can still do is written in docs/NOTES.md L20 GIFTS.
-import { applyChange } from '../ledger.ts';
+import { FISH_TYPES } from '../fish.ts';
+import { oneSize, sizeCount, sizesGone } from '../fishMarket.ts';
+import { applyChange, type Change } from '../ledger.ts';
 import { getFurnitureType } from '../furniture.ts';
 import type { GameState } from '../gameState.ts';
 import { getMaterialType, isMaterialId } from '../materials.ts';
@@ -36,7 +38,12 @@ export type GiftBlock = 'unknown_item' | 'bound' | 'rank' | 'currency';
 export function parseGiftItem(v: unknown): GiftItem | null {
   if (typeof v !== 'object' || v === null) return null;
   const o = v as Record<string, unknown>;
-  if (o.kind === 'material' && typeof o.id === 'string' && o.id.length <= 60 && isMaterialId(o.id)) return { kind: 'material', id: o.id };
+  if (o.kind === 'material' && typeof o.id === 'string' && o.id.length <= 60 && isMaterialId(o.id)) {
+    const size = o.fishSize;
+    if (size === undefined) return { kind: 'material', id: o.id };
+    if (size !== 'small' && size !== 'large' && size !== 'huge') return null;
+    return FISH_TYPES.some((f) => f.id === o.id) ? { kind: 'material', id: o.id, fishSize: size } : null;
+  }
   if (o.kind === 'furniture' && typeof o.typeId === 'string' && o.typeId.length <= 60) {
     try {
       getFurnitureType(o.typeId);
@@ -127,9 +134,16 @@ export function takeGift(state: GameState, item: GiftItem, to: string, key: stri
     next = piece ? applyChange(state, { reason: 'gift', removeFurniture: [piece.uid], note: 'gift_out' }, at) : null;
   }
   if (!next) return null;
-  const rec: GiftOut = { key, to, item, at };
+  // The size of the fish that really left goes with it, to the other player or back.
+  const fishSize = item.kind === 'material' ? oneSize(sizesGone(state.player, next.player)?.[item.id]) : undefined;
+  const sent: GiftItem = item.kind === 'material' ? { kind: 'material', id: item.id, ...(fishSize ? { fishSize } : {}) } : item;
+  const rec: GiftOut = { key, to, item: sent, at };
   return withGifts(next, { claimed: g.claimed, out: [...g.out, rec] });
 }
+
+/** What a gift puts into a bag: the thing, a fish in its own size. */
+const giftGain = (item: GiftItem): Pick<Change, 'materials' | 'addFurniture' | 'fishSizes'> =>
+  item.kind === 'material' ? { materials: { [item.id]: 1 }, ...(item.fishSize ? { fishSizes: { [item.id]: sizeCount(item.fishSize) } } : {}) } : { addFurniture: [item.typeId] };
 
 /** The server took the gift (answered for this key): the record goes. Unknown key = unchanged. */
 export function giftDelivered(state: GameState, key: string): GameState {
@@ -143,8 +157,7 @@ export function refundGift(state: GameState, key: string, at: number): GameState
   const g = giftsOf(state);
   const rec = g.out.find((o) => o.key === key);
   if (!rec) return state;
-  const change = rec.item.kind === 'material' ? { materials: { [rec.item.id]: 1 } } : { addFurniture: [rec.item.typeId] };
-  const back = applyChange(state, { reason: 'gift', ...change, note: 'gift_back' }, at);
+  const back = applyChange(state, { reason: 'gift', ...giftGain(rec.item), note: 'gift_back' }, at);
   return withGifts(back ?? state, { claimed: g.claimed, out: g.out.filter((o) => o.key !== key) });
 }
 
@@ -158,8 +171,7 @@ export function receiveGift(state: GameState, id: number, item: GiftItem, at: nu
   const g = giftsOf(state);
   if (g.claimed.includes(id)) return { state, added: false };
   if (!Number.isInteger(id) || id <= 0 || giftBlocked(item)) return { state, added: false, unknown: true };
-  const change = item.kind === 'material' ? { materials: { [item.id]: 1 } } : { addFurniture: [item.typeId] };
-  const next = applyChange(state, { reason: 'gift', ...change, note: 'gift_in' }, at);
+  const next = applyChange(state, { reason: 'gift', ...giftGain(item), note: 'gift_in' }, at);
   if (!next) return null;
   return { state: withGifts(next, { claimed: [...g.claimed, id].slice(-GIFT_CLAIMED_KEEP), out: g.out }), added: true };
 }

@@ -6,6 +6,8 @@
   {"id": "bone_throne", "makes": "bone_throne", "makesKind": "furniture", "inputs": {"throne_piece": 5}},
   {"id": "crypt_flagstones", "makes": "crypt_flagstones", "makesKind": "floor", "inputs": {"bone": 8, "crystal": 2}},
   {"id": "bone_wall", "makes": "bone_wall", "makesKind": "wall", "inputs": {"bone": 10, "cloth": 4}},
+  {"id": "long_bone_wall", "makes": "long_bone_wall", "makesKind": "wall", "inputs": {"bone": 10, "planks": 2}},
+  {"id": "skull_niche_wall", "makes": "skull_niche_wall", "makesKind": "wall", "inputs": {"bone": 10, "stone": 4}},
   {"id": "bug_jar", "makes": "bug_jar", "makesKind": "furniture", "inputs": {"glass": 1, "wood": 2}},
   {"id": "slime_jar", "makes": "slime_jar", "makesKind": "furniture", "inputs": {"slime_gel": 6, "sticky_core": 1}},
   {"id": "bat_wing_fan", "makes": "bat_wing_fan", "makesKind": "furniture", "inputs": {"bat_wing": 5, "echo_fang": 1}},

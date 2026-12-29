@@ -12,6 +12,8 @@
   {"id": "wood_panels", "kind": "wall", "name": "Wood panels", "baseValue": 12, "inCatalog": true, "appeal": 4},
   {"id": "brick", "kind": "wall", "name": "Brick", "baseValue": 15, "inCatalog": true, "appeal": 4},
   {"id": "bone_wall", "kind": "wall", "name": "Bone wall", "baseValue": 35, "inCatalog": false, "appeal": 4},
+  {"id": "long_bone_wall", "kind": "wall", "name": "Long bone wall", "baseValue": 35, "inCatalog": false, "appeal": 4},
+  {"id": "skull_niche_wall", "kind": "wall", "name": "Skull niche wall", "baseValue": 35, "inCatalog": false, "appeal": 4},
   {"id": "hedge", "kind": "wall", "name": "Hedge", "baseValue": 0, "inCatalog": false, "appeal": 0},
   {"id": "lake_pebbles", "kind": "floor", "name": "Lake pebbles", "baseValue": 30, "inCatalog": false, "appeal": 4},
   {"id": "reed_wall", "kind": "wall", "name": "Reed wall", "baseValue": 30, "inCatalog": false, "appeal": 4},

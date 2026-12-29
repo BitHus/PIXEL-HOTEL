@@ -14,6 +14,7 @@ import { bl, bx, cy, iron, glow, rod } from '../models/common.ts';
 import { dressGeometry } from '../mine/caveDress3d.ts';
 import { gemShapeGeometry } from '../fx/gemShapes.ts';
 import type { PropLook } from './cryptLayout.ts';
+import { madeProp } from './cryptProps3d.ts';
 
 export type Fire = { x: number; y: number; z: number; size: number };
 
@@ -196,6 +197,8 @@ export function gateMesh(low: boolean): THREE.Mesh {
 /** Builds one prop; returns the fire spots (local). `seed` varies small things. */
 let gemGeos: THREE.BufferGeometry[] | null = null;
 export function buildProp(g: THREE.Group, look: PropLook, seed: number, acrossX = true): Fire[] {
+  const made = madeProp(g, look, seed);
+  if (made) return withFlames(g, made);
   const fires: Fire[] = [];
   const v = (seed % 7) / 7;
   switch (look) {
@@ -501,7 +504,11 @@ export function buildProp(g: THREE.Group, look: PropLook, seed: number, acrossX 
     default:
       bx(g, 0.5, 0.35 + v * 0.3, 0.5, 'slate', 0, 0, 0, 0.06);
   }
-  // A real flame on every burning spot (brazier, campfire, candles): fx/flame3d.ts animates itself and is never merged.
+  return withFlames(g, fires);
+}
+
+/** A real flame on every burning spot (brazier, campfire, candles): fx/flame3d.ts animates itself and is never merged. */
+function withFlames(g: THREE.Group, fires: Fire[]): Fire[] {
   for (const f of fires) {
     const fl = flameMesh(f.size);
     fl.position.set(f.x, f.y, f.z);

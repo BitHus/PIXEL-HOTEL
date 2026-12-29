@@ -30,6 +30,9 @@ aurora_glass_seed
 baggy
 baggy_seed
 bait_barrel
+bait_crumbs
+bait_grub
+bait_shrimp
 bakehouse_board
 bakehouse_chest
 bakehouse_crock
@@ -244,9 +247,11 @@ dowsing_lantern
 driftwood
 driftwood_bench
 driftwood_log
+drowned_star
 dusk_wings
 dust_goggles
 echo_fang
+eelskin_waders
 ember_brick_seed
 ember_flint_seed
 ember_granite_seed
@@ -497,6 +502,8 @@ marketday_kerchief
 mason_apron
 mason_trowel
 menu_board
+merrow_rod
+merrow_scale
 message_bottle
 midwinter_banner
 midwinter_candle_stand
@@ -615,6 +622,7 @@ plank_table
 planks_seed
 plant
 plumed_beret
+pocket_vest
 pointed_hat
 pointed_shoes
 polished_flint_seed
@@ -663,6 +671,7 @@ red_planks_seed
 red_plaster_seed
 red_porcelain_seed
 reed_bundle
+reedbrim_hat
 register
 renown_copper_still
 renown_gilded_cask
@@ -782,6 +791,7 @@ stage_curtain
 stake_seed
 stall_table
 star_lantern_seed
+star_rod
 starcanopy_bed
 starcanopy_bed_seed
 starcore_seed

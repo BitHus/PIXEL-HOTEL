@@ -18,6 +18,9 @@ export const ROD_FEEL: Readonly<Record<RodTier, RodFeel>> = {
   starter: { stiff: 110, damp: 7, bend: 1.12, clickEvery: Math.PI, line: 0xead4aa, ring: null },
   copper: { stiff: 170, damp: 14, bend: 1, clickEvery: Math.PI / 1.7, line: 0xf6e3b8, ring: 0xfeae34 },
   mithril: { stiff: 260, damp: 24, bend: 0.8, clickEvery: Math.PI / 3, line: 0xc4f1ff, ring: 0x2ce8f5 },
+  // THE FISHMONGER'S RODS (29 Dec): the merrow rod is alive, quick and never stiff; the star rod is still at once and its float has a rose ring.
+  merrow: { stiff: 230, damp: 17, bend: 0.95, clickEvery: Math.PI / 2.4, line: 0xb8f5e0, ring: 0x63c74d },
+  star: { stiff: 290, damp: 26, bend: 0.85, clickEvery: Math.PI / 3.5, line: 0xffffff, ring: 0xf6757a },
 };
 
 /** The clicks between two crank angles (either way: a fish that takes line makes the reel tick too). */

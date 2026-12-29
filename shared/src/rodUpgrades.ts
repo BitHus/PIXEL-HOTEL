@@ -8,7 +8,7 @@
 import data from '../data/rodUpgrades.json';
 import { ROD_UPGRADES_ENABLED } from './config/rodUpgrades.ts';
 import type { GameState } from './gameState.ts';
-import { ownedRod } from './gear.ts';
+import { getPiece, ownedRod } from './gear.ts';
 import { applyChange } from './ledger.ts';
 import type { BarId, FishId, GearId, MaterialId, RodUpgradeId, ThingId } from './types.ts';
 
@@ -44,9 +44,12 @@ export function getRodUpgrade(id: string): RodUpgrade | null {
   return ROD_UPGRADES.find((u) => u.id === id) ?? null;
 }
 
+/** The fishmonger's rods take the mithril rod's fittings: what you fitted moves along to the better rod. */
+const fittingRod = (rod: GearId): GearId => (getPiece(rod).trade ? 'mithril_rod' : rod);
+
 /** The fittings made for a rod, in data order. */
 export function rodUpgradesFor(rod: GearId): RodUpgrade[] {
-  return ROD_UPGRADES.filter((u) => u.rod === rod);
+  return ROD_UPGRADES.filter((u) => u.rod === fittingRod(rod));
 }
 
 /** Everything one fitting uses up, as one materials list (each count positive). */
@@ -63,7 +66,7 @@ export function activeRodUpgrades(gear: readonly string[], enabled: boolean = RO
   if (!enabled) return [];
   const rod = ownedRod(gear as GearId[]);
   if (!rod) return [];
-  return ROD_UPGRADES.filter((u) => u.rod === rod.id && gear.includes(u.id));
+  return ROD_UPGRADES.filter((u) => u.rod === fittingRod(rod.id) && gear.includes(u.id));
 }
 
 /** The summed effect of the working fittings (no fitting = strikeMs 0, boxBonus 0, gravityScale 1). */

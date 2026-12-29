@@ -5,7 +5,7 @@
 # Blender axes: x right, -y = the town side (three +z), z up. The middle of the DOOR stands on x 0; y 0 = the front of the stone wall.
 # Out: 'hotel' (sinks with the castle), 'hotel_ver' (the same with far fewer triangles, for a phone that is zoomed out) and 'hotel_voet' (the low
 # foot that stands in while it is sunk).
-TRIS, FAR_TRIS = 2500, 800
+TRIS, FAR_TRIS = 2200, 800
 import bpy, bmesh, sys, math
 import numpy as np
 from mathutils import Vector, Matrix
@@ -378,7 +378,11 @@ def tidy(name, want=None, of=None):
         bmesh.ops.dissolve_limit(t, angle_limit=math.radians(2), verts=t.verts, edges=t.edges, delimit={'UV', 'MATERIAL'}); bmesh.ops.triangulate(t, faces=t.faces)
     t.to_mesh(q.data); t.free(); print('PART seen', name, was, n())
     bpy.ops.object.select_all(action='DESELECT'); q.select_set(True); bpy.context.view_layer.objects.active = q
-    if want and n() > want: d = q.modifiers.new('d', 'DECIMATE'); d.ratio = want / n(); bpy.ops.object.modifier_apply(modifier='d')
+    if want and n() > want:
+        g = q.vertex_groups.new(name='free')   # the flowers on the balcony are looked at from close by: they keep their leaves
+        flowers = [v.index for v in q.data.vertices if v.co.y < -0.12 and 2.72 < v.co.z < 3.3 and abs(v.co.x) < 1.0]
+        g.add(list(set(range(len(q.data.vertices))) - (set(flowers) if name == 'hotel_' else set())), 1.0, 'REPLACE'); print('PART flowers', len(flowers))
+        d = q.modifiers.new('d', 'DECIMATE'); d.ratio = want / n(); d.vertex_group = 'free'; bpy.ops.object.modifier_apply(modifier='d')
     bpy.ops.object.shade_smooth_by_angle(angle=math.radians(35)); print('PART', name, n()); return n()
 def put_on(name, small):
     bpy.ops.object.select_all(action='DESELECT'); bpy.data.objects[small].select_set(True); q = bpy.data.objects[name]; q.select_set(True); bpy.context.view_layer.objects.active = q; bpy.ops.object.join()

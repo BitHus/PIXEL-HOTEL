@@ -15,7 +15,12 @@ import {
   baitKept,
   baitOk,
   baitPool,
-  FISH_FAMILIES,
+  baitPull,
+  buyBait,
+  fishBonusesOf,
+  makeFishTrade,
+  sellFish,
+  type FishLine,
   FISH_DEPTH_ENABLED,
   castPool,
   castWaterAt,
@@ -111,7 +116,7 @@ export const lakesideApi = {
     } else {
       if (bait) {
         // GP3-9: the lake only (realm water: hook not wired). The dish is used up when the line goes in.
-        if (!FISH_FAMILIES.includes(bait.family) || !baitOk(bait.dish, bait.family)) return null;
+        if (!baitOk(bait.dish, bait.family)) return null;
         const paid = applyChange(h.state, { reason: 'fish', materials: { [bait.dish]: -1 } as Partial<Record<MaterialId, number>>, note: `bait ${bait.dish}` }, h.now());
         if (!paid) return null;
         h.commit(paid);
@@ -120,7 +125,7 @@ export const lakesideApi = {
       // F1 + F2 (FISH_DEPTH_ENABLED): where the bobber lands tilts the catch within its rank (depth, hot spot), a hot spot and a full
       // streak shorten the wait, and the perfect strike window is set (fishSpots.ts).
       const cast = FISH_DEPTH_ENABLED && h.fishCastAt ? castWaterAt(h.fishCastAt, h.now()) : null;
-      const s = newWaterSession('lake', h.rng, h.state.player.gear, bonusesOf(h.state.player), cast ? castPool(cast, pool) : pool);
+      const s = newWaterSession('lake', h.rng, h.state.player.gear, fishBonusesOf(h.state), cast ? castPool(cast, pool) : pool, baitPull(bait?.dish));
       const lake = FISH_DEPTH_ENABLED ? lakeCastSession(s, cast, h.fishStreak) : s;
       // SURPRISE LADDER V5: about one cast in 30 a chest is on the line instead of the catch (a remembered one comes back first; the
       // land's water: realmWaterApi.bodySession).
@@ -128,6 +133,29 @@ export const lakesideApi = {
       h.fish = bait ? { ...line, bait: bait.dish } : line; // BAIT KEPT (fishEscape.ts): remembered for a perfect escape
     }
     return structuredClone(h.fish);
+  },
+
+  async sellFish(h: LocalGameAPI, lines: readonly FishLine[], kept = false): Promise<{ gems: number } | null> {
+    const r = sellFish(h.state, lines, h.now(), kept);
+    if (!r) return null;
+    h.commit(r.state);
+    return { gems: r.gems };
+  },
+
+  async fishTrade(h: LocalGameAPI, id: string, sure = false): Promise<GainList | null> {
+    const next = makeFishTrade(h.state, id, h.now(), sure);
+    if (!next) return null;
+    const gains = gainsSince(h.state, next);
+    h.commit(next);
+    return gains;
+  },
+
+  async buyBait(h: LocalGameAPI, id: string, qty: number): Promise<GainList | null> {
+    const next = buyBait(h.state, id, qty, h.now());
+    if (!next) return null;
+    const gains = gainsSince(h.state, next);
+    h.commit(next);
+    return gains;
   },
 
   async fishStep(h: LocalGameAPI, inputs: readonly FishInput[], dtMs: number): Promise<FishUpdate | null> {
@@ -142,6 +170,7 @@ export const lakesideApi = {
     let weighIn: FishUpdate['weighIn'];
     let surprise: FishUpdate['surprise'];
     let chestLeft: number | undefined;
+    let find: FishUpdate['find'];
     if (next.phase === 'done') {
       h.fish = null;
       // SURPRISE LADDER V5: a landed chest opens at once (items only, through the ledger); one that got away waits for the next casts.
@@ -174,6 +203,7 @@ export const lakesideApi = {
         const res = bankCatchResult(h.state, next, h.now(), h.rng, { noGems: h.inRealm || h.wildLine, realm: h.inRealm }); // WG5: realm water pays no gems; LW2: the note marks a land catch
         if (res) {
           gains = gainsSince(h.state, res.state);
+          find = res.find;
           h.commit(res.state);
           if (!h.inRealm && !h.wildLine && getCatchType(next.catchId).kind === 'fish') bigCatchApi.onFish(h); // L2e S3: a park pond fish fills the big catch meter
           // F-C WEEKLY WEIGH-IN: this week's fish is weighed in as it lands (lake, park and realm water alike); marks pay items only.
@@ -196,7 +226,7 @@ export const lakesideApi = {
       }
       h.wildLine = false;
     }
-    return { session: structuredClone(next), caught, gains, ...(pondRenown ? { pondRenown } : {}), ...(streak !== undefined ? { streak } : {}), ...(baitBack ? { baitBack } : {}), ...(weighIn ? { weighIn } : {}), ...(surprise ? { surprise } : {}), ...(chestLeft !== undefined ? { chestLeft } : {}) };
+    return { session: structuredClone(next), caught, gains, ...(pondRenown ? { pondRenown } : {}), ...(streak !== undefined ? { streak } : {}), ...(baitBack ? { baitBack } : {}), ...(weighIn ? { weighIn } : {}), ...(surprise ? { surprise } : {}), ...(chestLeft !== undefined ? { chestLeft } : {}), ...(find ? { find } : {}) };
   },
 
   async fishStop(h: LocalGameAPI): Promise<void> {

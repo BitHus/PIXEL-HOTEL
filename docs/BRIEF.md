@@ -897,6 +897,7 @@ CLAUDE.md keeps a short form of each and points here as MOVED-<tag>.
   pieces count for tavern appeal like other decor (K1: extra copies of a type count half of the one before).
 
 ### MOVED-NOSELLING
+- EXCEPTION, FISH ONLY (owner 29 Dec 2026): the fishmonger by the park's pond buys fish for gems (kind and size set the price) and sells bait: shared/src/fishMarket.ts. Everything below still holds for every other item.
 - NO SELLING (S1 15 Nov, trader removed 18 Nov): window-shoppers, buyers, the till queue, prices on slots, the stall sales AND the trader (the bar's Sell tab,
   GameAPI.getSellRows / sell, SELL_RATES, spare-clothes sales) are gone. Stall table, shelf and display case are plain DECOR. GOLD sources are ONLY tavern guests
   (drinks, dishes, tips) and dungeon run gold. Crops, seeds, fish, ore, bars, wood, spare clothes and unused things stay in the bag (player trading comes later,

@@ -58,7 +58,7 @@ const ALLOWED_STATS: Record<StatId, string> = {
   potionHealPct: 'heal', enemyMissMs: 'wind-up', chestGlintBlocks: 'info', lastStand: 'survival', attackCdPct: 'attack cooldown', maxHpPct: 'hp',
   damageTakenPlus: 'damage', heavyEvery: 'damage', biteWaitPct: 'bite time', boxSizePct: 'catch box', tensionRisePct: 'reel drain', baitSavePct: 'bait (items)',
   strikeWindowMs: 'strike window', deepCast: 'catch table', rankOddsPct: 'catch rank odds', keepBaitOnLoss: 'bait (items)', castReachPlus: 'reach',
-  doubleCatchPct: 'fish (items)', digSpeedPct: 'dig speed', lightPlus: 'light', glintBlocks: 'info', hazardDmgPct: 'damage', doubleStrikePct: 'dig hits',
+  doubleCatchPct: 'fish (items)', fishLeanPct: 'fish length', digSpeedPct: 'dig speed', lightPlus: 'light', glintBlocks: 'info', hazardDmgPct: 'damage', doubleStrikePct: 'dig hits',
   mineBagPlus: 'mine bag', oreBonusPct: 'ore (items)', gemChancePts: 'gem chance', caveTellMs: 'hazard time', blastEvery: 'dig area', deepStart: 'mine depth',
   appealPlus: 'appeal (throughput)', decorTypeCapPlus: 'appeal (throughput)', questGemsPct: 'quest gems (not gold)', bookOutlines: 'info',
   offlineHoursPlus: 'away time', lunchBoxPlus: 'lunch box', catVisitPct: 'cosmetic', outdoorWalkPct: 'walk speed', chopCdPct: 'chop cooldown',

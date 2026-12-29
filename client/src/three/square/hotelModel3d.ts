@@ -40,6 +40,35 @@ const doorGlow = (doorX: number): string => /* glsl */ `
     }
   }`;
 
+/** The house is closed, so its side that looks away from the camera is behind the rest of it: that side is not drawn (a tenth of its triangles).
+ * The triangles stand in the order west side, middle, east side; `range` gives the stretch to draw. What stands before the front (awning, doors, balcony)
+ * and the flags are thin and seen from both sides: those are always drawn. */
+const TURNED = 0.2;
+export function sideOrder(geo: THREE.BufferGeometry): (lookX: number) => [number, number] {
+  const pos = geo.getAttribute('position');
+  const ids = [...(geo.index?.array ?? Array.from({ length: pos.count }, (_v, i) => i))];
+  const looks = [0.38, 0.5, 0.68].flatMap((up) => Array.from({ length: 19 }, (_v, i) => {
+    const a = ((i - 9) / 9) * 1.68;
+    const flat = Math.sqrt(1 - up * up);
+    return new THREE.Vector3(Math.sin(a) * flat, up, Math.cos(a) * flat);
+  }));
+  const east = looks.filter((d) => d.x > TURNED * 0.7);
+  const west = looks.filter((d) => d.x < -TURNED * 0.7);
+  const parts: [number[], number[], number[]] = [[], [], []];
+  const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  for (let i = 0; i + 2 < ids.length; i += 3) {
+    const t = [ids[i]!, ids[i + 1]!, ids[i + 2]!];
+    [a, b, c].forEach((v, k) => v.fromBufferAttribute(pos, t[k]!));
+    const solid = Math.max(a.z, b.z, c.z) < HOTEL.front - 0.02 && Math.max(a.y, b.y, c.y) < 8;
+    const n = b.sub(a).cross(c.sub(a)).normalize();
+    const away = (from: readonly THREE.Vector3[]): boolean => solid && from.every((d) => n.dot(d) < 0);
+    parts[away(east) ? 0 : away(west) ? 2 : 1].push(...t);
+  }
+  geo.setIndex(parts.flat());
+  const [w, m, e] = parts.map((p) => p.length) as [number, number, number];
+  return (x) => (x > TURNED ? [w, m + e] : x < -TURNED ? [0, w + m] : [0, w + m + e]);
+}
+
 /** The plain house until the file is in (it also stays when there is no net): walls, a roof and the lit doorway. */
 function standIn(doorX: number): THREE.Mesh | null {
   const t = new THREE.Group();
@@ -77,6 +106,8 @@ export function buildHotelModel(group: THREE.Group, at: { doorX: number; snow: T
   let mesh: Record<HotelPiece, THREE.Mesh> | null = null;
   let whole = 1;
   let far = false;
+  const ranges = new Map<THREE.Mesh, (lookX: number) => [number, number]>();
+  const look = new THREE.Vector3();
   return {
     arrive(file) {
       if (mesh) return;
@@ -90,7 +121,14 @@ export function buildHotelModel(group: THREE.Group, at: { doorX: number; snow: T
         o.name = { hotel: 'hotel-house', hotel_ver: 'hotel-house-small', hotel_voet: 'hotel-foot' }[name];
         o.castShadow = name !== 'hotel_voet';
         o.receiveShadow = true;
-        if (m === cut) o.customDepthMaterial = castleShadow;
+        if (m === cut) {
+          o.customDepthMaterial = castleShadow;
+          ranges.set(o, sideOrder(o.geometry));
+          // The sun looks from elsewhere: the shadow is thrown by the whole house.
+          let now = { start: 0, count: Infinity };
+          o.onBeforeShadow = () => { now = { ...o.geometry.drawRange }; o.geometry.setDrawRange(0, Infinity); };
+          o.onAfterShadow = () => o.geometry.setDrawRange(now.start, now.count);
+        }
         group.add(o);
         cull(o);
         return o;
@@ -105,6 +143,7 @@ export function buildHotelModel(group: THREE.Group, at: { doorX: number; snow: T
       if (!mesh) return;
       const c = camera as THREE.OrthographicCamera | undefined;
       if (c?.isOrthographicCamera) far = c.right < c.top && c.zoom < TWIN_ZOOM * (far ? 1.06 : 1);
+      if (camera) for (const [o, range] of ranges) o.geometry.setDrawRange(...range(-camera.getWorldDirection(look).x));
       const up = whole >= 0.02;
       mesh.hotel.visible &&= up && !far;
       mesh.hotel_ver.visible &&= up && far;

@@ -51,7 +51,8 @@ function trisOf(m: THREE.Mesh, f?: THREE.Frustum): number {
     return n;
   }
   const g = m.geometry as THREE.BufferGeometry;
-  const per = g.index ? g.index.count : (g.getAttribute('position')?.count ?? 0);
+  const all = g.index ? g.index.count : (g.getAttribute('position')?.count ?? 0);
+  const per = Math.max(0, Math.min(all, g.drawRange.start + g.drawRange.count) - g.drawRange.start); // the hotel leaves out the side that looks away
   return (per / 3) * ((m as THREE.InstancedMesh).isInstancedMesh ? (m as THREE.InstancedMesh).count : 1);
 }
 
