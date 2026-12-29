@@ -179,7 +179,7 @@ function bonesAt(P: Proportions): THREE.Vector3[] {
 }
 
 /** The cells of a crowd doll's coarser cut (units; a guest is about 35 px high, so 0.04 is 1 px of it). */
-const COARSER = [0.02, 0.03, 0.04, 0.05, 0.06] as const;
+const COARSER = [0.02, 0.03, 0.04, 0.05, 0.06, 0.075, 0.09, 0.11] as const;
 /** The largest loose bit (a buckle, a toggle, a bow) such a doll may lose. */
 const LOOSE_BIT = 0.2;
 /** The longest side of a piece. */

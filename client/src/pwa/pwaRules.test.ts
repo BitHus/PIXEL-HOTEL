@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
 import { PALETTE } from '@pixel-hotel/shared';
-import { UPDATE_CHIP_AGAIN_MS, VERSION_LETTERS, buildIdOf, cacheName, cachePrefix, canRegister, fetchPlan, htmlCacheKey, installOffer, isIos, isIosSafari, isStandalone, parseVersionInfo, scopePath, staleCaches, storable, updateChipShows, updateHeadline, versionInfoOf } from './pwaRules.ts';
+import { UPDATE_CHIP_AGAIN_MS, VERSION_LETTERS, buildIdOf, cacheName, cachePrefix, canRegister, fetchPlan, fullscreenEntry, htmlCacheKey, installOffer, isIos, isIosSafari, isStandalone, parseVersionInfo, scopePath, staleCaches, storable, updateChipShows, updateHeadline, versionInfoOf } from './pwaRules.ts';
 
 const PAGES = 'https://bithus.github.io/PIXEL-HOTEL/';
 const LIVE = 'https://pocketbarrel.com/';
@@ -127,6 +127,19 @@ describe('PWA device facts', () => {
   const IPHONE_WEBVIEW = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [FBAN/FBIOS;FBAV/470.0]';
   const IPAD_DESKTOP = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15';
   const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36';
+
+  it('uses the actual fullscreen state and prefers element fullscreen over install help', () => {
+    expect(fullscreenEntry({ userAgent: ANDROID }, true, false)).toBe('enter');
+    expect(fullscreenEntry({ userAgent: 'Desktop' }, true, true)).toBe('exit');
+    expect(fullscreenEntry({ userAgent: IPHONE }, true, false)).toBe('enter');
+    expect(fullscreenEntry({ userAgent: IPHONE }, false, false)).toBe('ios-hint');
+    expect(fullscreenEntry({ userAgent: ANDROID }, false, false)).toBe('hidden');
+  });
+
+  it('hides both fullscreen and help in a home screen app', () => {
+    expect(fullscreenEntry({ userAgent: ANDROID, displayStandalone: true }, true, false)).toBe('hidden');
+    expect(fullscreenEntry({ userAgent: IPHONE, navigatorStandalone: true }, false, false)).toBe('hidden');
+  });
 
   it('knows iOS, also an iPad with the desktop user agent', () => {
     expect(isIos({ userAgent: IPHONE })).toBe(true);

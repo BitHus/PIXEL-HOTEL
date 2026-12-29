@@ -279,7 +279,7 @@ function oven(f: THREE.Group, ox: number, glass: THREE.Material): void {
       f.add(ember);
     }
   }
-  pane(f, 0.3, 0.022, glass, ox, 0.526, D - 0.02);
+  pane(f, 0.3, 0.022, glass, ox, 0.526, D - 0.02).receiveShadow = true; // like the window glass, so both are one draw (tavernBudget.test.ts)
   for (const [dx, dy, turn] of [[-0.03, 0.572, 0.24], [0.04, 0.585, -0.32]] as const) pane(f, 0.32, 0.045, mat('walnut'), ox + dx, dy - 0.022, D - 0.012, turn, 0.5);
   for (const s of [-1, 1]) hide(slab(f, 0.1, 0.25, 0.08, 'clay', ox + s * 0.27, 0.51, D - 0.04), BACK);
   for (let i = 0; i < 5; i++) {
@@ -315,12 +315,13 @@ function lyingLog(g: THREE.Group, x: number, y: number, z: number, len: number, 
 }
 
 /** One flat pane that faces the room, y = its bottom: a dark hole or embers in a wall (2 triangles; a slab costs 12). */
-function pane(g: THREE.Group, w: number, h: number, m: THREE.Material, x: number, y: number, z: number, turn = 0, shade = 1): void {
+function pane(g: THREE.Group, w: number, h: number, m: THREE.Material, x: number, y: number, z: number, turn = 0, shade = 1): THREE.Mesh {
   const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
   face.position.set(x, y + h / 2, z);
   face.rotation.z = turn;
   dim(face.geometry, shade);
   g.add(face);
+  return face;
 }
 /** What lies inside a hole: its normals turn away from the room (`k` 1 = wholly), so the lamps light it less (the hole shone pink-brown). */
 function dim(geo: THREE.BufferGeometry, k = 1): void {

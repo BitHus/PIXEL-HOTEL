@@ -2,16 +2,21 @@
 //   window.__shots.dollShot({ look, pose, yaw, size }) -> a data URL; dollCost(look) -> triangles, draw calls.
 import * as THREE from 'three';
 import { SHADOW_ONLY_LAYER } from '../room/mergeStatic.ts';
-import { guestLook } from '@pixel-hotel/shared';
+import { guestLook, type PaletteName } from '@pixel-hotel/shared';
 import { Character, type Look } from '../character.ts';
 import { blockyFigureOf } from '../people/blocky/figure.ts';
 import { trayAt } from '../people/blocky/proportions.ts';
-import { lookOf } from '../people/look3d.ts';
+import { lookOf, ramp4 } from '../people/look3d.ts';
 import { itemModel, trayModel } from '../room/itemModel.ts';
 
 export interface DollShot {
   /** An outfit of people/rugged/wardrobe.ts, or a full 3D look; none = a plain guest. */
   look?: string | Look;
+  /** Pieces put over a plain doll (or over `look`): slot -> clothing id, and its cloth colours (palette names). Works in an old tree too. */
+  wear?: Partial<Record<'top' | 'bottoms' | 'hat' | 'outer' | 'back' | 'hand' | 'face' | 'shoesStyle', string>>;
+  shirt?: PaletteName;
+  legs?: PaletteName;
+  skin?: PaletteName;
   pose?: 'stand' | 'walk' | 'walk2' | 'sit' | 'carry' | 'tool' | 'strike' | 'sword' | 'wave';
   yaw?: number;
   pitch?: number;
@@ -28,7 +33,10 @@ const lookNamed = async (l: DollShot['look']): Promise<Look> => {
   return typeof l === 'string' ? OUTFITS[l]! : l ?? lookOf(guestLook(3));
 };
 export async function dollShot(o: DollShot): Promise<string> {
-  const look = await lookNamed(o.look);
+  const base = await lookNamed(o.look);
+  const look: Look = o.wear
+    ? { ...(o.look ? base : { ...base, top: 't_shirt', bottoms: 'trousers', hat: undefined, outer: undefined, back: undefined, hand: undefined, face: undefined, shoesStyle: undefined, apron: false }), ...o.wear, ...(o.shirt ? { topColor: ramp4(o.shirt) } : {}), ...(o.legs ? { legsColor: ramp4(o.legs) } : {}), ...(o.skin ? { skin: ramp4(o.skin) } : {}) }
+    : base;
   const [w, h] = [o.w ?? 420, o.h ?? 520];
   gl ??= new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   gl.setPixelRatio(1);
@@ -110,5 +118,5 @@ export async function dollShot(o: DollShot): Promise<string> {
 let detailWait = 1500;
 export async function dollCost(look: DollShot['look']): Promise<{ tris: number; draws: number }> {
   const b = blockyFigureOf(await lookNamed(look));
-  return { tris: b.geo.getAttribute('position').count / 3, draws: b.geo.groups.length || 1 };
+  return { tris: (b.geo.index ?? b.geo.getAttribute('position')).count / 3, draws: b.geo.groups.length || 1 };
 }
