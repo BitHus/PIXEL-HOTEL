@@ -77,6 +77,11 @@ for (const [id, source] of Object.entries(sources)) {
     const groups = new Map();
     for (let i = 0; i < geo.index.count; i += 3) {
       const a = geo.index.getX(i);
+      // The two made-up fish of the drawing stay out: the fish of the fish book swim there (outdoors/fishShowTank3d.ts).
+      if (id === 'fish_tank' && [0, 1, 2].every(k => {
+        const at = geo.index.getX(i + k) * 12;
+        return bytes.readInt16LE(at + 2) >= 2000 && ['255,118,64', '77,122,175', '31,24,39', '255,223,173'].includes([...bytes.subarray(at + 9, at + 12)].join());
+      })) continue;
       let finish = mesh.material.name;
       if (id === 'pearl_chandelier') {
         const tint = new Color().fromBufferAttribute(color, a).getHexString();

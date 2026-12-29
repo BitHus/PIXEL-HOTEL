@@ -248,9 +248,6 @@ function fishTank(g: THREE.Group): void {
   bx(g, 0.54, 0.04, 0.34, 'sand', 0, 0.06, 0, 0);
   for (const s of [-1, 1]) for (const z of [-1, 1]) bx(g, 0.03, 0.4, 0.03, 'oak', s * 0.28, 0.06, z * 0.17, 0);
   bx(g, 0.62, 0.04, 0.42, 'oak', 0, 0.46, 0, 0.01);
-  const f = bl(g, 0.045, 'orange', 0.05, 0.26, 0.02, 0);
-  f.scale.set(1.6, 1, 0.6);
-  bl(g, 0.03, 'butter', -0.14, 0.18, -0.05, 0).scale.set(1.6, 1, 0.6);
   for (const x of [-0.18, 0.16]) cy(g, 0.008, 0.02, 0.2, 'green', x, 0.1, -0.08, 4);
 }
 

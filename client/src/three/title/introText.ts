@@ -8,6 +8,6 @@ export const INTRO_TEXT = {
   step1: 'Your tavern keeper',
   nameLabel: 'Name',
   nameLetters: 'Only letters, digits and spaces, please.',
-  keepHint: 'These clothes are yours. Change your name any time.',
+  keepHint: 'These clothes are yours. Rename any time.',
   go: 'Open my tavern',
 } as const;

@@ -463,6 +463,14 @@ me = bpy.data.meshes.new('snow'); snow.to_mesh(me); snowO = bpy.data.objects.new
 sm = bpy.data.materials.new('snow'); sm.use_nodes = True; sm.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.72, 0.78, 0.86, 1); sm.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = 0.9
 me.materials.append(sm)
 
+# ---- SMOKED FISH (its own mesh 'smoked', drawn only at the smoke hut of South Beach): one silver dace hanging by the mouth from (0, 0, 0), 0.62 long ---------
+bm, box = fish['silver_dace']
+c = [(max(v.co[i] for v in bm.verts) + min(v.co[i] for v in bm.verts)) / 2 for i in range(3)]
+was, parts = parts, []
+add(fewer(bm, 220), box, T(0, 0, -0.62 * 0.5) @ R(-90, 'Y') @ Matrix.Scale(0.62, 4) @ T(*[-k for k in c]))
+smokedO, parts = parts[0], was
+smokedO.name = smokedO.data.name = 'smoked'
+
 # ---- ONE MESH, ONE PICTURE -----------------------------------------------------------------------------------------------------------------
 pic = bpy.data.images.new('fish-stall', W, H)
 a = np.ones((H, W, 4), 'f'); a[..., :3] = atlas; pic.pixels.foreach_set(a.ravel()); pic.pack()
@@ -478,6 +486,7 @@ bpy.ops.object.shade_smooth_by_angle(angle=rad(48))
 o = bpy.context.view_layer.objects.active; o.name = o.data.name = 'fish-stall'
 pts = [v.co for v in o.data.vertices]
 snowO.select_set(True)
+smokedO.data.materials.clear(); smokedO.data.materials.append(mat); smokedO.select_set(True)
 print('SNOW tris', len(snowO.data.polygons) * 2)
 print('STALL tris', sum(len(p.vertices) - 2 for p in o.data.polygons), 'x', *(round(f(p.x for p in pts), 2) for f in (min, max)), 'y', *(round(f(p.y for p in pts), 2) for f in (min, max)), 'z', *(round(f(p.z for p in pts), 2) for f in (min, max)))
 bpy.ops.export_scene.gltf(filepath=OUT, use_selection=True, export_format='GLB', export_image_format='WEBP', export_image_quality=74, export_yup=True, export_animations=False)

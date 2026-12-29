@@ -1,6 +1,6 @@
 // THE GUIDE FROG'S FACE (artist 18 Dec, owner: "the tutorial frog is boring, no personality; bigger, full of character; never over buttons
 // or order cards"): the guide card's round button (game/guideCard3d.ts) is the frog himself, a code-drawn pixel portrait (Endesga 32,
-// 1 px dark warm outline, light from the top-left) in the lamplighter's acorn cap of the 3D frog (game/frogModel3d.ts). He blinks and
+// 1 px dark warm outline, light from the top-left) in the hooded cloak of the 3D frog (game/frogModel3d.ts). He blinks and
 // glances about; when the card speaks (a new step, a cheer, the card opened) he TALKS and grows (small while you play, big while he
 // talks: the card is his speech bubble); he beams and hops at what you do (a guest served, a tap loaded, a seed planted), looks
 // worried at a 'no' toast. Small sounds through audio3d.frog. Look only: no guide logic, no step, no rule.

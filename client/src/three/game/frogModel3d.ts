@@ -1,127 +1,152 @@
-// FROG WITH CHARACTER (artist 18 Dec, owner: "the guide frog is boring, no personality"): the 3D model of the guide frog, shared by the
-// guide (game/guideFrog3d.ts) and the title screen (title/title3d.ts). A chibi frog: a big round head with two big eye domes, a cream
-// belly, rosy cheeks and a wide smile; the eyes are their own meshes so it BLINKS and LOOKS ABOUT, and an emote bubble (a pixel picture
-// on a sprite) pops over its head when it reacts. Three dress styles for the concept sheet; the chosen one is FROG_STYLE.
-// Draw calls while shown: body 1 + eyes 1 + pupils 1 + sac 1 + glow 1 (lamp only) + emote 1 (only while it shows). No game rules.
+// PUDDOCK THE GUIDE FROG (owner 29 Dec: "the tutorial frog is still a weak model", "he should become a bit mysterious"): a small frog in a deep teal
+// hooded cloak, half-closed knowing eyes and a sly smile, with a crooked staff and a lantern of pale light. Shared by the guide
+// (game/guideFrog3d.ts) and the title screen (title/introCast3d.ts). His body is one file (art-src/blender/build_guide_frog.py, its eye domes
+// smooth); all that MOVES is made here: the eyes look about, the lids half close, blink and open wide, the free hand comes out of the cloak and
+// waves, the staff sways, its light breathes. An emote (a pixel picture on a sprite) pops over his head when he reacts.
+// Draw calls while shown: body 1, eyes 1, pupils 2, lids 1, throat 1, staff 1, light 2, and the hand or an emote while they show. No game rules.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
-
-/** lamp = the lamplighter (an acorn cap, a little lantern on a crooked stick), wizard = a plum star hat and cape, keeper = a tavern apron and a mug. */
-export type FrogStyle = 'lamp' | 'wizard' | 'keeper';
-export const FROG_STYLES: readonly FrogStyle[] = ['lamp', 'wizard', 'keeper'];
-/** The look the game uses (chosen on the concept sheet docs/art-sheets/intro-frog-18dec/). */
-export const FROG_STYLE: FrogStyle = 'lamp';
+import { retryDownload } from '../models/retryDownload.ts';
 
 export type FrogEmote = 'heart' | 'star' | 'bang' | 'ask' | 'note';
 
-/** Where the eyes sit (frog units, before any scale): their shared centre height and the two x positions. */
-const EYE_Y = 0.43;
-const EYE_X = 0.1;
-const EYE_Z = 0.1;
+/** The eye balls and the fist, out of the build script (frog units: he is 0.66 high, facing +z). */
+export const FROG_EYE = { x: 0.092, y: 0.55, z: 0.052, r: 0.079 } as const;
+const FIST = new THREE.Vector3(-0.121, 0.214, 0.13);
+/** How far the lids stand open (radians from half closed): his knowing look, and wide open for joy or a fright. */
+const LID_REST = -0.1;
+const LID_WIDE = -0.75;
+const LID_SHUT = 0.4;
 
-function coloured(g: THREE.BufferGeometry, tone: PaletteName): THREE.BufferGeometry {
+const SKIN = '#96b44f';
+const LID = '#87a645';
+const LASH = '#40591f';
+const CLOTH = '#1f4a52';
+const WOOD = '#6d4a38';
+const IRON = '#4a4a55';
+const LIGHT = '#c9fff0';
+
+function coloured(g: THREE.BufferGeometry, tone: string): THREE.BufferGeometry {
   const n = g.index ? g.toNonIndexed() : g;
   if (n !== g) g.dispose();
-  const c = new THREE.Color(hex(tone));
+  const c = new THREE.Color(tone);
   const cols = new Float32Array(n.getAttribute('position').count * 3);
   for (let i = 0; i < cols.length; i += 3) cols.set([c.r, c.g, c.b], i);
   n.setAttribute('color', new THREE.BufferAttribute(cols, 3));
   n.deleteAttribute('uv');
   return n;
 }
-const box = (w: number, h: number, d: number, r: number, x: number, y: number, z: number, tone: PaletteName): THREE.BufferGeometry =>
-  coloured(new RoundedBoxGeometry(w, h, d, 2, r).translate(x, y, z), tone);
-const ball = (r: number, x: number, y: number, z: number, tone: PaletteName, sy = 1, sz = 1): THREE.BufferGeometry =>
-  coloured(new THREE.SphereGeometry(r, 12, 9).scale(1, sy, sz).translate(x, y, z), tone);
-
-function bodyGeometry(style: FrogStyle): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [
-    // Body: a squat round block in leaf green with a cream belly; a darker saddle on the back.
-    box(0.38, 0.22, 0.36, 0.1, 0, 0.13, -0.02, 'lime'),
-    box(0.28, 0.12, 0.08, 0.04, 0, 0.12, 0.15, 'butter'),
-    box(0.24, 0.05, 0.22, 0.025, 0, 0.245, -0.08, 'green'),
-    // The big head (chibi: wider than the body), two eye domes on top, rosy cheeks, a wide smile with turned-up ends.
-    box(0.44, 0.2, 0.32, 0.09, 0, 0.32, 0.03, 'lime'),
-    ball(0.095, -EYE_X, EYE_Y - 0.01, EYE_Z - 0.03, 'lime'),
-    ball(0.095, EYE_X, EYE_Y - 0.01, EYE_Z - 0.03, 'lime'),
-    ball(0.045, -0.165, 0.3, 0.175, 'rose', 0.6, 0.4),
-    ball(0.045, 0.165, 0.3, 0.175, 'rose', 0.6, 0.4),
-    box(0.16, 0.016, 0.014, 0.006, 0, 0.27, 0.192, 'forest'),
-    box(0.03, 0.016, 0.014, 0.006, -0.085, 0.28, 0.188, 'forest'),
-    box(0.03, 0.016, 0.014, 0.006, 0.085, 0.28, 0.188, 'forest'),
-    // Legs: big folded back legs, two small front hands.
-    box(0.11, 0.09, 0.22, 0.04, -0.21, 0.05, -0.08, 'green'),
-    box(0.11, 0.09, 0.22, 0.04, 0.21, 0.05, -0.08, 'green'),
-    box(0.08, 0.045, 0.1, 0.018, -0.13, 0.022, 0.16, 'green'),
-    box(0.08, 0.045, 0.1, 0.018, 0.13, 0.022, 0.16, 'green'),
-  ];
-  if (style === 'lamp') {
-    // An acorn cap on the crown, its little stalk leaning back; a crooked oak stick on the free side of the barrel with a lantern hanging off it.
-    parts.push(
-      // A folded neckerchief with a brass clasp, in the keeper's colours.
-      box(0.395, 0.045, 0.38, 0.022, 0, 0.211, -0.005, 'crimson'),
-      coloured(new RoundedBoxGeometry(0.055, 0.105, 0.025, 2, 0.01).rotateZ(0.45).translate(0.123, 0.17, 0.19), 'red'),
-      ball(0.027, 0.102, 0.21, 0.196, 'gold'),
-      ball(0.105, 0, 0.5, -0.01, 'oak', 0.55, 1),
-      ball(0.095, 0, 0.525, -0.01, 'walnut', 0.45, 0.95),
-      box(0.025, 0.07, 0.025, 0.01, 0.01, 0.59, -0.03, 'walnut'),
-      box(0.03, 0.46, 0.03, 0.012, -0.2, 0.23, 0.17, 'oak'),
-      box(0.13, 0.03, 0.03, 0.012, -0.25, 0.46, 0.17, 'oak'),
-      box(0.012, 0.06, 0.012, 0.004, -0.3, 0.42, 0.17, 'outline'),
-      box(0.1, 0.022, 0.1, 0.008, -0.3, 0.38, 0.17, 'walnut'),
-      box(0.1, 0.022, 0.1, 0.008, -0.3, 0.27, 0.17, 'walnut'),
-    );
-  } else if (style === 'wizard') {
-    // A plum pointed hat with a gold band (the star is on it), a short cape over the back.
-    parts.push(
-      coloured(new THREE.CylinderGeometry(0.16, 0.16, 0.02, 16).translate(0, 0.45, -0.02), 'plum'),
-      coloured(new THREE.ConeGeometry(0.1, 0.3, 10).rotateZ(-0.25).translate(0.03, 0.6, -0.03), 'plum'),
-      coloured(new THREE.CylinderGeometry(0.1, 0.1, 0.03, 12).translate(0, 0.47, -0.02), 'gold'),
-      coloured(new RoundedBoxGeometry(0.06, 0.06, 0.02, 2, 0.01).rotateZ(0.6).translate(0.02, 0.56, 0.06), 'butter'),
-      box(0.36, 0.2, 0.04, 0.02, 0, 0.17, -0.2, 'plum'),
-    );
-  } else {
-    // A cream tavern apron on the belly with a strap, a red kerchief on the head, a mug in the right hand.
-    parts.push(
-      box(0.24, 0.16, 0.03, 0.012, 0, 0.11, 0.185, 'cream'),
-      box(0.3, 0.025, 0.04, 0.01, 0, 0.2, 0.175, 'oak'),
-      ball(0.14, 0, 0.42, 0.0, 'crimson', 0.4, 0.9),
-      box(0.06, 0.05, 0.05, 0.02, 0, 0.42, -0.14, 'crimson'),
-      coloured(new THREE.CylinderGeometry(0.045, 0.045, 0.1, 10).translate(0.22, 0.12, 0.17), 'oak'),
-      coloured(new THREE.CylinderGeometry(0.047, 0.047, 0.025, 10).translate(0.22, 0.18, 0.17), 'cream'),
-      box(0.02, 0.06, 0.03, 0.01, 0.275, 0.12, 0.17, 'walnut'),
-    );
-  }
-  const geo = mergeGeometries(parts)!;
-  for (const p of parts) p.dispose();
-  geo.computeVertexNormals();
-  return geo;
-}
-
-/** Eye whites (both), centred on EYE_Y so a y scale = a blink. */
-function eyesGeometry(): THREE.BufferGeometry {
-  const a = ball(0.075, -EYE_X, 0, EYE_Z + 0.01, 'white');
-  const b = ball(0.075, EYE_X, 0, EYE_Z + 0.01, 'white');
-  const g = mergeGeometries([a, b])!;
-  a.dispose();
-  b.dispose();
-  return g;
-}
-
-/** Pupils with a white glint (both), a little in front of the whites; moving the mesh = looking about. */
-function pupilsGeometry(): THREE.BufferGeometry {
-  const parts = [
-    ball(0.044, -EYE_X, 0, EYE_Z + 0.084, 'ink', 1.08, 0.43),
-    ball(0.044, EYE_X, 0, EYE_Z + 0.084, 'ink', 1.08, 0.43),
-    ball(0.011, -EYE_X - 0.015, 0.018, EYE_Z + 0.102, 'white'),
-    ball(0.011, EYE_X - 0.015, 0.018, EYE_Z + 0.102, 'white'),
-  ];
+function merged(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
   const g = mergeGeometries(parts)!;
   for (const p of parts) p.dispose();
   return g;
+}
+const ball = (r: number, x: number, y: number, z: number, tone: string, sy = 1, sz = 1): THREE.BufferGeometry =>
+  coloured(new THREE.SphereGeometry(r, 12, 9).scale(1, sy, sz).translate(x, y, z), tone);
+const turned = (top: number, low: number, h: number, x: number, y: number, z: number, tone: string, n = 10): THREE.BufferGeometry =>
+  coloured(new THREE.CylinderGeometry(top, low, h, n).translate(x, y, z), tone);
+/** A round patch of a ball with its middle toward +z, `out` radians turned to the side. */
+const patch = (r: number, half: number, out: number, tone: string): THREE.BufferGeometry =>
+  coloured(new THREE.SphereGeometry(r, 18, 6, 0, Math.PI * 2, 0, half).rotateX(Math.PI / 2).rotateY(out), tone);
+
+/** Both eye balls (what shows of them in the hood), round the eyes' shared axis. */
+const eyesGeometry = (): THREE.BufferGeometry => merged([-1, 1].map((s) => patch(FROG_EYE.r, 0.86, s * 0.16, '#fff1cf').translate(s * FROG_EYE.x, 0, 0)));
+/** One big dark pupil with its glint, on its own eye ball's middle. */
+const pupilGeometry = (): THREE.BufferGeometry => merged([
+  patch(FROG_EYE.r + 0.002, 0.5, 0, hex('ink')),
+  coloured(new THREE.SphereGeometry(FROG_EYE.r + 0.004, 10, 3, 0, Math.PI * 2, 0, 0.13).rotateX(Math.PI / 2 - 0.02).rotateY(0.2), '#ffffff'),
+]);
+/** Both upper lids, a dark lash along the edge; at rotation 0 the edge lies across the middle of the eye. */
+const lidsGeometry = (): THREE.BufferGeometry => {
+  const half = 1.12;
+  const from = Math.PI / 2 - half;
+  return merged([-1, 1].flatMap((s) => [
+    coloured(new THREE.SphereGeometry(FROG_EYE.r + 0.007, 14, 7, from, half * 2, 0, Math.PI / 2).rotateY(s * 0.16).translate(s * FROG_EYE.x, 0, 0), LID),
+    coloured(new THREE.SphereGeometry(FROG_EYE.r + 0.009, 14, 1, from, half * 2, Math.PI / 2 - 0.09, 0.13).rotateY(s * 0.16).translate(s * FROG_EYE.x, 0, 0), LASH),
+  ]));
+};
+
+/** The crooked staff through his fist, its lantern hanging off the curl; round the fist, so it sways in his hand. */
+const LAMP = new THREE.Vector3(-0.335, 0.53, 0.12);
+function staffGeometry(): THREE.BufferGeometry {
+  const at = [[-0.075, 0, 0.17], [-0.1, 0.1, 0.15], [-0.121, 0.214, 0.137], [-0.172, 0.36, 0.13], [-0.195, 0.48, 0.12], [-0.212, 0.6, 0.12], [-0.25, 0.675, 0.12], [-0.305, 0.69, 0.12], [-0.342, 0.66, 0.12], [-0.335, 0.63, 0.12]];
+  const line = new THREE.CatmullRomCurve3(at.map((p) => new THREE.Vector3(...(p as [number, number, number]))));
+  const { x, y, z } = LAMP;
+  const parts = [
+    coloured(new THREE.TubeGeometry(line, 34, 0.0155, 7), WOOD),
+    ball(0.019, -0.335, 0.628, 0.12, WOOD),
+    ball(0.02, -0.075, 0.01, 0.17, WOOD, 0.8),
+    coloured(new THREE.TorusGeometry(0.013, 0.004, 5, 10).translate(x, y + 0.079, z), IRON),
+    turned(0.012, 0.05, 0.03, x, y + 0.055, z, IRON),
+    turned(0.052, 0.052, 0.012, x, y + 0.037, z, IRON),
+    turned(0.047, 0.04, 0.02, x, y - 0.047, z, IRON),
+    ball(0.013, x, y - 0.062, z, IRON),
+    ...[0, 1, 2, 3, 4].map((i) => turned(0.0045, 0.0045, 0.08, x + Math.sin((i * Math.PI * 2) / 5) * 0.041, y - 0.003, z + Math.cos((i * Math.PI * 2) / 5) * 0.041, IRON, 5)),
+  ];
+  return merged(parts).translate(-FIST.x, -FIST.y, -FIST.z);
+}
+/** The free hand in its wide sleeve, up beside the cloak; round the elbow. */
+const ELBOW = new THREE.Vector3(0.1, 0.2, 0.06);
+function handGeometry(): THREE.BufferGeometry {
+  return merged([
+    coloured(new THREE.CylinderGeometry(0.052, 0.04, 0.17, 12).translate(0, 0.035, 0), CLOTH),
+    ball(0.04, 0, -0.05, 0, CLOTH),
+    ball(0.047, 0, 0.12, 0, '#16353b', 0.25),
+    ball(0.036, 0, 0.15, 0, SKIN, 1.05, 0.7),
+    ...[-0.5, 0, 0.5].map((a) => coloured(new THREE.CapsuleGeometry(0.0125, 0.03, 3, 8).translate(0, 0.045, 0).rotateZ(-a).translate(0, 0.15, 0), SKIN)),
+    ...[-0.5, 0, 0.5].map((a) => ball(0.017, Math.sin(a) * 0.068, 0.15 + Math.cos(a) * 0.068, 0, SKIN)),
+  ]);
+}
+/** Until his file is in: the same cloak, hood and muzzle in plain round shapes, so nothing jumps. */
+function standIn(): THREE.BufferGeometry {
+  return merged([
+    turned(0.1, 0.2, 0.26, 0, 0.19, -0.01, CLOTH, 14),
+    ball(0.19, 0, 0.45, -0.03, CLOTH, 0.98, 0.8),
+    ball(0.075, -0.09, 0.56, 0.03, CLOTH),
+    ball(0.075, 0.09, 0.56, 0.03, CLOTH),
+    ball(0.14, 0, 0.44, 0.05, SKIN, 0.75, 0.7),
+    ball(0.13, 0, 0.4, 0.07, '#e2cdb2', 0.55, 0.75),
+    ball(0.055, -0.08, 0.025, 0.07, SKIN, 0.5, 1.4),
+    ball(0.055, 0.08, 0.025, 0.07, SKIN, 0.5, 1.4),
+    ball(0.035, FIST.x, FIST.y, FIST.z, SKIN),
+  ]);
+}
+
+/** His body out of the file. Geometry, material and picture are shared by every frog on the page: never dispose them. */
+export function frogBodyOf(scene: THREE.Object3D): THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> {
+  scene.updateMatrixWorld(true);
+  const m = scene.getObjectByName('frog') as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+  if (m.material.map) m.material.map.anisotropy = 4;
+  // A breath of his own light, so the dark cloak keeps its shape in a candlelit room and at night.
+  m.material.emissiveMap = m.material.map;
+  m.material.emissive.set('#ffffff');
+  m.material.emissiveIntensity = 0.27;
+  return m;
+}
+let coming: Promise<ReturnType<typeof frogBodyOf>> | null = null;
+function loadBody(): NonNullable<typeof coming> {
+  coming ??= retryDownload(async () => {
+    const [{ GLTFLoader }, { default: url }] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('../../assets/models/guide-frog.glb?url')]);
+    return frogBodyOf((await new GLTFLoader().loadAsync(url)).scene);
+  });
+  coming.catch(() => { coming = null; });
+  return coming;
+}
+
+/** A soft round spot of light, white in the middle. */
+function haloTexture(): THREE.DataTexture {
+  const n = 32;
+  const d = new Uint8Array(n * n * 4);
+  for (let i = 0; i < n * n; i++) {
+    const r = Math.hypot((i % n) - 15.5, Math.floor(i / n) - 15.5) / 15.5;
+    d.fill(Math.round(255 * Math.max(0, 1 - r) ** 2), i * 4, i * 4 + 4);
+  }
+  const t = new THREE.DataTexture(d, n, n);
+  t.magFilter = t.minFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
 }
 
 // The emote pictures: 12 x 12 pixel grids, one letter per palette name (. = clear), drawn 1:1 on a canvas and shown NEAREST.
@@ -158,45 +183,65 @@ export interface FrogModel {
   /** Hops and squash live here (the root keeps the ground spot and the facing). */
   readonly lift: THREE.Group;
   readonly sac: THREE.Mesh;
-  /** The lamp's glowing pane (lamp style only), for a flicker. */
-  readonly glow: THREE.Mesh | null;
-  /** Each frame: blink and look about (seconds; `look` = -1..1 sideways glance, `up` = -1..1). */
-  face(t: number, look: number, up: number, blinkNow: boolean): void;
+  /** Each frame: look about (`look` = -1..1 sideways glance, `up` = -1..1) and the lids (`wide` = 0 his half-closed look .. 1 wide open). */
+  face(look: number, up: number, blinkNow: boolean, wide?: number): void;
+  /** The free hand comes out of the cloak and waves; `k` = 0..1 through the wave, anything else = tucked away. */
+  wave(k: number): void;
   /** Pops an emote over the head for `ms` (null = hide). */
   emote(kind: FrogEmote | null, ms?: number): void;
-  /** Each frame for the emote's pop and fade. */
-  tick(now: number): void;
+  /** Each frame: the emote's pop and fade, the lantern's breath and sway (`still` = reduced motion). */
+  tick(now: number, still?: boolean): void;
   dispose(): void;
 }
 
-export function createFrogModel(style: FrogStyle = FROG_STYLE): FrogModel {
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, metalness: 0 });
-  const body = new THREE.Mesh(bodyGeometry(style), mat);
-  // The front of the white is at EYE_Z + 0.085. Keep the pupil and its glint in front even in a sideways glance.
-  const eyeMat = new THREE.MeshBasicMaterial({ vertexColors: true });
-  const lid = new THREE.MeshBasicMaterial({ color: hex('forest') });
-  const eyes = new THREE.Mesh(eyesGeometry(), eyeMat);
-  eyes.position.y = EYE_Y;
-  const pupils = new THREE.Mesh(pupilsGeometry(), eyeMat);
-  pupils.position.y = EYE_Y;
-  const sacMat = new THREE.MeshStandardMaterial({ color: hex('butter'), roughness: 0.45, metalness: 0 });
-  const sac = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), sacMat);
-  sac.position.set(0, 0.2, 0.17);
+export function createFrogModel(): FrogModel {
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0, emissive: '#1c1a14' });
+  const plain = new THREE.MeshBasicMaterial({ vertexColors: true });
+  const body = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(standIn(), mat);
+  body.name = 'frog-body';
+  const mine = [body.geometry];
+  const mesh = (g: THREE.BufferGeometry, m: THREE.Material, name: string): THREE.Mesh => {
+    mine.push(g);
+    const out = new THREE.Mesh(g, m);
+    out.name = name;
+    return out;
+  };
+  const eyes = mesh(eyesGeometry(), plain, 'frog-eyes');
+  eyes.position.set(0, FROG_EYE.y, FROG_EYE.z);
+  const pupil = pupilGeometry();
+  const pupils = [-1, 1].map((s) => {
+    const p = mesh(pupil, plain, 'frog-pupil');
+    p.position.set(s * FROG_EYE.x, FROG_EYE.y, FROG_EYE.z);
+    return p;
+  });
+  const lids = mesh(lidsGeometry(), mat, 'frog-lids');
+  lids.position.copy(eyes.position);
+  lids.rotation.x = LID_REST;
+  const sacMat = new THREE.MeshStandardMaterial({ color: '#efdcc2', roughness: 0.5, metalness: 0 });
+  const sac = mesh(new THREE.SphereGeometry(0.052, 12, 9), sacMat, 'frog-throat');
+  sac.position.set(0, 0.36, 0.088);
+  const staff = new THREE.Group();
+  staff.position.copy(FIST);
+  const lampAt = LAMP.clone().sub(FIST);
+  const paneMat = new THREE.MeshBasicMaterial({ color: LIGHT });
+  const pane = mesh(new THREE.CylinderGeometry(0.037, 0.034, 0.075, 10), paneMat, 'frog-light');
+  pane.position.copy(lampAt);
+  const haloMap = haloTexture();
+  const haloMat = new THREE.SpriteMaterial({ map: haloMap, color: '#8fe8d2', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.5 });
+  const halo = new THREE.Sprite(haloMat);
+  halo.position.copy(lampAt);
+  halo.scale.setScalar(0.52);
+  halo.renderOrder = 4;
+  staff.add(mesh(staffGeometry(), mat, 'frog-staff'), pane, halo);
+  const hand = mesh(handGeometry(), mat, 'frog-hand');
+  hand.position.copy(ELBOW);
+  hand.visible = false;
   const lift = new THREE.Group();
-  lift.add(body, eyes, pupils, sac);
-  let glow: THREE.Mesh | null = null;
-  let glowMat: THREE.MeshBasicMaterial | null = null;
-  if (style === 'lamp') {
-    glowMat = new THREE.MeshBasicMaterial({ color: hex('gold') });
-    glow = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.09, 0.075), glowMat);
-    glow.position.set(-0.3, 0.325, 0.17);
-    lift.add(glow);
-  }
+  lift.add(body, eyes, ...pupils, lids, sac, staff, hand);
   const textures = new Map<FrogEmote, THREE.CanvasTexture>();
   const spriteMat = new THREE.SpriteMaterial({ transparent: true, depthWrite: false });
   const sprite = new THREE.Sprite(spriteMat);
   sprite.visible = false;
-  sprite.position.set(0, 0.85, 0);
   sprite.renderOrder = 5;
   lift.add(sprite);
   const root = new THREE.Group();
@@ -204,18 +249,33 @@ export function createFrogModel(style: FrogStyle = FROG_STYLE): FrogModel {
   root.add(lift);
   let emoteAt = 0;
   let emoteUntil = 0;
+  let gone = false;
+  if (typeof document !== 'undefined') loadBody().then((b) => {
+    if (gone) return;
+    body.geometry = b.geometry;
+    body.material = b.material;
+    body.matrixAutoUpdate = false;
+    body.matrix.copy(b.matrixWorld);
+  }).catch(() => { /* the plain one stays */ });
 
   return {
     root,
     lift,
     sac,
-    glow,
-    face(_t, look, up, blinkNow) {
-      eyes.material = blinkNow ? lid : eyeMat;
-      eyes.scale.y = blinkNow ? 0.14 : 1;
-      pupils.visible = !blinkNow;
-      pupils.position.x = look * 0.016;
-      pupils.position.y = EYE_Y + up * 0.012;
+    face(look, up, blinkNow, wide = 0) {
+      // Shut, the smooth green dome of his head under the eye ball is the closed lid; the lash comes down over it.
+      eyes.visible = !blinkNow;
+      for (const p of pupils) p.visible = !blinkNow;
+      lids.rotation.x = blinkNow ? LID_SHUT : LID_REST + (LID_WIDE - LID_REST) * wide;
+      for (const p of pupils) p.rotation.set(0.12 - up * 0.16 - wide * 0.1, look * 0.26, 0);
+    },
+    wave(k) {
+      hand.visible = k > 0 && k < 1;
+      if (!hand.visible) return;
+      const out = Math.min(1, k / 0.15, (1 - k) / 0.15);
+      hand.scale.setScalar(0.3 + 0.7 * out);
+      hand.position.set(ELBOW.x + 0.055 * out, ELBOW.y + 0.045 * out, ELBOW.z);
+      hand.rotation.z = -0.5 - 0.32 * Math.sin(k * Math.PI * 6) * out;
     },
     emote(kind, ms = 1400) {
       if (!kind) {
@@ -234,7 +294,11 @@ export function createFrogModel(style: FrogStyle = FROG_STYLE): FrogModel {
       emoteAt = performance.now();
       emoteUntil = emoteAt + ms;
     },
-    tick(now) {
+    tick(now, still = false) {
+      const breath = still ? 0 : Math.sin(now / 640) * 0.6 + Math.sin(now / 233) * 0.4;
+      haloMat.opacity = 0.5 + 0.09 * breath;
+      halo.scale.setScalar(0.52 + 0.025 * breath);
+      staff.rotation.z = still ? 0 : Math.sin(now / 1150) * 0.022;
       if (!sprite.visible) return;
       if (now >= emoteUntil) {
         sprite.visible = false;
@@ -248,18 +312,11 @@ export function createFrogModel(style: FrogStyle = FROG_STYLE): FrogModel {
       sprite.position.y = 0.85 + Math.min(1, (now - emoteAt) / 600) * 0.06;
     },
     dispose() {
+      gone = true;
       root.removeFromParent();
-      body.geometry.dispose();
-      eyes.geometry.dispose();
-      pupils.geometry.dispose();
-      sac.geometry.dispose();
-      glow?.geometry.dispose();
-      mat.dispose();
-      eyeMat.dispose();
-      lid.dispose();
-      sacMat.dispose();
-      glowMat?.dispose();
-      spriteMat.dispose();
+      for (const g of mine) g.dispose();
+      for (const m of [mat, plain, sacMat, paneMat, haloMat, spriteMat]) m.dispose();
+      haloMap.dispose();
       for (const t of textures.values()) t.dispose();
     },
   };

@@ -1,6 +1,7 @@
 // THE ONE BUBBLE of the game (26 Dec, the manager: "the only bubble style"): a cream disc with an ink rim and a tail, holding any 32 px
 // picture. nearCue3d.ts places it over things; a station that is done says so with setReadyProduct (below) and needs nothing else.
 import { setSmallIcon, wholePixelSize } from '../../ui/sharpIcon.ts';
+import { pixelIconUrl } from '../../ui/pixelIcons.ts';
 import './nearCue.css';
 
 export interface CueBubble {
@@ -24,6 +25,11 @@ export function createCueBubble(parent: HTMLElement): CueBubble {
   el.append(img);
   parent.append(el);
   let shown = '';
+  // A picture that does not come leaves an empty disc: the hanging shop sign stands in.
+  img.addEventListener('error', () => {
+    const sign = pixelIconUrl('sign_open');
+    if (img.getAttribute('src') !== sign) setSmallIcon(img, sign, PICTURE_PX);
+  });
   return {
     el,
     set(icon, lacks = false) {

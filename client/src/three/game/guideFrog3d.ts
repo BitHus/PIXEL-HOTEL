@@ -2,7 +2,7 @@
 // the thing to tap (arcs, squash and stretch), sits beside it facing you, puffs its throat with a small croak, and hops away when the
 // step moves on (or the target goes). Not the tavern cat, no copy of any game's guide. The normal guide (card, ring, glow) is unchanged.
 // Reduced motion: it simply appears beside the target and sits still (no hops, no puff), and simply goes. Pure plan: guideFrog.ts.
-// The model (game/frogModel3d.ts): about 5 draw calls while shown, 0 when hidden.
+// The model (game/frogModel3d.ts): about 9 draw calls while shown, 0 when hidden.
 import * as THREE from 'three';
 import type { FrogPath } from './frogPath.ts';
 import { blinkClosed } from '@pixel-hotel/shared';
@@ -16,11 +16,14 @@ import { croakNow, faceYaw, FROG_HOP_GAP_MS, FROG_HOP_MS, hopPose, throatPuff, t
 /** The throat sac's scale at rest: inside the chin (hidden); a puff swells it out in front. */
 const SAC_REST = 0.35;
 /** The whole frog's size (fits the 0.72-cell navigation radius including the lantern and landing squash). */
-const FROG_SIZE = 1.5;
+export const FROG_SIZE = 1.7;
 /** Farther than this from its new seat (units) the frog pops up again beside the player. */
 const FROG_FAR = 6;
 /** How long a happy reaction (a step done, a guest served) plays before it hops off (ms). */
 const JOY_MS = 1100;
+/** A wave when he has sat down (ms), not again within WAVE_REST_MS. */
+const WAVE_MS = 1700;
+const WAVE_REST_MS = 60_000;
 /** HUD 27 DEC: how often he looks if he sits in front of a doll, and how long after a hop aside he stays put (ms). */
 const CROWD_LOOK_MS = 350;
 const CROWD_REST_MS = 2000;
@@ -40,8 +43,8 @@ export interface GuideFrog3d {
 }
 
 export function createGuideFrog3d(parent: THREE.Object3D, paths: () => FrogPath): GuideFrog3d {
-  // ARTIST 18 DEC: the frog with character (game/frogModel3d.ts): big eyes that blink and look about, rosy cheeks, the lamplighter's
-  // lantern; it reacts to what you do while it sits (a heart and a happy hop for a step done or a guest served, a '?' and a head
+  // The hooded frog with his lantern staff (game/frogModel3d.ts): knowing half-closed eyes that blink and look about; he waves when he has
+  // sat down; it reacts to what you do while it sits (a heart and a happy hop for a step done or a guest served, a '?' and a head
   // shake when a toast says no) and hums a note now and then while it waits.
   const model = createFrogModel();
   const frog = model.root;
@@ -55,6 +58,7 @@ export function createGuideFrog3d(parent: THREE.Object3D, paths: () => FrogPath)
   let joyAt = -1; // a happy reaction playing (performance.now ms), -1 = none
   let oopsAt = -1;
   let nextNote = 0;
+  let wavedAt = -Infinity;
   const onGuide = (e: Event): void => {
     const name = (e as CustomEvent<GuideEventDetail>).detail?.name;
     if (!frog.visible || !name || name === 'walk' || name === 'view_turned') return;
@@ -128,8 +132,9 @@ export function createGuideFrog3d(parent: THREE.Object3D, paths: () => FrogPath)
         roomPath = path;
       }
       baseY = floorY;
-      model.tick(now);
       const still = reducedMotion();
+      model.tick(now, still);
+      model.wave(0);
       // Far from home he does not hop across the whole room: he hops off here and sits there the next moment.
       const farHome = toHome && phase !== 'off' && Math.hypot(at.x - target!.x, at.z - target!.z) > FROG_FAR;
       // Two looks in a row on or in front of a doll (you came to stand there, a guest sat down): he hops aside.
@@ -237,7 +242,10 @@ export function createGuideFrog3d(parent: THREE.Object3D, paths: () => FrogPath)
           lift.scale.y = shrink * (k > 0.6 ? 1 - 0.18 * Math.sin(((k - 0.6) / 0.4) * Math.PI) : 1 + 0.08 * up);
         } else lift.rotation.y = 0;
         if (oopsAt >= 0 && now - oopsAt < 900) lift.rotation.y = Math.sin(((now - oopsAt) / 900) * Math.PI * 4) * 0.35;
-        model.face(ms / 1000, glance, joyAt >= 0 && now - joyAt < JOY_MS ? 1 : 0, blinkClosed(now, 7));
+        const wide = (joyAt >= 0 && now - joyAt < JOY_MS) || (oopsAt >= 0 && now - oopsAt < 900) ? 1 : 0;
+        model.face(glance, 0, !wide && blinkClosed(now, 7), wide);
+        if (ms > 250 && now - wavedAt > WAVE_REST_MS) wavedAt = now;
+        model.wave((now - wavedAt) / WAVE_MS);
       }
     },
     hit(ray) {
