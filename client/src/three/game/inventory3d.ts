@@ -11,6 +11,7 @@ import {
   roomDropsHere, type PlacedPlace, type GameAPI, type Inventory, type MaterialId, type Player, type Room,
   BASIC_TOOL, GEAR_PIECES, isBasicTool, isWeaponId, ownedHandWeapons, ownedWeapon, wieldedWeapon, getClothing, isCompanionPet, couldTryPairs, couldTryPartners, glowingSeeds, markGlowed,
   SOUTH_BEACH_ROOM_ID, type GearId, type HandSlot,
+  type Sized,
 } from '@pixel-hotel/shared';
 import { browserStorage } from '../../api/saveStorage.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
@@ -536,6 +537,8 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   const storage = prefixedStorage(browserStorage());
   // GP3-6 / GP3-12: the gear owned, read on every refresh, so a bar's loop line names the next forge piece.
   let gearNow: readonly string[] = [];
+  let sizesNow: Sized['fishSizes'];
+  const fishBag = (): Sized => ({ materials: inv.materials, ...(sizesNow ? { fishSizes: sizesNow } : {}) });
   let foundMixes: readonly string[] = [];
   /** SPLICE READY (GP3-4 COULD TRY): seeds in the bag that make something with another bag seed in a pair never found glow until you pick them up once (this visit only). */
   let glowed: string[] = [];
@@ -546,6 +549,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   const drawer = createInventoryDrawer({
     whereIs: (query) => whereIs(query, placed, browsing() || h.anywhere?.() === true || h.room().ownerId !== playerId ? null : h.room().id),
     showPlaced: (id) => { if (h.showPlaced?.(id) === false) toast('It is not here any more.'); },
+    fishBag,
     furnitureMix: id => furnitureMix(id, foundMixes, inv.materials),
     next: (id) => chainLine({ materials: inv.materials as Record<string, number | undefined>, gear: gearNow, recipes: recipeViewer()?.recipes ?? [] }, id),
     ui: h.ui,
@@ -715,6 +719,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     await autoFill();
     const p = await api.getPlayer();
     gearNow = p.gear;
+    sizesNow = p.fishSizes;
     playerId = p.id;
     if (drawer.isOpen) placed = await api.getPlacedPlaces();
     foundMixes = p.splicesFound ?? [];
@@ -725,7 +730,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       putAway();
       select(null);
     }
-    setItemCardLineage(() => ({ found: p.splicesFound, seen: p.seen }));
+    setItemCardLineage(() => ({ found: p.splicesFound, seen: p.seen, bag: fishBag() }));
     const liveTools = h.toolSlots?.() ?? [];
     const tools = shownTools(p.gear).map(g => { // TOOLS 21 DEC: a basic tier shows as its starter row
       const live = liveTools.find(t => t.id === toolKey(g.id));

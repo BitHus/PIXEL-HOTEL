@@ -19,7 +19,8 @@ export function sendOutcome(error: CloudApiError): 'retry' | 'refund' {
 
 /** The name of a gift item ('Turnip', 'Chair'), or 'a gift' for an unknown id. */
 export function giftName(item: GiftItem): string {
-  return giftFacts(item)?.name ?? 'a gift';
+  const name = giftFacts(item)?.name ?? 'a gift';
+  return item.kind === 'material' && item.fishSize ? `${name} (${item.fishSize})` : name;
 }
 
 /** The line of one gift in the box. */

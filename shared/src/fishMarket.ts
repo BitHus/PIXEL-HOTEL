@@ -2,7 +2,7 @@
 // bought here. This is the ONE exception to 'no selling to a trader' (owner 13 Dec) and it counts for fish only.
 //   SIZES: a stack in the bag is only a number, so Player.fishSizes remembers how many of a kind are small, large and huge; the rest is medium
 //   (fish from before SAVE 87, too). Fish that leave another way (pan, gift, fitting) take the smallest first: ledger.ts calls spendSmallest.
-//   KEPT BACK: an ultra rare or legendary fish, and the one that is your record when it is large or huge, never go with 'sell all': the caller has
+//   KEPT BACK: a fish above common, and one of the size of your record, whatever size that is, never go with 'sell all': the caller has
 //   to say `kept: true`, which the counter only does after a question of its own. The Book's records are never touched by a sale.
 // Pure: the time is passed in.
 import baitData from '../data/fishBaits.json';
@@ -49,7 +49,7 @@ export function fishPrice(id: string, size: FishSize): number {
   return f ? Math.max(1, Math.round(FISH_PRICE_FACTOR * f.baseValue ** FISH_PRICE_POWER * FISH_SIZE_PAY[size])) : 0;
 }
 
-type Sized = Pick<Player, 'materials' | 'fishSizes'>;
+export type Sized = Pick<Player, 'materials' | 'fishSizes'>;
 const NONE: FishSizeCount = { small: 0, large: 0, huge: 0 };
 const whole = (n: unknown): number => (typeof n === 'number' && Number.isFinite(n) && n > 0 ? Math.floor(n) : 0);
 
@@ -66,6 +66,15 @@ export function fishStock(p: Sized, id: string): Record<FishSize, number> {
   const large = take(c.large);
   const small = take(c.small);
   return { small, medium: left, large, huge };
+}
+
+/** What the counter pays for one of a kind, lowest and highest: of the sizes in the bag, else of every size it can be. Null = not a fish. */
+export function fishPriceRange(id: string, bag?: Sized | null): [number, number] | null {
+  if (!fishOf(id)) return null;
+  const stock = bag ? fishStock(bag, id) : null;
+  const held = FISH_SIZES.filter((s) => (stock?.[s] ?? 0) > 0);
+  const prices = (held.length > 0 ? held : FISH_SIZES).map((s) => fishPrice(id, s));
+  return [Math.min(...prices), Math.max(...prices)];
 }
 
 const packSizes = (s: Record<FishSize, number>): FishSizeCount | null => (s.small + s.large + s.huge > 0 ? { small: s.small, large: s.large, huge: s.huge } : null);
@@ -99,6 +108,11 @@ export function sizesGone(before: Sized, after: Sized): Player['fishSizes'] {
   }
   return out;
 }
+
+export type OddSize = keyof FishSizeCount;
+/** The size word of a single fish from what sizesGone found (undefined = medium), and back. */
+export const oneSize = (c: FishSizeCount | undefined): OddSize | undefined => (['huge', 'large', 'small'] as const).find((k) => (c?.[k] ?? 0) > 0);
+export const sizeCount = (size: OddSize): FishSizeCount => ({ ...NONE, [size]: 1 });
 
 /** Two piles of one kind together (undefined = all medium). */
 export function addSizes(a: FishSizeCount | null | undefined, b: FishSizeCount | null | undefined): FishSizeCount | undefined {
@@ -146,11 +160,11 @@ export function fishRows(p: Pick<Player, 'materials' | 'fishSizes' | 'fishRecord
     const stock = fishStock(p, f.id);
     const cm = Math.max(p.fishRecords?.[f.id]?.cm ?? 0, p.biggest[f.id] ?? 0);
     const best = cm > 0 ? fishSizeOf(f, cm) : null;
-    const rare = f.rank === 'ultra_rare' || f.rank === 'legendary';
+    const rare = f.rank !== 'common';
     for (const size of FISH_SIZES) {
       const qty = stock[size];
       if (qty === 0) continue;
-      const record = !rare && size === best && (size === 'large' || size === 'huge');
+      const record = !rare && size === best;
       out.push({ id: f.id, name: f.name, rank: f.rank, size, qty, price: fishPrice(f.id, size), kept: rare ? qty : record ? 1 : 0, ...(rare ? { why: 'rare' as const } : record ? { why: 'record' as const } : {}) });
     }
   }
