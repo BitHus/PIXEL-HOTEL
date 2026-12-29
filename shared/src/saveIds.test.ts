@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BAKEHOUSE_PIECES, ITEM_SETS, SAVE_VERSION, claimTrophy, setCompanion, WOODS_NODES, applyChange, buildCellar, claimLevelGifts, fillCask, LEVEL_TOTAL_XP, stashPieces, craft, createNewPlayer, getRecipe, giveBasicTools, newCaveRun, readSave, toSaveText } from './index.ts';
+import { BAKEHOUSE_PIECES, ITEM_SETS, SAVE_VERSION, claimTrophy, setCompanion, WOODS_NODES, applyChange, buildCellar, claimLevelGifts, fillCask, LEVEL_TOTAL_XP, stashPieces, craft, createNewPlayer, getRecipe, giveBasicTools, newCaveRun, readSave, toSaveText, fishStock, makeFishTrade } from './index.ts';
 import { idsFingerprint, repairKnownIds } from './saveIds.ts';
 
 /**
@@ -39,9 +39,11 @@ const KNOWN_IDS_AT: Record<number, string> = {
   84: '969:64e63847', // + THE OLD BAKEHOUSE: 8 furniture types (bakehouse_*) + THE RACK SETS: 24 (lodge_*, armoury_*, alchemy_*) + THE VELVET PARLOUR: 8 (parlour_*); WEAPONS IN THE HAND add 10 gear ids and Equipped.weapon (repair never drops gear: no new repair ids, weapons.test.ts)
   85: '1005:53014eec', // + THE COLOUR SETS: 36 furniture types (smithy_*, sea_*, lord_*, lamps_*, wizard_*, ruin_*)
   86: '1006:9fa85642', // + THE CALM MINE: the bug_jar
+  87: '1006:9fa85642', // THE FISHMONGER: a shape bump (Player.fishSizes) and three bait ids, bag items repair never drops
+  88: '1006:9fa85642', // RARE FINDS OF THE WATER: two bag items, three clothes, two rods (repair never drops bag items, clothing or gear), no new repair ids
 };
 /** Bumps for a changed GameState shape only: these repeat the id list of the version before them. */
-const SHAPE_ONLY = [70, 72, 74, 76, 77, 79, 81];
+const SHAPE_ONLY = [70, 72, 74, 76, 77, 79, 81, 87, 88];
 
 describe('old client guard', () => {
   it('the ids save repair keeps are pinned for this SAVE_VERSION (a new id needs a bump)', () => {
@@ -54,6 +56,33 @@ describe('old client guard', () => {
     const lines = Object.entries(KNOWN_IDS_AT).filter(([v]) => !SHAPE_ONLY.includes(Number(v))).map(([, ids]) => ids);
     expect(new Set(lines).size).toBe(lines.length);
     expect(Math.max(...Object.keys(KNOWN_IDS_AT).map(Number))).toBe(SAVE_VERSION);
+  });
+
+  it('RARE FINDS: a SAVE 87 player loads at 88 unchanged, and the new rods, clothes and finds survive save and load', () => {
+    const base = createNewPlayer(undefined, 1_000);
+    const old = applyChange({ ...base, player: { ...base.player, gear: ['mithril_rod', 'rodup_mithril_keen'] } }, { reason: 'debug', gems: 2_000, materials: { mudfin: 4, bait_grub: 2 } }, 1_100)!;
+    const file = JSON.parse(toSaveText(old, 2_000)) as { version: number };
+    file.version = 87;
+    const r = readSave(JSON.stringify(file));
+    expect(r.ok && [r.migrated, r.dropped, r.state]).toEqual([true, 0, old]);
+    let now = applyChange(old, { reason: 'debug', materials: { merrow_scale: 60, drowned_star: 2 } }, 1_200)!;
+    for (const id of ['reedbrim_hat', 'pocket_vest', 'eelskin_waders', 'merrow_rod', 'star_rod']) now = makeFishTrade(now, id, 1_300, true)!;
+    now = { ...now, look: { ...now.look, hat: 'reedbrim_hat', outer: 'pocket_vest', shoesStyle: 'eelskin_waders' } };
+    expect(now.player.gear).toEqual(['rodup_mithril_keen', 'star_rod']);
+    const back = readSave(toSaveText(now, 2_000));
+    expect(back.ok && [back.dropped, back.state]).toEqual([0, now]);
+  });
+
+  it('THE FISHMONGER: a SAVE 86 bag with fish loads at 87 unchanged (every fish counts as medium); sizes and bait survive save and load', () => {
+    const old = applyChange(createNewPlayer(undefined, 1_000), { reason: 'debug', gems: 50, materials: { mudfin: 4, moonscale_eel: 1 } }, 1_100)!;
+    const file = JSON.parse(toSaveText(old, 2_000)) as { version: number };
+    file.version = 86;
+    const r = readSave(JSON.stringify(file));
+    expect(r.ok && [r.migrated, r.dropped, r.state]).toEqual([true, 0, old]);
+    expect(fishStock(old.player, 'mudfin')).toEqual({ small: 0, medium: 4, large: 0, huge: 0 });
+    const now = applyChange({ ...old, player: { ...old.player, fishSizes: { mudfin: { small: 1, large: 0, huge: 2 } } } }, { reason: 'debug', materials: { bait_grub: 3 } }, 1_200)!;
+    const back = readSave(toSaveText(now, 2_000));
+    expect(back.ok && back.state).toEqual(now);
   });
 
   it('THE CALM MINE: a SAVE 85 save halfway a mine visit with foes loads at 86 with everything it had, the net added, and the visit goes on calm', () => {

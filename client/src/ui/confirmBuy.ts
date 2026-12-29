@@ -116,7 +116,8 @@ export function confirmBuy(parent: HTMLElement, q: BuyQuestion): Promise<boolean
       what.append(info, el('div', 'catalog-sub', q.detail), ...(f ? [el('div', 'buy-where', f.where)] : []), band, ...missing);
     } else {
       info.append(el('div', 'catalog-name', q.name), el('div', 'catalog-sub', q.detail));
-      if (!q.noPrice) info.append(price);
+      if (q.otherPrice) info.append(el('div', 'catalog-price', q.otherPrice));
+      else if (!q.noPrice) info.append(price);
       info.append(...missing);
       what.appendChild(info);
     }

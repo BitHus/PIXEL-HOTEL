@@ -8,6 +8,8 @@ import cropData from '../data/crops.json';
 import foodData from '../data/food.json';
 import drinkData from '../data/drinks.json';
 import { BUG_TYPES } from './bugTypes.ts';
+import baitData from '../data/fishBaits.json';
+import findData from '../data/fishFinds.json';
 import { CATCH_TYPES } from './fish.ts';
 import { expandSlotFoods } from './slotRecipes.ts';
 import { BLOCK_TYPES } from './blockTypes.ts';
@@ -15,7 +17,7 @@ import { SPLICE_SEEDS } from './spliceData.ts';
 import { TREE_DATA } from './treeData.ts';
 import type { Icon } from './icons.ts';
 import { RIPEN } from './config/ripen.ts';
-import type { BaseDrinkId, CropId, DrinkId, DrinkTier, FoodId, MaterialGroup, MaterialId, MaterialType, Rank, SeedId } from './types.ts';
+import type { BaseDrinkId, CropId, DrinkId, DrinkTier, FoodId, MaterialGroup, MaterialId, MaterialType, Rank, SeedId, ShopBaitId, FishFindId } from './types.ts';
 
 /** A crop (crops.json): its seed, grow time and value. A seed with seedPrice null is not sold. */
 export interface CropType {
@@ -145,6 +147,10 @@ export const MATERIAL_TYPES: MaterialType[] = [
   ...[...DRINK_TYPES, ...TIER_DRINK_TYPES].map((d): MaterialType => ({ id: d.id, name: d.name, baseValue: d.baseValue, color: d.color, icon: d.icon, rank: d.rank, group: 'drink' })),
   // The lakeside's catches (step 9f): fish and the things fished up.
   ...CATCH_TYPES.map((c): MaterialType => ({ id: c.id, name: c.name, baseValue: c.baseValue, color: c.color, icon: c.icon, rank: c.rank, group: c.kind })),
+  // THE FISHMONGER'S BAIT (SAVE 87, fishMarket.ts).
+  ...baitData.map((b): MaterialType => ({ id: b.id as ShopBaitId, name: b.name, baseValue: b.baseValue, color: b.color, icon: b.icon as Icon, rank: b.rank as Rank, group: 'material' })),
+  // RARE FINDS OF THE WATER (SAVE 88, fishFinds.ts).
+  ...findData.map((f): MaterialType => ({ id: f.id as FishFindId, name: f.name, baseValue: f.baseValue, color: f.color, icon: f.icon as Icon, rank: f.rank as Rank, group: 'material' })),
   // THE MINE'S INSECTS (SAVE 86, bugTypes.ts): netted in the mine, shown in a jar.
   ...BUG_TYPES.map((b): MaterialType => ({ id: b.id, name: b.name, baseValue: b.baseValue, color: b.color, icon: b.icon, rank: b.rank, group: 'material' })),
 ];

@@ -28,10 +28,12 @@ describe('the rod ladder', () => {
     expect(nextRod([], stock({}))!.id).toBe('copper_reel_rod');
     expect(nextRodLine(nextRod(['copper_reel_rod'], stock({ mithril_bar: 4 }))!)).toContain('make it in the Workshop');
   });
-  it('after the best rod come its fittings, then nothing', () => {
+  it('after the best forged rod come its fittings, then the rod of the fishmonger, then nothing', () => {
     const gear = ['mithril_rod', 'rodup_copper_wide'] as GearId[];
     expect(nextRodLine(nextRod(gear, stock({ stripe_pike: 1 }))!)).toBe('Next: Whisper line (more time to hook a bite). Still needs 1 mithril bar, 3 stripe pike and 1 message bottle.');
     expect(nextRod([...gear, 'rodup_mithril_keen'] as GearId[], stock({}))!.id).toBe('rodup_mithril_steady');
-    expect(nextRod([...gear, 'rodup_mithril_keen', 'rodup_mithril_steady'] as GearId[], stock({}))).toBeNull();
+    expect(nextRod([...gear, 'rodup_mithril_keen', 'rodup_mithril_steady'] as GearId[], stock({}))!.id).toBe('merrow_rod');
+    expect(nextRodLine(nextRod([...gear, 'rodup_mithril_keen', 'rodup_mithril_steady'] as GearId[], stock({ merrow_scale: 20 }))!)).toContain('see the fishmonger');
+    expect(nextRod(['merrow_rod', 'rodup_mithril_keen', 'rodup_mithril_steady'] as GearId[], stock({}))).toBeNull();
   });
 });

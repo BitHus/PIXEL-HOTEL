@@ -57,7 +57,7 @@ TypeScript; npm workspaces client/, server/, shared/. Client: Vite + Three.js, H
 ## 9. Economy
 - GEMS are the everyday money and the word on screen is "gems" (22 Dec; remaining "coins" texts: ROADMAP R21-WORD-1). GOLD is rare trade money and stays OFF until the server owns the wallet; where older text says "gold" for everyday money, read gems.
 - Real money never buys gems or packs. No gambling. Packs: section 13.
-- NO PRICE SETTING (owner 13 Dec): everything sells at its default price; the menu is only on / off. NO SELLING of items to a trader. Guests pay by themselves after being served.
+- NO PRICE SETTING (owner 13 Dec): everything sells at its default price; the menu is only on / off. NO SELLING of items to a trader, except FISH: the fishmonger by the park's pond buys fish for gems and sells bait (owner 29 Dec). Guests pay by themselves after being served.
 - All items, pack contents too, become tradeable (owner 30 Nov), but only once the server owns items; trade is OFF until then. The seeds pack price may follow the economy, the same for everyone.
 - Food seeds come from the seed stall, chests and splicing, not from the block seeds pack (owner 9 Dec). Clothes packs hold no hair and no tunic (owner 7 Dec).
 - Buying happens at the stalls on the castle square (owner 3 Dec). EVENT TICKETS are a plain bag item: no wallet, no visible earn cap.

@@ -457,15 +457,15 @@ describe('banking a catch', () => {
   it('a caught fish goes into the bag through the ledger (reason fish) and the Book, and the size is a record', () => {
     let s = createNewPlayer(undefined, 0);
     const caught = (cm: number): FishSession => ({ ...session('common'), outcome: 'caught', phase: 'done', cm });
-    s = bankCatch(s, caught(12), 100, () => 0.9999)!;
+    s = bankCatch(s, caught(12), 100, () => 0.9)!;
     expect(s.player.xp).toBe(2 + 2); // SK-2: a common fish + its new Book entry
     expect(s.player.materials.mudfin).toBe(1);
     expect(s.player.seen.mudfin).toEqual({ count: 1, firstSeenAt: 100 });
     expect(s.player.biggest.mudfin).toBe(12);
     expect(s.ledger[s.ledger.length - 1]).toMatchObject({ reason: 'fish' });
-    s = bankCatch(s, caught(9), 200, () => 0.9999)!;
+    s = bankCatch(s, caught(9), 200, () => 0.9)!;
     expect(s.player.biggest.mudfin).toBe(12);
-    s = bankCatch(s, caught(17), 300, () => 0.9999)!;
+    s = bankCatch(s, caught(17), 300, () => 0.9)!;
     expect(s.player.biggest.mudfin).toBe(17);
     expect(s.player.materials.mudfin).toBe(3);
     expect(s.player.seen.mudfin!.count).toBe(3);

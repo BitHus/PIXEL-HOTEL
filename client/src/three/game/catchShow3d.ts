@@ -10,6 +10,7 @@ import { freeHeldCopies, showHeld } from '../core/avatarXray3d.ts';
 import * as THREE from 'three';
 import { PALETTE, PALETTE_NAMES, RANK_COLORS, RANK_NAMES, type MaterialId, fishWeightG, formatWeight, getCatchType, paletteColor, readingMs, type PaletteName, type Rank } from '@pixel-hotel/shared';
 import { C as CHARM, withCharmDetail } from '../fx/charmGeo.ts';
+import { STAR_RAMP, starParts } from '../fx/findCharms3d.ts';
 import { fishCharmParts } from '../fx/fishCharms3d.ts';
 import { evenSides, fishModel, loadFish } from '../fx/fishModels3d.ts';
 import { starText } from '../outdoors/fishShowCatch3d.ts';
@@ -39,6 +40,8 @@ export interface CatchInfo {
   /** F2: the two ways on; absent = no such button. */
   again?: () => void;
   tavern?: () => void;
+  /** RARE FINDS (29 Dec): the one treasure of the water instead of a fish: its name and its own line. The card, the light and the stay are its own. */
+  treasure?: { name: string; line: string };
   /** F2: the fish is in the hands (true) / the card closed (false). */
   held?: (on: boolean) => void;
 }
@@ -85,10 +88,50 @@ export function buildFish3d(id: string, colors: readonly string[]): THREE.Group 
   inner.scale.setScalar(0.72); // the charm is about 2 units long; the old showcase fish was about 1.4
   return g;
 }
+/** THE DROWNED STAR in the hands: the parts of its icon with a light of their own. */
+export function buildStar3d(): THREE.Group {
+  const g = new THREE.Group();
+  for (const p of starParts(STAR_RAMP)) {
+    const coral = p.c === STAR_RAMP.a;
+    const m = new THREE.Mesh(p.geo, new THREE.MeshStandardMaterial({ color: p.c, emissive: p.c, emissiveIntensity: coral ? 0.12 : 0.55, roughness: 0.35, flatShading: p.flat ?? false }));
+    if (p.p) m.position.set(...p.p);
+    if (p.r) m.rotation.set(...p.r);
+    m.userData.ownShape = m.userData.ownPaint = true;
+    g.add(m);
+  }
+  return g;
+}
+/** A soft pillar of sea light: bright in the middle, nothing at its sides and top. */
+function lightShaft(): THREE.Sprite {
+  const [w, h] = [64, 128];
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d')!;
+  const px = g.createImageData(w, h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const u = Math.abs((x + 0.5) / w - 0.5) * 2;
+    const v = (y + 0.5) / h;
+    const side = (1 - u) ** 1.1;
+    const core = Math.max(0, 1 - u * 3);
+    const i = (y * w + x) * 4;
+    px.data[i] = 20 + core * 210;
+    px.data[i + 1] = 190 + core * 62;
+    px.data[i + 2] = 245 + core * 10;
+    px.data[i + 3] = 235 * side * Math.min(1, v * 2.5) * Math.min(1, (1 - v) * 6);
+  }
+  g.putImageData(px, 0, 0);
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, opacity: 0 }));
+  s.scale.set(3.4, 7, 1);
+  return s;
+}
 /** Frees the shapes a fish made for itself; those of a loaded model belong to every fish of its kind. */
 export function freeFish(fish: THREE.Object3D): void {
   fish.traverse((o) => {
     if (o.userData.ownShape) (o as THREE.Mesh).geometry.dispose();
+    if (o.userData.ownPaint) ((o as THREE.Mesh).material as THREE.Material).dispose();
   });
 }
 const fishMats = new Map<string, THREE.Material>();
@@ -121,11 +164,14 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
   let fishObj: THREE.Group | null = null;
   /** The fish hangs from one hand, and where its mouth is (along its own length). */
   let hung = false;
+  /** The treasure's shaft of light (null = no treasure). */
+  let shaft: THREE.Sprite | null = null;
   let mouthAt = 0;
   let card: HTMLElement | null = null;
   let age = 0;
   let life = 0;
   let burst = 0;
+  let burstAt = 0;
   let sparkMat: THREE.MeshBasicMaterial | null = null;
   let now: CatchInfo | null = null;
   /** The buttons still asleep, with their quiet time; and when the card came up (performance.now()). */
@@ -142,6 +188,12 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
       freeHeldCopies(fishObj);
       freeFish(fishObj);
       fishObj = null;
+    }
+    if (shaft) {
+      root.remove(shaft);
+      shaft.material.map?.dispose();
+      shaft.material.dispose();
+      shaft = null;
     }
     for (const s of sparks) root.remove(s);
     sparks.length = 0;
@@ -224,7 +276,7 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
       clear();
       hung = false;
       now = c;
-      const type = getCatchType(c.id);
+      const type = c.treasure ? { kind: 'thing', name: c.treasure.name, line: c.treasure.line, icon: { colors: [] as string[] } } : getCatchType(c.id);
       const big = c.rank === 'legendary';
       const rankHex = PALETTE[RANK_COLORS[c.rank]] ?? '#ffffff';
       // Only a fish is held up; a boot or a bottle is on the card alone (its model would be a fish silhouette).
@@ -236,6 +288,14 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
         fishObj.scale.setScalar(k);
         root.add(fishObj);
         showHeld(fishObj);
+      }
+      if (c.treasure) {
+        fishObj = buildStar3d();
+        fishObj.scale.setScalar(0.5);
+        root.add(fishObj);
+        showHeld(fishObj);
+        shaft = lightShaft();
+        root.add(shaft);
       }
       const nSparks = reducedMotion() ? 0 : RANK_SPARKS[c.rank];
       if (nSparks > 0) {
@@ -250,7 +310,7 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
       }
       const w = c.cm !== null ? fishWeightG(c.id, c.cm) : null;
       const el = document.createElement('div');
-      el.className = `ui-panel catch-show rk-card-${c.rank}${big ? ' big' : ''}${c.record ? ' record' : ''}`;
+      el.className = `ui-panel catch-show rk-card-${c.rank}${big ? ' big' : ''}${c.record ? ' record' : ''}${c.treasure ? ' treasure' : ''}`;
       el.style.setProperty('--rank-color', rankHex);
       el.setAttribute('role', 'status');
       const pic = document.createElement('div');
@@ -270,7 +330,7 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
         sr.setAttribute('aria-label', `${c.stars} of 3 stars for size`);
         st.prepend(sr);
       }
-      words.append(line('catch-rank', `${big ? 'LEGENDARY!' : RANK_NAMES[c.rank]}${c.recordKind === 'first' ? ' - first catch!' : c.record ? ' - new record!' : ''}`), line('catch-name', type.name));
+      words.append(line('catch-rank', `${c.treasure ? 'ONE IN A THOUSAND!' : big ? 'LEGENDARY!' : RANK_NAMES[c.rank]}${c.recordKind === 'first' ? ' - first catch!' : c.record ? ' - new record!' : ''}`), line('catch-name', type.name));
       if (st.textContent) words.append(st);
       el.append(pic, words);
       if (c.tavern) el.append(button('catch-tavern', 'To tavern', TAVERN_GUARD_MS, c.tavern));
@@ -290,6 +350,7 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
       age = -(c.delayMs ?? 0);
       life = calmControls() ? Infinity : Math.max(RANK_MS[c.rank] + (said ? readingMs(said) : 0), c.holdMs ?? 0);
       burst = nSparks > 0 ? 1 : 0;
+      burstAt = 0;
       if (age >= 0) reveal();
       // Inventory arrives after the catch. Never attach the line to a later catch.
       return (recipe, lead = 'Cook now: ') => {
@@ -326,6 +387,17 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
         const swing = still ? 0 : 0.5 * Math.exp(-age / 420) * Math.sin(age / 85) + Math.sin(t * 2.2) * 0.05;
         fishObj.rotation.set(0, yaw, swing - Math.PI / 2);
         fishObj.position.set(-mouthAt * Math.sin(swing) * Math.cos(yaw), mouthAt * Math.cos(swing), mouthAt * Math.sin(swing) * Math.sin(yaw));
+      } else if (fishObj && now?.treasure) {
+        // It turns slowly and breathes; the light round it comes in at once and stays.
+        fishObj.rotation.y = yaw + (still ? 0 : Math.sin(t * 0.9) * 0.6);
+        fishObj.scale.setScalar(0.5 * (still ? 1 : k * (1 + Math.sin(t * 2.4) * 0.05)));
+        // Behind the doll as the camera sees it.
+        if (shaft) shaft.position.set(-Math.sin(yaw) * 0.9, 2.6, -Math.cos(yaw) * 0.9);
+        if (shaft) shaft.material.opacity = k * (still ? 1 : 0.8 + Math.sin(t * 2.4) * 0.2) * Math.min(1, (life - age) / 600);
+        if (!still && burst === 0 && age % 1400 < dtMs) {
+          burst = 1; // sparks again and again while it is held up
+          burstAt = age;
+        }
       } else if (fishObj) {
         // Its side to the camera, a slow sway: the fish is always a fish, never a thin edge.
         fishObj.rotation.y = yaw + (still ? 0 : Math.sin(t * 1.6) * 0.35);
@@ -336,7 +408,7 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
         for (const s of sparks) s.visible = false;
       }
       if (burst > 0) {
-        burst = Math.max(0, 1 - age / 900);
+        burst = Math.max(0, 1 - (age - burstAt) / 900);
         for (const s of sparks) {
           const r = (1 - burst) * s.userData.v * 1.3;
           s.position.set(Math.cos(s.userData.a) * r, Math.sin(s.userData.a * 2 + t) * 0.3 + (1 - burst) * 0.5, Math.sin(s.userData.a) * r);

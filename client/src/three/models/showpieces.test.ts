@@ -116,7 +116,7 @@ it('a piece of a set is its own mesh, with a flame only where the file marks one
 });
 
 it('the build copies the shape (the template may drop it) and leans the flame forward', () => {
-  expect([...SHOWPIECE_IDS].sort()).toEqual([...Object.keys(FILES), ...RACKS.flatMap((s) => s.pieces), ...COLOURS.flatMap((s) => s.pieces)].sort());
+  expect([...SHOWPIECE_IDS].sort()).toEqual([...Object.keys(FILES), ...RACKS.flatMap((s) => s.pieces), ...COLOURS.flatMap((s) => s.pieces), 'skull_lamp', 'skull_trophy'].sort());
   const scene = new THREE.Group();
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
   const at = new THREE.Object3D();
@@ -126,4 +126,19 @@ it('the build copies the shape (the template may drop it) and leans the flame fo
   buildOf(scene)(g, 1, 1);
   expect(g.children).toHaveLength(2);
   expect(g.children.some((o) => (o as THREE.Mesh).geometry === mesh.geometry)).toBe(false);
+});
+
+it('the crypt furniture out of made pieces: one light file, on its foot, inside its cell, a wick on the lamp only', () => {
+  const file = readFileSync(new URL('../../assets/models/crypt-decor.glb', import.meta.url));
+  const j = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString('utf8')) as Gltf;
+  expect(file.length).toBeLessThanOrEqual(380 * 1024);
+  expect(j.materials).toHaveLength(1);
+  expect(j.nodes.map((n) => n.name).sort()).toEqual(['fire_skull_lamp', 'skull_lamp', 'skull_trophy']);
+  for (const n of j.nodes.filter((x) => x.mesh !== undefined)) {
+    const p = j.meshes[n.mesh!]!.primitives[0]!;
+    const { min, max } = j.accessors[p.attributes.POSITION]! as { min: number[]; max: number[] };
+    expect(j.accessors[p.indices]!.count / 3, n.name).toBeLessThanOrEqual(1500);
+    expect(min[1]!, n.name).toBeCloseTo(0, 1);
+    for (const k of [0, 2]) expect(Math.max(-min[k]!, max[k]!), n.name).toBeLessThanOrEqual(0.5);
+  }
 });

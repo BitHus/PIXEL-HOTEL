@@ -15,9 +15,10 @@ import { getFurnitureType } from './furniture.ts';
 import { footprintCenter } from './placing.ts';
 import type { GameState } from './gameState.ts';
 import { isJewelBlock } from './jewels.ts';
+import { addSizes, sizesGone } from './fishMarket.ts';
 import { applyChange } from './ledger.ts';
 import { getMaterialType, isMaterialId } from './materials.ts';
-import type { FishRecord, FurnitureItem, MaterialId, Point, Rank } from './types.ts';
+import type { FishRecord, FishSizeCount, FurnitureItem, MaterialId, Point, Rank } from './types.ts';
 
 export type ShowKind = 'items' | 'fish' | 'jewel' | 'bug';
 
@@ -54,14 +55,17 @@ export function showcaseAppeal(items: readonly Pick<FurnitureItem, 'typeId' | 's
   return Math.min(SHOWCASE_APPEAL_MAX, filled * SHOWCASE_FILLED_APPEAL);
 }
 
-function withShown(state: GameState, uid: number, ids: (string | null)[]): GameState {
+type ShownSizes = (FishSizeCount | null)[];
+
+function withShown(state: GameState, uid: number, ids: (string | null)[], sizes: ShownSizes = []): GameState {
   const keep = ids.some((id) => id !== null);
+  const fishSizes = sizes.some((s) => s) ? { fishSizes: ids.map((_, i) => sizes[i] ?? null) } : {};
   return {
     ...state,
     items: state.items.map((i) => {
       if (i.uid !== uid) return i;
       const { shown: _old, ...rest } = i;
-      return keep ? { ...rest, shown: { ids } } : rest;
+      return keep ? { ...rest, shown: { ids, ...fishSizes } } : rest;
     }),
   };
 }
@@ -91,13 +95,16 @@ export function setShown(state: GameState, uid: number, slot: number, id: string
     materials[old] = (materials[old] ?? 0) + 1;
     notFound[old] = 1;
   }
+  const sizes: ShownSizes = [...(item.shown?.fishSizes ?? [])];
+  const came = old !== null && sizes[slot] ? { fishSizes: { [old]: sizes[slot] } } : {};
   if (id !== null) materials[id as MaterialId] = (materials[id as MaterialId] ?? 0) - 1;
   const where = kind === 'jewel' ? 'plinth' : kind === 'bug' ? 'jar' : 'shelf';
   const note = id === null ? `off the ${where}: ${old}` : old === null ? `on the ${where}: ${id}` : `${where} swap: ${old} -> ${id}`;
-  const moved = applyChange(state, { reason: 'display', materials, notFound, note }, at);
+  const moved = applyChange(state, { reason: 'display', materials, notFound, ...came, note }, at);
   if (!moved) return null;
   ids[slot] = id;
-  return withShown(moved, uid, ids);
+  sizes[slot] = (id !== null && sizesGone(state.player, moved.player)?.[id]) || null;
+  return withShown(moved, uid, ids, sizes);
 }
 
 /** Takes everything off one piece: its bag things go back (one 'display' entry). Null when the return is refused (never for materials). */
@@ -105,12 +112,18 @@ export function clearShown(state: GameState, uid: number, at: number): GameState
   const item = state.items.find((i) => i.uid === uid);
   if (!item?.shown) return state;
   const back: Partial<Record<MaterialId, number>> = {};
+  const fishSizes: Record<string, FishSizeCount> = {};
   if (holdsBagThings(showKindOf(item.typeId))) {
-    for (const id of item.shown.ids) if (id !== null && isMaterialId(id)) back[id] = (back[id] ?? 0) + 1;
+    item.shown.ids.forEach((id, i) => {
+      if (id === null || !isMaterialId(id)) return;
+      back[id] = (back[id] ?? 0) + 1;
+      const sum = addSizes(fishSizes[id], item.shown!.fishSizes?.[i]);
+      if (sum) fishSizes[id] = sum;
+    });
   }
   let next = state;
   if (Object.keys(back).length > 0) {
-    const r = applyChange(state, { reason: 'display', materials: back, notFound: back, note: 'showcase emptied' }, at);
+    const r = applyChange(state, { reason: 'display', materials: back, notFound: back, fishSizes, note: 'showcase emptied' }, at);
     if (!r) return null;
     next = r;
   }

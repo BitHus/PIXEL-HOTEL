@@ -68,7 +68,7 @@ export function dropRealmItem(state: GameState, g: RealmGrid, item: string, qty:
     return standable(g, c.x, c.y, c.z);
   });
   const meta = { by: 'player', from: 'drop', now, ownerPickupAt: now + DROP_OWNER_DELAY_MS } as const;
-  const res = addRealmDrops(paid.state, cellOf(at), [{ item, qty }], meta, at);
+  const res = addRealmDrops(paid.state, cellOf(at), [paid.lies], meta, at);
   if (res.overflow.length > 0) return { ok: false, problem: 'room_full' };
   const placed = res.added[0] ?? res.state.realm.drops.find((d) => d.item === item && d.by === 'player' && d.lvl === y);
   return { ok: true, state: res.state, drop: placed! };

@@ -32,6 +32,8 @@ interface WoodsData {
   crooked: { x: number; y: number };
   glade: { x: number; y: number };
   ball: { x: number; y: number };
+  /** The fish stall's middle; it faces south, its cells are in `solid`. */
+  fishmonger: { x: number; y: number };
   lamps: XY[];
   clearings: { x: number; y: number; r: number }[];
   pathOpen: number;

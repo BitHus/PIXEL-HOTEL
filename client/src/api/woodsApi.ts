@@ -2,7 +2,7 @@
 // stands and the rule checks the reach. The river
 // fishes like a pond on the land: the lake's rules and catch with the longer wait, no gems, no streak, no chest, no big catch meter.
 import {
-  applyChange, baitOk, baitPool, bonusesOf, enteredWoods, FISH_FAMILIES, fishDone, fishRecastReady, gainsSince, toolProblem, hitWoods, newWaterSession, woodsView, woodsWaterAt, WOODS_CAST_REACH_PX,
+  applyChange, baitOk, baitPool, baitPull, fishBonusesOf, enteredWoods, fishDone, fishRecastReady, gainsSince, toolProblem, hitWoods, newWaterSession, woodsView, woodsWaterAt, WOODS_CAST_REACH_PX,
   type FishBait, type FishSession, type GainList, type MaterialId, type Point, type WoodsHitResult, type WoodsNodeView,
 } from '@pixel-hotel/shared';
 import { finitePoint } from './apiShared.ts';
@@ -17,12 +17,12 @@ export async function castWild(h: LocalGameAPI, target: Point, from: Point, wate
   if (!water(target) || Math.hypot(target.x - from.x, target.y - from.y) > reach + 32) return null;
   if (!fishRecastReady(h.fishEarlyAt, h.now())) return null;
   if (bait) {
-    if (!FISH_FAMILIES.includes(bait.family) || !baitOk(bait.dish, bait.family)) return null;
+    if (!baitOk(bait.dish, bait.family)) return null;
     const paid = applyChange(h.state, { reason: 'fish', materials: { [bait.dish]: -1 } as Partial<Record<MaterialId, number>>, note: `bait ${bait.dish}` }, h.now());
     if (!paid) return null;
     h.commit(paid);
   }
-  const s = newWaterSession('pond', h.rng, h.state.player.gear, bonusesOf(h.state.player), bait ? baitPool(bait.family) : undefined);
+  const s = newWaterSession('pond', h.rng, h.state.player.gear, fishBonusesOf(h.state), bait ? baitPool(bait.family) : undefined, baitPull(bait?.dish));
   h.fish = bait ? { ...s, bait: bait.dish } : s;
   h.wildLine = true;
   return structuredClone(h.fish);
