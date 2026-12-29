@@ -1,0 +1,1 @@
+- 29 Dec (local). The Book's tabs wear the pictures of the bag, each in its own colour.

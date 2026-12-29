@@ -290,3 +290,5 @@
 
 /* ONE AT A TIME (27 Dec): while the level news shows, the guests' order cards wait behind it (progress3d.ts tellLevel). */
 #ui.level-news:has(.toast:not([hidden])) .orders-strip, #ui.level-news:has(.toast:not([hidden])) .orders-strip * { visibility: hidden; pointer-events: none; }
+/* 29 DEC: the Book's tabs wear 32 px bag pictures, so they are shown at their real size (24 px dropped every fourth pixel). */
+:root #ui .panel.panel.book-panel > .panel-tabs .tab-btn .pixel-icon { width: 32px; height: 32px; }

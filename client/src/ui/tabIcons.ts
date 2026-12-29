@@ -1,6 +1,7 @@
 // The panel TAB rows (catalog, Book, workshop, quests, bag, bar menu) show client/src/assets/ui/pixel/tabs/<icon name>.png: real 32 px
 // pixel pictures since 26 Dec (art-src/ui-icons/knoppen-26dec/build.py), a tab and its Menu tile share one drawing. The smooth bakes in
 // ui/tabs stay only as the bake list's output. A name without a picture here falls back to pixelIcon.
+import { itemPictureUrl } from './itemIcon.ts';
 import { sharpenSvg } from './smoothIcons.ts';
 import { pixelIcon, type IconName } from './pixelIcons.ts';
 
@@ -30,8 +31,8 @@ export function renderedIcon(url: string): SVGSVGElement {
   return svg;
 }
 
-/** The tab picture: its own picture when there is one, else the pixel icon. */
-export function tabIcon(name: IconName): SVGSVGElement {
-  const url = TAB_ART[name];
+/** The tab picture: that of `item` (an item id: always the picture the bag shows now), else its own picture, else the pixel icon. */
+export function tabIcon(name: IconName, item?: string): SVGSVGElement {
+  const url = (item && itemPictureUrl(item)) || TAB_ART[name];
   return url ? renderedIcon(url) : pixelIcon(name);
 }
