@@ -3,6 +3,7 @@
 // Pixel look, Sound and the sliders). A tap outside, the X, Escape or M closes it. It is not a side panel: opening it closes the open
 // panel, and any panel that opens closes it (one thing at a time). Tiles keep their aria-labels so the guide pointer finds them; a red
 // dot on a tile also shows on the Menu button. No rules here: tiles only call their hooks.
+import { fullscreenEntry } from '../../pwa/pwaRules.ts';
 import { el, typing } from '../../ui/dom.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { pixelIcon } from '../../ui/pixelIcons.ts';
@@ -62,11 +63,46 @@ export function createGameMenu(ui: HTMLElement, panels: Panels): GameMenu {
   const x = el('button', 'btn gm3d-x', '✗');
   x.type = 'button';
   x.setAttribute('aria-label', 'Close the menu');
-  head.append(backBtn, title, x);
+  const fullscreen = el('button', 'btn small gm3d-fullscreen');
+  fullscreen.type = 'button';
+  const notice = el('div', 'gm3d-opt-hint');
+  notice.setAttribute('role', 'status');
+  head.append(backBtn, title, fullscreen, x);
   const flags = el('div', 'gm3d-flags');
   const grid = el('div', 'gm3d-grid');
   const settings = el('div', 'gm3d-settings');
-  box.append(head, flags, grid, settings);
+  box.append(head, notice, flags, grid, settings);
+
+  // The fullscreen display mode also matches a normal tab after requestFullscreen().
+  const entry = () => fullscreenEntry({
+    userAgent: navigator.userAgent,
+    maxTouchPoints: navigator.maxTouchPoints,
+    displayStandalone: window.matchMedia?.('(display-mode: standalone)').matches,
+    navigatorStandalone: (navigator as Navigator & { standalone?: boolean }).standalone,
+  }, document.fullscreenEnabled && typeof document.documentElement.requestFullscreen === 'function'
+    && typeof document.exitFullscreen === 'function', !!document.fullscreenElement);
+  const syncFullscreen = (): void => {
+    const action = entry();
+    fullscreen.hidden = !settings.hidden || action === 'hidden';
+    fullscreen.textContent = action === 'exit' ? 'Exit full screen' : 'Full screen';
+    notice.hidden = true;
+  };
+  document.addEventListener('fullscreenchange', syncFullscreen);
+  fullscreen.addEventListener('click', async () => {
+    const action = entry();
+    if (action === 'ios-hint') {
+      notice.textContent = 'Tap Share, then Add to Home Screen.';
+      notice.hidden = !notice.hidden;
+      return;
+    }
+    try {
+      if (action === 'exit') await document.exitFullscreen();
+      if (action === 'enter') await document.documentElement.requestFullscreen();
+    } catch {
+      notice.textContent = 'Could not change full screen.';
+      notice.hidden = false;
+    }
+  });
   // The settings groups (each a heading + a body; a group with no rows is hidden).
   const groups = new Map<SettingsGroup, HTMLElement>();
   for (const g of GROUPS) {
@@ -103,6 +139,7 @@ export function createGameMenu(ui: HTMLElement, panels: Panels): GameMenu {
     grid.hidden = set;
     flags.hidden = set;
     settings.hidden = !set;
+    syncFullscreen();
     backBtn.hidden = !set;
     title.textContent = set ? 'Settings' : 'Menu';
   };

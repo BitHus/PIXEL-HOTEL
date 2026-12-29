@@ -45,6 +45,7 @@
 }
 
 #ui .gm3d-x,
+#ui .gm3d-fullscreen,
 #ui .gm3d-backbtn {
   min-width: 44px;
   min-height: 44px;
@@ -68,6 +69,7 @@
   image-rendering: pixelated;
 }
 
+#ui .gm3d-fullscreen[hidden],
 #ui .gm3d-backbtn[hidden] {
   display: none;
 }
