@@ -2,7 +2,7 @@
 // search filter. No DOM. Only stacks with stock are shown, even when pinned to the hotbar.
 // Order: the hotbar first (its key shows on the cell), then the bag's Furniture tab, then its Materials tab, each in slot order (so Sort
 // and Stack still decide it), then the wardrobe and tools. Sections keep the chosen order within each group.
-import { baitFamilyOf, baitOk, countInInventory, getClothing, getFurnitureType, getGear, getMaterialType, SEED_FAMILY_LABEL, seedFamily, isMaterialId, rankOf, type Inventory, type MaterialId, type Rank } from '@pixel-hotel/shared';
+import { baitFamilyOf, baitOk, countInInventory, getClothing, getFurnitureType, getGear, getMaterialType, getShopBait, SEED_FAMILY_LABEL, seedFamily, isMaterialId, rankOf, type Inventory, type MaterialId, type Rank } from '@pixel-hotel/shared';
 import { BUILD_STYLES } from '../../ui/buildStyles.ts';
 import { WARDROBE_SLOT_LABEL } from '../charMaker/wardrobeModel3d.ts';
 
@@ -110,7 +110,9 @@ export function nameHas(name: string, query: string): boolean {
 
 /** Bait is a view of eligible Food stacks. Use the same family and value checks as baitOffers. */
 export function eligibleBaitFamily(e: InvEntry) {
-  if (e.tab !== 'food' || e.kind !== 'material' || e.count < 1) return null;
+  if (e.kind !== 'material' || e.count < 1) return null;
+  if (getShopBait(e.id)) return 'any' as const; // the fishmonger's bait
+  if (e.tab !== 'food') return null;
   const family = baitFamilyOf(e.id);
   return family !== null && baitOk(e.id, family) ? family : null;
 }

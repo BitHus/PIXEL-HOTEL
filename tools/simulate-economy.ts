@@ -466,3 +466,8 @@ console.log('Hours of mixed play to a level: ' + [2, 3, 5, 8, 12, 15, 20, 25, 30
   const bad = S.surpriseGateFailures();
   console.log(bad.length ? 'GATES OVER: ' + bad.join('; ') : 'All ladder gates hold.');
 }
+// THE FISHMONGER (29 Dec): what a cast brings per rod and bait.
+{
+  const { fishMarketReport } = await import('../shared/src/balanceFishMarket.ts');
+  console.log('\n' + fishMarketReport().join('\n'));
+}

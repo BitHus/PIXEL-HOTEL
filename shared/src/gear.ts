@@ -22,6 +22,8 @@ interface PieceBase {
   needs: GearId | null;
   /** Bars it costs at the forge. */
   bars: Partial<Record<BarId, number>>;
+  /** Not made at the forge: the fishmonger trades it (fishTrade.ts). */
+  trade?: true;
   /** The square icon (step BG2). */
   icon: Icon;
 }
@@ -66,6 +68,8 @@ export interface RodType extends PieceBase {
   gravityScale: number;
   /** FISHING LADDER: the line holds this many times as long under a hard pull before it snaps (1 = the basic rod). */
   lineHold: number;
+  /** Fish run to the long end of their kind (fishing.ts rollCm `lean`; missing = 0). */
+  sizeLean?: number;
 }
 /** SAVE 86: the insect net (one tier, free): held in the mine to net insects (dungeon/mineBugs.ts). Like the can it stays out of the GearPiece union: the forge does not list it. */
 export interface NetType extends PieceBase {

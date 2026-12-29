@@ -1,0 +1,2 @@
+- 29 Dec (local). The fishmonger by the pond in the park buys your fish (bigger and rarer pays more) and sells three kinds of bait.
+- 29 Dec (local). A merrow scale comes up with your fish now and then: the fishmonger trades them for fishing clothes and a better rod. And about one catch in a thousand brings up the Drowned Star.

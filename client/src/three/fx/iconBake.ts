@@ -18,6 +18,7 @@ import { PLAQUE_ICON_FISH } from './showcaseCharm3d.ts';
 import { fatBarrel } from '../models/chunky.ts';
 import { iron } from '../models/common.ts';
 import { dropFlames } from '../kit.ts';
+import { ROD_LEAN } from './toolTiers3d.ts';
 import { shapeOf, type Ramp } from './iconCharms3d.ts';
 import { HUD_BAKE, HUD_CANDIDATES, HUD_SHAPES } from './hudCharms3d.ts';
 import { PACK_BAKE, PACK_EXTRAS, PACK_SHAPES } from './packCharms3d.ts';
@@ -139,8 +140,8 @@ function build(item: BakeItem): THREE.Group {
   if (extra) inner.add(extra(shape.turn ?? 0));
   const g = new THREE.Group();
   if (shape.pose === 'face') {
-    const isTool = item.shape.startsWith('weapon_') || ['pickaxe', 'axe', 'shovel', 'sword', 'hammer', 'rod', 'rodcharm', 'net'].includes(item.shape.replace(/_(starter|copper|iron|steel|mithril)$/, ''));
-    if (isTool) inner.rotation.z = -Math.PI / 4;
+    const isTool = item.shape.startsWith('weapon_') || ['pickaxe', 'axe', 'shovel', 'sword', 'hammer', 'rod', 'rodcharm', 'net'].includes(item.shape.replace(/_(starter|copper|iron|steel|mithril|merrow|star)$/, ''));
+    if (isTool) inner.rotation.z = /^rod(_|$)/.test(item.shape) ? -ROD_LEAN : -Math.PI / 4;
     else if (shape.roll) inner.rotation.z = shape.roll;
     const tilt = new THREE.Group();
     tilt.add(inner);

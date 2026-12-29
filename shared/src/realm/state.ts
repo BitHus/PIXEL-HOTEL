@@ -3,6 +3,7 @@
 // drops (room drops with a level) and the spawn (null until the first entry: findSpawn). GameState.realm holds one (SAVE 52).
 import type { Plant } from '../room.ts';
 import type { RoomDrop } from '../roomDrops.ts';
+import type { FishSizeCount } from '../types.ts';
 import { newRealmTerrain, type RealmTerrain } from './codec.ts';
 import type { RealmCell } from './grid.ts';
 
@@ -39,6 +40,8 @@ export interface RealmState extends RealmTerrain {
    * cell is in it; an entry whose cell is no longer water is ADRIFT and can be taken back). Missing = none.
    */
   pondStock?: Record<string, string[]>;
+  /** The size of a stocked fish, by "cell|fish" (missing = medium). */
+  pondSizes?: Record<string, FishSizeCount>;
   /**
    * BIG-LAND-1b (optional, no SAVE bump): when each placed water cell "x,y,z" was poured (waterFlow.ts: its stream's reach dries by
    * the age). A placed cell without an entry is SETTLED (its small patch only). An entry whose key is no longer placed water means nothing.

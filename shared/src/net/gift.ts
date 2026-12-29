@@ -9,6 +9,7 @@
 // again with the SAME key (the server answers the same gift, never a second one). The receiver adds a gift only if its server id is
 // not in Player.gifts.claimed yet, and acknowledges it after the save holds it; the server hands an opened gift out again only until it
 // is acknowledged. What a cheating client can still do is written in docs/NOTES.md L20 GIFTS.
+import { sizesGone } from '../fishMarket.ts';
 import { applyChange } from '../ledger.ts';
 import { getFurnitureType } from '../furniture.ts';
 import type { GameState } from '../gameState.ts';
@@ -127,7 +128,8 @@ export function takeGift(state: GameState, item: GiftItem, to: string, key: stri
     next = piece ? applyChange(state, { reason: 'gift', removeFurniture: [piece.uid], note: 'gift_out' }, at) : null;
   }
   if (!next) return null;
-  const rec: GiftOut = { key, to, item, at };
+  const fishSizes = item.kind === 'material' ? sizesGone(state.player, next.player)?.[item.id] : undefined;
+  const rec: GiftOut = { key, to, item, at, ...(fishSizes ? { fishSizes } : {}) };
   return withGifts(next, { claimed: g.claimed, out: [...g.out, rec] });
 }
 
@@ -143,7 +145,7 @@ export function refundGift(state: GameState, key: string, at: number): GameState
   const g = giftsOf(state);
   const rec = g.out.find((o) => o.key === key);
   if (!rec) return state;
-  const change = rec.item.kind === 'material' ? { materials: { [rec.item.id]: 1 } } : { addFurniture: [rec.item.typeId] };
+  const change = rec.item.kind === 'material' ? { materials: { [rec.item.id]: 1 }, ...(rec.fishSizes ? { fishSizes: { [rec.item.id]: rec.fishSizes } } : {}) } : { addFurniture: [rec.item.typeId] };
   const back = applyChange(state, { reason: 'gift', ...change, note: 'gift_back' }, at);
   return withGifts(back ?? state, { claimed: g.claimed, out: g.out.filter((o) => o.key !== key) });
 }

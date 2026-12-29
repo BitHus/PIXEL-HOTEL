@@ -36,14 +36,14 @@ export function smelt(state: GameState, bar: BarId, at: number): GameState | nul
 /** The next piece the player can make in a slot of this piece's kind: needs = what they have now. */
 export function nextPiece(gear: readonly GearId[], slot: ToolSlot): GearPiece | null {
   const have = ownedPiece(gear, slot)?.id ?? null;
-  return GEAR_PIECES.find((g) => g.slot === slot && g.needs === have) ?? null;
+  return GEAR_PIECES.find((g) => g.slot === slot && g.needs === have && !g.trade) ?? null;
 }
 
 /** The next piece in a slot that costs bars: a free first tier (taken with one tap) is stepped over, so a goal or hint never aims at it. */
 export function nextPaidPiece(gear: readonly GearId[], slot: ToolSlot): GearPiece | null {
   const next = nextPiece(gear, slot);
   if (!next || Object.keys(next.bars).length > 0) return next;
-  return GEAR_PIECES.find((g) => g.needs === next.id) ?? null;
+  return GEAR_PIECES.find((g) => g.needs === next.id && !g.trade) ?? null;
 }
 
 /** True if the piece is the next one in its slot and the player has the bars (FV7: the can only while `watering` is on). */

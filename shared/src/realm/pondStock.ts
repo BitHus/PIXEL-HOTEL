@@ -6,6 +6,7 @@
 // kinds; legendary fish, things and ranks the pond's tier cannot bite never go in. Pure: time passed in; no rng.
 import { REALM_STOCK_KINDS_MAX, REALM_STOCK_PER_SURFACE } from '../config/realmWater.ts';
 import { CATCH_TYPES, getCatchType } from '../fish.ts';
+import { sizesGone } from '../fishMarket.ts';
 import type { GameState } from '../gameState.ts';
 import { applyChange } from '../ledger.ts';
 import type { MaterialId } from '../types.ts';
@@ -62,7 +63,8 @@ export function stockFish(state: GameState, body: WaterBody, fish: string, at: n
   const key = anchorOf(body);
   const pondStock = { ...(state.realm.pondStock ?? {}) };
   pondStock[key] = [...(pondStock[key] ?? []), fish];
-  const next: GameState = { ...paid, realm: { ...paid.realm, pondStock } };
+  const size = sizesGone(state.player, paid.player)?.[fish];
+  const next: GameState = { ...paid, realm: { ...paid.realm, pondStock, ...(size ? { pondSizes: { ...state.realm.pondSizes, [`${key}|${fish}`]: size } } : {}) } };
   return { ok: true, state: next, kinds: stockedIn(next.realm, body) };
 }
 
@@ -75,9 +77,10 @@ export function unstockFish(state: GameState, body: Pick<WaterBody, 'cells'> | n
   list.splice(list.indexOf(fish), 1);
   if (list.length === 0) delete stock[key];
   else stock[key] = list;
-  const back = applyChange(state, { reason: 'stock', materials: { [fish]: 1 }, notFound: { [fish]: 1 }, note: `unstock ${fish}` }, at);
+  const { [`${key}|${fish}`]: size, ...pondSizes } = state.realm.pondSizes ?? {};
+  const back = applyChange(state, { reason: 'stock', materials: { [fish]: 1 }, notFound: { [fish]: 1 }, ...(size ? { fishSizes: { [fish]: size } } : {}), note: `unstock ${fish}` }, at);
   if (!back) return { ok: false, problem: 'empty' };
-  const next: GameState = { ...back, realm: { ...back.realm, pondStock: stock } };
+  const next: GameState = { ...back, realm: { ...back.realm, pondStock: stock, ...(size ? { pondSizes } : {}) } };
   return { ok: true, state: next, kinds: body ? stockedIn(next.realm, body) : [] };
 }
 

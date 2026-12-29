@@ -102,6 +102,47 @@ const pearlscale_mantle: Piece = (f, a, b) => {
   at.forEach(([x, y], i) => mote(f, 'chest', i % 2 ? 'white' : b, (i * 0.131 + 0.07) % 1, x, y, 0));
 };
 
+/** rare (forest + sand), the fishmonger's: the POCKET VEST: a short sleeveless vest over the top, four fat pockets with flaps, a landing
+ *  net on the back whose hoop stands up beside the head (the outline), a red and white float on a string and ONE brass hook on the chest (the sheen). */
+const pocket_vest: Piece = (f, a, b) => {
+  const P = f.P;
+  const h = P.torsoH;
+  const [W, D] = [P.torsoW / 2, P.torsoD / 2];
+  const coat: Ring[] = [
+    { y: h + 0.004, rx: W * 0.84, rz: D * 0.86, sh: 0.7 },
+    { y: h - 0.05, rx: W + 0.02, rz: D + 0.03 },
+    { y: 0.04, rx: W + 0.032, rz: D + 0.046 },
+    { y: -0.03, rx: W + 0.04, rz: D + 0.05, sh: 0.9 },
+    { y: -0.026, rx: W - 0.01, rz: D, sh: 0.4 },
+  ];
+  shell(f, 'chest', coat, [a, a, b, 'outline'], { cols: 9, turn: 0.5 });
+  sew(f, 'chest', coat, quad(0.026, h * 0.96), 'outline', 0, h * 0.44, { out: 0.006 });
+  // the landing net on its ring at the back: the hoop stands up beside the head, the handle runs down across the back
+  const [nx, ny, nz] = [P.headW / 2 + 0.07, h + 0.1, -(D + 0.075)];
+  const [r, lean] = [0.115, -0.75];
+  const n = 8;
+  for (let i = 0; i < n; i++) {
+    const t = ((i + 0.5) / n) * PI * 2;
+    f.box('chest', 0.026, 2 * r * Math.sin(PI / n) + 0.016, 0.026, 'oak', nx + Math.cos(t) * r, ny + Math.sin(t) * r, nz, { s: 0, rz: t });
+  }
+  f.ball('chest', 0.118, 'cream', nx, ny, nz - 0.035, 1, 1, 0.6, 2);
+  const len = 0.34;
+  const at = r + len / 2;
+  f.box('chest', 0.034, len, 0.034, 'walnut', nx + Math.sin(lean) * at, ny - Math.cos(lean) * at, nz, { r: 0.01, s: 0, rz: lean });
+  const pocket = (x: number, y: number, w: number, ph: number, z: number, d: number): void => {
+    f.box('chest', w, ph, d, b, x, y, z, { r: 0.02, s: 1 });
+    f.box('chest', w + 0.02, 0.05, d + 0.016, a, x, y + ph / 2 - 0.012, z, { r: 0.016, s: 0 });
+  };
+  for (const [, sx] of SIDES) {
+    pocket(sx * W * 0.52, h * 0.62, 0.14, 0.11, D + 0.05, 0.06);
+    pocket(sx * W * 0.54, h * 0.18, 0.17, 0.15, D + 0.07, 0.09);
+  }
+  f.box('chest', 0.008, 0.1, 0.008, 'cream', W * 0.2, h * 0.36, D + 0.075, { s: 0 });
+  f.ball('chest', 0.036, 'red', W * 0.2, h * 0.24, D + 0.085, 1, 1, 1, 1);
+  f.ball('chest', 0.03, 'white', W * 0.2, h * 0.2, D + 0.087, 1, 1, 1, 1);
+  f.add('chest', oval(0.034, 0.06, 6), 'gold', -W * 0.52, h * 0.9, D + 0.05, { kind: 'sheen' });
+};
+
 // ====================== LODESTAR (mine pouches) ======================
 
 /** Split stone cups hug the upper arms. Keep the long crystal outside the brim. */
@@ -205,6 +246,6 @@ export const SET_HAND: Record<string, Piece> = { mooring_net, starseam_lantern, 
 export const SET_FACE: readonly string[] = ['grit_kerchief', 'hollow_mask'];
 /** The two set shoes live in shoes.ts. */
 export const SET_SHOES: readonly string[] = ['wader_boots', 'ashcloth_wraps'];
-export const SET_OUTER: Record<string, Piece> = { oilskin_slicker, geode_pauldrons };
+export const SET_OUTER: Record<string, Piece> = { oilskin_slicker, geode_pauldrons, pocket_vest };
 /** Every id built in this file (tests). */
 export const SET_PIECE_MODELS: readonly string[] = [...Object.keys(SET_BACK), 'ore_sling_pack', ...Object.keys(SET_HAND), ...SET_FACE, ...SET_SHOES, ...Object.keys(SET_OUTER)];

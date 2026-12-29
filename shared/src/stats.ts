@@ -16,7 +16,7 @@ export const STAT_IDS = [
   'maxHpPlus', 'runBagPlus', 'attackPlus', 'runSpeedPct', 'potionHealPct', 'enemyMissMs', 'chestGlintBlocks', 'lastStand',
   'attackCdPct', 'maxHpPct', 'damageTakenPlus', 'heavyEvery',
   // fishing
-  'biteWaitPct', 'boxSizePct', 'tensionRisePct', 'baitSavePct', 'strikeWindowMs', 'deepCast', 'rankOddsPct', 'keepBaitOnLoss', 'castReachPlus', 'doubleCatchPct',
+  'biteWaitPct', 'boxSizePct', 'tensionRisePct', 'baitSavePct', 'strikeWindowMs', 'deepCast', 'rankOddsPct', 'keepBaitOnLoss', 'castReachPlus', 'doubleCatchPct', 'fishLeanPct',
   // mining
   'digSpeedPct', 'lightPlus', 'glintBlocks', 'hazardDmgPct', 'doubleStrikePct', 'mineBagPlus', 'oreBonusPct', 'gemChancePts', 'caveTellMs', 'blastEvery', 'deepStart',
   // home

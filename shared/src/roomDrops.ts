@@ -12,12 +12,13 @@
 
 import { BUILD_CELL, BREAK_MAGNET_PX, DROP_LIFE_MS, DROP_OWN_REACH_PX, DROP_OWNER_DELAY_MS, DROP_THROW_PX, ROOM_DROP_CAP, ROOM_DROPS_ENABLED } from './config.ts';
 import { scatterArc, stepDrops, type Drop, type DropItem } from './drops.ts';
+import { addSizes, sizesGone } from './fishMarket.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import { getMaterialType, isMaterialId } from './materials.ts';
 import { rankOf } from './ranks.ts';
 import type { Room, RoomKind } from './room.ts';
-import type { LedgerReason, MaterialId, Point } from './types.ts';
+import type { FishSizeCount, LedgerReason, MaterialId, Point } from './types.ts';
 
 export type RoomDropBy = 'break' | 'player';
 
@@ -31,6 +32,8 @@ export interface RoomDrop extends Drop {
   at: number;
   /** A player drop: its dropper cannot take it back before this (ms). */
   ownerPickupAt?: number;
+  /** Fish out of the bag: how many of this pile are small, large, huge (missing = all medium, also a pile from before this was kept). */
+  fishSizes?: FishSizeCount;
 }
 
 export type DropProblem = 'off' | 'no_room' | 'not_material' | 'no_drop' | 'bad_qty' | 'not_enough' | 'room_full';
@@ -108,6 +111,7 @@ export function placeDrops<T extends RoomDrop>(
         from: meta.from,
         at: meta.now,
         ...(meta.ownerPickupAt !== undefined ? { ownerPickupAt: meta.ownerPickupAt } : {}),
+        ...(l.fishSizes ? { fishSizes: l.fishSizes } : {}),
       });
       drops.push(d);
       added.push(d);
@@ -128,6 +132,7 @@ export function placeDrops<T extends RoomDrop>(
       return;
     }
     const pile = drops[best]!;
+    const fishSizes = addSizes(pile.fishSizes, l.fishSizes);
     // The pile lives as long as its newest part; a dropper's delay holds for the newest part too.
     drops[best] = {
       ...pile,
@@ -135,6 +140,7 @@ export function placeDrops<T extends RoomDrop>(
       at: Math.max(pile.at, meta.now),
       full: false,
       ...(meta.ownerPickupAt !== undefined ? { ownerPickupAt: Math.max(pile.ownerPickupAt ?? 0, meta.ownerPickupAt) } : {}),
+      ...(fishSizes ? { fishSizes } : {}),
     };
   });
   return { drops, nextUid, overflow, added };
@@ -146,13 +152,14 @@ export function dropLying(state: GameState, item: string): boolean {
 }
 
 /** The items of one drop into the bag: ONE 'pickup' ledger entry (a player's own drop is not a new find). Null if the ledger refuses. */
-export function takeRoomDrop(state: GameState, d: Pick<RoomDrop, 'item' | 'qty' | 'by' | 'from'>, now: number, how = 'pickup'): GameState | null {
+export function takeRoomDrop(state: GameState, d: Pick<RoomDrop, 'item' | 'qty' | 'by' | 'from' | 'fishSizes'>, now: number, how = 'pickup'): GameState | null {
   return applyChange(
     state,
     {
       reason: 'pickup',
       materials: { [d.item]: d.qty },
       ...(d.by === 'player' ? { notFound: { [d.item]: d.qty } } : {}),
+      ...(d.fishSizes ? { fishSizes: { [d.item]: d.fishSizes } } : {}),
       note: `${how} ${d.from}`,
     },
     now,
@@ -190,14 +197,16 @@ export function dropSpot(feet: Point, dir: Point, free: (p: Point) => boolean): 
   return feet;
 }
 
-/** The bag side of a drop (rooms and the land): the checks and the 'drop' ledger entry. */
-export function payDrop(state: GameState, item: string, qty: number, now: number): { ok: true; state: GameState; item: MaterialId } | { ok: false; problem: DropProblem } {
+/** The bag side of a drop (rooms and the land): the checks and the 'drop' ledger entry. `lies` = what to put down (fish keep their sizes). */
+export function payDrop(state: GameState, item: string, qty: number, now: number): { ok: true; state: GameState; lies: DropItem } | { ok: false; problem: DropProblem } {
   if (!isMaterialId(item)) return { ok: false, problem: 'not_material' };
   if (!canDropItem(item)) return { ok: false, problem: 'no_drop' };
   if (!Number.isInteger(qty) || qty < 1) return { ok: false, problem: 'bad_qty' };
   if ((state.player.materials[item] ?? 0) < qty) return { ok: false, problem: 'not_enough' };
   const paid = applyChange(state, { reason: 'drop', materials: { [item]: -qty }, note: `drop ${item}` }, now);
-  return paid ? { ok: true, state: paid, item } : { ok: false, problem: 'not_enough' };
+  if (!paid) return { ok: false, problem: 'not_enough' };
+  const fishSizes = sizesGone(state.player, paid.player)?.[item];
+  return { ok: true, state: paid, lies: { item, qty, ...(fishSizes ? { fishSizes } : {}) } };
 }
 
 export type DropItemResult = { ok: true; state: GameState; drop: RoomDrop } | { ok: false; problem: DropProblem };
@@ -214,7 +223,7 @@ export function dropItem(state: GameState, item: string, qty: number, at: Point,
   if (!room || room.ownerId !== state.player.id || !roomDropsHere(room.kind, enabled)) return { ok: false, problem: 'no_room' };
   const paid = payDrop(state, item, qty, now);
   if (!paid.ok) return paid;
-  const res = addRoomDrops(paid.state, room.id, at, [{ item, qty }], { by: 'player', from: 'drop', now, ownerPickupAt: now + DROP_OWNER_DELAY_MS });
+  const res = addRoomDrops(paid.state, room.id, at, [paid.lies], { by: 'player', from: 'drop', now, ownerPickupAt: now + DROP_OWNER_DELAY_MS });
   if (res.overflow.length > 0) return { ok: false, problem: 'room_full' };
   const placed = res.added[0] ?? roomDropsOf(res.state.rooms.find((r) => r.id === room.id)!).find((d) => d.item === item && d.by === 'player');
   return { ok: true, state: res.state, drop: placed! };

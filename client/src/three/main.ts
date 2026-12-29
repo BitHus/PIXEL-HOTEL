@@ -404,7 +404,7 @@ async function start(): Promise<void> {
   const worldMode = worldModeOf(new URLSearchParams(pageSearch()).get('world'), storage3d.get(WORLD_MODE_KEY));
   if (worldMode === 'one') api.roomBlocks = false; // W4: new blocks and block seeds go on the land, not in rooms (device pref, not the save)
   // THE ROOMS (game/rooms3d.ts): the room switch and its Worlds cards, paint mode, the Room panel, the lakeside.
-  const { places, paint, roomPanel, lake } = setupRooms3d({
+  const { places, paint, roomPanel, lake, fishmonger } = setupRooms3d({
     inRun: () => mine.active || crypt.active,
     api, ui, panels, toast, popups, scene: stage.scene, view, me, first, build, blocks, roomDrops, tavern, hud, worldMode, rayAt, lightRoom,
     gold: () => gold,
@@ -803,7 +803,7 @@ async function start(): Promise<void> {
   });
 
   // A test hook for the console and later end-to-end checks (only with ?e2e in the address).
-  if (new URLSearchParams(pageSearch()).has('e2e')) Object.assign(window, { __ph3d: { nearCue, panels, toast, surprise, particles, startBar, emotes, api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, realm, doorPush: runs.push, cat, dog, usables, interactive, stationWork, showcase, paint, roomPanel, forgive, forge, stick, stickWalk, chatBus, chatDrawer: chat, invDrawer: inventory.drawer, bigCatch, companion, prebuild } });
+  if (new URLSearchParams(pageSearch()).has('e2e')) Object.assign(window, { __ph3d: { nearCue, panels, toast, surprise, particles, startBar, emotes, api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, fishmonger, stage, mine, crypt, realm, doorPush: runs.push, cat, dog, usables, interactive, stationWork, showcase, paint, roomPanel, forgive, forge, stick, stickWalk, chatBus, chatDrawer: chat, invDrawer: inventory.drawer, bigCatch, companion, prebuild } });
 
   // A4 OUT OF SUPPLY LINE (game/supplyHint3d.ts): one line in the tavern when nothing can be served ("Out of turnips: grow more on your land").
   const supply = setupSupplyHint3d({ api, ui,
