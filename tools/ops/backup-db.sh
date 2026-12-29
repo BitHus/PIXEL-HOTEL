@@ -17,6 +17,7 @@ umask 077
 fail() { echo "backup FAILED: $*" >&2; exit 1; }
 
 [ -s "$DB" ] || fail "database missing or empty: $DB"
+[ ! -e "$DB.swapping" ] || fail "a restore was cut off (docs/OPS.md 7): $(cat "$DB.swapping")"
 mkdir -p "$DIR"
 one_at_a_time "$(dirname "$DB")"
 # Half copies of a run that broke off (the trap does the same after a normal failure). Nothing else is ever called .tmp-pb-*.
@@ -36,31 +37,42 @@ NEED_KB=$((2 * ($(size_kb "$DB") + $(size_kb "$DB-wal")) + MIN_FREE_MB * 1024))
 FREE_KB="$(free_kb "$DIR")"
 [ "$FREE_KB" -ge "$NEED_KB" ] || fail "disk too full: $((FREE_KB / 1024)) MB free, $((NEED_KB / 1024)) MB needed; nothing written"
 
-# What the last good backup held. No note yet (first run of this version): count the newest backup itself.
-BEFORE=""
-if [ -s "$GOOD" ]; then
-  BEFORE="$(head -n 1 "$GOOD")"
-else
-  NEWEST="$(good_files | sort | tail -n 1)"
-  if [ -n "$NEWEST" ] && gunzip -c "$DIR/$NEWEST" > "$TMP" && [ "$(db_problem "$TMP")" = ok ]; then BEFORE="$(db_counts "$TMP")"; fi
-  clean
+# What the last good backup held. No note, or one that cannot be read: count the newest backup that is still whole.
+two_numbers() { [[ "$1" =~ ^[0-9]+\ [0-9]+$ ]]; }
+BEFORE="$(head -n 1 "$GOOD" 2>/dev/null || true)"
+if ! two_numbers "$BEFORE"; then
+  BEFORE=""
+  while IFS= read -r f; do
+    if gunzip -c "$DIR/$f" > "$TMP" 2>/dev/null && [ "$(db_problem "$TMP")" = ok ]; then BEFORE="$(db_counts "$TMP")"; fi
+    clean
+    if two_numbers "$BEFORE"; then break; fi
+    BEFORE=""
+  done < <(good_files | sort -r)
 fi
-[[ "$BEFORE" =~ ^[0-9]+\ [0-9]+$ ]] || BEFORE="0 0"
+# Nothing to compare with is only fine for the very first backup, of a database with players in it.
+FIRST=0
+if [ -z "$BEFORE" ] && [ ! -e "$GOOD" ] && [ -z "$(ls -1 "$DIR" | grep -E '^pb-' || true)" ]; then FIRST=1; fi
 
 # .backup is safe while the server writes (WAL), unlike cp.
 sqlite3 "$DB" ".backup '$TMP'"
 P="$(db_problem "$TMP")"
 [ "$P" = ok ] || fail "the copy is not good: $P"
 NOW="$(db_counts "$TMP")"
-[[ "$NOW" =~ ^[0-9]+\ [0-9]+$ ]] || fail "could not count the accounts"
+two_numbers "$NOW" || fail "could not count the accounts"
 gzip -c "$TMP" > "$TMP.gz"
 gzip -t "$TMP.gz"
 
-if [ "${PB_BACKUP_ACCEPT_DROP:-0}" != 1 ] && { collapsed "${BEFORE% *}" "${NOW% *}" || collapsed "${BEFORE#* }" "${NOW#* }"; }; then
+WRONG=""
+if [ -n "$BEFORE" ]; then
+  if collapsed "${BEFORE% *}" "${NOW% *}" || collapsed "${BEFORE#* }" "${NOW#* }"; then WRONG="accounts and saves collapsed: '$BEFORE' in the last good backup, '$NOW' now"; fi
+elif [ "$FIRST" != 1 ] || [ "${NOW% *}" = 0 ]; then
+  WRONG="no earlier backup can be read to compare with; accounts and saves now: '$NOW'"
+fi
+if [ -n "$WRONG" ] && [ "${PB_BACKUP_ACCEPT_DROP:-0}" != 1 ]; then
   mv "$TMP.gz" "$DIR/pb-suspect-$STAMP.sqlite.gz"
   # Only the newest 3 suspect copies stay.
   { ls -1 "$DIR" | grep -E '^pb-suspect-' || true; } | sort -r | tail -n +4 | while IFS= read -r f; do rm -f "${DIR:?}/${f:?}"; done
-  fail "accounts and saves collapsed: '$BEFORE' in the last good backup, '$NOW' now. Kept apart as pb-suspect-$STAMP.sqlite.gz; no good backup was removed. See docs/OPS.md 7"
+  fail "$WRONG. Kept apart as pb-suspect-$STAMP.sqlite.gz; no good backup was removed. See docs/OPS.md 7"
 fi
 
 OUT="$DIR/pb-$STAMP.sqlite.gz"

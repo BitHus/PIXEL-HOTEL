@@ -47,20 +47,27 @@ stopped() {
   return 1
 }
 # put_in <new file> <folder>: the live database gets a second name in <folder>, then <new file> is renamed over it. Only with the server
-# stopped. A -wal of the old one may never meet the new file: a whole database takes it in first, a broken one keeps it in <folder>.
+# stopped. A -wal of the old one may never meet the new file: a whole database takes it in first, a broken one keeps it in <folder>. A -wal
+# beside <new file> (the way back to a broken one) comes along. Moving a file and its -wal is two steps: MARK stands on the disk meanwhile and
+# the server refuses to start while it is there (server/src/db.ts), so a power cut in between never opens half a database.
+MARK="$DB.swapping"
 put_in() {
   mkdir "$2" || return 1
   if [ -s "$DB" ]; then
     sqlite3 "$DB" 'PRAGMA wal_checkpoint(TRUNCATE);' >/dev/null 2>&1 || true
     if [ -s "$DB-wal" ] && [ "$(db_problem "$DB")" = ok ]; then echo "the -wal of the live database does not go in" >&2; return 1; fi
   fi
+  if [ -s "$DB-wal" ] || [ -s "$1-wal" ]; then [ -e "$MARK" ] || echo "$2" > "$MARK" || return 1; fi
   if [ -e "$DB" ]; then ln "$DB" "$2/pb.sqlite" || return 1; fi
   if [ -s "$DB-wal" ]; then ln "$DB-wal" "$2/pb.sqlite-wal" || return 1; fi
   sync || return 1
   rm -f "${DB:?}-wal" "${DB:?}-shm" || return 1
   mv -f "$1" "$DB" || return 1
+  if [ -s "$1-wal" ]; then mv "$1-wal" "$DB-wal" || return 1; fi
   sync
+  unmark
 }
+unmark() { if [ -e "$MARK" ]; then rm -f "${MARK:?}"; sync; fi; }
 
 # 1. Unpack beside the live one, only when it fits.
 case "$SRC" in
@@ -85,6 +92,10 @@ C_NEW="$(db_counts "$NEW")"
 [ "${C_NEW% *}" -gt 0 ] || [ "$ACCEPT" = 1 ] || fail "the backup holds no account"
 echo "backup: ${C_NEW% *} accounts, ${C_NEW#* } saves, newest save $(newest "$NEW") UTC, schema $(sqlite3 "$NEW" 'SELECT v FROM schema_version;')"
 P="$(db_problem "$DB")"
+if [ -e "$MARK" ]; then P="a swap was cut off; the whole old database is in $(cat "$MARK")"; fi
+# After a cut-off swap the live path may hold half a database: never start on it and never go back to it.
+HALF=0
+if [ -e "$MARK" ]; then HALF=1; fi
 C_OLD=""
 if [ "$P" = ok ]; then C_OLD="$(db_counts "$DB")"; fi
 if [[ "$C_OLD" =~ ^[0-9]+\ [0-9]+$ ]]; then
@@ -108,8 +119,11 @@ trap '' INT TERM HUP PIPE
 set +e
 if ! stopped; then fail "the server does not stop; no database was touched"; fi
 if ! put_in "$NEW" "$KEPT"; then
+  [ "$HALF" = 0 ] || fail "the swap did not go through; the server is left stopped, $MARK still says where the whole old database is"
   # The rename is the last step: the live path still has the old database. Its -wal goes back when it was already taken away.
   if [ -e "$KEPT/pb.sqlite-wal" ] && [ ! -e "$DB-wal" ]; then ln "$KEPT/pb.sqlite-wal" "$DB-wal" || fail "the server is left stopped; the whole old database is in $KEPT"; fi
+  sync
+  unmark
   systemctl start "$UNIT" || true
   fail "the swap did not go through; the old database is still in place (also in $KEPT)"
 fi
@@ -123,10 +137,10 @@ fi
 # 4. Way back. Players may have saved on the restored database in the meantime: it is kept too.
 echo "the server does not answer on the restored database: putting the old one back" >&2
 BAD="$DBDIR/restore-failed-$STAMP"
+[ "$HALF" = 0 ] || fail "the old database was cut in half, so the restored one stays in place: journalctl -u $UNIT"
 [ -s "$KEPT/pb.sqlite" ] || fail "there was no database before; the restored one stays in place: journalctl -u $UNIT"
 if ! stopped; then fail "the server does not stop: nothing moved. Restored database: $DB, the old one: $KEPT"; fi
 put_in "$KEPT/pb.sqlite" "$BAD" || fail "the way back did not go through; the server is left stopped. The old database: $KEPT, the restored one: $BAD"
-if [ -e "$KEPT/pb.sqlite-wal" ]; then mv "$KEPT/pb.sqlite-wal" "$DB-wal" || fail "the server is left stopped: move $KEPT/pb.sqlite-wal to $DB-wal by hand"; fi
 rmdir "$KEPT" || true
 systemctl start "$UNIT" || true
 if healthy; then echo "the server runs on the old database again" >&2; else echo "THE SERVER DOES NOT ANSWER: journalctl -u $UNIT" >&2; fi

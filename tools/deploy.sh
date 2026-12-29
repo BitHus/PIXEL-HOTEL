@@ -51,9 +51,17 @@ REL="$1"
 BUILD="$2"
 PREV=$(readlink /opt/pocketbarrel/current 2>/dev/null || true)
 answers() { curl -fsS -m 5 http://127.0.0.1:8080/api/health 2>/dev/null; }
-schema() { sqlite3 "$( (. /etc/pocketbarrel.env; echo "${PB_DB:-}") 2>/dev/null)" 'SELECT v FROM schema_version' 2>/dev/null || echo '?'; }
+DB="$( (. /etc/pocketbarrel.env; echo "${PB_DB:-}") 2>/dev/null || true)"
+DB="${DB:-/var/lib/pocketbarrel/pb.sqlite}"
+schema() { sqlite3 "$DB" 'SELECT v FROM schema_version' 2>/dev/null || echo '?'; }
 if [ -n "$PREV" ] && [ -d "$PREV" ] && ! systemctl start pocketbarrel-backup; then
   echo 'the database backup failed (journalctl -u pocketbarrel-backup): the server was NOT switched' >&2
+  exit 1
+fi
+# The lock of backup-db.sh and restore-db.sh, held to the end of this step (rollback too): never start the server in the middle of a restore.
+# Taken after the backup, which needs it itself.
+if ! exec 9<"$(dirname "$DB")" || ! flock -w 300 9; then
+  echo 'a restore or backup is running (or the database folder is missing): the server was NOT switched' >&2
   exit 1
 fi
 SCHEMA=$(schema)

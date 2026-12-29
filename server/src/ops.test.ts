@@ -47,9 +47,11 @@ case "$*" in
   'start pocketbarrel-backup') echo backup >> "$L"; [ -z "\${FAKE_NO_BACKUP:-}" ] ;;
   *) echo "$*" >> "$L"; if [ "$1" = start ] && [ -n "\${FAKE_SAVE:-}" ]; then sqlite3 "$PB_DB" "UPDATE saves SET revision = 77 WHERE account_id = 1"; fi ;;
 esac`);
-  tool('flock', '[ -z "${FAKE_LOCKED:-}" ]');
+  tool('flock', `[ -z "\${FAKE_LOCKED:-}" ]`);
   // At the moment of the swap there must be a database at the live path.
-  tool('mv', `if [ "\${@: -1}" = "$PB_DB" ]; then [ -z "\${FAKE_NO_MV:-}" ] || exit 1; if [ -s "$PB_DB" ]; then echo whole >> "${dir}/swap.log"; else echo gap >> "${dir}/swap.log"; fi; fi; exec /usr/bin/mv "$@"`);
+  tool('mv', `if [ "\${@: -1}" = "$PB_DB" ]; then [ -z "\${FAKE_NO_MV:-}" ] || exit 1; if [ -s "$PB_DB" ]; then echo whole >> "${dir}/swap.log"; else echo gap >> "${dir}/swap.log"; fi; [ ! -e "$PB_DB.swapping" ] || echo marked >> "${dir}/swap.log"; fi
+if [ "\${@: -1}" = "$PB_DB-wal" ]; then [ -e "$PB_DB.swapping" ] && echo wal-marked >> "${dir}/swap.log"; fi
+exec /usr/bin/mv "$@"`);
   tool('chown', 'exit 0');
   tool('sleep', 'exit 0');
   tool('df', 'echo Avail; echo "${FAKE_FREE_KB:-9000000}"');
@@ -147,6 +149,23 @@ describe.skipIf(!existsSync(BASH))('tools/ops', { timeout: 120_000 }, () => {
     openDb(dbFile).close();
     expect(backup().out).toContain('collapsed');
     expect(list(/^\.tmp/)).toEqual([]);
+  });
+
+  it('no baseline is never zero: a broken note falls back on the newest whole backup, and with none left the run fails', () => {
+    put('pb-20261201-030000.sqlite.gz', archive(4));
+    put('pb-20261202-030000.sqlite.gz', Buffer.from('damaged'));
+    writeFileSync(`${backups}/.last-good`, '4');
+    openDb(dbFile).close();
+    expect(backup().out).toContain("'4 4' in the last good backup, '0 0' now");
+    rmSync(`${backups}/pb-20261201-030000.sqlite.gz`);
+    fill(dbFile, 2);
+    expect(backup()).toMatchObject({ code: 1, out: expect.stringContaining('no earlier backup can be read') as unknown });
+    expect(readFileSync(`${backups}/.last-good`, 'utf8')).toBe('4');
+    expect(backup({ PB_BACKUP_ACCEPT_DROP: '1' }).code).toBe(0);
+    expect(readFileSync(`${backups}/.last-good`, 'utf8').trim()).toBe('2 2');
+    // An empty folder: the first backup of a database without players is not good either.
+    openDb(`${dir}/empty.sqlite`).close();
+    expect(backup({ PB_DB: `${dir}/empty.sqlite`, PB_BACKUP_DIR: `${dir}/other` }).code).toBe(1);
   });
 
   it('too little disk: nothing is written and nothing goes; after a good backup old ones go, but the newest 7 always stay', () => {
@@ -263,6 +282,28 @@ describe.skipIf(!existsSync(BASH))('tools/ops', { timeout: 120_000 }, () => {
     expect(existsSync(`${backups}/plain.sqlite-wal`)).toBe(true); // the backup itself is only read
   });
 
+  it('a broken database and its -wal are never apart without the mark that keeps the server from starting', () => {
+    mkdirSync(`${dir}/data`);
+    writeFileSync(dbFile, 'garbage');
+    writeFileSync(`${dbFile}-wal`, 'its wal');
+    const f = put('pb-20261201-030000.sqlite.gz', archive(2));
+    const r = restore([f, '--swap', '--accept-drop'], { FAKE_HEALTHY_FROM: '2' }); // there and back again
+    expect(r.out).toContain('runs on the old database again');
+    expect(readFileSync(`${dir}/swap.log`, 'utf8').trim().split('\n')).toEqual(['whole', 'marked', 'whole', 'marked', 'wal-marked']);
+    expect([readFileSync(dbFile, 'utf8'), readFileSync(`${dbFile}-wal`, 'utf8')]).toEqual(['garbage', 'its wal']);
+    expect(existsSync(`${dbFile}.swapping`)).toBe(false);
+    // The power went in between: the server and the backup refuse, a new restore needs --accept-drop and clears the mark.
+    writeFileSync(`${dbFile}.swapping`, '/kept/here');
+    expect(() => openDb(dbFile)).toThrow('restore was cut off');
+    expect(backup().out).toContain('/kept/here');
+    expect(restore([f, '--swap'])).toMatchObject({ code: 1, out: expect.stringContaining('/kept/here') as unknown });
+    expect(restore([f, '--swap', '--accept-drop'], { FAKE_NO_MV: '1' }).out).toContain('left stopped');
+    expect(readFileSync(`${dbFile}.swapping`, 'utf8')).toBe('/kept/here');
+    expect(restore([f, '--swap', '--accept-drop'], { FAKE_HEALTHY_FROM: '99' }).out).toContain('restored one stays in place'); // never back to half a database
+    expect(count(dbFile)).toBe(2);
+    expect(existsSync(`${dbFile}.swapping`)).toBe(false);
+  });
+
   it('needs-server: a change in tools/ops alone deploys the server, a client change does not', () => {
     const git = (...a: string[]): string => spawnSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8' }).stdout.trim();
     const commit = (f: string): string => {
@@ -282,13 +323,18 @@ describe.skipIf(!existsSync(BASH))('tools/ops', { timeout: 120_000 }, () => {
 
   it('deploy.sh: only the new commit on /api/health is a good server step', () => {
     const remote = /<<'REMOTE'\n([\s\S]*?)\nREMOTE\n/.exec(readFileSync(`${REPO}/tools/deploy.sh`, 'utf8').replaceAll('\r\n', '\n'))![1]!;
-    writeFileSync(`${dir}/remote.sh`, remote.replaceAll('/opt/pocketbarrel', `${dir}/opt`).replaceAll('/etc/pocketbarrel.env', `${dir}/none`));
+    mkdirSync(`${dir}/data`);
+    writeFileSync(`${dir}/remote.sh`, remote.replaceAll('/opt/pocketbarrel', `${dir}/opt`).replaceAll('/etc/pocketbarrel.env', `${dir}/none`).replaceAll('/var/lib/pocketbarrel', `${dir}/data`));
     mkdirSync(`${dir}/opt/releases/r1`, { recursive: true });
     const step = (build: string, env = {}): ReturnType<typeof run> => run(`${dir}/remote.sh`, [`${dir}/opt/releases/r1`, 'a'.repeat(40)], { FAKE_HEALTH: JSON.stringify({ ok: true, build }), ...env });
     // A release is there already and the backup fails: nothing is switched. (readlink stands in: Windows makes no real links here.)
     const readlink = `${dir}/bin/readlink`;
     writeFileSync(readlink, `#!/usr/bin/env bash\necho "${dir}/opt/releases/r1"\n`, { mode: 0o755 });
     expect(step('a'.repeat(40), { FAKE_NO_BACKUP: '1' })).toMatchObject({ code: 1, out: expect.stringContaining('NOT switched') as unknown });
+    expect(readFileSync(`${dir}/systemctl.log`, 'utf8').trim()).toBe('backup');
+    // A restore runs: the backup may be made, the server is not touched.
+    rmSync(`${dir}/systemctl.log`);
+    expect(step('a'.repeat(40), { FAKE_LOCKED: '1' })).toMatchObject({ code: 1, out: expect.stringContaining('NOT switched') as unknown });
     expect(readFileSync(`${dir}/systemctl.log`, 'utf8').trim()).toBe('backup');
     expect(step('b'.repeat(40))).toMatchObject({ code: 1, out: expect.stringContaining('the previous release answers again') as unknown });
     rmSync(readlink);

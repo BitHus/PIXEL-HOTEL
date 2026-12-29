@@ -26,10 +26,10 @@ collapsed() {
   [ $(($1 - $2)) -ge 3 ] && [ $(($2 * 100)) -lt $(($1 * 80)) ]
 }
 
-# One backup or restore at a time, for as long as the script runs: a lock on the folder of the database (no lock file to be left behind).
+# One backup, restore or switch of the server (tools/deploy.sh takes the same lock) at a time, for as long as the script runs: a lock on the folder of the database (no lock file to be left behind).
 one_at_a_time() {
   exec 9<"$1"
-  flock -w "${PB_LOCK_WAIT:-60}" 9 || { echo "another backup or restore is running: nothing done" >&2; exit 1; }
+  flock -w "${PB_LOCK_WAIT:-300}" 9 || { echo "another backup or restore is running: nothing done" >&2; exit 1; }
 }
 
 free_kb() { df -k --output=avail "$1" | tail -n 1 | tr -d ' '; }

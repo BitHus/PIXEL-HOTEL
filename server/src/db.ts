@@ -1,7 +1,7 @@
 // SQLite (better-sqlite3, synchronous). Numbered migrations run in order; schema_version remembers where we are.
 
 import Database from 'better-sqlite3';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 export type Db = Database.Database;
@@ -192,6 +192,8 @@ const MIGRATIONS: readonly string[] = [
 export const SCHEMA_VERSION = MIGRATIONS.length;
 
 export function openDb(path: string): Db {
+  // tools/ops/restore-db.sh leaves this file when a restore was cut off between a database and its -wal: opening half of it would lose saves.
+  if (existsSync(`${path}.swapping`)) throw new Error('a database restore was cut off: docs/OPS.md 7 RESTORE');
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const db = new Database(path);
   if (path !== ':memory:') db.pragma('journal_mode = WAL');
