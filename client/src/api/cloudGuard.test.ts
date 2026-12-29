@@ -349,6 +349,33 @@ describe('12 and 13: slow, lost and closing uploads', () => {
     expect(await c.pushIfAhead(save(300, 'ann'))).toMatchObject({ action: 'behind' });
     expect(await c.syncNow(null)).toMatchObject({ action: 'download', text: save(250, 'phone') });
   });
+  it('715: a named account continues offline across the update without a manual choice', async () => {
+    const w = world();
+    const st = memoryStorage(session('Ann'));
+    w.legacy = true;
+    expect(await createCloudSave(cfg, st, w.fetch).pushIfAhead(save(100, 'start'))).toMatchObject({ action: 'uploaded' });
+    expect(st.get(CLOUD_PROOF_KEY)).toBeNull();
+    w.legacy = false;
+    const c = createCloudSave(cfg, st, w.fetch);
+    expect(await c.checkCloud(200)).toMatchObject({ action: 'none' });
+    expect(await c.pushIfAhead(save(200, 'offline'))).toMatchObject({ action: 'uploaded' });
+    expect(w.saves.Ann).toBe(save(200, 'offline'));
+    expect(st.get(CLOUD_PROOF_KEY)).toContain(w.proofs.Ann);
+    w.saves.Ann = save(200, 'changed');
+    expect(await c.pushIfAhead(save(300, 'later'))).toMatchObject({ action: 'behind' });
+  });
+  it('715: a guest upload with a lost reply leaves the timestamp the previous client reads', async () => {
+    const w = world();
+    const st = memoryStorage({ [CLOUD_SESSION_KEY]: JSON.stringify({ token: 'G', username: '', guest: true }) });
+    const c = createCloudSave(cfg, st, w.fetch);
+    w.loseAnswer = (_, method) => method === 'PUT';
+    expect(await c.pushIfAhead(save(200, 'guest'))).toEqual({ ok: false, error: 'network' });
+    expect(w.saves.G).toBe(save(200, 'guest'));
+    expect(st.get(CLOUD_SENT_KEY)).toBe('200');
+    w.loseAnswer = null;
+    expect(await c.pushIfAhead(save(300, 'later'))).toMatchObject({ action: 'uploaded' });
+    expect(st.get(CLOUD_SENT_KEY)).toBeNull();
+  });
   it.each([false, true])('offline guests resume automatically after upgrading (lost reply: %s)', async (lost) => {
     const w = world();
     w.saves.G = save(100, 'guest');

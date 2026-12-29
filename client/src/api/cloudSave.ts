@@ -16,7 +16,7 @@ export const CLOUD_LASTSYNC_USER_KEY = 'pixel-hotel-cloud-lastsync-user';
 export const CLOUD_OWNER_KEY = 'pixel-hotel-cloud-owner';
 /** The immutable account ID and random revision of the last shared save. */
 export const CLOUD_PROOF_KEY = 'pixel-hotel-cloud-proof';
-/** Pending upload. Only matching contents can prove a lost PUT succeeded. */
+/** Pending upload. Guests keep the numeric timestamp readable by older clients. */
 export const CLOUD_SENT_KEY = 'pixel-hotel-cloud-sent';
 
 async function fingerprint(text: string): Promise<string | null> {
@@ -316,7 +316,7 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
     if (!restored && !differentAccount && sent?.savedAt === at && readSession()?.token === s?.token) {
       conflict = true;
       if (s?.guest && raw === String(at)) {
-        // A pre-upgrade guest's pending write belongs to this device alone.
+        // Guest saves belong to this device alone.
         writeLast(at, s, proof);
         conflict = false;
       } else if (sent.fingerprint) {
@@ -342,9 +342,11 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
     const { remoteAt, proof } = meta;
     if (localAt !== null && (meta.conflict || otherOwner(s) !== null)) return 'ask';
     const base = readProof();
-    // A guest has only one device. Its last live timestamp can bridge an offline
-    // upgrade. Once a receipt exists even guests must match the exact revision.
-    const legacy = !proof || (base === null && s?.guest && storage.get(CLOUD_LASTSYNC_USER_KEY) === GUEST_SYNC_USER);
+    // A pre-update sync has no proof key. A stale key is not a legacy sync:
+    // a cached client may have advanced the timestamp after a lost rejection.
+    const user = s?.guest ? GUEST_SYNC_USER : s?.username.toLowerCase();
+    const legacy = !proof || (base === null && storage.get(CLOUD_LASTSYNC_USER_KEY) === user &&
+      (s?.guest || storage.get(CLOUD_PROOF_KEY) === null));
     const plan = planSync(localAt, remoteAt, legacy || base ? readLast() : null);
     if (plan === 'upload' && remoteAt !== null && !legacy && base !== proof) return 'ask';
     return plan;
@@ -352,7 +354,7 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
 
   async function put(s: Session | null, text: string, { proof, remoteAt }: Pick<Meta, 'proof' | 'remoteAt'>): Promise<CloudResult> {
     const at = savedAtOf(text);
-    const marker = JSON.stringify({ savedAt: at, fingerprint: await fingerprint(text) });
+    const marker = s?.guest ? String(at) : JSON.stringify({ savedAt: at, fingerprint: await fingerprint(text) });
     if (readSession()?.token !== s?.token) return { ok: false, error: 'unauthorized' };
     const sentBefore = storage.get(CLOUD_SENT_KEY);
     if (at !== null && s) storage.set(CLOUD_SENT_KEY, marker);

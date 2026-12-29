@@ -89,7 +89,24 @@ try {
     else await later.click();
     await page.getByText('Nothing changed. Tap Sync now to choose later.').waitFor({ timeout: 5000 });
     assert.equal(getSave(db, id).text, offline);
-    console.log(width, 'old guest autosave, offline upgrade, automatic upload and manual sync passed');
+    // Lose the response only after the server has committed the guest upload.
+    await page.route(target => target.origin === url && target.pathname === '/api/save', async route => {
+      const response = await route.fetch();
+      assert.equal(response.status(), 200);
+      await route.abort();
+    }, { times: 1 });
+    const lost = toSaveText(state, now += 2100);
+    assert.equal((await push(lost)).error, 'network');
+    assert.equal(getSave(db, id).text, lost);
+    await page.reload();
+    await page.addScriptTag({ content: old });
+    const laterSave = toSaveText(state, now += 2100);
+    assert.deepEqual(await push(laterSave), { ok: true, action: 'uploaded' });
+    assert.equal(getSave(db, id).text, laterSave);
+    await page.reload();
+    await page.addScriptTag({ content: current });
+    assert.deepEqual(await push(toSaveText(state, now += 2100)), { ok: true, action: 'uploaded' });
+    console.log(width, 'guest upgrade, manual sync and rollback after lost reply passed');
     await page.close();
   }
 } finally {
