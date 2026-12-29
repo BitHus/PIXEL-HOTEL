@@ -1,2 +1,0 @@
-- The rod offer no longer shifts your bar, the Watcher's cloak falls flat, and the new label no longer covers big stack numbers.
-- Eight fixes: serving after a riddle, cellar batches, hybrid rarity, stall search, Moon hall, park mining speed, carnival score, day/night label.
