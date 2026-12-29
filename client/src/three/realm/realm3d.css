@@ -90,7 +90,7 @@ body.in-realm3d .em3d-btn {
   body.in-realm3d #ui .undo-chip3d {
     bottom: calc(var(--bottom-clear) + 68px);
   }
-  html body.in-realm3d #ui:has(.undo-chip3d:not([hidden]), .pier-next:not([hidden])):not(:has(.panel:not([hidden]):not(.panel-leaving))) .toast.toast.ui-hud:not([hidden]) {
+  html body.in-realm3d #ui:has(.undo-chip3d:not([hidden]), .pier-next:not([hidden]), .replant-bed:not([hidden])):not(:has(.panel:not([hidden]):not(.panel-leaving))) .toast.toast.ui-hud:not([hidden]) {
     bottom: calc(var(--bottom-clear) + 120px);
   }
   html body.in-realm3d.thumbs-on.hand-left #ui:not(:has(.panel:not([hidden]):not(.panel-leaving))) .toast.toast.ui-hud:not([hidden]) {
@@ -152,7 +152,7 @@ body.in-realm3d .em3d-btn {
 body:is(.in-mine3d, .in-crypt3d) #ui .rl3d-home { display: none; }
 
 /* BW1: reserve the route shortcut for an empty hand on the marked pier. */
-#ui .pier-next.btn {
+#ui :is(.pier-next, .replant-bed).btn {
   position: absolute;
   z-index: 4;
   pointer-events: auto;
@@ -170,9 +170,9 @@ body:is(.in-mine3d, .in-crypt3d) #ui .rl3d-home { display: none; }
   white-space: nowrap;
 }
 #ui .pier-next.btn:disabled { opacity: 0.6; }
-#ui .pier-next.btn[hidden],
-#ui.inv3d-on .pier-next.btn,
-#ui:has(.panel:not([hidden]):not(.panel-leaving), .undo-chip3d:not([hidden]), .confirm-shade, .mix-next) .pier-next.btn { display: none; }
+#ui :is(.pier-next, .replant-bed).btn[hidden],
+#ui.inv3d-on :is(.pier-next, .replant-bed).btn,
+#ui:has(.panel:not([hidden]):not(.panel-leaving), .undo-chip3d:not([hidden]), .confirm-shade, .mix-next) :is(.pier-next, .replant-bed).btn { display: none; }
 
 #ui .stone-hunt {
   position: absolute;

@@ -3,14 +3,25 @@ import { BAG_SLOTS, MATERIAL_TYPES, createNewPlayer, hitRealmPlant, realmKey, st
 import { fullBagHint, gardenSupper } from './gardenSupper.ts';
 
 it('offers a stove after the crop reaches the bag, even when the seed comes first', () => {
-  expect(gardenSupper([{from:'harvest', item:'turnip_seed', qty:1}, {from:'harvest', item:'turnip', qty:3}])?.id).toBe('turnip');
-  expect(gardenSupper([{from:'harvest',item:'potato',qty:1}])?.id).toBe('potato');
+  expect(gardenSupper([{from:'harvest', item:'turnip_seed', qty:1}, {from:'harvest', item:'turnip', qty:3}], { turnip: 3 })?.crop.id).toBe('turnip');
+  expect(gardenSupper([{from:'harvest',item:'potato',qty:1}], { potato: 1 })?.crop.id).toBe('potato');
+});
+it('counts previously held ingredients and never adds the picked crop twice', () => {
+  const barley = { from: 'harvest', item: 'barley', qty: 1 } as const;
+  expect(gardenSupper([barley], { barley: 1, leek: 1 })?.line).toBe('Barley broth needs 1 more barley.');
+  expect(gardenSupper([barley], { barley: 2 })?.line).toBe('Barley broth needs 1 more leek.');
+  expect(gardenSupper([barley], { barley: 2, leek: 1 })?.line).toBe('At the stove: Barley broth.');
+  expect(gardenSupper([barley], { turnip: 2 })).toBeNull();
+});
+it('routes to the harvested crop with a ready dish in a mixed pickup', () => {
+  expect(gardenSupper([{ from: 'harvest', item: 'barley', qty: 1 }, { from: 'harvest', item: 'turnip', qty: 1 }],
+    { barley: 1, turnip: 1 })).toMatchObject({ crop: { id: 'turnip' }, line: 'At the stove: Roasted turnip.' });
 });
 it('leaves seed-only, dropped, block and splice pickups alone', () => {
-  expect(gardenSupper([])).toBeNull();
-  expect(gardenSupper([{from:'drop', item:'turnip',qty:1}])).toBeNull();
+  expect(gardenSupper([], {})).toBeNull();
+  expect(gardenSupper([{from:'drop', item:'turnip',qty:1}], {turnip: 1})).toBeNull();
   expect(gardenSupper([{from:'harvest',item:'turnip_seed',qty:2}, {from:'harvest',item:'turnip',qty:0},
-    {from:'block_break',item:'dirt',qty:1}, {from:'splice',item:'brick',qty:2}])).toBeNull();
+    {from:'block_break',item:'dirt',qty:1}, {from:'splice',item:'brick',qty:2}], {turnip: 1})).toBeNull();
 });
 
 it('does not name a crop from a different pile when another item fails', () => {

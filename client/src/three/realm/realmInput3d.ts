@@ -79,6 +79,7 @@ import {
 import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { ripeBed } from './ripeBed.ts';
+import { seedHints } from './seedHints.ts';
 import { ripeBeside } from './ripeBeside.ts';
 import { nextBedCell } from './cropBed.ts';
 import { blockLook } from '../blocks/blockLooks.ts';
@@ -140,6 +141,7 @@ export interface RealmInputHooks {
   bonus(): number;
   /** OWN WORLDS: food crops on the player's other lands (one shared cap). */
   otherCrops?(): number;
+  foundPairs?(): readonly string[];
   /** OWN WORLDS: why a world lock has no use in this world (shared lockHereProblem), null = it may go down. */
   lockProblem?(): RealmProblem | null;
   /** The frame clock (s). */
@@ -249,6 +251,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     for (let i = cells.length; i < sweepGhosts.length; i++) sweepGhosts[i]!.hide();
   };
   const tag = new GhostTag(h.ui);
+  const hints = seedHints(h.scene, h.ui);
   const ray = new THREE.Raycaster();
   let on = false;
 
@@ -854,6 +857,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
 
   /** The ghost: what a tap or the Action button would do now (PC: under the mouse; touch: the target in front). */
   function showGhost(): RealmTarget | null {
+    hints.hide();
     const g = h.grid();
     const realm = h.realm();
     const b = body();
@@ -868,6 +872,10 @@ export function createRealmInput3d(h: RealmInputHooks) {
       return null;
     }
     let target = aim(actionHeld);
+    const now = h.harvest?.now();
+    if (kind === 'seed' && now != null && !h.busy() && isFoodSeed(tool as SeedId)) {
+      hints.field(realm, g, tool as SeedId, b, h.bonus(), h.otherCrops?.() ?? 0, now);
+    }
     const hv = hover ? pick(hover) : null;
     if (hv && !held && !actionHeld && !picking) {
       if (kind === 'block') {
@@ -908,6 +916,10 @@ export function createRealmInput3d(h: RealmInputHooks) {
     const problem = splice ? null : kind === 'seed' ? realmPlantProblem(realm, g, target, tool as SeedId, b, h.bonus(), h.otherCrops?.()) : ((tool === WORLD_LOCK_ID && h.lockProblem?.()) || realmPlaceProblem(realm, g, target, b, h.bonus()));
     if (kind === 'seed') {
       fx.target(problem === null || problem === 'reach' ? target : null);
+      if (splice && now != null && !held && !actionHeld && !h.busy() && !isSaplingId(tool as string)) {
+        const p = h.camera.toScreen(new THREE.Vector3(target.x + 0.5, target.y + 2, target.z + 0.5));
+        hints.mix(realm.plants[realmKey(target)]!, tool as SeedId, h.foundPairs?.() ?? [], now, p.x, p.y);
+      }
       if (!splice && h.rowCells && (problem === null || problem === 'reach')) showSweep(h.rowCells(target, b));
     } else {
       fx.target(null);
@@ -967,6 +979,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
       held = null;
     },
     reset(): void {
+      hints.hide();
       picking = null;
       bed = null;
       match.clear();
