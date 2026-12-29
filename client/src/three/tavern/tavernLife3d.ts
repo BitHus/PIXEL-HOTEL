@@ -9,7 +9,7 @@ import { queueMaxOf, showTray } from './pitcher3d.ts';
 import { ORDERS_LEARN_RENOWN } from '../../ui/ordersStripLogic.ts';
 import { RAMP_START_TOAST } from './renownText.ts';
 import {
-  NO_GUEST, stoveBatchMaxOf, trayFull, tapCards, tapOf, OVEN_UID, BARREL_REACH_PX, barrels, stoves, type DrinkId, type FoodId, type CropId, bagDishes, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestPatience, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
+  NO_GUEST, stoveBatchMaxOf, tapFor, trayFull, tapCards, tapOf, OVEN_UID, BARREL_REACH_PX, barrels, stoves, type DrinkId, type FoodId, type CropId, bagDishes, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestPatience, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
   standPointFor, tapCapOf, stashPieces, stashPoint, houseGlance, innDoorSpots, supplyGoal, supplyHint, isRestock, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, isFoodId, firstGuestsPatient, secondTableOpen, tavernSeats, kitchenZone, type FurnitureItem, type GameAPI, type MaterialId, type MenuRowView, type Point, type Room,
   paletteColor,
   BAR_PATIENCE_WARN_MS,
@@ -349,6 +349,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
 
   // A second chosen stop joins the current walk. Only the first tap starts a new path.
   let servingWalk = 0;
+  /** True while a hold on an order card sends the avatar to the tap: the press is kept for the pour there. */
+  let setOff = false;
   let serveIntent = 0;
   let showedSecondStop = false;
   function tapGuest(id: number, fromDisc: boolean): boolean {
@@ -747,7 +749,17 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         c.holdStart();
         return true;
       }
-      return false;
+      // THE FIRST FIVE MINUTES (29 Dec): one hold does it all: the press sends the avatar to the tap and the same finger pours there. Let go on the
+      // way = as before: the avatar walks on and the Hold button waits. What needs another tap first (a riddle, a dry tap, a queue) stays a tap.
+      const order = store.view.guests.find((g) => g.id === id)?.order;
+      if (!order || riddle.isRiddle(id) || !isDrinkId(order.item) || !tapFor(store.view.taps, order.item) || guestsTrayCanServe(store.view).includes(id)
+        || store.view.serveQueue.length > 0 || trayFull(store.view, store.view.trayMax)) return false;
+      setOff = true;
+      c.holdStart();
+      setOff = false;
+      // No way there after all: the finger holds nothing.
+      void serveTap(id).then(() => !store.view.toTap && !pourReady && !c.waiting && c.holdEnd());
+      return true;
     },
     chipRelease: () => pour.control.holdEnd(),
   });
@@ -837,7 +849,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     reach: (spot) => void pourAt(spot.standUid, spot.slot),
     slots: (uid) => panels.openTaps(uid),
     // SERVE 17 DEC: a pour the API armed while the avatar on screen still walks counts as coming (the press is kept for it).
-    coming: (at) => ((store.view.toTap === true && me.c.walking) || pourReady !== null) && (!goingFree() || !at || tapAt(at) !== null),
+    coming: (at) => setOff || ((store.view.toTap === true && me.c.walking) || pourReady !== null) && (!goingFree() || !at || tapAt(at) !== null),
     standScreen: standAt,
     rimScreen: () => (pourScene.on ? h.toScreen(pourScene.rim(guestSpot)) : null),
     more: (spot) => tapOf(store.view.taps, spot.standUid, spot.slot) !== undefined && !trayFull(store.view, store.view.trayMax) && !store.view.toTap,

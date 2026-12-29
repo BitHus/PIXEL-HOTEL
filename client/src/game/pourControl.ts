@@ -72,6 +72,11 @@ export function createPourControl(h: PourControlHooks) {
     early = null;
     clearTimeout(earlyTimer);
   };
+  const keepEarly = (by: 'pointer' | 'key'): void => {
+    early = by;
+    clearTimeout(earlyTimer);
+    earlyTimer = setTimeout(() => early === by && h.onEarly?.(), POUR_AWAY_TAP_MS);
+  };
 
   const nearest = (screen: Point): { spot: StandSpot; side: 0 | 1 } | null => {
     let best: { spot: StandSpot; d: number } | null = null;
@@ -182,9 +187,7 @@ export function createPourControl(h: PourControlHooks) {
       if (!waiting) {
         // CR5: on the way to the tap: keep the press, pour when the avatar arrives.
         if (h.coming?.(screen)) {
-          early = 'pointer';
-          clearTimeout(earlyTimer);
-          earlyTimer = setTimeout(() => early === 'pointer' && h.onEarly?.(), POUR_AWAY_TAP_MS);
+          keepEarly('pointer');
           return;
         }
         const spot = h.atTap?.(screen);
@@ -202,8 +205,7 @@ export function createPourControl(h: PourControlHooks) {
     holdStart(near = true): void {
       if (waiting && !h.blocked()) begin(waiting.standUid, 0, 'key', near);
       else if (!waiting && !h.blocked() && h.coming?.()) {
-        early = 'key'; // CR5: a hold on the order card on the way to the tap
-        h.onEarly?.();
+        keepEarly('key'); // CR5: a hold on the order card on the way to the tap
       } else if (!waiting && !h.blocked()) {
         const spot = h.again?.();
         if (!spot) return;

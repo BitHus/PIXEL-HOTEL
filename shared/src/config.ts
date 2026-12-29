@@ -108,8 +108,8 @@ export const TAVERN_START_DISH = 'roasted_turnip' as const;
 export const GUEST_BASE_INTERVAL_MS = 45_000;
 /** Owner 4 Dec: guests only arrive while something can be served now or soon (serveReady.ts); else the guest clock waits. TavernWorld.waitForMenu overrides it (tests). */
 export const GUESTS_WAIT_FOR_MENU = true;
-/** The first guests of a new game come after this delay. */
-export const FIRST_GUEST_DELAY_MS = 8_000;
+/** The first guest of a new game comes after this delay (29 Dec, was 8 s: he walks in while the frog says hello). */
+export const FIRST_GUEST_DELAY_MS = 3_000;
 /** Maximum base guests before skill and renown bonuses. */
 export const GUEST_MAX = 8;
 /** How often guests come alone, as a pair, or as a group of 3 (weights). */
@@ -163,6 +163,8 @@ export const GUEST_ROOM_REMARK_CHANCE = 0.3;
 /** A guest eats or drinks for this long, ms. */
 export const GUEST_EAT_MIN_MS = 20_000;
 export const GUEST_EAT_MAX_MS = 40_000;
+/** The very first guest of a new tavern drinks at most this long (29 Dec): the first gems a guest pays come while the player still looks. */
+export const FIRST_GUEST_EAT_MS = 8_000;
 /** A sip or a bite every this many ms while eating. */
 export const GUEST_SIP_MIN_MS = 3000;
 export const GUEST_SIP_MAX_MS = 7000;
