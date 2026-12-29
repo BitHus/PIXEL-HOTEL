@@ -14,7 +14,7 @@ await page.getByLabel('Display name').fill('Robin', { timeout: 100000 });
 await page.getByText('Open my tavern').first().dispatchEvent('click');
 await page.waitForFunction(() => window.__ph3d?.view?.room.kind === 'shop', null, { timeout: 100000 });
 await page.waitForTimeout(4000);
-const give = 'pinewarm_cider emberroot_toddy riverbank_cordial bramble_hop beet_stew pepper_pot puddocks_stew stormwhisker_stew grilled_perch shiner_glaze root_ale barley_bitter briar_beer pumpkin_stout ember_stout frost_cider carrot_cider golden_hive_ale root_pot_beet root_pot_carrot root_pot_leek root_pot_onion root_pot_potato root_pot_turnip carp_stew barley_broth bone_broth root_roast_beet root_roast_carrot root_roast_leek root_roast_onion root_roast_potato emberroot_roast fish_pie_mudfin fish_pie_reed_minnow fish_pie_pebble_perch fish_pie_silver_dace fish_pie_moss_catfish root_ale_aged root_ale_vintage root_ale_reserve plum_wine_aged plum_wine_vintage plum_wine_reserve'.split(' ');
+const give = 'hearth_porridge smoked_dace grilled_perch root_ale root_ale_aged root_ale_vintage root_ale_reserve carrot_cider carrot_cider_aged carrot_cider_vintage carrot_cider_reserve plum_wine plum_wine_aged plum_wine_vintage plum_wine_reserve'.split(' ');
 await page.locator('.hud3d-top button, .hud3d-info button').last().click({ force: true }).catch(() => {});
 await page.waitForTimeout(900);
 await page.screenshot({ path: `${out}/menu.png` });
