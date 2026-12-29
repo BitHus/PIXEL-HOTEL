@@ -221,6 +221,7 @@ export * from './titles.ts';
 export * from './levelGifts.ts';
 export * from './pairings.ts';
 export * from './regulars.ts';
+export * from './menuTastes.ts';
 export * from './regularsStory.ts';
 export { pendingAsk, WORLD_ASK_REGULARS } from './regularWorldAsk.ts';
 export { showMeFacts } from './regularShowMe.ts';

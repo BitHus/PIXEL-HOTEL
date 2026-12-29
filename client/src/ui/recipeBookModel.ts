@@ -2,7 +2,7 @@
 // recipeBook.ts and recipeCards.ts; the rules are shared/src/recipeKnown.ts and recipes.ts. An open-slot recipe ("any fish") is ONE page.
 import {
   bonusesOf, brewMs, brewMugsOf, canCookWith, cookMs, DRINK_TYPES, FOOD_TYPES, getMaterialType, hintOf, isDrinkId, knowsRecipe, RECIPE_ITEMS, RECIPE_PAGES, recipeInputs, recipePage, REGULARS,
-  SLOT_TEMPLATES, slotDishId, slotFamily, slotShadowed, type DrinkId, type FoodType, type MaterialId, type Player, type RecipePage, type Taste,
+  recipeTastes, SLOT_TEMPLATES, slotDishId, slotFamily, slotShadowed, TRIAL_POT_MAX, type DrinkId, type FoodType, type MaterialId, type Player, type PotResult, type RecipePage, type Taste,
 } from '@pixel-hotel/shared';
 
 export type Cook = Pick<Player, 'recipes' | 'materials' | 'skills'>;
@@ -31,6 +31,22 @@ const canMake = (bag: Player['materials'], id: string): boolean =>
 const offered = (id: string): string[] => (RECIPE_ITEMS.get(id) ?? []).filter((d) => !slotShadowed(d));
 
 export const recipeName = (id: string): string => SLOT_NAMES[id] ?? getMaterialType(id as MaterialId).name;
+
+/** The trial pot can use ingredients from pages the cook hasn't seen yet. */
+const trialIngredients = new Set(RECIPE_PAGES.flatMap((p) => recipeInputs(p.id).flatMap(Object.keys)));
+export function trialChoices(bag: Player['materials'], selected: readonly MaterialId[]) {
+  if (selected.length >= TRIAL_POT_MAX) return [];
+  return (Object.keys(bag) as MaterialId[]).filter((id) => trialIngredients.has(id))
+    .map((id) => ({ id, left: (bag[id] ?? 0) - selected.filter((item) => item === id).length }))
+    .filter((c) => c.left > 0)
+    .sort((a, b) => getMaterialType(a.id).name.localeCompare(getMaterialType(b.id).name));
+}
+
+export function trialWords(result: PotResult | null): string {
+  if (!result) return 'Check your bag and try again.';
+  const words = result.kind === 'learned' ? 'New recipe!' : result.words;
+  return [words, result.recipes.map(recipeName).join(', ')].join(' ').trim();
+}
 
 export function bookPage(id: string, bag: Player['materials']): BookPage {
   const dishes = offered(id);
@@ -62,6 +78,7 @@ export interface SlotChoice {
   member: MaterialId;
   /** What the stove makes of it. */
   dish: FoodType['id'];
+  tastes: readonly Taste[];
   value: number;
   ready: boolean;
 }
@@ -102,7 +119,7 @@ export function pageDetail(id: string, who: Cook): PageDetail {
     const twin = slotShadowed(slotDishId(t.id, m)) ? FOOD_TYPES.find((f) => recipePage(f.id)?.id === f.id && sameInputs(f, { [m]: t.slotQty, ...t.extra })) : undefined;
     if (twin && !knowsRecipe(who, twin.id)) return [];
     const dish = twin ?? FOOD_TYPES.find((f) => f.id === slotDishId(t.id, m))!;
-    return [{ member: m as MaterialId, dish: dish.id, value: dish.baseValue, ready: canCookWith(bag, dish) }];
+    return [{ member: m as MaterialId, dish: dish.id, tastes: recipeTastes(dish.id), value: dish.baseValue, ready: canCookWith(bag, dish) }];
   });
   choices.sort((a, b) => Number(b.ready) - Number(a.ready) || b.value - a.value);
   const p = recipePage(id)!;

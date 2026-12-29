@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { CRAVING_WANT_CHANCE } from './config.ts';
+import { CRAVING_TASTE_EVERY, CRAVING_WANT_CHANCE } from './config.ts';
+import { farmBoxOf } from './farmOrders.ts';
+import { weighInTarget } from './weighIn.ts';
+import { setRecipesOn } from './recipeKnown.ts';
 import {
   activeCravings,
   cravingBoard,
@@ -9,17 +12,50 @@ import {
   CRAVING_DISHES,
   CRAVING_DRINKS,
   isCraved,
+  seasonalAlternative,
   weekIndexOf,
   weekStartMs,
 } from './cravings.ts';
 import { makeOrder } from './guests.ts';
-import { CROP_TYPES, DRINK_TYPES, FIXED_FOOD_TYPES } from './materials.ts';
+import { CROP_TYPES, DRINK_TYPES, FIXED_FOOD_TYPES, FOOD_TYPES } from './materials.ts';
 import type { MenuOffer } from './tavern.ts';
 
 const offer = (id: string, price: number): MenuOffer => ({ id: id as MenuOffer['id'], price, baseValue: price, stock: 5 });
 const at = (iso: string): number => Date.parse(iso);
 
 describe('cravings: the weekly rotation', () => {
+  it('accepts one seasonal alternative from the crop box or weekly catch without replacing the seeded pair', () => {
+    for (let i = 900; i < 924; i++) {
+      const week = i * CRAVING_TASTE_EVERY;
+      const c = cravings(week);
+      const alternative = seasonalAlternative(c);
+      const dish = FOOD_TYPES.find(f => f.id === alternative)!;
+      const targets = i % 2 === 0 ? Object.keys(farmBoxOf(week).ask) : [weighInTarget(week).id];
+      expect(targets.some(id => Object.hasOwn(dish.inputs, id))).toBe(true);
+      expect(alternative).not.toBe(c.dish);
+      const active = activeCravings(600, c.startMs);
+      expect(active).toEqual([c.drink, c.dish, alternative]);
+      expect(isCraved(dish.id, active)).toBe(true);
+      expect(activeCravings(599, c.startMs)).toEqual([]);
+      expect(seasonalAlternative(cravings(week + 1))).toBeUndefined();
+    }
+  });
+
+  it('a sweet week rewards a carrot pot without also counting a leek pot as sweet', () => {
+    setRecipesOn(true);
+    try {
+      const week = 903 * CRAVING_TASTE_EVERY;
+      const c = cravings(week);
+      expect(c.taste).toBe('sweet');
+      const active = activeCravings(600, c.startMs);
+      expect(isCraved('root_pot_carrot', active)).toBe(true);
+      expect(isCraved('root_pot_leek', active)).toBe(false);
+      expect(seasonalAlternative(c)).toBeUndefined();
+      expect(seasonalAlternative(cravings(week, { recipes: [] }), { recipes: [] })).toBeUndefined();
+    } finally {
+      setRecipesOn();
+    }
+  });
   it('weeks start on Monday 00:00 UTC', () => {
     const mon = at('2026-11-30T00:00:00Z'); // a Monday
     expect(weekIndexOf(mon)).toBe(weekIndexOf(at('2026-12-06T23:59:59Z')));

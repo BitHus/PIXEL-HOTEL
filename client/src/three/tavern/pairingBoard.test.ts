@@ -20,6 +20,13 @@ it('lists stocked pairs first and respects switches and empty stock', () => {
   expect(pairingBoard(seen, [{ id: 'root_ale', stock: 0, on: true }])[0]!.hints).toHaveLength(2);
 });
 
+it('accepts a ripened tap for a known pair and identifies a switched-off tier', () => {
+  const mug = { id: 'root_ale_aged' as const, stock: 1, on: false };
+  const dish = { id: 'potato_stew' as const, stock: 1, on: true };
+  expect(pairingBoard(seen, [dish, mug])[0]!.hints).toEqual(['Switch on Aged root ale.']);
+  expect(pairingBoard(seen, [dish, { ...mug, on: true }, { ...mug, id: 'root_ale' }])[0]!.hints).toEqual([]);
+});
+
 const roast = recordPairing({}, { drink: 'root_ale', dish: 'roasted_turnip' }, 1);
 const kitchen = { materials: { turnip: 2, potato: 1 }, at: 100, brews: [], cooks: [], tray: [] };
 

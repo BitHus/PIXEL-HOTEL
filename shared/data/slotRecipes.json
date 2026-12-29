@@ -5,6 +5,12 @@
     "fruit": {"label": "any fruit", "members": ["pepper", "berry", "pumpkin", "sunmelon"]},
     "fish": {"label": "any fish", "members": ["mudfin", "reed_minnow", "pebble_perch", "silver_dace", "pond_loach", "lantern_carp", "stripe_pike", "moss_catfish", "copper_trout"]}
   },
+  "ingredientTaste": {
+    "turnip": "hearty", "potato": "hearty", "carrot": "sweet", "onion": "sweet", "beet": "sweet", "leek": "fresh", "honey_root": "sweet",
+    "pepper": "smoky", "berry": "fresh", "pumpkin": "hearty", "sunmelon": "fresh",
+    "mudfin": "salty", "reed_minnow": "fresh", "pebble_perch": "smoky", "silver_dace": "smoky", "pond_loach": "fresh",
+    "lantern_carp": "hearty", "stripe_pike": "smoky", "moss_catfish": "hearty", "copper_trout": "fresh"
+  },
   "templates": [
     {"id": "root_pot", "family": "root", "name": "Pot of {x}", "slotQty": 2, "extra": {}, "effect": {"kind": "heal", "amount": 14}, "baseValue": 24, "rank": "common", "cookMs": 60000, "color": 4, "icon": {"shape": "bowl", "second": "oak"}},
     {"id": "root_roast", "family": "root", "name": "Roast {x}", "names": {"turnip": "Baked turnip"}, "slotQty": 1, "extra": {}, "effect": {"kind": "heal", "amount": 10}, "baseValue": 16, "rank": "common", "cookMs": 30000, "color": 3, "icon": {"shape": "plate", "second": "clay"}},
