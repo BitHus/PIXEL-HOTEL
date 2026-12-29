@@ -315,8 +315,9 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
     let conflict = false;
     if (!restored && !differentAccount && sent?.savedAt === at && readSession()?.token === s?.token) {
       conflict = true;
-      if (s?.guest && raw === String(at)) {
-        // Guest saves belong to this device alone.
+      if (raw === String(at) && (s?.guest || storage.get(CLOUD_PROOF_KEY) === null)) {
+        // Guest saves belong to this device alone. A named account without any proof: the last upload of the client before this update,
+        // sent as its page closed for that very update. Trusted as that client did, else nearly every player got a needless question.
         writeLast(at, s, proof);
         conflict = false;
       } else if (sent.fingerprint) {

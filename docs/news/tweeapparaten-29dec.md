@@ -1,0 +1,1 @@
+- 29 Dec (local). Playing on two devices is safer: one device can no longer quietly replace the newer progress of the other. If both played on, the game asks which one to keep.

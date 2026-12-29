@@ -364,6 +364,21 @@ describe('12 and 13: slow, lost and closing uploads', () => {
     w.saves.Ann = save(200, 'changed');
     expect(await c.pushIfAhead(save(300, 'later'))).toMatchObject({ action: 'behind' });
   });
+  it('a named account whose last upload went out while the page closed for the update goes on without a question', async () => {
+    const w = world();
+    const st = memoryStorage({ ...session('Ann'), [CLOUD_LASTSYNC_KEY]: '100', [CLOUD_LASTSYNC_USER_KEY]: 'ann', [CLOUD_SENT_KEY]: '200' });
+    w.saves.Ann = save(200, 'stored, answer never read');
+    const c = createCloudSave(cfg, st, w.fetch);
+    expect(await c.checkCloud(210)).toMatchObject({ action: 'none' });
+    expect(await c.pushIfAhead(save(300, 'later'))).toMatchObject({ action: 'uploaded' });
+    // The upload did not land and a phone played on: still a question.
+    const st2 = memoryStorage({ ...session('Ann'), [CLOUD_LASTSYNC_KEY]: '100', [CLOUD_LASTSYNC_USER_KEY]: 'ann', [CLOUD_SENT_KEY]: '200' });
+    w.saves.Ann = save(250, 'phone');
+    const d = createCloudSave(cfg, st2, w.fetch);
+    expect(await d.checkCloud(210)).toMatchObject({ action: 'conflict' });
+    expect(await d.pushIfAhead(save(300, 'pc'))).toMatchObject({ action: 'behind' });
+    expect(tagOf(w.saves.Ann)).toBe('phone');
+  });
   it('715: a guest upload with a lost reply leaves the timestamp the previous client reads', async () => {
     const w = world();
     const st = memoryStorage({ [CLOUD_SESSION_KEY]: JSON.stringify({ token: 'G', username: '', guest: true }) });
