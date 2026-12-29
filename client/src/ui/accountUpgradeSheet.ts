@@ -8,6 +8,7 @@ import { UPGRADE_TEXT, upgradeNext, upgradeSends, upgradeStart, type UpgradeEven
 import { PRIVACY_URL } from './deleteAccountFlow.ts';
 import { newTabLink } from './deleteAccountSheet.ts';
 import { el, textButton } from './dom.ts';
+import { sheetShade } from './sheetShade.ts';
 
 export interface UpgradeSheetDeps {
   mode: UpgradeMode;
@@ -139,10 +140,8 @@ export function askUpgrade(parent: HTMLElement, d: UpgradeSheetDeps): Promise<{ 
 
     box.append(title, body, message, buttons);
     shade.append(box);
-    shade.addEventListener('pointerdown', (e) => {
-      if (e.target === shade) cancel();
-    });
     parent.append(shade);
+    sheetShade(shade, () => cancel());
     open = cancel;
     window.addEventListener('keydown', onKey, true);
     draw();
