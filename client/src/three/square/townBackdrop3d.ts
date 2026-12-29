@@ -182,21 +182,9 @@ function sideTemplate(side: BackdropSide, w: number, h: number, exits: readonly 
         const c = (i: number, k: number): number => k * (1 - hash2(n * 4 + i, s, 8) * 0.18);
         painted(poly(t, tint((n + (s > 0 ? 1 : 0)) % 2 ? 'steel' : 'silver', 0.18, snow), [[x - c(0, a), 0.03, f - c(1, b)], [x + c(2, a), 0.03, f - c(3, b)], [x + c(1, a), 0.03, f + c(2, b)], [x - c(3, a), 0.03, f + c(0, b)]], [0, 1, 0]), 'stone');
       }
-    const z = -1.3 - castle.deep;
-    painted(boxFaces(t, castle.x1 - castle.x0, 2.6, 0.9, tint('steel', 0.12, snow), mid, 0, z, [4, 5]), 'stone');
-    boxFaces(t, castle.x1 - castle.x0 + 0.2, 0.14, 1.1, tint('silver', 0.12, snow), mid, 2.6, z, [2, 4, 5]);
-    // Merlons along the top, the keep gate (dark arch + oak doors) at the end of the path, a banner either side of it.
-    for (let x = castle.x0 + 1.2; x < castle.x1 - 1; x += 3) boxFaces(t, 1, 0.5, 0.9, tint('steel', 0.1, snow), x, 2.74, z, [0, 1, 2, 4]);
-    plate(t, 2.6, 2, tint('ink', 0.1, snow), mid, 0, z + 0.46);
-    painted(plate(t, 2.2, 1.7, tint('walnut', 0.1, snow), mid, 0, z + 0.52), 'planks');
-    for (const s of [-1, 1]) plate(t, 0.7, 1.4, tint('crimson', 0.1, snow), mid + s * 2.4, 1.1, z + 0.5);
-    for (const x of [castle.x0, castle.x1]) painted(boxFaces(t, 0.9, 2.2, castle.deep, tint('steel', 0.08, snow), x, 0, -1.3 - castle.deep / 2, [0, 1, 2]), 'stone');
-    for (const x of [castle.x0, mid - 12, mid + 12, castle.x1]) {
-      painted(tube(t, 1.25, 1.35, 3.8, tint('steel', 0.14, snow), x, 0, z, 6), 'stone');
-      painted(tube(t, 0.01, 1.5, 2.2, tint(snow ? 'white' : 'plum', 0.14, snow), x, 3.8, z, 6), snow ? 'snow' : 'tiles');
-    }
+    // The outer curtain round this yard stands in the castle's own mesh (townWall3d.ts outerCurtain).
     // The halls are the town's own houses (timber frame, roof edge, snow cap), 25 Dec: they stood there as bare boxes with a door.
-    const halls: [number, number, number, number][] = [[6, 9, 7, 3], [15, 11, 5, 3], [w - 7, 9, 7, 3], [w - 16, 11, 5, 3], [3, 4, 4, 3], [w - 3, 4, 4, 3]];
+    const halls: [number, number, number, number][] = [[6, 9, 7, 3], [15, 11, 5, 3], [w - 7, 9, 7, 3], [w - 16, 11, 5, 3]]; // 29 DEC: the two right behind the wall towers are gone (they drowned the wall's outline)
     halls.forEach(([x, v, hw, hd], i) => {
       const b: TownBuilding = {
         typeId: `town_h_${hw}x${hd}`, col: Math.round(x - hw / 2), row: Math.round(-1.3 - v - hd / 2), w: hw, d: hd, floors: 1, front: 'down',

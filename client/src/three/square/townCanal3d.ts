@@ -100,27 +100,9 @@ export function canalBridges(p: THREE.Object3D, snow = false): void {
   }
 }
 
-/** TM9: the WATER GATE where the canal comes in under the castle wall (wall face at z = 0, top at wallH): a dark arch with voussoirs,
- * buttresses and a half-raised iron grille; and the low arch where it leaves under the south wall. */
-export function canalGates(p: THREE.Object3D, wallH: number, snow = false): void {
-  const canal = TOWN.canal;
-  if (!canal?.gate) return;
-  const cx = canal.gate.col + canal.w / 2;
-  const half = canal.w / 2 - 0.12;
-  const top = Math.min(1.35, wallH - 1.2);
-  plate(p, half * 2, top, 'outline', cx, 0, -0.02);
-  plate(p, half * 2 - 0.5, 0.2, 'outline', cx, top, -0.02);
-  for (let k = 0; k <= 6; k++) {
-    const a = (Math.PI * k) / 6;
-    box(p, 0.42, 0.28, 0.16, k % 2 ? 'silver' : 'steel', cx + Math.cos(a) * (half + 0.12), top - 0.1 + Math.sin(a) * 0.46, 0.03, 0);
-  }
-  for (const s of [-1, 1]) {
-    box(p, 0.4, top + 0.1, 0.4, 'steel', cx + s * (half + 0.34), 0, 0.14, 0);
-    box(p, 0.48, 0.1, 0.48, snow ? 'white' : 'silver', cx + s * (half + 0.34), top + 0.1, 0.14, 0);
-  }
-  // The grille, half raised: bars and two cross pieces.
-  for (let i = 0; i < 6; i++) plate(p, 0.05, 0.62, 'night', cx - half + 0.2 + (i * (half * 2 - 0.4)) / 5, top - 0.5, 0.0);
-  for (const y of [top - 0.44, top - 0.14]) plate(p, half * 2 - 0.2, 0.05, 'night', cx, y, 0.002);
+/** TM9: the low arch where the canal leaves under the south wall (where it comes in, the castle's water gate stands: townWall3d.ts). */
+export function canalGates(p: THREE.Object3D): void {
+  if (!TOWN.canal?.gate) return;
   // Where it leaves: the bed's last row, a low arch in the south wall's inner face.
   const out = [...canalCells()].map((k) => k.split(',').map(Number) as [number, number]).filter(([, r]) => r === SQUARE_H - 1);
   if (out.length > 0) {

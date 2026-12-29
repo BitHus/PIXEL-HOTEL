@@ -39,16 +39,17 @@ import { frustumOf, LONG, OUTSKIRTS, splitTown, TOWN_COLS } from './squareQuadra
 import { BoxCull, setTownCull } from './squareCull.ts';
 
 /** SQ3: the static meshes the tight box cull may hide (names set below and in townBackdrop3d.ts). */
-const TIGHT_CULL = /^town-(q\d|block-|back-|scape-|ring-)/;
+const TIGHT_CULL = /^town-(q\d|block-|back-|scape-|ring-|north-stone)/;
 import { BACK_NORTH_LIGHTS, buildTownBackdrop, townLandGeometry } from './townBackdrop3d.ts';
 import { buildOuterRing, ringOn } from './outerRing3d.ts';
-import { buildTownWall } from './townWall3d.ts';
+import { buildNorthWall, buildTownWall, type WallPlan } from './townWall3d.ts';
+import { CastleKit } from './castleKit3d.ts';
 import { smithChimney } from './stallMarks.ts';
 import { createTownSmoke } from './townSmoke3d.ts';
 import { createTownWater } from './townWater3d.ts';
 import { townDarkNow } from './townNight3d.ts';
 import { buildFountain, plazaBench } from './fountain3d.ts';
-import { buildCastleFront, castleFires, castleWallGaps, roundTower, WING } from './castleFront3d.ts';
+import { buildCastleFront, castleFires, castleWallGaps, WING } from './castleFront3d.ts';
 import { arrowBoard, lanternPost, tileRoof, timberPost, WOOD, WOOD_LIGHT } from './streetPieces3d.ts';
 import { cone, tube } from './townPieces3d.ts';
 import { bakeTodayBoard, TODAY_BOARD_LAMP } from './squareBoard3d.ts';
@@ -292,14 +293,17 @@ export function buildSquareWorld(room: Room): World {
   const sideExits = TOWN.exits.filter((x) => x.dir === 'left' || x.dir === 'right').map((x) => ({ dir: x.dir as 'left' | 'right', row: x.row }));
   if (tapGate) sideExits.push({ dir: 'right', row: (tapGate.r0 + tapGate.r1 + 1) / 2 }); // W1b: the east wall opens behind the Tappoort
   const outCells = [...canalCells()].map((k) => k.split(',').map(Number) as [number, number]).filter(([, r]) => r === h - 1).map(([c]) => c);
-  const wallMesh = buildTownWall(t, {
+  // 29 DEC: the castle and its curtain stand in the castle's own stones (castleKit3d.ts), five meshes that are each culled alone (measured: the fewest triangles per window for the same number of draw calls); the low wall is another.
+  const canalGate = TOWN.canal?.gate ? ([TOWN.canal.gate.col + TOWN.canal.w / 2, TOWN.canal.w / 2 - 0.12] as const) : null;
+  const wallPlan: WallPlan = {
     w, h, northH: WALL_H, northGaps: castleWallGaps(front), sideExits, archL: SQUARE_ARCH_COL - 1, archR: SQUARE_ARCH_COL + 1,
-    canalOut: outCells.length > 0 ? [Math.min(...outCells), Math.max(...outCells) + 1] : null, snow: snowy,
-  });
-  buildCastleFront(t, front);
-  // Towers at the two ends of the castle wall.
-  roundTower(t, -1.6, -0.6, 1.3, 4.6, 2.9, 'crimson', snowy);
-  roundTower(t, w + 1.6, -0.6, 1.3, 4.6, 2.9, 'crimson', snowy);
+    canalOut: outCells.length > 0 ? [Math.min(...outCells), Math.max(...outCells) + 1] : null,
+    waterGate: canalGate, wallTowers: [5.5, w - 8.5], snow: snowy,
+  };
+  const wallMesh = buildTownWall(t, wallPlan);
+  const stones = { west: new CastleKit(snowy), gate: new CastleKit(snowy), east: new CastleKit(snowy), keep: new CastleKit(snowy), outer: new CastleKit(snowy) };
+  buildNorthWall(t, stones, wallPlan);
+  buildCastleFront(t, stones.gate, stones.keep, front);
   // The arrow-board posts at the side roads (roads for later).
   for (const e of TOWN.exits.filter((x) => x.dir === 'left' || x.dir === 'right')) {
     const gap0 = e.row - 1.4;
@@ -311,7 +315,7 @@ export function buildSquareWorld(room: Room): World {
   // mount; the street props and washing lines of the data (townCanal3d.ts, townProps3d.ts). All baked with the town.
   canalBed(t, snowy);
   canalBridges(t, snowy);
-  canalGates(t, WALL_H, snowy);
+  canalGates(t);
   canalPosts(t);
   wheelMount(t);
   const props = big ? tapProps(TOWN.props) : TOWN.props;
@@ -360,7 +364,9 @@ export function buildSquareWorld(room: Room): World {
   const ring = ringOn() ? buildOuterRing(w, h, snowy) : null;
   for (const m of buildTownBackdrop(w, h, TOWN.exits, snowy, ring !== null)) group.add(m);
   if (ring) for (const m of ring.meshes) group.add(m);
-  group.add(wallMesh);
+  group.add(wallMesh, stones.west.mesh('town-north-stone-west', true), stones.gate.mesh('town-north-stone-gate', true), stones.east.mesh('town-north-stone-east', true));
+  const behind = [stones.keep.mesh('town-north-stone-keep', true), stones.outer.mesh('town-north-stone-outer', true)];
+  group.add(...behind);
   // TM7 REAL HOUSES (townHouses3d.ts): every BLOCK of houses is ONE baked mesh with its own material, culled on its own, and it fades
   // when one of its houses hides the avatar (townFade3d.ts). Lit windows go to the town's one glow mesh.
   // W1b: the big world's gate house is shorter; its look is made from its own (shorter) footprint.
@@ -523,6 +529,7 @@ export function buildSquareWorld(room: Room): World {
       camera.updateMatrixWorld();
       boxCull.apply(frustumOf(camera));
       ring?.afterCull();
+      if (sink < 0.6) for (const m of behind) m.visible = false; // sunk below the ground: nothing of it is left to draw
     },
     cutaway(camX: number, camZ: number, dt: number) {
       const len = Math.hypot(camX, camZ) || 1;

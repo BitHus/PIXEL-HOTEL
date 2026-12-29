@@ -153,6 +153,7 @@ describe('castle square triangle budget', () => {
         if (only && !only.has(`${c},${r}`)) continue;
         for (const yaw of YAWS) {
           const cam = windowCamera({ x: c + 0.5, z: r + 0.5 }, yaw, zoom, aspect);
+          b.cutaway(Math.sin(yaw), Math.cos(yaw), 5); // as the game does each frame: the castle side stands or is sunk
           b.cull(cam);
           for (const m of meshes) (m.userData.look as ((c: THREE.Camera) => void) | undefined)?.(cam); // the animals' herd picks its skins per camera
           const f = frustumOf(cam);

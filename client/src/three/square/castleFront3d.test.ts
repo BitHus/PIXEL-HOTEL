@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { BUILD_CELL, onSquareHotelDoor, SQUARE_HOTEL_DOOR, squareGrid, squareHotelArrival, squarePath, squareScene, squareArrival, TOWN } from '@pixel-hotel/shared';
 import { bakeParts, freeTemplate } from './squareBake.ts';
+import { CastleKit } from './castleKit3d.ts';
 import { buildCastleFront, castleBraziers, castleWallGaps, DRUM, WING, type CastleFrontAt } from './castleFront3d.ts';
 
 const gateCol = TOWN.exits.find((e) => e.id === 'north')!.col;
@@ -11,12 +12,15 @@ const at: CastleFrontAt = { gateX: gateCol, doorX: SQUARE_HOTEL_DOOR.col + SQUAR
 
 function build(a: CastleFrontAt): { tris: number; glowTris: number; box: THREE.Box3 } {
   const t = new THREE.Group();
-  buildCastleFront(t, a);
+  const k = new CastleKit();
+  buildCastleFront(t, k, k, a);
   t.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(t);
+  const stone = k.mesh('stone', true);
+  box.expandByObject(stone);
   const b = bakeParts(t);
   freeTemplate(t);
-  const tris = b.solid.reduce((n, p) => n + p.geo.getAttribute('position').count / 3, 0);
+  const tris = b.solid.reduce((n, p) => n + p.geo.getAttribute('position').count / 3, 0) + k.triangles;
   const glowTris = b.glow ? b.glow.getAttribute('position').count / 3 : 0;
   return { tris, glowTris, box };
 }
@@ -29,7 +33,10 @@ describe('SQ4 castle front', () => {
     // the Baker's house it replaced paid for most of it: squareTris.test.ts). SQ6 ALL SIDES (owner 7 Dec): the finished backs and sides
     // and the castle yard add about 780 (keep back 396, gatehouse back 120, wing back 104, yard 154, tower slits): 1,894 + 210 measured.
     // They bake into the OUTSKIRTS mesh (no shadow, no extra draw call).
-    expect(b.tris + b.glowTris).toBeLessThan(2_300);
+    // 29 DEC (owner: the castle must reach the level of the new houses): the castle kit (castleKit3d.ts) brings real windows, arches, merlons and stepped
+    // roofs: 4.3k. The square's own caps did not move (squareTris.test.ts): two yard halls behind the wall went, and keep and gate are
+    // culled alone (the keep is not drawn at all while the castle is sunk).
+    expect(b.tris + b.glowTris).toBeLessThan(4_500);
     expect(b.glowTris).toBeGreaterThan(20); // lit windows, braziers, the warm door, lanterns
   });
 

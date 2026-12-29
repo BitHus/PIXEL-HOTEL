@@ -3,7 +3,8 @@
 // (they are drawn in every camera window).
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { buildTownWall, LOW, type WallPlan } from './townWall3d.ts';
+import { buildNorthWall, buildTownWall, LOW, type WallPlan } from './townWall3d.ts';
+import { CastleKit, TILE } from './castleKit3d.ts';
 
 const ctx = new Proxy({}, { get: () => () => {}, set: () => true });
 (globalThis as { document?: unknown }).document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => ctx, style: {} }) };
@@ -11,7 +12,7 @@ const ctx = new Proxy({}, { get: () => () => {}, set: () => true });
 const W = 48;
 const H = 36;
 const plan = (snow: boolean): WallPlan => ({
-  w: W, h: H, northH: 3, northGaps: [[20, 28]], sideExits: [{ dir: 'left', row: 22 }, { dir: 'right', row: 15 }], archL: 23, archR: 25, canalOut: [6, 8], snow,
+  w: W, h: H, northH: 3, northGaps: [[20, 28]], sideExits: [{ dir: 'left', row: 22 }, { dir: 'right', row: 15 }], archL: 23, archR: 25, canalOut: [6, 8], waterGate: [10, 0.88], wallTowers: [5.5, 39.5], snow,
 });
 
 /** How far a box reaches into the town rectangle (0 = it stays outside). */
@@ -44,6 +45,35 @@ describe('town wall', () => {
       expect(tris).toBeLessThan(700);
     });
   }
+
+  it('the castle side stays behind the town\'s edge, only the water gate\'s arch and the crowns over every head reach out', () => {
+    const t = new THREE.Group();
+    const k = new CastleKit();
+    buildNorthWall(t, { west: k, east: k, outer: k }, plan(false));
+    const pos = k.geometry().getAttribute('position');
+    for (let i = 0; i < pos.count; i++) {
+      const [x, y, z] = [pos.getX(i), pos.getY(i), pos.getZ(i)];
+      if (x < 0 || x > W || y >= 1.7) continue; // a cloth's hem hangs at 1.9 and up, over every head
+      const atWater = Math.abs(x - 10) < 1.35; // the arch stands over the canal: nobody walks there
+      expect(z, `${x.toFixed(2)},${y.toFixed(2)}`).toBeLessThanOrEqual(atWater ? 0.35 : 0.75 * Number(x < 0.9 || x > W - 0.9)); // the end towers' round foot in the corners, as before
+    }
+    expect(k.triangles).toBeLessThan(3_600);
+  });
+
+  it('a stone course runs on from the wall into the towers: every upright ashlar face counts its rows from the ground', () => {
+    const k = new CastleKit();
+    buildNorthWall(new THREE.Group(), { west: k, east: k, outer: k }, plan(false));
+    const g = k.geometry();
+    const [pos, nor, surf] = [g.getAttribute('position'), g.getAttribute('normal'), g.getAttribute('surf')];
+    let n = 0;
+    for (let i = 0; i < pos.count; i++) {
+      if (surf.getZ(i) !== 1 || Math.abs(nor.getY(i)) > 0.05) continue;
+      const off = (((surf.getY(i) - pos.getY(i)) % TILE) + TILE) % TILE;
+      expect(Math.min(off, TILE - off)).toBeLessThan(0.05);
+      n++;
+    }
+    expect(n).toBeGreaterThan(500);
+  });
 
   it('is low on the three village sides: you look over it', () => {
     const t = new THREE.Group();
