@@ -4,8 +4,10 @@
 // O1 (14 Dec): askLoadCloud = the one-tap card when ONLY the cloud moved on ('You played on another device. Load that save?').
 
 import { newestSide, summaryLines, type SaveSummary } from '@pixel-hotel/shared';
+import './accountSheets.css';
 import { saveTime } from './accountText.ts';
 import { el, textButton } from './dom.ts';
+import { sheetShade } from './sheetShade.ts';
 
 export type ConflictChoice = 'local' | 'cloud' | null;
 
@@ -24,8 +26,8 @@ let open: ((c: ConflictChoice) => void) | null = null;
 function modal(parent: HTMLElement, build: (box: HTMLElement, finish: (c: ConflictChoice) => void) => HTMLElement): Promise<ConflictChoice> {
   open?.(null);
   return new Promise((resolve) => {
-    const shade = el('div', 'confirm-shade');
-    const box = el('div', 'ui-panel confirm-panel conflict-panel');
+    const shade = el('div', 'confirm-shade account-shade');
+    const box = el('div', 'ui-panel confirm-panel account-sheet conflict-panel');
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-modal', 'true');
     const finish = (c: ConflictChoice): void => {
@@ -42,11 +44,14 @@ function modal(parent: HTMLElement, build: (box: HTMLElement, finish: (c: Confli
       finish(null);
     };
     const focus = build(box, finish);
+    // Title, then what is asked (scrolls on a small phone), then the buttons (always in sight).
+    const body = el('div', 'sheet-body');
+    const [title, ...rest] = [...box.children];
+    body.append(...rest.slice(0, -1));
+    title?.after(body);
     shade.appendChild(box);
-    shade.addEventListener('pointerdown', (e) => {
-      if (e.target === shade) finish(null);
-    });
     parent.appendChild(shade);
+    sheetShade(shade, () => finish(null));
     open = finish;
     window.addEventListener('keydown', onKey, true);
     focus.focus();

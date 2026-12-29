@@ -1,18 +1,38 @@
 /* DELETE ACCOUNT sheet (ui/deleteAccountSheet.ts) and the HOUSE RULES card (ui/houseRulesCard.ts): small Lantern Dark dialogs in the
-   confirm-shade. Touch targets 44 px, the game font everywhere, long text scrolls inside the panel on a small phone. */
+   confirm-shade. Touch targets 44 px, the game font everywhere. ON A SMALL PHONE only .sheet-body scrolls; the title and the buttons always
+   stay in sight. The sheet itself must not scroll: woodwork.css keeps every #ui .confirm-panel 'overflow: visible' for the beam on top,
+   which beat the old overflow here and left "I agree" below the screen (owner, 29 Dec). --covered-*: the keyboard (ui/sheetShade.ts). */
 .confirm-shade.account-shade {
   position: fixed;
   z-index: 40; /* above the one Menu popup (30) */
-  padding: 12px;
+  padding: calc(30px + var(--covered-top, 0px)) 12px calc(12px + var(--covered-bottom, 0px)); /* 30: the beam */
   box-sizing: border-box;
+  grid-template-rows: minmax(0, 1fr);
 }
 .account-sheet.confirm-panel {
   width: min(380px, calc(100vw - 24px));
-  max-height: calc(100dvh - 24px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  max-height: 100%;
   padding: 8px 10px 10px;
   font-family: var(--font);
+}
+.account-sheet > .sheet-form {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 0;
+}
+.account-sheet .sheet-body {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+  padding: 0 3px 4px; /* a focus ring or outline is not cut */
+}
+.account-sheet .sheet-message,
+.account-sheet .sheet-buttons {
+  flex: none;
 }
 .account-sheet .panel-title {
   margin-right: 0;
@@ -50,6 +70,7 @@
   min-height: 44px;
   margin-top: 4px;
   font-family: var(--font);
+  scroll-margin: 4px;
 }
 .account-sheet .sheet-message {
   min-height: 1.35em;
