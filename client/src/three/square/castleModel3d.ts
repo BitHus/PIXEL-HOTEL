@@ -5,30 +5,39 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { retryDownload } from '../models/retryDownload.ts';
-import { painted } from '../nature/paint3d.ts';
+import { cutShadow, painted } from '../nature/paint3d.ts';
 import { CASTLE, ring } from './buildingParts3d.ts';
 import { dropNorthBacks } from './northBacks.ts';
 import { bakedNorth, bakeParts, freeTemplate, joinBaked } from './squareBake.ts';
 import { shell } from './townPieces3d.ts';
 
 /** The pieces in the file. */
-export const CASTLE_PIECES = ['poort', 'burcht', 'toren', 'toren_ver', 'muur_west', 'muur_oost', 'muur_achter', 'voet'] as const;
+export const CASTLE_PIECES = ['poort', 'burcht', 'toren', 'toren_ver', 'muur_west', 'muur_oost', 'muur_achter', 'voet', 'poort_ver', 'burcht_ver'] as const;
 export type CastlePiece = (typeof CASTLE_PIECES)[number];
 export interface CastleFile { geo: Record<CastlePiece, THREE.BufferGeometry>; map: THREE.Texture | null }
 
 interface Place { piece: CastlePiece; x: number; z: number; k?: number; turn?: number }
+const WEST: readonly Place[] = [{ piece: 'muur_west', x: 0, z: -0.5 }, { piece: 'toren', x: -1.6, z: -0.6 }];
 /** The meshes and what stands in each. The walls carry their own x (the file is made for the 48-wide town with its gate at 24). */
 export const CASTLE_PLACES: Readonly<Record<string, readonly Place[]>> = {
-  'castle-west': [{ piece: 'muur_west', x: 0, z: -0.5 }, { piece: 'toren', x: -1.6, z: -0.6 }],
-  'castle-gate': [{ piece: 'poort', x: 24, z: -0.35 }],
+  'castle-gate-west': [{ piece: 'poort', x: 24, z: -0.35 }, ...WEST],
   'castle-east': [{ piece: 'muur_oost', x: 0, z: -0.5 }, { piece: 'toren', x: 49.6, z: -0.6, turn: 0.8 }],
-  'castle-keep': [{ piece: 'burcht', x: 24.77, z: -6.9 }, { piece: 'toren', x: 19.5, z: -9.1, k: 1.12, turn: 0.4 }],
-  'castle-far': [{ piece: 'muur_achter', x: 0, z: -16.3 }, ...[-4, 12, 36, 52].map((x) => ({ piece: 'toren_ver', x, z: -16.3 }) as const)],
+  'castle-keep': [{ piece: 'burcht', x: 24.77, z: -6.9 }, { piece: 'toren_ver', x: 19.5, z: -9.1, k: 1.29, turn: 0.4 }],
+  'castle-far-west': [-4, 12].map((x) => ({ piece: 'toren_ver', x, z: -16.3 })),
+  'castle-far-east': [{ piece: 'muur_achter', x: 0, z: -16.3 }, ...[36, 52].map((x) => ({ piece: 'toren_ver', x, z: -16.3 }) as const)],
 };
+/** The gate and the keep have a light twin (ONE mesh for both) for a phone that is zoomed out: there a window is a few pixels wide. */
+const TWIN: readonly Place[] = [{ piece: 'poort_ver', x: 24, z: -0.35 }, ...WEST, { piece: 'burcht_ver', x: 24.77, z: -6.9 }, { piece: 'toren_ver', x: 19.5, z: -9.1, k: 1.29, turn: 0.4 }];
+const TWIN_OF = ['castle-gate-west', 'castle-keep'];
+/** An upright screen below this zoom (play is 1) draws the twin; it goes again a little above it, so a pinch at the edge does not flicker. */
+const TWIN_ZOOM = 0.76;
 /** What is left standing while the castle is sunk: the low whole wall with the round feet of the towers. */
 const FOOT: Place = { piece: 'voet', x: 0, z: -0.5 };
 /** Only what stands at the town throws a shadow: the keep's would fall behind the wall, away from the town. */
-const CASTS = new Set(['castle-west', 'castle-gate', 'castle-east']);
+const CASTS = new Set(['castle-gate-west', 'castle-east']);
+/** What a lit pane burns at by day and at night (the picture is bright orange by itself already). */
+const PANE_DAY = 0.22;
+const PANE_NIGHT = 0.9;
 /** Over the top of the highest roof (the keep's tower, 11.8). */
 export const CASTLE_TOP = 12.6;
 
@@ -42,18 +51,33 @@ function join(file: CastleFile, places: readonly Place[]): THREE.BufferGeometry 
   return g;
 }
 
+/** The height the castle is cut at now, and how bright its panes burn: one castle stands at a time, so its materials live as long as the page. */
+const fall = { value: 99 };
+const panes = { value: PANE_DAY };
+const shadow = cutShadow('vCutP.y > uCut', 'castle', fall);
+const kept = new Map<string, [THREE.MeshStandardMaterial, THREE.MeshStandardMaterial]>();
+/** The sinking walls' material and the foot's. */
+function castleMaterials(map: THREE.Texture | null, snow: THREE.Color | null): [THREE.MeshStandardMaterial, THREE.MeshStandardMaterial] {
+  const key = `${snow ? 1 : 0}`;
+  let m = kept.get(key);
+  if (!m) kept.set(key, (m = [castleMaterial(map, fall, snow), castleMaterial(map, { value: 99 }, snow)]));
+  return m;
+}
+
 /** The castle's material. `fall` = the height it is cut at now. Panes: the orange of a lit window burns by itself, as the houses' windows do. Snow lies on
  * every face that looks up; the edges of the rows of slate stay bare and show through a little. */
-function castleMaterial(map: THREE.Texture | null, fall: { value: number }, snow: boolean): THREE.MeshStandardMaterial {
+function castleMaterial(map: THREE.Texture | null, fall: { value: number }, snow: THREE.Color | null): THREE.MeshStandardMaterial {
   // Both sides: the backs are left out (northBacks.ts), so at the edge of the turn you meet the inside of the front wall, not a hole.
   const m = new THREE.MeshStandardMaterial({ map, roughness: 0.9, metalness: 0, side: THREE.DoubleSide });
   m.onBeforeCompile = (s) => {
     s.uniforms.uFall = fall;
+    s.uniforms.uPane = panes;
+    s.uniforms.uSnow = { value: snow ?? new THREE.Color() };
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vCasP;\nvarying vec3 vCasN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCasP = (modelMatrix * vec4(position, 1.0)).xyz;\nvCasN = mat3(modelMatrix) * normal;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vCasP;\nvarying vec3 vCasN;\nuniform float uFall;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vCasP;\nvarying vec3 vCasN;\nuniform float uFall;\nuniform float uPane;\nuniform vec3 uSnow;')
       .replace('#include <map_fragment>', `#include <map_fragment>
         if (vCasP.y > uFall) discard;
         vec3 casC = diffuseColor.rgb;
@@ -62,10 +86,10 @@ function castleMaterial(map: THREE.Texture | null, fall: { value: number }, snow
           vec3 face = normalize(cross(dFdx(vCasP), dFdy(vCasP))); // the face's own slope: the file's normals are rounded over the rows of slate
           float up = abs(face.y);
           float lie = smoothstep(0.3, 0.38, up) * step(0.0, normalize(vCasN).y + 0.35) * (1.0 - casPane);
-          float ribs = 0.86 + 0.3 * clamp(dot(casC, vec3(0.33)) * 3.0, 0.0, 0.46);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.66, 0.73, 0.82) * ribs, lie * 0.94);
+          float ribs = 0.88 + 0.26 * clamp(dot(casC, vec3(0.33)) * 3.0, 0.0, 0.46);
+          diffuseColor.rgb = mix(diffuseColor.rgb, uSnow * ribs, lie * 0.94);
         }` : ''}`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += casC * casPane * 0.85;');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += casC * casPane * uPane;');
   };
   m.customProgramCacheKey = () => `castle1:${snow ? 1 : 0}`;
   return m;
@@ -99,49 +123,83 @@ function standIn(gateX: number, w: number): THREE.Mesh | null {
 export interface CastleModel {
   /** The file is in: the real castle steps in for the plain one. */
   arrive(file: CastleFile): void;
+  /** The same, one mesh per frame: on a weak phone the whole castle at once would be a hitch. */
+  arriveSlowly(file: CastleFile): Promise<void>;
+  /** How dark the town is (0 day .. 1 night; null = no clock): the panes burn low by day, as every window here does. */
+  light(dark: number | null): void;
   /** How far the castle side has sunk (1 = whole, 0 = down to its foot). */
   sink(whole: number): void;
   /** After the box cull of this frame: what has sunk away is not drawn at all. */
-  afterCull(): void;
+  afterCull(camera?: THREE.Camera): void;
 }
 
-export function buildCastleModel(group: THREE.Group, at: { gateX: number; w: number; snow: boolean }, cull: (o: THREE.Object3D) => void): CastleModel {
+export function buildCastleModel(group: THREE.Group, at: { gateX: number; w: number; snow: THREE.Color | null }, cull: (o: THREE.Object3D) => void): CastleModel {
   const plain = standIn(at.gateX, at.w);
   if (plain) group.add(plain);
-  const fall = { value: 99 };
+  fall.value = 99;
   const parts: THREE.Mesh[] = [];
+  let twin: THREE.Mesh | null = null;
+  let small = false;
   let foot: THREE.Mesh | null = null;
   let whole = 1;
   let here = false;
-  return {
+  /** Builds the castle mesh by mesh (each still hidden), then swaps it for the plain one in one go. */
+  function* steps(file: CastleFile): Generator<void> {
+    if (here) return;
+    here = true;
+    const [cut, whole99] = castleMaterials(file.map, at.snow);
+    const made: THREE.Mesh[] = [];
+    const add = (name: string, geo: THREE.BufferGeometry, m: THREE.Material, casts = CASTS.has(name)): THREE.Mesh => {
+      const mesh = new THREE.Mesh(geo, m);
+      mesh.name = name;
+      mesh.castShadow = casts;
+      mesh.receiveShadow = true;
+      if (m === cut) mesh.customDepthMaterial = shadow;
+      made.push(mesh);
+      return mesh;
+    };
+    for (const [name, places] of Object.entries(CASTLE_PLACES)) {
+      parts.push(add(name, join(file, places), cut));
+      yield;
+    }
+    twin = add('castle-small', join(file, TWIN), cut, true);
+    yield;
+    foot = add('castle-foot', join(file, [FOOT]), whole99);
+    plain?.removeFromParent();
+    plain?.geometry.dispose();
+    for (const m of made) {
+      group.add(m);
+      cull(m);
+    }
+    model.afterCull();
+  }
+  const model: CastleModel = {
     arrive(file) {
-      if (here) return;
-      here = true;
-      plain?.removeFromParent();
-      plain?.geometry.dispose();
-      const cut = castleMaterial(file.map, fall, at.snow);
-      const add = (name: string, geo: THREE.BufferGeometry, m: THREE.Material): THREE.Mesh => {
-        const mesh = new THREE.Mesh(geo, m);
-        mesh.name = name;
-        mesh.castShadow = CASTS.has(name);
-        mesh.receiveShadow = true;
-        group.add(mesh);
-        cull(mesh);
-        return mesh;
-      };
-      for (const [name, places] of Object.entries(CASTLE_PLACES)) parts.push(add(name, join(file, places), cut));
-      foot = add('castle-foot', join(file, [FOOT]), castleMaterial(file.map, { value: 99 }, at.snow));
-      this.afterCull();
+      for (const _ of steps(file));
+    },
+    async arriveSlowly(file) {
+      for (const _ of steps(file)) await new Promise((r) => requestAnimationFrame(r));
+    },
+    light(dark) {
+      panes.value = PANE_DAY + (PANE_NIGHT - PANE_DAY) * (dark ?? 0);
     },
     sink(k) {
       whole = k;
       fall.value = k >= 1 ? 99 : k * CASTLE_TOP;
     },
-    afterCull() {
+    afterCull(camera) {
+      const c = camera as THREE.OrthographicCamera | undefined;
+      if (c?.isOrthographicCamera) small = c.right < c.top && c.zoom < TWIN_ZOOM * (small ? 1.06 : 1);
+      if (twin) {
+        const near = parts.filter((m) => TWIN_OF.includes(m.name));
+        twin.visible = small && whole >= 0.02 && near.some((m) => m.visible);
+        if (small) for (const m of near) m.visible = false;
+      }
       if (whole < 0.02) for (const m of parts) m.visible = false;
       if (foot && whole >= 1) foot.visible = false; // it stands inside the walls: nobody can see it
     },
   };
+  return model;
 }
 
 // ---- The file ----------------------------------------------------------------------------------------------------------------------------

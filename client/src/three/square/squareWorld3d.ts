@@ -23,7 +23,7 @@ import {
 import { box, cyl, hex, mat, reducedMotion, U } from '../kit.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
 import type { World } from '../world.ts';
-import { natureMaterial, painted, setNearCut } from '../nature/paint3d.ts';
+import { natureCutShadow, natureMaterial, painted, setNearCut } from '../nature/paint3d.ts';
 import { bakeHide, bakeParts, bakedGlow, bakedNorth, bakedPlain, bakedSolid, freeTemplate, joinBaked } from './squareBake.ts';
 import { dressSquare, squareFestival } from './squareFestival3d.ts';
 import { houseBounds, houseFacade, plate, sailsPose, townChimneys } from './townHouses3d.ts';
@@ -46,7 +46,7 @@ import { buildTownWall } from './townWall3d.ts';
 import { smithChimney } from './stallMarks.ts';
 import { createTownSmoke } from './townSmoke3d.ts';
 import { createTownWater } from './townWater3d.ts';
-import { townDarkNow } from './townNight3d.ts';
+import { TORCH_SINK, townDarkNow } from './townNight3d.ts';
 import { buildFountain, plazaBench } from './fountain3d.ts';
 import { buildCastleFront, castleFires, WING } from './castleFront3d.ts';
 import { dropNorthBacks, SINK_AT } from './northBacks.ts';
@@ -432,6 +432,7 @@ export function buildSquareWorld(room: Room): World {
     // The castle side sinks while you look from behind it (paint3d.ts): the northern parts, the long pieces and the outskirts.
     const solid = new THREE.Mesh(geo, north ? bakedNorth : bakedSolid);
     solid.name = q === OUTSKIRTS ? 'town-outskirts' : q === LONG ? 'town-long' : `town-q${q}`;
+    if (north) solid.customDepthMaterial = natureCutShadow;
     solid.castShadow = q !== OUTSKIRTS; // the keep's shadow falls behind the wall, away from the town
     solid.receiveShadow = true;
     group.add(solid);
@@ -452,10 +453,10 @@ export function buildSquareWorld(room: Room): World {
     for (const { block } of blockGlow) block.glow!.gone = gone;
   }
   if (glow) group.add(Object.assign(new THREE.Mesh(glow, bakedGlow), { name: 'town-glow' }));
-  const northGlow = castleGlow ? Object.assign(new THREE.Mesh(castleGlow, bakedGlow), { name: 'town-castle-lights' }) : null;
-  if (northGlow) group.add(northGlow);
-  /** Every light of the castle side: it goes out of sight with the walls it hangs on. */
-  const northLights = [northGlow, group.getObjectByName(BACK_NORTH_LIGHTS)].filter((o) => o != null);
+  /** Every light of the castle side is ONE mesh (the yard's own when it is there): it goes out of sight with the walls it hangs on. */
+  let northLights = group.getObjectByName(BACK_NORTH_LIGHTS) as THREE.Mesh | undefined;
+  if (castleGlow && northLights) northLights.geometry = joinBaked([northLights.geometry, castleGlow])!;
+  else if (castleGlow) group.add((northLights = Object.assign(new THREE.Mesh(castleGlow, bakedGlow), { name: 'town-castle-lights' })));
   // TM9: the mill's water wheel: one small baked mesh turning on its axle (still under reduced motion).
   let wheel: THREE.Mesh | null = null;
   const wt = wheelTemplate();
@@ -515,9 +516,9 @@ export function buildSquareWorld(room: Room): World {
   setTownCull(boxCull);
 
   // THE CASTLE (castleModel3d.ts): its file steps in when it is here; the tests hand it over themselves (userData.castle).
-  const castle = buildCastleModel(group, { gateX: front.gateX, w, snow: snowy }, (o) => boxCull.add(o));
+  const castle = buildCastleModel(group, { gateX: front.gateX, w, snow: snowy ? SNOW_TOP : null }, (o) => boxCull.add(o));
   group.userData.castle = castle;
-  if (typeof document !== 'undefined' && typeof location !== 'undefined') void loadCastle().then((f) => castle.arrive(f), () => {}); // no net: the plain walls stay
+  if (typeof document !== 'undefined' && typeof location !== 'undefined') void loadCastle().then((f) => castle.arriveSlowly(f)).catch(() => {}); // no net: the plain walls stay
 
   let sink = 7.5;
   setNearCut(99);
@@ -529,7 +530,8 @@ export function buildSquareWorld(room: Room): World {
     cull(camera: THREE.Camera) {
       camera.updateMatrixWorld();
       boxCull.apply(frustumOf(camera));
-      castle.afterCull();
+      castle.afterCull(camera);
+      castle.light(townDarkNow());
       ring?.afterCull();
     },
     cutaway(camX: number, camZ: number, dt: number) {
@@ -541,8 +543,8 @@ export function buildSquareWorld(room: Room): World {
       setNearCut(sink > 7.3 ? 99 : sink);
       castle.sink(sink > 7.3 ? 1 : (sink - 0.55) / 6.95);
       sign.visible = sink > 3.4;
-      fires.visible = sink > 2.4;
-      for (const o of northLights) o.visible = sink > 3.4;
+      fires.visible = sink > TORCH_SINK;
+      if (northLights) northLights.visible = sink > 3.4;
     },
     animate(tt: number) {
       smoke.update(tt);

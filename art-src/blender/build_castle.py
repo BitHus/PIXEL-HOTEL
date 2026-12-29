@@ -10,7 +10,7 @@ from mathutils import Vector
 SRC, OUT, *REST = sys.argv[sys.argv.index('--') + 1:]
 SIZE = int(REST[0]) if REST else 2048
 # name: height in cells, triangles it may cost
-PARTS = {'poort': (7.0, 2450), 'burcht': (11.8, 2650), 'toren': (7.4, 920), 'toren_ver': (6.4, 260)}   # toren_ver = the far one, on the second wall
+PARTS = {'poort': (7.0, 2300), 'burcht': (11.8, 2300), 'toren': (7.4, 920), 'toren_ver': (6.4, 400)}   # toren_ver = the far one, on the second wall
 BAY, STRIP_PX, STRIP_H, REPS = 1.61, 578, 273, 3   # one bay of the wall in cells; the strip in pixels; how often it lies across the picture
 WALL_V = REPS and (STRIP_H / (STRIP_PX * REPS))     # the wall's share of the picture's height
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -84,7 +84,7 @@ def lighten(o, img, want, whole=None):
 
 
 # Where nothing may be simplified: the tower's gallery and slits.
-WHOLE = {'toren': lambda x, y, z: 0.2 < z < 0.38 or 0.48 < z < 0.66 or z > 0.95, 'poort': lambda x, y, z: z > 0.95}
+WHOLE = {'toren': lambda x, y, z: 0.2 < z < 0.38 or 0.48 < z < 0.66 or z > 0.95, 'poort': lambda x, y, z: z > 0.95, 'toren_ver': lambda x, y, z: z > 0.9}
 
 
 def gallery(o, bm, z0):
@@ -350,6 +350,11 @@ def low(name, runs, rounds):
 g = bpy.data.objects['poort']; bm = bmesh.new(); bm.from_mesh(g.data); uvl = bm.loops.layers.uv['atlas']
 quad(bm, uvl, [(-1.05, -1.25, 0.03), (1.05, -1.25, 0.03), (1.05, 1.25, 0.03), (-1.05, 1.25, 0.03)], [(U(1), V(962)), (U(3.1), V(962)), (U(3.1), V(866)), (U(1), V(866))])
 bm.to_mesh(g.data); bm.free(); print('PART poort + floor', tris(g))
+# From far away on a phone: the same two pieces, their same picture, with far fewer triangles.
+for n, want in (('poort', 1050), ('burcht', 1000)):
+    only(bpy.data.objects[n]); bpy.ops.object.duplicate(); c = bpy.context.view_layer.objects.active; c.name = c.data.name = n + '_ver'
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.remove_doubles(threshold=0.0005); bpy.ops.object.mode_set(mode='OBJECT')
+    m = c.modifiers.new('d', 'DECIMATE'); m.ratio = min(1, want / tris(c)); bpy.ops.object.modifier_apply(modifier='d'); print('PART', c.name, tris(c))
 # The town: 48 wide, the gate at x 24, the hotel (its own building) before the wall from 16.1 to 21.9.
 wall('muur_west', -1.6, 16.6)
 wall('muur_oost', 26.6, 49.6)
