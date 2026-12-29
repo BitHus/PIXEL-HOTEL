@@ -1,10 +1,10 @@
 // L2c THE CARNIVAL GROUNDS, the ground and everything that stands still (owner L14). KERMIS 25 DEC (sheet Bladen/kermis.png; it was one stall in
 // five colours on a disc in a starry sky): the big striped tent at the end of the main path is the eye-catcher (carnivalTents3d.ts), every stall has
 // a shape of its own, two rides turn behind the fence (carnivalRides3d.ts) and the field lies in the land outside the town wall (carnivalLand3d.ts).
-// Here: the stone arch with the gate (shut while the fair is closed, swung open while it is open), the hour sign, the fence, strings of
+// Here: the stone arch with the gate (shut while the fair is closed, swung open while it is open), the fence, strings of
 // bulbs and pennants over the paths, and the light: the town's own hour light (square/townNight3d.ts createHourGrade) with soft lamp pools in the dark.
 // The near things are ONE baked mesh + ONE glow mesh, the land behind them one tiled mesh that melts into the sky. Budget: carnivalTris.test.ts
-// (25k triangles, 30 draw calls). The layout is data (shared/data/carnival.json). No rules here: `open` and the sign words are handed in.
+// (25k triangles, 30 draw calls). The layout is data (shared/data/carnival.json). No rules here: `open` is handed in. No hour sign (29 Dec): the gate shows it, a tap on it says when.
 import * as THREE from 'three';
 import { CARNIVAL, CARNIVAL_BOOTHS, townLeaf, TOWN_SEASON_TINTS, type PaletteName, type Room } from '@pixel-hotel/shared';
 import { hex, reducedMotion } from '../kit.ts';
@@ -27,51 +27,12 @@ import { BIG_TENT, bigTent, CLAW_GLASS, prizeTent, stall } from './carnivalTents
 /** What the gate shows on this visit (set by carnival3d.ts before the room is shown; the world is rebuilt when it changes). */
 export interface CarnivalLook {
   open: boolean;
-  /** 'Open' or 'Opens at 18:00'. */
-  sign: string;
 }
-let look: CarnivalLook = { open: false, sign: 'Closed' };
+let look: CarnivalLook = { open: false };
 export function setCarnivalLook(next: CarnivalLook): void {
   look = { ...next };
 }
 export const carnivalLook = (): CarnivalLook => look;
-
-/** A board with words: one small texture on one plane (the hotel sign's pattern). */
-function wordBoard(text: string, w: number, h: number, back: PaletteName, ink: PaletteName): THREE.Mesh {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = Math.max(16, Math.round((256 * h) / w));
-  const g = c.getContext('2d')!;
-  g.fillStyle = hex('walnut');
-  g.fillRect(0, 0, c.width, c.height);
-  g.fillStyle = hex(back);
-  g.fillRect(4, 4, c.width - 8, c.height - 8);
-  g.fillStyle = 'rgba(255,240,200,0.18)';
-  g.fillRect(4, 4, c.width - 8, 3);
-  const font = (typeof getComputedStyle === 'function' ? getComputedStyle(document.body).getPropertyValue('--font').trim() : '') || 'monospace';
-  let size = Math.round(c.height * 0.52);
-  g.font = `bold ${size}px ${font}`;
-  // Long words shrink to fit the board.
-  const wide = g.measureText(text).width;
-  if (wide > c.width - 24) {
-    size = Math.max(10, Math.floor((size * (c.width - 24)) / wide));
-    g.font = `bold ${size}px ${font}`;
-  }
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillStyle = hex('outline');
-  g.fillText(text, c.width / 2 + 1, c.height / 2 + 3);
-  g.fillStyle = hex(ink);
-  g.fillText(text, c.width / 2, c.height / 2 + 1);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.magFilter = THREE.NearestFilter;
-  tex.minFilter = THREE.LinearFilter;
-  tex.generateMipmaps = false;
-  const m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7 });
-  m.userData.ownTexture = true; // roomView frees it with the world
-  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
-}
 
 /** THE GATE (sheet kermis.png, first row; rebuilt 27 DEC: it was a flat blue box). Two fat blue pillars with worn edges on flared stone feet, a
  * stone collar and a rounded cap, a cream cloth with a coral hem from a wooden rod; between them a ring of loose cut stones under a blue
@@ -235,12 +196,6 @@ export function buildCarnivalWorld(_room: Room): World {
   const rope: V3[] = [0, 0.25, 0.5, 0.75, 1].map((k) => [w + 0.25, 0.7 - Math.sin(k * Math.PI) * 0.2, BIG_TENT.z - 0.95 + 1.9 * k]);
   for (let i = 0; i + 1 < rope.length; i++) beam(t, rope[i]!, rope[i + 1]!, 0.075, CORAL, 'none');
 
-  // The hour sign: a board on a post beside the gate (its words are the texture plane below).
-  const sx = CARNIVAL.sign.col + 0.5;
-  const sz = CARNIVAL.sign.row + 0.5;
-  post(t, sx, sz, 1.86, 0.16);
-  painted(boxFaces(t, 1.56, 0.7, 0.1, WOOD, sx, 1.08, sz + 0.1, [0, 1, 2, 3, 4, 5]), 'planks');
-
   // Lanterns: at the fence, never on a walked cell.
   const lanterns = [[gx, -0.85], [gx, h + 0.85], [w + 0.95, 4.2], [w + 0.95, 9.9], [-0.7, 5.1], [-0.7, 8.9], [16.4, h + 0.95], [9.9, -0.95], [16.1, -0.95]] as const;
   for (const [x, z] of lanterns) fairLantern(t, x, z, snow);
@@ -317,10 +272,6 @@ export function buildCarnivalWorld(_room: Room): World {
   pools.renderOrder = 4;
   group.add(pools);
   owned.push(poolMap, poolMat, poolGeo);
-
-  const hours = wordBoard(look.sign, 1.4, 0.52, look.open ? 'forest' : 'night', 'cream');
-  hours.position.set(sx, 1.43, sz + 0.156);
-  group.add(hours);
 
   const grade = createHourGrade(group, townHour, snow);
   group.addEventListener('removed', () => {

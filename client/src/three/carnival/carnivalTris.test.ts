@@ -38,7 +38,7 @@ const ctx = new Proxy({}, { get: (_t, k) => (k === 'measureText' ? () => ({ widt
 describe('carnival grounds triangle and draw-call budget', () => {
   for (const open of [false, true]) {
     it(`gate ${open ? 'open' : 'shut'}: under ${TRIS_MAX} triangles and ${CALLS_MAX} draw calls`, () => {
-      setCarnivalLook({ open, sign: open ? 'Open' : 'Opens at 18:00' });
+      setCarnivalLook({ open });
       const parent = new THREE.Group();
       parent.add(buildCarnivalWorld(carnivalRoom()).group);
       parent.add(buildBoothHits(carnivalScene(open)).group);
@@ -50,7 +50,7 @@ describe('carnival grounds triangle and draw-call budget', () => {
     });
   }
   it('everything static is ONE baked solid and ONE glow mesh', () => {
-    setCarnivalLook({ open: true, sign: 'Open' });
+    setCarnivalLook({ open: true });
     const g = buildCarnivalWorld(carnivalRoom()).group;
     expect(g.children.filter((c) => c.name === 'carnival-solid')).toHaveLength(1);
     expect(g.children.filter((c) => c.name === 'carnival-glow')).toHaveLength(1);
