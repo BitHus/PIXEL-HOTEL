@@ -15,6 +15,8 @@ import {
   atJetty, AXE_COOLDOWN_MS, bandOdds, getSurpriseSource, escapeText, BASE_CATCH_TYPES, FISH_REEL_FULL, FISH_REEL_START, bobberState, dragRoom, fishTopSpeed, FISH_STREAK_N, CHOP_REACH_PX, FISH_NIBBLE_PULSE_MS, FISH_TICK_MS, PALETTE, RANK_COLORS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, weighInTalkLine, weighInView, type WeighInView,
   isPaletteName, nearestPondCast, pondRoom, onParkGate, paletteColor, pondBobberCell, pondOf, REALM_POND_WATER_TOP, treeAnchor, treeAt, treeStand, type FishInput, type FishUpdate, type FishBait, type FishSession, type GameAPI, type LakesideView, type MaterialId, type Point, type RealmCell, type RealmGrid, type Room,
   nextRod, nextRodLine,
+  pageFilledBy,
+  type SeenMap,
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
 import { topMark } from '../audio/dayCues3d.ts';
@@ -501,6 +503,7 @@ export function setupLake3d(h: Lake3dHooks) {
   let weighView: WeighInView | null = null;
   let bestCm: Record<string, number> = {};
   let pondFound: { found: number; total: number } | null = null;
+  let bookSeen: SeenMap = {};
 
   /** `first` = the first of its kind since the page opened: with nothing to cook now the card says what it is for (ui/findUse.ts). */
   type SupperCard = { id: string; first: boolean; add: (recipe: string, lead?: string) => void };
@@ -632,6 +635,7 @@ export function setupLake3d(h: Lake3dHooks) {
   async function readBook(): Promise<void> {
     const p = await api.getPlayer();
     pondFound = pondTally(p.seen);
+    bookSeen = p.seen;
     weighView = weighInView(p.seen, Date.now());
     const next = stageOpen('workshop') ? nextRod(p.gear, (id) => p.materials[id] ?? 0) : null;
     rodNext = next && nextRodLine(next);
@@ -1001,7 +1005,8 @@ export function setupLake3d(h: Lake3dHooks) {
       const weighText = weighInCatchText(weighIn);
       const paidMark = topMark(weighIn);
       if (paidMark) window.setTimeout(() => audio3d.day('weighIn', paidMark), 500); // 19 DEC SOUND: after the catch sting
-      const extra = weighText ? weighText : caught.recordKind === 'record' && old > 0 ? `Old best: ${old} cm`
+      const filled = caught.recordKind === 'first' ? pageFilledBy(bookSeen, caught.id) : null; // THE FISH BOOK: the sixth of its page
+      const extra = weighText ? weighText : filled ? `${filled.name} is full! Look in your Book.` : caught.recordKind === 'record' && old > 0 ? `Old best: ${old} cm`
         : caught.recordKind === 'first' && !inPond && !river && inBase && pondFound ? `New in your Book (${Math.min(pondFound.total, pondFound.found + 1)} of ${pondFound.total} here)`
         : caught.recordKind === 'first' ? 'New in your Book!' : moment.closeLine ?? (badge && old > 0 ? `Your best: ${old} cm` : '');
       recordBagCatch(caught.id, caught.cm, old);

@@ -1,0 +1,66 @@
+/* THE FISH BOOK (ui/bookFish.ts). Colours: Endesga 32. A page = six cards, all in sight at 360 x 780; the big fish takes over the panel's body. */
+#ui .book-panel .book-grid.fish-list { display: block; }
+#ui .book-panel .fish-others { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+#ui .book-panel .fish-foot { display: grid; gap: 6px; margin: 10px 0 12px; }
+
+#ui .book-panel .fish-page { position: relative; padding: 6px; border-radius: var(--r-m, 12px); background: linear-gradient(180deg, #124e89, #193c5e 70%, #142c49); box-shadow: inset 0 0 0 2px #3a4466; }
+#ui .book-panel .fish-page.full { box-shadow: inset 0 0 0 3px #feae34, inset 0 0 0 4px #f77622, 0 0 10px rgba(254, 174, 52, 0.35); }
+#ui .book-panel .fish-bar-top { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+#ui .book-panel .fish-flip { flex: none; width: 44px; min-width: 44px; height: 44px; padding: 0; font-size: 24px; line-height: 1; }
+#ui .book-panel .fish-title { flex: 1; min-width: 0; display: grid; gap: 2px; text-align: center; font-family: var(--font), sans-serif; }
+#ui .book-panel .fish-title-name { color: #fee761; font-size: 17px; line-height: 1.15; }
+#ui .book-panel .fish-title-n { color: #c0cbdc; font-size: 13px; line-height: 1.2; text-wrap: balance; }
+#ui .book-panel .fish-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+#ui .book-panel .fish-page .fish-card { padding: 6px 4px 7px; align-content: center; }
+#ui .book-panel .fish-page .fish-card.unseen { background: rgba(24, 20, 37, 0.45); }
+#ui .book-panel .fish-page .fish-card.unseen > .book-icon { background: none; }
+#ui .book-panel .fish-dots { display: flex; justify-content: center; gap: 8px; padding: 9px 0 3px; }
+#ui .book-panel .fish-dots i { width: 8px; height: 8px; border-radius: 50%; background: #3a4466; }
+#ui .book-panel .fish-dots i.full { background: #feae34; }
+#ui .book-panel .fish-dots i.on { box-shadow: 0 0 0 2px #ead4aa; }
+@media (min-width: 681px) {
+  #ui .book-panel :is(.fish-cards, .fish-others) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* The moment of a full page: the six hop one after the other and the gold runs round the frame, once. */
+#ui .book-panel .fish-page.now .fish-card { animation: fish-hop 520ms cubic-bezier(0.3, 0, 0.3, 1) both; animation-delay: calc(var(--i) * 130ms + 250ms - var(--since)); }
+#ui .book-panel .fish-page.now::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 4px #fee761, 0 0 22px 6px rgba(254, 231, 97, 0.75); animation: fish-gold 2400ms ease-out both; animation-delay: calc(0ms - var(--since)); }
+@keyframes fish-hop { 0%, 100% { transform: none; } 40% { transform: translateY(-14px) rotate(-3deg); } 70% { transform: translateY(2px); } }
+@keyframes fish-gold { 0% { opacity: 0; } 15% { opacity: 1; } 55% { opacity: 1; } 100% { opacity: 0; } }
+
+/* One fish, large. */
+#ui .book-panel .panel-frame.fish-open > :is(.panel-body, .book-sheet, .panel-strip) { display: none; }
+#ui .book-panel .fish-view { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 8px; font-family: var(--font), sans-serif; color: var(--ui-text, #ead4aa); }
+#ui .book-panel .fish-view[hidden] { display: none; }
+#ui .book-panel .fish-top { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+#ui .book-panel .fish-back { flex: none; width: 44px; min-width: 44px; height: 44px; padding: 0; font-size: 24px; line-height: 1; }
+#ui .book-panel .fish-name { min-width: 0; font-size: 20px; line-height: 1.15; overflow-wrap: break-word; }
+#ui .book-panel .fish-stage-wrap { position: relative; }
+#ui .book-panel .fish-stage { position: relative; height: clamp(200px, 38dvh, 320px); overflow: hidden; border-radius: var(--r-m, 12px); background: radial-gradient(ellipse 46% 9% at 50% 88%, rgba(10, 24, 44, 0.55), transparent 100%), radial-gradient(ellipse 80% 70% at 50% 30%, #4aa3d8, #1f6aa5 60%, #124e89); box-shadow: inset 0 0 0 2px #3a4466; }
+#ui .book-panel .fish-canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 160ms ease-out; touch-action: none; cursor: grab; border-radius: inherit; }
+#ui .book-panel .fish-canvas:active { cursor: grabbing; }
+#ui .book-panel .fish-canvas:focus-visible { outline: 2px solid var(--ui-accent, #feae34); outline-offset: -3px; }
+#ui .book-panel .fish-stage.live .fish-canvas { opacity: 1; }
+#ui .book-panel .fish-flat { position: absolute; inset: 0; width: 128px; height: 128px; margin: auto; object-fit: contain; image-rendering: pixelated; transition: opacity 160ms ease-out; }
+#ui .book-panel .fish-stage.shadow .fish-flat { filter: brightness(0); opacity: 0.75; }
+#ui .book-panel .fish-stage.live .fish-flat { opacity: 0; }
+#ui .book-panel .fish-turn { position: absolute; bottom: 8px; width: 44px; min-width: 44px; height: 44px; padding: 0; font-size: 22px; line-height: 1; }
+#ui .book-panel .fish-turn.left { left: 8px; }
+#ui .book-panel .fish-turn.right { right: 8px; }
+#ui .book-panel .fish-gold-btn { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); min-height: 44px; padding: 0 14px; white-space: nowrap; }
+#ui .book-panel .fish-words { display: grid; gap: 4px; padding: 12px 4px 4px; }
+#ui .book-panel .fish-hint { font-size: 16px; line-height: 1.45; text-align: center; text-wrap: balance; }
+#ui .book-panel .fish-best { display: flex; align-items: baseline; gap: 8px; }
+#ui .book-panel .fish-best-label { flex: 1; color: var(--ui-muted); font-size: 14px; }
+#ui .book-panel .fish-best-cm { color: #fee761; font-size: 24px; line-height: 1; }
+#ui .book-panel .fish-best-g { font-size: 15px; }
+/* The ruler: from the smallest to the biggest of its kind, your record as the peg. */
+#ui .book-panel .fish-rule { position: relative; height: 18px; margin: 4px 7px 0; border-bottom: 3px solid #c28569; background: repeating-linear-gradient(90deg, #c28569 0 2px, transparent 2px 10%) 0 100% / 100% 8px no-repeat; }
+#ui .book-panel .fish-rule i { position: absolute; left: var(--at); bottom: -7px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: #feae34; box-shadow: 0 0 0 2px #181425; }
+#ui .book-panel .fish-rule-ends { display: flex; justify-content: space-between; margin: 4px 0 8px; color: var(--ui-muted); font-size: 13px; }
+@media (prefers-reduced-motion: reduce) {
+  #ui .book-panel .fish-page.now .fish-card { animation: none; }
+  #ui .book-panel :is(.fish-canvas, .fish-flat) { transition: none; }
+}
+/* Three narrow cards on a wide screen: 'Not caught yet' takes two lines instead of dots. */
+#ui .book-panel :is(.fish-page, .fish-others) .book-card .book-status { white-space: normal; text-wrap: balance; }

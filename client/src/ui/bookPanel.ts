@@ -102,6 +102,7 @@ import './bookTrophies.css';
 import './bookSilhouette.css';
 import { discoverySheet, keptMix, knownMixes, mixChecklist, nextMixOf, relatedMixes } from './bookMixes.ts';
 import { FINDS_INFO, findsSets } from './bookFindsView.ts';
+import { createFishBook, type FishViewer } from './bookFish.ts';
 import './bookChase.css';
 import './bookMixes.css';
 import { bookPageOf } from './bookPage.ts';
@@ -135,6 +136,8 @@ export interface BookPanelOptions {
   land?: boolean;
   /** TP2 TROPHIES: show the Trophies tab (trophiesOn()); take = the row's Take button (set id or barrel trophy id). */
   trophies?: { take(id: string): void };
+  /** THE FISH BOOK: the turnable fish (three/game/fishViewer3d.ts; none = its flat picture) and the sound of a full page. */
+  fish?: { viewer(): Promise<FishViewer>; pageFull(): void };
   /**
    * RB10 CHASE + RB11 TREASURE (3D): a sheet of a thing a recipe makes gets 'Chase this' (have / need per part while chased; the chase is
    * device data: three/game/chase3d.ts); a treasure ever found gets 'Show on my card' (GameAPI setTreasure; false = refused).
@@ -290,21 +293,24 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     sheet.replaceChildren(close, ...build());
     sheet.hidden = false;
   };
-  /** Makes a card a tap target for its detail sheet (keyboard too). */
-  const tappable = (c: HTMLElement, key: string, build: () => HTMLElement[]): void => {
-    details.set(key, build);
-    cards.set(key, c);
+  /** Makes a card a tap target (keyboard too). */
+  const opens = (c: HTMLElement, run: () => void): void => {
     c.classList.add('tappable');
     c.tabIndex = 0;
     c.setAttribute('role', 'button');
-    c.setAttribute('aria-expanded', 'false');
-    const toggle = (): void => (openKey === key ? closeSheet() : showSheet(key));
-    c.addEventListener('click', toggle);
+    c.addEventListener('click', run);
     c.addEventListener('keydown', (ev) => {
       if (ev.key !== 'Enter' && ev.key !== ' ') return;
       ev.preventDefault();
-      toggle();
+      run();
     });
+  };
+  /** ... for its detail sheet. */
+  const tappable = (c: HTMLElement, key: string, build: () => HTMLElement[]): void => {
+    details.set(key, build);
+    cards.set(key, c);
+    c.setAttribute('aria-expanded', 'false');
+    opens(c, () => (openKey === key ? closeSheet() : showSheet(key)));
   };
   /** A thing not found yet: its silhouette, no name, and the ONE line that says where to get it (shared whereToFind.ts). */
   const unfoundSheet = (url: string, kind: BookEntry['kind'], id: string, p: Player): HTMLElement[] => [
@@ -440,19 +446,21 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     return [path];
   };
 
-  const card = (e: BookEntry, p: Player): HTMLElement => {
+  /** `over` (the Fish Book): another status line, and a tap that opens something else than the sheet. */
+  const card = (e: BookEntry, p: Player, over?: { status: string; open: () => void }): HTMLElement => {
     const seen = p.seen[e.kind === 'spliceSeed' ? e.id : e.key]; // SG6: a pool seed card is found when the seed was ever owned
     const c = el('div', `book-card${seen ? '' : ' unseen'}`);
     c.appendChild(icon(iconUrl(e), seen !== undefined));
     if (!seen) {
-      c.append(el('div', 'book-sub book-status', 'Not found yet'));
-      tappable(c, e.key, () => unfoundSheet(iconUrl(e), e.kind, e.id, p));
+      c.append(el('div', 'book-sub book-status', over ? 'Not caught yet' : 'Not found yet'));
+      if (over) opens(c, over.open);
+      else tappable(c, e.key, () => unfoundSheet(iconUrl(e), e.kind, e.id, p));
       return c;
     }
     setRank(c, e.id, e.rank);
     const name = rankName('div', 'book-name', e.name, e.id);
     setRank(name, e.id, e.rank);
-    c.append(name, el('div', 'book-count book-status', chaseOr(e.id, p, bookCardStatus(p.seen, e))));
+    c.append(name, el('div', 'book-count book-status', over?.status ?? chaseOr(e.id, p, bookCardStatus(p.seen, e))));
     if (e.kind === 'spliceSeed') c.classList.add('book-recipe');
     // D-TR11: the cosmetic stamp stays on the card as a small seal in the corner (no text); its name is in the sheet.
     const tier = bookStamp(p.seen, e);
@@ -464,7 +472,8 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
       c.append(st);
     }
     if (fresh.has(e.key)) c.appendChild(el('span', 'book-new plate', 'New!'));
-    tappable(c, e.key, () => {
+    if (over) opens(c, over.open);
+    else tappable(c, e.key, () => {
       const out = [sheetHead(iconUrl(e), e.name, e.id, e.rank), factList(bookCardFacts(p, e))];
       if (e.drops && e.drops.length > 0) out.push(dropsList(e.drops, p));
       if (e.kind === 'spliceSeed') out.push(...mixPath(e, p));
@@ -473,6 +482,17 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     });
     return c;
   };
+
+  // ---------- THE FISH BOOK (bookFish.ts, shared fishBook.ts): the Fish tab in pages ----------
+  const fishBook = createFishBook({
+    frame: shell.frame,
+    card,
+    pictureUrl: iconUrl,
+    factList,
+    extras: (id, p) => collectBox(id, p),
+    redraw: () => draw(),
+    ...(opts.fish ? { viewer: opts.fish.viewer, pageFull: opts.fish.pageFull } : {}),
+  });
 
   // Keep the checklist in this Book only. A refresh may change stock or replace the player.
   let planned: string[] = [];
@@ -841,6 +861,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     grid.classList.toggle('trophy-list', tab === 'trophies');
     grid.classList.toggle('works-list', tab === 'works');
     grid.classList.toggle('finds-list', tab === 'finds');
+    grid.classList.toggle('fish-list', tab === 'fish');
     if (tab === 'trophies') {
       drawTrophies();
       return keepSheet();
@@ -892,7 +913,10 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
       }
       rewards.appendChild(box);
     }
-    head.replaceChildren(el('div', 'catalog-name', BOOK_TAB_NAMES[tab]), line, ribbon, rewards);
+    // THE FISH BOOK: its lines stand under the page, so the six fish fit a phone; the rewards come up only when one can be taken.
+    const notes = tab === 'fish' ? el('div', 'fish-foot') : head;
+    head.replaceChildren(el('div', 'catalog-name', BOOK_TAB_NAMES[tab]), line);
+    (rewards.querySelector('.ready') ? head : notes).append(ribbon, rewards);
     // D-TR11: the best-of line(s) and the tab's stamps.
     const stamps = stampsLine(tabStamps(p.seen, tab));
     // BOOK WEIGH-IN (19 Dec): the Fish tab remembers the weekly weigh-ins in one calm line (none before the first).
@@ -901,11 +925,15 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     const nextWeigh = tab === 'fish' ? weighInNextLine(p.seen, Date.now()) : null;
     const foes = tab === 'enemies' ? otherFoesLine(p.seen) : null; // foes without a card of their own
     const elders = tab === 'enemies' ? [...(foes ? [foes] : []), ...elderBookLines(p.seen)] : [];
-    for (const t of [...bestOfLines(p, tab), ...(weigh ? [weigh] : []), ...(nextWeigh ? [nextWeigh] : []), ...elders, ...(stamps ? [stamps] : [])]) head.appendChild(el('div', 'panel-info book-best', t));
+    for (const t of [...bestOfLines(p, tab), ...(weigh ? [weigh] : []), ...(nextWeigh ? [nextWeigh] : []), ...elders, ...(stamps ? [stamps] : [])]) notes.appendChild(el('div', 'panel-info book-best', t));
     if (tab === 'splice' && prog.found === 0) head.appendChild(el('div', 'panel-info book-splice-hint', SPLICE_BOOK_HINT));
     if (tab === 'splice') head.appendChild(roadBox(p));
     const entries = bookFoundFirst(bookEntries(tab), p.seen, p.splicesFound);
-    if (tab === 'furniture') {
+    if (tab === 'fish') {
+      const others = el('div', 'fish-others');
+      others.append(...entries.filter((e) => !e.cm).map((e) => card(e, p)));
+      grid.replaceChildren(...fishBook.page(entries, p), notes, el('div', 'book-group', 'Other catches'), others);
+    } else if (tab === 'furniture') {
       // ITEM SETS: each in its own order with its own count (they never move the tab's percent), then everything else.
       const group = (name: string, count: string): HTMLElement => {
         const t = el('div', 'book-group');
@@ -916,7 +944,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
       grid.replaceChildren(...sets, group('All furniture', `${prog.found} / ${prog.total}`), ...entries.filter((e) => !itemSetOf(e.id)).map((e) => card(e, p)));
     } else grid.replaceChildren(...entries.map((e) => (e.kind === 'recipe' ? recipeCard(e, p) : card(e, p))));
     // S-10: the round medal on a card was unexplained; a legend line says what it is (only when a card has one).
-    if (grid.querySelector('.book-seal')) head.appendChild(el('div', 'panel-info book-legend', 'Medal on a card: you found a lot of it (bronze, silver, gold).'));
+    if (grid.querySelector('.book-seal')) notes.appendChild(el('div', 'panel-info book-legend', 'Medal on a card: you found a lot of it (bronze, silver, gold).'));
     mark(tab);
     keepSheet();
   };
@@ -928,6 +956,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     (t) => {
       tab = t;
       closeSheet();
+      fishBook.close();
       unfolded.clear();
       shell.body.scrollTop = 0;
       draw();
@@ -937,7 +966,10 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
   return {
     el: shell.el,
     refresh(p, justOpened = false) {
-      if (justOpened) fresh = new Set(newEntries(p.seen, p.bookOpenedAt));
+      if (justOpened) {
+        fresh = new Set(newEntries(p.seen, p.bookOpenedAt));
+        fishBook.opened(p);
+      }
       if (justOpened || player?.id !== p.id) sheet.querySelector('.mix-check')?.removeAttribute('open');
       planned = player && player.id === p.id ? planned.filter(k => p.splicesFound.includes(k)) : [];
       player = p;
@@ -964,6 +996,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
       tab = page.tab;
       unfolded.clear();
       draw();
+      if (page.tab === 'fish') fishBook.open(page.key);
       showSheet(page.key);
       sheet.scrollTop = 0;
       cards.get(page.key)?.scrollIntoView({ block: 'start' });
