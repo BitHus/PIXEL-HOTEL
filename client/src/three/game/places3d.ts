@@ -2,6 +2,7 @@
 // a PLACE is what a room kind adds on top (its taps and its frame update): the tavern (tavern/), the default one here (seats: sit or
 // lie, for the hotel room and the cellar), and later the farm and the lakeside (a folder with a setupX() that returns a Place3d, then
 // places.register(['farm'], place)). Travel: walking onto an Inn door spot (suite - tavern - garden, the cellar), or the Worlds panel.
+import { dataEntranceFor } from './dataEntrance.ts';
 import { worldsLinks } from './worldsLinks.ts';
 import { seatHeight } from '../tavern/guestPose.ts';
 import { BED_SEAT_TOP, BED_TOP } from '../models/bedchamber.ts';
@@ -289,6 +290,7 @@ export function setupPlaces3d(h: Places3dHooks) {
       me.c.walk([{ x: mine.x, y: mine.y }]);
       me.c.pos = { x: mine.x, y: mine.y };
     }
+    if (!arrived && !at && state.room.kind === 'hotel') at = suiteArrival(state.room, items);
     if (at) {
       me.c.walk([{ ...at }]);
       me.c.pos = { ...at };
@@ -528,8 +530,7 @@ export function setupPlaces3d(h: Places3dHooks) {
     busy = true;
     try {
       return await beat.through(async () => {
-        // The same place drawn again (the fair's gate opening) stands you where you were: that is no entrance.
-        if (!dataEntrance || room.id !== view.room.id) dataEntrance = { ...at };
+        dataEntrance = dataEntranceFor(dataEntrance, view.room.id, room.id, at);
         if (dataPlaceIn()) exitDataPlaces();
         else current().leave?.();
         swapped?.();
@@ -549,7 +550,7 @@ export function setupPlaces3d(h: Places3dHooks) {
     if (busy || away()) return false;
     if (!dataPlaceIn()) {
       const room = view.room;
-      await openKind(room.kind, true, room.kind === 'hotel' ? suiteArrival(room) : undefined);
+      await openKind(room.kind, true);
       return true;
     }
     const at = dataEntrance;
@@ -570,9 +571,7 @@ export function setupPlaces3d(h: Places3dHooks) {
   }
   /** Opens the player's own suite with the avatar at its main door. */
   async function openSuite(): Promise<void> {
-    const p = await api.getPlayer();
-    const room = await api.getRoom(p.hotelRoomId);
-    if (room) await openKind('hotel', true, suiteArrival(room));
+    await openKind('hotel', true);
   }
   /** THE TOWN (square, great hall, carnival, beach, Grand Hotel) comes in when it is first needed (lazyCode.ts); until then they are null. */
   let townIn = false;

@@ -214,6 +214,8 @@ export const blocksFarmApi = {
   /** A second seed on a planted cell (step BG7): within reach, else the avatar walks closer first. */
   async spliceSeed(h: LocalGameAPI, c: number, r: number, seed: SeedId): Promise<BlockResult> {
     const room = h.room();
+    const notHere = roomBlocksProblem(room.kind, seed, h.roomBlocks);
+    if (notHere) return { kind: 'refused', problem: notHere };
     const me = h.avatarNow();
     const res = spliceSeed(h.state, room.id, c, r, seed, h.now());
     if (!res.ok) return { kind: 'refused', problem: res.problem };

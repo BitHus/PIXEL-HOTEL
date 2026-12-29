@@ -631,7 +631,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   /** F2: lake catches in a row (not saved: a reload starts again). */
   fishStreak = 0;
   /** SURPRISE LADDER V5: a chest that got away waits in its water for the next casts (fishChest.ts; not saved). */
-  fishChestMemo: FishChestMemo | null = null;
+  readonly fishChestMemo: Record<'lake' | 'realm', FishChestMemo | null> = { lake: null, realm: null };
 
   lakesideView(): LakesideView { return lakesideApi.lakesideView(this); }
 

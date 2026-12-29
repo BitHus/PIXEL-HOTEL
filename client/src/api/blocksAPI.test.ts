@@ -256,6 +256,18 @@ describe('blocks through the GameAPI', () => {
 });
 
 describe('W4: no new blocks in rooms (roomBlocks = false, one-world mode)', () => {
+  it('738 refuses a block seed as the second seed without spending it', async () => {
+    t = 1000;
+    const s = applyChange(fresh(), { reason: 'debug', materials: { dirt_seed: 1, turnip_seed: 1 } }, 0)!;
+    const { api } = open(s);
+    await api.enterRoom(s.player.hotelRoomId);
+    expect((await api.placeBlock(9, 9, 'dirt')).kind).toBe('placed');
+    api.roomBlocks = false;
+    expect((await api.plantSeed(9, 9, 'turnip_seed')).kind).toBe('planted');
+    expect(await api.spliceSeed(9, 9, 'dirt_seed')).toEqual({ kind: 'refused', problem: 'not_here' });
+    expect((await api.getInventory()).materials.dirt_seed).toBe(1);
+  });
+
   it('placing, stacking and a block seed answer not_here; existing blocks still break; food seeds on soil unchanged', async () => {
     t = 1000;
     const s0 = fresh();

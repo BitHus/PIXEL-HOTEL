@@ -160,8 +160,17 @@ export async function askCryptRun(api: GameAPI, ui: HTMLElement, say: (line: str
     if (!(await picked)) return null;
     food = lunch.chosen() as FoodId[];
   }
-  if ((await before?.()) === false) return null;
   const picked = kind as RunKind;
+  const dayChanged = async () => {
+    if ((await api.getDailyCrypt()).day === view.day) return false;
+    say("A new day has started. Open the door again to see today's crypt.");
+    return true;
+  };
+  if (picked === 'daily' && await dayChanged()) return null;
+  if (before) {
+    if ((await before()) === false) return null;
+    if (picked === 'daily' && await dayChanged()) return null;
+  }
   const run = await api.dungeonStart(food, { daily: picked === 'daily', ...(picked === 'tier' ? { tier } : {}) });
   if (run && !card && !free) say(`Crypt key: ${DUNGEON_KEY_COST} ${moneyWords()}.`);
   return { run };
