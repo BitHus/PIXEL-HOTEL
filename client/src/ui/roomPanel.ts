@@ -160,7 +160,7 @@ export function createRoomPanel(parent: HTMLElement, hooks: RoomHooks): RoomPane
         el('div', 'panel-info', 'A swatch covers the whole floor. Paint cells colours one cell or a dragged rectangle.'),
         el('h3', '', 'Wall'),
         picker(room, 'wall', unlocked),
-        el('div', 'panel-info', 'Buy more floors and walls in the Catalog (Decor).'),
+        el('div', 'panel-info', 'Buy more floors and walls in the Catalog (Floors & walls).'),
         ...(kitchen ? [el('div', 'panel-info', `The kitchen is the open annex above the tavern, behind the bar (a faint warm tint while you place things): guests never go in. A prep table inside it, next to a stove, adds ${PREP_BONUS.perTable} dish to a batch (at most ${PREP_BONUS.max}). A bigger room level grows the kitchen.`)] : []),
       );
     },

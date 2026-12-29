@@ -15,7 +15,7 @@
           "Brr! There is still an ember in there."
         ] },
         { "id": "ch1_smoke", "when": "done:light_hearth", "lines": [
-          "Ahh, warm toes. Now the whole road sees our smoke."
+          "Ahh, warm toes. Tap the lantern to open or close the tavern."
         ] },
         { "id": "ch1_guest", "when": "done:pour", "lines": [
           "Our first guest in years! Did you see that smile?",
@@ -91,6 +91,6 @@
     "I counted the mugs. Twice. I have the time.",
     "Flies are fine. I still miss roasted turnip.",
     "In my day we had one chair. Oh. That was last week.",
-    "If you find an old recipe page, show me first."
+    "Found a page? Check your Recipe book."
   ]
 }

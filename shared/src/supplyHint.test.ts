@@ -1,6 +1,7 @@
 // A4 OUT OF SUPPLY LINE: supplyHint.ts.
 import { describe, expect, it } from 'vitest';
 import type { SupplyInput } from './supplyHint.ts';
+import type { Guest } from './tavern.ts';
 import { cropPlural, missingCrop, supplyGoal, supplyHint } from './supplyHint.ts';
 import { createNewPlayer } from './newPlayer.ts';
 import { getDrinkType } from './materials.ts';
@@ -26,10 +27,21 @@ describe('supplyHint', () => {
   });
   it('no line while anything can be served or is on its way', () => {
     expect(supplyHint(inp({}, { taps: [{ standUid: 1, slot: 0, drink: 'root_ale', mugs: 3 }] }))).toBeNull();
-    expect(supplyHint(inp({}, { tray: [{ item: 'root_ale' }] }))).toBeNull();
-    expect(supplyHint(inp({}, { stash: [{ pieceUid: 1, slot: 0, dish: 'roasted_turnip', plates: 1 }] }))).toBeNull();
+    const menu = { roasted_turnip: { on: true, price: 1 } };
+    expect(supplyHint(inp({}, { menu, stash: [{ pieceUid: 1, slot: 0, dish: 'roasted_turnip', plates: 1 }] }))).toBeNull();
     expect(supplyHint(inp({}, { brews: [{ barrelUid: 1, drink: 'root_ale', readyAt: 9 }] }))).toBeNull();
-    expect(supplyHint(inp({}, { cooks: [{ stoveUid: 1, food: 'roasted_turnip', qty: 1, readyAt: 9 }] }))).toBeNull();
+    expect(supplyHint(inp({}, { menu, cooks: [{ stoveUid: 1, food: 'roasted_turnip', qty: 1, readyAt: 9 }] }))).toBeNull();
+  });
+  it('only counts stock a new guest can order', () => {
+    expect(supplyHint(inp({}, { tray: [{ item: 'root_ale' }] }))?.kind).toBe('grow');
+    const guests = [{ phase: 'order', order: { item: 'root_ale' } }] as Guest[];
+    const tap = { standUid: 1, slot: 0, drink: 'root_ale' as const, mugs: 1 };
+    expect(supplyHint(inp({}, { guests, taps: [tap] }))?.kind).toBe('grow');
+    expect(supplyHint(inp({ root_ale: 1 }, { guests, taps: [tap] }))?.kind).toBe('tap');
+    expect(supplyHint(inp({}, { guests, taps: [{ ...tap, mugs: 2 }] }))).toBeNull();
+    const off = { root_ale: { on: false, price: 1 } };
+    expect(supplyHint(inp({}, { menu: off, taps: [tap] }))?.kind).toBe('menu');
+    expect(supplyHint(inp({}, { menu: off, brews: [{ barrelUid: 1, drink: 'root_ale', readyAt: 9 }] }))?.kind).toBe('menu');
   });
   it('27 Dec: ale or a dish that is only in the bag serves nobody: the line sends it to the tap or the counter', () => {
     expect(supplyHint(inp({ root_ale: 7 }))?.kind).toBe('tap');

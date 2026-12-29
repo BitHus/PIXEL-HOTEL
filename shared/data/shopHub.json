@@ -4,7 +4,7 @@
   "featured": {
     "id": "first_buys",
     "name": "First buys",
-    "line": "Every seat brings a guest. Start here.",
+    "line": "Seat guests at a table or bar.",
     "tint": "ember",
     "keys": ["furniture:chair", "furniture:bar_stool", "furniture:long_table", "furniture:lamp"]
   },
@@ -39,7 +39,7 @@
         {
           "id": "seats",
           "name": "Seats & beds",
-          "line": "More seats, more guests.",
+          "line": "Seats need a table or bar. Guest limits still apply.",
           "tint": "wood",
           "filter": { "kind": "furniture", "any": ["sittable", "seats"] }
         },

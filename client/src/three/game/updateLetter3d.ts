@@ -9,7 +9,7 @@
 // and no update letter (shared letterPick).
 // MB-1..3 (13 Dec): Quill only flies once the disc can be SEEN (the guide hides it in the first steps: he used to fly past with no
 // letter anywhere), he flies TO the disc (was: to the screen middle) and drops the letter into it; bird + letter are baked charms.
-import { LETTER_BIRD, LETTER_WRITER, UPDATE_LETTERS, letterDay, letterPick, lettersDue, pastLetters, type UpdateLetter } from '@pixel-hotel/shared';
+import { LETTER_BIRD, LETTER_WRITER, UPDATE_LETTERS, letterDay, letterNote, letterPick, lettersDue, pastLetters, type UpdateLetter } from '@pixel-hotel/shared';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import { el } from '../../ui/dom.ts';
 import { audio3d } from '../audio/audio3d.ts';
@@ -153,6 +153,8 @@ export function setupUpdateLetter3d(h: UpdateLetter3dHooks) {
     const head = letterHead(badgeOf(sealArt(l.seal, 3)), welcome ? 'Welcome' : letterStamp(l.id), l.title);
     const body = el('div', 'letter-body');
     scrollFade(body);
+    const note = letterNote(l);
+    if (note) body.append(el('strong', '', 'Update'), el('p', 'letter-line', note), el('strong', '', 'Original letter'));
     body.append(...l.lines.map((t) => el('p', 'letter-line', t)));
     if (l.ps) body.append(el('p', 'letter-ps', l.ps));
     const sign = el('div', 'letter-sign');

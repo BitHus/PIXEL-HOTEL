@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { initThumbs, type ThumbCtx, type ThumbEffect, type ThumbEvent, type ThumbOver, type ThumbPointerEvent, actsAtPress, runTapRoute, thumbStep, zoneOf } from './thumbs.ts';
+import { thumbHint, initThumbs, type ThumbCtx, type ThumbEffect, type ThumbEvent, type ThumbOver, type ThumbPointerEvent, actsAtPress, runTapRoute, thumbStep, zoneOf } from './thumbs.ts';
 
 // Phone portrait 360 x 780: move zone = x < 144 and y > 429 (outside the 16 px edge guard); act zone e.g. (280, 600).
 const CTX: ThumbCtx = { w: 360, h: 780, hand: 'right', style: 'thumbs', place: 'run', safe: { top: 0, right: 0, bottom: 0, left: 0 }, topBar: 56 };
@@ -277,4 +277,9 @@ describe('runTapRoute (T2/T3: the runs share the reducer tap rule)', () => {
     expect(runTapRoute('water', false, false)).toBe('act');
     expect(runTapRoute('none', true, false)).toBe('none');
   });
+});
+
+it('names the moving thumb first for either hand', () => {
+  expect(thumbHint(true)).toMatch(/^Right thumb: move.*Left thumb: tap/);
+  expect(thumbHint(false)).toMatch(/^Left thumb: move.*Right thumb: tap/);
 });

@@ -1,3 +1,7 @@
+export function thumbHint(leftHand: boolean): string {
+  return leftHand ? 'Right thumb: move. Left thumb: tap or hold.' : 'Left thumb: move. Right thumb: tap or hold.';
+}
+
 // TWO THUMBS RESOLVER (docs/PLAN-PHONE-CONTROLS-RUNS.md T1): pure, no DOM, no clock, no three.js. One reducer turns synthetic pointer
 // events into intents: thumbStep(state, ev, ctx) -> { state, effects }. The left thumb MOVES (floating stick in the move zone), the right
 // thumb DOES (tap / hold on a THING); in a run a floor touch never walks (a ping), far enemies / blocks never auto-walk, a far chest /

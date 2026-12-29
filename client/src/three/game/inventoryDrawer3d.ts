@@ -275,7 +275,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
   };
 
   function idleHint(): string {
-    return 'Tap for hotbar. Double-tap to equip. Hold for info.';
+    return 'Tap an item for actions. Hold for info.';
   }
 
   function toggleBait(e: InvEntry): void {
@@ -299,7 +299,10 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     const where = e.hotbar !== null ? (h.equipped(e.id) && e.kind === 'material' ? `, in your hand (slot ${e.hotbar + 1})` : `, hotbar slot ${e.hotbar + 1}`) : '';
     const family = eligibleBaitFamily(e);
     const action = h.action(e);
-    const sub = action ? (h.equipped(e.id) ? 'In use' : 'Double-tap to equip') : e.kind === 'tool' ? h.toolNote?.(e) ?? e.description ?? 'Automatic' : `x${e.count}${e.kind === 'material' ? `, worth ${moneyText(getMaterialType(e.id as MaterialId).baseValue)} each` : ''}${where}`;
+    const sub = action ? 'Double-tap: ' + action
+      : family ? 'x' + e.count + (bagBait()?.dish === e.id ? ' - on hook' : ' - tap Use bait')
+      : e.kind === 'furniture' && e.count && h.usable(e.id) ? 'x' + e.count + ' - tap Place' + where
+      : e.kind === 'tool' ? h.toolNote?.(e) ?? e.description ?? 'Automatic' : `x${e.count}${e.kind === 'material' ? `, worth ${moneyText(getMaterialType(e.id as MaterialId).baseValue)} each` : ''}${where}`;
     words.append(rarityNameEl(e.name, e.rank), el('span', 'inv3d-info-sub', sub));
     // GP3-6 / GP3-12: one calm line with where this goes next in the loop (shared chainLine), only when the data has one.
     const next = e.kind === 'material' ? h.next?.(e.id) : e.kind === 'furniture' ? h.furnitureMix?.(e.id) : null;

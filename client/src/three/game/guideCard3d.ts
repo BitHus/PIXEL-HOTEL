@@ -408,11 +408,12 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     // CR8 (cold reader 8 Dec: Try next offered the copper pickaxe and Book pages during the brew step): Try next waits until the tavern
     // steps (pour, brew, cook) are behind the player; until then the guide's one step is the only suggestion.
     tryBtn.hidden = !['pour', 'brew', 'cook'].every((id) => state.done.includes(id) || state.skipped.includes(id));
-    skipBtn.title = 'Tap: skip this step. Hold: skip all the first steps.';
+    skipBtn.title = 'Skip walking only. To skip the guide, go to Settings > Controls > First-hour guide.';
+    skipBtn.setAttribute('aria-label', skipBtn.title);
     // TESTER 3 DEC 2: a blank hint (missing or only spaces) never shows: no Hint button, no empty hint box.
-    const hintText = (square ? square.hint : goTavern ? BACK_TO_TAVERN_HINT : override !== null && overrideHint !== null ? overrideHint : bonus && cur && cur.id === bonus.stepId && phase === 'free' ? bonus.bonus.hint : cur ? walkHint(cur.id, moveModeOf(), guideV2Hint(cur.id), handOf(), touchNow()) : '')?.trim() ?? '';
+    const hintText = (square ? square.hint : goTavern ? BACK_TO_TAVERN_HINT : override !== null ? overrideHint : bonus && cur && cur.id === bonus.stepId && phase === 'free' ? bonus.bonus.hint : cur ? walkHint(cur.id, moveModeOf(), guideV2Hint(cur.id), handOf(), touchNow()) : '')?.trim() ?? '';
     hintLine.hidden = !(open && hintOn && hintText !== '');
-    hintLine.textContent = hintText;
+    hintLine.textContent = cur?.id === 'walk' && !square && !override ? hintText + ' ' + skipBtn.title : hintText;
     hintBtn.hidden = hintText === '';
     if (cheerText !== null) {
       text.textContent = cheerText;

@@ -14,6 +14,7 @@
   "letters": [
     {
       "id": "2027-01-07",
+      "notice": "midwinter",
       "title": "A quiet winter walk",
       "seal": "leaf",
       "doodle": "leaf",
@@ -28,6 +29,7 @@
     },
     {
       "id": "2026-12-28",
+      "notice": "midwinter",
       "title": "New roads below",
       "seal": "star",
       "doodle": "mug",
@@ -118,6 +120,7 @@
     },
     {
       "id": "2026-12-17-11",
+      "note": "Tap a drink at an empty barrel to start brewing.",
       "title": "From stove to barrel",
       "seal": "ale",
       "doodle": "mug",
@@ -181,6 +184,7 @@
     },
     {
       "id": "2026-12-17-06",
+      "notice": "bell",
       "title": "The opening rush",
       "seal": "ale",
       "doodle": "mug",
@@ -233,6 +237,7 @@
     },
     {
       "id": "2026-12-17-02",
+      "note": "Start with up to 2 guests. Serve 3 to raise the base limit to 3. Renown ranks and levels 7 and 10 add room. Check the register → Menu → More → Renown.",
       "title": "Room at the table",
       "seal": "ale",
       "doodle": "mug",
@@ -277,6 +282,7 @@
     },
     {
       "id": "2026-12-16-36",
+      "note": "Put away the planks and hold your rod to fish.",
       "title": "Catch of the night",
       "seal": "ale",
       "doodle": "mug",
@@ -290,6 +296,7 @@
     },
     {
       "id": "2026-12-16-35",
+      "note": "Search your bag by tool name. For fishing, tap the fish icon → Goal → Three casts.",
       "title": "Tools in hand",
       "seal": "ale",
       "doodle": "mug",
@@ -339,6 +346,7 @@
     },
     {
       "id": "2026-12-16-31",
+      "note": "Open your bag and tap the fish icon → Goal → Catch supper.",
       "title": "A light on South Beach",
       "seal": "ale",
       "doodle": "mug",
@@ -367,6 +375,7 @@
     },
     {
       "id": "2026-12-16-29",
+      "note": "Search your bag for Bridge or Cabin to see blocks in that style.",
       "title": "Supper by lantern light",
       "seal": "ale",
       "doodle": "mug",
@@ -381,6 +390,7 @@
     },
     {
       "id": "2026-12-16-28",
+      "note": "Open Worlds → World → Your land.",
       "title": "An island of your own",
       "seal": "ale",
       "doodle": "mug",
@@ -471,6 +481,7 @@
     },
     {
       "id": "2026-12-16-21",
+      "note": "Your bag has one grid. Search by item name or style.",
       "title": "Everything in your bag",
       "seal": "ale",
       "doodle": "mug",
@@ -531,6 +542,7 @@
     },
     {
       "id": "2026-12-16-16",
+      "note": "New cellars start with two loose casks at the back. Racks are sold separately.",
       "title": "From the stove to the garden",
       "seal": "ale",
       "doodle": "mug",
@@ -543,6 +555,7 @@
     },
     {
       "id": "2026-12-16-15",
+      "note": "After Collect, tap Carry to counter or Carry to tap. If a dish is off, switch it on in Menu.",
       "title": "From stove to table",
       "seal": "ale",
       "doodle": "mug",
@@ -555,6 +568,7 @@
     },
     {
       "id": "2026-12-16-14",
+      "notice": "bell",
       "title": "Ninety seconds",
       "seal": "star",
       "doodle": "mug",
@@ -593,6 +607,7 @@
     },
     {
       "id": "2026-12-16-11",
+      "notice": "bell",
       "title": "Beat the opening rush",
       "seal": "star",
       "doodle": "mug",
@@ -605,6 +620,7 @@
     },
     {
       "id": "2026-12-16-10",
+      "notice": "bell",
       "title": "Room to run",
       "seal": "ale",
       "doodle": "mug",
@@ -618,6 +634,7 @@
     },
     {
       "id": "2026-12-16-09",
+      "notice": "bell",
       "title": "A busy night",
       "seal": "star",
       "doodle": "mug",
@@ -683,6 +700,7 @@
     },
     {
       "id": "2026-12-16-04",
+      "note": "Tap the register → Menu → More → Cravings this week.",
       "title": "A table for two",
       "seal": "ale",
       "doodle": "mug",
@@ -696,6 +714,7 @@
     },
     {
       "id": "2026-12-16-03",
+      "note": "Tap Back to return to Past letters. Close puts the letters away.",
       "title": "A note from Quill",
       "seal": "star",
       "doodle": "leaf",
@@ -746,6 +765,7 @@
     },
     {
       "id": "2026-12-14",
+      "notice": "midwinter",
       "title": "Lanterns on the doorstep",
       "seal": "star",
       "doodle": "leaf",
@@ -804,6 +824,8 @@
     },
     {
       "id": "2026-12-01",
+      "notice": "bell",
+      "note": "Guests arrive twice as often for 6 minutes. Seats and the guest limit still apply.",
       "title": "Tonight the bell rings",
       "seal": "star",
       "doodle": "star",

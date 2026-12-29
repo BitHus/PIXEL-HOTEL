@@ -16,7 +16,7 @@ const MADE = 'Make it in the Workshop';
 export function howToGet(typeId: string): string {
   if (getFurnitureType(typeId).inCatalog) return bought(catalogPrice(typeId));
   if (RECIPES.some((r) => r.makesKind === 'furniture' && r.makes === typeId)) return MADE;
-  if (SPLICE_SEEDS.some((s) => s.grows.kind === 'furniture' && s.grows.id === typeId)) return 'Grow it: cross two block seeds';
+  if (SPLICE_SEEDS.some((s) => s.grows.kind === 'furniture' && s.grows.id === typeId)) return 'Grow it by crossing the right pair and planting the new seed';
   if (isClawPrize(typeId)) return 'Win it from the tavern claw';
   if (WILD_CURIOS.includes(typeId)) return 'Find it on your land';
   return sourceOf(typeId);
