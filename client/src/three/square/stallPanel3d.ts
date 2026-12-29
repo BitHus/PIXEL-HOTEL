@@ -104,6 +104,7 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
   let query = '';
   let openPackId: string | null = null; // R21-PACK-1: the pack row whose card (odds + Buy) is unfolded
   let visit = 0;
+  let tailorVisit: number | undefined;
   let placed: Record<string, number> = {};
   // A held confirmation key must not activate the newly focused seed or return button.
   shell.el.addEventListener('keydown', e => {
@@ -351,7 +352,9 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
     // SHOP VIEW 21 DEC: the purse is the header pill (no second purse row); name + wares share one line, then the seller's own words, whole.
     const nameRow = el('span', 'stall-namerow');
     nameRow.append(el('span', 'stall-seller', v.seller.name), el('span', 'stall-wares', stallWares(v.id)));
-    who.append(nameRow, el('q', 'stall-line', v.seller.line));
+    if (v.id === 'loose_thread' && all.rows.some(r => r.kind === 'clothes')) tailorVisit ??= started;
+    const greeting = tailorVisit === started ? 'Pick out a pair of clogs! Open Menu, then Wardrobe to wear them.' : v.seller.line;
+    who.append(nameRow, el('q', 'stall-line', greeting));
     head.append(portrait, who);
     // STAGED: a new player's Odd Shelf has no claw cabinet yet, but this week's shelf is there; with nothing at all it says so.
     const odd = v.odd?.length ?? 0;

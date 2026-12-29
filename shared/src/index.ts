@@ -348,6 +348,7 @@ export * from './aisleCheck.ts';
 export * from './hotbarAutoFill.ts';
 export * from './houseRules.ts';
 export * from './staging.ts';
+export * from './stageHints.ts';
 export * from './toolNeed.ts';
 export * from './equipped.ts';
 export * from './supplyHint.ts';

@@ -5,6 +5,8 @@
 export const FIRST_BREW_MS: readonly number[] = [60_000, 120_000, 240_000, 360_000];
 /** Player.seen key that counts them. */
 export const FIRST_BREW_KEY = 'pace:first_brew';
+/** A new player's first turnip can be picked before the first brew finishes. */
+export const FIRST_TURNIP_MS = 45_000;
 /** The mugs on the first tap of a new game (was a full brew of 7): the short first brew brings the next ones within minutes. */
 export const TAVERN_START_MUGS = 4;
 
@@ -33,3 +35,7 @@ export const HEARTH_EMBER_AFTER_MS = 30 * 60_000;
 /** How high the embers burn (0..1), and how long they take to wake by themselves to HEARTH_LOW when nobody lights them (never a penalty). */
 export const HEARTH_EMBER = 0.12;
 export const HEARTH_EMBER_WAKE_MS = 120_000;
+
+/** Renown panel prompts for existing activities. Neither action needs to wait for the prompt. */
+export const SIGNATURE_GOAL_RENOWN = 760;
+export const PARTY_GOAL_RENOWN = 1000;

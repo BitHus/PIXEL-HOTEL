@@ -5,7 +5,7 @@ import { keyOf, plantingLine, setupSupplyHint3d, supplyLineMs, supplyLineOf } fr
 
 afterEach(() => vi.unstubAllGlobals());
 
-function seedReturn(overrides = {}) {
+function seedReturn(overrides = {}, warnLowAle = vi.fn((_line: string) => false)) {
   const walk = vi.fn();
   const line = Object.assign(new EventTarget(), {
     classList: { toggle: vi.fn() }, hidden: true, textContent: '', setAttribute: vi.fn(),
@@ -15,10 +15,33 @@ function seedReturn(overrides = {}) {
   let busy = false, here = true, available = true;
   const api = {getPlayer:async()=>({materials:{}}), getTavern:async()=>({}), getMenu:async()=>[], ...overrides} as unknown as GameAPI;
   const supply = setupSupplyHint3d({ui:ui as unknown as HTMLElement, api, inTavern:()=>here,
-    busy:()=>busy, seedWalk:()=>available ? walk : null});
+    busy:()=>busy, seedWalk:()=>available ? walk : null, warnLowAle});
   return {walk, ui, ...supply, tap:()=>line.dispatchEvent(new Event('click')),
     panel:(v:boolean)=>busy=v, room:(v:boolean)=>here=v, ready:(v:boolean)=>available=v};
 }
+
+it('gives the frog one warning when quiet, counting the turnips in the garden', async () => {
+  const warn = vi.fn((_line: string) => true);
+  const s = seedReturn({
+    getFarm: async () => ({ land: { growing: 1 } }),
+    getRealm: async () => ({ realm: { plants: [{ seed: 'turnip_seed' }] } }),
+    getTavern: async () => ({
+      taps: [{ standUid: 1, slot: 0, drink: 'root_ale', mugs: 2 }],
+      brews: [], cooks: [], guests: [], stash: [],
+    }),
+  }, warn);
+  s.ready(false);
+  s.panel(true);
+  s.tick(0);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(warn).not.toHaveBeenCalled();
+  s.panel(false);
+  for (const at of [2000, 4000]) {
+    s.tick(at);
+    await new Promise(resolve => setTimeout(resolve, 0));
+  }
+  expect(warn).toHaveBeenCalledExactlyOnceWith('2 mugs left! Get potatoes for root ale.');
+});
 
 it('keeps the original advice for an empty garden and splices, uses potato seeds already owned', () => {
   const base: SupplyHint = {kind:'plant', item:'turnip', line:'Out of turnips: plant seeds on your land'};

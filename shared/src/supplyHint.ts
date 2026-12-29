@@ -3,6 +3,7 @@
 // thing and where it comes from: "Out of turnips: grow more on your land". Reads guideStock.ts (mugs, canBrew, canCook) plus the stash and
 // the running batches. Null = something can be served (or is on its way): no line.
 import { knowsRecipe, type RecipeKnower } from './recipeKnown.ts';
+import { GUIDE_LOW_MUGS } from './config/guideV2.ts';
 import { DRINK_TYPES, FOOD_TYPES, CROP_TYPES, isDrinkId, isFoodId } from './materials.ts';
 import { guideStock } from './guideStock.ts';
 import { defaultMenuEntry, type TavernState } from './tavern.ts';
@@ -115,6 +116,15 @@ export function supplyGoal(materials: Partial<Record<MaterialId, number>>, landO
   }
   if (buy.length > 0) parts.push(`Buy ${buy.map((id) => crop(id).seedName.toLowerCase()).join(' and ')} at the Seed Barrow in Castle Square.`);
   return { crop: main, go: buy.length > 0 ? 'square' : 'land', title, why: parts.join(' ') };
+}
+
+/** Puddock's early warning. An empty bar has its own recovery prompt. */
+export function lowAleLine(materials: SupplyInput['materials'], tavern: Pick<TavernState, 'taps' | 'brews'>, who?: RecipeKnower): string | null {
+  const left = tavern.taps.reduce((sum, tap) => sum + tap.mugs, 0);
+  if (!left || left > GUIDE_LOW_MUGS || tavern.brews.length || Object.entries(materials).some(([id, n]) => n && isDrinkId(id))) return null;
+  const goal = supplyGoal(materials, true, who);
+  if (!goal) return null;
+  return `${left === 1 ? 'One mug' : left + ' mugs'} left! ${goal.title}.`;
 }
 
 /** 27 DEC: a 'grow' line while neither seed nor plant is there sent the player to a bare field: the seeds come from the square. */
