@@ -236,7 +236,7 @@ const chunksOf = (kind: string, state: NodeState): Chunk[] => {
     case 'dirt':
       return broken
         ? [ch(-14, 26, -6, 48, 34, 40, 12), ch(-58, 14, 16, 24, 18, 22, 15), ch(42, 17, 16, 34, 22, 28, 18), ch(54, 14, -22, 24, 18, 22, 21, { few: true }), peb(-26, 46, 12, 6, { tone: 'pebble' }), peb(18, 50, 11, 9), peb(74, 30, 8, 5)]
-        : [ch(-10, 44, -6, 54, 48, 46, 12), ch(-46, 20, 20, 32, 27, 30, 15, { few: true }), ch(44, 30, 4, 32, 36, 38, 18, { few: true }), ch(10, 18, 40, 32, 22, 22, 22, { few: true }), ch(-30, 40, -46, 13, 11, 9, 10, { few: true, tone: 'pebble' })];
+        : [ch(-10, 44, -6, 54, 48, 46, 12, { few: true }), ch(-46, 20, 20, 32, 27, 30, 15, { few: true }), ch(44, 30, 4, 32, 36, 38, 18, { few: true }), ch(10, 18, 40, 32, 22, 22, 22, { few: true })];
     case 'clay':
       return broken
         ? [ch(-20, 36, -8, 46, 40, 34, 22), ch(40, 22, 12, 36, 28, 28, 27), peb(-62, 26, 13, 5, { tone: 'pebble' }), peb(24, 46, 10, 7, { tone: 'pebble' }), peb(-12, 40, 9, 9)]
@@ -337,7 +337,7 @@ export function rockParts(kind: MineBlockId | string, state: NodeState): RockPar
   const extra: RockPart[] = [];
   if (kind === 'dirt') {
     if (broken) extra.push(turf(body.slice(0, 1), -14, -8, 24, 20), grassTufts(body.slice(0, 1), [[-22, -8, 16]]), roots([[[20, 24, 12], [34, 40, 26], [48, 44, 34]]]));
-    else extra.push(turf(body.slice(0, 3), -10, -8, 36, 30), grassTufts(body.slice(0, 3), [[-16, -6, 24]]), roots([[[2, 58, 30], [10, 46, 50], [4, 26, 64]], [[-58, 30, 26], [-76, 26, 34], [-80, 12, 40]]]));
+    else extra.push(turf(body.slice(0, 3), -10, -8, 36, 30), grassTufts(body.slice(0, 3), [[-16, -6, 24]]), roots([[[2, 58, 30], [10, 46, 50], [4, 26, 64]]]));
   }
   if (kind === 'clay') {
     extra.push(broken ? puddle(-48, 26, 38, 20) : puddle(0, 8, 84, 62));

@@ -96,10 +96,10 @@ export function rockPropGeometry(kind: RockPropKind, stoneHex: string, accent: s
     for (const x of [-0.85, -0.45, -0.05]) parts.push([beam(0.13, 0.06, 0.72, x, 0.02, 0, 0.08), wood, 0]);
   } else if (kind === 'crystal') {
     parts.push([rubble([[0, -0.02, 0.25], [0.2, 0.08, 0.17], [-0.19, 0.06, 0.17]], new THREE.Color(stoneHex), 4), '', 0]);
-    // Six-sided crystals out of one foot: the accent, deep where they leave the stone and pale at the point.
+    // Three six-sided crystals out of one foot: the accent, deep where they leave the stone and pale at the point.
     const a = new THREE.Color(accent);
     const [deep, mid, tip] = [a.clone().lerp(new THREE.Color('#181425'), 0.55), a.clone().lerp(new THREE.Color('#8b9bb4'), 0.18), a.clone().lerp(new THREE.Color('#ffffff'), 0.68)].map((c) => `#${c.getHexString()}`) as [string, string, string];
-    for (const [x, z, h, r, lean, way, seed] of [[0, 0, 0.95, 0.15, 0.1, 0.5, 1], [0.17, 0.08, 0.62, 0.11, 0.5, 0.5, 2], [-0.15, 0.1, 0.5, 0.1, 0.55, 2.5, 3], [0.03, -0.16, 0.38, 0.085, 0.6, 4.7, 4]] as const)
+    for (const [x, z, h, r, lean, way, seed] of [[0, 0, 0.95, 0.15, 0.1, 0.5, 1], [0.17, 0.08, 0.62, 0.11, 0.5, 0.5, 2], [-0.15, 0.1, 0.5, 0.1, 0.55, 2.5, 3]] as const)
       parts.push([prism({ x, z, y: 0.06, h: h - 0.06, r, lean, way, deep, mid, tip, seed }), '', 0.3]);
   } else {
     parts.push([new THREE.ConeGeometry(0.3, 0.24, 5, 1, true).translate(0, 0.1, 0), stoneHex, 0]);

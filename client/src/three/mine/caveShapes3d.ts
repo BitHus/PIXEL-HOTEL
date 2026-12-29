@@ -55,7 +55,14 @@ export function dripstone(shape: keyof typeof DRIPSTONES): THREE.BufferGeometry 
   const pos = Float32Array.from(new Int16Array(points!.buffer), (v) => v / 1000);
   const c = new THREE.Color();
   const col = new Float32Array(pos.length);
-  for (let i = 0; i < col.length; i += 3) c.setRGB(colours![i]! / 255, colours![i + 1]! / 255, colours![i + 2]! / 255, THREE.SRGBColorSpace).toArray(col, i);
+  // The painted lime is pale: cool it and let it run from a dark foot to a wet light tip.
+  let tall = 0;
+  for (let i = 1; i < pos.length; i += 3) tall = Math.max(tall, pos[i]!);
+  for (let i = 0; i < col.length; i += 3) {
+    const k = 0.42 + 0.44 * Math.max(0, pos[i + 1]! / tall);
+    c.setRGB(colours![i]! / 255, colours![i + 1]! / 255, colours![i + 2]! / 255, THREE.SRGBColorSpace);
+    c.setRGB(c.r * k * 0.9, c.g * k * 0.98, c.b * k * 1.1).toArray(col, i);
+  }
   const whole = new THREE.BufferGeometry();
   whole.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   whole.setAttribute('color', new THREE.BufferAttribute(col, 3));

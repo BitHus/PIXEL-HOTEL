@@ -286,7 +286,7 @@ export class CaveDress3d {
     // M1 22 DEC: the depth band decides what grows, and the stalagmites stand in the band's own stone.
     const band = mineBandAt(run.floor);
     this.plan = bandDress(dressPlan(run, CAVE_DRESS), band.id);
-    this.stone.set(hex(band.host.light)).lerp(this.tint.set('#ffffff'), 0.6).multiply(this.tint.set('#c3ccd9')); // the band's stone over the painted grey, a shade cooler and darker than the pale lime it is made of
+    this.stone.set(hex(band.host.light)).lerp(this.tint.set('#ffffff'), 0.6); // a breath of the band's stone over the painted grey
     this.shaft = floorLook(run);
     this.pools.visible = this.shaft?.dim !== undefined;
     this.shaftShown = [];

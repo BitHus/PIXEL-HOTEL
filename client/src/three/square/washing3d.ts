@@ -101,7 +101,7 @@ function add(p: P, pos: number[], col: number[], index: number[], turn = false):
 
 /** What can hang there: its half width on the rope and how it is made. (x, y) = the rope over its middle; `level` = the rope's height at another x. */
 const WASH: Record<string, { half: number; hang(p: P, x: number, y: number, n: number): void }> = {
-  sheet: { half: 0.34, hang: (p, x, y, n) => cloth(p, x, y, [[0, 0.33], [0.36, 0.335], [0.64, 0.34, 'woad'], [0.72, 0.34]], n % 2 ? 'linen' : 'white', 2, 0.045, 0.6, 5) },
+  sheet: { half: 0.34, hang: (p, x, y, n) => cloth(p, x, y, [[0, 0.33], [0.36, 0.335], [0.64, 0.34, 'woad'], [0.72, 0.34]], n % 2 ? 'linen' : 'white', 2, 0.045, 0.6) },
   shirt: { half: 0.2, hang: (p, x, y, n) => {
     const d: Dye = n % 2 ? 'sage' : 'madder';
     cloth(p, x, y, [[0, 0.19], [0.2, 0.16], [0.6, 0.2]], d, 1, 0.03, 1);
@@ -136,7 +136,7 @@ export function washingLine(p: P, line: TownLine, index: number, snow = false): 
     const post = painted(tube(g, 0.045, 0.065, WASH_TOP + 0.06, wood, x + s * 0.03, -0.02, 0, 5), 'planks');
     post.rotation.z = s * -0.03;
     for (const f of [-1, 1]) {
-      const prong = tube(g, 0.018, 0.034, 0.2, wood, x + s * 0.0, WASH_TOP + 0.0, f * 0.05, 4);
+      const prong = tube(g, 0.018, 0.034, 0.2, wood, x + s * 0.0, WASH_TOP + 0.0, f * 0.05, 3);
       prong.rotation.x = f * 0.42;
     }
     tube(g, 0.066, 0.066, 0.07, STRAW, x + s * 0.005, WASH_TOP - 0.09, 0, 5);
@@ -145,7 +145,7 @@ export function washingLine(p: P, line: TownLine, index: number, snow = false): 
     disc(g, 0.082, tint('steel', 'silver', 0.6), x + s * 0.03, 0.08, 0, 5).rotation.x = -Math.PI / 2;
   }
   const rope = (x: number): number => WASH_TOP - 0.04 - Math.sin((Math.min(len, Math.max(0, x)) / len) * Math.PI) * SAG;
-  const parts = 6;
+  const parts = 4;
   for (let i = 0; i < parts; i++) {
     const [a, b] = [(i / parts) * len, ((i + 1) / parts) * len];
     const [ya, yb] = [rope(a), rope(b)];
@@ -174,7 +174,7 @@ export function washingLine(p: P, line: TownLine, index: number, snow = false): 
     g.add(own);
     hang(own, 0, 0, index + i);
     const at = k === 'stockings' ? 0.075 : half - 0.05;
-    for (const s of [-1, 1]) boxFaces(own, 0.034, 0.12, 0.085, tint('oak', 'sand', 0.45), s * at, -0.055, 0, [0, 1, 4, 5]);
+    for (const s of [-1, 1]) boxFaces(own, 0.034, 0.12, 0.085, tint('oak', 'sand', 0.45), s * at, -0.055, 0, [0, 1, 4]);
     x += half + 0.07;
   });
   // The basket, with the rest of the wash in it.
@@ -182,8 +182,5 @@ export function washingLine(p: P, line: TownLine, index: number, snow = false): 
   painted(tube(g, 0.25, 0.18, 0.24, tint('tan', 'oak', 0.45), bx, 0, bz, 7), 'brick');
   painted(tube(g, 0.27, 0.265, 0.05, tint('tan', 'sand', 0.3), bx, 0.23, bz, 7), 'planks');
   if (snow) pillow(g, 0.4, 0.4, 0.12, bx, 0.2, bz, index);
-  else for (const [dx, dz, r, tone] of [[-0.07, 0.02, 0.17, tint('white', 'silver', 0.15)], [0.09, -0.03, 0.14, tint('navy', 'silver', 0.45)]] as const) {
-    const heap = painted(tube(g, 0.03, r, 0.13, tone, bx + dx, 0.2, bz + dz, 6), 'none');
-    heap.rotation.z = dx;
-  }
+  else painted(tube(g, 0.05, 0.21, 0.13, tint('white', 'silver', 0.15), bx, 0.2, bz, 6), 'none').rotation.z = -0.08;
 }

@@ -108,7 +108,7 @@ const geos = new Map<string, THREE.BufferGeometry>();
 export const FLAME_SCALE = 1.4;
 
 /** 'tongues' = the common flame; 'hearth' = three fat drops side by side on a wide bed of logs (the great hearth); 'candle' = one slim tongue for a
- * small candle on a model near its triangle limit (50 triangles, no embers); 'breath' = a statue breathing fire: a thin stem out of the mouth, wide and ragged above it. 'torch' = a tall lick with one side tongue on a round head (126 triangles). Each one draw call. */
+ * small candle on a model near its triangle limit (50 triangles, no embers); 'breath' = a statue breathing fire: a thin stem out of the mouth, wide and ragged above it. 'torch' = a tall lick with one side tongue on a round head (108 triangles). Each one draw call. */
 export type FlameLook = 'tongues' | 'hearth' | 'candle' | 'breath' | 'torch';
 /** The licks start halfway up the breath, so they are orange from their foot. */
 const LICK: Ramp = [[0, 'gold'], [0.35, 'orange'], [1, 'red']];
@@ -134,8 +134,8 @@ export function flameGeometry(size: number, look: FlameLook = 'tongues'): THREE.
     tongue(b, 0.21 * s, 0.9 * s, 0, -0.12 * s, -0.1, -0.55, LICK, 1.2, 6, 0.9 * s);
     tongue(b, 0.36 * s, 2.45 * s, 0, 0, 0, 0, MAIN, 0, 8, 0, BREATH_PROFILE, 0.1 * s);
   } else if (look === 'torch') {
-    tongue(b, 0.36 * s, 1.15 * s, -0.24 * s, 0.05 * s, 0.34, 0.05, SIDE, 2.1, 5);
-    tongue(b, 0.5 * s, 2.0 * s, 0.05 * s, 0, -0.05, 0, MAIN, 0, 6);
+    tongue(b, 0.36 * s, 1.15 * s, -0.24 * s, 0.05 * s, 0.34, 0.05, SIDE, 2.1, 4);
+    tongue(b, 0.5 * s, 2.0 * s, 0.05 * s, 0, -0.05, 0, MAIN, 0, 5);
   } else if (look === 'candle') tongue(b, 0.62 * s, 2.0 * s, 0, 0, 0, 0, MAIN, 0, 4);
   else {
     tongue(b, 0.34 * s, 1.15 * s, -0.3 * s, 0.04 * s, 0.32, 0.05, SIDE, 2.1);

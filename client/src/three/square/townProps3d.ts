@@ -11,7 +11,7 @@ import { painted } from '../nature/paint3d.ts';
 import { bush } from '../nature/plants3d.ts';
 import { arrowBoard, bellyBarrel, framedCrate, IRON, STONE, STONE_LIGHT, tileRoof, timberBench, timberPost, WOOD, WOOD_DARK, WOOD_LIGHT } from './streetPieces3d.ts';
 import { ivy, NATURE_KINDS, natureLook, posyLeaves, wheel } from './townNature3d.ts';
-import { boxFaces, cone, material, plate, poly, shell, STRAW, tint, type Tone, tube } from './townPieces3d.ts';
+import { boxFaces, cone, disc, material, plate, poly, shell, STRAW, tint, type Tone, tube } from './townPieces3d.ts';
 import { pillow } from './snowCap3d.ts';
 import { washingLine } from './washing3d.ts';
 import { seasonLeaf, seasonTint, townSeason } from './townSeason3d.ts';
@@ -241,8 +241,24 @@ const BUILD: Record<string, (p: P, x: number, z: number, w: number, d: number, s
   },
   /** A stack of sawn timber on two bearers. */
   timber(p, x, z, w) {
-    for (const s of [-1, 1]) box(p, 0.12, 0.1, 0.8, 'walnut', x + s * (w / 2 - 0.4), 0, z, 0);
-    for (let k = 0; k < 3; k++) for (let i = 0; i < 3 - (k === 2 ? 1 : 0); i++) box(p, w - 0.3, 0.14, 0.22, (i + k) % 2 ? 'oak' : 'tan', x + (k % 2) * 0.06, 0.1 + k * 0.15, z - 0.26 + i * 0.26 + (k === 2 ? 0.13 : 0), 0);
+    for (const s of [-1, 1]) boxFaces(p, 0.12, 0.12, 0.92, 'walnut', x + s * (w / 2 - 0.4), 0, z, [0, 1, 4, 5]);
+    // 29 DEC: felled trunks with bark and pale sawn ends, three below and two on top, none of them quite as long as the next (they were square bars like bricks).
+    const R = 0.15;
+    for (let k = 0; k < 2; k++) for (let i = 0; i < 3 - k; i++) {
+      const n = k * 3 + i;
+      const len = w - 0.42 + (n % 3) * 0.1;
+      const g = new THREE.Group();
+      g.position.set(x + ((n * 7) % 5 - 2) * 0.03, 0.1 + R + k * 0.25, z + (i - (2 - k) / 2) * 0.29);
+      g.rotation.set(n * 0.9, 0, 0);
+      p.add(g);
+      const bark = painted(tube(g, R * (n % 2 ? 1 : 0.88), R * (n % 2 ? 0.88 : 1), len, tint('walnut', 'oak', 0.2 + (n % 3) * 0.25), 0, 0, 0, 5), 'planks');
+      bark.position.set(0, 0, 0);
+      bark.rotation.z = Math.PI / 2;
+      for (const s of [-1, 1]) {
+        const r = R * ((n % 2 ? 1 : -1) * s > 0 ? 0.88 : 1);
+disc(g, r * 0.97, tint('sand', 'tan', 0.25 + (n % 3) * 0.2), (s * len) / 2, 0, 0, 5).rotation.y = (s * Math.PI) / 2;
+      }
+    }
   },
   barrels(p, x, z, _w, _d, seed) {
     barrel(p, x - 0.2, z - 0.15);

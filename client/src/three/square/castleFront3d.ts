@@ -76,7 +76,7 @@ const body = (p: THREE.Object3D, w: number, h: number, d: number, color: Tone, x
 /** A ROUND TOWER: a battered foot, the shaft, a flared pale ring under a parapet, slates and a flag. */
 export function roundTower(p: THREE.Object3D, x: number, z: number, r: number, h: number, roofH: number, cloth: Tone, snow: boolean): void {
   oct(p, r + 0.08, r + 0.15, 0.5, CASTLE.foot(), x, 0, z);
-  oct(p, r, r + 0.05, h - 0.5, CASTLE.stone(), x, 0.5, z);
+  oct(p, r, r + 0.08, h - 0.5, CASTLE.stone(), x, 0.5, z); // as wide as the foot it stands on (a green hairline of grass shone through the gap)
   oct(p, r + 0.22, r + 0.01, 0.34, CASTLE.trim(), x, h, z, 'none');
   oct(p, r + 0.22, r + 0.22, 0.46, CASTLE.stone(), x, h + 0.34, z);
   towerRoof(p, r + 0.42, roofH, x, h + 0.8, z, snow, true);
@@ -92,14 +92,14 @@ function wallTorch(p: THREE.Object3D, x: number, y: number, face: number): void 
   t.position.set(x, y - 0.62, face + 0.15);
   t.rotation.x = TORCH_LEAN;
   p.add(t);
-  painted(tube(t, 0.065, 0.045, 0.86, tint('walnut', 'oak', 0.5), 0, 0, 0, 5), 'planks');
+  painted(tube(t, 0.065, 0.045, 0.86, tint('walnut', 'oak', 0.5), 0, 0, 0, 4), 'planks');
   for (const [h, out] of [[0.2, 0.2], [0.56, 0.3]] as const) {
-    tube(t, 0.105, 0.105, 0.08, iron, 0, h, 0, 6);
-    openBox(p, 0.06, 0.07, out, iron, x, y - 0.62 + h * Math.cos(TORCH_LEAN), face + out / 2 + 0.02);
+    tube(t, 0.1, 0.1, 0.08, iron, 0, h, 0, 4);
+    boxFaces(p, 0.06, 0.07, out, iron, x, y - 0.655 + h * Math.cos(TORCH_LEAN), face + out / 2 + 0.02, [0, 1, 2]);
   }
   // Two rolls of wound cloth, the upper one burnt.
-  painted(tube(t, 0.17, 0.08, 0.13, tint('tan', 'walnut', 0.35), 0, 0.72, 0, 7), 'thatch');
-  painted(tube(t, 0.14, 0.185, 0.15, tint('walnut', 'outline', 0.4), 0, 0.85, 0, 7), 'thatch');
+  painted(tube(t, 0.17, 0.08, 0.13, tint('tan', 'walnut', 0.35), 0, 0.72, 0, 4), 'thatch');
+  painted(tube(t, 0.14, 0.185, 0.15, tint('walnut', 'outline', 0.4), 0, 0.85, 0, 4), 'thatch');
 }
 const TORCH_LEAN = 0.3;
 
@@ -161,7 +161,7 @@ function gatehouse(p: THREE.Object3D, gx: number, snow: boolean): void {
     painted(plate(p, half - r, h, CASTLE.stone(), gx + s * ((half + r) / 2), 0, front), 'stone');
     lit([[gx + s * r, 0, front], [gx + s * r, GATE_SPRING + r, front], [gx + s * r, GATE_SPRING + r, deep], [gx + s * r, 0, deep]], [0.3, 0.2, on * 0.5, on * 0.9], [-s, 0, 0], false);
     if (!gateOpen) continue;
-    // The leaf stands open a little way off the wall; iron straps with a spear end, a ring to pull it.
+    // The leaf stands open a little way off the wall; iron straps with a spear end.
     const door = new THREE.Group();
     door.position.set(gx + s * (r - 0.05), 0, front - 0.42);
     door.rotation.y = s * 0.24;
@@ -170,7 +170,6 @@ function gatehouse(p: THREE.Object3D, gx: number, snow: boolean): void {
     painted(plate(door, 0.78, GATE_SPRING, 'oak', 0, 0.03, -0.39, face), 'planks');
     plate(door, 0.07, GATE_SPRING, 'walnut', 0, 0.03, 0, 'z');
     for (const y of [0.42, 1.72]) poly(door, 'night', [[-s * 0.02, y, 0], [-s * 0.02, y + 0.14, 0], [-s * 0.02, y + 0.07, -0.66]], [-s, 0, 0]);
-    disc(door, 0.075, CASTLE.iron(), -s * 0.03, 1.15, -0.62, 6).rotation.y = (-s * Math.PI) / 2;
   }
   for (let k = 0; k < SIDES; k++) {
     const [a, b] = [arc(k, front), arc(k + 1, front)];
@@ -184,12 +183,12 @@ function gatehouse(p: THREE.Object3D, gx: number, snow: boolean): void {
   const zf = front + 0.012;
   portcullis(p, gx, zf - 0.12, GATE_W, GATE_SPRING, gateOpen ? GATE_SPRING + 0.12 : 0);
   // The jambs and the ring stand well out of the wall, so the opening lies deep.
-  for (const s of [-1, 1]) painted(openBox(p, 0.32, GATE_SPRING, 0.26, CASTLE.trim(), gx + s * (GATE_W / 2 + 0.16), 0, front + 0.13), 'stone');
+  for (const s of [-1, 1]) painted(boxFaces(p, 0.32, GATE_SPRING, 0.26, CASTLE.trim(), gx + s * (GATE_W / 2 + 0.16), 0, front + 0.13, [0, 1, 4]), 'stone');
   archRing(p, gx, GATE_SPRING, front, GATE_W / 2, GATE_W / 2 + 0.32, 0.26, 7);
   archWindow(p, gx, 3.95, front, true, null, 0.46, 0.4);
   // The machicolated parapet: corbels under a walk that stands out, dark drop holes between them, merlons on top.
   plate(p, half * 2, 0.34, 'outline', gx, h - 0.34, front + 0.015);
-  for (const dx of [-1.05, -0.35, 0.35, 1.05]) openBox(p, 0.24, 0.34, 0.4, CASTLE.trim(), gx + dx, h - 0.34, front + 0.2);
+  for (const dx of [-1.05, -0.35, 0.35, 1.05]) boxFaces(p, 0.24, 0.34, 0.4, CASTLE.trim(), gx + dx, h - 0.34, front + 0.2, [0, 1, 4]);
   painted(openBox(p, half * 2 + 0.3, 0.5, 0.7, CASTLE.stone(), gx, h, front + 0.18), 'stone');
   merlons(faceFrame(p, gx, front + 0.53, 0), -1.35, 1.35, h + 0.5, 0, 3, 0.56, snow);
   // The bridge planks laid down before the gate.
@@ -246,7 +245,7 @@ function keep(p: THREE.Object3D, gx: number, snow: boolean): void {
   const b = faceFrame(p, gx, front - d, Math.PI);
   for (const x of [-2.1, 2.1]) archWindow(b, x, 4.4, 0, true);
   plankDoor(b, 0, 0, 1.2, 1.8);
-  merlons(b, -w / 2 + 0.7, w / 2 - 0.7, h, 0, 4, 0.62, snow);
+  merlons(b, -w / 2 + 0.7, w / 2 - 0.7, h, 0, 3, 0.62, snow);
   archWindow(faceFrame(p, gx, uz - ud / 2, Math.PI), 0, h + 0.95, 0, true);
   for (const s of [-1, 1]) {
     archWindow(faceFrame(p, gx + s * (w / 2), cz, s * (Math.PI / 2)), 0, 4.4, 0, true);
@@ -260,7 +259,7 @@ function gatehouseBack(p: THREE.Object3D, gx: number, snow: boolean): void {
   const g = faceFrame(p, gx, back, Math.PI);
   plankDoor(g, 0, 0, GATE_W, GATE_SPRING - 0.1);
   painted(plate(g, half * 2 + 0.3, 0.5, CASTLE.stone(), 0, h, back - front + 0.17), 'stone');
-  merlons(g, -half + 0.1, half - 0.1, h, 0, 4, 0.62, snow);
+  merlons(g, -half + 0.1, half - 0.1, h, 0, 3, 0.62, snow);
 }
 
 /** The Grand Hotel as the castle's guest wing: white limestone under teal tiles, a gabled middle bay with a tall round-headed door standing open on a
@@ -393,7 +392,7 @@ function castleYard(p: THREE.Object3D, gx: number, snow: boolean): void {
   // Barrels and crates against the keep's front corner (west), a weapon rack and a hay cart (east of the well).
   for (const [x, z] of [[-2.9, -3.7], [-2.35, -3.85]] as const) {
     tube(p, 0.26, 0.26, 0.62, 'oak', gx + x, 0, z, 6);
-    disc(p, 0.26, 'walnut', gx + x, 0.62, z, 6).rotation.x = -Math.PI / 2;
+    disc(p, 0.26, 'walnut', gx + x, 0.62, z, 5).rotation.x = -Math.PI / 2;
   }
   for (const [x, z, s] of [[-3.6, -2.6, 0.55], [-3.5, -2.6, 0.38]] as const) shell(p, s, s, s, 'tan', gx + x, x === -3.5 ? 0.55 : 0, z);
   const rx = gx + 4.2;

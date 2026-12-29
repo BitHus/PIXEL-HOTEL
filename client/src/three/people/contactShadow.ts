@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 
 const SIZE = 0.62; // disc radius in world units: a little wider than the feet and hips of the blocky figure
-/** 12 sides: the picture is clear at the rim, so the corners never show (29 Dec, was 20). */
+/** 10 sides: the picture is clear at the rim, so the corners never show (29 Dec, was 20). */
 let geo: THREE.CircleGeometry | null = null;
 let mat: THREE.MeshBasicMaterial | null = null;
 
@@ -27,7 +27,7 @@ function texture(): THREE.Texture | null {
 
 /** A new shadow mesh (shared geometry and material). */
 export function contactShadow(): THREE.Mesh {
-  geo ??= new THREE.CircleGeometry(SIZE, 12).rotateX(-Math.PI / 2);
+  geo ??= new THREE.CircleGeometry(SIZE, 10).rotateX(-Math.PI / 2);
   if (!mat) {
     const map = texture();
     mat = new THREE.MeshBasicMaterial({ map, color: map ? 0xffffff : 0x1a0f08, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, fog: false });

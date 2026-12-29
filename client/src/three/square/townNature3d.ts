@@ -249,10 +249,10 @@ export function townForest(p: P, w: number, h: number, part: number, snow = fals
   const look = natureLook(snow);
   forestSpots(w, h).forEach((t, i) => {
     if (partOf(t.x, t.z, w, h) !== part) return;
-    if (t.kind === 'bush') bush(p, t.x, t.z, 1.15, i, look, i % 3 === 0);
+    if (t.kind === 'bush') bush(p, t.x, t.z, 1.15, i, look, i % 6 === 0);
     else tree(p, t.kind, t.x, t.z, t.s, i + 3, look, true);
     footBlot(p, t.x, t.z, t.kind === 'bush' ? 0.7 : 1.05 * t.s, snow);
-    if (i % 9 === 4) rock(p, t.x + 0.9, t.z + 0.5, 0.8, i, look);
-    if (i % 13 === 6) stump(p, t.x - 1, t.z + 0.6, 1, look);
+    if (i % 18 === 4) rock(p, t.x + 0.9, t.z + 0.5, 0.8, i, look);
+    if (i % 26 === 6) stump(p, t.x - 1, t.z + 0.6, 1, look);
   });
 }

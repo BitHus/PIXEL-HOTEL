@@ -62,7 +62,7 @@ export function backLife(p: P, o: { len: number; z: number; wallH: number; seed:
   const x = -s * (edge - 0.42);
   if (len > 2.6 && seed % 4 !== 1) {
     logs(p, x, out, 0.84, o.snow);
-    if (seed % 2 === 0 && o.wallH > 1.25 && o.wallH < 3) leanTo(p, x, z, 1.12, o.snow);
+    if (seed % 2 === 0 && o.wallH > 1.25 && o.wallH < 3 && len < 5) leanTo(p, x, z, 1.12, o.snow);
   } else rainBarrel(p, -s * (edge - 0.06), out, Math.min(o.wallH - 0.2, 2.2), o.snow);
-  if (seed % 3 !== 0) pictureIvy(p, s * (edge + 0.02), out + 0.01, 0.66, Math.min(o.wallH * 0.86, 1.9), s > 0 ? -1 : 1, o.snow);
+  if (seed % 3 !== 0 && len < 5) pictureIvy(p, s * (edge + 0.02), out + 0.01, 0.66, Math.min(o.wallH * 0.86, 1.9), s > 0 ? -1 : 1, o.snow);
 }

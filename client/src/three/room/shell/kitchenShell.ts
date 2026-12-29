@@ -256,26 +256,40 @@ function ovenFoot(f: THREE.Group, ox: number): void {
  *  line any more (the dome and its base folded down to a pink plate over the grass). */
 function oven(f: THREE.Group, ox: number, glass: THREE.Material): void {
   const D = SHELL_DEPTH;
-  slab(f, 1.2, 0.42, 0.2 + D, STONE, ox, 0, D / 2 - 0.1);
-  slab(f, 0.84, 0.28, 0.02, 'outline', ox, 0.07, D - 0.012);
-  for (const [dx, dy] of [[-0.24, 0.13], [0, 0.11], [0.24, 0.14], [-0.12, 0.24], [0.13, 0.25]] as const) disc(f, 0.075, 0.03, 'oak', ox + dx, dy, D - 0.02, 6);
+  slab(f, 1.2, 0.42, 0.16 + D, STONE, ox, 0, D / 2 - 0.12);
+  // The log store lies in the shadow of the ledge (29 DEC: its logs were sunk in the stone, nobody saw them).
+  pane(f, 0.84, 0.28, mat('outline'), ox, 0.07, D - 0.03);
+  for (const [dx, dy] of [[-0.25, 0.17], [0, 0.17], [0.25, 0.17]] as const) inlay(f, ox + dx, dy, D - 0.02, 0.21, 0.21, 'oak', 6);
   slab(f, 1.2, 0.04, 0.2 + D, STONE_LIT, ox, 0.42, D / 2 - 0.1);
   slab(f, 1.1, 0.4, 0.2 + D - 0.04, STONE, ox, 0.46, D / 2 - 0.12);
   archTop(f, 0.55, 0.2 + D - 0.04, STONE_LIT, ox, 0.86, D / 2 - 0.12);
-  // 29 DEC (the hole looked painted on): a ring of bricks stands out round a deep mouth, soot above it, embers and two loaves inside.
-  slab(f, 0.44, 0.24, 0.02, 'outline', ox, 0.52, D - 0.03);
-  archTop(f, 0.22, 0.02, 'outline', ox, 0.76, D - 0.03, 6);
-  slab(f, 0.4, 0.05, 0.02, glass, ox, 0.53, D - 0.015);
-  for (const [dx, c] of [[-0.1, 'tan'], [0.09, 'sand']] as const) lump(f, 0.075, 0.07, 0.03, c, ox + dx, 0.57, D - 0.01);
-  for (const s of [-1, 1]) for (let i = 0; i < 2; i++) slab(f, 0.1, 0.12, 0.09, (i + (s > 0 ? 1 : 0)) % 2 ? 'clay' : 'rust', ox + s * 0.27, 0.51 + i * 0.125, D + 0.01);
-  for (let i = 0; i < 7; i++) {
-    const t = ((i + 0.5) / 7) * Math.PI;
-    const m = slab(f, 0.1, 0.115, 0.09, i === 3 ? STONE_LIT : i % 2 ? 'clay' : 'rust', ox, 0, D + 0.01);
-    m.position.set(ox + Math.cos(t) * 0.27, 0.76 + Math.sin(t) * 0.27, D + 0.01);
+  // 29 DEC (the hole looked painted on): a ring of bricks stands out round a deep mouth, embers inside.
+  pane(f, 0.44, 0.24, mat('outline'), ox, 0.52, D - 0.03);
+  const vault = new THREE.Mesh(new THREE.CircleGeometry(0.22, 6, 0, Math.PI), mat('outline'));
+  vault.position.set(ox, 0.76, D - 0.03);
+  dim(vault.geometry);
+  f.add(vault);
+  pane(f, 0.4, 0.05, glass, ox, 0.53, D - 0.02);
+  for (const s of [-1, 1]) slab(f, 0.1, 0.25, 0.08, 'clay', ox + s * 0.27, 0.51, D - 0.04);
+  for (let i = 0; i < 5; i++) {
+    const t = ((i + 0.5) / 5) * Math.PI;
+    const m = slab(f, 0.1, 0.165, 0.08, i === 2 ? STONE_LIT : i % 2 ? 'clay' : 'rust', ox, 0, D - 0.04);
+    m.position.set(ox + Math.cos(t) * 0.27, 0.76 + Math.sin(t) * 0.27, D - 0.04);
     m.rotation.z = t;
   }
-  disc(f, 0.13, 0.012, STONE_DARK, ox, 1.16, D - 0.02, 7);
-  slab(f, 0.56, 0.05, 0.05, STONE_DARK, ox, 0.47, D - 0.03);
+}
+
+/** One flat pane that faces the room, y = its bottom: a dark hole or embers in a wall (2 triangles; a slab costs 12). */
+function pane(g: THREE.Group, w: number, h: number, m: THREE.Material, x: number, y: number, z: number): void {
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
+  face.position.set(x, y + h / 2, z);
+  dim(face.geometry);
+  g.add(face);
+}
+/** The inside of a hole: its normals look down, so no lamp of the room lights it (it shone pink-brown). */
+function dim(geo: THREE.BufferGeometry): void {
+  const n = geo.getAttribute('normal');
+  for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, -1, 0);
 }
 
 /** Flat details face into the room from an existing wall prop, sharing its cutaway and palette batch. */

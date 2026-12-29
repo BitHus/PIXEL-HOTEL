@@ -229,9 +229,13 @@ export function buildProp(g: THREE.Group, look: PropLook, seed: number, acrossX 
         geo.computeVertexNormals();
         k.add(new THREE.Mesh(geo, mat(i % 3 === 1 ? 'clay' : 'oak')));
       }
-      cy(k, 0.235, 0.24, 0.6, 'outline', 0, 0.02, 0, 10);
-      for (const x of [-0.13, 0, 0.13]) bx(k, 0.12, 0.03, 0.38 - Math.abs(x) * 0.8, x ? 'oak' : 'clay', x, 0.62, 0, 0.006);
-      for (const [y, r] of [[0.05, 0.272], [0.2, 0.317], [0.46, 0.32], [0.62, 0.285]] as const) cy(k, r, r, 0.045, iron('dusk'), 0, y, 0, 10);
+      cy(k, 0.243, 0.24, 0.655, 'outline', 0, 0.02, 0, 10); // the dark inside, seen through the gap of the lost stave
+      for (const x of [-0.13, 0, 0.13]) bx(k, 0.12, 0.03, 0.42 - Math.abs(x) * 0.8, x ? 'oak' : 'clay', x, 0.67, 0, 0.006);
+      for (const [y, r] of [[0.05, 0.272], [0.2, 0.317], [0.46, 0.32], [0.66, 0.272]] as const) {
+        const hoop = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.045, 10, 1, true), iron('dusk'));
+        hoop.position.y = y + 0.022;
+        k.add(hoop);
+      }
       for (const [a, r] of [[0.6, 0.1], [1.3, 0.07], [3.9, 0.09]] as const) bl(k, r, a > 2 ? 'forest' : 'pine', Math.sin(a) * 0.27, 0.02, Math.cos(a) * 0.27, 0).scale.y = 0.6;
       break;
     }

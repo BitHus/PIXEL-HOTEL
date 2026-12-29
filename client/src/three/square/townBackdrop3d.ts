@@ -117,21 +117,21 @@ function castleGround(t: THREE.Group, x0: number, x1: number, deep: number, mid:
   };
   const road = (f: number, s: number): readonly [number, number, number] => [x0 + 0.6 + f * (x1 - x0 - 1.2), 0, Z(7 + Math.sin(f * 21) * 0.22) - s];
   const walk = (f: number, s: number): readonly [number, number, number] => [mid + s, 0, Z(-0.4 + f * (deep + 0.2))];
-  ribbon(verge, 0.01, 1.12, 0.55, 1, 22, road);
-  ribbon(earth, 0.016, 0.82, 0.3, 3, 22, road);
+  ribbon(verge, 0.01, 1.12, 0.55, 1, 14, road);
+  ribbon(earth, 0.016, 0.82, 0.3, 3, 14, road);
   ribbon(earth, 0.02, 1.6, 0.26, 4, 8, walk);
   // The kitchen garden: earth beds either side of the walk, a row of heads on each; a bed lies fallow here and there.
   const heads: PaletteName[] = snow ? ['white', 'silver', 'white'] : ['green', 'lime', 'plum'];
   for (const s of [-1, 1]) for (let b = 0; b < 2; b++) {
     const bx = mid + s * (5.2 + b * 2.7);
     painted(poly(t, soil, [[bx - 1.1, 0.05, Z(2.3)], [bx + 1.1, 0.05, Z(2.3)], [bx + 1.05, 0.05, Z(4.9)], [bx - 1.05, 0.05, Z(4.9)]], [0, 1, 0]), snow ? 'snow' : 'earth');
-    for (let r = 0; r < 2; r++) for (let k = 0; k < 4; k++) {
+    for (let r = 0; r < 2; r++) for (let k = 0; k < 3; k++) {
       if (hash2(k, r + b * 2, s + 9) > 0.86) continue;
       const q = 0.2 + hash2(r, k + b * 4, s + 12) * 0.08;
-      // A low head of four faces.
-      const [cx, cz] = [bx - 0.52 + r * 1.04, Z(2.65 + k * 0.64)];
-      const at = (i: number): readonly [number, number, number] => [cx + Math.sin(i * 1.571 + k) * q, 0.05, cz + Math.cos(i * 1.571 + k) * q];
-      for (let i = 0; i < 4; i++) painted(poly(t, tint(heads[b]!, i % 2 ? 0.2 : 0.06, snow), [at(i), at(i + 1), [cx, 0.05 + q * 1.1, cz]], [Math.sin(i * 1.571 + k + 0.78), 1, Math.cos(i * 1.571 + k + 0.78)]), 'leaves');
+      // A low head of three faces.
+      const [cx, cz] = [bx - 0.52 + r * 1.04, Z(2.75 + k * 0.86)];
+      const at = (i: number): readonly [number, number, number] => [cx + Math.sin(i * 2.094 + k) * q, 0.05, cz + Math.cos(i * 2.094 + k) * q];
+      for (let i = 0; i < 3; i++) painted(poly(t, tint(heads[b]!, i % 2 ? 0.2 : 0.06, snow), [at(i), at(i + 1), [cx, 0.05 + q * 1.1, cz]], [Math.sin(i * 2.094 + k + 1.05), 1, Math.cos(i * 2.094 + k + 1.05)]), 'leaves');
     }
   }
 }
@@ -186,7 +186,7 @@ function sideTemplate(side: BackdropSide, w: number, h: number, exits: readonly 
     painted(boxFaces(t, castle.x1 - castle.x0, 2.6, 0.9, tint('steel', 0.12, snow), mid, 0, z, [4, 5]), 'stone');
     boxFaces(t, castle.x1 - castle.x0 + 0.2, 0.14, 1.1, tint('silver', 0.12, snow), mid, 2.6, z, [2, 4, 5]);
     // Merlons along the top, the keep gate (dark arch + oak doors) at the end of the path, a banner either side of it.
-    for (let x = castle.x0 + 1.2; x < castle.x1 - 1; x += 2.4) boxFaces(t, 1, 0.5, 0.9, tint('steel', 0.1, snow), x, 2.74, z, [0, 1, 2, 4]);
+    for (let x = castle.x0 + 1.2; x < castle.x1 - 1; x += 3) boxFaces(t, 1, 0.5, 0.9, tint('steel', 0.1, snow), x, 2.74, z, [0, 1, 2, 4]);
     plate(t, 2.6, 2, tint('ink', 0.1, snow), mid, 0, z + 0.46);
     painted(plate(t, 2.2, 1.7, tint('walnut', 0.1, snow), mid, 0, z + 0.52), 'planks');
     for (const s of [-1, 1]) plate(t, 0.7, 1.4, tint('crimson', 0.1, snow), mid + s * 2.4, 1.1, z + 0.5);
