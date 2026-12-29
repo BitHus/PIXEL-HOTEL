@@ -1,12 +1,13 @@
 // THE CELLAR LEDGER's lines (pure, tested): what ripens on the keg racks, what comes first, the beds and who waits upstairs.
 // Drawn on the wall by three/tavern/ledgerBoard3d.ts and as a card by ledgerPanel.ts.
-import { caskTier, getMaterialType, nextTierInMs, plantList, type Bonuses, type Cask, type CaskCap, type CaskTier, type MaterialId, type Room, type TavernView } from '@pixel-hotel/shared';
+import { brewFans, cellarPartyLine, getMaterialType, plantList, type Bonuses, type Cask, type CaskCap, type CaskTier, type MaterialId, type Room, type SeenMap, type TavernView } from '@pixel-hotel/shared';
 import { cookTimeText } from './cookingPanel.ts';
-import { tierLabel } from './caskText.ts';
+import { caskChoice, tierLabel } from './caskText.ts';
 
 export interface LedgerRow {
   rackUid: number;
   upstairs?: boolean;
+  packed?: boolean;
   slot: number;
   drink: MaterialId;
   mugs: number;
@@ -16,9 +17,12 @@ export interface LedgerRow {
   nextInMs: number;
   /** 'Ready' or 'Aged in 5 min'. */
   say: string;
+  value: string;
+  fan: string;
 }
 
 export interface Ledger {
+  party: string;
   /** Ready ones first, then the one that changes soonest. */
   rows: LedgerRow[];
   beds: { ripe: number; growing: number } | null;
@@ -26,34 +30,34 @@ export interface Ledger {
   waiting: number;
 }
 
-const NEXT: Partial<Record<CaskTier, CaskTier>> = { fresh: 'aged', aged: 'vintage', vintage: 'reserve' };
-
 export function ledgerTime(ms: number): string {
   const min = Math.ceil(ms / 60_000);
   if (min < 60) return min > 1 ? `${min} min` : cookTimeText(ms);
   return `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}`;
 }
 
-export function cellarLedger(casks: readonly Cask[], caps: Readonly<Record<number, CaskCap>>, now: number, room: Pick<Room, 'kind' | 'plants'> | null, guests: TavernView['guests'], skills?: Bonuses, cellarItems?: readonly { uid: number }[]): Ledger {
+export function cellarLedger(casks: readonly Cask[], caps: Readonly<Record<number, CaskCap>>, now: number, room: Pick<Room, 'kind' | 'plants'> | null, guests: TavernView['guests'], skills?: Bonuses, cellarItems?: readonly { uid: number }[], bagItems: readonly { uid: number }[] = [], seen: SeenMap = {}): Ledger {
   const rows = casks.map((c): LedgerRow => {
     const cap = caps[c.rackUid] ?? 'vintage';
-    const tier = caskTier(c, now, cap, skills);
-    const nextInMs = nextTierInMs(c.drink, Math.max(0, now - c.startedAt), cap, skills);
-    const best = nextInMs === 0;
-    const upstairs = cellarItems !== undefined && !cellarItems.some(i => i.uid === c.rackUid);
-    return { rackUid: c.rackUid, upstairs, slot: c.slot, drink: c.drink, mugs: c.mugs, tier, best, nextInMs, say: best ? 'Ready' : `${tierLabel(NEXT[tier] ?? cap)} in ${ledgerTime(nextInMs)}` };
+    const { now: current, later } = caskChoice(c, now, cap, skills);
+    const value = `${current.each * c.mugs} gems now` + (later ? ` · ${later.each * c.mugs} ${later.tier}` : '');
+    const packed = bagItems.some(i => i.uid === c.rackUid);
+    const upstairs = !packed && cellarItems !== undefined && !cellarItems.some(i => i.uid === c.rackUid);
+    return { rackUid: c.rackUid, upstairs, packed, slot: c.slot, drink: c.drink, mugs: c.mugs, tier: current.tier, best: !later,
+      value, fan: brewFans(c.drink, seen), nextInMs: later?.inMs ?? 0, say: later ? `${tierLabel(later.tier)} in ${ledgerTime(later.inMs)}` : 'Ready' };
   }).sort((a, b) => a.nextInMs - b.nextInMs || a.rackUid - b.rackUid || a.slot - b.slot);
   const plants = room?.kind === 'cellar' ? plantList(room as Room).map((p) => p.plant) : null;
   const ripe = plants?.filter((p) => p.readyAt <= now).length ?? 0;
   return {
     rows,
+    party: cellarPartyLine(now),
     beds: plants?.length ? { ripe, growing: plants.length - ripe } : null,
     waiting: guests.filter((g) => g.phase === 'order' && g.order !== null).length,
   };
 }
 
 export function rowName(r: LedgerRow): string {
-  return `${r.mugs} × ${getMaterialType(r.drink).name}${r.upstairs ? ' · Go upstairs' : ''}`;
+  return `${r.mugs} × ${getMaterialType(r.drink).name}${r.packed ? ' · In bag' : r.upstairs ? ' · Go upstairs' : ''}`;
 }
 
 export function bedsLine(b: NonNullable<Ledger['beds']>): string {

@@ -62,6 +62,14 @@ export function setupRecipes3d(h: Recipes3dHooks): { tick(now: number): void } {
   const book = createRecipeBook(ui, {
     where: h.where,
     make: () => (h.inTavern() ? h.make : null),
+    tryPot: async (items) => {
+      const result = await api.tryPot(items);
+      if (result?.kind === 'learned') {
+        h.sound();
+        await refresh();
+      }
+      return result;
+    },
     choose: () => {
       panels.close();
       void moment(true);

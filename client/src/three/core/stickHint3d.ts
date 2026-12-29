@@ -1,3 +1,4 @@
+import { thumbHint } from './thumbs.ts';
 // TWO THUMBS HUD (docs/PLAN-PHONE-CONTROLS-RUNS.md T5, ?controls=thumbs): the body classes and the first-time hint. No rules.
 // - body.thumbs-on while the scheme is the style on a touch screen (thumbs3d.css moves the run buttons into the right-thumb cluster and
 //   Leave / Rope up to the top right); body.hand-left mirrors them (Settings 'Left-handed').
@@ -49,7 +50,6 @@ export function createStickHint3d(ui: HTMLElement, h: StickHint3dHooks): StickHi
   }
   const line = document.createElement('div');
   line.className = 'th3d-line';
-  line.textContent = 'Left thumb: move. Right thumb: tap or hold.';
   glyph.hidden = line.hidden = true;
   ui.append(glyph, line);
   let lineTimer = 0;
@@ -65,6 +65,7 @@ export function createStickHint3d(ui: HTMLElement, h: StickHint3dHooks): StickHi
     line.hidden = true;
   };
   const sync = (): void => {
+    line.textContent = thumbHint(h.leftHand());
     const on = coarse && h.styleOn();
     document.body.classList.toggle('thumbs-on', on);
     document.body.classList.toggle('hand-left', on && h.leftHand());

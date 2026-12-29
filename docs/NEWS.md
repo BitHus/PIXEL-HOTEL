@@ -1,3 +1,27 @@
+- 29 Dec (local). The tabs of the Workshop, Skills and Bar wear the pictures of the bag too.
+- 29 Dec (local). Choose ingredients to suit your guests and keep some mugs fresh while the rest age.
+- 29 Dec (local). Look for green leaves when planting, preview seed mixes, replant a bed, find a dish for your harvest or build a garden entrance.
+- 29 Dec (local). Find your golden chest on the town map even after Midwinter ends.
+- 29 Dec (local). Visitors now see the same hotel room floors, walls, front door and garden as the owner.
+- 29 Dec (local). The Book's tabs wear the pictures of the bag, each in its own colour.
+- 29 Dec (local). Guide hints follow your order and next step. Clearer tips for supplies, tools, seeds and old letters.
+- 29 Dec (local). The fireplace in your tavern now has smooth, round fieldstones, just like its first drawing, and the name board over it is gone.
+- 29 Dec (local). The dishes in your bag keep the pictures you know; the new dishes stand on the table.
+- 29 Dec (local). You can hear soft piano and plucked strings in the hotel. In the lobby you also hear voices, footsteps and the lift bell. Eating, using the stairs in the crypt, picking up food or drinks and wiping tables each have their own sound.
+- 29 Dec (local). Precious blocks on your land need a long press, saplings keep room to grow, and missed treasure chests wait separately in the park and on your land. Hotel visits keep the right entrance, stair direction and hanging height. One World checks both splice seeds, and the crypt warns you when the day changes.
+- 29 Dec (local). Most floors and walls you can pick are now their own material. Floors: long oak boards, sawn limestone, a deep red wool carpet with a gold-edged border, big blue glazed tiles, red-and-cream clay tiles, broken slate, pebble fans. Walls: half-timber, red brick, blue boards, castle stone, dark panelling, green panels, ivy, thatched reed, a red-and-cream bakery check, and a painted dusk behind far hills. These walls run from floor to beam with real timbers and stones on them, and the shop shows the same picture as your room.
+- 29 Dec (local). The bag is easier to read and tap. Turn on Calm controls for more time to tap, hook a fish and read your catch card.
+- 29 Dec (local). Serving keeps remaining portions on the menu, packed racks show in the cellar ledger, and cooking and brewing require all ingredients. Full bench slots stop accepting more, the last hotbar space goes to your new pick and shop search keeps focus.
+- 29 Dec (local). THE FISH BOOK: the Book's Fish tab is now five pages of six. Tap a fish to see it large, turn it with your finger, poke it, and find your biggest on a ruler. A fish you miss shows its dark shape and where to look. Fill a page and its frame turns gold: its fish can then be seen in gold.
+- 29 Dec (local). A new player starts at once: the name is already filled in (change it any time in Settings), the frog says one short line, the first guest walks in sooner, and one hold on the order card walks to the tap and pours.
+- 29 Dec (local). The mine is calm: no more fighting. Rocks rustle, and ten kinds of insects crawl out: hold the net, tap one and walk up calmly. The Book has an Insects page, and a Bug Jar shows your best catch in the tavern. A great stone lies on the ladder of depth 5 and 10, and the rock around the cave is quiet now.
+- 29 Dec (local). A real fieldstone fireplace burns in your tavern: an oak mantel with two copper pans, a kettle over the flames, a pile of logs and a short chimney.
+- 29 Dec (local). Ten dishes look good enough to eat on the table: pumpkin pie, soup in a loaf, grilled perch, a castle pie and more. The cheese board has a real cut wheel, and every ore in the mine has its own rock that splits in two before it breaks.
+- 29 Dec (local). New animals with their own way of moving: a striped tom in your tavern, a pack donkey in town, a grey wolfhound on its rounds, an otter on the river bank and a badger on the hidden trail.
+- 29 Dec (local). Tavern hints now point to Hoop & Stave for taps and food counters. The carnival shows the ticket price once, and skill resets and pack prices are clearer.
+- 29 Dec (local). Sync now tells you when this device is out of storage, instead of saying all is saved. Sliding over a drink no longer starts a brew, and a second finger on the hand button no longer stops your chopping.
+- 29 Dec (local). The server now makes a checked backup before every update, and a backup can be put back safely without losing the old data.
+- 29 Dec (local). Playing on two devices is safer: one device can no longer quietly replace the newer progress of the other. If both played on, the game asks which one to keep.
 - Ten more old clothes have a new, much richer model: the leaf jerkin, poncho, bell skirt, glowcap helm, dusk wings, geode pauldrons, ruff, bouquet, feast half-mask and steel sabatons. Names, colours and what you own stay the same.
 - 29 Dec (local). Ten old clothes have a new, much richer model, each with a character of its own: the doublet, patch coat, motley doublet, jester cap, lanternfish hood, fur mantle, moth wings, tankard, hollow mask and gilded slippers. Names, colours and what you own stay the same.
 - A doll or a piece of furniture that fails to load tries again instead of staying invisible or a box.

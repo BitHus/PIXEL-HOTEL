@@ -5,7 +5,7 @@
 import { saveSummary } from '@pixel-hotel/shared';
 import type { CloudResult, CloudSave, SyncResult } from '../api/cloudSave.ts';
 import './accountSheets.css';
-import { accountMessage, saveTime } from './accountText.ts';
+import { accountMessage, saveTime, syncedText, NOT_STORED_TEXT } from './accountText.ts';
 import { DELETE_TEXT } from './deleteAccountFlow.ts';
 import { newTabLink } from './deleteAccountSheet.ts';
 import { el, textButton } from './dom.ts';
@@ -16,6 +16,8 @@ export interface AccountHooks {
   cloud: CloudSave;
   /** The stored save file text of this device (with its real savedAt), or null. */
   localSaveText(): string | null;
+  /** Writes the changes that still wait. False = the running game is not on this device (storage full or blocked). */
+  storeNow?(): boolean;
   /** Loads a cloud save (the game reloads). */
   importCloudSave(text: string): void;
   /** The cloud save needs a newer version of the game: offers the reload. */
@@ -107,7 +109,7 @@ export function createAccountPanel(parent: HTMLElement, hooks: AccountHooks): Ac
     const user = cloud.username();
     const guest = hooks.guest !== undefined && cloud.isGuest();
     const ended = cloud.sessionEnded();
-    const trouble = user === null ? null : (hooks.trouble?.() ?? null);
+    const trouble = user === null && !guest ? null : (hooks.trouble?.() ?? null);
     const other = cloud.otherOwner();
     const why = trouble === null ? '' : trouble !== 'behind' ? ` Not saving online now: ${accountMessage(trouble)}` : other ? ` This device holds ${other}'s game. Tap Sync now to choose.` : ` ${accountMessage('newer_on_server')}`;
     note.textContent = user
@@ -115,7 +117,7 @@ export function createAccountPanel(parent: HTMLElement, hooks: AccountHooks): Ac
       : ended
         ? `You were signed out, ${ended}. Log in again to keep saving online. Your game is safe on this device.`
       : guest
-        ? `Playing as a guest. Your game is saved online for THIS DEVICE only (last: ${saveTime(cloud.lastSyncedAt())}). Save it with a name to keep it for good.`
+        ? `Playing as a guest on this device. Last synced: ${saveTime(cloud.lastSyncedAt())}.${why || ' Save it with a name to keep it for good.'}`
         : 'Not signed in. Your game is only on this device.';
     for (const x of [name, pass, loginBtn]) x.hidden = user !== null;
     for (const x of [ageRow, privacy, registerBtn]) x.hidden = user !== null || guest; // a guest upgrades instead of registering a second account
@@ -127,7 +129,8 @@ export function createAccountPanel(parent: HTMLElement, hooks: AccountHooks): Ac
         if (on) show();
       });
     }
-    for (const x of [logoutBtn, syncBtn]) x.hidden = user === null;
+    logoutBtn.hidden = user === null;
+    syncBtn.hidden = user === null && !guest;
     deleteBtn.hidden = user === null || !hooks.deleteAccount;
     for (const x of [upgradeBtn, stopBtn, haveOne]) x.hidden = !guest;
     startBtn.hidden = !hooks.guest || guest || user !== null || !cloud.guestOff();
@@ -142,6 +145,13 @@ export function createAccountPanel(parent: HTMLElement, hooks: AccountHooks): Ac
     });
   };
 
+  /** The save on the device goes up (or is replaced), so what still waits is written first; when that fails nothing is synced. */
+  const stored = (): boolean => hooks.storeNow?.() ?? true;
+  async function syncNow(): Promise<void> {
+    if (!stored()) return say(NOT_STORED_TEXT);
+    return handleSync(await cloud.syncNow(hooks.localSaveText()));
+  }
+
   /** Applies a finished sync: download = import (reload), conflict = ask, else a status line. */
   async function handleSync(r: SyncResult): Promise<void> {
     if (!r.ok) {
@@ -149,6 +159,7 @@ export function createAccountPanel(parent: HTMLElement, hooks: AccountHooks): Ac
       return say(accountMessage(r.error));
     }
     if (r.action === 'download') {
+      if (!stored()) return say(NOT_STORED_TEXT);
       say('Loading the cloud save...');
       hooks.importCloudSave(r.text);
       return;
@@ -160,18 +171,19 @@ export function createAccountPanel(parent: HTMLElement, hooks: AccountHooks): Ac
       const details = { local: saveSummary(hooks.localSaveText()), cloud: peek.ok ? saveSummary(peek.text) : null, now: hooks.now(), ...(r.owner === undefined ? {} : { owner: r.owner }) };
       const choice = await askSaveConflict(parent, r.localAt, r.remoteAt, details);
       if (choice === null) return say('Nothing changed. Tap Sync now to choose later.');
-      const done = await cloud.resolve(choice, hooks.localSaveText(), hooks.now(), r.remoteAt);
-      if (!done.ok && done.error === 'cloud_changed') return handleSync(await cloud.syncNow(hooks.localSaveText())); // asks again, with the newer save
+      if (!stored()) return say(NOT_STORED_TEXT);
+      const done = await cloud.resolve(choice, hooks.localSaveText(), hooks.now(), r.remoteAt, r.proof);
+      if (!done.ok && done.error === 'cloud_changed') return syncNow(); // asks again, with the newer save
       if (!done.ok) return say(accountMessage(done.error));
       if (choice === 'local') {
         hooks.keepLocal();
-        return say('Keeping this device. Saved to the cloud.');
+        return say(syncedText('kept', stored()));
       }
       say('Loading the cloud save...');
       hooks.importCloudSave(done.text);
       return;
     }
-    say(r.action === 'uploaded' ? 'Saved to the cloud.' : 'Already up to date.');
+    say(syncedText(r.action, stored()));
   }
 
   const enter = (run: () => Promise<CloudResult>, okText: string) =>
@@ -181,7 +193,7 @@ export function createAccountPanel(parent: HTMLElement, hooks: AccountHooks): Ac
       if (!r.ok) return say(accountMessage(r.error));
       say(okText);
       show();
-      await handleSync(await cloud.syncNow(hooks.localSaveText()));
+      await syncNow();
     });
   registerBtn.onclick = enter(
     () => cloud.register(name.value.trim(), pass.value, age.checked, inviteNeeded ? invite.value.trim() : undefined),
@@ -194,7 +206,7 @@ export function createAccountPanel(parent: HTMLElement, hooks: AccountHooks): Ac
     await cloud.logout();
     say(sent ? 'Signed out. Your game stays on this device.' : 'Signed out. Your last changes could not be saved online: they are on this device only.');
   });
-  syncBtn.onclick = guard(async () => handleSync(await cloud.syncNow(hooks.localSaveText())));
+  syncBtn.onclick = guard(async () => syncNow());
 
   deleteBtn.onclick = guard(async () => {
     const r = await hooks.deleteAccount?.();
@@ -208,7 +220,7 @@ export function createAccountPanel(parent: HTMLElement, hooks: AccountHooks): Ac
     if (!(await hooks.guest?.recover())) return;
     say('New password set. You are signed in.');
     show();
-    await handleSync(await cloud.syncNow(hooks.localSaveText()));
+    await syncNow();
   });
   startBtn.onclick = guard(async () => say((await hooks.guest?.start()) ?? ''));
   stopBtn.onclick = guard(async () => {

@@ -91,7 +91,7 @@ export function packCard(pack: PackType, d: PacksData, hooks: PacksHooks): HTMLE
   head.append(iconBox(cover ?? pixelIconUrl('packs'), cover ? 'pack-icon pack-cover' : 'pack-icon'), info);
   card.appendChild(head);
   if (pack.pool === 'seeds') {
-    card.appendChild(el('div', 'catalog-sub pack-note', 'Plant a seed on Your land. Harvest the grown plant to get a building block.'));
+    card.appendChild(el('div', 'catalog-sub pack-note', 'Plant a seed on your land. Harvest it to get a building block.'));
   }
 
   const short = pack.gemPrice - d.gems;
@@ -133,7 +133,7 @@ export function packCard(pack: PackType, d: PacksData, hooks: PacksHooks): HTMLE
 
   const miss = piecesMissing(d.unlocked, pack);
   if (miss.total > 0) {
-    card.appendChild(el('div', 'catalog-sub pack-note', `You still miss ${miss.missing} of ${miss.total} pieces. Duplicates are possible: extra copies are kept as spares.`));
+    card.appendChild(el('div', 'catalog-sub pack-note', `Missing ${miss.missing} of ${miss.total} pieces. Duplicates become spares.`));
   }
 
   return card;
@@ -156,7 +156,7 @@ export function spareCard(d: PacksData): HTMLElement {
   const box = el('div', 'pack-card inset pack-spares');
   box.appendChild(el('div', 'catalog-name', 'Your spares'));
   if (spares.length === 0) {
-    box.appendChild(el('div', 'catalog-sub', 'A piece of clothing a pack gives you twice is kept here as a spare. Spares stay in your bag.'));
+    box.appendChild(el('div', 'catalog-sub', 'Duplicate clothing stays in your bag as spares.'));
   } else {
     for (const [id, n] of spares) box.appendChild(spareRow(id, n));
   }

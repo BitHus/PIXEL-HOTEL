@@ -4,9 +4,10 @@
 // items (FurnitureItem.shown), the plaque's live record comes from GameAPI.getShowcase (shared/src/showcase.ts).
 // - shelf: each thing = its bag icon (the baked charm picture) standing upright on a small walnut foot, in its cubby;
 // - plaque: the fish = the SAME model as the held-up catch (mountedFish.ts), as long as the record says, and the record ("45 cm, 1.5 kg") on the brass plate.
+// - jar (29 Dec): the insect itself, the mine's own model (mine/bugModels.ts);
 // - plinth (RB4): the jewel = a small cube in the block's OWN look (blocks3d lookMaterials, the gem cut), floating and turning slowly.
 import * as THREE from 'three';
-import { isMaterialId, showKindOf, type FurnitureItem, type GameAPI, type PlaqueView } from '@pixel-hotel/shared';
+import { isBugId, isMaterialId, showKindOf, type FurnitureItem, type GameAPI, type PlaqueView } from '@pixel-hotel/shared';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
 import { blockLook } from '../blocks/blockLooks.ts';
 import { lookMaterials } from '../blocks/blocks3d.ts';
@@ -14,6 +15,7 @@ import { reducedMotion } from '../kit.ts';
 import { PLAQUE_TEXT_SPOT, SHOWCASE_SPOTS } from '../models/showcase.ts';
 import { fishLate, fishSoon, onFishIn } from '../fx/fishModels3d.ts';
 import { mountedFish } from './mountedFish.ts';
+import { bugModel, type BugModel } from '../mine/bugModels.ts';
 import type { RoomView3d } from './roomView.ts';
 
 /** A plaque that shows a stand-in asks for its fish again this often (ms). */
@@ -114,6 +116,23 @@ function plinthThings(item: FurnitureItem): THREE.Group {
   return g;
 }
 
+/** The insect in a Bug Jar: the same model as in the mine, small enough to turn round; it breathes and folds its wings (update()). */
+const JAR_BUG = 0.62;
+function jarThings(item: FurnitureItem): THREE.Group {
+  const g = new THREE.Group();
+  const at = SHOWCASE_SPOTS[item.typeId]?.[0];
+  const id = item.shown?.ids[0];
+  if (!at || !id || !isBugId(id)) return g;
+  const m = bugModel(id, item.uid);
+  m.root.position.set(at.x, at.y, at.z);
+  m.root.scale.setScalar(JAR_BUG);
+  m.root.rotation.y = 0.5;
+  m.pose({ t: 0, speed: 0, air: 0 });
+  g.add(m.root);
+  g.userData.bug = m;
+  return g;
+}
+
 /** Frees what a group made for itself (the plate text); shared geometry, fish parts and icon materials stay cached. */
 function dropOwn(g: THREE.Object3D): void {
   g.traverse((o) => {
@@ -177,10 +196,10 @@ export function setupShowcase3d(h: { scene: THREE.Scene; view: RoomView3d; api: 
       if (!kind) continue;
       keep.add(item.uid);
       const key = JSON.stringify(item.shown?.ids ?? []);
-      if (kind === 'items' || kind === 'jewel') {
+      if (kind === 'items' || kind === 'jewel' || kind === 'bug') {
         if (pieces.get(item.uid)?.key === key) continue;
         drop(item.uid);
-        const g = kind === 'jewel' ? plinthThings(item) : shelfThings(item);
+        const g = kind === 'jewel' ? plinthThings(item) : kind === 'bug' ? jarThings(item) : shelfThings(item);
         g.matrixAutoUpdate = false;
         root.add(g);
         pieces.set(item.uid, { key, g });
@@ -237,6 +256,7 @@ export function setupShowcase3d(h: { scene: THREE.Scene; view: RoomView3d; api: 
           c.updateMatrix();
         }
       }
+      if (!still && p.g.visible) (p.g.userData.bug as BugModel | undefined)?.pose({ t, speed: 0, air: 0 });
       p.g.visible = model?.visible === true;
       if (model && p.g.visible) {
         model.updateWorldMatrix(true, false);

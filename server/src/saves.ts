@@ -1,4 +1,4 @@
-// Cloud save store (stage A): the whole GameState as the client's save file { version, savedAt, state }. The newest savedAt wins; the
+// Cloud save store (stage A): the whole GameState as the client's save file { version, savedAt, state }. On replacement the
 // server keeps the last backups and a spread over the past weeks (backupsToDrop). It validates the file with the same shared reader (migrations, shape) and a few cheap invariants; it never replays the game.
 
 import { readSave, ROOM_SIDE_MAX, type LoadResult } from '@pixel-hotel/shared';
@@ -15,8 +15,10 @@ export interface SaveMeta {
   savedAt: number;
 }
 
+type CurrentSave = SaveMeta & { proof: string };
+
 export type PutResult =
-  | { ok: true; meta: SaveMeta; /** D1: reading it took longer than SAVE_READ_HEAVY_MS. */ heavy?: true }
+  | { ok: true; meta: CurrentSave; retry?: true; /** D1: reading it took longer than SAVE_READ_HEAVY_MS. */ heavy?: true }
   | { ok: false; error: 'bad_json' | 'not_a_save' | 'too_new' | 'too_old' | 'invalid' | 'bad_time' | 'bad_state' | 'newer_on_server'; current?: SaveMeta; /** D1: reading it was stopped at SAVE_READ_MAX_MS. */ slow?: true };
 
 /** Cheap invariants of a readable state: no negative wallet, unique furniture uids. */
@@ -112,16 +114,33 @@ export function parseFile(text: string): unknown {
   }
 }
 
-export function getSaveMeta(db: Db, accountId: number): SaveMeta | null {
-  const r = db.prepare('SELECT revision, version, saved_at AS savedAt FROM saves WHERE account_id = ?').get(accountId) as SaveMeta | undefined;
-  return r ?? null;
+// The first random ID stays with this save across writes. The second changes even
+// if restoring a snapshot repeats a revision. The counter also catches rollback writes.
+const META = "revision, version, saved_at AS savedAt, save_id || '.' || revision AS proof";
+const SOURCE = 'FROM saves WHERE account_id = ?';
+
+function readRow(db: Db, accountId: number, withBlob: true): (CurrentSave & { blob: Buffer }) | undefined;
+function readRow(db: Db, accountId: number, withBlob: false): CurrentSave | undefined;
+function readRow(db: Db, accountId: number, withBlob: boolean) {
+  const columns = withBlob ? META + ', blob' : META;
+  const query = db.prepare(`SELECT ${columns} ${SOURCE}`);
+  const row = query.get(accountId) as CurrentSave | undefined;
+  if (!row || row.proof !== null) return row;
+  // A pre-migration save or one created during rollback. Two readers may race.
+  db.prepare("UPDATE saves SET save_id = lower(hex(randomblob(16)) || '.' || hex(randomblob(16))) WHERE account_id = ? AND save_id IS NULL").run(accountId);
+  return query.get(accountId) as CurrentSave | undefined;
+}
+
+export function getSaveMeta(db: Db, accountId: number): CurrentSave | null {
+  return readRow(db, accountId, false) ?? null;
 }
 
 /** The stored save file text and its meta. */
-export function getSave(db: Db, accountId: number): { meta: SaveMeta; text: string } | null {
-  const r = db.prepare('SELECT revision, version, saved_at AS savedAt, blob FROM saves WHERE account_id = ?').get(accountId) as (SaveMeta & { blob: Buffer }) | undefined;
-  if (!r) return null;
-  return { meta: { revision: r.revision, version: r.version, savedAt: r.savedAt }, text: gunzipSync(r.blob).toString('utf8') };
+export function getSave(db: Db, accountId: number): { meta: CurrentSave; text: string } | null {
+  const row = readRow(db, accountId, true);
+  if (!row) return null;
+  const { blob, ...meta } = row;
+  return { meta, text: gunzipSync(blob).toString('utf8') };
 }
 
 const HOUR_MS = 3_600_000;
@@ -165,7 +184,8 @@ export function backupsOverWeight(rows: readonly { revision: number; bytes: numb
 }
 
 /** `backupsKept` = the newest replaced saves that always stay; `spread` also keeps older ones over time (off for guests). */
-export function putSave(db: Db, accountId: number, text: string, now: number, backupsKept: number, spread = true): PutResult {
+export function putSave(db: Db, accountId: number, text: string, now: number, backupsKept: number, spread = true,
+  proof: string | null = null): PutResult {
   const file = parseFile(text) as { version: number; savedAt: unknown } | null;
   if (uploadTooBig(file)) return { ok: false, error: 'bad_state' };
   if (typeof file?.version === 'number' && Number.isInteger(file.version) && file.version < SAVE_VERSION_MIN) return { ok: false, error: 'too_old' };
@@ -182,11 +202,19 @@ export function putSave(db: Db, accountId: number, text: string, now: number, ba
   if (stateProblem(read.state)) return { ok: false, error: 'bad_state' };
   const blob = gzipSync(Buffer.from(text, 'utf8'));
   return db.transaction((): PutResult => {
-    const cur = db.prepare('SELECT revision, version, saved_at AS savedAt, blob FROM saves WHERE account_id = ?').get(accountId) as (SaveMeta & { blob: Buffer }) | undefined;
-    // OLD CLIENT GUARD (17 Dec): a save of a LOWER version never replaces a newer-version one, whatever its time: an older build cannot
-    // read the newer save, so what it sends was made without it (and its repair may have dropped ids it does not know). Old builds
-    // already know this answer ('behind': local progress stays on the device until it updates).
-    if (cur && (cur.savedAt > savedAt || cur.version > file.version)) return { ok: false, error: 'newer_on_server', current: { revision: cur.revision, version: cur.version, savedAt: cur.savedAt } };
+    const cur = readRow(db, accountId, true);
+    if (cur) {
+      const { blob: previous, ...current } = cur;
+      // Only opt-in retries are idempotent. Live clients also back up equal timestamps.
+      if (proof !== null && current.savedAt === savedAt && gunzipSync(previous).toString('utf8') === text) {
+        return { ok: true, meta: current, retry: true, ...(heavy ? { heavy } : {}) };
+      }
+      const conflict = { ok: false, error: 'newer_on_server', current } as const;
+      if (current.savedAt > savedAt || current.version > file.version ||
+          (proof !== null && (current.proof !== proof || current.savedAt === savedAt))) return conflict;
+    } else if (proof !== null && proof !== 'empty') {
+      return { ok: false, error: 'newer_on_server' };
+    }
     const revision = (cur?.revision ?? 0) + 1;
     if (cur) {
       db.prepare('INSERT OR REPLACE INTO save_backups (account_id, revision, version, saved_at, blob) VALUES (?, ?, ?, ?, ?)').run(accountId, cur.revision, cur.version, cur.savedAt, cur.blob);
@@ -195,9 +223,13 @@ export function putSave(db: Db, accountId: number, text: string, now: number, ba
       const sizes = db.prepare('SELECT revision, LENGTH(blob) AS bytes FROM save_backups WHERE account_id = ? ORDER BY revision DESC').all(accountId) as { revision: number; bytes: number }[];
       for (const revision of backupsOverWeight(sizes, backupsKept)) drop.run(accountId, revision);
     }
-    db.prepare('INSERT INTO saves (account_id, revision, version, saved_at, blob) VALUES (?, ?, ?, ?, ?) ON CONFLICT(account_id) DO UPDATE SET revision = excluded.revision, version = excluded.version, saved_at = excluded.saved_at, blob = excluded.blob').run(accountId, revision, file.version, savedAt, blob);
-    return { ok: true, meta: { revision, version: file.version, savedAt }, ...(heavy ? { heavy } : {}) };
-  })();
+    db.prepare(`INSERT INTO saves (account_id, revision, version, saved_at, blob, save_id)
+      VALUES (?, ?, ?, ?, ?, lower(hex(randomblob(16)) || '.' || hex(randomblob(16))))
+      ON CONFLICT(account_id) DO UPDATE SET revision = excluded.revision, version = excluded.version,
+        saved_at = excluded.saved_at, blob = excluded.blob, save_id = substr(saves.save_id, 1, 33) || substr(excluded.save_id, 34)`)
+      .run(accountId, revision, file.version, savedAt, blob);
+    return { ok: true, meta: getSaveMeta(db, accountId)!, ...(heavy ? { heavy } : {}) };
+  }).immediate();
 }
 
 export function listBackups(db: Db, accountId: number): SaveMeta[] {

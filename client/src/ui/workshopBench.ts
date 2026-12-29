@@ -129,8 +129,9 @@ export function createWorkshopBench(hooks: BenchHooks): WorkshopBench {
     }
     for (const id of ids) {
       const have = p.materials[id] ?? 0;
-      const left = have - onBench(id);
-      const full = left <= 0 || (onBench(id) === 0 && slots.length >= BENCH_SLOTS);
+      const placed = onBench(id);
+      const left = have - placed;
+      const full = placed >= Math.min(have, BENCH_SLOT_MAX) || (placed === 0 && slots.length >= BENCH_SLOTS);
       const b = el('button', full ? 'slot dim bench-item' : 'slot bench-item');
       b.type = 'button';
       const name = getMaterialType(id).name;

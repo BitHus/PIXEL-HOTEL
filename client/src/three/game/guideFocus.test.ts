@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { addToStash, BREW_STILL_LINE, collectCook, createRoom, createNewPlayer, GUIDE_END_GIVE_UP_MS, GUIDE_END_TRYNEXT_MS, GUIDE_V2_NEW, GUIDE_V2_STEPS, guideV2CurrentAside, replayGuideV2, startCook, tickGuideV2, tutorialCookSupplies } from '@pixel-hotel/shared';
-import { DECORATE_AWAY, DECORATE_BUY, decorateLine } from './decorateTarget.ts';
+import { DECORATE_AWAY, DECORATE_BUY, decorateHint, decorateLine } from './decorateTarget.ts';
 import { FIRST_GUEST_WAIT_LINE, firstGuestHint } from './firstGuestWait.ts';
-import { guideEndStep, restockStep, orderLeads, asideLine, cropGrowingLine, cropReadyAt, turnipReadyAt, gardenStepsAside, goodsInHand, keptStep, stepStarted, BAG_WALL_LINE, type CookPhase, SERVE_FIRST_LINE, cellarReturn, cheerWord, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, guideCovered, guideTeaching, HANDS_ON_STEPS, turnipPrompt, LIST_ASIDE_LINE, listRow, panelMarkSelectors, recoverCookStep, SERVE_BEFORE_LEAVING_STEPS, SERVE_FIRST_HOLD_MS, serveBeforeLeaving, servableDrinkWaiting, servableOrderWaiting, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
+import { orderPrompt, guideEndStep, restockStep, orderLeads, asideLine, cropGrowingLine, cropReadyAt, turnipReadyAt, gardenStepsAside, goodsInHand, keptStep, stepStarted, BAG_WALL_LINE, type CookPhase, SERVE_FIRST_LINE, cellarReturn, cheerWord, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, guideCovered, guideTeaching, HANDS_ON_STEPS, turnipPrompt, LIST_ASIDE_LINE, listRow, panelMarkSelectors, recoverCookStep, SERVE_BEFORE_LEAVING_STEPS, SERVE_FIRST_HOLD_MS, serveBeforeLeaving, servableDrinkWaiting, servableOrderWaiting, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
 
 describe('tutorial 10 Dec guide focus', () => {
   it('points upstairs only for work that needs the tavern', () => {
@@ -345,4 +345,16 @@ describe('restockStep (speeltest 25 Dec: dry taps, seven ales in the bag, the gu
     expect(restockStep({ ...dry, brewed: false })).toBeNull();
     expect(restockStep({ ...dry, taps: null })).toBeNull();
   });
+});
+
+it('matches the order and carry setting without sending a ready mug back to the tap', () => {
+  expect(orderPrompt(true, 'guess', false).line).toContain('guess');
+  expect(orderPrompt(true, 'refill', false).line).toContain('refill');
+  expect(orderPrompt(false, 'waiting', false).line).toMatch(/Tap.*food/);
+  expect(orderPrompt(true, 'waiting', false).hint).toContain('Tap the card');
+  expect(orderPrompt(true, 'waiting', true).hint).toContain('One-tap carry');
+  expect(orderPrompt(true, 'ready', true).line).toMatch(/Tap.*serve/);
+  expect(decorateHint('bag', true)).toContain('Place');
+  for (const phase of ['bag', 'leave_build', 'aim', 'aim_free', 'place'] as const)
+    expect(decorateHint(phase, true)).not.toMatch(/buy/i);
 });

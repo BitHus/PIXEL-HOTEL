@@ -1,13 +1,18 @@
 #!/usr/bin/env bash
-# Pulls a consistent copy of the live server database (accounts + cloud saves) to a Desktop folder.
+# Pulls a checked copy of the live server database (accounts + cloud saves) to a Desktop folder: the copy that survives losing the VPS.
+# The server makes it (tools/ops/backup-db.sh: whole? did the number of accounts collapse?); when that fails nothing here changes.
 # Usage: bash tools/backup-to-desktop.sh   (needs the ssh key for root@149.245.246.67)
-set -e
+set -euo pipefail
 HOST="${POCKETBARREL_HOST:-149.245.246.67}"
 DEST="${PB_DESKTOP_BACKUP:-/c/Users/ajren/Desktop/PocketBarrel-server-backups}"
 mkdir -p "$DEST"
-STAMP=$(date +%Y%m%d-%H%M%S)
-ssh "root@$HOST" "sqlite3 /var/lib/pocketbarrel/pb.sqlite \".backup /tmp/pb-$STAMP.sqlite\" && gzip -f /tmp/pb-$STAMP.sqlite"
-scp -q "root@$HOST:/tmp/pb-$STAMP.sqlite.gz" "$DEST/"
-ssh "root@$HOST" "rm -f /tmp/pb-$STAMP.sqlite.gz"
-ls -t "$DEST"/pb-*.sqlite.gz | tail -n +31 | xargs -r rm -f   # keep the newest 30
-echo "saved $DEST/pb-$STAMP.sqlite.gz"
+SRC="$(ssh -o BatchMode=yes "root@$HOST" 'systemctl start pocketbarrel-backup >&2 && set -a && . /etc/pocketbarrel.env && set +a && ls -1 "${PB_BACKUP_DIR:-/var/backups/pocketbarrel}"/pb-[0-9]*.sqlite.gz | sort | tail -n 1')"
+[ -n "$SRC" ] || { echo "no backup found on the server" >&2; exit 1; }
+OUT="$DEST/$(basename "$SRC")"
+PART="$DEST/.part-$(basename "$SRC")"
+trap 'rm -f "${PART:?}"' EXIT
+scp -q "root@$HOST:$SRC" "$PART"
+gzip -t "$PART"
+mv "$PART" "$OUT"
+ls -1 "$DEST" | grep -E '^pb-[0-9].*\.sqlite\.gz$' | sort -r | tail -n +31 | while IFS= read -r f; do rm -f "${DEST:?}/${f:?}"; done # keep the newest 30
+echo "saved $OUT"

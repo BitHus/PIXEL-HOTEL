@@ -11,7 +11,7 @@ import type { GameState } from './gameState.ts';
 import { getMaterialType } from './materials.ts';
 import { notableOf, notableOpen } from './notables.ts';
 import { unlocked } from './staging.ts';
-import { weekFestivals } from './tavernCalendar.ts';
+import { festivals } from './tavernCalendar.ts';
 import type { MaterialId } from './types.ts';
 import { weighInView } from './weighIn.ts';
 
@@ -47,7 +47,9 @@ export function thisWeek(state: GameState, at: number): WeekThing[] {
   const seen = state.player.seen;
   const craved = cravings(weekIndexOf(at), state.player);
 
-  for (const f of weekFestivals(craved.startMs)) add({ id: 'festival', title: f.name, line: 'The town is dressed for it.', where: 'Castle square', items: f.id === MIDWINTER.id ? [MIDWINTER.ticket] : [] });
+  for (const f of festivals()) {
+    if (f.onDay(at)) add({ id: 'festival', title: f.name, line: 'The town is dressed for it.', where: 'Castle square', items: f.id === MIDWINTER.id ? [MIDWINTER.ticket] : [] });
+  }
   if (open.includes('cravings') && cravingsOpen(state.tavern.renown))
     add({ id: 'craving', title: 'Guests crave', line: nameList([nameOf(craved.drink), craved.taste ? `something ${craved.taste}` : nameOf(craved.dish)]), where: 'On your menu', items: [craved.drink, craved.dish] });
   const visitor = notableOf(state.tavern.notable?.id);

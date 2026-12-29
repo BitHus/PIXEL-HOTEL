@@ -4,7 +4,7 @@
   "featured": {
     "id": "first_buys",
     "name": "First buys",
-    "line": "Every seat brings a guest. Start here.",
+    "line": "Seat guests at a table or bar.",
     "tint": "ember",
     "keys": ["furniture:chair", "furniture:bar_stool", "furniture:long_table", "furniture:lamp"]
   },
@@ -39,7 +39,7 @@
         {
           "id": "seats",
           "name": "Seats & beds",
-          "line": "More seats, more guests.",
+          "line": "Seats need a table or bar. Guest limits still apply.",
           "tint": "wood",
           "filter": { "kind": "furniture", "any": ["sittable", "seats"] }
         },
@@ -127,9 +127,9 @@
     { "icon": "root_ale", "name": "Serve your guests", "line": "Every order you carry to a table pays gems. A perfect pour adds a tip." },
     { "icon": "sign", "name": "The commission board", "line": "From renown rank 1 the town asks for goods from your bag and pays for them." },
     { "icon": "turnip", "name": "Harvest your crops", "line": "A grown food crop sometimes pops a gem when you punch it." },
-    { "icon": "slime_gel", "name": "Go down the crypt", "line": "Chests and monsters drop gems. What you carry out is yours." },
+    { "icon": "slime_gel", "name": "Explore the crypt", "line": "Chests and monsters drop gems. What you carry out is yours." },
     { "icon": "copper_ore", "name": "Dig in the mine", "line": "Ore rocks give ore for the forge." },
     { "icon": "pebble_perch", "name": "Fish and fell trees", "line": "A catch or a felled tree at the lake can pay a gem too." }
   ],
-  "earnFoot": "Gems are only earned by playing. Nobody can buy them, or a pack, for real money."
+  "earnFoot": "Earn gems by playing. You can’t buy gems or packs with real money."
 }

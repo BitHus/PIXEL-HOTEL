@@ -1,0 +1,28 @@
+{
+ "about": "The owner's fireplace (29 Dec 2026) in the tavern wall: art-src/blender/pack_hearth.py. proud = how far its body stands out of the wall, front = what is left of the depth of what sticks out before that body, woodOut = the front of the log pile.",
+ "out": "client/src/assets/models/hearth.glb",
+ "hearth": {
+  "scale": 1.28,
+  "proud": 0.09,
+  "front": 0.55,
+  "woodOut": 0.28,
+  "breast": 1.56,
+  "breastOut": 0.19,
+  "tris": 3700,
+  "logTris": 700,
+  "lift": 1.1,
+  "wall": {
+   "top": 2.3,
+   "back": -0.06
+  },
+  "mouth": {
+   "half": 0.5,
+   "top": 1.42
+  },
+  "px": 1024,
+  "cage": 0.05,
+  "rich": 1.0,
+  "ao": 0.45,
+  "quality": 78
+ }
+}

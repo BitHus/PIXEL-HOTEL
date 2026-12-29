@@ -398,9 +398,14 @@ export function publicArrival(place: Exclude<PublicPlace, { resident: string }>,
   return { x: data.landing.door * BUILD_CELL, y: BUILD_CELL * 1.5 };
 }
 
-/** Where the avatar appears in its own suite coming from the landing: one cell above the suite's main door zone. */
-export function suiteArrival(suite: Room): Point {
-  return { x: doorX(suite), y: doorY(suite) - DOOR_ZONE_H - BUILD_CELL / 2 };
+/** Just inside the suite, falling back to the protected mat if the doorway is furnished or built up. */
+export function suiteArrival(suite: Room, items: readonly FurnitureItem[] = []): Point {
+  const x = doorX(suite);
+  const y = doorY(suite) - DOOR_ZONE_H - BUILD_CELL / 2;
+  if (roomBlockers(suite, items).some(b => x >= b.x && x <= b.x + b.w && y >= b.y && y < b.y + b.h)) {
+    return { x, y: doorY(suite) - DOOR_ZONE_H / 2 };
+  }
+  return { x, y };
 }
 
 /** True when p is on a saved room's main door zone (the suite's bottom door, which opens onto the landing). */

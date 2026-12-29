@@ -25,6 +25,7 @@ import { stepPacked, type PackedEvent } from './packedHouse.ts';
 import { PACKED_HOUSE_ENABLED } from './config/houseCheer.ts';
 import {
   TIDY_ENABLED,
+  PAIRING_GEMS,
   GUEST_APPROACH_PX,
   GUEST_DAWDLE_LINE,
   GUEST_LEAD_MS,
@@ -47,6 +48,7 @@ import {
   COMPANY_STAY,
   GUEST_NO_MENU_MAX_MS,
   GUEST_NO_MENU_MIN_MS,
+  FIRST_GUEST_EAT_MS,
   FIRST_ORDER_AFTER_MS,
   MENU_FACE_TOLERANCE,
   GUEST_NO_SEAT_MS,
@@ -119,7 +121,9 @@ import {
   type TavernState,
 } from './tavern.ts';
 import { activeCravings, cravingBonus, cravingOffers, isCraved } from './cravings.ts';
-import { orderHouseBonus } from './houseBonus.ts';
+import { recipeTastes } from './recipeKnown.ts';
+import { familyClue, guestPreference, tasteThanks } from './menuTastes.ts';
+import { houseBonusCap, orderHouseBonus } from './houseBonus.ts';
 import { breakHappyRow, giftsOf, noteHappyGuest, type TavernGiftSource } from './tavernGifts.ts';
 import { endNight, lastRound, nightActive, nightInterval, noteNightServed, noteNightUnhappy, stepNight } from './tavernNight.ts';
 import { seatGems } from './seatComfort.ts';
@@ -377,9 +381,20 @@ export function deliverOrder(state: GameState, rng: Rng, guestId: number, at = 0
   const hold = taken.mug;
   const tip = pourTip(hold.perfect === true, guest.order?.price ?? 0);
   const perfect = hold.perfect === true;
-  const order = guest.order ? { ...guest.order, coins: guest.order.coins + tip, ...(tip > 0 ? { tip } : {}), ...(perfect ? { perfect: true } : {}) } : null;
+  const pairing = pairingAtTable(state, guest.id, hold.item);
+  let order = guest.order ? { ...guest.order, coins: guest.order.coins + tip, ...(tip > 0 ? { tip } : {}), ...(perfect ? { perfect: true } : {}) } : null;
+  if (pairing && order) {
+    // Paid once, on delivery of the second item. Keep the perfect pour separate.
+    const extra = order.extra ?? { menu: 0, seat: 0 };
+    const room = houseBonusCap(order.price) - extra.menu - extra.seat - (extra.regular ?? 0);
+    const bonus = Math.min(PAIRING_GEMS, room);
+    if (bonus > 0) order = { ...order, coins: order.coins + bonus, extra: { ...extra, menu: extra.menu + bonus } };
+  }
+  // The roll stays for the first guest too, so the rng streams do not shift.
+  const rolled = Math.round(between(rng, GUEST_EAT_MIN_MS, GUEST_EAT_MAX_MS) * companyStay(state, guest));
+  const stay = guest.id === CUSTOMER_FIRST_ID && state.tavern.renown === 0 ? Math.min(rolled, FIRST_GUEST_EAT_MS) : rolled;
   // C6 / GT9 / FH3: a visitor's hand-over is noted (the wish is judged when they leave; visitors.ts).
-  const eating: Guest = noteServed({ ...guest, order, phase: 'eat', waitMs: Math.round(between(rng, GUEST_EAT_MIN_MS, GUEST_EAT_MAX_MS) * companyStay(state, guest)), sipInMs: between(rng, GUEST_SIP_MIN_MS, GUEST_SIP_MAX_MS) }, hold.item, perfect, (guest.order?.craved ?? 0) > 0);
+  const eating: Guest = noteServed({ ...guest, order, phase: 'eat', waitMs: stay, sipInMs: between(rng, GUEST_SIP_MIN_MS, GUEST_SIP_MAX_MS) }, hold.item, perfect, (guest.order?.craved ?? 0) > 0);
   const served0 = withTavern(state, {
     tray: taken.tray,
     serveQueue: state.tavern.serveQueue.filter(id => id !== guestId),
@@ -387,8 +402,6 @@ export function deliverOrder(state: GameState, rng: Rng, guestId: number, at = 0
   });
   // K1 slice 4: every guest served gives renown.
   // 2.7: a running night counts what was handed over (the best seller line).
-  // GP3-10: a drink + dish pairing at one table adds a little renown (renown only).
-  const pairing = pairingAtTable(state, guest.id, hold.item);
   // D-TR4: a freshly wiped seat adds a little renown; D-TR6: the house signature dish adds a little renown (both renown only).
   // A real wipe qualifies even while this seat's renown bonus is cooling down.
   const wiped = TIDY_ENABLED && guest.seated && guest.kind2 !== 'bar' && guest.seat && isFresh(served0.tavern.tidy, seatKey(guest.seat), at);
@@ -834,7 +847,10 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
         // RG2: a regular's open request that is on the menu now is ordered first (now and then: requestDue).
         const asked = reg ? requestDue(s.player.seen, reg) : null;
         const askedOffers = asked ? pool.filter((o) => o.id === asked) : [];
-        const wished = group ? groupOffers : askedOffers.length > 0 ? askedOffers : reg ? wishOffers(reg, pool) : c.visitor ? visitorOffers(c.visitor, pool, craved) : [];
+        const preference = !learning && !group && !reg && !c.visitor
+          ? guestPreference(c, pool, all.some(other => other.id !== c.id && other.groupId === c.groupId), at)
+          : null;
+        const wished = group ? groupOffers : askedOffers.length > 0 ? askedOffers : reg ? wishOffers(reg, pool) : c.visitor ? visitorOffers(c.visitor, pool, craved) : preference?.offers ?? [];
         const wishLine = c.visitor && wished.length === 0 ? visitorWishLine(c.visitor, c.id) : null;
         if (wishLine) events.push({ t: 'say', guestId: c.id, text: wishLine });
         // LS3 (live smoke 8 Dec): before the first serve (renown 0) nobody refuses a price the Menu panel shows as fine (the first guest
@@ -859,6 +875,8 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
           events.push({ t: 'order', guestId: c.id, item: o.id, price: o.price, reaction: choice.reaction, ...(choice.refused ? { refused: choice.refused.id } : {}), ...(riddle ? { riddle: riddle.text } : {}) });
           if (isRequest) events.push({ t: 'say', guestId: c.id, text: requestLine('order', getMaterialType(o.id).name, regularVisits(s.player.seen, reg!.id)) });
           else if (usual) events.push({ t: 'say', guestId: c.id, text: usual.text });
+          else if (!riddle && wishChoice?.order && preference && w.playerHere && c.id === c.groupId) events.push({ t: 'say', guestId: c.id, text: preference.line });
+          else if (!riddle && w.playerHere && reg?.wish && reg.flavour && isFoodId(o.id) && regularWish(reg, o.id) === 'taste' && recipeTastes(o.id).includes(reg.flavour)) events.push({ t: 'say', guestId: c.id, text: reg.wish });
           else sayOut(c, reactionMoment(choice.reaction), 'reaction');
         } else if (choice && !choice.order && choice.refused) {
           // Too expensive: the face, a word, and out after a moment.
@@ -934,7 +952,10 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
             const told = tellStory(s, reg, at);
             if (told) s = told.state;
             const n = regularVisits(s.player.seen, reg.id);
-            const text = told ? told.text : c.order.request ? requestLine('thanks', getMaterialType(c.order.item).name, n) : regularLine(reg, regularWish(reg, c.order.item) === 'fav' ? 'fav' : 'plain', n);
+            const text = told ? told.text
+              : c.order.request ? requestLine('thanks', getMaterialType(c.order.item).name, n)
+              : regularWish(reg, c.order.item) === 'fav' ? regularLine(reg, 'fav', n)
+              : tasteThanks(reg, c.order.item, s.player.seen) ?? regularLine(reg, 'plain', n);
             // Slice B: now and then they name their next evening (never after a story step).
             const seeYou = told ? null : seeYouLine(reg, at, n);
             events.push({ t: 'say', guestId: c.id, text: seeYou ? `${text} ${seeYou}` : text });
@@ -944,12 +965,16 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
           c = leave(c);
         }
       } else {
+        // Cross the midpoint of the shortest meal only once, without an extra guest flag.
+        const halfway = GUEST_EAT_MIN_MS / 2;
+        const clue = w.playerHere && c.regular && c.waitMs <= halfway && c.waitMs + dtMs > halfway ? familyClue(c.regular, s.player) : undefined;
+        if (clue) events.push({ t: 'say', guestId: c.id, text: clue });
         if (c.sipInMs <= 0) {
           events.push({ t: 'sip', guestId: c.id });
-          sayOut(c, 'eating', 'eating'); // 3g
+          if (!clue) sayOut(c, 'eating', 'eating');
           c = { ...c, sipInMs: between(rng, GUEST_SIP_MIN_MS, GUEST_SIP_MAX_MS) };
         }
-        c = tableTalk(c);
+        if (!clue) c = tableTalk(c);
       }
     } else if (c.phase === 'line') {
       // D-TR1: in line. A free seat goes to the first in line who stands still; else line time runs (slower, only while the player is here).

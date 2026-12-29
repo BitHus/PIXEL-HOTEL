@@ -165,7 +165,8 @@ function rawMembers(rule: TrophyRule): string[] {
       return [...ENEMY_TABLES];
     case 'craft':
       // RF: the 12 rare-find pieces need a legendary or ultra rare star each; they are not part of the Carpenter set (a later set of their own).
-      return FURNITURE_TYPES.filter((f) => !isRareFindPiece(f.id) && RECIPES.some((r) => r.makesKind === 'furniture' && r.makes === f.id)).map((f) => f.id);
+      // SAVE 86: the bug_jar stays out too, so a full set stays full.
+      return FURNITURE_TYPES.filter((f) => !isRareFindPiece(f.id) && f.id !== 'bug_jar' && RECIPES.some((r) => r.makesKind === 'furniture' && r.makes === f.id)).map((f) => f.id);
     case 'catalog':
       return FURNITURE_TYPES.filter((f) => f.inCatalog).map((f) => f.id);
     case 'claw':

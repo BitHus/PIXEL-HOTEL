@@ -292,6 +292,11 @@ export function createSnowPlay3d(h: SnowPlayHooks) {
   }
 
   return {
+    /** The market booth changed while snow still lies. Keep the snowman and hat. */
+    refreshGrid(next: SquareScene): void {
+      scene = next;
+      solid = gridSolid(squareGrid(next));
+    },
     /** Onto the square: the pile and the button while the season is on. `season` = GameAPI.getSeason() !== null. */
     async enter(next: SquareScene, season: boolean): Promise<void> {
       on = season;

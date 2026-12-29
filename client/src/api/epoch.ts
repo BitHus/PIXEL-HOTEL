@@ -5,7 +5,7 @@
 // epoch is set, and a one-time note waits for the game. Then the normal NEW GAME flow runs (character maker, staged discovery, guide).
 // A brand-new device only gets the epoch. Dev only: ?restorearchive (dev server / local host, api/pageQuery.ts) puts the newest archive back.
 import { SAVE_BACKUP_KEY, SAVE_VERSION, WORLD_EPOCH, saveKey } from '@pixel-hotel/shared';
-import { CLOUD_DEVICE_KEY, CLOUD_ENDED_KEY, CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_OWNER_KEY, CLOUD_SENT_KEY, CLOUD_SESSION_KEY } from './cloudSave.ts';
+import { CLOUD_DEVICE_KEY, CLOUD_ENDED_KEY, CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_PROOF_KEY, CLOUD_OWNER_KEY, CLOUD_SENT_KEY, CLOUD_SESSION_KEY } from './cloudSave.ts';
 import { damagedKeys } from './safeLoad.ts';
 import type { SaveStorage } from './saveStorage.ts';
 
@@ -27,7 +27,7 @@ export const RESTORE_WORD = 'restorearchive';
 const NEWER_LOOK = 20;
 
 /** The cloud keys of the wiped server: dropped at a reset (the session, the sync time and owner, the guest device secret). */
-export const CLOUD_RESET_KEYS: readonly string[] = [CLOUD_SESSION_KEY, CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_OWNER_KEY, CLOUD_SENT_KEY, CLOUD_ENDED_KEY, CLOUD_DEVICE_KEY];
+export const CLOUD_RESET_KEYS: readonly string[] = [CLOUD_SESSION_KEY, CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_PROOF_KEY, CLOUD_OWNER_KEY, CLOUD_SENT_KEY, CLOUD_ENDED_KEY, CLOUD_DEVICE_KEY];
 
 export type EpochAction = 'none' | 'stamp' | 'archive';
 

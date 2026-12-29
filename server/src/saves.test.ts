@@ -26,6 +26,21 @@ describe('OLD CLIENT GUARD: a lower save version never replaces a newer one', ()
   });
   afterEach(() => db.close());
 
+  it('a restored database can repeat both the revision number and time without reusing the proof', () => {
+    expect(putSave(db, id, textAt(1), NOW, 2).ok).toBe(true);
+    const base = getSaveMeta(db, id)!;
+    db.exec('SAVEPOINT restore');
+    expect(putSave(db, id, textAt(2), NOW, 2, true, base.proof).ok).toBe(true);
+    const lost = getSaveMeta(db, id)!;
+    db.exec('ROLLBACK TO restore; RELEASE restore');
+    const other = textAt(2, SAVE_VERSION, 200);
+    expect(putSave(db, id, other, NOW, 2, true, base.proof).ok).toBe(true);
+    expect(getSaveMeta(db, id)).toMatchObject({ revision: lost.revision, savedAt: lost.savedAt });
+    expect(getSaveMeta(db, id)?.proof).not.toBe(lost.proof);
+    expect(putSave(db, id, textAt(3), NOW, 2, true, lost.proof)).toMatchObject({ ok: false, error: 'newer_on_server' });
+    expect(getSave(db, id)?.text).toBe(other);
+  });
+
   it('distinguishes excessive counts from damage for cloud uploads', () => {
     for (const [version, limit] of [[76, 3000], [77, 10000]] as const) {
       const file = (n: number) => JSON.stringify({ version, state: { items: Array(n).fill({}) } });
@@ -57,7 +72,7 @@ describe('OLD CLIENT GUARD: a lower save version never replaces a newer one', ()
     expect(putSave(db, id, textAt(NOW - 5000, SAVE_VERSION, 300), NOW, 2).ok).toBe(true);
     const old = putSave(db, id, textAt(NOW - 1000, SAVE_VERSION - 1, 5), NOW, 2);
     expect(old).toMatchObject({ ok: false, error: 'newer_on_server', current: { version: SAVE_VERSION, savedAt: NOW - 5000 } });
-    expect(getSaveMeta(db, id)).toEqual({ revision: 1, version: SAVE_VERSION, savedAt: NOW - 5000 });
+    expect(getSaveMeta(db, id)).toEqual({ proof: expect.any(String), revision: 1, version: SAVE_VERSION, savedAt: NOW - 5000 });
     expect(JSON.parse(getSave(db, id)!.text).state.player.wallet.gold).toBe(300);
   });
 

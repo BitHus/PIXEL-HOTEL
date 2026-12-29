@@ -3,21 +3,25 @@
 // thing and where it comes from: "Out of turnips: grow more on your land". Reads guideStock.ts (mugs, canBrew, canCook) plus the stash and
 // the running batches. Null = something can be served (or is on its way): no line.
 import { knowsRecipe, type RecipeKnower } from './recipeKnown.ts';
-import { DRINK_TYPES, FOOD_TYPES, CROP_TYPES, isFoodId } from './materials.ts';
+import { DRINK_TYPES, FOOD_TYPES, CROP_TYPES, isDrinkId, isFoodId } from './materials.ts';
 import { guideStock } from './guideStock.ts';
-import type { TavernState } from './tavern.ts';
+import { defaultMenuEntry, type TavernState } from './tavern.ts';
+import { stockFor } from './taps.ts';
+import { stashStockFor } from './stash.ts';
 import type { MaterialId } from './types.ts';
 
 export interface SupplyInput {
   materials: Partial<Record<MaterialId, number>>;
-  tavern: Pick<TavernState, 'taps' | 'tray' | 'stash' | 'brews' | 'cooks'>;
+  tavern: Pick<TavernState, 'taps' | 'tray' | 'trip' | 'stash' | 'brews' | 'cooks'> & Partial<Pick<TavernState, 'guests' | 'menu'>>;
+  /** The client reads these separately, since the tavern view omits menu choices. */
+  menuRows?: readonly { id: MaterialId; on: boolean }[];
   /** The land is open for this save (staging 'land'): crops grow there. False = the line sends the player to the seed stall. */
   landOpen: boolean;
   /** Whose recipes count (absent = every recipe). */
   who?: RecipeKnower;
 }
 
-export type SupplyHintKind = 'tap' | 'counter' | 'brew' | 'cook' | 'plant' | 'grow' | 'buy';
+export type SupplyHintKind = 'tap' | 'counter' | 'menu' | 'brew' | 'cook' | 'plant' | 'grow' | 'buy';
 
 export interface SupplyHint {
   kind: SupplyHintKind;
@@ -103,8 +107,13 @@ export function supplyGoal(materials: Partial<Record<MaterialId, number>>, landO
   const main = buy[0] ?? plant[0]!;
   const title = `Get ${best.gaps.map((id) => cropPlural(crop(id).name)).join(' and ')} for ${drink.name.toLowerCase()}`;
   const parts = [`${drink.name} needs ${recipe}.`];
-  for (const id of plant) parts.push(`Plant your ${materials[crop(id).seed]} ${crop(id).seedName.toLowerCase()} on Your land.`);
-  if (buy.length > 0) parts.push(`The Seed Barrow on the castle square sells ${buy.map((id) => crop(id).seedName.toLowerCase()).join(' and ')}${landOpen ? ' to grow on Your land.' : '.'}`);
+  for (const id of plant) {
+    const seeds = crop(id).seedName.toLowerCase();
+    const count = materials[crop(id).seed] ?? 0;
+    const label = count === 1 ? seeds.replace(/seeds$/, 'seed') : seeds;
+    parts.push(best.gaps.length === 1 ? `Plant your ${count} ${label} on your land.` : `Plant ${seeds} on your land.`);
+  }
+  if (buy.length > 0) parts.push(`Buy ${buy.map((id) => crop(id).seedName.toLowerCase()).join(' and ')} at the Seed Barrow in Castle Square.`);
   return { crop: main, go: buy.length > 0 ? 'square' : 'land', title, why: parts.join(' ') };
 }
 
@@ -121,14 +130,23 @@ export const isRestock = (h: SupplyHint | null): boolean => h?.kind === 'tap' ||
 /** THE RULE: the one supply line for now, or null. */
 export function supplyHint(i: SupplyInput): SupplyHint | null {
   const t = i.tavern;
-  if (t.brews.length > 0 || t.cooks.length > 0) return null; // on its way
-  const stock = guideStock({ gems: 0, materials: i.materials, bagFurniture: [], tavern: t, ...(i.who ? { who: i.who } : {}) });
-  if (t.taps.some((x) => x.mugs > 0) || (t.tray?.length ?? 0) > 0 || t.stash.some((s) => s.plates > 0)) return null;
+  // Match serveReady: only unreserved stock and batches on the menu attract new guests.
+  const on = (id: MaterialId) => i.menuRows?.find(r => r.id === id)?.on ?? t.menu?.[id]?.on ?? defaultMenuEntry(id).on;
+  if (t.brews.some(b => on(b.drink)) || t.cooks.some(c => on(c.food))) return null;
+  const stockView = { taps: t.taps, stash: t.stash, guests: t.guests ?? [], tray: t.tray ?? [], trip: t.trip };
+  const available = [
+    ...t.taps.map(x => x.drink).filter(id => stockFor(stockView, id) > 0),
+    ...t.stash.map(x => x.dish).filter(id => stashStockFor(stockView, id) > 0),
+  ];
+  if (available.some(on)) return null;
+  if (available.length) return { kind: 'menu', item: null, line: 'Register → Menu: turn stocked items on.' };
   // 27 DEC (play test: seven ales in the bag, both taps dry, no guest came and nothing said why): what is only in the bag serves nobody
   // (serveReady.ts canServeSoon), so the line says where it goes.
-  if (stock.mugs > 0) return { kind: 'tap', item: null, line: 'Taps are empty, nobody comes. Tap to refill' };
-  if (Object.entries(i.materials).some(([id, n]) => (n ?? 0) > 0 && isFoodId(id))) return { kind: 'counter', item: null, line: 'Food counter is empty. Tap to fill it' };
-  if (stock.canBrew) return { kind: 'brew', item: null, line: 'Nothing to pour: brew ale at the barrel' };
+  if (Object.entries(i.materials).some(([id, n]) => (n ?? 0) > 0 && isDrinkId(id))) return { kind: 'tap', item: null, line: 'Tap to refill your taps.' };
+  if (Object.entries(i.materials).some(([id, n]) => (n ?? 0) > 0 && isFoodId(id))) return { kind: 'counter', item: null, line: 'Tap to restock the food counter.' };
+  if (t.brews.length || t.cooks.length) return { kind: 'menu', item: null, line: 'Collect, restock, then check Register → Menu.' };
+  const stock = guideStock({ gems: 0, materials: i.materials, bagFurniture: [], tavern: t, ...(i.who ? { who: i.who } : {}) });
+  if (stock.canBrew) return { kind: 'brew', item: null, line: 'Brew a drink at the barrel.' };
   if (stock.canCook) return { kind: 'cook', item: null, line: 'Nothing to serve: cook at the stove' };
   const crop = missingCrop(i.materials, i.who);
   if (crop === null) return null;

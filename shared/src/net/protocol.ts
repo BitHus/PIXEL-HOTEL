@@ -192,6 +192,10 @@ export interface OnlineStatusResponse {
 // --- cloud save ---
 /** PUT save body = the client's save file text { version, savedAt, state } (at most 1 MB). */
 export interface CloudSaveMeta {
+  /** Opaque save identity including the revision. Absent on the previous server. */
+  proof?: string;
+  /** On GET /api/save/meta: the account was never signed in anywhere after its registration on this device, so no other device wrote the save. */
+  alone?: boolean;
   revision: number;
   version: number;
   savedAt: number;
@@ -200,10 +204,10 @@ export interface CloudSaveMeta {
 export interface CloudSaveResponse extends CloudSaveMeta {
   save: { version: number; savedAt: number; state: unknown };
 }
-/** PUT save refused with 409 because the cloud copy is newer (newest savedAt wins). */
+/** A stale base or proof gets 409. */
 export interface SaveConflictResponse {
   error: 'newer_on_server';
-  current: CloudSaveMeta;
+  current?: CloudSaveMeta;
 }
 
 // --- visits (read only) ---
@@ -269,6 +273,8 @@ export interface RoomViewItem {
   typeId: string;
   x: number;
   y: number;
+  wallSide?: 'left' | 'right' | 'front';
+  z?: number;
   facing: Facing;
   onItemUid: number | null;
   on?: boolean;
@@ -300,6 +306,8 @@ export interface RoomView {
     wallStyle: string;
     /** Block ids per cell, bottom first (key "col,row"). */
     blocks: Record<string, string[]>;
+    /** Optional, parallel to blocks. Older views and unturned stacks face north. */
+    blockFacings?: Record<string, number[]>;
     plants: Record<string, RoomViewPlant>;
   };
   items: RoomViewItem[];

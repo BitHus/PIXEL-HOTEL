@@ -172,7 +172,7 @@ describe('SAVE 71 -> 72: nobody loses or is locked out of anything', () => {
     const s = load(at71(busy));
     const { gear, equipped, ...player } = s.player;
     const { gear: _g, equipped: _e, ...before } = busy.player;
-    expect(gear).toEqual(['steel_pickaxe', 'iron_armor', 'basic_rod', 'basic_axe', 'basic_sword']);
+    expect(gear).toEqual(['steel_pickaxe', 'iron_armor', 'basic_rod', 'basic_axe', 'basic_sword', 'basic_net']); // SAVE 86: who dug here has the net
     expect(equipped).toEqual(NOTHING);
     expect(player).toEqual(before);
     expect({ ...s, player: null }).toEqual({ ...JSON.parse(JSON.stringify(busy)), player: null });

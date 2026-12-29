@@ -148,13 +148,9 @@ export const NATURE_KINDS: Readonly<Record<string, Kind>> = {
       painted(cone(p, 0.12, 0.12, c, x0 + dx, 0.88, z + dz, 5), 'none');
     }
   },
-  /** A grey donkey nosing at its hay, two baskets on its back. */
-  donkey(p, x, z, _w, _d, seed) {
-    // The donkey itself: townBeasts.
-    for (const s of [-1, 1]) {
-      painted(shell(p, 0.32, 0.26, 0.16, 'oak', x - 0.3, 0.46, z + s * 0.22), 'thatch');
-      plate(p, 0.26, 0.12, seed % 2 ? 'lime' : 'orange', x - 0.3, 0.73, z + s * 0.22, 'y');
-    }
+  /** The donkey's hay. */
+  donkey(p, x, z) {
+    // The donkey itself, with its baskets: townBeasts.
     painted(cone(p, 0.26, 0.24, STRAW, x + 0.68, 0, z, 6), 'thatch');
   },
 };

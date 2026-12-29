@@ -44,6 +44,8 @@ export interface ServerConfig {
   accountsMax: number;
   /** D4: with less free disk than this (MB) no new account is made (503 server_full); players who have one go on. */
   diskMinFreeMb: number;
+  /** The folder of the daily database backups: /api/health says when the last good one is too old. '' = not watched (local development). */
+  backupDir: string;
   /** Password hashes (bcrypt) running at once at most; more answers 429 (one CPU must stay free for the game). */
   authBusyMax: number;
   /** Live sockets per client IP at once, and new sockets per IP per minute (defaults LIVE_SOCKETS_PER_IP / LIVE_UPGRADES_PER_IP_MIN). */
@@ -55,7 +57,7 @@ export interface ServerConfig {
   /** NEWCOMERS VISIBLE (owner 17 Dec, flag PB_NEWCOMERS): newcomer members on the server and per client IP (defaults LIVE_NEWCOMER_MAX / LIVE_NEWCOMER_PER_IP). */
   newcomerMax: number;
   newcomerPerIp: number;
-  /** U2: the git commit this server runs (PB_BUILD, or the BUILD_ID file deploy.sh writes into the release; index.ts). /api/health shows it
+  /** U2: the git commit this server runs (the BUILD_ID file deploy.sh writes into the release, else PB_BUILD; index.ts). /api/health shows it
    *  so the auto-deploy can see what changed since the LIVE server. '' = unknown (anything but 7 to 40 hex characters). */
   build: string;
 }
@@ -92,6 +94,9 @@ export function configProblems(env: Record<string, string | undefined>, config: 
   return out;
 }
 
+/** The commit this server runs: the BUILD_ID file of the release wins, a PB_BUILD left in the env (old, or empty) cannot hide it. */
+export const buildId = (file: string, env: string | undefined): string => file.trim() || (env ?? '');
+
 export function loadConfig(env: Record<string, string | undefined> = process.env): ServerConfig {
   const num = (v: string | undefined, d: number): number => {
     const n = v === undefined || v === '' ? d : Number(v);
@@ -120,6 +125,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     registerPerHour: num(env.PB_REGISTER_PER_HOUR, 120),
     accountsMax: num(env.PB_ACCOUNTS_MAX, 20_000),
     diskMinFreeMb: num(env.PB_DISK_MIN_FREE_MB, 500),
+    backupDir: (env.PB_BACKUP_DIR ?? '').trim(),
     authBusyMax: num(env.PB_AUTH_BUSY_MAX, 4),
     wsPerIp: num(env.PB_WS_PER_IP, LIVE_SOCKETS_PER_IP),
     wsUpgradesPerIpMin: num(env.PB_WS_UPGRADES_PER_MIN, LIVE_UPGRADES_PER_IP_MIN),

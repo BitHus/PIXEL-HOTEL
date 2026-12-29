@@ -1,5 +1,5 @@
 import {
-  cropPlural, foundPairings, getDrinkType, getFoodType, getMaterialType, isDrinkId, isFoodId, pairingKey,
+  cropPlural, foundPairings, getDrinkType, getFoodType, getMaterialType, isDrinkId, isFoodId, menuFamily, pairingKey,
   type MaterialId, type MenuRowView, type Player, type SeenMap, type TavernView,
 } from '@pixel-hotel/shared';
 
@@ -28,12 +28,17 @@ function preparation(id: MaterialId, kitchen: PairingKitchen, hints: string[]): 
 
 /** These are the switches and stock shown on the menu. Some servings may already have orders. */
 export function pairingBoard(seen: SeenMap, rows: readonly Row[], kitchen?: PairingKitchen) {
-  const menu = new Map<string, Row>(rows.map(row => [row.id, row]));
+  const menu = new Map<string, Row>();
+  for (const row of rows) {
+    if (!row.stock) continue;
+    const id = menuFamily(row.id);
+    if (!menu.get(id)?.on) menu.set(id, row);
+  }
   return foundPairings(seen).map(pair => {
     const hints: string[] = [];
     const need = (id: string): Player['materials'] => {
       const row = menu.get(id);
-      const name = getMaterialType(id as MaterialId).name;
+      const name = getMaterialType(row?.id ?? (id as MaterialId)).name;
       if (!row?.stock) {
         if (kitchen) return preparation(id as MaterialId, kitchen, hints);
         hints.push(id === pair.drink ? `Put ${name} on tap.` : `Put ${name} on the food counter.`);

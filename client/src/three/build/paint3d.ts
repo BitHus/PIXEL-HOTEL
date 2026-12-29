@@ -127,7 +127,7 @@ export function setupPaint3d(h: Paint3dHooks): Paint3d {
       unlocked = await h.unlocked();
       const room = h.room();
       const first = firstBrush(room, unlocked);
-      if (first === null) return h.toast('No floors yet: Catalog, Decor.');
+      if (first === null) return h.toast('Find floors in Catalog > Floors & walls.');
       brush = first;
       grid.setRoom(room);
       sync();

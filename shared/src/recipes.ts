@@ -17,7 +17,7 @@ import { applyChange } from './ledger.ts';
 import { CROP_TYPES, DRINK_TYPES, FOOD_TYPES, getMaterialType, isDrinkId, isMaterialId } from './materials.ts';
 import { knowsRecipe, RECIPE_PAGES, recipeIdOf, recipePage, recipesOn, type RecipePage } from './recipeKnown.ts';
 import { regularHearts, requestDue } from './regularsStory.ts';
-import { REGULARS } from './regulars.ts';
+import { REGULARS, regularVisits } from './regulars.ts';
 import { seededRng } from './rng.ts';
 import type { MaterialId, SeenMap } from './types.ts';
 
@@ -220,9 +220,9 @@ export function recipeHints(state: GameState, max = RECIPE_HINTS_SHOWN): RecipeH
   const { seen } = state.player;
   const far = (p: RecipePage): number => {
     if (p.way === 'find') return BUYABLE.has(p.from!) ? 0 : 2;
-    if (p.way === 'regular') return regularHearts(seen, p.from!) > 0 ? 1 : 3;
+    if (p.way === 'regular') return regularVisits(seen, p.from!) > 0 ? -2 : 3;
     if (p.way === 'stall') return 4;
-    if (p.way === 'pot') return potOpen(state) ? 4 : 6;
+    if (p.way === 'pot') return !potOpen(state) ? 6 : recipeInReach(p.id, seen) ? -1 : 4;
     return 5;
   };
   return RECIPE_PAGES.filter((p) => p.way !== 'renown' && p.way !== 'step' && !knowsRecipe(state.player, p.id))

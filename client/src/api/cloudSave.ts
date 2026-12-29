@@ -1,6 +1,6 @@
 // Cloud save client (docs/PLAN-ONLINE.md ON-1, stage A). A small module on its own: the game rules and LocalGameAPI know nothing about it.
 // Behind a build flag that defaults to OFF: VITE_CLOUD_SAVE=1 plus VITE_SERVER_URL (the live game does not change without them).
-// The local save stays the offline copy; the newest savedAt wins (the server decides on upload, decideSync decides here).
+// The local save stays the offline copy. A shared base allows automatic uploads; competing changes need a choice.
 
 import { API_PATHS, DEVICE_SECRET_BYTES, GUEST_PATHS, HOUSE_RULES_KEY, SAVE_BACKUP_KEY, SAVE_VERSION, deviceSecretFromBytes, forgetHouseRules, isDeviceSecret, planSync, restampSave, saveKey, type PullAction, type SyncPlan } from '@pixel-hotel/shared';
 import { clearHotelPicture } from './hotelPicture.ts';
@@ -14,8 +14,31 @@ export const CLOUD_LASTSYNC_USER_KEY = 'pixel-hotel-cloud-lastsync-user';
 
 /** Whose game is on this device: the account it was last synced with. Stays after a log out, so another account is told before it takes the game over. */
 export const CLOUD_OWNER_KEY = 'pixel-hotel-cloud-owner';
-/** The savedAt of the last upload that was SENT: when its answer got lost (a closed page, a dead network) the cloud holding exactly that save is still our own. */
+/** The immutable account ID and random revision of the last shared save. */
+export const CLOUD_PROOF_KEY = 'pixel-hotel-cloud-proof';
+/** Pending upload. Guests keep the numeric timestamp readable by older clients. */
 export const CLOUD_SENT_KEY = 'pixel-hotel-cloud-sent';
+
+async function fingerprint(text: string): Promise<string | null> {
+  try {
+    // GET returns parsed and re-encoded JSON. Ignore differences in whitespace.
+    const bytes = new TextEncoder().encode(JSON.stringify(JSON.parse(text)));
+    const digest = await crypto.subtle.digest('SHA-256', bytes);
+    return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+  } catch {
+    return null; // No Web Crypto: a lost answer cannot prove a shared base.
+  }
+}
+
+function pendingUpload(raw: string | null): { savedAt: number; fingerprint: string | null } | null {
+  if (!raw) return null;
+  try {
+    const sent = JSON.parse(raw);
+    if (typeof sent === 'number') return { savedAt: sent, fingerprint: null }; // older client
+    if (typeof sent?.savedAt === 'number') return sent;
+  } catch { /* damaged device preference */ }
+  return null;
+}
 /**
  * The version of the older save this device opened, until its next real sync. Builds up to SAVE 79 noted 'in sync' before the import, so a
  * newer cloud save they refused still counts as loaded: a cloud save of a HIGHER version than this was never on this device (readMeta).
@@ -98,7 +121,7 @@ export type SyncResult = CloudResult<
   | { action: 'uploaded' | 'unchanged' }
   | { action: 'download'; text: string; savedAt: number }
   /** `owner` = the game on this device belongs to THAT account (remoteAt null = the signed-in one has no cloud save yet). */
-  | { action: 'conflict'; localAt: number; remoteAt: number | null; owner?: string }
+  | { action: 'conflict'; localAt: number; remoteAt: number | null; proof?: string; owner?: string }
 >;
 
 export interface CloudSave {
@@ -145,17 +168,17 @@ export interface CloudSave {
   otherOwner(): string | null;
   /** The name whose session the server ended, or null (never set by a log out). */
   sessionEnded(): string | null;
-  /** After a 'conflict': the player's choice. 'cloud' fetches the cloud save (action 'download'); 'local' re-stamps this device's save above the cloud one and uploads it (action 'kept': the caller imports `text` so both sides match). `seenAt` = the cloud save time the player was shown (null = none): another one there now = refused with 'cloud_changed', for both choices: ask again. */
-  resolve(choice: 'cloud' | 'local', localText: string | null, now: number, seenAt?: number | null): Promise<CloudResult<{ action: 'download' | 'kept'; text: string; savedAt: number }>>;
+  /** After a 'conflict': the player's choice. 'cloud' fetches the cloud save (action 'download'); 'local' re-stamps this device's save above the cloud one and uploads it (action 'kept': the caller imports `text` so both sides match). `seenAt` = the cloud save time shown (null = none), paired with seenProof for that exact revision: another one there now = refused with 'cloud_changed', for both choices: ask again. */
+  resolve(choice: 'cloud' | 'local', localText: string | null, now: number, seenAt?: number | null, seenProof?: string): Promise<CloudResult<{ action: 'download' | 'kept'; text: string; savedAt: number }>>;
   /** Puts this device's save in the cloud (first login: import the local save). A newer cloud save refuses it. */
   uploadLocal(localText: string): Promise<CloudResult>;
   /** The automatic save: uploads only when this device is the only side that changed (planSync 'upload'); never downloads, never asks, changes nothing else. */
   pushIfAhead(localText: string | null): Promise<PushResult>;
   /**
-   * O1: what to offer for this device's save time `localAt` (pullAction): reads only /api/save/meta and the last sync time.
-   * No upload and no download; it writes the sync time only when both sides are the same save and none was known: the caller asks the player first.
+   * O1: what to offer for this device's save time `localAt`. May fetch the save to verify a tie or lost reply.
+   * Never uploads or imports. Only a verified match can advance the sync time.
    */
-  checkCloud(localAt: number | null): Promise<CloudResult<{ action: PullAction; remoteAt: number | null; owner?: string }>>;
+  checkCloud(localAt: number | null): Promise<CloudResult<{ action: PullAction; remoteAt: number | null; proof?: string; owner?: string }>>;
   /** O2: the cloud save text, only to SHOW it (the summary in the choice); changes nothing, not even the sync time. */
   peekCloud(): Promise<CloudResult<{ text: string; savedAt: number }>>;
 }
@@ -174,7 +197,7 @@ interface Session {
 export function forgetCloudSync(storage: SaveStorage): void {
   const u = storage.get(CLOUD_LASTSYNC_USER_KEY);
   if (storage.get(CLOUD_OWNER_KEY) === null && u !== null && u !== GUEST_SYNC_USER) storage.set(CLOUD_OWNER_KEY, u);
-  for (const k of [CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_SENT_KEY, CLOUD_OPENED_VERSION_KEY]) storage.remove(k);
+  for (const k of [CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_SENT_KEY, CLOUD_PROOF_KEY, CLOUD_OPENED_VERSION_KEY]) storage.remove(k);
 }
 
 /** The game opened from this save text of an older version (before anything is written). The lowest one counts until the next sync. */
@@ -239,13 +262,26 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
   const readLast = (): number | null => {
     const raw = storage.get(CLOUD_LASTSYNC_KEY);
     const v = raw === null ? NaN : Number(raw);
-    return Number.isFinite(v) && v > 0 ? v : null;
+    return Number.isFinite(v) && v >= 0 ? v : null;
+  };
+  // The live server returns a numeric revision but no opaque proof. Keep using
+  // its timestamp comparison during rollback, without persisting a fake proof.
+  const proofOf = (body: Answer['body']): string | null => {
+    if (body.proof === undefined && Number.isInteger(body.revision)) return '';
+    return typeof body.proof === 'string' && body.proof.includes('.') ? body.proof : null;
+  };
+  const readProof = (): string | null => {
+    try {
+      const record = JSON.parse(storage.get(CLOUD_PROOF_KEY) ?? 'null');
+      return record?.savedAt === readLast() && typeof record.proof === 'string' ? record.proof : null;
+    } catch { return null; }
   };
   /** Both sides match at `at`, for the session that did it (another account signed in meanwhile: not its business). */
-  const writeLast = (at: number, by: Session | null): void => {
+  const writeLast = (at: number, by: Session | null, proof: string): void => {
     const s = readSession();
     if (!s || s.token !== by?.token) return;
-    storage.set(CLOUD_LASTSYNC_KEY, String(at));
+    storage.remove(CLOUD_PROOF_KEY);
+    if (storage.set(CLOUD_LASTSYNC_KEY, String(at)) && proof) storage.set(CLOUD_PROOF_KEY, JSON.stringify({ savedAt: at, proof }));
     storage.remove(CLOUD_SENT_KEY);
     storage.remove(CLOUD_OPENED_VERSION_KEY);
     if (s.guest) storage.set(CLOUD_LASTSYNC_USER_KEY, GUEST_SYNC_USER);
@@ -261,44 +297,92 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
   };
 
   /** The cloud's save time (null = the server SAYS there is none), after the session `s`. Any answer that does not say so clearly is an error: 'no save' would be uploaded over. */
-  async function readMeta(s: Session | null): Promise<{ ok: true; remoteAt: number | null; tooNew: boolean } | { ok: false; error: CloudError }> {
-    const r = await call('/api/save/meta', { auth: s });
-    if (r?.status === 404 && r.body.error === 'no_save') return { ok: true, remoteAt: null, tooNew: false };
+  async function readMeta(s: Session | null): Promise<{ ok: true; remoteAt: number | null; tooNew: boolean; proof: string; conflict?: boolean } | { ok: false; error: CloudError }> {
+    const r = await call(API_PATHS.saveMeta, { auth: s });
+    if (r?.status === 404 && r.body.error === 'no_save') return { ok: true, remoteAt: null, tooNew: false, proof: 'empty', conflict: !s?.guest && readLast() !== null };
     const at = r?.body.savedAt;
     // A page of something in between (a wifi login page, a proxy during a deploy) is no answer of our server.
     if (r?.status === 404 || (r?.status === 200 && typeof at !== 'number')) return { ok: false, error: 'network' };
     if (r?.status !== 200 || typeof at !== 'number') return { ok: false, error: errorOf(r) };
-    comparing = r.body.base === true;
-    if (storage.get(CLOUD_SENT_KEY) === String(at)) writeLast(at, s);
+    const proof = proofOf(r.body);
+    if (proof === null || (!proof && r.body.base !== true)) return { ok: false, error: 'network' };
+    const prior = readProof();
+    const previousAt = readLast();
+    const restored = previousAt !== null && at < previousAt;
+    const differentAccount = !!proof && prior !== null && prior.split('.')[0] !== proof.split('.')[0];
+    const raw = storage.get(CLOUD_SENT_KEY);
+    const sent = pendingUpload(raw);
+    let conflict = false;
+    // THE FIRST LOOK AFTER THE UPDATE of a named account: the client before it noted times only, also of an upload the server had refused, and two
+    // devices with slow clocks can stamp the same time (731, 746). So a time alone is no shared past: the save must be on this device (the
+    // running one, or the one the game opened with), or no other device can have written it (`alone`, from the server). Else the player chooses.
+    if (proof && !restored && s && !s.guest && storage.get(CLOUD_PROOF_KEY) === null && (raw === String(at) || previousAt === at) && !(sent?.savedAt === at && sent.fingerprint) && readSession()?.token === s.token) {
+      let mine = r.body.alone === true;
+      if (!mine) {
+        const cloud = await fetchCloud(s);
+        if (!cloud.ok) return cloud;
+        if (cloud.proof !== proof) return { ok: false, error: 'cloud_changed' };
+        mine = [storage.get(saveKey()), storage.get(SAVE_BACKUP_KEY)].some((t) => sameText(t, cloud.text));
+      }
+      if (mine) writeLast(at, s, proof);
+      else conflict = true;
+    } else if (!restored && !differentAccount && sent?.savedAt === at && readSession()?.token === s?.token) {
+      conflict = true;
+      if (s?.guest && raw === String(at)) {
+        // Guest saves belong to this device alone.
+        writeLast(at, s, proof);
+        conflict = false;
+      } else if (sent.fingerprint) {
+        const cloud = await fetchCloud(s);
+        if (!cloud.ok) return cloud;
+        if (cloud.proof !== proof || cloud.savedAt !== at || savedAtOf(cloud.text) !== at) return { ok: false, error: 'cloud_changed' };
+        if (await fingerprint(cloud.text) === sent.fingerprint && storage.get(CLOUD_SENT_KEY) === raw && readSession()?.token === s?.token) {
+          writeLast(at, s, proof);
+          conflict = false;
+        }
+      }
+    }
     // 'In sync' with a save this device could not open is not true: without a shared past the player gets the two-sided question.
     const opened = storage.get(CLOUD_OPENED_VERSION_KEY);
     const last = readLast();
     if (opened !== null && last !== null && at <= last && typeof r.body.version === 'number' && r.body.version > Number(opened) && readSession()?.token === s?.token) forgetSync();
-    return { ok: true, remoteAt: at, tooNew: typeof r.body.version === 'number' && r.body.version > SAVE_VERSION };
+    const base = readProof();
+    conflict ||= restored || differentAccount || (!!proof && at === readLast() && base !== null && base !== proof);
+    return { ok: true, remoteAt: at, proof, tooNew: typeof r.body.version === 'number' && r.body.version > SAVE_VERSION, conflict };
   }
-  /** The server compares the ?base= of an upload itself (27 Dec; read from its answers): no time check needed first. */
-  let comparing = false;
+  type Meta = Extract<Awaited<ReturnType<typeof readMeta>>, { ok: true }>;
+  function planFor(s: Session | null, localAt: number | null, meta: Meta): SyncPlan {
+    const { remoteAt, proof } = meta;
+    if (localAt !== null && (meta.conflict || otherOwner(s) !== null)) return 'ask';
+    const base = readProof();
+    // A sync from before the update has no proof. For a guest (one device) its time still counts; for a named account readMeta looked inside
+    // the save, and what it could not match is a question.
+    const legacy = !proof || (base === null && !!s?.guest && storage.get(CLOUD_LASTSYNC_USER_KEY) === GUEST_SYNC_USER);
+    const plan = planSync(localAt, remoteAt, legacy || base ? readLast() : null);
+    if (plan === 'upload' && remoteAt !== null && !legacy && base !== proof) return 'ask';
+    return plan;
+  }
 
-  /** planSync, but another account's game on this device is always a question. */
-  const planFor = (s: Session | null, localAt: number | null, remoteAt: number | null): SyncPlan =>
-    localAt !== null && localAt !== remoteAt && otherOwner(s) !== null ? 'ask' : planSync(localAt, remoteAt, readLast());
-
-  /** Sends the save; `base` = the cloud save time it replaces (0 = none): a server that compares refuses it when another device was faster. */
-  async function put(s: Session | null, text: string, base: number | null): Promise<CloudResult> {
+  async function put(s: Session | null, text: string, { proof, remoteAt }: Pick<Meta, 'proof' | 'remoteAt'>): Promise<CloudResult> {
     const at = savedAtOf(text);
+    const marker = s?.guest ? String(at) : JSON.stringify({ savedAt: at, fingerprint: await fingerprint(text) });
+    if (readSession()?.token !== s?.token) return { ok: false, error: 'unauthorized' };
     const sentBefore = storage.get(CLOUD_SENT_KEY);
-    if (at !== null && s && readSession()?.token === s.token) storage.set(CLOUD_SENT_KEY, String(at));
-    const r = await call(base === null ? '/api/save' : `/api/save?base=${base}`, { method: 'PUT', auth: s, headers: { 'content-type': 'application/json' }, body: text });
+    if (at !== null && s) storage.set(CLOUD_SENT_KEY, marker);
+    const path = `${API_PATHS.save}?base=${remoteAt ?? 0}` + (proof ? `&proof=${encodeURIComponent(proof)}` : '');
+    const r = await call(path, { method: 'PUT', auth: s, headers: { 'content-type': 'application/json' }, body: text });
     if (!r || r.status !== 200) {
-      // Refused = not in the cloud: another device may have stamped the same time. An earlier upload without an answer may still be ours.
-      if (r?.status === 409 && storage.get(CLOUD_SENT_KEY) === String(at)) {
+      // Refused (also for being too fast, 731) = not in the cloud: another device may have stamped the same time. An earlier upload without an
+      // answer may still be ours.
+      if (r && r.status >= 400 && r.status < 500 && typeof r.body.error === 'string' && readSession()?.token === s?.token && storage.get(CLOUD_SENT_KEY) === marker) {
         if (sentBefore === null) storage.remove(CLOUD_SENT_KEY);
         else storage.set(CLOUD_SENT_KEY, sentBefore);
       }
       return { ok: false, error: errorOf(r) };
     }
-    if (r.body.savedAt !== at) return { ok: false, error: 'network' }; // a page of something in between (wifi login, proxy), not our server
-    if (at !== null) writeLast(at, s);
+    const stored = proofOf(r.body);
+    if (r.body.savedAt !== at || stored === null) return { ok: false, error: 'network' };
+    if (at !== null) writeLast(at, s, stored);
     return { ok: true };
   }
   const savedAtOf = (text: string | null): number | null => {
@@ -318,12 +402,18 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
       return false;
     }
   };
-  async function fetchCloud(s: Session | null = readSession()): Promise<{ ok: true; text: string; savedAt: number } | { ok: false; error: CloudError }> {
+  let fetched: { text: string; proof: string; session: Session | null } | undefined;
+  async function fetchCloud(s: Session | null = readSession()): Promise<{ ok: true; text: string; savedAt: number; proof: string } | { ok: false; error: CloudError }> {
     const got = await call('/api/save', { auth: s });
     if (!got || got.status !== 200 || typeof got.body.save !== 'object' || got.body.save === null) return { ok: false, error: errorOf(got) };
     const save = got.body.save as { savedAt?: unknown };
     const at = typeof got.body.savedAt === 'number' ? got.body.savedAt : typeof save.savedAt === 'number' ? save.savedAt : 0;
-    return { ok: true, text: JSON.stringify(got.body.save), savedAt: at };
+    const proof = proofOf(got.body);
+    if (proof === null) return { ok: false, error: 'network' };
+    if (save.savedAt !== at || readSession()?.token !== s?.token) return { ok: false, error: 'cloud_changed' };
+    const text = JSON.stringify(got.body.save);
+    fetched = { text, proof, session: s };
+    return { ok: true, text, savedAt: at, proof };
   }
 
   const json = (body: object): RequestInit => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -331,20 +421,12 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
     const d = storage.get(CLOUD_DEVICE_KEY);
     return isDeviceSecret(d) ? d : null;
   };
-  /** A named account takes over this device: its unused guest is removed from the server (best effort) and no guest is made here again by itself. */
-  async function dropGuest(): Promise<void> {
-    const s = readSession();
-    const device = readDevice();
-    if (s?.guest && device) await call(API_PATHS.accountDelete, { ...json({ device }), auth: true });
-    storage.remove(CLOUD_DEVICE_KEY);
-    storage.set(CLOUD_GUEST_OFF_KEY, '1');
-  }
-
   async function enter(path: string, username: string, body: object, okStatus: number): Promise<CloudResult<{ body: Record<string, unknown> }>> {
     const r = await call(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     if (!r || r.status !== okStatus || typeof r.body.token !== 'string') return { ok: false, error: errorOf(r, false) };
     const name = typeof r.body.username === 'string' ? r.body.username : username;
-    await dropGuest();
+    // The guest cloud may hold progress absent here. Keep its key for recovery.
+    storage.set(CLOUD_GUEST_OFF_KEY, '1');
     // Another (or an unknown) account than the last sync on this device: forget that sync time, so the first sync asks instead of overwriting.
     if (storage.get(CLOUD_LASTSYNC_USER_KEY) !== name.toLowerCase()) forgetSync();
     storage.remove(CLOUD_ENDED_KEY);
@@ -420,7 +502,7 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
     lastSyncedAt: readLast,
     markLoaded(text) {
       const at = savedAtOf(text);
-      if (at !== null) writeLast(at, readSession());
+      if (at !== null && fetched?.text === text) writeLast(at, fetched.session, fetched.proof);
     },
     otherOwner: () => otherOwner(),
     sessionEnded: () => (readSession() ? null : storage.get(CLOUD_ENDED_KEY)),
@@ -446,43 +528,43 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
       if (!guest) storage.remove(CLOUD_OWNER_KEY); // that account is gone: the game here is simply this device's
       return { ok: true };
     },
-    async resolve(choice, localText, now, seenAt) {
+    async resolve(choice, localText, now, seenAt, seenProof) {
       const s = readSession();
       if (choice === 'cloud') {
         const c = await fetchCloud(s);
         if (!c.ok) return c;
-        if (seenAt !== undefined && c.savedAt !== seenAt) return { ok: false, error: 'cloud_changed' };
+        if (seenAt !== undefined && (c.savedAt !== seenAt || c.proof !== seenProof)) return { ok: false, error: 'cloud_changed' };
         return { ok: true, action: 'download', text: c.text, savedAt: c.savedAt };
       }
       const meta = await readMeta(s);
       if (!meta.ok) return meta;
       if (meta.tooNew) return { ok: false, error: 'cloud_too_new' };
-      if (seenAt !== undefined && meta.remoteAt !== seenAt) return { ok: false, error: 'cloud_changed' };
+      if (seenAt !== undefined && (meta.remoteAt !== seenAt || (seenProof ?? 'empty') !== meta.proof)) return { ok: false, error: 'cloud_changed' };
       const remoteAt = meta.remoteAt ?? 0;
       const text = localText === null ? null : restampSave(localText, remoteAt, now);
       if (text === null) return { ok: false, error: 'not_a_save' };
-      const up = await put(s, text, remoteAt);
+      const up = await put(s, text, meta);
       if (!up.ok && up.error === 'newer_on_server' && seenAt !== undefined) return { ok: false, error: 'cloud_changed' };
       return up.ok ? { ok: true, action: 'kept', text, savedAt: savedAtOf(text) ?? remoteAt } : up;
     },
-    uploadLocal: (localText) => put(readSession(), localText, null),
+    uploadLocal: (localText) => put(readSession(), localText, { proof: 'empty', remoteAt: null }),
     async pushIfAhead(localText) {
       const s = readSession();
       const localAt = savedAtOf(localText);
       if (localText === null || localAt === null) return { ok: true, action: 'unchanged' };
-      const last = readLast();
-      if (comparing && last !== null && localAt > last && otherOwner(s) === null) {
-        const up = await put(s, localText, last);
-        if (up.ok) return { ok: true, action: 'uploaded' };
-        if (up.error !== 'newer_on_server') return up; // refused: the time check below says why
-      }
       const meta = await readMeta(s);
-      if (readSession()?.token !== s?.token) return { ok: true, action: 'unchanged' }; // another account now: this push was not for it
       if (!meta.ok) return meta;
-      const plan = planFor(s, localAt, meta.remoteAt);
-      if (plan === 'none') return { ok: true, action: 'unchanged' };
+      if (readSession()?.token !== s?.token) return { ok: false, error: 'unauthorized' };
+      const plan = planFor(s, localAt, meta);
+      if (plan === 'none') {
+        const c = await fetchCloud(s);
+        if (!c.ok) return c;
+        if (c.proof !== meta.proof || !sameText(localText, c.text)) return { ok: true, action: 'behind' };
+        writeLast(localAt, s, c.proof);
+        return { ok: true, action: 'unchanged' };
+      }
       if (plan !== 'upload' || meta.tooNew) return { ok: true, action: 'behind' };
-      const up = await put(s, localText, meta.remoteAt ?? 0);
+      const up = await put(s, localText, meta);
       if (up.ok) return { ok: true, action: 'uploaded' };
       return up.error === 'newer_on_server' ? { ok: true, action: 'behind' } : up;
     },
@@ -493,20 +575,22 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
       const { remoteAt } = meta;
       // Opened from exactly the cloud's save while no sync was known (its copy in the backup): that is the shared past, nothing to ask.
       // Two games can carry the same time, so the text is compared; another game with that time is a question.
-      let twins = false;
-      if (localAt !== null && localAt === remoteAt && readLast() === null && otherOwner(s) === null) {
+      let twins = !!meta.conflict && localAt !== null;
+      if (!twins && localAt !== null && localAt === remoteAt && (readLast() !== localAt || readProof() !== meta.proof) && otherOwner(s) === null) {
         const c = await fetchCloud(s);
         if (!c.ok) return c;
-        twins = ![storage.get(saveKey()), storage.get(SAVE_BACKUP_KEY)].some((t) => sameText(t, c.text));
-        if (!twins) writeLast(localAt, s);
+        const current = storage.get(saveKey());
+        const opened = savedAtOf(current) === localAt ? current : storage.get(SAVE_BACKUP_KEY);
+        twins = c.proof !== meta.proof || !sameText(opened, c.text);
+        if (!twins) writeLast(localAt, s, c.proof);
       }
-      const plan = twins ? 'ask' : planFor(s, localAt, remoteAt);
+      const plan = twins ? 'ask' : planFor(s, localAt, meta);
       const owner = plan === 'ask' ? otherOwner(s) : null;
       // The cloud holds what this device put there last: nobody else played, however old `localAt` (a tab that played on in the background).
-      const ours = owner === null && remoteAt !== null && remoteAt === readLast();
+      const ours = !twins && owner === null && remoteAt !== null && remoteAt === readLast() && meta.proof === readProof();
       const action: PullAction = ours ? 'none' : plan === 'download' ? 'offer_load' : plan === 'ask' ? 'conflict' : 'none';
       if (meta.tooNew && action !== 'none') return { ok: false, error: 'cloud_too_new' };
-      return { ok: true, action, remoteAt, ...(owner === null ? {} : { owner }) };
+      return { ok: true, action, remoteAt, ...(action !== 'none' && remoteAt !== null ? { proof: meta.proof } : {}), ...(owner === null ? {} : { owner }) };
     },
     peekCloud: () => fetchCloud(),
     async syncNow(localText) {
@@ -516,29 +600,29 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
       if (!meta.ok) return meta;
       if (meta.tooNew) return { ok: false, error: 'cloud_too_new' };
       const { remoteAt } = meta;
-      const action = planFor(s, localAt, remoteAt);
+      const action = planFor(s, localAt, meta);
       if (action === 'none') {
         if (localAt !== null && localAt === remoteAt) {
           // The same time without having synced it: two slow clocks can stamp two games alike, so look inside.
-          if (readLast() !== localAt) {
-            const c = await fetchCloud(s);
-            if (!c.ok) return c;
-            if (!sameText(localText, c.text)) return { ok: true, action: 'conflict', localAt, remoteAt };
-          }
-          writeLast(localAt, s);
+          const c = await fetchCloud(s);
+          if (!c.ok) return c;
+          if (c.proof !== meta.proof) return { ok: false, error: 'cloud_changed' };
+          if (!sameText(localText, c.text)) return { ok: true, action: 'conflict', localAt, remoteAt, proof: meta.proof };
+          writeLast(localAt, s, c.proof);
         }
         return { ok: true, action: 'unchanged' };
       }
       if (action === 'ask') {
         const owner = otherOwner(s);
-        return { ok: true, action: 'conflict', localAt: localAt as number, remoteAt, ...(owner === null ? {} : { owner }) };
+        return { ok: true, action: 'conflict', localAt: localAt as number, remoteAt, ...(remoteAt === null ? {} : { proof: meta.proof }), ...(owner === null ? {} : { owner }) };
       }
       if (action === 'upload') {
-        const up = await put(s, localText as string, remoteAt ?? 0);
+        const up = await put(s, localText as string, meta);
         return up.ok ? { ok: true, action: 'uploaded' } : up;
       }
       const c = await fetchCloud(s);
-      return c.ok ? { ok: true, action: 'download', text: c.text, savedAt: c.savedAt || (remoteAt ?? 0) } : c;
+      if (c.ok && c.proof !== meta.proof) return { ok: false, error: 'cloud_changed' };
+      return c.ok ? { ok: true, action: 'download', text: c.text, savedAt: c.savedAt } : c;
     },
   };
 }

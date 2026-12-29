@@ -14,21 +14,34 @@ async function fishing(chest: 'gold' | null, memo: FishChestMemo | null = null, 
   const s = (await api.fishStart())!;
   const { chest: _c, chestFirst: _f, ...plain } = s;
   api.fish = chest ? withFishChest(plain, chest, first) : plain;
-  api.fishChestMemo = memo;
+  api.fishChestMemo.lake = memo;
   return api;
 }
 const fresh: FishChestMemo = { tier: 'gold', left: FISH_CHEST.memoryCasts, place: 'lake' };
+
+it('738 remembers missed chests independently in both waters', async () => {
+  const api = await fishing('gold');
+  const line = api.fish!;
+  api.fish = { ...line, phase: 'bite', biteMs: 1 };
+  expect((await api.fishStep([], 100))?.chestLeft).toBe(FISH_CHEST.memoryCasts);
+  await api.enterRealm();
+  api.fish = { ...withFishChest(line, 'bronze'), phase: 'bite', biteMs: 1 };
+  expect((await api.fishStep([], 100))?.chestLeft).toBe(FISH_CHEST.memoryCasts);
+  await api.leaveRealm();
+  await api.enterRoom(await lakeId(api));
+  expect((await api.fishStart())?.chest).toBe('gold');
+});
 
 describe('a chest on a line that is taken in', () => {
   it('fishStop remembers it and the next cast brings it back; a first chest stays first', async () => {
     const api = await fishing('gold');
     await api.fishStop();
     expect(api.fish).toBeNull();
-    expect(api.fishChestMemo).toEqual(fresh);
+    expect(api.fishChestMemo.lake).toEqual(fresh);
     expect((await api.fishStart())!.chest).toBe('gold');
     const one = await fishing('gold', null, true);
     await one.fishStop();
-    expect(one.fishChestMemo).toEqual({ ...fresh, first: true });
+    expect(one.fishChestMemo.lake).toEqual({ ...fresh, first: true });
   });
 
   it('a remembered chest uses up no cast; a second stop or a line without a chest changes nothing', async () => {
@@ -36,27 +49,28 @@ describe('a chest on a line that is taken in', () => {
     const api = await fishing('gold', memo);
     await api.fishStop();
     await api.fishStop();
-    expect(api.fishChestMemo).toEqual(memo);
+    expect(api.fishChestMemo.lake).toEqual(memo);
     const plain = await fishing(null, memo);
     await plain.fishStop();
-    expect(plain.fishChestMemo).toEqual(memo);
+    expect(plain.fishChestMemo.lake).toEqual(memo);
     const none = await fishing(null);
     await none.fishStop();
-    expect(none.fishChestMemo).toBeNull();
+    expect(none.fishChestMemo.lake).toBeNull();
   });
 
   it('leaving the park mid-line keeps it too (the client opens the next room before it stops the line), in the right water', async () => {
     const room = await fishing('gold');
     await room.enterRoom((await room.getPlayer()).shopRoomId);
     await room.fishStop();
-    expect(room.fishChestMemo).toEqual(fresh);
+    expect(room.fishChestMemo.lake).toEqual(fresh);
     const land = await fishing('gold');
     await land.enterRealm();
     expect(land.fish).toBeNull();
-    expect(land.fishChestMemo).toEqual(fresh);
+    expect(land.fishChestMemo.lake).toEqual(fresh);
     land.fish = withFishChest((await (await fishing(null)).fishStart())!, 'gold');
-    land.fishChestMemo = null;
+    expect(land.fishChestMemo.realm).toBeNull();
     await land.leaveRealm();
-    expect(land.fishChestMemo).toEqual({ ...fresh, place: 'realm' });
+    expect(land.fishChestMemo.realm).toEqual({ ...fresh, place: 'realm' });
+    expect(land.fishChestMemo.lake).toEqual(fresh);
   });
 });

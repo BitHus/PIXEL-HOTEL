@@ -161,7 +161,7 @@ export function createQuestPanel(parent: HTMLElement, take: (claimId: string) =>
         list.append(tally('Today', today.filter((r) => r.claimed).length, today.length));
         for (const r of sorted(board.daily)) list.appendChild(rowEl(r));
         // AD7 #7: the promise says only what is true (a missed day costs nothing; a finished goal waits one more day).
-        list.append(el('div', 'panel-info quest-note', 'Three small goals a day. Missed days cost nothing, and a goal you finished but did not take waits one more day.'));
+        list.append(el('div', 'panel-info quest-note', 'Three goals a day. You can still claim completed goals the next day. Missing a day costs nothing.'));
       }
     } else if (tab === 'events') {
       if (!board.event) list.append(empty('worlds', 'No event right now', 'Events come with the seasons.'));

@@ -7,10 +7,11 @@ import { API_PATHS, GUEST_PATHS, LIVE_REPORTS_PER_DAY, SAVE_VERSION, type ApiErr
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { deleteOwnAccount } from './accountDelete.ts';
-import { authenticate, checkLogin, createSession, endSession, knownAddress, hashIp, registerAccount } from './accounts.ts';
+import { authenticate, checkLogin, createSession, endSession, knownAddress, hashIp, onlySession, registerAccount } from './accounts.ts';
 import type { ServerConfig } from './config.ts';
 import type { Db } from './db.ts';
-import { DISK_WARN_USED, readDisk, type Disk } from './disk.ts';
+import { DB_FAILURE_WATCH_MS, noteDbFailure, recentDbFailures } from './dbFailures.ts';
+import { BACKUP_MAX_AGE_MS, DISK_WARN_USED, lastBackupAt, readDisk, type Disk } from './disk.ts';
 import { flagsOn, isOn } from './flags.ts';
 import { ackGift, claimGift, giftBox, pruneGifts, refuseGift, sendGift, setGiftsOff } from './gifts.ts';
 import { bigCatchState, claimBigCatch, pruneBigCatch, reelBigCatchPulls, reportBigCatchFish, type BigCatchError } from './bigCatch.ts';
@@ -147,6 +148,12 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
   let diskSaid = -Infinity;
   /** D4: too little room on the disk for more accounts (every account may keep a save and its backups). */
   const diskLow = (): boolean => (disk()?.freeBytes ?? Infinity) < config.diskMinFreeMb * 1_000_000;
+  /** For /api/health, which anyone may read: words only, no sizes, paths, counts or error texts. The numbers are in the log. */
+  const storageState = (): { disk: 'ok' | 'low' | 'unknown'; writes: 'ok' | 'failing' | 'failed'; backup: 'ok' | 'old' | 'unknown' } => ({
+    disk: disk() === null ? 'unknown' : diskLow() ? 'low' : 'ok',
+    writes: recentDbFailures().length > 0 ? 'failing' : recentDbFailures(Date.now(), DB_FAILURE_WATCH_MS).length > 0 ? 'failed' : 'ok',
+    backup: config.backupDir === '' ? 'unknown' : Date.now() - lastBackupAt(config.backupDir) > BACKUP_MAX_AGE_MS ? 'old' : 'ok',
+  });
   /** Runs one bcrypt-heavy step, or answers 429 when authBusyMax of them already run (a login flood cannot eat the one CPU). */
   const withAuthSlot = async <T,>(fn: () => Promise<T>): Promise<T> => {
     if (authBusy >= config.authBusyMax) throw new HttpError(429, 'rate_limited');
@@ -186,7 +193,12 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
 
     if (path === '/api/health' && method === 'GET') {
       db.prepare('SELECT 1').get();
-      return send(res, 200, { ok: true, time: t, saveVersion: SAVE_VERSION, flags: flagsOn(db, config.flagEnv), invite: config.invite !== '', build: config.build }, origin);
+      const storage = storageState();
+      // ?strict=1 is for the watcher (OPS 7): 503 when something is wrong. The plain answer stays 200: a full disk must not make a deploy
+      // roll back or the game think the server is gone.
+      const bad = storage.disk === 'low' || storage.writes !== 'ok' || storage.backup === 'old';
+      const status = bad && url.searchParams.get('strict') === '1' ? 503 : 200;
+      return send(res, status, { ok: true, time: t, saveVersion: SAVE_VERSION, flags: flagsOn(db, config.flagEnv), invite: config.invite !== '', build: config.build, storage }, origin);
     }
 
     if (path === '/api/register' && method === 'POST') {
@@ -291,7 +303,7 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
     if (path === '/api/save/meta' && method === 'GET') {
       const meta = getSaveMeta(db, who.accountId);
       if (!meta) throw new HttpError(404, 'no_save');
-      return send(res, 200, { ...meta, base: true }, origin); // base: this server compares ?base= below
+      return send(res, 200, { ...meta, base: true, ...(onlySession(db, who.accountId) ? { alone: true } : {}) }, origin); // base: this server compares ?base= below
     }
 
     if (path === '/api/save' && method === 'GET') {
@@ -305,14 +317,16 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
       const baseText = url.searchParams.get('base');
       if (baseText !== null && !/^\d{1,16}$/.test(baseText)) throw new HttpError(400, 'bad_request');
       const text = await readBody(req, config.saveMaxBytes);
-      // ?base= (27 Dec): the savedAt of the cloud save this upload replaces (0 = none). Another one is there now = another device was
-      // first: refused, so the client asks the player. No await between this look and the write. An older client sends none.
-      const there = baseText === null ? null : getSaveMeta(db, who.accountId);
-      if (baseText !== null && (there?.savedAt ?? 0) !== Number(baseText)) return send(res, 409, { error: 'newer_on_server', ...(there ? { current: there } : {}) }, origin);
-      const r = putSave(db, who.accountId, text, t, who.guest ? config.guestBackupsKept : config.backupsKept, !who.guest);
+      // Without a proof, preserve the live optional timestamp check (0 = none).
+      // New clients also send base for rollback. Here putSave checks their proof atomically.
+      const proof = url.searchParams.get('proof');
+      const there = baseText === null || proof !== null ? null : getSaveMeta(db, who.accountId);
+      if (proof === null && baseText !== null && (there?.savedAt ?? 0) !== Number(baseText)) return send(res, 409, { error: 'newer_on_server', ...(there ? { current: there } : {}) }, origin);
+      const r = putSave(db, who.accountId, text, t, who.guest ? config.guestBackupsKept : config.backupsKept, !who.guest, proof);
       if (r.ok ? r.heavy : r.slow) heavySavePerAccount.take(String(who.accountId), t);
       if (!r.ok && r.slow) throw new HttpError(429, 'rate_limited'); // the client tries again later without a word (it may have been the server)
       if (r.ok) {
+        if (r.retry) return send(res, 200, r.meta, origin);
         refreshShares(db, who.accountId, t);
         deps.saveStored?.(who.accountId);
         return send(res, 200, r.meta, origin);
@@ -508,6 +522,7 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
     route(req, res, origin).catch((e: unknown) => {
       if (res.headersSent) return;
       if (e instanceof HttpError) return send(res, e.status, { error: e.code, ...(e.waitMs > 0 ? { waitMs: e.waitMs } : {}) }, origin);
+      noteDbFailure(e);
       // Never leak internals or log secrets.
       console.error('server error', e instanceof Error ? e.message : 'unknown');
       send(res, 500, { error: 'server_error' }, origin);
@@ -516,6 +531,8 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
 
   const sweep = (): void => {
     const t = now();
+    // A small real write every sweep: a broken disk shows in /api/health also while nobody plays.
+    safely('write check', () => void db.prepare('UPDATE schema_version SET v = v').run());
     for (const l of [registerAll, registerPerIp, loginPerIp, loginPerNameIp, loginMissPerName, savePerAccount, heavySavePerAccount, generalPerIp, visitMissPerAccount, visitMissPerIp, visitPerAccount, reportPerAccount, reportPerAccountDay, sharePerAccount, nameClaimPerAccount, nameClaimPerIp, deletePerIp, deletePerAccount, guestCreatePerIp, guestCreatePerIpDay, guestSessionPerIp, guestSessionPerDevice, upgradePerAccount, upgradePerIp, recoverPerIp, recoverPerName]) l.sweep(t);
     safely('prune sessions', () => void db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(t));
     recentVisits.sweep(t);

@@ -2,7 +2,7 @@
 // Run: npm run server (needs PB_IP_KEY in production; PB_ORIGINS = the client origin).
 
 import { readFileSync } from 'node:fs';
-import { configProblems, loadConfig } from './config.ts';
+import { buildId, configProblems, loadConfig } from './config.ts';
 import { openDb } from './db.ts';
 import { createApiServer } from './http.ts';
 
@@ -14,7 +14,7 @@ function buildFile(): string {
     return '';
   }
 }
-const config = loadConfig({ ...process.env, PB_BUILD: process.env.PB_BUILD ?? buildFile() });
+const config = loadConfig({ ...process.env, PB_BUILD: buildId(buildFile(), process.env.PB_BUILD) });
 const problems = configProblems(process.env, config);
 if (problems.length > 0) {
   for (const p of problems) console.error(`config: ${p}`);

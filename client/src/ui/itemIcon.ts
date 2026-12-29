@@ -29,6 +29,9 @@ function spriteIcon(id: string, ...kinds: ('icons' | 'blocks')[]): string | null
   return null;
 }
 
+/** An item's own pixel picture as the bag shows it, never a drawing or a model render; null when it has none. */
+export const itemPictureUrl = (id: string): string | null => spriteIcon(id, 'icons', 'blocks');
+
 const thumbs = new Map<string, string | null>();
 
 /** The front (down) sprite of a furniture type, trimmed and fitted in a 32 px slot (nearest), as a data URL; null when it has no sprite or no canvas. */

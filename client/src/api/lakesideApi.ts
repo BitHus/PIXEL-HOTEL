@@ -124,7 +124,7 @@ export const lakesideApi = {
       const lake = FISH_DEPTH_ENABLED ? lakeCastSession(s, cast, h.fishStreak) : s;
       // SURPRISE LADDER V5: about one cast in 30 a chest is on the line instead of the catch (a remembered one comes back first; the
       // land's water: realmWaterApi.bodySession).
-      const line = castFishChest(lake, h.fishChestMemo, 'lake', h.state.player.seen, h.rng);
+      const line = castFishChest(lake, h.fishChestMemo.lake, 'lake', h.state.player.seen, h.rng);
       h.fish = bait ? { ...line, bait: bait.dish } : line; // BAIT KEPT (fishEscape.ts): remembered for a perfect escape
     }
     return structuredClone(h.fish);
@@ -145,8 +145,10 @@ export const lakesideApi = {
     if (next.phase === 'done') {
       h.fish = null;
       // SURPRISE LADDER V5: a landed chest opens at once (items only, through the ledger); one that got away waits for the next casts.
-      h.fishChestMemo = fishChestAfter(next, h.fishChestMemo, chestPlace(h));
-      if (next.chest && (next.outcome === 'missed' || next.outcome === 'escaped')) chestLeft = h.fishChestMemo?.left ?? 0;
+      const place = chestPlace(h);
+      const memo = fishChestAfter(next, h.fishChestMemo[place], place);
+      h.fishChestMemo[place] = memo;
+      if (next.chest && (next.outcome === 'missed' || next.outcome === 'escaped')) chestLeft = memo?.left ?? 0;
       const chest = landFishChest(h.state, next, h.rng, h.now());
       if (chest) {
         gains = gainsSince(h.state, chest.state);

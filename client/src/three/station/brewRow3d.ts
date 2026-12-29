@@ -14,7 +14,7 @@ import { cropWarning } from '../../ui/showFirst.ts';
 import { buildSlot } from '../../ui/slot.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { haptic } from '../core/haptics3d.ts';
-import { brewOrder, missingLine } from './brewRowModel.ts';
+import { brewOrder, brewPurpose, missingLine } from './brewRowModel.ts';
 import { flyPicture } from './stationBag3d.ts';
 import './brewRow3d.css';
 
@@ -85,7 +85,7 @@ export function createBrewRow(ui: HTMLElement, h: BrewRowHooks): BrewRow {
   const draw = (): void => {
     const all = brewCards(materials, h.eventDrinks?.() ?? false, recipeViewer());
     cards = brewOrder(all, order ?? [wanted, h.harvestDrink?.(), h.again.last(uid)], order === null);
-    line.textContent = said || (cards.some((c) => c.can) ? 'Tap a drink to brew it. Hold it for the recipe.' : 'Something is missing for every drink. Tap one to see what.');
+    line.textContent = said || (cards.some((c) => c.can) ? 'Tap a drink to brew it. Hold it for the recipe.' : 'Missing ingredients. Tap a drink to see what you need.');
     const craved = cards.map((c) => h.craved?.(c.id) ?? false);
     const key = JSON.stringify([cards, craved]);
     if (key === drawn) return;
@@ -155,8 +155,10 @@ export function createBrewRow(ui: HTMLElement, h: BrewRowHooks): BrewRow {
     img.src = materialIconUrl(id);
     img.alt = '';
     const words = el('div');
+    const purpose = brewPurpose(id, h.seen?.() ?? {});
     words.append(
       el('strong', 'br-name', own > 0 ? `${d.name} (${own} in bag)` : d.name),
+      ...(purpose ? [el('div', '', purpose)] : []),
       el('div', '', `${brewMugsOf(c.mugs, skills)} mugs in ${cookTimeText(h.timeOf?.(id) ?? brewMs(id, skills))}`),
       el('div', '', `One mug is worth ${c.value} ${moneyWords()}.${d.tip > 0 ? ' Guests tip extra.' : ''}`),
     );
@@ -168,7 +170,7 @@ export function createBrewRow(ui: HTMLElement, h: BrewRowHooks): BrewRow {
     haptic('tap');
   };
   let press: { x: number; y: number; timer: number } | null = null;
-  /** The click that ends a hold brews nothing. */
+  /** The click that ends a hold or a drag brews nothing. */
   let held = false;
   const letGo = (): void => {
     window.clearTimeout(press?.timer);
@@ -188,7 +190,10 @@ export function createBrewRow(ui: HTMLElement, h: BrewRowHooks): BrewRow {
     }, HOLD_MS) };
   });
   row.addEventListener('pointermove', (e) => {
-    if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > SLOP) letGo();
+    if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > SLOP) {
+      letGo();
+      held = true;
+    }
   });
   for (const t of ['pointerup', 'pointercancel', 'pointerleave'] as const) row.addEventListener(t, letGo);
   row.addEventListener('contextmenu', (e) => {

@@ -15,7 +15,7 @@ import { blockMaterial, blockVoice, HOLD_GAP_MS, variation, type BlockMaterial, 
 import { blockSfx,fishSfx, musicFor3d, SFX3D, STEP_EVERY_S, tavernSfx, type Sfx3d } from './audioMap3d.ts';
 import { ambienceGain, scaleParts, type BedWeather } from '../../audio/ambienceMix.ts';
 import { ACT_GAP_MS, actCue, landing, ORGAN_BAR_MS, organBar, organLevel, type ActCue } from './actionCues3d.ts';
-import { AmbienceClock, ambienceScene, sceneBed, type AmbientCue } from './ambience3d.ts';
+import { AmbienceClock, ambienceScene, hotelAmbience, sceneBed, type AmbientCue } from './ambience3d.ts';
 import { areaSoundOn } from './areaSoundFlag.ts';
 import { lifeFlags } from '../../api/lifeFlags.ts';
 import { realmSkyNow } from '../realm/realmSkyNow.ts';
@@ -441,6 +441,7 @@ class Audio3d {
   private ambient(c: AmbientCue): void {
     const parts =
       c === 'crackle' ? fireCrackle(Math.random)
+      : c === 'hallVoices' || c === 'hallSteps' || c === 'hallBell' ? hotelAmbience(c, Math.random)
       : c === 'chatter' ? chatter(this.place === 'carnival' ? 0.5 : this.crowd(), Math.random)
       : c === 'laugh' ? laugh(Math.random)
       : c === 'wind' ? windGust(this.isNight() ? 0.6 : 0.4, Math.random)
@@ -873,7 +874,7 @@ class Audio3d {
     tinks.type = 'button';
     tinks.className = 'btn small';
     const tinkLabel = (): void => {
-      tinks.textContent = p.gemTink ? 'Gem tinks: on' : 'Gem tinks: off';
+      tinks.textContent = p.gemTink ? 'Gem sounds on' : 'Gem sounds off';
     };
     tinkLabel();
     tinks.addEventListener('click', () => {

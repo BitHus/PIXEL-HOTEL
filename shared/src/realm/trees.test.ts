@@ -181,6 +181,17 @@ describe('saplings (seed items that grow tree entities)', () => {
     expect(res.ok).toBe(false);
   });
 
+  it('738 reserves the future trunk above a sprout for building only', () => {
+    const { s, g, host } = kit();
+    const p = plantRealmSeed(applyChange(s, { reason: 'debug', materials: { dirt: 1 } }, 0)!, g, host, 'oak_sapling', 0, null);
+    if (!p.ok) throw new Error(p.problem);
+    const cell = { ...host, y: host.y + 2 };
+    expect(realmTreeTrunkAt(p.state.realm, g, cell, 1)).toBeNull();
+    const side = { ...cell, x: host.x + 1 };
+    const realm = writeRealmCell(p.state.realm, g, side, 'dirt');
+    expect(placeRealmBlock({ ...p.state, realm }, g, { ...side, n: [-1, 0, 0] }, 'dirt', 1, null)).toEqual({ ok: false, problem: 'tree' });
+  });
+
   it('plant -> sprout -> young -> grown; chop only when grown; a felled planted tree is gone and gives 1+ saplings back', () => {
     const { s, g, host } = kit();
     expect(getCell(g, host.x, host.y, host.z)).toBe(R_GRASS);

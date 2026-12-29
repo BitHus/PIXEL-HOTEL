@@ -98,7 +98,7 @@ export function setupTidy3d(h: Tidy3dHooks) {
     const g = shown.get(key);
     if (g?.visible) {
       g.visible = false;
-      audio3d.sfx('collect');
+      audio3d.act('wipe');
       h.particles?.burst('foam', g.position.x, g.position.y + 0.05, g.position.z, 9);
     }
     void h.api.wipeCrumbs(key).then(async (ok) => {

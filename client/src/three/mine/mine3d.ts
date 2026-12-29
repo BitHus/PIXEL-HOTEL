@@ -2,17 +2,16 @@
 // the run from the GameAPI (mineStart, dungeonAdvance every frame with the elapsed time, dungeonInput for taps), the cave view
 // (mineMap3d.ts), enemies and ground drops (mineMobs3d.ts), the HUD (mineHud3d.ts: hp, depth, run bag, portal arrow, Rope up).
 // INPUT like the 2D dig mine: a press on a block digs at once and holding keeps digging on the pickaxe beat (sliding moves on to the
-// next block), a press on the floor walks and a hold or drag steers, a tap on an enemy hits once; Q9 + Q10 (crypt/fightButtons3d.ts):
-// the Attack button / F hits the nearest enemy in reach, holding repeats; Dodge / Space rolls. Two fingers zoom
-// and turn. The exit choice and the result use the 2D run screens. No rule here: the run is only drawn and fed inputs.
+// next block), a press on the floor walks and a hold or drag steers. THE CALM MINE (29 Dec): no fighting; with the insect net in the hand a tap on an
+// insect walks up calmly and nets it. The one button (F) digs, or catches with the net. Two fingers zoom and turn. The exit choice and the result use the 2D run screens. No rule here: the run is only drawn and fed inputs.
 import { browserStorage } from '../../api/saveStorage.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
 import * as THREE from 'three';
 import { worldCovered, worldResting } from '../drawn/cover.ts';
 import type { RunArrive } from '../core/unseenSwap3d.ts';
 import {
-  ATTACK_AUTO_REACH, DIG_REACH_PX, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, RUN_BAG_SLOTS, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, steerCellChange,
-  dungeonNavGrid, type DungeonInput, type DungeonRun, type GameAPI, type MineBlockId, type Player, type RunResult, type RunUpdate,
+  BUG_CATCH_PX, DIG_REACH_PX, bugOut, getBug, isBugId, nearBug, rustlingCells, greatStoneAt, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, RUN_BAG_SLOTS, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, steerCellChange,
+  dungeonNavGrid, type DungeonInput, type DungeonRun, type BugId, type GameAPI, type Rank, type MineBlockId, type Player, type RunResult, type RunUpdate,
   PICKAXE_COOLDOWN_MS, useTarget, deepBandAt, getBlockType, tallyCount, PALETTE, RANK_COLORS, cartBanksHere, DIG_DEPTH_MAX,
   MINE_SPECIAL_LINES, helmGlintCells, heartGuarded, nodeHits, oreSizeAt, bandOdds, getSurpriseSource, pouchInReach, type RunSurprise, type MineGearId, type GearId, pickTripGoal, sweepTierOf, type SweepTier, type TripGoal, seamArrivalLine, seamTomorrowLine, shaftMaps, shaftName, shaftOffers, stopPoint, type ShaftId,
 } from '@pixel-hotel/shared';
@@ -27,7 +26,7 @@ import { runWaits } from '../core/contextLoss3d.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import { flashScreen, showExitChoice, showResume, showRunResult } from '../../ui/runScreens.ts';
 import type { Toast } from '../../ui/toast.ts';
-import { guardianFeedback, ladderHintAfterGuardian } from './mineGuardian.ts';
+import { ladderHintAfterGuardian } from './mineGuardian.ts';
 import { createCameraRig } from '../core/cameraRig.ts';
 import type { Screen } from '../core/input.ts';
 import { NO_STICK, STICK_STEER_REACH, stickScreenPoint, type StickVec } from '../core/moveMode.ts';
@@ -40,13 +39,10 @@ import { RIM_COOL, RIM_WARM, setPeopleRim } from '../people/blocky/rim.ts';
 import { floatAbove } from '../people/blocky/heights.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { caveFloorCells, caveFocus, cellAtPx, diggableCell } from './mineLayout.ts';
-import { createEnemyHold } from '../crypt/enemyHold.ts';
-import { blowComing, blowDue } from '../crypt/holdBlow.ts';
 import { RunGap } from '../core/runGap.ts';
 import type { RunBarSource } from '../game/runSlots.ts';
-import { aheadDig, digOver, digTapComing, finishedDigCell, timedDigWaits, enemyInReach } from './mineReach.ts';
-import { playSwing, rollSquash, ROLL_ANIM_S } from '../crypt/runFeel3d.ts';
-import { type FeelKind, hitStopS, nextNudge, type Nudge, nudgeOffset, shakeAmp } from '../core/hitFeel.ts';
+import { aheadDig, digOver, digTapComing, finishedDigCell, timedDigWaits } from './mineReach.ts';
+import { type FeelKind, nextNudge, type Nudge, nudgeOffset, shakeAmp } from '../core/hitFeel.ts';
 import { haptic } from '../core/haptics3d.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { waitImpact } from '../people/strike.ts';
@@ -87,11 +83,17 @@ import { askShaft } from './shaftCard3d.ts';
 import { floorLook } from './mineMood.ts';
 import { calmLight } from '../crypt/moodCalm.ts';
 import { createForkSigns3d } from './forkSigns3d.ts';
-import { needsTool } from '../game/toolTake3d.ts';
+import { needsTool, offerTool } from '../game/toolTake3d.ts';
+import { MineBugs3d } from './mineBugs3d.ts';
 
 const U = DUNGEON_BLOCK;
-/** Finger slack for tapping an enemy (CSS px). */
-const ENEMY_TAP_PX = 40;
+/** Finger slack for tapping an insect (CSS px): it is small and may move. */
+const BUG_TAP_PX = 38;
+/** The button nets an insect this near (px): two steps, the last bit is walked calmly. */
+const BUG_BUTTON_PX = BUG_CATCH_PX * 2.4;
+/** How long the net's swing takes (ms), and how often a rock with an insect in it stirs (s). */
+const NET_SWING_MS = 320;
+const RUSTLE_EVERY_S = 1.5;
 /** Finger slack for tapping a pouch (CSS px): small, so the rocks beside it stay easy to hit. */
 const POUCH_TAP_PX = 26;
 /** The mine's start zoom (a little closer than the rooms: the cave is dark, the blocks near). */
@@ -128,7 +130,7 @@ export interface Mine3dHooks {
   /** Q8: the stick and keys may steer now (no panel or menu open). */
   steerOk?(): boolean;
   /** THE HAND (game/inventory3d.ts): what you chose to hold in this run. */
-  hand?(): 'pickaxe' | 'weapon' | null;
+  hand?(): 'pickaxe' | 'weapon' | 'net' | null;
   /** Something the bar shows changed (game/runSlots.ts). */
   barChanged?(): void;
   /** The result button reads "Back to the <this>" (e.g. 'tavern'). */
@@ -189,6 +191,8 @@ export function setupMine3d(h: Mine3dHooks) {
   /** M-E: the worn mine gear pieces already named at work this visit (mineGearWords.ts; one calm line each). */
   const gearSaid = new Set<MineGearId>();
   const mobs = new MineMobs3d(scene);
+  /** THE CALM MINE: the insects, and the great stone on the ladder. */
+  const bugs = new MineBugs3d(scene);
   const rig = createCameraRig({ x: 0, z: 0 });
   // G4 GEM FLIGHT CLARIFIED (owner 21 Dec): a picked-up gem vanishes at the avatar; the RUN money pill (.run-gems) kicks at that moment
   // (runCorner3d oneRunMoney sets its number). Nothing flies to the HUD.
@@ -210,52 +214,39 @@ export function setupMine3d(h: Mine3dHooks) {
   let exitModeSent: boolean | null = null;
   let downSaid = false;
   const hud = createMineHud3d(h.ui, { potion: () => input({ t: 'drink_potion' }), ropeUp: () => input({ t: 'rope_up' }), stuck: () => input({ t: 'unstuck' }), say: (text) => toast(text) });
-  // Q9 + Q10: the Attack (hold repeats) and Dodge buttons, F / Space on a PC (the same rule as the crypt).
+  // The one button (F on a PC): what is in the hand decides. The pickaxe digs the rock ahead (holding goes on), the net takes the insect beside you.
   const fight = createFightButtons3d(h.ui, 'mine', {
     attack: () => {
       const r = run;
-
-      // TWO THUMBS ACTION (crypt/actionAim.ts): the facing cone + 600 ms keep picks the enemy, else 'Use' (chest, or Down on the open
-      // ladder within ACTION_USE_REACH: the rule goes one depth deeper), else dig ahead below.
-      const thumbs = h.thumbs?.() ?? false;
-      if (r && thumbs) {
-        const e = aim.pick(r, r.timeMs + r.carryMs);
-        if (e) return attack(e.id);
-        if (useTarget(r)) return input({ t: 'use' });
-      }
-      // CONTROLS BY PLACE: with no enemy in reach the action button DIGS the block ahead (hold repeats on the pickaxe beat).
-      // M2: in every move mode, because the button shows the pickaxe then.
-      // 27 DEC: the hand decides: with the weapon it only hits, with the pickaxe it digs and still hits who stands in reach.
-      if (r && !armed() && !enemyInReach(r)) {
-        const cell = nextDig(r);
-        if (cell === null) {
-          if (clockS - noTargetAt > 1.5) toast('No rock near. Walk up to one.');
-          noTargetAt = clockS;
-          return;
-        }
-        press = { kind: 'dig', cell, enemy: null, at: { x: 0, y: 0 }, aimAt: { x: 0, y: 0 }, via: null };
-        actionDig = true;
-        finishedCell = null;
-        if (moving()) digTapAt = performance.now();
-        sendDig(cell, true);
+      if (!r) return;
+      // TWO THUMBS ACTION: 'Use' (a chest, or Down on the open ladder) before the hand.
+      if ((h.thumbs?.() ?? false) && useTarget(r)) return input({ t: 'use' });
+      if (netted()) {
+        const b = nearBug(r, r.player, BUG_BUTTON_PX);
+        if (b) return goCatch(b.id);
+        me.c.strike(NET_SWING_MS, { tool: 'net', reduced: prefersReducedMotion() });
+        if (clockS - noTargetAt > 1.5) toast('No insect near. Look for a rustling rock.');
+        noTargetAt = clockS;
         return;
       }
-      attack();
+      const cell = nextDig(r);
+      if (cell === null) {
+        if (clockS - noTargetAt > 1.5) toast('No rock near. Walk up to one.');
+        noTargetAt = clockS;
+        return;
+      }
+      press = { kind: 'dig', cell, at: { x: 0, y: 0 }, aimAt: { x: 0, y: 0 }, via: null };
+      actionDig = true;
+      finishedCell = null;
+      if (moving()) digTapAt = performance.now();
+      sendDig(cell, true);
     },
     release: () => {
-      if (actionDig) {
-        actionDig = false;
-        press = null;
-        return;
-      }
-      input({ t: 'attack_release' });
+      if (!actionDig) return;
+      actionDig = false;
+      press = null;
     },
-    dodge: () => {
-      const q = press?.kind === 'walk' ? press.at : stickAim;
-      const p = q ? floorPx(q) : null;
-      const sd = steerer.dir;
-      input({ t: 'dodge', ...(sd ? { dx: sd.x, dy: sd.y } : p ? { dx: p.x - disp.x, dy: p.y - disp.y } : {}) });
-    },
+    dodge: () => {},
     live: () => active && !halted && !runWaits() && run?.status === 'active',
   });
   /** Q8: the floating stick and WASD / arrows walk the run (the same click_point as the hold-steer). */
@@ -269,56 +260,35 @@ export function setupMine3d(h: Mine3dHooks) {
       input({ t: 'click_point', x: p.x, y: p.y });
     },
     enabled: () => active && !halted && run?.status === 'active' && (h.steerOk?.() ?? true),
-    wait: () => blowWaits(),
+    wait: () => digWaits(),
   });
   /** The stick or keys steer now. */
   const moving = (): boolean => steerer.steering || stickAim !== null;
-  /** When a blow was pressed while steering (performance.now): the stick waits for it (holdBlow.ts). */
-  let blowAt = -Infinity;
-  /** The same for a fresh tap on the Dig button (mineReach.ts digTapComing). */
+  /** When Dig was tapped while steering (performance.now): the stick waits for that swing (mineReach.ts digTapComing). */
   let digTapAt = -Infinity;
-  const pressBlow = (): void => {
-    if (moving()) blowAt = performance.now();
-  };
-  const blowWaits = (): boolean => run !== null && (timedDigWaits(run) || digTapComing(run, performance.now() - digTapAt) || blowComing(run, performance.now() - blowAt));
-  function attack(id?: number): void {
-    pressBlow();
-    walkOn();
-    input({ t: 'attack', ...(id === undefined ? {} : { id }), hold: true });
-  }
-  /** A blow ends the walk: the stick's goal goes out again at once. */
-  const walkOn = (): void => {
-    steerer.again();
-    steerKey = null;
-  };
-  /** The button is kept down: again when the weapon is ready (the stick's goals end the rule's own hold). */
-  function holdAttack(r: DungeonRun): void {
-    if (!fight.held || actionDig) return;
-    const near = blowDue(r, moving());
-    if (!near) return;
-    const e = h.thumbs?.() ? blowDue(r, moving(), aim.pick(r, r.timeMs + r.carryMs)?.id) : near;
-    if (!e) return;
-    input({ t: 'attack', id: e.id, hold: true });
-    walkOn();
-  }
-  /** The weapon was chosen on the bar (else the pickaxe you came in with). */
-  const armed = (): boolean => h.hand?.() === 'weapon';
-  let shownHand: 'pickaxe' | 'weapon' | null = null;
+  const digWaits = (): boolean => run !== null && (timedDigWaits(run) || digTapComing(run, performance.now() - digTapAt));
+  /** The insect net was chosen on the bar (else the pickaxe you came in with). */
+  const netted = (): boolean => h.hand?.() === 'net';
   /** MINE LADDER: the pickaxe you came in with, for its sound. */
   let pickTier: SweepTier = 'hand';
   function showHand(): void {
-    const want = armed() ? 'weapon' : 'pickaxe';
+    const want = netted() ? 'net' : 'pickaxe';
     // 27 DEC (play test: no pickaxe in the hand): the bag may empty the hand during a visit; the mine puts its pickaxe back.
-    if (want === shownHand && (want === 'weapon' || me.c.held === 'pickaxe')) return;
-    shownHand = want;
-    me.c.hold(want === 'weapon' ? null : 'pickaxe'); // null = the bag's own tool
+    if (me.c.held !== want) me.c.hold(want);
   }
-  const foeHold = createEnemyHold((i) => {
-    input(i);
-    if (i.t === 'attack') walkOn();
-  }, () => moving());
-  /** The roll's start on the frame clock (s), for the squash; -1 = none. */
-  let rollAt = -1;
+  /** A tap on an insect (or the button beside one): with the net you walk up calmly and net it; without it the net is offered. The hand never
+   *  changes by itself (owner 27 Dec). */
+  function goCatch(id: number): void {
+    const r = run;
+    const b = r?.dig?.bugs?.find((x) => x.id === id);
+    if (!r || !b) return;
+    if (!netted()) return offerTool({ api, toast, afterTake: () => goCatch(id) }, 'net', true);
+    steerer.cancelStop();
+    steerKey = null;
+    digWant = null;
+    input({ t: 'catch', id });
+    if (!bugOut(b)) sayOnce(getBug(b.kind).move === 'fly' ? 'wait_fly' : 'wait_worm', getBug(b.kind).move === 'fly' ? 'It flies. Stand by: you swing when it lands.' : 'It is under the floor. Stand by: you swing when it looks out.');
+  }
   let noTargetAt = 0;
 
   let run: DungeonRun | null = null;
@@ -333,9 +303,9 @@ export function setupMine3d(h: Mine3dHooks) {
   let home: { x: number; y: number } | null = null;
   let disp = { x: 0, y: 0 };
   let shake = 0;
-  /** The press: a held dig (cell), a walk, or a tap-only enemy. */
+  /** The press: a held dig (cell) or a walk. */
   // RUN 3D-3 #3: imAt = the screen point where the held dig last picked its block; ia = a block dug on the way to an unreachable one (#8).
-  let press: { kind: 'dig' | 'walk' | 'enemy'; cell: number | null; enemy: number | null; at: Screen; aimAt: Screen; via: number | null } | null = null;
+  let press: { kind: 'dig' | 'walk'; cell: number | null; at: Screen; aimAt: Screen; via: number | null } | null = null;
   /** The last dig sent, judged on later updates: the rule dropped it without a swing = out of reach (#8). */
   let digWant: { cell: number; at: number } | null = null;
   /** Run time of the last dig sent since the stick's goal: it cut that walk (digOver). */
@@ -345,10 +315,8 @@ export function setupMine3d(h: Mine3dHooks) {
   const trail = new TickTrail();
   const renderClock = new RenderClock();
   const mobTrails = new TickTrails();
-  let hitStopUntil = 0;
-  /** AF10: the camera nudge along the last blow (core/hitFeel.ts) and the direction of your last hit on an enemy. */
+  /** AF10: the camera nudge along the last blow (core/hitFeel.ts). */
   let nudge: Nudge | null = null;
-  let hitDir = { x: 0, z: 0 };
   let clockS = 0;
   let steerKey: string | null = null;
   /** CONTROLS BY PLACE: the stick's steer point (null = let go), the way it points on the ground (the dig-ahead direction), the action button holds a dig. */
@@ -406,8 +374,7 @@ export function setupMine3d(h: Mine3dHooks) {
   };
 
   function input(i: DungeonInput): void {
-    // Letting go always counts, also under a question: the attack would go on after it.
-    if (!run || ((halted || runWaits()) && i.t !== 'attack_release')) return;
+    if (!run || halted || runWaits()) return;
     void api.dungeonInput(i).then((u) => u && handle(u));
   }
 
@@ -418,6 +385,10 @@ export function setupMine3d(h: Mine3dHooks) {
   /** tap (D4 M1) = a fresh press: only it can be a timed tap (a held repeat never is). */
   function sendDig(cell: number, tap = false): void {
     if (!run) return;
+    if (netted()) {
+      press = null;
+      return offerTool({ api, toast, afterTake: () => sendDig(cell, true) }, 'pickaxe', true);
+    }
     lastDigSent = run.timeMs + run.carryMs;
     digWant = { cell, at: run.timeMs };
     walkCutAt = run.timeMs;
@@ -468,6 +439,7 @@ export function setupMine3d(h: Mine3dHooks) {
       toast(`${band.name}: the stone here may break into ${getBlockType(band.block).name.toLowerCase()}.${seamWords ? ` ${seamWords}` : ''}`);
     } else if (seamWords) toast(seamWords);
     mobs.clear();
+    bugs.clear();
     standAt(r);
     rig.setBounds(r.map.cols, r.map.rows);
     rig.jumpTo({ x: disp.x / U, z: disp.y / U });
@@ -534,11 +506,9 @@ export function setupMine3d(h: Mine3dHooks) {
     // RUN 3D-4 #16: no waiter's apron in a run (it read as a pale card at the hip).
     me.setApron(false);
     setPeopleRim(RIM_COOL);
-    shownHand = null;
     showHand();
     me.setRunMode(true);
     gearSaid.clear();
-    openSaid = false;
     said.clear();
     wallSaid = false;
     goal = null;
@@ -558,6 +528,7 @@ export function setupMine3d(h: Mine3dHooks) {
     void api.getPlayer().then((p) => {
       hud.deepest(p.mineDeepest ?? 1);
       if (!active) return;
+      for (const id of Object.keys(p.seen)) if (isBugId(id)) caughtBefore.add(id);
       if (stageOpen('workshop')) homeStock = p.materials;
       pickTier = sweepTierOf(p.gear);
       goal = pickTripGoal(p, 'mine');
@@ -664,7 +635,7 @@ export function setupMine3d(h: Mine3dHooks) {
       steps.textContent = line;
     }
     const size = oreSizeAt(r.dig, cell);
-    const name = size === 'normal' ? mb.name : `${size === 'big' ? 'Big' : 'Small'} ${mb.name.toLowerCase()}`;
+    const name = r.dig && greatStoneAt(r.dig, cell) ? 'Great stone' : size === 'normal' ? mb.name : `${size === 'big' ? 'Big' : 'Small'} ${mb.name.toLowerCase()}`;
     label.show(String(cell), name, r.dig?.hits[cell] ?? 0, nodeHits(r.dig!, cell), performance.now());
     labelCell = cell;
   }
@@ -681,6 +652,8 @@ export function setupMine3d(h: Mine3dHooks) {
   }
   /** When the pickaxe of the last break lands (its strike's impact, ms). */
   let brokeMs = 0;
+  /** The same moment on the frame clock (s). */
+  let brokeAt = 0;
   function effects(r: DungeonRun): void {
     const tally = tallyCount(r.dig);
     if (tally && tally.total > 0) {
@@ -697,6 +670,11 @@ export function setupMine3d(h: Mine3dHooks) {
         showLabel(r, e.cell);
         if (heartGuarded(r.dig, e.cell)) sayOnce('heart', 'The heart of the vein! Take it now and the rest crumbles to stone.');
         faceCell(e.cell);
+        const great = !!r.dig && greatStoneAt(r.dig, e.cell);
+        if (great) bugs.hitStone(clockS + hitMs / 1000);
+        // The tap itself is answered at once (29 Dec): a tick in the hand and dust off the rock; the crack, the chips and the ring wait for the pickaxe.
+        haptic('hit');
+        fx.puff((e.cell % r.map.cols) + 0.5, map.nodeTop(e.cell), Math.floor(e.cell / r.map.cols) + 0.5, 2, 0.1);
         map.pend(e.cell); // DIG + FIGHT FEEL: the new crack shows when the pickaxe lands, not at the tap
         void waitImpact(hitMs).then(() => {
           if (!active) return;
@@ -708,8 +686,7 @@ export function setupMine3d(h: Mine3dHooks) {
           // DIG + FIGHT FEEL: more chips as the rock gives; a new crack stage throws a burst and nudges a little harder.
           spawnChips(e.cell, kind, chipCount(progress, stageUp));
           if (e.timed) rhythmSpark(e.cell);
-          nudgeToCell(e.cell, stageUp ? 'bump' : 'dig'); // AF10: a whisper toward the rock, a faint tick
-          haptic('hit');
+          nudgeToCell(e.cell, stageUp ? 'bump' : 'dig'); // AF10: a whisper toward the rock
         });
       } else if (e.t === 'dig_broken') {
         if (label.key === String(e.cell)) label.hide();
@@ -720,6 +697,8 @@ export function setupMine3d(h: Mine3dHooks) {
         // O20 + MINE 10 Dec: the rock stays standing until the pickaxe lands, THEN it bursts (sound, chunks, dust, the nudge).
         const hitMs = me.c.strike(PICKAXE_COOLDOWN_MS, { tool: 'pickaxe', reduced: prefersReducedMotion() });
         brokeMs = hitMs;
+        brokeAt = clockS + hitMs / 1000;
+        haptic('hit'); // the tap is answered at once; the burst waits for the pickaxe
         mobs.veinBroken(e.cell, clockS + hitMs / 1000);
         const cave = !!r.dig?.cave;
         if (cave) map.linger(e.cell, e.kind);
@@ -887,84 +866,56 @@ export function setupMine3d(h: Mine3dHooks) {
         shake = 0.25;
         flashScreen(h.ui, 160, 'hurt');
         gearToast(e);
-      } else if (e.t === 'enemy_hit') {
-        audio3d.sfx('hurt');
-        flashScreen(h.ui, 120, 'hurt');
-        haptic('hurt');
-        // AF10: pushed away from the enemy that hit (unknown = the old shake).
-        const foe = r.enemies.find((x) => x.id === e.enemyId);
-        if (foe) nudge = nextNudge(nudge, 'hurt', disp.x - foe.x, disp.y - foe.y, clockS, prefersReducedMotion());
-        else shake = Math.max(shake, 0.12);
-      } else if (e.t === 'hit') {
-        aim.hit(e.enemyId, r.timeMs);
-        mobs.hit(e.enemyId, { x: disp.x / U, z: disp.y / U });
-        audio3d.fight('hit');
-        playSwing(me.c, 'swing');
-        // AF10: freeze the enemies a beat, nudge toward the blow, a faint tick (a killing hit buzzes as the kill).
-        hitStopUntil = Math.max(hitStopUntil, clockS + hitStopS('hit', prefersReducedMotion()));
-        const en = r.enemies.find((x) => x.id === e.enemyId);
-        if (en) {
-          hitDir = { x: en.x - disp.x, z: en.y - disp.y };
-          nudge = nextNudge(nudge, 'hit', hitDir.x, hitDir.z, clockS, prefersReducedMotion());
-        }
-        if (!r.events.some((k) => k.t === 'kill' && k.enemyId === e.enemyId)) haptic('hit');
       }
-      // Bouwlijst 68: the mite, the worm and the beetle. What to do is said once a visit.
-      else if (e.t === 'mite_run') {
-        audio3d.fight('open');
-        haptic('hit');
-        sayOnce('mite', 'That rock has legs, and your ore! Catch it.');
-      } else if (e.t === 'windup') {
-        const worm = r.enemies.find((x) => x.id === e.enemyId && x.kind === 'rock_worm');
-        if (worm) {
-          audio3d.fight('burrow');
-          sayOnce('worm', 'The floor bulges under you: step away!');
-        }
-      } else if (e.t === 'worm_up') {
-        fx.puff(e.x / U, 0.2, e.y / U, 10, 0.24);
-        audio3d.fight('finisher', 1);
-        shake = Math.max(shake, e.hit ? 0.16 : 0.1);
-        if (!e.hit) sayOnce('worm_miss', 'It bit into nothing. Strike now!');
-      } else if (e.t === 'worm_down') {
-        const worm = r.enemies.find((x) => x.id === e.enemyId);
-        if (worm) fx.puff(worm.x / U, 0.15, worm.y / U, 6, 0.2);
-        audio3d.fight('burrow');
-      } else if (e.t === 'critter_gone') {
-        if (!mobs.hopping(e.enemyId)) fx.puff(e.x / U, 0.15, e.y / U, 6, 0.2);
-      } else if (e.t === 'beetle_vein') {
+      // THE CALM MINE: what crawls out, what bolts, what you net, and the great stone.
+      else if (e.t === 'bug_out') {
+        const gone = brokeAt - clockS;
+        void waitImpact(Math.max(0, gone * 1000)).then(() => {
+          if (!active) return;
+          fx.puff(e.x / U, 0.15, e.y / U, 6, 0.18);
+          audio3d.day('critter');
+          haptic('hit');
+          if (rankOfBug(e.kind) !== 'common') fx.sparkle(e.x / U, 0.4, e.y / U, rankHex(e.kind), 14, 0.8);
+          if (firstBug()) sayOnce('bug', 'Something crawled out! Hold your net and tap it.');
+        });
+      } else if (e.t === 'bug_run') {
+        const b = r.dig?.bugs?.find((x) => x.id === e.bugId);
+        if (b) fx.puff(b.x / U, 0.1, b.y / U, 3, 0.12);
+        sayOnce('shy', 'Too fast, it bolted! Tap it with the net: you walk up calmly.');
+      } else if (e.t === 'bug_vein') {
         fx.sparkle((e.cell % r.map.cols) + 0.5, 0.7, Math.floor(e.cell / r.map.cols) + 0.5, hex('gold'), 14, 0.8);
         audio3d.day('critter');
-        sayOnce('beetle', 'The beetle sits by a rich vein.');
+        sayOnce('beetle', 'The glow beetle sits by a rich vein.');
+      } else if (e.t === 'bug_caught') {
+        const hitMs = me.c.strike(NET_SWING_MS, { tool: 'net', reduced: prefersReducedMotion() });
+        me.c.face(Math.atan2(e.x - disp.x, e.y - disp.y));
+        bugs.take(e.bugId, clockS + hitMs / 1000);
+        const bug = getBug(e.kind);
+        void waitImpact(hitMs).then(() => {
+          if (!active) return;
+          fx.sparkle(e.x / U, 0.35, e.y / U, rankHex(e.kind), bug.rank === 'common' ? 8 : 20, bug.rank === 'common' ? 0.6 : 1.2);
+          audio3d.pickup(bug.rank);
+          haptic('break');
+          const isNew = !caughtBefore.has(e.kind);
+          caughtBefore.add(e.kind);
+          toast([{ name: bug.name, rank: bug.rank, icon: materialIconUrl(e.kind) }, isNew ? ' netted! New in your Book.' : ' netted!']);
+        });
+      } else if (e.t === 'great_crack') {
+        shake = Math.max(shake, 0.16);
+        breakBurst(e.cell, 'stone');
+        audio3d.act('crack');
+        sayOnce('great', 'The great stone cracks, and things crawl out of it.');
+      } else if (e.t === 'great_down') {
+        shake = Math.max(shake, 0.25);
+        const x = (e.cell % r.map.cols) + 0.5;
+        const z = Math.floor(e.cell / r.map.cols) + 0.5;
+        fx.burst(x, z, 0.9, chipColors('stone'), 26);
+        fx.puff(x, 0.4, z, 14, 0.34);
+        fx.sparkle(x, 0.7, z, hex('gold'), 20, 1.3);
       }
-      else if (e.t === 'dodge') {
-        audio3d.act('roll');
-        rollAt = clockS;
-        me.c.face(Math.atan2(e.dx, e.dy));
-      } else if (e.t === 'no_target' || e.t === 'no_use') {
-        if (clockS - noTargetAt > 1.5) toast(e.t === 'no_use' ? 'Nothing to use here.' : 'No enemy in reach.');
+      else if (e.t === 'no_use') {
+        if (clockS - noTargetAt > 1.5) toast('Nothing to use here.');
         noTargetAt = clockS;
-      }
-      else if (e.t === 'kill') {
-        mobs.kill(e.enemyId);
-        audio3d.fight('kill');
-        hitStopUntil = Math.max(hitStopUntil, clockS + hitStopS('kill', prefersReducedMotion()));
-        nudge = nextNudge(nudge, 'kill', hitDir.x, hitDir.z, clockS, prefersReducedMotion());
-        haptic('break');
-      }
-
-      else if (e.t === 'opened') {
-        // READABLE BOSSES: the warden's blow missed you, it is stuck (the gold ring): the words only the first time a visit.
-        if (!openSaid) toast('It is stuck! Strike while the gold ring lasts.');
-        openSaid = true;
-        shake = Math.max(shake, 0.12);
-        haptic('hit');
-      }
-      else if (e.t === 'guardian_blocks' || e.t === 'guardian_phase' || e.t === 'guardian_down') {
-        const fb = guardianFeedback(e);
-        if (fb) {
-          toast(fb.toast);
-          shake = Math.max(shake, fb.shake);
-        }
       }
       else if (e.t === 'level_up') {
         toast(`Level ${e.level}!`);
@@ -998,8 +949,11 @@ export function setupMine3d(h: Mine3dHooks) {
     said.add(id);
     toast(text);
   }
-  /** READABLE BOSSES: the opening was explained this visit. */
-  let openSaid = false;
+  /** The insects this player netted before (their toast says when one is new); read at the start of the visit. */
+  const caughtBefore = new Set<string>();
+  const firstBug = (): boolean => caughtBefore.size === 0;
+  const rankOfBug = (k: BugId): Rank => getBug(k).rank;
+  const rankHex = (k: BugId): string => PALETTE[RANK_COLORS[rankOfBug(k)]] ?? '#ffffff';
 
   /** Hits done over the hardness of the node (0..1) for the block voice pitch. */
   function blockProgress(r: DungeonRun, cell: number): number {
@@ -1148,6 +1102,18 @@ export function setupMine3d(h: Mine3dHooks) {
     }
   }
 
+  /** A rock with an insect in it stirs now and then while you are near: it jumps a little and lets grit fall. */
+  let rustleAt = 0;
+  function rustle(r: DungeonRun, t: number): void {
+    if (t < rustleAt) return;
+    rustleAt = t + RUSTLE_EVERY_S;
+    for (const cell of rustlingCells(r)) {
+      if (!fog.lit.has(cell)) continue;
+      map.punch(cell, blockProgress(r, cell));
+      fx.puff((cell % r.map.cols) + 0.5, map.nodeTop(cell), Math.floor(cell / r.map.cols) + 0.5, 3, 0.1);
+    }
+  }
+
   /** TWO SHAFTS: what lies below, said when the ladder is found, so you can clear the floor with that in mind. */
   function shaftsLine(r: DungeonRun): string | null {
     const o = shaftOffers(r);
@@ -1228,11 +1194,10 @@ export function setupMine3d(h: Mine3dHooks) {
     stickAim = null;
     walkCutAt = null;
     digTapAt = -Infinity;
-    blowAt = -Infinity;
     steerer.reset();
-    rollAt = -1;
     me.c.root.scale.set(1, 1, 1);
     mobs.clear();
+    bugs.clear();
     pouches.clear();
     label.hide();
     signs.show(null, () => ({ x: 0, y: 0 }));
@@ -1336,20 +1301,10 @@ export function setupMine3d(h: Mine3dHooks) {
       steerKey = null;
       finishedCell = null;
       const thumbs = h.thumbs?.() ?? false;
-      const enemy = mobs.enemyAt(r, (v) => rig.toScreen(v), at, ENEMY_TAP_PX, fog.lit);
-      if (enemy) {
-        digWant = null;
-        if (thumbs) {
-          // TWO THUMBS: an enemy in reach is hit AT THE PRESS; farther = a red ping (never a walk).
-          press = null;
-          const near = Math.hypot(enemy.x - r.player.x, enemy.y - r.player.y) <= ATTACK_AUTO_REACH;
-          if (runTapRoute('enemy', near, stickAim !== null) === 'act') input({ t: 'click_enemy', id: enemy.id });
-          else tooFar(at);
-          return true;
-        }
-        press = { kind: 'enemy', cell: null, enemy: enemy.id, at, aimAt: at, via: null };
-        pressBlow();
-        foeHold.down(r, enemy.id, performance.now());
+      const bug = bugs.bugAt(r, (v) => rig.toScreen(v), at, BUG_TAP_PX);
+      if (bug) {
+        press = null;
+        goCatch(bug.id);
         return true;
       }
       // SURPRISE LADDER V3: a tap on a closed pouch in the pickaxe's reach opens it; a farther one is walked to (walking onto it opens it).
@@ -1369,7 +1324,7 @@ export function setupMine3d(h: Mine3dHooks) {
         return true;
       }
       if (cell !== null) {
-        press = { kind: 'dig', cell, enemy: null, at, aimAt: at, via: null };
+        press = { kind: 'dig', cell, at, aimAt: at, via: null };
         sendDig(cell, true); // a press hits at once (a fresh tap: D4 M1 may time it)
         return true;
       }
@@ -1380,7 +1335,7 @@ export function setupMine3d(h: Mine3dHooks) {
         h.ping?.(at, false);
         return true;
       }
-      press = { kind: 'walk', cell: null, enemy: null, at, aimAt: at, via: null };
+      press = { kind: 'walk', cell: null, at, aimAt: at, via: null };
       steer(at);
       return true;
     },
@@ -1400,8 +1355,7 @@ export function setupMine3d(h: Mine3dHooks) {
         }
       } else if (press.kind === 'walk') steer(at);
     },
-    release(_at: Screen, tap: boolean): void {
-      if (press?.kind === 'enemy') foeHold.up(tap);
+    release(_at: Screen, _tap: boolean): void {
       press = null;
       steerKey = null;
     },
@@ -1420,7 +1374,7 @@ export function setupMine3d(h: Mine3dHooks) {
       stickAim = stickScreenPoint(rig.toScreen(new THREE.Vector3(disp.x / U, 0.3, disp.y / U)), v, STICK_STEER_REACH);
       const g = floorPx(stickAim);
       if (g) aimDir = { x: g.x - disp.x, y: g.y - disp.y };
-      if (blowWaits()) return;
+      if (digWaits()) return;
       // The doll stood still for the dig, so the steer point is still in the same cell: forget it, or it stands until the thumb moves.
       if (walkCutAt !== null && digOver(r, walkCutAt)) steerKey = walkCutAt = null;
       steer(stickAim);
@@ -1441,9 +1395,6 @@ export function setupMine3d(h: Mine3dHooks) {
       const r = run;
       if (!active || !r) return;
       clockS = t;
-      // The blow first, the stick's goal right behind it: the walk goes on in the same frame.
-      if (press?.kind === 'enemy') foeHold.step(r, performance.now());
-      holdAttack(r);
       steerer.update(performance.now());
       // The run's clock takes the REAL elapsed time (the frame dt is capped for the looks by game/frameClock.ts frameDt, 0.1 s, which
       // would slow the run below 10 fps); a long gap (a hidden tab) is cut to RUN_GAP_MAX_MS.
@@ -1474,12 +1425,6 @@ export function setupMine3d(h: Mine3dHooks) {
         me.c.walk([me.c.pos, { ...disp }]);
       }
       me.update(dt, t);
-      // Q9: the roll's squash-and-stretch dash (the position comes from the rule's ticks).
-      if (rollAt >= 0) {
-        const k = (t - rollAt) / ROLL_ANIM_S;
-        rollSquash(me.c.root, k);
-        if (k >= 1) rollAt = -1;
-      }
       const ax = disp.x / U;
       const az = disp.y / U;
       const lightPx = digLightPxOf(r.player.skill);
@@ -1490,7 +1435,9 @@ export function setupMine3d(h: Mine3dHooks) {
       const hint = ladderHintAfterGuardian(r); // a cave floor: the ladder hint; an old dig run: the portal hint
       map.setView(rig.camera.quaternion);
       map.update(dt, t, { x: ax, z: az }, hint?.near ?? 0);
-      mobs.update(dt, t, r, fog.lit, { x: ax, z: az }, { pos: (id) => mobTrails.at(id, rt), frozen: t < hitStopUntil });
+      mobs.update(dt, t, r, fog.lit, { x: ax, z: az }, { pos: (id) => mobTrails.at(id, rt) });
+      bugs.update(dt, t, r, fog.lit, { x: ax, z: az });
+      rustle(r, t);
       // TWO THUMBS: the ladder waits for ACTION 'Down' (the rule's manualExit follows the scheme), the facing, the ACTION word, the ring.
       const thumbsOn = h.thumbs?.() ?? false;
       if (!halted && r.status === 'active' && r.dig && exitModeSent !== thumbsOn) {
@@ -1499,15 +1446,12 @@ export function setupMine3d(h: Mine3dHooks) {
       }
       aim.track(disp, steerer.dir ?? (stickAim ? aimDir : null));
       const live = thumbsOn && r.status === 'active';
-      const meaning = live ? actionLabel(r, !armed() && aheadDig(r, shown, r.player, aim.facing) !== null) : null;
-      // M2: the disc shows what it does: the pickaxe, or the sword while an enemy is in reach.
-      fight.meaning(meaning ?? (armed() || enemyInReach(r) ? 'attack' : 'dig'));
+      const meaning = live ? actionLabel(r, !netted() && aheadDig(r, shown, r.player, aim.facing) !== null) : null;
+      fight.meaning(meaning && meaning !== 'none' && meaning !== 'dig' ? meaning : netted() ? 'catch' : 'dig');
       const atLadder = meaning === 'down' || meaning === 'exit';
       if (atLadder && !downSaid) toast(meaning === 'exit' ? 'Tap Exit to choose whether to leave with your bag.' : cartBanksHere(r) ? 'The ladder: tap Down to climb deeper. Your bag rides up in the ore cart.' : shaftOffers(r) ? 'The ladder: tap Down to pick a shaft.' : 'The ladder: tap Down to climb deeper.');
       downSaid = atLadder;
-      const tgt = live ? aim.ringTarget(r, r.timeMs + r.carryMs) : null;
-      const tp = tgt ? (mobTrails.at(tgt.id, rt) ?? tgt) : null;
-      ring.show(tp ? { x: tp.x / U, z: tp.y / U } : null, t, prefersReducedMotion());
+      ring.show(r.status === 'active' ? bugs.mark(r, BUG_BUTTON_PX) : null, t, prefersReducedMotion());
       // The lantern hangs a little toward the camera, so the avatar's face and the blocks in front are lit (not only the top of its head).
       lantern.position.set(ax + g.x * 0.7, 2.3, az + g.z * 0.7);
       lantern.distance = (lightPx / U) * 1.35;

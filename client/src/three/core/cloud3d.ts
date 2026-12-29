@@ -11,7 +11,7 @@ import type { SaveStorage } from '../../api/saveStorage.ts';
 import { SAVE_PROMPT_LINES, SAVE_PROMPT_RECORD_KEY, guestFlags, parseSavePromptRecord, saveKey, savePromptDue, savePromptFacts, savePromptShown, type SavePromptReason } from '@pixel-hotel/shared';
 import { guestCardOpen, showAgeLine, showSavePrompt } from '../../ui/accountGuestPrompt.ts';
 import { createAccountPanel } from '../../ui/accountPanel.ts';
-import { accountMessage, cloudNotSavingText } from '../../ui/accountText.ts';
+import { NOT_STORED_TEXT, accountMessage, cloudNotSavingText } from '../../ui/accountText.ts';
 import { askUpgrade } from '../../ui/accountUpgradeSheet.ts';
 import { DELETE_TEXT, GUEST_DELETE_TEXT, PRIVACY_URL } from '../../ui/deleteAccountFlow.ts';
 import { askDeleteAccount } from '../../ui/deleteAccountSheet.ts';
@@ -124,7 +124,9 @@ export interface Cloud3dUi {
   addToMenu(icon: HudIcon, label: string, tip: string, on: () => void): HTMLElement;
   importSave(text: string): { ok: boolean; message?: string };
   /** Writes the running game to the device now (LocalGameAPI.save). */
-  saveNow(): void;
+  saveNow(): boolean | void;
+  /** Writes the changes that still wait; false = they are not on the device. */
+  storeNow?(): boolean;
   /** The one Menu: Settings > Account gets 'Delete account' (only while signed in). */
   menu: Pick<GameMenu, 'addSetting' | 'close'>;
   /** O1: the savedAt of the save the game was opened from (LocalGameAPI.openedSavedAt); null = a new game. */
@@ -148,24 +150,25 @@ const LAST_SYNC_AGAIN_MS = 2_200;
  * synced. Refused (storage full) = nothing changed, and the next push still sees the cloud as newer.
  */
 export function loadCloudText(text: string, h: Pick<Cloud3dUi, 'importSave' | 'saveNow'>, d: Pick<Cloud3dDeps, 'storage' | 'toast'>, cloud: Pick<CloudSave, 'markLoaded'>, reload: () => void = () => window.location.reload()): void {
-  h.saveNow();
+  // Not on the device = the kept game would miss the last changes: nothing is replaced.
+  if (h.saveNow() === false) return d.toast(NOT_STORED_TEXT);
   const r = replaceKeeping(d.storage, text, h.importSave);
   if (!r.ok) return d.toast(r.message);
   cloud.markLoaded(text);
-  h.saveNow(); // stamped after the sync time, so it is this device's newer play
+  h.saveNow(); // stamped after the sync time, so it is this device's newer play (refused = the loaded save itself opens, which is in sync)
   reload();
 }
 
 /** The last changes go up before a log out. False = they could not (too slow, no network, a choice still open). */
-export async function lastSync(cloud: Pick<CloudSave, 'pushIfAhead'>, saveNow: () => void, text: () => string | null, wait: (ms: number) => Promise<void>): Promise<boolean> {
-  saveNow();
+export async function lastSync(cloud: Pick<CloudSave, 'pushIfAhead'>, saveNow: () => boolean | void, text: () => string | null, wait: (ms: number) => Promise<void>): Promise<boolean> {
+  const stored = saveNow() !== false; // not on the device = the push below lacks the last changes
   const send = async (): Promise<boolean> => {
     let r = await cloud.pushIfAhead(text());
     if (!r.ok && r.error === 'rate_limited') {
       await wait(LAST_SYNC_AGAIN_MS);
       r = await cloud.pushIfAhead(text());
     }
-    return r.ok && r.action !== 'behind';
+    return stored && r.ok && r.action !== 'behind';
   };
   return Promise.race([send(), wait(LAST_SYNC_MS).then(() => false)]);
 }
@@ -245,6 +248,7 @@ export function setupCloud3d(env: CloudEnv, d: Cloud3dDeps, h: Cloud3dUi): Cloud
       : undefined,
     cloud: c.cloud,
     localSaveText: () => d.storage.get(saveKey()),
+    ...(h.storeNow ? { storeNow: h.storeNow } : {}),
     importCloudSave: (text) => loadCloudText(text, h, d, c.cloud),
     keepLocal: () => h.saveNow(),
     cloudTooNew: () => offerReload(h.ui),

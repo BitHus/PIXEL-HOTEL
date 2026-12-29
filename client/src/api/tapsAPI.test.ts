@@ -1,7 +1,7 @@
 // Taps through the GameAPI (step T1): loading, the pour step in the serving chain, an empty tap, the menu, a save.
 
 import { describe, expect, it } from 'vitest';
-import { POUR_FULL_MS, pourTip, TAP_CAP, applyChange, createNewPlayer, OPENING_BEFORE_22DEC, saveKey, toSaveText, type GameState, type Rng, type TavernClientEvent } from '@pixel-hotel/shared';
+import { POUR_FULL_MS, pourTip, supplyHint, TAP_CAP, applyChange, createNewPlayer, OPENING_BEFORE_22DEC, saveKey, toSaveText, type GameState, type Rng, type TavernClientEvent } from '@pixel-hotel/shared';
 import { ledgerMaterials } from '../../../shared/src/testState.ts';
 import { withStartTap } from '../../../shared/src/tavernTest.ts';
 import { LocalGameAPI } from './localGameAPI.ts';
@@ -53,6 +53,18 @@ async function openTavern(seed = 7, storage = storageWith({}), start = 1_000_000
 }
 
 describe('taps through the GameAPI (step T1)', () => {
+  it('keeps the last mug available for supply hints after pouring the first order', async () => {
+    const { api, events, until, firstOrder, tavern } = await openTavern();
+    const guest = await firstOrder();
+    api.state.tavern.taps[0]!.mugs = 2;
+    await api.serveGuest(guest.id);
+    expect(await until(() => events.some(({ e }) => e.t === 'pour_ready'))).toBe(true);
+    expect(await api.pourHeld(POUR_FULL_MS)).toBe(true);
+    const view = await tavern();
+    expect(view.taps[0]?.mugs).toBe(1);
+    expect(supplyHint({ tavern: view, materials: {}, landOpen: true })).toBeNull();
+  });
+
   it('the hands-on pour (G2): walk to the taps and wait, hold to pour, the tap drops by one, the guest is tapped, the mug is carried; a perfect pour tips', async () => {
     const { api, events, until, mugs, firstOrder, stand } = await openTavern();
     expect(await mugs()).toBe(7);

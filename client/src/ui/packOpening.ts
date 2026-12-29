@@ -73,7 +73,7 @@ export function createPackFlow(d: PackFlowDeps): { open(pack: PackType): Promise
         detail: pack.pool === 'seeds'
           ? `${pack.rolls} random block seeds. Repeats stack in your bag. See the card for odds.`
           : pack.pool === 'blocks' ? `${pack.rolls} random blocks. Repeats stack in your bag. See the card for odds.`
-          : `Gives ${pack.rolls} things. The odds are on the card. Duplicates are possible: extra clothes are kept as spares.`,
+          : `${pack.rolls} random items. See the card for odds. Duplicate clothing becomes spares.`,
         price: pack.gemPrice,
         image: packCoverUrl(pack.id) ?? pixelIconUrl('packs'),
         cls: 'buy-sheet buy-sheet-pack',

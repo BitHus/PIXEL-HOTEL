@@ -71,7 +71,8 @@ export function createSession(db: Db, accountId: number, ipHash: string, session
     db.prepare(
       'DELETE FROM sessions WHERE account_id = ? AND token_hash NOT IN (SELECT token_hash FROM sessions WHERE account_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?)',
     ).run(accountId, accountId, SESSIONS_PER_ACCOUNT_MAX);
-    db.prepare('UPDATE accounts SET last_login = ? WHERE id = ?').run(now, accountId);
+    // Always later than the sign in before it, also within one millisecond or after the clock was set back: onlySession counts on it (783).
+    db.prepare('UPDATE accounts SET last_login = max(?, coalesce(last_login + 1, ?)) WHERE id = ?').run(now, now, accountId);
   })();
   return token;
 }
@@ -79,6 +80,14 @@ export function createSession(db: Db, accountId: number, ipHash: string, session
 /** The account of a bearer token; a valid session is renewed (sliding window). */
 /** How often accounts.last_seen is written (the guest cleanup counts days, so an hour is fine and saves a write per request). */
 export const LAST_SEEN_STEP_MS = 3_600_000;
+
+/**
+ * The session made at registration is the only sign in this account EVER had: no other device can have written its save. Counting the
+ * sessions that are left says nothing, a device that saved and signed out is gone from there (772); last_login moves with every later sign in (createSession).
+ */
+export function onlySession(db: Db, accountId: number): boolean {
+  return db.prepare('SELECT 1 FROM sessions s JOIN accounts a ON a.id = s.account_id WHERE a.id = ? AND s.created_at = a.created_at AND a.last_login = a.created_at AND (SELECT count(*) FROM sessions WHERE account_id = a.id) = 1').get(accountId) !== undefined;
+}
 
 export function authenticate(db: Db, token: string | null, sessionDays: number, now: number): { accountId: number; username: string; guest: boolean } | null {
   if (!token || token.length > 200) return null;

@@ -682,10 +682,8 @@ export class MineMap3d {
       this.q.setFromAxisAngle(UP, cellHash(b.id, 40) * Math.PI * 2);
       this.m.compose(this.v.set(b.x, -0.05 - (1 - up) * (h + 0.1), b.z), this.q, this.s.set(b.w, h, b.w));
       this.mass.setMatrixAt(k, this.m);
-      // Two stones in broad patches, warm brown and cool slate, each boulder a little its own.
-      const warm = cellHash((Math.floor(b.z / 5) + 40) * 200 + Math.floor(b.x / 5) + 40, 46) > 0.5;
-      const light = 0.76 + cellHash(b.id, 41) * 0.45;
-      this.mass.setColorAt(k++, this.tint.setRGB(warm ? 1.2 : 0.8, warm ? 1.02 : 0.93, warm ? 0.84 : 1.12).multiplyScalar(light));
+      // THE CALM RING (29 Dec): one stone, a step darker than the cave wall, hardly a difference from boulder to boulder.
+      this.mass.setColorAt(k++, this.tint.setRGB(0.86, 0.92, 1.04).multiplyScalar(0.66 + cellHash(b.id, 41) * 0.08));
     });
     let lamps = 0;
     const counts = PROP_KINDS.map(() => 0);

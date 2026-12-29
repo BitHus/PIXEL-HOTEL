@@ -25,7 +25,7 @@ export const SEED_HINT = { key: 'seed', text: 'Tap a soil cell or a block to pla
 
 /** RUN 5: the Book's Splice tab says how the first splice is found (shown while none is found yet). */
 export const SPLICE_BOOK_HINT =
-  'Plant a seed. While the plant is young, select another seed and tap the plant. Splicing uses both seeds. Punch when ripe. Block splices give blocks and sometimes a seed.';
+  'Plant a seed. Tap the sprout with a different seed. Some pairs cannot mix. A splice uses both seeds. Punch when ripe for a new seed or blocks, sometimes a seed too.';
 
 /** In reach of a thing (world px between the avatar and its anchor). */
 export const HINT_REACH_PX = 96;

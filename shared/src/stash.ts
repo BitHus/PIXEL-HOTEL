@@ -55,9 +55,9 @@ export function platesInStash(stash: readonly StashSlot[], dish: string): number
   return stash.reduce((n, s) => n + (s.dish === dish ? s.plates : 0), 0);
 }
 
-/** What a new order of this dish can still count on: the plates in the stash minus the open orders (not below 0). */
-export function stashStockFor(tavern: Pick<TavernState, 'stash' | 'guests'>, dish: string, guests: readonly Guest[] = tavern.guests): number {
-  return Math.max(0, platesInStash(tavern.stash, dish) - spokenFor(guests, dish));
+/** Plates in the stash minus orders still to pick up. */
+export function stashStockFor(tavern: Pick<TavernState, 'stash' | 'guests' | 'tray' | 'trip'>, dish: string, guests: readonly Guest[] = tavern.guests): number {
+  return Math.max(0, platesInStash(tavern.stash, dish) - spokenFor(guests, dish, tavern));
 }
 
 export function setStashSlot(stash: readonly StashSlot[], next: StashSlot): StashSlot[] {

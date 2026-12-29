@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { SAVE_PROMPT_RECORD_KEY, saveKey } from '@pixel-hotel/shared';
 import { backBeforeCloud, hasBeforeCloud } from '../../api/beforeCloud.ts';
-import { CLOUD_DEVICE_KEY, CLOUD_LASTSYNC_KEY, CLOUD_OWNER_KEY, CLOUD_SESSION_KEY, type PushResult } from '../../api/cloudSave.ts';
+import { CLOUD_DEVICE_KEY, CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_OWNER_KEY, CLOUD_SESSION_KEY, type PushResult } from '../../api/cloudSave.ts';
 import { LocalGameAPI } from '../../api/localGameAPI.ts';
+import { NOT_STORED_TEXT, syncedText } from '../../ui/accountText.ts';
 import { memoryStorage } from '../../api/saveStorage.ts';
 import { cloudConfig2d } from '../../game/cloudFlag2d.ts';
 import { LAST_SYNC_MS, lastSync, loadCloudText, quietGuest, savePromptNow, wireCloud3d } from './cloud3d.ts';
@@ -20,7 +21,9 @@ function setup(answers: Record<string, { status: number; body?: unknown }>) {
     calls.push(key);
     const a = answers[key];
     if (!a) throw new TypeError('offline');
-    return new Response(JSON.stringify(a.body ?? {}), { status: a.status });
+    const stored = key === 'PUT /api/save' && a.status === 200
+      ? { savedAt: JSON.parse(String(init?.body)).savedAt, proof: 'tester.fresh' } : {};
+    return new Response(JSON.stringify(a.body ?? stored), { status: a.status });
   }) as unknown as typeof fetch;
   const timers: (() => void)[] = [];
   const toast = vi.fn();
@@ -53,8 +56,7 @@ describe('3D cloud save wiring', () => {
     s.storage.set(saveKey(), file(20));
     expect(s.timers).toHaveLength(1);
     s.timers[0]!();
-    await new Promise((r) => setTimeout(r, 0));
-    expect(s.calls).toContain('PUT /api/save');
+    await vi.waitFor(() => expect(s.calls).toContain('PUT /api/save'));
   });
 
   it('too_new says Server updating once (TEXT TRIM 15 Dec: shorter toast) and retries later', async () => {
@@ -124,6 +126,22 @@ describe('L8 guests on the 3D page', () => {
     expect(await quietGuest(s.c)).toBe('no'); // already a guest
   });
 
+  it('an existing offline guest retries on reconnect without opening a panel', async () => {
+    const answers: Record<string, { status: number; body: unknown }> = {};
+    const s = guestSetup(GUEST, answers);
+    s.storage.set(CLOUD_SESSION_KEY, JSON.stringify({ token: 'G', guest: true, username: '' }));
+    s.storage.set(CLOUD_LASTSYNC_USER_KEY, '(guest)');
+    s.storage.set(CLOUD_LASTSYNC_KEY, '100');
+    s.storage.set(saveKey(), file(200));
+    await s.c.auto.flush();
+    expect(s.calls).toEqual(['GET /api/save/meta']);
+    answers['GET /api/save/meta'] = { status: 200, body: { savedAt: 100, proof: 'guest.first' } };
+    answers['PUT /api/save'] = { status: 200, body: { savedAt: 200, proof: 'guest.next' } };
+    s.timers[s.timers.length - 1]!();
+    await vi.waitFor(() => expect(s.c.cloud.lastSyncedAt()).toBe(200));
+    expect(s.calls).toEqual(['GET /api/save/meta', 'GET /api/save/meta', 'PUT /api/save']);
+  });
+
   it('a server that is away or full is a quiet failure; switched off on the device = not tried', async () => {
     const s = guestSetup({ ...GUEST, VITE_GUEST_AGE_AT_START: '0' }, {});
     expect(await quietGuest(s.c)).toBe('failed');
@@ -190,6 +208,13 @@ describe('27 DEC: loading a cloud save, and logging out', () => {
     loadCloudText(at(9, 'cloud'), { saveNow: () => {}, importSave: () => (loads++, { ok: true }) }, { storage: full, toast: () => {} }, { markLoaded: () => loads++ }, () => loads++);
     expect(loads).toBe(0);
   });
+  it('746: the last changes cannot be written = the cloud save is not loaded over them', () => {
+    const storage = memoryStorage({ [saveKey()]: at(1, 'here') });
+    const said: string[] = [];
+    let loads = 0;
+    loadCloudText(at(9, 'cloud'), { saveNow: () => false, importSave: () => (loads++, { ok: true }) }, { storage, toast: (t) => said.push(t) }, { markLoaded: () => loads++ }, () => loads++);
+    expect([loads, said, storage.get(saveKey())]).toEqual([0, [NOT_STORED_TEXT], at(1, 'here')]);
+  });
   it('a real game: a save that cannot be written is refused and the game stays', () => {
     const storage = memoryStorage();
     const { api } = LocalGameAPI.open(storage, () => 1000);
@@ -212,5 +237,20 @@ describe('27 DEC: loading a cloud save, and logging out', () => {
     expect(await lastSync(push({ ok: false, error: 'rate_limited' }, { ok: true, action: 'uploaded' }), () => {}, () => 'x', (ms) => (ms < LAST_SYNC_MS ? now() : never()))).toBe(true);
     expect(await lastSync(push({ ok: true, action: 'behind' }), () => {}, () => 'x', never)).toBe(false);
     expect(await lastSync({ pushIfAhead: () => new Promise(() => {}) }, () => {}, () => 'x', now)).toBe(false);
+    expect(await lastSync(push({ ok: true, action: 'unchanged' }), () => false, () => 'x', never)).toBe(false); // 731: storage full
+  });
+  it('731: with full storage Sync now does not say that all is saved', () => {
+    const storage = memoryStorage();
+    const { api } = LocalGameAPI.open(storage, () => 1000);
+    api.confirmStarted();
+    api.save();
+    const storeNow = (): boolean => (api.flushSave(), !api.savePending);
+    expect(syncedText('unchanged', storeNow())).toBe('Already up to date.');
+    const set = storage.set;
+    storage.set = () => false;
+    api.setLayout(api.layout());
+    expect(syncedText('unchanged', storeNow())).toContain('Not everything is saved');
+    storage.set = set;
+    expect(syncedText('uploaded', storeNow())).toBe('Saved to the cloud.');
   });
 });

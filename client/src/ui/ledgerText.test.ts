@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { caskTier, ripenMinutes, type Cask, type Guest, type Room } from '@pixel-hotel/shared';
+import { caskTier, cellarPartyLine, getDrinkType, ripenMinutes, type Cask, type Guest, type Room } from '@pixel-hotel/shared';
 import { bedsLine, cellarLedger, ledgerTime, rowName, tasteLine, waitingLine } from './ledgerText.ts';
 
 const MIN = 60_000;
@@ -8,6 +8,18 @@ const cask = (slot: number, ageMin: number, now: number): Cask => ({ rackUid: 1,
 const now = 10_000 * MIN;
 
 describe('cellarLedger', () => {
+  it('announces group orders on an empty slate and compares the whole batch at both stages', () => {
+    expect(cellarLedger([], {}, now, null, []).party).toBe(cellarPartyLine(now));
+    const rows = cellarLedger([cask(0, 0, now), cask(1, m.vintage, now)], {}, now, null, []).rows;
+    expect(rows[1]!.value).toBe(`72 gems now · ${8 * getDrinkType('root_ale_aged').baseValue} aged`);
+    expect(rows[0]!.value).toBe(`${8 * getDrinkType('root_ale_vintage').baseValue} gems now`);
+  });
+  it('only reminds the cellar keeper of preferences of regulars they have met', () => {
+    const seen = { 'regular:hob_wicket': { count: 1, firstSeenAt: 0 } };
+    const rack = [cask(0, 0, now)];
+    expect(cellarLedger(rack, {}, now, null, []).rows[0]!.fan).toBe('');
+    expect(cellarLedger(rack, {}, now, null, [], undefined, [], [], seen).rows[0]!.fan).toBe('Hob likes it fresh');
+  });
   it('marks only batches outside the cellar for the upstairs route', () => {
     const here = cask(0, 0, now);
     const above = { ...here, rackUid: 2 };

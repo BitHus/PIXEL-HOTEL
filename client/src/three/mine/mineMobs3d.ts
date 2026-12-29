@@ -2,7 +2,7 @@
 // squash when hit, a poof when killed), the ground drops (OB-8 run.drops: a chunk of the item's colour on a rank ring, the pop arc from
 // shared popHeight, flying into the avatar on pickup) and the gem piles. Draws only: positions come from the run (shared/ rules).
 import * as THREE from 'three';
-import { beetleWaits, DUNGEON_BLOCK, ENEMY_MISS_RANGE, popHeight, windupProgressOf, type DungeonRun, type Enemy, type Rank, WORM_HIT_PX } from '@pixel-hotel/shared';
+import { beetleWaits, CAVE_GUARDIAN_EVERY, DUNGEON_BLOCK, ENEMY_MISS_RANGE, popHeight, windupProgressOf, type DungeonRun, type Enemy, type Rank, WORM_HIT_PX } from '@pixel-hotel/shared';
 import { disposeOwn } from '../core/disposeTree.ts';
 import { dropModel } from '../fx/dropShapes.ts';
 import { createMob, type MiteStone, type Mob } from '../mobs/createMob.ts';
@@ -18,6 +18,7 @@ import { audio3d } from '../audio/audio3d.ts';
 import { FLY_IN_S, flyCurve, followK, magnetLift } from '../fx/gemLook.ts';
 import { mineBandAt, type MineBandId } from './mineBand.ts';
 import { GUARDIAN_SCALE, GUARDIAN_TINTS, guardianId } from './mineGuardian.ts';
+import { loadToad, toadReady } from './toadSkin.ts';
 import { GemField, type GemSpot } from '../fx/gems3d.ts';
 
 const U = DUNGEON_BLOCK;
@@ -226,14 +227,25 @@ export class MineMobs3d {
     const k = Math.min(1, dtS * 12);
     const alive = new Set<number>();
     const gid = guardianId(run);
+    // The giant toad's file: on its own floor and the one before it, never earlier.
+    if (gid >= 0 || (run.floor + 1) % CAVE_GUARDIAN_EVERY === 0) void loadToad();
+    const toad = toadReady();
     let openMs = 0;
     const openAt = { x: 0, z: 0 };
     for (const e of run.enemies) {
       if (e.hp <= 0) continue;
       alive.add(e.id);
       let v = this.mobs.get(e.id);
+      if (v && e.id === gid && toad && v.mob?.kind !== 'giant_toad' && e.windupMs <= 0) {
+        // The skeleton only stood in: the toad's file is here.
+        this.group.remove(v.root);
+        v.mob?.dispose();
+        this.mobs.delete(e.id);
+        v = undefined;
+      }
       if (!v) {
-        const mob = BLOCKY_MOBS ? createMob(mobKindOf(e, true), { seed: e.id, stone: MITE_STONE[mineBandAt(run.floor).id] }) : undefined;
+        const asToad = e.id === gid && toad !== null;
+        const mob = BLOCKY_MOBS ? createMob(asToad ? 'giant_toad' : mobKindOf(e, true), { seed: e.id, stone: MITE_STONE[mineBandAt(run.floor).id] }, asToad ? toad : undefined) : undefined;
         const m = mob
           ? { root: mob.root, body: new THREE.Group() as THREE.Object3D, wings: [] as THREE.Object3D[], flashMat: new THREE.MeshStandardMaterial() }
           : e.kind === 'bat' ? batModel() : slimeModel();
@@ -306,7 +318,7 @@ export class MineMobs3d {
     }
   }
 
-  /** GP3-8: the cave guardian = the skeleton model larger, tinted by phase (a slow pulse from phase 2). */
+  /** GP3-8: the cave guardian = the giant toad (toadSkin.ts; a large skeleton until its file is in), tinted by phase (a slow pulse from phase 2). */
   private drawGuardian(v: MobView, phase: 1 | 2 | 3, t: number): void {
     v.root.scale.setScalar(GUARDIAN_SCALE);
     const tint = GUARDIAN_TINTS[phase];

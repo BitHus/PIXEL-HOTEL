@@ -4,6 +4,7 @@
 // Try next shows it; the player EARNS the gems and buys two chairs. The first guest to see it says so: SECOND_TABLE_RENOWN renown, once. No
 // gift, no gems. Player.seen holds the state (no SAVE bump). An older save (no Player.staged) or one past rank 0 never gets the goal. Pure.
 import { SECOND_TABLE_AFTER_SERVED, SECOND_TABLE_KEY, SECOND_TABLE_RENOWN } from './config/pace.ts';
+import { WAITING_BENCH_ID } from './config/tavernDeep.ts';
 import { catalogPrice } from './economy.ts';
 import { servedTotal } from './firstGuests.ts';
 import { getFurnitureType } from './furniture.ts';
@@ -41,7 +42,12 @@ export function chairsMissing(seen: SeenMap, items: readonly FurnitureItem[], se
   let full = 0;
   while (full < COMPANY_SEATS && seatedTables(items, seats, full + 1) > 0) full++;
   const missing = COMPANY_SEATS - full;
-  const inBag = items.filter((i) => i.roomId === null && getFurnitureType(i.typeId).sittable).length;
+  let inBag = 0;
+  for (const item of items) {
+    if (item.roomId !== null || item.typeId === WAITING_BENCH_ID) continue;
+    const type = getFurnitureType(item.typeId);
+    if (type.placeIn === 'shop' || type.placeIn === 'both') inBag += type.seats.filter(s => s.pose === 'sit').length;
+  }
   return { missing, buy: Math.max(0, missing - inBag) };
 }
 

@@ -75,7 +75,10 @@ export function startBrew(state: GameState, barrelUid: number, drink: string, at
   // EV3-1: an event recipe (drinks.json `event`) brews only while its event runs (the caller passes events/midwinter.ts recipeOpen).
   if (type.event !== undefined && !eventOpen) return null;
   const used: Partial<Record<MaterialId, number>> = {};
-  for (const [id, n] of Object.entries(type.inputs) as [MaterialId, number][]) used[id] = -n;
+  for (const [id, n] of Object.entries(type.inputs) as [MaterialId, number][]) {
+    if ((state.player.materials[id] ?? 0) < n) return null;
+    used[id] = -n;
+  }
   // Thrifty cook: a unit of the crops is kept with the skill's chance (only with an rng and the skill).
   const b = bonusesOf(state.player);
   const kept = rng ? inputsKept(type.inputs, b, rng) : {};

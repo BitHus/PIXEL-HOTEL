@@ -7,15 +7,15 @@ import { SQUARE_LINES } from './squareLife.ts';
 describe('the Common Seeds pack price line', () => {
   it('shows the pack price on the Common Seeds pack card', () => {
     const seeds = getPack(PRICE_LINE_PACK)!;
-    expect(samePriceLine(seeds)).toBe(`Same price for everyone today: ${seeds.gemPrice} gems`);
+    expect(samePriceLine(seeds)).toBe(`Same price for everyone · ${seeds.gemPrice} gems`);
   });
 
   it('follows the price in the pack data, not a number of its own', () => {
-    expect(samePriceLine({ id: 'basic_seeds', gemPrice: 999 })).toBe('Same price for everyone today: 999 gems');
+    expect(samePriceLine({ id: 'basic_seeds', gemPrice: 999 })).toBe('Same price for everyone · 999 gems');
   });
 
   it('uses the money word the client passes (the card says coins, FIXLIST tester 3 Dec evening #3)', () => {
-    expect(samePriceLine({ id: 'basic_seeds', gemPrice: 240 }, (n) => `${n} gems`)).toBe('Same price for everyone today: 240 gems');
+    expect(samePriceLine({ id: 'basic_seeds', gemPrice: 240 }, (n) => `${n} gems`)).toBe('Same price for everyone · 240 gems');
   });
 
   it('is shown on no other pack card', () => {

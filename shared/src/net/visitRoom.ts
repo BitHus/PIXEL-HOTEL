@@ -3,6 +3,8 @@
 // The server walks members on it, the visitor's client draws and walks on the SAME room, so both grids agree. Pure; unknown room
 // shapes give null, unknown furniture types, blocks and seeds are skipped (an old or newer save still shows what this build knows).
 import { isBlockId, type BlockCell } from '../blockTypes.ts';
+import { WALL_BAND } from '../config/world.ts';
+import { stairFacing } from '../stairs.ts';
 import { getFurnitureType, type FurnitureLookup } from '../furniture.ts';
 import { isSeedId } from '../materials.ts';
 import type { RoomLevel } from '../config/world.ts';
@@ -81,6 +83,13 @@ export function visitShowcases(view: RoomView, items: readonly FurnitureItem[]):
   return out;
 }
 
+/** Only the public hanging position, validated both on export and on receipt. */
+export function viewHanging(i: Pick<RoomViewItem, 'wallSide' | 'z'>): Pick<RoomViewItem, 'wallSide' | 'z'> {
+  const { wallSide, z } = i;
+  if (wallSide !== 'left' && wallSide !== 'right' && wallSide !== 'front') return {};
+  return { wallSide, z: typeof z === 'number' && z >= 0 && z <= WALL_BAND ? z : 0 };
+}
+
 export function roomFromView(view: RoomView, id = VISIT_ROOM_ID, lookup: FurnitureLookup = getFurnitureType): { room: Room; items: FurnitureItem[] } | null {
   const v = view.room;
   if (!LIVE_ROOM_KINDS.includes(v.kind)) return null;
@@ -93,7 +102,12 @@ export function roomFromView(view: RoomView, id = VISIT_ROOM_ID, lookup: Furnitu
   const size = createRoom(id, v.kind, level, 0, v.shape); // S2: the size of the shape, never what a save or view says
   const blocks: Record<string, BlockCell[]> = {};
   for (const [k, ids] of Object.entries(v.blocks ?? {})) {
-    const stack = ids.filter((b) => isBlockId(b)).map((b): BlockCell => ({ id: b as BlockCell['id'], hits: 0, hitAt: 0 }));
+    const stack: BlockCell[] = [];
+    for (const [level, id] of ids.entries()) {
+      if (!isBlockId(id)) continue;
+      const facing = stairFacing(v.blockFacings?.[k]?.[level]);
+      stack.push({ id, hits: 0, hitAt: 0, ...(facing ? { facing } : {}) });
+    }
     if (stack.length) blocks[k] = stack;
   }
   const plants: Record<string, Plant> = {};
@@ -114,6 +128,7 @@ export function roomFromView(view: RoomView, id = VISIT_ROOM_ID, lookup: Furnitu
     if (!known(i.typeId) || uids.has(i.uid)) continue;
     uids.add(i.uid);
     const item: FurnitureItem = { uid: i.uid, typeId: i.typeId, ownerId: 0, roomId: id, x: i.x, y: i.y, facing: i.facing, onItemUid: i.onItemUid };
+    Object.assign(item, viewHanging(i));
     if (i.on === false) item.on = false;
     const shown = viewShown(i);
     if (shown) item.shown = shown;

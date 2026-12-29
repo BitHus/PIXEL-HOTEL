@@ -8,7 +8,7 @@ export type Ramp4 = readonly [PaletteName, PaletteName, PaletteName, PaletteName
 export type Dye = readonly [PaletteName, PaletteName, PaletteName?];
 
 /** A held item drawn in the right hand (the tray is the own avatar's, see ownAvatar.ts). */
-export const HELD_IDS = ['mug', 'plate', 'lute', 'pickaxe', 'axe', 'shovel', 'rod', 'sword', 'lantern', 'broom', 'ladle', 'can', 'helmet', 'knitting', 'bucket', 'bucket_full', 'fight_sword', 'fight_sword_copper', 'fight_sword_iron', 'fight_sword_mithril', 'pickaxe_copper', 'pickaxe_iron', 'pickaxe_steel', 'rod_copper', 'rod_mithril', 'axe_copper', 'axe_iron', 'axe_steel', 'shovel_copper', 'shovel_steel', 'pickaxe_lite', 'axe_lite', 'rod_lite', 'ladle_lite', 'lantern_lite', 'hammer',
+export const HELD_IDS = ['mug', 'plate', 'lute', 'pickaxe', 'axe', 'shovel', 'rod', 'sword', 'lantern', 'broom', 'ladle', 'can', 'helmet', 'knitting', 'bucket', 'bucket_full', 'fight_sword', 'fight_sword_copper', 'fight_sword_iron', 'fight_sword_mithril', 'pickaxe_copper', 'pickaxe_iron', 'pickaxe_steel', 'rod_copper', 'rod_mithril', 'axe_copper', 'axe_iron', 'axe_steel', 'shovel_copper', 'shovel_steel', 'pickaxe_lite', 'axe_lite', 'rod_lite', 'ladle_lite', 'lantern_lite', 'hammer', 'net',
   // WEAPONS IN THE HAND: 'fight_' + the id in shared/data/weapons.json (fx/weaponParts.ts)
   'fight_tavern_sword', 'fight_woodland_axe', 'fight_oak_cudgel', 'fight_boar_spear', 'fight_harbour_cutlass', 'fight_bearded_axe', 'fight_flanged_mace', 'fight_winged_spear', 'fight_thorn_mace', 'fight_gravemoon_axe'] as const;
 export type HeldId = (typeof HELD_IDS)[number];

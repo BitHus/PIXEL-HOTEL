@@ -1,3 +1,4 @@
+import { thumbHint } from '../core/thumbs.ts';
 // SETTINGS ROWS (3D, split out of main.ts, NOTES MAIN SPLIT): the main page's own rows in Menu > Settings. addMenuExtras3d: the late rows (sound, debug stats, save file, cave debug). Called once, at the place in
 // the wiring where they used to be added, so every group keeps its row order (Effects: Effects; Controls: Welcome back card, Quick break,
 // Controls, Move with; Debug: World mode, before the start-bar rows). Device prefs only (api/prefs.ts, storage), no game rules.
@@ -12,6 +13,7 @@ import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { autoCarryOn } from '../tavern/serveLoop.ts';
 import { cameraSnap, setCameraSnap } from '../core/cameraPrefs.ts';
+import { calmControls, loadCalmControls, toggleCalmControls } from '../core/calmControls.ts';
 import { watchContextLoss3d } from '../core/contextLoss3d.ts';
 import { canVibrate, setVibrationOn, vibrationOn } from '../core/haptics3d.ts';
 import { type DebugStats3d, setupDebugStats3d } from '../core/debugStats3d.ts';
@@ -59,6 +61,13 @@ export function addSettingsRows3d(h: SettingsRows3dHooks): { quickBreak(): boole
     menu.close();
     h.stuck();
   }, 'Puts you back at the entrance of this place. You lose nothing', 'Controls');
+  loadCalmControls(storage);
+  menu.addSetting(
+    () => `Calm controls: ${calmControls() ? 'on' : 'off'}`,
+    () => toggleCalmControls(storage),
+    'More time to tap and hook a fish. Catch cards stay until you choose, tap outside or walk away.',
+    'Controls',
+  );
   // AF2 particle kit: Settings > Effects: Full (PC default) / Light (phone default); main.ts set the stored level when it made the pool.
   let effects: EffectsLevel = readEffects();
   menu.addSetting(() => `Effects: ${effects === 'full' ? 'Full' : 'Light'}`, () => {
@@ -183,7 +192,8 @@ export function addSettingsRows3d(h: SettingsRows3dHooks): { quickBreak(): boole
 /** TWO THUMBS rows: Move with: Thumbs / Tap only, Left-handed. */
 function addThumbsRows(h: SettingsRows3dHooks): void {
   const { menu, storage, modes } = h;
-  menu.addSetting(
+  const help = () => thumbHint(modes.leftHand) + ' In runs, floor taps never walk. Tap only: tap the floor to walk.';
+  const move = menu.addSetting(
     () => `Move with: ${thumbsChoice(modes.chosen) === 'tap' ? 'Tap only' : 'Thumbs'}`,
     () => {
       modes.chosen = thumbsChoice(modes.chosen) === 'tap' ? null : 'tap';
@@ -192,13 +202,15 @@ function addThumbsRows(h: SettingsRows3dHooks): void {
       h.thumbsChanged?.();
       window.dispatchEvent(new Event('resize')); // the guide card re-reads the mode
     },
-    'Thumbs: on a phone the left thumb moves (a stick where it lands), the right thumb taps or holds things; in runs a floor tap never walks. Tap only: tap the floor to walk, no stick',
+    help(),
     'Controls',
   );
   menu.addSetting(
     () => `Left-handed: ${modes.leftHand ? 'On' : 'Off'}`,
     () => {
       modes.leftHand = !modes.leftHand;
+      const hint = move.querySelector('.gm3d-opt-hint');
+      if (hint) hint.textContent = help();
       savePrefs(storage, { ...loadPrefs(storage), leftHand: modes.leftHand });
       h.releaseStick();
       h.thumbsChanged?.();

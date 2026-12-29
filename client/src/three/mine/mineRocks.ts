@@ -326,6 +326,14 @@ export function oreParts(kind: MineBlockId | string, size: RockSize, state: Node
   return [...body, cracks(body, [line(SHORT_CRACK)], false, on), cracks(body, [line(SHORT_CRACK)], true, on)];
 }
 
+/** The dark cracks of a hurt node over a body of plain triangles (sheet pixels), front and back (the owner's models, oreNets.ts). */
+export function cracksOver(tris: readonly (readonly [P3, P3, P3])[], high: number): RockPart[] {
+  const body: RockPart[] = [{ tris: tris as Tri[], shade: [], tone: 'rock', glow: false }];
+  const h = high / 122;
+  const line: Line = SHORT_CRACK.map(([x, y, w]) => [x * h, y * h, w * Math.max(0.8, h)] as P3);
+  return [cracks(body, [line]), cracks(body, [line], true)];
+}
+
 /** One crumb of ore that lies on the floor. */
 export const oreCrumb = (): RockPart[] => build([ch(0, 8, 0, 15, 11, 13, 321, { few: true, tone: 'ore', glow: true })]);
 

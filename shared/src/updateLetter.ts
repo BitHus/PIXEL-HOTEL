@@ -1,7 +1,10 @@
 // UPDATE LETTER (owner 3 Dec): when shared/data/updateLetters.json has a letter newer than the one this device last read, the 3D game
 // shows it once. Pure helpers only; the storage of the last-read id and the card live on the client (three/game/updateLetter3d.ts).
 import data from '../data/updateLetters.json';
-import { NEW_SAVE_LETTER_QUIET_MS } from './config.ts';
+import { midwinterWindow, NEW_SAVE_LETTER_QUIET_MS } from './config.ts';
+import { midwinterOpen, midwinterYear } from './events/midwinter.ts';
+import { canSpendMidwinterTickets, midwinterStallView } from './events/midwinterTickets.ts';
+import type { GameState } from './gameState.ts';
 
 export type LetterSeal = 'ale' | 'leaf' | 'star' | 'anvil';
 export type LetterDoodle = 'mug' | 'leaf' | 'star' | 'anvil';
@@ -14,8 +17,35 @@ export interface UpdateLetter {
   doodle: LetterDoodle;
   /** 3 to 6 short player-facing lines. */
   lines: readonly string[];
+  /** Current guidance shown separately from the original letter. */
+  notice?: 'bell' | 'midwinter';
+  note?: string;
   /** The writer's funny postscript (optional). */
   ps?: string;
+}
+
+interface LetterContext {
+  state: GameState;
+  at: number;
+}
+
+function through(endMs: number): string {
+  return new Date(endMs - 1).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) + ' (UTC)';
+}
+
+const notices = {
+  bell: () => 'From Renown rank 1, tap the register → Menu → More → Ring the bell. Closing or leaving ends the night. Ring again 20 minutes after the start.',
+  midwinter: (current?: LetterContext) => {
+    if (!current) return '';
+    const { state, at } = current;
+    if (midwinterOpen(at)) return `Midwinter runs through ${through(midwinterWindow(midwinterYear(at)).endMs)}.`;
+    const stall = midwinterStallView(state, at);
+    return stall.leftover && canSpendMidwinterTickets(stall) ? `Spend your Midwinter tickets at Wren’s stall through ${through(stall.endMs)}.` : '';
+  },
+};
+
+export function letterNote(l: UpdateLetter, current?: LetterContext): string {
+  return [l.notice && notices[l.notice]?.(current), l.note].filter(Boolean).join(' ');
 }
 
 export const UPDATE_LETTERS: readonly UpdateLetter[] = (data as { letters: UpdateLetter[] }).letters;
@@ -82,7 +112,8 @@ export function checkLetters(letters: readonly UpdateLetter[]): string[] {
     if (prev && prev.id <= l.id) bad.push(`${l.id}: not newest first`);
     if (l.lines.length < 3 || l.lines.length > 6) bad.push(`${l.id}: needs 3 to 6 lines`);
     if (l.title.trim() === '') bad.push(`${l.id}: empty title`);
-    for (const t of [...l.lines, l.ps ?? '']) {
+    if (l.notice && !(l.notice in notices)) bad.push(`${l.id}: unknown notice`);
+    for (const t of [...l.lines, l.ps ?? '', letterNote(l)]) {
       if (/\bSAVE\b|\bflag\b|\bGameAPI\b/i.test(t)) bad.push(`${l.id}: internal wording in "${t}"`);
       // LF1: retired features (owner 3 Dec L8: no multi-block tools) must not be promised in a letter.
       if (/whole row|several blocks at once/i.test(t)) bad.push(`${l.id}: retired feature in "${t}"`);

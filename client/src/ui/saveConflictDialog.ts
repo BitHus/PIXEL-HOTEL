@@ -109,7 +109,15 @@ export async function askReload(parent: HTMLElement): Promise<boolean> {
 
 export function askSaveConflict(parent: HTMLElement, localAt: number, remote: number | null, details?: ConflictDetails): Promise<ConflictChoice> {
   if (details?.owner !== undefined) return askOtherOwner(parent, localAt, remote, details, details.owner);
-  const remoteAt = remote ?? 0;
+  if (remote === null) return modal(parent, (box, finish) => {
+    const later = textButton('Decide later', () => finish(null));
+    const buttons = el('div', 'confirm-buttons conflict-buttons');
+    buttons.append(later, textButton('Save this game online', () => finish('local')));
+    box.append(el('h2', 'panel-title plate', 'No cloud save found'),
+      el('p', 'panel-note', 'This account has no cloud save. Save the game on this device to this account?'), buttons);
+    return later;
+  });
+  const remoteAt = remote;
   return modal(parent, (box, finish) => {
     const newest = newestSide(localAt, remoteAt);
     const now = details?.now ?? null;

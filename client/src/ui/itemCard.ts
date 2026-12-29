@@ -286,7 +286,7 @@ function roofPlanner(id: MaterialId, stock: (id: MaterialId) => number): HTMLEle
     draw();
     fold.scrollIntoView({ block: 'start' });
   });
-  fold.append(el('summary', '', 'Plan a gable roof · Your Land'), el('div', 'roof-width', 'Width · Include overhang in both sizes'),
+  fold.append(el('summary', '', 'Plan a gable roof · Your land'), el('div', 'roof-width', 'Width · Include overhang in both sizes'),
     sizes, label, preview, el('div', 'border-note', 'Rise one block per row toward the peak.'));
   return fold;
 }

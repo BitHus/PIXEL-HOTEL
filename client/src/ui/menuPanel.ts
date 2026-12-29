@@ -73,7 +73,7 @@ export function createMenuPanel(parent: HTMLElement, hooks: MenuHooks): MenuPane
   let chips: readonly OrderChip[] = [];
   const mark = tabBar(
     shell.tabs,
-    [['serve', 'food', 'Serve'], ['menu', 'journal', 'Menu']] as const,
+    [['serve', 'food', 'Serve', 'tankard'], ['menu', 'journal', 'Menu', 'menu_board']] as const,
     (t) => {
       // The till can reopen on Menu after a recipe trip. Re-selecting that tab
       // should leave the player at the open Regulars list, not jump to the taps.
@@ -156,7 +156,7 @@ export function createMenuPanel(parent: HTMLElement, hooks: MenuHooks): MenuPane
     const detail = el('div', 'menu-detail');
     detail.append(
       ...(isDrinkId(r.id) ? [mugGauge(Math.min(r.stock, TAP_CAP))] : []),
-      el('div', 'catalog-sub', r.stock === 0 ? (isDrinkId(r.id) ? 'Not on a tap: load it to serve it.' : 'Out of stock: it is off the menu until you have more.') : `Worth ${r.baseValue} ${moneyWords()}.${isDrinkId(r.id) ? ` ${r.stock} on tap.` : ''}`),
+      el('div', 'catalog-sub', r.stock === 0 ? (isDrinkId(r.id) ? 'Load this drink onto a tap.' : 'Out of stock. Restock to serve again.') : `Worth ${r.baseValue} ${moneyWords()}.${isDrinkId(r.id) ? ` ${r.stock} on tap.` : ''}`),
       el('div', 'catalog-sub', last.length > 0 ? `Guests paid: ${last.join(', ')}` : 'Nobody paid for it yet.'),
     );
     return [row, detail];
@@ -171,7 +171,7 @@ export function createMenuPanel(parent: HTMLElement, hooks: MenuHooks): MenuPane
       list.replaceChildren(
         ...(open.length > 0
           ? open.map(serveRow)
-          : [el('div', 'panel-info', 'No orders right now. Guests sit down and order after a moment; you can also tap a guest or the bubble above them.')]),
+          : [el('div', 'panel-info', 'No orders yet. Tap a seated guest to check their order.')]),
       );
       return;
     }

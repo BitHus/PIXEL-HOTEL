@@ -1,7 +1,7 @@
 // THE FROG'S TALKS (STORY 23 DEC, vault 'Verhaal met de kikker'): plays one talk of his story, line by line, on the guide card (guideCard3d.ts
 // setTalk). Which talk is due: shared/src/frogStory.ts; this file only keeps the clock: a talk starts once its moment has been calm for a
 // short while, a line goes on by a tap (Next) or by itself after a generous reading time, so a talk never holds the game. No DOM here.
-// ONE VOICE 23 DEC: a guest who orders goes first: he ends his sentence (at once when the player serves), and goes on when nobody waits.
+// ONE VOICE 23 DEC: a guest who orders goes first (29 Dec: at once, also in the middle of a line), and he goes on when nobody waits.
 import { FROG_NAME, readingMs, type FrogBeat } from '@pixel-hotel/shared';
 import type { GuideTalk } from './guideCard3d.ts';
 
@@ -18,7 +18,7 @@ export interface FrogTalkHooks {
 }
 
 export function createFrogTalk(h: FrogTalkHooks) {
-  let on: { id: string | null; lines: readonly string[]; i: number; from: number; until: number; anywhere: boolean } | null = null;
+  let on: { id: string | null; lines: readonly string[]; i: number; from: number; until: number; anywhere: boolean; hello: boolean } | null = null;
   /** His talk waits for a guest: since when nobody waits any more (null = a guest is still there). */
   let held: { calmFrom: number | null } | null = null;
   let waitFor: string | null = null;
@@ -32,10 +32,10 @@ export function createFrogTalk(h: FrogTalkHooks) {
     held = null;
     on.from = clock;
     on.until = clock + readingMs(text) + TALK_SPARE_MS;
-    h.show({ who: FROG_NAME, line: text, next: more ? 'Next' : 'Okay', more, onNext: next, onSkip: end });
+    h.show({ who: FROG_NAME, line: text, next: more ? 'Next' : 'Okay', more, only: on.lines.length === 1, onNext: next, onSkip: end });
   };
-  const start = (id: string | null, lines: readonly string[], anywhere = false): void => {
-    on = { id, lines, i: 0, from: 0, until: 0, anywhere };
+  const start = (id: string | null, lines: readonly string[], anywhere = false, hello = false): void => {
+    on = { id, lines, i: 0, from: 0, until: 0, anywhere, hello };
     waitFor = null;
     line();
   };
@@ -54,7 +54,8 @@ export function createFrogTalk(h: FrogTalkHooks) {
   /** He falls silent for a guest; `said` = the line was read, so the next one follows later. */
   function hush(said: boolean): void {
     if (!on) return;
-    if (said && on.i >= on.lines.length - 1) return end();
+    // His hello is over once somebody orders: 'This tavern is yours now' makes no sense after the first guest.
+    if (on.hello || (said && on.i >= on.lines.length - 1)) return end();
     if (said) on.i++;
     held = { calmFrom: null };
     h.show(null);
@@ -76,10 +77,7 @@ export function createFrogTalk(h: FrogTalkHooks) {
         else if (held) {
           if (guest || !calm) held.calmFrom = null;
           else if (now - (held.calmFrom ??= now) >= TALK_AFTER_MS) line();
-        } else if (guest === 'serving') hush(now - on.from >= readingMs(on.lines[on.i]!));
-        else if (guest && calm) {
-          if (now - on.from >= readingMs(on.lines[on.i]!)) hush(true);
-        }
+        } else if (guest) hush(now - on.from >= readingMs(on.lines[on.i]!));
         else if (!calm) on.until = Math.max(on.until, now + 1500); // a panel over the card: the line waits
         else if (now >= on.until) next();
         return;
@@ -89,7 +87,7 @@ export function createFrogTalk(h: FrogTalkHooks) {
         waitFor = due.id;
         waitFrom = now;
       }
-      if (now - waitFrom >= (due.when === 'start' ? TALK_FIRST_MS : TALK_AFTER_MS)) start(due.id, due.lines);
+      if (now - waitFrom >= (due.when === 'start' ? TALK_FIRST_MS : TALK_AFTER_MS)) start(due.id, due.lines, false, due.when === 'start');
     },
     drop,
     /** The id of the talk he is in (null = none, or a chat by the hearth). */

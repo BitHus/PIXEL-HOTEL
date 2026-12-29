@@ -12,6 +12,9 @@ describe('dishCollectedText', () => {
 });
 
 describe('ingredientHint', () => {
+  it('names both grains for flour', () => {
+    expect(ingredientHint('flour')).toBe('Grind 2 wheat or 2 barley on the hand mill.');
+  });
   it('points to the named stall until seeds are in the bag, then to the land', () => {
     expect(townPin('seed_barrow')).toMatchObject({ name: 'The Seed Barrow', stall: 'seed_barrow' });
     expect(ingredientHint('turnip', { turnip_seed: 0 })).toBe('Buy seeds at The Seed Barrow, castle square.');

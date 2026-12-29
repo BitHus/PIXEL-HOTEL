@@ -16,6 +16,7 @@ import {
   floorRects,
   roomBoundsRect,
   shapesFor,
+  suggestDisplayName,
   wallBands,
   type AvatarLook,
   type NewPlayerChoice,
@@ -86,6 +87,7 @@ export function runCharMaker3d(parent: HTMLElement, closed?: AbortSignal): Promi
       preview.setLook(look);
       pickers.setLook(look);
       preview.cheer();
+      if (!typed) suggest();
     });
     turns.append(roundBtn('⟲', 'Turn left', () => preview.turn(-1)), dice, roundBtn('⟳', 'Turn right', () => preview.turn(1)));
     stageArea.append(preview.el, title, turns);
@@ -99,7 +101,6 @@ export function runCharMaker3d(parent: HTMLElement, closed?: AbortSignal): Promi
     const nameRow = el('label', 'cm3d-name');
     const name = el('input', 'cm3d-name-input');
     name.maxLength = DISPLAY_NAME_MAX;
-    name.placeholder = INTRO_TEXT.namePlaceholder;
     name.autocomplete = 'off';
     name.spellcheck = false;
     name.setAttribute('aria-label', 'Display name');
@@ -107,13 +108,27 @@ export function runCharMaker3d(parent: HTMLElement, closed?: AbortSignal): Promi
     const problem = el('div', 'cm3d-problem');
     nameRow.append(el('span', 'cm3d-label', INTRO_TEXT.nameLabel), name);
     const showTavern = (): void => {
-      const clean = cleanDisplayName(name.value);
+      const clean = cleanDisplayName(wanted());
       tavernLine.textContent = clean ? defaultTavernName(clean) : `Up to ${DISPLAY_NAME_MAX} letters, digits and spaces`;
       tavernLine.classList.toggle('named', clean !== null);
       if (clean) problem.textContent = '';
     };
-    name.addEventListener('input', showTavern);
-    showTavern();
+    // THE FIRST FIVE MINUTES (29 Dec): the name is there already, so Open my tavern works at once. A tap in the box selects it (typing replaces it),
+    // Surprise me rolls another one until the player types; an emptied box keeps the suggestion.
+    let typed = false;
+    let suggested = '';
+    const suggest = (): void => {
+      suggested = suggestDisplayName(Math.random, suggested);
+      name.value = name.placeholder = suggested;
+      showTavern();
+    };
+    const wanted = (): string => (name.value.trim() ? name.value : suggested);
+    name.addEventListener('focus', () => !typed && name.select());
+    name.addEventListener('input', () => {
+      typed = name.value.trim() !== '';
+      showTavern();
+    });
+    suggest();
     const pickers = createPickers3d((next) => {
       look = next;
       preview.setLook(next);
@@ -137,9 +152,9 @@ export function runCharMaker3d(parent: HTMLElement, closed?: AbortSignal): Promi
     };
     closed?.addEventListener('abort', leave); // charMaker/earlyMaker3d.ts: there was a game after all
     const go = textButton(INTRO_TEXT.go, () => {
-      const clean = cleanDisplayName(name.value);
+      const clean = cleanDisplayName(wanted());
       if (!clean) {
-        problem.textContent = name.value.trim() ? INTRO_TEXT.nameLetters : INTRO_TEXT.nameMissing; // the line above already says the rule (start-up pass: one short line)
+        problem.textContent = INTRO_TEXT.nameLetters; // the line above already says the rule (start-up pass: one short line)
         name.focus();
         return;
       }

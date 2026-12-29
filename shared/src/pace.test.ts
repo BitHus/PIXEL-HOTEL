@@ -126,6 +126,9 @@ describe('the first goal: company at the table (or a second table)', () => {
     // 28 DEC: Try next asks only for the chairs you still miss; one in the bag needs no second buy.
     const need = (s: GameState) => chairsMissing(s.player.seen, s.items, tavernSeats(s.items, s.tavern.roomId));
     expect(need(asked)).toEqual({ missing: 2, buy: 2 });
+    const bagSeat = (typeId: string) => need({ ...asked, items: [...asked.items, { ...c, uid: 9004, typeId, roomId: null }] });
+    expect(bagSeat('bench')).toEqual({ missing: 2, buy: 0 });
+    expect(bagSeat('waiting_bench')).toEqual({ missing: 2, buy: 2 });
     expect(need(one)).toEqual({ missing: 1, buy: 1 });
     expect(need({ ...one, items: [...one.items, { ...at(9003, 0, 0, 'up'), roomId: null }] })).toEqual({ missing: 1, buy: 0 });
     expect(need(two), 'enough chairs: the goal goes at once, not when a guest says thanks').toBeNull();

@@ -33,6 +33,7 @@
 #ui .sb-more .btn { min-height: 44px; }
 #ui .sb-line { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: 14px; line-height: 1.25; }
 #ui .sb-line .btn { flex: none; min-height: 44px; margin-left: auto; }
+#ui .sb-mugs { flex: none; min-height: 44px; margin-left: auto; padding: 4px; font: inherit; border-radius: 6px; }
 #ui .sb-grid { grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); }
 #ui .sb-grid .slot.sb-item { height: 52px; transition: transform 0.08s ease-out; }
 #ui .sb-grid .slot.sb-item.fits.fits { background: #4b3524; border-color: var(--ui-accent, #feae34); box-shadow: inset 0 0 0 2px var(--ui-accent, #feae34); }
