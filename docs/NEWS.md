@@ -1,3 +1,4 @@
+- 29 Dec (local). The bubble over a seller now shows what is sold there (a chair, a barrel, a cap, a lantern...) instead of a coin pouch: every stall on the square, Nella at the beach and the carnival's Prize Tent.
 - The fishmonger by the park pond has a real stall now: a striped cloth, fish on ice, a weighing scale and a gull asleep on the post. Every fish on it is one from your own fish book.
 - 29 Dec (local). The fishmonger by the pond in the park buys your fish (bigger and rarer pays more) and sells three kinds of bait.
 - 29 Dec (local). A merrow scale comes up with your fish now and then: the fishmonger trades them for fishing clothes and a better rod. And about one catch in a thousand brings up the Drowned Star.

@@ -1,1 +1,0 @@
-- 29 Dec (local). The bubble over a seller now shows what is sold there (a chair, a barrel, a cap, a lantern...) instead of a coin pouch: every stall on the square, Nella at the beach and the carnival's Prize Tent.
