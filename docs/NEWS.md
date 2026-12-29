@@ -1,3 +1,6 @@
+- The bag is sorted: tools and weapons first, blocks last.
+- The 3D Menu now lets you enter or exit full screen. On iPhone Safari, tap Full screen for home screen instructions.
+- Full screen can be chosen in the Menu.
 - The rod offer no longer shifts your bar, the Watcher's cloak falls flat, and the new label no longer covers big stack numbers.
 - Eight fixes: serving after a riddle, cellar batches, hybrid rarity, stall search, Moon hall, park mining speed, carnival score, day/night label.
 - 30 Dec (local). A new doll with richer clothes. Five outfits (Long Road, Tidewatch, Sellsword, High Feast, Market Day): some pieces are for sale at Sela, others you earn by fishing, fighting and serving. A new tavern keeper starts in warm rust and walnut clothes.
