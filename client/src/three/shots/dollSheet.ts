@@ -4,7 +4,6 @@ import * as THREE from 'three';
 import { guestLook, type PaletteName } from '@pixel-hotel/shared';
 import { Character, type Look } from '../character.ts';
 import { blockyFigureOf } from '../people/blocky/figure.ts';
-import { FACE } from '../people/blocky/slots.ts';
 import { trayAt } from '../people/blocky/proportions.ts';
 import { lookOf, ramp4 } from '../people/look3d.ts';
 import { itemModel, trayModel } from '../room/itemModel.ts';
@@ -28,9 +27,8 @@ export interface DollShot {
 }
 let gl: THREE.WebGLRenderer | null = null;
 const lookNamed = async (l: DollShot['look']): Promise<Look> => {
-  const { OUTFITS, register, CHOICES } = await import('../people/rugged/wardrobe.ts');
+  const { OUTFITS, register } = await import('../people/rugged/wardrobe.ts');
   register();
-  Object.assign(FACE, (CHOICES as typeof CHOICES | undefined)?.face); // an older tree has none
   return typeof l === 'string' ? OUTFITS[l]! : l ?? lookOf(guestLook(3));
 };
 export async function dollShot(o: DollShot): Promise<string> {

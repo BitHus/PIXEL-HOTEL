@@ -338,11 +338,10 @@ export const hands: Record<string, (f: F, a: PaletteName, b: PaletteName) => voi
 
 // ---------- face ----------
 /** One half of a stiff mask round a real eye hole: rings from the hole out to the edge, each point `lift` off the skin, painted by `shade`. */
-function half(f: F, sx: 1 | -1, eye: readonly [number, number], hole: readonly [number, number], edge: readonly (readonly [number, number])[], rows: readonly number[], lift: (s: number, y: number, k: number) => number, colour: (s: number, y: number, k: number) => Rgb, cut: (th: number) => number = () => 1): THREE.BufferGeometry {
+function half(f: F, sx: 1 | -1, eye: readonly [number, number], hole: readonly [number, number], edge: readonly (readonly [number, number])[], rows: readonly number[], lift: (s: number, y: number, k: number) => number, colour: (s: number, y: number, k: number) => Rgb): THREE.BufferGeometry {
   const pt = edge.map(([s, y]) => {
     const th = Math.atan2((y - eye[1]) / hole[1], (s - eye[0]) / hole[0]);
-    const c = cut(th);
-    const [s0, y0] = [eye[0] + Math.cos(th) * hole[0] * c, eye[1] + Math.sin(th) * hole[1] * c];
+    const [s0, y0] = [eye[0] + Math.cos(th) * hole[0], eye[1] + Math.sin(th) * hole[1]];
     return rows.map((k) => [s0 + (s - s0) * k, y0 + (y - y0) * k, k] as const);
   });
   return surface(pt.map((c) => c.map(([s, y, k]) => onHead(f.P, sx * s, y, lift(s, y, k)).p)), (i, j) => colour(...pt[i]![j]!), (i, j) => { const q = pt[i % pt.length]![j]!; return [(q[0] * sx) / 0.42, q[1] / 0.42]; }, { closed: true, flip: sx > 0 });
@@ -362,58 +361,6 @@ function scratch(f: F, way: readonly (readonly [number, number])[], w: number, h
 function thong(f: F, from: number, hi: number, lo: number): void {
   const back = headBack(f.P);
   f.as('leather', () => { for (const sx of [-1, 1]) headBand(f, 'walnut', Array.from({ length: 9 }, (_, i) => (from + ((back - from) * i) / 8) * sx), () => hi, () => lo, { g: 0.012 }); });
-}
-/** HOLLOW MASK, CHOICE B (the owner picks; `faces.hollow_mask`, the skull, is what the game wears until then): the old mask's own face, a broad flat
- *  plate with six-sided eyes, a cold diamond in each and a straight slit for a mouth, now carved, chipped and lashed on, its bent horns ringed. */
-export function hollowMaskFlat(f: F): void {
-  const P = f.P;
-  const plain = !P.detail || f.lean < 0.6;
-  const { eyeX: ex, eyeY: ey } = faceLines(P);
-  const [kx, ky] = [P.headW / 0.56, P.headH / 0.475];
-  // the half plate, going round, and the edge point straight out from the eye in a direction
-  const plate = ([[0, 0.012], [0.2, 0.03], [0.31, 0.095], [0.355, 0.2], [0.34, 0.31], [0.25, 0.385], [0, 0.415]] as const).map(([x, y]) => [x * kx, y * ky] as const);
-  const reach = (th: number): readonly [number, number] => {
-    const [c, d] = [Math.cos(th), Math.sin(th)];
-    let best = 9;
-    plate.forEach((p, i) => {
-      const q = plate[(i + 1) % plate.length]!;
-      const [vx, vy] = [q[0] - p[0], q[1] - p[1]];
-      const det = vx * d - vy * c;
-      if (Math.abs(det) < 1e-9) return;
-      const t = (vx * (p[1] - ey) - vy * (p[0] - ex)) / det;
-      const u = (c * (p[1] - ey) - d * (p[0] - ex)) / det;
-      if (t > 0 && u > -1e-6 && u < 1 + 1e-6) best = Math.min(best, t);
-    });
-    return [ex + c * best, ey + d * best];
-  };
-  const norm = (t: number): number => ((t % TAU) + TAU) % TAU;
-  const turns = plain ? [0, 1, 2, 3, 4, 5].map((i) => (i * TAU) / 6) : [...Array.from({ length: 18 }, (_, i) => (i * TAU) / 18), ...plate.map((p) => norm(Math.atan2(p[1] - ey, p[0] - ex)))].sort((x, y) => x - y).filter((t, i, l) => i === 0 || t - l[i - 1]! > 0.03);
-  const hex6 = (th: number): number => Math.cos(PI / 6) / Math.cos((norm(th) % (PI / 3)) - PI / 6);
-  const R = 0.078 * kx;
-  const lift = (s: number, y: number, k = 0.5): number => {
-    const brow = 0.012 / (1 + Math.exp(-(y / ky - 0.285) / 0.008));
-    const nose = 0.02 * Math.exp(-((s / kx / 0.022) ** 2)) * Math.exp(-(((y / ky - 0.2) / 0.09) ** 2));
-    return (k > 0.99 ? 0.008 : 0.032) + (brow + nose) * (k > 0.99 ? 0.4 : 1);
-  };
-  const [clay, smoke, dark] = [rgb('#f1ede2'), rgb('#aaa5a4'), rgb('#4b4657')];
-  const paint = (s: number, y: number, k: number): Rgb => (k < 0.02 ? dark : k > 0.99 ? mix(clay, smoke, 0.8) : mix(clay, smoke, Math.min(1, Math.max(0, 0.4 - k) + 0.35 * Math.max(0, 0.09 - y / ky) * 10 + 0.35 * Math.max(0, Math.abs(s) / kx - 0.27) * 10)));
-  for (const sx of [-1, 1] as const) {
-    // one corner knocked off
-    const edge = turns.map((t) => { const [s, y] = reach(t); const n = sx > 0 && !plain ? Math.exp(-(((t - 0.62) / 0.12) ** 2)) * 0.24 : 0; return [s + (ex - s) * n, y + (ey - y) * n] as const; });
-    painted(f, 'head', half(f, sx, [ex, ey], [R, R], edge, plain ? [0, 1] : [0, 0.1, 0.5, 0.9, 1], (s, y, k) => (k < 0.02 ? 0.014 : lift(s, y, k)), paint, hex6), 0, 0, 0, { tex: 'glaze' });
-    f.as('skin', () => tint(f, '#14121f', () => pin(f, oval(R * 2.1, R * 2.1, plain ? 5 : 12), 'night', sx * ex, ey, { out: plain ? 0.026 : 0.016 })));
-    if (!plain) pin(f, oval(0.056, 0.066, 4), 'cyan', sx * ex, ey - 0.006, { out: 0.024, kind: 'glow' });
-    // the bent horns: out, then straight up
-    const { p } = onHead(P, sx * 0.3 * kx, 0.365 * ky, 0.0);
-    const pts: Point[] = [[p.x - sx * 0.02, p.y - 0.03, p.z - 0.02], [p.x + sx * 0.07, p.y + 0.01, p.z], [p.x + sx * 0.135, p.y + 0.06, p.z], [p.x + sx * 0.15, p.y + 0.15, p.z], [p.x + sx * 0.135, p.y + 0.38, p.z - 0.01]];
-    f.as('leather', () => tube(f, 'head', plain ? [pts[0]!, pts[2]!, pts[4]!] : pts, (q) => 0.056 * (1 - 0.93 * q ** 1.3) * (plain ? 1 : 1 + 0.12 * Math.abs(Math.sin(q * 14))), plain ? 3 : 16, plain ? 3 : 7, [[0, rgb('#2c2a3d')], [0.6, rgb('#4d4a68')], [1, rgb('#a9a3b8')]]));
-    spark(f, 'head', sx < 0 ? 91 : 92, p.x + sx * 0.22, p.y + 0.3, p.z + 0.05);
-  }
-  f.as('skin', () => tint(f, '#14121f', () => pin(f, oval(0.2 * kx, plain ? 0.03 : 0.034, plain ? 4 : 8), 'night', 0, 0.082 * ky, { out: 0.036 })));
-  if (plain) return;
-  scratch(f, [[0.29 * kx, 0.3 * ky], [0.24 * kx, 0.325 * ky], [0.215 * kx, 0.3 * ky], [0.17 * kx, 0.315 * ky]], 0.0042, '#4b4657', lift);
-  scratch(f, [[-0.2 * kx, 0.045 * ky], [-0.19 * kx, 0.075 * ky], [-0.215 * kx, 0.095 * ky], [-0.2 * kx, 0.12 * ky]], 0.0038, '#4b4657', lift);
-  thong(f, 0.32 * kx, ey + 0.04, ey + 0.005);
 }
 export const faces: Record<string, (f: F, a: PaletteName, b: PaletteName) => void> = {
   // a spirit's face of pale fired clay: a heavy brow over deep empty sockets with one cold spark, black tears, a small open mouth, cracks, and
