@@ -1,16 +1,17 @@
 // Outfits on the player doll in the real tavern on a phone (360 x 780), one camera for every shot: front, side and back, walking and chopping.
-//   node e2e/tools/clothes-game.mjs <port> <outDir>
+//   node e2e/tools/clothes-game.mjs <port> <outDir> ['{"fool":{"top":"motley_doublet","hat":"jester_cap"}}']  (own outfits in place of the four below)
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 
-const [port, out] = process.argv.slice(2);
-const SETS = {
+const [port, out, own] = process.argv.slice(2);
+let SETS = {
   miner: { top: 'padded_mine_coat', bottoms: 'baggy', back: 'keg_pack', face: 'dust_goggles', shoesStyle: 'leather_boots' },
   grower: { top: 'long_sleeve', bottoms: 'shorts', back: 'seed_basket', face: 'kerchief_mask', shoesStyle: 'pointed_shoes' },
   pearl: { top: 'tunic', bottoms: 'trousers', back: 'pearlscale_mantle', face: 'moon_mask', shoesStyle: 'steel_sabatons' },
   bell: { top: 'long_sleeve', bottoms: 'bell_skirt', outer: 'cloak', face: 'spectacles', hand: 'tankard' },
 };
 SETS.miner = { ...SETS.miner, top: 'vest', outer: 'padded_mine_coat' };
+if (own) SETS = JSON.parse(own);
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 try {
