@@ -7,6 +7,8 @@
 import * as THREE from 'three';
 import { BUILD_CELL, paletteColor, type PaletteName, type Point } from '@pixel-hotel/shared';
 import { AnimalHerd } from '../animals/animalHerd.ts';
+import { Beast } from '../animals/beast3d.ts';
+import { turnToward } from '../cat/catPose.ts';
 import { catAsleep, catFlick, FLOCK_FLIGHT_S, FLOCK_RADIUS, flockArc, flockStartles, stepCat } from './joys2.ts';
 import { CRUMB_PECK_CELLS, CRUMB_PULL_CELLS, waddleStep } from './secrets.ts';
 
@@ -18,9 +20,17 @@ export const PIGEONS = 5;
 export const SCARE_CELLS = 2.4;
 export const FLIGHT_S = 1.1;
 const DOG_SPEED = 1.7;
+/** 29 DEC: the brown pack donkey and the grey wolfhound (animals/beastRig.ts). Their sizes: the donkey's back just under the horse's; the hound's
+ *  head at your chest. */
+const DONKEY_SIZE = 0.83;
+const HOUND_SIZE = 0.95;
+/** This close (cells) they look at you. */
+const NOTICE = 3.2;
 
 export interface TownCritters {
   readonly group: THREE.Group;
+  /** The animals from a file (the budget test gives them their files itself). */
+  readonly beasts: readonly Beast[];
   /** A crate carried at (x, y) px at height h (units), turned yaw; slot 0..CARRY_SLOTS-1; null = hidden. */
   carry(slot: number, at: { x: number; y: number; h: number; yaw: number } | null): void;
   /** The sweeper's broom: base point (px), the way it faces, the sweep angle now. */
@@ -39,7 +49,7 @@ export interface CrittersInput {
   roosts: { x: number; z: number }[];
   /** The dog's rounds: points in px and a path finder (null = none). */
   stops: Point[];
-  /** The town dog roams (false = it sits at Maud's corner or lives with you: dog/dogCorner3d.ts). */
+  /** The town's spaniel roams. False = it sits at Maud's corner or lives with you (dog/dogCorner3d.ts); then the wolfhound does its rounds. */
   dog: boolean;
   path(a: Point, b: Point): Point[] | null;
   /** The cat's place: x, z in units, height of the seat, yaw. */
@@ -134,9 +144,30 @@ export function createTownCritters(inp: CrittersInput): TownCritters {
     const s = inp.stops.length ? inp.stops[Math.floor(hash(1, 77) * inp.stops.length)]! : { x: 0, y: 0 };
     return { p: { ...s }, path: [], wait: 2 + hash(2, 5) * 4, yaw: 0, stop: -1, n: 0 };
   })();
+  const stall = inp.beasts.find((b) => b.kind === 'donkey');
+  const donkey = stall ? new Beast('donkey', group, DONKEY_SIZE) : null;
+  donkey?.root.position.set(stall!.x, 0, stall!.z);
+  if (donkey) donkey.root.rotation.y = Math.PI / 2;
+  const hound = !inp.dog && inp.stops.length > 0 ? new Beast('wolfhound', group, HOUND_SIZE) : null;
+  const calm = { donkey: 0, hound: 0, eats: 0 };
+  /** How far a head at (x, z) facing `yaw` turns to you (radians, never past its shoulder); 0 = you are not near. */
+  const toYou = (x: number, z: number, yaw: number, me: { x: number; z: number } | null): number => {
+    if (!me || Math.hypot(me.x - x, me.z - z) > NOTICE) return 0;
+    const a = Math.atan2(me.x - x, me.z - z) - yaw;
+    return Math.max(-0.95, Math.min(0.95, Math.atan2(Math.sin(a), Math.cos(a))));
+  };
+  /** The donkey: nose in the hay, up again to look round and chew; it looks at you when you come by. */
+  const graze = (dt: number, t: number, me: { x: number; z: number } | null, still: boolean): void => {
+    if (!donkey || !stall) return;
+    const look = toYou(stall.x, stall.z, Math.PI / 2, me);
+    calm.donkey = still ? look : calm.donkey + (look - calm.donkey) * Math.min(1, dt * 4);
+    const eats = still || look !== 0 ? 0 : THREE.MathUtils.smoothstep(Math.sin(t * 0.32), -0.1, 0.35);
+    calm.eats += (eats - calm.eats) * Math.min(1, dt * 2.5);
+    donkey.pose({ look: calm.donkey + (still ? 0 : Math.sin(t * 0.5) * 0.14 * (1 - calm.eats)), nod: calm.eats * (0.95 + Math.sin(t * 6) * 0.04), wag: 0.12 }, dt, t, still);
+  };
   /** The ones that stay put: a slow nod now and then, a tail that swishes; the rim pigeons look about. */
   const settled = (t: number, still: boolean): void => {
-    inp.beasts.forEach((b, i) => herd.put(b.kind, b.x, 0, b.z, Math.PI / 2, still ? {} : { head: Math.max(0, Math.sin(t * 0.55 + i * 2)) ** 3 * 0.16, tail: Math.sin(t * 1.9 + i) * 0.22 }));
+    inp.beasts.forEach((b, i) => (b.kind === 'donkey' && donkey?.here) || herd.put(b.kind, b.x, 0, b.z, Math.PI / 2, still ? {} : { head: Math.max(0, Math.sin(t * 0.55 + i * 2)) ** 3 * 0.16, tail: Math.sin(t * 1.9 + i) * 0.22 }));
     inp.rim.forEach((r, i) => herd.put('pigeon', r.x, r.y, r.z, r.yaw, still ? {} : { head: Math.max(0, Math.sin(t * 1.1 + i * 3)) ** 8 * 0.6 }, 0.95, 0, i % 2 === 0));
   };
   // Everybody stands in place before the first frame.
@@ -180,8 +211,10 @@ export function createTownCritters(inp: CrittersInput): TownCritters {
     if (path && path.length > 1) dog.path = path.slice(1);
   }
 
+  let houndSit = 1;
   return {
     group,
+    beasts: [donkey, hound].filter((b) => b !== null),
     carry(slot, at) {
       if (slot >= 0 && slot < CARRY_SLOTS) carried[slot] = at;
     },
@@ -249,8 +282,7 @@ export function createTownCritters(inp: CrittersInput): TownCritters {
       });
       // Dog: trots along its path, sits a while at each stop, tail wagging.
       let moving = false;
-      if (!inp.dog) dog.path = [];
-      else if (dog.path.length > 0) {
+      if (dog.path.length > 0) {
         const to = dog.path[0]!;
         const dx = to.x - dog.p.x;
         const dy = to.y - dog.p.y;
@@ -261,7 +293,7 @@ export function createTownCritters(inp: CrittersInput): TownCritters {
           dog.path.shift();
         } else {
           dog.p = { x: dog.p.x + (dx / d) * step, y: dog.p.y + (dy / d) * step };
-          dog.yaw = Math.atan2(dx, dy);
+          dog.yaw = hound ? turnToward(dog.yaw, Math.atan2(dx, dy), 7 * dt) : Math.atan2(dx, dy);
         }
         moving = true;
       } else {
@@ -276,6 +308,19 @@ export function createTownCritters(inp: CrittersInput): TownCritters {
         // On its feet while it trots; at a stop it sits down and pants.
         herd.put(moving ? 'dog' : 'dog_sit', x, bob, z, dog.yaw, { step: moving && !reduced ? Math.sin(t * 11) * 0.55 : 0, tail: wag, head: reduced ? 0 : moving ? Math.sin(t * 22) * 0.05 : Math.sin(t * 6) * 0.03, flap: reduced ? 0 : moving ? 0.3 + Math.sin(t * 22 - 0.9) * 0.22 : Math.sin(t * 1.3) * 0.05 }, 1.1);
       }
+      if (hound) {
+        // The wolfhound: a loose trot; at a stop it sits down, and when you come near its eyes follow you and its tail beats the ground.
+        const x = dog.p.x / BUILD_CELL;
+        const z = dog.p.y / BUILD_CELL;
+        hound.root.position.set(x, 0, z);
+        hound.root.rotation.y = dog.yaw;
+        const look = moving ? 0 : toYou(x, z, dog.yaw, meU);
+        const ease = Math.min(1, dt * 5);
+        calm.hound += (look - calm.hound) * ease;
+        houndSit = Math.max(0, Math.min(1, houndSit + (moving ? -dt * 4 : dt * 2)));
+        hound.pose({ speed: moving ? DOG_SPEED : 0, sit: THREE.MathUtils.smoothstep(houndSit, 0, 1), look: calm.hound + (reduced || moving || look !== 0 ? 0 : Math.sin(t * 0.45) * 0.3), wag: look !== 0 ? 0.9 : moving ? 0.25 : 0.1 }, dt, t, reduced);
+      }
+      graze(dt, t, meU, reduced);
       // Cat: curled on its seat, the tail swaying, a slow look round.
       if (inp.cat) {
         const c = inp.cat;
@@ -327,6 +372,8 @@ export function createTownCritters(inp: CrittersInput): TownCritters {
     },
     dispose() {
       group.removeFromParent();
+      donkey?.dispose();
+      hound?.dispose();
       herd.dispose();
       geo.dispose();
       mat.dispose();

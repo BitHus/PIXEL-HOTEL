@@ -3,14 +3,22 @@ import * as THREE from 'three';
 import { BUILD_CELL, cellOnFloor, createRoom, doorY } from '@pixel-hotel/shared';
 import { openAnnexRoom } from '../../../../../shared/src/tavernTest.ts';
 import { shellPlan, shellPlanKey } from '../../world.ts';
-import { HEARTH_FLOOR_H, hallHearth } from './hallHearth.ts';
+import { HEARTH_FLAMES, HEARTH_FLOOR_H, HEARTH_MOUTH, hallHearth } from './hallHearth.ts';
 import { SHELL_DEPTH } from './shellKit.ts';
 
 describe('hall hearth', () => {
+  it('burns inside its own mouth, under the kettle', () => {
+    for (const f of HEARTH_FLAMES) {
+      expect(Math.abs(f.z) + f.s / 2).toBeLessThan(HEARTH_MOUTH.half);
+      expect(f.x).toBeLessThan(0);
+      expect(f.y + f.s).toBeLessThan(HEARTH_MOUTH.top);
+    }
+  });
+
   it('fits inside the west wall trim and the reserved span', () => {
     const west = new THREE.Group();
     const z = 13.4;
-    hallHearth(west, z, new THREE.MeshStandardMaterial());
+    hallHearth(west, z);
     // The flat hearth stones lie out on the floor, too thin to stand in anyone's way.
     west.updateMatrixWorld(true);
     const stones = west.children[0]!.children.filter((o) => new THREE.Box3().setFromObject(o).max.y <= HEARTH_FLOOR_H + 1e-6);
@@ -22,7 +30,8 @@ describe('hall hearth', () => {
     for (const o of stones) o.removeFromParent();
     const bounds = new THREE.Box3().setFromObject(west);
     expect(bounds.isEmpty()).toBe(false);
-    expect(bounds.min.x).toBeGreaterThanOrEqual(-1e-6);
+    // Its mouth and its chimney stand behind the wall (29 Dec), no further than the old outside chimney did.
+    expect(bounds.min.x).toBeGreaterThanOrEqual(-0.85);
     expect(bounds.max.x).toBeLessThanOrEqual(SHELL_DEPTH + 1e-6);
     expect(bounds.min.y).toBeGreaterThanOrEqual(-1e-6);
     expect(bounds.min.z).toBeGreaterThanOrEqual(z - 1.2);

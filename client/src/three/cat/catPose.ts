@@ -1,6 +1,7 @@
 // PURE (tested in cat3d.test.ts): the 3D cat's joint values for a blend of its moods (stand/walk, sit, sleep) and the clock.
 // The brain (shared/src/pet.ts) says WHAT the cat does; this says how its body looks doing it. No three.js here.
 import type { PetMode } from '@pixel-hotel/shared';
+import type { BeastPose } from '../animals/beastRig.ts';
 
 /** Seconds a mood takes to blend into the next (sitting down, curling up), so the cat never snaps. */
 export const CAT_BLEND_S = 0.35;
@@ -85,4 +86,25 @@ export function turnToward(a: number, b: number, maxStep: number): number {
   let d = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
   if (d < -Math.PI) d += Math.PI * 2;
   return a + Math.max(-maxStep, Math.min(maxStep, d));
+}
+
+/** The same moods for the cat from a file (animals/beastRig.ts). `hunt` = catHunt.ts huntPose. */
+export function catBeast(b: CatBlend, t: number, o: { purring: boolean; hunt: { drop: number; paw: number; roll: number; tail: number }; stretch: number; speed: number }, still: boolean): BeastPose {
+  const lie = clamp01(b.sleep);
+  const sit = clamp01(b.sit) * (1 - lie) * (1 - o.stretch);
+  const awake = 1 - lie;
+  const about = still ? 0 : Math.sin(t * 0.6) * 0.5 * sit;
+  return {
+    speed: o.speed,
+    sit,
+    lie,
+    stretch: o.stretch * awake,
+    crouch: clamp01(o.hunt.drop * 14),
+    paw: clamp01(Math.abs(o.hunt.paw)),
+    // A pat: the head leans into your hand and the tail quivers.
+    look: about * (o.purring ? 0 : 1) + lie * 0.75,
+    nod: o.purring ? -0.22 + (still ? 0 : Math.sin(t * 5) * 0.08) : 0,
+    wiggle: o.hunt.roll * 1.8,
+    wag: o.purring ? 0.35 : clamp01(Math.abs(o.hunt.tail) * 1.5),
+  };
 }

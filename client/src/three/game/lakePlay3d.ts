@@ -1450,7 +1450,7 @@ export function setupLake3d(h: Lake3dHooks) {
       life = null;
       bench = null;
       if (h.toTown) {
-        life = createParkLife(pondRoom(room), Math.floor(Date.now() / 86_400_000), { weighInLine: (seed) => weighInTalkLine(weighView, seed), ...(h.petOut ? { petOut: h.petOut } : {}) });
+        life = createParkLife(pondRoom(room), Math.floor(Date.now() / 86_400_000), { weighInLine: (seed) => weighInTalkLine(weighView, seed), me: () => ({ x: me.pos.x / U, z: me.pos.y / U }), ...(h.petOut ? { petOut: h.petOut } : {}) });
         group.add(life.group);
       }
       for (const t of trees) t.look = null;

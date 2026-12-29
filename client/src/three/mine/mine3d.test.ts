@@ -264,6 +264,17 @@ describe('mine view (25 Dec): the doll stays whole and the screen holds cave', (
 });
 
 describe('mine rocks after the sheet (24 Dec)', () => {
+  it('a rock keeps its size when it is hit: the geode and the clod know one size, whatever size is asked', () => {
+    for (const id of ['crystal', 'dirt'] as const) {
+      const wide = (['small', 'normal', 'big'] as const).flatMap((size) => ([0, 1] as const).map((state) => {
+        const g = nodeGeometry(id, mineBandAt(4), state, size);
+        g.computeBoundingBox();
+        return g.boundingBox!.max.x - g.boundingBox!.min.x;
+      }));
+      for (const w of wide) expect(w, id).toBeCloseTo(wide[0]!, 1);
+    }
+  });
+
   const KINDS = MINE_BLOCKS.map((b) => b.id).filter((id) => id !== 'bedrock' && !/lantern|chest/.test(id));
   it('the state follows the real hits: whole, cracked, nearly broken with one hit to go', () => {
     expect([0, 1].map((h) => nodeState(h, 2))).toEqual([0, 1]);

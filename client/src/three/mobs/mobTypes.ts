@@ -10,8 +10,8 @@ export const CRYPT_MOBS = [
 /** The 5 mine critters of B4. */
 export const MINE_MOBS = ['cave_slime', 'cave_bat', 'pebble_mite', 'rock_worm', 'glint_beetle'] as const;
 export const MOB_KINDS = [...CRYPT_MOBS, ...MINE_MOBS] as const;
-/** 28 Dec: crypt foes that only exist as a Blender file (crypt/cryptSkins.ts; the boss: crypt/watcherSkin.ts, fetched when he is on the trip); createMob needs that skin for them. */
-export const SKIN_MOBS = ['bite_book', 'ink_spirit', 'stone_watcher'] as const;
+/** 28 Dec: foes that only exist as a file (the mine's guardian: mine/toadSkin.ts; the crypt's: crypt/cryptSkins.ts; the boss: crypt/watcherSkin.ts, fetched when he is on the trip); createMob needs that skin for them. */
+export const SKIN_MOBS = ['bite_book', 'ink_spirit', 'stone_watcher', 'giant_toad'] as const;
 export type SkinMob = (typeof SKIN_MOBS)[number];
 export type MobKind = (typeof MOB_KINDS)[number] | SkinMob;
 
@@ -20,7 +20,7 @@ export const MOB_NAMES: Record<MobKind, string> = {
   tomb_ram: 'Tomb Ram', wickling: 'Wickling', lid_warden: 'Lid Warden', gloom_bat: 'Gloom Bat',
   bell_keeper: 'Bell Keeper', mimic: 'Mimic', bone_king: 'Bone King', cave_slime: 'Cave Slime',
   cave_bat: 'Cave Bat', pebble_mite: 'Pebble Mite', rock_worm: 'Rock Worm', glint_beetle: 'Glint Beetle', laser_sentinel: 'Laser Sentinel', last_pour: 'The Last Pour',
-  bite_book: 'Biting Book', ink_spirit: 'Ink Spirit', stone_watcher: 'Stone Watcher',
+  bite_book: 'Biting Book', ink_spirit: 'Ink Spirit', stone_watcher: 'Stone Watcher', giant_toad: 'Giant Toad',
 };
 
 /** The wood and iron of The Last Pour. */

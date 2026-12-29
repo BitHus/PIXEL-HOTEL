@@ -26,7 +26,7 @@ import { buildHallInlay } from './room/shell/hallInlay.ts';
 import { buildHomeFloor, homeWallPiece, isHomeRoom } from './room/shell/homeRoom.ts';
 import { createFloorWear } from './room/shell/floorWear.ts';
 import { buildHallBanners } from './room/shell/hallBanners.ts';
-import { hallHearth } from './room/shell/hallHearth.ts';
+import { HEARTH_FLAMES, HEARTH_MOUTH, HEARTH_TOP, hallHearth } from './room/shell/hallHearth.ts';
 import { buildNameBoard } from './room/shell/nameBoard.ts';
 import { buildWallCalendar, calendarBox, calendarSpot } from './room/shell/wallCalendar.ts';
 import { braceFits, sconceFits, wallThings } from './room/shell/wallClutter.ts';
@@ -147,6 +147,8 @@ interface PieceLook {
   brew?: boolean;
   /** The piece starts at this height (the hearth below it is the shell's). */
   cutBelow?: number;
+  /** The hall hearth's mouth goes through this piece: its middle along the piece (local x, may lie outside it). */
+  mouth?: number;
   /** TC19-6 (artist 19 Dec): an inside partition of the apart tavern: its window spot carries an iron wall lantern instead of lit glass. */
   lamp?: boolean;
 }
@@ -223,6 +225,11 @@ function wallPieceParts(p: THREE.Object3D, nx: number, nz: number, x: number, z:
     p.add(group);
     return;
   }
+  if (look.mouth !== undefined) {
+    mouthPiece(group, look.mouth, uppers[i % uppers.length]!);
+    p.add(group);
+    return;
+  }
   if (look.frame) {
     framePiece(group, i, hasWindow, glass, uppers, doorway, look.sconce !== false, look.brace !== false);
     if (look.lamp && !doorway) wallLamp(group, glass);
@@ -251,6 +258,21 @@ function wallPieceParts(p: THREE.Object3D, nx: number, nz: number, x: number, z:
  * the oak rail, the daub above, a walnut WALL PLATE on top; every third piece a walnut POST on a stone plinth with a knee BRACE to the
  * plate, every sixth an iron SCONCE with a candle (its tip shares the windows' lit glass: no new draw call). Never deeper than 0.3.
  */
+/** A framed wall piece with the hall hearth's mouth left open (29 Dec): the same layers, only where the wall still stands. */
+function mouthPiece(group: THREE.Group, mid: number, upper: THREE.Material): void {
+  const [a, b] = [Math.max(-0.51, Math.min(0.51, mid - HEARTH_MOUTH.half)), Math.max(-0.51, Math.min(0.51, mid + HEARTH_MOUTH.half))];
+  for (const [from, to] of [[-0.51, a], [b, 0.51]] as const) {
+    if (to - from < 0.01) continue;
+    const [x, w] = [(from + to) / 2, to - from];
+    box(group, w, 0.32, 0.26, STONE, x, 0, -0.07, 0);
+    box(group, w, 0.43, 0.2, PANEL, x, 0.32, -0.1, 0);
+    box(group, w, HEARTH_MOUTH.top - 0.75, 0.18, upper, x, 0.75, -0.1, 0);
+    box(group, w, 0.1, 0.26, RAIL, x, 0.74, -0.08, 0).castShadow = false;
+  }
+  box(group, 1.02, WALL_H - HEARTH_MOUTH.top, 0.18, upper, 0, HEARTH_MOUTH.top, -0.1, 0);
+  box(group, 1.04, 0.2, 0.3, BEAM, 0, WALL_H - 0.18, -0.07, 0);
+}
+
 function framePiece(group: THREE.Group, i: number, hasWindow: boolean, glass: THREE.Material, uppers: THREE.Material[], doorway: boolean, sconce = true, brace = true): void {
   // TAVERN 24 DEC (sheets herberg-zaal, herberg-leven): the wall in clear layers. One course of grey fieldstone, upright panelling, a pale rail,
   // calm lime plaster, a dark plate with iron bands. Bands and rails cast no shadow of their own (the post and the plate do).
@@ -613,7 +635,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
           const inner = tavern && shell && apart !== null && !apart.nook && c + dx >= apart.brew.x1 && c + dx < apart.kitchen.x0 && r + dz >= 0 && r + dz <= apart.thresholdRow;
           const covered = dz === -1 && plan.coveredLamps?.includes(c) === true && apart?.nook === true && r === apart.staff.z0;
           const win = hasWindow && !covered && !(plan.hallFire && dx === -1 && x === 0 && Math.abs(z - hz) < 1.6);
-          wallPiece(dirGroup(dx, dz), dx, dz, x, z, piece, win && !inner, glass, uppers, trim, doorway, home ? { home: true } : cellarShellOn && !doorway ? { cellar: true } : tavern && shell ? { frame: true, sconce: sconceFits(things, x, z, dx, dz), brace: braceFits(things, x, z, dx, dz), lamp: win && inner && !(dz === -1 && plan.coveredLamps?.includes(c)) } : {});
+          wallPiece(dirGroup(dx, dz), dx, dz, x, z, piece, win && !inner, glass, uppers, trim, doorway, home ? { home: true } : cellarShellOn && !doorway ? { cellar: true } : tavern && shell ? plan.hallFire && dx === -1 && x === 0 && Math.abs(z - hz) < HEARTH_MOUTH.half + 0.5 ? { mouth: z - hz } : { frame: true, sconce: sconceFits(things, x, z, dx, dz), brace: braceFits(things, x, z, dx, dz), lamp: win && inner && !(dz === -1 && plan.coveredLamps?.includes(c)) } : {});
         }
         n++;
       }
@@ -700,18 +722,21 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   const showFire = !(apart || openSquareHall(room)) || !shell || !!fireWall;
   if (tavern && showFire) {
     const hearth = new THREE.Group();
-    hearth.position.set(fireWall ? -0.38 : 0.34, 0, hz);
-    if (fireWall) hallHearth(fireWall, hz, glass);
-    // 24 Dec: the painted fieldstone of the whole house on the back and the chimney (it was a red and clay checkerboard of 180 loose bricks).
-    box(hearth, 0.66, 1.25, 1.9, STONE, 0, 0, 0, 0);
-    box(hearth, 0.3, 0.78, 1.15, 'ink', 0.22, 0.08, 0);
-    box(hearth, 0.86, 0.16, 2.1, BEAM, 0.06, 1.25, 0);
-    box(hearth, 0.46, 1.8, 0.9, STONE, -0.08, 1.4, 0, 0);
-    box(hearth, 0.62, 0.16, 1.06, STONE_LIT, -0.08, 3.04, 0, 0);
-    box(hearth, 0.36, 0.1, 0.6, STONE_DARK, -0.08, 3.18, 0, 0);
+    hearth.position.set(0.34, 0, hz);
+    if (fireWall) hallHearth(fireWall, hz);
+    else {
+      // 24 Dec: the painted fieldstone of the whole house on the back and the chimney (it was a red and clay checkerboard of 180 loose bricks).
+      box(hearth, 0.66, 1.25, 1.9, STONE, 0, 0, 0, 0);
+      box(hearth, 0.3, 0.78, 1.15, 'ink', 0.22, 0.08, 0);
+      box(hearth, 0.86, 0.16, 2.1, BEAM, 0.06, 1.25, 0);
+      box(hearth, 0.46, 1.8, 0.9, STONE, -0.08, 1.4, 0, 0);
+      box(hearth, 0.62, 0.16, 1.06, STONE_LIT, -0.08, 3.04, 0, 0);
+      box(hearth, 0.36, 0.1, 0.6, STONE_DARK, -0.08, 3.18, 0, 0);
+    }
     // TAVERN LOOK 13 DEC: with the shell on, the hearth's flames join the kitchen fire's in ONE instanced flame mesh (3 draw calls -> 1).
-    for (const [z, s] of [[-0.25, 0.17], [0.05, 0.25], [0.3, 0.14]] as const) {
-      if (shell) fireSpots.push({ x: fireWall ? 0.23 : 0.7, y: 0.16, z: hz + z, s, kitchen: false });
+    if (fireWall) for (const f of HEARTH_FLAMES) fireSpots.push({ ...f, z: hz + f.z, kitchen: false });
+    else for (const [z, s] of [[-0.25, 0.17], [0.05, 0.25], [0.3, 0.14]] as const) {
+      if (shell) fireSpots.push({ x: 0.7, y: 0.16, z: hz + z, s, kitchen: false });
       else flame(hearth, 0.36, 0.16, z, s);
     }
     // No shadow from the fire light: a point-light shadow renders every caster 6 more times (the cube map).
@@ -1062,7 +1087,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
         });
         for (let i = 0; i < SMOKE_PUFFS; i++) {
           const k = (t * 0.14 + i / SMOKE_PUFFS) % 1;
-          puffAt.set((fireWall ? -0.46 : 0.26) + k * 0.9 + Math.sin(k * 9) * 0.12, 3.35 + k * 2.4, hz + Math.sin(k * 6) * 0.15);
+          puffAt.set((fireWall ? -0.46 : 0.26) + k * 0.9 + Math.sin(k * 9) * 0.12, (fireWall ? HEARTH_TOP + 0.05 : 3.35) + k * 2.4, hz + Math.sin(k * 6) * 0.15);
           puffSize.setScalar(0.5 + k * 1.3);
           smoke.mesh.setMatrixAt(i, m4.compose(puffAt, puffTurn, puffSize));
           smoke.alpha.setX(i, ownSmoke ? 0.32 * (1 - k) : 0);
