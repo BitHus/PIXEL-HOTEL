@@ -32,6 +32,7 @@ export function part(geo: THREE.BufferGeometry, color: string, x = 0, y = 0, z =
 }
 
 export function merge(parts: Part[]): THREE.BufferGeometry {
+  if (parts.length === 1 && parts[0]!.userData.grown) return parts[0]!; // a grown shape keeps its round normals
   const n = parts.reduce((a, g) => a + g.attributes.position!.count, 0);
   const pos = new Float32Array(n * 3);
   const col = new Float32Array(n * 3);
@@ -104,16 +105,8 @@ function models(): Record<DressKind, [Part[], Part[]]> {
       ],
       [],
     ],
-    // Three dripstones grown from one foot, in wet collars; the instance colour is the band's stone.
-    stalagmite: [
-      [
-        dripstone({ x: 0, z: 0, r: 0.2, h: 0.86, tiers: 4, sides: 7, seed: 1, lean: [0.06, 0.02] }),
-        dripstone({ x: 0.2, z: 0.1, r: 0.14, h: 0.44, tiers: 3, sides: 6, seed: 2, lean: [0.16, 0.1] }),
-        dripstone({ x: -0.17, z: 0.08, r: 0.11, h: 0.25, tiers: 2, sides: 6, seed: 3, lean: [-0.2, 0.1] }),
-        rubble([[0.07, -0.21, 0.08], [-0.2, -0.12, 0.06], [0.03, 0.24, 0.055]], tone('#c9c0b8'), 2),
-      ],
-      [],
-    ],
+    // 29 DEC: grown dripstones (caveShapes3d.ts); two families, so a cave never shows the same one in a row (see STONES).
+    stalagmite: [[dripstone('cluster')], []],
     // M1 22 DEC, per band: fat brown caps in the earth, tall glowing caps in the quartz, a glowing crack in the obsidian floor.
     // M4: smaller than the caps you can pick (capGeometry), so the two are never mistaken.
     brown_cap: [[...earthCaps[0], ...earthCaps[1]], []],
@@ -252,8 +245,25 @@ export class CaveDress3d {
     const wet = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.15, metalness: 0.4, transparent: true, opacity: 0.85, depthWrite: false });
     const glow = mist(new THREE.MeshBasicMaterial({ vertexColors: true }), 0.4);
     const all = models();
+    // Wet stone: round normals and a shine that runs along with the lantern.
+    const drip = mist(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.05 }), 0.8);
+    const crystal = (x: number, z: number, h: number, r: number, lean: number, way: number, seed: number): Part => prism({ x, z, y: 0.03, h, r, lean, way, deep: '#35506e', mid: '#6fa9b8', tip: '#d6f4f2', seed });
+    const sprouts = merge([crystal(0.3, -0.1, 0.22, 0.045, 0.5, 5.6, 1), crystal(0.25, -0.2, 0.15, 0.036, 0.7, 5.2, 2), crystal(-0.2, 0.24, 0.17, 0.04, 0.6, 2.2, 3)]);
     for (const kind of KINDS) {
       const [solid, shine] = all[kind];
+      if (kind === 'stalagmite') {
+        // [bare, mossy, the faint crystals at the foot of some of the mossy ones]
+        const three = ([[dripstone('cluster'), drip], [dripstone('mossy'), drip], [sprouts, lit]] as const).map(([geo, m]) => {
+          const mesh = new THREE.InstancedMesh(geo, m, DRESS_MAX);
+          mesh.count = 0;
+          mesh.frustumCulled = false;
+          mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+          this.group.add(mesh);
+          return mesh;
+        });
+        this.meshes.set(kind, three);
+        continue;
+      }
       const list: THREE.InstancedMesh[] = [];
       for (const [parts, m] of [[solid, kind === 'puddle' ? wet : lit], [shine, glow]] as [Part[], THREE.Material][]) {
         if (parts.length === 0) continue;
@@ -276,7 +286,7 @@ export class CaveDress3d {
     // M1 22 DEC: the depth band decides what grows, and the stalagmites stand in the band's own stone.
     const band = mineBandAt(run.floor);
     this.plan = bandDress(dressPlan(run, CAVE_DRESS), band.id);
-    this.stone.set(hex(band.host.light)).lerp(this.tint.set('#b3a5a8'), 0.5); // half the band's stone, half pale lime
+    this.stone.set(hex(band.host.light)).lerp(this.tint.set('#ffffff'), 0.6).multiply(this.tint.set('#c3ccd9')); // the band's stone over the painted grey, a shade cooler and darker than the pale lime it is made of
     this.shaft = floorLook(run);
     this.pools.visible = this.shaft?.dim !== undefined;
     this.shaftShown = [];
@@ -303,15 +313,16 @@ export class CaveDress3d {
       l.push(p);
     }
     for (const [kind, list] of this.meshes) {
-      const pieces = by.get(kind) ?? [];
+      const all = by.get(kind) ?? [];
       list.forEach((mesh, part) => {
+        const pieces = kind === 'stalagmite' ? all.filter((p) => (part === 0 ? p.cell % 5 < 3 : part === 1 ? p.cell % 5 >= 3 : p.cell % 5 === 4)) : all;
         pieces.forEach((p, i) => {
           this.v.set(p.x, 0, p.z);
           this.q.setFromAxisAngle(this.up, p.yaw);
           this.s.setScalar(kind === 'lantern' || kind === 'campfire' ? 1 : p.scale);
           this.m.compose(this.v, this.q, this.s);
           mesh.setMatrixAt(i, this.m);
-          if (kind === 'stalagmite') mesh.setColorAt(i, this.stone);
+          if (kind === 'stalagmite' && part < 2) mesh.setColorAt(i, this.stone);
           else if (TINTED.has(kind) && part === 1) mesh.setColorAt(i, this.tint);
         });
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;

@@ -108,8 +108,8 @@ const geos = new Map<string, THREE.BufferGeometry>();
 export const FLAME_SCALE = 1.4;
 
 /** 'tongues' = the common flame; 'hearth' = three fat drops side by side on a wide bed of logs (the great hearth); 'candle' = one slim tongue for a
- * small candle on a model near its triangle limit (50 triangles, no embers); 'breath' = a statue breathing fire: a thin stem out of the mouth, wide and ragged above it. Each one draw call. */
-export type FlameLook = 'tongues' | 'hearth' | 'candle' | 'breath';
+ * small candle on a model near its triangle limit (50 triangles, no embers); 'breath' = a statue breathing fire: a thin stem out of the mouth, wide and ragged above it. 'torch' = a tall lick with one side tongue on a round head (126 triangles). Each one draw call. */
+export type FlameLook = 'tongues' | 'hearth' | 'candle' | 'breath' | 'torch';
 /** The licks start halfway up the breath, so they are orange from their foot. */
 const LICK: Ramp = [[0, 'gold'], [0.35, 'orange'], [1, 'red']];
 const DROP: Ramp = [[0, 'gold'], [0.3, 'orange'], [0.6, 'orange'], [1, 'red']];
@@ -133,6 +133,9 @@ export function flameGeometry(size: number, look: FlameLook = 'tongues'): THREE.
     tongue(b, 0.21 * s, 1.0 * s, 0, 0.12 * s, 0.1, 0.55, LICK, 5.3, 6, 0.65 * s);
     tongue(b, 0.21 * s, 0.9 * s, 0, -0.12 * s, -0.1, -0.55, LICK, 1.2, 6, 0.9 * s);
     tongue(b, 0.36 * s, 2.45 * s, 0, 0, 0, 0, MAIN, 0, 8, 0, BREATH_PROFILE, 0.1 * s);
+  } else if (look === 'torch') {
+    tongue(b, 0.36 * s, 1.15 * s, -0.24 * s, 0.05 * s, 0.34, 0.05, SIDE, 2.1, 5);
+    tongue(b, 0.5 * s, 2.0 * s, 0.05 * s, 0, -0.05, 0, MAIN, 0, 6);
   } else if (look === 'candle') tongue(b, 0.62 * s, 2.0 * s, 0, 0, 0, 0, MAIN, 0, 4);
   else {
     tongue(b, 0.34 * s, 1.15 * s, -0.3 * s, 0.04 * s, 0.32, 0.05, SIDE, 2.1);
@@ -142,8 +145,8 @@ export function flameGeometry(size: number, look: FlameLook = 'tongues'): THREE.
   }
   if (look !== 'candle') {
     ember(b, 0.075 * s, -0.22 * s, 1.0 * s, 0.1 * s, 0.0, 2.2 * s);
-    ember(b, 0.06 * s, 0.2 * s, 1.2 * s, -0.05 * s, 0.37, 2.0 * s);
-    ember(b, 0.065 * s, 0.02 * s, 1.5 * s, 0.12 * s, 0.71, 2.4 * s);
+    if (look !== 'torch') ember(b, 0.06 * s, 0.2 * s, 1.2 * s, -0.05 * s, 0.37, 2.0 * s);
+    if (look !== 'torch') ember(b, 0.065 * s, 0.02 * s, 1.5 * s, 0.12 * s, 0.71, 2.4 * s);
   }
   g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
@@ -246,8 +249,8 @@ export function flameMesh(s: number, look?: FlameLook): THREE.Mesh {
 }
 
 /** An instanced flame of size s (crypt torches): instance matrices place and flicker it; the shader does the rest. */
-export function flameInstanced(s: number, cap: number): THREE.InstancedMesh {
-  const mesh = new THREE.InstancedMesh(flameGeometry(s), flameMaterial(), Math.max(1, cap));
+export function flameInstanced(s: number, cap: number, look?: FlameLook): THREE.InstancedMesh {
+  const mesh = new THREE.InstancedMesh(flameGeometry(s, look), flameMaterial(), Math.max(1, cap));
   mesh.castShadow = false;
   mesh.renderOrder = 2;
   mesh.onBeforeRender = tick;

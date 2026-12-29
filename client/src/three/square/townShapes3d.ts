@@ -10,6 +10,7 @@ import { mat } from '../kit.ts';
 import { painted } from '../nature/paint3d.ts';
 import { gableSnow, pillow, ringSnow, spire } from './snowCap3d.ts';
 import { backLife } from './townBacks3d.ts';
+import { pictureOf, pictureWindow } from './townPictures3d.ts';
 import { chimney, chimneyLocal, littleSnow, plasterOf, roof, tileTone, type HouseDims } from './townRoofs3d.ts';
 import { boxFaces, cone, disc, leaf, openBox, plate, poly, shell, STRAW, tint, tube, wallLantern, type Tone } from './townPieces3d.ts';
 
@@ -138,8 +139,8 @@ function cottage(g: P, b: TownBuilding, h: HouseDims, look: FacadeLook, seed: nu
     g.add(f);
     const back = yaw === Math.PI;
     const side = (seed + Math.round(yaw)) % 2 ? 1 : -1;
-    win(inn, back ? -side * l * 0.1 : ((seed % 3) - 1) * l * 0.16, 0.66, 0, 0.44, 0.4, (seed + l) % 2 < 1, look.timber, look.shutters);
-    if (!yard && back && l > 3.4) backLife(inn, { len: l, z: 0.004, wallH: h.wallH, seed: seed * 2 + (side > 0 ? 1 : 0), foot: 0.36, door: look.shutters, timber: look.timber, snow });
+    pictureWindow(inn, back ? -side * l * 0.2 : ((seed % 3) - 1) * l * 0.16, 0.6, 0, pictureOf(look.shutters), (seed + l) % 2 < 1, 0.86);
+    if (!yard && back && l > 3.4) backLife(inn, { len: l, z: 0.004, wallH: h.wallH, seed: seed * 2 + (side > 0 ? 1 : 0), foot: 0.36, door: look.shutters, snow });
   }
 }
 

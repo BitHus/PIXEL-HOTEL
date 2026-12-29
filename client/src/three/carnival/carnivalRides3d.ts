@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { painted } from '../nature/paint3d.ts';
 import { bake, bakedGlow, bakedPlain, freeTemplate } from '../square/squareBake.ts';
-import { cone, shell, tube, type Tone } from '../square/townPieces3d.ts';
+import { cone, shell, tint, tube, type Tone } from '../square/townPieces3d.ts';
 import { beam, BERRY, BLUE, bulb, CORAL, CREAM, DARK, hem, HONEY, IRON, MINT, type P, ringEdge, roundCloth, SNOW, STONE, turnedThing, WOOD_LIGHT } from './carnivalKit3d.ts';
 
 export const WHEEL = { x: 12.9, z: -3.7, y: 3.15, r: 2.35 } as const;
@@ -104,7 +104,7 @@ export function createRides(snow: boolean): Rides {
     r.add(g);
     tube(g, 0.032, 0.032, 1.56 - (k % 2) * 0.13, HONEY, 0, 0, 0, 5);
     g.scale.setScalar(1.25);
-    pony(g, k % 3 === 0 ? MINT : k % 3 === 1 ? CORAL : BLUE);
+    pony(g, k % 3 === 0 ? MINT : k % 3 === 1 ? CORAL : BLUE, k);
   }
   for (let k = 0; k < 12; k++) {
     const a = ((k + 0.5) / 12) * Math.PI * 2;
@@ -135,19 +135,33 @@ export function createRides(snow: boolean): Rides {
 
 export function carouselFoot(p: P): void {
   const { x, z, r } = CAROUSEL;
+  // 29 DEC: a board floor laid in wedges (it was a bare grey-green disc), a red step and a pale stone foot round it.
   roundCloth(p, [[r + 0.2, 0], [r + 0.2, 0.16]], x, z, 18, [STONE], { steps: 1 });
-  roundCloth(p, [[r + 0.2, 0.16], [r, 0.17], [r, 0.3], [0.001, 0.3]], x, z, 18, [MINT], { steps: 1 });
+  roundCloth(p, [[r + 0.2, 0.16], [r, 0.17], [r, 0.3]], x, z, 18, [BERRY], { steps: 1 });
+  roundCloth(p, [[r, 0.3], [r - 0.16, 0.302]], x, z, 18, [HONEY], { steps: 1 });
+  roundCloth(p, [[r - 0.16, 0.302], [0.42, 0.303]], x, z, 18, [BOARD, BOARD_L], { steps: 1 });
 }
 
-/** A round little wooden pony, nose along +z, its back at 0.75. */
-function pony(p: P, saddle: Tone): void {
+const [BOARD, BOARD_L] = [tint('oak', 'walnut', 0.3), tint('oak', 'tan', 0.35)];
+/** Coat, mane and hooves: a bay, a dapple grey, a black, a chestnut, a cream and a dun. */
+const COATS: readonly (readonly [Tone, Tone])[] = [
+  [tint('oak', 'walnut', 0.35), tint('outline', 'walnut', 0.4)], [tint('steel', 'silver', 0.45), tint('slate', 'steel', 0.2)], [tint('night', 'slate', 0.4), tint('cream', 'silver', 0.4)],
+  [tint('rust', 'oak', 0.5), tint('butter', 'tan', 0.4)], [CREAM, tint('oak', 'tan', 0.4)], [tint('tan', 'oak', 0.4), tint('walnut', 'outline', 0.4)],
+];
+/** A round little wooden pony, nose along +z, its back at 0.75: a coat of its own, a full mane and tail, a woven blanket under a saddle, a bridle. */
+function pony(p: P, saddle: Tone, k: number): void {
+  const [CREAM, MANE] = COATS[k % COATS.length]!;
   const body = turnedThing(p, [[0.001, 0], [0.15, 0.05], [0.2, 0.22], [0.17, 0.42], [0.19, 0.6], [0.001, 0.7]], 0, 0.62, -0.36, CREAM, 7);
   body.rotation.x = Math.PI / 2;
   roundCloth(body, [[0.205, 0.24], [0.195, 0.46]], 0, 0, 7, [saddle], { steps: 1 });
   beam(p, [0, 0.66, 0.2], [0, 1.02, 0.36], 0.17, CREAM, 'none', 0.2);
   beam(p, [0, 1.06, 0.26], [0, 0.94, 0.6], 0.18, CREAM, 'none', 0.18);
-  beam(p, [0, 0.8, 0.14], [0, 1.18, 0.24], 0.07, WOOD_LIGHT, 'none', 0.12);
-  beam(p, [0, 0.68, -0.32], [0, 0.42, -0.5], 0.1, WOOD_LIGHT, 'none');
+  beam(p, [0, 0.76, 0.1], [0, 1.2, 0.24], 0.09, MANE, 'none', 0.16);
+  beam(p, [0, 1.17, 0.24], [0, 1.1, 0.42], 0.1, MANE, 'none', 0.08);
+  beam(p, [0, 0.72, -0.32], [0, 0.6, -0.5], 0.13, MANE, 'none');
+  beam(p, [0, 0.64, -0.47], [0, 0.32, -0.52], 0.11, MANE, 'none');
+  beam(p, [0, 0.8, 0.02], [0, 0.84, -0.2], 0.24, WOOD_LIGHT, 'none', 0.08);
+  beam(p, [0, 0.985, 0.49], [0, 0.965, 0.54], 0.21, HONEY, 'none', 0.21);
   for (const s of [-1, 1]) {
     painted(cone(p, 0.05, 0.13, CREAM, s * 0.06, 1.12, 0.3, 4), 'none');
     beam(p, [s * 0.1, 0.55, 0.2], [s * 0.1, 0.28, 0.4], 0.09, CREAM, 'none');

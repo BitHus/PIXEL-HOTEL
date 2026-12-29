@@ -71,9 +71,13 @@ export function rockPropGeometry(kind: RockPropKind, stoneHex: string, accent: s
   const parts: Part[] = [];
   const lit = `#${new THREE.Color(wood).multiplyScalar(1.45).getHexString()}`;
   if (kind === 'spire') {
-    // Dripstones on the rock, the biggest leaning a little (28 DEC: they were bare cones).
-    for (const [x, z, r, h, lean, tiers, seed] of [[0, 0, 0.33, 1.6, 0.05, 4, 1], [0.36, 0.16, 0.22, 0.9, 0.14, 2, 2], [-0.31, 0.2, 0.17, 0.5, -0.2, 1, 3]] as const)
-      parts.push([dripstone({ x, z, r, h, tiers, sides: tiers === 4 ? 5 : 4, seed, lean: [lean, 0.03], base: stoneHex, plain: true }), '', 0]);
+    // 29 DEC: a grown cluster of dripstones in a breath of the band's stone; round normals, so mineMap3d.ts draws it with the wet material.
+    const g = dripstone('spire').clone();
+    const own = g.attributes.color!;
+    const host = new THREE.Color(stoneHex).lerp(new THREE.Color('#ffffff'), 0.62);
+    for (let i = 0; i < own.count; i++) own.setXYZ(i, own.getX(i) * host.r, own.getY(i) * host.g, own.getZ(i) * host.b);
+    g.setAttribute('aGlow', new THREE.Float32BufferAttribute(new Float32Array(own.count), 1));
+    return g;
   } else if (kind === 'beams') {
     // An old shoring frame, half fallen: two posts, the cap slid down on one side, a plank against it.
     parts.push([beam(0.17, 1.35, 0.17, -0.45, 0.62, 0, 0.06), wood, 0]);

@@ -11,7 +11,8 @@ import { townGroundGeometry } from './townGround3d.ts';
 import { PAT } from '../nature/paint3d.ts';
 import { chimneyTop, facadeBox, houseBounds, houseFacade } from './townHouses3d.ts';
 import { hazeAt, LAND_REACH, LAND_Y, townLandGeometry } from './townBackdrop3d.ts';
-import { PROP_KINDS, washingLine } from './townProps3d.ts';
+import { PROP_KINDS } from './townProps3d.ts';
+import { WASH_TOP, washingLine } from './washing3d.ts';
 import { CANAL_SUB, canalSurface, createTownWater, FOUNTAIN_WATER, townWaterBuffer } from './townWater3d.ts';
 import { COUNTER_BACK, COUNTER_FRONT, COUNTER_H, SELLER_CLEAR, SELLER_STEP } from './stallBooths3d.ts';
 import { IDLE_LOOK_MS, PAIR_CHAT_MS, PAIR_HEAR_PX, standerSeed } from './squareLife3d.ts';
@@ -295,7 +296,7 @@ describe('TM10 people and street dressing', () => {
     expect(PAIR_HEAR_PX).toBeGreaterThan(8 * 32);
   });
 
-  it('washing lines hang between houses above head height, with cloths; none crosses a stall', () => {
+  it('washing lines hang between posts that stand on the ground, the wash pegged to the rope; none crosses a stall', () => {
     expect(TOWN.lines.length).toBeGreaterThanOrEqual(3);
     TOWN.lines.forEach((l, i) => {
       const len = Math.hypot(l.to[0] - l.from[0], l.to[1] - l.from[1]);
@@ -305,11 +306,21 @@ describe('TM10 people and street dressing', () => {
       washingLine(g, l, i);
       g.updateMatrixWorld(true);
       const bb = new THREE.Box3().setFromObject(g);
-      expect(bb.min.y, `line ${i}`).toBeGreaterThan(1.75); // above a doll's head
+      expect(bb.min.y, `line ${i} stands`).toBeLessThanOrEqual(0); // 29 DEC (owner): nothing floats, the posts are in the ground
       expect(bb.max.y).toBeLessThan(3);
       let cloths = 0;
-      g.traverse((o) => void ((o as THREE.Mesh).isMesh && o.name === 'cloth' && cloths++));
+      g.traverse((o) => {
+        if (o.name !== 'cloth') return;
+        cloths++;
+        // Every piece hangs from the rope (its top at the rope, or a sleeve's just under it) and clear of the garden under it.
+        const b = new THREE.Box3().setFromObject(o);
+        expect(b.max.y, `line ${i}`).toBeGreaterThan(WASH_TOP - 0.35);
+        expect(b.min.y, `line ${i}`).toBeGreaterThan(0.8);
+      });
       expect(cloths).toBeGreaterThanOrEqual(2);
+      // It stands in a kitchen garden, where nobody walks: low washing in a street would hang through the dolls.
+      const inGarden = ([x, z]: readonly [number, number]): boolean => TOWN.props.some((q) => q.kind === 'garden' && x > q.col && x < q.col + (q.w ?? 1) && z > q.row && z < q.row + (q.d ?? 1));
+      expect(inGarden(l.from) && inGarden(l.to), `line ${i} in a garden`).toBe(true);
       for (const s of STALLS) expect(l.from[0] > s.cell.c + 3 || l.to[0] < s.cell.c || Math.min(l.from[1], l.to[1]) > s.cell.r + 2 || Math.max(l.from[1], l.to[1]) < s.cell.r, s.id).toBe(true);
     });
   });

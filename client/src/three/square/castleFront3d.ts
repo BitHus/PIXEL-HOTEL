@@ -9,6 +9,7 @@
 // ALL SIDES (owner 7 Dec): the free camera turns round the town, so backs and sides are finished too and the yard behind the wall has a path, a well,
 // barrels, crates, a weapon rack and a hay cart. Original code-built art, palette colours and mixes of them.
 import * as THREE from 'three';
+import { flameInstanced } from '../fx/flame3d.ts';
 import { mat } from '../kit.ts';
 import { painted } from '../nature/paint3d.ts';
 import { archRing, archWindow, CASTLE, faceFrame, flag, forkedBanner, head, merlons, plankDoor, portcullis, quoins, ring, roundWindow, towerRoof } from './buildingParts3d.ts';
@@ -54,10 +55,10 @@ export function castleWallGaps(at: CastleFrontAt): [number, number][] {
   ];
 }
 
-/** The two wall braziers (world units): where their fire hangs (pure; the night pools sit under them). */
+/** The two wall torches (world units): where their fire burns (pure; the night pools sit under them). */
 export function castleBraziers(gateX: number): { x: number; y: number; z: number }[] {
-  const z = DRUM.z + DRUM.r * Math.cos(Math.PI / 8) + 0.32;
-  return [-1, 1].map((s) => ({ x: gateX + s * DRUM.off, y: BRAZIER_Y, z }));
+  const z = DRUM.z + DRUM.r * Math.cos(Math.PI / 8) + 0.15 + 0.96 * Math.sin(TORCH_LEAN);
+  return [-1, 1].map((s) => ({ x: gateX + s * DRUM.off, y: BRAZIER_Y - 0.62 + 0.96 * Math.cos(TORCH_LEAN), z }));
 }
 
 /** An 8-sided round with a FLAT face toward the square (+z), lit as a round: an open tube of castle stone (16 triangles). y = its bottom. */
@@ -82,29 +83,35 @@ export function roundTower(p: THREE.Object3D, x: number, z: number, r: number, h
   flag(p, x, h + 0.8 + roofH - 0.15, z, 1.1, cloth, 0.85);
 }
 
-/** One tongue of fire for the glow mesh: narrow on the coals, a belly, a tip that bends by `sway`; ember red below, orange, pale yellow at the belly's
- * heart, red again at the tip. */
-function fireTongue(p: THREE.Object3D, x: number, y: number, z: number, r: number, h: number, sway: number, sides: number): void {
-  const prof: readonly (readonly [number, number, string])[] = [[0.8, 0, '#a22d14'], [1, 0.24, '#ffc86a'], [0.52, 0.62, '#f58f2e'], [0, 1, '#c93a1c']];
-  const at = (k: number, i: number): V3 => {
-    const [w, f] = prof[k]!;
-    const a = (i / sides) * Math.PI * 2 + k * 0.4;
-    return [x + Math.sin(a) * w * r + sway * f * f * 1.6, y + f * h, z + Math.cos(a) * w * r];
-  };
-  const [pos, col]: [number[], number[]] = [[], []];
-  const put = (k: number, i: number): void => { pos.push(...at(k, i)); const c = new THREE.Color(prof[k]![2]); col.push(c.r, c.g, c.b); };
-  for (let k = 0; k + 1 < prof.length; k++) for (let i = 0; i < sides; i++) {
-    put(k, i); put(k, i + 1); put(k + 1, i + 1);
-    if (k + 2 < prof.length) { put(k, i); put(k + 1, i + 1); put(k + 1, i); }
+/** 29 DEC (manager: "still orange cones"): A REAL TORCH on the tower: an iron wall plate with two arms and rings, an ash pole that leans out of them,
+ * and a head wound with cloth in two rolls, charred on top. Its fire is the game's own living flame (castleFires, one draw call for both). */
+function wallTorch(p: THREE.Object3D, x: number, y: number, face: number): void {
+  const iron = tint('night', 'slate', 0.35);
+  painted(boxFaces(p, 0.24, 0.74, 0.05, iron, x, y - 0.56, face, [0, 1, 4]), 'none');
+  const t = new THREE.Group();
+  t.position.set(x, y - 0.62, face + 0.15);
+  t.rotation.x = TORCH_LEAN;
+  p.add(t);
+  painted(tube(t, 0.065, 0.045, 0.86, tint('walnut', 'oak', 0.5), 0, 0, 0, 5), 'planks');
+  for (const [h, out] of [[0.2, 0.2], [0.56, 0.3]] as const) {
+    tube(t, 0.105, 0.105, 0.08, iron, 0, h, 0, 6);
+    openBox(p, 0.06, 0.07, out, iron, x, y - 0.62 + h * Math.cos(TORCH_LEAN), face + out / 2 + 0.02);
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.computeVertexNormals();
-  p.add(new THREE.Mesh(g, mat('white', 1.3)));
+  // Two rolls of wound cloth, the upper one burnt.
+  painted(tube(t, 0.17, 0.08, 0.13, tint('tan', 'walnut', 0.35), 0, 0.72, 0, 7), 'thatch');
+  painted(tube(t, 0.14, 0.185, 0.15, tint('walnut', 'outline', 0.4), 0, 0.85, 0, 7), 'thatch');
+}
+const TORCH_LEAN = 0.3;
+
+/** The fire on both torches: placed by castleBraziers; the caller hides it when the castle side sinks. */
+export function castleFires(gateX: number): THREE.InstancedMesh {
+  const m = flameInstanced(0.42, 2, 'torch');
+  castleBraziers(gateX).forEach((f, i) => m.setMatrixAt(i, new THREE.Matrix4().setPosition(f.x, f.y, f.z)));
+  m.name = 'town-castle-fires';
+  return m;
 }
 
-/** One drum tower of the gate: the round tower with lit shuttered windows, slits, a forked cloth and a wall brazier. */
+/** One drum tower of the gate: the round tower with lit shuttered windows, slits, a forked cloth and a wall torch. */
 function drumTower(p: THREE.Object3D, x: number, side: 1 | -1, snow: boolean): void {
   const { z, r, h } = DRUM;
   roundTower(p, x, z, r, h, DRUM.roofH, 'crimson', snow);
@@ -123,12 +130,7 @@ function drumTower(p: THREE.Object3D, x: number, side: 1 | -1, snow: boolean): v
   for (const a of [Math.PI * 0.75, -Math.PI * 0.75]) plate(turned(a), 0.12, 0.6, 'outline', 0, 3.3, 0.02);
   plate(p, 0.12, 0.5, 'outline', x, 5.2, face + 0.02);
   forkedBanner(p, x, 4.75, face + 0.02, 0.6, 1.25, 'crimson');
-  // The wall brazier: an iron arm, a bowl, glowing coals and a flame (the fire bakes into the glow mesh).
-  const bz = face + 0.32;
-  openBox(p, 0.07, 0.07, 0.34, 'night', x, BRAZIER_Y - 0.14, face + 0.17);
-  // An iron fire basket: a bowl of iron bands and a flame that pales to its heart.
-  tube(p, 0.29, 0.11, 0.28, CASTLE.iron(), x, BRAZIER_Y - 0.02, bz, 5);
-  fireTongue(p, x, BRAZIER_Y + 0.16, bz, 0.25, 0.74, 0.05, 5);
+  wallTorch(p, x, BRAZIER_Y, face);
 }
 
 /** The gatehouse between the drum towers: a deep arch with the portcullis, a lit guard room over it, the machicolated parapet, a plank threshold. */

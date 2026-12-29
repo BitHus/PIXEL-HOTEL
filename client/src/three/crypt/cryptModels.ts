@@ -212,11 +212,29 @@ export function buildProp(g: THREE.Group, look: PropLook, seed: number, acrossX 
       for (const y of [0.3, 1.1]) bx(g, 0.94, 0.08, 0.2, iron('dusk'), 0, y, -0.3, 0.01);
       bl(g, 0.06, 'gold', 0.3, 0.75, -0.2, 0);
       break;
-    case 'barrel':
-      cy(g, 0.3, 0.27, 0.72, 'oak', 0, 0, 0, 12);
-      for (const y of [0.12, 0.56]) cy(g, 0.315, 0.315, 0.05, iron('dusk'), 0, y, 0, 12);
-      cy(g, 0.26, 0.26, 0.03, 'walnut', 0, 0.72, 0, 12);
+    case 'barrel': {
+      // 29 DEC: an old cask like the tavern's: a belly, staves of two woods, four iron hoops, a sunk lid with boards; moss on its foot and one stave broken off.
+      const k = new THREE.Group();
+      k.rotation.y = seed * 1.3;
+      g.add(k);
+      const prof = [[0.25, 0], [0.305, 0.17], [0.325, 0.36], [0.305, 0.55], [0.25, 0.72]] as const;
+      const broken = seed % 3 === 0 ? 2 : -1;
+      for (let i = 0; i < 10; i++) {
+        const top = i === broken ? 3 : prof.length;
+        const pos: number[] = [];
+        const at = (j: number, e: number): number[] => { const a = ((i + (e ? 0.97 : 0.03)) / 10) * Math.PI * 2; const [r, y] = prof[j]!; return [Math.sin(a) * r, y, Math.cos(a) * r]; };
+        for (let j = 0; j + 1 < top; j++) pos.push(...at(j, 0), ...at(j, 1), ...at(j + 1, 1), ...at(j, 0), ...at(j + 1, 1), ...at(j + 1, 0));
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        geo.computeVertexNormals();
+        k.add(new THREE.Mesh(geo, mat(i % 3 === 1 ? 'clay' : 'oak')));
+      }
+      cy(k, 0.235, 0.24, 0.6, 'outline', 0, 0.02, 0, 10);
+      for (const x of [-0.13, 0, 0.13]) bx(k, 0.12, 0.03, 0.38 - Math.abs(x) * 0.8, x ? 'oak' : 'clay', x, 0.62, 0, 0.006);
+      for (const [y, r] of [[0.05, 0.272], [0.2, 0.317], [0.46, 0.32], [0.62, 0.285]] as const) cy(k, r, r, 0.045, iron('dusk'), 0, y, 0, 10);
+      for (const [a, r] of [[0.6, 0.1], [1.3, 0.07], [3.9, 0.09]] as const) bl(k, r, a > 2 ? 'forest' : 'pine', Math.sin(a) * 0.27, 0.02, Math.cos(a) * 0.27, 0).scale.y = 0.6;
       break;
+    }
     case 'crate': {
       // S-20 (owner: "plain flat boxes"): a slatted supply crate, original: corner posts, three planks a side with dark gaps, a
       // diagonal brace on every face, iron corner caps and a plank lid. Variants by seed: a smaller crate stacked on top (turned),

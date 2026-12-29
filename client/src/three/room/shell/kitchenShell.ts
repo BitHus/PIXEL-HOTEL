@@ -262,10 +262,19 @@ function oven(f: THREE.Group, ox: number, glass: THREE.Material): void {
   slab(f, 1.2, 0.04, 0.2 + D, STONE_LIT, ox, 0.42, D / 2 - 0.1);
   slab(f, 1.1, 0.4, 0.2 + D - 0.04, STONE, ox, 0.46, D / 2 - 0.12);
   archTop(f, 0.55, 0.2 + D - 0.04, STONE_LIT, ox, 0.86, D / 2 - 0.12);
-  // The mouth: a dark arch with embers at its sill.
+  // 29 DEC (the hole looked painted on): a ring of bricks stands out round a deep mouth, soot above it, embers and two loaves inside.
   slab(f, 0.44, 0.24, 0.02, 'outline', ox, 0.52, D - 0.03);
   archTop(f, 0.22, 0.02, 'outline', ox, 0.76, D - 0.03, 6);
-  slab(f, 0.36, 0.05, 0.02, glass, ox, 0.53, D - 0.015);
+  slab(f, 0.4, 0.05, 0.02, glass, ox, 0.53, D - 0.015);
+  for (const [dx, c] of [[-0.1, 'tan'], [0.09, 'sand']] as const) lump(f, 0.075, 0.07, 0.03, c, ox + dx, 0.57, D - 0.01);
+  for (const s of [-1, 1]) for (let i = 0; i < 2; i++) slab(f, 0.1, 0.12, 0.09, (i + (s > 0 ? 1 : 0)) % 2 ? 'clay' : 'rust', ox + s * 0.27, 0.51 + i * 0.125, D + 0.01);
+  for (let i = 0; i < 7; i++) {
+    const t = ((i + 0.5) / 7) * Math.PI;
+    const m = slab(f, 0.1, 0.115, 0.09, i === 3 ? STONE_LIT : i % 2 ? 'clay' : 'rust', ox, 0, D + 0.01);
+    m.position.set(ox + Math.cos(t) * 0.27, 0.76 + Math.sin(t) * 0.27, D + 0.01);
+    m.rotation.z = t;
+  }
+  disc(f, 0.13, 0.012, STONE_DARK, ox, 1.16, D - 0.02, 7);
   slab(f, 0.56, 0.05, 0.05, STONE_DARK, ox, 0.47, D - 0.03);
 }
 

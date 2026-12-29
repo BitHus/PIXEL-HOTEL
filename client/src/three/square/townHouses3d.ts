@@ -11,6 +11,7 @@
 // Original code-built art, Endesga palette names only. No rules here: a house is a blocking data piece; only the tavern has a door.
 import * as THREE from 'three';
 import { backLife } from './townBacks3d.ts';
+import { pictureOf, pictureWindow } from './townPictures3d.ts';
 import { chimneyKind, TAVERN_SMOKE_SCALE, TOWN, TOWN_LANDMARKS, townFacades, type FacadeLook, type PaletteName, type ShopSign, type TownBuilding } from '@pixel-hotel/shared';
 import { box, mat } from '../kit.ts';
 import { landmarkCrown, TOWER_W } from './townLandmarks3d.ts';
@@ -121,20 +122,6 @@ function windowAt(p: THREE.Object3D, x: number, y: number, z: number, w: number,
       const m = plate(p, 0.22, h + 0.06, shutters, hinge + s * 0.11 * Math.cos(a), y - 0.03, z + 0.03 + 0.11 * Math.sin(a));
       m.rotation.y = -s * a;
     }
-}
-
-/** A plain window for sides and backs: a frame, glass, one bar and a stone sill (8 triangles). */
-function plainWindow(p: THREE.Object3D, x: number, y: number, z: number, w = 0.44, h = 0.42, timber: PaletteName = 'walnut', glass: Tone = 'navy', full = true, shutters: Tone | null = null): void {
-  plate(p, w + 0.1, h + 0.1, timber, x, y - 0.05, z);
-  plate(p, w, h, glass, x, y, z + 0.01);
-  if (!full) return;
-  // 28 DEC: shutters hooked back against the wall in the house's own colour; they take the place of the sill and the mullion.
-  if (!shutters) {
-    plate(p, 0.05, h, timber, x, y, z + 0.02);
-    plate(p, w + 0.24, 0.09, 'silver', x, y - 0.12, z + 0.02);
-    return;
-  }
-  for (const s of [-1, 1]) painted(plate(p, w * 0.48, h + 0.08, shutters, x + s * w * 0.79, y - 0.04, z + 0.03), 'planks');
 }
 
 /** A window box under a window: a walnut trough, a bed of leaves and three blooms standing up out of it. */
@@ -412,10 +399,9 @@ function plainWall(face: THREE.Object3D, len: number, h: HouseDims, floors: numb
   for (let f = 0; f < floors; f++) {
     if (f === 0 && (seed % 2 === 0 || (life?.back && !life.yard))) continue; // the back door stands there
     const y = f === 0 ? 0.6 : FLOOR_H0 + (f - 1) * FLOOR_H + 0.32;
-    const glass: Tone = (seed + f) % 3 === 0 ? mat('orange', 1.05) : tint('navy', 'steel', 0.18);
-    plainWindow(face, ((seed + f) % 3 - 1) * len * 0.2, y, z + 0.004, 0.44, 0.42, tim, glass, full && !look.tavern, life && !life.bare ? look.shutters : null);
+pictureWindow(face, ((seed + f) % 3 - 1) * len * 0.18, y - 0.08, z + 0.004, pictureOf(look.shutters), (seed + f) % 3 === 0);
   }
-  if (life?.back && !life.yard) backLife(face, { len, z: z + 0.016, wallH: h.wallH, seed, foot: lowBuilt && !look.tavern ? 0 : 0.3, door: look.shutters, timber: tim, snow: life.snow });
+  if (life?.back && !life.yard) backLife(face, { len, z: z + 0.016, wallH: h.wallH, seed, foot: lowBuilt && !look.tavern ? 0 : 0.3, door: look.shutters, snow: life.snow });
   // Two braces in the top floor's corners: the bare plaster of a side reads as a wall that was built.
   if (!look.tavern && full) {
     const y0 = floors > 1 ? h.wallH - FLOOR_H : 0.3;
@@ -569,6 +555,6 @@ export function houseFacade(p: THREE.Object3D, b: TownBuilding, look: FacadeLook
     }
   }
   // A gable-front house: the gable above the top floor carries a small loft window (the town hall's carries its clock).
-  if (gableFront && look.landmark !== 'hall') plainWindow(g, 0, wallH + h.rise * 0.22, planeOf(b.floors - 1) + 0.02, 0.36, 0.36, tim);
+  if (gableFront && look.landmark !== 'hall') pictureWindow(g, 0, wallH + h.rise * 0.2, planeOf(b.floors - 1) + 0.02, pictureOf(look.shutters), false, 0.74);
   if (look.sign) shopSign(g, W / 2 - 0.14, planeOf(b.floors > 1 ? 1 : 0) - 0.014, look.sign);
 }

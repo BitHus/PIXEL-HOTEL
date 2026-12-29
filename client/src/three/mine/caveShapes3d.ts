@@ -1,8 +1,9 @@
 // The cave's grown shapes (28 Dec audit: stalagmites were plain cones, crystals flat blue spikes, mushrooms green half balls). Three small builders
-// with the shade in the vertex colours: DRIPSTONE (stacked wet collars that narrow to a blunt tip), PRISM (a six-sided crystal with a skew point, dark
+// with the shade in the vertex colours: PRISM (a six-sided crystal with a skew point, dark
 // at its foot and pale at its tip, every face its own tone) and TOADSTOOL (a bent stalk with a skirt, gills under the cap, a curled rim, spots).
 // In code and not from Blender: they are instanced, take the band's colour, and are a few rings of points each. Draws only.
 import * as THREE from 'three';
+import { DRIPSTONES } from './dripstoneShapes.ts';
 import { cellHash } from './mineLayout.ts';
 
 type V3 = readonly [number, number, number];
@@ -43,31 +44,28 @@ function skin(t: Tris, rings: readonly V3[][], colour: (ring: number, i: number)
 const ring = (x: number, y: number, z: number, r: number, sides: number, turn = 0, wob?: (i: number) => number): V3[] =>
   Array.from({ length: sides }, (_, i) => { const a = -((i / sides) * Math.PI * 2 + turn); const q = r * (wob ? wob(i) : 1); return [x + Math.cos(a) * q, y, z + Math.sin(a) * q] as const; });
 
-/** One dripstone on the floor at (x, z): `tiers` collars, each a little narrower, leaning along (lx, lz), `plain` = two rings a collar instead of three. `base` its stone; bands of warm and cool lime. */
-export function dripstone(o: { x: number; z: number; r: number; h: number; tiers: number; sides: number; seed: number; lean?: readonly [number, number]; base?: string; plain?: boolean }): THREE.BufferGeometry {
-  const t = new Tris();
-  const [lx, lz] = o.lean ?? [0, 0];
-  const rings: V3[][] = [];
-  const shades: Shade[] = [];
-  const bands = [tone('#d9cdbd'), tone('#c2bcc0'), tone('#e6d6b4')];
-  const own = o.base ? new THREE.Color(o.base) : null;
-  const put = (f: number, r: number, light: number, tier: number): void => {
-    const bend = f * f * o.h;
-    rings.push(ring(o.x + lx * bend, f * o.h, o.z + lz * bend, r, o.sides, o.seed + tier * 0.35, (i) => 1 + (cellHash(o.seed * 17 + tier * 5 + i, 95) - 0.5) * 0.24));
-    const c = bands[(tier + o.seed) % 3]!.clone().multiplyScalar(light);
-    shades.push(own ? c.multiply(own) : c);
-  };
-  for (let k = 0; k < o.tiers; k++) {
-    const f = k / o.tiers;
-    const wide = o.r * (1 - f * 0.86) ** 1.25;
-    const next = o.r * (1 - ((k + 1) / o.tiers) * 0.86) ** 1.25;
-    put(f + (k ? 0.012 : -0.04), wide * (k ? 1.06 : 1.2), k ? 0.62 : 0.45, k);
-    if (!o.plain) put(f + 0.42 / o.tiers, wide * 0.96, 1.0, k);
-    if (k + 1 < o.tiers) put(f + 0.97 / o.tiers, next * (o.plain ? 0.96 : 0.86), o.plain ? 1.05 : 0.72, k);
-  }
-  const bend = o.h * 1.02;
-  skin(t, rings, (k) => shades[k]!, { at: [o.x + lx * bend, o.h, o.z + lz * bend], colour: own ? own.clone().multiplyScalar(1.7) : tone('#ffffff', 1.5) });
-  return t.geo();
+const grown = new Map<string, THREE.BufferGeometry>();
+/** THE DRIPSTONES (29 Dec, owner: the first ones read as stacked cones): fused columns on a skirt of flowstone, grown and painted in Blender
+ * (art-src/blender/build_dripstones.py). Smooth normals: draw them with a wet material, not a flat-shaded one. `cluster` and `mossy` stand on the
+ * cave floor, `spire` on the rock. Not indexed, cached: clone before you change it. */
+export function dripstone(shape: keyof typeof DRIPSTONES): THREE.BufferGeometry {
+  let g = grown.get(shape);
+  if (g) return g;
+  const [points, colours, triangles] = DRIPSTONES[shape].map((t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0)));
+  const pos = Float32Array.from(new Int16Array(points!.buffer), (v) => v / 1000);
+  const c = new THREE.Color();
+  const col = new Float32Array(pos.length);
+  for (let i = 0; i < col.length; i += 3) c.setRGB(colours![i]! / 255, colours![i + 1]! / 255, colours![i + 2]! / 255, THREE.SRGBColorSpace).toArray(col, i);
+  const whole = new THREE.BufferGeometry();
+  whole.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  whole.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  whole.setIndex(new THREE.BufferAttribute(new Uint16Array(triangles!.buffer), 1));
+  whole.computeVertexNormals();
+  g = whole.toNonIndexed();
+  whole.dispose();
+  g.userData.grown = true;
+  grown.set(shape, g);
+  return g;
 }
 
 /** Loose stones round a foot: low four-sided lumps, [x, z, radius]. 12 triangles each. */

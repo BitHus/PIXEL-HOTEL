@@ -312,6 +312,18 @@ const snowCoverGlsl = (roof: boolean, atlas: boolean, small = false): string => 
     c0 = mix(c0, c0 * vec3(1.12, 0.92, 0.62), up * min(1.0, uSnow * 1.4) * (1.0 - sGreen) * sPlant);
     c0 = mix(c0, c0 * mix(vec3(1.0), meadowTone(pc) * (0.975 + 0.05 * h1), sGreen), up);
     ${small ? 'sK *= 1.0 - smoothstep(0.05, 0.09, max(c0.r, max(c0.g, c0.b)) - min(c0.r, min(c0.g, c0.b)));' : ''}
+    ${small ? '' : `// 29 DEC (list of ugliest things: "one flat lilac plane"): the block stays square, its top is a mossy turf with round tufts of heather in changing tints
+    if (vUp > 0.5 && sPlant > 0.5 && sGreen < 0.5) {
+      vec2 hq = vWPos.xz * 5.0;
+      vec2 hc = floor(hq);
+      float h2 = fract(sin(dot(hc, vec2(41.3, 289.1))) * 24634.63);
+      float h3 = fract(h2 * 57.31);
+      float hd = length(fract(hq) - vec2(0.36 + 0.28 * h2, 0.36 + 0.28 * h3));
+      float tuft = 1.0 - smoothstep(0.2 + 0.22 * h3, 0.3 + 0.22 * h3, hd);
+      vec3 turf = mix(vec3(0.13, 0.17, 0.05), vec3(0.2, 0.2, 0.07), h1);
+      vec3 bloom = c0 * mix(vec3(0.92, 0.66, 0.92), vec3(1.3, 0.98, 1.16), h2) * (1.12 - 0.5 * hd);
+      c0 = mix(turf * line + turf * 0.4 * (1.0 - line), bloom, tuft * step(0.16, h2));
+    }`}
     // the heath: a lighter or darker block here and there, never one flat mauve carpet
     c0 *= mix(1.0, (0.88 + 0.2 * smoothstep(0.36, 0.62, n1)) * (0.95 + 0.1 * h1), up * (1.0 - sGreen) * sPlant);
     ${small ? '' : `if (trod) {
