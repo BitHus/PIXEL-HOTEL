@@ -26,9 +26,9 @@ export const CASTLE_PLACES: Readonly<Record<string, readonly Place[]>> = {
   'castle-far-west': [-4, 12].map((x) => ({ piece: 'toren_ver', x, z: -16.3 })),
   'castle-far-east': [{ piece: 'muur_achter', x: 0, z: -16.3 }, ...[36, 52].map((x) => ({ piece: 'toren_ver', x, z: -16.3 }) as const)],
 };
-/** The gate and the keep have a light twin (ONE mesh for both) for a phone that is zoomed out: there a window is a few pixels wide. */
-const TWIN: readonly Place[] = [{ piece: 'poort_ver', x: 24, z: -0.35 }, ...WEST, { piece: 'burcht_ver', x: 24.77, z: -6.9 }, { piece: 'toren_ver', x: 19.5, z: -9.1, k: 1.29, turn: 0.4 }];
-const TWIN_OF = ['castle-gate-west', 'castle-keep'];
+/** The gate, the keep and the walls beside them have a light twin (ONE mesh for all) for a phone that is zoomed out: there a window is a few pixels wide. */
+const TWIN: readonly Place[] = [{ piece: 'poort_ver', x: 24, z: -0.35 }, { piece: 'muur_west', x: 0, z: -0.5 }, { piece: 'muur_oost', x: 0, z: -0.5 }, ...[-1.6, 49.6].map((x) => ({ piece: 'toren_ver', x, z: -0.6, k: 1.14 }) as const), { piece: 'burcht_ver', x: 24.77, z: -6.9 }, { piece: 'toren_ver', x: 19.5, z: -9.1, k: 1.29, turn: 0.4 }];
+const TWIN_OF = ['castle-gate-west', 'castle-east', 'castle-keep'];
 /** An upright screen below this zoom (play is 1) draws the twin; it goes again a little above it, so a pinch at the edge does not flicker. */
 const TWIN_ZOOM = 0.76;
 /** What is left standing while the castle is sunk: the low whole wall with the round feet of the towers. */
@@ -110,6 +110,7 @@ function standIn(gateX: number, w: number): THREE.Mesh | null {
   for (const x of [-1.6, w + 1.6]) tower(x, -0.6, 1.4, 4.6, 2.6);
   for (const s of [-1, 1]) tower(gateX + s * 2.37, -0.35, 1.1, 4.4, 2.5);
   painted(shell(t, 9.4, 6.4, 5, stone, gateX, 0, -6.9), 'stone');
+  ring(t, 0, 7.2, 3.6, CASTLE.slate(), gateX, 6.4, -6.9, 'tiles', 4).scale.z = 0.56;
   const b = bakeParts(t);
   freeTemplate(t);
   b.glow?.dispose();
@@ -143,6 +144,7 @@ export function buildCastleModel(group: THREE.Group, at: { gateX: number; w: num
   let foot: THREE.Mesh | null = null;
   let whole = 1;
   let here = false;
+  let building: Promise<void> | null = null;
   /** Builds the castle mesh by mesh (each still hidden), then swaps it for the plain one in one go. */
   function* steps(file: CastleFile): Generator<void> {
     if (here) return;
@@ -177,8 +179,10 @@ export function buildCastleModel(group: THREE.Group, at: { gateX: number; w: num
     arrive(file) {
       for (const _ of steps(file));
     },
-    async arriveSlowly(file) {
-      for (const _ of steps(file)) await new Promise((r) => requestAnimationFrame(r));
+    arriveSlowly(file) {
+      return (building ??= (async () => {
+        for (const _ of steps(file)) await new Promise((r) => requestAnimationFrame(r));
+      })());
     },
     light(dark) {
       panes.value = PANE_DAY + (PANE_NIGHT - PANE_DAY) * (dark ?? 0);
