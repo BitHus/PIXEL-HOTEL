@@ -289,16 +289,8 @@ function bell(out: TriMesh, x: number, y: number, z: number, r: number, light: T
   }
 }
 
-/** A round lantern on a post top or a wall: iron cage, warm glass. `glass` is shared so the dusk can light every one. */
-export function lantern(p: THREE.Object3D, x: number, y: number, z: number, glass: THREE.Material): void {
-  box(p, 0.2, 0.05, 0.2, 'ink', x, y, z, 0.01);
-  box(p, 0.15, 0.2, 0.15, glass, x, y + 0.05, z, 0.02);
-  for (const [dx, dz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const) box(p, 0.03, 0.2, 0.03, 'ink', x + dx * 0.08, y + 0.05, z + dz * 0.08, 0);
-  cyl(p, 0.03, 0.16, 0.1, 'ink', x, y + 0.25, z, 6);
-}
-
 /** The stone bridge: a flat worn deck, low walls with round copings, and two arches you see from the river. Deck cells: c..c+w, r..r+h. */
-export function stoneBridge(b: { c: number; r: number; w: number; h: number }, waterY: number, glass: THREE.Material): THREE.Group {
+export function stoneBridge(b: { c: number; r: number; w: number; h: number }, waterY: number): THREE.Group {
   const g = new THREE.Group();
   const t = emptyTri();
   const cx = b.c + b.w / 2;
@@ -358,8 +350,6 @@ export function stoneBridge(b: { c: number; r: number; w: number; h: number }, w
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   g.add(mesh);
-  lantern(g, b.c - 0.2, 0.84, z1 - 0.35, glass);
-  lantern(g, b.c + b.w + 0.2, 0.84, z0 + 0.35, glass);
   return g;
 }
 
@@ -383,15 +373,14 @@ export function plankJetty(j: { c: number; r: number; w: number; h: number }, be
   return g;
 }
 
-/** A signpost with a lantern: one arm that points along the road out. */
-export function signpost(x: number, z: number, yaw: number, glass: THREE.Material): THREE.Group {
+/** A signpost: one arm that points along the road out, a short one behind it for a lantern (woodsLights.ts hangs it). */
+export function signpost(x: number, z: number, yaw: number): THREE.Group {
   const g = new THREE.Group();
   g.position.set(x, 0, z);
   g.rotation.y = yaw;
   timberPost(g, 0, 0, 1.62);
   arrowBoard(g, 0.72, 0.28, 0, 1.3, 0.11);
-  box(g, 0.42, 0.06, 0.06, 'walnut', -0.2, 0.98, 0, 0);
-  lantern(g, -0.34, 0.66, 0, glass);
+  box(g, 0.5, 0.07, 0.07, 'walnut', -0.24, 1.06, 0, 0);
   return g;
 }
 

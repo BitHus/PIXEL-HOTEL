@@ -1,0 +1,8 @@
+{
+  "about": "THE WOOD'S OWN THINGS (30 Dec 2026, owner: old lanterns and an old wooden shed in the woods). art-src/blender/build_woods_things.py explains; the lanterns are Meshy's lights of 28 Dec (rek3-28dec/licht), the summerhouse is built in that script after the sheets Bladen/plekken/parkbos.png and town-park.png.",
+  "out": "client/src/three/woods/woodsNets.ts", "name": "WOODS_NETS", "type": "../models/smallNet.ts",
+  "models": {
+    "lamp": {"file": "licht/lantaarnpaal.glb", "high": 1.42, "tris": 760, "colours": 56, "lift": 1.3},
+    "lantern": {"file": "licht/amberlantaarn.glb", "high": 0.56, "tris": 300, "colours": 40, "lift": 1.15}
+  }
+}

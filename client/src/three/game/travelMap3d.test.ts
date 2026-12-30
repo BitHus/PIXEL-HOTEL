@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SHOW_ME_STAGES } from './staging3d.ts';
 import type { PlaceCard } from '../../ui/travelPanel.ts';
-import { pickLine, stagePin, travelPins, travelRoads, worldScale } from './travelMap3d.ts';
+import { namedPins, pickLine, stagePin, travelPins, travelRoads, worldScale } from './travelMap3d.ts';
 
 const card = (place: PlaceCard['place'], locked: string | null = null, here = false): PlaceCard => ({ place, status: 's', locked, here });
 const LEVEL_LOCK = 'Level 1 of 3. Serve guests to level up.';
@@ -111,6 +111,12 @@ describe('the painted board (24 Dec)', () => {
     const early = travelPins(cards, true, null, sq, () => false);
     expect(ends(early).sort()).toEqual(early.filter((p) => !p.staged).map((p) => `${p.x} ${p.y + 3}`).sort());
     expect(travelRoads(all, true).flat().every(([x, y]) => x >= -5 && x <= 105 && y >= 0 && y <= 100)).toBe(true);
+  });
+  it('30 Dec: a phone names only where you are, what you tapped and what the guide means; a wide board names them all', () => {
+    const pins = all.map((p) => ({ id: p.id, here: p.id === 'tavern' }));
+    expect(namedPins(pins, false, null, null)).toEqual(['tavern']);
+    expect(namedPins(pins, false, 'mine', 'square').sort()).toEqual(['mine', 'square', 'tavern']);
+    expect(namedPins(pins, true, null, null)).toHaveLength(10);
   });
   it('whole px per art px: 2 on a phone, 3 on a roomy wide board', () => {
     expect([worldScale(308, 456), worldScale(716, 471), worldScale(716, 330)]).toEqual([2, 3, 2]);

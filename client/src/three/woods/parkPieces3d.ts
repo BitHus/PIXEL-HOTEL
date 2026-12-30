@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { PARK_RESTS, WOODS } from '@pixel-hotel/shared';
 import { BARK, canopy, leafTone, trunk } from '../nature/foliage.ts';
 import { type TriMesh, woodHash } from '../outdoors/woodlandKit.ts';
+import { addGazebo, addLights, archLight, GAZEBO_ROOF, type WoodsLight, woodsPosts } from './woodsLights.ts';
 import { addBoulder, mixCol, mushroomGeometry, pushGeo } from './woodsModels.ts';
 
 const at = (x: number, y: number, z: number, sx = 1, sy = sx, sz = sx, yaw = 0, pitch = 0): THREE.Matrix4 =>
@@ -13,7 +14,6 @@ const at = (x: number, y: number, z: number, sx = 1, sy = sx, sz = sx, yaw = 0, 
 
 const STONE = [mixCol('slate', 'steel', 0.55), mixCol('steel', 'silver', 0.35), mixCol('silver', 'cream', 0.3)] as const;
 const WOOD = [mixCol('walnut', 'oak', 0.35), mixCol('oak', 'tan', 0.25), mixCol('oak', 'tan', 0.6)] as const;
-const TILE = [mixCol('crimson', 'walnut', 0.5), mixCol('crimson', 'walnut', 0.38), mixCol('crimson', 'oak', 0.45)] as const;
 const pick = <T>(list: readonly T[], a: number, b: number, c = 0): T => list[Math.floor(woodHash(a, b, c) * list.length) % list.length]!;
 
 /** Where the gate's lanterns stand (on the two pillars). */
@@ -43,60 +43,14 @@ function gate(t: TriMesh): void {
   slab.dispose();
 }
 
-/** Half the roof's width at the eaves, the eaves' and the top's height. */
-const ROOF = { half: 2.02, y: 2.18, top: 3.52 } as const;
 /** How much of the snow lies here (0 .. 1). On the roof: the top is white, lower down lie drifts. */
 export const roofDrift = (x: number, y: number, z: number): number => {
-  if (y < ROOF.y) return Math.max(Math.abs(x - WOODS.gazebo.x), Math.abs(z - WOODS.gazebo.y)) < ROOF.half - 0.2 ? 0 : 1; // dry under the roof
-  return Math.max(0, Math.min(1, 0.25 + 1.1 * ((y - ROOF.y) / (ROOF.top - ROOF.y)) ** 2 + 0.55 * Math.sin(x * 2.3 + 1) * Math.sin(z * 2.1 + y)));
+  if (y < GAZEBO_ROOF.y) { // dry under the eight-sided roof
+    const [dx, dz] = [Math.abs(x - WOODS.gazebo.x), Math.abs(z - WOODS.gazebo.y)];
+    return Math.max(dx, dz, (dx + dz) * Math.SQRT1_2) < GAZEBO_ROOF.half * 0.9 ? 0 : 1;
+  }
+  return Math.max(0, Math.min(1, 0.25 + 1.1 * ((y - GAZEBO_ROOF.y) / (GAZEBO_ROOF.top - GAZEBO_ROOF.y)) ** 2 + 0.55 * Math.sin(x * 2.3 + 1) * Math.sin(z * 2.1 + y)));
 };
-
-/** The summerhouse: a plank floor, four posts on stones, braces and a tiled pyramid roof. You walk through it on all four sides. */
-function gazebo(t: TriMesh): void {
-  const { x, y: z } = WOODS.gazebo;
-  const slab = new THREE.BoxGeometry(1, 1, 1);
-  pushGeo(t, slab, at(x, -0.06, z, 3.5, 0.12, 3.5), STONE[1]);
-  for (let k = 0; k < 9; k++) pushGeo(t, slab, at(x - 1.52 + k * 0.38, 0.0, z, 0.355, 0.05, 3.2), pick(WOOD, k, 3));
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const [px, pz] = [x + sx, z + sz];
-    pushGeo(t, slab, at(px, 0.12, pz, 0.42, 0.26, 0.42), STONE[2]);
-    pushGeo(t, slab, at(px, 1.2, pz, 0.2, 2.1, 0.2), WOOD[1]);
-    // Braces to both beams.
-    pushGeo(t, slab, at(px - sx * 0.27, 1.88, pz, 0.1, 0.76, 0.1).multiply(new THREE.Matrix4().makeRotationZ(sx * 0.8)), WOOD[0]);
-    pushGeo(t, slab, at(px, 1.88, pz - sz * 0.27, 0.1, 0.76, 0.1).multiply(new THREE.Matrix4().makeRotationX(-sz * 0.8)), WOOD[0]);
-  }
-  for (const s of [-1, 1]) {
-    pushGeo(t, slab, at(x, 2.16, z + s, 2.9, 0.18, 0.16), WOOD[1]);
-    pushGeo(t, slab, at(x + s, 2.16, z, 0.16, 0.18, 2.9), WOOD[1]);
-  }
-  const high = ROOF.top - ROOF.y;
-  const pitch = Math.atan2(high, ROOF.half);
-  const run = Math.hypot(high, ROOF.half);
-  const under = new THREE.ConeGeometry(ROOF.half * Math.SQRT2 - 0.06, high, 4).rotateY(Math.PI / 4);
-  pushGeo(t, under, at(x, ROOF.y + high / 2 - 0.03, z), (_m, n) => (n.y < 0 ? WOOD[0] : TILE[0]), true);
-  const ROWS = 6;
-  for (let side = 0; side < 4; side++) {
-    const turn = new THREE.Matrix4().makeTranslation(x, 0, z).multiply(new THREE.Matrix4().makeRotationY((side * Math.PI) / 2));
-    for (let r = 0; r < ROWS; r++) {
-      const s = (r + 0.42) / ROWS;
-      const half = ROOF.half * (1 - r / ROWS) - 0.05;
-      const n = Math.max(1, Math.round((half * 2) / 0.44));
-      for (let k = 0; k < n; k++) {
-        const w = (half * 2) / n;
-        const lift = 0.045 + 0.02 * woodHash(k, r, side);
-        pushGeo(t, slab, turn.clone().multiply(at(-half + (k + 0.5) * w, ROOF.y + high * s + lift, ROOF.half * (1 - s), w - 0.03, 0.07, (run / ROWS) * 1.12, 0, pitch - 0.07)), pick(TILE, k + side * 7, r, 4));
-      }
-    }
-    // The hip on this side's corner.
-    const hip = Math.hypot(ROOF.half * Math.SQRT2, high);
-    pushGeo(t, slab, new THREE.Matrix4().makeTranslation(x, 0, z).multiply(new THREE.Matrix4().makeRotationY(Math.PI / 4 + (side * Math.PI) / 2))
-      .multiply(at(0, ROOF.y + high / 2 + 0.07, (ROOF.half * Math.SQRT2) / 2, 0.17, 0.12, hip + 0.1, 0, Math.atan2(high, ROOF.half * Math.SQRT2))), WOOD[1]);
-  }
-  const knob = new THREE.IcosahedronGeometry(0.16, 1);
-  pushGeo(t, slab, at(x, ROOF.top + 0.1, z, 0.16, 0.34, 0.16), WOOD[0]);
-  pushGeo(t, knob, at(x, ROOF.top + 0.34, z), mixCol('gold', 'butter', 0.3));
-  for (const g of [slab, under, knob]) g.dispose();
-}
 
 /** A thick log to sit on, two cut ends, on two small chocks. */
 function logSeat(t: TriMesh, x: number, z: number, yaw: number, seed: number): void {
@@ -150,10 +104,11 @@ function mushroomRing(t: TriMesh): void {
   geo.dispose();
 }
 
-/** Everything that stands still, in one mesh. */
-export function addParkPieces(t: TriMesh): void {
+/** Everything that stands still, in one mesh; `glass` = what is lit at night. */
+export function addParkPieces(t: TriMesh, glass: TriMesh): void {
   gate(t);
-  gazebo(t);
+  addGazebo(t, glass);
+  addLights(t, glass, [...woodsPosts(), archLight(), ...gatePillars().map((p): WoodsLight => ({ kind: 'lantern', x: p.x, y: GATE_TOP - 0.02, z: p.z, yaw: 0 }))]);
   campFire(t);
   mushroomRing(t);
   PARK_RESTS.forEach((r, i) => { if (r.kind === 'log') logSeat(t, r.x, r.z, r.yaw, i); });

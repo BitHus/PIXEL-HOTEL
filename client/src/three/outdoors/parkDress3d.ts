@@ -8,15 +8,13 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LAKE_COLS, LAKE_ROWS } from '@pixel-hotel/shared';
 import { box, cyl, hex } from '../kit.ts';
 import { mergeStatic } from '../room/mergeStatic.ts';
-import { lanternPost, timberBench } from '../square/streetPieces3d.ts';
+import { timberBench } from '../square/streetPieces3d.ts';
 import { type Bunch, canopy, crown as addCrown, LEAF, type Soup } from '../nature/foliage.ts';
 import { flowerMesh, hash2, soupMesh } from './outdoorKit.ts';
 import { parkPlan, type ParkPlan } from './parkPlan.ts';
 
 export interface ParkDress {
   group: THREE.Group;
-  /** The lamps' glass (its glow follows the hour). */
-  glass: THREE.Material;
   /** Midwinter: what is kept clear of snow (the swept benches); empty otherwise. */
   bare: readonly THREE.Object3D[];
   /** TOWN 10 DEC: the park follows the town's hour grade: lamps and their pools fade in with the dark (0 day .. 1 night). */
@@ -29,10 +27,6 @@ function bench(p: THREE.Object3D, x: number, z: number, yaw: number): void {
   b.rotation.y = yaw;
   timberBench(b, 1.34, 0.44);
   p.add(b);
-}
-
-function lampPost(p: THREE.Object3D, glass: THREE.Material, x: number, z: number): void {
-  lanternPost(p, x, z, glass);
 }
 
 function hedge(p: THREE.Object3D, r: ParkPlan['hedges'][number], salt: number): void {
@@ -59,10 +53,10 @@ function limb(p: THREE.Object3D, a: readonly [number, number], b: readonly [numb
 
 /**
  * DOORS D9 (PLAN-DOORS-14DEC 3, 'PARK'): the south gate is TWO OLD TREES that bend toward each other into an arch, their crowns meeting
- * over the path, a lantern hanging where they touch (glass = the night glow material). Since 24 Dec 2026 it is the way from the pond into the
+ * over the path, a lantern hanging where they touch. Since 24 Dec 2026 it is the way from the pond into the
  * wood (the town gate stands in the east, woods/parkPieces3d.ts), and the board on the left trunk shows a tree; about 600 triangles, all in the park's one lite batch.
  */
-function gate(p: THREE.Object3D, glass: THREE.Material, g: ParkPlan['gate']): void {
+function gate(p: THREE.Object3D, g: ParkPlan['gate']): void {
   const half = g.gap / 2 + 0.3;
   // Each trunk: four limbs from a wide root to the meeting point over the middle (mirrored).
   const bend: readonly (readonly [number, number])[] = [[half, 0], [half - 0.05, 0.85], [half - 0.3, 1.65], [0.62, 2.25], [0, 2.42]];
@@ -86,11 +80,8 @@ function gate(p: THREE.Object3D, glass: THREE.Material, g: ParkPlan['gate']): vo
   clump(g.x, 2.74, 0.46, 3);
   addCrown(crown, clumps.map((b) => ({ ...b, z: b.z + g.z })), LEAF.oak, { seed: 3 });
   p.add(soupMesh(crown));
-  // The lantern hanging where the trees meet: a short chain, an iron cap, the lit glass, an iron base.
+  // The chain of the lantern where the trees meet (the lantern itself: woods/woodsLights.ts).
   box(p, 0.03, 0.22, 0.03, 'ink', g.x, 2.12, g.z + 0.02, 0);
-  box(p, 0.24, 0.05, 0.24, 'ink', g.x, 2.08, g.z + 0.02, 0);
-  box(p, 0.18, 0.24, 0.18, glass, g.x, 1.84, g.z + 0.02, 0);
-  box(p, 0.22, 0.04, 0.22, 'ink', g.x, 1.8, g.z + 0.02, 0);
 }
 
 /** Soft warm pools under the lamps at night: one mesh of flat discs, additive. */
@@ -128,14 +119,12 @@ export function buildParkDress(parent: THREE.Object3D, winter = false): ParkDres
   const plan = parkPlan(LAKE_COLS, LAKE_ROWS, LAKE_COLS / 2);
   const group = new THREE.Group();
   group.name = 'park-dress';
-  const glass = new THREE.MeshStandardMaterial({ color: hex('butter'), emissive: new THREE.Color(hex('orange')), emissiveIntensity: 0.25, roughness: 0.4 });
   const solid = new THREE.Group();
-  gate(solid, glass, plan.gate);
+  gate(solid, plan.gate);
   plan.hedges.forEach((r, i) => hedge(solid, r, i * 13 + 1));
   // Midwinter: the benches are swept (people sit on them), so they stay out of the batch that gets snow.
   const benches = winter ? new THREE.Group() : solid;
   for (const b of plan.benches) bench(benches, b.x, b.z, b.yaw);
-  for (const l of plan.lamps) lampPost(solid, glass, l.x, l.z);
   group.add(solid);
   mergeStatic(solid, { lite: true });
   if (winter) {
@@ -148,11 +137,9 @@ export function buildParkDress(parent: THREE.Object3D, winter = false): ParkDres
   parent.add(group);
   return {
     group,
-    glass,
     bare: winter ? [benches] : [],
     dusk(dark) {
       const k = Math.max(0, Math.min(1, dark));
-      glass.emissiveIntensity = 0.25 + (2.2 - 0.25) * k;
       (pools.material as THREE.MeshBasicMaterial).opacity = 0.75 * k;
       pools.visible = k > 0.02;
     },
