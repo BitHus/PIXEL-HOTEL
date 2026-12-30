@@ -821,7 +821,7 @@ export function setupMine3d(h: Mine3dHooks) {
           hollowRuleSaid = true;
           // RT5 PUZZLE POCKET: a little ring on an ordinary depth names what it guards.
           toast(e.pocket ? `Lanterns guard a chest! A tap flips one and its two neighbours. ${e.lit} of ${e.total} burn.` : `Each tap flips a lantern and its two neighbours. ${e.lit} of ${e.total} burn.`);
-        }
+        } else if (e.lit < e.total) toast(`Lanterns ${e.lit} of ${e.total}. Light them all to open the chest.`);
       } else if (e.t === 'hollow_open') {
         haptic('break');
         audio3d.mine('chestUnlock');

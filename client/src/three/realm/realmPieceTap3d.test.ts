@@ -17,6 +17,7 @@ describe('G2-2 island pieces: chunky, cheap, tappable', () => {
     for (const k of ['lantern_post', 'woodpile', 'reeds']) {
       const c = pieceCard(k)!;
       expect(c.title.length).toBeGreaterThan(0);
+      expect(c.line).toContain('decoration');
       expect(c.line.length).toBeLessThanOrEqual(90);
       expect(c.hint.length).toBeLessThanOrEqual(64);
     }

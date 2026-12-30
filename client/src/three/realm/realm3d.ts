@@ -96,7 +96,6 @@ import {
   dailyQuestIdOf,
   rareCritterNow,
   type RareCritterKind,
-  WILD_RING,
 } from '@pixel-hotel/shared';
 import { createLandTodayCard3d, readLastVisit, writeLastVisit } from './landTodayCard3d.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
@@ -130,7 +129,7 @@ import { PreciousBeam3d } from '../fx/preciousBeam3d.ts';
 import { askPrecious, askWorldLock } from '../game/preciousAsk3d.ts';
 import { approveRealmSplice } from './realmSplice.ts';
 import { nearBed, replantBed, trackBed, type Replant } from './ripeBed.ts';
-import { createRealmInput3d, toolKind } from './realmInput3d.ts';
+import { createRealmInput3d, pressTreeOrNear, toolKind } from './realmInput3d.ts';
 import { kindColors, meshLookOf, rgb } from './realmLooks.ts';
 import { RealmPlants3d } from './realmPlants3d.ts';
 import { giantBurstColors, giantName } from './giantLook.ts';
@@ -570,7 +569,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       }
       audio3d.find('rare');
       for (const col of ['orchid', 'butter', 'sky'] as const) fx?.burst(at.x, at.y + 0.4, at.z, rgb(col), 5);
-      toast(WILD_RING.line);
+      toast('A Fairy cap appeared! Walk over it to pick it up.');
     },
     active: () => active,
     grid: () => (active ? grid : null), // BIG-LAND-4 (19 Dec): placed finds draw as their models
@@ -578,7 +577,21 @@ export function setupRealm3d(h: Realm3dHooks) {
   // LW5 ARRIVAL: once-only glide to the doorstep, birds off the fence, the signpost, the first-day guide glint (?life=1; realmArrival3d.ts).
   const arrival = createRealmArrival3d({ parent: scene, ui: h.ui, toast, toScreen: (p) => cam.toScreen(p), now: () => apiNow() });
   // LW8 LANDMARKS: dressing over the stamps, found markers, the tap card (?life=1; realmLandmarks3d.ts follows the land by itself).
-  const landmarks = createRealmLandmarks3d({ api, realm: () => realm, parent: scene, ui: h.ui, toScreen: (p) => cam.toScreen(p), grid: () => (active ? grid : null) });
+  const landmarks = createRealmLandmarks3d({
+    api, realm: () => realm, parent: scene, ui: h.ui, toScreen: (p) => cam.toScreen(p), grid: () => (active ? grid : null),
+    approach: (x, y, z) => {
+      input.stopSteer();
+      reportHere();
+      void api.realmWalk({ x, y, z }).then((route) => {
+        if (!active || !walker) return;
+        if (!route) return toast('No path. Walk up to the flower marker.');
+        walker.follow(route.path, () => {
+          drops.poke();
+          if (!route.reached) toast('Path blocked. Stand within two steps of the site.');
+        });
+      });
+    },
+  });
   // WONDERS (24 Dec): the giant by the landmark of a wild world (gen 4 only; wonders/wonder3d.ts follows the grid by itself).
   const wonder = createWonder3d(scene, { grid: () => (active ? grid : null), cut: () => chunks?.cut ?? null });
   // LAND MARKS: the guide's mark on the land while a "Your land" step is open (game/guideLand.ts says which; guideMarkPlan.ts picks the
@@ -2175,11 +2188,14 @@ export function setupRealm3d(h: Realm3dHooks) {
       // NB2: a press on a plant (its crown or trunk, input.pick) means that plant: a landmark or piece card nearby never takes it.
       const hit = input.pick(at);
       const onPlant = hit !== null && realm?.plants[realmKey(hit)] !== undefined;
+      const bareHand = !onPlant && !input.tool;
+      if (bareHand && pressTreeOrNear(hit, () => trees.press(at, hit), () => lanterns.press(at, true), () => wild.pressRing(at))) return true;
+      if (bareHand && hit && wild.pressRing(at, { block: hit, camera: cam.camera })) return true;
       const feet = walker?.feet ?? { x: 0, z: 0 };
       // SWIM 26 DEC: the home pond's card still opens on a tap on its water, but the tap swims (or casts) as well.
       const onWater = hit !== null && !!grid && getCell(grid, hit.x, hit.y, hit.z) === R_WATER;
-      if (!onPlant && !input.tool && (h.petDog?.(at, (p) => cam.toScreen(p)) || (landmarks.press(at, feet) && !onWater) || roadFolk.press(at, feet))) return true;
-      return trees.press(at, hit) || input.press(at);
+      if (bareHand && (h.petDog?.(at, (p) => cam.toScreen(p)) || (landmarks.press(at, feet) && !onWater) || roadFolk.press(at, feet))) return true;
+      return (!bareHand && trees.press(at, hit)) || input.press(at);
     },
     move: (at: Screen) => input.move(at),
     release: (at: Screen, tap: boolean) => {

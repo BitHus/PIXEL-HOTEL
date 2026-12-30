@@ -114,7 +114,11 @@ export class FeastCandles3d {
     this.bornAt.set(`${uid}:${k}`, this.now);
     const p = this.h.candles.sideSpot(uid, k);
     if (p && this.shown) this.h.particles?.confetti(p.x, p.y + 0.1, p.z, 5, FLECKS);
-    if (!ready || this.hinted) return;
+    if (!ready) {
+      if (this.shown && !this.hinted) this.h.say(`Candles ${this.count.of(uid)} of ${FEAST_CANDLES}. Serve one more order at this table.`);
+      return;
+    }
+    if (this.hinted) return;
     clearTimeout(this.hintTimer);
     this.hintTimer = setTimeout(() => {
       if (!this.shown || !this.count.ready(uid)) return;

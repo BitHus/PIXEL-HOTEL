@@ -45,7 +45,7 @@ describe('Midwinter feast candles', () => {
     const feast = new FeastCandles3d({ scene: sc, candles, say: (t) => said.push(t), walkTo: (_u, then) => then(), raise: () => raised++ });
     const spot = candles.spot(1)!;
     const ray = new THREE.Raycaster(new THREE.Vector3(spot.x, spot.y + 5, spot.z), new THREE.Vector3(0, -1, 0));
-    return { sc, candles, feast, ray, at: { x: spot.x * 32, y: spot.z * 32 }, raised: () => raised };
+    return { sc, candles, feast, ray, said, at: { x: spot.x * 32, y: spot.z * 32 }, raised: () => raised };
   };
   it('28 DEC: a table that moves takes the same shape along, no new one is built', () => {
     const items = [table];
@@ -68,6 +68,7 @@ describe('Midwinter feast candles', () => {
     s.feast.setSeason(true);
     s.feast.served(s.at);
     s.feast.update(1, true);
+    expect(s.said.at(-1)).toContain('2 of 3');
     expect(s.feast.tap(s.ray)).toBe(false);
     s.feast.served(s.at);
     s.feast.update(2, true);

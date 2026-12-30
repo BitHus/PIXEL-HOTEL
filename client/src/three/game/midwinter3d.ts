@@ -48,7 +48,7 @@ export interface Midwinter3dHooks {
 /** The plain words of a task (pure, tested through the card). */
 export function midwinterTaskText(t: MidwinterTask): string {
   if (t.id === 'serve') return `Serve something warm to ${t.need} guests (warm drinks and hot dishes count)`;
-  if (t.id === 'lanterns') return `Light the ${t.need} lanterns by your tavern door on Your land (walk up, tap)`;
+  if (t.id === 'lanterns') return `Light the ${t.need} lanterns on Your land. Tap the blue crystal flowers by the gate. Each turns gold.`;
   return 'Fell a tree on Your land for a pine bough';
 }
 

@@ -6,7 +6,7 @@
 // Action button / E / a tap on its ground), asks api.realmWildFind: 'walk' walks there and asks once more on arrival, 'taken' pops the
 // find as a realm drop. No counter, no chore: a find is just there to take. Draw + call only.
 import * as THREE from 'three';
-import { getMaterialType, getWildFindDef, type GameAPI, type GainList, type MaterialId, type MushroomRing, type RealmCell, type RealmGrid, type RealmWildResult, type WildFindView } from '@pixel-hotel/shared';
+import { getMaterialType, getWildFindDef, type Face, type GameAPI, type GainList, type MaterialId, type MushroomRing, type RealmCell, type RealmGrid, type RealmWildResult, type WildFindView } from '@pixel-hotel/shared';
 import type { Toast } from '../../ui/toast.ts';
 import type { Screen } from '../core/input.ts';
 import { hex } from '../kit.ts';
@@ -86,6 +86,7 @@ export function createWildFinds3d(h: WildFindsHooks) {
 
   let all: WildFindView[] = [];
   let ring: MushroomRing | null = null;
+  let firstRingPart = 0;
   let shown: Shown[] = [];
   /** Placed finds drawn (blocks on the land shown as their find model; never taken here: they break like any block). */
   let placed: PlacedFind[] = [];
@@ -185,6 +186,43 @@ export function createWildFinds3d(h: WildFindsHooks) {
   return {
     group,
     load,
+    /** A cap leads to the middle. Only the drops step rolls for a gift. */
+    pressRing(at: Screen, behind?: { block: Face; camera: THREE.Camera }): boolean {
+      const target = ring;
+      if (!target) return false;
+      const me = h.avatar();
+      if (Math.hypot(target.x + 0.5 - me.x, target.z + 0.5 - me.z) > 24) return false;
+      const caps = target.cells.slice(0, RING_MUSHROOMS_MAX).map((cell) => {
+        const c = h.toScreen(mid.set(cell.x + 0.5, target.y + 1.2, cell.z + 0.5));
+        return { x: c.x, y: c.y, shown: true };
+      });
+      if (pickWildOnScreen(caps, at, 22) < 0) return false;
+      // With ground behind the cap, only the visible mushroom itself can take the tap.
+      if (behind) {
+        const { block, camera } = behind;
+        const ray = new THREE.Raycaster();
+        ray.setFromCamera(new THREE.Vector2(2 * at.x / innerWidth - 1, 1 - 2 * at.y / innerHeight), camera);
+        const normal = new THREE.Vector3(...block.n);
+        const face = new THREE.Vector3(block.x + 0.5, block.y + 0.5, block.z + 0.5).addScaledVector(normal, 0.5);
+        ray.far = ray.ray.distanceToPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(normal, face)) ?? 0;
+        mesh.computeBoundingSphere(); // instances move as the set of nearby finds changes
+        const part = ray.intersectObject(mesh, false)[0]?.instanceId;
+        if (part === undefined || part < firstRingPart) return false;
+      }
+      if (inRing) {
+        h.toast('One chance for a Fairy cap each day. Try again tomorrow.');
+        return true;
+      }
+      h.toast('Walk into the ring for a daily chance at a Fairy cap.');
+      void h.api.realmWalk({ x: target.x, y: target.y + 1, z: target.z }).then((route) => {
+        if (!h.active() || ring?.x !== target.x || ring.z !== target.z) return;
+        if (!route) return h.toast('Clear a path to the middle of the mushroom ring.');
+        h.follow(route.path, () => {
+          if (!route.reached && !inRing) h.toast('Step into the middle of the ring.');
+        });
+      });
+      return true;
+    },
     /** A press near a find on screen takes it (walks there first when far). True = the press is taken. */
     press(at: Screen): boolean {
       if (shown.length === 0 || busy) return false;
@@ -216,6 +254,7 @@ export function createWildFinds3d(h: WildFindsHooks) {
       if (!ring) return;
       const at = { x: ring.x + 0.5, y: ring.y + 1, z: ring.z + 0.5 };
       if (inRing && !was) h.ringEvent('in', at);
+      if (inRing && !was && !v?.gift) h.toast('Daily chance used. Try the mushroom ring again tomorrow.');
       if (v?.gift) h.ringEvent('gift', at);
     },
     /** The land changed (a block placed or broken): ask again soon (a built-over find vanishes, a dug one too). */
@@ -278,6 +317,7 @@ export function createWildFinds3d(h: WildFindsHooks) {
         }
       }
       putShells([...shown.filter((s) => s.view.spot.kind === 'pearl_shell').map(({ view: { spot: s } }) => ({ id: s.id, x: s.x, y: s.y + 1, z: s.z })), ...placed.slice(0, room).filter((f) => f.kind === 'pearl_shell')]);
+      firstRingPart = n;
       if (ring) {
         const me = h.avatar();
         if (Math.hypot(ring.x + 0.5 - me.x, ring.z + 0.5 - me.z) <= 24) {

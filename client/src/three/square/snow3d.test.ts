@@ -78,6 +78,7 @@ describe('D20 snow play on the square', () => {
     for (let i = 1; i <= 3; i++) {
       expect(snow.tap(ray)).toBe(true);
       expect(snow.state.stage).toBe(i);
+      expect(toasts.at(-1)).toContain(`${i} of 3`);
     }
     expect(walks.length).toBe(1); // walked over once, then built in place
     expect(tris(snow.parts.man)).toBeGreaterThan(t0);

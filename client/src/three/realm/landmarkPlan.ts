@@ -1,5 +1,5 @@
 // Each discovery grows on its original ground, with a flower bud that opens when found.
-import { getCell, groundAt, type LandmarkDef, type LandmarkSpot, R2_CLAY, R2_HEATH, R2_MOSS, R2_SAND, R_AIR, R_GRASS, R_STONE, REALM_CHUNK, type RealmGrid, type RealmPlot, type RealmState, realmTreeAt, topSolid } from '@pixel-hotel/shared';
+import { getCell, getFurnitureType, groundAt, type LandmarkDef, type LandmarkSpot, R2_CLAY, R2_HEATH, R2_MOSS, R2_SAND, R_AIR, R_GRASS, R_STONE, REALM_CHUNK, type RealmGrid, type RealmPlot, type RealmState, realmTreeAt, topSolid } from '@pixel-hotel/shared';
 import { type BoxPart, SOFT_BOX_TRIS } from './boxBatch.ts';
 
 /** A dressing part: a box in world coordinates; `lift` brightens it (the tips of a crystal). */
@@ -136,8 +136,12 @@ export function markerParts(at: Pt3, found: boolean): LandmarkPart[] {
 
 /** The tap card of a landmark: its name, its lore line, and found or how to find it. */
 export function landmarkCard(def: LandmarkDef, found: boolean): { title: string; line: string; status: string } {
-  const how = def.spot === 'path' ? 'Pave from island centre to poppies with stone or planks.' : 'Walk up to it to find it.';
-  return { title: def.name, line: def.line, status: found ? 'Found' : how };
+  const reward = def.gift ? getFurnitureType(def.gift).name : def.xp === false ? null : 'XP';
+  // What it gives is said before the walk, not only after it.
+  const how = def.spot === 'path' ? 'Pave to the poppies with stone or planks.' : 'Walk up to it.';
+  const gives = reward ? `${how} Reward: ${reward}.` : `${how} Nothing to collect.`;
+  const done = reward ? `Found. Already awarded: ${reward}.` : 'Found. A scenic spot with no item to collect.';
+  return { title: def.name, line: def.line, status: found ? done : gives };
 }
 
 /** Nearest landmark point on screen within LANDMARK_TAP_PX of `p` (only shown points count); -1 = none. */

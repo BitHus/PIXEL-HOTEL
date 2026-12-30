@@ -1,10 +1,52 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { OrthographicCamera, Vector3 } from 'three';
+import { Group, OrthographicCamera, Vector3 } from 'three';
+import { createWildFinds3d, type WildFindsHooks } from './wildFinds3d.ts';
 import { baseCell, breakable, getCell, kindIndex, newGrid, PRECIOUS_HOLD_MS, R_AIR, R_WATER, REALM_MAX, realmPlaceProblem, setCell, type Plant, type RealmCell } from '@pixel-hotel/shared';
-import { AIM_LIFT_PX, AIM_MS, aimPoint, createRealmInput3d, PICK_REST_S, REPEAT_MS, type RealmInputHooks } from './realmInput3d.ts';
+import { AIM_LIFT_PX, AIM_MS, aimPoint, createRealmInput3d, PICK_REST_S, pressTreeOrNear, REPEAT_MS, type RealmInputHooks } from './realmInput3d.ts';
 
 vi.mock('../blocks/ghost3d.ts', () => ({ Ghost3d: class {}, GhostTag: class {} }));
 afterEach(() => { vi.unstubAllGlobals(); });
+
+it('reserves the 22 px lantern and mushroom zones for misses, even for a tree against the sky', () => {
+  const block = { x: 3, y: 1, z: 2, n: [0, 1, 0] as const };
+  const lantern = vi.fn(() => false);
+  const ring = vi.fn(() => true);
+  expect(pressTreeOrNear(block, () => false, lantern, ring)).toBe(false);
+  expect(pressTreeOrNear(block, () => true, lantern, ring)).toBe(true);
+  expect(pressTreeOrNear(null, () => true, lantern, ring)).toBe(true);
+  expect(lantern).not.toHaveBeenCalled();
+  expect(ring).not.toHaveBeenCalled();
+  expect(pressTreeOrNear(null, () => false, lantern, ring)).toBe(true);
+  expect(lantern).toHaveBeenCalledOnce();
+  expect(ring).toHaveBeenCalledOnce();
+});
+
+it('only a visible mushroom in front of the block takes the tap within 22 px', async () => {
+  vi.stubGlobal('innerWidth', 360);
+  vi.stubGlobal('innerHeight', 780);
+  const camera = new OrthographicCamera(-1.8, 1.8, 3.9, -3.9, 0.1, 30);
+  camera.position.set(0.5, 10, 0.5);
+  camera.up.set(0, 0, -1);
+  camera.lookAt(0.5, 0, 0.5);
+  camera.updateMatrixWorld();
+  const ring = { x: 1, y: 1, z: 0, cells: [{ x: 0, z: 0 }] };
+  const realmWalk = vi.fn(async () => null);
+  const wild = createWildFinds3d({
+    api: { getRealmWild: async () => ({ finds: [], ring }), realmWalk } as unknown as WildFindsHooks['api'],
+    parent: new Group(), toast: vi.fn(), toScreen: () => ({ x: 180, y: 390 }),
+    avatar: () => ({ x: 1, y: 2, z: 0 }), active: () => true,
+    follow: vi.fn(), faceTo: vi.fn(), taken: vi.fn(), ringEvent: vi.fn(),
+  });
+  await wild.load();
+  wild.update(0, true);
+  const block = { x: 0, y: 1, z: 0, n: [0, 1, 0] as const };
+  const centre = { x: 180, y: 390 };
+  expect(wild.pressRing({ x: 200, y: 390 }, { block, camera })).toBe(false);
+  expect(wild.pressRing(centre, { block: { ...block, y: 2 }, camera })).toBe(false);
+  expect(realmWalk).not.toHaveBeenCalled();
+  expect(wild.pressRing(centre, { block, camera })).toBe(true);
+  expect(realmWalk).toHaveBeenCalledOnce();
+});
 
 function controls(planted: { kind: 'planted' } | null = null, pond?: { fishing: boolean; tap?: unknown }, rod = false, sweep = false) {
   const label = vi.fn(), toast = vi.fn();

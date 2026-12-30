@@ -23,6 +23,21 @@ it('keeps the pile on a reachable dry drift away from every tide', () => {
   man.dispose();
 });
 
+it('the snowman beside the pile takes taps as soon as the first ball stands', () => {
+  const scene = new THREE.Scene();
+  const man = createSnowLookout(scene, true)!;
+  const ray = new THREE.Raycaster(new THREE.Vector3(lookoutPile[0] + 1.25, 4, lookoutPile[1]), new THREE.Vector3(0, -1, 0));
+  scene.updateMatrixWorld();
+  expect(man.hit(ray)).toBe(false);
+  man.advance();
+  expect(man.hit(ray)).toBe(true);
+  man.advance();
+  expect(man.hit(ray)).toBe(true);
+  man.advance();
+  expect(man.stage).toBe(3);
+  man.dispose();
+});
+
 it('builds in three taps, borrows a hat colour and resets on departure without taking the hat', () => {
   const scene = new THREE.Scene();
   const man = createSnowLookout(scene, true)!;
