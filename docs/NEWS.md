@@ -1,18 +1,18 @@
-- 30 Dec (local). On the title you and Frawg stand on the castle square itself, with a tavern cask and a lantern, no more plank stage.
-- 30 Dec (local). Your dog, your pets and the park's animals cast a real shadow, no dark blob under them.
-- 30 Dec (local). Thick timber lamp posts with fat lanterns, like the ones in the woods, now stand outside the tavern, in town and at the carnival.
-- 30 Dec (local). The rare packs are tied with a plain cord instead of a red wax seal.
-- 30 Dec (local). The mine and the crypt are gone from your own land: those cells are yours to build on. Their doors now stand in the park's wood, a timbered mine in the rock and an old stone arch among graves. Worlds still takes you there too.
-- 30 Dec (local). Outside the east wall of town the look-only mine and crypt are gone: the real doors in the park's wood are the only ones.
-- 30 Dec (local). Going down into the crypt or the mine while your doll walks to the taps no longer opens the pour panel over the run (it hid Hit, Roll and Leave); the guest's order stays open.
-- 30 Dec (local). Serving on the phone is calmer: one Serve button inside your tray, and a guest who leaves is one quiet line.
-- 30 Dec (local). Your dog gets its name once, casts one shadow, and only one thing lights up on your land while you wait for a plant.
-- 30 Dec (local). The title and loading screen show the town of today, castle and all, with Frawg beside you.
-- 30 Dec (local). The woods have new lamp posts, small amber lanterns and a new summerhouse where the paths meet, and the fox is a real fox now.
-- 30 Dec (local). The world map is calm on a phone: you know each place by its picture, and only where you are and what you tap says its name.
-- 30 Dec (local). The big pictures in the shop are three times as sharp, so you see what is in a pack.
-- 30 Dec (local). Gather sea kelp in South Beach pools at low tide, pick mint by fresh water, chop birches for hops and hollow elms for honey, and break pale mine stones for cave salt.
-- 30 Dec (local). Every door in the tavern, its cellar and your own room is new: a painted home door with a round window, a cellar door with a cask end and tap, a red brick arch out of the cellar, an ivy arch with a picket gate to your land and a big double front door.
+- 30 Dec (live). On the title you and Frawg stand on the castle square itself, with a tavern cask and a lantern, no more plank stage.
+- 30 Dec (live). Your dog, your pets and the park's animals cast a real shadow, no dark blob under them.
+- 30 Dec (live). Thick timber lamp posts with fat lanterns, like the ones in the woods, now stand outside the tavern, in town and at the carnival.
+- 30 Dec (live). The rare packs are tied with a plain cord instead of a red wax seal.
+- 30 Dec (live). The mine and the crypt are gone from your own land: those cells are yours to build on. Their doors now stand in the park's wood, a timbered mine in the rock and an old stone arch among graves. Worlds still takes you there too.
+- 30 Dec (live). Outside the east wall of town the look-only mine and crypt are gone: the real doors in the park's wood are the only ones.
+- 30 Dec (live). Going down into the crypt or the mine while your doll walks to the taps no longer opens the pour panel over the run (it hid Hit, Roll and Leave); the guest's order stays open.
+- 30 Dec (live). Serving on the phone is calmer: one Serve button inside your tray, and a guest who leaves is one quiet line.
+- 30 Dec (live). Your dog gets its name once, casts one shadow, and only one thing lights up on your land while you wait for a plant.
+- 30 Dec (live). The title and loading screen show the town of today, castle and all, with Frawg beside you.
+- 30 Dec (live). The woods have new lamp posts, small amber lanterns and a new summerhouse where the paths meet, and the fox is a real fox now.
+- 30 Dec (live). The world map is calm on a phone: you know each place by its picture, and only where you are and what you tap says its name.
+- 30 Dec (live). The big pictures in the shop are three times as sharp, so you see what is in a pack.
+- 30 Dec (live). Gather sea kelp in South Beach pools at low tide, pick mint by fresh water, chop birches for hops and hollow elms for honey, and break pale mine stones for cave salt.
+- 30 Dec (live). Every door in the tavern, its cellar and your own room is new: a painted home door with a round window, a cellar door with a cask end and tap, a red brick arch out of the cellar, an ivy arch with a picket gate to your land and a big double front door.
 - 29 Dec (local). The crypt walls are made anew: arched niches with skulls and bones, wall graves with a stone coffin, candle niches, coloured windows, bookcases, shields with swords, casks, water-spouting gargoyles, overgrown arches, banners, torches and chains.
 - 29 Dec (local). Five pieces of crypt furniture have new models: the bone chair, the bone throne, the coffin table, the toothy chest and the shard lantern.
 - 29 Dec (local). The two flower beds before the castle are planted anew: low stone walls full of leafy bushes with red, white, purple, pink and yellow flowers; in winter the bushes wear snow.
@@ -21,7 +21,7 @@
 - 29 Dec (local). Riveted copper plates for your wall and an old garden floor with moss and clover, both drawn new.
 - 29 Dec (local). The word boards are gone. A runner and two lanterns lead out to town, a round rug lies at your own door, lit lanterns mean the tavern is open, and a pickaxe and a stone lantern mark the mine and the crypt on your land.
 - 29 Dec (local). Tap the shut carnival gate to hear when it opens.
-- 30 Dec (local). Aged drinks show their age in the metal of the mug or cup: bronze for aged, silver for vintage, gold for reserve; porridge and smoked dace have a better picture.
+- 30 Dec (live). Aged drinks show their age in the metal of the mug or cup: bronze for aged, silver for vintage, gold for reserve; porridge and smoked dace have a better picture.
 - 29 Dec (local). Open Furniture sets in the Workshop to preview each piece and see what you still need.
 - 29 Dec (local). A new thing in the bag wears a small gold dot in the corner; the word no longer lies over the picture.
 - 29 Dec (local). Beer comes in a real tankard: iron bands and thick foam over the rim, for all twelve beers; ciders and warm drinks come in a wooden mug with a big window. Thirteen more stews and fish dishes have a clear picture of their own.
@@ -80,9 +80,9 @@
 - Full screen can be chosen in the Menu.
 - The rod offer no longer shifts your bar, the Watcher's cloak falls flat, and the new label no longer covers big stack numbers.
 - Eight fixes: serving after a riddle, cellar batches, hybrid rarity, stall search, Moon hall, park mining speed, carnival score, day/night label.
-- 30 Dec (local). All 30 fish look new: in your hands, on the catch wall, in the fish tank and in the bag.
-- 30 Dec (local). A new doll with richer clothes. Five outfits (Long Road, Tidewatch, Sellsword, High Feast, Market Day): some pieces are for sale at Sela, others you earn by fishing, fighting and serving. A new tavern keeper starts in warm rust and walnut clothes.
-- 30 Dec (local). Six new furniture sets of six to make in the Workshop: smithy, sea, lord, lamps, wizard and ruins.
+- 30 Dec (live). All 30 fish look new: in your hands, on the catch wall, in the fish tank and in the bag.
+- 30 Dec (live). A new doll with richer clothes. Five outfits (Long Road, Tidewatch, Sellsword, High Feast, Market Day): some pieces are for sale at Sela, others you earn by fishing, fighting and serving. A new tavern keeper starts in warm rust and walnut clothes.
+- 30 Dec (live). Six new furniture sets of six to make in the Workshop: smithy, sea, lord, lamps, wizard and ruins.
 - 29 Dec. Ten weapons to forge and fight with; rare ones look rare. Rare things have a coloured frame in the bag.
 - 29 Dec. New furniture collections, a new guardian in the crypt, and changes to the mine and fishing.
 - 29 Dec. On a PC every Workshop tab can be clicked again. In the crypt your weapons stay where you put them on the bar.
