@@ -8,6 +8,7 @@
 // - jar (29 Dec): the insect itself, the mine's own model (mine/bugModels.ts);
 // - plinth (RB4): the jewel = a small cube in the block's OWN look (blocks3d lookMaterials, the gem cut), floating and turning slowly.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FISH_TYPES, getFurnitureType, isBugId, isMaterialId, showKindOf, type FurnitureItem, type GameAPI, type PlaqueView } from '@pixel-hotel/shared';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
 import { blockLook } from '../blocks/blockLooks.ts';
@@ -90,12 +91,9 @@ function shelfFish(id: string): THREE.Group {
   fish.scale.setScalar(k);
   fish.position.set(-mid.x * k, SHELF_FISH.up - box.min.y * k, -mid.z * k);
   g.add(fish);
-  for (const s of [-1, 1]) {
-    const peg = new THREE.Mesh(PEG, FOOT_MAT);
-    peg.scale.y = SHELF_FISH.up + (size.y * k) / 2;
-    peg.position.x = s * SHELF_FISH.peg;
-    g.add(peg);
-  }
+  const pegs = new THREE.Mesh(mergeGeometries([-1, 1].map((s) => PEG.clone().scale(1, SHELF_FISH.up + (size.y * k) / 2, 1).translate(s * SHELF_FISH.peg, 0, 0)))!, FOOT_MAT);
+  pegs.userData.ownShape = true;
+  g.add(pegs);
   g.rotation.y = 0.18;
   return g;
 }

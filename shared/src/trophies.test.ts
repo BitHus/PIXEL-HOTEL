@@ -11,7 +11,7 @@ import { CLAW_ENABLED, DUNGEON_ROUND, EARNED_PET_IDS, MINE_GEAR_ENABLED, REALM_G
 import { RECIPES } from './crafting.ts';
 import { LOOT_TABLES } from './dungeon/loot.ts';
 import { MINE_GEAR, mineGearCost } from './mineGear.ts';
-import { FISH_TYPES } from './fish.ts';
+import { FISH_TYPES, FUNNY_FISH } from './fish.ts';
 import { FURNITURE_TYPES, getFurnitureType } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { isGoldPiece } from './goldFurni.ts';
@@ -146,7 +146,7 @@ describe('TP1 trophies: data', () => {
       landmarks: 7,
       lanterns: 5,
     });
-    expect(trophyMembers(set('fish')).length + trophyMembers(set('land_fish')).length).toBe(FISH_TYPES.length);
+    expect(trophyMembers(set('fish')).length + trophyMembers(set('land_fish')).length).toBe(FISH_TYPES.length - FUNNY_FISH.length);
     expect(trophySets()).toHaveLength(22);
   });
 

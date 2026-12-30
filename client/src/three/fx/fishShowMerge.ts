@@ -11,11 +11,14 @@ export function mergeFishGeometry(g: THREE.Object3D): THREE.BufferGeometry | nul
   g.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(g.matrixWorld).invert();
   const geos: THREE.BufferGeometry[] = [];
-  g.traverse((o) => {
-    const m = o as THREE.Mesh;
-    if (!m.isMesh) return;
-    const src = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+  const meshes: THREE.Mesh[] = [];
+  g.traverse((o) => void ((o as THREE.Mesh).isMesh && meshes.push(o as THREE.Mesh)));
+  // A real model is one mesh: it keeps its index, so its corners stay shared (a quarter of the memory, 30 Dec).
+  const keep = meshes.length === 1;
+  for (const m of meshes) {
+    const src = m.geometry.index && !keep ? m.geometry.toNonIndexed() : m.geometry.clone();
     const geo = new THREE.BufferGeometry();
+    if (src.index) geo.setIndex(src.index.clone());
     geo.setAttribute('position', src.getAttribute('position').clone());
     const nrm = src.getAttribute('normal');
     if (nrm) geo.setAttribute('normal', nrm.clone());
@@ -31,7 +34,7 @@ export function mergeFishGeometry(g: THREE.Object3D): THREE.BufferGeometry | nul
     src.dispose();
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     geos.push(geo);
-  });
+  }
   if (geos.length === 0) return null;
   const merged = mergeGeometries(geos, false);
   for (const x of geos) x.dispose();

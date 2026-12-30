@@ -16,6 +16,6 @@ export const FISH_TROPHY_TYPES: readonly FurnitureType[] = FISH_TYPES.map((f): F
     id: fishTrophyId(f.id), name: `${f.name} trophy`, category: 'lake_furniture', theme: 'lake', placeIn: 'both', appeal: 0, w, d: 6, height: big ? 45 : 34,
     blocks: false, sittable: false, surface: false, onSurface: false, wall: true, placeFree: true, show: 'trophy', showFish: f.id, facings: ['down'],
     standPoint: { dx: 0, dy: 24 }, seats: [], baseValue: 0, rank: f.rank, inCatalog: false, noDrop: true,
-    icon: { shape: 'fish', colors: ['gold', ...f.icon.colors] }, art: { boxes: [{ dx: 2 - w / 2, dy: 0, w: w - 4, d: 4, z: 6, h: big ? 32 : 24, color: 3 }] },
+    icon: { shape: 'fish', colors: [...f.icon.colors, 'gold'] }, art: { boxes: [{ dx: 2 - w / 2, dy: 0, w: w - 4, d: 4, z: 6, h: big ? 35 : 24, color: 3 }] },
   };
 });
