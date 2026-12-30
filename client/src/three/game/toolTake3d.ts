@@ -28,7 +28,7 @@ export const TOOL_TAKEN_TEXT: Readonly<Record<NeededTool, string>> = {
   rod: 'Fishing rod: yours to keep. Tap water to cast.',
   axe: 'Axe: yours to keep. Tap a tree to chop it.',
   pickaxe: 'Pickaxe: yours to keep.',
-  net: 'Insect net: yours to keep. Now tap the insect.',
+  net: 'Insect net: yours to keep. Tap an insect to net it.',
   weapon: 'Sword: yours to keep. Now you can enter the crypt.',
 };
 
@@ -89,6 +89,58 @@ export function offerTool(h: ToolTakeHooks, slot: NeededTool, always = false, no
       },
     });
   })();
+}
+
+/**
+ * NO QUESTION (owner 30 Dec, the mine): the tool of `slot` goes into the hand at once, without a button to tap. One you never had is the free
+ * basic one, taken in the same go. False = it could not be taken (said so).
+ */
+export async function swapTool(h: ToolTakeHooks, slot: NeededTool): Promise<boolean> {
+  if (await inHand(slot)) return true;
+  await h.api.forge(BASIC_TOOL[slot]);
+  if (!(await inHand(slot))) {
+    h.toast('Could not take it. Try again.');
+    return false;
+  }
+  h.toast(TOOL_TAKEN_TEXT[slot]);
+  h.afterTake?.(slot);
+  return true;
+}
+
+/** What a tap asks of the hand: the tool of a slot, then `go`. `busy` = a switch is under way; `drop` = a tap that needs no tool came after it. */
+export interface ToolSwitch<T extends NeededTool> {
+  (slot: T, go: () => void): void;
+  readonly busy: boolean;
+  drop(): void;
+}
+
+/** Switching tools by the tap itself: the tool comes into the hand, then what was tapped is done. One switch at a time (two at once could end with
+ *  the wrong tool in the hand); a tap meanwhile (held digs ask every frame) replaces the one before, so the LAST thing you tapped is what happens.
+ *  `ready` = the tool is in the hand and may be used. */
+export function toolSwitch<T extends NeededTool>(swap: (slot: T) => Promise<boolean>, ready: (slot: T) => boolean, failed: () => void): ToolSwitch<T> {
+  let want: { slot: T; go: () => void } | null = null;
+  let busy = false;
+  async function run(): Promise<void> {
+    busy = true;
+    let ok = false;
+    let mine = want;
+    while (want) {
+      mine = want;
+      ok = ready(mine.slot) || (await swap(mine.slot).catch(() => false));
+      if (want === mine) break;
+    }
+    busy = false;
+    if (!want || !mine) return; // dropped
+    want = null;
+    if (ok && ready(mine.slot)) mine.go();
+    else failed();
+  }
+  const ask = (slot: T, go: () => void): void => {
+    if (want?.slot === slot) want.go = go;
+    else want = { slot, go };
+    if (!busy) void run();
+  };
+  return Object.defineProperty(Object.assign(ask, { drop: () => void (want = null) }), 'busy', { get: () => busy }) as unknown as ToolSwitch<T>;
 }
 
 /** On the way in (the mine, the crypt): true = the tool is not in the hand; the toast's button takes it and `afterTake` goes on. */

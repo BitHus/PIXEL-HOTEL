@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BUG_CATCH_PX, BUGS_PER_FLOOR_MIN, CALM_SPAWN_CLEAR, CAVE_GUARDIAN_EVERY, DIG_DEPTH_MAX, DUNGEON_BLOCK, DUNGEON_TICK_MS, ENEMIES, GREAT_STONE_HITS, type EnemyKind } from '../config.ts';
+import { BUG_CATCH_PX, BUG_ONE_IN, BUGS_FOR_LADDER, BUGS_PER_FLOOR_MIN, CALM_SPAWN_CLEAR, CAVE_GUARDIAN_EVERY, DIG_DEPTH_MAX, DUNGEON_BLOCK, DUNGEON_TICK_MS, ENEMIES, GREAT_STONE_HITS, type EnemyKind } from '../config.ts';
 import { BUG_TYPES, bugPage, getBug, isBugId, type BugId } from '../bugTypes.ts';
 import { getMaterialType } from '../materials.ts';
 import { createNewPlayer } from '../newPlayer.ts';
@@ -11,7 +11,7 @@ import { readSave, toSaveText } from '../save.ts';
 import { guardianStep } from './caveGuardian.ts';
 import { blockAt } from './grid.ts';
 import { simulateMine } from './caveSim.ts';
-import { bugFor, bugOut, calmFloor, calmRun, type MineBug } from './mineBugs.ts';
+import { bugFor, bugOut, bugPays, calmFloor, calmRun, RARE_BUG_ID, type MineBug } from './mineBugs.ts';
 import { ladderHintOn } from './mineStep.ts';
 import { nodeHits } from './oreSize.ts';
 import { newCaveRun, newDigRun, newMineRun, type DungeonInput, type DungeonRun, type RunEvent } from './run.ts';
@@ -49,15 +49,23 @@ function withBug(kind: BugId, px = 80, more: Partial<MineBug> = {}): DungeonRun 
 }
 
 describe('the calm mine: floors', () => {
-  it('no foe on any floor; every old foe is an insect that remembers whom it replaced, and a floor always has some', () => {
-    for (let seed = 1; seed <= 25; seed++) {
+  it('no foe on any floor; one in BUG_ONE_IN old foes is an insect that remembers whom it replaced, and a floor always has one', () => {
+    let were = 0;
+    let are = 0;
+    let all = 0;
+    for (let seed = 1; seed <= 60; seed++) {
       for (let depth = 1; depth <= DIG_DEPTH_MAX; depth++) {
         const old = newCaveRun({ seed, xp: 0, gear: ['steel_pickaxe'], potions: 0, depth, critters: true });
         const c = calmFloor({ map: old.map, enemies: old.enemies, dig: old.dig! }, seed, depth);
         expect(c.enemies).toEqual([]);
-        const paid = (kinds: (EnemyKind | undefined)[]): string[] => kinds.filter((k): k is EnemyKind => !!k).sort();
         const foes = old.enemies.filter((e) => e.id !== old.dig!.guardian?.id && e.kind !== 'glint_beetle');
-        expect(paid(c.dig.bugs!.map((b) => b.from))).toEqual(paid(foes.map((e) => e.kind)));
+        const stand = c.dig.bugs!.filter((b) => b.from);
+        for (const b of stand) expect(foes.find((e) => e.id === b.id - RARE_BUG_ID)?.kind).toBe(b.from);
+        were += foes.length;
+        are += stand.length;
+        all += c.dig.bugs!.length;
+        // Not several different ones at once: the common insects of a floor are one kind.
+        expect(new Set(c.dig.bugs!.filter((b) => getBug(b.kind).rank === 'common').map((b) => b.kind)).size).toBeLessThanOrEqual(1);
         expect(c.dig.bugs!.length).toBeGreaterThanOrEqual(BUGS_PER_FLOOR_MIN);
         expect(c.dig.guardian).toBeUndefined();
         expect(c.dig.great !== undefined).toBe(old.dig!.guardian !== undefined);
@@ -71,6 +79,10 @@ describe('the calm mine: floors', () => {
         }
       }
     }
+    // A catch pays for BUG_ONE_IN foes, so what the insects pay in all is what the foes paid.
+    expect(are * BUG_ONE_IN / were).toBeGreaterThan(0.9);
+    expect(are * BUG_ONE_IN / were).toBeLessThan(1.1);
+    expect(all / (60 * DIG_DEPTH_MAX)).toBeLessThan(1.5); // it was 3.5 a floor
   });
 
   it('calm maps: most rock and ore lies against the wall and the place you come down is open (deeper than the first floor)', () => {
@@ -95,14 +107,15 @@ describe('the calm mine: floors', () => {
 
   it('every insect can turn up, the rare ones only deep and seldom', () => {
     const n: Partial<Record<BugId, number>> = {};
-    for (let seed = 1; seed <= 400; seed++) for (let d = 1; d <= DIG_DEPTH_MAX; d++) {
+    for (let seed = 1; seed <= 1200; seed++) for (let d = 1; d <= DIG_DEPTH_MAX; d++) {
       const k = bugFor(seed, d, 3);
       expect(d).toBeGreaterThanOrEqual(getBug(k).from);
       expect(d).toBeLessThanOrEqual(getBug(k).to);
       n[k] = (n[k] ?? 0) + 1;
     }
     for (const b of BUG_TYPES) if (b.move !== 'lead') expect(n[b.id] ?? 0, b.id).toBeGreaterThan(20);
-    expect(n.golden_scarab!).toBeLessThan(n.cave_spider! / 4);
+    expect(n.golden_scarab!).toBeLessThan(n.cave_spider! / 15);
+    expect(n.moon_moth!).toBeLessThan(n.cave_spider! / 4);
     expect(bugFor(1, 5, 1, 'glint_beetle')).toBe('glow_beetle');
   });
 
@@ -124,17 +137,36 @@ describe('the calm mine: catching', () => {
     expect(after.bugs).toEqual({ stone_woodlouse: 1 });
     expect(after.dig!.bugs).toEqual([]);
     expect(after.bag.slots).toEqual([]);
-    expect(ladderHintOn(after)).toBe(true); // every insect of the floor: the ladder shows itself
+    expect(ladderHintOn(after)).toBe(false); // one catch is no short cut to the ladder
+    expect(ladderHintOn({ ...after, dig: { ...after.dig!, mobs: BUGS_FOR_LADDER } })).toBe(true); // a whole swarm is
   });
 
-  it('a catch pays what the foe it stands in for paid: its xp, the mine find, a gem roll', () => {
+  it('a floor saved before 30 Dec keeps its many insects and pays one foe for each: no extra loot or xp', () => {
+    const got = (id: number): { xp: number; finds: number } => {
+      let xp = 0;
+      let finds = 0;
+      for (let i = 0; i < 60; i++) {
+        const { r, events } = play({ ...withBug('cave_spider', 30, { from: 'skeleton', id }), seed: 100 + i }, 1500, [{ t: 'catch', id }], undefined, seededRng(i + 1));
+        xp += r.xpGained;
+        finds += events.filter((e) => e.t === 'drop').length;
+      }
+      return { xp, finds };
+    };
+    const old = got(1);
+    const now = got(RARE_BUG_ID + 1);
+    expect(old.xp).toBe(60 * ENEMIES.skeleton.xp);
+    expect(now.xp).toBe(old.xp * BUG_ONE_IN);
+    expect(now.finds).toBeGreaterThan(old.finds * 2);
+  });
+
+  it('a catch pays what the foes it stands in for paid: their xp, mine finds and gem rolls', () => {
     let gems = 0;
     let finds = 0;
     for (let i = 0; i < 60; i++) {
-      const r = { ...withBug('cave_spider', 30, { from: 'skeleton', id: 1 }), seed: 100 + i };
-      const { r: after, events } = play(r, 1500, [{ t: 'catch', id: 1 }], undefined, seededRng(i + 1));
-      expect(events.find((e) => e.t === 'bug_caught')).toMatchObject({ xp: ENEMIES.skeleton.xp });
-      expect(after.xpGained).toBe(ENEMIES.skeleton.xp);
+      const r = { ...withBug('cave_spider', 30, { from: 'skeleton', id: RARE_BUG_ID + 1 }), seed: 100 + i };
+      const { r: after, events } = play(r, 1500, [{ t: 'catch', id: RARE_BUG_ID + 1 }], undefined, seededRng(i + 1));
+      expect(events.find((e) => e.t === 'bug_caught')).toMatchObject({ xp: ENEMIES.skeleton.xp * BUG_ONE_IN });
+      expect(after.xpGained).toBe(ENEMIES.skeleton.xp * BUG_ONE_IN);
       if (events.some((e) => e.t === 'gem_drop')) gems++;
       if (events.some((e) => e.t === 'drop')) finds++;
     }
@@ -220,7 +252,7 @@ describe('the great stone', () => {
     const dig: DungeonInput = { t: 'click_dig', c: cell % cols, r: Math.floor(cell / cols) };
     const { r: after, events } = play(put, 12_000, [dig], (x) => (x.dig!.kinds[cell] && x.timeMs >= x.player.pickReadyAt ? dig : null));
     expect(events.filter((e) => e.t === 'great_crack').map((e) => e.t === 'great_crack' && e.stage)).toEqual([1, 2]);
-    expect(events.filter((e) => e.t === 'bug_out')).toHaveLength(4);
+    expect(events.filter((e) => e.t === 'bug_out')).toHaveLength(2);
     expect(events.some((e) => e.t === 'ladder_found')).toBe(true);
     expect(events.some((e) => e.t === 'great_down')).toBe(true);
     expect(events.some((e) => e.t === 'drop')).toBe(true);
@@ -286,7 +318,7 @@ describe('the calm mine: the save', () => {
     expect(calmRun(crypt)).toBe(crypt);
   });
 
-  it.each([[1, 0.9, 4], [2, 0.5, 2], [3, 0.2, 0]] as const)('a warden saved in phase %i keeps its progress: the stone has the same damage and calls only the helpers still to come', (phase, left, still) => {
+  it.each([[1, 0.9, 2], [2, 0.5, 1], [3, 0.2, 0]] as const)('a warden saved in phase %i keeps its progress: the stone has the same damage and calls only the helpers still to come', (phase, left, still) => {
     let old: DungeonRun | undefined;
     for (let seed = 1; !old && seed < 60; seed++) {
       const r = visit(seed, CAVE_GUARDIAN_EVERY, false);
@@ -300,7 +332,7 @@ describe('the calm mine: the save', () => {
       guardianStep(mid);
     }
     expect(mid.dig!.guardian!.phase).toBe(phase);
-    expect(mid.enemies).toHaveLength(foes + 4 - still);
+    expect(mid.enemies).toHaveLength(foes + 4 - still * 2);
     const s = createNewPlayer(undefined, 1000);
     const file = JSON.parse(toSaveText({ ...s, run: mid }, 2000)) as { version: number };
     file.version = 85;
@@ -311,6 +343,7 @@ describe('the calm mine: the save', () => {
     expect(stage).toBe(phase - 1);
     expect(r.dig!.hits[cell] ?? 0).toBe(Math.floor((1 - warden.hp / warden.maxHp) * GREAT_STONE_HITS));
     expect(r.dig!.bugs!.length).toBe(Math.max(BUGS_PER_FLOOR_MIN, mid.enemies.length - 1)); // the helpers that came are insects now, each once
+    expect(r.dig!.bugs!.every((b) => !b.from || bugPays(b) === 1)).toBe(true); // and each pays for one foe, no more
 
     const { cols } = r.map;
     const side = [1, -1, cols, -cols].map((o) => cell + o).find((i) => r.dig!.kinds[i] === '')!;

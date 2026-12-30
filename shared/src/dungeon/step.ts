@@ -103,7 +103,7 @@ import { tallyBonus, withTally } from './mineTally.ts';
 import { generateHollow, isHollowDepth } from './mineHollow.ts';
 import { bagThings, cartBanksHere } from './oreCart.ts';
 import { mineCritterDrop } from './mineCritters.ts';
-import { bugAfterWalk, bugTick, bugWalkTarget, calmFloor, catchInput, catchPace, type MineBug } from './mineBugs.ts';
+import { bugAfterWalk, bugPays, bugTick, bugWalkTarget, calmFloor, catchInput, catchPace, type MineBug } from './mineBugs.ts';
 import { getBug } from '../bugTypes.ts';
 import { attackTarget, isDodgeSafe, isFoe, isRolling as rollingAt, rollTick, startDodge, useTarget } from './combat.ts';
 import { damageTakenOf, enemyWindupOf, foodHealOf, heavyHitOf, maxHpScaled, oreQtyOf, pickCooldownOf, potionHealOf, rockGemChanceOf, runSpeedOf } from '../skillRules.ts';
@@ -789,17 +789,19 @@ function kill(r: DungeonRun, e: Enemy, rng: Rng): void {
   }
 }
 
-/** THE CALM MINE: an insect was netted. It pays what the foe it stands in for paid (xp, mine find, gem roll); an extra one its own xp. */
+/** THE CALM MINE: an insect was netted. It pays what the foes it stands in for paid (bugPays of them: xp, mine finds, gem rolls); an extra one its own xp. */
 function caught(r: DungeonRun, b: MineBug, rng: Rng): void {
   const depth = r.dig!.depth;
-  const xp = Math.max(getBug(b.kind).xp, b.from ? ENEMIES[b.from].xp : 0);
+  const xp = Math.max(getBug(b.kind).xp, b.from ? ENEMIES[b.from].xp * bugPays(b) : 0);
   r.bugs = { ...r.bugs, [b.kind]: (r.bugs?.[b.kind] ?? 0) + 1 };
   r.events.push({ t: 'bug_caught', bugId: b.id, kind: b.kind, xp, x: b.x, y: b.y });
   gainRunXp(r, xp);
   if (!b.from) return;
-  const find = b.from === 'pebble_mite' ? miteLoot(depth) : mineCritterDrop(r.seed, depth, b.id, b.from);
-  if (find) dropLoot(r, [find], b);
-  dropGems(r, 'kill', ENEMY_GEM_RANK[b.from], b, rng);
+  for (let i = 0; i < bugPays(b); i++) {
+    const find = b.from === 'pebble_mite' ? miteLoot(depth) : mineCritterDrop(r.seed, depth, b.id + i * 1000, b.from);
+    if (find) dropLoot(r, [find], b);
+    dropGems(r, 'kill', ENEMY_GEM_RANK[b.from], b, rng);
+  }
 }
 
 /** THE CALM MINE: the great stone broke: all the warden paid (its xp, ONE roll of the skeleton table, its gem roll) lies there. */

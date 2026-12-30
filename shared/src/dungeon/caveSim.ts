@@ -40,7 +40,7 @@ export interface MineSimOptions {
   /** RT3: every cave visit carries this seam (caveGen lays its vein on the seam depth). */
   seam?: DungeonRun['seam'];
   /** D4 M1: the bot taps on the beat (every swing a fresh tap sent as the pickaxe comes ready: a perfect rhythm, the upper bound);
-   *  false (default) = it holds, as before. Only a rhythm bot can open geodes. */
+   *  false (default) = it holds, as before. */
   rhythm?: boolean;
   /** MINE FLOOR TALLY: false = visits without the tally (the 'before' column); missing = the config switch. */
   tally?: boolean;
@@ -136,9 +136,9 @@ function decide(r: DungeonRun, detourMax: number, banned: Set<number>, rhythm = 
   let best = Infinity;
   const waits = new Set((d.hearts ?? []).flatMap((h) => (heartGuarded(d, h.cell) ? (hearts === 'first' ? h.vein.filter((c) => c !== h.cell) : [h.cell]) : [])));
   d.kinds.forEach((k, cell) => {
-    // D4 M2: a buried crate is worth the detour; a geode only to a bot that taps on the beat.
+    // D4 M2: a buried crate is worth the detour (a geode is rare ore: every bot opens it, 30 Dec).
     const find = d.finds?.[cell]?.kind;
-    if (k === '' || banned.has(cell) || !canBreak(k) || (getMineBlock(k).filler && find !== 'crate' && find !== 'cap') || (find === 'geode' && !rhythm) || waits.has(cell)) return;
+    if (k === '' || banned.has(cell) || !canBreak(k) || (getMineBlock(k).filler && find !== 'crate' && find !== 'cap') || waits.has(cell)) return;
     if (cost[cell]! <= detourMax && cost[cell]! < best) {
       best = cost[cell]!;
       goal = cell;

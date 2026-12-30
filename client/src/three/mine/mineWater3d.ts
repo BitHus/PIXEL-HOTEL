@@ -13,6 +13,8 @@ export const WATER_SURFACE = -0.17;
 export const WATER_BED = -0.55;
 const SUB = 2;
 const SHORE_CAP = 2;
+/** How far (cells) the water runs on under the rock past the shown lake: boulders are round, so between them the bare bed showed as a purple zigzag. */
+const UNDER_ROCK = 2;
 
 /** The distance from a point to the nearest cell that is no water (capped). */
 export function shoreAt(x: number, z: number, wet: (c: number, r: number) => boolean): number {
@@ -40,7 +42,8 @@ export class MineWater3d {
   private readonly surface = tagWater(new THREE.Mesh(new THREE.BufferGeometry(), mist(this.look.material, 0.6)));
   private readonly bank = new THREE.Mesh(new THREE.BufferGeometry(), this.bankMat);
   private readonly rock = new THREE.Color();
-  private built = -1;
+  /** The water cells built now (null = none yet on this floor: also a floor whose water is out of sight clears the lake before it). */
+  private built: string | null = null;
 
   constructor(parent: THREE.Object3D) {
     this.surface.name = 'mine-water';
@@ -52,18 +55,28 @@ export class MineWater3d {
 
   setFloor(run: DungeonRun, band: MineBandLook): void {
     this.rock.set(toneHex(band.rock));
-    this.built = -1;
+    this.built = null;
     this.surface.visible = this.bank.visible = waterCells(run).size > 0;
   }
 
-  /** Builds the shown water (again only when more of it shows). */
+  /** Builds the shown water (again only when other cells show). */
   show(run: DungeonRun, seen: ReadonlySet<number>): void {
     const all = waterCells(run);
     if (all.size === 0) return;
-    const cells = [...all].filter((c) => seen.has(c));
-    if (cells.length === this.built) return;
-    this.built = cells.length;
     const { cols } = run.map;
+    const shown = (cell: number): boolean => {
+      for (let r = -UNDER_ROCK; r <= UNDER_ROCK; r++) {
+        for (let c = Math.max(-UNDER_ROCK, -(cell % cols)); c <= Math.min(UNDER_ROCK, cols - 1 - (cell % cols)); c++) {
+          const n = cell + r * cols + c;
+          if (seen.has(n) && all.has(n)) return true;
+        }
+      }
+      return false;
+    };
+    const cells = [...all].filter((c) => seen.has(c) || shown(c));
+    const key = cells.join();
+    if (key === this.built) return;
+    this.built = key;
     const wet = (c: number, r: number): boolean => c >= 0 && c < cols && all.has(r * cols + c);
     const pos: number[] = [];
     const shore: number[] = [];

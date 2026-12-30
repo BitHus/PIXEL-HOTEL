@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { CAVE_ORE_BAND, CRATE_HITS, DIG_COLS, FOSSIL_BONE, GAS_DAMAGE, GAS_TELL_MS, GEODE_TAPS, PICKAXE_COOLDOWN_MS, PICK_RHYTHM_MULT } from '../config.ts';
+import { CAVE_ORE_BAND, CRATE_HITS, DIG_COLS, FOSSIL_BONE, GAS_DAMAGE, GAS_TELL_MS, GEODE_HITS, PICKAXE_COOLDOWN_MS, PICK_RHYTHM_MULT } from '../config.ts';
 import { seededRng } from '../rng.ts';
 import { blockCenter } from './grid.ts';
 import type { MineBlockId } from './mineBlocks.ts';
 import { caveRhythmVsDig } from './caveSim.ts';
 import { withSteadyGems } from './steadyGems.ts';
 import { newDigRun, type DungeonRun, type RockFind } from './run.ts';
+import { hitNodes, nodeHits } from './oreSize.ts';
 import { step } from './step.ts';
 
 // D4 MINE PLAY (owner 14 Dec): M1 pick rhythm and M2 finds in the rock, on the real step().
@@ -114,24 +115,35 @@ describe('M1 pick rhythm on the real step()', () => {
 });
 
 describe('M2 finds in the rock on the real step()', () => {
-  it('a geode clinks under plain swings and opens after GEODE_TAPS timed taps, giving its rare item', () => {
+  /** Swings until the geode opens (`tap` = on the beat), and the run after. */
+  const openGeode = (tap: boolean, taps = 0): { n: number; r: DungeonRun } => {
     const s = seededRng(3);
-    let r = withKind(run({ pickReadyAt: PICKAXE_COOLDOWN_MS }), 11, 10, 'crystal', 0, { kind: 'geode', taps: 0 });
-    r = step(r, [], PICKAXE_COOLDOWN_MS, s);
-    r = step(r, [dig()], 0, s); // held: clink
-    expect(r.events).toContainEqual({ t: 'geode_dull', cell: idx(11, 10) });
-    expect(r.dig!.kinds[idx(11, 10)]).toBe('crystal');
-    for (let k = 1; k < GEODE_TAPS; k++) {
+    let r = withKind(run({ pickReadyAt: PICKAXE_COOLDOWN_MS }), 11, 10, 'crystal', 0, { kind: 'geode', taps });
+    for (let n = 1; n <= 20; n++) {
       r = step(r, [], PICKAXE_COOLDOWN_MS, s);
-      r = step(r, [dig(true)], 0, s);
-      expect(r.events).toContainEqual({ t: 'geode_tap', cell: idx(11, 10), taps: k, need: GEODE_TAPS });
+      r = step(r, [dig(tap)], 0, s);
+      if (r.events.some((e) => e.t === 'dig_broken')) return { n, r };
+      expect(r.events).toContainEqual({ t: 'dig', cell: idx(11, 10), hits: taps * 2 + n * (tap ? 2 : 1), ...(tap ? { timed: true } : {}) }); // the cracks grow
     }
-    r = step(r, [], PICKAXE_COOLDOWN_MS, s);
-    r = step(r, [dig(true)], 0, s);
-    expect(r.events).toContainEqual({ t: 'dig_broken', cell: idx(11, 10), kind: 'crystal', timed: true, find: 'geode' });
-    expect(r.dig!.finds?.[idx(11, 10)]).toBeUndefined();
-    r = step(r, [], 1500, seededRng(9));
-    expect(mat(r.bag, 'crystal')).toBe(1);
+    throw new Error('the geode never opened');
+  };
+
+  it('a geode opens by holding in GEODE_HITS swings, by timed taps in half of them, and gives its rare item once', () => {
+    expect(openGeode(true).n).toBe(GEODE_HITS / PICK_RHYTHM_MULT);
+    const held = openGeode(false);
+    expect(held.n).toBe(GEODE_HITS);
+    expect(held.r.events).toContainEqual({ t: 'dig_broken', cell: idx(11, 10), kind: 'crystal', find: 'geode' });
+    expect(held.r.dig!.finds?.[idx(11, 10)]).toBeUndefined();
+    expect(mat(step(held.r, [], 1500, seededRng(9)).bag, 'crystal')).toBe(1);
+  });
+
+  it('a geode half open in a saved visit keeps its timed taps', () => {
+    expect(openGeode(false, 2).n).toBe(GEODE_HITS - 2 * PICK_RHYTHM_MULT);
+    // ...and shows them at once, before the first new hit; the bar counts to what the pick needs.
+    const d = withKind(run(), 11, 10, 'crystal', 0, { kind: 'geode', taps: 2 }).dig!;
+    expect(hitNodes(d)[idx(11, 10)]).toBe(2 * PICK_RHYTHM_MULT);
+    expect(nodeHits(d, idx(11, 10))).toBe(GEODE_HITS);
+    expect(nodeHits(d, idx(11, 10), { findHitsLess: 0, geodeTapsLess: 1, rhythmLateMs: 0 })).toBe(GEODE_HITS - PICK_RHYTHM_MULT);
   });
 
   it('a gas pocket hisses when broken and hurts GAS_DAMAGE if you stay', () => {

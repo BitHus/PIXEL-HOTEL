@@ -1,6 +1,6 @@
 // RUN 3D-3 #8: a pressed mine block the rule cannot reach (a diagonal block with solid sides, or one with no open side on a path):
 // the client digs TOWARD it instead, one block next to the avatar on the way there (the larger axis first). Pure, tested.
-import { ATTACK_AUTO_REACH, DIG_REACH_PX, DUNGEON_BLOCK, getMineBlock, heartGuarded, isFoe, type DungeonRun } from '@pixel-hotel/shared';
+import { ATTACK_AUTO_REACH, DIG_REACH_PX, DUNGEON_BLOCK, digHoldReady, getMineBlock, heartGuarded, isFoe, type DungeonRun } from '@pixel-hotel/shared';
 import { diggableCell } from './mineLayout.ts';
 
 /** A steering click would erase the timed tap. Wait through its ready tick, never through an approach walk. */
@@ -104,6 +104,30 @@ export function aheadDig(run: DungeonRun, seen: ReadonlySet<number>, from: { x: 
 
 /** The events that answer a dig on their cell: a hit, or why nothing broke (too hard, a locked chest, a lantern, the guardian's ladder). */
 const DIG_ANSWERS: ReadonlySet<string> = new Set(['dig', 'dig_broken', 'dig_too_hard', 'hollow_lantern', 'hollow_locked', 'guardian_blocks']);
+
+/** The one button: the tool in the hand goes first, but when it has nothing to do here the other one takes over (owner 30 Dec: the tools
+ *  switch by themselves). Null = nothing near for either. */
+export function buttonDoes(net: boolean, bugNear: boolean, rockNear: () => boolean): 'catch' | 'dig' | null {
+  if (net && bugNear) return 'catch';
+  if (rockNear()) return 'dig';
+  return bugNear ? 'catch' : null;
+}
+
+/** A tap that came too early for the pickaxe (the rule drops it): the block it meant, on run time `at`. */
+export interface EarlyTap {
+  cell: number;
+  at: number;
+}
+
+/** 30 DEC: a tap in the first part of the pickaxe's cooldown did nothing (and on a rock further off you walked there without a swing). It is
+ *  kept and swings on the next beat: never faster, never a timed tap. Null = the tap was in time. */
+export const earlyTap = (cell: number, now: number, pickReadyAt: number): EarlyTap | null => (digHoldReady(now, pickReadyAt) ? null : { cell, at: now });
+
+/** What a kept tap does now: 'swing' = send it, 'wait' = the pickaxe is not ready, 'drop' = the block is gone or you walk away from it. */
+export function earlyTapNow(run: Pick<DungeonRun, 'dig' | 'player'>, tap: EarlyTap, now: number, leaving: boolean): 'swing' | 'wait' | 'drop' {
+  if (!run.dig?.kinds[tap.cell] || leaving) return 'drop';
+  return digHoldReady(now, run.player.pickReadyAt) ? 'swing' : 'wait';
+}
 
 /** What became of a dig sent at run time `at`: 'swung' = the block answered (also in the very update that took the tap: S27-3, the locked
  *  chest beside you said "dig a way to it"), 'coming' = no tick yet, or still walking there, 'dropped' = the rule found no way. */

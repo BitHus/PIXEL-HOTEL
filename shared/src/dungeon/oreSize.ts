@@ -9,8 +9,8 @@ import { GREAT_STONE_HITS, MINE_DAY_SIZES, ORE_SIZE_BIG, ORE_SIZE_SMALL } from '
 import { floorRng } from './layoutCommon.ts';
 import { getMineBlock } from './mineBlocks.ts';
 import { isVeinKind } from './mineTally.ts';
-import { findHits } from './rockFinds.ts';
-import type { DigState, DungeonMap } from './run.ts';
+import { findHits, geodeHits, geodeHitsDone } from './rockFinds.ts';
+import type { DigState, DungeonMap, DungeonRun } from './run.ts';
 
 export type OreSize = 'small' | 'normal' | 'big';
 
@@ -19,15 +19,23 @@ type Sized = Pick<DigState, 'kinds' | 'sizes'>;
 /** The size of the node on a cell now (rock, rare blocks, hearts and ore in a wall are always normal). */
 export const oreSizeAt = (d: Sized | undefined | null, cell: number): OreSize => (isVeinKind(d?.kinds[cell] ?? '', true) ? d!.sizes?.[cell] ?? 'normal' : 'normal');
 
-/** The hits a node takes: its kind's own, by its size (never below 1); a crate or a cracked wall as before (findHits). */
-export function nodeHits(d: Sized & Pick<DigState, 'finds' | 'hearts' | 'great'>, cell: number, findHitsLess = 0): number {
+/** The hits a node takes: its kind's own, by its size (never below 1); a crate or a cracked wall as before (findHits); a geode its own
+ *  number. `fit` = the pick fittings (run.player.pickFit): without them the bar and the cracks would promise too many hits. */
+export function nodeHits(d: Sized & Pick<DigState, 'finds' | 'hearts' | 'great'>, cell: number, fit?: DungeonRun['player']['pickFit']): number {
   const kind = d.kinds[cell];
   if (!kind) return 0;
   if (d.great?.cell === cell) return GREAT_STONE_HITS; // THE CALM MINE: the great stone on the ladder
-  const base = findHits(d, cell, getMineBlock(kind).hits, findHitsLess);
+  if (d.finds?.[cell]?.kind === 'geode') return geodeHits(fit?.geodeTapsLess); // one size, whatever the pickaxe
+  const base = findHits(d, cell, getMineBlock(kind).hits, fit?.findHitsLess);
   const size = oreSizeAt(d, cell);
   const big = size === 'big' || (d.sizes !== undefined && d.hearts?.some((h) => h.cell === cell && h.kind === kind));
   return big ? Math.round(base * ORE_SIZE_BIG.hits) : size === 'small' ? Math.max(1, Math.round(base * ORE_SIZE_SMALL.hits)) : base;
+}
+
+/** Every node that took hits, with how many: a geode's timed taps from a visit saved before 30 Dec count too, so its cracks show at once. */
+export function hitNodes(d: Pick<DigState, 'hits' | 'finds'>): Record<number, number> {
+  const old = Object.keys(d.finds ?? {}).map(Number).filter((c) => d.finds![c]!.taps);
+  return old.length === 0 ? d.hits : { ...d.hits, ...Object.fromEntries(old.map((c) => [c, geodeHitsDone(d, c)])) };
 }
 
 /** A cave floor with its ore sizes laid in (`on` false = the same plan back). */
