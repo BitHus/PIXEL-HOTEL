@@ -12,7 +12,7 @@ import { onParkGate, parkArrival } from './townPark.ts';
 import { woodsCast, woodsStands, woodsWaterAt } from './woods.ts';
 import {
   inPondCell, isParkRoom, lineDistTo, pathDist, WOODS_PATHS, PARK_RESTS, parkRoom, pondRoom, pondWirePoint, riverEdge, riverMid, WOODS, WOODS_NODES, woodsArrival, woodsBlocked, woodsBridge, woodsCell,
-  woodsExitRect, woodsGateAt,
+  woodsExitRect, woodsGateAt, WOODS_WAYS, woodsWayAt, woodsWayRect,
 } from './woodsLayout.ts';
 
 const saved = createRoom(0, 'lakeside', 1, 0);
@@ -81,6 +81,22 @@ describe('the town park and its wood are one place', () => {
       expect(onParkGate(park, mid)).toBe(g === 'town');
     }
     expect(parkArrival(park)).toEqual(woodsArrival('town'));
+  });
+
+  it('walks to the doors of the mine and the crypt, from town and from the land; their rock is solid (owner 30 Dec)', () => {
+    for (const w of WOODS_WAYS) {
+      const r = woodsWayRect(w);
+      for (let x = r.x + BUILD_CELL / 2; x < r.x + r.w; x += BUILD_CELL) {
+        const p = { x, y: r.y + r.h / 2 };
+        expect(reach(p), w).toBe(true);
+        expect(findPath(grid, woodsArrival('land'), p), w).not.toBeNull();
+        expect(woodsWayAt(p)).toBe(w);
+        expect(woodsBlocked(Math.floor(x / BUILD_CELL), WOODS.ways[w].r - 1), w).toBe(true);
+      }
+      expect(woodsWayAt({ x: r.x - BUILD_CELL, y: r.y })).toBeNull();
+      expect(woodsGateAt({ x: r.x + r.w / 2, y: r.y + r.h / 2 }, 24)).toBeNull();
+    }
+    for (const g of ['town', 'land'] as const) expect(woodsWayAt(woodsArrival(g))).toBeNull();
   });
 
   it('crosses the river only by the bridge', () => {

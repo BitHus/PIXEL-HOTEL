@@ -72,11 +72,11 @@ describe('tavernPlot (W1)', () => {
 });
 
 describe('protected (W1)', () => {
-  it('refuses placing and punching at the gate, the way down and the pond at any height, and allows the doorstep', () => {
+  it('refuses placing and punching at the gate and the pond at any height, and allows the doorstep', () => {
     const { s, g, sp } = realmKit();
     const p = tavernPlot(g);
     const gate = gardenGateColumn(g)!;
-    for (const [x, z] of [[gate.x, gate.z], [p.shaft.x0 + 1, p.shaft.z0 + 1], [p.pond.x0 + 1, p.pond.z0 + 1]] as const) {
+    for (const [x, z] of [[gate.x, gate.z], [p.pond.x0 + 1, p.pond.z0 + 1]] as const) {
       const top = topSolid(g, x, z);
       expect(realmPlaceProblem(s.realm, g, { x, y: top + 1, z }, null)).toBe('protected');
       expect(realmPlaceProblem(s.realm, g, { x, y: top + 3, z }, null)).toBe('protected');
@@ -84,6 +84,24 @@ describe('protected (W1)', () => {
     }
     expect(protectedPlot(g, sp.x, sp.z)).toBeNull();
     expect(hitRealmBlock(s, g, { x: sp.x, y: sp.y - 1, z: sp.z }, 10_000, 0, always(0), null).ok).toBe(true);
+  });
+
+  it('where the mine and the crypt used to be is the player\'s own ground now (owner 30 Dec); seeded things still keep off it', () => {
+    for (const seed of seeds.slice(0, 80)) {
+      const g = decodeRealm(newRealmTerrain(seed));
+      const p = tavernPlot(g);
+      for (const [x, z] of cols(p.shaft)) {
+        expect(protectedPlot(g, x, z)).not.toBe('shaft');
+        expect(seededPlot(g, x, z)).toBe('shaft');
+      }
+      expect(protectedPlot(g, p.shaft.x0 + 1, p.shaft.z0 + 1)).toBeNull();
+    }
+    const { s, g } = realmKit();
+    const p = tavernPlot(g).shaft;
+    const [x, z] = [p.x0 + 1, p.z0 + 1];
+    const top = topSolid(g, x, z);
+    expect(realmPlaceProblem(s.realm, g, { x, y: top + 1, z }, null)).toBeNull();
+    expect(hitRealmBlock(s, g, { x, y: top, z }, 10_000, 0, always(0), null).ok).toBe(true);
   });
 
   it('the ground behind the garden gate is free to build on; only the gate and its fence are kept (every land)', () => {

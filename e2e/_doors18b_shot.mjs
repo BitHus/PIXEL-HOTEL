@@ -1,12 +1,12 @@
 // DOORS D5 + D9 + day mats look check (coder 18 Dec, throwaway): node e2e/_doors18b_shot.mjs <port> <WxH> <tag> [scenes]
 // Shots into docs/art-sheets/doors-18dec/. Q env = extra query (e.g. '&hour=13' for day, '&hour=22' for night).
-// Scenes: square (your tavern + Grand Hotel), gate (the castle gate), hall (its door out), park (the tree gate), land (tavern front), mine, crypt.
+// Scenes: square (your tavern + Grand Hotel), gate (the castle gate), hall (its door out), park (the tree gate), land (tavern front). The mine and the crypt: e2e/tools/waydown.mjs.
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 const PORT = process.argv[2] || '5631';
 const [W, H] = (process.argv[3] || '412x915').split('x').map(Number);
 const TAG = process.argv[4] || `${W}`;
-const SCENES = (process.argv[5] || 'square,gate,hall,park,land,mine,crypt').split(',');
+const SCENES = (process.argv[5] || 'square,gate,hall,park,land').split(',');
 const OUT = 'docs/art-sheets/doors-18dec';
 mkdirSync(OUT, { recursive: true });
 const BASE = `http://localhost:${PORT}/three.html?e2e&stage=0&notitle${process.env.Q || ''}`;
@@ -50,7 +50,6 @@ const walkTo = async (c, ms = 5000) => {
   const p = await page.evaluate((c) => window.__ph3d.realm.e2e.screenOf(c.x, c.y - 1, c.z, [0, 1, 0]), c);
   await page.mouse.move(p.x, p.y); await page.mouse.down(); await wait(60); await page.mouse.up(); await wait(ms);
 };
-const F = { south: [0, 1], east: [1, 0], west: [-1, 0], north: [0, -1] };
 let inLand = false;
 // The middle of each mat of the square's mat mesh (186 vertices a light mat), so the camera can be panned onto each one.
 const matCentres = () => page.evaluate(() => { let m = null; window.__ph3d.stage.scene.traverse((o) => { if (o.name === 'door-mats' && o.visible) m = o; }); if (!m) return []; const p = m.geometry.getAttribute('position'); const out = []; for (let s = 0; s + 186 <= p.count; s += 186) { let x = 0; let z = 0; for (let i = s; i < s + 186; i++) { x += p.getX(i); z += p.getZ(i); } out.push([x / 186, z / 186]); } return out; });
@@ -88,7 +87,7 @@ for (const scene of SCENES) {
       const cs = await matCentres();
       if (cs[0]) { await panTo(cs[0][0], cs[0][1] - 0.5); await shot('park-gate'); await page.evaluate(() => window.__ph3d.rig.zoomBy(0.7)); await wait(800); await panTo(cs[0][0], cs[0][1]); await shot('park-gate-far'); }
     } else if (scene === 'gen1') {
-      // An older land (gen 1: the tavern front + the shaft house stand on it; new saves are gen 2 and have neither).
+      // An older land (gen 1: the garden gate stands on it; new saves are gen 2 and have none).
       const root = process.cwd().replace(/\\/g, '/');
       const r = await page.evaluate(async (root) => {
         const m = await import(`/@fs/${root}/shared/src/realm/state.ts`);
@@ -113,22 +112,6 @@ for (const scene of SCENES) {
       inLand = await page.evaluate(() => window.__ph3d.realm.active);
       await page.evaluate(() => window.__ph3d.realm.zoom?.(0.8)); await wait(800);
       await shot('land-front'); console.log('land', inLand, JSON.stringify(await matsAt()));
-    } else if (scene === 'mine' || scene === 'crypt') {
-      if (!inLand) continue;
-      const plan = await page.evaluate(() => window.__shaft?.plan ?? null);
-      if (!plan) { console.log('no shaft plan'); continue; }
-      const d = scene === 'mine' ? plan.mineDoor : plan.cryptDoor;
-      const f = scene === 'mine' ? plan.mineFace : plan.cryptFace;
-      await walkTo({ x: d.x + F[f][0] * 3, y: d.y, z: d.z + F[f][1] * 3 });
-      await page.evaluate(() => window.__ph3d.realm.zoom?.(0.7)); await wait(800);
-      await shot(`land-${scene}`);
-      console.log(scene, JSON.stringify(d), f);
-      await page.evaluate(() => window.__ph3d.realm.zoom?.(1.6)); await wait(800);
-      for (let i = 0; i < 3; i++) { await page.keyboard.down('c'); await wait(250); await page.keyboard.up('c'); }
-      await wait(1000); await shot(`land-${scene}-c`);
-      for (let i = 0; i < 6; i++) { await page.keyboard.down('z'); await wait(250); await page.keyboard.up('z'); }
-      await wait(1000); await shot(`land-${scene}-z`);
-      for (let i = 0; i < 3; i++) { await page.keyboard.down('c'); await wait(250); await page.keyboard.up('c'); }
     }
   } catch (e) { console.log('scene fail', scene, String(e).slice(0, 200)); }
 }

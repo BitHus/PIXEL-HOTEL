@@ -254,7 +254,6 @@ export function setupRuns3d(h: Runs3dHooks) {
     },
     worldLocked: (id) => worldsLinks()?.nameNew(id),
     openWorlds: () => worldsLinks()?.open(),
-    wayDown: code.createWayDownSlot({ api, ui, toast, mine, crypt, leaveRealm: () => places.leaveForRun(() => realm.leave()), warm: (p) => void partOf(p).load().catch(() => undefined), ready: (p) => here(partOf(p)), door }),
     ...(h.lake ? { lake: h.lake } : {}),
   });
   const realmPart: LazyPart<Realm3d> = lazyPart<Realm3d>({

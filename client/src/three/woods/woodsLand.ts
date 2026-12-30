@@ -43,6 +43,12 @@ export function groundY(x: number, z: number): number {
   return smooth(0, 7, deep) * (1.1 + 0.5 * Math.sin(x * 0.31 + 1) * Math.cos(z * 0.27)) + 0.07 * Math.sin(x * 1.7) * Math.sin(z * 1.5) * clamp01(deep);
 }
 
+/** Nothing grows where the rock of the mine and the crypt stand (their blocked cells in woods.json, parkWays3d.ts), nor among the graves. */
+export const WAY_GROUND: readonly { x0: number; x1: number; z0: number; z1: number }[] = [
+  { x0: 35, x1: 44, z0: 13, z1: 17.4 },
+  { x0: 9, x1: 15, z0: 44, z1: 52 },
+];
+
 export interface Growth { kind: WoodKind; v: number; x: number; y: number; z: number; yaw: number; s: number; tone: number;
   /** Stands behind others: the light version of the same tree. */
   far?: boolean }
@@ -78,6 +84,7 @@ export function woodsScatter(): WoodsScatter {
   const bridge = woodsBridge();
   const jetty = woodsJetty();
   const atWood = (x: number, z: number, m: number): boolean =>
+    WAY_GROUND.some((w) => x > w.x0 - m && x < w.x1 + m && z > w.z0 - m && z < w.z1 + m) ||
     (x > bridge.c - m && x < bridge.c + bridge.w + m && z > bridge.r - m && z < bridge.r + bridge.h + m) || (x > jetty.c - m && x < jetty.c + jetty.w + m && z > jetty.r - m && z < jetty.r + jetty.h + m);
   const lo = -LAND_PAD + 0.5;
   // The forest: a jittered grid, tight at the edge you see, wider and bigger in the deep.

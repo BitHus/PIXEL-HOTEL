@@ -52,7 +52,9 @@ export function lampSpot(g: Pick<RealmGrid, 'gen' | 'seed' | 'size'>, reserved: 
   if (g.gen !== 2) return null;
   const w = world2(g.seed);
   const plots = tavernPlot(g);
-  const segs = landPathSegs(g);
+  // Planned round the pond's path and the old path to the way down (gone since 30 Dec), so on every land it stays where it was.
+  const { door, shaft } = plots;
+  const segs: PathSeg[] = [...landPathSegs(g).slice(0, 1), [door.x + 0.5, door.z + 0.5, shaft.x0 + shaft.w / 2, shaft.z0 + shaft.d / 2]];
   const taken = new Set([...w.trees, ...w.pieces, ...reserved].map((p) => `${p.x},${p.z}`));
   const inPond = (c: Spot): boolean => c.x >= plots.pond.x0 - 1 && c.x <= plots.pond.x0 + plots.pond.w && c.z >= plots.pond.z0 - 1 && c.z <= plots.pond.z0 + plots.pond.d;
   for (const [dx, dz] of LAMP_CORNERS) {
@@ -82,7 +84,7 @@ export const lampStands = (g: RealmGrid, r: Things, at: { x: number; y: number; 
 /** How far from the middle of the path its stones lie. */
 const EDGE = 1.25;
 /** One place along the path per this many blocks. */
-const STEP = 1.15;
+const STEP = 0.85;
 
 export function pathStones(g: RealmGrid, r: Things, reserved: readonly Spot[]): Piece[] {
   if (g.gen !== 2) return [];

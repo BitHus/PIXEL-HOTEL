@@ -94,8 +94,6 @@ export const ROADS: readonly { id: string; pts: readonly Pt[]; w: number }[] = [
   gateRoad('west'),
   { id: 'mill', pts: [[-12.4, 27.4], [-8.4, 31], [-6.4, 36], [-3.6, 41]], w: 1.3 },
   gateRoad('east'),
-  { id: 'mine', pts: [[60, 14.4], [63, 11], [64.6, 7.4]], w: 1.6 },
-  { id: 'crypt', pts: [[60, 14.4], [61.4, 19], [61, 25], [62.6, 30.6]], w: 1.6 },
 ];
 
 /** Points along a polyline every `step` cells. */
@@ -109,7 +107,7 @@ export function alongLine(pts: readonly Pt[], step = 1.5): Pt[] {
   return out;
 }
 
-/** Spots nothing tall may stand on: the roads, the river, the lake, the falls' pool, the mill, the mine, the crypt, the boathouse. */
+/** Spots nothing tall may stand on: the roads, the river, the lake, the falls' pool, the mill, the boathouse; east also the bare glades where a mine and a crypt stood (no tree may grow there: the budget). */
 let avoidCache: Pt[] | null = null;
 export function avoidSpots(): Pt[] {
   if (avoidCache) return avoidCache;

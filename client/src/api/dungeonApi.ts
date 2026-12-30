@@ -92,6 +92,7 @@ export const dungeonApi = {
     if (!r) return null;
     // The dungeon hint is done once the player goes in.
     h.commit({ ...h.hintDone(r.state, DUNGEON_HINT), run: r.run });
+    if (h.errand) h.dropServe(); // on the way to the taps: the order stays open, no pour comes up over the run
     h.runPaused = false;
     h.runSavedAt = 0;
     return r.run;
@@ -163,6 +164,7 @@ export const dungeonApi = {
       r.run = newCaveRun({ seed, xp: p.xp, gear: activeGear(p), potions: p.potions, skills: bonusesOf(p), worn: workingClothing(p, h.state.look) });
     }
     h.commit({ ...h.hintDone(r.state, MINE_HINT), run: r.run });
+    if (h.errand) h.dropServe(); // on the way to the taps: the order stays open, no pour comes up over the run
     h.runPaused = false;
     h.runSavedAt = 0;
     return r.run;

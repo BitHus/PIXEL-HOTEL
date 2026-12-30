@@ -5,7 +5,7 @@
 // its full size (the low saplings on the camera's side are gone: owner 24 Dec, 'mini trees everywhere'). The season is the
 // town's (woodsSeason.ts). Draws only; the trees, rocks and patches you use are woodsNodes.ts.
 import * as THREE from 'three';
-import { LAKE_POND_DECOR, PARK_RESTS, TOWN_SEASON_TINTS, WOODS, WOODS_PATHS, woodsBridge, woodsJetty, type PaletteName, type Room } from '@pixel-hotel/shared';
+import { LAKE_POND_DECOR, PARK_RESTS, TOWN_SEASON_TINTS, WOODS, WOODS_PATHS, WOODS_WAYS, woodsBridge, woodsJetty, type PaletteName, type Room } from '@pixel-hotel/shared';
 import { GROUND_PAINT_GLSL, PATH_HALF } from '../fx/groundPaint.ts';
 import { createWaterLook, tagWater } from '../fx/waterLook3d.ts';
 import { box, dropFlames, flame, hex, reducedMotion } from '../kit.ts';
@@ -21,6 +21,7 @@ import { timberBench } from '../square/streetPieces3d.ts';
 import { asLight, createHourGrade, townHour } from '../square/hourGrade.ts';
 import type { World } from '../world.ts';
 import { addCrookedTree, addParkPieces, gatePillars, roofDrift } from './parkPieces3d.ts';
+import { addCryptDoor, addMineDoor, wayDry, wayLights, wayPools } from './parkWays3d.ts';
 import { bankEdge, groundY, LAND_PAD, landField, RIVER_Y, riverBank, woodsScatter } from './woodsLand.ts';
 import { addBoulder, addFloe, addFlower, addPad, addReed, emptyTri, logPile, mixCol, plankJetty, signpost, stoneBridge } from './woodsModels.ts';
 import { createWoodsBirds } from './woodsBirds.ts';
@@ -358,6 +359,8 @@ export function buildParkWorld(dress: WoodsDress = woodsDress()): World {
 
   // ---------- made by hands: the bridge, the jetty, signs, a log pile, lanterns on the road ----------
   const glass = new THREE.MeshStandardMaterial({ vertexColors: true, emissive: new THREE.Color(hex('orange')).lerp(new THREE.Color(hex('gold')), 0.35), emissiveIntensity: 0.3, roughness: 0.4 });
+  /** The crypt's lanterns burn cold. */
+  const cold = new THREE.MeshStandardMaterial({ color: hex('cyan'), emissive: new THREE.Color(hex('cyan')), emissiveIntensity: 0.3, roughness: 0.4 });
   const built = new THREE.Group();
   const bridge = woodsBridge();
   const jetty = woodsJetty();
@@ -393,9 +396,22 @@ export function buildParkWorld(dress: WoodsDress = woodsDress()): World {
   const stands = new THREE.Mesh(pieceGeo, pieceMat);
   stands.castShadow = stands.receiveShadow = true;
   stands.name = 'park-pieces';
+  const icy = emptyTri();
+  // The mine and the crypt, each its own mesh: drawn only when you are near.
+  for (const w of WOODS_WAYS) {
+    const t = emptyTri();
+    (w === 'mine' ? addMineDoor : addCryptDoor)(t);
+    addLights(t, w === 'mine' ? lit : icy, wayLights(w));
+    const geo = triGeometry(t);
+    if (dress.snow) geo.setAttribute('aUp', new THREE.Float32BufferAttribute(snowUps(t.nrm, t.col, false).map((u, i) => (wayDry(w, t.pos[i * 3]!, t.pos[i * 3 + 1]!, t.pos[i * 3 + 2]!) ? 0 : u)), 1));
+    const door = new THREE.Mesh(geo, pieceMat);
+    door.castShadow = door.receiveShadow = true;
+    door.name = `park-${w}`;
+    group.add(door);
+  }
   const panes = new THREE.Mesh(triGeometry(lit), glass);
   panes.name = 'park-glass';
-  group.add(stands, panes);
+  group.add(stands, panes, new THREE.Mesh(triGeometry(icy), cold));
   flame(group, WOODS.fire.x, 0.16, WOODS.fire.y, 0.34);
   const garden = buildPondGarden(dress.snow);
   group.add(garden.group);
@@ -417,8 +433,9 @@ export function buildParkWorld(dress: WoodsDress = woodsDress()): World {
   })();
   const poolMat = asLight(new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, opacity: 0 }));
   const pondLamps = LAKE_POND_DECOR.filter((d) => d.kind === 'lantern').map((d) => [d.x / 32, d.y / 32] as const);
-  const lamps = [...WOODS.lamps, ...pondLamps, ...gatePillars().map((p) => [p.x - 0.7, p.z] as const), ...[0, 0].map(() => [WOODS.fire.x, WOODS.fire.y] as const), [WOODS.gazebo.x, WOODS.gazebo.y], [tx, tz], [lx, lz], [bridge.c - 0.2, bridge.r + bridge.h - 0.35], [bridge.c + bridge.w + 0.2, bridge.r + 0.35]] as const;
-  const pools = instanced(new THREE.PlaneGeometry(5.2, 5.2).rotateX(-Math.PI / 2), poolMat, lamps.map(([x, z]) => placeAt(x, 0.05, z)), lamps.map(([x]) => (x === WOODS.fire.x ? '#ffa04a' : '#ffe3bd')), false);
+  const ways = wayPools();
+  const lamps = [...WOODS.lamps, ...pondLamps, ...gatePillars().map((p) => [p.x - 0.7, p.z] as const), ...[0, 0].map(() => [WOODS.fire.x, WOODS.fire.y] as const), [WOODS.gazebo.x, WOODS.gazebo.y], ...ways.warm, ...ways.cold, [tx, tz], [lx, lz], [bridge.c - 0.2, bridge.r + bridge.h - 0.35], [bridge.c + bridge.w + 0.2, bridge.r + 0.35]] as const;
+  const pools = instanced(new THREE.PlaneGeometry(5.2, 5.2).rotateX(-Math.PI / 2), poolMat, lamps.map(([x, z]) => placeAt(x, 0.05, z)), lamps.map((l) => (l[0] === WOODS.fire.x ? '#ffa04a' : ways.cold.some((c) => c === l) ? '#5fc8ff' : '#ffe3bd')), false);
   pools.receiveShadow = false;
   pools.renderOrder = 2;
   group.add(pools);
@@ -465,6 +482,7 @@ export function buildParkWorld(dress: WoodsDress = woodsDress()): World {
       garden.update(t, dark);
       flakes?.update(dt, t, uniforms.uMe.value);
       glass.emissiveIntensity = 0.3 + 1.1 * dark;
+      cold.emissiveIntensity = 0.3 + 1.1 * dark;
       poolMat.opacity = (dress.snow ? 0.34 : 0.5) * dark; // snow is bright already: more would burn out
       pools.visible = dark > 0.02;
       birds.update(t, dt, uniforms.uMe.value, dark, reducedMotion());

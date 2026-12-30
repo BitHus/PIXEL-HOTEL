@@ -174,7 +174,7 @@ export interface RealmInputHooks {
   moved(): void;
   stopped(): void;
   walkTo(goal: RealmCell): void;
-  /** T15D-2: the distance along the tap ray to the nearest way in or out (garden gate, mine mouth, crypt steps), null = missed; a hit walks to its stand cell (wayTap). */
+  /** T15D-2: the distance along the tap ray to the nearest way in or out (the garden gate), null = missed; a hit walks to its stand cell (wayTap). */
   wayHit?(ray: THREE.Ray): number | null;
   /** 28 DEC: the way lantern under the tap: how far, and the ground cell at its foot (landLamp3d.ts). A walk goes there, not behind it. */
   lampHit?(ray: THREE.Ray): { dist: number; cell: RealmCell } | null;

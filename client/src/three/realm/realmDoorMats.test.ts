@@ -1,24 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { inPlot, newRealm, shaftEntrance } from '@pixel-hotel/shared';
+import { inPlot, newRealm } from '@pixel-hotel/shared';
 import { matsMesh } from '../room/doorMats3d.ts';
-import { gateMat, shaftMats } from './realmDoorMats.ts';
+import { gateMat } from './realmDoorMats.ts';
 import { gridOf } from './realmSync.ts';
 import { gatePlan } from './gardenGatePlan.ts';
 
 const SEEDS = [1, 2, 3, 12345, 777, 9001, 424242, 31337, 5, 99];
 
 describe('door mats on the land (DOORS D5)', () => {
-  it('the mine mat and the rune ring lie on their own stand cells, the mat turned out through the face', () => {
-    for (const seed of SEEDS) {
-      const e = shaftEntrance(gridOf(newRealm(seed)))!;
-      const [mine, ring] = shaftMats(e);
-      expect([Math.floor(mine!.x), Math.floor(mine!.z), mine!.ground]).toEqual([e.mine.x, e.mine.z, e.mine.y]);
-      expect([Math.floor(ring!.x), Math.floor(ring!.z), ring!.ground]).toEqual([e.crypt.x, e.crypt.z, e.crypt.y]);
-      expect(mine!.yaw).toBeCloseTo(Math.atan2(e.face.dx, e.face.dz), 6);
-      expect(ring!.shape).toBe('ring');
-    }
-  });
-
   it('the gate mat lies on the doorstep side, outside the tavern plot, pointing away from the gate', () => {
     for (const seed of SEEDS) {
       const plan = gatePlan(gridOf(newRealm(seed)))!;
@@ -30,11 +19,11 @@ describe('door mats on the land (DOORS D5)', () => {
     }
   });
 
-  it('all land mats are one mesh over their ground, never a pick target', () => {
-    const e = shaftEntrance(gridOf(newRealm(1)))!;
-    const mesh = matsMesh(shaftMats(e))!;
+  it('the land has one mesh over its ground, never a pick target', () => {
+    const mat = gateMat(gatePlan(gridOf(newRealm(1)))!);
+    const mesh = matsMesh([mat])!;
     const pos = mesh.geometry.getAttribute('position');
-    for (let i = 0; i < pos.count; i++) expect(pos.getY(i)).toBeGreaterThan(Math.min(e.mine.y, e.crypt.y));
+    for (let i = 0; i < pos.count; i++) expect(pos.getY(i)).toBeGreaterThan(mat.ground!);
     expect(mesh.raycast.length).toBe(0);
   });
 });
