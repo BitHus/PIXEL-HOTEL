@@ -6,7 +6,16 @@ set -euo pipefail
 HOST="${POCKETBARREL_HOST:-149.245.246.67}"
 DEST="${PB_DESKTOP_BACKUP:-/c/Users/ajren/Desktop/PocketBarrel-server-backups}"
 mkdir -p "$DEST"
-SRC="$(ssh -o BatchMode=yes "root@$HOST" 'systemctl start pocketbarrel-backup >&2 && set -a && . /etc/pocketbarrel.env && set +a && ls -1 "${PB_BACKUP_DIR:-/var/backups/pocketbarrel}"/pb-[0-9]*.sqlite.gz | sort | tail -n 1')"
+SRC="$(ssh -o BatchMode=yes "root@$HOST" bash -s <<'REMOTE' | tr -d '\r'
+set -e
+systemctl start pocketbarrel-backup >&2
+test -r /etc/pocketbarrel.env
+set -a
+. <(tr -d '\r' < /etc/pocketbarrel.env)
+set +a
+ls -1 "${PB_BACKUP_DIR:-/var/backups/pocketbarrel}"/pb-[0-9]*.sqlite.gz | sort | tail -n 1
+REMOTE
+)"
 [ -n "$SRC" ] || { echo "no backup found on the server" >&2; exit 1; }
 OUT="$DEST/$(basename "$SRC")"
 PART="$DEST/.part-$(basename "$SRC")"

@@ -8,7 +8,7 @@ import { companionOf, getMaterialType, rankOf, type GameAPI, type Player } from 
 import type { Toast } from '../../ui/toast.ts';
 import { reducedMotion } from '../kit.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
-import { contactShadow } from '../people/contactShadow.ts';
+import { faintShadow, sunCasts } from '../people/petShadow.ts';
 import { buildCompanion, poseCompanion, type CompanionParts } from './companionModels.ts';
 import { loadPet } from './filePets.ts';
 import { easeToward, FOLLOW_GAP, keepOff, pushTrail, trailPoint, type TrailPoint } from './companionTrail.ts';
@@ -41,7 +41,7 @@ export interface Companion3dHooks {
 
 export function setupCompanion3d(h: Companion3dHooks) {
   let outId: string | null = null;
-  let pet: { id: string; parts: CompanionParts; shadow: THREE.Mesh; yaw: number; speed: number; turn: number; hand: 1 | -1 } | null = null;
+  let pet: { id: string; parts: CompanionParts; shadow: ReturnType<typeof faintShadow>; yaw: number; speed: number; turn: number; hand: 1 | -1 } | null = null;
   /** Each pet is built once and kept, the one let out last at the end; of those from a file (their pictures are big) only FILES_KEPT stay. */
   const built = new Map<string, CompanionParts>();
   const trail: TrailPoint[] = [];
@@ -53,6 +53,7 @@ export function setupCompanion3d(h: Companion3dHooks) {
   const drop = (): void => {
     if (!pet) return;
     h.scene.remove(pet.parts.root, pet.shadow);
+    pet.shadow.material.dispose();
     pet = null;
   };
 
@@ -96,7 +97,7 @@ export function setupCompanion3d(h: Companion3dHooks) {
       p.free!();
       built.delete(old);
     }
-    const shadow = contactShadow();
+    const shadow = faintShadow();
     shadow.scale.setScalar(parts.scale ? 0.55 : parts.kind === 'walk' ? 0.42 : 0.32); // the ones of true size are bigger
     const p = h.me.c.root.position;
     const side = trailPoint(trail, parts.gap ?? FOLLOW_GAP) ?? { x: p.x - 0.6, y: p.y, z: p.z };
@@ -163,6 +164,7 @@ export function setupCompanion3d(h: Companion3dHooks) {
     root.rotation.y = pet.yaw;
     poseCompanion(pet.parts, pet.speed, t, reducedMotion(), pet.turn);
     at.copy(root.position);
+    if (sunCasts(pet.shadow)) pet.shadow.visible = false;
     pet.shadow.position.set(at.x, at.y + 0.02, at.z);
   }
 

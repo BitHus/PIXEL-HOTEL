@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { AnimalHerd } from '../animals/animalHerd.ts';
 import { heartMesh } from '../cat/catModel.ts';
 import { matLook } from '../kit.ts';
-import { contactShadow } from '../people/contactShadow.ts';
+import { FAINT_SHADOW, faintShadow, sunCasts } from '../people/petShadow.ts';
 import { CockerRig, loadCocker } from './cocker3d.ts';
 
 /** Its size beside the doll (27 Dec: 1.1 was a dot on a phone): sitting it reaches the doll's chin, as a cocker beside a big-headed doll. */
@@ -37,8 +37,8 @@ export class DogBody {
   /** Where it was and how fast it goes over the ground (units a second): its steps follow what it really does. */
   private was: { x: number; z: number } | null = null;
   private pace = 0;
-  private readonly herd = new AnimalHerd(this.group, 1, 'own-dog', Infinity, false, true);
-  private readonly shadow = contactShadow();
+  private readonly herd = new AnimalHerd(this.group, 1, 'own-dog', Infinity, true, true);
+  private readonly shadow = faintShadow();
   private readonly clods: THREE.InstancedMesh;
   private readonly hearts: { m: THREE.Mesh; age: number; x: number; y: number }[] = [];
   private readonly o = new THREE.Object3D();
@@ -51,8 +51,7 @@ export class DogBody {
 
   constructor(sitting = false) {
     this.sit = sitting ? 1 : 0;
-    // A dark pool under it: the sandy dog must not get lost on the sandy square (play test 26 Dec; its own colours are approved).
-    this.shadow.scale.setScalar(0.75); // as wide as the dog itself
+    this.shadow.scale.setScalar(0.6);
     this.clods = new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 0.06, 0.07), matLook('walnut', { rough: 1 }), CLODS);
     this.clods.frustumCulled = false;
     this.clods.visible = false;
@@ -117,6 +116,9 @@ export class DogBody {
       this.rig.root.rotation.y = d.yaw;
       this.rig.pose({ sit: down === 1, speed: this.pace, mode: busy ? (d.mode as 'sniff' | 'dig') : 'none', glad, eager: d.eager === true }, dt, t, still);
     } else this.small(d, { bob, nose, ears, legs, wag, busy });
+    const sun = sunCasts(this.group);
+    this.shadow.visible = !sun || !this.rig; // warm() waits for its first draw
+    this.shadow.material.opacity = sun ? 0 : FAINT_SHADOW;
     this.shadow.position.set(d.x, d.y + 0.02, d.z);
     this.dirt(d, t, still);
     this.beat(d, dt, glad);
@@ -196,6 +198,7 @@ export class DogBody {
   }
 
   dispose(): void {
+    this.shadow.material.dispose();
     this.gone = true;
     this.group.removeFromParent();
     this.rig?.dispose();

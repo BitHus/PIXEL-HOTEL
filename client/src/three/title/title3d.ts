@@ -7,11 +7,11 @@
 import * as THREE from 'three';
 import { hex, reducedMotion } from '../kit.ts';
 import { flameMesh } from '../fx/flame3d.ts';
-import { barrel } from '../models/barrel.ts';
+import { tappedCask } from '../models/caskCraft.ts';
 import { INTRO_TEXT } from './introText.ts';
 import { createLogo3d, LOGO_VOXELS } from './logo3d.ts';
 import { BARREL_AT, BARREL_S, createIntroCast, introTake } from './introCast3d.ts';
-import { introFlurry, introPosts } from './introSet3d.ts';
+import { introFlurry, introGround } from './introSet3d.ts';
 import { titleSound } from './titleSound.ts';
 import './title3d.css';
 import { pageSearch } from '../../api/pageQuery.ts';
@@ -20,6 +20,8 @@ import { frameDue } from '../core/framePace.ts';
 const COINS = 30;
 const PLAYOUT_S = 1.45;
 const FADE_FROM_S = 0.75;
+/** How much the picture has grown when the play-out ends. */
+const ZOOM = 1.6;
 /** The last picture of the title stays while the game builds its first one (titleGone); after this long it goes anyway, ms. */
 const STAY_MAX_MS = 8000;
 /** One frame for the browser to put that last picture up before the game's start keeps it busy, ms. */
@@ -36,6 +38,10 @@ const WIDE = { w: 9.6, h: 5.6, x: -2.25, y: 1.74, tilt: 0.075, logoX: -4.55, log
 
 /** The phone's logo stands high enough to show the castle between it and the dolls. */
 const TALL_LOGO_Y = 4.85;
+/** How far the phone's camera looks down (rise per unit of distance): low, so the cobbles under their feet run on into the photo's. */
+const TALL_TILT = 0.09;
+/** The cask's tap points a little past the camera. */
+const CASK_TURN = -0.35;
 
 export function titleSkipped(): boolean {
   const q = new URLSearchParams(pageSearch());
@@ -136,72 +142,37 @@ function showTitle3d(parent: HTMLElement, ready?: Promise<unknown>): Promise<voi
     const ownMat = <T extends THREE.Material>(m: T): T => (own.push(m), m);
     const ownGeo = <T extends THREE.BufferGeometry>(g: T): T => (own.push(g), g);
 
-    // Scene: blue night, a cool moon rim from behind, warm candles in front.
+    // The canvas stays clear: behind it stands a photo of the town in the game itself, castle and all (three.html .title3d, tools/title-town.mjs).
+    // The doll, the frog's cask and a lantern stand on the cobbles of that photo (owner 30 Dec: their round plank stage did not match), in its light:
+    // a blue evening, the moon from behind, a soft warm key from the windows.
     const scene = new THREE.Scene();
-    // The canvas stays clear: behind it stands a photo of the town in the game itself, castle and all (30 Dec; three.html .title3d, tools/title-poster.mjs).
-    scene.fog = new THREE.Fog('#141a33', 14, 30);
-    scene.add(new THREE.HemisphereLight('#5d6cb0', '#2a1a24', 1.1));
-    const moon = new THREE.DirectionalLight('#8ea4ff', 1.4);
+    scene.add(new THREE.HemisphereLight('#a9b4e6', '#4c4654', 1.5));
+    const moon = new THREE.DirectionalLight('#9fb2ff', 1.5);
     moon.position.set(4, 6, -5);
     scene.add(moon);
-    const key = new THREE.DirectionalLight('#ffd9a0', 1.3); // warm key from the front top-left (the house light)
+    const key = new THREE.DirectionalLight('#ffe6c4', 1.25);
     key.position.set(-3, 5, 6);
     scene.add(key);
 
-    // Plank stage: a round dark rim with warm planks on top and a soft shadow under the barrel.
-    const stage = new THREE.Group();
-    scene.add(stage);
-    stage.add(new THREE.Mesh(ownGeo(new THREE.CylinderGeometry(1.75, 1.85, 0.22, 20)), ownMat(new THREE.MeshStandardMaterial({ color: hex('walnut'), roughness: 0.9 }))));
-    stage.children[0]!.position.y = -0.11;
-    const plankGeo = ownGeo(new THREE.BoxGeometry(0.42, 0.06, 3.1));
-    const plankMats = (['oak', 'clay', 'oak', 'rust'] as const).map((n) => ownMat(new THREE.MeshStandardMaterial({ color: hex(n), roughness: 0.85 })));
-    for (let i = 0; i < 7; i++) {
-      const x = (i - 3) * 0.44;
-      const len = 2 * Math.sqrt(Math.max(0, 1.62 ** 2 - x * x));
-      const pl = new THREE.Mesh(plankGeo, plankMats[i % plankMats.length]);
-      pl.scale.z = len / 3.1;
-      pl.position.set(x, 0.03, 0);
-      stage.add(pl);
-    }
-    const shadow = new THREE.Mesh(ownGeo(new THREE.CircleGeometry(0.75, 20)), ownMat(new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.35, depthWrite: false })));
-    shadow.rotation.x = -Math.PI / 2;
-    shadow.position.y = 0.065;
-    stage.add(shadow);
-
-    // The PocketBarrel barrel (the shared furniture barrel) beside the doll; the guide frog sits on it (introCast3d.ts).
+    // The tavern's own cask (models/caskCraft.ts) beside the doll; the guide frog sits on it (introCast3d.ts).
     const spin = new THREE.Group();
     spin.position.copy(BARREL_AT);
-    spin.rotation.y = 0.5;
+    spin.rotation.y = CASK_TURN;
     scene.add(spin);
-    const keg = barrel(spin, 0, 0, 0, BARREL_S);
-    shadow.position.set(BARREL_AT.x, 0.065, BARREL_AT.z);
-    shadow.scale.setScalar(0.6);
+    const keg = new THREE.Group();
+    keg.scale.setScalar(BARREL_S);
+    tappedCask(keg);
+    spin.add(keg);
     const take = introTake(pageSearch());
     const cast = createIntroCast(scene, take);
-    // The candlelit tavern front behind the stage, two lantern posts, and snow (winter) or embers (introSet3d.ts).
-    const posts = introPosts(scene);
-    own.push(posts);
+    // Their shadows on the cobbles, the lantern with its light, and snow (winter) or embers (introSet3d.ts).
+    const ground = introGround(scene);
+    own.push(ground);
     const flurry = introFlurry(scene, new Date().getMonth());
     own.push(flurry);
     const tipLight = take === 'lantern' ? new THREE.PointLight(hex('gold'), 3, 4, 1.5) : null;
     if (tipLight) scene.add(tipLight);
     const tipAt = new THREE.Vector3();
-
-    // Two candles on the stage edge: wax, a flame, a warm point light each (flicker below).
-    const flames: { mesh: THREE.Mesh; light: THREE.PointLight; phase: number }[] = [];
-    const wax = ownMat(new THREE.MeshStandardMaterial({ color: hex('cream'), roughness: 0.7 }));
-    const waxGeo = ownGeo(new THREE.CylinderGeometry(0.08, 0.09, 0.42, 8));
-    for (const [x, z, s] of [[-1.35, 0.8, 1], [1.4, 0.6, 0.75]] as const) {
-      const w = new THREE.Mesh(waxGeo, wax);
-      w.scale.y = s;
-      w.position.set(x, 0.06 + 0.21 * s, z);
-      const f = flameMesh(0.11); // the chunky layered flame (fx/flame3d.ts), base on the wick
-      f.position.set(x, 0.06 + 0.42 * s, z);
-      const l = new THREE.PointLight(hex('gold'), 4.5, 7, 1.4);
-      l.position.set(x, 0.06 + 0.42 * s + 0.35, z + 0.2);
-      scene.add(w, f, l);
-      flames.push({ mesh: f, light: l, phase: x });
-    }
 
     // The logo above the barrel.
     const logo = createLogo3d(0.12);
@@ -267,7 +238,7 @@ function showTitle3d(parent: HTMLElement, ready?: Promise<unknown>): Promise<voi
       const d = Math.max(needH / 2 / t / 0.78, needW / 2 / (t * camera.aspect));
       const visH = 2 * d * t;
       look.set(0, 2.3 - visH * 0.05, 0); // content in the upper part, the Play button below
-      home.set(0, look.y + d * 0.28, d);
+      home.set(0, look.y + d * TALL_TILT, d);
       if (state !== 'out') camera.position.copy(home);
       camera.lookAt(look);
     };
@@ -310,6 +281,7 @@ function showTitle3d(parent: HTMLElement, ready?: Promise<unknown>): Promise<voi
       // back, with the dots and a line: at once when Play came early (nothing changes in view), else from under the warm cover of the play-out,
       // and only when the wait is long enough to notice (.late, the cover's own delay). titleGone() takes it all away.
       root.classList.add('gone');
+      root.style.transform = '';
       if (splash) {
         splash.querySelector('.title3d-dots')?.remove();
         splash.style.zIndex = '0'; // under the title's own cover, dots and line
@@ -391,8 +363,6 @@ function showTitle3d(parent: HTMLElement, ready?: Promise<unknown>): Promise<voi
     const target = new THREE.Vector3(0.25, 1.5, 0.9);
     // Reused every frame of the play-out (no per-frame allocation: 30 coins + camera maths used to make ~35 objects a frame).
     const hidden = new THREE.Vector3(0.001, 0.001, 0.001);
-    const camTo = target.clone().add(new THREE.Vector3(0, 0.25, 1.2));
-    const lookAt = new THREE.Vector3();
 
     const frame = (now: number): void => {
       raf = requestAnimationFrame(frame);
@@ -404,27 +374,22 @@ function showTitle3d(parent: HTMLElement, ready?: Promise<unknown>): Promise<voi
       const still = reducedMotion();
       cast.update(dt, t, still);
       flurry.update(dt, still);
-      posts.update(t);
+      ground.update(t);
       if (tipLight && cast.tip(tipAt)) tipLight.position.copy(tipAt);
       logo.update(t);
-      for (const f of flames) {
-        const k = 0.85 + Math.sin(t * 9 + f.phase) * 0.08 + Math.sin(t * 23 + f.phase * 3) * 0.06;
-        f.light.intensity = 4.5 * k;
-        f.mesh.scale.set(1, k, 1);
-      }
       if (state === 'out') {
         const o = t - outAt;
         // The barrel hops: squash, pop up, land.
         const hop = o < 0.12 ? -o * 0.8 : Math.max(0, Math.sin(((o - 0.12) / 0.4) * Math.PI)) * 0.35 * (o < 0.52 ? 1 : 0);
         keg.position.y = Math.max(0, hop);
         keg.scale.set(BARREL_S * (o < 0.12 ? 1 + o : 1), BARREL_S * (o < 0.12 ? 1 - o * 1.2 : 1), BARREL_S * (o < 0.12 ? 1 + o : 1)); // its own size (was 1.6: it swallowed the frog)
-        spin.rotation.y = 0.5 + Math.min(1, o / 0.6) * Math.PI * 2;
+        spin.rotation.y = CASK_TURN + Math.min(1, o / 0.6) * Math.PI * 2;
         cs.forEach((c, i) => {
           const ct = o - c.delay;
           if (ct > 0) {
             c.v.y -= GRAVITY * dt;
             c.p.addScaledVector(c.v, dt);
-            if (c.p.y < 0.08 && c.v.y < 0 && Math.hypot(c.p.x, c.p.z) < 1.7) {
+            if (c.p.y < 0.08 && c.v.y < 0) {
               c.p.y = 0.08;
               c.v.y *= -0.35;
               c.v.x *= 0.6;
@@ -443,10 +408,14 @@ function showTitle3d(parent: HTMLElement, ready?: Promise<unknown>): Promise<voi
           renderer.render(scene, camera);
           return finish(); // waits by itself until the game's code is in
         }
-        // Camera eases into the barrel; the warm cover fades in.
+        // The whole picture grows toward the barrel, dolls and photo together (30 Dec: the camera flew on its own while the photo stood still,
+        // so the dolls and the lantern came off the ground); the warm cover fades in.
         const k = ease(Math.min(1, o / PLAYOUT_S));
-        camera.position.lerpVectors(home, camTo, k);
-        camera.lookAt(lookAt.copy(look).lerp(target, k));
+        if (!root.style.transformOrigin) {
+          target.project(camera);
+          root.style.transformOrigin = `${(target.x + 1) * 50}% ${(1 - target.y) * 50}%`;
+        }
+        root.style.transform = `scale(${1 + k * ZOOM})`;
         cover.style.opacity = String(Math.min(1, Math.max(0, (o - FADE_FROM_S) / (PLAYOUT_S - FADE_FROM_S))));
         if (o >= PLAYOUT_S) {
           renderer.render(scene, camera);

@@ -42,6 +42,7 @@ function setup() {
   const code = vi.spyOn(placeCode, 'town').mockImplementation(async () => town as never);
   const toast = vi.fn();
   const api = {
+    dropServe: vi.fn(),
     getPlayer: async () => ({ hotelRoomId: 1, shopRoomId: 2, level: 9 }),
     getRoom: async () => null,
     enterRoom: async (id: number) => ({ room: room(id, 'shop'), items: [], avatars: [{ ...AT, look: {} }] }),
@@ -57,7 +58,7 @@ function setup() {
     me: { c: { walk() {}, pos: AT, face() {}, route: [] }, pos: AT },
     square: { buys: {}, hudForSquare() {} }, carnival: {},
   } as unknown as Places3dHooks);
-  return { places, log, toast, view, code, town };
+  return { places, log, toast, view, code, town, api };
 }
 const settle = () => new Promise((r) => setTimeout(r, 5));
 
@@ -159,6 +160,7 @@ describe('between the places of the town', () => {
     await s.places.loadTown();
     await Promise.all([s.places.square()!.enter('arch'), s.places.square()!.enter('arch')]);
     expect(s.log.filter((l) => l === 'square rules')).toHaveLength(1);
+    expect(s.api.dropServe).toHaveBeenCalledTimes(1);
   });
   it('two taps while the town loads make one entry', async () => {
     const s = setup();
@@ -179,6 +181,7 @@ describe('between the places of the town', () => {
     come();
     expect(await start).toBe(false);
     expect(s.log).not.toContain('square in');
+    expect(s.api.dropServe).not.toHaveBeenCalled();
   });
   it('no line: you stay where you are, also on the land', async () => {
     const s = setup();

@@ -8,5 +8,5 @@ case "$V" in on|off) ;; *) echo 'on or off'; exit 2 ;; esac
 ssh -o BatchMode=yes "root@${POCKETBARREL_HOST:-149.245.246.67}" "bash -s -- $F $V" <<'EOF'
 set -euo pipefail
 cd /opt/pocketbarrel/current
-sudo -u pocketbarrel bash -c 'set -a; . /etc/pocketbarrel.env; set +a; node --import tsx server/src/adminCli.ts flag "$1" "$2"' _ "$1" "$2"
+sudo -u pocketbarrel bash -ec 'test -r /etc/pocketbarrel.env; set -a; . <(tr -d "\r" < /etc/pocketbarrel.env); set +a; node --import tsx server/src/adminCli.ts flag "$1" "$2"' _ "$1" "$2"
 EOF

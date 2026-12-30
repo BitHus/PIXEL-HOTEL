@@ -80,7 +80,7 @@ export class CockerRig {
     this.root.scale.multiplyScalar(scale);
     this.root.traverse((o) => {
       if (!(o instanceof THREE.SkinnedMesh)) return;
-      o.castShadow = false; // ONE SHADOW (owner 30 Dec): the soft pool of dogBody3d.ts is it, the same on a phone and on a PC
+      o.castShadow = true; // its one shadow, like the doll's (people/petShadow.ts)
       o.computeBoundingSphere();
       o.boundingSphere!.radius *= 1.4; // a leap, a turned head
     });
