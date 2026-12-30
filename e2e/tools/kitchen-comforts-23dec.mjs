@@ -116,7 +116,6 @@ try {
   report.rack = await page.evaluate(async () => {
     const { api } = window.__ph3d;
     api.commit({ ...api.state, player: { ...api.state.player, staged: false, level: 20, materials: { root_ale: 20 }, wallet: { ...api.state.player.wallet, gems: 90000 } } });
-    await api.buildCellar();
     return api.state.items.find((i) => i.typeId === 'keg_rack')?.uid ?? null;
   });
   await page.reload();

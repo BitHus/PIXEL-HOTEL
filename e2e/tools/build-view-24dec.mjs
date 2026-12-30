@@ -181,7 +181,6 @@ try {
   };
 
   await room('tavern');
-  await page.evaluate(async () => { await window.__ph3d.api.buildCellar(); });
   await page.evaluate(() => void window.__ph3d.places.goPlace('hotel'));
   await page.waitForFunction(() => window.__ph3d.view.room.kind === 'hotel', null, { timeout: 30000 });
   await page.waitForTimeout(2500);
