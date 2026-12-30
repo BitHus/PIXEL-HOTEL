@@ -3,7 +3,7 @@ import {
   CAVE_ORE_BAND,
   CRATE_HITS,
   DIG_COLS,
-  GEODE_TAPS,
+  GEODE_HITS,
   PICKAXE_COOLDOWN_MS,
   PICK_RHYTHM_LATE_MS,
   PICK_UPGRADE_FINDS_MAX,
@@ -18,7 +18,7 @@ import { CAVE_GATE_MS, CAVE_GATE_SEEDS, simulateMine } from './dungeon/caveSim.t
 import { withSteadyGems } from './dungeon/steadyGems.ts';
 import { blockCenter } from './dungeon/grid.ts';
 import { MINE_BLOCKS, type MineBlockId } from './dungeon/mineBlocks.ts';
-import { findHits, geodeTapsNeeded } from './dungeon/rockFinds.ts';
+import { findHits, geodeHits } from './dungeon/rockFinds.ts';
 import { newCaveRun, newDigRun, type DungeonRun, type RockFind } from './dungeon/run.ts';
 import { step } from './dungeon/step.ts';
 import type { GameState } from './gameState.ts';
@@ -139,8 +139,8 @@ describe('pick fittings on the real step()', () => {
     expect(findHits(crate, 3, 3, 2)).toBe(3);
     expect(findHits({ finds: { 3: { kind: 'vault', cells: [] } } }, 3, 1, 2)).toBe(VAULT_WALL_HITS - 2);
     expect(findHits({ finds: {} }, 3, 2, 2)).toBe(2); // a plain rock is never touched
-    expect(geodeTapsNeeded(1)).toBe(GEODE_TAPS - 1);
-    expect(geodeTapsNeeded(99)).toBe(1);
+    expect(geodeHits(1)).toBe(GEODE_HITS - 2);
+    expect(geodeHits(99)).toBe(2);
   });
 
   it('a Pry wedge breaks a crate in fewer held swings (still that one block)', () => {
@@ -161,7 +161,7 @@ describe('pick fittings on the real step()', () => {
     const s = seededRng(3);
     let r = withKind(run({ pickReadyAt: PICKAXE_COOLDOWN_MS, ...fit({ geodeTapsLess: 1 }) }), 'crystal', { kind: 'geode', taps: 0 });
     let opened = 0;
-    for (let n = 1; n <= GEODE_TAPS; n++) {
+    for (let n = 1; n <= GEODE_HITS; n++) {
       r = step(r, [], PICKAXE_COOLDOWN_MS, s);
       r = step(r, [dig(true)], 0, s);
       if (r.events.some((e) => e.t === 'dig_broken')) {
@@ -169,7 +169,7 @@ describe('pick fittings on the real step()', () => {
         break;
       }
     }
-    expect(opened).toBe(GEODE_TAPS - 1);
+    expect(opened).toBe(GEODE_HITS / 2 - 1);
   });
 
   it('a Beat grip keeps a late tap timed that would be plain without it', () => {

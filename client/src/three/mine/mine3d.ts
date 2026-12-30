@@ -2,7 +2,7 @@
 // the run from the GameAPI (mineStart, dungeonAdvance every frame with the elapsed time, dungeonInput for taps), the cave view
 // (mineMap3d.ts), enemies and ground drops (mineMobs3d.ts), the HUD (mineHud3d.ts: hp, depth, run bag, portal arrow, Rope up).
 // INPUT like the 2D dig mine: a press on a block digs at once and holding keeps digging on the pickaxe beat (sliding moves on to the
-// next block), a press on the floor walks and a hold or drag steers. THE CALM MINE (29 Dec): no fighting; with the insect net in the hand a tap on an
+// next block), a press on the floor walks and a hold or drag steers. THE CALM MINE (29 Dec): no fighting; a tap on an
 // insect walks up calmly and nets it. The one button (F) digs, or catches with the net. Two fingers zoom and turn. The exit choice and the result use the 2D run screens. No rule here: the run is only drawn and fed inputs.
 import { browserStorage } from '../../api/saveStorage.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { worldCovered, worldResting } from '../drawn/cover.ts';
 import type { RunArrive } from '../core/unseenSwap3d.ts';
 import {
-  BUG_CATCH_PX, DIG_REACH_PX, bugOut, getBug, isBugId, nearBug, rustlingCells, greatStoneAt, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, RUN_BAG_SLOTS, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, steerCellChange,
+  BUG_CATCH_PX, DIG_REACH_PX, toolProblem, bugOut, getBug, isBugId, nearBug, rustlingCells, greatStoneAt, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, RUN_BAG_SLOTS, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, steerCellChange,
   dungeonNavGrid, type DungeonInput, type DungeonRun, type BugId, type GameAPI, type Rank, type MineBlockId, type Player, type RunResult, type RunUpdate,
   PICKAXE_COOLDOWN_MS, useTarget, deepBandAt, getBlockType, tallyCount, PALETTE, RANK_COLORS, cartBanksHere, DIG_DEPTH_MAX,
   MINE_SPECIAL_LINES, helmGlintCells, heartGuarded, nodeHits, oreSizeAt, bandOdds, getSurpriseSource, pouchInReach, type RunSurprise, type MineGearId, type GearId, pickTripGoal, sweepTierOf, type SweepTier, type TripGoal, seamArrivalLine, seamTomorrowLine, shaftMaps, shaftName, shaftOffers, stopPoint, type ShaftId,
@@ -41,7 +41,7 @@ import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { caveFloorCells, caveFocus, cellAtPx, diggableCell } from './mineLayout.ts';
 import { RunGap } from '../core/runGap.ts';
 import type { RunBarSource } from '../game/runSlots.ts';
-import { aheadDig, digOver, digTapComing, finishedDigCell, timedDigWaits } from './mineReach.ts';
+import { aheadDig, buttonDoes, digOver, digTapComing, earlyTap, earlyTapNow, type EarlyTap, finishedDigCell, timedDigWaits } from './mineReach.ts';
 import { type FeelKind, nextNudge, type Nudge, nudgeOffset, shakeAmp } from '../core/hitFeel.ts';
 import { haptic } from '../core/haptics3d.ts';
 import { audio3d } from '../audio/audio3d.ts';
@@ -83,12 +83,14 @@ import { askShaft } from './shaftCard3d.ts';
 import { floorLook } from './mineMood.ts';
 import { calmLight } from '../crypt/moodCalm.ts';
 import { createForkSigns3d } from './forkSigns3d.ts';
-import { needsTool, offerTool } from '../game/toolTake3d.ts';
+import { needsTool, swapTool } from '../game/toolTake3d.ts';
 import { MineBugs3d } from './mineBugs3d.ts';
 
 const U = DUNGEON_BLOCK;
 /** Finger slack for tapping an insect (CSS px): it is small and may move. */
 const BUG_TAP_PX = 38;
+/** The same on a rock: there only a tap on the insect itself takes the net, or one running past would steal your digging. */
+const BUG_ON_ROCK_PX = 18;
 /** The button nets an insect this near (px): two steps, the last bit is walked calmly. */
 const BUG_BUTTON_PX = BUG_CATCH_PX * 2.4;
 /** How long the net's swing takes (ms), and how often a rock with an insect in it stirs (s). */
@@ -178,8 +180,7 @@ export function setupMine3d(h: Mine3dHooks) {
   const depthLook = createMineDepth3d(scene, hemi);
   // SURPRISE LADDER V3: the closed pouches lying on the floor.
   const pouches = new MinePouches3d(scene);
-  /** D4: the geode hint and the first timed-hit line are said once per visit. */
-  let geodeHintSaid = false;
+  /** D4: the first timed-hit line is said once per visit. */
   let rhythmSaid = false;
   /** M3: the two signs at a vein's fork; the first vein in a wall is named once per visit. */
   const signs = createForkSigns3d(h.ui);
@@ -221,15 +222,16 @@ export function setupMine3d(h: Mine3dHooks) {
       if (!r) return;
       // TWO THUMBS ACTION: 'Use' (a chest, or Down on the open ladder) before the hand.
       if ((h.thumbs?.() ?? false) && useTarget(r)) return input({ t: 'use' });
-      if (netted()) {
-        const b = nearBug(r, r.player, BUG_BUTTON_PX);
-        if (b) return goCatch(b.id);
+      const b = nearBug(r, r.player, BUG_BUTTON_PX);
+      const cell = nextDig(r);
+      const does = buttonDoes(netted(), b !== null, () => cell !== null);
+      if (b && does === 'catch') return goCatch(b.id);
+      if (does === null && netted()) {
         me.c.strike(NET_SWING_MS, { tool: 'net', reduced: prefersReducedMotion() });
         if (clockS - noTargetAt > 1.5) toast('No insect near. Look for a rustling rock.');
         noTargetAt = clockS;
         return;
       }
-      const cell = nextDig(r);
       if (cell === null) {
         if (clockS - noTargetAt > 1.5) toast('No rock near. Walk up to one.');
         noTargetAt = clockS;
@@ -276,13 +278,32 @@ export function setupMine3d(h: Mine3dHooks) {
     // 27 DEC (play test: no pickaxe in the hand): the bag may empty the hand during a visit; the mine puts its pickaxe back.
     if (me.c.held !== want) me.c.hold(want);
   }
-  /** A tap on an insect (or the button beside one): with the net you walk up calmly and net it; without it the net is offered. The hand never
-   *  changes by itself (owner 27 Dec). */
+  /** A tap that came too early for the pickaxe: it swings on the next beat (mineReach.ts earlyTap). */
+  let early: EarlyTap | null = null;
+  /** The tool on its way into the hand (one at a time: a held dig asks every frame). */
+  let swapping: 'net' | 'pickaxe' | null = null;
+  /** THE TOOLS SWITCH BY THEMSELVES (owner 30 Dec; in the mine this replaces 'the hand never changes by itself' of 27 Dec): the tap takes the
+   *  tool it needs and goes on, without a question. */
+  function withTool(slot: 'net' | 'pickaxe', go: () => void): void {
+    if (swapping === slot) return;
+    swapping = slot;
+    void swapTool({ api, toast }, slot).then((ok) => {
+      if (swapping !== slot) return; // a later tap wanted the other tool
+      swapping = null;
+      if (ok && active && netted() === (slot === 'net')) go();
+      else press = null;
+    }, () => {
+      swapping = null;
+      press = null;
+    });
+  }
+  /** A tap on an insect (or the button beside one): the net comes into the hand, you walk up calmly and net it. */
   function goCatch(id: number): void {
     const r = run;
     const b = r?.dig?.bugs?.find((x) => x.id === id);
     if (!r || !b) return;
-    if (!netted()) return offerTool({ api, toast, afterTake: () => goCatch(id) }, 'net', true);
+    if (!netted()) return withTool('net', () => goCatch(id));
+    early = null;
     steerer.cancelStop();
     steerKey = null;
     digWant = null;
@@ -385,11 +406,9 @@ export function setupMine3d(h: Mine3dHooks) {
   /** tap (D4 M1) = a fresh press: only it can be a timed tap (a held repeat never is). */
   function sendDig(cell: number, tap = false): void {
     if (!run) return;
-    if (netted()) {
-      press = null;
-      return offerTool({ api, toast, afterTake: () => sendDig(cell, true) }, 'pickaxe', true);
-    }
+    if (netted()) return withTool('pickaxe', () => sendDig(cell, true)); // the press stays: holding goes on after the switch
     lastDigSent = run.timeMs + run.carryMs;
+    early = tap ? earlyTap(cell, lastDigSent, run.player.pickReadyAt) : null;
     digWant = { cell, at: run.timeMs };
     walkCutAt = run.timeMs;
     input({ t: 'click_dig', c: cell % run.map.cols, r: Math.floor(cell / run.map.cols), ...(tap ? { tap: true } : {}) });
@@ -400,6 +419,7 @@ export function setupMine3d(h: Mine3dHooks) {
   /** BIG-MINE-1: the hollow's rule is said once per visit to the mine view. */
   let hollowRuleSaid = false;
   function newFloor(r: DungeonRun, deeper = false): void {
+    early = null;
     label.hide();
     prospecting = canProspect(r);
     hud.prospect(prospecting);
@@ -670,6 +690,10 @@ export function setupMine3d(h: Mine3dHooks) {
         showLabel(r, e.cell);
         if (heartGuarded(r.dig, e.cell)) sayOnce('heart', 'The heart of the vein! Take it now and the rest crumbles to stone.');
         faceCell(e.cell);
+        if (r.dig?.finds?.[e.cell]?.kind === 'geode') {
+          if (e.timed) finds.geodeTap();
+          sayOnce('geode', 'A geode! Keep hitting it. A tap just as the pick comes back up counts double.');
+        }
         const great = !!r.dig && greatStoneAt(r.dig, e.cell);
         if (great) bugs.hitStone(clockS + hitMs / 1000);
         // The tap itself is answered at once (29 Dec): a tick in the hand and dust off the rock; the crack, the chips and the ring wait for the pickaxe.
@@ -726,22 +750,6 @@ export function setupMine3d(h: Mine3dHooks) {
           nudgeToCell(e.cell, e.kind !== 'stone' && e.kind !== 'dirt' && e.kind !== 'clay' ? 'kill' : 'break');
           haptic('break');
         });
-      } else if (e.t === 'geode_tap' || e.t === 'geode_dull') {
-        // D4 M2: the geode wants timed taps; a plain swing only clinks.
-        me.c.strike(PICKAXE_COOLDOWN_MS, { tool: 'pickaxe', reduced: prefersReducedMotion() });
-        faceCell(e.cell);
-        if (e.t === 'geode_tap') {
-          finds.geodeTap();
-          rhythmSpark(e.cell);
-          if (h.block) h.block('hit', 'crystal', Math.min(1, 0.4 + e.taps / e.need));
-          toast(`Geode: ${e.taps} of ${e.need}`);
-        } else {
-          if (h.block) h.block('hit', 'stone', 0);
-          if (!geodeHintSaid) {
-            geodeHintSaid = true;
-            toast('A geode! Only a timed tap cracks it: tap just as the pick comes back up.');
-          }
-        }
       } else if (e.t === 'deep_block') {
         // D12 M3: a deep-band stone broke into a building block (the block itself comes as the usual drop).
         const cols = r.map.cols;
@@ -876,12 +884,12 @@ export function setupMine3d(h: Mine3dHooks) {
           audio3d.day('critter');
           haptic('hit');
           if (rankOfBug(e.kind) !== 'common') fx.sparkle(e.x / U, 0.4, e.y / U, rankHex(e.kind), 14, 0.8);
-          if (firstBug()) sayOnce('bug', 'Something crawled out! Hold your net and tap it.');
+          if (firstBug()) sayOnce('bug', 'Something crawled out! Tap it to net it.');
         });
       } else if (e.t === 'bug_run') {
         const b = r.dig?.bugs?.find((x) => x.id === e.bugId);
         if (b) fx.puff(b.x / U, 0.1, b.y / U, 3, 0.12);
-        sayOnce('shy', 'Too fast, it bolted! Tap it with the net: you walk up calmly.');
+        sayOnce('shy', 'Too fast, it bolted! Tap it: you walk up calmly.');
       } else if (e.t === 'bug_vein') {
         fx.sparkle((e.cell % r.map.cols) + 0.5, 0.7, Math.floor(e.cell / r.map.cols) + 0.5, hex('gold'), 14, 0.8);
         audio3d.day('critter');
@@ -1082,7 +1090,7 @@ export function setupMine3d(h: Mine3dHooks) {
       const now = performance.now();
       if (now - sightingToastAt > SIGHTING_TOAST_MS) {
         sightingToastAt = now;
-        toast(d.finds?.[cell]?.kind === 'geode' ? 'A geode glints! Crack it with timed taps.' : sightingLine(kind));
+        toast(d.finds?.[cell]?.kind === 'geode' ? 'A geode glints! Break it open.' : sightingLine(kind));
         haptic('hit');
       }
     }
@@ -1218,7 +1226,14 @@ export function setupMine3d(h: Mine3dHooks) {
   /** The held dig on the pickaxe beat: the rule's clock decides (J4 digHoldReady), one request per accepted swing. */
   function holdDig(): void {
     const r = run;
-    if (!r || !press || press.kind !== 'dig' || halted || r.status !== 'active') return;
+    if (!r || halted || r.status !== 'active') return;
+    if (early) {
+      const slid = press !== null && press.cell !== early.cell;
+      const does = earlyTapNow(r, early, r.timeMs + r.carryMs, slid || (moving() && !blockInReach(r, early.cell)));
+      if (does === 'swing') return sendDig(early.cell); // clears it
+      if (does === 'drop') early = null;
+    }
+    if (!press || press.kind !== 'dig') return;
     // RUN 3D-3 #3: the target is the WORLD block picked at the press (or the last real finger move). When it breaks the hold waits:
     // it never re-picks under a still finger (the camera follows the avatar into the hole, so the finger points somewhere else).
     if (press.via !== null && !r.dig?.kinds[press.via]) press.via = null;
@@ -1272,6 +1287,8 @@ export function setupMine3d(h: Mine3dHooks) {
         const p = await api.getPlayer();
         const shut = mineLockText(p.level);
         if (shut) return toast(`The mine: ${shut}`);
+        // 30 DEC: the pickaxe in your bag comes into the hand by itself (you may have left the mine with the net).
+        if (toolProblem(p, 'pickaxe') === 'not_held') await swapTool({ api, toast }, 'pickaxe');
         if (await needsTool({ api, toast, afterTake: () => void askEnter(leave) }, 'pickaxe')) return; // TOOLS 21 DEC: the free pickaxe first ('Take it'), then this question
         const depth = await askMineEntry(h.ui, p);
         if (depth === null) return;
@@ -1300,8 +1317,10 @@ export function setupMine3d(h: Mine3dHooks) {
       if (!r || halted || r.status !== 'active') return true;
       steerKey = null;
       finishedCell = null;
+      early = null;
       const thumbs = h.thumbs?.() ?? false;
-      const bug = bugs.bugAt(r, (v) => rig.toScreen(v), at, BUG_TAP_PX);
+      const cell = blockUnder(at);
+      const bug = bugs.bugAt(r, (v) => rig.toScreen(v), at, cell === null ? BUG_TAP_PX : BUG_ON_ROCK_PX);
       if (bug) {
         press = null;
         goCatch(bug.id);
@@ -1317,7 +1336,6 @@ export function setupMine3d(h: Mine3dHooks) {
         else input({ t: 'click_point', x: pouch.x, y: pouch.y });
         return true;
       }
-      const cell = blockUnder(at);
       if (cell !== null && thumbs && runTapRoute('block', blockInReach(r, cell), stickAim !== null) === 'far') {
         press = null;
         tooFar(at);
@@ -1447,7 +1465,8 @@ export function setupMine3d(h: Mine3dHooks) {
       aim.track(disp, steerer.dir ?? (stickAim ? aimDir : null));
       const live = thumbsOn && r.status === 'active';
       const meaning = live ? actionLabel(r, !netted() && aheadDig(r, shown, r.player, aim.facing) !== null) : null;
-      fight.meaning(meaning && meaning !== 'none' && meaning !== 'dig' ? meaning : netted() ? 'catch' : 'dig');
+      fight.meaning(meaning && meaning !== 'none' && meaning !== 'dig' ? meaning
+        : buttonDoes(netted(), nearBug(r, r.player, BUG_BUTTON_PX) !== null, () => aheadDig(r, shown, r.player, aim.facing) !== null) ?? (netted() ? 'catch' : 'dig'));
       const atLadder = meaning === 'down' || meaning === 'exit';
       if (atLadder && !downSaid) toast(meaning === 'exit' ? 'Tap Exit to choose whether to leave with your bag.' : cartBanksHere(r) ? 'The ladder: tap Down to climb deeper. Your bag rides up in the ore cart.' : shaftOffers(r) ? 'The ladder: tap Down to pick a shaft.' : 'The ladder: tap Down to climb deeper.');
       downSaid = atLadder;

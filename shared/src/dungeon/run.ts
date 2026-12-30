@@ -224,7 +224,7 @@ export interface DigState {
   great?: { cell: number; stage: 0 | 1 | 2 };
 }
 
-/** D4 M2: a geode (a rare node opened by GEODE_TAPS timed taps; `taps` so far), a gas pocket, a fossil (bone), or a buried crate holding
+/** D4 M2: a geode (a rare node that takes GEODE_HITS swings; `taps` = the timed taps of a visit from before 30 Dec), a gas pocket, a fossil (bone), or a buried crate holding
  *  the ore of the nodes it took (`holds`: their kinds); D12 M4: a cracked wall hiding a vault (`cells`). */
 export interface RockFind {
   kind: 'geode' | 'gas' | 'fossil' | 'crate' | 'vault' | 'cap';
@@ -585,9 +585,6 @@ export type RunEvent =
   | { t: 'dig'; cell: number; hits: number; timed?: true }
   /** find (D4 M2): what the broken node hid (geode opened, fossil, crate, gas pocket). */
   | { t: 'dig_broken'; cell: number; kind: MineBlockId; timed?: true; find?: RockFind['kind'] }
-  /** D4 M2: a timed tap on a geode (taps of need so far), or a plain / held swing that only clinks on it. */
-  | { t: 'geode_tap'; cell: number; taps: number; need: number }
-  | { t: 'geode_dull'; cell: number }
   /** D12 M3: a deep-band stone broke into a building block (item = the block id; the loot itself comes as the usual drop). */
   | { t: 'deep_block'; cell: number; item: string }
   /** D12 M4: the cracked wall at `cell` broke: the vault `cells` behind it are floor now and its blocks lie there. */

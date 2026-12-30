@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DIG_QUEUE_MS, digCellCenter, DUNGEON_BLOCK, DUNGEON_TICK_MS, type DungeonRun, newCaveRun, seededRng, step } from '@pixel-hotel/shared';
-import { aheadDig, DIG_TAP_WAIT_MS, digFate, digOver, digTapComing, finishedDigCell, stepToward, timedDigWaits } from './mineReach.ts';
+import { aheadDig, buttonDoes, DIG_TAP_WAIT_MS, earlyTap, earlyTapNow, digFate, digOver, digTapComing, finishedDigCell, stepToward, timedDigWaits } from './mineReach.ts';
 
 /** A 5 x 5 cave: all stone except the avatar's cell (2, 2). */
 function cave(open: [number, number][] = []): DungeonRun {
@@ -223,5 +223,24 @@ describe('digTapComing (28 Dec: a short Dig tap while walking did nothing)', () 
     expect(digTapComing(run(false), 100)).toBe(false);
     expect(digTapComing(run(false), 0)).toBe(true); // the answer to the tap is not read yet
     expect(digTapComing(run(true), DIG_TAP_WAIT_MS)).toBe(false);
+  });
+});
+
+describe('30 Dec: the tools switch by themselves and no tap is lost', () => {
+  it('the button: the tool in the hand first, else the other one', () => {
+    expect(buttonDoes(true, true, () => true)).toBe('catch');
+    expect(buttonDoes(true, false, () => true)).toBe('dig');
+    expect(buttonDoes(false, true, () => true)).toBe('dig');
+    expect(buttonDoes(false, true, () => false)).toBe('catch');
+    expect(buttonDoes(true, false, () => false)).toBeNull();
+  });
+  it('a tap too early for the pickaxe swings on the next beat; a tap in time is not kept', () => {
+    const run = (kind: string, pickReadyAt = 1400) => ({ dig: { kinds: ['', kind] }, player: { pickReadyAt } }) as unknown as DungeonRun;
+    expect(earlyTap(1, 1400 - DIG_QUEUE_MS, 1400)).toBeNull();
+    const tap = earlyTap(1, 1100, 1400)!;
+    expect(earlyTapNow(run('stone'), tap, 1200, false)).toBe('wait');
+    expect(earlyTapNow(run('stone'), tap, 1400 - DIG_QUEUE_MS, false)).toBe('swing');
+    expect(earlyTapNow(run(''), tap, 1400, false)).toBe('drop');
+    expect(earlyTapNow(run('stone'), tap, 1400, true)).toBe('drop');
   });
 });

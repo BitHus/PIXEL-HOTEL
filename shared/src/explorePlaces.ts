@@ -13,7 +13,7 @@ export const EXPLORE_TEXT: Readonly<Record<ExplorePlace, { title: string; why: s
   splice: { title: 'Mix two seeds', why: 'Plant a block seed. Try another kind on the sprout for blocks or a new seed.' },
   lake: { title: 'Go fishing in the park', why: 'Tap water. Choose Take it for a free rod or Hold rod to use yours.' },
   crypt: { title: 'Fight in the crypt', why: 'At the door, choose Take it for a free sword or Hold sword to use yours.' },
-  mine: { title: 'Dig in the mine', why: 'At the door, choose Take it for a free pickaxe or Hold pickaxe to use yours.' },
+  mine: { title: 'Dig in the mine', why: 'At the door, choose Take it for a free pickaxe. Your own comes into your hand by itself.' },
   beach: { title: 'Walk to South Beach', why: 'Finds wash up on the sand. Go through the south arch of the square.' },
   hotel: { title: 'See your own room', why: 'You have a room in the Grand Hotel. Furnish it your way.' },
   online: { title: 'Meet other players', why: 'They walk on the castle square and in the Grand Hotel.' },

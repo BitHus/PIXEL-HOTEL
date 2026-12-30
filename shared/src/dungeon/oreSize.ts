@@ -25,6 +25,7 @@ export function nodeHits(d: Sized & Pick<DigState, 'finds' | 'hearts' | 'great'>
   if (!kind) return 0;
   if (d.great?.cell === cell) return GREAT_STONE_HITS; // THE CALM MINE: the great stone on the ladder
   const base = findHits(d, cell, getMineBlock(kind).hits, findHitsLess);
+  if (d.finds?.[cell]?.kind === 'geode') return base; // a geode knows one size
   const size = oreSizeAt(d, cell);
   const big = size === 'big' || (d.sizes !== undefined && d.hearts?.some((h) => h.cell === cell && h.kind === kind));
   return big ? Math.round(base * ORE_SIZE_BIG.hits) : size === 'small' ? Math.max(1, Math.round(base * ORE_SIZE_SMALL.hits)) : base;

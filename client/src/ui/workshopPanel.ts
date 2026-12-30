@@ -60,6 +60,7 @@ import {
   type PickUpgrade,
   MINE_GEAR,
   MINE_GEAR_ENABLED,
+  PICK_RHYTHM_MULT,
   mineGearCost,
   mineGearName,
   type MineGear,
@@ -188,7 +189,7 @@ export function rodUpgradeEffect(u: RodUpgrade): string {
 export function pickUpgradeEffect(u: PickUpgrade): string {
   const e = u.effect;
   if (e.findHitsLess) return `Buried crates and cracked walls need ${e.findHitsLess} fewer hits.`;
-  if (e.geodeTapsLess) return `A geode opens with ${e.geodeTapsLess} timed tap${e.geodeTapsLess === 1 ? '' : 's'} less.`;
+  if (e.geodeTapsLess) return `A geode opens ${e.geodeTapsLess * PICK_RHYTHM_MULT} hits sooner.`;
   if (e.rhythmLateMs) return `The pick beat stays open ${e.rhythmLateMs} ms longer: timed taps come easier.`;
   return '';
 }

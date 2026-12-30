@@ -1,6 +1,6 @@
 // D4 M2 FINDS IN THE ROCK (owner 14 Dec, docs/PLAN-DEPTH-14DEC.md Mine M2): some nodes of a cave floor hide something.
-// - GEODE: a floor's rare node (crystal, gold vein, diamond) with GEODE_CHANCE; it takes no hits, only GEODE_TAPS TIMED taps
-//   (pickRhythm.ts) open it, and it gives the same rare item and gem roll it always did (the floor's own rare roll, nothing extra).
+// - GEODE: a floor's rare node (crystal, gold vein, diamond) with GEODE_CHANCE; it takes GEODE_HITS swings, a TIMED tap counts double
+//   (pickRhythm.ts), and it gives the same rare item and gem roll it always did (the floor's own rare roll, nothing extra).
 // - GAS POCKET: from GAS_FROM_DEPTH, in a plain stone node; broken it hisses GAS_TELL_MS, then hurts within GAS_RADIUS_PX.
 // - FOSSIL: a stone node with a bone print; broken it gives FOSSIL_BONE bone (instead of the stone's own chance drop).
 // - BURIED CRATE: from CRATE_FROM_DEPTH, in a dirt node (CRATE_HITS hits); it holds the ore of CRATE_NODES ordinary ore nodes of the
@@ -21,7 +21,8 @@ import {
   GAS_MAX,
   GAS_TELL_MS,
   GEODE_CHANCE,
-  GEODE_TAPS,
+  GEODE_HITS,
+  PICK_RHYTHM_MULT,
   ROCK_FINDS_ENABLED,
 } from '../config.ts';
 import { rngInt } from '../rng.ts';
@@ -112,29 +113,15 @@ export function findHits(d: Pick<DigState, 'finds'>, cell: number, base: number,
   const kind = d.finds?.[cell]?.kind;
   // M-C: a Pry wedge takes `hitsLess` off a crate or a cracked wall, never below the rock's own hits.
   if (kind === 'vault') return Math.max(base, vaultWallHits(base) - hitsLess); // D12 M4: the cracked wall
+  if (kind === 'geode') return GEODE_HITS;
   return kind === 'crate' ? Math.max(base, CRATE_HITS - hitsLess) : base;
 }
 
-/** M-C: the timed taps a geode needs (GEODE_TAPS less a Geode chisel's `tapsLess`, never below 1). */
-export const geodeTapsNeeded = (tapsLess = 0): number => Math.max(1, GEODE_TAPS - tapsLess);
+/** The swings a geode needs (M-C: a Geode chisel saves `tapsLess` timed taps' worth, never below one timed tap). */
+export const geodeHits = (tapsLess = 0): number => Math.max(PICK_RHYTHM_MULT, GEODE_HITS - tapsLess * PICK_RHYTHM_MULT);
 
-/** A swing on a geode: a timed one adds a tap ('geode_tap'), anything else clinks ('geode_dull'). True = this tap opened it (the
- *  caller breaks the node as usual and it drops its rare item). */
-export function geodeSwing(r: DungeonRun, cell: number, timed: boolean): boolean {
-  const d = r.dig!;
-  const g = d.finds?.[cell];
-  if (!g || g.kind !== 'geode') return true;
-  if (!timed) {
-    r.events.push({ t: 'geode_dull', cell });
-    return false;
-  }
-  const taps = (g.taps ?? 0) + 1;
-  const need = geodeTapsNeeded(r.player.pickFit?.geodeTapsLess);
-  if (taps >= need) return true;
-  d.finds = { ...d.finds, [cell]: { ...g, taps } };
-  r.events.push({ t: 'geode_tap', cell, taps, need });
-  return false;
-}
+/** The hits a geode already took. A visit saved before 30 Dec counted timed taps in `taps`: each is PICK_RHYTHM_MULT hits, so none is lost. */
+export const geodeHitsDone = (d: Pick<DigState, 'finds' | 'hits'>, cell: number): number => Math.max(d.hits[cell] ?? 0, (d.finds?.[cell]?.taps ?? 0) * PICK_RHYTHM_MULT);
 
 /** A node with a find just broke: the find leaves the floor's list. Gas starts hissing, a fossil gives bone, a crate its ore (true =
  *  handled, no other drop); a geode returns false (its rare item drops the usual way). */

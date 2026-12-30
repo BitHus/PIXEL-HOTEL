@@ -698,7 +698,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     const page = bugPage(p.seen);
     const line = el('div', 'book-progress');
     line.append(el('span', 'book-found', `${page.found} / ${page.total} netted`));
-    head.replaceChildren(el('div', 'catalog-name', 'Insects'), line, el('div', 'panel-info', 'They live in the mine. Hold your net and tap one. A Bug Jar shows it in your tavern.'));
+    head.replaceChildren(el('div', 'catalog-name', 'Insects'), line, el('div', 'panel-info', 'They live in the mine, never many at once. Tap one to net it. A Bug Jar shows it in your tavern.'));
     grid.replaceChildren(...page.rows.map(({ bug, count, firstSeenAt }) => {
       const found = firstSeenAt !== null;
       const url = materialIconUrl(bug.id);

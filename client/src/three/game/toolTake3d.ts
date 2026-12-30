@@ -28,7 +28,7 @@ export const TOOL_TAKEN_TEXT: Readonly<Record<NeededTool, string>> = {
   rod: 'Fishing rod: yours to keep. Tap water to cast.',
   axe: 'Axe: yours to keep. Tap a tree to chop it.',
   pickaxe: 'Pickaxe: yours to keep.',
-  net: 'Insect net: yours to keep. Now tap the insect.',
+  net: 'Insect net: yours to keep. Tap an insect to net it.',
   weapon: 'Sword: yours to keep. Now you can enter the crypt.',
 };
 
@@ -89,6 +89,22 @@ export function offerTool(h: ToolTakeHooks, slot: NeededTool, always = false, no
       },
     });
   })();
+}
+
+/**
+ * NO QUESTION (owner 30 Dec, the mine): the tool of `slot` goes into the hand at once, without a button to tap. One you never had is the free
+ * basic one, taken in the same go. False = it could not be taken (said so).
+ */
+export async function swapTool(h: ToolTakeHooks, slot: NeededTool): Promise<boolean> {
+  if (await inHand(slot)) return true;
+  await h.api.forge(BASIC_TOOL[slot]);
+  if (!(await inHand(slot))) {
+    h.toast('Could not take it. Try again.');
+    return false;
+  }
+  h.toast(TOOL_TAKEN_TEXT[slot]);
+  h.afterTake?.(slot);
+  return true;
 }
 
 /** On the way in (the mine, the crypt): true = the tool is not in the hand; the toast's button takes it and `afterTake` goes on. */

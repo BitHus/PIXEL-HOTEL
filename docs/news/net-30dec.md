@@ -1,0 +1,3 @@
+- The mine: tap a rock or an insect and you take the pickaxe or the net by yourself, no question asked. A quick second tap is never lost.
+- Insects are rarer now, and one catch is worth more. The rarest ones are a real find.
+- A geode breaks open when you keep hitting it. A well timed tap still counts double.

@@ -214,10 +214,11 @@ export const PICK_RHYTHM_LATE_MS = 100;
 export const PICK_RHYTHM_MULT = 2;
 /** M2 FINDS IN THE ROCK kill switch (rockFinds.ts): false = cave floors are laid out without geodes, gas, fossils or crates. */
 export const ROCK_FINDS_ENABLED = true;
-/** M2 GEODE: a floor's rare node (crystal, gold vein, diamond) is a geode with this chance; it opens only by this many TIMED taps
- *  (a plain or held swing just clinks) and gives the same rare item (out of the floor's own rare roll, nothing extra). PROPOSAL (OWNER OPEN). */
+/** M2 GEODE: a floor's rare node (crystal, gold vein, diamond) is a geode with this chance. It opens after this many
+ *  swings, held or tapped, whatever the pickaxe (owner 30 Dec: 'why can a geode not break'; it was 3 timed taps only); a timed tap counts
+ *  PICK_RHYTHM_MULT times. It gives the same rare item (out of the floor's own rare roll, nothing extra). */
 export const GEODE_CHANCE = 0.6;
-export const GEODE_TAPS = 3;
+export const GEODE_HITS = 6;
 /** M2 GAS POCKET: from this depth, 0 to GAS_MAX per floor, hidden in a plain stone node (a faint green fleck). Breaking it hisses for
  *  GAS_TELL_MS; whoever still stands within GAS_RADIUS_PX of it then takes GAS_DAMAGE. PROPOSAL (OWNER OPEN). */
 export const GAS_FROM_DEPTH = 2;

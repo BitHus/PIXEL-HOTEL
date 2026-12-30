@@ -8,6 +8,7 @@ import {
   DIG_CAVEIN_TELL_MS,
   DIG_COLS,
   DIG_FILLER_DROP_CHANCE,
+  BUGS_FOR_LADDER,
   DIG_QUEUE_MS,
   DIG_REACH_PX,
   DIG_ROWS,
@@ -34,7 +35,7 @@ import { blockAt, blockCenter, isFloorBlock } from './grid.ts';
 import type { Loot } from './loot.ts';
 import { getMineBlock, type MineBlockId } from './mineBlocks.ts';
 import { rhythmMash, rhythmMult, rhythmTimed } from './pickRhythm.ts';
-import { geodeSwing, openFind } from './rockFinds.ts';
+import { geodeHits, geodeHitsDone, openFind } from './rockFinds.ts';
 import { nodeHits, oreSizeAt } from './oreSize.ts';
 import { caveSaltAt, deepBlockDrop } from './mineBands.ts';
 import { hollowChest, hollowTap } from './mineHollow.ts';
@@ -228,11 +229,16 @@ function swing(r: DungeonRun, cell: number, now: number, rng: Rng, hooks: DigHoo
   // Blaster: every Nth swing also breaks the loose stone and dirt in the 3 x 3 around (no ore from those).
   d.swings = (d.swings ?? 0) + 1;
   if (blastNow(d.swings, p.skill)) blast(r, cell);
-  // D4 M2: a geode takes no hits: only timed taps count (GEODE_TAPS of them open it); anything else clinks.
   const find = d.finds?.[cell];
   if (find?.kind === 'geode') {
+    // Every swing counts one, whatever the pickaxe; a timed tap more (owner 30 Dec: holding opens it too).
+    const total = geodeHitsDone(d, cell) + mult;
     d.rev += 1;
-    if (!geodeSwing(r, cell, timed)) return;
+    if (total < geodeHits(p.pickFit?.geodeTapsLess)) {
+      d.hits[cell] = total;
+      r.events.push({ t: 'dig', cell, hits: total, ...(timed ? { timed: true as const } : {}) });
+      return;
+    }
   } else {
     const strong = (p.skill?.doubleStrikePct ?? 0) > 0 && rng() < (p.skill?.doubleStrikePct ?? 0) / 100; // Double strike
     const total = (d.hits[cell] ?? 0) + p.hitsPerSwing * (strong ? 2 : 1) * mult;
@@ -434,7 +440,7 @@ export function ladderHintOn(r: DungeonRun): boolean {
   if (d.kinds[d.ladder] === '') return true;
   if (r.timeMs - (d.enteredMs ?? 0) >= LADDER_PITY_MS) return true;
   if ((d.broken ?? 0) >= (d.depth <= 1 ? LADDER_HINT_NODES_FIRST : LADDER_HINT_NODES)) return true;
-  if (d.bugs) return (d.mobs ?? 0) > 0 && d.bugs.length === 0; // THE CALM MINE: every insect of the floor caught
+  if (d.bugs) return (d.mobs ?? 0) >= BUGS_FOR_LADDER && d.bugs.length === 0; // THE CALM MINE: every insect of the floor caught
   return (d.mobs ?? 0) > 0 && r.enemies.every(isHarmless);
 }
 

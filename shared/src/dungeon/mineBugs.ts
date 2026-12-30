@@ -1,13 +1,13 @@
-// THE CALM MINE (29 Dec, owner: 'no fighting, collectable insects'). A calm visit (run.dig.bugs set) holds no enemies: calmFloor turns every
-// foe a floor was given into one insect on the same spot that remembers whom it replaced (`from`), and pays the same xp, find and gem roll when
-// it is caught, so nobody loses income. The warden of depth 5 and 10 becomes the GREAT STONE on the ladder. A few extra insects sit in the rock.
+// THE CALM MINE (29 Dec, owner: 'no fighting, collectable insects'). A calm visit (run.dig.bugs set) holds no enemies: calmFloor turns one
+// in BUG_ONE_IN foes a floor was given into an insect on the same spot that remembers whom it replaced (`from`), and a catch pays the xp, finds
+// and gem rolls of that many foes, so nobody loses income. The common insects of one floor are all the same kind. The warden of depth 5 and 10 becomes the GREAT STONE on the ladder. A few extra insects sit in the rock.
 // Catching: the 'catch' input walks up to it and picks it up; no fight, no damage, nothing gets away for good. Every roll here is a hash of the
 // run's seed, depth and id: no rng is drawn, so all other rolls of a floor stay as they were. Pure: no clock.
 
 import {
-  BUG_CALM_SPEED, BUG_CATCH_PX, BUG_CIRCLE_PX, BUG_CRAWL_SPEED, BUG_CREEP_MS, BUG_CREEP_SPEED, BUG_DASH_MS, BUG_DASH_SPEED, BUG_FLY_MS, BUG_IN_ROCK_SHARE, BUG_LAND_MS, BUG_LEAD_PX, BUG_LEAD_SPEED,
+  BUG_CALM_SPEED, BUG_CATCH_PX, BUG_CIRCLE_PX, BUG_CRAWL_SPEED, BUG_CREEP_MS, BUG_CREEP_SPEED, BUG_DASH_MS, BUG_DASH_SPEED, BUG_FLY_MS, BUG_IN_ROCK_SHARE, BUG_LAND_MS, BUG_ONE_IN, BUG_LEAD_ONE_IN, BUG_LEAD_PX, BUG_LEAD_SPEED,
   BUG_REST_MS, BUG_ROUND_MS, BUG_RUSTLE_PX, BUG_SHY_PX, BUG_SHY_REST_MS, BUG_UNDER_MS, BUG_UP_MS, BUGS_PER_FLOOR_MIN, CALM_SPAWN_CLEAR, CATCH_CALM_PX, CATCH_WALK_SPEED, DUNGEON_TICK_MS, GREAT_STONE_AT,
-  GREAT_STONE_BUGS, GREAT_STONE_HITS, MOTH_NEAR_PX, MOTH_SEES_PX, MOTH_SPEED, type EnemyKind,
+  GREAT_STONE_BUGS, GREAT_STONE_HITS, GREAT_STONE_PAYS, MOTH_NEAR_PX, MOTH_SEES_PX, MOTH_SPEED, type EnemyKind,
 } from '../config.ts';
 import { BUG_TYPES, getBug, type BugId } from '../bugTypes.ts';
 import { cellAt, findPath, isCellFree, type NavGrid } from '../nav.ts';
@@ -58,8 +58,12 @@ export function bugFor(seed: number, depth: number, id: number, from?: EnemyKind
   return 'stone_woodlouse';
 }
 
-function makeBug(seed: number, depth: number, id: number, at: Point, from?: EnemyKind): MineBug {
-  const kind = bugFor(seed, depth, id, from);
+/** Ids of the insects that crawl out of the great stone start here. */
+const STONE_BUG_ID = 900;
+/** For how many foes a catch pays (an extra insect stands in for none). */
+export const bugPays = (b: Pick<MineBug, 'id' | 'from'>): number => (!b.from ? 0 : b.id >= STONE_BUG_ID ? GREAT_STONE_PAYS : BUG_ONE_IN);
+
+function makeBug(seed: number, depth: number, id: number, at: Point, from?: EnemyKind, kind: BugId = bugFor(seed, depth, id, from)): MineBug {
   const a = roll(seed, depth, 2000 + id) * Math.PI * 2;
   return { id, kind, x: at.x, y: at.y, ...(from && from !== 'glint_beetle' ? { from } : {}), act: 'rest', ms: Math.round(roll(seed, depth, 3000 + id) * BUG_REST_MS), dx: Math.cos(a), dy: Math.sin(a), ...(getBug(kind).move === 'fly' ? { home: { ...at } } : {}) };
 }
@@ -75,7 +79,7 @@ function bugRocks(map: DungeonMap, dig: DigState): number[] {
 }
 
 /**
- * A finished cave floor made calm: no enemies, every foe an insect, the warden a great stone on the ladder, and a floor's minimum of insects.
+ * A finished cave floor made calm: no enemies, one in BUG_ONE_IN foes an insect, the warden a great stone on the ladder, and a floor's minimum of insects.
  * The plan given is not changed. A pre-cave dig floor has no insects, but must also stay free of foes on descent.
  */
 export function calmFloor<T extends { map: DungeonMap; enemies: Enemy[]; dig: DigState }>(plan: T, seed: number, depth: number, skip: { rocks?: ReadonlySet<number> } = {}): T {
@@ -84,7 +88,16 @@ export function calmFloor<T extends { map: DungeonMap; enemies: Enemy[]; dig: Di
   if (dig.bugs) return plan;
   const { guardian, ...rest } = dig;
   const warden = guardian && !guardian.done ? guardian.id : -1;
-  const bugs = plan.enemies.filter((e) => e.id !== warden).map((e) => makeBug(seed, depth, e.id, { x: e.x, y: e.y }, e.kind));
+  const bugs: MineBug[] = [];
+  let usual: BugId | null = null; // the floor's common insect: never three kinds in one cave
+  const add = (id: number, at: Point, from?: EnemyKind): MineBug => {
+    const own = bugFor(seed, depth, id, from);
+    const common = getBug(own).rank === 'common';
+    const b = makeBug(seed, depth, id, at, from, common ? (usual ??= own) : own);
+    bugs.push(b);
+    return b;
+  };
+  for (const e of plan.enemies) if (e.id !== warden && roll(seed, depth, 6000 + e.id) * (e.kind === 'glint_beetle' ? BUG_LEAD_ONE_IN : BUG_ONE_IN) < 1) add(e.id, { x: e.x, y: e.y }, e.kind);
   const rocks = dig.hollow && !dig.hollow.pocket ? [] : bugRocks(map, dig).filter((i) => !skip.rocks?.has(i));
   const into = (b: MineBug, near: boolean): boolean => {
     if (rocks.length === 0) return false;
@@ -97,9 +110,7 @@ export function calmFloor<T extends { map: DungeonMap; enemies: Enemy[]; dig: Di
   for (const b of bugs) if (getBug(b.kind).move !== 'lead' && roll(seed, depth, 5000 + b.id) < BUG_IN_ROCK_SHARE) into(b, true);
   let id = plan.enemies.reduce((m, e) => Math.max(m, e.id), 0);
   while (bugs.length < BUGS_PER_FLOOR_MIN && rocks.length > 0) {
-    const b = makeBug(seed, depth, ++id, { x: 0, y: 0 });
-    if (!into(b, false)) break;
-    bugs.push(b);
+    into(add(++id, { x: 0, y: 0 }), false);
   }
   const great = warden >= 0 && dig.ladder !== undefined && dig.kinds[dig.ladder] ? { great: { cell: dig.ladder, stage: 0 as const } } : {};
   return { ...plan, enemies: [], dig: { ...rest, bugs, mobs: bugs.length, ...great } };
@@ -219,7 +230,7 @@ export function greatStoneStep(r: DungeonRun, frac: number): void {
       const sides = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).filter(([dc, dr]) => isFloorBlock(r.map, c + dc, row + dr));
       const side = sides[(i + g.stage) % Math.max(1, sides.length)];
       const spot = side ? blockCenter(c + side[0], row + side[1]) : at;
-      const b = makeBug(r.seed, d.depth, 900 + g.stage * 10 + i, { x: spot.x + Math.cos(a) * 5, y: spot.y + Math.sin(a) * 5 }, 'slime');
+      const b = makeBug(r.seed, d.depth, STONE_BUG_ID + g.stage * 10 + i, { x: spot.x + Math.cos(a) * 5, y: spot.y + Math.sin(a) * 5 }, 'slime');
       d.bugs.push(b);
       r.events.push({ t: 'bug_out', bugId: b.id, kind: b.kind, x: b.x, y: b.y });
     }

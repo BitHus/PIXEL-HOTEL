@@ -1,10 +1,17 @@
 // THE CALM MINE (29 Dec, owner: no fighting in the mine, collectable insects, calm maps). Rules: dungeon/mineBugs.ts; the insects: data/mineBugs.json.
-// Every foe a floor used to get is ONE insect that pays what the foe paid (xp, find, gem roll), so calm costs no income.
+// Every foe a floor used to get pays through an insect (xp, find, gem roll), so calm costs no income.
 
 /** Kill switch: false = new visits have the old foes and warden again (a calm visit in a save stays calm). */
 export const MINE_CALM_ENABLED = true;
-/** A floor has at least this many insects; the ones above the old foes pay only their own small xp. */
-export const BUGS_PER_FLOOR_MIN = 3;
+/** RARER (owner 30 Dec: '3 or 4 in 30 seconds, all different'): one in this many old foes is an insect, and a catch pays for that many foes,
+ *  so the income of a careful player stays what it was. It was 1 (every foe). */
+export const BUG_ONE_IN = 3;
+/** The glow beetle, which walks to rich ore: one in this many of those a floor had. */
+export const BUG_LEAD_ONE_IN = 6;
+/** A floor has at least this many insects (was 3); one above the old foes pays only its own small xp. */
+export const BUGS_PER_FLOOR_MIN = 1;
+/** Catching every insect of a floor shows the ladder only on a floor with at least this many: one catch is no short cut. */
+export const BUGS_FOR_LADDER = 3;
 /** This share of a floor's insects sits inside a rock and crawls out when it breaks (the extra ones always do). */
 export const BUG_IN_ROCK_SHARE = 0.4;
 /** px: the net's reach (more than one cell: no fiddling). */
@@ -46,7 +53,9 @@ export const BUG_LEAD_PX = 128;
  *  at each third insects crawl out in place of the two slimes, and once broken it pays all the warden paid. */
 export const GREAT_STONE_HITS = 18;
 export const GREAT_STONE_AT: readonly [number, number] = [1 / 3, 2 / 3];
-export const GREAT_STONE_BUGS = 2;
+export const GREAT_STONE_BUGS = 1;
+/** ...and each pays for this many slimes (30 Dec: it was 2 insects of one slime each). */
+export const GREAT_STONE_PAYS = 2;
 
 /** CALM MAPS: ore and rock lie against the cave wall; every so many nodes one may lie in the open. */
 export const CALM_OPEN_NODE_EVERY = 5;
