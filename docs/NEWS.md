@@ -1,3 +1,6 @@
+- 30 Dec (local). Serving on the phone is calmer: one Serve button inside your tray, and a guest who leaves is one quiet line.
+- 30 Dec (local). Your dog gets its name once, casts one shadow, and only one thing lights up on your land while you wait for a plant.
+- 30 Dec (local). The title and loading screen show the town of today, castle and all, with Frawg beside you.
 - 30 Dec (local). The woods have new lamp posts, small amber lanterns and a new summerhouse where the paths meet, and the fox is a real fox now.
 - 30 Dec (local). The world map is calm on a phone: you know each place by its picture, and only where you are and what you tap says its name.
 - 30 Dec (local). The big pictures in the shop are three times as sharp, so you see what is in a pack.
