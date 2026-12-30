@@ -498,7 +498,8 @@ export class MineMap3d {
         }
       }
       this.trail.show(run, seen);
-      this.water.show(run, seen);
+      // The hinted cells too: rock stays off them, so without water there the bare bed showed as a purple zigzag round the lake.
+      this.water.show(run, new Set([...seen, ...this.hint]));
       // MINE LANTERN 20 DEC: the miners' chest throws its lid back once every lantern burned.
       const chest = this.kinds.get('hollow_chest');
       if (chest) chest.mesh.geometry = pocketGeometry('hollow_chest', run.dig?.hollow?.open === true);
@@ -906,6 +907,12 @@ export class MineMap3d {
     if (hit?.object === this.hurt.mesh) return this.hurt.cellAt(hit.faceIndex ?? 0);
     if (!hit || hit.instanceId === undefined) return null;
     return this.kinds.get(hit.object.userData.kind as LookKey)?.cells[hit.instanceId] ?? null;
+  }
+
+  /** The solid wall rock under a ray (null = none, or something you can dig is in front of it): this rock never breaks. */
+  pickWall(ray: THREE.Raycaster): number | null {
+    const hit = this.cave ? ray.intersectObject(this.rocks, false)[0] : undefined;
+    return hit?.instanceId === undefined ? null : this.rims[hit.instanceId] ?? null; // drawRocks lays the rims first, then the wall behind ore
   }
 
   /** Per frame: punches, glints, the cave-in tell, the portal's pulse (near = 0..1 from runPortalHint), the cave lights near the avatar. */

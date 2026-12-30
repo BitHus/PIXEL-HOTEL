@@ -1,3 +1,3 @@
-- The mine: tap a rock or an insect and you take the pickaxe or the net by yourself, no question asked. A quick second tap is never lost.
-- Insects are rarer now, and one catch is worth more. The rarest ones are a real find.
-- A geode breaks open when you keep hitting it. A well timed tap still counts double.
+- 30 Dec (local). The mine: tap a rock or an insect and you take the pickaxe or the net by yourself. The last thing you tap is what happens. Insects are rarer, and one catch is worth more.
+- 30 Dec (local). A geode breaks open when you keep hitting it. A well timed tap still counts double.
+- 30 Dec (local). Knock on the solid cave wall and it tells you it will not break. The purple jagged edge round the mine lakes is gone.

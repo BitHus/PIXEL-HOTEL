@@ -40,7 +40,7 @@ export class MineWater3d {
   private readonly surface = tagWater(new THREE.Mesh(new THREE.BufferGeometry(), mist(this.look.material, 0.6)));
   private readonly bank = new THREE.Mesh(new THREE.BufferGeometry(), this.bankMat);
   private readonly rock = new THREE.Color();
-  private built = -1;
+  private built = '';
 
   constructor(parent: THREE.Object3D) {
     this.surface.name = 'mine-water';
@@ -52,17 +52,18 @@ export class MineWater3d {
 
   setFloor(run: DungeonRun, band: MineBandLook): void {
     this.rock.set(toneHex(band.rock));
-    this.built = -1;
+    this.built = '';
     this.surface.visible = this.bank.visible = waterCells(run).size > 0;
   }
 
-  /** Builds the shown water (again only when more of it shows). */
+  /** Builds the shown water (again only when other cells show). */
   show(run: DungeonRun, seen: ReadonlySet<number>): void {
     const all = waterCells(run);
     if (all.size === 0) return;
     const cells = [...all].filter((c) => seen.has(c));
-    if (cells.length === this.built) return;
-    this.built = cells.length;
+    const key = cells.join();
+    if (key === this.built) return;
+    this.built = key;
     const { cols } = run.map;
     const wet = (c: number, r: number): boolean => c >= 0 && c < cols && all.has(r * cols + c);
     const pos: number[] = [];

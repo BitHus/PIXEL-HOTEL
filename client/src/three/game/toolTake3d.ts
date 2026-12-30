@@ -107,24 +107,40 @@ export async function swapTool(h: ToolTakeHooks, slot: NeededTool): Promise<bool
   return true;
 }
 
-/** Switching tools by the tap itself: the tool comes into the hand, then what was tapped is done. A tap while a switch is under way (held digs
- *  ask every frame) starts no second one; the LAST thing you tapped is what happens. `ready` = the tool is in the hand and may be used. */
-export function toolSwitch<T extends NeededTool>(swap: (slot: T) => Promise<boolean>, ready: (slot: T) => boolean, failed: () => void): (slot: T, go: () => void) => void {
-  let now: { slot: T; go: () => void } | null = null;
-  return (slot, go) => {
-    if (now?.slot === slot) {
-      now.go = go;
-      return;
+/** What a tap asks of the hand: the tool of a slot, then `go`. `busy` = a switch is under way; `drop` = a tap that needs no tool came after it. */
+export interface ToolSwitch<T extends NeededTool> {
+  (slot: T, go: () => void): void;
+  readonly busy: boolean;
+  drop(): void;
+}
+
+/** Switching tools by the tap itself: the tool comes into the hand, then what was tapped is done. One switch at a time (two at once could end with
+ *  the wrong tool in the hand); a tap meanwhile (held digs ask every frame) replaces the one before, so the LAST thing you tapped is what happens.
+ *  `ready` = the tool is in the hand and may be used. */
+export function toolSwitch<T extends NeededTool>(swap: (slot: T) => Promise<boolean>, ready: (slot: T) => boolean, failed: () => void): ToolSwitch<T> {
+  let want: { slot: T; go: () => void } | null = null;
+  let busy = false;
+  async function run(): Promise<void> {
+    busy = true;
+    let ok = false;
+    let mine = want;
+    while (want) {
+      mine = want;
+      ok = ready(mine.slot) || (await swap(mine.slot).catch(() => false));
+      if (want === mine) break;
     }
-    const mine = { slot, go };
-    now = mine;
-    void swap(slot).catch(() => false).then((ok) => {
-      if (now !== mine) return; // a later tap wanted another tool
-      now = null;
-      if (ok && ready(slot)) mine.go();
-      else failed();
-    });
+    busy = false;
+    if (!want || !mine) return; // dropped
+    want = null;
+    if (ok && ready(mine.slot)) mine.go();
+    else failed();
+  }
+  const ask = (slot: T, go: () => void): void => {
+    if (want?.slot === slot) want.go = go;
+    else want = { slot, go };
+    if (!busy) void run();
   };
+  return Object.defineProperty(Object.assign(ask, { drop: () => void (want = null) }), 'busy', { get: () => busy }) as unknown as ToolSwitch<T>;
 }
 
 /** On the way in (the mine, the crypt): true = the tool is not in the hand; the toast's button takes it and `afterTake` goes on. */

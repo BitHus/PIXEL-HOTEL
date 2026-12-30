@@ -36,29 +36,55 @@ describe('swapTool: the mine takes the tool it needs without a question (owner 3
 });
 
 describe('toolSwitch: the last thing tapped is what happens', () => {
-  const run = (order: ('net' | 'pickaxe')[]) => {
-    const open: Record<string, (ok: boolean) => void> = {};
+  const tick = () => new Promise((r) => setTimeout(r));
+  const setup = (hand: 'net' | 'pickaxe') => {
+    const asked: string[] = [];
     const did: string[] = [];
-    let swaps = 0;
-    const want = toolSwitch<'net' | 'pickaxe'>((slot) => (swaps++, new Promise((ok) => void (open[slot] = ok))), () => true, () => void did.push('failed'));
-    order.forEach((slot, i) => want(slot, () => void did.push(`${slot}${i}`)));
-    return { open, did, swaps: () => swaps };
+    let open: (ok: boolean) => void = () => {};
+    const want = toolSwitch<'net' | 'pickaxe'>(
+      (slot) => (asked.push(slot), new Promise((done) => {
+        open = (ok) => {
+          if (ok) hand = slot;
+          done(ok);
+        };
+      })),
+      (slot) => hand === slot,
+      () => void did.push('failed'),
+    );
+    return { want, asked, did, open: async (ok = true) => (open(ok), await tick()), hand: () => hand };
   };
   it('a second tap on another rock during the switch wins, with one switch', async () => {
-    const t = run(['pickaxe', 'pickaxe']);
-    t.open.pickaxe!(true);
-    await new Promise((r) => setTimeout(r));
-    expect([t.did, t.swaps()]).toEqual([['pickaxe1'], 1]);
+    const t = setup('net');
+    t.want('pickaxe', () => t.did.push('rock 1'));
+    t.want('pickaxe', () => t.did.push('rock 2'));
+    await t.open();
+    expect([t.did, t.asked, t.want.busy]).toEqual([['rock 2'], ['pickaxe'], false]);
   });
-  it('a tap that wants the other tool replaces the first; a failed switch does nothing', async () => {
-    const t = run(['pickaxe', 'net']);
-    t.open.pickaxe!(true);
-    t.open.net!(true);
-    await new Promise((r) => setTimeout(r));
-    expect(t.did).toEqual(['net1']);
-    const f = run(['net']);
-    f.open.net!(false);
-    await new Promise((r) => setTimeout(r));
-    expect(f.did).toEqual(['failed']);
+  it('rock, then insect while the net is still in the hand: the net comes back and the insect is what happens', async () => {
+    const t = setup('net');
+    t.want('pickaxe', () => t.did.push('rock'));
+    expect(t.want.busy).toBe(true);
+    t.want('net', () => t.did.push('insect'));
+    expect(t.asked).toEqual(['pickaxe']); // never two switches at once
+    await t.open();
+    await t.open();
+    expect([t.did, t.asked, t.hand()]).toEqual([['insect'], ['pickaxe', 'net'], 'net']);
+  });
+  it('a tap on the floor drops it; a tap after that is done again', async () => {
+    const t = setup('net');
+    t.want('pickaxe', () => t.did.push('rock'));
+    t.want.drop();
+    await t.open();
+    expect([t.did, t.want.busy]).toEqual([[], false]);
+    t.want('pickaxe', () => t.did.push('rock 2'));
+    await tick();
+    expect(t.did).toEqual(['rock 2']);
+  });
+  it('a failed switch is said once, also while a held dig keeps asking', async () => {
+    const t = setup('pickaxe');
+    t.want('net', () => t.did.push('insect'));
+    t.want('net', () => t.did.push('insect'));
+    await t.open(false);
+    expect([t.did, t.asked]).toEqual([['failed'], ['net']]);
   });
 });

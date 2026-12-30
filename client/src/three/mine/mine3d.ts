@@ -38,7 +38,7 @@ import { itemName } from '../../ui/itemLinks.ts';
 import { RIM_COOL, RIM_WARM, setPeopleRim } from '../people/blocky/rim.ts';
 import { floatAbove } from '../people/blocky/heights.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
-import { caveFloorCells, caveFocus, cellAtPx, diggableCell } from './mineLayout.ts';
+import { caveFloorCells, caveFocus, cellAtPx, diggableCell, isRock } from './mineLayout.ts';
 import { RunGap } from '../core/runGap.ts';
 import type { RunBarSource } from '../game/runSlots.ts';
 import { aheadDig, buttonDoes, digOver, digTapComing, earlyTap, earlyTapNow, type EarlyTap, finishedDigCell, timedDigWaits } from './mineReach.ts';
@@ -290,7 +290,7 @@ export function setupMine3d(h: Mine3dHooks) {
     const r = run;
     const b = r?.dig?.bugs?.find((x) => x.id === id);
     if (!r || !b) return;
-    if (!netted()) return withTool('net', () => goCatch(id));
+    if (!netted() || withTool.busy) return withTool('net', () => goCatch(id));
     early = null;
     steerer.cancelStop();
     steerKey = null;
@@ -382,6 +382,31 @@ export function setupMine3d(h: Mine3dHooks) {
     return p ? diggableCell(run, cellAtPx(run, p.x, p.y), shown) : null;
   };
 
+  /** WHAT BREAKS AND WHAT DOES NOT (30 Dec): a tap on the solid cave wall beside you is answered, a dull knock and grey dust, with one line of why.
+   *  Nothing is dug. False = the tap was not on a wall in reach (one low wall in front of open floor still lets you walk there). */
+  function knockWall(r: DungeonRun, at: Screen): boolean {
+    const cell = map.pickWall(rayAt(at));
+    const p = floorPx(at);
+    if (cell === null || !p || !blockInReach(r, cell)) return false;
+    const behind = cellAtPx(r, p.x, p.y);
+    if (behind !== null && !isRock(r, behind)) return false;
+    const now = performance.now();
+    if (now - knockAt < PICKAXE_COOLDOWN_MS || r.player.pendingDig) return true;
+    knockAt = now;
+    faceCell(cell);
+    const hitMs = netted() ? 0 : me.c.strike(PICKAXE_COOLDOWN_MS, { tool: 'pickaxe', reduced: prefersReducedMotion() });
+    void waitImpact(hitMs).then(() => {
+      if (!active || run?.map.n !== r.map.n) return;
+      h.block?.('hit', 'stone', 0);
+      haptic('hit');
+      const mid = (a: number, b: number): number => (a + 0.5 + b / U) / 2; // where the pickaxe meets the wall
+      fx.puff(mid(cell % r.map.cols, r.player.x), 0.7, mid(Math.floor(cell / r.map.cols), r.player.y), 4, 0.12);
+      sayOnce('wall', 'The cave wall is solid. Loose rocks and ore break.');
+    });
+    return true;
+  }
+  let knockAt = -Infinity;
+
   function input(i: DungeonInput): void {
     if (!run || halted || runWaits()) return;
     void api.dungeonInput(i).then((u) => u && handle(u));
@@ -394,7 +419,7 @@ export function setupMine3d(h: Mine3dHooks) {
   /** tap (D4 M1) = a fresh press: only it can be a timed tap (a held repeat never is). */
   function sendDig(cell: number, tap = false): void {
     if (!run) return;
-    if (netted()) return withTool('pickaxe', () => sendDig(cell, true)); // the press stays: holding goes on after the switch
+    if (netted() || withTool.busy) return withTool('pickaxe', () => sendDig(cell, true)); // the press stays: holding goes on after the switch
     lastDigSent = run.timeMs + run.carryMs;
     early = tap ? earlyTap(cell, lastDigSent, run.player.pickReadyAt) : null;
     digWant = { cell, at: run.timeMs };
@@ -408,6 +433,7 @@ export function setupMine3d(h: Mine3dHooks) {
   let hollowRuleSaid = false;
   function newFloor(r: DungeonRun, deeper = false): void {
     early = null;
+    withTool.drop(); // it meant a rock of the floor above
     label.hide();
     prospecting = canProspect(r);
     hud.prospect(prospecting);
@@ -1306,6 +1332,7 @@ export function setupMine3d(h: Mine3dHooks) {
       steerKey = null;
       finishedCell = null;
       early = null;
+      withTool.drop(); // the last tap wins, also one on the floor
       const thumbs = h.thumbs?.() ?? false;
       const cell = blockUnder(at);
       const bug = bugs.bugAt(r, (v) => rig.toScreen(v), at, cell === null ? BUG_TAP_PX : BUG_ON_ROCK_PX);
@@ -1332,6 +1359,10 @@ export function setupMine3d(h: Mine3dHooks) {
       if (cell !== null) {
         press = { kind: 'dig', cell, at, aimAt: at, via: null };
         sendDig(cell, true); // a press hits at once (a fresh tap: D4 M1 may time it)
+        return true;
+      }
+      if (knockWall(r, at)) {
+        press = null;
         return true;
       }
       digWant = null;
