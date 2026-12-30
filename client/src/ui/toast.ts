@@ -399,7 +399,8 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid, opts: Toast
     tryPlace();
   };
   show.clear = (only) => {
-    if (only === undefined) waiting = [];
+    // A quick return through a door can leave its hint waiting behind the arrival ribbon.
+    waiting = only === undefined ? [] : waiting.filter(({ item }) => item[0] !== only || item[1] !== undefined);
     if (only !== undefined && currentParts !== only) return;
     currentParts = null;
     window.clearTimeout(showTimer);
