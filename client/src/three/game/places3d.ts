@@ -532,7 +532,10 @@ export function setupPlaces3d(h: Places3dHooks) {
       return await beat.through(async () => {
         dataEntrance = dataEntranceFor(dataEntrance, view.room.id, room.id, at);
         if (dataPlaceIn()) exitDataPlaces();
-        else current().leave?.();
+        else {
+          if (view.room.kind === 'shop') api.dropServe();
+          current().leave?.();
+        }
         swapped?.();
         view.setRoom(room, items);
         emptied = false;

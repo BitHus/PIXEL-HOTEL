@@ -168,6 +168,7 @@ export const realmApi = {
   async enterRealm(h: LocalGameAPI, worldId = 0): Promise<RealmView | null> {
     if (h.state.run !== null) return null;
     if (worldId !== 0 && (!h.worldsOn() || !worldById(h.state.worlds, worldId))) return null;
+    h.dropServe();
     takeLineIn(h); // the line belongs to the water it is in: before the land changes
     if (worldId !== h.worldId) {
       if (h.inRealm) bringDrops(h);

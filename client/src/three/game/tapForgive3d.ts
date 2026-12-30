@@ -8,7 +8,7 @@
 // (the caller skips aim while a block or seed is selected); build mode stays exact (build.tap runs first).
 
 import * as THREE from 'three';
-import { AQUARIUM_PIECES, bigTapsOn, distanceToRect, getFurnitureType, GUIDE_DOOR_TAP_PX, guestsTrayCanServe, interactPriority, machineStates, onMainDoor, pointOnFloor, tapOptions, type FurnitureItem, type Point, type TavernView } from '@pixel-hotel/shared';
+import { AQUARIUM_PIECES, bigTapsOn, distanceToRect, doorTapAt, getFurnitureType, GUIDE_DOOR_TAP_PX, guestsTrayCanServe, interactPriority, machineStates, onMainDoor, pointOnFloor, tapOptions, type FurnitureItem, type Point, type TavernView } from '@pixel-hotel/shared';
 import { loadPrefs } from '../../api/prefs.ts';
 import { browserStorage } from '../../api/saveStorage.ts';
 import { U } from '../kit.ts';
@@ -165,6 +165,14 @@ export function setupTapForgive3d(h: TapForgive3dHooks) {
       if (guideDoorAt(at)) return null;
       const ray = h.rayAt(at);
       const hit = h.view.pick(ray);
+      // The brewing barrel's enlarged touch box can cover the cellar door and its threshold.
+      // Keep the original ray for places.tapDoor, including when the wall is cut away.
+      const door = hit ? null : h.view.pickDoor(ray);
+      if (door === 'tavern_to_cellar') return null;
+      if (!hit && !door && h.view.room.kind === 'shop') {
+        const ground = h.view.groundPoint(ray);
+        if (ground && doorTapAt(h.view.room, ground)?.id === 'tavern_to_cellar') return null;
+      }
       // SERVE 17 DEC (tester 17 Dec: the tap stand / barrel behind the bar opened the Bar panel): the piece the guide marks wins a tap
       // inside its (touch-sized) box over whatever the ray hits first.
       const gUid = guideTarget()?.uid;
@@ -187,7 +195,7 @@ export function setupTapForgive3d(h: TapForgive3dHooks) {
       if (tv && hit?.typeId === 'prep_table' && hit.roomId === tv.roomId) return 'exact';
       const state = hit ? stateOf(hit, tv, tv ? machineStates(tv, (h.now ?? Date.now)()) : null) : null;
       const exact = state ? { priority: candPriority({ state }) } : null;
-      const onDoor = !hit && h.view.pickDoor(ray) !== null;
+      const onDoor = door !== null;
       const all = candidates();
       // TAVERN VIEW 22 DEC (owner: refilling a tap kept opening the register's panel): the counter right under and round a tap stand opens the
       // same Bar panel as the register. A tap on the counter inside the stand's own touch box is meant for the stand.
