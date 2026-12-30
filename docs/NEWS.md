@@ -1,3 +1,6 @@
+- 30 Dec (local). The woods have new lamp posts, small amber lanterns and a new summerhouse where the paths meet, and the fox is a real fox now.
+- 30 Dec (local). The world map is calm on a phone: you know each place by its picture, and only where you are and what you tap says its name.
+- 30 Dec (local). The big pictures in the shop are three times as sharp, so you see what is in a pack.
 - 30 Dec (local). Gather sea kelp in South Beach pools at low tide, pick mint by fresh water, chop birches for hops and hollow elms for honey, and break pale mine stones for cave salt.
 - 30 Dec (local). Every door in the tavern, its cellar and your own room is new: a painted home door with a round window, a cellar door with a cask end and tap, a red brick arch out of the cellar, an ivy arch with a picket gate to your land and a big double front door.
 - 29 Dec (local). The crypt walls are made anew: arched niches with skulls and bones, wall graves with a stone coffin, candle niches, coloured windows, bookcases, shields with swords, casks, water-spouting gargoyles, overgrown arches, banners, torches and chains.
