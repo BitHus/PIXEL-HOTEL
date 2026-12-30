@@ -20,6 +20,8 @@ import { frameDue } from '../core/framePace.ts';
 const COINS = 30;
 const PLAYOUT_S = 1.45;
 const FADE_FROM_S = 0.75;
+/** How much the picture has grown when the play-out ends. */
+const ZOOM = 1.6;
 /** The last picture of the title stays while the game builds its first one (titleGone); after this long it goes anyway, ms. */
 const STAY_MAX_MS = 8000;
 /** One frame for the browser to put that last picture up before the game's start keeps it busy, ms. */
@@ -279,6 +281,7 @@ function showTitle3d(parent: HTMLElement, ready?: Promise<unknown>): Promise<voi
       // back, with the dots and a line: at once when Play came early (nothing changes in view), else from under the warm cover of the play-out,
       // and only when the wait is long enough to notice (.late, the cover's own delay). titleGone() takes it all away.
       root.classList.add('gone');
+      root.style.transform = '';
       if (splash) {
         splash.querySelector('.title3d-dots')?.remove();
         splash.style.zIndex = '0'; // under the title's own cover, dots and line
@@ -360,8 +363,6 @@ function showTitle3d(parent: HTMLElement, ready?: Promise<unknown>): Promise<voi
     const target = new THREE.Vector3(0.25, 1.5, 0.9);
     // Reused every frame of the play-out (no per-frame allocation: 30 coins + camera maths used to make ~35 objects a frame).
     const hidden = new THREE.Vector3(0.001, 0.001, 0.001);
-    const camTo = target.clone().add(new THREE.Vector3(0, 0.25, 1.2));
-    const lookAt = new THREE.Vector3();
 
     const frame = (now: number): void => {
       raf = requestAnimationFrame(frame);
@@ -407,10 +408,14 @@ function showTitle3d(parent: HTMLElement, ready?: Promise<unknown>): Promise<voi
           renderer.render(scene, camera);
           return finish(); // waits by itself until the game's code is in
         }
-        // Camera eases into the barrel; the warm cover fades in.
+        // The whole picture grows toward the barrel, dolls and photo together (30 Dec: the camera flew on its own while the photo stood still,
+        // so the dolls and the lantern came off the ground); the warm cover fades in.
         const k = ease(Math.min(1, o / PLAYOUT_S));
-        camera.position.lerpVectors(home, camTo, k);
-        camera.lookAt(lookAt.copy(look).lerp(target, k));
+        if (!root.style.transformOrigin) {
+          target.project(camera);
+          root.style.transformOrigin = `${(target.x + 1) * 50}% ${(1 - target.y) * 50}%`;
+        }
+        root.style.transform = `scale(${1 + k * ZOOM})`;
         cover.style.opacity = String(Math.min(1, Math.max(0, (o - FADE_FROM_S) / (PLAYOUT_S - FADE_FROM_S))));
         if (o >= PLAYOUT_S) {
           renderer.render(scene, camera);

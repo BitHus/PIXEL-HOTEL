@@ -7,12 +7,14 @@ import { Craft } from '../models/craft.ts';
 import { contactShadow } from '../people/contactShadow.ts';
 import { BARREL_AT, BARREL_S } from './introCast3d.ts';
 
-const LANTERN_AT = new THREE.Vector3(1.3, 0, 0.35);
-const LANTERN_S = 1.5;
+/** In front of the dolls, on bare cobbles: farther back a flower box of the photo stood behind it, with its foot lower on the screen, and the
+ *  lantern seemed to float (owner 30 Dec). */
+const LANTERN_AT = new THREE.Vector3(1.15, 0, 1.5);
+const LANTERN_S = 1.3;
 
 export function introGround(scene: THREE.Scene): { update(t: number): void; dispose(): void } {
   const g = new THREE.Group();
-  for (const [at, size] of [[BARREL_AT, 0.95 * BARREL_S], [LANTERN_AT, 0.42]] as const) {
+  for (const [at, size] of [[BARREL_AT, 0.95 * BARREL_S], [LANTERN_AT, 0.72]] as const) {
     const s = contactShadow();
     s.position.set(at.x, 0.005, at.z);
     s.scale.setScalar(size);
