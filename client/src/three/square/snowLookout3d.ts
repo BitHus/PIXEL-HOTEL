@@ -56,10 +56,11 @@ export function createSnowLookout(scene: THREE.Object3D, winter: boolean) {
       const colour = id && getClothing(id)?.icon.colors?.[0];
       hat = id ? hex((colour || 'navy') as PaletteName) : null;
     },
-    hit(ray: THREE.Raycaster, ground: THREE.Vector3) {
-      if (Math.hypot(ground.x - lookoutPile[0], ground.z - lookoutPile[1]) <= 0.59) return true;
+    hit(ray: THREE.Raycaster, ground?: THREE.Vector3) {
+      if (ground && Math.hypot(ground.x - lookoutPile[0], ground.z - lookoutPile[1]) <= 0.59) return true;
       return ray.intersectObject(mesh, false).length > 0;
     },
+    get stage() { return stage; },
     advance() {
       if (stage === 3 && !hat) return 'wave';
       if (stage === 3) wearing = !wearing;

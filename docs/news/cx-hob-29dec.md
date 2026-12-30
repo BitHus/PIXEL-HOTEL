@@ -1,0 +1,1 @@
+- 30 Dec (local). The three-tap games count along (1 of 3), and rings, props and landmarks say what they give or that they are only decoration.

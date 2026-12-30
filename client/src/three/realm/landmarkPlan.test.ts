@@ -182,8 +182,10 @@ describe('LW8 found marker, card, tap, pop', () => {
       const b = landmarkCard(def, true);
       expect(a.title).toBe(def.name);
       expect(a.line).toBe(def.line);
-      expect(b.status).toBe('Found');
+      expect(b.status).toMatch(/^Found\./);
+      expect(b.status).toContain(def.gift ? 'Already awarded' : def.xp === false ? 'no item' : 'XP');
       expect(a.status).not.toBe('Found');
+      expect(a.status).toMatch(/Reward: |Nothing to collect/);
       expect(a.status.length).toBeLessThanOrEqual(64);
       expect(a.line.length).toBeLessThanOrEqual(90);
     }

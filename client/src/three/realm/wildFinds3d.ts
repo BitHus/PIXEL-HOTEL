@@ -185,6 +185,31 @@ export function createWildFinds3d(h: WildFindsHooks) {
   return {
     group,
     load,
+    /** A cap leads to the middle. Only the drops step rolls for a gift. */
+    pressRing(at: Screen): boolean {
+      const target = ring;
+      if (!target) return false;
+      const me = h.avatar();
+      if (Math.hypot(target.x + 0.5 - me.x, target.z + 0.5 - me.z) > 24) return false;
+      const caps = target.cells.slice(0, RING_MUSHROOMS_MAX).map((cell) => {
+        const c = h.toScreen(mid.set(cell.x + 0.5, target.y + 1.2, cell.z + 0.5));
+        return { x: c.x, y: c.y, shown: true };
+      });
+      if (pickWildOnScreen(caps, at, 22) < 0) return false;
+      if (inRing) {
+        h.toast('One chance for a Fairy cap each day. Try again tomorrow.');
+        return true;
+      }
+      h.toast('Walk into the ring for a daily chance at a Fairy cap.');
+      void h.api.realmWalk({ x: target.x, y: target.y + 1, z: target.z }).then((route) => {
+        if (!h.active() || ring?.x !== target.x || ring.z !== target.z) return;
+        if (!route) return h.toast('Clear a path to the middle of the mushroom ring.');
+        h.follow(route.path, () => {
+          if (!route.reached && !inRing) h.toast('Step into the middle of the ring.');
+        });
+      });
+      return true;
+    },
     /** A press near a find on screen takes it (walks there first when far). True = the press is taken. */
     press(at: Screen): boolean {
       if (shown.length === 0 || busy) return false;
@@ -216,6 +241,7 @@ export function createWildFinds3d(h: WildFindsHooks) {
       if (!ring) return;
       const at = { x: ring.x + 0.5, y: ring.y + 1, z: ring.z + 0.5 };
       if (inRing && !was) h.ringEvent('in', at);
+      if (inRing && !was && !v?.gift) h.toast('Daily chance used. Try the mushroom ring again tomorrow.');
       if (v?.gift) h.ringEvent('gift', at);
     },
     /** The land changed (a block placed or broken): ask again soon (a built-over find vanishes, a dug one too). */

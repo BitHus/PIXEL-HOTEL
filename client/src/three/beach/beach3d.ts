@@ -252,14 +252,28 @@ export function setupBeach3d(h: Beach3dHooks) {
     'secret:bell': `The bell rings again over the dunes. ${getFurnitureType(B.secrets.bell.furniture).name} is yours.`,
   };
 
+  function caveHint(): void {
+    const s = sea();
+    if (!s.low) toast(`The cave opens at low water in ${minutes(s.turnsAt - Date.now())}. The lighthouse must be lit.`);
+    else if (!beachLampLit(seen)) toast('Light the lighthouse first. Start with the bottle at the end of the pier.');
+    else toast('Wait for the water to recede, then cross to the cave.');
+  }
+
   /** One swing, scoop or push at a thing. 'go' = hold on, 'stop' = done or refused, 'walk' = walking to it first. */
   async function use(key: string, arrived = false): Promise<'go' | 'stop' | 'walk'> {
     const p = things?.where(key);
     const my = visit;
     if (!p || !things?.ready(key)) return 'stop';
+    if (key === 'cave' && !caveOpen) {
+      caveHint();
+      return 'stop';
+    }
     const spot = { x: p.x, y: (p as unknown as { z: number }).z };
     if (far(spot) > SOUTH_BEACH_REACH - 0.15) {
-      if (arrived) return 'stop';
+      if (arrived) {
+        toast('Move closer and tap again.');
+        return 'stop';
+      }
       // A short tap from afar: you walk up and give it one go; a press still held goes on by itself (HoldControl).
       if (await walkBeside(spot, () => my === visit && !hold.repeating && void use(key, true))) return 'walk';
       toast('There is no way there now.');
@@ -292,7 +306,10 @@ export function setupBeach3d(h: Beach3dHooks) {
     things.hit(key);
     const last = hits.n >= HITS(key);
     audio3d.sfx(key.includes(':p') && key.startsWith('dig') ? 'scoop' : last ? (tool ? 'break' : 'collect') : tool ? 'chop' : 'punch');
-    if (!last) return 'go';
+    if (!last) {
+      toast(`${hits.n} of ${HITS(key)}. Tap again or hold here.`);
+      return 'go';
+    }
     hits = { key: '', n: 0 };
     const e = beachEvent(Date.now());
     const ok = await claim(key === 'event' ? `beach:event:${e.id}` : key === 'cave' ? 'beach:cave' : `beach:${key}`, key === 'event' ? e.done : DONE[key]);
@@ -357,6 +374,7 @@ export function setupBeach3d(h: Beach3dHooks) {
     me.c.face(yawTo(me.pos, lookoutPile[0], lookoutPile[1]));
     if (lookout.advance() === 'wave') me.c.gesture('cheer', 460);
     else me.c.gesture('punch', 340);
+    toast(`Snowman ${lookout.stage} of 3. ${lookout.stage === 3 ? 'Built for this visit!' : 'Tap the snow again.'}`);
   }
 
   async function fish(tapped: Point): Promise<void> {
@@ -394,7 +412,8 @@ export function setupBeach3d(h: Beach3dHooks) {
   ];
   async function useLamp(): Promise<void> {
     const s = stormBottleProgress(seen);
-    if (s === 'shore' || s === 'nella' || s === 'done') return toast(s === 'shore' ? 'The lamp is cold. Nobody has asked for its light in years.' : lighthouseLine((beachView3d()?.dark() ?? 0) > 0.5));
+    if (s === 'shore') return toast('Find the message in a bottle at the far end of the pier first.');
+    if (s === 'nella' || s === 'done') return toast(lighthouseLine((beachView3d()?.dark() ?? 0) > 0.5));
     if (high() && far(B.tower) < 2.6) return void lightLamp();
     // Up the stairs to the lamp: the nearest side of it on the terrace.
     const my = visit;
@@ -416,6 +435,8 @@ export function setupBeach3d(h: Beach3dHooks) {
       }
       if (t0 <= t1 && t0 < near) [best, near] = [b, t0];
     }
+    // The snowman grows beside the pile, outside its fixed box.
+    if (!best && lookout?.hit(ray)) return BOXES.find((b) => b.key === 'snow') ?? null;
     return best;
   };
 
@@ -501,6 +522,8 @@ export function setupBeach3d(h: Beach3dHooks) {
           audio3d.joy('clock', 1);
         } else if (key.startsWith('dig:')) toast(key.startsWith('dig:p') ? 'Only the starfish is home. The sea brings something new each day.' : 'Nothing more here today.');
         else if (key === 'cave') toast('Empty now. The sea fills it again by tomorrow.');
+        else if (key === 'event') toast('Done for today. Come back tomorrow.');
+        else if (key.startsWith('secret:')) toast('Already opened. You found this treasure.');
         return true;
       }
       const box = pickBox(ray);
@@ -509,8 +532,7 @@ export function setupBeach3d(h: Beach3dHooks) {
         return true;
       }
       if (ground && !caveOpen && (beachIsland(ground.x / U, ground.y / U) < 1.05 || beachBarDist(ground.x / U, ground.y / U) < 1.2)) {
-        const s = sea();
-        toast(!s.low ? `The sea stands before the cave. Low water in ${minutes(s.turnsAt - Date.now())}.` : 'A cave behind the wreck, black as ink. If only the lighthouse shone on it.');
+        caveHint();
         return true;
       }
       const wet = tapOnPlane(ray, seaY(level));

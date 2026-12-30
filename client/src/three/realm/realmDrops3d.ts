@@ -7,7 +7,7 @@
 // per rank; its per-drop pulse (and the legendary hue) is the instance colour (additive: colour x opacity looks the same as before).
 import * as THREE from 'three';
 import { fullBagHint, gardenSupper } from './gardenSupper.ts';
-import { popHeight, SHOP_TICK_MS, type GameAPI, type Rank, type CropType, type RealmDrop, type RealmDropsView } from '@pixel-hotel/shared';
+import { getFurnitureType, LANDMARKS, popHeight, SHOP_TICK_MS, type GameAPI, type Rank, type CropType, type RealmDrop, type RealmDropsView } from '@pixel-hotel/shared';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { U } from '../kit.ts';
@@ -161,7 +161,11 @@ export function setupRealmDrops3d(h: RealmDrops3dHooks) {
     h.ring?.(v.ring ?? null);
     hunt.take(v.lanterns);
     if (v.lanterns?.line) h.toast(v.lanterns.line); // DC15 (BIG-LAND-4: no 'n of 5' counter)
-    for (const l of v.landmarks ?? []) h.toast(`Found: ${l.name}. ${l.line}`); // WG12: a landmark, once each
+    for (const l of v.landmarks ?? []) {
+      const def = LANDMARKS.find((d) => d.id === l.id);
+      const prize = l.gift ? `You received ${getFurnitureType(l.gift).name} and XP.` : def?.xp === false ? 'Scenic spot. Nothing to collect.' : 'You earned XP.';
+      h.toast(`Found ${l.name}. ${prize}`);
+    }
     if (v.bagFull && performance.now() - lastFull > BAG_FULL_GAP_MS) {
       lastFull = performance.now();
       h.toast(fullBagHint(v.drops));

@@ -63,13 +63,20 @@ function buildLantern(glass: THREE.MeshStandardMaterial): THREE.Group {
   return g;
 }
 
+export function midwinterLightLine(lit: number, total: number): string {
+  const next = lit >= total ? 'Task complete! Check Menu > Midwinter.' : 'Tap another blue crystal flower.';
+  return `Midwinter lights ${lit} of ${total}. ${next}`;
+}
+
 export function createMidwinterLanterns3d(h: MidwinterLanternHooks) {
   const lanterns: Lantern[] = [];
   const ray = new THREE.Raycaster();
-  let busy = false;
+  // An interrupted walk never resolves. A new press must always be able to take over.
+  let intent = 0;
   let view: MidwinterView | null = null;
 
   function clear(): void {
+    intent++;
     for (const l of lanterns) {
       h.scene.remove(l.group);
       l.group.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
@@ -136,26 +143,34 @@ export function createMidwinterLanterns3d(h: MidwinterLanternHooks) {
     return null;
   }
 
-  async function light(i: number, retry: boolean): Promise<void> {
+  async function light(i: number, retry: boolean, request: number): Promise<void> {
     const l = lanterns[i];
     if (!l) return;
     if (l.lit) {
-      h.toast('This lantern already glows.');
+      h.toast(midwinterLightLine(lanterns.filter((lamp) => lamp.lit).length, lanterns.length));
       return;
     }
     const r = await h.api.lightMidwinterLantern(i);
+    if (lanterns[i] !== l) return;
     if (r.ok) {
       h.faceTo(l.spot.x + 0.5, l.spot.z + 0.5);
       setLit(l, true);
-      h.toast(r.lit >= lanterns.length ? 'All three lanterns glow! (Menu, Midwinter)' : `A Midwinter lantern glows (${r.lit} of ${lanterns.length}).`);
+      h.toast(midwinterLightLine(r.lit, lanterns.length));
       h.changed?.();
       return;
     }
-    if (r.problem === 'lit') return setLit(l, true);
+    if (request !== intent) return;
+    if (r.problem === 'lit') {
+      setLit(l, true);
+      h.toast(midwinterLightLine(lanterns.filter((lamp) => lamp.lit).length, lanterns.length));
+      return;
+    }
     if (r.problem === 'reach' && retry) {
       const g = h.grid();
       const goal = g ? standBeside(g, l.spot) : null;
-      if (goal && (await h.walkArrive(goal))) return light(i, false);
+      const arrived = goal && await h.walkArrive(goal);
+      if (request !== intent) return;
+      if (arrived) return light(i, false, request);
       h.toast('Walk up to the lantern to light it.');
       return;
     }
@@ -165,13 +180,28 @@ export function createMidwinterLanterns3d(h: MidwinterLanternHooks) {
   return {
     sync,
     /** A press on a lantern lights it (true = the press is taken). */
-    press(at: Screen): boolean {
-      if (lanterns.length === 0 || busy) return false;
-      ray.setFromCamera(new THREE.Vector2((at.x / innerWidth) * 2 - 1, -(at.y / innerHeight) * 2 + 1), h.camera());
-      const i = lanterns.findIndex((l) => ray.intersectObject(l.group, true).length > 0);
+    press(at: Screen, forgive = false): boolean {
+      if (lanterns.length === 0) return false;
+      let i = -1;
+      if (!forgive) {
+        ray.setFromCamera(new THREE.Vector2((at.x / innerWidth) * 2 - 1, -(at.y / innerHeight) * 2 + 1), h.camera());
+        i = lanterns.findIndex((l) => ray.intersectObject(l.group, true).length > 0);
+      } else {
+        let nearest = 22;
+        lanterns.forEach((lamp, index) => {
+          const point = lamp.group.position.clone();
+          point.y += 0.3;
+          point.project(h.camera());
+          if (Math.abs(point.z) > 1) return;
+          const d = Math.hypot((point.x + 1) * innerWidth / 2 - at.x, (1 - point.y) * innerHeight / 2 - at.y);
+          if (d < nearest) {
+            nearest = d;
+            i = index;
+          }
+        });
+      }
       if (i < 0) return false;
-      busy = true;
-      void light(i, true).finally(() => (busy = false));
+      void light(i, true, ++intent);
       return true;
     },
     /** A soft flicker of the lit lights (only with fancy effects). */

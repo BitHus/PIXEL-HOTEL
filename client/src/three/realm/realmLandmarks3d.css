@@ -22,6 +22,8 @@
   animation: rl3d-landmark-in 160ms ease-out;
 }
 #ui .rl3d-landmark[hidden] { display: none; }
+#ui .rl3d-landmark > button { min-height: 44px; }
+#ui .rl3d-landmark > button[hidden] { display: none; }
 #ui .rl3d-landmark .rl3d-landmark-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
 #ui .rl3d-landmark .rl3d-landmark-title {
   min-width: 0;

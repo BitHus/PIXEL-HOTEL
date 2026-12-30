@@ -267,7 +267,7 @@ export function createSnowPlay3d(h: SnowPlayHooks) {
       if (stage < SNOWMAN_STAGES) {
         stage = snowmanTap(stage);
         audio3d.sfx('scoop', 0.8);
-        h.toast(stage === 1 ? 'You roll a big snowball.' : stage === 2 ? 'You stack the body on top.' : hats.length > 0 ? 'A head! Tap again to give it your hat.' : 'A head! Your snowman stands.');
+        h.toast(`Snowman ${stage} of ${SNOWMAN_STAGES}. ` + (stage === 1 ? 'Tap again for the body.' : stage === 2 ? 'Tap again for the head.' : hats.length > 0 ? 'Tap again to give it your hat.' : 'Your snowman stands.'));
       } else if (hats.length > (hatOn ? 1 : 0)) {
         const first = hatOn === null;
         hatOn = nextSnowmanHat(hats, hatOn);

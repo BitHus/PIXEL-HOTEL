@@ -1,7 +1,7 @@
 // Natural discoveries and their flower markers share a single batch. Their cards follow the
 // saved discovery state. Terrain changes clear the decoration without clearing the player's progress.
 import * as THREE from 'three';
-import { type GameAPI, LANDMARK_FIND_RADIUS, type RealmGrid, realmLandmarks, type RealmState } from '@pixel-hotel/shared';
+import { type GameAPI, LANDMARK_FIND_RADIUS, type RealmGrid, realmLandmarks, type RealmState, topSolid } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import type { Screen } from '../core/input.ts';
 import { activeQuality } from '../core/qualityStage3d.ts';
@@ -39,6 +39,7 @@ function readLifeQuery(): string | null {
 }
 
 export interface RealmLandmarksHooks {
+  approach?(x: number, y: number, z: number): void;
   api: GameAPI;
   parent: THREE.Object3D;
   /** The HUD root the card lives in (#ui). */
@@ -100,7 +101,18 @@ export function createRealmLandmarks3d(h: RealmLandmarksHooks) {
   close.addEventListener('click', () => shut());
   const head = el('div', 'rl3d-landmark-head');
   head.append(title, close);
-  card.append(head, line, status);
+  const approach = el('button', 'btn', 'Walk closer');
+  approach.type = 'button';
+  approach.addEventListener('click', () => {
+    const target = live.find((l) => l.e.spot.def.id === openId);
+    if (!target || !grid) return;
+    const plot = target.e.spot.plot;
+    const x = Math.floor(plot.x0 + plot.w / 2);
+    const z = Math.floor(plot.z0 + plot.d / 2);
+    h.approach?.(x, topSolid(grid, x, z) + 1, z);
+    shut();
+  });
+  card.append(head, line, status, approach);
   if (on) h.ui.append(card);
   const keys = (ev: KeyboardEvent): void => {
     if (ev.key === 'Escape' && openId !== null) shut();
@@ -120,6 +132,7 @@ export function createRealmLandmarks3d(h: RealmLandmarksHooks) {
     title.textContent = c.title;
     line.textContent = c.line;
     status.textContent = c.status;
+    approach.hidden = !h.approach || isFound || L.e.spot.def.spot === 'path';
     card.classList.toggle('found', isFound);
   }
 
@@ -205,7 +218,11 @@ export function createRealmLandmarks3d(h: RealmLandmarksHooks) {
         });
         i = pickLandmarkOnScreen(mk, p);
       }
-      if (i < 0) return pieceTap?.press(p, feet) ?? false;
+      if (i < 0) {
+        const picked = pieceTap?.press(p, feet) ?? false;
+        if (picked) shut();
+        return picked;
+      }
       pieceTap?.clear();
       const L = live[i]!;
       const id = L.e.spot.def.id;
