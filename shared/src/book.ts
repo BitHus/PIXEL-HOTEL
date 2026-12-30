@@ -22,7 +22,7 @@ import fishFindData from '../data/fishFinds.json';
 import levelGiftData from '../data/levelGifts.json';
 import { applyChange } from './ledger.ts';
 import { RECIPES } from './crafting.ts';
-import { getCatchType, isCatchId, CATCH_TYPES } from './fish.ts';
+import { getCatchType, isCatchId, CATCH_TYPES, FUNNY_FISH } from './fish.ts';
 import { whenLabel } from './fishWhen.ts';
 import { WORLD_LOCK_ID } from './config/worlds.ts';
 import { ENEMY_TABLES, LOOT_TABLES, getLootTable, type EnemyTableId } from './dungeon/loot.ts';
@@ -96,7 +96,7 @@ const MIDWINTER_IDS: readonly string[] = [
  * rewards stay reachable for a player who joins after the event. Event rows (events.json, eventFrame.ts) must list their limited ids here.
  */
 // The pieces of an item set (moreItems.ts ITEM_SETS) count for their own set only, so no percent or paid reward of an older save moves.
-const KEEPSAKE_IDS: ReadonlySet<string> = new Set([...MIDWINTER_IDS, ...ITEM_SETS.flatMap((s) => s.pieces), 'bug_jar']); // 'bug_jar': the mine's Insects page (SAVE 86)
+const KEEPSAKE_IDS: ReadonlySet<string> = new Set([...MIDWINTER_IDS, ...ITEM_SETS.flatMap((s) => s.pieces), ...FUNNY_FISH, 'bug_jar']); // 'bug_jar': the mine's Insects page (SAVE 86)
 const RIPENED_TIER = /_(aged|vintage|reserve)$/;
 
 export function isBookKeepsake(id: string): boolean {

@@ -100,7 +100,7 @@ try {
     await wait(1200);
     await page.evaluate(() => [...document.querySelectorAll('.book-panel button')].find((x) => /^Fish/.test(x.title || x.textContent.trim()))?.click());
     await wait(1200); await shot('b1-book');
-    if (TWELVE) for (const n of [6, 7]) { for (let i = 0; i < 1; i++) await page.evaluate(() => { const b = [...document.querySelectorAll('.book-panel button')].filter((x) => /page|next|previous/i.test(x.getAttribute('aria-label') ?? '')); b[0]?.click(); }); await wait(900); await shot(`b-page-${n}`); }
+    if (TWELVE) for (const n of [6, 7]) { for (let i = 0; i < 1; i++) await page.evaluate(() => { const b = [...document.querySelectorAll('.book-panel button')].filter((x) => /page|next|previous/i.test(x.getAttribute('aria-label') ?? '')); b[0]?.click(); }); await wait(3500); await shot(`b-page-${n}`); }
     const c = page.locator('.fish-card:not(.unseen)').first();
     if (await c.count()) { await c.click(); await wait(2500); await shot('b2-fish'); }
     await page.keyboard.press('Escape'); await wait(300); await page.keyboard.press('Escape'); await wait(500);
@@ -119,7 +119,7 @@ try {
       const hold = page.getByText('Hold rod').first();
       if (await hold.isVisible().catch(() => false)) { { const b = await hold.boundingBox(); await tap(b.x + b.width / 2, b.y + b.height / 2); await wait(900); } await wait(900); }
       for (let n = 0; n < 6 && !(await page.evaluate(() => window.__ph3d.lake.fishDebug()?.phase)); n++) { await tap(at.x + n * 8, at.y - n * 6); await wait(1800); }
-      await page.evaluate((f) => { if (window.__ph3d.api.fish) window.__ph3d.api.fish.catchId = f; }, id); // before its model is fetched
+      await page.evaluate(async (f) => { if (window.__ph3d.api.fish) window.__ph3d.api.fish.catchId = f; await (await import('/src/three/fx/fishModels3d.ts')).loadFish(f); }, id); // before its model is fetched
       await page.waitForFunction(() => window.__ph3d.lake.fishDebug()?.phase === 'bite', null, { timeout: 40000, polling: 'raf' }).catch(async () => { await shot(`c-${id}-nocast`); console.log('no cast', id); });
       await wait(200);
       const r = await page.locator('.fish-go').first().boundingBox();

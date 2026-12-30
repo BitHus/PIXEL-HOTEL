@@ -1,6 +1,7 @@
 // RARE FISH LOOK RARE (30 Dec, owner): light on the scales themselves, so it shows in the hand, on the wall, in the tank and in the Book, from every side:
-// - rare: here and there a scale glints; - ultra rare: a slow shimmer of sea colours runs over it, with more glints;
+// - rare: here and there a scale glints; - ultra rare: a band of sea colours glides over it, with more glints;
 // - legendary: a band of gold light glides from nose to tail and its scales twinkle gold.
+// The light strengthens the fish's OWN colours (a brown boot stays brown, 30 Dec): it multiplies, only the glints are added.
 // A few lines in the fish's own fragment shader: no light, no glow ball, no extra draw call. Look only. Reduced motion: the shine holds still.
 import type * as THREE from 'three';
 import { getCatchType, type Rank } from '@pixel-hotel/shared';
@@ -16,10 +17,12 @@ const clock = { get value(): number { return reducedMotion() ? 1.7 : (performanc
 const SHINE: Readonly<Record<Exclude<Shine, 'common'>, string>> = {
   rare: 'outgoingLight += vec3(0.85, 0.95, 1.0) * fishGlint(0.86, 1.6) * 0.75;',
   ultra_rare: `vec3 sea = 0.5 + 0.5 * cos(6.2832 * (vFish.x * 0.9 + vFish.y * 1.6 - uShine * 0.16 + vec3(0.0, 0.36, 0.68)));
-  outgoingLight = outgoingLight * (0.8 + 0.45 * sea) + sea * 0.09;
-  outgoingLight += mix(vec3(1.0), sea, 0.45) * fishGlint(0.76, 1.9) * 0.9;`,
+  float band = fract((vFish.x + vFish.y * 0.35) * 0.42 - uShine * 0.18);
+  outgoingLight *= 1.0 + 0.9 * sea * smoothstep(0.36, 0.5, band) * smoothstep(0.64, 0.5, band);
+  outgoingLight += mix(vec3(1.0), sea, 0.45) * fishGlint(0.76, 1.9) * 0.8;`,
   legendary: `float band = fract((vFish.x + vFish.y * 0.35) * 0.42 - uShine * 0.22);
-  outgoingLight += vec3(1.0, 0.72, 0.24) * (0.02 + 0.34 * smoothstep(0.4, 0.5, band) * smoothstep(0.6, 0.5, band));
+  float gold = smoothstep(0.4, 0.5, band) * smoothstep(0.6, 0.5, band);
+  outgoingLight = outgoingLight * (1.0 + 0.7 * gold) + vec3(1.0, 0.72, 0.24) * 0.06 * gold;
   outgoingLight += vec3(1.0, 0.88, 0.45) * fishGlint(0.62, 2.3) * 1.05;`,
   // The whole fish runs through the colours, tail to nose; its dark head (no colour of its own) stays dark.
   rainbow: `float hue = max(max(outgoingLight.r, outgoingLight.g), outgoingLight.b);

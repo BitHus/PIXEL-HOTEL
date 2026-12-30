@@ -96,6 +96,7 @@ export function setShown(state: GameState, uid: number, slot: number, id: string
   }
   if (id !== null && (!isShowableId(kind, id) || (state.player.materials[id as MaterialId] ?? 0) < 1)) return null;
   if (kind === 'tank' && id !== null && (old !== null || !FISH_SIZES.includes(size) || fishStock(state.player, id)[size] < 1)) return null;
+  if (kind === 'tank' && id !== null && tankRoomFull(state.items, item.roomId)) return null;
   const materials: Partial<Record<MaterialId, number>> = {};
   const notFound: Partial<Record<MaterialId, number>> = {};
   if (old !== null && isMaterialId(old)) {
@@ -222,6 +223,10 @@ export function chosenFish(item: Pick<FurnitureItem, 'typeId' | 'shown'>): (Tank
   });
 }
 
+/** The room shows no more fish of your own than this, so no more go in: a fish you put in is always seen. */
+export const tankRoomFull = (items: readonly Pick<FurnitureItem, 'typeId' | 'roomId' | 'shown'>[], roomId: number | null): boolean =>
+  items.reduce((n, i) => n + (i.roomId === roomId && isTank(i.typeId) ? chosenFish(i).length : 0), 0) >= AQUARIUM_ROOM_CHOSEN;
+
 /**
  * What swims in every tank among the `items` of ONE room, by uid: your own choice where there is one, and in the other tanks your best catches by
  * themselves (as before 30 Dec: rarest first, `featured` in front when caught, shared out so that other tanks show other fish). Before the first catch two
@@ -342,6 +347,8 @@ export interface ShowcaseView {
   slots: (ShownThing | null)[];
   /** What swims in this aquarium now (tank kind only): your own choice, else your best catches. */
   swim?: TankFish[];
+  /** This room shows as many of your own fish as it can: none can go in until one comes out (tank kind only). */
+  roomFull?: boolean;
   /** The plaque's live record (fish and trophy kind). */
   plaque: PlaqueView | null;
   /** Your longest record (fish kind, own room only): the 'Hang my biggest' button. */
@@ -364,7 +371,7 @@ export function showcaseView(state: Pick<GameState, 'player' | 'items'>, uid: nu
       return f ? { id: f.id, name: getMaterialType(f.id as MaterialId).name, rank: f.rank, size: f.sizeName } : null;
     });
     const swim = roomSwimmers(state.player, state.items.filter((i) => i.roomId === item.roomId), featured).get(uid) ?? [];
-    return { uid, typeId: item.typeId, kind, slots, plaque: null, swim, choices: showChoices(state, item.typeId) };
+    return { uid, typeId: item.typeId, kind, slots, plaque: null, swim, ...(tankRoomFull(state.items, item.roomId) ? { roomFull: true } : {}), choices: showChoices(state, item.typeId) };
   }
   const plaque = plaqueView(state, item);
   if (kind === 'trophy') return { uid, typeId: item.typeId, kind, slots: [], plaque, choices: [] };

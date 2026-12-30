@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { getCatchType, BAKEHOUSE_PIECES, ITEM_SETS, SAVE_VERSION, claimTrophy, setCompanion, WOODS_NODES, applyChange, buildCellar, claimLevelGifts, fillCask, LEVEL_TOTAL_XP, stashPieces, craft, createNewPlayer, getRecipe, giveBasicTools, newCaveRun, readSave, toSaveText, fishStock, makeFishTrade } from './index.ts';
+import { BOOK_TABS, bookEntries, bookProgress, bookRewards } from './book.ts';
+import { FISH_TYPES, FUNNY_FISH } from './fish.ts';
+import type { GameState } from './gameState.ts';
+import { getTrophySet, trophyProgress } from './trophies.ts';
 import { idsFingerprint, repairKnownIds } from './saveIds.ts';
 
 /**
@@ -82,6 +86,30 @@ describe('old client guard', () => {
   });
 
 
+  it('SAVE 90 -> 91 with everything found: the Book stays at 100%, every reward and trophy not taken yet is still ready', () => {
+    const base = createNewPlayer(undefined, 1_000);
+    const keys = [...new Set(BOOK_TABS.filter((t) => t !== 'splice').flatMap((t) => bookEntries(t)).map((e) => e.key))].filter((k) => !FUNNY_FISH.includes(k) && !k.startsWith('bigcatch_'));
+    const old = FISH_TYPES.filter((f) => !FUNNY_FISH.includes(f.id));
+    const full: GameState = { ...base, player: { ...base.player,
+      seen: { ...base.player.seen, ...Object.fromEntries(keys.map((k) => [k, { count: 3, firstSeenAt: 1_200 }])) },
+      biggest: Object.fromEntries(old.map((f) => [f.id, f.maxCm!])), fishRecords: Object.fromEntries(old.map((f) => [f.id, { cm: f.maxCm!, g: 0, at: 1_300 }])),
+      materials: { ...base.player.materials, ...Object.fromEntries(old.map((f) => [f.id, 5])) } } };
+    const file = JSON.parse(toSaveText(full, 2_000)) as { version: number };
+    file.version = 90;
+    const r = readSave(JSON.stringify(file));
+    if (!r.ok) throw new Error('refused');
+    expect([r.migrated, r.dropped]).toEqual([true, 0]);
+    const p = r.state.player;
+    expect(bookProgress(p.seen, 'fish')).toEqual({ found: 40, total: 40 });
+    for (const tab of BOOK_TABS.filter((t) => t !== 'splice')) for (const b of bookRewards(p, tab)) expect(b.state, `${tab} ${b.percent}`).toBe('ready');
+    for (const id of ['fish', 'land_fish']) expect(trophyProgress(r.state, getTrophySet(id)!), id).toEqual({ found: id === 'fish' ? 12 : 18, total: id === 'fish' ? 12 : 18 });
+    expect(p.materials).toMatchObject(full.player.materials);
+    expect([p.wallet, p.fishRecords]).toEqual([full.player.wallet, full.player.fishRecords]);
+    const won = r.state.items.filter((i) => i.typeId.startsWith('bigcatch_')).map((i) => i.typeId);
+    expect(won.sort()).toEqual(old.map((f) => `bigcatch_${f.id}`).sort()); // one each, never two
+    const again = readSave(toSaveText(r.state, 3_000));
+    expect(again.ok && [again.migrated, again.state]).toEqual([false, r.state]);
+  });
   it('THE FUNNY TWELVE: the new fish in the bag, in a tank and as a trophy survive a save and a load, and a SAVE 90 save loses nothing', () => {
     const twelve = ['pincushion_puffer', 'bootfish', 'pearl_angler', 'bumble_angelfish', 'veil_ghostfish', 'dragonfin', 'knightfin', 'squire_swordfish', 'cask_carp', 'big_tipper', 'rainbow_wrasse', 'nightsky_betta'];
     for (const id of twelve) expect(getCatchType(id).rank, id).toBe(twelve.indexOf(id) < 8 ? 'ultra_rare' : 'legendary');

@@ -83,7 +83,7 @@ export function setupTankBag3d(h: TankBagHooks): TankBag3d {
     fit: (_key, have, all, picked) => fitTank(v?.slots ?? [], have, all, picked),
     put: (key, slot) => set(slot, partsOf(key).id, partsOf(key).size),
     take: (slot) => set(slot, null),
-    first: () => (full() ? { line: 'The tank is full. Tap a fish in it to take it out.' } : null),
+    first: () => (full() ? { line: 'The tank is full. Tap a fish in it to take it out.' } : v?.roomFull ? { line: 'This room is full of fish. Take one out of a tank first.' } : null),
     need: () => ({ line: v?.slots.some((s) => s) ? 'No more fish in your bag. Tap one in the tank to take it out.' : 'No fish in your bag. Catch one at the lake; your best catches swim in here by themselves.' }),
     extra: () => (v && v.slots.filter((s) => s).length > 1 ? {
       label: 'All back',

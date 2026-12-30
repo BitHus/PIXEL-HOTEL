@@ -86,6 +86,23 @@ describe('what swims', () => {
     const full = items.map((i) => ({ ...i, shown: { ids: Array<string>(showSlotsOf(i.typeId)).fill('mudfin') } }));
     expect(count(roomSwimmers(s.player, full))).toBe(AQUARIUM_ROOM_CHOSEN);
   });
+  it('a room takes no more of your fish than it shows; one out makes place again, and nothing is lost', () => {
+    const { s, uids } = setup(...Array<string>(6).fill('long_tank'));
+    let now: GameState = { ...s, player: { ...s.player, materials: { ...s.player.materials, mudfin: 40 } } };
+    let inside = 0;
+    for (const uid of uids) for (let slot = 0; slot < showSlotsOf('long_tank'); slot++) {
+      const next = setShown(now, uid, slot, 'mudfin', 5);
+      expect(next !== null).toBe(inside < AQUARIUM_ROOM_CHOSEN);
+      if (next) [now, inside] = [next, inside + 1];
+    }
+    expect(inside).toBe(AQUARIUM_ROOM_CHOSEN);
+    expect(uids.reduce((n, uid) => n + showcaseView(now, uid)!.swim!.length, 0)).toBe(inside); // every one is seen
+    expect(now.player.materials.mudfin).toBe(40 - inside);
+    expect(showcaseView(now, uids[5]!)?.roomFull).toBe(true);
+    const out = setShown(now, uids[0]!, 0, null, 6)!;
+    expect(showcaseView(out, uids[5]!)?.roomFull).toBeUndefined();
+    expect(setShown(out, uids[5]!, 4, 'mudfin', 7)?.player.materials.mudfin).toBe(40 - inside);
+  });
   it('fish in a tank add no appeal, and an aquarium stays in the stalls from the start', () => {
     const { s, uids: [a] } = setup('fish_tank');
     expect(showcaseAppeal(setShown(s, a!, 0, 'mudfin', 5, 'huge')!.items)).toBe(showcaseAppeal(s.items));

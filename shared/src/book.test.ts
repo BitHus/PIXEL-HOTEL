@@ -228,9 +228,9 @@ describe('the Book (step 9e)', () => {
     expect(fish.find((e) => e.id === 'mudfin')?.cm).toEqual({ min: 8, max: 18 });
     expect(fish.find((e) => e.id === 'pearl')?.cm).toBeUndefined();
     expect(fish.find((e) => e.id === 'old_king_barbel')?.rank).toBe('legendary');
-    expect(bookProgress(fresh().player.seen, 'fish')).toEqual({ found: 0, total: 52 });
+    expect(bookProgress(fresh().player.seen, 'fish')).toEqual({ found: 0, total: 40 });
     const s = applyChange(fresh(), { reason: 'fish', materials: { mudfin: 1, pearl: 1 } }, 5)!;
-    expect(bookProgress(s.player.seen, 'fish')).toEqual({ found: 2, total: 52 });
+    expect(bookProgress(s.player.seen, 'fish')).toEqual({ found: 2, total: 40 });
     expect(BOOK_REWARDS.fish.map((r) => r.percent)).toEqual([25, 50, 75, 100]);
   });
 

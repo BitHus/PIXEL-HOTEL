@@ -43,6 +43,10 @@ export const THING_TYPES = CATCH_TYPES.filter((c) => c.kind === 'thing');
 /** WA4: the catches that bite with no conditions (every row without `only`): the lakeside, the tavern pond and every base table. */
 export const BASE_CATCH_TYPES = CATCH_TYPES.filter((c) => !c.only);
 
+/** THE FUNNY TWELVE (SAVE 91): their own two pages of the Fish Book count them (fishBook.ts); the Book's percents and the trophy sets of an older
+ *  save never move, so a reward that was earned stays earned. */
+export const FUNNY_FISH: readonly string[] = ['bootfish', 'pincushion_puffer', 'bumble_angelfish', 'veil_ghostfish', 'pearl_angler', 'knightfin', 'dragonfin', 'squire_swordfish', 'cask_carp', 'big_tipper', 'rainbow_wrasse', 'nightsky_betta'];
+
 export function getCatchType(id: string): CatchType {
   const c = CATCH_TYPES.find((x) => x.id === id);
   if (!c) throw new Error(`unknown catch ${id}`);
