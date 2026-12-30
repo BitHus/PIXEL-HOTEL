@@ -1,6 +1,7 @@
 // THE BIG CELLAR (SAVE 77): nothing is lost when an old cellar becomes 12 x 8, whatever its level and however full it is.
 import { describe, expect, it } from 'vitest';
 import {
+  canHangOnSide, sidePoint,
   applyChange, canPlace, CELLAR_LEVEL_TILES, cellarLoamCells, createNewPlayer, createRoom, doorZoneRect, fillCask, footprintRect, floorRects, floorCellList,
   getFurnitureType, growCellar92, innDoorSpots, planDoorX, readSave, rectInsideFloor, rectsOverlap, rehangWalls, runOf, toSaveText, upgradeRoom, validPlan, wallRuns, wallSpanOf,
   type FurnitureItem, type GameState, type Room, type RoomPlan,
@@ -178,6 +179,37 @@ describe('a wall that moves takes its pieces along (upgradeRoom left them in the
       expect(runOf(runs, wallSpanOf(grown, i, getFurnitureType(i.typeId), runs)!)).not.toBeNull();
     }
     expect(rehangWalls(next.items, grown)).toEqual(next.items);
+  });
+
+  it('the hotel room, side walls full at every place: nothing hangs before a window the bigger room got (review 1146), what hung right stays, nothing is lost', () => {
+    let moved = 0;
+    for (const level of [1, 2] as const) for (const z of [0, 16, 32]) for (let shift = 0; shift < 48; shift += 4) {
+      const base = createNewPlayer(undefined, 0);
+      let s = applyChange({ ...base, player: { ...base.player, level: 30 } }, { reason: 'debug', gems: 90000 }, 1)!;
+      const id = s.player.hotelRoomId;
+      if (level === 2) s = upgradeRoom(s, id, 2)!;
+      const room = s.rooms.find((r) => r.id === id)!;
+      const t = getFurnitureType('wall_torch');
+      for (const run of wallRuns(room)) {
+        const side = run.side;
+        if (side === 'back') continue;
+        for (let at = run.from + shift; at < run.to; at += 4) {
+          if (!canHangOnSide(room, s.items, t, side, run.line, at, z)) continue;
+          s = { ...s, nextUid: s.nextUid + 1, items: [...s.items, { uid: s.nextUid, typeId: t.id, ownerId: s.player.id, roomId: id, facing: 'down', onItemUid: null, wallSide: side, z, ...sidePoint(side, run.line, at) } as FurnitureItem] };
+        }
+      }
+      const next = upgradeRoom(s, id, 5)!;
+      const grown = next.rooms.find((r) => r.id === id)!;
+      expect(next.items.map((i) => i.uid)).toEqual(s.items.map((i) => i.uid));
+      const legal = (i: FurnitureItem, others: readonly FurnitureItem[]): boolean => canHangOnSide(grown, others, t, i.wallSide!, i.wallSide === 'front' ? i.y : i.x, i.wallSide === 'front' ? i.x : i.y, i.z ?? 0);
+      for (const o of s.items.filter((i) => i.roomId === id && i.wallSide)) {
+        const i = next.items.find((x) => x.uid === o.uid)!;
+        if (i.roomId === id) expect(legal(i, next.items.filter((x) => x.uid !== i.uid)), `level ${level}: ${i.wallSide} ${i.x},${i.y} z ${i.z}`).toBe(true);
+        if (legal(o, [])) expect(i).toEqual(o);
+        else moved++;
+      }
+    }
+    expect(moved).toBeGreaterThan(0);
   });
 });
 

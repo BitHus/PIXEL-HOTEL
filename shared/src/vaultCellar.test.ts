@@ -1,8 +1,8 @@
 // THE BIG STAIR FOR EVERY CELLAR (SAVE 92 -> 93): nothing is lost, nothing is stuck, whatever stood in the old cellar.
 import { describe, expect, it } from 'vitest';
 import {
-  applyChange, buildNavGrid, buildWalkGrid, canPlace, CELLAR_LOAM_CELLS, cellarLoamCells, createNewPlayer, doorReachesMiddle, fillCask, footprintRect, freeCentre, FURNITURE_TYPES, getFurnitureType,
-  innDoorSpotRects, innTravel, plantProblem, reachableCells, readSave, rectInsideFloor, rectsOverlap, rehangWalls, roomBlockers, runOf, SAVE_VERSION, stairHides, toSaveText, upgradeRoom, vaultBlockers, walkBlockers, wallRuns, wallSpanOf,
+  applyChange, buildNavGrid, buildWalkGrid, canPlace, CELLAR_LOAM_CELLS, cellarLoamCells, canStandFree, createNewPlayer, doorReachesMiddle, fillCask, footprintRect, footprintSize, freeCentre, FURNITURE_TYPES, getFurnitureType,
+  innDoorSpotRects, innTravel, plantProblem, reachableCells, readSave, rectInsideFloor, rectsOverlap, rehangWalls, roomBlockers, runOf, SAVE_VERSION, softFoot, stairHides, toSaveText, upgradeRoom, vaultBlockers, walkBlockers, wallRuns, wallSpanOf,
   type FurnitureItem, type GameState, type Room,
 } from './index.ts';
 import { boughtCellar } from './testBoughtCellar.ts';
@@ -95,8 +95,7 @@ function check(old: GameState, next: GameState): number {
       expect(stairHides(room, i.wallSide ?? 'back', span.from, i.z ?? 0), name).toBe(false);
     } else if (t.placeFree) {
       const c = freeCentre(i, t);
-      const foot = { x: c.x - 1, y: c.y - 1, w: 2, h: 2 };
-      expect(rectInsideFloor(room, foot) && ![...shut, ...walkBlockers(room, next.items)].some((r) => rectsOverlap(foot, r)), name).toBe(true);
+      expect(canStandFree(room, next.items.filter((x) => x.uid !== i.uid), t, c) && !shut.some((r) => rectsOverlap(softFoot(c), r)), name).toBe(true);
     } else {
       const f = footprintRect(i, t);
       expect(rectInsideFloor(room, f) && !shut.some((r) => rectsOverlap(f, r)), name).toBe(true);
@@ -176,6 +175,72 @@ describe('SAVE 92 -> 93: an old cellar gets the big stair', () => {
     const up = upgradeRoom({ ...next, player: { ...next.player, level: 30 } }, cellar(next).id, 7)!;
     expect(up.items.find((i) => i.uid === left!.uid)).toEqual(left);
   });
+
+  it('a small thing on every pixel of the floor (64 full floors, 8 px apart): its whole foot is clear after the load, and only what must move moves', () => {
+    const lamp = FURNITURE_TYPES.find((t) => t.placeFree && !t.wall)!;
+    const base = bought(1);
+    const was = cellar(base);
+    const h = footprintSize(lamp, 'down').d / 2;
+    let tried = 0;
+    let codex = false;
+    for (let oy = 0; oy < 8; oy++) for (let ox = 0; ox < 8; ox++) {
+      let s = base;
+      const fresh: FurnitureItem[] = [];
+      for (let y = oy; y < was.h; y += 8) for (let x = ox; x < was.w; x += 8) {
+        if (canStandFree(was, base.items, lamp, { x, y })) fresh.push({ uid: s.nextUid + fresh.length, typeId: lamp.id, ownerId: 1, roomId: was.id, x, y: y + h, facing: 'down', onItemUid: null } as FurnitureItem);
+      }
+      s = { ...s, items: [...s.items, ...fresh], nextUid: s.nextUid + fresh.length };
+      const next = load(s);
+      const room = cellar(next);
+      const rest = next.items.filter((i) => i.typeId !== lamp.id);
+      const shut = [...vaultBlockers(room), ...innDoorSpotRects(room)];
+      const good = (c: { x: number; y: number }): boolean => canStandFree(room, rest, lamp, c) && !shut.some((r) => rectsOverlap(softFoot(c), r));
+      const bed = new Set(Object.keys(room.plants));
+      const after = new Map(next.items.map((i) => [i.uid, i]));
+      const cells = new Map<string, { x: number; y: number }[]>();
+      for (const o of fresh) {
+        const i = after.get(o.uid)!;
+        const from = { x: o.x, y: o.y - h };
+        tried++;
+        if (from.x === 100 && from.y === 240) codex = true;
+        // (With its middle exactly on the edge of a cask it may move off it; the floor right before the stair is cleared too.)
+        if (good(from) && from.x % U && from.y % U && !innDoorSpotRects(room).some((d) => rectsOverlap({ ...d, y: d.y + d.h, h: U }, { ...from, w: 1, h: 1 })) && !bed.has(`${Math.floor(from.x / U)},${Math.floor(from.y / U)}`)) { if (i.x !== o.x || i.y !== o.y || i.roomId !== o.roomId) throw new Error(`moved for nothing: ${from.x},${from.y}`); }
+        if (i.roomId === null) continue;
+        const c = { x: i.x, y: i.y - h };
+        if (!good(c)) throw new Error(`${from.x},${from.y} -> ${c.x},${c.y} may not stand there`);
+        const [cx, cy] = [Math.floor(c.x / 8), Math.floor(c.y / 8)];
+        for (let v = cy - 1; v <= cy + 1; v++) for (let u = cx - 1; u <= cx + 1; u++) for (const p of cells.get(`${u},${v}`) ?? []) if (Math.hypot(p.x - c.x, p.y - c.y) < 8) throw new Error(`too close: ${c.x},${c.y}`);
+        cells.set(`${cx},${cy}`, [...(cells.get(`${cx},${cy}`) ?? []), c]);
+      }
+    }
+    expect(codex).toBe(true); // the lamp of review 1146
+    expect(tried).toBeGreaterThan(150_000);
+  }, 120_000);
+
+  it('every size of furniture and rug, on every cell the rules allow: the whole piece is clear after the load', () => {
+    const base = bought(1);
+    const was = cellar(base);
+    const sizes = new Map<string, [typeof FLOOR[number], FurnitureItem['facing']]>();
+    for (const t of FLOOR) if (!t.placeFree) for (const f of t.facings) { const z = footprintSize(t, f); sizes.set(`${t.blocks} ${z.w}x${z.d}`, [t, f]); }
+    expect(sizes.size).toBeGreaterThan(5);
+    let tried = 0;
+    for (const [t, facing] of sizes.values()) {
+      const z = footprintSize(t, facing);
+      for (let y = z.d; y <= was.h; y += U) for (let x = z.w / 2; x <= was.w; x += U) {
+        if (!canPlace(was, base.items, t, x, y, facing)) continue;
+        const s = add(base, t.id, x, y, { facing });
+        const next = load(s);
+        const i = next.items.at(-1)!;
+        const f = footprintRect(i);
+        tried++;
+        const room = cellar(next);
+        const others = next.items.filter((o) => o.uid !== i.uid && o.roomId === room.id).map((o) => footprintRect(o));
+        const wrong = i.roomId !== was.id || !rectInsideFloor(room, f) || [...vaultBlockers(room), ...innDoorSpotRects(room), ...(t.blocks ? others : [])].some((r) => rectsOverlap(f, r));
+        if (wrong) throw new Error(`${t.id} ${facing} ${x},${y} -> ${i.roomId} ${i.x},${i.y}`);
+      }
+    }
+    expect(tried).toBeGreaterThan(500);
+  }, 120_000);
 
   it('a drop under the stair lies before it', () => {
     const s = bought(1);

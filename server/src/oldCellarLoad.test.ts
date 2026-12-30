@@ -173,6 +173,26 @@ describe('SAVE 92 -> 93 within the server limit', () => {
     through(`made up ${name}`, put(n));
   }, 60_000);
 
+  // Review 1146: every piece at a place of its own, so no answer can be used twice.
+  it.each(['behind the stair', 'all over the walls', 'on the side walls', 'on the floor'])('made up: thousands of pieces %s, each at its own place', (where) => {
+    const s = start();
+    const room = cellar(s);
+    let seed = 7;
+    const rnd = (): number => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    const wall = where !== 'on the floor';
+    const types = FURNITURE_TYPES.filter((t) => !!t.wall === wall && (t.placeIn === 'both' || t.casks));
+    const put = (n: number): GameState => add(s, Array.from({ length: n }, (_, k) => {
+      const typeId = types[k % types.length]!.id;
+      const at = (max: number): number => Math.round(rnd() * max * 100) / 100;
+      if (where === 'on the side walls') return { typeId, roomId: room.id, x: k % 2 ? 0 : 480, y: at(384), facing: 'down' as const, wallSide: k % 2 ? 'left' as const : 'right' as const, z: at(40) };
+      return { typeId, roomId: room.id, x: at(where === 'behind the stair' ? 80 : 512), y: wall ? -at(40) : at(384), facing: 'down' as const };
+    }));
+    let n: number = SAVE_LIMITS.items - s.items.length;
+    while (textOf(put(n)).length > MAX_BYTES) n -= 250;
+    through(`made up ${where}`, put(n));
+    if (wall) through(`made up 6,000 ${where}`, put(6000));
+  }, 60_000);
+
   it('made up: as many old cellars as a save may hold, all full', () => {
     const s = start();
     const room = cellar(s);

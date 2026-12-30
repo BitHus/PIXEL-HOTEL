@@ -118,7 +118,7 @@ export function upgradeRoom(state: GameState, roomId: number, at: number): GameS
   const map = grown.annexAbove === true ? annexUpgradeMap(room, grown) : null;
   const moved = grown.annexAbove === true ? (map ? remapRoomContents(paid, room, grown, map) : paid) : shiftAnnexContents(paid, room, grown);
   // What hung on a side or front wall that moved goes to the new wall (it stayed behind in the room before 24 Dec).
-  const hung = rehangWalls(moved.items, grown);
+  const hung = rehangWalls(moved.items, grown, true);
   // The new door zone must be free: what stands there goes back.
   const zone = doorZoneRect(grown);
   let items = hung;

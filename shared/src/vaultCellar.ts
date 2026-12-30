@@ -121,7 +121,7 @@ function tidyFloor(all: readonly FurnitureItem[], old: Room, room: Room, bed: re
     else if (!t.blocks) rugs.push(item);
     else {
       const r = footprintRect(item, t);
-      pieces.push({ item, w: Math.round(r.w / U), d: Math.round(r.h / U), at: [Math.floor(r.x / U), Math.floor(r.y / U)], cask: t.casks === true, touchable: around(cellsOf(r)).some((i) => wasOpen[i]) });
+      pieces.push({ item, w: Math.ceil((r.x + r.w) / U) - Math.floor(r.x / U), d: Math.ceil((r.y + r.h) / U) - Math.floor(r.y / U), at: [Math.floor(r.x / U), Math.floor(r.y / U)], cask: t.casks === true, touchable: around(cellsOf(r)).some((i) => wasOpen[i]) });
     }
   }
   const under = (p: Piece, at = p.at!): number[] => {
@@ -139,6 +139,8 @@ function tidyFloor(all: readonly FurnitureItem[], old: Room, room: Room, bed: re
     if (!p.at) return;
     for (const i of under(p)) { occ[i]!--; solid[i]!.delete(p); }
     p.at = null;
+    const size = footprintSize(getFurnitureType(p.item.typeId), p.item.facing); // (one from before the grid may have lain over more cells)
+    [p.w, p.d] = [Math.round(size.w / U), Math.round(size.d / U)];
     waiting.add(p);
     given.delete(p);
   };
@@ -295,11 +297,14 @@ function tidyFloor(all: readonly FurnitureItem[], old: Room, room: Room, bed: re
   const take = (c: Point): void => {
     for (const i of cellsOf({ x: c.x - G, y: c.y - G, w: 2 * G, h: 2 * G })) if (left[i]!.length) left[i] = left[i]!.filter((p) => Math.hypot(p.x - c.x, p.y - c.y) >= G);
   };
+  // The whole foot: off the stair, the pillars, the doorway, the door and where staff stand.
+  const noFoot = [...vault, ...spots, doorZoneRect(room), ...staff];
   const homeless: { s: FurnitureItem; c: Point }[] = [];
   for (const s of small) {
     const c = freeCentre(s, getFurnitureType(s.typeId));
     const i = Math.floor(c.y / U) * cols + Math.floor(c.x / U);
-    if (must[i] || occ[i]! > 0) homeless.push({ s, c });
+    const foot = softFoot(c);
+    if (must[i] || occ[i]! > 0 || !rectInsideFloor(room, foot) || noFoot.some((r) => rectsOverlap(foot, r))) homeless.push({ s, c });
     else take(c);
   }
   let spare = homeless.length > 0;
