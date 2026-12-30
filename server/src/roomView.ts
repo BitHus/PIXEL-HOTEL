@@ -116,7 +116,7 @@ export function buildRoomView(state: GameState, roomId: number, savedAt: number)
       const cm = Math.max(num(best?.cm), num(state.player.biggest?.[id])); // an old save kept only the length
       if (cm > 0) item.rec = { cm, g: cm === num(best?.cm) ? Math.max(0, num(best?.g)) : 0 };
     }
-    const fish = kind === 'tank' ? swim.get(i.uid) : undefined;
+    const fish = kind === 'tank' ? (swim.get(i.uid) ?? []) : undefined;
     if (fish) item.swim = fish.map((f) => ({ id: f.id, cm: num(f.cm) }));
     items.push(item);
   }

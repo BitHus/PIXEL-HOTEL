@@ -5,7 +5,7 @@ import { request } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createNewPlayer, toSaveText, type GameState } from '@pixel-hotel/shared';
+import { AQUARIUM_ROOM_FISH, createNewPlayer, toSaveText, viewSwim, type GameState } from '@pixel-hotel/shared';
 import { loadConfig } from './config.ts';
 import { openDb, type Db } from './db.ts';
 import { createApiServer } from './http.ts';
@@ -218,6 +218,18 @@ describe('the room view (pure, leak tests)', () => {
     expect(of(90_022).rec).toEqual({ cm: 18, g: 90 });
     expect(JSON.stringify(view)).not.toContain('987654');
     expect(strayKeys(view)).toEqual([]);
+  });
+  it('visitors see no fish in tanks beyond the room limit', () => {
+    const state = hostState();
+    const roomId = state.rooms.find((r) => r.kind === 'hotel')!.id;
+    const at = { ownerId: state.player.id, roomId, x: 96, y: 160, facing: 'down' as const, onItemUid: null };
+    for (let i = 0; i <= AQUARIUM_ROOM_FISH; i++) {
+      state.items.push({ ...at, uid: 91_000 + i, typeId: 'fish_tank' });
+    }
+    const view = buildRoomView(state, roomId, 5)!;
+    const last = view.items.find((i) => i.uid === 91_000 + AQUARIUM_ROOM_FISH)!;
+    expect(last.swim).toEqual([]);
+    expect(viewSwim(last)).toEqual([]);
   });
   it('SHOWCASES FOR VISITORS: a shelf shows its checked ids, a plaque its ONE record; no other fish record, no bag count', () => {
     const state = hostState();
