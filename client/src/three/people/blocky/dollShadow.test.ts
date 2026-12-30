@@ -15,6 +15,25 @@ const shadeOf = (c: Character): THREE.SkinnedMesh => bodyOf(c).userData.shade as
 const start = lookOf(MAKER_LOOK);
 
 describe('the light shadow of a doll', () => {
+  it('uses the disc only when the sun does not cast the doll shadow', () => {
+    const c = new Character(start, { x: 0, y: 0 }, 100);
+    const sun = new THREE.DirectionalLight();
+    sun.castShadow = true;
+    new THREE.Scene().add(c.root, sun);
+    const disc = c.root.getObjectByName('contactShadow')!;
+    c.update(0, 0);
+    expect(disc.visible).toBe(false);
+    sun.castShadow = false;
+    c.update(0, 1);
+    expect(disc.visible).toBe(true);
+    // Townsfolk can have their disc hidden by mergeDollShadows even on Low.
+    c.root.traverse((o) => { o.castShadow = false; });
+    disc.visible = false;
+    c.update(0, 2);
+    expect(disc.visible).toBe(false);
+    c.dispose();
+  });
+
   it('casts in the body\'s place: seen by the sun only, on the same bones, under half the triangles, the same size', () => {
     for (const look of [start, ...Object.values(OUTFITS)]) {
       const { geo, mats } = blockyFigureOf(look);

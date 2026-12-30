@@ -1,10 +1,9 @@
-// TM2 TOWN LOOK PASS (docs/PLAN-TOWN-MAP.md 5): which look every house facade of the town wears and which banner hangs on a lamp post.
-// Pure picks from the town data (stalls.json square.town.buildings) and the festival data (squareFestivals.json banner): no time, no rng.
+// TM2 TOWN LOOK PASS (docs/PLAN-TOWN-MAP.md 5): which look every house facade of the town wears.
+// Pure picks from the town data (stalls.json square.town.buildings): no time, no rng.
 // Looks only: nothing here sells, pays, stores or blocks. The 3D pieces are client/src/three/square/townHouses3d.ts and squareWorld3d.ts.
 import { roofHue, type RoofHue, type RoofPattern } from './config/roofs.ts';
 import type { PaletteName } from './palette.ts';
 import { TOWN, type TownBuilding } from './square.ts';
-import type { SquareFestival } from './squareFestival.ts';
 
 /** The three timber-frame fronts: 'frame' = posts and beams (the TM1 look), 'braced' = diagonal braces under a jettied upper floor,
  * 'stone' = a stone ground floor under close-set posts. */
@@ -169,22 +168,6 @@ function lookV2(b: TownBuilding, index: number, k: number, variant: FacadeVarian
 
 /** Every house's look, in the order of TOWN.buildings. */
 export const townFacades = (): FacadeLook[] => TOWN.buildings.map((b, i) => facadeLook(b, i));
-
-export interface LampBanner {
-  cloth: PaletteName;
-  band: PaletteName;
-}
-
-const PLAIN_CLOTH: readonly PaletteName[] = ['crimson', 'navy', 'forest'];
-
-/** The banner of ring-road lamp post `i` (in the order the square data lists them): the plain town cycles three cloths with a gold band;
- * a festival with banner data (squareFestivals.json) hangs its own cloths in turn. */
-export function lampBanner(festival: Pick<SquareFestival, 'banner'> | null, i: number): LampBanner {
-  const n = Math.abs(Math.trunc(i));
-  const fb = festival?.banner;
-  if (fb && fb.cloth.length > 0) return { cloth: fb.cloth[n % fb.cloth.length]!, band: fb.band };
-  return { cloth: PLAIN_CLOTH[n % PLAIN_CLOTH.length]!, band: 'gold' };
-}
 
 /** How much bigger the tavern's chimney smoke is than a house's (puff size; the plume also rises this much higher, at most 1.4x). */
 export const TAVERN_SMOKE_SCALE = 1.6;

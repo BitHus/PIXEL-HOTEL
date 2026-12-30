@@ -39,6 +39,12 @@ it('dismisses only the original put-away notice, leaving later messages and acti
     expect(box.hidden).toBe(false);
     toast.clear?.();
     expect(box.hidden).toBe(true);
+    const ribbon = {};
+    holdToasts(ribbon, true);
+    toast(notice);
+    toast.clear?.(notice);
+    holdToasts(ribbon, false);
+    expect(box.hidden).toBe(true);
   } finally {
     vi.unstubAllGlobals();
   }

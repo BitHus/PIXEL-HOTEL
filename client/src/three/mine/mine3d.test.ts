@@ -201,6 +201,19 @@ describe('M1 22 DEC: depth bands, the shown cave and the rock mass', () => {
     }
     for (const cell of hint) expect(shown.has(cell) || run.dig!.kinds[cell] === 'bedrock').toBe(false);
   });
+  it('keeps rock over undiscovered water until the water surface is drawn', () => {
+    const lake = VIEW_STEPS + 1;
+    const kinds = Array<string>(lake + 2).fill('');
+    kinds[lake] = 'bedrock';
+    const shore = { map: { cols: kinds.length, rows: 1 }, dig: { kinds, water: [lake] } } as unknown as DungeonRun;
+    const shown = new Set<number>();
+    const hints = viewCells(shore, 0, shown);
+    expect(shown.has(lake)).toBe(false);
+    expect(hints).not.toContain(lake);
+    expect(hints).toContain(lake + 1);
+    viewCells(shore, 1, shown);
+    expect(shown.has(lake)).toBe(true);
+  });
   it('rock never hides shown floor: low in front of it, a step higher per cell, full height away from it', () => {
     const g = { x: 0, z: 1 };
     const isCave = (_c: number, r: number): boolean => r === 0;

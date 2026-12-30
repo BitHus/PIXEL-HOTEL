@@ -19,7 +19,7 @@ import { landmarkCrown, TOWER_W } from './townLandmarks3d.ts';
 import { painted } from '../nature/paint3d.ts';
 import { gabledHood, post } from './buildingParts3d.ts';
 import { SAILS, shapedHouse } from './townShapes3d.ts';
-import { boxFaces, cone, disc, openBox, plate, poly, scallop, shell, tint, tube, wallLantern, type Tone } from './townPieces3d.ts';
+import { boxFaces, cone, disc, openBox, plate, poly, shell, tint, tube, wallLantern, type Tone } from './townPieces3d.ts';
 import { clothTone, roofPat, tileTone } from './roofTone.ts';
 import { pillow } from './snowCap3d.ts';
 import { chimney, chimneyLocal, dormer, littleSnow, plasterOf, roof, WALL_GAP, type HouseDims } from './townRoofs3d.ts';
@@ -331,11 +331,6 @@ function tavernFront(p: THREE.Object3D, w: number, wallH: number, front: number)
   openBox(p, 1.2, 0.04, 0.26, 'sand', 0, 0.05, front + 0.13);
   // Lanterns either side of the door (the cages; the light: tavernGlass below).
   for (const s of [-1, 1]) wallLantern(p, s * DOOR_LAMP.x, DOOR_LAMP.y, front, false);
-  // 21 Dec BRAND (one tavern front through the chain): the ONE crimson banner beside the door, as on the title, the land and the map.
-  // 24 DEC: on a rod, its foot cut to a point (a flat red plate read as a second door).
-  openBox(p, 0.5, 0.05, 0.08, 'walnut', 1.5, 1.2, front + 0.09);
-  scallop(p, 'crimson', 1.3, 1.2, 1.7, 1.2, front + 0.1, 0.6, 0.82, 1);
-  plate(p, 0.14, 0.14, 'gold', 1.5, 0.78, front + 0.106).rotation.z = Math.PI / 4;
   // The big lantern on a chain under an iron arm with a brace, out of the left corner.
   const B = TAVERN_LAMP;
   const [lampTop, armY, lz] = [B.y + B.h, B.y + B.h + 0.36, front + B.out];

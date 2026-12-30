@@ -1,8 +1,8 @@
 // HOUSE LOOK v2 LANDMARKS (owner 4 Dec: 'a few taller landmark buildings: town hall / bell tower / guild house'): the crowns that make
 // three houses of the town stand out over the roofs (shared townLook.ts TOWN_LANDMARKS picks them by name). Built in the house's own frame
-// (+z = its front) on top of the normal house: the TOWN HALL gets a clock in its street gable, a bell turret on its ridge and a banner;
+// (+z = its front) on top of the normal house: the TOWN HALL gets a clock in its street gable and a bell turret on its ridge;
 // the BELL TOWER a stone tower rising through the back of its roof with an open belfry and a spire; the GUILD HOUSE a cross gable over
-// its front with two long banners. Everything stays under 7 high (the fade and the camera). Cheap pieces only
+// its front. Everything stays under 7 high (the fade and the camera). Cheap pieces only
 // (townPieces3d.ts), baked with the house's block. Original code-built art, Endesga palette names only. No rules here.
 import * as THREE from 'three';
 import type { FacadeLook } from '@pixel-hotel/shared';
@@ -36,15 +36,8 @@ function belfry(p: THREE.Object3D, x: number, z: number, w: number, y0: number, 
   cone(p, 0.06, fin, 'gold', x, y1 + 0.09 + sh - 0.02, z);
 }
 
-/** A long hanging banner on the plane z: a rod, the cloth, a gold hem (owner: no emblem). (x, top) = its rod's middle. */
-function banner(p: THREE.Object3D, x: number, top: number, z: number, w: number, h: number, cloth: Tone, timber: Tone): void {
-  plate(p, w + 0.14, 0.05, timber, x, top - 0.02, z + 0.02);
-  plate(p, w, h, cloth, x, top - h, z + 0.012);
-  plate(p, w, 0.07, 'gold', x, top - h + 0.1, z + 0.016);
-}
-
-/** The TOWN HALL: a clock in the street gable (or the top floor), a bell turret on the ridge, a banner between the top windows. */
-function hall(p: THREE.Object3D, h: HouseDims, look: FacadeLook, snow: boolean): void {
+/** The TOWN HALL: a clock in the street gable (or the top floor), a bell turret on the ridge. */
+function hall(p: THREE.Object3D, h: HouseDims, snow: boolean): void {
   const zf = h.D / 2 + h.jut + 0.03;
   const cy = h.ridge === 'z' ? h.wallH + h.rise * 0.45 : h.wallH - 0.5;
   disc(p, 0.36, 'gold', 0, cy, zf, 8);
@@ -54,7 +47,6 @@ function hall(p: THREE.Object3D, h: HouseDims, look: FacadeLook, snow: boolean):
   const tz = h.jut / 2;
   belfry(p, 0, tz, 0.66, h.ridgeY - 0.2, Math.min(h.ridgeY + 0.75, CROWN_TOP - 1.0), tileTone('slate'), snow);
   plate(p, 0.3, 0.1, 'gold', 0, CROWN_TOP - 0.24, tz, 'x+');
-  banner(p, 0, h.wallH - 0.14, zf, 0.4, 0.86, 'crimson', look.timber);
 }
 
 /** The BELL TOWER's side and where it stands in the house frame: on the front's left corner, a little proud of the facade, so its whole
@@ -76,7 +68,7 @@ function tower(p: THREE.Object3D, h: HouseDims, snow: boolean): void {
   plate(p, 0.5, 0.86, 'walnut', x, 0, zf + 0.002);
 }
 
-/** The GUILD HOUSE: a cross gable over the middle of the front with a window, two long banners down the top floor. */
+/** The GUILD HOUSE: a cross gable over the middle of the front with a window. */
 function guild(p: THREE.Object3D, h: HouseDims, look: FacadeLook, snow: boolean): void {
   const zf = h.D / 2 + h.jut + 0.02;
   const gw = 1.9;
@@ -97,12 +89,11 @@ function guild(p: THREE.Object3D, h: HouseDims, look: FacadeLook, snow: boolean)
   cone(p, 0.08, 0.42, 'gold', 0, peak + 0.06, zf + 0.06);
   plate(p, 0.5, 0.4, look.timber, 0, y0 + 0.06, zf + 0.006);
   plate(p, 0.4, 0.32, 'navy', 0, y0 + 0.1, zf + 0.012);
-  for (const s of [-1, 1]) banner(p, s * (h.W / 2 - 0.3), h.wallH - 0.18, zf + 0.04, 0.28, 1.6, 'crimson', look.timber);
 }
 
 /** The crown of a landmark house (nothing for an ordinary house). */
 export function landmarkCrown(p: THREE.Object3D, h: HouseDims, look: FacadeLook, snow: boolean): void {
-  if (look.landmark === 'hall') hall(p, h, look, snow);
+  if (look.landmark === 'hall') hall(p, h, snow);
   else if (look.landmark === 'tower') tower(p, h, snow);
   else if (look.landmark === 'guild') guild(p, h, look, snow);
 }

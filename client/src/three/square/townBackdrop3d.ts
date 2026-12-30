@@ -187,7 +187,7 @@ function sideTemplate(side: BackdropSide, w: number, h: number, exits: readonly 
   if (castle) {
     // DB-7 (tester 14 Dec B: "flat grey slabs behind the wall read as unfinished"): the inner yard is a LAWN with flagstone paths (the
     // middle path from the north gate to the keep gate, a cross path), the halls are warm stone with windows, doors and red-plum roofs,
-    // the curtain wall has merlons, a gate and banners, a few round trees stand on the grass. Cheap: quads and plain boxes (no rounding).
+    // the curtain wall has merlons and a gate, a few round trees stand on the grass. Cheap: quads and plain boxes (no rounding).
     const mid = (castle.x0 + castle.x1) / 2;
     castleGround(t, castle.x0, castle.x1, castle.deep, mid, snow);
     for (let v = 8.9, n = 0; v < castle.deep - 0.8; v += 1.5, n++)
@@ -199,10 +199,9 @@ function sideTemplate(side: BackdropSide, w: number, h: number, exits: readonly 
         painted(poly(t, tint((n + (s > 0 ? 1 : 0)) % 2 ? 'steel' : 'silver', 0.18, snow), [[x - c(0, a), 0.03, f - c(1, b)], [x + c(2, a), 0.03, f - c(3, b)], [x + c(1, a), 0.03, f + c(2, b)], [x - c(3, a), 0.03, f + c(0, b)]], [0, 1, 0]), 'stone');
       }
     const z = -1.3 - castle.deep;
-    // The wall itself and its round towers belong to the castle's file (castleModel3d.ts); here its gate at the end of the path, a banner either side.
+    // The wall itself and its round towers belong to the castle's file (castleModel3d.ts); here its gate at the end of the path.
     plate(t, 2.6, 2, tint('ink', 0.1, snow), mid, 0, z + 0.46);
     painted(plate(t, 2.2, 1.7, tint('walnut', 0.1, snow), mid, 0, z + 0.52), 'planks');
-    for (const s of [-1, 1]) plate(t, 0.7, 1.4, tint('crimson', 0.1, snow), mid + s * 2.4, 1.1, z + 0.5);
     for (const x of [castle.x0, castle.x1]) painted(boxFaces(t, 0.9, 2.2, castle.deep, tint('steel', 0.08, snow), x, 0, -1.3 - castle.deep / 2, [0, 1, 2]), 'stone');
     // The halls are the town's own houses (timber frame, roof edge, snow cap), 25 Dec: they stood there as bare boxes with a door.
     const halls: [number, number, number, number][] = [[6, 9, 7, 3], [15, 11, 5, 3], [w - 7, 9, 7, 3], [w - 16, 11, 5, 3], [3, 4, 4, 3], [w - 3, 4, 4, 3]];
