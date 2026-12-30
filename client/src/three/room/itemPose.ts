@@ -1,7 +1,7 @@
 // Where a placed item stands in 3D (pure, no three.js): floor items on their footprint centre, items on a surface on top of it,
 // WALL items on the back wall they hang on (docs/PLAN-3D-BUILD.md risk 2: the saved data stays; the 2D wall band height becomes height
 // on the wall, 1 band px = 1 world px up from the floor). Also the reverse: a point on a back wall -> the 2D ghost centre for planGhost.
-import { footprintRect, wallBands, WALL_BAND, type FurnitureItem, type FurnitureType, type Point, type Rect, type Room, type WallSide } from '@pixel-hotel/shared';
+import { footprintRect, VAULT_ARCHES, wallBands, WALL_BAND, type FurnitureItem, type FurnitureType, type Point, type Rect, type Room, type WallSide } from '@pixel-hotel/shared';
 
 /** World px per unit (one build cell), as kit.ts U. */
 const U = 32;
@@ -31,6 +31,18 @@ export function bandOf(room: Room, p: Point): Rect | null {
   return best;
 }
 
+/** The open arches of the big cellar (art-src/blender/build_cellar.py ARCHES, SPRING, DEEP, rise): half as wide, straight up to, then an arch this much higher, this deep. */
+const NICHE = { half: 1.15, spring: 1.5, rise: 1.035 };
+export const NICHE_DEEP = 0.5;
+/** SAVE 93: a piece on the back wall of the big cellar that fits inside an arch hangs on the niche's own back wall, not in the air before it. */
+function inNiche(room: Room, x: number, w: number, top: number): boolean {
+  if (room.kind !== 'cellar' || room.planV !== 4) return false;
+  return VAULT_ARCHES.some((mid) => {
+    const out = Math.abs(x - mid) + w / 2;
+    return out <= NICHE.half && top <= NICHE.spring + NICHE.rise * Math.sqrt(1 - (out / NICHE.half) ** 2);
+  });
+}
+
 /**
  * The 3D position of an item's model (models are centred on their footprint, floor at y = 0; wall models have their back at z = -d/2).
  * `surfaceY` = the top of the surface it stands on (units), or null on the floor.
@@ -47,7 +59,7 @@ export function itemPose3d(room: Room, item: Pick<FurnitureItem, 'x' | 'y' | 'fa
   if (type.wall) {
     const band = bandOf(room, item);
     const foot = band ? band.y + band.h : item.y;
-    return { x: item.x / U, y: Math.max(0, foot - item.y) / U, z: foot / U + WALL_FACE + type.d / U / 2 };
+    return { x: item.x / U, y: Math.max(0, foot - item.y) / U, z: foot / U + WALL_FACE + type.d / U / 2 - (inNiche(room, item.x / U, type.w / U, Math.max(0, foot - item.y) / U + Math.min(type.height, WALL_BAND) / U) ? NICHE_DEEP : 0) };
   }
   const r = footprintRect(item, type);
   return { x: (r.x + r.w / 2) / U, y: surfaceY ?? 0, z: (r.y + r.h / 2) / U };

@@ -50,9 +50,10 @@ const KNOWN_IDS_AT: Record<number, string> = {
   90: '1010:c64d4f63', // + THE AQUARIUMS: 4 furniture types (fish_bowl, porthole_tank, column_tank, long_tank)
   91: '1052:329ec11d', // + YOUR OWN FISH + WALL TROPHIES: 42 furniture types (bigcatch_<fish>), one per fish, with the twelve new fish (bag items); fish in an aquarium (FurnitureItem.shown)
   92: '1052:329ec11d', // THE BIG TAVERN: a shape bump (the room shape tavern_hall, the 16 x 12 cellar, Room.worn), no new repair ids
+  93: '1052:329ec11d', // THE BIG STAIR FOR EVERY CELLAR: an old cellar gets Room.planV 4, no new repair ids
 };
 /** Bumps for a changed GameState shape only: these repeat the id list of the version before them. */
-const SHAPE_ONLY = [70, 72, 74, 76, 77, 79, 81, 87, 88, 89, 92];
+const SHAPE_ONLY = [70, 72, 74, 76, 77, 79, 81, 87, 88, 89, 92, 93];
 
 describe('old client guard', () => {
   it('SAVE 90 -> 91 -> 92 in one load: the fish trophy, the bigger tavern, and the bought cellar with its 300 gems back; again = nothing more', () => {

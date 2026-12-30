@@ -54,7 +54,8 @@ export const SAVE_LIMITS = {
 } as const;
 /** The first version an upload may have: cloud saves began with it (17 Nov), so no client ever sent an older one. */
 export const SAVE_VERSION_MIN = 32;
-/** From this version on no migration puts furniture somewhere else (76 -> 77, the big cellar, was the last). */
+/** From this version on no migration puts furniture somewhere else (76 -> 77, the big cellar, was the last), but for 92 -> 93: at most the pieces of one
+ *  cellar of 192 cells (vaultCellar.ts), and SAVE_READ_MAX_MS holds for all. */
 const SAVE_PLACED_VERSION = 77;
 
 /** D1: too much of something for an honest save. On the RAW file, before readSave. */

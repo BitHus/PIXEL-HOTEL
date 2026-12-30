@@ -1,12 +1,12 @@
 // 3D item poses: wall items hang on their back wall at the 2D band height, and the reverse mapping finds the same spot; the camera
 // turns to a view where the back walls show; the first view zoom fits a span into the free area.
 import { describe, expect, it } from 'vitest';
-import { FURNITURE_TYPES, getFurnitureType, wallBands, type FurnitureItem } from '@pixel-hotel/shared';
+import { createRoom, FURNITURE_TYPES, getFurnitureType, wallBands, type FurnitureItem, type Room } from '@pixel-hotel/shared';
 import { memoryStorage } from '../../api/saveStorage.ts';
 import { openGame3d } from '../core/boot.ts';
 import { backWallStep, frameZoom, ISO_VIEW_H, viewYaw } from '../core/isoCamera.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
-import { backWallsShow, bandOf, itemPose3d, wallCentreFromHit } from './itemPose.ts';
+import { backWallsShow, bandOf, itemPose3d, NICHE_DEEP, wallCentreFromHit } from './itemPose.ts';
 
 describe('3D item poses', () => {
   it('a wall item hangs on its band at the band height, and a wall hit maps back to the same centre', async () => {
@@ -22,6 +22,16 @@ describe('3D item poses', () => {
     const c = wallCentreFromHit(band, p.x, 1);
     expect(c.x).toBeCloseTo(item.x);
     expect(c.y).toBeCloseTo(band.y + band.h - 32);
+  });
+
+  it('big cellar: a piece that fits an open arch hangs on the back of the niche, a wide or high one on the wall', () => {
+    const vault = { ...createRoom(5, 'cellar', 1, 1), planV: 4 as const };
+    const torch = getFurnitureType('wall_torch');
+    const z = (x: number, y: number, room: Room = vault): number => itemPose3d(room, { x, y, facing: 'down' }, torch, null).z;
+    const onWall = z(6 * 32, -8);
+    expect(z(7.5 * 32, -8)).toBeCloseTo(onWall - NICHE_DEEP);
+    expect(z(8.5 * 32, -8)).toBeCloseTo(onWall); // partly on the pier
+    expect(z(7.5 * 32, -8, createRoom(5, 'cellar', 1, 1))).toBeCloseTo(onWall);
   });
 
   it('floor items stand on their footprint centre, surface items on the surface', async () => {

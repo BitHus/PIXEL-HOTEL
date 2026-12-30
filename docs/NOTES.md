@@ -22130,3 +22130,8 @@ shared/src/dungeon/duos.ts `pairUp` is the LAST pass over a crypt floor (newRun 
 - clothingDye.ts recolours bag pictures by tint: the pictures have their own colours since 27 Dec, so palette matching did nothing.
 - A figure that may come in with others passes `soon` (Character, 5th argument): its body is built within the 4 ms a frame of figureQueue.ts.
 - Look.town = the lighter cut for crowds: square, inside guests (guestLook3d), lobby, hall. About 1200 triangles against 2500 in full (TOWN_DETAIL_TRIS, dropSmall). The own doll and other players keep the full cut (at most DETAIL_MAX_TRIS). Count a doll by its index: `position.count / 3` is wrong for doll E.
+
+## SAVE 93: THE BIG STAIR FOR EVERY CELLAR (30 Dec)
+- vaultCellar.ts raiseVaults (migration 92 -> 93): a cellar without planV 4 gets it. Casks find a spot first; what could be walked to stays so (cells and pieces); only without a spot to the bag. A cellar with Room.plan.rows keeps the old look.
+- room.ts stairHides: nothing hangs on the wall behind the stair. innDoorwayRects of that cellar is empty (its door spot lies in the room, not in a wall). CELLAR_LOAM_FRONT skips cells 7 and 8 (door zone).
+- See an old save in the game: e2e/tools/old-cellar-30dec.mjs <port> <out> <save.json>.

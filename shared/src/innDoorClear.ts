@@ -7,6 +7,7 @@ import type { GameState } from './gameState.ts';
 import { innDoorSpotRects, innDoorwayRects } from './innDoors.ts';
 import { applyChange } from './ledger.ts';
 import { rectsOverlap, type Room } from './room.ts';
+import type { Rect } from './types.ts';
 import { blocksOverlapping } from './blocks.ts';
 import { plantsOverlapping } from './farm.ts';
 
@@ -36,10 +37,16 @@ export function clearDoorSpots(state: GameState, roomId: number, at: number): Do
       moved += items.filter((x, k) => x.roomId !== before[k]!.roomId).length;
     }
   }
-  let next: GameState = { ...state, items };
+  const laid = clearLayers({ ...state, items }, room, spots, at);
+  return { state: laid.state, moved: moved + laid.moved };
+}
+
+/** The blocks and plants on these places of the room go back to the bag (a plant as its seed). Not possible = they stay: nothing is lost. */
+export function clearLayers(state: GameState, room: Room, spots: readonly Rect[], at: number): DoorSpotReturn {
+  let moved = 0;
+  let next = state;
   const blocks: Record<string, number> = {};
   const seeds: Record<string, number> = {};
-  let plantsGone = 0;
   const blockLayer = { ...room.blocks };
   const counted = new Set<string>();
   const plantLayer = { ...room.plants };
@@ -54,7 +61,6 @@ export function clearDoorSpots(state: GameState, roomId: number, at: number): Do
     for (const p of plantsOverlapping(room, spot)) {
       if (!plantLayer[`${p.c},${p.r}`]) continue;
       delete plantLayer[`${p.c},${p.r}`];
-      plantsGone++;
       seeds[p.seed] = (seeds[p.seed] ?? 0) + 1;
       if (p.with) seeds[p.with] = (seeds[p.with] ?? 0) + 1;
       moved++;
@@ -63,12 +69,12 @@ export function clearDoorSpots(state: GameState, roomId: number, at: number): Do
   const back = { ...blocks };
   for (const [k, n] of Object.entries(seeds)) back[k] = (back[k] ?? 0) + n;
   if (Object.keys(back).length > 0) {
-    const given = applyChange(next, { reason: 'door_spot', materials: back, notFound: back, note: `room ${roomId}: Inn door spots` }, at);
+    const given = applyChange(next, { reason: 'door_spot', materials: back, notFound: back, note: `room ${room.id}: Inn door spots` }, at);
     // The bag could not take them: leave blocks and plants where they are (nothing is lost).
-    if (!given) return { state: next, moved: moved - Object.values(blocks).reduce((a, n) => a + n, 0) - plantsGone };
+    if (!given) return { state, moved: 0 };
     next = given;
   }
   const changed: Room = { ...room, blocks: blockLayer, plants: plantLayer };
-  next = { ...next, rooms: next.rooms.map((r) => (r.id === roomId ? changed : r)) };
+  next = { ...next, rooms: next.rooms.map((r) => (r.id === room.id ? changed : r)) };
   return { state: next, moved };
 }

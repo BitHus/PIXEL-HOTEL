@@ -301,6 +301,7 @@ export * from './hoeRow.ts';
 export * from './workRooms.ts';
 export * from './cellarRooms.ts';
 export * from './bigCellar.ts';
+export * from './vaultCellar.ts';
 export * from './roomPlan.ts';
 export * from './wallMove.ts';
 export * from './hudIdle.ts';

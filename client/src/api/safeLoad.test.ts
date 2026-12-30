@@ -221,6 +221,17 @@ describe('SAFE LOAD: the start-error screen actions', () => {
   });
 });
 
+describe('SAVE 93: the update message', () => {
+  it('speaks of the stair only for a cellar that got one, and counts what is in the bag', () => {
+    const r = readSave(text(5));
+    if (!r.ok) throw new Error(r.problem);
+    const say = (stair: { bagged: number } | null): string => migratedNotice({ ...r, version: 92, stair });
+    expect(say(null)).not.toMatch(/stair/);
+    expect(say({ bagged: 0 })).toMatch(/big stone stair now\. What stood in its way moved aside\.$/);
+    expect(say({ bagged: 2 })).toBe('Your cellar has the big stone stair now. What stood in its way moved aside; 2 things are in your bag.');
+  });
+});
+
 describe('SAVE 92: the update message', () => {
   const say = (tavern: boolean, cellar: boolean, given: boolean): string => {
     const r = readSave(text(5));

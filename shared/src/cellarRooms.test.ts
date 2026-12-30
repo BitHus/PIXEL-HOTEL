@@ -151,10 +151,10 @@ describe('the cellar everybody has (SAVE 92, owner 30 Dec: at once and free)', (
     expect(new Set(state.items.map((i) => i.uid)).size).toBe(state.items.length);
     expect(new Set(state.rooms.map((r) => r.id)).size).toBe(old.rooms.length + 1);
   });
-  it('91 -> 92: a bought cellar stays as it is and whole, and its 300 gems come back once', () => {
+  it('91 -> 92: a bought cellar keeps all it has, stays whole (92 -> 93 gives it the big stair), and its 300 gems come back once', () => {
     const old = boughtCellar(rich(s), 5);
     const { state } = at91(old);
-    expect(state.rooms.filter((r) => r.kind === 'cellar')).toEqual([cellarOf(old)]);
+    expect(state.rooms.filter((r) => r.kind === 'cellar')).toEqual([{ ...cellarOf(old), planV: 4 }]);
     expect(state.items).toEqual(old.items);
     expect(state.player.wallet.gems).toBe(old.player.wallet.gems + 300);
     expect(state.ledger.filter((e) => e.note === CELLAR_REFUND_NOTE)).toMatchObject([{ reason: 'build', gemsDelta: 300 }]);

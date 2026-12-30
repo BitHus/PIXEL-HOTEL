@@ -50,7 +50,7 @@ function oldSave(level: Level): GameState {
 function load76(s: GameState): GameState {
   const file = JSON.parse(toSaveText(s, 5)) as { version: number };
   file.version = 76;
-  const r = readSave(JSON.stringify(file));
+  const r = readSave(JSON.stringify(file), 92); // these steps only; the big stair (92 -> 93) has its own tests (vaultCellar.test.ts)
   if (!r.ok) throw new Error(r.problem);
   expect(r.migrated).toBe(true);
   expect(r.dropped).toBe(0);

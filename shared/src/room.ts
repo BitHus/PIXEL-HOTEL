@@ -317,6 +317,13 @@ export function vaultBlockers(room: Pick<Room, 'kind' | 'planV'>): Rect[] {
 /** [column, row, columns, rows]: the stair, the left and the right pillar. */
 const VAULT_CELLS = [[0, 0, 3, 7], [5, 3, 1, 1], [12, 3, 1, 1]] as const;
 
+/** SAVE 93: true where the big stair stands before the wall: a piece hung there would be inside the stone (px along the wall; `lift` = its foot above the floor). */
+export function stairHides(room: Pick<Room, 'kind' | 'planV'>, side: 'back' | 'left' | 'right' | 'front', from: number, lift: number): boolean {
+  if (room.kind !== 'cellar' || room.planV !== 4) return false;
+  if (side === 'back') return from < 2.7 * BUILD_CELL; // the landing is as high as the wall band
+  return side === 'left' && lift < 2.16 * BUILD_CELL * Math.min(1, (6.9 - from / BUILD_CELL) / 5.3); // build_cellar.py: STAIR_L, LAND_Z, LAND_H
+}
+
 /** The mushroom bed of this cellar: along the left wall, or (planV 4: the stair stands there) along the front. */
 export const loamOf = (room: Pick<Room, 'level' | 'planV'>): readonly (readonly [number, number])[] => (room.planV === 4 ? CELLAR_LOAM_FRONT : CELLAR_LOAM_CELLS)[room.level - 1] ?? [];
 

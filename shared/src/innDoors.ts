@@ -114,6 +114,7 @@ export const DOOR_SPRITE_CLEARANCE_PX = 16;
  * gets DOOR_SPRITE_CLEARANCE_PX more on each side; items already placed there stay valid (innDoorClear uses the plain rects).
  */
 export function innDoorwayRects(room: DoorRoom, clearance = false): Rect[] {
+  if (room.kind === 'cellar' && room.planV === 4) return []; // the big stair: its spot is no opening in a wall (room.ts stairHides keeps the walls behind it free)
   return innDoorSpots(room).map((d) =>
     clearance && innDoorHasSprite(d.id)
       ? d.side === 'west'

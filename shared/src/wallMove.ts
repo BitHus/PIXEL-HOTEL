@@ -2,7 +2,7 @@
 // the middle of the bigger room). Pure.
 import { canHangOnSide } from './freePlace.ts';
 import { canPlace, getFurnitureType, pickUpItem, snapToWallSpot } from './furniture.ts';
-import type { Room } from './room.ts';
+import { stairHides, wallBands, type Room } from './room.ts';
 import type { FurnitureItem } from './types.ts';
 import { runOf, sidePoint, wallRuns, wallSpanOf } from './wallFaces.ts';
 
@@ -15,7 +15,7 @@ export function rehangWalls(items: readonly FurnitureItem[], room: Room): Furnit
     const t = getFurnitureType(i.typeId);
     if (!t.wall) return false;
     const span = wallSpanOf(room, i, t, runs);
-    return !span || !runOf(runs, span);
+    return !span || !runOf(runs, span) || stairHides(room, i.wallSide ?? 'back', span.from, i.z ?? 0);
   });
   for (const it of lost.sort((a, b) => a.uid - b.uid)) {
     const t = getFurnitureType(it.typeId);
@@ -23,8 +23,14 @@ export function rehangWalls(items: readonly FurnitureItem[], room: Room): Furnit
     const side = it.wallSide;
     let spot: { x: number; y: number } | null = null;
     if (!side) {
-      const p = snapToWallSpot(room, t, it.x, it.y);
-      if (canPlace(room, rest, t, p.x, p.y, it.facing)) spot = p;
+      // Its own place along the wall first, then 8 px steps to both sides.
+      const xs = wallBands(room).flatMap((b) => Array.from({ length: Math.floor(b.w / 8) + 1 }, (_, k) => b.x + k * 8)).sort((a, b) => Math.abs(a - it.x) - Math.abs(b - it.x));
+      for (const x of [it.x, ...xs]) {
+        const p = snapToWallSpot(room, t, x, it.y);
+        if (!canPlace(room, rest, t, p.x, p.y, it.facing)) continue;
+        spot = p;
+        break;
+      }
     } else {
       const z = it.z ?? 0;
       const [line, along] = side === 'front' ? [it.y, it.x] : [it.x, it.y];

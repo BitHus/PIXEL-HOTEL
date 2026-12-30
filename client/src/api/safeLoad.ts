@@ -124,7 +124,11 @@ export function migratedNotice(r: Extract<LoadResult, { ok: true }>): string {
   const { tavern, cellar, given } = r.grew;
   const size = tavern && cellar ? ' Your tavern and cellar are bigger now.' : tavern ? ' Your tavern is bigger now.' : cellar ? ' Your cellar is bigger now.' : '';
   const bigger = `${size}${given ? ' You have a cellar now, free: the door is in your tavern.' : ''}${r.version < 92 && refund ? ` The cellar is free for everyone now: the ${refund.gemsDelta} gems you paid for yours are back.` : ''}`;
-  return `Your save was updated to the new version of the game.${extra}${farm}${kitchen}${closed}${bar}${doors}${rooms}${bigger}`;
+  // SAVE 93: the vault with the big stair for a cellar from before.
+  const bagged = r.stair?.bagged ?? 0;
+  const stair = r.stair ? ` Your cellar has the big stone stair now. What stood in its way moved aside${bagged > 0 ? `; ${bagged} ${bagged === 1 ? 'thing is' : 'things are'} in your bag` : ''}.` : '';
+  if (stair && r.version === 92) return stair.trim(); // the only news: short, so the note on a phone shows all of it
+  return `Your save was updated to the new version of the game.${extra}${farm}${kitchen}${closed}${bar}${doors}${rooms}${bigger}${stair}`;
 }
 
 // ---------- The way forward when the game cannot start (the 3D start-error screen) ----------

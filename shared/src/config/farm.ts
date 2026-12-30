@@ -128,8 +128,8 @@ export const CELLAR_LOAM_CELLS: readonly (readonly (readonly [number, number])[]
   [[0, 2], [0, 3], [0, 4], [0, 5], [0, 6], [0, 7]],
   [[0, 2], [0, 3], [0, 4], [0, 5], [0, 6], [0, 7], [1, 7], [2, 7]],
 ];
-/** SAVE 92: the same bed in a cellar with the big stair (planV 4): along the front wall. */
-export const CELLAR_LOAM_FRONT: readonly (readonly (readonly [number, number])[])[] = [4, 6, 8].map((n) => Array.from({ length: n }, (_, i) => [4 + i, 11] as const));
+/** SAVE 92: the same bed in a cellar with the big stair (planV 4): along the front wall. Not on cells 7 and 8: that is the room's door zone, no seed goes there (SAVE 93). */
+export const CELLAR_LOAM_FRONT: readonly (readonly (readonly [number, number])[])[] = [4, 6, 8].map((n) => [3, 4, 5, 6, 9, 10, 11, 12].slice(0, n).map((c) => [c, 11] as const));
 /** R21-CELLAR-1a: the first visit to a cellar plants these (one ripe, one young) and gives these spores, once per save (cellarSprouts.ts). */
 export const CELLAR_FIRST_SPORES = 3;
 
