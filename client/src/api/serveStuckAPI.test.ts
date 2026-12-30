@@ -1,6 +1,6 @@
 // AUDIT 27 DEC (tavern): serving never gets stuck. A full tray, a dish behind a drink, a tap right after a walk, a break at the taps, a moved chair.
 import { describe, expect, it } from 'vitest';
-import { applyChange, createNewPlayer, getFurnitureType, guestLook, OPENING_BEFORE_22DEC, POUR_FULL_MS, saveKey, seatKey, stashPieces, tapStands, tavernSeats, toSaveText, trayMaxFor, type Guest, type MaterialId, type TavernClientEvent } from '@pixel-hotel/shared';
+import { applyChange, createNewPlayer, getFurnitureType, giveBasicTools, guestLook, OPENING_BEFORE_22DEC, POUR_FULL_MS, saveKey, seatKey, stashPieces, tapStands, tavernSeats, toSaveText, trayMaxFor, type Guest, type MaterialId, type TavernClientEvent } from '@pixel-hotel/shared';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage } from './saveStorage.ts';
 
@@ -173,4 +173,25 @@ describe('chairs', () => {
     expect(r).not.toBeNull();
     expect(api.tavernWorld(api.state).seatsTaken).toEqual([{ uid: far.uid, index: r!.seat.index }]);
   });
+});
+
+// 30 DEC: the doll was still on its way to the taps when the run began: 'Hold to pour' then opened over the crypt, over Hit, Roll and Leave.
+describe('down into the crypt or the mine while an order is on its way', () => {
+  for (const place of ['crypt', 'mine'] as const) for (const when of ['walking', 'at the taps'] as const) {
+    it(`${place}, ${when}: the serving ends, the order stays open and no pour comes up in the run`, async () => {
+      const { api, count, run, queue } = await open(['root_ale']);
+      const s = giveBasicTools(applyChange(api.state, { reason: 'debug', gems: 400 }, 0)!, place === 'crypt' ? 'weapon' : 'pickaxe');
+      api.state = { ...s, player: { ...s.player, level: 5, xp: 100_000 } };
+      expect(await api.serveGuest(-1)).toBe(true);
+      if (when === 'at the taps') expect(run(() => count('pour_ready') === 1)).toBe(true);
+      const before = count('pour_ready');
+      expect(await (place === 'crypt' ? api.dungeonStart() : api.mineStart())).not.toBeNull();
+      expect(count('pour_cancel')).toBe(1);
+      expect(queue()).toEqual([]);
+      run(() => false, 60);
+      expect(count('pour_ready')).toBe(before);
+      expect(api.state.run).not.toBeNull();
+      expect(api.state.tavern.guests.find((g) => g.id === -1)?.order?.item).toBe('root_ale');
+    });
+  }
 });
