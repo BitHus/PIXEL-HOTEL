@@ -37,6 +37,9 @@ export function tankFish(records: Readonly<Record<string, FishRecord>> | undefin
   return out.slice(0, max);
 }
 
+/** Nothing caught yet: these swim (the fish a tank is made with). */
+export const FIRST_FISH: readonly TankFish[] = [22, 16].map((cm) => ({ id: 'pebble_perch', cm, rank: 'common', size: (cm - 12) / 14 }));
+
 /** Shares the fish out over the tanks of a room: `fits` = how many each tank holds, in a fixed order. Every tank gets one while there is room for `most` in all,
  *  then they fill up from the first. Each tank starts where the one before it stopped, so other tanks show other fish; a fish swims once in a tank. */
 export function shareFish(fish: readonly TankFish[], fits: readonly number[], most: number): TankFish[][] {
@@ -64,9 +67,12 @@ export function swimAt(i: number, n: number, tS: number, box: { hx: number; hy: 
   const ax = Math.sin(tS * w + ph);
   const az = Math.sin(tS * w * 1.7 + ph * 1.3);
   const ay = Math.sin(tS * w * 0.6 + ph * 2.1);
-  const dx = Math.cos(tS * w + ph) * w * box.hx;
+  // Four or more: each keeps to its own stretch of the tank, or they lie on one heap.
+  const roam = n > 3 ? 0.4 : 1;
+  const home = n > 3 ? (((i * 3) % n) / (n - 1)) * 2 - 1 : 0;
+  const dx = Math.cos(tS * w + ph) * w * box.hx * roam;
   const dz = Math.cos(tS * w * 1.7 + ph * 1.3) * w * 1.7 * box.hz * free;
-  return { x: ax * box.hx, y: box.cy + (ay * free + lane * (1 - free)) * box.hy, z: (az * free + deep * (1 - free)) * box.hz, yaw: Math.atan2(dz, -dx) };
+  return { x: (ax * roam + home * (1 - roam)) * box.hx, y: box.cy + (ay * free + lane * (1 - free)) * box.hy, z: (az * free + deep * (1 - free)) * box.hz, yaw: Math.atan2(dz, -dx) };
 }
 
 /** The near-record moment (K5): 'record' = above your old best (or the first of its kind), 'close' = within NEAR_RECORD_SHARE of it

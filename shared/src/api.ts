@@ -27,6 +27,8 @@ import type { Avatar, AvatarLook } from './avatar.ts';
 import type { Room } from './room.ts';
 import type { WorldType } from './worldType.ts';
 import type { ShowcaseView } from './showcase.ts';
+import type { FishSize } from './fishMarket.ts';
+import type { TrophyMoment } from './fishing.ts';
 import type { GiftItem, GiftOut } from './types.ts';
 import type { SideWall, SnapMode } from './freePlace.ts';
 import type { NightCard, NightRefusal } from './tavernNight.ts';
@@ -410,7 +412,7 @@ export interface CastPlan {
 /** The fishing session after a call, and what it caught when it ended with a catch. */
 export interface FishUpdate {
   session: FishSession;
-  caught: { id: string; rank: Rank; cm: number | null; record: boolean; /** FISH RECORDS: 'first' = the first of its species, 'record' = a new best (record is true for both). */ recordKind?: 'first' | 'record'; /** WG5: caught in a MADE realm body (your own pond): the card says 'caught at home'. */ home?: boolean } | null;
+  caught: { id: string; rank: Rank; cm: number | null; record: boolean; /** FISH RECORDS: 'first' = the first of its species, 'record' = a new best (record is true for both). */ recordKind?: 'first' | 'record'; /** WG5: caught in a MADE realm body (your own pond): the card says 'caught at home'. */ home?: boolean; /** THE WALL TROPHY (fishTrophy.ts): nearly its full length; `won` = its trophy is in the bag now. */ trophy?: TrophyMoment } | null;
   /** What the catch put in the bag: the fish or the fished-up thing (empty without a catch; step BG3). */
   gains: GainList;
   /** WG8b: a record from your own pond earned its renown one-off. */
@@ -554,8 +556,9 @@ export interface GameAPI extends RealmGameAPI {
   giftReceive(id: number, item: GiftItem): Promise<'added' | 'had' | 'not_saved' | 'unknown'>;
   /** C5 SHOWCASE: what a placed showcase piece (curio shelf, best-catch plaque) shows and may show. Null = not a placed showcase piece. */
   getShowcase(uid: number): Promise<ShowcaseView | null>;
-  /** C5: puts a bag thing (shelf; ONE moves out of the bag, ledger display) or a recorded fish species (plaque) on a slot, or takes it off with null. Null = refused. */
-  setShown(uid: number, slot: number, id: string | null): Promise<{ view: ShowcaseView; items: FurnitureItem[] } | null>;
+  /** C5: puts a bag thing (shelf; ONE moves out of the bag, ledger display) or a recorded fish species (plaque) on a slot, or takes it off with null. Null = refused.
+   *  An aquarium takes ONE fish of the asked `size` (missing = medium) out of the bag into an empty slot. */
+  setShown(uid: number, slot: number, id: string | null, size?: FishSize): Promise<{ view: ShowcaseView; items: FurnitureItem[] } | null>;
   /** Paints the floor cells of a rectangle of cells (corners inclusive) with an unlocked floor style (free; step BG1). */
   paintFloor(roomId: number, from: { c: number; r: number }, to: { c: number; r: number }, id: string): Promise<Room | null>;
   /**

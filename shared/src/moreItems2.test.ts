@@ -60,7 +60,7 @@ describe('MI-12 New Waters (8 fish + 4 flotsam)', () => {
     }
     // The first midday fish: hours 9 to 17 had none before.
     expect(getCatchType('sunspot_bream').when).toEqual({ hours: [11, 15] });
-    expect(CATCH_TYPES.filter((c) => c.rank === 'legendary' && c.kind === 'fish').map((c) => c.id)).toEqual(['old_king_barbel', 'northlight_char']);
+    expect(CATCH_TYPES.filter((c) => c.rank === 'legendary' && c.kind === 'fish').map((c) => c.id)).toEqual(['old_king_barbel', 'northlight_char', 'cask_carp', 'big_tipper', 'rainbow_wrasse', 'nightsky_betta']);
   });
 
   it('4 flotsam things in the base table (weight 1 like every thing), values inside today\'s thing bands; the message bottle carries its line', () => {

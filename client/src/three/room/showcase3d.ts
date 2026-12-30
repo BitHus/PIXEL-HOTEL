@@ -2,18 +2,21 @@
 // The room's furniture is one merged batch (roomView.ts), so the things live in their own small group per piece that follows the
 // piece's model (its world matrix and its visibility: a cut-away wall hides its plaque too). No rules here: the shelf ids come with the
 // items (FurnitureItem.shown), the plaque's live record comes from GameAPI.getShowcase (shared/src/showcase.ts).
-// - shelf: each thing = its bag icon (the baked charm picture) standing upright on a small walnut foot, in its cubby;
+// - shelf: each thing = its bag icon (the baked charm picture) standing upright on a small walnut foot, in its cubby; a fish is the fish itself
+//   (30 Dec, owner: no flat fish), on two pegs;
 // - plaque: the fish = the SAME model as the held-up catch (mountedFish.ts), as long as the record says, and the record ("45 cm, 1.5 kg") on the brass plate.
 // - jar (29 Dec): the insect itself, the mine's own model (mine/bugModels.ts);
 // - plinth (RB4): the jewel = a small cube in the block's OWN look (blocks3d lookMaterials, the gem cut), floating and turning slowly.
 import * as THREE from 'three';
-import { isBugId, isMaterialId, showKindOf, type FurnitureItem, type GameAPI, type PlaqueView } from '@pixel-hotel/shared';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { FISH_TYPES, getFurnitureType, isBugId, isMaterialId, showKindOf, type FurnitureItem, type GameAPI, type PlaqueView } from '@pixel-hotel/shared';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
 import { blockLook } from '../blocks/blockLooks.ts';
 import { lookMaterials } from '../blocks/blocks3d.ts';
 import { reducedMotion } from '../kit.ts';
-import { PLAQUE_TEXT_SPOT, SHOWCASE_SPOTS } from '../models/showcase.ts';
+import { PLAQUE_TEXT_SPOT, SHOWCASE_SPOTS, TROPHY_BIG_K } from '../models/showcase.ts';
 import { fishLate, fishSoon, onFishIn } from '../fx/fishModels3d.ts';
+import { buildFish3d } from '../game/catchShow3d.ts';
 import { mountedFish } from './mountedFish.ts';
 import { bugModel, type BugModel } from '../mine/bugModels.ts';
 import type { RoomView3d } from './roomView.ts';
@@ -73,11 +76,39 @@ function plateText(line: string): THREE.Mesh {
   return mesh;
 }
 
+const isFish = (id: string | null | undefined): id is string => FISH_TYPES.some((f) => f.id === id);
+/** A fish in a cubby, a flank to the room, nose a little to the viewer. A deep fish (angelfish, puffer) is held to the cubby's height. */
+const SHELF_FISH = { long: 0.42, tall: 0.36, up: 0.05, peg: 0.09 } as const;
+const PEG = new THREE.CylinderGeometry(0.012, 0.016, 1, 6).translate(0, 0.5, 0);
+function shelfFish(id: string): THREE.Group {
+  const g = new THREE.Group();
+  const fish = buildFish3d(id, FISH_TYPES.find((f) => f.id === id)!.icon.colors);
+  for (const o of fish.children) o.rotation.z = 0;
+  const box = new THREE.Box3().setFromObject(fish, true);
+  const size = box.getSize(new THREE.Vector3());
+  const mid = box.getCenter(new THREE.Vector3());
+  const k = Math.min(SHELF_FISH.long / size.x, SHELF_FISH.tall / size.y);
+  fish.scale.setScalar(k);
+  fish.position.set(-mid.x * k, SHELF_FISH.up - box.min.y * k, -mid.z * k);
+  g.add(fish);
+  const pegs = new THREE.Mesh(mergeGeometries([-1, 1].map((s) => PEG.clone().scale(1, SHELF_FISH.up + (size.y * k) / 2, 1).translate(s * SHELF_FISH.peg, 0, 0)))!, FOOT_MAT);
+  pegs.userData.ownShape = true;
+  g.add(pegs);
+  g.rotation.y = 0.18;
+  return g;
+}
+
 function shelfThings(item: FurnitureItem): THREE.Group {
   const g = new THREE.Group();
   const spots = SHOWCASE_SPOTS[item.typeId] ?? [];
   (item.shown?.ids ?? []).forEach((id, i) => {
     const at = spots[i];
+    if (at && isFish(id)) {
+      const f = shelfFish(id);
+      f.position.set(at.x, at.y, at.z);
+      g.add(f);
+      return;
+    }
     const m = id && at ? iconMat(id) : null;
     if (!m || !at) return;
     const foot = new THREE.Mesh(FOOT, FOOT_MAT);
@@ -89,9 +120,13 @@ function shelfThings(item: FurnitureItem): THREE.Group {
   return g;
 }
 
-function plaqueThings(v: PlaqueView | null): THREE.Group {
+/** `k` = the board's size (a wall trophy of a long kind hangs on a bigger one). */
+function plaqueThings(v: PlaqueView | null, k = 1): THREE.Group {
   const g = new THREE.Group();
-  if (v) g.add(mountedFish(v.id, v.cm), plateText(v.line));
+  const on = new THREE.Group();
+  on.scale.setScalar(k);
+  if (v) on.add(mountedFish(v.id, v.cm), plateText(v.line));
+  g.add(on);
   return g;
 }
 
@@ -162,7 +197,7 @@ export function setupShowcase3d(h: { scene: THREE.Scene; view: RoomView3d; api: 
   let lift: { uid: number; start?: number } | null = null;
   let gen = 0;
   /** The fish on show that are still a stand-in, by piece; and when to ask again. */
-  const standIns = new Map<number, string>();
+  const standIns = new Map<number, readonly string[]>();
   let askAt = Infinity;
 
   // On phones the picker covers the plinth. Start when it slides away, then finish even if reopened.
@@ -193,16 +228,20 @@ export function setupShowcase3d(h: { scene: THREE.Scene; view: RoomView3d; api: 
     const keep = new Set<number>();
     for (const item of h.view.items) {
       const kind = showKindOf(item.typeId);
-      if (!kind) continue;
+      if (!kind || kind === 'tank') continue; // the fish of an aquarium: outdoors/fishShowTank3d.ts
       keep.add(item.uid);
       const key = JSON.stringify(item.shown?.ids ?? []);
       if (kind === 'items' || kind === 'jewel' || kind === 'bug') {
-        if (pieces.get(item.uid)?.key === key) continue;
+        const coming = kind === 'items' ? (item.shown?.ids ?? []).filter((id): id is string => isFish(id) && fishLate(id)) : [];
+        const k = `${key}|${coming.join()}`;
+        if (coming.length > 0) askAt = performance.now() + FISH_AGAIN_MS;
+        if (pieces.get(item.uid)?.key === k) continue;
         drop(item.uid);
+        if (coming.length > 0) standIns.set(item.uid, coming);
         const g = kind === 'jewel' ? plinthThings(item) : kind === 'bug' ? jarThings(item) : shelfThings(item);
         g.matrixAutoUpdate = false;
         root.add(g);
-        pieces.set(item.uid, { key, g });
+        pieces.set(item.uid, { key: k, g });
         if (kind === 'jewel' && g.children.length && h.picking() && !reducedMotion()) lift = { uid: item.uid };
       } else {
         // The plaque: its record is read live (a better catch changes it), so it asks every sync.
@@ -215,18 +254,18 @@ export function setupShowcase3d(h: { scene: THREE.Scene; view: RoomView3d; api: 
           if (late) askAt = performance.now() + FISH_AGAIN_MS;
           if (pieces.get(item.uid)?.key === k) return;
           drop(item.uid);
-          const g = plaqueThings(v?.plaque ?? null);
+          const g = plaqueThings(v?.plaque ?? null, kind === 'trophy' && getFurnitureType(item.typeId).w > 48 ? TROPHY_BIG_K : 1);
           g.matrixAutoUpdate = false;
           root.add(g);
           pieces.set(item.uid, { key: k, g });
-          if (late) standIns.set(item.uid, id);
+          if (late) standIns.set(item.uid, [id]);
         });
       }
     }
     for (const uid of [...pieces.keys()]) if (!keep.has(uid)) drop(uid);
   };
 
-  onFishIn((id) => [...standIns.values()].includes(id) && sync());
+  onFishIn((id) => [...standIns.values()].some((s) => s.includes(id)) && sync());
 
   let seenItems: readonly FurnitureItem[] | null = null;
   const update = (): void => {

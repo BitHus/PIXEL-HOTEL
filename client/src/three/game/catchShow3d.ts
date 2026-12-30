@@ -8,14 +8,14 @@ import { calmControls } from '../core/calmControls.ts';
 import { reducedMotion } from '../kit.ts';
 import { freeHeldCopies, showHeld } from '../core/avatarXray3d.ts';
 import * as THREE from 'three';
-import { PALETTE, PALETTE_NAMES, RANK_COLORS, RANK_NAMES, type MaterialId, fishWeightG, formatWeight, getCatchType, paletteColor, readingMs, type PaletteName, type Rank } from '@pixel-hotel/shared';
+import { PALETTE, PALETTE_NAMES, RANK_COLORS, RANK_NAMES, type MaterialId, type TrophyMoment, fishDrawLength, fishTrophyId, fishWeightG, formatWeight, getCatchType, paletteColor, readingMs, type PaletteName, type Rank } from '@pixel-hotel/shared';
 import { C as CHARM, withCharmDetail } from '../fx/charmGeo.ts';
 import { STAR_RAMP, starParts } from '../fx/findCharms3d.ts';
 import { fishCharmParts } from '../fx/fishCharms3d.ts';
-import { evenSides, fishModel, loadFish } from '../fx/fishModels3d.ts';
+import { evenSides, FISH_LONG, fishModel, loadFish } from '../fx/fishModels3d.ts';
 import { starText } from '../outdoors/fishShowCatch3d.ts';
 import { hintLine } from '../../ui/hintLine.ts';
-import { materialIconUrl } from '../../ui/itemIcon.ts';
+import { furnitureIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
 import { guardOver, heldNow, watchHeld } from '../../ui/pressGuard.ts';
 import { holdToasts } from '../../ui/toastHold.ts';
 
@@ -42,6 +42,8 @@ export interface CatchInfo {
   tavern?: () => void;
   /** RARE FINDS (29 Dec): the one treasure of the water instead of a fish: its name and its own line. The card, the light and the stay are its own. */
   treasure?: { name: string; line: string };
+  /** THE WALL TROPHY (30 Dec): a fish of nearly its full length; `won` = its trophy is in the bag now. */
+  trophy?: TrophyMoment;
   /** F2: the fish is in the hands (true) / the card closed (false). */
   held?: (on: boolean) => void;
 }
@@ -50,8 +52,6 @@ export const AGAIN_GUARD_MS = 400;
 export const TAVERN_GUARD_MS = 700;
 
 const SPARKS = 14;
-/** F2: the held fish is this much bigger than the 30 Nov one (it is the picture now). */
-const HELD_K = 1.3;
 /** FISHING 10 Dec (rare things must look rare): sparks and stay per rank; rare gets a small burst, ultra rare a full one, legendary the banner too. */
 const RANK_SPARKS: Record<Rank, number> = { common: 0, rare: 6, ultra_rare: 12, legendary: SPARKS };
 /** F2: the card has buttons, so it stays long enough to read and choose; a tap beside it ends it at once. */
@@ -145,15 +145,15 @@ function fishMat(c: string, flat: boolean, vertexColors: boolean): THREE.Materia
   return m;
 }
 
+/** 30 DEC (owner: a heavier fish must really look bigger): how long a catch is in the hands (cells), by its weight: a minnow fits the fist, the heaviest is
+ *  longer than the doll is tall. The same length in the leap out of the water. */
+export const HELD_LONG = { min: 0.4, max: 2.5 } as const;
+export const heldLong = (id: string, cm: number | null): number => fishDrawLength(id, cm ?? 20, HELD_LONG);
+/** The held fish's scale (its model is FISH_LONG long). */
+export const heldScale = (id: string, cm: number | null): number => heldLong(id, cm) / FISH_LONG;
 /** 24 DEC (sheet visposes): a fish up to this long hangs by its mouth from one hand, held up beside the head; a longer one lies on both hands over it. */
-export const HANG_MAX_CM = 60;
-export const hangs = (cm: number | null): boolean => cm !== null && cm <= HANG_MAX_CM;
-/** The held fish's scale (its model is about 1.4 units long): in one hand never longer than the doll's own arm and body. */
-export function heldScale(cm: number | null, rank: Rank): number {
-  const len = cm ?? 20;
-  if (hangs(cm)) return 0.36 + (len / HANG_MAX_CM) * 0.2;
-  return Math.max(0.5, Math.min(1.1, 0.42 + len / 150)) * (rank === 'legendary' ? 1.15 : 1) * HELD_K;
-}
+export const HANG_LONG = 0.95;
+export const hangs = (id: string, cm: number | null): boolean => cm !== null && heldLong(id, cm) <= HANG_LONG;
 
 export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; anchor: () => THREE.Vector3; /** The top of the avatar's head (world y). */ headTop: () => number; /** The hand that holds a small fish up (world). */ hand: () => THREE.Vector3 }) {
   const root = new THREE.Group();
@@ -164,6 +164,8 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
   let fishObj: THREE.Group | null = null;
   /** The fish hangs from one hand, and where its mouth is (along its own length). */
   let hung = false;
+  /** How long it is in the hands (cells). */
+  let long = 0;
   /** The treasure's shaft of light (null = no treasure). */
   let shaft: THREE.Sprite | null = null;
   let mouthAt = 0;
@@ -264,6 +266,10 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
     get overHead(): boolean {
       return !hung;
     },
+    /** How long the held fish is (cells; 0 = none). */
+    get long(): number {
+      return life > 0 ? long : 0;
+    },
     /** Still the reeling thumb's moment: presses do nothing yet. */
     get quiet(): boolean {
       return life > 0 && age < AGAIN_GUARD_MS;
@@ -275,6 +281,7 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
     show(c: CatchInfo): (recipe: string, lead?: string) => void {
       clear();
       hung = false;
+      long = 0;
       now = c;
       const type = c.treasure ? { kind: 'thing', name: c.treasure.name, line: c.treasure.line, icon: { colors: [] as string[] } } : getCatchType(c.id);
       const big = c.rank === 'legendary';
@@ -282,8 +289,9 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
       // Only a fish is held up; a boot or a bottle is on the card alone (its model would be a fish silhouette).
       if (type.kind === 'fish') {
         fishObj = buildFish3d(c.id, type.icon.colors);
-        const k = heldScale(c.cm, c.rank);
-        hung = hangs(c.cm);
+        const k = heldScale(c.id, c.cm);
+        long = heldLong(c.id, c.cm);
+        hung = hangs(c.id, c.cm);
         mouthAt = new THREE.Box3().setFromObject(fishObj).min.x * k - 0.08; // only its lips in the fist: the head shows
         fishObj.scale.setScalar(k);
         root.add(fishObj);
@@ -297,9 +305,9 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
         shaft = lightShaft();
         root.add(shaft);
       }
-      const nSparks = reducedMotion() ? 0 : RANK_SPARKS[c.rank];
+      const nSparks = reducedMotion() ? 0 : c.trophy ? SPARKS : RANK_SPARKS[c.rank];
       if (nSparks > 0) {
-        sparkMat = new THREE.MeshBasicMaterial({ color: rankHex });
+        sparkMat = new THREE.MeshBasicMaterial({ color: c.trophy ? '#fee761' : rankHex });
         for (let i = 0; i < nSparks; i++) {
           const s = new THREE.Mesh(sparkGeo, sparkMat);
           s.userData.a = (i / nSparks) * Math.PI * 2;
@@ -310,7 +318,7 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
       }
       const w = c.cm !== null ? fishWeightG(c.id, c.cm) : null;
       const el = document.createElement('div');
-      el.className = `ui-panel catch-show rk-card-${c.rank}${big ? ' big' : ''}${c.record ? ' record' : ''}${c.treasure ? ' treasure' : ''}`;
+      el.className = `ui-panel catch-show rk-card-${c.rank}${big ? ' big' : ''}${c.record ? ' record' : ''}${c.treasure ? ' treasure' : ''}${c.trophy ? ' trophy' : ''}`;
       el.style.setProperty('--rank-color', rankHex);
       el.setAttribute('role', 'status');
       const pic = document.createElement('div');
@@ -319,9 +327,17 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
       img.src = materialIconUrl(c.id as MaterialId, c.rank);
       img.alt = '';
       pic.append(img);
+      if (c.trophy?.won) {
+        // Its trophy comes in over the fish's picture: what you won, before you read it.
+        const board = document.createElement('img');
+        board.className = 'catch-trophy';
+        board.src = furnitureIconUrl(fishTrophyId(c.id));
+        board.alt = '';
+        pic.append(board);
+      }
       const words = document.createElement('div');
       words.className = 'catch-words';
-      const st = line('catch-stats', [c.cm !== null ? `${c.cm} cm` : '', w !== null ? formatWeight(w) : ''].filter(Boolean).join(' · '));
+      const st = line('catch-stats', [c.cm !== null ? (c.trophy ? `${c.cm} / ${c.trophy.maxCm} cm` : `${c.cm} cm`) : '', w !== null ? formatWeight(w).replace(' ', '\u00a0') : ''].filter(Boolean).join(' · '));
       if (c.stars && c.stars > 0) {
         // D14: size stars (outdoors/fishShowCatch3d.ts starText).
         const sr = document.createElement('span');
@@ -330,12 +346,13 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
         sr.setAttribute('aria-label', `${c.stars} of 3 stars for size`);
         st.prepend(sr);
       }
-      words.append(line('catch-rank', `${c.treasure ? 'ONE IN A THOUSAND!' : big ? 'LEGENDARY!' : RANK_NAMES[c.rank]}${c.recordKind === 'first' ? ' - first catch!' : c.record ? ' - new record!' : ''}`), line('catch-name', type.name));
+      words.append(line('catch-rank', c.trophy ? (c.trophy.perfect ? 'PERFECT SIZE!' : 'TROPHY CATCH!') : `${c.treasure ? 'ONE IN A THOUSAND!' : big ? 'LEGENDARY!' : RANK_NAMES[c.rank]}${c.recordKind === 'first' ? ' - first catch!' : c.record ? ' - new record!' : ''}`), line('catch-name', type.name));
       if (st.textContent) words.append(st);
       el.append(pic, words);
       if (c.tavern) el.append(button('catch-tavern', 'To tavern', TAVERN_GUARD_MS, c.tavern));
       const more = document.createElement('div');
       more.className = 'catch-more';
+      if (c.trophy) more.append(line('catch-extra catch-won', c.trophy.won ? 'A new trophy for your wall! It is in your bag.' : c.record ? 'The trophy on your wall grows with it.' : 'As good as they get.'));
       if (c.badge) more.append(line('catch-weekly', c.badge));
       // MI-12: a fished-up thing's own line (fish.json `line`: the message bottle's note, the rusty key), at reading pace.
       const said = type.line ?? null;
@@ -394,14 +411,14 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
         // Behind the doll as the camera sees it.
         if (shaft) shaft.position.set(-Math.sin(yaw) * 0.9, 2.6, -Math.cos(yaw) * 0.9);
         if (shaft) shaft.material.opacity = k * (still ? 1 : 0.8 + Math.sin(t * 2.4) * 0.2) * Math.min(1, (life - age) / 600);
-        if (!still && burst === 0 && age % 1400 < dtMs) {
-          burst = 1; // sparks again and again while it is held up
-          burstAt = age;
-        }
       } else if (fishObj) {
         // Its side to the camera, a slow sway: the fish is always a fish, never a thin edge.
         fishObj.rotation.y = yaw + (still ? 0 : Math.sin(t * 1.6) * 0.35);
         fishObj.rotation.z = still ? 0 : Math.sin(t * 3) * 0.08;
+      }
+      if (!still && (now?.treasure || now?.trophy) && burst === 0 && age % 1400 < dtMs) {
+        burst = 1; // sparks again and again while it is held up
+        burstAt = age;
       }
       if (still && burst > 0) {
         burst = 0;

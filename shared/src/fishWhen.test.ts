@@ -46,14 +46,14 @@ describe('the fish data (WA4 rows)', () => {
     const old = ['mudfin', 'reed_minnow', 'pebble_perch', 'silver_dace', 'pond_loach', 'lantern_carp', 'stripe_pike', 'moss_catfish', 'copper_trout', 'moonscale_eel', 'glass_sturgeon', 'old_king_barbel'];
     for (const id of old) expect(BASE_CATCH_TYPES.some((c) => c.id === id), id).toBe(true);
   });
-  it('10 WA4 + 8 MI-12 `only` fish: unique ids, a hint each, valid conditions and icons, sizes in order', () => {
+  it('10 WA4 + 8 MI-12 + 9 funny `only` fish: unique ids, a hint each, valid conditions and icons, sizes in order', () => {
     const only = CATCH_TYPES.filter((c) => c.only);
-    expect(only.length).toBe(18);
+    expect(only.length).toBe(27);
     expect(new Set(CATCH_TYPES.map((c) => c.id)).size).toBe(CATCH_TYPES.length);
     for (const c of only) {
       expect(c.kind).toBe('fish');
-      // MI-12: the Northlight char is the ONE legendary `only` fish (the second legendary fish, rare-ladder step; snowmelt water only).
-      expect(c.rank === 'legendary', c.id).toBe(c.id === 'northlight_char');
+      // MI-12: the Northlight char; 30 Dec: + three of the funny twelve.
+      expect(c.rank === 'legendary', c.id).toBe(['northlight_char', 'cask_carp', 'rainbow_wrasse', 'nightsky_betta'].includes(c.id));
       expect(c.hint && c.hint.length <= 44, c.id).toBe(true);
       expect(c.when && (c.when.biomes || c.when.weather || c.when.hours), c.id).toBeTruthy();
       for (const b of c.when?.biomes ?? []) expect(WATER_BIOMES).toContain(b);
@@ -85,7 +85,8 @@ describe('castHintOf / whenLabel', () => {
     // MI-12: rain now also brings the Stormwhisker (ultra rare): the higher rank wins within the same news; a water without ultra rares keeps the trout.
     expect(castHintOf(CATCH_TYPES, at({ weather: 'rain' }))).toBe('Rain: a big whiskered shadow stirs.');
     expect(castHintOf(CATCH_TYPES, at({ weather: 'rain' }), ['common', 'rare'])).toBe('Rain brings the copper trout.');
-    expect(castHintOf(CATCH_TYPES, at({ hour: 12 }))).toBe('Midday sun: sunspot bream bask near the top.');
+    expect(castHintOf(CATCH_TYPES, at({ hour: 12 }))).toBe('Midday sun: yellow stripes dance by.'); // 30 Dec: the bumble angelfish (ultra rare)
+    expect(castHintOf(CATCH_TYPES, at({ hour: 12 }), ['common', 'rare'])).toBe('Midday sun: sunspot bream bask near the top.');
     expect(castHintOf(CATCH_TYPES, at({ biome: 'desert', hour: 0 }))).toMatch(/^Night water/);
     expect(castHintOf(CATCH_TYPES, at({ biome: 'desert' }))).toMatch(/^Sandy water/);
     expect(castHintOf(CATCH_TYPES, at({ biome: 'mixed' }))).toBeNull();

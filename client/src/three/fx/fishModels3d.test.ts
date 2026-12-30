@@ -63,6 +63,7 @@ describe('in the game', () => {
   it('in the tank: one mesh that keeps its picture\'s place', () => {
     const m = mergedFishMesh(buildFish3d('mirage_koi', []))!;
     expect(m.geometry.getAttribute('color')).toBeDefined();
-    expect(m.geometry.getAttribute('position').count).toBeGreaterThan(900);
+    expect(m.geometry.index!.count / 3).toBeGreaterThan(900);
+    expect(m.geometry.getAttribute('position').count).toBeLessThan(1000); // corners stay shared: 24 of these swim in one room
   });
 });

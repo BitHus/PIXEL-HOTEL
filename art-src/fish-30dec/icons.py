@@ -1,5 +1,5 @@
-# The bag pictures of the 30 fish (30 Dec), from the same sheets as their 3D models: Endesga 32 only, hard edges, 1 px dark rim, 32 px.
-#   python art-src/fish-30dec/icons.py            all of them, and sheet.png beside this file
+# The bag pictures of the 42 fish (30 Dec), from the same sheets as their 3D models: Endesga 32 only, hard edges, 1 px dark rim, 32 px.
+#   python art-src/fish-30dec/icons.py            all of them; python icons.py - <id> ... = only these
 # Head to the left, nose up (a long fish uses the square). Each fish has its own few colours (INK), so scales do not turn into specks; the eye is
 # always two by two pixels with the light top-left.
 import re, sys
@@ -16,6 +16,7 @@ NAMED = {n: rgb(h.lower()) for n, h in re.findall(r"(\w+): '#([0-9a-fA-F]{6})'",
 DARK = (0x18, 0x14, 0x25)
 # id: from dark to light, each with its share of the fish: one hue the palette has no neighbour for, or marks that must show
 RAMP = dict(glass_sturgeon='forest .10 sky .30 cyan .28 silver .20 white .12', moonscale_eel='navy .14 slate .28 steel .30 silver .18 white .10', grotto_blindfish='slate .16 steel .26 silver .33 white .25', dune_goby='walnut .10 oak .16 sand .44 cream .30')
+NO_EYE = ('grotto_blindfish', 'big_tipper')   # no eyes, or sunglasses over them
 LONG = 34  # degrees for a long fish; a deep one lies flatter
 def lab(c):
     c = np.asarray(c, float) / 255
@@ -39,19 +40,26 @@ def eye_of(a):
 EYE = {}
 # the blindfish: the spine that shines through and the gill where its eyeless head begins
 MARKS = dict(grotto_blindfish=(([(48, 45), (100, 42), (150, 45)], 7, 'slate'), ([(166, 42), (170, 56), (166, 74)], 9, 'rose')))
+# the hoops and tap that make the cask a cask; the sole, cuff and laces that make the boot a boot
+MARKS.update(cask_carp=(([(92, 52), (88, 100), (94, 172)], 10, 'slate'), ([(141, 42), (139, 184)], 10, 'slate'), ([(188, 42), (189, 184)], 10, 'slate'), ([(226, 50), (232, 100), (228, 172)], 10, 'slate'), ([(108, 122), (108, 146)], 12, 'amber')),
+             bootfish=(([(66, 142), (120, 156), (270, 166)], 10, 'walnut'), ([(68, 14), (160, 14)], 10, 'walnut'), ([(142, 36), (166, 46)], 9, 'cream'), ([(160, 62), (184, 72)], 9, 'cream'), ([(180, 84), (206, 94)], 9, 'cream')))
+FLAT = dict(cask_carp=5, bootfish=3)   # these read by their upright shape
 # id: the colours of this fish by hand (palette names), where the nearest ones read wrong
 INK = dict(
     mistveil_roach='orchid silver white rose', glowgill='plum dusk navy butter amber', frostfin_char='steel sky silver white slate',
     clover_tench='forest green lime pine butter', moss_catfish='pine forest green lime walnut oak',
     lodestone_gar='dusk slate steel rust oak clay', northlight_char='navy dusk plum orchid cyan sky silver', stormwhisker='night plum wine orchid butter amber', icebell_minnow='sky cyan silver white navy',
     drizzle_darter='slate steel sky silver white', mudfin='walnut oak tan sand cream', reed_minnow='forest green lime cream',
+    pincushion_puffer='sky cyan white silver navy', bootfish='walnut oak rust orange', pearl_angler='wine plum orchid rose cream', bumble_angelfish='night amber butter cream',
+    veil_ghostfish='steel cyan silver white', dragonfin='wine red orange cream', knightfin='slate steel silver red', squire_swordfish='navy sky cyan silver white slate',
+    cask_carp='walnut clay sand wine red', big_tipper='rust amber butter forest green night', rainbow_wrasse='night red orange butter green cyan sky orchid', nightsky_betta='night navy plum orchid cyan',
     fernback_trout='forest green lime butter cream', pond_loach='walnut oak tan sand cream')
 def make(i, colours=7):
     im = Image.open(HERE / 'sheet' / f'{i}.png').convert('RGBA')
     a = np.asarray(im).astype(float)
     w, h = im.size
     ex, ey = EYE.get(i) or eye_of(a)
-    deg = LONG if h / w < .5 else 26 if h / w < .62 else 16
+    deg = FLAT[i] if i in FLAT else LONG if h / w < .5 else 26 if h / w < .62 else 16
     pad = Image.new('RGBA', (w + 160, w + 160)); ox, oy = 80, (w + 160 - h) // 2
     pad.paste(im, (ox, oy))
     mark = Image.new('L', pad.size); mark.paste(255, (round(ox + ex) - 3, round(oy + ey) - 3, round(ox + ex) + 4, round(oy + ey) + 4))
@@ -88,7 +96,7 @@ def make(i, colours=7):
     for y in range(H):
         for x in range(W):
             if q[y, x] >= 0: out.putpixel((x + X, y + Y), PAL[q[y, x]] + (255,))
-    if i != 'grotto_blindfish':
+    if i not in NO_EYE:
         for dx, dy, col in ((0, 0, (255, 255, 255)), (1, 0, DARK), (0, 1, DARK), (1, 1, DARK)):   # two by two, the light top-left
             x, y = exx + dx - (1 if exx > 1 else 0), eyy + dy - (1 if eyy > 1 else 0)
             if 0 <= x < W and 0 <= y < H and q[y, x] >= 0: out.putpixel((x + X, y + Y), col + (255,))
@@ -100,8 +108,9 @@ def make(i, colours=7):
     return out
 if __name__ == '__main__':
     ids = sorted(p.stem for p in (HERE / 'sheet').glob('*.png')); S = 5
-    old = Path(sys.argv[1]) if len(sys.argv) > 1 else None
-    sh = Image.new('RGB', (6 * 350, 5 * 200), (74, 56, 48))
+    if len(sys.argv) > 2: ids = sys.argv[2:]
+    old = Path(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1] != '-' else None
+    sh = Image.new('RGB', (6 * 350, 7 * 200), (74, 56, 48))
     for n, i in enumerate(ids):
         o = make(i); o.save(ICONS / f'{i}.png'); b = o.resize((160, 160), Image.NEAREST); x, y = n % 6 * 350 + 8, n // 6 * 200 + 8
         big = Image.open(HERE / 'sheet' / f'{i}.png').transpose(Image.Transpose.FLIP_LEFT_RIGHT); big = big.resize((150, round(big.height * 150 / big.width))); sh.paste(big, (x, y + 20), big); sh.paste(b, (x + 165, y), b)

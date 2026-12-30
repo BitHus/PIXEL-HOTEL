@@ -20,7 +20,7 @@ import { mergeGains,
   type FishUpdate, type FishChestMemo, type LakesideView, type BookTab, type FarmView, type FoodId, type StirGrade, type SeedId, type DungeonInput,
   type DungeonRun, type DailyCryptView, type RunUpdate, type RunView, type ShopGearId, type MaterialId, type TavernClientEvent,
   type TavernEvent, type TavernView, type DrinkTier, type TavernWorld, type CaskView, type DrinkId, type MenuRowView, type BuyResult,
-  type StyleKind, type WorldType, type ShowcaseView, type Rng, type NewPlayerChoice, type ServeResult, type SplicePreview,
+  type StyleKind, type WorldType, type ShowcaseView, type FishSize, type Rng, type NewPlayerChoice, type ServeResult, type SplicePreview,
   type Avatar, type AvatarLook, type BagTab, type SlotLayout, type SlotRef, type HandSlot, type Equipped, type ChatLine, type FurnitureItem,
   type GameAPI, type GameState, type Inventory, type ItemsResult, type NavGrid, type PlaceAt, type PlacedPlace, type PlacingSession, type SnapMode,
   parkRoom, type Player, type Point, type Rect, type Room, type RoomState, type SitResult,
@@ -395,7 +395,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async giftSettle(key: string, delivered: boolean): Promise<void> { return giftsApi.giftSettle(this, key, delivered); }
   async giftReceive(id: number, item: GiftItem): Promise<'added' | 'had' | 'not_saved' | 'unknown'> { return giftsApi.giftReceive(this, id, item); }
   async getShowcase(uid: number): Promise<ShowcaseView | null> { return roomsApi.getShowcase(this, uid); }
-  async setShown(uid: number, slot: number, id: string | null): Promise<{ view: ShowcaseView; items: FurnitureItem[] } | null> { return roomsApi.setShown(this, uid, slot, id); }
+  async setShown(uid: number, slot: number, id: string | null, size?: FishSize): Promise<{ view: ShowcaseView; items: FurnitureItem[] } | null> { return roomsApi.setShown(this, uid, slot, id, size); }
   async paintFloor(roomId: number, from: { c: number; r: number }, to: { c: number; r: number }, id: string): Promise<Room | null> { return roomsApi.paintFloor(this, roomId, from, to, id); }
   async placeBlock(c: number, r: number, blockId: string, facing?: number): Promise<BlockResult> { return blocksFarmApi.placeBlock(this, c, r, blockId, facing); }
   async undoBlockLine(cells: readonly UndoCell[], blockId: string): Promise<{ room: Room; returned: number } | null> { return blocksFarmApi.undoBlockLine(this, cells, blockId); }

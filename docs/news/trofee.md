@@ -1,0 +1,5 @@
+- 30 Dec (local). Tap an aquarium and choose which of your fish swim in it: tap a fish to put it in, tap it in the tank to take it back. Leave it empty and your best catches swim there by themselves, as before.
+- 30 Dec (local). A heavy fish now looks heavy: in your hands, in the leap, in the tank and on the wall. Rare fish glint, ultra rare ones shimmer, legendary ones shine gold.
+- 30 Dec (local). Land a fish of nearly its full length and you win its trophy for your wall. Your Book shows how many cm are left; records you already have count.
+- 30 Dec (local). Twelve funny new fish. Ultra rare: pincushion puffer, bootfish, pearl angler, bumble angelfish, veil ghostfish, dragonfin, knightfin and squire swordfish. Legendary: cask carp, nightsky betta, rainbow wrasse and the big tipper with his sunglasses. Two new pages in your Fish Book.
+- 30 Dec (local). Fish look real from every side: their stripes and scales run on over the back, on the wall and in the stalls. The curio shelf and the smoke rack hold real fish now.

@@ -5,8 +5,8 @@ import { fishingElapsed, loadCalmControls, toggleCalmControls } from '../core/ca
 import { setupCatchShow3d } from './catchShow3d.ts';
 import { toastsHeld } from '../../ui/toastHold.ts';
 
-vi.mock('../../ui/itemIcon.ts', () => ({ materialIconUrl: () => '' }));
-vi.mock('../fx/fishModels3d.ts', () => ({ fishModel: () => null, loadFish: async () => {}, evenSides: () => {} }));
+vi.mock('../../ui/itemIcon.ts', () => ({ materialIconUrl: () => '', furnitureIconUrl: () => '' }));
+vi.mock('../fx/fishModels3d.ts', () => ({ FISH_LONG: 1.44, fishModel: () => null, loadFish: async () => {}, evenSides: () => {} }));
 vi.mock('../kit.ts', () => ({ reducedMotion: () => true }));
 
 const storage = { get: () => null, set: () => true, remove: () => {} };

@@ -6,25 +6,30 @@
 // - 'jewel' (RB4 the Jewel Plinth, 1 slot): the shelf rule for ONE jewel block (jewels.ts isJewelBlock, RB11: the Sevenfold too): it moves out of the bag onto the plinth
 //   (ledger 'display') and back, the same take-back and orphan return; nothing else may stand on it.
 // - 'bug' (SAVE 86, the Bug Jar, 1 slot): the shelf rule for ONE insect of the mine (bugTypes.ts): it lives in the jar and goes back to the bag.
+// - 'tank' (30 Dec, SAVE 91, the aquariums, 1 to 5 slots): the shelf rule for FISH of your bag, each with its size. Empty = your best catches swim by
+//   themselves (look only, nobody can take those out); one of your own in it = only your own swim. roomSwimmers says what swims where.
+// - 'trophy' (30 Dec, fishTrophy.ts): one species for good, its record read live like the plaque. Nothing goes on or off.
 // Pure: time comes in as `at`; no rng.
-import { BUILD_CELL, SHOWCASE_APPEAL_MAX, SHOWCASE_FILLED_APPEAL, TROPHY_LENGTH } from './config.ts';
+import { AQUARIUM_ROOM_CHOSEN, AQUARIUM_ROOM_FISH, BUILD_CELL, FISH_SIZE_NAMES, FISH_SIZES, SHOWCASE_APPEAL_MAX, SHOWCASE_FILLED_APPEAL, TROPHY_LENGTH } from './config.ts';
 import { isBugId } from './bugTypes.ts';
 import { FISH_TYPES } from './fish.ts';
+import { FIRST_FISH, shareFish, sizeShare, tankFish, type TankFish } from './fishShow.ts';
 import { fishWeightG, formatWeight } from './fishWeight.ts';
-import { getFurnitureType } from './furniture.ts';
+import { fishDrawLength } from './fishWeight.ts';
+import { FURNITURE_TYPES, getFurnitureType } from './furniture.ts';
 import { footprintCenter } from './placing.ts';
 import type { GameState } from './gameState.ts';
 import { isJewelBlock } from './jewels.ts';
-import { addSizes, sizesGone } from './fishMarket.ts';
+import { addSizes, fishStock, oneSize, sizeCm, sizeCount, sizesGone, tookSize, type FishSize } from './fishMarket.ts';
 import { applyChange } from './ledger.ts';
 import { getMaterialType, isMaterialId } from './materials.ts';
-import type { FishRecord, FishSizeCount, FurnitureItem, MaterialId, Point, Rank } from './types.ts';
+import type { FishRecord, FishSizeCount, FurnitureItem, MaterialId, Player, Point, Rank } from './types.ts';
 
-export type ShowKind = 'items' | 'fish' | 'jewel' | 'bug';
+export type ShowKind = 'items' | 'fish' | 'jewel' | 'bug' | 'tank' | 'trophy';
 
-/** True for the kinds that HOLD a bag thing (shelf, plinth): it moves out of the bag while it is on show. */
+/** True for the kinds that HOLD a bag thing (shelf, plinth, jar, aquarium): it moves out of the bag while it is on show. */
 export function holdsBagThings(kind: ShowKind | null): boolean {
-  return kind === 'items' || kind === 'jewel' || kind === 'bug';
+  return kind === 'items' || kind === 'jewel' || kind === 'bug' || kind === 'tank';
 }
 
 /** What a piece shows off, or null for every other piece. */
@@ -51,7 +56,7 @@ export function isShowcaseFilled(item: Pick<FurnitureItem, 'typeId' | 'shown'>):
 
 /** The extra appeal of the filled showcase pieces among `items` (SHOWCASE_FILLED_APPEAL each, at most SHOWCASE_APPEAL_MAX together). */
 export function showcaseAppeal(items: readonly Pick<FurnitureItem, 'typeId' | 'shown'>[]): number {
-  const filled = items.filter((i) => showKindOf(i.typeId) !== null && isShowcaseFilled(i)).length;
+  const filled = items.filter((i) => ![null, 'tank'].includes(showKindOf(i.typeId)) && isShowcaseFilled(i)).length; // a tank has its appeal already
   return Math.min(SHOWCASE_APPEAL_MAX, filled * SHOWCASE_FILLED_APPEAL);
 }
 
@@ -73,14 +78,15 @@ function withShown(state: GameState, uid: number, ids: (string | null)[], sizes:
 /**
  * Puts `id` on slot `slot` of a placed showcase piece (null = take it off). An 'items' piece takes ONE of the bag thing (a thing already on that
  * slot goes back to the bag first, in the same step); a 'fish' piece takes a species the player holds a record of. Null = refused: not a placed
- * showcase of the player, a bad slot, nothing in the bag, no record, or nothing would change.
+ * showcase of the player, a bad slot, nothing in the bag, no record, or nothing would change. An aquarium ('tank') takes a fish of the asked `size`
+ * (missing = medium) in an empty slot; taking it out gives back that very fish.
  */
-export function setShown(state: GameState, uid: number, slot: number, id: string | null, at: number): GameState | null {
+export function setShown(state: GameState, uid: number, slot: number, id: string | null, at: number, size: FishSize = 'medium'): GameState | null {
   const item = state.items.find((i) => i.uid === uid);
   if (!item || item.roomId === null || item.ownerId !== state.player.id) return null;
   const kind = showKindOf(item.typeId);
   const ids = shownIds(item);
-  if (!kind || !Number.isInteger(slot) || slot < 0 || slot >= ids.length) return null;
+  if (!kind || kind === 'trophy' || !Number.isInteger(slot) || slot < 0 || slot >= ids.length) return null;
   const old = ids[slot] ?? null;
   if (old === id) return null;
   if (kind === 'fish') {
@@ -89,6 +95,8 @@ export function setShown(state: GameState, uid: number, slot: number, id: string
     return withShown(state, uid, ids);
   }
   if (id !== null && (!isShowableId(kind, id) || (state.player.materials[id as MaterialId] ?? 0) < 1)) return null;
+  if (kind === 'tank' && id !== null && (old !== null || !FISH_SIZES.includes(size) || fishStock(state.player, id)[size] < 1)) return null;
+  if (kind === 'tank' && id !== null && tankRoomFull(state.items, item.roomId)) return null;
   const materials: Partial<Record<MaterialId, number>> = {};
   const notFound: Partial<Record<MaterialId, number>> = {};
   if (old !== null && isMaterialId(old)) {
@@ -98,11 +106,15 @@ export function setShown(state: GameState, uid: number, slot: number, id: string
   const sizes: ShownSizes = [...(item.shown?.fishSizes ?? [])];
   const came = old !== null && sizes[slot] ? { fishSizes: { [old]: sizes[slot] } } : {};
   if (id !== null) materials[id as MaterialId] = (materials[id as MaterialId] ?? 0) - 1;
-  const where = kind === 'jewel' ? 'plinth' : kind === 'bug' ? 'jar' : 'shelf';
+  const where = kind === 'jewel' ? 'plinth' : kind === 'bug' ? 'jar' : kind === 'tank' ? 'tank' : 'shelf';
   const note = id === null ? `off the ${where}: ${old}` : old === null ? `on the ${where}: ${id}` : `${where} swap: ${old} -> ${id}`;
   const moved = applyChange(state, { reason: 'display', materials, notFound, ...came, note }, at);
   if (!moved) return null;
   ids[slot] = id;
+  if (kind === 'tank' && id !== null) {
+    sizes[slot] = size === 'medium' ? null : sizeCount(size);
+    return withShown({ ...moved, player: tookSize(moved.player, state.player, id, size) }, uid, ids, sizes);
+  }
   sizes[slot] = (id !== null && sizesGone(state.player, moved.player)?.[id]) || null;
   return withShown(moved, uid, ids, sizes);
 }
@@ -152,7 +164,15 @@ export interface PlaqueView {
 }
 
 export function plaqueView(state: Pick<GameState, 'player'>, item: Pick<FurnitureItem, 'typeId' | 'shown'>): PlaqueView | null {
-  if (showKindOf(item.typeId) !== 'fish') return null;
+  const kind = showKindOf(item.typeId);
+  if (kind === 'trophy') {
+    const id = getFurnitureType(item.typeId).showFish!;
+    // A save from before the records kept only the biggest length.
+    const r = state.player.fishRecords?.[id];
+    const cm = state.player.biggest?.[id] ?? 0;
+    return plaqueOf(id, r && r.cm >= cm ? r : { cm, g: 0 });
+  }
+  if (kind !== 'fish') return null;
   const id = shownIds(item)[0];
   return id ? plaqueOf(id, state.player.fishRecords?.[id]) : null;
 }
@@ -165,12 +185,8 @@ export function plaqueOf(id: string, r: Pick<FishRecord, 'cm' | 'g'> | null | un
   return { id, name: type.name, rank: type.rank, cm: r.cm, g, line: `${r.cm} cm${g > 0 ? `, ${formatWeight(g)}` : ''}` };
 }
 
-/** How long the mounted fish is (cells) for a record of `cm`: grows with every centimetre, between TROPHY_LENGTH.min and .max. */
-export function trophyLength(cm: number): number {
-  const { min, max, minCm, maxCm } = TROPHY_LENGTH;
-  const t = (Math.sqrt(Math.max(minCm, Math.min(maxCm, cm))) - Math.sqrt(minCm)) / (Math.sqrt(maxCm) - Math.sqrt(minCm));
-  return min + (max - min) * t;
-}
+/** How long a mounted fish is (cells): by its weight, longer with every centimetre (30 Dec: a heavy fish must really look bigger). */
+export const trophyLength = (id: string, cm: number): number => fishDrawLength(id, cm, TROPHY_LENGTH);
 
 /** The player's longest record (the heavier one on a tie, then by id): what 'Hang my biggest' hangs. Null without a record. */
 export function biggestRecord(state: Pick<GameState, 'player'>): PlaqueView | null {
@@ -187,7 +203,52 @@ export function isShowableId(kind: ShowKind, id: string): boolean {
   // RB11: the Sevenfold may stand on the plinth too (isJewelBlock = the six + the Sevenfold).
   if (kind === 'jewel') return isJewelBlock(id) && isMaterialId(id);
   if (kind === 'bug') return isBugId(id);
+  if (kind === 'trophy') return false;
+  if (kind === 'tank') return FISH_TYPES.some((f) => f.id === id);
   return kind === 'items' ? isMaterialId(id) : FISH_TYPES.some((f) => f.id === id);
+}
+
+/** Every furniture type that shows fish swimming. */
+const TANK_IDS: ReadonlySet<string> = new Set(FURNITURE_TYPES.filter((t) => t.show === 'tank').map((t) => t.id));
+export const isTank = (typeId: string): boolean => TANK_IDS.has(typeId);
+
+/** The fish YOU put in a tank, by slot order. Of a bag fish only its size class is known, so it is drawn at the middle of that class. */
+export function chosenFish(item: Pick<FurnitureItem, 'typeId' | 'shown'>): (TankFish & { slot: number; sizeName: FishSize })[] {
+  return shownIds(item).flatMap((id, slot) => {
+    const type = id === null ? undefined : FISH_TYPES.find((f) => f.id === id);
+    if (!type) return [];
+    const sizeName = oneSize(item.shown?.fishSizes?.[slot] ?? undefined) ?? 'medium';
+    const cm = sizeCm(type.id, sizeName);
+    return [{ id: type.id, cm, rank: type.rank, size: sizeShare(type, cm), slot, sizeName }];
+  });
+}
+
+/** The room shows no more fish of your own than this, so no more go in: a fish you put in is always seen. */
+export const tankRoomFull = (items: readonly Pick<FurnitureItem, 'typeId' | 'roomId' | 'shown'>[], roomId: number | null): boolean =>
+  items.reduce((n, i) => n + (i.roomId === roomId && isTank(i.typeId) ? chosenFish(i).length : 0), 0) >= AQUARIUM_ROOM_CHOSEN;
+
+/**
+ * What swims in every tank among the `items` of ONE room, by uid: your own choice where there is one, and in the other tanks your best catches by
+ * themselves (as before 30 Dec: rarest first, `featured` in front when caught, shared out so that other tanks show other fish). Before the first catch two
+ * perch swim. Own choices go before the drawing limit of a room.
+ */
+export function roomSwimmers(player: Partial<Pick<Player, 'fishRecords'>>, items: readonly Pick<FurnitureItem, 'uid' | 'typeId' | 'shown'>[], featured?: string): Map<number, TankFish[]> {
+  const tanks = items.filter((i) => isTank(i.typeId)).sort((a, b) => a.uid - b.uid);
+  const out = new Map<number, TankFish[]>();
+  let drawn = 0;
+  for (const t of tanks) {
+    const own = chosenFish(t);
+    if (own.length === 0) continue;
+    const fish = own.slice(0, Math.max(0, AQUARIUM_ROOM_CHOSEN - drawn)).map(({ slot: _slot, sizeName: _size, ...f }) => f);
+    drawn += fish.length;
+    out.set(t.uid, fish);
+  }
+  const left = Math.max(0, AQUARIUM_ROOM_FISH - drawn);
+  const auto = tanks.filter((t) => !out.has(t.uid)).slice(0, left);
+  const best = tankFish(player.fishRecords, AQUARIUM_ROOM_FISH, featured);
+  const shares = shareFish(best.length > 0 ? best : FIRST_FISH, auto.map((t) => showSlotsOf(t.typeId)), left);
+  auto.forEach((t, i) => out.set(t.uid, shares[i]!));
+  return out;
 }
 
 /**
@@ -195,11 +256,13 @@ export function isShowableId(kind: ShowKind, id: string): boolean {
  * view as the host's, read only: no choices, `visit` true. `record` = the plaque species' record the host's room view carried. Null for a
  * piece that is not a showcase.
  */
-export function visitShowcaseView(item: Pick<FurnitureItem, 'uid' | 'typeId' | 'shown'>, record?: Pick<FishRecord, 'cm' | 'g'> | null): ShowcaseView | null {
+export function visitShowcaseView(item: Pick<FurnitureItem, 'uid' | 'typeId' | 'shown'>, record?: Pick<FishRecord, 'cm' | 'g'> | null, swim: readonly TankFish[] = []): ShowcaseView | null {
   const kind = showKindOf(item.typeId);
   if (!kind) return null;
-  const first = shownIds(item)[0];
-  const plaque = kind === 'fish' && first ? plaqueOf(first, record) : null;
+  if (kind === 'tank') return { uid: item.uid, typeId: item.typeId, kind, slots: [], plaque: null, choices: [], swim: [...swim], visit: true };
+  const first = kind === 'trophy' ? getFurnitureType(item.typeId).showFish : shownIds(item)[0];
+  const plaque = (kind === 'fish' || kind === 'trophy') && first ? plaqueOf(first, record) : null;
+  if (kind === 'trophy') return { uid: item.uid, typeId: item.typeId, kind, slots: [], plaque, choices: [], visit: true };
   const slots = shownIds(item).map((id): ShownThing | null => {
     if (id === null || !isShowableId(kind, id)) return null;
     if (kind === 'fish') return plaque ? { id, name: plaque.name, rank: plaque.rank } : null;
@@ -217,6 +280,8 @@ export interface ShowChoice {
   /** Bag count (items) or the record line (fish). */
   count?: number;
   line?: string;
+  /** A fish for an aquarium: its size class (one choice per kind and size). */
+  size?: FishSize;
 }
 
 /** What may go on a piece: bag things the player has (rarest first, then name), or the species with a record (heaviest first). */
@@ -231,6 +296,12 @@ export function showChoices(state: Pick<GameState, 'player'>, typeId: string): S
         return { id, name: m.name, rank: m.rank, count: n };
       })
       .sort((a, b) => rankOrder[a.rank] - rankOrder[b.rank] || a.name.localeCompare(b.name));
+  }
+  if (kind === 'tank') {
+    return FISH_TYPES.flatMap((f) => {
+      const stock = fishStock(state.player, f.id);
+      return [...FISH_SIZES].reverse().filter((size) => stock[size] > 0).map((size) => ({ id: f.id, name: f.name, rank: f.rank, count: stock[size], size, line: FISH_SIZE_NAMES[size] }));
+    }).sort((a, b) => rankOrder[a.rank] - rankOrder[b.rank]);
   }
   if (kind === 'fish') {
     const out: (ShowChoice & { g: number })[] = [];
@@ -252,7 +323,7 @@ export function shownName(id: string): string {
 export function showcaseNear(items: readonly FurnitureItem[], roomId: number, at: Point, cells: number): boolean {
   const reach = cells * BUILD_CELL;
   return items.some((i) => {
-    if (i.roomId !== roomId || !i.shown || showKindOf(i.typeId) === null || !isShowcaseFilled(i)) return false;
+    if (i.roomId !== roomId || !i.shown || [null, 'tank'].includes(showKindOf(i.typeId)) || !isShowcaseFilled(i)) return false;
     const c = footprintCenter(i, i.typeId);
     return Math.hypot(c.x - at.x, c.y - at.y) <= reach;
   });
@@ -263,6 +334,8 @@ export interface ShownThing {
   id: string;
   name: string;
   rank: Rank;
+  /** A fish in an aquarium: its size class. */
+  size?: FishSize;
 }
 
 /** Everything the client needs about one placed showcase piece (GameAPI.getShowcase / setShown). */
@@ -272,7 +345,11 @@ export interface ShowcaseView {
   kind: ShowKind;
   /** One entry per slot (null = empty). */
   slots: (ShownThing | null)[];
-  /** The plaque's live record (fish kind only). */
+  /** What swims in this aquarium now (tank kind only): your own choice, else your best catches. */
+  swim?: TankFish[];
+  /** This room shows as many of your own fish as it can: none can go in until one comes out (tank kind only). */
+  roomFull?: boolean;
+  /** The plaque's live record (fish and trophy kind). */
   plaque: PlaqueView | null;
   /** Your longest record (fish kind, own room only): the 'Hang my biggest' button. */
   biggest?: PlaqueView | null;
@@ -282,11 +359,22 @@ export interface ShowcaseView {
   visit?: boolean;
 }
 
-export function showcaseView(state: Pick<GameState, 'player' | 'items'>, uid: number): ShowcaseView | null {
+/** `featured` = the fish of the week, for the tanks that fill themselves. */
+export function showcaseView(state: Pick<GameState, 'player' | 'items'>, uid: number, featured?: string): ShowcaseView | null {
   const item = state.items.find((i) => i.uid === uid);
   const kind = item ? showKindOf(item.typeId) : null;
   if (!item || !kind || item.roomId === null) return null;
+  if (kind === 'tank') {
+    const own = chosenFish(item);
+    const slots = shownIds(item).map((_, i): ShownThing | null => {
+      const f = own.find((o) => o.slot === i);
+      return f ? { id: f.id, name: getMaterialType(f.id as MaterialId).name, rank: f.rank, size: f.sizeName } : null;
+    });
+    const swim = roomSwimmers(state.player, state.items.filter((i) => i.roomId === item.roomId), featured).get(uid) ?? [];
+    return { uid, typeId: item.typeId, kind, slots, plaque: null, swim, ...(tankRoomFull(state.items, item.roomId) ? { roomFull: true } : {}), choices: showChoices(state, item.typeId) };
+  }
   const plaque = plaqueView(state, item);
+  if (kind === 'trophy') return { uid, typeId: item.typeId, kind, slots: [], plaque, choices: [] };
   const slots = shownIds(item).map((id): ShownThing | null => {
     if (id === null) return null;
     if (kind === 'fish') return plaque ? { id, name: plaque.name, rank: plaque.rank } : null;

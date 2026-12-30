@@ -13,6 +13,8 @@ import type { FurnitureItem, Point } from '../types.ts';
 import { parseSpaceId, type LiveSpaceId } from './live.ts';
 import { liveRoomSpace, type LiveSpaceDef } from './liveSpace.ts';
 import type { RoomView, RoomViewItem } from './protocol.ts';
+import { FISH_TYPES } from '../fish.ts';
+import { FIRST_FISH, sizeShare, type TankFish } from '../fishShow.ts';
 import { isShowableId, showKindOf, showSlotsOf, visitShowcaseView, type ShowcaseView } from '../showcase.ts';
 
 /** The room id a visited room gets on the visitor's screen (a data room: negative, never saved; the square is -100, the carnival -101). */
@@ -55,7 +57,7 @@ export function viewShown(i: Pick<RoomViewItem, 'typeId' | 'shown'>): { ids: (st
   } catch {
     return undefined;
   }
-  if (!kind) return undefined;
+  if (!kind || kind === 'tank' || kind === 'trophy') return undefined; // these travel as `swim` and `rec`
   const ids = Array.from({ length: showSlotsOf(i.typeId) }, (_, n) => {
     const s = i.shown?.[n];
     return typeof s === 'string' && isShowableId(kind, s) ? s : null;
@@ -67,14 +69,26 @@ export function viewShown(i: Pick<RoomViewItem, 'typeId' | 'shown'>): { ids: (st
 const viewRecord = (r: RoomViewItem['rec']): { cm: number; g: number } | null =>
   r && Number.isFinite(r.cm) && r.cm > 0 ? { cm: r.cm, g: Number.isFinite(r.g) && r.g > 0 ? r.g : 0 } : null;
 
+/** The fish of a view's aquarium, checked: kinds this build knows, at most as many as fit, a length that kind can have. */
+export function viewSwim(i: Pick<RoomViewItem, 'typeId' | 'swim'>): TankFish[] {
+  if (!Array.isArray(i.swim)) return FIRST_FISH.slice(0, showSlotsOf(i.typeId)); // an older server: water without a fish looks broken
+  return i.swim.slice(0, showSlotsOf(i.typeId)).flatMap((f) => {
+    const type = FISH_TYPES.find((t) => t.id === f?.id);
+    if (!type || !Number.isFinite(f.cm) || f.cm <= 0) return [];
+    const cm = Math.min(f.cm, type.maxCm ?? f.cm);
+    return [{ id: type.id, cm, rank: type.rank, size: sizeShare(type, cm) }];
+  });
+}
+
 /** The read-only showcase views of a visited room's pieces, by uid (what the visitor's panel and the room's shelves show). */
 export function visitShowcases(view: RoomView, items: readonly FurnitureItem[]): Map<number, ShowcaseView> {
-  const recs = new Map(view.items.map((i) => [i.uid, viewRecord(i.rec)] as const));
+  const seen = new Map(view.items.map((i) => [i.uid, i] as const));
   const out = new Map<number, ShowcaseView>();
   for (const item of items) {
     let v: ShowcaseView | null = null;
     try {
-      v = visitShowcaseView(item, recs.get(item.uid) ?? null);
+      const from = seen.get(item.uid);
+      v = visitShowcaseView(item, viewRecord(from?.rec), from && showKindOf(item.typeId) === 'tank' ? viewSwim(from) : []);
     } catch {
       v = null;
     }

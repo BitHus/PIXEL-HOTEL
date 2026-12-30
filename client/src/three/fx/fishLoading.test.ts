@@ -89,11 +89,10 @@ describe('the places that show fish', () => {
     const { setupFishShowTank3d } = await import('../outdoors/fishShowTank3d.ts');
     const { FISH_PATIENCE_MS } = await import('./fishModels3d.ts');
     set('stripe_pike', 'hangs');
-    const rec = { cm: 40, count: 1 };
-    const api = { getPlayer: async () => ({ fishRecords: { mudfin: { ...rec, cm: 12 }, stripe_pike: rec, silver_dace: { ...rec, cm: 10 } } }) } as unknown as GameAPI;
+    const f = { cm: 12, rank: 'common', size: 0.5 };
+    const api = { getShowcase: async () => ({ swim: ['mudfin', 'stripe_pike', 'silver_dace'].map((id) => ({ ...f, id })) }) } as unknown as GameAPI;
     const scene = new THREE.Scene();
-    const toast = vi.fn();
-    const tank = setupFishShowTank3d({ scene, view: view('fish_tank'), api, toast });
+    const tank = setupFishShowTank3d({ scene, view: view('fish_tank'), api });
     tank.update(0);
     await soon();
     expect(pictured(scene)).toEqual([true, true]);
@@ -104,18 +103,18 @@ describe('the places that show fish', () => {
     expect(pictured(scene)).toEqual([true, true, true]);
     tank.dispose();
   });
-  it('the tank without a catch: two pebble perch swim in each, a bowl holds one, and the tap still says what it is for', async () => {
+  it('the tank without a catch: two pebble perch swim in each, a bowl holds one, and a tap opens the tank', async () => {
     const { setupFishShowTank3d } = await import('../outdoors/fishShowTank3d.ts');
     const three = { items: [1, 2, 3].map((uid) => ({ uid, typeId: uid === 3 ? 'fish_bowl' : 'fish_tank' })), model: () => Object.assign(new THREE.Group(), { visible: true }), pick: () => ({ uid: 1 }) } as unknown as RoomView3d;
     const scene = new THREE.Scene();
-    const toast = vi.fn();
-    const tank = setupFishShowTank3d({ scene, view: three, api: { getPlayer: async () => ({}) } as unknown as GameAPI, toast });
+    const open = vi.fn();
+    const tank = setupFishShowTank3d({ scene, view: three, api: { getShowcase: async () => null } as unknown as GameAPI, open });
     tank.update(0);
     await soon();
     expect(net.asked).toEqual(['pebble_perch']);
     expect(pictured(scene)).toEqual([true, true, true, true, true]);
     expect(tank.tap(new THREE.Raycaster())).toBe(true);
-    expect(toast.mock.calls[0]![0]).toContain('Catch fish');
+    expect(open).toHaveBeenCalledWith(1);
     tank.dispose();
   });
   it('a fallen fish: a stand-in at first, then itself, and the next one at once', async () => {

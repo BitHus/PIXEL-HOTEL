@@ -213,7 +213,7 @@ export const lakesideApi = {
             h.commit(weighed.state);
             weighIn = { best: weighed.best, bestG: weighed.view.bestG, marks: weighed.marks };
           }
-          caught = { id: next.catchId, rank: next.rank, cm: next.cm, record: res.record !== null, ...(res.record ? { recordKind: res.record } : {}), ...(h.inRealm && realmWaterApi.castHome(h) ? { home: true } : {}) };
+          caught = { id: next.catchId, rank: next.rank, cm: next.cm, record: res.record !== null, ...(res.record ? { recordKind: res.record } : {}), ...(h.inRealm && realmWaterApi.castHome(h) ? { home: true } : {}), ...(res.trophy ? { trophy: res.trophy } : {}) };
           // WG8b: a record (or a first) out of your own pond earns its renown once.
           if (caught.home && caught.record) {
             const won = awardPondRenown(h.state, { homeRecord: true }, h.now());

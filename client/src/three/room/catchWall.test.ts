@@ -1,7 +1,7 @@
 // CATCH WALL (25 Dec): the bigger-looking board must hang everywhere the old plaque hung, and the fish must show the record.
 import { beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { CATCH_TYPES, getFurnitureType } from '@pixel-hotel/shared';
+import { CATCH_TYPES, FISH_TROPHY_TYPES, getFurnitureType } from '@pixel-hotel/shared';
 import { furnitureModel } from '../models.ts';
 import { PLATE_Y } from '../models/showcase.ts';
 import { putAllFish } from '../fx/fishModels.testkit.ts';
@@ -44,5 +44,15 @@ describe('catch wall', () => {
     expect(boxOf(mountedFish('glass_sturgeon', 170)).max.x).toBeGreaterThan(0.65);
     expect(boxOf(mountedFish('old_king_barbel', 200)).max.x).toBeGreaterThan(0.75);
     expect(boxOf(mountedFish('mudfin', 8)).max.x).toBeLessThan(0.35);
+  });
+
+  it('a wall trophy: every kind has one, inside its own cells, and its rim is not the catch wall\'s', () => {
+    for (const f of FISH_TROPHY_TYPES) {
+      const b = boxOf(furnitureModel(f.id, f.w, f.d));
+      expect(b.max.x, f.id).toBeLessThanOrEqual(f.w / 64 + 0.005);
+      expect(b.min.x, f.id).toBeGreaterThanOrEqual(-f.w / 64 - 0.005);
+      expect(b.min.y, f.id).toBeGreaterThan(0.06);
+      expect(b.max.y, f.id).toBeLessThanOrEqual(f.height / 32 + 0.15);
+    }
   });
 });

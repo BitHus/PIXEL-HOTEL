@@ -2319,6 +2319,8 @@
     "onSurface": true,
     "freeOnSurface": true,
     "wall": false,
+    "show": "tank",
+    "showSlots": 3,
     "placeFree": true,
     "facings": [
       "down"

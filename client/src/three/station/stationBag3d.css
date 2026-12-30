@@ -95,6 +95,13 @@
 @keyframes sb-pop { 40% { transform: scale(1.16); } }
 #ui .sb-fly { position: fixed; left: 0; top: 0; z-index: 9; width: 44px; height: 44px; image-rendering: pixelated; pointer-events: none; }
 
+/* The size of a fish, top left on its picture (the number stays bottom right). */
+#ui .sb-tag { position: absolute; left: 3px; top: 3px; padding: 1px 4px; border-radius: 4px; background: #181425; color: #fff6e0; font-size: 12px; line-height: 1.1; pointer-events: none; }
+/* The aquarium: five fish side by side still fit a phone. */
+#ui .station-bag[data-station='aquarium'] .sb-slots { gap: 4px; padding: 6px; }
+#ui .station-bag[data-station='aquarium'] .sb-cell { width: 62px; }
+#ui .station-bag[data-station='aquarium'] .slot.sb-slot { width: 58px; height: 58px; }
+
 /* Carrying it yourself: the picture hangs on the finger, the slots that take it light up, the rest steps back. */
 #ui .sb-grid .sb-item.fits, #ui .sb-slot { touch-action: none; }
 @media (hover: hover) { #ui .sb-grid .sb-item.fits, #ui .sb-slot:not(.empty) { cursor: grab; } #ui .station-bag.dragging :is(.sb-slot, .sb-item) { cursor: grabbing; } }

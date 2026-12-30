@@ -64,3 +64,9 @@
 }
 /* Three narrow cards on a wide screen: 'Not caught yet' takes two lines instead of dots. */
 #ui .book-panel :is(.fish-page, .fish-others) .book-card .book-status { white-space: normal; text-wrap: balance; }
+
+/* THE WALL TROPHY (30 Dec): from the gold end of the ruler on, a fish gives one; a card that has it wears a gold rim. */
+#ui .book-panel .fish-rule b { position: absolute; left: var(--trophy); right: 0; bottom: -3px; height: 6px; min-width: 6px; background: #fee761; box-shadow: 0 0 0 2px #181425; }
+#ui .book-panel .fish-trophy { margin: 0 0 8px; font-size: 15px; line-height: 1.3; }
+#ui .book-panel .fish-trophy.won { color: #fee761; }
+#ui .book-panel .fish-page .fish-card.trophy { box-shadow: inset 0 0 0 2px #feae34; }

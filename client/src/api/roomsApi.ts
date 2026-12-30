@@ -2,6 +2,9 @@
 // class method of the same name did (R1 split: no change in behaviour; the class delegates here).
 
 import { takeDropsAlong,
+  weekIndexOf,
+  weighInTarget,
+  type FishSize,
   placedPlaces,
   type PlacedPlace,
   furnishInn, furnishCellar, plantCellarSprouts, tidyStarterInn, tidyKitchen18, tidyFront19, grantRankWear,
@@ -286,13 +289,13 @@ export const roomsApi = {
 
   /** C5 SHOWCASE: only pieces in a room of the player (the one you stand in or any other of yours). */
   async getShowcase(h: LocalGameAPI, uid: number): Promise<ShowcaseView | null> {
-    return showcaseView(h.state, uid);
+    return showcaseView(h.state, uid, weighInTarget(weekIndexOf(h.now())).id);
   },
 
-  async setShown(h: LocalGameAPI, uid: number, slot: number, id: string | null): Promise<{ view: ShowcaseView; items: FurnitureItem[] } | null> {
+  async setShown(h: LocalGameAPI, uid: number, slot: number, id: string | null, size?: FishSize): Promise<{ view: ShowcaseView; items: FurnitureItem[] } | null> {
     if (typeof id !== 'string' && id !== null) return null;
-    const next = setShown(h.state, uid, slot, id, h.now());
-    const view = next && showcaseView(next, uid);
+    const next = setShown(h.state, uid, slot, id, h.now(), size);
+    const view = next && showcaseView(next, uid, weighInTarget(weekIndexOf(h.now())).id);
     if (!next || !view) return null;
     h.commit(next);
     return { view, items: h.visibleItems() };

@@ -3,9 +3,10 @@
 // part of the model: room/showcase3d.ts draws them at SHOWCASE_SPOTS (model space), so the merged room batch never has to change.
 // Footprints and heights match shared/data/furniture.json (curio_shelf 64 x 8 px, 40 high; best_catch_plaque 48 x 6 px, 34 high).
 import * as THREE from 'three';
+import { FISH_TROPHY_TYPES, type Rank } from '@pixel-hotel/shared';
 import { brass, cy, glass, type Build } from './common.ts';
 import { rb, sph } from './chunky.ts';
-import { Craft } from './craft.ts';
+import { Craft, type Tone } from './craft.ts';
 import { curioShelf } from './racks.ts';
 
 // ---- CURIO SHELF (wall, 64 px): three cubbies under an arched crown (racks.ts, 24 Dec) ----
@@ -56,18 +57,27 @@ function rope(c: Craft, a: readonly [number, number, number], b: readonly [numbe
   }
 }
 
-function catchWall(g: THREE.Group): void {
+/** THE WALL TROPHY (30 Dec, shared fishTrophy.ts): the same board, so it hangs wherever a catch wall hangs, but nobody takes it for one: a dark back, a gold
+ *  rim with a second gold line inside it, gold studs, and the water in the colour of the fish's rank. Long kinds hang on a board a third bigger. */
+export const TROPHY_BIG_K = 4 / 3;
+const TROPHY_WATER: Readonly<Record<Rank, { panel: Tone; lit: Tone }>> = {
+  common: { panel: 'leaf', lit: 'leafPale' }, rare: { panel: 'woad', lit: 'woadLit' }, ultra_rare: { panel: 'beet', lit: 'turnipTop' }, legendary: { panel: 'oxblood', lit: 'russetLit' },
+};
+
+function catchWall(g: THREE.Group, won: Rank | null = null, k = 1): void {
   const c = new Craft(0);
-  c.at([0, CATCH_Y, 0], [0, 0, 0], 1, () => {
-    c.sawn(shield(36, 0.012), 0.085, 'walnut', 0, 0, -0.0375, { grain: 'x', edge: 0.02 });
-    c.sawn(shield(28, RIM), 0.05, 'tarn', 0, 0, PANEL_Z - 0.025, { grain: 'x', edge: 0 });
-    c.tube(shield(40, RIM).map(([x, y]) => [x, y, RIM_Z] as const), RIM, 'chestnut', 8, true);
+  const water = won ? TROPHY_WATER[won] : { panel: 'tarn', lit: 'tarnLit' } as const;
+  c.at([0, CATCH_Y * k, 0], [0, 0, 0], k, () => {
+    c.sawn(shield(36, 0.012), 0.085, won ? 'lordOakDark' : 'walnut', 0, 0, -0.0375, { grain: 'x', edge: 0.02 });
+    c.sawn(shield(28, RIM), 0.05, water.panel, 0, 0, PANEL_Z - 0.025, { grain: 'x', edge: 0 });
+    c.tube(shield(40, RIM).map(([x, y]) => [x, y, RIM_Z] as const), RIM, won ? 'gold' : 'chestnut', 8, true);
+    if (won) c.tube(shield(36, RIM * 2 + 0.03).map(([x, y]) => [x, y, PANEL_Z] as const), 0.012, 'goldLit', 5, true);
     // Waves cut in the water: three calm lines, the middle one behind the fish.
     for (const [y, k, at] of [[0.665, 0.5, 0], [0.5, 0.6, 1.4], [0.35, 0.52, 2.6]] as const)
-      c.tube(Array.from({ length: 9 }, (_, i) => [((i / 8) * 2 - 1) * k, y + Math.sin(i * 1.5 + at) * 0.016, PANEL_Z] as const), 0.008, 'tarnLit', 4);
+      c.tube(Array.from({ length: 9 }, (_, i) => [((i / 8) * 2 - 1) * k, y + Math.sin(i * 1.5 + at) * 0.016, PANEL_Z] as const), 0.008, water.lit, 4);
     // The brass plate stays blank here: room/showcase3d.ts writes the record on it.
     c.board(0.5, 0.14, 0.03, 'plate', 0, PLATE_Y - 0.07 - CATCH_Y, PANEL_Z + 0.013, { edge: 0.01 });
-    for (const s of [-1, 1]) c.turn([[0, 0], [0.034, 0], [0.036, 0.014], [0.022, 0.032], [0, 0.038]], 8, 'brass', s * 0.345, 0.225, PANEL_Z - 0.004, { rot: [Math.PI / 2, 0, 0] });
+    for (const s of [-1, 1]) c.turn([[0, 0], [0.034, 0], [0.036, 0.014], [0.022, 0.032], [0, 0.038]], 8, won ? 'goldLit' : 'brass', s * 0.345, 0.225, PANEL_Z - 0.004, { rot: [Math.PI / 2, 0, 0] });
     for (const s of [-1, 1]) {
       // The loop goes round the rim, through the board.
       c.tube(Array.from({ length: 8 }, (_, i) => {
@@ -136,4 +146,5 @@ export const SHOWCASE_MODELS: Record<string, Build> = {
   best_catch_plaque: (g) => catchWall(g),
   jewel_plinth: (g, w) => jewelPlinth(g, w),
   bug_jar: (g) => bugJar(g),
+  ...Object.fromEntries(FISH_TROPHY_TYPES.map((t): [string, Build] => [t.id, (g) => catchWall(g, t.rank, t.w > 48 ? TROPHY_BIG_K : 1)])),
 };

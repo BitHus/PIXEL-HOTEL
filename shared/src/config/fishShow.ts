@@ -11,3 +11,12 @@ export const NEAR_RECORD_SHARE = 0.92;
 export const SIZE_STAR_STEPS: readonly [number, number] = [0.4, 0.8];
 /** How long the avatar holds a fish up (ms) by rank: rarer fish are shown off a little longer. */
 export const HOLD_UP_MS = { common: 1400, rare: 1800, ultra_rare: 2200, legendary: 2800 } as const;
+/** Fish YOU put in are always drawn, up to this many in one room; your best catches fill up by themselves to AQUARIUM_ROOM_FISH. */
+export const AQUARIUM_ROOM_CHOSEN = 24;
+/** THE WALL TROPHY (30 Dec, owner): a fish of at least this share of its species' longest length gives one. */
+export const TROPHY_SHARE = 0.95;
+/** A species that grows at least this long hangs on the big board. */
+export const TROPHY_BIG_CM = 100;
+/** HOW BIG A FISH LOOKS (30 Dec, owner: "a heavier fish must really look bigger"): 0 = nothing, 1 = this many grams; the fourth root keeps a fish of 10 g
+ *  readable while each doubling of the weight still shows. */
+export const FISH_LOOK = { fullG: 80_000, power: 0.25 } as const;
