@@ -1,3 +1,6 @@
+- The tavern is bigger: the hall is 25 by 14 and the kitchen 12 by 8, still one open house. Your own tavern grows along; everything stays where you put it.
+- A new tavern starts a little run down. Tap a cobweb, a loose board or a cracked wall to mend it with planks and stone from your bag. Taverns from before stay whole.
+- Everybody has a cellar now, free and from the first minute: 16 by 12, with stone arches where your casks can stand. If you paid 300 gems for yours, they are back.
 - 30 Dec (local). Your fish are much easier to see: all five aquariums are roomier, no wooden post stands in front of the water any more, and the fish in them are clearly bigger.
 - 30 Dec (local). The three-tap games count along (1 of 3), and rings, props and landmarks say what they give or that they are only decoration.
 - 30 Dec (local). The mine: tap a rock or an insect and you take the pickaxe or the net by yourself. The last thing you tap is what happens. Insects are rarer, and one catch is worth more.
