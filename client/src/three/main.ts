@@ -117,7 +117,7 @@ import { setupDowsing3d } from './game/dowsing3d.ts';
 import { setupPlacedMark3d } from './game/placedMark3d.ts';
 import { RoomView3d } from './room/roomView.ts';
 import { onFishIn } from './fx/fishModels3d.ts';
-import { MOUNTED_FISH } from './models/chunky4.ts';
+import { PIECE_FISH } from './models.ts';
 import { onPlaygroundFurniture } from './models/playgroundFurniture.ts';
 import { onShowpiece } from './models/showpieces.ts';
 import { runTitle3d, titleGone, titleStay } from './title/title3d.ts';
@@ -214,7 +214,7 @@ async function start(): Promise<void> {
   const view = new RoomView3d(stage.scene, room, items, squareFirst);
   onPlaygroundFurniture(() => view.redrawLate());
   onShowpiece(() => view.redrawLate());
-  onFishIn((id) => id === MOUNTED_FISH && view.redrawLate());
+  onFishIn((id) => Object.values(PIECE_FISH).includes(id) && view.redrawLate());
   /** Window glass and the world's own night pieces follow night and day (also after every room redraw). */
   // The lit glass (lanterns, sconces, windows) wakes with the hall fire.
   const lightGlass = (): void => void (view.world.windowGlass.emissiveIntensity = (stage.night ? 1.3 : 0.15) * warmShare(stage.warmth, 0.25));

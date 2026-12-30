@@ -45,7 +45,8 @@ import { STATION_MODELS } from './models/stations.ts';
 import { SHOP_CRAFT_MODELS, SHOP_SURFACES } from './models/shopCraft.ts';
 import { SHOP_CRAFT_MODELS_2 } from './models/shopCraft2.ts';
 import { pageSearch } from '../api/pageQuery.ts';
-import { fishLate } from './fx/fishModels3d.ts';
+import { fishLate, loadFish } from './fx/fishModels3d.ts';
+import { SMOKED_FISH } from './models/racks.ts';
 import { loadPlaygroundFurniture, PLAYGROUND_FURNITURE, playgroundLate } from './models/playgroundFurniture.ts';
 import { loadShowpiece, SHOWPIECE_MODELS, showpieceLate } from './models/showpieces.ts';
 
@@ -103,8 +104,10 @@ function modelOfType(typeId: string): string | undefined {
   }
 }
 
-/** The wall's fish is still a stand-in (fx/fishModels3d.ts; asking for the model fetches it). */
-export const mountedLate = (typeId: string): boolean => typeId === 'mounted_fish' && fishLate(MOUNTED_FISH);
+/** The pieces with a fish of the fish book in them (fx/fishModels3d.ts ids). */
+export const PIECE_FISH: Readonly<Record<string, string>> = { mounted_fish: MOUNTED_FISH, smoke_rack: SMOKED_FISH };
+/** Its fish is still a stand-in (fx/fishModels3d.ts; asking for the model fetches it). */
+export const mountedLate = (typeId: string): boolean => fishLate(PIECE_FISH[typeId] ?? '');
 
 /** The template key of a furniture model and what builds it (footprint in world px, as in the data). */
 function recipe(typeId: string, wPx: number, dPx: number): { key: string; build: (raw: THREE.Group) => void } {
@@ -120,6 +123,7 @@ function recipe(typeId: string, wPx: number, dPx: number): { key: string; build:
   }
   const showLate = showpieceLate(typeId) || mountedLate(typeId);
   if (showLate && typeof document !== 'undefined') loadShowpiece(typeId).catch(() => undefined);
+  if (mountedLate(typeId) && typeof document !== 'undefined') loadFish(PIECE_FISH[typeId]!).catch(() => undefined);
   const tint = !HAND_MADE[typeId] && hand ? tintOfType(typeId) : undefined; // only reused models (modelOf) are tinted
   return { key: `${typeId}:${wPx}x${dPx}${late || showLate ? ':late' : ''}`, build: (raw) => {
     if (hand) {

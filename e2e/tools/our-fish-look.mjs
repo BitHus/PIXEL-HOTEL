@@ -1,5 +1,5 @@
 // DEV: every place where our own fish took over from made-up ones (29 Dec): the fish stall and smoke hut of South Beach from four sides, the mounted
-// fish and the fish tanks in the own room (before and after a first catch), and fish dropped on the floor.
+// fish, the catch wall, a curio shelf and a smoke rack with fish and the fish tanks in the own room (before and after a first catch), and fish dropped on the floor.
 // Usage: PORT=5963 OUT=<dir> [Q=&hour=12] [SUMMER=2027-06-15T12:00:00] [ONLY=beach|room] [VP=1000x800] node e2e/tools/our-fish-look.mjs
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -64,9 +64,9 @@ try {
       if (window.__ph3d.view.room.kind !== 'hotel') { await places.open(room.id); await new Promise((r) => setTimeout(r, 4000)); }
       let s = api.state;
       const had = s.items.some((i) => i.typeId === 'fish_tank' && i.roomId);
-      const kinds = ['mounted_fish', 'fish_tank', 'fish_tank', 'fish_tank'];
+      const kinds = ['mounted_fish', 'fish_tank', 'fish_tank', 'fish_tank', 'curio_shelf', 'smoke_rack', 'best_catch_plaque'];
       const uids = kinds.map((_, i) => s.nextUid + i);
-      if (!had) api.commit({ ...s, nextUid: s.nextUid + 4, items: [...s.items, ...kinds.map((typeId, i) => ({ uid: uids[i], typeId, ownerId: s.player.id, roomId: null, x: 0, y: 0, facing: 'down', onItemUid: null }))] });
+      if (!had) api.commit({ ...s, nextUid: s.nextUid + kinds.length, items: [...s.items, ...kinds.map((typeId, i) => ({ uid: uids[i], typeId, ownerId: s.player.id, roomId: null, x: 0, y: 0, facing: 'down', onItemUid: null, ...(typeId === 'curio_shelf' ? { shown: { ids: ['copper_trout', 'pebble_perch', 'lantern_carp'] } } : typeId === 'best_catch_plaque' ? { shown: { ids: ['lantern_carp'] } } : {}) }))] });
       s = api.state;
       const materials = { ...s.player.materials };
       for (const id of ['pebble_perch', 'copper_trout', 'lantern_carp', 'stripe_pike']) materials[id] = 5;
@@ -74,7 +74,7 @@ try {
       const log = [];
       if (!had) for (const [i, uid] of uids.entries()) {
         let ok = false;
-        for (let x = 60 + i * 40; x < room.w - 30 && !ok; x += 8) for (const y of i === 0 ? [-40, -36, -32, -28] : [40, 48, 56, 72, 88]) {
+        for (let x = i > 3 ? 40 : 60 + i * 40; x < room.w - 30 && !ok; x += 8) for (const y of [0, 4, 6].includes(i) ? [-40, -36, -32, -28] : [40, 48, 56, 72, 88, 104, 120]) {
           ok = (await api.placeItem(uid, { center: { x, y }, facing: 'down', snap: true }).catch(() => null)) !== null;
           if (ok) break;
         }
@@ -84,7 +84,7 @@ try {
       window.__ph3d.view.setItems(api.state.items);
       return log;
     }, records);
-    const log = await place({});
+    const log = await place({ lantern_carp: { cm: 58, g: 0, at: 2 } });
     console.log(JSON.stringify(log));
     await page.waitForTimeout(3500);
     await shot('room-play');
@@ -92,7 +92,7 @@ try {
       const { api, view, rig } = window.__ph3d, V = rig.camera.position.constructor;
       const it = api.state.items.filter((n) => n.typeId === t && n.roomId)[i], m = view.model(it.uid);
       const p = m.getWorldPosition(new V());
-      return [p.x - 0.7, p.y, p.z - 0.3, p.x + 0.7, p.y + (t === 'mounted_fish' ? 1.5 : 0.7), p.z + 0.35];
+      return [p.x - 0.8, p.y, p.z - 0.3, p.x + 0.8, p.y + ({ fish_tank: 0.7, smoke_rack: 1.7 }[t] ?? 1.5), p.z + 0.35];
     }, [uidType, i]);
     // Fish on the floor, dropped out of the bag.
     console.log('drops', JSON.stringify(await page.evaluate(async () => {
@@ -106,6 +106,7 @@ try {
     const me = await page.evaluate(() => { const p = window.__ph3d.me.pos; return [p.x / 32, p.y / 32]; });
     await frame('drops', [me[0] - 1.2, 0, me[1] - 0.8, me[0] + 1.2, 1.2, me[1] + 1.2], 0);
     for (const d of [0, 45, 315]) await frame(`mounted-${d}`, await boxOf('mounted_fish'), d);
+    for (const t of ['curio_shelf', 'smoke_rack', 'best_catch_plaque']) for (const d of [0, 45, 315]) await frame(`${t}-${d}`, await boxOf(t), d);
     await frame('tank-first', await boxOf('fish_tank', 0), 20);
     await frame('tank-third', await boxOf('fish_tank', 2), 20);
     await place({ lantern_carp: { cm: 48, g: 0, at: 2 }, stripe_pike: { cm: 82, g: 0, at: 3 }, copper_trout: { cm: 40, g: 0, at: 4 } });

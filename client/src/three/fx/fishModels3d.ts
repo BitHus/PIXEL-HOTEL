@@ -5,9 +5,10 @@
 import * as THREE from 'three';
 import { fishShine, shineRank } from './fishShine.ts';
 
-const FILES = import.meta.glob<string>('../../assets/models/fish/*.glb', { query: '?url', import: 'default', eager: true }); // the addresses only
+const FILES = import.meta.glob<string>('../../assets/models/fish/**/*.glb', { query: '?url', import: 'default', eager: true }); // the addresses only
 const fileOf = (id: string): string | undefined => FILES[`../../assets/models/fish/${id}.glb`];
-export const FISH_MODEL_IDS: readonly string[] = Object.keys(FILES).map((f) => f.replace(/^.*\/|\.glb$/g, ''));
+/** 'small/<id>' = the same fish with few triangles, for a piece that holds many (art-src/fish-30dec/small.py). */
+export const FISH_MODEL_IDS: readonly string[] = Object.keys(FILES).filter((f) => !f.includes('/small/')).map((f) => f.replace(/^.*\/|\.glb$/g, ''));
 
 /** From nose to tail in the game (the files are 1 long). */
 export const FISH_LONG = 1.44;

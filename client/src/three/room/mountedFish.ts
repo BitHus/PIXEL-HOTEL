@@ -8,6 +8,8 @@ import { PANEL_Z, PLATE_Y, RIM, RIM_Z } from '../models/showcase.ts';
 const FISH_Z = RIM_Z + RIM + 0.03;
 const FISH_FOOT = PLATE_Y + 0.08;
 const FISH_Y = 0.585;
+/** No tail reaches further than this from the board's middle (a slim swordfish is the longest). */
+const TAIL_END = 0.8;
 /** The tallest a fish may stand on the board: deep fish (koi, bream) are kept in proportion to their own species' biggest. */
 const FISH_TALL = 0.72;
 
@@ -44,7 +46,7 @@ export function mountedFish(id: string, cm: number): THREE.Group {
   const g = new THREE.Group();
   fish.scale.setScalar(k);
   // A long fish hangs a little to the tail's side: its nose stays inside the rim and the tail goes over it.
-  const shift = 0.16 * (long - TROPHY_LENGTH.min) / (TROPHY_LENGTH.max - TROPHY_LENGTH.min);
+  const shift = Math.min(0.16 * (long - TROPHY_LENGTH.min) / (TROPHY_LENGTH.max - TROPHY_LENGTH.min), TAIL_END - long / 2);
   fish.position.set(shift - mid.x * k, Math.max(FISH_Y, FISH_FOOT + (size.y * k) / 2) - mid.y * k, FISH_Z);
   g.add(fish);
   return g;
