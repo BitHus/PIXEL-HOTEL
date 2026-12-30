@@ -1,0 +1,1 @@
+- The tavern is bigger: the hall is 25 by 14 and the kitchen 12 by 8, still one open house. Your own tavern grows along; everything stays where you put it.

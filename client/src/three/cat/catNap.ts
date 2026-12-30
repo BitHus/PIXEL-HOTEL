@@ -2,7 +2,7 @@
 // walks to the rug lying nearest the room's fires and lamps (the stove, lamps, torches: every placed piece with a light, a bigger light
 // counting more) and curls up on it for a nap. Move a rug next to the stove or a lamp and she changes her spot. Never advertised, nothing
 // saved, nothing paid. A tap (purr) wakes her as before. Time and rng are passed in; the path finder is passed in.
-import { getFurnitureType, type FurnitureItem, type Point } from '@pixel-hotel/shared';
+import { BUILD_CELL, getFurnitureType, hallHearthSpot, type FurnitureItem, type Point, type Room } from '@pixel-hotel/shared';
 
 /** Her first nap try comes this long after she appears, then a rest between naps (ms, a random point in each range). */
 export const NAP_FIRST_MS: readonly [number, number] = [20_000, 40_000];
@@ -72,9 +72,10 @@ export const NAP_HEARTH_K = 2;
 /** A placed piece that cooks (the stove) is a fire even without a light of its own: at least this warmth. */
 export const NAP_STOVE_K = 1.5;
 
-/** Where the tavern's built-in hearth warms (px): it stands in the west wall (world.ts, 2.6 cells above the door row). Pure. */
-export function tavernHearthSpot(doorYPx: number, cellPx: number): Point {
-  return { x: cellPx / 2, y: doorYPx - 2.6 * cellPx };
+/** Where the tavern's built-in hearth warms (px): the floor half a cell before it (shared hallHearthSpot: the west wall, or the back wall). Pure. */
+export function tavernHearthSpot(room: Room): Point {
+  const h = hallHearthSpot(room);
+  return h.side === 'back' ? { x: h.x, y: h.y + BUILD_CELL / 2 } : { x: BUILD_CELL / 2, y: h.y };
 }
 
 /** The rugs on this room's floor with their warmth (the room's lights, a bigger light more; a stove and the built-in hearth `fires`

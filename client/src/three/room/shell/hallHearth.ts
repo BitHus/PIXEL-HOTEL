@@ -4,7 +4,9 @@
 // Local +z faces the room. Keep every detail inside the existing wall trim depth; only the hearth stones lie further out, flat on the floor
 // (28 Dec): thinner than a rug, so feet, rugs and furniture go over them and the paths stay as they were.
 import * as THREE from 'three';
+import { BUILD_CELL, hallHearthSpot, type Room } from '@pixel-hotel/shared';
 import { retryDownload } from '../../models/retryDownload.ts';
+import type { HearthAt } from '../hearthSide.ts';
 import { slab, wallFrame } from './shellKit.ts';
 import { STONE, STONE_DARK, tone } from './tones.ts';
 
@@ -19,8 +21,15 @@ const APRON_JOINT = tone('#3f3d42');
 export const HEARTH_MOUTH = { half: 0.6, top: 1.3 };
 /** Where the short chimney ends: the smoke comes out here. */
 export const HEARTH_TOP = 2.44;
-/** Our own fire on the logs, from the wall's face and the middle of the mouth: x into the room, z along the wall. */
+/** Our own fire on the logs, from the wall's face and the middle of the mouth: x into the room, z along the wall (hearthSide.ts nearHearth turns them). */
 export const HEARTH_FLAMES = [{ x: -0.16, y: 0.38, z: -0.25, s: 0.19 }, { x: -0.1, y: 0.37, z: 0.01, s: 0.17 }, { x: -0.18, y: 0.38, z: 0.26, s: 0.21 }] as const;
+
+/** Where the hall's hearth stands (units) and its wall's way out. */
+export interface HearthPlace extends HearthAt { nx: number; nz: number }
+export function hearthPlace(room: Room): HearthPlace {
+  const s = hallHearthSpot(room);
+  return { x: s.x / BUILD_CELL, z: s.y / BUILD_CELL, nx: s.side === 'left' ? -1 : 0, nz: s.side === 'back' ? -1 : 0, back: s.side === 'back' };
+}
 
 /** What the file must stay within (hallHearth.test.ts, tavern/tavernBudget.test.ts): the tavern has 90k triangles in all. */
 export const HEARTH_TRIS = 4_400;
@@ -59,8 +68,9 @@ function standIn(): THREE.Group {
   return g;
 }
 
-export function hallHearth(west: THREE.Group, z: number): void {
-  const g = wallFrame(west, -1, 0, 0, z);
+/** `at` = the middle of the mouth on its wall line, `nx, nz` = that wall's way out (the west wall, or the back wall of the big tavern). */
+export function hallHearth(wall: THREE.Group, nx: number, nz: number, at: { x: number; z: number }): void {
+  const g = wallFrame(wall, nx, nz, at.x, at.z);
   const own = new THREE.Group();
   own.name = 'hall-hearth';
   own.userData.dynamic = true; // its own pictures: never merged into the wall

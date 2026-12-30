@@ -159,6 +159,11 @@
    ]
   },
   "shop": {
+   "tavern_hall": [
+    [{"id": "tavern_to_suite", "col": 1, "row": 6, "w": 2}, {"id": "tavern_to_garden", "col": 15, "row": 6, "w": 2}, {"id": "tavern_to_cellar", "col": 8, "row": 0, "w": 2}],
+    [{"id": "tavern_to_suite", "col": 1, "row": 6, "w": 2}, {"id": "tavern_to_garden", "col": 15, "row": 6, "w": 2}, {"id": "tavern_to_cellar", "col": 10, "row": 0, "w": 2}],
+    [{"id": "tavern_to_suite", "col": 1, "row": 6, "w": 2}, {"id": "tavern_to_garden", "col": 17, "row": 6, "w": 2}, {"id": "tavern_to_cellar", "col": 12, "row": 0, "w": 2}]
+   ],
    "square_shop": [
     [{ "id": "tavern_to_suite", "col": 1, "row": 6, "w": 2 }, { "id": "tavern_to_garden", "col": 15, "row": 6, "w": 2 }, { "id": "tavern_to_cellar", "col": 8, "row": 0, "w": 2 }],
     [{ "id": "tavern_to_suite", "col": 1, "row": 6, "w": 2 }, { "id": "tavern_to_garden", "col": 15, "row": 6, "w": 2 }, { "id": "tavern_to_cellar", "col": 10, "row": 0, "w": 2 }],
@@ -186,6 +191,11 @@
    ]
   },
   "shopApart": {
+   "tavern_hall": [
+    [{"id": "tavern_to_suite", "col": 0, "row": 10, "w": 2, "side": "west"}, {"id": "tavern_to_garden", "col": 15, "row": 0, "w": 2}, {"id": "tavern_to_cellar", "col": 0, "row": 2, "w": 2, "side": "west"}],
+    [{"id": "tavern_to_suite", "col": 0, "row": 10, "w": 2, "side": "west"}, {"id": "tavern_to_garden", "col": 19, "row": 0, "w": 2}, {"id": "tavern_to_cellar", "col": 0, "row": 2, "w": 2, "side": "west"}],
+    [{"id": "tavern_to_suite", "col": 0, "row": 10, "w": 2, "side": "west"}, {"id": "tavern_to_garden", "col": 23, "row": 0, "w": 2}, {"id": "tavern_to_cellar", "col": 0, "row": 2, "w": 2, "side": "west"}]
+   ],
    "square_shop": [
     [{ "id": "tavern_to_suite", "col": 0, "row": 8, "w": 2, "side": "west" }, { "id": "tavern_to_garden", "col": 15, "row": 0, "w": 2 }, { "id": "tavern_to_cellar", "col": 0, "row": 2, "w": 2, "side": "west" }],
     [{ "id": "tavern_to_suite", "col": 0, "row": 8, "w": 2, "side": "west" }, { "id": "tavern_to_garden", "col": 19, "row": 0, "w": 2 }, { "id": "tavern_to_cellar", "col": 0, "row": 2, "w": 2, "side": "west" }],
@@ -193,6 +203,11 @@
    ]
   },
   "shopApartV2": {
+   "tavern_hall": [
+    [{"id": "tavern_to_suite", "col": 0, "row": 10, "w": 2, "side": "west"}, {"id": "tavern_to_garden", "col": 15, "row": 0, "w": 2}, {"id": "tavern_to_cellar", "col": 8, "row": 8, "w": 2, "stairs": true}],
+    [{"id": "tavern_to_suite", "col": 0, "row": 10, "w": 2, "side": "west"}, {"id": "tavern_to_garden", "col": 19, "row": 0, "w": 2}, {"id": "tavern_to_cellar", "col": 8, "row": 8, "w": 2, "stairs": true}],
+    [{"id": "tavern_to_suite", "col": 0, "row": 10, "w": 2, "side": "west"}, {"id": "tavern_to_garden", "col": 23, "row": 0, "w": 2}, {"id": "tavern_to_cellar", "col": 8, "row": 8, "w": 2, "stairs": true}]
+   ],
    "square_shop": [
     [{ "id": "tavern_to_suite", "col": 0, "row": 8, "w": 2, "side": "west" }, { "id": "tavern_to_garden", "col": 15, "row": 0, "w": 2 }, { "id": "tavern_to_cellar", "col": 8, "row": 6, "w": 2, "stairs": true }],
     [{ "id": "tavern_to_suite", "col": 0, "row": 8, "w": 2, "side": "west" }, { "id": "tavern_to_garden", "col": 19, "row": 0, "w": 2 }, { "id": "tavern_to_cellar", "col": 8, "row": 6, "w": 2, "stairs": true }],
@@ -200,10 +215,22 @@
    ]
   },
   "shopApartV3": {
+   "tavern_hall": [
+    [{"id": "tavern_to_suite", "col": 0, "row": 10, "w": 2, "side": "west"}, {"id": "tavern_to_garden", "col": 15, "row": 0, "w": 2}, {"id": "tavern_to_cellar", "col": 2, "row": 8, "w": 2, "tight": true}],
+    [{"id": "tavern_to_suite", "col": 0, "row": 10, "w": 2, "side": "west"}, {"id": "tavern_to_garden", "col": 19, "row": 0, "w": 2}, {"id": "tavern_to_cellar", "col": 2, "row": 8, "w": 2, "tight": true}],
+    [{"id": "tavern_to_suite", "col": 0, "row": 10, "w": 2, "side": "west"}, {"id": "tavern_to_garden", "col": 23, "row": 0, "w": 2}, {"id": "tavern_to_cellar", "col": 2, "row": 8, "w": 2, "tight": true}]
+   ],
    "square_shop": [
     [{ "id": "tavern_to_suite", "col": 0, "row": 8, "w": 2, "side": "west" }, { "id": "tavern_to_garden", "col": 15, "row": 0, "w": 2 }, { "id": "tavern_to_cellar", "col": 2, "row": 6, "w": 2, "tight": true }],
     [{ "id": "tavern_to_suite", "col": 0, "row": 8, "w": 2, "side": "west" }, { "id": "tavern_to_garden", "col": 19, "row": 0, "w": 2 }, { "id": "tavern_to_cellar", "col": 2, "row": 6, "w": 2, "tight": true }],
     [{ "id": "tavern_to_suite", "col": 0, "row": 8, "w": 2, "side": "west" }, { "id": "tavern_to_garden", "col": 23, "row": 0, "w": 2 }, { "id": "tavern_to_cellar", "col": 2, "row": 6, "w": 2, "tight": true }]
+   ]
+  },
+  "shopApartV4": {
+   "tavern_hall": [
+    [{"id": "tavern_to_suite", "col": 0, "row": 10, "w": 2, "side": "west"}, {"id": "tavern_to_garden", "col": 15, "row": 0, "w": 2}, {"id": "tavern_to_cellar", "col": 23, "row": 8, "w": 2, "tight": true}],
+    [{"id": "tavern_to_suite", "col": 0, "row": 10, "w": 2, "side": "west"}, {"id": "tavern_to_garden", "col": 19, "row": 0, "w": 2}, {"id": "tavern_to_cellar", "col": 27, "row": 8, "w": 2, "tight": true}],
+    [{"id": "tavern_to_suite", "col": 0, "row": 10, "w": 2, "side": "west"}, {"id": "tavern_to_garden", "col": 23, "row": 0, "w": 2}, {"id": "tavern_to_cellar", "col": 31, "row": 8, "w": 2, "tight": true}]
    ]
   },
   "shopLegacy": {

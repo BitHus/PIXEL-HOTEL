@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BUILD_CELL, doorX, doorY, floorStyleAt, rectInsideFloor, type Room } from '@pixel-hotel/shared';
+import { BUILD_CELL, doorX, doorY, floorStyleAt, isTavernHall, rectInsideFloor, type Room } from '@pixel-hotel/shared';
 import { tone } from './tones.ts';
 
 // 24 DEC (sheets herberg-zaal, herberg-leven): the house rug of the tavern: a stepped border and one pale line.
@@ -17,7 +17,7 @@ const WEAVE: readonly (readonly [THREE.Material, number, number, number, number]
 
 /** One flat weave through the threshold. Only use the plain mat when this returns false. */
 export function buildEntryRunner(room: Room, stat: THREE.Group): boolean {
-  if (room.kind !== 'shop' || room.shape !== 'square_shop' || room.floorStyle !== 'bare') return false;
+  if (!isTavernHall(room) || room.floorStyle !== 'bare') return false;
   const x = doorX(room) / BUILD_CELL - 1;
   const z = doorY(room) / BUILD_CELL - 5;
   if (!rectInsideFloor(room, { x: x * BUILD_CELL, y: z * BUILD_CELL, w: 2 * BUILD_CELL, h: 5 * BUILD_CELL })) return false;

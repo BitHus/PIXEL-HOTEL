@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import {
   BUILD_CELL, blockList, blockStack, buildNavGrid, doorZoneRect, innDoorSpots, isCellFree, isFrontDoorTarget, LAND_DOOR_TARGET, rectsOverlap, roomBlockers, SEED_STALL_TARGET, SQUARE_TAVERN_DOOR_TARGET, squareTavernDoorSpot, stallFront, type FurnitureItem, type GuideV2Target, type Room,
 } from '@pixel-hotel/shared';
+import { type HearthAt, nearHearth } from '../room/hearthSide.ts';
 import { disposeOwn } from '../core/disposeTree.ts';
 import { BLOCK_H, cellTop } from '../blocks/blockLayout.ts';
 
@@ -26,7 +27,7 @@ export interface HighlightCtx {
   lastPunched: { c: number; r: number } | null;
   itemTop(uid: number): THREE.Vector3 | null;
   /** STORY 23 DEC: the hall hearth (world units), null / absent = none in this room (the 'hearth' object). */
-  hearth?: { x: number; z: number } | null;
+  hearth?: HearthAt | null;
   /** FH-B: the garden door's spot (room px) in the room on screen, null / absent = no land door here (the 'land_door' target). */
   landDoor?: { x: number; y: number } | null;
 }
@@ -205,7 +206,7 @@ export function findTarget(t: GuideV2Target, ctx: HighlightCtx): HighlightSpot |
         // STORY 23 DEC: the hall hearth is part of the house, not a piece: a ring on the floor before it. HUD 27 DEC: no
         // door frame round its mouth (drawn through the walls, half off a phone screen, it looked like a fault).
         const at = ctx.hearth;
-        return at ? { kind: 'world', x: at.x + HEARTH_RING_DX, y: 0, z: at.z, box: false } : null;
+        return at ? { kind: 'world', ...nearHearth(at, HEARTH_RING_DX), y: 0, box: false } : null;
       }
       const typeId = t.object ? OBJECT_TYPE[t.object] : undefined;
       const item = typeId ? guidePiece(ctx, typeId) : undefined;

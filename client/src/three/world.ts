@@ -25,7 +25,8 @@ import { buildHallInlay } from './room/shell/hallInlay.ts';
 import { buildFloorBorders, buildHomeFloor, homeWallFrame, homeWallPiece, isHomeRoom } from './room/shell/homeRoom.ts';
 import { createFloorWear } from './room/shell/floorWear.ts';
 import { buildHallBanners } from './room/shell/hallBanners.ts';
-import { HEARTH_FLAMES, HEARTH_MOUTH, HEARTH_TOP, hallHearth } from './room/shell/hallHearth.ts';
+import { type HearthAt, nearHearth } from './room/hearthSide.ts';
+import { HEARTH_FLAMES, HEARTH_MOUTH, HEARTH_TOP, hallHearth, hearthPlace } from './room/shell/hallHearth.ts';
 import { buildWallCalendar, calendarBox, calendarSpot } from './room/shell/wallCalendar.ts';
 import { braceFits, sconceFits, wallThings } from './room/shell/wallClutter.ts';
 import { roomWarmth, warmShare } from './tavern/hearthWarmth.ts';
@@ -70,7 +71,8 @@ export interface World {
   /** Tavern only. Ease the height of the hall fire from quiet to roaring (0..1). */
   hearthCheer?(lift: number, dt: number): void;
   /** STORY 23 DEC: the floor point (units) in front of the hall hearth, null = this tavern has none (a wall piece stands there). */
-  hearthAt?: { x: number; z: number } | null;
+  /** `back` = it stands in the back wall (the big tavern), the room lies on its +z side; else the west wall, the room on its +x side. */
+  hearthAt?: HearthAt | null;
   /** STORY 23 DEC: the hall hearth burns (default) or is cold with one ember; a change eases in, the first call after a rebuild does not. */
   hearthLit?(on: boolean): void;
   /** QUIET JOBS 23 DEC: false while the hall hearth is still cold. */
@@ -511,9 +513,10 @@ export function shellPlan(room: Room, boxes: readonly YieldBox[] = []): ShellPla
     const back = roomApart(room);
     const u = back ? apartUnits(back) : null;
     const vat = u ? { vat: YARD_VAT ? vatAlcove(u, wallSpans(wallItems, 'east', u.brew.x1, u.brew.z0, u.brew.z1)) : null } : {};
-    const hz = doorY(room) / U - 2.6;
-    const hallFire = (!!u || openSquareHall(room)) && !wallSpans(wallItems, 'west', 0, hz - 1.2, hz + 1.2).length
-      && !innDoorSpots(room).some(d => d.side === 'west' && d.spot.y / U < hz + 1.2 && (d.spot.y + d.spot.h) / U > hz - 1.2);
+    const h = hearthPlace(room);
+    const hallFire = h.nz ? !wallSpans(wallItems, 'north', h.z, h.x - 1.2, h.x + 1.2).length
+      : (!!u || openSquareHall(room)) && !wallSpans(wallItems, 'west', 0, h.z - 1.2, h.z + 1.2).length
+      && !innDoorSpots(room).some(d => d.side === 'west' && d.spot.y / U < h.z + 1.2 && (d.spot.y + d.spot.h) / U > h.z - 1.2);
     // The back wall accepts old hooks even in a window bay. Omit the lamp with its glowing glass
     // while occupied. The shell key changes only when the set of occupied lamps changes.
     const z = u?.staff.z0 ?? 0;
@@ -573,7 +576,10 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   const court = room.shape === 'castle_hall'; // 25 Dec: the great hall: its own walls and floor (castle/hallShell.ts) in a castle court (yard/yard3d.ts)
   const lobby = shell && room.shape === 'grand_lobby'; // 27 Dec: the Grand Hotel's lobby lies in the same garden as your own room
   const wear = shell ? createFloorWear(room) : null;
-  const hz = doorZ - 2.6;
+  const fireAt = hearthPlace(room);
+  /** How far along the hearth's wall a wall piece's middle lies from the mouth, or null on another wall. */
+  const fromFire = (dx: number, dz: number, x: number, z: number): number | null =>
+    !plan.hallFire || dx !== fireAt.nx || dz !== fireAt.nz ? null : fireAt.nz ? (z === fireAt.z ? fireAt.x - x : null) : x === 0 ? z - fireAt.z : null;
   const ax = tavern && shell ? kitchenRoomRect(room) : null; // KITCHEN APART (SAVE 56): the kitchen room (else the open annex)
   const annex = ax ? { x0: ax.x / U, z0: ax.y / U, x1: (ax.x + ax.w) / U, z1: (ax.y + ax.h) / U } : null;
   const inAnnex = (c: number, r: number): boolean => annex !== null && c >= annex.x0 && c < annex.x1 && r >= annex.z0 && r < annex.z1;
@@ -581,7 +587,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   // TAVERN CLUTTER 18 DEC: the windows, lanterns and doors the timber frame's sconces and braces keep clear of.
   const things = tavern && shell ? wallThings(room) : [];
   // The hall hearth's stone surround and mantel on the west wall (hallHearth.ts) count as a wide thing there.
-  if (tavern && shell && plan.hallFire) things.push({ x: 0, z: doorY(room) / U - 2.6, half: 1.75, kind: 'door' });
+  if (tavern && shell && plan.hallFire) things.push({ x: fireAt.x, z: fireAt.z, half: 1.75, kind: 'door' });
   // KITCHEN APART (SAVE 56): doors in the west wall (the suite and the cellar door of the apart tavern): the side-wall cells they stand in.
   const westDoorCells = new Set<string>();
   for (const d of innDoorSpots(room)) if (d.side === 'west') for (let y = d.spot.y; y < d.spot.y + d.spot.h; y += BUILD_CELL) westDoorCells.add(`${d.spot.x / BUILD_CELL},${y / BUILD_CELL}`);
@@ -652,8 +658,9 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
           // pass): a lit window there read as a window in an inside wall. Its window spot carries a wall lantern instead (look only).
           const inner = tavern && shell && apart !== null && !apart.nook && c + dx >= apart.brew.x1 && c + dx < apart.kitchen.x0 && r + dz >= 0 && r + dz <= apart.thresholdRow;
           const covered = dz === -1 && plan.coveredLamps?.includes(c) === true && apart?.nook === true && r === apart.staff.z0;
-          const win = hasWindow && !covered && !(plan.hallFire && dx === -1 && x === 0 && Math.abs(z - hz) < 1.6);
-          wallPiece(dirGroup(dx, dz), dx, dz, x, z, piece, win && !inner, glass, uppers, trim, doorway, home ? { home: true } : cellarShellOn && !doorway ? { cellar: true } : tavern && shell ? plan.hallFire && dx === -1 && x === 0 && Math.abs(z - hz) < HEARTH_MOUTH.half + 0.5 ? { mouth: z - hz } : { frame: true, sconce: sconceFits(things, x, z, dx, dz), brace: braceFits(things, x, z, dx, dz), lamp: win && inner && !(dz === -1 && plan.coveredLamps?.includes(c)) } : {});
+          const fire = fromFire(dx, dz, x, z);
+          const win = hasWindow && !covered && !(fire !== null && Math.abs(fire) < 1.6);
+          wallPiece(dirGroup(dx, dz), dx, dz, x, z, piece, win && !inner, glass, uppers, trim, doorway, home ? { home: true } : cellarShellOn && !doorway ? { cellar: true } : tavern && shell ? fire !== null && Math.abs(fire) < HEARTH_MOUTH.half + 0.5 ? { mouth: fire } : { frame: true, sconce: sconceFits(things, x, z, dx, dz), brace: braceFits(things, x, z, dx, dz), lamp: win && inner && !(dz === -1 && plan.coveredLamps?.includes(c)) } : {});
         }
         n++;
       }
@@ -667,10 +674,10 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     if (d.id === 'tavern_to_garden' && d.side !== 'west') gardenEdge(stat, (d.spot.x + d.spot.w / 2) / U, d.spot.y / U);
     else if (d.stairs) stairsLantern(dirGroup(0, -1), d.spot, glass);
     else if (d.tight) {
-      cellarLanterns(dirGroup(0, -1), d.spot, glass);
+      cellarLanterns(dirGroup(0, -1), room, d.spot, glass);
       cellarHatch(stat, (d.spot.x + d.spot.w / 2) / U, d.spot.y / U);
     }
-  const apartPools = apart ? buildApartShell(apart, vatRow, { stat, east: dirGroup(1, 0) }).pools : [];
+  const apartPools = apart ? buildApartShell(apart, vatRow, { stat, east: dirGroup(1, 0) }, room.planV === 4).pools : [];
 
   // The front door: posts, lintel, two lanterns. The posts lower with the front wall. (29 Dec: the tavern's way out shows by a runner down the steps
   // and two lanterns at their foot, not by a board with a word.)
@@ -703,10 +710,10 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   else if (!cellar && !hasRunner && !court) box(stat, 1.9, 0.06, 0.9, 'crimson', doorCx, 0.0, doorZ - 0.55);
 
   // The hearth (tavern only) stands outside the west wall's inner face; its chimney smokes.
-  const fireWall = plan.hallFire ? dirGroup(-1, 0) : null;
+  const fireWall = plan.hallFire ? dirGroup(fireAt.nx, fireAt.nz) : null;
   /** T14-7 (artist 17 Dec): the hearth and its chimney always lower with the west wall (a standing chimney in front of a cut-away wall
    * read as a lone brick block); fireWall still picks the built-in hall hearth's look and spot. */
-  const hearthWall = tavern ? dirGroup(-1, 0) : null;
+  const hearthWall = tavern ? dirGroup(fireAt.nx, fireAt.nz) : null;
   let smoke: ChimneySmoke | null = null;
   // OUTSIDE 24 DEC (yard/yardPlan.ts): the village round the tavern, the hotel garden round your own room and the hotel's lobby, the court round the great hall.
   const yard = shell && (tavern || home || court || lobby) ? buildYard({ theme: tavern ? 'village' : court ? 'court' : 'garden', w: cols, h: rows, doorX: doorCx, inside: on }) : null;
@@ -717,8 +724,8 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   const showFire = !(apart || openSquareHall(room)) || !shell || !!fireWall;
   if (tavern && showFire) {
     const hearth = new THREE.Group();
-    hearth.position.set(0.34, 0, hz);
-    if (fireWall) hallHearth(fireWall, hz);
+    hearth.position.set(0.34, 0, fireAt.z);
+    if (fireWall) hallHearth(fireWall, fireAt.nx, fireAt.nz, fireAt);
     else {
       // 24 Dec: the painted fieldstone of the whole house on the back and the chimney (it was a red and clay checkerboard of 180 loose bricks).
       box(hearth, 0.66, 1.25, 1.9, STONE, 0, 0, 0, 0);
@@ -729,14 +736,15 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
       box(hearth, 0.36, 0.1, 0.6, STONE_DARK, -0.08, 3.18, 0, 0);
     }
     // TAVERN LOOK 13 DEC: with the shell on, the hearth's flames join the kitchen fire's in ONE instanced flame mesh (3 draw calls -> 1).
-    if (fireWall) for (const f of HEARTH_FLAMES) fireSpots.push({ ...f, z: hz + f.z, kitchen: false });
+    if (fireWall) for (const f of HEARTH_FLAMES) fireSpots.push({ ...f, ...nearHearth(fireAt, f.x, f.z), kitchen: false });
     else for (const [z, s] of [[-0.25, 0.17], [0.05, 0.25], [0.3, 0.14]] as const) {
-      if (shell) fireSpots.push({ x: 0.7, y: 0.16, z: hz + z, s, kitchen: false });
+      if (shell) fireSpots.push({ x: 0.7, y: 0.16, z: fireAt.z + z, s, kitchen: false });
       else flame(hearth, 0.36, 0.16, z, s);
     }
     // No shadow from the fire light: a point-light shadow renders every caster 6 more times (the cube map).
     const fire = (fireLight = new THREE.PointLight('#ffa866', HEARTH_LIGHT, 11, 1.2));
-    fire.position.set(1.24, 0.7, hz);
+    const lit = nearHearth(fireAt, 1.24, 0);
+    fire.position.set(lit.x, 0.7, lit.z);
     stat.add(fire);
     (hearthWall ?? stat).add(hearth);
     smoke = chimneySmoke(SMOKE_PUFFS + (yard?.chimneys.length ?? 0) * YARD_PUFFS);
@@ -797,7 +805,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   const lanterns = cellar ? [] : suiteLanterns(room, dirGroup, glass);
   if (tavern && shell) {
     for (const l of lanterns) fixedPools.push({ x: l.x, z: l.z, r: 0.9, s: 0.12 * POOL_K, color: CANDLE_POOL });
-    if (showFire) fixedPools.push((hearthPool = { x: 1.0, z: hz, r: HEARTH_POOL_R, s: HEARTH_POOL, color: CANDLE_POOL }));
+    if (showFire) fixedPools.push((hearthPool = { ...nearHearth(fireAt, 1, 0), r: HEARTH_POOL_R, s: HEARTH_POOL, color: CANDLE_POOL }));
     fixedPools.push({ x: doorCx, z: doorZ - 0.8, r: 1.4, s: 0.1 * POOL_K, color: CANDLE_POOL });
     if (annex && hearthCols.length) fixedPools.push({ x: hearthCols[0]! + 1.5, z: annex.z0 + 0.9, r: 2.2, s: 0.16, color: CANDLE_POOL });
     fixedPools.push(...apartPools.map((p) => ({ ...p, s: p.s * POOL_K, color: CANDLE_POOL }))); // KITCHEN APART step 2: one light tint per zone (pass, brewhouse vat, kitchen prep side)
@@ -994,7 +1002,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
       vault?.yields.yieldTo(items);
       vault?.tips.yieldTo(items);
     },
-    hearthAt: tavern && fireWall ? { x: 0, z: hz } : null,
+    hearthAt: tavern && fireWall ? fireAt : null,
     hearthLit(on) {
       if (on === hearthOn) return;
       const first = hearthOn === null;
@@ -1065,7 +1073,8 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
         });
         for (let i = 0; i < SMOKE_PUFFS; i++) {
           const k = (t * 0.14 + i / SMOKE_PUFFS) % 1;
-          puffAt.set((fireWall ? -0.46 : 0.26) + k * 0.9 + Math.sin(k * 9) * 0.12, (fireWall ? HEARTH_TOP + 0.05 : 3.35) + k * 2.4, hz + Math.sin(k * 6) * 0.15);
+          const out = nearHearth(fireAt, fireWall ? -0.46 : 0.26, 0);
+          puffAt.set(out.x + k * 0.9 + Math.sin(k * 9) * 0.12, (fireWall ? HEARTH_TOP + 0.05 : 3.35) + k * 2.4, out.z + Math.sin(k * 6) * 0.15);
           puffSize.setScalar(0.5 + k * 1.3);
           smoke.mesh.setMatrixAt(i, m4.compose(puffAt, puffTurn, puffSize));
           smoke.alpha.setX(i, ownSmoke ? 0.32 * (1 - k) : 0);

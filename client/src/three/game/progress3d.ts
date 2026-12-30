@@ -2,6 +2,7 @@
 // game/hotbarBag.ts, game/tavernLife.ts): Workshop (crafting, blacksmith, forge), Book + rewards, Quests + the quest card (hintBox),
 // Skills, Packs (the catalog's Packs tab), the first-steps guide card with replay, and level / xp / gems + the level-up toast in the HUD.
 // No rules here: the guide steps tick from API events and a light poll of what the API shows (as game/guideWorld.ts does in 2D).
+import { type HearthAt, nearHearth } from '../room/hearthSide.ts';
 import { levelToast } from '../tavern/renownText.ts';
 import { createLevelPanel } from '../../ui/levelPanel.ts';
 import { cardUp } from '../../ui/cardTurn.ts';
@@ -167,7 +168,7 @@ export interface Progress3dHooks {
   /** W8 "YOUR LAND": true while the player is in the realm (the land and its wilds; absent = never). */
   inRealm?(): boolean;
   /** STORY 23 DEC: the room's building (its hall hearth: world.ts hearthAt / hearthLit), and a walk to a floor point (units). */
-  world?(): { hearthAt?: { x: number; z: number } | null; hearthLit?(on: boolean): void };
+  world?(): { hearthAt?: HearthAt | null; hearthLit?(on: boolean): void };
   walkTo?(at: { x: number; z: number }, arrive: () => void): void;
   turnipBag?(): { count: number; held: boolean; open: boolean };
 }
@@ -1153,10 +1154,10 @@ export function setupProgress3d(h: Progress3dHooks) {
     v2Store.set(FISH_SAID_KEY, '1');
     if (!CATCH_TYPES.some((c) => (player?.seen[c.id]?.count ?? 0) > 0)) talk.chat([say], true);
   });
-  const hearthSpot = (): { x: number; z: number } | null =>
+  const hearthSpot = (): HearthAt | null =>
     h.roomKind() === 'shop' && !h.inRealm?.() && h.runOn() === null ? (h.world?.().hearthAt ?? null) : null;
   let lighting = false;
-  const lightHearth = (at: { x: number; z: number }): void => {
+  const lightHearth = (at: HearthAt): void => {
     const strike = (): void => {
       lighting = false;
       if (!hearthCold(v2)) return;
@@ -1167,24 +1168,26 @@ export function setupProgress3d(h: Progress3dHooks) {
     if (lighting) return;
     lighting = true;
     window.setTimeout(() => (lighting = false), 4000); // walked off halfway: the next tap goes again
-    h.walkTo({ x: at.x + 1.3, z: at.z }, strike);
+    h.walkTo(nearHearth(at, 1.3), strike);
   };
   const hearthBox = new THREE.Box3();
   const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   const onFloor = new THREE.Vector3();
   /** A tap in the ring the guide draws before the hearth: a bench under the finger does not take it. */
-  const inHearthRing = (ray: THREE.Ray, hearth: { x: number; z: number }): boolean => {
+  const inHearthRing = (ray: THREE.Ray, hearth: HearthAt): boolean => {
+    const ring = nearHearth(hearth, HEARTH_RING_DX);
     const p = ray.intersectPlane(floor, onFloor);
-    return p !== null && Math.hypot(p.x - hearth.x - HEARTH_RING_DX, p.z - hearth.z) < RING_TAP_R;
+    return p !== null && Math.hypot(p.x - ring.x, p.z - ring.z) < RING_TAP_R;
   };
   /** A tap on the cold hearth lights it (walking there first); a tap on the frog at home gives a word. True = the tap is taken. */
   const storyTap = (at: { x: number; y: number }, ray: THREE.Ray): boolean => {
     const hearth = hearthSpot();
     if (!hearth || h.buildOn()) return false;
     if (v2On() && hearthCold(v2)) {
-      hearthBox.min.set(hearth.x - 0.4, 0, hearth.z - 1.2);
-      hearthBox.max.set(hearth.x + 1, 1.9, hearth.z + 1.2);
-      const s = h.toScreen(top.set(hearth.x + 0.2, 0.7, hearth.z));
+      const [a, b, mid] = [nearHearth(hearth, -0.4, -1.2), nearHearth(hearth, 1, 1.2), nearHearth(hearth, 0.2)];
+      hearthBox.min.set(a.x, 0, a.z);
+      hearthBox.max.set(b.x, 1.9, b.z);
+      const s = h.toScreen(top.set(mid.x, 0.7, mid.z));
       if (ray.intersectsBox(hearthBox) || inHearthRing(ray, hearth) || Math.hypot(s.x - at.x, s.y - at.y) < HEARTH_TAP_PX) {
         lightHearth(hearth);
         return true;

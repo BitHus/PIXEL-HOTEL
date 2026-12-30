@@ -37,7 +37,7 @@ describe('hall hearth', () => {
   it('fits inside the west wall trim and the reserved span', () => {
     const west = new THREE.Group();
     const z = 13.4;
-    hallHearth(west, z);
+    hallHearth(west, -1, 0, { x: 0, z });
     // The flat hearth stones lie out on the floor, too thin to stand in anyone's way.
     west.updateMatrixWorld(true);
     const stones = west.children[0]!.children.filter((o) => new THREE.Box3().setFromObject(o).max.y <= HEARTH_FLOOR_H + 1e-6);

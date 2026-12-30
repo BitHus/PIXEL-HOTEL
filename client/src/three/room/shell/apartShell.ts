@@ -111,8 +111,8 @@ export interface ApartShell {
   pools: ApartPool[];
 }
 
-/** Builds the apart look into the given groups. vat = the alcove's first row (vatAlcove) or null. */
-export function buildApartShell(u: ApartUnits, vat: number | null, p: ApartShellParts): ApartShell {
+/** Builds the apart look into the given groups. vat = the alcove's first row (vatAlcove) or null. big = planV 4: the cellar door stands right of the kitchen. */
+export function buildApartShell(u: ApartUnits, vat: number | null, p: ApartShellParts, big = false): ApartShell {
   const pools: ApartPool[] = [];
   // Flat oak edging with a brass inlay. The serving hatch is the only upright fixture here.
   for (const q of u.nook ? [u.kitchen] : [u.brew, u.kitchen]) {
@@ -128,8 +128,8 @@ export function buildApartShell(u: ApartUnits, vat: number | null, p: ApartShell
   const vz = vat !== null ? vat + 1 : (u.brew.z0 + u.brew.z1) / 2;
   if (u.nook) {
     // TAVERN 22 DEC: a warm pool on the casks, a bright one on the cellar doorstep (its two lanterns), so the door is found at a glance.
-    pools.push({ x: u.brew.x0 + 1.7, z: u.brew.z0 + 1.1, r: 1.6, s: 0.16, color: color('gold', 'orange', 0.4) });
-    pools.push({ x: u.brew.x1 + 1, z: u.brew.z0 + 0.9, r: 1.5, s: 0.3, color: color('gold', 'butter', 0.4) });
+    pools.push({ x: big ? u.brew.x0 + 0.5 : u.brew.x0 + 1.7, z: u.brew.z0 + 1.1, r: 1.6, s: 0.16, color: color('gold', 'orange', 0.4) });
+    pools.push({ x: big ? u.kitchen.x1 + 2 : u.brew.x1 + 1, z: u.brew.z0 + 0.9, r: 1.5, s: 0.3, color: color('gold', 'butter', 0.4) });
     pools.push({ x: (u.kitchen.x0 + u.kitchen.x1) / 2, z: u.kitchen.z1 - 1.2, r: 2.0, s: 0.12, color: color('orange', 'red', 0.25) });
     return { pools };
   }

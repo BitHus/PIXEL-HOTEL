@@ -6,7 +6,7 @@
 // with Rename). Rename: GameAPI.renamePet through a small box (ui/confirmBuy.ts with a name field). The cat's place is never saved.
 import * as THREE from 'three';
 import {
-  buildNavGrid, catStools, doorY, findPath, PET_NAME_MAX, petBasketPoint, petLivesHere, petPerch, petTap, petWorldOf, roomBlockers, spawnPerch, spawnPet,
+  buildNavGrid, catStools, findPath, PET_NAME_MAX, petBasketPoint, petLivesHere, petPerch, petTap, petWorldOf, roomBlockers, spawnPerch, spawnPet,
   stepCatPerch, stepPet, type CatPerch, type CatStool, type GameAPI, type PetBrain,
 } from '@pixel-hotel/shared';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
@@ -141,7 +141,7 @@ export function setupCat3d(h: Cat3dHooks) {
       stools = catStools(view.items, view.room.id);
       toys = huntToys(view.items, view.room.id);
       // Tester 18 Dec: the tavern's own built-in hearth (west wall) warms its rugs too, not only placed lights and the stove.
-      rugs = napRugs(view.items, view.room.id, view.room.kind === 'shop' ? [tavernHearthSpot(doorY(view.room), U)] : []);
+      rugs = napRugs(view.items, view.room.id, view.room.kind === 'shop' ? [tavernHearthSpot(view.room)] : []);
       gridItems = view.items;
       gridRoom = view.room;
     }

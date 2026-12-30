@@ -3,6 +3,7 @@
 // Looks only: no gems, no save, never a penalty, never a text. The table's own wipe (and its renown) is tidy3d.ts.
 import * as THREE from 'three';
 import { emberLevel, emberOnReturn, fireLevel, fireStartAgoMs, quietJob, type GameAPI } from '@pixel-hotel/shared';
+import { type HearthAt, nearHearth } from '../room/hearthSide.ts';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import type { Particles3d } from '../core/particles3d.ts';
@@ -68,27 +69,30 @@ export function setupQuietJobs3d(h: QuietJobs3dHooks) {
   const box = new THREE.Box3();
 
   /** The lit hall fire of this room (floor point, units), or null. */
-  const fire = (): { x: number; z: number } | null => {
+  const fire = (): HearthAt | null => {
     const w = h.world();
     return w.hearthAt && w.hearthBurns?.() !== false ? w.hearthAt : null;
   };
 
-  const onHearth = (ray: THREE.Ray): { x: number; z: number } | null => {
+  const onHearth = (ray: THREE.Ray): HearthAt | null => {
     const at = fire();
     if (!at) return null;
-    box.min.set(at.x - 0.4, 0, at.z - 1.05);
-    box.max.set(at.x + 0.75, 1.5, at.z + 1.05);
+    const [a, b] = [nearHearth(at, -0.4, -1.05), nearHearth(at, 0.75, 1.05)];
+    box.min.set(a.x, 0, a.z);
+    box.max.set(b.x, 1.5, b.z);
     return ray.intersectsBox(box) ? at : null;
   };
 
-  const feed = (at: { x: number; z: number }): void => {
+  const feed = (at: HearthAt): void => {
     const wake = embersAt !== null;
     fed();
     logT = LOG_S;
-    log.position.set(at.x + 0.42, 0.75, at.z);
+    const in1 = nearHearth(at, 0.42);
+    log.position.set(in1.x, 0.75, in1.z);
+    log.rotation.z = at.back ? Math.PI / 2 : 0;
     log.visible = true;
     audio3d.toy('fire');
-    h.particles?.confetti(at.x + 0.5, 0.5, at.z, wake ? 22 : 12, SPARKS);
+    h.particles?.confetti(in1.x, 0.5, in1.z, wake ? 22 : 12, SPARKS);
     h.cheer({ x: at.x * U, y: at.z * U });
   };
 
@@ -109,7 +113,8 @@ export function setupQuietJobs3d(h: QuietJobs3dHooks) {
         feed(at);
         return true;
       }
-      void h.api.walk({ x: (at.x + STAND) * U, y: at.z * U }).then((path) => {
+      const stand = nearHearth(at, STAND);
+      void h.api.walk({ x: stand.x * U, y: stand.z * U }).then((path) => {
         if (path) h.me.follow(path, () => feed(at), true);
       });
       return true;
@@ -138,7 +143,8 @@ export function setupQuietJobs3d(h: QuietJobs3dHooks) {
         glow.position.set(c.x / U, (SURFACE_Y.table ?? 0.82) + 0.05, c.y / U);
         glow.scale.setScalar(0.36);
       } else if (job?.kind === 'log' && at) {
-        glow.position.set(at.x + STAND, 0.09, at.z);
+        const by = nearHearth(at, STAND);
+        glow.position.set(by.x, 0.09, by.z);
         glow.scale.setScalar(0.5);
       }
       // Fades in and out (no blink between two jobs), then a slow breath.

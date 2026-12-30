@@ -15,6 +15,7 @@ import { isSeedId } from './materials.ts';
 import { clearDoorSpots } from './innDoorClear.ts';
 import { widenStoves } from './stoveWide.ts';
 import { growCellar } from './bigCellar.ts';
+import { growTavern } from './bigTavern.ts';
 import { addCellarForRacks, dissolveKitchenRoom, growKitchenAnnex, moveKitchenToAnnex } from './cellarRooms.ts';
 import { retireRoundTables } from './retireRoundTable.ts';
 import { convertCounters } from './modularBar.ts';
@@ -519,6 +520,11 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   // Same version: + THE RUGGED OUTFITS, no shape change either. 18 clothing ids and six look colours: an older build does not know them. Nothing is taken or
   // put on; what the save already earned comes with the next catch, crypt run or order served (hats.ts).
   84: (state) => state,
+  // 91 -> 92 (THE BIG TAVERN, owner 30 Dec): every tavern of the shape 'square_shop' becomes a 'tavern_hall' (hall 25 x 14, kitchen 12 x 8 at level 1).
+  // Nothing is lost, nothing is re-seated (bigTavern.ts). An older build does not know the shape (OLD CLIENT GUARD).
+  91: (state) => (isObject(state) && Array.isArray(state.rooms) && Array.isArray(state.items) && isObject(state.tavern) ? growTavern(state as unknown as GameState) : state),
+  // 90 -> 91: the wall trophies (branch claude/trofee-30dec holds the real step; take that line when the branches meet).
+  90: (state) => state,
   // 89 -> 90 (THE AQUARIUMS, 30 Dec): no shape change. Four new furniture types (fish_bowl, porthole_tank, column_tank, long_tank): an older build does
   // not know them (OLD CLIENT GUARD). The fish_tank keeps its id.
   89: (state) => state,

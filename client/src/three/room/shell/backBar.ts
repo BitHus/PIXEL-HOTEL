@@ -1,7 +1,7 @@
 // The fixed strip between the brewhouse gate and the serving pass, behind the original staff lane.
 // The kitchen's existing north-wall batch hides each bay separately for player decor and cutaway.
 import * as THREE from 'three';
-import { BUILD_CELL, roomAnnex, roomApart, startSpotsOf, wallPieces, type Room } from '@pixel-hotel/shared';
+import { BUILD_CELL, isTavernHall, roomAnnex, roomApart, startSpotsOf, wallPieces, type Room } from '@pixel-hotel/shared';
 import { Craft } from '../../models/craft.ts';
 import { bottleUp, crock, jug, rackEnd, standingPlate } from '../../models/fittings.ts';
 import { innDoorCells } from '../doorCells.ts';
@@ -16,7 +16,7 @@ interface Bay {
 
 /** The open starter has the same west wall, but the original bar faces an open kitchen. */
 export function openSquareHall(room: Room): boolean {
-  return room.kind === 'shop' && room.shape === 'square_shop' && room.annexAbove === true && !room.backRooms;
+  return room.kind === 'shop' && isTavernHall(room) && room.annexAbove === true && !room.backRooms;
 }
 
 function sideShelf(room: Room): Bay[] {

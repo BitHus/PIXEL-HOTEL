@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BUILD_CELL, cellOnFloor, doorX, doorY, floorStyleAt, isPublicRoomId, roomApart, type PaletteName, type Room } from '@pixel-hotel/shared';
+import { BUILD_CELL, cellOnFloor, doorX, doorY, floorStyleAt, isPublicRoomId, isTavernHall, roomApart, type PaletteName, type Room } from '@pixel-hotel/shared';
 import { mat } from '../../kit.ts';
 import { BEAM, BOARD_LIT, INLAY, RAIL } from './tones.ts';
 
@@ -8,7 +8,7 @@ const WOODS: Partial<Record<PaletteName, THREE.Material>> = { outline: BEAM, wal
 
 /** Flush marquetry on the original hall boards. All faces join the static palette batch below the runner and player rugs. */
 export function buildHallInlay(room: Room, stat: THREE.Group): void {
-  if (room.kind !== 'shop' || room.shape !== 'square_shop' || isPublicRoomId(room.id) || room.floorStyle !== 'bare') return;
+  if (!isTavernHall(room) || isPublicRoomId(room.id) || room.floorStyle !== 'bare') return;
   const width = room.w / BUILD_CELL;
   const front = doorY(room) / BUILD_CELL - 1;
   const door = doorX(room) / BUILD_CELL;

@@ -43,7 +43,7 @@ export interface InnDoorData {
 }
 
 /** The room fields the doors depend on. */
-export type DoorRoom = Pick<Room, 'kind' | 'shape' | 'level' | 'plan'> & { annexAbove?: boolean; backRooms?: 'apart'; planV?: 1 | 2 | 3 };
+export type DoorRoom = Pick<Room, 'kind' | 'shape' | 'level' | 'plan'> & { annexAbove?: boolean; backRooms?: 'apart'; planV?: Room['planV'] };
 
 /** A door of a room in world px. */
 export interface InnDoorSpot extends InnDoorData {
@@ -72,8 +72,8 @@ export type InnTravelProblem = 'no_door' | 'in_run' | 'no_room';
  */
 export function innDoorSpots(room: DoorRoom): InnDoorSpot[] {
   // KITCHEN APART (SAVE 56): an apart tavern has its own doors (the suite door in the hall's west wall, the cellar door in the brewhouse's).
-  // R21-LAYOUT-1a: planV 2 = the cellar stairs behind the bar (shopApartV2); 3 = the cellar door in the wall left of the bar (shopApartV3).
-  const kind = room.kind === 'shop' && roomApart(room) ? (room.planV === 3 ? 'shopApartV3' : room.planV === 2 ? 'shopApartV2' : 'shopApart') : room.kind === 'shop' && room.annexAbove !== true ? 'shopLegacy' : room.kind;
+  // R21-LAYOUT-1a: planV 2 = the cellar stairs behind the bar (shopApartV2); 3 = the cellar door in the wall left of the bar (shopApartV3); 4 = right of the kitchen (shopApartV4).
+  const kind = room.kind === 'shop' && roomApart(room) ? (room.planV === 4 ? 'shopApartV4' : room.planV === 3 ? 'shopApartV3' : room.planV === 2 ? 'shopApartV2' : 'shopApart') : room.kind === 'shop' && room.annexAbove !== true ? 'shopLegacy' : room.kind;
   const shape = FILE.rooms[kind]?.[room.shape];
   // TILE BY TILE (SAVE 77): new floor left of the core shifts the core, and its doors with it.
   const ox = validPlan(room.plan)?.ox ?? 0;

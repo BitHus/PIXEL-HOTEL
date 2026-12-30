@@ -42,7 +42,7 @@ import { newEquipped } from './equipped.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import { canPlace, footprintRect, getFurnitureType, snapToSurface } from './furniture.ts';
-import { createRoom, defaultShape, getRoomShape, paintFloorCells, shapeHasApart, shapesFor, startSpotsOf, type Room } from './room.ts';
+import { createRoom, defaultShape, getRoomShape, newPlanV, paintFloorCells, shapeHasApart, shapesFor, startSpotsOf, type Room } from './room.ts';
 import { cleanDisplayName, cleanInnName, defaultTavernName, lookAllowed } from './clothing.ts';
 import { emptyLakeside } from './woodcut.ts';
 import { emptyTavern } from './tavern.ts';
@@ -100,7 +100,7 @@ export const DEFAULT_NEW_PLAYER: NewPlayerConfig = {
 };
 
 /** The game as it opened before 22 Dec 2026: the tavern with the brewhouse wing and the full opening set (six seats). For the tests of saves from then. */
-export const OPENING_BEFORE_22DEC: NewPlayerConfig = { ...DEFAULT_NEW_PLAYER, opening: 'before22dec' };
+export const OPENING_BEFORE_22DEC: NewPlayerConfig = { ...DEFAULT_NEW_PLAYER, shopShape: 'square_shop', opening: 'before22dec' };
 
 /** What the player chooses when a new game starts (character creation and the room shapes). */
 export interface NewPlayerChoice {
@@ -152,7 +152,7 @@ function startMenu(): Record<string, { on: boolean; price: number }> {
 export function createNewPlayer(config: NewPlayerConfig = DEFAULT_NEW_PLAYER, at = 0): GameState {
   const old = config.opening === 'before22dec';
   // KITCHEN APART (SAVE 56): a shape with back rooms builds the tavern apart (createRoom) and uses its own start spots.
-  const shopStart = startSpotsOf({ shape: config.shopShape, ...(shapeHasApart(config.shopShape) ? { backRooms: 'apart' as const, ...(old ? {} : { planV: 3 as const }) } : {}) });
+  const shopStart = startSpotsOf({ shape: config.shopShape, ...(shapeHasApart(config.shopShape) ? { backRooms: 'apart' as const, ...(old ? {} : { planV: newPlanV(config.shopShape) }) } : {}) });
   // MODULAR BAR (19 Nov): the bar = one-cell pieces from shopStart.bar to bar_end (facing down, the kitchen annex behind it), then the dining table with its
   // chairs, the bar stools, the brewing barrel and the stove.
   const first = shopStart?.bar ?? { x: BUILD_CELL * 4 + BUILD_CELL / 2, y: BUILD_CELL * 7 };

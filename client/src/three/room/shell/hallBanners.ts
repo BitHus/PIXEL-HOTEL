@@ -6,6 +6,7 @@ import { BUILD_CELL, doorX, doorY, roomApart, wallPieces, type Room } from '@pix
 import { cyl } from '../../kit.ts';
 import { disc, slab, type YieldBatch } from './shellKit.ts';
 import { BEAM, BOARD, BOARD_LIT, IRON, tone } from './tones.ts';
+import { hearthPlace } from './hallHearth.ts';
 import { wallThings } from './wallClutter.ts';
 
 const CLOAK = tone('#3b4560');
@@ -33,7 +34,8 @@ export function bannerSpots(room: Room): BannerSpot[] {
   const back = roomApart(room);
   if (!back) return [];
   const row0 = back.shift / BUILD_CELL + 1; // clear of the staff strip's corner
-  const things = [...wallThings(room), { x: 0, z: doorY(room) / BUILD_CELL - 2.6, half: 1.8 }, { x: doorX(room) / BUILD_CELL, z: doorY(room) / BUILD_CELL, half: 2.4 }];
+  const hearth = hearthPlace(room);
+  const things = [...wallThings(room), { x: hearth.x, z: hearth.z, half: 1.8 }, { x: doorX(room) / BUILD_CELL, z: doorY(room) / BUILD_CELL, half: 2.4 }];
   const out: BannerSpot[] = [];
   for (const p of wallPieces(room)) {
     // Every third piece starts with a post and its brace (n % 3 = 0): the piece after it is a clear field.
