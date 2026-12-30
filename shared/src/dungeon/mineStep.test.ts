@@ -12,6 +12,7 @@ import { applyChange } from '../ledger.ts';
 import { finishRun, startMine } from './bank.ts';
 import { digHitProgress, digHoldReady, glintingCells, glintingChests, ladderHintOn, runLadderHint, runPortalHint } from './mineStep.ts';
 import { getMineBlock } from './mineBlocks.ts';
+import { caveSaltAt } from './mineBands.ts';
 import { newCaveRun, newDigRun, type DungeonRun } from './run.ts';
 import { step } from './step.ts';
 import { giveBasicTools } from '../toolNeed.ts';
@@ -427,6 +428,21 @@ describe('cave floors: the ladder, the hint, deeper', () => {
     return r;
   }
   const point = (c: number, row: number) => ({ t: 'click_point' as const, ...blockCenter(c, row) });
+
+  it('only ordinary salt-crusted stone drops salt, once, into the bag via the magnet', () => {
+    const r = withCaveKind(cave(), 14, 6, 'stone');
+    r.map.seed = 2;
+    r.dig!.finds = {};
+    const cell = at(14, 6);
+    expect(caveSaltAt(r, cell)).toEqual({ item: 'cave_salt', qty: 1 });
+    expect(caveSaltAt(withCaveKind(r, 14, 6, 'dirt'), cell)).toBeNull();
+    expect(caveSaltAt(withCaveKind(r, 14, 6, 'iron'), cell)).toBeNull();
+    expect(caveSaltAt({ ...r, dig: { ...r.dig!, ladder: cell } }, cell)).toBeNull();
+    const broken = digOut(r, 14, 6);
+    expect(caveSaltAt(broken, cell)).toBeNull();
+    expect(broken.events.some(e => e.t === 'drop' && e.item === 'cave_salt')).toBe(true);
+    expect(mat(settle(broken).bag, 'cave_salt')).toBe(1);
+  });
 
   it('newCaveRun starts a cave floor (40 x 40, dig + cave flags, ladder = exit, hint off)', () => {
     const r = newCaveRun({ seed: 11, xp: 0, gear: [], potions: 0 });

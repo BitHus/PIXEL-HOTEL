@@ -36,7 +36,7 @@ import { getMineBlock, type MineBlockId } from './mineBlocks.ts';
 import { rhythmMash, rhythmMult, rhythmTimed } from './pickRhythm.ts';
 import { geodeSwing, openFind } from './rockFinds.ts';
 import { nodeHits, oreSizeAt } from './oreSize.ts';
-import { deepBlockDrop } from './mineBands.ts';
+import { caveSaltAt, deepBlockDrop } from './mineBands.ts';
 import { hollowChest, hollowTap } from './mineHollow.ts';
 import { pouchOnBreak } from './minePouch.ts';
 import { seamBonus } from './mineSeam.ts';
@@ -246,6 +246,7 @@ function swing(r: DungeonRun, cell: number, now: number, rng: Rng, hooks: DigHoo
     }
   }
   const size = oreSizeAt(d, cell); // ORE SIZES: asked while it still stands
+  const salt = caveSaltAt(r, cell);
   // Broken: the block becomes floor (a new kinds array and a new map: the old ones stay as they were).
   delete d.hits[cell];
   d.kinds = d.kinds.map((k, i) => (i === cell ? '' : k));
@@ -305,6 +306,7 @@ function swing(r: DungeonRun, cell: number, now: number, rng: Rng, hooks: DigHoo
       r.events.push({ t: 'deep_block', cell, item: deep.block });
       return;
     }
+    if (salt) hooks.addLoot([salt], at);
     if (rng() < DIG_FILLER_DROP_CHANCE) hooks.addFiller({ item: b.drop.item, qty: 1 }, at);
     return;
   }

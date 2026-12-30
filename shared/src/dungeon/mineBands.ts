@@ -8,6 +8,7 @@
 //   stay as they were.
 
 import {
+  CAVE_SALT_CHANCE,
   MINE_BANDS_ENABLED,
   MINE_DEEP_BANDS,
   VAULT_BLOCKS_MAX,
@@ -21,6 +22,7 @@ import { rngInt } from '../rng.ts';
 import type { Rank, Rng } from '../types.ts';
 import { floorRng } from './layoutCommon.ts';
 import type { MineBlockId } from './mineBlocks.ts';
+import type { DungeonRun } from './run.ts';
 
 export type DeepBand = (typeof MINE_DEEP_BANDS)[number];
 
@@ -36,6 +38,20 @@ export function bandRoll(seed: number, depth: number, cell: number): number {
   h = Math.imul(h ^ (h >>> 16), 0x7feb352d);
   h = Math.imul(h ^ (h >>> 15), 0x846ca68b);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/** The upper end of the band roll leaves all deep-building-block drops intact. */
+export function caveSaltDrop(kind: MineBlockId, seed: number, depth: number, cell: number) {
+  return kind === 'stone' && bandRoll(seed, depth, cell) >= 1 - CAVE_SALT_CHANCE
+    ? { item: 'cave_salt' as const, qty: 1 } : null;
+}
+
+/** Both drawing and breaking inspect the standing stone. Never advertise salt on a special rock. */
+export function caveSaltAt(run: DungeonRun, cell: number) {
+  const d = run.dig;
+  const kind = d?.kinds[cell];
+  if (!d || !kind || d.finds?.[cell] || d.great?.cell === cell || d.ladder === cell) return null;
+  return caveSaltDrop(kind, run.map.seed, d.depth, cell);
 }
 
 /** M3: the building block a broken stone node at `cell` drops (with its rank), or null. Only plain stone, only in a band. */

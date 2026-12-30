@@ -115,6 +115,24 @@ describe('each tree its own nature', () => {
   });
 });
 
+it('picks bank mint, shakes hops from birch and harvests honey only on a hollow tree falling', () => {
+  const mint = WOODS_NODES.find(n => n.forage === 'mint')!;
+  const picked = hitWoods(start(), mint.id, at(mint), NOW, rng());
+  expect(picked.state.player.materials.river_mint).toBe(1);
+  expect(hitWoods(picked.state, mint.id, at(mint), NOW + 1, rng()).result.kind).toBe('resting');
+  for (const tree of WOODS_NODES.filter(n => n.tree)) {
+    const s = { ...start(), woods: { nodes: { [tree.id]: { hits: WOODS_TREES[tree.tree!].hits - 1 } } } };
+    const done = hitWoods(s, tree.id, at(tree), NOW, rng(0.5));
+    expect(done.result.kind).toBe('done');
+    expect(done.state.player.materials.hop_cone ?? 0).toBe(tree.tree === 'birch' ? 1 : 0);
+    expect(done.state.player.materials.wild_honey ?? 0).toBe(tree.hollow ? 1 : 0);
+    if (tree.hollow) {
+      expect(hitWoods(done.state, tree.id, at(tree), NOW + 5000, rng()).result.kind).toBe('resting');
+      expect(hitWoods(done.state, tree.id, at(tree), NOW + WOODS_TREE_REGROW_MS, rng()).result.kind).toBe('hit');
+    }
+  }
+});
+
 describe('the save', () => {
   it('needs no bump: an older save without the field and one with it both read back whole', () => {
     const s = enteredWoods(start());

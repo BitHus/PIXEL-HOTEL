@@ -47,7 +47,7 @@ interface WoodsData {
   trails: XY[][];
   solid: CellRect[];
   rests: { kind: 'log' | 'bench'; x: number; z: number; yaw: number }[];
-  trees: { at: XY; kind: WoodsTreeKind }[];
+  trees: { at: XY; kind: WoodsTreeKind; hollow?: boolean }[];
   rocks: XY[];
   patches: { at: XY; kind: ForageKind }[];
 }
@@ -207,12 +207,13 @@ export interface WoodsNode {
   forage?: ForageKind;
   /** What kind of tree (WOODS_TREES). */
   tree?: WoodsTreeKind;
+  hollow?: boolean;
 }
-const node = (kind: WoodsNodeKind, at: XY, more: Pick<WoodsNode, 'forage' | 'tree'> = {}): WoodsNode => ({
+const node = (kind: WoodsNodeKind, at: XY, more: Pick<WoodsNode, 'forage' | 'tree' | 'hollow'> = {}): WoodsNode => ({
   id: `${kind[0]}${Math.floor(at[0])}_${Math.floor(at[1]) - WOODS.idShift}`, kind, x: at[0] * BUILD_CELL, y: at[1] * BUILD_CELL, ...more,
 });
 export const WOODS_NODES: readonly WoodsNode[] = [
-  ...WOODS.trees.map((t) => node('tree', t.at, { tree: t.kind })), ...WOODS.rocks.map((t) => node('rock', t)), ...WOODS.patches.map((p) => node('patch', p.at, { forage: p.kind })),
+  ...WOODS.trees.map((t) => node('tree', t.at, { tree: t.kind, hollow: !!t.hollow })), ...WOODS.rocks.map((t) => node('rock', t)), ...WOODS.patches.map((p) => node('patch', p.at, { forage: p.kind })),
 ];
 export const woodsNode = (id: string): WoodsNode | null => WOODS_NODES.find((n) => n.id === id) ?? null;
 /** The tool a thing needs (patches: bare hands). */

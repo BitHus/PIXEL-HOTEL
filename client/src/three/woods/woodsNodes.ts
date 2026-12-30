@@ -64,9 +64,9 @@ export function createWoodsNodes(view: WoodsView): WoodsNodes3d {
   const solid = woodsMaterial(view.uniforms, { sway: 0, ...(snow ? { snow: SNOW_NODES } : {}) });
   const geos: THREE.BufferGeometry[] = [];
   /** A tree or bush in the town's season (spruces stay green). */
-  const wood = (kind: WoodKind): THREE.BufferGeometry => {
+  const wood = (kind: WoodKind, hollow = false): THREE.BufferGeometry => {
     if (kind === 'spruce') return firTreeGeometry();
-    const g = kind === 'round' || kind === 'tall' ? chopTreeGeometry(kind) : woodGeometry(kind, 1);
+    const g = kind === 'round' || kind === 'tall' ? chopTreeGeometry(kind, hollow) : woodGeometry(kind, 1);
     const col = Array.from(g.getAttribute('color').array);
     seasonGreens(col, 0, view.dress);
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
@@ -83,11 +83,12 @@ export function createWoodsNodes(view: WoodsView): WoodsNodes3d {
     if (n.kind === 'tree') {
       const kind = TREES[n.tree!].wood;
       const white = n.tree === 'birch';
-      return [want(`tree-${kind}`, i, () => wood(kind), leaves), want(white ? 'stump-birch' : 'stump', i, () => stumpGeometry(white), solid)];
+      return [want(n.hollow ? 'hollow-elm' : `tree-${kind}`, i, () => wood(kind, n.hollow), leaves), want(white ? 'stump-birch' : 'stump', i, () => stumpGeometry(white), solid)];
     }
     if (n.kind === 'rock') return [want('rock', i, oreRockGeometry, solid), want('rubble', i, rubbleGeometry, solid)];
     if (n.forage === 'berry') return [want('berry', i, () => wood('berry'), leaves), want('bush', i, () => wood('bush'), leaves)];
     if (n.forage === 'mushroom') return [want('mushroom', i, () => mushroomGeometry(), solid), want('mushroom-0', i, () => mushroomGeometry(true), solid)];
+    if (n.forage === 'mint') return [want('mint', i, () => herbGeometry(false, true), leaves), want('herb-0', i, () => herbGeometry(true), leaves)];
     return [want('herb', i, () => herbGeometry(), leaves), want('herb-0', i, () => herbGeometry(true), leaves)];
   });
   const meshes = new Map<string, THREE.InstancedMesh>();

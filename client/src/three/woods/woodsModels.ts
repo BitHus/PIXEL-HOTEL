@@ -167,13 +167,13 @@ export function mushroomGeometry(picked = false): THREE.BufferGeometry {
 }
 
 /** Wild leeks: broad bright leaves in a fan with white feet and round lilac heads; picked = short stubs. */
-export function herbGeometry(picked = false): THREE.BufferGeometry {
+export function herbGeometry(picked = false, mint = false): THREE.BufferGeometry {
   const t = emptyTri();
   const leaf = new THREE.ConeGeometry(0.075, 1, 4);
   const stem = new THREE.CylinderGeometry(0.03, 0.045, 1, 5);
   const head = new THREE.IcosahedronGeometry(1, 1);
-  const g1 = mixCol('green', 'lime', 0.55);
-  const g2 = mixCol('lime', 'butter', 0.18);
+  const g1 = mint ? mixCol('green', 'sky', 0.35) : mixCol('green', 'lime', 0.55);
+  const g2 = mint ? mixCol('green', 'white', 0.32) : mixCol('lime', 'butter', 0.18);
   const white = mixCol('cream', 'white', 0.5);
   const n = 9;
   for (let k = 0; k < n; k++) {
@@ -233,9 +233,16 @@ export function addFloe(out: TriMesh, x: number, y: number, z: number, k: number
 }
 
 /** The leaf trees you chop: the wood's own shape with some grass at the foot. */
-export function chopTreeGeometry(kind: 'round' | 'tall'): THREE.BufferGeometry {
+export function chopTreeGeometry(kind: 'round' | 'tall', hollow = false): THREE.BufferGeometry {
   const t = emptyTri();
   addWood(t, kind, 1, 0, 0, 0);
+  if (hollow) {
+    const knot = new THREE.IcosahedronGeometry(1, 1);
+    pushGeo(t, knot, M(0, 0.96, 0.17, 0.18, 0.27, 0.085), CUT);
+    pushGeo(t, knot, M(0, 0.96, 0.21, 0.145, 0.22, 0.06), mixCol('ink', 'walnut', 0.25));
+    pushGeo(t, knot, M(0, 0.81, 0.25, 0.1, 0.065, 0.06), mixCol('orange', 'gold', 0.65));
+    knot.dispose();
+  }
   for (let i = 0; i < 5; i++) {
     const a = i * 1.35 + 0.5;
     blade(t, Math.cos(a) * 0.36, -0.02, Math.sin(a) * 0.36, a, 0.24 + 0.07 * (i % 3), 0.08, 0.1, LEAF.bush.lo, LEAF.bush.hi);
@@ -282,16 +289,8 @@ function bell(out: TriMesh, x: number, y: number, z: number, r: number, light: T
   }
 }
 
-/** A round lantern on a post top or a wall: iron cage, warm glass. `glass` is shared so the dusk can light every one. */
-export function lantern(p: THREE.Object3D, x: number, y: number, z: number, glass: THREE.Material): void {
-  box(p, 0.2, 0.05, 0.2, 'ink', x, y, z, 0.01);
-  box(p, 0.15, 0.2, 0.15, glass, x, y + 0.05, z, 0.02);
-  for (const [dx, dz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const) box(p, 0.03, 0.2, 0.03, 'ink', x + dx * 0.08, y + 0.05, z + dz * 0.08, 0);
-  cyl(p, 0.03, 0.16, 0.1, 'ink', x, y + 0.25, z, 6);
-}
-
 /** The stone bridge: a flat worn deck, low walls with round copings, and two arches you see from the river. Deck cells: c..c+w, r..r+h. */
-export function stoneBridge(b: { c: number; r: number; w: number; h: number }, waterY: number, glass: THREE.Material): THREE.Group {
+export function stoneBridge(b: { c: number; r: number; w: number; h: number }, waterY: number): THREE.Group {
   const g = new THREE.Group();
   const t = emptyTri();
   const cx = b.c + b.w / 2;
@@ -351,8 +350,6 @@ export function stoneBridge(b: { c: number; r: number; w: number; h: number }, w
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   g.add(mesh);
-  lantern(g, b.c - 0.2, 0.84, z1 - 0.35, glass);
-  lantern(g, b.c + b.w + 0.2, 0.84, z0 + 0.35, glass);
   return g;
 }
 
@@ -376,15 +373,14 @@ export function plankJetty(j: { c: number; r: number; w: number; h: number }, be
   return g;
 }
 
-/** A signpost with a lantern: one arm that points along the road out. */
-export function signpost(x: number, z: number, yaw: number, glass: THREE.Material): THREE.Group {
+/** A signpost: one arm that points along the road out, a short one behind it for a lantern (woodsLights.ts hangs it). */
+export function signpost(x: number, z: number, yaw: number): THREE.Group {
   const g = new THREE.Group();
   g.position.set(x, 0, z);
   g.rotation.y = yaw;
   timberPost(g, 0, 0, 1.62);
   arrowBoard(g, 0.72, 0.28, 0, 1.3, 0.11);
-  box(g, 0.42, 0.06, 0.06, 'walnut', -0.2, 0.98, 0, 0);
-  lantern(g, -0.34, 0.66, 0, glass);
+  box(g, 0.5, 0.07, 0.07, 'walnut', -0.24, 1.06, 0, 0);
   return g;
 }
 

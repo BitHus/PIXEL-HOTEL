@@ -11,7 +11,7 @@ import { createRoom, rectsOverlap } from './room.ts';
 import { onParkGate, parkArrival } from './townPark.ts';
 import { woodsCast, woodsStands, woodsWaterAt } from './woods.ts';
 import {
-  inPondCell, isParkRoom, lineDistTo, pathDist, WOODS_PATHS, PARK_RESTS, parkRoom, pondRoom, pondWirePoint, riverMid, WOODS, WOODS_NODES, woodsArrival, woodsBlocked, woodsBridge, woodsCell,
+  inPondCell, isParkRoom, lineDistTo, pathDist, WOODS_PATHS, PARK_RESTS, parkRoom, pondRoom, pondWirePoint, riverEdge, riverMid, WOODS, WOODS_NODES, woodsArrival, woodsBlocked, woodsBridge, woodsCell,
   woodsExitRect, woodsGateAt, WOODS_WAYS, woodsWayAt, woodsWayRect,
 } from './woodsLayout.ts';
 
@@ -26,7 +26,7 @@ const reach = (p: { x: number; y: number }) => {
 };
 
 /** Every id the woodland ever put in a save (GameState.woods): they stay for ever, whatever moves. */
-const SAVED_IDS = ['t19_28', 't29_28', 't20_34', 't28_34', 't16_32', 't8_31', 't7_28', 't33_33', 't36_27', 't42_27', 't41_33', 't20_9', 't21_5', 't28_6', 't29_10', 't14_13', 't6_12', 't12_6', 't34_14', 't36_7', 't43_13', 't17_7', 'r38_7', 'r41_6', 'r43_9', 'r41_12', 'r36_13', 'r44_31', 'p7_8', 'p9_6', 'p12_13', 'p8_13', 'p24_5', 'p27_11', 'p22_12', 'p21_26', 'p30_30', 'p12_31', 'p38_33', 'p39_26'];
+const SAVED_IDS = ['t19_28', 't29_28', 't20_34', 't28_34', 't16_32', 't8_31', 't7_28', 't33_33', 't36_27', 't42_27', 't41_33', 't20_9', 't21_5', 't28_6', 't29_10', 't14_13', 't6_12', 't12_6', 't34_14', 't36_7', 't43_13', 't17_7', 'r38_7', 'r41_6', 'r43_9', 'r41_12', 'r36_13', 'r44_31', 'p7_8', 'p9_6', 'p12_13', 'p8_13', 'p24_5', 'p27_11', 'p22_12', 'p21_26', 'p30_30', 'p12_31', 'p38_33', 'p39_26', 'p18_15', 'p30_19'];
 
 describe('the town park and its wood are one place', () => {
   it('shows the saved lakeside room wide and never changes the saved one', () => {
@@ -51,6 +51,7 @@ describe('the town park and its wood are one place', () => {
       cells.add(`${c},${r}`);
       expect(inPondCell(c, r), n.id).toBe(false);
       expect(['open', 'forest'], n.id).toContain(woodsCell(c, r));
+      if (n.forage === 'mint') expect(riverEdge(c + 0.5, r + 0.5)).toBeLessThan(1);
       if (n.kind === 'patch') expect(woodsBlocked(c, r), n.id).toBe(false);
       const cell = { x: c * BUILD_CELL, y: r * BUILD_CELL, w: BUILD_CELL, h: BUILD_CELL };
       for (const g of ['town', 'land'] as const) expect(rectsOverlap(cell, woodsExitRect(g)), n.id).toBe(false);

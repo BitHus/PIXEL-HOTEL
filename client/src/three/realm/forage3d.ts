@@ -13,7 +13,7 @@ const OFFSETS: readonly [number, number, number][] = [
   [0.2, 0.0, 0.16],
   [0.0, 0.2, 0.24],
 ];
-const KIND_COLOR: Record<ForageKind, string> = { herb: hex('lime'), berry: hex('red'), mushroom: hex('tan') };
+const KIND_COLOR: Record<ForageKind, string> = { mint: hex('green'), herb: hex('lime'), berry: hex('red'), mushroom: hex('tan') };
 const REST_COLOR = hex('slate');
 /** How often the shown patches are asked for again (a spot regrows while you stand there). */
 export const FORAGE_POLL_MS = 30_000;

@@ -20,7 +20,7 @@ HAND = {'keg_rack', 'brewing_barrel', 'stove', 'straw_bale', 'stair_runner', 'ge
 LIFT = {'pet_kiwi': 0.78, 'pet_fox': 0.82, 'seaglass_heart': 0.8, 'bakehouse_loaf': 0.62, 'armoury_gargoyle': 0.8}  # id: brighter (1.2) when it sinks into the dark slot, darker when it fades on the cream card
 N4 = ((1, 0), (-1, 0), (0, 1), (0, -1))
 
-def tone(im, lift):
+def tone(im, lift, sharp=2.4):
     """A dark model a step lighter, a light one as it is; then contrast, colour and crisper edges."""
     a = im.getchannel('A')
     rgb = im.convert('RGB')
@@ -33,15 +33,15 @@ def tone(im, lift):
     mean = Image.new('RGB', im.size, (128, 128, 128))  # contrast round the middle of the THING, not of the empty square
     mean.paste(rgb, mask=a)
     rgb = ImageEnhance.Color(ImageEnhance.Contrast(mean).enhance(1.2)).enhance(1.35)
-    rgb = rgb.filter(ImageFilter.UnsharpMask(2.4, 70, 0))
+    rgb = rgb.filter(ImageFilter.UnsharpMask(sharp, 70, 0))
     rgb.putalpha(a)
     return rgb
 
-def pixels(src, lift=1.0, side=28):
+def pixels(src, lift=1.0, side=28, box=32, colours=COLOURS, sharp=2.4):
+    """`box` = the picture's side in pixels, `side` = how much of it the thing fills (the shop's big pictures: shop.py)."""
     src = src.convert('RGBA')
-    box = src.getchannel('A').point(lambda v: 255 if v > 40 else 0).getbbox()
-    cut = src.crop(box)
-    soft = tone(cut, lift)
+    cut = src.crop(src.getchannel('A').point(lambda v: 255 if v > 40 else 0).getbbox())
+    soft = tone(cut, lift, sharp)
     k = side / max(cut.size)
     w, h = max(1, round(cut.width * k)), max(1, round(cut.height * k))
     s = soft.convert('RGBa').resize((w, h), Image.BOX).convert('RGBA')
@@ -54,22 +54,22 @@ def pixels(src, lift=1.0, side=28):
     line = Image.new('RGB', (len(body), 1))
     keys = sorted(body)
     line.putdata([s.getpixel(p)[:3] for p in keys])
-    n = COLOURS - 1  # the rim is one of them
+    n = colours - 1  # the rim is one of them
     few = line.quantize(n, Image.Quantize.MAXCOVERAGE, kmeans=8, dither=Image.Dither.NONE).convert('RGB')
     col = dict(zip(keys, few.get_flattened_data()))
-    ox, oy = (32 - w) // 2, (32 - h) // 2
-    out = Image.new('RGBA', (32, 32))
+    ox, oy = (box - w) // 2, (box - h) // 2
+    out = Image.new('RGBA', (box, box))
     for (x, y), c in col.items():
         out.putpixel((x + ox, y + oy), c + (255,))
     for x, y in col:
         for a, b in N4:
             q = (x + a, y + b)
-            if q not in col and 0 <= q[0] + ox < 32 and 0 <= q[1] + oy < 32:
+            if q not in col and 0 <= q[0] + ox < box and 0 <= q[1] + oy < box:
                 out.putpixel((q[0] + ox, q[1] + oy), DARK + (255,))
     b = out.getbbox()  # centred on what is really left
     cut = out.crop(b)
-    out = Image.new('RGBA', (32, 32))
-    out.paste(cut, ((32 - cut.width) // 2, (32 - cut.height) // 2))
+    out = Image.new('RGBA', (box, box))
+    out.paste(cut, ((box - cut.width) // 2, (box - cut.height) // 2))
     return out
 
 if __name__ == '__main__':

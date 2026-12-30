@@ -49,9 +49,9 @@ export interface ParkWoodHooks {
 /** What a kind of tree is like, told once a visit when you first go for one. */
 const TREE_LINE: Readonly<Record<WoodsTreeKind, string>> = {
   oak: 'Oak: a big job, a lot of wood.',
-  birch: 'Birch: falls fast, little wood.',
+  birch: 'Birch: look for hop cones among the leaves.',
   fir: 'Fir: often sticky with resin.',
-  elm: 'Elm: a fair bit of wood.',
+  elm: 'Elm: look for wild honey in hollow trunks.',
 };
 
 const yawTo = (a: Point, b: Point): number => Math.atan2(b.x - a.x, b.y - a.y);

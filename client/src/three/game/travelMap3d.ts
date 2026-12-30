@@ -47,18 +47,18 @@ export interface Pin {
 const GRAND_SOON = 'Coming soon';
 
 type Spot = Pick<Pin, 'place' | 'name' | 'status' | 'x' | 'y' | 'wx' | 'wy'>;
-/** Tall: two columns, five rows (a 312 px board gives every place about 80 x 72 px plus its plaque). Wide: three rows. */
+/** Tall: two columns, the right one half a step lower, so the road winds between them and every picture has air. Wide: three rows. */
 const LAYOUT: Record<PinId, Spot> = {
-  mine: { place: 'mine', name: 'Mine tunnel', x: 25, y: 11, wx: 13, wy: 18, status: 'Mine ore for the forge' },
-  dungeon: { place: 'dungeon', name: 'The crypt', x: 76, y: 10, wx: 38, wy: 16, status: 'Fight and bring loot home' },
-  lakeside: { place: 'lakeside', name: 'Park', x: 24, y: 30, wx: 63, wy: 18, status: 'A pond, a river and a wood: fish, chop, gather' },
-  grand: { place: null, name: 'Grand Hotel', x: 77, y: 29, wx: 88, wy: 17, status: 'Meet people, find rooms' },
-  tavern: { place: 'shop', name: 'Your tavern', x: 24, y: 49, wx: 15, wy: 50, status: 'Earn by serving food and drinks' },
-  square: { place: null, name: 'Castle Square', x: 76, y: 48, wx: 48, wy: 50, status: 'Market stalls: seeds, furniture, blocks, hats, parcels' },
-  realm: { place: 'realm', name: 'Your land', x: 25, y: 68, wx: 28, wy: 80, status: 'Build, grow crops and divert water' },
-  carnival: { place: null, name: 'Carnival', x: 77, y: 67, wx: 82, wy: 51, status: 'Skill games, by the east road' },
-  farm: { place: 'farm', name: 'Your farm', x: 25, y: 86.5, wx: 9, wy: 81, status: 'Crops, soil and seeds' },
-  beach: { place: null, name: 'South Beach', x: 74, y: 86, wx: 66, wy: 81, status: 'By the south arch of town' },
+  mine: { place: 'mine', name: 'Mine tunnel', x: 24, y: 10, wx: 13, wy: 18, status: 'Mine ore for the forge' },
+  dungeon: { place: 'dungeon', name: 'The crypt', x: 76, y: 14, wx: 38, wy: 16, status: 'Fight and bring loot home' },
+  lakeside: { place: 'lakeside', name: 'Park', x: 24, y: 29, wx: 63, wy: 18, status: 'A pond, a river and a wood: fish, chop, gather' },
+  grand: { place: null, name: 'Grand Hotel', x: 77, y: 32.5, wx: 88, wy: 17, status: 'Meet people, find rooms' },
+  tavern: { place: 'shop', name: 'Your tavern', x: 24, y: 48, wx: 15, wy: 50, status: 'Earn by serving food and drinks' },
+  square: { place: null, name: 'Castle Square', x: 76, y: 51, wx: 48, wy: 50, status: 'Market stalls: seeds, furniture, blocks, hats, parcels' },
+  realm: { place: 'realm', name: 'Your land', x: 25, y: 67, wx: 28, wy: 80, status: 'Build, grow crops and divert water' },
+  carnival: { place: null, name: 'Carnival', x: 75, y: 70, wx: 82, wy: 51, status: 'Skill games, by the east road' },
+  farm: { place: 'farm', name: 'Your farm', x: 25, y: 86, wx: 9, wy: 81, status: 'Crops, soil and seeds' },
+  beach: { place: null, name: 'South Beach', x: 74, y: 88.5, wx: 66, wy: 81, status: 'By the south arch of town' },
 };
 
 const ORDER: readonly PinId[] = ['farm', 'grand', 'square', 'realm', 'tavern', 'mine', 'lakeside', 'dungeon', 'carnival', 'beach'];
@@ -151,6 +151,11 @@ const PIC: Record<PinId, MapArt> = { tavern: 'tavern', realm: 'land', farm: 'far
 /** css px per art px: 2, and 3 on a roomy wide board (always whole, so every pixel stays square). */
 export function worldScale(w: number, h: number): number {
   return w >= 700 && h >= 430 ? 3 : 2;
+}
+/** 30 DEC (owner: 'the world map was very cramped, with all those names over everything'): on a phone a place is known by its PICTURE. Only the
+ *  place you are at, the one you tapped and the one the guide means wear a name; a wide board has room for all of them. */
+export function namedPins(pins: readonly Pick<Pin, 'id' | 'here'>[], roomy: boolean, sel: PinId | null, guide: string | null): PinId[] {
+  return pins.filter((p) => roomy || p.here || p.id === sel || p.id === guide).map((p) => p.id);
 }
 /** Half a picture's box in art px: its plaque sits right under it, over its foot. */
 const PIC_R = 15;
@@ -309,6 +314,7 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
       sel = p.id;
       asked = null;
       showPick();
+      place();
     };
     const pics = pins.map((p) => mapArtImg(PIC[p.id], 1, 'tm-pic', p.locked !== null));
     const pinEls = pins.map((p, i) => {
@@ -329,7 +335,7 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
     showPick();
 
     let painted = '';
-    const place = (): void => {
+    function place(): void {
       const bw = board.clientWidth;
       const bh = board.clientHeight;
       if (bw <= 0 || bh <= 0) return;
@@ -368,7 +374,9 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
       }
       // Here first, then the picked and the guided place, then data order: the important words win a shared spot.
       const rank = (p: Pin | undefined): number => (p?.here ? 4 : 0) + (p && p.id === sel ? 2 : 0) + (p && guidePin() === p.id ? 1 : 0);
-      const order = pins.map((_, i) => i).sort((a, b) => rank(pins[b]) - rank(pins[a]) || a - b);
+      const named = new Set(namedPins(pins, wide && k > 2, sel, guidePin()));
+      pins.forEach((p, i) => { wordEls[i]!.style.visibility = named.has(p.id) ? '' : 'hidden'; });
+      const order = pins.map((_, i) => i).filter((i) => named.has(pins[i]!.id)).sort((a, b) => rank(pins[b]) - rank(pins[a]) || a - b);
       const boxes = placeTravelLabels(
         order.map((i) => ({ ...px(pins[i]!), w: (wordEls[i]?.offsetWidth ?? 0) + 1 /* offsetWidth rounds a 69.4 px word down: an ellipsis */, h: wordEls[i]?.offsetHeight ?? 0 })),
         { w: bw, h: bh },
@@ -384,7 +392,7 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
         e.style.top = `${box.y}px`;
         e.style.maxWidth = `${box.w}px`;
       });
-    };
+    }
     if (typeof ResizeObserver !== 'undefined') new ResizeObserver(place).observe(board);
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(place);
     void document.fonts?.ready.then(place);
@@ -420,6 +428,7 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
     townNote = (line) => {
       if (pins.some((p) => p.id === 'square')) sel = 'square';
       showPick(line);
+      place();
     };
     const side = el('div', 'tm-side');
     side.append(pick, rows, roomsBtn);
@@ -433,7 +442,7 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
       if (t === 'town') {
         if (opts.town?.here()) return opts.town.open();
         // Away from town the Town page has nothing to walk to: say how to get there (the square is picked, Go there walks in).
-        return townNote('The Town page opens in town. Go to Castle Square first.');
+        return townNote('The Town page opens in town.');
       }
     });
     strip.light('world');

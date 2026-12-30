@@ -6,10 +6,10 @@
 import * as THREE from 'three';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import { WOODS, type WoodsWay } from '@pixel-hotel/shared';
-import { cyl } from '../kit.ts';
 import { BARK, trunk } from '../nature/foliage.ts';
 import { addWood, type TriMesh, woodHash } from '../outdoors/woodlandKit.ts';
-import { lantern, mixCol, pushGeo } from './woodsModels.ts';
+import type { WoodsLight } from './woodsLights.ts';
+import { mixCol, pushGeo } from './woodsModels.ts';
 
 type V3 = readonly [number, number, number];
 const INK = mixCol('ink', 'night', 0.4);
@@ -105,6 +105,8 @@ export function addMineDoor(t: TriMesh): void {
     }
     block([0, 2.62, z], [k ? 3.2 : 4.1, k ? 0.28 : 0.44, w + 0.08], k * 5 + 4, { list: WOOD, dark, r: [0, 0, k ? 0 : 0.015], cut: 0.05 });
   }
+  // What the two lanterns hang from (wayLights).
+  for (const [x, z, top] of [[0.95, 0.3, 2.42], [0.8, -1.2, 2.5]] as const) plain(new THREE.CylinderGeometry(0.02, 0.02, 0.36, 5), [x, top - 0.12, z], IRON[0]);
   // Rails out of the dark to the cart.
   const RX = -0.98;
   for (let k = 0; k < 9; k++) block([RX, 0.05, -2.4 + k * 0.46], [0.86, 0.08, 0.17], k + 120, { list: WOOD, dark: Math.max(0, 0.75 - k * 0.15), cut: 0.015 });
@@ -223,15 +225,11 @@ export function wayDry(w: WoodsWay, x: number, y: number, z: number): boolean {
   return w === 'mine' ? Math.abs(lx) < 1.9 && y < 2.4 && lz < 0.15 && lz > -3.1 : Math.abs(lx) < 1.0 && y < 2.9 && lz < -0.95 && lz > -2.15;
 }
 
-/** Their lanterns: warm at the mine, cold at the crypt. `warm` and `cold` are shared glass the dusk brightens. */
-export function addWayLamps(p: THREE.Object3D, warm: THREE.Material, cold: THREE.Material): void {
-  const { mine, crypt } = WOODS.ways;
-  lantern(p, mine.x + 0.95, 1.86, mine.y + 0.22, warm);
-  cyl(p, 0.02, 0.02, 0.28, 'ink', mine.x + 0.95, 2.18, mine.y + 0.22, 5);
-  lantern(p, mine.x + 0.8, 1.7, mine.y - 1.2, warm);
-  cyl(p, 0.02, 0.02, 0.42, 'ink', mine.x + 0.8, 2.02, mine.y - 1.2, 5);
-  for (const s of [-1, 1]) lantern(p, crypt.x + s * 1.36, 0.88, crypt.y - 0.34, cold);
-  lantern(p, crypt.x + 0.45, 0.02, crypt.y - 1.85, cold);
+/** Their lanterns, the wood's own (woodsLights.ts): warm glass at the mine, cold at the crypt (the scene gives the glass). */
+export function wayLights(w: WoodsWay): WoodsLight[] {
+  const { x, y: z } = WOODS.ways[w];
+  const at = (dx: number, y: number, dz: number, size: number): WoodsLight => ({ kind: 'lantern', x: x + dx, y, z: z + dz, yaw: dx, size });
+  return w === 'mine' ? [at(0.95, 1.82, 0.3, 0.8), at(0.8, 1.68, -1.2, 0.8)] : [at(-1.36, 0.88, -0.34, 0.9), at(1.36, 0.88, -0.34, 0.9), at(0.45, 0.3, -1.4, 0.7)];
 }
 /** Where their light falls on the ground (cells). */
 export const wayPools = (): { warm: (readonly [number, number])[]; cold: (readonly [number, number])[] } => {

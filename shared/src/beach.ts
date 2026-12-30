@@ -1,3 +1,4 @@
+import { BEACH_TIDE_MS } from './config/southBeach.ts';
 import { weekIndexOf, weekStartMs } from './cravings.ts';
 import { clothingCount } from './wardrobe.ts';
 import type { GameState } from './gameState.ts';
@@ -7,7 +8,7 @@ import { addSeen } from './seen.ts';
 import { southBeachAction } from './southBeach.ts';
 import type { MaterialId, SeenMap, ThingId } from './types.ts';
 
-export const BEACH_TIDE_MS = 20 * 60_000;
+export { BEACH_TIDE_MS };
 export const BEACH_FINDS: readonly ThingId[] = ['old_boot', 'cork_float', 'driftwood', 'shell'];
 
 /** Separate offers at the pier. The ordinary Workshop recipes keep their own costs. */

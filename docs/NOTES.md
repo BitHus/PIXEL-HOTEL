@@ -61,6 +61,11 @@
 
 # NOTES
 
+## ROOM DOORS 30 DEC (coder, branch claude/deuren-30dec): one kit for every door of the house
+- room/shell/doorKit.ts: stoneJambs + stoneRing (doorArc: round or low), plankLeaf (boards up to the curve), strap, ringPull, stud, hoop, hungKey; plate() = any convex outline with a cut front edge. A new door = those parts plus ONE thing of its own.
+- GRAIN (houseMaterial.ts) = wood grain without painted seams, for a mesh that is one board. Tavern only (the house batch); elsewhere it is plain colour.
+- A tavern door casts no shadow (doors3d.ts done(), world.ts): the start tavern stands within about 1,500 triangles of its cap.
+
 ## THE FORGE CLOSE BY 27 DEC (coder, branch claude/smidzicht-27dec): the anvil on the square over your own shoulder
 - Files: station/forgeShot.ts (numbers, the swing, one bar = fetch 200 ms + two blows), forgeScene3d.ts (set), forge3d.ts (slots, queue, pose). main.ts asks `forge.eye` before `tavern.eye`: a close look outside the tavern plugs in there.
 - The slots stay stationBag3d.ts: `low()` puts them in the low panel of the close looks and `shows()` keeps only what goes in; tap, hold and drag are the same code. `closeLookOn` (closePanel.ts) puts the walk's HUD away for a panel that is not createClosePanel.
