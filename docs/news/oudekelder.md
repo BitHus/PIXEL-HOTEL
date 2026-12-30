@@ -1,1 +1,0 @@
-- 30 Dec (local). A cellar you bought long ago now has the big stone stair, the pillars and the four arches too. Your casks, mushrooms and furniture are all still there; what stood in the way moved aside.
