@@ -1,1 +1,0 @@
-- 30 Dec (local). The flat flags and banners are gone from the town, the stalls and the tavern front; the market reads calmer.

@@ -1,1 +1,0 @@
-- 30 Dec (local). The cellar tip leaves with you, dolls cast one shadow in daylight, and the mine lake has no jagged purple edge.

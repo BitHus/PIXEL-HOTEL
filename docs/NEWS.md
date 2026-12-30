@@ -1,3 +1,5 @@
+- 30 Dec (local). The cellar tip leaves with you, dolls cast one shadow in daylight, and the mine lake has no jagged purple edge.
+- 30 Dec (local). The flat flags and banners are gone from the town, the stalls and the tavern front; the market reads calmer.
 - 30 Dec (local). The Menu starts with Catalog, Workshop, Quests, Skills, Book and Midwinter; Settings stays last.
 - 30 Dec (live). On the title you and Frawg stand on the castle square itself, with a tavern cask and a lantern, no more plank stage.
 - 30 Dec (live). Your dog, your pets and the park's animals cast a real shadow, no dark blob under them.
