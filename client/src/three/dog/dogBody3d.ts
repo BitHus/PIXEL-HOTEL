@@ -52,10 +52,7 @@ export class DogBody {
   constructor(sitting = false) {
     this.sit = sitting ? 1 : 0;
     // A dark pool under it: the sandy dog must not get lost on the sandy square (play test 26 Dec; its own colours are approved).
-    this.shadow.scale.setScalar(0.95);
-    const core = contactShadow();
-    core.scale.setScalar(0.5);
-    this.shadow.add(core);
+    this.shadow.scale.setScalar(0.75); // as wide as the dog itself
     this.clods = new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 0.06, 0.07), matLook('walnut', { rough: 1 }), CLODS);
     this.clods.frustumCulled = false;
     this.clods.visible = false;

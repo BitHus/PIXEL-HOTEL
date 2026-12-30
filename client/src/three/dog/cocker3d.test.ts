@@ -53,7 +53,9 @@ describe('the cocker', () => {
     const body = new DogBody();
     body.draw({ x: 0, y: 0, z: 0, yaw: 0, speed: 0, mode: 'stand' }, 0.016, 0, false); // the small dog until the file is in
     expect(casts(body.group)).toEqual([]);
-    expect(body.group.children.filter((o) => o.name === 'contactShadow')).toHaveLength(1);
+    let pools = 0;
+    body.group.traverse((o) => { if (o.name === 'contactShadow') pools++; });
+    expect(pools).toBe(1);
   });
   it('stands, walks, runs, sits, sniffs and digs with its feet on the floor', async () => {
     const src = await read();
