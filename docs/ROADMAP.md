@@ -17,6 +17,7 @@
 **GAMEPLAY PER AREA (owner 22 Dec: it must be clear for everything):** for every area the player sees what to do, what the choice is and what it gives, and each area feeds another (vault 03 Ontwerp/Spelen per onderdeel.md). A feature is done only when that is visible without explanation.
 
 ## 29 DEC: NOW (manager; owner decisions: OWNER-DECISIONS L23)
+- LIVE 30 dec 05:10: 6e71bf739 (SAVE 90), server + pocketbarrel.com + main. Next bundle: kettles, mine taps, spore icons, then bigger tavern and fish.
 
 One big bundle (claude/bundel-30dec); ship it when finished and checked.
 

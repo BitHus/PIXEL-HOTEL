@@ -175,6 +175,35 @@ describe('chairs', () => {
   });
 });
 
+describe('leaving the tavern with an order open', () => {
+  for (const route of ['Rooms', 'door', 'land'] as const) for (const when of ['walking', 'at the taps'] as const) {
+    it(`${route}, ${when}: cancels immediately and leaves the order open`, async () => {
+      const { api, count, run, queue } = await open(['root_ale']);
+      expect(await api.serveGuest(-1)).toBe(true);
+      if (when === 'at the taps') expect(run(() => count('pour_ready') === 1)).toBe(true);
+      const before = count('pour_ready');
+      if (route === 'Rooms') await api.enterRoom(api.state.player.lakesideRoomId);
+      else if (route === 'door') expect(await api.useDoor('tavern_to_suite')).not.toBeNull();
+      else expect(await api.enterRealm()).not.toBeNull();
+      expect(count('pour_cancel')).toBe(1);
+      expect(queue()).toEqual([]);
+      run(() => false, 60);
+      expect(count('pour_ready')).toBe(before);
+      expect(api.state.tavern.guests.find((g) => g.id === -1)?.order?.item).toBe('root_ale');
+    });
+  }
+
+  it('refused trips leave the pour available', async () => {
+    const { api, count, run } = await open(['root_ale']);
+    expect(await api.serveGuest(-1)).toBe(true);
+    expect(run(() => count('pour_ready') === 1)).toBe(true);
+    expect(await api.useDoor('missing')).toBeNull();
+    expect(await api.enterRealm(-1)).toBeNull();
+    expect(count('pour_cancel')).toBe(0);
+    expect(await api.pourHeld(POUR_FULL_MS)).toBe(true);
+  });
+});
+
 // 30 DEC: the doll was still on its way to the taps when the run began: 'Hold to pour' then opened over the crypt, over Hit, Roll and Leave.
 describe('down into the crypt or the mine while an order is on its way', () => {
   for (const place of ['crypt', 'mine'] as const) for (const when of ['walking', 'at the taps'] as const) {

@@ -5,7 +5,7 @@ import { riverHalf, riverMid, WOODS } from '@pixel-hotel/shared';
 import { Beast } from '../animals/beast3d.ts';
 import type { BeastKind } from '../animals/beastRig.ts';
 import { turnToward } from '../cat/catPose.ts';
-import { contactShadow } from '../people/contactShadow.ts';
+import { faintShadow, sunCasts } from '../people/petShadow.ts';
 import { parkHash } from './parkLife.ts';
 
 type Spot = readonly [x: number, z: number];
@@ -29,8 +29,8 @@ const NOTICE = 2.6;
 
 export function parkBeasts(group: THREE.Group): { update(dt: number, me: { x: number; z: number } | null, reduced: boolean): void; dispose(): void } {
   const all = PARK_BEASTS.map((w, i) => {
-    const beast = new Beast(w.kind, group, w.size, () => (shadow.visible = true));
-    const shadow = contactShadow();
+    const beast = new Beast(w.kind, group, w.size, () => (shadow.userData.in = true));
+    const shadow = faintShadow();
     shadow.scale.setScalar(w.shadow);
     shadow.visible = false;
     group.add(shadow);
@@ -70,6 +70,7 @@ export function parkBeasts(group: THREE.Group): { update(dt: number, me: { x: nu
         a.look += (look - a.look) * ease;
         a.beast.root.position.set(a.x, 0, a.z);
         a.beast.root.rotation.y = a.yaw;
+        a.shadow.visible = a.shadow.userData.in === true && !sunCasts(a.shadow);
         a.shadow.position.set(a.x, 0.02, a.z);
         a.beast.pose({ speed, sit: a.sit, look: a.look, wag: near ? 0.4 : 0 }, dt, t, reduced);
       }
@@ -78,6 +79,7 @@ export function parkBeasts(group: THREE.Group): { update(dt: number, me: { x: nu
       for (const a of all) {
         a.beast.dispose();
         a.shadow.removeFromParent();
+        a.shadow.material.dispose();
       }
     },
   };
