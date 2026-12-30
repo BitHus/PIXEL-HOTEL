@@ -43,19 +43,26 @@ const run = (rig: CockerRig, p: Partial<CockerPose>, s: number, still = false): 
 };
 
 describe('the cocker', () => {
-  it('has ONE shadow (owner 30 Dec: he saw two): the soft pool on the ground, no second one from the sun', async () => {
-    const casts = (root: THREE.Object3D): string[] => {
-      const out: string[] = [];
-      root.traverse((o) => { if (o.castShadow) out.push(o.name); });
-      return out;
+  it('has ONE shadow (owner 30 Dec): its own from the sun; the faint disc only where nothing casts', async () => {
+    const casts = (root: THREE.Object3D): number => {
+      let n = 0;
+      root.traverse((o) => { if (o instanceof THREE.Mesh && o.castShadow) n++; });
+      return n;
     };
-    expect(casts(new CockerRig(await read(), SCALE).root)).toEqual([]);
-    const body = new DogBody();
-    body.draw({ x: 0, y: 0, z: 0, yaw: 0, speed: 0, mode: 'stand' }, 0.016, 0, false); // the small dog until the file is in
-    expect(casts(body.group)).toEqual([]);
-    let pools = 0;
-    body.group.traverse((o) => { if (o.name === 'contactShadow') pools++; });
-    expect(pools).toBe(1);
+    expect(casts(new CockerRig(await read(), SCALE).root)).toBe(1);
+    const pool = (sun: boolean): number => {
+      const scene = new THREE.Scene();
+      const light = new THREE.DirectionalLight('white', 2);
+      light.castShadow = sun;
+      const body = new DogBody();
+      scene.add(light, body.group);
+      body.draw({ x: 0, y: 0, z: 0, yaw: 0, speed: 0, mode: 'stand' }, 0.016, 0, false);
+      const discs = body.group.children.filter((o) => o.name === 'contactShadow') as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[];
+      expect(discs).toHaveLength(1);
+      return discs[0]!.material.opacity;
+    };
+    expect(pool(true)).toBe(0);
+    expect(pool(false)).toBeCloseTo(0.3);
   });
   it('stands, walks, runs, sits, sniffs and digs with its feet on the floor', async () => {
     const src = await read();

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import fox from '../../assets/models/pet-fox.glb?url';
 import hedgehog from '../../assets/models/playground/pet-egel.glb?url';
 import { oneSkin } from '../models/oneSkin.ts';
-import { contactShadow } from '../people/contactShadow.ts';
+import { faintShadow, sunCasts } from '../people/petShadow.ts';
 
 /** How one of the two rests, walks and greets: names of clips in its file. 30 Dec (owner: "the fox is odd, with that ball in its neck"): the
  *  old park fox was made of loose balls; it is now the pet fox's model, one skin, that sits down between its walks. */
@@ -34,12 +34,15 @@ export function parkAnimals(group: THREE.Group, gateX: number, gateZ: number, pe
     };
     if (disposed) return release();
     if (k.url === fox) scene.traverse((m) => { m.frustumCulled = false; m.castShadow = m.receiveShadow = true; }); // its box is that of the unposed skin
-    else oneSkin(scene);
+    else {
+      oneSkin(scene);
+      scene.traverse((m) => { m.castShadow = true; }); // its one shadow (people/petShadow.ts)
+    }
     const mixer = new THREE.AnimationMixer(scene);
     const clip = (name: string) => mixer.clipAction(THREE.AnimationClip.findByName(animations, name)!);
     const rest = clip(k.rest), move = clip(k.walk).setEffectiveTimeScale(k.pace), happy = clip(k.happy);
     let action = rest.play();
-    const shadow = contactShadow();
+    const shadow = faintShadow();
     shadow.scale.setScalar(k.shadow);
     scene.scale.setScalar(k.size);
     group.add(scene, shadow);
@@ -49,7 +52,8 @@ export function parkAnimals(group: THREE.Group, gateX: number, gateZ: number, pe
     let hop = 0;
     residents.push({
       tick(dt, reacting) {
-        scene.visible = shadow.visible = k.url !== fox || petOut() !== 'pet_fox';
+        scene.visible = k.url !== fox || petOut() !== 'pet_fox';
+        shadow.visible = scene.visible && !sunCasts(shadow);
         if (!scene.visible) return;
         if (!reacting) elapsed = (elapsed + dt) % 14;
         const outward = elapsed >= 7;
@@ -73,6 +77,7 @@ export function parkAnimals(group: THREE.Group, gateX: number, gateZ: number, pe
       dispose() {
         mixer.stopAllAction();
         shadow.removeFromParent();
+        shadow.material.dispose();
         release();
       },
     });
