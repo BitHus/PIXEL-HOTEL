@@ -4,6 +4,10 @@
 // (houseMaterial.ts) and `pat` says what is painted on them, so a tone costs no draw call and no triangle.
 import * as THREE from 'three';
 import { PAT } from '../../nature/paint3d.ts';
+import { GRAIN } from '../houseMaterial.ts';
+
+/** Wood grain without painted seams, for a board that is a board of its own (30 Dec: the doors). */
+export { GRAIN };
 
 export function tone(color: string, pat = 0): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0 });
@@ -31,9 +35,6 @@ export const SANDSTONE_LIT = tone('#ae9372');
 /** The foundation under a room with land round it (27 Dec): it lies in the room's blue shade, so it is painted much warmer than it shows. */
 export const FOOTING = tone('#d3b48a', PAT.stone);
 export const STONE_DARK = tone('#74747a');
-/** Fired red stone: the ring of the cellar's stair door, nothing else. */
-export const BRICK = tone('#8a4a3a');
-export const BRICK_LIT = tone('#a05c48');
 /** Blackened iron: bands, hinges, brackets. */
 export const IRON = tone('#474c5a');
 export const IRON_LIT = tone('#7d8494');

@@ -682,7 +682,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   if (oakDoor) {
     group.add(front, doorLamps);
     buildOuterDoor(front, doorLamps, doorCx, doorZ, glass);
-    doorLamps.traverse((o) => void (o.castShadow = false));
+    for (const o of [doorLamps, front]) o.traverse((m) => void (m.castShadow = false)); // the door lies flat in its wall (30 Dec: as the Inn doors, doors3d.ts)
     buildOuterStep(stat, doorCx, doorZ);
   } else if (!cellar && !court) {
     group.add(front);

@@ -14,6 +14,8 @@ let house: THREE.MeshStandardMaterial | null = null;
 const WOOD_SCALE = 0.85;
 const STONE_SCALE = 0.62;
 const PLASTER_SCALE = 0.5;
+/** DOORS 30 DEC: grain alone, no painted seams: for a board that is a board of its own. It takes the layer no room uses (roof tiles). */
+export const GRAIN = PAT.tiles;
 
 const HOUSE_TILES = new Map<number, Field>();
 const houseTile = (layer: number): Field => {
@@ -21,6 +23,12 @@ const houseTile = (layer: number): Field => {
   if (!f) {
     // Four old boards standing up with grain and a two-pixel seam; five courses of hand-cut stone; trowelled lime.
     f = layer === PAT.planks ? turned(planksField(64, 64, { board: 16, min: 64, gap: 2, seam: 0.45, tones: [0.9, 1.05, 0.97, 1.12], seed: 4 })) : layer === PAT.stone ? flagsField(64, 64, 13, 21, 5, [0.9, 1.04, 0.97, 1.09], 0.45, 0.06) : plasterField(64, 64, 4, 0.07);
+    if (layer === GRAIN) {
+      // One board as wide as the tile; its lit and dark edges taken off, so nothing but grain is left.
+      const one = planksField(64, 64, { board: 64, min: 64, gap: 0, tones: [1.02], seed: 9 });
+      for (let x = 0; x < 64; x++) [one.v[x], one.v[63 * 64 + x]] = [one.v[x]! / 1.12, one.v[63 * 64 + x]! / 0.88];
+      f = turned(one);
+    }
     HOUSE_TILES.set(layer, f);
   }
   return f;
@@ -31,7 +39,7 @@ const houseTile = (layer: number): Field => {
  */
 export function housePatternAt(layer: number, x: number, y: number): number {
   if (layer === PAT.planks) return houseTile(layer).v[(63 - y) * 64 + ((x + 14) % 64)]!; // the seam lies on x 0 and 1
-  if (layer === PAT.stone || layer === PAT.plaster) return houseTile(layer).v[(63 - y) * 64 + x]!;
+  if (layer === PAT.stone || layer === PAT.plaster || layer === GRAIN) return houseTile(layer).v[(63 - y) * 64 + x]!;
   return 1;
 }
 
@@ -82,10 +90,11 @@ export function housePattern(o: THREE.Mesh, kind: 'shell' | 'furniture'): number
   const long = Math.max(size.x, size.y, size.z);
   // In the tavern's walls tan is limewash (a tall panel) or stone (steps, the kitchen's low wall), not wood.
   if (kind === 'shell' && m.color.getHex() === new THREE.Color(hex('tan')).getHex()) pat = size.y > 0.9 ? PAT.plaster : PAT.stone;
-  if (long < (clayTop ? 0.7 : pat === PAT.planks ? 0.35 : 0.9)) return 0;
+  const wood = pat === PAT.planks || pat === GRAIN;
+  if (long < (clayTop ? 0.7 : wood ? 0.35 : 0.9)) return 0;
   if (kind === 'furniture') return 8 + pat + (size.x >= size.z ? 0 : 0.5);
   const panel = size.y > 0.3 && Math.max(size.x, size.z) > 0.5;
-  return pat + (panel || pat !== PAT.planks || size.y === long ? 0.25 : size.x === long ? 0 : 0.5);
+  return pat + (panel || !wood || size.y === long ? 0.25 : size.x === long ? 0 : 0.5);
 }
 
 const SHADOW_CHUNK = THREE.ShaderChunk.lights_fragment_begin.replaceAll('&& receiveShadow )', '&& receiveShadow && vFin.z > 0.5 )');
@@ -123,10 +132,11 @@ export function houseMaterial(): THREE.MeshStandardMaterial {
           // No paint on the cut end of a beam, nor on a furniture's sides.
           float houK = step(0.5, length(houB)) * mix(1.0, step(0.94, houN.y), houTop);
           vec2 houUv = vec2(dot(vHouP, houB), dot(vHouP, houA));
-          float houS = houL < 1.5 ? ${WOOD_SCALE.toFixed(2)} : houL < 2.5 ? ${STONE_SCALE.toFixed(2)} : ${PLASTER_SCALE.toFixed(2)};
+          bool houG = houL > 2.5 && houL < 3.5;
+          float houS = houG ? ${WOOD_SCALE.toFixed(2)} : houL < 1.5 ? ${WOOD_SCALE.toFixed(2)} : houL < 2.5 ? ${STONE_SCALE.toFixed(2)} : ${PLASTER_SCALE.toFixed(2)};
           float houT = crispTile(uPat, houUv * houS, houL, 64.0).r * 2.0;
           // Walls and floors only: a table keeps its own wood.
-          diffuseColor.rgb = trueTone(diffuseColor.rgb, (1.0 - houTop) * (houL < 1.5 ? 0.1 : houL < 2.5 ? 0.35 : 0.12));
+          diffuseColor.rgb = trueTone(diffuseColor.rgb, (1.0 - houTop) * (houL < 1.5 || houG ? 0.1 : houL < 2.5 ? 0.35 : 0.12));
           diffuseColor.rgb *= mix(1.0, houT, houK);
         }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vFin.x;')
@@ -134,7 +144,7 @@ export function houseMaterial(): THREE.MeshStandardMaterial {
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vEmi;')
       .replace('#include <lights_fragment_begin>', SHADOW_CHUNK);
   };
-  house.customProgramCacheKey = () => 'house4';
+  house.customProgramCacheKey = () => 'house5';
   return house;
 }
 
