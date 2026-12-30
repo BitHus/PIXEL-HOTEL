@@ -217,6 +217,33 @@ body.thumbs-on.hand-left #ui .hb3d > .hb3d-second {
   background: url('../../assets/ui/knoppen/bar.webp') center / 100% 100% no-repeat;
   box-shadow: none;
 }
+/* Keep the original wells square. Join two copies of the frame between wells 5 and 6. */
+#ui#ui .hotbar.ui-hud.hotbar-wide {
+  --bw: min(350px, calc((100vw - 10px) / 1.4062));
+  width: calc(var(--bw) + 3 * var(--slot));
+  background: none;
+}
+#ui .hotbar-wide::before,
+#ui .hotbar-wide::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--bw);
+  z-index: -1;
+  pointer-events: none;
+  background: url('../../assets/ui/knoppen/bar.webp') center / 100% 100% no-repeat;
+  clip-path: inset(0 29.5% 0 0);
+}
+#ui .hotbar-wide::after {
+  inset: 0 0 0 auto;
+  clip-path: inset(0 0 0 29.8%);
+}
+@media (pointer: fine) and (hover: hover) {
+  #ui .hb3d > .rl3d-jump,
+  #ui .hb3d > .fb3d-dodge {
+    display: none;
+  }
+}
 #ui#ui .hotbar.ui-hud .slot.hotbar-slot,
 #ui#ui .hotbar.ui-hud .hotbar-bag {
   flex: none;
