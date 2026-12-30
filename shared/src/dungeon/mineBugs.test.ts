@@ -14,7 +14,7 @@ import { simulateMine } from './caveSim.ts';
 import { bugFor, bugOut, calmFloor, calmRun, type MineBug } from './mineBugs.ts';
 import { ladderHintOn } from './mineStep.ts';
 import { nodeHits } from './oreSize.ts';
-import { newCaveRun, type DungeonInput, type DungeonRun, type RunEvent } from './run.ts';
+import { newCaveRun, newDigRun, newMineRun, type DungeonInput, type DungeonRun, type RunEvent } from './run.ts';
 import { step } from './step.ts';
 
 const T = DUNGEON_TICK_MS;
@@ -230,6 +230,31 @@ describe('the great stone', () => {
 });
 
 describe('the calm mine: the save', () => {
+  it.each([85, 'current'])('both pre-cave mines resume safely even after a resave (SAVE %s)', (version) => {
+    const opts = { seed: 7, xp: 0, gear: [], potions: 0 };
+    for (const old of [newMineRun({ ...opts, visit: 4 }), newDigRun(opts)]) {
+      expect(old.dig?.cave).toBeFalsy();
+      expect(old.enemies.length).toBeGreaterThan(0);
+      const foe = old.enemies[0]!;
+      const run = { ...old, bag: { ...old.bag, gems: 7 }, player: { ...old.player, targetEnemyId: foe.id, pendingHit: true, path: [{ x: foe.x, y: foe.y }] } };
+      const file = JSON.parse(toSaveText({ ...createNewPlayer(undefined, 1000), run }, 2000));
+      if (typeof version === 'number') file.version = version;
+      const read = readSave(JSON.stringify(file));
+      if (!read.ok) throw new Error('the save was refused');
+      const r = read.state.run!;
+      expect(read.dropped).toBe(0);
+      expect(r.enemies).toEqual([]);
+      expect(r.player).toMatchObject({ targetEnemyId: null, pendingHit: false, path: [], hp: old.player.hp });
+      expect([r.map, r.rocks, r.bag, r.dig?.kinds]).toEqual([old.map, old.rocks, run.bag, old.dig?.kinds]);
+      expect(calmRun(r)).toBe(r);
+      if (r.dig) {
+        const down = step({ ...r, status: 'exit_choice' }, [{ t: 'choose_exit', choice: 'deeper' }], 0, seededRng(1));
+        expect(down.floor).toBe(2);
+        expect(down.enemies).toEqual([]);
+      }
+    }
+  });
+
   it('startMine is calm, and what you netted comes home as items, also when you were carried out', () => {
     const base = createNewPlayer(undefined, 1000);
     const s = giveBasicTools({ ...base, player: { ...base.player, level: 5, xp: 900 } }, 'pickaxe');

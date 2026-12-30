@@ -35,7 +35,7 @@ import { whereIs } from './whereIs.ts';
 import { setHandPicture } from '../core/handButton3d.ts';
 import { HUD_ICON } from '../core/hudIcons.ts';
 import { pixelIconUrl } from '../../ui/pixelIcons.ts';
-import { RUN_FOOD, RUN_POTION, runBarWord, runExtras, runSlots, type RunBarSource } from './runSlots.ts';
+import { RUN_FOOD, RUN_POTION, runBarWord, runExtras, runSlots, usableRunTool, type RunBarSource } from './runSlots.ts';
 import { inventoryEntries, type InvEntry } from './inventoryModel3d.ts';
 
 export interface Inventory3dHooks {
@@ -498,13 +498,13 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     onHold: () => {},
   });
 
-  /** A slot in the mine or the crypt: the pickaxe or weapon goes into the hand, potion and food are used at once; nothing leaves the hand. */
+  /** A run slot puts the pickaxe, net or weapon in hand. Potions and food are used at once. */
   function runTap(r: RunBarSource, e: InvEntry | null): void {
     if (!e) return;
     if (e.id === RUN_POTION) return r.potions <= 0 ? toast('No potions: buy them at the Blacksmith.') : r.healthy ? toast('You are not hurt.') : r.drink();
     if (e.id === RUN_FOOD) return r.food <= 0 ? toast('Lunch box empty: pack food at the tavern door.') : r.eat();
     const slot = e.kind === 'tool' ? toolSlotOf(e.id) : null;
-    if (slot === 'weapon' || (slot === 'pickaxe' && r.place === 'mine')) {
+    if (usableRunTool(r.place, slot)) {
       if (toolHeld !== toolKey(e.id)) grip(e);
       return;
     }
@@ -821,7 +821,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     hotbar.refresh(slots.map(e => {
       if (!e) return { typeId: null, count: 0, usable: false, name: '' };
       if (r) {
-        const usable = e.id === RUN_POTION ? r.potions > 0 && !r.healthy : e.id === RUN_FOOD ? r.food > 0 : e.kind === 'tool' && (r.place === 'mine' ? ['pickaxe', 'net'] : ['weapon']).includes(toolSlotOf(e.id) ?? '');
+        const usable = e.id === RUN_POTION ? r.potions > 0 && !r.healthy : e.id === RUN_FOOD ? r.food > 0 : e.kind === 'tool' && usableRunTool(r.place, toolSlotOf(e.id));
         return { typeId: e.id, icon: e.icon ?? bagIcon(e), count: e.count, usable, name: e.name, keep: true };
       }
       const usable = e.kind === 'furniture' ? fitsRoomKind(getFurnitureType(e.id), room)

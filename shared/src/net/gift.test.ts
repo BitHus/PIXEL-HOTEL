@@ -46,6 +46,16 @@ describe('what may be a gift', () => {
 });
 
 describe('send: out of the bag first, then delivered or refunded', () => {
+  it('previews the smallest fish and never substitutes a bigger one after confirmation', () => {
+    const s = fresh();
+    s.player.materials.mudfin = 2;
+    s.player.fishSizes = { mudfin: { small: 0, large: 0, huge: 1 } };
+    const medium = { kind: 'material', id: 'mudfin' } as const;
+    expect(giftableItems(s)).toContainEqual(medium);
+    s.player.materials.mudfin = 1;
+    expect(takeGift(s, medium, 'Anna', KEY, 10)).toBeNull();
+    expect(giftableItems(s)).toContainEqual({ ...medium, fishSize: 'huge' });
+  });
   it('takes exactly one, remembers the key, ledger reason gift', () => {
     const s = fresh();
     const t = takeGift(s, { kind: 'material', id: 'turnip' }, 'Anna Inn', KEY, 10)!;

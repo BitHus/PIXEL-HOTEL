@@ -1,5 +1,5 @@
 // L20 GIFTS, the pure client part: what a server answer to a send means for the thing taken out of the bag, and the texts of the box.
-import { giftFacts, type GiftItem, type GiftView } from '@pixel-hotel/shared';
+import { FISH_TYPES, giftFacts, type GiftItem, type GiftView } from '@pixel-hotel/shared';
 import type { CloudApiError } from '../../api/cloudApi.ts';
 
 /** Sends of pending gifts are tried again at most this often (ms). */
@@ -20,7 +20,7 @@ export function sendOutcome(error: CloudApiError): 'retry' | 'refund' {
 /** The name of a gift item ('Turnip', 'Chair'), or 'a gift' for an unknown id. */
 export function giftName(item: GiftItem): string {
   const name = giftFacts(item)?.name ?? 'a gift';
-  return item.kind === 'material' && item.fishSize ? `${name} (${item.fishSize})` : name;
+  return item.kind === 'material' && FISH_TYPES.some(f => f.id === item.id) ? `${name} (${item.fishSize ?? 'medium'})` : name;
 }
 
 /** The line of one gift in the box. */

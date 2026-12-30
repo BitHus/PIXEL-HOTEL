@@ -76,11 +76,12 @@ function bugRocks(map: DungeonMap, dig: DigState): number[] {
 
 /**
  * A finished cave floor made calm: no enemies, every foe an insect, the warden a great stone on the ladder, and a floor's minimum of insects.
- * The plan given is not changed. A floor that already is calm, or no cave floor, comes back as it is.
+ * The plan given is not changed. A pre-cave dig floor has no insects, but must also stay free of foes on descent.
  */
 export function calmFloor<T extends { map: DungeonMap; enemies: Enemy[]; dig: DigState }>(plan: T, seed: number, depth: number, skip: { rocks?: ReadonlySet<number> } = {}): T {
   const { map, dig } = plan;
-  if (!dig.cave || dig.bugs) return plan;
+  if (!dig.cave) return { ...plan, enemies: [] };
+  if (dig.bugs) return plan;
   const { guardian, ...rest } = dig;
   const warden = guardian && !guardian.done ? guardian.id : -1;
   const bugs = plan.enemies.filter((e) => e.id !== warden).map((e) => makeBug(seed, depth, e.id, { x: e.x, y: e.y }, e.kind));
@@ -108,7 +109,11 @@ const cellPoint = (map: Pick<DungeonMap, 'cols'>, cell: number): Point => blockC
 
 /** A visit saved with foes (before SAVE 86) goes on calm: the same floor, bag, drops, hp and way; what already was dug stays dug. */
 export function calmRun(run: DungeonRun): DungeonRun {
-  if (run.place !== 'mine' || !run.dig?.cave || run.dig.bugs) return run;
+  if (run.place !== 'mine' || run.dig?.bugs || run.calm) return run;
+  const { attackHold: _hold, roll: _roll, ...player } = run.player;
+  const calm: DungeonRun = { ...run, calm: true, enemies: [], player: { ...player, targetEnemyId: null, pendingHit: false, path: player.targetEnemyId == null ? player.path : [] } };
+  // Both pre-cave formats normally bank on open (retireDigRun). Keep them safe even if banking fails.
+  if (!run.dig?.cave) return calm;
   const c = calmFloor({ map: run.map, enemies: run.enemies, dig: run.dig }, run.seed, run.dig.depth, { rocks: new Set(Object.keys(run.dig.hits).map(Number)) });
   // The fight you were in goes on where it was: the warden's lost hp are hits in the stone, and helpers it already called do not come again.
   const g = run.dig.guardian;
@@ -117,8 +122,7 @@ export function calmRun(run: DungeonRun): DungeonRun {
   const dig: DigState = c.dig.great && g
     ? { ...c.dig, great: { ...c.dig.great, stage: g.phase === 3 ? 2 : g.phase === 2 ? 1 : 0 }, hits: hits > 0 ? { ...c.dig.hits, [c.dig.great.cell]: Math.min(hits, GREAT_STONE_HITS - 1) } : c.dig.hits }
     : c.dig;
-  const { attackHold: _hold, roll: _roll, ...player } = run.player;
-  return { ...run, calm: true, enemies: [], dig, player: { ...player, targetEnemyId: null, pendingHit: false } };
+  return { ...calm, dig };
 }
 
 /** The great stone still on the ladder of this floor, or undefined. */

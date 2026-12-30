@@ -149,7 +149,7 @@ export interface FishRow {
   price: number;
   /** How many of these 'sell all' leaves in the bag, and why. */
   kept: number;
-  why?: 'record' | 'rare' | 'heart';
+  why?: 'record' | 'possible' | 'rare' | 'heart';
 }
 
 /** Everything the counter buys now, best paid first. */
@@ -160,12 +160,14 @@ export function fishRows(p: Pick<Player, 'materials' | 'fishSizes' | 'fishRecord
     const stock = fishStock(p, f.id);
     const cm = Math.max(p.fishRecords?.[f.id]?.cm ?? 0, p.biggest[f.id] ?? 0);
     const best = cm > 0 ? fishSizeOf(f, cm) : null;
+    // Before SAVE 87 every size went into the medium pile. Only fall back when the record size is missing.
+    const possible = best !== null && stock[best] === 0;
     const rare = f.rank !== 'common';
     for (const size of FISH_SIZES) {
       const qty = stock[size];
       if (qty === 0) continue;
-      const record = !rare && size === best;
-      out.push({ id: f.id, name: f.name, rank: f.rank, size, qty, price: fishPrice(f.id, size), kept: rare ? qty : record ? 1 : 0, ...(rare ? { why: 'rare' as const } : record ? { why: 'record' as const } : {}) });
+      const why = rare ? 'rare' : size === best ? 'record' : possible && size === 'medium' ? 'possible' : null;
+      out.push({ id: f.id, name: f.name, rank: f.rank, size, qty, price: fishPrice(f.id, size), kept: rare ? qty : why ? 1 : 0, ...(why ? { why } : {}) });
     }
   }
   return out.sort((a, b) => b.price - a.price || a.name.localeCompare(b.name));

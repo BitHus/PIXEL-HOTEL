@@ -3,6 +3,7 @@ import { applyChange, bankCatch, baitOffers, baitOk, buyBait, createNewPlayer, F
 import { rollCm } from './fishing.ts';
 import { FOOD_TYPES } from './materials.ts';
 import { seededRng } from './rng.ts';
+import { readSave } from './save.ts';
 
 const T = 5_000;
 const fresh = (materials: Record<string, number> = {}, gems = 0): GameState => applyChange(createNewPlayer(undefined, 1_000), { reason: 'debug', gems, materials }, 1_100)!;
@@ -59,6 +60,25 @@ describe('the fishmonger', () => {
     const s = fresh({ mudfin: 2 });
     const one = { id: 'mudfin', size: 'medium' as const };
     for (const bad of [[], [{ ...one, qty: 3 }], [{ ...one, qty: 0 }], [{ ...one, qty: -1 }], [{ ...one, qty: 1.5 }], [{ ...one, qty: 1 }, { ...one, qty: 2 }], [{ id: 'mudfin', size: 'huge' as const, qty: 1 }]]) expect(sellFish(s, bad, T, true)).toBeNull();
+  });
+
+  it('keeps one unmeasured fish for an old record even after smaller catches', () => {
+    const state = fresh({ mudfin: 3 });
+    state.player.biggest = { mudfin: 18 };
+    const read = readSave(JSON.stringify({ version: 86, savedAt: T, state }));
+    if (!read.ok) throw new Error(read.problem);
+    expect(read.dropped).toBe(0);
+    const old = read.state;
+    for (const s of [old, land(old, 'mudfin', 8)]) {
+      const lines = sellAllLines(fishRows(s.player));
+      expect(lines).toContainEqual({ id: 'mudfin', size: 'medium', qty: 2 });
+      const left = sellFish(s, lines, T)!.state;
+      expect(left.player.materials.mudfin).toBe(1);
+      expect(left.player.biggest.mudfin).toBe(18);
+      const last = [{ id: 'mudfin', size: 'medium' as const, qty: 1 }];
+      expect(sellFish(left, last, T)).toBeNull();
+      expect(sellFish(left, last, T, true)).not.toBeNull();
+    }
   });
 
   it('keeps back rare catches and one of your record size, unless you say so', () => {

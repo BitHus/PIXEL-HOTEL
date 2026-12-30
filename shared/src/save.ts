@@ -834,6 +834,8 @@ function migrateAndCheck(saved: unknown, version: number, upTo: number): LoadRes
   }
   if (!isGameState(state)) return { ok: false, problem: 'invalid', version };
   if (dropped > 0 && !hasHomeRooms(state)) return { ok: false, problem: 'invalid', version };
+  // SAVE 86 originally skipped the two pre-cave mines. They may already have been saved again.
+  if (version >= 86 && state.run?.place === 'mine' && !state.run.dig?.cave) state.run = calmRun(state.run);
   return { ok: true, dropped, state, version, migrated: version !== SAVE_VERSION, returnedToBag, farmChanged: version < 16, kitchenChanged: version < 21, shopClosed: version < 22, barChanged: version < 24, doorsChanged };
 }
 

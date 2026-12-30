@@ -7,6 +7,10 @@ export const RUN_FOOD = '@food';
 
 export type RunPlace = 'mine' | 'crypt';
 
+/** Slot placement, highlighting and taps must agree on what goes in the hand. */
+export const usableRunTool = (place: RunPlace, slot: string | null): boolean =>
+  place === 'mine' ? slot === 'pickaxe' || slot === 'net' : slot === 'weapon';
+
 /** What the bar reads of a run, and what its slots press. */
 export interface RunBarSource {
   place: RunPlace;
@@ -46,7 +50,7 @@ export function runSlots(
     return -1;
   };
   const isExtra = (id: string): boolean => id.startsWith('@');
-  const useful = (id: string): boolean => isExtra(id) || (place === 'mine' ? slotOf(id) === 'pickaxe' || slotOf(id) === 'net' : slotOf(id) === 'weapon');
+  const useful = (id: string): boolean => isExtra(id) || usableRunTool(place, slotOf(id));
   /** A free slot, else a stack with no use down there: things first, tools as the last. */
   const room = (): number => {
     const free = out.indexOf(null);

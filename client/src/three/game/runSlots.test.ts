@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { RUN_FOOD, RUN_POTION, runExtras, runSlots } from './runSlots.ts';
+import { RUN_FOOD, RUN_POTION, runExtras, runSlots, usableRunTool } from './runSlots.ts';
 
 const slotOf = (id: string): string | null => /^(pickaxe|weapon|net|rod|axe|shovel)/.exec(id)?.[1] ?? null;
 const need = { pickaxe: 'pickaxe', weapon: 'weapon', net: 'net' };
 const both = [RUN_POTION, RUN_FOOD];
 
 describe('the bar in a run', () => {
+  it('lets you hold exactly the tools lit on each bar', () => {
+    const tools = ['net', 'pickaxe', 'weapon', 'rod', null];
+    expect(tools.filter(slot => usableRunTool('mine', slot))).toEqual(['net', 'pickaxe']);
+    expect(tools.filter(slot => usableRunTool('crypt', slot))).toEqual(['weapon']);
+  });
+
   it('keeps your slots and fills the free ones', () => {
     expect(runSlots(['dirt', null, 'pickaxe', null, null, null], need, 'crypt', slotOf, both)).toEqual(['dirt', 'weapon', 'pickaxe', RUN_POTION, RUN_FOOD, null]);
   });

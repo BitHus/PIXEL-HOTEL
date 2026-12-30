@@ -46,6 +46,7 @@ export function saleQuestion(r: FishRow, qty: number): BuyQuestion {
   if (qty <= r.qty - r.kept) return { ...base, title: 'Sell this fish?', detail: `${sizeWord(r)}, ${r.price} ${many(r.price, 'gem')} each.`, no: 'Not now' };
   if (r.why === 'heart') return { ...base, title: 'Sell one you marked?', detail: `${sizeWord(r)}. You put a heart on this fish in your bag.`, no: 'Keep it', risky: true };
   if (r.why === 'rare') return { ...base, title: 'Sell a rare fish?', detail: `${sizeWord(r)}. You do not catch this one often.`, no: 'Keep it', risky: true };
+  if (r.why === 'possible') return { ...base, title: 'Sell a possible record?', detail: 'Older catches have no saved size. This could be your best one.', no: 'Keep it', risky: true };
   return { ...base, title: 'Sell your best one?', detail: `${sizeWord(r)}: the size of your record. The Fish Book keeps the record.`, no: 'Keep it', risky: true };
 }
 
@@ -54,7 +55,7 @@ export function stayText(rows: readonly FishRow[]): string {
   const stay = rows.reduce((a, r) => a + r.kept, 0);
   if (stay === 0) return 'Everything in the list.';
   const has = (why: FishRow['why']): boolean => rows.some((r) => r.kept > 0 && r.why === why);
-  const what = [has('rare') ? 'your rare fish' : '', has('record') ? 'one of your record size' : '', has('heart') ? 'what you marked with a heart' : ''].filter(Boolean);
+  const what = [has('rare') ? 'your rare fish' : '', has('record') ? 'one of your record size' : '', has('possible') ? 'a possible record' : '', has('heart') ? 'what you marked with a heart' : ''].filter(Boolean);
   return `${stay} ${many(stay, 'fish stays', 'fish stay')} in your bag: ${what.length > 1 ? `${what.slice(0, -1).join(', ')} and ${what.at(-1)}` : what[0]}.`;
 }
 
@@ -161,7 +162,7 @@ export function setupFishmongerPanel(h: FishmongerPanelHooks) {
     head.type = 'button';
     head.setAttribute('aria-expanded', String(on));
     const words = el('span', 'fm-words');
-    const note = r.why === 'record' ? 'Record, 1 kept' : r.why === 'rare' ? 'Rare, kept back' : r.why === 'heart' ? '♥ Kept' : '';
+    const note = r.why === 'record' ? 'Record, 1 kept' : r.why === 'possible' ? 'Possible record, 1 kept' : r.why === 'rare' ? 'Rare, kept back' : r.why === 'heart' ? '♥ Kept' : '';
     words.append(rarityNameEl(r.name, r.rank), el('span', 'fm-sub', `${sizeWord(r)}${note ? ` · ${note}` : ''}`));
     head.append(picture(r.id, r.rank), words, el('span', 'fm-count', `×${r.qty}`), priceTag(r.price, undefined, 'gems', 'payGem'));
     head.addEventListener('click', () => {

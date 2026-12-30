@@ -9,8 +9,9 @@
 // again with the SAME key (the server answers the same gift, never a second one). The receiver adds a gift only if its server id is
 // not in Player.gifts.claimed yet, and acknowledges it after the save holds it; the server hands an opened gift out again only until it
 // is acknowledged. What a cheating client can still do is written in docs/NOTES.md L20 GIFTS.
+import { FISH_SIZES } from '../config.ts';
 import { FISH_TYPES } from '../fish.ts';
-import { oneSize, sizeCount, sizesGone } from '../fishMarket.ts';
+import { fishStock, oneSize, sizeCount, sizesGone } from '../fishMarket.ts';
 import { applyChange, type Change } from '../ledger.ts';
 import { getFurnitureType } from '../furniture.ts';
 import type { GameState } from '../gameState.ts';
@@ -98,7 +99,14 @@ export function giftableItems(state: GameState): GiftItem[] {
   for (const [id, n] of Object.entries(state.player.materials)) {
     if ((n ?? 0) <= 0 || !isMaterialId(id)) continue;
     const item: GiftItem = { kind: 'material', id };
-    if (!giftBlocked(item)) out.push(item);
+    if (giftBlocked(item)) continue;
+    // Preview the smallest fish, just as the ledger spends it. Missing size means medium.
+    if (state.player.fishSizes?.[id]) {
+      const stock = fishStock(state.player, id);
+      const size = FISH_SIZES.find(k => stock[k] > 0);
+      if (size && size !== 'medium') item.fishSize = size;
+    }
+    out.push(item);
   }
   const seen = new Set<string>();
   const held = heldUids(state);
@@ -134,8 +142,9 @@ export function takeGift(state: GameState, item: GiftItem, to: string, key: stri
     next = piece ? applyChange(state, { reason: 'gift', removeFurniture: [piece.uid], note: 'gift_out' }, at) : null;
   }
   if (!next) return null;
-  // The size of the fish that really left goes with it, to the other player or back.
+  // The bag may have changed since confirmation. Never substitute a different size.
   const fishSize = item.kind === 'material' ? oneSize(sizesGone(state.player, next.player)?.[item.id]) : undefined;
+  if (item.kind === 'material' && item.fishSize !== fishSize) return null;
   const sent: GiftItem = item.kind === 'material' ? { kind: 'material', id: item.id, ...(fishSize ? { fishSize } : {}) } : item;
   const rec: GiftOut = { key, to, item: sent, at };
   return withGifts(next, { claimed: g.claimed, out: [...g.out, rec] });
