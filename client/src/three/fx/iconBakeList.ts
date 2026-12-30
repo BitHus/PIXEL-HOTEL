@@ -173,10 +173,10 @@ export const PIXEL_RAW: ReadonlySet<string> = new Set(['turnip', 'potato', 'carr
   'copper_ore', 'iron_ore', 'silver_ore', 'gold_ore', 'cobalt_ore', 'mithril_ore', 'copper_bar', 'iron_bar', 'silver_bar', 'gold_bar', 'cobalt_bar', 'mithril_bar']);
 export const CROP_ICONS: readonly string[] = ['carrot', 'beet', 'onion', 'leek', 'pepper', 'berry', 'pumpkin', 'sunmelon', 'honey_root', 'brown_cap', 'glowcap',
   'barley', 'cabbage', 'parsnip', 'butter_squash', 'hedge_plum', 'emberroot'];
-/** SEED SACKS: every crop seed = the same tied cloth sack with one whole crop big in front (drawn pixels, art-src/ui-icons/seeds-25dec/build.py; crops.json seed ids). */
+/** Drawn crop seeds and mushroom spores are kept out of the 3D seed bake. */
 export const SEED_SACKS: readonly string[] = [
   'turnip_seed', 'potato_seed', 'carrot_seed', 'beet_seed', 'onion_seed', 'leek_seed', 'pepper_seed', 'berry_seed', 'pumpkin_seed',
-  'sunmelon_seed', 'honey_root_seed', 'brown_cap_seed', 'glowcap_spore',
+  'sunmelon_seed', 'honey_root_seed', 'brown_cap_seed', 'glowcap_spore', 'glowshroom_seed',
   'barley_seed', 'cabbage_seed', 'parsnip_seed', 'butter_squash_seed', 'hedge_plum_seed', 'emberroot_seed', 'wheat_seed',
 ];
 /** ICON AUDIT 4 DEC SEED POD CHARMS R1 (fx/seedPodCharms3d.ts): every seed item that is not an FV4 crop seed sack (block, splice, saplings). */
