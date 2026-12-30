@@ -188,10 +188,11 @@ export function setupRooms3d(h: Rooms3dHooks) {
   addDuckFeeding(lake, { api, me, toast, afterChange: () => void h.refresh() });
   addPondJoys(lake, { api, me, toast, scene: h.scene }); // D27 skip a stone + D25 the frog (outdoors/pondJoys3d.ts)
   addPierBoard(lake, { api, toast, scene: h.scene }); // F-C pier board: this week's weigh-in fish (outdoors/pierBoard3d.ts)
-  // The wood behind the pond: chopping, gathering, the river, the seats, the ball and the road to your land (woods/parkWood3d.ts).
+  // The wood behind the pond: chopping, gathering, the river, the seats, the ball, the road to your land, the mine and the crypt (woods/parkWood3d.ts).
   addParkWood(lake, {
     api, toast, me, popups: h.popups, bagChanged: () => void h.refresh(),
     toLand: () => places.goPlace('realm'),
+    toRun: (p) => places.goPlace(p),
     ...(h.square?.sunFollow ? { sunFollow: h.square.sunFollow } : {}),
     playing: () => panels.open === null,
   });

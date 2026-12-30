@@ -1,4 +1,4 @@
-// The ways in and out of the land as a tap sees them (gardenGate3d.ts, wayDown3d.ts): boxes round what is drawn, each with the cell to walk
+// The ways in and out of a place as a tap sees them (the land's gardenGate3d.ts): boxes round what is drawn, each with the cell to walk
 // to. Plain boxes, so a small thing is easy to hit and the drawn geometry is never ray tested.
 import * as THREE from 'three';
 import type { RealmCell } from '@pixel-hotel/shared';

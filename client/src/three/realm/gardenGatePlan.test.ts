@@ -33,7 +33,7 @@ describe('garden gate plan (the way back to the tavern)', () => {
     expect(Math.hypot(feet.x - (p.door.x + 0.5), feet.z - (p.door.z + 0.5))).toBeGreaterThan(PORTAL_USE_R);
   });
   it('the refusal texts name what stands there now, not a house', () => {
-    for (const t of [REALM_REFUSALS.protected!, PROTECTED_TEXT.tavern, PROTECTED_TEXT.shaft]) {
+    for (const t of [REALM_REFUSALS.protected!, PROTECTED_TEXT.tavern, PROTECTED_TEXT.pond]) {
       expect(t.length).toBeGreaterThan(0);
       expect(t).not.toMatch(/house|hut|is your tavern/i);
     }

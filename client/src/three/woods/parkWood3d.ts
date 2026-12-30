@@ -1,11 +1,11 @@
 // THE PARK'S WOOD in play (24 Dec 2026: pond and wood are one place, was the woodland's own room). Laid over the lakeside place (lakePlay3d.ts),
 // like the ducks and the pond's joys: tap or hold a tree to chop it, an ore rock to break it, a patch to pick it; tap the river to fish from the
-// bank or the jetty; sit on the logs by the fire and the lawn's benches; the ball; the road to your land. What is not the wood's goes on to the
+// bank or the jetty; sit on the logs by the fire and the lawn's benches; the ball; the road to your land; the doors of the mine and the crypt (parkWays3d.ts). What is not the wood's goes on to the
 // pond. Every action goes through the GameAPI (woodsApi.ts); no rules here.
 import * as THREE from 'three';
 import {
   AXE_COOLDOWN_MS, castToward, getMaterialType, isParkRoom, PARK_RESTS, PARK_SEAT_Y, RANK_NAMES, WOODS_CAST_REACH_PX, WOODS_NODES, WOODS_REACH_PX, WOODS_ROCK_COOLDOWN_MS, woodsCast,
-  woodsExitRect, woodsGateAt, woodsStands, woodsTool, woodsWaterAt, type GameAPI, type MaterialId, type NeededTool, type ParkSeat, type Point, type Room, type WoodsNode, type WoodsTreeKind,
+  woodsExitRect, woodsGateAt, woodsStands, woodsTool, WOODS_WAYS, woodsWaterAt, woodsWayAt, woodsWayRect, type GameAPI, type MaterialId, type NeededTool, type ParkSeat, type Point, type Room, type WoodsNode, type WoodsTreeKind, type WoodsWay,
 } from '@pixel-hotel/shared';
 import { HoldControl } from '../../input/holdControl.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
@@ -13,16 +13,19 @@ import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { thingCue } from '../core/cueShapes.ts';
-import { createDoorWatch, type DoorHere, OUT_RIGHT } from '../game/doorIntent.ts';
+import { createDoorWatch, type DoorHere, OUT_RIGHT, OUT_UP } from '../game/doorIntent.ts';
 import type { Lake3d } from '../game/lakePlay3d.ts';
+import { mineLockText } from '../game/lockText.ts';
+import { stageLockLine, stageOpen } from '../game/stageStore.ts';
 import { tapOnPlane } from '../game/tapPlane.ts';
 import { lacksTool, offerTool } from '../game/toolTake3d.ts';
 import { U } from '../kit.ts';
-import { matsMesh, roadMat } from '../room/doorMats3d.ts';
+import { type DoorMat, matsMesh, roadMat, stepMat } from '../room/doorMats3d.ts';
 import { activeParkLife } from '../outdoors/parkLife3d.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { waitImpact } from '../people/strike.ts';
 import { createParkBall, type ParkBall } from './parkBall.ts';
+import { wayBoxes } from './parkWays3d.ts';
 import { RIVER_Y } from './woodsLand.ts';
 import { createWoodsNodes, type WoodsNodes3d } from './woodsNodes.ts';
 import { woodsView3d, type WoodsView } from './woodsScene.ts';
@@ -35,6 +38,8 @@ export interface ParkWoodHooks {
   bagChanged(): void;
   /** Out by the land road. */
   toLand(): void;
+  /** In at the mine or the crypt (they ask first: the tool, the level, the lift). */
+  toRun(place: 'mine' | 'dungeon'): void;
   /** The sun's shadow box follows the avatar in a place this big (null = back to the room's middle). */
   sunFollow?(at: { x: number; z: number } | null): void;
   /** Nothing open on top (no road button under a panel). */
@@ -69,8 +74,8 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
   let castGen = 0;
   let toolUntil = 0;
   let rest: { seat: ParkSeat; sat: boolean } | null = null;
-  /** On the way to your land: the road's button stays away until you step off the road's end. */
-  let going = false;
+  /** The way out you just chose: its button stays away until you step off it. */
+  let going: string | null = null;
   const told = new Set<WoodsTreeKind>();
   let line: readonly [string] | null = null;
   const tellKind = (kind: WoodsTreeKind | undefined): void => {
@@ -84,7 +89,47 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
     line = null;
   };
   const watch = createDoorWatch();
-  const landDoor: DoorHere = { key: 'park-land', out: OUT_RIGHT, label: 'To your land', go: () => { going = true; h.toLand(); } };
+  const landDoor: DoorHere = { key: 'park-land', out: OUT_RIGHT, label: 'To your land', go: () => { going = 'park-land'; h.toLand(); } };
+  /** In at the mine or the crypt, or why it is still shut. */
+  const goIn = (w: WoodsWay): void => {
+    going = `park-${w}`;
+    void api.getPlayer().then((p) => {
+      if (!nodes) return;
+      const shut = stageLockLine(w) ?? (w === 'mine' ? mineLockText(p.level) : null);
+      if (shut) toast(shut);
+      else h.toRun(w === 'mine' ? 'mine' : 'dungeon');
+    });
+  };
+  const wayDoor: Record<WoodsWay, DoorHere> = {
+    mine: { key: 'park-mine', out: OUT_UP, label: 'Into the mine', go: () => goIn('mine') },
+    crypt: { key: 'park-crypt', out: OUT_UP, label: 'Into the crypt', go: () => goIn('crypt') },
+  };
+  /** Out of doors no fan of light on the path: only the arrows that point in, pale at the mine, ice blue at the crypt. */
+  const wayMat = (w: WoodsWay): DoorMat => {
+    const m = stepMat(w === 'mine' ? 'square' : w, woodsWayRect(w), 'up');
+    return { ...m, spec: { ...m.spec, fan: 0 } };
+  };
+  const boxes = WOODS_WAYS.map((w) => ({ w, at: wayBoxes(w) }));
+  const hitAt = new THREE.Vector3();
+  const pickWay = (ray: THREE.Raycaster): WoodsWay | null => {
+    let best: WoodsWay | null = null;
+    let near = Infinity;
+    for (const { w, at } of boxes) for (const b of at) {
+      const d = ray.ray.intersectBox(b, hitAt) ? hitAt.distanceTo(ray.ray.origin) : Infinity;
+      if (d < near) [best, near] = [w, d];
+    }
+    return best;
+  };
+  /** A tap on the rock or the arch walks to its doorstep and goes in. */
+  const walkIn = async (w: WoodsWay): Promise<void> => {
+    if (woodsWayAt(me.pos) === w && !me.c.walking) return goIn(w);
+    const r = woodsWayRect(w);
+    const my = castGen;
+    // Off to the button's own silence first: on arrival the question comes, not the button.
+    if (!(await walkTo({ x: r.x + r.w / 2 - 16, y: r.y + r.h / 2 }, () => { if (my === castGen) goIn(w); }))) toast('There is no way there.');
+    else heading = `park-${w}`;
+  };
+  let heading: string | null = null;
 
   const takeHooks = { api, toast, afterTake: () => h.bagChanged() };
   const near = (n: WoodsNode): boolean => Math.hypot(me.pos.x - n.x, me.pos.y - n.y) <= WOODS_REACH_PX - 6;
@@ -226,7 +271,7 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
     nodes = world ? createWoodsNodes(world) : null;
     ball = world ? createParkBall(world.group) : null;
     dropMats();
-    if (world && (mats = matsMesh([roadMat(woodsExitRect('land'), 'right')]))) world.group.add(mats);
+    if (world && (mats = matsMesh([roadMat(woodsExitRect('land'), 'right'), ...WOODS_WAYS.map(wayMat)]))) world.group.add(mats);
     const my = visit;
     if (nodes) void api.getWoods().then((v) => { if (my === visit) nodes?.set(v); });
   };
@@ -268,6 +313,10 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
       const act = n.kind === 'tree' ? 'axe' : n.kind === 'rock' ? 'pickaxe' : 'pick';
       out.push(thingCue(`wood:${n.id}`, n.x / U, n.y / U, 0.5, n.kind === 'tree' ? 1.7 : 1, act, { quiet: true }));
     });
+    for (const w of WOODS_WAYS) {
+      const r = woodsWayRect(w);
+      out.push(thingCue(`way:${w}`, (r.x + r.w / 2) / U, (r.y + r.h / 2) / U, 0.6, 2.4, 'down', stageOpen(w) ? {} : { quiet: true }));
+    }
     return out;
   };
   lake.tap = (ray, ground) => {
@@ -276,6 +325,11 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
     const i = nodes.pick(ray);
     if (i !== null) {
       toast(restingLine(WOODS_NODES[i]!));
+      return true;
+    }
+    const way = pickWay(ray);
+    if (way) {
+      void walkIn(way);
       return true;
     }
     const seat = pickSeat(ray);
@@ -315,15 +369,17 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
       rest = null;
     }
     activeParkLife()?.claimRest(rest?.seat ?? null);
-    const onRoad = woodsGateAt(me.pos) === 'land';
-    going &&= onRoad;
-    watch.frame(onRoad && !going ? landDoor : null, me.c.walking, dt, h.playing() && !lake.fishing);
+    const way = woodsWayAt(me.pos);
+    const door = woodsGateAt(me.pos) === 'land' ? landDoor : way ? wayDoor[way] : null;
+    if (going !== door?.key) going = null;
+    if (!me.c.walking) heading = null;
+    watch.frame(door && door.key !== going && door.key !== heading ? door : null, me.c.walking, dt, h.playing() && !lake.fishing);
   };
   lake.enter = async (room: Room) => {
     if (isParkRoom(room)) {
       visit++;
       told.clear();
-      going = false;
+      going = heading = null;
       watch.reset();
       rest = null;
       void api.woodsVisit(true);

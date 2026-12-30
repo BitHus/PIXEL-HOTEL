@@ -1,0 +1,1 @@
+- 30 Dec (local). The mine and the crypt are gone from your own land: those cells are yours to build on. Their doors now stand in the park's wood, a timbered mine in the rock and an old stone arch among graves. Worlds still takes you there too.

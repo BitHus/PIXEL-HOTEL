@@ -24,7 +24,6 @@ import {
   nearLava,
   parseRealmKey,
   protectedPlot,
-  shaftShown,
   REALM_CHUNK,
   REALM_GEN_PLATE,
   type ProtectedPlotName,
@@ -111,7 +110,6 @@ import { HAZE } from '../blocks/heightReads.ts';
 import { RIM_WARM, setPeopleRim } from '../people/blocky/rim.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { guideBlockEvents } from '../game/guideEvents3d.ts';
-import { stageOpen } from '../game/stageStore.ts';
 import { fieldCard3dFor } from '../game/fieldCard3d.ts';
 import { toolInHand } from '../game/toolInHand.ts';
 import { waitImpact } from '../people/strike.ts';
@@ -264,7 +262,6 @@ export const REALM_REFUSALS: Partial<Record<string, string>> = {
 export const PROTECTED_TEXT: Record<ProtectedPlotName, string> = {
   tavern: 'Keep the garden gate free - build around it',
   pond: 'The pond is yours to fish, not to build on',
-  shaft: 'Keep the way down free - build around it',
   wilds: 'The wilds stay wild - build on your own land',
 };
 
@@ -302,12 +299,10 @@ export interface Realm3dHooks {
   portal?(): boolean;
   /** The avatar walked into that door. */
   portalUsed?(crop?: CropId): void;
-  /** The way down on the shaft plot: the mine mouth and the crypt steps (wayDown3d.ts). */
   /** OWN WORLDS: the lock went down in this wild world: it is kept now, ask for its name. */
   worldLocked?(id: number): void;
   /** OWN WORLDS: the Worlds panel, from the corner button of a wild or kept world (at home that button is 'Tavern'). */
   openWorlds?(): void;
-  wayDown?: import('./wayDown3d.ts').WayDownSlot;
   /** W6 POND: the lakeside module (rooms3d); its pond hook fishes the realm pond. */
   lake?: Lake3d;
   /** WG3 SEAMLESS DOOR: the room camera's zoom; entering by the tavern door keeps it (same framing both sides). */
@@ -695,9 +690,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   const lastFeet = { x: 0, y: 0, z: 0 };
   let walkingNow = false;
   let portal: { cell: RealmCell; gate: GardenGate; plan: GatePlan; armed: boolean } | null = null;
-  /** Does the way down (mine mouth, crypt steps) show on this land now? BIG-MINE-1: on a new land once the crypt or the mine is open. */
-  const wayDownShown = (): boolean => !!h.wayDown && !!grid && shaftShown(grid.gen, stageOpen);
-  /** T15D-2: the way (gate, mine mouth, crypt steps) the last tap's ray met. */
+  /** T15D-2: the way (the garden gate) the last tap's ray met. */
   let wayHit: RealmCell | null = null;
   function clearPortal(): void {
     if (portal) {
@@ -1893,9 +1886,9 @@ export function setupRealm3d(h: Realm3dHooks) {
       });
     },
     lampHit: (ray) => wayLamp.tapped(ray),
-    // T15D-2: a tap on the garden gate, the mine mouth or the crypt steps walks onto its stand cell, where it fires (portalStep).
+    // T15D-2: a tap on the garden gate walks onto its stand cell, where it fires (portalStep).
     wayHit: (ray) => {
-      const hit = pickWay(ray, [...(portal?.gate.picks ?? []), ...(h.wayDown?.picks ?? [])]);
+      const hit = pickWay(ray, portal?.gate.picks ?? []);
       wayHit = hit?.cell ?? null;
       return hit?.dist ?? null;
     },
@@ -1903,7 +1896,6 @@ export function setupRealm3d(h: Realm3dHooks) {
       const door = wayHit;
       if (!door) return;
       if (portal && door === portal.cell) portal.armed = true;
-      else h.wayDown?.aim(door);
       pierTrail.cancelReturn();
       actionIntent++;
       reportHere();
@@ -2004,7 +1996,6 @@ export function setupRealm3d(h: Realm3dHooks) {
     scene,
     camera: () => cam.camera,
     grid: () => grid,
-    shaft: wayDownShown,
     fx: () => fx,
     tool: () => input.tool,
     fishing: () => h.lake?.pond.fishing ?? false,
@@ -2078,15 +2069,6 @@ export function setupRealm3d(h: Realm3dHooks) {
           };
           const gate = portal?.gate.picks[0];
           if (gate) way(gate, 'gate', 'home');
-          // The two openings stand first in the list: the mine mouth, then the crypt steps (wayDown3d.ts).
-          const seen = new Set<string>();
-          for (const p of h.wayDown?.picks ?? []) {
-            const key = `${p.cell.x},${p.cell.z}`;
-            if (seen.has(key)) continue;
-            seen.add(key);
-            const plan = h.wayDown?.plan;
-            way(p, `way:${key}`, plan && plan.mine.x === p.cell.x && plan.mine.z === p.cell.z ? 'pickaxe' : 'down');
-          }
           for (const f of roadFolk.talkers()) out.push({ ...personCue(`road:${f.id}`, { x: f.x * 32, y: f.z * 32 }), y: f.y, quiet: true });
           return out;
         },
@@ -2329,7 +2311,6 @@ export function setupRealm3d(h: Realm3dHooks) {
         portal.armed = st.armed;
         if (st.fire) h.portalUsed?.();
       }
-      if (h.wayDown?.sync(wayDownShown() ? { scene, grid, cut: chunks.cut, feet, walking: walker.walking } : null)) trees.solids(); // it came, went or moved
       const fc = walker.cell;
       // C3 SONG BLOCK: a step (or a landing) onto a song block plays its note.
       const sk = `${fc.x},${fc.y},${fc.z}`;

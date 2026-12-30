@@ -22079,11 +22079,11 @@ The earth band's floor is dark and cool under warm walls (mineBand.ts), so finds
 - #ui.home-due is on from page load until the card is closed: toasts and the pennant wait (ui/toastHold.ts), the guide, the letter disc, place ribbon and speech bubbles step aside. A new voice that can speak in the first seconds must respect it. No calm moment in 20 s = no welcome and the others go on.
 - Quill waits by himself: he flies only when his disc can be seen. While the card is due lastSeenAt is not stamped, so a reload does not eat the welcome. Look: e2e/tools/coming-back-23dec.mjs.
 
-## A hole in the ground without changing blocks (23 Dec 2026, wayDown3d.ts)
-- No houses from the game on your land (owner). Ways in and out: shared/src/realm/landEntrance.ts (cells, solid parts), client realm/wayDown3d.ts (mine mouth, crypt steps), gardenGate3d.ts (back to the tavern), landWays.ts (tap boxes).
-- holeShader: ordinary geometry below the ground; a pixel is drawn only where the view ray enters through the opening, at the opening's depth. Right from every side, no stencil, no terrain change. Orthographic camera only (the depth of one cell is read from the projection).
-- The camera looks in at a slant and sees about one cell down: put light and detail in that first cell.
-- Check: node e2e/tools/waydown.mjs <port> <outdir> [1|2].
+## The doors of the mine and the crypt stand in the park's wood (30 Dec 2026, owner: off the player's land)
+- Place, blocked cells and doorsteps: shared/data/woods.json `ways` + `solid`, read by shared/src/woodsLayout.ts (WOODS_WAYS, woodsWayRect, woodsWayAt). Models: client woods/parkWays3d.ts. Tap, walk, lock line, question: woods/parkWood3d.ts (goIn).
+- The land keeps only the garden gate (realm/landEntrance.ts). tavernPlot().shaft and seededPlot stay, so seeded trees and finds never move; protectedPlot no longer keeps those cells. Nothing was ever saved there: no SAVE bump.
+- The old holes (wayDown3d.ts, its holeShader) are in git before this date.
+- Check: node e2e/tools/waydown.mjs <port> <outdir> [play|look] [hour].
 
 ## Market stalls: unseen triangles are dropped (24 Dec 2026)
 - square/stallBake.ts bakes an open stall and drops the triangles no camera can see; the list is client/src/three/square/stallHidden.json. After ANY change to stallModels3d.ts / stallKit3d.ts: start Vite and run `node e2e/tools/stall-alone.mjs <port> --hidden` (stallTris.test.ts fails until then; the game itself then just keeps every triangle).

@@ -14,6 +14,8 @@ import type { Point, Rect } from './types.ts';
 
 type XY = readonly [number, number];
 interface CellRect { c: number; r: number; w: number; h: number }
+export type WoodsWay = 'mine' | 'crypt';
+export const WOODS_WAYS: readonly WoodsWay[] = ['mine', 'crypt'];
 interface WoodsData {
   w: number;
   h: number;
@@ -34,6 +36,8 @@ interface WoodsData {
   ball: { x: number; y: number };
   /** The fish stall's middle; it faces south, its cells are in `solid`. */
   fishmonger: { x: number; y: number };
+  /** The doors of the mine and the crypt (owner 30 Dec: off the player's land): the foot of the model and the cells to go in from. */
+  ways: Record<WoodsWay, { x: number; y: number } & CellRect>;
   lamps: XY[];
   clearings: { x: number; y: number; r: number }[];
   pathOpen: number;
@@ -277,6 +281,19 @@ export function woodsGateAt(p: Point, pad = 0): WoodsGate | null {
     if (p.x >= r.x - pad && p.x <= r.x + r.w + pad && p.y >= r.y - pad && p.y <= r.y + r.h + pad) return g;
   }
   return null;
+}
+
+/** The doorstep of the mine or the crypt (px): stand on it to go in. */
+export function woodsWayRect(w: WoodsWay): Rect {
+  const e = WOODS.ways[w];
+  return { x: e.c * BUILD_CELL, y: e.r * BUILD_CELL, w: e.w * BUILD_CELL, h: e.h * BUILD_CELL };
+}
+/** The doorstep the point is on, or null. */
+export function woodsWayAt(p: Point): WoodsWay | null {
+  return WOODS_WAYS.find((w) => {
+    const r = woodsWayRect(w);
+    return p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
+  }) ?? null;
 }
 
 /** Online: the server's park is the pond garden. Where the others see you: your own spot there, else the nearest edge cell of it. */

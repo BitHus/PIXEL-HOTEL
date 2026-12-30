@@ -45,7 +45,7 @@ export function lockPart(line: string): number | null {
   return need > 0 ? Math.min(1, have / need) : null;
 }
 
-/** The mine's lock line, the same at its Travel card and at the mine mouth on your land; null = open. */
+/** The mine's lock line, the same at its Travel card and at the mine's own door in the wood; null = open. */
 export function mineLockText(level: number): string | null {
   return level < MINE_UNLOCK_LEVEL ? levelLock(level, MINE_UNLOCK_LEVEL).locked : null;
 }

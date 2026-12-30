@@ -265,7 +265,7 @@ export function setupPlaces3d(h: Places3dHooks) {
       busy = false;
     }
   }
-  /** Out of the land for a run it leads to (the way down, the Travel map), under the cover: afterwards a real place stands under the run. */
+  /** Out of the land for a run (the Travel map), under the cover: afterwards a real place stands under the run. */
   async function leaveForRun(leave: () => Promise<void>): Promise<void> {
     await beat.dark();
     await leave();
@@ -763,8 +763,6 @@ export function setupPlaces3d(h: Places3dHooks) {
     titleNow,
     /** The place the view shows now (what a run's 'Back to the ...' names). */
     keyNow,
-    /** Leaves the land for a run it leads to (the way down): afterwards a real place stands under the run. */
-    leaveForRun,
     /** WG3 SEAMLESS DOOR: the land door uses this push-through instead of the black fade. */
     setPush(p: DoorPush): void {
       push = p;

@@ -77,7 +77,7 @@ export function tavernPlot(land: PlotLand): TavernPlots {
 }
 
 /** What a protected column belongs to (the 'protected' toast picks its words by it). */
-export type ProtectedPlotName = 'tavern' | 'shaft' | 'pond' | 'wilds';
+export type ProtectedPlotName = 'tavern' | 'pond' | 'wilds';
 
 /** The outer region of the gen 2 island. Ownership now extends through the wilds. */
 export function inWilds(land: PlotLand, x: number, z: number): boolean {
@@ -88,13 +88,15 @@ export function inWilds(land: PlotLand, x: number, z: number): boolean {
 export const GATE_REACH = 2;
 
 /**
+ * The mine and the crypt left the land (owner 30 Dec): the old shaft plot is the player's to build on.
  * The protected plot holding the column (x, z), or null: its name is for the 'protected' toast. Of the old tavern plot on a gen 1 land only
  * the gate and its fence are left (owner 23 Dec: no house stands there any more, so the ground behind the gate is the player's to build on).
  */
 export function protectedPlot(land: PlotLand, x: number, z: number): ProtectedPlotName | null {
   const name = seededPlot(land, x, z);
-  if (name !== 'tavern' || land.gen === 3) return name;
   const p = tavernPlot(land);
+  if (name === 'shaft') return inPondRim(p, x, z) ? 'pond' : null;
+  if (name !== 'tavern' || land.gen === 3) return name;
   const row = p.tavern.z0 >= p.door.z ? p.tavern.z0 : p.tavern.z0 + p.tavern.d - 1;
   if (z === row && Math.abs(x - p.door.x) <= GATE_REACH) return 'tavern';
   return inPondRim(p, x, z) ? 'pond' : null; // the pond's rim may lie under the tavern plot
@@ -107,7 +109,7 @@ const inPondRim = (p: TavernPlots, x: number, z: number): boolean => {
 };
 
 /** The whole plots as the land was seeded: the wild trees (trees.ts) keep clear of them for ever, so no tree of an older save ever moves. */
-export function seededPlot(land: PlotLand, x: number, z: number): ProtectedPlotName | null {
+export function seededPlot(land: PlotLand, x: number, z: number): ProtectedPlotName | 'shaft' | null {
   // Gen 4 has no plots. Gen 2 keeps its original plot coordinates for seeded terrain and existing saves.
   if (islandGen(land.gen)) return null;
   const p = tavernPlot(land);

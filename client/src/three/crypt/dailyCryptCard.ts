@@ -1,6 +1,6 @@
 // THE CRYPT DOOR (owner 24 Dec: no second yes). One open run and no food to take = straight in, no card. Else only the choice: one button
 // per run (the crypt / today's crypt / the harder crypt, whose tier I to V is picked on a strip above its button) with one short line and its price, a tap on it goes in; "Pack food" waits under it
-// when you carry food. The start goes through GameAPI dungeonStart(lunch, { daily }). Used by crypt3d askEnter and the land's crypt steps.
+// when you carry food. The start goes through GameAPI dungeonStart(lunch, { daily }). Used by crypt3d askEnter.
 import { DUNGEON_KEY_COST, FOOD_TYPES, bonusesOf, cryptPrizeLine, CRYPT_TIERS, cryptTierCleared, cryptTierOpen, getCryptTier, lunchBoxMaxOf, nextCryptPrize, type CryptPrize, type DungeonRun, type FoodId, type GameAPI, type SeenMap, topCryptTier } from '@pixel-hotel/shared';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
 import { el, textButton } from '../../ui/dom.ts';

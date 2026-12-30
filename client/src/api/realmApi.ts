@@ -64,8 +64,6 @@ import { mergeGains, takeDropsAlong,
   realmTreeAt,
   realmTreeTrunkCells,
   withEntrances,
-  shaftShown,
-  isUnlocked,
   unlocked,
   realmTrees,
   setRealmTrunks,
@@ -137,9 +135,8 @@ export const realmApi = {
   /** WG2: the grid with the trees' trunk cells set as solid for the walk (shared walk.ts setRealmTrunks), worked out now. */
   walkGrid(h: LocalGameAPI): RealmGrid {
     const g = realmApi.grid(h);
-    // The garden fence and the openings of the way down are solid too (landEntrance.ts); on a new land only once they show.
-    const shaft = shaftShown(g.gen, (id) => isUnlocked(unlocked(h.state, stagingOn()), id));
-    return setRealmTrunks(g, withEntrances(realmTreeTrunkCells(h.land.realm, g, h.now(), realmRegrowMs(h.land)), g, shaft));
+    // The garden fence is solid too (landEntrance.ts).
+    return setRealmTrunks(g, withEntrances(realmTreeTrunkCells(h.land.realm, g, h.now(), realmRegrowMs(h.land)), g));
   },
 
   /** The avatar's body: where it stands now, else on the spawn (worked out, not saved, when the realm was never entered). */
