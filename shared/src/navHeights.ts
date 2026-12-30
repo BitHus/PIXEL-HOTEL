@@ -34,7 +34,7 @@ export function findTopCells(room: Room): Rect[] {
 
 /** What blocks the PLAYER: blocking furniture, fixed things, plants (a plant on a block still blocks) and a placed find on top. Other blocks do not. */
 export function walkBlockers(room: Room, items: readonly FurnitureItem[], types: FurnitureLookup = getFurnitureType): Rect[] {
-  return [...itemBlockers(items, room.id, types), ...fixedBlockers(room), ...plantList(room).map((p) => cellRectOf(p.c, p.r)), ...findTopCells(room), ...cellarFixtures(room, items, types).map((f) => f.rect)];
+  return [...itemBlockers(items, room.id, types), ...fixedBlockers(room), ...plantList(room).map((p) => cellRectOf(p.c, p.r)), ...findTopCells(room), ...cellarFixtures(room, items, types).filter((f) => f.id !== 'cask_bed').map((f) => f.rect)];
 }
 
 /** The player's nav grid: blocks are walkable cells with a level (STYLE 7: a stair on top = n - 0.5 plus its facing). `extra` = more blockers (debug rects). */

@@ -243,7 +243,7 @@ describe('blocks through the GameAPI', () => {
     const { api } = open(s);
     await api.enterRoom(s.player.shopRoomId);
     // A few blocks near the door; the shop keeps working and the player can still serve.
-    for (const [c, r] of [[6, 13], [7, 13], [10, 13], [11, 13]] as const) { // near the door (the main floor starts 6 rows down, under the kitchen)
+    for (const [c, r] of [[9, 19], [10, 19], [15, 19], [16, 19]] as const) { // near the door (column 12 and 13 of the hall's front, SAVE 92)
       const res = await api.placeBlock(c, r, 'stone');
       expect(['placed', 'walk']).toContain(res.kind);
     }

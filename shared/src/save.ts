@@ -14,8 +14,9 @@ import { createRoom, type Room } from './room.ts';
 import { isSeedId } from './materials.ts';
 import { clearDoorSpots } from './innDoorClear.ts';
 import { widenStoves } from './stoveWide.ts';
-import { growCellar } from './bigCellar.ts';
-import { addCellarForRacks, dissolveKitchenRoom, growKitchenAnnex, moveKitchenToAnnex } from './cellarRooms.ts';
+import { growCellar, growCellar92 } from './bigCellar.ts';
+import { growTavern } from './bigTavern.ts';
+import { addCellarForRacks, giveCellar, dissolveKitchenRoom, growKitchenAnnex, moveKitchenToAnnex, refundCellar } from './cellarRooms.ts';
 import { retireRoundTables } from './retireRoundTable.ts';
 import { convertCounters } from './modularBar.ts';
 import { moveKitchenAbove } from './kitchenAbove.ts';
@@ -45,8 +46,11 @@ export interface SaveFile {
 export type SaveProblem = 'bad_json' | 'not_a_save' | 'too_old' | 'too_new' | 'invalid';
 
 export type LoadResult =
-  | { ok: true; state: GameState; version: number; migrated: boolean; returnedToBag: number; farmChanged: boolean; kitchenChanged: boolean; shopClosed: boolean; barChanged: boolean; doorsChanged: number; dropped: number }
+  | { ok: true; state: GameState; version: number; migrated: boolean; returnedToBag: number; farmChanged: boolean; kitchenChanged: boolean; shopClosed: boolean; barChanged: boolean; doorsChanged: number; dropped: number; grew: { tavern: boolean; cellar: boolean; given: boolean } }
   | { ok: false; problem: SaveProblem; version?: number };
+
+/** Migration 91 -> 92: a cellar for everybody (bare and free), and the gems back for a bought one. */
+const freeCellar = (s: GameState): GameState => refundCellar(giveCellar(s, s.tavern.updatedAt), s.tavern.updatedAt);
 
 /**
  * Migrations: MIGRATIONS[n] turns a version n state into a version n + 1 state. Add one each
@@ -520,6 +524,10 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   // Same version: + THE RUGGED OUTFITS, no shape change either. 18 clothing ids and six look colours: an older build does not know them. Nothing is taken or
   // put on; what the save already earned comes with the next catch, crypt run or order served (hats.ts).
   84: (state) => state,
+  // 91 -> 92 (THE BIG TAVERN, owner 30 Dec): every tavern of the shape 'square_shop' becomes a 'tavern_hall' (hall 25 x 14, kitchen 12 x 8 at level 1).
+  // Every cellar grows to 16 x 12; a save without one gets it free, a bought one gives its gems back when the ledger still shows it (cellarRooms.ts).
+  // Nothing is lost, nothing is re-seated (bigTavern.ts). An older build does not know the shape (OLD CLIENT GUARD).
+  91: (state) => (isObject(state) && Array.isArray(state.rooms) && Array.isArray(state.items) && isObject(state.tavern) ? freeCellar(growCellar92(growTavern(state as unknown as GameState))) : state),
   // 90 -> 91 (YOUR OWN FISH IN THE TANK + THE WALL TROPHIES, 30 Dec): an aquarium may hold fish (FurnitureItem.shown and fishSizes, as a shelf does). Missing =
   // your best catches swim by themselves, as before. 30 new furniture types (bigcatch_<fish>): an older build would drop them (OLD CLIENT GUARD). Whoever
   // already holds a record of trophy length gets that trophy in the bag, once per species. What hung on a wall stays as it is.
@@ -823,12 +831,19 @@ function migrateAndCheck(saved: unknown, version: number, upTo: number): LoadRes
   let state: unknown = before.state;
   let returnedToBag = 0;
   let doorsChanged = 0;
+  let grew = { tavern: false, cellar: false, given: false };
   for (let v = version; v < Math.min(upTo, SAVE_VERSION); v++) {
     const migrate = MIGRATIONS[v];
     if (!migrate) return { ok: false, problem: 'too_old', version };
     const was = v === 13 && isObject(state) && Array.isArray(state.items) ? placedCount(state.items as GameState['items']) : 0;
     const spotWas = v === 26 ? onRooms(state) : 0;
+    const sizes = v === 91 ? roomSizes(state) : null;
     state = migrate(state);
+    if (sizes) {
+      // What the update message may say: only the rooms that really changed (SAVE 92).
+      const now = roomSizes(state);
+      grew = { tavern: now.shop > sizes.shop, cellar: sizes.cellar > 0 && now.cellar > sizes.cellar, given: sizes.cellar === 0 && now.cellar > 0 };
+    }
     if (v === 26) doorsChanged = Math.max(0, spotWas - onRooms(state));
     if (v === 13 && isObject(state) && Array.isArray(state.items)) returnedToBag = Math.max(0, was - placedCount(state.items as GameState['items']));
   }
@@ -842,7 +857,13 @@ function migrateAndCheck(saved: unknown, version: number, upTo: number): LoadRes
   if (dropped > 0 && !hasHomeRooms(state)) return { ok: false, problem: 'invalid', version };
   // SAVE 86 originally skipped the two pre-cave mines. They may already have been saved again.
   if (version >= 86 && state.run?.place === 'mine' && !state.run.dig?.cave) state.run = calmRun(state.run);
-  return { ok: true, dropped, state, version, migrated: version !== SAVE_VERSION, returnedToBag, farmChanged: version < 16, kitchenChanged: version < 21, shopClosed: version < 22, barChanged: version < 24, doorsChanged };
+  return { ok: true, dropped, state, version, migrated: version !== SAVE_VERSION, returnedToBag, farmChanged: version < 16, kitchenChanged: version < 21, shopClosed: version < 22, barChanged: version < 24, doorsChanged, grew };
+}
+
+/** Floor area of all taverns and of all cellars together. */
+function roomSizes(state: unknown): { shop: number; cellar: number } {
+  const of = (kind: string): number => (isObject(state) && Array.isArray(state.rooms) ? state.rooms : []).reduce<number>((n, r) => n + (isObject(r) && r.kind === kind ? Number(r.w) * Number(r.h) || 0 : 0), 0);
+  return { shop: of('shop'), cellar: of('cellar') };
 }
 
 /** Furniture placed in rooms plus blocks and plants (to count what a migration sent back to the bag). */

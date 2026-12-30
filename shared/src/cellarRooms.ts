@@ -1,18 +1,20 @@
 // CEL-2/CEL-4 (docs/PLAN-CELLAR.md): the attached KITCHEN and CELLAR rooms. Pure.
 //
 // - The kitchen is NOT a room any more (owner 18 Nov): an open annex of the tavern floor (room.ts roomAnnex, kitchen.ts); dissolveKitchenRoom is migration 36 -> 37, moveKitchenToAnnex 38 -> 39, growKitchenAnnex 39 -> 40.
-// - The cellar is built with gold from player level CELLAR_UNLOCK_LEVEL (buildCellar, ledger 'build', 2 free cellar casks); an old save that owns a
-//   keg rack gets it free (migration), racks moved in. Racks allowed per level: CELLAR_RACK_MAX_BY_LEVEL (furniture.ts canPlace).
+// - Every player has a cellar from the first minute, free (owner 30 Dec; giveCellar: bare, a bit run down, one loose cask). Before SAVE 92 it was bought
+//   (300 gems, level 2) or came free with a keg rack (migration 35 -> 36, racks moved in). Racks allowed per level: CELLAR_RACK_MAX_BY_LEVEL (furniture.ts canPlace).
 // - Brews, cooks and casks are keyed by furniture uid, so moving a machine between rooms changes nothing about a batch in progress.
 
-import { BUILD_CELL, CELLAR_BUILD_COST, CELLAR_RACK_MAX_BY_LEVEL, CELLAR_UNLOCK_LEVEL, type RoomLevel } from './config.ts';
-import { footprintRect, getFurnitureType, nearestValidPlacement, pickUpItem, ridersOf } from './furniture.ts';
+import { BUILD_CELL, CELLAR_RACK_MAX_BY_LEVEL, type RoomLevel } from './config.ts';
+import { footprintRect, FURNITURE_TYPES, getFurnitureType, nearestValidPlacement, pickUpItem, ridersOf } from './furniture.ts';
 import { isBarPiece } from './barExtension.ts';
+import { VAULT_ARCHES } from './cellarFixtures.ts';
 import { kitchenZone } from './kitchen.ts';
 import { blockKey, cellRectOf, rectInsideFloor, roomAnnex, roomAtLevel } from './room.ts';
 import type { GameState } from './gameState.ts';
 import { clearDoorSpots } from './innDoorClear.ts';
 import { applyChange } from './ledger.ts';
+import { wearRoom } from './restore.ts';
 import { returnOrphanBrews } from './brewing.ts';
 import { returnOrphanCasks } from './casks.ts';
 import { returnOrphanCooks } from './cooking.ts';
@@ -25,29 +27,14 @@ export function nextRoomId(rooms: readonly Room[]): number {
   return rooms.reduce((m, r) => Math.max(m, r.id), 0) + 1;
 }
 
-/** Why the cellar cannot be built now (null = it can). */
-export type CellarProblem = 'built' | 'level' | 'gold' | 'no_tavern';
-
-/** The same from the player alone (the Room panel has only the Player): built, level or gold. */
-export function cellarBuildProblem(p: Pick<Player, 'level' | 'wallet' | 'cellarRoomId'>): Exclude<CellarProblem, 'no_tavern'> | null {
-  if (p.cellarRoomId !== undefined) return 'built';
-  if (p.level < CELLAR_UNLOCK_LEVEL) return 'level';
-  if (p.wallet.gems < CELLAR_BUILD_COST) return 'gold';
-  return null;
-}
-
-export function cellarProblem(state: GameState): CellarProblem | null {
-  if (state.player.cellarRoomId !== undefined && !state.rooms.some((r) => r.id === state.player.cellarRoomId)) return cellarBuildProblem({ ...state.player, cellarRoomId: undefined });
-  if (!state.rooms.some((r) => r.id === state.tavern.roomId)) return 'no_tavern';
-  return cellarBuildProblem(state.player);
-}
-
-/** The free pieces of a new cellar (25 Dec, owner: loose casks first, the rack is the upgrade you buy). */
-export const CELLAR_START = ['cellar_cask', 'cellar_cask'] as const;
+/** What stands in a cellar that was just given: one loose cask, in the first niche (the player buys or makes the rest). */
+export const CELLAR_START = ['cellar_cask'] as const;
+/** What a cellar bought before SAVE 92 came with. */
+export const CELLAR_BOUGHT = ['cellar_cask', 'cellar_cask'] as const;
 
 /** x of the middle of the free casks of a new cellar (each stands half a cell beside it): just right of the stair door, under the ledger board (stores and stations fill the rest). */
 export function cellarRackSpot(room: Pick<Room, 'w'>): number {
-  return Math.min(128, room.w / 2);
+  return Math.min(160, room.w / 2);
 }
 
 /** How many keg racks a cellar of this level takes. */
@@ -139,19 +126,43 @@ export function addCellarForRacks(state: GameState): GameState {
 }
 
 /**
- * Builds the cellar (CEL-4): needs player level CELLAR_UNLOCK_LEVEL and CELLAR_BUILD_COST gold (ledger 'build'). The new level 1 cellar comes with
- * two loose casks placed inside. Null when it cannot be built (see cellarProblem).
+ * The cellar every player has (SAVE 92, owner 30 Dec: at once and free). A save without one gets it: level 1, bare, a bit run down, with one loose cask
+ * (ledger 'start'). A save that has a cellar comes back unchanged. For a new game, the migration 91 -> 92 and a save that somehow lost the room.
  */
-export function buildCellar(state: GameState, at: number): GameState | null {
-  if (cellarProblem(state) !== null) return null;
-  const paid = applyChange(state, { reason: 'build', gems: -CELLAR_BUILD_COST, addFurniture: [...CELLAR_START], note: 'the cellar' }, at);
-  if (!paid) return null;
-  const room = createRoom(nextRoomId(paid.rooms), 'cellar', 1, paid.player.id);
-  const next: GameState = { ...paid, rooms: [...paid.rooms, room], player: { ...paid.player, cellarRoomId: room.id } };
-  // Against the north wall just right of the door, side by side, with room for a rack farther right.
-  const placed = paid.items.slice(-CELLAR_START.length).reduce((s, cask, i) => moveInto(s, room, [{ ...cask, roomId: room.id }], { x: cellarRackSpot(room) + (i - 0.5) * BUILD_CELL, y: BUILD_CELL / 2 }), next);
-  return clearDoorSpots(placed, state.tavern.roomId, at).state;
+export function giveCellar(state: GameState, at: number): GameState {
+  if (state.rooms.some((r) => r.id === state.player.cellarRoomId && r.kind === 'cellar') || !state.rooms.some((r) => r.id === state.tavern.roomId)) return state;
+  // The cellar is there, only the save lost its number: that one again (the fullest, should there be two), never a second.
+  const held = (r: Room): number => state.items.filter((i) => i.roomId === r.id).length;
+  const own = state.rooms.filter((r) => r.kind === 'cellar').sort((a, b) => held(b) - held(a))[0];
+  if (own) return { ...state, player: { ...state.player, cellarRoomId: own.id } };
+  // A piece this build does not know waits aside: the repair after the migrations decides about it (it must never stop a save from loading).
+  const known = new Set(FURNITURE_TYPES.map((t) => t.id));
+  const odd = state.items.filter((i) => !known.has(i.typeId));
+  const gift = applyChange({ ...state, items: state.items.filter((i) => known.has(i.typeId)) }, { reason: 'start', addFurniture: [...CELLAR_START], note: 'your cellar' }, at);
+  if (!gift) return state;
+  const room = wearRoom({ ...createRoom(nextRoomId(gift.rooms), 'cellar', 1, gift.player.id), planV: 4 });
+  const next: GameState = { ...gift, rooms: [...gift.rooms, room], player: { ...gift.player, cellarRoomId: room.id } };
+  const placed = moveInto(next, room, gift.items.slice(-CELLAR_START.length), { x: VAULT_ARCHES[1] * BUILD_CELL, y: BUILD_CELL / 2 });
+  const clear = clearDoorSpots(placed, state.tavern.roomId, at).state;
+  return odd.length ? { ...clear, items: [...clear.items, ...odd] } : clear;
 }
+
+/**
+ * Migration 91 -> 92: the 300 gems of a cellar that was bought come back, once. The ledger shows the purchase; a long ledger
+ * folds its oldest lines into a count per reason, and 'build' was only ever used for buying a cellar: that count is the proof then.
+ * Before SAVE 45 it was paid in gold, which became gems one for one. A save that already shows the refund gets nothing. */
+export function refundCellar(state: GameState, at: number): GameState {
+  const ledger = Array.isArray(state.ledger) ? state.ledger : [];
+  if (ledger.some((e) => e?.note === CELLAR_REFUND_NOTE)) return state;
+  const price = (e: GameState['ledger'][number]): number => -(e.gemsDelta || e.goldDelta || 0);
+  const paid = ledger.find((e) => e?.reason === 'build' && e.note === 'the cellar' && Number.isInteger(price(e)) && price(e) > 0);
+  const folded = (state.quests?.folded?.build?.n ?? 0) > 0;
+  if (!paid && !folded) return state;
+  return applyChange(state, { reason: 'build', gems: paid ? Math.min(CELLAR_WAS_COST, price(paid)) : CELLAR_WAS_COST, note: CELLAR_REFUND_NOTE }, at) ?? state;
+}
+/** The price of the cellar before SAVE 92. */
+const CELLAR_WAS_COST = 300;
+export const CELLAR_REFUND_NOTE = 'the cellar is free now';
 
 /** The old kitchen zones (cells, per tavern shape and level) from before the annex (save 37 and 38): only the migration 38 -> 39 reads them. */
 const LEGACY_KITCHEN_ZONES: Record<string, { x: number; y: number; w: number; h: number }[]> = {

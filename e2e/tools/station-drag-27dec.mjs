@@ -166,7 +166,7 @@ try {
   if (!only || only === 'casks') {
     if (!(await page.evaluate(() => window.__ph3d.api.state.items.some((i) => i.typeId === 'keg_rack')))) {
       await give({}, {});
-      log('cellar', await page.evaluate(async () => { const { api } = window.__ph3d; const s = api.state; api.commit({ ...s, player: { ...s.player, level: 50, renown: 9999, wallet: { ...s.player.wallet, gems: 99999 } } }); return (await api.buildCellar()) !== null; }));
+      log('cellar', await page.evaluate(async () => { const { api } = window.__ph3d; const s = api.state; api.commit({ ...s, player: { ...s.player, level: 50, renown: 9999, wallet: { ...s.player.wallet, gems: 99999 } } }); return s.player.cellarRoomId !== undefined; }));
       await wait(500);
       await page.reload();
       await page.waitForFunction(() => window.__ph3d?.view.room.kind === 'shop', null, { timeout: 90000 });

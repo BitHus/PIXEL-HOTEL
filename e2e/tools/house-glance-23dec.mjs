@@ -27,7 +27,7 @@ try {
   report.setup = await page.evaluate(async () => {
     const { api } = window.__ph3d;
     api.commit({ ...api.state, player: { ...api.state.player, staged: false, level: 20, wallet: { ...api.state.player.wallet, gems: 90000 } } });
-    const cellar = await api.buildCellar();
+    const cellar = api.state.rooms.find((r) => r.kind === 'cellar');
     const s = api.state;
     const taken = new Set(s.items.map((i) => i.onItemUid));
     const bar = s.items.filter((i) => i.typeId === 'bar' && !taken.has(i.uid)).at(-1);

@@ -1,7 +1,8 @@
 // R21-CELLAR-1a THE FIRST VISIT IS NOT EMPTY (vault 'Herberg, keuken en kelder opnieuw' 3): once per save, a cellar gets one RIPE and one
 // young brown cap on its loam (farm.ts isCellarLoam) and the bag gets CELLAR_FIRST_SPORES brown cap spores, so the first visit has
 // something to punch at once and a mushroom to come back for. One ledger entry ('start', note 'cellar sprouts'); marked in Player.seen
-// ('cellar:sprouts', the cellarFurnishing.ts pattern: no new field, no SAVE bump). No free loam cell: the two mushrooms go into the bag
+// ('cellar:sprouts', the cellarFurnishing.ts pattern: no new field, no SAVE bump). Every player has a cellar from the start (30 Dec), so it waits until
+// the player stands in it. No free loam cell: the two mushrooms go into the bag
 // instead (same entry). Runs after furnishCellar (that one only furnishes a cellar without plants). Pure.
 import { CELLAR_FIRST_SPORES } from './config.ts';
 import { cellarLoamCells, plantProblem, seedGrowMs } from './farm.ts';
@@ -28,7 +29,7 @@ export function plantCellarSprouts(state: GameState, at: number): GameState {
   const { player } = state;
   if (player.cellarRoomId === undefined || isSeen(player.seen, MARK)) return state;
   const room = state.rooms.find((r) => r.id === player.cellarRoomId);
-  if (!room || room.kind !== 'cellar' || room.ownerId !== player.id) return state;
+  if (!room || room.kind !== 'cellar' || room.ownerId !== player.id || state.currentRoomId !== room.id) return state;
   const ctx = { standing: [], from: null };
   const free = cellarLoamCells(room).filter(({ c, r }) => plantProblem(room, state.items, c, r, ctx, undefined, CELLAR_FIRST_SEED) === null);
   const grow = seedGrowMs(CELLAR_FIRST_SEED);

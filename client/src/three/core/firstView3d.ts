@@ -5,6 +5,7 @@
 // (core/arrivalFrame.ts), never the doormat with the outside strip under it. No rules here.
 import * as THREE from 'three';
 import { arrivalDoorMat, doorZoneRect, HOTEL_LOBBY_ID, isCarnivalRoomId, isSquareRoomId, isSouthBeachRoomId, isParkRoom, type Room } from '@pixel-hotel/shared';
+import { type HearthAt, nearHearth } from '../room/hearthSide.ts';
 import { U } from '../kit.ts';
 import { ARRIVAL_MAX_ZOOM, CARNIVAL_ARRIVAL_YAW, BEACH_ARRIVAL_YAW, frameBeach, arrivalFree, arrivalKeepsZoom, arrivalPoints, frameArrival, frameSquareSelf, frameTavernDoor, SQUARE_DOOR_FEET_MAX, frameWoods, outOfTavern, sideRoadAhead, squareArrivalYaw, squareHomeYaw, squarePhoneFree, squareZoomSpan } from '../outdoors/arrivalView.ts';
 import { arrivalShift, arrivalZoom, LOW_THIRD_WEIGHT, type Pt, screenBox } from './arrivalFrame.ts';
@@ -259,8 +260,8 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
     return pts;
   };
   /** STORY 23 DEC: the hall hearth's mouth and mantel, and the tap stand alone (piecePoints takes the whole bar along). */
-  const hearthPoints = (at: { x: number; z: number }): THREE.Vector3[] =>
-    [-1.1, 1.1].flatMap((dz) => [0, 1.6].map((y) => new THREE.Vector3(at.x, y, at.z + dz)));
+  const hearthPoints = (at: HearthAt): THREE.Vector3[] =>
+    [-1.1, 1.1].flatMap((side) => [0, 1.6].map((y) => { const p = nearHearth(at, 0, side); return new THREE.Vector3(p.x, y, p.z); }));
   const tapPoints = (): THREE.Vector3[] => {
     const tap = view.items.find((i) => i.typeId === 'tap_stand');
     const c = tap ? view.centreOf(tap.uid) : null;

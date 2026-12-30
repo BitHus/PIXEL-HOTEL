@@ -62,7 +62,6 @@ async function visit(place, hour) {
     const { api } = window.__ph3d;
     const s = api.state;
     api.commit({ ...s, player: { ...s.player, staged: false, level: 20, wallet: { ...s.player.wallet, gems: 90000 } } });
-    if (p === 'cellar') await api.buildCellar();
   }, place);
   if (place === 'cellar') {
     await page.waitForTimeout(800);

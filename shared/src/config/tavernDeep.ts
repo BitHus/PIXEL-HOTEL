@@ -200,6 +200,8 @@ export const LANTERN_GLASS_ENABLED = false;
 export const CELLAR_RATS_ENABLED = true;
 /** Rats come only after this much of the night has run (ms) and never in the last round. */
 export const RATS_AFTER_NIGHT_MS = 90_000;
+/** No rats before this player level (the cellar itself is there from the start). */
+export const RATS_MIN_LEVEL = 2;
 /** Rats in one round (min, max). */
 export const RATS_COUNT: readonly [number, number] = [3, 5];
 /** Each rat runs from its start to the kegs in this many ms (min, max), and starts within RATS_SPAWN_SPREAD_MS of the round start. */

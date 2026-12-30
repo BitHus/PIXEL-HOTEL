@@ -25,7 +25,6 @@ try {
   await page.evaluate(async () => {
     const { api } = window.__ph3d;
     api.commit({ ...api.state, player: { ...api.state.player, staged: false, level: 20, wallet: { ...api.state.player.wallet, gems: 90000 }, materials: { ...api.state.player.materials } } });
-    await api.buildCellar();
   });
   await page.reload();
   await page.waitForFunction(() => window.__ph3d?.view.room.kind === 'shop', null, { timeout: 90000 });

@@ -1,0 +1,3 @@
+- The tavern is bigger: the hall is 25 by 14 and the kitchen 12 by 8, still one open house. Your own tavern grows along; everything stays where you put it.
+- A new tavern starts a little run down. Tap a cobweb, a loose board or a cracked wall to mend it with planks and stone from your bag. Taverns from before stay whole.
+- Everybody has a cellar now, free and from the first minute: 16 by 12, with stone arches where your casks can stand. If you paid 300 gems for yours, they are back.

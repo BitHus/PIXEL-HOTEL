@@ -16,6 +16,7 @@
 //   'door_spot'); machines that went to the bag hand back their crops, casks and mugs (returnOrphan*). Nothing is ever lost.
 
 import { backToWall, facedTable, isSingleSeat, serviceProblems, sideCells, stationHome } from './apartLayoutCheck.ts';
+import { hallDown } from './bigTavern.ts';
 import { BUILD_CELL, TAVERN_FULL_ITEMS } from './config.ts';
 import { returnBlocks, returnPlants } from './economy.ts';
 import { ovenCells } from './kitchenFixtures.ts';
@@ -30,7 +31,7 @@ import { returnOrphanCooks } from './cooking.ts';
 import { returnOrphanWorks } from './stations.ts';
 import { returnOrphanStash } from './stash.ts';
 import { returnOrphanTaps } from './taps.ts';
-import { cellOnFloor, doorZoneRect, rectInsideFloor, rectsOverlap, roomAnnex, roomApart, roomAtLevel, shapeHasApart, startSpotsOf, wallBands, type Room } from './room.ts';
+import { cellOnFloor, doorZoneRect, isTavernHall, rectInsideFloor, rectsOverlap, roomAnnex, roomApart, roomAtLevel, shapeHasApart, startSpotsOf, wallBands, type Room } from './room.ts';
 import type { FurnitureItem, FurnitureType, Point, Rect } from './types.ts';
 import { runOf, wallRuns, wallSpanOf } from './wallFaces.ts';
 
@@ -383,8 +384,11 @@ function keepStation(room: Room, back: NonNullable<ReturnType<typeof roomApart>>
  */
 export function chooseTavernLayout(state: GameState, mode: LayoutChoice, at: number): GameState | null {
   if (mode === 'cellar' || mode === 'sidedoor') return chooseCellarDoor(state, mode, at);
-  const old = layoutOfferRoom(state);
-  if (!old) return null;
+  const offer = layoutOfferRoom(state);
+  if (!offer) return null;
+  // THE BIG TAVERN (SAVE 92): its apart kitchen is two rows deeper, so Keep mine takes the hall along: nothing ends up on the staff strip.
+  if (mode === 'keep' && isTavernHall(offer)) state = hallDown(state, offer, offer);
+  const old = layoutOfferRoom(state)!;
   const { apartOffer: _offer, ...plain } = old;
   // TAVERN 22 DEC: one card only. Rearrange = like a new tavern (planV 3: the cellar door left of the bar, no brewhouse wing); Keep mine = the
   // plan with the wing (planV 1): it has the most floor, so the most pieces stay where they are.

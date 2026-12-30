@@ -16,7 +16,7 @@
     { "id": "furnitureSets", "renown": 390, "title": "Furniture sets", "line": "Preview nine new sets and see what you need for each piece.", "how": "Open Menu, then Workshop. Tap Furniture sets under Crafting or Carpentry." },
     { "id": "carnival", "renown": 420, "title": "The carnival", "line": "Five booths of skill games past the east road. Quests, board requests and errands give carnival tickets.", "how": "East road out of the square (the town map names it). One ticket a round; a good score wins a prize token for the Prize Tent." },
     { "id": "book", "renown": 480, "title": "The Book", "line": "Everything you ever found, and rewards for filling it.", "how": "Open Menu, then Book." },
-    { "id": "cellar", "renown": 530, "level": 2, "title": "The cellar", "line": "Grow mushrooms and age drinks beneath your tavern.", "how": "Tap the cellar stairs or door in your tavern. Build for 300 gems, including two casks." },
+    { "id": "cellar", "renown": 0, "title": "The cellar", "line": "Grow mushrooms and age drinks beneath your tavern.", "how": "Tap the cellar stairs or door in your tavern. It is yours from the start, with one cask in it." },
     { "id": "skills", "renown": 0, "level": 2, "title": "Skills", "line": "You earn your first skill point at level 2.", "how": "Open Menu, then Skills. Pick a branch you like and try a skill next to the hearth." },
     { "id": "cravings", "renown": 600, "title": "Weekly cravings", "line": "One craved drink and dish each week: they pay a little extra.", "how": "Chalkboard by the bar; put them on your menu at the register." },
     { "id": "bench", "renown": 680, "title": "The bench", "line": "Lay things on the workshop bench and find hidden recipes.", "how": "Open Menu, Workshop, then the Bench tab." },

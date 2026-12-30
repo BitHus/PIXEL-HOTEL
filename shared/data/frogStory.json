@@ -56,7 +56,8 @@
       "lastStep": "cook",
       "beats": [
         { "id": "ch3_barrel", "when": "now:collect_brew", "lines": [
-          "Our own ale. I have waited years for this barrel."
+          "Our own ale. I have waited years for this barrel.",
+          "The old house needs mending too. Tap what is broken: planks and stone will do."
         ] },
         { "id": "ch3_tap", "when": "now:load_tap", "lines": [
           "Fresh ale! Save 2 turnips and 1 potato for our next barrel."

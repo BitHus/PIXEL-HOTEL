@@ -1,4 +1,4 @@
-// THE BIG CELLAR (24 Dec): the 12 x 8 cellar's own cost on a phone, at its fullest level. The goal of the plan (70 calls, 35,000 triangles, main and
+// THE BIG CELLAR (24 Dec): the 16 x 12 cellar's own cost on a phone, at its fullest level. The goal of the plan (70 calls, 35,000 triangles, main and
 // shadow pass together) leaves room for the furniture under the shared cap of 120 calls and 90,000 triangles. Never raise it.
 import { expect, it } from 'vitest';
 import * as THREE from 'three';

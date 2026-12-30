@@ -44,16 +44,18 @@ function standsWell(room: Room, items: readonly FurnitureItem[], it: FurnitureIt
 /**
  * Moves the contents of room `from` (its id) into `to` (the same room after the change) by `map`. Floor pieces are judged by the middle of their footprint,
  * riders move with what they stand on, wall pieces by their anchor; blocks, plants and painted cells by the middle of their cell; guests (and their paths)
- * and table mess by their point. Then every piece that does not stand well goes to the nearest free spot, else the bag (riders come along).
+ * and table mess and dropped items by their point. Then every piece that does not stand well goes to the nearest free spot, else the bag (riders come along).
+ * `wallAt` = another judging point for a wall piece (bigTavern.ts: the floor edge under its wall); with it nothing is re-seated either: the caller's map only
+ * makes room, so whatever stood keeps standing exactly as it did.
  */
-export function remapRoomContents(state: GameState, from: Room, to: Room, map: PointMap): GameState {
+export function remapRoomContents(state: GameState, from: Room, to: Room, map: PointMap, wallAt?: (i: FurnitureItem) => Point): GameState {
   const id = from.id;
   const delta = new Map<number, Point>();
   for (const i of state.items) {
     if (i.roomId !== id || i.onItemUid !== null) continue;
     const t = getFurnitureType(i.typeId);
     const fp = footprintRect(i, t);
-    const p = t.wall ? { x: i.x, y: i.y - 1 } : { x: fp.x + fp.w / 2, y: fp.y + fp.h / 2 };
+    const p = t.wall ? (wallAt?.(i) ?? { x: i.x, y: i.y - 1 }) : { x: fp.x + fp.w / 2, y: fp.y + fp.h / 2 };
     const q = map(p);
     delta.set(i.uid, { x: q.x - p.x, y: q.y - p.y });
   }
@@ -72,9 +74,9 @@ export function remapRoomContents(state: GameState, from: Room, to: Room, map: P
     for (const [k, v] of Object.entries(m ?? {})) out[cellKeyMap(k)] = v;
     return out;
   };
-  const room: Room = { ...to, blocks: remap(from.blocks), plants: remap(from.plants), ...(from.floorCells ? { floorCells: remap(from.floorCells) } : {}) };
+  const room: Room = { ...to, blocks: remap(from.blocks), plants: remap(from.plants), ...(from.floorCells ? { floorCells: remap(from.floorCells) } : {}), ...(Array.isArray(from.drops) ? { drops: from.drops.map((d) => ({ ...d, ...map({ x: d.x, y: d.y }) })) } : {}) };
   // Fit check, in uid order (the older piece keeps its spot).
-  for (const it of items.filter((i) => i.roomId === id && i.onItemUid === null).sort((a, b) => a.uid - b.uid)) {
+  for (const it of wallAt ? [] : items.filter((i) => i.roomId === id && i.onItemUid === null).sort((a, b) => a.uid - b.uid)) {
     const t = getFurnitureType(it.typeId);
     const rest = items.filter((o) => o.uid !== it.uid && o.onItemUid !== it.uid);
     if (t.wall ? canPlace(room, rest, t, it.x, it.y, it.facing) : standsWell(room, items, it)) continue;
@@ -96,7 +98,7 @@ export function remapRoomContents(state: GameState, from: Room, to: Room, map: P
   let next: GameState = { ...state, items, rooms: state.rooms.map((r) => (r.id === id ? room : r)) };
   if (state.tavern.roomId === id) {
     const t = state.tavern;
-    const guests = t.guests.map((g) => ({ ...g, ...map({ x: g.x, y: g.y }), path: g.path.map((p) => map(p)), ...(g.barSpot ? { barSpot: { ...g.barSpot, ...cellOf(map, g.barSpot) } } : {}) }));
+    const guests = t.guests.map((g) => ({ ...g, ...map({ x: g.x, y: g.y }), path: (g.path ?? []).map((p) => map(p)), ...(g.barSpot ? { barSpot: { ...g.barSpot, ...cellOf(map, g.barSpot) } } : {}) }));
     const mess = t.mess.map((m) => ({ ...m, ...map({ x: m.x, y: m.y }), ...(m.seatIndex >= 1000 ? { seatIndex: spotIndexMap(map, m.seatIndex) } : {}) }));
     next = { ...next, tavern: { ...t, guests, mess } };
   }

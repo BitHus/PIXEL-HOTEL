@@ -41,7 +41,7 @@ it('raises only the hall flames as cheer grows and respects cutaways and reduced
     world.hearthCheer!(0, 5);
     expect(heights()).toEqual(steady);
     still.mockReturnValue(false);
-    world.cutaway(-1, 0, 1);
+    world.cutaway(0, -1, 1); // SAVE 92: the hearth is in the back wall
     expect(heights().slice(0, 3)).toEqual([0, 0, 0]);
   } finally { still.mockRestore(); }
 });

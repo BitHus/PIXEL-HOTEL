@@ -1,9 +1,9 @@
 // THE ROOM PANEL in 3D (the 2D ui/roomPanel + game/shopPanels room hooks): for the room you are in: level, size, appeal (tavern),
 // comfort stars (hotel), Upgrade with its price (asks first), the floor and wall swatches of your unlocked styles (free, shown at
 // once), Paint cells / Paint soil (build/paint3d.ts), and in the tavern and cellar the Rooms cards (open the tavern or the cellar,
-// build the cellar). Every change is one GameAPI call; the caller redraws the room that comes back. No rules here.
+// open the cellar). Every change is one GameAPI call; the caller redraws the room that comes back. No rules here.
 import { themeLine } from '../../ui/themeLine.ts';
-import { CELLAR_BUILD_COST, cellarCaskCap, innDoorSpots, pondCharmLine, roomScore, upgradeCost, type DoorRoom, type FurnitureItem, type GameAPI, type Room } from '@pixel-hotel/shared';
+import { getMaterialType, innDoorSpots, type MaterialId, pondCharmLine, restoreJobs, wornJobs, roomScore, upgradeCost, type DoorRoom, type FurnitureItem, type GameAPI, type Room } from '@pixel-hotel/shared';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
 import { ROOM_NAMES } from '../../ui/infoPanel.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -37,15 +37,6 @@ export interface Room3dHooks {
 export interface Room3d {
   /** Redraws the panel when it is open (a room opened, the wallet changed). */
   refresh(): Promise<void>;
-}
-
-/** The toast after building the cellar: where THIS tavern has the way down (stairs behind the bar, the brewhouse's side door, the back wall). */
-export function cellarBuiltLine(tavern: DoorRoom): string {
-  const door = innDoorSpots(tavern).find((d) => d.id === 'tavern_to_cellar');
-  if (door?.stairs) return 'Cellar built! The stairs down are behind the bar.';
-  if (door?.tight) return 'Cellar built! Its door is left of the bar.';
-  if (door?.side === 'west') return 'Cellar built! Its door is in the side wall of the brewhouse.';
-  return `Cellar built! Its door is in the back wall of the ${tavern.annexAbove ? 'kitchen' : 'tavern'}.`;
 }
 
 export function setupRoom3d(h: Room3dHooks): Room3d {
@@ -82,16 +73,6 @@ export function setupRoom3d(h: Room3dHooks): Room3d {
       panels.close();
       void h.openRoom(roomId);
     },
-    buildCellar: async () => {
-      const detail = `A cool room under the tavern. It comes with two big casks: mugs you leave in them ripen and sell for more. Room for ${cellarCaskCap(1)} casks at first.`;
-      if (!(await confirmBuy(h.ui, { name: 'The cellar', detail, price: CELLAR_BUILD_COST, yes: 'Build', gold: gems }))) return;
-      const room = await api.buildCellar();
-      if (!room) return toast('The cellar cannot be built yet.');
-      toast(cellarBuiltLine(h.room()));
-      panels.close();
-      await h.refresh();
-      await h.openRoom(room.id);
-    },
   });
 
   async function draw(): Promise<void> {
@@ -99,9 +80,24 @@ export function setupRoom3d(h: Room3dHooks): Room3d {
     const [p, tavern] = await Promise.all([api.getPlayer(), room.kind === 'shop' ? api.getTavern() : Promise.resolve(null)]);
     gems = p.wallet.gems;
     const stars = room.kind === 'hotel' ? roomScore(room, h.items()) : null;
-    panel.refresh(room, gems, p.unlockedStyles, tavern ? tavern.appeal : null, stars, { tavernId: p.shopRoomId, cellarId: p.cellarRoomId, playerLevel: p.level, cellarHidden: !stageOpen('cellar') }, room.kind === 'hotel' || room.kind === 'shop' ? themeLine(room, h.items()) : null);
+    panel.refresh(room, gems, p.unlockedStyles, tavern ? tavern.appeal : null, stars, { tavernId: p.shopRoomId, cellarId: p.cellarRoomId }, room.kind === 'hotel' || room.kind === 'shop' ? themeLine(room, h.items()) : null);
     // TW0: the world type chips (suite only), from the stored room (the drawn one may be older than the last tag change).
     const stored = (await api.getRoom(room.id)) ?? room;
+    // THE RUN-DOWN TAVERN: what is left to mend here, and what it takes (the spots themselves are in the room).
+    const worn = wornJobs(stored);
+    if (worn.length) {
+      const list = document.createElement('div');
+      list.className = 'catalog-sub worn-list';
+      const all = restoreJobs(stored.kind).length;
+      list.append(`To mend here (${all - worn.length} of ${all} done)`);
+      for (const j of worn) {
+        const row = document.createElement('div');
+        const have = (Object.entries(j.cost) as [MaterialId, number][]).map(([id, n]) => `${getMaterialType(id).name.toLowerCase()} ${Math.min(n, p.materials[id] ?? 0)}/${n}`);
+        row.textContent = have.length ? `${j.do}: ${have.join(', ')}` : j.do;
+        list.append(row);
+      }
+      (panel.el.querySelector('.panel-section') ?? panel.el).prepend(list);
+    }
     const picker = worldTypePicker(stored, { api, changed: () => void draw(), refused: () => toast('That room cannot carry a world type.') });
     if (picker) (panel.el.querySelector('.panel-section') ?? panel.el).append(picker);
     // FH-S: the hotel shape is picked here now (not in the start flow), only while the suite is empty at level 1.

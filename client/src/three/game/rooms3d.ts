@@ -158,7 +158,7 @@ export function setupRooms3d(h: Rooms3dHooks) {
     roomChanged: redrawRoom,
     setActive: h.setPlacing,
   });
-  // THE ROOM PANEL (game/room3d.ts): a Room tile in the one Menu (upgrade, styles, paint, the Rooms cards, build the cellar).
+  // THE ROOM PANEL (game/room3d.ts): a Room tile in the one Menu (upgrade, styles, paint, the Rooms cards).
   const roomPanel = setupRoom3d({
     api, ui, panels, toast,
     room: () => view.room,

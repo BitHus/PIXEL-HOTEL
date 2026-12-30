@@ -63,9 +63,9 @@ describe('styles', () => {
   it('the shop appeal follows the floor style that covers most cells', () => {
     let s = unlockStyle(rich(500), 'floor', 'wood_planks', 1)!;
     const shop = s.player.shopRoomId;
-    s = paintFloor(s, shop, { c: 0, r: 6 }, { c: 17, r: 10 }, 'wood_planks')!; // 18 x 5 of the 18 x 10 cells of the main floor (it starts 6 rows down, under the kitchen): half; the kitchen keeps its stone
+    s = paintFloor(s, shop, { c: 0, r: 8 }, { c: 24, r: 14 }, 'wood_planks')!; // 25 x 7 of the 25 x 14 cells of the hall (it starts 8 rows down, SAVE 92): half; the kitchen keeps its stone
     expect(dominantFloorStyle(s.rooms.find((r) => r.id === shop)!)).toBe('bare');
-    s = paintFloor(s, shop, { c: 0, r: 11 }, { c: 4, r: 11 }, 'wood_planks')!;
+    s = paintFloor(s, shop, { c: 0, r: 15 }, { c: 4, r: 15 }, 'wood_planks')!;
     expect(dominantFloorStyle(s.rooms.find((r) => r.id === shop)!)).toBe('wood_planks');
   });
 
@@ -104,15 +104,15 @@ describe('room upgrades (section 5)', () => {
     expect(upgradeCost(room1)).toBe(300);
     s = upgradeRoom(s, shopId, 1)!;
     const room2 = s.rooms.find((r) => r.id === shopId)!;
-    expect(room2).toMatchObject({ level: 2, w: 704, h: 576 }); // 22 x 12 cells of main floor + the kitchen annex (9 x 6 cells) above it
+    expect(room2).toMatchObject({ level: 2, w: 928, h: 768 }); // SAVE 92: 29 x 16 cells of hall + the kitchen's 8 rows above it
     expect(s.player.wallet.gems).toBe(1800);
-    expect(doorRect(room2).x).toBe(704 / 2 - 32);
-    expect(doorRect(room2).y).toBe(576);
+    expect(doorRect(room2).x).toBe(15 * 32 - 32);
+    expect(doorRect(room2).y).toBe(768);
     // KITCHEN-ABOVE (19 Nov): the annex sits on top and keeps its height, so EVERYTHING keeps its place (the annex grows to the right, the main floor right and down).
     expect(s.items.filter((i) => i.roomId === shopId)).toEqual(before);
     expect(upgradeCost(room2)).toBe(800);
     s = upgradeRoom(s, shopId, 2)!;
-    expect(s.rooms.find((r) => r.id === shopId)).toMatchObject({ level: 3, w: 832, h: 640 });
+    expect(s.rooms.find((r) => r.id === shopId)).toMatchObject({ level: 3, w: 1056, h: 832 });
     expect(s.player.wallet.gems).toBe(1000);
     expect(upgradeRoom(s, shopId, 3)).toBeNull();
     expect(ledgerGems(s)).toBe(s.player.wallet.gems);
@@ -151,7 +151,7 @@ describe('the bar (MODULAR BAR, 19 Nov)', () => {
   it('pieces can be picked up and bought cheaply, but the tavern always keeps its last piece; the old counter is never sold', () => {
     let s = rich(5000);
     const pieces = () => s.items.filter((i) => i.typeId === 'bar' && i.roomId === s.player.shopRoomId);
-    expect(pieces()).toHaveLength(6);
+    expect(pieces()).toHaveLength(4);
     expect(canPickUp(legacyStart().items.find((i) => i.typeId === 'counter')!)).toBe(false);
     expect(buyCatalog(s, 'counter', 1)).toBeNull();
     expect(buyCatalog(s, 'bar', 1)).not.toBeNull();

@@ -10,6 +10,8 @@
 import roomShapeData from '../data/roomShapes.json';
 import {
   BUILD_CELL,
+  CELLAR_LOAM_CELLS,
+  CELLAR_LOAM_FRONT,
   DOOR_WIDTH,
   DOOR_ZONE_H,
   DOOR_ZONE_W,
@@ -89,13 +91,17 @@ export interface Room {
    * yet (the 'Move the stairs / Keep the side door' card; tavernLayout.ts). Only an apart tavern reads it.
    * TAVERN 22 DEC (owner: "the cellar door on the wall left of the bar, and that whole left part can go"): 3 = no brewhouse wing: the hall's
    * back wall runs on to the west corner with the cellar door in it, left of the bar, and the brewing barrels stand in the cask corner beside
-   * it (roomShapes.json apartNook, innDoors.json shopApartV3). Every new tavern is 3; an older one only after the player's yes.
+   * it (roomShapes.json apartNook, innDoors.json shopApartV3). Every tavern made from 22 to 30 Dec is 3; an older one only after the player's yes.
+   * THE BIG TAVERN (SAVE 92, owner 30 Dec: his drawing groter-taverne-2): 4 = every new tavern: the hearth on the back wall, then the cask, the
+   * bar, the open kitchen and the cellar door right of it (roomShapes.json apartHall, innDoors.json shopApartV4).
    */
-  planV?: 1 | 2 | 3;
+  planV?: 1 | 2 | 3 | 4;
   /** TILE BY TILE (SAVE 77, roomPlan.ts): the player's own floor plan. Absent = the fixed shape of its level. */
   plan?: RoomPlan;
   /** ROOM DROPS (SAVE 46): items lying on the floor (roomDrops.ts). Absent = none (rooms made since 46 may leave it out). */
   drops?: RoomDrop[];
+  /** THE RUN-DOWN TAVERN (SAVE 92, restore.ts): the worn spots still to mend in this room. Absent = whole (every room from before). */
+  worn?: string[];
   /** WORLD TYPE TAG (R5-1, TW0; worldType.ts): one type for a visitable room ('trade', ...). Absent = none (optional: no SAVE bump). */
   worldType?: WorldType;
 }
@@ -130,6 +136,9 @@ export interface RoomShape {
   apartNook?: ApartData[];
   /** planV 3: the start spots that differ from apartStart. */
   apartNookStart?: Record<string, Point>;
+  /** THE BIG TAVERN (planV 4): the same per level, with the hearth on the back wall, and its start spots. */
+  apartHall?: ApartData[];
+  apartHallStart?: Record<string, Point>;
   /** KITCHEN APART: where a new apart tavern's pieces stand (px anchors, absolute; same keys as shopStart plus serving_hatch). */
   apartStart?: Record<string, Point>;
 }
@@ -144,12 +153,16 @@ export interface ApartData {
   pass: Rect;
   /** How many hall rows under the open row are staff only (the strip behind the bar). */
   staffRows: number;
+  /** planV 4: the middle of the hearth on the hall's back wall (cells from the west). Absent = the hearth in the west wall by the front door. */
+  hearth?: number;
 }
 
 /** KITCHEN APART: the back rooms of a tavern in world px. */
 export interface ApartRooms {
-  /** planV 3: the brewhouse is a corner of the hall (its rectangle lies on the hall's floor), not a room of its own. */
+  /** planV 3 and 4: the brewhouse is a corner of the hall (its rectangle lies on the hall's floor), not a room of its own. */
   nook: boolean;
+  /** planV 4: the middle of the hearth on the back wall (px), else null (the west wall). */
+  hearthX: number | null;
   brewhouse: Rect;
   kitchen: Rect;
   gates: Rect[];
@@ -175,9 +188,9 @@ export function shapesFor(kind: RoomKind): RoomShape[] {
   return ROOM_SHAPES.filter((s) => s.kind === kind || (s.kind === 'both' && kind !== 'cellar'));
 }
 
-/** The plain rectangle every room had before step 7b. */
+/** The shape of a new room (a shop: THE BIG TAVERN, SAVE 92; before that 'square_shop'). A saved room always names its own shape. */
 export function defaultShape(kind: RoomKind): string {
-  return kind === 'hotel' ? 'square' : kind === 'shop' ? 'square_shop' : kind === 'cellar' ? 'cellar_room' : kind;
+  return kind === 'hotel' ? 'square' : kind === 'shop' ? 'tavern_hall' : kind === 'cellar' ? 'cellar_room' : kind;
 }
 
 function shapeLevel(shape: string, level: RoomLevel): ShapeLevel {
@@ -219,11 +232,11 @@ export function roomAnnex(room: Room | undefined): Rect | null {
 
 /** KITCHEN APART: the back rooms of a shape level in px, or null for a shape without `apart` data. Pure. */
 export function apartRoomsOf(shape: string, level: RoomLevel, planV?: Room['planV']): ApartRooms | null {
-  const nook = planV === 3;
-  const key = `${shape}:${level}:${nook}`;
+  const kind = planV === 4 ? 'apartHall' : planV === 3 ? 'apartNook' : 'apart';
+  const key = `${shape}:${level}:${kind}`;
   const hit = APART_CACHE.get(key);
   if (hit !== undefined) return hit;
-  const out = apartRoomsRaw(shape, level, nook);
+  const out = apartRoomsRaw(shape, level, kind);
   APART_CACHE.set(key, out);
   return out;
 }
@@ -231,10 +244,11 @@ export function apartRoomsOf(shape: string, level: RoomLevel, planV?: Room['plan
 /** apartRoomsOf per shape and level (the data never changes while the game runs; the floor rules ask for it per cell). */
 const APART_CACHE = new Map<string, ApartRooms | null>();
 
-function apartRoomsRaw(shape: string, level: RoomLevel, nook: boolean): ApartRooms | null {
+function apartRoomsRaw(shape: string, level: RoomLevel, kind: 'apart' | 'apartNook' | 'apartHall'): ApartRooms | null {
   const s = getRoomShape(shape);
-  const d = (nook ? s.apartNook : s.apart)?.[level - 1];
+  const d = s[kind]?.[level - 1];
   if (!d) return null;
+  const nook = kind !== 'apart';
   const px = (r: Rect): Rect => ({ x: r.x * BUILD_CELL, y: r.y * BUILD_CELL, w: r.w * BUILD_CELL, h: r.h * BUILD_CELL });
   const rooms = nook ? [d.kitchen] : [d.brewhouse, d.kitchen];
   const all = [...rooms, ...d.gates, d.pass];
@@ -242,6 +256,7 @@ function apartRoomsRaw(shape: string, level: RoomLevel, nook: boolean): ApartRoo
   const hallW = Math.max(...shapeLevel(shape, level).rects.map((r) => r.x + r.w), ...all.map((r) => r.x + r.w));
   return {
     nook,
+    hearthX: d.hearth === undefined ? null : d.hearth * BUILD_CELL,
     brewhouse: px(d.brewhouse),
     kitchen: px(d.kitchen),
     floor: rooms.map((r) => px({ ...r, h: shiftCells - r.y })),
@@ -263,9 +278,52 @@ export function shapeHasApart(shape: string): boolean {
   return (getRoomShape(shape).apart?.length ?? 0) > 0;
 }
 
+/** The plan version a new tavern on this shape gets. */
+export function newPlanV(shape: string): 3 | 4 {
+  return getRoomShape(shape).apartHall ? 4 : 3;
+}
+
+/** The hall of the tavern's own shape ('square_shop' before SAVE 92, 'tavern_hall' since): the dressed starter hall. */
+export function isTavernHall(room: Pick<Room, 'kind' | 'shape'>): boolean {
+  return room.kind === 'shop' && (room.shape === 'square_shop' || room.shape === 'tavern_hall');
+}
+
+/** Where the hall's built-in hearth stands on its wall line (px): in the west wall by the front door, or on the back wall (planV 4). */
+export function hallHearthSpot(room: Room): { side: 'left' | 'back'; x: number; y: number } {
+  const back = roomApart(room);
+  if (back && back.hearthX !== null) return { side: 'back', x: back.hearthX, y: back.shift };
+  return { side: 'left', x: 0, y: doorY(room) - 2.6 * BUILD_CELL };
+}
+
+/** OWNER 30 DEC: the hearth of the big tavern stands this far out of its wall (cells), on a real chimney breast. A hearth in the west wall (older taverns) stays flush: things stand before it. */
+export const HEARTH_OUT = 0.6;
+
+/** The floor under that chimney breast: three cells of the row along the back wall. Nobody walks or builds there. Null = the hearth is flush. */
+export function hearthBreast(room: Room): Rect | null {
+  const s = room.kind === 'shop' ? hallHearthSpot(room) : null;
+  if (s?.side !== 'back') return null;
+  const first = Math.floor(s.x / BUILD_CELL - 1.1);
+  return { x: first * BUILD_CELL, y: s.y, w: 3 * BUILD_CELL, h: BUILD_CELL };
+}
+
+/**
+ * OWNER 30 DEC (his drawing groter-kelder): what the vault of a cellar with planV 4 is built with, in px: the big stone stair along the left wall and the
+ * two great pillars under the beam. Part of the house: nobody walks through, builds or stands there. Empty for every other room.
+ */
+export function vaultBlockers(room: Pick<Room, 'kind' | 'planV'>): Rect[] {
+  if (room.kind !== 'cellar' || room.planV !== 4) return [];
+  return VAULT_CELLS.map(([c, r, w, h]) => ({ x: c * BUILD_CELL, y: r * BUILD_CELL, w: w * BUILD_CELL, h: h * BUILD_CELL }));
+}
+/** [column, row, columns, rows]: the stair, the left and the right pillar. */
+const VAULT_CELLS = [[0, 0, 3, 7], [5, 3, 1, 1], [12, 3, 1, 1]] as const;
+
+/** The mushroom bed of this cellar: along the left wall, or (planV 4: the stair stands there) along the front. */
+export const loamOf = (room: Pick<Room, 'level' | 'planV'>): readonly (readonly [number, number])[] => (room.planV === 4 ? CELLAR_LOAM_FRONT : CELLAR_LOAM_CELLS)[room.level - 1] ?? [];
+
 /** Where a new tavern's start pieces stand: the shape's apartStart for an apart tavern, else its shopStart (px anchors), or undefined. */
 export function startSpotsOf(room: Pick<Room, 'shape'> & { backRooms?: 'apart'; planV?: Room['planV'] }): Record<string, Point> | undefined {
   const s = getRoomShape(room.shape);
+  if (room.backRooms === 'apart' && room.planV === 4 && s.apartHallStart) return s.apartHallStart;
   if (room.backRooms === 'apart' && room.planV === 3 && s.apartStart) return { ...s.apartStart, ...s.apartNookStart };
   return room.backRooms === 'apart' ? (s.apartStart ?? s.shopStart) : s.shopStart;
 }
@@ -297,12 +355,13 @@ export function boundsOf(rects: readonly Rect[]): Rect {
 /** A new room of the given kind, level and shape, with the bare styles (the farm: grass and hedge). */
 export function createRoom(id: number, kind: RoomKind, level: RoomLevel, ownerId: number, shape = defaultShape(kind)): Room {
   const above = kind === 'shop';
-  // KITCHEN APART (SAVE 56): a new tavern on a shape with back-room data gets the kitchen room and (planV 3) the cask corner beside the cellar door.
+  // KITCHEN APART (SAVE 56): a new tavern on a shape with back-room data gets the kitchen room and the newest plan (newPlanV).
   const apart = above && shapeHasApart(shape);
-  const b = boundsOf(levelRects(shape, level, kind, above, apart, 3));
+  const planV = newPlanV(shape);
+  const b = boundsOf(levelRects(shape, level, kind, above, apart, planV));
   return {
     ...(above ? { annexAbove: true } : {}),
-    ...(apart ? { backRooms: 'apart' as const, planV: 3 as const } : {}),
+    ...(apart ? { backRooms: 'apart' as const, planV } : {}),
     id,
     kind,
     level,

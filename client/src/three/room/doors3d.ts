@@ -53,12 +53,21 @@ export function buildDoors(room: Room): THREE.Group {
       if (shellOn()) sideFrame(g, w, d.id.includes('cellar'), d.id.includes('suite'));
     } else g.position.set((d.spot.x + d.spot.w / 2) / U, 0, d.spot.y / U + WALL_FACE);
     g.userData.doorId = d.id;
+    if (shellOn() && room.kind === 'cellar' && room.planV === 4) {
+      // The big stair is drawn by the vault itself (shell/bigVault.ts): here only where a tap means "up".
+      const hit = new THREE.Mesh(new THREE.BoxGeometry(2.7, 1.5, 6).translate(-0.15, 0.75, -3), new THREE.MeshBasicMaterial());
+      hit.material.visible = false;
+      g.userData.onFloor = true; // never hidden with a wall
+      g.add(hit);
+      group.add(g);
+      continue;
+    }
     // CELLAR 13 DEC (plan A5): the cellar stair door (both sides) is a low stone arch with an iron-banded door and a hanging key.
     if (shellOn() && d.id.includes('cellar')) {
       if (d.stairs) {
         g.userData.stairs = true; // pickDoorId: its foot slab is floor
         stairsArch(g, w);
-      } else if (d.tight) cellarWallDoor(g, w);
+      } else if (d.tight) cellarWallDoor(g, w, lanternSides(room, d.spot));
       else cellarDoor(g, w);
       done(g);
       group.add(g);
@@ -301,7 +310,7 @@ const SLIT = tone('#e8d3a6');
  * behind it), under it planks on two long strap hinges and a ring; an iron lantern on each side, two worn steps at its foot. Nothing leaves
  * the wall by over 0.35 and the door's width is the doorway's. The lit glass is cellarLanterns (the wall's own batch: no draw call).
  */
-export function cellarWallDoor(g: THREE.Group, w: number): void {
+export function cellarWallDoor(g: THREE.Group, w: number, sides: readonly number[] = [-1, 1]): void {
   const [a, H] = [w / 2 - 0.3, 1.2];
   const arc = doorArc(a, H);
   stoneJambs(g, a, H, { t: 0.25, d: 0.21 });
@@ -332,7 +341,7 @@ export function cellarWallDoor(g: THREE.Group, w: number): void {
   for (const y of [0.2, 0.52]) strap(g, -a, y, 1, 2 * a - 0.14, { studs: 4 });
   ringPull(g, a - 0.13, 0.8, 0.08, 'gold', 0.065);
   // The lanterns' iron: a plate, an arm, a cap and a base (their glass: cellarLanterns).
-  for (const s of [-1, 1]) {
+  for (const s of sides) {
     const x = s * CELLAR_LANTERN.x;
     box(g, 0.12, 0.2, 0.03, IRON, x, 1.62, 0.02, 0);
     box(g, 0.04, 0.04, CELLAR_LANTERN.out + 0.02, IRON, x, 1.74, CELLAR_LANTERN.out / 2, 0);
@@ -348,9 +357,12 @@ const CASK = [tone('#a98259', GRAIN), tone('#b99269', GRAIN), tone('#94704b', GR
 /** TAVERN 22 DEC: the lanterns beside the planV 3 cellar door: from the doorway's middle, up, out of the wall face (units). */
 export const CELLAR_LANTERN = { x: 1.0, y: 1.42, out: 0.22 };
 
+/** The sides of the cellar door with a lantern: in the big tavern (planV 4) the door stands in the corner, its right one would hang in the east wall. */
+export const lanternSides = (room: Pick<Room, 'w'>, spot: InnDoorSpot['spot']): readonly number[] => ((spot.x + spot.w / 2) / U + CELLAR_LANTERN.x < room.w / U - 0.2 ? [-1, 1] : [-1]);
+
 /** Their lit glass, in the back wall's own glass batch. */
-export function cellarLanterns(wall: THREE.Object3D, spot: InnDoorSpot['spot'], glass: THREE.Material): void {
-  for (const s of [-1, 1]) box(wall, 0.15, 0.23, 0.15, glass, (spot.x + spot.w / 2) / U + s * CELLAR_LANTERN.x, CELLAR_LANTERN.y, spot.y / U + WALL_FACE + CELLAR_LANTERN.out, 0).castShadow = false;
+export function cellarLanterns(wall: THREE.Object3D, room: Pick<Room, 'w'>, spot: InnDoorSpot['spot'], glass: THREE.Material): void {
+  for (const s of lanternSides(room, spot)) box(wall, 0.15, 0.23, 0.15, glass, (spot.x + spot.w / 2) / U + s * CELLAR_LANTERN.x, CELLAR_LANTERN.y, spot.y / U + WALL_FACE + CELLAR_LANTERN.out, 0).castShadow = false;
 }
 
 /**

@@ -118,5 +118,5 @@ describe('T13C-1 the room shell gives way to wall items', { timeout: 30_000 }, (
     expect(moved).toBeGreaterThan(0);
     view.setItems([]);
     expect(planOf(view).cellar).toEqual(bare);
-  });
+  }, 90_000); // SAVE 92: a wider wall, so a third more buildings; the pc may be busy
 });

@@ -79,7 +79,6 @@ if (only.includes('beach')) for (const summer of [false, true]) {
 }
 if (only.includes('cellar')) {
   const page = await open();
-  await page.evaluate(async () => { await window.__ph3d.api.buildCellar(); });
   await page.reload();
   await page.waitForFunction(() => window.__ph3d?.view.room.kind === 'shop', null, { timeout: 90000 });
   await page.waitForTimeout(3000);

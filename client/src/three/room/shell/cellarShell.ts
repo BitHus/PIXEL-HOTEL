@@ -11,7 +11,7 @@ import { BEAM, BOARD, IRON, STONE, STONE_DARK, STONE_LIT } from './tones.ts';
 import { archTop, cord, disc, lump, slab, wallFrame, YieldBatch } from './shellKit.ts';
 
 export type CellarWall = 'north' | 'west' | 'east' | 'south';
-export type BayUse = 'cask' | 'niche' | 'rack' | 'plain';
+export type BayUse = 'cask' | 'niche' | 'rack' | 'alcove' | 'plain';
 
 /** A bay between two ribs: wall, its span along the wall (world x for north / south, world z for west / east) and what it holds. */
 export interface CellarBay {
@@ -46,6 +46,10 @@ const CASK_BAY = CASK_D + 0.1;
 const BAY_MIN = 1.0;
 /** The bay length the ribs aim for (units). */
 const BAY_AIM = 2.9;
+
+/** SAVE 92: the side walls of the 16 x 12 cellar: a narrow bay by the back corner, then three of 3 cells whose middle is a cell line, so two casks stand under each arch. */
+const SIDE_RIBS = [RIB_W / 2, 2.5, 5.5, 8.5, 12 - RIB_W / 2] as const;
+const BIG = 12;
 
 /** The free stretches of a wall [a, b] (along-wall), with the gaps of `doors` (each [a, b]) cut out and kept clear by DOOR_GAP. */
 function stretches(len: number, doors: readonly [number, number][]): { a: number; b: number; aCorner: boolean; bCorner: boolean }[] {
@@ -102,6 +106,11 @@ export function cellarLayout(
         else if (s.bCorner && b - half >= s.a - 1e-9) ribs.push({ wall, at: b });
         continue;
       }
+      if (len === BIG && s.aCorner && s.bCorner && (wall === 'west' || wall === 'east')) {
+        for (const at of SIDE_RIBS) ribs.push({ wall, at });
+        for (let i = 1; i < SIDE_RIBS.length; i++) bays.push({ wall, a: SIDE_RIBS[i - 1]!, b: SIDE_RIBS[i]!, use: 'plain' });
+        continue;
+      }
       const n = Math.max(1, Math.round((b - a) / BAY_AIM));
       for (let i = 0; i <= n; i++) ribs.push({ wall, at: a + ((b - a) * i) / n });
       // The south wall is the front (cut away most of the time): ribs only, no props.
@@ -132,22 +141,25 @@ export function cellarLayout(
   if (rack) rack.use = 'rack';
   // Candle niches: west and east in turn, so no side of the bigger cellar lies in the dark.
   let niches = (rack ? 1 : 0);
-  const want = level >= 2 ? 6 : 5;
+  const want = level >= 2 && h < BIG ? 6 : 5;
   const side = (s: CellarWall): CellarBay[] => westEast.filter((x) => x.wall === s && x.use === 'plain');
   const inTurn = side('east').flatMap((x, i) => [x, side('west')[i]]).concat(side('west').slice(side('east').length)).filter((x) => x !== undefined);
-  for (const x of inTurn) {
+  // SAVE 92: in the big cellar the candles keep to the narrow bays and the wall over the loam bed; the wide arches stay open for casks.
+  const order = h < BIG ? inTurn : [...side('west').filter((x) => x.b < 9), ...side('east').filter((x) => x.b < 3), ...inTurn];
+  for (const x of order) {
     if (niches >= want) break;
     if (x.use === 'plain') {
       x.use = 'niche';
       niches++;
     }
   }
+  if (h >= BIG) for (const x of bays) if (x.use === 'plain' && x.wall !== 'south' && inner(x) >= 2) x.use = 'alcove';
   // The lantern hangs on the rib just east of the stair door.
   const lantern = door ? (ribs.filter((r) => r.wall === 'north' && r.at > door[1]).sort((p, q) => p.at - q.at)[0]?.at ?? null) : null;
   // The cobwebs in the two north corners (static, high): none where a wall item hangs in that corner.
   const cornerFree = (c0: number, c1: number): boolean => !(items.north ?? []).some(([a, b]) => a < c1 && b > c0);
   const inside = (list: number[], len: number): number[] => list.filter((at) => at > 0.5 && at < len - 0.5);
-  return { ribs, bays, lantern, bands: { x: inside(opposite, w), z: inside(ribLine(h, []), h) }, webs: [cornerFree(0, WEB_REACH), cornerFree(w - WEB_REACH, w)] };
+  return { ribs, bays, lantern, bands: { x: inside(opposite, w), z: inside(h === BIG ? [...SIDE_RIBS] : ribLine(h, []), h) }, webs: [cornerFree(0, WEB_REACH), cornerFree(w - WEB_REACH, w)] };
 }
 
 /** Where the pillars of a wall with these doors stand (no wall items). */
@@ -239,7 +251,8 @@ export function buildCellarShell(w: number, h: number, lay: CellarLayout, p: Cel
       const pud = cyl(p.stat, 0.2, 0.2, 0.006, 'outline', x, 0.002, z, 10);
       pud.scale.set(1.3, 1, 0.8);
       pud.castShadow = false;
-    } else if (b.use === 'niche' || b.use === 'rack') {
+    } else if (b.use === 'alcove') alcove(f, mid, (b.b - b.a - RIB_W) / 2);
+    else if (b.use === 'niche' || b.use === 'rack') {
       niche(yields.chunk(f, b.wall), tips.chunk(f, b.wall), mid);
       const [x, z] = toWorld(b.wall, (b.a + b.b) / 2, 0.55);
       poolSpots.push([x, z, 1.1, 0.08]);
@@ -323,7 +336,7 @@ export function buildCellarShell(w: number, h: number, lay: CellarLayout, p: Cel
     p.stat.add(m);
   };
   const course = (len: number, put: (at: number, size: number, k: number) => void): void => {
-    const n = Math.round(len / 0.72);
+    const n = Math.round(len / 0.85);
     for (let i = 0; i < n; i++) put(((i + 0.5) * len) / n, len / n - 0.03, i);
   };
   for (const x of lay.bands.x) course(h, (at, size, k) => flat(x, at, 0.34, size, 0.007, k));
@@ -409,7 +422,7 @@ function rib(f: THREE.Group, x: number): void {
 /** Where the wall's coping begins (world.ts WALL_H less the coping). */
 const WALL_TOP = 2.18;
 
-/** C1 the arch from capital to capital: seven wedge stones on an ellipse and a proud keystone; the wall inside it lies in its shade. */
+/** C1 the arch from capital to capital: six wedge stones on an ellipse and a proud keystone; the wall inside it lies in its shade. */
 function arch(f: THREE.Group, a: number, b: number): void {
   const x0 = Math.min(a, b) + RIB_W / 2 - 0.06;
   const x1 = Math.max(a, b) - RIB_W / 2 + 0.06;
@@ -417,7 +430,7 @@ function arch(f: THREE.Group, a: number, b: number): void {
   const half = (x1 - x0) / 2;
   const y0 = 1.54;
   const rise = Math.min(0.5, half * 0.6);
-  const N = 7;
+  const N = 6;
   const pt = (t: number, out: number): [number, number] => [cx - (half + out) * Math.cos(t), y0 + (rise + out) * Math.sin(t)];
   for (let i = 0; i < N; i++) {
     const [ax, ay] = pt((Math.PI * i) / N, 0);
@@ -440,10 +453,17 @@ function cask(c: THREE.Group, f: THREE.Group, x: number): void {
   slab(f, CASK_D * 0.95, 0.08, 0.26, BEAM, x, 0, 0.13);
   // T14-5 (artist 17 Dec): the flat head with upright boards and a cross bar under the bay's arch read as a SECOND DOOR. It is a barrel
   // now: a hooped belly comes out of the wall, an iron chime ring rims the head, the head boards run across, no bar; a fat tap.
-  disc(c, R, 0.16, BEAM, x, cy, 0.08, 20);
-  for (const z of [0.04, 0.12]) disc(c, R + 0.025, 0.035, IRON, x, cy, z, 20);
+  // The belly and its hoops are open rings (SAVE 92): the wall and the head close them, their end faces were never seen.
+  const ring = (r: number, d: number, m: THREE.Material, z: number): void => {
+    const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d, 20, 1, true).rotateX(Math.PI / 2), m);
+    o.position.set(x, cy, z);
+    o.castShadow = o.receiveShadow = true;
+    c.add(o);
+  };
+  ring(R, 0.16, BEAM, 0.08);
+  for (const z of [0.04, 0.12]) ring(R + 0.025, 0.035, IRON, z);
   disc(c, R - 0.06, 0.04, BOARD, x, cy, 0.17, 20);
-  const chime = new THREE.Mesh(new THREE.TorusGeometry(R - 0.04, 0.045, 4, 18), IRON);
+  const chime = new THREE.Mesh(new THREE.TorusGeometry(R - 0.04, 0.055, 3, 18), IRON);
   chime.position.set(x, cy, 0.19);
   c.add(chime);
   // Head boards: dark seams across the head, their length the chord at that height.
@@ -457,6 +477,29 @@ function cask(c: THREE.Group, f: THREE.Group, x: number): void {
   spout.rotation.x = Math.PI / 2;
   spout.position.set(x + 0.28, 0.43, 0.245);
   slab(c, 0.035, 0.16, 0.035, 'steel', x + 0.28, 0.45, 0.265);
+}
+
+/** SAVE 92 AN OPEN ARCH: the wall lies back in shadow between two pillars, a pale sill along the floor. Casks go in front of it (shared cellarCaskBeds). */
+const HOLLOW = [new THREE.MeshStandardMaterial({ color: '#55535a', roughness: 1 }), new THREE.MeshStandardMaterial({ color: '#605e65', roughness: 1 })] as const;
+function alcove(f: THREE.Group, x: number, half: number): void {
+  const rise = Math.min(0.5, half * 0.6);
+  // Courses of big dark stones; those under the arch get shorter.
+  const H = 0.47;
+  for (let k = 0; k < 4; k++) {
+    const y = k * H;
+    const over = Math.max(0, y + H - 1.42) / rise;
+    const hw = half * Math.sqrt(Math.max(0, 1 - over * over));
+    if (hw < 0.2) break;
+    const n = k % 2 ? 2 : 3;
+    for (let i = 0; i < n; i++) {
+      const w = (2 * hw) / n;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.02, H - 0.02), HOLLOW[(i + k) % 2]!); // flat: only its face is ever seen
+      m.position.set(x - hw + w * (i + 0.5), y + H / 2, 0.016);
+      m.receiveShadow = true;
+      f.add(m);
+    }
+  }
+  slab(f, half * 2, 0.07, 0.12, RIB_EDGE, x, 0, 0.06).castShadow = false;
 }
 
 /** C3 a candle niche: a dark arched recess in a stone frame, a sill, a fat candle with wax runs, a lime streak below. */
@@ -514,7 +557,7 @@ function rack(c: THREE.Group, x: number, wdt: number): void {
 }
 
 /** C5 a cobweb in a top corner: threads fanning from the corner and two sagging cross threads (x = the corner, s = into the wall's length). */
-function web(f: THREE.Group, x: number, s: number): void {
+export function web(f: THREE.Group, x: number, s: number): void {
   const top = 2.24;
   for (const [len, ang] of [[0.42, -0.25], [0.5, -0.75], [0.42, -1.25]] as const) {
     const m = slab(f, len, 0.012, 0.01, 'silver', 0, 0, 0.05);

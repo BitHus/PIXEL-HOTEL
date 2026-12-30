@@ -23,7 +23,7 @@ import { mergeGains,
   type StyleKind, type WorldType, type ShowcaseView, type FishSize, type Rng, type NewPlayerChoice, type ServeResult, type SplicePreview,
   type Avatar, type AvatarLook, type BagTab, type SlotLayout, type SlotRef, type HandSlot, type Equipped, type ChatLine, type FurnitureItem,
   type GameAPI, type GameState, type Inventory, type ItemsResult, type NavGrid, type PlaceAt, type PlacedPlace, type PlacingSession, type SnapMode,
-  parkRoom, type Player, type Point, type Rect, type Room, type RoomState, type SitResult,
+  parkRoom, type Player, type Point, type Rect, type RestoreJob, type Room, type RoomState, type SitResult,
   type RatsRound,
 } from '@pixel-hotel/shared';
 import type { CarnivalGameId, CarnivalPlay, CarnivalView } from '@pixel-hotel/shared';
@@ -405,7 +405,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async useToyBlock(c: number, r: number): Promise<ToyResult> { return blocksFarmApi.useToyBlock(this, c, r); }
   async buyBlocks(blockId: string, qty: number): Promise<GainList | null> { return blocksFarmApi.buyBlocks(this, blockId, qty); }
   async upgradeRoom(roomId: number): Promise<Room | null> { return roomsApi.upgradeRoom(this, roomId); }
-  async buildCellar(): Promise<Room | null> { return roomsApi.buildCellar(this); }
+  async restoreSpot(id: string): Promise<{ room: Room; job: RestoreJob; last: boolean } | null> { return roomsApi.restoreSpot(this, id); }
   async getRoom(roomId: number): Promise<Room | null> { return roomsApi.getRoom(this, roomId); }
   async currentHint(): Promise<string | null> { return progressApi.currentHint(this); }
   async ensureTutorialCookSupplies(): Promise<boolean> { return progressApi.ensureTutorialCookSupplies(this); }

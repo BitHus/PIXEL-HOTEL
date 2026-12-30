@@ -54,7 +54,7 @@ import { barExtensionsConnected, canRemoveBarPiece, isBarPiece } from './barExte
 import { fixedBlockers } from './farmLayout.ts';
 import { buildNavGrid, cellAt, isCellFree, nearestFreeCell, reachableCells } from './nav.ts';
 import { innDoorSpotRects, innDoorwayRects } from './innDoors.ts';
-import { blockRects, cellOf, cellRectOf, doorX, doorY, doorZoneRect, rectInsideFloor, rectsOverlap, wallBands, type Room } from './room.ts';
+import { blockRects, cellOf, cellRectOf, doorX, doorY, doorZoneRect, hearthBreast, rectInsideFloor, rectsOverlap, wallBands, type Room } from './room.ts';
 import { normRot, softFoot } from './placeFreeRule.ts';
 import { overWindow, runOf, wallRuns, wallSpanOf, type WallSide } from './wallFaces.ts';
 import { FISH_TROPHY_TYPES } from './fishTrophyTypes.ts';
@@ -344,6 +344,9 @@ export function canPlace(
     if (!wallBands(room).some((b) => wr.x >= b.x && wr.x + wr.w <= b.x + b.w && wr.y >= b.y && wr.y + wr.h <= b.y + b.h)) return false;
     // An Inn door (step MB-2): no wall item over the doorway.
     if (innDoorwayRects(room, true).some((d) => rectsOverlap(wr, d))) return false;
+    // SAVE 92: nor on the chimney breast of the big tavern.
+    const breast = hearthBreast(room);
+    if (breast && rectsOverlap(wr, { x: breast.x, y: breast.y - 2 * BUILD_CELL, w: breast.w, h: 2 * BUILD_CELL })) return false;
     // FP1: only pieces on a back wall count here (side and front walls: freePlace.ts). The window rule on back walls is behind WALL_WINDOWS_FREE_BACK.
     if (WALL_WINDOWS_FREE_BACK && !type.overWindow) {
       const runs = wallRuns(room);

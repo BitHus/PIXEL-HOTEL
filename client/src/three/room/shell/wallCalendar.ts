@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { BUILD_CELL, roomApart, startSpotsOf, wallPieces, type PaletteName, type Room } from '@pixel-hotel/shared';
 import { backBarBays } from './backBar.ts';
+import { hearthPlace } from './hallHearth.ts';
 import { bannerSpots, type BannerSpot } from './hallBanners.ts';
 import { overlaps, slab, wallFrame, type YieldBatch, type YieldBox } from './shellKit.ts';
 import { wallThings } from './wallClutter.ts';
@@ -19,7 +20,8 @@ export function calendarSpot(room: Room): BannerSpot | null {
   const back = roomApart(room);
   if (!back) return null;
   const z = back.shift / BUILD_CELL;
-  const taken = [...wallThings(room).filter((t) => Math.abs(t.z - z) < 0.05), ...backBarBays(room).map((b) => ({ x: b.x, half: b.wide ? 1 : 0.5 }))];
+  const hearth = hearthPlace(room);
+  const taken = [...wallThings(room).filter((t) => Math.abs(t.z - z) < 0.05), ...backBarBays(room).map((b) => ({ x: b.x, half: b.wide ? 1 : 0.5 })), ...(hearth.nz ? [{ x: hearth.x, half: 1.15 }] : [])];
   // Never a piece that starts with a frame post and its brace (n % 3 = 0).
   const free = wallPieces(room).filter((q) => q.side === 'back' && q.r === z && !q.window && q.n % 3 !== 0 && taken.every((t) => Math.abs(t.x - (q.c + 0.5)) >= t.half + HALF));
   // The one nearest to the open end of the bar, not a corner behind the brewing barrel.

@@ -259,6 +259,11 @@ export class RoomView3d {
     this.onWorldRebuilt?.();
   }
 
+  /** The same room with one worn spot less (restore3d.ts): the building again, the furniture as it stands. */
+  mended(room: Room): void {
+    this.setRoom(room, this.items);
+  }
+
   /** Swaps in another room (or the same room after an upgrade or new style): the building is rebuilt, the items follow. */
   setRoom(room: Room, items: readonly FurnitureItem[]): void {
     const sameRoom = room.id === this.room.id;
@@ -601,6 +606,7 @@ export class RoomView3d {
    * while the avatar works behind the bar or in the kitchen (fadeKept).
    */
   fadeBlockers(avatar: { x: number; z: number }, g: { x: number; z: number }, nowMs: number): void {
+    this.world.seeThrough?.(avatar, g);
     const last = this.fadeLast;
     if (!this.fadePending && !fadeScanDue(last, avatar, g)) return;
     if (nowMs - this.fadeAt < FADE_REBUILD_MS) {

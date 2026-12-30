@@ -2,7 +2,7 @@
 // grows a great cask per room level, stays cheap, and steps aside for wall items (S3). Headless: geometry only.
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { createRoom, doorX } from '@pixel-hotel/shared';
+import { cellarCaskBeds, createRoom, doorX } from '@pixel-hotel/shared';
 import { innDoorCells } from '../doorCells.ts';
 import { buildCellarShell, CASK_D, cellarLayout, RIB_W } from './cellarShell.ts';
 import { SHELL_DEPTH } from './shellKit.ts';
@@ -29,12 +29,20 @@ function build(level: 1 | 2 | 3) {
 const inside = (lo: number, hi: number, d: [number, number]): boolean => hi > d[0] + 1e-6 && lo < d[1] - 1e-6;
 
 describe('CELLAR 13 DEC cellar shell', () => {
-  it('a great cask per level, 3 / 4 niches, one rack, a lantern by the stair (5 / 6 niches since the 12 x 8 cellar); nothing in a door span', () => {
+  it('a great cask per level, one rack, 5 candle niches, open arches for casks (16 x 12), a lantern by the stair; nothing in a door span', () => {
     for (const level of [1, 2, 3] as const) {
       const { lay, north, south } = cellar(level);
       expect(lay.bays.filter((b) => b.use === 'cask').length, `L${level} casks`).toBe(level);
       expect(lay.bays.filter((b) => b.use === 'rack').length).toBe(1);
-      expect(lay.bays.filter((b) => b.use === 'niche' || b.use === 'rack').length, `L${level} niches`).toBe(level >= 2 ? 6 : 5);
+      expect(lay.bays.filter((b) => b.use === 'niche' || b.use === 'rack').length, `L${level} niches`).toBe(5);
+      // Every cask bed (shared) lies under an open arch, or under the ledger board by the stair; and every open arch has its two.
+      const beds = cellarCaskBeds(createRoom(5, 'cellar', level, 1));
+      const arches = lay.bays.filter((b) => b.use === 'alcove' || b.use === 'rack');
+      expect(beds.length, `L${level} beds`).toBe(arches.length * 2);
+      for (const [c, r] of beds) {
+        const [wall, at] = r === 0 ? ['north', c] : [c === 0 ? 'west' : 'east', r];
+        expect(arches.some((b) => b.wall === wall && at >= b.a - 0.05 && at + 1 <= b.b + 0.05), `L${level} bed ${c},${r}`).toBe(true);
+      }
       expect(lay.lantern).not.toBeNull();
       for (const b of lay.bays) {
         if (b.use === 'cask') expect(b.b - b.a - RIB_W).toBeGreaterThanOrEqual(CASK_D);

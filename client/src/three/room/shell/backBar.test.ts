@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { createNewPlayer, createRoom, roomAtLevel, roomAnnex, wallPieces, BUILD_CELL } from '@pixel-hotel/shared';
+import { createNewPlayer, DEFAULT_NEW_PLAYER, createRoom, roomAtLevel, roomAnnex, wallPieces, BUILD_CELL } from '@pixel-hotel/shared';
 import { openAnnexRoom } from '../../../../../shared/src/tavernTest.ts';
 import { innDoorCells } from '../doorCells.ts';
 import { backBarBays, buildBackBar } from './backBar.ts';
 import { SHELL_DEPTH, YieldBatch } from './shellKit.ts';
 
-const start = createNewPlayer();
+const start = createNewPlayer({ ...DEFAULT_NEW_PLAYER, shopShape: 'square_shop' }); // the tavern from before SAVE 92
 const tavern = start.rooms.find((room) => room.id === start.tavern.roomId)!;
 
 describe('back bar on the staff wall', () => {

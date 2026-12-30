@@ -42,7 +42,7 @@ import { newEquipped } from './equipped.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import { canPlace, footprintRect, getFurnitureType, snapToSurface } from './furniture.ts';
-import { createRoom, defaultShape, getRoomShape, paintFloorCells, shapeHasApart, shapesFor, startSpotsOf, type Room } from './room.ts';
+import { createRoom, defaultShape, getRoomShape, newPlanV, paintFloorCells, shapeHasApart, shapesFor, startSpotsOf, type Room } from './room.ts';
 import { cleanDisplayName, cleanInnName, defaultTavernName, lookAllowed } from './clothing.ts';
 import { emptyLakeside } from './woodcut.ts';
 import { emptyTavern } from './tavern.ts';
@@ -56,6 +56,8 @@ const BAR_PIECE = 'bar';
 const LEGACY_STOVE_SPOT: Record<string, { x: number; y: number }> = {
   square_shop: { x: 160, y: 384 }, long: { x: 96, y: 640 }, l_shape: { x: 160, y: 512 }, plus: { x: 128, y: 384 }, wide_hall: { x: 160, y: 320 },
 };
+import { wearRoom } from './restore.ts';
+import { giveCellar } from './cellarRooms.ts';
 import { starterGrant } from './tailorStall.ts';
 import { footprintCenter } from './placing.ts';
 import { STASH_PIECE, stashSpot } from './stashStart.ts';
@@ -100,7 +102,7 @@ export const DEFAULT_NEW_PLAYER: NewPlayerConfig = {
 };
 
 /** The game as it opened before 22 Dec 2026: the tavern with the brewhouse wing and the full opening set (six seats). For the tests of saves from then. */
-export const OPENING_BEFORE_22DEC: NewPlayerConfig = { ...DEFAULT_NEW_PLAYER, opening: 'before22dec' };
+export const OPENING_BEFORE_22DEC: NewPlayerConfig = { ...DEFAULT_NEW_PLAYER, shopShape: 'square_shop', opening: 'before22dec' };
 
 /** What the player chooses when a new game starts (character creation and the room shapes). */
 export interface NewPlayerChoice {
@@ -152,7 +154,7 @@ function startMenu(): Record<string, { on: boolean; price: number }> {
 export function createNewPlayer(config: NewPlayerConfig = DEFAULT_NEW_PLAYER, at = 0): GameState {
   const old = config.opening === 'before22dec';
   // KITCHEN APART (SAVE 56): a shape with back rooms builds the tavern apart (createRoom) and uses its own start spots.
-  const shopStart = startSpotsOf({ shape: config.shopShape, ...(shapeHasApart(config.shopShape) ? { backRooms: 'apart' as const, ...(old ? {} : { planV: 3 as const }) } : {}) });
+  const shopStart = startSpotsOf({ shape: config.shopShape, ...(shapeHasApart(config.shopShape) ? { backRooms: 'apart' as const, ...(old ? {} : { planV: newPlanV(config.shopShape) }) } : {}) });
   // MODULAR BAR (19 Nov): the bar = one-cell pieces from shopStart.bar to bar_end (facing down, the kitchen annex behind it), then the dining table with its
   // chairs, the bar stools, the brewing barrel and the stove.
   const first = shopStart?.bar ?? { x: BUILD_CELL * 4 + BUILD_CELL / 2, y: BUILD_CELL * 7 };
@@ -174,8 +176,9 @@ export function createNewPlayer(config: NewPlayerConfig = DEFAULT_NEW_PLAYER, at
   startItems.push(...riders);
   const stand = riders[1]!;
   // 3e FOOD STASH: the serving hatch stands in the kitchen annex next to the stove (dishes are served from it; it starts empty).
-  const shopRoom = createRoom(config.shopRoomId, 'shop', 1, config.playerId, config.shopShape);
-  if (old) delete shopRoom.planV;
+  const made0 = createRoom(config.shopRoomId, 'shop', 1, config.playerId, config.shopShape);
+  if (old) delete made0.planV;
+  const shopRoom = made0.planV === 4 ? wearRoom(made0) : made0; // a bit run down: the player mends it (restore.ts)
   const stove = startItems.find((i) => i.typeId === 'stove');
   const hatchSpot = shopStart?.[STASH_PIECE];
   const hatchAt = hatchSpot ? { ...hatchSpot, facing: 'down' as const } : stashSpot(shopRoom, startItems, stove ? footprintCenter(stove, stove.typeId) : null);
@@ -244,7 +247,9 @@ export function createNewPlayer(config: NewPlayerConfig = DEFAULT_NEW_PLAYER, at
   // The start furniture (counter, stall table) is in the Book from the start.
   let seen = state.player.seen;
   for (const item of state.items) seen = addSeen(seen, item.typeId, 1, at);
-  const made = arrangeState({ ...state, player: { ...state.player, seen } });
+  // The cellar is there from the start (owner 30 Dec), bare and a bit run down; a game from before had to buy it.
+  const withSeen = { ...state, player: { ...state.player, seen } };
+  const made = arrangeState(old ? withSeen : giveCellar(withSeen, at));
   return config.start === 'bar' ? barStart(made) : made;
 }
 

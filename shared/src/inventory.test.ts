@@ -11,16 +11,16 @@ describe('inventory stacks', () => {
   const s = applyChange(createNewPlayer(), { reason: 'debug', addFurniture: ['chair', 'table', 'chair', 'rug', 'chair'] }, 5)!;
 
   it('adds new items to the inventory with fresh uids and logs them', () => {
-    // uids 1 to 15 are the tavern's start furniture (6 bar pieces, table, chair, barrel, stove, hearth rug and bench, register, tap stand, serving hatch 3e).
+    // uids 1 to 13 are the tavern's start furniture (4 bar pieces, table, chair, barrel, stove, hearth rug and bench, register, tap stand, serving hatch 3e), 14 the cask in the cellar (SAVE 92).
     expect(s.items.filter((i) => i.roomId === null).map((i) => [i.uid, i.typeId, i.roomId])).toEqual([
-      [16, 'chair', null],
-      [17, 'table', null],
-      [18, 'chair', null],
-      [19, 'rug', null],
-      [20, 'chair', null],
+      [15, 'chair', null],
+      [16, 'table', null],
+      [17, 'chair', null],
+      [18, 'rug', null],
+      [19, 'chair', null],
     ]);
-    expect(s.nextUid).toBe(21);
-    expect(s.ledger.at(-1)).toMatchObject({ reason: 'debug', goldDelta: 0, furnitureUids: [16, 17, 18, 19, 20] });
+    expect(s.nextUid).toBe(20);
+    expect(s.ledger.at(-1)).toMatchObject({ reason: 'debug', goldDelta: 0, furnitureUids: [15, 16, 17, 18, 19] });
   });
 
   it('stacks furniture by type with the right counts', () => {
@@ -48,7 +48,7 @@ describe('inventory stacks', () => {
   it('placing takes an item out of the inventory; picking up puts it back', () => {
     const room = s.rooms[0]!;
     const uid = nextInventoryUid(s.items, 'chair')!;
-    expect(uid).toBe(16);
+    expect(uid).toBe(15);
     const placed = confirmPlacing(room, s.items, startNewPlacing('chair', { x: 100, y: 100 }, uid), owner)!;
     expect(placed).toHaveLength(s.items.length); // no new item was created
     expect(placed.find((i) => i.uid === uid)?.roomId).toBe(room.id);

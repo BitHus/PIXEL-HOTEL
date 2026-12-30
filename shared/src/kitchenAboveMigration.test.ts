@@ -35,7 +35,7 @@ describe('migration 41 -> 42', () => {
         const rest = s.items.filter((o) => o.uid !== i.uid && o.onItemUid !== i.uid);
         expect(canPlace(room, rest, getFurnitureType(i.typeId), i.x, i.y, i.facing), `${shape} ${i.typeId}`).toBe(true);
       }
-      expect(s.items.length).toBe(old.items.length + 3); // two more bar pieces + the serving hatch (43 -> 44), nothing gone
+      expect(s.items.length).toBe(old.items.length + 4); // two more bar pieces, the serving hatch (43 -> 44) and the cask of the free cellar (91 -> 92), nothing gone
       expect(s.tavern.taps.reduce((n, t) => n + t.mugs, 0) + (s.player.materials.root_ale ?? 0)).toBe(7);
     });
   }

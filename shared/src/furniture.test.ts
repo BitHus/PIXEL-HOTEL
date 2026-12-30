@@ -255,8 +255,8 @@ describe('canPlace on cells', () => {
 
   it('respects placeIn', () => {
     const shop = createRoom(2, 'shop', 1, 1);
-    expect(can([], 'bed', 3, 8, 'down', shop)).toBe(false); // the tavern's main floor starts 6 rows down (KITCHEN-ABOVE)
-    expect(can([], 'chair', 3, 8, 'down', shop)).toBe(true);
+    expect(can([], 'bed', 3, 12, 'down', shop)).toBe(false); // the tavern's main floor starts 8 rows down (SAVE 92)
+    expect(can([], 'chair', 3, 12, 'down', shop)).toBe(true);
   });
 });
 

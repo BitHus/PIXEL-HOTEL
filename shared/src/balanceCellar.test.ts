@@ -12,10 +12,9 @@ import {
   rackDayGold,
   rackGoldPerHour,
 } from './balance.ts';
-import { CELLAR_BUILD_COST, CELLAR_RACK_MAX_BY_LEVEL, RIPEN } from './config.ts';
+import { CELLAR_RACK_MAX_BY_LEVEL, RIPEN } from './config.ts';
 import { applyChange } from './ledger.ts';
 import { caskTier, collectCask, fillCask } from './casks.ts';
-import { buildCellar } from './cellarRooms.ts';
 import { DRINK_TYPES, TIER_DRINK_TYPES } from './materials.ts';
 import { createNewPlayer } from './newPlayer.ts';
 import { seededRng } from './rng.ts';
@@ -54,7 +53,7 @@ describe('CEL balance (docs/PLAN-CELLAR.md 4.3)', () => {
   it('4. a cask gives back exactly the mugs put in (ledger); nothing is sold since 18 Nov', () => {
     const s0 = createNewPlayer(undefined, 0);
     const level = { ...s0, player: { ...s0.player, level: 2, wallet: { ...s0.player.wallet, gems: 1000 } } };
-    const built = buildCellar(level, 1)!;
+    const built = level;
     expect(TIER_DRINK_TYPES.length).toBeGreaterThan(0);
     const rack = built.items.find((i) => i.typeId === 'cellar_cask' && i.roomId === built.player.cellarRoomId)!;
     const withAle = applyChange(built, { reason: 'debug', materials: { root_ale: 7 } }, 1)!;
@@ -66,8 +65,10 @@ describe('CEL balance (docs/PLAN-CELLAR.md 4.3)', () => {
     expect(ledgerMaterials(out.state)).toEqual(before);
   });
 
-  it('5. the cellar costs no more than two thirds of a new tavern\'s first hour of gold (the plan said one third: that cannot hold with 300 gold, the first hour is about 460)', () => {
-    expect(CELLAR_BUILD_COST).toBeLessThanOrEqual((firstHourGold(60).gold * 2) / 3);
+  it('5. every new game has the cellar, for no gems (owner 30 Dec)', () => {
+    const s = createNewPlayer(undefined, 0);
+    expect(s.rooms.some((r) => r.id === s.player.cellarRoomId)).toBe(true);
+    expect(s.ledger.every((e) => (e.gemsDelta ?? 0) >= 0)).toBe(true);
   });
 
   it('6. the biggest drink multiplier of any tier is the reserve one (5x), and an all-aged tavern earns 1.6x on drinks', () => {
@@ -78,7 +79,7 @@ describe('CEL balance (docs/PLAN-CELLAR.md 4.3)', () => {
   it('reserve needs a level 2 cellar: the tier stops at vintage in a level 1 cellar and in the tavern, and reaches reserve at level 2', () => {
     const MIN = 60_000;
     const s0 = createNewPlayer(undefined, 0);
-    const built = applyChange(buildCellar({ ...s0, player: { ...s0.player, level: 2, wallet: { ...s0.player.wallet, gems: 5000 } } }, 1)!, { reason: 'debug', materials: { root_ale: 14 } }, 1)!;
+    const built = applyChange({ ...s0, player: { ...s0.player, level: 2, wallet: { ...s0.player.wallet, gems: 5000 } } }, { reason: 'debug', materials: { root_ale: 14 } }, 1)!;
     const rack = built.items.find((i) => i.typeId === 'cellar_cask' && i.roomId === built.player.cellarRoomId)!;
     const l1 = fillCask(built, rack.uid, 0, 'root_ale', 7, 0)!;
     const wait = 720 * MIN;

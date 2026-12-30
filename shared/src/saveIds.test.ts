@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { getCatchType, BAKEHOUSE_PIECES, ITEM_SETS, SAVE_VERSION, claimTrophy, setCompanion, WOODS_NODES, applyChange, buildCellar, claimLevelGifts, fillCask, LEVEL_TOTAL_XP, stashPieces, craft, createNewPlayer, getRecipe, giveBasicTools, newCaveRun, readSave, toSaveText, fishStock, makeFishTrade } from './index.ts';
+import { getCatchType, OPENING_BEFORE_22DEC, BAKEHOUSE_PIECES, ITEM_SETS, SAVE_VERSION, claimTrophy, setCompanion, WOODS_NODES, applyChange, claimLevelGifts, fillCask, LEVEL_TOTAL_XP, stashPieces, craft, createNewPlayer, getRecipe, giveBasicTools, newCaveRun, readSave, toSaveText, fishStock, makeFishTrade } from './index.ts';
 import { BOOK_TABS, bookEntries, bookProgress, bookRewards } from './book.ts';
 import { FISH_TYPES, FUNNY_FISH } from './fish.ts';
 import type { GameState } from './gameState.ts';
 import { getTrophySet, trophyProgress } from './trophies.ts';
+import { boughtCellar } from './testBoughtCellar.ts';
 import { idsFingerprint, repairKnownIds } from './saveIds.ts';
 
 /**
@@ -48,11 +49,30 @@ const KNOWN_IDS_AT: Record<number, string> = {
   89: '1006:9fa85642', // TWO MORE BONE WALLS: wall styles long_bone_wall and skull_niche_wall (repair never drops a style), no new repair ids
   90: '1010:c64d4f63', // + THE AQUARIUMS: 4 furniture types (fish_bowl, porthole_tank, column_tank, long_tank)
   91: '1052:329ec11d', // + YOUR OWN FISH + WALL TROPHIES: 42 furniture types (bigcatch_<fish>), one per fish, with the twelve new fish (bag items); fish in an aquarium (FurnitureItem.shown)
+  92: '1052:329ec11d', // THE BIG TAVERN: a shape bump (the room shape tavern_hall, the 16 x 12 cellar, Room.worn), no new repair ids
 };
 /** Bumps for a changed GameState shape only: these repeat the id list of the version before them. */
-const SHAPE_ONLY = [70, 72, 74, 76, 77, 79, 81, 87, 88, 89];
+const SHAPE_ONLY = [70, 72, 74, 76, 77, 79, 81, 87, 88, 89, 92];
 
 describe('old client guard', () => {
+  it('SAVE 90 -> 91 -> 92 in one load: the fish trophy, the bigger tavern, and the bought cellar with its 300 gems back; again = nothing more', () => {
+    const s = createNewPlayer(OPENING_BEFORE_22DEC, 1_000);
+    const paid = boughtCellar({ ...s, player: { ...s.player, wallet: { ...s.player.wallet, gems: 900 } } }, 1_200);
+    const old: GameState = { ...paid, player: { ...paid.player, fishRecords: { mudfin: { cm: getCatchType('mudfin').maxCm!, g: 1, at: 5 } } } };
+    const r = readSave(JSON.stringify({ ...JSON.parse(toSaveText(old, 2_000)), version: 90 }));
+    if (!r.ok) throw new Error(r.problem);
+    expect([r.dropped, r.returnedToBag, r.grew]).toEqual([0, 0, { tavern: true, cellar: false, given: false }]);
+    expect(r.state.items.filter((i) => !old.items.some((o) => o.uid === i.uid)).map((i) => i.typeId)).toEqual(['bigcatch_mudfin']);
+    for (const i of old.items) expect(r.state.items.find((o) => o.uid === i.uid)).toMatchObject({ typeId: i.typeId, roomId: i.roomId, x: i.x });
+    expect(r.state.rooms.find((x) => x.kind === 'shop')!.shape).toBe('tavern_hall');
+    expect(r.state.rooms.filter((x) => x.kind === 'cellar').map((x) => x.id)).toEqual([old.player.cellarRoomId]);
+    expect(r.state.player.wallet.gems).toBe(old.player.wallet.gems + 300);
+    const again = readSave(toSaveText(r.state, 3_000));
+    expect(again.ok && [again.migrated, again.state]).toEqual([false, r.state]);
+    // A SAVE 91 with its trophy already there gets no second one.
+    const at91 = readSave(JSON.stringify({ ...JSON.parse(toSaveText({ ...r.state, ledger: r.state.ledger.slice(0, -1) }, 3_000)), version: 91 }));
+    expect(at91.ok && at91.state.items.filter((i) => i.typeId === 'bigcatch_mudfin')).toHaveLength(1);
+  });
   it('YOUR OWN FISH + WALL TROPHIES: a SAVE 90 load gives each species at trophy length its trophy once and changes nothing else', () => {
     const base = applyChange(createNewPlayer(undefined, 1_000), { reason: 'debug', gems: 70, materials: { mudfin: 3 }, addFurniture: ['fish_tank', 'mounted_fish', 'best_catch_plaque'] }, 1_500)!;
     const plaque = base.items.find((i) => i.typeId === 'best_catch_plaque')!;
@@ -651,7 +671,7 @@ describe('THE KITCHEN CHAIN save (74 -> 75)', () => {
   it('BIG CASKS: a SAVE 77 save with racks and ripening mugs loads at 78 exactly, and a loose cask with its mugs survives repair', () => {
     const s = createNewPlayer(undefined, 1_000);
     const rich = applyChange({ ...s, player: { ...s.player, level: 9 } }, { reason: 'debug', gems: 5_000, materials: { root_ale: 9 } }, 1_100)!;
-    const built = buildCellar(rich, 1_200)!;
+    const built = rich;
     const room = built.player.cellarRoomId!;
     const [cask] = built.items.filter((i) => i.typeId === 'cellar_cask');
     const racks = [[901, 192, 32], [902, 256, 32]].map(([uid, x, y]) => ({ ...cask!, uid: uid!, typeId: 'keg_rack', roomId: room, x: x!, y: y! }));

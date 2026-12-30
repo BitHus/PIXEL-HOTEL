@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { BUILD_CELL, cellOnFloor, createRoom, doorY } from '@pixel-hotel/shared';
+import { BUILD_CELL, HEARTH_OUT, hearthBreast, cellOnFloor, createRoom, doorY } from '@pixel-hotel/shared';
 import { openAnnexRoom } from '../../../../../shared/src/tavernTest.ts';
 import { shellPlan, shellPlanKey } from '../../world.ts';
 import fs from 'node:fs';
 import path from 'node:path';
-import { HEARTH_TRIS, HEARTH_TOP, HEARTH_FLAMES, HEARTH_FLOOR_H, HEARTH_MOUTH, hallHearth } from './hallHearth.ts';
+import { HEARTH_TRIS, HEARTH_TOP, HEARTH_FLAMES, HEARTH_FLOOR_H, HEARTH_MOUTH, hallHearth, hearthPlace } from './hallHearth.ts';
 import { SHELL_DEPTH } from './shellKit.ts';
 
 describe('hall hearth', () => {
@@ -37,7 +37,7 @@ describe('hall hearth', () => {
   it('fits inside the west wall trim and the reserved span', () => {
     const west = new THREE.Group();
     const z = 13.4;
-    hallHearth(west, z);
+    hallHearth(west, -1, 0, { x: 0, z });
     // The flat hearth stones lie out on the floor, too thin to stand in anyone's way.
     west.updateMatrixWorld(true);
     const stones = west.children[0]!.children.filter((o) => new THREE.Box3().setFromObject(o).max.y <= HEARTH_FLOOR_H + 1e-6);
@@ -55,6 +55,25 @@ describe('hall hearth', () => {
     expect(bounds.min.y).toBeGreaterThanOrEqual(-1e-6);
     expect(bounds.min.z).toBeGreaterThanOrEqual(z - 1.2);
     expect(bounds.max.z).toBeLessThanOrEqual(z + 1.2);
+  });
+
+  it('30 Dec: in the big tavern it stands out of the back wall on a chimney breast, inside the row its floor takes', () => {
+    const room = createRoom(2, 'shop', 1, 1);
+    const at = hearthPlace(room);
+    const b = hearthBreast(room)!;
+    const back = new THREE.Group();
+    hallHearth(back, 0, -1, at);
+    const flat = new THREE.Group();
+    hallHearth(flat, 0, -1, { x: at.x, z: at.z });
+    const tris = (g: THREE.Group): number => { let n = 0; g.traverse((o) => { if (o instanceof THREE.Mesh) n += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3; }); return n; };
+    expect(tris(back) - tris(flat)).toBeLessThanOrEqual(400);
+    const box = new THREE.Box3();
+    back.updateMatrixWorld(true);
+    back.traverse((o) => { if (o instanceof THREE.Mesh) { const q = new THREE.Box3().setFromObject(o); if (q.max.y > HEARTH_FLOOR_H + 0.003) box.union(q); } });
+    expect(box.max.z - at.z).toBeGreaterThan(HEARTH_OUT);
+    expect(box.max.z).toBeLessThanOrEqual((b.y + b.h) / BUILD_CELL + 1e-6);
+    expect(box.max.x).toBeLessThanOrEqual((b.x + b.w) / BUILD_CELL + 0.06);
+    expect(box.min.x).toBeGreaterThanOrEqual(b.x / BUILD_CELL - 0.2);
   });
 
   for (const level of [1, 2, 3] as const) {

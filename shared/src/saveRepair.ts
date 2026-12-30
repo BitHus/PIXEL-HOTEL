@@ -62,7 +62,8 @@ export function repairState(state: unknown, layers: boolean): { state: unknown; 
   }
   if (Array.isArray(next.rooms)) {
     const rooms = keep(next.rooms, isObj) as Obj[];
-    next.rooms = layers ? rooms.map((r) => repairLayers(r, (n) => (dropped += n))) : rooms;
+    // Before the migrations only the empty drops go: a growing room moves its drops (SAVE 92).
+    next.rooms = rooms.map((r) => (layers ? repairLayers(r, (n) => (dropped += n)) : Array.isArray(r.drops) && !r.drops.every(isObj) ? { ...r, drops: keep(r.drops, isObj) } : r));
   }
   // CLAW 10 DEC: placed pieces nothing can draw come back to the bag, and uids stay unique (current shape only, nothing is dropped).
   if (layers && Array.isArray(next.items) && Array.isArray(next.rooms)) {
@@ -146,6 +147,11 @@ function repairLayers(room: Obj, count: (n: number) => void): Obj {
     const drops = room.drops.filter(isObj);
     count(room.drops.length - drops.length);
     out.drops = drops;
+  }
+  // The worn spots (restore.ts): a list of words, or nothing.
+  if (room.worn !== undefined) {
+    if (Array.isArray(room.worn)) out.worn = room.worn.filter((w) => typeof w === 'string');
+    else delete out.worn;
   }
   return out;
 }

@@ -28,9 +28,9 @@ describe('staff step', () => {
     const state = createNewPlayer();
     const shop = state.rooms.find(r => r.id === state.player.shopRoomId)!;
     const view = new RoomView3d(new THREE.Scene(), shop, state.items);
-    for (let x = 160; x < 352; x++) expect(view.barStepY({ x, y: 216 })).toBe(0.38);
-    expect(view.barStepY({ x: 352, y: 216 })).toBe(0);
-    expect(view.barStepY({ x: 240, y: 224 })).toBe(0);
+    for (let x = 224; x < 352; x++) expect(view.barStepY({ x, y: 280 })).toBe(0.38);
+    expect(view.barStepY({ x: 352, y: 280 })).toBe(0);
+    expect(view.barStepY({ x: 304, y: 288 })).toBe(0);
   });
 
   it('does not pick the step and refreshes the lift on drag, block and furniture edits', () => {

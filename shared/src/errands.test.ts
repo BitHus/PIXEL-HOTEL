@@ -142,7 +142,7 @@ describe('TK2 twenty askers, only what the save can get', () => {
     const open = unlocked(s);
     for (let d = 0; d < ERRANDS.length * 2; d++) {
       const e = errandOffer(s.player.seen, T0 + d * DAY, open);
-      expect(e?.needs, e?.id).toBeUndefined();
+      expect([undefined, 'cellar'], e?.id).toContain(e?.needs); // SAVE 92: the cellar, with a cask in it, is a start thing too
       expect(errandView(s, T0 + d * DAY, open)?.id).toBe(e?.id);
     }
     // All open: over enough days every asker shows up once.
@@ -153,8 +153,8 @@ describe('TK2 twenty askers, only what the save can get', () => {
   });
 
   it('when every start errand is done a fresh save has no asker until a place opens', () => {
-    let s = applyChange(createNewPlayer(undefined, T0 - 1), { reason: 'debug', materials: { wood: 20, cloth: 5, turnip: 20, potato: 20, carrot: 20, pumpkin: 5, root_ale: 5, roasted_turnip: 5, potato_stew: 5, carrot_soup: 5 } }, T0)!;
-    for (const e of ERRANDS.filter((x) => !x.needs)) s = handInErrand(s, e.id, T0)!.state;
+    let s = applyChange(createNewPlayer(undefined, T0 - 1), { reason: 'debug', materials: { wood: 20, cloth: 5, turnip: 20, potato: 20, carrot: 20, pumpkin: 5, root_ale: 5, root_ale_aged: 1, roasted_turnip: 5, potato_stew: 5, carrot_soup: 5 } }, T0)!;
+    for (const e of ERRANDS.filter((x) => !x.needs || x.needs === 'cellar')) s = handInErrand(s, e.id, T0)!.state;
     expect(errandOffer(s.player.seen, T0 + DAY, unlocked(s))).toBeNull();
     expect(errandOffer(s.player.seen, T0 + DAY, ['lake'])?.needs).toBe('lake');
   });

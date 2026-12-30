@@ -16,7 +16,6 @@ test('walk in the cellar', async ({ page }) => {
     const h = (window as any).__ph;
     const a = h.api;
     a.commit({ ...a.state, player: { ...a.state.player, level: 2, wallet: { ...a.state.player.wallet, gold: 5000 } } });
-    await a.buildCellar();
     await h.late.useDoor('tavern_to_cellar');
   });
   await page.waitForTimeout(2500);
@@ -47,7 +46,6 @@ test('walk in the cellar: many taps, panels', async ({ page }) => {
     const h = (window as any).__ph;
     const a = h.api;
     a.commit({ ...a.state, player: { ...a.state.player, level: 2, wallet: { ...a.state.player.wallet, gold: 5000 } } });
-    await a.buildCellar();
     await h.late.useDoor('tavern_to_cellar');
   });
   await page.waitForTimeout(2500);

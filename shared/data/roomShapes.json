@@ -894,6 +894,40 @@
     ]
   },
   {
+    "id": "tavern_hall",
+    "name": "Tavern",
+    "kind": "shop",
+    "levels": [
+      {"rects": [{"x": 0, "y": 0, "w": 25, "h": 14}], "door": {"x": 13}},
+      {"rects": [{"x": 0, "y": 0, "w": 29, "h": 16}], "door": {"x": 15}},
+      {"rects": [{"x": 0, "y": 0, "w": 33, "h": 18}], "door": {"x": 17}}
+    ],
+    "kitchen": [
+      {"x": 4, "y": 0, "w": 7, "h": 6},
+      {"x": 4, "y": 0, "w": 9, "h": 6},
+      {"x": 4, "y": 0, "w": 11, "h": 6}
+    ],
+    "shopStart": {"bar": {"x": 144, "y": 192}, "bar_end": {"x": 304, "y": 192}, "tap_stand": {"x": 208, "y": 192}, "bar_stool_1": {"x": 272, "y": 224}, "bar_stool_2": {"x": 304, "y": 224}, "table": {"x": 192, "y": 320}, "chair_left": {"x": 144, "y": 320}, "chair_right": {"x": 240, "y": 320}, "chair_back": {"x": 176, "y": 288}, "chair_front": {"x": 208, "y": 288}, "brewing_barrel": {"x": 144, "y": 96}, "stove": {"x": 320, "y": 96}},
+    "apart": [
+      {"brewhouse": {"x": 0, "y": 0, "w": 5, "h": 7}, "kitchen": {"x": 10, "y": 0, "w": 12, "h": 7}, "gates": [{"x": 3, "y": 7, "w": 2, "h": 1}, {"x": 12, "y": 7, "w": 1, "h": 1}], "pass": {"x": 10, "y": 7, "w": 2, "h": 1}, "staffRows": 1},
+      {"brewhouse": {"x": 0, "y": 0, "w": 6, "h": 7}, "kitchen": {"x": 10, "y": 0, "w": 16, "h": 7}, "gates": [{"x": 3, "y": 7, "w": 2, "h": 1}, {"x": 12, "y": 7, "w": 1, "h": 1}], "pass": {"x": 10, "y": 7, "w": 2, "h": 1}, "staffRows": 1},
+      {"brewhouse": {"x": 0, "y": 0, "w": 7, "h": 7}, "kitchen": {"x": 10, "y": 0, "w": 20, "h": 7}, "gates": [{"x": 3, "y": 7, "w": 2, "h": 1}, {"x": 12, "y": 7, "w": 1, "h": 1}], "pass": {"x": 10, "y": 7, "w": 2, "h": 1}, "staffRows": 1}
+    ],
+    "apartNook": [
+      {"brewhouse": {"x": 0, "y": 8, "w": 2, "h": 2}, "kitchen": {"x": 10, "y": 0, "w": 12, "h": 7}, "gates": [{"x": 12, "y": 7, "w": 1, "h": 1}], "pass": {"x": 13, "y": 7, "w": 2, "h": 1}, "staffRows": 1},
+      {"brewhouse": {"x": 0, "y": 8, "w": 2, "h": 2}, "kitchen": {"x": 10, "y": 0, "w": 16, "h": 7}, "gates": [{"x": 12, "y": 7, "w": 1, "h": 1}], "pass": {"x": 13, "y": 7, "w": 2, "h": 1}, "staffRows": 1},
+      {"brewhouse": {"x": 0, "y": 8, "w": 2, "h": 2}, "kitchen": {"x": 10, "y": 0, "w": 20, "h": 7}, "gates": [{"x": 12, "y": 7, "w": 1, "h": 1}], "pass": {"x": 13, "y": 7, "w": 2, "h": 1}, "staffRows": 1}
+    ],
+    "apartHall": [
+      {"brewhouse": {"x": 5, "y": 8, "w": 1, "h": 1}, "kitchen": {"x": 10, "y": 0, "w": 12, "h": 7}, "gates": [{"x": 12, "y": 7, "w": 1, "h": 1}], "pass": {"x": 13, "y": 7, "w": 2, "h": 1}, "staffRows": 1, "hearth": 3.9},
+      {"brewhouse": {"x": 5, "y": 8, "w": 1, "h": 1}, "kitchen": {"x": 10, "y": 0, "w": 16, "h": 7}, "gates": [{"x": 12, "y": 7, "w": 1, "h": 1}], "pass": {"x": 13, "y": 7, "w": 2, "h": 1}, "staffRows": 1, "hearth": 3.9},
+      {"brewhouse": {"x": 5, "y": 8, "w": 1, "h": 1}, "kitchen": {"x": 10, "y": 0, "w": 20, "h": 7}, "gates": [{"x": 12, "y": 7, "w": 1, "h": 1}], "pass": {"x": 13, "y": 7, "w": 2, "h": 1}, "staffRows": 1, "hearth": 3.9}
+    ],
+    "apartStart": {"bar": {"x": 176, "y": 320}, "bar_end": {"x": 336, "y": 320}, "tap_stand": {"x": 240, "y": 320}, "bar_stool_1": {"x": 304, "y": 352}, "bar_stool_2": {"x": 336, "y": 352}, "table": {"x": 192, "y": 448}, "chair_left": {"x": 144, "y": 448}, "chair_right": {"x": 240, "y": 448}, "chair_back": {"x": 176, "y": 416}, "chair_front": {"x": 208, "y": 416}, "brewing_barrel": {"x": 80, "y": 32}, "stove": {"x": 384, "y": 32}, "serving_hatch": {"x": 352, "y": 256}},
+    "apartNookStart": {"serving_hatch": {"x": 448, "y": 256}, "hearth_rug": {"x": 80, "y": 512}, "hearth_bench": {"x": 64, "y": 544}, "brewing_barrel": {"x": 48, "y": 288}},
+    "apartHallStart": {"bar": {"x": 240, "y": 320}, "bar_end": {"x": 336, "y": 320}, "tap_stand": {"x": 304, "y": 320}, "bar_stool_1": {"x": 304, "y": 352}, "bar_stool_2": {"x": 336, "y": 352}, "table": {"x": 224, "y": 448}, "chair_left": {"x": 176, "y": 448}, "chair_right": {"x": 272, "y": 448}, "chair_back": {"x": 208, "y": 416}, "chair_front": {"x": 240, "y": 416}, "brewing_barrel": {"x": 176, "y": 288}, "stove": {"x": 384, "y": 32}, "serving_hatch": {"x": 448, "y": 256}, "hearth_rug": {"x": 112, "y": 352}, "hearth_bench": {"x": 128, "y": 384}}
+  },
+  {
     "id": "cellar_room",
     "name": "Cellar",
     "kind": "cellar",
@@ -903,12 +937,12 @@
           {
             "x": 0,
             "y": 0,
-            "w": 12,
-            "h": 8
+            "w": 16,
+            "h": 12
           }
         ],
         "door": {
-          "x": 6
+          "x": 8
         }
       },
       {
@@ -916,12 +950,12 @@
           {
             "x": 0,
             "y": 0,
-            "w": 12,
-            "h": 8
+            "w": 16,
+            "h": 12
           }
         ],
         "door": {
-          "x": 6
+          "x": 8
         }
       },
       {
@@ -929,12 +963,12 @@
           {
             "x": 0,
             "y": 0,
-            "w": 12,
-            "h": 8
+            "w": 16,
+            "h": 12
           }
         ],
         "door": {
-          "x": 6
+          "x": 8
         }
       }
     ]

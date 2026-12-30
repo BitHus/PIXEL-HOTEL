@@ -6,7 +6,7 @@
 // No SAVE bump: the only stored thing is the optional TavernNight.rats flag. The loss is a ledger entry (reason 'rats', a note only: casks hold
 // mugs outside the bag) plus one cask mug less (the cask goes when it was the last mug).
 
-import { CELLAR_RATS_ENABLED, CELLAR_UNLOCK_LEVEL, NIGHT_LAST_ROUND_MS, NIGHT_MS, RATS_AFTER_NIGHT_MS, RATS_COUNT, RATS_LANES, RATS_RUN_MS, RATS_SPAWN_SPREAD_MS } from './config.ts';
+import { CELLAR_RATS_ENABLED, NIGHT_LAST_ROUND_MS, NIGHT_MS, RATS_AFTER_NIGHT_MS, RATS_COUNT, RATS_LANES, RATS_MIN_LEVEL, RATS_RUN_MS, RATS_SPAWN_SPREAD_MS } from './config.ts';
 import type { Cask } from './casks.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
@@ -48,7 +48,7 @@ export function ratsRefusal(state: GameState): RatsRefusal | null {
   if (t.night!.rats !== undefined) return 'done';
   const cellar = state.player.cellarRoomId;
   if (cellar === undefined || !state.rooms.some((r) => r.id === cellar)) return 'no_cellar';
-  if (state.player.level < CELLAR_UNLOCK_LEVEL) return 'level';
+  if (state.player.level < RATS_MIN_LEVEL) return 'level';
   const left = t.night!.leftMs;
   if (left <= NIGHT_LAST_ROUND_MS) return 'last_round';
   if (NIGHT_MS - left < RATS_AFTER_NIGHT_MS) return 'early';

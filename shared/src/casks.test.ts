@@ -107,18 +107,19 @@ describe('casks', () => {
     const back = readSave(toSaveText(s, 5));
     expect(back.ok).toBe(true);
     if (!back.ok) return;
-    expect(caskViews(back.state, 1000 + 31 * MIN).find((v) => v.slot === 0)).toMatchObject({ drink: 'root_ale', mugs: 7, tier: 'aged' });
+    expect(caskViews(back.state, 1000 + 31 * MIN).find((v) => v.rackUid === 70 && v.slot === 0)).toMatchObject({ drink: 'root_ale', mugs: 7, tier: 'aged' });
     expect(collectCask(back.state, 70, 0, 1000 + 31 * MIN)!.item).toBe('root_ale_aged');
   });
 
   it('caskViews lists CASK_SLOTS slots per rack with the time to the next tier', () => {
     const s = fillCask(withRack(), 70, 1, 'root_ale', 7, 0)!;
-    const v = caskViews(s, 10 * MIN);
+    const at70 = (at: number) => caskViews(s, at).filter((v) => v.rackUid === 70); // the cellar's own cask has a view too
+    const v = at70(10 * MIN);
     expect(v).toHaveLength(CASK_SLOTS);
     expect(v[0]).toMatchObject({ drink: null, mugs: 0 });
     expect(v[1]).toMatchObject({ drink: 'root_ale', tier: 'fresh', nextInMs: 20 * MIN });
-    expect(caskViews(s, 40 * MIN)[1]).toMatchObject({ tier: 'aged', nextInMs: 140 * MIN });
-    expect(caskViews(s, 200 * MIN)[1]).toMatchObject({ tier: 'vintage', nextInMs: 0, progress: 1 });
+    expect(at70(40 * MIN)[1]).toMatchObject({ tier: 'aged', nextInMs: 140 * MIN });
+    expect(at70(200 * MIN)[1]).toMatchObject({ tier: 'vintage', nextInMs: 0, progress: 1 });
   });
 
   it('a rack that is gone gives the fresh mugs back (no find); a rack in the bag keeps its casks', () => {
@@ -206,6 +207,6 @@ describe('the loose cellar cask (25 Dec): one cask, one place', () => {
     const s = skilled(withCask());
     expect(fillCask(s, 71, 1, 'root_ale', 1, 1000)).toBeNull();
     expect(fillCask(s, 70, CASK_SLOTS, 'root_ale', 1, 1000)).not.toBeNull();
-    expect(caskViews(s, 0).map((v) => [v.rackUid, v.slot])).toEqual([[70, 0], [70, 1], [70, 2], [70, 3], [71, 0]]);
+    expect(caskViews(s, 0).filter((v) => v.rackUid >= 70).map((v) => [v.rackUid, v.slot])).toEqual([[70, 0], [70, 1], [70, 2], [70, 3], [71, 0]]);
   });
 });

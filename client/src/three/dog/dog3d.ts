@@ -4,6 +4,7 @@
 // (GameAPI.dogDig: the rules and the daily limit live there). A tap pets it. Its name was given once, on the adoption card (owner 30 Dec: never asked again). Where it stands is never saved.
 import * as THREE from 'three';
 import { buildNavGrid, catStools, doorY, doorZoneRect, dogOf, getMaterialType, rankOf, roomBlockers, type DogPlace, type GameAPI, type MaterialId, type NavGrid, type Player, type Point } from '@pixel-hotel/shared';
+import { nearHearth } from '../room/hearthSide.ts';
 import type { Toast } from '../../ui/toast.ts';
 import type { Sfx3d } from '../audio/audioMap3d.ts';
 import { napRugs } from '../cat/catNap.ts';
@@ -136,9 +137,9 @@ export function setupDog3d(h: Dog3dHooks) {
   function planRest(): Point[] {
     const { view } = h;
     const hearth = view.world.hearthAt;
-    const fire = hearth ? { x: (hearth.x + 0.5) * U, y: hearth.z * U } : { x: U / 2, y: doorY(view.room) - 3 * U };
+    const fire = hearth ? { x: nearHearth(hearth, 0.5).x * U, y: nearHearth(hearth, 0.5).z * U } : { x: U / 2, y: doorY(view.room) - 3 * U };
     const z = doorZoneRect(view.room);
-    const keep: Point[] = [{ x: z.x + z.w / 2, y: z.y + z.h / 2 }, { x: fire.x - U / 2, y: fire.y }, ...napRugs(view.items, view.room.id, [fire]), ...catStools(view.items, view.room.id)];
+    const keep: Point[] = [{ x: z.x + z.w / 2, y: z.y + z.h / 2 }, hearth?.back ? { x: fire.x, y: fire.y - U / 2 } : { x: fire.x - U / 2, y: fire.y }, ...napRugs(view.items, view.room.id, [fire]), ...catStools(view.items, view.room.id)];
     return dogRestPath(floor(), { x: at.x * U, y: at.z * U }, fire, keep) ?? [];
   }
 

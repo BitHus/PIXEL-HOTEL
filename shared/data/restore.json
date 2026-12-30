@@ -1,0 +1,24 @@
+{
+  "_help": "THE RUN-DOWN TAVERN (SAVE 92, owner 30 Dec: a bit run down, so that building and restoring is fun). Read by shared/src/restore.ts. A NEW tavern has every job of its rooms on its list (Room.worn); an older room has none and never gets any. cost = materials out of your bag ({} = free). gift = furniture ids for the last job of that room. do = the words on the button and in the list (at most 5), done = the line after it. Planks and stone are sold at the block stall on the castle square and grow on your land.",
+  "rooms": {
+    "shop": {
+      "gift": ["chair"],
+      "giftLine": "Your tavern is whole again. There was a good chair left over: it is in your bag.",
+      "jobs": [
+        {"id": "cobweb", "do": "Sweep out the cobweb", "done": "Clean corner. The spider moves to the garden.", "cost": {}},
+        {"id": "pile", "do": "Pull off the old cloth", "done": "Only broken crates. Out with them: more floor for you.", "cost": {}},
+        {"id": "floor", "do": "Nail the loose boards", "done": "No more wobble underfoot.", "cost": {"planks": 2}},
+        {"id": "window", "do": "Open the boarded window", "done": "Light comes in again.", "cost": {"planks": 3}},
+        {"id": "wall", "do": "Fill the cracked wall", "done": "Fresh plaster. The draught is gone.", "cost": {"stone": 4}},
+        {"id": "kitchen", "do": "Mend the kitchen wall", "done": "The kitchen wall is sound again.", "cost": {"stone": 4}}
+      ]
+    },
+    "cellar": {
+      "gift": [],
+      "giftLine": "",
+      "jobs": [
+        {"id": "cellar_floor", "do": "Mend the old cellar", "done": "Wall and floor are whole again. Room for more casks.", "cost": {"stone": 5, "planks": 2}}
+      ]
+    }
+  }
+}
