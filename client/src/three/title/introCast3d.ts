@@ -1,6 +1,6 @@
 // INTRO CAST (artist 18 Dec, owner: "the intro is boring and not in theme: a character from the game, a cute little doll, waving"):
-// the title's little show in front of a candlelit tavern. A game doll (the real Character, the player's own rig) stands on the plank
-// stage and greets you; the guide frog (game/frogModel3d.ts) sits on the PocketBarrel barrel beside it, blinks and puffs its throat.
+// the title's little show on the town square. A game doll (the real Character, the player's own rig) stands on the
+// cobbles and greets you; the guide frog (game/frogModel3d.ts) sits on the tavern's cask beside it, blinks and puffs its throat.
 // Takes for the concept sheet (?introv= on the dev server): 'mug' = the tavern keeper waves, a mug in the other hand (the default; owner
 // 18 Dec: the title character WAVES), 'lantern' = a lamplighter waves a lantern (more fantasy). (The sword take was dropped by the owner.)
 // Play: the doll cheers and the frog hops up with a heart. No game rules; everything is freed with the title.
@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { Character } from '../character.ts';
 import { roleLook } from '../people/roles3d.ts';
 import type { Look } from '../people/look3d.ts';
+import { CASK_HEAD } from '../models/caskCraft.ts';
 import { createFrogModel, type FrogModel } from '../game/frogModel3d.ts';
 import { throatPuff } from '../game/guideFrog.ts';
 import { blinkClosed } from '@pixel-hotel/shared';
@@ -32,7 +33,7 @@ function takeLook(take: IntroTake): Look {
 const DOLL_SCALE = 1.75;
 /** How often the doll greets (s), and the frog's sit spot on the barrel top (barrel at BARREL_AT, scale BARREL_S). */
 const GREET_EVERY_S = 4.2;
-export const BARREL_AT = new THREE.Vector3(-1.05, 0.06, -0.35);
+export const BARREL_AT = new THREE.Vector3(-1.05, 0, -0.35);
 export const BARREL_S = 1.05;
 const FROG_SIZE = 2.05;
 
@@ -51,7 +52,7 @@ export interface IntroCast {
 export function createIntroCast(scene: THREE.Scene, take: IntroTake): IntroCast {
   const holder = new THREE.Group();
   holder.scale.setScalar(DOLL_SCALE);
-  holder.position.set(0.25, 0.06, 0.25);
+  holder.position.set(0.25, 0, 0.25);
   scene.add(holder);
   const doll = new Character(takeLook(take), { x: 0, y: 0 }, 0, 3);
   holder.add(doll.root);
@@ -62,7 +63,7 @@ export function createIntroCast(scene: THREE.Scene, take: IntroTake): IntroCast 
 
   const frog = createFrogModel();
   frog.root.scale.setScalar(FROG_SIZE);
-  frog.root.position.set(BARREL_AT.x, BARREL_AT.y + 0.92 * BARREL_S, BARREL_AT.z);
+  frog.root.position.set(BARREL_AT.x, BARREL_AT.y + CASK_HEAD * BARREL_S, BARREL_AT.z);
   frog.root.rotation.y = 0.12; // toward the camera and the doll
   frog.sac.scale.setScalar(0.35);
   scene.add(frog.root);
