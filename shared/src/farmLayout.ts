@@ -4,11 +4,14 @@
 
 import type { Rect } from './types.ts';
 import { lakeFixedBlockers } from './lakeLayout.ts';
-import type { Room } from './room.ts';
+import { hearthBreast, type Room } from './room.ts';
+import { wornBlockers } from './wornSpots.ts';
 import { isParkRoom, parkBlockers } from './woodsLayout.ts';
 
-/** Fixed things in a room that block walking (the lakeside's water and trees), besides the furniture. */
+/** Fixed things in a room that block walking (the lakeside's water and trees, the covered pile of a run-down tavern), besides the furniture. */
 export function fixedBlockers(room: Room): Rect[] {
   if (isParkRoom(room)) return parkBlockers(); // the lakeside as you walk it: pond, wood and river (parkRoom)
-  return room.kind === 'lakeside' ? lakeFixedBlockers(room) : [];
+  if (room.kind === 'lakeside') return lakeFixedBlockers(room);
+  const breast = hearthBreast(room);
+  return breast ? [breast, ...wornBlockers(room)] : wornBlockers(room);
 }

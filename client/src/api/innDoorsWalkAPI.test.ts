@@ -27,7 +27,6 @@ type Api = ReturnType<typeof openText>;
 async function walkAllDoors(api: Api): Promise<string[]> {
   const p = await api.getPlayer();
   await api.enterRoom(p.shopRoomId);
-  expect(await api.buildCellar()).not.toBeNull();
   const p2 = await api.getPlayer();
   const ids: Partial<Record<RoomKind, number>> = { hotel: p2.hotelRoomId, shop: p2.shopRoomId, farm: p2.farmRoomId, cellar: p2.cellarRoomId };
   const bad: string[] = [];

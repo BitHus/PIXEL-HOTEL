@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { tavernAppeal } from './appeal.ts';
 import { startBrew, brewOf, collectBrew } from './brewing.ts';
 import { caskTier, fillCask, kegRacks } from './casks.ts';
-import { addCellarForRacks, buildCellar, cellarBuildProblem, cellarProblem, dissolveKitchenRoom } from './cellarRooms.ts';
-import { CELLAR_BUILD_COST, CELLAR_RACK_MAX_BY_LEVEL, CELLAR_UNLOCK_LEVEL, SAVE_VERSION } from './config.ts';
+import { addCellarForRacks, CELLAR_REFUND_NOTE, dissolveKitchenRoom, giveCellar } from './cellarRooms.ts';
+import { CELLAR_RACK_MAX_BY_LEVEL, SAVE_VERSION } from './config.ts';
 import { startCook } from './cooking.ts';
 import { FIRST_TEN_STEPS, guideWaiting, FIRST_TEN_NEW, firstTenEvent, firstTenGoal } from './firstTen.ts';
 import { canPlace, footprintRect, getFurnitureType, roomBlockers, standPointFor } from './furniture.ts';
@@ -21,6 +21,7 @@ import { readSave, toSaveText } from './save.ts';
 import { upgradeCost, upgradeRoom } from './economy.ts';
 import { kitchenRoomIds, cellarRoomIds, tavernWorkRoomIds } from './workRooms.ts';
 import type { FurnitureItem } from './types.ts';
+import { boughtCellar, withoutCellar } from './testBoughtCellar.ts';
 
 const MIN = 60_000;
 const tavernOf = (s: GameState): Room => s.rooms.find((r) => r.id === s.tavern.roomId)!;
@@ -84,7 +85,7 @@ describe('a new game', () => {
 describe('what may stand where', () => {
   const s = createNewPlayer(undefined, 0);
   it('the cellar takes keg racks, and only so many per level', () => {
-    const built = buildCellar(rich(s), 5)!;
+    const built = boughtCellar(rich(s), 5);
     const c = cellarOf(built);
     const racks = (n: number): FurnitureItem[] => Array.from({ length: n }, (_, i) => ({ uid: 100 + i, typeId: 'keg_rack', ownerId: 1, roomId: c.id, x: 64 + i * 64, y: 128, facing: 'down' as const, onItemUid: null }));
     const rack = getFurnitureType('keg_rack');
@@ -96,13 +97,13 @@ describe('what may stand where', () => {
     expect(canPlace(c, [], getFurnitureType('stove'), 128, 128, 'down')).toBe(false);
   });
   it('loose casks count as one place each: 6 casks at level 1, 9 after that', () => {
-    const c = cellarOf(buildCellar(rich(s), 5)!);
+    const c = cellarOf(boughtCellar(rich(s), 5));
     const at = (typeId: string, k: number): FurnitureItem => ({ uid: 100 + k, typeId, ownerId: 1, roomId: c.id, x: 80 + k * 32, y: 128, facing: 'down', onItemUid: null });
     const loose = (n: number): FurnitureItem[] => Array.from({ length: n }, (_, k) => at('cellar_cask', k));
     const [cask, rack] = [getFurnitureType('cellar_cask'), getFurnitureType('keg_rack')];
     expect(canPlace(c, loose(5), cask, 336, 64, 'down')).toBe(true);
     expect(canPlace(c, loose(6), cask, 336, 64, 'down')).toBe(false);
-    expect(canPlace(c, loose(3), rack, 320, 64, 'down')).toBe(true); // the two you start with leave room for a rack
+    expect(canPlace(c, loose(3), rack, 320, 64, 'down')).toBe(true); // three loose ones leave room for a rack
     expect(canPlace(c, loose(4), rack, 320, 64, 'down')).toBe(false);
     const l2 = { ...c, level: 2 as const };
     expect(canPlace(l2, loose(6), rack, 320, 64, 'down')).toBe(true);
@@ -116,45 +117,65 @@ describe('the doors', () => {
     expect(ids).toContain('tavern_to_cellar');
     expect(ids.some((i) => i.includes('kitchen'))).toBe(false);
   });
-  it('the cellar door goes nowhere until the cellar is built', () => {
+  it('the cellar door works from the first minute, there and back', () => {
     const tavern = tavernOf(s);
-    expect(innTravelProblem(s, tavern.id, 'tavern_to_cellar')).toBe('no_room');
-    const built = buildCellar(rich(s), 5)!;
-    expect(innTravel(built, tavern.id, 'tavern_to_cellar')?.roomId).toBe(built.player.cellarRoomId);
-    expect(innTravel(built, cellarOf(built).id, 'cellar_to_tavern')?.roomId).toBe(tavern.id);
+    expect(innTravel(s, tavern.id, 'tavern_to_cellar')?.roomId).toBe(s.player.cellarRoomId);
+    expect(innTravel(s, cellarOf(s).id, 'cellar_to_tavern')?.roomId).toBe(tavern.id);
+    expect(innTravelProblem(withoutCellar(s), tavern.id, 'tavern_to_cellar')).toBe('no_room');
   });
 });
 
-describe('building the cellar (CEL-4)', () => {
+describe('the cellar everybody has (SAVE 92, owner 30 Dec: at once and free)', () => {
   const s = createNewPlayer(undefined, 0);
-  it('needs the player level and the gold, and says why', () => {
-    expect([CELLAR_BUILD_COST, CELLAR_UNLOCK_LEVEL]).toEqual([300, 2]);
-    expect(cellarProblem({ ...s, player: { ...s.player, level: 1, wallet: { gold: 0, gems: 9999 } } })).toBe('level');
-    expect(cellarProblem({ ...s, player: { ...s.player, level: 2, wallet: { gold: 0, gems: 299 } } })).toBe('gold');
-    expect(cellarProblem(rich(s))).toBeNull();
-    expect(cellarBuildProblem({ level: 2, wallet: { gold: 0, gems: 300 }, cellarRoomId: 7 })).toBe('built');
-    expect(buildCellar({ ...s, player: { ...s.player, level: 1, wallet: { gold: 0, gems: 9999 } } }, 1)).toBeNull();
+  it('a new game: level 1, no gems, a bit run down, bare but for one loose cask in the first niche', () => {
+    expect(s.player.level).toBe(1);
+    expect(cellarOf(s)).toMatchObject({ kind: 'cellar', level: 1, w: 512, h: 384, planV: 4, worn: ['cellar_floor'] });
+    expect(s.items.filter((i) => i.roomId === cellarOf(s).id).map((i) => [i.typeId, i.x, i.y])).toEqual([['cellar_cask', 144, 32]]);
+    expect(s.ledger.every((e) => (e.gemsDelta ?? 0) >= 0)).toBe(true);
+    expect(giveCellar(s, 6)).toBe(s); // never a second one
   });
-  it('costs 300 gold through the ledger (reason build), gives a level 1 cellar with two free loose casks, and cannot be built twice', () => {
-    const start = rich(s);
-    const built = buildCellar(start, 5)!;
-    expect(built.player.wallet.gems).toBe(start.player.wallet.gems - CELLAR_BUILD_COST);
-    expect(built.ledger.at(-1)).toMatchObject({ reason: 'build' });
-    expect(cellarOf(built)).toMatchObject({ kind: 'cellar', level: 1, w: 384, h: 256 });
-    const racks = kegRacks(built.items, cellarRoomIds(built));
-    expect(racks.map((r) => r.typeId)).toEqual(['cellar_cask', 'cellar_cask']);
-    expect(racks.every((r) => r.roomId === cellarOf(built).id)).toBe(true);
-    expect(buildCellar(built, 6)).toBeNull();
+  const at91 = (state: GameState) => {
+    const r = readSave(JSON.stringify({ ...JSON.parse(toSaveText(state, 9)), version: 91 }));
+    if (!r.ok) throw new Error(r.problem);
+    return r;
+  };
+  it('91 -> 92: a save without a cellar gets one; all it had stays, the gems too', () => {
+    const old = withoutCellar(rich(s, 1));
+    const { state, dropped, returnedToBag } = at91(old);
+    expect([dropped, returnedToBag]).toEqual([0, 0]);
+    expect(cellarOf(state)).toMatchObject({ kind: 'cellar', level: 1, worn: ['cellar_floor'] });
+    expect(state.player.wallet).toEqual(old.player.wallet);
+    expect(state.player.materials).toEqual(old.player.materials);
+    for (const i of old.items) expect(state.items.find((x) => x.uid === i.uid)).toEqual(i);
+    expect(state.items).toHaveLength(old.items.length + 1);
+    expect(new Set(state.items.map((i) => i.uid)).size).toBe(state.items.length);
+    expect(new Set(state.rooms.map((r) => r.id)).size).toBe(old.rooms.length + 1);
+  });
+  it('91 -> 92: a bought cellar stays as it is and whole, and its 300 gems come back once', () => {
+    const old = boughtCellar(rich(s), 5);
+    const { state } = at91(old);
+    expect(state.rooms.filter((r) => r.kind === 'cellar')).toEqual([cellarOf(old)]);
+    expect(state.items).toEqual(old.items);
+    expect(state.player.wallet.gems).toBe(old.player.wallet.gems + 300);
+    expect(state.ledger.filter((e) => e.note === CELLAR_REFUND_NOTE)).toMatchObject([{ reason: 'build', gemsDelta: 300 }]);
+    const again = readSave(toSaveText(state, 10));
+    expect(again.ok && again.state.player.wallet.gems).toBe(state.player.wallet.gems);
+  });
+  it('91 -> 92: no proof of the purchase in the ledger (folded away, or the cellar came with a rack) = no gems, nothing else changes', () => {
+    const old = boughtCellar(rich(s), 5);
+    const { state } = at91({ ...old, ledger: old.ledger.filter((e) => e.reason !== 'build') });
+    expect(state.player.wallet).toEqual(old.player.wallet);
+    expect(state.items).toEqual(old.items);
   });
   it('leaves the middle aisle and return door clear with both racks along the north wall', () => {
-    const built = buildCellar(rich(s), 5)!;
+    const built = boughtCellar(rich(s), 5);
     const room = cellarOf(built);
     const rack = kegRacks(built.items, cellarRoomIds(built))[0]!;
-    expect(kegRacks(built.items, cellarRoomIds(built)).map((r) => [r.x, r.y, r.facing])).toEqual([[112, 32, 'down'], [144, 32, 'down']]);
+    expect(kegRacks(built.items, cellarRoomIds(built)).map((r) => [r.x, r.y, r.facing])).toEqual([[144, 32, 'down'], [176, 32, 'down']]);
     const type = getFurnitureType('keg_rack');
     const door = innDoorSpots(room).find(d => d.id === 'cellar_to_tavern')!.spot;
     expect(footprintRect(rack, getFurnitureType(rack.typeId)).x).toBeGreaterThanOrEqual(door.x + door.w);
-    const second = { ...rack, uid: built.nextUid, typeId: 'keg_rack', x: 192 };
+    const second = { ...rack, uid: built.nextUid, typeId: 'keg_rack', x: 256 };
     expect(canPlace(room, built.items, type, second.x, second.y, second.facing)).toBe(true);
     const grid = buildNavGrid(room, roomBlockers(room, [...built.items, second]));
     const entry = innTravel(built, tavernOf(built).id, 'tavern_to_cellar')!;
@@ -163,24 +184,24 @@ describe('building the cellar (CEL-4)', () => {
     expect(lineOfSight(grid, { x: 16, y: room.h / 2 }, { x: room.w - 16, y: room.h / 2 })).toBe(true);
   });
   it('preserves a player-positioned rack on reload', () => {
-    const built = buildCellar(rich(s), 5)!;
+    const built = boughtCellar(rich(s), 5);
     const rack = kegRacks(built.items, cellarRoomIds(built))[0]!;
     const moved = { ...rack, x: 128, y: 96 };
     const saved = { ...built, items: built.items.map(item => item.uid === rack.uid ? moved : item) };
     expect(load(toSaveText(saved, 6)).items.find(item => item.uid === rack.uid)).toEqual(moved);
   });
   it('upgrades by the cellar prices 400 and 900 and keeps its racks', () => {
-    const built = buildCellar(rich(s), 5)!;
+    const built = boughtCellar(rich(s), 5);
     const c = cellarOf(built);
     expect(upgradeCost(c)).toBe(400);
     const l2 = upgradeRoom(built, c.id, 6)!;
-    expect(cellarOf(l2)).toMatchObject({ level: 2, w: 384 });
+    expect(cellarOf(l2)).toMatchObject({ level: 2, w: 512 });
     expect(upgradeCost(cellarOf(l2))).toBe(900);
     expect(kegRacks(l2.items, cellarRoomIds(l2))).toHaveLength(2);
     expect(upgradeCost(tavernOf(built))).toBe(300);
   });
   it('a free loose cask works from the cellar (fill, ripen by the exact ms, collect)', () => {
-    const built = applyChange(buildCellar(rich(s), 5)!, { reason: 'debug', materials: { root_ale: 7 } }, 5)!;
+    const built = applyChange(boughtCellar(rich(s), 5), { reason: 'debug', materials: { root_ale: 7 } }, 5)!;
     const rack = kegRacks(built.items, cellarRoomIds(built))[0]!;
     const filled = fillCask(built, rack.uid, 0, 'root_ale', 7, 100)!;
     expect(filled).not.toBeNull();
@@ -269,7 +290,7 @@ describe('the tutorial (CEL-3)', () => {
 
 describe('the tavern appeal counts the cellar', () => {
   it('a decor piece in the cellar counts only when the cellar is listed', () => {
-    const s = buildCellar(rich(createNewPlayer(undefined, 0)), 5)!;
+    const s = createNewPlayer(undefined, 0);
     const tavern = tavernOf(s);
     const lamp: FurnitureItem = { uid: 90, typeId: 'lamp', ownerId: 1, roomId: cellarOf(s).id, x: 64, y: 128, facing: 'down', onItemUid: null };
     const items = [...s.items, lamp];

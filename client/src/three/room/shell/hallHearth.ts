@@ -4,11 +4,11 @@
 // Local +z faces the room. Keep every detail inside the existing wall trim depth; only the hearth stones lie further out, flat on the floor
 // (28 Dec): thinner than a rug, so feet, rugs and furniture go over them and the paths stay as they were.
 import * as THREE from 'three';
-import { BUILD_CELL, hallHearthSpot, type Room } from '@pixel-hotel/shared';
+import { BUILD_CELL, hallHearthSpot, HEARTH_OUT, type Room } from '@pixel-hotel/shared';
 import { retryDownload } from '../../models/retryDownload.ts';
 import type { HearthAt } from '../hearthSide.ts';
 import { slab, wallFrame } from './shellKit.ts';
-import { STONE, STONE_DARK, tone } from './tones.ts';
+import { STONE, STONE_DARK, STONE_LIT, tone } from './tones.ts';
 
 /** How thick the hearth stones lie on the floor: over the light pools (0.014, shellKit.ts), or the two flicker in each other. */
 export const HEARTH_FLOOR_H = 0.02;
@@ -28,7 +28,7 @@ export const HEARTH_FLAMES = [{ x: -0.16, y: 0.38, z: -0.25, s: 0.19 }, { x: -0.
 export interface HearthPlace extends HearthAt { nx: number; nz: number }
 export function hearthPlace(room: Room): HearthPlace {
   const s = hallHearthSpot(room);
-  return { x: s.x / BUILD_CELL, z: s.y / BUILD_CELL, nx: s.side === 'left' ? -1 : 0, nz: s.side === 'back' ? -1 : 0, back: s.side === 'back' };
+  return { x: s.x / BUILD_CELL, z: s.y / BUILD_CELL, nx: s.side === 'left' ? -1 : 0, nz: s.side === 'back' ? -1 : 0, back: s.side === 'back', out: s.side === 'back' ? HEARTH_OUT : 0 };
 }
 
 /** What the file must stay within (hallHearth.test.ts, tavern/tavernBudget.test.ts): the tavern has 90k triangles in all. */
@@ -68,9 +68,34 @@ function standIn(): THREE.Group {
   return g;
 }
 
+/**
+ * OWNER 30 DEC, the big tavern: a real chimney breast. The fireplace stands out into the room on a broad fieldstone body, a sloped shoulder at the
+ * mantel, a narrower flue above it. Only its sides and shoulders are ever seen (the fireplace itself is the front), so the courses are laid there.
+ */
+function breast(g: THREE.Group, out: number): void {
+  const D = out - 0.06; // it ends just behind the fireplace's own face
+  const z = -out + D / 2;
+  const C = 0.29;
+  for (const s of [-1, 1]) {
+    // Five courses, each a big and a small stone that swap places; every other one stands a finger proud.
+    for (let k = 0; k < 5; k++) {
+      const far = k % 2 ? D * 0.62 : D * 0.38;
+      const w = 0.4 + (k % 2) * 0.03;
+      const tones = [STONE, STONE_DARK, STONE_LIT] as const;
+      slab(g, w, C - 0.015, far - 0.012, tones[k % 3]!, s * (0.62 + w / 2), k * C, -out + far / 2);
+      slab(g, w - 0.015, C - 0.015, D - far - 0.012, tones[(k + 1) % 3]!, s * (0.62 + w / 2), k * C, -out + far + (D - far) / 2);
+    }
+    // The shoulder: two steps back to the flue.
+    slab(g, 0.36, 0.12, D, STONE_DARK, s * 0.83, 5 * C, z);
+    slab(g, 0.2, 0.13, D - 0.05, STONE, s * 0.78, 5 * C + 0.12, z);
+  }
+}
+
 /** `at` = the middle of the mouth on its wall line, `nx, nz` = that wall's way out (the west wall, or the back wall of the big tavern). */
-export function hallHearth(wall: THREE.Group, nx: number, nz: number, at: { x: number; z: number }): void {
-  const g = wallFrame(wall, nx, nz, at.x, at.z);
+export function hallHearth(wall: THREE.Group, nx: number, nz: number, at: { x: number; z: number; out?: number }): void {
+  const out = at.out ?? 0;
+  const g = wallFrame(wall, nx, nz, at.x - nx * out, at.z - nz * out);
+  if (out > 0) breast(g, out);
   const own = new THREE.Group();
   own.name = 'hall-hearth';
   own.userData.dynamic = true; // its own pictures: never merged into the wall

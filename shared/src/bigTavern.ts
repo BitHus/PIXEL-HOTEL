@@ -26,11 +26,19 @@ export function growTavern(state: GameState): GameState {
 
 function growOne(state: GameState, from: Room): GameState {
   const to = roomAtLevel({ ...from, shape: 'tavern_hall' }, from.level);
-  const seam = roomApart(from) ? BIG_TAVERN_ROWS.from * BUILD_CELL : Infinity;
-  const down = (y: number): number => (y >= seam ? y + BIG_TAVERN_ROWS.by * BUILD_CELL : y);
-  const runs = wallRuns(from);
-  // A piece on a back wall belongs to the floor edge under that wall, not to the height it hangs at.
-  const wallAt = (i: FurnitureItem): Point => ({ x: i.x, y: i.wallSide ? i.y : (backLineOf(runs, i) ?? i.y) });
-  const moved = remapRoomContents(state, from, to, (p) => ({ x: p.x, y: down(p.y) }), wallAt);
+  const moved = roomApart(from) ? hallDown(state, from, to) : remapRoomContents(state, from, to, (p) => p, wallAtOf(from));
   return { ...moved, items: rehangWalls(moved.items, to) };
+}
+
+/** A piece on a back wall belongs to the floor edge under that wall, not to the height it hangs at. */
+const wallAtOf = (from: Room): ((i: FurnitureItem) => Point) => {
+  const runs = wallRuns(from);
+  return (i) => ({ x: i.x, y: i.wallSide ? i.y : (backLineOf(runs, i) ?? i.y) });
+};
+
+/** Everything from the pass row down moves two rows: the apart kitchen of the big tavern is two rows deeper (also tavernLayout.ts: Keep mine). */
+export function hallDown(state: GameState, from: Room, to: Room): GameState {
+  const seam = BIG_TAVERN_ROWS.from * BUILD_CELL;
+  const down = (y: number): number => (y >= seam ? y + BIG_TAVERN_ROWS.by * BUILD_CELL : y);
+  return remapRoomContents(state, from, to, (p) => ({ x: p.x, y: down(p.y) }), wallAtOf(from));
 }

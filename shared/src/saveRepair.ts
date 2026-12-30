@@ -147,6 +147,11 @@ function repairLayers(room: Obj, count: (n: number) => void): Obj {
     count(room.drops.length - drops.length);
     out.drops = drops;
   }
+  // The worn spots (restore.ts): a list of words, or nothing.
+  if (room.worn !== undefined) {
+    if (Array.isArray(room.worn)) out.worn = room.worn.filter((w) => typeof w === 'string');
+    else delete out.worn;
+  }
   return out;
 }
 

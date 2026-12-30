@@ -51,7 +51,6 @@ import { ERRANDS, handInErrand } from './errands.ts';
 import { RENOWN_RANKS } from './renown.ts';
 import {
   BLOCK_HIT_COOLDOWN_MS,
-  CELLAR_BUILD_COST,
   CELLAR_UPGRADE_COST,
   CLAW_FREE_PER_DAY,
   CLAW_PILE_MIX,
@@ -347,13 +346,13 @@ export function worstHour(stage: Stage): { total: number; parts: Record<string, 
 
 // ---------- Faucet / sink per stage ----------
 
-/** The one-off gem sinks: every catalog piece once, every catalog style once, the room upgrades (hotel + tavern + farm) and the cellar. */
+/** The one-off gem sinks: every catalog piece once, every catalog style once, the room upgrades (hotel + tavern + farm) and the cellar upgrades (the cellar itself is free since 30 Dec). */
 export function oneOffSinks(): { catalog: number; styles: number; rooms: number; cellar: number; total: number } {
   const catalog = catalogTypes().reduce((a, t) => a + catalogPrice(t.id), 0);
   const styles = STYLE_TYPES.filter((s) => s.inCatalog).reduce((a, s) => a + stylePrice(s), 0);
   const roomUp = ROOM_UPGRADE_COST[2] + ROOM_UPGRADE_COST[3];
   const rooms = 2 * roomUp + FARM_UPGRADE_COST[2] + FARM_UPGRADE_COST[3];
-  const cellar = CELLAR_BUILD_COST + CELLAR_UPGRADE_COST[0] + CELLAR_UPGRADE_COST[1];
+  const cellar = CELLAR_UPGRADE_COST[0] + CELLAR_UPGRADE_COST[1];
   return { catalog, styles, rooms, cellar, total: catalog + styles + rooms + cellar };
 }
 

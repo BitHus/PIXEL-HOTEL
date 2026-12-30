@@ -1,19 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { CELLAR_FIRST_SPORES, CELLAR_LOAM_CELLS, CELLAR_UNLOCK_LEVEL, CELLAR_BUILD_COST, PLANTS_ROOM_CAP, PLANT_REFUSALS } from './config.ts';
-import { buildCellar } from './cellarRooms.ts';
-import { furnishCellar } from './cellarFurnishing.ts';
+import { CELLAR_FIRST_SPORES, CELLAR_LOAM_CELLS, PLANTS_ROOM_CAP, PLANT_REFUSALS } from './config.ts';
 import { CELLAR_FIRST_SEED, CELLAR_YOUNG_READY_MS, cellarSproutsGiven, plantCellarSprouts } from './cellarSprouts.ts';
 import { cellarLoamCells, isCellarLoam, isDarkSeed, plantProblem, plantSeed, spliceSeed } from './farm.ts';
 import { applyChange } from './ledger.ts';
 import { createNewPlayer } from './newPlayer.ts';
 import { roomAtLevel } from './room.ts';
+import { withoutCellar } from './testBoughtCellar.ts';
 
 const ctx = { standing: [], from: null };
 function withCellar() {
   const s = createNewPlayer(undefined, 0);
-  const rich = applyChange(s, { reason: 'debug', gems: CELLAR_BUILD_COST, materials: { turnip_seed: 2, glowcap_spore: 2 } }, 1)!;
-  const built = buildCellar({ ...rich, player: { ...rich.player, level: CELLAR_UNLOCK_LEVEL } }, 2)!;
-  return furnishCellar(built, 3);
+  const bag = applyChange(s, { reason: 'debug', materials: { turnip_seed: 2, glowcap_spore: 2 } }, 1)!;
+  return { ...bag, currentRoomId: bag.player.cellarRoomId! };
 }
 const cellarOf = (s: ReturnType<typeof withCellar>) => s.rooms.find((r) => r.id === s.player.cellarRoomId)!;
 
@@ -67,8 +65,9 @@ describe('R21-CELLAR-1a growing in the dark', () => {
     expect(plantCellarSprouts(next, 200_000)).toBe(next);
   });
 
-  it('no cellar: nothing happens', () => {
+  it('no cellar, or not standing in it yet: nothing happens', () => {
     const s = createNewPlayer(undefined, 0);
     expect(plantCellarSprouts(s, 5)).toBe(s);
+    expect(plantCellarSprouts(withoutCellar(s), 5)).toEqual(withoutCellar(s));
   });
 });

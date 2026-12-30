@@ -466,6 +466,7 @@ export type LedgerReason =
   | 'sale'
   | 'catalog'
   | 'room_upgrade'
+  | 'restore'
   | 'dungeon_key'
   | 'dungeon_bank'
   | 'blacksmith'

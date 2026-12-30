@@ -68,7 +68,7 @@ export function save41Start(shopShape = 'square_shop', at = 0): GameState {
   const now = base.rooms.find((r) => r.id === base.tavern.roomId)!;
   const { annexAbove: _above, backRooms: _back, ...flat } = now;
   const room = roomAtLevel(flat as Room, now.level);
-  const p = SAVE41_START[shopShape]!;
+  const p = SAVE41_START[shopShape] ?? SAVE41_START.square_shop!; // a shape from after SAVE 41 (tavern_hall) starts like the square one
   const it = (uid: number, typeId: string, [x, y]: [number, number], facing: Facing = 'down', onItemUid: number | null = null): GameState['items'][number] => ({ uid, typeId, ownerId: base.player.id, roomId: room.id, x, y, facing, onItemUid });
   const items = [
     it(1, 'counter', p.counter),

@@ -56,6 +56,8 @@ const BAR_PIECE = 'bar';
 const LEGACY_STOVE_SPOT: Record<string, { x: number; y: number }> = {
   square_shop: { x: 160, y: 384 }, long: { x: 96, y: 640 }, l_shape: { x: 160, y: 512 }, plus: { x: 128, y: 384 }, wide_hall: { x: 160, y: 320 },
 };
+import { wearRoom } from './restore.ts';
+import { giveCellar } from './cellarRooms.ts';
 import { starterGrant } from './tailorStall.ts';
 import { footprintCenter } from './placing.ts';
 import { STASH_PIECE, stashSpot } from './stashStart.ts';
@@ -174,8 +176,9 @@ export function createNewPlayer(config: NewPlayerConfig = DEFAULT_NEW_PLAYER, at
   startItems.push(...riders);
   const stand = riders[1]!;
   // 3e FOOD STASH: the serving hatch stands in the kitchen annex next to the stove (dishes are served from it; it starts empty).
-  const shopRoom = createRoom(config.shopRoomId, 'shop', 1, config.playerId, config.shopShape);
-  if (old) delete shopRoom.planV;
+  const made0 = createRoom(config.shopRoomId, 'shop', 1, config.playerId, config.shopShape);
+  if (old) delete made0.planV;
+  const shopRoom = made0.planV === 4 ? wearRoom(made0) : made0; // a bit run down: the player mends it (restore.ts)
   const stove = startItems.find((i) => i.typeId === 'stove');
   const hatchSpot = shopStart?.[STASH_PIECE];
   const hatchAt = hatchSpot ? { ...hatchSpot, facing: 'down' as const } : stashSpot(shopRoom, startItems, stove ? footprintCenter(stove, stove.typeId) : null);
@@ -244,7 +247,9 @@ export function createNewPlayer(config: NewPlayerConfig = DEFAULT_NEW_PLAYER, at
   // The start furniture (counter, stall table) is in the Book from the start.
   let seen = state.player.seen;
   for (const item of state.items) seen = addSeen(seen, item.typeId, 1, at);
-  const made = arrangeState({ ...state, player: { ...state.player, seen } });
+  // The cellar is there from the start (owner 30 Dec), bare and a bit run down; a game from before had to buy it.
+  const withSeen = { ...state, player: { ...state.player, seen } };
+  const made = arrangeState(old ? withSeen : giveCellar(withSeen, at));
   return config.start === 'bar' ? barStart(made) : made;
 }
 

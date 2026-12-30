@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BAKEHOUSE_PIECES, ITEM_SETS, SAVE_VERSION, claimTrophy, setCompanion, WOODS_NODES, applyChange, buildCellar, claimLevelGifts, fillCask, LEVEL_TOTAL_XP, stashPieces, craft, createNewPlayer, getRecipe, giveBasicTools, newCaveRun, readSave, toSaveText, fishStock, makeFishTrade } from './index.ts';
+import { BAKEHOUSE_PIECES, ITEM_SETS, SAVE_VERSION, claimTrophy, setCompanion, WOODS_NODES, applyChange, claimLevelGifts, fillCask, LEVEL_TOTAL_XP, stashPieces, craft, createNewPlayer, getRecipe, giveBasicTools, newCaveRun, readSave, toSaveText, fishStock, makeFishTrade } from './index.ts';
 import { idsFingerprint, repairKnownIds } from './saveIds.ts';
 
 /**
@@ -43,9 +43,11 @@ const KNOWN_IDS_AT: Record<number, string> = {
   88: '1006:9fa85642', // RARE FINDS OF THE WATER: two bag items, three clothes, two rods (repair never drops bag items, clothing or gear), no new repair ids
   89: '1006:9fa85642', // TWO MORE BONE WALLS: wall styles long_bone_wall and skull_niche_wall (repair never drops a style), no new repair ids
   90: '1010:c64d4f63', // + THE AQUARIUMS: 4 furniture types (fish_bowl, porthole_tank, column_tank, long_tank)
+  91: '1010:c64d4f63', // free here: 90 -> 91 belongs to claude/trofee-30dec (its line wins at the merge, and 92 takes its list)
+  92: '1010:c64d4f63', // THE BIG TAVERN: a shape bump (the room shape tavern_hall, the 16 x 12 cellar, Room.worn), no new repair ids
 };
 /** Bumps for a changed GameState shape only: these repeat the id list of the version before them. */
-const SHAPE_ONLY = [70, 72, 74, 76, 77, 79, 81, 87, 88, 89];
+const SHAPE_ONLY = [70, 72, 74, 76, 77, 79, 81, 87, 88, 89, 91, 92];
 
 describe('old client guard', () => {
   it('THE AQUARIUMS: a SAVE 89 room with a fish tank loads at 90 unchanged, and the four new tanks survive a save and a load', () => {
@@ -574,7 +576,7 @@ describe('THE KITCHEN CHAIN save (74 -> 75)', () => {
   it('BIG CASKS: a SAVE 77 save with racks and ripening mugs loads at 78 exactly, and a loose cask with its mugs survives repair', () => {
     const s = createNewPlayer(undefined, 1_000);
     const rich = applyChange({ ...s, player: { ...s.player, level: 9 } }, { reason: 'debug', gems: 5_000, materials: { root_ale: 9 } }, 1_100)!;
-    const built = buildCellar(rich, 1_200)!;
+    const built = rich;
     const room = built.player.cellarRoomId!;
     const [cask] = built.items.filter((i) => i.typeId === 'cellar_cask');
     const racks = [[901, 192, 32], [902, 256, 32]].map(([uid, x, y]) => ({ ...cask!, uid: uid!, typeId: 'keg_rack', roomId: room, x: x!, y: y! }));

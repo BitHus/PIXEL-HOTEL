@@ -14,9 +14,9 @@ import { createRoom, type Room } from './room.ts';
 import { isSeedId } from './materials.ts';
 import { clearDoorSpots } from './innDoorClear.ts';
 import { widenStoves } from './stoveWide.ts';
-import { growCellar } from './bigCellar.ts';
+import { growCellar, growCellar92 } from './bigCellar.ts';
 import { growTavern } from './bigTavern.ts';
-import { addCellarForRacks, dissolveKitchenRoom, growKitchenAnnex, moveKitchenToAnnex } from './cellarRooms.ts';
+import { addCellarForRacks, giveCellar, dissolveKitchenRoom, growKitchenAnnex, moveKitchenToAnnex, refundCellar } from './cellarRooms.ts';
 import { retireRoundTables } from './retireRoundTable.ts';
 import { convertCounters } from './modularBar.ts';
 import { moveKitchenAbove } from './kitchenAbove.ts';
@@ -47,6 +47,9 @@ export type SaveProblem = 'bad_json' | 'not_a_save' | 'too_old' | 'too_new' | 'i
 export type LoadResult =
   | { ok: true; state: GameState; version: number; migrated: boolean; returnedToBag: number; farmChanged: boolean; kitchenChanged: boolean; shopClosed: boolean; barChanged: boolean; doorsChanged: number; dropped: number }
   | { ok: false; problem: SaveProblem; version?: number };
+
+/** Migration 91 -> 92: a cellar for everybody (bare and free), and the gems back for a bought one. */
+const freeCellar = (s: GameState): GameState => refundCellar(giveCellar(s, s.tavern.updatedAt), s.tavern.updatedAt);
 
 /**
  * Migrations: MIGRATIONS[n] turns a version n state into a version n + 1 state. Add one each
@@ -521,8 +524,9 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   // put on; what the save already earned comes with the next catch, crypt run or order served (hats.ts).
   84: (state) => state,
   // 91 -> 92 (THE BIG TAVERN, owner 30 Dec): every tavern of the shape 'square_shop' becomes a 'tavern_hall' (hall 25 x 14, kitchen 12 x 8 at level 1).
+  // Every cellar grows to 16 x 12; a save without one gets it free, a bought one gives its gems back when the ledger still shows it (cellarRooms.ts).
   // Nothing is lost, nothing is re-seated (bigTavern.ts). An older build does not know the shape (OLD CLIENT GUARD).
-  91: (state) => (isObject(state) && Array.isArray(state.rooms) && Array.isArray(state.items) && isObject(state.tavern) ? growTavern(state as unknown as GameState) : state),
+  91: (state) => (isObject(state) && Array.isArray(state.rooms) && Array.isArray(state.items) && isObject(state.tavern) ? freeCellar(growCellar92(growTavern(state as unknown as GameState))) : state),
   // 90 -> 91: the wall trophies (branch claude/trofee-30dec holds the real step; take that line when the branches meet).
   90: (state) => state,
   // 89 -> 90 (THE AQUARIUMS, 30 Dec): no shape change. Four new furniture types (fish_bowl, porthole_tank, column_tank, long_tank): an older build does

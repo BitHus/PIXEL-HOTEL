@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fillCask } from './casks.ts';
 import { furnishCellar } from './cellarFurnishing.ts';
-import { buildCellar } from './cellarRooms.ts';
-import { CELLAR_BUILD_COST, CELLAR_UNLOCK_LEVEL } from './config.ts';
+import { boughtCellar } from './testBoughtCellar.ts';
 import { canPlace, getFurnitureType, pickUpItem, roomBlockers, standPointFor } from './furniture.ts';
 import { innTravel } from './innDoors.ts';
 import { applyChange } from './ledger.ts';
@@ -12,8 +11,8 @@ import { readSave, toSaveText } from './save.ts';
 
 function starter() {
   const s = createNewPlayer(undefined, 0);
-  const rich = applyChange(s, { reason: 'debug', gems: CELLAR_BUILD_COST, materials: { root_ale: 1 } }, 1)!;
-  const built = buildCellar({ ...rich, player: { ...rich.player, level: CELLAR_UNLOCK_LEVEL } }, 2)!;
+  const rich = applyChange(s, { reason: 'debug', materials: { root_ale: 1 } }, 1)!;
+  const built = boughtCellar(rich, 2);
   const room = built.rooms.find(r => r.id === built.player.cellarRoomId)!;
   const rack = built.items.find(i => i.roomId === room.id)!;
   return { built, room, rack };
@@ -41,7 +40,7 @@ describe('cellar stores', () => {
     const { built, room, rack } = starter();
     const next = furnishCellar(built, 3);
     // The rack you buy fits beside the two loose casks.
-    const second = { ...rack, uid: next.nextUid, typeId: 'keg_rack', x: 192 };
+    const second = { ...rack, uid: next.nextUid, typeId: 'keg_rack', x: 256 };
     const type = getFurnitureType(second.typeId);
     expect(canPlace(room, next.items, type, second.x, second.y, second.facing)).toBe(true);
     const grid = buildNavGrid(room, roomBlockers(room, [...next.items, second]));

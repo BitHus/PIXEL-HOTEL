@@ -25,11 +25,11 @@ describe('createNewPlayer (brief section 9)', () => {
     expect(s.rooms.find((r) => r.kind === 'lakeside')).toMatchObject({ floorStyle: 'grass', wallStyle: 'hedge' });
   });
 
-  it('has an empty level 1 hotel room (576x384) and a level 1 shop room (576x512: the kitchen annex of 6 rows above 10 rows of main floor)', () => {
+  it('has an empty level 1 hotel room (576x384) and a level 1 shop room (800x704, SAVE 92: 8 kitchen rows above a hall of 14 rows)', () => {
     const hotel = s.rooms.find((r) => r.id === s.player.hotelRoomId);
     const shop = s.rooms.find((r) => r.id === s.player.shopRoomId);
     expect(hotel).toMatchObject({ kind: 'hotel', level: 1, w: 576, h: 384, ownerId: s.player.id });
-    expect(shop).toMatchObject({ kind: 'shop', level: 1, w: 576, h: 512, ownerId: s.player.id, annexAbove: true });
+    expect(shop).toMatchObject({ kind: 'shop', level: 1, w: 800, h: 704, ownerId: s.player.id, annexAbove: true });
     expect(s.rooms).toHaveLength(4); // hotel, tavern, farm, lakeside (the kitchen is a walled area of the tavern)
     // Step 9f: a level 1 lakeside (576x384) with 8 whole trees.
     expect(s.rooms.find((r) => r.id === s.player.lakesideRoomId)).toMatchObject({ kind: 'lakeside', level: 1, w: 576, h: 384 });
@@ -47,10 +47,10 @@ describe('createNewPlayer (brief section 9)', () => {
     expect(s.hotbar).toEqual(Array(HOTBAR_SLOTS).fill(null));
   });
 
-  it('puts the modular bar (6 pieces, register on the first, tap stand on the third), a table with ONE chair (owner 22 Dec), a bench and rug by the hearth, and the barrel and stove in the kitchen above, at their fixed spots; no stall table (S3)', () => {
+  it('puts the modular bar (4 pieces, register on the first, tap stand on the third), a table with ONE chair (owner 22 Dec), a bench and rug by the hearth, and the barrel and stove in the kitchen above, at their fixed spots; no stall table (S3)', () => {
     const shop = s.items.filter((i) => i.roomId === s.player.shopRoomId);
-    expect(shop.map((i) => i.typeId).sort()).toEqual(['bar', 'bar', 'bar', 'bar', 'bar', 'bar', 'bench', 'brewing_barrel', 'chair', 'register', 'rug', 'serving_hatch', 'stove', 'table', 'tap_stand']);
-    const at = getRoomShape('square_shop').apartStart!.bar!; // the first bar piece: the shape's own start spot (KITCHEN APART: apartStart)
+    expect(shop.map((i) => i.typeId).sort()).toEqual(['bar', 'bar', 'bar', 'bar', 'bench', 'brewing_barrel', 'chair', 'register', 'rug', 'serving_hatch', 'stove', 'table', 'tap_stand']);
+    const at = getRoomShape('tavern_hall').apartHallStart!.bar!; // the first bar piece: the shape's own start spot (KITCHEN APART: apartStart)
     expect(shop.find((i) => i.typeId === 'bar')).toMatchObject({ x: at.x, y: at.y, facing: 'down' });
     expect(shop.find((i) => i.typeId === 'register')!.onItemUid).toBe(shop.find((i) => i.typeId === 'bar')!.uid);
     const shopRoom = s.rooms.find((r) => r.id === s.player.shopRoomId)!;
@@ -89,7 +89,7 @@ describe('a new player from character creation (step 7b)', () => {
     expect(s.player.name).toBe('Ada Lovely 7');
     expect(s.look).toEqual(look); // EI-R2: the 3D game draws every piece (the CH1 2D tunic swap is gone)
     expect(s.rooms.find((r) => r.id === s.player.hotelRoomId)).toMatchObject({ shape: 'l_shape', level: 1, kind: 'hotel' });
-    expect(s.rooms.find((r) => r.id === s.player.shopRoomId)).toMatchObject({ shape: 'square_shop', level: 1, kind: 'shop' }); // the tavern is always the one fixed shape
+    expect(s.rooms.find((r) => r.id === s.player.shopRoomId)).toMatchObject({ shape: 'tavern_hall', level: 1, kind: 'shop' }); // the tavern is always the one fixed shape
     // EI-R1 + EI-R2: the picked top and bottoms are real wardrobe copies (one each), given in the 'start' ledger entry; the rest are at the tailor.
     expect(s.player.wardrobe).toEqual({ vest: 1, skirt: 1 });
     expect(s.ledger[0]).toMatchObject({ reason: 'start', clothing: { vest: 1, skirt: 1 } });
@@ -118,7 +118,7 @@ describe('a new player from character creation (step 7b)', () => {
     expect(configForChoice({ ...choice, look: { ...look, hairStyle: 'mohawk' } })).toBeNull();
     expect(configForChoice({ ...choice, look: { ...look, shirt: 999 } })).toBeNull();
     expect(configForChoice({ ...choice, hotelShape: 'square_shop' })).toBeNull();
-    expect(configForChoice({ ...choice, shopShape: 'square' })?.shopShape).toBe('square_shop'); // ignored, never an error
+    expect(configForChoice({ ...choice, shopShape: 'square' })?.shopShape).toBe('tavern_hall'); // ignored, never an error
     expect(cleanDisplayName('Émile 2')).toBe('Émile 2');
   });
 

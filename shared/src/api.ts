@@ -88,6 +88,7 @@ import type { TavernEvent } from './guests.ts';
 import type { TrayMug } from './tray.ts';
 import type { SplicePreview } from './splice.ts';
 import type { BenchSlot, BenchTryResult } from './bench.ts';
+import type { RestoreJob } from './restore.ts';
 import type { RealmGameAPI } from './realm/api.ts';
 
 /** ROOM DROPS: the drops of the room you are in after a step, and what happened in it. */
@@ -593,8 +594,8 @@ export interface GameAPI extends RealmGameAPI {
   buyBlocks(blockId: string, qty: number): Promise<GainList | null>;
   /** Upgrades a room one level (the items keep their places). Null = max level or not enough gold. */
   upgradeRoom(roomId: number): Promise<Room | null>;
-  /** CEL-4: builds the cellar (player level CELLAR_UNLOCK_LEVEL, CELLAR_BUILD_COST gold, one free keg rack). Null when it cannot be built. */
-  buildCellar(): Promise<Room | null>;
+  /** THE RUN-DOWN TAVERN (restore.ts): mends one worn spot of the room you are in, paid out of your bag. Null = refused (nothing worn there, or too few materials). */
+  restoreSpot(id: string): Promise<{ room: Room; job: RestoreJob; last: boolean } | null>;
   getRoom(roomId: number): Promise<Room | null>;
   /** The first-run hint to show now, or null when all are done. */
   currentHint(): Promise<string | null>;

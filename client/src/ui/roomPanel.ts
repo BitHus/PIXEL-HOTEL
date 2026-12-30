@@ -3,7 +3,7 @@
 // with the player's unlocked styles. Picking a style shows it on the room at once (applying is
 // free, so the live preview is the change itself; pick again to go back).
 
-import { BUILD_CELL, CELLAR_BUILD_COST, cellarCaskCap, CELLAR_UNLOCK_LEVEL, PREP_BONUS, ROOM_MAX_LEVEL, STYLE_TYPES, STAR_THRESHOLDS, type RoomStars, kitchenZone, soilCells, styleKey, upgradeCost, type Room, type StyleKind } from '@pixel-hotel/shared';
+import { BUILD_CELL, cellarCaskCap, PREP_BONUS, ROOM_MAX_LEVEL, STYLE_TYPES, STAR_THRESHOLDS, type RoomStars, kitchenZone, soilCells, styleKey, upgradeCost, type Room, type StyleKind } from '@pixel-hotel/shared';
 import { ROOM_NAMES } from './infoPanel.ts';
 import { el, textButton } from './dom.ts';
 import { panelShell } from './panelShell.ts';
@@ -24,16 +24,12 @@ export interface RoomHooks {
   /** CEL-2/4: opens another room of the tavern area (tavern, cellar). */
   openRoom(roomId: number): void;
   /** CEL-4: builds the cellar (the caller asks first). */
-  buildCellar(): void;
 }
 
 /** The rooms of the tavern area (CEL-2/4), for the Rooms cards. */
 export interface RoomLinks {
   tavernId: number;
   cellarId?: number;
-  playerLevel: number;
-  /** STAGED DISCOVERY (3D): true = the cellar is not open yet, so no Build the cellar card (an existing cellar still shows). */
-  cellarHidden?: boolean;
 }
 
 export interface RoomPanel {
@@ -78,15 +74,6 @@ export function createRoomPanel(parent: HTMLElement, hooks: RoomHooks): RoomPane
     };
     open('Tavern', links.tavernId, 'Guests, the bar, the taps.');
     if (links.cellarId !== undefined) open('Cellar', links.cellarId, `Mugs left in a cask ripen and sell for more. Casks here: up to ${cellarCaskCap(room.kind === 'cellar' ? room.level : 1)}.`);
-    else if (!links.cellarHidden) {
-      const b = textButton(`Build the cellar: ${CELLAR_BUILD_COST} ${moneyWords()}`, () => hooks.buildCellar());
-      const locked = links.playerLevel < CELLAR_UNLOCK_LEVEL;
-      b.disabled = locked;
-      b.classList.toggle('poor', !locked && gold < CELLAR_BUILD_COST);
-      const row = el('div', 'room-card');
-      row.append(b, el('div', 'panel-info', locked ? `The cellar opens at level ${CELLAR_UNLOCK_LEVEL}.` : 'A cool room under the tavern with two big casks: mugs ripen there.'));
-      cards.push(row);
-    }
     return cards;
   };
 

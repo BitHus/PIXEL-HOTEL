@@ -925,7 +925,7 @@
     ],
     "apartStart": {"bar": {"x": 176, "y": 320}, "bar_end": {"x": 336, "y": 320}, "tap_stand": {"x": 240, "y": 320}, "bar_stool_1": {"x": 304, "y": 352}, "bar_stool_2": {"x": 336, "y": 352}, "table": {"x": 192, "y": 448}, "chair_left": {"x": 144, "y": 448}, "chair_right": {"x": 240, "y": 448}, "chair_back": {"x": 176, "y": 416}, "chair_front": {"x": 208, "y": 416}, "brewing_barrel": {"x": 80, "y": 32}, "stove": {"x": 384, "y": 32}, "serving_hatch": {"x": 352, "y": 256}},
     "apartNookStart": {"serving_hatch": {"x": 448, "y": 256}, "hearth_rug": {"x": 80, "y": 512}, "hearth_bench": {"x": 64, "y": 544}, "brewing_barrel": {"x": 48, "y": 288}},
-    "apartHallStart": {"bar": {"x": 208, "y": 320}, "bar_end": {"x": 304, "y": 320}, "tap_stand": {"x": 272, "y": 320}, "bar_stool_1": {"x": 272, "y": 352}, "bar_stool_2": {"x": 304, "y": 352}, "table": {"x": 224, "y": 448}, "chair_left": {"x": 176, "y": 448}, "chair_right": {"x": 272, "y": 448}, "chair_back": {"x": 208, "y": 416}, "chair_front": {"x": 240, "y": 416}, "brewing_barrel": {"x": 176, "y": 288}, "stove": {"x": 384, "y": 32}, "serving_hatch": {"x": 448, "y": 256}, "hearth_rug": {"x": 128, "y": 352}, "hearth_bench": {"x": 128, "y": 384}}
+    "apartHallStart": {"bar": {"x": 240, "y": 320}, "bar_end": {"x": 336, "y": 320}, "tap_stand": {"x": 304, "y": 320}, "bar_stool_1": {"x": 304, "y": 352}, "bar_stool_2": {"x": 336, "y": 352}, "table": {"x": 224, "y": 448}, "chair_left": {"x": 176, "y": 448}, "chair_right": {"x": 272, "y": 448}, "chair_back": {"x": 208, "y": 416}, "chair_front": {"x": 240, "y": 416}, "brewing_barrel": {"x": 176, "y": 288}, "stove": {"x": 384, "y": 32}, "serving_hatch": {"x": 448, "y": 256}, "hearth_rug": {"x": 112, "y": 352}, "hearth_bench": {"x": 128, "y": 384}}
   },
   {
     "id": "cellar_room",
@@ -937,12 +937,12 @@
           {
             "x": 0,
             "y": 0,
-            "w": 12,
-            "h": 8
+            "w": 16,
+            "h": 12
           }
         ],
         "door": {
-          "x": 6
+          "x": 8
         }
       },
       {
@@ -950,12 +950,12 @@
           {
             "x": 0,
             "y": 0,
-            "w": 12,
-            "h": 8
+            "w": 16,
+            "h": 12
           }
         ],
         "door": {
-          "x": 6
+          "x": 8
         }
       },
       {
@@ -963,12 +963,12 @@
           {
             "x": 0,
             "y": 0,
-            "w": 12,
-            "h": 8
+            "w": 16,
+            "h": 12
           }
         ],
         "door": {
-          "x": 6
+          "x": 8
         }
       }
     ]

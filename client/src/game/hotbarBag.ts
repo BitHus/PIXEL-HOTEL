@@ -216,7 +216,7 @@ late.hotbar = hotbar;
     st.unlockedStyles = p.unlockedStyles;
     paintBar.update(paint.brush, paintableStyles(), prefs.cellGrid);
     catalog.refresh(p.wallet.gems, p.unlockedStyles, st.room, { gems: p.wallet.gems, unlocked: ownedClothing(p), spares: wardrobeSpares(p), owned: bagCounts() });
-    roomPanel.refresh(st.room, p.wallet.gems, p.unlockedStyles, st.room.kind === 'shop' ? st.tavern.appeal : null, st.room.kind === 'hotel' ? roomScore(st.room, st.items) : null, { tavernId: p.shopRoomId, cellarId: p.cellarRoomId, playerLevel: p.level });
+    roomPanel.refresh(st.room, p.wallet.gems, p.unlockedStyles, st.room.kind === 'shop' ? st.tavern.appeal : null, st.room.kind === 'hotel' ? roomScore(st.room, st.items) : null, { tavernId: p.shopRoomId, cellarId: p.cellarRoomId });
     const materials = st.inventory.materials;
     const usable = (typeId: string): boolean =>
       countInInventory(st.inventory.furniture, typeId) > 0 && fitsRoomKind(getFurnitureType(typeId), st.room);

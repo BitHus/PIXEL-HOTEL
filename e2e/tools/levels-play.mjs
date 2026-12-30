@@ -1,6 +1,6 @@
 // Vanuit de studio: node e2e/tools/levels-play.mjs [desktop|touch]
 // Lokale proef met een verse spelstand. Alleen de beginsituatie is voorbereid.
-// Menu → Room → Upgrade opent L2 en L3. Build the cellar opent de kelder.
+// Menu → Room → Upgrade opent L2 en L3. Open cellar opent de kelder.
 // De proef leest de 3D-projectie voor echte tikken. Geen verplaatsing via de test-API.
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -137,13 +137,11 @@ async function visit(browser, url, { name, width, height, touch }) {
     }
 
     await openRoom();
-    await press(room.getByRole('button', { name: /^Build the cellar:/ }));
-    await confirm('Build', 300);
-    purse -= 300;
+    await press(room.getByRole('button', { name: 'Open cellar' })); // everybody has one, free (30 Dec)
     await arrive('cellar', 1, purse);
     await shot('kelder');
     await controls('kelder');
-    await tapWorld('keg_rack');
+    await tapWorld('cellar_cask');
     const rack = page.locator('.cask-panel:visible');
     const slot = rack.locator('.cask-card.empty').first();
     assert.match(await slot.innerText(), /Root ale/i);

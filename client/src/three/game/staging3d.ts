@@ -4,9 +4,9 @@
 // A New card waits while a panel or the menu is open, a run is on or an order waits, and while a guide step is active; a place the player
 // has already been to or used gets no card (tester 22 Dec); the first-steps guide also holds cards back until the first
 // shift is done (three guests served and nobody at a table), and at most one card shows per STAGE_CARD_GAP_MS (A3, shared/src/staging.ts stageCardNow; the last Got it = device storage).
-// The cards already shown are device storage (no save change); a fresh staged game (nothing open yet) starts the list again.
+// The cards already shown are device storage (no save change); a fresh staged game (nothing open yet but the cellar, which everybody has) starts the list again.
 import './staging3d.css';
-import { cellarSavingHint, parseStageSeen, PLACE_STAGES, servedTotal, stageCardNow, stageCardsDue, stageStep, timelyCards, type GameAPI, type Guest, type Player, type StageId, type StageView } from '@pixel-hotel/shared';
+import { parseStageSeen, PLACE_STAGES, servedTotal, stageCardNow, stageCardsDue, stageStep, timelyCards, type GameAPI, type Guest, type Player, type StageId, type StageView } from '@pixel-hotel/shared';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import { cardUp } from '../../ui/cardTurn.ts';
 import { el } from '../../ui/dom.ts';
@@ -176,14 +176,13 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
     if (guestBusy && home() && showing !== null) card.hidden = true;
   });
 
-  /** One goal at the foot of the Menu. While saving for the cellar it replaces the usual next unlock. */
+  /** One goal at the foot of the Menu: the next unlock. */
   const nextUp = el('p', 'gm3d-next');
   const drawNext = (next: StageView['next'], player?: Player): void => {
     if (!nextUp.parentElement) h.ui.ownerDocument.querySelector('.gm3d-grid')?.append(nextUp);
-    const goal = player && player.cellarRoomId == null ? cellarSavingHint(player.wallet.gems) : null;
     const line = next && !h.guideOn?.() ? stageLockLine(next.id) : null;
-    nextUp.hidden = goal === null && line === null;
-    nextUp.textContent = goal ?? (line === null ? '' : `Next: ${line}`);
+    nextUp.hidden = line === null;
+    nextUp.textContent = line === null ? '' : `Next: ${line}`;
   };
 
   /** What the player has, for the lock lines. The view says the renown itself, unless its next step only waits for a level. */
@@ -215,7 +214,7 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
       setStageView(v, progress);
       drawNext(v.next, player);
       // A fresh staged game (nothing open yet) starts the shown list again (a tester's second new game on this device).
-      if (v.staged && v.open.length === 0 && seen.length > 0) {
+      if (v.staged && v.open.every((id) => id === 'cellar') && seen.length > 0) {
         landFolded = undefined;
         seen = [];
         h.store.set(STAGE_SEEN_KEY, '');

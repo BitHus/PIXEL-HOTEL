@@ -15,7 +15,7 @@ import { upgradeRoom } from './economy.ts';
 const LEVELS = [1, 2, 3] as const;
 const shopShapes = shapesFor('shop').filter((s) => s.shopStart);
 /** The annex areas (cells) of the partition-wall annex (save 39), per shape and level: the new annex must be at least 1.5 times as big (owner: the kitchen is too small). */
-const OLD_AREA: Record<string, number[]> = { square_shop: [20, 30, 35], long: [16, 25, 30], l_shape: [20, 30, 35], plus: [20, 25, 30], wide_hall: [20, 30, 35] };
+const OLD_AREA: Record<string, number[]> = { square_shop: [20, 30, 35], tavern_hall: [20, 30, 35], long: [16, 25, 30], l_shape: [20, 30, 35], plus: [20, 25, 30], wide_hall: [20, 30, 35] };
 
 describe('the open kitchen annex', () => {
   it('only a tavern has one; hotel, farm and a missing room have none', () => {
@@ -160,7 +160,7 @@ describe('the start layout (START LAYOUT REDO, owner 19 Nov)', () => {
   });
 });
 describe('the real bar and its start layout across shapes and levels (job 3d, 19 Nov)', () => {
-  const BAR_MIN: Record<string, number> = { square_shop: 6, l_shape: 6, wide_hall: 6, plus: 6, long: 3 }; // long: its annex is only 4 cells wide at level 1
+  const BAR_MIN: Record<string, number> = { square_shop: 6, tavern_hall: 4, l_shape: 6, wide_hall: 6, plus: 6, long: 3 }; // long: its annex is only 4 cells wide at level 1
   it('a long bar of one-cell pieces: the register on the first (the checkout end), a tap stand in the middle, bar stools along the front, all in a row', () => {
     for (const sh of shopShapes) {
       const s = createNewPlayer({ ...DEFAULT_NEW_PLAYER, shopShape: sh.id }, 0);

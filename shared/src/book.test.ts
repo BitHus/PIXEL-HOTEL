@@ -39,7 +39,7 @@ describe('the seen list (Player.seen, step 9e)', () => {
     // EI-R2: only the picked top and bottoms (the default look's).
     expect(Object.keys(s.player.seen).sort()).toEqual(['bar', 'bench', 'brewing_barrel', 'chair', 'cloth', 'register', 'rug', 'serving_hatch', 'stove', 'table', 'tap_stand', 'wood', s.look.top, s.look.bottoms].sort());
     expect(s.player.seen.wood).toEqual({ count: 4, firstSeenAt: 1000 });
-    expect(s.player.seen.bar).toEqual({ count: 6, firstSeenAt: 1000 }); // MODULAR BAR: six bar pieces
+    expect(s.player.seen.bar).toEqual({ count: 4, firstSeenAt: 1000 }); // MODULAR BAR: four bar pieces (SAVE 92; the player adds more)
     expect(s.player.bookRewards).toEqual([]);
   });
 
@@ -107,7 +107,7 @@ describe('the seen list (Player.seen, step 9e)', () => {
 
   it('ownedFinds counts materials and furniture', () => {
     const s = fresh();
-    expect(ownedFinds(s)).toEqual({ wood: 4, cloth: 2, bar: 6, table: 1, chair: 1, bench: 1, rug: 1, brewing_barrel: 1, stove: 1, register: 1, tap_stand: 1, serving_hatch: 1 });
+    expect(ownedFinds(s)).toEqual({ wood: 4, cloth: 2, bar: 4, table: 1, chair: 1, bench: 1, rug: 1, brewing_barrel: 1, stove: 1, register: 1, tap_stand: 1, serving_hatch: 1 });
   });
 
   it('addSeen keeps the first time', () => {

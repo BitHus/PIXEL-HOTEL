@@ -8,8 +8,9 @@ import { doorAt, doorTapAt, innDoorSpots, innTravel } from './innDoors.ts';
 import { doorArrivalPoint } from './doorArrive.ts';
 import { kitchenZone } from './kitchen.ts';
 import { buildNavGrid, cellAt, isCellFree, reachableCells, type NavGrid } from './nav.ts';
-import { createNewPlayer, OPENING_BEFORE_22DEC } from './newPlayer.ts';
+import { createNewPlayer, DEFAULT_NEW_PLAYER, OPENING_BEFORE_22DEC } from './newPlayer.ts';
 import { furnishInn } from './innFurnishing.ts';
+import { growTavern } from './bigTavern.ts';
 import { guestZones, npcGrid } from './npcNav.ts';
 import { cellOnFloor, floorStyleAt, roomApart, roomAtLevel, wallBands, type Room } from './room.ts';
 import { readSave } from './save.ts';
@@ -42,8 +43,9 @@ function save55(): GameState {
   return r.state;
 }
 
-describe('the apart tavern (new game)', () => {
-  const s = createNewPlayer(undefined, 0);
+// SAVE 92: a new game has the big hall (bigTavern.test.ts); this is the 18 x 10 one from before it.
+describe('the apart tavern (22 Dec to SAVE 91)', () => {
+  const s = createNewPlayer({ ...DEFAULT_NEW_PLAYER, shopShape: 'square_shop' }, 0);
   const room = tavernOf(s);
   const back = roomApart(room)!;
 
@@ -206,7 +208,7 @@ describe('migration 55 -> 56 and the choice', () => {
       expect(bars.length).toBe(before.items.filter((i) => i.typeId === 'bar' && i.roomId === room.id).length);
       const back0 = roomApart(room)!;
       for (const b of bars) expect(b.y, 'the bar stands in the hall, behind it the staff strip').toBeGreaterThanOrEqual(back0.shift + 2 * BUILD_CELL);
-      if (fixture === 'today start') for (const b of bars) expect(b.y).toBe(8 * BUILD_CELL);
+      if (fixture === 'today start') for (const b of bars) expect(b.y).toBe(10 * BUILD_CELL); // SAVE 92: the hall starts two rows lower
       for (const id of ['register', 'tap_stand']) {
         const rider = s.items.find((i) => i.typeId === id)!;
         const on = s.items.find((i) => i.uid === rider.onItemUid)!;
@@ -237,15 +239,15 @@ describe('migration 55 -> 56 and the choice', () => {
         expect(inRect('serving_hatch', { x: Math.min(back.kitchen.x, back.pass.x), y: back.kitchen.y, w: back.kitchen.w + back.kitchen.x - Math.min(back.kitchen.x, back.pass.x), h: back.pass.y + back.pass.h - back.kitchen.y })).toBe(true);
         for (const i of s.items.filter((x) => x.roomId === room.id && x.onItemUid === null && x.typeId !== 'bar' && !['brewing_barrel', 'stove', 'serving_hatch'].includes(x.typeId))) {
           const was = before.items.find((o) => o.uid === i.uid)!;
-          expect([i.x, i.y], i.typeId).toEqual([was.x, was.y]);
+          expect([i.x, i.y], i.typeId).toEqual([was.x, was.y + 2 * BUILD_CELL]); // SAVE 92: with the hall, two rows down
         }
       }
       const table = s.items.find((i) => i.typeId === 'table')!;
       const was = before.items.find((i) => i.uid === table.uid)!;
-      if (mode === 'keep') expect([table.x, table.y, table.roomId], 'keep: the table never moved').toEqual([was.x, was.y, was.roomId]);
+      if (mode === 'keep') expect([table.x, table.y, table.roomId], 'keep: the table never moved').toEqual([was.x, was.y + 2 * BUILD_CELL, was.roomId]);
       else if (fixture === 'today start') {
         // rearrange: every piece of the new start tavern (but the hearth's bench and rug) stands on the same spot; the old chairs and stools stay too
-        const fresh = createNewPlayer(undefined, 0);
+        const fresh = growTavern(createNewPlayer({ ...DEFAULT_NEW_PLAYER, shopShape: 'square_shop' }, 0)); // the plan with the cellar door left of the bar, grown
         const pose = (x: GameState) => x.items.filter((i) => i.onItemUid === null).map((i) => `${i.typeId}@${i.x},${i.y},${i.facing}`).sort();
         const got = pose(s);
         for (const x of pose(fresh)) if (!/^(rug|bench)@/.test(x)) expect(got).toContain(x);

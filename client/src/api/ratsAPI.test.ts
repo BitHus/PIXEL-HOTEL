@@ -18,7 +18,6 @@ describe('cellar rats API', () => {
     const api = LocalGameAPI.open(storage, () => now, () => 0.5).api;
     const shop = (await api.getPlayer()).shopRoomId;
     await api.enterRoom(shop);
-    expect(await api.buildCellar()).not.toBeNull();
     await api.enterRoom(shop);
     const h = api as unknown as LocalGameAPI;
     const rung = startNight(h.state, now, 3);

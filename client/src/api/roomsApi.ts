@@ -4,7 +4,7 @@
 import { takeDropsAlong,
   placedPlaces,
   type PlacedPlace,
-  furnishInn, furnishCellar, plantCellarSprouts, tidyStarterInn, tidyKitchen18, tidyFront19, grantRankWear,
+  furnishInn, furnishCellar, giveCellar, plantCellarSprouts, tidyStarterInn, tidyKitchen18, tidyFront19, grantRankWear,
   emoteAllowed,
   emoteAfterState,
   emoteAt,
@@ -32,7 +32,8 @@ import { takeDropsAlong,
   returnOrphanWorks,
   unlockStyle,
   upgradeRoom,
-  buildCellar,
+  restoreSpot,
+  type RestoreJob,
   lookAllowed,
   tidyLook,
   buildWalkGrid,
@@ -89,7 +90,7 @@ export function prepareInn(h: LocalGameAPI): void {
   const at = h.now();
   // OP-1: an old untouched starter layout is tidied first (starterTidy.ts), so a new-pose start table can still be furnished.
   // EI-A3 piece 19: a save that collected renown rank 2 before it had the keg pack gets it once (renown.ts grantRankWear).
-  const next = grantRankWear(plantCellarSprouts(furnishCellar(furnishInn(tidyFront19(tidyKitchen18(tidyStarterInn(h.state, at), at), at), at), at), at), at);
+  const next = grantRankWear(plantCellarSprouts(furnishCellar(giveCellar(furnishInn(tidyFront19(tidyKitchen18(tidyStarterInn(h.state, at), at), at), at), at), at), at), at);
   if (next === h.state) return;
   h.commit(next);
   h.tavernGrid = null;
@@ -107,7 +108,7 @@ export const roomsApi = {
     const room = h.state.rooms.find((r) => r.id === roomId);
     if (!room) throw new Error(`no room ${roomId}`);
     bringDrops(h, roomId);
-    if (h.state.currentRoomId !== roomId) h.commit({ ...h.state, currentRoomId: roomId });
+    if (h.state.currentRoomId !== roomId) h.commit(plantCellarSprouts({ ...h.state, currentRoomId: roomId }, h.now())); // the first look in the cellar is not empty
     tavernApi.settleOnEnter(h, roomId); // GUEST RAMP C: guests still walking up outside sit down at once
     h.debugRects = [];
     takeLineIn(h);
@@ -127,7 +128,7 @@ export const roomsApi = {
     const room = h.state.rooms.find((r) => r.id === trip.roomId);
     if (!room) return null;
     bringDrops(h, trip.roomId);
-    h.commit({ ...h.state, currentRoomId: trip.roomId });
+    h.commit(plantCellarSprouts({ ...h.state, currentRoomId: trip.roomId }, h.now()));
     tavernApi.settleOnEnter(h, trip.roomId); // GUEST RAMP C
     h.debugRects = [];
     const p = h.state.player;
@@ -312,12 +313,12 @@ export const roomsApi = {
     return h.roomById(roomId);
   },
 
-  async buildCellar(h: LocalGameAPI): Promise<Room | null> {
-    const next = buildCellar(h.state, h.now());
-    if (!next) return null;
-    if (!h.commitPaid(plantCellarSprouts(furnishCellar(next, h.now()), h.now()))) return null; // R21-CELLAR-1a: the first visit is not empty
+  async restoreSpot(h: LocalGameAPI, id: string): Promise<{ room: Room; job: RestoreJob; last: boolean } | null> {
+    const done = restoreSpot(h.state, id, h.now());
+    if (!done || !h.commitPaid(done.state)) return null;
+    h.grid = h.buildGrid(); // the pile no longer stands in the way
     h.tavernGrid = null;
-    return h.roomById(next.player.cellarRoomId!);
+    return { room: h.roomById(h.state.currentRoomId)!, job: done.job, last: done.last };
   },
 
   async getRoom(h: LocalGameAPI, roomId: number): Promise<Room | null> {

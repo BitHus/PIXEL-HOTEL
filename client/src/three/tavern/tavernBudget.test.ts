@@ -102,7 +102,7 @@ const box = (o: THREE.Object3D): THREE.Box3 => {
 
 /** A new tavern (one chair, owner 22 Dec) after the player bought the seats the old opening came with. */
 function filled(s: GameState): GameState {
-  const at = getRoomShape('square_shop').apartStart!;
+  const at = getRoomShape('tavern_hall').apartHallStart!;
   const add = TAVERN_FULL_ITEMS.filter((i) => /^(chair|bar_stool)_/.test(i.key) && i.key !== 'chair_left');
   return { ...s, items: [...s.items, ...add.map((i, k) => ({ uid: 500 + k, typeId: i.typeId, ownerId: s.player.id, roomId: s.tavern.roomId, ...at[i.key]!, facing: i.facing, onItemUid: null }))] };
 }

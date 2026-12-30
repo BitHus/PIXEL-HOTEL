@@ -142,7 +142,17 @@ function greatCasks(g: THREE.Group): void {
   c.finish(g);
 }
 
-const BUILD: Record<CellarFixtureId, (g: THREE.Group) => void> = { malting_floor: maltingFloor, fermenting_vat: fermentingVat, wine_press: winePress, great_casks: greatCasks };
+/** A waiting place for a cask: two low oak sleepers with a hollow worn in the middle of each. One cell, 0.08 high: the player walks over it. */
+function caskBed(g: THREE.Group): void {
+  const c = new Craft();
+  for (const s of [-1, 1]) {
+    c.board(0.84, 0.05, 0.16, 'chestnut', 0, 0, s * 0.24, { edge: 0.015 });
+    for (const k of [-1, 1]) c.board(0.2, 0.035, 0.16, 'oak', k * 0.32, 0.048, s * 0.24, { edge: 0.01 });
+  }
+  c.finish(g);
+}
+
+const BUILD: Record<CellarFixtureId, (g: THREE.Group) => void> = { malting_floor: maltingFloor, fermenting_vat: fermentingVat, wine_press: winePress, great_casks: greatCasks, cask_bed: caskBed };
 
 /** One piece of the cellar's scenery, standing at the origin. */
 export function cellarWorkModel(id: CellarFixtureId): THREE.Group {

@@ -4,7 +4,7 @@
 // - a save or backup from a NEWER build (after a rollback of the website) is never removed or written over;
 // - old versioned keys are removed only after the new save and the backup were written; the newest old one stays.
 
-import { readSave, SAVE_BACKUP_KEY, SAVE_VERSION, saveKey, innDoorNotice, KITCHEN_MOVED_NOTICE, TAVERN_BAR_NOTICE, type LoadResult } from '@pixel-hotel/shared';
+import { CELLAR_REFUND_NOTE, readSave, SAVE_BACKUP_KEY, SAVE_VERSION, saveKey, innDoorNotice, KITCHEN_MOVED_NOTICE, TAVERN_BAR_NOTICE, type LoadResult } from '@pixel-hotel/shared';
 import { forgetCloudSync } from './cloudSave.ts';
 import type { SaveStorage } from './saveStorage.ts';
 
@@ -119,7 +119,10 @@ export function migratedNotice(r: Extract<LoadResult, { ok: true }>): string {
   const doors = r.doorsChanged > 0 ? ` ${innDoorNotice(r.doorsChanged)}` : '';
   // CEL-2: an old save (before save 36) got an attached kitchen: stove, barrel and prep tables moved in; keg racks moved into a cellar.
   const rooms = r.version < 36 ? ` ${KITCHEN_MOVED_NOTICE}${r.state.player.cellarRoomId !== undefined ? ' Your keg racks are in a new cellar.' : ''}` : '';
-  return `Your save was updated to the new version of the game.${extra}${farm}${kitchen}${closed}${bar}${doors}${rooms}`;
+  // SAVE 92 (30 Dec): the bigger rooms, and the cellar that everybody has.
+  const refund = r.state.ledger.find((e) => e.note === CELLAR_REFUND_NOTE);
+  const bigger = r.version < 92 ? ` Your tavern and cellar are bigger now, and the cellar is free for everyone.${refund ? ` The ${refund.gemsDelta} gems you paid for it are back.` : ''}` : '';
+  return `Your save was updated to the new version of the game.${extra}${farm}${kitchen}${closed}${bar}${doors}${rooms}${bigger}`;
 }
 
 // ---------- The way forward when the game cannot start (the 3D start-error screen) ----------

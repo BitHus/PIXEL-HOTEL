@@ -31,7 +31,7 @@ describe('woven entrance runner', () => {
 
   it('leaves custom flooring, individual painted cells and non-taverns alone', () => {
     expect(runner({ ...tavern, floorStyle: 'stone' }).children).toHaveLength(0);
-    expect(runner({ ...tavern, floorCells: { '9,12': 'stone' } }).children).toHaveLength(0);
+    expect(runner({ ...tavern, floorCells: { [`${doorX(tavern) / BUILD_CELL},${doorY(tavern) / BUILD_CELL - 4}`]: 'stone' } }).children).toHaveLength(0);
     const threshold = `${doorX(tavern) / BUILD_CELL},${doorY(tavern) / BUILD_CELL - 1}`;
     expect(runner({ ...tavern, floorCells: { [threshold]: 'stone' } }).children).toHaveLength(0);
     expect(runner({ ...tavern, floorCells: { '7,12': 'stone' } }).children.length).toBeGreaterThan(0);

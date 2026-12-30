@@ -47,7 +47,7 @@ export interface StageStep {
   how: string;
 }
 
-/** The problems of the ladder data (empty = valid): every StageId once, in STAGE_IDS order, renown rising except for level-only skills, texts present. */
+/** The problems of the ladder data (empty = valid): every StageId once, in STAGE_IDS order, renown rising except for level-only skills and the cellar (open from the start), texts present. */
 export function validateStaging(raw: unknown): string[] {
   const err: string[] = [];
   if (!Array.isArray(raw)) return ['ladder is not a list'];
@@ -58,6 +58,8 @@ export function validateStaging(raw: unknown): string[] {
     const at = String(s?.id);
     if (at === 'skills') {
       if (s.renown !== 0 || s.level !== 2) err.push('skills: level 2 alone');
+    } else if (at === 'cellar') {
+      if (s.renown !== 0 || s.level !== undefined) err.push('cellar: open from the start (renown 0, no level)'); // owner 30 Dec
     } else if (typeof s.renown !== 'number' || !Number.isInteger(s.renown) || s.renown <= last) err.push(`${at}: renown must be a whole number above the step before`);
     else last = s.renown;
     if (s.level !== undefined && !(typeof s.level === 'number' && Number.isInteger(s.level) && s.level >= 1)) err.push(`${at}: level must be a whole number from 1`);
@@ -108,7 +110,7 @@ export function stageFacts(state: GameState): StageFacts {
   if (p.dog) used.push('dog');
   // Wheat seeds used to be available before the new mill threshold. Keep that supply open.
   if (p.seen?.wheat_seed?.count) used.push('mill');
-  if (p.cellarRoomId !== undefined && p.cellarRoomId !== null) used.push('cellar');
+  used.push('cellar'); // every player has one (owner 30 Dec): open at once, no New card
   if ((p.gear ?? []).some((g) => !isBasicTool(g))) used.push('workshop'); // TOOLS 21 DEC: a basic rod, axe or pickaxe is taken on the spot, not at the workshop
   if ((p.benchFound ?? []).length > 0) used.push('workshop', 'bench');
   // TP1: a trophy already taken (Player.seen holds its id) = trophies are in use.

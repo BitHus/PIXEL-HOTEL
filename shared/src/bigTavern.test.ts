@@ -2,7 +2,7 @@
 // plan and however full it is.
 import { describe, expect, it } from 'vitest';
 import {
-  createNewPlayer, createRoom, doorX, doorZoneRect, floorCellList, footprintRect, getFurnitureType, growTavern, hallHearthSpot, innDoorSpotRects, OPENING_BEFORE_22DEC, readSave,
+  canPlace, hearthBreast, roomBlockers, createNewPlayer, createRoom, doorX, doorZoneRect, floorCellList, footprintRect, getFurnitureType, growTavern, hallHearthSpot, innDoorSpotRects, OPENING_BEFORE_22DEC, readSave,
   rectInsideFloor, rectsOverlap, roomApart, roomAtLevel, runOf, SAVE_VERSION, spansOverlap, toSaveText, wallPieces, wallRuns, wallSpanOf,
   type FurnitureItem, type GameState, type Room, type RoomLevel,
 } from './index.ts';
@@ -35,7 +35,7 @@ function full(level: RoomLevel, plan: Plan): GameState {
   const [block, plant, ...cells] = free;
   for (const { c, r } of cells) add('crate', c * 32 + 16, r * 32 + 32);
   const under = items.find((i) => i.uid === 1000)!;
-  add('mug', under.x, under.y, { onItemUid: under.uid });
+  add('lamp', under.x, under.y, { onItemUid: under.uid });
   for (const run of wallRuns(room)) {
     const at = (run.from + run.to) / 2;
     if (run.side === 'back') add('wall_torch', at, run.line - 20);
@@ -158,6 +158,13 @@ describe('a new tavern (planV 4)', () => {
     const cask = s.items.find((i) => i.typeId === 'brewing_barrel')!;
     expect(h.side).toBe('back');
     expect(cask.x - 16 - (h.x + 1.08 * 32)).toBeGreaterThanOrEqual(0);
+    // OWNER 30 DEC: a real chimney breast. Its floor is taken, the fireplace fits on it, nothing hangs on it, and an older hearth stays flush.
+    const b = hearthBreast(room)!;
+    expect(b.x <= h.x - 1.08 * 32 + 8 && b.x + b.w >= h.x + 1.08 * 32 && b.y === h.y).toBe(true);
+    expect(roomBlockers(room, [])).toContainEqual(b);
+    expect(canPlace(room, [], getFurnitureType('crate'), b.x + 16, b.y + 32, 'down')).toBe(false);
+    expect(canPlace(room, [], getFurnitureType('wall_torch'), h.x, h.y - 20, 'down')).toBe(false);
+    expect(hearthBreast(createRoom(9, 'shop', 1, 1, 'square_shop'))).toBeNull();
   });
   it('keeps every start piece on its spot at the bigger levels', () => {
     for (const level of [2, 3] as const) {

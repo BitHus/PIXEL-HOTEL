@@ -101,6 +101,7 @@ import { setupPwa } from '../pwa/pwaClient.ts';
 import { beginBarStart, clearBarStart, setupStartBar3d, startChoice } from './game/startBar3d.ts';
 import { setupTapForgive3d } from './game/tapForgive3d.ts';
 import { createRoomCues } from './game/roomCues3d.ts';
+import { setupRestore3d } from './game/restore3d.ts';
 import { createNearCue3d } from './core/nearCue3d.ts';
 import { createRoomHand } from './core/handButton3d.ts';
 import { setupLanternGlass3d } from './tavern/lanternGlass3d.ts';
@@ -715,6 +716,7 @@ async function start(): Promise<void> {
   // NEAR CUE (core/nearCue3d.ts): the one usable thing beside you lights up; a tapped one flashes and stays lit until you are there.
   const roomCues = createRoomCues({ view, forgive, tavern: () => (view.room.kind === 'shop' ? tavern.store.view : null) });
   let gear: Player['gear'] | null = null;
+  const restore = setupRestore3d({ api, ui, view, me, toast, particles, refresh: () => inventory.refresh(), rebuilt: (r) => { view.mended(r); build.setItems(view.items); void tavern.store.refresh(); } });
   let gearAt = -Infinity;
   const nearCue = createNearCue3d({
     ui,
@@ -725,7 +727,7 @@ async function start(): Promise<void> {
       const at = me.c.root.position;
       return {
         key: `${view.room.id}:${view.room.kind}`, scene: stage.scene, toScreen, me: { x: at.x, z: at.z }, walking: me.c.walking,
-        cues: () => places.current.cues?.() ?? (places.own ? [...roomCues(), ...tavern.gifts.cues()] : []),
+        cues: () => places.current.cues?.() ?? (places.own ? [...roomCues(), ...restore.cues(), ...tavern.gifts.cues()] : []),
       };
     },
     busy: () => panels.open !== null || hud.menu.isOpen || inventory.drawer.isOpen || build.busy || paint.active || chat.isOpen || lake.fishing || tavern.pour.waiting || tavern.closeUp || me.c.seated
@@ -746,7 +748,7 @@ async function start(): Promise<void> {
   }) : null;
   if (glass) hud.addSignButton(glass.button);
   const input = setupInputRouter3d({
-    api, canvas: stage.canvas, ui, panels, menu: hud.menu, rig, view, me, modes, rayAt, runOn, realm, build, paint, blocks, lake, places, cat, dog, story: (at) => progress?.storyTap(at, rayAt(at).ray) ?? false, usables, showcase: { tap: (r) => rackPanel.tap(r) || fishTanks.tap(r) || showcase.tap(r) }, interactive, forgive, inventory,
+    api, canvas: stage.canvas, ui, panels, menu: hud.menu, rig, view, me, modes, rayAt, runOn, realm, build, paint, blocks, lake, places, cat, dog, story: (at) => progress?.storyTap(at, rayAt(at).ray) ?? false, usables, showcase: { tap: (r) => (!runOn() && restore.tap(r)) || rackPanel.tap(r) || fishTanks.tap(r) || showcase.tap(r) }, interactive, forgive, inventory,
     walked: () => (first.walked = true),
     mineOrCrypt: () => mine.active || crypt.active,
     fight: () => crypt.active,

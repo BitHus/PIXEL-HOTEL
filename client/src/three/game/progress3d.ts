@@ -1083,8 +1083,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     if (v2HasSeed && guideV2CanDoNow(v2, GUIDE_V2_SEED_STEP)) v2Event('seed_gained');
     if (v2Last.gems >= 0 && p.wallet.gems < v2Last.gems) v2Event('gems_spent');
     v2Last.gems = p.wallet.gems;
-    // A state, not a moment: a cellar built before the step could tick still counts (otherwise nothing happens).
-    if (p.cellarRoomId !== undefined && p.cellarRoomId !== null) v2Event('cellar_built');
+    if (h.roomKind() === 'cellar') v2Event('cellar_visited');
     // The cooking step never dead-ends on an empty bag: the same supplies the old guide gives (only when nothing can be cooked).
     const guidingCook = v2Lead === 'cook';
     // The harvest ticks before the drops reach the bag. Keep the land guide

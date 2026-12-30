@@ -1,10 +1,11 @@
 // THE BIG CELLAR (SAVE 77): nothing is lost when an old cellar becomes 12 x 8, whatever its level and however full it is.
 import { describe, expect, it } from 'vitest';
 import {
-  applyChange, buildCellar, canPlace, CELLAR_LEVEL_TILES, cellarLoamCells, createNewPlayer, createRoom, doorZoneRect, fillCask, footprintRect, floorRects, floorCellList,
-  getFurnitureType, innDoorSpots, planDoorX, readSave, rectInsideFloor, rectsOverlap, rehangWalls, runOf, toSaveText, upgradeRoom, validPlan, wallRuns, wallSpanOf,
+  applyChange, canPlace, CELLAR_LEVEL_TILES, cellarLoamCells, createNewPlayer, createRoom, doorZoneRect, fillCask, footprintRect, floorRects, floorCellList,
+  getFurnitureType, growCellar92, innDoorSpots, planDoorX, readSave, rectInsideFloor, rectsOverlap, rehangWalls, runOf, toSaveText, upgradeRoom, validPlan, wallRuns, wallSpanOf,
   type FurnitureItem, type GameState, type Room, type RoomPlan,
 } from './index.ts';
+import { boughtCellar } from './testBoughtCellar.ts';
 
 const OLD = [[8, 5], [10, 5], [10, 7]] as const;
 const OLD_LOAM = [['0,2', '0,3', '0,4', '1,4'], ['0,2', '0,3', '0,4', '1,4', '2,4', '3,4'], ['0,2', '0,3', '0,4', '1,4', '2,4', '3,4', '0,5', '0,6']] as const;
@@ -14,7 +15,7 @@ type Level = 1 | 2 | 3;
 function oldSave(level: Level): GameState {
   const base = createNewPlayer(undefined, 0);
   const rich = applyChange({ ...base, player: { ...base.player, level: 9 } }, { reason: 'debug', gems: 5000, materials: { root_ale: 9 } }, 1)!;
-  let s = buildCellar(rich, 2)!;
+  let s = boughtCellar(rich, 2);
   const id = s.player.cellarRoomId!;
   // Back then a new cellar came with one keg rack (two loose casks since SAVE 78).
   const free = s.items.filter((i) => i.roomId === id);
@@ -56,14 +57,14 @@ function load76(s: GameState): GameState {
   return r.state;
 }
 
-describe('SAVE 76 -> 77: the cellar becomes 12 x 8 and nothing is lost', () => {
+describe('SAVE 76 -> 77: the cellar becomes as big as it is now (16 x 12 since SAVE 92) and nothing is lost', () => {
   it.each([1, 2, 3] as const)('a full level %i cellar', (level) => {
     const old = oldSave(level);
     const next = load76(old);
     const id = old.player.cellarRoomId!;
     const room = next.rooms.find((r) => r.id === id)!;
     const was = old.rooms.find((r) => r.id === id)!;
-    expect([room.w, room.h, room.level]).toEqual([384, 256, level]);
+    expect([room.w, room.h, room.level]).toEqual([512, 384, level]);
     // The same things: every piece, every one still in the cellar, gems, bag, casks, drops, paint.
     expect(next.items.map((i) => [i.uid, i.typeId])).toEqual(old.items.map((i) => [i.uid, i.typeId]));
     expect(next.items.filter((i) => i.roomId === id).length).toBe(old.items.filter((i) => i.roomId === id).length);
@@ -82,7 +83,7 @@ describe('SAVE 76 -> 77: the cellar becomes 12 x 8 and nothing is lost', () => {
       if (t.wall) {
         expect(runOf(runs, wallSpanOf(room, i, t, runs)!), `${i.wallSide ?? 'back'} ${i.x},${i.y}`).not.toBeNull();
         if (i.wallSide !== 'right' && i.wallSide !== 'front') expect(i).toEqual(o);
-        if (i.wallSide === 'right') expect([i.x, i.y, i.z]).toEqual([384, o.y, o.z]);
+        if (i.wallSide === 'right') expect([i.x, i.y, i.z]).toEqual([512, o.y, o.z]);
       } else {
         expect(rectInsideFloor(room, footprintRect(i, t))).toBe(true);
         expect(rectsOverlap(footprintRect(i, t), zone)).toBe(false);
@@ -109,6 +110,52 @@ describe('SAVE 76 -> 77: the cellar becomes 12 x 8 and nothing is lost', () => {
   it('a save without a cellar stays as it is', () => {
     const s = createNewPlayer(undefined, 0);
     expect(load76(s).rooms).toEqual(JSON.parse(JSON.stringify(s.rooms)));
+  });
+});
+
+describe('SAVE 91 -> 92: the 12 x 8 cellar becomes 16 x 12 and nothing is lost', () => {
+  it.each([1, 2, 3] as const)('a full level %i cellar', (level) => {
+    // The 12 x 8 cellar as SAVE 91 kept it: every cell full but the bed and the door zone, pieces on all four walls.
+    const s = load76(oldSave(level));
+    const id = s.player.cellarRoomId!;
+    const { worn: _w, planV: _p, ...now } = s.rooms.find((r) => r.id === id)!; // an old cellar is whole
+    const small: Room = { ...now, w: 384, h: 256 };
+    const items = s.items.filter((i) => i.roomId !== id || (i.typeId !== 'wall_torch' && i.x < 384 && i.y <= 256));
+    let uid = s.nextUid;
+    const add = (typeId: string, x: number, y: number, more: Partial<FurnitureItem> = {}) => items.push({ uid: uid++, typeId, ownerId: s.player.id, roomId: id, x, y, facing: 'down', onItemUid: null, ...more } as FurnitureItem);
+    const bed = new Set(cellarLoamCells(now).map(({ c, r }) => `${c},${r}`));
+    for (let r = 0; r < 8; r++) for (let c = 0; c < 12; c++) {
+      const cell = { x: c * 32, y: r * 32, w: 32, h: 32 };
+      if (bed.has(`${c},${r}`) || (r === 0 && (c === 1 || c === 2)) || (r === 7 && c >= 5 && c <= 6) || items.some((i) => i.roomId === id && rectsOverlap(cell, footprintRect(i, getFurnitureType(i.typeId))))) continue;
+      add('crate', c * 32 + 16, r * 32 + 32);
+    }
+    add('wall_torch', 200, -8);
+    add('wall_torch', 0, 48, { wallSide: 'left', z: 8 });
+    add('wall_torch', 384, 112, { wallSide: 'right', z: 8 });
+    for (const x of [32, 96, 280]) add('wall_torch', x, 256, { wallSide: 'front', z: 8 });
+    const old: GameState = { ...s, items, nextUid: uid, rooms: s.rooms.map((r) => (r.id === id ? small : r)) };
+    const next = growCellar92(old);
+    const room = next.rooms.find((r) => r.id === id)!;
+    expect([room.w, room.h, room.level]).toEqual([512, 384, level]);
+    expect({ ...room, w: 0, h: 0 }).toEqual({ ...small, w: 0, h: 0 }); // plants, drops, painted floor, floor credit: as they were
+    expect(room.worn).toBeUndefined();
+    expect(next.tavern.casks).toEqual(old.tavern.casks);
+    expect(next.player).toEqual(old.player);
+    const zone = doorZoneRect(room);
+    const runs = wallRuns(room);
+    for (const o of old.items) {
+      const i = next.items.find((x) => x.uid === o.uid)!;
+      expect(i.roomId).toBe(o.roomId);
+      if (o.roomId !== id) continue;
+      const t = getFurnitureType(i.typeId);
+      if (t.wall) expect(runOf(runs, wallSpanOf(room, i, t, runs)!), `${i.wallSide ?? 'back'} ${i.x},${i.y}`).not.toBeNull();
+      else {
+        expect(rectsOverlap(footprintRect(i, t), zone)).toBe(false);
+        expect(i).toEqual(o);
+      }
+    }
+    // Once is enough, and a cellar with its own drawn plan is left alone.
+    expect(growCellar92(next)).toBe(next);
   });
 });
 

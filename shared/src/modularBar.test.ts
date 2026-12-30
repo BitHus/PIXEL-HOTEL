@@ -26,11 +26,11 @@ describe('barTileFor (autotile by neighbours)', () => {
     expect(barTileFor(n(false, true, true, false), 'down').tile).toBe('cnw');
     expect(barTileFor(n(true, true, false, true), 'down').tile).toBe('hmid');
   });
-  it('the new game bar: hendl, 4 x hmid, hendr', () => {
+  it('the new game bar: hendl, 2 x hmid, hendr', () => {
     const s = createNewPlayer(undefined, 0);
     const t = barTiles(s.items, s.tavern.roomId);
     const pieces = s.items.filter((i) => i.typeId === 'bar').sort((a, b) => a.x - b.x);
-    expect(pieces.map((p) => t.get(p.uid)!.tile)).toEqual(['hendl', 'hmid', 'hmid', 'hmid', 'hmid', 'hendr']);
+    expect(pieces.map((p) => t.get(p.uid)!.tile)).toEqual(['hendl', 'hmid', 'hmid', 'hendr']);
   });
 });
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DOOR_TAP_BEYOND_PX, DOOR_TAP_START_PX, DOOR_ZONE_W } from './config.ts';
 import { arrivalDoorMat, doorwayTapRect, tapsDoorway } from './doorTap.ts';
 import { lobbyScene, publicArrival } from './grandHotel.ts';
-import { createNewPlayer } from './newPlayer.ts';
+import { createNewPlayer, DEFAULT_NEW_PLAYER } from './newPlayer.ts';
 import { doorX, doorY, doorZoneRect } from './room.ts';
 
 describe('door tap zone (DB-2: doorway taps need intent)', () => {
@@ -35,7 +35,7 @@ describe('door tap zone (DB-2: doorway taps need intent)', () => {
     }
   });
   it('DB-2 regression: the tavern tap at ground (328, 512) only walks', () => {
-    const tavern = createNewPlayer().rooms.find((r) => r.kind === 'shop')!;
+    const tavern = createNewPlayer({ ...DEFAULT_NEW_PLAYER, shopShape: 'square_shop' }).rooms.find((r) => r.kind === 'shop')!;
     expect(doorX(tavern)).toBe(288);
     expect(doorY(tavern)).toBe(512);
     expect(tapsDoorway(tavern, { x: 328, y: 512 })).toBe(false);

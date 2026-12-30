@@ -98,6 +98,8 @@ export interface Room {
   plan?: RoomPlan;
   /** ROOM DROPS (SAVE 46): items lying on the floor (roomDrops.ts). Absent = none (rooms made since 46 may leave it out). */
   drops?: RoomDrop[];
+  /** THE RUN-DOWN TAVERN (SAVE 92, restore.ts): the worn spots still to mend in this room. Absent = whole (every room from before). */
+  worn?: string[];
   /** WORLD TYPE TAG (R5-1, TW0; worldType.ts): one type for a visitable room ('trade', ...). Absent = none (optional: no SAVE bump). */
   worldType?: WorldType;
 }
@@ -289,6 +291,17 @@ export function hallHearthSpot(room: Room): { side: 'left' | 'back'; x: number; 
   const back = roomApart(room);
   if (back && back.hearthX !== null) return { side: 'back', x: back.hearthX, y: back.shift };
   return { side: 'left', x: 0, y: doorY(room) - 2.6 * BUILD_CELL };
+}
+
+/** OWNER 30 DEC: the hearth of the big tavern stands this far out of its wall (cells), on a real chimney breast. A hearth in the west wall (older taverns) stays flush: things stand before it. */
+export const HEARTH_OUT = 0.6;
+
+/** The floor under that chimney breast: three cells of the row along the back wall. Nobody walks or builds there. Null = the hearth is flush. */
+export function hearthBreast(room: Room): Rect | null {
+  const s = room.kind === 'shop' ? hallHearthSpot(room) : null;
+  if (s?.side !== 'back') return null;
+  const first = Math.floor(s.x / BUILD_CELL - 1.1);
+  return { x: first * BUILD_CELL, y: s.y, w: 3 * BUILD_CELL, h: BUILD_CELL };
 }
 
 /** Where a new tavern's start pieces stand: the shape's apartStart for an apart tavern, else its shopStart (px anchors), or undefined. */

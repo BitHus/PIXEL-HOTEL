@@ -35,7 +35,7 @@ const area = (rects: { w: number; h: number }[]): number => rects.reduce((a, r) 
 
 describe('room shapes (step 7b)', () => {
   it('has square (hotel and shop), long, L-shape, plus and wide hall, each with 3 levels', () => {
-    expect(ROOM_SHAPES.map((s) => s.id)).toEqual(['square', 'square_shop', 'long', 'l_shape', 'plus', 'wide_hall', 'farm', 'lakeside', 'cellar_room']);
+    expect(ROOM_SHAPES.map((s) => s.id)).toEqual(['square', 'square_shop', 'long', 'l_shape', 'plus', 'wide_hall', 'farm', 'lakeside', 'tavern_hall', 'cellar_room']);
     for (const s of ROOM_SHAPES) expect(s.levels).toHaveLength(3);
     expect(shapesFor('hotel').map((s) => s.id)).not.toContain('square_shop');
     expect(shapesFor('shop').map((s) => s.id)).not.toContain('square');
@@ -43,12 +43,12 @@ describe('room shapes (step 7b)', () => {
 
   it('the squares are the old rectangles', () => {
     expect(createRoom(7, 'hotel', 1, 3)).toMatchObject({ id: 7, shape: 'square', w: 576, h: 384, floorStyle: 'bare', wallStyle: 'bare' });
-    expect(createRoom(8, 'shop', 3, 3)).toMatchObject({ shape: 'square_shop', w: 832, h: 640 }); // with the kitchen annex
+    expect(createRoom(8, 'shop', 3, 3, 'square_shop')).toMatchObject({ shape: 'square_shop', w: 832, h: 640 }); // with the kitchen annex
     expect(doorX(createRoom(1, 'hotel', 2, 1))).toBe(352);
   });
 
   it('level 1 floors have about the same area, whole cells, rectangles never overlap (BG1: the data is in cells)', () => {
-    for (const s of ROOM_SHAPES.filter((x) => x.kind !== 'cellar')) {
+    for (const s of ROOM_SHAPES.filter((x) => x.kind !== 'cellar' && x.id !== 'tavern_hall')) { // SAVE 92: the big tavern is bigger on purpose (bigTavern.test.ts)
       const a = area(s.levels[0]!.rects) * BUILD_CELL * BUILD_CELL;
       expect(a, s.id).toBeGreaterThan(170_000);
       expect(a, s.id).toBeLessThan(240_000);

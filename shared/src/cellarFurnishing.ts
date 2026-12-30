@@ -1,7 +1,7 @@
 import { canPlace, getFurnitureType } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
-import { CELLAR_START, cellarRackSpot } from './cellarRooms.ts';
+import { CELLAR_BOUGHT, cellarRackSpot } from './cellarRooms.ts';
 import { BUILD_CELL } from './config.ts';
 import { createRoom } from './room.ts';
 import { addSeen, isSeen } from './seen.ts';
@@ -13,9 +13,9 @@ const MARK = 'cellar:furnished';
 const STORES = [
   { typeId: 'barrel', x: 16, y: 32, facing: 'down' },
   { typeId: 'crate', x: 16, y: 64, facing: 'right' },
-  { typeId: 'barrel', x: 368, y: 224, facing: 'down' },
-  { typeId: 'crate', x: 368, y: 256, facing: 'down' },
-  { typeId: 'barrel', x: 336, y: 256, facing: 'down' },
+  { typeId: 'barrel', x: 496, y: 352, facing: 'down' },
+  { typeId: 'crate', x: 496, y: 384, facing: 'down' },
+  { typeId: 'barrel', x: 464, y: 384, facing: 'down' },
 ] as const;
 
 /** Furnish the original level-one layout once. Never move a rack or cask or touch its ageing batches. */
@@ -34,7 +34,7 @@ export function furnishCellar(state: GameState, at: number): GameState {
   const mid = cellarRackSpot(room);
   const stands = (i: FurnitureItem | undefined, typeId: string, xs: readonly number[]): boolean => i !== undefined && i.typeId === typeId && i.ownerId === player.id && xs.includes(i.x) && i.y === 32 && i.facing === 'down' && !i.rot && i.onItemUid === null;
   const asBuilt = here.length === 1 ? stands(here[0], 'keg_rack', [128, mid])
-    : here.length === CELLAR_START.length && CELLAR_START.every((id, k) => stands(here[k], id, [mid + (k - 0.5) * BUILD_CELL]));
+    : here.length === CELLAR_BOUGHT.length && CELLAR_BOUGHT.every((id, k) => stands(here[k], id, [128 + (k - 0.5) * BUILD_CELL, mid + (k - 0.5) * BUILD_CELL]));
   if (!asBuilt) return state;
   // If the original build has aged out of the ledger, a replacement rack could look identical.
   const build = state.ledger.find(e => e.reason === 'build' && e.note === 'the cellar');

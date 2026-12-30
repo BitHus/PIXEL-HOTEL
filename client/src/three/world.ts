@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { innDoorCells } from './room/doorCells.ts';
 import { gardenEdge, stairsLantern, cellarHatch, cellarLanterns } from './room/doors3d.ts';
 import { suiteLanterns } from './room/doors3d.ts';
-import { BUILD_CELL, cellarLoamCells, doorX, doorY, floorStyleAt, innDoorSpots, isPublicRoomId, kitchenRoomRect, type PaletteName, rectInsideFloor, type Room, type RoomKind, roomApart, wallPieceHasWindow, wallPieceIndex, wallPieces } from '@pixel-hotel/shared';
+import { BUILD_CELL, cellarLoamCells, doorX, doorY, floorStyleAt, innDoorSpots, isPublicRoomId, isTavernHall, kitchenRoomRect, type PaletteName, rectInsideFloor, type Room, type RoomKind, roomApart, wallPieceHasWindow, wallPieceIndex, wallPieces } from '@pixel-hotel/shared';
 import { apartFloorLook, apartUnits, buildApartShell, VAT_LINTEL_Y, vatAlcove, YARD_VAT } from './room/shell/apartShell.ts';
 import { ball, box, cyl, flame, flameFactor, hex, mat, reducedMotion, U } from './kit.ts';
 import { buildYard } from './yard/yard3d.ts';
@@ -25,6 +25,7 @@ import { buildHallInlay } from './room/shell/hallInlay.ts';
 import { buildFloorBorders, buildHomeFloor, homeWallFrame, homeWallPiece, isHomeRoom } from './room/shell/homeRoom.ts';
 import { createFloorWear } from './room/shell/floorWear.ts';
 import { buildHallBanners } from './room/shell/hallBanners.ts';
+import { buildWornSpots } from './room/shell/wornLook.ts';
 import { type HearthAt, nearHearth } from './room/hearthSide.ts';
 import { HEARTH_FLAMES, HEARTH_MOUTH, HEARTH_TOP, hallHearth, hearthPlace } from './room/shell/hallHearth.ts';
 import { buildWallCalendar, calendarBox, calendarSpot } from './room/shell/wallCalendar.ts';
@@ -41,6 +42,8 @@ import { LIMEWASH } from './room/houseMaterial.ts';
 import { lookFor, type StyleLook, styleMaterial, WALL_SPAN } from './room/styleLooks.ts';
 
 const WALL_H = 2.3;
+/** SAVE 92: the three lamps of the big hall: by the table and the hearth, over the open middle, and before the kitchen and the cellar door. */
+const bigHallLamps = (cols: number, rows: number): readonly (readonly [number, number])[] => [[7.2, rows - 8], [cols * 0.55, rows - 6], [cols * 0.84, rows - 7.5]];
 /** The hall hearth's light, its floor pool, and how long the fire takes to wake from its ember (s; STORY 23 DEC). */
 const HEARTH_LIGHT = 9;
 const HEARTH_POOL = 0.26;
@@ -514,7 +517,7 @@ export function shellPlan(room: Room, boxes: readonly YieldBox[] = []): ShellPla
     const u = back ? apartUnits(back) : null;
     const vat = u ? { vat: YARD_VAT ? vatAlcove(u, wallSpans(wallItems, 'east', u.brew.x1, u.brew.z0, u.brew.z1)) : null } : {};
     const h = hearthPlace(room);
-    const hallFire = h.nz ? !wallSpans(wallItems, 'north', h.z, h.x - 1.2, h.x + 1.2).length
+    const hallFire = h.nz ? true // nothing hangs on its chimney breast (shared hearthBreast), so it always burns
       : (!!u || openSquareHall(room)) && !wallSpans(wallItems, 'west', 0, h.z - 1.2, h.z + 1.2).length
       && !innDoorSpots(room).some(d => d.side === 'west' && d.spot.y / U < h.z + 1.2 && (d.spot.y + d.spot.h) / U > h.z - 1.2);
     // The back wall accepts old hooks even in a window bay. Omit the lamp with its glowing glass
@@ -703,6 +706,8 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     buildDoorRunner(stat, doorCx, doorZ);
     buildStepLanterns(stat, doorCx, doorZ, glass);
   }
+  // THE RUN-DOWN TAVERN (SAVE 92): what the player still has to mend, in the walls' and the floor's own batches.
+  if (shell && room.worn) buildWornSpots(room, { back: dirGroup(0, -1), left: dirGroup(-1, 0), stat });
   if (shell && tavern) buildHallInlay(room, stat);
   const hasRunner = shell && tavern && buildEntryRunner(room, stat);
   if (shell && !court) buildFloorBorders(room, stat);
@@ -961,7 +966,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     windowGlass: glass,
     shellKey: shellPlanKey(plan),
     ...(cellarShellOn ? { backdrop: hex('ink') } : {}),
-    ...(tavern ? { lamplit: true, lampSpots: [[cols * 0.28, rows * 0.72], [cols * 0.8, rows * 0.82], [cols * 0.34, rows * 0.42]] as const } : cellarShellOn ? { lamplit: 'vault' as const, ...(vault ? { lampSpots: vault.lamps } : {}) } : court ? { lamplit: 'hall' as const, lampSpots: HALL_LAMPS } : {}),
+    ...(tavern ? { lamplit: true, lampSpots: isTavernHall(room) && roomApart(room) ? bigHallLamps(cols, rows) : [[cols * 0.28, rows * 0.72], [cols * 0.8, rows * 0.82], [cols * 0.34, rows * 0.42]] as const } : cellarShellOn ? { lamplit: 'vault' as const, ...(vault ? { lampSpots: vault.lamps } : {}) } : court ? { lamplit: 'hall' as const, lampSpots: HALL_LAMPS } : {}),
     ...(vault?.board ? { ledgerBoard: () => ((dirs.get('0,-1')?.group.scale.y ?? 1) < 0.6 || vault.yields.covered(vault.board!) ? null : vault.board) } : {}),
     ...(calendar ? { wallCalendar: () => ((dirs.get(`${calendar.nx},${calendar.nz}`)?.group.scale.y ?? 1) < 0.6 ? null : calendarHit) } : {}),
     cutaway(camX, camZ, dt) {
