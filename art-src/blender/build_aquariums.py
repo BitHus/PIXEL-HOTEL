@@ -286,7 +286,7 @@ def roundglass(name, prof, yw, shaft, bub, y0, n=18, rim=None, line=None):
     g = node('glass_' + name); pts = []
     for (r0, h0), (r1, h1) in zip(prof, prof[1:]):
         pts.append((r0, h0))
-        if h0 < yw < h1: pts.append((lerp(r0, r1, (yw - h0) / (h1 - h0)), yw)); 
+        if h0 < yw < h1: pts.append((lerp(r0, r1, (yw - h0) / (h1 - h0)), yw));
     pts.append(prof[-1]); lo = prof[0][1]
     def P(r, h, j): a = j / n * 2 * math.pi; return (math.sin(a) * r, h, math.cos(a) * r)
     for (r0, h0), (r1, h1) in zip(pts, pts[1:]):

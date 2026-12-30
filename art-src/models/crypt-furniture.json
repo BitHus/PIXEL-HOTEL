@@ -1,0 +1,16 @@
+{
+ "about": "Crypt furniture for a room (29 Dec 2026), made anew: bone chair, bone throne, coffin table, toothy chest (Desktop/meshy/cryptmeubels-29dec; the table's lid straightened there) and the shard lantern. art-src/blender/pack_crypt.py; shine = its crystal is a mesh of its own that gives light.",
+ "out": "client/src/assets/models/crypt-furniture.glb",
+ "px": 1280,
+ "cage": 0.03,
+ "ao": 0.4,
+ "lift": 1.12,
+ "quality": 76,
+ "pieces": {
+  "bone_chair": {"file": "cryptmeubels-29dec/stoel", "axis": "z", "size": 1.08, "tris": 1300, "at": [0, -0.02, 0]},
+  "bone_throne": {"file": "cryptmeubels-29dec/troon", "axis": "z", "size": 1.83, "tris": 2300, "at": [0, -0.25, 0]},
+  "coffin_table": {"file": "cryptmeubels-29dec/doodskisttafel", "axis": "x", "size": 1.86, "tris": 900, "tone": [1.4, 1.35, 1.35]},
+  "mimic_chest": {"file": "cryptmeubels-29dec/kist", "axis": "x", "size": 0.92, "tris": 1450, "at": [0, 0.02, 0], "tone": [1.4, 1.35, 1.35]},
+  "shard_lantern": {"file": "ronde5-29dec/zeldzaam/heiligdomlantaarn", "axis": "z", "size": 1.2, "tris": 900, "shine": "cyan"}
+ }
+}

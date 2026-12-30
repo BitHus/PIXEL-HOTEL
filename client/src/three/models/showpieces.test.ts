@@ -3,7 +3,22 @@ import * as THREE from 'three';
 import { getFurnitureType, ITEM_SETS } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
 import { AQUARIUM_IDS } from './aquariums.ts';
+import { DEFAULT_SEAT_Y } from '../people/blocky/seatDefaults.ts';
+import { seatHeight } from '../tavern/guestPose.ts';
 import { buildOf, rackBuild, SHOWPIECE_IDS } from './showpieces.ts';
+
+/** One piece of a file read in a test: its corners and triangles only (no pictures in Node). */
+function rackBuildFile(file: Buffer, id: string, to: THREE.Group): void {
+  const long = file.readUInt32LE(12);
+  const j = JSON.parse(file.subarray(20, 20 + long).toString('utf8')) as Gltf & { bufferViews: { byteOffset?: number }[]; accessors: { bufferView: number; byteOffset?: number; componentType: number }[] };
+  const p = j.meshes[j.nodes.find((n) => n.name === id)!.mesh!]!.primitives[0]!;
+  const at = (i: number): number => 28 + long + (j.bufferViews[j.accessors[i]!.bufferView]!.byteOffset ?? 0) + (j.accessors[i]!.byteOffset ?? 0);
+  const [pos, idx] = [j.accessors[p.attributes.POSITION]!, j.accessors[p.indices]!];
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: pos.count * 3 }, (_, i) => file.readFloatLE(at(p.attributes.POSITION) + i * 4)), 3));
+  g.setIndex(Array.from({ length: idx.count }, (_, i) => (idx.componentType === 5125 ? file.readUInt32LE(at(p.indices) + i * 4) : file.readUInt16LE(at(p.indices) + i * 2))));
+  to.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })));
+}
 
 interface Gltf {
   images?: unknown[];
@@ -117,7 +132,7 @@ it('a piece of a set is its own mesh, with a flame only where the file marks one
 });
 
 it('the build copies the shape (the template may drop it) and leans the flame forward', () => {
-  expect([...SHOWPIECE_IDS].sort()).toEqual([...Object.keys(FILES), ...RACKS.flatMap((s) => s.pieces), ...COLOURS.flatMap((s) => s.pieces), 'skull_lamp', 'skull_trophy', ...AQUARIUM_IDS].sort());
+  expect([...SHOWPIECE_IDS].sort()).toEqual([...Object.keys(FILES), ...RACKS.flatMap((s) => s.pieces), ...COLOURS.flatMap((s) => s.pieces), 'skull_lamp', 'skull_trophy', 'bone_chair', 'bone_throne', 'coffin_table', 'mimic_chest', 'shard_lantern', ...AQUARIUM_IDS].sort());
   const scene = new THREE.Group();
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
   const at = new THREE.Object3D();
@@ -127,6 +142,30 @@ it('the build copies the shape (the template may drop it) and leans the flame fo
   buildOf(scene)(g, 1, 1);
   expect(g.children).toHaveLength(2);
   expect(g.children.some((o) => (o as THREE.Mesh).geometry === mesh.geometry)).toBe(false);
+});
+
+it('the five seats and stands of the crypt made anew: one light file, on their foot, inside their cells, the crystal shines', () => {
+  const file = readFileSync(new URL('../../assets/models/crypt-furniture.glb', import.meta.url));
+  const j = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString('utf8')) as Gltf;
+  expect(file.length).toBeLessThanOrEqual(700 * 1024);
+  expect(j.materials).toHaveLength(1);
+  expect(j.nodes.map((n) => n.name).sort()).toEqual(['bone_chair', 'bone_throne', 'coffin_table', 'glow_shard_lantern', 'mimic_chest', 'shard_lantern']);
+  for (const n of j.nodes.filter((x) => !x.name!.startsWith('glow_'))) {
+    const t = getFurnitureType(n.name!);
+    const p = j.meshes[n.mesh!]!.primitives[0]!;
+    const { min, max } = j.accessors[p.attributes.POSITION]! as { min: number[]; max: number[] };
+    expect(j.accessors[p.indices]!.count / 3, n.name).toBeLessThanOrEqual(t.w === 64 && t.d === 64 ? 2350 : 1500);
+    expect(min[1]!, n.name).toBeCloseTo(0, 1);
+    expect(Math.max(-min[0]!, max[0]!) * 2, n.name).toBeLessThanOrEqual(t.w / 32);
+    expect(Math.max(-min[2]!, max[2]!) * 2, n.name).toBeLessThanOrEqual(t.d / 32);
+    // Where somebody sits, the seat is as high as the doll sits (guestPose.ts), and the table's top as high as what stands on it (outdoor.ts).
+    const g = new THREE.Group();
+    rackBuildFile(file, n.name!, g);
+    g.updateMatrixWorld(true);
+    const top = (x: number, z: number): number => new THREE.Raycaster(new THREE.Vector3(x, 1.05, z), new THREE.Vector3(0, -1, 0)).intersectObject(g, true)[0]?.point.y ?? 0;
+    for (const s of t.seats) expect(Math.abs(top(s.dx / 32, (t.d / 2 + s.dy) / 32) - (seatHeight(t.id) ?? DEFAULT_SEAT_Y)), n.name).toBeLessThanOrEqual(0.05);
+    if (n.name === 'coffin_table') for (const [x, z] of [[-0.5, 0], [0, 0.1], [0.5, -0.1]] as const) expect(Math.abs(top(x, z) - 0.72), `top at ${x}`).toBeLessThanOrEqual(0.02);
+  }
 });
 
 it('the crypt furniture out of made pieces: one light file, on its foot, inside its cell, a wick on the lamp only', () => {

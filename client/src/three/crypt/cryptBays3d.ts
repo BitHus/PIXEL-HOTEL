@@ -2,6 +2,7 @@
 // room its own thing (skull niches, stained lancets, burial shelves, bookcases, arms, casks, a stone spout, roots, royal hangings, candle
 // niches). Which face carries what: cryptRooms.wallBays. It sinks with its wall and is gone on a low one; only what is outside the picture is left out. One instanced draw call per kind of piece in view (and one more for the parts that glow). Local space of a piece:
 // the wall face is z = 0, z out of the wall, y = 0 the floor, x -0.5 .. 0.5 along the wall; nothing comes further out than 0.24.
+// 29 DEC: the pieces themselves are made models now (cryptWalls3d.ts); the shapes of BUILD stand in until that file is in. WITH adds to a made piece what glows or runs.
 import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -11,6 +12,7 @@ import { lumpGeo, tubeGeo } from '../mobs/mobKit.ts';
 import { fadeToFog, type FadeUniforms } from './cryptGround3d.ts';
 import { hungDrop, SIDES } from './cryptLayout.ts';
 import type { Bay, BayPiece, RoomKind } from './cryptRooms.ts';
+import { cryptWallsIn, wallMaterial, wallPiece } from './cryptWalls3d.ts';
 
 const BAY_CAP = 160;
 const TOP = 1.6;
@@ -71,9 +73,6 @@ class Pile {
       this.lump(0.055, 0.11, 0.055, hex('orange'), x + dx, y + h + 0.05, z, { glow: true, seg: [5, 4] });
       this.lump(0.03, 0.06, 0.035, hex('butter'), x + dx, y + h + 0.04, z + 0.02, { glow: true, seg: [4, 3] });
     }
-  }
-  done(): { lit: THREE.BufferGeometry; glow: THREE.BufferGeometry | null } {
-    return { lit: mergeGeometries(this.lit)!, glow: this.glow.length ? mergeGeometries(this.glow)! : null };
   }
 }
 
@@ -231,6 +230,29 @@ const BUILD: Readonly<Record<BayPiece, (p: Pile) => void>> = {
   },
 };
 
+/** What glows or runs on a made piece: candle flames (where its wicks are), coloured glass behind the bars, water. */
+const flames = (p: Pile, wicks: readonly THREE.Vector3[]): void => {
+  wicks.forEach((w, i) => {
+    const s = i ? 1.1 : 1.4;
+    p.lump(0.05 * s, 0.11 * s, 0.05 * s, hex('orange'), w.x, w.y + 0.03 * s, w.z, { glow: true, seg: [5, 4] });
+    p.lump(0.028 * s, 0.06 * s, 0.03 * s, hex('butter'), w.x, w.y + 0.02 * s, w.z + 0.018 * s, { glow: true, seg: [4, 3] });
+  });
+};
+const WITH: Partial<Record<BayPiece, (p: Pile, wicks: readonly THREE.Vector3[]) => void>> = {
+  candles: flames,
+  burial: flames,
+  lancet: (p) => {
+    // Old glass between the lead: warm in the middle, blue and plum beside it.
+    const middle: readonly string[] = ['#b0702f', '#d3943f', '#eec06a', '#d3943f'];
+    const beside: readonly string[] = ['#28527c', '#3a7096', '#574a80', '#28527c'];
+    for (let r = 0; r < 4; r++) for (const c of [-1, 0, 1]) p.box(0.21, 0.18, 0.006, (c ? beside : middle)[r]!, c * 0.21, 0.52 + r * 0.18, 0.01, { glow: true });
+  },
+  spout: (p) => {
+    p.tube([[0, 0.99, 0.2], [0, 0.95, 0.225], [0, 0.45, 0.225], [0, 0, 0.22]], [0.024, 0.028, 0.03, 0.045], '#8fd3e0', 5);
+    p.lump(0.3, 0.05, 0.12, '#c8eef2', 0, 0.01, 0.18, { seg: [7, 3] });
+  },
+};
+
 /** The trim's stone per kind of place. */
 const TRIM_TINT: Readonly<Record<RoomKind, readonly [number, number, number]>> = {
   passage: [1, 1, 1], camp: [1, 0.98, 0.94], throne: [0.78, 0.72, 0.78], ossuary: [1.0, 0.86, 0.78], chapel: [1.28, 1.24, 1.22], tomb: [1.02, 1, 1.04], library: [0.92, 0.74, 0.64], guard: [0.92, 0.92, 0.98], flooded: [0.82, 1.0, 0.84], cellar: [1.06, 0.82, 0.72],
@@ -239,6 +261,8 @@ const TURN = [Math.PI, 0, -Math.PI / 2, Math.PI / 2] as const;
 
 interface Kind {
   meshes: THREE.InstancedMesh[];
+  /** How many of them take the light of their place (the rest glows). */
+  lit: number;
   n: number;
 }
 
@@ -254,7 +278,10 @@ export class CryptBays3d {
   private readonly lit = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
   private readonly glow = new THREE.MeshBasicMaterial({ vertexColors: true });
 
-  constructor(private readonly parent: THREE.Object3D, dim: FadeUniforms) {
+  /** The made pieces' material, once their file is in. */
+  private made: THREE.MeshStandardMaterial | null = null;
+
+  constructor(private readonly parent: THREE.Object3D, private readonly dim: FadeUniforms) {
     fadeToFog(this.lit, dim);
     fadeToFog(this.glow, dim);
   }
@@ -264,10 +291,15 @@ export class CryptBays3d {
     let k = this.kinds.get(name);
     if (!k) {
       const p = new Pile();
-      (name === 'trim' ? TRIM : BUILD[name])(p);
-      const g = p.done();
+      const own = name === 'trim' ? null : wallPiece(name);
+      if (own) WITH[name as BayPiece]?.(p, own.wicks);
+      else (name === 'trim' ? TRIM : BUILD[name])(p);
       const cap = name === 'trim' ? BAY_CAP * 2 : BAY_CAP;
-      const meshes = [new THREE.InstancedMesh(g.lit, this.lit, cap), ...(g.glow ? [new THREE.InstancedMesh(g.glow, this.glow, cap)] : [])];
+      const meshes = [
+        ...(own ? [new THREE.InstancedMesh(own.geo, (this.made ??= wallMaterial(this.dim)), cap)] : []),
+        ...(p.lit.length ? [new THREE.InstancedMesh(mergeGeometries(p.lit)!, this.lit, cap)] : []),
+        ...(p.glow.length ? [new THREE.InstancedMesh(mergeGeometries(p.glow)!, this.glow, cap)] : []),
+      ];
       for (const mesh of meshes) {
         mesh.name = `crypt-bay-${name}`;
         mesh.count = 0;
@@ -275,13 +307,14 @@ export class CryptBays3d {
         mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         this.parent.add(mesh);
       }
-      this.kinds.set(name, (k = { meshes, n: 0 }));
+      this.kinds.set(name, (k = { meshes, lit: meshes.length - (p.glow.length ? 1 : 0), n: 0 }));
     }
     return k;
   }
 
   setFloor(bays: Bay[]): void {
     this.bays = bays;
+    if (cryptWallsIn() && !this.made) for (const [name, k] of this.kinds) if (name !== 'trim') this.drop(name, k); // the plain shapes make room
     for (const k of this.kinds.values()) for (const mesh of k.meshes) mesh.count = 0;
   }
 
@@ -317,19 +350,24 @@ export class CryptBays3d {
   private add(name: BayPiece | 'trim', t: readonly [number, number, number], mood: readonly [number, number, number]): void {
     const k = this.kind(name);
     if (k.n >= k.meshes[0]!.instanceMatrix.count) return;
-    k.meshes[0]!.setColorAt(k.n, this.tint.setRGB(t[0] * mood[0], t[1] * mood[1], t[2] * mood[2]));
+    this.tint.setRGB(t[0] * mood[0], t[1] * mood[1], t[2] * mood[2]);
+    for (let i = 0; i < k.lit; i++) k.meshes[i]!.setColorAt(k.n, this.tint);
     for (const mesh of k.meshes) mesh.setMatrixAt(k.n, this.m);
     k.n++;
   }
 
-  dispose(): void {
-    for (const k of this.kinds.values()) {
-      for (const mesh of k.meshes) {
-        mesh.geometry.dispose();
-        mesh.dispose();
-        mesh.removeFromParent();
-      }
+  private drop(name: BayPiece | 'trim', k: Kind): void {
+    for (const mesh of k.meshes) {
+      mesh.geometry.dispose();
+      mesh.dispose();
+      mesh.removeFromParent();
     }
+    this.kinds.delete(name);
+  }
+
+  dispose(): void {
+    for (const [name, k] of this.kinds) this.drop(name, k);
+    this.made?.dispose();
     this.lit.dispose();
     this.glow.dispose();
   }

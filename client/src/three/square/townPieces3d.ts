@@ -52,7 +52,7 @@ export const openBox = (p: THREE.Object3D, w: number, h: number, d: number, colo
 export const shell = (p: THREE.Object3D, w: number, h: number, d: number, color: Tone, x: number, y: number, z: number): THREE.Mesh =>
   boxFaces(p, w, h, d, color, x, y, z, [0, 1, 2, 4, 5]);
 
-type V3 = readonly [number, number, number];
+export type V3 = readonly [number, number, number];
 
 /** A flat polygon of 3 or 4 points (1 or 2 triangles), turned so its face looks toward `out` (any vector on the seen side). */
 export function poly(p: THREE.Object3D, color: Tone, pts: readonly V3[], out: V3): THREE.Mesh {

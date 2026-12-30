@@ -14,7 +14,7 @@ export const HAT_IDS = [
   'skull_cap', 'flower_crown', 'knight_helm', 'gold_crown', 'sunken_crown_hat', 'miner_lamp_cap', 'hood_coif',
   'pointed_hat', // EI-R2 (frozen 2D team page: plain boxes)
   'woodsman_cap', 'plumed_beret', 'peddler_hat', // MI-10 (frozen 2D team page: plain boxes)
-  'last_table_cap', 'sailor_cap',
+  'last_table_cap', 'sailor_cap', 'reedbrim_hat',
   'jester_cap', // EI-A3 (frozen 2D team page: plain boxes)
   'candle_crown', // MI-15 (frozen 2D team page: plain boxes)
   'glowcap_helm', // M-E mine gear (frozen 2D team page: plain boxes)
@@ -36,6 +36,7 @@ function build(id: HatId, f: Facing3): Part[] {
   const cx = x0 + Math.floor(w / 2); // centre column
   const fr = x0 + w; // right edge
   switch (id) {
+    case 'reedbrim_hat': // the frozen 2D page draws it as the straw hat
     case 'straw_hat':
       return [[x0 - 3, -58, w + 6, 2, c(3)], [x0 + 1, -65, w - 2, 8, c(3)], [x0 + 1, -61, w - 2, 1, c(8)], [x0 + 2, -64, 3, 2, c(2)]];
     case 'wool_cap':
