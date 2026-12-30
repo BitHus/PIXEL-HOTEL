@@ -400,6 +400,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
       if (hotbarable(e) && e.bagSlot) {
         c.draggable = true; // a mouse drags it onto a hotbar slot in the row above
         c.addEventListener('dragstart', (ev) => {
+          ev.stopPropagation(); // core/input.ts cancels native drags at document level
           ev.dataTransfer?.setData('text/plain', e.id);
           if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'move';
           dragId = e.id;

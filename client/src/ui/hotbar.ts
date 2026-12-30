@@ -1,7 +1,7 @@
 // The hotbar (step 5): one row of HOTBAR_SLOTS square slots, centered at the bottom, in a dark
 // wood frame. Icons only; a small count in the corner for stacks. A slot whose type is not in
 // the inventory (or cannot go in this room) is dimmed. The last used slot gets a bright border.
-// Tap a slot: place that item, or (step 9b) pick that seed for planting (main.ts). Long-press a slot: move it back to the bag. Keys 1-6
+// Tap a slot: place that item, or (step 9b) pick that seed for planting (main.ts). Long-press a slot: move it back to the bag. Number keys
 // tap a slot. Slots carry data-area="hotbar" so a stack dragged from the bag can drop on them.
 
 import { setRank } from './rank.ts';
@@ -35,8 +35,15 @@ export interface Hotbar {
   setChoosing(on: boolean): void;
 }
 
-export function createHotbar(parent: HTMLElement, hooks: HotbarHooks): Hotbar {
+/** Also accept the physical number row on layouts where the unshifted key is a symbol. */
+export function hotbarKey(key: string, code: string, count: number): number | null {
+  const digit = /^[1-9]$/.test(key) ? key : /^Digit[1-9]$/.test(code) ? code.slice(-1) : '';
+  return digit && Number(digit) <= count ? Number(digit) - 1 : null;
+}
+
+export function createHotbar(parent: HTMLElement, hooks: HotbarHooks, capacity = HOTBAR_SLOTS): Hotbar {
   const bar = el('div', 'ui-hud hotbar');
+  let countShown = capacity;
   // The name plate above the selected slot (a pure view of the slot names the client already passes).
   const plate = el('div', 'plate hotbar-name');
   plate.hidden = true;
@@ -74,7 +81,7 @@ export function createHotbar(parent: HTMLElement, hooks: HotbarHooks): Hotbar {
     plate.style.left = `${half > 0 && lo <= hi ? Math.min(hi, Math.max(lo, want)) : want}px`;
   };
   const slots: { root: HTMLElement; img: HTMLImageElement; count: HTMLElement }[] = [];
-  for (let i = 0; i < HOTBAR_SLOTS; i++) {
+  for (let i = 0; i < capacity; i++) {
     const root = el('div', 'slot hotbar-slot');
     root.dataset.area = 'hotbar';
     root.dataset.index = String(i);
@@ -97,14 +104,22 @@ export function createHotbar(parent: HTMLElement, hooks: HotbarHooks): Hotbar {
   parent.appendChild(bar);
 
   window.addEventListener('keydown', (e) => {
-    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(e) || bar.hidden) return;
-    const n = Number(e.key);
-    if (Number.isInteger(n) && n >= 1 && n <= HOTBAR_SLOTS) hooks.onTap(n - 1);
+    if (e.defaultPrevented || e.isComposing || e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(e) || e.target instanceof HTMLSelectElement || bar.hidden) return;
+    const index = hotbarKey(e.key, e.code, countShown);
+    if (index !== null && slots[index]?.root.getClientRects().length) hooks.onTap(index);
   });
 
   return {
     el: bar,
     refresh(views) {
+      if (capacity > HOTBAR_SLOTS) {
+        countShown = Math.min(capacity, views.length);
+        bar.classList.toggle('hotbar-wide', countShown > HOTBAR_SLOTS);
+        slots.forEach(({ root }, i) => {
+          if (i >= countShown) root.remove();
+          else if (!root.parentElement) bar.insertBefore(root, plate);
+        });
+      }
       views.forEach((view, i) => {
         const v = view.count > 0 || view.keep ? view : { ...view, typeId: null };
         const s = slots[i];
