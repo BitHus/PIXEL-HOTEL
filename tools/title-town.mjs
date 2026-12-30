@@ -9,11 +9,17 @@ import sharp from 'sharp';
 
 const BASE = process.argv[2] ?? 'http://localhost:5173';
 const OUT = resolve('client/src/assets/title');
-/** p = the camera, t = what it looks at, f = its angle, hz = where the sky ends; max = the heaviest file, bytes; width = of the file. */
+/** `spot`: where on the castle square the doll, the cask and the lantern of the title stand. `K`: one unit of the town in units of the title (the
+ *  dolls stand a good deal nearer than the houses); on the tall phone farther off, so that the castle stands under the logo. */
+/** The title's own cameras (title3d.ts fit(): WIDE, TALL_TILT) at 360 x 780 and 1280 x 720, so the cobbles run on under the feet: x, y = what it
+ *  looks at, d = how far off, tilt = how much higher it stands. hz = where the sky ends; width, max = of the file, pixels and bytes. */
+const FOV = 38;
 const SHOTS = [
-  { name: 'town_tall', w: 720, h: 1560, p: [25, 7.6, 34], t: [25, 4.6, 0], f: 50, hz: 0.45, width: 250, max: 5650 },
-  { name: 'town_wide', w: 1600, h: 900, p: [24, 6.6, 30.5], t: [21.6, 3.6, 0], f: 42, hz: 0.4, width: 1200, max: 31500 },
+  { name: 'town_tall', spot: [25, 20], K: 0.65, w: 720, h: 1560, x: 0, y: 1.78, d: 15.1, tilt: 0.09, hz: 0.4, width: 250, max: 5650 },
+  { name: 'town_wide', spot: [25, 13], K: 0.9, w: 1600, h: 900, x: -2.25, y: 1.74, d: 8.14, tilt: 0.075, hz: 0.4, width: 1200, max: 31500 },
 ];
+/** Left out: the fountain (middle and radius on the square) and all that stands between the camera and the dolls; the paving stays. */
+const FOUNTAIN = [25, 18, 3.9];
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--ignore-gpu-blocklist'] });
 for (const [season, date] of [['', '2027-06-20T10:00:00Z'], ['_snow', '2027-01-20T10:00:00Z']]) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
@@ -37,17 +43,51 @@ for (const [season, date] of [['', '2027-06-20T10:00:00Z'], ['_snow', '2027-01-2
   await page.evaluate(() => window.__ph3d.places.square()?.enter('tavern'));
   await page.waitForTimeout(11_000); // the castle and the stalls come in as files
   for (const s of SHOTS) {
-    const url = await page.evaluate(async (s) => {
+    const url = await page.evaluate(async ({ s, fov, fountain: [fx, fz, fr] }) => {
       const T = await import('/@id/three');
       const { scene, renderer } = window.__ph3d.stage;
-      const cam = new T.PerspectiveCamera(s.f, s.w / s.h, 0.1, 200);
-      cam.position.set(...s.p);
-      cam.lookAt(...s.t);
+      const { spot, K } = s;
+      const front = spot[1] + 1.6 / K;
+      const cam = new T.PerspectiveCamera(fov, s.w / s.h, 1, 200);
+      cam.position.set(spot[0] + s.x / K, (s.y + s.d * s.tilt) / K, spot[1] + s.d / K);
+      cam.lookAt(spot[0] + s.x / K, s.y / K, spot[1]);
       cam.updateMatrixWorld(true);
       // The game hides what its own camera does not see; the player and the marks do not belong in the picture.
       scene.traverse((o) => { if (/castle|quad|town|north|hotel|house/i.test(o.name) && !/twin|foot|stand-in|far-off|low|ver/i.test(o.name)) o.visible = true; });
-      scene.traverse((o) => { if (/near-cue|gemRings|gemSpots|particles/.test(o.name)) o.visible = false; });
+      scene.traverse((o) => { if (/near-cue|gemRings|gemSpots|particles|contactShadow|town-doll-shadows/.test(o.name)) o.visible = false; });
       window.__ph3d.me.c.root.visible = false;
+      const v = new T.Vector3();
+      const was = []; // each picture leaves out its own part
+      scene.traverse((o) => {
+        if (!o.isMesh || !o.visible) return;
+        if (!o.geometry.attributes.position) return;
+        if (o.isInstancedMesh || o.isSkinnedMesh) {
+          if (o.isSkinnedMesh && o.getWorldPosition(v).z > front) { was.push([o, o.geometry]); o.visible = false; }
+          return;
+        }
+        const pos = o.geometry.attributes.position;
+        const index = o.geometry.index;
+        const n = index ? index.count : pos.count;
+        const keep = [];
+        let cut = false;
+        for (let i = 0; i < n; i += 3) {
+          const tri = [0, 1, 2].map((k) => (index ? index.getX(i + k) : i + k));
+          v.set(0, 0, 0);
+          let top = -Infinity;
+          for (const k of tri) {
+            const q = new T.Vector3().fromBufferAttribute(pos, k).applyMatrix4(o.matrixWorld);
+            v.addScaledVector(q, 1 / 3);
+            top = Math.max(top, q.y);
+          }
+          if (top > 0.05 && (v.z > front || Math.hypot(v.x - fx, v.z - fz) < fr)) cut = true;
+          else keep.push(...tri);
+        }
+        if (cut) {
+          was.push([o, o.geometry]);
+          o.geometry = o.geometry.clone();
+          o.geometry.setIndex(keep);
+        }
+      });
       const sky = Object.assign(document.createElement('canvas'), { width: 8, height: s.h });
       const g = sky.getContext('2d');
       const grad = g.createLinearGradient(0, 0, 0, s.h * s.hz);
@@ -64,8 +104,10 @@ for (const [season, date] of [['', '2027-06-20T10:00:00Z'], ['_snow', '2027-01-2
       renderer.shadowMap.needsUpdate = true;
       renderer.setRenderTarget(null);
       renderer.render(scene, cam);
-      return renderer.domElement.toDataURL('image/png');
-    }, s);
+      const png = renderer.domElement.toDataURL('image/png');
+      for (const [o, g] of was) { o.geometry = g; o.visible = true; }
+      return png;
+    }, { s, fov: FOV, fountain: FOUNTAIN });
     // A little darker and softer than the game: the logo, the dolls and Play stand in front of it.
     const png = await sharp(Buffer.from(url.split(',')[1], 'base64')).resize({ width: s.width }).modulate({ brightness: 0.8 }).blur(s.width > 1000 ? 1 : 0.5).png().toBuffer();
     const file = resolve(OUT, `${s.name}${season}.webp`);
