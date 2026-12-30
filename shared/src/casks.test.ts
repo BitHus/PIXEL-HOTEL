@@ -119,7 +119,7 @@ describe('casks', () => {
     expect(v[0]).toMatchObject({ drink: null, mugs: 0 });
     expect(v[1]).toMatchObject({ drink: 'root_ale', tier: 'fresh', nextInMs: 20 * MIN });
     expect(at70(40 * MIN)[1]).toMatchObject({ tier: 'aged', nextInMs: 140 * MIN });
-    expect(caskViews(s, 200 * MIN)[1]).toMatchObject({ tier: 'vintage', nextInMs: 0, progress: 1 });
+    expect(at70(200 * MIN)[1]).toMatchObject({ tier: 'vintage', nextInMs: 0, progress: 1 });
   });
 
   it('a rack that is gone gives the fresh mugs back (no find); a rack in the bag keeps its casks', () => {

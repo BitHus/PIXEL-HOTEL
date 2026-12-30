@@ -24,7 +24,7 @@ it('is what it says: version 81, with everything in it', () => {
 /**
  * What SAVE 92 may do to a save, and nothing else: the tavern grows (its lower half moves two rows down as one piece), and a cellar with one cask is there.
  */
-function onlyGrew(now: GameState): void {
+function onlyGrew(now: GameState, evening = false): void {
   const was = old.state;
   const id = was.player.shopRoomId;
   const cellar = now.rooms.find((r) => r.id === now.player.cellarRoomId)!;
@@ -42,7 +42,8 @@ function onlyGrew(now: GameState): void {
   expect({ ...player, seen: seenRest }).toEqual(was.player);
   expect(now.ledger.slice(0, -1)).toEqual(was.ledger);
   expect(now.ledger.at(-1)).toMatchObject({ reason: 'start', note: 'your cellar', furnitureUids: [added[0]!.uid] });
-  expect({ ...now, rooms: 0, items: 0, player: 0, ledger: 0, nextUid: 0 }).toEqual({ ...was, rooms: 0, items: 0, player: 0, ledger: 0, nextUid: 0 });
+  const rest = (x: GameState) => ({ ...x, rooms: 0, items: 0, player: 0, ledger: 0, nextUid: 0, ...(evening ? { tavern: 0 } : {}) });
+  expect(rest(now)).toEqual(rest(was));
 }
 
 it('loads on this version with nothing dropped or lost, only the tavern grown and the cellar added, and again after saving', () => {
@@ -63,7 +64,7 @@ it('opens in the game from its own key: bag, furniture, dog and wallet are there
   expect(s.player.materials).toEqual(old.state.player.materials);
   expect(s.player.wallet).toEqual(old.state.player.wallet);
   expect(s.player.wardrobe).toEqual(old.state.player.wardrobe);
-  onlyGrew(s);
+  onlyGrew(s, true); // the evening goes on: guests walk in
   expect(s.player.dog).toEqual(old.state.player.dog);
   expect(s.tavern.brews).toEqual(old.state.tavern.brews);
   expect(s.realm).toEqual(old.state.realm);

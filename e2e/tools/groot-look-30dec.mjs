@@ -28,6 +28,9 @@ try {
   await page.waitForFunction(() => window.__ph3d.view.room.kind === 'cellar', null, { timeout: 30000 });
   await page.waitForTimeout(5000);
   await page.screenshot({ path: `${out}/cellar-in.png`, timeout: 120000 });
-  for (const [x, y] of [[225, 300], [225, 330]]) { await page.touchscreen.tap(x, y); await page.waitForTimeout(3500); }
+  console.log('door', JSON.stringify(await page.evaluate(() => window.__ph3d.me.pos)));
+  await page.evaluate(() => { const { me } = window.__ph3d; me.follow([{ x: me.pos.x, y: 9.5 * 32 }, { x: 8 * 32, y: 7.5 * 32 }], null, false); });
+  await page.waitForTimeout(7000);
+  console.log('middle', JSON.stringify(await page.evaluate(() => window.__ph3d.me.pos)));
   await round('cellar');
 } finally { await browser.close(); }
