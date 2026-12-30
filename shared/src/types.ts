@@ -123,8 +123,12 @@ export interface FurnitureType {
    *  art top is only its front part of the square footprint. Missing = the footprint. Used by tableSpots.ts. */
   topFace?: { dx: number; dy: number; w: number; d: number };
   /** C5 SHOWCASE (showcase.ts): what this piece shows off. 'items' = up to showSlots things moved out of the bag (curio shelf); 'fish' = one species
-   *  of Player.fishRecords, read live (best-catch plaque); 'jewel' = one jewel block moved out of the bag (RB4 jewel plinth). Missing = not a showcase piece. */
-  show?: 'items' | 'fish' | 'jewel' | 'bug';
+   *  of Player.fishRecords, read live (best-catch plaque); 'jewel' = one jewel block moved out of the bag (RB4 jewel plinth); 'tank' = an aquarium: the
+   *  fish you put in, moved out of the bag, else your best catches by themselves; 'trophy' = one species for good (showFish), its record read live.
+   *  Missing = not a showcase piece. */
+  show?: 'items' | 'fish' | 'jewel' | 'bug' | 'tank' | 'trophy';
+  /** The species of a wall trophy (fishTrophy.ts). */
+  showFish?: string;
   /** C5: how many things a showcase piece shows (missing = 1). */
   showSlots?: number;
   /** F1: the Tavern claw cabinet (claw.ts): a tap opens the claw panel. */
@@ -209,7 +213,7 @@ export interface FurnitureItem {
   wallSide?: 'left' | 'right' | 'front';
   z?: number;
   /** C5 SHOWCASE (optional, no SAVE bump): one id or null per slot. An 'items' piece holds ONE of each id outside the bag (ledger 'display'; back to the
-   *  bag when the piece is picked up); a 'fish' piece names a species of Player.fishRecords (nothing is held, the record is read live). */
+   *  bag when the piece is picked up); a 'fish' piece names a species of Player.fishRecords (nothing is held, the record is read live); an aquarium holds the fish you put in it. */
   /** `fishSizes`: per slot, the size of a fish on show (missing = medium). */
   shown?: { ids: (string | null)[]; fishSizes?: (FishSizeCount | null)[] };
 }

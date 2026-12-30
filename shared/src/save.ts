@@ -33,6 +33,7 @@ import { REALM_GEN } from './config/realm.ts';
 import { migrateWardrobe } from './wardrobe.ts';
 import { markApartOffer } from './tavernLayout.ts';
 import { calmRun } from './dungeon/mineBugs.ts';
+import { grantFishTrophies } from './fishTrophy.ts';
 import { migrateEquipped, migrateNet } from './toolNeed.ts';
 
 export interface SaveFile {
@@ -519,6 +520,11 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   // Same version: + THE RUGGED OUTFITS, no shape change either. 18 clothing ids and six look colours: an older build does not know them. Nothing is taken or
   // put on; what the save already earned comes with the next catch, crypt run or order served (hats.ts).
   84: (state) => state,
+  // 90 -> 91 (YOUR OWN FISH IN THE TANK + THE WALL TROPHIES, 30 Dec): an aquarium may hold fish (FurnitureItem.shown and fishSizes, as a shelf does). Missing =
+  // your best catches swim by themselves, as before. 30 new furniture types (bigcatch_<fish>): an older build would drop them (OLD CLIENT GUARD). Whoever
+  // already holds a record of trophy length gets that trophy in the bag, once per species. What hung on a wall stays as it is.
+  90: (state) => (isObject(state) && Array.isArray(state.items) && Array.isArray(state.ledger) && isObject(state.player) && isObject(state.player.seen) && isObject(state.player.materials) && isObject(state.player.wallet)
+    ? grantFishTrophies(state as unknown as GameState, lastAt(state.ledger)) : state),
   // 89 -> 90 (THE AQUARIUMS, 30 Dec): no shape change. Four new furniture types (fish_bowl, porthole_tank, column_tank, long_tank): an older build does
   // not know them (OLD CLIENT GUARD). The fish_tank keeps its id.
   89: (state) => state,
@@ -845,6 +851,12 @@ function onRooms(state: unknown): number {
   const layers = (state.rooms as unknown[]).reduce<number>((n, r) => n + (isObject(r) ? Object.keys(isObject(r.blocks) ? r.blocks : {}).length + Object.keys(isObject(r.plants) ? r.plants : {}).length : 0), 0);
   return placedCount(state.items as GameState['items']) + layers;
 }
+
+/** The time of the newest ledger line: a migration has no clock of its own. */
+const lastAt = (ledger: readonly unknown[]): number => {
+  const e = ledger[ledger.length - 1];
+  return isObject(e) && typeof e.at === 'number' ? e.at : 0;
+};
 
 function isObject(x: unknown): x is Record<string, unknown> {
   return typeof x === 'object' && x !== null && !Array.isArray(x);

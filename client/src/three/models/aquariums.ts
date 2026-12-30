@@ -7,23 +7,32 @@ import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import type { Build } from './common.ts';
 
 export interface AquariumSpec {
-  /** Where the fish swim: half sizes and the middle's height (cells, the model's own space). */
+  /** Inside the glass: its half sizes, or the radius of a round one (cells, the model's own space). */
+  glass: { x: number; z: number } | { r: number };
+  /** Where a small fish swims: half sizes and the middle's height. A bigger fish keeps further from the glass (swimBox). */
   box: { hx: number; hy: number; hz: number; cy: number };
   /** How far before the middle (a tank on the wall). */
   z?: number;
   /** How many fish fit. */
   fish: number;
-  /** The length of a fish, as a share of the standard tank's. */
-  scale: number;
+  /** How long a fish is drawn in it: the lightest and the heaviest there is (shared fishDrawLength). The longest still turns round inside. */
+  long: { min: number; max: number };
 }
 /** Every furniture type that shows your fish. */
 export const AQUARIUMS: Readonly<Record<string, AquariumSpec>> = {
-  fish_tank: { box: { hx: 0.205, hy: 0.09, hz: 0.068, cy: 0.46 }, fish: 3, scale: 1.15 },
-  fish_bowl: { box: { hx: 0.075, hy: 0.045, hz: 0.045, cy: 0.755 }, fish: 1, scale: 0.88 },
-  column_tank: { box: { hx: 0.07, hy: 0.36, hz: 0.055, cy: 0.98 }, fish: 3, scale: 0.95 },
-  porthole_tank: { box: { hx: 0.17, hy: 0.08, hz: 0.004, cy: 0.805 }, z: 0.168, fish: 2, scale: 0.79 },
-  long_tank: { box: { hx: 0.66, hy: 0.1, hz: 0.068, cy: 0.69 }, fish: 5, scale: 1.2 },
+  fish_tank: { glass: { x: 0.397, z: 0.25 }, box: { hx: 0.25, hy: 0.09, hz: 0.09, cy: 0.46 }, fish: 3, long: { min: 0.17, max: 0.45 } },
+  fish_bowl: { glass: { r: 0.235 }, box: { hx: 0.1, hy: 0.045, hz: 0.06, cy: 0.755 }, fish: 1, long: { min: 0.15, max: 0.38 } },
+  column_tank: { glass: { r: 0.245 }, box: { hx: 0.1, hy: 0.36, hz: 0.06, cy: 0.98 }, fish: 3, long: { min: 0.16, max: 0.4 } },
+  porthole_tank: { glass: { x: 0.34, z: 0.13 }, box: { hx: 0.2, hy: 0.08, hz: 0.02, cy: 0.805 }, z: 0.168, fish: 2, long: { min: 0.13, max: 0.24 } },
+  long_tank: { glass: { x: 0.885, z: 0.255 }, box: { hx: 0.72, hy: 0.07, hz: 0.09, cy: 0.62 }, fish: 5, long: { min: 0.18, max: 0.47 } },
 };
+/** The water a fish of this length may use: it can turn round anywhere in it and never touches the glass. */
+export function swimBox({ glass, box }: AquariumSpec, long: number): AquariumSpec['box'] {
+  const reach = long / 2 + 0.006;
+  const room = 'r' in glass ? { x: (glass.r - reach) * 0.86, z: (glass.r - reach) * 0.5 } : { x: glass.x - reach, z: glass.z - reach };
+  const small = (own: number, free: number): number => Math.max(0.004, Math.min(own, free));
+  return { ...box, hx: small(box.hx, room.x), hz: small(box.hz, room.z) };
+}
 export const AQUARIUM_IDS: readonly string[] = Object.keys(AQUARIUMS);
 
 /** Seconds; stands still with reduced motion. */

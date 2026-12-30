@@ -34,6 +34,7 @@ import { setPieceOf } from './surprise.ts';
 import { titleProgress, type TitleRule } from './titles.ts';
 import { RETIRED_TABLE } from './retireRoundTable.ts';
 import { enemyKey } from './seen.ts';
+import { isFishTrophy } from './fishTrophyTypes.ts';
 import { isTrophy } from './trophyIds.ts';
 import type { Rank } from './types.ts';
 import { clothingCount } from './wardrobe.ts';
@@ -140,6 +141,7 @@ export function trophyExcluded(id: string): boolean {
   if (isNewKitchenItem(id)) return true; // LEARNING RECIPES: the recipe book is their completion; old sets never move
   if (id === 'grain_mill' || id === 'pressed_wheat') return true; // THE KITCHEN CHAIN: a later chapter's pieces; old sets never move
   if (isRuggedPiece(id)) return true; // THE RUGGED OUTFITS (SAVE 85): sets of their own; old sets never move
+  if (isFishTrophy(id)) return true; // THE WALL TROPHIES (SAVE 91): the Fish Book counts them; old sets never move
   if (itemSetOf(id)) return true; // THE ITEM SETS (SAVE 84): sets of their own; old sets never move
   if (id === 'cellar_cask') return true; // BIG CASKS (SAVE 78): every new cellar comes with two; old sets never move
   if (id === 'silver_ore' || id === 'gold_ore' || id === 'cobalt_ore') return true; // the later metals (SAVE 76); old sets never move

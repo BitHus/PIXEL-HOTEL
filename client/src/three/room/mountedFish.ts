@@ -18,8 +18,8 @@ export function mountedFish(id: string, cm: number): THREE.Group {
   for (const o of fish.children) o.rotation.z = 0;
   const box = new THREE.Box3().setFromObject(fish, true);
   const size = box.getSize(new THREE.Vector3());
-  const tallest = trophyLength(Math.max(cm, type.maxCm ?? cm)) * (size.y / size.x);
-  const long = trophyLength(cm) * Math.min(1, FISH_TALL / tallest);
+  const tallest = trophyLength(id, Math.max(cm, type.maxCm ?? cm)) * (size.y / size.x);
+  const long = trophyLength(id, cm) * Math.min(1, FISH_TALL / tallest);
   const k = long / size.x;
   const mid = box.getCenter(new THREE.Vector3());
   const back = (PANEL_Z - 0.02 - FISH_Z) / k;

@@ -60,6 +60,7 @@ const ALLOWED_KEYS = new Set([
   'skin', 'hair', 'hairStyle', 'top', 'shirt', 'bottoms', 'legs', 'shoes', 'hat', 'outer',
   'kind', 'level', 'shape', 'w', 'h', 'floorStyle', 'floorCells', 'wallStyle', 'blocks', 'plants',
   'uid', 'typeId', 'x', 'y', 'facing', 'onItemUid', 'on', 'seed', 'plantedAt', 'readyAt', 'with',
+  'swim', 'id', // 30 Dec: the fish in an aquarium (kind and length)
   'shown', 'rec', 'cm', 'g', // SHOWCASES FOR VISITORS (19 Dec): shelf ids + the plaque's one record
 ]);
 const CELL = /^-?\d+,-?\d+$/;
@@ -202,7 +203,23 @@ describe('the room view (pure, leak tests)', () => {
     const state = hostState('Sl0t Slut');
     const hotel = state.rooms.find((r) => r.kind === 'hotel')!;
     expect(buildRoomView(state, hotel.id, 1)!.owner.name).toBe(FALLBACK_NAME);
-  });  it('SHOWCASES FOR VISITORS: a shelf shows its checked ids, a plaque its ONE record; no other fish record, no bag count', () => {
+  });
+  it('YOUR OWN FISH + WALL TROPHIES: a visitor gets what swims in each tank and the trophy\'s one record, nothing of the bag', () => {
+    const state = hostState();
+    const hotel = state.rooms.find((r) => r.kind === 'hotel')!;
+    const at = { ownerId: state.player.id, roomId: hotel.id, x: 96, y: 160, facing: 'down' as const, onItemUid: null };
+    state.player.fishRecords = { mudfin: { cm: 18, g: 90, at: 987654 }, stripe_pike: { cm: 60, g: 0, at: 987654 } };
+    state.items.push({ ...at, uid: 90_020, typeId: 'fish_tank', shown: { ids: ['reed_minnow', '<b>', null] } }, { ...at, uid: 90_021, typeId: 'fish_bowl' }, { ...at, uid: 90_022, typeId: 'bigcatch_mudfin' });
+    const view = buildRoomView(state, hotel.id, 5)!;
+    const of = (uid: number) => view.items.find((i) => i.uid === uid)!;
+    expect(of(90_020).swim!.map((f) => f.id)).toEqual(['reed_minnow']);
+    expect(of(90_020).shown).toBeUndefined();
+    expect(of(90_021).swim).toHaveLength(1);
+    expect(of(90_022).rec).toEqual({ cm: 18, g: 90 });
+    expect(JSON.stringify(view)).not.toContain('987654');
+    expect(strayKeys(view)).toEqual([]);
+  });
+  it('SHOWCASES FOR VISITORS: a shelf shows its checked ids, a plaque its ONE record; no other fish record, no bag count', () => {
     const state = hostState();
     const hotel = state.rooms.find((r) => r.kind === 'hotel')!;
     state.player.fishRecords = { mudfin: { cm: 15, g: 120, at: 5 }, reed_minnow: { cm: 9, g: 40, at: 6 } };

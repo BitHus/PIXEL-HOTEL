@@ -1,6 +1,8 @@
 // THE TAIL SWINGS (28 Dec; the swimming of Codex's fish-motion clips, on our own fish): the merged fish (head to -x) bends sideways, more
 // towards the tail and a little later there. A vertex shader does it: one draw call per fish as before. Look only.
 import * as THREE from 'three';
+import type { Rank } from '@pixel-hotel/shared';
+import { fishShine } from '../fx/fishShine.ts';
 
 /** How a kind swims: beats per second, how wide the tail goes (model units), how far the tail lags behind the head (radians). */
 export interface SwimStyle { rate: number; wide: number; lag: number; glide?: boolean }
@@ -29,8 +31,8 @@ const VERTEX = `#include <begin_vertex>
   transformed.z += along * along * (uSwim.y * sin(uSwim.x - uSwim.z * along) + uSwim.w);`;
 
 export interface SwimMat { mat: THREE.MeshBasicMaterial; swim: THREE.Vector4 }
-/** Self-lit fish (vertex colours, and its own picture) with its own beat: swim = phase, width, lag, turn bend. All of them share one shader program. */
-export function swimMat(map: THREE.Texture | null = null): SwimMat {
+/** Self-lit fish (vertex colours, and its own picture) with its own beat: swim = phase, width, lag, turn bend. All of one rank share one shader program. */
+export function swimMat(map: THREE.Texture | null = null, rank: Rank = 'common'): SwimMat {
   const swim = new THREE.Vector4();
   const mat = new THREE.MeshBasicMaterial({ vertexColors: true, map });
   mat.onBeforeCompile = (sh) => {
@@ -38,5 +40,5 @@ export function swimMat(map: THREE.Texture | null = null): SwimMat {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uSwim;').replace('#include <begin_vertex>', VERTEX);
   };
   mat.customProgramCacheKey = () => 'fish-swim1';
-  return { mat, swim };
+  return { mat: fishShine(mat, rank), swim };
 }

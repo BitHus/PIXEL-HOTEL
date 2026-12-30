@@ -1,11 +1,10 @@
 // The five aquariums (30 Dec): their file is light, every tank is as big as its data says, and no fish ever sticks out of the glass.
 import { readFileSync } from 'node:fs';
-import { AQUARIUM_PIECES, FISH_TYPES, getFurnitureType, swimAt } from '@pixel-hotel/shared';
+import { AQUARIUM_PIECES, FISH_TYPES, fishDrawLength, getFurnitureType, swimAt } from '@pixel-hotel/shared';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { tankFishScale } from '../outdoors/fishShowTank3d.ts';
 import { swimStyle, tailBeat, TURN_BEND } from '../outdoors/fishSwimMat.ts';
-import { AQUARIUM_IDS, aquariumBuild, aquariumMaterials, AQUARIUMS } from './aquariums.ts';
+import { AQUARIUM_IDS, aquariumBuild, aquariumMaterials, AQUARIUMS, swimBox } from './aquariums.ts';
 
 interface Gltf { images: unknown[]; materials: unknown[]; nodes: { name: string; mesh: number }[]; meshes: { primitives: { indices: number; attributes: { POSITION: number } }[] }[]; accessors: { count: number; min: number[]; max: number[] }[] }
 const file = readFileSync(new URL('../../assets/models/aquariums.glb', import.meta.url));
@@ -35,11 +34,15 @@ describe.each(AQUARIUM_IDS)('%s', (id) => {
     if (id !== 'fish_tank') expect(Math.abs(Math.max(max[1]!, box(`glass_${id}`).max[1]!) - Math.max(...(t.art as { boxes: { z: number; h: number }[] }).boxes.map((b) => b.z + b.h)) / 32)).toBeLessThan(0.04);
   });
   it('keeps every fish behind the glass, nose, tail and fins, however it turns', () => {
-    const { box: b, z: before = 0, fish, scale } = AQUARIUMS[id]!;
+    const spec = AQUARIUMS[id]!;
+    const { z: before = 0, fish } = spec;
+    expect(t.showSlots ?? 1).toBe(fish); // as many as you may put in
     const g = box(`glass_${id}`);
     const round = id === 'fish_bowl' || id === 'column_tank';
-    const k = tankFishScale({ size: 1, rank: 'legendary' }) * scale;
     const swing = Math.max(...FISH_TYPES.map((f) => tailBeat(swimStyle(f.id), 0).wide)) * 0.5 + TURN_BEND * 0.5;
+    for (const long of [spec.long.min, (spec.long.min + spec.long.max) / 2, spec.long.max]) {
+    const k = long / 1.44;
+    const b = swimBox(spec, long);
     for (let n = 1; n <= fish; n++) for (let i = 0; i < n; i++) for (let s = 0; s < 240; s += 0.4) {
       const p = swimAt(i, n, s, b);
       for (const [along, side] of [[-0.68, 0], [0.5, swing], [0.5, -swing]] as const) {
@@ -54,6 +57,12 @@ describe.each(AQUARIUM_IDS)('%s', (id) => {
       }
     }
     expect(b.cy + b.hy + 0.3 * k).toBeLessThan(g.max[1]!);
+    }
+  });
+  it('a heavy fish is drawn much longer than a light one, and each kind grows with every centimetre', () => {
+    const { long } = AQUARIUMS[id]!;
+    expect(fishDrawLength('old_king_barbel', 190, long) / fishDrawLength('reed_minnow', 6, long)).toBeGreaterThan(1.6);
+    for (const f of FISH_TYPES) expect(fishDrawLength(f.id, f.maxCm!, long), f.id).toBeGreaterThan(fishDrawLength(f.id, f.minCm!, long));
   });
 });
 

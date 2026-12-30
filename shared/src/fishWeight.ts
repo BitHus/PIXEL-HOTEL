@@ -2,6 +2,7 @@
 // Pure and deterministic: grams = factor x cm^3 (a fish grows in all three directions), the factor is
 // per body shape (slim eels and pikes are light for their length, deep carp heavy).
 
+import { FISH_LOOK } from './config/fishShow.ts';
 import { getCatchType } from './fish.ts';
 
 /** Grams per cm^3 by fish id (others use DEFAULT_FACTOR). */
@@ -33,6 +34,16 @@ export function fishWeightG(type: string, cm: number | null | undefined): number
   if (kind !== 'fish') return null;
   const g = (FACTORS[type] ?? DEFAULT_FACTOR) * cm * cm * cm;
   return g < 1000 ? Math.max(1, Math.round(g)) : Math.round(g / 10) * 10;
+}
+
+/** How big a fish of this weight looks, 0..1: the ONE measure for the tank, the wall, the hand and the leap. */
+export const fishBulk = (g: number): number => Math.min(1, (Math.max(0, g) / FISH_LOOK.fullG) ** FISH_LOOK.power);
+
+/** How long a fish is drawn somewhere (`min` = weightless, `max` = the heaviest there is): by its weight, a slim kind a little longer for the same weight. */
+export function fishDrawLength(id: string, cm: number, { min, max }: { min: number; max: number }): number {
+  const slim = (DEFAULT_FACTOR / (FACTORS[id] ?? DEFAULT_FACTOR)) ** (1 / 6);
+  // Not fishWeightG: that rounds to whole grams, and every centimetre has to show.
+  return Math.min(max, (min + (max - min) * fishBulk((FACTORS[id] ?? DEFAULT_FACTOR) * Math.max(0, cm) ** 3)) * slim);
 }
 
 /** "320 g", "1.4 kg" (one decimal under 10 kg, whole kg above). */

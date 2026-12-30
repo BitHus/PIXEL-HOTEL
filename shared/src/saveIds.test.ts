@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BAKEHOUSE_PIECES, ITEM_SETS, SAVE_VERSION, claimTrophy, setCompanion, WOODS_NODES, applyChange, buildCellar, claimLevelGifts, fillCask, LEVEL_TOTAL_XP, stashPieces, craft, createNewPlayer, getRecipe, giveBasicTools, newCaveRun, readSave, toSaveText, fishStock, makeFishTrade } from './index.ts';
+import { getCatchType, BAKEHOUSE_PIECES, ITEM_SETS, SAVE_VERSION, claimTrophy, setCompanion, WOODS_NODES, applyChange, buildCellar, claimLevelGifts, fillCask, LEVEL_TOTAL_XP, stashPieces, craft, createNewPlayer, getRecipe, giveBasicTools, newCaveRun, readSave, toSaveText, fishStock, makeFishTrade } from './index.ts';
 import { idsFingerprint, repairKnownIds } from './saveIds.ts';
 
 /**
@@ -43,11 +43,45 @@ const KNOWN_IDS_AT: Record<number, string> = {
   88: '1006:9fa85642', // RARE FINDS OF THE WATER: two bag items, three clothes, two rods (repair never drops bag items, clothing or gear), no new repair ids
   89: '1006:9fa85642', // TWO MORE BONE WALLS: wall styles long_bone_wall and skull_niche_wall (repair never drops a style), no new repair ids
   90: '1010:c64d4f63', // + THE AQUARIUMS: 4 furniture types (fish_bowl, porthole_tank, column_tank, long_tank)
+  91: '1040:c4cf71fc', // + YOUR OWN FISH + WALL TROPHIES: 30 furniture types (bigcatch_<fish>), one per fish; fish in an aquarium (FurnitureItem.shown)
 };
 /** Bumps for a changed GameState shape only: these repeat the id list of the version before them. */
 const SHAPE_ONLY = [70, 72, 74, 76, 77, 79, 81, 87, 88, 89];
 
 describe('old client guard', () => {
+  it('YOUR OWN FISH + WALL TROPHIES: a SAVE 90 load gives each species at trophy length its trophy once and changes nothing else', () => {
+    const base = applyChange(createNewPlayer(undefined, 1_000), { reason: 'debug', gems: 70, materials: { mudfin: 3 }, addFurniture: ['fish_tank', 'mounted_fish', 'best_catch_plaque'] }, 1_500)!;
+    const plaque = base.items.find((i) => i.typeId === 'best_catch_plaque')!;
+    const old = { ...base, items: base.items.map((i) => (i === plaque ? { ...i, shown: { ids: ['mudfin'] } } : i)), player: { ...base.player,
+      fishRecords: { mudfin: { cm: getCatchType('mudfin').maxCm!, g: 1, at: 5 }, reed_minnow: { cm: 6, g: 1, at: 5 } }, biggest: { stripe_pike: getCatchType('stripe_pike').maxCm! } } };
+    const file = JSON.parse(toSaveText(old, 2_000)) as { version: number };
+    file.version = 90;
+    const r = readSave(JSON.stringify(file));
+    expect(r.ok && [r.migrated, r.dropped, r.returnedToBag]).toEqual([true, 0, 0]);
+    if (!r.ok) return;
+    const fresh = r.state.items.filter((i) => !old.items.some((o) => o.uid === i.uid));
+    expect(fresh.map((i) => [i.typeId, i.roomId]).sort()).toEqual([['bigcatch_mudfin', null], ['bigcatch_stripe_pike', null]]);
+    expect(r.state.items.filter((i) => old.items.some((o) => o.uid === i.uid))).toEqual(old.items);
+    expect([r.state.player.wallet, r.state.player.materials, r.state.player.xp, r.state.player.fishRecords]).toEqual([old.player.wallet, old.player.materials, old.player.xp, old.player.fishRecords]);
+    // Loading again gives nothing more, and all 30 types survive.
+    const again = readSave(toSaveText(r.state, 3_000));
+    expect(again.ok && again.state).toEqual(r.state);
+    // A save without any such catch passes through untouched.
+    const plain = JSON.parse(toSaveText(base, 2_000)) as { version: number };
+    plain.version = 90;
+    const p = readSave(JSON.stringify(plain));
+    expect(p.ok && p.state).toEqual(base);
+  });
+
+  it('YOUR OWN FISH: a tank with fish of three sizes survives a save and a load', () => {
+    const s = createNewPlayer(undefined, 1_000);
+    const shown = { ids: ['mudfin', null, 'mudfin'], fishSizes: [{ small: 0, large: 0, huge: 1 }, null, null] };
+    const full = { ...s, nextUid: 992, items: [...s.items, { ...s.items[0]!, uid: 990, typeId: 'fish_tank', shown }] };
+    const r = readSave(toSaveText(full, 2_000));
+    expect(r.ok && r.state.items.find((i) => i.uid === 990)?.shown).toEqual(shown);
+  });
+
+
   it('THE AQUARIUMS: a SAVE 89 room with a fish tank loads at 90 unchanged, and the four new tanks survive a save and a load', () => {
     const s = createNewPlayer(undefined, 1_000);
     const old = { ...s, nextUid: 991, items: [...s.items, { ...s.items[0]!, uid: 990, typeId: 'fish_tank' }] };

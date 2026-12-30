@@ -217,7 +217,8 @@ export function furnitureStage(typeId: string): StageId | null {
   if (typeId === 'claw_cabinet') return 'claw';
   if (typeId === 'grain_mill') return 'mill';
   try {
-    return getFurnitureType(typeId).show ? 'showcase' : null;
+    const { show } = getFurnitureType(typeId);
+    return show && show !== 'tank' && show !== 'trophy' ? 'showcase' : null; // an aquarium and a trophy you caught are no stall goods
   } catch {
     return null;
   }

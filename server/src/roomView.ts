@@ -2,7 +2,7 @@
 // never a spread), so nothing private can ride along: no wallet, inventory, bag, hotbar, ledger, tavern state, run, quests, other rooms,
 // account or player ids. Only what is needed to DRAW the room: floor, walls, placed furniture, blocks, plants, the owner's look and display name.
 
-import { BUILD_CELL, cleanDisplayName, createRoom, DISPLAY_NAME_MAX, publicNameAllowed, ROOM_VIEW_VERSION, roomScore, showKindOf, stairFacing, viewHanging, viewLevel, viewShown, type AvatarLook, type GameState, type Room, type RoomKind, type RoomView, type RoomViewItem, type RoomViewPlant } from '@pixel-hotel/shared';
+import { BUILD_CELL, cleanDisplayName, createRoom, DISPLAY_NAME_MAX, publicNameAllowed, ROOM_VIEW_VERSION, roomScore, roomSwimmers, showKindOf, stairFacing, viewHanging, viewLevel, viewShown, trophyFishOf, weekIndexOf, weighInTarget, type AvatarLook, type GameState, type Room, type RoomKind, type RoomView, type RoomViewItem, type RoomViewPlant } from '@pixel-hotel/shared';
 
 export { ROOM_VIEW_VERSION, type RoomView, type RoomViewItem, type RoomViewPlant };
 
@@ -26,6 +26,24 @@ export const FALLBACK_NAME = 'Traveller';
 export function viewName(name: unknown): string {
   const clean = typeof name === 'string' ? cleanDisplayName(name) : null;
   return clean && publicNameAllowed(clean, DISPLAY_NAME_MAX) ? clean : FALLBACK_NAME;
+}
+
+/** What a piece shows off; null too for a type this build does not know. */
+function showKind(typeId: string): ReturnType<typeof showKindOf> {
+  try {
+    return showKindOf(typeId);
+  } catch {
+    return null;
+  }
+}
+
+/** What swims in the room's aquariums: the host's own choice or their best catches, with the fish of the week the save was made in. */
+function swimmers(state: GameState, roomId: number, savedAt: number): ReturnType<typeof roomSwimmers> {
+  try {
+    return roomSwimmers(state.player, state.items.filter((i) => i.roomId === roomId), weighInTarget(weekIndexOf(savedAt)).id);
+  } catch {
+    return new Map(); // a damaged save: the room still shows
+  }
 }
 
 function viewLook(l: AvatarLook): AvatarLook {
@@ -76,6 +94,7 @@ export function buildRoomView(state: GameState, roomId: number, savedAt: number)
     if (id(p.with)) plant.with = p.with;
     plants[k] = plant;
   }
+  const swim = swimmers(state, room.id, savedAt);
   const items: RoomViewItem[] = [];
   for (const i of state.items) {
     if (items.length >= VIEW_ITEMS_MAX) break;
@@ -90,6 +109,15 @@ export function buildRoomView(state: GameState, roomId: number, savedAt: number)
       const r = fish && showKindOf(i.typeId) === 'fish' ? state.player.fishRecords?.[fish] : undefined;
       if (r && num(r.cm) > 0) item.rec = { cm: num(r.cm), g: Math.max(0, num(r.g)) };
     }
+    const kind = showKind(i.typeId);
+    if (kind === 'trophy') {
+      const id = trophyFishOf(i.typeId)!;
+      const best = state.player.fishRecords?.[id];
+      const cm = Math.max(num(best?.cm), num(state.player.biggest?.[id])); // an old save kept only the length
+      if (cm > 0) item.rec = { cm, g: cm === num(best?.cm) ? Math.max(0, num(best?.g)) : 0 };
+    }
+    const fish = kind === 'tank' ? swim.get(i.uid) : undefined;
+    if (fish) item.swim = fish.map((f) => ({ id: f.id, cm: num(f.cm) }));
     items.push(item);
   }
   let stars = 1;

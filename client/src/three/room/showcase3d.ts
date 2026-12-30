@@ -7,12 +7,12 @@
 // - jar (29 Dec): the insect itself, the mine's own model (mine/bugModels.ts);
 // - plinth (RB4): the jewel = a small cube in the block's OWN look (blocks3d lookMaterials, the gem cut), floating and turning slowly.
 import * as THREE from 'three';
-import { isBugId, isMaterialId, showKindOf, type FurnitureItem, type GameAPI, type PlaqueView } from '@pixel-hotel/shared';
+import { getFurnitureType, isBugId, isMaterialId, showKindOf, type FurnitureItem, type GameAPI, type PlaqueView } from '@pixel-hotel/shared';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
 import { blockLook } from '../blocks/blockLooks.ts';
 import { lookMaterials } from '../blocks/blocks3d.ts';
 import { reducedMotion } from '../kit.ts';
-import { PLAQUE_TEXT_SPOT, SHOWCASE_SPOTS } from '../models/showcase.ts';
+import { PLAQUE_TEXT_SPOT, SHOWCASE_SPOTS, TROPHY_BIG_K } from '../models/showcase.ts';
 import { fishLate, fishSoon, onFishIn } from '../fx/fishModels3d.ts';
 import { mountedFish } from './mountedFish.ts';
 import { bugModel, type BugModel } from '../mine/bugModels.ts';
@@ -89,9 +89,13 @@ function shelfThings(item: FurnitureItem): THREE.Group {
   return g;
 }
 
-function plaqueThings(v: PlaqueView | null): THREE.Group {
+/** `k` = the board's size (a wall trophy of a long kind hangs on a bigger one). */
+function plaqueThings(v: PlaqueView | null, k = 1): THREE.Group {
   const g = new THREE.Group();
-  if (v) g.add(mountedFish(v.id, v.cm), plateText(v.line));
+  const on = new THREE.Group();
+  on.scale.setScalar(k);
+  if (v) on.add(mountedFish(v.id, v.cm), plateText(v.line));
+  g.add(on);
   return g;
 }
 
@@ -193,7 +197,7 @@ export function setupShowcase3d(h: { scene: THREE.Scene; view: RoomView3d; api: 
     const keep = new Set<number>();
     for (const item of h.view.items) {
       const kind = showKindOf(item.typeId);
-      if (!kind) continue;
+      if (!kind || kind === 'tank') continue; // the fish of an aquarium: outdoors/fishShowTank3d.ts
       keep.add(item.uid);
       const key = JSON.stringify(item.shown?.ids ?? []);
       if (kind === 'items' || kind === 'jewel' || kind === 'bug') {
@@ -215,7 +219,7 @@ export function setupShowcase3d(h: { scene: THREE.Scene; view: RoomView3d; api: 
           if (late) askAt = performance.now() + FISH_AGAIN_MS;
           if (pieces.get(item.uid)?.key === k) return;
           drop(item.uid);
-          const g = plaqueThings(v?.plaque ?? null);
+          const g = plaqueThings(v?.plaque ?? null, kind === 'trophy' && getFurnitureType(item.typeId).w > 48 ? TROPHY_BIG_K : 1);
           g.matrixAutoUpdate = false;
           root.add(g);
           pieces.set(item.uid, { key: k, g });

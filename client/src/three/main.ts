@@ -80,6 +80,7 @@ import { setupRackPanel3d } from './charMaker/dummyPanel3d.ts';
 import { setupShowcasePanel3d } from './game/showcasePanel3d.ts';
 import { setupShowcase3d } from './room/showcase3d.ts';
 import { setupRareFindLife3d } from './room/rareFindLife3d.ts';
+import { setupTankBag3d } from './game/tankBag3d.ts';
 import { setupFishShowTank3d } from './outdoors/fishShowTank3d.ts';
 import { setupBedchamberLife3d } from './room/bedchamberLife3d.ts';
 import { setupInteractive3d } from './room/interactive3d.ts';
@@ -507,7 +508,7 @@ async function start(): Promise<void> {
   const names = setupNameplates3d({
     scene: stage.scene, camera: rig.camera, api, storage: storage3d, roomId: () => view.room.id,
     own: () => ({ x: me.c.root.position.x, z: me.c.root.position.z }),
-    away: () => mine.active || crypt.active || realm.active || panels.open === 'forge' || forge?.scene?.on === true || panels.open === 'stash' || panels.open === 'taps' || panels.open === 'casks', // no name through a station's slots
+    away: () => mine.active || crypt.active || realm.active || panels.open === 'forge' || forge?.scene?.on === true || panels.open === 'stash' || panels.open === 'taps' || panels.open === 'casks' || panels.open === 'aquarium', // no name through a station's slots
     viewH: () => stage.canvas.clientHeight || innerHeight,
   });
   chatBus.on((l) => { if (l.who) names.plates.noteSaid(l.who, performance.now()); });
@@ -586,7 +587,8 @@ async function start(): Promise<void> {
   // RF-A3: the moving parts of the 12 rare-find pieces (room/rareFindLife3d.ts; look only).
   const rareFindLife = setupRareFindLife3d({ view });
   // D14: a fish tank shows the fish YOU caught, swimming (outdoors/fishShowTank3d.ts; look only).
-  const fishTanks = setupFishShowTank3d({ scene: stage.scene, view, api, toast }); // T15C-2: a tap on a tank makes its fish dart
+  const tankBag = setupTankBag3d({ api, ui, panels, view, rig, toScreen, itemsChanged }); // 30 DEC: and you choose which fish swim in it (game/tankBag3d.ts)
+  const fishTanks = setupFishShowTank3d({ scene: stage.scene, view, api, open: (uid) => tankBag.open(uid) }); // T15C-2: a tap on a tank makes its fish dart
   // MI-1: the Starcanopy's drifting stars and the rocking chair (rocks while you sit in it) (room/bedchamberLife3d.ts; look only).
   const bedLife = setupBedchamberLife3d({ view, me: () => ({ seated: me.c.seated, lying: me.c.lying, at: me.c.pos }) });
   const showcase = setupShowcasePanel3d({ api, ui, panels, toast, view, itemsChanged, sfx: () => audio3d.sfx('place') });
@@ -845,7 +847,7 @@ async function start(): Promise<void> {
     eyeGround: () => (forge?.scene?.on ? forge.scene.ground() : tavern.eyeGround()),
     drawEye: (render) => (forge?.scene?.on ? forge.scene.draw(stage.scene, render) : tavern.drawEye(render)),
     pondHand: () => lake.pond.inHand,
-    ticks: [bagLift, (now) => forge?.tick(now), (now) => nearCue.update(now), () => roomHand.update(), (now) => dog?.tick(now), recipes.tick, followOrders, (now) => placedMark.update(now), usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => stationWork.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, nextPlace.tick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now), (now) => companion?.tick(now), (now) => dowsing.tick(now), (now) => surprise.update(now)],
+    ticks: [bagLift, (now) => forge?.tick(now), tankBag.tick, (now) => nearCue.update(now), () => roomHand.update(), (now) => dog?.tick(now), recipes.tick, followOrders, (now) => placedMark.update(now), usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => stationWork.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, nextPlace.tick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now), (now) => companion?.tick(now), (now) => dowsing.tick(now), (now) => surprise.update(now)],
   });
   performance.mark('pb-wired');
   // The first frame is drawn: the title's last picture goes, and door preloading can start.

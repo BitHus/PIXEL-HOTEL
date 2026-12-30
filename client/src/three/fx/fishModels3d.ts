@@ -3,6 +3,7 @@
 // line, on the catch wall, in the tank. Everything that shows a fish asks game/catchShow3d.ts buildFish3d. Until its file is in (or when it
 // cannot be fetched) the fish of fx/fishCharms3d.ts stands in, the one the dishes are made with.
 import * as THREE from 'three';
+import { fishShine, shineRank } from './fishShine.ts';
 
 const FILES = import.meta.glob<string>('../../assets/models/fish/*.glb', { query: '?url', import: 'default', eager: true }); // the addresses only
 const fileOf = (id: string): string | undefined => FILES[`../../assets/models/fish/${id}.glb`];
@@ -48,7 +49,7 @@ export function onFishIn(f: (id: string) => void): () => void {
 export function putFish(id: string, file: THREE.BufferGeometry, map: THREE.Texture | null): void {
   const geo = file.clone().rotateY(Math.PI).scale(FISH_LONG, FISH_LONG, FISH_LONG);
   evenSides(geo);
-  ready.set(id, { geo, mat: new THREE.MeshStandardMaterial({ map, roughness: 0.62, metalness: 0 }) });
+  ready.set(id, { geo, mat: fishShine(new THREE.MeshStandardMaterial({ map, roughness: 0.62, metalness: 0 }), shineRank(id)) });
   for (const f of [...watchers]) f(id);
 }
 

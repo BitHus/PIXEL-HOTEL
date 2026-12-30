@@ -1,7 +1,7 @@
 // 3D ITEM PICTURES (owner: one uniform look; docs/RESEARCH-ART-UNIFORM.md 4.6). The 3D page does NOT load the 2D sprite set: the old painterly item
 // PNGs would bring the mixed style back. Only the PNGs listed here, drawn in the approved icon family, are used; every other item keeps its code shape.
 // A later art batch adds its ids to BOTH lists below (the PNG is assets/sprites/icons/<id>.png). Nothing is loaded at boot: an <img> shows the URL.
-import { BLOCK_TYPES, BUG_TYPES, SHOP_BAITS, HAND_WEAPONS, ITEM_SETS } from '@pixel-hotel/shared';
+import { BLOCK_TYPES, BUG_TYPES, FISH_TROPHY_TYPES, SHOP_BAITS, HAND_WEAPONS, ITEM_SETS } from '@pixel-hotel/shared';
 import { useFamilyIcons } from '../../ui/itemIcon.ts';
 
 /** Item ids whose icons/<id>.png is family art. Today: the gear of art-src/ui-icons/gear.mjs. */
@@ -11,6 +11,8 @@ const LISTED: readonly string[] = [
   ...BUG_TYPES.map((b) => b.id),
   // THE FISHMONGER (29 Dec): his bait (fx/baitCharms3d.ts)
   ...SHOP_BAITS.map((b) => b.id),
+  // THE WALL TROPHIES (30 Dec, tools/trophy-icons.py): each fish's own picture on the board of the Mounted fish, gold round it, in its rank's colour
+  ...FISH_TROPHY_TYPES.map((t) => t.id),
   'copper_sword', 'iron_sword', 'mithril_sword',
   ...HAND_WEAPONS.map((w) => w.id),
   'leather_armor', 'iron_armor', 'mithril_armor',

@@ -20,6 +20,7 @@
 import type { BaitPull } from './fishBait.ts';
 import { rollWaterFind, type WaterFind } from './fishFinds.ts';
 import { noteCaughtSize } from './fishMarket.ts';
+import { grantFishTrophies, trophyCatch } from './fishTrophy.ts';
 import { grantEarnedHats } from './hats.ts';
 import {
   FISH_BAR,
@@ -559,8 +560,11 @@ export function bankCatch(state: GameState, s: FishSession, at: number, rng: Rng
 /** What a banked catch was for the records: 'first' = the first of its species, 'record' = longer than the best so far, null = neither. */
 export type CatchRecord = 'first' | 'record' | null;
 
+/** A catch of nearly full length: `won` = it gave the species' wall trophy just now; `perfect` = as long as it can get. */
+export interface TrophyMoment { won: boolean; perfect: boolean; maxCm: number }
+
 /** bankCatch plus whether it set a record (FISH RECORDS). Records are display only: no payout reads them. */
-export function bankCatchResult(state: GameState, s: FishSession, at: number, rng: Rng, opts: { noGems?: boolean; realm?: boolean } = {}): { state: GameState; record: CatchRecord; find?: WaterFind } | null {
+export function bankCatchResult(state: GameState, s: FishSession, at: number, rng: Rng, opts: { noGems?: boolean; realm?: boolean } = {}): { state: GameState; record: CatchRecord; find?: WaterFind; trophy?: TrophyMoment } | null {
   if (s.outcome !== 'caught' || s.chest) return null; // V5: a chest on the line is paid by fishChest.ts landFishChest, never as a fish
   const type = getCatchType(s.catchId);
   // Gems (step BG4): by the rank of the catch.
@@ -587,5 +591,9 @@ export function bankCatchResult(state: GameState, s: FishSession, at: number, rn
   if (s.cm !== null && s.cm > (biggest[type.id] ?? 0)) biggest[type.id] = s.cm;
   const banked = { ...next.player, biggest, ...(fishRecords ? { fishRecords } : {}) };
   const player = s.cm !== null && type.kind === 'fish' ? noteCaughtSize(banked, state.player, type.id, s.cm) : banked;
-  return { state: grantXp(grantEarnedHats({ ...next, player }, at), { t: 'fish', rank: s.rank }, at), record, ...(find ? { find } : {}) };
+  const caught = { ...next, player };
+  const big = trophyCatch(type.id, s.cm);
+  const hung = big?.trophy ? grantFishTrophies(caught, at, type.id) : caught;
+  const trophy: TrophyMoment | undefined = big?.trophy ? { won: hung !== caught, perfect: big.perfect, maxCm: big.maxCm } : undefined;
+  return { state: grantXp(grantEarnedHats(hung, at), { t: 'fish', rank: s.rank }, at), record, ...(find ? { find } : {}), ...(trophy ? { trophy } : {}) };
 }

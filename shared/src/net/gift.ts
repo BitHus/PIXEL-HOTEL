@@ -89,8 +89,8 @@ const giftsOf = (s: GameState): PlayerGifts => s.player.gifts ?? { claimed: [], 
 const withGifts = (s: GameState, g: PlayerGifts): GameState => ({ ...s, player: { ...s.player, gifts: g } });
 
 /** Machines that hold something (an ageing cask, a brew, a dish or a batch hangs on the piece's uid, in the bag too): never given away. */
-function heldUids({ tavern: t }: GameState): Set<number> {
-  return new Set([...t.casks.map((c) => c.rackUid), ...t.brews.map((b) => b.barrelUid), ...t.cooks.map((c) => c.stoveUid), ...t.works.map((w) => w.uid)]);
+function heldUids({ tavern: t, items }: GameState): Set<number> {
+  return new Set([...t.casks.map((c) => c.rackUid), ...t.brews.map((b) => b.barrelUid), ...t.cooks.map((c) => c.stoveUid), ...t.works.map((w) => w.uid), ...items.filter((i) => i.shown).map((i) => i.uid)]); // and an aquarium or shelf that still holds your things
 }
 
 /** Everything in the bag that may be sent now (one line per kind; furniture only from the inventory, not placed, and empty). */

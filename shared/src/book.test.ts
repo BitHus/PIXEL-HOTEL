@@ -25,6 +25,7 @@ import { FURNITURE_TYPES } from './furniture.ts';
 import { isGoldPiece } from './goldFurni.ts';
 import { isTrophy } from './trophyIds.ts';
 import { isKeepsake } from './keepsakeIds.ts';
+import { isFishTrophy } from './fishTrophyTypes.ts';
 import { CATCH_TYPES } from './fish.ts';
 import { clothingCount } from './wardrobe.ts';
 import { isWildFindId } from './wildFindTypes.ts';
@@ -129,7 +130,7 @@ describe('the Book (step 9e)', () => {
     expect(keys).not.toContain('world_lock'); // OWN WORLDS: a tool for keeping a world, no collectible (percentages do not move)
     for (const m of MATERIAL_TYPES.filter((x) => isWildFindId(x.id))) expect(keys).not.toContain(m.id);
     for (const m of MATERIAL_TYPES.filter((x) => isFamilyBlock(x.id) || isFamilySeed(x.id))) expect(keys).not.toContain(m.id);
-    for (const f of FURNITURE_TYPES.filter((x) => !['round_table', 'counter', 'counter_ext'].includes(x.id) && !isGoldPiece(x.id) && !isTrophy(x.id) && !isKeepsake(x.id))) expect(keys).toContain(f.id); // the retired round table, the old bar pieces, the gold pieces (money), the trophies (TP1) and the regulars' keepsakes (RG2) are not in the Book
+    for (const f of FURNITURE_TYPES.filter((x) => !['round_table', 'counter', 'counter_ext'].includes(x.id) && !isGoldPiece(x.id) && !isTrophy(x.id) && !isKeepsake(x.id) && !isFishTrophy(x.id))) expect(keys).toContain(f.id); // the retired round table, the old bar pieces, the gold pieces (money), the trophies (TP1) and the regulars' keepsakes (RG2) and the wall trophies (the Fish Book counts them) are not in the Book
     expect(bookEntries('food').every((e) => ['seed', 'crop', 'food', 'drink'].includes(MATERIAL_TYPES.find((m) => m.id === e.id)!.group))).toBe(true);
     expect(bookEntries('enemies').map((e) => e.id)).toEqual(['slime', 'bat', 'skeleton', 'mimic', 'bone_king']);
     for (const e of bookEntries('enemies')) expect(e.drops).toHaveLength(4);

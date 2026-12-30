@@ -50,9 +50,11 @@ export function linePoints(angler: V3, bobber: V3): V3[] {
   return [...body, ...water, { x: bobber.x, y: bobber.y + 0.4, z: bobber.z }];
 }
 
-/** The angler with the fish held over the head, or (`over` false) beside it in one hand. */
-export function catchPoints(angler: V3, over = true): V3[] {
-  return [0, over ? 2.7 : 1.8].flatMap((y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => ({ x: angler.x + dx! * 1.1, y: angler.y + y, z: angler.z + dz! * 1.1 })));
+/** The angler with the fish held over the head, or (`over` false) beside it in one hand. `long` = the length of the fish (cells):
+ *  the view steps back until a giant is in the picture from nose to tail. */
+export function catchPoints(angler: V3, over = true, long = 0): V3[] {
+  const wide = Math.max(1.1, over ? long / 2 + 0.2 : 0);
+  return [0, over ? 2.7 : 1.8].flatMap((y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => ({ x: angler.x + dx! * wide, y: angler.y + y, z: angler.z + dz! * wide })));
 }
 
 /** Does a round tree crown at `crown` (radius r) stand between the camera and `p`? `yaw` = the camera's side on the ground (sin, cos),

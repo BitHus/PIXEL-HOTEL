@@ -6,6 +6,9 @@ import { getCatchType, holdUpMs, nearRecord, nearRecordLine, sizeStars, type Ran
 /** A short rising fanfare for a new record (notes in Hz, ms), played through audio3d.tune. */
 export const RECORD_TUNE: readonly (readonly [number, number])[] = [[784, 90], [988, 90], [1175, 90], [1568, 240]];
 
+/** THE WALL TROPHY (30 Dec): the record's call twice, the second time higher and held. */
+export const TROPHY_TUNE: readonly (readonly [number, number])[] = [[784, 100], [988, 100], [1175, 200], [784, 100], [1175, 100], [1568, 180], [1976, 520]];
+
 /** THE DROWNED STAR: slow, up and up, and one long high note. */
 export const STAR_TUNE: readonly (readonly [number, number])[] = [[523, 140], [659, 140], [784, 140], [1047, 220], [988, 140], [1175, 140], [1319, 200], [1568, 700]];
 

@@ -164,7 +164,7 @@ function furnitureRemarks(state: GameState, regularId: string, visits: number): 
   const ids = new Set(state.items.filter((i) => i.roomId === state.tavern.roomId).map((i) => i.typeId));
   return [...ids]
     .map(getFurnitureType)
-    .filter((t) => t.rank !== 'common' && !t.show && !isKeepsake(t.id))
+    .filter((t) => t.rank !== 'common' && (!t.show || t.show === 'tank') && !isKeepsake(t.id))
     .sort(rankFirst)
     .map((t) => ({ key: furnitureNotedKey(regularId, t.id), text: fillPiece(lineOf(data.furniture[t.rank as RemarkRank], visits), t.name) }));
 }
