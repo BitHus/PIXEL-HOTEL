@@ -198,11 +198,7 @@ export function buildPondGarden(winter: boolean): PondGarden {
       cyl(boat, 0.025, 0.025, 1.0, 'oak', 0.3, 0.14, 0.2, 5).rotation.z = 1.2;
       group.add(boat);
       boat.userData.bob = true;
-    } else {
-      cyl(group, 0.05, 0.06, 1.5, 'walnut', x, 0, z - 0.05, 6);
-      box(group, 0.2, 0.24, 0.2, matLook('gold', { glow: 1.6 }), x, 1.3, z - 0.05, 0.03);
-      box(group, 0.26, 0.05, 0.26, 'ink', x, 1.54, z - 0.05, 0.01);
-    }
+    } // the lantern by the pier: woods/woodsLights.ts
   }
   if (reeds.length > 0) {
     const reed = new THREE.CylinderGeometry(0.012, 0.02, 0.7, 4);

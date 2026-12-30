@@ -278,10 +278,11 @@ export function paintWorldBoard(c: HTMLCanvasElement, W: number, H: number, keep
   x.putImageData(img, 0, 0);
   // Clouds in the strip of sky.
   for (let k = 0; k < 3; k++) { const cx = W * (0.16 + k * 0.34); const y = 5 + (k % 2) * 3; R(x, cx - 5, y, 12, 2, E.white); R(x, cx - 2, y - 2, 6, 2, E.white); }
-  // Trees, then stones and flowers: a fixed scatter, clear of the places, their words and the roads; drawn from back to front.
-  const TREES = 90;
+  // Trees, then stones and flowers: a fixed scatter, clear of the places and the roads; drawn from back to front. Few of them (30 Dec: a calm
+  // meadow, so the places are what you see).
+  const TREES = 42;
   const spots: { i: number; j: number; k: number }[] = [];
-  for (let k = 0; k < 260; k++) {
+  for (let k = 0; k < 100; k++) {
     const i = 3 + hash(k, 1) * (W - 6);
     const j = sky + 8 + hash(k, 2) * (sea - sky - 24);
     const small = k > TREES;

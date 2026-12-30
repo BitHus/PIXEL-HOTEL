@@ -1,0 +1,3 @@
+- 30 Dec (local). The woods have new lamp posts, small amber lanterns and a new summerhouse where the paths meet, and the fox is a real fox now.
+- 30 Dec (local). The world map is calm on a phone: you know each place by its picture, and only where you are and what you tap says its name.
+- 30 Dec (local). The big pictures in the shop are three times as sharp, so you see what is in a pack.

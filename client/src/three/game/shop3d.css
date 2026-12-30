@@ -179,7 +179,7 @@
   padding: 1px 8px 2px;
 }
 
-/* ---- Pack cards: the cover (2x) on a themed backdrop next to the name, price and Buy; odds and contents below, unchanged ---- */
+/* ---- Pack cards: the cover (96 px) on a themed backdrop next to the name, price and Buy; odds and contents below, unchanged ---- */
 .catalog-panel.shop3d .pack-card.has-cover {
   border-radius: var(--r-m);
   background: var(--ui-card);
@@ -188,8 +188,8 @@
 .catalog-panel.shop3d .pack-card.has-cover .pack-head { align-items: stretch; gap: 12px; }
 .catalog-panel.shop3d .pack-card .pack-icon.pack-cover {
   flex: 0 0 auto;
-  width: 128px;
-  height: 160px;
+  width: 112px;
+  height: 128px;
   padding: 0;
   border: 0;
   border-radius: 12px;
@@ -200,9 +200,9 @@
   box-shadow: inset 0 0 0 1px rgba(32, 18, 17, 0.8), inset 0 2px 0 rgba(234, 212, 170, 0.18), 0 0 0 1px #181425;
 }
 .catalog-panel.shop3d .pack-card .pack-icon.pack-cover img {
-  width: 128px;
-  height: 128px;
-  image-rendering: pixelated; /* 24 Dec: 32 px like the bag, 4x */
+  width: 96px;
+  height: 96px;
+  image-rendering: pixelated; /* 30 Dec: the 96 px cover, 1 : 1 */
 }
 .catalog-panel.shop3d .pack-card.has-cover .pack-info { justify-content: center; gap: 6px; }
 .catalog-panel.shop3d .pack-card.has-cover .pack-info .catalog-name { font-size: var(--fs-md, 14px); line-height: 1.25; }
@@ -213,12 +213,12 @@
 .catalog-panel.shop3d .pack-cover-basic_seeds { --cover-bg: linear-gradient(180deg, #265c42 0%, #193c3e 100%); }
 .catalog-panel.shop3d .pack-cover-common_clothes { --cover-bg: linear-gradient(180deg, #124e89 0%, #262b44 100%); }
 .catalog-panel.shop3d .pack-cover-rare_clothes { --cover-bg: linear-gradient(180deg, #68386c 0%, #262b44 100%); }
-/* Narrow phones: the cover steps down to 1.5 rows of text but never to a broken pixel scale (still 2x, the info column wraps). */
+/* Narrow phones: the cover steps down to 1.5 rows of text but never to a broken pixel scale (the info column wraps). */
 @media (max-width: 380px) {
   .catalog-panel.shop3d .pack-card.has-cover .pack-head { gap: 8px; }
 }
 
-/* ---- The confirm sheet (catalog + packs, 3D): a lit picture well like the cards; a pack shows its cover at 2x ---- */
+/* ---- The confirm sheet (catalog + packs, 3D): a lit picture well like the cards; a pack shows its 96 px cover ---- */
 .confirm-panel.buy-sheet .confirm-icon {
   width: 80px;
   height: 80px;
@@ -233,7 +233,10 @@
   image-rendering: pixelated;
 }
 
-/* The pack pop (opening) in 3D: the cover at exactly 2x. */
+#ui .confirm-panel.buy-sheet-pack .confirm-icon { width: 104px; height: 104px; }
+#ui .confirm-panel.buy-sheet-pack .confirm-icon img { width: 96px; height: 96px; }
+
+/* The pack pop (opening) in 3D. */
 .pack-pop .pack-pop-img { width: 128px; height: 128px; object-fit: contain; image-rendering: pixelated; }
 
 /* Layout fixes found in the probe (360 x 780): the panel body is a flex column, so the banner and the sort row must not shrink to 0;
