@@ -498,8 +498,7 @@ export class MineMap3d {
         }
       }
       this.trail.show(run, seen);
-      // The hinted cells too: rock stays off them, so without water there the bare bed showed as a purple zigzag round the lake.
-      this.water.show(run, new Set([...seen, ...this.hint]));
+      this.water.show(run, seen);
       // MINE LANTERN 20 DEC: the miners' chest throws its lid back once every lantern burned.
       const chest = this.kinds.get('hollow_chest');
       if (chest) chest.mesh.geometry = pocketGeometry('hollow_chest', run.dig?.hollow?.open === true);
