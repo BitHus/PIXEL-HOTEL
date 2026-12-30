@@ -66,7 +66,7 @@ try {
       const had = s.items.some((i) => i.typeId === 'fish_tank' && i.roomId);
       const kinds = ['mounted_fish', 'fish_tank', 'fish_tank', 'fish_tank', 'curio_shelf', 'smoke_rack', 'best_catch_plaque'];
       const uids = kinds.map((_, i) => s.nextUid + i);
-      if (!had) api.commit({ ...s, nextUid: s.nextUid + kinds.length, items: [...s.items, ...kinds.map((typeId, i) => ({ uid: uids[i], typeId, ownerId: s.player.id, roomId: null, x: 0, y: 0, facing: 'down', onItemUid: null, ...(typeId === 'curio_shelf' ? { shown: { ids: ['copper_trout', 'pebble_perch', 'lantern_carp'] } } : typeId === 'best_catch_plaque' ? { shown: { ids: ['lantern_carp'] } } : {}) }))] });
+      if (!had) api.commit({ ...s, nextUid: s.nextUid + kinds.length, items: [...s.items, ...kinds.map((typeId, i) => ({ uid: uids[i], typeId, ownerId: s.player.id, roomId: null, x: 0, y: 0, facing: 'down', onItemUid: null }))] });
       s = api.state;
       const materials = { ...s.player.materials };
       for (const id of ['pebble_perch', 'copper_trout', 'lantern_carp', 'stripe_pike']) materials[id] = 5;
@@ -81,6 +81,8 @@ try {
         const it = api.state.items.find((n) => n.uid === uid);
         log.push([it.typeId, it.x, it.y, it.roomId]);
       }
+      const SHOWN = { curio_shelf: ['copper_trout', 'pebble_perch', 'lantern_carp'], best_catch_plaque: ['lantern_carp'] };
+      if (!had) api.commit({ ...api.state, items: api.state.items.map((i) => (uids.includes(i.uid) && SHOWN[i.typeId] ? { ...i, shown: { ids: SHOWN[i.typeId] } } : i)) });
       window.__ph3d.view.setItems(api.state.items);
       return log;
     }, records);
