@@ -1,4 +1,4 @@
-// THE FISH BOOK (29 Dec 2026; rules in shared fishBook.ts): the Book's Fish tab. Five pages of six cards, and a tap on a card opens that fish
+// THE FISH BOOK (29 Dec 2026; rules in shared fishBook.ts): the Book's Fish tab. Seven pages of six cards, and a tap on a card opens that fish
 // large over the page: turn it (three/game/fishViewer3d.ts), your biggest on a ruler, the Book's own facts. Not caught yet = its dark shape and
 // one line where to go. A page that is full gets one short moment, keeps its gold frame and lets you see its fish in gold.
 import {
@@ -8,6 +8,7 @@ import {
   fishPageFound,
   fishPageFull,
   fishPageOf,
+  fishTrophyProgress,
   fishWeightG,
   formatWeight,
   newlyFullPages,
@@ -118,13 +119,16 @@ export function createFishBook(h: FishBookHost): FishBook {
     if (best) {
       const g = p.fishRecords?.[e.id]?.g || fishWeightG(e.id, best.cm);
       const big = el('div', 'fish-best');
-      big.append(el('span', 'fish-best-label', 'Your biggest'), el('span', 'fish-best-cm', `${best.cm} cm`), el('span', 'fish-best-g', g ? formatWeight(g) : ''));
+      big.append(el('span', 'fish-best-label', 'Your biggest'), el('span', 'fish-best-cm', `${best.cm} / ${e.cm!.max} cm`), el('span', 'fish-best-g', g ? formatWeight(g) : ''));
       const rule = el('div', 'fish-rule');
       rule.style.setProperty('--at', `${(best.at * 100).toFixed(1)}%`);
-      rule.append(el('i'));
+      const won = fishTrophyProgress(p, e.id);
+      if (won) rule.style.setProperty('--trophy', `${(((won.fromCm - e.cm!.min) / Math.max(1, e.cm!.max - e.cm!.min)) * 100).toFixed(1)}%`);
+      rule.append(el('b'), el('i')); // the gold end of the ruler: a trophy for the wall from there
       const ends = el('div', 'fish-rule-ends');
       ends.append(el('span', '', `${e.cm!.min} cm`), el('span', '', `${e.cm!.max} cm`));
       out.push(big, rule, ends);
+      if (won) out.push(el('div', `fish-trophy${won.short > 0 ? '' : ' won'}`, won.perfect ? `Perfect size: they grow no longer. Its trophy is yours.` : won.short > 0 ? `Trophy for your wall from ${won.fromCm} cm: ${won.short} cm to go` : 'You earned its trophy for your wall'));
     }
     out.push(h.factList(bookCardFacts(p, e).filter((f) => !['Best', 'Size', 'Next stamp'].includes(f.label)).map((f) => (f.label === 'Where' ? { ...f, value: fishHint(e.id, p) } : f))), ...h.extras(e.id, p));
     return out;
@@ -216,7 +220,9 @@ export function createFishBook(h: FishBookHost): FishBook {
       const cards = el('div', 'fish-cards');
       page.fish.forEach((id, i) => {
         const best = bestFish(p, id);
-        const c = h.card(entry(id)!, p, { status: best ? `${best.cm} cm` : 'Caught', open: () => open(id) });
+        const c = h.card(entry(id)!, p, { status: best ? `${best.cm} / ${entry(id)!.cm!.max} cm` : 'Caught', open: () => open(id) });
+        const won = fishTrophyProgress(p, id);
+        if (won && won.short === 0) c.classList.add('trophy');
         c.classList.add('fish-card');
         c.dataset.fish = id;
         c.style.setProperty('--i', String(i));

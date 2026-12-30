@@ -57,6 +57,7 @@ import { innDoorSpotRects, innDoorwayRects } from './innDoors.ts';
 import { blockRects, cellOf, cellRectOf, doorX, doorY, doorZoneRect, hearthBreast, rectInsideFloor, rectsOverlap, wallBands, type Room } from './room.ts';
 import { normRot, softFoot } from './placeFreeRule.ts';
 import { overWindow, runOf, wallRuns, wallSpanOf, type WallSide } from './wallFaces.ts';
+import { FISH_TROPHY_TYPES } from './fishTrophyTypes.ts';
 import type { Facing, FurnitureItem, FurnitureType, Point, Rect } from './types.ts';
 
 /** All furniture types: shared/data/furniture.json (the base) plus the extra files in shared/data/furniture/ (P0 split; ids are unique across files). */
@@ -113,6 +114,8 @@ export const FURNITURE_TYPES = [
   ...(colourSetFurnitureData as FurnitureType[]),
   // THE AQUARIUMS: four more fish tanks, only from Workshop orders (recipesAquariums.json; client models/aquariums.ts); the first fish_tank stays in furniture.json.
   ...(aquariumFurnitureData as FurnitureType[]),
+  // THE WALL TROPHIES: one per species of fish, only from a catch of nearly its full length (fishTrophy.ts; client models/showcase.ts).
+  ...FISH_TROPHY_TYPES,
 ];
 
 const TYPES_BY_ID = new Map(FURNITURE_TYPES.map((t) => [t.id, t]));

@@ -11,7 +11,7 @@ import { CLAW_ENABLED, DUNGEON_ROUND, EARNED_PET_IDS, MINE_GEAR_ENABLED, REALM_G
 import { RECIPES } from './crafting.ts';
 import { LOOT_TABLES } from './dungeon/loot.ts';
 import { MINE_GEAR, mineGearCost } from './mineGear.ts';
-import { FISH_TYPES } from './fish.ts';
+import { FISH_TYPES, FUNNY_FISH } from './fish.ts';
 import { FURNITURE_TYPES, getFurnitureType } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { isGoldPiece } from './goldFurni.ts';
@@ -122,7 +122,7 @@ describe('TP1 trophies: data', () => {
   it('1. counts per set from the real data (a content change must touch this on purpose)', () => {
     const counts = Object.fromEntries(trophySets().map((s) => [s.id, trophyMembers(s).length]));
     expect(counts).toEqual({
-      fish: 12,
+      fish: 12, // the funny twelve (SAVE 91) have their own pages: old sets never move
       flotsam: 10, // MI-12: + cork float, rusty key, message bottle, sea-glass heart
       land_fish: 18, // WA4: the fish that bite only in their place / weather / hour; MI-12: + 8 (midday, dusk, dawn, meadow, rain, rock, desert, the Northlight char)
       crops: 19, // MI-8: + barley, cabbage, parsnip, butter squash, hedge plum, emberroot
@@ -146,7 +146,7 @@ describe('TP1 trophies: data', () => {
       landmarks: 7,
       lanterns: 5,
     });
-    expect(trophyMembers(set('fish')).length + trophyMembers(set('land_fish')).length).toBe(FISH_TYPES.length);
+    expect(trophyMembers(set('fish')).length + trophyMembers(set('land_fish')).length).toBe(FISH_TYPES.length - FUNNY_FISH.length);
     expect(trophySets()).toHaveLength(22);
   });
 

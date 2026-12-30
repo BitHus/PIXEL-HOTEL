@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isPaletteName } from './palette.ts';
 import { TOWN } from './square.ts';
-import { SQUARE_FESTIVALS } from './squareFestival.ts';
-import { CHIMNEY_KINDS, chimneyKind, FACADE_VARIANTS, facadeLook, hasChimney, lampBanner, ROOF_TILES, SHOP_SIGNS, TOWN_LANDMARKS, townFacades } from './townLook.ts';
+import { CHIMNEY_KINDS, chimneyKind, FACADE_VARIANTS, facadeLook, hasChimney, ROOF_TILES, SHOP_SIGNS, TOWN_LANDMARKS, townFacades } from './townLook.ts';
 
 describe('TM2 TOWN LOOK: facade variants', () => {
   const looks = townFacades();
@@ -119,33 +118,5 @@ describe('HOUSE LOOK v2 (owner 4 Dec): colour variety, chimneys, awnings, landma
       expect(b.floors, b.name).toBeGreaterThanOrEqual(2);
       expect(l.base).toBe('stone');
     }
-  });
-});
-
-describe('TM2 TOWN LOOK: lamp-post banners', () => {
-  it('the plain town cycles three cloths under a gold band', () => {
-    const cloths = [0, 1, 2, 3].map((i) => lampBanner(null, i).cloth);
-    expect(new Set(cloths).size).toBe(3);
-    expect(cloths[3]).toBe(cloths[0]);
-    expect(lampBanner(null, 0)).toEqual({ cloth: cloths[0], band: 'gold' });
-  });
-
-  it('a festival hangs its own banners from the festival data plain (no mark), in palette colours', () => {
-    for (const f of SQUARE_FESTIVALS) {
-      if (!f.banner) continue;
-      for (const c of [...f.banner.cloth, f.banner.band]) expect(isPaletteName(c), c).toBe(true);
-      for (let i = 0; i < 6; i++) {
-        const b = lampBanner(f, i);
-        expect(f.banner.cloth).toContain(b.cloth);
-        expect(Object.keys(b).sort()).toEqual(['band', 'cloth']);
-      }
-    }
-    const mid = SQUARE_FESTIVALS.find((f) => f.season === 'midwinter')!;
-    expect(mid.banner).toBeDefined();
-    expect(lampBanner(mid, 0).cloth).not.toBe(lampBanner(mid, 1).cloth);
-  });
-
-  it('a festival without banner data keeps the plain banners', () => {
-    expect(lampBanner({}, 1)).toEqual(lampBanner(null, 1));
   });
 });

@@ -157,7 +157,7 @@ export function setupPlaces3d(h: Places3dHooks) {
   /** WG3: the push-through for the land door (set by runs3d once the stage's renderer is known); null = the old black fade. */
   let push: DoorPush | null = null;
   /** The door hint shows once per visit to the page. */
-  let hinted = false;
+  let doorHint: readonly string[] | undefined;
 
   /** The default place: seats only (sit, lie). */
   const seats: Place3d = {
@@ -283,6 +283,7 @@ export function setupPlaces3d(h: Places3dHooks) {
     const state = arrived ?? (await api.enterRoom(roomId));
     const items = await api.getItems();
     current().leave?.();
+    if (doorHint) toast.clear?.(doorHint);
     view.setRoom(state.room, items);
     const mine = state.avatars[0];
     if (mine) look = mine.look;
@@ -298,10 +299,12 @@ export function setupPlaces3d(h: Places3dHooks) {
     current().enter?.(state.room);
     if (seed && state.room.kind === 'shop') seedArrival = { id: seed, route: me.c.route };
     await h.opened(state, items);
-    if (arrived && !hinted) {
+    if (arrived && !doorHint) {
       const hint = innDoorHint(state.room);
-      hinted = hint !== '';
-      if (hint) toast(hint);
+      if (hint) {
+        doorHint = [hint];
+        toast(doorHint);
+      }
     }
   }
 
@@ -524,6 +527,7 @@ export function setupPlaces3d(h: Places3dHooks) {
           current().leave?.();
         }
         swapped?.();
+        if (doorHint) toast.clear?.(doorHint);
         view.setRoom(room, items);
         emptied = false;
         me.c.walk([{ ...at }]);

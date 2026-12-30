@@ -200,9 +200,9 @@ describe('Catch wall: hang my biggest', () => {
   });
 
   it('the mounted fish grows with every centimetre between its two limits', () => {
-    expect(trophyLength(1)).toBe(TROPHY_LENGTH.min);
-    expect(trophyLength(999)).toBeCloseTo(TROPHY_LENGTH.max);
-    for (let cm = TROPHY_LENGTH.minCm; cm < TROPHY_LENGTH.maxCm; cm++) expect(trophyLength(cm + 1)).toBeGreaterThan(trophyLength(cm));
+    expect(trophyLength('mudfin', 1)).toBeLessThan(trophyLength('mudfin', 5));
+    expect(trophyLength('mudfin', 9_999)).toBeLessThanOrEqual(TROPHY_LENGTH.max);
+    for (let cm = 5; cm < 150; cm++) expect(trophyLength('mudfin', cm + 1)).toBeGreaterThan(trophyLength('mudfin', cm));
   });
 });
 

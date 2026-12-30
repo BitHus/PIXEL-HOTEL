@@ -10,7 +10,7 @@ const page = FISH_PAGES[0]!;
 describe('the fish book', () => {
   it('has every species on exactly one page of six', () => {
     expect(FISH_PAGES.flatMap((p) => p.fish).sort()).toEqual(FISH_TYPES.map((f) => f.id).sort());
-    expect(FISH_PAGES.map((p) => p.fish.length)).toEqual([6, 6, 6, 6, 6]);
+    expect(FISH_PAGES.map((p) => p.fish.length)).toEqual([6, 6, 6, 6, 6, 6, 6]);
     expect(fishPageOf('old_boot')).toBe(-1);
   });
   it('a page is full with all six, and its moment comes once: a later look finds nothing new', () => {

@@ -343,7 +343,7 @@
       "feats": [
         { "label": "Reach level 40", "rule": { "kind": "level", "min": 40 } },
         { "label": "Beat the Bone King", "rule": { "kind": "seen", "keys": ["enemy:bone_king"], "min": 10 } },
-        { "label": "Catch a legendary fish", "rule": { "kind": "seen", "keys": ["old_king_barbel", "northlight_char"], "min": 1 } }
+        { "label": "Catch a legendary fish", "rule": { "kind": "seen", "keys": ["old_king_barbel", "northlight_char", "cask_carp", "big_tipper", "rainbow_wrasse", "nightsky_betta"], "min": 1 } }
       ]
     }
   ],

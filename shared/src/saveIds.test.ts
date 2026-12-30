@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { BAKEHOUSE_PIECES, ITEM_SETS, SAVE_VERSION, claimTrophy, setCompanion, WOODS_NODES, applyChange, claimLevelGifts, fillCask, LEVEL_TOTAL_XP, stashPieces, craft, createNewPlayer, getRecipe, giveBasicTools, newCaveRun, readSave, toSaveText, fishStock, makeFishTrade } from './index.ts';
+import { getCatchType, OPENING_BEFORE_22DEC, BAKEHOUSE_PIECES, ITEM_SETS, SAVE_VERSION, claimTrophy, setCompanion, WOODS_NODES, applyChange, claimLevelGifts, fillCask, LEVEL_TOTAL_XP, stashPieces, craft, createNewPlayer, getRecipe, giveBasicTools, newCaveRun, readSave, toSaveText, fishStock, makeFishTrade } from './index.ts';
+import { BOOK_TABS, bookEntries, bookProgress, bookRewards } from './book.ts';
+import { FISH_TYPES, FUNNY_FISH } from './fish.ts';
+import type { GameState } from './gameState.ts';
+import { getTrophySet, trophyProgress } from './trophies.ts';
+import { boughtCellar } from './testBoughtCellar.ts';
 import { idsFingerprint, repairKnownIds } from './saveIds.ts';
 
 /**
@@ -43,13 +48,103 @@ const KNOWN_IDS_AT: Record<number, string> = {
   88: '1006:9fa85642', // RARE FINDS OF THE WATER: two bag items, three clothes, two rods (repair never drops bag items, clothing or gear), no new repair ids
   89: '1006:9fa85642', // TWO MORE BONE WALLS: wall styles long_bone_wall and skull_niche_wall (repair never drops a style), no new repair ids
   90: '1010:c64d4f63', // + THE AQUARIUMS: 4 furniture types (fish_bowl, porthole_tank, column_tank, long_tank)
-  91: '1010:c64d4f63', // free here: 90 -> 91 belongs to claude/trofee-30dec (its line wins at the merge, and 92 takes its list)
-  92: '1010:c64d4f63', // THE BIG TAVERN: a shape bump (the room shape tavern_hall, the 16 x 12 cellar, Room.worn), no new repair ids
+  91: '1052:329ec11d', // + YOUR OWN FISH + WALL TROPHIES: 42 furniture types (bigcatch_<fish>), one per fish, with the twelve new fish (bag items); fish in an aquarium (FurnitureItem.shown)
+  92: '1052:329ec11d', // THE BIG TAVERN: a shape bump (the room shape tavern_hall, the 16 x 12 cellar, Room.worn), no new repair ids
 };
 /** Bumps for a changed GameState shape only: these repeat the id list of the version before them. */
-const SHAPE_ONLY = [70, 72, 74, 76, 77, 79, 81, 87, 88, 89, 91, 92];
+const SHAPE_ONLY = [70, 72, 74, 76, 77, 79, 81, 87, 88, 89, 92];
 
 describe('old client guard', () => {
+  it('SAVE 90 -> 91 -> 92 in one load: the fish trophy, the bigger tavern, and the bought cellar with its 300 gems back; again = nothing more', () => {
+    const s = createNewPlayer(OPENING_BEFORE_22DEC, 1_000);
+    const paid = boughtCellar({ ...s, player: { ...s.player, wallet: { ...s.player.wallet, gems: 900 } } }, 1_200);
+    const old: GameState = { ...paid, player: { ...paid.player, fishRecords: { mudfin: { cm: getCatchType('mudfin').maxCm!, g: 1, at: 5 } } } };
+    const r = readSave(JSON.stringify({ ...JSON.parse(toSaveText(old, 2_000)), version: 90 }));
+    if (!r.ok) throw new Error(r.problem);
+    expect([r.dropped, r.returnedToBag, r.grew]).toEqual([0, 0, { tavern: true, cellar: false, given: false }]);
+    expect(r.state.items.filter((i) => !old.items.some((o) => o.uid === i.uid)).map((i) => i.typeId)).toEqual(['bigcatch_mudfin']);
+    for (const i of old.items) expect(r.state.items.find((o) => o.uid === i.uid)).toMatchObject({ typeId: i.typeId, roomId: i.roomId, x: i.x });
+    expect(r.state.rooms.find((x) => x.kind === 'shop')!.shape).toBe('tavern_hall');
+    expect(r.state.rooms.filter((x) => x.kind === 'cellar').map((x) => x.id)).toEqual([old.player.cellarRoomId]);
+    expect(r.state.player.wallet.gems).toBe(old.player.wallet.gems + 300);
+    const again = readSave(toSaveText(r.state, 3_000));
+    expect(again.ok && [again.migrated, again.state]).toEqual([false, r.state]);
+    // A SAVE 91 with its trophy already there gets no second one.
+    const at91 = readSave(JSON.stringify({ ...JSON.parse(toSaveText({ ...r.state, ledger: r.state.ledger.slice(0, -1) }, 3_000)), version: 91 }));
+    expect(at91.ok && at91.state.items.filter((i) => i.typeId === 'bigcatch_mudfin')).toHaveLength(1);
+  });
+  it('YOUR OWN FISH + WALL TROPHIES: a SAVE 90 load gives each species at trophy length its trophy once and changes nothing else', () => {
+    const base = applyChange(createNewPlayer(undefined, 1_000), { reason: 'debug', gems: 70, materials: { mudfin: 3 }, addFurniture: ['fish_tank', 'mounted_fish', 'best_catch_plaque'] }, 1_500)!;
+    const plaque = base.items.find((i) => i.typeId === 'best_catch_plaque')!;
+    const old = { ...base, items: base.items.map((i) => (i === plaque ? { ...i, shown: { ids: ['mudfin'] } } : i)), player: { ...base.player,
+      fishRecords: { mudfin: { cm: getCatchType('mudfin').maxCm!, g: 1, at: 5 }, reed_minnow: { cm: 6, g: 1, at: 5 } }, biggest: { stripe_pike: getCatchType('stripe_pike').maxCm! } } };
+    const file = JSON.parse(toSaveText(old, 2_000)) as { version: number };
+    file.version = 90;
+    const r = readSave(JSON.stringify(file));
+    expect(r.ok && [r.migrated, r.dropped, r.returnedToBag]).toEqual([true, 0, 0]);
+    if (!r.ok) return;
+    const fresh = r.state.items.filter((i) => !old.items.some((o) => o.uid === i.uid));
+    expect(fresh.map((i) => [i.typeId, i.roomId]).sort()).toEqual([['bigcatch_mudfin', null], ['bigcatch_stripe_pike', null]]);
+    expect(r.state.items.filter((i) => old.items.some((o) => o.uid === i.uid))).toEqual(old.items);
+    expect([r.state.player.wallet, r.state.player.materials, r.state.player.xp, r.state.player.fishRecords]).toEqual([old.player.wallet, old.player.materials, old.player.xp, old.player.fishRecords]);
+    // Loading again gives nothing more, and all 30 types survive.
+    const again = readSave(toSaveText(r.state, 3_000));
+    expect(again.ok && again.state).toEqual(r.state);
+    // A save without any such catch passes through untouched.
+    const plain = JSON.parse(toSaveText(base, 2_000)) as { version: number };
+    plain.version = 90;
+    const p = readSave(JSON.stringify(plain));
+    expect(p.ok && p.state).toEqual(base);
+  });
+
+  it('YOUR OWN FISH: a tank with fish of three sizes survives a save and a load', () => {
+    const s = createNewPlayer(undefined, 1_000);
+    const shown = { ids: ['mudfin', null, 'mudfin'], fishSizes: [{ small: 0, large: 0, huge: 1 }, null, null] };
+    const full = { ...s, nextUid: 992, items: [...s.items, { ...s.items[0]!, uid: 990, typeId: 'fish_tank', shown }] };
+    const r = readSave(toSaveText(full, 2_000));
+    expect(r.ok && r.state.items.find((i) => i.uid === 990)?.shown).toEqual(shown);
+  });
+
+
+  it('SAVE 90 -> 91 with everything found: the Book stays at 100%, every reward and trophy not taken yet is still ready', () => {
+    const base = createNewPlayer(undefined, 1_000);
+    const keys = [...new Set(BOOK_TABS.filter((t) => t !== 'splice').flatMap((t) => bookEntries(t)).map((e) => e.key))].filter((k) => !FUNNY_FISH.includes(k) && !k.startsWith('bigcatch_'));
+    const old = FISH_TYPES.filter((f) => !FUNNY_FISH.includes(f.id));
+    const full: GameState = { ...base, player: { ...base.player,
+      seen: { ...base.player.seen, ...Object.fromEntries(keys.map((k) => [k, { count: 3, firstSeenAt: 1_200 }])) },
+      biggest: Object.fromEntries(old.map((f) => [f.id, f.maxCm!])), fishRecords: Object.fromEntries(old.map((f) => [f.id, { cm: f.maxCm!, g: 0, at: 1_300 }])),
+      materials: { ...base.player.materials, ...Object.fromEntries(old.map((f) => [f.id, 5])) } } };
+    const file = JSON.parse(toSaveText(full, 2_000)) as { version: number };
+    file.version = 90;
+    const r = readSave(JSON.stringify(file));
+    if (!r.ok) throw new Error('refused');
+    expect([r.migrated, r.dropped]).toEqual([true, 0]);
+    const p = r.state.player;
+    expect(bookProgress(p.seen, 'fish')).toEqual({ found: 40, total: 40 });
+    for (const tab of BOOK_TABS.filter((t) => t !== 'splice')) for (const b of bookRewards(p, tab)) expect(b.state, `${tab} ${b.percent}`).toBe('ready');
+    for (const id of ['fish', 'land_fish']) expect(trophyProgress(r.state, getTrophySet(id)!), id).toEqual({ found: id === 'fish' ? 12 : 18, total: id === 'fish' ? 12 : 18 });
+    expect(p.materials).toMatchObject(full.player.materials);
+    expect([p.wallet, p.fishRecords]).toEqual([full.player.wallet, full.player.fishRecords]);
+    const won = r.state.items.filter((i) => i.typeId.startsWith('bigcatch_')).map((i) => i.typeId);
+    expect(won.sort()).toEqual(old.map((f) => `bigcatch_${f.id}`).sort()); // one each, never two
+    const again = readSave(toSaveText(r.state, 3_000));
+    expect(again.ok && [again.migrated, again.state]).toEqual([false, r.state]);
+  });
+  it('THE FUNNY TWELVE: the new fish in the bag, in a tank and as a trophy survive a save and a load, and a SAVE 90 save loses nothing', () => {
+    const twelve = ['pincushion_puffer', 'bootfish', 'pearl_angler', 'bumble_angelfish', 'veil_ghostfish', 'dragonfin', 'knightfin', 'squire_swordfish', 'cask_carp', 'big_tipper', 'rainbow_wrasse', 'nightsky_betta'];
+    for (const id of twelve) expect(getCatchType(id).rank, id).toBe(twelve.indexOf(id) < 8 ? 'ultra_rare' : 'legendary');
+    const base = applyChange(createNewPlayer(undefined, 1_000), { reason: 'debug', materials: Object.fromEntries(twelve.map((id) => [id, 2])), addFurniture: ['long_tank', ...twelve.map((id) => `bigcatch_${id}`)] }, 1_500)!;
+    const full = { ...base, items: base.items.map((i) => (i.typeId === 'long_tank' ? { ...i, shown: { ids: twelve.slice(7) } } : i)) };
+    const now = readSave(toSaveText(full, 2_000));
+    expect(now.ok && now.dropped).toBe(0);
+    expect(now.ok && now.state).toEqual(full);
+    const file = JSON.parse(toSaveText(base, 2_000)) as { version: number };
+    file.version = 90;
+    const old = readSave(JSON.stringify(file));
+    expect(old.ok && [old.migrated, old.dropped]).toEqual([true, 0]);
+    expect(old.ok && old.state).toEqual(base);
+  });
+
   it('THE AQUARIUMS: a SAVE 89 room with a fish tank loads at 90 unchanged, and the four new tanks survive a save and a load', () => {
     const s = createNewPlayer(undefined, 1_000);
     const old = { ...s, nextUid: 991, items: [...s.items, { ...s.items[0]!, uid: 990, typeId: 'fish_tank' }] };

@@ -8,6 +8,7 @@ import { isNewKitchenItem } from './recipeKnown.ts';
 import { RENOWN_RANKS } from './renown.ts';
 import { isClawPrize } from './claw.ts';
 import { isGoldPiece } from './goldFurni.ts';
+import { isFishTrophy } from './fishTrophyTypes.ts';
 import { isTrophy } from './trophyIds.ts';
 import { isKeepsake } from './keepsakeIds.ts';
 import { isRareFindPiece, rareFindMakesLine } from './rareFinds.ts';
@@ -21,7 +22,7 @@ import fishFindData from '../data/fishFinds.json';
 import levelGiftData from '../data/levelGifts.json';
 import { applyChange } from './ledger.ts';
 import { RECIPES } from './crafting.ts';
-import { getCatchType, isCatchId, CATCH_TYPES } from './fish.ts';
+import { getCatchType, isCatchId, CATCH_TYPES, FUNNY_FISH } from './fish.ts';
 import { whenLabel } from './fishWhen.ts';
 import { WORLD_LOCK_ID } from './config/worlds.ts';
 import { ENEMY_TABLES, LOOT_TABLES, getLootTable, type EnemyTableId } from './dungeon/loot.ts';
@@ -95,7 +96,7 @@ const MIDWINTER_IDS: readonly string[] = [
  * rewards stay reachable for a player who joins after the event. Event rows (events.json, eventFrame.ts) must list their limited ids here.
  */
 // The pieces of an item set (moreItems.ts ITEM_SETS) count for their own set only, so no percent or paid reward of an older save moves.
-const KEEPSAKE_IDS: ReadonlySet<string> = new Set([...MIDWINTER_IDS, ...ITEM_SETS.flatMap((s) => s.pieces), 'bug_jar']); // 'bug_jar': the mine's Insects page (SAVE 86)
+const KEEPSAKE_IDS: ReadonlySet<string> = new Set([...MIDWINTER_IDS, ...ITEM_SETS.flatMap((s) => s.pieces), ...FUNNY_FISH, 'bug_jar']); // 'bug_jar': the mine's Insects page (SAVE 86)
 const RIPENED_TIER = /_(aged|vintage|reserve)$/;
 
 export function isBookKeepsake(id: string): boolean {
@@ -177,6 +178,7 @@ export function sourceOf(id: string): string {
   if (MIDWINTER_IDS.includes(id)) parts.unshift(midwinterData.label);
   if (id === RETIRED_TABLE || RETIRED_BAR_TYPES.includes(id)) parts.push('Retired (old saves)');
   if (isTrophy(id) || EARNED_PET_IDS.includes(id)) parts.push('Trophies'); // TP1: a full set's trophy (never a Book entry)
+  if (isFishTrophy(id)) parts.push('A catch of nearly full length'); // fishTrophy.ts: shown in the Fish Book, never a Furniture entry
   if (isKeepsake(id)) parts.push("A regular's story"); // RG2: the end of a regular's story (shown on their Regulars page, never a Furniture entry)
   // A piece ONLY a level gives says which level; anything with another source keeps its own line.
   const level = parts.length > 0 ? undefined : (levelGiftData.gifts as { level: number; furniture?: string[] }[]).find((g) => g.furniture?.includes(id))?.level;
@@ -218,7 +220,7 @@ function buildBookEntries(tab: BookTab): BookEntry[] {
     return ENEMY_TABLES.map((t) => ({ key: enemyKey(t), id: t, kind: 'enemy' as const, name: ENEMY_NAMES[t], rank: ENEMY_RANKS[t], source: t === 'mimic' ? 'Crypt chests' : 'Crypt', drops: getLootTable(t).drops.map((d) => d.item) }));
   }
   // GOLD AS FURNITURE: coin pieces are money, not finds (minted from wallet gold, off until the server owns it): never in the Book. TP1: nor are trophies.
-  if (tab === 'furniture') return FURNITURE_TYPES.filter((f) => f.id !== RETIRED_TABLE && !RETIRED_BAR_TYPES.includes(f.id) && !isGoldPiece(f.id) && !isTrophy(f.id) && !isKeepsake(f.id)).map((f) => ({ key: f.id, id: f.id, kind: 'furniture' as const, name: f.name, rank: f.rank, source: sourceOf(f.id) }));
+  if (tab === 'furniture') return FURNITURE_TYPES.filter((f) => f.id !== RETIRED_TABLE && !RETIRED_BAR_TYPES.includes(f.id) && !isGoldPiece(f.id) && !isTrophy(f.id) && !isKeepsake(f.id) && !isFishTrophy(f.id)).map((f) => ({ key: f.id, id: f.id, kind: 'furniture' as const, name: f.name, rank: f.rank, source: sourceOf(f.id) }));
   if (tab === 'fish') {
     return CATCH_TYPES.map((c) => ({ key: c.id, id: c.id, kind: 'material' as const, name: c.name, rank: c.rank, source: sourceOf(c.id), ...(c.kind === 'fish' ? { cm: { min: c.minCm ?? 0, max: c.maxCm ?? 0 } } : {}) }));
   }

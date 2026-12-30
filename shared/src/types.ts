@@ -123,8 +123,12 @@ export interface FurnitureType {
    *  art top is only its front part of the square footprint. Missing = the footprint. Used by tableSpots.ts. */
   topFace?: { dx: number; dy: number; w: number; d: number };
   /** C5 SHOWCASE (showcase.ts): what this piece shows off. 'items' = up to showSlots things moved out of the bag (curio shelf); 'fish' = one species
-   *  of Player.fishRecords, read live (best-catch plaque); 'jewel' = one jewel block moved out of the bag (RB4 jewel plinth). Missing = not a showcase piece. */
-  show?: 'items' | 'fish' | 'jewel' | 'bug';
+   *  of Player.fishRecords, read live (best-catch plaque); 'jewel' = one jewel block moved out of the bag (RB4 jewel plinth); 'tank' = an aquarium: the
+   *  fish you put in, moved out of the bag, else your best catches by themselves; 'trophy' = one species for good (showFish), its record read live.
+   *  Missing = not a showcase piece. */
+  show?: 'items' | 'fish' | 'jewel' | 'bug' | 'tank' | 'trophy';
+  /** The species of a wall trophy (fishTrophy.ts). */
+  showFish?: string;
   /** C5: how many things a showcase piece shows (missing = 1). */
   showSlots?: number;
   /** F1: the Tavern claw cabinet (claw.ts): a tap opens the claw panel. */
@@ -209,7 +213,7 @@ export interface FurnitureItem {
   wallSide?: 'left' | 'right' | 'front';
   z?: number;
   /** C5 SHOWCASE (optional, no SAVE bump): one id or null per slot. An 'items' piece holds ONE of each id outside the bag (ledger 'display'; back to the
-   *  bag when the piece is picked up); a 'fish' piece names a species of Player.fishRecords (nothing is held, the record is read live). */
+   *  bag when the piece is picked up); a 'fish' piece names a species of Player.fishRecords (nothing is held, the record is read live); an aquarium holds the fish you put in it. */
   /** `fishSizes`: per slot, the size of a fish on show (missing = medium). */
   shown?: { ids: (string | null)[]; fishSizes?: (FishSizeCount | null)[] };
 }
@@ -399,7 +403,10 @@ export type FishId =
   | 'dune_goby' | 'sandglass_carp' | 'bark_chub' | 'fernback_trout' | 'grotto_blindfish' | 'flint_bass'
   | 'icebell_minnow' | 'frostfin_char' | 'drizzle_darter' | 'glowgill'
   // MI-12 NEW WATERS: the midday, dusk and dawn fish and a prize per water (all `only`)
-  | 'sunspot_bream' | 'ember_shiner' | 'mistveil_roach' | 'clover_tench' | 'stormwhisker' | 'lodestone_gar' | 'mirage_koi' | 'northlight_char';
+  | 'sunspot_bream' | 'ember_shiner' | 'mistveil_roach' | 'clover_tench' | 'stormwhisker' | 'lodestone_gar' | 'mirage_koi' | 'northlight_char'
+  // 30 Dec THE FUNNY TWELVE: eight ultra rare, four legendary
+  | 'pincushion_puffer' | 'bootfish' | 'pearl_angler' | 'bumble_angelfish' | 'veil_ghostfish' | 'dragonfin' | 'knightfin' | 'squire_swordfish'
+  | 'cask_carp' | 'big_tipper' | 'rainbow_wrasse' | 'nightsky_betta';
 export type ThingId = 'old_boot' | 'driftwood' | 'shell' | 'glass_bottle' | 'pearl' | 'sunken_crown'
   // MI-12 flotsam
   | 'cork_float' | 'rusty_key' | 'message_bottle' | 'seaglass_heart';

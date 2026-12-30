@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
+import { fishDrawLength } from '@pixel-hotel/shared';
 import { AQUARIUMS } from '../models/aquariums.ts';
-import { DART_PUSH_S, dartPush, tankFishScale } from './fishShowTank3d.ts';
+import { DART_PUSH_S, dartPush } from './fishShowTank3d.ts';
 
 describe('T15C-2 fish tank readability + dart', () => {
   it('a dart pushes the swim clock ahead, never back, ending at DART_PUSH_S', () => {
@@ -18,6 +19,6 @@ describe('T15C-2 fish tank readability + dart', () => {
   });
 
   it('the smallest fish in the smallest scale still reads (that it stays behind the glass: models/aquariums.test.ts)', () => {
-    for (const { scale } of Object.values(AQUARIUMS)) expect(1.44 * tankFishScale({ size: 0, rank: 'common' }) * scale).toBeGreaterThan(0.18);
+    for (const { long } of Object.values(AQUARIUMS)) expect(fishDrawLength('reed_minnow', 5, long)).toBeGreaterThan(0.13);
   });
 });

@@ -68,6 +68,14 @@ export function fishStock(p: Sized, id: string): Record<FishSize, number> {
   return { small, medium: left, large, huge };
 }
 
+/** A length for a fish of which only the size class is known: the middle of that class. */
+export function sizeCm(id: string, size: FishSize): number {
+  const { minCm = 10, maxCm = 30 } = fishOf(id) ?? {};
+  const k = FISH_SIZES.indexOf(size);
+  const upTo = FISH_SIZES[k + 1];
+  return Math.round(minCm + (maxCm - minCm) * ((FISH_SIZE_FROM[size] + (upTo ? FISH_SIZE_FROM[upTo] : 1)) / 2));
+}
+
 /** What the counter pays for one of a kind, lowest and highest: of the sizes in the bag, else of every size it can be. Null = not a fish. */
 export function fishPriceRange(id: string, bag?: Sized | null): [number, number] | null {
   if (!fishOf(id)) return null;
@@ -126,6 +134,15 @@ export function returnSizes(p: Sized, id: string, n: number, came: FishSizeCount
   const s = fishStock(p, id);
   for (const k of FISH_SIZES) s[k] += back[k];
   return withSizes(p.fishSizes, id, s);
+}
+
+/** ONE fish of a chosen size left the bag (the ledger took the smallest): `after` with the right sizes. */
+export function tookSize(after: Player, before: Player, id: string, size: FishSize): Player {
+  const s = fishStock(before, id);
+  s[size] -= 1;
+  const fishSizes = withSizes(before.fishSizes, id, s);
+  const { fishSizes: _old, ...rest } = after;
+  return fishSizes ? { ...rest, fishSizes } : rest;
 }
 
 /** The sizes after a catch of `cm` (`after` = the player with the fish already in the bag). */

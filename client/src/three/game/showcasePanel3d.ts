@@ -4,7 +4,7 @@
 // (getShowcase / setShown); the panel redraws from what comes back. No rules here (shared/src/showcase.ts).
 import { guardPanelPress } from '../../ui/panelPress.ts';
 import type * as THREE from 'three';
-import { getFurnitureType, isMaterialId, showKindOf, type FurnitureItem, type GameAPI, type ShowChoice, type ShowcaseView } from '@pixel-hotel/shared';
+import { getCatchType, getFurnitureType, isMaterialId, showKindOf, type FurnitureItem, type GameAPI, type ShowChoice, type ShowcaseView } from '@pixel-hotel/shared';
 import { el, textButton } from '../../ui/dom.ts';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
 import { panelShell } from '../../ui/panelShell.ts';
@@ -57,6 +57,7 @@ export function setupShowcasePanel3d(h: ShowcasePanelHooks): ShowcasePanel3d {
     shell.title.textContent = getFurnitureType(v.typeId).name;
     shell.body.replaceChildren();
     if (v.visit) return drawVisit(v);
+    if (v.kind === 'trophy') return drawTrophy(v);
     if (v.kind === 'items' || v.kind === 'jewel' || v.kind === 'bug') {
       if (v.kind === 'jewel' || v.kind === 'bug') return drawPlinth(v);
       shell.body.append(el('div', 'panel-info', 'Pick a ledge, then a thing from your bag. It waits here, out of the bag, until you take it off or pick the shelf up.'));
@@ -106,6 +107,14 @@ export function setupShowcasePanel3d(h: ShowcasePanelHooks): ShowcasePanel3d {
     rows.sort((a, b) => Number(b.id === mark?.target.id) - Number(a.id === mark?.target.id));
     if (rows.length) shell.body.append(el('h3', '', p ? 'Hang another' : 'Your records'), choiceList(rows, (c) => set(0, c.id), ''));
     else if (!p) shell.body.append(el('div', 'panel-info', 'No fish records yet. Catch one at the lake.'));
+  };
+
+  // THE WALL TROPHY (30 Dec): your best of this kind against the longest there is. Nothing goes on or off it.
+  const drawTrophy = (v: ShowcaseView): void => {
+    const p = v.plaque;
+    const max = p ? getCatchType(p.id).maxCm : undefined;
+    if (p) shell.body.append(el('div', `showcase-record ${rankClassOf(p.rank)}`, `${p.name}: ${p.line}`));
+    shell.body.append(el('div', 'panel-info', p && max && p.cm >= max ? `As long as they get: ${max} cm.` : `The longest are ${max} cm. Land a longer one and this trophy grows with it.`));
   };
 
   // SHOWCASES FOR VISITORS (19 Dec): someone else's shelf or plaque on a visit: what it shows, look only (no bag, no buttons).

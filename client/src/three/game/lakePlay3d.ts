@@ -13,7 +13,7 @@ import { bagBait, baitReturned, recordBagCatch, refreshBagBait, setBagFishRecord
 import * as THREE from 'three';
 import {
   atJetty, AXE_COOLDOWN_MS, bandOdds, getSurpriseSource, escapeText, BASE_CATCH_TYPES, FISH_REEL_FULL, FISH_REEL_START, bobberState, dragRoom, fishTopSpeed, FISH_STREAK_N, CHOP_REACH_PX, FISH_NIBBLE_PULSE_MS, FISH_TICK_MS, PALETTE, RANK_COLORS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, weighInTalkLine, weighInView, type WeighInView,
-  isPaletteName, fishPrice, fishSizeOf, nearestPondCast, pondRoom, onParkGate, paletteColor, pondBobberCell, pondOf, REALM_POND_WATER_TOP, treeAnchor, treeAt, treeStand, type FishInput, type FishUpdate, type FishBait, type FishSession, type GameAPI, type LakesideView, type MaterialId, type Point, type RealmCell, type RealmGrid, type Room,
+  isPaletteName, fishBulk, fishPrice, fishWeightG, fishSizeOf, nearestPondCast, pondRoom, onParkGate, paletteColor, pondBobberCell, pondOf, REALM_POND_WATER_TOP, treeAnchor, treeAt, treeStand, type FishInput, type FishUpdate, type FishBait, type FishSession, type GameAPI, type LakesideView, type MaterialId, type Point, type RealmCell, type RealmGrid, type Room,
   nextRod, nextRodLine,
   pageFilledBy,
   type SeenMap,
@@ -45,7 +45,7 @@ import { CAST_LOOSE_MS } from '../people/pose3d.ts';
 import { loadFish } from '../fx/fishModels3d.ts';
 import { buildFish3d, hangs, heldScale, setupCatchShow3d } from './catchShow3d.ts';
 import { catchBadge, threeCasts, threeCastText, type ThreeCastRound } from './threeCasts.ts';
-import { catchMoment, RECORD_TUNE, STAR_TUNE } from '../outdoors/fishShowCatch3d.ts';
+import { catchMoment, RECORD_TUNE, STAR_TUNE, TROPHY_TUNE } from '../outdoors/fishShowCatch3d.ts';
 import type { Place3d } from './places3d.ts';
 import { guideEvent } from './guideEvents3d.ts';
 import { waitImpact } from '../people/strike.ts';
@@ -959,17 +959,20 @@ export function setupLake3d(h: Lake3dHooks) {
           leap.clear();
           continue;
         }
-        splash.burst(at, 1.4);
+        // A heavy fish throws up more water, and a second wall of it a moment later.
+        const heavy = e.chest || e.cm === null ? 0.4 : fishBulk(fishWeightG(e.id, e.cm) ?? 0);
+        splash.burst(at, 0.9 + heavy * 1.3);
+        if (heavy > 0.55) window.setTimeout(() => splash.burst(at, heavy * 1.6), 110);
         MARK_AT.copy(at).setY(target?.y ?? at.y);
         rings.add(MARK_AT, 'wide', e.chest ? (chestColor(e.chest) ?? '#ffffff') : e.rank === 'common' ? '#ffffff' : (PALETTE[RANK_COLORS[e.rank]] ?? '#ffffff'), 1.3);
         rings.add(MARK_AT);
         fishGroup.updateWorldMatrix(true, false);
         // To where it is held up: beside the head (a small one), over it (a big one).
-        const small = hangs(e.cm);
+        const small = hangs(e.id, e.cm);
         me.c.root.updateWorldMatrix(true, false);
         const hand = fishGroup.worldToLocal(me.c.root.localToWorld(new THREE.Vector3(small ? -0.5 : 0, small ? 1 : 1.75, 0.15)));
         if (e.cm !== null) {
-          leap.landed({ x: at.x, y: target?.y ?? at.y, z: at.z }, hand, shadowLength(e.cm), e.rank, e.chest ? null : buildFish3d(e.id, getCatchType(e.id).icon.colors), heldScale(e.cm, e.rank));
+          leap.landed({ x: at.x, y: target?.y ?? at.y, z: at.z }, hand, shadowLength(e.cm), e.rank, e.chest ? null : buildFish3d(e.id, getCatchType(e.id).icon.colors), heldScale(e.id, e.cm));
           landing = true;
           fishPose('land');
         }
@@ -1000,7 +1003,9 @@ export function setupLake3d(h: Lake3dHooks) {
       // D14 (outdoors/fishShowCatch3d.ts): size stars, the near-record line, the hold-up pose and the record fanfare.
       const moment = catchMoment(caught.id, caught.rank, caught.cm, bestCm[caught.id] ?? 0);
       audio3d.sfx('catch');
-      if (moment.fanfare) window.setTimeout(() => audio3d.tune(RECORD_TUNE), 260);
+      const trophy = caught.trophy && (caught.trophy.won || caught.record || caught.trophy.perfect) ? caught.trophy : undefined; // the same length again is a normal good fish
+      if (trophy) window.setTimeout(() => audio3d.tune(TROPHY_TUNE), 260);
+      else if (moment.fanfare) window.setTimeout(() => audio3d.tune(RECORD_TUNE), 260);
       haptic('catch'); // HF1
       // FISHING 10 Dec: the card's last line: the old best a record beat, or the Book tally a first catch of this pond raised.
       const old = bestCm[caught.id] ?? 0;
@@ -1045,7 +1050,7 @@ export function setupLake3d(h: Lake3dHooks) {
         },
       } : {
         id: caught.id, badge, rank: caught.rank, cm: caught.cm, record: caught.record, ...(caught.recordKind ? { recordKind: caught.recordKind } : {}),
-        ...(extra ? { extra } : {}), ...(round ? { note: threeCastText(round) } : step ? { note: step } : fish && caught.cm !== null ? { note: `The fishmonger pays ${fishPrice(caught.id, fishSizeOf(type, caught.cm))} gems.` } : {}), stars: moment.stars, holdMs: moment.holdMs,
+        ...(trophy ? { trophy } : {}), ...(extra ? { extra } : {}), ...(round ? { note: threeCastText(round) } : step ? { note: step } : fish && caught.cm !== null && !trophy ? { note: `The fishmonger pays ${fishPrice(caught.id, fishSizeOf(type, caught.cm))} gems.` } : {}), stars: moment.stars, holdMs: moment.holdMs + (trophy ? 3500 : 0),
         delayMs: caught.cm !== null && !reducedMotion() ? CATCH_LEAP_MS[caught.rank] : 0,
         ...(recast ? { again: recast } : {}),
         ...(active && !inPond && fish && h.toTavern ? {
@@ -1067,7 +1072,7 @@ export function setupLake3d(h: Lake3dHooks) {
           if (me.c.walking) return putRodAway();
           me.c.face(camYaw);
           if (!fish) me.c.gesture('cheer', 900);
-          else if (hangs(caught.cm)) fishPose('hold');
+          else if (hangs(caught.id, caught.cm)) fishPose('hold');
           else me.c.gesture('holdup');
         },
       });
@@ -1446,7 +1451,7 @@ export function setupLake3d(h: Lake3dHooks) {
       if (!active || inPond || !closeUp) return null;
       const p = me.c.root.position;
       const cut = reducedMotion();
-      if (show.busy) return { key: gen, points: catchPoints(p, show.overHead), free: shotFree(innerWidth, innerHeight, CARD_H), maxZoom: CATCH_MAX_ZOOM, cut };
+      if (show.busy) return { key: gen, points: catchPoints(p, show.overHead, show.long), free: shotFree(innerWidth, innerHeight, CARD_H), maxZoom: CATCH_MAX_ZOOM, cut };
       if (homing && !me.c.walking) return { key: gen, points: linePoints(p, homing.from), free: shotFree(innerWidth, innerHeight, stripH(innerHeight)), maxZoom: SHOT_MAX_ZOOM, cut }; // the same picture until the bobber is home
       if (!target || me.c.walking) return null;
       return { key: gen, points: linePoints(p, fightAt()), free: shotFree(innerWidth, innerHeight, stripH(innerHeight)), maxZoom: SHOT_MAX_ZOOM, cut };

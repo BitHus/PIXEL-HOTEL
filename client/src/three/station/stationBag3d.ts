@@ -25,6 +25,8 @@ export interface StationSlot {
   icon: string | null;
   name: string;
   count: number;
+  /** One of a kind: no number on it. */
+  single?: boolean;
   /** One short line under it ('Vintage in 2 h'). */
   note?: string;
   /** What one of it is worth in gems now, and at the next stage (null = this is the best here). */
@@ -47,7 +49,7 @@ export interface StationBagHooks {
   id: string;
   title(): string;
   /** The line while something in the bag fits. */
-  hint: string;
+  hint: string | (() => string);
   /** Casks only. Keep some fresh mugs in the bag for the taps. */
   splitMugs?: boolean;
   /** Goes before every other line: something only the player can settle now ('Off your menu' + its button). */
@@ -55,6 +57,10 @@ export interface StationBagHooks {
   /** An empty slot, for a screen reader. */
   empty: string;
   inventory(): Inventory;
+  /** What the sheet shows instead of the bag's own stacks (the aquarium: a fish stands there once per size). Their `kind` stays 'material'. */
+  entries?(): InvEntry[];
+  /** A small word on an item (the size of a fish). */
+  tag?(id: string): string;
   slots(): StationSlot[];
   /** What one tap (or a hold: `all`) would put where. `picked` = the slot the player chose (an empty one tapped, or the one under a drag). */
   fit(id: string, have: number, all: boolean, picked: number | null): Fit;
@@ -153,11 +159,12 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
   let cells = '';
   let queue: Promise<unknown> = Promise.resolve();
 
+  const bagNow = (): InvEntry[] => h.entries?.() ?? inventoryEntries(h.inventory());
   const lineText = (): StationLine => {
     if (said) return { line: said };
     const first = h.first?.();
     if (first) return first;
-    if (entries.some((e) => fits(e))) return { line: h.hint };
+    if (entries.some((e) => fits(e))) return { line: typeof h.hint === 'string' ? h.hint : h.hint() };
     return h.need?.() ?? { line: 'Nothing in your bag goes in here.' };
   };
   const say = (text: string): void => {
@@ -192,8 +199,8 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
     if (flying > 0 && !landed) return; // the picture lands first, then the numbers change
     const slots = h.slots();
     if (picked !== null && !slots.some((s) => s.slot === picked && s.icon === null)) picked = null;
-    const all = inventoryEntries(h.inventory()).filter((e) => !root.classList.contains('low') || (h.shows?.(e.id) ?? true));
-    entries = groupBagEntries(inOrder(all));
+    const all = bagNow().filter((e) => !root.classList.contains('low') || (h.shows?.(e.id) ?? true));
+    entries = h.entries ? inOrder(all) : groupBagEntries(inOrder(all)); // its own list has its own order
     order = entries.map(e => e.id);
     const lit = entries.map(fits);
     const l = lineText();
@@ -217,7 +224,7 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
     }
     slotsEl.replaceChildren(
       ...slots.map((s) => {
-        const b = buildSlot({ cls: `sb-slot${s.done ? ' done' : ''}${s.slot === picked ? ' on' : ''}`, icon: s.icon, count: s.count, alwaysCount: true, label: s.icon ? `${s.count} ${s.name}. ${s.note ?? ''}${s.worth ? ` Worth ${s.worth.now} gems each${s.worth.next === null ? '' : `, then ${s.worth.next}`}.` : ''} ${s.act ?? 'Tap to take it back'}` : h.empty });
+        const b = buildSlot({ cls: `sb-slot${s.done ? ' done' : ''}${s.slot === picked ? ' on' : ''}`, icon: s.icon, count: s.count, alwaysCount: !s.single, label: s.icon ? `${s.single ? '' : `${s.count} `}${s.name}. ${s.note ?? ''}${s.worth ? ` Worth ${s.worth.now} gems each${s.worth.next === null ? '' : `, then ${s.worth.next}`}.` : ''} ${s.act ?? 'Tap to take it back'}` : h.empty });
         b.dataset.slot = String(s.slot);
         if (!s.icon && !s.out) b.append(el('span', 'sb-plus', '+'));
         if (s.progress !== undefined && s.icon) {
@@ -238,8 +245,10 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
       cells = ids;
       const top = grid.scrollTop;
       grid.replaceChildren(...entries.map((e) => {
-        const b = buildSlot({ cls: 'inv3d-cell sb-item', icon: bagIcon(e), rank: e.rank, count: Math.max(1, e.count), alwaysCount: true, name: e.name });
+        const b = buildSlot({ cls: 'inv3d-cell sb-item', icon: e.icon ?? bagIcon(e), rank: e.rank, count: Math.max(1, e.count), alwaysCount: true, name: e.name });
         b.dataset.id = e.id;
+        const tag = h.tag?.(e.id);
+        if (tag) b.append(el('span', 'sb-tag', tag));
         return b;
       }));
       grid.scrollTop = top;
@@ -280,7 +289,7 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
   async function putNow(id: string, all: boolean, slot: number | null, mugs: number, at?: DOMRect): Promise<void> {
     const cell = cellOf(id);
     if (root.hidden || !cell) return;
-    const have = inventoryEntries(h.inventory()).find((e) => e.id === id && e.kind === 'material')?.count ?? 0;
+    const have = bagNow().find((e) => e.id === id && e.kind === 'material')?.count ?? 0;
     const fit = h.fit(id, have, all, slot ?? picked);
     const plan = mugs ? splitCask(fit, mugs) : fit;
     if (plan.why !== undefined) {

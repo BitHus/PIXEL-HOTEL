@@ -282,6 +282,8 @@ export interface RoomViewItem {
   shown?: (string | null)[];
   /** The plaque's species record (cm, g): only that one record, nothing else of the host's fish book. */
   rec?: { cm: number; g: number };
+  /** 30 Dec (optional: an older server sends none): the fish that swim in this aquarium, their kind and length only. */
+  swim?: { id: string; cm: number }[];
 }
 
 export interface RoomViewPlant {

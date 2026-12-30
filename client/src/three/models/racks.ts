@@ -1,7 +1,9 @@
 // THE LAST OLD RACKS (24 Dec, owner: "every world a good whole"): rod rack, pick rack, tool rack, smoke rack, boat shelf and curio shelf built from
 // the parts of the tavern's fittings (fittings.ts): thick boards with a worn edge, shaped ends, dark iron, no plates or marks.
 // Looks only: ids, footprints, tops and the curio shelf's three places are the old ones. Wall pieces have their back on WALL.
-import type * as THREE from 'three';
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { FISH_LONG, fishModel } from '../fx/fishModels3d.ts';
 import { Craft, type Tone } from './craft.ts';
 import { rackEnd } from './fittings.ts';
 import { planks } from './homeCraft.ts';
@@ -123,7 +125,18 @@ export function toolRack(g: THREE.Group, w: number): void {
   c.finish(g);
 }
 
-/** One smoked fish hanging by its tail from (x, y): a sawn body, 0.36 long. */
+/** What hangs in the smoke (30 Dec, owner: no flat fish): the silver dace of the fish book, the fish the rack is made with, brown from the smoke. */
+export const SMOKED_FISH = 'small/silver_dace';
+const SMOKED_LONG = 0.36;
+let smoked: { from: THREE.Material; mat: THREE.MeshStandardMaterial } | null = null;
+function smokedMat(from: THREE.Material): THREE.MeshStandardMaterial {
+  if (smoked?.from !== from) {
+    smoked = { from, mat: (from as THREE.MeshStandardMaterial).clone() };
+    smoked.mat.color.set('#dc9a5c');
+  }
+  return smoked.mat;
+}
+/** One smoked fish hanging by its tail from (x, y) while its file is on the way: a sawn body, 0.36 long. */
 function smokedFish(c: Craft, x: number, y: number, tone: Tone, turn: number): void {
   c.at([x, y, 0], [0, turn, 0], 1, () => {
     c.board(0.014, 0.08, 0.014, 'sack', 0, -0.06, 0, { edge: 0, trim: true });
@@ -134,6 +147,9 @@ function smokedFish(c: Craft, x: number, y: number, tone: Tone, turn: number): v
 export function smokeRack(g: THREE.Group, w: number, d: number): void {
   const c = new Craft();
   const k = w * 0.43;
+  const own = fishModel(SMOKED_FISH);
+  const k3 = SMOKED_LONG / FISH_LONG;
+  const hung: THREE.BufferGeometry[] = [];
   for (const s of [-1, 1]) {
     for (const t of [-1, 1]) c.beam([s * k, 0.012, t * d * 0.36], [s * k, 1.68, t * -0.05], 0.1, 0.1, t < 0 ? 'oak' : 'chestnut', { edge: 0.026 });
     c.board(0.09, 0.09, d * 0.6, 'chestnut', s * k, 0.32, 0, { edge: 0.022 });
@@ -142,7 +158,15 @@ export function smokeRack(g: THREE.Group, w: number, d: number): void {
   }
   for (const [y, n, gap] of [[1.62, 5, 0.31], [1.08, 4, 0.34]] as const) {
     c.beam([-w * 0.485, y + 0.03, 0], [w * 0.485, y + 0.03, 0], 0.075, 0.075, 'oak', { edge: 0.022 });
-    for (let i = 0; i < n; i++) smokedFish(c, (i - (n - 1) / 2) * gap, y, (['amber', 'copper', 'bread'] as const)[(i + n) % 3]!, 0.5 + ((i * 7) % 3) * 0.25);
+    for (let i = 0; i < n; i++) {
+      const [x, turn] = [(i - (n - 1) / 2) * gap, 0.5 + ((i * 7) % 3) * 0.25];
+      if (!own) smokedFish(c, x, y, (['amber', 'copper', 'bread'] as const)[(i + n) % 3]!, turn);
+      else {
+        c.board(0.014, 0.09, 0.014, 'sack', x, y - 0.065, 0, { edge: 0, trim: true });
+        // Nose down, its tail in the string.
+        hung.push(own.geo.clone().scale(k3, k3, k3).rotateZ(Math.PI / 2).rotateY(turn).translate(x, y - 0.05 - SMOKED_LONG / 2, 0));
+      }
+    }
   }
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
@@ -150,6 +174,12 @@ export function smokeRack(g: THREE.Group, w: number, d: number): void {
   }
   c.turn([[0.25, 0.02], [0.2, 0.06], [0, 0.075]], 8, 'soot');
   for (const [a, y] of [[0.4, 0.09], [1.9, 0.12]] as const) c.beam([-Math.cos(a) * 0.19, y, -Math.sin(a) * 0.19], [Math.cos(a) * 0.19, y + 0.01, Math.sin(a) * 0.19], 0.07, 0.07, 'walnut', { edge: 0.018 });
+  if (own && hung.length > 0) {
+    const all = new THREE.Mesh(mergeGeometries(hung)!, smokedMat(own.mat));
+    for (const h of hung) h.dispose();
+    all.name = 'smoked';
+    g.add(all);
+  }
   c.finish(g);
 }
 

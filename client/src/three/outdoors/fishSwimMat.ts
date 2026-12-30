@@ -1,6 +1,7 @@
 // THE TAIL SWINGS (28 Dec; the swimming of Codex's fish-motion clips, on our own fish): the merged fish (head to -x) bends sideways, more
 // towards the tail and a little later there. A vertex shader does it: one draw call per fish as before. Look only.
 import * as THREE from 'three';
+import { fishShine, type Shine } from '../fx/fishShine.ts';
 
 /** How a kind swims: beats per second, how wide the tail goes (model units), how far the tail lags behind the head (radians). */
 export interface SwimStyle { rate: number; wide: number; lag: number; glide?: boolean }
@@ -8,6 +9,8 @@ const STYLES: readonly [RegExp, SwimStyle][] = [
   [/eel|loach/, { rate: 0.8, wide: 0.17, lag: 4.4 }], // the wave runs through the whole body
   [/pike|gar$/, { rate: 0.7, wide: 0.17, lag: 1.5, glide: true }], // lies still, then beats
   [/catfish|sturgeon|barbel|stormwhisker/, { rate: 0.6, wide: 0.16, lag: 1 }],
+  [/puffer|bootfish|cask_carp/, { rate: 1.7, wide: 0.115, lag: 0.7 }], // a stiff body: only the tail paddles
+  [/swordfish/, { rate: 1, wide: 0.12, lag: 0.8, glide: true }],
   [/perch|bass|minnow|darter|dace|shiner/, { rate: 1.4, wide: 0.13, lag: 1 }],
 ];
 const PLAIN: SwimStyle = { rate: 1, wide: 0.14, lag: 1.15 };
@@ -29,8 +32,8 @@ const VERTEX = `#include <begin_vertex>
   transformed.z += along * along * (uSwim.y * sin(uSwim.x - uSwim.z * along) + uSwim.w);`;
 
 export interface SwimMat { mat: THREE.MeshBasicMaterial; swim: THREE.Vector4 }
-/** Self-lit fish (vertex colours, and its own picture) with its own beat: swim = phase, width, lag, turn bend. All of them share one shader program. */
-export function swimMat(map: THREE.Texture | null = null): SwimMat {
+/** Self-lit fish (vertex colours, and its own picture) with its own beat: swim = phase, width, lag, turn bend. All of one rank share one shader program. */
+export function swimMat(map: THREE.Texture | null = null, rank: Shine = 'common'): SwimMat {
   const swim = new THREE.Vector4();
   const mat = new THREE.MeshBasicMaterial({ vertexColors: true, map });
   mat.onBeforeCompile = (sh) => {
@@ -38,5 +41,5 @@ export function swimMat(map: THREE.Texture | null = null): SwimMat {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uSwim;').replace('#include <begin_vertex>', VERTEX);
   };
   mat.customProgramCacheKey = () => 'fish-swim1';
-  return { mat, swim };
+  return { mat: fishShine(mat, rank), swim };
 }

@@ -389,7 +389,8 @@ export function viewCells(run: DungeonRun, from: number, into: Set<number>): num
       const c = cell % cols;
       const r = Math.floor(cell / cols);
       if (step > VIEW_STEPS) {
-        if (!into.has(cell)) hint.push(cell);
+        // A hint opens a gap in the rocks for dim floor. Water has no surface until seen.
+        if (!into.has(cell) && !waterCells(run).has(cell)) hint.push(cell);
       } else into.add(cell);
       for (let dr = -1; dr <= 1; dr++) {
         for (let dc = -1; dc <= 1; dc++) {

@@ -25,6 +25,7 @@ import { FURNITURE_TYPES } from './furniture.ts';
 import { isGoldPiece } from './goldFurni.ts';
 import { isTrophy } from './trophyIds.ts';
 import { isKeepsake } from './keepsakeIds.ts';
+import { isFishTrophy } from './fishTrophyTypes.ts';
 import { CATCH_TYPES } from './fish.ts';
 import { clothingCount } from './wardrobe.ts';
 import { isWildFindId } from './wildFindTypes.ts';
@@ -129,7 +130,7 @@ describe('the Book (step 9e)', () => {
     expect(keys).not.toContain('world_lock'); // OWN WORLDS: a tool for keeping a world, no collectible (percentages do not move)
     for (const m of MATERIAL_TYPES.filter((x) => isWildFindId(x.id))) expect(keys).not.toContain(m.id);
     for (const m of MATERIAL_TYPES.filter((x) => isFamilyBlock(x.id) || isFamilySeed(x.id))) expect(keys).not.toContain(m.id);
-    for (const f of FURNITURE_TYPES.filter((x) => !['round_table', 'counter', 'counter_ext'].includes(x.id) && !isGoldPiece(x.id) && !isTrophy(x.id) && !isKeepsake(x.id))) expect(keys).toContain(f.id); // the retired round table, the old bar pieces, the gold pieces (money), the trophies (TP1) and the regulars' keepsakes (RG2) are not in the Book
+    for (const f of FURNITURE_TYPES.filter((x) => !['round_table', 'counter', 'counter_ext'].includes(x.id) && !isGoldPiece(x.id) && !isTrophy(x.id) && !isKeepsake(x.id) && !isFishTrophy(x.id))) expect(keys).toContain(f.id); // the retired round table, the old bar pieces, the gold pieces (money), the trophies (TP1) and the regulars' keepsakes (RG2) and the wall trophies (the Fish Book counts them) are not in the Book
     expect(bookEntries('food').every((e) => ['seed', 'crop', 'food', 'drink'].includes(MATERIAL_TYPES.find((m) => m.id === e.id)!.group))).toBe(true);
     expect(bookEntries('enemies').map((e) => e.id)).toEqual(['slime', 'bat', 'skeleton', 'mimic', 'bone_king']);
     for (const e of bookEntries('enemies')) expect(e.drops).toHaveLength(4);
@@ -218,7 +219,7 @@ describe('the Book (step 9e)', () => {
 
   it('has a Fish tab with every fish and fished-up thing (step 9f), grey until caught, with the size range', () => {
     const fish = bookEntries('fish');
-    expect(fish).toHaveLength(40); // 18 + the 10 WA4 place / weather / night fish + MI-12 (8 fish, 4 things)
+    expect(fish).toHaveLength(52); // 30 Dec: + the funny twelve; // 18 + the 10 WA4 place / weather / night fish + MI-12 (8 fish, 4 things)
     expect(fish.map((e) => e.id)).toEqual(CATCH_TYPES.map((c) => c.id));
     expect(fish.every((e) => e.source === 'Fishing' || e.source.startsWith('Fishing: '))).toBe(true);
     expect(fish.find((e) => e.id === 'dune_goby')?.source).toBe('Fishing: sandy water only');
