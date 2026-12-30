@@ -1,0 +1,2 @@
+- 30 Dec (local). On the title you and Frawg stand on the castle square itself, with a tavern cask and a lantern, no more plank stage.
+- 30 Dec (local). Your dog, your pets and the park's animals cast a real shadow, no dark blob under them.
