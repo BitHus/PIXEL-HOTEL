@@ -13,7 +13,7 @@ import {
   BUG_CATCH_PX, DIG_REACH_PX, toolProblem, bugOut, getBug, isBugId, nearBug, rustlingCells, greatStoneAt, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, RUN_BAG_SLOTS, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, steerCellChange,
   dungeonNavGrid, type DungeonInput, type DungeonRun, type BugId, type GameAPI, type Rank, type MineBlockId, type Player, type RunResult, type RunUpdate,
   PICKAXE_COOLDOWN_MS, useTarget, deepBandAt, getBlockType, tallyCount, PALETTE, RANK_COLORS, cartBanksHere, DIG_DEPTH_MAX,
-  MINE_SPECIAL_LINES, helmGlintCells, heartGuarded, nodeHits, oreSizeAt, bandOdds, getSurpriseSource, pouchInReach, type RunSurprise, type MineGearId, type GearId, pickTripGoal, sweepTierOf, type SweepTier, type TripGoal, seamArrivalLine, seamTomorrowLine, shaftMaps, shaftName, shaftOffers, stopPoint, type ShaftId,
+  MINE_SPECIAL_LINES, helmGlintCells, heartGuarded, hitNodes, nodeHits, oreSizeAt, bandOdds, getSurpriseSource, pouchInReach, type RunSurprise, type MineGearId, type GearId, pickTripGoal, sweepTierOf, type SweepTier, type TripGoal, seamArrivalLine, seamTomorrowLine, shaftMaps, shaftName, shaftOffers, stopPoint, type ShaftId,
 } from '@pixel-hotel/shared';
 import { gearLine, gearMoment } from './mineGearWords.ts';
 import { chipCount } from './digFeel.ts';
@@ -83,7 +83,7 @@ import { askShaft } from './shaftCard3d.ts';
 import { floorLook } from './mineMood.ts';
 import { calmLight } from '../crypt/moodCalm.ts';
 import { createForkSigns3d } from './forkSigns3d.ts';
-import { needsTool, swapTool } from '../game/toolTake3d.ts';
+import { needsTool, swapTool, toolSwitch } from '../game/toolTake3d.ts';
 import { MineBugs3d } from './mineBugs3d.ts';
 
 const U = DUNGEON_BLOCK;
@@ -280,23 +280,11 @@ export function setupMine3d(h: Mine3dHooks) {
   }
   /** A tap that came too early for the pickaxe: it swings on the next beat (mineReach.ts earlyTap). */
   let early: EarlyTap | null = null;
-  /** The tool on its way into the hand (one at a time: a held dig asks every frame). */
-  let swapping: 'net' | 'pickaxe' | null = null;
   /** THE TOOLS SWITCH BY THEMSELVES (owner 30 Dec; in the mine this replaces 'the hand never changes by itself' of 27 Dec): the tap takes the
    *  tool it needs and goes on, without a question. */
-  function withTool(slot: 'net' | 'pickaxe', go: () => void): void {
-    if (swapping === slot) return;
-    swapping = slot;
-    void swapTool({ api, toast }, slot).then((ok) => {
-      if (swapping !== slot) return; // a later tap wanted the other tool
-      swapping = null;
-      if (ok && active && netted() === (slot === 'net')) go();
-      else press = null;
-    }, () => {
-      swapping = null;
-      press = null;
-    });
-  }
+  const withTool = toolSwitch((slot) => swapTool({ api, toast }, slot), (slot) => active && netted() === (slot === 'net'), () => {
+    press = null;
+  });
   /** A tap on an insect (or the button beside one): the net comes into the hand, you walk up calmly and net it. */
   function goCatch(id: number): void {
     const r = run;
@@ -656,7 +644,7 @@ export function setupMine3d(h: Mine3dHooks) {
     }
     const size = oreSizeAt(r.dig, cell);
     const name = r.dig && greatStoneAt(r.dig, cell) ? 'Great stone' : size === 'normal' ? mb.name : `${size === 'big' ? 'Big' : 'Small'} ${mb.name.toLowerCase()}`;
-    label.show(String(cell), name, r.dig?.hits[cell] ?? 0, nodeHits(r.dig!, cell), performance.now());
+    label.show(String(cell), name, hitNodes(r.dig!)[cell] ?? 0, nodeHits(r.dig!, cell, r.player.pickFit), performance.now());
     labelCell = cell;
   }
 
@@ -966,7 +954,7 @@ export function setupMine3d(h: Mine3dHooks) {
   /** Hits done over the hardness of the node (0..1) for the block voice pitch. */
   function blockProgress(r: DungeonRun, cell: number): number {
     const kind = r.dig?.kinds[cell];
-    return kind ? Math.min(1, (r.dig?.hits[cell] ?? 0) / Math.max(1, nodeHits(r.dig!, cell))) : 0;
+    return kind ? Math.min(1, (hitNodes(r.dig!)[cell] ?? 0) / Math.max(1, nodeHits(r.dig!, cell, r.player.pickFit))) : 0;
   }
 
   function faceCell(cell: number): void {

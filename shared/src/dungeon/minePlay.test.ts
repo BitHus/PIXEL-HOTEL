@@ -6,6 +6,7 @@ import type { MineBlockId } from './mineBlocks.ts';
 import { caveRhythmVsDig } from './caveSim.ts';
 import { withSteadyGems } from './steadyGems.ts';
 import { newDigRun, type DungeonRun, type RockFind } from './run.ts';
+import { hitNodes, nodeHits } from './oreSize.ts';
 import { step } from './step.ts';
 
 // D4 MINE PLAY (owner 14 Dec): M1 pick rhythm and M2 finds in the rock, on the real step().
@@ -138,6 +139,11 @@ describe('M2 finds in the rock on the real step()', () => {
 
   it('a geode half open in a saved visit keeps its timed taps', () => {
     expect(openGeode(false, 2).n).toBe(GEODE_HITS - 2 * PICK_RHYTHM_MULT);
+    // ...and shows them at once, before the first new hit; the bar counts to what the pick needs.
+    const d = withKind(run(), 11, 10, 'crystal', 0, { kind: 'geode', taps: 2 }).dig!;
+    expect(hitNodes(d)[idx(11, 10)]).toBe(2 * PICK_RHYTHM_MULT);
+    expect(nodeHits(d, idx(11, 10))).toBe(GEODE_HITS);
+    expect(nodeHits(d, idx(11, 10), { findHitsLess: 0, geodeTapsLess: 1, rhythmLateMs: 0 })).toBe(GEODE_HITS - PICK_RHYTHM_MULT);
   });
 
   it('a gas pocket hisses when broken and hurts GAS_DAMAGE if you stay', () => {

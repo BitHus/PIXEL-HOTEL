@@ -107,6 +107,26 @@ export async function swapTool(h: ToolTakeHooks, slot: NeededTool): Promise<bool
   return true;
 }
 
+/** Switching tools by the tap itself: the tool comes into the hand, then what was tapped is done. A tap while a switch is under way (held digs
+ *  ask every frame) starts no second one; the LAST thing you tapped is what happens. `ready` = the tool is in the hand and may be used. */
+export function toolSwitch<T extends NeededTool>(swap: (slot: T) => Promise<boolean>, ready: (slot: T) => boolean, failed: () => void): (slot: T, go: () => void) => void {
+  let now: { slot: T; go: () => void } | null = null;
+  return (slot, go) => {
+    if (now?.slot === slot) {
+      now.go = go;
+      return;
+    }
+    const mine = { slot, go };
+    now = mine;
+    void swap(slot).catch(() => false).then((ok) => {
+      if (now !== mine) return; // a later tap wanted another tool
+      now = null;
+      if (ok && ready(slot)) mine.go();
+      else failed();
+    });
+  };
+}
+
 /** On the way in (the mine, the crypt): true = the tool is not in the hand; the toast's button takes it and `afterTake` goes on. */
 export async function needsTool(h: ToolTakeHooks, slot: NeededTool): Promise<boolean> {
   if (!(await lacksTool(h.api, slot))) return false;

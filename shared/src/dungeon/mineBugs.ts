@@ -58,10 +58,12 @@ export function bugFor(seed: number, depth: number, id: number, from?: EnemyKind
   return 'stone_woodlouse';
 }
 
-/** Ids of the insects that crawl out of the great stone start here. */
-const STONE_BUG_ID = 900;
+/** The id says for how many foes an insect stands, so a floor saved before 30 Dec (every foe an insect, ids below this) still pays one each and
+ *  no save changes: from here on it stands for BUG_ONE_IN foes, and from STONE_BUG_ID (out of the great stone) for GREAT_STONE_PAYS. */
+export const RARE_BUG_ID = 100_000;
+const STONE_BUG_ID = 200_000;
 /** For how many foes a catch pays (an extra insect stands in for none). */
-export const bugPays = (b: Pick<MineBug, 'id' | 'from'>): number => (!b.from ? 0 : b.id >= STONE_BUG_ID ? GREAT_STONE_PAYS : BUG_ONE_IN);
+export const bugPays = (b: Pick<MineBug, 'id' | 'from'>): number => (!b.from ? 0 : b.id >= STONE_BUG_ID ? GREAT_STONE_PAYS : b.id >= RARE_BUG_ID ? BUG_ONE_IN : 1);
 
 function makeBug(seed: number, depth: number, id: number, at: Point, from?: EnemyKind, kind: BugId = bugFor(seed, depth, id, from)): MineBug {
   const a = roll(seed, depth, 2000 + id) * Math.PI * 2;
@@ -80,9 +82,10 @@ function bugRocks(map: DungeonMap, dig: DigState): number[] {
 
 /**
  * A finished cave floor made calm: no enemies, one in BUG_ONE_IN foes an insect, the warden a great stone on the ladder, and a floor's minimum of insects.
- * The plan given is not changed. A pre-cave dig floor has no insects, but must also stay free of foes on descent.
+ * `old` = a floor of a visit already under way (calmRun): there every foe is an insect that pays for one, so nothing depends on luck; `rocks` = the
+ * ones already hit (no insect goes in those). The plan given is not changed. A pre-cave dig floor has no insects, but must also stay free of foes on descent.
  */
-export function calmFloor<T extends { map: DungeonMap; enemies: Enemy[]; dig: DigState }>(plan: T, seed: number, depth: number, skip: { rocks?: ReadonlySet<number> } = {}): T {
+export function calmFloor<T extends { map: DungeonMap; enemies: Enemy[]; dig: DigState }>(plan: T, seed: number, depth: number, old: { rocks?: ReadonlySet<number> } | null = null): T {
   const { map, dig } = plan;
   if (!dig.cave) return { ...plan, enemies: [] };
   if (dig.bugs) return plan;
@@ -97,8 +100,9 @@ export function calmFloor<T extends { map: DungeonMap; enemies: Enemy[]; dig: Di
     bugs.push(b);
     return b;
   };
-  for (const e of plan.enemies) if (e.id !== warden && roll(seed, depth, 6000 + e.id) * (e.kind === 'glint_beetle' ? BUG_LEAD_ONE_IN : BUG_ONE_IN) < 1) add(e.id, { x: e.x, y: e.y }, e.kind);
-  const rocks = dig.hollow && !dig.hollow.pocket ? [] : bugRocks(map, dig).filter((i) => !skip.rocks?.has(i));
+  for (const e of plan.enemies) if (e.id !== warden && old) add(e.id, { x: e.x, y: e.y }, e.kind);
+  else if (e.id !== warden && roll(seed, depth, 6000 + e.id) * (e.kind === 'glint_beetle' ? BUG_LEAD_ONE_IN : BUG_ONE_IN) < 1) add(RARE_BUG_ID + e.id, { x: e.x, y: e.y }, e.kind);
+  const rocks = dig.hollow && !dig.hollow.pocket ? [] : bugRocks(map, dig).filter((i) => !old?.rocks?.has(i));
   const into = (b: MineBug, near: boolean): boolean => {
     if (rocks.length === 0) return false;
     let k = Math.floor(roll(seed, depth, 4000 + b.id) * rocks.length);

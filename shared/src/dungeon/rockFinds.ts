@@ -113,7 +113,6 @@ export function findHits(d: Pick<DigState, 'finds'>, cell: number, base: number,
   const kind = d.finds?.[cell]?.kind;
   // M-C: a Pry wedge takes `hitsLess` off a crate or a cracked wall, never below the rock's own hits.
   if (kind === 'vault') return Math.max(base, vaultWallHits(base) - hitsLess); // D12 M4: the cracked wall
-  if (kind === 'geode') return GEODE_HITS;
   return kind === 'crate' ? Math.max(base, CRATE_HITS - hitsLess) : base;
 }
 

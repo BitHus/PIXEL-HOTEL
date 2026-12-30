@@ -5,7 +5,7 @@
 // rock walls round the floor (two blocks tall where they hide nothing), nodes = low rocks / ore / crystals (caveNodes.ts), the LADDER instead of the portal,
 // a glint on the ladder rock while the hint is on, a warm pool of light at the avatar. Draws only: the rules are in shared/.
 import * as THREE from 'three';
-import { DIG_CAVEIN_TELL_MS, DIG_COLS, DIG_ROWS, caveSaltAt, digHitProgress, getMineCave, glintingCells, nodeHits, type DungeonRun, type MineBlockId, type PaletteName } from '@pixel-hotel/shared';
+import { DIG_CAVEIN_TELL_MS, DIG_COLS, DIG_ROWS, caveSaltAt, digHitProgress, getMineCave, glintingCells, hitNodes, nodeHits, type DungeonRun, type MineBlockId, type PaletteName } from '@pixel-hotel/shared';
 import { crackTexture, lookFaces } from '../blocks/blockTextures.ts';
 import { faceSheet, faceSheetFailed, onFaceSheet } from '../blocks/faceAtlas.ts';
 import { PUNCH_FLASH_MS, PUNCH_MS, punchSquash } from './digFeel.ts';
@@ -558,7 +558,7 @@ export class MineMap3d {
     const byStage: number[][] = [[], [], []];
     const shown = new Map<number, number>();
     const boxed = (cell: number): boolean => !cave || isPocketProp(kinds[cell] || this.lingering.get(cell) || '');
-    for (const [cellS, hits] of Object.entries(run.dig?.hits ?? {})) {
+    for (const [cellS, hits] of Object.entries(run.dig ? hitNodes(run.dig) : {})) {
       const cell = Number(cellS);
       const kind = run.dig?.kinds[cell];
       if (!kind || !seen.has(cell)) continue;
@@ -768,7 +768,7 @@ export class MineMap3d {
       const state = nodeState(hits, this.hitsOf(cell, kind));
       if (state > 0) out.set(cell, state as 1 | 2);
     };
-    for (const [cell, hits] of Object.entries(run.dig?.hits ?? {})) add(Number(cell), run.dig!.kinds[Number(cell)], this.pending.get(Number(cell)) ?? hits);
+    for (const [cell, hits] of Object.entries(run.dig ? hitNodes(run.dig) : {})) add(Number(cell), run.dig!.kinds[Number(cell)], this.pending.get(Number(cell)) ?? hits);
     for (const [cell, kind] of this.lingering) if (!run.dig?.kinds[cell]) add(cell, kind, this.lingerHits.get(cell) ?? 0);
     return out;
   }
@@ -789,7 +789,7 @@ export class MineMap3d {
   /** The hits the node on a cell takes (or took, while a broken one still stands: linger). */
   private hitsOf(cell: number, kind: MineBlockId): number {
     const d = this.run?.dig;
-    if (d?.kinds[cell]) return nodeHits(d, cell);
+    if (d?.kinds[cell]) return nodeHits(d, cell, this.run?.player.pickFit);
     const kinds: MineBlockId[] = [];
     kinds[cell] = kind;
     return nodeHits({ kinds, sizes: d?.sizes, hearts: this.sizes.get(cell) === 'heart' ? [{ cell, kind, vein: [], trail: [] }] : [] }, cell);
@@ -864,7 +864,7 @@ export class MineMap3d {
     this.pending.delete(cell);
     this.key = '';
     const kind = this.run?.dig?.kinds[cell];
-    const now = this.run?.dig?.hits[cell];
+    const now = this.run?.dig && hitNodes(this.run.dig)[cell];
     if (!kind || now === undefined) return false;
     const total = this.hitsOf(cell, kind);
     return digHitProgress(now, total).stage > digHitProgress(before, total).stage;

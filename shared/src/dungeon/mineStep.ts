@@ -35,7 +35,7 @@ import { blockAt, blockCenter, isFloorBlock } from './grid.ts';
 import type { Loot } from './loot.ts';
 import { getMineBlock, type MineBlockId } from './mineBlocks.ts';
 import { rhythmMash, rhythmMult, rhythmTimed } from './pickRhythm.ts';
-import { geodeHits, geodeHitsDone, openFind } from './rockFinds.ts';
+import { geodeHitsDone, openFind } from './rockFinds.ts';
 import { nodeHits, oreSizeAt } from './oreSize.ts';
 import { caveSaltAt, deepBlockDrop } from './mineBands.ts';
 import { hollowChest, hollowTap } from './mineHollow.ts';
@@ -234,7 +234,7 @@ function swing(r: DungeonRun, cell: number, now: number, rng: Rng, hooks: DigHoo
     // Every swing counts one, whatever the pickaxe; a timed tap more (owner 30 Dec: holding opens it too).
     const total = geodeHitsDone(d, cell) + mult;
     d.rev += 1;
-    if (total < geodeHits(p.pickFit?.geodeTapsLess)) {
+    if (total < nodeHits(d, cell, p.pickFit)) {
       d.hits[cell] = total;
       r.events.push({ t: 'dig', cell, hits: total, ...(timed ? { timed: true as const } : {}) });
       return;
@@ -243,7 +243,7 @@ function swing(r: DungeonRun, cell: number, now: number, rng: Rng, hooks: DigHoo
     const strong = (p.skill?.doubleStrikePct ?? 0) > 0 && rng() < (p.skill?.doubleStrikePct ?? 0) / 100; // Double strike
     const total = (d.hits[cell] ?? 0) + p.hitsPerSwing * (strong ? 2 : 1) * mult;
     d.rev += 1;
-    const need = nodeHits(d, cell, p.pickFit?.findHitsLess);
+    const need = nodeHits(d, cell, p.pickFit);
     if (greatStoneAt(d, cell)) greatStoneStep(r, total / need);
     if (total < need) {
       d.hits[cell] = total;

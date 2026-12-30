@@ -11,7 +11,7 @@ import { readSave, toSaveText } from '../save.ts';
 import { guardianStep } from './caveGuardian.ts';
 import { blockAt } from './grid.ts';
 import { simulateMine } from './caveSim.ts';
-import { bugFor, bugOut, calmFloor, calmRun, type MineBug } from './mineBugs.ts';
+import { bugFor, bugOut, bugPays, calmFloor, calmRun, RARE_BUG_ID, type MineBug } from './mineBugs.ts';
 import { ladderHintOn } from './mineStep.ts';
 import { nodeHits } from './oreSize.ts';
 import { newCaveRun, newDigRun, newMineRun, type DungeonInput, type DungeonRun, type RunEvent } from './run.ts';
@@ -60,7 +60,7 @@ describe('the calm mine: floors', () => {
         expect(c.enemies).toEqual([]);
         const foes = old.enemies.filter((e) => e.id !== old.dig!.guardian?.id && e.kind !== 'glint_beetle');
         const stand = c.dig.bugs!.filter((b) => b.from);
-        for (const b of stand) expect(foes.find((e) => e.id === b.id)?.kind).toBe(b.from);
+        for (const b of stand) expect(foes.find((e) => e.id === b.id - RARE_BUG_ID)?.kind).toBe(b.from);
         were += foes.length;
         are += stand.length;
         all += c.dig.bugs!.length;
@@ -141,12 +141,30 @@ describe('the calm mine: catching', () => {
     expect(ladderHintOn({ ...after, dig: { ...after.dig!, mobs: BUGS_FOR_LADDER } })).toBe(true); // a whole swarm is
   });
 
+  it('a floor saved before 30 Dec keeps its many insects and pays one foe for each: no extra loot or xp', () => {
+    const got = (id: number): { xp: number; finds: number } => {
+      let xp = 0;
+      let finds = 0;
+      for (let i = 0; i < 60; i++) {
+        const { r, events } = play({ ...withBug('cave_spider', 30, { from: 'skeleton', id }), seed: 100 + i }, 1500, [{ t: 'catch', id }], undefined, seededRng(i + 1));
+        xp += r.xpGained;
+        finds += events.filter((e) => e.t === 'drop').length;
+      }
+      return { xp, finds };
+    };
+    const old = got(1);
+    const now = got(RARE_BUG_ID + 1);
+    expect(old.xp).toBe(60 * ENEMIES.skeleton.xp);
+    expect(now.xp).toBe(old.xp * BUG_ONE_IN);
+    expect(now.finds).toBeGreaterThan(old.finds * 2);
+  });
+
   it('a catch pays what the foes it stands in for paid: their xp, mine finds and gem rolls', () => {
     let gems = 0;
     let finds = 0;
     for (let i = 0; i < 60; i++) {
-      const r = { ...withBug('cave_spider', 30, { from: 'skeleton', id: 1 }), seed: 100 + i };
-      const { r: after, events } = play(r, 1500, [{ t: 'catch', id: 1 }], undefined, seededRng(i + 1));
+      const r = { ...withBug('cave_spider', 30, { from: 'skeleton', id: RARE_BUG_ID + 1 }), seed: 100 + i };
+      const { r: after, events } = play(r, 1500, [{ t: 'catch', id: RARE_BUG_ID + 1 }], undefined, seededRng(i + 1));
       expect(events.find((e) => e.t === 'bug_caught')).toMatchObject({ xp: ENEMIES.skeleton.xp * BUG_ONE_IN });
       expect(after.xpGained).toBe(ENEMIES.skeleton.xp * BUG_ONE_IN);
       if (events.some((e) => e.t === 'gem_drop')) gems++;
@@ -324,8 +342,8 @@ describe('the calm mine: the save', () => {
     const { cell, stage } = r.dig!.great!;
     expect(stage).toBe(phase - 1);
     expect(r.dig!.hits[cell] ?? 0).toBe(Math.floor((1 - warden.hp / warden.maxHp) * GREAT_STONE_HITS));
-    expect(r.dig!.bugs!.length).toBeGreaterThanOrEqual(BUGS_PER_FLOOR_MIN);
-    expect(r.dig!.bugs!.length).toBeLessThan(mid.enemies.length);
+    expect(r.dig!.bugs!.length).toBe(Math.max(BUGS_PER_FLOOR_MIN, mid.enemies.length - 1)); // the helpers that came are insects now, each once
+    expect(r.dig!.bugs!.every((b) => !b.from || bugPays(b) === 1)).toBe(true); // and each pays for one foe, no more
 
     const { cols } = r.map;
     const side = [1, -1, cols, -cols].map((o) => cell + o).find((i) => r.dig!.kinds[i] === '')!;
