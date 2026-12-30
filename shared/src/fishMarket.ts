@@ -160,8 +160,8 @@ export function fishRows(p: Pick<Player, 'materials' | 'fishSizes' | 'fishRecord
     const stock = fishStock(p, f.id);
     const cm = Math.max(p.fishRecords?.[f.id]?.cm ?? 0, p.biggest[f.id] ?? 0);
     const best = cm > 0 ? fishSizeOf(f, cm) : null;
-    // Before SAVE 87 every size went into the medium pile. Only fall back when the record size is missing.
-    const possible = best !== null && stock[best] === 0;
+    // A pre-SAVE 87 record stays in the medium pile even after a new catch in its size class.
+    const possible = best !== null && best !== 'medium';
     const rare = f.rank !== 'common';
     for (const size of FISH_SIZES) {
       const qty = stock[size];

@@ -81,6 +81,18 @@ describe('the fishmonger', () => {
     }
   });
 
+  it('keeps the old 17 cm Mudfin after catching a 15 cm Mudfin in the same size class', () => {
+    const state = fresh({ mudfin: 1 });
+    state.player.biggest = { mudfin: 17 };
+    const read = readSave(JSON.stringify({ version: 86, savedAt: T, state }));
+    if (!read.ok) throw new Error(read.problem);
+    const s = land(read.state, 'mudfin', 15);
+    expect(s.player.biggest.mudfin).toBe(17);
+    expect(fishStock(s.player, 'mudfin')).toEqual({ small: 0, medium: 1, large: 1, huge: 0 });
+    expect(sellAllLines(fishRows(s.player))).toEqual([]);
+    expect(sellFish(s, [{ id: 'mudfin', size: 'medium', qty: 1 }], T)).toBeNull();
+  });
+
   it('keeps back rare catches and one of your record size, unless you say so', () => {
     let s = fresh({ mudfin: 2, moonscale_eel: 1, old_king_barbel: 1 });
     s = land(land(s, 'mudfin', 18), 'mudfin', 18); // two huge ones: one is the record
@@ -88,8 +100,8 @@ describe('the fishmonger', () => {
     expect(rows.filter((r) => r.kept).map((r) => [r.id, r.size, r.kept, r.why])).toEqual(expect.arrayContaining([['moonscale_eel', 'medium', 1, 'rare'], ['old_king_barbel', 'medium', 1, 'rare'], ['mudfin', 'huge', 1, 'record']]));
     const all = sellAllLines(rows);
     const r = sellFish(s, all, T)!;
-    expect(r.state.player.materials).toMatchObject({ mudfin: 1, moonscale_eel: 1, old_king_barbel: 1 });
-    expect(fishStock(r.state.player, 'mudfin').huge).toBe(1);
+    expect(r.state.player.materials).toMatchObject({ mudfin: 2, moonscale_eel: 1, old_king_barbel: 1 });
+    expect(fishStock(r.state.player, 'mudfin')).toMatchObject({ medium: 1, huge: 1 });
     expect(sellAllLines(fishRows(r.state.player))).toEqual([]);
     const last = [{ id: 'mudfin', size: 'huge' as const, qty: 1 }];
     expect(sellFish(r.state, last, T)).toBeNull();
