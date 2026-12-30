@@ -93,10 +93,10 @@ export function noticeBoard(p: THREE.Object3D, x: number, z: number): void {
 
 /** A street lantern (its glass bakes into the glow mesh). Low-poly on purpose.
  * 24 DEC (street sheet): a timber post on a fieldstone foot with an arm, the lantern hanging from it in the middle of the cell (streetPieces3d.ts). */
-export function lampPost(p: THREE.Object3D, x: number, z: number, banner: LampBanner | null = null, _snow = false): void {
-  lanternPost(p, x, z, mat('gold', 1.6));
+export function lampPost(p: THREE.Object3D, x: number, z: number, banner: LampBanner | null = null, snow = false): void {
+  lanternPost(p, x, z, mat('gold', 1.6), snow);
   // The banner hangs from the post, beside the lantern.
-  const bz = z - 0.3;
+  const bz = z - 0.36;
   // TM2: a small SEASONAL cloth on an arm (shared townLook.ts lampBanner: the plain town cycles three cloths; a festival hangs its own from
   // squareFestivals.json). SQ1: only the plaza's 8 lamps carry one. PLAIN (owner 24 Dec: no crest, star or snow mark on anything): the cloth and
   // its hem over the arm, plates on both faces (the arm a 4-sided tube).
@@ -255,7 +255,6 @@ export function buildSquareWorld(room: Room): World {
   // JOB 9: the Today board strapped to the plaza lamp south-east of the fountain (squareBoard3d.ts; baked, in the lamp's own cell).
   bakeTodayBoard(t, snowy);
   // SH14 dressing: flower beds with low fences and lamp posts (with a banner on the ring-road ones) where the square data puts them.
-  const lamps: { x: number; z: number }[] = [];
   let banners = 0;
   for (const it of scene.items) {
     if (it.typeId === 'square_lamp') {
@@ -265,7 +264,6 @@ export function buildSquareWorld(room: Room): World {
       if (Math.floor(x) === TODAY_BOARD_LAMP.col && Math.floor(z) === TODAY_BOARD_LAMP.row) {
         continue;
       }
-      lamps.push({ x, z });
       // SQ1: only the plaza's lamps carry a banner (they frame the fountain); the street lamps stay plain.
       lampPost(t, x, z, onPlaza(Math.floor(x), Math.floor(z)) ? seasonBanner(fest, banners++) : null, snowy);
     } else if (it.typeId === 'square_bed') flowerBed(t, it.x / U, (it.y - BUILD_CELL) / U, 3, 2, Math.round(it.x), snowy);
@@ -274,7 +272,7 @@ export function buildSquareWorld(room: Room): World {
   }
 
   // CS7 SQUARE EVENTS: the festival dressing of this visit (squareFestival3d.ts) bakes with the rest: no extra draw call.
-  if (fest) dressSquare(t, fest, lamps);
+  if (fest) dressSquare(t, fest);
 
   // TM3 TOWN CULL: the static town bakes into FOUR quadrant meshes (north-west, north-east, south-west, south-east of the town's middle),
   // each with its own bounding sphere, so the renderer's frustum culling (and the sun's shadow pass) drops the quadrants out of view.

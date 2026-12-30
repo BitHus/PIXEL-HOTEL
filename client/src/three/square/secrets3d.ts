@@ -17,6 +17,7 @@ import {
   LAMP_TOP_Y, lampSwing, localDayKey, morningLine, MORNING_GREET_PX, nearestSeller,
 } from './secrets.ts';
 import { lanternHead, LANTERN_Y } from './streetPieces3d.ts';
+import { squareFestival } from './squareFestival3d.ts';
 
 const MORNING_KEY = 'ph3d:squareMorning';
 /** The loose lantern head is drawn this much bigger than the baked one, so the baked one hides under it. */
@@ -68,7 +69,7 @@ export function createSquareSecrets(h: SquareSecretsHooks) {
     const g = new THREE.Group();
     g.name = 'secret-lantern';
     // The same head as the baked posts carry, hanging from the pivot.
-    lanternHead(g, 0, LANTERN_Y - LAMP_PIVOT_Y, 0, mat('gold', 1.6));
+    lanternHead(g, 0, LANTERN_Y - LAMP_PIVOT_Y, 0, mat('gold', 1.6), squareFestival()?.snow ?? false);
     g.scale.setScalar(HEAD_SCALE);
     g.traverse((o) => {
       o.castShadow = false;

@@ -38,11 +38,10 @@ function pine(t: THREE.Object3D, f: SquareFestival, x: number, z: number): void 
   box(t, 0.16, 0.16, 0.06, mat('gold', 1.8), x, 1.6, z, 0);
 }
 
-/** Snow caps on the tops the camera sees: the lamp heads, the notice board roof, the fountain's rim. */
-function snowCaps(t: THREE.Object3D, lamps: readonly { x: number; z: number }[]): void {
+/** Snow caps on the tops the camera sees: the notice board roof, the fountain's rim. */
+function snowCaps(t: THREE.Object3D): void { // the lamps bring their own (streetPieces3d.ts lanternPost)
   // MIDWINTER BUDGET 19 DEC: every cap lies on a top: its underside is never seen (and the top under it casts the shadow).
   // Stall roofs: their snow bakes with the stall itself (stalls3d.ts, stallModels3d.ts: every roof has its own outline).
-  for (const l of lamps) bakeHide(box(t, 0.36, 0.05, 0.36, 'white', l.x, 2.47, l.z, 0), 'down');
   bakeHide(box(t, 1.95, 0.05, 0.46, 'white', SQUARE_BOARD_CELL.col + 1, 2.0, SQUARE_BOARD_CELL.row + 0.75, 0), 'down');
   const fr = fountainRect();
   // SQ1: snow on the wide fountain's plinth (fountain3d.ts: 2.95 of a 6 x 6 footprint) and on its sit rim.
@@ -91,13 +90,13 @@ function eventStall(t: THREE.Object3D, f: SquareFestival, s: FestivalStall): voi
 }
 
 /** Adds the festival's dressing to the square's static template `t` (world units = cells). Baked with it by squareWorld3d.ts. */
-export function dressSquare(t: THREE.Object3D, f: SquareFestival, lamps: readonly { x: number; z: number }[]): void {
+export function dressSquare(t: THREE.Object3D, f: SquareFestival): void {
   if (f.stallOnly) {
     if (f.stall) eventStall(t, f, f.stall); // the left-over week: the booth alone
     return;
   }
   if (f.tree) pine(t, f, f.tree.col + 0.5, f.tree.row + 0.5);
-  if (f.snow) snowCaps(t, lamps);
+  if (f.snow) snowCaps(t);
   // BIG-ALL-6: the event's stall (square3d.ts drops it from the festival while the event stall is closed: festivalWithStall).
   if (f.stall) eventStall(t, f, f.stall);
 }

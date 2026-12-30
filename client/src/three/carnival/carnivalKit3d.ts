@@ -254,14 +254,5 @@ export function pennants(p: P, a: V3, b: V3, sag = 0.3, seed = 0): void {
   });
   cord.mesh(p, WOOD_DARK);
 }
-/** A standing lantern of the fair (sheet): a stone foot, an iron cage, warm glass, a pointed cap. */
-export function fairLantern(p: P, x: number, z: number, snow: boolean): void {
-  painted(shell(p, 0.46, 0.3, 0.46, STONE_LIGHT, x, 0, z), 'stone');
-  painted(shell(p, 0.3, 0.26, 0.3, STONE, x, 0.3, z), 'stone');
-  tube(p, 0.05, 0.07, 0.9, IRON, x, 0.54, z, 5);
-  cone(p, 0.16, 0.1, IRON, x, 1.38, z, 4).rotation.x = Math.PI;
-  tube(p, 0.19, 0.14, 0.34, bulb(), x, 1.46, z, 4);
-  cone(p, 0.32, 0.24, snow ? SNOW : IRON, x, 1.8, z, 4);
-}
 export const hexColor = (n: PaletteName): THREE.Color => new THREE.Color(hex(n));
 export { IRON, STONE, STONE_LIGHT, WOOD, WOOD_DARK, WOOD_LIGHT };
