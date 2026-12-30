@@ -16,7 +16,7 @@ import { reducedMotion } from '../kit.ts';
 import { AQUARIUMS, aquariumClock, fishFits, swimBox, type AquariumSpec } from '../models/aquariums.ts';
 import { showpieceLate } from '../models/showpieces.ts';
 import type { RoomView3d } from '../room/roomView.ts';
-import { swimMat, swimStyle, tailBeat, turnBend, type SwimMat, type SwimStyle } from './fishSwimMat.ts';
+import { swimMat, swimReach, swimStyle, tailBeat, turnBend, type SwimMat, type SwimStyle } from './fishSwimMat.ts';
 
 /** T15C-2 a tap's dart: the swim clock jumps DART_PUSH_S seconds ahead over DART_MS (eased out), with a little shiver. */
 export const DART_MS = 700;
@@ -66,10 +66,11 @@ function fishMesh(f: TankFish, slot: number, spec: AquariumSpec): ShownFish | nu
   m.material = own.mat;
   m.geometry.computeBoundingBox();
   const { min, max } = m.geometry.boundingBox!;
-  const tall = { up: max.y / FISH_LONG, down: -min.y / FISH_LONG };
+  const style = swimStyle(f.id);
+  const tall = { up: max.y / FISH_LONG, down: -min.y / FISH_LONG, reach: swimReach(style, m.geometry.getAttribute('position')) / FISH_LONG };
   const long = fishFits(spec, fishDrawLength(f.id, f.cm, spec.long), tall);
   m.scale.setScalar(long / FISH_LONG);
-  return { ...own, slot, mesh: m, style: swimStyle(f.id), box: swimBox(spec, long, tall) };
+  return { ...own, slot, mesh: m, style, box: swimBox(spec, long, tall) };
 }
 
 export interface FishShowTank3d {

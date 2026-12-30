@@ -27,6 +27,15 @@ export const TURN_BEND = 0.16;
 /** The curve in a turn: `dyaw` = how far it turns in the next moment (radians); the body lies along the curve it swims. */
 export const turnBend = (dyaw: number): number => Math.max(-1, Math.min(1, Math.atan2(Math.sin(dyaw), Math.cos(dyaw)) / 0.5)) * TURN_BEND;
 
+/** How far sideways the shader below can push a point at `x`, at the widest beat in the sharpest turn (model units). Keep the two the same. */
+export const swimSide = (s: SwimStyle, x: number): number => Math.max(0, Math.min(1, (x + 0.35) / 1.05)) ** 2 * (s.wide + TURN_BEND);
+/** The farthest any point of a fish comes from its middle, seen from above, whatever it does (model units): in this circle it can turn freely. */
+export function swimReach(s: SwimStyle, pos: THREE.BufferAttribute | THREE.InterleavedBufferAttribute): number {
+  let r = 0;
+  for (let i = 0; i < pos.count; i++) r = Math.max(r, Math.hypot(pos.getX(i), Math.abs(pos.getZ(i)) + swimSide(s, pos.getX(i))));
+  return r;
+}
+
 const VERTEX = `#include <begin_vertex>
   float along = clamp((transformed.x + 0.35) / 1.05, 0.0, 1.0);
   transformed.z += along * along * (uSwim.y * sin(uSwim.x - uSwim.z * along) + uSwim.w);`;
