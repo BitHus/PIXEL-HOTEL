@@ -106,11 +106,12 @@ try {
     const FISH = (process.env.FISH ?? 'reed_minnow:6,copper_trout:max,mirage_koi:40,old_king_barbel:max').split(',');
     for (const one of FISH) {
       const [id, len] = one.split(':');
-      const at = await page.evaluate(([W, H]) => { const { rig, me } = window.__ph3d; for (const [x, y] of [[330, 120], [300, 112], [300, 128], [360, 110]]) { const v = me.c.root.position.clone().set(x / 32, -0.14, y / 32); const p = rig.toScreen(v); if (p.x > 40 && p.x < W - 40 && p.y > 90 && p.y < H - 150) return { x: p.x, y: p.y }; } return { x: W / 2, y: H * 0.4 }; }, [W, H]);
-      await tap(at.x, at.y); await wait(700);
+      const at = await page.evaluate(([W, H]) => { const { rig, me } = window.__ph3d; for (const [x, y] of [[330, 120], [300, 112], [300, 128], [360, 110]]) { const v = me.c.root.position.clone().set(x / 32, -0.14, y / 32); const p = rig.toScreen(v); if (p.x > 40 && p.x < W - 40 && p.y > 90 && p.y < H - 150) return { x: p.x, y: p.y }; } return { x: W * 0.4, y: H * 0.6 }; }, [W, H]);
+      await tap(at.x, at.y); await wait(700); await shot(`c-${id}-tap`);
+      console.log(id, JSON.stringify(at), await page.evaluate(() => JSON.stringify([window.__ph3d.me.pos, window.__ph3d.lake.fishDebug(), window.__ph3d.api.state.player.gear, [...document.querySelectorAll('.toast')].map((t) => t.textContent)])));
       const hold = page.getByText('Hold rod').first();
-      if (await hold.isVisible().catch(() => false)) { await hold.dispatchEvent('click'); await wait(900); }
-      if (!(await page.evaluate(() => window.__ph3d.lake.fishDebug()?.phase))) await tap(at.x, at.y);
+      if (await hold.isVisible().catch(() => false)) { { const b = await hold.boundingBox(); await tap(b.x + b.width / 2, b.y + b.height / 2); await wait(900); } await wait(900); }
+      for (let n = 0; n < 6 && !(await page.evaluate(() => window.__ph3d.lake.fishDebug()?.phase)); n++) { await tap(at.x + n * 8, at.y - n * 6); await wait(1800); }
       await page.waitForFunction(() => window.__ph3d.lake.fishDebug()?.phase === 'bite', null, { timeout: 40000, polling: 'raf' }).catch(async () => { await shot(`c-${id}-nocast`); console.log('no cast', id); });
       await wait(200);
       const r = await page.locator('.fish-go').first().boundingBox();
@@ -120,7 +121,7 @@ try {
       for (let n = 0; n < 1500; n++) {
         const s = await page.evaluate(({ id, len }) => {
           const { api, lake } = window.__ph3d; const d = lake.fishDebug(); const f = api.fish;
-          if (f && d?.phase === 'reel') { const t = window.__fish ??= {}; const type = t[id] ??= (() => { const m = { copper_trout: ['rare', 55], reed_minnow: ['common', 12], mirage_koi: ['ultra_rare', 80], old_king_barbel: ['legendary', 200] }[id]; return m; })(); f.catchId = id; delete f.chest; f.cm = Number(len); f.rank = type[0]; if (len === 'max') f.cm = type[1]; }
+          if (f && d?.phase === 'reel') { const t = window.__fish ??= {}; const type = t[id] ??= (() => { const m = { copper_trout: ['rare', 55], reed_minnow: ['common', 12], mirage_koi: ['ultra_rare', 80], old_king_barbel: ['legendary', 200] }[id]; return m; })(); f.catchId = id; delete f.chest; f.cm = Number(len); f.rank = type[0]; if (len === 'max') f.cm = type[1]; if (type[0] === 'legendary') { f.fishPos = f.boxPos; f.tension = 0; } }
           return d ? { phase: d.phase, box: f?.boxPos, vel: f?.boxVel, fish: f?.fishPos, tension: f?.tension ?? 0 } : null;
         }, { id, len });
         if (!s || s.phase === 'done') break;

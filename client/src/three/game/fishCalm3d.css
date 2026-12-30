@@ -113,7 +113,7 @@
 #ui .catch-show.trophy.ui-panel { box-shadow: 0 0 0 3px #feae34, 0 0 22px rgba(254, 231, 97, 0.6); }
 #ui .catch-show.trophy .catch-pic { position: relative; }
 #ui .catch-show.trophy .catch-rank { font-size: 17px; line-height: 1.15; color: #fee761; }
-#ui .catch-show.trophy .catch-stats { color: #fff3d6; font-size: 16px; }
+#ui .catch-show.trophy .catch-stats { color: #fff3d6; font-size: 14px; }
 #ui .catch-show .catch-won { color: #fee761; font-size: 15px; }
 #ui .catch-show .catch-pic .catch-trophy { position: absolute; right: -10px; bottom: -10px; width: 44px; height: 44px; image-rendering: pixelated; filter: drop-shadow(0 2px 0 #181425); animation: catch-trophy-in 420ms cubic-bezier(0.3, 1.5, 0.5, 1) 500ms both; }
 @keyframes catch-trophy-in { from { opacity: 0; transform: translateY(-46px) scale(1.7) rotate(-14deg); } }

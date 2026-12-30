@@ -11,6 +11,8 @@ export interface AquariumSpec {
   glass: { x: number; z: number } | { r: number };
   /** Where a small fish swims: half sizes and the middle's height. A bigger fish keeps further from the glass (swimBox). */
   box: { hx: number; hy: number; hz: number; cy: number };
+  /** The top of the gravel: a high back fin above it, a belly never in it. */
+  floor?: number;
   /** How far before the middle (a tank on the wall). */
   z?: number;
   /** How many fish fit. */
@@ -24,14 +26,14 @@ export const AQUARIUMS: Readonly<Record<string, AquariumSpec>> = {
   fish_bowl: { glass: { r: 0.235 }, box: { hx: 0.1, hy: 0.045, hz: 0.06, cy: 0.755 }, fish: 1, long: { min: 0.15, max: 0.38 } },
   column_tank: { glass: { r: 0.245 }, box: { hx: 0.1, hy: 0.36, hz: 0.06, cy: 0.98 }, fish: 3, long: { min: 0.16, max: 0.4 } },
   porthole_tank: { glass: { x: 0.34, z: 0.13 }, box: { hx: 0.2, hy: 0.08, hz: 0.02, cy: 0.805 }, z: 0.168, fish: 2, long: { min: 0.13, max: 0.24 } },
-  long_tank: { glass: { x: 0.885, z: 0.255 }, box: { hx: 0.72, hy: 0.07, hz: 0.09, cy: 0.62 }, fish: 5, long: { min: 0.18, max: 0.47 } },
+  long_tank: { glass: { x: 0.885, z: 0.255 }, box: { hx: 0.72, hy: 0.045, hz: 0.09, cy: 0.585 }, floor: 0.47, fish: 5, long: { min: 0.18, max: 0.47 } },
 };
 /** The water a fish of this length may use: it can turn round anywhere in it and never touches the glass. */
-export function swimBox({ glass, box }: AquariumSpec, long: number): AquariumSpec['box'] {
+export function swimBox({ glass, box, floor = 0 }: AquariumSpec, long: number): AquariumSpec['box'] {
   const reach = long / 2 + 0.006;
   const room = 'r' in glass ? { x: (glass.r - reach) * 0.86, z: (glass.r - reach) * 0.5 } : { x: glass.x - reach, z: glass.z - reach };
   const small = (own: number, free: number): number => Math.max(0.004, Math.min(own, free));
-  return { ...box, hx: small(box.hx, room.x), hz: small(box.hz, room.z) };
+  return { ...box, cy: Math.max(box.cy, floor + long * 0.19 + box.hy), hx: small(box.hx, room.x), hz: small(box.hz, room.z) };
 }
 export const AQUARIUM_IDS: readonly string[] = Object.keys(AQUARIUMS);
 

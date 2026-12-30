@@ -337,7 +337,7 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
       }
       const words = document.createElement('div');
       words.className = 'catch-words';
-      const st = line('catch-stats', [c.cm !== null ? (c.trophy ? `${c.cm} / ${c.trophy.maxCm} cm` : `${c.cm} cm`) : '', w !== null ? formatWeight(w) : ''].filter(Boolean).join(' · '));
+      const st = line('catch-stats', [c.cm !== null ? (c.trophy ? `${c.cm} / ${c.trophy.maxCm} cm` : `${c.cm} cm`) : '', w !== null ? formatWeight(w).replace(' ', '\u00a0') : ''].filter(Boolean).join(' · '));
       if (c.stars && c.stars > 0) {
         // D14: size stars (outdoors/fishShowCatch3d.ts starText).
         const sr = document.createElement('span');
