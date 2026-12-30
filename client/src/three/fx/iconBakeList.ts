@@ -399,7 +399,7 @@ export function bakeList(nodeBranch: Readonly<Record<string, string>>): BakeItem
   for (const [id, [shape, ramp]] of Object.entries(KEEPSAKE_CHARMS)) out.push({ out: `sprites/icons/${id}.png`, shape, ramp, size: 32, group: 'misc' });
   for (const id of EARNED_PET_IDS) out.push({ out: `sprites/icons/${id}.png`, shape: 'obj', obj: `pet:${id}`, ramp: NO_RAMP, size: 32, group: 'misc' });
   for (const id of CROP_ICONS) if (!PIXEL_RAW.has(id)) out.push({ out: `sprites/icons/${id}.png`, shape: 'crop', crop: id, ramp: NO_RAMP, size: 32, group: 'crop' });
-  // Food seed sacks and saplings are drawn pixel pictures since 25 Dec (art-src/ui-icons/seeds-25dec/build.py): the bake must not write over them.
+  // Food seed pouches (sheets, art-src/ui-icons/zakjes-30dec) and saplings (seeds-25dec/build.py) are pixel pictures: the bake must not write over them.
   // Dishes are pixel pictures since 24 Dec (art-src/ui-icons/dishes-24dec/build.py): the bake must not write over them.
   for (const id of CLOTHES_ICONS) out.push({ out: `sprites/icons/${id}.png`, shape: 'obj', obj: `wear:${id}`, ramp: NO_RAMP, size: 32, group: 'clothes' });
   for (const id of SEED_POD_ICONS) if (!id.endsWith('_sapling')) out.push({ out: `sprites/icons/${id}.png`, shape: 'obj', obj: `seed:${id}`, ramp: NO_RAMP, size: 32, group: 'seedpod' });
