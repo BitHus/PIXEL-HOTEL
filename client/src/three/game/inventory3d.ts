@@ -572,7 +572,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     toolNote: e => toolUse(e.id)?.where ?? null,
     equip: e => void equip(e),
     quick: e => pinQuick(e.id),
-    slotAt: i => rendered[i] ?? null,
+    slots: () => rendered,
     clearQuick: e => {
       if (beside.includes(e.id)) setBeside(beside.filter(x => x !== e.id));
       else if (e.id !== quickId) {

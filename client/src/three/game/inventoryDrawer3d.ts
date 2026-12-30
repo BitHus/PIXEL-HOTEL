@@ -5,7 +5,7 @@ import { bagBait, createBagFishGoal, setBagBait } from './bagBait.ts';
 // the picked item's line with its actions (Place, Off hotbar, Keep, Card, Drop). BAG 10 DEC (owner): a TAP on a furniture piece, block or
 // seed puts it ON THE HOTBAR and picks it (a block or seed goes into the hand); INSPECT = hold (finger) or right-click (mouse) = the item
 // card (ui/itemTip.ts). Drag the handle down, tap outside, Escape or I closes it. The model (stack order) is inventoryModel3d.ts; the GameAPI calls stay in inventory3d.ts.
-import { baitEffectText, HOTBAR_SLOTS, getMaterialType, isMaterialId, type MaterialId, type Sized } from '@pixel-hotel/shared';
+import { baitEffectText, getMaterialType, isMaterialId, type MaterialId, type Sized } from '@pixel-hotel/shared';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import { moneyText } from '../../ui/moneyWord.ts';
 import { el, typing } from '../../ui/dom.ts';
@@ -54,7 +54,7 @@ export interface InventoryDrawerHooks {
   use(e: InvEntry, take: boolean): void;
   equip(e: InvEntry): void;
   quick(e: InvEntry): Promise<void>;
-  slotAt(index: number): InvEntry | null;
+  slots(): readonly (InvEntry | null)[];
   clearQuick(e: InvEntry): void;
   action(e: InvEntry): string | null;
   /** TOOLS 21 DEC: where a tool that has no use here works, or null. */
@@ -456,8 +456,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
   /** SH3: the six hotbar slots at the top of the bag. */
   function drawSlots(): void {
     const slots: HTMLElement[] = [];
-    for (let i = 0; i < HOTBAR_SLOTS; i++) {
-      const e = h.slotAt(i);
+    for (const [i, e] of h.slots().entries()) {
       const automatic = e?.kind === 'tool' && (e.id === 'bucket' || e.id === 'watering_can') && h.equipped(e.id);
       const label = e ? `Hotbar ${i + 1}: ${e.name}` : `Hotbar ${i + 1}: empty`;
       const s = buildSlot({
