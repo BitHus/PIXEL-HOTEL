@@ -157,7 +157,6 @@ describe('BIG-ALL-6 EVENT STALL on the square (the festival brings its own booth
     expect(festivalOfVisit(f, null)?.stall).toBeUndefined();
     const left = festivalOfVisit(null, { open: true, leftover: true })!;
     expect(left).toMatchObject({ stallOnly: true, snow: false, tree: null, stall: f.stall, line: f.stall!.leftLine });
-    expect(left.banner).toBeUndefined();
     expect(festivalOfVisit(null, { open: true, leftover: false })).toBeNull();
     expect(festivalOfVisit(null, { open: false, leftover: false })).toBeNull();
     expect(festivalOfVisit(null, null)).toBeNull();

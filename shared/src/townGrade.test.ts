@@ -89,10 +89,9 @@ describe('SQ6 season tints', () => {
     expect(townLeaf('autumn', 'green')).toBe('orange');
     for (const s of TOWN_SEASONS) expect(townLeaf(s, 'pine')).toBe('pine');
   });
-  it('every season has blooms and banner cloths; only autumn drops leaves', () => {
+  it('every season has blooms; only autumn drops leaves', () => {
     for (const s of TOWN_SEASONS) {
       expect(TOWN_SEASON_TINTS[s].blooms.length).toBeGreaterThan(1);
-      expect(TOWN_SEASON_TINTS[s].banner.length).toBeGreaterThan(1);
       expect(TOWN_SEASON_TINTS[s].fallen.length > 0).toBe(s === 'autumn');
     }
   });

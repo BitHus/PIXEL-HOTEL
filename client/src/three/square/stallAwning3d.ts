@@ -1,13 +1,12 @@
 // TM8 STALL DRESSING (docs/PLAN-TOWN-CITY.md 6): FOUR AWNING SHAPES and THREE CLOTHS, picked per seller in the data (stalls.json
 // stalls[].dress): 'lean' (the CS1 lean-to), 'gable' (two slopes under a ridge pole), 'tilt' (a hooped wagon cover), 'sail' (a fan of
-// cloth swept up to a tall mast with a pennant); cloth 'stripe' (awning colour and cream), 'plain' (one colour, a cream border),
+// cloth swept up to a tall mast); cloth 'stripe' (awning colour and cream), 'plain' (one colour, a cream border),
 // 'check' (two rows of alternating squares). Every shape covers the BACK row only (the seller stays in view from above) and ends in
 // the same front edge (AWNING_FRONT high at AWNING_EDGE), so signs, garlands and snow caps line up. Built in the stall's own frame
 // (x 0..3 along the counter, z 0 = its back edge); baked into the stall's mesh. Original code-built art. No rules here.
 import type * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { box } from '../kit.ts';
-import { plate } from './townHouses3d.ts';
 import { clothTone } from './roofTone.ts';
 import { poly, scallop, type Tone } from './townPieces3d.ts';
 
@@ -115,15 +114,11 @@ export function awning(t: THREE.Object3D, W: number, shape: AwningShape, cloth: 
     for (const s of [1, -1] as const) scallop(t, c, w * i, AWNING_FRONT + 0.05, w * (i + 1), AWNING_FRONT + 0.05, AWNING_EDGE + 0.075 + s * 0.004, 0.14, 0.3, s);
   }
   roofTrim(t, W, awningProfile(shape, -0.5, n), awningProfile(shape, n - 0.5, n), color, 'cream');
-  // Shape furniture: a ridge pole, hoops, or the mast with its pennant.
+  // Shape furniture: a ridge pole, hoops, or the mast.
   if (shape === 'gable') box(t, W + 0.2, 0.07, 0.07, 'walnut', W / 2, AWNING_BACK + 0.24, (Z0 + AWNING_EDGE + 0.07) / 2, 0);
   if (shape === 'tilt') for (const x of [0.03, W / 2, W - 0.03]) for (const [z, y] of [[Z0 + 0.02, AWNING_FRONT], [AWNING_EDGE + 0.04, AWNING_FRONT]] as const) box(t, 0.05, 0.06, 0.05, 'walnut', x, y - 0.04, z, 0);
   if (shape === 'sail') {
     box(t, 0.1, AWNING_BACK + 1.0, 0.1, 'walnut', 0.14, 0, 0.14, 0);
-    for (const s of [1, -1]) {
-      const flag = plate(t, 0.5, 0.22, color, 0.14 + 0.3, AWNING_BACK + 0.7, 0.14 + s * 0.004);
-      if (s < 0) flag.rotation.y = Math.PI;
-    }
   }
 }
 

@@ -1,5 +1,5 @@
 // SQ6 SEASON TINTS in 3D (shared townGrade.ts TOWN_SEASON_TINTS): the season of the visit, set once before the square's static town is
-// baked (squareWorld3d.ts), read by the pieces that carry leaves, blooms and banners (trees, bushes, planters, flower beds, lamp banners)
+// baked (squareWorld3d.ts), read by the pieces that carry leaves and blooms (trees, bushes, planters, flower beds)
 // and by the ground (autumn's fallen leaves). Summer = the town as it was drawn. `?tseason=spring|summer|autumn|winter` forces one (debug,
 // screenshots). Looks only, no rules; 0 triangles and 0 draw calls (colours of baked parts).
 import { TOWN_SEASON_TINTS, townLeaf, townSeasonAt, type PaletteName, type TownSeason, type TownSeasonTint } from '@pixel-hotel/shared';

@@ -1,6 +1,6 @@
 // TOWN LANDSCAPE (owner 4 Dec: "the land OUTSIDE the town wall is empty"). What lies past the backdrop's roofs and fields: rolling hills,
 // distant mountains, a castle on a hill in the haze, a winding river with a mill and two bridges, orchards, forest edges with round, pine and
-// birch trees, hedgerows, a winding road with cart tracks, and a small fairground (tents and bunting) beside the east road. Everything is
+// birch trees, hedgerows, a winding road with cart tracks, and a small fairground (tents) beside the east road. Everything is
 // cheap code-built art: flat ribbons, squat cones, thin boxes; baked by townBackdrop3d.ts into a few meshes (no shadows). No rules here.
 // The backdrop's own houses, fields and trees ask `landBlocked` so nothing stands in the river, the fairground or on a hill.
 import * as THREE from 'three';
@@ -373,7 +373,7 @@ export function buildLandscape(t: THREE.Group, w: number, h: number, exits: read
     slab(t, turn ? 0.5 : len!, 0.5, turn ? len! : 0.5, tint(snow ? 'silver' : i % 2 ? 'forest' : 'green', hz(x!, z!) + 0.08, snow), x!, 0, z!);
   });
 
-  // ---- THE FAIRGROUND (the future carnival), small: trodden ground, striped tents, poles with bunting.
+  // ---- THE FAIRGROUND (the future carnival), small: trodden ground, striped tents.
   {
     const q = rects[0]!;
     const f = hz(q.x0, (q.z0 + q.z1) / 2);
@@ -387,34 +387,10 @@ export function buildLandscape(t: THREE.Group, w: number, h: number, exits: read
       prism(t, 1.25 * s, 1.25 * s, 1.0 * s, 6, tint('cream', f, snow), x, 0, z);
       cone(t, 1.55 * s, 1.2 * s, 6, a, x, 1.0 * s, z, i);
     });
-    // the big top in the middle with a flag
+    // the big top in the middle
     const bx = (q.x0 + q.x1) / 2 + 0.5;
     const bz = (q.z0 + q.z1) / 2;
     prism(t, 2.6, 2.6, 1.8, 8, tint('cream', f, snow), bx, 0, bz);
     cone(t, 3.1, 2.4, 8, tint('crimson', f, snow), bx, 1.8, bz);
-    slab(t, 0.08, 1.3, 0.08, tint('walnut', f, snow), bx, 4.2, bz);
-    const flag = new THREE.BufferGeometry();
-    flag.setAttribute('position', new THREE.Float32BufferAttribute([bx, 5.2, bz, bx + 0.9, 5.0, bz, bx, 4.8, bz], 3));
-    flag.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
-    t.add(new THREE.Mesh(flag, tint('gold', f, snow)));
-    // bunting between four poles
-    const poles: Pt[] = [{ x: q.x0 + 1, z: q.z0 + 1 }, { x: q.x1 - 1, z: q.z0 + 1 }, { x: q.x1 - 1, z: q.z1 - 1 }, { x: q.x0 + 1, z: q.z1 - 1 }];
-    const flags = ['red', 'gold', 'sky', 'lime'] as const;
-    poles.forEach((a, i) => {
-      slab(t, 0.1, 1.9, 0.1, tint('walnut', f, snow), a.x, 0, a.z);
-      const b = poles[(i + 1) % 4]!;
-      for (let n = 1; n <= 6; n++) {
-        const tt = n / 7;
-        const x = a.x + (b.x - a.x) * tt;
-        const z = a.z + (b.z - a.z) * tt;
-        const sag = 1.75 - Math.sin(tt * Math.PI) * 0.25;
-        const tri = new THREE.BufferGeometry();
-        const dx = (b.x - a.x) / 7 / 2.4;
-        const dz = (b.z - a.z) / 7 / 2.4;
-        tri.setAttribute('position', new THREE.Float32BufferAttribute([x - dx, sag, z - dz, x + dx, sag, z + dz, x, sag - 0.4, z], 3));
-        tri.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
-        t.add(new THREE.Mesh(tri, tint(snow ? 'white' : flags[(n + i) % 4]!, f, snow)));
-      }
-    });
   }
 }

@@ -26,8 +26,6 @@ export interface SquareFestival {
   bulbs: readonly PaletteName[];
   /** The glass of the hanging lanterns. */
   lantern: PaletteName;
-  /** TM2: the ring-road lamp-post banners while this festival is on (cloths in turn, the band on top; plain, no marks); absent = the plain banners. */
-  banner?: { cloth: readonly PaletteName[]; band: PaletteName };
   /** Falling snow + snow caps. */
   snow: boolean;
   /** A dressed pine in a flower bed (null = none). */
@@ -78,8 +76,7 @@ export function festivalOfVisit(f: SquareFestival | null, stall: { open: boolean
   if (!over?.stall) return f;
   // JANUARY: the town keeps its winter look and the old booth stands in it.
   if (f) return { ...f, stall: over.stall, line: over.stall.leftLine, leftover: true };
-  const { banner: _gone, ...rest } = over;
-  return { ...rest, snow: false, tree: null, line: over.stall.leftLine, stallOnly: true, leftover: true };
+  return { ...over, snow: false, tree: null, line: over.stall.leftLine, stallOnly: true, leftover: true };
 }
 
 /** A real festival (news for the crier, the herald and the Today board)? A calm season such as January only dresses the town. */
