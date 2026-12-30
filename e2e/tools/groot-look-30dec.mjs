@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 const [port, out, sides = '4'] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
-const browser = await chromium.launch({ args: ['--use-angle=d3d11', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const page = await (await browser.newContext({ viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 })).newPage();
 page.on('pageerror', (e) => console.log('ERR', String(e).slice(0, 200)));
 await page.routeWebSocket(/.*/, () => {});
@@ -14,7 +14,7 @@ await page.addInitScript(() => {
 const round = async (name) => {
   for (let i = 0; i < Number(sides); i++) {
     if (i) { await page.keyboard.down('c'); await page.waitForTimeout(900); await page.keyboard.up('c'); await page.waitForTimeout(900); }
-    await page.screenshot({ path: `${out}/${name}-${i}.png` });
+    await page.screenshot({ path: `${out}/${name}-${i}.png`, timeout: 120000 });
   }
 };
 try {
@@ -23,9 +23,11 @@ try {
   await page.getByText('Open my tavern', { exact: true }).click();
   await page.waitForFunction(() => window.__ph3d?.view.room.kind === 'shop', null, { timeout: 90000 });
   await page.waitForTimeout(6000);
-  await round('tavern');
+  if (!process.env.CELLAR) await round('tavern');
   await page.evaluate(() => window.__ph3d.places.walkToDoor('tavern_to_cellar'));
   await page.waitForFunction(() => window.__ph3d.view.room.kind === 'cellar', null, { timeout: 30000 });
   await page.waitForTimeout(5000);
+  await page.screenshot({ path: `${out}/cellar-in.png`, timeout: 120000 });
+  for (const [x, y] of [[225, 300], [225, 330]]) { await page.touchscreen.tap(x, y); await page.waitForTimeout(3500); }
   await round('cellar');
 } finally { await browser.close(); }

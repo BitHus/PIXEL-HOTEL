@@ -30,7 +30,7 @@ describe('createNewPlayer (brief section 9)', () => {
     const shop = s.rooms.find((r) => r.id === s.player.shopRoomId);
     expect(hotel).toMatchObject({ kind: 'hotel', level: 1, w: 576, h: 384, ownerId: s.player.id });
     expect(shop).toMatchObject({ kind: 'shop', level: 1, w: 800, h: 704, ownerId: s.player.id, annexAbove: true });
-    expect(s.rooms).toHaveLength(4); // hotel, tavern, farm, lakeside (the kitchen is a walled area of the tavern)
+    expect(s.rooms).toHaveLength(5); // hotel, tavern, farm, lakeside, cellar (SAVE 92) (the kitchen is a walled area of the tavern)
     // Step 9f: a level 1 lakeside (576x384) with 8 whole trees.
     expect(s.rooms.find((r) => r.id === s.player.lakesideRoomId)).toMatchObject({ kind: 'lakeside', level: 1, w: 576, h: 384 });
     expect(s.lakeside.trees).toEqual(Array.from({ length: 8 }, () => ({ hits: 0, felledAt: null })));
@@ -75,6 +75,7 @@ describe('createNewPlayer (brief section 9)', () => {
   it('writes the start gems and materials to the ledger', () => {
     expect(s.ledger).toEqual([
       { id: 1, at: 1234, playerId: s.player.id, reason: 'start', goldDelta: 0, gemsDelta: 100, materials: { wood: 4, cloth: 2 }, clothing: { [START_LOOK.top]: 1, [START_LOOK.bottoms]: 1 } },
+      { id: 2, at: 1234, playerId: s.player.id, reason: 'start', goldDelta: 0, furnitureUids: [14], note: 'your cellar' },
     ]);
   });
 });

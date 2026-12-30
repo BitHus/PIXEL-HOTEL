@@ -33,18 +33,19 @@ describe('staged discovery: the data', () => {
 });
 
 describe('staged discovery: a NEW player', () => {
-  it('starts staged with nothing but the always-open places (tavern, square, hotel, online)', () => {
+  it('starts staged with nothing but the always-open places (tavern, square, hotel, online) and the cellar (SAVE 92, owner 30 Dec)', () => {
     const s = fresh();
     expect(s.player.staged).toBe(true);
-    expect(unlocked(s)).toEqual([]);
+    expect(unlocked(s)).toEqual(['cellar']);
+    expect(stageCardsDue(true, unlocked(s), [], [], stageView(s).used ?? [])).toEqual([]); // no New card for it
     for (const id of ALWAYS_OPEN) expect(isUnlocked(unlocked(s), id)).toBe(true);
     expect(isUnlocked(unlocked(s), 'crypt')).toBe(false);
   });
   it('things arrive one at a time as renown grows (serving guests), in ladder order', () => {
     const s = fresh();
-    let before: string[] = ['skills'];
+    let before: string[] = ['cellar', 'skills'];
     for (const step of STAGE_LADDER) {
-      if (step.id === 'skills') continue;
+      if (step.id === 'skills' || step.id === 'cellar') continue;
       const at = withRenown(s, step.renown, 30);
       const now = unlocked(at);
       expect(now.filter((id) => !before.includes(id))).toEqual([step.id]);
@@ -54,7 +55,7 @@ describe('staged discovery: a NEW player', () => {
     expect(before).toEqual([...STAGE_IDS]);
   });
   it('opens skills with the first point, without serving anyone', () => {
-    expect(unlocked(withRenown(fresh(), 0, 2))).toEqual(['skills']);
+    expect(unlocked(withRenown(fresh(), 0, 2))).toEqual(['cellar', 'skills']);
     expect(stageStep('skills').how).toContain('hearth');
   });
   it('spaces the first shift and the second hour around existing activities', () => {
@@ -86,8 +87,8 @@ describe('staged discovery: a NEW player', () => {
     const rare = MATERIAL_TYPES.find(m => m.group === 'block' && m.rank === 'rare')!;
     const p = { ...s.player, mineDeepest: 2, splicesFound: ['pair'], seen: { [rare.id]: { count: 1, firstSeenAt: 1 } } };
     const v = stageView({ ...s, player: p });
-    expect(v.open).toEqual(['worlds', 'workshop', 'book']);
-    expect(v.used).toEqual([]);
+    expect(v.open).toEqual(['worlds', 'workshop', 'book', 'cellar']);
+    expect(v.used).toEqual(['cellar']);
   });
   it('a level gate waits for the level (the mine at level 3), never for days', () => {
     const s = withRenown(fresh(), 5000, 1);
@@ -97,12 +98,11 @@ describe('staged discovery: a NEW player', () => {
   });
   it('a thing already used is open at once (a first walk-in counts), out of ladder order', () => {
     const s = fresh();
-    expect(unlocked({ ...s, realm: { ...s.realm, spawn: { x: 1, y: 2, z: 3 } } })).toEqual(['land']);
-    expect(unlocked({ ...s, player: { ...s.player, mineVisits: 1 } })).toEqual(['mine']);
-    expect(unlocked({ ...s, player: { ...s.player, biggest: { trout: 30 } } })).toEqual(['lake']);
-    expect(unlocked({ ...s, player: { ...s.player, seen: { 'enemy:slime': { count: 1, firstSeenAt: 0 } } } })).toEqual(['crypt']);
-    expect(unlocked({ ...s, player: { ...s.player, cellarRoomId: 9 } })).toEqual(['cellar']);
-    expect(unlocked({ ...s, player: { ...s.player, seen: { ...s.player.seen, trophy_fish: { count: 1, firstSeenAt: 0 } } } })).toEqual(['trophies']);
+    expect(unlocked({ ...s, realm: { ...s.realm, spawn: { x: 1, y: 2, z: 3 } } })).toEqual(['land', 'cellar']);
+    expect(unlocked({ ...s, player: { ...s.player, mineVisits: 1 } })).toEqual(['mine', 'cellar']);
+    expect(unlocked({ ...s, player: { ...s.player, biggest: { trout: 30 } } })).toEqual(['lake', 'cellar']);
+    expect(unlocked({ ...s, player: { ...s.player, seen: { 'enemy:slime': { count: 1, firstSeenAt: 0 } } } })).toEqual(['crypt', 'cellar']);
+    expect(unlocked({ ...s, player: { ...s.player, seen: { ...s.player.seen, trophy_fish: { count: 1, firstSeenAt: 0 } } } })).toEqual(['cellar', 'trophies']);
   });
   it('renown and level only grow, so nothing once open ever closes (property)', () => {
     fc.assert(
@@ -150,9 +150,9 @@ describe('staged discovery: a NEW player', () => {
   it('the client view and the page switch (?stage=0 / ?stage=1)', () => {
     const v = stageView(fresh(), true);
     expect(v.staged).toBe(true);
-    expect(v.open).toEqual([]);
+    expect(v.open).toEqual(['cellar']);
     expect(v.next?.id).toBe('land');
-    expect(v.used).toEqual([]);
+    expect(v.used).toEqual(['cellar']);
     expect(stagingOnOf('0', true)).toBe(false);
     expect(stagingOnOf('1', false)).toBe(true);
     expect(stagingOnOf(null, true)).toBe(true);
@@ -232,26 +232,26 @@ describe('staged discovery: the tailor gate on a stall BUY (EI-R2)', () => {
 describe('BIG-ALL-0 the six pillars first (owner 18 Dec)', () => {
   it('opens one pillar per ordinary serving, keeping level 3 for the mine', () => {
     const start = fresh();
-    expect(unlocked(withRenown(start, 0, 3))).toEqual(['skills']);
-    expect(unlocked(withRenown(start, RENOWN_BASE, 1))).toEqual(['land']);
-    expect(unlocked(withRenown(start, 2 * RENOWN_BASE, 1))).toEqual(['land', 'lake']);
-    expect(unlocked(withRenown(start, 3 * RENOWN_BASE, 1))).toEqual(['land', 'lake', 'crypt']);
+    expect(unlocked(withRenown(start, 0, 3))).toEqual(['cellar', 'skills']);
+    expect(unlocked(withRenown(start, RENOWN_BASE, 1))).toEqual(['land', 'cellar']);
+    expect(unlocked(withRenown(start, 2 * RENOWN_BASE, 1))).toEqual(['land', 'lake', 'cellar']);
+    expect(unlocked(withRenown(start, 3 * RENOWN_BASE, 1))).toEqual(['land', 'lake', 'crypt', 'cellar']);
     expect(stageStep('mine').level).toBe(MINE_UNLOCK_LEVEL);
     expect(stageView(withRenown(start, 4 * RENOWN_BASE, 2)).next).toEqual({id:'mine', renownLeft:0, level:3});
     for (const renown of [4 * RENOWN_BASE, 84, 89]) {
       const { open } = stageView(withRenown(start, renown, 3));
-      expect(open).toEqual([...PILLAR_STAGES, 'skills']);
-      expect(stageCardsDue(true, open, ['lake', 'skills'], ['land'])).toEqual(['crypt', 'mine']);
+      expect(open).toEqual([...PILLAR_STAGES, 'cellar', 'skills']);
+      expect(stageCardsDue(true, open, ['lake', 'skills'], ['land'], ['cellar'])).toEqual(['crypt', 'mine']);
     }
   });
-  it('the four pillar places (land, lake, crypt, mine) are the first four ladder steps; every side feature comes after them', () => {
+  it('the four pillar places (land, lake, crypt, mine) are the first four ladder steps; every side feature comes after them (the cellar and the skills have no renown step)', () => {
     expect(STAGE_LADDER.slice(0, PILLAR_STAGES.length).map((s) => s.id)).toEqual([...PILLAR_STAGES]);
     const lastPillar = Math.max(...PILLAR_STAGES.map((id) => stageStep(id).renown));
-    for (const s of STAGE_LADDER.slice(PILLAR_STAGES.length).filter(s => s.id !== 'skills')) expect(s.renown, s.id).toBeGreaterThan(lastPillar);
+    for (const s of STAGE_LADDER.slice(PILLAR_STAGES.length).filter(s => s.id !== 'skills' && s.id !== 'cellar')) expect(s.renown, s.id).toBeGreaterThan(lastPillar);
   });
   it('a new player at the last pillar\'s renown (level 3) has the pillars open and only the level reward', () => {
     const at = withRenown(fresh(), stageStep('mine').renown, 3);
-    expect(unlocked(at)).toEqual([...PILLAR_STAGES, 'skills']);
+    expect(unlocked(at)).toEqual([...PILLAR_STAGES, 'cellar', 'skills']);
   });
   it('side features wait: a new save has no quests, photo, tailor (wardrobe), board, claw, carnival or trophies; an older save has them', () => {
     const open = unlocked(fresh());
@@ -278,7 +278,7 @@ describe('OWN WORLDS: the wild worlds step', () => {
     expect(stallGoodOpen(s, 'blocks', 'world_lock')).toBe(false);
     expect(stallGoodOpen(withRenown(s, stageStep('worlds').renown), 'blocks', 'world_lock')).toBe(true);
     const sought: GameState = { ...s, worlds: { ...s.worlds, sought: 1 } };
-    expect(unlocked(sought)).toEqual(['worlds']);
+    expect(unlocked(sought)).toEqual(['worlds', 'cellar']);
     expect(stallGoodOpen(sought, 'blocks', 'world_lock')).toBe(true);
     expect(stallGoodOpen(s, 'blocks', 'dirt')).toBe(true);
   });

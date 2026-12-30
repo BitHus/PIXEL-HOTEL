@@ -182,7 +182,8 @@ describe('migration 55 -> 56 and the choice', () => {
     expect(room.apartOffer).toBe(true);
     expect(room.backRooms).toBeUndefined();
     expect(roomApart(room)).toBeNull();
-    expect(r.state.items).toEqual(old.items);
+    // SAVE 92 also gives the cellar with one cask; what the player had is the same list.
+    expect(r.state.items.filter((i) => i.roomId !== r.state.player.cellarRoomId)).toEqual(old.items);
     expect(layoutOfferRoom(r.state)?.id).toBe(room.id);
     // a new game never waits for the choice
     expect(layoutOfferRoom(createNewPlayer(undefined, 0))).toBeNull();

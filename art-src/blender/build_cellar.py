@@ -1,7 +1,7 @@
 # THE BIG CELLAR (30 Dec, planV 4) after the owner's approved drawing (Bladen/groter-kelder.png): the whole vault, 16 x 12 cells.
 # Round-edged hewn stones and old timber are modelled in full, lit softly (a warm lantern, a cool window, a dim even light) and BAKED with their
 # shade and bounce light into one picture on a very light copy. The game draws that copy unlit: one draw call, the light is free on a phone.
-#   blender -b --python art-src/blender/build_cellar.py -- <out folder> [picture size] [samples]
+#   blender -b -t 2 --python art-src/blender/build_cellar.py -- <out folder> [picture size] [samples]   (idle priority: a bake on all cores makes the PC stutter; trial = 512 16)
 # Game axes: x right, y up, z into the room; in here (x, -z, y). 1 unit = 1 cell.
 # Parts in the file (client room/shell/bigVault.ts): floor, north, west, east, south, stair, pillar0, pillar1, beam, and worn (what the player mends).
 import bpy, bmesh, sys, os, random
@@ -75,7 +75,7 @@ MAT.update(iron=flat('iron', '#3b3f49'), glass=flat('glass', '#ffd9a0', 6), sky=
 
 # ---------- the full model
 HIGH = {}
-STATE = ['']   # '' = always there, '-' = only when mended, '!' = only while run down
+STATE = ['']   # '' = always there, '-' = only when mended, '!' = only while run down, '=' = the stair, pillars and beam (they go see-through in the game)
 def bucket(mat):
     mat += STATE[0]
     if mat not in HIGH: bm = bmesh.new(); bm.loops.layers.float_color.new('tone'); HIGH[mat] = bm
@@ -168,6 +168,7 @@ for i, (cx, half) in enumerate(ARCHES):
         t0, t1 = pi * k / N + .012, pi * (k + 1) / N - .012; e = .025 if k == N // 2 else 0
         q = [pt(t0, 0), pt(t1, 0), pt(t1, RING + e), pt(t0, RING + e)]
         solid('stone', [(x, y, -DEEP) for x, y in q] + [(x, y, .065 + e) for x, y in q], tone(PALE), .024)
+STATE[0] = '='
 # The stair along the left wall: worn treads with a nose, coursed cheeks, the dark arch into the house over its landing, a timber rail.
 run = (STAIR_L - LAND_Z) / STEPS; up = LAND_H / STEPS
 for k in range(STEPS):
@@ -221,6 +222,7 @@ def pillar():
 BEAM0, BEAM1 = 2.98, 3.4
 for px, pz in PILLARS: pillar()
 for n in range(3): box('woodx', 3.3 + n * 4.23, min(W - .02, 3.3 + n * 4.23 + 4.22), BEAM0, BEAM1, pz - .21, pz + .21, tone(OAK), .03, .004)
+STATE[0] = ''
 # The oak plate on the walls, the corner posts, straps; the low front edge.
 for n in range(4): box('woodx', n * 4.05 - .1, n * 4.05 + 3.94 if n < 3 else W + .1, H, H + .26, -.3, .16, tone(OAK), .03, .003)
 for n in range(4): 
@@ -285,9 +287,13 @@ for i in range(80):                                            # moss on the foo
 for i in range(26):
     z = rnd.uniform(3.2, 5.6); y = abs(rnd.gauss(0, .1)); s = rnd.uniform(.03, .07)
     if y + s < rail(z) - .1: box('moss', STAIR_W - .01, STAIR_W + .03, y, y + s, z, z + s * 1.4, (1,) * 3, .01)
+# The drawing's strip along the right wall: a flush pale kerb (a room has one floor height, so no step).
+z = 0
+while z < D - .02:
+    d = min(rnd.uniform(.6, .95), D - z); box('stone', 13.02, 13.24, -.1, .008, z + .008, z + d - .008, tone(PALE), .015, .002); z += d
 highs = []
 for k, bm in HIGH.items():
-    me = bpy.data.meshes.new(k); bm.to_mesh(me); bm.free(); o = bpy.data.objects.new(k, me); me.materials.append(MAT[k.rstrip('-!')]); bpy.context.collection.objects.link(o); highs.append(o)
+    me = bpy.data.meshes.new(k); bm.to_mesh(me); bm.free(); o = bpy.data.objects.new(k, me); me.materials.append(MAT[k.rstrip('-!=')]); bpy.context.collection.objects.link(o); highs.append(o)
 print('FULL', sum(len(p.vertices) - 2 for o in highs for p in o.data.polygons), 'triangles')
 
 # ---------- the light copy (what the game draws)
@@ -396,7 +402,7 @@ bpy.ops.uv.smart_project(angle_limit=1.1, island_margin=.0025, area_weight=0, ma
 # ---------- light: a warm lantern, the cool window, a dim soft sky over the open top
 sc = bpy.context.scene; sc.render.engine = 'CYCLES'
 try:
-    pr = bpy.context.preferences.addons['cycles'].preferences; pr.compute_device_type = 'OPTIX'; pr.get_devices(); [setattr(d, 'use', True) for d in pr.devices]; sc.cycles.device = 'GPU'
+    pr = bpy.context.preferences.addons['cycles'].preferences; pr.compute_device_type = 'OPTIX'; pr.get_devices(); [setattr(d, 'use', d.type != 'CPU') for d in pr.devices]; print('ON', [(d.name, d.type) for d in pr.devices if d.use]); sc.cycles.device = 'GPU'
 except Exception as e: print('CPU', e)
 sc.world = bpy.data.worlds.new('w'); sc.world.use_nodes = True; bg = sc.world.node_tree.nodes['Background']; bg.inputs[0].default_value = (.72, .8, 1, 1); bg.inputs[1].default_value = .5
 def light(kind, at, power, colour, **kw):
@@ -421,7 +427,7 @@ states = None
 for o in highs: o.hide_render = o.name.endswith('-')
 lo.hide_render = True
 if 'dry' in A: sys.exit()
-look(-.42, .62, 'full-drawing.png')
+if not os.path.exists(os.path.join(OUT, 'full-drawing.png')): look(-.42, .62, 'full-drawing.png')
 if 'look' in A: sys.exit()
 # ---------- the bake
 lo.hide_render = False
@@ -433,12 +439,21 @@ layer = np.array([0] * len(me.polygons)); me.attributes['part'].data.foreach_get
 im = bpy.data.images.new('corner', PX, PX, float_buffer=True); im.colorspace_settings.name = 'Non-Color'; n = nt.nodes.new('ShaderNodeTexImage'); n.image = im; nt.nodes.active = n
 bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in highs]; lo.select_set(True); bpy.context.view_layer.objects.active = lo
 sc.cycles.samples = SAMPLES; b = sc.render.bake; b.use_pass_direct = b.use_pass_indirect = b.use_pass_color = b.use_pass_diffuse = b.use_pass_emit = True; b.use_pass_glossy = b.use_pass_transmission = False
-def bake(run_down):
+def bake(name, run_down, bare=False):
+    # Each pass is kept, so a bake that was stopped goes on where it was.
+    keep = os.path.join(OUT, name + '.npz'); uvs = np.empty(len(me.loops) * 2, 'f'); me.uv_layers.active.data.foreach_get('uv', uvs)
+    if os.path.exists(keep):
+        d = np.load(keep)
+        if d['uv'].shape == uvs.shape and np.allclose(d['uv'], uvs, atol=1e-4): return d['a']
     states(run_down)
+    for o in highs: o.hide_render = o.hide_render or (bare and o.name.endswith('='))
     bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in highs if not o.hide_render]; lo.select_set(True); bpy.context.view_layer.objects.active = lo
     bpy.ops.object.bake(type='COMBINED', use_selected_to_active=True, cage_extrusion=.045, max_ray_distance=.2, margin=8, use_clear=True)
-    a = np.empty(PX * PX * 4, 'f'); im.pixels.foreach_get(a); return np.clip(a.reshape(PX, PX, 4)[..., :3], 0, None)
-clean = bake(False); worn = bake(True)
+    q = im.size[0]; a = np.empty(q * q * 4, 'f'); im.pixels.foreach_get(a); a = np.clip(a.reshape(q, q, 4)[..., :3], 0, None); np.savez(keep, a=a, uv=uvs); print('BAKED', name, flush=True); return a
+clean = bake('clean', False); sc.cycles.samples = SAMPLES // 2; worn = bake('worn', True)
+# Floor and wall under the stair and the pillars got no light at all: black when the stair goes see-through. There the room without them counts.
+sc.cycles.samples = SAMPLES // 3; HALF = PX // 2; im = bpy.data.images.new('half', HALF, HALF, float_buffer=True); im.colorspace_settings.name = 'Non-Color'; n.image = im   # rarely seen: half as sharp
+bare = bake('bare', False, True).repeat(2, 0).repeat(2, 1); clean = np.where(clean.max(2, keepdims=True) < .012, bare, clean)
 # where the picture belongs to the run-down part (its triangles, with a rim)
 mask = np.zeros((PX, PX), bool); uv = me.uv_layers.active.data
 for p in me.polygons:
@@ -448,6 +463,13 @@ a = np.where(mask[..., None], worn, clean); np.save(os.path.join(OUT, 'light.npy
 a = a / (1 + np.maximum(a - .75, 0) * .8)                       # bright spots roll off softly
 s = np.clip(np.where(a <= .0031308, a * 12.92, 1.055 * np.maximum(a, 1e-9) ** (1 / 2.4) - .055), 0, 1)
 im2 = bpy.data.images.new('pic', PX, PX); im2.pixels.foreach_set(np.dstack([s, np.ones((PX, PX))]).astype('f').ravel()); im2.filepath_raw = os.path.join(OUT, 'cellar.png'); im2.file_format = 'PNG'; im2.save()
+# The stair's back (seen when the camera looks over the lowered left wall): its room side again, turned round, with the same picture.
+bm = bmesh.new(); bm.from_mesh(me); L = bm.faces.layers.int['part']; U = bm.loops.layers.uv.active; bm.faces.ensure_lookup_table()
+for f in [f for f in bm.faces if f[L] == PARTS.index('stair') and all(abs(v.co.x - STAIR_W) < 1e-4 for v in f.verts)]:
+    got = {v: l[U].uv.copy() for v, l in zip(f.verts, f.loops)}; vs = list(f.verts)[::-1]
+    g = bm.faces.new([bm.verts.new((.03, v.co.y, v.co.z)) for v in vs]); g[L] = f[L]
+    for l, v in zip(g.loops, vs): l[U].uv = got[v]
+bm.normal_update(); bm.to_mesh(me); bm.free()
 for o in highs: o.select_set(False)
 me.materials.clear()
 bpy.context.view_layer.objects.active = lo

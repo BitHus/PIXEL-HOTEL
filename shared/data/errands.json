@@ -270,7 +270,7 @@
       "id": "errand_brindle",
       "name": "Mother Brindle",
       "role": "Old alewife",
-      "needs": "cellar",
+      "needs": "book",
       "ask": { "root_ale_aged": 1 },
       "askLine": "I brewed for fifty years. Let me taste one of your cellar ales.",
       "thanks": "Mother Brindle's note: 'Not bad at all, young one. I will come and judge the rest.'",

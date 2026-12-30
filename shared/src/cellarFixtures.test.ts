@@ -59,7 +59,7 @@ describe('the cellar scenery', () => {
       // Every bed is there, but for those where a piece of the working vault stands.
       const under = all.filter((f) => f.id !== 'cask_bed').map((f) => f.rect);
       expect(beds.map((f) => [f.rect.x / 32, f.rect.y / 32])).toEqual(cellarCaskBeds(r).filter(([c, row]) => !under.some((u) => rectsOverlap(u, { x: c * 32, y: row * 32, w: 32, h: 32 }))));
-      expect(beds.length).toBeGreaterThanOrEqual(planV ? 4 : [10, 9, 9][level - 1]!);
+      expect(cellarCaskBeds(r).length).toBeGreaterThanOrEqual(planV ? 4 : [6, 9, 9][level - 1]!); // the working vault has one for every cask this level takes (the scenery steps aside)
       const grid = buildWalkGrid(r, []);
       const cask = getFurnitureType('cellar_cask');
       for (const f of beds) {

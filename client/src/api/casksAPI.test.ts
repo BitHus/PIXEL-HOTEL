@@ -23,12 +23,12 @@ describe('casks through the GameAPI (step K2)', () => {
     await first.enterRoom((await first.getPlayer()).shopRoomId);
     expect(await first.fillCask(70, 0, 'root_ale', 7)).toBe(true);
     expect(await first.fillCask(70, 0, 'root_ale', 1)).toBe(false); // taken
-    expect((await first.getCasks()).find((c) => c.slot === 0)).toMatchObject({ drink: 'root_ale', mugs: 7, tier: 'fresh' });
+    expect((await first.getCasks()).find((c) => c.rackUid === 70 && c.slot === 0)).toMatchObject({ drink: 'root_ale', mugs: 7, tier: 'fresh' });
     // The game is closed for 31 minutes and opened again.
     t += 31 * MIN;
     const second = LocalGameAPI.open(storage, () => t, seededRng(4)).api;
     await second.enterRoom((await second.getPlayer()).shopRoomId);
-    expect((await second.getCasks()).find((c) => c.slot === 0)).toMatchObject({ tier: 'aged' });
+    expect((await second.getCasks()).find((c) => c.rackUid === 70 && c.slot === 0)).toMatchObject({ tier: 'aged' });
     const got = (await second.collectCask(70, 0))!;
     expect(got).toMatchObject({ item: 'root_ale_aged', mugs: 7, tier: 'aged' });
     expect(got.gains.some((g) => g.itemId === 'root_ale_aged' && g.count === 7)).toBe(true);
@@ -61,7 +61,7 @@ describe('casks through the GameAPI (step K2)', () => {
     expect(await tapMugs(second)).toBe(before); // no serving while away
     expect(view.serveQueue).toEqual([]);
     expect(view.tray).toEqual([]);
-    expect((await second.getCasks()).find((c) => c.slot === 0)).toMatchObject({ drink: 'root_ale', mugs: 7, tier: 'fresh' });
+    expect((await second.getCasks()).find((c) => c.rackUid === 70 && c.slot === 0)).toMatchObject({ drink: 'root_ale', mugs: 7, tier: 'fresh' });
     const end = second.snapshot();
     expect(ledgerMaterials(end)).toEqual(end.player.materials);
   });
