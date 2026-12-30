@@ -1,3 +1,7 @@
+- 30 Dec (local). The three-tap games count along (1 of 3), and rings, props and landmarks say what they give or that they are only decoration.
+- 30 Dec (local). The mine: tap a rock or an insect and you take the pickaxe or the net by yourself. The last thing you tap is what happens. Insects are rarer, and one catch is worth more.
+- 30 Dec (local). A geode breaks open when you keep hitting it. A well timed tap still counts double.
+- 30 Dec (local). Knock on the solid cave wall and it tells you it will not break. The purple jagged edge round the mine lakes is gone.
 - 30 Dec (local). PC: nine hotbar slots on keys 1 to 9, and no on-screen jump or dodge button with a mouse. Phone unchanged.
 - 30 Dec (local). Tap an aquarium and choose which of your fish swim in it: tap a fish to put it in, tap it in the tank to take it back. Leave it empty and your best catches swim there by themselves, as before.
 - 30 Dec (local). A heavy fish now looks heavy: in your hands, in the leap, in the tank and on the wall. Rare fish glint, ultra rare ones shimmer, legendary ones shine gold.
