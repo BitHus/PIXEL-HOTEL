@@ -68,7 +68,7 @@ export function swimAt(i: number, n: number, tS: number, box: { hx: number; hy: 
   const az = Math.sin(tS * w * 1.7 + ph * 1.3);
   const ay = Math.sin(tS * w * 0.6 + ph * 2.1);
   // Four or more: each keeps to its own stretch of the tank, or they lie on one heap.
-  const roam = n > 3 ? 0.4 : 1;
+  const roam = n > 3 ? 0.22 : 1;
   const home = n > 3 ? (((i * 3) % n) / (n - 1)) * 2 - 1 : 0;
   const dx = Math.cos(tS * w + ph) * w * box.hx * roam;
   const dz = Math.cos(tS * w * 1.7 + ph * 1.3) * w * 1.7 * box.hz * free;

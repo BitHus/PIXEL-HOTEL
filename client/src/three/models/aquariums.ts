@@ -11,8 +11,9 @@ export interface AquariumSpec {
   glass: { x: number; z: number } | { r: number };
   /** Where a small fish swims: half sizes and the middle's height. A bigger fish keeps further from the glass (swimBox). */
   box: { hx: number; hy: number; hz: number; cy: number };
-  /** The top of the gravel: a high back fin above it, a belly never in it. */
-  floor?: number;
+  /** The top of the sand and the water's skin: every fin stays between them. */
+  floor: number;
+  top: number;
   /** How far before the middle (a tank on the wall). */
   z?: number;
   /** How many fish fit. */
@@ -20,20 +21,30 @@ export interface AquariumSpec {
   /** How long a fish is drawn in it: the lightest and the heaviest there is (shared fishDrawLength). The longest still turns round inside. */
   long: { min: number; max: number };
 }
-/** Every furniture type that shows your fish. */
+/** Every furniture type that shows your fish. 30 Dec, evening (owner: too small, a post hides them): the tanks use their whole cell and have no posts, so
+ *  the fish are drawn 1.4 to 1.7 times as long as in the first ones. */
 export const AQUARIUMS: Readonly<Record<string, AquariumSpec>> = {
-  fish_tank: { glass: { x: 0.397, z: 0.25 }, box: { hx: 0.25, hy: 0.09, hz: 0.09, cy: 0.46 }, fish: 3, long: { min: 0.17, max: 0.45 } },
-  fish_bowl: { glass: { r: 0.235 }, box: { hx: 0.1, hy: 0.045, hz: 0.06, cy: 0.755 }, fish: 1, long: { min: 0.15, max: 0.38 } },
-  column_tank: { glass: { r: 0.245 }, box: { hx: 0.1, hy: 0.36, hz: 0.06, cy: 0.98 }, fish: 3, long: { min: 0.16, max: 0.4 } },
-  porthole_tank: { glass: { x: 0.34, z: 0.13 }, box: { hx: 0.2, hy: 0.08, hz: 0.02, cy: 0.805 }, z: 0.168, fish: 2, long: { min: 0.13, max: 0.24 } },
-  long_tank: { glass: { x: 0.885, z: 0.255 }, box: { hx: 0.72, hy: 0.045, hz: 0.09, cy: 0.585 }, floor: 0.47, fish: 5, long: { min: 0.18, max: 0.47 } },
+  fish_tank: { glass: { x: 0.432, z: 0.419 }, box: { hx: 0.27, hy: 0.15, hz: 0.12, cy: 0.49 }, floor: 0.225, top: 0.725, fish: 3, long: { min: 0.28, max: 0.64 } },
+  fish_bowl: { glass: { r: 0.345 }, box: { hx: 0.14, hy: 0.05, hz: 0.08, cy: 0.645 }, floor: 0.44, top: 0.845, fish: 1, long: { min: 0.25, max: 0.58 } },
+  column_tank: { glass: { r: 0.34 }, box: { hx: 0.14, hy: 0.4, hz: 0.08, cy: 0.95 }, floor: 0.38, top: 1.46, fish: 3, long: { min: 0.26, max: 0.6 } },
+  porthole_tank: { glass: { x: 0.41, z: 0.2 }, box: { hx: 0.2, hy: 0.07, hz: 0.02, cy: 0.79 }, floor: 0.56, top: 1.075, z: 0.24, fish: 2, long: { min: 0.21, max: 0.365 } },
+  long_tank: { glass: { x: 0.914, z: 0.421 }, box: { hx: 0.74, hy: 0.12, hz: 0.14, cy: 0.67 }, floor: 0.37, top: 0.915, fish: 5, long: { min: 0.29, max: 0.64 } },
 };
-/** The water a fish of this length may use: it can turn round anywhere in it and never touches the glass. */
-export function swimBox({ glass, box, floor = 0 }: AquariumSpec, long: number): AquariumSpec['box'] {
+/** How far a fish reaches above and below its middle, as a part of its length. */
+export interface FishTall { up: number; down: number }
+const LEVEL: FishTall = { up: 0.2, down: 0.2 };
+/** The length a fish is drawn at: a very high one (an angelfish) is a little smaller as a whole when the water is too shallow for its fins. */
+export const fishFits = ({ floor, top }: AquariumSpec, long: number, { up, down }: FishTall): number => Math.min(long, (top - floor - 0.03) / (up + down));
+/** The water a fish of this length may use: it can turn round anywhere in it and never touches the glass, the sand or the water's skin. */
+export function swimBox({ glass, box, floor, top }: AquariumSpec, long: number, { up, down }: FishTall = LEVEL): AquariumSpec['box'] {
   const reach = long / 2 + 0.006;
   const room = 'r' in glass ? { x: (glass.r - reach) * 0.86, z: (glass.r - reach) * 0.5 } : { x: glass.x - reach, z: glass.z - reach };
   const small = (own: number, free: number): number => Math.max(0.004, Math.min(own, free));
-  return { ...box, cy: Math.max(box.cy, floor + long * 0.19 + box.hy), hx: small(box.hx, room.x), hz: small(box.hz, room.z) };
+  const [lo, hi] = [floor + down * long + 0.01, top - up * long - 0.01];
+  const hy = small(box.hy, (hi - lo) / 2);
+  const hx = small(box.hx, room.x);
+  // Shallower than it is wide, so a big fish still shows its flank most of the time.
+  return { hx, hy, hz: small(Math.min(box.hz, Math.max(0.02, hx * 0.6)), room.z), cy: Math.max(lo + hy, Math.min(hi - hy, box.cy)) };
 }
 export const AQUARIUM_IDS: readonly string[] = Object.keys(AQUARIUMS);
 
