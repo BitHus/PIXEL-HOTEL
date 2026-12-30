@@ -177,17 +177,6 @@ def honey_root(L):
     L.line([(6.6, 9), (8.6, 9.6)], 'clay'); L.line([(9.6, 12), (11.6, 11.6)], 'clay'); L.line([(7, 14.4), (8.6, 14.8)], 'clay')
 
 
-def shroom(L, cap, spots):
-    L.taper([(10, 10, 2.6), (10, 16.6, 3.1)], ('white', 'cream', 'cream', 'sand'))
-    L.ball(10, 9.8, 8.9, 2.6, ('sand', 'tan'))
-    L.ball(10, 9.6, 8.9, 8.2, cap, only=lambda u, v: v < 9.8 + abs(u - 10) * .1)
-    for x, y, r in spots: L.dot(x, y, 'white' if cap[0] != 'tan' else 'sand', r)
-
-
-def brown_cap(L): shroom(L, ('tan', 'oak', 'oak', 'walnut'), ())
-def glowcap(L): shroom(L, ('orchid', 'orchid', 'plum', 'plum'), ((8.4, 2.6, 1), (4, 6.4, 1), (10, 6.6, 1), (14, 4.4, 1), (15.4, 8, .5)))
-
-
 def ear(L, x0, y0, x1, y1, w, awn=None):
     """An ear of corn: a plump spike with the grains cut in as chevrons."""
     ax, ay = x1 - x0, y1 - y0; l = math.hypot(ax, ay); ax, ay = ax / l, ay / l
@@ -252,8 +241,9 @@ SEEDS = {
     'turnip_seed': (turnip, 'orchid', 'plum'), 'potato_seed': (potato, 'oak', 'walnut'), 'carrot_seed': (carrot, 'orange', 'rust'),
     'beet_seed': (beet, 'red', 'crimson'), 'onion_seed': (onion, 'clay', 'rust'), 'leek_seed': (leek, 'green', 'forest'),
     'pepper_seed': (pepper, 'red', 'crimson'), 'berry_seed': (berry, 'magenta', 'crimson'), 'pumpkin_seed': (pumpkin, 'orange', 'rust'),
-    'sunmelon_seed': (sunmelon, 'lime', 'green'), 'honey_root_seed': (honey_root, 'gold', 'clay'), 'brown_cap_seed': (brown_cap, 'oak', 'walnut'),
-    'glowcap_spore': (glowcap, 'cyan', 'sky'), 'barley_seed': (barley, 'gold', 'clay'), 'cabbage_seed': (cabbage, 'lime', 'green'),
+    # brown_cap_seed and glowcap_spore have separate hand-finished PNGs at both sizes.
+    'sunmelon_seed': (sunmelon, 'lime', 'green'), 'honey_root_seed': (honey_root, 'gold', 'clay'),
+    'barley_seed': (barley, 'gold', 'clay'), 'cabbage_seed': (cabbage, 'lime', 'green'),
     'parsnip_seed': (parsnip, 'green', 'forest'), 'butter_squash_seed': (butter_squash, 'butter', 'gold'), 'hedge_plum_seed': (hedge_plum, 'orchid', 'plum'),
     'emberroot_seed': (emberroot, 'red', 'crimson'), 'wheat_seed': (wheat, 'butter', 'gold'),
 }

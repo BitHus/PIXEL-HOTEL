@@ -4,6 +4,7 @@
 set -euo pipefail
 U="${1:?usage: set-password.sh <username>}"
 cd /opt/pocketbarrel/current
-set -a; . /etc/pocketbarrel.env; set +a
+test -r /etc/pocketbarrel.env
+set -a; . <(tr -d '\r' < /etc/pocketbarrel.env); set +a
 read -r -s -p "New password for $U: " P; echo
 printf '%s\n' "$P" | node --import tsx server/src/adminCli.ts set-password "$U"

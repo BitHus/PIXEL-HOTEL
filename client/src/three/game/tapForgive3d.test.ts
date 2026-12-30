@@ -1,5 +1,5 @@
 // 3D tap forgiveness (gap 3): the pure choosing (tapForgivePick.ts) and the module on a real orthographic camera with box models.
-import { GUIDE_TAP_PRIORITY, INTERACT_PRIORITY, createNewPlayer, doorZoneRect, getFurnitureType, tapOptions, type FurnitureItem, type Guest, type TavernView } from '@pixel-hotel/shared';
+import { GUIDE_TAP_PRIORITY, INTERACT_PRIORITY, createNewPlayer, doorZoneRect, getFurnitureType, innDoorSpots, tapOptions, type FurnitureItem, type Guest, type TavernView } from '@pixel-hotel/shared';
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import { U } from '../kit.ts';
@@ -144,7 +144,7 @@ function scene(items: FurnitureItem[], tv: TavernView | null = null, portrait = 
       const uid = hit?.object.parent?.userData.uid as number | undefined;
       return uid === undefined ? null : (items.find((i) => i.uid === uid) ?? null);
     },
-    pickDoor: () => null,
+    pickDoor: (): string | null => null,
   };
   const f = setupTapForgive3d({ ...(station ? { station } : {}), view: view as never, rayAt, toScreen, tavern: () => tv, touch: () => true, bigTaps: () => portrait, now: () => 0 });
   return { f, view, rayAt, toScreen };
@@ -152,6 +152,24 @@ function scene(items: FurnitureItem[], tv: TavernView | null = null, portrait = 
 const item = (uid: number, typeId: string, x: number, y: number): FurnitureItem => ({ uid, typeId, roomId: 1, x, y, facing: 'down', onItemUid: null }) as FurnitureItem;
 
 describe('setupTapForgive3d', () => {
+  it('keeps the cellar door inside the brewing barrel touch box usable', () => {
+    const s = scene([item(1, 'brewing_barrel', 0, 0)]);
+    const edge = { x: W / 2 + U / 2 + 2, y: H / 2 };
+    expect(s.view.pick(s.rayAt(edge))).toBeNull();
+    expect(forgivePick(edge, s.f.candidates(), s.f.options())?.hit).toBe(true);
+    s.view.pickDoor = () => 'tavern_to_cellar';
+    expect(s.f.aim(edge)).toEqual(edge);
+    expect(s.f.choose({ x: W / 2, y: H / 2 })).toBe('exact');
+  });
+  it('keeps the cellar threshold usable with the wall cut away', () => {
+    const { spot } = innDoorSpots(shop).find(d => d.id === 'tavern_to_cellar')!;
+    const s = scene([item(1, 'brewing_barrel', 0, 0)]);
+    const edge = { x: W / 2 + U / 2 + 2, y: H / 2 };
+    s.view.groundPoint = () => ({ x: spot.x + spot.w / 2, y: spot.y + spot.h / 2 });
+    expect(s.f.aim(edge)).toEqual(edge);
+    s.view.groundPoint = () => null;
+    expect(s.view.pick(s.rayAt(s.f.aim(edge)))?.typeId).toBe('brewing_barrel');
+  });
   it.each(['bar', 'chair', 'bar_stool'])('leaves a distant aisle tap free beside the %s on a phone', type => {
     const s = scene([item(1, type, 240, 256)], null, true);
     const centre = s.toScreen(new THREE.Vector3(240 / U, 0.5, 256 / U));

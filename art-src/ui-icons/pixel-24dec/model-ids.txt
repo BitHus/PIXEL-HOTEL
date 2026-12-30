@@ -330,7 +330,6 @@ glazed_sandstone_seed
 glazed_table
 glazed_terracotta_seed
 glowcap_helm
-glowshroom_seed
 gold
 gold_crown
 gold_ingot
