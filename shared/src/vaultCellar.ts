@@ -4,14 +4,15 @@
 // What could be walked to from the old door can be walked to from the foot of the stair: a piece that would shut the way off moves aside too. Pure.
 import { BUILD_CELL, CELLAR_LOAM_CELLS, CELLAR_LOAM_FRONT, PLACE_FREE_GAP } from './config.ts';
 import { settleOrphans } from './cellarRooms.ts';
-import { canStandFree, doorPoint, footprintRect, footprintSize, freeCentre, FURNITURE_TYPES, getFurnitureType, pickUpItem, ridersOf } from './furniture.ts';
+import { doorPoint, footprintRect, footprintSize, freeCentre, FURNITURE_TYPES, getFurnitureType, staffSpotRects } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { clearLayers } from './innDoorClear.ts';
 import { innDoorSpotRects } from './innDoors.ts';
 import { buildNavGrid, reachableCells } from './nav.ts';
 import { walkBlockers } from './navHeights.ts';
-import { blockRects, doorZoneRect, rectsOverlap, roomAtLevel, vaultBlockers, type Room } from './room.ts';
-import type { FurnitureItem, Rect } from './types.ts';
+import { blockRects, doorZoneRect, rectInsideFloor, rectsOverlap, roomAtLevel, vaultBlockers, type Room } from './room.ts';
+import { softFoot } from './placeFreeRule.ts';
+import type { FurnitureItem, Point, Rect } from './types.ts';
 import { rehangWalls } from './wallMove.ts';
 
 const U = BUILD_CELL;
@@ -113,7 +114,7 @@ function tidyFloor(all: readonly FurnitureItem[], old: Room, room: Room, bed: re
   const rugs: FurnitureItem[] = [];
   const small: FurnitureItem[] = [];
   const occ = new Array<number>(n).fill(0);
-  const solid: Piece[][] = Array.from({ length: n }, () => []);
+  const solid = Array.from({ length: n }, () => new Set<Piece>());
   for (const item of own) {
     const t = getFurnitureType(item.typeId);
     if (t.placeFree) small.push(item);
@@ -130,13 +131,13 @@ function tidyFloor(all: readonly FurnitureItem[], old: Room, room: Room, bed: re
   };
   const stand = (p: Piece, at: [number, number]): void => {
     p.at = at;
-    for (const i of under(p)) { occ[i]!++; solid[i]!.push(p); }
+    for (const i of under(p)) { occ[i]!++; solid[i]!.add(p); }
   };
   const waiting = new Set<Piece>();
   const given = new Set<number | Piece>(); // what already got its way (once, or this could go on for ever)
   const lift = (p: Piece): void => {
     if (!p.at) return;
-    for (const i of under(p)) { occ[i]!--; solid[i] = solid[i]!.filter((o) => o !== p); }
+    for (const i of under(p)) { occ[i]!--; solid[i]!.delete(p); }
     p.at = null;
     waiting.add(p);
     given.delete(p);
@@ -180,8 +181,8 @@ function tidyFloor(all: readonly FurnitureItem[], old: Room, room: Room, bed: re
         let at = full.has(size) ? null : spotFor(p, (i) => occ[i] === 0);
         if (!at) full.add(size);
         if (!at && p.cask && !full.has(`cask ${size}`)) {
-          at = spotFor(p, (i) => solid[i]!.every((o) => !o.cask));
-          if (at) for (const o of new Set(under(p, at).flatMap((i) => solid[i]!))) lift(o);
+          at = spotFor(p, (i) => ![...solid[i]!].some((o) => o.cask));
+          if (at) for (const o of new Set(under(p, at).flatMap((i) => [...solid[i]!]))) lift(o);
           else full.add(`cask ${size}`);
         }
         if (at) stand(p, at);
@@ -216,7 +217,7 @@ function tidyFloor(all: readonly FurnitureItem[], old: Room, room: Room, bed: re
       if (cells.has(i)) { goal = i; break; }
       for (const j of around([i])) {
         if (wall[j]) continue;
-        const c = cost[i]! + 0.01 + (cells.has(j) ? 0 : solid[j]!.reduce((s, o) => s + (o.cask ? 4 : o.w * o.d), 0));
+        const c = cost[i]! + 0.01 + (cells.has(j) ? 0 : [...solid[j]!].reduce((s, o) => s + (o.cask ? 4 : o.w * o.d), 0));
         if (c < cost[j]!) { cost[j] = c; back[j] = i; todo.add(j); }
       }
     }
@@ -225,63 +226,97 @@ function tidyFloor(all: readonly FurnitureItem[], old: Room, room: Room, bed: re
     given.add(what);
     for (let i = typeof what === 'number' ? goal : back[goal]!; i >= 0 && !reach[i]; i = back[i]!) {
       keep[i] = true;
-      for (const p of solid[i]!) if (p !== what) lift(p);
+      for (const p of [...solid[i]!]) if (p !== what) lift(p);
     }
     settle();
   }
 
-  let items = [...all];
-  const move = (it: FurnitureItem, x: number, y: number): void => {
-    const riders = new Set(ridersOf(items, it.uid).map((r) => r.uid));
-    items = items.map((i) => (i.uid === it.uid ? { ...i, x, y } : riders.has(i.uid) ? { ...i, x: i.x + x - it.x, y: i.y + y - it.y } : i));
-  };
+  // What moves is noted here and done in one go at the end: a cellar may hold thousands of small things, and the server stops a save that reads slowly.
+  const moves = new Map<number, { dx: number; dy: number } | null>(); // null = to the bag
+  const move = (it: FurnitureItem, x: number, y: number): void => { moves.set(it.uid, { dx: x - it.x, dy: y - it.y }); };
   for (const p of pieces) {
-    if (!p.at) items = pickUpItem(items, p.item.uid);
+    if (!p.at) moves.set(p.item.uid, null);
     else if (p.at !== home.get(p)) move(p.item, p.at[0] * U + (p.w * U) / 2, (p.at[1] + p.d) * U);
   }
+  /** All things after the moves so far; what stands on a piece goes along with it. */
+  const moved = (): FurnitureItem[] => all.map((i) => {
+    const m = moves.get(i.roomId !== null && i.onItemUid !== null ? i.onItemUid : i.uid);
+    return m === undefined ? i : m === null ? { ...i, roomId: null, onItemUid: null } : { ...i, x: i.x + m.dx, y: i.y + m.dy };
+  });
+  /** The cell nearest to a point for which `ok` holds (the first of equals), or -1. */
+  const nearest = (x: number, y: number, ok: (i: number) => boolean): number => {
+    let best = -1;
+    let bestD = Infinity;
+    for (let i = 0; i < n; i++) {
+      const d = (((i % cols) + 0.5) * U - x) ** 2 + ((Math.floor(i / cols) + 0.5) * U - y) ** 2;
+      if (d < bestD && ok(i)) { best = i; bestD = d; }
+    }
+    return best;
+  };
 
   // Rugs: off the stair and the bed, on bare floor when there is some.
   const laid = new Array<number>(n).fill(0);
-  for (const r of rugs) for (const i of cellsOf(footprintRect(r))) laid[i]!++;
+  const off: { r: FurnitureItem; fp: Rect }[] = [];
   for (const r of rugs) {
     const fp = footprintRect(r);
     const cells = cellsOf(fp);
-    if (!cells.some((i) => must[i])) continue;
-    for (const i of cells) laid[i]!--;
+    if (cells.some((i) => must[i])) off.push({ r, fp });
+    else for (const i of cells) laid[i]!++;
+  }
+  const noBare = new Set<string>(); // the sizes that find no bare floor any more: it only gets fuller
+  const onRugs = new Map<string, number>();
+  for (const { r, fp } of off) {
     const [w, d] = [Math.round(fp.w / U), Math.round(fp.h / U)];
-    const at = (bare: boolean): number | undefined => every.slice().sort(near(fp.x + U / 2, fp.y + U / 2)).find((i) => i % cols + w <= cols && Math.floor(i / cols) + d <= rows
-      && cellsOf({ x: (i % cols) * U, y: Math.floor(i / cols) * U, w: fp.w, h: fp.h }).every((k) => !shut[k] && (!bare || (laid[k] === 0 && occ[k] === 0))));
-    const to = at(true) ?? at(false);
-    if (to === undefined) { items = pickUpItem(items, r.uid); continue; }
-    const x = (to % cols) * U;
-    const y = Math.floor(to / cols) * U;
-    for (const i of cellsOf({ x, y, w: fp.w, h: fp.h })) laid[i]!++;
-    move(r, x + fp.w / 2, y + fp.h);
+    const fits = (bare: boolean) => (i: number): boolean => {
+      if (shut[i] || (i % cols) + w > cols || Math.floor(i / cols) + d > rows) return false;
+      for (let y = 0; y < d; y++) for (let x = 0; x < w; x++) { const k = i + y * cols + x; if (shut[k] || (bare && (laid[k]! > 0 || occ[k]! > 0))) return false; }
+      return true;
+    };
+    const size = `${w}x${d}`;
+    const [x, y] = [fp.x + U / 2, fp.y + U / 2];
+    let to = noBare.has(size) ? -1 : nearest(x, y, fits(true));
+    if (to < 0) {
+      noBare.add(size);
+      const key = `${size}:${x},${y}`;
+      to = onRugs.get(key) ?? nearest(x, y, fits(false));
+      onRugs.set(key, to);
+    }
+    if (to < 0) { moves.set(r.uid, null); continue; }
+    for (let v = 0; v < d; v++) for (let u = 0; u < w; u++) laid[to + v * cols + u]!++;
+    move(r, (to % cols) * U + fp.w / 2, Math.floor(to / cols) * U + fp.h);
   }
 
-  // Small things on the floor: their middle never inside the house or a piece.
+  // Small things on the floor: their middle never inside the house or a piece. Every free cell has nine places, a gap apart (the rules of canStandFree: a
+  // place is well inside its cell, so only another small thing can be in the way). A taken place is crossed off, so nobody looks through all things again.
+  const G = PLACE_FREE_GAP;
+  const PLACES = [[0, 0], [-G, -G], [G, -G], [-G, G], [G, G], [0, -G], [-G, 0], [G, 0], [0, G]] as const;
+  const staff = staffSpotRects(moved(), room.id);
+  const left = every.map((i) => (shut[i] || occ[i]! > 0 ? [] : PLACES.map(([x, y]) => ({ x: ((i % cols) + 0.5) * U + x, y: (Math.floor(i / cols) + 0.5) * U + y })).filter((p) => rectInsideFloor(room, softFoot(p)) && !staff.some((r) => rectsOverlap(softFoot(p), r)))));
+  const take = (c: Point): void => {
+    for (const i of cellsOf({ x: c.x - G, y: c.y - G, w: 2 * G, h: 2 * G })) if (left[i]!.length) left[i] = left[i]!.filter((p) => Math.hypot(p.x - c.x, p.y - c.y) >= G);
+  };
+  const homeless: { s: FurnitureItem; c: Point }[] = [];
   for (const s of small) {
-    const t = getFurnitureType(s.typeId);
-    const c = freeCentre(s, t);
+    const c = freeCentre(s, getFurnitureType(s.typeId));
     const i = Math.floor(c.y / U) * cols + Math.floor(c.x / U);
-    if (!must[i] && !(occ[i]! > 0)) continue;
-    const rest = items.filter((o) => o.uid !== s.uid);
-    let to: { x: number; y: number } | null = null;
-    for (const k of every.filter((k) => !shut[k] && occ[k] === 0).sort(near(c.x, c.y))) {
-      const m = { x: ((k % cols) + 0.5) * U, y: (Math.floor(k / cols) + 0.5) * U };
-      const g = PLACE_FREE_GAP;
-      to = [m, { x: m.x - g, y: m.y - g }, { x: m.x + g, y: m.y - g }, { x: m.x - g, y: m.y + g }, { x: m.x + g, y: m.y + g }].find((p) => canStandFree(room, rest, t, p)) ?? null;
-      if (to) break;
-    }
-    if (to) move(s, to.x, to.y + footprintSize(t, s.facing).d / 2);
-    else items = pickUpItem(items, s.uid);
+    if (must[i] || occ[i]! > 0) homeless.push({ s, c });
+    else take(c);
+  }
+  let spare = homeless.length > 0;
+  for (const { s, c } of homeless) {
+    const i = spare ? nearest(c.x, c.y, (k) => left[k]!.length > 0) : -1;
+    if (i < 0) { spare = false; moves.set(s.uid, null); continue; }
+    const to = left[i]![0]!;
+    take(to);
+    move(s, to.x, to.y + footprintSize(getFurnitureType(s.typeId), s.facing).d / 2);
   }
 
   const reach = reachNow();
   const dry = <T extends { x: number; y: number }>(d: T): T => {
     if (!d || !vault.some((v) => rectsOverlap({ x: d.x - 1, y: d.y - 1, w: 2, h: 2 }, v))) return d;
-    const to = every.filter((i) => reach[i] && !door.includes(i)).sort(near(d.x, d.y))[0] ?? door[0]!;
+    const best = nearest(d.x, d.y, (i) => reach[i]! && !door.includes(i));
+    const to = best < 0 ? door[0]! : best;
     return { ...d, x: ((to % cols) + 0.5) * U, y: (Math.floor(to / cols) + 0.5) * U };
   };
-  return { items, dry };
+  return { items: moved(), dry };
 }

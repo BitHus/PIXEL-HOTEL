@@ -62,10 +62,10 @@ export function canHangOnSide(
   along: number,
   z: number,
   types: FurnitureLookup = getFurnitureType,
+  runs: readonly WallRun[] = wallRuns(room),
 ): boolean {
   if (!type.wall || !fitsRoomKind(type, room)) return false;
   if (z < 0 || z + wallHeightOf(type) > WALL_BAND) return false;
-  const runs = wallRuns(room);
   const span = sideSpan(side, line, along, z, type);
   const run = runOf(runs, span);
   if (!run) return false;

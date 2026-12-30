@@ -277,11 +277,11 @@ export function snapToWallBand(room: Room, x: number, y: number): Point {
  * (clamped so the whole item stays inside the band: band top + item height ... band foot), x kept
  * (canPlace checks that it fits along the band).
  */
-export function snapToWallSpot(room: Room, type: FurnitureType, x: number, y: number): Point {
+export function snapToWallSpot(room: Room, type: FurnitureType, x: number, y: number, bands: readonly Rect[] = wallBands(room)): Point {
   const h = Math.min(type.height, WALL_BAND);
   let best: Point = { x, y };
   let bestD = Infinity;
-  for (const b of wallBands(room)) {
+  for (const b of bands) {
     const cy = Math.min(Math.max(y, b.y + h), b.y + b.h);
     const cx = Math.min(Math.max(x, b.x), b.x + b.w);
     const d = (cx - x) ** 2 + (cy - y) ** 2;
