@@ -334,12 +334,11 @@ quad((at, 0, 0), (W, 0, 0), (W, H, 0), (at, H, 0))
 part('east')
 # right wall with the window's hole
 u0, u1, top = wz - ww, wz + ww, wy + wh + ww
-E = lambda a, b, c, d: quad((W, c, a), (W, c, b), (W, d, b), (W, d, a))
 NB = 8; arc = [(wz - ww * cos(pi * k / NB), wy + wh + ww * sin(pi * k / NB)) for k in range(NB + 1)]
-def Ef(a, b, c, d): quad((W, c, b), (W, c, a), (W, d, a), (W, d, b))
+def Ef(a, b, c, d): quad((W, c, a), (W, c, b), (W, d, b), (W, d, a))   # it faces the room (-x)
 Ef(0, u0, 0, H); Ef(u1, D, 0, H); Ef(u0, u1, 0, wy)
 for (a, y0), (b, y1) in zip(arc, arc[1:]):
-    quad((W, y1, b), (W, y0, a), (W, H, a), (W, H, b)); quad((W, y0, a), (W, y1, b), (W + .24, y1, b), (W + .24, y0, a)); quad((W + .24, wy, b), (W + .24, wy, a), (W + .24, y0, a), (W + .24, y1, b))
+    quad((W, y0, a), (W, y1, b), (W, H, b), (W, H, a)); quad((W, y1, b), (W, y0, a), (W + .24, y0, a), (W + .24, y1, b)); quad((W + .24, wy, a), (W + .24, wy, b), (W + .24, y1, b), (W + .24, y0, a))
 quad((W, wy, u0), (W + .24, wy, u0), (W + .24, wy + wh, u0), (W, wy + wh, u0)); quad((W + .24, wy, u1), (W, wy, u1), (W, wy + wh, u1), (W + .24, wy + wh, u1)); quad((W, wy, u1), (W + .24, wy, u1), (W + .24, wy, u0), (W, wy, u0))
 lbox(W - .1, W, wy - .1, wy, wz - ww - .2, wz + ww + .2, 'EB')
 for k in (-1, 0, 1): lbox(W + .06, W + .09, wy, wy + wh + ww * .95, wz + k * .17 - .014, wz + k * .17 + .014, 'ETB')

@@ -56,7 +56,9 @@ describe('the cellar scenery', () => {
       const all = allFixtures(r, []);
       const beds = all.filter((f) => f.id === 'cask_bed');
       if (planV) expect(all).toEqual(beds); // a cellar that began run down has nothing else
-      expect(beds).toHaveLength(cellarCaskBeds(r).length);
+      // Every bed is there, but for those where a piece of the working vault stands.
+      const under = all.filter((f) => f.id !== 'cask_bed').map((f) => f.rect);
+      expect(beds.map((f) => [f.rect.x / 32, f.rect.y / 32])).toEqual(cellarCaskBeds(r).filter(([c, row]) => !under.some((u) => rectsOverlap(u, { x: c * 32, y: row * 32, w: 32, h: 32 }))));
       expect(beds.length).toBeGreaterThanOrEqual(planV ? 4 : [10, 9, 9][level - 1]!);
       const grid = buildWalkGrid(r, []);
       const cask = getFurnitureType('cellar_cask');
@@ -64,7 +66,10 @@ describe('the cellar scenery', () => {
         const [c, row] = [f.rect.x / 32, f.rect.y / 32];
         expect(isCellFree(grid, c, row)).toBe(true);
         expect(canPlace(r, [], cask, f.rect.x + 16, f.rect.y + 32, 'down')).toBe(true);
-        expect(allFixtures(r, [put('cellar_cask', c + 0.5, row + 1)]).filter((k) => k.id === 'cask_bed')).toHaveLength(beds.length - 1);
+        // Its own bed goes, the others stay (a great cask that steps aside may even free one more).
+        const left = allFixtures(r, [put('cellar_cask', c + 0.5, row + 1)]).filter((k) => k.id === 'cask_bed');
+        expect(left).not.toContainEqual(f);
+        for (const o of beds) if (o !== f) expect(left).toContainEqual(o);
       }
     }
   });

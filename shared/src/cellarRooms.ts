@@ -149,12 +149,16 @@ export function giveCellar(state: GameState, at: number): GameState {
 
 /**
  * Migration 91 -> 92: the 300 gems of a cellar that was bought come back, once. The ledger shows the purchase; a long ledger
- * folds its oldest lines into a count per reason, and 'build' was only ever used for buying a cellar: that count is the proof then. */
+ * folds its oldest lines into a count per reason, and 'build' was only ever used for buying a cellar: that count is the proof then.
+ * Before SAVE 45 it was paid in gold, which became gems one for one. A save that already shows the refund gets nothing. */
 export function refundCellar(state: GameState, at: number): GameState {
-  const paid = (Array.isArray(state.ledger) ? state.ledger : []).find((e) => e?.reason === 'build' && e.note === 'the cellar' && Number.isInteger(e.gemsDelta) && e.gemsDelta! < 0);
+  const ledger = Array.isArray(state.ledger) ? state.ledger : [];
+  if (ledger.some((e) => e?.note === CELLAR_REFUND_NOTE)) return state;
+  const price = (e: GameState['ledger'][number]): number => -(e.gemsDelta || e.goldDelta || 0);
+  const paid = ledger.find((e) => e?.reason === 'build' && e.note === 'the cellar' && Number.isInteger(price(e)) && price(e) > 0);
   const folded = (state.quests?.folded?.build?.n ?? 0) > 0;
   if (!paid && !folded) return state;
-  return applyChange(state, { reason: 'build', gems: paid ? Math.min(CELLAR_WAS_COST, -paid.gemsDelta!) : CELLAR_WAS_COST, note: CELLAR_REFUND_NOTE }, at) ?? state;
+  return applyChange(state, { reason: 'build', gems: paid ? Math.min(CELLAR_WAS_COST, price(paid)) : CELLAR_WAS_COST, note: CELLAR_REFUND_NOTE }, at) ?? state;
 }
 /** The price of the cellar before SAVE 92. */
 const CELLAR_WAS_COST = 300;

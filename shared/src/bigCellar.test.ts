@@ -68,7 +68,7 @@ describe('SAVE 76 -> 77: the cellar becomes as big as it is now (16 x 12 since S
     // The same things: every piece, every one still in the cellar, gems, bag, casks, drops, paint.
     expect(next.items.map((i) => [i.uid, i.typeId])).toEqual(old.items.map((i) => [i.uid, i.typeId]));
     expect(next.items.filter((i) => i.roomId === id).length).toBe(old.items.filter((i) => i.roomId === id).length);
-    expect(next.player.wallet).toEqual(old.player.wallet);
+    expect(next.player.wallet).toEqual({ ...old.player.wallet, gems: old.player.wallet.gems + 300 }); // it was bought: SAVE 92 gives that back
     expect(next.player.materials).toEqual(old.player.materials);
     expect(next.tavern.casks).toEqual(old.tavern.casks);
     expect(next.tavern.casks).toHaveLength(2);

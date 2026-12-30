@@ -137,6 +137,20 @@ describe('SAVE 91 -> 92: an older tavern grows and nothing is lost', () => {
     const planned = { ...own, rooms: own.rooms.map((r) => (r.kind === 'shop' ? { ...r, plan: { v: 1 as const, ox: 0, built: 0, spare: 0, kitchenCols: 0, rows: [[[0, 9]]] as [number, number][][] } } : r)) };
     expect(growTavern(planned)).toBe(planned);
   });
+
+  it('91 -> 92: an old tavern with an empty drop still loads, and the message names only a room that grew', () => {
+    const at91 = (s: GameState) => readSave(JSON.stringify({ ...JSON.parse(toSaveText(s, 5)), version: 91 }));
+    const old = full(1, 3);
+    const holed = { ...old, rooms: old.rooms.map((r) => (r.kind === 'shop' ? { ...r, drops: [null, ...(r.drops ?? [])] as never } : r)) };
+    const read = at91(holed);
+    if (!read.ok) throw new Error(read.problem);
+    expect(read.dropped).toBe(1);
+    expect(tavernOf(read.state).shape).toBe('tavern_hall');
+    expect(tavernOf(read.state).drops).toHaveLength(1);
+    expect(read.grew.tavern).toBe(true);
+    const long = at91(createNewPlayer({ ...OPENING_BEFORE_22DEC, shopShape: 'long' }, 0));
+    expect(long.ok && long.grew.tavern).toBe(false);
+  });
 });
 
 describe('a new tavern (planV 4)', () => {

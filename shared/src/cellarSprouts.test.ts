@@ -22,7 +22,7 @@ describe('R21-CELLAR-1a growing in the dark', () => {
     for (const level of [1, 2, 3] as const) {
       const r = roomAtLevel(room, level);
       expect(cellarLoamCells(r)).toHaveLength(CELLAR_LOAM_CELLS[level - 1]!.length);
-      if (level > 1) for (const [c, row] of CELLAR_LOAM_CELLS[level - 2]!) expect(isCellarLoam(r, c, row)).toBe(true);
+      if (level > 1) for (const { c, r: row } of cellarLoamCells(roomAtLevel(room, (level - 1) as 1 | 2))) expect(isCellarLoam(r, c, row)).toBe(true);
     }
     expect(PLANTS_ROOM_CAP.cellar).toBe(8);
   });

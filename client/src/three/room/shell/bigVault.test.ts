@@ -6,6 +6,9 @@ import { createRoom, vaultBlockers } from '@pixel-hotel/shared';
 import { buildWorld } from '../../world.ts';
 import { buildBigVault } from './bigVault.ts';
 
+const ctx: unknown = new Proxy({}, { get: (_t, k) => (k === 'measureText' ? () => ({ width: 10 }) : k === 'getImageData' ? () => ({ data: new Uint8ClampedArray(4) }) : k === 'createLinearGradient' || k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : k === 'createImageData' ? (w: number, h: number) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }) : () => undefined), set: () => true });
+(globalThis as { document?: unknown }).document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => ctx, style: {} }) };
+
 interface Gltf {
   meshes: { name: string; primitives: { indices: number; attributes: Record<string, number> }[] }[];
   nodes: { name: string; mesh?: number; translation?: number[]; rotation?: number[]; scale?: number[] }[];

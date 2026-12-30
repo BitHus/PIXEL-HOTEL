@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { tavernAppeal } from './appeal.ts';
 import { startBrew, brewOf, collectBrew } from './brewing.ts';
 import { caskTier, fillCask, kegRacks } from './casks.ts';
-import { addCellarForRacks, CELLAR_REFUND_NOTE, dissolveKitchenRoom, giveCellar } from './cellarRooms.ts';
+import { addCellarForRacks, CELLAR_REFUND_NOTE, dissolveKitchenRoom, giveCellar, refundCellar } from './cellarRooms.ts';
 import { CELLAR_RACK_MAX_BY_LEVEL, SAVE_VERSION } from './config.ts';
 import { startCook } from './cooking.ts';
 import { FIRST_TEN_STEPS, guideWaiting, FIRST_TEN_NEW, firstTenEvent, firstTenGoal } from './firstTen.ts';
@@ -45,10 +45,10 @@ const roomOfItem = (s: GameState, typeId: string) => s.rooms.find((r) => r.id ==
 
 describe('a new game', () => {
   const s = createNewPlayer(undefined, 0);
-  it('has no kitchen room and no cellar; the start stove and barrel stand in the tavern inside the open kitchen', () => {
-    expect(s.rooms.map((r) => r.kind).sort()).toEqual(['farm', 'hotel', 'lakeside', 'shop']);
+  it('has no kitchen room but a cellar of its own; the start stove and barrel stand in the tavern inside the open kitchen', () => {
+    expect(s.rooms.map((r) => r.kind).sort()).toEqual(['cellar', 'farm', 'hotel', 'lakeside', 'shop']);
     expect((s.player as { kitchenRoomId?: number }).kitchenRoomId).toBeUndefined();
-    expect(s.player.cellarRoomId).toBeUndefined();
+    expect(cellarOf(s).kind).toBe('cellar');
     const inside = kitchenZone(tavernOf(s))!;
     for (const id of ['stove', 'brewing_barrel']) {
       const i = s.items.find((x) => x.typeId === id)!;
@@ -65,10 +65,10 @@ describe('a new game', () => {
     expect(collectBrew(brewing, barrel.uid, 1e9)).not.toBeNull();
     expect(startCook(crops, stove.uid, 'roasted_turnip', 1, 0)).not.toBeNull();
   });
-  it('knows its work rooms: the tavern (the kitchen is inside it) and, once built, the cellar', () => {
+  it('knows its work rooms: the tavern (the kitchen is inside it) and the cellar', () => {
     expect(kitchenRoomIds(s)).toEqual([s.tavern.roomId]);
-    expect(cellarRoomIds(s)).toEqual([s.tavern.roomId]);
-    expect(tavernWorkRoomIds(s)).toEqual([s.tavern.roomId]);
+    expect(cellarRoomIds(s)).toEqual([s.tavern.roomId, s.player.cellarRoomId]);
+    expect(tavernWorkRoomIds(s)).toEqual([s.tavern.roomId, s.player.cellarRoomId]);
   });
   it('a prep table inside the annex next to the stove adds a dish', () => {
     const room = tavernOf(s);
@@ -168,6 +168,18 @@ describe('the cellar everybody has (SAVE 92, owner 30 Dec: at once and free)', (
     expect(state.player.wallet.gems).toBe(old.player.wallet.gems + 300);
     const again = readSave(toSaveText(state, 10));
     expect(again.ok && again.state.player.wallet.gems).toBe(state.player.wallet.gems);
+  });
+  it('91 -> 92: a cellar paid in gold (before gems were the everyday money) gives its 300 back too', () => {
+    const old = boughtCellar(rich(s), 5);
+    const gold = old.ledger.map((e) => { const { gemsDelta, ...rest } = e; return e.reason === 'build' ? { ...rest, goldDelta: gemsDelta! } : e; });
+    expect(at91({ ...old, ledger: gold }).state.player.wallet.gems).toBe(old.player.wallet.gems + 300);
+  });
+  it('the refund never comes twice: line and folded count together pay once, and a second run pays nothing', () => {
+    const old = boughtCellar(rich(s), 5);
+    const both = { ...old, quests: { ...old.quests, folded: { build: { n: 1, made: 0 } } } };
+    const once = refundCellar(both, 6);
+    expect(once.player.wallet.gems).toBe(old.player.wallet.gems + 300);
+    expect(refundCellar(once, 7)).toBe(once);
   });
   it('91 -> 92: a cellar whose number the save lost is found again, with all in it; no second one', () => {
     const old = boughtCellar(rich(s), 5);
@@ -288,10 +300,10 @@ describe('migration 36 -> 37 (the kitchen room is dissolved into the tavern)', (
     expect(addCellarForRacks(s)).toBe(s);
     expect(readSave(toSaveText(s, 5))).toMatchObject({ ok: true, migrated: false });
   });
-  it('a version 35 save gets no kitchen room at all (the cellar only when it owns a keg rack)', () => {
+  it('a version 35 save gets no kitchen room at all, and one cellar', () => {
     const s = load(save36((x) => x, 35));
     expect(s.rooms.some((r) => (r.kind as string) === 'kitchen')).toBe(false);
-    expect(s.player.cellarRoomId).toBeUndefined();
+    expect(s.rooms.filter((r) => r.kind === 'cellar').map((r) => r.id)).toEqual([s.player.cellarRoomId]);
   });
 });
 

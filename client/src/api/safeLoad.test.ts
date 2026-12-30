@@ -1,10 +1,10 @@
 // SAFE LOAD (1 Dec 2026): a bad load or a failed write never costs the player's progress.
 
 import { describe, expect, it, vi } from 'vitest';
-import { createNewPlayer, SAVE_BACKUP_KEY, SAVE_VERSION, saveKey, toSaveText, type GameState } from '@pixel-hotel/shared';
+import { createNewPlayer, readSave, SAVE_BACKUP_KEY, SAVE_VERSION, saveKey, toSaveText, type GameState } from '@pixel-hotel/shared';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage, type SaveStorage } from './saveStorage.ts';
-import { canUseBackup, damagedKeys, keepCopy, replaceSave, savedText, SAVE_TROUBLE_NOTICE } from './safeLoad.ts';
+import { canUseBackup, damagedKeys, keepCopy, migratedNotice, replaceSave, savedText, SAVE_TROUBLE_NOTICE } from './safeLoad.ts';
 
 const clock = (): number => 5000;
 vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -218,5 +218,20 @@ describe('SAFE LOAD: the start-error screen actions', () => {
     storage.set(saveKey(), text(222));
     api.commit(api.state);
     expect(gemsOf(storage.get(saveKey()))).toBe(222);
+  });
+});
+
+describe('SAVE 92: the update message', () => {
+  const say = (tavern: boolean, cellar: boolean, given: boolean): string => {
+    const r = readSave(text(5));
+    if (!r.ok) throw new Error(r.problem);
+    return migratedNotice({ ...r, version: 91, grew: { tavern, cellar, given } });
+  };
+  it('names only the rooms that really grew (an own floor plan stays as it is)', () => {
+    expect(say(false, false, false)).not.toMatch(/bigger|free/);
+    expect(say(true, false, false)).toMatch(/Your tavern is bigger now/);
+    expect(say(false, true, false)).toMatch(/Your cellar is bigger now/);
+    expect(say(true, true, false)).toMatch(/Your tavern and cellar are bigger now/);
+    expect(say(false, false, true)).toMatch(/You have a cellar now/);
   });
 });
