@@ -1,3 +1,4 @@
+- 30 Dec (local). PC: nine hotbar slots on keys 1 to 9, and no on-screen jump or dodge button with a mouse. Phone unchanged.
 - 30 Dec (local). Tap an aquarium and choose which of your fish swim in it: tap a fish to put it in, tap it in the tank to take it back. Leave it empty and your best catches swim there by themselves, as before.
 - 30 Dec (local). A heavy fish now looks heavy: in your hands, in the leap, in the tank and on the wall. Rare fish glint, ultra rare ones shimmer, legendary ones shine gold.
 - 30 Dec (local). Land a fish of nearly its full length and you win its trophy for your wall. Your Book shows how many cm are left; records you already have count.

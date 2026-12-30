@@ -1,1 +1,0 @@
-- 30 Dec (local). PC: nine hotbar slots on keys 1 to 9, and no on-screen jump or dodge button with a mouse. Phone unchanged.
