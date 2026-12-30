@@ -210,6 +210,16 @@ export function pickLandMark(step: LandMarkStep, w: LandMarkWorld, prev: LandMar
   return p ? { shape: 'plant', cell: { x: p.x, y: p.y, z: p.z }, at: { x: p.x + 0.5, y: p.y + 1.45, z: p.z + 0.5 }, calm: ripe.length === 0 } : null;
 }
 
+/**
+ * ONE HIGHLIGHT (owner 30 Dec, on the phone: 'a 3D highlight and another one on top of a block while I walked about, waiting for the plant'):
+ * who shows, the guide's mark or the yellow aim box / ghost of the hand? True = the aim, false = the mark; never both.
+ * A finger or key at work always shows what it hits. Else the mark leads; a CALM one (a plant still growing: nothing to do) also gives way
+ * to a block in the hand and to a mouse that points somewhere.
+ */
+export function aimLeads(mark: Pick<LandMark, 'calm'> | null, hand: { acting: boolean; block: boolean; pointing: boolean }): boolean {
+  return mark === null || hand.acting || (mark.calm && (hand.block || hand.pointing));
+}
+
 /** True when two marks are the same thing at the same place (the draw side then keeps its pulse running). */
 export function sameLandMark(a: LandMark | null, b: LandMark | null): boolean {
   if (!a || !b) return a === b;

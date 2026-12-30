@@ -1,5 +1,5 @@
-// Bakes many small coloured parts into ONE mesh (vertex colours), for the still backdrops of the start: the title's street
-// (introStreet3d.ts) and the maker's room (charMaker/makerRoom3d.ts). One draw call each, whatever the number of parts.
+// Bakes many small coloured parts into ONE mesh (vertex colours), for the still backdrops of the start:
+// the maker's room (charMaker/makerRoom3d.ts). One draw call each, whatever the number of parts.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 

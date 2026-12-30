@@ -1,6 +1,6 @@
 // TF-7: the pure choices of the orders strip (which buttons show, which guest a tray icon serves). No DOM here.
 
-import { TRAY_MAX, getDrinkType, getFoodType, isBaseDrinkId, isFoodId, isDrinkId, knowsRecipe, tapFor, type RecipeKnower, type Tap, type TavernView, type MaterialId, type OrderChip } from '@pixel-hotel/shared';
+import { getDrinkType, getFoodType, isBaseDrinkId, isFoodId, isDrinkId, knowsRecipe, tapFor, type RecipeKnower, type Tap, type TavernView, type MaterialId, type OrderChip } from '@pixel-hotel/shared';
 
 /** Keep the remaining Mixed round guests visible even under the two-card phone cap.
  * Fill spare slots by patience, retaining the original order for tray actions. */
@@ -15,9 +15,10 @@ export function visibleOrders(all: readonly OrderChip[], cap: number, tickets?: 
   return { chips, targets };
 }
 
-/** Grab all shows when 2 or more orders that nobody works on share one item AND the tray has room for a mug (trayFree, default: unknown = free). */
-export function showGrabAll(chips: readonly OrderChip[], trayFree = TRAY_MAX): boolean {
-  if (trayFree <= 0) return false;
+/** Grab all shows when 2 or more orders that nobody works on share one item, and only with an EMPTY tray (30 Dec: one serving control at a time;
+ *  with mugs on it the tray is that control). */
+export function showGrabAll(chips: readonly OrderChip[], onTray = 0): boolean {
+  if (onTray > 0) return false;
   const n = new Map<MaterialId, number>();
   for (const c of chips) if (c.state === 'waiting' && c.riddle === undefined) n.set(c.item, (n.get(c.item) ?? 0) + 1);
   return [...n.values()].some((v) => v >= 2);
@@ -35,6 +36,13 @@ export function grabAllSay(added: number, name: string, drink: boolean): string 
 /** Serve all shows when 2 or more orders have their mug ready on the tray. */
 export function showServeAll(chips: readonly OrderChip[]): boolean {
   return chips.filter((c) => c.state === 'ready').length >= 2;
+}
+
+/** CALM SCREEN 30 DEC (owner, serving on the phone): ONE serving control at a time. Empty tray = the cards, and Grab all over them. Mugs on the
+ *  tray = the tray, with Put back, or in its place 'Serve 2' (serveAll = how many, 0 = no button) from two orders on (then no card speaks beside it). */
+export function serveControls(chips: readonly OrderChip[], onTray: number): { grabAll: boolean; serveAll: number; putBack: boolean; cardSpeaks: boolean } {
+  const serveAll = onTray > 0 && showServeAll(chips) ? chips.filter((c) => c.state === 'ready').length : 0;
+  return { grabAll: showGrabAll(chips, onTray), serveAll, putBack: onTray > 0 && serveAll === 0, cardSpeaks: serveAll === 0 };
 }
 
 /** A tap on a tray icon serves the open order of that item with the least patience (the chips come least patience first), or null. */

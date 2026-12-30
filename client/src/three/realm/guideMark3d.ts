@@ -25,6 +25,8 @@ export function createLandMark3d(parent: THREE.Object3D) {
   arrow.visible = false;
   parent.add(arrow);
   let arrowY = 0;
+  /** The aim box shows instead (guideMarkPlan.ts aimLeads). */
+  let away = false;
   let mark: LandMark | null = null;
 
   return {
@@ -37,8 +39,8 @@ export function createLandMark3d(parent: THREE.Object3D) {
     set(next: LandMark | null): void {
       if (sameLandMark(mark, next)) return;
       mark = next;
-      group.visible = next !== null;
-      arrow.visible = next !== null && !next.calm;
+      group.visible = next !== null && !away;
+      arrow.visible = group.visible && !next!.calm;
       if (!next) return;
       const s = LAND_MARK_SIZE[next.shape];
       group.position.set(next.at.x, next.at.y, next.at.z);
@@ -46,6 +48,12 @@ export function createLandMark3d(parent: THREE.Object3D) {
       arrow.position.set(next.at.x, arrowY, next.at.z);
       group.scale.set(s.x, s.y, s.z);
       line.opacity = next.calm ? 0.45 : 0.9;
+    },
+    /** ONE HIGHLIGHT: steps away while the aim box shows; what is marked stays the same. */
+    yield(on: boolean): void {
+      away = on;
+      group.visible = mark !== null && !away;
+      arrow.visible = group.visible && !mark!.calm;
     },
     /** Once a frame: the pulse (`still` = reduced motion). */
     update(t: number, still: boolean): void {

@@ -13,14 +13,14 @@ const box = (p: Place, top: string): string => `left:calc(50% + ${p.x} * var(--u
 /** The same framing as title3d.ts fit(): px per world unit, for the tall and the wide picture. */
 const unit = (vh: string): string => `#boot-splash{--u:min(100vw / 4.8, 78${vh} / 6.3)}@media (min-aspect-ratio:5/4){#boot-splash{--u:min(100${vh} / 5.6, 100vw / 9.6)}}`;
 
-/** Fills the two marks in three.html: the phone picture and the season for the wide CSS images. */
+/** Fills the two marks in three.html: the phone pictures (town_*.webp is tools/title-town.mjs) and the season they are chosen by. */
 export function posterHtml(html: string, assets: string): string {
   const at = JSON.parse(readFileSync(resolve(assets, 'title/poster.json'), 'utf8')) as PosterPlaces;
   const pic = (name: string): string => data(resolve(assets, 'title', name));
   const places = `@media (min-aspect-ratio:5/4){#boot-splash{--title-x:calc(50% + ${at.wideLogo.x} * var(--u));--title-y:calc(50vh + ${at.wideLogo.y} * var(--u))}.start-pic{${box(at.wide, '50%')}}}`;
-  const tall = `<style>:root{--title-night:${data(resolve(assets, 'ui/painted/title_night.webp'))}}${unit('vh')}@supports (height:1dvh){${unit('dvh')}}.start-pic{${box(at.stage, '45%')};--stage:${pic('poster_stage.webp')}}${places}</style>`;
-  const wide = `<script>{const m=new Date().getMonth();document.documentElement.classList.toggle('snow-month',m===11||m<2)}</script>`;
-  return html.replace('<!--start-picture-->', () => tall).replace('<!--start-picture-wide-->', () => wide);
+  const tall = `<style>:root{--town:${pic('town_tall.webp')}}.snow-month{--town:${pic('town_tall_snow.webp')}}${unit('vh')}@supports (height:1dvh){${unit('dvh')}}.start-pic{${box(at.stage, '45%')};--stage:${pic('poster_stage.webp')}}${places}</style>`;
+  const season = `<script>{const m=new Date().getMonth();document.documentElement.classList.toggle('snow-month',m===11||m<2)}</script>`;
+  return html.replace('<!--start-picture-->', () => season + tall);
 }
 
 /** Style sheets in the head hold back the FIRST paint; at the end of the body they only hold back the scripts, which is what the title needs. */

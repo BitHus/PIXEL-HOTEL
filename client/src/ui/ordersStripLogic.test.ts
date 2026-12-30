@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { OrderChip } from '@pixel-hotel/shared';
-import { CARD_PITCH, MORE_BADGE_W, ORDERS_LEARN_RENOWN, trayBlockWidth, bestGuestForTrayItem, cardsThatFit, chipLeadWord, chipMood, chipShort, leadChip, grabAllSay, chipTitle, needsTapRefill, orderMakes, followingGuest, matchingOrder, perfectReady, chipVerb, ordersLearning, showGrabAll, showServeAll, visibleOrders } from './ordersStripLogic.ts';
+import { CARD_PITCH, MORE_BADGE_W, ORDERS_LEARN_RENOWN, trayBlockWidth, bestGuestForTrayItem, cardsThatFit, chipLeadWord, chipMood, chipShort, leadChip, grabAllSay, chipTitle, needsTapRefill, orderMakes, followingGuest, matchingOrder, perfectReady, chipVerb, ordersLearning, serveControls, showGrabAll, showServeAll, visibleOrders } from './ordersStripLogic.ts';
 
 const chip = (guestId: number, item: string, state: OrderChip['state'], where: OrderChip['where'] = 'table'): OrderChip =>
   ({ guestId, item: item as OrderChip['item'], patience: 0.5, urgent: false, state, where });
@@ -133,7 +133,7 @@ describe('orders strip logic', () => {
     expect(showGrabAll([chip(1, 'root_ale', 'waiting')])).toBe(false);
     expect(showGrabAll([chip(1, 'root_ale', 'waiting'), chip(2, 'root_ale', 'waiting', 'bar')])).toBe(true);
     expect(showGrabAll([chip(1, 'root_ale', 'queued'), chip(2, 'root_ale', 'waiting')])).toBe(false);
-    expect(showGrabAll([chip(1, 'root_ale', 'waiting'), chip(2, 'root_ale', 'waiting')], 0)).toBe(false);
+    expect(showGrabAll([chip(1, 'root_ale', 'waiting'), chip(2, 'root_ale', 'waiting')], 1)).toBe(false); // the tray is the control now
   });
   it('Serve all needs 2 ready orders', () => {
     expect(showServeAll([chip(1, 'a', 'ready')])).toBe(false);
@@ -210,6 +210,16 @@ describe('chipLeadWord + leadChip (CALM SCREEN 20 DEC: one card speaks, and says
     expect(leadChip([], null)).toBeNull();
   });
 });
+describe('serveControls (owner 30 Dec: one serving control at a time)', () => {
+  const wait = [chip(1, 'root_ale', 'waiting'), chip(2, 'root_ale', 'waiting')];
+  const both = [chip(1, 'root_ale', 'ready'), chip(2, 'carrot_cider', 'ready'), ...[3, 4].map((id) => chip(id, 'root_ale', 'waiting'))];
+  it('empty tray: Grab all over the cards; mugs on it: the tray, with Put back or Serve all, never both and never Grab all', () => {
+    expect(serveControls(wait, 0)).toEqual({ grabAll: true, serveAll: 0, putBack: false, cardSpeaks: true });
+    expect(serveControls([{ ...wait[0]!, state: 'ready' }, ...both.slice(2)], 1)).toEqual({ grabAll: false, serveAll: 0, putBack: true, cardSpeaks: true });
+    expect(serveControls(both, 2)).toEqual({ grabAll: false, serveAll: 2, putBack: false, cardSpeaks: false });
+  });
+});
+
 describe('grabAllSay (serve 17 Dec)', () => {
   it('says how many orders Grab all took and where the avatar goes', () => {
     expect(grabAllSay(2, 'Root ale', true)).toBe('2 × Root ale: walking to the tap.');

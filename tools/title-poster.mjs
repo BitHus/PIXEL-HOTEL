@@ -1,7 +1,7 @@
 // THE START PICTURE (26 Dec): photographs the live title scene for the picture inside three.html (client/startPicture.ts). Run it again whenever
 // the title's scene, logo or camera changes: node tools/title-poster.mjs <address of a dev server>   (npm run dev; default http://localhost:5173)
-// Writes client/src/assets/title: poster_stage.webp (phone: logo, dolls and stage on a clear ground; the sky is title_night.webp),
-// poster_wide*.webp (wide screens, by month; _small = inside the page, the sharp one is a file that takes over), poster.json (their places in the title's world units).
+// Writes client/src/assets/title: poster_stage.webp (phone) and poster_wide.webp (wide screens): logo, dolls and stage on a
+// clear ground, the town behind them comes from tools/title-town.mjs; poster.json (their places in the title's world units).
 import { statSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { chromium } from '@playwright/test';
@@ -49,19 +49,15 @@ const SCALE = 3;
   const left = frame.x - info.trimOffsetLeft / SCALE;
   const top = frame.y - info.trimOffsetTop / SCALE;
   const stage = { x: round((left - 180) / u), y: round((top - 351) / u), w: round(info.width / SCALE / u), h: round(info.height / SCALE / u) };
-  await sharp(data).resize({ width: Math.round(stage.w * 118) }).webp({ quality: 42, alphaQuality: 40, effort: 6, smartSubsample: true }).toFile(resolve(OUT, 'poster_stage.webp'));
+  await sharp(data).resize({ width: Math.round(stage.w * 102) }).webp({ quality: 38, alphaQuality: 40, effort: 6, smartSubsample: true }).toFile(resolve(OUT, 'poster_stage.webp'));
   // Wide: 1280 x 720, 720 / 5.6 px a unit; the anchor is the middle. Wider and taller than any normal window.
   const U = 720 / 5.6;
   const f = { x: -210, y: -135, w: 1700, h: 990 };
-  for (const [name, month] of [['poster_wide', 6], ['poster_wide_snow', 0]]) {
-    const wide = await shoot({ w: 1280, h: 720, month, frame: f, scale: 1 });
-    const flat = await sharp(wide).flatten({ background: '#141a33' }).png().toBuffer();
-    await sharp(flat).webp({ quality: 60, effort: 6, smartSubsample: true }).toFile(resolve(OUT, `${name}.webp`)); // a file of its own
-    await sharp(flat).resize({ width: 480 }).webp({ quality: 30, effort: 6, smartSubsample: true }).toFile(resolve(OUT, `${name}_small.webp`)); // inside the page
-  }
+  const flat = await shoot({ w: 1280, h: 720, month: 6, frame: f, scale: 1 });
+  await sharp(flat).webp({ quality: 50, alphaQuality: 60, effort: 6, smartSubsample: true }).toFile(resolve(OUT, 'poster_wide.webp'));
   const wide = { x: round((f.x - 640) / U), y: round((f.y - 360) / U), w: round(f.w / U), h: round(f.h / U) };
   // The logo's foot (title3d.ts placeButtons): WIDE.logoX / logoY less half the logo, from the middle of the picture.
   writeFileSync(resolve(OUT, 'poster.json'), `${JSON.stringify({ stage, wide, wideLogo: { x: -2.3, y: -0.36 } })}\n`);
 }
 await browser.close();
-for (const n of ['poster_stage', 'poster_wide', 'poster_wide_small', 'poster_wide_snow', 'poster_wide_snow_small']) console.log(n, await sharp(resolve(OUT, `${n}.webp`)).metadata().then((m) => `${m.width}x${m.height}`), statSync(resolve(OUT, `${n}.webp`)).size);
+for (const n of ['poster_stage', 'poster_wide']) console.log(n, await sharp(resolve(OUT, `${n}.webp`)).metadata().then((m) => `${m.width}x${m.height}`), statSync(resolve(OUT, `${n}.webp`)).size);

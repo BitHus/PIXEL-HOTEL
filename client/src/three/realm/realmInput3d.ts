@@ -78,6 +78,7 @@ import {
 } from '@pixel-hotel/shared';
 import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
+import { aimLeads } from './guideMarkPlan.ts';
 import { ripeBed } from './ripeBed.ts';
 import { seedHints } from './seedHints.ts';
 import { ripeBeside } from './ripeBeside.ts';
@@ -161,7 +162,8 @@ export interface RealmInputHooks {
   /** GP3-5: the side hosts a wide-hoe seed tap would try (the dotted ghost). */
   rowCells?(host: RealmCell, body: RealmBody): RealmCell[];
   busy(): boolean;
-  stoneHuntActive?(): boolean;
+  /** The guide's mark on the land now (guideMarkPlan.ts), or null: it and the aim box never show together (aimLeads). */
+  landMark?(): { calm: boolean } | null;
   /** FIRST HOUR 18 DEC: the block the guide marks for a punch step (guideMarkPlan.ts), or null. */
   guideBlock?(): RealmCell | null;
   /** TESTER 19 DEC H1: the marked block while the guide asks for a PUNCH (not a plant step), or null; seeds in hand punch it too. */
@@ -855,6 +857,8 @@ export function createRealmInput3d(h: RealmInputHooks) {
     if (held?.pending && !held.pending.aim && h.clock() - held.at >= AIM_MS / 1000) held.pending.aim = true;
   }
 
+  /** The aim box or the ghost is on screen: the guide's mark steps away (realm3d.ts). */
+  let aimShows = false;
   /** The ghost: what a tap or the Action button would do now (PC: under the mouse; touch: the target in front). */
   function showGhost(): RealmTarget | null {
     hints.hide();
@@ -863,6 +867,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     const b = body();
     const fx = h.fx();
     showSweep([]);
+    aimShows = false;
     if (!g || !realm || !b || !fx) return null;
     const kind = toolKind(tool);
     if (handTool(kind) || rodOut() || h.pond?.fishing) { // the rod (or a line out): no yellow block to act on
@@ -872,11 +877,12 @@ export function createRealmInput3d(h: RealmInputHooks) {
       return null;
     }
     let target = aim(actionHeld);
+    const hv = hover ? pick(hover) : null;
+    const leads = aimLeads(h.landMark?.() ?? null, { acting: !!held || actionHeld || !!picking, block: kind === 'block', pointing: !!hv });
     const now = h.harvest?.now();
-    if (kind === 'seed' && now != null && !h.busy() && isFoodSeed(tool as SeedId)) {
+    if (leads && kind === 'seed' && now != null && !h.busy() && isFoodSeed(tool as SeedId)) {
       hints.field(realm, g, tool as SeedId, b, h.bonus(), h.otherCrops?.() ?? 0, now);
     }
-    const hv = hover ? pick(hover) : null;
     if (hv && !held && !actionHeld && !picking) {
       if (kind === 'block') {
         const face = placeFace(g, hv);
@@ -890,6 +896,11 @@ export function createRealmInput3d(h: RealmInputHooks) {
     }
     tag.hide();
     ghost.hide();
+    if (!leads) { // the guide's mark is the one highlight; the button and a tap still work on the target
+      fx.target(null);
+      return target;
+    }
+    aimShows = target !== null;
     const sample = hv && !held && !actionHeld && stairSample(g, hv, tool);
     if (hv && sample && inRealmReach(feetCell(b), hv, h.bonus())) {
       fx.target(null);
@@ -902,11 +913,6 @@ export function createRealmInput3d(h: RealmInputHooks) {
       return null;
     }
     if (kind === 'fist' || (target.kind === 'punch' && seedPunchOn(target))) {
-      // The stone route draws its own block. Keep manual targeting and Punch available.
-      if (h.stoneHuntActive?.() && !held && !actionHeld && !hv) {
-        fx.target(null);
-        return target;
-      }
       fx.target(target);
       if (!picking && target.kind === 'punch' && h.sweepCells) showSweep(h.sweepCells(target, b));
       return target;
@@ -956,6 +962,9 @@ export function createRealmInput3d(h: RealmInputHooks) {
       // Keep the new pitch direction across a whole row, even when the avatar walks around it.
       roofFacing = ((match.facing ?? roofFacing ?? previewFacing ?? 0) + 1) % 4;
       match.clear();
+    },
+    get aimShows(): boolean {
+      return aimShows;
     },
     clearMatch: () => match.clear(),
     /** The block face under a screen point (e2e, the same pick a press uses). */

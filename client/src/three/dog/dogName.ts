@@ -1,4 +1,4 @@
-// The dog's name field (adopting and renaming share it): the cat's name rules (shared itemUse.ts cleanPetName).
+// The dog's name field (the adoption card: the one time it is named): the cat's name rules (shared itemUse.ts cleanPetName).
 import { PET_NAME_MAX } from '@pixel-hotel/shared';
 
 export const NAME_RULE = 'Letters, digits and spaces only.';

@@ -41,22 +41,27 @@ describe('the start picture (26 Dec)', () => {
     const page = stylesAfterPicture(posterHtml(read('../../three.html').replace('</head>', () => built.slice(7)), assets));
     const splash = page.indexOf('id="boot-splash"');
     expect(splash).toBeGreaterThan(0);
-    expect(page.slice(0, splash).match(/data:image\/webp;base64,/g)).toHaveLength(2); // the night sky and the title's scene
+    expect(page.slice(0, splash).match(/data:image\/webp;base64,/g)).toHaveLength(3); // the town in summer and in snow, and the title's scene
     expect(page.slice(0, splash)).not.toContain('rel="stylesheet"');
     expect(page.match(/rel="stylesheet"/g)).toHaveLength(2); // style.css and the built one, both after the picture
     expect(page.indexOf('a.css')).toBeGreaterThan(splash);
     expect(page).not.toContain('<!--start-picture');
   });
 
-  it('offers Play before the module and leaves both wide previews to the wide layout', () => {
+  it('offers Play before the module and leaves the wide pictures to the wide layout', () => {
     const page = posterHtml(read('../../three.html'), assets);
     expect(page).toContain('<button id="boot-play"');
     expect(page).toContain('play.onclick=()=>{play.disabled=true}');
     expect(page.indexOf('play.onclick=')).toBeLessThan(page.indexOf('src="./src/three/boot3d.ts"'));
-    expect(page.match(/data:image\/webp;base64,/g)).toHaveLength(2);
+    expect(page.match(/data:image\/webp;base64,/g)).toHaveLength(3);
     const wide = page.slice(page.indexOf('@media (min-aspect-ratio: 5/4)'), page.indexOf('@keyframes boot-dot'));
-    expect(wide).toContain('poster_wide_small.webp');
-    expect(wide).toContain('poster_wide_snow_small.webp');
+    for (const f of ['poster_wide', 'town_wide', 'town_wide_snow']) expect(wide).toContain(`${f}.webp`);
+  });
+
+  it('knows the season before it paints', () => {
+    const page = posterHtml(read('../../three.html'), assets);
+    expect(page.indexOf("toggle('snow-month'")).toBeLessThan(page.indexOf('id="boot-splash"'));
+    expect(page).toContain('.snow-month{--town:');
   });
 
   it('stays small: a phone waits for the whole page before its scripts run', () => {

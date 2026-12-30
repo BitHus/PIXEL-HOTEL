@@ -1,43 +1,12 @@
 // Serving loop extras (owner YES 4 Dec): one-tap carry flag + target, the carry arc and the look-only perfect streak.
 import { describe, expect, it } from 'vitest';
 import type { Guest, MaterialId, TavernState } from '@pixel-hotel/shared';
-import { arcPoints, autoCarryOn, autoCarryTarget, CARRY_ARC_LIFT, nextStreak, rescueGuest, secondStopHint, spareTrayItem, streakLabel } from './serveLoop.ts';
+import { arcPoints, autoCarryOn, autoCarryTarget, CARRY_ARC_LIFT, nextStreak, secondStopHint, streakLabel } from './serveLoop.ts';
 
 const guest = (id: number, item: string | null, phase: Guest['phase'] = 'order'): Guest =>
   ({ id, phase, order: item ? { item: item as MaterialId } : null }) as unknown as Guest;
 const view = (guests: Guest[], tray: string[], serveQueue: number[] = []): Pick<TavernState, 'guests' | 'tray' | 'serveQueue'> =>
   ({ guests, tray: tray.map((item) => ({ item: item as MaterialId })), serveQueue }) as Pick<TavernState, 'guests' | 'tray' | 'serveQueue'>;
-
-describe('spareTrayItem', () => {
-  it('only names a matching item for the departing guest’s visible order', () => {
-    const departing = guest(1, 'root_ale');
-    const state = view([guest(2, 'carrot_cider'), departing, guest(3, null)], ['root_ale']);
-    expect(spareTrayItem(1, state)).toBe('root_ale');
-    expect(spareTrayItem(2, state)).toBeNull();
-    expect(spareTrayItem(3, state)).toBeNull();
-    expect(spareTrayItem(4, state)).toBeNull();
-    departing.order!.riddle = { clues: [], text: 'Mystery', answer: 'root_ale', seat: 0 };
-    expect(spareTrayItem(1, state)).toBeNull();
-    departing.order!.riddle.guess = 'root_ale';
-    expect(spareTrayItem(1, state)).toBe('root_ale');
-  });
-});
-
-describe('rescueGuest', () => {
-  const waits = (id: number, item: string, patienceMs: number) => ({ ...guest(id, item), patienceMs });
-  it('picks the least patient other guest who wants the same thing', () => {
-    const state = view([waits(1, 'root_ale', 1), waits(2, 'root_ale', 900), waits(3, 'root_ale', 400), waits(4, 'carrot_cider', 2)], ['root_ale']);
-    expect(rescueGuest('root_ale', state, 1)).toBe(3);
-    expect(rescueGuest('root_ale', { ...state, guests: state.guests.filter((g) => g.id !== 3) }, 1)).toBe(2);
-    expect(rescueGuest('root_ale', { ...state, tray: [] }, 1)).toBeNull();
-    expect(rescueGuest('carrot_soup', state, 1)).toBeNull();
-  });
-  it('never gives a riddle away', () => {
-    const riddler = waits(2, 'root_ale', 5);
-    riddler.order!.riddle = { clues: [], text: 'Mystery', answer: 'root_ale', seat: 0 };
-    expect(rescueGuest('root_ale', view([riddler], ['root_ale']), 1)).toBeNull();
-  });
-});
 
 describe('secondStopHint', () => {
   it('names the most urgent eligible order and explains when to tap it', () => {

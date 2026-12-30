@@ -52,7 +52,7 @@ export function dogView(state: GameState, now: number, enabled?: boolean): DogVi
 }
 
 export type DogProblem = 'locked' | 'have' | 'name' | 'gems';
-/** Takes the dog home for DOG_PRICE gems under `rawName` (the cat's name rules). */
+/** Takes the dog home for DOG_PRICE gems under `rawName` (the cat's name rules). The ONLY place that sets its name (owner 30 Dec: once). */
 export function adoptDog(state: GameState, rawName: string, now: number, enabled?: boolean): { state: GameState; name: string } | { problem: DogProblem } {
   const v = dogView(state, now, enabled);
   if (v.name !== null) return { problem: 'have' };
@@ -61,13 +61,6 @@ export function adoptDog(state: GameState, rawName: string, now: number, enabled
   if (!name) return { problem: 'name' };
   const paid = applyChange(state, { reason: 'dog', gems: -DOG_PRICE, note: 'adopted the dog' }, now);
   return paid ? { state: { ...paid, player: { ...paid.player, dog: { name, day: 0, digs: 0, at: 0 } } }, name } : { problem: 'gems' };
-}
-
-/** Null = no dog, or a bad name. */
-export function renameDog(state: GameState, raw: string): GameState | null {
-  const dog = dogOf(state.player);
-  const name = cleanPetName(raw);
-  return dog && name ? { ...state, player: { ...state.player, dog: { ...dog, name } } } : null;
 }
 
 /** The dog digs at `place`: one common thing into the bag. Null = no dog, nothing left today, or too soon. */
