@@ -26,6 +26,24 @@ function pixelFault(id: string): string | null {
 }
 
 describe('3D family item icons', () => {
+  it('shows distinct Endesga mushroom spores with a dark rim at bag size', () => {
+    const urls = familyIconUrls();
+    const pictures = new Set<string>();
+    for (const id of ['glowcap_spore', 'brown_cap_seed', 'glowshroom_seed']) {
+      expect(urls.has(id), id).toBe(true);
+      expect(FROM_MODEL.has(id), id).toBe(false);
+      expect(pixelFault(id), id).toBeNull();
+      const { data } = PNG.sync.read(readFileSync(new URL(`../../assets/sprites/icons/${id}.png`, import.meta.url)));
+      pictures.add(data.toString('base64'));
+      for (let p = 0; p < data.length; p += 4) {
+        if (!data[p + 3]) continue;
+        if ([-128, -4, 4, 128].some(offset => !data[p + offset + 3])) {
+          expect(data.toString('hex', p, p + 3), id).toBe('181425');
+        }
+      }
+    }
+    expect(pictures.size).toBe(3);
+  });
   it('has a PNG for every listed id (the glob pattern follows the list)', () => {
     expect([...familyIconUrls().keys()].sort()).toEqual([...FAMILY_ITEM_ICONS].sort());
   });
