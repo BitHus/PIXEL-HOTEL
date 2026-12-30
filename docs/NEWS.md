@@ -1,3 +1,6 @@
+- 30 Dec (local). The mine and the crypt are gone from your own land: those cells are yours to build on. Their doors now stand in the park's wood, a timbered mine in the rock and an old stone arch among graves. Worlds still takes you there too.
+- 30 Dec (local). Outside the east wall of town the look-only mine and crypt are gone: the real doors in the park's wood are the only ones.
+- 30 Dec (local). Going down into the crypt or the mine while your doll walks to the taps no longer opens the pour panel over the run (it hid Hit, Roll and Leave); the guest's order stays open.
 - 30 Dec (local). Serving on the phone is calmer: one Serve button inside your tray, and a guest who leaves is one quiet line.
 - 30 Dec (local). Your dog gets its name once, casts one shadow, and only one thing lights up on your land while you wait for a plant.
 - 30 Dec (local). The title and loading screen show the town of today, castle and all, with Frawg beside you.
