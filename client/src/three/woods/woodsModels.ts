@@ -167,13 +167,13 @@ export function mushroomGeometry(picked = false): THREE.BufferGeometry {
 }
 
 /** Wild leeks: broad bright leaves in a fan with white feet and round lilac heads; picked = short stubs. */
-export function herbGeometry(picked = false): THREE.BufferGeometry {
+export function herbGeometry(picked = false, mint = false): THREE.BufferGeometry {
   const t = emptyTri();
   const leaf = new THREE.ConeGeometry(0.075, 1, 4);
   const stem = new THREE.CylinderGeometry(0.03, 0.045, 1, 5);
   const head = new THREE.IcosahedronGeometry(1, 1);
-  const g1 = mixCol('green', 'lime', 0.55);
-  const g2 = mixCol('lime', 'butter', 0.18);
+  const g1 = mint ? mixCol('green', 'sky', 0.35) : mixCol('green', 'lime', 0.55);
+  const g2 = mint ? mixCol('green', 'white', 0.32) : mixCol('lime', 'butter', 0.18);
   const white = mixCol('cream', 'white', 0.5);
   const n = 9;
   for (let k = 0; k < n; k++) {
@@ -233,9 +233,16 @@ export function addFloe(out: TriMesh, x: number, y: number, z: number, k: number
 }
 
 /** The leaf trees you chop: the wood's own shape with some grass at the foot. */
-export function chopTreeGeometry(kind: 'round' | 'tall'): THREE.BufferGeometry {
+export function chopTreeGeometry(kind: 'round' | 'tall', hollow = false): THREE.BufferGeometry {
   const t = emptyTri();
   addWood(t, kind, 1, 0, 0, 0);
+  if (hollow) {
+    const knot = new THREE.IcosahedronGeometry(1, 1);
+    pushGeo(t, knot, M(0, 0.96, 0.17, 0.18, 0.27, 0.085), CUT);
+    pushGeo(t, knot, M(0, 0.96, 0.21, 0.145, 0.22, 0.06), mixCol('ink', 'walnut', 0.25));
+    pushGeo(t, knot, M(0, 0.81, 0.25, 0.1, 0.065, 0.06), mixCol('orange', 'gold', 0.65));
+    knot.dispose();
+  }
   for (let i = 0; i < 5; i++) {
     const a = i * 1.35 + 0.5;
     blade(t, Math.cos(a) * 0.36, -0.02, Math.sin(a) * 0.36, a, 0.24 + 0.07 * (i % 3), 0.08, 0.1, LEAF.bush.lo, LEAF.bush.hi);

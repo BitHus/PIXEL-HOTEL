@@ -116,6 +116,11 @@ function fishingSource(id: string): string {
 }
 
 export function sourceOf(id: string): string {
+  if (id === 'sea_kelp') return 'Search the pools at South Beach at low tide.';
+  if (id === 'river_mint') return 'Pick mint by the river in the park or by fresh water on your land.';
+  if (id === 'hop_cone') return 'Chop birches in the park woods.';
+  if (id === 'wild_honey') return 'Chop hollow elms in the park woods.';
+  if (id === 'cave_salt') return 'Break pale stones in the mine.';
   const parts: string[] = [];
   const enemies = droppedBy(id);
   if (enemies.length > 0) parts.push(`Drops from: ${enemies.map((e) => ENEMY_NAMES[e]).join(', ')}`);

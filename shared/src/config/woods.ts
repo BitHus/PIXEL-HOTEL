@@ -33,10 +33,11 @@ export interface WoodsTreeDef {
   /** At most ONE of these falls out with the wood: the chance of each (0 to 1, together under 1). */
   extras: Partial<Record<MaterialId, number>>;
 }
+export const WOODS_HOLLOW_LOOT = { wild_honey: 1 } as const;
 /** The 22 trees together give 2.36 wood, 0.20 resin and 0.04 amber a tree: not more than the old one-kind-fits-all roll (2.5, 0.20, 0.045). */
 export const WOODS_TREES: Readonly<Record<WoodsTreeKind, WoodsTreeDef>> = {
   oak: { name: 'Oak', hits: 7, wood: { min: 3, max: 4 }, extras: { golden_acorn: 0.04, amber: 0.04, resin: 0.1 } },
-  birch: { name: 'Birch', hits: 3, wood: { min: 1, max: 2 }, extras: { brown_cap: 0.15, resin: 0.05 } },
+  birch: { name: 'Birch', hits: 3, wood: { min: 1, max: 2 }, extras: { brown_cap: 0.15, resin: 0.05, hop_cone: 0.6 } },
   fir: { name: 'Fir', hits: 5, wood: { min: 2, max: 3 }, extras: { amber: 0.04, resin: 0.5 } },
   elm: { name: 'Elm', hits: 5, wood: { min: 2, max: 3 }, extras: { amber: 0.07, resin: 0.1 } },
 };

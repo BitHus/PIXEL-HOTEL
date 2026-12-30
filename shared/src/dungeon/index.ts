@@ -29,7 +29,7 @@ export { capLoot, capRolls, withCaps, type CapKind } from './caveCaps.ts';
 export { type GroundPouch, type PouchState, pouchInReach } from './minePouch.ts';
 export { rhythmMash, rhythmMult, rhythmTimed } from './pickRhythm.ts';
 export { findHits, placeRockFinds, type FindsInput } from './rockFinds.ts';
-export { bandRoll, deepBandAt, deepBlockDrop, planVault, vaultLoot, vaultWallHits, type DeepBand, type VaultPlan } from './mineBands.ts';
+export { bandRoll, caveSaltAt, deepBandAt, deepBlockDrop, planVault, vaultLoot, vaultWallHits, type DeepBand, type VaultPlan } from './mineBands.ts';
 export { mineDepthLook, type MineDepthLook } from './mineDepths.ts';
 export { CAVE_GEOM, caveNodeFill, caveOreShare, generateCaveFloor, isRockKind, type CavePlan } from './caveGen.ts';
 export { getMineCave, MINE_CAVES, type CaveLight, type MineCaveType } from './mineCaves.ts';
