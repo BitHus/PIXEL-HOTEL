@@ -1,3 +1,5 @@
+- 30 Dec (local). On the title you and Frawg stand on the castle square itself, with a tavern cask and a lantern, no more plank stage.
+- 30 Dec (local). Your dog, your pets and the park's animals cast a real shadow, no dark blob under them.
 - 30 Dec (local). Thick timber lamp posts with fat lanterns, like the ones in the woods, now stand outside the tavern, in town and at the carnival.
 - 30 Dec (local). The rare packs are tied with a plain cord instead of a red wax seal.
 - 30 Dec (local). The mine and the crypt are gone from your own land: those cells are yours to build on. Their doors now stand in the park's wood, a timbered mine in the rock and an old stone arch among graves. Worlds still takes you there too.
