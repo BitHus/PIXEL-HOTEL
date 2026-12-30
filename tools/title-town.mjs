@@ -11,8 +11,8 @@ const BASE = process.argv[2] ?? 'http://localhost:5173';
 const OUT = resolve('client/src/assets/title');
 /** p = the camera, t = what it looks at, f = its angle, hz = where the sky ends; max = the heaviest file, bytes; width = of the file. */
 const SHOTS = [
-  { name: 'town_tall', w: 720, h: 1560, p: [25, 7.6, 34], t: [25, 4.6, 0], f: 50, hz: 0.45, width: 300, max: 6200 },
-  { name: 'town_wide', w: 1600, h: 900, p: [24, 6.6, 30.5], t: [21.6, 3.6, 0], f: 42, hz: 0.4, width: 1600, max: 31500 },
+  { name: 'town_tall', w: 720, h: 1560, p: [25, 7.6, 34], t: [25, 4.6, 0], f: 50, hz: 0.45, width: 250, max: 5650 },
+  { name: 'town_wide', w: 1600, h: 900, p: [24, 6.6, 30.5], t: [21.6, 3.6, 0], f: 42, hz: 0.4, width: 1200, max: 31500 },
 ];
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--ignore-gpu-blocklist'] });
 for (const [season, date] of [['', '2027-06-20T10:00:00Z'], ['_snow', '2027-01-20T10:00:00Z']]) {
