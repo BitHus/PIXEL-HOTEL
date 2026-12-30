@@ -1,3 +1,8 @@
+- 30 Dec (local). Gather sea kelp in South Beach pools at low tide, pick mint by fresh water, chop birches for hops and hollow elms for honey, and break pale mine stones for cave salt.
+- 30 Dec (local). Every door in the tavern, its cellar and your own room is new: a painted home door with a round window, a cellar door with a cask end and tap, a red brick arch out of the cellar, an ivy arch with a picket gate to your land and a big double front door.
+- 29 Dec (local). The crypt walls are made anew: arched niches with skulls and bones, wall graves with a stone coffin, candle niches, coloured windows, bookcases, shields with swords, casks, water-spouting gargoyles, overgrown arches, banners, torches and chains.
+- 29 Dec (local). Five pieces of crypt furniture have new models: the bone chair, the bone throne, the coffin table, the toothy chest and the shard lantern.
+- 29 Dec (local). The two flower beds before the castle are planted anew: low stone walls full of leafy bushes with red, white, purple, pink and yellow flowers; in winter the bushes wear snow.
 - The town's roofs are one family now: slate blue, moss, brick and brown, all equally dark, in three patterns that come back; castle, Grand Hotel, well and market stalls join in.
 - The aquarium is all new: heavy oak and iron, clear water, waving plants and rising bubbles, with your own fish in it. And there are four more to make at the Workshop: a bowl on a stool, a porthole for the wall, a tall column and a long tank for five fish.
 - 29 Dec (local). Riveted copper plates for your wall and an old garden floor with moss and clover, both drawn new.

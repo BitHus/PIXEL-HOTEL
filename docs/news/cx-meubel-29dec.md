@@ -1,1 +1,0 @@
-- 30 Dec (local). Gather sea kelp in South Beach pools at low tide, pick mint by fresh water, chop birches for hops and hollow elms for honey, and break pale mine stones for cave salt.

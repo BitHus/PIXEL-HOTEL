@@ -1,1 +1,0 @@
-- 30 Dec (local). Every door in the tavern, its cellar and your own room is new: a painted home door with a round window, a cellar door with a cask end and tap, a red brick arch out of the cellar, an ivy arch with a picket gate to your land and a big double front door.
