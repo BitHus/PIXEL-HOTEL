@@ -29,7 +29,7 @@ try {
   await page.waitForTimeout(5000);
   await page.screenshot({ path: `${out}/cellar-in.png`, timeout: 120000 });
   console.log('door', JSON.stringify(await page.evaluate(() => window.__ph3d.me.pos)));
-  await page.evaluate(() => { const { me } = window.__ph3d; me.follow([{ x: me.pos.x, y: 9.5 * 32 }, { x: 8 * 32, y: 7.5 * 32 }], null, false); });
+  await page.evaluate(([x, z]) => { const { me } = window.__ph3d; me.follow([{ x: me.pos.x, y: 9.5 * 32 }, { x: x * 32, y: z * 32 }], null, false); }, (process.env.STAND ?? '8,6.2').split(',').map(Number)); // STAND=x,z in cells
   await page.waitForTimeout(7000);
   console.log('middle', JSON.stringify(await page.evaluate(() => window.__ph3d.me.pos)));
   await round('cellar');

@@ -4,18 +4,22 @@
 // lights are for the doll and the player's things only. Where it blocks is a rule (shared room.ts vaultBlockers); this file only draws.
 import * as THREE from 'three';
 import { VAULT_ARCHES } from '@pixel-hotel/shared';
-import { fadeWanted } from '../../core/occlusion.ts';
+import { type Box3u, fadeWantedParts } from '../../core/occlusion.ts';
 import { retryDownload } from '../../models/retryDownload.ts';
 
-const PARTS = ['floor', 'north', 'west', 'east', 'south', 'stair', 'pillar0', 'pillar1', 'beam', 'worn'] as const;
+const PARTS = ['floor', 'north', 'west', 'east', 'south', 'stair', 'pillar0', 'pillar1', 'beam', 'worn', 'niche', 'pane', 'wornNiche'] as const;
 export type VaultPart = (typeof PARTS)[number];
+/** What lies behind a wall: gone while that wall is low (world.ts squashes the near walls), or it would show over its top. */
+const BEHIND: Partial<Record<VaultPart, 'north' | 'east'>> = { niche: 'north', wornNiche: 'north', pane: 'east' };
+const LOW = 0.6;
 
-/** What hides the doll when the camera turns becomes see-through: its box (world units). */
-const TALL: Partial<Record<VaultPart, { minX: number; maxX: number; minY: number; maxY: number; minZ: number; maxZ: number }>> = {
-  stair: { minX: 0, maxX: 2.7, minY: 0, maxY: 2.6, minZ: 0, maxZ: 6.2 },
-  pillar0: { minX: 5.05, maxX: 5.95, minY: 0, maxY: 3, minZ: 3.05, maxZ: 3.95 },
-  pillar1: { minX: 12.05, maxX: 12.95, minY: 0, maxY: 3, minZ: 3.05, maxZ: 3.95 },
-  beam: { minX: 3.3, maxX: 16, minY: 2.95, maxY: 3.4, minZ: 3.29, maxZ: 3.71 },
+/** What hides the doll when the camera turns becomes see-through: its boxes (world units). */
+export const TALL: Partial<Record<VaultPart, readonly Box3u[]>> = {
+  stair: [{ minX: 0, maxX: 2.7, minY: 0, maxY: 2.6, minZ: 0, maxZ: 6.2 }],
+  pillar0: [{ minX: 5.05, maxX: 5.95, minY: 0, maxY: 3, minZ: 3.05, maxZ: 3.95 }],
+  pillar1: [{ minX: 12.05, maxX: 12.95, minY: 0, maxY: 3, minZ: 3.05, maxZ: 3.95 }],
+  // 0.6 more below and above: the ray starts at the chest, head and legs count too. The second one is the corner piece to the back wall.
+  beam: [{ minX: 3.3, maxX: 16, minY: 2.35, maxY: 4, minZ: 3.29, maxZ: 3.71 }, { minX: 3.3, maxX: 3.72, minY: 2.35, maxY: 4, minZ: 0, maxZ: 3.71 }],
 };
 const SEEN_THROUGH = 0.28;
 
@@ -79,7 +83,9 @@ export function buildBigVault(cols: number, rows: number, worn: boolean, wall: R
   const shade = new THREE.Mesh(new THREE.PlaneGeometry(cols, rows).rotateX(-Math.PI / 2).translate(cols / 2, 0.013, rows / 2), new THREE.ShadowMaterial({ opacity: 0.42 }));
   shade.receiveShadow = true;
   shade.raycast = () => {};
-  own.add(shade, windowBeam(cols));
+  const shaft = windowBeam(cols);
+  own.add(shade, shaft);
+  const behind: { o: THREE.Object3D; of: THREE.Group }[] = [{ o: shaft, of: wall.east }]; // no window in sight = no light falling out of the air
   const lights = [1, 3].map((n) => {
     const l = new THREE.PointLight('#ffb870', 7, 8, 1.3);
     l.position.set(VAULT_ARCHES[n]!, 1.9, 1.4);
@@ -91,11 +97,13 @@ export function buildBigVault(cols: number, rows: number, worn: boolean, wall: R
       const plain = new THREE.MeshBasicMaterial({ map: file.map!, toneMapped: false, fog: false });
       for (const name of PARTS) {
         const g = file.get(name);
-        if (!g || (name === 'worn' && !worn)) continue;
+        if (!g || (name.startsWith('worn') && !worn)) continue;
         const m = new THREE.Mesh(g, name in TALL ? plain.clone() : plain);
         m.name = `vault:${name}`;
         m.raycast = () => {};
+        const back = BEHIND[name];
         (name in wall ? wall[name as keyof typeof wall] : own).add(m);
+        if (back) behind.push({ o: m, of: wall[back] });
         if (name in TALL) faded.set(name, { mesh: m, on: false });
       }
     }, () => {}); // no net: the next visit asks again
@@ -103,8 +111,9 @@ export function buildBigVault(cols: number, rows: number, worn: boolean, wall: R
   return {
     lights,
     seeThrough(avatar, g) {
+      for (const b of behind) b.o.visible = b.of.scale.y > LOW;
       for (const [name, f] of faded) {
-        const on = fadeWanted(f.on, TALL[name]!, avatar, g);
+        const on = fadeWantedParts(f.on, TALL[name]!, avatar, g);
         if (on === f.on) continue;
         f.on = on;
         f.mesh.material.transparent = on;

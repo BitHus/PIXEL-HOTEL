@@ -3,7 +3,7 @@
 # shade and bounce light into one picture on a very light copy. The game draws that copy unlit: one draw call, the light is free on a phone.
 #   blender -b -t 2 --python art-src/blender/build_cellar.py -- <out folder> [picture size] [samples]   (idle priority: a bake on all cores makes the PC stutter; trial = 512 16)
 # Game axes: x right, y up, z into the room; in here (x, -z, y). 1 unit = 1 cell.
-# Parts in the file (client room/shell/bigVault.ts): floor, north, west, east, south, stair, pillar0, pillar1, beam, and worn (what the player mends).
+# Parts in the file (client room/shell/bigVault.ts): floor, north, west, east, south, stair, pillar0, pillar1, beam, worn (what the player mends), niche, pane and wornNiche (behind a wall).
 import bpy, bmesh, sys, os, random
 from math import pi, sin, cos, sqrt, atan2
 from mathutils import Vector, Matrix
@@ -75,7 +75,7 @@ MAT.update(iron=flat('iron', '#3b3f49'), glass=flat('glass', '#ffd9a0', 6), sky=
 
 # ---------- the full model
 HIGH = {}
-STATE = ['']   # '' = always there, '-' = only when mended, '!' = only while run down, '=' = the stair, pillars and beam (they go see-through in the game)
+STATE = ['']   # '' = always there, '-' = only when mended, '!' = only while run down
 def bucket(mat):
     mat += STATE[0]
     if mat not in HIGH: bm = bmesh.new(); bm.loops.layers.float_color.new('tone'); HIGH[mat] = bm
@@ -168,7 +168,6 @@ for i, (cx, half) in enumerate(ARCHES):
         t0, t1 = pi * k / N + .012, pi * (k + 1) / N - .012; e = .025 if k == N // 2 else 0
         q = [pt(t0, 0), pt(t1, 0), pt(t1, RING + e), pt(t0, RING + e)]
         solid('stone', [(x, y, -DEEP) for x, y in q] + [(x, y, .065 + e) for x, y in q], tone(PALE), .024)
-STATE[0] = '='
 # The stair along the left wall: worn treads with a nose, coursed cheeks, the dark arch into the house over its landing, a timber rail.
 run = (STAIR_L - LAND_Z) / STEPS; up = LAND_H / STEPS
 for k in range(STEPS):
@@ -222,7 +221,6 @@ def pillar():
 BEAM0, BEAM1 = 2.98, 3.4
 for px, pz in PILLARS: pillar()
 for n in range(3): box('woodx', 3.3 + n * 4.23, min(W - .02, 3.3 + n * 4.23 + 4.22), BEAM0, BEAM1, pz - .21, pz + .21, tone(OAK), .03, .004)
-STATE[0] = ''
 # The oak plate on the walls, the corner posts, straps; the low front edge.
 for n in range(4): box('woodx', n * 4.05 - .1, n * 4.05 + 3.94 if n < 3 else W + .1, H, H + .26, -.3, .16, tone(OAK), .03, .003)
 for n in range(4): 
@@ -293,7 +291,7 @@ while z < D - .02:
     d = min(rnd.uniform(.6, .95), D - z); box('stone', 13.02, 13.24, -.1, .008, z + .008, z + d - .008, tone(PALE), .015, .002); z += d
 highs = []
 for k, bm in HIGH.items():
-    me = bpy.data.meshes.new(k); bm.to_mesh(me); bm.free(); o = bpy.data.objects.new(k, me); me.materials.append(MAT[k.rstrip('-!=')]); bpy.context.collection.objects.link(o); highs.append(o)
+    me = bpy.data.meshes.new(k); bm.to_mesh(me); bm.free(); o = bpy.data.objects.new(k, me); me.materials.append(MAT[k.rstrip('-!')]); bpy.context.collection.objects.link(o); highs.append(o)
 print('FULL', sum(len(p.vertices) - 2 for o in highs for p in o.data.polygons), 'triangles')
 
 # ---------- the light copy (what the game draws)
@@ -363,10 +361,12 @@ for a, b in zip(posts, posts[1:]):
     ya, yb = rail(a) + .75, rail(b) + .75; h, t = .065, .1
     quad((X + t, ya - h, a), (X + t, yb - h, b), (X + t, yb + h, b), (X + t, ya + h, a)) ; quad((X - t, yb - h, b), (X - t, ya - h, a), (X - t, ya + h, a), (X - t, yb + h, b))
     quad((X - t, yb + h, b), (X + t, yb + h, b), (X + t, ya + h, a), (X - t, ya + h, a)); quad((X - t, ya - h, a), (X + t, ya - h, a), (X + t, yb - h, b), (X - t, yb - h, b))
+SLANT = low.faces.layers.int.new('slant'); SLANTS = []
 def lbeam(a, b, w, t):
     a, b = Vector(a), Vector(b); d = (b - a).normalized(); side = d.cross(Vector((0, 1, 0))).normalized(); u = side.cross(d).normalized()
     c = [[tuple(e + side * (sx * t / 2) + u * (sy * w / 2)) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for e in (a, b)]
-    for k in range(4): j = (k + 1) % 4; quad(c[0][k], c[0][j], c[1][j], c[1][k])
+    for k in range(4): j = (k + 1) % 4; quad(c[0][k], c[0][j], c[1][j], c[1][k])[SLANT] = 1
+    SLANTS.append((PART[0], c))
 for n, (px, pz) in enumerate(PILLARS):
     part('pillar%d' % n)
     lbox(px - .58, px + .58, 0, .36, pz - .58, pz + .58, 'B'); lbox(px - .48, px + .48, .36, .56, pz - .48, pz + .48, 'B')
@@ -439,21 +439,32 @@ layer = np.array([0] * len(me.polygons)); me.attributes['part'].data.foreach_get
 im = bpy.data.images.new('corner', PX, PX, float_buffer=True); im.colorspace_settings.name = 'Non-Color'; n = nt.nodes.new('ShaderNodeTexImage'); n.image = im; nt.nodes.active = n
 bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in highs]; lo.select_set(True); bpy.context.view_layer.objects.active = lo
 sc.cycles.samples = SAMPLES; b = sc.render.bake; b.use_pass_direct = b.use_pass_indirect = b.use_pass_color = b.use_pass_diffuse = b.use_pass_emit = True; b.use_pass_glossy = b.use_pass_transmission = False
-def bake(name, run_down, bare=False):
+def bake(name, run_down):
     # Each pass is kept, so a bake that was stopped goes on where it was.
     keep = os.path.join(OUT, name + '.npz'); uvs = np.empty(len(me.loops) * 2, 'f'); me.uv_layers.active.data.foreach_get('uv', uvs)
     if os.path.exists(keep):
         d = np.load(keep)
         if d['uv'].shape == uvs.shape and np.allclose(d['uv'], uvs, atol=1e-4): return d['a']
     states(run_down)
-    for o in highs: o.hide_render = o.hide_render or (bare and o.name.endswith('='))
     bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in highs if not o.hide_render]; lo.select_set(True); bpy.context.view_layer.objects.active = lo
     bpy.ops.object.bake(type='COMBINED', use_selected_to_active=True, cage_extrusion=.045, max_ray_distance=.2, margin=8, use_clear=True)
-    q = im.size[0]; a = np.empty(q * q * 4, 'f'); im.pixels.foreach_get(a); a = np.clip(a.reshape(q, q, 4)[..., :3], 0, None); np.savez(keep, a=a, uv=uvs); print('BAKED', name, flush=True); return a
+    a = np.empty(PX * PX * 4, 'f'); im.pixels.foreach_get(a); a = np.clip(a.reshape(PX, PX, 4)[..., :3], 0, None); np.savez(keep, a=a, uv=uvs); print('BAKED', name, flush=True); return a
 clean = bake('clean', False); sc.cycles.samples = SAMPLES // 2; worn = bake('worn', True)
-# Floor and wall under the stair and the pillars got no light at all: black when the stair goes see-through. There the room without them counts.
-sc.cycles.samples = SAMPLES // 3; HALF = PX // 2; im = bpy.data.images.new('half', HALF, HALF, float_buffer=True); im.colorspace_settings.name = 'Non-Color'; n.image = im   # rarely seen: half as sharp
-bare = bake('bare', False, True).repeat(2, 0).repeat(2, 1); clean = np.where(clean.max(2, keepdims=True) < .012, bare, clean)
+# Floor and wall under the stair and the pillars got no light at all: black when the stair goes see-through. There the same stone from beside it is copied in.
+def refill(name, corner, u, v, size, take):
+    """The quad of this part with its corner there: its place (a along u, b along v) of every black texel, and take(a, b) = where to copy from."""
+    for p in me.polygons:
+        at = [(me.vertices[me.loops[k].vertex_index].co, np.array(me.uv_layers.active.data[k].uv) * PX) for k in p.loop_indices]
+        if PARTS[layer[p.index]] != name or len(at) != 4: continue
+        get = lambda q: next((t for co, t in at if (co - G(*q)).length < 1e-3), None)
+        o, x, y = get(corner), get([c + d * size[0] for c, d in zip(corner, u)]), get([c + d * size[1] for c, d in zip(corner, v)])
+        if o is None or x is None or y is None: continue
+        M = np.stack([(x - o) / size[0], (y - o) / size[1]], 1); ys, xs = np.nonzero(clean.max(2) < .012)
+        a, b_ = np.linalg.inv(M) @ (np.stack([xs + .5, ys + .5]) - o[:, None]); ok = (a > 0) & (a < size[0]) & (b_ > 0) & (b_ < size[1]); xs, ys, a, b_ = xs[ok], ys[ok], a[ok], b_[ok]
+        fx, fy = np.floor(M @ np.stack(take(a, b_)) + o[:, None]).astype(int).clip(0, PX - 1); clean[ys, xs] = clean[fy, fx]; print('FILLED', name, len(xs)); return
+    raise SystemExit('no quad for ' + name)
+refill('floor', (0, 0, 0), (1, 0, 0), (0, 0, 1), (W, D), lambda a, b: (np.where(a < 3, a + 6.2, a + 1.4), b))
+refill('west', (0, 0, 0), (0, 0, 1), (0, 1, 0), (D, H), lambda a, b: (7.15 + a % 4.7, b))
 # where the picture belongs to the run-down part (its triangles, with a rim)
 mask = np.zeros((PX, PX), bool); uv = me.uv_layers.active.data
 for p in me.polygons:
@@ -469,6 +480,60 @@ for f in [f for f in bm.faces if f[L] == PARTS.index('stair') and all(abs(v.co.x
     got = {v: l[U].uv.copy() for v, l in zip(f.verts, f.loops)}; vs = list(f.verts)[::-1]
     g = bm.faces.new([bm.verts.new((.03, v.co.y, v.co.z)) for v in vs]); g[L] = f[L]
     for l, v in zip(g.loops, vs): l[U].uv = got[v]
+# The beam's end by the right wall: its other end again, turned round.
+for f in [f for f in bm.faces if f[L] == PARTS.index('beam') and all(abs(v.co.x - 3.3) < 1e-4 for v in f.verts)]:
+    got = {v: l[U].uv.copy() for v, l in zip(f.verts, f.loops)}; vs = list(f.verts)[::-1]
+    g = bm.faces.new([bm.verts.new((W - .002, v.co.y, v.co.z)) for v in vs]); g[L] = f[L]
+    for l, v in zip(g.loops, vs): l[U].uv = got[v]
+# WOOD WITHOUT A NEW BAKE: these pieces take their picture from a clean stretch of the great beam (x 7.7 to 11.6), the irons from its strap.
+bm.normal_update(); BZ = PILLARS[0][1]; side_of = {}
+for f in bm.faces:
+    if f[L] == PARTS.index('beam') and f.calc_area() > 3:
+        n = f.normal; side_of['T' if n.z > .5 else 'B' if n.z < -.5 else 'S' if n.y < -.5 else 'N'] = [(Vector((l.vert.co.x, l.vert.co.z, -l.vert.co.y)), l[U].uv.copy()) for l in f.loops]
+def pick(side, x, c):
+    """The picture on that side of the great beam: x along it, c = 0 to 1 across it."""
+    at = Vector((x, BEAM0 + (BEAM1 - BEAM0) * c, BZ - .21 + .42 * c)); k = 1 if side in 'SN' else 2; q = side_of[side]
+    near = lambda X, C: next(uv for co, uv in q if abs(co.x - X) < .01 and abs(co[k] - C) < .01)
+    lo_c, hi_c = (BEAM0, BEAM1) if k == 1 else (BZ - .21, BZ + .21); o, a, b = near(3.3, lo_c), near(W, lo_c), near(3.3, hi_c)
+    return o + (a - o) * ((x - 3.3) / (W - 3.3)) + (b - o) * ((at[k] - lo_c) / (hi_c - lo_c))
+END = [(Vector((l.vert.co.x, l.vert.co.z, -l.vert.co.y)), l[U].uv.copy()) for f in bm.faces if f[L] == PARTS.index('beam') and all(abs(v.co.x - 3.3) < 1e-4 for v in f.verts) for l in f.loops]
+def board(name, c, iron=False):
+    """A closed beam between two rings of four corners (c[0], c[1], game axes), its faces to the outside."""
+    mid = sum((Vector(q) for ring in c for q in ring), Vector()) / 8; long = (Vector(c[1][0]) - Vector(c[0][0])).length; x0, x1 = (5.4, 5.6) if iron else (7.7, min(11.6, 7.7 + long))
+    def face(ps, uvs):
+        n = (Vector(ps[1]) - Vector(ps[0])).cross(Vector(ps[2]) - Vector(ps[0]))
+        if n.dot(sum((Vector(q) for q in ps), Vector()) / 4 - mid) < 0: ps, uvs = ps[::-1], uvs[::-1]
+        g = bm.faces.new([bm.verts.new(G(*q)) for q in ps]); g[L] = PARTS.index(name)
+        for l, uv in zip(g.loops, uvs): l[U].uv = uv
+    for k in range(4):
+        j = (k + 1) % 4; ps = [c[0][k], c[0][j], c[1][j], c[1][k]]; n = (sum((Vector(q) for q in ps), Vector()) / 4 - mid); n = n.normalized(); side = 'T' if n.y > .6 else 'B' if n.y < -.6 else 'S' if n.z > -.3 else 'N'
+        face(ps, [pick(side, x0, .12), pick(side, x0, .88), pick(side, x1, .88), pick(side, x1, .12)])
+    for ring in c: face(list(ring), [pick('T', 5.45, .3), pick('T', 5.45, .7), pick('T', 5.55, .7), pick('T', 5.55, .3)] if iron else [uv for _, uv in END])
+def ring(x0, x1, y0, y1, z): return [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)]
+# The slanting pieces (braces, broken boards): again, closed at both ends.
+bmesh.ops.delete(bm, geom=[f for f in bm.faces if f[bm.faces.layers.int['slant']]], context='FACES')
+for n, c in SLANTS: board(PARTS[n], c)
+# THE CORNER (owner, 30 Dec): at the stair the great beam turns 90 degrees and lies in the wall, right of the door. Lapped joint, two irons, a brace on the wall.
+board('beam', [ring(3.3, 3.72, BEAM0, BEAM1, .002), ring(3.3, 3.72, BEAM0, BEAM1, BZ - .21)])
+board('beam', [ring(3.285, 3.735, BEAM0 - .015, BEAM1 + .015, BZ - .56), ring(3.285, 3.735, BEAM0 - .015, BEAM1 + .015, BZ - .32)], True)
+board('beam', [[(x, y, z) for x, y, z in ((3.84, BEAM0 - .015, BZ - .225), (3.84, BEAM0 - .015, BZ + .225), (3.84, BEAM1 + .015, BZ + .225), (3.84, BEAM1 + .015, BZ - .225))], [(x, y, z) for x, y, z in ((4.08, BEAM0 - .015, BZ - .225), (4.08, BEAM0 - .015, BZ + .225), (4.08, BEAM1 + .015, BZ + .225), (4.08, BEAM1 + .015, BZ - .225))]], True)
+board('beam', [[(3.41, 2.52, .002), (3.61, 2.52, .002), (3.61, 2.74, .002), (3.41, 2.74, .002)], [(3.41, BEAM0, .72), (3.61, BEAM0, .72), (3.61, BEAM0 + .03, .5), (3.41, BEAM0 + .03, .5)]])
+# Under the oak head the capital's top is black (no light got there): a stone lid with the picture of its corner, for when the head is see-through.
+for n, (cx, cz) in enumerate(PILLARS):
+    f = next(f for f in bm.faces if f[L] == PARTS.index('pillar%d' % n) and f.normal.z > .9 and len(f.verts) == 4 and all(abs(v.co.z - CAP) < 1e-3 for v in f.verts))
+    at = {(round(l.vert.co.x - cx, 2), round(-l.vert.co.y - cz, 2)): l[U].uv.copy() for l in f.loops}; o = at[-.45, -.45]; a, b = at[.45, -.45] - o, at[-.45, .45] - o
+    g = bm.faces.new([bm.verts.new(G(cx + i * .27, CAP + .004, cz + j * .27)) for i, j in ((-1, 1), (1, 1), (1, -1), (-1, -1))]); g[L] = f[L]
+    for l, (i, j) in zip(g.loops, ((.04, .19), (.19, .19), (.19, .04), (.04, .04))): l[U].uv = o + a * i + b * j
+bm.faces.ensure_lookup_table()
+# The game squashes a near wall to look over it. What lies behind it (niches, the window's pane and bars) goes away then: parts of their own. The door's frame goes with its wall.
+PARTS += ['niche', 'pane', 'wornNiche']
+for f in bm.faces:
+    name = PARTS[f[L]]; c = f.calc_center_median(); x, y, z = c.x, c.z, -c.y
+    if name == 'north' and z < -.001 and y < H - .01: f[L] = PARTS.index('niche')
+    elif name == 'east' and x > W + .001 and y < H - .01: f[L] = PARTS.index('pane')
+    elif name == 'worn' and z < .001: f[L] = PARTS.index('wornNiche')
+    elif name.startswith('pillar') and y > CAP + .02: f[L] = PARTS.index('beam')   # the oak head goes see-through with its beam
+    elif name == 'stair' and x < 2.3 and z < .101 and y > LAND_H + .001: f[L] = PARTS.index('north')
 bm.normal_update(); bm.to_mesh(me); bm.free()
 for o in highs: o.select_set(False)
 me.materials.clear()

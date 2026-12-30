@@ -4,7 +4,8 @@ import { expect, it } from 'vitest';
 import * as THREE from 'three';
 import { createRoom, vaultBlockers } from '@pixel-hotel/shared';
 import { buildWorld } from '../../world.ts';
-import { buildBigVault } from './bigVault.ts';
+import { fadeWantedParts } from '../../core/occlusion.ts';
+import { buildBigVault, TALL } from './bigVault.ts';
 
 const ctx: unknown = new Proxy({}, { get: (_t, k) => (k === 'measureText' ? () => ({ width: 10 }) : k === 'getImageData' ? () => ({ data: new Uint8ClampedArray(4) }) : k === 'createLinearGradient' || k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : k === 'createImageData' ? (w: number, h: number) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }) : () => undefined), set: () => true });
 (globalThis as { document?: unknown }).document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => ctx, style: {} }) };
@@ -21,7 +22,7 @@ const part = (name: string) => gltf.meshes[gltf.nodes.find((n) => n.name === nam
 
 it('the file holds every part, with a picture mapping, for under 3,000 triangles and 700 KB', () => {
   let tris = 0;
-  for (const name of ['floor', 'north', 'west', 'east', 'south', 'stair', 'pillar0', 'pillar1', 'beam', 'worn']) {
+  for (const name of ['floor', 'north', 'west', 'east', 'south', 'stair', 'pillar0', 'pillar1', 'beam', 'worn', 'niche', 'pane', 'wornNiche']) {
     const p = part(name);
     expect(p.attributes.TEXCOORD_0, name).toBeDefined();
     tris += gltf.accessors[p.indices]!.count / 3;
@@ -62,4 +63,31 @@ it('the new cellar draws its own vault: two lamps, no old walls', () => {
   expect(old.seeThrough).toBeUndefined();
   const g = new THREE.Group();
   buildBigVault(16, 12, true, { north: g, west: g, east: g, south: g }, g).seeThrough({ x: 5, z: 2 }, { x: 0, z: 1 });
+});
+
+it('a low wall takes along what lies behind it: the light from its window goes out, and comes back with the wall', () => {
+  const wall = { north: new THREE.Group(), west: new THREE.Group(), east: new THREE.Group(), south: new THREE.Group() };
+  const own = new THREE.Group();
+  const v = buildBigVault(16, 12, true, wall, own);
+  const shaft = (): boolean => own.children[0]!.children[1]!.visible;
+  wall.east.scale.y = 0.2;
+  v.seeThrough({ x: 5, z: 6 }, { x: 0, z: 1 });
+  expect(shaft()).toBe(false);
+  wall.east.scale.y = 1;
+  v.seeThrough({ x: 5, z: 6 }, { x: 0, z: 1 });
+  expect(shaft()).toBe(true);
+});
+
+it('the great beam goes see-through when it crosses the doll, seen from the back', () => {
+  const g = { x: -Math.SQRT1_2, z: -Math.SQRT1_2 };
+  const hit = [5, 6, 7, 8].map((z) => fadeWantedParts(false, TALL.beam!, { x: 10, z }, g));
+  expect(hit).toContain(true);
+  expect(fadeWantedParts(false, TALL.beam!, { x: 10, z: 11.5 }, { x: Math.SQRT1_2, z: Math.SQRT1_2 })).toBe(false);
+});
+
+it('the great beam ends in the walls: the right one, and round the corner the back one, right of the door', () => {
+  const a = gltf.accessors[part('beam').attributes.POSITION!]!;
+  expect(a.min![2]!).toBeCloseTo(0, 1);
+  expect(a.max![0]!).toBeCloseTo(16, 1);
+  expect(a.min![0]!).toBeGreaterThan(2.7); // clear of the stair and the door
 });
