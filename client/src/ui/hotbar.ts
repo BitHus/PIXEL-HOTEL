@@ -11,6 +11,8 @@ import { furnitureIconUrl, materialIconUrl } from './itemIcon.ts';
 import { attachPress } from './press.ts';
 
 export interface HotbarHooks {
+  /** Read live overlay state for shortcuts only. Pointer taps still work in the bag. */
+  overlays?: { menu: { readonly isOpen: boolean }; panels: { readonly open: string | null } };
   onTap(index: number): void;
   onHold(index: number): void;
 }
@@ -36,7 +38,8 @@ export interface Hotbar {
 }
 
 /** Also accept the physical number row on layouts where the unshifted key is a symbol. */
-export function hotbarKey(key: string, code: string, count: number): number | null {
+export function hotbarKey(key: string, code: string, count: number, overlays?: HotbarHooks['overlays']): number | null {
+  if (overlays && (overlays.menu.isOpen || overlays.panels.open !== null)) return null;
   const digit = /^[1-9]$/.test(key) ? key : /^Digit[1-9]$/.test(code) ? code.slice(-1) : '';
   return digit && Number(digit) <= count ? Number(digit) - 1 : null;
 }
@@ -105,7 +108,7 @@ export function createHotbar(parent: HTMLElement, hooks: HotbarHooks, capacity =
 
   window.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.isComposing || e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(e) || e.target instanceof HTMLSelectElement || bar.hidden) return;
-    const index = hotbarKey(e.key, e.code, countShown);
+    const index = hotbarKey(e.key, e.code, countShown, hooks.overlays);
     if (index !== null && slots[index]?.root.getClientRects().length) hooks.onTap(index);
   });
 

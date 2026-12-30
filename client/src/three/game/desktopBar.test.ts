@@ -6,6 +6,21 @@ import { runSlots } from './runSlots.ts';
 
 describe('3D hotbar on a mouse screen', () => {
   const saved = ['a', 'b', 'c', 'd', 'e', 'f'];
+  it('ignores all nine shortcuts until both the menu and panels are closed', () => {
+    const menu = { isOpen: true };
+    const panels: { open: string | null } = { open: null };
+    const overlays = { menu, panels };
+    const shortcuts = () => Array.from({ length: 9 }, (_, i) =>
+      hotbarKey(String(i + 1), 'Digit' + (i + 1), 9, overlays));
+    expect(shortcuts()).toEqual(Array(9).fill(null));
+    expect(hotbarKey('&', 'Digit1', 9, overlays)).toBeNull();
+    menu.isOpen = false;
+    panels.open = 'settings';
+    expect(shortcuts()).toEqual(Array(9).fill(null));
+    expect(hotbarKey('9', 'Numpad9', 9, overlays)).toBeNull();
+    panels.open = null;
+    expect(shortcuts()).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+  });
   it('keeps the six saved stacks and binds the remaining keys to bag stacks in order', () => {
     const row = desktopRow(saved, ['g', 'h', 'i'], ['i', 'g', 'h']);
     expect(row).toEqual([...saved, 'g', 'h', 'i']);

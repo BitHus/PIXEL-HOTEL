@@ -180,12 +180,26 @@ export function createMidwinterLanterns3d(h: MidwinterLanternHooks) {
   return {
     sync,
     /** A press on a lantern lights it (true = the press is taken). */
-    press(at: Screen, forgive = false): boolean {
+    press(at: Screen, block: RealmCell | null, forgive = false): boolean {
       if (lanterns.length === 0) return false;
       let i = -1;
       if (!forgive) {
         ray.setFromCamera(new THREE.Vector2((at.x / innerWidth) * 2 - 1, -(at.y / innerHeight) * 2 + 1), h.camera());
-        i = lanterns.findIndex((l) => ray.intersectObject(l.group, true).length > 0);
+        // Use the same visible cell as the block picker, so cut-away blocks stay transparent.
+        let nearest = Infinity;
+        if (block) {
+          const min = new THREE.Vector3(block.x, block.y, block.z);
+          const box = new THREE.Box3(min, min.clone().addScalar(1));
+          const face = ray.ray.intersectBox(box, new THREE.Vector3());
+          if (face) nearest = ray.ray.origin.distanceTo(face);
+        }
+        lanterns.forEach((lamp, index) => {
+          const hit = ray.intersectObject(lamp.group, true)[0];
+          if (hit && hit.distance < nearest) {
+            nearest = hit.distance;
+            i = index;
+          }
+        });
       } else {
         let nearest = 22;
         lanterns.forEach((lamp, index) => {

@@ -34,7 +34,12 @@ it('can light a crystal after an interrupted walk and ignores stale arrivals', a
     camera.rotation.x = -Math.PI / 2;
     camera.updateMatrixWorld();
     scene.updateMatrixWorld();
-    const tap = () => layer.press({ x: 180, y: 390 });
+    const at = { x: 180, y: 390 };
+    const y = layer.list[0]!.y;
+    // Same screen point, with a block in front and then just the supporting ground.
+    expect(layer.press(at, { x, y: y + 2, z })).toBe(false);
+    expect(light).not.toHaveBeenCalled();
+    const tap = () => layer.press(at, { x, y: y - 1, z });
     expect(tap()).toBe(true);
     await vi.waitFor(() => expect(walkArrive).toHaveBeenCalledOnce());
     expect(tap()).toBe(true);

@@ -49,6 +49,7 @@ export interface Inventory3dHooks {
   bagOutfit: BagOutfit;
   ui: HTMLElement;
   panels: Panels;
+  menu: Pick<import('../core/gameMenu3d.ts').GameMenu, 'isOpen'>;
   toast: Toast;
   /** The info block top-left (the panel layout keeps clear of it). */
   info: HTMLElement;
@@ -440,6 +441,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   });
   const toolTap = hotbarToolTaps();
   const hotbar = createHotbar(h.ui, {
+    overlays: { menu: h.menu, panels },
     onTap: (index) => {
       if (h.ui.querySelector('.confirm-shade .item-card')) return;
       const r = run();

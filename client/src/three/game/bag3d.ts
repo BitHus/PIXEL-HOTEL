@@ -21,6 +21,7 @@ export interface Bag3dHooks {
   bagOutfit: BagOutfit;
   ui: HTMLElement;
   panels: Panels;
+  menu: Inventory3dHooks['menu'];
   toast: Toast;
   info: HTMLElement;
   view: RoomView3d;
@@ -58,7 +59,7 @@ export async function setupBag3d(h: Bag3dHooks) {
   const inventory = await setupInventory3d({
     holdTool: h.holdTool,
     bagOutfit: h.bagOutfit,
-    api, ui, panels, toast, info: h.info,
+    api, ui, panels, menu: h.menu, toast, info: h.info,
     room: () => view.room,
     startPlacing: (id) => build.startPlacing(id),
     // BAG ITEM WILL NOT PLACE (owner 5 Dec): a piece that came into the bag without an items answer (claw prize, craft, gift) is read here.

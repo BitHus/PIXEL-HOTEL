@@ -382,7 +382,7 @@ async function start(): Promise<void> {
     },
     forge: () => (stageOpen('workshop') ? () => progress?.openForge() : null),
     bagOutfit,
-    api, ui, panels, toast, info: hud.info, view, build, blocks,
+    api, ui, panels, menu: hud.menu, toast, info: hud.info, view, build, blocks,
     realm: () => realmRef,
     gold: () => gold,
     showPlaced: (id) => placedMark.show(id),

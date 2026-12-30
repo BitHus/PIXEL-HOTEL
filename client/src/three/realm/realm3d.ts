@@ -2184,12 +2184,13 @@ export function setupRealm3d(h: Realm3dHooks) {
     },
     press: (at: Screen) => {
       if (!active) return input.press(at);
-      if (arrival.skip() || glintPress(at) || lanterns.press(at) || finds.press(at) || wild.press(at)) return true;
+      if (arrival.skip() || glintPress(at)) return true;
       // NB2: a press on a plant (its crown or trunk, input.pick) means that plant: a landmark or piece card nearby never takes it.
       const hit = input.pick(at);
+      if (lanterns.press(at, hit) || finds.press(at) || wild.press(at)) return true;
       const onPlant = hit !== null && realm?.plants[realmKey(hit)] !== undefined;
       const bareHand = !onPlant && !input.tool;
-      if (bareHand && pressTreeOrNear(hit, () => trees.press(at, hit), () => lanterns.press(at, true), () => wild.pressRing(at))) return true;
+      if (bareHand && pressTreeOrNear(hit, () => trees.press(at, hit), () => lanterns.press(at, null, true), () => wild.pressRing(at))) return true;
       if (bareHand && hit && wild.pressRing(at, { block: hit, camera: cam.camera })) return true;
       const feet = walker?.feet ?? { x: 0, z: 0 };
       // SWIM 26 DEC: the home pond's card still opens on a tap on its water, but the tap swims (or casts) as well.
