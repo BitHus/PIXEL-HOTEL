@@ -156,7 +156,7 @@ export function planYard(o: YardRoom): YardPlan {
     prop('well', 'west', 0.36, ROW + 1, 2, 2);
     for (const [f, out] of [[-0.12, 1.4], [0.1, 1.2]] as const) treeAt('apple', ...at('west', f, ROW + out), 1.75);
     prop('posy', 'south', 0.13, ROW - 0.1, 2, 1);
-    prop('bench', 'south', -0.21, ROW - 0.2, 2, 1, Math.PI);
+    prop('bench', 'south', -0.42, ROW - 0.2, 2, 1, Math.PI);
     // The yard itself: low things by the walls.
     prop('woodpile', 'west', -0.1, 0.75, 1, 1, Math.PI / 2);
     prop('woodpile', 'west', -0.02, 0.75, 1, 1, Math.PI / 2);
