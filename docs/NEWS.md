@@ -1,3 +1,4 @@
+- 30 Dec (local). The Menu starts with Catalog, Workshop, Quests, Skills, Book and Midwinter; Settings stays last.
 - 30 Dec (live). On the title you and Frawg stand on the castle square itself, with a tavern cask and a lantern, no more plank stage.
 - 30 Dec (live). Your dog, your pets and the park's animals cast a real shadow, no dark blob under them.
 - 30 Dec (live). Thick timber lamp posts with fat lanterns, like the ones in the woods, now stand outside the tavern, in town and at the carnival.
