@@ -14,7 +14,7 @@ for a in "$@"; do
   case "$a" in --swap) SWAP=1 ;; --accept-drop) ACCEPT=1 ;; *) echo "unknown option $a" >&2; exit 2 ;; esac
 done
 ENV_FILE="${PB_ENV_FILE:-/etc/pocketbarrel.env}"
-if [ -r "$ENV_FILE" ]; then set -a; . "$ENV_FILE"; set +a; fi
+if [ -r "$ENV_FILE" ]; then set -a; . <(tr -d '\r' < "$ENV_FILE"); set +a; fi
 DB="${PB_DB:-/var/lib/pocketbarrel/pb.sqlite}"
 MIN_FREE_MB="${PB_BACKUP_MIN_FREE_MB:-200}"
 HEALTH="http://127.0.0.1:${PB_PORT:-8080}/api/health"
