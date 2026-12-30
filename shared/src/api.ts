@@ -648,6 +648,8 @@ export interface GameAPI extends RealmGameAPI {
    * guest's table, one tap. False = refused (no open order, queue full, not in the tavern, no way).
    */
   serveGuest(guestId: number): Promise<boolean>;
+  /** End serving and the wait at the taps, keeping guests' orders open. Public places bypass enterRoom. */
+  dropServe(): void;
   /** A9 THE TRAVELLING BARD (bardVisit.ts): the player stayed for a whole set of a tune he teaches; it goes into Player.seen. False = refused (not in the tavern, not a taught tune, known already). */
   learnBardTune(tuneId: string): Promise<boolean>;
   /** POUR AT THE TAP (26 Dec): walk to this tap and wait there to pour (event 'pour_ready'): for a guest who ordered its drink, else for the tray. False = busy, empty tap, full tray, no way. */

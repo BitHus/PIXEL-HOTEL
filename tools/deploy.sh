@@ -51,7 +51,7 @@ REL="$1"
 BUILD="$2"
 PREV=$(readlink /opt/pocketbarrel/current 2>/dev/null || true)
 answers() { curl -fsS -m 5 http://127.0.0.1:8080/api/health 2>/dev/null; }
-DB="$( (. /etc/pocketbarrel.env; echo "${PB_DB:-}") 2>/dev/null || true)"
+DB="$( (. <(tr -d '\r' < /etc/pocketbarrel.env); echo "${PB_DB:-}") 2>/dev/null || true)"
 DB="${DB:-/var/lib/pocketbarrel/pb.sqlite}"
 schema() { sqlite3 "$DB" 'SELECT v FROM schema_version' 2>/dev/null || echo '?'; }
 if [ -n "$PREV" ] && [ -d "$PREV" ] && ! systemctl start pocketbarrel-backup; then

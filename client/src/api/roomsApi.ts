@@ -96,9 +96,10 @@ export function prepareInn(h: LocalGameAPI): void {
   h.tavernGrid = null;
 }
 
-/** Going to another room: what you broke or harvested here and still lies on the floor comes along (roomDrops.ts takeDropsAlong). */
-function bringDrops(h: LocalGameAPI, to: number): void {
+/** End serving before replacing the walk. Loose drops come along to the next room. */
+function leaveRoom(h: LocalGameAPI, to: number): void {
   if (h.state.currentRoomId === to) return;
+  h.dropServe();
   const next = takeDropsAlong(h.state, h.state.currentRoomId, h.now());
   if (next !== h.state) h.bankGains(next);
 }
@@ -107,7 +108,7 @@ export const roomsApi = {
   async enterRoom(h: LocalGameAPI, roomId: number): Promise<RoomState> {
     const room = h.state.rooms.find((r) => r.id === roomId);
     if (!room) throw new Error(`no room ${roomId}`);
-    bringDrops(h, roomId);
+    leaveRoom(h, roomId);
     if (h.state.currentRoomId !== roomId) h.commit(plantCellarSprouts({ ...h.state, currentRoomId: roomId }, h.now())); // the first look in the cellar is not empty
     tavernApi.settleOnEnter(h, roomId); // GUEST RAMP C: guests still walking up outside sit down at once
     h.debugRects = [];
@@ -127,7 +128,7 @@ export const roomsApi = {
     if (!trip) return null;
     const room = h.state.rooms.find((r) => r.id === trip.roomId);
     if (!room) return null;
-    bringDrops(h, trip.roomId);
+    leaveRoom(h, trip.roomId);
     h.commit(plantCellarSprouts({ ...h.state, currentRoomId: trip.roomId }, h.now()));
     tavernApi.settleOnEnter(h, trip.roomId); // GUEST RAMP C
     h.debugRects = [];

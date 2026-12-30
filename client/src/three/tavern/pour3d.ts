@@ -339,8 +339,18 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
     get streak(): number {
       return streak;
     },
-    /** Event 'poured', 'tray' (the mug is lifted) or 'pour_cancel' / 'tap_empty': the wait is over. */
+    /** The wait is over. A completed mug can still show its grade. */
     stop,
+    /** Travel can suspend tavern updates. Close the panel immediately, including any previous mug. */
+    hide(): void {
+      stop();
+      shown = null;
+      lingerUntil = resultUntil = 0;
+      window.clearTimeout(resultTimer);
+      window.clearTimeout(gradeTimer);
+      grade.hidden = true;
+      close.show(false);
+    },
     /** Every frame: the drawing follows the finger. */
     update(): void {
       const now = performance.now();

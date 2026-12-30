@@ -1248,7 +1248,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       case 'pour_cancel':
         pourReady = null;
         if (pour.waiting && pour.guestId !== NO_GUEST) toast('Pour cancelled. The order stays open.');
-        pour.stop();
+        pour.hide();
         break;
       case 'poured': {
         // SERVING LOOP 4 DEC: the grade word pops over the tap (pour3d.css); a perfect pour also runs over with foam there.
@@ -1589,7 +1589,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       casks.rememberBar();
       h.ui.classList.add('away-from-tavern');
       pourReady = null;
-      pour.stop();
+      pour.hide();
       stir.hide();
       chop.hide();
       guests.setVisible(false);
