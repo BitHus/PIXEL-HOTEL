@@ -1,7 +1,8 @@
 // CS-1 OUTER RING C3: the places round the walls (the mock's optionC3, built for real). The three gates' roads run on (south to the dock,
-// west to the park's lake, east to the mine and the crypt) with a signpost each; WEST the waterfall off a rock cliff that faces the town,
+// west to the park's lake, east into the rocks) with a signpost each; WEST the waterfall off a rock cliff that faces the town,
 // its pool, the stream to the lake, the lake's outflow across the beach under a little wooden bridge, the windmill on its knoll; SOUTH
-// your land as two farms on soft terraces (ringHomes3d.ts); EAST the mine mouth and the crypt in the rocks. Look only: nothing here is walked or used
+// your land as two farms on soft terraces (ringHomes3d.ts); EAST rocks and pines (the mine and the crypt that stood
+// there went on 30 Dec: their one real place is the park's wood, woods/parkWays3d.ts). Look only: nothing here is walked or used
 // (the gates' own exits are the square's, untouched). The falling water's stripes are their own small mesh (outerRing3d.ts moves them).
 import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
@@ -125,57 +126,6 @@ function falls(b: RingBuilder, t: RingTones, rnd: () => number): void {
   }
 }
 
-/** The mine mouth in the rocks, its rails and a cart of ore. */
-function mine(b: RingBuilder, rnd: () => number): void {
-  const x = 64.6, z = 5;
-  const g = new THREE.Matrix4().compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion(), new THREE.Vector3(1.25, 1.25, 1.25));
-  b.at(x, z);
-  b.disc(4.4, 3.4, 'tan', x, 0.02, 8, 10);
-  for (const [dx, dz, r, hy] of [[0, -1.6, 2.6, 1.4], [-2.4, -1.2, 1.9, 0.9], [2.5, -1.3, 2.0, 1.0], [0.4, -2.6, 2.4, 2.0], [-1.2, -2.2, 1.6, 2.4]] as const)
-    b.gem(r, rnd() < 0.5 ? 'steel' : 'slate', dx, hy, dz, 1, 0.9, 0.8, rnd() * 6, true, g);
-  b.box(1.8, 2.0, 0.5, 'ink', 0, 0, 0.3, 0, 0, g);
-  for (const sx of [-1.05, 1.05]) b.box(0.3, 2.3, 0.4, 'oak', sx, 0, 0.5, 0, 0, g);
-  b.box(2.7, 0.34, 0.5, 'walnut', 0, 2.2, 0.5, 0, 0, g);
-  b.box(0.8, 0.5, 0.08, 'tan', 0, 2.6, 0.72, 0, 0, g);
-  for (const sx of [-0.4, 0.4]) b.box(0.1, 0.08, 4.4, 'slate', sx, 0.02, 2.6, 0, 0, g);
-  for (let i = 0; i < 6; i++) b.box(1.2, 0.06, 0.16, 'walnut', 0, 0, 0.8 + i * 0.75, 0, 0, g);
-  b.box(1.0, 0.6, 1.3, 'walnut', 0, 0.25, 3.3, 0, 0, g);
-  b.box(0.8, 0.3, 1.1, 'steel', 0, 0.8, 3.3, 0, 0, g);
-  b.box(0.3, 0.3, 0.3, 'orange', -0.2, 1.0, 3.2, 0, 0, g);
-  b.glow().box(0.3, 0.3, 0.3, mix('gold', 'orange', 0.3), 1.5, 2.0, 0.7, 0, 0, g);
-}
-
-/** The crypt: a squat stone house with a plum roof, two blue lamps, gravestones and a dead tree. */
-function crypt(b: RingBuilder, rnd: () => number, snow: boolean): void {
-  const x = 65.4, z = 31.4;
-  const g = new THREE.Matrix4().compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion(), new THREE.Vector3(1.1, 1.1, 1.1));
-  b.at(x, z);
-  b.disc(5.6, 4.2, snow ? mix('white', 'silver', 0.3) : pal('green'), x, 0.02, 33, 10);
-  b.box(3.4, 0.3, 3.0, 'steel', 0, 0, 0, 0, 0, g);
-  b.box(2.8, 2.2, 2.4, 'slate', 0, 0.3, 0, 0, 0, g);
-  b.cone(2.3, 1.4, 4, snow ? 'white' : 'plum', 0, 2.5, 0, Math.PI / 4, g);
-  b.box(0.9, 1.5, 0.2, 'ink', 0, 0.3, 1.2, 0, 0, g);
-  b.box(1.3, 0.24, 0.3, 'silver', 0, 1.8, 1.24, 0, 0, g);
-  for (const sx of [-1, 1]) {
-    b.box(0.3, 2.0, 0.3, 'silver', sx * 0.8, 0.3, 1.3, 0, 0, g);
-    b.box(0.12, 1.0, 0.12, 'night', sx * 1.5, 0, 1.6, 0, 0, g);
-  }
-  b.glow();
-  for (const sx of [-1, 1]) b.box(0.26, 0.26, 0.26, mix('cyan', 'white', 0.2), sx * 1.5, 1.0, 1.6, 0, 0, g);
-  b.at(x, z + 3);
-  const tones: PaletteName[] = ['steel', 'silver', 'slate'];
-  for (let i = 0; i < 9; i++) {
-    const gx = (rnd() - 0.5) * 10;
-    const gz = 1.5 + rnd() * 4;
-    if (Math.abs(gx) < 1) continue;
-    b.box(0.5, 0.7, 0.16, tones[Math.floor(rnd() * 3)]!, gx, 0, gz, (rnd() - 0.5) * 0.4, 0, g);
-    if (!snow) b.box(0.6, 0.06, 1.0, 'forest', gx, 0.01, gz + 0.6, 0, 0, g);
-  }
-  const tree = new THREE.Matrix4().makeTranslation(-3.6, 0, 0.4).premultiply(g);
-  b.tube(0.14, 0.3, 2.2, 5, 'dusk', 0, 0, 0, 0, 0, false, tree);
-  for (const [rz, yy] of [[0.9, 1.5], [-0.8, 1.8], [0.5, 2.1]] as const) b.box(0.12, 1.3, 0.12, 'dusk', Math.sign(rz) * 0.45, yy - 0.3, 0, 0, -rz, tree);
-}
-
 /** YOUR LAND below the south wall: two farms, each two soft terraces (the upper one held by a dry-stone wall) with five kinds of crop, a rail
  *  fence and a hay stack; asleep under snow in Midwinter. */
 function terraces(b: RingBuilder, t: RingTones): void {
@@ -205,22 +155,18 @@ function terraces(b: RingBuilder, t: RingTones): void {
   b.prop((g) => townProp(g, { kind: 'hay', col: 0, row: 0, w: 2, d: 1 }, 0, t.snow), 21.4, 0, 40.4);
 }
 
-/** Roads, signposts, lamps, the lake, the falls, the mill, the mine, the crypt and the terraces. */
+/** Roads, signposts, lamps, the lake, the falls, the mill and the terraces. */
 export function buildRingPlaces(b: RingBuilder, t: RingTones): void {
   const rnd = ringRng(23);
   for (const r of ROADS) road(b, t, r.pts, r.w);
   sign(b, 26.4, 39.6);
   sign(b, -5.6, 20.4);
-  sign(b, 59.4, 12.6);
-  sign(b, 60.6, 16.4, Math.PI);
   lamp(b, 21.4, 39, t.snow);
   lamp(b, 26.6, 39, t.snow);
   tarn(b, t, rnd);
   falls(b, t, rnd);
   b.at(MILL.x, MILL.z);
   b.prop((g) => mill(g, t.snow), MILL.x, 0, MILL.z, MILL.yaw);
-  mine(b, rnd);
-  crypt(b, rnd, t.snow);
   terraces(b, t);
 }
 

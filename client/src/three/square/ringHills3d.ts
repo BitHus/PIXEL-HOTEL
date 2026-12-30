@@ -149,7 +149,7 @@ export function buildRingHills(b: RingBuilder, t: RingTones, w: number, h: numbe
     peak(b, t, rnd, x, z, r, hh, { f: 0, snow: hh > 10 ? 0.85 : 2, foot: 0.5, mix: 0.25, grass: GR, dark: true, sz: 0.85 }, snowRnd);
     slopePines(b, t, rnd, x, z, r, hh, Math.round(r * 0.9));
   }
-  // The rocky knolls behind the mine and the crypt.
+  // The rocky knolls in the east.
   const knolls = [[66, 0.6, 6.6, 8], [68.4, 26, 6, 7.4], [72, 13, 7, 9]] as const;
   for (const [x, z, r, hh] of knolls) peak(b, t, rnd, x, z, r, hh, { f: 0, snow: 2, foot: 0.42, mix: 0.2, grass: GR, dark: true, segs: 7, rings: 4 }, snowRnd);
   // 27 DEC BUDGET: a pine or rock wholly INSIDE a mountain was drawn and never seen. Its rolls still run, so every other one stays where it was.

@@ -1,6 +1,6 @@
 // CS-1 OUTER RING C3 (owner OK 14 Dec on docs/art-sheets/outer-ring-13dec/option-C3.png; docs/PLAN-OUTER-RING-13DEC.md C3): what lies
 // round the castle square's walls: low mountain ranges far back in blue mist, green wooded slopes, a waterfall, the park's lake, a mill,
-// the mine and the crypt in the rocks, your land as terraces, a beach almost the whole width with washed-up things, a dock, the sea.
+// rocks and pines in the east, your land as terraces, a beach almost the whole width with washed-up things, a dock, the sea.
 // It REPLACES the old outskirts (the backdrop's south / west / east sides with their house rows, and the old landscape: river, fairground,
 // hazy far mountains); the north side (the castle's inner yard) stays. Built from ringHills3d / ringCoast3d / ringPlaces3d into BINS
 // (ringPlan.ringBin): one mesh per bin with the square's one baked material (lit: it follows the hour grade, the night and the stage's

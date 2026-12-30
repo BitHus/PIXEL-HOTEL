@@ -95,13 +95,13 @@ if (mode === 'look') {
     await page.screenshot({ path: `${out}/way-${w}-ask.png` });
     // The tool first (one tap on the message's button), then the question itself.
     // At the mine that same tap goes straight in, so there 'not now' = leave the message be.
-    const hold = page.locator('button:has-text("Hold"), button:has-text("Take it")').first();
+    const hold = page.locator('button:has-text("Hold sword"), button:has-text("Take it")').first();
     if (w === 'crypt' && (await hold.count())) { await hold.dispatchEvent('click'); await wait(1800); }
     await page.screenshot({ path: `${out}/way-${w}-question.png` });
     check('not now leaves you in the park', (w === 'mine' || (await cancel())) && (await page.evaluate((k) => !window.__ph3d[k].active && window.__ph3d.view.room.shape === 'park', d.place)));
     await tap(...d.hit, 2500);
     check('a second tap asks again', /✗|cancel|not now|hold|take it/i.test(await buttons()), (await buttons()).slice(0, 160));
-    for (const sel of ['button:has-text("Take it")', 'button:has-text("Hold")', '.mine-lift-btn[data-depth="1"]', '.crypt-run', '.confirm-yes']) {
+    for (const sel of ['button:has-text("Take it")', 'button:has-text("Hold pickaxe"), button:has-text("Hold sword")', '.mine-lift-btn[data-depth="1"]', '.crypt-run', '.confirm-yes']) {
       const l = page.locator(sel).first();
       if (await l.count()) await l.dispatchEvent('click');
       await wait(1300);
@@ -109,7 +109,7 @@ if (mode === 'look') {
     await wait(4000);
     check(`the ${w} starts`, await page.evaluate((k) => !!window.__ph3d[k].active, d.place));
     await page.screenshot({ path: `${out}/way-${w}-in.png` });
-    const back = page.locator(w === 'crypt' ? '.run-abandon' : '.run-leave:not(.run-abandon)');
+    const back = page.locator(w === 'crypt' ? '.run3d-crypt .run-abandon' : '.run3d-mine .run-leave:not(.run-abandon)'); // both runs keep their own hidden pair on the page: never .first()
     console.log('ways out', (await buttons()).slice(0, 200));
     if (await back.count()) await back.first().dispatchEvent('click');
     await wait(1500);
