@@ -84,24 +84,52 @@ export function timberBench(p: P, len: number, seatY: number, snow = false): voi
 }
 
 /** Where a street lantern's glass starts (the night pools and the rocking lantern know this height). */
-export const LANTERN_Y = 2.1;
-/** The iron lantern with its lit glass, hanging or standing with its glass at `y`. 34 triangles. */
-export function lanternHead(p: P, x: number, y: number, z: number, glass: THREE.Material): void {
-  painted(cone(p, 0.17, 0.06, IRON, x, y - 0.05, z, 4), 'none');
-  tube(p, 0.13, 0.1, 0.26, glass, x, y, z, 4);
-  painted(cone(p, 0.24, 0.18, IRON, x, y + 0.26, z, 4), 'none');
+export const LANTERN_Y = 1.97;
+const BRASS = tint('gold', 'walnut', 0.45);
+const SNOWED = tint('white', 'silver', 0.25);
+
+/** Rings [radius, height] from the bottom up as one flat-shaded skin with `n` sides, no floor (radius 0 = a point). 2n a ring, n to a point. */
+function skin(p: P, rings: readonly (readonly [number, number])[], tone: Tone, x: number, y: number, z: number, n: number): THREE.Mesh {
+  const pos: number[] = [];
+  const at = ([r, h]: readonly [number, number], i: number): [number, number, number] => [Math.sin(((i + 0.5) / n) * Math.PI * 2) * r, h, Math.cos(((i + 0.5) / n) * Math.PI * 2) * r];
+  for (let k = 0; k + 1 < rings.length; k++)
+    for (let i = 0; i < n; i++) {
+      const [lo, hi] = [rings[k]!, rings[k + 1]!];
+      if (lo[0] > 0) pos.push(...at(lo, i), ...at(lo, i + 1), ...at(hi, i + 1));
+      if (hi[0] > 0) pos.push(...at(lo, i), ...at(hi, i + 1), ...at(hi, i));
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, typeof tone === 'string' ? mat(tone) : tone);
+  m.position.set(x, y, z);
+  m.castShadow = m.receiveShadow = true;
+  p.add(m);
+  return m;
 }
 
-/** A street lantern: a timber post behind the middle of its cell, an arm with a brace, the lantern hanging in the middle. */
-export function lanternPost(p: P, x: number, z: number, glass: THREE.Material): void {
-  const back = z - 0.3;
-  timberPost(p, x, back, 2.66, 0.14, 0.32);
-  plank(boxFaces(p, 0.1, 0.1, 0.52, WOOD, x, 2.52, back + 0.24, [0, 1, 2, 3, 4]));
-  const brace = plank(boxFaces(p, 0.06, 0.34, 0.06, WOOD, 0, 0, 0, [0, 1, 4, 5]));
-  brace.position.set(x, 2.39, back + 0.15);
-  brace.rotation.x = 0.75;
-  painted(boxFaces(p, 0.035, 0.12, 0.035, IRON, x, LANTERN_Y + 0.38, z, [0, 1, 4, 5]), 'none');
-  lanternHead(p, x, LANTERN_Y, z, glass);
+/** The fat lantern with its lit glass at `y`: a brass dish and a dark hood. 20 triangles; 10 more for snow on the hood, whose dark rim stays. */
+export function lanternHead(p: P, x: number, y: number, z: number, glass: THREE.Material, snow = false): void {
+  rock(skin(p, [[0, -0.09], [0.24, 0.02]], BRASS, x, y, z, 5));
+  skin(p, [[0.17, 0], [0.21, 0.28]], glass, x, y, z, 5);
+  if (!snow) return void rock(skin(p, [[0.28, 0.25], [0, 0.49]], IRON, x, y, z, 5));
+  rock(skin(p, [[0.28, 0.25], [0.21, 0.32]], IRON, x, y, z, 5));
+  rock(skin(p, [[0.23, 0.32], [0, 0.5]], SNOWED, x, y, z, 5));
+}
+
+/**
+ * A street lantern (30 Dec, owner: the old ones were weak): the woods' new post (woods/woodsLights.ts) in the few triangles a town can spare.
+ * A thick tapering post with an iron band on a stone foot stands behind the middle of its cell, an arm reaches forward, the fat lantern hangs in
+ * the middle. 63 triangles (the thin one it replaces: 76); `plain` = without the band: 53, for the carnival.
+ */
+export function lanternPost(p: P, x: number, z: number, glass: THREE.Material, snow = false, plain = false): void {
+  const back = z - 0.36;
+  rock(skin(p, [[0.25, 0], [0.14, 0.31]], STONE_LIGHT, x, 0, back, 5));
+  plank(skin(p, [[0.16, 0.2], [0.13, 2.64]], WOOD, x, 0, back, 5));
+  plank(skin(p, [[0.155, 0], [0, 0.13]], snow ? SNOWED : WOOD_LIGHT, x, 2.64, back, 5));
+  plank(boxFaces(p, 0.11, 0.12, 0.6, WOOD, x, 2.43, back + 0.31, [0, 1, 2, 4]));
+  if (!plain) rock(skin(p, [[0.158, 0], [0.156, 0.16]], IRON, x, 2.24, back, 5));
+  lanternHead(p, x, LANTERN_Y, z, glass, snow && !plain);
 }
 
 /** A tiled gable roof along x: two red slabs and a ridge beam, on (x, y, z) = under the ridge. 36 triangles. */

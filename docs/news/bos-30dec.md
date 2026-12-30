@@ -1,0 +1,2 @@
+- 30 Dec (local). Thick timber lamp posts with fat lanterns, like the ones in the woods, now stand outside the tavern, in town and at the carnival.
+- 30 Dec (local). The rare packs are tied with a plain cord instead of a red wax seal.

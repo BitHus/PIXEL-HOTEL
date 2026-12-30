@@ -19,7 +19,7 @@ import { gableSnow, pillow, ringSnow, spire } from '../square/snowCap3d.ts';
 import { cone, disc, plate, shell, tint, type Tone, tube } from '../square/townPieces3d.ts';
 import { townProp } from '../square/townProps3d.ts';
 import { setTownSeason } from '../square/townSeason3d.ts';
-import { LANTERN_Y, lanternPost, STONE, STONE_LIGHT, WOOD_DARK } from '../square/streetPieces3d.ts';
+import { lanternPost, STONE, STONE_LIGHT, WOOD_DARK } from '../square/streetPieces3d.ts';
 import { townHour, townTarget } from '../square/hourGrade.ts';
 import { bake, bakeHide, freeTemplate } from '../square/squareBake.ts';
 import { woodsDress, type WoodsDress } from '../woods/woodsSeason.ts';
@@ -434,8 +434,7 @@ export function yardPieces(plan: YardPlan, room: YardRoom, dress: WoodsDress): T
   for (const q of plan.lamps) piece('lamp', (g) => {
     g.position.set(q.x, 0, q.z);
     g.rotation.y = q.yaw;
-    lanternPost(g, 0, 0, lantern());
-    if (snow) painted(cone(g, 0.2, 0.12, 'white', 0, LANTERN_Y + 0.37, 0, 4), 'none');
+    lanternPost(g, 0, 0, lantern(), snow);
   });
   if (plan.basin) piece('basin', (g) => basin(g, plan.basin!.x, plan.basin!.z, snow));
   piece('tree festive', (g) => festiveTree(g, plan.festive.x, plan.festive.z, look, dress.festive === true));

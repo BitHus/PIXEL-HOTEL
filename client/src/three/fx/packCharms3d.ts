@@ -99,15 +99,17 @@ function cube(x: number, y: number, z: number, c: string, top: string | null, ry
   if (top) out.push({ geo: rb(s + 0.03, s * 0.32, s + 0.03, 0.06), c: top, p: [x, y + s * 0.36, z], r: [0, ry, 0] });
   return out;
 }
-/** Rare packs share the silver trim: a plain wax seal with a pressed rim over two strips of worn leather (28 Dec: no floating stars). */
-function rareSeal(y: number, z: number): Part[] {
+/** Rare packs are tied with a plain cord: a knot with two short ends (30 Dec: no wax seal, no stamps on things). */
+function cordKnot(y: number, z: number): Part[] {
   return [
-    { geo: cy(0.2, 0.2, 0.07, 24), c: C.wine, p: [0, y, z], r: [Math.PI / 2, 0, 0] },
-    { geo: to(0.15, 0.03), c: C.rust, p: [0, y, z + 0.035] },
-    ...[-1, 1].map((s): Part => ({ geo: rb(0.12, 0.34, 0.04, 0.015), c: C.oak, p: [s * 0.1, y - 0.24, z - 0.02], r: [0, 0, s * 0.22] })),
+    { geo: sp(0.085), c: C.sand, p: [0, y, z + 0.03], s: [1.15, 0.9, 0.8] },
+    ...[-1, 1].flatMap((s): Part[] => [
+      { geo: to(0.11, 0.032), c: C.sand, p: [s * 0.15, y + 0.03, z + 0.02], s: [1.2, 0.75, 1], r: [0, 0, s * 0.35] },
+      { geo: cy(0.03, 0.035, 0.26, 8), c: C.sand, p: [s * 0.09, y - 0.16, z + 0.02], r: [0, 0, s * 0.35] },
+    ]),
   ];
 }
-// ---- RARE BLOCKS (R21-PACK-1): the same crate in dark wood with silver bands, a wax seal, and only rare-looking blocks in the heap ----
+// ---- RARE BLOCKS (R21-PACK-1): the same crate in dark wood with silver bands, a cord round it, and only rare-looking blocks in the heap ----
 function rareBlocks(): Part[] {
   const out: Part[] = [
     { geo: rb(1.56, 0.82, 1.12, 0.1), c: C.walnut, p: [0, -0.56, 0] },
@@ -123,7 +125,8 @@ function rareBlocks(): Part[] {
     ...cube(0.48, 0.08, 0.05, C.slate, C.green, 0.3),
     ...cube(-0.16, 0.42, -0.08, C.amber, C.butter, -0.35),
     ...cube(0.3, 0.46, -0.12, C.orchid, C.rose, 0.15),
-    ...rareSeal(-0.55, 0.58),
+    { geo: rb(1.6, 0.06, 1.16, 0.03), c: C.sand, p: [0, -0.55, 0] },
+    ...cordKnot(-0.55, 0.6),
   );
   return out;
 }
@@ -167,7 +170,7 @@ function blockSeeds(rare = false): Part[] {
     // soil crumbs and a dropped leaf on the ground in front
     ...([[0.72, 0.68], [0.56, 0.86], [0.92, 0.5]] as const).map(([x, z]): Part => ({ geo: sp(0.06), c: C.walnut, p: [x, -0.96, z], s: [1.2, 0.6, 1] })),
     { geo: sp(0.12), c: C.lime, p: [-0.7, -0.98, 0.62], s: [1, 0.25, 0.55], r: [0, 0.6, 0] },
-    ...(rare ? rareSeal(-0.68, 0.88) : []),
+    ...(rare ? [{ geo: to(0.92, 0.035), c: C.sand, p: [0, -0.5, 0], r: [Math.PI / 2, 0, 0] } satisfies Part, ...cordKnot(-0.5, 0.94)] : []),
   ];
   return out;
 }

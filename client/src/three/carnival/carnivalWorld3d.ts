@@ -15,11 +15,12 @@ import { asLight, createHourGrade, GLOW_DAY_SHARE, glowTexture, type Pool, poolG
 import { setTownSeason } from '../square/townSeason3d.ts';
 import { pillow } from '../square/snowCap3d.ts';
 import { chunk, stick } from '../square/stallKit3d.ts';
+import { lanternPost } from '../square/streetPieces3d.ts';
 import { boxFaces, shell, tint } from '../square/townPieces3d.ts';
 import { woodsDress } from '../woods/woodsSeason.ts';
 import type { World } from '../world.ts';
 import { FADE, meltAway, meltUniforms, tiled } from '../yard/yard3d.ts';
-import { beam, BLUE, bulbString, clothOf, CORAL, CREAM, fairFence, fairLantern, IRON, type P, pennants, post, Sheet, SNOW, STONE, STONE_LIGHT, turnedThing, type V3, WOOD, WOOD_LIGHT } from './carnivalKit3d.ts';
+import { beam, BLUE, bulb, bulbString, clothOf, CORAL, CREAM, fairFence, IRON, type P, pennants, post, Sheet, SNOW, STONE, STONE_LIGHT, turnedThing, type V3, WOOD, WOOD_LIGHT } from './carnivalKit3d.ts';
 import { backField, groundGeometries, groundTexture, surroundings, tufts, YARD } from './carnivalLand3d.ts';
 import { carouselFoot, CAROUSEL, createRides, WHEEL, wheelFoot } from './carnivalRides3d.ts';
 import { BIG_TENT, bigTent, CLAW_GLASS, prizeTent, stall } from './carnivalTents3d.ts';
@@ -198,7 +199,14 @@ export function buildCarnivalWorld(_room: Room): World {
 
   // Lanterns: at the fence, never on a walked cell.
   const lanterns = [[gx, -0.85], [gx, h + 0.85], [w + 0.95, 4.2], [w + 0.95, 9.9], [-0.7, 5.1], [-0.7, 8.9], [16.4, h + 0.95], [9.9, -0.95], [16.1, -0.95]] as const;
-  for (const [x, z] of lanterns) fairLantern(t, x, z, snow);
+  // The town's post in its plainest form (30 Dec), its arm along the fence toward the middle: from the gate's side you see every lantern.
+  for (const [x, z] of lanterns) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    g.rotation.y = z < h / 2 ? 0 : Math.PI;
+    t.add(g);
+    lanternPost(g, 0, 0, bulb(), snow, true);
+  }
 
   // Bulbs over the main path from roof to roof, and to two tall masts by the tent; pennants round the edge.
   const high = 2.62;
