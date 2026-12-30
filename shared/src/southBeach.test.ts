@@ -26,6 +26,25 @@ const reach = (grid: NavGrid, from: Point, to: Point): Point[] | null => {
   return p && end && Math.hypot(end.x - to.x, end.y - to.y) < BUILD_CELL ? p : null;
 };
 const start = () => createNewPlayer(undefined, NOW);
+
+it('only exposes kelp in low-water pools, with one harvest per pool per day', () => {
+  const pools = SOUTH_BEACH.spots.filter(s => s.kind === 'pool');
+  let harvested = 0;
+  for (let day = 0; day < 14; day++) {
+    const high = NOW + day * DAY;
+    const low = high + BEACH_TIDE_MS / 2;
+    for (const { id } of pools) {
+      expect(beachFind('pool', id, high).sea_kelp).toBeUndefined();
+      if (!beachFind('pool', id, low).sea_kelp) continue;
+      const action = `beach:dig:${id}`;
+      const picked = beachAction(start(), action, low)!;
+      expect(picked.player.materials.sea_kelp).toBe(1);
+      expect(beachAction(picked, action, low + BEACH_TIDE_MS)).toBeNull();
+      harvested++;
+    }
+  }
+  expect(harvested).toBeGreaterThan(0);
+});
 const lit = (s = start()) => beachAction(beachAction(s, 'beach:storm:shore', NOW)!, 'beach:storm:lighthouse', NOW)!;
 
 describe('the lie of South Beach', () => {

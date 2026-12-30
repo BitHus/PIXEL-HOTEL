@@ -10,6 +10,7 @@ export const SOUTH_BEACH_CAST_PX = 160;
 export const SOUTH_BEACH_HITS = { mound: 3, pool: 1, crate: 4 } as const;
 export const SOUTH_BEACH_STRONGBOX_HITS = 6;
 /** The tide inside one beach tide (BEACH_TIDE_MS), as shares: high water, the ebb, low water, the flood. */
+export const BEACH_TIDE_MS = 20 * 60_000;
 export const SEA_EBB = 0.3;
 export const SEA_LOW = 0.42;
 export const SEA_FLOOD = 0.88;

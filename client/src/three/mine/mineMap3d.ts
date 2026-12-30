@@ -5,7 +5,7 @@
 // rock walls round the floor (two blocks tall where they hide nothing), nodes = low rocks / ore / crystals (caveNodes.ts), the LADDER instead of the portal,
 // a glint on the ladder rock while the hint is on, a warm pool of light at the avatar. Draws only: the rules are in shared/.
 import * as THREE from 'three';
-import { DIG_CAVEIN_TELL_MS, DIG_COLS, DIG_ROWS, digHitProgress, getMineCave, glintingCells, nodeHits, type DungeonRun, type MineBlockId, type PaletteName } from '@pixel-hotel/shared';
+import { DIG_CAVEIN_TELL_MS, DIG_COLS, DIG_ROWS, caveSaltAt, digHitProgress, getMineCave, glintingCells, nodeHits, type DungeonRun, type MineBlockId, type PaletteName } from '@pixel-hotel/shared';
 import { crackTexture, lookFaces } from '../blocks/blockTextures.ts';
 import { faceSheet, faceSheetFailed, onFaceSheet } from '../blocks/faceAtlas.ts';
 import { PUNCH_FLASH_MS, PUNCH_MS, punchSquash } from './digFeel.ts';
@@ -235,6 +235,7 @@ export class MineMap3d {
   private shownHits = new Map<number, number>();
   private readonly pending = new Map<number, number>();
   private readonly white = new THREE.Color(1, 1, 1);
+  private readonly salt = new THREE.Color(3, 3, 3);
   private readonly tint = new THREE.Color();
   private readonly flash = new THREE.Color(2, 2, 2);
 
@@ -503,10 +504,15 @@ export class MineMap3d {
       if (chest) chest.mesh.geometry = pocketGeometry('hollow_chest', run.dig?.hollow?.open === true);
       this.hurtState = this.findHurt(run, seen);
       this.hurt.set([...this.hurtState].map(([cell, state]) => ({ cell, geo: nodeGeometry(this.kindAt(cell) as MineBlockId, this.band, state, this.sizes.get(cell)) })));
-      for (const cell of this.hurtState.keys()) this.hurt.place(cell, this.nodeMatrix(cell, cols, 1));
+      for (const cell of this.hurtState.keys()) this.hurt.place(cell, this.nodeMatrix(cell, cols, 1), caveSaltAt(run, cell) ? this.salt.r : 1);
       for (const [id, k] of this.kinds) {
         k.cells = (look.get(id) ?? []).filter((cell) => !this.hurtState.has(cell));
         k.cells.forEach((cell, i) => this.placeNode(k.mesh, i, cell, cols, 1));
+        if (id === 'stone') {
+          // Pale salt crust. Reset the tint when another stone reuses the same instance.
+          k.cells.forEach((cell, i) => k.mesh.setColorAt(i, caveSaltAt(run, cell) ? this.salt : this.white));
+          if (k.mesh.instanceColor) k.mesh.instanceColor.needsUpdate = true;
+        }
         k.mesh.count = k.cells.length;
         k.mesh.instanceMatrix.needsUpdate = true;
         k.mesh.boundingSphere = null; // a tap measures the cells drawn now, not the first ones
@@ -919,11 +925,11 @@ export class MineMap3d {
           const cut = cutsView(cell % cols, Math.floor(cell / cols), this.lastAvatar.x, this.lastAvatar.z, this.lastG);
           this.place(k.mesh, i, cell, cols, (cut ? CUT_H : WALL_H) * sq, 1 + (1 - sq) * 0.6);
         }
-        k.mesh.setColorAt(i, next < PUNCH_FLASH_MS ? this.flash : this.white);
+        k.mesh.setColorAt(i, next < PUNCH_FLASH_MS ? this.flash : caveSaltAt(run, cell) ? this.salt : this.white);
         k.mesh.instanceMatrix.needsUpdate = true;
         if (k.mesh.instanceColor) k.mesh.instanceColor.needsUpdate = true;
       }
-      if (this.cave && this.hurt.has(cell)) this.hurt.place(cell, this.nodeMatrix(cell, cols, punchSquash(next, p.progress, reduced)), next < PUNCH_FLASH_MS ? 2 : 1);
+      if (this.cave && this.hurt.has(cell)) this.hurt.place(cell, this.nodeMatrix(cell, cols, punchSquash(next, p.progress, reduced)), next < PUNCH_FLASH_MS ? 2 : caveSaltAt(run, cell) ? this.salt.r : 1);
       if (next >= PUNCH_MS) this.punches.delete(cell);
       else p.age = next;
     }

@@ -5,7 +5,7 @@
 // Pure: the time and the rng are passed in; every item goes through applyChange (ledger 'chop' / 'pickup'). The look is client three/woods/.
 import { AXE_COOLDOWN_MS, BUILD_CELL } from './config.ts';
 import {
-  WOODS_REACH_PX, WOODS_ROCK_COAL, WOODS_ROCK_COOLDOWN_MS, WOODS_ROCK_COPPER_CHANCE, WOODS_ROCK_HITS, WOODS_ROCK_IRON_CHANCE, WOODS_TREES, type WoodsTreeKind,
+  WOODS_HOLLOW_LOOT, WOODS_REACH_PX, WOODS_ROCK_COAL, WOODS_ROCK_COOLDOWN_MS, WOODS_ROCK_COPPER_CHANCE, WOODS_ROCK_HITS, WOODS_ROCK_IRON_CHANCE, WOODS_TREES, type WoodsTreeKind,
 } from './config/woods.ts';
 import { getFurnitureType, poseAtCell, type FurnitureLookup } from './furniture.ts';
 import type { GameState } from './gameState.ts';
@@ -132,6 +132,7 @@ export function hitWoods(state: GameState, id: string, from: Point, now: number,
   const need = n.kind === 'tree' ? treeHitsNeeded(gear, WOODS_TREES[n.tree!].hits) : WOODS_ROCK_HITS;
   if (hits < need) return { state: withNode(state, { hits }), result: { kind: 'hit', hits, need } };
   const loot = n.kind === 'tree' ? woodsTreeLoot(n.tree!, rng) : rockLoot(rng);
+  if (n.hollow) Object.assign(loot, WOODS_HOLLOW_LOOT);
   const paid = applyChange(state, { reason: n.kind === 'tree' ? 'chop' : 'pickup', materials: loot, note: `woods ${n.tree ?? n.kind}` }, now);
   if (!paid) return no({ kind: 'refused', problem: 'bag' });
   const ore = (loot.copper_ore ?? 0) + (loot.iron_ore ?? 0) + (loot.coal ?? 0);

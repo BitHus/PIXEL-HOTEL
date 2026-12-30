@@ -1,6 +1,6 @@
 // G6 WILD PATCHES (ROADMAP G6, docs/RESEARCH-GAP-TR-CUBIC-HABBO.md 6): 6-8 forage spots on the gen 2 island, outside the claim, placed from
 // the realm seed alone (nothing about the place is saved). Each spot regrows FORAGE_REGROW_MS after a pick (RealmState.forage: spot id ->
-// time picked, optional, no SAVE bump). The season (UTC month) decides which patch a spot grows (herbs, berries, mushrooms: existing
+// time picked, optional, no SAVE bump). Banks grow mint. The season (UTC month) decides what the other spots grow (herbs, berries, mushrooms: existing
 // crops leek / berry / brown_cap, inputs of dishes and brews). A pick gives only bag items (ledger 'pickup', note forage), never gems or
 // gold; balanceRealm.test.ts holds the value per hour. Gen 1 lands have no spots. Pure: time passed in, no rng (the seed is the rng).
 import data from '../../data/forage.json';
@@ -13,7 +13,7 @@ import { type World2, world2 } from './gen2/world.ts';
 import { R_GRASS, type RealmCell } from './grid.ts';
 import type { RealmPlot } from './plots.ts';
 
-export type ForageKind = 'herb' | 'berry' | 'mushroom';
+export type ForageKind = 'herb' | 'berry' | 'mushroom' | 'mint';
 export interface ForageKindDef {
   id: ForageKind;
   name: string;
@@ -25,8 +25,8 @@ export interface ForageSeason {
   months: number[];
   shift: number;
 }
-const D = data as unknown as { kinds: ForageKindDef[]; seasons: ForageSeason[] };
-export const FORAGE_KINDS: readonly ForageKindDef[] = D.kinds;
+const D = data as unknown as { mint: ForageKindDef; kinds: ForageKindDef[]; seasons: ForageSeason[] };
+export const FORAGE_KINDS: readonly ForageKindDef[] = [...D.kinds, D.mint];
 export const FORAGE_SEASONS: readonly ForageSeason[] = D.seasons;
 
 /** A spot: its id is "x,z"; (x, y, z) is the GROUND block it sits on (the patch stands on its top face). */
@@ -37,6 +37,7 @@ export interface ForageSpot {
   z: number;
   /** 0..2: where it sits in the season rotation. */
   slot: number;
+  bank?: boolean;
 }
 
 /** The season of a UTC day (the data's month lists). */
@@ -46,17 +47,17 @@ export function forageSeason(dateUtcMs: number): ForageSeason {
 }
 
 /** The patch a spot grows in a season. */
-export const forageKindOf = (spot: Pick<ForageSpot, 'slot'>, season: Pick<ForageSeason, 'shift'>): ForageKindDef => FORAGE_KINDS[(spot.slot + season.shift) % FORAGE_KINDS.length]!;
+export const forageKindOf = (spot: Pick<ForageSpot, 'slot' | 'bank'>, season: Pick<ForageSeason, 'shift'>): ForageKindDef => spot.bank ? D.mint : D.kinds[(spot.slot + season.shift) % D.kinds.length]!;
 
 const cache = new Map<number, ForageSpot[]>();
 
 const grown = (r: RealmPlot, m: number): RealmPlot => ({ x0: r.x0 - m, z0: r.z0 - m, w: r.w + 2 * m, d: r.d + 2 * m });
 const inRect = (r: RealmPlot, x: number, z: number): boolean => x >= r.x0 && x < r.x0 + r.w && z >= r.z0 && z < r.z0 + r.d;
 
-/** True when the column may hold a spot: wild grassy land, dry, off the roads, clear of plots, sites and trees. */
+/** True when the column may hold a spot: wild land, dry, off the roads, clear of plots, sites and trees. */
 function columnFree(w: World2, avoid: RealmPlot[], treeCols: Set<number>, x: number, z: number): boolean {
   const i = z * w.w + x;
-  if (w.surface[i] !== 1 || w.water[i] !== 0 || w.path[i] !== 0 || w.topKind[i] !== R_GRASS) return false;
+  if (w.surface[i] !== 1 || w.water[i] !== 0 || w.path[i] !== 0) return false;
   if (treeCols.has(i)) return false;
   const y = w.top[i]!;
   if (w.over.has(((y + 1) * w.d + z) * w.w + x) || w.over.has((y * w.d + z) * w.w + x)) return false;
@@ -73,23 +74,33 @@ export function forageSpots(gen: number, seed: number): ForageSpot[] {
   const avoid = [w.tavern, w.pond, w.shaft, w.field, w.claim, ...w.sites.map((x) => x.plot)].map((r) => grown(r, FORAGE_CLEARANCE));
   const treeCols = new Set(w.trees.map((t) => t.z * w.w + t.x));
   const cands: [number, number][] = [];
-  for (let z = 0; z < w.d; z++) for (let x = 0; x < w.w; x++) if (columnFree(w, avoid, treeCols, x, z)) cands.push([x, z]);
+  const banks: [number, number][] = [];
+  for (let z = 0; z < w.d; z++) for (let x = 0; x < w.w; x++) {
+    if (!columnFree(w, avoid, treeCols, x, z)) continue;
+    const i = z * w.w + x;
+    if (w.topKind[i] === R_GRASS) cands.push([x, z]);
+    // Mint also grows on moss and heath. Only fresh water counts (lake or river).
+    if ([i - 1, i + 1, i - w.w, i + w.w].some(j => w.surface[j] === 2 || w.surface[j] === 3)) banks.push([x, z]);
+  }
   const rng = seededRng((s ^ 0x6f0a6e) >>> 0);
   for (let i = cands.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
     [cands[i], cands[j]] = [cands[j]!, cands[i]!];
   }
+  const bank = banks.length ? banks[s % banks.length] : undefined;
   const want = FORAGE_SPOTS_MIN + Math.floor(rng() * (FORAGE_SPOTS_MAX - FORAGE_SPOTS_MIN + 1));
   let picked: [number, number][] = [];
   for (let gap = FORAGE_SPACING; gap >= 2 && picked.length < FORAGE_SPOTS_MIN; gap -= 2) {
-    picked = [];
+    picked = bank ? [bank] : [];
     for (const c of cands) {
       if (picked.length >= want) break;
       if (picked.every((p) => Math.max(Math.abs(p[0] - c[0]), Math.abs(p[1] - c[1])) >= gap)) picked.push(c);
     }
   }
+  // Keep the seasonal rotation of the surviving grass patches.
+  if (bank) picked.push(picked.shift()!);
   const out = picked
-    .map(([x, z], n) => ({ id: `${x},${z}`, x, y: w.top[z * w.w + x]!, z, slot: n % FORAGE_KINDS.length }))
+    .map(([x, z], n) => ({ id: `${x},${z}`, x, y: w.top[z * w.w + x]!, z, slot: n % D.kinds.length, bank: picked[n] === bank }))
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   if (cache.size > 8) cache.clear();
   cache.set(s, out);

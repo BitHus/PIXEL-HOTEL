@@ -72,6 +72,8 @@ export const DIG_CAVEIN_TELL_MS = 700;
 export const DIG_CAVEIN_DAMAGE = 4;
 /** Filler blocks (stone, dirt, clay) drop their block item only with this chance, and never when the bag is full (they must not push ore out). */
 export const DIG_FILLER_DROP_CHANCE = 0.15;
+/** Share of ordinary stone nodes with a visible salt crust. */
+export const CAVE_SALT_CHANCE = 0.12;
 /** The player digs a block whose middle is this close (px; one block + a bit, so a block next to the standing block counts). */
 export const DIG_REACH_PX = 52;
 /** J4 hold rhythm: a dig tap (or a held dig) this many ms or less before the pickaxe is ready is QUEUED and lands the first tick it is

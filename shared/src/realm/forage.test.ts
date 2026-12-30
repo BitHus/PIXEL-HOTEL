@@ -17,7 +17,7 @@ function island(seed: number) {
 }
 
 describe('forage spots', () => {
-  it('gen 1 has none; gen 2 gives 6-8 deterministic spots on wild grass, outside the claim, apart from each other', () => {
+  it('gen 1 has none; gen 2 gives 6-8 deterministic spots on wild grass and banks, outside the claim, apart from each other', () => {
     expect(forageSpots(1, 5)).toEqual([]);
     for (const seed of seeds) {
       const a = forageSpots(2, seed);
@@ -29,6 +29,11 @@ describe('forage spots', () => {
         expect(p.x >= w.claim.x0 && p.x < w.claim.x0 + w.claim.w && p.z >= w.claim.z0 && p.z < w.claim.z0 + w.claim.d).toBe(false);
         expect(forageSpotAt(2, seed, { x: p.x, y: p.y + 1, z: p.z })?.id).toBe(p.id);
       }
+      const mint = a.find(p => p.bank)!;
+      expect(mint, String(seed)).toBeDefined();
+      const i = mint.z * w.w + mint.x;
+      expect([i - 1, i + 1, i - w.w, i + w.w].some(j => w.water[j]! > 0 && w.surface[j] !== 0)).toBe(true);
+      for (const season of FORAGE_SEASONS) expect(forageKindOf(mint, season).item).toBe('river_mint');
       expect(new Set(a.map((p) => p.id)).size).toBe(a.length);
     }
   });
@@ -50,6 +55,14 @@ describe('forage kinds and seasons', () => {
 });
 
 describe('picking', () => {
+  it('pays bank mint once, even across a season change', () => {
+    const s = island(3);
+    const mint = forageView(s, at(5)).find(v => v.kind === 'mint')!;
+    const t = Date.UTC(2026, 5, 1);
+    const pick = pickForage(s, mint.spot, t - 1);
+    expect(pick.ok && pick.state.player.materials.river_mint).toBe(1);
+    if (pick.ok) expect(pickForage(pick.state, mint.spot, t).ok).toBe(false);
+  });
   it('gives the patch crop only (no gems or gold), then the spot rests FORAGE_REGROW_MS and grows again', () => {
     const s = island(seeds[1]!);
     const spot = forageSpots(2, s.realm.seed)[0]!;

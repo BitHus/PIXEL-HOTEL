@@ -8,7 +8,7 @@
 import { dayUsed } from './clockBack.ts';
 import data from '../data/southBeach.json';
 import { BUILD_CELL } from './config.ts';
-import { SEA_EBB, SEA_FLOOD, SEA_LOW, SOUTH_BEACH_CAST_PX, SOUTH_BEACH_ROOM_ID, SOUTH_BEACH_TOWER_H } from './config/southBeach.ts';
+import { BEACH_TIDE_MS, SEA_EBB, SEA_FLOOD, SEA_LOW, SOUTH_BEACH_CAST_PX, SOUTH_BEACH_ROOM_ID, SOUTH_BEACH_TOWER_H } from './config/southBeach.ts';
 import { roomBlockers } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
@@ -219,9 +219,10 @@ export const beachSecretFound = (seen: SeenMap, id: BeachSecretId): boolean => s
 export const beachSpotTool = (kind: BeachSpotKind): NeededTool | null => (kind === 'crate' ? 'axe' : null);
 
 const mix = (id: string, day: number): number => [...id].reduce((n, ch) => (Math.imul(n, 31) + ch.charCodeAt(0)) | 0, day * 7919 + 17);
-/** What a spot holds this day: the same however often you ask. */
+/** What a spot holds this day: stable per day and tide phase. */
 export function beachFind(kind: BeachSpotKind | 'cave', id: string, now: number): Loot {
-  const table = SOUTH_BEACH.loot[kind];
+  const pool = SOUTH_BEACH.loot[kind];
+  const table = kind === 'pool' && !beachSea(now, BEACH_TIDE_MS).low ? pool.filter(([item]) => item !== 'sea_kelp') : pool;
   let r = seededRng(mix(id, beachDay(now)))() * table.reduce((n, l) => n + l[2], 0);
   const hit = table.find((l) => (r -= l[2]) < 0) ?? table[0]!;
   return { [hit[0]]: hit[1] } as Loot;

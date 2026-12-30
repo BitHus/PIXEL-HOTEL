@@ -350,7 +350,7 @@ export function setupBeach3d(h: Beach3dHooks) {
   function readPost(): void {
     const s = sea();
     const left = minutes(s.turnsAt - Date.now());
-    toast(s.low ? `Low water for ${left} more. ${beachLampLit(seen) ? 'The way to the sea cave lies dry.' : ''}`.trim() : `High water. The sea draws back in ${left}.`);
+    toast(s.low ? `Low water for ${left} more. Look for sea kelp in the pools. ${beachLampLit(seen) ? 'The way to the sea cave lies dry.' : ''}`.trim() : `High water. The sea draws back in ${left}.`);
   }
   function buildSnow(): void {
     if (!lookout) return;

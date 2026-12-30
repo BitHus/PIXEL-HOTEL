@@ -1,5 +1,6 @@
 {
-  "note": "G6 WILD PATCHES: three patch kinds (existing crops only: dish and brew inputs). Each spot has a slot 0..2; the season shifts which kind a slot grows: kind = kinds[(slot + seasonShift) % 3].",
+  "note": "G6 WILD PATCHES: freshwater banks grow mint year-round. Each other spot has a slot 0..2; the season shifts which kind a slot grows: kind = kinds[(slot + seasonShift) % 3].",
+  "mint": { "id": "mint", "name": "River mint", "item": "river_mint", "qty": 1 },
   "kinds": [
     { "id": "herb", "name": "Wild herbs", "item": "leek", "qty": 2 },
     { "id": "berry", "name": "Wild berries", "item": "berry", "qty": 1 },
