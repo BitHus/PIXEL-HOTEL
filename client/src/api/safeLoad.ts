@@ -121,7 +121,9 @@ export function migratedNotice(r: Extract<LoadResult, { ok: true }>): string {
   const rooms = r.version < 36 ? ` ${KITCHEN_MOVED_NOTICE}${r.state.player.cellarRoomId !== undefined ? ' Your keg racks are in a new cellar.' : ''}` : '';
   // SAVE 92 (30 Dec): the bigger rooms, and the cellar that everybody has.
   const refund = r.state.ledger.find((e) => e.note === CELLAR_REFUND_NOTE);
-  const bigger = r.version < 92 ? ` Your tavern and cellar are bigger now, and the cellar is free for everyone.${refund ? ` The ${refund.gemsDelta} gems you paid for it are back.` : ''}` : '';
+  const { tavern, cellar, given } = r.grew;
+  const size = tavern && cellar ? ' Your tavern and cellar are bigger now.' : tavern ? ' Your tavern is bigger now.' : cellar ? ' Your cellar is bigger now.' : '';
+  const bigger = `${size}${given ? ' You have a cellar now, free: the door is in your tavern.' : ''}${r.version < 92 && refund ? ` The cellar is free for everyone now: the ${refund.gemsDelta} gems you paid for yours are back.` : ''}`;
   return `Your save was updated to the new version of the game.${extra}${farm}${kitchen}${closed}${bar}${doors}${rooms}${bigger}`;
 }
 

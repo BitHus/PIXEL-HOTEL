@@ -573,6 +573,13 @@
     ]
    ]
   },
+  "cellarV4": {
+   "cellar_room": [
+    [{ "id": "cellar_to_tavern", "col": 0, "row": 7, "w": 3 }],
+    [{ "id": "cellar_to_tavern", "col": 0, "row": 7, "w": 3 }],
+    [{ "id": "cellar_to_tavern", "col": 0, "row": 7, "w": 3 }]
+   ]
+  },
   "cellar": {
    "cellar_room": [
     [

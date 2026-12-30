@@ -10,7 +10,6 @@ import { BOARD, BOARD_LIT, IRON, STONE, STONE_DARK, STONE_LIT, tone } from './to
 const LINEN = tone('#b9ad98');
 const LINEN_DARK = tone('#a2967f');
 const HOLLOW = tone('#3a2c26');
-const EARTH = tone('#54463d');
 const CRACK = tone('#5d5049');
 
 export interface WornParts {
@@ -132,12 +131,5 @@ const LOOKS: Record<RestoreId, (f: THREE.Group) => void> = {
   },
   wall: (f) => bareWall(f, 0.82),
   kitchen: (f) => bareWall(f, 0.8),
-  cellar_floor: (f) => {
-    // Flags sunk and broken over bare earth.
-    slab(f, 1.9, 0.006, 1.5, EARTH, 0, 0, 0).castShadow = false;
-    for (const [x, z, w, d, turn, tilt] of [[-0.55, -0.4, 0.6, 0.5, 0.15, 0.06], [0.3, -0.45, 0.7, 0.42, -0.2, -0.05], [-0.3, 0.32, 0.5, 0.55, 0.4, 0.08], [0.55, 0.3, 0.52, 0.5, -0.35, -0.07]] as const) {
-      const m = slab(f, w, 0.05, d, (x > 0) === (z > 0) ? STONE : STONE_DARK, x, 0.015, z);
-      m.rotation.set(tilt, turn, tilt);
-    }
-  },
+  cellar_floor: () => {}, // the big vault draws its own (bigVault.ts, part 'worn')
 };

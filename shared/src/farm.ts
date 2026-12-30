@@ -6,7 +6,7 @@
 // (SEED_YIELD blocks or crops by rank, a chance for the seed back, a chance for gems); an unripe plant is
 // never harmed. Everything that changes the bag or the wallet goes through ledger.applyChange. Pure.
 
-import { BASIC_SEED_GUARANTEED, BUILD_CELL, CELLAR_LOAM_CELLS, PLANT_ROOMS, PLANT_SPROUT_SHARE, SEED_YIELD, SPLICE_BONUS_CHANCE, SOIL_STYLE, WATER_HARVEST_GEMS } from './config.ts';
+import { BASIC_SEED_GUARANTEED, BUILD_CELL, PLANT_ROOMS, PLANT_SPROUT_SHARE, SEED_YIELD, SPLICE_BONUS_CHANCE, SOIL_STYLE, WATER_HARVEST_GEMS } from './config.ts';
 import { blockReachOf, bonusesOf, growMsScaled, harvestQtyOf, blockHitCooldownOf, plantCapOf, seedBackChanceOf, basicSeedExtraChanceOf, spliceBlockSeedChanceOf } from './skillRules.ts';
 import type { Bonuses } from './stats.ts';
 import { cellProblem, inReach, roomOf, withRoom, type BlockContext, type BlockProblem } from './blocks.ts';
@@ -26,7 +26,7 @@ import { isSaplingId } from './treeData.ts';
 import { recipeFor, spliceGrowMs } from './splice.ts';
 import { rngInt } from './rng.ts';
 import { clothingCount, ownedClothing } from './wardrobe.ts';
-import { blockInCell, blockKey, cellOnFloor, floorStyleAt, plantInCell, plantList, type Plant, type Room } from './room.ts';
+import { blockInCell, blockKey, cellOnFloor, floorStyleAt, loamOf, plantInCell, plantList, type Plant, type Room } from './room.ts';
 import type { FurnitureItem, LedgerReason, MaterialId, Point, Rng, SeedId } from './types.ts';
 
 export type PlantStage = 'sprout' | 'small' | 'full';
@@ -46,13 +46,13 @@ export function isSoil(room: Room, c: number, r: number): boolean {
 /** R21-CELLAR-1a: the cellar's loam bed cells at its level (config CELLAR_LOAM_CELLS; only those on its floor). Empty for any other room. */
 export function cellarLoamCells(room: Room): { c: number; r: number }[] {
   if (room.kind !== 'cellar') return [];
-  const list = CELLAR_LOAM_CELLS[room.level - 1] ?? [];
+  const list = loamOf(room);
   return list.map(([c, r]) => ({ c, r })).filter(({ c, r }) => cellOnFloor(room, c, r));
 }
 
 /** R21-CELLAR-1a: true if this cellar cell is loam. */
 export function isCellarLoam(room: Room, c: number, r: number): boolean {
-  return room.kind === 'cellar' && (CELLAR_LOAM_CELLS[room.level - 1] ?? []).some(([lc, lr]) => lc === c && lr === r) && cellOnFloor(room, c, r);
+  return room.kind === 'cellar' && loamOf(room).some(([lc, lr]) => lc === c && lr === r) && cellOnFloor(room, c, r);
 }
 
 /** R21-CELLAR-1a: a seed whose crop likes the dark (crops.json `dark`: the mushrooms). Only these grow in the cellar. */

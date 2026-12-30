@@ -8,6 +8,7 @@
 import { BUILD_CELL, CELLAR_RACK_MAX_BY_LEVEL, type RoomLevel } from './config.ts';
 import { footprintRect, FURNITURE_TYPES, getFurnitureType, nearestValidPlacement, pickUpItem, ridersOf } from './furniture.ts';
 import { isBarPiece } from './barExtension.ts';
+import { VAULT_ARCHES } from './cellarFixtures.ts';
 import { kitchenZone } from './kitchen.ts';
 import { blockKey, cellRectOf, rectInsideFloor, roomAnnex, roomAtLevel } from './room.ts';
 import type { GameState } from './gameState.ts';
@@ -129,7 +130,11 @@ export function addCellarForRacks(state: GameState): GameState {
  * (ledger 'start'). A save that has a cellar comes back unchanged. For a new game, the migration 91 -> 92 and a save that somehow lost the room.
  */
 export function giveCellar(state: GameState, at: number): GameState {
-  if (state.rooms.some((r) => r.id === state.player.cellarRoomId) || !state.rooms.some((r) => r.id === state.tavern.roomId)) return state;
+  if (state.rooms.some((r) => r.id === state.player.cellarRoomId && r.kind === 'cellar') || !state.rooms.some((r) => r.id === state.tavern.roomId)) return state;
+  // The cellar is there, only the save lost its number: that one again (the fullest, should there be two), never a second.
+  const held = (r: Room): number => state.items.filter((i) => i.roomId === r.id).length;
+  const own = state.rooms.filter((r) => r.kind === 'cellar').sort((a, b) => held(b) - held(a))[0];
+  if (own) return { ...state, player: { ...state.player, cellarRoomId: own.id } };
   // A piece this build does not know waits aside: the repair after the migrations decides about it (it must never stop a save from loading).
   const known = new Set(FURNITURE_TYPES.map((t) => t.id));
   const odd = state.items.filter((i) => !known.has(i.typeId));
@@ -137,15 +142,19 @@ export function giveCellar(state: GameState, at: number): GameState {
   if (!gift) return state;
   const room = wearRoom({ ...createRoom(nextRoomId(gift.rooms), 'cellar', 1, gift.player.id), planV: 4 });
   const next: GameState = { ...gift, rooms: [...gift.rooms, room], player: { ...gift.player, cellarRoomId: room.id } };
-  const placed = moveInto(next, room, gift.items.slice(-CELLAR_START.length), { x: cellarRackSpot(room) - BUILD_CELL / 2, y: BUILD_CELL / 2 });
+  const placed = moveInto(next, room, gift.items.slice(-CELLAR_START.length), { x: VAULT_ARCHES[1] * BUILD_CELL, y: BUILD_CELL / 2 });
   const clear = clearDoorSpots(placed, state.tavern.roomId, at).state;
   return odd.length ? { ...clear, items: [...clear.items, ...odd] } : clear;
 }
 
-/** Migration 91 -> 92: the 300 gems of a cellar that was bought come back, when the save still shows the purchase (a long ledger folds its oldest lines away). */
+/**
+ * Migration 91 -> 92: the 300 gems of a cellar that was bought come back, once. The ledger shows the purchase; a long ledger
+ * folds its oldest lines into a count per reason, and 'build' was only ever used for buying a cellar: that count is the proof then. */
 export function refundCellar(state: GameState, at: number): GameState {
   const paid = (Array.isArray(state.ledger) ? state.ledger : []).find((e) => e?.reason === 'build' && e.note === 'the cellar' && Number.isInteger(e.gemsDelta) && e.gemsDelta! < 0);
-  return paid ? applyChange(state, { reason: 'build', gems: Math.min(CELLAR_WAS_COST, -paid.gemsDelta!), note: CELLAR_REFUND_NOTE }, at) ?? state : state;
+  const folded = (state.quests?.folded?.build?.n ?? 0) > 0;
+  if (!paid && !folded) return state;
+  return applyChange(state, { reason: 'build', gems: paid ? Math.min(CELLAR_WAS_COST, -paid.gemsDelta!) : CELLAR_WAS_COST, note: CELLAR_REFUND_NOTE }, at) ?? state;
 }
 /** The price of the cellar before SAVE 92. */
 const CELLAR_WAS_COST = 300;

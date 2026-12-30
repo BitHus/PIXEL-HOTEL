@@ -73,7 +73,7 @@ export type InnTravelProblem = 'no_door' | 'in_run' | 'no_room';
 export function innDoorSpots(room: DoorRoom): InnDoorSpot[] {
   // KITCHEN APART (SAVE 56): an apart tavern has its own doors (the suite door in the hall's west wall, the cellar door in the brewhouse's).
   // R21-LAYOUT-1a: planV 2 = the cellar stairs behind the bar (shopApartV2); 3 = the cellar door in the wall left of the bar (shopApartV3); 4 = right of the kitchen (shopApartV4).
-  const kind = room.kind === 'shop' && roomApart(room) ? (room.planV === 4 ? 'shopApartV4' : room.planV === 3 ? 'shopApartV3' : room.planV === 2 ? 'shopApartV2' : 'shopApart') : room.kind === 'shop' && room.annexAbove !== true ? 'shopLegacy' : room.kind;
+  const kind = room.kind === 'shop' && roomApart(room) ? (room.planV === 4 ? 'shopApartV4' : room.planV === 3 ? 'shopApartV3' : room.planV === 2 ? 'shopApartV2' : 'shopApart') : room.kind === 'shop' && room.annexAbove !== true ? 'shopLegacy' : room.kind === 'cellar' && room.planV === 4 ? 'cellarV4' : room.kind;
   const shape = FILE.rooms[kind]?.[room.shape];
   // TILE BY TILE (SAVE 77): new floor left of the core shifts the core, and its doors with it.
   const ox = validPlan(room.plan)?.ox ?? 0;
@@ -244,6 +244,7 @@ export function innDoorFile(): InnDoorFile {
 
 /** RUN 6 bug 2: the one-time door hint names only the places this room's doors lead to ("the tavern and the garden", "the tavern"). */
 export function innDoorHint(room: Room): string {
+  if (room.kind === 'cellar' && room.planV === 4) return 'Climb the big stair to return to the tavern.';
   if (room.kind === 'cellar' && innDoorSpots(room).length === 1) return 'Walk through the red arch to return to the tavern.';
   const names = innDoorSpots(room).map((d) => d.id.split('_to_')[1] ?? '').filter((n) => n.length > 0);
   const list = [...new Set(names)];

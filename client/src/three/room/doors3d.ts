@@ -53,6 +53,15 @@ export function buildDoors(room: Room): THREE.Group {
       if (shellOn()) sideFrame(g, w, d.id.includes('cellar'), d.id.includes('suite'));
     } else g.position.set((d.spot.x + d.spot.w / 2) / U, 0, d.spot.y / U + WALL_FACE);
     g.userData.doorId = d.id;
+    if (shellOn() && room.kind === 'cellar' && room.planV === 4) {
+      // The big stair is drawn by the vault itself (shell/bigVault.ts): here only where a tap means "up".
+      const hit = new THREE.Mesh(new THREE.BoxGeometry(2.7, 1.5, 6).translate(-0.15, 0.75, -3), new THREE.MeshBasicMaterial());
+      hit.material.visible = false;
+      g.userData.onFloor = true; // never hidden with a wall
+      g.add(hit);
+      group.add(g);
+      continue;
+    }
     // CELLAR 13 DEC (plan A5): the cellar stair door (both sides) is a low stone arch with an iron-banded door and a hanging key.
     if (shellOn() && d.id.includes('cellar')) {
       if (d.stairs) {

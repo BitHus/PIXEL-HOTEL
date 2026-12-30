@@ -14,6 +14,7 @@ import { flameInstanced } from './fx/flame3d.ts';
 import { fatBarrel } from './models/chunky.ts';
 import { houseMaterial, houseVertices } from './room/houseMaterial.ts';
 import { mergeStatic, ROOM_CHUNK } from './room/mergeStatic.ts';
+import { type BigVault, buildBigVault, VAULT_LAMPS } from './room/shell/bigVault.ts';
 import { buildCellarShell, type CellarLayout, cellarLayout, type CellarShell, LANTERN_POWER } from './room/shell/cellarShell.ts';
 import { buildLoamBed } from './room/shell/loamBed.ts';
 import { buildKitchenShell, HEARTH_LINTEL_Y, type KitchenLayout, kitchenLayout, type KitchenShell, type ShellFlame } from './room/shell/kitchenShell.ts';
@@ -105,6 +106,8 @@ export interface World {
   lamplit?: Lamplit;
   /** Optional (CELLAR 24 DEC): where the room's three lamps hang (world x, z); absent = spread over the room (stage.ts addLamps). */
   lampSpots?: readonly (readonly [number, number])[];
+  /** Optional (30 Dec, the big cellar): every frame: a pillar or the stair between the camera and the doll goes see-through. */
+  seeThrough?(avatar: { x: number; z: number }, g: { x: number; z: number }): void;
   /** Optional (THE PARK 24 DEC): out of doors: no ceiling lamps (stage.ts setOpenAir). */
   openAir?: boolean;
 }
@@ -529,7 +532,7 @@ export function shellPlan(room: Room, boxes: readonly YieldBox[] = []): ShellPla
       && atBar.some(b => b.minX < p.c + 0.61 && b.maxX > p.c + 0.39)).map(p => p.c) : [];
     return { hallFire, ...(coveredLamps.length ? { coveredLamps } : {}), kitchen: kitchenLayout(a, doorCols, wallSpans(boxes, 'north', a.z0, a.x0, a.x1), wallSpans(boxes, 'west', a.x0, a.z0, a.z1)), cellar: null, ...vat };
   }
-  if (room.kind === 'cellar') {
+  if (room.kind === 'cellar' && room.planV !== 4) { // planV 4 = the big vault (shell/bigVault.ts): one fixed shape
     const cols = Math.ceil(room.w / U);
     const rows = Math.ceil(room.h / U);
     const northDoors = doorCells.filter(([, r]) => r === 0).map(([c]) => c).sort((p, q) => p - q);
@@ -603,6 +606,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   const vatRow = apart ? (plan.vat ?? null) : null;
   // CELLAR 13 DEC (slice 4): the cellar's vault look (room/shell/cellarShell.ts), the same ?shell=0 switch.
   const cellarShellOn = cellar && shell;
+  const big = cellarShellOn && room.planV === 4;
   const kitchenUppers = room.wallStyle === 'bare' ? [LIMEWASH[0]!] : uppers;
   // Walls that face the same way lower together (cutaway), so they share one merged group per direction.
   const dirs = new Map<string, Wall>();
@@ -624,6 +628,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
       if (!on(c, r)) continue;
       // The floor: each cell in its own style (painted cells, the annex's kitchen tiles, else the room's floor style).
       const style = floorStyleAt(room, c, r);
+      const laid = big && style === 'bare'; // the big vault brings its own flags; a floor the player laid lies over them
       // TAVERN LOOK 13 DEC: kitchen tiles are warm stone now (styleLooks.json); ?shell=0 shows the old cold slate for the comparison.
       // KITCHEN APART step 2: the apart tavern's staff zone (shared: all kitchen_tiles) gets three looks: cobble, pale tile, runner.
       const apartLook = apart && shell && style === 'kitchen_tiles' ? apartFloorLook(apart, c, r) : null;
@@ -631,13 +636,14 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
       const tile = new THREE.Mesh(floorCell(c, r, on), styleMaterial('floor', look));
       tile.receiveShadow = true;
       wear?.(tile, c, r, style);
+      if (big) tile.position.y = laid ? -0.05 : 0.011;
       floorGroup.add(tile);
       // Foundation under the cell (never seen from above: no shadow). TAVPERF: without its hidden bottom, top and inner sides.
       const base = box(stat, 1, 0.45, 1, court ? HALL_BASE : footing, c + 0.5, -0.65, r + 0.5, 0);
       base.geometry = hiddenFacesOff(base.geometry as THREE.BoxGeometry, c, r, on, true);
       base.castShadow = false;
       for (const [dx, dz] of [[0, -1], [0, 1], [-1, 0], [1, 0]] as const) {
-        if (court || on(c + dx, r + dz)) continue;
+        if (court || big || on(c + dx, r + dz)) continue;
         const x = c + 0.5 + dx * 0.5;
         const z = r + 0.5 + dz * 0.5;
         if (!cellar && dz === 1 && Math.abs(r + 1 - doorZ) < 0.1 && Math.abs(c + 0.5 - doorCx) < 1) continue;
@@ -782,6 +788,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   if (cellarShellOn && plan.cellar) {
     vault = buildCellarShell(cols, rows, plan.cellar, { north: dirGroup(0, -1), west: dirGroup(-1, 0), east: dirGroup(1, 0), south: dirGroup(0, 1), stat, group, low: shellLow() });
   }
+  const bigVault: BigVault | null = big ? buildBigVault(cols, rows, room.worn?.includes('cellar_floor') === true, { north: dirGroup(0, -1), west: dirGroup(-1, 0), east: dirGroup(1, 0), south: dirGroup(0, 1) }, group) : null;
   // TAVERN LOOK 13 DEC SLICE 2 (plan L1, L5, T2): warm light POOLS on the floor, one additive mesh: the hearth, the door, the kitchen
   // fire (fixed) and every table and station (shellPools, from the room view on each item change). Dimmer by day.
   const fixedPools: PoolDisc[] = [];
@@ -966,7 +973,8 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     windowGlass: glass,
     shellKey: shellPlanKey(plan),
     ...(cellarShellOn ? { backdrop: hex('ink') } : {}),
-    ...(tavern ? { lamplit: true, lampSpots: isTavernHall(room) && roomApart(room) ? bigHallLamps(cols, rows) : [[cols * 0.28, rows * 0.72], [cols * 0.8, rows * 0.82], [cols * 0.34, rows * 0.42]] as const } : cellarShellOn ? { lamplit: 'vault' as const, ...(vault ? { lampSpots: vault.lamps } : {}) } : court ? { lamplit: 'hall' as const, lampSpots: HALL_LAMPS } : {}),
+    ...(bigVault ? { seeThrough: bigVault.seeThrough } : {}),
+    ...(tavern ? { lamplit: true, lampSpots: isTavernHall(room) && roomApart(room) ? bigHallLamps(cols, rows) : [[cols * 0.28, rows * 0.72], [cols * 0.8, rows * 0.82], [cols * 0.34, rows * 0.42]] as const } : cellarShellOn ? { lamplit: 'vault' as const, ...(big ? { lampSpots: VAULT_LAMPS } : vault ? { lampSpots: vault.lamps } : {}) } : court ? { lamplit: 'hall' as const, lampSpots: HALL_LAMPS } : {}),
     ...(vault?.board ? { ledgerBoard: () => ((dirs.get('0,-1')?.group.scale.y ?? 1) < 0.6 || vault.yields.covered(vault.board!) ? null : vault.board) } : {}),
     ...(calendar ? { wallCalendar: () => ((dirs.get(`${calendar.nx},${calendar.nz}`)?.group.scale.y ?? 1) < 0.6 ? null : calendarHit) } : {}),
     cutaway(camX, camZ, dt) {
@@ -1058,6 +1066,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
         drawPools();
       }
       if (pools) (pools.material as THREE.MeshBasicMaterial).opacity = (isNight ? 1 : 0.3) * warmShare(warm, 0.4);
+      bigVault?.lights.forEach((l, i) => (l.intensity = 7 * flameFactor(1.1 + i * 2.7, t * 1.2, reducedMotion())));
       if (vault) {
         // Under the ground: the same lantern light by day and by night (stage.ts VAULT).
         vault.lights.forEach((l, i) => (l.intensity = LANTERN_POWER[i]! * flameFactor(1.1 + i * 2.7, t * 1.2, reducedMotion())));

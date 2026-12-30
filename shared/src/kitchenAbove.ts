@@ -74,7 +74,7 @@ export function remapRoomContents(state: GameState, from: Room, to: Room, map: P
     for (const [k, v] of Object.entries(m ?? {})) out[cellKeyMap(k)] = v;
     return out;
   };
-  const room: Room = { ...to, blocks: remap(from.blocks), plants: remap(from.plants), ...(from.floorCells ? { floorCells: remap(from.floorCells) } : {}), ...(from.drops ? { drops: from.drops.map((d) => ({ ...d, ...map({ x: d.x, y: d.y }) })) } : {}) };
+  const room: Room = { ...to, blocks: remap(from.blocks), plants: remap(from.plants), ...(from.floorCells ? { floorCells: remap(from.floorCells) } : {}), ...(Array.isArray(from.drops) ? { drops: from.drops.map((d) => ({ ...d, ...map({ x: d.x, y: d.y }) })) } : {}) };
   // Fit check, in uid order (the older piece keeps its spot).
   for (const it of wallAt ? [] : items.filter((i) => i.roomId === id && i.onItemUid === null).sort((a, b) => a.uid - b.uid)) {
     const t = getFurnitureType(it.typeId);
@@ -98,7 +98,7 @@ export function remapRoomContents(state: GameState, from: Room, to: Room, map: P
   let next: GameState = { ...state, items, rooms: state.rooms.map((r) => (r.id === id ? room : r)) };
   if (state.tavern.roomId === id) {
     const t = state.tavern;
-    const guests = t.guests.map((g) => ({ ...g, ...map({ x: g.x, y: g.y }), path: g.path.map((p) => map(p)), ...(g.barSpot ? { barSpot: { ...g.barSpot, ...cellOf(map, g.barSpot) } } : {}) }));
+    const guests = t.guests.map((g) => ({ ...g, ...map({ x: g.x, y: g.y }), path: (g.path ?? []).map((p) => map(p)), ...(g.barSpot ? { barSpot: { ...g.barSpot, ...cellOf(map, g.barSpot) } } : {}) }));
     const mess = t.mess.map((m) => ({ ...m, ...map({ x: m.x, y: m.y }), ...(m.seatIndex >= 1000 ? { seatIndex: spotIndexMap(map, m.seatIndex) } : {}) }));
     next = { ...next, tavern: { ...t, guests, mess } };
   }

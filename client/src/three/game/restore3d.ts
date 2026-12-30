@@ -42,11 +42,11 @@ export function restoreSpots(room: Room): Spot[] {
     const at = wornSpot(room, job.id);
     if (!at) return [];
     const [x, z] = [at.x / BUILD_CELL, at.y / BUILD_CELL];
-    const [w, y0, y1] = job.id === 'pile' ? [1, 0, 1.15] : at.side === undefined ? [1, 0, 0.12] : job.id === 'cobweb' ? [0.8, 1.2, 2.4] : [0.85, 0.7, 1.9];
+    const [w, y0, y1] = job.id === 'pile' || job.id === 'cellar_floor' ? [1, 0, 1.15] : at.side === undefined ? [1, 0, 0.12] : job.id === 'cobweb' ? [0.8, 1.2, 2.4] : [0.85, 0.7, 1.9];
     const box = at.side === 'back' ? new THREE.Box3(new THREE.Vector3(x - w, y0, z - 0.1), new THREE.Vector3(x + w, y1, z + 0.3))
       : at.side === 'left' ? new THREE.Box3(new THREE.Vector3(x - 0.1, y0, z - w), new THREE.Vector3(x + 0.3, y1, z + w))
         : new THREE.Box3(new THREE.Vector3(x - w, y0, z - w * 0.9), new THREE.Vector3(x + w, y1, z + w * 0.9));
-    const stand = at.side === 'back' ? { x: Math.max(0.6, x), z: z + 0.8 } : at.side === 'left' ? { x: x + 0.8, z } : job.id === 'pile' ? { x: x - 1.6, z } : { x: x - 1.35, z };
+    const stand = at.side === 'back' ? { x: Math.max(0.6, x), z: z + 0.8 } : at.side === 'left' ? { x: x + 0.8, z } : job.id === 'pile' || job.id === 'cellar_floor' ? { x: x - 1.6, z } : { x: x - 1.35, z };
     return [{ job, box, stand, top: Math.min(1.7, y1) }];
   });
 }

@@ -17,7 +17,7 @@
       "gift": [],
       "giftLine": "",
       "jobs": [
-        {"id": "cellar_floor", "do": "Lay the broken floor", "done": "A level cellar floor. Casks stand straight on it.", "cost": {"stone": 5, "planks": 2}}
+        {"id": "cellar_floor", "do": "Mend the old cellar", "done": "Wall and floor are whole again. Room for more casks.", "cost": {"stone": 5, "planks": 2}}
       ]
     }
   }

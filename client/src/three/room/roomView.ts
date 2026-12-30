@@ -606,6 +606,7 @@ export class RoomView3d {
    * while the avatar works behind the bar or in the kitchen (fadeKept).
    */
   fadeBlockers(avatar: { x: number; z: number }, g: { x: number; z: number }, nowMs: number): void {
+    this.world.seeThrough?.(avatar, g);
     const last = this.fadeLast;
     if (!this.fadePending && !fadeScanDue(last, avatar, g)) return;
     if (nowMs - this.fadeAt < FADE_REBUILD_MS) {

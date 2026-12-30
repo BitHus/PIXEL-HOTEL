@@ -3,9 +3,9 @@
 // block, a plant, a piece within one cell of it) is simply not there. So a ring of free cells (up to
 // the wall) lies round each one and no way is ever shut.
 // Placement rules do not know them (furniture.ts canPlace): the player may build anywhere, the scenery steps aside. Pure.
-import { BUILD_CELL, CELLAR_LOAM_CELLS } from './config.ts';
+import { BUILD_CELL } from './config.ts';
 import { footprintRect, getFurnitureType, type FurnitureLookup } from './furniture.ts';
-import { blockRects, rectInsideFloor, rectsOverlap, type Room } from './room.ts';
+import { blockRects, loamOf, rectInsideFloor, rectsOverlap, type Room } from './room.ts';
 import type { FurnitureItem, Rect } from './types.ts';
 
 export type CellarFixtureId = 'malting_floor' | 'fermenting_vat' | 'wine_press' | 'great_casks' | 'cask_bed';
@@ -29,10 +29,14 @@ const SPOTS: readonly (readonly [CellarFixtureId, number, number, number, number
  * [column, row] of the first of the two, and whether the pair lies along the back wall. By cellar level: a great cask on show takes a back niche.
  */
 const BACK_BEDS = [[4, 7, 10], [4, 7], [4]] as const;
+/** The middles of the four arches of a cellar with planV 4 (cells along the back wall). */
+export const VAULT_ARCHES = [4.5, 7.5, 10.5, 13.5] as const;
 const EAST_BEDS = [3, 6, 9] as const;
 const WEST_BEDS = [9] as const;
-export function cellarCaskBeds(room: Pick<Room, 'kind' | 'w' | 'h' | 'level'>): [number, number][] {
+export function cellarCaskBeds(room: Pick<Room, 'kind' | 'w' | 'h' | 'level' | 'planV'>): [number, number][] {
   if (room.kind !== 'cellar' || room.w < 16 * BUILD_CELL || room.h < 12 * BUILD_CELL) return [];
+  // The vault of the drawing: four big arches in the back wall, a big cask in the middle of each.
+  if (room.planV === 4) return VAULT_ARCHES.map((x): [number, number] => [x - 0.5, 0]);
   const east = room.w / BUILD_CELL - 1;
   return [
     ...BACK_BEDS[room.level - 1]!.flatMap((c): [number, number][] => [[c, 0], [c + 1, 0]]),
@@ -58,7 +62,7 @@ export function cellarFixtures(room: Room, items: readonly FurnitureItem[], type
     const ring = { x: rect.x - U, y: rect.y - U, w: rect.w + 2 * U, h: rect.h + 2 * U };
     return rectInsideFloor(room, rect) && !near.some((b) => rectsOverlap(ring, b)) && !under.some((b) => rectsOverlap(rect, b));
   });
-  const taken = [...near, ...under, ...stand.map((f) => f.rect), ...(CELLAR_LOAM_CELLS[room.level - 1] ?? []).map(([c, r]) => ({ x: c * U, y: r * U, w: U, h: U }))];
+  const taken = [...near, ...under, ...stand.map((f) => f.rect), ...loamOf(room).map(([c, r]) => ({ x: c * U, y: r * U, w: U, h: U }))];
   const beds = cellarCaskBeds(room).map(([c, r]): CellarFixture => ({ id: 'cask_bed', rect: { x: c * U, y: r * U, w: U, h: U } }));
   return [...stand, ...beds.filter(({ rect }) => rectInsideFloor(room, rect) && !taken.some((b) => rectsOverlap(rect, b)))];
 }

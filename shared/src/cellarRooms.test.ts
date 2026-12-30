@@ -130,7 +130,7 @@ describe('the cellar everybody has (SAVE 92, owner 30 Dec: at once and free)', (
   it('a new game: level 1, no gems, a bit run down, bare but for one loose cask in the first niche', () => {
     expect(s.player.level).toBe(1);
     expect(cellarOf(s)).toMatchObject({ kind: 'cellar', level: 1, w: 512, h: 384, planV: 4, worn: ['cellar_floor'] });
-    expect(s.items.filter((i) => i.roomId === cellarOf(s).id).map((i) => [i.typeId, i.x, i.y])).toEqual([['cellar_cask', 144, 32]]);
+    expect(s.items.filter((i) => i.roomId === cellarOf(s).id).map((i) => [i.typeId, i.x, i.y])).toEqual([['cellar_cask', 240, 32]]);
     expect(s.ledger.every((e) => (e.gemsDelta ?? 0) >= 0)).toBe(true);
     expect(giveCellar(s, 6)).toBe(s); // never a second one
   });
@@ -161,7 +161,30 @@ describe('the cellar everybody has (SAVE 92, owner 30 Dec: at once and free)', (
     const again = readSave(toSaveText(state, 10));
     expect(again.ok && again.state.player.wallet.gems).toBe(state.player.wallet.gems);
   });
-  it('91 -> 92: no proof of the purchase in the ledger (folded away, or the cellar came with a rack) = no gems, nothing else changes', () => {
+  it('91 -> 92: a purchase whose line was folded away still gives the 300 gems back, once', () => {
+    const old = boughtCellar(rich(s), 5);
+    const long = { ...old, ledger: old.ledger.filter((e) => e.reason !== 'build'), quests: { ...old.quests, folded: { build: { n: 1, made: 0 } } } };
+    const { state } = at91(long);
+    expect(state.player.wallet.gems).toBe(old.player.wallet.gems + 300);
+    const again = readSave(toSaveText(state, 10));
+    expect(again.ok && again.state.player.wallet.gems).toBe(state.player.wallet.gems);
+  });
+  it('91 -> 92: a cellar whose number the save lost is found again, with all in it; no second one', () => {
+    const old = boughtCellar(rich(s), 5);
+    const { cellarRoomId, ...player } = old.player;
+    const { state } = at91({ ...old, player });
+    expect(state.player.cellarRoomId).toBe(cellarRoomId);
+    expect(state.rooms.filter((r) => r.kind === 'cellar')).toHaveLength(1);
+    expect(state.items).toEqual(old.items);
+  });
+  it('91 -> 92: an empty drop in a room does not cost the save, and the message only names what grew', () => {
+    const old = boughtCellar(rich(s), 5);
+    const r = at91({ ...old, rooms: old.rooms.map((x) => (x.kind === 'shop' || x.kind === 'cellar' ? { ...x, drops: [null] as never } : x)) });
+    expect(r.dropped).toBe(2);
+    expect(r.grew).toEqual({ tavern: false, cellar: false, given: false }); // both had the new size already
+    expect(at91(withoutCellar(rich(s, 1))).grew.given).toBe(true);
+  });
+  it('91 -> 92: a cellar that came with a rack (never bought) = no gems, nothing else changes', () => {
     const old = boughtCellar(rich(s), 5);
     const { state } = at91({ ...old, ledger: old.ledger.filter((e) => e.reason !== 'build') });
     expect(state.player.wallet).toEqual(old.player.wallet);

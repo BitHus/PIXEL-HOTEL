@@ -10,6 +10,8 @@
 import roomShapeData from '../data/roomShapes.json';
 import {
   BUILD_CELL,
+  CELLAR_LOAM_CELLS,
+  CELLAR_LOAM_FRONT,
   DOOR_WIDTH,
   DOOR_ZONE_H,
   DOOR_ZONE_W,
@@ -303,6 +305,20 @@ export function hearthBreast(room: Room): Rect | null {
   const first = Math.floor(s.x / BUILD_CELL - 1.1);
   return { x: first * BUILD_CELL, y: s.y, w: 3 * BUILD_CELL, h: BUILD_CELL };
 }
+
+/**
+ * OWNER 30 DEC (his drawing groter-kelder): what the vault of a cellar with planV 4 is built with, in px: the big stone stair along the left wall and the
+ * two great pillars under the beam. Part of the house: nobody walks through, builds or stands there. Empty for every other room.
+ */
+export function vaultBlockers(room: Pick<Room, 'kind' | 'planV'>): Rect[] {
+  if (room.kind !== 'cellar' || room.planV !== 4) return [];
+  return VAULT_CELLS.map(([c, r, w, h]) => ({ x: c * BUILD_CELL, y: r * BUILD_CELL, w: w * BUILD_CELL, h: h * BUILD_CELL }));
+}
+/** [column, row, columns, rows]: the stair, the left and the right pillar. */
+const VAULT_CELLS = [[0, 0, 3, 7], [5, 3, 1, 1], [12, 3, 1, 1]] as const;
+
+/** The mushroom bed of this cellar: along the left wall, or (planV 4: the stair stands there) along the front. */
+export const loamOf = (room: Pick<Room, 'level' | 'planV'>): readonly (readonly [number, number])[] => (room.planV === 4 ? CELLAR_LOAM_FRONT : CELLAR_LOAM_CELLS)[room.level - 1] ?? [];
 
 /** Where a new tavern's start pieces stand: the shape's apartStart for an apart tavern, else its shopStart (px anchors), or undefined. */
 export function startSpotsOf(room: Pick<Room, 'shape'> & { backRooms?: 'apart'; planV?: Room['planV'] }): Record<string, Point> | undefined {

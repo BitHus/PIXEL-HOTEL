@@ -51,20 +51,36 @@ describe('the cellar scenery', () => {
   });
 
   it('SAVE 92: a bed waits under every open arch, one goes when a cask stands on it, you walk over the rest', () => {
-    for (const level of [1, 2, 3] as const) {
-      const r = { ...createRoom(5, 'cellar', level, 1), planV: 4 as const };
-      const beds = allFixtures(r, []);
-      expect(beds.every((f) => f.id === 'cask_bed')).toBe(true); // a cellar that began run down has nothing else
+    for (const level of [1, 2, 3] as const) for (const planV of [undefined, 4] as const) {
+      const r = { ...createRoom(5, 'cellar', level, 1), ...(planV ? { planV } : {}) };
+      const all = allFixtures(r, []);
+      const beds = all.filter((f) => f.id === 'cask_bed');
+      if (planV) expect(all).toEqual(beds); // a cellar that began run down has nothing else
       expect(beds).toHaveLength(cellarCaskBeds(r).length);
-      expect(beds.length).toBeGreaterThanOrEqual([10, 9, 9][level - 1]!); // room for the casks of its level
+      expect(beds.length).toBeGreaterThanOrEqual(planV ? 4 : [10, 9, 9][level - 1]!);
       const grid = buildWalkGrid(r, []);
       const cask = getFurnitureType('cellar_cask');
       for (const f of beds) {
         const [c, row] = [f.rect.x / 32, f.rect.y / 32];
         expect(isCellFree(grid, c, row)).toBe(true);
         expect(canPlace(r, [], cask, f.rect.x + 16, f.rect.y + 32, 'down')).toBe(true);
-        expect(allFixtures(r, [put('cellar_cask', c + 0.5, row + 1)])).toHaveLength(beds.length - 1);
+        expect(allFixtures(r, [put('cellar_cask', c + 0.5, row + 1)]).filter((k) => k.id === 'cask_bed')).toHaveLength(beds.length - 1);
       }
+    }
+  });
+
+  it('SAVE 92: the big stair, the pillars and the broken rack block, every other cell is reached from the foot of the stair, the mushroom bed lies free', () => {
+    for (const level of [1, 2, 3] as const) {
+      const r = { ...createRoom(5, 'cellar', level, 1), planV: 4 as const, worn: ['cellar_floor' as const] };
+      const grid = buildWalkGrid(r, []);
+      for (const [c, row] of [[0, 0], [2, 6], [5, 3], [12, 3], [15, 9]] as const) expect(isCellFree(grid, c, row)).toBe(false);
+      expect(canPlace(r, [], getFurnitureType('crate'), 5.5 * 32, 4 * 32, 'down')).toBe(false);
+      const [door] = innDoorSpots(r);
+      const from = cellAt(grid, { x: door!.spot.x + 16, y: door!.spot.y + 16 });
+      const reach = reachableCells(grid, from.r * grid.cols + from.c);
+      grid.blocked.forEach((b, i) => { if (!b) expect(reach[i], `cell ${i}`).toBe(true); });
+      expect(cellarLoamCells(r)).toHaveLength([4, 6, 8][level - 1]!);
+      for (const { c, r: row } of cellarLoamCells(r)) expect(isCellFree(grid, c, row)).toBe(true);
     }
   });
 });

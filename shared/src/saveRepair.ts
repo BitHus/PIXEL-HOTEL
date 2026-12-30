@@ -62,7 +62,8 @@ export function repairState(state: unknown, layers: boolean): { state: unknown; 
   }
   if (Array.isArray(next.rooms)) {
     const rooms = keep(next.rooms, isObj) as Obj[];
-    next.rooms = layers ? rooms.map((r) => repairLayers(r, (n) => (dropped += n))) : rooms;
+    // Before the migrations only the empty drops go: a growing room moves its drops (SAVE 92).
+    next.rooms = rooms.map((r) => (layers ? repairLayers(r, (n) => (dropped += n)) : Array.isArray(r.drops) && !r.drops.every(isObj) ? { ...r, drops: keep(r.drops, isObj) } : r));
   }
   // CLAW 10 DEC: placed pieces nothing can draw come back to the bag, and uids stay unique (current shape only, nothing is dropped).
   if (layers && Array.isArray(next.items) && Array.isArray(next.rooms)) {

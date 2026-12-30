@@ -17,7 +17,7 @@ const cell = (n: number): number => n * BUILD_CELL;
 
 /** Where a worn spot is in this room, whatever its level (px), or null (the room has no such place). */
 export function wornSpot(room: Room, id: RestoreId): WornSpot | null {
-  if (id === 'cellar_floor') return room.kind === 'cellar' ? { x: cell(8), y: cell(7.5) } : null;
+  if (id === 'cellar_floor') return room.kind === 'cellar' ? { x: cell(15), y: cell(9) } : null;
   const back = roomApart(room);
   if (!back || room.kind !== 'shop') return null;
   const top = back.shift;
@@ -33,6 +33,8 @@ export function wornSpot(room: Room, id: RestoreId): WornSpot | null {
 
 /** The covered pile stands on the floor until it is cleared: nobody walks through it and nothing is placed on it. */
 export function wornBlockers(room: Room): Rect[] {
+  // The cellar: a broken cask rack and a heap of stones by the right wall.
+  if (room.kind === 'cellar') return room.worn?.includes('cellar_floor') ? [{ x: cell(14), y: cell(8), w: cell(2), h: cell(2) }] : [];
   const at = room.worn?.includes('pile') ? wornSpot(room, 'pile') : null;
   return at ? [{ x: at.x - cell(1), y: at.y - cell(1), w: cell(2), h: cell(2) }] : [];
 }

@@ -45,7 +45,7 @@ export interface SaveFile {
 export type SaveProblem = 'bad_json' | 'not_a_save' | 'too_old' | 'too_new' | 'invalid';
 
 export type LoadResult =
-  | { ok: true; state: GameState; version: number; migrated: boolean; returnedToBag: number; farmChanged: boolean; kitchenChanged: boolean; shopClosed: boolean; barChanged: boolean; doorsChanged: number; dropped: number }
+  | { ok: true; state: GameState; version: number; migrated: boolean; returnedToBag: number; farmChanged: boolean; kitchenChanged: boolean; shopClosed: boolean; barChanged: boolean; doorsChanged: number; dropped: number; grew: { tavern: boolean; cellar: boolean; given: boolean } }
   | { ok: false; problem: SaveProblem; version?: number };
 
 /** Migration 91 -> 92: a cellar for everybody (bare and free), and the gems back for a bought one. */
@@ -827,12 +827,19 @@ function migrateAndCheck(saved: unknown, version: number, upTo: number): LoadRes
   let state: unknown = before.state;
   let returnedToBag = 0;
   let doorsChanged = 0;
+  let grew = { tavern: false, cellar: false, given: false };
   for (let v = version; v < Math.min(upTo, SAVE_VERSION); v++) {
     const migrate = MIGRATIONS[v];
     if (!migrate) return { ok: false, problem: 'too_old', version };
     const was = v === 13 && isObject(state) && Array.isArray(state.items) ? placedCount(state.items as GameState['items']) : 0;
     const spotWas = v === 26 ? onRooms(state) : 0;
+    const sizes = v === 91 ? roomSizes(state) : null;
     state = migrate(state);
+    if (sizes) {
+      // What the update message may say: only the rooms that really changed (SAVE 92).
+      const now = roomSizes(state);
+      grew = { tavern: now.shop > sizes.shop, cellar: sizes.cellar > 0 && now.cellar > sizes.cellar, given: sizes.cellar === 0 && now.cellar > 0 };
+    }
     if (v === 26) doorsChanged = Math.max(0, spotWas - onRooms(state));
     if (v === 13 && isObject(state) && Array.isArray(state.items)) returnedToBag = Math.max(0, was - placedCount(state.items as GameState['items']));
   }
@@ -846,7 +853,13 @@ function migrateAndCheck(saved: unknown, version: number, upTo: number): LoadRes
   if (dropped > 0 && !hasHomeRooms(state)) return { ok: false, problem: 'invalid', version };
   // SAVE 86 originally skipped the two pre-cave mines. They may already have been saved again.
   if (version >= 86 && state.run?.place === 'mine' && !state.run.dig?.cave) state.run = calmRun(state.run);
-  return { ok: true, dropped, state, version, migrated: version !== SAVE_VERSION, returnedToBag, farmChanged: version < 16, kitchenChanged: version < 21, shopClosed: version < 22, barChanged: version < 24, doorsChanged };
+  return { ok: true, dropped, state, version, migrated: version !== SAVE_VERSION, returnedToBag, farmChanged: version < 16, kitchenChanged: version < 21, shopClosed: version < 22, barChanged: version < 24, doorsChanged, grew };
+}
+
+/** Floor area of all taverns and of all cellars together. */
+function roomSizes(state: unknown): { shop: number; cellar: number } {
+  const of = (kind: string): number => (isObject(state) && Array.isArray(state.rooms) ? state.rooms : []).reduce<number>((n, r) => n + (isObject(r) && r.kind === kind ? Number(r.w) * Number(r.h) || 0 : 0), 0);
+  return { shop: of('shop'), cellar: of('cellar') };
 }
 
 /** Furniture placed in rooms plus blocks and plants (to count what a migration sent back to the bag). */
