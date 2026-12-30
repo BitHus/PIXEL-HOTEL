@@ -8,9 +8,12 @@ describe('BIG-ALL-6 Menu order', () => {
     expect(HUD_ICON.rooms).toBe('key');
     expect(HUD_ICON.room).toBe('house');
   });
-  it('the event tile leads the Menu grid; Settings stays last', () => {
-    expect(ORDER[0]).toBe('midwinter');
-    expect(ORDER[ORDER.length - 1]).toBe('settings');
+  it('starts with Catalog through Midwinter and keeps the remaining order through Settings', () => {
+    expect(ORDER).toEqual([
+      'shop', 'workshop', 'quests', 'skills', 'book', 'midwinter',
+      'packs', 'emotes', 'photo', 'avatar', 'wardrobe', 'rooms', 'room', 'commissions',
+      'tryNext', 'pond', 'worlds', 'leave', 'firstSteps', 'online', 'trade', 'account', 'settings',
+    ]);
     expect(new Set(ORDER).size).toBe(ORDER.length);
   });
 });

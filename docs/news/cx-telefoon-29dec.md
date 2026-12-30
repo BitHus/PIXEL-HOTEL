@@ -1,0 +1,1 @@
+- 30 Dec (local). The Menu starts with Catalog, Workshop, Quests, Skills, Book and Midwinter; Settings stays last.
