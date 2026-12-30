@@ -1,3 +1,4 @@
+- 30 Dec (local). Your fish are much easier to see: all five aquariums are roomier, no wooden post stands in front of the water any more, and the fish in them are clearly bigger.
 - 30 Dec (local). The three-tap games count along (1 of 3), and rings, props and landmarks say what they give or that they are only decoration.
 - 30 Dec (local). The mine: tap a rock or an insect and you take the pickaxe or the net by yourself. The last thing you tap is what happens. Insects are rarer, and one catch is worth more.
 - 30 Dec (local). A geode breaks open when you keep hitting it. A well timed tap still counts double.

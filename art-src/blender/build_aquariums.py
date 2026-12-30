@@ -1,6 +1,8 @@
 # THE AQUARIUMS (30 Dec, owner: "only the aquarium is no longer on that level", "a few good sizes and shapes, something for everyone"). Five tanks out of one
 # drawn sheet (Desktop/Bladen/aquarium-familie.png): the standard tank, a bowl on a stool, a tall column, a porthole for the wall and a long tank on a stand.
 # Built here from rounded beams, turned shapes, stones, corals and leaves; the paint is nine drawn swatches (art-src/aquarium/stoffen.png) on ONE picture.
+# 30 Dec, evening (owner: the fish are too small and a post hides them): no post and no beam above the foot any more, thick clear glass instead, and every
+# tank uses its whole cell, so a fish of twice the size can turn round in it. What stands in the water stays low or in the corners: the fish swim above it.
 # Run: blender -b --python-exit-code 1 -P art-src/blender/build_aquariums.py -- client/src/assets/models/aquariums.glb
 # Axes of the game: x right, y up, z = the front. Units are cells (a doll is 1.32). For each tank three meshes (client models/aquariums.ts gives each its material):
 #   <id>        wood, iron, stone: lit by the room like any furniture
@@ -276,6 +278,14 @@ def boxglass(name, hx, hz, y0, yw, y1, shaft, bub, streak=True):
             for s0, w, al in ((0.10, 0.055, 0.28), (0.20, 0.022, 0.22)):
                 q = [(s0, 0.42), (s0 + w, 0.42), (s0 + w + 0.24 * H / 0.5, 0.93), (s0 + 0.24 * H / 0.5, 0.93)]
                 face(g, [o + d * s + V((0, y0 + H * t, 0)) for s, t in q], [(1, 1, 1, 0.04), (1, 1, 1, 0.04), (1, 1, 1, al), (1, 1, 1, al)])
+    # Thick glass: a light line up every corner and round the top, seen from inside and out.
+    e = 0.02; edge = (0.88, 0.98, 1.0, 0.5); brass = (0.78, 0.55, 0.25, 0.96)     # a thin warm band round the top, no higher than the glass edge was
+    for j in range(4):
+        a, b = c[j], c[(j + 1) % 4]; L = math.dist(a, b); d = ((b[0] - a[0]) / L, (b[1] - a[1]) / L); P = lambda t, y: (a[0] + d[0] * t, y, a[1] + d[1] * t)
+        for q in ([P(0, y0), P(e, y0), P(e, y1 - e), P(0, y1 - e)], [P(L - e, y0), P(L, y0), P(L, y1 - e), P(L - e, y1 - e)]): face(g, q, edge)
+        face(g, [P(0, y1 - e), P(L, y1 - e), P(L, y1), P(0, y1)], brass)
+        i = (a[0] - math.copysign(e, a[0]), a[1] - math.copysign(e, a[1])); k = (b[0] - math.copysign(e, b[0]), b[1] - math.copysign(e, b[1]))
+        face(g, [(a[0], y1, a[1]), (b[0], y1, b[1]), (k[0], y1, k[1]), (i[0], y1, i[1])], (0.92, 0.70, 0.36, 0.96))
     m = 3 if hx > 0.6 else 1
     ring = [(-hx, hz)] + [(lerp(-hx, hx, (i + 1) / (m + 1)), hz) for i in range(m)] + [(hx, hz), (hx, 0), (hx, -hz)] + [(lerp(hx, -hx, (i + 1) / (m + 1)), -hz) for i in range(m)] + [(-hx, -hz), (-hx, 0)]
     surface(g, ring, yw); shafts(g, shaft, -hz * 0.45, y0 + 0.05, yw - 0.005); bubbles(g, bub, y0 + 0.05, yw - 0.01)
@@ -325,70 +335,64 @@ def corner_irons(name, hx, hz, t, y0, y1, out=0.014, grow=0.0):
 
 
 # ---- 1. THE FISH TANK -----------------------------------------------------------------------------------------------------------------------
-T = 'fish_tank'; HX, HZ = 0.455, 0.315
+T = 'fish_tank'; HX, HZ = 0.468, 0.455
 for sx in (-1, 1):
-    for sz in (-1, 1): beam(T, sx * 0.34 - 0.1, 0, sz * 0.22 - 0.075, sx * 0.34 + 0.1, 0.09, sz * 0.22 + 0.075, tone=0.6)
-for sz in (-1, 1):
-    beam(T, -HX, 0.07, sz * HZ - (0.1 if sz > 0 else 0), HX, 0.205, sz * HZ + (0 if sz > 0 else 0.1)); beam(T, -HX + 0.05, 0.70, sz * (HZ - 0.045) - 0.04, HX - 0.05, 0.775, sz * (HZ - 0.045) + 0.04)
-for sx in (-1, 1):
-    beam(T, sx * HX - (0.1 if sx > 0 else 0), 0.072, -HZ + 0.05, sx * HX + (0 if sx > 0 else 0.1), 0.202, HZ - 0.05); beam(T, sx * (HX - 0.045) - 0.04, 0.702, -HZ + 0.05, sx * (HX - 0.045) + 0.04, 0.773, HZ - 0.05)
-    for sz in (-1, 1): beam(T, sx * (HX - 0.05) - 0.045, 0.18, sz * (HZ - 0.05) - 0.045, sx * (HX - 0.05) + 0.045, 0.72, sz * (HZ - 0.05) + 0.045)
-corner_irons(T, HX, HZ, 0.1, 0.075, 0.215); corner_irons(T, HX, HZ, 0.1, 0.665, 0.79)
-I = 'in_' + T; gx, gz = HX - 0.062, HZ - 0.062
-sand(I, gx - 0.006, gz - 0.006, 0.15, 0.245)
-for i, (x, z, r) in enumerate([(0.02, 0.12, 0.072), (0.12, 0.14, 0.045), (-0.09, 0.15, 0.04), (0.30, 0.17, 0.035), (-0.32, 0.17, 0.035), (-0.2, 0.19, 0.022), (0.05, -0.17, 0.05)]): pebble(I, x, 0.25, z, r, i)
-stone(I, 0.13, 0.23, -0.07, 0.115, 0.95, 1, 3); stone(I, 0.0, 0.23, -0.12, 0.085, 0.8, 1, 5)
-bush(I, -0.26, 0.24, -0.02, 0.36, 6, 0.085, 1); bush(I, 0.31, 0.24, -0.12, 0.27, 4, 0.07, 2)
-leaf(I, -0.17, 0.24, -0.15, 0.42, 0.075, 0.4, 0.12, 0.05, 6); leaf(I, -0.31, 0.24, -0.16, 0.38, 0.07, 1.4, 0.1, -0.05, 6)
-coral(I, 0.25, 0.24, 0.09, 0.25, 1)
-boxglass(T, gx, gz, 0.2, 0.635, 0.705, [-0.17, 0.02, 0.2], [(0.18, 0.02, 0.018), (-0.08, 0.1, 0.014), (0.33, 0.0, 0.016), (-0.3, 0.12, 0.013)])
+    for sz in (-1, 1): beam(T, sx * 0.34 - 0.1, 0, sz * 0.335 - 0.085, sx * 0.34 + 0.1, 0.07, sz * 0.335 + 0.085, tone=0.6)
+for sz in (-1, 1): beam(T, -HX, 0.05, sz * HZ - (0.1 if sz > 0 else 0), HX, 0.175, sz * HZ + (0 if sz > 0 else 0.1))
+for sx in (-1, 1): beam(T, sx * HX - (0.1 if sx > 0 else 0), 0.052, -HZ + 0.05, sx * HX + (0 if sx > 0 else 0.1), 0.172, HZ - 0.05)
+corner_irons(T, HX, HZ, 0.1, 0.052, 0.188)
+I = 'in_' + T; gx, gz = HX - 0.036, HZ - 0.036
+sand(I, gx - 0.006, gz - 0.006, 0.13, 0.205)
+for i, (x, z, r) in enumerate([(0.05, 0.25, 0.06), (0.14, 0.28, 0.04), (-0.06, 0.29, 0.035), (0.30, 0.3, 0.035), (-0.30, 0.3, 0.04), (-0.2, 0.33, 0.022), (0.02, -0.27, 0.05)]): pebble(I, x, 0.21, z, r, i)
+stone(I, 0.17, 0.19, -0.25, 0.115, 0.85, 1, 3); stone(I, 0.03, 0.19, -0.3, 0.08, 0.8, 1, 5)
+bush(I, -0.31, 0.2, -0.28, 0.40, 6, 0.09, 1, 0.25); bush(I, 0.34, 0.2, -0.32, 0.28, 4, 0.07, 2, 0.25)
+leaf(I, -0.2, 0.2, -0.35, 0.32, 0.08, 0.4, 0.08, 0.05, 6); leaf(I, -0.37, 0.2, -0.17, 0.34, 0.07, 1.4, 0.06, -0.04, 6)
+coral(I, 0.34, 0.2, 0.2, 0.17, 1)
+boxglass(T, gx, gz, 0.17, 0.735, 0.80, [-0.2, 0.02, 0.22], [(0.18, -0.2, 0.018), (-0.08, 0.28, 0.014), (0.35, 0.05, 0.016), (-0.34, 0.14, 0.013)])
 
 # ---- 2. THE BOWL ON ITS STOOL ----------------------------------------------------------------------------------------------------------------
-B = 'fish_bowl'
-lathe(B, [(0, 0.40), (0.24, 0.40), (0.275, 0.425), (0.275, 0.475), (0.25, 0.505), (0, 0.507)], 'planks', 20, repeat=2)
+B = 'fish_bowl'; ST = 0.315       # the top of its stool
+lathe(B, [(0, ST - 0.107), (0.27, ST - 0.107), (0.305, ST - 0.08), (0.305, ST - 0.032), (0.28, ST - 0.002), (0, ST)], 'planks', 20, repeat=2)
 for i in range(3):
     a = i / 3 * 2 * math.pi + math.pi / 3
     d = V((math.sin(a), 0, math.cos(a)))
-    tube(B, [d * 0.24 + V((0, 0.012, 0)), d * 0.16 + V((0, 0.42, 0))], [0.055, 0.062], 'oak', 8, tip=False, tone=0.78, stretch=0.5)
-    tube(B, [d * 0.232 + V((0, 0.055, 0)), d * 0.222 + V((0, 0.115, 0))], [0.069, 0.068], 'iron', 8, tip=True, tone=0.95, stretch=0.3)
-    bm = bmesh.new(); bmesh.ops.create_circle(bm, cap_ends=True, segments=8, radius=0.055); bm.transform(Matrix.Translation(d * 0.241 + V((0, 0.001, 0))) @ Matrix.Rotation(math.pi / 2, 4, 'X')); into(B, bm, 'oak', tone=0.5)
-    e = V((d.z, 0, -d.x))
-    tube(B, [d * 0.10 + V((0, 0.24, 0)), d * 0.20 + V((0, 0.24, 0))], 0.028, 'oak', 6, tip=False, tone=0.66, stretch=0.4)
-lathe(B, [(0, 0.215), (0.1, 0.215), (0.115, 0.24), (0.1, 0.265), (0, 0.265)], 'oak', 10, repeat=1)
-I = 'in_' + B; c = 0.745; rb = 0.245
+    tube(B, [d * 0.265 + V((0, 0.012, 0)), d * 0.215 + V((0, ST - 0.09, 0))], [0.06, 0.066], 'oak', 8, tip=False, tone=0.78, stretch=0.5)
+    tube(B, [d * 0.258 + V((0, 0.05, 0)), d * 0.25 + V((0, 0.095, 0))], [0.073, 0.072], 'iron', 8, tip=True, tone=0.95, stretch=0.3)
+    bm = bmesh.new(); bmesh.ops.create_circle(bm, cap_ends=True, segments=8, radius=0.06); bm.transform(Matrix.Translation(d * 0.266 + V((0, 0.001, 0))) @ Matrix.Rotation(math.pi / 2, 4, 'X')); into(B, bm, 'oak', tone=0.5)
+I = 'in_' + B; c = 0.645; rb = 0.36
 prof = [(math.cos(a) * rb, c + math.sin(a) * rb * 0.93) for a in [math.radians(q) for q in (-72, -55, -36, -18, 0, 18, 36, 50)]]
-prof[0] = (0.10, 0.508)
+prof[0] = (0.15, ST + 0.001)
 bm = None
 def bowl_r(y): return max(0.0, rb * math.sqrt(max(0, 1 - ((y - c) / (rb * 0.93)) ** 2)))
-sand(I, bowl_r(0.60) - 0.012, bowl_r(0.60) - 0.012, 0.515, 0.60, round_=0.48, bump=0.012)
-for i, (x, z, r) in enumerate([(0.0, 0.12, 0.05), (0.09, 0.09, 0.032), (-0.09, 0.115, 0.026), (0.02, -0.1, 0.05)]): pebble(I, x, 0.605, z, r, i + 1)
-bush(I, -0.09, 0.6, -0.03, 0.23, 5, 0.06, 4, 0.4, reach=0.6); coral(I, 0.115, 0.6, -0.01, 0.17, 2)
-roundglass(B, prof, 0.84, None, [(0.04, 0.0, 0.014), (-0.06, 0.05, 0.011), (0.09, -0.06, 0.012)], 0.61, 18, rim=(0.160, 0.924, 0.02), line=(0.25, 0.75, 0.85, 0.5))  # a soft water line: a bright one read as a second rim
+SB = 0.425; sand(I, bowl_r(SB) - 0.012, bowl_r(SB) - 0.012, ST + 0.008, SB, round_=0.6, bump=0.012)
+for i, (x, z, r) in enumerate([(0.0, 0.17, 0.045), (0.1, 0.14, 0.032), (-0.1, 0.16, 0.026), (0.02, -0.16, 0.05)]): pebble(I, x, SB + 0.005, z, r, i + 1)
+bush(I, -0.14, SB, -0.1, 0.24, 5, 0.065, 4, 0.2, reach=0.6); coral(I, 0.17, SB, -0.05, 0.13, 2)
+roundglass(B, prof, 0.85, None, [(0.06, 0.1, 0.014), (-0.1, 0.12, 0.011), (0.13, -0.1, 0.012)], SB + 0.01, 18, rim=(0.236, 0.910, 0.024), line=(0.25, 0.75, 0.85, 0.5))  # a soft water line: a bright one read as a second rim
 
 # ---- 3. THE TALL COLUMN ----------------------------------------------------------------------------------------------------------------------
 C = 'column_tank'
-lathe(C, [(0, 0), (0.335, 0), (0.35, 0.02), (0.35, 0.10), (0.33, 0.125), (0.2, 0.126)], 'rock', 20, repeat=3, tint=(0.62, 0.62, 0.68))
-lathe(C, [(0.30, 0.12), (0.33, 0.135), (0.33, 0.205), (0.31, 0.225), (0.2, 0.226)], 'planks', 20, repeat=3)
-lathe(C, [(0.26, 0.222), (0.29, 0.232), (0.29, 0.275), (0.275, 0.29), (0.2, 0.291)], 'iron', 20, repeat=3)
-lathe(C, [(0.2, 1.545), (0.285, 1.545), (0.305, 1.56), (0.305, 1.65), (0.29, 1.665), (0.2, 1.666)], 'iron', 20, repeat=3)
-lathe(C, [(0.27, 1.66), (0.275, 1.735), (0.25, 1.765), (0, 1.775)], 'planks', 20, repeat=2)
-for i in range(8): a = (i + 0.5) / 8 * 2 * math.pi; rivet(C, (math.sin(a) * 0.303, 1.605, math.cos(a) * 0.303), (math.sin(a), 0, math.cos(a)), 0.026)
-I = 'in_' + C; rc = 0.25
+lathe(C, [(0, 0), (0.430, 0), (0.445, 0.02), (0.445, 0.10), (0.425, 0.125), (0.295, 0.126)], 'rock', 20, repeat=3, tint=(0.62, 0.62, 0.68))
+lathe(C, [(0.395, 0.12), (0.425, 0.135), (0.425, 0.205), (0.405, 0.225), (0.295, 0.226)], 'planks', 20, repeat=3)
+lathe(C, [(0.355, 0.222), (0.385, 0.232), (0.385, 0.275), (0.370, 0.29), (0.295, 0.291)], 'iron', 20, repeat=3)
+lathe(C, [(0.295, 1.545), (0.380, 1.545), (0.400, 1.56), (0.400, 1.65), (0.385, 1.665), (0.295, 1.666)], 'iron', 20, repeat=3)
+lathe(C, [(0.365, 1.66), (0.370, 1.735), (0.345, 1.765), (0, 1.775)], 'planks', 20, repeat=2)
+for i in range(8): a = (i + 0.5) / 8 * 2 * math.pi; rivet(C, (math.sin(a) * 0.398, 1.605, math.cos(a) * 0.398), (math.sin(a), 0, math.cos(a)), 0.026)
+I = 'in_' + C; rc = 0.345
 sand(I, rc - 0.008, rc - 0.008, 0.285, 0.36, round_=1.0, bump=0.014)
-stone(I, 0.055, 0.345, -0.05, 0.13, 0.8, 1, 2); stone(I, 0.075, 0.49, -0.055, 0.10, 0.75, 1, 4); stone(I, 0.055, 0.595, -0.05, 0.072, 0.75, 1, 6); stone(I, 0.07, 0.67, -0.045, 0.048, 0.8, 1, 8)
-for i, (x, z, r) in enumerate([(0.06, 0.13, 0.05), (-0.04, 0.17, 0.035), (0.14, 0.09, 0.034), (-0.13, 0.1, 0.03)]): pebble(I, x, 0.365, z, r, i)
-for i, (x, z, h, w, a) in enumerate([(-0.12, -0.03, 1.02, 0.075, 0.5), (-0.05, -0.15, 1.10, 0.075, 2.4), (-0.16, 0.05, 0.62, 0.07, 1.5), (0.17, 0.0, 0.70, 0.07, 4.2), (0.10, -0.16, 0.88, 0.07, 3.6), (-0.09, 0.08, 0.42, 0.065, 0.2)]):
-    leaf(I, x, 0.35, z, h, w, a, 0.03, 0.035 * (1 if i % 2 else -1), 9 if h > 0.6 else 6, 0.95 + 0.03 * i, (1, 1, 1 + 0.12 * (i % 3)), reach=0.75)
-coral(I, -0.055, 0.36, 0.13, 0.22, 3)
-roundglass(C, [(rc, 0.28), (rc, 0.7), (rc, 1.1), (rc, 1.55)], 1.47, [-0.08, 0.08], [(-0.03, 0.06, 0.02), (0.12, 0.08, 0.016), (-0.12, -0.05, 0.015), (0.02, -0.02, 0.013), (0.16, -0.06, 0.018)], 0.37, 18)
+stone(I, 0.09, 0.345, -0.13, 0.12, 0.8, 1, 2); stone(I, 0.12, 0.47, -0.14, 0.085, 0.75, 1, 4); stone(I, 0.1, 0.56, -0.13, 0.055, 0.75, 1, 6)
+for i, (x, z, r) in enumerate([(0.07, 0.2, 0.05), (-0.05, 0.24, 0.035), (0.18, 0.15, 0.034), (-0.17, 0.16, 0.03)]): pebble(I, x, 0.365, z, r, i)
+for i, (x, z, h, w, a) in enumerate([(-0.21, -0.17, 1.02, 0.085, 0.5), (-0.08, -0.27, 1.10, 0.085, 2.4), (-0.27, -0.05, 0.55, 0.075, 1.5), (0.27, -0.06, 0.62, 0.075, 4.2), (0.17, -0.23, 0.88, 0.08, 3.6), (-0.21, 0.14, 0.28, 0.065, 0.2)]):
+    leaf(I, x, 0.35, z, h, w, a, 0.02, 0.03 * (1 if i % 2 else -1), 9 if h > 0.6 else 6, 0.95 + 0.03 * i, (1, 1, 1 + 0.12 * (i % 3)), reach=0.6)
+coral(I, 0.2, 0.36, 0.08, 0.17, 3)
+roundglass(C, [(rc, 0.28), (rc, 0.7), (rc, 1.1), (rc, 1.55)], 1.47, [-0.08, 0.08], [(-0.03, 0.2, 0.02), (0.2, 0.12, 0.016), (-0.2, -0.08, 0.015), (0.02, -0.2, 0.013), (0.24, -0.08, 0.018)], 0.37, 18)
 
 # ---- 4. THE PORTHOLE FOR THE WALL -------------------------------------------------------------------------------------------------------------
-P = 'porthole_tank'; cy = 0.775
+P = 'porthole_tank'; cy = 0.79; DZ = 0.10
 at = (0, cy, 0)
-lathe(P, [(0.36, -0.06), (0.525, -0.06), (0.525, 0.16), (0.495, 0.195), (0.40, 0.197)], 'planks', 24, 'z', at, repeat=4)
-lathe(P, [(0.44, 0.19), (0.435, 0.225), (0.415, 0.24), (0.36, 0.24), (0.335, 0.225), (0.33, 0.12)], 'brass', 24, 'z', at, repeat=3, tone=0.92, edge=1.08)
-for i in range(8): a = (i + 0.5) / 8 * 2 * math.pi; rivet(P, (math.sin(a) * 0.39, cy + math.cos(a) * 0.39, 0.238), (0, 0, 1), 0.03, 'brass')
-I = 'in_' + P; ri = 0.355
+lathe(P, [(0.44, -0.06), (0.538, -0.06), (0.538, 0.16 + DZ), (0.515, 0.195 + DZ), (0.46, 0.197 + DZ)], 'planks', 24, 'z', at, repeat=4)
+lathe(P, [(0.505, 0.19 + DZ), (0.5, 0.22 + DZ), (0.485, 0.232 + DZ), (0.452, 0.232 + DZ), (0.436, 0.22 + DZ), (0.432, 0.12 + DZ)], 'brass', 24, 'z', at, repeat=3, tone=0.92, edge=1.08)
+for i in range(8): a = (i + 0.5) / 8 * 2 * math.pi; rivet(P, (math.sin(a) * 0.469, cy + math.cos(a) * 0.469, 0.23 + DZ), (0, 0, 1), 0.024, 'brass')
+I = 'in_' + P; ri = 0.45
 # The back wall of the tank: water getting darker to the bottom (a wall hangs behind it, so nothing shows through).
 bm = bmesh.new(); rings = [[bm.verts.new((math.sin(j / 20 * 2 * math.pi) * ri * k, cy + math.cos(j / 20 * 2 * math.pi) * ri * k, -0.045)) for j in range(20)] for k in (1.0, 0.5)]; mid = bm.verts.new((0, cy, -0.045))
 for j in range(20): q = (j + 1) % 20; bm.faces.new([rings[0][j], rings[1][j], rings[1][q], rings[0][q]]); bm.faces.new([rings[1][j], mid, rings[1][q]])
@@ -401,71 +405,69 @@ for f in bm.faces:
     for i in range(1, len(ids) - 1): out.t.append((ids[0], ids[i], ids[i + 1]))
 bm.free()
 # Sand along the round bottom.
-bm = bmesh.new(); ys = cy - 0.19; half = math.sqrt(ri ** 2 - 0.19 ** 2) - 0.004; n = 8
+bm = bmesh.new(); ys = cy - 0.27; half = math.sqrt(ri ** 2 - 0.27 ** 2) - 0.004; n = 8
 row = lambda z, dy: [bm.verts.new((lerp(-half, half, i / n), ys + dy + 0.012 * math.sin(i * 1.7), z)) for i in range(n + 1)]
 arc = lambda z: [bm.verts.new((lerp(-half, half, i / n), cy - math.sqrt(max(0, ri ** 2 - lerp(-half, half, i / n) ** 2)), z)) for i in range(n + 1)]
-b0, f0, f1 = row(-0.044, 0.035), row(0.15, 0), arc(0.15)
+b0, f0, f1 = row(-0.044, 0.035), row(0.15 + DZ, 0), arc(0.15 + DZ)
 for i in range(n): bm.faces.new([b0[i], f0[i], f0[i + 1], b0[i + 1]]); bm.faces.new([f0[i], f1[i], f1[i + 1], f0[i + 1]])
 into(I, bm, 'sand', tone=0.62)
-for i, (x, z, r) in enumerate([(0.03, 0.09, 0.055), (0.11, 0.1, 0.035), (-0.05, 0.12, 0.03), (0.22, 0.09, 0.028)]): pebble(I, x, ys + 0.02, z, r, i + 1)
-stone(I, 0.0, ys, 0.01, 0.085, 0.95, 1, 9); bush(I, -0.17, ys + 0.01, 0.03, 0.30, 5, 0.075, 6, 0.25, reach=0.6); leaf(I, 0.25, ys + 0.01, 0.0, 0.26, 0.065, 0.3, 0.12, 0.03, 5); coral(I, 0.15, ys + 0.01, 0.03, 0.2, 4)
-g = node('glass_' + P); N = 20; dome = [(ri * 0.985, 0.13), (ri * 0.9, 0.195), (ri * 0.66, 0.245), (ri * 0.34, 0.27), (0, 0.278)]
+for i, (x, z, r) in enumerate([(0.03, 0.17, 0.05), (0.11, 0.19, 0.035), (-0.06, 0.2, 0.03), (0.22, 0.17, 0.028)]): pebble(I, x, ys + 0.02, z, r, i + 1)
+stone(I, 0.0, ys, 0.03, 0.075, 0.9, 1, 9); bush(I, -0.25, ys + 0.01, 0.02, 0.32, 5, 0.075, 6, 0.12, reach=0.5); leaf(I, 0.31, ys + 0.01, 0.0, 0.3, 0.065, 0.3, 0.06, 0.03, 5); coral(I, 0.2, ys + 0.01, 0.04, 0.15, 4)
+g = node('glass_' + P); N = 20; dome = [(ri * 0.985, 0.13 + DZ), (ri * 0.9, 0.195 + DZ), (ri * 0.66, 0.245 + DZ), (ri * 0.34, 0.27 + DZ), (0, 0.278 + DZ)]
 def D(r, z, j): a = j / N * 2 * math.pi; return (math.sin(a) * r, cy + math.cos(a) * r, z)
-def tone_at(p): k = clamp((p[1] - cy + ri) / (2 * ri)); wet = p[1] < cy + 0.215; return tuple(lerp(DEEP[i], WATER[i], k) for i in range(4)) if wet else (*PANE[:3], 0.16)
+def tone_at(p): k = clamp((p[1] - cy + ri) / (2 * ri)); wet = p[1] < cy + 0.29; return tuple(lerp(DEEP[i], WATER[i], k) for i in range(4)) if wet else (*PANE[:3], 0.16)
 for (r0, z0), (r1, z1) in zip(dome, dome[1:]):
     for j in range(N):
         p = [D(r0, z0, j + 1), D(r0, z0, j), D(r1, z1, j), D(r1, z1, j + 1)] if r1 > 0 else [D(r0, z0, j + 1), D(r0, z0, j), D(0, z1, j)]
         face(g, p, [tone_at(q) for q in p])
-yw = cy + 0.215; hw = math.sqrt(ri ** 2 - 0.215 ** 2) - 0.008
-surface(g, [(-hw, 0.15), (0, 0.17), (hw, 0.15), (hw, 0.05), (hw, -0.04), (0, -0.04), (-hw, -0.04), (-hw, 0.05)], yw)
-face(g, [(-hw, yw - 0.006, 0.155), (hw, yw - 0.006, 0.155), (hw, yw + 0.006, 0.155), (-hw, yw + 0.006, 0.155)], LINE)
+yw = cy + 0.29; hw = math.sqrt(ri ** 2 - 0.29 ** 2) - 0.008
+surface(g, [(-hw, 0.15 + DZ), (0, 0.17 + DZ), (hw, 0.15 + DZ), (hw, 0.1), (hw, -0.04), (0, -0.04), (-hw, -0.04), (-hw, 0.1)], yw)
+face(g, [(-hw, yw - 0.006, 0.155 + DZ), (hw, yw - 0.006, 0.155 + DZ), (hw, yw + 0.006, 0.155 + DZ), (-hw, yw + 0.006, 0.155 + DZ)], LINE)
 for a0, a1, r0, al in ((-1.15, -0.35, 0.78, 0.5), (-1.3, -1.2, 0.78, 0.4)):
     m = 6
     for i in range(m):
         q0, q1 = lerp(a0, a1, i / m), lerp(a0, a1, (i + 1) / m); w0, w1 = [0.05 * math.sin(math.pi * k / m) if a1 - a0 > 0.3 else 0.03 for k in (i, i + 1)]
-        def S(a, r): return (math.sin(a) * ri * r, cy + math.cos(a) * ri * r, lerp(0.278, 0.19, (r / 0.9) ** 2.6) + 0.006)
+        def S(a, r): return (math.sin(a) * ri * r, cy + math.cos(a) * ri * r, lerp(0.278, 0.19, (r / 0.9) ** 2.6) + 0.006 + DZ)
         face(g, [S(q0, r0 + w0), S(q0, r0 - w0), S(q1, r0 - w1), S(q1, r0 + w1)], (1, 1, 1, al))
-bubbles(g, [(0.08, 0.06, 0.017), (-0.08, 0.08, 0.013), (0.2, 0.05, 0.014)], ys + 0.05, yw - 0.01); shafts(g, [-0.1, 0.08], 0.0, ys + 0.03, yw - 0.004)
+bubbles(g, [(0.1, 0.2, 0.017), (-0.12, 0.2, 0.013), (0.27, 0.08, 0.014)], ys + 0.05, yw - 0.01); shafts(g, [-0.1, 0.08], 0.0, ys + 0.03, yw - 0.004)
 
 # The water stands clear of the wall and of a post in it.
 for k in ('in_' + P, 'glass_' + P): nodes[k].p = [(x, y, z + 0.075) for x, y, z in nodes[k].p]; nodes[k].seen = {}
 
 # ---- 5. THE LONG TANK -------------------------------------------------------------------------------------------------------------------------
-L = 'long_tank'; HX, HZ = 0.955, 0.33
+L = 'long_tank'; HX, HZ = 0.955, 0.462
 for sx in (-1, 1):
-    for sz in (-1, 1): beam(L, sx * 0.865 - 0.09, 0, sz * 0.245 - 0.085, sx * 0.865 + 0.09, 0.085, sz * 0.245 + 0.085, tone=0.6)
+    for sz in (-1, 1): beam(L, sx * 0.865 - 0.09, 0, sz * 0.375 - 0.085, sx * 0.865 + 0.09, 0.07, sz * 0.375 + 0.085, tone=0.6)
 for sz in (-1, 1):
     # The painted boards, a hand's breadth back from the beams.
     z = sz * (HZ - 0.05)
-    beam(L, -HX + 0.05, 0.05, z - 0.025, HX - 0.05, 0.40, z + 0.025, 'teal', (1, 0, 0), 0.01, 0.0, tone=0.95, span=1.7)
-    beam(L, -HX - 0.004, 0.37, sz * (HZ - 0.05) - 0.055, HX + 0.004, 0.475, sz * (HZ - 0.05) + 0.055); beam(L, -HX + 0.06, 0.055, sz * (HZ - 0.045) - 0.045, HX - 0.06, 0.115, sz * (HZ - 0.045) + 0.045, tone=0.66)
-    beam(L, -HX + 0.05, 0.915, sz * (HZ - 0.05) - 0.042, HX - 0.05, 0.992, sz * (HZ - 0.05) + 0.042)
+    beam(L, -HX + 0.05, 0.05, z - 0.025, HX - 0.05, 0.25, z + 0.025, 'teal', (1, 0, 0), 0.01, 0.0, tone=0.95, span=1.7)
+    beam(L, -HX - 0.004, 0.228, z - 0.055, HX + 0.004, 0.318, z + 0.055); beam(L, -HX + 0.06, 0.045, sz * (HZ - 0.045) - 0.045, HX - 0.06, 0.095, sz * (HZ - 0.045) + 0.045, tone=0.66)
 for sx in (-1, 1):
     x = sx * (HX - 0.05)
-    beam(L, x - 0.025, 0.05, -HZ + 0.05, x + 0.025, 0.40, HZ - 0.05, 'teal', (0, 0, 1), 0.01, 0.0, tone=0.95, span=1.7)
-    beam(L, x - 0.055, 0.372, -HZ + 0.06, x + 0.055, 0.473, HZ - 0.06); beam(L, x - 0.042, 0.917, -HZ + 0.05, x + 0.042, 0.99, HZ - 0.05)
+    beam(L, x - 0.025, 0.05, -HZ + 0.05, x + 0.025, 0.25, HZ - 0.05, 'teal', (0, 0, 1), 0.01, 0.0, tone=0.95, span=1.7)
+    beam(L, x - 0.055, 0.23, -HZ + 0.06, x + 0.055, 0.316, HZ - 0.06)
     for sz in (-1, 1):
         z = sz * (HZ - 0.05)
-        beam(L, x - 0.05, 0.45, z - 0.05, x + 0.05, 0.93, z + 0.05); beam(L, x - 0.06, 0.905, z - 0.06, x + 0.06, 1.0, z + 0.06, tone=0.84)
-        beam(L, x - 0.058, 0.08, z - 0.058, x + 0.058, 0.385, z + 0.058, 'iron', (0, 1, 0), 0.02, 0.003, tone=0.95)
-        for y in (0.155, 0.31): rivet(L, (x, y, z + sz * 0.057), (0, 0, sz), 0.024); rivet(L, (x + sx * 0.057, y, z), (sx, 0, 0), 0.024)
+        beam(L, x - 0.058, 0.065, z - 0.058, x + 0.058, 0.24, z + 0.058, 'iron', (0, 1, 0), 0.02, 0.003, tone=0.95)
+        for y in (0.105, 0.2): rivet(L, (x, y, z + sz * 0.057), (0, 0, sz), 0.024); rivet(L, (x + sx * 0.057, y, z), (sx, 0, 0), 0.024)
 # The rope: a square strand that turns, hanging a little between the irons.
-for a, b, n in (((-0.86, HZ - 0.015), (0.86, HZ - 0.015), 34), ((0.86, -HZ + 0.015), (-0.86, -HZ + 0.015), 34), ((HX - 0.015, 0.24), (HX - 0.015, -0.24), 10), ((-HX + 0.015, -0.24), (-HX + 0.015, 0.24), 10)):
-    pts = [(lerp(a[0], b[0], i / n), 0.262 - 0.03 * math.sin(math.pi * i / n) * (n / 34), lerp(a[1], b[1], i / n)) for i in range(n + 1)]
-    tube(L, pts, 0.03, 'sand', 6, tip=False, strand=True, tint=(0.86, 0.68, 0.46), tone=1.0, stretch=1.0)
-I = 'in_' + L; gx, gz = HX - 0.07, HZ - 0.07
-sand(I, gx - 0.006, gz - 0.006, 0.42, 0.51, nx=12)
-for i in range(7):       # the arch of loose stones
-    a = lerp(-0.08, math.pi + 0.08, i / 6); r = 0.215
-    p = V((-0.03 - math.cos(a) * r * 1.05, 0.50 + math.sin(a) * r * 1.02, -0.055)); s = R.uniform(0.9, 1.1) * (1.15 if i in (0, 6) else 1)
-    beam(I, -0.065 * s, -0.062 * s, -0.09, 0.065 * s, 0.062 * s, 0.09, 'rock', (1, 0, 0), 0.032, 0.012, m=Matrix.Translation(p) @ Matrix.Rotation(-a + math.pi / 2, 4, 'Z') @ Matrix.Rotation(R.uniform(-0.15, 0.15), 4, 'Y'), tone=1.0, span=0.5)
-for i, (x, z, r) in enumerate([(-0.33, 0.07, 0.06), (-0.24, 0.13, 0.04), (0.27, 0.12, 0.06), (0.17, 0.16, 0.035), (-0.5, 0.16, 0.035), (0.5, 0.17, 0.04), (0.75, 0.15, 0.04), (-0.75, 0.14, 0.045), (-0.05, 0.18, 0.026), (0.38, 0.18, 0.024)]): pebble(I, x, 0.515, z, r, i)
-tube(I, [(0.36, 0.505, 0.02), (0.46, 0.57, 0.0), (0.58, 0.61, -0.04), (0.68, 0.70, -0.06), (0.74, 0.80, -0.05)], [0.05, 0.048, 0.042, 0.032, 0.02], 'oak', 6, tone=0.72)
-tube(I, [(0.55, 0.60, -0.03), (0.66, 0.59, 0.05), (0.78, 0.52, 0.09)], [0.036, 0.034, 0.024], 'oak', 6, tone=0.72); tube(I, [(0.50, 0.585, -0.02), (0.51, 0.68, -0.07), (0.47, 0.75, -0.1)], [0.03, 0.022, 0.014], 'oak', 5, tone=0.72)
-bush(I, -0.64, 0.505, -0.05, 0.34, 7, 0.085, 11); bush(I, 0.33, 0.505, -0.12, 0.30, 5, 0.08, 12); bush(I, -0.40, 0.505, -0.15, 0.24, 4, 0.07, 13)
-for i, (x, z, h) in enumerate([(-0.80, -0.1, 0.36), (-0.74, -0.17, 0.33), (0.81, -0.12, 0.37), (0.75, -0.18, 0.31), (0.83, 0.0, 0.27)]): leaf(I, x, 0.505, z, h, 0.07, i * 1.3, 0.08, 0.05 * (1 if i % 2 else -1), 6, 1.0)
-coral(I, -0.42, 0.505, 0.09, 0.24, 5); coral(I, 0.61, 0.505, 0.15, 0.15, 6, (1, 0.75, 0.55))
-boxglass(L, gx, gz, 0.465, 0.865, 0.925, [-0.6, -0.33, 0.12, 0.45, 0.62], [(-0.5, 0.02, 0.018), (0.02, 0.1, 0.015), (0.2, -0.05, 0.018), (0.7, 0.08, 0.016), (-0.7, 0.1, 0.014)])
+for a, b, n in (((-0.86, HZ - 0.015), (0.86, HZ - 0.015), 34), ((0.86, -HZ + 0.015), (-0.86, -HZ + 0.015), 34), ((HX - 0.015, 0.36), (HX - 0.015, -0.36), 14), ((-HX + 0.015, -0.36), (-HX + 0.015, 0.36), 14)):
+    pts = [(lerp(a[0], b[0], i / n), 0.182 - 0.025 * math.sin(math.pi * i / n) * (n / 34), lerp(a[1], b[1], i / n)) for i in range(n + 1)]
+    tube(L, pts, 0.026, 'sand', 6, tip=False, strand=True, tint=(0.86, 0.68, 0.46), tone=1.0, stretch=1.0)
+I = 'in_' + L; gx, gz = HX - 0.04, HZ - 0.04
+sand(I, gx - 0.006, gz - 0.006, 0.27, 0.35, nx=12)
+for i in range(7):       # the arch of loose stones, low against the back
+    a = lerp(-0.08, math.pi + 0.08, i / 6); r = 0.15
+    p = V((-0.03 - math.cos(a) * r * 1.3, 0.34 + math.sin(a) * r, -0.29)); s = 0.8 * R.uniform(0.9, 1.1) * (1.15 if i in (0, 6) else 1)
+    beam(I, -0.065 * s, -0.062 * s, -0.08, 0.065 * s, 0.062 * s, 0.08, 'rock', (1, 0, 0), 0.028, 0.01, m=Matrix.Translation(p) @ Matrix.Rotation(-a + math.pi / 2, 4, 'Z') @ Matrix.Rotation(R.uniform(-0.15, 0.15), 4, 'Y'), tone=1.0, span=0.5)
+for i, (x, z, r) in enumerate([(-0.33, 0.2, 0.06), (-0.24, 0.27, 0.04), (0.27, 0.22, 0.055), (0.17, 0.29, 0.035), (-0.5, 0.3, 0.035), (0.5, 0.31, 0.04), (0.75, 0.29, 0.04), (-0.75, 0.27, 0.045), (-0.05, 0.32, 0.026), (0.38, 0.32, 0.024)]): pebble(I, x, 0.355, z, r, i)
+tube(I, [(0.30, 0.345, -0.24), (0.42, 0.40, -0.27), (0.56, 0.43, -0.3), (0.68, 0.51, -0.32), (0.76, 0.62, -0.32)], [0.05, 0.048, 0.042, 0.032, 0.02], 'oak', 6, tone=0.72)
+tube(I, [(0.53, 0.42, -0.29), (0.64, 0.41, -0.2), (0.76, 0.355, -0.14)], [0.036, 0.034, 0.024], 'oak', 6, tone=0.72)
+bush(I, -0.62, 0.345, -0.29, 0.40, 7, 0.095, 11, 0.25); bush(I, 0.33, 0.345, -0.33, 0.28, 5, 0.08, 12, 0.2); bush(I, -0.36, 0.345, -0.34, 0.25, 4, 0.075, 13, 0.2)
+for i, (x, z, h) in enumerate([(-0.84, -0.27, 0.36), (-0.76, -0.35, 0.32), (0.85, -0.29, 0.36), (0.77, -0.36, 0.30), (0.87, -0.14, 0.24)]): leaf(I, x, 0.345, z, h, 0.08, i * 1.3, 0.05, 0.04 * (1 if i % 2 else -1), 6, 1.0)
+coral(I, -0.80, 0.345, 0.17, 0.17, 5); coral(I, 0.80, 0.345, 0.2, 0.14, 6, (1, 0.75, 0.55))
+boxglass(L, gx, gz, 0.31, 0.925, 0.99, [-0.6, -0.33, 0.12, 0.45, 0.62], [(-0.5, -0.2, 0.018), (0.02, 0.27, 0.015), (0.2, -0.25, 0.018), (0.8, 0.08, 0.016), (-0.8, 0.0, 0.014)])
 
 # ---- one picture ----------------------------------------------------------------------------------------------------------------------------
 S = 1023 // 3 * 3; img = bpy.data.images.load(os.path.join(HERE, '..', 'aquarium', 'stoffen.png')); W0, H0 = img.size

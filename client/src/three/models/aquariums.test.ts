@@ -1,10 +1,11 @@
 // The five aquariums (30 Dec): their file is light, every tank is as big as its data says, and no fish ever sticks out of the glass.
 import { readFileSync } from 'node:fs';
-import { AQUARIUM_PIECES, FISH_TYPES, fishDrawLength, getFurnitureType, swimAt } from '@pixel-hotel/shared';
+import { AQUARIUM_PIECES, FISH_TYPES, fishDrawLength, getFurnitureType } from '@pixel-hotel/shared';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { swimStyle, tailBeat, TURN_BEND } from '../outdoors/fishSwimMat.ts';
-import { AQUARIUM_IDS, aquariumBuild, aquariumMaterials, AQUARIUMS, swimBox } from './aquariums.ts';
+import { FISH_LONG } from '../fx/fishModels3d.ts';
+import { swimReach, swimSide, swimStyle } from '../outdoors/fishSwimMat.ts';
+import { AQUARIUM_IDS, aquariumBuild, aquariumMaterials, AQUARIUMS, fishFits, swimBox, type FishTall } from './aquariums.ts';
 
 interface Gltf { images: unknown[]; materials: unknown[]; nodes: { name: string; mesh: number }[]; meshes: { primitives: { indices: number; attributes: { POSITION: number } }[] }[]; accessors: { count: number; min: number[]; max: number[] }[] }
 const file = readFileSync(new URL('../../assets/models/aquariums.glb', import.meta.url));
@@ -12,6 +13,23 @@ const j = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString('utf
 const prim = (name: string) => j.meshes[j.nodes.find((n) => n.name === name)!.mesh]!.primitives[0]!;
 const box = (name: string) => j.accessors[prim(name).attributes.POSITION]!;
 const tris = (name: string): number => j.accessors[prim(name).indices]!.count / 3;
+
+/** Every point of a species as it hangs in the tank (its own file, head to -x, a little nose up: putFish and buildFish3d), and how far it reaches. */
+const fishOf = (id: string): { pos: THREE.BufferAttribute; tall: FishTall } => {
+  const b = readFileSync(new URL(`../../assets/models/fish/${id}.glb`, import.meta.url));
+  const head = b.readUInt32LE(12);
+  const f = JSON.parse(b.subarray(20, 20 + head).toString('utf8')) as Gltf & { accessors: { bufferView: number; byteOffset?: number }[]; bufferViews: { byteOffset?: number; byteStride?: number }[] };
+  const a = f.accessors[f.meshes[0]!.primitives[0]!.attributes.POSITION]!;
+  const { byteOffset = 0, byteStride = 12 } = f.bufferViews[a.bufferView]!;
+  const at = 28 + head + byteOffset + (a.byteOffset ?? 0);
+  const xyz = Array.from({ length: a.count * 3 }, (_, i) => b.readFloatLE(at + Math.floor(i / 3) * byteStride + (i % 3) * 4));
+  const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(xyz, 3)).rotateY(Math.PI).scale(FISH_LONG, FISH_LONG, FISH_LONG).rotateZ(-0.12);
+  g.computeBoundingBox();
+  const { min, max } = g.boundingBox!;
+  const pos = g.getAttribute('position') as THREE.BufferAttribute;
+  return { pos, tall: { up: max.y / FISH_LONG, down: -min.y / FISH_LONG, reach: swimReach(swimStyle(id), pos) / FISH_LONG } };
+};
+const SHOAL = FISH_TYPES.map((f) => ({ f, ...fishOf(f.id) }));
 
 it('the family: the plain tank and the four orders, each with wood, inside and glass, on one picture', () => {
   expect([...AQUARIUM_IDS].sort()).toEqual(['fish_tank', ...AQUARIUM_PIECES].sort());
@@ -33,31 +51,53 @@ describe.each(AQUARIUM_IDS)('%s', (id) => {
     else expect(Math.max(-min[2]!, max[2]!) * 2).toBeLessThanOrEqual(t.d / 32);
     if (id !== 'fish_tank') expect(Math.abs(Math.max(max[1]!, box(`glass_${id}`).max[1]!) - Math.max(...(t.art as { boxes: { z: number; h: number }[] }).boxes.map((b) => b.z + b.h)) / 32)).toBeLessThan(0.04);
   });
-  it('keeps every fish behind the glass, nose, tail and fins, however it turns', () => {
+  // No sampling of moments: a point of a fish that turns stays on a circle round its middle, and the middle stays in its swim box (fishShow.test.ts). So the
+  // farthest corner of that box, plus the farthest that point ever comes with the tail at its widest, holds for every time, turn and number of fish.
+  it('keeps every point of every fish behind the glass, off the sand and under the water, whenever and however it turns', () => {
     const spec = AQUARIUMS[id]!;
     const { z: before = 0, fish } = spec;
     expect(t.showSlots ?? 1).toBe(fish); // as many as you may put in
     const g = box(`glass_${id}`);
-    const round = id === 'fish_bowl' || id === 'column_tank';
-    const swing = Math.max(...FISH_TYPES.map((f) => tailBeat(swimStyle(f.id), 0).wide)) * 0.5 + TURN_BEND * 0.5;
-    for (const long of [spec.long.min, (spec.long.min + spec.long.max) / 2, spec.long.max]) {
-    const k = long / 1.44;
-    const b = swimBox(spec, long);
-    for (let n = 1; n <= fish; n++) for (let i = 0; i < n; i++) for (let s = 0; s < 240; s += 0.4) {
-      const p = swimAt(i, n, s, b);
-      for (const [along, side] of [[-0.68, 0], [0.5, swing], [0.5, -swing]] as const) {
-        const x = p.x + (along * Math.cos(p.yaw) + side * Math.sin(p.yaw)) * k;
-        const z = before + p.z + (-along * Math.sin(p.yaw) + side * Math.cos(p.yaw)) * k;
-        if (round) expect(Math.hypot(x, z), `${id} ${s}`).toBeLessThan(id === 'fish_bowl' ? 0.235 : 0.245);
+    // The glass as it is built (build_aquariums.py). Round glass has flat sides: between two corners it is nearer than its radius.
+    const between = (line: readonly (readonly [number, number])[], q: number): number => {
+      const i = line.findIndex(([a]) => a >= q);
+      if (i <= 0) return i < 0 ? -Infinity : line[0]![1];
+      const [[a, va], [b, vb]] = [line[i - 1]!, line[i]!];
+      return va + ((vb - va) * (q - a)) / (b - a);
+    };
+    const flat = Math.cos(Math.PI / 18);
+    const BOWL = [-55, -36, -18, 0, 18, 36, 50].map((d) => (d * Math.PI) / 180).map((a) => [0.645 + Math.sin(a) * 0.36 * 0.93, Math.cos(a) * 0.36 * flat] as const);
+    const DOME = [[0, 0.453], [0.153, 0.445], [0.297, 0.42], [0.405, 0.37], [0.443, 0.305]].map(([r, z]) => [r! * Math.cos(Math.PI / 20), z!] as const);
+    for (const { f, pos, tall } of SHOAL) for (const cm of [f.minCm!, (f.minCm! + f.maxCm!) / 2, f.maxCm!]) {
+      const long = fishFits(spec, fishDrawLength(f.id, cm, spec.long), tall);
+      // Only fins too high for the water make it smaller, never the glass: else the biggest would all look alike.
+      expect(long, `${f.id} of ${cm} cm keeps its size`).toBe(Math.min(fishDrawLength(f.id, cm, spec.long), (spec.top - spec.floor - 0.03) / (tall.up + tall.down)));
+      const k = long / FISH_LONG;
+      const b = swimBox(spec, long, tall);
+      const style = swimStyle(f.id);
+      let worst = -Infinity;
+      for (let i = 0; i < pos.count; i++) {
+        const [x, y] = [pos.getX(i), pos.getY(i) * k];
+        const far = Math.hypot(x, Math.abs(pos.getZ(i)) + swimSide(style, x)) * k;
+        const [lo, hi] = [b.cy - b.hy + y, b.cy + b.hy + y];
+        worst = Math.max(worst, hi - spec.top, spec.floor - lo);
+        if (id === 'fish_bowl') worst = Math.max(worst, Math.hypot(b.hx, b.hz) + far - Math.min(between(BOWL, lo), between(BOWL, hi)));
+        else if (id === 'column_tank') worst = Math.max(worst, Math.hypot(b.hx, b.hz) + far - 0.345 * flat);
+        else if (id !== 'porthole_tank') worst = Math.max(worst, b.hx + far - g.max[0]!, b.hz + far - g.max[2]!);
         else {
-          expect(Math.abs(x), `${id} x ${s}`).toBeLessThan(id === 'porthole_tank' ? 0.34 : g.max[0]!);
-          expect(z, `${id} z ${s}`).toBeLessThan(id === 'porthole_tank' ? 0.3 : g.max[2]!);
-          expect(z, `${id} z ${s}`).toBeGreaterThan(g.min[2]!);
+          worst = Math.max(worst, 0.03 - (before - b.hz - far));
+          for (let a = 0; a <= 90; a += 5) {
+            const [px, pz] = [b.hx + far * Math.cos((a * Math.PI) / 180), before + b.hz + far * Math.sin((a * Math.PI) / 180)];
+            worst = Math.max(worst, pz - between(DOME, Math.hypot(px, Math.max(Math.abs(lo - 0.79), Math.abs(hi - 0.79)))));
+          }
         }
       }
+      expect(worst, `${f.id} of ${cm} cm through the glass`).toBeLessThan(0);
+      expect(b.hx, `${f.id} of ${cm} cm can swim`).toBeGreaterThan(0.01);
     }
-    expect(b.cy + b.hy + 0.3 * k).toBeLessThan(g.max[1]!);
-    }
+  });
+  it('nothing stands before the water: no wood or iron above the sand, but the ring of the porthole and the lid of the column', () => {
+    if (id !== 'porthole_tank' && id !== 'column_tank') expect(box(id).max[1]!).toBeLessThan(AQUARIUMS[id]!.floor);
   });
   it('a heavy fish is drawn much longer than a light one, and each kind grows with every centimetre', () => {
     const { long } = AQUARIUMS[id]!;
