@@ -1,0 +1,3 @@
+- 30 Dec (local). Serving on the phone is calmer: one Serve button inside your tray, and a guest who leaves is one quiet line.
+- 30 Dec (local). Your dog gets its name once, casts one shadow, and only one thing lights up on your land while you wait for a plant.
+- 30 Dec (local). The title and loading screen show the town of today, castle and all, with Frawg beside you.

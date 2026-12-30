@@ -11,8 +11,7 @@ import { barrel } from '../models/barrel.ts';
 import { INTRO_TEXT } from './introText.ts';
 import { createLogo3d, LOGO_VOXELS } from './logo3d.ts';
 import { BARREL_AT, BARREL_S, createIntroCast, introTake } from './introCast3d.ts';
-import { introFacade, introFlurry, snowMonth } from './introSet3d.ts';
-import { introStreet, STREET_HAZE } from './introStreet3d.ts';
+import { introFlurry, introPosts } from './introSet3d.ts';
 import { titleSound } from './titleSound.ts';
 import './title3d.css';
 import { pageSearch } from '../../api/pageQuery.ts';
@@ -29,11 +28,14 @@ const GONE_FADE_MS = 300;
 /** The start picture of three.html stays under the title this long while the title fades in over it (title3d.css .coming). */
 const POSTER_FADE_MS = 300;
 const GRAVITY = 9.8;
-/** WIDE SCREENS (owner 23 Dec: "only phone sized on a PC"): from this width / height on the title is a full street picture: logo and Play
- *  on the left, the doll and the frog big on the right, the village behind (introStreet3d.ts). Narrower = the phone picture, unchanged. */
+/** WIDE SCREENS (owner 23 Dec: "only phone sized on a PC"): from this width / height on the title fills the screen: logo and Play
+ *  on the left, the doll and the frog big on the right. Narrower = the phone picture, unchanged. */
 const WIDE_ASPECT = 1.25;
 /** The wide picture in world units: what must fit, where it is centred, and the logo's place and size. */
 const WIDE = { w: 9.6, h: 5.6, x: -2.25, y: 1.74, tilt: 0.075, logoX: -4.55, logoY: 3.14, logoS: 1.02, logoTurn: 0.14 } as const;
+
+/** The phone's logo stands high enough to show the castle between it and the dolls. */
+const TALL_LOGO_Y = 4.85;
 
 export function titleSkipped(): boolean {
   const q = new URLSearchParams(pageSearch());
@@ -136,8 +138,7 @@ function showTitle3d(parent: HTMLElement, ready?: Promise<unknown>): Promise<voi
 
     // Scene: blue night, a cool moon rim from behind, warm candles in front.
     const scene = new THREE.Scene();
-    // The phone picture leaves the canvas clear: the night valley behind it is the root's CSS picture (title3d.css). Wide has its own street.
-    const wideSky = new THREE.Color('#141a33');
+    // The canvas stays clear: behind it stands a photo of the town in the game itself, castle and all (30 Dec; three.html .title3d, tools/title-poster.mjs).
     scene.fog = new THREE.Fog('#141a33', 14, 30);
     scene.add(new THREE.HemisphereLight('#5d6cb0', '#2a1a24', 1.1));
     const moon = new THREE.DirectionalLight('#8ea4ff', 1.4);
@@ -178,8 +179,8 @@ function showTitle3d(parent: HTMLElement, ready?: Promise<unknown>): Promise<voi
     const take = introTake(pageSearch());
     const cast = createIntroCast(scene, take);
     // The candlelit tavern front behind the stage, two lantern posts, and snow (winter) or embers (introSet3d.ts).
-    const facade = introFacade(scene);
-    own.push(facade);
+    const posts = introPosts(scene);
+    own.push(posts);
     const flurry = introFlurry(scene, new Date().getMonth());
     own.push(flurry);
     const tipLight = take === 'lantern' ? new THREE.PointLight(hex('gold'), 3, 4, 1.5) : null;
@@ -202,54 +203,10 @@ function showTitle3d(parent: HTMLElement, ready?: Promise<unknown>): Promise<voi
       flames.push({ mesh: f, light: l, phase: x });
     }
 
-    // Stars: a few hundred points far behind.
-    const starPos = new Float32Array(240 * 3);
-    let seed = 11;
-    const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    for (let i = 0; i < 240; i++) starPos.set([(rnd() - 0.5) * 40, rnd() * 18 - 3, -12 - rnd() * 8], i * 3);
-    const starGeo = ownGeo(new THREE.BufferGeometry());
-    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-    const stars = new THREE.Points(starGeo, ownMat(new THREE.PointsMaterial({ color: hex('butter'), size: 2, sizeAttenuation: false, fog: false })));
-    scene.add(stars);
-
-    // INTRO POLISH (ui 15 Dec): a candlelit town behind the stage: two dark gabled houses with warm windows (unlit basic materials, no
-    // lights, no fog on the glass) so the title reads as an evening in the tavern street, not an empty night. Cheap: 4 meshes + glass.
-    const houseMat = ownMat(new THREE.MeshStandardMaterial({ color: '#2a2238', roughness: 1 }));
-    const roofMat = ownMat(new THREE.MeshStandardMaterial({ color: '#3e2731', roughness: 1 }));
-    const glassMat = ownMat(new THREE.MeshBasicMaterial({ color: hex('orange'), fog: false }));
-    const glowMat = ownMat(new THREE.MeshBasicMaterial({ color: hex('gold'), fog: false, transparent: true, opacity: 0.18, depthWrite: false }));
-    const houseGeo = ownGeo(new THREE.BoxGeometry(3, 2.4, 1.6));
-    // A 3-sided cylinder laid along x with its apex up = a gable roof (base 2.2 deep, overhangs the 1.6 deep house).
-    const roofGeo = ownGeo(new THREE.CylinderGeometry(1.25, 1.25, 3.3, 3).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2));
-    const paneGeo = ownGeo(new THREE.PlaneGeometry(0.46, 0.58));
-    const glowGeo = ownGeo(new THREE.PlaneGeometry(0.9, 1));
-    const neighbours: THREE.Group[] = [];
-    // INTRO CAST 18 Dec: they now stand beside the tavern front (introSet3d.ts) as its dark neighbours, one street.
-    for (const [x, z, s] of [[-3.5, -5.1, 0.68], [3.6, -5.3, 0.78]] as const) {
-      const house = new THREE.Group();
-      house.position.set(x, -0.2, z);
-      house.scale.setScalar(s);
-      const body = new THREE.Mesh(houseGeo, houseMat);
-      body.position.y = 1.2;
-      const roof = new THREE.Mesh(roofGeo, roofMat);
-      roof.scale.y = 0.6; // apex 0.75 above, base 0.375 below its centre
-      roof.position.y = 2.4 + 0.375;
-      house.add(body, roof);
-      for (const [wx, wy] of [[-0.75, 1.5], [0.75, 1.5], [0.75, 0.55]] as const) {
-        const glow = new THREE.Mesh(glowGeo, glowMat);
-        glow.position.set(wx, wy, 0.81);
-        const pane = new THREE.Mesh(paneGeo, glassMat);
-        pane.position.set(wx, wy, 0.82);
-        house.add(glow, pane);
-      }
-      scene.add(house);
-      neighbours.push(house);
-    }
-
     // The logo above the barrel.
     const logo = createLogo3d(0.12);
     own.push(logo);
-    logo.group.position.set(0, 4.35, 0.2);
+    logo.group.position.set(0, TALL_LOGO_Y, 0.2);
     scene.add(logo.group);
 
     // Coins for the play-out (one InstancedMesh, hidden until Play).
@@ -266,19 +223,10 @@ function showTitle3d(parent: HTMLElement, ready?: Promise<unknown>): Promise<voi
     const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 80);
     const home = new THREE.Vector3();
     const look = new THREE.Vector3();
-    let street: ReturnType<typeof introStreet> | null = null;
     let wide = false;
     const setWide = (on: boolean): void => {
       wide = on;
-      if (on && !street) own.push((street = introStreet(scene, snowMonth(new Date().getMonth()))));
-      street?.setVisible(on);
-      scene.background = on ? wideSky : null;
-      facade.setWide(on);
-      stars.visible = !on;
-      for (const n of neighbours) n.visible = !on;
-      (scene.fog as THREE.Fog).color.set(on ? STREET_HAZE : '#141a33');
-      (scene.fog as THREE.Fog).far = on ? 52 : 30;
-      logo.group.position.set(on ? WIDE.logoX : 0, on ? WIDE.logoY : 4.35, 0.2);
+      logo.group.position.set(on ? WIDE.logoX : 0, on ? WIDE.logoY : TALL_LOGO_Y, 0.2);
       logo.group.rotation.y = on ? WIDE.logoTurn : 0; // toward the camera, so the letters keep even sides
       logo.group.scale.setScalar(on ? WIDE.logoS : 1);
       root.classList.toggle('wide', on);
@@ -454,7 +402,7 @@ function showTitle3d(parent: HTMLElement, ready?: Promise<unknown>): Promise<voi
       const still = reducedMotion();
       cast.update(dt, t, still);
       flurry.update(dt, still);
-      facade.update(t);
+      posts.update(t);
       if (tipLight && cast.tip(tipAt)) tipLight.position.copy(tipAt);
       logo.update(t);
       for (const f of flames) {
