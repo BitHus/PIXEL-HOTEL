@@ -209,6 +209,8 @@ function showTitle3d(parent: HTMLElement, ready?: Promise<unknown>): Promise<voi
     logo.group.position.set(0, TALL_LOGO_Y, 0.2);
     scene.add(logo.group);
 
+    let seed = 11;
+    const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
     // Coins for the play-out (one InstancedMesh, hidden until Play).
     const coinGeo = ownGeo(new THREE.CylinderGeometry(0.11, 0.11, 0.035, 12));
     const coinMat = ownMat(new THREE.MeshStandardMaterial({ color: hex('gold'), metalness: 0.6, roughness: 0.35, emissive: new THREE.Color(hex('orange')), emissiveIntensity: 0.2 }));
