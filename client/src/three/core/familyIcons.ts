@@ -173,6 +173,9 @@ const LISTED: readonly string[] = [
   'sunspot_fry', 'shiner_glaze', 'mistveil_soup', 'tench_pie', 'stormwhisker_stew', 'gar_steak', 'koi_glaze', 'northlight_supper',
   // MI-12 New waters and MI-14 Bard instruments
   'sunspot_bream', 'ember_shiner', 'mistveil_roach', 'clover_tench', 'stormwhisker', 'lodestone_gar', 'mirage_koi', 'northlight_char',
+  // 30 Dec the funny twelve (art-src/fish-30dec/icons.py)
+  'pincushion_puffer', 'bootfish', 'pearl_angler', 'bumble_angelfish', 'veil_ghostfish', 'dragonfin', 'knightfin', 'squire_swordfish',
+  'cask_carp', 'big_tipper', 'rainbow_wrasse', 'nightsky_betta',
   'cork_float', 'rusty_key', 'message_bottle', 'seaglass_heart',
   'stage_boards', 'song_stand', 'footlights', 'hand_drum', 'lute_stand', 'whistle_rack', 'stage_curtain', 'hurdy_gurdy', 'applause_bell',
   'hurdy_gurdy_seed',

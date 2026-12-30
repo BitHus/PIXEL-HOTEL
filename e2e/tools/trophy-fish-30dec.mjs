@@ -1,9 +1,11 @@
 // DEV (30 Dec): your own fish in the tank, wall trophies and heavy fish. In the own hotel room: the long tank by itself, the bag at the tank, a real tap on a fish and
 // back; the trophies on the wall from four sides; the Fish Book; then real casts whose fish we choose (a small one, a trophy, a giant).
-// Usage: PORT=5971 OUT=<dir> [OLD=1] [ONLY=room,book,catch] node e2e/tools/trophy-fish-30dec.mjs
+// TWELVE=1: the funny twelve instead, five in the long tank, three in the fish tank, three on the wall, and all of them caught.
+// Usage: PORT=5971 OUT=<dir> [OLD=1] [TWELVE=1] [ONLY=room,book,catch] node e2e/tools/trophy-fish-30dec.mjs
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
-const { PORT = '5971', OUT = 'test-results/trophy', OLD, ONLY = 'room,book,catch' } = process.env;
+const { PORT = '5971', OUT = 'test-results/trophy', OLD, ONLY = 'room,book,catch', TWELVE } = process.env;
+const NEW = 'pincushion_puffer,bootfish,pearl_angler,bumble_angelfish,veil_ghostfish,dragonfin,knightfin,squire_swordfish,cask_carp,big_tipper,rainbow_wrasse,nightsky_betta'.split(',');
 const [W, H] = (process.env.VP ?? '360x780').split('x').map(Number);
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=d3d11', '--ignore-gpu-blocklist'] });
@@ -26,19 +28,21 @@ try {
   await go.dispatchEvent('click');
   await page.waitForFunction(() => window.__ph3d?.surprise, null, { timeout: 90000 });
   await wait(3000);
-  console.log(await page.evaluate(async (old) => {
+  console.log(await page.evaluate(async ([old, twelve]) => {
     const { api, places } = window.__ph3d;
     const room = api.state.rooms.find((r) => r.kind === 'hotel');
     await places.open(room.id);
     await new Promise((r) => setTimeout(r, 3000));
     const s = api.state;
     const cm = { reed_minnow: 7, mudfin: 18, stripe_pike: 85, moonscale_eel: 90, old_king_barbel: 196, mirage_koi: 78, lantern_carp: 60, glass_sturgeon: 160 };
+    if (twelve) for (const id of twelve) cm[id] = { bumble_angelfish: 32, squire_swordfish: 200, cask_carp: 140, big_tipper: 120, rainbow_wrasse: 110, nightsky_betta: 95 }[id] ?? 45;
     const fishRecords = Object.fromEntries(Object.entries(cm).map(([id, n]) => [id, { cm: n, g: 0, at: 2 }]));
     const materials = { ...s.player.materials, reed_minnow: 3, mudfin: 4, old_king_barbel: 2, mirage_koi: 1, moonscale_eel: 2, stripe_pike: 2 };
     const fishSizes = { reed_minnow: { small: 2, large: 0, huge: 0 }, mudfin: { small: 1, large: 0, huge: 2 }, old_king_barbel: { small: 1, large: 0, huge: 1 }, stripe_pike: { small: 1, large: 0, huge: 1 } };
     const seen = { ...s.player.seen, ...Object.fromEntries(Object.keys(cm).map((id) => [id, { count: 2, firstSeenAt: 2 }])) };
     const board = (id) => (old ? 'best_catch_plaque' : `bigcatch_${id}`);
-    const want = [['long_tank', 150, 60], ['fish_tank', 70, 70], [board('mudfin'), 60, -36], [board('stripe_pike'), 130, -36], [board('old_king_barbel'), 205, -36]];
+    const wall = twelve ? ['squire_swordfish', 'cask_carp', 'big_tipper'] : ['mudfin', 'stripe_pike', 'old_king_barbel'];
+    const want = [['long_tank', 150, 60], ['fish_tank', 70, 70], [board(wall[0]), 60, -36], [board(wall[1]), 130, -36], [board(wall[2]), 205, -36]];
     const items = want.map(([typeId], i) => ({ uid: s.nextUid + i, typeId, ownerId: s.player.id, roomId: null, x: 0, y: 0, facing: 'down', onItemUid: null }));
     api.commit({ ...s, nextUid: s.nextUid + 9, items: [...s.items.filter((i) => i.roomId !== room.id), ...items], player: { ...s.player, staged: false, fishRecords, biggest: cm, materials, fishSizes, seen } });
     const out = [];
@@ -49,9 +53,10 @@ try {
       const n = api.state.items.find((q) => q.uid === it.uid);
       out.push([n.typeId, n.x, n.y, n.roomId !== null]);
     }
+    if (twelve) api.commit({ ...api.state, items: api.state.items.map((i) => (i.typeId === 'long_tank' ? { ...i, shown: { ids: ['cask_carp', 'nightsky_betta', 'big_tipper', 'rainbow_wrasse', 'pincushion_puffer'] } } : i.typeId === 'fish_tank' && i.roomId === room.id ? { ...i, shown: { ids: ['bootfish', 'pearl_angler', 'knightfin'] } } : i)) });
     window.__ph3d.view.setItems(api.state.items);
     return JSON.stringify([room.w, room.h, out]);
-  }, OLD));
+  }, [OLD, TWELVE ? NEW : null]));
   await wait(6000);
   const look = async (tag, ids, deg, lift = 0) => {
     await page.evaluate(({ ids, deg, W, H, lift }) => {
@@ -70,8 +75,9 @@ try {
     await hide(true);
     await look('2-tank-auto', ['long_tank'], 0);
     for (const d of [0, 45, 180, 315]) await look(`3-wall-${d}`, [OLD ? 'best_catch' : 'bigcatch'], d);
+    if (TWELVE) for (let n = 0; n < 4; n++) { await look(`t-long-${n}`, ['long_tank'], n * 15); await look(`t-small-${n}`, ['fish_tank'], n * 15); }
     await hide(false);
-    if (!OLD) {
+    if (!OLD && !TWELVE) {
       const at = await page.evaluate(() => { const { view, api, rig } = window.__ph3d; rig.faceYaw(0); const it = api.state.items.find((n) => n.typeId === 'long_tank'); const p = view.model(it.uid).getWorldPosition(new rig.camera.position.constructor()); p.y += 0.65; return new Promise((r) => setTimeout(() => r(rig.toScreen(p)), 900)); });
       await tap(at.x, at.y); await wait(1500); await shot('4-bag');
       await press('.sb-item[data-id="old_king_barbel:huge"]', 900);
@@ -94,6 +100,7 @@ try {
     await wait(1200);
     await page.evaluate(() => [...document.querySelectorAll('.book-panel button')].find((x) => /^Fish/.test(x.title || x.textContent.trim()))?.click());
     await wait(1200); await shot('b1-book');
+    if (TWELVE) for (const n of [6, 7]) { for (let i = 0; i < 1; i++) await page.evaluate(() => { const b = [...document.querySelectorAll('.book-panel button')].filter((x) => /page|next|previous/i.test(x.getAttribute('aria-label') ?? '')); b[0]?.click(); }); await wait(900); await shot(`b-page-${n}`); }
     const c = page.locator('.fish-card:not(.unseen)').first();
     if (await c.count()) { await c.click(); await wait(2500); await shot('b2-fish'); }
     await page.keyboard.press('Escape'); await wait(300); await page.keyboard.press('Escape'); await wait(500);
@@ -103,7 +110,7 @@ try {
     await wait(6000);
     await page.evaluate(async () => { const { api, me } = window.__ph3d; const path = await api.walk({ x: 272, y: 48 }).catch(() => null); if (path) me.follow(path, null, false); });
     await wait(6000);
-    const FISH = (process.env.FISH ?? 'reed_minnow:6,copper_trout:max,mirage_koi:40,old_king_barbel:max').split(',');
+    const FISH = (process.env.FISH ?? (TWELVE ? NEW.map((id) => `${id}:max`).join() : 'reed_minnow:6,copper_trout:max,mirage_koi:40,old_king_barbel:max')).split(',');
     for (const one of FISH) {
       const [id, len] = one.split(':');
       const at = await page.evaluate(([W, H]) => { const { rig, me } = window.__ph3d; for (const [x, y] of [[330, 120], [300, 112], [300, 128], [360, 110]]) { const v = me.c.root.position.clone().set(x / 32, -0.14, y / 32); const p = rig.toScreen(v); if (p.x > 40 && p.x < W - 40 && p.y > 90 && p.y < H - 150) return { x: p.x, y: p.y }; } return { x: W * 0.4, y: H * 0.6 }; }, [W, H]);
@@ -112,6 +119,7 @@ try {
       const hold = page.getByText('Hold rod').first();
       if (await hold.isVisible().catch(() => false)) { { const b = await hold.boundingBox(); await tap(b.x + b.width / 2, b.y + b.height / 2); await wait(900); } await wait(900); }
       for (let n = 0; n < 6 && !(await page.evaluate(() => window.__ph3d.lake.fishDebug()?.phase)); n++) { await tap(at.x + n * 8, at.y - n * 6); await wait(1800); }
+      await page.evaluate((f) => { if (window.__ph3d.api.fish) window.__ph3d.api.fish.catchId = f; }, id); // before its model is fetched
       await page.waitForFunction(() => window.__ph3d.lake.fishDebug()?.phase === 'bite', null, { timeout: 40000, polling: 'raf' }).catch(async () => { await shot(`c-${id}-nocast`); console.log('no cast', id); });
       await wait(200);
       const r = await page.locator('.fish-go').first().boundingBox();
@@ -121,7 +129,7 @@ try {
       for (let n = 0; n < 1500; n++) {
         const s = await page.evaluate(({ id, len }) => {
           const { api, lake } = window.__ph3d; const d = lake.fishDebug(); const f = api.fish;
-          if (f && d?.phase === 'reel') { const t = window.__fish ??= {}; const type = t[id] ??= (() => { const m = { copper_trout: ['rare', 55], reed_minnow: ['common', 12], mirage_koi: ['ultra_rare', 80], old_king_barbel: ['legendary', 200] }[id]; return m; })(); f.catchId = id; delete f.chest; f.cm = Number(len); f.rank = type[0]; if (len === 'max') f.cm = type[1]; if (type[0] === 'legendary') { f.fishPos = f.boxPos; f.tension = 0; } }
+          if (f && d?.phase === 'reel') { const t = window.__fish ??= {}; const type = t[id] ??= (() => { const m = { copper_trout: ['rare', 55], reed_minnow: ['common', 12], mirage_koi: ['ultra_rare', 80], old_king_barbel: ['legendary', 200], pincushion_puffer: ['ultra_rare', 45], bootfish: ['ultra_rare', 46], pearl_angler: ['ultra_rare', 95], bumble_angelfish: ['ultra_rare', 32], veil_ghostfish: ['ultra_rare', 60], dragonfin: ['ultra_rare', 70], knightfin: ['ultra_rare', 80], squire_swordfish: ['ultra_rare', 200], cask_carp: ['legendary', 140], big_tipper: ['legendary', 120], rainbow_wrasse: ['legendary', 110], nightsky_betta: ['legendary', 95] }[id]; return m; })(); f.catchId = id; delete f.chest; f.cm = Number(len); f.rank = type[0]; if (len === 'max') f.cm = type[1]; if (!/common|^rare/.test(type[0])) { f.fishPos = f.boxPos; f.tension = 0; } }
           return d ? { phase: d.phase, box: f?.boxPos, vel: f?.boxVel, fish: f?.fishPos, tension: f?.tension ?? 0 } : null;
         }, { id, len });
         if (!s || s.phase === 'done') break;

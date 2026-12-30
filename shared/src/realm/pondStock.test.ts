@@ -19,7 +19,7 @@ describe('pondStock (WG8)', () => {
     expect(isStockable('old_king_barbel')).toBe(false);
     expect(isStockable('shell')).toBe(false);
     expect(isStockable('dirt')).toBe(false);
-    expect(STOCKABLE_FISH.length).toBe(11);
+    expect(STOCKABLE_FISH.length).toBe(13);
   });
   it('the cap is one kind per 6 columns, at most 6', () => {
     expect([6, 11, 12, 35, 36, 200].map(stockCap)).toEqual([1, 1, 2, 5, 6, REALM_STOCK_KINDS_MAX]);

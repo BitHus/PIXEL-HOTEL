@@ -1,4 +1,4 @@
-// THE FISH BOOK (29 Dec 2026; rules in shared fishBook.ts): the Book's Fish tab. Five pages of six cards, and a tap on a card opens that fish
+// THE FISH BOOK (29 Dec 2026; rules in shared fishBook.ts): the Book's Fish tab. Seven pages of six cards, and a tap on a card opens that fish
 // large over the page: turn it (three/game/fishViewer3d.ts), your biggest on a ruler, the Book's own facts. Not caught yet = its dark shape and
 // one line where to go. A page that is full gets one short moment, keeps its gold frame and lets you see its fish in gold.
 import {

@@ -1,4 +1,4 @@
-// THE FISH BOOK (29 Dec 2026): the Book's Fish tab as five pages of six species, grouped by the water they live in, so a page is a place to go.
+// THE FISH BOOK (29 Dec 2026): the Book's Fish tab as seven pages of six species, grouped by the water they live in, so a page is a place to go.
 // A full page is read from Player.seen (nothing is saved for it): its frame turns gold and its fish may be seen in gold. Gems stay with the
 // Fish tab's own 25 / 50 / 75 / 100% rewards (book.ts); a page pays none. Pure.
 import { getCatchType } from './fish.ts';
@@ -19,6 +19,8 @@ export const FISH_PAGES: readonly FishPage[] = [
   { id: 'stone', name: 'Sand and stone', fish: ['dune_goby', 'sandglass_carp', 'mirage_koi', 'grotto_blindfish', 'flint_bass', 'lodestone_gar'] },
   { id: 'snow', name: 'Woods and snow', fish: ['clover_tench', 'bark_chub', 'fernback_trout', 'icebell_minnow', 'frostfin_char', 'northlight_char'] },
   { id: 'sky', name: 'Sun, moon and rain', fish: ['mistveil_roach', 'sunspot_bream', 'ember_shiner', 'glowgill', 'drizzle_darter', 'stormwhisker'] },
+  { id: 'odd', name: 'Odd fish', fish: ['bootfish', 'pincushion_puffer', 'bumble_angelfish', 'veil_ghostfish', 'pearl_angler', 'knightfin'] },
+  { id: 'tall', name: 'Tall tales', fish: ['dragonfin', 'squire_swordfish', 'cask_carp', 'big_tipper', 'rainbow_wrasse', 'nightsky_betta'] },
 ];
 
 /** The page a species stands on (index in FISH_PAGES), or -1 for anything that is no fish. */

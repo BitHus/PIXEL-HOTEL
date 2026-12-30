@@ -122,9 +122,9 @@ describe('TP1 trophies: data', () => {
   it('1. counts per set from the real data (a content change must touch this on purpose)', () => {
     const counts = Object.fromEntries(trophySets().map((s) => [s.id, trophyMembers(s).length]));
     expect(counts).toEqual({
-      fish: 12,
+      fish: 15, // 30 Dec: + pincushion puffer, bootfish, big tipper
       flotsam: 10, // MI-12: + cork float, rusty key, message bottle, sea-glass heart
-      land_fish: 18, // WA4: the fish that bite only in their place / weather / hour; MI-12: + 8 (midday, dusk, dawn, meadow, rain, rock, desert, the Northlight char)
+      land_fish: 27, // WA4: the fish that bite only in their place / weather / hour; MI-12: + 8 (midday, dusk, dawn, meadow, rain, rock, desert, the Northlight char)
       crops: 19, // MI-8: + barley, cabbage, parsnip, butter squash, hedge plum, emberroot
       ores: 8, // silver, gold and cobalt ore (24 Dec) stay out: old sets never move
       // Spec table said 11 / 33: pinewarm_cider (+ its 3 tiers) is a Midwinter-only drink, so rule S1 leaves it out.

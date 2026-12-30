@@ -219,7 +219,7 @@ describe('the Book (step 9e)', () => {
 
   it('has a Fish tab with every fish and fished-up thing (step 9f), grey until caught, with the size range', () => {
     const fish = bookEntries('fish');
-    expect(fish).toHaveLength(40); // 18 + the 10 WA4 place / weather / night fish + MI-12 (8 fish, 4 things)
+    expect(fish).toHaveLength(52); // 30 Dec: + the funny twelve; // 18 + the 10 WA4 place / weather / night fish + MI-12 (8 fish, 4 things)
     expect(fish.map((e) => e.id)).toEqual(CATCH_TYPES.map((c) => c.id));
     expect(fish.every((e) => e.source === 'Fishing' || e.source.startsWith('Fishing: '))).toBe(true);
     expect(fish.find((e) => e.id === 'dune_goby')?.source).toBe('Fishing: sandy water only');

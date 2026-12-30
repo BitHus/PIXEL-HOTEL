@@ -45,6 +45,19 @@ const BUILDS: Readonly<Record<string, Build>> = {
   // puffer
   glowgill: { body: 'puffer', marks: 'glow', fins: 1.15 },
   dune_goby: { body: 'puffer', deep: 0.86, long: 1.65, fins: 0.8, fin: C.oak },
+  // 30 Dec the funny twelve
+  pincushion_puffer: { body: 'puffer', deep: 1.1, marks: 'spots', tail: 'fan' },
+  bootfish: { body: 'perch', long: 1.9, dorsal: 'low', tail: 'fan', fin: C.orange },
+  pearl_angler: { body: 'bream', deep: 0.9, marks: 'scales', tail: 'fan', fin: C.rose },
+  bumble_angelfish: { body: 'bream', deep: 1.15, marks: 'stripes', dorsal: 'sail', fins: 1.5 },
+  veil_ghostfish: { body: 'bream', deep: 0.74, long: 2, tail: 'veil', dorsal: 'sail', fins: 1.5 },
+  dragonfin: { body: 'perch', deep: 0.72, long: 2.1, dorsal: 'flames', marks: 'stripes', fins: 1.6, fin: C.orange },
+  knightfin: { body: 'perch', deep: 0.9, dorsal: 'plates', tail: 'fan', fin: C.red },
+  squire_swordfish: { body: 'pike', long: 2.5, dorsal: 'sail', tail: 'shark', fins: 1.2 },
+  cask_carp: { body: 'bream', deep: 0.92, long: 2, marks: 'stripes', tail: 'fork', fin: C.red },
+  big_tipper: { body: 'bream', deep: 0.92, marks: 'scales', tail: 'fan', fins: 1.2, fin: C.green },
+  rainbow_wrasse: { body: 'bream', deep: 0.74, long: 2, marks: 'aurora', dorsal: 'sail', fins: 1.4 },
+  nightsky_betta: { body: 'bream', deep: 0.74, long: 2, marks: 'spots', tail: 'veil', dorsal: 'sail', fins: 1.5 },
 };
 const FALLBACK: Build = BUILDS.mudfin!;
 
@@ -99,6 +112,19 @@ export const FISH_CHARMS: Readonly<Record<string, Ramp>> = {
   lodestone_gar: { d: C.walnut, m: C.rust, l: C.clay, a: C.steel },
   mirage_koi: { d: C.orange, m: C.white, l: C.cream, a: C.red },
   northlight_char: { d: C.navy, m: C.cyan, l: C.white, a: C.lime },
+  // 30 Dec the funny twelve
+  pincushion_puffer: { d: C.sky, m: C.cyan, l: C.white, a: C.navy },
+  bootfish: { d: C.walnut, m: C.oak, l: C.tan, a: C.cream },
+  pearl_angler: { d: C.plum, m: C.orchid, l: C.rose, a: C.white },
+  bumble_angelfish: { d: C.amber, m: C.butter, l: C.cream, a: C.night },
+  veil_ghostfish: { d: C.cyan, m: C.silver, l: C.white, a: C.cyan },
+  dragonfin: { d: C.wine, m: C.red, l: C.cream, a: C.cream },
+  knightfin: { d: C.slate, m: C.steel, l: C.silver, a: C.red },
+  squire_swordfish: { d: C.navy, m: C.sky, l: C.white, a: C.silver },
+  cask_carp: { d: C.walnut, m: C.oak, l: C.tan, a: C.slate },
+  big_tipper: { d: C.orange, m: C.amber, l: C.butter, a: C.green },
+  rainbow_wrasse: { d: C.red, m: C.amber, l: C.lime, a: C.cyan },
+  nightsky_betta: { d: C.night, m: C.navy, l: C.plum, a: C.white },
 };
 
 /** Roll of the picture (radians, negative = nose up-left), so a long fish fills the square like the other icons. */

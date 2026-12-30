@@ -43,7 +43,7 @@ const KNOWN_IDS_AT: Record<number, string> = {
   88: '1006:9fa85642', // RARE FINDS OF THE WATER: two bag items, three clothes, two rods (repair never drops bag items, clothing or gear), no new repair ids
   89: '1006:9fa85642', // TWO MORE BONE WALLS: wall styles long_bone_wall and skull_niche_wall (repair never drops a style), no new repair ids
   90: '1010:c64d4f63', // + THE AQUARIUMS: 4 furniture types (fish_bowl, porthole_tank, column_tank, long_tank)
-  91: '1040:c4cf71fc', // + YOUR OWN FISH + WALL TROPHIES: 30 furniture types (bigcatch_<fish>), one per fish; fish in an aquarium (FurnitureItem.shown)
+  91: '1052:329ec11d', // + YOUR OWN FISH + WALL TROPHIES: 42 furniture types (bigcatch_<fish>), one per fish, with the twelve new fish (bag items); fish in an aquarium (FurnitureItem.shown)
 };
 /** Bumps for a changed GameState shape only: these repeat the id list of the version before them. */
 const SHAPE_ONLY = [70, 72, 74, 76, 77, 79, 81, 87, 88, 89];
@@ -81,6 +81,21 @@ describe('old client guard', () => {
     expect(r.ok && r.state.items.find((i) => i.uid === 990)?.shown).toEqual(shown);
   });
 
+
+  it('THE FUNNY TWELVE: the new fish in the bag, in a tank and as a trophy survive a save and a load, and a SAVE 90 save loses nothing', () => {
+    const twelve = ['pincushion_puffer', 'bootfish', 'pearl_angler', 'bumble_angelfish', 'veil_ghostfish', 'dragonfin', 'knightfin', 'squire_swordfish', 'cask_carp', 'big_tipper', 'rainbow_wrasse', 'nightsky_betta'];
+    for (const id of twelve) expect(getCatchType(id).rank, id).toBe(twelve.indexOf(id) < 8 ? 'ultra_rare' : 'legendary');
+    const base = applyChange(createNewPlayer(undefined, 1_000), { reason: 'debug', materials: Object.fromEntries(twelve.map((id) => [id, 2])), addFurniture: ['long_tank', ...twelve.map((id) => `bigcatch_${id}`)] }, 1_500)!;
+    const full = { ...base, items: base.items.map((i) => (i.typeId === 'long_tank' ? { ...i, shown: { ids: twelve.slice(7) } } : i)) };
+    const now = readSave(toSaveText(full, 2_000));
+    expect(now.ok && now.dropped).toBe(0);
+    expect(now.ok && now.state).toEqual(full);
+    const file = JSON.parse(toSaveText(base, 2_000)) as { version: number };
+    file.version = 90;
+    const old = readSave(JSON.stringify(file));
+    expect(old.ok && [old.migrated, old.dropped]).toEqual([true, 0]);
+    expect(old.ok && old.state).toEqual(base);
+  });
 
   it('THE AQUARIUMS: a SAVE 89 room with a fish tank loads at 90 unchanged, and the four new tanks survive a save and a load', () => {
     const s = createNewPlayer(undefined, 1_000);

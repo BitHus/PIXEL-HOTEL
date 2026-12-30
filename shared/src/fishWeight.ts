@@ -19,6 +19,16 @@ const FACTORS: Record<string, number> = {
   moonscale_eel: 0.0025,
   glass_sturgeon: 0.006,
   old_king_barbel: 0.008,
+  pincushion_puffer: 0.03,
+  bootfish: 0.015,
+  pearl_angler: 0.016,
+  bumble_angelfish: 0.014,
+  veil_ghostfish: 0.007,
+  knightfin: 0.02,
+  squire_swordfish: 0.0065,
+  cask_carp: 0.022,
+  big_tipper: 0.02,
+  nightsky_betta: 0.008,
 };
 const DEFAULT_FACTOR = 0.01;
 

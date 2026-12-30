@@ -40,16 +40,16 @@ function reel(over: Partial<FishSession> = {}, rank: Rank = 'common', gear: stri
 
 
 describe('the catches (shared/data/fish.json)', () => {
-  it('has 12 base fish over the four ranks (5, 4, 2, 1), 10 WA4 + 8 MI-12 place / weather / hour fish (7, 7, 3, 1) and 10 fished-up things', () => {
+  it('has 15 base fish over the four ranks (5, 4, 4, 2), 27 place / weather / hour fish (7, 7, 9, 4) and 10 fished-up things', () => {
     const count = (list: { rank: Rank }[]) => RANKS.map((r) => list.filter((c) => c.rank === r).length);
-    expect(count(FISH_TYPES.filter((f) => !f.only))).toEqual([5, 4, 2, 1]);
+    expect(count(FISH_TYPES.filter((f) => !f.only))).toEqual([5, 4, 4, 2]); // 30 Dec: + pincushion puffer, bootfish, big tipper (weight 1: the older ones stay about as likely)
     // MI-12 (15 Dec): + 2 common, 2 rare, 3 ultra rare and the Northlight char (legendary), all `only` (never the lakeside's base table).
-    expect(count(FISH_TYPES.filter((f) => f.only))).toEqual([7, 7, 3, 1]);
+    expect(count(FISH_TYPES.filter((f) => f.only))).toEqual([7, 7, 9, 4]); // 30 Dec: + 6 ultra rare and 3 legendary of the funny twelve
     // MI-12: + cork float, rusty key, message bottle, sea-glass heart (base table, weight 1 like every thing).
     expect(THING_TYPES.map((t) => t.id)).toEqual(['old_boot', 'driftwood', 'shell', 'glass_bottle', 'pearl', 'sunken_crown', 'cork_float', 'rusty_key', 'message_bottle', 'seaglass_heart']);
     expect(count(THING_TYPES)).toEqual([3, 4, 2, 1]);
-    expect(CATCH_TYPES).toHaveLength(40);
-    expect(new Set(CATCH_TYPES.map((c) => c.id)).size).toBe(40);
+    expect(CATCH_TYPES).toHaveLength(52);
+    expect(new Set(CATCH_TYPES.map((c) => c.id)).size).toBe(52);
     for (const f of FISH_TYPES) {
       expect(f.minCm).toBeGreaterThan(0);
       expect(f.maxCm!).toBeGreaterThan(f.minCm!);

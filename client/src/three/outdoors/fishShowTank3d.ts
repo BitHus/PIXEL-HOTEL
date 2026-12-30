@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { FIRST_FISH, fishDrawLength, getCatchType, isTank, swimAt, type FurnitureItem, type GameAPI, type TankFish } from '@pixel-hotel/shared';
 import { FISH_LONG, fishLate, fishModel, fishSoon, onFishIn } from '../fx/fishModels3d.ts';
+import { shineRank } from '../fx/fishShine.ts';
 import { mergedFishMesh } from '../fx/fishShowMerge.ts';
 import { buildFish3d, freeFish } from '../game/catchShow3d.ts';
 import { reducedMotion } from '../kit.ts';
@@ -58,7 +59,7 @@ function fishMesh(f: TankFish, slot: number, spec: AquariumSpec): ShownFish | nu
   const m = mergedFishMesh(src);
   freeFish(src);
   if (!m) return null;
-  const own = swimMat((fishModel(f.id)?.mat as THREE.MeshStandardMaterial | undefined)?.map ?? null, f.rank);
+  const own = swimMat((fishModel(f.id)?.mat as THREE.MeshStandardMaterial | undefined)?.map ?? null, shineRank(f.id));
   own.mat.color.setScalar(0.8); // full light washed their colours out in a room
   own.mat.transparent = true; // drawn after the water: the glass in front would wash them out too (what stands before them still hides them)
   m.renderOrder = 1;

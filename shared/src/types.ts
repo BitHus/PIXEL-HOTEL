@@ -403,7 +403,10 @@ export type FishId =
   | 'dune_goby' | 'sandglass_carp' | 'bark_chub' | 'fernback_trout' | 'grotto_blindfish' | 'flint_bass'
   | 'icebell_minnow' | 'frostfin_char' | 'drizzle_darter' | 'glowgill'
   // MI-12 NEW WATERS: the midday, dusk and dawn fish and a prize per water (all `only`)
-  | 'sunspot_bream' | 'ember_shiner' | 'mistveil_roach' | 'clover_tench' | 'stormwhisker' | 'lodestone_gar' | 'mirage_koi' | 'northlight_char';
+  | 'sunspot_bream' | 'ember_shiner' | 'mistveil_roach' | 'clover_tench' | 'stormwhisker' | 'lodestone_gar' | 'mirage_koi' | 'northlight_char'
+  // 30 Dec THE FUNNY TWELVE: eight ultra rare, four legendary
+  | 'pincushion_puffer' | 'bootfish' | 'pearl_angler' | 'bumble_angelfish' | 'veil_ghostfish' | 'dragonfin' | 'knightfin' | 'squire_swordfish'
+  | 'cask_carp' | 'big_tipper' | 'rainbow_wrasse' | 'nightsky_betta';
 export type ThingId = 'old_boot' | 'driftwood' | 'shell' | 'glass_bottle' | 'pearl' | 'sunken_crown'
   // MI-12 flotsam
   | 'cork_float' | 'rusty_key' | 'message_bottle' | 'seaglass_heart';
