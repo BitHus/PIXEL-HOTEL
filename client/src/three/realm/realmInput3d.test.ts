@@ -33,7 +33,7 @@ it('only a visible mushroom in front of the block takes the tap within 22 px', a
   const realmWalk = vi.fn(async () => null);
   const wild = createWildFinds3d({
     api: { getRealmWild: async () => ({ finds: [], ring }), realmWalk } as unknown as WildFindsHooks['api'],
-    parent: new Group(), toast: vi.fn(), toScreen: () => ({ x: 180, y: 390 }),
+    parent: new Group(), toast: vi.fn<WildFindsHooks['toast']>(), toScreen: () => ({ x: 180, y: 390 }),
     avatar: () => ({ x: 1, y: 2, z: 0 }), active: () => true,
     follow: vi.fn(), faceTo: vi.fn(), taken: vi.fn(), ringEvent: vi.fn(),
   });
