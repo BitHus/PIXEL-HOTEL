@@ -129,7 +129,7 @@ import { PreciousBeam3d } from '../fx/preciousBeam3d.ts';
 import { askPrecious, askWorldLock } from '../game/preciousAsk3d.ts';
 import { approveRealmSplice } from './realmSplice.ts';
 import { nearBed, replantBed, trackBed, type Replant } from './ripeBed.ts';
-import { createRealmInput3d, toolKind } from './realmInput3d.ts';
+import { createRealmInput3d, pressTreeOrNear, toolKind } from './realmInput3d.ts';
 import { kindColors, meshLookOf, rgb } from './realmLooks.ts';
 import { RealmPlants3d } from './realmPlants3d.ts';
 import { giantBurstColors, giantName } from './giantLook.ts';
@@ -2188,12 +2188,14 @@ export function setupRealm3d(h: Realm3dHooks) {
       // NB2: a press on a plant (its crown or trunk, input.pick) means that plant: a landmark or piece card nearby never takes it.
       const hit = input.pick(at);
       const onPlant = hit !== null && realm?.plants[realmKey(hit)] !== undefined;
-      if (!onPlant && !input.tool && (lanterns.press(at, true) || wild.pressRing(at))) return true;
+      const bareHand = !onPlant && !input.tool;
+      if (bareHand && pressTreeOrNear(hit, () => trees.press(at, hit), () => lanterns.press(at, true), () => wild.pressRing(at))) return true;
+      if (bareHand && hit && wild.pressRing(at, { block: hit, camera: cam.camera })) return true;
       const feet = walker?.feet ?? { x: 0, z: 0 };
       // SWIM 26 DEC: the home pond's card still opens on a tap on its water, but the tap swims (or casts) as well.
       const onWater = hit !== null && !!grid && getCell(grid, hit.x, hit.y, hit.z) === R_WATER;
-      if (!onPlant && !input.tool && (h.petDog?.(at, (p) => cam.toScreen(p)) || (landmarks.press(at, feet) && !onWater) || roadFolk.press(at, feet))) return true;
-      return trees.press(at, hit) || input.press(at);
+      if (bareHand && (h.petDog?.(at, (p) => cam.toScreen(p)) || (landmarks.press(at, feet) && !onWater) || roadFolk.press(at, feet))) return true;
+      return (!bareHand && trees.press(at, hit)) || input.press(at);
     },
     move: (at: Screen) => input.move(at),
     release: (at: Screen, tap: boolean) => {

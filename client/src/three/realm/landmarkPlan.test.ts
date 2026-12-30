@@ -189,7 +189,7 @@ describe('LW8 found marker, card, tap, pop', () => {
       expect(a.status.length).toBeLessThanOrEqual(64);
       expect(a.line.length).toBeLessThanOrEqual(90);
     }
-    expect(landmarkCard(LANDMARKS.find((d) => d.spot === 'path')!, false).status).toMatch(/Pave from island centre/);
+    expect(landmarkCard(LANDMARKS.find((d) => d.spot === 'path')!, false).status).toContain('Pave to the poppies with stone or planks.');
   });
 
   it('a tap picks the nearest shown landmark within LANDMARK_TAP_PX, never a hidden or far one', () => {

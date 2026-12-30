@@ -106,6 +106,11 @@ export const REPEAT_MS = BLOCK_HIT_COOLDOWN_MS + 10;
 const PLACE_MS = 130;
 /** A held target changes only after the finger itself moved this far (CSS px): a resting thumb jitters, and the camera moves. */
 const SLIDE_PX = 12;
+/** A tree can be in front of a block or against the sky. Only a miss gets the 22 px zones. */
+export function pressTreeOrNear(hit: Face | null, tree: () => boolean, lantern: () => boolean, ring: () => boolean): boolean {
+  return tree() || (hit === null && (lantern() || ring()));
+}
+
 /** TOUCH AIM: a block finger that rests this long aims (longer than a tap, core/input.ts TAP_MS). */
 export const AIM_MS = 320;
 /** TOUCH AIM: the ghost ends up this far above the fingertip (CSS px), reached gradually so a finger that never moved keeps its cell. */

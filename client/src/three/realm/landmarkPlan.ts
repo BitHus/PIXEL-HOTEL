@@ -138,7 +138,7 @@ export function markerParts(at: Pt3, found: boolean): LandmarkPart[] {
 export function landmarkCard(def: LandmarkDef, found: boolean): { title: string; line: string; status: string } {
   const reward = def.gift ? getFurnitureType(def.gift).name : def.xp === false ? null : 'XP';
   // What it gives is said before the walk, not only after it.
-  const how = def.spot === 'path' ? 'Pave from island centre to poppies.' : 'Walk up to it.';
+  const how = def.spot === 'path' ? 'Pave to the poppies with stone or planks.' : 'Walk up to it.';
   const gives = reward ? `${how} Reward: ${reward}.` : `${how} Nothing to collect.`;
   const done = reward ? `Found. Already awarded: ${reward}.` : 'Found. A scenic spot with no item to collect.';
   return { title: def.name, line: def.line, status: found ? done : gives };
