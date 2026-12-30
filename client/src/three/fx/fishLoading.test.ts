@@ -128,6 +128,27 @@ describe('the places that show fish', () => {
     await soon();
     expect([dropLate('mudfin'), pictured(g), pictured(dropChunk('mudfin', '#808080'))]).toEqual([false, [true], [true]]);
   });
+  it('an unchanged shelf retries a failed fish download and replaces its stand-in', async () => {
+    vi.stubGlobal('document', { documentElement: { classList: { contains: () => false } }, addEventListener: () => undefined });
+    const { setupShowcase3d } = await import('../room/showcase3d.ts');
+    const room = view('curio_shelf');
+    Object.assign(room.items[0]!, { shown: { ids: ['mudfin'] } });
+    const scene = new THREE.Scene();
+    const show = setupShowcase3d({ scene, view: room, api: {} as GameAPI, picking: () => false });
+    set('mudfin', 'error');
+    show.update();
+    await soon(50);
+    expect(pictured(scene)).toEqual([false, false]); // stand-in and pegs
+    set('mudfin', 'ok');
+    await soon(10_000);
+    show.sync();
+    expect(net.asked).toEqual(['mudfin']);
+    await soon(6_000);
+    show.update();
+    await soon(50);
+    expect(net.asked).toEqual(['mudfin', 'mudfin']);
+    expect(pictured(scene)).toEqual([true, false]);
+  });
   it('the catch wall: a stand-in after a failed load asks again and makes way', async () => {
     const pen = { measureText: () => ({ width: 1 }), fillText: () => undefined };
     vi.stubGlobal('document', { createElement: () => ({ getContext: () => pen }), documentElement: { classList: { contains: () => false } }, addEventListener: () => undefined });

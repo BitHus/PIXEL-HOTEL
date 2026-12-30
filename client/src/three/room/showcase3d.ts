@@ -21,7 +21,7 @@ import { mountedFish } from './mountedFish.ts';
 import { bugModel, type BugModel } from '../mine/bugModels.ts';
 import type { RoomView3d } from './roomView.ts';
 
-/** A plaque that shows a stand-in asks for its fish again this often (ms). */
+/** Shelves and plaques showing stand-ins ask for their fish again this often (ms). */
 const FISH_AGAIN_MS = 15_000;
 /** Size of a thing's picture on a shelf (units; a cubby is about 0.5 wide). */
 const THING = 0.34;
@@ -199,6 +199,10 @@ export function setupShowcase3d(h: { scene: THREE.Scene; view: RoomView3d; api: 
   /** The fish on show that are still a stand-in, by piece; and when to ask again. */
   const standIns = new Map<number, readonly string[]>();
   let askAt = Infinity;
+  const track = (uid: number, ids: readonly string[]): void => {
+    if (!standIns.size) askAt = performance.now() + FISH_AGAIN_MS;
+    standIns.set(uid, ids);
+  };
 
   // On phones the picker covers the plinth. Start when it slides away, then finish even if reopened.
   const reveal = (t: number, still: boolean): number => {
@@ -223,7 +227,7 @@ export function setupShowcase3d(h: { scene: THREE.Scene; view: RoomView3d; api: 
     standIns.delete(uid);
   };
 
-  const sync = (): void => {
+  const sync = (retry = false): void => {
     const run = ++gen;
     const keep = new Set<number>();
     for (const item of h.view.items) {
@@ -234,10 +238,13 @@ export function setupShowcase3d(h: { scene: THREE.Scene; view: RoomView3d; api: 
       if (kind === 'items' || kind === 'jewel' || kind === 'bug') {
         const coming = kind === 'items' ? (item.shown?.ids ?? []).filter((id): id is string => isFish(id) && fishLate(id)) : [];
         const k = `${key}|${coming.join()}`;
-        if (coming.length > 0) askAt = performance.now() + FISH_AGAIN_MS;
-        if (pieces.get(item.uid)?.key === k) continue;
+        if (pieces.get(item.uid)?.key === k) {
+          // A cached shelf skips buildFish3d. Retry the download and let onFishIn replace it.
+          if (retry) for (const id of coming) void fishSoon(id);
+          continue;
+        }
         drop(item.uid);
-        if (coming.length > 0) standIns.set(item.uid, coming);
+        if (coming.length > 0) track(item.uid, coming);
         const g = kind === 'jewel' ? plinthThings(item) : kind === 'bug' ? jarThings(item) : shelfThings(item);
         g.matrixAutoUpdate = false;
         root.add(g);
@@ -251,14 +258,13 @@ export function setupShowcase3d(h: { scene: THREE.Scene; view: RoomView3d; api: 
           if (run !== gen) return;
           const late = id !== undefined && fishLate(id);
           const k = `${key}|${v?.plaque?.line ?? ''}|${late}`;
-          if (late) askAt = performance.now() + FISH_AGAIN_MS;
           if (pieces.get(item.uid)?.key === k) return;
           drop(item.uid);
           const g = plaqueThings(v?.plaque ?? null, kind === 'trophy' && getFurnitureType(item.typeId).w > 48 ? TROPHY_BIG_K : 1);
           g.matrixAutoUpdate = false;
           root.add(g);
           pieces.set(item.uid, { key: k, g });
-          if (late) standIns.set(item.uid, [id]);
+          if (late) track(item.uid, [id]);
         });
       }
     }
@@ -273,9 +279,10 @@ export function setupShowcase3d(h: { scene: THREE.Scene; view: RoomView3d; api: 
     if (h.view.items !== seenItems) {
       seenItems = h.view.items;
       sync();
-    } else if (standIns.size > 0 && performance.now() > askAt) {
+    }
+    if (standIns.size > 0 && performance.now() >= askAt) {
       askAt = performance.now() + FISH_AGAIN_MS;
-      sync();
+      sync(true);
     }
     const t = performance.now() / 1000;
     const still = reducedMotion();

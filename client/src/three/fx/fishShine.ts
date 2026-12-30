@@ -18,10 +18,10 @@ const SHINE: Readonly<Record<Exclude<Shine, 'common'>, string>> = {
   rare: 'outgoingLight += vec3(0.85, 0.95, 1.0) * fishGlint(0.86, 1.6) * 0.75;',
   ultra_rare: `vec3 sea = 0.5 + 0.5 * cos(6.2832 * (vFish.x * 0.9 + vFish.y * 1.6 - uShine * 0.16 + vec3(0.0, 0.36, 0.68)));
   float band = fract((vFish.x + vFish.y * 0.35) * 0.42 - uShine * 0.18);
-  outgoingLight *= 1.0 + 0.9 * sea * smoothstep(0.36, 0.5, band) * smoothstep(0.64, 0.5, band);
+  outgoingLight *= 1.0 + 0.9 * sea * smoothstep(0.36, 0.5, band) * (1.0 - smoothstep(0.5, 0.64, band));
   outgoingLight += mix(vec3(1.0), sea, 0.45) * fishGlint(0.76, 1.9) * 0.8;`,
   legendary: `float band = fract((vFish.x + vFish.y * 0.35) * 0.42 - uShine * 0.22);
-  float gold = smoothstep(0.4, 0.5, band) * smoothstep(0.6, 0.5, band);
+  float gold = smoothstep(0.4, 0.5, band) * (1.0 - smoothstep(0.5, 0.6, band));
   outgoingLight = outgoingLight * (1.0 + 0.7 * gold) + vec3(1.0, 0.72, 0.24) * 0.06 * gold;
   outgoingLight += vec3(1.0, 0.88, 0.45) * fishGlint(0.62, 2.3) * 1.05;`,
   // The whole fish runs through the colours, tail to nose; its dark head (no colour of its own) stays dark.
@@ -43,7 +43,7 @@ float fishGlint(float few, float pace) {
   vec2 in01 = abs(fract(q) - 0.5);
   float h = fract(sin(dot(cell, vec2(12.9898, 78.233)) + step(0.0, vFish.z) * 3.7) * 43758.5453);
   float on = step(few, h) * pow(max(0.0, sin(uShine * pace + h * 97.0)), 6.0);
-  return on * smoothstep(0.5, 0.12, in01.x + in01.y);
+  return on * (1.0 - smoothstep(0.12, 0.5, in01.x + in01.y));
 }`;
 
 /** Only a real species shines (the stand-in of a boot does not). */
