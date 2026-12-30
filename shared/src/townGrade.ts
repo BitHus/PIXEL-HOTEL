@@ -4,8 +4,8 @@
 // HOUR GRADE: four looks, dawn peach, day honey, dusk amber, night slate-violet, blended linearly between key hours (continuous at every
 // join, wrapping round midnight). It sets the sky, the sky / ground light, the sun and how strong the night glow pools are.
 // POOLS: the town's glow pools are additive: TOWN_POOL_SOFT (-30%) and a cap per channel (TOWN_POOL_CAP) keep them off white on pale stone.
-// SEASONS: spring / summer / autumn / winter by the UTC month (northern year); each remaps leaf colours, picks bed blooms and lamp banner
-// cloth and may scatter leaves. Midwinter's snow stays the festival's own (seasons.json); this is the plain town's year.
+// SEASONS: spring / summer / autumn / winter by the UTC month (northern year); each remaps leaf colours, picks bed blooms
+// and may scatter leaves. Midwinter's snow stays the festival's own (seasons.json); this is the plain town's year.
 import { paletteColor, type PaletteName } from './palette.ts';
 
 export type TownGradeKey = 'dawn' | 'day' | 'dusk' | 'night';
@@ -160,18 +160,16 @@ export interface TownSeasonTint {
   leaf: Readonly<Partial<Record<PaletteName, PaletteName>>>;
   /** The flower bed blooms. */
   blooms: readonly PaletteName[];
-  /** The plain town's lamp banner cloths (a festival hangs its own). */
-  banner: readonly PaletteName[];
   /** Fallen leaves scattered over the ground (none = empty). */
   fallen: readonly PaletteName[];
 }
 
 /** SEASON TINT table (summer = the town as it was drawn). */
 export const TOWN_SEASON_TINTS: Readonly<Record<TownSeason, TownSeasonTint>> = {
-  spring: { leaf: { forest: 'green', lime: 'rose' }, blooms: ['rose', 'white', 'butter', 'orchid', 'sky'], banner: ['green', 'sky', 'orchid'], fallen: [] },
-  summer: { leaf: {}, blooms: ['red', 'butter', 'orchid', 'white', 'orange', 'sky'], banner: ['crimson', 'green', 'navy'], fallen: [] },
-  autumn: { leaf: { green: 'orange', lime: 'gold', forest: 'clay' }, blooms: ['orange', 'gold', 'crimson', 'butter'], banner: ['rust', 'gold', 'crimson'], fallen: ['orange', 'gold', 'clay', 'rust'] },
-  winter: { leaf: { lime: 'green', green: 'forest', forest: 'pine' }, blooms: ['crimson', 'white', 'red'], banner: ['crimson', 'navy', 'pine'], fallen: [] },
+  spring: { leaf: { forest: 'green', lime: 'rose' }, blooms: ['rose', 'white', 'butter', 'orchid', 'sky'], fallen: [] },
+  summer: { leaf: {}, blooms: ['red', 'butter', 'orchid', 'white', 'orange', 'sky'], fallen: [] },
+  autumn: { leaf: { green: 'orange', lime: 'gold', forest: 'clay' }, blooms: ['orange', 'gold', 'crimson', 'butter'], fallen: ['orange', 'gold', 'clay', 'rust'] },
+  winter: { leaf: { lime: 'green', green: 'forest', forest: 'pine' }, blooms: ['crimson', 'white', 'red'], fallen: [] },
 };
 
 /** The season of a moment by its UTC month (Mar-May spring, Jun-Aug summer, Sep-Nov autumn, Dec-Feb winter). `force` = a debug name. */

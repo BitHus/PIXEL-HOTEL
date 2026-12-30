@@ -921,7 +921,7 @@ export const STALL_MODELS: Readonly<Record<StallId, StallModel>> = {
       skin(t, [edge, edge.map(() => [1.5, 3.72, 0.56] as V3)], () => SNOW, [1.5, 0, 0.56]);
     },
   },
-  /** A pavilion of patched flax canvas with a madder border (28 Dec: were pink party stripes), a pennant beside it, rolls of cloth on the counter. */
+  /** A pavilion of patched flax canvas with a madder border (28 Dec: were pink party stripes), rolls of cloth on the counter. */
   bolt_bobbin: {
     ...badge(2.08, -0.4),
     build(t) {
@@ -935,16 +935,6 @@ export const STALL_MODELS: Readonly<Record<StallId, StallModel>> = {
       lobes(t, eave, 0.25, (i) => (i % 2 ? flax[1] : tileTone('moss')), C);
       round(t, 0.09, 0.13, 0.12, WOOD, 1.5, 3.4, 0.56);
       lump(t, 0.16, WOOD_L, 1.5, 3.62, 0.56);
-      // The pennant on its own pole behind the right post.
-      stick(t, 0.11, 3.36, 0.11, WOOD, 3.12, 0, 0.12);
-      lump(t, 0.1, WOOD_L, 3.12, 3.42, 0.12);
-      lying(t, 0.045, 0.6, WOOD, 3.38, 3.2, 0.12, 'x', 5, WOOD_L);
-      for (const s of [1, -1]) {
-        const z = 0.12 + s * 0.012;
-        poly(t, tileTone('moss'), [[3.22, 3.18, z], [3.62, 3.18, z], [3.62, 2.56, z], [3.42, 2.7, z]], [0, 0, s]);
-        poly(t, tileTone('moss'), [[3.22, 3.18, z], [3.42, 2.7, z], [3.22, 2.56, z]], [0, 0, s]);
-        poly(t, CLOTH, [[3.22, 3.06, z + s * 0.006], [3.62, 3.06, z + s * 0.006], [3.62, 2.98, z + s * 0.006], [3.22, 2.98, z + s * 0.006]], [0, 0, s]);
-      }
     },
     body(t) {
       frame(t, { braces: false });

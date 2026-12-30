@@ -1,6 +1,6 @@
 // CS1 THE CASTLE SQUARE ground (docs/PLAN-CASTLE-SQUARE.md 1.1, 3.2): warm cobbles with a flagstone path from the south arch to the well,
 // the castle wall with merlons, its gate, two towers and the keep behind, low side walls, the south arch, the well with pigeons, the notice
-// board, bunting along the wall and the grass ring round it all. Original code-built art (palette colours only). Everything static is BAKED
+// board, and the grass ring round it all. Original code-built art (palette colours only). Everything static is BAKED
 // into one vertex-coloured mesh + one glow mesh (squareBake.ts); the cobbles are one plane (the floor the taps hit). About 6 draw calls.
 // The stalls, signs and sellers are stalls3d.ts (they come and go with the visit). No rules here.
 // CS2 + SH14 (hub dressing): flagstone LANES (the arch to the well, the well to the Grand Hotel door, along both rows of stall fronts) on the
@@ -11,15 +11,15 @@
 // (blocking data pieces, never entered; your tavern's lit facade is the one way in), the south wall with battlements, side exits with arrow
 // posts (roads for later). Still ONE baked solid + ONE glow mesh: long wall stones, 8-sided round parts, no textures (squareTris.test.ts).
 // TM2 TOWN LOOK PASS + TM3 TOWN CULL (docs/PLAN-TOWN-MAP.md 3 + 5): the facades come in three variants with shutters, window boxes and
-// shop signs (townHouses3d.ts), chimneys smoke (townSmoke3d.ts, one instanced mesh), lamp-post banners follow the season; the static
+// shop signs (townHouses3d.ts), chimneys smoke (townSmoke3d.ts, one instanced mesh); the static
 // town is baked into FOUR quadrant meshes + one outskirts mesh + ONE glow mesh (squareQuadrants.ts), so frustum culling drops the far part.
 // SQ1 PLAZA DRESS (docs/PLAN-SQUARE-POLISH.md): the fountain is the wide two-tier one with a sit rim (fountain3d.ts); the lamp posts are
-// 4-sided (open post and glass, a pyramid roof: half the triangles) in dusk iron, and only the 8 PLAZA lamps carry a banner; the flower
+// 4-sided (open post and glass, a pyramid roof: half the triangles) in dusk iron; the flower
 // beds' flowers are plates. Paid for inside the slice: the phone's worst window stays within +0.3k (squareTris.test.ts).
 import { flowerBed } from './flowerBed3d.ts';
 import * as THREE from 'three';
 import {
-  BIG_SQUARE_SHAPE, BUILD_CELL, SQUARE_H, SQUARE_W, TAPSTRAAT, canalCells, facadeLook, tapBuildings, tapGatePassage, tapProps, fountainRect, lampBanner, onPlaza, SQUARE_ARCH_COL, SQUARE_BOARD_CELL, SQUARE_HOTEL_DOOR, squareLookup, squareScene, TOWN, townFacades, type LampBanner, type PaletteName, type Room,
+  BIG_SQUARE_SHAPE, BUILD_CELL, SQUARE_H, SQUARE_W, TAPSTRAAT, canalCells, facadeLook, tapBuildings, tapGatePassage, tapProps, fountainRect, SQUARE_ARCH_COL, SQUARE_BOARD_CELL, SQUARE_HOTEL_DOOR, squareLookup, squareScene, TOWN, townFacades, type PaletteName, type Room,
 } from '@pixel-hotel/shared';
 import { box, cyl, hex, mat, reducedMotion, U } from '../kit.ts';
 import type { World } from '../world.ts';
@@ -53,7 +53,6 @@ import { dropNorthBacks, SINK_AT } from './northBacks.ts';
 import { buildCastleModel, loadCastle } from './castleModel3d.ts';
 import { buildHotelModel, loadHotel } from './hotelModel3d.ts';
 import { arrowBoard, lanternPost, tileRoof, timberPost, WOOD, WOOD_LIGHT } from './streetPieces3d.ts';
-import { tube } from './townPieces3d.ts';
 import { bakeTodayBoard, TODAY_BOARD_LAMP } from './squareBoard3d.ts';
 import { seasonOfPage, seasonTint, setTownSeason } from './townSeason3d.ts';
 
@@ -93,36 +92,9 @@ export function noticeBoard(p: THREE.Object3D, x: number, z: number): void {
 
 /** A street lantern (its glass bakes into the glow mesh). Low-poly on purpose.
  * 24 DEC (street sheet): a timber post on a fieldstone foot with an arm, the lantern hanging from it in the middle of the cell (streetPieces3d.ts). */
-export function lampPost(p: THREE.Object3D, x: number, z: number, banner: LampBanner | null = null, snow = false): void {
+export function lampPost(p: THREE.Object3D, x: number, z: number, snow = false): void {
   lanternPost(p, x, z, mat('gold', 1.6), snow);
-  // The banner hangs from the post, beside the lantern.
-  const bz = z - 0.36;
-  // TM2: a small SEASONAL cloth on an arm (shared townLook.ts lampBanner: the plain town cycles three cloths; a festival hangs its own from
-  // squareFestivals.json). SQ1: only the plaza's 8 lamps carry one. PLAIN (owner 24 Dec: no crest, star or snow mark on anything): the cloth and
-  // its hem over the arm, plates on both faces (the arm a 4-sided tube).
-  if (banner) {
-    const arm = tube(p, 0.025, 0.025, 0.5, 'dusk', 0, 0, 0, 4);
-    arm.rotation.z = Math.PI / 2;
-    arm.position.set(x + 0.25, 1.87, bz);
-    for (const s of [1, -1]) {
-      const face = (pw: number, ph: number, y: number, tone: PaletteName, lift: number): void => {
-        const m = plate(p, pw, ph, tone, x + 0.35, y, bz + s * lift);
-        if (s < 0) m.rotation.y = Math.PI;
-      };
-      face(0.4, 0.7, 1.1, banner.cloth, 0.008);
-      face(0.42, 0.08, 1.7, banner.band, 0.016);
-    }
-  }
 }
-
-/** SQ6: a plaza lamp's banner: a festival hangs its own; the plain town's cloth follows the season. */
-function seasonBanner(fest: ReturnType<typeof squareFestival>, i: number): LampBanner {
-  const b = lampBanner(fest, i);
-  if (fest?.banner && fest.banner.cloth.length > 0) return b;
-  const cloth = seasonTint().banner;
-  return { ...b, cloth: cloth[i % cloth.length]! };
-}
-
 
 /** Parts the glow triangles that stand on the castle side (z < 1) above a low wall from the rest. */
 function splitGlow(geo: THREE.BufferGeometry | null): [THREE.BufferGeometry | null, THREE.BufferGeometry | null] {
@@ -199,7 +171,7 @@ export function buildSquareWorld(room: Room): World {
   // THE GROUND (TM6, townGround3d.ts): one mesh, the floor the taps hit: a texture of the district grounds, the bent streets and the
   // round plaza's rings, cut out where the canal's water lies.
   const fest = squareFestival();
-  // SQ6 SEASON TINTS: the season of this visit, before anything with leaves, blooms or banners is built.
+  // SQ6 SEASON TINTS: the season of this visit, before anything with leaves or blooms is built.
   setTownSeason(seasonOfPage(Date.now()));
   const snowy = fest?.snow ?? false;
   // SEASON HOOK (docs/PLAN-TOWN-CITY.md 8): a festival entry with `leaves` (palette names) scatters autumn leaves over the ground.
@@ -254,8 +226,7 @@ export function buildSquareWorld(room: Room): World {
   noticeBoard(t, SQUARE_BOARD_CELL.col + 1, SQUARE_BOARD_CELL.row + 0.7);
   // JOB 9: the Today board strapped to the plaza lamp south-east of the fountain (squareBoard3d.ts; baked, in the lamp's own cell).
   bakeTodayBoard(t, snowy);
-  // SH14 dressing: flower beds with low fences and lamp posts (with a banner on the ring-road ones) where the square data puts them.
-  let banners = 0;
+  // SH14 dressing: flower beds with low fences and lamp posts where the square data puts them.
   for (const it of scene.items) {
     if (it.typeId === 'square_lamp') {
       const x = it.x / U;
@@ -264,8 +235,7 @@ export function buildSquareWorld(room: Room): World {
       if (Math.floor(x) === TODAY_BOARD_LAMP.col && Math.floor(z) === TODAY_BOARD_LAMP.row) {
         continue;
       }
-      // SQ1: only the plaza's lamps carry a banner (they frame the fountain); the street lamps stay plain.
-      lampPost(t, x, z, onPlaza(Math.floor(x), Math.floor(z)) ? seasonBanner(fest, banners++) : null, snowy);
+      lampPost(t, x, z, snowy);
     } else if (it.typeId === 'square_bed') flowerBed(t, it.x / U, (it.y - BUILD_CELL) / U, 3, 2, Math.round(it.x), snowy);
     else if (it.typeId === 'square_bed_long') flowerBed(t, it.x / U, (it.y - BUILD_CELL / 2) / U, 6, 1, Math.round(it.x), snowy);
     else if (it.typeId === 'square_bench') plazaBench(t, it, squareLookup(it.typeId), snowy); // SQ1: baked, sat on through the square's tap
