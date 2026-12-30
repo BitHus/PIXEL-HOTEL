@@ -22,7 +22,7 @@ import { boulderGeometry, rockPropGeometry, wallStoneGeometry } from './rockShap
 import { HurtNodes3d } from './hurtNodes3d.ts';
 import { mineBandAt, toneHex, type MineBandLook } from './mineBand.ts';
 import { mist, setMistView, worldRock } from './mineMist3d.ts';
-import { CUT_H, ROCK_LOW_H, boulders, lowRocks, rockFull, type Boulder, type RockFeature, caveFloorCells, cellHash, cutsView, isCaveRun, isRock, waterCells, kindCounts, ladderOpen, MASS_ACROSS, MASS_ALONG, massCells, clearHeight, nodeCells, nodeCounts, nodeLook, nodeState, rimCells, rockFace, rockTimber, seenCells, viewCells, WALL_H, ROCK_PROP_H, rockFeatures, type RockPropKind } from './mineLayout.ts';
+import { CUT_H, ROCK_LOW_H, boulders, lowRocks, rockFull, type Boulder, type RockFeature, caveFloorCells, cellHash, cutsView, isCaveRun, isRock, kindCounts, ladderOpen, MASS_ACROSS, MASS_ALONG, massCells, clearHeight, nodeCells, nodeCounts, nodeLook, nodeState, rimCells, rockFace, rockTimber, seenCells, viewCells, WALL_H, ROCK_PROP_H, rockFeatures, type RockPropKind } from './mineLayout.ts';
 import { ladderHintAfterGuardian, lodeGlowCells, seamGlintCells } from './mineGuardian.ts';
 import { caveLightLook, mineBlockLook } from './mineLooks.ts';
 import { wallNodes, type WallNode } from './wallVeins.ts';
@@ -533,7 +533,7 @@ export class MineMap3d {
     }
     // M1: the way on past the shown cave: dark floor that sinks into the mist.
     const shownFloor = open.length;
-    if (cave) for (const c of this.hint) if (!seen.has(c) && !waterCells(run).has(c)) open.push(c);
+    if (cave) for (const c of this.hint) if (!seen.has(c)) open.push(c);
     // Dug floor: darker where rock stands next to it (soft ambient occlusion at the foot of the walls), a little tone per cell.
     // (A cave floor: only the bedrock rim darkens it; nodes are small.)
     const wallAt = (i: number): boolean => (cave ? isRock(run, i) : !!kinds[i]);

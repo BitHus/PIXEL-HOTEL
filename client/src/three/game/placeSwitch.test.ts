@@ -1,6 +1,6 @@
 // AUDIT 27 DEC: switches of place that fail half way or run twice (game/places3d.ts), with a stand-in town and land.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Room } from '@pixel-hotel/shared';
+import { createRoom, type Room } from '@pixel-hotel/shared';
 import { PLACE_LOAD_FAILED } from '../core/lazyPart.ts';
 import { placeCode } from './lazyCode.ts';
 import { setupPlaces3d, type Places3dHooks, type RunPlace3d } from './places3d.ts';
@@ -40,7 +40,7 @@ function setup() {
     setupBeach3d: (h: { show: Show }) => as(dataPlace('beach', room(-53), h.show), 'inBeach'),
   };
   const code = vi.spyOn(placeCode, 'town').mockImplementation(async () => town as never);
-  const toast = vi.fn();
+  const toast = Object.assign(vi.fn(), { clear: vi.fn() });
   const api = {
     dropServe: vi.fn(),
     getPlayer: async () => ({ hotelRoomId: 1, shopRoomId: 2, level: 9 }),
@@ -61,6 +61,15 @@ function setup() {
   return { places, log, toast, view, code, town, api };
 }
 const settle = () => new Promise((r) => setTimeout(r, 5));
+
+it('withdraws the cellar hint when the player goes straight back to the tavern', async () => {
+  const { places, toast } = setup();
+  await places.open(3, { room: createRoom(3, 'cellar', 1, 1), items: [], avatars: [] });
+  const hint = toast.mock.calls[0]![0];
+  expect(hint).toEqual(['Walk through the red arch to return to the tavern.']);
+  await places.open(2);
+  expect(toast.clear.mock.calls[0]![0]).toBe(hint);
+});
 
 describe('to your land from the castle square', () => {
   let s: ReturnType<typeof setup>;
