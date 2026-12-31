@@ -7,8 +7,8 @@
   --hb-second: 58px;
   --hb-edge: 10px;
   --hb-gap: 8px;
-  /* The bar: 350 px, 7 slots a step of 47.4 px apart. A smaller screen scales the whole bar, never one side of it. */
-  --bw: min(350px, calc(100vw - 10px));
+  /* The bar: 350 px, 7 slots a step of 47.4 px apart; wider where a whole step of the pictures then fills its wells (ui/sharpIcon.ts slotLayout). A smaller screen scales the whole bar, never one side of it. */
+  --bw: min(var(--bar-w, 350px), calc(100vw - 10px));
 }
 
 /* ---------- place ---------- */
@@ -219,7 +219,7 @@ body.thumbs-on.hand-left #ui .hb3d > .hb3d-second {
 }
 /* Keep the original wells square. Join two copies of the frame between wells 5 and 6. */
 #ui#ui .hotbar.ui-hud.hotbar-wide {
-  --bw: min(350px, calc((100vw - 10px) / 1.4062));
+  --bw: min(var(--bar-w, 350px), calc((100vw - 10px) / 1.4062));
   width: calc(var(--bw) + 3 * var(--slot));
   background: none;
 }

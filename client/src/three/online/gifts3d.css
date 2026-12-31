@@ -67,11 +67,11 @@
 
 /* The icon slot: the bag's slot look (dark cell, rank edge); never a button of its own. */
 #ui .gf3d-icon.slot {
-  flex: 0 0 48px;
-  width: 48px;
-  min-width: 48px;
-  height: 48px;
-  min-height: 48px;
+  flex: 0 0 var(--bag-cell, 48px);
+  width: var(--bag-cell, 48px);
+  min-width: var(--bag-cell, 48px);
+  height: var(--bag-cell, 48px);
+  min-height: var(--bag-cell, 48px);
   cursor: inherit;
   pointer-events: none;
 }

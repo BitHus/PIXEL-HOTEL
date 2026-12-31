@@ -503,7 +503,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
   };
   const lifted = (): number => {
     const bar = h.hotbar.offsetHeight || 52;
-    const full = inventorySpan(innerHeight, bar, TOP_CLEAR);
+    const full = inventorySpan(innerHeight, bar, TOP_CLEAR, parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bag-cell')) || 48);
     const fit = fitSpan();
     return fit > 0 ? Math.min(full, Math.max(FIT_MIN, Math.round(fit))) : full;
   };

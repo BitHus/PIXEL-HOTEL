@@ -8,7 +8,7 @@
 #ui .fm-head { display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: 100%; min-height: 60px; padding: 6px 8px; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-radius: 10px; }
 #ui button.fm-head { cursor: pointer; touch-action: pan-y; }
 #ui button.fm-head:hover, #ui button.fm-head:focus-visible { outline: none; background: rgba(255, 220, 160, 0.08); }
-#ui .fm-pic { flex: none; width: 48px; height: 48px; box-shadow: inset 0 0 0 2px var(--rank-color, #8a5a38); }
+#ui .fm-pic { flex: none; width: var(--bag-cell, 48px); height: var(--bag-cell, 48px); box-shadow: inset 0 0 0 2px var(--rank-color, #8a5a38); }
 #ui .fm-pic .slot-icon { width: 32px; height: 32px; image-rendering: pixelated; }
 #ui .fm-words { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 16px; line-height: 19px; overflow-wrap: anywhere; }
 #ui .fm-sub { font-size: 13px; line-height: 16px; color: var(--ui-soft); }

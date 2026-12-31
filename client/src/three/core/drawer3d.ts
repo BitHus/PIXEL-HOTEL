@@ -72,13 +72,15 @@ export const INVENTORY_SPAN_MAX = 440;
 /**
  * The inventory sheet's height (CSS px) on a screen `h` tall: about 60% of the screen (with the hotbar row on top of it), but never so
  * tall that the lifted hotbar reaches under the top bar (`topClear`); a short screen gets all of that room; at least 120 px.
+ * `cell` = the bag's cell size: larger cells on a big screen (ui/sharpIcon.ts slotLayout) get three rows' worth of extra height.
  */
-export function inventorySpan(h: number, barH: number, topClear: number): number {
+export function inventorySpan(h: number, barH: number, topClear: number, cell = 48): number {
+  const more = h < DRAWER_SHORT_H ? 0 : 3 * (cell - 48);
   const room = h - topClear - barH - 16;
   // A short screen (phone held sideways) gets 55%, not the whole height (FIXLIST 2 Dec, 5).
-  const want = Math.round(h * (h < DRAWER_SHORT_H ? 0.55 : 0.6)) - barH;
+  const want = Math.round(h * (h < DRAWER_SHORT_H ? 0.55 : 0.6)) - barH + more;
   // A tall phone (915): 60% is a half-empty sheet under a few items (tester 3 Dec B 6): capped at INVENTORY_SPAN_MAX.
-  return Math.max(120, Math.min(want, room, INVENTORY_SPAN_MAX));
+  return Math.max(120, Math.min(want, room, INVENTORY_SPAN_MAX + more));
 }
 
 /** The chat sheet's height (CSS px): about 40% of the screen, at least 120, at most 360. */

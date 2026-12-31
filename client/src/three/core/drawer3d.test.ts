@@ -63,6 +63,7 @@ describe('drawer snap maths', () => {
     expect(land + 52 + 60).toBeLessThanOrEqual(360);
     // A tall phone (915) stops at the cap instead of a half-empty sheet.
     expect(inventorySpan(915, 52, 60)).toBe(440);
+    expect(inventorySpan(800, 102, 60, 68)).toBe(438); // a big screen's larger cells
     // Never under 120.
     expect(inventorySpan(200, 52, 60)).toBe(120);
   });

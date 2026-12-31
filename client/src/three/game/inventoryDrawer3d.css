@@ -64,7 +64,8 @@
   bottom: 0;
   z-index: 6;
   box-sizing: border-box;
-  width: min(560px, 100vw);
+  /* ten cells in a row on a big screen; --bag-cell: ui/sharpIcon.ts slotLayout */
+  width: min(max(560px, calc(var(--bag-cell, 48px) * 10 + 64px)), 100vw);
   height: calc(var(--inv-span) + 4px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
@@ -105,21 +106,20 @@
   box-shadow: inset 0 0 0 2px var(--ui-accent, #feae34);
 }
 
-/* The grid: dense 48 px cells (52 on a wide screen), rank ring, count bottom-right, hotbar key top-left. */
+/* The grid: dense cells (--bag-cell: 48 px or a little more, so the pictures fill them in whole pixels), rank ring, count bottom-right, hotbar key top-left. */
 #ui .inv3d-grid {
   flex: 1 1 auto;
   min-height: 52px; /* one whole row of slots, whatever the card under it needs */
   overflow-y: auto;
   overscroll-behavior: contain;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(var(--bag-cell, 48px), 1fr));
   grid-auto-rows: auto;
   gap: 4px;
   align-content: start;
   padding: 2px;
   touch-action: pan-y;
 }
-#ui .inv3d-grid .slot.inv3d-cell { height: 48px; }
 #ui .inv3d-empty {
   grid-column: 1 / -1;
   padding: 16px 4px;
@@ -143,8 +143,8 @@
   font-size: 14px;
 }
 #ui .inv3d-info-icon {
-  width: 32px;
-  height: 32px;
+  width: calc(var(--bag-cell, 48px) - 4px);
+  height: calc(var(--bag-cell, 48px) - 4px);
   image-rendering: pixelated;
 }
 #ui .inv3d-info-words {
@@ -387,14 +387,14 @@
 
 /* The bag grid: 6 columns of 48 px at a 360 phone, 7 at 412 (rule table); wider screens keep filling the row. */
 @media (max-width: 400px) {
-  #ui .inv3d-grid { grid-template-columns: repeat(6, 48px); justify-content: space-between; gap: 6px 0; }
+  #ui .inv3d-grid { grid-template-columns: repeat(6, var(--bag-cell, 48px)); justify-content: space-between; gap: 6px 0; }
 }
 @media (min-width: 401px) and (max-width: 480px) {
-  #ui .inv3d-grid { grid-template-columns: repeat(7, 48px); justify-content: space-between; gap: 6px 0; }
+  #ui .inv3d-grid { grid-template-columns: repeat(7, var(--bag-cell, 48px)); justify-content: space-between; gap: 6px 0; }
 }
 #ui .inv3d-grid .slot.inv3d-cell {
-  width: 48px;
-  height: 48px;
+  width: var(--bag-cell, 48px);
+  height: var(--bag-cell, 48px);
 }
 /* Same wells and selection on the 3D hotbar with the drawer open or closed.
    The responsive slot widths and touch targets stay in core/handButton3d.css. */
