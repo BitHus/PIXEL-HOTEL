@@ -525,6 +525,9 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   // Same version: + THE RUGGED OUTFITS, no shape change either. 18 clothing ids and six look colours: an older build does not know them. Nothing is taken or
   // put on; what the save already earned comes with the next catch, crypt run or order served (hats.ts).
   84: (state) => state,
+  // 93 -> 94: older clients refund even the inputs Thrifty cook kept. Preserve any recorded
+  // kept amounts on cooks and brews. Missing means the whole recipe was spent.
+  93: (state) => state,
   // 92 -> 93 (THE BIG STAIR FOR EVERY CELLAR, 30 Dec): a cellar from before SAVE 92 becomes the vault with the big stair too (Room.planV 4). What stood in
   // its way moves to the nearest free spot, else to the bag (vaultCellar.ts). No new field and no new ids.
   92: (state) => (isObject(state) && Array.isArray(state.rooms) && Array.isArray(state.items) && isObject(state.tavern) ? raiseVaults(state as unknown as GameState) : state),
@@ -548,7 +551,6 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   // Same version: + A FISH KEEPS ITS SIZE outside the bag. Optional only: fishSizes on a drop, a showcase, a pan (GiftItem.fishSize on a gift under way), and
   // RealmState.pondSizes. Missing = medium, so a fish that already lies or swims somewhere needs nothing.
   87: (state) => state,
-  // Same version (31 Dec): + optional `kept` on a brew and a pan (what Thrifty cook saved). Missing = nothing kept: a refund gives everything back, as before.
   // 86 -> 87 (THE FISHMONGER, 29 Dec): new optional Player.fishSizes (how many fish in the bag are small, large, huge). Missing = every fish counts as
   // medium, so an older bag needs nothing filled in. Three new bag ids (bait_*, repair never drops those): an older build does not know them.
   86: (state) => state,

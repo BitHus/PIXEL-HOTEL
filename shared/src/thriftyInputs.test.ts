@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { barrels, returnOrphanBrews, startBrew } from './brewing.ts';
 import { returnOrphanCooks, startCook, stoves } from './cooking.ts';
 import { createNewPlayer } from './newPlayer.ts';
+import { readSave, toSaveText } from './save.ts';
 import { kitchenRoomIds } from './workRooms.ts';
 
 function kitchen(turnip: number) {
@@ -41,6 +42,29 @@ it('A batch whose stove or barrel is gone gives back only what it used: a kept i
     expect(cooked.player.materials).toEqual(start.player.materials);
     expect(cooked.tavern.cooks).toEqual([]);
   }
+});
+
+it.each([false, true])('SAVE 93 preserves the whole save and refunds only spent inputs (kept recorded: %s)', (recorded) => {
+  const start = kitchen(4);
+  const rooms = kitchenRoomIds(start);
+  const barrel = barrels(start.items, rooms)[0]!.uid;
+  const stove = stoves(start.items, rooms)[0]!.uid;
+  const rng = recorded ? () => 0 : undefined;
+  const brewing = startBrew(start, barrel, 'root_ale', 1000, rng)!;
+  const both = startCook(brewing, stove, 'roasted_turnip', 2, 1000, rng)!;
+  expect(both.tavern.brews[0]!.kept?.turnip).toBe(recorded ? 2 : undefined);
+  expect(both.tavern.cooks[0]!.kept?.turnip).toBe(recorded ? 2 : undefined);
+  const old = JSON.parse(toSaveText(both, 1100));
+  old.version = 93;
+  const loaded = readSave(JSON.stringify(old));
+  expect(loaded).toMatchObject({ ok: true, migrated: true, dropped: 0 });
+  if (!loaded.ok) return;
+  const saved = toSaveText(loaded.state, 1200);
+  expect(JSON.parse(saved).version).toBeGreaterThanOrEqual(94);
+  expect(JSON.parse(saved).state).toEqual(old.state);
+  const missing = { ...loaded.state, items: loaded.state.items.filter((i) => i.uid !== barrel && i.uid !== stove) };
+  const refunded = returnOrphanCooks(returnOrphanBrews(missing, 2000), 2000);
+  expect(refunded.player.materials).toEqual(start.player.materials);
 });
 
 it('A batch of an older save (no record of kept inputs) still gives everything back', () => {
