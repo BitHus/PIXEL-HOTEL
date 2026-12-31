@@ -1,1 +1,0 @@
-- 31 Dec (local). Pictures in the bag, the hotbar and the station slots fill their slot and are all about equally big, still in whole pixels; on a PC the bag's cells and the hotbar are larger.

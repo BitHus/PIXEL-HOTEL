@@ -1,3 +1,5 @@
+- 31 Dec (local). Pictures in the bag, the hotbar and the station slots fill their slot and are all about equally big, still in whole pixels; on a PC the bag's cells and the hotbar are larger.
+- 31 Dec (local). The food seed pouches are redrawn: every crop has its own dyed pouch with the crop big in front and its seeds at its foot, mushroom spores too.
 - 30 Dec (local). A cellar you bought long ago now has the big stone stair, the pillars and the four arches too. Your casks, mushrooms and furniture are all still there; what stood in the way moved aside.
 - The tavern is bigger: the hall is 25 by 14 and the kitchen 12 by 8, still one open house. Your own tavern grows along; everything stays where you put it.
 - A new tavern starts a little run down. Tap a cobweb, a loose board or a cracked wall to mend it with planks and stone from your bag. Taverns from before stay whole.
