@@ -548,6 +548,7 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   // Same version: + A FISH KEEPS ITS SIZE outside the bag. Optional only: fishSizes on a drop, a showcase, a pan (GiftItem.fishSize on a gift under way), and
   // RealmState.pondSizes. Missing = medium, so a fish that already lies or swims somewhere needs nothing.
   87: (state) => state,
+  // Same version (31 Dec): + optional `kept` on a brew and a pan (what Thrifty cook saved). Missing = nothing kept: a refund gives everything back, as before.
   // 86 -> 87 (THE FISHMONGER, 29 Dec): new optional Player.fishSizes (how many fish in the bag are small, large, huge). Missing = every fish counts as
   // medium, so an older bag needs nothing filled in. Three new bag ids (bait_*, repair never drops those): an older build does not know them.
   86: (state) => state,

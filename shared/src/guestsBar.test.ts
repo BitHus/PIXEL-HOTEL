@@ -137,6 +137,16 @@ describe('orders strip, grab all and the serve route (TF-4)', () => {
     expect(grabAll(again.state)).toBeNull(); // full
   });
 
+  it('grabAll pours for the guest without a mug: a mug on the tray already covers the least patient one', () => {
+    const s0 = withAle();
+    const guests = [guest(-1, { patienceMs: 30_000 }), guest(-2, { patienceMs: 20_000 })];
+    const s: GameState = { ...s0, tavern: { ...s0.tavern, guests, tray: [{ item: 'root_ale' }] } };
+    const r = grabAll(s)!;
+    expect(r.queued).toEqual([-1]); // -2 is served from the tray
+    expect(ordersStrip(r.state.tavern).map((c) => [c.guestId, c.state])).toEqual([[-2, 'ready'], [-1, 'queued']]);
+    expect(grabAll(r.state)).toBeNull(); // everybody has a mug or a pour
+  });
+
   it('grabAll is null with no open orders', () => {
     expect(grabAll(withAle())).toBeNull();
   });

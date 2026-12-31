@@ -1,0 +1,1 @@
+- 31 Dec (local). Grab all now pours for the guest who still has no drink. Big garden gives its 10 or 20 extra crops on your own land too. All your lands share one crop limit, also the flat island; everything that already grows stays. A stove or brew barrel that is gone gives back exactly the crops it used.

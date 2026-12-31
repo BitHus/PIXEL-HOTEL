@@ -9,7 +9,7 @@ import { getFurnitureType } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import { grantXp } from './xp.ts';
-import { bonusesOf, brewMsScaled, brewMugsOf, inputsKept } from './skillRules.ts';
+import { bonusesOf, brewMsScaled, brewMugsOf, inputsKept, inputsSpent } from './skillRules.ts';
 import type { Bonuses } from './stats.ts';
 import { inRooms, kitchenRoomIds } from './workRooms.ts';
 import { DRINK_TYPES, getDrinkType, isBaseDrinkId } from './materials.ts';
@@ -22,6 +22,8 @@ export interface Brew {
   readyAt: number;
   /** PACE 23 Dec: the full length (ms) when it was one of the short first brews (firstBrew.ts); absent = brewMs. For the progress marks only. */
   ms?: number;
+  /** Thrifty cook: the inputs that stayed in the bag, so a refund never pays them twice. Missing = none (also every batch of an older save: a full refund). */
+  kept?: Partial<Record<MaterialId, number>>;
 }
 
 /** How long a drink takes, ms. */
@@ -88,7 +90,7 @@ export function startBrew(state: GameState, barrelUid: number, drink: string, at
   const ms = brewMsNow(state, drink, b);
   const seen = noteFirstBrew({ drink, seen: paid.player.seen, staged: paid.player.staged, renown: paid.tavern.renown ?? 0 }, at);
   const noted = seen === paid.player.seen ? paid : { ...paid, player: { ...paid.player, seen } };
-  return withBrews(noted, [...noted.tavern.brews, { barrelUid, drink, readyAt: at + ms, ...(ms < brewMs(drink, b) ? { ms } : {}) }]);
+  return withBrews(noted, [...noted.tavern.brews, { barrelUid, drink, readyAt: at + ms, ...(ms < brewMs(drink, b) ? { ms } : {}), ...(Object.keys(kept).length > 0 ? { kept } : {}) }]);
 }
 
 /** Collects the mugs of a ready brew into the bag; the barrel is empty again. Null if not ready. */
@@ -102,14 +104,14 @@ export function collectBrew(state: GameState, barrelUid: number, at: number): { 
 }
 
 /**
- * A brew whose barrel the player no longer owns (it was sold at the stall) gives its crops back.
+ * A brew whose barrel the player no longer owns (it was sold at the stall) gives the crops it used back.
  * A barrel in the bag keeps its brew. Run it when the items change.
  */
 export function returnOrphanBrews(state: GameState, at: number): GameState {
   let next = state;
   for (const brew of state.tavern.brews) {
     if (state.items.some((i) => i.uid === brew.barrelUid)) continue;
-    const inputs = getDrinkType(brew.drink).inputs;
+    const inputs = inputsSpent(getDrinkType(brew.drink).inputs, brew.kept);
     const r = applyChange(next, { reason: 'brew', materials: inputs, notFound: inputs, note: `barrel gone: ${brew.drink}` }, at);
     if (r) next = withBrews(r, r.tavern.brews.filter((b) => b.barrelUid !== brew.barrelUid));
   }

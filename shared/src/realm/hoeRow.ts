@@ -2,11 +2,12 @@
 // (sweep.ts rowLine3), each with its OWN seed (ledger 'plant' per cell). A side host may sit one block higher or lower (the first of y, y+1, y-1 that
 // can take the seed). A cell that cannot is skipped; the bag running out ends the row. Saplings and splices are never rows. No faucet. Pure.
 import type { GameState } from '../gameState.ts';
+import { bonusesOf, cropPlusOf } from '../skillRules.ts';
 import { rowLine3 } from '../sweep.ts';
 import type { SeedId } from '../types.ts';
 import type { RealmCell, RealmGrid } from './grid.ts';
 import { realmReachBonus, type RealmProblem } from './place.ts';
-import { plantRealmSeed, realmPlantProblem } from './plants.ts';
+import { otherCropsOf, plantRealmSeed, realmPlantProblem } from './plants.ts';
 import { feetCell } from './target.ts';
 import type { RealmBody } from './walk.ts';
 
@@ -15,7 +16,9 @@ export type RealmRowResult = { ok: true; state: GameState; planted: RealmCell[] 
 /** The side hosts of a row (nearest first), each moved to the height that can take `seed` (none = it stays at the hit height and will be skipped). */
 function sideHosts(state: GameState, g: RealmGrid, host: RealmCell, seed: SeedId, body: RealmBody, length: number): RealmCell[] {
   const bonus = realmReachBonus(state.player);
-  return rowLine3(feetCell(body), host, length).map((c) => [c, { ...c, y: c.y + 1 }, { ...c, y: c.y - 1 }].find((o) => realmPlantProblem(state.realm, g, o, seed, body, bonus) === null) ?? c);
+  const others = otherCropsOf(state);
+  const plus = cropPlusOf(bonusesOf(state.player));
+  return rowLine3(feetCell(body), host, length).map((c) => [c, { ...c, y: c.y + 1 }, { ...c, y: c.y - 1 }].find((o) => realmPlantProblem(state.realm, g, o, seed, body, bonus, others, plus) === null) ?? c);
 }
 
 /** Plants `seed` on `host` and the side hosts (`body` null = just the host). */

@@ -6,6 +6,7 @@ import {
   GIANT_YIELD_GAIN_MAX,
   PLANTS_ROOM_CAP,
   QUALITY_ENABLED,
+  REALM_CROP_CAP,
   REALM_PLANT_CAP,
   WATER_GROW_MULT,
   WATER_VALUE_GAIN_MAX,
@@ -46,7 +47,7 @@ describe('FV20 waterGain (FV7)', () => {
 describe('FV20 farm payoffs never raise gems per hour', () => {
   it('waterGain: watering any number of cells never lifts the worst-case harvest gems of a full plant cap (realm and farm room)', () => {
     for (const seed of farmCropSeeds()) {
-      for (const cap of [REALM_PLANT_CAP, PLANTS_ROOM_CAP.farm]) {
+      for (const cap of [REALM_PLANT_CAP, REALM_CROP_CAP + 20, PLANTS_ROOM_CAP.farm]) { // + 20 = Big garden, both ranks
         const g = waterGemsCeiling(seed, cap);
         expect(g.best, `${seed} cap ${cap}`).toBeLessThanOrEqual(g.plain + 1e-9);
       }

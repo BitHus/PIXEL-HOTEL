@@ -33,6 +33,8 @@ import { mergeGains, takeDropsAlong,
   kindOf,
   lensWorld,
   otherCropsOf,
+  bonusesOf,
+  cropPlusOf,
   worldById,
   worldOverfull,
   REALM_GEN_WORLD,
@@ -147,7 +149,7 @@ export const realmApi = {
   },
 
   view(h: LocalGameAPI): RealmView {
-    return { realm: h.land.realm, body: realmApi.body(h), at: h.now(), worldId: h.worldId, otherCrops: otherCropsOf(h.land) };
+    return { realm: h.land.realm, body: realmApi.body(h), at: h.now(), worldId: h.worldId, otherCrops: otherCropsOf(h.land), cropPlus: cropPlusOf(bonusesOf(h.state.player)) };
   },
 
   /** The land the avatar stands on (outside: home); `worldId` = that land as it would be entered now. Never writes. */
@@ -156,13 +158,13 @@ export const realmApi = {
     const other = worldId === 0 ? null : lensWorld(h.state, worldId);
     if (other) {
       const l = landing(other.realm, decodeRealm(other.realm));
-      return { realm: l.land, body: settle(l.g, middle(l.spawn)), at: h.now(), worldId, otherCrops: otherCropsOf(other) };
+      return { realm: l.land, body: settle(l.g, middle(l.spawn)), at: h.now(), worldId, otherCrops: otherCropsOf(other), cropPlus: cropPlusOf(bonusesOf(h.state.player)) };
     }
     const preview = firstLanding(h.state);
-    if (preview) return { realm: preview.land, body: settle(preview.g, middle(preview.spawn)), at: h.now(), worldId: 0, otherCrops: otherCropsOf(h.state) };
+    if (preview) return { realm: preview.land, body: settle(preview.g, middle(preview.spawn)), at: h.now(), worldId: 0, otherCrops: otherCropsOf(h.state), cropPlus: cropPlusOf(bonusesOf(h.state.player)) };
     if (h.worldId === 0) return realmApi.view(h);
     const home = landing(h.state.realm, decodeRealm(h.state.realm));
-    return { realm: h.state.realm, body: settle(home.g, middle(home.spawn)), at: h.now(), worldId: 0, otherCrops: otherCropsOf(h.state) };
+    return { realm: h.state.realm, body: settle(home.g, middle(home.spawn)), at: h.now(), worldId: 0, otherCrops: otherCropsOf(h.state), cropPlus: cropPlusOf(bonusesOf(h.state.player)) };
   },
 
   async enterRealm(h: LocalGameAPI, worldId = 0): Promise<RealmView | null> {

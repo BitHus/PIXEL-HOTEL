@@ -169,6 +169,12 @@ export const inputsKept = (inputs: Partial<Record<string, number>>, b: Bonuses |
   }
   return out;
 };
+/** What a batch really used: its inputs without the kept ones (a refund gives back this much). */
+export const inputsSpent = <K extends string>(inputs: Partial<Record<K, number>>, kept: Partial<Record<K, number>> = {}): Partial<Record<K, number>> => {
+  const out: Partial<Record<K, number>> = {};
+  for (const [id, n] of Object.entries(inputs) as [K, number][]) if (n > (kept[id] ?? 0)) out[id] = n - (kept[id] ?? 0);
+  return out;
+};
 /** Green thumb: grow time. */
 export const growMsScaled = (ms: number, b?: Bonuses): number => (b?.growMsPct ? Math.max(10_000, Math.round(effective(ms, 'growMsPct', b))) : ms);
 /** Seed keeper: the chance the seed comes back. */
@@ -183,6 +189,8 @@ export const blockHitCooldownOf = (b?: Bonuses): number => Math.max(100, Math.ro
 export const blockReachOf = (b?: Bonuses): number => effective(BLOCK_REACH, 'blockReachPlus', b);
 /** Quick splice: the extra time a splice adds (SPLICE_BONUS_MS), shorter. */
 export const spliceBonusMsOf = (b?: Bonuses): number => Math.max(0, Math.round(effective(SPLICE_BONUS_MS, 'spliceMsPct', b)));
+/** Big garden on your land: extra crops (realm/plants.ts realmPlantCapProblem). */
+export const cropPlusOf = (b?: Bonuses): number => b?.plantCapPlus ?? 0;
 /** Big garden: plants per room (the bonus is the farm's only). */
 export const plantCapOf = (kind: keyof typeof PLANTS_ROOM_CAP, b?: Bonuses): number => PLANTS_ROOM_CAP[kind] + (kind === 'farm' ? (b?.plantCapPlus ?? 0) : 0);
 /** Bountiful: a harvest of `qty` crops or blocks gets +1 with this percent chance (rng only used with the skill). */

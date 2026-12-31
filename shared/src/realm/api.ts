@@ -30,6 +30,8 @@ export interface RealmView {
   worldId: number;
   /** OWN WORLDS: food crops on the player's other lands (they share one cap), for the planting preview. */
   otherCrops: number;
+  /** BIG GARDEN: the extra crops of the skill, for the planting preview. */
+  cropPlus: number;
 }
 
 /** Chunks whose mesh must be rebuilt (a changed cell on a chunk edge also lists the neighbour). */
