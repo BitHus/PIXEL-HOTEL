@@ -1411,6 +1411,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         break;
       }
       case 'sip':
+        guests.sip(e.guestId);
         break;
       default:
         void store.refresh();

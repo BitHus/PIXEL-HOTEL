@@ -4,6 +4,7 @@
 
 import { FISH_LOOK } from './config/fishShow.ts';
 import { getCatchType } from './fish.ts';
+import type { FishRecord, Player } from './types.ts';
 
 /** Grams per cm^3 by fish id (others use DEFAULT_FACTOR). */
 const FACTORS: Record<string, number> = {
@@ -44,6 +45,17 @@ export function fishWeightG(type: string, cm: number | null | undefined): number
   if (kind !== 'fish') return null;
   const g = (FACTORS[type] ?? DEFAULT_FACTOR) * cm * cm * cm;
   return g < 1000 ? Math.max(1, Math.round(g)) : Math.round(g / 10) * 10;
+}
+
+/** Before SAVE 47 only lengths were recorded. Keep the saved weight and date on ties. */
+export function allFishRecords(player: Partial<Pick<Player, 'biggest' | 'fishRecords'>>): Record<string, FishRecord> {
+  const records = { ...player.fishRecords };
+  for (const [id, cm] of Object.entries(player.biggest ?? {})) {
+    if (!Number.isFinite(cm) || cm <= (records[id]?.cm ?? 0)) continue;
+    const g = fishWeightG(id, cm);
+    if (g !== null) records[id] = { cm, g, at: 0 };
+  }
+  return records;
 }
 
 /** How big a fish of this weight looks, 0..1: the ONE measure for the tank, the wall, the hand and the leap. */

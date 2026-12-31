@@ -38,7 +38,7 @@ export interface InnDoorData {
    * (doorTapAt: no side cells, no front rows, no margin); walking over the stair foot never does.
    */
   stairs?: true;
-  /** TAVERN 22 DEC (planV 3): a door between the bar and the cask corner: a tap counts on the doorway and its own spot only (no side cells, front rows or margin). */
+  /** TAVERN 22 DEC (planV 3): a door between the bar and the cask corner: a tap counts on the doorway and its own spot only (no side cells, front rows or margin). The big cellar stair (planV 4) too: a tap beside its foot is a walk. */
   tight?: true;
 }
 

@@ -7,6 +7,7 @@ import data from '../data/townTalk.json';
 import { getClothing } from './clothing.ts';
 import { cravings, cravingsOpen, weekIndexOf } from './cravings.ts';
 import { ERRANDS, errandKey } from './errands.ts';
+import { allFishRecords } from './fishWeight.ts';
 import { getFurnitureType } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { getMaterialType } from './materials.ts';
@@ -77,17 +78,11 @@ export function townTalkFacts(state: GameState, at: number, open: readonly Stage
   let fish: string | null = null;
   let cm: number | null = null;
   if (open.includes('lake')) {
-    const recs = Object.entries(p.fishRecords ?? {}).sort((a, b) => b[1].g - a[1].g || a[0].localeCompare(b[0]));
+    const recs = Object.entries(allFishRecords(p)).sort((a, b) => b[1].g - a[1].g || a[0].localeCompare(b[0]));
     const best = recs[0];
     if (best) {
       fish = materialName(best[0]);
       cm = Math.round(best[1].cm);
-    } else {
-      const big = Object.entries(p.biggest ?? {}).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
-      if (big) {
-        fish = materialName(big[0]);
-        cm = Math.round(big[1]);
-      }
     }
   }
 

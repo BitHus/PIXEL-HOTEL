@@ -2,7 +2,7 @@
 // never a spread), so nothing private can ride along: no wallet, inventory, bag, hotbar, ledger, tavern state, run, quests, other rooms,
 // account or player ids. Only what is needed to DRAW the room: floor, walls, placed furniture, blocks, plants, the owner's look and display name.
 
-import { BUILD_CELL, cleanDisplayName, createRoom, DISPLAY_NAME_MAX, publicNameAllowed, ROOM_VIEW_VERSION, roomScore, roomSwimmers, showKindOf, stairFacing, viewHanging, viewLevel, viewShown, trophyFishOf, weekIndexOf, weighInTarget, type AvatarLook, type GameState, type Room, type RoomKind, type RoomView, type RoomViewItem, type RoomViewPlant } from '@pixel-hotel/shared';
+import { allFishRecords, BUILD_CELL, cleanDisplayName, createRoom, DISPLAY_NAME_MAX, publicNameAllowed, ROOM_VIEW_VERSION, roomScore, roomSwimmers, showKindOf, stairFacing, viewHanging, viewLevel, viewShown, trophyFishOf, weekIndexOf, weighInTarget, type AvatarLook, type GameState, type Room, type RoomKind, type RoomView, type RoomViewItem, type RoomViewPlant } from '@pixel-hotel/shared';
 
 export { ROOM_VIEW_VERSION, type RoomView, type RoomViewItem, type RoomViewPlant };
 
@@ -95,6 +95,7 @@ export function buildRoomView(state: GameState, roomId: number, savedAt: number)
     plants[k] = plant;
   }
   const swim = swimmers(state, room.id, savedAt);
+  const records = allFishRecords(state.player);
   const items: RoomViewItem[] = [];
   for (const i of state.items) {
     if (items.length >= VIEW_ITEMS_MAX) break;
@@ -106,15 +107,14 @@ export function buildRoomView(state: GameState, roomId: number, savedAt: number)
     if (shown) {
       item.shown = shown.ids;
       const fish = shown.ids[0];
-      const r = fish && showKindOf(i.typeId) === 'fish' ? state.player.fishRecords?.[fish] : undefined;
+      const r = fish && showKindOf(i.typeId) === 'fish' ? records[fish] : undefined;
       if (r && num(r.cm) > 0) item.rec = { cm: num(r.cm), g: Math.max(0, num(r.g)) };
     }
     const kind = showKind(i.typeId);
     if (kind === 'trophy') {
       const id = trophyFishOf(i.typeId)!;
-      const best = state.player.fishRecords?.[id];
-      const cm = Math.max(num(best?.cm), num(state.player.biggest?.[id])); // an old save kept only the length
-      if (cm > 0) item.rec = { cm, g: cm === num(best?.cm) ? Math.max(0, num(best?.g)) : 0 };
+      const best = records[id];
+      if (best && num(best.cm) > 0) item.rec = { cm: num(best.cm), g: Math.max(0, num(best.g)) };
     }
     const fish = kind === 'tank' ? (swim.get(i.uid) ?? []) : undefined;
     if (fish) item.swim = fish.map((f) => ({ id: f.id, cm: num(f.cm) }));

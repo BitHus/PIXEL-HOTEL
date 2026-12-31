@@ -1,0 +1,2 @@
+- 31 Dec (local). Small fixes: big fish from an old save hang on the wall, swim in the tank and count as your heaviest, for visitors too; a tap beside the cellar stair no longer sends you up; the bag opens tall enough after many finds; guests take whole bites and sips and walk round bends properly; honest texts after updating a very old save.
+- 31 Dec (local). A new find in the crypt, the mine or anywhere else shows only its picture and name; what you can make with it stays in the Book.

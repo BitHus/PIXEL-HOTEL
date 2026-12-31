@@ -131,3 +131,11 @@ describe('TK1 the pick', () => {
     expect(ERRANDS.some((e) => e.name.startsWith('Wren'))).toBe(true);
   });
 });
+
+describe('an old save with lengths only', () => {
+  it('talks about the heaviest catch, also when a smaller one came later', () => {
+    const s = seasoned();
+    const f = townTalkFacts({ ...s, player: { ...s.player, biggest: { stripe_pike: 85 } } }, T0, STAGE_IDS);
+    expect([f.catch, f.cm]).toEqual(['stripe pike', 85]);
+  });
+});

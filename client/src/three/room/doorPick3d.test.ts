@@ -48,3 +48,22 @@ describe('picking the cellar stairs', () => {
     expect(pickDoorId(doorsOf(room), aim(at(garden, 0.5, 0.1).setY(0.8), 35))).toBe('tavern_to_garden');
   });
 });
+
+describe('picking the big cellar stair', () => {
+  const room: Room = { ...createRoom(2, 'cellar', 1, 1), planV: 4 };
+  const doors = doorsOf(room);
+  /** From the left or the right of the room, looking across the stair. */
+  const across = (to: THREE.Vector3, side: 1 | -1): THREE.Raycaster => {
+    const from = to.clone().add(new THREE.Vector3(side * 8, 8, 0));
+    return new THREE.Raycaster(from, to.clone().sub(from).normalize());
+  };
+
+  it('its steps are the way up, the floor beside the low foot is not, also with the camera turned', () => {
+    for (const side of [1, -1] as const) {
+      expect(pickDoorId(doors, across(new THREE.Vector3(1.3, 1.4, 3.5), side))).toBe('cellar_to_tavern');
+      expect(pickDoorId(doors, across(new THREE.Vector3(3.2, 0, 6.6), side))).toBeNull();
+    }
+    expect(pickDoorId(doors, aim(new THREE.Vector3(1.3, 1, 4), 45))).toBe('cellar_to_tavern');
+    expect(pickDoorId(doors, aim(new THREE.Vector3(3.2, 0, 6.6), 45))).toBeNull();
+  });
+});

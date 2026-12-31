@@ -37,3 +37,11 @@ describe('bookCardFacts (the detail sheet)', () => {
     expect(bookCardFacts({ seen: { wood: { count: 1, firstSeenAt: 0 } } }, wood).some((f) => f.label === 'First found')).toBe(false);
   });
 });
+
+describe('a fish from an old save', () => {
+  it('shows the longest catch with its own weight, not the weight of a smaller later one', () => {
+    const player = { seen: { stripe_pike: { count: 2, firstSeenAt: 0 } }, biggest: { stripe_pike: 85 }, fishRecords: { stripe_pike: { cm: 50, g: 813, at: 1 } } };
+    const e = bookEntries('fish').find((x) => x.id === 'stripe_pike')!;
+    expect(bookCardFacts(player as unknown as Parameters<typeof bookCardFacts>[0], e).find((f) => f.label === 'Best')?.value).toBe('85 cm, 4 kg');
+  });
+});

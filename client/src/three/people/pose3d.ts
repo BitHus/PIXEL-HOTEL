@@ -554,6 +554,8 @@ const WITH_HELD: ReadonlySet<Gesture> = new Set<Gesture>(['swing', 'hammer', 'ch
 const EMPTY_HANDS: ReadonlySet<Gesture> = new Set<Gesture>(['holdup', 'pour', 'stir']);
 /** Played by the right hand alone. */
 const RIGHT_HANDED: ReadonlySet<Gesture> = new Set<Gesture>(['wave', 'talk', 'drum', 'call', 'eat', 'drink', 'kiss', 'point', 'bow']);
+/** One bite or sip: hand to the mouth and back, then a rest (s). */
+export const EAT_CYCLE_S = 1.61;
 export const usesHeld = (g: Gesture, id?: HoldId): boolean => WITH_HELD.has(g) || EMPTY_HANDS.has(g) || (g === 'drink' && id === 'mug');
 /** The thing in the hand is out of sight during this gesture. */
 export const putsAway = (g: Gesture | null, id?: HoldId): boolean => g !== null && EMPTY_HANDS.has(g) && !(g === 'stir' && id === 'ladle');
@@ -769,8 +771,8 @@ export function poseFor(p: PoseIn): Pose {
     }
     case 'eat':
     case 'drink': {
-      // The right hand comes up to the mouth every ~1.6 s and stays a moment.
-      const k = Math.max(0, Math.sin(t * 3.9 + p.seed));
+      // The right hand comes up to the mouth every EAT_CYCLE_S and stays a moment. From the start of the gesture: one sip is one whole movement.
+      const k = Math.max(0, Math.sin(((p.gt ?? t) / EAT_CYCLE_S) * Math.PI * 2));
       const up = Math.min(1, k * 1.6);
       r.armR.x = -0.45 - up * 0.95;
       r.foreR.x = -0.75 - up * (p.gesture === 'eat' ? 0.15 : 0.4);

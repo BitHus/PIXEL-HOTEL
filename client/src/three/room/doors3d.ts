@@ -55,7 +55,10 @@ export function buildDoors(room: Room): THREE.Group {
     g.userData.doorId = d.id;
     if (shellOn() && room.kind === 'cellar' && room.planV === 4) {
       // The big stair is drawn by the vault itself (shell/bigVault.ts): here only where a tap means "up".
-      const hit = new THREE.Mesh(new THREE.BoxGeometry(2.7, 1.5, 6).translate(-0.15, 0.75, -3), new THREE.MeshBasicMaterial());
+      // It slopes down with the steps: a box caught taps on the floor behind the low foot when the camera is turned.
+      const side = new THREE.Shape([[0, 0], [6, 0], [6, 1.5], [3.7, 1.5], [0, 0.1]].map(([x, y]) => new THREE.Vector2(x, y)));
+      const slope = new THREE.ExtrudeGeometry(side, { depth: 2.7, bevelEnabled: false }).rotateY(Math.PI / 2).translate(-1.5, 0, 0);
+      const hit = new THREE.Mesh(slope, new THREE.MeshBasicMaterial());
       hit.material.visible = false;
       g.userData.onFloor = true; // never hidden with a wall
       g.add(hit);

@@ -2,6 +2,7 @@
 // large over the page: turn it (three/game/fishViewer3d.ts), your biggest on a ruler, the Book's own facts. Not caught yet = its dark shape and
 // one line where to go. A page that is full gets one short moment, keeps its gold frame and lets you see its fish in gold.
 import {
+  allFishRecords,
   bestFish,
   FISH_PAGES,
   fishHint,
@@ -117,7 +118,7 @@ export function createFishBook(h: FishBookHost): FishBook {
     const out: HTMLElement[] = [];
     const best = bestFish(p, e.id);
     if (best) {
-      const g = p.fishRecords?.[e.id]?.g || fishWeightG(e.id, best.cm);
+      const g = allFishRecords(p)[e.id]?.g || fishWeightG(e.id, best.cm);
       const big = el('div', 'fish-best');
       big.append(el('span', 'fish-best-label', 'Your biggest'), el('span', 'fish-best-cm', `${best.cm} / ${e.cm!.max} cm`), el('span', 'fish-best-g', g ? formatWeight(g) : ''));
       const rule = el('div', 'fish-rule');

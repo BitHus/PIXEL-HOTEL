@@ -1,5 +1,5 @@
-// WHAT IS IT FOR (R21-LOOP-3): digs wild finds on the own land and logs every toast; no two texts at once. Local save only.
-//   node e2e/tools/find-use-27dec.mjs <port> <outDir>
+// THE FIRST FIND: digs wild finds on the own land and logs every toast; no two texts at once. Local save only.
+//   node e2e/tools/first-find-31dec.mjs <port> <outDir>
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 
@@ -46,7 +46,7 @@ try {
       await page.evaluate((g) => Promise.race([window.__ph3d.realm.e2e.walkNear(g.x + 1, g.y, g.z + 1), new Promise((ok) => setTimeout(ok, 15000))]), s);
       await wait(1500);
       await page.evaluate((g) => window.__ph3d.realm.e2e.punch(g.x, g.y, g.z), s);
-      await page.waitForFunction(() => /: (for|grows|to show|plant)/.test(document.querySelector('#ui .toast:not([hidden]):not(.fading)')?.innerText ?? ''), null, { timeout: 9000 }).then(() => wait(250)).catch(() => console.log('no line for', JSON.stringify(s)));
+      await page.waitForFunction(() => !!document.querySelector('#ui .toast:not([hidden]):not(.fading) .toast-icon'), null, { timeout: 9000 }).then(() => wait(250)).catch(() => console.log('no line for', JSON.stringify(s)));
       await page.screenshot({ path: `${out}/find-${w}-${i}.png` });
       await wait(6000);
     }
