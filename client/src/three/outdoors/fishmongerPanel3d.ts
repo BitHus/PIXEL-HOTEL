@@ -4,7 +4,7 @@
 // GEAR: merrow scales for fishing clothes and a rod; the Drowned Star, once you have one, on top with its two ways, each asked twice.
 // No rules here: prices, sizes and what is kept back come from shared fishMarket.ts, every sale goes through GameAPI.
 import {
-  baitEffectText, FISH_SIZE_NAMES, fishRows, fishSaleGems, getMaterialType, RANK_COLORS, PALETTE, sellAllLines, SHOP_BAITS, FISH_TRADES, fishTradeProblem, getClothing, getFishTrade, getPiece, keepHearted, takesStar, type FishTrade, type GameState, type Player, type FishLine, type FishRow, type GameAPI, type MaterialId, type ShopBait,
+  sameFishStock, type FishConfirmation, baitEffectText, bulkFishRows, FISH_SIZE_NAMES, fishRows, fishSaleGems, getMaterialType, RANK_COLORS, PALETTE, sellAllLines, SHOP_BAITS, FISH_TRADES, fishTradeProblem, getClothing, getFishTrade, getPiece, keepHearted, takesStar, type FishTrade, type GameState, type Player, type FishLine, type FishRow, type GameAPI, type MaterialId, type ShopBait,
 } from '@pixel-hotel/shared';
 import { confirmBuy, type BuyQuestion } from '../../ui/confirmBuy.ts';
 import { el } from '../../ui/dom.ts';
@@ -35,16 +35,17 @@ type Tab = 'sell' | 'bait' | 'gear';
 const TITLES: Readonly<Record<Tab, string>> = { sell: 'Sell fish', bait: 'Buy bait', gear: 'Fishing gear' };
 /** A pack of bait. */
 const PACK = 10;
+const fishCount = (lines: readonly FishLine[]) => lines.reduce((n, l) => n + l.qty, 0) + ' fish';
 const many = (n: number, one: string, more = `${one}s`): string => (n === 1 ? one : more);
 const sizeWord = (r: Pick<FishRow, 'size'>): string => FISH_SIZE_NAMES[r.size];
 export const rowKey = (r: Pick<FishRow, 'id' | 'size'>): string => `${r.id}:${r.size}`;
 
 /** The question before a sale of `qty` of one row (a kept fish asks in its own words). Pure. */
-export function saleQuestion(r: FishRow, qty: number): BuyQuestion {
+export function saleQuestion(r: FishRow, qty: number): BuyQuestion | null {
+  if (r.why === 'heart') return null;
   const price = qty * r.price;
   const base = { name: `${qty > 1 ? `${qty} × ` : ''}${r.name}`, price, yes: 'Sell' };
   if (qty <= r.qty - r.kept) return { ...base, title: 'Sell this fish?', detail: `${sizeWord(r)}, ${r.price} ${many(r.price, 'gem')} each.`, no: 'Not now' };
-  if (r.why === 'heart') return { ...base, title: 'Sell one you marked?', detail: `${sizeWord(r)}. You put a heart on this fish in your bag.`, no: 'Keep it', risky: true };
   if (r.why === 'rare') return { ...base, title: 'Sell a rare fish?', detail: `${sizeWord(r)}. You do not catch this one often.`, no: 'Keep it', risky: true };
   if (r.why === 'possible') return { ...base, title: 'Sell a possible record?', detail: 'Older catches have no saved size. This could be your best one.', no: 'Keep it', risky: true };
   return { ...base, title: 'Sell your best one?', detail: `${sizeWord(r)}: the size of your record. The Fish Book keeps the record.`, no: 'Keep it', risky: true };
@@ -114,6 +115,8 @@ export function setupFishmongerPanel(h: FishmongerPanelHooks) {
     return box;
   };
 
+  const hearts = () => parseMeta(prefixedStorage(browserStorage()).get(META_KEY));
+
   async function load(): Promise<void> {
     const [inv, p] = await Promise.all([api.getInventory(), api.getPlayer()]);
     bag = inv.materials;
@@ -121,7 +124,7 @@ export function setupFishmongerPanel(h: FishmongerPanelHooks) {
     who = { ...p, materials: bag as Player['materials'] };
     refreshBagBait(bag);
     // The hearts are the bag's own marks on this device; read again each time, they can change while the counter is closed.
-    const marks = parseMeta(prefixedStorage(browserStorage()).get(META_KEY));
+    const marks = hearts();
     rows = keepHearted(fishRows({ ...p, materials: bag }), (id) => isFavourite(marks, id));
     if (picked) {
       const r = rows.find((x) => rowKey(x) === picked!.key);
@@ -141,9 +144,28 @@ export function setupFishmongerPanel(h: FishmongerPanelHooks) {
     }
   }
 
-  async function sell(lines: readonly FishLine[], q: BuyQuestion, kept: boolean): Promise<void> {
-    if (!(await confirmBuy(ui, q))) return;
-    const r = await api.sellFish(lines, kept);
+  async function sell(r: FishRow, qty: number): Promise<void> {
+    const stock = rows;
+    const q = saleQuestion(r, qty);
+    if (!q || !(await confirmBuy(ui, { ...q, image: materialIconUrl(r.id as MaterialId, r.rank) }))) return;
+    const lines = [{ id: r.id, size: r.size, qty }];
+    const changed = await pay(lines, { stock, checked: qty > r.qty - r.kept ? lines : [] });
+    if (changed && panels.open === 'fishmonger' && tab === 'sell') {
+      const current = rows.find(row => rowKey(row) === rowKey(r));
+      if (current && current.qty >= qty) await sell(current, qty);
+    }
+  }
+
+  /** True when the offer changed and needs a fresh question. */
+  async function pay(lines: readonly FishLine[], confirmation: FishConfirmation): Promise<boolean> {
+    // A heart may have changed on this device while the question was open.
+    const marks = hearts();
+    if (confirmation.stock.some(r => isFavourite(marks, r.id) !== (r.why === 'heart'))) {
+      said = 'Favourites changed. Nothing sold.';
+      await load();
+      return true;
+    }
+    const r = await api.sellFish(lines, confirmation);
     if (!r) said = 'That did not work. Try again.';
     else {
       const n = lines.reduce((a, l) => a + l.qty, 0);
@@ -153,6 +175,12 @@ export function setupFishmongerPanel(h: FishmongerPanelHooks) {
       h.changed();
     }
     await load();
+    if (!r && !sameFishStock(confirmation.stock, rows)) {
+      said = 'Your fish changed. Nothing sold. Check again.';
+      draw();
+      return true;
+    }
+    return false;
   }
 
   function sellRow(r: FishRow, on: boolean): HTMLElement {
@@ -160,9 +188,10 @@ export function setupFishmongerPanel(h: FishmongerPanelHooks) {
     box.dataset.fish = rowKey(r);
     const head = el('button', 'fm-head');
     head.type = 'button';
+    head.disabled = r.why === 'heart';
     head.setAttribute('aria-expanded', String(on));
     const words = el('span', 'fm-words');
-    const note = r.why === 'record' ? 'Record, 1 kept' : r.why === 'possible' ? 'Possible record, 1 kept' : r.why === 'rare' ? 'Rare, kept back' : r.why === 'heart' ? '♥ Kept' : '';
+    const note = r.why === 'record' ? 'Record, 1 kept' : r.why === 'possible' ? 'Possible record, 1 kept' : r.why === 'rare' ? r.rank.replace('_', ' ') + ', kept back' : r.why === 'heart' ? '♥ Kept' : '';
     words.append(rarityNameEl(r.name, r.rank), el('span', 'fm-sub', `${sizeWord(r)}${note ? ` · ${note}` : ''}`));
     head.append(picture(r.id, r.rank), words, el('span', 'fm-count', `×${r.qty}`), priceTag(r.price, undefined, 'gems', 'payGem'));
     head.addEventListener('click', () => {
@@ -170,7 +199,7 @@ export function setupFishmongerPanel(h: FishmongerPanelHooks) {
       draw();
     });
     box.append(head);
-    if (!on) return box;
+    if (!on || head.disabled) return box;
     const qty = Math.max(1, Math.min(r.qty, picked!.qty));
     const set = (n: number): void => {
       picked = { key: rowKey(r), qty: Math.max(1, Math.min(r.qty, n)) };
@@ -188,7 +217,7 @@ export function setupFishmongerPanel(h: FishmongerPanelHooks) {
       all.disabled = qty >= r.qty;
       acts.append(less, el('span', 'fm-qty', String(qty)), more, all);
     }
-    acts.append(priced('Sell', qty * r.price, 'primary fm-sell', () => void once(() => sell([{ id: r.id, size: r.size, qty }], { ...saleQuestion(r, qty), image: materialIconUrl(r.id as MaterialId, r.rank) }, qty > r.qty - r.kept))));
+    acts.append(priced('Sell', qty * r.price, 'primary fm-sell', () => void once(() => sell(r, qty))));
     box.append(acts);
     return box;
   }
@@ -199,13 +228,50 @@ export function setupFishmongerPanel(h: FishmongerPanelHooks) {
   }
 
   function sellAll(): void {
-    const lines = sellAllLines(rows);
-    const n = lines.reduce((a, l) => a + l.qty, 0);
-    void once(() => sell(lines, {
-      title: 'Sell all these fish?', name: `${n} fish`, price: fishSaleGems(lines), yes: 'Sell', no: 'Not now',
-      detail: stayText(rows),
-      image: materialIconUrl(lines[0]!.id as MaterialId),
-    }, false));
+    void once(() => confirmAll(false));
+  }
+
+  async function confirmAll(changed: boolean): Promise<void> {
+    const stock = rows;
+    const offer = bulkFishRows(stock);
+    const options = el('div', 'fm-options');
+    const checked = new Set<FishRow>();
+    const selected = () => sellAllLines(offer, r => checked.has(r));
+    for (const r of offer) {
+      if (!r.kept) continue;
+      const label = el('label');
+      const tick = el('input');
+      tick.type = 'checkbox';
+      tick.disabled = r.why === 'heart';
+      tick.addEventListener('change', () => {
+        if (tick.checked) checked.add(r);
+        else checked.delete(r);
+      });
+      const reason = tick.disabled ? '♥ Always kept' : r.why === 'rare' ? r.rank.replace('_', ' ') :
+        r.why === 'record' ? 'Record' : r.why === 'possible' ? 'Possible record' : 'Aquarium';
+      const words = el('span', 'fm-words', r.kept + ' × ' + r.name);
+      words.append(el('span', 'fm-sub', sizeWord(r) + ' · ' + reason));
+      label.append(tick, words);
+      options.append(label);
+    }
+    const ok = await confirmBuy(ui, {
+      title: changed ? 'Fish changed. Sell these fish?' : 'Sell these fish?', name: '', price: 0, yes: 'Sell', no: 'Not now',
+      detail: offer.some(r => r.kept && r.why !== 'heart') ? 'Tick any extras to sell them too.' : stayText(offer),
+      extra: options,
+      selection(update) {
+        const refresh = () => {
+          const lines = selected();
+          update(fishCount(lines), fishSaleGems(lines), lines.length > 0);
+        };
+        options.addEventListener('change', refresh);
+        refresh();
+      },
+    });
+    if (!ok) return;
+    const changedStock = await pay(selected(), { stock, checked: [...checked], bulk: true });
+    if (changedStock && panels.open === 'fishmonger' && tab === 'sell' && rows.some(r => r.why !== 'heart')) {
+      await confirmAll(true);
+    }
   }
 
   const useBait = (b: ShopBait): void => {
@@ -345,8 +411,8 @@ export function setupFishmongerPanel(h: FishmongerPanelHooks) {
     const line = el('p', 'fm-said', said);
     line.setAttribute('role', 'status');
     shell.body.replaceChildren(...(said ? [line] : []), ...(tab === 'sell' ? sellTab() : tab === 'bait' ? baitTab() : gearTab()));
-    const lines = tab === 'sell' ? sellAllLines(rows) : [];
-    shell.strip.replaceChildren(...(lines.length > 0 ? [priced('Sell all', fishSaleGems(lines), 'primary fm-all', sellAll)] : []));
+    const lines = sellAllLines(bulkFishRows(rows));
+    shell.strip.replaceChildren(...(tab === 'sell' && rows.some(r => r.why !== 'heart') ? [priced('Sell all · ' + fishCount(lines), fishSaleGems(lines), 'primary fm-all', sellAll)] : []));
   }
 
   panels.add('fishmonger', shell.el, () => {

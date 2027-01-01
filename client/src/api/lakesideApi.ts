@@ -20,7 +20,7 @@ import {
   fishBonusesOf,
   makeFishTrade,
   sellFish,
-  type FishLine,
+  type FishConfirmation, type FishLine,
   FISH_DEPTH_ENABLED,
   castPool,
   castWaterAt,
@@ -135,8 +135,8 @@ export const lakesideApi = {
     return structuredClone(h.fish);
   },
 
-  async sellFish(h: LocalGameAPI, lines: readonly FishLine[], kept = false): Promise<{ gems: number } | null> {
-    const r = sellFish(h.state, lines, h.now(), kept);
+  async sellFish(h: LocalGameAPI, lines: readonly FishLine[], confirmation?: FishConfirmation): Promise<{ gems: number } | null> {
+    const r = sellFish(h.state, lines, h.now(), confirmation);
     if (!r) return null;
     h.commit(r.state);
     return { gems: r.gems };

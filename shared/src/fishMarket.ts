@@ -200,13 +200,46 @@ export const fishSaleGems = (lines: readonly FishLine[]): number => lines.reduce
 /** The rows with the player's own hearts (Kept in the bag, a mark of this device): all of those are kept back, whatever their rank or size. */
 export const keepHearted = (rows: readonly FishRow[], hearted: (id: string) => boolean): FishRow[] => rows.map((r) => (hearted(r.id) ? { ...r, kept: r.qty, why: 'heart' } : r));
 
-/** 'Sell all': every fish that is not kept back. */
-export const sellAllLines = (rows: readonly FishRow[]): FishLine[] => rows.filter((r) => r.qty > r.kept).map((r) => ({ id: r.id, size: r.size, qty: r.qty - r.kept }));
+/** The bag stores size classes, not individual lengths. Set aside the entire display-size pile for review. */
+export const bulkFishRows = (rows: readonly FishRow[]): FishRow[] =>
+  rows.map(r => r.size === 'large' || r.size === 'huge' ? { ...r, kept: r.qty } : r);
 
-/** Sells fish for gems through the ledger. Null = nothing sold: a bad line, more than the bag holds, or a kept fish without `kept`. */
-export function sellFish(state: GameState, lines: readonly FishLine[], at: number, kept = false): { state: GameState; gems: number } | null {
+/** Only explicitly checked piles may include their reserve. A heart always wins. */
+export function sellAllLines(rows: readonly FishRow[], include?: (row: FishRow) => boolean): FishLine[] {
+  const lines: FishLine[] = [];
+  for (const r of rows) {
+    if (r.why === 'heart') continue;
+    const qty = include?.(r) ? r.qty : r.qty - r.kept;
+    if (qty > 0) lines.push({ id: r.id, size: r.size, qty });
+  }
+  return lines;
+}
+
+export interface FishConfirmation {
+  stock: readonly FishRow[];
+  checked: readonly FishLine[];
+  bulk?: boolean;
+}
+
+/** Compare every pile, including those omitted from the sale. */
+export function sameFishStock(shown: readonly FishRow[], current: readonly FishRow[]): boolean {
+  return shown.length === current.length && shown.every((r, i) => {
+    const now = current[i]!;
+    return r.id === now.id && r.size === now.size && r.qty === now.qty &&
+      r.kept === now.kept && r.why === now.why && r.price === now.price;
+  });
+}
+
+/** Recheck the offer against the ledger state before taking any fish. */
+export function sellFish(state: GameState, lines: readonly FishLine[], at: number, confirmation?: FishConfirmation): { state: GameState; gems: number } | null {
   if (lines.length === 0) return null;
-  const rows = fishRows(state.player);
+  let rows = fishRows(state.player);
+  if (confirmation) {
+    const hearts = new Set(confirmation.stock.filter(r => r.why === 'heart').map(r => r.id));
+    rows = keepHearted(rows, id => hearts.has(id));
+    if (!sameFishStock(confirmation.stock, rows)) return null;
+    if (confirmation.bulk) rows = bulkFishRows(rows);
+  }
   const wanted = new Map<string, number>();
   for (const l of lines) {
     if (!Number.isInteger(l.qty) || l.qty < 1) return null;
@@ -217,7 +250,9 @@ export function sellFish(state: GameState, lines: readonly FishLine[], at: numbe
   let gems = 0;
   for (const [key, qty] of wanted) {
     const row = rows.find((r) => `${r.id}:${r.size}` === key);
-    if (!row || qty > row.qty - (kept ? 0 : row.kept)) return null;
+    if (!row || row.why === 'heart' || qty > row.qty) return null;
+    if (qty > row.qty - row.kept && !confirmation?.checked.some(l =>
+      l.id === row.id && l.size === row.size && l.qty === qty)) return null;
     gems += qty * row.price;
     const before = { materials: { [row.id]: (state.player.materials[row.id as MaterialId] ?? 0) + (out[row.id] ?? 0) }, ...(fishSizes ? { fishSizes } : {}) } as Sized;
     const s = fishStock(before, row.id);

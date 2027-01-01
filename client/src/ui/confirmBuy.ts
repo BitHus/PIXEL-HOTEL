@@ -34,6 +34,8 @@ export interface BuyQuestion {
   risky?: boolean;
   /** More to show under the thing (the dungeon's lunch box picker, step 9b). */
   extra?: HTMLElement;
+  /** A selection in extra can change the total and leave nothing to confirm. */
+  selection?: (update: (name: string, price: number, enabled: boolean) => void) => void;
   /** What the player has in the price's currency (gems by default): a higher price shows in red and cannot be bought. */
   gold?: number;
   /** What the price is paid in (ECON-1: default gems, the everyday money; 'gold' = the rare trade money). */
@@ -88,7 +90,7 @@ export function confirmBuy(parent: HTMLElement, q: BuyQuestion): Promise<boolean
       if (e.key === 'Escape') return finish(false);
       // A name typed in the question itself: Enter is its yes.
       const at = e.target as HTMLElement | null;
-      if (!e.repeat && at?.tagName === 'INPUT' && box.contains(at)) return void (yes.disabled || yes.click());
+      if (!e.repeat && at?.tagName === 'INPUT' && !q.selection && box.contains(at)) return void (yes.disabled || yes.click());
       if (!e.repeat && e.target instanceof HTMLButtonElement && box.contains(e.target)) e.target.click();
     };
 
@@ -153,6 +155,11 @@ export function confirmBuy(parent: HTMLElement, q: BuyQuestion): Promise<boolean
     const yes = textButton(q.price === null ? (q.yes ?? 'Buy') : `${q.yes ?? 'Buy'} for ${q.price}`, () => finish(answer));
     yes.classList.add('confirm-yes', q.risky ? 'quiet' : 'primary');
     yes.disabled = short(q.price);
+    q.selection?.((name, price, enabled) => {
+      info.replaceChildren(el('div', 'catalog-name', name), el('div', 'catalog-sub', q.detail), priceFor(price));
+      yes.textContent = `${q.yes ?? 'Buy'} for ${price}`;
+      yes.disabled = !enabled || short(price);
+    });
     const no = textButton(q.no ?? 'Cancel', () => finish(false));
     no.classList.add(q.risky ? 'primary' : 'quiet');
     const buttons = el('div', 'confirm-buttons');

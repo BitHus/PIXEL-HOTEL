@@ -9,9 +9,9 @@ describe('the questions of the fishmonger', () => {
     for (const q of qs) expect(q.otherPrice).toMatch(/Drowned Star.*6 merrow scales/);
     expect(qs[1]!.detail).toMatch(/6 merrow scales/);
   });
-  it('a fish with a heart asks in its own words', () => {
+  it('never offers a hearted fish for individual sale either', () => {
     const [row] = keepHearted(fishRows({ materials: { mudfin: 2 }, biggest: {}, fishRecords: {} } as never), () => true);
-    expect(saleQuestion(row!, 1)).toMatchObject({ title: 'Sell one you marked?', risky: true, no: 'Keep it' });
+    expect(saleQuestion(row!, 1)).toBeNull();
   });
   it('warns about an old catch without claiming to know its size', () => {
     const rows = fishRows({ materials: { mudfin: 2 }, biggest: { mudfin: 18 }, fishRecords: {} });
