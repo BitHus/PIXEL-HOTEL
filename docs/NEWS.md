@@ -1,3 +1,4 @@
+- Your land: Punch takes a ripe crop in reach before it digs the ground.
 - 1 Jan (local). Fishing listens better: a double tap no longer pulls the line up, a tap during cooldown never spends bait later, the left thumb can reel too, 'Hold rod' casts at once, 'Let go!' comes before the line breaks, and your last bait is told.
 - 1 Jan (local). Only houses blocking your doll fade on the square. On portrait phones you get a closer look at the fair stalls and more room around your doll in the castle hall and tavern.
 - 1 Jan (local). Park trees fade when they come between you and the camera.
