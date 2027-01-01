@@ -8,6 +8,7 @@
 // - jar (29 Dec): the insect itself, the mine's own model (mine/bugModels.ts);
 // - plinth (RB4): the jewel = a small cube in the block's OWN look (blocks3d lookMaterials, the gem cut), floating and turning slowly.
 import * as THREE from 'three';
+import { boardFont } from '../tavern/boardFont.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FISH_TYPES, getFurnitureType, isBugId, isMaterialId, showKindOf, type FurnitureItem, type GameAPI, type PlaqueView } from '@pixel-hotel/shared';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
@@ -65,9 +66,10 @@ function plateText(line: string): THREE.Mesh {
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   let size = 36;
-  g.font = `${size}px 'Pixelify Sans', monospace`;
-  while (size > 14 && g.measureText(line).width > 240) g.font = `${(size -= 2)}px 'Pixelify Sans', monospace`;
-  g.fillText(line, 128, 30);
+  const family = boardFont();
+  g.font = `${size}px ${family}`;
+  while (size > 14 && g.measureText(line).width > 240) g.font = `${(size -= 2)}px ${family}`;
+  g.fillText(line, 128, 30, 240);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(PLAQUE_TEXT_SPOT.w, PLAQUE_TEXT_SPOT.h), new THREE.MeshBasicMaterial({ map: t, transparent: true }));

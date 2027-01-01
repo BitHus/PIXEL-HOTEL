@@ -927,8 +927,10 @@
   padding: 4px 8px;
   background: rgba(24, 20, 37, 0.8);
   color: var(--cream);
-  font: 14px/1.2 monospace;
-  white-space: pre;
+  font: var(--fs-sm)/1.35 var(--font);
+  white-space: pre-wrap;
+  max-width: calc(100vw - 2 * var(--edge) - 16px);
+  overflow-wrap: anywhere;
 }
 
 .debug-bar {

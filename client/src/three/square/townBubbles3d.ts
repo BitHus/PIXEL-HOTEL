@@ -2,6 +2,7 @@
 // ONE draw call with its own canvas texture redrawn when it is reused. A bubble follows its figure and stays for the reading pace of its text
 // (shared readingMs). The oldest bubble is reused when the pool is full. No rules here (who says what is shared townLife.ts).
 import * as THREE from 'three';
+import { boardFont } from '../tavern/boardFont.ts';
 import { readingMs, SQUARE_BUBBLE_TEXT_PX_MIN, TOWN_BUBBLES_MAX } from '@pixel-hotel/shared';
 import { setBubblesUp } from '../people/bubbleUp.ts';
 import { LINE_HUSH_MAX_MS } from '../tavern/lineTurn.ts';
@@ -168,10 +169,10 @@ function draw(b: Bubble, text: string, tail = 0.5): { w: number; h: number } {
     g.fillRect(S, 2 * S, w - 2 * S, bh - 4 * S);
     g.fillRect(tx - 2 * S, bh - 2 * S, 4 * S, TAIL - S);
     g.fillStyle = '#3e2731';
-    g.font = `${10 * S}px 'Pixelify Sans', monospace`;
+    g.font = `${10 * S}px ${boardFont()}`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    lines.forEach((l, i) => g.fillText(l, w / 2, PAD + LINE_H * i + LINE_H / 2));
+    lines.forEach((l, i) => g.fillText(l, w / 2, PAD + LINE_H * i + LINE_H / 2, w - 2 * PAD));
   }
   b.tex.dispose();
   b.tex = new THREE.CanvasTexture(b.canvas);
