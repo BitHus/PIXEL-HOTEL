@@ -1,5 +1,15 @@
 # Vangsten op 1 januari
 
+## Ogen en vorm, lokale hercontrole
+
+De huid werd op de kop teruggevouwen tot over de geschilderde iris. Daardoor kon dezelfde pupil nogmaals op het voorhoofd verschijnen. De geladen vis krijgt geen extra losse ogen. De tijdelijke vis en de kleine sprong hebben een eigen paar ogen en geen huidfoto.
+
+`eyes.json` geeft per bron de plaats van de iris op een raster van 500 bij 200 en de straal in horizontale eenheden. `round.mjs` houdt de vouwranden buiten de iris, ook op de vereenvoudigde modellen in de kraam. De grondel heeft in de brontekening een stukje van het verre oog boven de snuit. De zwaardvis had al een dubbele projectie voor het ronder maken. De grotvis kreeg twee bleke ogen en de zonnebril van Big tipper laat de ogen zien.
+
+De vergelijking met c59579391 is minder groot dan de kleurverschillen doen vermoeden. Van opzij veranderden alleen Stripe pike, Glass sturgeon, Lodestone gar, Squire swordfish, Dune goby, Moss catfish en Stormwhisker van vorm. Bij de overige 35 veranderde alleen de diepte. Bij Bumble angelfish, Bootfish, Big tipper en Cask carp verschoof zelfs het verst verplaatste punt hooguit 0,75% van de lichaamslengte. De oogcorrectie zelf verplaatst geen punten.
+
+Het blad `Beelden/vissen-ogen-01jan.png` vergelijkt het oorspronkelijke model met de nieuwe versie. De vijf koppen daarnaast tonen dezelfde nieuwe vis. Bij recht bovenaanzicht kan de kop de ogen aan weerszijden afdekken.
+
 Bronnen op c59579391 zijn `shared/data/fish.json`, de modellen in `client/src/assets/models/fish` en de aanroepen in `client/src/three`. Er zijn 42 vissen en 10 voorwerpen. Er staat geen platvis in de vangstlijst.
 
 ## Waar de vis verschijnt
@@ -40,7 +50,7 @@ Gemeten per driehoek met de verhouding tussen de grootste en kleinste singuliere
 | copper_trout | 29 | 26 | 31 | 0 |
 | dragonfin | 34 | 12 | 35 | 0 |
 | drizzle_darter | 19 | 28 | 21 | 0 |
-| dune_goby | 38 | 14 | 42 | 0 |
+| dune_goby | 38 | 14 | 42 | 1 |
 | ember_shiner | 35 | 10 | 35 | 0 |
 | fernback_trout | 26 | 25 | 28 | 0 |
 | flint_bass | 34 | 24 | 37 | 0 |

@@ -41,7 +41,7 @@ const BUILDS: Readonly<Record<string, Build>> = {
   // eel
   moonscale_eel: { body: 'eel', marks: 'spots', deep: 1.12, fins: 1.35, fin: C.cyan, eye: C.butter },
   pond_loach: { body: 'eel', deep: 1.25, long: 2.5, marks: 'band', whiskers: 1 },
-  grotto_blindfish: { body: 'eel', deep: 1.4, long: 2.3, blind: true, whiskers: 1 },
+  grotto_blindfish: { body: 'eel', deep: 1.4, long: 2.3, eye: C.silver, whiskers: 1 },
   // puffer
   glowgill: { body: 'puffer', marks: 'glow', fins: 1.15 },
   dune_goby: { body: 'puffer', deep: 0.86, long: 1.65, fins: 0.8, fin: C.oak },

@@ -6,6 +6,38 @@ import fs from 'node:fs';
 import sharp from 'sharp';
 import { Vector3 } from 'three';
 
+import eyes from './eyes.json' with {type:'json'};
+
+// The atlas landmarks are (x,y) on a 500 by 200 reference grid and outer
+// iris radius in horizontal units. Keep all seams and folds outside this disc.
+// An extra sheet of UVs can enter it only across a boundary or fold edge.
+function protectEye(id, width, height, corners, indices) {
+  const [u,v,r] = eyes[id.replace('small/','')];
+  const x=u*width/500,y=v*height/200,radius=(r+1)*width/500;
+  const edges=new Map();
+  for(let i=0;i<indices.length;i+=3) for(let j=0;j<3;j++){
+    const a=indices[i+j],b=indices[i+(j+1)%3],c=indices[i+(j+2)%3];
+    const A=corners[a],B=corners[b],C=corners[c];
+    if(Math.hypot(A.u-x,A.v-y)>radius+width*.22) continue;
+    const key=Math.min(a,b)*corners.length+Math.max(a,b);
+    if(!edges.has(key)) edges.set(key,{A,B,others:[]});
+    edges.get(key).others.push(C);
+  }
+  return ()=>{
+    for(const {A,B,others} of edges.values()){
+      const dx=B.x-A.x,dy=B.y-A.y;
+      const side=C=>dx*(C.y-A.y)-dy*(C.x-A.x);
+      if(others.length===2 && side(others[0])*side(others[1])<0) continue;
+      const t=clamp(((x-A.x)*dx+(y-A.y)*dy)/(dx*dx+dy*dy||1));
+      const sx=A.x+t*dx-x,sy=A.y+t*dy-y,d=Math.hypot(sx,sy);
+      if(d>=radius||!d) continue;
+      const gain=(radius/d-1)/((1-t)**2+t*t);
+      A.x+=sx*gain*(1-t); A.y+=sy*gain*(1-t);
+      B.x+=sx*gain*t; B.y+=sy*gain*t;
+    }
+  };
+}
+
 const folder = 'client/src/assets/models/';
 const source = process.argv[2];
 const clamp = (x, a=0, b=1) => Math.min(b, Math.max(a,x));
@@ -42,7 +74,7 @@ function sculpt(id, p) {
 // Fit each triangle's true edge lengths to the skin. A local rigid rotation
 // followed by averaging at shared corners lets UVs travel over the back and
 // under the chin. Anchor highly visible features (eyes, scales) on the flanks.
-function unwrap(points, uv, indices, width, height, density) {
+function unwrap(id,points, uv, indices, width, height, density) {
   const groups = new Map();
   const corners = points.map(({x,y,z},i)=>{
     const u=uv[2*i]*width, v=uv[2*i+1]*height;
@@ -63,6 +95,11 @@ function unwrap(points, uv, indices, width, height, density) {
     const lock=.018+.32*(Math.abs(cross.z)/area)**6;
     faces.push({A,B,C,dx,ex,ey,weight,lock});
   }
+  const guard=protectEye(id,width,height,corners,indices);
+  const [u,v,r]=eyes[id.replace('small/','')];
+  // The original swordfish already has a second pupil on the forehead.
+  // Relax that fold away before fixing the eye in place.
+  const legacyFold=id==='squire_swordfish';
   for(let step=0;step<55;step++){
     for(const o of groups.values()) o.s=o.t=o.w=0;
     for(const {A,B,C,dx,ex,ey,weight,lock} of faces){
@@ -78,11 +115,15 @@ function unwrap(points, uv, indices, width, height, density) {
       };
       add(A,u,v); add(B,u+dx*cos,v+dx*sin); add(C,u+ex*cos-ey*sin,v+ex*sin+ey*cos);
     }
-    for(const o of groups.values()) if(o.w){o.x=o.s/o.w;o.y=o.t/o.w;}
+    for(const o of groups.values()) if(o.w){
+      const lock=legacyFold?0:.65*bell(Math.hypot(o.u-u*width/500,o.v-v*height/200)/(r*1.6));
+      o.x=(1-lock)*o.s/o.w+lock*o.u;o.y=(1-lock)*o.t/o.w+lock*o.v;
+    }
+    if(!legacyFold)guard();
   }
   // Relax the remaining pinches (usually at a fin root). Project the
   // worst triangles onto a bounded ratio of the two principal stretches.
-  for(let step=0;step<40;step++){
+  for(let step=0;step<70;step++){
     for(const {A,B,C,dx,ex,ey} of faces){
       const u=B.x-A.x,v=B.y-A.y,s=C.x-A.x,t=C.y-A.y;
       const b=dx*dx,c=ex*ex+ey*ey,d=dx*ex;
@@ -96,9 +137,13 @@ function unwrap(points, uv, indices, width, height, density) {
       B.x-=gain*bx; B.y-=gain*by;
       C.x-=gain*cx; C.y-=gain*cy;
     }
+    guard();
     for(const o of groups.values()){
       o.x=clamp(o.x,.003*width,.997*width);
-      o.y=clamp(o.y,.003*height,.997*height);
+      // The goby painting shows a sliver of the far eye beyond its brow.
+      // Keep that part of the background off the bridge of the nose.
+      const brow=id==='dune_goby' ? .355*ramp((o.x/width-.81)/.052) : 0;
+      o.y=clamp(o.y,Math.max(.003,brow)*height,.997*height);
     }
   }
   corners.forEach((o,i)=>{
@@ -137,8 +182,8 @@ for(const id of [...ids,'small/silver_dace']){
     pts.push(sculpt(id,v));
     v.toArray(p,k);
   }
-  if(stallIds.includes(id)) skins.set(id,{from:uv.slice(),to:uv});
-  unwrap(pts,uv,ix,width,height,width*.90);
+  if(stallIds.includes(id)) skins.set(id,{from:uv.slice(),to:uv,width,height});
+  unwrap(id,pts,uv,ix,width,height,width*.90);
   const bounds=json.accessors[0];
   for(let j=0;j<3;j++){
     const values=pts.map(v=>v.getComponent(j));
@@ -146,9 +191,29 @@ for(const id of [...ids,'small/silver_dace']){
   }
   // Update accessor bounds without changing binary offsets inside the chunk.
   json.asset.extras={skin:'round'};
+  // The original cave fish has blank skin and the sunglasses have opaque
+  // lenses. Give each a small pupil in the shared flank texture.
+  let binary=file.subarray(20+file.readUInt32LE(12));
+  if(id==='grotto_blindfish'||id==='big_tipper'){
+    const [u,v]=eyes[id], cx=u*width/500, cy=v*height/200;
+    const cave=id==='grotto_blindfish', radius=cave?10:12;
+    const iris=Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
+      <g transform="translate(${cx} ${cy})">
+        <circle r="${radius}" fill="${cave?'#597890':'#c69746'}"/>
+        <circle r="${radius*.78}" fill="${cave?'#b9dbe5':'#ffd78a'}"/>
+        <circle r="${radius*.56}" fill="#192735"/>
+        <circle cx="2" cy="-2" r="2" fill="white"/>
+      </g></svg>`);
+    const texture=await sharp(image).composite([{input:iris}]).webp({quality:88}).toBuffer();
+    const view=json.bufferViews[json.images[0].bufferView];
+    view.byteLength=texture.length;
+    json.buffers[0].byteLength=view.byteOffset+texture.length;
+    binary=Buffer.concat([binary.subarray(0,8+view.byteOffset),texture,Buffer.alloc((-texture.length)&3)]);
+    binary.writeUInt32LE(binary.length-8,0);
+  }
   const h=Buffer.from(JSON.stringify(json)), header=Buffer.alloc((h.length+3)&~3,32);
   h.copy(header);
-  const out=Buffer.concat([file.subarray(0,20),header,file.subarray(20+file.readUInt32LE(12))]);
+  const out=Buffer.concat([file.subarray(0,20),header,binary]);
   out.writeUInt32LE(out.length,8);out.writeUInt32LE(header.length,12);
   fs.writeFileSync(folder+'fish/'+id+'.glb',out);
 }
@@ -171,6 +236,56 @@ for (const view of [2,7]) {
     }
     uv[i]=Math.round((4+col+clamp(u+du/sum,.008,.992))*65535/8);
     uv[i+1]=Math.round((6+row+clamp(v+dv/sum,.016,.984))*65535/8);
+  }
+  // Decimation can move a fold right through the pupil. Find the nearest
+  // patch covered once in each winding before growing the protected disc.
+  const index=stall.array(view+1,Uint16Array);
+  for(const [tile,id] of stallIds.entries()){
+    const ox=4+tile%4,oy=6+Math.floor(tile/4);
+    const {width,height}=skins.get(id);
+    const corners=Array.from({length:uv.length/2},(_,i)=>{
+      const x=(uv[2*i]*8/65535-ox)*width,y=(uv[2*i+1]*8/65535-oy)*height;
+      return {x,y,u:x,v:y};
+    });
+    let group=[];
+    function fit(){
+      if(!group.length)return;
+      const [u,v]=eyes[id],x=u*width/500,y=v*height/200;
+      const hits=(px,py)=>{
+        let left=0,right=0;
+        for(let i=0;i<group.length;i+=3){
+          const a=corners[group[i]],b=corners[group[i+1]],c=corners[group[i+2]];
+          const side=(p,q)=>(q.x-p.x)*(py-p.y)-(q.y-p.y)*(px-p.x);
+          const s=side(a,b),t=side(b,c),w=side(c,a);
+          if(Math.min(s,t,w)>0)left++;
+          if(Math.max(s,t,w)<0)right++;
+        }
+        return left===1&&right===1;
+      };
+      let dx=0,dy=0;
+      search: for(let r=0;r<=60;r+=2)for(let k=0;k<32;k++){
+        dx=r*Math.cos(k*Math.PI/16);dy=r*Math.sin(k*Math.PI/16);
+        if(hits(x+dx,y+dy))break search;
+      }
+      const verts=new Set(group);
+      for(const i of verts){
+        const p=corners[i],weight=bell(Math.hypot(p.x-x,p.y-y)/95);
+        p.x-=dx*weight;p.y-=dy*weight;
+      }
+      const guard=protectEye(id,width,height,corners,group);
+      for(let k=0;k<24;k++)guard();
+      for(const i of verts){
+        uv[2*i]=Math.round((ox+clamp(corners[i].x/width,.008,.992))*65535/8);
+        uv[2*i+1]=Math.round((oy+clamp(corners[i].y/height,.016,.984))*65535/8);
+      }
+      group=[];
+    }
+    for(let i=0;i<index.length;i+=3){
+      const a=corners[index[i]];
+      if(a.x>0&&a.x<width&&a.y>0&&a.y<height)group.push(index[i],index[i+1],index[i+2]);
+      else fit();
+    }
+    fit();
   }
 }
 fs.writeFileSync(folder+'fish-stall.glb',stall.file);
