@@ -1,0 +1,1 @@
+- 1 Jan (local). Shorter hints for pouring, shops and trips to the park, crypt and mine.

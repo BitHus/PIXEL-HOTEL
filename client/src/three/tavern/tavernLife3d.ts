@@ -1313,7 +1313,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
           break;
         }
         // CR7 (cold reader 8 Dec): a guest who leaves unserved says so (always while the tavern is new, then once a session).
-        if (!unhappySaid || store.view.renown.renown < ORDERS_LEARN_RENOWN) toast('A guest left unserved. Tap order cards sooner.');
+        if (!unhappySaid || store.view.renown.renown < ORDERS_LEARN_RENOWN) toast('A guest left unserved. Tap an order card, then hold to pour.');
         unhappySaid = true;
         break;
       }
