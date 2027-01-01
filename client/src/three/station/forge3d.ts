@@ -1,5 +1,5 @@
 // THE FORGE as SLOT + BAG (27 Dec, owner 26 Dec: "at a station the bag slides up, you tap an item and it goes in"): at the smith on the castle
-// square a tap on ore puts three in the fire and the bar comes out into your bag; a hold smelts all of it; or you drag the ore into the slot.
+// square a tap or drag proposes one bar, a hold proposes all affordable bars. Confirm the total before spending.
 // OVER YOUR OWN SHOULDER (owner 27 Dec, sheet poppetje-aan-het-werk.png, panel 6): your doll walks up to the anvil, the view glides behind it
 // (forgeScene3d.ts) and it holds the new bar with the tongs and beats it: two blows for each, the sparks and the sound on the blow. The slots stand in the
 // low panel of the other close looks. Gear keeps the Workshop's Forge tab ('Make gear'). No rules here: stationFit.ts plans, GameAPI.smelt does (the same
@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { BUILD_CELL, FORGE, getMaterialType, getStall, type BarId, type GameAPI, type Player } from '@pixel-hotel/shared';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
+import { confirmBuy } from '../../ui/confirmBuy.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { itemColor } from '../core/itemColor.ts';
@@ -81,6 +82,17 @@ export function setupForge3d(h: Forge3dHooks) {
       ];
     },
     fit: (id, _have, all) => fitForge(player?.materials ?? {}, player?.wallet.gems ?? 0, id, all),
+    confirmPut: async (id, qty) => {
+      const r = FORGE.smelting.find((x) => x.ore === id);
+      if (!r) return false;
+      const bars = qty / FORGE.orePerBar;
+      return await confirmBuy(h.ui, {
+        title: 'Smelt ore?', yes: 'Smelt', image: materialIconUrl(r.bar),
+        name: `${bars} × ${getMaterialType(r.bar).name}`,
+        detail: `Uses ${qty} × ${getMaterialType(r.ore).name}`,
+        price: bars * r.fee, gold: player?.wallet.gems ?? 0,
+      }) === true;
+    },
     put: async (id, _slot, qty) => {
       const r = FORGE.smelting.find((x) => x.ore === id);
       if (!r) return false;

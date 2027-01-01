@@ -29,7 +29,7 @@ export interface ShaftAsk {
   maxHp: number;
   /** What you carry, what a fall costs, what is new down there. */
   stop: StopPoint;
-  /** What the trip is for (one short line). */
+  /** Trip goal, bag value and any completed ore pair. */
   notes: readonly string[];
   /** The forge piece a shaft's ore is for (null = none). */
   goal(s: MineShaft): { id: string; name: string } | null;

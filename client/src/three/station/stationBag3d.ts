@@ -64,6 +64,7 @@ export interface StationBagHooks {
   slots(): StationSlot[];
   /** What one tap (or a hold: `all`) would put where. `picked` = the slot the player chose (an empty one tapped, or the one under a drag). */
   fit(id: string, have: number, all: boolean, picked: number | null): Fit;
+  confirmPut?(id: string, qty: number): Promise<boolean>;
   put(id: string, slot: number, qty: number): Promise<boolean>;
   take(slot: number): Promise<unknown>;
   /** A tap on a filled slot that is no taking back (the forge); true = done. */
@@ -297,6 +298,10 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
       void cell.offsetWidth;
       cell.classList.add('no');
       return say(plan.why);
+    }
+    if (h.confirmPut) {
+      const qty = plan.puts.reduce((sum, p) => sum + p.qty, 0);
+      if (!(await h.confirmPut(id, qty)) || root.hidden) return;
     }
     const src = cell.querySelector('img')?.src ?? '';
     const from = at ?? cell.getBoundingClientRect();
