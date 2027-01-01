@@ -38,7 +38,7 @@ import { bankExpiredDrops, roomDropsHere, ROOM_DROPS_ENABLED, realmSeedFrom, ret
 import { memoryStorage, type SaveStorage } from './saveStorage.ts';
 import {
   ALL_FAILED_NOTICE, DROPPED_NOTICE, FROM_BACKUP_NOTICE, FROM_OLDER_NOTICE, NEWER_SAVE_NOTICE, NOT_BOUGHT_NOTICE, OTHER_TAB_NOTICE, SAVE_TAB_KEY, SAVE_TROUBLE_NOTICE,
-  BACKUP_COPY_KEY, cleanupOldSaves, hasNewerSave, keepCopy, markLaterSaves, migratedNotice, newTabMark, olderSaves, writeBackup,
+  cleanupOldSaves, hasNewerSave, keepCopy, migratedNotice, newTabMark, olderSaves, writeBackup,
 } from './safeLoad.ts';
 import { CLOUD_LASTSYNC_KEY, forgetCloudSync, noteOpenedVersion } from './cloudSave.ts';
 import { type SaveResult, type TavernTask, type WalkState } from './apiShared.ts';
@@ -193,12 +193,11 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     let locked = false;
     let failed = false;
     const keep = (text: string): void => {
-      if (!keepCopy(storage, text, text === current ? undefined : BACKUP_COPY_KEY) && text === current) locked = true;
+      if (!keepCopy(storage, text) && text === current) locked = true;
     };
     const finish = (api: LocalGameAPI, ...notices: (string | null)[]): { api: LocalGameAPI; notice: string | null } => {
       api.writeLocked = locked;
       api.tabMark = tabMark;
-      markLaterSaves(storage, api.openedSavedAt); // before save() stamps the current one anew
       // MINE CAVES slice 3: an OLD dig-mine visit in the save ends safely here, before any Resume screen (bag banked, nothing lost).
       const retired = api.retireOldDigRun();
       api.save();
@@ -253,7 +252,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     const text = this.pendingBackup;
     if (text === null || !this.save()) return;
     this.pendingBackup = null;
-    if (writeBackup(this.storage, text, (s) => this.canStart(s))) cleanupOldSaves(this.storage, this.openedSavedAt ?? -1);
+    if (writeBackup(this.storage, text)) cleanupOldSaves(this.storage);
     else if (!hasNewerSave(this.storage)) this.reportSaveTrouble();
   }
 
