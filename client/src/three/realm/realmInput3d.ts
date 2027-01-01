@@ -147,6 +147,8 @@ export interface RealmInputHooks {
   bonus(): number;
   /** OWN WORLDS: food crops on the player's other lands (one shared cap). */
   otherCrops?(): number;
+  /** BIG GARDEN: the skill's extra crops. */
+  cropPlus?(): number;
   foundPairs?(): readonly string[];
   /** OWN WORLDS: why a world lock has no use in this world (shared lockHereProblem), null = it may go down. */
   lockProblem?(): RealmProblem | null;
@@ -369,7 +371,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     if (bed) {
       const realm = h.realm();
       const side = realm && tool === bed.seed && Math.hypot(b.x - bed.x, b.z - bed.z) < KEEP_MOVE
-        ? nextBedCell(realm, g, b, bed.centre, bed.seed, h.bonus(), h.shovel?.(), h.flowsAt, h.otherCrops?.()) : null;
+        ? nextBedCell(realm, g, b, bed.centre, bed.seed, h.bonus(), h.shovel?.(), h.flowsAt, h.otherCrops?.(), h.cropPlus?.()) : null;
       if (side) return { ...side, kind: 'punch', n: [0, 1, 0] };
       bed = null;
     }
@@ -819,7 +821,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
       const k = realmKey(hit);
       if (hit.n[1] !== 1 || !tool || !isSeedId(tool) || isSaplingId(tool) || !realm || hd.placed.has(k) || realm.plants[k]) return null;
       // body null: every rule but reach (bedrock, lava, protected plot, cap, soil ... refuse here as on a tap)
-      if (realmPlantProblem(realm, g, hit, tool, null, h.bonus(), h.otherCrops?.()) !== null) return null;
+      if (realmPlantProblem(realm, g, hit, tool, null, h.bonus(), h.otherCrops?.(), h.cropPlus?.()) !== null) return null;
       return { kind: 'plant', cell: { x: hit.x, y: hit.y, z: hit.z }, face: null, key: k };
     }
     if (hd.kind !== 'place') return null;
@@ -886,7 +888,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     const leads = aimLeads(h.landMark?.() ?? null, { acting: !!held || actionHeld || !!picking, block: kind === 'block', pointing: !!hv });
     const now = h.harvest?.now();
     if (leads && kind === 'seed' && now != null && !h.busy() && isFoodSeed(tool as SeedId)) {
-      hints.field(realm, g, tool as SeedId, b, h.bonus(), h.otherCrops?.() ?? 0, now);
+      hints.field(realm, g, tool as SeedId, b, h.bonus(), h.otherCrops?.() ?? 0, now, h.cropPlus?.());
     }
     if (hv && !held && !actionHeld && !picking) {
       if (kind === 'block') {
@@ -924,7 +926,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     }
     // A seed on a young plant splices into it (the API's realmPlant): no refusal tag for 'taken' there.
     const splice = kind === 'seed' && realm.plants[realmKey(target)] !== undefined;
-    const problem = splice ? null : kind === 'seed' ? realmPlantProblem(realm, g, target, tool as SeedId, b, h.bonus(), h.otherCrops?.()) : ((tool === WORLD_LOCK_ID && h.lockProblem?.()) || realmPlaceProblem(realm, g, target, b, h.bonus()));
+    const problem = splice ? null : kind === 'seed' ? realmPlantProblem(realm, g, target, tool as SeedId, b, h.bonus(), h.otherCrops?.(), h.cropPlus?.()) : ((tool === WORLD_LOCK_ID && h.lockProblem?.()) || realmPlaceProblem(realm, g, target, b, h.bonus()));
     if (kind === 'seed') {
       fx.target(problem === null || problem === 'reach' ? target : null);
       if (splice && now != null && !held && !actionHeld && !h.busy() && !isSaplingId(tool as string)) {
@@ -1123,7 +1125,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
         if (h.clock() - held.at < PLACE_MS / 1000 || h.busy() || hit.n[1] !== 1 || !tool || !isSeedId(tool) || isSaplingId(tool)) return;
         const realm = h.realm();
         const k = realmKey(hit);
-        if (!realm || held.placed.has(k) || realm.plants[k] || realmPlantProblem(realm, g, hit, tool, body(), h.bonus(), h.otherCrops?.()) !== null) return;
+        if (!realm || held.placed.has(k) || realm.plants[k] || realmPlantProblem(realm, g, hit, tool, body(), h.bonus(), h.otherCrops?.(), h.cropPlus?.()) !== null) return;
         const placed = held.placed;
         placed.add(k);
         held.at = h.clock();

@@ -11,6 +11,8 @@ import { RealmPlants3d } from './realmPlants3d.ts';
 
 const blockSeeds = BLOCK_TYPES.map((b) => `${b.id}_seed`).filter((id) => MATERIAL_TYPES.some((m) => m.id === id));
 const cropSeeds = allSeedIds().filter((s) => isFoodSeed(s));
+/** The skill's extra crops, both ranks. */
+const BIG_GARDEN = 20;
 const STAGES = ['sprout', 'small', 'full'] as const;
 
 /** A full plate: 60 seed trees of every block seed kind and 120 crops of every crop, mixed stages, in the plate's 24 x 24 start window. */
@@ -27,7 +29,7 @@ function fullPlate(): { roots: THREE.Group[]; tris: number } {
   };
   let n = 0;
   for (let i = 0; i < REALM_PLATE_SEED_TREE_CAP; i++) put(blockSeeds[i % blockSeeds.length]!, i, n++);
-  for (let i = 0; i < REALM_PLATE_CROP_CAP; i++) put(cropSeeds[i % cropSeeds.length]!, i, n++);
+  for (let i = 0; i < REALM_PLATE_CROP_CAP + BIG_GARDEN; i++) put(cropSeeds[i % cropSeeds.length]!, i, n++);
   return { roots, tris };
 }
 
@@ -39,7 +41,7 @@ describe('LAND PLATE S4: plant batch', () => {
     roots.forEach((r, i) => batch.put(String(i), r));
     batch.sync();
     const s = batch.stats;
-    expect(s.proxies).toBe(REALM_PLATE_CROP_CAP + REALM_PLATE_SEED_TREE_CAP);
+    expect(s.proxies).toBe(REALM_PLATE_CROP_CAP + BIG_GARDEN + REALM_PLATE_SEED_TREE_CAP);
     expect(s.triangles).toBe(tris);
     // the 24 x 24 window from (20, 20) spans 4 regions of 16; each holds at most the families (not one per kind)
     const regions = 4;

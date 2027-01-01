@@ -13,7 +13,7 @@
 // crateReplant: a crate plant goes onto a land host block with its timers unchanged, under the land's own plant rules (realmPlantProblem:
 // soil for food crops, the plant cap, reach, no tree in the way). Moving a plant changes no item, so it writes no ledger entry.
 
-import { bonusesOf } from './skillRules.ts';
+import { bonusesOf, cropPlusOf } from './skillRules.ts';
 import { harvestPlant, harvestToState, isRipe, readyInMs, type HarvestRoll } from './farm.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
@@ -174,7 +174,7 @@ export function crateReplant(state: GameState, crate: MovingCrate, index: number
   const entry = crate.plants[index];
   if (!entry) return { ok: false, problem: 'no_plant' };
   if (isSaplingId(entry.plant.seed)) return { ok: false, problem: 'sapling' };
-  const problem = realmPlantProblem(state.realm, g, host, entry.plant.seed, body, realmReachBonus(state.player), otherCropsOf(state));
+  const problem = realmPlantProblem(state.realm, g, host, entry.plant.seed, body, realmReachBonus(state.player), otherCropsOf(state), cropPlusOf(bonusesOf(state.player)));
   if (problem) return { ok: false, problem };
   if (realmTreeAt(state.realm, g, host, at) || realmTreeTrunkAt(state.realm, g, { x: host.x, y: host.y + 1, z: host.z }, at)) return { ok: false, problem: 'tree' };
   const plants = { ...state.realm.plants, [realmKey(host)]: { ...entry.plant } };

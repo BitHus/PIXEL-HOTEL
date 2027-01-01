@@ -525,6 +525,9 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   // Same version: + THE RUGGED OUTFITS, no shape change either. 18 clothing ids and six look colours: an older build does not know them. Nothing is taken or
   // put on; what the save already earned comes with the next catch, crypt run or order served (hats.ts).
   84: (state) => state,
+  // 93 -> 94: older clients refund even the inputs Thrifty cook kept. Preserve any recorded
+  // kept amounts on cooks and brews. Missing means the whole recipe was spent.
+  93: (state) => state,
   // 92 -> 93 (THE BIG STAIR FOR EVERY CELLAR, 30 Dec): a cellar from before SAVE 92 becomes the vault with the big stair too (Room.planV 4). What stood in
   // its way moves to the nearest free spot, else to the bag (vaultCellar.ts). No new field and no new ids.
   92: (state) => (isObject(state) && Array.isArray(state.rooms) && Array.isArray(state.items) && isObject(state.tavern) ? raiseVaults(state as unknown as GameState) : state),

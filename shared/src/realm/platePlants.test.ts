@@ -141,6 +141,52 @@ describe('LAND PLATE S4: the caps (plate only)', () => {
     }
   });
 
+  it('BIG GARDEN gives its extra places to the crops of every land, never to the seed trees', () => {
+    const plus = 20;
+    for (const [gen, cropCap, treeCap] of [[1, REALM_CROP_CAP, REALM_PLANT_CAP], [2, REALM_CROP_CAP, REALM_PLANT_CAP], [REALM_GEN_PLATE, REALM_PLATE_CROP_CAP, REALM_PLATE_SEED_TREE_CAP], [4, REALM_CROP_CAP, REALM_PLANT_CAP]] as const) {
+      expect(realmPlantCapProblem(many(cropCap, 'turnip_seed'), gen, 'turnip_seed', 0, plus)).toBeNull();
+      expect(realmPlantCapProblem(many(cropCap + plus - 1, 'turnip_seed'), gen, 'turnip_seed', 0, plus)).toBeNull();
+      expect(realmPlantCapProblem(many(cropCap + plus, 'turnip_seed'), gen, 'turnip_seed', 0, plus)).toBe('too_many_plants');
+      expect(realmPlantCapProblem(many(treeCap, 'dirt_seed'), gen, 'dirt_seed', 0, plus)).toBe('too_many_seed_trees');
+      // a land that was full of both takes the extra crops as well
+      const both = { ...many(REALM_LAND_PLANT_CAP - 60, 'turnip_seed'), ...many(60, 'dirt_seed', 1) };
+      expect(realmPlantCapProblem(both, gen, 'turnip_seed')).toBe('too_many_plants');
+      expect(realmPlantCapProblem(both, gen, 'turnip_seed', 0, plus)).toBeNull();
+    }
+  });
+
+  it('BIG GARDEN counts when the player really plants: 10 more crops a rank', () => {
+    const { s, g, ground, body } = plateKit();
+    const soil = placeRealmBlock(s, g, { ...ground, n: up }, 'dirt', 1000, body);
+    if (!soil.ok) throw new Error(soil.problem);
+    const at = (rank: number, crops: number) => {
+      const player: GameState['player'] = { ...soil.state.player, skills: { ranks: rank ? { big_garden: rank } : {}, respecs: 0, tree: 2 } };
+      return plantRealmSeed({ ...soil.state, player, realm: { ...soil.state.realm, plants: many(crops, 'turnip_seed') } }, g, soil.cell, 'turnip_seed', 1001, body).ok;
+    };
+    expect(at(0, REALM_PLATE_CROP_CAP)).toBe(false);
+    expect(at(1, REALM_PLATE_CROP_CAP + 9)).toBe(true);
+    expect(at(1, REALM_PLATE_CROP_CAP + 10)).toBe(false);
+    expect(at(2, REALM_PLATE_CROP_CAP + 19)).toBe(true);
+    expect(at(2, REALM_PLATE_CROP_CAP + 20)).toBe(false);
+  });
+
+  it('a plate shares the crop cap with the other lands: no new crop above it, seed trees go on, and what grows stays', () => {
+    expect(realmPlantCapProblem({}, REALM_GEN_PLATE, 'turnip_seed', REALM_CROP_CAP - 1)).toBeNull();
+    expect(realmPlantCapProblem({}, REALM_GEN_PLATE, 'turnip_seed', REALM_CROP_CAP)).toBe('too_many_plants');
+    expect(realmPlantCapProblem({}, REALM_GEN_PLATE, 'dirt_seed', REALM_CROP_CAP)).toBeNull();
+    // a player already over the shared cap keeps every plant and can still harvest
+    const { s, g, ground, body } = plateKit();
+    const soil = placeRealmBlock(s, g, { ...ground, n: up }, 'dirt', 1000, body);
+    if (!soil.ok) throw new Error(soil.problem);
+    const plants = many(REALM_PLATE_CROP_CAP + 30, 'turnip_seed');
+    const over = { ...soil.state, realm: { ...soil.state.realm, plants } };
+    const refused = plantRealmSeed(over, g, soil.cell, 'turnip_seed', 1001, body);
+    expect(refused).toEqual({ ok: false, problem: 'too_many_plants' });
+    expect(Object.keys(over.realm.plants)).toHaveLength(REALM_PLATE_CROP_CAP + 30);
+    const cut = hitRealmPlant(over, { x: 0, y: 0, z: 99 }, 2000, 0, always(0), null);
+    expect(cut.ok && Object.keys(cut.state.realm.plants)).toHaveLength(REALM_PLATE_CROP_CAP + 29);
+  });
+
   it('FV17: nobody loses room (seed trees keep the old 120), the crop gem ceiling cannot grow, the plant batch budget holds', () => {
     expect(REALM_CROP_CAP).toBeLessThanOrEqual(REALM_PLANT_CAP);
     expect(REALM_PLATE_CROP_CAP).toBeLessThanOrEqual(REALM_PLANT_CAP);

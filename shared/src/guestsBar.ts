@@ -42,7 +42,7 @@ export function handOver(state: GameState, rng: Rng, guestId: number): { state: 
 
 /**
  * GRAB ALL: queues one pour per open order of the MOST urgent item (the open order with the least patience that nothing has claimed yet), up to the free tray
- * slots and SERVE_QUEUE_MAX; requestServe keeps "never more pours than guests want that item". Null when nothing could be queued. `queued` = the guests added.
+ * slots and SERVE_QUEUE_MAX. A guest the tray already has a mug for is passed over (least patience first, as serveRoute gives them out); requestServe keeps "never more pours than guests want that item". Null when nothing could be queued. `queued` = the guests added.
  */
 export function grabAll(state: GameState): { state: GameState; queued: number[]; item: MaterialId } | null {
   const t0 = state.tavern;
@@ -53,10 +53,15 @@ export function grabAll(state: GameState): { state: GameState; queued: number[];
   const first = open.find((g) => g.order && claimedBy(g.order.item, state) < open.filter((o) => o.order?.item === g.order!.item).length);
   if (!first?.order) return null;
   const item = first.order.item;
+  let mugs = t0.tray.filter((m) => m.item === item).length;
   let s = state;
   const queued: number[] = [];
   for (const g of open) {
-    if (g.order?.item !== item) continue;
+    if (g.order?.item !== item || t0.serveQueue.includes(g.id)) continue;
+    if (mugs > 0) {
+      mugs--;
+      continue;
+    }
     if (s.tavern.tray.length + s.tavern.serveQueue.length >= trayMax || s.tavern.serveQueue.length >= serveQueueMaxFor(s)) break;
     const next = requestServe(s, g.id);
     if (next) {

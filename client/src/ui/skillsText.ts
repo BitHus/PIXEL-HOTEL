@@ -50,7 +50,7 @@ const STAT_TEXT: Record<string, (v: number) => string> = {
   blockReachPlus: (v) => `Block reach ${sign(v)}`,
   spliceMsPct: (v) => `Splice extra time ${pct(v)}`,
   harvestGemPct: (v) => `Harvest gem chance ${pct(v)}`,
-  plantCapPlus: (v) => `${sign(v)} plants on the farm`,
+  plantCapPlus: (v) => `${sign(v)} crops on your land and farm`,
   biteWaitPct: (v) => `Bite wait ${pct(v)}`,
   boxSizePct: (v) => `Catch box ${pct(v)}`,
   tensionRisePct: (v) => `Fish escape ${pct(v)} slower`,

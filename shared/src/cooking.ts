@@ -5,7 +5,7 @@
 // game is closed and survives a save and reload. Nothing is collected by itself: the player taps the stove.
 // Inputs out and dishes in go through applyChange (ledger reason 'cook'), exactly once each.
 
-import { bonusesOf, cookMsScaled, inputsKept, stoveBatchMaxOf } from './skillRules.ts';
+import { bonusesOf, cookMsScaled, inputsKept, inputsSpent, stoveBatchMaxOf } from './skillRules.ts';
 import type { Bonuses } from './stats.ts';
 import { COOK_MS, STIR_ENABLED, STIR_GOOD, STIR_MAX_TURN, STIR_OPEN, STIR_SAVES, STIR_TURN_MS, STOVE_BATCH_MAX } from './config.ts';
 import { getFurnitureType } from './furniture.ts';
@@ -34,6 +34,8 @@ export interface Cook {
   stirred?: true;
   /** The sizes of the fish in the pan, for when the stove is gone before it is done (missing = medium). */
   fishSizes?: Record<string, FishSizeCount>;
+  /** Thrifty cook: the inputs that stayed in the bag, so a refund never pays them twice. Missing = none (also every batch of an older save: a full refund). */
+  kept?: Partial<Record<MaterialId, number>>;
 }
 
 /** How long one batch of a recipe takes, ms: its own cookMs, else the default for its rank. */
@@ -113,7 +115,7 @@ export function startCook(state: GameState, stoveUid: number, food: string, qty:
   const paid = applyChange(state, { reason: 'cook', materials: used, note: `cooking ${qty} x ${food}` }, at);
   const bonus = prepBonus(state.items, state.rooms.find((r) => r.id === state.items.find((i) => i.uid === stoveUid)?.roomId), stoveUid, b);
   const fishSizes = paid && sizesGone(state.player, paid.player);
-  return paid && withCooks(paid, [...paid.tavern.cooks, { stoveUid, food, qty, ...(fishSizes ? { fishSizes } : {}), ...(bonus > 0 ? { bonus } : {}), readyAt: at + cookMs(type, b) - chopSavedMs(state, stoveUid, food, cuts) }]);
+  return paid && withCooks(paid, [...paid.tavern.cooks, { stoveUid, food, qty, ...(fishSizes ? { fishSizes } : {}), ...(Object.keys(kept).length > 0 ? { kept } : {}), ...(bonus > 0 ? { bonus } : {}), readyAt: at + cookMs(type, b) - chopSavedMs(state, stoveUid, food, cuts) }]);
 }
 
 /** How far the spoon went round after `heldMs` of holding: 0..STIR_MAX_TURN, 1 = one full turn. */
@@ -161,14 +163,14 @@ export function collectCook(state: GameState, stoveUid: number, at: number): { s
 }
 
 /**
- * A batch whose stove the player no longer owns (it was sold at the stall) gives its crops back. A stove in the bag
+ * A batch whose stove the player no longer owns (it was sold at the stall) gives the crops it used back. A stove in the bag
  * keeps its batch. Run it when the items change.
  */
 export function returnOrphanCooks(state: GameState, at: number): GameState {
   let next = state;
   for (const cook of state.tavern.cooks) {
     if (state.items.some((i) => i.uid === cook.stoveUid)) continue;
-    const inputs = batchInputs(getFoodType(cook.food), cook.qty);
+    const inputs = inputsSpent(batchInputs(getFoodType(cook.food), cook.qty), cook.kept);
     const r = applyChange(next, { reason: 'cook', materials: inputs, notFound: inputs, ...(cook.fishSizes ? { fishSizes: cook.fishSizes } : {}), note: `stove gone: ${cook.food}` }, at);
     if (r) next = withCooks(r, r.tavern.cooks.filter((c) => c.stoveUid !== cook.stoveUid));
   }

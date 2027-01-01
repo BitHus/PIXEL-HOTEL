@@ -613,7 +613,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         groundAt: (x, z) => groundY(g, x, z),
         blocked: (x, y, z) => protectedPlot(g, x, z) !== null || !breakable(g, x, y, z) || r.plants[realmKey({ x, y, z })] !== undefined || holdsWater(g, { x, y, z }) || realmTreeAt(r, g, { x, y, z }, now) !== null,
         // FH-B: the turnip step's mark stands only on a soil host (landMarkSeed); other plant steps on any free block top.
-        plantable: (x, y, z) => protectedPlot(g, x, z) === null && realmPlantProblem(r, g, { x, y, z }, landMarkSeed(want.step), null, 0, otherCrops) === null && realmTreeAt(r, g, { x, y, z }, now) === null,
+        plantable: (x, y, z) => protectedPlot(g, x, z) === null && realmPlantProblem(r, g, { x, y, z }, landMarkSeed(want.step), null, 0, otherCrops, cropPlus) === null && realmTreeAt(r, g, { x, y, z }, now) === null,
         reach: { side: REALM_REACH.side + bonus, up: REALM_REACH.up, down: REALM_REACH.down },
         drops: drops.drops.map((d) => ({ x: d.x / BUILD_CELL, z: d.y / BUILD_CELL, lvl: d.lvl })),
         plants: Object.entries(r.plants).flatMap(([k, p]) => { const c = parseRealmKey(k); return c ? [{ ...c, ...p }] : []; }),
@@ -659,6 +659,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   /** OWN WORLDS: your worlds as they were on arrival (and after a lock went down): the lock's ghost asks them. */
   let worldsSeen: WorldsView | null = null;
   let otherCrops = 0;
+  let cropPlus = 0;
   /** OWN WORLDS: the wide view on arrival in a world, so its landmark is seen whole; it eases away with the first steps. */
   let wide: { zoom: number; far: number; aim: THREE.Vector3; k: number; leaving: boolean; see: THREE.Vector3[]; turned: THREE.Quaternion } | null = null;
   const beam = new PreciousBeam3d(scene);
@@ -801,7 +802,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     const current = () => active && !respawning && walker === w && intent === actionIntent && !busy && !input.airborne && !input.steering;
     void replantBed(plan, {
       api, current,
-      empty: cell => !!realm && realmPlantProblem(realm, g, cell, plan.seed, null, bonus, otherCrops) === null,
+      empty: cell => !!realm && realmPlantProblem(realm, g, cell, plan.seed, null, bonus, otherCrops, cropPlus) === null,
       async walk(to) {
         reportHere();
         const path = await api.realmWalk(to);
@@ -886,6 +887,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     const v = await api.getRealm();
     realm = v.realm;
     otherCrops = v.otherCrops;
+    cropPlus = v.cropPlus;
     clockOffset = v.at - performance.now();
     if (gridFrom && !sameTerrain(gridFrom, v.realm)) gridFrom = null; // changed while here: the next entry builds afresh
     if (grid && changed)
@@ -1096,6 +1098,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     }
     worldId = v.worldId;
     otherCrops = v.otherCrops;
+    cropPlus = v.cropPlus;
     worldsSeen = id === 0 ? null : await api.getWorlds();
     const card = worldsSeen && worldNow(worldsSeen);
     realm = v.realm;
@@ -1862,6 +1865,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     moveMode: h.moveMode,
     bonus: () => bonus,
     otherCrops: () => otherCrops,
+    cropPlus: () => cropPlus,
     lockProblem: () => (worldsSeen ? lockHereProblem(worldsSeen, worldId) : worldId === 0 ? 'lock_home' : null),
     clock: () => clock,
     hopPaused: (now) => hopPauseOn((now - lastPlaceAt) * 1000, placedStill),

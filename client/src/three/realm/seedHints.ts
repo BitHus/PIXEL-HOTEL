@@ -8,7 +8,7 @@ import { materialIconUrl } from '../../ui/itemIcon.ts';
 import './seedHints.css';
 
 /** Work outwards from partners so an empty field costs no grid scan. */
-export function companionSpots(realm: RealmState, g: RealmGrid, seed: SeedId, body: RealmBody, bonus: number, other: number, now: number) {
+export function companionSpots(realm: RealmState, g: RealmGrid, seed: SeedId, body: RealmBody, bonus: number, other: number, now: number, plus = 0) {
   const feet = feetCell(body);
   const seen = new Set<string>();
   const spots: RealmCell[] = [];
@@ -19,7 +19,7 @@ export function companionSpots(realm: RealmState, g: RealmGrid, seed: SeedId, bo
       if (seen.has(k)) continue;
       seen.add(k);
       const c = parseRealmKey(k);
-      if (!c || !inRealmReach(feet, c, bonus) || realmPlantProblem(realm, g, c, seed, body, bonus, other)) continue;
+      if (!c || !inRealmReach(feet, c, bonus) || realmPlantProblem(realm, g, c, seed, body, bonus, other, plus)) continue;
       if (!realmTreeAt(realm, g, c, now) && !realmTreeTrunkAt(realm, g, { ...c, y: c.y + 1 }, now)) spots.push(c);
     }
   }
@@ -70,13 +70,13 @@ export function seedHints(scene: THREE.Scene, ui: HTMLElement) {
       if (tiles) tiles.visible = false;
       if (tag) tag.hidden = true;
     },
-    field(realm: RealmState, g: RealmGrid, seed: SeedId, body: RealmBody, bonus: number, other: number, now: number) {
-      const key = [realmKey(feetCell(body)), seed, bonus, other].join('/');
+    field(realm: RealmState, g: RealmGrid, seed: SeedId, body: RealmBody, bonus: number, other: number, now: number, plus = 0) {
+      const key = [realmKey(feetCell(body)), seed, bonus, other, plus].join('/');
       if (previous !== realm || key !== stamp || now >= until) {
         previous = realm;
         stamp = key;
         until = now + 500;
-        const cells = companionSpots(realm, g, seed, body, bonus, other, now);
+        const cells = companionSpots(realm, g, seed, body, bonus, other, now, plus);
         if (cells.length > (tiles?.instanceMatrix.count ?? 0)) {
           const { geometry, material } = tiles ?? leafTiles();
           tiles?.removeFromParent();
