@@ -22,11 +22,11 @@ describe('the start spot of a new chair', () => {
     const at = { x: hall.w / 2, y: hall.h - 176 };
     const bench = startNewPlacing(WAITING_BENCH_ID, at, null);
     const measure = () => {
-      const start = performance.now();
+      const start = Date.now();
       const suggestion = seatStartSpot(hall, state.items, WAITING_BENCH_ID, at);
       const plan = planGhost(hall, state.items, bench);
       const chair = seatStartSpot(hall, state.items, 'chair', middle);
-      const ms = performance.now() - start;
+      const ms = Date.now() - start;
       expect(suggestion).toBeNull();
       expect(plan.ok).toBe(true);
       expect(chair).not.toBeNull();
@@ -34,7 +34,6 @@ describe('the start spot of a new chair', () => {
     };
     measure();
     const median = Array.from({ length: 7 }, measure).sort((a, b) => a - b)[3]!;
-    console.log(hall.w, hall.h, median, 'ms');
     expect(median).toBeLessThan(75);
   });
 
