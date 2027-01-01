@@ -1,3 +1,5 @@
+- 1 Jan (local). Opening the crypt bag pauses combat. Direct taps win over nearby foes, giving up shows the actual loss, and the food hint and wing buttons are clearer.
+- 1 Jan (local). Check the total before smelting, hit rocks past nearby insects and pouches, open the pouch you tapped and see your completed ore pair at the shafts.
 - Your land: fast swipes finish sowing the row, ripe crops show Harvest, and tips explain incompatible seeds and single taps for precious blocks.
 - 1 Jan (local). South Beach now asks before swaps, explains missed finds and missing bait, zooms in on the float and keeps Nella and Hobb in view as you walk away.
 - 1 Jan (local). Volume sliders show percentages and preserve records, Sound fx previews a click, and the bard and barrel organ follow Music.

@@ -1,1 +1,0 @@
-- 1 Jan (local). Opening the crypt bag pauses combat. Direct taps win over nearby foes, giving up shows the actual loss, and the food hint and wing buttons are clearer.
