@@ -41,32 +41,41 @@ export function handOver(state: GameState, rng: Rng, guestId: number): { state: 
 }
 
 /**
- * GRAB ALL: queues one pour per open order of the MOST urgent item (the open order with the least patience that nothing has claimed yet), up to the free tray
+ * GRAB ALL: prefer the most urgent item with at least two unclaimed orders. Fall back to the first single if no pair remains. Respect the free tray
  * slots and SERVE_QUEUE_MAX. A guest the tray already has a mug for is passed over (least patience first, as serveRoute gives them out); requestServe keeps "never more pours than guests want that item". Null when nothing could be queued. `queued` = the guests added.
  */
 export function grabAll(state: GameState): { state: GameState; queued: number[]; item: MaterialId } | null {
   const t0 = state.tavern;
   const trayMax = trayMaxFor(state); // D22: the big tray from the renown rank
   const open = [...openOrders(t0)].filter((g) => !riddleOpen(g.order)).sort((a, b) => a.patienceMs - b.patienceMs);
-  const claimedBy = (item: MaterialId, s: GameState): number => s.tavern.tray.filter((m) => m.item === item).length + s.tavern.serveQueue.filter((id) => s.tavern.guests.some((g) => g.id === id && g.order?.item === item)).length;
-  // The most urgent item that still has a guest nobody is on.
-  const first = open.find((g) => g.order && claimedBy(g.order.item, state) < open.filter((o) => o.order?.item === g.order!.item).length);
-  if (!first?.order) return null;
-  const item = first.order.item;
-  let mugs = t0.tray.filter((m) => m.item === item).length;
-  let s = state;
-  const queued: number[] = [];
+  // Insertion order follows the first guest still waiting for each item.
+  const groups = new Map<MaterialId, number[]>();
+  const mugs = new Map<MaterialId, number>();
+  for (const { item } of t0.tray) mugs.set(item, (mugs.get(item) ?? 0) + 1);
   for (const g of open) {
-    if (g.order?.item !== item || t0.serveQueue.includes(g.id)) continue;
-    if (mugs > 0) {
-      mugs--;
+    if (!g.order || t0.serveQueue.includes(g.id)) continue;
+    const item = g.order.item;
+    const ready = mugs.get(item) ?? 0;
+    if (ready > 0) {
+      mugs.set(item, ready - 1);
       continue;
     }
+    const ids = groups.get(item) ?? [];
+    ids.push(g.id);
+    groups.set(item, ids);
+  }
+  const waiting = [...groups];
+  const group = waiting.find(([, ids]) => ids.length >= 2) ?? waiting[0];
+  if (!group) return null;
+  const [item, ids] = group;
+  let s = state;
+  const queued: number[] = [];
+  for (const id of ids) {
     if (s.tavern.tray.length + s.tavern.serveQueue.length >= trayMax || s.tavern.serveQueue.length >= serveQueueMaxFor(s)) break;
-    const next = requestServe(s, g.id);
+    const next = requestServe(s, id);
     if (next) {
       s = next;
-      queued.push(g.id);
+      queued.push(id);
     }
   }
   return queued.length > 0 ? { state: s, queued, item } : null;

@@ -55,9 +55,16 @@ body.thumbs-on.hand-left #ui .hb3d > .hb3d-second {
   left: calc(var(--hb-edge) + var(--hb-main) + var(--hb-gap) + env(safe-area-inset-left));
 }
 
-/* In the tavern the order cards have the row above the bar on a phone: the hand stands above them. */
+/* Clear the 33px grip above the bar. The wide desktop bar is taller than --bottom-clear. */
+#ui#ui .orders-strip {
+  bottom: calc(var(--bottom-clear) + 72px);
+}
+:root[data-size='phone'] #ui#ui .orders-strip {
+  bottom: calc(var(--bottom-clear) + 40px);
+}
+/* On phones the hand stands above the 64px cards. */
 :root[data-size='phone'] #ui:has(.orders-strip:not([hidden]) .orders-chip) .hb3d-room > .hb3d-main {
-  bottom: calc(var(--bottom-clear, 85px) + 66px);
+  bottom: calc(var(--bottom-clear, 85px) + 104px);
 }
 
 /* ---------- look ---------- */
@@ -273,13 +280,18 @@ body.thumbs-on.hand-left #ui .hb3d > .hb3d-second {
   background: url('../../assets/ui/knoppen/bag.webp') center / 100% auto no-repeat;
 }
 
-/* The grip of the bag lies on the rim of the bar, so it covers nothing above it. */
+/* Keep the grip on the rim, clear of the slots and the second hand button. */
 #ui#ui .hotbar.ui-hud .inv3d-handle {
-  top: -14px;
-  height: 27px;
+  --shift: max(0px, calc(var(--hb-edge) + var(--hb-main) + var(--hb-gap) + var(--hb-second) + 50px - 50vw));
+  left: calc(50% - var(--shift));
+  top: -33px;
+  height: 44px;
   place-items: end center;
-  padding-bottom: 14px;
+  padding-bottom: 12px;
   box-sizing: border-box;
+}
+body.thumbs-on.hand-left #ui#ui .hotbar.ui-hud .inv3d-handle {
+  left: calc(50% + var(--shift));
 }
 
 /* ---------- the stick, only under a dragging thumb ---------- */

@@ -4,14 +4,18 @@ import { getDrinkType, getFoodType, isBaseDrinkId, isFoodId, isDrinkId, knowsRec
 
 /** Keep the remaining Mixed round guests visible even under the two-card phone cap.
  * Fill spare slots by patience, retaining the original order for tray actions. */
-export function visibleOrders(all: readonly OrderChip[], cap: number, tickets?: readonly Pick<OrderChip, 'guestId' | 'item'>[]) {
+export function visibleOrders(all: readonly OrderChip[], cap: number, tickets?: readonly Pick<OrderChip, 'guestId' | 'item'>[], page = 0) {
   const targets = new Set<OrderChip>();
-  if (!tickets?.length) return { chips: all.slice(0, cap), targets };
+  const start = (page % Math.max(1, Math.ceil(all.length / cap))) * cap;
+  if (!tickets?.length) return { chips: all.slice(start, start + cap), targets };
   for (const c of all) {
     if (c.riddle === undefined && tickets.some(t => t.guestId === c.guestId && t.item === c.item)) targets.add(c);
   }
-  let spare = cap - targets.size;
-  const chips = all.filter(c => targets.has(c) || spare-- > 0);
+  // Reserve the first page for Mixed round, keeping tray priority within each page.
+  let spare = Math.max(0, cap - targets.size);
+  const first = all.filter(c => targets.has(c) || spare-- > 0);
+  const ordered = [...first, ...all.filter(c => !first.includes(c))];
+  const chips = ordered.slice(start, start + cap);
   return { chips, targets };
 }
 
@@ -138,26 +142,13 @@ export function chipMood(patience: number, urgent: boolean): ChipMood {
 
 /** Everyday card sizes on a phone (CSS px; ordersCards.css uses the same numbers): one card + its gap, the tray block, the +N badge. */
 export const CARD_PITCH = 56;
-export const TRAY_BLOCK_W = 180;
-export const MORE_BADGE_W = 30;
+export const MORE_BADGE_W = 50;
 
-/**
- * How many everyday cards fit next to the tray in `width` CSS px (the rest is the +N badge), between 2 and `max`. Measured instead of a
- * fixed count, so a 360 px phone never scrolls the row and a card never hides under the tray.
- */
-export function cardsThatFit(width: number, total: number, max = 4, trayW = TRAY_BLOCK_W): number {
+/** Count only the visible tray. If a single card and the button cannot fit, the button sits above the row. */
+export function cardsThatFit(width: number, total: number, max: number, trayW: number): number {
   const room = width - trayW;
-  const all = Math.floor(room / CARD_PITCH);
-  // Tester 18 Dec: two cards is the floor only while two fit; on a very narrow row (the big tray) one card beats a card cut at the edge.
-  const floor = room >= 2 * CARD_PITCH ? 2 : 1;
-  if (total <= all) return Math.max(floor, Math.min(max, all));
-  return Math.max(floor, Math.min(max, Math.floor((room - MORE_BADGE_W) / CARD_PITCH)));
-}
-
-/** The tray's real width on the everyday row (ordersCards.css): 10 px padding, one 44 px socket per mug place plus the Put back disc,
- *  6 px gap. TRAY_BLOCK_W (180) was a 3-socket guess without Put back; the D22 big tray (5) is far wider (tester 18 Dec: cards cut at x 0). */
-export function trayBlockWidth(sockets: number): number {
-  return Math.max(TRAY_BLOCK_W, 16 + 44 * (sockets + 1));
+  const hideSome = total > max || total * CARD_PITCH > room;
+  return Math.max(1, Math.min(max, Math.floor((room - (hideSome ? MORE_BADGE_W : 0)) / CARD_PITCH)));
 }
 
 /**
@@ -232,7 +223,10 @@ export function followingGuest(delivery: Delivery | null, orders: readonly Order
 }
 
 /** The chip card's verb line: what the order is and the ONE thing to do now. `name` = the item's name ("Root ale"). */
-export function chipVerb(c: ChipAction, name: string, visible: readonly ChipAction[] = [], refill = false): string {
+export function chipVerb(c: ChipAction, name: string, visible: readonly ChipAction[] = [], refill = false, held = false): string {
+  if (held && c.state === 'queued' && isDrinkId(c.item)) {
+    return matchingOrder(c, visible) ? 'Keep holding' : 'Keep holding to pour';
+  }
   // Learning cards hide the usual destination badges. Never reveal a riddle by matching its item.
   if (matchingOrder(c, visible)) {
     const destination = c.where === 'bar' ? 'Bar' : 'Table';
