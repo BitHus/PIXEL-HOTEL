@@ -1,2 +1,0 @@
-- 1 Jan (local). A grab across midnight refreshes the claw prizes without spending a try. Darts clears cancelled throws and leaves the board unmarked after a miss.
-- 1 Jan (local). Friends can see you across the park. Tap the river to change fishing spots on the way to the pond, or tap the mine or crypt mat again to retry entry.

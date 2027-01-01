@@ -1,3 +1,5 @@
+- 1 Jan (local). A grab across midnight refreshes the claw prizes without spending a try. Darts clears cancelled throws and leaves the board unmarked after a miss.
+- 1 Jan (local). Friends can see you across the park. Tap the river to change fishing spots on the way to the pond, or tap the mine or crypt mat again to retry entry.
 - 1 Jan (local). Plant cards give you more time to read tips. Fishing goals, furniture counts, bag capacity and hotel door signs have larger lettering on small screens.
 - 31 Dec (local). Small fixes: big fish from an old save hang on the wall, swim in the tank and count as your heaviest, for visitors too; a tap beside the cellar stair no longer sends you up; the bag opens tall enough after many finds; guests take whole bites and sips and walk round bends properly; honest texts after updating a very old save.
 - 31 Dec (local). A new find in the crypt, the mine or anywhere else shows only its picture and name; what you can make with it stays in the Book.
