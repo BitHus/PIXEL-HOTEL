@@ -32,6 +32,11 @@ export function playBlock(v: CarnivalView, boothId: string): string | null {
   return null;
 }
 
+export function clawTriesLine(c: Pick<ClawView, 'free' | 'tokens'>): string {
+  const n = c.free + c.tokens;
+  return `${n} claw ${n === 1 ? 'try' : 'tries'} left.`;
+}
+
 /** The claw keeps its own rule (its free tries of the day, then tavern tokens): why no ticket is taken for it now (null = it can be played). */
 export function clawBlock(c: Pick<ClawView, 'enabled' | 'free' | 'tokens' | 'prizes'>): string | null {
   if (!c.enabled || c.free + c.tokens <= 0) return 'The claw has no tries left for today.';

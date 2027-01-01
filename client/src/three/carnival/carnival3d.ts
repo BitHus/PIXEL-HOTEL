@@ -109,6 +109,7 @@ export function setupCarnival3d(h: Carnival3dHooks) {
     ui: h.ui,
     panels,
     view: () => api.getCarnival(tz()),
+    claw: () => api.getClaw(tz()),
     best: (game) => {
       const p = loadPrefs(storage);
       return { darts: p.dartsBest, mug_tower: p.mugTowerBest, bowling: p.barrelBowlingBest, bard_beat: p.bardBeatBest, claw: 0 }[game];
@@ -133,7 +134,10 @@ export function setupCarnival3d(h: Carnival3dHooks) {
     if (!hasMinigame(booth.game)) return toast('This booth is still setting up.');
     if (booth.game === 'claw') {
       const no = clawBlock(await api.getClaw(tz()));
-      if (no) return toast(no);
+      if (no) {
+        cards.refresh();
+        return toast(no);
+      }
     }
     starting = true;
     const r = await api.startCarnivalGame(boothId).finally(() => (starting = false));

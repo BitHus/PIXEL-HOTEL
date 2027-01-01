@@ -2,19 +2,20 @@
 // for a prize token, the ticket cost, Play) and the PRIZE TENT card (the odds of one roll, shown BEFORE any token is spent; Draw).
 // Everything shown comes from GameAPI.getCarnival; Play and Draw are one GameAPI call each (carnival3d.ts). No rules here.
 import {
-  carnivalBestLine, getCarnivalBooth, getClothing, getFurnitureType, getMaterialType, type CarnivalGameId, type CarnivalPrize, type CarnivalView, type MaterialId, type Rank,
+  carnivalBestLine, getCarnivalBooth, getClothing, getFurnitureType, getMaterialType, type CarnivalGameId, type CarnivalPrize, type CarnivalView, type ClawView, type MaterialId, type Rank,
 } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { rarityNameEl } from '../../ui/rarityName.ts';
-import { oddsLine, playBlock, prizeLineParts, ticketsLine, tokensLine } from './carnivalText.ts';
+import { clawBlock, clawTriesLine, oddsLine, playBlock, prizeLineParts, ticketsLine, tokensLine } from './carnivalText.ts';
 import './carnival3d.css';
 
 export interface CarnivalPanelsHooks {
   ui: HTMLElement;
   panels: Panels;
   view(): Promise<CarnivalView>;
+  claw(): Promise<ClawView>;
   /** FUN 19 Dec: the device best of a game (score only); without it the booth card shows no 'Your best' line. */
   best?(game: CarnivalGameId): number;
   /** Play was pressed at this booth (the caller takes the ticket through the GameAPI and opens the game). */
@@ -53,21 +54,28 @@ export function createCarnivalPanels(h: CarnivalPanelsHooks) {
   const boothClose = button('Close');
   booth.strip.append(playBtn, boothClose);
   let boothId = '';
+  let drawId = 0;
   async function drawBooth(): Promise<void> {
-    const v = await h.view();
+    playBtn.disabled = true;
+    const request = ++drawId;
+    const game = getCarnivalBooth(boothId)?.game;
+    const [v, claw] = await Promise.all([h.view(), game === 'claw' ? h.claw() : null]);
+    if (request !== drawId) return;
     const b = v.booths.find((x) => x.id === boothId);
     if (!b) return;
     booth.title.textContent = b.name;
     who.textContent = `${b.keeper} keeps this booth.`;
     blurb.textContent = b.blurb;
     win.textContent = b.winLine;
-    const game = getCarnivalBooth(boothId)?.game;
     const bestLine = game && h.best ? carnivalBestLine(game, h.best(game)) : null;
     mine.textContent = bestLine ?? '';
     mine.hidden = bestLine === null;
     const block = playBlock(v, boothId);
+    const clawProblem = claw && clawBlock(claw);
     have.textContent = block ?? ticketsLine(v.tickets);
-    playBtn.disabled = block !== null;
+    if (claw) have.textContent += ` ${clawTriesLine(claw)}`;
+    if (clawProblem && claw && claw.free + claw.tokens > 0) have.textContent += ` ${clawProblem}`;
+    playBtn.disabled = !!(block || clawProblem);
     playBtn.textContent = `Play (${v.ticketsPerGame} ticket${v.ticketsPerGame === 1 ? '' : 's'})`;
   }
   playBtn.addEventListener('click', () => {
