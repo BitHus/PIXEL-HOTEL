@@ -238,9 +238,10 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
   let panel: VisitPanel3d | null = null;
   const v = d.visits;
   // Session polling runs every 500 ms. Check the stored session too on a visit or a shortcut tap.
-  const member = (): string | null => gate() === 'ready' && sessionToken(d.storage) === session.token ? ownName : null;
+  const sessionCurrent = (): boolean => gate() === 'ready' && sessionToken(d.storage) === session.token;
+  const member = (): string | null => sessionCurrent() ? ownName : null;
   const visit = v
-    ? createVisit3d({ api: v.api, cloud, me: d.me, shownRoom: () => d.shown().room, away: d.away, seats: v.seats, show: v.show, ...(v.playing ? { playing: v.playing } : {}), openSuite: v.openSuite, attach: v.attach, toast: d.toast, member })
+    ? createVisit3d({ api: v.api, cloud, me: d.me, shownRoom: () => d.shown().room, away: d.away, seats: v.seats, show: v.show, ...(v.playing ? { playing: v.playing } : {}), openSuite: v.openSuite, attach: v.attach, toast: d.toast, member, sessionCurrent })
     : null;
   /** The space def a room space draws and seats against: built from the room shown now (the visited view or the own live suite). */
   let roomDef: { room: Room; items: readonly FurnitureItem[]; def: LiveSpaceDef } | null = null;

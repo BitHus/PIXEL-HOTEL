@@ -50,6 +50,8 @@ describe('gift receipts', () => {
     if (state !== 'pending') claimGift(db, b, s.id, now);
     if (state === 'done') ackGift(db, b, s.id, now);
     expect(deleteAccount(db, 'bob')).toEqual({ ok: true });
+    expect(db.prepare('SELECT receiver_id, item, giver_name, state, changed_at FROM gifts WHERE id = ?').get(s.id))
+      .toEqual({ receiver_id: a, item: '{}', giver_name: '', state: 'done', changed_at: now });
     expect(giftBox(db, a, now)).toMatchObject({ sentToday: 1, gifts: [] });
     expect(claimGift(db, a, s.id, now).ok).toBe(false);
     expect(sendGift(db, a, body, true, now)).toEqual(s);
@@ -267,6 +269,18 @@ describe('HTTP routes behind PB_GIFTS', () => {
   const post = (base: string, token: string, path: string, body: unknown) =>
     fetch(base + path, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
 
+  it('only the sender can retrieve a receipt by key and a lookup never creates a gift', async () => {
+    const { base, db } = await serve({ PB_GIFTS: '1' });
+    const a = await user(base, 'anna');
+    const b = await user(base, 'bob');
+    const path = '/api/gifts/send';
+    const sent = await (await post(base, a, path, { to: 'Bob Inn', item: TURNIP, key: KEY })).json();
+    expect(await (await post(base, a, path, { key: KEY })).json()).toEqual(sent);
+    const other = await post(base, b, path, { key: KEY });
+    expect(other.status).toBe(404);
+    expect(await other.json()).toMatchObject({ error: 'gone' });
+    expect(db.prepare('SELECT COUNT(*) AS n FROM gifts').get()).toEqual({ n: 1 });
+  });
   it('off: the box says off, a send is 403 off', async () => {
     const { base } = await serve({});
     const a = await user(base, 'anna');

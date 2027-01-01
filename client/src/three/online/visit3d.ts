@@ -35,6 +35,8 @@ export interface Visit3dDeps {
   attach(v: VisitPlace3d): void;
   /** Own public name for this session, never the typed host name. */
   member?(): string | null;
+  /** Checks the stored login even while the public name is still loading. */
+  sessionCurrent(): boolean;
   /** The clock of `reportable` (tests); default performance.now. */
   now?(): number;
   toast(text: string): void;
@@ -116,9 +118,11 @@ export function createVisit3d(d: Visit3dDeps): Visit3d {
     const typed = name.trim();
     if (!typed) return false;
     const started = generation;
-    const member = d.member?.() ?? null;
-    if (d.member && !member) return false;
-    const sameSession = () => started === generation && (!d.member || member === d.member());
+    const sameSession = () => started === generation && d.sessionCurrent();
+    if (!sameSession()) {
+      (error ?? d.toast)(visitErrorText('unauthorized'));
+      return false;
+    }
     const from = { room: d.shownRoom().id, away: d.away() };
     const mine = Symbol('visit');
     asking = mine;
@@ -153,7 +157,8 @@ export function createVisit3d(d: Visit3dDeps): Visit3d {
       }
       owner = r.value.view.owner.name;
       seen = { code: r.value.code, owner, leftAt: null };
-      if (member) recent = recentVisit(member, key);
+      const member = d.member?.();
+      recent = member ? recentVisit(member, key) : null;
       doorWatch.reset();
       d.toast(`${owner}'s room. To leave: door mat, Leave the room.`);
       return true;

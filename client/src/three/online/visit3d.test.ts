@@ -10,7 +10,7 @@ const suite = state.rooms.find((r) => r.id === state.player.hotelRoomId)!;
 vi.mock('@pixel-hotel/shared', async (load) => ({ ...(await load<object>()), roomFromView: (v: { room: Room }) => ({ room: v.room, items: [] }), visitShowcases: () => new Map() }));
 
 function rig() {
-  const session = { member: 'Ada' as string | null, beforeSwap: () => {}, afterSwap: () => {} };
+  const session = { current: true, member: 'Ada' as string | null, beforeSwap: () => {}, afterSwap: () => {} };
   const answers: (() => void)[] = [];
   const w = { now: 0, attached: null as { exit(): void } | null, room: suite as Room, away: false, canShow: true, opened: 0, shows: 0 };
   // Like LocalGameAPI, the method must reappear when the visit guard removes its override.
@@ -23,6 +23,7 @@ function rig() {
     away: () => w.away,
     seats: { tap: () => false } as never,
     member: () => session.member,
+    sessionCurrent: () => session.current,
     show: async (room, _items, _at, swapped, canEnter) => {
       session.beforeSwap();
       if (!w.canShow || (canEnter && !canEnter())) return false;
@@ -45,12 +46,21 @@ describe('createVisit3d', () => {
   it.each(['request', 'beforeSwap', 'afterSwap'] as const)('drops a visit on logout during %s', async (phase) => {
     const r = rig();
     const pending = r.visit.visit('Bee');
-    if (phase === 'request') r.session.member = null; // before the next session poll
+    if (phase === 'request') r.session.current = false; // cached name still present before the next poll
     else r.session[phase] = () => r.visit.resetRecent();
     r.answers[0]!();
     expect(await pending).toBe(false);
     expect(r.w.shows).toBe(phase === 'afterSwap' ? 1 : 0);
     expect([r.visit.key, r.visit.recent, r.visit.reportable, await r.own()]).toEqual([null, null, null, true]);
+  });
+  it('keeps a visit reportable while the signed-in player is waiting for their public name', async () => {
+    const r = rig();
+    r.session.member = null;
+    const pending = r.visit.visit('Bee');
+    r.answers[0]!();
+    expect(await pending).toBe(true);
+    expect(r.visit.reportable).toMatchObject({ code: 'CODE_Bee', inside: true });
+    expect(r.visit.recent).toBeNull();
   });
   it('lets Rooms show a refusal inline and ignores a second tap while waiting', async () => {
     const r = rig();
