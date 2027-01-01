@@ -1,3 +1,5 @@
+- 1 Jan (local). Mine and crypt show what you can hit: a ring lies round the rock Dig takes and round the foe, pot or crate Hit takes; mithril without a steel pickaxe, the locked chest, the crystals in the wall and solid crypt things answer a tap; floor crystals and dripstones you could never dig are gone.
+- 1 Jan (local). Crypt fights have weight: your foe flashes and bends the moment you hit, the third blow throws it back with a gold ring, a beaten foe flies off and its gems hop out, you hear a foe draw back for its blow, and you keep facing your foe and bend back when you are hit.
 - Your land: Punch takes a ripe crop in reach before it digs the ground.
 - 1 Jan (local). Fishing listens better: a double tap no longer pulls the line up, a tap during cooldown never spends bait later, the left thumb can reel too, 'Hold rod' casts at once, 'Let go!' comes before the line breaks, and your last bait is told.
 - 1 Jan (local). Only houses blocking your doll fade on the square. On portrait phones you get a closer look at the fair stalls and more room around your doll in the castle hall and tavern.

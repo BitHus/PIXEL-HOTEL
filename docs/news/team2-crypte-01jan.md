@@ -1,1 +1,0 @@
-- 1 Jan (local). Crypt fights have weight: your foe flashes and bends the moment you hit, the third blow throws it back with a gold ring, a beaten foe flies off and its gems hop out, you hear a foe draw back for its blow, and you keep facing your foe and bend back when you are hit.
