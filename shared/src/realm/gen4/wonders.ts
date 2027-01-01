@@ -1,4 +1,4 @@
-// WONDERS (owner 23 Dec; design sheets in the vault, Beelden/Ontwerpbladen 'Ontwerpblad Wonder 1..3'): on three of the five wild world kinds
+// WONDERS: on two of the five wild world kinds
 // a giant stands on, round or beside the block landmark. LOOK ONLY and nothing is saved: what it is and where follows from the seed, and it
 // stands as long as most of its landmark's blocks do (dig them away and the wonder is gone). Its low parts are solid for the WALK through
 // the trunk hook (walk.ts setRealmTrunks), so the grid's cells, the codec and the golden hash stay as they are.
@@ -7,8 +7,8 @@ import { getCell, R_AIR, type RealmCell, type RealmGrid } from '../grid.ts';
 import type { WorldKind } from './config.ts';
 import { world4 } from './world.ts';
 
-export type WonderId = 'keg_wyrm' | 'sky_carp' | 'water_clock';
-export const WONDER_OF: Readonly<Partial<Record<WorldKind, WonderId>>> = { island: 'keg_wyrm', heights: 'sky_carp', valley: 'water_clock' };
+export type WonderId = 'keg_wyrm' | 'water_clock';
+export const WONDER_OF: Readonly<Partial<Record<WorldKind, WonderId>>> = { island: 'keg_wyrm', valley: 'water_clock' };
 /** The wonder stands while at least this share of its landmark's blocks is there. */
 export const WONDER_STANDS = 0.6;
 
@@ -27,8 +27,6 @@ export const WYRM_PATH: readonly (readonly [number, number, number, number])[] =
 /** The water clock's round foot (middle x, z, radius) and its basin with the wheel (x0, x1, z0, z1). */
 export const CLOCK_FOOT = { x: 1, z: 0.5, r: 3 } as const;
 export const CLOCK_BASIN = { x0: -3.4, x1: 2.4, z0: 3, z1: 5.3 } as const;
-/** The sky carp's two mooring stakes (column middles). */
-export const CARP_STAKES: readonly (readonly [number, number])[] = [[4.5, -1.5], [-1.5, 4.5]];
 
 /** A point on a Catmull-Rom line at t in 0..1. */
 export function splineAt(ps: readonly (readonly number[])[], t: number): number[] {
@@ -83,9 +81,6 @@ export const WONDER_SOLIDS: Readonly<Record<WonderId, readonly RealmCell[]>> = (
           for (let cz = Math.floor(z - r); cz <= Math.floor(z + r); cz++)
             for (let cx = Math.floor(x - r); cx <= Math.floor(x + r); cx++) if ((cx + 0.5 - x) ** 2 + (cy + 0.5 - y) ** 2 + (cz + 0.5 - z) ** 2 <= r * r + 0.05) add(cx, cy, cz);
       }
-    }),
-    sky_carp: set((add) => {
-      for (const [x, z] of CARP_STAKES) for (let y = LOW; y <= 1; y++) add(Math.floor(x), y, Math.floor(z));
     }),
     water_clock: set((add) => {
       const { x, z, r } = CLOCK_FOOT;
