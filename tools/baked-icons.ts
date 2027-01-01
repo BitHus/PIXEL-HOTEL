@@ -18,7 +18,7 @@ const out = new Set<string>([
   ...HUB_BAKE.map((b) => b.out),
   // BLOCK ICONS R13 (e2e/tools/block-icon-bake.mjs) and the gem bake (fx/gemIconBake.ts, e2e/tools/gem-bake.mjs)
   ...BLOCK_TYPES.map((b) => `sprites/icons/${b.id}.png`),
-  'sprites/icons/gems.png', 'sprites/icons/gem.png', 'ui/icons/gem.png', 'ui/icons/gems.png', 'ui/icons/gem-small.png',
+  'sprites/icons/gems.png', 'ui/icons/gem.png', 'ui/icons/gems.png', 'ui/icons/gem-small.png',
   ...[5, 25, 100, 500].map((d) => `ui/icons/gem-small-${d}.png`),
 ]);
 console.log(JSON.stringify([...out].sort()));

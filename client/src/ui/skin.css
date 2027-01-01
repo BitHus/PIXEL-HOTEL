@@ -3196,9 +3196,9 @@ body,
 }
 
 /* GEM R2 (3 Dec, ART-ONE-WORLD-LOOK D8): the currency gem is a smooth 3D render (64 px PNG, e2e/tools/gem-bake.mjs), never pixelated.
-   Matches the dev path (/gem.png) and the hashed build name (/gem-XXXX.png); gem_cutter and other skill icons do not match. */
-img[src*="/gem."], img[src*="/gem-"], img[src*="/gems."], img[src*="/gems-"],
-.pixel-icon image[href*="/gem."], .pixel-icon image[href*="/gem-"], .pixel-icon image[href*="/gems."], .pixel-icon image[href*="/gems-"] {
+   Matches by name in dev and in the hashed build. NOT /gem.png: that is the Rough jewel (sprites/icons/gem.png), a drawn pixel icon since 1 Jan. */
+img[src*="/gem-crystal"], img[src*="/gem-small"], img[src*="/gems."], img[src*="/gems-"],
+.pixel-icon image[href*="/gem-crystal"], .pixel-icon image[href*="/gem-small"], .pixel-icon image[href*="/gems."], .pixel-icon image[href*="/gems-"] {
   image-rendering: auto !important;
 }
 
