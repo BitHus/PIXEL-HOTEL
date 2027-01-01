@@ -10,9 +10,11 @@ const suite = state.rooms.find((r) => r.id === state.player.hotelRoomId)!;
 vi.mock('@pixel-hotel/shared', async (load) => ({ ...(await load<object>()), roomFromView: (v: { room: Room }) => ({ room: v.room, items: [] }), visitShowcases: () => new Map() }));
 
 function rig() {
+  const session = { current: true, member: 'Ada' as string | null, beforeSwap: () => {}, afterSwap: () => {} };
   const answers: (() => void)[] = [];
   const w = { now: 0, attached: null as { exit(): void } | null, room: suite as Room, away: false, canShow: true, opened: 0, shows: 0 };
-  const api = { placeItem: async () => 'OWN SAVE' } as unknown as GameAPI;
+  // Like LocalGameAPI, the method must reappear when the visit guard removes its override.
+  const api = Object.create({ placeItem: async () => 'OWN SAVE' }) as GameAPI;
   const visit = createVisit3d({
     api,
     cloud: { visitByName: (name) => new Promise((res) => answers.push(() => res({ ok: true, value: { code: `CODE_${name}`, view: { owner: { name }, room: { ...suite, id: -900 } } } as never }))) },
@@ -20,23 +22,46 @@ function rig() {
     shownRoom: () => w.room,
     away: () => w.away,
     seats: { tap: () => false } as never,
-    show: async (room, _items, _at, swapped) => {
-      if (!w.canShow) return false;
+    member: () => session.member,
+    sessionCurrent: () => session.current,
+    show: async (room, _items, _at, swapped, canEnter) => {
+      session.beforeSwap();
+      if (!w.canShow || (canEnter && !canEnter())) return false;
       swapped?.();
       w.shows++;
       w.room = room;
+      session.afterSwap();
       return true;
     },
-    openSuite: async () => void w.opened++,
+    openSuite: async () => { w.opened++; w.attached?.exit(); w.room = suite; },
     attach: (v) => void (w.attached = v),
     now: () => w.now,
     toast: () => {},
   });
   const own = async () => (await (api as unknown as { placeItem(): Promise<unknown> }).placeItem()) === 'OWN SAVE';
-  return { w, visit, answers, own };
+  return { w, visit, answers, own, session };
 }
 
 describe('createVisit3d', () => {
+  it.each(['request', 'beforeSwap', 'afterSwap'] as const)('drops a visit on logout during %s', async (phase) => {
+    const r = rig();
+    const pending = r.visit.visit('Bee');
+    if (phase === 'request') r.session.current = false; // cached name still present before the next poll
+    else r.session[phase] = () => r.visit.resetRecent();
+    r.answers[0]!();
+    expect(await pending).toBe(false);
+    expect(r.w.shows).toBe(phase === 'afterSwap' ? 1 : 0);
+    expect([r.visit.key, r.visit.recent, r.visit.reportable, await r.own()]).toEqual([null, null, null, true]);
+  });
+  it('keeps a visit reportable while the signed-in player is waiting for their public name', async () => {
+    const r = rig();
+    r.session.member = null;
+    const pending = r.visit.visit('Bee');
+    r.answers[0]!();
+    expect(await pending).toBe(true);
+    expect(r.visit.reportable).toMatchObject({ code: 'CODE_Bee', inside: true });
+    expect(r.visit.recent).toBeNull();
+  });
   it('lets Rooms show a refusal inline and ignores a second tap while waiting', async () => {
     const r = rig();
     const error = vi.fn();
@@ -112,7 +137,8 @@ describe('createVisit3d', () => {
     const second = r.visit.visit('Cat');
     r.visit.resetRecent();
     r.answers[1]!();
-    await second;
+    expect(await second).toBe(false);
+    expect(r.w.shows).toBe(1);
     expect(r.visit.reportable).toBeNull();
   });
 });

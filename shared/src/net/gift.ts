@@ -22,7 +22,7 @@ import type { GiftItem, GiftOut, PlayerGifts, Rank } from '../types.ts';
 export const GIFT_DAILY_MAX = 1;
 /** An unopened gift goes back to the giver's box after this long (ms). */
 export const GIFT_EXPIRE_MS = 14 * 86_400_000;
-/** AU-5: handled gift rows (opened and acknowledged, or refused) are deleted on the server after this long (ms). */
+/** AU-5: handled gifts lose their details after this long (ms). Older servers also deleted the send receipt. */
 export const GIFT_DONE_KEEP_MS = 30 * 86_400_000;
 /** AU-5: the sender shown for a gift whose giver deleted the account (the name is wiped from the row). */
 export const GIFT_FORMER_GIVER = 'a former player';
@@ -62,6 +62,13 @@ export const isGiftKey = (v: unknown): v is string => typeof v === 'string' && K
 // Older saves have no sender information and retain their original retry and cap behaviour.
 export function giftForAccount(key: string, tag: string): boolean {
   return key.length !== 40 || key.startsWith(tag);
+}
+
+/** Once a receipt may have been pruned, only look it up. A missing receipt
+ * cannot prove failure, so preserve the record without blocking new gifts. */
+export function canRetryGift(gift: GiftOut, now: number): boolean {
+  const age = now - gift.at;
+  return age >= 0 && age < GIFT_DONE_KEEP_MS;
 }
 
 /** The rank and name of a gift item. */
@@ -133,7 +140,7 @@ export function takeGift(state: GameState, item: GiftItem, to: string, key: stri
   if (giftBlocked(item) || !isGiftKey(key) || typeof to !== 'string' || to.length === 0 || to.length > 24) return null;
   const g = giftsOf(state);
   const tag = key.length === 40 ? key.slice(0, 24) : '';
-  if (g.out.some((o) => o.key === key) || g.out.filter(o => giftForAccount(o.key, tag)).length >= GIFT_DAILY_MAX) return null;
+  if (g.out.some((o) => o.key === key) || g.out.filter(o => giftForAccount(o.key, tag) && canRetryGift(o, at)).length >= GIFT_DAILY_MAX) return null;
   let next: GameState | null;
   if (item.kind === 'material') next = applyChange(state, { reason: 'gift', materials: { [item.id]: -1 }, note: 'gift_out' }, at);
   else {

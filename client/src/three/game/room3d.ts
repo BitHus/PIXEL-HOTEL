@@ -103,12 +103,13 @@ export function setupRoom3d(h: Room3dHooks): Room3d {
     // FH-S: the hotel shape is picked here now (not in the start flow), only while the suite is empty at level 1.
     const shapes = hotelShapePicker(stored, h.items(), p.hotelRoomId, {
       api,
+      ui: h.ui,
       changed: (next) => {
         toast('Your room has its new shape.');
         panels.close();
         void h.openRoom(next.id);
       },
-      refused: () => toast('Only an empty room can change shape.'),
+      refused: () => toast('The room changed. Reopen Remodel to try again.'),
     });
     if (shapes) (panel.el.querySelector('.panel-section') ?? panel.el).append(shapes);
     // WG8b: one Garden view line in the tavern (a made pond near the tavern door on your land adds appeal).

@@ -41,11 +41,16 @@ describe('reshapeHotel (FH-S, shape question out of the start flow)', () => {
     const level2: GameState = { ...s, rooms: s.rooms.map((r) => (r.id === id ? { ...r, level: 2 as const } : r)) };
     expect(canReshapeHotel(level2, id)).toBe(false);
   });
-  it('drops painted floor cells of the old outline', () => {
+  it('only clears the painted floor after confirmation for that exact pattern', () => {
     const s = game();
     const id = hotel(s).id;
-    const painted: GameState = { ...s, rooms: s.rooms.map((r) => (r.id === id ? { ...r, floorCells: { '1,1': 'oak' } } : r)) } as GameState;
-    const r = hotel(reshapeHotel(painted, id, other(s))!);
+    const floorCells = { '1,1': 'red_carpet', '1,2': 'stone_tiles' };
+    const painted = { ...s, rooms: s.rooms.map((r) => (r.id === id ? { ...r, floorCells } : r)) };
+    expect(reshapeHotel(painted, id, other(s))).toBeNull();
+    expect(reshapeHotel(painted, id, other(s), { '1,1': 'red_carpet' })).toBeNull();
+    expect(reshapeHotel(painted, id, other(s), { ...floorCells, '1,2': 'red_carpet' })).toBeNull();
+    const r = hotel(reshapeHotel(painted, id, other(s), { ...floorCells })!);
     expect('floorCells' in r).toBe(false);
+    expect(hotel(painted).floorCells).toEqual({ '1,1': 'red_carpet', '1,2': 'stone_tiles' });
   });
 });

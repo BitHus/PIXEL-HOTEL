@@ -28,6 +28,77 @@ function freshDb(): { db: Db; a: number; b: number; c: number } {
 const KEY = 'key0000000000001';
 const DAY = 86_400_000;
 
+describe('gift receipts', () => {
+  it('recognises legacy full sends after cleanup, even when gifts are disabled', () => {
+    const { db, a, b } = freshDb();
+    const body = { to: 'Bob Inn', item: TURNIP, key: KEY };
+    const s = sendGift(db, a, body, true, now);
+    if (!s.ok) throw new Error(s.error);
+    const later = now + GIFT_DONE_KEEP_MS + 1;
+    claimGift(db, b, s.id, now);
+    ackGift(db, b, s.id, now);
+    expect(sendGift(db, a, { key: KEY }, false, later)).toEqual(s);
+    expect(pruneGifts(db, later)).toBe(1);
+    expect(db.prepare('SELECT receiver_id, item, giver_name, returned FROM gifts WHERE id = ?').get(s.id))
+      .toEqual({ receiver_id: a, item: '{}', giver_name: '', returned: 0 });
+    expect(pruneGifts(db, later + DAY)).toBe(0);
+    expect(sendGift(db, a, body, false, later)).toEqual(s);
+    expect(sendGift(db, a, body, true, later)).toEqual(s);
+    expect(sendGift(db, a, { key: KEY }, true, later)).toEqual(s);
+    expect(sendGift(db, a, { key: 'missingkey' }, true, later)).toEqual({ ok: false, error: 'gone' });
+    expect(giftBox(db, a, later)).toMatchObject({ sentToday: 0, gifts: [] });
+    expect(giftBox(db, b, later).gifts).toEqual([]);
+    expect(deleteAccount(db, 'anna')).toEqual({ ok: true });
+    expect(db.prepare('SELECT id FROM gifts WHERE id = ?').get(s.id)).toBeUndefined();
+  });
+
+  it('does not deliver a returned gift again after its giver has collected it', () => {
+    const { db, a, b } = freshDb();
+    const body = { to: 'Bob Inn', item: TURNIP, key: KEY };
+    const s = sendGift(db, a, body, true, now);
+    if (!s.ok) throw new Error(s.error);
+    expect(refuseGift(db, b, s.id, now).ok).toBe(true);
+    expect(claimGift(db, a, s.id, now).ok).toBe(true);
+    expect(ackGift(db, a, s.id, now).ok).toBe(true);
+    const later = now + GIFT_DONE_KEEP_MS + 1;
+    expect(pruneGifts(db, later)).toBe(1);
+    expect(sendGift(db, a, body, true, later)).toEqual(s);
+    expect(giftBox(db, b, later).gifts).toEqual([]);
+    expect(claimGift(db, a, s.id, later).ok).toBe(false);
+  });
+
+  it('still removes expired gifts whose giver has gone', () => {
+    const { db, a } = freshDb();
+    expect(sendGift(db, a, { to: 'Bob Inn', item: TURNIP, key: KEY }, true, now).ok).toBe(true);
+    expect(deleteAccount(db, 'anna').ok).toBe(true);
+    const expired = now + GIFT_EXPIRE_MS + 1;
+    expect(expireGifts(db, expired)).toBe(1);
+    expect(pruneGifts(db, expired + GIFT_DONE_KEEP_MS + 1)).toBe(1);
+    expect(db.prepare('SELECT id FROM gifts').all()).toEqual([]);
+  });
+
+  it.each(['pending', 'opened', 'done'])('keeps the send limit when a receiver deletes a %s gift with their account', state => {
+    const { db, a, b } = freshDb();
+    const body = { to: 'Bob Inn', item: TURNIP, key: KEY };
+    const s = sendGift(db, a, body, true, now);
+    if (!s.ok) throw new Error(s.error);
+    if (state !== 'pending') claimGift(db, b, s.id, now);
+    if (state === 'done') ackGift(db, b, s.id, now);
+    expect(deleteAccount(db, 'bob')).toEqual({ ok: true });
+    expect(db.prepare('SELECT receiver_id, item, giver_name, state, changed_at FROM gifts WHERE id = ?').get(s.id))
+      .toEqual({ receiver_id: a, item: '{}', giver_name: '', state: 'done', changed_at: now });
+    expect(giftBox(db, a, now)).toMatchObject({ sentToday: 1, gifts: [] });
+    expect(claimGift(db, a, s.id, now).ok).toBe(false);
+    expect(sendGift(db, a, body, true, now)).toEqual(s);
+    const next = { ...body, to: 'Cleo Inn', key: 'anotherkey' };
+    expect(sendGift(db, a, next, true, now)).toEqual({ ok: false, error: 'daily_cap' });
+    expect(sendGift(db, a, next, true, now + DAY).ok).toBe(true);
+    const later = now + GIFT_DONE_KEEP_MS + 1;
+    expect(pruneGifts(db, later)).toBe(0);
+    expect(sendGift(db, a, body, true, later)).toEqual(s);
+  });
+});
+
 describe('migration 8', () => {
   it('an older database keeps its accounts and gets the gifts table and the switch (default on)', () => {
     const d = new Database(':memory:');
@@ -194,7 +265,7 @@ describe('open exactly once, refuse, expire', () => {
     expect(giftBox(db, b, now).gifts).toMatchObject([{ id: s1.id, from: GIFT_FORMER_GIVER }]);
     expect(db.prepare('SELECT COUNT(*) AS n FROM gifts WHERE id = ?').get(s2.id)).toEqual({ n: 0 });
     expect(JSON.stringify(db.prepare('SELECT * FROM gifts').all())).not.toContain('anna');
-    // pruning: a done row is kept GIFT_DONE_KEEP_MS after its last change, then deleted; a pending one never
+    // Only handled gifts lose their details after GIFT_DONE_KEEP_MS.
     const s3 = sendGift(db, b, { to: 'Cleo Inn', item: TURNIP, key: 'key0000000000003' }, true, now);
     if (!s3.ok) throw new Error('send');
     claimGift(db, c, s3.id, now);
@@ -235,6 +306,18 @@ describe('HTTP routes behind PB_GIFTS', () => {
   const post = (base: string, token: string, path: string, body: unknown) =>
     fetch(base + path, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
 
+  it('only the sender can retrieve a receipt by key and a lookup never creates a gift', async () => {
+    const { base, db } = await serve({ PB_GIFTS: '1' });
+    const a = await user(base, 'anna');
+    const b = await user(base, 'bob');
+    const path = '/api/gifts/send';
+    const sent = await (await post(base, a, path, { to: 'Bob Inn', item: TURNIP, key: KEY })).json();
+    expect(await (await post(base, a, path, { key: KEY })).json()).toEqual(sent);
+    const other = await post(base, b, path, { key: KEY });
+    expect(other.status).toBe(404);
+    expect(await other.json()).toMatchObject({ error: 'gone' });
+    expect(db.prepare('SELECT COUNT(*) AS n FROM gifts').get()).toEqual({ n: 1 });
+  });
   it('off: the box says off, a send is 403 off', async () => {
     const { base } = await serve({});
     const a = await user(base, 'anna');

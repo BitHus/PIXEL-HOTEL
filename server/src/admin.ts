@@ -83,6 +83,10 @@ export function deleteAccount(db: Db, username: unknown): { ok: true } | { ok: f
     forgetInReports(db, id);
     db.prepare("DELETE FROM gifts WHERE giver_id = ? AND state IN ('done', 'refused')").run(id);
     db.prepare('UPDATE gifts SET giver_name = ? WHERE giver_id = ?').run(GIFT_FORMER_GIVER, id);
+    // Keep only the sender's receipt for retries and today's limit. Drop the link
+    // to the deleted receiver and the contents, just like pruneGifts.
+    db.prepare(`UPDATE gifts SET receiver_id = giver_id, state = 'done', item = '{}', giver_name = '', returned = 0
+                WHERE receiver_id = ? AND giver_id IS NOT NULL AND giver_id <> ?`).run(id, id);
     db.prepare('DELETE FROM accounts WHERE id = ?').run(id);
   })();
   return { ok: true };

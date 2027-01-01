@@ -19,10 +19,16 @@ export interface RoomsView {
 
 export const ROOMS_EMPTY = EMPTY_LINES.rooms;
 
+/** An exact player card title goes to the same public name as a tap on that card. */
+export function playerForGo(doors: readonly OpenDoor[], query: string): string | undefined {
+  const q = query.trim().toLowerCase();
+  return doors.find(r => r.name.toLowerCase() === q || (r.name + "'s room").toLowerCase() === q)?.name;
+}
+
 /** Keep Go visits by player name when an open door and a resident share a name. */
 export function residentForGo(all: readonly RoomRow[], doors: readonly OpenDoor[], query: string): string | undefined {
   const q = query.trim().toLowerCase();
-  if (!q || doors.some(r => r.name.toLowerCase() === q)) return;
+  if (!q || playerForGo(doors, q)) return;
   return all.find(r => r.name.toLowerCase() === q || r.owner.toLowerCase() === q)?.id;
 }
 

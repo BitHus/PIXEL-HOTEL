@@ -23,7 +23,7 @@ import { mergeGains,
   type StyleKind, type WorldType, type ShowcaseView, type FishSize, type Rng, type NewPlayerChoice, type ServeResult, type SplicePreview,
   type Avatar, type AvatarLook, type BagTab, type SlotLayout, type SlotRef, type HandSlot, type Equipped, type ChatLine, type FurnitureItem,
   type GameAPI, type GameState, type Inventory, type ItemsResult, type NavGrid, type PlaceAt, type PlacedPlace, type PlacingSession, type SnapMode,
-  parkRoom, type Player, type Point, type Rect, type RestoreJob, type Room, type RoomState, type SitResult,
+  parkRoom, roomScore, type Player, type Point, type Rect, type RestoreJob, type Room, type RoomState, type SitResult,
   type RatsRound,
 } from '@pixel-hotel/shared';
 import type { CarnivalGameId, CarnivalPlay, CarnivalView } from '@pixel-hotel/shared';
@@ -353,6 +353,10 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async getItems(): Promise<FurnitureItem[]> { return roomsApi.getItems(this); }
 
   async getPlacedCounts(): Promise<Record<string, number>> { return roomsApi.getPlacedCounts(this); }
+  async getSuiteStars(): Promise<number> {
+    const suite = this.state.rooms.find(r => r.id === this.state.player.hotelRoomId);
+    return suite ? roomScore(suite, this.state.items).stars : 1;
+  }
   async getPlacedPlaces(): Promise<Record<string, PlacedPlace[]>> { return roomsApi.getPlacedPlaces(this); }
   async placeItem(uid: number, at: PlaceAt): Promise<ItemsResult> { return roomsApi.placeItem(this, uid, at); }
   async moveItem(uid: number, at: PlaceAt): Promise<ItemsResult> { return roomsApi.moveItem(this, uid, at); }
@@ -388,7 +392,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async buyStyle(kind: StyleKind, id: string): Promise<boolean> { return roomsApi.buyStyle(this, kind, id); }
   async applyStyle(roomId: number, kind: StyleKind, id: string): Promise<Room | null> { return roomsApi.applyStyle(this, roomId, kind, id); }
   async setWorldType(roomId: number, type: WorldType | null): Promise<Room | null> { return roomsApi.setWorldType(this, roomId, type); }
-  async reshapeHotel(roomId: number, shapeId: string): Promise<Room | null> { return roomsApi.reshapeHotel(this, roomId, shapeId); }
+  async reshapeHotel(roomId: number, shapeId: string, confirmedFloor?: Room['floorCells']): Promise<Room | null> { return roomsApi.reshapeHotel(this, roomId, shapeId, confirmedFloor); }
   async giftable(): Promise<GiftItem[]> { return giftsApi.giftable(this); }
   async giftTake(item: GiftItem, to: string, key: string): Promise<boolean> { return giftsApi.giftTake(this, item, to, key); }
   async giftsOut(): Promise<GiftOut[]> { return giftsApi.giftsOut(this); }

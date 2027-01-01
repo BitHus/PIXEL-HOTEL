@@ -35,6 +35,7 @@ export interface CloudApi {
   /** L20 GIFTS (server/src/gifts.ts): the own box (on = the server switch PB_GIFTS), send with a once-only key, open, acknowledge, refuse, switch. */
   giftBox(): Promise<CloudApiResult<{ on: boolean; gifts: GiftView[]; off: boolean; sentToday: number }>>;
   giftSend(to: string, item: GiftItem, key: string): Promise<CloudApiResult<number>>;
+  giftReceipt(key: string): Promise<CloudApiResult<{ id: number }>>;
   giftClaim(id: number): Promise<CloudApiResult<GiftView>>;
   giftAck(id: number): Promise<CloudApiResult<true>>;
   giftRefuse(id: number): Promise<CloudApiResult<true>>;
@@ -139,6 +140,7 @@ export function createCloudApi(cfg: CloudConfig, storage: SaveStorage, fetchFn: 
     giftBox: () =>
       call('/api/gifts?fishSizes=1', 'GET', undefined, (b): b is { on: boolean; gifts: GiftView[]; off: boolean; sentToday: number } =>
         isObj(b) && typeof b.on === 'boolean' && Array.isArray(b.gifts) && typeof b.off === 'boolean' && typeof b.sentToday === 'number'),
+    giftReceipt: key => call('/api/gifts/send', 'POST', { key }, (b): b is { id: number } => isObj(b) && typeof b.id === 'number'),
     async giftSend(to, item, key) {
       const r = await call('/api/gifts/send', 'POST', { to, item, key }, (b): b is { id: number } => isObj(b) && typeof b.id === 'number');
       return r.ok ? { ok: true, value: r.value.id } : r;

@@ -45,6 +45,8 @@ export function sendGift(db: Db, giverId: number, body: { to?: unknown; item?: u
   if (!isGiftKey(body.key)) return { ok: false, error: 'bad_request' };
   const same = db.prepare('SELECT id FROM gifts WHERE giver_id = ? AND send_key = ?').get(giverId, body.key) as { id: number } | undefined;
   if (same) return { ok: true, id: same.id };
+  // A key alone asks for proof of delivery. It can never create another gift.
+  if (body.item === undefined && body.to === undefined) return { ok: false, error: 'gone' };
   if (!on) return { ok: false, error: 'off' };
   const giverName = getPublicName(db, giverId);
   if (!giverName) return { ok: false, error: 'no_name' };
@@ -76,9 +78,15 @@ export function expireGifts(db: Db, now: number): number {
   return old.length;
 }
 
-/** AU-5: handled gift rows (done or refused) older than GIFT_DONE_KEEP_MS are deleted (minute sweep in http.ts). */
+/** Legacy saves retry full sends indefinitely. Strip handled gifts down to the
+ * same receipt as deleteAccount, keeping (giver, key) until the giver is gone. */
 export function pruneGifts(db: Db, now: number): number {
-  return db.prepare("DELETE FROM gifts WHERE state IN ('done', 'refused') AND changed_at < ?").run(now - GIFT_DONE_KEEP_MS).changes;
+  const cutoff = now - GIFT_DONE_KEEP_MS;
+  const handled = "state IN ('done', 'refused') AND changed_at < ?";
+  const removed = db.prepare(`DELETE FROM gifts WHERE giver_id IS NULL AND ${handled}`).run(cutoff);
+  const stripped = db.prepare(`UPDATE gifts SET receiver_id = giver_id, state = 'done', item = '{}', giver_name = '', returned = 0
+    WHERE giver_id IS NOT NULL AND item <> '{}' AND ${handled}`).run(cutoff);
+  return removed.changes + stripped.changes;
 }
 
 function flipBack(db: Db, id: number, giverId: number | null, now: number): void {

@@ -3,7 +3,8 @@
 // stools, lamps ...) is drawn by RoomView3d as usual; these come from shared/data/hotelRooms.json and are merged into one mesh per material
 // (floor group + wall group, the wall group hides with the cut-away back wall). Invisible boxes are the tap targets. No rules here.
 import * as THREE from 'three';
-import { BUILD_CELL, HOTEL_LOBBY_ID, lobbyZone, hotelLookup, isHotelType, type LandingDoor, type PublicScene } from '@pixel-hotel/shared';
+import { BUILD_CELL, HOTEL_LOBBY_ID, doorZoneRect, liftSpotRect, lobbyZone, hotelLookup, isHotelType, type LandingDoor, type PublicScene } from '@pixel-hotel/shared';
+import { stepMat, type DoorMat } from '../room/doorMats3d.ts';
 import { YAW } from '../core/facing.ts';
 import { dropFlames, hex, reducedMotion, U } from '../kit.ts';
 import { SURFACE_Y } from '../models.ts';
@@ -37,6 +38,14 @@ const SPARKS = 16;
 const SPARK_LIFE = 1.1;
 const SPARK_FALL = 2.4;
 
+/** Only the lobby has a separate lift. On both landings the bottom doorway is the lift. */
+export function hotelMats(scene: PublicScene): DoorMat[] {
+  const lobby = scene.place === 'lobby';
+  // Lift the arrows above the 0.06-high red mat at the bottom door (world.ts).
+  const door = { ...stepMat(lobby ? 'square' : 'landing', doorZoneRect(scene.room), 'down'), ground: 0.04 };
+  return lobby ? [door, stepMat('landing', liftSpotRect(), 'up')] : [door];
+}
+
 /** Builds the pieces of this scene (and the doors of a landing) under `parent`. */
 export function buildHotelProps(parent: THREE.Object3D, scene: PublicScene, doors: readonly LandingDoor[] = []): HotelProps {
   const group = new THREE.Group();
@@ -64,7 +73,9 @@ export function buildHotelProps(parent: THREE.Object3D, scene: PublicScene, door
   const owned: { dispose(): void }[] = [];
   /** The fire bowl's ember bed (world units), when the scene has one. */
   let fire: THREE.Vector3 | null = null;
-  const addHit = (hit: HotelHit, box: THREE.Box3): void => {
+  const floorHits: THREE.Mesh<THREE.BoxGeometry>[] = [];
+  const activeHits = () => wall.visible ? hits.children as THREE.Mesh<THREE.BoxGeometry>[] : floorHits;
+  const addHit = (hit: HotelHit, box: THREE.Box3, onWall: boolean): void => {
     const size = box.getSize(new THREE.Vector3());
     const geo = new THREE.BoxGeometry(Math.max(0.3, size.x), Math.max(0.3, size.y), Math.max(0.3, size.z));
     owned.push(geo);
@@ -72,6 +83,7 @@ export function buildHotelProps(parent: THREE.Object3D, scene: PublicScene, door
     box.getCenter(m.position);
     m.userData.hit = hit;
     hits.add(m);
+    if (!onWall) floorHits.push(m);
   };
 
   for (const item of scene.items) {
@@ -86,7 +98,7 @@ export function buildHotelProps(parent: THREE.Object3D, scene: PublicScene, door
     (type.wall ? wall : floor).add(model);
     model.updateMatrixWorld(true);
     if (item.typeId === 'fire_bowl') fire = new THREE.Box3().setFromObject(model).getCenter(new THREE.Vector3()).setY(p.y + 0.5);
-    if (item.typeId !== 'fiddle_rug') addHit({ kind: 'piece', typeId: item.typeId, uid: item.uid }, new THREE.Box3().setFromObject(model));
+    if (item.typeId !== 'fiddle_rug') addHit({ kind: 'piece', typeId: item.typeId, uid: item.uid }, new THREE.Box3().setFromObject(model), !!type.wall);
   }
 
   // Landing doors: a doorway on the back wall over each door's two cells, the plate over it (one atlas for the landing).
@@ -111,7 +123,7 @@ export function buildHotelProps(parent: THREE.Object3D, scene: PublicScene, door
       pf.position.set(g.position.x, 2.11, WALL_FACE + DOOR_OUT + 0.125);
       faces.add(pf);
       g.updateMatrixWorld(true);
-      addHit({ kind: 'door', slot: d.slot }, new THREE.Box3().setFromObject(g));
+      addHit({ kind: 'door', slot: d.slot }, new THREE.Box3().setFromObject(g), true);
     }
     group.updateMatrixWorld(true);
     const plates = [...faces.children] as THREE.Mesh[];
@@ -169,11 +181,11 @@ export function buildHotelProps(parent: THREE.Object3D, scene: PublicScene, door
       return true;
     },
     pick(ray) {
-      const hit = ray.intersectObjects(hits.children, false)[0];
+      const hit = ray.intersectObjects(activeHits(), false)[0];
       return (hit?.object.userData.hit as HotelHit | undefined) ?? null;
     },
     things: () =>
-      (hits.children as THREE.Mesh<THREE.BoxGeometry>[]).map((m) => {
+      activeHits().map((m) => {
         const { width, height, depth } = m.geometry.parameters;
         return { hit: m.userData.hit as HotelHit, x: m.position.x, z: m.position.z, hw: width / 2, hd: depth / 2, h: m.position.y + height / 2 };
       }),

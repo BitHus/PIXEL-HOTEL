@@ -125,7 +125,10 @@ export function createLiveChat(deps: {
       list.push({ lineId, name: c.name, text: g.text, at: t, accountId: c.accountId });
       if (list.length > LIVE_CHAT_CONTEXT) list.splice(0, list.length - LIVE_CHAT_CONTEXT);
       recent.set(id, list);
-      const out: LiveServerMessage = { t: 'chat', sid: c.sid, lineId, name: c.name, text: g.text, at: t };
+      // Older clients resend any chat line labelled "You" as local input.
+      // Disambiguate only the chat label, keeping the real name in moderation records.
+      const name = c.name === 'You' ? 'You (player)' : c.name;
+      const out: LiveServerMessage = { t: 'chat', sid: c.sid, lineId, name, text: g.text, at: t };
       for (const o of deps.conns()) if (o.space === space && !o.mutes.has(c.accountId)) send(o, out);
     },
 

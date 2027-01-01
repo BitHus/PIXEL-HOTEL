@@ -13,6 +13,8 @@ export interface ChatLine {
   kind: ChatKind;
   /** Who said it ('You', a guest); none for system lines. */
   who?: string;
+  /** Only local input may go to the live socket. A display name is not an identity. */
+  local?: boolean;
   text: string;
   /** ms (the caller's clock). */
   at: number;
@@ -67,7 +69,7 @@ export function createChatBus(now: () => number, me = 'You'): ChatBus {
   const post = (l: ChatPost): ChatLine | null => {
     const text = l.text.trim();
     if (text === '') return null;
-    const line: ChatLine = { id: next++, kind: l.kind, text, at: l.at ?? now(), ...(l.who ? { who: l.who } : {}) };
+    const line: ChatLine = { ...l, id: next++, text, at: l.at ?? now() };
     lines.push(line);
     if (lines.length > CHAT_LOG_MAX) lines.splice(0, lines.length - CHAT_LOG_MAX);
     for (const fn of listeners) fn(line);
@@ -87,7 +89,7 @@ export function createChatBus(now: () => number, me = 'You'): ChatBus {
       // A blocked word is masked, the rest of the line goes (the filter's 'blocked' text); every other refusal sends nothing.
       if (!r.ok && r.reason !== 'blocked') return { ok: false, text: '', reason: r.reason };
       outbox(r.text);
-      post({ kind: 'say', who: me, text: r.text });
+      post({ kind: 'say', who: me, text: r.text, local: true });
       return { ok: true, text: r.text, reason: r.reason };
     },
     setOutbox(fn) {

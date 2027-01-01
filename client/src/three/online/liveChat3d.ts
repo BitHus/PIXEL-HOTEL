@@ -6,6 +6,7 @@
 // With chat off nothing of this shows: the drawer stays the local log it always was. The server owns the filter, rates, mutes, reports.
 import * as THREE from 'three';
 import type { LiveServerMessage } from '@pixel-hotel/shared';
+import type { ChatBus } from '../core/chatBus.ts';
 import { chatOnFromHealth, chatRefusalText, LiveChatModel, REPORT_KINDS, REPORT_LABELS } from './liveChatModel.ts';
 import type { LiveSocket } from './liveSocket.ts';
 import type { PresenceStore, RemoteAvatar } from './presence.ts';
@@ -17,7 +18,7 @@ export interface LiveChat3dDeps {
   store: Pick<PresenceStore, 'you' | 'avatars'>;
   remote: { headOf(sid: number): { x: number; y: number; z: number } | null };
   toScreen(p: THREE.Vector3): { x: number; y: number };
-  bus: { post(l: { kind: 'say' | 'system'; who?: string; text: string }): unknown; on(fn: (l: { kind: string; who?: string; text: string }) => void): () => void };
+  bus: Pick<ChatBus, 'post' | 'on'>;
   /** GET /api/health of the game server (its `flags` say whether chat is on). */
   health(): Promise<unknown>;
   /** In a shared space now (joined and the server's state is in). */
@@ -65,17 +66,20 @@ export function createLiveChat3d(d: LiveChat3dDeps): LiveChat3d {
   const bubbles = new Map<number, HTMLDivElement>();
   const v = new THREE.Vector3();
   let healthAsk = 0;
+  let spaceGeneration = 0;
 
   // A typed line (or a wheel phrase) of mine: to the space too, while chat is on.
   d.bus.on((l) => {
-    if (l.kind !== 'say' || l.who !== 'You' || !model.on) return;
+    if (l.kind !== 'say' || !l.local || !model.on) return;
     // O3: joined but the connection is away (dropped, reconnecting): the line did NOT go out; say so instead of a silent loss.
     if (d.joined?.() && (!d.inSpace() || !d.socket.ready)) return markUnsent(l.text);
     if (!d.inSpace() || !d.socket.ready) return;
     const text = l.text;
     if (!d.rules) return d.socket.chat(text);
+    const started = spaceGeneration;
     void d.rules.ensure().then((ok) => {
-      if (ok && !d.socket.ready) markUnsent(text); // the connection went while the rules were read
+      if (started !== spaceGeneration || !model.on || !d.inSpace()) return d.toast('Not sent. Only you saw that line.');
+      if (ok && !d.socket.ready) markUnsent(text);
       else if (ok) d.socket.chat(text);
       else d.toast('Only you saw that. Agree to the house rules to chat.');
     });
@@ -130,14 +134,15 @@ export function createLiveChat3d(d: LiveChat3dDeps): LiveChat3d {
   }
 
   function apply(m: LiveServerMessage, now: number): void {
+    if (m.t === 'hello' || m.t === 'space_state') spaceGeneration++;
     if (m.t === 'hello') {
       model.apply(m, null, now);
       return askHealth();
     }
     const was = model.on;
-    if (m.t === 'left') model.noteLeft(m.sid, d.store.avatars(now).find((a) => a.sid === m.sid)?.name ?? null, now); // AU-3
+    if (m.t === 'left') model.noteLeft(m.sid, null, now);
     const said = model.apply(m, d.store.you, now);
-    if (said) d.bus.post({ kind: 'say', who: said.who, text: said.text });
+    if (said) d.bus.post({ kind: 'say', who: said.who, text: said.text, local: false });
     if (m.t === 'chat_refused' && m.reason !== 'off') {
       const text = chatRefusalText(m.reason, m.until, Date.now());
       d.bus.post({ kind: 'system', text });
@@ -314,6 +319,7 @@ export function createLiveChat3d(d: LiveChat3dDeps): LiveChat3d {
     },
     forgetRoom: () => model.forgetRoom(),
     clear() {
+      spaceGeneration++;
       model.clear();
       clearBubbles();
     },

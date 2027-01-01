@@ -25,7 +25,7 @@ import { houseRulesGate } from '../../ui/houseRulesGate.ts';
 import type { Place3d, VisitPlace3d } from '../game/places3d.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { PlateSource } from '../people/nameplate3d.ts';
-import { createLiveChat3d } from './liveChat3d.ts';
+import { createLiveChat3d, type LiveChat3dDeps } from './liveChat3d.ts';
 import { FINAL_ERRORS, LiveSocket, type SocketLike } from './liveSocket.ts';
 import { onlineConfig, type OnlineEnv } from './onlineConfig.ts';
 import {
@@ -102,7 +102,7 @@ export interface Online3dDeps {
   away(): boolean;
   addToMenu(icon: 'online' | 'room', label: string, title: string, on: () => void): HTMLButtonElement;
   toast(text: string): void;
-  chat: { on(fn: (l: { kind: string; who?: string; text: string }) => void): () => void; post(l: { kind: 'say' | 'system'; who?: string; text: string }): unknown };
+  chat: LiveChat3dDeps['bus'];
   /** D8 emotes together: a small gold puff at this spot (world units). */
   sparkle?(x: number, y: number, z: number): void;
   /** World point -> CSS px (the chat bubbles over remote heads). */
@@ -119,7 +119,7 @@ export interface Online3dDeps {
     /** The one-panel system used by Online and Rooms. */
     panels: Panels;
     seats: Place3d;
-    show(room: Room, items: FurnitureItem[], at: Point, swapped?: () => void): Promise<boolean>;
+    show(room: Room, items: FurnitureItem[], at: Point, swapped?: () => void, canEnter?: () => boolean): Promise<boolean>;
     playing?(): boolean;
     openSuite(): Promise<void>;
     attach(v: VisitPlace3d): void;
@@ -237,9 +237,10 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
   let panel: VisitPanel3d | null = null;
   const v = d.visits;
   // Session polling runs every 500 ms. Check the stored session too on a visit or a shortcut tap.
-  const member = (): string | null => gate() === 'ready' && sessionToken(d.storage) === session.token ? ownName : null;
+  const sessionCurrent = (): boolean => gate() === 'ready' && sessionToken(d.storage) === session.token;
+  const member = (): string | null => sessionCurrent() ? ownName : null;
   const visit = v
-    ? createVisit3d({ api: v.api, cloud, me: d.me, shownRoom: () => d.shown().room, away: d.away, seats: v.seats, show: v.show, ...(v.playing ? { playing: v.playing } : {}), openSuite: v.openSuite, attach: v.attach, toast: d.toast, member })
+    ? createVisit3d({ api: v.api, cloud, me: d.me, shownRoom: () => d.shown().room, away: d.away, seats: v.seats, show: v.show, ...(v.playing ? { playing: v.playing } : {}), openSuite: v.openSuite, attach: v.attach, toast: d.toast, member, sessionCurrent })
     : null;
   /** The space def a room space draws and seats against: built from the room shown now (the visited view or the own live suite). */
   let roomDef: { room: Room; items: readonly FurnitureItem[]; def: LiveSpaceDef } | null = null;
@@ -480,8 +481,9 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
   };
   // The emote wheel logs 'emote' lines as You (core/chatWire3d.ts); the label names the emote.
   d.chat.on((l) => {
-    if (l.who === 'You') wake();
-    if (!joined || l.kind !== 'emote' || l.who !== 'You') return;
+    if (!l.local) return;
+    wake();
+    if (!joined || l.kind !== 'emote') return;
     const id = emoteIdFromLabel(l.text);
     if (id) socket.emote(id);
   });

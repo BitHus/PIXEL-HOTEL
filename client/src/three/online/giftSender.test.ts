@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import {
-  applyChange, createNewPlayer, DEFAULT_NEW_PLAYER, isGiftKey, newGiftKey, readSave, takeGift, toSaveText, type GameAPI,
+  applyChange, createNewPlayer, DEFAULT_NEW_PLAYER, GIFT_DONE_KEEP_MS, isGiftKey, newGiftKey, readSave, takeGift, toSaveText, type GameAPI,
 } from '@pixel-hotel/shared';
 import { createCloudApi, type CloudApi } from '../../api/cloudApi.ts';
 import { CLOUD_SESSION_KEY } from '../../api/cloudSave.ts';
@@ -45,26 +45,65 @@ it('recognises the same login, never guests, and invalidates a stale session', a
   expect((await cloud.giftAccount())?.tag).not.toBe(first.tag);
 });
 
-function setup(keys: string[]) {
+function setup(keys: string[], at = Date.now()) {
   vi.stubGlobal('document', { createElement: (tag: string) => new Part(tag) });
   let tag = b;
   const giftSend = vi.fn(async () => ({ ok: true, value: 1 }));
+  const giftReceipt = vi.fn<CloudApi['giftReceipt']>().mockResolvedValue({ ok: false, error: 'gone' });
   const giftSettle = vi.fn();
   const ui = new Part();
   const giftTake = vi.fn(async (_item: typeof item, _name: string, _key: string) => true);
   const cloud = {
     giftAccount: async () => ({ tag, current: () => true }),
-    giftSend, giftBox: async () => ({ ok: true, value: { on: true, off: false, sentToday: 0, gifts: [] } }),
+    giftSend, giftReceipt, giftBox: async () => ({ ok: true, value: { on: true, off: false, sentToday: 0, gifts: [] } }),
   } as unknown as CloudApi;
-  const api = { giftTake, giftable: async () => [item], giftSettle, giftsOut: async () => keys.map(key => ({ key, item, to: 'Bo' })) } as unknown as GameAPI;
+  const api = { giftTake, giftable: async () => [item], giftSettle, giftsOut: async () => keys.map(key => ({ key, item, to: 'Bo', at })) } as unknown as GameAPI;
   const gifts = createGifts3d({ ui: asEl(ui), api, cloud, toast: vi.fn(), ready: () => true,
     addTile: () => new Part('button') as unknown as HTMLButtonElement });
   const tick = async (now = 0) => {
     gifts.tick(now);
     await new Promise(resolve => setTimeout(resolve, 0));
   };
-  return { tick, ui, gifts, giftTake, giftSend, giftSettle, login: (id: string) => { tag = id; gifts.reset(); } };
+  return { tick, ui, gifts, giftTake, giftSend, giftReceipt, giftSettle, login: (id: string) => { tag = id; gifts.reset(); } };
 }
+
+it('gift receipts: after retention only check the key and never resend or refund without proof', async () => {
+  const t = setup([key(a), key(b)], Date.now() - GIFT_DONE_KEEP_MS);
+  await t.tick();
+  expect(t.giftReceipt).toHaveBeenCalledExactlyOnceWith(key(b));
+  expect(t.giftSend).not.toHaveBeenCalled();
+  expect(t.giftSettle).not.toHaveBeenCalled();
+  t.gifts.pickFor('Bo');
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(t.ui.button('Turnip')).toBeTruthy();
+  const state = applyChange(createNewPlayer(DEFAULT_NEW_PLAYER, 0), { reason: 'debug', materials: { turnip: 3 } }, 1)!;
+  const old = takeGift(state, item, 'Bo', key(b), 2)!;
+  expect(takeGift(old, item, 'Bo', key(b, 0.5), 2 + GIFT_DONE_KEEP_MS)?.player.gifts?.out).toHaveLength(2);
+});
+
+it('gift receipts: a retained receipt settles the old gift without sending an item', async () => {
+  const t = setup([key(b)], Date.now() - GIFT_DONE_KEEP_MS - 1);
+  t.giftReceipt.mockResolvedValueOnce({ ok: true, value: { id: 1 } });
+  await t.tick();
+  expect(t.giftSend).not.toHaveBeenCalled();
+  expect(t.giftSettle).toHaveBeenCalledExactlyOnceWith(key(b), true);
+});
+
+it('gift receipts: a lookup cannot create a gift even against an older server', async () => {
+  const storage = memoryStorage();
+  storage.set(CLOUD_SESSION_KEY, JSON.stringify({ username: 'Anna', token: 'one' }));
+  const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ id: 1 }));
+  const cloud = createCloudApi({ baseUrl: 'https://example.invalid' }, storage, fetchFn);
+  expect(await cloud.giftReceipt(key(b))).toEqual({ ok: true, value: { id: 1 } });
+  expect(fetchFn.mock.calls[0]?.[1]?.body).toBe(JSON.stringify({ key: key(b) }));
+});
+
+it('gift receipts: a fresh gift still retries with its original key', async () => {
+  const t = setup([key(b)], Date.now() - 86_400_000);
+  await t.tick();
+  expect(t.giftReceipt).not.toHaveBeenCalled();
+  expect(t.giftSend).toHaveBeenCalledExactlyOnceWith('Bo', item, key(b));
+});
 
 it('Send uses the current sender for both the saved and transmitted key', async () => {
   const t = setup([key(a)]);

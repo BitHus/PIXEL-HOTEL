@@ -7,7 +7,7 @@ import type * as THREE from 'three';
 import {
   TO_LET_TAP, hotelDoorTarget, landingOf, landingScene, liftButtons, liftSpotRect, lobbyScene, howToGet, howToGetStyle, getFurnitureType, getStyle, residentScene, suiteArrival, type ResidentScene,
   onMainDoor, publicArrival, publicSpotAt, type GameAPI, type HotelFloor, type HotelTarget, type LandingDoor, type LiftButton, type Point,
-  type PublicScene, type PublicSpot, PALETTE_NAMES, roomScore, type AvatarLook, type OwnDoor, doorZoneRect,
+  type PublicScene, type PublicSpot, PALETTE_NAMES, type AvatarLook, type OwnDoor,
 } from '@pixel-hotel/shared';
 import type { Toast } from '../../ui/toast.ts';
 import { personCue, thingCue } from '../core/cueShapes.ts';
@@ -15,10 +15,10 @@ import type { Cue, CueAct } from '../core/nearCue.ts';
 import type { Place3d } from '../game/places3d.ts';
 import { U } from '../kit.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
-import { matsMesh, stepMat } from '../room/doorMats3d.ts';
+import { matsMesh } from '../room/doorMats3d.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { localHotelSource, type HotelSource } from './hotelSource.ts';
-import { buildHotelProps, type HotelHit, type HotelProps } from './hotelScene3d.ts';
+import { buildHotelProps, hotelMats, type HotelHit, type HotelProps } from './hotelScene3d.ts';
 import { createLiftSheet } from './lift3d.ts';
 import { buildFigures, buildLobbyLife, type LobbyLife3d } from './lobbyLife3d.ts';
 import { createPublicGuard } from './publicGuard.ts';
@@ -84,11 +84,9 @@ export function setupHotel3d(h: Hotel3dHooks) {
   const doorWatch = createDoorWatch();
   const suiteWatch = createDoorWatch();
   const playing = (): boolean => h.playing?.() ?? true;
-  /** The stars of your suite when you last stood in it (your plate shows them). */
-  let suiteStars = 1;
-  const ownDoor = (): OwnDoor => {
+  const ownDoor = async (): Promise<OwnDoor> => {
     const look = h.look();
-    return { stars: suiteStars, hat: look?.hat || null, top: (look ? PALETTE_NAMES[look.shirt] : undefined) ?? 'crimson' };
+    return { stars: await api.getSuiteStars(), hat: look?.hat || null, top: (look ? PALETTE_NAMES[look.shirt] : undefined) ?? 'crimson' };
   };
 
   const floorOf = (s: PublicScene | null): 'lobby' | HotelFloor => (s === null || s.place === 'lobby' || isHome(s) ? 'lobby' : (s.place as { landing: HotelFloor }).landing);
@@ -100,7 +98,9 @@ export function setupHotel3d(h: Hotel3dHooks) {
   async function enter(next: PublicScene, at: Point): Promise<void> {
     lift.close();
     const visit = isHome(next) ? next : null;
-    const nextDoors = next.place === 'lobby' || visit ? [] : landingOf(floorOf(next) as HotelFloor, source.neighbours(), ownDoor());
+    const nextDoors = next.place !== 'lobby' && 'landing' in next.place
+      ? landingOf(next.place.landing, source.neighbours(), next.place.landing === 1 ? await ownDoor() : null)
+      : [];
     const rules = (): void => guard.enter(next, () => me.pos, { anchor: at, ...(isHome(next) ? { showcases: next.showcases } : {}) });
     if (!(await h.show(next, at, rules))) return; // busy (another switch runs): nothing changed
     // show() ended the place before (the props of an earlier public room are gone): build this one's.
@@ -108,7 +108,7 @@ export function setupHotel3d(h: Hotel3dHooks) {
     doors = nextDoors;
     props = buildHotelProps(view.group.parent ?? view.group, next, doors);
     dropMats();
-    mats = matsMesh(visit ? [stepMat('landing', doorZoneRect(next.room), 'down')] : [...(next.place === 'lobby' ? [{ ...stepMat('square', doorZoneRect(next.room), 'down'), ground: 0.04 /* over the woven doormat */ }] : []), stepMat('landing', liftSpotRect(), 'up')]);
+    mats = matsMesh(hotelMats(next));
     if (mats) (view.group.parent ?? view.group).add(mats);
     life = next.place === 'lobby' ? buildLobbyLife(view.group.parent ?? view.group, next) : visit ? buildFigures(view.group.parent ?? view.group, next, { staff: [visit.host], pairs: [] }) : null;
     if (visit) info.enter(visit.host.name);
@@ -393,7 +393,6 @@ export function setupHotel3d(h: Hotel3dHooks) {
     },
     enter() {
       suiteWatch.reset();
-      suiteStars = roomScore(view.room, view.items).stars;
     },
     leave() {
       suiteWatch.reset();
@@ -404,7 +403,6 @@ export function setupHotel3d(h: Hotel3dHooks) {
   async function leaveSuite(): Promise<void> {
     if (leaving) return;
     leaving = true;
-    suiteStars = roomScore(view.room, view.items).stars;
     try {
       const t = hotelDoorTarget({ from: 'suiteMain' });
       if (t?.go === 'landing') await goLanding(t.floor, { slot: t.slot });

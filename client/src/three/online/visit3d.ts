@@ -26,7 +26,7 @@ export interface Visit3dDeps {
   /** The default seats place (sit / lie through the guarded api). */
   seats: Place3d;
   /** places3d.showData: fade, the view, the avatar at `at`; `swapped` runs in the dark once the old place ended. False = busy. */
-  show(room: Room, items: FurnitureItem[], at: Point, swapped?: () => void): Promise<boolean>;
+  show(room: Room, items: FurnitureItem[], at: Point, swapped?: () => void, canEnter?: () => boolean): Promise<boolean>;
   /** False while a panel is open or a switch runs: no door button then. */
   playing?(): boolean;
   /** Back to the own suite (places3d.openSuite). */
@@ -35,6 +35,8 @@ export interface Visit3dDeps {
   attach(v: VisitPlace3d): void;
   /** Own public name for this session, never the typed host name. */
   member?(): string | null;
+  /** Checks the stored login even while the public name is still loading. */
+  sessionCurrent(): boolean;
   /** The clock of `reportable` (tests); default performance.now. */
   now?(): number;
   toast(text: string): void;
@@ -116,14 +118,18 @@ export function createVisit3d(d: Visit3dDeps): Visit3d {
     const typed = name.trim();
     if (!typed) return false;
     const started = generation;
-    const member = d.member?.() ?? null;
+    const sameSession = () => started === generation && d.sessionCurrent();
+    if (!sameSession()) {
+      (error ?? d.toast)(visitErrorText('unauthorized'));
+      return false;
+    }
     const from = { room: d.shownRoom().id, away: d.away() };
     const mine = Symbol('visit');
     asking = mine;
     try {
       const r = await d.cloud.visitByName(typed);
       // Left the room, or walked on to the land or into a run, while the answer was under way: it no longer counts.
-      if (asking !== mine || d.shownRoom().id !== from.room || d.away() !== from.away) return false;
+      if (asking !== mine || !sameSession() || d.shownRoom().id !== from.room || d.away() !== from.away) return false;
       asking = null;
       going = true;
       if (!r.ok) {
@@ -138,15 +144,21 @@ export function createVisit3d(d: Visit3dDeps): Visit3d {
       const at = roomArrival(made.room);
       // The guard changes only once the old place ended: a visit that cannot open leaves the one of the visited room you are still in.
       const rules = (): void => guard.enter(made, () => d.me.pos, { lookup: getFurnitureType, viewItems: made.items, anchor: at, showcases: visitShowcases(r.value.view, made.items) });
-      if (!(await d.show(made.room, made.items, at, rules))) {
+      if (!(await d.show(made.room, made.items, at, rules, sameSession))) {
+        if (!sameSession()) return false;
         error?.('Could not enter the room. Try again.');
         return false;
       }
       key = liveRoomKey(typed);
+      // The room may already have swapped when the account changes during fade-in.
+      if (!sameSession()) {
+        await d.openSuite();
+        return false;
+      }
       owner = r.value.view.owner.name;
-      seen = started === generation ? { code: r.value.code, owner, leftAt: null } : null;
-      // A sign-out during the request or the fade must not restore the previous account's visit.
-      if (started === generation && member && member === d.member?.()) recent = recentVisit(member, key);
+      seen = { code: r.value.code, owner, leftAt: null };
+      const member = d.member?.();
+      recent = member ? recentVisit(member, key) : null;
       doorWatch.reset();
       d.toast(`${owner}'s room. To leave: door mat, Leave the room.`);
       return true;
