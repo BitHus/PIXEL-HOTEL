@@ -220,7 +220,7 @@ export const realmWaterApi = {
     if (!h.inRealm) return null;
     const g = realmApi.grid(h);
     const body = castBodyNear(h.land.realm, g, realmApi.body(h));
-    if (!body || !fishable(body)) return null;
+    if (!body) return null; // Show the missing squares even before the first fish can live here.
     return pondStockView(h.land, body, (k) => cellIsWater(g, k));
   },
 

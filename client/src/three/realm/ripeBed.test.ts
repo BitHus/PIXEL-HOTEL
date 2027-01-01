@@ -1,11 +1,19 @@
 import { expect, it } from 'vitest';
 import { hitRealmPlant, plantRealmSeed, realmKey, type Plant } from '@pixel-hotel/shared';
 import { realmKit } from '../../../../shared/src/realm/testKit.ts';
-import { nearBed, replantBed, ripeBed, trackBed } from './ripeBed.ts';
+import { nearBed, replantBed, replantTargets, ripeBed, trackBed } from './ripeBed.ts';
 
 const body = { x: 8.5, y: 5, z: 8.5 };
 const root = { x: 9, y: 4, z: 8 };
 const ready: Plant = { seed: 'turnip_seed', plantedAt: 1, readyAt: 4 };
+
+it('marks only available hosts in pick order up to the number of seeds', () => {
+  const second = { ...root, z: 7 };
+  const plan = { seed: ready.seed, cells: [root, second, { ...root, x: 10 }] };
+  expect(replantTargets(plan, 1, c => c !== root)).toEqual([second]);
+  expect(replantTargets(plan, 0, () => true)).toEqual([]);
+  expect(replantTargets(plan, 5, c => c === root)).toEqual([root]);
+});
 
 it('allows walking across a picked bed to gather seeds but ends the offer away from the bed', () => {
   const plan = { seed: ready.seed, cells: [root, { ...root, x: 10 }] };

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { isFoodSeed, parseRealmKey, type Plant } from '@pixel-hotel/shared';
+import { isFoodSeed, parseRealmKey, type Plant, type RealmCell } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
 
 const soil = new THREE.Color(hex('walnut'));
@@ -8,6 +8,25 @@ const plank = new THREE.Color(hex('sand'));
 const endGrain = new THREE.Color(hex('cream'));
 const wood = new THREE.Color(hex('oak')).lerp(soil, 0.35);
 const bedMaterial = new THREE.MeshStandardMaterial({ vertexColors: true });
+
+/** Flat, translucent insets on the soil. Reuse them across plantings. */
+export function bedHighlights(scene: THREE.Scene) {
+  const marks: THREE.Mesh[] = [];
+  const geometry = new THREE.PlaneGeometry(0.82, 0.82).rotateX(-Math.PI / 2);
+  const material = new THREE.MeshBasicMaterial({ color: 0x54ffbc, transparent: true, opacity: 0.53, depthWrite: false });
+  return (cells: readonly RealmCell[]) => {
+    while (marks.length < cells.length) {
+      const mark = new THREE.Mesh(geometry, material);
+      scene.add(mark);
+      marks.push(mark);
+    }
+    marks.forEach((mark, i) => {
+      const c = cells[i];
+      mark.visible = !!c;
+      if (c) mark.position.set(c.x + 0.5, c.y + 1.03, c.z + 0.5);
+    });
+  };
+}
 
 /** One unpickable surface for the whole field. Shared edges disappear when the next crop goes in. */
 export class CropBeds {

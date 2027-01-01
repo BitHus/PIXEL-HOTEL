@@ -83,6 +83,7 @@ import { ripeBed } from './ripeBed.ts';
 import { seedHints } from './seedHints.ts';
 import { ripeBeside } from './ripeBeside.ts';
 import { nextBedCell } from './cropBed.ts';
+import { bedHighlights } from './cropBed3d.ts';
 import { blockLook } from '../blocks/blockLooks.ts';
 import { Ghost3d, GhostTag, REFUSAL_TAGS } from '../blocks/ghost3d.ts';
 import type { Screen } from '../core/input.ts';
@@ -261,6 +262,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
   };
   const tag = new GhostTag(h.ui);
   const hints = seedHints(h.scene, h.ui);
+  const markNext = bedHighlights(h.scene);
   const ray = new THREE.Raycaster();
   let on = false;
 
@@ -869,6 +871,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
   /** The ghost: what a tap or the Action button would do now (PC: under the mouse; touch: the target in front). */
   function showGhost(): RealmTarget | null {
     hints.hide();
+    markNext([]);
     const g = h.grid();
     const realm = h.realm();
     const b = body();
@@ -889,6 +892,8 @@ export function createRealmInput3d(h: RealmInputHooks) {
     const now = h.harvest?.now();
     if (leads && kind === 'seed' && now != null && !h.busy() && isFoodSeed(tool as SeedId)) {
       hints.field(realm, g, tool as SeedId, b, h.bonus(), h.otherCrops?.() ?? 0, now, h.cropPlus?.());
+      // Keep the Action destination visible even when the mouse points elsewhere.
+      if (bed && target && !seedPunchOn(target)) markNext([target]);
     }
     if (hv && !held && !actionHeld && !picking) {
       if (kind === 'block') {
@@ -996,6 +1001,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     },
     reset(): void {
       hints.hide();
+      markNext([]);
       picking = null;
       bed = null;
       match.clear();

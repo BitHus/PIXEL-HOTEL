@@ -5,7 +5,7 @@
 // - BAIT KEPT: a baited lake cast that was hooked PERFECTLY (F2) and then got away gives the dish back (the API books it, ledger
 //   'fish', note 'bait back'). Only what the cast used comes back, nothing is added. Pure: no state change here.
 
-import { FISH_BAIT_KEPT_ENABLED, FISH_BIG_ESCAPE_T } from './config.ts';
+import { FISH_BAIT_KEPT_ENABLED, FISH_BIG_ESCAPE_T, FISH_REEL_MAX_MS } from './config.ts';
 import { getCatchType } from './fish.ts';
 import type { FishSession } from './fishing.ts';
 
@@ -30,11 +30,14 @@ export function baitKept(s: Pick<FishSession, 'outcome' | 'perfect' | 'bait'>, e
 }
 
 /** The toast for an escape: the size of the one that got away (a thing says only that it got away), a snap hint, the kept bait. */
-export function escapeText(s: Pick<FishSession, 'catchId' | 'cm'>, snapped: boolean, kept: boolean): string {
+export function escapeText(s: Pick<FishSession, 'catchId' | 'cm'> & Partial<Pick<FishSession, 'fill' | 'reelMs'>>, snapped: boolean, kept: boolean): string {
   const t = escapeSizeT(s);
   const big = t !== null && t >= FISH_BIG_ESCAPE_T;
   const size = t === null ? '' : big ? `: a big one, about ${s.cm} cm` : ` (about ${s.cm} cm)`;
   const head = snapped ? `Snap! The line broke${size}.` : `It got away${size}!`;
-  const hint = snapped ? (big ? ' Big ones pull harder: let go sooner when it turns red.' : ' Let go when it turns red.') : '';
+  // Match fishing.ts when more than one limit is reached in the last tick.
+  const hint = snapped ? (big ? ' Big ones pull harder: let go sooner when it turns red.' : ' Let go when it turns red.')
+    : s.fill === 0 ? ' Progress ran out. Keep the green bar on the target.'
+    : (s.reelMs ?? 0) >= FISH_REEL_MAX_MS ? ' Time ran out. Stay on target longer to reel in faster.' : '';
   return `${head}${hint}${kept ? ' Your bait stayed on the hook.' : ''}`;
 }

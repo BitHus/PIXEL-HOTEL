@@ -146,6 +146,14 @@ const yawTo = (from: Point, to: Point): number => Math.atan2(to.x - from.x, to.y
 /** S2 ONLINE: no seats held by others (solo, outside the live park). */
 const NO_SEATS: ReadonlySet<number> = new Set();
 
+interface WaterCast {
+  scene?: THREE.Object3D;
+  at: { x: number; y: number; z: number };
+  baited?: boolean;
+  stocked?: readonly string[];
+  again?: () => void;
+}
+
 /** W6: a cast into the realm pond: the realm scene, its grid, where the avatar stands, the tapped water column and the realm's walk. */
 export interface PondCast {
   scene: THREE.Object3D;
@@ -457,6 +465,7 @@ export function setupLake3d(h: Lake3dHooks) {
   let casting = false;
   /** Whether realmFish took the bait. Lake and home pond casts read the bag directly. */
   let castBaited: boolean | null = null;
+  let castStocked: readonly string[] = [];
   const stepping = createOneAtATime();
   let acc = 0;
   let queue: FishInput[] = [];
@@ -680,8 +689,9 @@ export function setupLake3d(h: Lake3dHooks) {
   }
 
   /** The line goes out toward `spot` (world, on the water): the rod in the hand, the bar waits. Returns the cast's generation. */
-  function beginCast(spot: THREE.Vector3): number {
+  function beginCast(spot: THREE.Vector3, stocked: readonly string[] = []): number {
     const my = ++gen;
+    castStocked = stocked;
     river = false;
     target = spot;
     casting = true;
@@ -840,8 +850,8 @@ export function setupLake3d(h: Lake3dHooks) {
 
   /** REALM WATER 3D: the API already started a cast at realm water (realmFish 'cast'; the avatar stands on the bank): the line flies to
    * `at` (world, on the water surface) and the session runs with the lake rules (api.fishStart returns the running session). */
-  const castAtWater = (o: { scene?: THREE.Object3D; at: { x: number; y: number; z: number }; baited?: boolean; again?: () => void }): void => {
-    const my = beginCast(new THREE.Vector3(o.at.x, o.at.y, o.at.z));
+  const castAtWater = (o: WaterCast): void => {
+    const my = beginCast(new THREE.Vector3(o.at.x, o.at.y, o.at.z), o.stocked);
     again = o.again ?? null;
     castBaited = o.baited ?? null;
     if (!o.scene) {
@@ -1010,9 +1020,10 @@ export function setupLake3d(h: Lake3dHooks) {
       if (paidMark) window.setTimeout(() => audio3d.day('weighIn', paidMark), 500); // 19 DEC SOUND: after the catch sting
       const filled = caught.recordKind === 'first' ? pageFilledBy(bookSeen, caught.id) : null; // THE FISH BOOK: the sixth of its page
       const star = find === 'drowned_star';
-      const extra = find === 'merrow_scale' ? 'A merrow scale came up with it! The fishmonger trades for these.' : weighText ? weighText : filled ? `${filled.name} is full! Look in your Book.` : caught.recordKind === 'record' && old > 0 ? `Old best: ${old} cm`
+      const detail = find === 'merrow_scale' ? 'A merrow scale came up with it! The fishmonger trades for these.' : weighText ? weighText : filled ? `${filled.name} is full! Look in your Book.` : caught.recordKind === 'record' && old > 0 ? `Old best: ${old} cm`
         : caught.recordKind === 'first' && !inPond && !river && inBase && pondFound ? `New in your Book (${Math.min(pondFound.total, pondFound.found + 1)} of ${pondFound.total} here)`
         : caught.recordKind === 'first' ? 'New in your Book!' : moment.closeLine ?? (badge && old > 0 ? `Your best: ${old} cm` : '');
+      const extra = castStocked.includes(caught.id) ? `You stocked this species! ${detail}`.trimEnd() : detail;
       recordBagCatch(caught.id, caught.cm, old);
       const step = !round && !extra && !rodTold ? rodNext : null;
       if (step) rodTold = true;
@@ -1387,7 +1398,7 @@ export function setupLake3d(h: Lake3dHooks) {
       tap(o: PondCast): void;
       bait(): FishBait | undefined;
       /** Realm water already started its own fishing session. No `scene` = the park's own river (woods/parkWood3d.ts). */
-      castAt(o: { scene?: THREE.Object3D; at: { x: number; y: number; z: number }; baited?: boolean; again?: () => void }): void;
+      castAt(o: WaterCast): void;
       /** While a pond line is out a press anywhere is the reel press; true = claimed (the realm must not punch or walk). */
       press(): boolean;
       release(): void;

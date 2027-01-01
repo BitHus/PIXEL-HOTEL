@@ -1,8 +1,17 @@
 ﻿import { expect, it } from 'vitest';
-import { createNewPlayer, guideV2Hint, kindIndex, newGrid, pairKey, REALM_MAX, setCell, splice, type Plant } from '@pixel-hotel/shared';
-import { companionSpots, mixHint } from './seedHints.ts';
+import { boostPlant, createNewPlayer, guideV2Hint, kindIndex, newGrid, pairKey, REALM_MAX, setCell, splice, type Plant } from '@pixel-hotel/shared';
+import { companionSavingText, companionSpots, mixHint } from './seedHints.ts';
 
 const young: Plant = { seed: 'turnip_seed', plantedAt: 1, readyAt: 20 };
+
+it('reports the actual reduction of a freshly boosted crop and stays quiet without it', () => {
+  const plant = { ...young, plantedAt: 0, readyAt: 100_000 };
+  const boosted = boostPlant(plant, 0);
+  const saved = (plant.readyAt - boosted.readyAt) / (plant.readyAt - plant.plantedAt);
+  expect(companionSavingText(boosted)).toContain(`${saved * 100}%`);
+  expect(companionSavingText(plant)).toBeNull();
+  expect(companionSavingText({ ...boosted, with: 'potato_seed' })).toBeNull();
+});
 
 it('explains the green spots and the optional seed cost at the matching guide steps', () => {
   expect(guideV2Hint('plant_turnip')).toMatch(/green leaves.*faster/);

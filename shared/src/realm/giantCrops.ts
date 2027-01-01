@@ -81,6 +81,34 @@ export function realmGiantFields(plants: Readonly<Record<string, Plant>>, at: nu
   return out;
 }
 
+/** Empty ninth hosts for this seed. Even a failed roll reserves its nine plants. */
+export function giantGaps(plants: Readonly<Record<string, Plant>>, seed: SeedId, at: number): RealmCell[] {
+  if (!GIANT_ENABLED || !isGiantSeed(seed)) return [];
+  const recent = Object.entries(plants).filter(([, p]) =>
+    p.seed === seed && !p.with && p.plantedAt <= at && at - p.plantedAt <= GIANT_PLANT_SPAN_MS);
+  if (recent.length < 8) return [];
+  const used = new Set(realmGiantFields(plants, at).flatMap(f => f.keys));
+  // Count each free plant in the nine possible squares containing it.
+  const windows = new Map<string, number>();
+  const gaps = new Map<string, RealmCell>();
+  for (const [key] of recent) {
+    const c = parseRealmKey(key);
+    if (!c || used.has(key)) continue;
+    for (let x = c.x - 2; x <= c.x; x++) for (let z = c.z - 2; z <= c.z; z++) {
+      const corner = realmKey({ x, y: c.y, z });
+      const count = (windows.get(corner) ?? 0) + 1;
+      windows.set(corner, count);
+      if (count !== 8) continue;
+      for (let dx = 0; dx < 3; dx++) for (let dz = 0; dz < 3; dz++) {
+        const cell = { x: x + dx, y: c.y, z: z + dz };
+        const k = realmKey(cell);
+        if (!plants[k]) gaps.set(k, cell);
+      }
+    }
+  }
+  return [...gaps.values()];
+}
+
 /** The ripe, merged giants at `at`. */
 export function realmGiants(plants: Readonly<Record<string, Plant>>, at: number): RealmGiantField[] {
   return realmGiantFields(plants, at).filter((f) => f.merges && f.ripe);

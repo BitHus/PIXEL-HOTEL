@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { FISH_BIG_ESCAPE_T } from './config.ts';
+import { FISH_BIG_ESCAPE_T, FISH_REEL_MAX_MS } from './config.ts';
 import { getCatchType } from './fish.ts';
 import { baitKept, escapeSizeT, escapeText, escapedBig } from './fishEscape.ts';
 
@@ -9,6 +9,14 @@ const lo = carp.minCm!;
 const hi = carp.maxCm!;
 
 describe('F-E the one that got away', () => {
+  it('explains a timeout, empty progress or a snap in the same order as the final reel tick', () => {
+    const last = { catchId: 'lantern_carp', cm: lo, reelMs: FISH_REEL_MAX_MS, fill: 1 };
+    expect(escapeText(last, false, false)).toContain('Time ran out');
+    const drained = { ...last, fill: 0 };
+    expect(escapeText(drained, false, true)).toMatch(/Progress ran out.*bait/);
+    expect(escapeText(drained, true, false)).toBe(escapeText({ catchId: last.catchId, cm: lo }, true, false));
+  });
+
   it('the size of an escaped fish is read against its own range; a thing has none', () => {
     expect(escapeSizeT({ catchId: 'lantern_carp', cm: lo })).toBe(0);
     expect(escapeSizeT({ catchId: 'lantern_carp', cm: hi })).toBe(1);

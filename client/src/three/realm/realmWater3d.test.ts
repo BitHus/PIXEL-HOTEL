@@ -30,7 +30,7 @@ describe('casting from a water gauge', () => {
       .mockResolvedValueOnce({ kind: 'walk', path: [{ ...bank, x: bank.x + 1 }, bank] })
       .mockResolvedValueOnce(secondWalk
         ? { kind: 'walk', path: [bank] }
-        : { kind: 'cast', bobber, water: { tier: 'small_pond' } });
+        : { kind: 'cast', bobber, water: { tier: 'small_pond', stocked: ['mudfin'] } });
     const castAt = vi.fn(), toast = vi.fn(), bagChanged = vi.fn();
     const gaugeCast = vi.fn((): RealmCell | null => bobber);
     let walking = false;
@@ -62,6 +62,7 @@ describe('casting from a water gauge', () => {
     await h.arrive();
     expect(h.realmFish).toHaveBeenCalledTimes(2);
     expect(h.castAt).toHaveBeenCalledTimes(1);
+    expect(h.castAt).toHaveBeenCalledWith(expect.objectContaining({ stocked: ['mudfin'] }));
   });
 
   it('leaves bait alone when the player puts the rod away before arrival', async () => {
