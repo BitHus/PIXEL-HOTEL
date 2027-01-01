@@ -16,16 +16,17 @@ export function treeFade(geo: THREE.BufferGeometry, trees: ParkTree[], instances
   // Keep the easing in floats so small frame steps still reach full opacity.
   const opacity = new Float32Array(trees.length).fill(1);
   const ray = new THREE.Ray();
-  const hit = new THREE.Vector3();
   const bounds = new THREE.Box3();
   return (me: THREE.Vector3, toCam: THREE.Vector3, dt: number): void => {
-    ray.set(me, toCam);
+    // Skip the first 0.2 units once. A wider box can then only add hits,
+    // even when its near face moves inside that distance.
+    ray.set(me, toCam).recast(0.2);
     for (let i = 0; i < trees.length; i++) {
       const { box, start, end } = trees[i]!;
       const now = opacity[i]!;
       // Allow for the width of the doll and hold the fade a little longer at the edge.
       bounds.copy(box).expandByScalar(now < 1 ? 0.32 : 0.2);
-      const blocked = ray.intersectBox(bounds, hit) !== null && hit.distanceToSquared(me) > 0.04;
+      const blocked = ray.intersectsBox(bounds);
       const goal = blocked ? FADE_OPACITY : 1;
       if (now === goal) continue;
       opacity[i] = easeRoof(now, goal, dt);

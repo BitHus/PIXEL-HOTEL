@@ -4,6 +4,22 @@ import { FADE_OPACITY } from '../square/townFade3d.ts';
 import { treeFade } from './treeFade.ts';
 import { buildParkWorld } from './woodsScene.ts';
 
+it.each([1, 1 / 60])('keeps a nearby tree faded while standing still (dt: %s)', dt => {
+  const geo = new THREE.BufferGeometry();
+  const fade = treeFade(geo, [{
+    box: new THREE.Box3(new THREE.Vector3(0.45, 0, -0.5), new THREE.Vector3(1.45, 3, 0.5)),
+    start: 0, end: 1,
+  }], true);
+  const alpha = geo.getAttribute('aTreeOpacity');
+  const me = new THREE.Vector3(0, 0.62, 0);
+  const toCam = new THREE.Vector3(1, 0, 0);
+  // The near face moves from 0.25 to 0.13 as the fade margin grows.
+  for (let frame = 0; frame < 120; frame++) {
+    fade(me, toCam, dt);
+    if (frame >= 90) expect(alpha.getX(0)).toBeCloseTo(FADE_OPACITY, 2);
+  }
+});
+
 it('fades the crown by the park entrance after a quarter turn without walking', () => {
   const world = buildParkWorld({ snow: true, season: 'winter' });
   const camera = new THREE.OrthographicCamera(-5, 5, 10, -10, 0.1, 200);
