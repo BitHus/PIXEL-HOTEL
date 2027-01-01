@@ -26,9 +26,20 @@ it('Enter on a focused Cancel or Rotate is that button, elsewhere it places', ()
   const bar = createPlaceBar(asEl(ui), { onPlace: () => done.push('place'), onRotate: () => done.push('rotate'), onCancel: () => done.push('cancel'), docked: true });
   bar.update({ x: 0, y: 0, w: 1, h: 1 }, true);
   for (const word of ['Cancel', 'Rotate']) expect(press('Enter', ui.button(word)!)).toBe(true); // not used up: the browser clicks the button
+  expect(press('Enter', Object.assign(new Part('button'), { tagName: 'BUTTON' }))).toBe(true);
   expect(done).toEqual([]);
   expect(press('Enter')).toBe(false);
   expect(done).toEqual(['place']);
+});
+it('does not rotate when another HUD already used R', () => {
+  const onRotate = vi.fn();
+  window.addEventListener('keydown', e => e.preventDefault(), { once: true });
+  const bar = createPlaceBar(asEl(new Part()), { onPlace() {}, onRotate, onCancel() {}, docked: true });
+  bar.update({ x: 0, y: 0, w: 1, h: 1 }, true);
+  press('r');
+  expect(onRotate).not.toHaveBeenCalled();
+  press('r');
+  expect(onRotate).toHaveBeenCalledTimes(1);
 });
 it('a mouse press on Rotate takes no focus, so the next Enter still places', () => {
   const ui = new Part();

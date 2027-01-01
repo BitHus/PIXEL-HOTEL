@@ -225,7 +225,7 @@ export function createChatDrawer(h: ChatDrawerHooks): ChatDrawer {
   window.addEventListener(
     'keydown',
     (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
       if (e.key === 'Escape' && d.isOpen && !typing(e)) {
         if (document.querySelector('.confirm-shade') || document.querySelector('.em3d-back:not([hidden])')) return;
         e.stopImmediatePropagation();
@@ -234,7 +234,8 @@ export function createChatDrawer(h: ChatDrawerHooks): ChatDrawer {
       }
       if (!on()) return;
       if (e.key !== 'Enter' || typing(e) || document.querySelector('.confirm-shade')) return;
-      if (e.target instanceof HTMLButtonElement) return; // Enter on a focused button presses it
+      // Enter activates the focused control or places a piece before it opens chat.
+      if (e.target instanceof HTMLButtonElement || document.querySelector('.place-bar:not([hidden])')) return;
       if (d.isOpen) {
         e.preventDefault();
         input.focus();

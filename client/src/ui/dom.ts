@@ -49,6 +49,33 @@ export function onShadeTap(shade: HTMLElement, close: () => void): void {
   });
 }
 
+/** Only handle plain keys on the current surface. A panel must not operate the HUD behind it. */
+export function actionKey(e: KeyboardEvent, key: string, target: HTMLElement): boolean {
+  if (e.key.toLowerCase() !== key || e.defaultPrevented || e.repeat || e.isComposing ||
+      e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || typing(e) || e.target instanceof HTMLSelectElement) return false;
+  if (!target.isConnected || target.matches(':disabled, [aria-disabled="true"]') ||
+      target.closest('[hidden], [inert], .panel-leaving') || !target.getClientRects().length ||
+      getComputedStyle(target).visibility !== 'visible') return false;
+  const front = document.querySelectorAll('.panel:not([hidden]), .confirm-shade, [role="dialog"], [role="alertdialog"]');
+  for (const layer of front) {
+    if (!layer.contains(target) && !layer.closest('[hidden]') && layer.getClientRects().length && getComputedStyle(layer).visibility === 'visible') return false;
+  }
+  e.preventDefault();
+  return true;
+}
+
+/** Move focus only. Enter still activates the focused button through its normal click. */
+export function stepChoice(e: KeyboardEvent, panel: HTMLElement, selector: string): HTMLButtonElement | undefined {
+  const step = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
+  if (!step || !actionKey(e, e.key.toLowerCase(), panel)) return;
+  e.stopImmediatePropagation(); // arrow keys also steer the player
+  const choices = Array.from(panel.querySelectorAll<HTMLButtonElement>(selector)).filter(b => !b.disabled && b.getClientRects().length);
+  const index = choices.findIndex(b => b === document.activeElement);
+  const next = choices[index < 0 ? (step > 0 ? 0 : choices.length - 1) : (index + step + choices.length) % choices.length];
+  next?.focus();
+  return next;
+}
+
 /** True when a key event comes from a text field (game keys are ignored then). */
 export function typing(e: KeyboardEvent): boolean {
   const t = e.target;

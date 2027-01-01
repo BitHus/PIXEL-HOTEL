@@ -1,0 +1,2 @@
+- 1 Jan (local). Use arrows and Enter on the world map and hotel list. Press O to open or close the tavern, L to ring the bell. Hover over action buttons for more shortcuts.
+- 1 Jan (local). Press U to trace the way back in the mine. B stays with building. The hotel lift takes priority over hotbar numbers, and fishing takes priority over roof rotation and jumping.

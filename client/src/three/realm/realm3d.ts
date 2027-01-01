@@ -888,6 +888,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     }
   });
   const hud = createRealmHud3d(h.ui, {
+    holdingRod: () => h.lake?.pond.inHand ?? false,
     action: (down) => input.action(down),
     rotateRoof: () => input.rotateRoof(),
     jump: () => input.jump(),

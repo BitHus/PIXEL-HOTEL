@@ -5,7 +5,7 @@ import './mine3d.css';
 import { blockAt, cartBanksHere, getMaterialType, getMineBlock, mineDepthLook, shaftName, type DungeonRun, type MineShaft, type PortalHint } from '@pixel-hotel/shared';
 import { entryTrail, litTrail } from './entryTrail.ts';
 import { Vector3 } from 'three';
-import { el } from '../../ui/dom.ts';
+import { actionKey, el } from '../../ui/dom.ts';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
 import { NODE_MARK_H, WALL_H } from './mineLayout.ts';
 import { carriedOre, oreTraces, type OreTrace } from './oreTrace.ts';
@@ -49,7 +49,7 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
     more.hidden = !on;
     top.classList.toggle('open', on);
     depth.setAttribute('aria-expanded', String(on));
-    depth.title = on ? 'Close' : 'Goal and what is on this floor';
+    depth.title = on ? 'Close' : 'Goal and what is on this floor. Trace [G], way back [U]';
   };
   // The card and the bag open over the same spot: opening one closes the other.
   depth.addEventListener('click', () => {
@@ -130,7 +130,7 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
     trace.hidden = !choices.length;
     const label = !active ? (count === 2 ? 'Haul' : 'Trace') : next ? 'Next' : 'Clear';
     if (trace.textContent !== label) trace.textContent = label;
-    trace.title = next ? label + ' ' + getMaterialType(next.item).name : 'Clear ore trail';
+    trace.title = (next ? label + ' ' + getMaterialType(next.item).name : 'Clear ore trail') + ' [G]';
     trace.setAttribute('aria-label', trace.title);
   }
   function drawTrace(run: DungeonRun, rig: CameraRig, steps = active?.steps, target = active?.cell) {
@@ -179,7 +179,7 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
   const entry = el('button', 'mine3d-entry', 'Way back');
   entry.type = 'button';
   entry.hidden = true;
-  entry.title = 'Trace the floor entrance. Climb out works anywhere.';
+  entry.title = 'Trace the floor entrance [U]. Climb out works anywhere.';
   let returning = false;
   let trail: number[] | null = null;
   let trailKey = '';
@@ -240,8 +240,20 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
   const leave = bar.el.querySelector<HTMLButtonElement>('.run-leave:not(.run-abandon)');
   if (leave) {
     leave.textContent = 'Climb out';
-    leave.title = 'Climb out from here with everything (3 s, damage breaks it)';
+    leave.title = 'Climb out from here with everything (3 s, damage breaks it) [R]';
   }
+  window.addEventListener('keydown', (e) => {
+    if (top.hidden || !veil.hidden) return;
+    if (leave && actionKey(e, 'r', leave)) return leave.click();
+    // The routes live in the folding depth card. Show it before using the same button.
+    const key = e.key.toLowerCase();
+    if (key !== 'g' && key !== 'u') return;
+    const route = key === 'g' ? trace : entry;
+    if (route.hidden || (route === trace && pairLine.hidden)) return;
+    if (!actionKey(e, key, depth)) return;
+    if (more.hidden && !returning) depth.click();
+    route.click();
+  });
   const drawer = bar.el.querySelector<HTMLElement>('.run-drawer');
   const bagButton = bar.el.querySelector<HTMLButtonElement>('.run-bag-pill');
   bagButton?.addEventListener('click', () => unfold(false));

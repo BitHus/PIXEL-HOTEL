@@ -1,6 +1,6 @@
 // LANTERN GLASS (C1 INSPECT): the second hand tool beside the Lantern Eye. While it is ON a tap (phone) or a click (PC; hover shows the same
 // card) on any thing in the 3D room opens a small info card instead of using it: a piece, a plant, a block, a guest with an order, a door.
-// Toggle: the round pill beside the Lantern Eye, or the key I (PC: hold Alt = on while held). Escape or the pill again turns it off.
+// Toggle: the round pill beside the Lantern Eye, or the key J (PC: hold Alt = on while held). Escape or the pill again turns it off.
 // The card itself is built by the pure shared/src/inspect.ts; this file only picks the thing under the pointer and draws the card.
 // The input router asks `on()` (press and hold then leave the world alone) and calls `tap(at)` first on a tap (true = taken).
 import type * as THREE from 'three';
@@ -56,7 +56,7 @@ export function setupLanternGlass3d(h: GlassHooks) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'hud3d-pill lantern-btn glass-btn';
-  button.title = 'Lantern Glass: tap a thing to see what it is (key I)';
+  button.title = 'Lantern Glass: tap a thing to see what it is (key J)';
   button.setAttribute('aria-label', 'Lantern Glass: tap a thing to see what it is');
   button.setAttribute('aria-pressed', 'false');
   button.append(pixelIcon(HUD_ICON.glass));
@@ -175,7 +175,7 @@ export function setupLanternGlass3d(h: GlassHooks) {
   };
   window.addEventListener('keydown', (e) => {
     if (typing(e)) return;
-    if ((e.key === 'i' || e.key === 'I') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) setOn(!on);
+    if ((e.key === 'j' || e.key === 'J') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) setOn(!on);
     else if (e.key === 'Alt' && !altHeld) {
       altHeld = true;
       h.canvas.classList.add('glass-on');

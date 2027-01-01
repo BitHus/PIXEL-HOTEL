@@ -5,7 +5,7 @@ import {
   GUIDE_V2_AUTO_FOLD_MS, GUIDE_V2_SKIP_HOLD_MS, guideV2CanDoNow, guideV2CurrentAside, guideV2Forced, guideV2HasDoable, guideV2Hint, guideV2Next, guideV2Phase, guideV2Step, openBonus,
   type BrewWait, type GuideV2State, type SquareTravelLine,
 } from '@pixel-hotel/shared';
-import { el } from '../../ui/dom.ts';
+import { actionKey, el } from '../../ui/dom.ts';
 import type { MoveMode } from '../core/moveMode.ts';
 import { walkHint, walkLine } from './guideWalkText.ts';
 import { guideLaneBottom } from './guideLane3d.ts';
@@ -177,7 +177,11 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
       draw();
     }
   }, true);
-  window.addEventListener('keydown', () => {
+  talkNext.title = 'Next [N]';
+  talkSkip.title = 'Skip [K]';
+  window.addEventListener('keydown', (e) => {
+    if (talk && actionKey(e, 'n', talkNext)) return talkNext.click();
+    if (talk && actionKey(e, 'k', talkSkip)) return talkSkip.click();
     if (autoOpened) autoFold();
   });
   // POLISH 7 DEC P2: the place ribbon is gone: the held-back auto-unfold may show now.
@@ -238,7 +242,10 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     if (still) h.skipOne();
   });
   skipBtn.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') h.skipOne();
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (!e.repeat) h.skipOne();
   });
 
   window.addEventListener('resize', () => draw()); // the auto mode follows the orientation

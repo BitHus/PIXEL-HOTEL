@@ -1,5 +1,5 @@
 import { suitePicture } from './suitePhoto.ts';
-import { el } from '../../ui/dom.ts';
+import { stepChoice, el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { onlineLinks, ROOMS_REFRESH_EVENT } from '../online/onlineLinks.ts';
@@ -117,6 +117,9 @@ export function createRoomList(ui: HTMLElement, panels: Panels, actions: RoomAct
       } else players.append(el('p','hotel-line',line));
     }
   }
+  globalThis.addEventListener?.('keydown', (e) => {
+    if (panels.open === 'rooms' && !pending) stepChoice(e, shell.el, '.hotel-card');
+  }, true);
   search.oninput = () => { error(''); refresh(); };
   search.onkeydown = e => {
     if (e.key === 'Enter' && !e.isComposing && !e.repeat) {

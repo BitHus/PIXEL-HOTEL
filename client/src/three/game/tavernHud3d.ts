@@ -75,7 +75,11 @@ export async function setupTavernHud3d(h: TavernHud3dHooks) {
     level: () => panels.toggle('level'),
   });
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && panels.open !== null) panels.close();
+    if (e.key === 'Escape' && !e.defaultPrevented && panels.open !== null) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      panels.close();
+    }
   });
   hud.toast = wireChat3d(chatBus, popups, hud.toast);
   const toast = hud.toast;

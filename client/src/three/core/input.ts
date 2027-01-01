@@ -8,6 +8,7 @@
 // (held = they spin: hooks.spin). Q and E belong to the game (E uses / pours, Q drinks a potion). A press that something claims first (the pour: hooks.press) belongs to it until release.
 
 import { tapLimits } from './calmControls.ts';
+import { walkShortcut } from '../../ui/walkShortcut.ts';
 import { classifyPress, pressMs, TAP_MOVE_PX, TAP_MS, wheelZoomFactor } from './mouseFeel.ts';
 import { angleDelta, TWIST_START, twistStep } from './yawCtl.ts';
 import { joinsTwist, PAIR_JOIN_MS, pairVerdict, turnKeyDir } from './gestures.ts';
@@ -450,9 +451,9 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
     if (e.repeat) return;
     // REVIEW L4: Ctrl+C / Ctrl+Z (and Cmd, Alt) never turn the room; text fields never do.
     const field = e.target instanceof HTMLElement && (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.target.isContentEditable);
-    const dir = turnKeyDir(e.key, { ctrl: e.ctrlKey, meta: e.metaKey, alt: e.altKey }, field);
+    const k = walkShortcut(e);
+    const dir = turnKeyDir(k, { ctrl: e.ctrlKey, meta: e.metaKey, alt: e.altKey }, field);
     if (dir === 0) return;
-    const k = e.key.toLowerCase();
     h.turn(dir);
     if (!h.spin) return;
     stopSpin();
@@ -460,6 +461,6 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
     spinTimer = window.setTimeout(() => h.spin?.(dir), SPIN_AFTER_MS);
   });
   window.addEventListener('keyup', (e) => {
-    if (e.key.toLowerCase() === spinKey) stopSpin();
+    if (walkShortcut(e) === spinKey) stopSpin();
   });
 }
