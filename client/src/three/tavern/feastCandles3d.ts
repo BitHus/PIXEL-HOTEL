@@ -15,7 +15,7 @@ const TAP_R = 0.5;
 const POP_S = 0.45;
 const FLECK_S = 2.4;
 /** The words come after the 'Served!' line had its time (one text at a time). */
-const HINT_MS = 3600;
+const HINT_S = 3.6;
 /** After a toast the three candles flare and burn on this long (s) before the side ones go out. */
 const REST_S = 6;
 /** The halo's radius (world units) and strength with 2 and 3 candles lit. */
@@ -64,7 +64,6 @@ export class FeastCandles3d {
   private on = false;
   private shown = true;
   private hinted = false;
-  private hintTimer: ReturnType<typeof setTimeout> | undefined;
   private fleckAt = 0;
   private now = 0;
 
@@ -93,7 +92,6 @@ export class FeastCandles3d {
   setVisible(on: boolean): void {
     this.shown = on;
     this.flames.visible = this.halos.visible = on;
-    if (!on) clearTimeout(this.hintTimer);
   }
 
   private reset(): void {
@@ -101,7 +99,6 @@ export class FeastCandles3d {
     this.bornAt.clear();
     this.restFrom.clear();
     this.flames.count = this.halos.count = 0;
-    clearTimeout(this.hintTimer);
   }
 
   /** An order reached the guest or plate at `at` (px). */
@@ -116,17 +113,7 @@ export class FeastCandles3d {
     this.bornAt.set(`${uid}:${k}`, this.now);
     const p = this.h.candles.sideSpot(uid, k);
     if (p && this.shown) this.h.particles?.confetti(p.x, p.y + 0.1, p.z, 5, FLECKS);
-    if (!ready) {
-      if (this.shown && !this.hinted && !this.h.quiet?.()) this.h.say(`Candles ${this.count.of(uid)} of ${FEAST_CANDLES}. Serve one more order at this table.`);
-      return;
-    }
-    if (this.hinted) return;
-    clearTimeout(this.hintTimer);
-    this.hintTimer = setTimeout(() => {
-      if (!this.shown || !this.count.ready(uid) || this.h.quiet?.()) return;
-      this.hinted = true;
-      this.h.say('Three candles burn. Tap them to raise a toast.');
-    }, HINT_MS);
+    if (!ready && this.shown && !this.hinted && !this.h.quiet?.()) this.h.say(`Candles ${this.count.of(uid)} of ${FEAST_CANDLES}. Serve one more order at this table.`);
   }
 
   private rest(uid: number): void {
@@ -163,7 +150,6 @@ export class FeastCandles3d {
     if (!c || !this.count.ready(uid) || this.restFrom.has(uid)) return;
     this.restFrom.set(uid, this.now + 0.6);
     this.hinted = true;
-    clearTimeout(this.hintTimer);
     this.h.raise({ x: c.x * U, y: c.z * U });
     // The mugs meet about half a second into the gesture (tableLife.ts CLINK_AT_S).
     setTimeout(() => {
@@ -200,6 +186,14 @@ export class FeastCandles3d {
         this.flames.setMatrixAt(n++, this.m4);
       }
       const c = this.h.candles.spot(table.uid);
+      // A ready table keeps its hint until the guide yields, even without another order.
+      if (c && ready && !this.hinted) {
+        const readyAt = this.bornAt.get(`${table.uid}:${FEAST_CANDLES - 2}`);
+        if (readyAt !== undefined && t - readyAt >= HINT_S && !this.h.quiet?.()) {
+          this.hinted = true;
+          this.h.say('Three candles burn. Tap them to raise a toast.');
+        }
+      }
       const halo = HALO[lit - 2];
       if (c && halo && glow < this.halos.instanceMatrix.count) {
         // The toast makes it swell once, then it settles.
