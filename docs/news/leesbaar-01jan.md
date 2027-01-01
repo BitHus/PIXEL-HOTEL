@@ -1,0 +1,1 @@
+- 1 Jan (local). Plant cards give you more time to read tips. Fishing goals, furniture counts, bag capacity and hotel door signs have larger lettering on small screens.
