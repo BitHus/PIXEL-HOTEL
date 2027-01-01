@@ -38,11 +38,18 @@ describe('roomsView', () => {
     expect(residentForGo(rows, [], 'moon')).toBe('b');
     expect(residentForGo(rows, [{ name: 'Moon Hall', inside: 0 }], 'moon hall')).toBeUndefined();
   });
-  it('opens a unique partial match and never guesses between search results', () => {
+  it('keeps an unlisted player name even when one listed room matches part of it', () => {
+    const listed = [{ name: 'Mila Jane', inside: 0 }];
+    const name = 'Mila';
+    expect(playerRooms(listed, name, null)).toHaveLength(1);
+    expect(residentForGo(rows, listed, name)).toBeUndefined();
+    expect(playerForGo(listed, name) ?? name).toBe(name);
+  });
+  it('only completes unique resident matches and never guesses between search results', () => {
     const doors = [{ name: 'Hearst', inside: 0 }];
-    expect(playerForGo(doors, ' EARs ', rows)).toBe('Hearst');
-    expect(playerForGo(doors, 'hear', rows)).toBeUndefined();
-    expect(playerForGo(doors, ' ', [])).toBeUndefined();
+    expect(playerForGo(doors, ' EARs ')).toBeUndefined();
+    expect(playerForGo(doors, 'hear')).toBeUndefined();
+    expect(playerForGo(doors, ' ')).toBeUndefined();
     expect(playerForGo([...doors, { name: 'Heart', inside: 2 }], 'hear')).toBeUndefined();
     expect(residentForGo(rows, [], ' HEAR ')).toBe('b');
     expect(residentForGo(rows, [], 'a')).toBeUndefined();

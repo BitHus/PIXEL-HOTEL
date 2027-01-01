@@ -142,7 +142,7 @@ export function createRoomList(ui: HTMLElement, panels: Panels, actions: RoomAct
       const residents = actions.residents();
       const id = residentForGo(residents, doors, name);
       if (id) actions.resident(id);
-      else void visit(playerForGo(doors, name, residents) ?? name);
+      else void visit(playerForGo(doors, name) ?? name);
     }
   };
   panels.add('rooms', shell.el, () => {
