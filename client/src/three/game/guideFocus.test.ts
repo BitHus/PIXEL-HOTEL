@@ -121,7 +121,7 @@ describe('OW-2 the cook step says every press', () => {
     expect(cookGardenAction(3, [growing], now)).toBe('growing');
     expect(cookGardenAction(0, [growing, ripe], now)).toBe('harvest');
     expect(cookGardenHint('start', 'growing', false, true)?.line).toContain('Wait');
-    expect(cookGardenHint('start', 'harvest', false, true)?.line).toBe('Press Punch on your ripe turnip');
+    expect(cookGardenHint('start', 'harvest', false, true)?.line).toBe('Press Harvest on your ripe turnip');
     expect(cookNeedsGarden({ ...bag, turnip: 1 })).toBe(false);
     expect(cookGardenHint('start', 'plant', true, false)?.line).toContain('garden door');
     expect(cookGardenHint('start', 'plant', false, true)?.line).toBe('Tap dirt or grass to plant turnip seeds');
@@ -246,11 +246,11 @@ describe('FIRST MINUTES 20 DEC: one clear sentence, one lesson at a time', () =>
       expect(l, l).toMatch(VERB);
     }
   });
-  it('the land and harvest lines name the real button (Punch), never a vague "harvest a crop"', () => {
+  it('the land and harvest lines name the real buttons, never a vague "harvest a crop"', () => {
     const t = (id: string) => GUIDE_V2_STEPS.find((s) => s.id === id)!.text;
-    expect(t('harvest_land')).toMatch(/Punch/);
+    expect(t('harvest_land')).toMatch(/Harvest/);
     expect(t('punch')).toMatch(/Punch/);
-    expect(cookGardenHint('start', 'harvest', false, true)?.line).toMatch(/Punch/);
+    expect(cookGardenHint('start', 'harvest', false, true)?.line).toMatch(/Harvest/);
     expect(t('land_walk')).toMatch(/garden door/);
     expect(t('brew')).toMatch(/barrel.*root ale/);
     expect(t('load_tap')).toMatch(/ale.*beer tap/);

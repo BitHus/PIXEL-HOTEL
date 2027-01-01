@@ -1481,7 +1481,7 @@ export function setupProgress3d(h: Progress3dHooks) {
       : elsewhere ? { line: BACK_TO_TAVERN_LINE, hint: BACK_TO_TAVERN_HINT }
       : fgWait ?? order ?? (decNow && decPh ? { line: decNow.line, hint: decorateHint(decPh, inTavernNow || ghost !== null) }
       : stillBrewing ? { line: BREW_STILL_LINE + ': ' + wait.clock, hint: 'Tap the barrel when the ale is ready.' }
-      : harvestWaits ? { line: cropGrowingLine(brewClock(cropLeft)), hint: 'Punch the crop once it is ripe.' }
+      : harvestWaits ? { line: cropGrowingLine(brewClock(cropLeft)), hint: 'Press Harvest once the crop is ripe.' }
       : restockLine ? { line: restockLine, hint: step?.hint }
       : stocked ? { line: TOWN_DOOR_STOCKED_LINE.text, hint: TOWN_DOOR_STOCKED_LINE.hint }
       : cookNow ? { line: cookNow.line, hint: seedHint?.aim === 'none' ? NO_SEEDS_HINT : null } : null);
