@@ -158,6 +158,10 @@ export function windupProgressOf(r: Pick<DungeonRun, 'player' | 'dodge'> & Parti
   return Math.min(1, Math.max(0, 1 - e.windupMs / total));
 }
 
+function canStrike(grid: NavGrid, player: Point, enemy: Point): boolean {
+  return distance(player, enemy) <= PLAYER_ATTACK_REACH && lineOfSight(grid, player, enemy);
+}
+
 export function distance(a: Point, b: Point): number {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
@@ -305,7 +309,7 @@ function applyInput(r: DungeonRun, input: DungeonInput, rng: Rng): void {
       p.pendingHit = false; // a click during the cooldown is ignored (it only keeps walking there)
       return;
     }
-    if (distance(p, e) <= PLAYER_ATTACK_REACH && !rollingAt(p, now)) hit(r, e, now, rng);
+    if (canStrike(grid, p, e) && !rollingAt(p, now)) hit(r, e, now, rng);
     else p.pendingHit = true;
   } else if (input.t === 'dodge') {
     startDodge(r, now, input.dx, input.dy);
@@ -327,7 +331,7 @@ function applyInput(r: DungeonRun, input: DungeonInput, rng: Rng): void {
       p.pendingHit = false; // as a click: one press during the cooldown is ignored (a held one hits when it is ready)
       return;
     }
-    if (distance(p, e) <= PLAYER_ATTACK_REACH && !rollingAt(p, now)) hit(r, e, now, rng);
+    if (canStrike(grid, p, e) && !rollingAt(p, now)) hit(r, e, now, rng);
     else p.pendingHit = true;
   } else if (input.t === 'drink_potion') {
     if (p.potions <= 0 || now < p.potionReadyAt || p.hp >= p.maxHp) return;
@@ -601,7 +605,11 @@ function swing(r: DungeonRun, rock: Rock, now: number, rng: Rng): void {
 function dropGems(r: DungeonRun, source: GemSource, rank: Rank, at: Point, rng: Rng, direct = false): void {
   const qty = gemDrop(source, rank, rng);
   if (qty <= 0) return;
-  const id = r.pickups.reduce((m, x) => Math.max(m, x.id), r.timeMs) + 1;
+  let id = r.pickups.reduce((m, x) => Math.max(m, x.id), r.timeMs) + 1;
+  // An earlier kill in this same swing may already have reserved a whole stack.
+  for (const pack of r.packs ?? []) {
+    for (const g of pack.held?.pickups ?? []) id = Math.max(id, g.id + 1);
+  }
   if (direct) {
     r.bag.gems += qty;
     r.events.push({ t: 'gem_pickup', id, qty });
@@ -725,6 +733,8 @@ function loseDrops(r: DungeonRun): void {
 
 /** Moves the bag into the banked bag (leaving, or killing the boss). */
 function bankBag(r: DungeonRun): void {
+  // Spend only the protection for banked items. Overflow on the floor stays covered.
+  if (r.caches?.kept.length) r.caches = { ...r.caches, kept: splitOnDeath(r.caches.kept, bagLoot(r.bag)).lose };
   r.banked = { ...addToBag(r.banked, bagLoot(r.bag), Infinity).bag, gold: r.banked.gold + r.bag.gold, gems: r.banked.gems + r.bag.gems };
   r.bag = emptyRunBag();
 }
@@ -987,7 +997,10 @@ function deeper(r: DungeonRun, shaft: MineShaft | null = null): void {
   }
   if (digPlan) {
     const tally = r.dig?.tally !== undefined; // MINE FLOOR TALLY: a visit started with it counts every floor
+    const { rocksXp, swings } = r.dig!;
     r.dig = { ...digPlan.dig, enteredMs: r.timeMs }; // J6: the portal pity timer starts with the depth
+    if (rocksXp !== undefined) r.dig.rocksXp = rocksXp;
+    if (swings !== undefined) r.dig.swings = swings;
     if (tally) r.dig = withTally(r.dig, plan.map.cols, r.player.minesMithril);
     nextFloorPouches(r);
   }
@@ -1069,12 +1082,12 @@ function tick(r: DungeonRun, rng: Rng): void {
   const rolling = rollTick(r, now, grid);
   // The player: walk (towards the target enemy if there is one), then a pending hit.
   const target = r.enemies.find((e) => e.id === p.targetEnemyId) ?? null;
-  if (!rolling && target && distance(p, target) > PLAYER_ATTACK_REACH) {
+  if (!rolling && target && !canStrike(grid, p, target)) {
     const end = p.path[p.path.length - 1];
     if (!end || distance(end, target) > ENEMY_STOP_PX) p.path = findPath(grid, p, target)?.slice(1) ?? [];
   }
   if (!rolling) p.path = walk(p, p.path, ((catchPace(r) ?? runSpeedOf(PLAYER_DUNGEON_SPEED, p.skill) * (moodRuleOf(r)?.playerSpeed ?? 1)) * TICK) / 1000); // BIG-CRYPT-1 'Damp'
-  if (!rolling && target && distance(p, target) <= PLAYER_ATTACK_REACH) {
+  if (!rolling && target && canStrike(grid, p, target)) {
     p.path = [];
     if (p.pendingHit && now >= p.attackReadyAt) hit(r, target, now, rng);
     // Q10 HOLD: again at the weapon cooldown, at the exact ready time inside this tick (never rounded up to the tick).

@@ -13,7 +13,7 @@ import { mineDepthLook } from './mineDepths.ts';
 import { isHollowDepth } from './mineHollow.ts';
 import { bagThings, cartBanksHere, isCartDepth } from './oreCart.ts';
 import type { DungeonRun, RunBag } from './run.ts';
-import { bagLoot } from './runBag.ts';
+import { addToBag, bagLoot } from './runBag.ts';
 import { stairsHealShare } from './shrine.ts';
 
 /** Carried out of the mine: half of each kind of ore is lost (rounded down), everything else comes home. */
@@ -100,10 +100,26 @@ export function cryptNews(r: Pick<DungeonRun, 'seed' | 'round' | 'runeFloor' | '
   return `${mood.name}. ${r.moodRules ? mood.rule.note : mood.line}`;
 }
 
+/** Preview the crypt sweep without releasing a pack if the player chooses to stay.
+ * Overflow comes down too, as ground loot at the player's feet. */
+function downstairs(r: DungeonRun): DungeonRun {
+  if (r.place !== 'crypt') return r;
+  const loot = [...(r.drops ?? [])];
+  let gems = r.bag.gems;
+  for (const { held } of r.packs ?? []) {
+    if (!held) continue;
+    loot.push(...held.drops);
+    for (const g of held.pickups) gems += g.qty;
+  }
+  const { bag } = addToBag(r.bag, loot.filter(d => !d.soft), Infinity);
+  return { ...r, bag: { ...bag, gems } };
+}
+
 /** The three lines for the card at the exit now. `sealed` = the stairs down are still shut (rune keys missing). */
 export function stopPoint(r: DungeonRun, sealed = false, boss?: string): StopPoint {
   const more = r.floor < r.maxFloors && !sealed;
   const next = r.floor + 1;
+  if (more) r = downstairs(r);
   const p = r.player;
   return {
     heal: more ? Math.min(p.maxHp - p.hp, Math.round(p.maxHp * stairsHealShare(r))) : 0,
