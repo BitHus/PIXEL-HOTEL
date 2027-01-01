@@ -676,7 +676,11 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     const ghost = ghostStage(lostAt, now);
     if (ghost === 'gone' && store.space !== null) store.clear();
     remote.setFaded(ghost === 'faded');
-    if (store.space !== joined) return remote.clear();
+    if (store.space !== joined) {
+      remote.clear();
+      chat.tick(now);
+      return;
+    }
     remote.update(store.avatars(now), d.me.pos, phone ? REMOTE_DRAW_MAX_PHONE : REMOTE_DRAW_MAX, defFor(joined), now);
     meet(now, true);
     chat.tick(now);

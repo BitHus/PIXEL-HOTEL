@@ -11,10 +11,11 @@ async function setup() {
   const bus = createChatBus(() => 0);
   const store = new PresenceStore();
   const send = vi.fn();
+  const ui = new Part();
   const ensure = vi.fn(async () => true);
   const chat = createLiveChat3d({
-    ui: asEl(new Part()), socket: { ready: true, chat: send, mute: vi.fn(), report: vi.fn() },
-    store, bus, remote: { headOf: () => null }, toScreen: () => ({ x: 0, y: 0 }),
+    ui: asEl(ui), socket: { ready: true, chat: send, mute: vi.fn(), report: vi.fn() },
+    store, bus, remote: { headOf: () => ({ x: 1, y: 2, z: 3 }) }, toScreen: () => ({ x: 0, y: 0 }),
     health: async () => ({ flags: ['PB_CHAT'] }), inSpace: () => !!store.space,
     toast: vi.fn(), rules: { ensure }, changed: vi.fn(),
   });
@@ -22,8 +23,21 @@ async function setup() {
   receive({ t: 'hello', v: 1, you: 1 });
   receive({ t: 'space_state', space: 'square', members: [], at: 0 });
   await Promise.resolve();
-  return { bus, receive, send, ensure, chat };
+  return { bus, receive, send, ensure, chat, ui, store };
 }
+
+it('removes speech bubbles when presence expires', async () => {
+  vi.stubGlobal('document', { createElement: (tag: string) => new Part(tag) });
+  const { receive, chat, ui, store } = await setup();
+  const member: LiveMember = { sid: 2, name: 'Bee', look: { ...START_LOOK }, path: [{ x: 0, y: 0 }], at: 0, facing: 'down', seat: null };
+  receive({ t: 'space_state', space: 'park', members: [member], at: 0 });
+  receive({ t: 'chat', name: 'Bee', sid: 2, lineId: 7, text: 'hello', at: 0 });
+  chat.tick(1);
+  expect(ui.textContent).toBe('hello');
+  store.clear();
+  chat.tick(2);
+  expect(ui.children).toHaveLength(0);
+});
 
 it('only sends local input, even when a remote player is called You', async () => {
   const { bus, receive, ensure, send } = await setup();
