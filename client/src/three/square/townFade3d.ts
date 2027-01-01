@@ -1,7 +1,7 @@
 // A street block is baked together. Only the house crossing the doll's sightline fades.
 import * as THREE from 'three';
 import type { TownBuilding } from '@pixel-hotel/shared';
-import { FADE_HOLD_GROW, fadeScanDue, OCCLUDE_AVATAR_Y, occludesAvatar, type Box3u } from '../core/occlusion.ts';
+import { FADE_HOLD_GROW, OCCLUDE_AVATAR_Y, occludesAvatar, type Box3u } from '../core/occlusion.ts';
 import { ISO_PITCH } from '../core/isoCamera.ts';
 import { reducedMotion } from '../kit.ts';
 import { applyRoofFade, easeRoof } from '../realm/roofFade3d.ts';
@@ -46,13 +46,13 @@ export function blockHides(was: boolean, boxes: readonly Box3u[], at: { x: numbe
 // corners and gaps between posts before making even one house transparent.
 const ray = new THREE.Ray();
 const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), hit = new THREE.Vector3();
-function hitsHouse(house: FadeBlock, at: { x: number; z: number }, g: { x: number; z: number }): boolean {
+function hitsHouse(house: FadeBlock, at: { x: number; z: number }, g: { x: number; z: number }, offset = 0): boolean {
   const range = house.range;
   if (!range) return true;
   const pos = house.mesh.geometry.getAttribute('position');
   ray.direction.set(g.x, Math.tan(ISO_PITCH), g.z).normalize();
   for (const y of [OCCLUDE_AVATAR_Y, FADE_HEAD_Y]) {
-    ray.origin.set(at.x, y, at.z);
+    ray.origin.set(at.x + offset * g.z, y, at.z - offset * g.x);
     for (let i = range.start; i < range.start + range.count; i += 3) {
       a.fromBufferAttribute(pos, i);
       b.fromBufferAttribute(pos, i + 1);
@@ -96,11 +96,17 @@ const scans = new WeakMap<readonly FadeBlock[], { x: number; z: number; gx: numb
 export function stepTownFade(blocks: readonly FadeBlock[], g: { x: number; z: number }, dt: number): void {
   const still = reducedMotion();
   const last = scans.get(blocks);
-  const scan = !avatar || !last || fadeScanDue(last, avatar, g);
+  // Even a tiny final step or turn can cross a triangle edge.
+  const scan = !avatar || !last || avatar.x !== last.x || avatar.z !== last.z || g.x !== last.gx || g.z !== last.gz;
   if (!avatar) scans.delete(blocks);
   else if (scan) scans.set(blocks, { x: avatar.x, z: avatar.z, gx: g.x, gz: g.z });
   for (const b of blocks) {
-    if (scan) b.hiding = avatar !== null && blockHides(b.hiding, b.boxes, avatar, g) && hitsHouse(b, avatar, g);
+    if (scan) {
+      // Keep the hold margin at the actual wall edge as well as on the box.
+      b.hiding = avatar !== null && blockHides(b.hiding, b.boxes, avatar, g) &&
+        (hitsHouse(b, avatar, g) || (b.hiding &&
+          (hitsHouse(b, avatar, g, FADE_HOLD_GROW) || hitsHouse(b, avatar, g, -FADE_HOLD_GROW))));
+    }
     const goal = b.hiding ? FADE_OPACITY : 1;
     if (b.v !== goal) {
       b.v = still ? goal : easeRoof(b.v, goal, dt);

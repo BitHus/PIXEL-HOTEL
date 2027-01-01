@@ -191,6 +191,30 @@ describe('TM7 the foreground fade', () => {
     }
   });
 
+  it('detects even a tiny step or turn behind a wall and holds the fade at its edge', () => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 2, 1, 0, 2, 0, 5, 2], 3));
+    const material = new THREE.MeshStandardMaterial();
+    const boxes = [{ minX: 0, maxX: 1, minY: 0, maxY: 5, minZ: 2, maxZ: 3 }];
+    const houses = [{ id: 'wall', material, mesh: new THREE.Mesh(geo, material), boxes,
+      range: { start: 0, count: 3 }, v: 1, hiding: false }];
+    function opacity(x: number, angle = 0): number {
+      setTownAvatar({ x, z: 0 });
+      stepTownFade(houses, { x: Math.sin(angle), z: Math.cos(angle) }, 1);
+      return material.opacity;
+    }
+    try {
+      expect(opacity(-0.01)).toBe(1);
+      expect(opacity(0.01)).toBe(FADE_OPACITY);
+      expect(opacity(-0.06)).toBe(FADE_OPACITY);
+      expect(opacity(-0.2)).toBe(1);
+      expect(opacity(-0.01)).toBe(1);
+      expect(opacity(-0.01, 0.008)).toBe(FADE_OPACITY);
+    } finally {
+      setTownAvatar(null);
+    }
+  });
+
   it('only fades the actual obstruction within one baked block and rejoins it on turning away', () => {
     const geo = new THREE.BufferGeometry();
     // Both bounds cross the ray. Only the first wall has triangles there.
