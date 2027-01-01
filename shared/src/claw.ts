@@ -354,7 +354,7 @@ export function clawTries(state: Pick<GameState, 'tavern'>, todayKey: string): {
   return { free: Math.max(0, CLAW_FREE_PER_DAY - used), tokens: c.tokens };
 }
 
-export type ClawRefusal = 'off' | 'no_tries' | 'empty' | 'bad_aim';
+export type ClawRefusal = 'off' | 'no_tries' | 'empty' | 'bad_aim' | 'pile_changed';
 
 export interface ClawPlay {
   state: GameState;
@@ -372,6 +372,7 @@ export function playClaw(state0: GameState, input: ClawInput, todayKey: string, 
   if (!CLAW_ENABLED) return { refused: 'off' };
   const aim = clawLanding(input);
   if (!aim) return { refused: 'bad_aim' };
+  if (input.pileDay !== undefined && input.pileDay !== clawDayKey(state0, todayKey)) return { refused: 'pile_changed' };
   const state = ensurePile(state0, todayKey);
   const c = clawOf(state);
   const pile = c.pile;

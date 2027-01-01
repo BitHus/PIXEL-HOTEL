@@ -194,7 +194,7 @@ export function setupRooms3d(h: Rooms3dHooks) {
     toLand: () => places.goPlace('realm'),
     toRun: (p) => places.goPlace(p),
     ...(h.square?.sunFollow ? { sunFollow: h.square.sunFollow } : {}),
-    playing: () => panels.open === null,
+    playing: () => panels.open === null && !ui.querySelector('.confirm-shade, dialog[open]'),
   });
   const fishmonger = addFishmonger(lake, { api, ui, me, panels, toast, scene: h.scene, changed: () => void h.refresh() }); // sell fish, buy bait (outdoors/fishmonger3d.ts)
   addParkTalk(lake, { api, me }); // PARK TALK: tap a park stroller = one line (outdoors/parkTalk3d.ts)

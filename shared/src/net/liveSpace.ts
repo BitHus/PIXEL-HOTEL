@@ -13,6 +13,7 @@ import { createRoom, type Room } from '../room.ts';
 import { approaches, bestApproach, seatSpots, type SeatSpot } from '../seats.ts';
 import { squareArrival, squareGrid, squareLookup, squareScene } from '../square.ts';
 import { parkArrival } from '../townPark.ts';
+import { parkRoom } from '../woodsLayout.ts';
 import type { FurnitureItem, Point } from '../types.ts';
 import type { LiveSpaceId } from './live.ts';
 
@@ -32,12 +33,11 @@ export interface LiveSpaceDef {
 /** The uid a sit on a FIXED seat carries (no furniture piece has it in a fixed-seat space: those have no items). */
 export const LIVE_FIXED_SEAT_UID = 0;
 
-/** The live town park (L2e S2): the lakeside room as every save has it (level 1, nothing built: the lakeside is not buildable), walked on
- * the player's own walk grid (water and tree trunks block; felled trees still block, as in the game), arrival on the path by the gate,
- * the ten bench seats. */
+/** The whole park uses the player's walk grid. The ten fixed seats stay relative to the pond. */
 function parkSpaceDef(): LiveSpaceDef {
-  const room = createRoom(0, 'lakeside', 1, 0);
-  const seats = parkSeats(room.w / BUILD_CELL, room.h / BUILD_CELL).map(parkSeatPx);
+  const pond = createRoom(0, 'lakeside', 1, 0);
+  const seats = parkSeats(pond.w / BUILD_CELL, pond.h / BUILD_CELL).map(parkSeatPx);
+  const room = parkRoom(pond);
   return { id: 'park', room, items: [], lookup: getFurnitureType, grid: buildWalkGrid(room, []), arrival: parkArrival(room), seats };
 }
 

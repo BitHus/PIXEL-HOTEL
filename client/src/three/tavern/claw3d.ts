@@ -12,7 +12,7 @@ import { disposeOwn } from '../core/disposeTree.ts';
 import {
   clawRailX,
   clawRailZ,
-  clawSwing,
+  clawLanding,
   stageMs,
   getFurnitureType,
   type ClawInput,
@@ -113,10 +113,8 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
   let stageAt = 0;
   let pressX = 0;
   let pressZ = 0;
-  let zDir: 1 | -1 = 1;
-  /** Where the claw hangs now (case cells) and its swing offset along z. */
+  /** Where the carriage hangs now (case cells). */
   let pos = { x: 0, z: 0 };
-  let swing = 0;
   let raf = 0;
   /** FRAME CAP (core/framePace.ts), like the game: a 120 Hz phone draws 60 a second. The try itself runs on real time. */
   const capped = matchMedia('(pointer: coarse)').matches;
@@ -409,8 +407,8 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
     const t = stageTime(now, m);
     if (stage === 'x') pos = { x: clawRailX(t, m), z: 0 };
     else if (stage === 'z') pos = { x: pos.x, z: clawRailZ(t, m).pos };
-    else swing = clawSwing(t, zDir, m);
-    placeClaw(clawY(), pos.x, pos.z, stage === 'swing' ? swing : 0);
+    const land = stage === 'swing' ? clawLanding({ xMs: pressX, zMs: pressZ, dropMs: t }, m) : null;
+    placeClaw(clawY(), pos.x, pos.z, land ? land.z - pos.z : 0);
     if (t >= m.stageMaxMs) press(); // a stage that waits too long stops (or drops) by itself
   }
 
@@ -458,6 +456,7 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
   function drawUi(): void {
     if (!v) return;
     tries.textContent = triesLine(v);
+    special.textContent = specialLine(v);
     // S-24: how to get extra tries is said UNDER the button (TESTER 4 DEC DAY 3 #4: in the header it wrapped to 3 lines and moved the button).
     tries.title = 'Extra tries come from night cards, commissions and renown ranks.';
     earn.hidden = v.tokens > 0;
@@ -520,7 +519,6 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
       pressZ = stageTime(now, v.motion);
       const z = clawRailZ(pressZ, v.motion);
       pos = { x: pos.x, z: z.pos };
-      zDir = z.dir;
       stage = 'swing';
       stageAt = now;
       tick(659);
@@ -542,9 +540,10 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
   }
 
   async function submit(input: ClawInput, quiet = false): Promise<void> {
+    if (!v) return;
     stage = 'busy';
     drawUi();
-    const r = await api.playClaw(input, tz());
+    const r = await api.playClaw({ ...input, pileDay: v.day }, tz());
     if ('refused' in r) {
       stage = 'idle';
       toast(refusalText(r.refused));
@@ -554,7 +553,6 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
       // L2c: a carnival booth may be listening. Only now: it says 'prize token' or 'no token', and the claw was still going down (25 Dec 2026).
       reportMinigame('claw', r.prize ? 1 : 0);
       stage = 'idle';
-      swing = 0;
       v = r.view;
       showResult(r.outcome, r.prize, r.gains);
       buildPile();
@@ -708,7 +706,6 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
     if (stage === 'idle') pos = { x: 0, z: 0 };
     placeClaw();
     drawUi();
-    special.textContent = specialLine(v);
   }
 
   function showResult(o: ClawOutcome, prize: string | null, gains: GainList): void {

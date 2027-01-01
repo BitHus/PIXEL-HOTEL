@@ -90,6 +90,8 @@ export interface DoorHere {
 }
 
 export interface DoorWatch {
+  /** A cancellable entrance stays available on the mat. A held push must still be released. */
+  retry(here: DoorHere): void;
   /** Per frame: the door the avatar stands on now (null = none), walking, frame time (s); active false = never offer or go (building, a panel). */
   frame(here: DoorHere | null, walking: boolean, dt: number, active?: boolean): void;
   /** Arrival (a room switch, a load) or leaving the place: disarmed, the button hides. */
@@ -100,6 +102,9 @@ export function createDoorWatch(): DoorWatch {
   let s = doorIntentFresh();
   const owner = {};
   return {
+    retry(here) {
+      s = { key: here.key, armed: true, leanMs: 0, spent: leansOut(steer, here.out) };
+    },
     frame(here, walking, dt, active = true) {
       if (!active) {
         s = { ...s, leanMs: 0 };

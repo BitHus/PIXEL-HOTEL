@@ -5,7 +5,7 @@
 // FUN 19 Dec: a chalk line keeps THIS WEEK's best and the best ever (device prefs dartsBest / dartsWeek / dartsWeekBest; rules in
 // shared minigameBests.ts; score only, no reward). Paid and free rounds both count: the score is the same throw.
 import {
-  CARNIVAL_DARTS_PER_ROUND, DART_SWEET_POWER, dartsBestLine, dartsEndLine, keyDartPower, recordBests, swipeToDart, throwDartsAimed, weekBestAt, type WeeklyBest,
+  CARNIVAL_DARTS_PER_ROUND, DART_RING_MIN, DART_SWEET_POWER, dartsBestLine, dartsEndLine, keyDartPower, recordBests, swipeToDart, throwDartsAimed, weekBestAt, type WeeklyBest,
 } from '@pixel-hotel/shared';
 import { loadPrefs, savePrefs } from '../../api/prefs.ts';
 import type { SaveStorage } from '../../api/saveStorage.ts';
@@ -64,12 +64,18 @@ export function setupCarnivalDarts3d(ui: HTMLElement, panels: Panels, h: Carniva
   let x0 = 0;
   let y0 = 0;
 
+  function cancelAim(): void {
+    if (id >= 0 && board.hasPointerCapture?.(id)) board.releasePointerCapture(id);
+    id = -1;
+    showPower(null);
+  }
+
   function reset(): void {
+    cancelAim();
     thrown = 0;
     total = 0;
     throws.replaceChildren();
     mark.hidden = true;
-    fill.style.height = '0%';
     again.hidden = true;
     again.textContent = 'Throw again';
     note.textContent = `Press on the board and swipe up. ${CARNIVAL_DARTS_PER_ROUND} darts, the total counts.`;
@@ -77,14 +83,14 @@ export function setupCarnivalDarts3d(ui: HTMLElement, panels: Panels, h: Carniva
   }
 
   function throwDart(aim: { x: number; y: number }, power: number): void {
-    if (thrown >= CARNIVAL_DARTS_PER_ROUND) return;
+    if (panels.open !== 'carnivalDarts' || thrown >= CARNIVAL_DARTS_PER_ROUND) return;
     const r = throwDartsAimed(aim, power, Math.random);
     thrown++;
     total += r.score;
     // Where it sticks: nearer the heart for a better score (look only).
     const off = (1 - r.score / 50) * 42;
     const ang = Math.atan2(aim.x, Math.max(0.01, aim.y)) + (Math.random() - 0.5) * 0.6;
-    mark.hidden = false;
+    mark.hidden = r.score < DART_RING_MIN;
     mark.style.left = `${50 + Math.sin(ang) * off}%`;
     mark.style.top = `${50 - Math.cos(ang) * off}%`;
     audio3d.sfx(r.score >= 30 ? 'perfect' : 'place');
@@ -150,7 +156,7 @@ export function setupCarnivalDarts3d(ui: HTMLElement, panels: Panels, h: Carniva
   });
   closeBtn.addEventListener('click', () => panels.close());
 
-  panels.add('carnivalDarts', shell.el, reset);
+  panels.add('carnivalDarts', shell.el, reset, cancelAim);
   registerMinigame('darts', () => panels.show('carnivalDarts'));
   return { open: (): void => panels.show('carnivalDarts') };
 }

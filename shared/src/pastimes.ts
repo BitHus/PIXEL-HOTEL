@@ -3,10 +3,12 @@
 import { rngInt, rngPick } from './rng.ts';
 import type { Rng } from './types.ts';
 
+/** Lower scores describe hitting the wall or beam, outside the board. */
+export const DART_RING_MIN = 10;
 const DART_LINES: { min: number; lines: string[] }[] = [
   { min: 50, lines: ['Bullseye! Everybody cheers.', 'Dead centre, by the saints!'] },
   { min: 30, lines: ['A fine throw, near the heart of it.', 'Well aimed, archer.'] },
-  { min: 10, lines: ['It sticks in the ring. Not bad.', 'A respectable throw.'] },
+  { min: DART_RING_MIN, lines: ['It sticks in the ring. Not bad.', 'A respectable throw.'] },
   { min: 0, lines: ['The dart bounces off the wall. Ale-arm, perhaps.', 'The dart thuds into the beam beside it.'] },
 ];
 

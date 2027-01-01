@@ -13,8 +13,10 @@ export function triesLine(v: Pick<ClawView, 'free' | 'freePerDay' | 'tokens' | '
 }
 
 /** The special pile line: open, or how many claw prizes the Book still needs. */
-export function specialLine(v: Pick<ClawView, 'special' | 'finds' | 'specialAfter'>): string {
-  if (v.special) return 'Special pile: a legendary prize lies in the case today.';
+export function specialLine(v: Pick<ClawView, 'special' | 'finds' | 'specialAfter'> & { prizes: Pick<ClawView['prizes'][number], 'rank'>[] }): string {
+  if (v.special) return v.prizes.some(p => p.rank === 'legendary')
+    ? 'Special pile: a legendary prize lies in the case today.'
+    : 'Special pile: you won today’s legendary prize.';
   return `Special pile (legendary): find ${v.specialAfter} different claw prizes (${Math.min(v.finds, v.specialAfter)} / ${v.specialAfter} in the Book).`;
 }
 
@@ -53,6 +55,7 @@ export function outcomeText(o: ClawOutcome): string {
 }
 
 export function refusalText(r: ClawRefusal): string {
+  if (r === 'pile_changed') return 'New pile. Aim again. No try spent.';
   if (r === 'no_tries') return 'No tries left: the free ones come back tomorrow; extra free tries come from night cards, commissions and renown ranks.';
   if (r === 'empty') return 'The case is empty: a new pile comes tomorrow.';
   if (r === 'off') return 'The claw is switched off.';
