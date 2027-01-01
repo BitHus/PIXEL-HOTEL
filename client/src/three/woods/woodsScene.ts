@@ -5,6 +5,7 @@
 // its full size (the low saplings on the camera's side are gone: owner 24 Dec, 'mini trees everywhere'). The season is the
 // town's (woodsSeason.ts). Draws only; the trees, rocks and patches you use are woodsNodes.ts.
 import * as THREE from 'three';
+import { treeFade, type ParkTree } from './treeFade.ts';
 import { LAKE_POND_DECOR, PARK_RESTS, TOWN_SEASON_TINTS, WOODS, WOODS_PATHS, WOODS_WAYS, woodsBridge, woodsJetty, type PaletteName, type Room } from '@pixel-hotel/shared';
 import { GROUND_PAINT_GLSL, PATH_HALF } from '../fx/groundPaint.ts';
 import { createWaterLook, tagWater } from '../fx/waterLook3d.ts';
@@ -44,13 +45,21 @@ export const leafMask = (col: ArrayLike<number>, from = 0): number[] => {
 export interface WoodsUniforms { uT: { value: number }; uMe: { value: THREE.Vector3 }; uToCam: { value: THREE.Vector3 } }
 
 /** The wood's vertex-colour material: leaves sway with their height. */
-export function woodsMaterial(u: WoodsUniforms, o: { sway?: number; snow?: number } = {}): THREE.MeshStandardMaterial {
+export function woodsMaterial(u: WoodsUniforms, o: { sway?: number; snow?: number; trees?: boolean } = {}): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, map: leafTexture(), roughness: 0.88 });
   const sway = o.sway ?? 0.035;
   const snow = o.snow;
-  m.customProgramCacheKey = () => `woods2:${sway}:${snow}`;
+  m.customProgramCacheKey = () => `woods2:${sway}:${snow}:${!!o.trees}`;
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uT = u.uT;
+    if (o.trees) {
+      // The same screen-door pattern on every layer keeps a dense crown as faint as its trunk.
+      sh.vertexShader = 'attribute float aTreeOpacity; varying float vTreeOpacity;\n' + sh.vertexShader
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTreeOpacity = aTreeOpacity;');
+      sh.fragmentShader = 'varying float vTreeOpacity;\n' + sh.fragmentShader
+        .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+  if (vTreeOpacity < 1.0 && fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.00584)))) > vTreeOpacity) discard;`);
+    }
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\nuniform float uT;\nvarying vec3 vWoods;\n${snow === undefined ? '' : 'attribute float aUp;\nvarying float vUp;\n'}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -235,6 +244,16 @@ export function buildParkWorld(dress: WoodsDress = woodsDress()): World {
   // ---------- the forest, merged per chunk ----------
   const s = woodsScatter();
   const tall = new Map<string, TriMesh>();
+  const trees = new Map<TriMesh, ParkTree[]>();
+  const fades: ReturnType<typeof treeFade>[] = [];
+  function recordTree(t: TriMesh, from: number): void {
+    const box = new THREE.Box3();
+    const point = new THREE.Vector3();
+    for (let i = from; i < t.pos.length; i += 3) box.expandByPoint(point.fromArray(t.pos, i));
+    let list = trees.get(t);
+    if (!list) trees.set(t, list = []);
+    list.push({ box, start: from / 3, end: t.pos.length / 3 });
+  }
   const low = new Map<string, TriMesh>();
   // The low growth is light: bigger pieces, fewer draw calls.
   const chunk = (m: Map<string, TriMesh>, x: number, z: number): TriMesh => {
@@ -271,6 +290,7 @@ export function buildParkWorld(dress: WoodsDress = woodsDress()): World {
     const t = chunk(tall, g.x, g.z);
     const from = t.col.length;
     addWood(t, g.kind, g.v, g.x, g.y, g.z, g.yaw, g.s, g.tone * 1.1, g.far ? 'far' : 'near');
+    if (!['bush', 'berry', 'bloom', 'fern'].includes(g.kind)) recordTree(t, from);
     addWood(shades(t), g.kind, g.v, g.x, g.y, g.z, g.yaw, g.s, 1, 'shade');
     const leaf = leafMask(t.col, from);
     tinted(t, from, Math.max(-0.6, Math.min(1, 0.75 * Math.sin(g.x * 0.33 + g.z * 0.21) + 1.5 * (g.yaw / 6.28 - 0.5))));
@@ -292,7 +312,9 @@ export function buildParkWorld(dress: WoodsDress = woodsDress()): World {
   {
     const { x, y: z } = WOODS.crooked;
     const t = chunk(tall, x, z);
+    const from = t.pos.length;
     addCrookedTree(t);
+    recordTree(t, from);
     addCrookedTree(shades(t));
     snowed(t);
   }
@@ -319,7 +341,7 @@ export function buildParkWorld(dress: WoodsDress = woodsDress()): World {
     if (dress.snow) addFloe(t, p.x, p.y, p.z, p.k);
     else addPad(t, p.x, p.y, p.z, p.k);
   }
-  const leaves = woodsMaterial(uniforms, { sway: reducedMotion() ? 0 : 0.03, ...(dress.snow ? { snow: SNOW_TREES } : {}) });
+  const leaves = woodsMaterial(uniforms, { trees: true, sway: reducedMotion() ? 0 : 0.03, ...(dress.snow ? { snow: SNOW_TREES } : {}) });
   const blades = woodsMaterial(uniforms, { sway: reducedMotion() ? 0 : 0.12 });
   for (const [map, m, shadow] of [[tall, leaves, true], [low, blades, false]] as const) for (const t of map.values()) {
     const seen = t.pos.length / 3;
@@ -332,6 +354,7 @@ export function buildParkWorld(dress: WoodsDress = woodsDress()): World {
       if (u) while (u.length < t.pos.length / 3) u.push(0);
     }
     const geo = triGeometry(t);
+    if (shadow) fades.push(treeFade(geo, trees.get(t) ?? []));
     const up = ups.get(t);
     if (shadow && up) geo.setAttribute('aUp', new THREE.Float32BufferAttribute(up, 1));
     const mesh = new THREE.Mesh(geo, m);
@@ -464,6 +487,7 @@ export function buildParkWorld(dress: WoodsDress = woodsDress()): World {
   });
 
   let last = -1;
+  let fadeDt = 1;
   const toCam = new THREE.Vector3();
   return {
     group,
@@ -473,6 +497,7 @@ export function buildParkWorld(dress: WoodsDress = woodsDress()): World {
     cutaway() {},
     animate(t) {
       const dt = last < 0 ? 0 : Math.min(0.25, Math.max(0, t - last));
+      fadeDt = last < 0 || reducedMotion() ? 1 : dt;
       grade.update(dt);
       last = t;
       if (!reducedMotion()) uniforms.uT.value = t;
@@ -500,6 +525,7 @@ export function buildParkWorld(dress: WoodsDress = woodsDress()): World {
     cull(camera) {
       camera.getWorldDirection(toCam);
       uniforms.uToCam.value.copy(toCam).negate();
+      for (const fade of fades) fade(uniforms.uMe.value, uniforms.uToCam.value, fadeDt);
       if (!(camera instanceof THREE.OrthographicCamera) || toCam.y > -0.1) return;
       const down = -camera.position.y / toCam.y;
       const half = Math.hypot((camera.right - camera.left) / 2, (camera.top - camera.bottom) / 2 / -toCam.y) / camera.zoom;
