@@ -61,6 +61,20 @@ async function fixture(id: 'land' | 'workshop' | 'lake' = 'land', inGarden = fal
   };
 }
 
+it('skipping the guide takes a waiting card away for good', async () => {
+  const f = await fixture('workshop');
+  f.panel(true);
+  f.stage.tick(2);
+  f.api.getStaging = async () => ({ staged: false, open: ['workshop'], used: [] });
+  window.dispatchEvent(new Event('guide-skip-all'));
+  f.panel(false);
+  f.stage.tick(3);
+  expect(f.card.hidden).toBe(true);
+  await f.stage.refresh();
+  f.stage.tick(4);
+  expect(f.card.hidden).toBe(true);
+});
+
 it.each(['planted','harvested','broken','placed','spliced'])('folds once on %s and respects the reader afterwards', async kind => {
   const t = await fixture();
   const text = t.how.textContent;

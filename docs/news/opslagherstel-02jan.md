@@ -1,0 +1,1 @@
+- 2 Jan (local). Your save is safer: an export holds your last moment, a failed import changes nothing, a partly read save never goes over your online save, and a game played in an older version can be loaded from Settings. The first guide steps count short walks and only real drinks.

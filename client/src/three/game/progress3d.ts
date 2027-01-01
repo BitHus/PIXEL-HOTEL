@@ -38,7 +38,7 @@ import {
 } from '@pixel-hotel/shared';
 import { browserStorage } from '../../api/saveStorage.ts';
 import { everyMs } from './frameClock.ts';
-import { GUIDE_EVENT, type GuideEventDetail } from './guideEvents3d.ts';
+import { GUIDE_EVENT, guideBlocksNews, guideServe, guideWalkFrame, type GuideEventDetail } from './guideEvents3d.ts';
 import { createGuideCard3d } from './guideCard3d.ts';
 import { guidePopupGains } from './guideReward.ts';
 import { inOtherWorld } from './worldsLinks.ts';
@@ -960,12 +960,8 @@ export function setupProgress3d(h: Progress3dHooks) {
     }
   }
   api.onTavern((e) => {
-    // The first served drink is the thirsty traveller until a traveller walks the realm (bonus inside step 5); every served guest is 'guest_served'.
     if (e.t === 'poured') recordFirstPour(); // 2.1
-    if (e.t === 'served') {
-      v2Event('traveller_served');
-      v2Event('guest_served');
-    }
+    if (e.t === 'served') guideServe(e.item, v2Event);
   });
   // Light poll of what the API shows (as the old guide does): the events no game hook sends.
   const v2Last = { brews: -1, walls: -1, fish: -1, gems: -1, kind: '' as string, run: null as string | null };
@@ -1027,7 +1023,6 @@ export function setupProgress3d(h: Progress3dHooks) {
   async function pollV2(): Promise<void> {
     void pollLand();
     if (!v2On()) return;
-    if (h.walking()) v2Event('walk');
     // GUIDE CUT (8 Dec): the last step is the castle square (a state: standing there; with the square off nothing waits on it).
     // FIRST HOUR 18 DEC (tester: the step asked again after a visit): a visit made before the step could tick counts later (a state).
     const onSq = h.onSquare?.() ?? false;
@@ -1232,6 +1227,7 @@ export function setupProgress3d(h: Progress3dHooks) {
   window.addEventListener(GUIDE_EVENT, pace.hurry);
   panels.onChange(pace.hurry);
   const v2Frame = (now: number): void => {
+    if (v2On()) guideWalkFrame(v2, h.walking, v2Event);
     hl.tick(now);
     // Played time only: a frame counts at most 50 ms, so a long load (one slow frame after another) does not count as being stuck.
     const dt = Math.min(50, Math.max(0, now - v2StuckLast));
@@ -1331,7 +1327,6 @@ export function setupProgress3d(h: Progress3dHooks) {
     // FIRST HARVEST 23 DEC: the crop's clock is the step's own line, or a small line under the step that leads meanwhile (on the land).
     const harvestWaits = v2Lead === 'harvest_land' && cropLeft > 0;
     v2Card.setCrop(!harvestWaits && cropLeft > 0 && aside.includes('harvest_land') && h.inRealm?.() ? `Crop ready in ${brewClock(cropLeft)}` : null);
-    v2StepOn = step !== null;
     // STUCK (owner 8 Dec: new players did not see where to tap): no guide progress for GUIDE_STUCK_MS = a stronger mark (#ui.g2-stuck in
     // guideCard3d.css: a bigger, faster glow on the target button) and the card unfolds once with its line, unless a panel is open.
     // A new room is a fresh start for the stuck clock (walking into the tavern is progress, not being stuck).
@@ -1469,6 +1464,7 @@ export function setupProgress3d(h: Progress3dHooks) {
       : null) : null);
     // A2: the barrel step leads while the ale still brews only when nothing else is left: it says so (never a false "tap the barrel").
     const stillBrewing = !v2ServeFirst && barrelStep && wait !== null && !wait.ready;
+    v2StepOn = guideBlocksNews(step !== null, stillBrewing, v2OrderLeads);
     const upstairs = !inRealm && h.runOn() === null && h.roomKind() === 'cellar' ? cellarReturn(h.room(), step?.id) : null;
     // SPEELTEST 25 DEC: 'Tap the cold hearth' in your own room, where there is none.
     const elsewhere = !there && !upstairs && !inRealm && !onSquare && h.runOn() === null && !roaming() && h.roomKind() !== 'shop' && step?.target.kind === 'building' && step.target.building === 'tavern';

@@ -4,6 +4,9 @@
 import { THREE_SAVE_PREFIX } from '../three/core/storage3d.ts';
 import { HOTEL_PICTURE_KEY, LEGACY_HOTEL_PICTURE_KEY } from './hotelPicture.ts';
 
+/** TWO TABS: which tab opened the game last (LocalGameAPI.ownsSave). A device mark, not part of the save. */
+export const SAVE_TAB_KEY = 'pixel-hotel.save.tab';
+
 export interface SaveStorage {
   get(key: string): string | null;
   /** Returns false if the value could not be written (storage full or blocked). */

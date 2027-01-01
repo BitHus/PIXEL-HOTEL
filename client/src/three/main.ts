@@ -709,7 +709,7 @@ async function start(): Promise<void> {
   hud.showOpenSign(view.room.kind === 'shop');
   hud.setHotelPill(places.keyNow());
   audio3d.setPlace(roomSound(view.room));
-  const stats = addMenuExtras3d(hud.menu, stage.renderer, storage3d, () => api.halt(), toast); // sound, debug stats, save file, cave debug
+  const stats = addMenuExtras3d(hud.menu, stage.renderer, api, toast); // sound, debug stats, save file, cave debug
   addResetRow3d(hud.menu, ui, storage3d, browserStorage(), () => api.halt()); // RESET ACCOUNT: the red row at the bottom of Settings
   if (game.notice) toast(game.notice);
   const resetNote = takeResetNote(storage3d); // GREAT RESET: the one-time 'The world was reset' note

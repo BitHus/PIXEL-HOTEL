@@ -4,9 +4,11 @@
 // - a save or backup from a NEWER build (after a rollback of the website) is never removed or written over;
 // - old versioned keys are removed only after the new save and the backup were written; the newest old one stays.
 
-import { CELLAR_REFUND_NOTE, readSave, SAVE_BACKUP_KEY, SAVE_VERSION, saveKey, innDoorNotice, KITCHEN_MOVED_NOTICE, TAVERN_BAR_NOTICE, type LoadResult } from '@pixel-hotel/shared';
+import { CELLAR_REFUND_NOTE, readSave, SAVE_BACKUP_KEY, SAVE_VERSION, saveKey, saveSummary, innDoorNotice, KITCHEN_MOVED_NOTICE, TAVERN_BAR_NOTICE, type LoadResult } from '@pixel-hotel/shared';
 import { forgetCloudSync } from './cloudSave.ts';
 import type { SaveStorage } from './saveStorage.ts';
+
+export { SAVE_TAB_KEY } from './saveStorage.ts';
 
 export const SAVE_TROUBLE_NOTICE = 'Your progress could not be saved on this device (storage is full or blocked). You can keep playing, but it may be lost when you close the page.';
 /** After a purchase that could not be written (LocalGameAPI.commitPaid). */
@@ -23,9 +25,9 @@ export const ALL_FAILED_NOTICE = 'Your save could not be read. A new game was st
 export const NEWER_SAVE_NOTICE = 'This device has a save from a newer version of the game. This version cannot read it: it is kept, and it comes back when the game is updated.';
 export const DROPPED_NOTICE = 'Some things in your save could not be read and were left out. Your old save is kept on this device.';
 
+export const LATER_PLAY_NOTICE = 'An older version of the game was opened later on this device. Its game is kept: see Menu > Settings.';
+
 export const OTHER_TAB_NOTICE = 'The game is open in another tab. Your progress is safe there; this one has stopped.';
-/** TWO TABS: which tab opened the game last (LocalGameAPI.ownsSave). A device mark, not part of the save. */
-export const SAVE_TAB_KEY = 'pixel-hotel.save.tab';
 let tabCount = 0;
 /** A fresh mark, always the same length: writing it over an old one needs no extra room in a full storage. */
 export const newTabMark = (): string => `t${[...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('')}${String(++tabCount % 1000).padStart(3, '0')}`;
@@ -38,12 +40,12 @@ export function damagedKeys(): string[] {
   return DAMAGED_SLOTS.map((s) => `${saveKey()}${s}`);
 }
 
-/** Keeps a copy of a save text. True when it is safely stored. When all slots are full the last one is reused (the first ones stay). */
-export function keepCopy(storage: SaveStorage, text: string): boolean {
+/** Keeps a copy of a save text. True when it is safely stored. When all slots are full the last one is reused (the first ones stay), or none with `rotate` off. */
+export function keepCopy(storage: SaveStorage, text: string, rotate = true): boolean {
   const keys = damagedKeys();
   if (keys.some((k) => storage.get(k) === text)) return true;
-  const key = keys.find((k) => storage.get(k) === null) ?? keys[keys.length - 1]!;
-  return storage.set(key, text) && storage.get(key) === text;
+  const key = keys.find((k) => storage.get(k) === null) ?? (rotate ? keys[keys.length - 1]! : null);
+  return key !== null && storage.set(key, text) && storage.get(key) === text;
 }
 
 /** The version a save text says it is, or null. */
@@ -75,31 +77,67 @@ export function olderSaves(storage: SaveStorage): { key: string; text: string }[
 
 /**
  * Replaces the automatic backup with `text` (a save the game started from). A backup from a newer build stays. A backup this build
- * cannot read is copied away first. False = the backup was not replaced.
+ * cannot read is copied away first; one it reads only in part stays when there is no free place for a copy. False = the backup was not replaced.
  */
 export function writeBackup(storage: SaveStorage, text: string): boolean {
   const old = storage.get(SAVE_BACKUP_KEY);
   if (old === text) return true;
   if (old !== null) {
     if ((textVersion(old) ?? 0) > SAVE_VERSION) return false;
-    if (!readSave(old).ok && !keepCopy(storage, old)) return false;
+    const r = readSave(old);
+    if ((!r.ok || r.dropped > 0) && !keepCopy(storage, old, !r.ok)) return false;
   }
   return storage.set(SAVE_BACKUP_KEY, text);
 }
 
 /**
  * Removes old versioned saves. Call it only after the current save and the backup were written. The newest old one stays, and the
- * newest one that reads (if that is another); a save that does not read is never removed; nothing happens while a newer save is on
- * the device.
+ * newest one that reads whole (if that is another); a save that does not read whole is never removed, nor one that was played later than
+ * the newer versions or is still offered (laterPlay); nothing happens while a newer save is on the device.
  */
 export function cleanupOldSaves(storage: SaveStorage): void {
   if (hasNewerSave(storage)) return;
-  let keptGood = false;
+  let keptAt: number | null = null;
   for (const old of olderSaves(storage)) {
-    if (!readSave(old.text).ok) continue;
-    if (keptGood) storage.remove(old.key);
-    keptGood = true;
+    const r = readSave(old.text);
+    if (!r.ok || r.dropped > 0) continue;
+    const at = savedAtOf(old.text);
+    if (keptAt !== null && at <= keptAt && storage.get(LATER_PLAY_KEY) !== laterMark(old)) storage.remove(old.key);
+    else keptAt = at;
   }
+}
+
+// LATER PLAY (2 Jan): the website went back to an older version for a while and the game was opened there: it wrote its own, older key. The date
+// alone cannot tell which game is the better one (only opening it stamps it too), so nothing is switched: the player is told once and may load it.
+const LATER_PLAY_KEY = 'pixel-hotel.save.laterplay';
+const savedAtOf = (text: string): number => saveSummary(text)?.savedAt ?? 0;
+const laterMark = (o: { key: string; text: string }): string => `${o.key}|${savedAtOf(o.text)}`;
+
+/** The older version's save that is offered, or null. */
+export function laterPlay(storage: SaveStorage): string | null {
+  const mark = storage.get(LATER_PLAY_KEY);
+  return mark === null ? null : (olderSaves(storage).find((o) => laterMark(o) === mark)?.text ?? null);
+}
+
+/** On opening the game saved at `openedAt`: marks the last older save written after it. True = a new one, tell the player. */
+export function noteLaterPlay(storage: SaveStorage, openedAt: number): boolean {
+  const later = olderSaves(storage).filter((o) => savedAtOf(o.text) > openedAt).sort((a, b) => savedAtOf(b.text) - savedAtOf(a.text));
+  const found = later.find((o) => {
+    const r = readSave(o.text);
+    return r.ok && r.state.playerCreated;
+  });
+  if (!found) return false;
+  const mark = laterMark(found);
+  const known = storage.get(LATER_PLAY_KEY);
+  if (known === mark || known === `${mark}|loaded`) return false;
+  storage.set(LATER_PLAY_KEY, mark);
+  return true;
+}
+
+/** The offered save was loaded: it is not offered again. */
+export function laterPlayLoaded(storage: SaveStorage): void {
+  const mark = storage.get(LATER_PLAY_KEY);
+  if (mark !== null) storage.set(LATER_PLAY_KEY, `${mark}|loaded`);
 }
 
 /** The message after an old save was migrated. */
@@ -144,11 +182,17 @@ export function canUseBackup(storage: SaveStorage): boolean {
   return backup !== null && backup !== storage.get(saveKey()) && readSave(backup).ok;
 }
 
-/** Makes `text` the current save, after the current one was copied away. False = nothing changed. */
+/** Makes `text` the current save, after the current one was copied away. False = nothing changed, the copies included. */
 export function replaceSave(storage: SaveStorage, text: string): boolean {
   const current = storage.get(saveKey()) ?? olderSaves(storage)[0]?.text ?? null;
-  if (current !== null && !keepCopy(storage, current)) return false;
-  if (!storage.set(saveKey(), text)) return false;
+  const copies = damagedKeys().map((key) => ({ key, was: storage.get(key) }));
+  const r = readSave(text);
+  // Opening a save that reads only in part copies it: that copy is made here, in a free place, so it cannot push out the current game's.
+  if ((current !== null && !keepCopy(storage, current)) || (r.ok && r.dropped > 0 && !keepCopy(storage, text, false)) || !storage.set(saveKey(), text)) {
+    for (const { key, was } of copies) if (was === null) storage.remove(key); // first, to make room
+    for (const { key, was } of copies) if (was !== null && storage.get(key) !== was) storage.set(key, was);
+    return false;
+  }
   forgetCloudSync(storage); // not the game that was synced: the cloud save is only replaced after a question
   return true;
 }

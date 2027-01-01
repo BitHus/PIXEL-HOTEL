@@ -1,5 +1,22 @@
 // GUIDE V2 event bus (C2): game code calls guideEvent('block_punched', cell) with a name from shared/data/guideV2.json; game/progress3d.ts listens and ticks the
-// step. No rules here, no imports: a hook in a game module is one line and a missing listener changes nothing.
+// step. A hook in a game module is one line and a missing listener changes nothing.
+import { guideV2Resolved, isDrinkId, type GuideV2State } from '@pixel-hotel/shared';
+
+/** The walk step, looked at every frame: a short walk can begin and end between two polls. */
+export function guideWalkFrame(state: GuideV2State, walking: () => boolean, v2Event: (name: string) => void): void {
+  if (!guideV2Resolved(state, 'walk') && walking()) v2Event('walk');
+}
+
+/** A served order: only a drink is the pour lesson (and its thirsty traveller, whose bonus must come before the step closes). */
+export function guideServe(item: string, v2Event: (name: string) => void): void {
+  if (!isDrinkId(item)) return;
+  v2Event('traveller_served');
+  v2Event('guest_served');
+}
+
+/** Does the guide's step hold back a New card? Not while it only waits for the ale and no order leads. */
+export const guideBlocksNews = (hasStep: boolean, stillBrewing: boolean, orderLeads: boolean): boolean => hasStep && (!stillBrewing || orderLeads);
+
 export const GUIDE_EVENT = 'guide-v2';
 
 export interface GuideEventDetail {

@@ -3,6 +3,7 @@
 // tavern. The ranking is shared/src/tryNext.ts (pure); this file only reads the GameAPI views and draws.
 import { recipeViewer } from '../../api/recipeViewer.ts';
 import { bookFacts, explorePlaces, firstMix, gearFacts, secondTableCost, supplyGoal, tryNext, type ExplorePlace, type GameAPI, type MaterialId, type StageView, type TryNextFacts, type TryNextGoal } from '@pixel-hotel/shared';
+import { replayGuide } from './oldHand3d.ts';
 import { stageOpen } from './stageStore.ts';
 import { afterHarvest } from './plantedSupply.ts';
 import { el } from '../../ui/dom.ts';
@@ -102,7 +103,7 @@ export function setupTryNext3d(h: TryNext3dHooks) {
   replay.type = 'button';
   replay.addEventListener('click', () => {
     panels.close();
-    window.dispatchEvent(new CustomEvent('guide-replay'));
+    void replayGuide(api);
   });
   shell.strip.append(replay);
 

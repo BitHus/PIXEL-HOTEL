@@ -2,9 +2,9 @@
 // Behind a build flag that defaults to OFF: VITE_CLOUD_SAVE=1 plus VITE_SERVER_URL (the live game does not change without them).
 // The local save stays the offline copy. A shared base allows automatic uploads; competing changes need a choice.
 
-import { API_PATHS, DEVICE_SECRET_BYTES, GUEST_PATHS, HOUSE_RULES_KEY, SAVE_BACKUP_KEY, SAVE_VERSION, deviceSecretFromBytes, forgetHouseRules, isDeviceSecret, planSync, restampSave, saveKey, type PullAction, type SyncPlan } from '@pixel-hotel/shared';
+import { API_PATHS, DEVICE_SECRET_BYTES, GUEST_PATHS, HOUSE_RULES_KEY, SAVE_BACKUP_KEY, SAVE_VERSION, deviceSecretFromBytes, forgetHouseRules, isDeviceSecret, planSync, readSave, restampSave, saveKey, type PullAction, type SyncPlan } from '@pixel-hotel/shared';
 import { clearHotelPicture } from './hotelPicture.ts';
-import type { SaveStorage } from './saveStorage.ts';
+import { SAVE_TAB_KEY, type SaveStorage } from './saveStorage.ts';
 
 export const CLOUD_SESSION_KEY = 'pixel-hotel-cloud-session';
 /** The savedAt both sides had after the last successful sync on this device (a device setting, not part of the game save). */
@@ -198,6 +198,12 @@ export function forgetCloudSync(storage: SaveStorage): void {
   const u = storage.get(CLOUD_LASTSYNC_USER_KEY);
   if (storage.get(CLOUD_OWNER_KEY) === null && u !== null && u !== GUEST_SYNC_USER) storage.set(CLOUD_OWNER_KEY, u);
   for (const k of [CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_SENT_KEY, CLOUD_PROOF_KEY, CLOUD_OPENED_VERSION_KEY]) storage.remove(k);
+}
+
+/** This version reads the save, but leaves things out: the game here is then less than that save. */
+function readsInPart(text: string): boolean {
+  const r = readSave(text);
+  return r.ok && r.dropped > 0;
 }
 
 /** The game opened from this save text of an older version (before anything is written). The lowest one counts until the next sync. */
@@ -394,13 +400,21 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
       return null;
     }
   };
-  /** The same save as the cloud's (fetchCloud) text, whatever its spacing. */
+  /** The same save as the cloud's (fetchCloud) text, whatever its spacing. Never one that was read only in part: the game went on with less. */
   const sameText = (text: string | null, cloudText: string): boolean => {
     try {
-      return text !== null && JSON.stringify(JSON.parse(text)) === cloudText;
+      return text !== null && JSON.stringify(JSON.parse(text)) === cloudText && !readsInPart(cloudText);
     } catch {
       return false;
     }
+  };
+  /** Counts the cloud saves loaded here. */
+  let loads = 0;
+  /** Asked before a wait, called after it: false = a cloud save was loaded here meanwhile, or another tab took the game over. */
+  const sameGame = (): (() => boolean) => {
+    const before = loads;
+    const tab = storage.get(SAVE_TAB_KEY);
+    return () => before === loads && tab === storage.get(SAVE_TAB_KEY);
   };
   let fetched: { text: string; proof: string; session: Session | null } | undefined;
   async function fetchCloud(s: Session | null = readSession()): Promise<{ ok: true; text: string; savedAt: number; proof: string } | { ok: false; error: CloudError }> {
@@ -502,7 +516,10 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
     lastSyncedAt: readLast,
     markLoaded(text) {
       const at = savedAtOf(text);
-      if (at !== null && fetched?.text === text) writeLast(at, fetched.session, fetched.proof);
+      if (at === null || fetched?.text !== text) return;
+      loads++;
+      if (readsInPart(text)) forgetSync(); // less than the cloud's: it asks before anything goes up
+      else writeLast(at, fetched.session, fetched.proof);
     },
     otherOwner: () => otherOwner(),
     sessionEnded: () => (readSession() ? null : storage.get(CLOUD_ENDED_KEY)),
@@ -552,8 +569,10 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
       const s = readSession();
       const localAt = savedAtOf(localText);
       if (localText === null || localAt === null) return { ok: true, action: 'unchanged' };
+      const same = sameGame();
       const meta = await readMeta(s);
       if (!meta.ok) return meta;
+      if (!same()) return { ok: true, action: 'behind' };
       if (readSession()?.token !== s?.token) return { ok: false, error: 'unauthorized' };
       const plan = planFor(s, localAt, meta);
       if (plan === 'none') {
@@ -596,8 +615,10 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
     async syncNow(localText) {
       const s = readSession();
       const localAt = savedAtOf(localText);
+      const same = sameGame();
       const meta = await readMeta(s);
       if (!meta.ok) return meta;
+      if (!same()) return { ok: false, error: 'cloud_changed' };
       if (meta.tooNew) return { ok: false, error: 'cloud_too_new' };
       const { remoteAt } = meta;
       const action = planFor(s, localAt, meta);
