@@ -1,1 +1,0 @@
-- 1 Jan (local). The stove panel closes when cooking starts so you can stir the pan. If cooking cannot start, the panel stays open.
