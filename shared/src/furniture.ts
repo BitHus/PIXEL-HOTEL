@@ -326,6 +326,7 @@ export function rackLimitReached(room: Room, items: readonly FurnitureItem[], ty
 /**
  * True if an item of this type may stand on the floor (or the wall band) at (x, y). `items` are
  * the other items (leave out the one being moved); only those in this room count.
+ * A custom route check must include the middle and all bar points in its flood.
  */
 export function canPlace(
   room: Room,
@@ -335,6 +336,7 @@ export function canPlace(
   y: number,
   facing: Facing,
   types: FurnitureLookup = getFurnitureType,
+  checkRoutes?: (fp: Rect, bars: Point[]) => boolean,
 ): boolean {
   if (!fitsRoomKind(type, room) || !type.facings.includes(facing)) return false;
   if (rackLimitReached(room, items, type, types)) return false;
@@ -372,13 +374,14 @@ export function canPlace(
   if (blockers.some((b) => rectsOverlap(fp, b))) return false;
   // FP1: furniture never lands on small decor that stands on the floor (move the candle first).
   if (freeFloorPieces(items, room.id, types).some((o) => pointInside(fp, freeCentre(o, types(o.typeId))))) return false;
-  if (!doorReachesMiddle(room, [...blockers, fp])) return false;
+  if (!checkRoutes && !doorReachesMiddle(room, [...blockers, fp])) return false;
   // OA-6: a bar piece (counter or extension) leaves every extension joined to the counter in a straight line.
   if (isBarPiece(type) && !barExtensionsConnected([...items, { typeId: type.id, x, y, facing, roomId: room.id, onItemUid: null }], room.id, types)) return false;
   // MODULAR BAR (19 Nov): every bar piece is served from behind. The staff spot behind each piece (this one too) must stay reachable from the door,
   // whatever is placed: a piece, a table or a stove may never shut the bar off.
   const bars = items.filter((o) => o.roomId === room.id && o.onItemUid === null && types(o.typeId).servedFromBehind === true).map((o) => behindPoint(o, types(o.typeId)));
   if (type.servedFromBehind) bars.push(behindPoint({ x, y, facing }, type));
+  if (checkRoutes) return checkRoutes(fp, bars);
   return bars.length === 0 || behindAllReachable(room, [...blockers, fp], bars);
 }
 
@@ -621,13 +624,14 @@ export function planPlacement(
   carrying = false,
   types: FurnitureLookup = getFurnitureType,
   snap = true,
+  checkRoutes?: (fp: Rect, bars: Point[]) => boolean,
 ): Placement {
   if (type.wall) ({ x, y } = snapToWallSpot(room, type, x, y));
   if (!carrying || type.placeFree) {
     const spot = snapToSurface(room, items, type, x, y, facing, types, snap);
     if (spot) return { ...spot, facing, ok: true };
   }
-  return { x, y, facing, onItemUid: null, ok: canPlace(room, items, type, x, y, facing, types) };
+  return { x, y, facing, onItemUid: null, ok: canPlace(room, items, type, x, y, facing, types, checkRoutes) };
 }
 
 const TURN_ORDER: readonly Facing[] = ['down', 'right', 'up', 'left'];

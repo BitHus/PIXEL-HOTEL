@@ -339,7 +339,9 @@ export function createTownBubbles(parent: THREE.Object3D): TownBubbles {
         const ui = document.getElementById('ui');
         // COMING HOME: the frog greets first, then the sellers. P24-3: the place's name on arrival goes first too.
         const home = (ui?.classList.contains('home-due') ?? false) || document.body.classList.contains('place-arriving');
-        const hushed = !!ui && (home || ui.classList.contains('toast-lane') || ui.querySelector('.g2.open:not([hidden])') !== null);
+        // FIRST MINUTES 1 JAN: ambient chatter also waits for the guide's card (the pill included) and an open New card.
+        const card = !!ui && (ui.classList.contains('g2-on') || ui.querySelector('.g2.open:not([hidden]), .stage3d:not([hidden]) .stage3d-ok:not([hidden])') !== null);
+        const hushed = !!ui && (home || card || ui.classList.contains('toast-lane'));
         const turns = bubbleTurns(home ? live.map((b) => ({ ...b, direct: false })) : live, now, hushed, innerWidth <= ONE_BUBBLE_MAX_W);
         live.forEach((b, i) => {
           const t = turns[i];

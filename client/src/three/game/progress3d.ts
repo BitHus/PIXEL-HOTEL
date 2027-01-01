@@ -1373,8 +1373,10 @@ export function setupProgress3d(h: Progress3dHooks) {
     // I2b BREW WAIT: the barrel's countdown on the card; once ready and nothing else can be done, the barrel is the mark.
     const wait: BrewWait | null = v2On() ? guideBrewWait(v2, v2Brews, Date.now()) : null;
     // A2: on the barrel step a ready wait line would repeat the step's own line ("Your ale is ready: tap the barrel").
+    // FIRST MINUTES 1 JAN: under another step it was a second order on one card ('Tap the turnip seeds... Your ale is ready: tap the
+    // barrel', also out on the land). The ready barrel has its own mark; the line shows only when no step leads.
     const barrelStep = step?.id === GUIDE_COLLECT_STEP;
-    v2Card.setWait(barrelStep && wait?.ready ? null : wait);
+    v2Card.setWait(step && wait?.ready ? null : wait);
     const waitStep = !step && brewWaitPoints(wait, null) && wait?.target ? { target: wait.target } : null;
     // W8 "YOUR LAND": the same travel hint off the square: indoors a land step points at the tavern's garden door (FH-B; without the land
     // door: Worlds and the Your land pin), never in a run.
@@ -1460,7 +1462,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     const carry = cookPh && inTavernNow && !v2ServeFirst && (panels.open === 'cooking' || panels.open === null)
       ? ui.querySelector<HTMLElement>('.toast:not([hidden]):not(.fading) [data-guide-target="carry-hatch"]:not(:disabled)') : null;
     const carryButton = carry && carry.getClientRects().length && getComputedStyle(carry).visibility === 'visible' ? carry : null;
-    const markStep = garden || step?.id === 'plant_turnip' ? null : step?.id;
+    const markStep = garden || step?.id === 'plant_turnip' || (step?.id === 'square' && v2HasPotato) ? null : step?.id;
     const inPanel = seedButton ?? (v2On() && markStep && !v2ServeFirst ? carryButton ?? findPanelMark(markStep, !inTavernNow, cookPh) : null);
     const cookNow = seedHint ?? (!v2ServeFirst && cookPh !== null ? garden ?? (inTavernNow
       ? cookPress(cookPh, panels.open === 'cooking', !!carryButton, inPanel?.classList.contains('panel-close')) ?? cookLine(cookPh, v2Cooks, Date.now())

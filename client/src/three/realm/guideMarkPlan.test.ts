@@ -52,7 +52,7 @@ describe('land mark: punchRank', () => {
 describe('land mark: punch and first seed', () => {
   it('marks the nearest dirt block, never the one under the feet', () => {
     const m = pickLandMark('punch', world({ feet: { x: 10.9, y: 5, z: 10.5 } }));
-    expect(m).toEqual({ shape: 'block', cell: { x: 11, y: 4, z: 10 }, at: { x: 11.5, y: 4.5, z: 10.5 }, calm: false });
+    expect(m).toEqual({ shape: 'block', cell: { x: 11, y: 4, z: 10 }, at: { x: 11.5, y: 4.5, z: 10.5 }, calm: false, flat: true });
   });
   it('is stable: a tie goes to the lower z, then the lower x, whatever the call', () => {
     const a = nearestPunch(world(), true);

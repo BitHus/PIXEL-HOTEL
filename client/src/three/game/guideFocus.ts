@@ -248,6 +248,9 @@ export function panelMarkSelectors(stepId: string | null, wallCell: string | nul
   switch (stepId) {
     case 'plant_turnip':
       return ['.inv3d .inv3d-grid [data-id="turnip_seed"]', '.hotbar-bag'];
+    case 'square':
+      // FIRST MINUTES 1 JAN: 'Buy potato seeds at the Seed Barrow' marked nothing on a shelf of six sacks (the caller stops once owned).
+      return ['.stall-panel .stall-shelf [data-seed="potato_seed"]'];
     case 'brew':
       return ['.brew-row .br-item.can'];
     case 'collect_brew':

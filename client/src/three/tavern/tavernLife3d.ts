@@ -309,7 +309,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   const checkSeason = seasonWatch();
   // MIDWINTER FEAST: an order lights the next candle on that table; all three lit = tap them and raise a toast with the guests (a moment, no pay).
   const feast = new FeastCandles3d({
-    scene: h.scene, candles, particles: h.particles, say: (text) => toast(text),
+    scene: h.scene, candles, particles: h.particles, say: (text) => toast(text), quiet: () => h.ui.classList.contains('g2-on'),
     walkTo: (uid, then) => {
       const table = room.items.find((i) => i.uid === uid);
       if (table) walkNear(table, FEAST_REACH_PX, 'table', then);
@@ -429,7 +429,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   // G4 REGULARS: name tags over the six locals, a toast when one walks in, the Regulars fold in the Menu panel.
   // TAVERN 19 DEC C: name tags keep clear of the pour gauge (`pour` is made below; avoid() runs only from update()).
   const regulars = setupRegulars3d(h.ui, {
-    store, toast, toScreen: h.toScreen, headOf: (id) => guests.headOf(id), menuIds, avoid: () => pour.screenRects(),
+    store, toast, toScreen: h.toScreen, headOf: (id) => guests.headOf(id), menuIds, avoid: () => pour.screenRects(), bookOpen: () => stageOpen('book'),
     evening: { api, async changed() { h.bagChanged?.(); await store.refresh(); } },
     prepareFavourite(item) {
       const roomId = store.view.roomId, trip = carryTrip;

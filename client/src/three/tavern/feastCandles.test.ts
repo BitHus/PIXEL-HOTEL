@@ -63,6 +63,16 @@ describe('Midwinter feast candles', () => {
     items[0] = { ...table, x: 400 };
     expect(shapes()).toEqual(first);
   });
+  it('1 JAN: no candle line while the first-steps guide teaches; the candles still count', () => {
+    const { sc, candles, at } = scene();
+    const said: string[] = [];
+    const feast = new FeastCandles3d({ scene: sc, candles, say: (x) => said.push(x), quiet: () => true, walkTo: (_u, then) => then(), raise: () => {} });
+    feast.setSeason(true);
+    feast.served(at);
+    feast.served(at);
+    expect(said).toEqual([]);
+    expect(feast.count.of(1)).toBe(3);
+  });
   it('a tap counts only when all three burn; the toast is drunk once; closing puts them out', () => {
     const s = scene();
     s.feast.setSeason(true);
