@@ -58,9 +58,6 @@
 .catch-extra { color: #fee761; }
 .catch-line { color: var(--ui-text); }
 .catch-weekly { justify-self: start; padding: 2px 8px; border-radius: 4px; background: #24495b; color: #abf3d9; }
-.catch-supper { color: #b6f5bd; }
-/* The 'Almost' line is the point of this card: every word shows (the shared line stops at two rows). */
-.catch-show .hint-line .hint-words { display: block; overflow: visible; }
 #ui .catch-show .btn { min-height: 44px; border: 0; border-image: none; text-shadow: none; transition: opacity 150ms; }
 #ui .catch-show .btn.toast-wait { opacity: 0.45; }
 #ui .catch-show .catch-again {

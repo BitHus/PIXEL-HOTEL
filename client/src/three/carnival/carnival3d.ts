@@ -172,7 +172,7 @@ export function setupCarnival3d(h: Carnival3dHooks) {
     if (r.won) {
       h.popups?.show(r.gains);
       h.bagChanged?.();
-      toast('Prize token! Spend it at the Prize Tent.');
+      toast('Prize token!');
     } else toast(gaveUp ? 'The round is over. No token this time.' : 'No token this round. Thank you for playing.');
   }
   onMinigame((game, score) => void finish(game, score));

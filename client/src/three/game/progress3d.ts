@@ -292,7 +292,7 @@ export function setupProgress3d(h: Progress3dHooks) {
         haptic('craft');
         await madeReveal(ok, seenBefore, w.name, 'Yours forever.', true);
       }
-      toast(ok ? [{ name: w.name, rank: w.rank, icon: gainIconUrl(w.id, w.rank) }, ': in your bag, with the tools. Tap it to hold it.'] : 'You need more for this.');
+      toast(ok ? [{ name: w.name, rank: w.rank, icon: gainIconUrl(w.id, w.rank) }, ': in your bag, with the tools.'] : 'You need more for this.');
       await after();
     },
     // F-A: a rod fitting (rodUpgrades.ts) goes through the same GameAPI.forge call; the fish and the thing are used up.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HAND_WEAPONS, type MaterialId } from '@pixel-hotel/shared';
-import { toolCard, toolReadyText, toolReadyToast, toolWorksAt } from './toolCard.ts';
+import { toolCard, toolReadyToast, toolWorksAt } from './toolCard.ts';
 
 const stock = (have: Record<string, number>) => (id: MaterialId) => have[id] ?? 0;
 
@@ -14,17 +14,14 @@ describe('where a tool works', () => {
     for (const id of ['starter_axe', 'steel_pickaxe', 'copper_shovel', 'bucket', 'watering_can']) expect(toolWorksAt(id, 'shop')).toBe(false);
     expect(toolWorksAt('starter_pickaxe', 'hotel')).toBe(true);
   });
-  it('says what to do with it', () => {
-    expect(toolReadyText('starter_axe', 'Basic axe', 'lakeside')).toContain('Tap a tree');
-    expect(toolReadyText('starter_rod', 'Fishing rod', 'land')).toContain('Tap water');
-    expect(toolReadyText('starter_axe', 'Basic axe', 'hotel')).toContain('matching block');
-    // S27c-1: held where it does no work, the line says where it does.
-    expect(toolReadyText('starter_axe', 'Basic axe', 'town')).toBe('Basic axe in hand. Use it in the park.');
-    expect(toolReadyText('copper_shovel', 'Copper shovel', 'town')).toBe('Copper shovel in hand. Use it on your land.');
-    expect(toolReadyText('starter_pickaxe', 'Basic pickaxe', 'town')).toBe('Basic pickaxe in hand. Use it in the mine.');
+  it('confirms the tool without repeating the instructions from its card', () => {
+    for (const id of ['starter_axe', 'starter_rod', 'starter_pickaxe', 'copper_shovel']) {
+      const tool = { id, name: id, rank: 'common' } as const;
+      expect(toolReadyToast(tool, 'tool.png')).toEqual([{ name: id, rank: 'common', icon: 'tool.png' }, ' in hand.']);
+    }
   });
   it('every weapon says the same line with its own picture', () => {
-    for (const w of HAND_WEAPONS) expect(toolReadyToast(w, `${w.id}.png`, 'shop')).toEqual([{ name: w.name, rank: w.rank, icon: `${w.id}.png` }, ' in hand.']);
+    for (const w of HAND_WEAPONS) expect(toolReadyToast(w, `${w.id}.png`)).toEqual([{ name: w.name, rank: w.rank, icon: `${w.id}.png` }, ' in hand.']);
   });
 });
 

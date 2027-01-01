@@ -213,7 +213,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       if (batch?.food !== food.id) return;
       const walk = drink && harvestDrink === drink ? h.brewTrip?.(drink, stoveEvent) : undefined;
       const notice = `Cooking ${cookYield(batch)} × ${food.name}: ready in ${cookTimeText(cuts?.length ? Math.max(0, batch.readyAt - Date.now()) : cookMs(food, store.skills))}.`;
-      if (walk && drink) toast(notice + ' Next: ' + getDrinkType(drink).name + '.', { label: 'Walk to barrel', run: walk });
+      if (walk && drink) toast(notice, { label: 'Walk to barrel', run: walk });
       // The open panel already shows the dish and the time left: the same words under it were one text too many.
       else if (panels.open !== 'cooking' || cooking.stoveUid !== stoveUid) toast(notice);
     });
@@ -591,7 +591,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       const notice = `${qty} × ${name} in your bag.`;
       const hasStation = () => (drink ? tapStands : stashPieces)(h.items(), roomId).length > 0;
       if (h.room().id !== roomId) {
-        toast(`${notice} Return to the tavern to ${drink ? 'load the taps' : 'fill the food counter'}.`);
+        toast(notice);
         return;
       }
       if (!hasStation()) {

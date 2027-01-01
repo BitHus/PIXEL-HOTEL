@@ -2,6 +2,7 @@
 // Without it a refused tap never dies silently: ONE toast says what is missing, with a 'Take it' button that takes the free basic tier on
 // the spot (api.forge of basic_rod / basic_axe / basic_pickaxe: no bars, no gems, no new GameAPI action). 26 DEC (owner: 'je moet de tools
 // gebruiken'): the tool must be IN THE HAND; one that is in the bag gets a 'Hold axe' button. The rule stays the referee.
+import { firstHint } from '../core/hintOnce.ts';
 import { BASIC_TOOL, toolProblem, type GameAPI, type NeededTool } from '@pixel-hotel/shared';
 import type { Toast } from '../../ui/toast.ts';
 
@@ -52,29 +53,21 @@ export async function lacksTool(api: Pick<GameAPI, 'getPlayer'>, slot: NeededToo
   return toolProblem(await api.getPlayer(), slot) !== null;
 }
 
-/** The hint while it is still being read is not said again; within the repeat time a later try gets the short form (24 Dec: it kept coming back). */
+/** Avoid repeating the refusal while it is still being read. */
 export const OFFER_QUIET_MS = 6000;
-export const OFFER_SHORT_MS = 90_000;
 const TOOL_SHORT_TEXT: Readonly<Record<NeededTool, string>> = { rod: 'No rod yet.', axe: 'No axe yet.', pickaxe: 'No pickaxe yet.', weapon: 'No sword yet.', net: 'No net yet.' };
 
-/** What to say on a refusal now: the whole hint, its short form, or nothing. `fullAt` / `lastAt` = when each was last said (ms). */
-export function offerForm(fullAt: number, lastAt: number, now: number): 'full' | 'short' | null {
-  if (now - lastAt < OFFER_QUIET_MS) return null;
-  return now - fullAt < OFFER_SHORT_MS ? 'short' : 'full';
-}
-const offered = new Map<NeededTool, { full: number; last: number }>();
+const offered = new Map<NeededTool, number>();
 
 /** The hint toast with its button: 'Take it' (you have none yet) or 'Hold axe' (it is in your bag). `always` = a door: every try is answered. */
 export function offerTool(h: ToolTakeHooks, slot: NeededTool, always = false, now: number = performance.now()): void {
-  const was = offered.get(slot) ?? { full: -Infinity, last: -Infinity };
-  const form = always ? 'full' : offerForm(was.full, was.last, now);
-  if (!form) return;
-  offered.set(slot, { full: form === 'full' ? now : was.full, last: now });
+  if (!always && now - (offered.get(slot) ?? -Infinity) < OFFER_QUIET_MS) return;
+  offered.set(slot, now);
   void (async () => {
     const problem = toolProblem(await h.api.getPlayer(), slot);
     if (!problem) return;
     const [line, button] = TOOL_HOLD_TEXT[slot];
-    const text = problem === 'not_held' ? line : form === 'full' ? TOOL_NEED_TEXT[slot] : TOOL_SHORT_TEXT[slot];
+    const text = problem === 'not_held' ? line : firstHint('tool.' + slot) ? TOOL_NEED_TEXT[slot] : TOOL_SHORT_TEXT[slot];
     h.toast(text, {
       label: problem === 'not_held' ? button : 'Take it',
       topic: 'tool-offer',

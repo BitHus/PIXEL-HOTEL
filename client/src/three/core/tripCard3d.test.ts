@@ -14,8 +14,7 @@ describe('tripCard', () => {
 
   it('exit notes count the bag and give its worth', () => {
     const notes = tripCard(p, 'mine').exitNotes(ore(3));
-    expect(notes[0]).toBe('For: Copper sword: all 4 bars, forge it at home (+1 this trip)');
-    expect(notes[1]).toBe('This bag is worth about 18 gems cooked or forged.');
+    expect(notes).toEqual(['This bag is worth about 18 gems cooked or forged.']);
   });
 
   it('hudUpdate only redraws when the bag changes', () => {
@@ -33,6 +32,6 @@ describe('tripCard', () => {
     const notes = tripCard(p, 'mine').resultNotes(dead);
     expect(notes).toContain('Lost: worth about 36 gems cooked or forged.');
     const left = { status: 'left', banked: ore(6), lost: empty } as unknown as RunResult;
-    expect(tripCard(p, 'mine').resultNotes(left).some((n) => n.startsWith('Lost'))).toBe(false);
+    expect(tripCard(p, 'mine').resultNotes(left)).toEqual(['Brought home: worth about 36 gems cooked or forged.']);
   });
 });

@@ -61,7 +61,7 @@ it('avoids unsupported posts and discards an old offer on leaving the land', () 
 });
 
 it('offers the two bridge posts from a clay and stone harvest even without a bonus seed', () => {
-  expect(crossNext([bricks], new Set())).toEqual({ item: 'brick', text: '2 bricks for posts' });
+  expect(crossNext([bricks], new Set())).toEqual({ item: 'brick', text: '2 bricks' });
   expect(crossNext([{ ...bricks, item: 'brick_seed', qty: 1 }, bricks], new Set())?.item).toBe('brick');
 });
 
@@ -76,6 +76,6 @@ it('skips other sources, seed-only pickups, single bonuses and previous offers',
 
 it('adds separate pickups from the same cross material in this tick and counts merged piles once', () => {
   expect(crossNext([bricks, { ...bricks, qty: 3 }, { ...bricks, from: 'block_break' }, { ...bricks, item: 'clay' }], new Set())?.text)
-    .toBe('5 bricks for posts');
-  expect(crossNext([{ ...bricks, qty: 4 }], new Set())?.text).toBe('4 bricks for posts');
+    .toBe('5 bricks');
+  expect(crossNext([{ ...bricks, qty: 4 }], new Set())?.text).toBe('4 bricks');
 });

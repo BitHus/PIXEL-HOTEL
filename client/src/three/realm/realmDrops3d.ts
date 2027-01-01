@@ -5,6 +5,7 @@
 // OW4: each drop is a PROXY group (a clone of one cached model per item and rank, never in the scene) drawn by InstancedParts: one
 // InstancedMesh per (geometry, material), so a drop party costs a handful of draw calls. The rank glow ring is ONE shared additive material
 // per rank; its per-drop pulse (and the legendary hue) is the instance colour (additive: colour x opacity looks the same as before).
+import { firstHint } from '../core/hintOnce.ts';
 import * as THREE from 'three';
 import { fullBagHint, gardenSupper } from './gardenSupper.ts';
 import { getFurnitureType, LANDMARKS, popHeight, SHOP_TICK_MS, type GameAPI, type Rank, type CropType, type RealmDrop, type RealmDropsView } from '@pixel-hotel/shared';
@@ -141,7 +142,7 @@ export function setupRealmDrops3d(h: RealmDrops3dHooks) {
     if (h.onLand() && v.gains.some(g => g.itemId === 'stone_seed')) h.stoneFound?.();
     if (v.picked.length && !v.bagFull && !v.lanterns?.line && !v.landmarks?.length && h.onLand()) {
       const offer = crossNext(v.picked, offered);
-      if (offer) {
+      if (offer && firstHint('cross.' + offer.item)) {
         offered.add(offer.item);
         h.toast(offer.text, {
           label: 'Hotbar', keepDuringDoubleTap: true,

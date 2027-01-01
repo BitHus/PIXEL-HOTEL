@@ -11,6 +11,7 @@
 // your doll to a big cask and a big glass (pourScene3d.ts); the drink rises in the glass itself to the green band. Under it one low panel: one line of
 // text, the Hold button, what is left on the tap (a tap on it opens the slots) and a way back. A press anywhere still pours for a guest, as before.
 // After a mug the view stays a moment, so the next one is one press away; walking off ends it at once.
+import { firstHint } from '../core/hintOnce.ts';
 import { canSkipGames, getMaterialType, NO_GUEST, POUR_MAX_FILL, pourFill, pourRangeOf, tapCapOf, type GameAPI, type MaterialId } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
 import { createPourControl } from '../../game/pourControl.ts';
@@ -197,7 +198,7 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
     // COLD READER round 2: say plainly why a quick tap near the tap did nothing.
     onTapAway: () => {
       // The close look has its own line ('Hold to pour', nudged below); a message waits there and came up after the pour was done.
-      if (!h.closeLook()) h.toast('Hold to pour, let go in the green.');
+      if (!h.closeLook() && firstHint('tavern.pour')) h.toast('Hold to pour, let go in the green.');
       cue.classList.remove('nudge');
       void cue.offsetWidth;
       cue.classList.add('nudge');

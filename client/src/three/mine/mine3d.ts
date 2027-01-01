@@ -4,6 +4,7 @@
 // INPUT like the 2D dig mine: a press on a block digs at once and holding keeps digging on the pickaxe beat (sliding moves on to the
 // next block), a press on the floor walks and a hold or drag steers. THE CALM MINE (29 Dec): no fighting; a tap on an
 // insect walks up calmly and nets it. The one button (F) digs, or catches with the net. Two fingers zoom and turn. The exit choice and the result use the 2D run screens. No rule here: the run is only drawn and fed inputs.
+import { firstHint } from '../core/hintOnce.ts';
 import { browserStorage } from '../../api/saveStorage.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
 import * as THREE from 'three';
@@ -13,7 +14,7 @@ import {
   BUG_CATCH_PX, DIG_REACH_PX, toolProblem, bugOut, getBug, isBugId, nearBug, rustlingCells, greatStoneAt, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, RUN_BAG_SLOTS, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, steerCellChange,
   dungeonNavGrid, type DungeonInput, type DungeonRun, type BugId, type GameAPI, type Rank, type MineBlockId, type Player, type RunResult, type RunUpdate,
   PICKAXE_COOLDOWN_MS, useTarget, deepBandAt, getBlockType, tallyCount, PALETTE, RANK_COLORS, cartBanksHere, DIG_DEPTH_MAX,
-  MINE_SPECIAL_LINES, helmGlintCells, heartGuarded, hitNodes, nodeHits, oreSizeAt, bandOdds, getSurpriseSource, pouchInReach, type RunSurprise, type MineGearId, type GearId, pickTripGoal, sweepTierOf, type SweepTier, type TripGoal, seamArrivalLine, seamTomorrowLine, shaftMaps, shaftName, shaftOffers, stopPoint, type ShaftId,
+  MINE_SPECIAL_LINES, helmGlintCells, heartGuarded, hitNodes, nodeHits, oreSizeAt, bandOdds, getSurpriseSource, pouchInReach, type RunSurprise, type MineGearId, pickTripGoal, sweepTierOf, type SweepTier, type TripGoal, seamArrivalLine, seamTomorrowLine, shaftMaps, shaftName, shaftOffers, stopPoint, type ShaftId,
 } from '@pixel-hotel/shared';
 import { gearLine, gearMoment } from './mineGearWords.ts';
 import { chipCount } from './digFeel.ts';
@@ -68,13 +69,8 @@ import { MinePouches3d } from './minePouches3d.ts';
 import type { OpenRequest } from '../fx/surpriseOpen3d.ts';
 import { createMineDepth3d, MINE_LIGHT_KEEP } from './mineDepth3d.ts';
 import { canProspect, prospectNote } from './prospect.ts';
-import { barLeadNote, forgeHint, nextPickNote } from './forgeHint.ts';
-import { toolSlotOf } from '../../ui/toolCard.ts';
 import { cryptTripBag } from '../crypt/cryptLoot.ts';
-import { lanternPlan } from './lanternPlan.ts';
-import { gearIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
-import { el } from '../../ui/dom.ts';
-import { stageOpen } from '../game/stageStore.ts';
+import { materialIconUrl } from '../../ui/itemIcon.ts';
 import { mineLockText } from '../game/lockText.ts';
 import { fallenSince, fallShake, newRareSightings, oreSparkle, sightingLine } from './mineMoments.ts';
 import { forkSigns, goalOre, wallNodes } from './wallVeins.ts';
@@ -180,9 +176,7 @@ export function setupMine3d(h: Mine3dHooks) {
   const depthLook = createMineDepth3d(scene, hemi);
   // SURPRISE LADDER V3: the closed pouches lying on the floor.
   const pouches = new MinePouches3d(scene);
-  /** D4: the first timed-hit line is said once per visit. */
-  let rhythmSaid = false;
-  /** M3: the two signs at a vein's fork; the first vein in a wall is named once per visit. */
+  /** M3: the two signs at a vein's fork; the first vein in a wall is named once per device. */
   const signs = createForkSigns3d(h.ui);
   let wallSaid = false;
   /** Cave-in tile states seen last frame (fallenSince), the rare nodes already sparkled on this depth, the last sighting toast. */
@@ -228,12 +222,12 @@ export function setupMine3d(h: Mine3dHooks) {
       if (b && does === 'catch') return goCatch(b.id);
       if (does === null && netted()) {
         me.c.strike(NET_SWING_MS, { tool: 'net', reduced: prefersReducedMotion() });
-        if (clockS - noTargetAt > 1.5) toast('No insect near. Look for a rustling rock.');
+        if (clockS - noTargetAt > 1.5) toast('No insect near.');
         noTargetAt = clockS;
         return;
       }
       if (cell === null) {
-        if (clockS - noTargetAt > 1.5) toast('No rock near. Walk up to one.');
+        if (clockS - noTargetAt > 1.5) toast('No rock near.');
         noTargetAt = clockS;
         return;
       }
@@ -296,7 +290,7 @@ export function setupMine3d(h: Mine3dHooks) {
     steerKey = null;
     digWant = null;
     input({ t: 'catch', id });
-    if (!bugOut(b)) sayOnce(getBug(b.kind).move === 'fly' ? 'wait_fly' : 'wait_worm', getBug(b.kind).move === 'fly' ? 'It flies. Stand by: you swing when it lands.' : 'It is under the floor. Stand by: you swing when it looks out.');
+    if (!bugOut(b)) sayOnce(getBug(b.kind).move === 'fly' ? 'wait_fly' : 'wait_worm', getBug(b.kind).move === 'fly' ? 'It flies. Waiting for it to land.' : 'It is under the floor. Waiting for it to emerge.');
   }
   let noTargetAt = 0;
 
@@ -402,8 +396,8 @@ export function setupMine3d(h: Mine3dHooks) {
       haptic('hit');
       const mid = (a: number, b: number): number => (a + 0.5 + b / U) / 2; // where the pickaxe meets the wall
       fx.puff(mid(cell % r.map.cols, r.player.x), 0.7, mid(Math.floor(cell / r.map.cols), r.player.y), 4, 0.12);
-      if (prop !== null) sayOnce('prop', 'That stands fast. Loose rocks and ore break.');
-      else sayOnce('wall', 'The cave wall is solid. Loose rocks and ore break.');
+      if (prop !== null) sayOnce('prop', 'That stands fast.');
+      else sayOnce('wall', 'The cave wall is solid.');
     });
     return true;
   }
@@ -459,10 +453,6 @@ export function setupMine3d(h: Mine3dHooks) {
     input({ t: 'click_dig', c: cell % run.map.cols, r: Math.floor(cell / run.map.cols), ...(tap ? { tap: true } : {}) });
   }
 
-  /** D12 M3: the deep bands already named (once each while this mine view lives). */
-  const bandsSaid = new Set<string>();
-  /** BIG-MINE-1: the hollow's rule is said once per visit to the mine view. */
-  let hollowRuleSaid = false;
   function newFloor(r: DungeonRun, deeper = false): void {
     early = null;
     withTool.drop(); // it meant a rock of the floor above
@@ -489,7 +479,7 @@ export function setupMine3d(h: Mine3dHooks) {
     // MINE 10 Dec: going down the ladder: the screen comes up out of black with the new depth's name.
     if (deeper) hud.descend(r.floor, shaft);
     // BIG-MINE-1 THE LANTERN HOLLOW: a warm word at its door, and a hint on the last depth that something waits below.
-    if (deeper && r.dig?.hollow && !r.dig.hollow.pocket) toast(`${HOLLOW_LINES[r.dig.hollow.note % HOLLOW_LINES.length]} Light every lantern to open the miners' chest.`);
+    if (deeper && r.dig?.hollow && !r.dig.hollow.pocket) toast(HOLLOW_LINES[r.dig.hollow.note % HOLLOW_LINES.length]!);
     else if (deeper && r.dig?.cave && r.floor === DIG_DEPTH_MAX && r.maxFloors > r.floor) toast('The last dark. Below its ladder, something warm glows...');
     // D12 M3: going down into a deep band names what its stone may hold (once per band).
     // 19 DEC C: climbing down onto today's seam says so, in the same toast as a band's word (one calm line, not two).
@@ -500,8 +490,7 @@ export function setupMine3d(h: Mine3dHooks) {
     if (special && r.floor < DIG_DEPTH_MAX && (deeper || r.timeMs < 1500)) {
       sightingToastAt = performance.now(); // a glint nearby still sparkles, but does not talk over this line
       toast(`${MINE_SPECIAL_LINES[special.id]}${seamWords ? ` ${seamWords}` : ''}`);
-    } else if (band && deeper && !bandsSaid.has(band.block)) {
-      bandsSaid.add(band.block);
+    } else if (band && deeper && firstHint('mine.band.' + band.block)) {
       toast(`${band.name}: the stone here may break into ${getBlockType(band.block).name.toLowerCase()}.${seamWords ? ` ${seamWords}` : ''}`);
     } else if (seamWords) toast(seamWords);
     mobs.clear();
@@ -576,12 +565,10 @@ export function setupMine3d(h: Mine3dHooks) {
     me.setRunMode(true);
     gearSaid.clear();
     said.clear();
-    wallSaid = false;
     goal = null;
     goalHome = null;
     newFloor(r);
     rig.setSize(innerWidth, innerHeight);
-    homeStock = null;
     const wantZoom = r.dig?.cave ? CAVE_ZOOM : MINE_ZOOM;
     if (wantZoom !== appliedZoom) rig.zoomBy(wantZoom / appliedZoom);
     appliedZoom = wantZoom;
@@ -595,7 +582,6 @@ export function setupMine3d(h: Mine3dHooks) {
       hud.deepest(p.mineDeepest ?? 1);
       if (!active) return;
       for (const id of Object.keys(p.seen)) if (isBugId(id)) caughtBefore.add(id);
-      if (stageOpen('workshop')) homeStock = p.materials;
       pickTier = sweepTierOf(p.gear);
       goal = pickTripGoal(p, 'mine');
       goalHome = p.materials;
@@ -634,7 +620,7 @@ export function setupMine3d(h: Mine3dHooks) {
     const now = performance.now();
     if (now - noReachToastAt > NO_REACH_TOAST_MS) {
       noReachToastAt = now;
-      toast("Can't reach that block: dig a way to it first.");
+      toast("Can't reach that block.");
     }
   }
 
@@ -672,34 +658,15 @@ export function setupMine3d(h: Mine3dHooks) {
     });
   }
 
-  // VS 14: name + hit bar over the block being dug (run.dig.hits / the kind's hits).
-  let homeStock: Player['materials'] | null = null;
-  /** M3: what this trip's ore is for (the forge piece closest to done, as the trip card), named on the ore you dig. */
+  // Only the shaft chooser needs the gear target.
   let goal: TripGoal | null = null;
   let goalHome: Player['materials'] | null = null;
-  const plan = el('div', 'mine-lantern-plan');
-  const icon = el('img');
-  icon.alt = '';
-  const detail = el('span');
-  const steps = el('span');
-  const planName = el('strong', '', 'Lantern block');
-  detail.append(planName, steps);
-  plan.append(icon, detail);
-  const label = new HitLabel(h.ui, plan);
+  const label = new HitLabel(h.ui);
   let labelCell = -1;
   function showLabel(r: DungeonRun, cell: number): void {
     const kind = r.dig?.kinds[cell];
     if (!kind) return;
     const mb = getMineBlock(kind);
-    const forGear = goalOre(kind, goal, goalHome, r.bag);
-    const line = forGear ? `Ore ${forGear.have} of ${forGear.need}` : lanternPlan(kind, homeStock, r.bag);
-    plan.hidden = !line;
-    if (line) {
-      const url = forGear ? gearIconUrl(forGear.id as GearId) : materialIconUrl('lantern_block');
-      if (icon.src !== url) icon.src = url;
-      planName.textContent = forGear?.name ?? 'Lantern block';
-      steps.textContent = line;
-    }
     const size = oreSizeAt(r.dig, cell);
     const name = r.dig && greatStoneAt(r.dig, cell) ? 'Great stone' : size === 'normal' ? mb.name : `${size === 'big' ? 'Big' : 'Small'} ${mb.name.toLowerCase()}`;
     label.show(String(cell), name, hitNodes(r.dig!)[cell] ?? 0, nodeHits(r.dig!, cell, r.player.pickFit), performance.now());
@@ -738,7 +705,7 @@ export function setupMine3d(h: Mine3dHooks) {
         faceCell(e.cell);
         if (r.dig?.finds?.[e.cell]?.kind === 'geode') {
           if (e.timed) finds.geodeTap();
-          sayOnce('geode', 'A geode! Keep hitting it. A tap just as the pick comes back up counts double.');
+          teach('geode', 'A geode! Keep hitting it. A tap just as the pick comes back up counts double.');
         }
         const great = !!r.dig && greatStoneAt(r.dig, e.cell);
         if (great) bugs.hitStone(clockS + hitMs / 1000);
@@ -832,7 +799,7 @@ export function setupMine3d(h: Mine3dHooks) {
         // MINE 10 Dec: the ladder's welcome: warm sparks rise out of the hole.
         fx.sparkle(r.map.exit.c + 0.5, 0.3, r.map.exit.r + 0.5, hex('butter'), 18, 1.2);
         // M5 ORE CART: on a cart depth the ladder says the bag rides up from here.
-        toast(r.floor >= r.maxFloors ? 'Last depth! Use the ladder to take your bag home.' : cartBanksHere(r) ? 'You found the ladder down! The ore cart waits there: go down and your bag rides up safe.' : shaftsLine(r) ?? 'You found the ladder down!');
+        toast(r.floor >= r.maxFloors ? 'Last depth! The ladder leads home.' : cartBanksHere(r) ? 'You found the ladder down! The ore cart is waiting.' : shaftsLine(r) ?? 'You found the ladder down!');
       } else if (e.t === 'tally_bonus') {
         toast(`Floor cleared: +${e.qty} ${itemName(e.item)}`);
       } else if (e.t === 'tally_full') {
@@ -849,17 +816,16 @@ export function setupMine3d(h: Mine3dHooks) {
         const cols = r.map.cols;
         fx.sparkle((e.cell % cols) + 0.5, 0.6, Math.floor(e.cell / cols) + 0.5, hex('butter'), 8, 0.6);
         audio3d.mine(r.dig?.kinds[e.cell] === 'lantern_lit' ? 'lanternOn' : 'lanternOff', e.lit / Math.max(1, e.total));
-        if (!hollowRuleSaid) {
-          hollowRuleSaid = true;
+        if (firstHint('mine.lanterns')) {
           // RT5 PUZZLE POCKET: a little ring on an ordinary depth names what it guards.
           toast(e.pocket ? `Lanterns guard a chest! A tap flips one and its two neighbours. ${e.lit} of ${e.total} burn.` : `Each tap flips a lantern and its two neighbours. ${e.lit} of ${e.total} burn.`);
-        } else if (e.lit < e.total) toast(`Lanterns ${e.lit} of ${e.total}. Light them all to open the chest.`);
+        } else if (e.lit < e.total) toast(`Lanterns ${e.lit} of ${e.total}.`);
       } else if (e.t === 'hollow_open') {
         haptic('break');
         audio3d.mine('chestUnlock');
         const h = r.dig?.hollow;
         if (h) fx.sparkle((h.chest % r.map.cols) + 0.5, 0.6, Math.floor(h.chest / r.map.cols) + 0.5, hex('gold'), 24, 1.2);
-        toast('Every lantern burns, the chest is open! Dig it to take what is inside.');
+        toast('Every lantern burns, the chest is open!');
       } else if (e.t === 'hollow_locked') {
         bounceOff(r, e.cell, 'Locked');
         audio3d.mine('chestLocked');
@@ -877,7 +843,7 @@ export function setupMine3d(h: Mine3dHooks) {
       } else if (e.t === 'dig_too_hard') {
         bounceOff(r, e.cell, 'Needs a steel pickaxe');
         if (!said.has('hard')) toast.clear?.(); // the answer to this tap goes before an older line
-        sayOnce('hard', 'Too hard: mithril needs a steel pickaxe. Bram forges one at The Square Anvil.');
+        sayOnce('hard', 'Too hard: mithril needs a steel pickaxe.');
       }
       else if (e.t === 'wall_shut') {
         // M3: the rock settles: the side not taken is gone.
@@ -934,16 +900,16 @@ export function setupMine3d(h: Mine3dHooks) {
           audio3d.day('critter');
           haptic('hit');
           if (rankOfBug(e.kind) !== 'common') fx.sparkle(e.x / U, 0.4, e.y / U, rankHex(e.kind), 14, 0.8);
-          if (firstBug()) sayOnce('bug', 'Something crawled out! Tap it to net it.');
+          if (firstBug()) teach('bug', 'Something crawled out! Tap it to net it.');
         });
       } else if (e.t === 'bug_run') {
         const b = r.dig?.bugs?.find((x) => x.id === e.bugId);
         if (b) fx.puff(b.x / U, 0.1, b.y / U, 3, 0.12);
-        sayOnce('shy', 'Too fast, it bolted! Tap it: you walk up calmly.');
+        sayOnce('shy', 'Too fast, it bolted!');
       } else if (e.t === 'bug_vein') {
         fx.sparkle((e.cell % r.map.cols) + 0.5, 0.7, Math.floor(e.cell / r.map.cols) + 0.5, hex('gold'), 14, 0.8);
         audio3d.day('critter');
-        sayOnce('beetle', 'The glow beetle sits by a rich vein.');
+        teach('beetle', 'The glow beetle sits by a rich vein.');
       } else if (e.t === 'bug_caught') {
         const hitMs = me.c.strike(NET_SWING_MS, { tool: 'net', reduced: prefersReducedMotion() });
         me.c.face(Math.atan2(e.x - disp.x, e.y - disp.y));
@@ -962,7 +928,7 @@ export function setupMine3d(h: Mine3dHooks) {
         shake = Math.max(shake, 0.16);
         breakBurst(e.cell, 'stone');
         audio3d.act('crack');
-        sayOnce('great', 'The great stone cracks, and things crawl out of it.');
+        teach('great', 'The great stone cracks, and things crawl out of it.');
       } else if (e.t === 'great_down') {
         shake = Math.max(shake, 0.25);
         const x = (e.cell % r.map.cols) + 0.5;
@@ -1006,6 +972,9 @@ export function setupMine3d(h: Mine3dHooks) {
     if (said.has(id)) return;
     said.add(id);
     toast(text);
+  }
+  function teach(id: string, text: string): void {
+    if (firstHint('mine.' + id)) toast(text);
   }
   /** The insects this player netted before (their toast says when one is new); read at the start of the visit. */
   const caughtBefore = new Set<string>();
@@ -1054,15 +1023,12 @@ export function setupMine3d(h: Mine3dHooks) {
   }
 
   /** MINE 10 Dec: a node breaks: chunks and dust; ore also throws sparks in its rank colour (rare ore more). */
-  /** D4 M1: the spark of a timed tap (butter sparks off the node's top); the first one of a visit says what it was. */
+  /** D4 M1: the spark of a timed tap (butter sparks off the node's top); the first one says what it was. */
   function rhythmSpark(cell: number): void {
     if (!run) return;
     fx.sparkle((cell % run.map.cols) + 0.5, map.nodeTop(cell), Math.floor(cell / run.map.cols) + 0.5, hex('butter'), 10, 0.6);
     haptic('hit');
-    if (!rhythmSaid) {
-      rhythmSaid = true;
-      toast('On the beat: that tap hit the rock twice!');
-    }
+    teach('rhythm', 'On the beat: that tap hit the rock twice!');
   }
 
   /** M4: a mushroom is picked by hand: a short reach, a puff of spores, no pickaxe. */
@@ -1122,12 +1088,14 @@ export function setupMine3d(h: Mine3dHooks) {
       const rr = 0.18 + Math.random() * 0.18;
       fx.twinkle((cell % cols) + 0.5 + Math.sin(a) * rr, map.nodeTop(cell) * (0.55 + Math.random() * 0.45), Math.floor(cell / cols) + 0.5 + Math.cos(a) * rr, sp.color, sp.size);
     }
-    // M3: the first ore that shows in a wall says what it is, once per visit (near enough to walk to).
+    // M3: the first ore that shows in a wall says what it is, once per device (near enough to walk to).
     // Not on arrival (owner 24 Dec): only once you have dug here.
     if (!wallSaid && d.rev > 0 && performance.now() - sightingToastAt > SIGHTING_TOAST_MS && wallNodes(r, fog.lit).some((n) => Math.hypot((n.cell % cols) + 0.5 - ax, Math.floor(n.cell / cols) + 0.5 - az) < 6)) {
       wallSaid = true;
-      sightingToastAt = performance.now();
-      toast('A vein runs into the wall. Dig in and follow it!');
+      if (firstHint('mine.vein')) {
+        sightingToastAt = performance.now();
+        toast('A vein runs into the wall. Dig in and follow it!');
+      }
     }
     // A loose roof drips grit, so it is seen before you step under it.
     for (const hz of d.hazards) if (hz.loose && hz.state === 'armed' && fog.seen.has(hz.r * cols + hz.c)) fx.drizzle(hz.c + 0.5, hz.r + 0.5, dt, DRIZZLE_RATE * 0.3);
@@ -1140,14 +1108,14 @@ export function setupMine3d(h: Mine3dHooks) {
       const now = performance.now();
       if (now - sightingToastAt > SIGHTING_TOAST_MS) {
         sightingToastAt = now;
-        toast(d.finds?.[cell]?.kind === 'geode' ? 'A geode glints! Break it open.' : sightingLine(kind));
+        toast(d.finds?.[cell]?.kind === 'geode' ? 'A geode glints!' : sightingLine(kind));
         haptic('hit');
       }
     }
-    // M-E: the first rare glint only the worn Glowcap helm reaches is named once per visit (never in the same breath as a sighting).
+    // M-E: the first rare glint only the worn Glowcap helm reaches is named once per device (never in the same breath as a sighting).
     if (!gearSaid.has('glowcap_helm') && performance.now() - sightingToastAt > SIGHTING_TOAST_MS && helmGlintCells(r).some((c) => fog.seen.has(c))) {
       gearSaid.add('glowcap_helm');
-      toast(gearLine('glowcap_helm'));
+      teach('helm', gearLine('glowcap_helm'));
     }
     for (const hz of d.hazards) if (hz.kind !== 'gas' && hz.state === 'cracking' && fog.seen.has(hz.r * cols + hz.c)) fx.drizzle(hz.c + 0.5, hz.r + 0.5, dt, DRIZZLE_RATE);
     for (const cell of fallenSince(r, hazardSeen)) {
@@ -1223,17 +1191,9 @@ export function setupMine3d(h: Mine3dHooks) {
     }
     // RUN 3D-3 #14: the Rope up toast must not stay over the result.
     toast.clear?.();
-    // MINE LADDER: one line for what comes next: the next pickaxe (then a goal line for that same pickaxe is not said twice).
-    const next = await nextPickNote(stageOpen('workshop'), () => api.getPlayer());
-    const samePick = next !== null && toolSlotOf(trip?.goal(result.banked)?.goal.id ?? '') === 'pickaxe';
-    const notes = trip?.resultNotes(result, samePick) ?? [];
+    const notes = trip?.resultNotes(result) ?? [];
     const pair = prospecting ? prospectNote(result.banked) : null;
     if (pair) notes.push(pair);
-    const hint = await forgeHint(result.banked, stageOpen('workshop'), () => api.getPlayer());
-    if (hint) notes.push(hint);
-    // With the best pickaxe: what the bar is for.
-    const lead = next ?? await barLeadNote(result.banked, stageOpen('workshop'), () => api.getPlayer());
-    if (lead) notes.push(lead);
     // 19 DEC C: a cave visit's card ends with tomorrow's seam (same for everyone), a calm reason to come back.
     const tomorrow = run?.dig?.cave && run.seam ? seamTomorrowLine(Date.now()) : null;
     if (tomorrow) notes.push(tomorrow);
@@ -1526,7 +1486,12 @@ export function setupMine3d(h: Mine3dHooks) {
       fight.meaning(meaning && meaning !== 'none' && meaning !== 'dig' ? meaning
         : buttonDoes(netted(), nearBug(r, r.player, BUG_BUTTON_PX) !== null, () => next !== null) ?? (netted() ? 'catch' : 'dig'));
       const atLadder = meaning === 'down' || meaning === 'exit';
-      if (atLadder && !downSaid) toast(meaning === 'exit' ? 'Tap Exit to choose whether to leave with your bag.' : cartBanksHere(r) ? 'The ladder: tap Down to climb deeper. Your bag rides up in the ore cart.' : shaftOffers(r) ? 'The ladder: tap Down to pick a shaft.' : 'The ladder: tap Down to climb deeper.');
+      if (atLadder && !downSaid) {
+        if (meaning === 'exit') teach('exit', 'Tap Exit to choose whether to leave with your bag.');
+        else if (cartBanksHere(r)) teach('cart', 'The ladder: tap Down to climb deeper. Your bag rides up in the ore cart.');
+        else if (shaftOffers(r)) teach('shaft', 'The ladder: tap Down to pick a shaft.');
+        else teach('down', 'The ladder: tap Down to climb deeper.');
+      }
       downSaid = atLadder;
       // 1 JAN: with the pickaxe the mark lies round the rock being dug, else the one Dig takes now.
       const dug = press?.kind === 'dig' ? (press.via ?? press.cell) : null;

@@ -74,7 +74,7 @@ export function setupCompanion3d(h: Companion3dHooks) {
       if (!(await h.api.setCompanion(away ? null : id))) return h.toast('Your pet stays in the bag for now.');
       outId = away ? null : id;
       if (pet && pet.id !== outId) drop();
-      h.toast(away ? [{ name, rank }, ' hops back into your bag.'] : [{ name, rank }, ' follows you now. Double-tap it in your bag or tap its hotbar slot to put it away.']);
+      h.toast(away ? [{ name, rank }, ' hops back into your bag.'] : [{ name, rank }, ' follows you now.']);
     } finally {
       busy = false;
     }

@@ -10,19 +10,6 @@ body.in-mine3d .guide-pointer {
   display: none !important;
 }
 
-/* D12. The two supplies gathered on this floor share the rock's existing hit marker. */
-.mine-lantern-plan:not([hidden]) {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 6px;
-  border-radius: 6px;
-  border: 1px solid #b86f50;
-  background: #181425e8;
-}
-.mine-lantern-plan img { width: 26px; height: 26px; image-rendering: pixelated; }
-.mine-lantern-plan strong { display: block; color: #fee761; }
-
 /* M2 22 DEC: top left is ONE line (depth and name, a 44 px pill), the bag sits at the other end of the same row. The hp bar comes under it
    while you are hurt or an enemy is near; the goal, the ore pair and the counts are a card behind a tap on the line. */
 .mine3d-top {
