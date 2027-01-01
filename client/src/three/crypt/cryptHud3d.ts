@@ -227,9 +227,9 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
       }
       hpShare = share;
       const key = runBarKey(run); // P24-4: only what changed is written
+      bar.refresh(run, key !== barKey);
       if (key !== barKey) {
         barKey = key;
-        bar.refresh(run);
         money(run);
       }
       const loot = cryptLootLines(run)?.join('\n') ?? '';

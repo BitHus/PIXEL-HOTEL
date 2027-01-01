@@ -51,6 +51,7 @@ import { CryptMotes3d } from './cryptMotes3d.ts';
 import { createFightButtons3d } from './fightButtons3d.ts';
 import { createSlashFx3d, FOE_BANDS, SLASH_LOOKS } from './slashFx3d.ts';
 import { canSee, nearestOnScreen } from './cryptLayout.ts';
+import { directCryptHit } from './cryptTap.ts';
 import { buildCoin } from './cryptModels.ts';
 import { cryptPropsIn, loadCryptProps } from './cryptProps3d.ts';
 import { cryptWallsIn, loadCryptWalls } from './cryptWalls3d.ts';
@@ -280,11 +281,13 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     }
     input({ t: 'attack', hold: true });
   };
+  const bagOpen = () => h.ui.classList.contains('run-bag-open');
+  let readingBag = false;
   const fight = createFightButtons3d(h.ui, 'crypt', {
     attack: actionDown,
     release: () => input({ t: 'attack_release' }),
     dodge: () => input({ t: 'dodge', ...dodgeAim() }),
-    live: () => active && !halted && !runWaits() && run?.status === 'active',
+    live: () => active && !halted && !bagOpen() && !runWaits() && run?.status === 'active',
   });
   const foeHold = createEnemyHold((i) => {
     input(i);
@@ -1250,7 +1253,12 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       if (!r || halted || r.status !== 'active') return true;
       steerKey = null;
       const thumbs = h.thumbs?.() ?? false;
-      const enemy = mobs.enemyAt(r, screenOf, at, ENEMY_TAP_PX);
+      const hit = directCryptHit(rayAt(at), [
+        ...r.enemies.map(({ id }) => ({ kind: 'enemy' as const, id, root: mobs.modelOf(id) })),
+        ...r.chests.filter(c => !c.opened).map(({ id }) => ({ kind: 'chest' as const, id, root: map.chestModel(id) })),
+        ...(r.smash?.items ?? []).map(({ id }) => ({ kind: 'smash' as const, id, root: life.modelOf(id) })),
+      ]);
+      const enemy = hit ? hit.kind === 'enemy' && r.enemies.find(e => e.id === hit.id) : mobs.enemyAt(r, screenOf, at, ENEMY_TAP_PX);
       if (enemy) {
         if (thumbs) return thumbEnemy(r, enemy, at);
         press = { kind: 'enemy', id: enemy.id, at };
@@ -1259,7 +1267,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         return true;
       }
       // D2 C3: a breakable walks there and breaks it (thumbs with a pushed stick: a red ping, as a chest).
-      const box = life.under(r, fog.seen, screenOf, at);
+      const box = hit ? (hit.kind === 'smash' ? hit.id : null) : life.under(r, fog.seen, screenOf, at);
       if (box !== null) {
         if (thumbs && stickAim !== null) {
           press = null;
@@ -1269,7 +1277,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         press = { kind: 'smash', id: box, at };
         return true;
       }
-      const chest = chestUnder(r, at);
+      const chest = hit?.kind === 'chest' ? hit.id : chestUnder(r, at);
       if (chest !== null) {
         // TWO THUMBS: a chest walks there and opens (walk-and-use) only while the stick is idle; a stick push cancels it (stick()).
         if (thumbs && stickAim !== null) {
@@ -1347,14 +1355,25 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       if (!active || !r) return;
       clockS = t;
       // The blow first, the stick's goal right behind it: the walk goes on in the same frame.
-      if (press?.kind === 'enemy') foeHold.step(r, performance.now());
-      holdAttack(r);
-      steerer.update(performance.now());
+      const bag = bagOpen();
+      if (bag && !readingBag) {
+        press = null;
+        fight.clearHold();
+        input({ t: 'attack_release' });
+        pendingMs = 0;
+      }
+      readingBag = bag;
+      if (!bag) {
+        if (press?.kind === 'enemy') foeHold.step(r, performance.now());
+        holdAttack(r);
+        steerer.update(performance.now());
+      }
       // The run clock takes REAL elapsed time (the frame loop caps dt for the looks, game/frameClock.ts frameDt; on slow frames that
       // would slow the run).
       const realMs = gap.next(performance.now(), dt * 1000);
       // A question over the run ("Abandon run?", "Are you stuck?") stops its clock: nothing hits you while you read.
-      if (!halted && !document.hidden && !runWaits()) {
+      const waiting = bag || runWaits();
+      if (!halted && !document.hidden && !waiting) {
         pendingMs += realMs;
         if (!busy) {
           const take = pendingMs;
@@ -1367,7 +1386,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         }
       }
       // RUN 3D-3 #5: draw one tick behind the run clock, interpolated between the two tick positions around it (constant speed).
-      const rt = renderClock.step(runWaits() ? 0 : realMs, r.timeMs, r.carryMs, DUNGEON_TICK_MS);
+      const rt = renderClock.step(waiting ? 0 : realMs, r.timeMs, r.carryMs, DUNGEON_TICK_MS);
       const lp = trail.at(rt) ?? r.player;
       disp = { x: lp.x, y: lp.y };
       const kb = knockOffset(hurtAt, hurtDir.x, hurtDir.z, t);

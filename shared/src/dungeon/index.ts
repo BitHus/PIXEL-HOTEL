@@ -10,7 +10,7 @@ export { actionMeaning, actionTarget, attackTarget, canDodge, dodgeDirection, do
 export * from './bank.ts';
 export { comboStepOf, enemyStopPx, finisherTargets, nextComboStep, staggerMsOf, type ComboStep } from './fight2.ts';
 export { cryptNews, mineNews, stopPoint, type StopPoint } from './stopPoint.ts';
-export { fallPreview, fallPreviewLine, type FallPreview } from './fallPreview.ts';
+export { abandonPreviewLine, fallPreview, fallPreviewLine, type FallPreview } from './fallPreview.ts';
 export { grantRunChest, runChestLine, runEndOf } from './runChest.ts';
 export * from './dailyTwists.ts';
 export * from './dailyRun.ts';

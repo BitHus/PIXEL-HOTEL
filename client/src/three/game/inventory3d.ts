@@ -509,7 +509,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   function runTap(r: RunBarSource, e: InvEntry | null): void {
     if (!e) return;
     if (e.id === RUN_POTION) return r.potions <= 0 ? toast('No potions: buy them at the Blacksmith.') : r.healthy ? toast('You are not hurt.') : r.drink();
-    if (e.id === RUN_FOOD) return r.food <= 0 ? toast('Lunch box empty: pack food at the tavern door.') : r.eat();
+    if (e.id === RUN_FOOD) return r.food <= 0 ? toast('Lunch box empty. Pack food at the crypt entrance.') : r.eat();
     const slot = e.kind === 'tool' ? toolSlotOf(e.id) : null;
     if (usableRunTool(r.place, slot)) {
       if (toolHeld !== toolKey(e.id)) grip(e);

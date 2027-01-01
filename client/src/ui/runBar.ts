@@ -6,7 +6,7 @@
 
 import './runHud.css';
 import { setRank } from './rank.ts';
-import { RUN_BAG_SLOTS, getFoodType, getFurnitureType, getMaterialType, type DungeonRun } from '@pixel-hotel/shared';
+import { RUN_BAG_SLOTS, abandonPreviewLine, getFoodType, getFurnitureType, getMaterialType, type DungeonRun } from '@pixel-hotel/shared';
 import { el, iconButton, textButton, typing } from './dom.ts';
 import { furnitureIconUrl, gemIconUrl, materialIconUrl } from './itemIcon.ts';
 import { pixelIcon } from './pixelIcons.ts';
@@ -16,11 +16,12 @@ import { walkShortcut } from './walkShortcut.ts';
 
 export interface RunBar {
   readonly el: HTMLElement;
-  refresh(run: DungeonRun): void;
+  refresh(run: DungeonRun, redraw?: boolean): void;
   setHidden(hidden: boolean): void;
 }
 
 export function createRunBar(parent: HTMLElement, onPotion: () => void, onEat: () => void, onLeave: () => void, onAbandon?: () => void, onStuck?: () => void): RunBar {
+  let currentRun: DungeonRun | undefined;
   const bar = el('div', 'ui-hud run-bar');
   bar.hidden = true;
   const grid = el('div', 'run-slots');
@@ -97,10 +98,12 @@ export function createRunBar(parent: HTMLElement, onPotion: () => void, onEat: (
   leave.title = 'Walk out of the mine now, with everything';
   // Crypt: a clear Abandon button (only shown when the coder wires onAbandon). It always asks first.
   const abandon = textButton('Abandon', () => {
+    const run = currentRun;
+    if (!run || run.status !== 'active') return;
     void confirmBuy(parent, {
-      name: 'Leave without your loot?',
+      name: 'Leave the crypt now?',
       title: 'Abandon run?',
-      detail: `You lose the bag and half the ${moneyWords()} found on this run. To keep it all, leave by the stairs.${onStuck ? ' Stuck? Open your run bag.' : ''}`,
+      detail: `${abandonPreviewLine(run)} Leave by the stairs to keep everything.${onStuck ? ' Stuck? Open your run bag.' : ''}`,
       price: null,
       noPrice: true,
       yes: 'Abandon',
@@ -108,7 +111,7 @@ export function createRunBar(parent: HTMLElement, onPotion: () => void, onEat: (
       risky: true,
     }).then((ok) => ok && onAbandon?.());
   }, 'run-leave run-abandon');
-  abandon.title = `Give up this run: half the run ${moneyWords()} are lost`;
+  abandon.title = 'Check what you would lose before giving up';
   abandon.hidden = true;
   const buttons = el('div', 'run-buttons');
   buttons.append(potion, food, leave, abandon);
@@ -132,7 +135,10 @@ export function createRunBar(parent: HTMLElement, onPotion: () => void, onEat: (
 
   return {
     el: bar,
-    refresh(run) {
+    refresh(run, redraw = true) {
+      // Ground drops and protection can change even when the visible slots stay the same.
+      currentRun = run;
+      if (!redraw) return;
       const limit = run.player.bagSlots ?? RUN_BAG_SLOTS;
       slots.forEach((s, i) => {
         s.root.hidden = i >= limit;
@@ -174,11 +180,12 @@ export function createRunBar(parent: HTMLElement, onPotion: () => void, onEat: (
       foodCount.textContent = String(p.food.length);
       food.disabled = p.food.length === 0 || run.status !== 'active';
       lunchHint.hidden = mine || p.food.length > 0;
-      lunchHint.textContent = 'Lunch box empty: pack food at the tavern door.';
+      lunchHint.textContent = 'Lunch box empty. Pack food at the crypt entrance.';
       food.classList.toggle('empty', p.food.length === 0);
-      food.title = p.food.length === 0 ? 'The lunch box is empty: pack cooked food at the door next time' : `Eat (E): ${p.food.map((id) => getFoodType(id).name).join(', ')}`;
+      food.title = p.food.length === 0 ? lunchHint.textContent : `Eat (E): ${p.food.map((id) => getFoodType(id).name).join(', ')}`;
     },
     setHidden(hidden) {
+      if (hidden) currentRun = undefined;
       bar.hidden = hidden;
       if (hidden) openBag(false);
     },

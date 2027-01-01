@@ -10,6 +10,11 @@ body.in-crypt3d .guide-pointer {
   display: none !important;
 }
 
+/* Keep the lunch hint above the grip, including on the taller desktop hotbar measured by watchLayout. */
+body.in-crypt3d #ui.run-bag-open .run-bar .run-drawer {
+  bottom: calc(var(--bar-h) + var(--edge) + 14px + env(safe-area-inset-bottom));
+}
+
 .crypt3d-top {
   position: absolute;
   left: var(--edge, 10px);
@@ -35,7 +40,8 @@ body.in-crypt3d .guide-pointer {
   background: #291931;
   border: 1px solid #d6aa59;
   border-radius: 6px;
-  min-height: 42px;
+  min-height: 44px;
+  min-width: 44px;
   margin: 3px 4px 0 0;
   padding: 3px 7px;
 }

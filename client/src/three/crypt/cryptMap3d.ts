@@ -572,6 +572,10 @@ export class CryptMap3d {
     this.chests.delete(id);
   }
 
+  chestModel(id: number): THREE.Object3D | null {
+    return this.chests.get(id)?.root ?? null;
+  }
+
   /** Chest positions (units) for picking and the loot pop. */
   chestAt(id: number): THREE.Vector3 | null {
     return this.chests.get(id)?.root.position ?? null;

@@ -281,6 +281,10 @@ export class CryptLife3d {
     this.showCard(false);
   }
 
+  modelOf(id: number): THREE.Object3D | null {
+    return this.items.get(id) ?? null;
+  }
+
   /** The breakable under a screen point (seen ones only), or null. */
   under(r: DungeonRun, seen: ReadonlySet<number>, toScreen: (v: THREE.Vector3) => { x: number; y: number }, at: { x: number; y: number }): number | null {
     let best: number | null = null;

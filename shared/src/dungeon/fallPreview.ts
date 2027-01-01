@@ -28,12 +28,25 @@ export function fallPreview(r: Pick<DungeonRun, 'bag' | 'drops' | 'caches' | 'ga
   return { keptItems: sum(split.keep) + sum(byWard.keep), lostItems: sum(byWard.lose), keptCoins, lostCoins: coins - keptCoins };
 }
 
-/** The one line for the stairs card (null = nothing carried, nothing to say). Plain words, no numbers jargon. */
-export function fallPreviewLine(p: FallPreview): string | null {
-  if (p.keptItems + p.lostItems + p.keptCoins + p.lostCoins <= 0) return null;
+function previewParts(p: FallPreview): { keep: string; lose: string } {
   const part = (n: number, what: string): string => (n > 0 ? `${n} ${what}` : '');
   const keep = [part(p.keptItems, p.keptItems === 1 ? 'item' : 'items'), part(p.keptCoins, p.keptCoins === 1 ? 'gem' : 'gems')].filter(Boolean).join(' and ');
   const lose = [part(p.lostItems, p.lostItems === 1 ? 'item' : 'items'), part(p.lostCoins, p.lostCoins === 1 ? 'gem' : 'gems')].filter(Boolean).join(' and ');
+  return { keep, lose };
+}
+
+/** Abandon counts as a fall. The remaining lunch is lost separately from the loot. */
+export function abandonPreviewLine(run: DungeonRun): string {
+  const { keep, lose } = previewParts(fallPreview(run));
+  const meals = run.player.food.length;
+  const loss = [lose, meals ? `${meals} packed ${meals === 1 ? 'meal' : 'meals'}` : ''].filter(Boolean).join(' plus ');
+  return `You lose ${loss || 'nothing'}.${keep ? ` You keep ${keep}.` : ''}`;
+}
+
+/** The one line for the stairs card (null = nothing carried, nothing to say). Plain words, no numbers jargon. */
+export function fallPreviewLine(p: FallPreview): string | null {
+  const { keep, lose } = previewParts(p);
+  if (!keep && !lose) return null;
   if (!lose) return `If you fall, you keep all of it (${keep}).`;
   if (!keep) return `If you fall, you lose ${lose}.`;
   return `If you fall: keep ${keep}, lose ${lose}.`;
