@@ -1,0 +1,1 @@
+- 1 Jan (local). Check the total before smelting, hit rocks past nearby insects and pouches, open the pouch you tapped and see your completed ore pair at the shafts.

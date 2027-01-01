@@ -134,9 +134,12 @@ export function nextFloorPouches(r: DungeonRun): void {
 }
 
 /** The nearest closed pouch a tap or 'use' reaches: the pickaxe's reach, so one just dug out can always be opened from where you stand. */
-export function pouchInReach(r: Pick<DungeonRun, 'player' | 'pouches'>): GroundPouch | null {
+export function pouchInReach(r: Pick<DungeonRun, 'player' | 'pouches'>, id?: number): GroundPouch | null {
   const dist = (p: Point): number => Math.hypot(p.x - r.player.x, p.y - r.player.y);
   let best: GroundPouch | null = null;
-  for (const p of r.pouches?.ground ?? []) if (dist(p) <= DIG_REACH_PX && (!best || dist(p) < dist(best))) best = p;
+  for (const p of r.pouches?.ground ?? []) {
+    if (id !== undefined && p.id !== id) continue;
+    if (dist(p) <= DIG_REACH_PX && (!best || dist(p) < dist(best))) best = p;
+  }
   return best;
 }

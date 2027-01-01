@@ -79,6 +79,16 @@ describe('mine pouches: where they hide', () => {
 });
 
 describe('mine pouches: opening', () => {
+  it('opens the tapped second pouch only, with no fallback for stale or distant taps', () => {
+    const r = lying(20);
+    const first = r.pouches!.ground[0]!;
+    r.pouches!.ground.push({ ...first, id: 2, x: r.player.x + 40 }, { ...first, id: 3, x: r.player.x + 500 });
+    expect(pouchInReach(r)?.id).toBe(1);
+    expect(pouchInReach(r, 2)?.id).toBe(2);
+    const used = step(r, [{ t: 'use', pouchId: 2 }, { t: 'use', pouchId: 2 }, { t: 'use', pouchId: 3 }], 0, seededRng(1));
+    expect(opens(used).map(p => p.id)).toEqual([2]);
+    expect(used.pouches!.ground.map(p => p.id)).toEqual([1, 3]);
+  });
   it('lies until walked onto; a use in reach opens it; ACTION says use', () => {
     const far = step(lying(40), [], 1000, seededRng(1));
     expect(opens(far)).toHaveLength(0);

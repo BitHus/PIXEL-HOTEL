@@ -51,7 +51,7 @@ import {
   DROP_CAP_PER_ROOM,
   DROP_POP_MS,
 } from '../config.ts';
-import { nextFloorPouches, openPouch, sweepPouches, tickPouches } from './minePouch.ts';
+import { nextFloorPouches, openPouch, pouchInReach, sweepPouches, tickPouches } from './minePouch.ts';
 import { dropsLoot, inMagnet, magnetStep, nextDropId, scatterArc, spawnDrops, stepDrops, type Drop, type DropItem } from '../drops.ts';
 import { gemStacks } from '../gemStacks.ts';
 import { POTION } from '../gear.ts';
@@ -248,7 +248,7 @@ function applyInput(r: DungeonRun, input: DungeonInput, rng: Rng): void {
   }
   if (r.status !== 'active') return;
   if (input.t === 'use') {
-    useInput(r, rng);
+    useInput(r, rng, input.pouchId);
     return;
   }
   const grid = dungeonNavGrid(r.map);
@@ -358,8 +358,14 @@ function applyInput(r: DungeonRun, input: DungeonInput, rng: Rng): void {
  * open exit within reach the dig mine goes one depth deeper at once (exit xp, like choose_exit 'deeper'), the last depth and the crypt
  * stairs ask the exit choice. Nothing in reach = a 'no_use' event.
  */
-function useInput(r: DungeonRun, rng: Rng): void {
+function useInput(r: DungeonRun, rng: Rng, pouchId?: number): void {
   if (r.player.targetBug != null) r.player.targetBug = null;
+  // A stale tap must never activate another pouch, chest or exit.
+  if (pouchId !== undefined) {
+    const pouch = pouchInReach(r, pouchId);
+    if (pouch) openPouch(r, pouch);
+    return;
+  }
   const u = useTarget(r);
   if (u === null) {
     if (smashNearest(r, smashHooks(r, rng))) return; // D2 C3: a breakable in reach

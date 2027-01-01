@@ -805,7 +805,7 @@ export type DungeonInput =
   | { t: 'attack_release' }
   /** TWO THUMBS ACTION 'Use' (actionUse in combat.ts): open the unopened chest within ACTION_USE_REACH, else at the open exit within reach
    *  go down (dig mine, a deeper depth there) or ask the exit choice; nothing in reach = 'no_use'. */
-  | { t: 'use' }
+  | { t: 'use'; pouchId?: number }
   /** TWO THUMBS: manual = the dig mine's ladder waits for 'use' instead of pausing the run when walked onto. */
   | { t: 'exit_mode'; manual: boolean }
   | { t: 'click_rock'; id: number }

@@ -89,7 +89,7 @@ import { MineBugs3d } from './mineBugs3d.ts';
 const U = DUNGEON_BLOCK;
 /** Finger slack for tapping an insect (CSS px): it is small and may move. */
 const BUG_TAP_PX = 38;
-/** The same on a rock: there only a tap on the insect itself takes the net, or one running past would steal your digging. */
+/** Tighter slack when only the floor projection suggests a rock. Direct hits always dig. */
 const BUG_ON_ROCK_PX = 18;
 /** The button nets an insect this near (px): two steps, the last bit is walked calmly. */
 const BUG_BUTTON_PX = BUG_CATCH_PX * 2.4;
@@ -372,9 +372,8 @@ export function setupMine3d(h: Mine3dHooks) {
       toast('Too far');
     }
   };
-  const blockUnder = (s: Screen): number | null => {
+  const blockUnder = (s: Screen, hit = map.pick(rayAt(s))): number | null => {
     if (!run) return null;
-    const hit = map.pick(rayAt(s));
     // M1 22 DEC: ore shown further off than the light reaches can be tapped too (the avatar walks there).
     const shown = map.viewSeen(run, fog.seen, { x: disp.x / U, z: disp.y / U });
     if (hit !== null) return diggableCell(run, hit, shown);
@@ -1171,9 +1170,9 @@ export function setupMine3d(h: Mine3dHooks) {
     if (pair) notes.push(pair);
     const offers = shaftOffers(r);
     if (offers) {
-      // TWO SHAFTS: which way down, under the stop point's three lines; the trip's goal in one more.
+      // Keep the ore pair alongside the trip notes, just as on the ordinary exit card.
       void askShaft(h.ui, {
-        offers, maps: shaftMaps(r), depth: r.floor + 1, hp: r.player.hp, maxHp: r.player.maxHp, stop: stopPoint(r), notes: notes.slice(0, 1),
+        offers, maps: shaftMaps(r), depth: r.floor + 1, hp: r.player.hp, maxHp: r.player.maxHp, stop: stopPoint(r), notes,
         goal: (s) => {
           const g = s.id === 'lode' && s.ore ? goalOre(s.ore, goal, goalHome, r.bag) : null;
           return g && g.have < g.need ? g : null;
@@ -1344,19 +1343,21 @@ export function setupMine3d(h: Mine3dHooks) {
       early = null;
       withTool.drop(); // the last tap wins, also one on the floor
       const thumbs = h.thumbs?.() ?? false;
-      const cell = blockUnder(at);
-      const bug = bugs.bugAt(r, (v) => rig.toScreen(v), at, cell === null ? BUG_TAP_PX : BUG_ON_ROCK_PX);
+      const hit = map.pick(rayAt(at));
+      const cell = blockUnder(at, hit);
+      const direct = hit !== null && cell !== null;
+      const bug = !direct && bugs.bugAt(r, (v) => rig.toScreen(v), at, cell === null ? BUG_TAP_PX : BUG_ON_ROCK_PX);
       if (bug) {
         press = null;
         goCatch(bug.id);
         return true;
       }
       // SURPRISE LADDER V3: a tap on a closed pouch in the pickaxe's reach opens it; a farther one is walked to (walking onto it opens it).
-      const pouch = pouches.at(r, (v) => rig.toScreen(v), at, POUCH_TAP_PX);
+      const pouch = !direct && pouches.at(r, (v) => rig.toScreen(v), at, POUCH_TAP_PX);
       if (pouch) {
         digWant = null;
         press = null;
-        if (pouchInReach(r)?.id === pouch.id) input({ t: 'use' });
+        if (pouchInReach(r, pouch.id)) input({ t: 'use', pouchId: pouch.id });
         else if (thumbs) tooFar(at);
         else input({ t: 'click_point', x: pouch.x, y: pouch.y });
         return true;
