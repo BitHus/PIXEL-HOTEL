@@ -1,6 +1,8 @@
 /* STIR THE PAN (stir3d.ts): a round pot seen from above over the stove. The ring fills while the hand holds; the green part is where to let go. */
 #ui .stir3d {
   position: absolute;
+  /* The translated button ends at this point, above the hotbar. */
+  top: min(var(--stir-y), calc(100% - var(--bar-h) - var(--edge) - 8px - env(safe-area-inset-bottom)));
   z-index: 12;
   width: 64px;
   height: 64px;

@@ -43,6 +43,7 @@ const COUNTER_SPOTS: readonly (readonly [number, number, number])[] = [COUNTER_S
 
 /** The dish stands on a pile of its own plates, one per portion: how high = how many are left (THE TAVERN LOOP, at a glance). */
 const PLATE_STEP = 0.034;
+const HATCH_PITCH = 1.9 / STASH_SLOTS;
 /** Pale and darker plates by turns: a pile reads as separate plates, also on the counter's pale cloth. */
 const sparePlates = (['steel', 'cream'] as const).map((name) => {
   const geo = new THREE.CylinderGeometry(0.2, 0.16, PLATE_STEP, 14).toNonIndexed().translate(0, PLATE_STEP / 2, 0);
@@ -127,7 +128,6 @@ export class KitchenDishes3d {
       changed = true;
       const group = new THREE.Group();
       group.userData.dynamic = true; // Keep the food out of the static room batch.
-      const pitch = Math.min(0.82, 1.9 / food.length);
       const plates = food.map((dish, i) => {
         const left = portions[i];
         const plate = left === undefined ? counterPlate(dish) : left === 0 ? counterPlate(dish, true) : platePile(dish, left);
@@ -147,8 +147,8 @@ export class KitchenDishes3d {
           plate.position.set(...COUNTER_SPOTS[slots[i]!]!); // a dish keeps its own spot when another one runs out
           plate.scale.setScalar(0.95);
         } else {
-          plate.position.set((i - (food.length - 1) / 2) * pitch, 0.902, 0.12);
-          plate.scale.setScalar(Math.min(1.55, pitch * 2.2));
+          plate.position.set((slots[i]! - (STASH_SLOTS - 1) / 2) * HATCH_PITCH, 0.902, 0.12);
+          plate.scale.setScalar(HATCH_PITCH * 2.2);
         }
         plate.updateMatrixWorld();
         return plate;

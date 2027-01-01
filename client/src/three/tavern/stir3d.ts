@@ -270,7 +270,7 @@ export function setupStir3d(h: Stir3dHooks) {
         // On a phone the stove beside you can stand just past the edge: the spoon waits at the edge then.
         button.hidden = scene.on || s.x < -EDGE || s.x > innerWidth + EDGE || s.y < -EDGE || s.y > innerHeight;
         button.style.left = `${Math.max(44, Math.min(s.x, innerWidth - 96))}px`;
-        button.style.top = `${Math.max(120, s.y)}px`;
+        button.style.setProperty('--stir-y', `${Math.max(120, s.y)}px`);
         return;
       }
       if (grade === 'good' && !green) {
