@@ -10,9 +10,10 @@
 //   Bowmen, sentinels, Wicklings and Tomb Rams keep their own state machines: pushed (not the sentinel, not a charging ram), never staggered.
 
 import { ACTION_CONE_DEG, COMBO_WINDOW_MS, DUNGEON_TICK_MS, ENEMY_STOP_PX, FIGHT2_STOP_PX, FINISHER_MULT, FINISHER_PUSH_PX, FINISHER_REACH, HIT_PUSH_PX, STAGGER_MS } from '../config.ts';
-import type { NavGrid } from '../nav.ts';
+import { lineOfSight, type NavGrid } from '../nav.ts';
 import type { Point } from '../types.ts';
 import { isFoe, slide } from './combat.ts';
+import { dungeonNavGrid } from './grid.ts';
 import { isNewMobKind } from './newMobs.ts';
 import { isRangedKind } from './ranged.ts';
 import type { DungeonRun, Enemy, RunPlayer } from './run.ts';
@@ -63,8 +64,9 @@ export function pushable(r: Pick<DungeonRun, 'bossPhases'>, e: Pick<Enemy, 'kind
 }
 
 /** Every living enemy a finisher on `target` hits: the target first, then the others inside the reach and the cone, by id. */
-export function finisherTargets(r: Pick<DungeonRun, 'player' | 'enemies'>, target: Enemy): Enemy[] {
+export function finisherTargets(r: Pick<DungeonRun, 'player' | 'enemies' | 'map'>, target: Enemy): Enemy[] {
   const p = r.player;
+  const grid = dungeonNavGrid(r.map);
   const fx = target.x - p.x;
   const fy = target.y - p.y;
   const fl = Math.hypot(fx, fy);
@@ -73,7 +75,7 @@ export function finisherTargets(r: Pick<DungeonRun, 'player' | 'enemies'>, targe
     .filter((e) => {
       if (e.id === target.id || !isFoe(e)) return false;
       const d = dist(e, p);
-      if (d > FINISHER_REACH) return false;
+      if (d > FINISHER_REACH || !lineOfSight(grid, p, e)) return false;
       if (fl < 1e-6 || d < 1e-6) return true;
       return ((e.x - p.x) * fx + (e.y - p.y) * fy) / (d * fl) >= cosHalf - 1e-9;
     })

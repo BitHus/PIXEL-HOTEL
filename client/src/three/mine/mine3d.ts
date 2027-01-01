@@ -214,7 +214,7 @@ export function setupMine3d(h: Mine3dHooks) {
   /** TWO THUMBS: the manualExit mode last sent to the run (null = not sent on this visit). */
   let exitModeSent: boolean | null = null;
   let downSaid = false;
-  const hud = createMineHud3d(h.ui, { potion: () => input({ t: 'drink_potion' }), ropeUp: () => input({ t: 'rope_up' }), stuck: () => input({ t: 'unstuck' }), say: (text) => toast(text) });
+  const hud = createMineHud3d(h.ui, { potion: () => input({ t: 'drink_potion' }), ropeUp: climbOut, stuck: () => input({ t: 'unstuck' }), say: (text) => toast(text) });
   // The one button (F on a PC): what is in the hand decides. The pickaxe digs the rock ahead (holding goes on), the net takes the insect beside you.
   const fight = createFightButtons3d(h.ui, 'mine', {
     attack: () => {
@@ -406,6 +406,16 @@ export function setupMine3d(h: Mine3dHooks) {
     return true;
   }
   let knockAt = -Infinity;
+
+  function climbOut(): void {
+    // The rope cancels the walk. Neither retry the tap nor look for a detour.
+    early = null;
+    digWant = null;
+    press = null;
+    actionDig = false;
+    withTool.drop();
+    input({ t: 'rope_up' });
+  }
 
   function input(i: DungeonInput): void {
     if (!run || halted || runWaits()) return;

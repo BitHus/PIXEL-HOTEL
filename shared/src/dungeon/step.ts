@@ -8,8 +8,8 @@
 // - Input times are exact (run.timeMs + run.carryMs), so the 350 ms cooldown is not rounded to
 //   ticks. drink_potion heals at once (1 s between potions). choose_exit answers the exit choice.
 // - Enemies chase within ENEMY_CHASE_RANGE (straight when they see the player, else a nav path),
-//   start a wind-up within ATTACK_REACH (ENEMIES[kind].windupMs, + Parry), and miss if the player is farther than
-//   ENEMY_MISS_RANGE when it ends; then they wait their attack cooldown. Bats make half of their
+//   start a wind-up within ATTACK_REACH with clear sight (ENEMIES[kind].windupMs, + Parry), and miss if sight
+//   is blocked or the player is beyond ENEMY_MISS_RANGE when it ends. Bats make half of their
 //   moves in a random direction.
 // - Q9 dodge / Q10 attack button (combat.ts): a roll with a safe window ('dodged'), and the attack button's auto target + hold.
 // - Walking onto the exit pauses the run (status 'exit_choice') until choose_exit.
@@ -156,6 +156,10 @@ export function windupProgressOf(r: Pick<DungeonRun, 'player' | 'dodge'> & Parti
   if (e.windupMs <= 0) return 0;
   const total = windupTotalOf(r, e);
   return Math.min(1, Math.max(0, 1 - e.windupMs / total));
+}
+
+function canStrike(grid: NavGrid, player: Point, enemy: Point): boolean {
+  return distance(player, enemy) <= PLAYER_ATTACK_REACH && lineOfSight(grid, player, enemy);
 }
 
 export function distance(a: Point, b: Point): number {
@@ -305,7 +309,7 @@ function applyInput(r: DungeonRun, input: DungeonInput, rng: Rng): void {
       p.pendingHit = false; // a click during the cooldown is ignored (it only keeps walking there)
       return;
     }
-    if (distance(p, e) <= PLAYER_ATTACK_REACH && !rollingAt(p, now)) hit(r, e, now, rng);
+    if (canStrike(grid, p, e) && !rollingAt(p, now)) hit(r, e, now, rng);
     else p.pendingHit = true;
   } else if (input.t === 'dodge') {
     startDodge(r, now, input.dx, input.dy);
@@ -327,7 +331,7 @@ function applyInput(r: DungeonRun, input: DungeonInput, rng: Rng): void {
       p.pendingHit = false; // as a click: one press during the cooldown is ignored (a held one hits when it is ready)
       return;
     }
-    if (distance(p, e) <= PLAYER_ATTACK_REACH && !rollingAt(p, now)) hit(r, e, now, rng);
+    if (canStrike(grid, p, e) && !rollingAt(p, now)) hit(r, e, now, rng);
     else p.pendingHit = true;
   } else if (input.t === 'drink_potion') {
     if (p.potions <= 0 || now < p.potionReadyAt || p.hp >= p.maxHp) return;
@@ -601,7 +605,11 @@ function swing(r: DungeonRun, rock: Rock, now: number, rng: Rng): void {
 function dropGems(r: DungeonRun, source: GemSource, rank: Rank, at: Point, rng: Rng, direct = false): void {
   const qty = gemDrop(source, rank, rng);
   if (qty <= 0) return;
-  const id = r.pickups.reduce((m, x) => Math.max(m, x.id), r.timeMs) + 1;
+  let id = r.pickups.reduce((m, x) => Math.max(m, x.id), r.timeMs) + 1;
+  // An earlier kill in this same swing may already have reserved a whole stack.
+  for (const pack of r.packs ?? []) {
+    for (const g of pack.held?.pickups ?? []) id = Math.max(id, g.id + 1);
+  }
   if (direct) {
     r.bag.gems += qty;
     r.events.push({ t: 'gem_pickup', id, qty });
@@ -725,6 +733,8 @@ function loseDrops(r: DungeonRun): void {
 
 /** Moves the bag into the banked bag (leaving, or killing the boss). */
 function bankBag(r: DungeonRun): void {
+  // Spend only the protection for banked items. Overflow on the floor stays covered.
+  if (r.caches?.kept.length) r.caches = { ...r.caches, kept: splitOnDeath(r.caches.kept, bagLoot(r.bag)).lose };
   r.banked = { ...addToBag(r.banked, bagLoot(r.bag), Infinity).bag, gold: r.banked.gold + r.bag.gold, gems: r.banked.gems + r.bag.gems };
   r.bag = emptyRunBag();
 }
@@ -987,7 +997,10 @@ function deeper(r: DungeonRun, shaft: MineShaft | null = null): void {
   }
   if (digPlan) {
     const tally = r.dig?.tally !== undefined; // MINE FLOOR TALLY: a visit started with it counts every floor
+    const { rocksXp, swings } = r.dig!;
     r.dig = { ...digPlan.dig, enteredMs: r.timeMs }; // J6: the portal pity timer starts with the depth
+    if (rocksXp !== undefined) r.dig.rocksXp = rocksXp;
+    if (swings !== undefined) r.dig.swings = swings;
     if (tally) r.dig = withTally(r.dig, plan.map.cols, r.player.minesMithril);
     nextFloorPouches(r);
   }
@@ -1069,12 +1082,12 @@ function tick(r: DungeonRun, rng: Rng): void {
   const rolling = rollTick(r, now, grid);
   // The player: walk (towards the target enemy if there is one), then a pending hit.
   const target = r.enemies.find((e) => e.id === p.targetEnemyId) ?? null;
-  if (!rolling && target && distance(p, target) > PLAYER_ATTACK_REACH) {
+  if (!rolling && target && !canStrike(grid, p, target)) {
     const end = p.path[p.path.length - 1];
     if (!end || distance(end, target) > ENEMY_STOP_PX) p.path = findPath(grid, p, target)?.slice(1) ?? [];
   }
   if (!rolling) p.path = walk(p, p.path, ((catchPace(r) ?? runSpeedOf(PLAYER_DUNGEON_SPEED, p.skill) * (moodRuleOf(r)?.playerSpeed ?? 1)) * TICK) / 1000); // BIG-CRYPT-1 'Damp'
-  if (!rolling && target && distance(p, target) <= PLAYER_ATTACK_REACH) {
+  if (!rolling && target && canStrike(grid, p, target)) {
     p.path = [];
     if (p.pendingHit && now >= p.attackReadyAt) hit(r, target, now, rng);
     // Q10 HOLD: again at the weapon cooldown, at the exact ready time inside this tick (never rounded up to the tick).
@@ -1203,10 +1216,11 @@ function enemyTick(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
     if (e.windupMs > 0) return;
     // Then it waits its attack cooldown (section 10: wind-up, attack, then the cooldown; C-C: a Grave Elder rests shorter).
     e.cooldownMs = elderRestMs(e);
-    if (d <= ENEMY_MISS_RANGE && isDodgeSafe(p, r.timeMs)) {
+    const canHit = d <= ENEMY_MISS_RANGE && lineOfSight(grid, e, p);
+    if (canHit && isDodgeSafe(p, r.timeMs)) {
       r.events.push({ t: 'dodged', enemyId: e.id });
       if (!openBoss(r, e)) openFoe(r, e); // C4 (fight2): the roll through the blow opens it; a boss is stuck longer
-    } else if (d <= ENEMY_MISS_RANGE) {
+    } else if (canHit) {
       hurtPlayer(r, elderHit(e, rngInt(rng, stats.hitMin, stats.hitMax)), e.mimic ? 'mimic' : e.kind, e.id); // C-C: an elder hits one harder
     } else if (!openBoss(r, e)) {
       r.events.push({ t: 'enemy_miss', enemyId: e.id });
@@ -1214,8 +1228,9 @@ function enemyTick(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
     return;
   }
   e.cooldownMs = Math.max(0, e.cooldownMs - TICK);
-  if (d <= ATTACK_REACH && e.cooldownMs === 0 && !windupSlotFree(r)) e.cooldownMs = PACK_WINDUP_WAIT_MS; // C5: not all at once
-  if (d <= ATTACK_REACH && e.cooldownMs === 0) {
+  const canStart = e.cooldownMs === 0 && d <= ATTACK_REACH && lineOfSight(grid, e, p);
+  if (canStart && !windupSlotFree(r)) e.cooldownMs = PACK_WINDUP_WAIT_MS; // C5: not all at once
+  else if (canStart) {
     e.windupMs = windupTotalOf(r, e); // its kind + Parry, BIG-CRYPT-1 'Echoing', the mine's warden
     e.path = [];
     r.events.push({ t: 'windup', enemyId: e.id, ms: e.windupMs });
@@ -1241,7 +1256,8 @@ function chase(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
   const move = (stats.speed * elderSpeedMult(e) * (mood?.enemySpeed ?? 1) * TICK) / 1000; // C-C: a Moss Elder creeps faster
   if (libraryWalk(r, e, grid, move)) return; // the book circles you, the ink spirit keeps its distance
   const stop = enemyStopPx(r); // C1 FIGHT 2: beside the doll, not inside it
-  if (d <= stop) return;
+  const canSeePlayer = lineOfSight(grid, e, p);
+  if (canSeePlayer && d <= stop) return;
   const wander = elderWander(e); // C-C: a Pale Elder never flutters off course
   if (wander > 0 && rng() < wander) {
     const a = rng() * Math.PI * 2;
@@ -1252,7 +1268,7 @@ function chase(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
     }
     return;
   }
-  if (lineOfSight(grid, e, p)) {
+  if (canSeePlayer) {
     e.path = [];
     walk(e, [{ x: p.x, y: p.y }], Math.min(move, d - stop));
     return;
