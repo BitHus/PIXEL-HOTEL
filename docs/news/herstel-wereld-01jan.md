@@ -1,0 +1,3 @@
+- 1 Jan (local). Block sounds and chips land with the swing. Saplings show where they fit, and replanting skips newly occupied spots in the bed.
+- 1 Jan (local). You walk within trading distance of Nella before her counter opens. The bobber follows the tide and the cave chest shows its opening prompt only when the path is clear.
+- 1 Jan (local). With reduced motion, felled park trees turn straight into stumps and the still fishing ring shows the full bonus area.

@@ -16,7 +16,7 @@ export const SPOT_BUBBLE_MS = 1300;
 
 /** Ring `i` of a spot at time `ms`: its size (x the radius) and brightness 0..1 (fades as it grows). Reduced motion: one still ring. */
 export function spotRing(i: number, ms: number, reduced: boolean): { scale: number; alpha: number } {
-  if (reduced) return i === 0 ? { scale: (SPOT_RING_MIN + SPOT_RING_MAX) / 2, alpha: 0.5 } : { scale: 0, alpha: 0 };
+  if (reduced) return i === 0 ? { scale: SPOT_RING_MAX, alpha: 0.5 } : { scale: 0, alpha: 0 };
   const k = (((ms / SPOT_RING_MS + i / SPOT_RINGS) % 1) + 1) % 1;
   const fadeIn = Math.min(1, k / 0.15);
   return { scale: SPOT_RING_MIN + (SPOT_RING_MAX - SPOT_RING_MIN) * k, alpha: fadeIn * (1 - k) };

@@ -56,10 +56,8 @@ import {
   type SweepTier,
   realmHitsNow,
   streamBridgeAt,
-  predictHit,
   queueHit,
   hitDueIn,
-  inRealmReach,
   breakable,
   HIT_QUEUE_MAX,
   realmKey,
@@ -805,7 +803,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   replant.addEventListener('click', () => {
     showBed();
     if (!offer || replant.hidden || !walker || !grid || !replant.getClientRects().length) return;
-    const plan = { seed: offer.seed, cells: offer.targets, count: offer.targets.length }, w = walker;
+    const plan = { seed: offer.seed, cells: offer.cells, count: offer.targets.length }, w = walker;
     offer = null;
     replant.hidden = true;
     markReplant([]);
@@ -1544,7 +1542,6 @@ export function setupRealm3d(h: Realm3dHooks) {
     const hitPlant = kind === 'punch' ? realm?.plants[realmKey(cell)] : undefined;
     const toy = kind === 'punch' ? realmToyAt(g, cell.x, cell.y, cell.z) : null;
     const note = toy === 'song' ? realmSongNote(g, cell.x, cell.y, cell.z) : null;
-    let predicted = false;
     const selected = input.tool;
     let stillCurrent: (() => boolean) | undefined;
     try {
@@ -1558,18 +1555,6 @@ export function setupRealm3d(h: Realm3dHooks) {
         }
       }
       if (kind === 'punch') {
-        // W-B5: show the thock, chips and crack at once from what is known; the answer below confirms or rolls it back.
-        const hardNow =
-          realm && breakable(g, cell.x, cell.y, cell.z) && !realm.plants[realmKey(cell)] && inRealmReach(walker.feet, cell, bonus)
-            ? hitsToBreak(was, { tier: kitNow(), quick: h.quickBreak() })
-            : null;
-        const pr = realm ? predictHit(realmHitsNow(realm, cell, apiNow()), hardNow) : null;
-        if (pr) {
-          predicted = true;
-          h.block(pr.kind, { id: voiceId(was), progress: pr.share });
-          fx?.hit(cell.x, cell.y, cell.z, pr.share, clock);
-          fx?.burst(cell.x, cell.y, cell.z, kindColors(was).side, 3);
-        }
         lastPunchAt = performance.now();
         const finish = hitPlant && !prefersReducedMotion() && !document.hidden && moneyFly().canFly()
           ? harvestGems.beforeHit(hitPlant, moneyFly().pending()) : undefined;
@@ -1629,12 +1614,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       busy = false;
     }
     if (!active) return res;
-    if (predicted && res.kind !== 'cracked' && res.kind !== 'broken') {
-      // W-B5 rollback: the API refused (cooldown, reach, a plant, water ...): the predicted crack goes, the saved ones stay.
-      lastPunchAt = null;
-      fx?.hideCrack();
-      fx?.cracks(crackList());
-    }
+    if (kind === 'punch' && res.kind === 'refused' && res.problem !== 'cooldown') lastPunchAt = null;
     const t = clock;
     switch (res.kind) {
       case 'placed': {
@@ -1662,15 +1642,15 @@ export function setupRealm3d(h: Realm3dHooks) {
       }
       case 'cracked': {
         arrival.punched(); // I2a: the first punch ends the punch glow
-        playToy(toy, note, cell);
         // O20: the strike (tool or fist) starts now; the sound, crack and chips land on its impact.
         const hitMs = me.c.strike(BLOCK_HIT_COOLDOWN_MS, { tool: toolInHand(was, kitNow(), me.c.heldBagTool), reduced: prefersReducedMotion() });
         walker.faceTo(cell.x + 0.5, cell.z + 0.5);
         await waitImpact(hitMs);
         if (!active) return res;
-        if (!predicted) h.block('cracked', { id: voiceId(was), progress: res.hits / Math.max(1, res.hardness) }); // W-B5: already played on the press
+        playToy(toy, note, cell);
+        h.block('cracked', { id: voiceId(was), progress: res.hits / Math.max(1, res.hardness) });
         fx?.hit(cell.x, cell.y, cell.z, res.hits / Math.max(1, res.hardness), clock);
-        if (!predicted) fx?.burst(cell.x, cell.y, cell.z, kindColors(was).side, 3);
+        fx?.burst(cell.x, cell.y, cell.z, kindColors(was).side, 3);
         sweptFx(res.swept, was);
         await refresh(res.swept ? res.changed : undefined);
         if (res.swept) {
@@ -1681,12 +1661,12 @@ export function setupRealm3d(h: Realm3dHooks) {
         break;
       }
       case 'broken': {
-        playToy(toy, note, cell);
         const hitMs = me.c.strike(BLOCK_HIT_COOLDOWN_MS, { tool: toolInHand(was, kitNow(), me.c.heldBagTool), reduced: prefersReducedMotion() });
         walker.faceTo(cell.x + 0.5, cell.z + 0.5);
         await waitImpact(hitMs); // O20: the block breaks on the impact
         if (!active) return res;
-        if (!predicted) h.block('broken', { id: voiceId(was), progress: 1 });
+        playToy(toy, note, cell);
+        h.block('broken', { id: voiceId(was), progress: 1 });
         fx?.hideCrack();
         fx?.burst(cell.x, cell.y, cell.z, kindColors(was).side, 12);
         rares.burst(cell.x + 0.5, cell.y, cell.z + 0.5, realmBlockId(was) ?? '');

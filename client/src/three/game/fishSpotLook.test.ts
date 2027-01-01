@@ -19,6 +19,7 @@ describe('F1 + F2 look', () => {
   });
 
   it('reduced motion: one still ring', () => {
+    expect(spotRing(0, 0, true).scale).toBe(1);
     expect(spotRing(0, 0, true)).toEqual(spotRing(0, 5000, true));
     expect(spotRing(1, 0, true).alpha).toBe(0);
   });

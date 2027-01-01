@@ -147,6 +147,7 @@ const yawTo = (from: Point, to: Point): number => Math.atan2(to.x - from.x, to.y
 const NO_SEATS: ReadonlySet<number> = new Set();
 
 interface WaterCast {
+  surfaceY?: () => number;
   scene?: THREE.Object3D;
   at: { x: number; y: number; z: number };
   baited?: boolean;
@@ -456,6 +457,7 @@ export function setupLake3d(h: Lake3dHooks) {
   let session: FishSession | null = null;
   /** Where the bobber floats (world units, at the water surface): the lake's plan.bobber or the pond's water column. */
   let target: THREE.Vector3 | null = null;
+  let surfaceY: (() => number) | undefined;
   /** W6: the catch show of the realm scene for a pond cast (the lake one lives in the room scene). */
   let pondShow: ReturnType<typeof setupCatchShow3d> | null = null;
   let pondScene: THREE.Object3D | null = null;
@@ -565,6 +567,7 @@ export function setupLake3d(h: Lake3dHooks) {
     if (card) void refreshBait(card);
     session = null;
     target = null;
+    surfaceY = undefined;
     casting = false;
     stepping.clear();
     acc = 0;
@@ -694,6 +697,7 @@ export function setupLake3d(h: Lake3dHooks) {
     castStocked = stocked;
     river = false;
     target = spot;
+    surfaceY = undefined;
     casting = true;
     show.close();
     pondShow?.close();
@@ -852,6 +856,7 @@ export function setupLake3d(h: Lake3dHooks) {
    * `at` (world, on the water surface) and the session runs with the lake rules (api.fishStart returns the running session). */
   const castAtWater = (o: WaterCast): void => {
     const my = beginCast(new THREE.Vector3(o.at.x, o.at.y, o.at.z), o.stocked);
+    surfaceY = o.surfaceY;
     again = o.again ?? null;
     castBaited = o.baited ?? null;
     if (!o.scene) {
@@ -1180,6 +1185,7 @@ export function setupLake3d(h: Lake3dHooks) {
       } else if (!casting) line.visible = false;
       return;
     }
+    if (surfaceY) target.y = surfaceY();
     const spot = target;
     const wy = spot.y;
     const st = bobberState(s);
