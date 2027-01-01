@@ -1,5 +1,5 @@
 ﻿import { describe, expect, it } from 'vitest';
-import { ROOMS_EMPTY, roomsView, residentForGo, type RoomRow, playerRooms, playerLine, enterFromLand } from './roomListModel.ts';
+import { ROOMS_EMPTY, roomsView, playerForGo, residentForGo, type RoomRow, playerRooms, playerLine, enterFromLand } from './roomListModel.ts';
 
 describe('Grand Hotel', () => {
   const doors = [{name:'Zoë',inside:2},{name:'Mila',inside:0},{name:'Ada',inside:2},{name:'Pip',inside:12}];
@@ -39,6 +39,11 @@ describe('roomsView', () => {
     expect(residentForGo(rows, [{ name: 'Moon Hall', inside: 0 }], 'moon hall')).toBeUndefined();
   });
   it('opens a unique partial match and never guesses between search results', () => {
+    const doors = [{ name: 'Hearst', inside: 0 }];
+    expect(playerForGo(doors, ' EARs ', rows)).toBe('Hearst');
+    expect(playerForGo(doors, 'hear', rows)).toBeUndefined();
+    expect(playerForGo(doors, ' ', [])).toBeUndefined();
+    expect(playerForGo([...doors, { name: 'Heart', inside: 2 }], 'hear')).toBeUndefined();
     expect(residentForGo(rows, [], ' HEAR ')).toBe('b');
     expect(residentForGo(rows, [], 'a')).toBeUndefined();
     expect(residentForGo(rows, [{ name: 'Hearst', inside: 0 }], 'hear')).toBeUndefined();

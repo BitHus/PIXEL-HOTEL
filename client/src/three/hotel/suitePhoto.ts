@@ -5,6 +5,7 @@ import type { RoomView3d } from '../room/roomView.ts';
 import { U } from '../kit.ts';
 
 const key = THREE_SAVE_PREFIX + HOTEL_PICTURE_KEY;
+export const SUITE_PHOTO_EVENT = 'suite-photo-updated';
 let lastLayout = '';
 let turn = 0;
 
@@ -36,6 +37,7 @@ export async function encodePhoto(canvas: HTMLCanvasElement): Promise<string | n
 export function rememberRoom(renderer: WebGLRenderer, scene: Scene, camera: OrthographicCamera, view: RoomView3d, side: { x: number; z: number }): void {
   try {
     const layout = JSON.stringify([view.room, view.items]);
+    const mine = ++turn;
     if (layout === lastLayout && suitePicture()) return;
     const x = view.room.w / (2 * U), z = view.room.h / (2 * U);
     const height = (x + z) * 1.03 + 1;
@@ -75,11 +77,11 @@ export function rememberRoom(renderer: WebGLRenderer, scene: Scene, camera: Orth
       renderer.setScissor(scissor);
       renderer.setViewport(viewport);
     }
-    const mine = ++turn;
     void encodePhoto(small).then((photo) => {
       if (!photo || mine !== turn) return; // a newer picture is on its way
       localStorage.setItem(key, photo);
       lastLayout = layout;
+      globalThis.dispatchEvent?.(new Event(SUITE_PHOTO_EVENT));
     }).catch(() => { /* Full or closed storage, a picture that failed: the old one stays. */ });
   } catch { /* A missing picture must never block travel. */ }
 }

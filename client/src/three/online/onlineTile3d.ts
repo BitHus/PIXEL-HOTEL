@@ -47,7 +47,7 @@ import { createGifts3d, type Gifts3d } from './gifts3d.ts';
 import { mayWatch, newcomerSends, newcomersOnByHealth, WATCH_HEALTH_MS, WATCH_HOLD_MS, watchAgainDue, watchHealthDue, watchOfferDue, watchOnByHealth, watchWanted } from './watchSquare.ts';
 import { TRAVEL_ROOMS_EVENT } from '../game/travelTabs.ts';
 import { ROOMS_REFRESH_EVENT, setOnlineLinks } from './onlineLinks.ts';
-import { applyDoors, doorsAskDue, doorsSpace, listedHere, newDoorsState, roomDoors, todayExtrasOf } from './openDoorsModel.ts';
+import { applyDoors, doorsAskDue, doorsSpace, hotelLanding, listedHere, newDoorsState, roomDoors, todayExtrasOf } from './openDoorsModel.ts';
 import type { OpenDoor, TodayExtras } from '@pixel-hotel/shared';
 import { pageSearch } from '../../api/pageQuery.ts';
 import { BUILD_CELL, ghostStage } from '@pixel-hotel/shared';
@@ -334,10 +334,13 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     if (roomsOpen()) globalThis.dispatchEvent(new CustomEvent(ROOMS_REFRESH_EVENT));
   }
   const doorsMember = (): boolean => gate() === 'ready' && nameKnown === 'set' && socket.ready && !socket.watchOnly;
-  const currentDoors = () => roomDoors(doorsState, {
-    member: member(), connected: doorsMember() && joined !== null && store.space === joined,
-    joined, visiting: !!visit?.key, recent: visit?.recent ?? null, until: peopleDoorsUntil, now: performance.now(),
-  });
+  const currentDoors = () => {
+    const landing = !d.away() && hotelLanding(d.roomId());
+    return roomDoors(doorsState, {
+      member: member(), connected: doorsMember() && (landing || (joined !== null && store.space === joined)),
+      joined, landing, visiting: !!visit?.key, recent: visit?.recent ?? null, until: peopleDoorsUntil, now: performance.now(),
+    });
+  };
   async function visitDoor(name: string, error?: (text: string) => void): Promise<boolean> {
     const user = member();
     if (!visit || !user) return false;
@@ -646,13 +649,13 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
       }
       syncTile();
     }
-    if (!joined) return watchTick(now);
     if (socket.ready !== wasReady) refreshRooms();
     wasReady = socket.ready;
     if (doorsState.cacheUntil && now >= doorsState.cacheUntil) {
       doorsState = { ...doorsState, rows: [], cacheUntil: 0 };
-      if (visit?.key) refreshRooms();
+      if (visit?.key || hotelLanding(d.roomId())) refreshRooms();
     }
+    if (!joined) return watchTick(now);
     if (peopleDoorsUntil && (now >= peopleDoorsUntil || !socket.ready)) {
       peopleDoorsUntil = 0;
       panel?.refresh();

@@ -264,18 +264,17 @@ function grandStair(g: THREE.Group, w: number, d: number): void {
     }
     rod(g, [x, 0.98, front - 0.06], [x, STAIR_STEPS * STAIR_RISE + 0.1 + railY, -front + sd / 2], 0.04, 'walnut', 6);
   }
-  // The crimson rope between the newels (sagging, hooked on brass rings) and the small sign on it.
+  // Pale braided rope stands out against the crimson runner, even at phone scale.
   const pts: [number, number, number][] = [];
   const half = inner / 2 + side / 2;
   for (let i = 0; i <= 6; i++) {
     const t = i / 6;
-    pts.push([-half + t * half * 2, 0.78 - Math.sin(t * Math.PI) * 0.16, front - 0.02]);
+    pts.push([-half + t * half * 2, 0.9 - Math.sin(t * Math.PI) * 0.13, front - 0.02]);
   }
-  for (let i = 0; i < 6; i++) rod(g, pts[i]!, pts[i + 1]!, 0.032, 'crimson', 6);
-  for (const s of [-1, 1]) ring(g, 0.05, 0.016, brass(), s * half, 0.79, front - 0.02, 8);
-  bx(g, 0.34, 0.16, 0.025, 'cream', 0, 0.5, front + 0.01, 0.01);
-  bx(g, 0.22, 0.02, 0.03, 'plum', 0, 0.6, front + 0.012, 0);
-  bx(g, 0.18, 0.02, 0.03, 'walnut', 0, 0.55, front + 0.012, 0);
+  for (let i = 0; i < 6; i++) rod(g, pts[i]!, pts[i + 1]!, 0.065, 'cream', 6);
+  for (const s of [-1, 1]) ring(g, 0.075, 0.022, brass(), s * half, 0.9, front - 0.02, 8);
+  bx(g, 0.56, 0.27, 0.05, 'gold', 0, 0.48, front + 0.01, 0.01);
+  bx(g, 0.49, 0.2, 0.055, 'plum', 0, 0.515, front + 0.01, 0);
 }
 
 /** The UPPER FLOORS ARCH (wall, over the staircase's top): a round-headed opening into a dim upper hall with a lantern glow and the next

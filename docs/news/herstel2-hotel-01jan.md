@@ -1,0 +1,1 @@
+- 1 Jan (local). Enter opens a unique player match, room cards have distinct colours, and upstairs you can see recent listings. The stair barrier is clearer, the shape tip comes before decorating and your room photo updates as you furnish it.

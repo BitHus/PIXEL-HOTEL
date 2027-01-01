@@ -1,7 +1,7 @@
 // OPEN DOORS, the pure client part (PLAN-NEXT-8DEC job 6; server flag PB_DOORS): when to ask the server, what an answer leaves, and the
 // Today board's live numbers. Asked only by a member (signed-in account with a public name) standing in the square or the Grand Hotel
 // entrance: every DOORS_POLL_MS, or at once (after LIVE_DOORS_GAP_MS) when a list opens; an answer 'off' waits DOORS_OFF_WAIT_MS.
-import { DOORS_OFF_WAIT_MS, DOORS_POLL_MS, LIVE_DOORS_GAP_MS, liveRoomKey, parseOpenDoors, type LiveSpaceId, type OpenDoor, type TodayExtras } from '@pixel-hotel/shared';
+import { DOORS_OFF_WAIT_MS, DOORS_POLL_MS, LIVE_DOORS_GAP_MS, landingRoomId, liveRoomKey, parseOpenDoors, type LiveSpaceId, type OpenDoor, type TodayExtras } from '@pixel-hotel/shared';
 
 export interface DoorsState {
   /** null = not asked yet; false = the server has PB_DOORS off. */
@@ -9,7 +9,7 @@ export interface DoorsState {
   rows: OpenDoor[];
   askedAt: number;
   offUntil: number;
-  /** A visitor can still see the last reply, marked as old, for two minutes. */
+  /** Visitors and players on a landing can see the last reply, marked as old, for two minutes. */
   cacheUntil: number;
 }
 
@@ -18,6 +18,7 @@ export const newDoorsState = (): DoorsState => ({ on: null, rows: [], askedAt: -
 
 /** The spaces the list is asked from (the places where people meet). */
 export const doorsSpace = (joined: LiveSpaceId | null): boolean => joined === 'square' || joined === 'hotel';
+export const hotelLanding = (id: number): boolean => id === landingRoomId(1) || id === landingRoomId(2);
 
 type Person = { sid: number; name: string };
 
@@ -80,12 +81,12 @@ export interface RoomDoors {
 /** Only a fresh list in a meeting space grants a Visit again shortcut. Cached rows are display only,
  *  and tapping a name still requires server approval. */
 export function roomDoors(s: DoorsState, o: {
-  member: string | null; connected: boolean; joined: LiveSpaceId | null; visiting: boolean;
+  member: string | null; connected: boolean; joined: LiveSpaceId | null; visiting: boolean; landing?: boolean;
   recent: RecentVisit | null; now: number; until: number;
 }): RoomDoors {
   const member = !!o.member;
-  const fresh = !o.visiting && doorsSpace(o.joined) && o.now < o.until;
-  const cached = o.visiting && o.now < s.cacheUntil;
+  const fresh = !o.visiting && !o.landing && doorsSpace(o.joined) && o.now < o.until;
+  const cached = (o.visiting || !!o.landing) && o.now < s.cacheUntil;
   const available = member && o.connected && s.on === true && (fresh || cached);
   const again = available && fresh ? visitAgain(o.recent, o.member, s, o.joined, o.until, o.now) : null;
   return { member, available, rows: available ? s.rows : [], stale: available && cached && s.rows.length > 0, again: again?.name ?? null };

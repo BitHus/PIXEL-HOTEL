@@ -19,16 +19,20 @@ export interface RoomsView {
 
 export const ROOMS_EMPTY = EMPTY_LINES.rooms;
 
-/** An exact player card title goes to the same public name as a tap on that card. */
-export function playerForGo(doors: readonly OpenDoor[], query: string): string | undefined {
+/** Exact names win. Complete a fragment only when a single visible card matches. */
+export function playerForGo(doors: readonly OpenDoor[], query: string, residents: readonly RoomRow[] = []): string | undefined {
   const q = query.trim().toLowerCase();
-  return doors.find(r => r.name.toLowerCase() === q || (r.name + "'s room").toLowerCase() === q)?.name;
+  if (!q) return;
+  const exact = doors.find(r => r.name.toLowerCase() === q || (r.name + "'s room").toLowerCase() === q);
+  if (exact) return exact.name;
+  const matches = playerRooms(doors, q, null);
+  if (matches.length === 1 && !roomsView(residents, q).rows.length) return matches[0]?.name;
 }
 
 /** Keep Go visits by player name when an open door and a resident share a name. */
 export function residentForGo(all: readonly RoomRow[], doors: readonly OpenDoor[], query: string): string | undefined {
   const q = query.trim().toLowerCase();
-  if (!q || playerForGo(doors, q)) return;
+  if (!q || playerForGo(doors, q, all)) return;
   const { rows } = roomsView(all, q);
   const exact = rows.find(r => r.name.toLowerCase() === q || r.owner.toLowerCase() === q);
   if (exact) return exact.id;
