@@ -28,6 +28,38 @@ function freshDb(): { db: Db; a: number; b: number; c: number } {
 const KEY = 'key0000000000001';
 const DAY = 86_400_000;
 
+describe('gift receipts', () => {
+  it('only looks up an old send, even after its receipt has expired', () => {
+    const { db, a, b } = freshDb();
+    const s = sendGift(db, a, { to: 'Bob Inn', item: TURNIP, key: KEY }, true, now);
+    if (!s.ok) throw new Error(s.error);
+    const later = now + GIFT_DONE_KEEP_MS + 1;
+    claimGift(db, b, s.id, now);
+    ackGift(db, b, s.id, now);
+    expect(sendGift(db, a, { key: KEY }, false, later)).toEqual(s);
+    expect(pruneGifts(db, later)).toBe(1);
+    expect(sendGift(db, a, { key: KEY }, true, later)).toEqual({ ok: false, error: 'gone' });
+    expect(giftBox(db, b, later).gifts).toEqual([]);
+  });
+
+  it.each(['pending', 'opened', 'done'])('keeps the send limit when a receiver deletes a %s gift with their account', state => {
+    const { db, a, b } = freshDb();
+    const body = { to: 'Bob Inn', item: TURNIP, key: KEY };
+    const s = sendGift(db, a, body, true, now);
+    if (!s.ok) throw new Error(s.error);
+    if (state !== 'pending') claimGift(db, b, s.id, now);
+    if (state === 'done') ackGift(db, b, s.id, now);
+    expect(deleteAccount(db, 'bob')).toEqual({ ok: true });
+    expect(giftBox(db, a, now)).toMatchObject({ sentToday: 1, gifts: [] });
+    expect(claimGift(db, a, s.id, now).ok).toBe(false);
+    expect(sendGift(db, a, body, true, now)).toEqual(s);
+    const next = { ...body, to: 'Cleo Inn', key: 'anotherkey' };
+    expect(sendGift(db, a, next, true, now)).toEqual({ ok: false, error: 'daily_cap' });
+    expect(sendGift(db, a, next, true, now + DAY).ok).toBe(true);
+    expect(pruneGifts(db, now + GIFT_DONE_KEEP_MS + 1)).toBe(1);
+  });
+});
+
 describe('migration 8', () => {
   it('an older database keeps its accounts and gets the gifts table and the switch (default on)', () => {
     const d = new Database(':memory:');

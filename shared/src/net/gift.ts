@@ -64,6 +64,13 @@ export function giftForAccount(key: string, tag: string): boolean {
   return key.length !== 40 || key.startsWith(tag);
 }
 
+/** Once a receipt may have been pruned, only look it up. A missing receipt
+ * cannot prove failure, so preserve the record without blocking new gifts. */
+export function canRetryGift(gift: GiftOut, now: number): boolean {
+  const age = now - gift.at;
+  return age >= 0 && age < GIFT_DONE_KEEP_MS;
+}
+
 /** The rank and name of a gift item. */
 export function giftFacts(item: GiftItem): { name: string; rank: Rank } | null {
   try {
@@ -133,7 +140,7 @@ export function takeGift(state: GameState, item: GiftItem, to: string, key: stri
   if (giftBlocked(item) || !isGiftKey(key) || typeof to !== 'string' || to.length === 0 || to.length > 24) return null;
   const g = giftsOf(state);
   const tag = key.length === 40 ? key.slice(0, 24) : '';
-  if (g.out.some((o) => o.key === key) || g.out.filter(o => giftForAccount(o.key, tag)).length >= GIFT_DAILY_MAX) return null;
+  if (g.out.some((o) => o.key === key) || g.out.filter(o => giftForAccount(o.key, tag) && canRetryGift(o, at)).length >= GIFT_DAILY_MAX) return null;
   let next: GameState | null;
   if (item.kind === 'material') next = applyChange(state, { reason: 'gift', materials: { [item.id]: -1 }, note: 'gift_out' }, at);
   else {

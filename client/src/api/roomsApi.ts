@@ -280,8 +280,8 @@ export const roomsApi = {
   },
 
   /** FH-S: the empty level 1 suite in another hotel shape (free); the caller reopens the room. */
-  async reshapeHotel(h: LocalGameAPI, roomId: number, shapeId: string): Promise<Room | null> {
-    const next = reshapeHotel(h.state, roomId, shapeId);
+  async reshapeHotel(h: LocalGameAPI, roomId: number, shapeId: string, confirmedFloor?: Room['floorCells']): Promise<Room | null> {
+    const next = reshapeHotel(h.state, roomId, shapeId, confirmedFloor);
     if (!next) return null;
     h.commit(next);
     if (h.state.currentRoomId === roomId) h.grid = h.buildGrid();

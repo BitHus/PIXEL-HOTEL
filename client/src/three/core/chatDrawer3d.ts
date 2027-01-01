@@ -48,7 +48,7 @@ const e2eChat = (): boolean => {
 };
 
 /** Someone else's line (another player): the lines that light the unread dot. Your own lines and local system lines never do. */
-export const isUnreadLine = (l: ChatLine, me = 'You'): boolean => (l.kind === 'say' || l.kind === 'emote') && !!l.who && l.who !== me;
+export const isUnreadLine = (l: ChatLine, me = 'You'): boolean => (l.kind === 'say' || l.kind === 'emote') && !!l.who && !(l.local ?? l.who === me);
 
 /**
  * Where the handle sits (CSS px): in the gap between the player chip's right edge and the top bar's left edge, `HANDLE_W` wide at most
@@ -68,7 +68,7 @@ export function handleSlot(chipRight: number, topLeft: number, over?: number, be
   return { left: Math.round(left), width };
 }
 
-const whoText = (l: ChatLine): string => (l.who ? `${l.who}: ` : '');
+const whoText = (l: ChatLine): string => l.local === false && l.who === 'You' ? 'You (player): ' : (l.who ? `${l.who}: ` : '');
 
 export function createChatDrawer(h: ChatDrawerHooks): ChatDrawer {
   const wrap = el('div', 'ch3d');

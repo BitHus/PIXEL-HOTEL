@@ -1,13 +1,15 @@
 // FH-S (LF12 part, owner OK 14 Dec): the hotel room shape left the start flow; the Room panel of the EMPTY level 1 suite shows
-// the shape cards instead (the same plans the maker drew). One tap = one GameAPI call (reshapeHotel); the caller reopens the room.
+// the shape cards instead (the same plans the maker drew). Ask before clearing a painted floor. The caller reopens the room.
 // No rules here (shared/src/hotelShape.ts).
 import { shapesFor, suiteShapeOpen, type FurnitureItem, type GameAPI, type Room } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
+import { confirmBuy } from '../../ui/confirmBuy.ts';
 import { shapePlan } from '../charMaker/charMaker3d.ts';
 import '../charMaker/charMaker3d.css';
 
 export interface HotelShapePickerHooks {
   api: GameAPI;
+  ui: HTMLElement;
   /** The shape changed: the room that came back (the caller reopens it). */
   changed(room: Room): void;
   refused(): void;
@@ -28,9 +30,21 @@ export function hotelShapePicker(room: Room, items: readonly FurnitureItem[], ho
     card.setAttribute('role', 'radio');
     card.setAttribute('aria-checked', String(on));
     card.append(shapePlan(shape, 120, 84), el('span', 'cm3d-shape-name', shape.name));
-    card.addEventListener('click', () => {
+    card.addEventListener('click', async () => {
       if (on) return;
-      void h.api.reshapeHotel(room.id, shape.id).then((next) => (next ? h.changed(next) : h.refused()));
+      const floor = { ...room.floorCells };
+      if (Object.keys(floor).length) {
+        const erase = await confirmBuy(h.ui, {
+          title: 'Change room shape?',
+          name: shape.name,
+          detail: 'Changing the shape will erase your entire painted floor pattern. You cannot undo this.',
+          price: null, noPrice: true, risky: true, yes: 'Erase pattern',
+        });
+        if (erase !== true || !card.isConnected) return;
+      }
+      const next = await h.api.reshapeHotel(room.id, shape.id, floor);
+      if (next) h.changed(next);
+      else h.refused();
     });
     grid.append(card);
   }

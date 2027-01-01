@@ -493,6 +493,8 @@ export interface GameAPI extends RealmGameAPI {
   getItems(): Promise<FurnitureItem[]>;
   /** R21-GT-3 (read only): how many of each furniture type and block stand in ALL your rooms, by id (the buy card's 'You have 4 (1 placed)'). */
   getPlacedCounts(): Promise<Record<string, number>>;
+  /** Current stars on the player's landing door, even while visiting a public room. */
+  getSuiteStars(): Promise<number>;
   /** R21-HB-E (read only): in which of your rooms each furniture type, block and thing on show stands, by id (the bag's 'Not in your bag. 2 in your tavern.'). */
   getPlacedPlaces(): Promise<Record<string, PlacedPlace[]>>;
   /** Place an inventory item in the current room. */
@@ -542,8 +544,8 @@ export interface GameAPI extends RealmGameAPI {
   applyStyle(roomId: number, kind: StyleKind, id: string): Promise<Room | null>;
   /** TW0 / R5-1: tags one of the player's visitable rooms (the suite) with a world type, or clears it with null (free). Null = refused. */
   setWorldType(roomId: number, type: WorldType | null): Promise<Room | null>;
-  /** FH-S: the player's hotel room in another shape, free, only while it is empty at level 1 (hotelShape.ts). Null = refused. */
-  reshapeHotel(roomId: number, shapeId: string): Promise<Room | null>;
+  /** Empty level 1 suite only. Pass the painted cells only if the player agreed to erase them. */
+  reshapeHotel(roomId: number, shapeId: string, confirmedFloor?: Room['floorCells']): Promise<Room | null>;
   /** L20 GIFTS (net/gift.ts), the save side only (the server side is the cloud API): the bag things that may be sent now. */
   giftable(): Promise<GiftItem[]>;
   /** L20: takes ONE out of the bag for a gift to `to` under the send key (ledger 'gift'); false = refused (blocked, not in the bag, one pending). */

@@ -62,7 +62,7 @@ export class LiveChatModel {
   private readonly said = new Map<number, SaidLine>();
   private readonly muted = new Set<number>();
   private readonly reportedSids = new Set<number>();
-  /** Names of members who spoke (from their chat lines), for the 'left a moment ago' list. */
+  /** Presence has already removed a leaver by the time chat receives 'left'. */
   private readonly names = new Map<number, string>();
   /** AU-3: members who left this space lately (still reportable / mutable for LIVE_REPORT_LEFT_MS; the server checks again). */
   private readonly gone = new Map<number, { name: string; lineId: number | undefined; at: number }>();
@@ -88,7 +88,7 @@ export class LiveChatModel {
     this.lastRoom = [];
   }
 
-  /** AU-3: call BEFORE apply() of a 'left' message: remembers the leaver (name from the presence store, else from its chat lines). */
+  /** Remember the leaver before dropping the last line. */
   noteLeft(sid: number, name: string | null, now: number): void {
     const n = name ?? this.names.get(sid);
     if (!n) return;
@@ -122,8 +122,14 @@ export class LiveChatModel {
         this.said.clear();
         this.gone.clear();
         this.names.clear();
+        for (const p of m.members) if (p.sid !== you && !p.newcomer && p.name) this.names.set(p.sid, p.name);
+        return null;
+      case 'joined':
+        if (m.member.sid !== you && !m.member.newcomer && m.member.name) this.names.set(m.member.sid, m.member.name);
+        this.gone.delete(m.member.sid);
         return null;
       case 'left':
+        this.names.delete(m.sid);
         this.said.delete(m.sid);
         return null;
       case 'chat':

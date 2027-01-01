@@ -515,11 +515,12 @@ export function setupPlaces3d(h: Places3dHooks) {
   const showPublic = (scene: PublicScene, at: Point, swapped?: () => void): Promise<boolean> => showData(scene.room, viewItemsOf(scene), at, swapped);
   /** Shows a data room (the hotel's public rooms, the castle square): `items` are the pieces the room view draws.
    *  The old place ends in the dark, its rules with it; then `swapped` puts the new place's rules on. A refused switch touches neither. */
-  async function showData(room: Room, items: FurnitureItem[], at: Point, swapped?: () => void): Promise<boolean> {
+  async function showData(room: Room, items: FurnitureItem[], at: Point, swapped?: () => void, canEnter?: () => boolean): Promise<boolean> {
     if (busy) return false;
     busy = true;
     try {
       return await beat.through(async () => {
+        if (canEnter && !canEnter()) return false;
         dataEntrance = dataEntranceFor(dataEntrance, view.room.id, room.id, at);
         if (dataPlaceIn()) exitDataPlaces();
         else {
