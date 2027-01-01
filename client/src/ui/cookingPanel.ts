@@ -159,8 +159,8 @@ export function batchShortage(food: FoodType, materials: Player['materials'], re
   return 'For ' + requested + ' portions, add ' + items.join(', ');
 }
 
-/** An ingredient tile: its picture with have / need under it, red when short (R21-PW-A). The name is the tooltip and the label. */
-export function needChip(id: MaterialId, have: number, need: number): HTMLElement {
+/** Stove cards show the name too. Compact rows elsewhere keep the icon and count. */
+export function needChip(id: MaterialId, have: number, need: number, showName = false): HTMLElement {
   const chip = el('span', have < need ? 'need short' : 'need ok');
   const img = el('img', 'need-icon');
   img.src = materialIconUrl(id);
@@ -169,7 +169,9 @@ export function needChip(id: MaterialId, have: number, need: number): HTMLElemen
   chip.title = name;
   chip.setAttribute('role', 'img');
   chip.setAttribute('aria-label', `${name}: ${have} of ${need}`);
-  chip.append(img, el('span', '', `${have}/${need}`));
+  chip.append(img);
+  if (showName) chip.append(el('span', 'need-name', name));
+  chip.append(el('span', '', `${have}/${need}`));
   return chip;
 }
 
@@ -259,7 +261,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     for (const [id, need] of Object.entries(batchInputs(f, n || 1)) as [MaterialId, number][]) {
       const have = p.materials[id] ?? 0;
       inputs.push({ id, have, need });
-      needs.append(needChip(id, have, need));
+      needs.append(needChip(id, have, need, true));
     }
     // The grid already sorts cookable recipes first. Its first matching card gets the single shortcut.
     if (hasFishIngredient(inputs)) r.dataset.catchRecipe = f.name;
@@ -274,15 +276,6 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
       if (stock.bag || stock.hatch) counts.classList.add('cook-left');
       info.append(counts);
     }
-    const pairing = pairings.get(f.id);
-    if (pairing) info.append(el('div', 'catalog-sub recipe-pairing', pairing));
-    const variant = slotOfDish(f.id);
-    const premium = variant ? f.baseValue - variant.template.baseValue : 0;
-    const ingredient = variant && premium > 0 ? getMaterialType(variant.member as MaterialId).name.toLowerCase() : '';
-    info.append(
-      el('div', 'catalog-sub', `${moneyText(f.baseValue)} each${ingredient ? `. Includes +${premium} for ${ingredient}.` : ''}`),
-      el('div', 'catalog-sub', dishDescription(f)),
-    );
     if (n < qty && (can0 || (crop && qty > 1))) info.append(el('div', 'catalog-sub cook-missing', batchShortage(f, p.materials, qty)));
     if (can0 && (bonus > 0 || n < qty)) {
       info.append(el('div', 'catalog-sub', `Makes ${cookYield({ qty: n, bonus })} for this batch${bonus ? ` (+${bonus} included)` : ''}.`));
@@ -316,10 +309,19 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     if (fill && fill !== n && !(again?.food === f.id && again.qty === fill)) {
       const alt = textButton('', () => start(fill), 'cook-split cook-fill');
       const makes = cookYield({ qty: fill, bonus });
-      alt.append(el('span', '', `Cook x${fill}${bonus ? ` (${makes} total)` : ''}`), el('span', '', makes >= short ? 'Fills the food counter' : `The food counter has room for ${short}`));
+      alt.append(el('span', '', `Cook x${fill}${bonus ? ` (${makes} total)` : ''}`), el('span', '', makes >= short ? 'Cook enough for the counter' : `The food counter has room for ${short}`));
       showCropHint(alt, warning(f.inputs, fill) || choice);
       r.append(alt);
     }
+    const pairing = pairings.get(f.id);
+    if (pairing) r.append(el('div', 'catalog-sub recipe-pairing', pairing));
+    const variant = slotOfDish(f.id);
+    const premium = variant ? f.baseValue - variant.template.baseValue : 0;
+    const ingredient = variant && premium > 0 ? getMaterialType(variant.member as MaterialId).name.toLowerCase() : '';
+    r.append(
+      el('div', 'catalog-sub', `${moneyText(f.baseValue)} each${ingredient ? `. Includes +${premium} for ${ingredient}.` : ''}`),
+      el('div', 'catalog-sub', dishDescription(f)),
+    );
     if (can < 1) b.title = shortText(inputs); // S-6: the lines above already say what is missing
     return r;
   };
@@ -374,6 +376,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     again = showAgain && againN > 0 ? { food: showAgain.id, qty: againN } : null;
     // The long help is folded behind a small "?" so the recipes show first (TESTER RUN 2: 5 lines before the first recipe).
     const help = helpFold(bonus > 0 ? `Prep tables touching this stove add ${bonus} dish${bonus === 1 ? '' : 'es'} to every batch, free.` : 'In the kitchen, put a prep table flush against the stove for 1 extra dish per batch.', `One batch at a time, up to ${batchMax()} dishes. Tap the stove when ready.`);
+    if (top.querySelector('.help-fold[open]')) help.setAttribute('open', '');
     const gardenFocused = panel.querySelector('.cook-garden:focus');
     const barrelFocused = panel.querySelector('.cook-barrel:focus');
     const prior = top.querySelector<HTMLElement>('.cook-crops');
@@ -491,6 +494,9 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
       crop = ingredient;
       uid = u;
       render();
+      // The host reveals a specific crop after showing the panel. All recipes is at the start.
+      const strip = top.querySelector<HTMLElement>('.cook-crops');
+      if (strip && !crop) strip.scrollLeft = 0;
       if (ingredient) shell.body.scrollTop = 0;
     },
     refresh(p) { player = p; pairings = recipePairingHints(p.seen); warning = cropWarning(p.seen, p.materials); render(); },
