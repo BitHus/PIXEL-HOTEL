@@ -30,10 +30,7 @@ export function playerForGo(doors: readonly OpenDoor[], query: string): string |
 export function residentForGo(all: readonly RoomRow[], doors: readonly OpenDoor[], query: string): string | undefined {
   const q = query.trim().toLowerCase();
   if (!q || playerForGo(doors, q)) return;
-  const { rows } = roomsView(all, q);
-  const exact = rows.find(r => r.name.toLowerCase() === q || r.owner.toLowerCase() === q);
-  if (exact) return exact.id;
-  if (rows.length === 1 && !playerRooms(doors, q, null).length) return rows[0]?.id;
+  return all.find(r => r.name.toLowerCase() === q || r.owner.toLowerCase() === q)?.id;
 }
 
 /** Searches by room or resident (case, spaces ignored at the ends); the order stays the ladder of the data (cheap first). `all` is empty until the town's code is in. */
