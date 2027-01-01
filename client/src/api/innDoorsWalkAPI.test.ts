@@ -72,8 +72,11 @@ async function walkAllDoors(api: Api): Promise<string[]> {
       const me = trip.avatars[0]!;
       const at = `${kind} ${d.id} -> ${trip.room.kind} at ${me.x},${me.y}`;
       if (doorAt(trip.room, cellOf(me)) !== null) bad.push(`${at}: arrived on a door spot`);
-      const upStairs = innDoorSpots(trip.room).some((o) => (o.stairs === true || o.tight === true) && o.id === 'tavern_to_cellar' && trip.room.kind === 'shop');
-      if (!upStairs && doorTapAt(trip.room, me) === null) bad.push(`${at}: arrived away from the door`);
+      // A stairs or tight door answers on its picture and spot only, so the arrival stands straight before it instead (at most two rows).
+      const narrow = innDoorSpots(trip.room).find((o) => (o.stairs === true || o.tight === true) && (o.id === 'tavern_to_cellar' || o.id === 'cellar_to_tavern'));
+      const cellarDoor = d.id === 'tavern_to_cellar' || d.id === 'cellar_to_tavern';
+      const before = narrow !== undefined && cellarDoor && me.x >= narrow.spot.x && me.x < narrow.spot.x + narrow.spot.w && me.y >= narrow.spot.y + narrow.spot.h && me.y < narrow.spot.y + narrow.spot.h + 64;
+      if (narrow !== undefined && cellarDoor ? !before && !(narrow.stairs === true || trip.room.kind === 'shop') : doorTapAt(trip.room, me) === null) bad.push(`${at}: arrived away from the door`);
       if (me.state !== 'idle') bad.push(`${at}: arrived walking`);
       if (!(await api.walk({ x: me.x, y: me.y + 64 }))) bad.push(`${at}: cannot step away from the arrival`);
     }
