@@ -1,5 +1,5 @@
 // Catch showcase (owner 30 Nov; F2 22 Dec: THE CATCH IS ONE MOMENT): the fish flies in, the avatar holds it up over the head, side to the
-// camera, and ONE card at the bottom says it all: the fish's picture in a rank frame, name, stars, size, the Book line and the cook line,
+// camera, and ONE card at the bottom says it all: the fish's picture in a rank frame, name, stars, size, the Book line,
 // with 'Cast again' big at the bottom and 'To tavern' small in the card's top corner, away from the reeling thumb. The buttons are dead
 // until the thumb is up and quiet (pressGuard.ts); every other toast waits until the card is gone (toastHold.ts). A tap beside the card
 // ends it and goes to the game. Rare and up: glow, sparks and a longer stay. One shared group, reused for every catch.
@@ -15,7 +15,6 @@ import { STAR_RAMP, starParts } from '../fx/findCharms3d.ts';
 import { fishCharmParts } from '../fx/fishCharms3d.ts';
 import { evenSides, FISH_LONG, fishModel, loadFish } from '../fx/fishModels3d.ts';
 import { starText } from '../outdoors/fishShowCatch3d.ts';
-import { hintLine } from '../../ui/hintLine.ts';
 import { furnitureIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
 import { guardOver, heldNow, watchHeld } from '../../ui/pressGuard.ts';
 import { holdToasts } from '../../ui/toastHold.ts';
@@ -288,7 +287,7 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
     close(): void {
       if (life > 0) clear();
     },
-    show(c: CatchInfo): (recipe: string, lead?: string) => void {
+    show(c: CatchInfo): void {
       clear();
       hung = false;
       long = 0;
@@ -379,13 +378,6 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
       burst = nSparks > 0 ? 1 : 0;
       burstAt = 0;
       if (age >= 0) reveal();
-      // Inventory arrives after the catch. Never attach the line to a later catch.
-      return (recipe, lead = 'Cook now: ') => {
-        if (card !== el || age >= life - 250) return;
-        // LOOK 21 DEC: the 'Almost' line takes the shared pointer-line form; 'Cook now' stays the green supper line.
-        if (lead.startsWith('Almost')) more.append(hintLine(lead + recipe));
-        else more.append(line('catch-supper', lead + recipe));
-      };
     },
     update(dtMs: number, t: number, yaw = 0): void {
       if (life <= 0) return;

@@ -284,13 +284,13 @@ export function createSnowPlay3d(h: SnowPlayHooks) {
       if (stage < SNOWMAN_STAGES) {
         stage = snowmanTap(stage);
         audio3d.sfx('scoop', 0.8);
-        h.toast(`Snowman ${stage} of ${SNOWMAN_STAGES}. ` + (stage === 1 ? 'Tap again for the body.' : stage === 2 ? 'Tap again for the head.' : hats.length > 0 ? 'Tap again to give it your hat.' : 'Your snowman stands.'));
+        h.toast(`Snowman ${stage} of ${SNOWMAN_STAGES}.`);
       } else if (hats.length > (hatOn ? 1 : 0)) {
         const first = hatOn === null;
         hatOn = nextSnowmanHat(hats, hatOn);
         audio3d.sfx('place', 1);
         // One line for the first hat; after that the colour says it.
-        if (first) h.toast(`It wears your ${getClothing(hatOn!)?.name ?? 'hat'} (only a look).${hats.length > 1 ? ' Tap again for another hat.' : ''}`);
+        if (first) h.toast(`It wears your ${getClothing(hatOn!)?.name ?? 'hat'} (only a look).`);
       } else if (!doneSaid) {
         doneSaid = true;
         h.toast('Your snowman is done. It melts when you leave the square.');

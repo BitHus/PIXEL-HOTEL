@@ -15,6 +15,7 @@
 // - LOOK AROUND (24 Dec): a drag that starts where a press does nothing (out of reach, the sky) moves the view; it eases back on a walk;
 // - a tap on the floor walks there (Tap / Both), a tap on a block out of reach asks the API, which walks closer first.
 // Nothing here decides what is allowed: the problems only pick the ghost's look and tag; the GameAPI answers.
+import { firstHint } from '../core/hintOnce.ts';
 import * as THREE from 'three';
 import {
   baseCell,
@@ -232,7 +233,6 @@ const typing = (e: KeyboardEvent): boolean => e.target instanceof HTMLElement &&
 export function createRealmInput3d(h: RealmInputHooks) {
   let tool: string | null = null;
   const match = new StairMatch();
-  let hinted = false;
   let preciousHinted = false;
   // Only free tops already crossed in reach may finish after release.
   const seedRow: RealmCell[] = [];
@@ -743,7 +743,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     if (rodOut()) {
       if (repeated) return;
       const c = rodWater();
-      if (!c || !castAt({ ...c, n: [0, 1, 0] })) h.toast('No water near. Walk to the water to fish.');
+      if (!c || !castAt({ ...c, n: [0, 1, 0] })) h.toast('No water near.');
       return;
     }
     const t = aim(repeated);
@@ -1029,8 +1029,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
         actionHeld = false;
         armed = false;
       }
-      if (on && !hinted && stairTool(id) && !isRoofBlock(id)) {
-        hinted = true;
+      if (on && stairTool(id) && !isRoofBlock(id) && firstHint('build.stairs')) {
         h.toast('Tap any stair top to copy its direction.');
       }
       tool = id;

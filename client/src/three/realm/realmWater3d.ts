@@ -7,6 +7,7 @@
 // - FISHING ANY WATER: a tap on water with the fishing rod in the hand casts (realmFish walks to the bank first, then the lake's fishing flow and
 //   catch card run as at the lakeside: lakePlay3d pond.castAt). Bodies under REALM_FISH_MIN_SURFACE columns say so.
 // The water mesh (water3d.ts) is told which cells changed; the client grid gets the API's answer (poured = water, scooped = air).
+import { firstHint } from '../core/hintOnce.ts';
 import * as THREE from 'three';
 import {
   baitFitsRanks,
@@ -144,7 +145,7 @@ export function createRealmWater3d(h: RealmWater3dHooks) {
     }
     if (res.kind === 'refused') return say(res.problem);
     await apply(res);
-    if (res.kind === 'poured' && res.body.surface.length === REALM_FISH_MIN_SURFACE && res.body.home) h.toast(res.renown ? `Big enough for fish now: cast a line! ${res.renown.text}` : 'Big enough for fish now: cast a line!');
+    if (res.kind === 'poured' && res.body.surface.length === REALM_FISH_MIN_SURFACE && res.body.home) h.toast(res.renown ? `Big enough for fish now! ${res.renown.text}` : 'Big enough for fish now!');
     else if (res.kind === 'poured' && res.renown) h.toast(res.renown.text); // WG8b: the first made pond that fishes
   }
 
@@ -188,7 +189,7 @@ export function createRealmWater3d(h: RealmWater3dHooks) {
     lastHint = hint;
     h.walker()?.faceTo(b.x + 0.5, b.z + 0.5);
     // BAIT 4 DEC: water whose tier bites commons only takes no bait (the API keeps the dish in the bag): say so once per cast.
-    if (bait && !baited) h.toast(pondBaitHint(bait.family, res.water.surface.length));
+    if (bait && !baited) h.toast(firstHint('pond.bait.' + bait.family) ? pondBaitHint(bait.family, res.water.surface.length) : 'Bait kept.');
     pond.castAt({ scene: h.scene, at: { x: b.x + 0.5, y: b.y + WATER_TOP, z: b.z + 0.5 }, baited, stocked: res.water.stocked, again: () => void fish(cell, true, post) });
   }
 

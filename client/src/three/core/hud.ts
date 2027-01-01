@@ -2,6 +2,7 @@
 // ring + "Lv N"; tap = Avatar) and the gems (tap = Shop), in the middle the hanging OPEN / CLOSED lantern (tavern only), right the rare gold
 // (only when there is gold) and the Menu button (THE ONE MENU, gameMenu3d.ts: tiles + Settings with Day / Night and Pixel look).
 // Under Menu hang Worlds and Build (added by the caller). The buttons only call their hooks. Icons by name: hudIcons.ts.
+import { firstHint } from '../core/hintOnce.ts';
 import { actionKey, el, iconButton } from '../../ui/dom.ts';
 import { createToast, type Toast } from '../../ui/toast.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -200,7 +201,7 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
     if (skipClick && e.detail !== 0) return; // Keyboard activation still works after a cancelled touch.
     void h.toggleOpen().then((o) => {
       setOpen(o);
-      if (o && !bellLearned && !nightOn) toast('Open! Hold the lantern to ring the bell.');
+      if (o && !bellLearned && !nightOn && firstHint('tavern.bell')) toast('Open! Hold the lantern to ring the bell.');
     });
   });
   const signWrap = el('span', 'hud3d-signwrap');

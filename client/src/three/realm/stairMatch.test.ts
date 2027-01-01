@@ -16,7 +16,7 @@ describe('matching stair directions', () => {
     const toast = vi.fn();
     await match.take(sample, async id => id === 'wood_shingles', () => true, toast);
     expect(match.facing).toBe(1);
-    expect(toast).toHaveBeenCalledWith('Next roof rises east. Tap again to cancel.');
+    expect(toast).toHaveBeenCalledWith('Next roof rises east.');
   });
 
   it('copies any stair direction from the top and keeps the selected material', () => {

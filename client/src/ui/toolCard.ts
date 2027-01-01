@@ -28,8 +28,6 @@ const USES: Partial<Record<ToolSlot, ToolUse>> = {
   can: { spots: ['land'], home: 'realm', where: 'Used on your land.' },
 };
 
-export const HOME_NAME: Readonly<Record<ToolHome, string>> = { lakeside: 'park', mine: 'mine', realm: 'land' };
-
 /** The forge slot of a bag row (a starter row or a forged piece), or null. */
 export function toolSlotOf(id: string): ToolSlot | null {
   return starterTool(id)?.slot ?? GEAR_PIECES.find((g) => g.id === id)?.slot ?? (isWeaponId(id) ? 'weapon' : null);
@@ -47,21 +45,9 @@ export function toolUse(id: string): ToolUse | null {
   return (slot && USES[slot]) || null;
 }
 
-/** What the toast says when the player puts a tool in the hand. */
-export function toolReadyText(id: string, name: string, spot: ToolSpot): string {
-  const slot = toolSlotOf(id);
-  const use = toolUse(id);
-  if (use && !toolWorksAt(id, spot)) return `${name} in hand. Use it ${use.home === 'realm' ? 'on your land' : `in the ${HOME_NAME[use.home]}`}.`;
-  if (slot === 'rod') return `${name} in hand. Tap water to cast.`;
-  if (slot === 'axe' && (spot === 'lakeside' || spot === 'land')) return `${name} in hand. Tap a tree to chop it.`;
-  if (slot === 'pickaxe' && (spot === 'lakeside' || spot === 'beach')) return `${name} in hand. Tap a rock to break it.`;
-  if (slot === 'weapon') return `${name} in hand.`;
-  return `${name} ready. Tap a matching block to break it.`;
-}
-
-/** The same line as toast parts: every tool and weapon shows its own picture (tester 29 Dec: an axe showed a bag, a spear a book). */
-export function toolReadyToast(e: { id: string; name: string; rank: Rank }, icon: string, spot: ToolSpot): ToastPart[] {
-  return [{ name: e.name, rank: e.rank, icon }, toolReadyText(e.id, e.name, spot).slice(e.name.length)];
+/** Confirm the tool in hand. Its card explains where and how to use it. */
+export function toolReadyToast(e: { id: string; name: string; rank: Rank }, icon: string): ToastPart[] {
+  return [{ name: e.name, rank: e.rank, icon }, ' in hand.'];
 }
 
 export interface ToolTier {

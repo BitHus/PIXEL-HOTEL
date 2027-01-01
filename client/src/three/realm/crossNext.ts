@@ -11,7 +11,7 @@ export function crossNext(picked: readonly Pickup[], shown: ReadonlySet<string>)
     if (from !== 'splice' || qty < 2 || shown.has(item)) continue;
     if (item !== 'brick' && item !== 'mossy_stone' && item !== 'clay') continue;
     const total = picked.reduce((sum, d) => d.from === 'splice' && d.item === item ? sum + d.qty : sum, 0);
-    const label = item === 'brick' ? 'bricks for posts' : item === 'clay' ? 'clay blocks' : 'mossy stones';
+    const label = item === 'brick' ? 'bricks' : item === 'clay' ? 'clay blocks' : 'mossy stones';
     return { item, text: `${total} ${label}` };
   }
   return null;

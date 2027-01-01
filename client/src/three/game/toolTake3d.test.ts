@@ -1,12 +1,28 @@
-import { describe, expect, it } from 'vitest';
-import { OFFER_QUIET_MS, OFFER_SHORT_MS, offerForm, offerTool, setHandFor, swapTool, toolSwitch, type ToolTakeHooks } from './toolTake3d.ts';
+import { describe, expect, it, vi } from 'vitest';
+import { OFFER_QUIET_MS, TOOL_NEED_TEXT, offerTool, setHandFor, swapTool, toolSwitch, type ToolTakeHooks } from './toolTake3d.ts';
 
 describe('the missing tool hint does not keep coming back', () => {
-  it('whole hint first, quiet while it is read, then the short form, whole again much later', () => {
-    expect(offerForm(-Infinity, -Infinity, 1000)).toBe('full');
-    expect(offerForm(1000, 1000, 1000 + OFFER_QUIET_MS - 1)).toBeNull();
-    expect(offerForm(1000, 1000, 1000 + OFFER_QUIET_MS)).toBe('short');
-    expect(offerForm(1000, 60_000, 1000 + OFFER_SHORT_MS)).toBe('full');
+  it('keeps the free tool action but only explains it once', async () => {
+    const said: string[] = [];
+    const storage = new Map<string, string>();
+    vi.stubGlobal('window', { localStorage: {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+    } });
+    try {
+      const h = {
+        api: { getPlayer: async () => ({ gear: [], equipped: {} }) },
+        toast: (line: string, action: { label: string }) => said.push(line + ' ' + action.label),
+      } as unknown as ToolTakeHooks;
+      offerTool(h, 'axe', false, 0);
+      offerTool(h, 'axe', false, OFFER_QUIET_MS - 1);
+      offerTool(h, 'axe', false, 100000);
+      offerTool(h, 'axe', true, 100001);
+      await Promise.resolve();
+      expect(said).toEqual([TOOL_NEED_TEXT.axe + ' Take it', 'No axe yet. Take it', 'No axe yet. Take it']);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

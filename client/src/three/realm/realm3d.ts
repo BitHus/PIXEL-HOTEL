@@ -570,7 +570,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       }
       audio3d.find('rare');
       for (const col of ['orchid', 'butter', 'sky'] as const) fx?.burst(at.x, at.y + 0.4, at.z, rgb(col), 5);
-      toast('A Fairy cap appeared! Walk over it to pick it up.');
+      toast('A Fairy cap appeared!');
     },
     active: () => active,
     grid: () => (active ? grid : null), // BIG-LAND-4 (19 Dec): placed finds draw as their models

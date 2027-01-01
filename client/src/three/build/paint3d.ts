@@ -2,6 +2,7 @@
 // opens the 2D paint bar (ui/paintBar: brushes, grid #, Done); while it is on, a press belongs to the paint: a tap paints the one cell,
 // a drag paints the rectangle from the first cell to the last (a calm preview shows it, red cells are off the floor). Two fingers
 // still zoom. Every paint is one GameAPI paintFloor call; the room that comes back is redrawn by the caller. Escape or Done ends it.
+import { firstHint } from '../core/hintOnce.ts';
 import * as THREE from 'three';
 import { cellOf, type GameAPI, type Point, type Room } from '@pixel-hotel/shared';
 import { createPaintBar } from '../../ui/paintBar.ts';
@@ -132,7 +133,7 @@ export function setupPaint3d(h: Paint3dHooks): Paint3d {
       grid.setRoom(room);
       sync();
       h.setActive(true);
-      h.toast(room.kind === 'farm' ? 'Tap or drag to paint. Soil grows seeds; grass removes soil.' : 'Tap or drag to paint.');
+      if (firstHint(room.kind === 'farm' ? 'paint.farm' : 'paint.room')) h.toast(room.kind === 'farm' ? 'Tap or drag to paint. Soil grows seeds; grass removes soil.' : 'Tap or drag to paint.');
     },
     end,
     press(at) {

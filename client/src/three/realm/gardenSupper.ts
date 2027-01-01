@@ -1,5 +1,5 @@
 import { CROP_TYPES, type CropType, type MaterialId, type RealmDrop } from '@pixel-hotel/shared';
-import { cropSupper, stoveRecipes } from '../../ui/fishSupper.ts';
+import { stoveRecipes } from '../../ui/fishSupper.ts';
 
 type Pickup = Pick<RealmDrop, 'from' | 'item' | 'qty'>;
 
@@ -17,14 +17,17 @@ export function fullBagHint(drops: readonly Pick<RealmDrop, 'from' | 'item' | 'f
 export function gardenSupper(picked: readonly Pickup[], bag: Partial<Record<MaterialId, number>>) {
   const { ready, missing } = stoveRecipes(bag);
   let firstShort: CropType | undefined;
+  const pickup = (crop: CropType) => {
+    const qty = picked.reduce((sum, d) => d.from === 'harvest' && d.item === crop.id ? sum + d.qty : sum, 0);
+    return { crop, line: `+${qty} ${crop.name}` };
+  };
   for (const drop of picked) {
     if (drop.from !== 'harvest' || drop.qty < 1) continue;
     const crop = CROP_TYPES.find(c => c.id === drop.item);
     if (!crop || !(bag[crop.id] ?? 0)) continue;
     const dish = ready.find(food => Object.hasOwn(food.inputs, crop.id));
-    if (dish) return { crop, line: `At the stove: ${dish.name}.` };
+    if (dish) return pickup(crop);
     if (!firstShort && missing.some(food => Object.hasOwn(food.inputs, crop.id))) firstShort = crop;
   }
-  const line = firstShort && cropSupper(firstShort.id, id => bag[id] ?? 0);
-  return firstShort && line ? { crop: firstShort, line } : null;
+  return firstShort ? pickup(firstShort) : null;
 }

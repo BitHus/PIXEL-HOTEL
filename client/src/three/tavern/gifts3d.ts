@@ -147,7 +147,7 @@ export function setupGifts3d(h: Gifts3dHooks) {
       // The evening chest is told on the night card; one text at a time.
       if (e.source === 'tavern_pouch') {
         audio3d.sfx('collect');
-        h.toast('Happy guests left you a thanks pouch. Open it at the table.');
+        h.toast('Happy guests left you a thanks pouch.');
       }
       void h.store.refresh();
     },

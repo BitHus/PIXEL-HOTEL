@@ -290,7 +290,7 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
       hintedRush = rush;
       const time = rush.attempt.finishedMs;
       const result = time === null ? `${rush.attempt.served}/${RUSH_TARGET} served` : `Rush won in ${clockText(time)}`;
-      toast(`${result}. Hold OPEN to race again.`);
+      toast(`${result}.`);
     }
   };
 

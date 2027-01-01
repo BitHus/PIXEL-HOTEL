@@ -1,6 +1,5 @@
 // 3.1 TRIP LINE + EXIT CARD + HAUL VALUE (DP9, PW10, FPW4): the words for the crypt / mine entry question, the run HUD line, the exit
-// choice and the result card. The goal is picked ONCE at entry (shared/src/tripLine.ts pickTripGoal) and kept for the whole trip, so the
-// exit card talks about the same thing. No rule here: only text from the shared helpers.
+// choice and the result card. The goal is picked ONCE at entry (shared/src/tripLine.ts pickTripGoal) and kept for the whole trip. No rule here: only text from the shared helpers.
 import { recipeViewer } from '../../api/recipeViewer.ts';
 import { bagMaterials, haulValue, pickTripGoal, tripProgress, type RunBag, type RunResult, type TripGoal, type TripPlace, type TripPlayer, type TripProgress } from '@pixel-hotel/shared';
 import { moneyWords } from '../../ui/moneyWord.ts';
@@ -12,11 +11,9 @@ export interface TripCard {
   hudUpdate(bag: RunBag, show: (text: string | null) => void): void;
   /** The goal with this bag counted, for a card that draws it as a bar (null = no goal). */
   goal(bag: RunBag): TripProgress | null;
-  /** Lines for the exit choice (Go deeper / Leave): the goal with this bag counted, and the bag's worth. `pictured` = the card draws the
-   *  goal and the bag itself: no goal line, a short worth line. */
-  exitNotes(bag: RunBag, combined?: boolean, pictured?: boolean): string[];
-  /** Lines for the result card: what came home toward the goal, and the worth of what came home (or was lost). */
-  resultNotes(result: RunResult, pictured?: boolean): string[];
+  /** Exit and result cards give the haul value. The optional HUD card still shows the goal. */
+  exitNotes(bag: RunBag, combined?: boolean): string[];
+  resultNotes(result: RunResult): string[];
 }
 
 function worthLine(label: string, bag: RunBag): string | null {
@@ -39,16 +36,14 @@ export function tripCard(p: TripPlayer, place: TripPlace): TripCard {
       show(hudLine(bag));
     },
     goal: (bag) => (goal ? tripProgress(p, goal, bagMaterials(bag)) : null),
-    exitNotes(bag, combined = false, pictured = false) {
+    exitNotes(bag, combined = false) {
       const out: string[] = [];
-      if (goal && !pictured) out.push(`For: ${tripProgress(p, goal, bagMaterials(bag)).text}`);
-      const w = worthLine(combined ? 'Total haul is worth' : pictured ? 'Worth' : 'This bag is worth', bag);
+      const w = worthLine(combined ? 'Total haul is worth' : place === 'crypt' ? 'Worth' : 'This bag is worth', bag);
       if (w) out.push(w);
       return out;
     },
-    resultNotes(result, pictured = false) {
+    resultNotes(result) {
       const out: string[] = [];
-      if (goal && !pictured) out.push(`For: ${tripProgress(p, goal, bagMaterials(result.banked)).text}`);
       const home = worthLine('Brought home: worth', result.banked);
       if (home) out.push(home);
       if (result.status === 'dead') {

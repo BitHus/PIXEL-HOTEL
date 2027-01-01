@@ -1,3 +1,4 @@
+import { firstHint } from '../core/hintOnce.ts';
 import { recipeViewer } from '../../api/recipeViewer.ts';
 import { refreshBagBait } from './bagBait.ts';
 import type { BagOutfit } from '../charMaker/avatar3d.ts';
@@ -207,7 +208,6 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   let waterLive = false;
   /** WEAPONS IN THE HAND: the bag row of the weapon last held (null = the sword you forged). */
   let weaponNow: string | null = null;
-  let bagTapTold = false;
   let runWord = '';
   /** The potions and lunch box this run has shown (runExtras); null = no run. */
   let extrasShown: string[] | null = null;
@@ -374,7 +374,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       paintBar();
     } else {
       grip(e);
-      if (!water) toast(toolReadyToast(e, bagIcon(e), spot()));
+      if (!water) toast(toolReadyToast(e, bagIcon(e)));
     }
     drawer.refresh(stacks);
   }
@@ -667,8 +667,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     const i = row.indexOf(id);
     if (i < 0) return;
     if (!barTakesHand(chosen, toolHeld, material)) {
-      if (material !== id && !bagTapTold && (isSeedId(id) || isBlockId(id))) toast('On your bar. Tap it there to hold it.');
-      bagTapTold = true;
+      if (material !== id && (isSeedId(id) || isBlockId(id)) && firstHint('bag.hold')) toast('On your bar. Tap it there to hold it.');
       return paintBar();
     }
     if (chosen && !isSeedId(id) && !isBlockId(id) && (toolHeld !== null || material !== null)) return paintBar();

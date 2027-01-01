@@ -37,6 +37,6 @@ export class StairMatch {
     if (!available) return toast('No ' + getBlockType(sample.tool).name.toLowerCase() + ' in your bag.');
     this.facing = sample.facing;
     const piece = isRoofBlock(sample.tool) ? 'roof' : 'stair';
-    toast('Next ' + piece + ' rises ' + ['north', 'east', 'south', 'west'][sample.facing] + '. Tap again to cancel.');
+    toast('Next ' + piece + ' rises ' + ['north', 'east', 'south', 'west'][sample.facing] + '.');
   }
 }

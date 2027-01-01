@@ -3,6 +3,7 @@
 // dig, scoop or break it; walk over what the tide washed up; swap at Nella's stall; read the bottle on the pier, climb the lighthouse and light
 // its lamp; then the sea cave opens at low water. Tap the sea to fish. Rules: shared southBeach.ts and beach.ts, all through the GameAPI
 // (craft 'beach:...' behind this scene's gate, beachFish). No rules here.
+import { firstHint } from '../core/hintOnce.ts';
 import { BEACH_LOOK_AHEAD } from '../outdoors/arrivalView.ts';
 import { beachRefusal } from './beachFeedback.ts';
 import type * as THREE from 'three';
@@ -320,7 +321,7 @@ export function setupBeach3d(h: Beach3dHooks) {
     const last = hits.n >= HITS(key);
     audio3d.sfx(key.includes(':p') && key.startsWith('dig') ? 'scoop' : last ? (tool ? 'break' : 'collect') : tool ? 'chop' : 'punch');
     if (!last) {
-      toast(`${hits.n} of ${HITS(key)}. Tap again or hold here.`);
+      toast(`${hits.n} of ${HITS(key)}.${firstHint('beach.hold') ? ' Tap again or hold here.' : ''}`);
       return 'go';
     }
     hits = { key: '', n: 0 };
@@ -383,14 +384,14 @@ export function setupBeach3d(h: Beach3dHooks) {
   function readPost(): void {
     const s = sea();
     const left = minutes(s.turnsAt - Date.now());
-    toast(s.low ? `Low water for ${left} more. Look for sea kelp in the pools. ${beachLampLit(seen) ? 'The way to the sea cave lies dry.' : ''}`.trim() : `High water. The sea draws back in ${left}.`);
+    toast(s.low ? `Low water for ${left} more. ${beachLampLit(seen) ? 'The way to the sea cave lies dry.' : ''}`.trim() : `High water. The sea draws back in ${left}.`);
   }
   function buildSnow(): void {
     if (!lookout) return;
     me.c.face(yawTo(me.pos, lookoutPile[0], lookoutPile[1]));
     if (lookout.advance() === 'wave') me.c.gesture('cheer', 460);
     else me.c.gesture('punch', 340);
-    toast(`Snowman ${lookout.stage} of 3. ${lookout.stage === 3 ? 'Built for this visit!' : 'Tap the snow again.'}`);
+    toast(`Snowman ${lookout.stage} of 3.${lookout.stage === 3 ? ' Built for this visit!' : ''}`);
   }
 
   async function fish(tapped: Point): Promise<void> {

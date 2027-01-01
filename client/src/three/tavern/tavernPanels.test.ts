@@ -366,8 +366,8 @@ it('distinguishes cellar collection from missing stations and ignores shortcuts 
   id++;
   toast.mockClear();
   collect();
-  expect(toast).toHaveBeenCalledWith(expect.stringContaining('Return to the tavern to load the taps.'));
-  expect(toast).toHaveBeenCalledWith(expect.stringContaining('Return to the tavern to fill the food counter.'));
+  expect(toast).toHaveBeenCalledWith('5 × Root ale in your bag.');
+  expect(toast).toHaveBeenCalledWith('1 × Grilled perch in your bag.');
 });
 
 it('the chopping game comes first: its taps go with the dish, a skip sends none, going away cooks nothing', async () => {

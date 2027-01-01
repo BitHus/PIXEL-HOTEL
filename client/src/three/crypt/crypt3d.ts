@@ -1130,7 +1130,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     toast.clear?.();
     // RUN 3D-3 #15: the same number as the run HUD's one money counter (coins + gems found).
     const bagLines = cryptLootLines(r);
-    const notes = trip?.exitNotes(cryptTripBag(r), !!bagLines, true) ?? [];
+    const notes = trip?.exitNotes(cryptTripBag(r), !!bagLines) ?? [];
     const best = wispFloorNote(r.floor, wisps.bestMs);
     if (best) notes.push(best);
     // SURPRISE LADDER V4: the chest that waits at the end, with its odds now and after a fall further down.
@@ -1172,7 +1172,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     }
     gate.clear();
     toast.clear?.();
-    const notes = trip?.resultNotes(result, true) ?? [];
+    const notes = trip?.resultNotes(result) ?? [];
     const best = wispFloorNote(result.floor, wisps.bestMs);
     if (best) notes.push(best);
     const player = await api.getPlayer().catch(() => null);
