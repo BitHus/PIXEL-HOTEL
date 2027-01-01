@@ -1,12 +1,7 @@
-// TM7 FOREGROUND FADE (docs/PLAN-TOWN-CITY.md 5): the town's houses are real bodies with big roofs, and some stand between the camera
-// and the street. NOTHING HIDES YOU: every BLOCK of houses is one mesh with its own material; when any house of a block stands on the
-// line from the avatar's chest to the camera (core/occlusion.ts fadeWanted: the rule that fades tall furniture, with its hysteresis),
-// the block eases to FADE_OPACITY (realm/roofFade3d.ts easeRoof / applyRoofFade: the shaft-house pattern) and back when the way is
-// clear. Under reduced motion it switches at once. The avatar's spot comes from the place (square3d.ts setTownAvatar). No rules here.
-import type * as THREE from 'three';
-import { BUILD_CELL, squareArrival, type TownBuilding } from '@pixel-hotel/shared';
+// A street block is baked together. Only the house crossing the doll's sightline fades.
+import * as THREE from 'three';
+import type { TownBuilding } from '@pixel-hotel/shared';
 import { FADE_HOLD_GROW, OCCLUDE_AVATAR_Y, occludesAvatar, type Box3u } from '../core/occlusion.ts';
-import { guideTarget } from '../core/worldMarkStore.ts';
 import { ISO_PITCH } from '../core/isoCamera.ts';
 import { reducedMotion } from '../kit.ts';
 import { applyRoofFade, easeRoof } from '../realm/roofFade3d.ts';
@@ -47,54 +42,33 @@ export function blockHides(was: boolean, boxes: readonly Box3u[], at: { x: numbe
   return false;
 }
 
-/** The guide's spot (the lit door) is worth looking through a house for while it is this near the avatar (cells): on the same screen. */
-export const GUIDE_FADE_CELLS = 16;
-/** PLAY TEST 28 DEC: in a turned view the guide's ring lay on the blind back wall of the tavern: the house in front of the spot the guide
- *  points at is see-through too, so you see the door. `spot` null (no guide, no avatar) = nothing. */
-export function guideHides(was: boolean, boxes: readonly Box3u[], at: { x: number; z: number } | null, spot: { x: number; z: number } | null, g: { x: number; z: number }): boolean {
-  if (!at || !spot || Math.hypot(at.x - spot.x, at.z - spot.z) > GUIDE_FADE_CELLS + (was ? 1 : 0)) return false;
-  return blockHides(was, boxes, spot, g);
-}
-
-/** SQ2 ARCH ROOFS: while the avatar stands within this many cells of the arch arrival, ... */
-export const ARCH_FADE_AVATAR_CELLS = 3;
-/** ... every block with a house on the camera side of it within this many cells (box edge, on the ground) is see-through too.
- * TESTER 19 DEC R3 M6: the arrival moved 4 rows north out of the gatehouse (row 28); the guard and gate keeper's houses now stand 5.4
- * cells away (were 1.4), so 6 keeps the same two blocks fading. */
-export const ARCH_FADE_CELLS = 6;
-
-/**
- * SQ2 (the first view looks north up Gate street): the house roofs by the arch stand between the camera and the street you arrive on
- * and frame the picture with big dark wedges. While you are near the arrival (`arrival`, cells) the blocks in front of you there fade.
- * `was` = see-through now (a half-cell hold so the edge never flickers).
- */
-export function archFade(was: boolean, boxes: readonly Box3u[], at: { x: number; z: number } | null, arrival: { x: number; z: number }, g: { x: number; z: number }): boolean {
-  if (!at) return false;
-  const hold = was ? 0.5 : 0;
-  if (Math.hypot(at.x - arrival.x, at.z - arrival.z) > ARCH_FADE_AVATAR_CELLS + hold) return false;
-  for (const b of boxes) {
-    // In front = the box's middle lies on the camera's side of the avatar.
-    const cx = (b.minX + b.maxX) / 2 - at.x;
-    const cz = (b.minZ + b.maxZ) / 2 - at.z;
-    if (cx * g.x + cz * g.z <= 0) continue;
-    const dx = Math.max(b.minX - at.x, 0, at.x - b.maxX);
-    const dz = Math.max(b.minZ - at.z, 0, at.z - b.maxZ);
-    if (Math.hypot(dx, dz) <= ARCH_FADE_CELLS + hold) return true;
+// Baked houses use non-indexed triangles in town coordinates. Reject empty roof
+// corners and gaps between posts before making even one house transparent.
+const ray = new THREE.Ray();
+const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), hit = new THREE.Vector3();
+function hitsHouse(house: FadeBlock, at: { x: number; z: number }, g: { x: number; z: number }, offset = 0): boolean {
+  const range = house.range;
+  if (!range) return true;
+  const pos = house.mesh.geometry.getAttribute('position');
+  ray.direction.set(g.x, Math.tan(ISO_PITCH), g.z).normalize();
+  for (const y of [OCCLUDE_AVATAR_Y, FADE_HEAD_Y]) {
+    ray.origin.set(at.x + offset * g.z, y, at.z - offset * g.x);
+    for (let i = range.start; i < range.start + range.count; i += 3) {
+      a.fromBufferAttribute(pos, i);
+      b.fromBufferAttribute(pos, i + 1);
+      c.fromBufferAttribute(pos, i + 2);
+      if (ray.intersectTriangle(a, b, c, false, hit)) return true;
+    }
   }
   return false;
 }
-
-/** The arch arrival in cells (world units), the spot archFade measures from. */
-const arrivalCells = (): { x: number; z: number } => {
-  const a = squareArrival();
-  return { x: a.x / BUILD_CELL, z: a.y / BUILD_CELL };
-};
 
 export interface FadeBlock {
   id: string;
   mesh: THREE.Mesh;
   material: THREE.Material;
   boxes: Box3u[];
+  range?: { start: number; count: number };
   /** Opacity now and whether the block is asked to be see-through. */
   v: number;
   hiding: boolean;
@@ -115,17 +89,38 @@ export function followTownBlock(f: BlockFollower): () => void {
   return () => void followers.delete(f);
 }
 
-/** One step of every block's fade. */
+// Static geometry: rescan only when the player moves or the camera turns.
+// The opacity still eases every frame, even when the view is stationary.
+const scans = new WeakMap<readonly FadeBlock[], { x: number; z: number; gx: number; gz: number }>();
+
 export function stepTownFade(blocks: readonly FadeBlock[], g: { x: number; z: number }, dt: number): void {
   const still = reducedMotion();
-  const arrival = arrivalCells();
-  const spot = guideTarget();
+  const last = scans.get(blocks);
+  // Even a tiny final step or turn can cross a triangle edge.
+  const scan = !avatar || !last || avatar.x !== last.x || avatar.z !== last.z || g.x !== last.gx || g.z !== last.gz;
+  if (!avatar) scans.delete(blocks);
+  else if (scan) scans.set(blocks, { x: avatar.x, z: avatar.z, gx: g.x, gz: g.z });
   for (const b of blocks) {
-    b.hiding = blockHides(b.hiding, b.boxes, avatar, g) || archFade(b.hiding, b.boxes, avatar, arrival, g) || guideHides(b.hiding, b.boxes, avatar, spot, g);
+    if (scan) {
+      // Keep the hold margin at the actual wall edge as well as on the box.
+      b.hiding = avatar !== null && blockHides(b.hiding, b.boxes, avatar, g) &&
+        (hitsHouse(b, avatar, g) || (b.hiding &&
+          (hitsHouse(b, avatar, g, FADE_HOLD_GROW) || hitsHouse(b, avatar, g, -FADE_HOLD_GROW))));
+    }
     const goal = b.hiding ? FADE_OPACITY : 1;
     if (b.v !== goal) {
       b.v = still ? goal : easeRoof(b.v, goal, dt);
+      const wasTransparent = b.material.transparent;
       applyRoofFade(b.mesh, b.material, b.v);
+      // One draw for a solid street. Split its ranges only while a house fades.
+      const materials = b.mesh.material;
+      if (Array.isArray(materials) && wasTransparent !== b.material.transparent) {
+        const geo = b.mesh.geometry;
+        geo.clearGroups();
+        if (materials.some((m) => m.transparent)) {
+          for (const h of blocks) if (h.mesh === b.mesh && h.range) geo.addGroup(h.range.start, h.range.count, materials.indexOf(h.material));
+        } else geo.addGroup(0, geo.getAttribute('position').count, 0);
+      }
       if (b.glow) {
         // Over a half = its glass is left out (houseGlowMaterial).
         (b.glow.gone.array as Float32Array).fill(1.001 - b.v, b.glow.start, b.glow.start + b.glow.count);

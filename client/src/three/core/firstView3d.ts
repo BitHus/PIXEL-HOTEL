@@ -4,10 +4,10 @@
 // for a moment (RUN 3D-1 #11). LF4 / LF14 / LF17: every arrival but the square's fills the free area with the room and what matters
 // (core/arrivalFrame.ts), never the doormat with the outside strip under it. No rules here.
 import * as THREE from 'three';
-import { arrivalDoorMat, doorZoneRect, getFurnitureType, HOTEL_LOBBY_ID, isCarnivalRoomId, isSquareRoomId, isSouthBeachRoomId, isParkRoom, kitchenZone, stationKindOf, type Point, type Room } from '@pixel-hotel/shared';
+import { arrivalDoorMat, doorZoneRect, getFurnitureType, HOTEL_LOBBY_ID, isCarnivalRoomId, isCastleRoomId, isSquareRoomId, isSouthBeachRoomId, isParkRoom, kitchenZone, stationKindOf, type Point, type Room } from '@pixel-hotel/shared';
 import { type HearthAt, nearHearth } from '../room/hearthSide.ts';
 import { U } from '../kit.ts';
-import { ARRIVAL_MAX_ZOOM, CARNIVAL_ARRIVAL_YAW, BEACH_ARRIVAL_YAW, frameBeach, arrivalFree, arrivalKeepsZoom, arrivalPoints, frameArrival, frameSquareSelf, frameTavernDoor, SQUARE_DOOR_FEET_MAX, frameWoods, outOfTavern, sideRoadAhead, squareArrivalYaw, squareHomeYaw, squarePhoneFree, squareZoomSpan } from '../outdoors/arrivalView.ts';
+import { ARRIVAL_MAX_ZOOM, CARNIVAL_ARRIVAL_YAW, BEACH_ARRIVAL_YAW, frameBeach, sideKeep, arrivalFree, arrivalKeepsZoom, arrivalPoints, frameArrival, frameSquareSelf, frameTavernDoor, SQUARE_DOOR_FEET_MAX, frameWoods, outOfTavern, sideRoadAhead, squareArrivalYaw, squareHomeYaw, squarePhoneFree, squareZoomSpan } from '../outdoors/arrivalView.ts';
 import { arrivalShift, arrivalZoom, LOW_THIRD_WEIGHT, type Pt, screenBox } from './arrivalFrame.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
@@ -199,6 +199,15 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
     });
     return [...pts, ...avatarPoints()];
   };
+  // On narrow screens the room or distant landmarks can pull the doll against
+  // either edge. Keep its centre in the middle third without changing the yaw.
+  const keepPlayer = (shift: { dx: number; dy: number }): void => {
+    if (isPhoneSize() && innerHeight > innerWidth) {
+      const p = rig.toScreen(new THREE.Vector3(me.pos.x / U, 1, me.pos.y / U));
+      shift.dx += sideKeep(p.x + shift.dx, { x: 0, w: innerWidth }, innerWidth / 3);
+    }
+    if (Math.abs(shift.dx) > 0.5 || Math.abs(shift.dy) > 0.5) rig.pan(shift.dx, shift.dy, true);
+  };
   const frameRoom = (): void => {
     if (view.room.kind === 'shop') return tavernFrame();
     rig.frame(roomPoints(), freeArea(innerWidth, innerHeight));
@@ -238,6 +247,7 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
     // The floor should also cover the band beside the corner stack, down to the hotbar (phone).
     const fill = { ...free, h: Math.max(free.h, innerHeight - free.y - FREE_BOTTOM) };
     const s = arrivalShift(free, outline(), project(interest), a, fill, wallHOf(view.room.kind) > 0 ? LOW_THIRD_WEIGHT : 0);
+    if (isCastleRoomId(view.room.id)) return keepPlayer(s);
     if (Math.abs(s.dx) > 0.5 || Math.abs(s.dy) > 0.5) rig.pan(s.dx, s.dy, true);
   };
   /** T19-2: the kitchen side of the first view: the stove (the cook step), ground and 1.2 up with WORK_PAD round it. */
@@ -330,7 +340,7 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
     // the bar line cannot be in anyway, the picture is the player, with room round it, and the nearest piece to use.
     if (rig.frame(need, keepIn, cap) < TAVERN_FIT_ZOOM_MIN) {
       rig.frame([...avatarPoints(CORNER_PAD), ...nearestPiece()], aboveOrders(keepIn, innerWidth), TAVERN_CORNER_ZOOM);
-      return;
+      return keepPlayer({ dx: 0, dy: 0 });
     }
     const wh = wallHOf(view.room.kind);
     const sets = [need];
@@ -345,7 +355,7 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
     const body = screenBox(project(av));
     if (!room || !must || !body) return;
     const s = tavernShift(keepIn, room, must, roomyBody(body, innerWidth));
-    if (Math.abs(s.dx) > 0.5 || Math.abs(s.dy) > 0.5) rig.pan(s.dx, s.dy, true);
+    keepPlayer(s);
   };
   /** DB-5: in the Grand Hotel lobby, arriving by the front door, the mat's corners (ground) stay on screen with the avatar (it was cut off). */
   const lobbyMat = (room: Room): THREE.Vector3[] => {
@@ -449,7 +459,15 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
       if (beach) frameBeach(rig, me.pos, freeArea(innerWidth, innerHeight));
       else if (isParkRoom(room)) frameWoods(rig, me.pos, freeArea(innerWidth, innerHeight));
       else if (squareFrame(room, face && portrait)) return;
-      else if (arrive && arrivalKeepsZoom(room)) frameArrival(rig, room, me.pos, arrivalFree(room, innerWidth, innerHeight));
+      else if (fair && isPhoneSize() && innerHeight > innerWidth) {
+        // The far tent can be a whole screen away at a player-chosen yaw.
+        // Show the first stalls and use the space above the hotbar for the entrance.
+        const ahead = new THREE.Vector3(me.pos.x / U + 8, 1, me.pos.y / U);
+        const free = freeArea(innerWidth, innerHeight);
+        free.h = Math.max(free.h, innerHeight - free.y - FREE_BOTTOM);
+        rig.frame([...avatarPoints(), ahead], free, 0.6);
+        keepPlayer({ dx: 0, dy: 0 });
+      } else if (arrive && arrivalKeepsZoom(room)) frameArrival(rig, room, me.pos, arrivalFree(room, innerWidth, innerHeight));
       // T15B-5: back in the tavern (from the square) the barrel, taps and stove come on screen with the avatar at the door.
       // 18E-4 (tester 18 Dec E): an own hotel room (not the lobby) frames its floor and walls too, not only the avatar (an empty suite
       // showed planks and one wall strip); its phone floor is SUITE_PHONE_ZOOM.

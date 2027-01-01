@@ -2,11 +2,12 @@
 // boxes and chimneys, the block fade rule (a block is see-through only while one of its houses hides the avatar), the backdrop's haze.
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
+import { setGuideTarget } from '../core/worldMarkStore.ts';
 import { BUILD_CELL, isCanalWater, isPaletteName, SQUARE_FOLK_MAX, SQUARE_H, SQUARE_W, squareArrival, STALLS, STALL_W, stallYard, TOWN, townFacades, waterRuns } from '@pixel-hotel/shared';
 import { awning, AWNING_CLOTHS, AWNING_EDGE, AWNING_FRONT, AWNING_SHAPES, awningProfile } from './stallAwning3d.ts';
 import { buildStall, STALL_MODELS } from './stallModels3d.ts';
 import { canalHole, wheelPose, WATER_Y } from './townCanal3d.ts';
-import { ARCH_FADE_AVATAR_CELLS, archFade, blockHides, FADE_OPACITY, followTownBlock, GUIDE_FADE_CELLS, guideHides, setTownAvatar, stepTownFade, townBlocks, type FadeBlock } from './townFade3d.ts';
+import { blockHides, FADE_OPACITY, followTownBlock, setTownAvatar, stepTownFade, townBlocks, type FadeBlock } from './townFade3d.ts';
 import { townGroundGeometry } from './townGround3d.ts';
 import { PAT } from '../nature/paint3d.ts';
 import { chimneyTop, facadeBox, houseBounds, houseFacade } from './townHouses3d.ts';
@@ -173,36 +174,72 @@ describe('TM7 the foreground fade', () => {
     expect(blockHides(false, boxes, behind, { x: -SE.x, z: -SE.z })).toBe(false);
   });
 
-  it('a house in front of the door the guide points at is see-through, while you are near enough to see that door', () => {
-    const guard = TOWN.buildings.find((b) => b.name === 'Guard house')!;
-    const boxes = [houseBounds(guard)];
-    const door = { x: guard.col - 0.8, z: guard.row - 0.8 };
-    const near = { x: door.x - 6, z: door.z };
-    expect(blockHides(false, boxes, near, SE)).toBe(false); // you yourself are in plain view
-    expect(guideHides(false, boxes, near, door, SE)).toBe(true);
-    expect(guideHides(false, boxes, near, door, { x: -SE.x, z: -SE.z })).toBe(false); // seen from the door's own side
-    expect(guideHides(false, boxes, { x: door.x - GUIDE_FADE_CELLS - 3, z: door.z }, door, SE)).toBe(false);
-    expect(guideHides(false, boxes, near, null, SE)).toBe(false);
-  });
-
-  it('SQ2 ARCH ROOFS: at the arch arrival (looking north) the house blocks in front of you by the arch fade; behind you, far, or once you walked on they do not', () => {
+  it('neither a guide behind a house nor arrival at the arch fades a clear sightline', () => {
     const a = squareArrival();
     const at = { x: a.x / BUILD_CELL, z: a.y / BUILD_CELL };
-    const NORTH = { x: 0, z: 1 }; // the camera stands south of the avatar (yaw 0)
-    const byBlock = townBlocks(TOWN.buildings);
-    const fading = [...byBlock.entries()].filter(([, idx]) => archFade(false, idx.map((i) => houseBounds(TOWN.buildings[i]!)), at, at, NORTH)).map(([id]) => id);
-    // The foreground roofs by the arch: at least two blocks, at most three, each with a house south of the arrival line.
-    expect(fading.length).toBeGreaterThanOrEqual(2);
-    expect(fading.length).toBeLessThanOrEqual(3);
-    for (const id of fading) expect(byBlock.get(id)!.some((i) => TOWN.buildings[i]!.row + TOWN.buildings[i]!.d > at.z)).toBe(true);
-    // Walked up Gate street: nothing fades for the arch any more.
-    const up = { x: at.x, z: at.z - ARCH_FADE_AVATAR_CELLS - 1 };
-    for (const [, idx] of byBlock) expect(archFade(false, idx.map((i) => houseBounds(TOWN.buildings[i]!)), up, at, NORTH)).toBe(false);
-    // Nobody on the square: nothing.
-    for (const [, idx] of byBlock) expect(archFade(false, idx.map((i) => houseBounds(TOWN.buildings[i]!)), null, at, NORTH)).toBe(false);
-    // The camera turned half round (looking south): the arch houses are behind you, the plaza blocks are not near: nothing fades for the arch.
-    const back = [...byBlock.values()].filter((idx) => archFade(false, idx.map((i) => houseBounds(TOWN.buildings[i]!)), at, at, { x: 0, z: -1 }));
-    expect(back.length).toBeLessThan(fading.length);
+    const material = new THREE.MeshStandardMaterial();
+    const box = { minX: at.x + 2, maxX: at.x + 4, minZ: at.z + 1, maxZ: at.z + 3, minY: 0, maxY: 5 };
+    const house = { id: 'side', mesh: new THREE.Mesh(new THREE.BufferGeometry(), material), material, boxes: [box], v: 1, hiding: false };
+    setTownAvatar(at);
+    setGuideTarget({ x: at.x + 3, y: 0, z: at.z });
+    try {
+      stepTownFade([house], { x: 0, z: 1 }, 1);
+      expect(house.v).toBe(1);
+    } finally {
+      setTownAvatar(null);
+      setGuideTarget(null);
+    }
+  });
+
+  it('detects even a tiny step or turn behind a wall and holds the fade at its edge', () => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 2, 1, 0, 2, 0, 5, 2], 3));
+    const material = new THREE.MeshStandardMaterial();
+    const boxes = [{ minX: 0, maxX: 1, minY: 0, maxY: 5, minZ: 2, maxZ: 3 }];
+    const houses = [{ id: 'wall', material, mesh: new THREE.Mesh(geo, material), boxes,
+      range: { start: 0, count: 3 }, v: 1, hiding: false }];
+    function opacity(x: number, angle = 0): number {
+      setTownAvatar({ x, z: 0 });
+      stepTownFade(houses, { x: Math.sin(angle), z: Math.cos(angle) }, 1);
+      return material.opacity;
+    }
+    try {
+      expect(opacity(-0.01)).toBe(1);
+      expect(opacity(0.01)).toBe(FADE_OPACITY);
+      expect(opacity(-0.06)).toBe(FADE_OPACITY);
+      expect(opacity(-0.2)).toBe(1);
+      expect(opacity(-0.01)).toBe(1);
+      expect(opacity(-0.01, 0.008)).toBe(FADE_OPACITY);
+    } finally {
+      setTownAvatar(null);
+    }
+  });
+
+  it('only fades the actual obstruction within one baked block and rejoins it on turning away', () => {
+    const geo = new THREE.BufferGeometry();
+    // Both bounds cross the ray. Only the first wall has triangles there.
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([
+      -1, 0, 2, 1, 0, 2, 0, 5, 2,
+      0.4, 0, 2, 1, 0, 2, 0.7, 5, 2,
+    ], 3));
+    geo.addGroup(0, 6, 0);
+    const materials = [new THREE.MeshStandardMaterial(), new THREE.MeshStandardMaterial()];
+    const mesh = new THREE.Mesh(geo, materials);
+    const boxes = [{ minX: -1, maxX: 1, minY: 0, maxY: 5, minZ: 2, maxZ: 3 }];
+    const houses = materials.map((material, i) => ({
+      id: 'east_n', material, mesh, boxes, range: { start: 3 * i, count: 3 }, v: 1, hiding: false,
+    }));
+    setTownAvatar({ x: 0, z: 0 });
+    try {
+      stepTownFade(houses, { x: 0, z: 1 }, 1);
+      expect(materials.map((m) => m.opacity)).toEqual([FADE_OPACITY, 1]);
+      expect(geo.groups.map((g) => g.materialIndex)).toEqual([0, 1]);
+      stepTownFade(houses, { x: 0, z: -1 }, 1);
+      expect(geo.groups).toEqual([{ start: 0, count: 6, materialIndex: 0 }]);
+      expect(materials.every((m) => !m.transparent)).toBe(true);
+    } finally {
+      setTownAvatar(null);
+    }
   });
 
   it('the fade eases a hiding block down to FADE_OPACITY and back to solid, and never touches the others', () => {

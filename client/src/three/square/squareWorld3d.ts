@@ -256,30 +256,39 @@ export function buildSquareWorld(room: Room): World {
   for (const m of buildTownBackdrop(w, h, TOWN.exits, snowy, ring !== null)) group.add(m);
   if (ring) for (const m of ring.meshes) group.add(m);
   group.add(wallMesh);
-  // TM7 REAL HOUSES (townHouses3d.ts): every BLOCK of houses is ONE baked mesh with its own material, culled on its own, and it fades
-  // when one of its houses hides the avatar (townFade3d.ts). Lit windows go to the town's one glow mesh.
+  // Keep the block mesh for culling and record each house's solid and glow ranges.
   // W1b: the big world's gate house is shorter; its look is made from its own (shorter) footprint.
   const looks = big ? buildings.map((b, i) => facadeLook(b, i)) : townFacades();
   const blocks: FadeBlock[] = [];
   const blockGlow: { block: FadeBlock; geo: THREE.BufferGeometry }[] = [];
   for (const [id, list] of townBlocks(buildings)) {
-    const bt = new THREE.Group();
-    for (const i of list) houseFacade(bt, buildings[i]!, looks[i]!, snowy);
-    const bb = bakeParts(bakeHide(bt, 'down'));
-    freeTemplate(bt);
-    const geo = joinBaked(bb.solid.map((x) => x.geo));
+    let start = 0;
+    const houses = list.map((i) => {
+      const bt = new THREE.Group();
+      houseFacade(bt, buildings[i]!, looks[i]!, snowy);
+      const { solid, glow } = bakeParts(bakeHide(bt, 'down'));
+      freeTemplate(bt);
+      const count = solid.reduce((sum, p) => sum + p.geo.getAttribute('position').count, 0);
+      const range = { start, count };
+      start += count;
+      const material = natureMaterial();
+      material.shadowSide = THREE.DoubleSide;
+      return { solid, glow, range, material, boxes: [houseBounds(buildings[i]!)] };
+    });
+    const geo = joinBaked(houses.flatMap((h) => h.solid.map((x) => x.geo)));
     if (!geo) continue;
     geo.computeBoundingSphere();
-    const material = natureMaterial(); // the block fade shows you; clone() would lose the paint
-    material.shadowSide = THREE.DoubleSide; // the roofs are plates: let them cast their shadow too
-    const mesh = new THREE.Mesh(geo, material);
+    geo.addGroup(0, start, 0);
+    const mesh = new THREE.Mesh(geo, houses.map((h) => h.material));
     mesh.name = `town-block-${id}`;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     group.add(mesh);
-    const block: FadeBlock = { id, mesh, material, boxes: list.map((i) => houseBounds(buildings[i]!)), v: 1, hiding: false };
-    blocks.push(block);
-    if (bb.glow) blockGlow.push({ block, geo: bb.glow });
+    for (const { material, boxes, range, glow } of houses) {
+      const block: FadeBlock = { id, mesh, material, boxes, range, v: 1, hiding: false };
+      blocks.push(block);
+      if (glow) blockGlow.push({ block, geo: glow });
+    }
   }
   // W1b: the Tappoort, the road out to the land bridge and what stands along it: ONE baked mesh, big world only.
   if (big) {
