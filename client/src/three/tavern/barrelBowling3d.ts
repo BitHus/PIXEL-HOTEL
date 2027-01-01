@@ -11,7 +11,7 @@ import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { boardFont } from './boardFont.ts';
 import { audio3d } from '../audio/audio3d.ts';
-import { againButton, mayRestart, reportMinigame } from '../carnival/minigameBus.ts';
+import { againButton, mayRestart, reportMinigame, restartOf } from '../carnival/minigameBus.ts';
 import {
   BALL_R, BALL_START, GOOD_POWER, LANE_L, LANE_W, MAX_AIM, PIN_COUNT, PIN_R, addRoll, bestLine, endLine, frameViews, isDone, laneLine, laneOf, newBowl, pathBend, pinSpots, position,
   recordBest, rollKind, simulateRoll, swipeToInput, totalOf, type BowlState, type LaneSet, type RollFrame, type RollInput, type Vec,
@@ -104,9 +104,9 @@ export function setupBarrelBowling3d(ui: HTMLElement, h: BarrelBowling3dHooks) {
     lying = [];
     firstAtSetup = all;
   };
-  /** A restart by the player. At a booth a paid game is never restarted for free: the next one takes a ticket (minigameBus mayRestart). */
-  const restart = (): void => {
-    if (mayRestart('bowling', true)) resetGame();
+  // Lane, score and keyboard shortcuts can only replay a free tavern game.
+  const replayFree = (): void => {
+    if (phase === 'over' && restartOf('bowling', true) === 'free') resetGame();
   };
   const resetGame = (): void => {
     againButton(again, 'bowling', 'New game', true);
@@ -407,7 +407,7 @@ export function setupBarrelBowling3d(ui: HTMLElement, h: BarrelBowling3dHooks) {
   };
   canvas.addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    if (phase === 'over') return restart();
+    if (phase === 'over') return replayFree();
     if (phase !== 'ready') return;
     kbShown = false;
     drag = { pts: [local(e)], id: e.pointerId };
@@ -435,9 +435,7 @@ export function setupBarrelBowling3d(ui: HTMLElement, h: BarrelBowling3dHooks) {
   };
   canvas.addEventListener('pointerup', (e) => end(e, false));
   canvas.addEventListener('pointercancel', (e) => end(e, true));
-  note.addEventListener('pointerdown', () => {
-    if (phase === 'over') restart();
-  });
+  note.addEventListener('pointerdown', replayFree);
 
   const onKey = (e: KeyboardEvent): void => {
     if (panels.open !== 'barrelbowling') return;
@@ -452,13 +450,20 @@ export function setupBarrelBowling3d(ui: HTMLElement, h: BarrelBowling3dHooks) {
       kbPower = Math.max(0.25, Math.min(1, kbPower + (e.key === 'ArrowUp' ? 0.05 : -0.05)));
       kbShown = true;
     } else if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
+      // A closing panel can still hold focus for a frame.
+      if (e.target instanceof HTMLButtonElement && shell.el.contains(e.target)) return;
       e.preventDefault();
       e.stopPropagation();
-      if (phase === 'over') restart();
+      if (phase === 'over') replayFree();
       else roll({ angle: kbAim, power: kbPower, curve: 0 });
     }
   };
-  again.addEventListener('click', () => restart());
+  again.addEventListener('click', () => {
+    if (mayRestart('bowling', true)) {
+      again.blur();
+      resetGame();
+    }
+  });
   window.addEventListener('keydown', onKey, true);
 
   panels.add(

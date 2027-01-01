@@ -243,6 +243,7 @@ export function setupMugTower3d(ui: HTMLElement, h: MugTower3dHooks) {
 
   const onKey = (e: KeyboardEvent): void => {
     if (panels.open !== 'mugtower' || e.repeat) return;
+    if (e.target instanceof HTMLButtonElement && shell.el.contains(e.target)) return;
     if (e.key === ' ' || e.key === 'Enter') {
       e.preventDefault();
       e.stopPropagation();
@@ -257,7 +258,10 @@ export function setupMugTower3d(ui: HTMLElement, h: MugTower3dHooks) {
   // The note line under the board is a 44 px tap area too (one thumb on a phone).
   note.addEventListener('pointerdown', tap);
   again.addEventListener('click', () => {
-    if (mayRestart('mug_tower', phase !== 'ready')) start(performance.now()); // at a booth: one ticket, one tower
+    if (mayRestart('mug_tower', phase !== 'ready')) {
+      again.blur(); // Return Space / Enter to the board after Start or Play again.
+      start(performance.now());
+    }
   });
   window.addEventListener('keydown', onKey, true);
 

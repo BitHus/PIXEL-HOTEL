@@ -15,6 +15,15 @@ import type { Panels } from '../../ui/panels.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { againButton, mayRestart, registerMinigame, reportMinigame } from './minigameBus.ts';
 
+/** Score sets the distance from the centre. Aim and power set the direction on screen. */
+export function dartMark(aim: { x: number; y: number }, power: number, score: number) {
+  const dx = aim.x;
+  const dy = DART_SWEET_POWER - aim.y * power;
+  const distance = Math.hypot(dx, dy);
+  const scale = distance ? (1 - score / 50) * 42 / distance : 0;
+  return { left: 50 + dx * scale, top: 50 + dy * scale };
+}
+
 export interface CarnivalDartsHooks {
   /** The device storage for the bests. Without it the bests last for the session. */
   storage?: SaveStorage;
@@ -87,12 +96,10 @@ export function setupCarnivalDarts3d(ui: HTMLElement, panels: Panels, h: Carniva
     const r = throwDartsAimed(aim, power, Math.random);
     thrown++;
     total += r.score;
-    // Where it sticks: nearer the heart for a better score (look only).
-    const off = (1 - r.score / 50) * 42;
-    const ang = Math.atan2(aim.x, Math.max(0.01, aim.y)) + (Math.random() - 0.5) * 0.6;
+    const hit = dartMark(aim, power, r.score);
     mark.hidden = r.score < DART_RING_MIN;
-    mark.style.left = `${50 + Math.sin(ang) * off}%`;
-    mark.style.top = `${50 - Math.cos(ang) * off}%`;
+    mark.style.left = `${hit.left}%`;
+    mark.style.top = `${hit.top}%`;
     audio3d.sfx(r.score >= 30 ? 'perfect' : 'place');
     throws.append(el('div', 'carn-throw', `Dart ${thrown}: ${r.text}`));
     if (thrown < CARNIVAL_DARTS_PER_ROUND) return;
