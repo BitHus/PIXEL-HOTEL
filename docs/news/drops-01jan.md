@@ -1,1 +1,0 @@
-- Drops land at your feet and nearby loot flies to you automatically, including wood, ore and harvests. Fish keep their catch moment.

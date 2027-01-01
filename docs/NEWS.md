@@ -1,3 +1,5 @@
+- Drops land at your feet and nearby loot flies to you automatically, including wood, ore and harvests. Fish keep their catch moment.
+- 1 Jan (local). Loose boards no longer lie on the tavern and cellar floors.
 - Your own room: build mode ends when you leave the room, a piece that does not fit stays in your hand, one line says how to change a piece, and messages and build buttons keep clear of open panels and the guide line.
 - 1 Jan (local). Fishing keeps your chosen zoom from cast to catch, even when you cast again.
 - De Sky Carp en de meerpalen zijn weg uit de hoogten. Het terrein en je bouwwerken blijven zoals ze waren.
