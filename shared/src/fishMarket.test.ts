@@ -4,6 +4,7 @@ import { rollCm } from './fishing.ts';
 import { FOOD_TYPES } from './materials.ts';
 import { seededRng } from './rng.ts';
 import { readSave } from './save.ts';
+import { bulkFishRows } from './fishMarket.ts';
 
 const T = 5_000;
 const fresh = (materials: Record<string, number> = {}, gems = 0): GameState => applyChange(createNewPlayer(undefined, 1_000), { reason: 'debug', gems, materials }, 1_100)!;
@@ -14,6 +15,23 @@ const land = (s: GameState, id: string, cm: number): GameState => {
 const gemsOf = (s: GameState): number => s.player.wallet.gems ?? 0;
 
 describe('the fishmonger', () => {
+  it('only adds the checked species and size to a bulk sale, never hearts or other goods', () => {
+    const s = fresh({ mudfin: 6, pond_loach: 2, lantern_carp: 2, old_king_barbel: 1, pearl: 3, bait_grub: 1 });
+    s.player.biggest = { mudfin: 13 };
+    s.player.fishSizes = { mudfin: { small: 0, large: 1, huge: 2 } };
+    const rows = bulkFishRows(keepHearted(fishRows(s.player), id => id === 'pond_loach'));
+    const normal = { id: 'mudfin', size: 'medium', qty: 2 };
+    expect(sellAllLines(rows)).toEqual([normal]);
+    const lines = sellAllLines(rows, r => r.id === 'pond_loach' || r.id === 'lantern_carp' || r.size === 'huge');
+    expect(lines).toHaveLength(3);
+    expect(lines).toEqual(expect.arrayContaining([normal, { id: 'mudfin', size: 'huge', qty: 2 }, { id: 'lantern_carp', size: 'medium', qty: 2 }]));
+    const sold = sellFish(s, lines, T, true)!;
+    expect(sold.state.ledger.at(-1)).toMatchObject({ reason: 'fish_sale', gemsDelta: fishSaleGems(lines), materials: { mudfin: -4, lantern_carp: -2 } });
+    expect(sold.state.player.materials).toMatchObject({ pond_loach: 2, old_king_barbel: 1, pearl: 3, bait_grub: 1 });
+    expect(fishStock(sold.state.player, 'mudfin')).toMatchObject({ medium: 1, large: 1, huge: 0 });
+    expect(sellFish(sold.state, lines, T, true)).toBeNull();
+    expect(sellAllLines(rows, () => true).some(l => l.id === 'pond_loach')).toBe(false);
+  });
   it('pays more for a bigger and for a rarer fish, and nothing for anything that is not a fish', () => {
     for (const f of FISH_TYPES) {
       const p = (['small', 'medium', 'large', 'huge'] as const).map((s) => fishPrice(f.id, s));
@@ -136,7 +154,7 @@ describe('the fishmonger', () => {
 });
 
 describe('hearts', () => {
-  it("'Sell all' leaves every fish with a heart, common ones too, and only asked for by name they go", () => {
+  it("'Sell all' leaves every fish with a heart, common ones too", () => {
     let s = applyChange(createNewPlayer(undefined, 1_000), { reason: 'debug', materials: { mudfin: 5, old_king_barbel: 1 } }, 1_100)!;
     s = { ...s, player: { ...s.player, fishSizes: { mudfin: { small: 2, large: 0, huge: 0 } } } };
     const rows = keepHearted(fishRows(s.player), (id) => id === 'mudfin');

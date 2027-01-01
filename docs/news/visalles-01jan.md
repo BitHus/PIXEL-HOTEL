@@ -1,0 +1,1 @@
+- The fish stall’s Sell all button shows the fish count and total gems. Favourites stay safe, and you can tick special catches to include them before confirming.

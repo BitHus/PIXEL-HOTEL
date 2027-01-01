@@ -200,8 +200,20 @@ export const fishSaleGems = (lines: readonly FishLine[]): number => lines.reduce
 /** The rows with the player's own hearts (Kept in the bag, a mark of this device): all of those are kept back, whatever their rank or size. */
 export const keepHearted = (rows: readonly FishRow[], hearted: (id: string) => boolean): FishRow[] => rows.map((r) => (hearted(r.id) ? { ...r, kept: r.qty, why: 'heart' } : r));
 
-/** 'Sell all': every fish that is not kept back. */
-export const sellAllLines = (rows: readonly FishRow[]): FishLine[] => rows.filter((r) => r.qty > r.kept).map((r) => ({ id: r.id, size: r.size, qty: r.qty - r.kept }));
+/** The bag stores size classes, not individual lengths. Set aside the entire display-size pile for review. */
+export const bulkFishRows = (rows: readonly FishRow[]): FishRow[] =>
+  rows.map(r => r.size === 'large' || r.size === 'huge' ? { ...r, kept: r.qty } : r);
+
+/** Only explicitly checked piles may include their reserve. A heart always wins. */
+export function sellAllLines(rows: readonly FishRow[], include?: (row: FishRow) => boolean): FishLine[] {
+  const lines: FishLine[] = [];
+  for (const r of rows) {
+    if (r.why === 'heart') continue;
+    const qty = include?.(r) ? r.qty : r.qty - r.kept;
+    if (qty > 0) lines.push({ id: r.id, size: r.size, qty });
+  }
+  return lines;
+}
 
 /** Sells fish for gems through the ledger. Null = nothing sold: a bad line, more than the bag holds, or a kept fish without `kept`. */
 export function sellFish(state: GameState, lines: readonly FishLine[], at: number, kept = false): { state: GameState; gems: number } | null {
