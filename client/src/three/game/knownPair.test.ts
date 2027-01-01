@@ -1,6 +1,6 @@
 import { pairKey } from '@pixel-hotel/shared';
 import { expect, it } from 'vitest';
-import { cardPair, knownPair } from './knownPair.ts';
+import { cardPair, knownPair, notMetLine } from './knownPair.ts';
 
 const result = 'gilded_chair_seed';
 const first = pairKey('pumpkin_seed', 'lantern_block_seed');
@@ -35,4 +35,9 @@ it('offers the named Dirt and Stone experiment from either parent without reveal
   }
   expect(cardPair('mossy_stone_seed', [], both)).toBeNull();
   expect(cardPair(result, [first], ready)).toEqual(knownPair(result, [first], ready));
+});
+
+it('writes the seed tip in plain English', () => {
+  expect(notMetLine('Turnip seeds', ['Carrot seeds', 'Dirt seed', 'Wheat seeds'])).toBe(' have not met Carrot seeds or Dirt seed yet. Tap a young plant with it.');
+  expect(notMetLine('Dirt seed', ['Carrot seeds'])).toMatch(/^ has not met Carrot seeds/);
 });

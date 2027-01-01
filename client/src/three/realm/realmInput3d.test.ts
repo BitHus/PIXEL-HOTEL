@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { Group, OrthographicCamera, Vector3 } from 'three';
 import { createWildFinds3d, type WildFindsHooks } from './wildFinds3d.ts';
-import { baseCell, breakable, getCell, kindIndex, newGrid, PRECIOUS_HOLD_MS, R_AIR, R_WATER, REALM_MAX, realmPlaceProblem, setCell, type Plant, type RealmCell } from '@pixel-hotel/shared';
+import { baseCell, breakable, getCell, kindIndex, newGrid, PRECIOUS_HOLD_MS, R_AIR, R_BEDROCK, R_WATER, REALM_MAX, realmPlaceProblem, setCell, type Plant, type RealmCell } from '@pixel-hotel/shared';
 import { AIM_LIFT_PX, AIM_MS, aimPoint, createRealmInput3d, PICK_REST_S, pressTreeOrNear, REPEAT_MS, type RealmInputHooks } from './realmInput3d.ts';
 
 const showTag = vi.hoisted(() => vi.fn());
@@ -66,6 +66,7 @@ function controls(planted: { kind: 'planted' } | null = null, pond?: { fishing: 
   };
   const look = { camera, toScreen: () => ({ x: 180, y: 200 }), toCamera: () => new Vector3(0, 1, 0), pan: vi.fn(), panEnd: vi.fn() };
   const actions: string[] = [];
+  const plantCells: RealmCell[] = [];
   const plants: Record<string, Plant> = {};
   let time = 0;
   const input = createRealmInput3d({
@@ -75,10 +76,10 @@ function controls(planted: { kind: 'planted' } | null = null, pond?: { fishing: 
     stick: () => ({ x: 0, y: 0, m: 0 }), camera: look,
     busy: () => false, hopPaused: () => false, moved() {}, stopped() {}, label, toast, rod: () => rod, walkArrive: vi.fn(), ...(pond ? { pond } : {}),
     ...(sweep ? { sweepHit: async () => { actions.push('punch'); return null; } } : {}),
-    act: async (kind: string) => { actions.push(kind); return kind === 'plant' ? planted : null; },
+    act: async (kind: string, cell: RealmCell) => { if (kind === 'plant') plantCells.push(cell); actions.push(kind); return kind === 'plant' ? planted : null; },
   } as unknown as RealmInputHooks);
   const tick = (ms: number) => { time += ms / 1000; input.frame(ms / 1000); };
-  return { label, input, actions, tick, plants, grid, camera: look };
+  return { label, input, actions, plantCells, tick, plants, grid, walker, camera: look };
 }
 
 it.each(['action', 'press', 'sweep'] as const)('738 waits for a full hold on Hearthstar via %s', method => {
@@ -654,4 +655,72 @@ it.each([3, 2, 1])('the Fish button finds top water in row %i from a bank with t
   setCell(grid, 5, row, 4, R_WATER);
   input.action(true);
   expect(tap).toHaveBeenCalledWith(expect.objectContaining({ water: { x: 5, z: 4 } }));
+});
+
+it('FARM 1 JAN: the fist harvests a ripe crop a few steps off before it digs the land ground, never before a built block', () => {
+  // natural: the seed's own cell kind under the front, so a punch there would dig a pit
+  const farm = controls();
+  setCell(farm.grid, 5, 3, 4, baseCell(farm.grid.gen, farm.grid.seed, 5, 3, 4));
+  setCell(farm.grid, 4, 3, 6, kindIndex(farm.grid, 'dirt'));
+  farm.plants['4,3,6'] = { seed: 'turnip_seed', plantedAt: 1, readyAt: 4 };
+  farm.input.action(true);
+  expect(farm.actions).toEqual(['pick']);
+  const built = controls();
+  setCell(built.grid, 5, 3, 4, kindIndex(built.grid, 'planks'));
+  setCell(built.grid, 4, 3, 6, kindIndex(built.grid, 'dirt'));
+  built.plants['4,3,6'] = { seed: 'turnip_seed', plantedAt: 1, readyAt: 4 };
+  built.input.action(true);
+  expect(built.actions).toEqual(['punch']);
+});
+
+it('1373: Plant keeps the young seed in front selected even with free neighbours', () => {
+  const target = vi.fn();
+  const { input, plants, grid, tick } = controls(null, undefined, false, false, target);
+  for (const [x, z] of [[4, 4], [5, 4], [5, 5]] as const) setCell(grid, x, 3, z, kindIndex(grid, 'dirt'));
+  plants['5,3,4'] = { seed: 'dirt_seed', plantedAt: 1, readyAt: 9 };
+  input.select('dirt_seed');
+  tick(16);
+  expect(showTag).toHaveBeenLastCalledWith('Same seed. Tap to inspect', 180, 200);
+  // a different seed still aims at the young plant: that is the splice
+  input.select('hearthstar_seed');
+  tick(16);
+  expect(showTag).toHaveBeenLastCalledWith('These seeds cannot mix', 180, 200);
+});
+
+it('1366: holding Plant sows one block seed even with another free top', () => {
+  const { input, plants, actions, tick } = controls({ kind: 'planted' });
+  input.select('dirt_seed');
+  input.action(true);
+  plants['5,3,4'] = { seed: 'dirt_seed', plantedAt: 1, readyAt: 9 };
+  tick(REPEAT_MS + 1);
+  tick(REPEAT_MS + 1);
+  input.action(false);
+  expect(actions).toEqual(['plant']);
+});
+
+it.each([1, 2])('1366: a ripe tree on the plate %i steps away cannot hide a reachable crop', distance => {
+  const { input, plants, actions, grid, walker } = controls();
+  walker.body.y = walker.feet.y = 2;
+  for (const x of [4, 5]) {
+    setCell(grid, x, 3, 4, R_AIR);
+    setCell(grid, x, 1, 4, baseCell(grid.gen, grid.seed, x, 1, 4));
+  }
+  setCell(grid, 4, 0, 4 + distance, R_BEDROCK);
+  plants[`4,0,${4 + distance}`] = { seed: 'dirt_seed', plantedAt: 1, readyAt: 4 };
+  setCell(grid, 4, 1, 7, kindIndex(grid, 'dirt'));
+  plants['4,1,7'] = { seed: 'turnip_seed', plantedAt: 1, readyAt: 4 };
+  input.action(true);
+  expect(actions).toEqual(['pick']);
+});
+
+it('1373: a second press stays on the sown block instead of choosing an unchecked neighbour', () => {
+  const { input, plants, grid, plantCells, tick } = controls();
+  for (const [x, z] of [[4, 4], [5, 4], [5, 5]] as const) setCell(grid, x, 3, z, kindIndex(grid, 'dirt'));
+  input.select('dirt_seed');
+  input.action(true);
+  input.action(false);
+  plants['5,3,4'] = { seed: 'dirt_seed', plantedAt: 1, readyAt: 9 };
+  tick(600);
+  input.action(true);
+  expect(plantCells).toMatchObject([{ x: 5, y: 3, z: 4 }, { x: 5, y: 3, z: 4 }]);
 });

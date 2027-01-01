@@ -31,7 +31,7 @@ import { bagIcon, createInventoryDrawer } from './inventoryDrawer3d.ts';
 import { furnitureMix } from './furnitureMix.ts';
 
 import { pairSlots } from './pairSlots.ts';
-import { cardPair } from './knownPair.ts';
+import { cardPair, notMetLine } from './knownPair.ts';
 import { whereIs } from './whereIs.ts';
 import { setHandPicture } from '../core/handButton3d.ts';
 import { HUD_ICON } from '../core/hudIcons.ts';
@@ -492,7 +492,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
         if (glowingSeeds(new Map([[id as never, tryKeys]]), glowed).length) {
           glowed = markGlowed(glowed, tryKeys);
           const mates = couldTryPartners(id as never, tryKeys).map(s => getMaterialType(s).name);
-          toast([{ name, rank: rankOf(id) }, ` has not met ${mates.slice(0, 2).join(' or ')} yet. Tap a young plant with it.`]);
+          toast([{ name, rank: rankOf(id) }, notMetLine(name, mates)]);
         }
         select(index);
         return paintBar();

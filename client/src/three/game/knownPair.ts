@@ -24,3 +24,7 @@ export function cardPair(id: string, found: readonly string[], stock: Readonly<R
   const a = 'dirt_seed', b = 'stone_seed';
   return { a, b, missing: [a, b].filter(seed => (stock[seed] ?? 0) < 1), experiment: true };
 }
+
+/** The tip under a seed taken in the hand: "Turnip seeds have not met ...", "Dirt seed has not met ...". */
+export const notMetLine = (name: string, mates: readonly string[]): string =>
+  ` ${/seeds$/i.test(name) ? 'have' : 'has'} not met ${mates.slice(0, 2).join(' or ')} yet. Tap a young plant with it.`;
