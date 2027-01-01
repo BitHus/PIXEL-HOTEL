@@ -4,6 +4,7 @@
 // until the thumb is up and quiet (pressGuard.ts); every other toast waits until the card is gone (toastHold.ts). A tap beside the card
 // ends it and goes to the game. Rare and up: glow, sparks and a longer stay. One shared group, reused for every catch.
 
+import { actionKey } from '../../ui/dom.ts';
 import { calmControls } from '../core/calmControls.ts';
 import { reducedMotion } from '../kit.ts';
 import { freeHeldCopies, showHeld } from '../core/avatarXray3d.ts';
@@ -219,6 +220,11 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
     life = Math.min(life, age + 250);
   };
   const onKey = (e: KeyboardEvent): void => {
+    if (card && life > 0) {
+      const key = e.key.toLowerCase();
+      const button = key === 'r' || key === 'h' ? card.querySelector<HTMLButtonElement>(key === 'r' ? '.catch-again' : '.catch-tavern') : null;
+      if (button && actionKey(e, key, button)) button.click();
+    }
     if (life > 0 && age > 0 && e.key === 'Escape') life = Math.min(life, age + 250);
   };
   window.addEventListener('pointerdown', onTap, { capture: true, passive: true });
@@ -235,6 +241,7 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
     b.type = 'button';
     b.className = `btn ${cls} toast-wait`;
     b.textContent = words;
+    b.title = words + (b.classList.contains('catch-again') ? ' [R]' : ' [H]');
     b.setAttribute('aria-disabled', 'true');
     let pressOk = false;
     const awake = (): boolean => !asleep.some((x) => x.b === b);

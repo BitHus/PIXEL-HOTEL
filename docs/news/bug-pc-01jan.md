@@ -1,0 +1,1 @@
+- 1 Jan (local). Use arrows and Enter on the world map and hotel list. Press O to open or close the tavern, B to ring the bell. Hover over action buttons for more shortcuts.

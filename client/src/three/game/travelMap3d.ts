@@ -5,7 +5,7 @@
 // go(place), the same entry as before (places3d.ts). The park (pond, lawn and wood in one) is the spot 'Park'.
 // South Beach and the carnival are reached through the town, so their card leads to the square. Under it every place as a row and
 // the Grand Hotel's Rooms list (My room, the residents' example rooms, Search). Pins come from travelPins().
-import { el } from '../../ui/dom.ts';
+import { stepChoice, el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Place, PlaceCard } from '../../ui/travelPanel.ts';
 import './travelMap3d.css';
@@ -220,6 +220,13 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
     if (p.place) opts.go(p.place);
   };
 
+  let selectPin: (id: string) => void;
+  window.addEventListener('keydown', (e) => {
+    if (shell.el.hidden) return;
+    const pin = stepChoice(e, shell.el, '.tm-pin');
+    if (pin?.dataset.pin) selectPin(pin.dataset.pin);
+  }, true);
+
   function mapTab(): HTMLElement[] {
     const grand = opts.grand ? { status: opts.grand.status(), here: opts.grand.here() } : null;
     const square = opts.square ? { status: opts.square.status(), here: opts.square.here() } : null;
@@ -308,13 +315,18 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
       if (p) travelTo(p);
     });
 
-    const tapPin = (p: Pin): void => {
-      // A second tap on the picked place travels; the first one only picks (nothing travels by accident).
-      if (sel === p.id && canGo(p)) return travelTo(p);
-      sel = p.id;
+    selectPin = (id) => {
+      const pin = pins.find(p => p.id === id);
+      if (!pin) return;
+      sel = pin.id;
       asked = null;
       showPick();
       place();
+    };
+    const tapPin = (p: Pin): void => {
+      // A second tap on the picked place travels; the first one only picks (nothing travels by accident).
+      if (sel === p.id && canGo(p)) return travelTo(p);
+      selectPin(p.id);
     };
     const pics = pins.map((p) => mapArtImg(PIC[p.id], 1, 'tm-pic', p.locked !== null));
     const pinEls = pins.map((p, i) => {

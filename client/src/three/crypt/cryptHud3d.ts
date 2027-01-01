@@ -4,7 +4,7 @@ import './crypt3d.css';
 import { cacheLabel, readingMs, runeLabel, type DungeonRun } from '@pixel-hotel/shared';
 import { moodHudWord } from './cryptDepthText.ts';
 import { cryptLootLines, stairHint } from './cryptLoot.ts';
-import { el } from '../../ui/dom.ts';
+import { actionKey, el } from '../../ui/dom.ts';
 import { pixelIcon } from '../../ui/pixelIcons.ts';
 import { createRunBar } from '../../ui/runBar.ts';
 import { dockRunButtons, edgeArrow, lootClear, oneRunMoney, runBarKey } from '../core/runCorner3d.ts';
@@ -129,6 +129,8 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
   };
   wing.root.hidden = true;
   wing.retreat.textContent = 'Leave wing';
+  wing.select.title = 'Choose wing or change target [G]';
+  wing.retreat.title = 'Leave wing [L]';
   wing.root.append(wing.line, wing.select, wing.retreat);
   top.append(floor, twistChip, tripLine, lootLine, hpRow, bossBox, wisps, wing.root);
   top.hidden = true;
@@ -141,6 +143,14 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
   const bar = createRunBar(ui, h.potion, h.eat, () => {}, h.abandon, h.stuck);
   // The way out stands top right; Potion and Food are slots of the bar (core/runCorner3d.ts).
   const corner = dockRunButtons(ui, bar.el, 'crypt');
+  const abandon = corner.querySelector<HTMLButtonElement>('.run-abandon');
+  if (abandon) abandon.title += ' [X]';
+  window.addEventListener('keydown', (e) => {
+    if (top.hidden || veilEl.classList.contains('on')) return;
+    if (abandon && actionKey(e, 'x', abandon)) abandon.click();
+    if (actionKey(e, 'g', wing.select)) wing.select.click();
+    if (actionKey(e, 'l', wing.retreat)) wing.retreat.click();
+  });
   const money = oneRunMoney(bar.el);
   const clearLoot = lootClear(corner);
   let barKey = '';

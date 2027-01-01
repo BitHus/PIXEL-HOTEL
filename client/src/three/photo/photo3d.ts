@@ -4,7 +4,7 @@
 // this device (IndexedDB, works without it). Nothing is uploaded. No rules here (shared/src/photoMode.ts).
 import type * as THREE from 'three';
 import { defaultTavernName, type GameAPI, PHOTO_PRESETS, photoCaption, photoFileName, type PhotoPreset } from '@pixel-hotel/shared';
-import { el } from '../../ui/dom.ts';
+import { actionKey, el } from '../../ui/dom.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { reducedMotion } from '../kit.ts';
@@ -90,6 +90,7 @@ export function setupPhoto3d(h: Photo3dHooks): Photo3d {
   snapsBtn.type = 'button';
   const shutter = el('button', 'btn photo-shutter');
   shutter.type = 'button';
+  shutter.title = 'Take the photo [P]';
   shutter.setAttribute('aria-label', 'Take the photo');
   shutter.append(el('span', 'photo-shutter-dot'));
   const capBtn = el('button', 'btn photo-side');
@@ -295,7 +296,9 @@ export function setupPhoto3d(h: Photo3dHooks): Photo3d {
   };
   closeBtn.addEventListener('click', close);
   window.addEventListener('keydown', (e) => {
-    if (!on || e.key !== 'Escape') return;
+    if (!on) return;
+    if (cardBack.hidden && pageBack.hidden && actionKey(e, 'p', shutter)) return shutter.click();
+    if (e.key !== 'Escape') return;
     e.stopImmediatePropagation();
     if (!cardBack.hidden) closeCard();
     else if (!pageBack.hidden) closePage();

@@ -13,7 +13,7 @@ import {
   SNOW_PILE_FROM_ARRIVAL, SNOWMAN_STAGES, squareArrival, squareGrid,
   type GameAPI, type PaletteName, type Point, type SnowArc, type SnowHit, type SnowmanStage, type SquareScene,
 } from '@pixel-hotel/shared';
-import { el } from '../../ui/dom.ts';
+import { actionKey, el } from '../../ui/dom.ts';
 import { secondFace } from '../core/handButton3d.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
@@ -119,7 +119,7 @@ export function createSnowPlay3d(h: SnowPlayHooks) {
   wrap.hidden = true;
   const btn = el('button', 'sn3d-throw');
   btn.type = 'button';
-  btn.title = 'Snowball: hold to throw further, let go to throw';
+  btn.title = 'Snowball [G]: hold to throw further, let go to throw';
   btn.setAttribute('aria-label', 'Snowball');
   secondFace(btn, 'snowball', 'Snow'); // the second button's place: the hand button beside it stays free for what you stand at
   wrap.append(btn);
@@ -162,9 +162,7 @@ export function createSnowPlay3d(h: SnowPlayHooks) {
   function release(): void {
     if (holdFrom === null) return;
     const held = performance.now() - holdFrom;
-    holdFrom = null;
-    btn.classList.remove('charging');
-    dots.visible = false;
+    cancelCharge();
     const now = Date.now();
     if (!on || !scene || flight || !snowCanThrow(times, now)) return;
     times = snowThrown(times, now);
@@ -174,10 +172,9 @@ export function createSnowPlay3d(h: SnowPlayHooks) {
     audio3d.sfx('cast', 1);
   }
 
-  btn.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (!on || !scene) return;
+  let source: number | 'key' | null = null;
+  function charge(input: number | 'key'): void {
+    if (!on || !scene || source !== null) return;
     if (!snowCanThrow(times, Date.now()) || flight) {
       if (!restSaid) {
         restSaid = true;
@@ -185,20 +182,40 @@ export function createSnowPlay3d(h: SnowPlayHooks) {
       }
       return;
     }
+    source = input;
     holdFrom = performance.now();
     btn.classList.add('charging');
-    btn.setPointerCapture?.(e.pointerId);
+  }
+  btn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.button !== 0) return;
+    charge(e.pointerId);
+    if (source === e.pointerId) btn.setPointerCapture?.(e.pointerId);
   });
   btn.addEventListener('pointerup', (e) => {
     e.preventDefault();
     e.stopPropagation();
-    release();
+    if (source === e.pointerId) release();
   });
-  btn.addEventListener('pointercancel', () => {
+  function cancelCharge(): void {
+    source = null;
     holdFrom = null;
     btn.classList.remove('charging');
     dots.visible = false;
+  }
+  btn.addEventListener('pointercancel', (e) => {
+    if (source === e.pointerId) cancelCharge();
   });
+  globalThis.addEventListener?.('keydown', (e) => {
+    if (on && actionKey(e, 'g', btn)) charge('key');
+  });
+  globalThis.addEventListener?.('keyup', (e) => {
+    if (source !== 'key' || e.key.toLowerCase() !== 'g') return;
+    if (actionKey(e, 'g', btn)) release();
+    else cancelCharge();
+  });
+  globalThis.addEventListener?.('blur', cancelCharge);
   btn.addEventListener('contextmenu', (e) => e.preventDefault());
 
   function startSplat(at: { x: number; y: number; h: number }): void {
@@ -343,7 +360,7 @@ export function createSnowPlay3d(h: SnowPlayHooks) {
       spot = null;
       stage = 0;
       hatOn = null;
-      holdFrom = null;
+      cancelCharge();
       flight = null;
       splat = null;
       ball.visible = false;

@@ -2,7 +2,7 @@
 // JUMP button (PC: Space): the shared hand button and second button (core/handButton3d.ts); the body class that hides the room-only HUD. The
 // stick is core/stick3d.ts (left thumb). Draw + input only.
 import './realm3d.css';
-import { el } from '../../ui/dom.ts';
+import { actionKey, el } from '../../ui/dom.ts';
 import { handFace, secondFace } from '../core/handButton3d.ts';
 
 export interface RealmHudHooks {
@@ -80,6 +80,7 @@ export function createRealmHud3d(ui: HTMLElement, h: RealmHudHooks): RealmHud3d 
   });
   addEventListener('keydown', (e) => {
     if (!on || e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
+    if (actionKey(e, 'r', turn)) return turn.click();
     if (e.code === 'KeyE' || e.code === 'KeyF') {
       e.preventDefault();
       keyDown = true;
@@ -120,7 +121,7 @@ export function createRealmHud3d(ui: HTMLElement, h: RealmHudHooks): RealmHud3d 
         if (roofFacing !== undefined) {
           const direction = ['North', 'East', 'South', 'West'][roofFacing]!;
           rise.textContent = direction;
-          turn.title = 'Turn roof clockwise. Rises ' + direction.toLowerCase() + '.';
+          turn.title = 'Turn roof clockwise [R]. Rises ' + direction.toLowerCase() + '.';
           turn.setAttribute('aria-label', turn.title);
         }
       }

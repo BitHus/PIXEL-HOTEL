@@ -3,7 +3,7 @@
 // Every number comes from the GameAPI (TavernView.night / nightCard / nightRestMs); the rules are shared/src/tavernNight.ts.
 import * as THREE from 'three';
 import { getMaterialType, NIGHT_QUIET_LINE, nightBestSold, nightGuest, nightPlate, regularLook, regularOf, type Guest, type NightCard, type NightPlate, type MaterialId, MIXED_ROUND_ENABLED, NIGHT_GOALS_ENABLED, NIGHT_LAST_ROUND_MS, NIGHT_MS, RUSH_REMATCH_ENABLED, RUSH_MS, RUSH_TARGET, canReplayRush, openingRush, replayRush, serveRushRound, type RushRound, type GameAPI, type NightFix } from '@pixel-hotel/shared';
-import { el } from '../../ui/dom.ts';
+import { actionKey, el } from '../../ui/dom.ts';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -353,6 +353,14 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
     }
   }
 
+  window.addEventListener('keydown', (e) => {
+    if (!atTill()) return;
+    const key = e.key.toLowerCase();
+    if (key !== 'g' && key !== 'r') return;
+    const button = document.querySelector<HTMLButtonElement>(key === 'g' ? '.night-mixed' : '.night-refill');
+    if (button && actionKey(e, key, button)) button.click();
+  });
+
   /** The bell row at the top of the bar's Menu panel (tavernPanels decorateMenu). */
   const decorateMenu = (panel: HTMLElement): void => {
     const list2 = panel.querySelector('.catalog-list');
@@ -383,6 +391,8 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
       const refill = el('button', 'btn night-refill');
       refill.type = 'button';
       refill.style.cssText = challenge.style.cssText;
+      challenge.title = 'Mixed round [G]';
+      refill.title = 'Refill [R]';
       row.append(b, el('span', 'catalog-sub night-bell-line'), challenge, refill);
       list2.parentElement.insertBefore(row, list2);
     }
