@@ -21,12 +21,14 @@ export const PLAYER_SIDE_SHARE = 0.12;
 
 /** The band above the hotbar where the order cards sit on a phone (px; ui/ordersStrip.css: a 48 px card and its gap). The player never stands behind it. */
 export const ORDER_BAND = 58;
+/** 1 JAN: the air between the player's feet and that band (px), now the door lies at the bottom of the tavern's first view. */
+const FEET_GAP = 14;
 export const orderBand = (width: number): number => (width <= PHONE_MAX_W ? ORDER_BAND : 0);
 
 /** The player's screen box with that room round it (and the order cards under it), for tavernShift's `avatar`. */
 export function roomyBody(b: ScreenBox, width: number): ScreenBox {
   const pad = width * PLAYER_SIDE_SHARE;
-  return { ...b, x0: b.x0 - pad, x1: b.x1 + pad, y1: b.y1 + orderBand(width) };
+  return { ...b, x0: b.x0 - pad, x1: b.x1 + pad, y1: b.y1 + (width <= PHONE_MAX_W ? ORDER_BAND + FEET_GAP : 0) };
 }
 
 /** A tavern frame's area without the order cards' band: for a picture that is mostly the player. */
@@ -57,12 +59,13 @@ export function keepArea(a: Rect): Rect {
  * The tavern zoom from nested fits: `fits[0]` = the fit of what must be seen (avatar and bar line), each next one the fit
  * with more added (the nearest table, the door and other tables, the back rooms, then the whole room). As large as possible with fits[0] on screen; a wider set is taken while its
  * fit is at least WHOLE_ROOM_SHARE of fits[0] (it costs little); never above `cap` and never below `floor`.
+ * `enough` (1 JAN): a zoom that is near enough anyway: a wider set that still fits at it always joins.
  */
-export function tavernZoom(fits: readonly number[], cap: number, floor: number): number {
+export function tavernZoom(fits: readonly number[], cap: number, floor: number, enough = Infinity): number {
   const first = fits[0];
   if (first === undefined) return Math.max(floor, cap);
   let z = first;
-  for (const f of fits.slice(1)) if (f >= first * WHOLE_ROOM_SHARE) z = Math.min(z, f);
+  for (const f of fits.slice(1)) if (f >= Math.min(first * WHOLE_ROOM_SHARE, enough)) z = Math.min(z, f);
   return Math.max(floor, Math.min(cap, z));
 }
 

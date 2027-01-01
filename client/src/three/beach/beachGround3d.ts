@@ -16,6 +16,8 @@ const X0 = -PAD.x;
 const X1 = SOUTH_BEACH.w + PAD.x;
 const Z0 = -PAD.n;
 const Z1 = SOUTH_BEACH.h + PAD.s;
+/** The grass that looks out of the snow: faded, never the summer green. */
+export const WINTER_TURF = mixCol('forest', 'tan', 0.34);
 /** Past this row everything is deep: large quads. */
 const DEEP_Z = 40;
 
@@ -103,12 +105,15 @@ ${snow ? `    // winter: wind-laid snow above the tide line, bare round the trai
     g = mix(g, ${rgb(mixCol('cream', 'walnut', 0.3))} * (0.94 + 0.1 * n2), trail * 0.8);
     // green dunes in the north with a ragged foot
     float up = land.b + (n1 - 0.5) * 1.3 + (n2 - 0.5) * 0.4;
-    vec3 turf = ${rgb(mixCol('green', 'lime', snow ? 0.12 : 0.5))} * meadowTone(p);
+    vec3 turf = ${rgb(snow ? WINTER_TURF : mixCol('green', 'lime', 0.5))} * meadowTone(p);
     vec2 b = p * vec2(5.2, 3.6);
     float bh = gHash(floor(b) + 7.0);
     vec2 bl = fract(b) - 0.5;
     turf *= 1.0 + (step(0.8, bh) - step(bh, 0.17) * 0.8) * 0.15 * step(abs(bl.x), 0.13) * step(abs(bl.y), 0.34);
-${snow ? `    turf = mix(turf, ${snowRgb()}, smoothstep(0.42, 0.46, gNoise(p * 0.42 + 3.0) * 0.62 + n1 * 0.38));` : ''}
+${snow ? `    // 1 JAN (bright green patches with a hard rim lay on the snow like paint): dull winter grass that thins out into the snow in tufts, with frost on it
+    float laid = gNoise(p * 0.42 + 3.0) * 0.62 + n1 * 0.38;
+    float tuft = (gNoise(p * vec2(13.0, 9.0) + 3.0) - 0.5) * 0.16 + (n2 - 0.5) * 0.16;
+    turf = mix(turf, ${snowRgb()}, 0.16 + 0.84 * smoothstep(0.3, 0.44, laid + tuft));` : ''}
     float grassy = smoothstep(-0.12, 0.12, up) * smoothstep(0.9, 1.3, land.r);
     g = mix(g, g * 0.82, smoothstep(-0.45, -0.1, up) * (1.0 - grassy) * smoothstep(0.9, 1.3, land.r));
     g = mix(g, turf, grassy);

@@ -6,7 +6,7 @@ import { treeFade, type ParkTree } from './treeFade.ts';
 import { WOODS_NODES, WOODS_TREES, woodsRegrowMs, type Point, type WoodsNode, type WoodsNodeView, type WoodsTreeKind } from '@pixel-hotel/shared';
 import { hex, reducedMotion } from '../kit.ts';
 import { type WoodKind, woodGeometry, woodHash } from '../outdoors/woodlandKit.ts';
-import { SNOW_NODES, SNOW_TREES, woodsMaterial, type WoodsView } from './woodsScene.ts';
+import { SNOW_NODES, SNOW_TREES, treeGhostMaterials, treeGhosts, woodsMaterial, type WoodsView } from './woodsScene.ts';
 import { seasonGreens, snowUps } from './woodsSeason.ts';
 import { axeCutGeometry, chopTreeGeometry, firTreeGeometry, herbGeometry, mushroomGeometry, oreRockGeometry, rubbleGeometry, stumpGeometry } from './woodsModels.ts';
 
@@ -62,7 +62,8 @@ export function createWoodsNodes(view: WoodsView): WoodsNodes3d {
   view.group.add(group);
   const snow = view.dress.snow;
   const leaves = woodsMaterial(view.uniforms, { sway: 0.03, ...(snow ? { snow: SNOW_TREES } : {}) });
-  const treeMat = woodsMaterial(view.uniforms, { trees: true, sway: 0.03, ...(snow ? { snow: SNOW_TREES } : {}) });
+  const treeMat = woodsMaterial(view.uniforms, { trees: 'solid', sway: 0.03, ...(snow ? { snow: SNOW_TREES } : {}) });
+  const ghosts = treeGhostMaterials(view.uniforms, { sway: 0.03, ...(snow ? { snow: SNOW_TREES } : {}) });
   const bounds = new Map<THREE.InstancedMesh, ParkTree[]>();
   const fades: ReturnType<typeof treeFade>[] = [];
   const solid = woodsMaterial(view.uniforms, { sway: 0, ...(snow ? { snow: SNOW_NODES } : {}) });
@@ -105,14 +106,16 @@ export function createWoodsNodes(view: WoodsView): WoodsNodes3d {
       g.computeBoundingBox();
       const ranges = p.nodes.map((_, start) => ({ box: new THREE.Box3(), start, end: start + 1 }));
       bounds.set(mesh, ranges);
-      const fade = treeFade(g, ranges, true);
-      fades.push(fade);
-      view.fades.add(fade);
     }
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.name = `woods-${key}`;
     // The instances lie all over the wood: the bounding sphere of the first look would be wrong after a change.
     mesh.frustumCulled = false;
+    if (p.m === treeMat) {
+      const fade = treeFade(g, bounds.get(mesh)!, { instances: true, ghosts: treeGhosts(mesh, ghosts) });
+      fades.push(fade);
+      view.fades.add(fade);
+    }
     meshes.set(key, mesh);
     group.add(mesh);
   }
@@ -340,7 +343,7 @@ export function createWoodsNodes(view: WoodsView): WoodsNodes3d {
       for (const fade of fades) view.fades.delete(fade);
       group.removeFromParent();
       for (const g of [...geos, chipGeo]) g.dispose();
-      for (const m of [leaves, treeMat, solid, chipMat]) m.dispose();
+      for (const m of [leaves, treeMat, ...ghosts, solid, chipMat]) m.dispose();
       for (const m of [...meshes.values(), cuts, chips]) m.dispose();
     },
   };

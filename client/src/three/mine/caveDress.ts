@@ -104,7 +104,7 @@ export function dressPlan(run: DungeonRun, table: DressTable): DressPiece[] {
   // TWO SHAFTS and the run's mood: the floor's own pieces first, so they always have room.
   for (const look of [floorLook(run), underLook(run)]) {
     if (!look) continue;
-    for (const p of shaftPieces(run, look, (c) => free(c) && !used.has(c), (c, r) => rimPush(run, c, r))) {
+    for (const p of shaftPieces(run, look, (c) => free(c) && !used.has(c), (c, r) => rimPush(run, c, r), out.filter((p) => p.kind === look.piece).map((p) => p.cell))) {
       used.add(p.cell);
       out.push(p);
     }

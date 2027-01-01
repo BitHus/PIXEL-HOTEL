@@ -20,6 +20,10 @@ export interface ShaftLook {
   dim?: number;
 }
 
+/** The least steps between two scaffolds, and from the spot where you come down to the first one. */
+export const SCAFFOLD_APART = 9;
+export const SCAFFOLD_FROM_START = 4;
+
 const ORE_LIGHT: Record<string, PaletteName> = { copper: 'orange', iron: 'skin', mithril: 'cyan' };
 
 export function shaftLook(s: MineShaft): ShaftLook {
@@ -35,7 +39,7 @@ export function shaftLook(s: MineShaft): ShaftLook {
 
 /** Where a shaft's pieces stand: `ok` = free floor a piece may take, `push` = the way to the rock beside a cell (null = none). A few near the
  *  spot where you come down, the rest all over; pools lie in the open, the rest hugs the rock. Hashed: a floor always looks the same. */
-export function shaftPieces(run: DungeonRun, look: ShaftLook, ok: (cell: number) => boolean, push: (c: number, r: number) => { dx: number; dz: number } | null): DressPiece[] {
+export function shaftPieces(run: DungeonRun, look: ShaftLook, ok: (cell: number) => boolean, push: (c: number, r: number) => { dx: number; dz: number } | null, standing: readonly number[] = []): DressPiece[] {
   const { piece } = look;
   if (!piece) return [];
   const { cols } = run.map;
@@ -51,14 +55,17 @@ export function shaftPieces(run: DungeonRun, look: ShaftLook, ok: (cell: number)
     if (look.piece === 'spring' ? ![1, -1, cols, -cols].every((o) => ok(cell + o)) : !pool && !p) return;
     spots.push({ cell, d: Math.abs(c - sc) + Math.abs(r - sr), h: cellHash(cell, 61), p });
   });
-  // Pools keep three cells between them, so they never run into each other.
+  // Pools keep three cells between them, so they never run into each other. 1 JAN: scaffolds stood in a row in front of the doll like market stalls:
+  // now one in sight of the start and the rest far apart (`standing` = the cells of those already there).
+  const apart = pool ? 4 : look.piece === 'scaffold' ? SCAFFOLD_APART : 0;
+  const far = (a: number, b: number): boolean => Math.abs((a % cols) - (b % cols)) + Math.abs(Math.floor(a / cols) - Math.floor(b / cols)) >= apart;
   const taken: number[] = [];
-  const fits = (cell: number): boolean => !pool || taken.every((t) => Math.abs((t % cols) - (cell % cols)) + Math.abs(Math.floor(t / cols) - Math.floor(cell / cols)) >= 4);
+  const fits = (cell: number): boolean => apart === 0 || (taken.every((t) => far(t, cell)) && standing.every((t) => far(t, cell)));
   const take = (list: typeof spots, until: number): void => {
     for (const x of list) if (taken.length < until && !taken.includes(x.cell) && fits(x.cell)) taken.push(x.cell);
   };
-  take([...spots].filter((x) => x.d >= 2).sort((a, b) => a.d - b.d || a.cell - b.cell), pool ? 1 : 4);
-  take([...spots].sort((a, b) => a.h - b.h), look.count);
+  take([...spots].filter((x) => x.d >= (look.piece === 'scaffold' ? SCAFFOLD_FROM_START : 2)).sort((a, b) => a.d - b.d || a.cell - b.cell), apart ? 1 : 4);
+  take(spots.filter((x) => look.piece !== 'scaffold' || x.d >= SCAFFOLD_FROM_START).sort((a, b) => a.h - b.h), look.count);
   const byCell = new Map(spots.map((x) => [x.cell, x]));
   return taken.map((cell) => {
     const p = byCell.get(cell)!.p;
