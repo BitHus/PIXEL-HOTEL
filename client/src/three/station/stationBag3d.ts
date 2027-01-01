@@ -157,6 +157,8 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
   let flying = 0;
   /** The slot a tap asked about. */
   let asked: number | null = null;
+  let shownQuestion: number | null = null;
+  const message = el('span');
   let said = '';
   let saidTimer = 0;
   /** What just went in; a waiting guest's line (`first`) still goes before it. */
@@ -171,8 +173,6 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
 
   const bagNow = (): InvEntry[] => h.entries?.() ?? inventoryEntries(h.inventory());
   const lineText = (): StationLine => {
-    const question = asked === null ? null : h.ask?.(asked);
-    if (question) return { ...question, run: () => void takeOut(asked!, undefined, true) };
     if (said) return { line: said };
     const first = h.first?.();
     if (first) return first;
@@ -219,13 +219,14 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
   function update(landed = false): void {
     if (flying > 0 && !landed) return; // the picture lands first, then the numbers change
     const slots = h.slots();
-    if (asked !== null && !h.ask?.(asked)) asked = null;
+    const question = asked === null ? null : h.ask?.(asked);
+    if (!question) asked = null;
     if (picked !== null && !slots.some((s) => s.slot === picked && s.icon === null)) picked = null;
     const all = bagNow().filter((e) => !root.classList.contains('low') || (h.shows?.(e.id) ?? true));
     entries = h.entries ? inOrder(all) : groupBagEntries(inOrder(all)); // its own list has its own order
     order = entries.map(e => e.id);
     const lit = entries.map(fits);
-    const l = lineText();
+    const l: StationLine = question ?? lineText();
     const extra = h.extra?.() ?? null;
     const key = JSON.stringify([h.title(), slots, picked, asked, lit, entries.map((e) => [e.id, e.count]), l.line, l.label, extra?.label]);
     if (key === drawn) return light();
@@ -233,7 +234,18 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
     title.textContent = h.title();
     root.setAttribute('aria-label', h.title());
     more.replaceChildren(...(extra ? [textButton(extra.label, () => h.extra?.()?.run())] : []));
-    line.replaceChildren(el('span', '', l.line), ...(l.label && l.run ? [textButton(l.label, () => lineText().run?.(), 'primary sb-need')] : []));
+    if (message.textContent !== l.line) message.textContent = l.line;
+    // Keep the button under the finger across countdown ticks. During a flight the visible question can lag behind asked.
+    if (asked === null || asked !== shownQuestion) {
+      const slot = asked;
+      shownQuestion = slot;
+      line.replaceChildren(message);
+      if (l.label && (question || l.run)) line.append(textButton(l.label, () => {
+        if (slot !== asked) return;
+        if (slot === null) lineText().run?.();
+        else void takeOut(slot, undefined, true);
+      }, 'primary sb-need'));
+    }
     // The question temporarily replaces the selector. Keep its value for the next bag tap.
     if (amount && asked === null) {
       const max = entries.reduce((n, e, i) => lit[i] ? Math.max(n, h.fit(e.id, e.count, false, picked).puts[0]?.qty ?? 0) : n, 0);
