@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { actionLabel, gripLine, gripNeeded, outcomeText, refusalText, specialLine, stageHint, triesLine } from './clawText.ts';
+import { CLAW_CLOSE_NOTE, isPrimaryPress, actionLabel, gripLine, gripNeeded, outcomeText, refusalText, specialLine, stageHint, triesLine } from './clawText.ts';
 
 const land = { x: 1, z: 1 };
 
 describe('claw panel texts', () => {
+  it('warns about closing and grabs with the main button only', () => {
+    expect(CLAW_CLOSE_NOTE).toMatch(/counts.*close/);
+    expect(isPrimaryPress({ button: 0 })).toBe(true);
+    expect(isPrimaryPress({ button: 2 })).toBe(false);
+  });
   it('tries, special pile and the action button per stage', () => {
     expect(triesLine({ free: 2, freePerDay: 3, tokens: 4, tokenCap: 20 })).toBe('Free tries 2/3 · Extra tries 4/20');
     expect(triesLine({ free: 3, freePerDay: 3, tokens: 20, tokenCap: 20 }).length).toBeLessThanOrEqual(34); // one line at 360 px

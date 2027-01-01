@@ -35,7 +35,7 @@ import { BIG_TENT } from './carnivalTents3d.ts';
 import { CAROUSEL } from './carnivalRides3d.ts';
 import { buildBoothHits, type BoothHits } from './carnivalHits3d.ts';
 import { createCarnivalPanels } from './carnivalPanels3d.ts';
-import { clawBlock } from './carnivalText.ts';
+import { clawBlock, fairLive, TENT_LINES } from './carnivalText.ts';
 import { buildCarnivalWorld, setCarnivalLook } from './carnivalWorld3d.ts';
 import { hasMinigame, offerPaidAgain, onMinigame, openMinigame, setPaidRound } from './minigameBus.ts';
 
@@ -66,7 +66,6 @@ const GAME_PANEL: Record<CarnivalGameId, PanelName> = { darts: 'carnivalDarts', 
 const GATE_CHECK_S = 10;
 /** Before the rope of the big tent, and what a tap on it brings (the show itself does not exist yet: the lines promise nothing). */
 const TENT_FRONT = { x: (BIG_TENT.x - BIG_TENT.r - 1.2) * U, y: (BIG_TENT.z + 0.4) * U };
-const TENT_LINES = ['No show today: the acrobats are practising.', 'Drums behind the cloth. Then a loud sneeze.', 'Somebody whispers: "Left foot. Other left."'] as const;
 /** A game that never opened its panel is given up after this long (s). */
 const OPEN_GRACE_S = 6;
 const tz = (): number => new Date().getTimezoneOffset();
@@ -92,6 +91,8 @@ export function setupCarnival3d(h: Carnival3dHooks) {
   /** The road back: armed once the avatar stood off it (arriving next to it never sends you away). */
   let exitArmed = false;
   let sinceCheck = 0;
+  /** False once closing time passed while you are still on the grounds (the gate is not shut on you). */
+  let live = false;
   /** The round a ticket paid for: its game, whether its panel has been seen open, and how long it has run. */
   let round: { game: CarnivalGameId; booth: string; seen: boolean; age: number } | null = null;
   /** A ticket is being taken (a second press waits). */
@@ -204,7 +205,7 @@ export function setupCarnival3d(h: Carnival3dHooks) {
       }
       for (const id of [...CARNIVAL_BOOTHS.map((b) => b.id), CARNIVAL_PRIZE_BOOTH_ID]) {
         const [front, rect] = [carnivalBoothFront(id), carnivalBoothRect(id)];
-        if (front && rect) out.push(frontCue(`booth:${id}`, front, { x: front.x, y: front.y - U }, 1.9, id === CARNIVAL_PRIZE_BOOTH_ID ? 'shop' : 'play', rect, id === CARNIVAL_PRIZE_BOOTH_ID ? sellerIcon('prizes') : {}));
+        if (front && rect) out.push(frontCue(`booth:${id}`, front, { x: front.x, y: front.y - U }, 1.9, id === CARNIVAL_PRIZE_BOOTH_ID ? 'shop' : live ? 'play' : 'look', rect, id === CARNIVAL_PRIZE_BOOTH_ID ? sellerIcon('prizes') : {}));
       }
       out.push(frontCue('tent', TENT_FRONT, { x: TENT_FRONT.x + U, y: TENT_FRONT.y }, 1.9, 'look', { x: (BIG_TENT.x - BIG_TENT.r) * U, y: (BIG_TENT.z - BIG_TENT.r) * U, w: 2 * BIG_TENT.r * U, h: 2 * BIG_TENT.r * U }, { quiet: true }));
       return out;
@@ -253,7 +254,7 @@ export function setupCarnival3d(h: Carnival3dHooks) {
       if (!scene) return;
       clock += dt;
       folk?.update(dt, clock);
-      if (scene.open) audio3d.carnival(Math.hypot(me.pos.x / U - CAROUSEL.x, me.pos.y / U - CAROUSEL.z));
+      if (live) audio3d.carnival(Math.hypot(me.pos.x / U - CAROUSEL.x, me.pos.y / U - CAROUSEL.z));
       h.sunFollow?.({ x: me.pos.x / U, z: me.pos.y / U });
       const on = onCarnivalExit(me.pos);
       if (on && exitArmed) {
@@ -294,7 +295,13 @@ export function setupCarnival3d(h: Carnival3dHooks) {
   async function checkGate(): Promise<void> {
     if (!scene) return;
     const v = await api.getCarnival(tz());
-    if (!scene || v.gate.open === scene.open) return;
+    if (!scene) return;
+    const now = fairLive(scene.open, v.gate.open);
+    if (now !== live) {
+      live = now;
+      cards.refresh(); // an open booth card loses (or gets back) its Play button
+    }
+    if (v.gate.open === scene.open) return;
     if (v.gate.open) return void enter(me.pos);
     // Closing time: whoever is inside may walk out (the gate is not shut on them); new rounds are refused by the GameAPI.
     if (insideCarnival(me.pos)) {
@@ -315,6 +322,7 @@ export function setupCarnival3d(h: Carnival3dHooks) {
     if (!(await h.show(next.room, items, at, () => guard.enter(next, () => me.pos, { lookup: carnivalLookup, viewItems: items, anchor: carnivalArrival() })))) return false;
     const first = scene === null;
     scene = next;
+    live = v.gate.open;
     exitArmed = false;
     sinceCheck = 0;
     hits?.dispose();

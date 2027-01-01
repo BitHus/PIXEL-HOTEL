@@ -8,7 +8,7 @@ import { el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { rarityNameEl } from '../../ui/rarityName.ts';
-import { clawBlock, clawTriesLine, oddsLine, playBlock, prizeLineParts, ticketsLine, tokensLine } from './carnivalText.ts';
+import { clawBlock, clawTriesLine, oddsLine, playBlock, prizeLineParts, ticketsLine, tokensLine, playLabel } from './carnivalText.ts';
 import './carnival3d.css';
 
 export interface CarnivalPanelsHooks {
@@ -76,7 +76,7 @@ export function createCarnivalPanels(h: CarnivalPanelsHooks) {
     if (claw) have.textContent += ` ${clawTriesLine(claw)}`;
     if (clawProblem && claw && claw.free + claw.tokens > 0) have.textContent += ` ${clawProblem}`;
     playBtn.disabled = !!(block || clawProblem);
-    playBtn.textContent = `Play (${v.ticketsPerGame} ticket${v.ticketsPerGame === 1 ? '' : 's'})`;
+    playBtn.textContent = playLabel(v.ticketsPerGame, game === 'claw');
   }
   playBtn.addEventListener('click', () => {
     if (!playBtn.disabled) h.play(boothId);

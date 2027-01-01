@@ -1,12 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { applyChange, carnivalOdds, carnivalView, createNewPlayer } from '@pixel-hotel/shared';
-import { clawBlock, oddsLine, pct, playBlock, prizeLine, prizeLineParts, ticketsLine, tokensLine } from './carnivalText.ts';
+import { clawBlock, fairLive, playLabel, TENT_LINES, oddsLine, pct, playBlock, prizeLine, prizeLineParts, ticketsLine, tokensLine } from './carnivalText.ts';
 
 const SAT = Date.UTC(2026, 11, 5, 12);
 const WED = Date.UTC(2026, 11, 2, 10);
 const bag = (tickets: number) => applyChange(createNewPlayer(undefined, 0), { reason: 'debug', materials: { carnival_ticket: tickets } }, 0)!;
 
 describe('carnival card words', () => {
+  it('the Play button names both costs at the claw', () => {
+    expect(playLabel(1, false)).toBe('Play (1 ticket)');
+    expect(playLabel(1, true)).toBe('Play (1 ticket + 1 claw try)');
+  });
+  it('music and play cues stop at closing time, also while you are still inside', () => {
+    expect(fairLive(true, true)).toBe(true);
+    expect(fairLive(true, false)).toBe(false);
+    expect(fairLive(false, false)).toBe(false);
+  });
+  it('every big tent line says there is no show', () => {
+    for (const line of TENT_LINES) expect(line).toContain('No show today');
+  });
   it('the claw takes no ticket without a try or with an empty case', () => {
     const c = { enabled: true, free: 1, tokens: 0, prizes: [{}] } as unknown as Parameters<typeof clawBlock>[0];
     expect(clawBlock(c)).toBeNull();

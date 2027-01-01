@@ -7,6 +7,12 @@ export const CLAW_HOW =
   'The shadow shows where it lands. Inside a prize\'s inner ring it holds; between the rings it grips, but a heavier (rarer) prize slips on the way up and slides toward the chute. ' +
   'Two misses on one prize: the claw grips it a little better. Tries: 3 free each day, plus extra free tries from night cards, commissions and renown ranks.';
 
+/** Said under the button, before any try: closing the panel does not give a started try back. */
+export const CLAW_CLOSE_NOTE = 'A started try counts, also if you close.';
+
+/** Only the main mouse button or a finger grabs: a right or middle click does nothing. */
+export const isPrimaryPress = (e: { button: number }): boolean => e.button === 0;
+
 /** "Free tries 2/3 · Extra tries 4/20" (TESTER 4 DEC DAY 3 #4: short, one line at 360 px, so the button below never moves). */
 export function triesLine(v: Pick<ClawView, 'free' | 'freePerDay' | 'tokens' | 'tokenCap'>): string {
   return `Free tries ${v.free}/${v.freePerDay} · Extra tries ${v.tokens}/${v.tokenCap}`;
