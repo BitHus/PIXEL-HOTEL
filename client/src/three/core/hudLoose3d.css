@@ -74,11 +74,12 @@
 }
 
 /* ---------- the lantern ---------- */
+/* Share Menu's safe-area inset and match the gap in the icon column. */
+#ui.sign-on .hud3d-top { gap: 2px; }
+#ui.sign-on .hud3d-goldpill { order: -1; }
 #ui .hud3d-signwrap {
-  position: fixed;
-  top: 0;
-  left: 50%;
-  transform: translateX(-50%);
+  align-self: flex-start;
+  margin-top: -4px;
 }
 #ui .hud3d-pill.hud3d-sign {
   --lamp: 64px; /* the 32 px picture, twice */
@@ -88,7 +89,7 @@
   width: max(72px, var(--lamp));
   height: auto;
   min-height: 44px;
-  padding: env(safe-area-inset-top) 0 0;
+  padding: 0;
   border-radius: 0 0 12px 12px;
   background: none;
   box-shadow: none;
@@ -156,19 +157,19 @@
 /* HOUSE ROARING (houseCheer3d.ts): the light burns wider. */
 body.house-roaring #ui .hud3d-sign.on .hl-hang::before { opacity: 1; transform: scale(1.25); }
 
-/* The night clock (and a rush score) stands right of the lantern, clear of the buttons. */
+/* Keep the night clock and rush score on the free side of the lantern. */
 #ui .hud3d-night:not([hidden]) {
-  top: calc(14px + env(safe-area-inset-top));
-  right: auto;
-  left: calc(100% + 2px);
+  position: static;
+  order: -1;
+  margin: 14px 2px 0 0;
   transform: none;
   max-width: 74px;
   white-space: normal;
 }
 
-/* What is centred under the top bar starts below the lantern. The side panels and corners keep their place. */
+/* Cards, toasts and panels start below the lantern. */
 #ui.sign-on { --hud3d-top-h: 88px; }
-#ui.sign-on :is(.panel, .hud3d-col, .quest-card, .ch3d, .ch3d-handle) { --hud3d-top-h: 52px; }
+#ui.sign-on :is(.hud3d-col, .quest-card, .ch3d, .ch3d-handle) { --hud3d-top-h: 52px; }
 
 @media (max-width: 680px) {
   #ui .hud3d-pill.hud3d-sign {
@@ -176,7 +177,6 @@ body.house-roaring #ui .hud3d-sign.on .hl-hang::before { opacity: 1; transform: 
     width: 56px;
   }
   #ui .hl-word { font-size: 15px; }
-  #ui .hud3d-signwrap { left: 54%; } /* room for the gems */
   #ui.sign-on { --hud3d-top-h: 68px; --g2-top: 72px; }
   #ui.sign-on :is(.quest-card, .ch3d, .ch3d-handle) { --hud3d-top-h: 68px; }
 }
@@ -195,7 +195,13 @@ body.house-roaring #ui .hud3d-sign.on .hl-hang::before { opacity: 1; transform: 
   #ui .hud3d-pill.hud3d-goldpill .hud3d-pill-n { font-size: 14px; }
   #ui .hud3d-pill.hud3d-goldpill > :is(.pixel-icon, img) { width: 20px; height: 20px; }
   #ui .hud3d-pill.hud3d-goldpill::after { content: ''; position: absolute; inset: 0 0 -20px; }
-  #ui .hud3d-top:has(.hud3d-goldpill:not([hidden])) .hud3d-night:not([hidden]) { top: calc(30px + env(safe-area-inset-top)); }
+  /* Stack gold and time to the left of the sign on narrow phones. */
+  #ui.sign-on .hud3d-top > .hud3d-pill.hud3d-goldpill:not([hidden]) { right: 100%; }
+  #ui .hud3d-top:has(.hud3d-goldpill:not([hidden])) .hud3d-night:not([hidden]) {
+    position: absolute;
+    top: 30px;
+    margin: 0;
+  }
   /* Beside the hotel's place button the gold takes its own room in the row (that button folds to its icon). */
   #ui .hud3d-top:has(.hud3d-place:not([hidden])) { justify-content: flex-end; }
   #ui .hud3d-top:has(.hud3d-place:not([hidden])) > .hud3d-pill.hud3d-goldpill:not([hidden]) {
