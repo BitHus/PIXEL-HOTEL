@@ -251,6 +251,8 @@ export interface RealmTrees3dHooks {
   /** The realm's act('chop'): GameAPI realmChop, walks closer on 'walk', draws the answer (it calls result()). */
   chop(host: RealmCell, quiet: boolean): Promise<RealmResult | null>;
   busy(): boolean;
+  /** The avatar is walking (a held chop waits: it walked to a tree out of reach). */
+  walking?(): boolean;
   toast(text: string): void;
   /** B5 block voices (audio3d.block). */
   block(kind: BlockResult['kind'], info: { id: string; progress?: number }): void;
@@ -513,6 +515,23 @@ export function createRealmTrees3d(h: RealmTrees3dHooks) {
     leafBurst(f.tree, 5, at);
   }
 
+  /** The tree under a screen point that no block hides, or null (the chopping hand only). */
+  function treeAt(at: Screen, blockHit: Face | null): RealmTreeView | null {
+    if (h.fishing() || !choppingTool(h.tool()) || trees.length === 0) return null;
+    ray.setFromCamera(new THREE.Vector2((at.x / innerWidth) * 2 - 1, -(at.y / innerHeight) * 2 + 1), h.camera());
+    // TESTER 20 DEC B #5: a see-through tree never takes the tap (the crop behind it does).
+    const hit = treeRayHit(ray.ray, faded.size > 0 ? trees.filter((t) => !faded.has(t.key)) : trees);
+    if (!hit) return null;
+    if (blockHit) {
+      const c = new THREE.Vector3(blockHit.x + 0.5, blockHit.y + 0.5, blockHit.z + 0.5);
+      const bt = c.sub(ray.ray.origin).dot(ray.ray.direction) - 0.5;
+      // The tree's own host block (or a block right at its foot) never hides it; a block clearly in front does.
+      const own = blockHit.x === hit.tree.x && blockHit.z === hit.tree.z;
+      if (!own && bt < hit.t - 0.3) return null;
+    }
+    return hit.tree;
+  }
+
   function reset(): void {
     held = null;
     jiggles.clear();
@@ -555,21 +574,18 @@ export function createRealmTrees3d(h: RealmTrees3dHooks) {
      */
     press(at: Screen, blockHit: Face | null): boolean {
       held = null;
-      if (h.fishing() || !choppingTool(h.tool()) || trees.length === 0) return false;
-      ray.setFromCamera(new THREE.Vector2((at.x / innerWidth) * 2 - 1, -(at.y / innerHeight) * 2 + 1), h.camera());
-      // TESTER 20 DEC B #5: a see-through tree never takes the tap (the crop behind it does).
-      const hit = treeRayHit(ray.ray, faded.size > 0 ? trees.filter((t) => !faded.has(t.key)) : trees);
-      if (!hit) return false;
-      if (blockHit) {
-        const c = new THREE.Vector3(blockHit.x + 0.5, blockHit.y + 0.5, blockHit.z + 0.5);
-        const bt = c.sub(ray.ray.origin).dot(ray.ray.direction) - 0.5;
-        // The tree's own host block (or a block right at its foot) never hides it; a block clearly in front does.
-        const own = blockHit.x === hit.tree.x && blockHit.z === hit.tree.z;
-        if (!own && bt < hit.t - 0.3) return false;
-      }
-      const host = { x: hit.tree.x, y: hit.tree.y, z: hit.tree.z };
+      const tree = treeAt(at, blockHit);
+      if (!tree) return false;
+      const host = { x: tree.x, y: tree.y, z: tree.z };
       held = { host, at: performance.now() };
       void h.chop(host, false);
+      return true;
+    },
+    /** The held finger slid: a tree under it is chopped next, at the same beat (one tree at a time). False = no tree there. */
+    slide(at: Screen, blockHit: Face | null): boolean {
+      const tree = treeAt(at, blockHit);
+      if (!tree) return false;
+      if (!held || held.host.x !== tree.x || held.host.y !== tree.y || held.host.z !== tree.z) held = { host: { x: tree.x, y: tree.y, z: tree.z }, at: held?.at ?? performance.now() - CHOP_REPEAT_MS };
       return true;
     },
     /** The press ended (a tree press stops repeating). */
@@ -662,7 +678,7 @@ export function createRealmTrees3d(h: RealmTrees3dHooks) {
         f.mesh.setMatrixAt(0, fallMatrix(f.tree.x + 0.5, f.tree.y + 1, f.tree.z + 0.5, f.v, f.dx, f.dz, k, mat4));
         f.mesh.instanceMatrix.needsUpdate = true;
       }
-      if (held && now - held.at >= CHOP_REPEAT_MS && !h.busy()) {
+      if (held && now - held.at >= CHOP_REPEAT_MS && !h.busy() && !h.walking?.()) {
         held.at = now;
         void h.chop(held.host, true);
       }

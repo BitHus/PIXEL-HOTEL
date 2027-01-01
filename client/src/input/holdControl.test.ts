@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AXE_COOLDOWN_MS, BLOCK_HIT_COOLDOWN_MS, HOLD_PLACE_MS, WOODS_NODES, WOODS_ROCK_COOLDOWN_MS } from '@pixel-hotel/shared';
-import { HoldControl, type HoldResult, type HoldTarget } from './holdControl.ts';
+import { HoldControl, setHoldSteering, type HoldResult, type HoldTarget } from './holdControl.ts';
 
 function setup(answer: (t: HoldTarget, n: number) => HoldResult = () => 'go') {
   let now = 0;
@@ -26,6 +26,37 @@ function setup(answer: (t: HoldTarget, n: number) => HoldResult = () => 'go') {
 }
 
 describe('HoldControl', () => {
+  it('drops the old target while you walk with the stick or keys, and goes on with the next one aimed', async () => {
+    let steering = false;
+    setHoldSteering(() => steering);
+    const a = setup();
+    a.control.start({ kind: 'tree', index: 1 });
+    await a.advance(100);
+    steering = true;
+    await a.advance(3000);
+    expect(a.hits).toHaveLength(1);
+    steering = false;
+    await a.advance(3000);
+    expect(a.hits).toHaveLength(1); // the old tree is never walked back to
+    a.control.retarget({ kind: 'tree', index: 2 });
+    await a.advance(100);
+    expect(a.hits.at(-1)).toEqual({ kind: 'tree', index: 2 });
+    setHoldSteering(() => false);
+  });
+
+  it('an answer for the thing you slid away from never stops the hold on the new one', async () => {
+    let now = 0;
+    const answers: ((r: HoldResult) => void)[] = [];
+    const control = new HoldControl({ now: () => now, walking: () => false, hit: () => new Promise((r) => answers.push(r)) });
+    control.start({ kind: 'tree', index: 1 });
+    control.retarget({ kind: 'tree', index: 2 });
+    answers[0]!('stop');
+    await Promise.resolve();
+    now = 2000;
+    control.tick();
+    expect(answers).toHaveLength(2);
+  });
+
   it('uses the park pickaxe interval on ore and the axe interval after sliding to a tree', async () => {
     let now = 0;
     const hits: number[] = [];

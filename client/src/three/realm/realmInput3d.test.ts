@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { Group, OrthographicCamera, Vector3 } from 'three';
 import { createWildFinds3d, type WildFindsHooks } from './wildFinds3d.ts';
 import { baseCell, breakable, getCell, kindIndex, newGrid, PRECIOUS_HOLD_MS, R_AIR, R_BEDROCK, R_WATER, REALM_MAX, realmPlaceProblem, setCell, type Plant, type RealmCell } from '@pixel-hotel/shared';
-import { AIM_LIFT_PX, AIM_MS, aimPoint, createRealmInput3d, PICK_REST_S, pressTreeOrNear, REPEAT_MS, type RealmInputHooks } from './realmInput3d.ts';
+import { BREAK_AFTER_MS, createRealmInput3d, PICK_REST_S, pressTreeOrNear, REPEAT_MS, type RealmInputHooks } from './realmInput3d.ts';
 
 const showTag = vi.hoisted(() => vi.fn());
 vi.mock('../blocks/ghost3d.ts', () => ({ Ghost3d: class { hide() {} }, GhostTag: class { hide() {} show = showTag; } }));
@@ -223,7 +223,7 @@ it.each([null, '@bucket', '@can', 'turnip_seed'])('restores water controls when 
 });
 
 /** `builds`: a place really puts the block in the grid; `tilt`: the camera looks down along +x, as in the game. */
-function wide(canvas = new EventTarget(), { builds = false, tilt = false } = {}) {
+function wide(canvas = new EventTarget(), { builds = false, tilt = false, stick = { x: 0, y: 0, m: 0 } } = {}) {
   vi.stubGlobal('addEventListener', vi.fn());
   vi.stubGlobal('innerWidth', 360);
   vi.stubGlobal('innerHeight', 640);
@@ -239,7 +239,7 @@ function wide(canvas = new EventTarget(), { builds = false, tilt = false } = {})
   for (let x = 2; x <= 15; x++) setCell(grid, x, 3, 4, kindIndex(grid, 'dirt'));
   const walker = {
     body: { x: 4.5, y: 4, z: 4.5 }, facing: { x: 1, z: 0 },
-    feet: { x: 4, y: 4, z: 4 }, walking: false, standFree() {}, setAir() {}, stop() {},
+    feet: { x: 4, y: 4, z: 4 }, walking: false, standFree() {}, setAir() {}, stop() {}, faceTo() {},
   };
   const toast = vi.fn(), busy = vi.fn(() => false);
   const plants: Record<string, Plant> = {};
@@ -249,7 +249,7 @@ function wide(canvas = new EventTarget(), { builds = false, tilt = false } = {})
   const input = createRealmInput3d({
     canvas, toast, grid: () => grid, walker: () => walker,
     realm: () => ({ plants }), fx: () => null, clock: () => time, bonus: () => 0,
-    moveMode: () => 'both', stick: () => ({ x: 0, y: 0, m: 0 }), camera: { camera, toCamera: () => new Vector3(0, 1, 0) },
+    moveMode: () => 'both', stick: () => stick, camera: { camera, toCamera: () => new Vector3(0, 1, 0) },
     busy, hopPaused: () => false, moved() {}, stopped() {}, label() {},
     act: async (kind: string, cell: RealmCell) => { acts.push([kind, cell]); if (builds && kind === 'place') setCell(grid, cell.x, cell.y, cell.z, kindIndex(grid, 'stone')); return null; },
     reachFor: async (kind: 'place' | 'plant', cell: RealmCell) => { reach.push([kind, cell]); walker.walking = true; return { kind: 'walk', path: [] }; },
@@ -262,13 +262,14 @@ function wide(canvas = new EventTarget(), { builds = false, tilt = false } = {})
     const p = new Vector3(x, 4, 4.5).project(camera);
     return { x: (p.x + 1) * 180, y: (1 - p.y) * 320 };
   };
-  return { input, acts, reach, tick, walker, px, floorAt, toast, plants, busy };
+  return { input, acts, reach, tick, walker, px, floorAt, toast, plants, busy, grid };
 }
 
 it.each([['stone', 'place'], ['turnip_seed', 'plant']] as const)('LAND HOLD: a %s drag out of reach walks closer, then acts on arrival', async (tool, kind) => {
   const { input, acts, reach, tick, walker, px } = wide();
   input.select(tool);
   input.press({ x: px(5), y: 320 });
+  if (kind === 'place') input.move({ x: px(6), y: 320 }); // a block finger draws at once (resting would break)
   expect(acts.map((a) => a[0])).toEqual([kind]);
   tick(400);
   input.move({ x: px(14), y: 320 });
@@ -292,7 +293,8 @@ it.each([false, true])('AUDIT 27 DEC: a slow drag with a block lays a row on the
   const { input, acts, tick, floorAt } = wide(undefined, { builds: true, tilt });
   input.select('stone');
   input.press(floorAt(5.5));
-  for (let x = 5.5; x <= 7.6; x += 0.1) {
+  input.move(floorAt(6.1)); // off at once: resting on a block would break it
+  for (let x = 6.1; x <= 7.6; x += 0.1) {
     tick(140);
     input.move(floorAt(x));
   }
@@ -374,6 +376,7 @@ it('LAND HOLD: a released drag never acts on the far cell', () => {
   const { input, acts, reach, tick, walker, px } = wide();
   input.select('stone');
   input.press({ x: px(5), y: 320 });
+  input.move({ x: px(6), y: 320 });
   tick(400);
   input.move({ x: px(14), y: 320 });
   expect(reach).toHaveLength(1);
@@ -381,7 +384,7 @@ it('LAND HOLD: a released drag never acts on the far cell', () => {
   walker.walking = false;
   walker.feet = { x: 12, y: 4, z: 4 };
   tick(REPEAT_MS + 1);
-  expect(acts).toHaveLength(1);
+  expect(acts).toHaveLength(1); // the pressed block only, nothing on the far cell
 });
 
 /** HOLD AND SWEEP: a row x 2..15 (y 3, z 4) with sweepHit; `ground` columns keep the seed's own kind (natural), the rest are placed blocks. */
@@ -401,7 +404,7 @@ function sweepRow(ground: number[]) {
   }
   const walker = {
     body: { x: 4.5, y: 4, z: 4.5 }, facing: { x: 1, z: 0 },
-    feet: { x: 4, y: 4, z: 4 }, walking: false, standFree() {}, setAir() {}, stop() {},
+    feet: { x: 4, y: 4, z: 4 }, walking: false, standFree() {}, setAir() {}, stop() {}, faceTo() {},
   };
   const hits: string[] = [];
   const picks: string[] = [];
@@ -529,15 +532,63 @@ function finger() {
   return { ...w, down, canvas };
 }
 
-it('TOUCH AIM: a finger shows the block first and places it when it lets go; a mouse places on the press', () => {
-  const { input, acts, px, down } = finger();
+it.each(['touch', 'mouse'])('HOLD TO BREAK (%s): a short press places on the block when let go', (pointer) => {
+  const { input, acts, px, down, tick } = finger();
+  down(pointer);
   input.press({ x: px(5), y: 320 });
+  tick(BREAK_AFTER_MS - 20);
   expect(acts).toHaveLength(0);
   input.release({ x: px(5), y: 320 }, true);
   expect(acts).toEqual([['place', { x: 5, y: 4, z: 4 }]]);
-  down('mouse');
+});
+
+it.each(['touch', 'mouse'])('HOLD TO BREAK (%s): resting on a block punches it at the beat and never places', (pointer) => {
+  const { input, acts, px, down, tick } = finger();
+  down(pointer);
   input.press({ x: px(5), y: 320 });
-  expect(acts).toHaveLength(2);
+  tick(BREAK_AFTER_MS + 1);
+  tick(REPEAT_MS + 1);
+  input.release({ x: px(5), y: 320 }, false);
+  tick(REPEAT_MS + 1);
+  expect(acts).toEqual([['punch', { x: 5, y: 3, z: 4 }], ['punch', { x: 5, y: 3, z: 4 }]]);
+});
+
+it('HOLD TO BREAK: a precious block needs clearly longer, and sliding onto one never breaks it', () => {
+  const a = finger();
+  setCell(a.grid, 5, 3, 4, kindIndex(a.grid, 'hearthstar'));
+  a.input.press({ x: a.px(5), y: 320 });
+  a.tick(BREAK_AFTER_MS + 1);
+  a.tick(PRECIOUS_HOLD_MS - 20);
+  expect(a.acts).toEqual([]);
+  a.tick(REPEAT_MS);
+  expect(a.acts.map((x) => x[0])).toEqual(['punch']);
+  const b = finger();
+  setCell(b.grid, 6, 3, 4, kindIndex(b.grid, 'hearthstar'));
+  b.input.select(null);
+  b.input.press({ x: b.px(5), y: 320 });
+  b.input.move({ x: b.px(6), y: 320 });
+  for (let i = 0; i < 8; i++) b.tick(PRECIOUS_HOLD_MS);
+  expect(b.acts.every((x) => x[1].x === 5)).toBe(true);
+});
+
+it('HOLD ON AND WALK: after the stick rests the held punch takes what is under the finger, never the old far block', () => {
+  const stick = { x: 0, y: 0, m: 0 };
+  const { input, acts, px, tick, walker } = wide(undefined, { stick });
+  input.press({ x: px(5), y: 320 });
+  tick(REPEAT_MS + 1);
+  stick.m = 1;
+  tick(REPEAT_MS + 1);
+  const during = acts.length;
+  tick(REPEAT_MS + 1);
+  expect(acts).toHaveLength(during);
+  walker.feet = { x: 11, y: 4, z: 4 };
+  walker.body = { x: 11.5, y: 4, z: 4.5 };
+  stick.m = 0;
+  input.move({ x: px(12), y: 320 });
+  tick(REPEAT_MS + 1);
+  tick(REPEAT_MS + 1);
+  expect(acts.slice(during).length).toBeGreaterThan(0);
+  expect(acts.slice(during).every((x) => x[1].x !== 5)).toBe(true);
 });
 
 it('TOUCH AIM: a quick slide still draws the line from the pressed cell', () => {
@@ -551,17 +602,6 @@ it('TOUCH AIM: a quick slide still draws the line from the pressed cell', () => 
   expect(acts).toHaveLength(2);
 });
 
-it('TOUCH AIM: a resting finger aims: nothing is placed on the way, letting go places where the ghost is', () => {
-  const { input, acts, px, tick } = finger();
-  input.press({ x: px(5), y: 320 });
-  tick(AIM_MS + 1);
-  input.release({ x: px(5), y: 320 }, false);
-  expect(acts.map((a) => a[1].x)).toEqual([5]); // never moved: its own cell
-  const from = { x: 100, y: 300 };
-  expect(aimPoint(from, from)).toEqual(from);
-  expect(aimPoint(from, { x: 200, y: 300 })).toEqual({ x: 200, y: 300 - AIM_LIFT_PX });
-});
-
 it('TOUCH AIM: a second finger or a cancelled press drops the shown block', () => {
   const a = finger();
   a.input.press({ x: a.px(5), y: 320 });
@@ -569,8 +609,7 @@ it('TOUCH AIM: a second finger or a cancelled press drops the shown block', () =
   a.input.release({ x: a.px(5), y: 320 }, false);
   const b = finger();
   b.input.press({ x: b.px(5), y: 320 });
-  b.canvas.dispatchEvent(new Event('pointercancel'));
-  b.input.release({ x: b.px(5), y: 320 }, false);
+  b.input.release({ x: b.px(5), y: 320 }, false, true);
   expect([...a.acts, ...b.acts]).toEqual([]);
 });
 

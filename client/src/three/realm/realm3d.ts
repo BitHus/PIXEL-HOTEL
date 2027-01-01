@@ -2014,7 +2014,8 @@ export function setupRealm3d(h: Realm3dHooks) {
     fx: () => fx,
     tool: () => input.tool,
     fishing: () => h.lake?.pond.fishing ?? false,
-    chop: (host, quiet) => act('chop', host, null, quiet),
+    chop: (host, quiet) => act('chop', host, null, quiet, !quiet, quiet), // a held chop out of reach walks there too
+    walking: () => walker?.walking ?? false,
     busy: () => busy,
     toast,
     block: h.block,
@@ -2062,6 +2063,44 @@ export function setupRealm3d(h: Realm3dHooks) {
       out.push({ ...cell, share: Math.min(1, hits / hard), d: Math.hypot(cell.x - f.x, cell.y - f.y, cell.z - f.z) });
     }
     return out.sort((a, b) => a.d - b.d);
+  }
+
+  // HOLD ON AND SLIDE (owner 1 Jan): one held finger goes from tree to block to tree, one target at a time, each at its own beat.
+  /** The held finger is on the trees (where it is; walked = the stick or keys moved meanwhile). */
+  let treeHold: { at: Screen; walked: boolean } | null = null;
+  const pressTree = (at: Screen, hit: Parameters<typeof trees.press>[1]): boolean => {
+    if (!trees.press(at, hit)) return false;
+    treeHold = { at, walked: false };
+    return true;
+  };
+  function slideHold(at: Screen): void {
+    if (treeHold || input.punchHeld) {
+      if (trees.slide(at, input.pick(at))) {
+        input.dropHold();
+        treeHold = { at, walked: false };
+        return;
+      }
+      if (treeHold) {
+        treeHold.at = at;
+        if (input.slideIn(at)) {
+          trees.release();
+          treeHold = null;
+        }
+        return;
+      }
+    }
+    input.move(at);
+  }
+  /** Walking with the stick or keys lets the tree go; once they rest, what is under the finger is next. */
+  function walkHold(): void {
+    if (!treeHold) return;
+    if (input.steering) {
+      treeHold.walked = true;
+      trees.release();
+    } else if (treeHold.walked) {
+      treeHold.walked = false;
+      slideHold(treeHold.at);
+    }
   }
 
   return {
@@ -2192,18 +2231,19 @@ export function setupRealm3d(h: Realm3dHooks) {
       if (lanterns.press(at, hit) || finds.press(at) || wild.press(at)) return true;
       const onPlant = hit !== null && realm?.plants[realmKey(hit)] !== undefined;
       const bareHand = !onPlant && !input.tool;
-      if (bareHand && pressTreeOrNear(hit, () => trees.press(at, hit), () => lanterns.press(at, null, true), () => wild.pressRing(at))) return true;
+      if (bareHand && pressTreeOrNear(hit, () => pressTree(at, hit), () => lanterns.press(at, null, true), () => wild.pressRing(at))) return true;
       if (bareHand && hit && wild.pressRing(at, { block: hit, camera: cam.camera })) return true;
       const feet = walker?.feet ?? { x: 0, z: 0 };
       // SWIM 26 DEC: the home pond's card still opens on a tap on its water, but the tap swims (or casts) as well.
       const onWater = hit !== null && !!grid && getCell(grid, hit.x, hit.y, hit.z) === R_WATER;
       if (bareHand && (h.petDog?.(at, (p) => cam.toScreen(p)) || (landmarks.press(at, feet) && !onWater) || roadFolk.press(at, feet))) return true;
-      return (!bareHand && trees.press(at, hit)) || input.press(at);
+      return (!bareHand && pressTree(at, hit)) || input.press(at);
     },
-    move: (at: Screen) => input.move(at),
-    release: (at: Screen, tap: boolean) => {
+    move: (at: Screen) => slideHold(at),
+    release: (at: Screen, tap: boolean, cancelled?: boolean) => {
+      treeHold = null;
       trees.release();
-      input.release(at, tap);
+      input.release(at, tap, cancelled);
     },
     /** 'Move with: Both': a short tap by the stick thumb walks there. */
     tapWalk: (at: Screen) => input.tapWalk(at),
@@ -2234,6 +2274,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         void lanterns.sync();
       }
       clock = t;
+      walkHold();
       const aimed = respawning ? null : input.frame(dt);
       spirit.update(dt);
       watering.rain(skyNow?.state.weather ?? null, apiNow()); // FV7 + LW7: rain waters the open plants (the API checks the weather)

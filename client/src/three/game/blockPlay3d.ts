@@ -334,6 +334,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       if (!room || room.id !== before.id) return 'stop';
     }
     const preciousTop = kind === 'hit' && !wasSeed && was.length > 0 && isPreciousBlock(was[was.length - 1]!.id) ? was[was.length - 1]! : null;
+    if (preciousTop && preciousOwn !== `${c},${r},${was.length}`) return holdAt ? 'retry' : 'stop';
     if (preciousTop && performance.now() - pressAt < PRECIOUS_HOLD_MS) {
       preciousWait = true;
       const t = getBlockType(preciousTop.id);
@@ -533,7 +534,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     const at = cellAt(s);
     if (!at || at.on === 'floor') return null;
     const { c, r } = at;
-    if (blockInCell(room, c, r) && !seedOnBlock(c, r) && !stackTap(c, r)) return { kind: 'block', c, r };
+    if (blockInCell(room, c, r) && !seedOnBlock(c, r) && (breaking || !stackTap(c, r))) return { kind: 'block', c, r };
     if (plantInCell(room, c, r) && !blockInCell(room, c, r)) return { kind: 'plant', c, r };
     return null;
   };
@@ -561,6 +562,53 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
   /** Where the held press is now (press / move), for BREAK ROW; null = no press. */
   let holdAt: Screen | null = null;
   let lineCell = '';
+  /** HOLD TO BREAK (owner 1 Jan): this press held still on a block with a block in the hand: it punches like the fist and never places. */
+  let breaking = false;
+  /** The precious block this press STARTED on ("c,r,height"): only that one may break; one slid or carried onto never does. */
+  let preciousOwn = '';
+
+  /** A new press on `t`: the first hit comes at once, then again while held. */
+  const beginHit = (t: HoldTarget, s: Screen): void => {
+    holdAt = s;
+    pressAt = performance.now();
+    pressNo++;
+    pressCell = 'c' in t ? `${t.c},${t.r}` : '';
+    preciousOwn = room && 'c' in t ? `${t.c},${t.r},${blockStack(room, t.c, t.r).length}` : '';
+    pressHit = false;
+    owed = null;
+    preciousWait = false;
+    toyWait = null;
+    hold.start(t);
+  };
+  /** The held press slid: aim at the block or plant under it now. */
+  const slide = (s: Screen): void => {
+    if (!hold.repeating) return;
+    holdAt = s;
+    const t = holdTargetAt(s);
+    // D7: sliding off the toy is no use of it.
+    if (toyWait && !(t?.kind === 'block' && t.c === toyWait.c && t.r === toyWait.r)) toyWait = null;
+    if (t && !('c' in t && `${t.c},${t.r}` === pressCell)) pressCell = '';
+    if (owed && !(t && 'c' in t && t.c === owed.c && t.r === owed.r)) owed = null;
+    if (t) hold.retarget(t);
+  };
+  /** `cancelled` = a second finger or the system ended the press: a hit that still waited is dropped. */
+  const letGo = (cancelled: boolean): void => {
+    holdAt = null;
+    hold.stop();
+    if (owed && !cancelled) queueTap(owed);
+    owed = null;
+    if (toyWait) {
+      const at = toyWait;
+      toyWait = null;
+      // A hold that was breaking with a block in the hand is no use of the toy.
+      if (!breaking) void useToy(at.c, at.r);
+    }
+    if (preciousWait) {
+      preciousWait = false;
+      label.hide();
+      toast('Precious: HOLD to break (likely lost).');
+    }
+  };
 
   // ---------- TARGET GHOST (VS 1 + B2-lite): exactly what a tap or hold would do ----------
   // The place ghost is the block's own shape (stairs turned to the facing the rule picks), colour and height (on top of the stack); red
@@ -756,44 +804,20 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     press(s: Screen): boolean {
       const t = holdTargetAt(s);
       if (!t) return false;
-      holdAt = s;
-      pressAt = performance.now();
-      pressNo++;
-      pressCell = 'c' in t ? `${t.c},${t.r}` : '';
-      pressHit = false;
-      owed = null;
-      preciousWait = false;
-      toyWait = null;
-      hold.start(t);
+      beginHit(t, s);
       return true;
     },
-    /** The held press slid: aim at the block or plant under it now. */
-    move(s: Screen): void {
-      if (!hold.repeating) return;
-      holdAt = s;
-      const t = holdTargetAt(s);
-      // D7: sliding off the toy is no use of it.
-      if (toyWait && !(t?.kind === 'block' && t.c === toyWait.c && t.r === toyWait.r)) toyWait = null;
-      if (t && !('c' in t && `${t.c},${t.r}` === pressCell)) pressCell = '';
-      if (owed && !(t && 'c' in t && t.c === owed.c && t.r === owed.r)) owed = null;
-      if (t) hold.retarget(t);
-    },
-    /** `cancelled` = a second finger or the system ended the press: a hit that still waited is dropped. */
+    move: slide,
     release(cancelled = false): void {
-      holdAt = null;
-      hold.stop();
-      if (owed && !cancelled) queueTap(owed);
-      owed = null;
-      if (toyWait) {
-        const at = toyWait;
-        toyWait = null;
-        void useToy(at.c, at.r);
-      }
-      if (preciousWait) {
-        preciousWait = false;
-        label.hide();
-        toast('Precious: HOLD to break (likely lost).');
-      }
+      letGo(cancelled);
+    },
+    /** A finger that had no press of ours (core/input.ts hold) lifted: a break hold stops punching. */
+    holdEnd(): void {
+      if (breaking && holdAt !== null) letGo(false);
+    },
+    /** The break hold aims again (after walking with the stick or keys). */
+    holdSlide(s: Screen): void {
+      if (breaking && holdAt !== null) slide(s);
     },
     /** The held block or seed does something at this point (it fits, or a block / plant is there): the tap is exact, no near-miss help. */
     handAt(s: Screen): boolean {
@@ -803,6 +827,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     },
     /** A tap with a block or seed selected: place it, stack it or plant it. True = used (else the tap walks). */
     tap(s: Screen): boolean {
+      if (breaking) return true; // a hold that broke never also places or walks (a lift that waited behind a long frame reads as a tap)
       // D7: a tap on a door, ball or campfire uses it (also with nothing in the hand).
       if (room && room.kind !== 'lakeside' && !h.busy()) {
         const t = cellAt(s);
@@ -844,12 +869,29 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       return false;
     },
     /**
+     * Holding still ON A BLOCK with a BLOCK selected breaks it like the fist (owner 1 Jan); a short tap still places on it.
      * Holding still on the floor with a BLOCK selected places a line of blocks along the cells the pointer passes. FV5 HOLD TO PLANT: with
      * a SEED it plants a row (soil cells and free block tops it passes), but only when the first held cell takes the seed: anywhere else
      * the hold still walks. FV6: a still hold on a plant the press did not take shows its field card. True = used.
      */
     holdPlace(s: Screen): boolean {
       if (!room || room.kind === 'lakeside') return false;
+      if (breaking) {
+        slide(s);
+        return true;
+      }
+      if (lineCell === '' && selected !== null && !isSeedId(selected)) {
+        const b = cellAt(s);
+        if (b?.on === 'block' && blockInCell(room, b.c, b.r)) {
+          breaking = true;
+          const t = holdTargetAt(s);
+          if (t) {
+            beginHit(t, s);
+            return true;
+          }
+          breaking = false;
+        }
+      }
       if (lineCell === '' && (selected === null || !isSeedId(selected))) {
         const p = cellAt(s);
         if (p?.on === 'plant') {
@@ -875,6 +917,8 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     },
     /** A press ended (any): the next hold starts a new line. */
     pressEnded(): void {
+      if (breaking) letGo(true);
+      breaking = false;
       cardKey = '';
       undo.close();
       lineCell = '';

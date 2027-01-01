@@ -58,6 +58,20 @@ export function sweepOver(q: SweepQueue, cell: RealmCell, look: SweepLook): bool
   return true;
 }
 
+/**
+ * The player walked away with the stick or keys: everything waiting is dropped and `cell` (under the finger, else in front) is next.
+ * Null, precious or untakeable = nothing; the next slide goes on. Natural ground still needs a press that started on it.
+ */
+export function redirectSweep(q: SweepQueue, cell: RealmCell | null, look: SweepLook): void {
+  q.current = null;
+  q.currentLook = null;
+  q.queue.length = 0;
+  if (!cell || look === 'precious' || !takes(q, key(cell), look)) return;
+  q.seen.add(key(cell));
+  q.current = { x: cell.x, y: cell.y, z: cell.z };
+  q.currentLook = look;
+}
+
 /** The cell still holds what the sweep took it for (a ripe plant stays a ripe plant; a block may turn out precious, or back). */
 function still(q: SweepQueue, c: RealmCell, was: SweepLook | null, now: SweepLook): boolean {
   const isBlock = (l: SweepLook | null): boolean => l === 'block' || l === 'ground' || l === 'precious';

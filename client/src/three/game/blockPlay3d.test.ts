@@ -143,3 +143,37 @@ it('a tap that waited never hits the soil after the crop on it was picked', asyn
   await crop.flush(1000);
   expect(crop.hits.filter((h) => h === 'plant')).toHaveLength(1);
 });
+
+it('HOLD TO BREAK: a held block breaks like the fist and that press never places; letting go stops it', async () => {
+  const { play, hits, flush } = setup(['dirt']);
+  play.select('stone');
+  expect(play.press({ x: 1, y: 1 })).toBe(false); // a short tap stays a stack
+  expect(play.holdPlace({ x: 1, y: 1 })).toBe(true);
+  for (let i = 0; i < 700; i += 16) { await flush(16); play.update(0.016, 0); }
+  expect(hits.length).toBeGreaterThanOrEqual(2);
+  expect(play.tap({ x: 1, y: 1 })).toBe(true); // swallowed
+  play.holdEnd();
+  const n = hits.length;
+  for (let i = 0; i < 700; i += 16) { await flush(16); play.update(0.016, 0); }
+  expect(hits).toHaveLength(n);
+});
+
+it('HOLD TO BREAK: a precious block needs its own longer hold and is never broken by sliding onto it', async () => {
+  const a = setup(['hearthstar']);
+  a.play.select('stone');
+  a.play.holdPlace({ x: 1, y: 1 });
+  for (let i = 0; i < 600; i += 16) { await a.flush(16); a.play.update(0.016, 0); }
+  expect(a.hits).toEqual([]);
+  for (let i = 0; i < 300; i += 16) { await a.flush(16); a.play.update(0.016, 0); }
+  expect(a.hits.length).toBeGreaterThan(0);
+  const b = setup(['dirt']);
+  b.play.press({ x: 1, y: 1 });
+  await b.flush(300); // the first hit's answer is in
+  const slid = { ...b.room(), blocks: { ...b.room().blocks, [blockKey(6, 5)]: [{ id: 'hearthstar' }] } } as never;
+  b.play.setRoom(slid);
+  Object.assign(under, { c: 6 });
+  b.play.move({ x: 2, y: 1 });
+  const n = b.hits.length;
+  for (let i = 0; i < 2000; i += 16) { await b.flush(16); b.play.update(0.016, 0); }
+  expect(b.hits).toHaveLength(n);
+});

@@ -49,6 +49,12 @@ export function setBlockHitCooldown(ms: number): void {
   blockHitCd = ms;
 }
 
+/** The stick or the walk keys are pushed (registered by the input router): a held action waits, then aims again. */
+let steeringNow: () => boolean = () => false;
+export function setHoldSteering(steering: () => boolean): void {
+  steeringNow = steering;
+}
+
 export function holdCooldown(target: HoldTarget): number {
   switch (target.kind) {
     case 'rock':
@@ -167,6 +173,16 @@ export class HoldControl {
 
   /** Every frame. At most one request in flight; holdTick decides when the next hit is due. */
   tick(): void {
+    if (this.pressed && steeringNow()) {
+      // You walk away yourself: the old target is let go (never walked back to); what is under the pointer is next (aim / retarget).
+      if (this.target) {
+        const last = this.state.lastHitAt;
+        this.softStop();
+        this.carry = last;
+        this.busy = false;
+      } else this.carry ??= null;
+      return;
+    }
     if (!this.target && this.pressed && this.carry !== undefined && !this.busy) {
       // BREAK ROW: the pointer did not move, so no retarget comes from a move: look under it ourselves.
       const next = this.deps.aim?.() ?? null;
@@ -201,6 +217,8 @@ export class HoldControl {
       (res) => {
         if (gen !== this.gen) return; // the hold ended (or a new one began) meanwhile
         this.busy = false;
+        // The finger slid on while this hit was out: its answer says nothing about the new target.
+        if (hitTarget.kind !== 'line' && hitTarget !== this.target) return;
         if (res === 'retry') {
           this.state = before; // too early: the next frame asks again, the cooldown was not used
           if (hitTarget.kind === 'line') this.queue.unshift({ c: hitTarget.c, r: hitTarget.r });

@@ -506,7 +506,11 @@ export function setupBeach3d(h: Beach3dHooks) {
         hold.start({ kind: 'tree', index: i });
         return true;
       },
-      move() {},
+      move(ray) {
+        const key = hold.repeating ? things?.pick(ray) : null;
+        const i = key ? KEYS.indexOf(key) : -1;
+        if (i >= 0 && things?.ready(key!)) hold.retarget({ kind: 'tree', index: i });
+      },
       release() {
         const pond = h.pond();
         if (pond?.fishing) pond.release();
