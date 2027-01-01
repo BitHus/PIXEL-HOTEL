@@ -58,7 +58,9 @@ export function kindColors(kind: string): BlockColors {
   else if (id && isSeeThrough(id)) {
     // SH4: glass reads by its tint, so the sides lean toward the light top colour (a dark side over the ground behind looks muddy).
     const look = blockLook(id);
-    c = { top: rgb(look.top), side: mix(rgb(look.base), rgb(look.top), 0.4) };
+    // plum over green grass is olive grey: purple glass is a clear violet on the land
+    const violet: Rgb | null = id === 'purple_glass' ? [0.42, 0.06, 0.75] : null;
+    c = violet ? { top: violet, side: violet } : { top: rgb(look.top), side: mix(rgb(look.base), rgb(look.top), 0.4) };
   } else if (id) {
     const look = blockLook(id);
     c = { top: mix(rgb(look.top), rgb('cream'), REALM_TOY.topLift), side: rgb(look.base) };

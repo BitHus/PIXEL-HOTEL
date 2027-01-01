@@ -228,8 +228,10 @@ export function snowCover(c: readonly [number, number, number], snow: readonly [
  *  meadow's tones and the trampled path (uPathA / uPathB) are decided per CELL of the grid and end in straight lines (groundLip.ts). World
  *  hashes, so nothing changes with the camera. `roof` = a roof or wall top: full cover.
  *  `atlas` = the block atlas is on this material: its bottom left pair is the land's own ground, so a painted green block (a hedge) is never
- *  taken for grass; it also has the ground marks (realmMeshCore.ts groundMark). */
-const snowCoverGlsl = (roof: boolean, atlas: boolean, small = false): string => {
+ *  taken for grass; it also has the ground marks (realmMeshCore.ts groundMark).
+ *  HEATHER (1 Jan): mauve is only heath on that own ground (or a loose plant on it). Purple plaster, obsidian, purple glass and every other mauve
+ *  block got the olive turf of the heath on its top. */
+const snowCoverGlsl = (roof: boolean, atlas: boolean, small = false, glass = false): string => {
   const own = atlas ? ` * step(vMapUv.y, ${(1 / ATLAS_ROWS).toFixed(6)}) * step(vMapUv.x, ${(1 / ATLAS_PAIRS).toFixed(6)})` : '';
   return `{
     vec3 c0 = diffuseColor.rgb;
@@ -284,7 +286,7 @@ const snowCoverGlsl = (roof: boolean, atlas: boolean, small = false): string => 
     }
     float sBlue = smoothstep(0.02, 0.1, c0.b - max(c0.r, c0.g));
     float sGreen = smoothstep(0.0, 0.05, c0.g - max(c0.r, c0.b));
-    float sPlant = max(sGreen, smoothstep(0.01, 0.05, min(c0.r, c0.b) - c0.g));
+    float sPlant = max(sGreen, smoothstep(0.01, 0.05, min(c0.r, c0.b) - c0.g)${glass ? ' * 0.0' : own});
     float sK = (${SNOW_BARE.toFixed(3)} + ${(1 - SNOW_BARE).toFixed(3)} * sPlant) * (1.0 - ${(1 - SNOW_WATER_KEEP).toFixed(3)} * sBlue);
     float h1 = fract(sin(dot(pc, vec2(12.9898, 78.233))) * 43758.5453);
     float n1 = gDrift(pc);
@@ -347,9 +349,9 @@ ${GROUND_PAINT_GLSL}${GROUND_LIP_GLSL}`;
 /**
  * The cut-away tube + depth haze on a realm material, and (season = true, the default) the season cover: top faces (world normal up)
  * lerp toward the snow colour by uSnow, every face is multiplied by uTint. Lava passes season = false (no snow on lava); roofs pass 'roof' (full cover, MED-3); the little
- * plants and stones pass 'small' (no snow on leaves and petals, none on the path).
+ * plants and stones pass 'small' (no snow on leaves and petals, none on the path); glass passes 'glass' (purple glass is no heather).
  */
-export function withCut(m: THREE.Material, u: CutUniforms, season: boolean | 'roof' | 'small' = true, gem: GemUniforms | null = null): void {
+export function withCut(m: THREE.Material, u: CutUniforms, season: boolean | 'roof' | 'small' | 'glass' = true, gem: GemUniforms | null = null): void {
   // MED-3: the shader text depends on `season`, so the program cache key must too (the default key is the callback's source).
   // JEWEL HEARTS 19 DEC: and on the gem glow (only the solid atlas material has it)
   m.customProgramCacheKey = () => `realmCut:${season}${gem ? ':gem1' : ''}`;
@@ -368,7 +370,7 @@ export function withCut(m: THREE.Material, u: CutUniforms, season: boolean | 'ro
           `#include <color_fragment>
   vec3 groundTilt = vec3(0.0); // which way (world) the soft lips lean, for the light
   float sideLift = 0.0;
-  ${snowCoverGlsl(season === 'roof', marks, season === 'small')}`,
+  ${snowCoverGlsl(season === 'roof', marks, season === 'small', season === 'glass')}`,
         )
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${marks ? '\n  normal = normalize(normal + (viewMatrix * vec4(groundTilt, 0.0)).xyz);' : ''}`)
         .replace(
@@ -471,7 +473,7 @@ export function createChunks(realm: Realm, look: MeshLook): ChunkView {
   const gemU = gemUniforms();
   withCut(solidMat, cut, true, gemU);
   withCut(lavaMat, cut, false); // ST3-2: no snow on lava
-  withCut(glassMat, cut);
+  withCut(glassMat, cut, 'glass');
   const nx = Math.ceil(realm.w / CHUNK);
   const nz = Math.ceil(realm.d / CHUNK);
   const meshes = new Map<number, { solid: THREE.Mesh | null; lava: THREE.Mesh | null; glass: THREE.Mesh | null }>();

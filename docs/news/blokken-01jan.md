@@ -1,0 +1,1 @@
+- 1 Jan (local). The twenty weakest blocks look right: no more olive moss on purple blocks, obsidian and purple glass, slate, chalk, whetstone, marble, Sunvault and the ember blocks each have a face of their own.
