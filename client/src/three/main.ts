@@ -101,7 +101,7 @@ import { addMenuExtras3d, addResetRow3d, addSettingsRows3d } from './game/settin
 import { setupPwa } from '../pwa/pwaClient.ts';
 import { beginBarStart, clearBarStart, setupStartBar3d, startChoice } from './game/startBar3d.ts';
 import { setupTapForgive3d } from './game/tapForgive3d.ts';
-import { createRoomCues } from './game/roomCues3d.ts';
+import { createRoomCues, roomItemWord } from './game/roomCues3d.ts';
 import { setupRestore3d } from './game/restore3d.ts';
 import { createHover3d } from './core/hover3d.ts';
 import { createNearCue3d } from './core/nearCue3d.ts';
@@ -785,6 +785,17 @@ async function start(): Promise<void> {
     ui, canvas: stage.canvas,
     word: (at) => {
       if (panels.open !== null || hud.menu.isOpen || build.busy || paint.active || lake.fishing || tavern.pour.waiting || tavern.closeUp) return null;
+      if (!realm.active && !runOn() && places.own && view.room.kind === 'shop') {
+        const aim = nearCue.bubbleAt(at) ?? at;
+        const disc = input.discAt(aim);
+        const inHand = blocks.handAt(aim);
+        if (!inHand && forgive.guideDoorAt(aim)) return 'Go';
+        const ray = disc === null ? input.roomAim(aim, inHand).r : rayAt(aim);
+        if (disc === null && restore.spots().some((s) => ray.ray.intersectsBox(s.box))) return 'Repair';
+        const word = tavern.hoverWord(ray, disc, (item) => roomItemWord(item, forgive));
+        if (word || disc !== null) return word;
+        return view.pickDoor(ray) ? 'Go' : null;
+      }
       return nearCue.hovered(at) ?? (!realm.active && !runOn() && view.pickDoor(rayAt(at)) ? 'Go' : null);
     },
   });

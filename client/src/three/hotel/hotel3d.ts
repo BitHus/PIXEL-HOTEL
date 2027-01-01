@@ -51,9 +51,9 @@ export interface Hotel3dHooks {
 
 /** NEAR CUE: what each lobby piece is for. Only the desk (whose room to visit) lights up; the lift is a way out: its mat says so. */
 const HOTEL_CUES: Readonly<Record<string, { act: CueAct; quiet?: boolean }>> = {
-  hotel_desk: { act: 'book' }, guest_ledger: { act: 'book', quiet: true }, key_pigeonholes: { act: 'book', quiet: true }, desk_bell: { act: 'talk', quiet: true },
-  lift_gate: { act: 'down', quiet: true }, grand_stair: { act: 'down', quiet: true }, upper_arch: { act: 'down', quiet: true }, fire_bowl: { act: 'light', quiet: true },
-  hotel_notice_board: { act: 'read', quiet: true }, portrait_frame: { act: 'look', quiet: true }, welcome_lectern: { act: 'book', quiet: true },
+  hotel_desk: { act: 'open' }, guest_ledger: { act: 'open', quiet: true }, key_pigeonholes: { act: 'open', quiet: true }, desk_bell: { act: 'ring', quiet: true },
+  lift_gate: { act: 'lift', quiet: true }, grand_stair: { act: 'lift', quiet: true }, upper_arch: { act: 'lift', quiet: true }, fire_bowl: { act: 'talk', quiet: true },
+  hotel_notice_board: { act: 'open', quiet: true }, portrait_frame: { act: 'open', quiet: true }, welcome_lectern: { act: 'read', quiet: true },
 };
 
 const DESK_FRONT = { x: 9 * U, y: 2.5 * U };

@@ -1,9 +1,17 @@
 // 3D: what a game Guest looks like right now (pure): walking a path, sitting at its seat spot, or standing (bar guests, waiting).
 // The GameAPI sends the guest list with each one's path; the 3D view animates the path itself (like the 2D GuestViews).
-import { isDrinkId, riddleOpen, type Guest, type MaterialId, type Point } from '@pixel-hotel/shared';
+import { canTreat, type TavernView, isDrinkId, riddleOpen, type Guest, type MaterialId, type Point } from '@pixel-hotel/shared';
 import { YAW } from '../core/facing.ts';
 
 export { YAW };
+
+/** The same action for a guest's body and its mouse hint. */
+export function guestAction(view: Pick<TavernView, 'guests' | 'tray'>, guest: Guest, fromDisc = false): 'serve' | 'guess' | 'treat' | null {
+  if (fromDisc && !wantedItem(guest)) return null;
+  if (canTreat(view, guest.id)) return 'treat';
+  if (guest.phase !== 'order' || !guest.order) return null;
+  return riddleOpen(guest.order) ? 'guess' : 'serve';
+}
 
 export type GuestPose =
   | { kind: 'walk'; path: Point[] }

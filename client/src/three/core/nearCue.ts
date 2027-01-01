@@ -6,10 +6,11 @@
 // ready to take. Folk, decor, seats, trees, water, blocks are `quiet`: a tap on them flashes, walking past shows nothing. Doors and ways
 // out have no bubble either: their mat of light on the ground says it (room/doorMats3d.ts).
 // Every place lists its things with Place3d.cues(); drawing: nearCue3d.ts. No game rules, no three.js, no DOM here.
-import type { InteractKind } from '@pixel-hotel/shared';
+import type { FurnitureType, InteractKind } from '@pixel-hotel/shared';
 import type { IconName } from '../../ui/pixelIcons.ts';
 
 export type CueAct =
+  | 'serve' | 'guess' | 'treat' | 'ring' | 'lift' | 'adopt' | 'build' | 'toggle' | 'wash' | 'use' | 'cask' | 'menu'
   | 'talk' | 'shop' | 'read' | 'task' | 'look' | 'book' | 'play' | 'open' | 'dig' | 'pick' | 'down' | 'light'
   | 'home' | 'rod' | 'axe' | 'pickaxe' | 'pour' | 'food' | 'cook' | 'brew' | 'sit';
 
@@ -29,6 +30,8 @@ export function bubbleAim(spots: readonly BubbleSpot[], at: { x: number; y: numb
 
 /** The approved picture of each action (nothing new is drawn for this). A seller shows its own wares instead (shopPicture.ts). */
 export const CUE_ICON: Readonly<Record<CueAct, IconName>> = {
+  serve: 'food', guess: 'quest', treat: 'food', ring: 'act_use', lift: 'act_down', adopt: 'house', build: 'shovel',
+  toggle: 'lantern', wash: 'act_use', use: 'act_use', cask: 'potion', menu: 'board',
   talk: 'chat', shop: 'sign_open', read: 'board', task: 'quest', look: 'look', book: 'book', play: 'star', open: 'act_use', dig: 'shovel', pick: 'sprout',
   down: 'act_down', home: 'house', light: 'lantern', rod: 'rod', axe: 'axe', pickaxe: 'pickaxe', pour: 'potion', food: 'food', cook: 'pot', brew: 'potion', sit: 'chair',
 };
@@ -37,9 +40,16 @@ export const CUE_TOOL: Partial<Record<CueAct, 'rod' | 'axe' | 'pickaxe'>> = { ro
 
 /** The word of each action on the hand button (core/handButton3d.ts). */
 export const CUE_WORD: Readonly<Record<CueAct, string>> = {
-  talk: 'Talk', shop: 'Buy', read: 'Read', task: 'Task', look: 'Look', book: 'Book', play: 'Play', open: 'Open', dig: 'Dig', pick: 'Pick',
+  serve: 'Serve', guess: 'Guess', treat: 'Treat', ring: 'Ring', lift: 'Lift', adopt: 'Adopt', build: 'Build',
+  toggle: 'Toggle', wash: 'Wash', use: 'Use', cask: 'Open', menu: 'Menu',
+  talk: 'Talk', shop: 'Shop', read: 'Read', task: 'Task', look: 'Look', book: 'Book', play: 'Play', open: 'Open', dig: 'Dig', pick: 'Pick',
   down: 'Down', home: 'Go in', light: 'Light', rod: 'Fish', axe: 'Chop', pickaxe: 'Dig', pour: 'Pour', food: 'Food', cook: 'Cook', brew: 'Brew', sit: 'Sit',
 };
+
+/** A gift also has a picture, but only finished products can be taken. */
+export function cueWord(c: Pick<Cue, 'act' | 'ready'>): string {
+  return c.ready && c.act !== 'open' ? 'Take' : CUE_WORD[c.act];
+}
 
 /** A box on the ground (cells): middle, half sizes, height. */
 export interface CueBox { x: number; z: number; hw: number; hd: number; h: number }
@@ -193,18 +203,24 @@ export function createCueState() {
 }
 
 /** What a tap on a placed piece does, as a cue (null = no cue of its own: the till beside the taps, a plain use without a story). */
-export function furnitureAct(kind: InteractKind, seats: boolean): CueAct | null {
+export function furnitureAct(kind: InteractKind, seats: boolean, use?: FurnitureType['use'], id?: string): CueAct | null {
   switch (kind) {
     case 'stove': return 'cook';
     case 'barrel': return 'brew';
-    case 'cask': return 'brew';
+    case 'cask': return 'cask';
     case 'taps':
     case 'pour': return 'pour';
     case 'stash': return 'food';
     case 'bar':
-    case 'register': return 'read';
+    case 'register': return 'menu';
     case 'seat': return 'sit';
-    case 'use': return seats ? 'sit' : 'open';
+    case 'use':
+      if (id === 'sink') return 'wash';
+      if (use === 'toggle' || use === 'fire') return 'toggle';
+      if (use === 'music' || use === 'dice' || use === 'darts') return 'play';
+      if (use === 'clock') return 'read';
+      if (use === 'pet') return 'use';
+      return seats ? 'sit' : 'open';
     default: return null;
   }
 }

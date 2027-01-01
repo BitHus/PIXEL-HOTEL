@@ -318,7 +318,7 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
     });
     for (const w of WOODS_WAYS) {
       const r = woodsWayRect(w);
-      out.push(thingCue(`way:${w}`, (r.x + r.w / 2) / U, (r.y + r.h / 2) / U, 0.6, 2.4, 'down', stageOpen(w) ? {} : { quiet: true }));
+      out.push(thingCue(`way:${w}`, (r.x + r.w / 2) / U, (r.y + r.h / 2) / U, 0.6, 2.4, stageOpen(w) ? 'home' : 'look', stageOpen(w) ? {} : { quiet: true }));
     }
     return out;
   };

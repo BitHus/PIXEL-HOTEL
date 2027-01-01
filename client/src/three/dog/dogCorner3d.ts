@@ -182,7 +182,7 @@ export function createDogCorner(h: DogCornerHooks, parent: THREE.Object3D, snow:
     /** NEAR CUE: the ring round the dog and 'a home' over it; adopted = only a tap on Maud flashes. */
     cue: (): Cue =>
       dog
-        ? thingCue('dog', world.x, world.z, 0.68, 1.25, 'home', { body: { x: DOG_CORNER.col + DOG_CORNER.w / 2, z: DOG_CORNER.row + DOG_CORNER.d / 2, hw: DOG_CORNER.w / 2, hd: DOG_CORNER.d / 2, h: 1.3 } })
+        ? thingCue('dog', world.x, world.z, 0.68, 1.25, 'adopt', { body: { x: DOG_CORNER.col + DOG_CORNER.w / 2, z: DOG_CORNER.row + DOG_CORNER.d / 2, hw: DOG_CORNER.w / 2, hd: DOG_CORNER.d / 2, h: 1.3 } })
         : thingCue('maud', DOG_CORNER.col + MAUD_AT.x, DOG_CORNER.row + MAUD_AT.z, 0.36, 1.72, 'talk', { quiet: true }),
     update(dt: number, t: number): void {
       maud.update(dt, t);

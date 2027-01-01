@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { pixelIconUrl, type IconName } from '../../ui/pixelIcons.ts';
 import { boxScreenRect } from '../game/tapForgivePick.ts';
 import { reducedMotion } from './particles3d.ts';
-import { bubbleAim, CUE, CUE_ICON, CUE_TOOL, CUE_WORD, createCueState, newsCues, readyCues, type BubbleSpot, type Cue, type CueAct } from './nearCue.ts';
+import { bubbleAim, CUE, CUE_ICON, CUE_TOOL, cueWord, createCueState, newsCues, readyCues, type BubbleSpot, type Cue, type CueAct } from './nearCue.ts';
 import { guideTarget } from './worldMarkStore.ts';
 import { distanceToRect, type Point, type Rect } from '@pixel-hotel/shared';
 import { BUBBLE_TAIL, bubblePx, createCueBubble } from './cueBubble.ts';
@@ -177,7 +177,6 @@ export function createNearCue3d(h: NearCueHooks) {
     }
     return best;
   };
-  const wordOf = (c: Cue): string => (c.ready && c.act !== 'open' ? 'Take' : CUE_WORD[c.act]);
 
   return {
     /** PC MOUSE: the word of the thing under the pointer (its bubble too), or null. It lights and chooses nothing. */
@@ -187,7 +186,7 @@ export function createNearCue3d(h: NearCueHooks) {
       refresh(s, performance.now());
       const aim = bubbleAim(spots, at);
       const c = under(s, aim ?? at);
-      return c ? wordOf(c) : null;
+      return c ? cueWord(c) : null;
     },
     /** Once a frame, after the camera moved. */
     update(now: number): void {
@@ -266,7 +265,7 @@ export function createNearCue3d(h: NearCueHooks) {
       if (!usable || !place) return null;
       // A tool's own work shows the tool in your hand; everything else the picture of its bubble (the taps a mug, a finished dish itself).
       const own = usable.ready ?? usable.icon;
-      return { word: wordOf(usable), icon: own ? { url: own } : CUE_TOOL[usable.act] ? null : CUE_ICON[usable.act], at: middle(place, usable) };
+      return { word: cueWord(usable), icon: own ? { url: own } : CUE_TOOL[usable.act] ? null : CUE_ICON[usable.act], at: middle(place, usable) };
     },
     /** What is lit now (e2e). */
     get lit(): { id: string; act: CueAct; bubble: boolean } | null {
