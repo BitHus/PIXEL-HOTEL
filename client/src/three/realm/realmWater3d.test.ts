@@ -37,7 +37,7 @@ describe('casting from a water gauge', () => {
     const follow = vi.fn((_path: RealmCell[], _arrive: () => void) => { walking = true; });
     const walker = { get walking() { return walking; }, follow, faceTo: vi.fn() };
     const water = createRealmWater3d({
-      api: { realmFish }, pond: { fishing: false, bait: () => undefined, castAt },
+      api: { realmFish }, pond: { fishing: false, ready: () => true, bait: () => undefined, castAt },
       gaugeCast, walker: () => walker, grid: () => grid, active: () => true,
       toast, bagChanged,
     } as unknown as RealmWater3dHooks);
@@ -130,6 +130,34 @@ describe('BUCKET 18 DEC: a scoop re-reads the realm so the runoff follows', () =
 });
 
 describe('SWIM 26 DEC: who takes a tap on water', () => {
+  it('a short walk during cooldown cannot spend bait after stopping on own land', () => {
+    const grid = newGrid(2, 17, 16);
+    const hit: Face = { x: grid.x0 + 5, y: 7, z: grid.z0 + 5, n: [0, 1, 0] };
+    setCell(grid, hit.x, hit.y, hit.z, R_WATER);
+    const walker = { walking: false };
+    let open = false;
+    const delayed: Array<() => void> = [];
+    const bait = vi.fn();
+    const realmFish = vi.fn(async () => ({ kind: 'refused', problem: 'cooldown' }));
+    const water = createRealmWater3d({
+      api: { realmFish }, rodHeld: () => true,
+      pond: { fishing: false, bait, ready(go?: () => void) {
+        if (!open && go) delayed.push(go);
+        return open;
+      } },
+      grid: () => grid, walker: () => walker, active: () => true, toast: vi.fn(),
+    } as unknown as RealmWater3dHooks);
+    expect(water.tap(hit, null, false)).toBe(true);
+    walker.walking = true;
+    walker.walking = false;
+    open = true;
+    delayed.forEach(go => go());
+    expect(realmFish).not.toHaveBeenCalled();
+    expect(bait).not.toHaveBeenCalled();
+    water.tap(hit, null, false);
+    expect(realmFish).toHaveBeenCalledOnce();
+  });
+
   it('the rod casts; an empty hand or a block leaves the tap to the swimmer', () => {
     const grid = newGrid(2, 17, 16);
     const hit: Face = { x: grid.x0 + 5, y: 7, z: grid.z0 + 5, n: [0, 1, 0] };
@@ -137,7 +165,7 @@ describe('SWIM 26 DEC: who takes a tap on water', () => {
     let rod = false;
     const realmFish = vi.fn(async () => ({ kind: 'refused', problem: 'cooldown' }));
     const water = createRealmWater3d({
-      api: { realmFish }, pond: { fishing: false, bait: () => undefined }, rodHeld: () => rod,
+      api: { realmFish }, pond: { fishing: false, ready: () => true, bait: () => undefined }, rodHeld: () => rod,
       grid: () => grid, walker: () => null, active: () => true, toast: vi.fn(),
     } as unknown as RealmWater3dHooks);
     expect(water.tap(hit, null, false)).toBe(false);

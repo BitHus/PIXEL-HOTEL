@@ -1,6 +1,6 @@
-import { baitOffers } from '@pixel-hotel/shared';
+import { baitOffers, SHOP_BAITS } from '@pixel-hotel/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { bagBait, baitReturned, refreshBagBait, setBagBait } from './bagBait.ts';
+import { bagBait, baitReturned, lastBaitText, refreshBagBait, setBagBait } from './bagBait.ts';
 
 const TURNIP = { roasted_turnip: 1 } as const;
 
@@ -33,4 +33,9 @@ describe('bait kept: the last portion comes back with its choice', () => {
     refreshBagBait({});
     expect(refreshBagBait(TURNIP)).toBeUndefined();
   });
+});
+
+it('the last portion is told by its own name, dish or shop bait', () => {
+  expect(lastBaitText('roasted_turnip')).toBe('Your last Roasted turnip is on the hook.');
+  for (const b of SHOP_BAITS) expect(lastBaitText(b.id)).toContain(b.name);
 });

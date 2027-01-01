@@ -9,7 +9,7 @@
 import './lakeBait3d.css';
 import './fishCalm3d.css';
 import { createDoorWatch, matMiddle, OUT_RIGHT, tapsDoorway, type DoorHere } from './doorIntent.ts';
-import { bagBait, baitReturned, recordBagCatch, refreshBagBait, setBagFishRecords } from './bagBait.ts';
+import { bagBait, baitReturned, lastBaitText, recordBagCatch, refreshBagBait, setBagFishRecords } from './bagBait.ts';
 import * as THREE from 'three';
 import {
   atJetty, AXE_COOLDOWN_MS, bandOdds, getSurpriseSource, escapeText, BASE_CATCH_TYPES, FISH_REEL_FULL, FISH_REEL_START, bobberState, dragRoom, fishTopSpeed, FISH_STREAK_N, CHOP_REACH_PX, FISH_NIBBLE_PULSE_MS, FISH_TICK_MS, PALETTE, RANK_COLORS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, weighInTalkLine, weighInView, type WeighInView,
@@ -62,7 +62,7 @@ import { freeHeldCopies, showHeld, showThrough } from '../core/avatarXray3d.ts';
 import { createFishLeap } from './fishLeap3d.ts';
 import { createOneAtATime, onFreeEscape } from './lineGuards.ts';
 import { createFishLine } from './fishLine3d.ts';
-import { biteRings, bobberPose, castRecovery, DIVE_RATE, glide, type Glide, RISE_RATE, standAside, fishGlint, NIBBLE_WEIGHT, fightLeapNow, lineHum, lineSag, openingMove, OPENING_LEAP_MS, rodKick, rodLoad, sagStep, springStep, thrashSplash, type RodSpring } from './fishFeel.ts';
+import { biteRings, bobberPose, castRecovery, DIVE_RATE, glide, type Glide, RISE_RATE, standAside, fishGlint, NIBBLE_WEIGHT, fightLeapNow, flightElapsed, lineHum, lineSag, openingMove, OPENING_LEAP_MS, pressCounts, rodKick, rodLoad, sagStep, springStep, thrashSplash, type RodSpring } from './fishFeel.ts';
 import { createBiteTray } from './biteTray3d.ts';
 import { createFishSpots, createWordPop } from './fishSpots3d.ts';
 import { castWord, endWord, type FishWord } from './fishSpotLook.ts';
@@ -332,9 +332,13 @@ export function setupLake3d(h: Lake3dHooks) {
   // ---------- Fishing ----------
   const bar = createFishTouch(h.ui, {
     onHold(on) {
-      if (session) queue.push({ t: on ? 'press' : 'release' });
+      if (session && (!on || pressCounts(session.phase, landedMs))) queue.push({ t: on ? 'press' : 'release' });
     },
     onStop: () => stopFishing(),
+    onStrain() {
+      audio3d.fishCue('creak');
+      haptic('hurt');
+    },
   });
   const bobber = new THREE.Group();
   // A real float (25 Dec): white under water, red on top and a short red stick.
@@ -478,6 +482,9 @@ export function setupLake3d(h: Lake3dHooks) {
   let steppedMs = 0;
   let earlyAt: number | null = null;
   let castAge: number | null = null;
+  /** Ms since the bobber landed; null = it is still in the air. */
+  let landedMs: number | null = null;
+  const castReady = (): boolean => fishRecastReady(earlyAt, performance.now());
   /** SMOOTH 25 DEC: how deep the bobber is pulled down and how far it is towed (world units), gliding; ms since the bite; and a line that
    *  comes in empty: from where and how long ago. */
   const REST: Glide = { x: 0, v: 0 };
@@ -607,13 +614,14 @@ export function setupLake3d(h: Lake3dHooks) {
   });
 
   const tapWater = async (p: Point): Promise<void> => {
-    if (!fishRecastReady(earlyAt, performance.now())) return;
+    const cast = (): void => void (active && !session && !casting && tapWater(p));
+    if (!castReady()) return;
     const plan = await api.castAt(p);
-    if (!plan && (await lacksTool(api, 'rod'))) return offerTool(takeHooks, 'rod'); // TOOLS 21 DEC
+    if (!plan && (await lacksTool(api, 'rod'))) return offerTool({ ...takeHooks, goOn: cast }, 'rod'); // TOOLS 21 DEC
     if (!plan) return toast('There is no way to the water there.');
     const my = beginCast(at3(plan.bobber, WATER_Y));
     inPond = false;
-    again = () => void (active && !session && !casting && tapWater(p));
+    again = cast;
     group.add(fishGroup);
     // Already on the spot: cast at once. The path still names it, and a route of no length never arrives (people/gait.ts: 0 px left = speed 0).
     const there = Math.hypot(me.pos.x - plan.spot.x, me.pos.y - plan.spot.y) < 1;
@@ -763,6 +771,8 @@ export function setupLake3d(h: Lake3dHooks) {
       prevMood = undefined;
       landWord = inPond || river ? null : castWord(s);
       guideEvent('line_out'); // the very first time the frog says how it goes
+      landedMs = null;
+      if (s.bait) void tellLastBait(s.bait, my);
       castAge = reducedMotion() ? 0 : -CAST_LOOSE_MS; // the rod goes back first, the line leaves with the whip
       if (castAge < 0) fishPose('cast'); // it ends in the waiting pose
       inFrac = 0;
@@ -770,6 +780,12 @@ export function setupLake3d(h: Lake3dHooks) {
       nibbled = false;
       nibbleAge = 1e9;
     });
+  }
+
+  /** 1 JAN: the last portion went on the hook: said now, or the next casts quietly have none. */
+  async function tellLastBait(dish: string, my: number): Promise<void> {
+    const left = (await api.getInventory()).materials[dish as MaterialId] ?? 0;
+    if (left <= 0 && my === gen && session) toast(lastBaitText(dish));
   }
 
   /** The shadow of this line's catch; a rare fish has its own outline, rim and glint (RARE IN THE WATER). */
@@ -826,7 +842,7 @@ export function setupLake3d(h: Lake3dHooks) {
 
   /** W6: a tap on a pond water column in the realm: walk to the nearest bank cell (never the water), face the water, cast. */
   const tapPond = (o: PondCast): void => {
-    if (!fishRecastReady(earlyAt, performance.now())) return;
+    if (!castReady()) return;
     const spot = o.plan?.spot ?? nearestPondCast(o.grid, o.from, o.water);
     const bob = o.plan?.bobber ?? (spot ? pondBobberCell(o.grid, spot, o.water) : null);
     if (!spot || !bob) return toast('There is no way to the water there.');
@@ -1147,6 +1163,7 @@ export function setupLake3d(h: Lake3dHooks) {
   };
 
   const updateFishing = (dtMs: number, t: number): void => {
+    if (landedMs !== null) landedMs += dtMs;
     warmUp();
     bar.turn(dtMs);
     nibbleAge += dtMs;
@@ -1273,7 +1290,7 @@ export function setupLake3d(h: Lake3dHooks) {
     bobber.visible = true;
     // FISHING FEEL 17 DEC: the rod bends toward the line by its load (a spring: twitches, yanks and the strike's whip ease out).
     rod = springStep(rod, castAge !== null ? 0 : rodLoad(st.look, strain, s.fishMood) * feel.bend, dtMs, feel);
-    if (st.look === 'reel' && strain > 0.7) audio3d.fishCue('creak');
+    if (st.look === 'reel' && red > 0.7) audio3d.fishCue('creak'); // the line's own tension: it creaked too when the box was only past the fish
     // The body fishes along; another gesture (an emote, the catch) goes first.
     const doing = me.c.gestureNow;
     me.c.pull = strain;
@@ -1288,6 +1305,7 @@ export function setupLake3d(h: Lake3dHooks) {
       bobber.position.y += Math.sin(k * Math.PI) * 0.9;
       if (k >= 1) {
         castAge = null;
+        landedMs = 0;
         rings.add(spot);
         splash.burst(spot, landWord ? 0.8 : 0.45);
         if (landWord) word.show(landWord, spot);
@@ -1321,7 +1339,7 @@ export function setupLake3d(h: Lake3dHooks) {
     end.y = Math.max(end.y + 0.14 * BOBBER_SCALE, castAge === null ? wy : -Infinity);
     sag = castAge !== null ? 0.18 : sagStep(sag, lineSag(st.look, tip.distanceTo(end), strain), st.look, dtMs);
     drawLine(tip, end, sag, red, t);
-    acc += fishingElapsed(s.phase, dtMs);
+    acc += castAge !== null && s.phase === 'wait' ? flightElapsed(s.waitMs - acc, dtMs) : fishingElapsed(s.phase, dtMs);
     if (stepping.busy) return;
     const inputs = queue.splice(0);
     const dt = acc;
@@ -1389,6 +1407,10 @@ export function setupLake3d(h: Lake3dHooks) {
     move(s: Screen, ray: THREE.Raycaster, ground: Point | null): void;
     release(): void;
     readonly fishing: boolean;
+    /** A fish is on the line (the bite, the reel, the thumb's moment after the catch), here or at realm water. */
+    readonly reeling: boolean;
+    /** A quick tap that did not come through press(): a tap on the line while one is out. False = no line. */
+    tapLine(): boolean;
     /** Redirect an approach to the river without interrupting an active line or catch. */
     cancelCastWalk(): boolean;
     waterAt(p: Point | null): boolean;
@@ -1409,6 +1431,8 @@ export function setupLake3d(h: Lake3dHooks) {
       /** A tap on a pond water column (getCell = R_WATER): walk to the bank, cast with the lake rules. */
       tap(o: PondCast): void;
       bait(): FishBait | undefined;
+      /** A premature tap expires immediately, even if the player stays at the bank. */
+      ready(): boolean;
       /** Realm water already started its own fishing session. No `scene` = the park's own river (woods/parkWood3d.ts). */
       castAt(o: WaterCast): void;
       /** While a pond line is out a press anywhere is the reel press; true = claimed (the realm must not punch or walk). */
@@ -1432,6 +1456,7 @@ export function setupLake3d(h: Lake3dHooks) {
       },
       tap: (o) => tapPond(o),
       bait: bagBait,
+      ready: castReady,
       castAt: (o) => castAtWater(o),
       press() {
         if (inPond && nowShow().quiet) return true; // F2: still the reeling thumb
@@ -1460,6 +1485,15 @@ export function setupLake3d(h: Lake3dHooks) {
     },
     get fishing() {
       return session !== null || casting || (active && show.quiet);
+    },
+    get reeling() {
+      return (session !== null && session.phase !== 'wait') || nowShow().quiet;
+    },
+    tapLine() {
+      if (!session) return false;
+      bar.water(true);
+      bar.water(false);
+      return true;
     },
     cancelCastWalk() {
       if (!casting || !me.c.walking || session || show.quiet) return false;

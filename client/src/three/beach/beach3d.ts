@@ -396,7 +396,10 @@ export function setupBeach3d(h: Beach3dHooks) {
   async function fish(tapped: Point): Promise<void> {
     const pond = h.pond();
     if (!pond) return;
-    if (await lacksTool(api, 'rod')) return offerTool(takeHooks, 'rod');
+    const since = castGen;
+    const later = (): void => void (since === castGen && things && !pond.fishing && fish(tapped));
+    if (!pond.ready()) return;
+    if (await lacksTool(api, 'rod')) return offerTool({ ...takeHooks, goOn: later }, 'rod');
     const aim = castToward(me.pos, tapped, (p) => beachCast(me.pos, p, caveOpen));
     if (!aim) return toast('There is no way to that water.');
     const { at: target, cast: spot } = aim;

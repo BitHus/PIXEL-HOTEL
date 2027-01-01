@@ -91,6 +91,8 @@
   transition: opacity 140ms;
   will-change: transform;
 }
+/* The line strains under the thumb: the box is no longer 'good' green. */
+#ui .fish-reel.strain .fish-lane-box { background: #e25c3c; box-shadow: inset 0 0 0 2px #ffc9a8, 0 0 0 1px rgba(70, 20, 10, 0.6); }
 #ui .fish-lane-fish { position: absolute; left: -22px; top: 10px; width: 44px; height: 24px; will-change: transform; }
 #ui .fish-lane-fish svg { display: block; overflow: visible; fill: #16324a; }
 #ui .fish-lane-fish .fish-eye { fill: #d8f1fb; }
@@ -124,6 +126,7 @@
   pointer-events: none;
   transition: opacity 220ms;
 }
+#ui .fish-say.urgent { background: #b8322c; color: #fff; font-size: 18px; line-height: 22px; transition: none; }
 #ui .fish-say.off { opacity: 0; }
 #ui .fish-bar.fish-reel .fish-quit { top: auto; bottom: -2px; right: -2px; opacity: 0; pointer-events: none; transition: opacity 220ms; }
 #ui .fish-bar.fish-reel[data-phase='reel'] .fish-quit { opacity: 1; pointer-events: auto; }

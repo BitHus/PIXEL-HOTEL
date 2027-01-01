@@ -207,7 +207,10 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
 
   async function fish(target: Point): Promise<void> {
     const { pond } = lake;
-    if (await lacksTool(api, 'rod')) return offerTool(takeHooks, 'rod');
+    const since = castGen;
+    const later = (): void => void (since === castGen && nodes && !lake.fishing && !pond.fishing && fish(target));
+    if (!pond.ready()) return;
+    if (await lacksTool(api, 'rod')) return offerTool({ ...takeHooks, goOn: later }, 'rod');
     const cast = castToward(me.pos, target, (p) => woodsCast(me.pos, p, WOODS_CAST_REACH_PX))?.cast;
     if (!cast) return toast('There is no way to that water.');
     const my = ++castGen;
