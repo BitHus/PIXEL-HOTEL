@@ -242,7 +242,10 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     if (still) h.skipOne();
   });
   skipBtn.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') h.skipOne();
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (!e.repeat) h.skipOne();
   });
 
   window.addEventListener('resize', () => draw()); // the auto mode follows the orientation

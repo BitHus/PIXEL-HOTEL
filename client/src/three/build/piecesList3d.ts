@@ -127,7 +127,8 @@ export function createPiecesList(parent: HTMLElement, hooks: PiecesListHooks): P
   x.addEventListener('click', () => setOpen(false));
   window.addEventListener('keydown', (e) => {
     if (isOpen && e.key === 'Escape') {
-      e.stopPropagation();
+      e.preventDefault();
+      e.stopImmediatePropagation(); // The build toggle also listens on window in capture.
       setOpen(false);
     }
   }, { capture: true });

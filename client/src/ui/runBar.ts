@@ -12,6 +12,7 @@ import { furnitureIconUrl, gemIconUrl, materialIconUrl } from './itemIcon.ts';
 import { pixelIcon } from './pixelIcons.ts';
 import { confirmBuy } from './confirmBuy.ts';
 import { moneyWords } from './moneyWord.ts';
+import { walkShortcut } from './walkShortcut.ts';
 
 export interface RunBar {
   readonly el: HTMLElement;
@@ -116,12 +117,12 @@ export function createRunBar(parent: HTMLElement, onPotion: () => void, onEat: (
   parent.appendChild(bar);
 
   window.addEventListener('keydown', (e) => {
-    if (bar.hidden || e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
+    if (bar.hidden || e.defaultPrevented || e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
     if (e.key === 'Escape' && !drawer.hidden && !document.querySelector('.confirm-shade')) {
       e.preventDefault();
       return openBag(false);
     }
-    const k = e.key.toLowerCase();
+    const k = walkShortcut(e);
     if (k === 'i') { e.preventDefault(); bagBtn.click(); return; }
     if (k !== 'q' && k !== 'e') return;
     e.preventDefault();

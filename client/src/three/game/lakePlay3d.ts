@@ -588,7 +588,7 @@ export function setupLake3d(h: Lake3dHooks) {
     leap.clear();
     endFishing();
   }
-  onFreeEscape(window, () => h.playing?.() ?? true, () => {
+  onFreeEscape(window, () => !nowShow().busy && (h.playing?.() ?? true), () => {
     if (active || inPond) stopFishing();
   });
 

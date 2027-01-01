@@ -23,7 +23,7 @@ import { gearIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
 import { starterTool, starterTools } from '../../ui/starterTools.ts';
 import { createHotbar } from '../../ui/hotbar.ts';
 import { DESKTOP_SLOTS, desktopRow } from './desktopBar.ts';
-import { iconButton } from '../../ui/dom.ts';
+import { iconButton, typing } from '../../ui/dom.ts';
 import { watchLayout } from '../../ui/layoutVars.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast, ToastPart } from '../../ui/toast.ts';
@@ -876,8 +876,8 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   }
 
   window.addEventListener('keydown', (e) => {
-    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.target instanceof HTMLElement && ['INPUT', 'TEXTAREA'].includes(e.target.tagName))) return;
-    if (e.key === 'i' || e.key === 'I') drawer.toggle();
+    if (e.key.toLowerCase() !== 'i' || e.defaultPrevented || e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
+    if (!run()) drawer.toggle(); // In the mine and crypt the run bar owns I.
   });
 
   function applyMode(): void {

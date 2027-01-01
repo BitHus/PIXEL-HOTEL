@@ -225,7 +225,10 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
       const button = key === 'r' || key === 'h' ? card.querySelector<HTMLButtonElement>(key === 'r' ? '.catch-again' : '.catch-tavern') : null;
       if (button && actionKey(e, key, button)) button.click();
     }
-    if (life > 0 && age > 0 && e.key === 'Escape') life = Math.min(life, age + 250);
+    if (life > 0 && age > 0 && e.key === 'Escape' && !e.defaultPrevented) {
+      e.preventDefault();
+      life = Math.min(life, age + 250);
+    }
   };
   window.addEventListener('pointerdown', onTap, { capture: true, passive: true });
   window.addEventListener('keydown', onKey);

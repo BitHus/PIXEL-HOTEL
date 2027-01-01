@@ -49,9 +49,9 @@ export function createPlaceBar(parent: HTMLElement, hooks: PlaceBarHooks): Place
   parent.appendChild(bar);
 
   window.addEventListener('keydown', (e) => {
-    if (bar.hidden || e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
+    if (bar.hidden || e.defaultPrevented || e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
     const k = e.key.toLowerCase();
-    if (k === 'enter' && bar.contains(e.target as Node | null)) return; // Tab chose a button: Enter is that button
+    if (k === 'enter' && (bar.contains(e.target as Node | null) || (e.target as HTMLElement | null)?.tagName === 'BUTTON')) return; // Tab chose a button: Enter is that button
     if (k === 'enter') hooks.onPlace();
     else if (k === 'r') hooks.onRotate();
     else if (k === 'escape') hooks.onCancel();

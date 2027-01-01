@@ -49,7 +49,7 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
     more.hidden = !on;
     top.classList.toggle('open', on);
     depth.setAttribute('aria-expanded', String(on));
-    depth.title = on ? 'Close' : 'Goal and what is on this floor. Trace [G], way back [B]';
+    depth.title = on ? 'Close' : 'Goal and what is on this floor. Trace [G], way back [U]';
   };
   // The card and the bag open over the same spot: opening one closes the other.
   depth.addEventListener('click', () => {
@@ -179,7 +179,7 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
   const entry = el('button', 'mine3d-entry', 'Way back');
   entry.type = 'button';
   entry.hidden = true;
-  entry.title = 'Trace the floor entrance [B]. Climb out works anywhere.';
+  entry.title = 'Trace the floor entrance [U]. Climb out works anywhere.';
   let returning = false;
   let trail: number[] | null = null;
   let trailKey = '';
@@ -244,11 +244,13 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
   }
   window.addEventListener('keydown', (e) => {
     if (top.hidden || !veil.hidden) return;
-    if (leave && actionKey(e, 'r', leave)) leave.click();
+    if (leave && actionKey(e, 'r', leave)) return leave.click();
     // The routes live in the folding depth card. Show it before using the same button.
-    const route = e.key.toLowerCase() === 'g' ? trace : entry;
+    const key = e.key.toLowerCase();
+    if (key !== 'g' && key !== 'u') return;
+    const route = key === 'g' ? trace : entry;
     if (route.hidden || (route === trace && pairLine.hidden)) return;
-    if (!actionKey(e, route === trace ? 'g' : 'b', depth)) return;
+    if (!actionKey(e, key, depth)) return;
     if (more.hidden && !returning) depth.click();
     route.click();
   });

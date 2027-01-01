@@ -8,6 +8,8 @@ import { handFace, secondFace } from '../core/handButton3d.ts';
 export interface RealmHudHooks {
   /** The Action button (or E / F) went down (true) or up (false). */
   action(down: boolean): void;
+  /** Space reels and R casts again while fishing on the land. */
+  holdingRod(): boolean;
   jump(): void;
   rotateRoof(): void;
 }
@@ -79,7 +81,8 @@ export function createRealmHud3d(ui: HTMLElement, h: RealmHudHooks): RealmHud3d 
     h.jump();
   });
   addEventListener('keydown', (e) => {
-    if (!on || e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
+    if (!on || e.defaultPrevented || e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
+    if ((e.key.toLowerCase() === 'r' || e.code === 'Space') && h.holdingRod()) return;
     if (actionKey(e, 'r', turn)) return turn.click();
     if (e.code === 'KeyE' || e.code === 'KeyF') {
       e.preventDefault();

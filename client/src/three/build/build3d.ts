@@ -272,7 +272,8 @@ export function setupBuild3d(h: Build3dHooks) {
       snapBtn.hidden = !on;
       syncAids();
     },
-    escapeTaken: () => h.panelOpen() || placer.active || menu.uid !== null || pieces.open,
+    escapeTaken: () => publicHere || !!h.away?.() || h.panelOpen() || h.ui.classList.contains('ch3d-on')
+      || placer.active || menu.uid !== null || pieces.open,
   });
 
   const placeBar = createPlaceBar(h.ui, {
