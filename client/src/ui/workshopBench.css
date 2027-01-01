@@ -143,7 +143,7 @@
 @media (max-width: 560px) {
   .workshop-panel .bench-answer .catalog-row {
     display: grid;
-    grid-template-columns: 44px minmax(0, 1fr);
+    grid-template-columns: max-content minmax(0, 1fr);
     align-items: center;
     column-gap: 8px;
     row-gap: 6px;
