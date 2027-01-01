@@ -37,7 +37,7 @@ describe('casting from a water gauge', () => {
     const follow = vi.fn((_path: RealmCell[], _arrive: () => void) => { walking = true; });
     const walker = { get walking() { return walking; }, follow, faceTo: vi.fn() };
     const water = createRealmWater3d({
-      api: { realmFish }, pond: { fishing: false, bait: () => undefined, castAt },
+      api: { realmFish }, pond: { fishing: false, ready: () => true, bait: () => undefined, castAt },
       gaugeCast, walker: () => walker, grid: () => grid, active: () => true,
       toast, bagChanged,
     } as unknown as RealmWater3dHooks);
@@ -137,7 +137,7 @@ describe('SWIM 26 DEC: who takes a tap on water', () => {
     let rod = false;
     const realmFish = vi.fn(async () => ({ kind: 'refused', problem: 'cooldown' }));
     const water = createRealmWater3d({
-      api: { realmFish }, pond: { fishing: false, bait: () => undefined }, rodHeld: () => rod,
+      api: { realmFish }, pond: { fishing: false, ready: () => true, bait: () => undefined }, rodHeld: () => rod,
       grid: () => grid, walker: () => null, active: () => true, toast: vi.fn(),
     } as unknown as RealmWater3dHooks);
     expect(water.tap(hit, null, false)).toBe(false);

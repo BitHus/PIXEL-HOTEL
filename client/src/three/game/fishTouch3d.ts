@@ -45,9 +45,18 @@ export function tensionColor(t: number): string {
   return `rgb(${a[1].map((x, n) => Math.round(x + (b[1][n]! - x) * u)).join(',')})`;
 }
 
+/** 1 JAN LET GO: the thumb still pulls while the line strains more and more (`before` = the tension a picture ago): on from STRAIN_ON, off when the
+ *  thumb lets go or the fish does (a line that eases by itself asks for nothing). */
+export const STRAIN_ON = 0.5;
+export function strainNow(was: boolean, tension: number, before: number, holding: boolean): boolean {
+  return holding && tension >= STRAIN_ON && (was ? tension >= before : tension > before);
+}
+/** The words stay this much longer than the strain: a short dash is still read. */
+const GO_LINGER_MS = 450;
+
 const FISH_SVG = '<svg viewBox="0 0 44 24" width="44" height="24"><g class="fish-tail"><path d="M14 12C9 9 6 4 2 3c1 4 1.500 6 1.500 9S3 17 2 21c4-1 7-6 12-9Z"/></g><path d="M9 12C15 3.500 23 2 30 3.500c6 1.300 10 5 12.500 8.500C40 15.500 36 19.200 30 20.500 23 22 15 20.500 9 12Z"/><path d="M22 3.500c2-3 6-3.500 9-2.500l-2 3.500Z"/><circle cx="36" cy="10" r="1.500" class="fish-eye"/></svg>';
 
-export function createFishTouch(ui: HTMLElement, h: { onHold(on: boolean): void; onStop(): void }) {
+export function createFishTouch(ui: HTMLElement, h: { onHold(on: boolean): void; onStop(): void; /** The line starts to strain under the thumb ('Let go!' comes up). */ onStrain?(): void }) {
   // .fish-bar: the name the toasts and the close button know a line by.
   const root = el('div', 'fish-bar fish-reel');
   root.hidden = true;
@@ -114,6 +123,7 @@ export function createFishTouch(ui: HTMLElement, h: { onHold(on: boolean): void;
   let angle = 0;
   let speed = 0;
   let tension = 0;
+  let strained = false;
   let chestIcon: Element | null = null;
   let laneW = 0;
   /** The fish on the lane: where it was, which way it looks (-1..1, eased), its tail's beat. */
@@ -129,8 +139,21 @@ export function createFishTouch(ui: HTMLElement, h: { onHold(on: boolean): void;
     window.clearTimeout(sayTimer);
     say.classList.toggle('off', !text);
     if (!text) return;
+    say.classList.remove('urgent');
     say.textContent = text;
     sayTimer = window.setTimeout(() => speak(''), readingMs(text));
+  };
+  /** One text at a time: 'Let go!' takes the place of the fight's note and leaves with the strain. */
+  const strain = (on: boolean): void => {
+    if (on === strained) return;
+    strained = on;
+    root.classList.toggle('strain', on);
+    window.clearTimeout(sayTimer);
+    if (!on) return void (sayTimer = window.setTimeout(() => speak(''), GO_LINGER_MS));
+    say.textContent = 'Let go!';
+    say.classList.add('urgent');
+    say.classList.remove('off');
+    h.onStrain?.();
   };
   const drawSpool = (): void => {
     for (const s of spool) s.style.transform = `rotate(${angle.toFixed(4)}rad)`;
@@ -194,6 +217,7 @@ export function createFishTouch(ui: HTMLElement, h: { onHold(on: boolean): void;
     show(on: boolean, landed = false): void {
       window.clearTimeout(calmTimer);
       reset();
+      strain(false);
       if (on) {
         ui.classList.add('fishing');
         prepare();
@@ -251,6 +275,7 @@ export function createFishTouch(ui: HTMLElement, h: { onHold(on: boolean): void;
     reel(r: ReelLook): void {
       if (laneW <= 0) measure();
       const px = laneW / FISH_BAR;
+      strain(strainNow(strained, r.tension, tension, pressed));
       tension = r.tension;
       const wide = `${(r.boxSize * px).toFixed(1)}px`;
       if (wide !== boxW) box.style.width = boxW = wide; // a width is a new layout: only when it changes

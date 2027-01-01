@@ -3,7 +3,7 @@
 //   - the ROD BEND: a spring that follows the line's load (float, nibble twitch, bite yank, the strike whip, the fight's strain)
 //   - the LINE: slack sag while waiting, taut in the bite and the reel, a hum (a small standing wave) when the strain is high
 //   - the LEAPS: a fighting fish jumps clear of the water on a dash; the caught one flies out of the water to the angler
-import { FISH_EARLY_LOCK_MS, type Rank } from '@pixel-hotel/shared';
+import { FISH_EARLY_LOCK_MS, FISH_NIBBLE_MS, FISH_TICK_MS, type FishPhase, type Rank } from '@pixel-hotel/shared';
 
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 
@@ -214,6 +214,18 @@ export function castRecovery(sinceMs: number, still = false): { glow: number; sw
   if (ms >= READY_MS) return null;
   const glow = still ? 1 : 1 - (ms / READY_MS) ** 2; // there at once: that is the moment to cast
   return { glow, swell: still ? 1 : 1 + 0.45 * Math.sin((ms / READY_MS) * Math.PI) };
+}
+
+/** 1 JAN NO TAP IS LOST. The line leaves the rod about 0.85 s before the bobber lies on the water. A second tap in that time (or just after it
+ *  lands) is a habit, never a strike: it does not pull the line up. `landedMs` = ms since the landing, null = still in the air. */
+export const LAND_GUARD_MS = 250;
+export function pressCounts(phase: FishPhase, landedMs: number | null): boolean {
+  return phase !== 'wait' || (landedMs !== null && landedMs >= LAND_GUARD_MS);
+}
+/** And the fish waits for the bobber: a quick bite (a hot spot, a full streak) came while it was still flying. In the air the clock stops short of
+ *  the first nibble; a normal wait loses nothing. */
+export function flightElapsed(waitMs: number, dtMs: number): number {
+  return Math.min(dtMs, Math.max(0, waitMs - FISH_NIBBLE_MS - FISH_TICK_MS));
 }
 export const FIGHT_LEAP_MS = 520;
 export const FIGHT_LEAP_HEIGHT = 0.55;

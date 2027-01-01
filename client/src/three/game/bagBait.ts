@@ -1,5 +1,5 @@
 // The bag and every fishing place share a single session choice. Never re-arm a dish after it runs out.
-import { baitFishIds, baitOffers, getCatchType, stillOffered, type BaitOffer, type FishBait, type MaterialId } from '@pixel-hotel/shared';
+import { baitFishIds, baitOffers, getCatchType, getMaterialType, stillOffered, type BaitOffer, type FishBait, type MaterialId } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { gainIconUrl } from '../../ui/itemIcon.ts';
 import { threeCasts, threeCastText } from './threeCasts.ts';
@@ -37,6 +37,9 @@ export function baitReturned(dish: string): void {
   if (!pick && ranOut?.dish === dish) pick = ranOut;
   ranOut = null;
 }
+
+/** The line when the last portion of a bait goes into the water. */
+export const lastBaitText = (dish: string): string => `Your last ${getMaterialType(dish as MaterialId).name} is on the hook.`;
 
 export function setBagFishRecords(records: Readonly<Record<string, number>>): void {
   best = records;

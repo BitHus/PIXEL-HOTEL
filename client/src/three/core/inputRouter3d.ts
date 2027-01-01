@@ -215,6 +215,9 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
   // TWO THUMBS (?controls=thumbs, docs/PLAN-PHONE-CONTROLS-RUNS.md T2): the place of the scheme, its screen context while it is on for
   // this pointer, and fishing (a line is out: the stick is OFF and every finger is the reel).
   const fishingNow = (): boolean => (view.room.kind === 'lakeside' && lake.fishing) || lake.pond.fishing;
+  /** 1 JAN: a fish is on (or its catch has just landed): every finger is the reel, also the left thumb low on the screen, whose slip walked you
+   *  away from your fish. While the line only waits, the stick still walks you off. */
+  const reelingNow = (): boolean => fishingNow() && lake.reeling;
   const thumbPlace = (): ThumbPlace => (fishingNow() ? 'fishing' : realm.active ? 'realm' : h.mineOrCrypt() ? 'run' : 'room');
   const thumbsNow = (): ThumbCtx | null => (modes.thumbs() ? modes.thumbCtx(thumbPlace()) : null);
   let holdCell = '';
@@ -258,7 +261,7 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
     // A run's own press handles taps; the stick must still be on there (Q8), so the run counts as Both (Same) or Joystick (By place).
     mode: () => (h.mineOrCrypt() && !runStickOn(modes.controls()) ? 'both' : moveMode()),
     // In the realm the stick moves the realm avatar (realm/realmInput3d.ts reads stick.vec).
-    allowed: () => (stickMayTake() || (realm.active && panels.open === null && !menu.isOpen)) && !(modes.thumbs() && fishingNow()),
+    allowed: () => (stickMayTake() || (realm.active && panels.open === null && !menu.isOpen)) && !(modes.thumbs() && fishingNow()) && !reelingNow(),
     thumbs: thumbsNow,
     ...(h.hint ? { engaged: () => h.hint?.engaged(), pushed: (ms: number) => h.hint?.pushed(ms) } : {}),
     tapWalk: (at) => {
@@ -282,6 +285,8 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
         h.pour.down(at);
         return h.pour.up(at);
       }
+      // A line in the water: the left thumb's tap is a tap on the line too (it used to throw it in again).
+      if (fishingNow() && lake.tapLine()) return;
       roomTap(at);
     },
   });

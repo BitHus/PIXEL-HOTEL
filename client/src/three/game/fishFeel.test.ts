@@ -1,7 +1,7 @@
-import { FISH_EARLY_LOCK_MS, fishRecastReady } from '@pixel-hotel/shared';
+import { FISH_EARLY_LOCK_MS, FISH_NIBBLE_MS, fishRecastReady, fishStep, newFishSession, seededRng } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
 import {
-  BITE_DROP, castRecovery, FIGHT_MARK_MS, fightMark, READY_MS, bobberPose, biteRings, glide, DIVE_RATE, RING_MS, standAside, ASIDE, fishGlint, GLINT_EVERY_MS, NIBBLE_WEIGHT, NIBBLE_WOBBLE_MS, sagStep, waterRing, CATCH_LEAP_MS, fightLeapNow, openingMove, OPENING_MS, LEAP_GAP_MS, LEAP_GLOW, leapArc, lineHum, lineSag, ROD_MAX, ROD_MIN, rodKick, rodLoad, springStep, thrashSplash, type RodSpring,
+  flightElapsed, LAND_GUARD_MS, pressCounts, BITE_DROP, castRecovery, FIGHT_MARK_MS, fightMark, READY_MS, bobberPose, biteRings, glide, DIVE_RATE, RING_MS, standAside, ASIDE, fishGlint, GLINT_EVERY_MS, NIBBLE_WEIGHT, NIBBLE_WOBBLE_MS, sagStep, waterRing, CATCH_LEAP_MS, fightLeapNow, openingMove, OPENING_MS, LEAP_GAP_MS, LEAP_GLOW, leapArc, lineHum, lineSag, ROD_MAX, ROD_MIN, rodKick, rodLoad, springStep, thrashSplash, type RodSpring,
 } from './fishFeel.ts';
 
 const settle = (target: number, ms = 3000): RodSpring => {
@@ -223,5 +223,27 @@ describe('leaps', () => {
     expect(thrashSplash('dive')).toBeGreaterThan(thrashSplash('pull'));
     expect(thrashSplash('pull')).toBeGreaterThan(thrashSplash('burst'));
     expect(thrashSplash('swim')).toBe(0);
+  });
+});
+
+describe('the line in the air (1 Jan)', () => {
+  it('a second tap before the bobber lies still is no early pull; after that it is, and a bite or a reel always hears the thumb', () => {
+    expect(pressCounts('wait', null)).toBe(false);
+    expect(pressCounts('wait', LAND_GUARD_MS - 1)).toBe(false);
+    expect(pressCounts('wait', LAND_GUARD_MS)).toBe(true);
+    for (const phase of ['bite', 'reel'] as const) expect(pressCounts(phase, null)).toBe(true);
+  });
+  it('the quickest bite still waits for the bobber: no nibble and no bite in the air; a normal wait runs on', () => {
+    const rng = seededRng(3);
+    for (const waitMs of [500, 800, 1800, 1900]) {
+      let s = { ...newFishSession(rng), waitMs };
+      const seen: string[] = [];
+      for (let t = 0; t < 900; t += 16) {
+        s = fishStep(s, [], flightElapsed(s.waitMs, 16), rng);
+        seen.push(...s.events.map((e) => e.t));
+      }
+      expect([waitMs, s.phase, seen]).toEqual([waitMs, 'wait', []]);
+    }
+    expect(flightElapsed(FISH_NIBBLE_MS + 2000, 16)).toBe(16);
   });
 });

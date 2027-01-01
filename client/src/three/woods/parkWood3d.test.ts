@@ -29,7 +29,7 @@ async function park(pos: Point) {
   const me = { pos, c: { walking: false, root: { position: new Vector3() } }, follow: vi.fn() };
   const baseTap = vi.fn(() => false);
   const cancelCastWalk = vi.fn(() => true);
-  const lake = { fishing: false, tap: baseTap, cancelCastWalk, update() {} };
+  const lake = { fishing: false, pond: { fishing: false, ready: () => true }, tap: baseTap, cancelCastWalk, update() {} };
   const place = lake as unknown as Lake3d;
   const api = { walk, getPlayer: async () => ({ level: 99 }), woodsVisit() {}, getWoods: async () => ({}) };
   addParkWood(place, { api, me, toRun, playing: () => true } as unknown as ParkWoodHooks);

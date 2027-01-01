@@ -37,6 +37,8 @@ export interface ToolTakeHooks {
   toast: Toast;
   /** The bag changed (the new tool shows in it). */
   afterTake?(slot: NeededTool): void;
+  /** 1 JAN: goes on with what was tapped, once the button put a tool you already had in the hand (the cast to that water). */
+  goOn?(): void;
 }
 
 let inHand: (slot: NeededTool) => Promise<boolean> = () => Promise.resolve(false);
@@ -85,6 +87,7 @@ export function offerTool(h: ToolTakeHooks, slot: NeededTool, always = false, no
           await inHand(slot);
           if (problem === 'missing') h.toast(TOOL_TAKEN_TEXT[slot]);
           h.afterTake?.(slot);
+          if (problem === 'not_held') h.goOn?.();
         })();
       },
     });

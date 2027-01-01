@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { OFFER_QUIET_MS, OFFER_SHORT_MS, offerForm, setHandFor, swapTool, toolSwitch, type ToolTakeHooks } from './toolTake3d.ts';
+import { OFFER_QUIET_MS, OFFER_SHORT_MS, offerForm, offerTool, setHandFor, swapTool, toolSwitch, type ToolTakeHooks } from './toolTake3d.ts';
 
 describe('the missing tool hint does not keep coming back', () => {
   it('whole hint first, quiet while it is read, then the short form, whole again much later', () => {
@@ -32,6 +32,28 @@ describe('swapTool: the mine takes the tool it needs without a question (owner 3
     expect(await swapTool(t.h, 'net')).toBe(true);
     expect(t.hand()).toBe('net');
     expect(t.said.map((a) => a.length)).toEqual([1]);
+  });
+});
+
+describe('offerTool: the button goes on with what was tapped (1 Jan)', () => {
+  const tick = () => new Promise((r) => setTimeout(r));
+  const press = async (gear: string[]) => {
+    const did: string[] = [];
+    let button: { label: string; run(): void } | undefined;
+    setHandFor((slot) => Promise.resolve(void did.push(`hold ${slot}`) === undefined));
+    offerTool({
+      api: { getPlayer: () => Promise.resolve({ gear, equipped: { hand: null } }), forge: (id: string) => Promise.resolve(void gear.push(id)) } as unknown as ToolTakeHooks['api'],
+      toast: ((_: string, b?: typeof button) => { button ??= b; }) as unknown as ToolTakeHooks['toast'],
+      goOn: () => did.push('cast'),
+    }, 'rod', true);
+    await tick();
+    button!.run();
+    await tick();
+    return [button!.label, ...did];
+  };
+  it('a rod from the bag is held and the line goes out; a first, free rod waits for the next tap', async () => {
+    expect(await press(['basic_rod'])).toEqual(['Hold rod', 'hold rod', 'cast']);
+    expect(await press([])).toEqual(['Take it', 'hold rod']);
   });
 });
 
