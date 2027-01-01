@@ -1,3 +1,5 @@
+- 1 Jan (local). First minutes: one order on the guide card at a time, the land mark lies flat on the ground, the Seed Barrow marks the potato seeds, and the door button no longer lies over the order cards.
+- 1 Jan (local). A new chair starts by a table where a guest can sit, and in the first steps neither the candle hint nor townsfolk chatter talks over the guide.
 - The fish stall’s Sell all button shows the fish count and total gems. Favourites stay safe, and you can tick special catches to include them before confirming.
 - Drops land at your feet and nearby loot flies to you automatically, including wood, ore and harvests. Fish keep their catch moment.
 - 1 Jan (local). Loose boards no longer lie on the tavern and cellar floors.
