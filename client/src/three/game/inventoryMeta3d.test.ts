@@ -93,6 +93,8 @@ describe('storage shape', () => {
     expect(m.seen).toEqual({ a: 1 });
     expect(m.fav).toEqual(['a']);
     expect(m.sort).toBe('rank');
-    expect(parseMeta('{"sort":"nope"}').sort).toBe('slot');
+    expect(parseMeta('{"sort":"nope"}').sort).toBe('kind');
+    expect(parseMeta('{"sort":"slot"}').sort).toBe('kind'); // the old stored default
+    expect(parseMeta('{"sort":"slot","picked":true}').sort).toBe('slot'); // the player's own choice stays
   });
 });

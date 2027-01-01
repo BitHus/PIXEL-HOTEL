@@ -243,7 +243,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
   };
   for (const b of [sortBtn, sortBtn2])
     b.addEventListener('click', () => {
-      meta = { ...meta, sort: nextSort(meta.sort) };
+      meta = { ...meta, sort: nextSort(meta.sort), picked: true };
       saveMeta();
       draw();
     });

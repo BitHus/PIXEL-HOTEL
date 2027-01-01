@@ -18,9 +18,14 @@ export interface BagMeta {
   /** Hearts: favourites are never dropped or offered to a trade. */
   fav: string[];
   sort: SortMode;
+  /** The player tapped Sort themselves: then 'slot' (bag order) is respected too. */
+  picked?: boolean;
 }
 
-export const emptyMeta = (): BagMeta => ({ seen: {}, last: {}, stamp: {}, seq: 0, fav: [], sort: 'slot' });
+/** Owner 1 Jan 2027: the bag is sorted without being asked. */
+export const DEFAULT_SORT: SortMode = 'kind';
+
+export const emptyMeta = (): BagMeta => ({ seen: {}, last: {}, stamp: {}, seq: 0, fav: [], sort: DEFAULT_SORT });
 
 export const META_KEY = 'bag.meta';
 
@@ -42,7 +47,9 @@ export function parseMeta(raw: string | null): BagMeta {
       stamp: nums(v.stamp),
       seq: typeof v.seq === 'number' && Number.isFinite(v.seq) ? v.seq : 0,
       fav: Array.isArray(v.fav) ? v.fav.filter((x): x is string => typeof x === 'string') : [],
-      sort: SORT_MODES.includes(v.sort as SortMode) ? (v.sort as SortMode) : 'slot',
+      // 'slot' without `picked` is the old default, stored on every device: it moves to the new default.
+      sort: SORT_MODES.includes(v.sort as SortMode) && (v.picked === true || v.sort !== 'slot') ? (v.sort as SortMode) : DEFAULT_SORT,
+      ...(v.picked === true ? { picked: true } : {}),
     };
   } catch {
     return emptyMeta();
