@@ -59,6 +59,31 @@ it('walks around a corner before hitting and excludes hidden foes from the finis
   expect(hit.events.filter(e => e.t === 'hit')).toHaveLength(1);
 });
 
+function cornerFight(y: number) {
+  const x = 5 * B;
+  const r = testRun({ at: { x: x - 6, y }, enemies: [enemyAt(1, x + 12, x - 6)] });
+  r.map.blocks[5 * r.map.cols + 5] = 'wall';
+  return r;
+}
+
+it('does not start a melee attack through a wall corner', () => {
+  const after = step(cornerFight(5 * B + 12), [], 100, () => 0);
+  expect(after.enemies[0]!.windupMs).toBe(0);
+  expect(after.events.some(e => e.t === 'windup')).toBe(false);
+});
+
+it('misses if the player steps behind the corner during the wind-up', () => {
+  const ready = step(cornerFight(5 * B - 6), [], 100, () => 0);
+  const duration = ready.enemies[0]!.windupMs;
+  expect(duration).toBeGreaterThan(0);
+  const land = () => step(ready, [], Math.ceil(duration / 100) * 100, () => 0);
+  expect(land().player.hp).toBeLessThan(ready.player.hp);
+  ready.player.y = 5 * B + 12;
+  const missed = land();
+  expect(missed.player.hp).toBe(ready.player.hp);
+  expect(missed.events).toContainEqual({ t: 'enemy_miss', enemyId: 1 });
+});
+
 it('spends only the cache protection that went into the bank with the king', () => {
   const at = { x: 4 * B, y: 4 * B };
   const r = testRun({ at, enemies: [enemyAt(1, at.x + 15, at.y, 'bone_king', 1)] });

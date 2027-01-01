@@ -8,8 +8,8 @@
 // - Input times are exact (run.timeMs + run.carryMs), so the 350 ms cooldown is not rounded to
 //   ticks. drink_potion heals at once (1 s between potions). choose_exit answers the exit choice.
 // - Enemies chase within ENEMY_CHASE_RANGE (straight when they see the player, else a nav path),
-//   start a wind-up within ATTACK_REACH (ENEMIES[kind].windupMs, + Parry), and miss if the player is farther than
-//   ENEMY_MISS_RANGE when it ends; then they wait their attack cooldown. Bats make half of their
+//   start a wind-up within ATTACK_REACH with clear sight (ENEMIES[kind].windupMs, + Parry), and miss if sight
+//   is blocked or the player is beyond ENEMY_MISS_RANGE when it ends. Bats make half of their
 //   moves in a random direction.
 // - Q9 dodge / Q10 attack button (combat.ts): a roll with a safe window ('dodged'), and the attack button's auto target + hold.
 // - Walking onto the exit pauses the run (status 'exit_choice') until choose_exit.
@@ -1216,10 +1216,11 @@ function enemyTick(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
     if (e.windupMs > 0) return;
     // Then it waits its attack cooldown (section 10: wind-up, attack, then the cooldown; C-C: a Grave Elder rests shorter).
     e.cooldownMs = elderRestMs(e);
-    if (d <= ENEMY_MISS_RANGE && isDodgeSafe(p, r.timeMs)) {
+    const canHit = d <= ENEMY_MISS_RANGE && lineOfSight(grid, e, p);
+    if (canHit && isDodgeSafe(p, r.timeMs)) {
       r.events.push({ t: 'dodged', enemyId: e.id });
       if (!openBoss(r, e)) openFoe(r, e); // C4 (fight2): the roll through the blow opens it; a boss is stuck longer
-    } else if (d <= ENEMY_MISS_RANGE) {
+    } else if (canHit) {
       hurtPlayer(r, elderHit(e, rngInt(rng, stats.hitMin, stats.hitMax)), e.mimic ? 'mimic' : e.kind, e.id); // C-C: an elder hits one harder
     } else if (!openBoss(r, e)) {
       r.events.push({ t: 'enemy_miss', enemyId: e.id });
@@ -1227,8 +1228,9 @@ function enemyTick(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
     return;
   }
   e.cooldownMs = Math.max(0, e.cooldownMs - TICK);
-  if (d <= ATTACK_REACH && e.cooldownMs === 0 && !windupSlotFree(r)) e.cooldownMs = PACK_WINDUP_WAIT_MS; // C5: not all at once
-  if (d <= ATTACK_REACH && e.cooldownMs === 0) {
+  const canStart = e.cooldownMs === 0 && d <= ATTACK_REACH && lineOfSight(grid, e, p);
+  if (canStart && !windupSlotFree(r)) e.cooldownMs = PACK_WINDUP_WAIT_MS; // C5: not all at once
+  else if (canStart) {
     e.windupMs = windupTotalOf(r, e); // its kind + Parry, BIG-CRYPT-1 'Echoing', the mine's warden
     e.path = [];
     r.events.push({ t: 'windup', enemyId: e.id, ms: e.windupMs });
