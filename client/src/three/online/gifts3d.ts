@@ -7,7 +7,7 @@
 // HOOK (artist / ui): Lantern Dark .ui-panel + classes gf3d-* (gifts3d.css); a gift line carries data-rank.
 import './onlineCards3d.css';
 import './gifts3d.css';
-import { canRetryGift, giftErrorText, giftFacts, giftForAccount, newGiftKey, type GameAPI, type GiftItem, type GiftOut, type GiftView } from '@pixel-hotel/shared';
+import { giftErrorText, giftFacts, giftForAccount, newGiftKey, type GameAPI, type GiftItem, type GiftView } from '@pixel-hotel/shared';
 import type { CloudApi } from '../../api/cloudApi.ts';
 import { el, textButton } from '../../ui/dom.ts';
 import { furnitureIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
@@ -64,7 +64,6 @@ export function createGifts3d(d: Gifts3dDeps): Gifts3d {
   let retriedAt = -Infinity;
   let busy = false;
   const seen = new Set<number>();
-  const missingReceipts = new Set<string>();
   let firstLook = true;
 
   const tile = d.addTile(giftTileLabel(0), 'Gifts: open or refuse gifts other players sent you', () => openBox());
@@ -120,20 +119,10 @@ export function createGifts3d(d: Gifts3dDeps): Gifts3d {
   };
 
   /** Sends one pending gift (first time or again); settles it on a final answer. */
-  async function deliver(gift: GiftOut, first: boolean): Promise<void> {
-    const { key, to, item } = gift;
+  async function deliver(key: string, to: string, item: GiftItem, first: boolean): Promise<void> {
     const mine = account;
     const sender = await d.cloud.giftAccount();
     if (mine !== account || !sender || !giftForAccount(key, sender.tag) || !sender.current()) return;
-    if (!canRetryGift(gift, Date.now())) {
-      // The server might already have deleted the receipt. Neither resend
-      // nor refund without proof, even if an older server rejects the lookup.
-      const receipt = await d.cloud.giftReceipt(key);
-      if (mine !== account || !sender.current()) return;
-      if (receipt.ok) await d.api.giftSettle(key, true);
-      else if (receipt.error === 'gone') missingReceipts.add(key);
-      return;
-    }
     const r = await d.cloud.giftSend(to, item, key);
     if (r.ok) {
       await d.api.giftSettle(key, true);
@@ -160,7 +149,7 @@ export function createGifts3d(d: Gifts3dDeps): Gifts3d {
     const pending = await d.api.giftsOut();
     if (mine !== account) return;
     if (!sender?.current()) return d.toast(giftErrorText('blocked'));
-    if (sentToday >= 1 || pending.some(o => giftForAccount(o.key, sender.tag) && canRetryGift(o, Date.now()))) return d.toast(giftErrorText('daily_cap'));
+    if (sentToday >= 1 || pending.some(o => giftForAccount(o.key, sender.tag))) return d.toast(giftErrorText('daily_cap'));
     const items = await d.api.giftable();
     if (mine !== account || !sender.current()) return;
     const p = frame(`A gift for ${name}`);
@@ -195,12 +184,11 @@ export function createGifts3d(d: Gifts3dDeps): Gifts3d {
           const sender = await d.cloud.giftAccount();
           if (mine !== account || sender?.tag !== tag || !sender.current()) return;
           const key = tag + newGiftKey(Math.random);
-          const at = Date.now();
           if (!(await d.api.giftTake(item, name, key))) return d.toast(giftErrorText('not_taken')); // mostly a save that could not be written
           close();
           // What the save let go of: a fish goes out in its own size.
-          const sent = (await d.api.giftsOut()).find((o) => o.key === key);
-          await deliver(sent ?? { key, to: name, item, at }, true);
+          const sent = (await d.api.giftsOut()).find((o) => o.key === key)?.item ?? item;
+          await deliver(key, name, sent, true);
         } finally {
           busy = false;
         }
@@ -328,11 +316,7 @@ export function createGifts3d(d: Gifts3dDeps): Gifts3d {
   }
 
   async function retryPending(): Promise<void> {
-    const mine = account;
-    for (const o of await d.api.giftsOut()) {
-      if (mine !== account) return;
-      if (!missingReceipts.has(o.key)) await deliver(o, false);
-    }
+    for (const o of await d.api.giftsOut()) await deliver(o.key, o.to, o.item, false);
   }
 
   return {
@@ -346,7 +330,6 @@ export function createGifts3d(d: Gifts3dDeps): Gifts3d {
       serverOn = giftsOff = offline = false;
       sentToday = 0;
       seen.clear();
-      missingReceipts.clear();
       firstLook = true;
       polledAt = -Infinity;
       close();
