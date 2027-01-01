@@ -6,6 +6,7 @@
 //   tab   = ui/tabs/<icon name>.png, 64 px: the panel TAB rows only (panelShell tabBar), so Menu tiles and HUD discs keep their art;
 //   skill = ui/skills/<icon id>.png, 64 px: the 7 branch emblems (skill tabs), the hearth and the 92 node icons, one hue per branch
 //           + ONE accent per node (SKILL ICONS R2: every node its own shape, fx/skillCharms3d.ts).
+import { CATCH_KEEPSAKES } from './catchKeepsakes.ts';
 import { BRANCH_RAMPS, C, METALS, type Ramp } from './iconCharms3d.ts';
 import { DRINK_CHARMS, drinkShapeId } from './drinkCharms3d.ts';
 import { CLOTHING, HAND_WEAPONS, EARNED_PET_IDS, FOOD_TYPES, ITEM_SETS, MATERIAL_TYPES, SURPRISE_TIERS, getFurnitureType, type SurpriseCarrier } from '@pixel-hotel/shared';
@@ -138,12 +139,7 @@ export const KEEPSAKE_CHARMS: Readonly<Record<string, readonly [string, Ramp]>> 
   pet_ember_mouse: ['ks_mouse', { d: C.rust, m: C.orange, l: C.amber, a: C.butter }],
   pet_lantern_moth: ['ks_moth', { d: C.clay, m: C.amber, l: C.butter, a: C.white }],
   pet_pocket_dragon: ['ks_dragon', { d: C.forest, m: C.green, l: C.lime, a: C.amber }],
-  old_boot: ['ks_boot', { d: C.walnut, m: C.oak, l: C.sand, a: C.green }],
-  driftwood: ['ks_driftwood', { d: C.walnut, m: C.tan, l: C.cream, a: C.green }],
-  shell: ['ks_shell', { d: C.clay, m: C.peach, l: C.cream, a: C.rose }],
-  glass_bottle: ['ks_bottle', { d: C.forest, m: C.green, l: C.lime, a: C.cream }],
-  pearl: ['ks_pearl', { d: C.plum, m: C.orchid, l: C.rose, a: C.white }],
-  sunken_crown: ['ks_crown', { d: C.clay, m: C.amber, l: C.butter, a: C.green }],
+  ...CATCH_KEEPSAKES,
   midwinter_ticket: ['ks_ticket_midwinter', { d: C.wine, m: C.red, l: C.rose, a: C.white }],
   midwinter_stamp_2026: ['ks_stamp', { d: C.wine, m: C.red, l: C.rose, a: C.white }],
   pine_bough: ['ks_bough', { d: C.forest, m: C.green, l: C.lime, a: C.red }],
@@ -152,11 +148,6 @@ export const KEEPSAKE_CHARMS: Readonly<Record<string, readonly [string, Ramp]>> 
   toy_door: ['ks_toy_door', { d: C.walnut, m: C.oak, l: C.sand, a: C.amber }],
   kick_ball: ['ks_kick_ball', { d: C.wine, m: C.red, l: C.rose, a: C.white }],
   campfire_block: ['ks_campfire', { d: C.walnut, m: C.oak, l: C.sand, a: C.orange }],
-  // MI-12 Flotsam
-  cork_float: ['ks_cork_float', { d: C.oak, m: C.sand, l: C.cream, a: C.red }],
-  rusty_key: ['ks_rusty_key', { d: C.walnut, m: C.rust, l: C.clay, a: C.orange }],
-  message_bottle: ['ks_message_bottle', { d: C.forest, m: C.green, l: C.lime, a: C.cream }],
-  seaglass_heart: ['ks_seaglass_heart', { d: C.sky, m: C.cyan, l: C.white, a: C.lime }],
 };
 /** ICON AUDIT GARMENT CHARMS R4 (fx/garmentCharms3d.ts): every top, bottoms, hat and outer piece = the doll's own worn piece without
  *  the body. Hair ids are not here (no hair in 3D: they keep their old picture, owner OPEN). */

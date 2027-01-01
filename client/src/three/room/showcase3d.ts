@@ -18,6 +18,7 @@ import { reducedMotion } from '../kit.ts';
 import { PLAQUE_TEXT_SPOT, SHOWCASE_SPOTS, TROPHY_BIG_K } from '../models/showcase.ts';
 import { fishLate, fishSoon, onFishIn } from '../fx/fishModels3d.ts';
 import { buildFish3d } from '../game/catchShow3d.ts';
+import { CATCH_KEEPSAKES } from '../fx/catchKeepsakes.ts';
 import { mountedFish } from './mountedFish.ts';
 import { bugModel, type BugModel } from '../mine/bugModels.ts';
 import type { RoomView3d } from './roomView.ts';
@@ -109,6 +110,18 @@ function shelfThings(item: FurnitureItem): THREE.Group {
       const f = shelfFish(id);
       f.position.set(at.x, at.y, at.z);
       g.add(f);
+      return;
+    }
+    if (at && id && Object.hasOwn(CATCH_KEEPSAKES, id)) {
+      const find = buildFish3d(id, []);
+      const box = new THREE.Box3().setFromObject(find, true);
+      const size = box.getSize(new THREE.Vector3());
+      const k = THING / Math.max(size.x, size.y, size.z);
+      find.scale.setScalar(k);
+      find.position.set(at.x, at.y + 0.04 - box.min.y * k, at.z);
+      const foot = new THREE.Mesh(FOOT, FOOT_MAT);
+      foot.position.set(at.x, at.y + 0.02, at.z);
+      g.add(foot, find);
       return;
     }
     const m = id && at ? iconMat(id) : null;

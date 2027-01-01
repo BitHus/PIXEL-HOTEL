@@ -78,7 +78,6 @@ const BODIES: Readonly<Record<FishBody, BodyDef>> = {
 /** The blunt nose of the pike type: trout, chars and minnows. */
 const BLUNT: readonly Station[] = [[0, 0.004, -0.045, 0.034], [0.05, 0.046, -0.08, 0.062], [0.13, 0.088, -0.108, 0.082], [0.25, 0.12, -0.126, 0.092], [0.42, 0.128, -0.128, 0.09], [0.6, 0.1, -0.104, 0.072], [0.74, 0.062, -0.062, 0.046], [0.85, 0.036, -0.036, 0.02]];
 
-const SIDES = 10;
 type P = readonly [number, number, number];
 const col = (c: string): THREE.Color => new THREE.Color(c);
 const mix = (a: THREE.Color, b: THREE.Color, k: number): THREE.Color => a.clone().lerp(b, k);
@@ -202,7 +201,8 @@ const TAILS: Readonly<Record<Tail, readonly (readonly [number, number])[]>> = {
 };
 
 /** One fish, ready to draw with vertex colours: flat facets, head to -x, centred on its length. */
-export function fishBodyGeometry(o: FishSpec): THREE.BufferGeometry {
+export function fishBodyGeometry(o: FishSpec, jumping = false): THREE.BufferGeometry {
+  const SIDES = jumping ? 6 : 10;
   const def = BODIES[o.body];
   const deep = (o.deep ?? 1) * (!o.bold || o.body === 'puffer' ? 1 : o.body === 'bream' ? 1.04 : o.body === 'eel' ? 1.45 : 1.25);
   const fk = o.fins ?? 1;
@@ -230,7 +230,8 @@ export function fishBodyGeometry(o: FishSpec): THREE.BufferGeometry {
     xs.push(head);
   } else xs.push(0, 0.04);
   const from = xs[xs.length - 1]!;
-  for (let i = 1; i <= def.rings; i++) xs.push(from + ((end - from) * i) / def.rings);
+  const strips = jumping ? 6 : def.rings;
+  for (let i = 1; i <= strips; i++) xs.push(from + ((end - from) * i) / strips);
   const gi = head ? 2 : -1; // the last strip of the head: head and body share their corners, no step and no seam
 
   // ---- the skin ----
@@ -250,6 +251,7 @@ export function fishBodyGeometry(o: FishSpec): THREE.BufferGeometry {
       if (o.marks === 'hourglass' && Math.abs(x - 0.5) < 0.045 + 0.13 * Math.abs(v)) c = mix(cd, BLACK, 0.1);
       if (o.marks === 'bolts' && vb > -0.6 && j % 2 === (vb > 0.1 && vb < 0.8 ? 1 : 0) && h === (vb > 0.1 ? 1 : 0)) c = ca.clone();
       if (o.marks === 'glow' && vb < -0.65) c = mix(cl, ca, 0.6);
+      if (jumping && (o.marks === 'spots' || o.marks === 'moss' || o.marks === 'glow') && Math.abs(vb) < 0.1 && j % 2 && h) c = ca.clone();
     }
     return o.bold ? c : c.multiplyScalar(0.96 + 0.08 * speck(i, f));
   };
@@ -294,6 +296,36 @@ export function fishBodyGeometry(o: FishSpec): THREE.BufferGeometry {
   const lip = mix(cm, cl, 0.65);
   cap(rings[0]!, -0.008, lip, true);
   cap(rings[xs.length - 1]!, end + 0.004, cd, false);
+
+  // The fish in a short leap uses the same painted skin, with only the features visible at that distance.
+  if (jumping) {
+    const [ex, ev, er] = def.eye;
+    for (const s of [1, -1]) {
+      if (!o.blind) B.peg(skin(o.blunt ? 0.12 : ex, Math.asin(ev), s, -er * 0.3), [0, ev, s], er, er, BLACK, BLACK);
+      B.peg(skin(0.33, -0.25, s, -0.016), [1, -0.45, s], 0.035, 0.14 * fk, finBase, ct);
+      if (o.whiskers) B.peg(skin(0.05, 0, s, -0.012), [0.2, 0.45, s], 0.013, 0.16, cd, ct, 3);
+    }
+    const [a, b] = def.dorsalAt;
+    const dorsal = o.dorsal ?? def.dorsal;
+    if (o.crown || dorsal === 'plates') {
+      for (let i = 0; i < 3; i++) {
+        const x = o.crown ? 0.14 + 0.07 * i : 0.38 + 0.14 * i;
+        B.peg([x, at(x)[1] - 0.015, 0], [0.25, 1, 0], 0.042, o.crown ? 0.13 : 0.085, cm, o.crown ? cl : ct);
+      }
+    }
+    const height = dorsal === 'ridge' ? 0.045 : dorsal === 'plates' ? 0.07 : DORSALS[dorsal][1]![1];
+    const base = [a, (a + b) / 2, b].map((x): [number, number] => [x, at(x)[1] - 0.024]);
+    B.fin(base, base.map(([x, y], i) => [x + 0.05, y + 0.024 + height * fk * (i === 2 ? 0.3 : 1)]), finBase, ct, p => p);
+    const tail = o.tail ?? def.tail;
+    const root = end - 0.012;
+    const tips = [0, 3, 6].map((i): [number, number] => {
+      const [x, y] = TAILS[tail][i]!;
+      return [root + x * (1 - root), y * def.tailHalf * fk];
+    });
+    const h = at(root)[1] * 0.9;
+    B.fin([[root, h], [root, 0], [root, -h]], tips, finBase, ct, p => p);
+    return finishBody(B, o, long);
+  }
 
   // ---- the gill: a rounded arc on each cheek, thick in the middle and running out to a point (never a ring round the fish) ----
   if (head) {
@@ -498,7 +530,11 @@ export function fishBodyGeometry(o: FishSpec): THREE.BufferGeometry {
     for (const a of [0.2, 0.8]) B.peg([cx - Math.sin(a * Math.PI) * 0.08, y + 0.042, Math.cos(a * Math.PI) * 0.08], [-Math.sin(a * Math.PI), 0, Math.cos(a * Math.PI)], 0.018, 0.018, red, mix(red, WHITE, 0.4));
   }
 
-  // ---- to model units; the eel swims in an S ----
+  return finishBody(B, o, long);
+}
+
+// To model units; the eel swims in an S.
+function finishBody(B: Builder, o: FishSpec, long: number): THREE.BufferGeometry {
   const pos = new Float32Array(B.pos.length);
   const v = new THREE.Vector3();
   const curve = o.body === 'eel' ? new THREE.CatmullRomCurve3([[-1.0, 0.16], [-0.72, 0.12], [-0.4, -0.18], [-0.05, -0.26], [0.28, 0.02], [0.55, 0.32], [0.86, 0.22], [1.0, -0.12]].map(([x, y]) => new THREE.Vector3(x, y, 0))) : null;

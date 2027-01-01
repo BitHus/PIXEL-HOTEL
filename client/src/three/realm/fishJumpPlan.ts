@@ -3,7 +3,6 @@
 // motion. Read the pond's catch table without touching the player's fishing RNG.
 import { BASE_CATCH_TYPES, factsOf, frontOf, getCell, R_AIR, R_WATER, REALM_POND_WATER_TOP, rollWaterCatch,
   stockedIn, waterBodyAt, waterTierOf, type RealmGrid, type RealmState } from '@pixel-hotel/shared';
-import { BOX_TRIS, type BoxPart } from './boxBatch.ts';
 import { critterHash } from './critterPlan.ts';
 
 /** Jumps happen in open water within this many columns of the avatar, and not nearer than JUMP_MIN_R. */
@@ -18,19 +17,12 @@ export const JUMP_GAP_MAX = 14000;
 export const JUMP_MS = 700;
 export const JUMP_DIST = 0.9;
 export const JUMP_HEIGHT = 0.6;
-/** A ring ripple grows for RING_MS to RING_R; RING_SEGS flat boxes make the ring. */
+/** A ring ripple grows for RING_MS to RING_R; RING_SEGS quads make the ring. */
 export const RING_MS = 1000;
 export const RING_R = 0.7;
 export const RING_SEGS = 8;
-/** One jump = the fish (FISH_PARTS) + two rings. */
-export const FISH_PARTS: readonly BoxPart[] = [
-  { x: 0, y: 0, z: 0, sx: 0.08, sy: 0.1, sz: 0.26, pal: 'silver' },
-  { x: 0, y: 0.04, z: 0.02, sx: 0.085, sy: 0.03, sz: 0.16, pal: 'steel' },
-  { x: 0, y: 0, z: -0.16, sx: 0.02, sy: 0.12, sz: 0.07, pal: 'steel' },
-];
-export const JUMP_PARTS_MAX = FISH_PARTS.length + 2 * RING_SEGS;
-/** LW10's budget: +1 draw call, its triangles. */
-export const JUMP_BUDGET = { calls: 1, tris: JUMP_PARTS_MAX * BOX_TRIS } as const;
+/** LW10 keeps its original budget for a fish and two rings. */
+export const JUMP_BUDGET = { calls: 1, tris: 228 } as const;
 
 /** An open water spot: the column, its surface height (world y). */
 export interface WaterSpot {
@@ -42,7 +34,7 @@ export interface WaterSpot {
 // Only species that bite regardless of weather or hour. No junk or yellow accents.
 const jumpPool = BASE_CATCH_TYPES.filter(c => c.kind === 'fish' && !c.icon.colors.some(p => p === 'butter' || p === 'gold'));
 
-export function jumpParts(g: RealmGrid, realm: Pick<RealmState, 'water' | 'pondStock'>, at: WaterSpot, n: number): BoxPart[] | null {
+export function jumpSpecies(g: RealmGrid, realm: Pick<RealmState, 'water' | 'pondStock'>, at: WaterSpot, n: number): string | null {
   const body = waterBodyAt(realm, g, { ...at, y: Math.floor(at.y) });
   if (!body) return null;
   const tier = waterTierOf(factsOf(body));
@@ -50,7 +42,7 @@ export function jumpParts(g: RealmGrid, realm: Pick<RealmState, 'water' | 'pondS
   const front = frontOf(body.region, stockedIn(realm, body));
   let salt = 0x6d;
   const { type } = rollWaterCatch(() => critterHash(g.seed, n, salt++), tier, front, {}, jumpPool);
-  return FISH_PARTS.map((part, i) => ({ ...part, pal: type.icon.colors[i === 0 ? 0 : 1] ?? type.icon.colors[0]! }));
+  return type.id;
 }
 
 /** The top non-air cell of a column (-1 = none). */

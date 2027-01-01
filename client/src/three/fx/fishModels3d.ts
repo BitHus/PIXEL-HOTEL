@@ -1,4 +1,4 @@
-// THE FISH (30 Dec, owner chose these over the block shapes): one model per species, drawn first as a sheet, shaped by Meshy, the same picture
+// THE FISH: one model per species, drawn first as a sheet, shaped by Meshy and refined in art-src/fish-30dec/round.mjs, the same markings
 // on both flanks (assets/models/fish/<catch id>.glb: 1000 to 1650 triangles, 35 to 65 KB). A file is fetched only when its fish is needed: on the
 // line, on the catch wall, in the tank. Everything that shows a fish asks game/catchShow3d.ts buildFish3d. Until its file is in (or when it
 // cannot be fetched) the fish of fx/fishCharms3d.ts stands in, the one the dishes are made with.
@@ -27,14 +27,14 @@ export const fishLate = (id: string): boolean => fileOf(id) !== undefined && !re
 /** 29 DEC (owner: another colour on each side). The paint is the same left and right, the light was not: a flank and its flat fins look straight
  *  at the sun or straight away from it. Every normal leans to the fish's own back (the plane between its sides), so the flanks get nearly the
  *  same light while back and belly keep their shape. */
-export const SIDE_K = 0.26;
+export const SIDE_K = 0.32;
 export function evenSides(geo: THREE.BufferGeometry): void {
   const n = geo.getAttribute('normal');
   if (!n) return;
   const v = new THREE.Vector3();
   for (let i = 0; i < n.count; i++) {
     v.fromBufferAttribute(n, i);
-    v.set(v.x * 0.7, v.y * 0.6 + 0.7, v.z * SIDE_K).normalize();
+    v.set(v.x * 0.85, v.y * 0.84 + 0.7, v.z * SIDE_K).normalize();
     n.setXYZ(i, v.x, v.y, v.z);
   }
 }

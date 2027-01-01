@@ -4,14 +4,14 @@
 // accent (k.a), light top-left (the bake rig), no outline, no podium, chunky parts. 'face' = turned to the camera, 'stand' = upright.
 // Bake: node e2e/tools/icon-bake.mjs --set=misc --live <port> (iconBakeList KEEPSAKE_CHARMS).
 import * as THREE from 'three';
-import { arc, C, ca, co, cy, ext, line, rb, sp, star, to, xf, type Part, type Ramp, type Shape } from './charmGeo.ts';
+import { arc, C, ca, co, cy, ext, line, rb, sp, star, to, turnedBody, xf, type Part, type Ramp, type Shape } from './charmGeo.ts';
 
 const PI = Math.PI;
 type Pt = readonly [number, number];
 const A = (k: Ramp, f: string = C.amber): string => k.a ?? f;
 /** A thick ring (a crown band) turned on a lathe: inner radius ri, outer ro, from y0 to y1. */
 const ring = (ri: number, ro: number, y0: number, y1: number): THREE.BufferGeometry =>
-  new THREE.LatheGeometry([new THREE.Vector2(ri, y0), new THREE.Vector2(ro, y0), new THREE.Vector2(ro, y1), new THREE.Vector2(ri, y1), new THREE.Vector2(ri, y0)].reverse(), 40);
+  turnedBody([[ri, y0], [ro, y0], [ro, y1], [ri, y1], [ri, y0]], 40);
 /** The top part of a sphere (0 .. frac of the half from the pole). */
 const cap = (r: number, frac: number): THREE.BufferGeometry => new THREE.SphereGeometry(r, 24, 12, 0, PI * 2, 0, (PI / 2) * frac);
 
@@ -344,18 +344,13 @@ function oldScale(k: Ramp): Part[] {
   }
   return out;
 }
-/** GLASS BOTTLE: a sea-glass bottle, lit side, a cork and a rolled note (accent) inside. */
+/** GLASS BOTTLE: an empty sea-glass bottle with a cork. Only the wax-sealed bottle has a note. */
 function glassBottle(k: Ramp): Part[] {
   return [
-    { geo: cy(0.42, 0.44, 0.95, 32), c: k.m, p: [0, -0.35, 0] },
-    { geo: cap(0.43, 1), c: k.m, p: [0, 0.12, 0], s: [1, 0.5, 1] },
-    { geo: cy(0.15, 0.2, 0.42, 20), c: k.m, p: [0, 0.48, 0] },
+    { geo: turnedBody([[0, -0.825], [0.44, -0.825], [0.43, 0.12], [0.4, 0.2], [0.32, 0.26], [0.2, 0.32], [0.15, 0.69], [0, 0.69]]), c: k.m },
     { geo: to(0.17, 0.05), c: k.l, p: [0, 0.68, 0], r: [PI / 2, 0, 0] },
     { geo: cy(0.14, 0.12, 0.22, 16), c: C.oak, p: [0, 0.8, 0] },
     { geo: cy(0.45, 0.45, 0.08, 32), c: k.d, p: [0, -0.84, 0] },
-    // the rolled note seen through the glass
-    { geo: ca(0.17, 0.5), c: A(k, C.cream), p: [0.06, -0.34, 0.36], r: [0, 0, 0.5], s: [1, 1, 0.45] },
-    { geo: to(0.17, 0.035), c: C.red, p: [0.06, -0.34, 0.4], r: [PI / 2, 0, 0.5], s: [1, 1, 0.45] },
     // shine
     { geo: rb(0.1, 0.62, 0.06, 0.04), c: k.l, p: [-0.26, -0.3, 0.32], r: [0, -0.5, 0] },
     { geo: sp(0.05), c: C.white, p: [-0.27, 0.1, 0.36] },
@@ -387,7 +382,7 @@ function sunkenCrown(k: Ramp): Part[] {
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * PI * 2 + PI / 2;
     const x = Math.cos(a) * 0.58, z = Math.sin(a) * 0.58;
-    out.push({ geo: co(0.17, 0.5, 4), c: i === 0 || i === 4 ? k.l : k.m, p: [x, 0.2, z], r: [0, -a, 0] });
+    out.push({ geo: co(0.17, 0.52, 4), c: i === 0 || i === 4 ? k.l : k.m, p: [x, 0.19, z], r: [0, -a, 0] });
     out.push({ geo: sp(0.09), c: k.l, p: [x, 0.47, z] });
   }
   out.push(
@@ -499,7 +494,7 @@ function rustyKey(k: Ramp): Part[] {
     { geo: to(0.3, 0.1), c: k.m, p: [-0.5, 0.36, 0] },
     { geo: rb(1.1, 0.16, 0.16, 0.05), c: k.m, p: [0.12, 0.02, 0], r: [0, 0, -0.55] },
     { geo: rb(0.16, 0.3, 0.14, 0.04), c: k.d, p: [0.48, -0.42, 0], r: [0, 0, -0.55] },
-    { geo: rb(0.14, 0.2, 0.14, 0.04), c: k.d, p: [0.3, -0.36, 0], r: [0, 0, -0.55] },
+    { geo: rb(0.14, 0.2, 0.14, 0.04), c: k.d, p: [0.3, -0.26, 0], r: [0, 0, -0.55] },
     { geo: to(0.3, 0.04), c: k.l, p: [-0.52, 0.4, 0.06] },
     ...[[-0.2, 0.2], [0.2, -0.08], [-0.66, 0.16], [0.4, -0.2]].map(([x, y]): Part => ({ geo: sp(0.06), c: A(k, C.orange), p: [x!, y!, 0.1], s: [1, 0.8, 0.5] })),
   ];
@@ -507,15 +502,13 @@ function rustyKey(k: Ramp): Part[] {
 /** MESSAGE BOTTLE: a green bottle lying on its side, sealed with red wax, a rolled cream letter tied with string inside. */
 function messageBottle(k: Ramp): Part[] {
   return [
-    { geo: cy(0.36, 0.36, 1.0, 28), c: k.m, p: [-0.12, -0.08, 0], r: [0, 0, PI / 2] },
-    { geo: cap(0.37, 1), c: k.m, p: [0.38, -0.08, 0], r: [0, 0, -PI / 2], s: [1, 0.5, 1] },
-    { geo: cy(0.13, 0.17, 0.34, 16), c: k.m, p: [0.62, -0.08, 0], r: [0, 0, PI / 2] },
+    { geo: turnedBody([[0, -0.62], [0.36, -0.62], [0.36, 0.38], [0.33, 0.45], [0.26, 0.51], [0.17, 0.55], [0.13, 0.79], [0, 0.79]]), c: k.m, p: [0, -0.08, 0], r: [0, 0, -PI / 2] },
     { geo: cy(0.15, 0.15, 0.12, 16), c: C.red, p: [0.84, -0.08, 0], r: [0, 0, PI / 2] },
     { geo: cy(0.37, 0.37, 0.06, 28), c: k.d, p: [-0.64, -0.08, 0], r: [0, 0, PI / 2] },
-    { geo: ca(0.16, 0.56), c: A(k, C.cream), p: [-0.12, -0.12, 0.12], r: [0, 0, PI / 2], s: [1, 1, 0.5] },
-    { geo: to(0.17, 0.03), c: C.oak, p: [-0.12, -0.12, 0.14], r: [0, PI / 2, 0], s: [1, 1, 0.5] },
-    { geo: rb(0.7, 0.08, 0.06, 0.03), c: k.l, p: [-0.12, 0.18, 0.3] },
-    { geo: sp(0.05), c: C.white, p: [-0.5, 0.18, 0.32] },
+    { geo: ca(0.16, 0.56), c: A(k, C.cream), p: [-0.12, -0.12, 0.32], r: [0, 0, PI / 2], s: [1, 1, 0.5] },
+    { geo: to(0.17, 0.03), c: C.oak, p: [-0.12, -0.12, 0.32], r: [0, PI / 2, 0], s: [0.55, 1, 1] },
+    { geo: rb(0.7, 0.08, 0.06, 0.03), c: k.l, p: [-0.12, 0.18, 0.25] },
+    { geo: sp(0.05), c: C.white, p: [-0.5, 0.18, 0.28] },
   ];
 }
 /** SEA-GLASS HEART: a frosted, worn heart of sea glass, a paler worn rim, a bright inner glow (accent) and a white glint. */

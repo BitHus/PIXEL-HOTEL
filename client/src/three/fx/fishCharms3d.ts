@@ -133,6 +133,16 @@ const ROLL: Readonly<Record<FishBody, number>> = { pike: -0.6, bream: -0.3, catf
 /** One part: the whole fish with its colours in the corners (`geo` has a colour attribute, so its base colour is white). */
 const parts = (b: Build, k: Ramp, bold = false): Part[] => [{ geo: fishBodyGeometry({ ...b, bold, d: k.d, m: k.m, l: k.l, a: k.a ?? k.l }), c: C.white }];
 
+/** Small leaping fish, head to -x, one unit long. The caller owns the geometry. */
+export function jumpFishGeometry(id: string) {
+  const k = FISH_CHARMS[id] ?? FISH_CHARMS.mudfin!;
+  const geo = fishBodyGeometry({ ...(BUILDS[id] ?? FALLBACK), ...k, a: k.a ?? k.l }, true);
+  geo.computeBoundingBox();
+  const { min, max } = geo.boundingBox!;
+  const scale = 1 / (max.x - min.x);
+  return geo.center().scale(scale, scale, scale);
+}
+
 /** Parts of a fish; unknown ids get the mudfin body in their own ramp. `bold` = the picture version (a dish's icon): a big eye and larger marks. */
 export function fishCharmParts(id: string, fallback?: Ramp, bold = false): { parts: Part[]; roll: number } {
   const b = BUILDS[id] ?? FALLBACK;

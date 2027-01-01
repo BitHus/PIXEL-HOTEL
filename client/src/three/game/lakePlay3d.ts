@@ -837,7 +837,7 @@ export function setupLake3d(h: Lake3dHooks) {
     leap.fight({ x: bobber.position.x, y: target?.y ?? bobber.position.y, z: bobber.position.z }, { x: (-oz / ol) * side, z: (ox / ol) * side }, shadowLength(s.cm), s.rank, (at) => {
       splash.burst(at, 1);
       audio3d.fishCue('leap', 0.7);
-    });
+    }, s.catchId);
   }
 
   /** W6: a tap on a pond water column in the realm: walk to the nearest bank cell (never the water), face the water, cast. */
@@ -1100,8 +1100,7 @@ export function setupLake3d(h: Lake3dHooks) {
           me.c.bendHeld(null, 0);
           if (me.c.walking) return putRodAway();
           me.c.face(camYaw);
-          if (!fish) me.c.gesture('cheer', 900);
-          else if (hangs(caught.id, caught.cm)) fishPose('hold');
+          if (hangs(caught.id, caught.cm)) fishPose('hold');
           else me.c.gesture('holdup');
         },
       });
