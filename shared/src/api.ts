@@ -16,7 +16,7 @@ import type { BarId, CropId, DrinkId, DrinkTier, FoodId, FurnitureItem, GearId, 
 import type { PlacedPlace } from './placedPlaces.ts';
 import type { FishInput, FishSession } from './fishing.ts';
 import type { BaitAim } from './fishBait.ts';
-import type { FishLine } from './fishMarket.ts';
+import type { FishConfirmation, FishLine } from './fishMarket.ts';
 import type { BiteNow } from './fishBites.ts';
 import type { FishSpot } from './fishSpots.ts';
 import type { ChopKind } from './woodcut.ts';
@@ -935,8 +935,8 @@ export interface GameAPI extends RealmGameAPI {
   /** Casts the line (rolls the catch with the player's rod). Null if not on the lakeside; a running session is kept. */
   /** GP3-9: with `bait` a cooked dish from the bag is used up and the cast rolls only fish of that family (rare or better); refused (null) if the dish is not in the bag or not valid bait for the family. */
   fishStart(bait?: FishBait): Promise<FishSession | null>;
-  /** THE FISHMONGER (fishMarket.ts): sells fish from the bag for gems. `kept` = the player said yes to the fish 'sell all' leaves alone (ultra rare, legendary, a big record). Null = refused, nothing sold. */
-  sellFish(lines: readonly FishLine[], kept?: boolean): Promise<{ gems: number } | null>;
+  /** Reject stale offers. Only explicitly confirmed piles may include protected fish. */
+  sellFish(lines: readonly FishLine[], confirmation?: FishConfirmation): Promise<{ gems: number } | null>;
   /** Buys shop bait for gems. Null = refused (unknown, too many at once, too few gems). */
   buyBait(id: string, qty: number): Promise<GainList | null>;
   /** The fishmonger's trades (fishTrade.ts): merrow scales for clothes or a rod, the Drowned Star for its rod or gems. `sure` = yes was said twice (only the star asks for it). Null = refused. */

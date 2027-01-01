@@ -1,7 +1,7 @@
 // THE FISHMONGER through the GameAPI (29 Dec): sell for gems, buy bait, and one bait goes with a cast in the pond, the river and on your own land.
 import { describe, expect, it } from 'vitest';
 import {
-  applyChange, createNewPlayer, decodeRealm, getCatchType, giveBasicTools, kindOf, newRealm, saveKey, seededRng, toSaveText, treeStand, woodsWaterAt, type FishBait, type Point, type RealmCell,
+  applyChange, fishRows, createNewPlayer, decodeRealm, getCatchType, giveBasicTools, kindOf, newRealm, saveKey, seededRng, toSaveText, treeStand, woodsWaterAt, type FishBait, type Point, type RealmCell,
 } from '@pixel-hotel/shared';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage } from './saveStorage.ts';
@@ -27,7 +27,8 @@ describe('the fishmonger through the GameAPI', () => {
     expect(sale.gems).toBeGreaterThan(0);
     expect(await gems(api)).toBe(start + sale.gems);
     expect(await api.sellFish([{ id: 'moonscale_eel', size: 'medium', qty: 1 }])).toBeNull();
-    expect((await api.sellFish([{ id: 'moonscale_eel', size: 'medium', qty: 1 }], true))!.gems).toBeGreaterThan(sale.gems);
+    const checked = [{ id: 'moonscale_eel', size: 'medium' as const, qty: 1 }];
+    expect((await api.sellFish(checked, { stock: fishRows(await api.getPlayer()), checked }))!.gems).toBeGreaterThan(sale.gems);
     expect(await api.sellFish([{ id: 'pebble_perch', size: 'medium', qty: 2 }])).toBeNull(); // only one left
     expect(await api.buyBait('bait_grub', 10)).toEqual([expect.objectContaining({ itemId: 'bait_grub', count: 10 })]);
     const again = LocalGameAPI.open(storage, () => t, seededRng(4)).api;

@@ -16,7 +16,7 @@ import { mergeGains,
   feedDucks,
   configForChoice, renamePlayer, SAVE_BACKUP_KEY, START_CROPS, applyChange, cleanChatText, createNewPlayer, pickUpItem, readSave,
   levelCard, type LevelCard, saveKey, saveSummary, arrangeState, learnDue, type PotResult, type RecipeBookView, type StepsClaimed, hotbarToBag, moveSlot, toSaveText, type BookClaim, type TrophyClaim, type TrophyRow, type QuestBoard, type SurveyBoard, type SkillsView, type GainList, type BarId, type GearId, type MineGearId,
-  type PackOpenResult, type BlockResult, type ToyResult, type CastPlan, type FishBait, type FishLine, type ChopUpdate, type FishInput, type FishSession,
+  type PackOpenResult, type BlockResult, type ToyResult, type CastPlan, type FishBait, type FishConfirmation, type FishLine, type ChopUpdate, type FishInput, type FishSession,
   type FishUpdate, type FishChestMemo, type LakesideView, type BookTab, type FarmView, type FoodId, type StirGrade, type SeedId, type DungeonInput,
   type DungeonRun, type DailyCryptView, type RunUpdate, type RunView, type ShopGearId, type MaterialId, type TavernClientEvent,
   type TavernEvent, type TavernView, type DrinkTier, type TavernWorld, type CaskView, type DrinkId, type MenuRowView, type BuyResult,
@@ -592,7 +592,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   }
   async chopTree(index: number): Promise<ChopUpdate | null> { return lakesideApi.chopTree(this, index); }
   async castAt(target: Point): Promise<CastPlan | null> { return lakesideApi.castAt(this, target); }
-  async sellFish(lines: readonly FishLine[], kept?: boolean): Promise<{ gems: number } | null> { return lakesideApi.sellFish(this, lines, kept); }
+  async sellFish(lines: readonly FishLine[], confirmation?: FishConfirmation): Promise<{ gems: number } | null> { return lakesideApi.sellFish(this, lines, confirmation); }
   async fishTrade(id: string, sure?: boolean): Promise<GainList | null> { return lakesideApi.fishTrade(this, id, sure); }
   async buyBait(id: string, qty: number): Promise<GainList | null> { return lakesideApi.buyBait(this, id, qty); }
   async fishStart(bait?: FishBait): Promise<FishSession | null> { return lakesideApi.fishStart(this, bait); }
