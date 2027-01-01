@@ -277,6 +277,11 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
         if (rn.press(at)) rn.release(at, true);
         return;
       }
+      // 1 JAN: while a pour waits the left thumb's quick tap is the pour's, like a tap anywhere else (it opened the Bar panel behind the close look).
+      if (!build.busy && view.room.kind === 'shop' && h.pour.claims(at)) {
+        h.pour.down(at);
+        return h.pour.up(at);
+      }
       roomTap(at);
     },
   });

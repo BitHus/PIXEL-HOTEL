@@ -1,7 +1,7 @@
 // Serving loop extras (owner YES 4 Dec): one-tap carry flag + target, the carry arc and the look-only perfect streak.
 import { describe, expect, it } from 'vitest';
 import type { Guest, MaterialId, TavernState } from '@pixel-hotel/shared';
-import { arcPoints, autoCarryOn, autoCarryTarget, CARRY_ARC_LIFT, nextStreak, secondStopHint, streakLabel } from './serveLoop.ts';
+import { arcPoints, autoCarryOn, autoCarryTarget, CARRY_ARC_LIFT, createDeliveries, nextStreak, secondStopHint, streakLabel } from './serveLoop.ts';
 
 const guest = (id: number, item: string | null, phase: Guest['phase'] = 'order'): Guest =>
   ({ id, phase, order: item ? { item: item as MaterialId } : null }) as unknown as Guest;
@@ -84,5 +84,22 @@ describe('perfect streak (look only)', () => {
     expect(streakLabel(1)).toBe('');
     expect(streakLabel(2)).toBe('x2');
     expect(streakLabel(250)).toBe('x99');
+  });
+});
+
+describe('DOUBLE TAP 1 JAN: the same guest twice', () => {
+  it('is no new wish while you walk there, also for the second table, and is one again after the walk', () => {
+    const d = createDeliveries();
+    expect(d.going(1, true)).toBe(false);
+    d.set(1, false);
+    d.set(2, true);
+    expect([d.going(1, true), d.going(2, true), d.going(3, true)]).toEqual([true, true, false]);
+    expect(d.going(1, false)).toBe(false);
+    d.done(1);
+    expect([d.going(1, true), d.going(2, true)]).toEqual([false, true]);
+    d.set(3, false);
+    expect([d.going(2, true), d.going(3, true)]).toEqual([false, true]);
+    d.clear();
+    expect(d.going(3, true)).toBe(false);
   });
 });

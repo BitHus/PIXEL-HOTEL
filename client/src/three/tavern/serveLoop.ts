@@ -39,6 +39,21 @@ export function autoCarryTarget(pouredFor: number | null, view: Pick<TavernState
   return guestsTrayCanServe(view).includes(pouredFor) ? pouredFor : null;
 }
 
+/** DOUBLE TAP 1 JAN: a second tap on the guest you already walk to is no new wish (it said 'Finish this delivery first.'). The guests this walk goes to. */
+export function createDeliveries(): { going(guestId: number, walking: boolean): boolean; set(guestId: number, walking: boolean): void; done(guestId: number): void; clear(): void } {
+  const to = new Set<number>();
+  return {
+    going: (id, walking) => walking && to.has(id),
+    /** `walking` = it joins the walk that is on; else it starts a new one and the old guests are forgotten. */
+    set(id, walking) {
+      if (!walking) to.clear();
+      to.add(id);
+    },
+    done: (id) => void to.delete(id),
+    clear: () => to.clear(),
+  };
+}
+
 /** How long the carry arc flies (ms). */
 export const CARRY_ARC_MS = 420;
 /** How high the arc lifts over the straight line (CSS px, at least; a long flight lifts a quarter of its length). */

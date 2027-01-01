@@ -44,8 +44,8 @@ export interface Pour3dHooks {
   slots(standUid: number): void;
   /** The rim of the big glass on screen (CSS px), or null while the close look is away. */
   rimScreen(): { x: number; y: number } | null;
-  /** The view is on its way to or from the close look. */
-  gliding(): boolean;
+  /** The close look is (partly) on screen: the room under the finger is not what you see. */
+  closeLook(): boolean;
   /** True when a panel owns the pointer. */
   blocked(): boolean;
   /** This tap still pours for the tray: mugs left, room on the tray, the avatar stands there. */
@@ -196,14 +196,16 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
     toast: h.toast,
     // COLD READER round 2: say plainly why a quick tap near the tap did nothing.
     onTapAway: () => {
-      h.toast('Hold to pour, let go in the green.');
+      // The close look has its own line ('Hold to pour', nudged below); a message waits there and came up after the pour was done.
+      if (!h.closeLook()) h.toast('Hold to pour, let go in the green.');
       cue.classList.remove('nudge');
       void cue.offsetWidth;
       cue.classList.add('nudge');
     },
     // COLD READER round 2: a quick tap on a clear target (a station, another guest, floor away from the tap) acts as a normal tap.
-    // While the view still glides the finger's point means nothing yet: it stays the pour's.
-    passTap: (s) => !h.gliding() && (passTap?.(s, waitFor?.guestId ?? null) ?? false),
+    // 1 JAN (played at 360x780): never from the close look. The room is out of sight there, so a quick tap on the glass opened the Bar panel or a
+    // station BEHIND it. Now it says 'Hold to pour'; the way out is the back button (Escape), and a tap on the walk to the tap still goes through.
+    passTap: (s) => !h.closeLook() && (passTap?.(s, waitFor?.guestId ?? null) ?? false),
     // CR5 (cold reader 8 Dec): a press while the avatar still walks to the tap is kept for the pour; the fill starts at the tap.
     coming: (at) => waitFor === null && (h.coming?.(at) ?? false),
     atTap: (at) => (waitFor === null ? h.atTap(at) : null),

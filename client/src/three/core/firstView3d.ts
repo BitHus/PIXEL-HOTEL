@@ -4,7 +4,7 @@
 // for a moment (RUN 3D-1 #11). LF4 / LF14 / LF17: every arrival but the square's fills the free area with the room and what matters
 // (core/arrivalFrame.ts), never the doormat with the outside strip under it. No rules here.
 import * as THREE from 'three';
-import { arrivalDoorMat, doorZoneRect, HOTEL_LOBBY_ID, isCarnivalRoomId, isSquareRoomId, isSouthBeachRoomId, isParkRoom, type Room } from '@pixel-hotel/shared';
+import { arrivalDoorMat, doorZoneRect, getFurnitureType, HOTEL_LOBBY_ID, isCarnivalRoomId, isSquareRoomId, isSouthBeachRoomId, isParkRoom, kitchenZone, stationKindOf, type Point, type Room } from '@pixel-hotel/shared';
 import { type HearthAt, nearHearth } from '../room/hearthSide.ts';
 import { U } from '../kit.ts';
 import { ARRIVAL_MAX_ZOOM, CARNIVAL_ARRIVAL_YAW, BEACH_ARRIVAL_YAW, frameBeach, arrivalFree, arrivalKeepsZoom, arrivalPoints, frameArrival, frameSquareSelf, frameTavernDoor, SQUARE_DOOR_FEET_MAX, frameWoods, outOfTavern, sideRoadAhead, squareArrivalYaw, squareHomeYaw, squarePhoneFree, squareZoomSpan } from '../outdoors/arrivalView.ts';
@@ -44,6 +44,19 @@ const DOOR_HALF = 0.6;
 const WORK_TYPES: ReadonlySet<string> = new Set(['bar', 'tap_stand', 'register', 'brewing_barrel']);
 /** TAVERN VIEW 22 DEC: the bar line, what the tavern frame never lets go of (the barrel in the back room joins while it costs little zoom). */
 const BAR_TYPES: ReadonlySet<string> = new Set(['bar', 'tap_stand', 'register']);
+/** KITCHEN VIEW 1 JAN (played at 360x780): standing in the kitchen the settle pulled the BAR into view and left the stove off the screen's edge. In there the
+ *  pieces you cook at are what stays in view. */
+const KITCHEN_TYPES: Pick<ReadonlySet<string>, 'has'> = {
+  has: (typeId) => {
+    const t = getFurnitureType(typeId);
+    return !!t.cooks || stationKindOf(t) !== null;
+  },
+};
+/** The player stands in the kitchen of this tavern (world px). */
+export function inKitchen(room: Room, at: Point): boolean {
+  const z = kitchenZone(room);
+  return z !== null && at.x >= z.x && at.x < z.x + z.w && at.y >= z.y && at.y < z.y + z.h;
+}
 /**
  * T15B-5 (tester 15 Dec B, 412x915): in the apart tavern the phone zoom 1.05 cut the right half of the bar off at the start and showed only
  * the door on a re-entry. In the tavern a phone runs the arrival search (avatar always in) over the bar, taps, register and barrel, and may
@@ -121,7 +134,7 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
   let focus = h.focus;
   let story = h.story ?? false;
   // TAVERN VIEW 22 DEC: a view settle in the tavern (after a turn or a stop) keeps the bar line on screen beside the avatar (core/viewSettle.ts).
-  rig.setInterest(() => (view.room.kind !== 'shop' ? [] : [...(storyPoints() ?? piecePoints(BAR_TYPES)), ...orderPoints]));
+  rig.setInterest(() => (view.room.kind !== 'shop' ? [] : inKitchen(view.room, me.pos) ? piecePoints(KITCHEN_TYPES) : [...(storyPoints() ?? piecePoints(BAR_TYPES)), ...orderPoints]));
   /** RUN 3D-1 #11: no follow until this time (ms, performance.now), so the outdoor arrival frame stays put. */
   let followHoldUntil = 0;
   /** SMOOTH 23 DEC: the ordering guest the view brought in (kept in view when the player stops), and the orders seen so far. */
@@ -144,10 +157,10 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
   };
   const workPoints = (): THREE.Vector3[] => [...avatarPoints(), ...piecePoints(WORK_TYPES)];
   /** The box points of the bar pieces and the placed pieces of these types. */
-  const piecePoints = (types: ReadonlySet<string>): THREE.Vector3[] => {
+  const piecePoints = (types: Pick<ReadonlySet<string>, 'has'>): THREE.Vector3[] => {
     const pts: THREE.Vector3[] = [];
     for (const i of view.items) {
-      if (!types.has(i.typeId) && !i.typeId.startsWith('bar_')) continue;
+      if (!types.has(i.typeId) && (types === KITCHEN_TYPES || !i.typeId.startsWith('bar_'))) continue;
       const c = view.centreOf(i.uid);
       if (!c) continue;
       for (const [ox, oz] of [[-WORK_PAD, -WORK_PAD], [WORK_PAD, WORK_PAD], [-WORK_PAD, WORK_PAD], [WORK_PAD, -WORK_PAD]] as const) {

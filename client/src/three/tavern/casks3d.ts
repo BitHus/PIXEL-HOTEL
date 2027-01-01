@@ -116,6 +116,7 @@ export function setupCasks3d(h: Casks3dHooks): Casks3d {
     hint: 'Tap a drink to age it. Tap a cask to collect.',
     splitMugs: true,
     empty: 'Empty: tap a drink in your bag',
+    where: 'ageing',
     inventory: () => store.inv,
     slots: () => (rack === null ? [] : views(rack).map((v) => v.cask ? {
       slot: v.slot, icon: caskIconUrl(v.cask.drink, v.tier), name: `${tierLabel(v.tier)} ${getMaterialType(v.cask.drink).name}`, count: v.cask.mugs,

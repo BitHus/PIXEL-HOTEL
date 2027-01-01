@@ -115,6 +115,7 @@ export function createPourControl(h: PourControlHooks) {
     cancelAnimationFrame(raf);
     // OB-1: a quick tap away from the stand is not a pour (no mug used); the wait goes on.
     if ((!p.near || h.holdOnly) && ms < POUR_AWAY_TAP_MS) {
+      h.onFill(0, 0); // nothing poured: no drop stays in the glass
       h.onTapAway?.();
       return;
     }
