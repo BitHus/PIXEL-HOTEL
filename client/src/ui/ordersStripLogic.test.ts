@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { OrderChip } from '@pixel-hotel/shared';
-import { CARD_PITCH, MORE_BADGE_W, ORDERS_LEARN_RENOWN, trayBlockWidth, bestGuestForTrayItem, cardsThatFit, chipLeadWord, chipMood, chipShort, leadChip, grabAllSay, chipTitle, needsTapRefill, orderMakes, followingGuest, matchingOrder, perfectReady, chipVerb, ordersLearning, serveControls, showGrabAll, showServeAll, visibleOrders } from './ordersStripLogic.ts';
+import { CARD_PITCH, MORE_BADGE_W, ORDERS_LEARN_RENOWN, bestGuestForTrayItem, cardsThatFit, chipLeadWord, chipMood, chipShort, leadChip, grabAllSay, chipTitle, needsTapRefill, orderMakes, followingGuest, matchingOrder, perfectReady, chipVerb, ordersLearning, serveControls, showGrabAll, showServeAll, visibleOrders } from './ordersStripLogic.ts';
 
 const chip = (guestId: number, item: string, state: OrderChip['state'], where: OrderChip['where'] = 'table'): OrderChip =>
   ({ guestId, item: item as OrderChip['item'], patience: 0.5, urgent: false, state, where });
@@ -98,27 +98,32 @@ describe('orders cards 9 Dec (look only)', () => {
     expect(chipMood(0.25, false)).toBe('cross');
     expect(chipMood(0.9, true)).toBe('cross');
   });
-  it('cards that fit next to the tray: 3 at 412 px (388 free), 2 at 360 px (336 free), 4 from 428 px, under 2 only when 2 cannot fit', () => {
-    expect(cardsThatFit(388, 4)).toBe(3);
-    expect(cardsThatFit(388, 6)).toBe(3);
-    expect(cardsThatFit(404, 4)).toBe(4);
-    expect(cardsThatFit(336, 3)).toBe(2);
-    expect(cardsThatFit(336, 5)).toBe(2);
-    expect(cardsThatFit(2000, 9, 6)).toBe(6);
-    // Tester 18 Dec: a row too narrow for two cards shows one rather than a card cut at the screen edge (was forced to 2).
-    expect(cardsThatFit(120, 5)).toBe(1);
-  });
-  it('tester 18 Dec: the tray width counts its sockets and Put back, so the big tray leaves room and nothing is cut at 412 px', () => {
-    expect(trayBlockWidth(3)).toBe(192);
-    expect(trayBlockWidth(5)).toBe(280);
-    for (const sockets of [3, 5]) {
-      for (const orders of [4, 5, 6, 8]) {
-        const n = cardsThatFit(388, orders, 4, trayBlockWidth(sockets));
-        expect(n).toBeGreaterThanOrEqual(1);
-        // cards + the +N badge + the tray stay inside the 388 px row
-        expect(n * CARD_PITCH + (orders > n ? MORE_BADGE_W : 0) + trayBlockWidth(sockets)).toBeLessThanOrEqual(388);
+  it('fits the actual tray and a 44px page button on a phone', () => {
+    expect(cardsThatFit(336, 8, 4, 0)).toBe(4);
+    expect(cardsThatFit(336, 8, 4, 88)).toBe(3);
+    expect(cardsThatFit(336, 8, 4, 146)).toBe(2);
+    expect(cardsThatFit(336, 8, 4, 278)).toBe(1);
+    expect(cardsThatFit(388, 4, 4, 146)).toBe(4);
+    expect(cardsThatFit(2000, 9, 6, 0)).toBe(6);
+    for (const width of [336, 388, 404]) {
+      for (const tray of [0, 88, 146, 190, 234, 278]) {
+        const n = cardsThatFit(width, 8, 4, tray);
+        if (width - tray >= CARD_PITCH + MORE_BADGE_W) {
+          expect(n * CARD_PITCH + MORE_BADGE_W + tray).toBeLessThanOrEqual(width);
+        }
       }
     }
+  });
+  it('pages past mixed tickets without hiding the other guests or changing tray priority', () => {
+    const all = [1, 2, 3, 4, 5].map(id => chip(id, 'root_ale', 'waiting'));
+    const tickets = all.slice(3);
+    const page = (n: number) => visibleOrders(all, 2, tickets, n).chips.map(c => c.guestId);
+    expect(page(0)).toEqual([4, 5]);
+    expect(page(1)).toEqual([1, 2]);
+    expect(page(2)).toEqual([3]);
+    expect(page(3)).toEqual([4, 5]);
+    expect(visibleOrders(all, 1, tickets, 1).chips).toEqual([all[4]]);
+    expect(all.map(c => c.guestId)).toEqual([1, 2, 3, 4, 5]);
   });
   it('perfect mugs star the ready orders of their item, one each, in strip order', () => {
     const chips = [chip(1, 'root_ale', 'ready'), chip(2, 'root_ale', 'ready'), chip(3, 'carrot_cider', 'ready'), chip(4, 'root_ale', 'waiting')];
@@ -172,6 +177,9 @@ describe('FIRST MINUTES: chip cards with a verb line', () => {
   });
   it('the verb follows the state: tap, going, hold, hand over / carry; a riddle asks for the guess', () => {
     expect(chipVerb(chip(1, 'root_ale', 'waiting'), 'Root ale')).toBe('Wants Root ale: hold here');
+    expect(chipVerb(chip(1, 'root_ale', 'queued'), 'Root ale', [], false, true)).toBe('Keep holding to pour');
+    const walking = chip(1, 'root_ale', 'queued');
+    expect(chipVerb(walking, 'Root ale', [walking, chip(2, 'root_ale', 'waiting')], false, true)).toBe('Keep holding');
     expect(chipVerb(chip(1, 'root_ale', 'queued'), 'Root ale')).toBe('Going to the tap...');
     expect(chipVerb(chip(1, 'root_ale', 'pouring'), 'Root ale')).toBe('Hold anywhere to pour');
     expect(chipVerb(chip(1, 'root_ale', 'ready', 'bar'), 'Root ale')).toBe('Tap here to hand it over');

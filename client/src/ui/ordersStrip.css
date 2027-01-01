@@ -93,6 +93,13 @@
 .orders-chip[data-state='ready']::before { border-color: #63c74d; background: var(--warm); }
 .orders-chip[data-state='ready'] { animation: orders-pulse 0.9s steps(2) infinite; }
 .orders-more {
+  pointer-events: auto;
+  cursor: pointer;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: #3b2a33;
   align-self: center;
   padding: 0 4px;
   font-size: var(--fs-xs);
@@ -174,7 +181,6 @@
 :root[data-size='phone'] #ui .orders-strip[class] {
   left: 50%;
   transform: translateX(-50%);
-  bottom: calc(var(--bottom-clear) + 6px);
   max-width: calc(100vw - 2 * var(--edge));
   justify-content: center;
 }

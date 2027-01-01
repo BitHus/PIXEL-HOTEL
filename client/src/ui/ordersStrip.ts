@@ -10,7 +10,7 @@ import { el } from './dom.ts';
 import { needChip } from './cookingPanel.ts';
 import { materialIconUrl } from './itemIcon.ts';
 import { setSmallIcon } from './sharpIcon.ts';
-import { MATCHING_NEXT, ORDERS_LEARN_CAP, bestGuestForTrayItem, cardsThatFit, chipLeadWord, chipMood, chipTitle, chipVerb, followingGuest, leadChip, matchingOrder, needsTapRefill, perfectReady, serveControls, trayBlockWidth, visibleOrders, type Delivery, type OrderMake } from './ordersStripLogic.ts';
+import { MATCHING_NEXT, ORDERS_LEARN_CAP, bestGuestForTrayItem, cardsThatFit, chipLeadWord, chipMood, chipTitle, chipVerb, followingGuest, leadChip, matchingOrder, needsTapRefill, perfectReady, serveControls, CARD_PITCH, MORE_BADGE_W, visibleOrders, type Delivery, type OrderMake } from './ordersStripLogic.ts';
 import './ordersStrip.css';
 import './ordersCards.css';
 
@@ -77,7 +77,7 @@ export function createOrdersStrip(
     h.onPutBack();
   });
   // OA-11: the tray is a small pill of icons (no title); 'Put back' is a small button inside it.
-  // TF-7: Grab all (queues one pour per open order of the most urgent item) and Serve all (one tour with the whole tray).
+  // Grab all collects matching orders. Serve all makes one tour with the whole tray.
   const bulk = (cls: string, text: string, title: string, on: (() => void) | undefined): HTMLButtonElement => {
     const b = el('button', `orders-bulk ${cls}`, text);
     b.type = 'button';
@@ -89,9 +89,19 @@ export function createOrdersStrip(
     });
     return b;
   };
-  const grabBtn = bulk('grab-all', 'Grab all', 'Pour one mug for every order of the most urgent drink', h.onGrabAll);
+  const grabBtn = bulk('grab-all', 'Grab all', 'Collect matching orders, most urgent first', h.onGrabAll);
   const serveBtn = bulk('serve-all', 'Serve all', 'Walk one tour and serve every order the tray can', h.onServeAll);
-  const moreEl = el('span', 'orders-more');
+  const moreEl = el('button', 'orders-more');
+  moreEl.type = 'button';
+  let page = 0;
+  let pageSize = 0;
+  let redraw: (() => void) | undefined;
+  let heldGuest: number | null = null;
+  moreEl.addEventListener('click', e => {
+    e.stopPropagation();
+    page++;
+    redraw?.();
+  });
   moreEl.hidden = true;
   // CALM SCREEN 30 DEC (owner, on the phone: 'that is really far too much'): the tray is the ONE carry control. Serve all lives in it, in the
   // place of Put back, only while it can serve two or more; Grab all waits until the tray is empty again.
@@ -115,7 +125,7 @@ export function createOrdersStrip(
   let wasLearning = false;
   let delivery: Delivery | null = null;
   let trim = 0; // cards taken off after the row was measured past a screen edge (phone)
-  let trimFor = -1; // the number of orders that trim was measured for
+  let trimFor = '';
   // A tap on a tray icon = hand it to the best open order of that item (the least patient).
   trayIcons.addEventListener('click', (e) => {
     const item = (e.target as HTMLElement).dataset.item as MaterialId | undefined;
@@ -124,7 +134,7 @@ export function createOrdersStrip(
     const id = bestGuestForTrayItem(lastChips, item);
     if (id !== null) h.onChip(id);
   });
-  return {
+  const strip: OrdersStrip = {
     get nextGuestId() { return nextGuestId; },
     served(guestId, item) {
       delivery = wasLearning ? { guestId, item } : null;
@@ -136,7 +146,9 @@ export function createOrdersStrip(
       wasLearning = learning;
       delivery = learning ? followingGuest(delivery, allChips) : null;
       root.classList.toggle('learn', learning);
+      if (allChips.length !== lastChips.length) page = 0;
       lastChips = allChips;
+      redraw = () => strip.sync(allChips, tray, learn, trayPerfect, trayMaxNow, mixedTickets);
       root.hidden = allChips.length === 0 && tray.length === 0;
       const control = serveControls(allChips, tray.length);
       grabBtn.hidden = !control.grabAll;
@@ -144,22 +156,51 @@ export function createOrdersStrip(
       const serveSay = `Serve ${control.serveAll}`;
       if (!serveBtn.hidden && serveBtn.textContent !== serveSay) serveBtn.textContent = serveSay;
       setH();
-      // OA-11: the chips that fit (the least patient first); the rest is a +N badge.
-      const size = document.documentElement.dataset.size ?? 'desktop';
-      // ORDERS UI 9 DEC: on a phone the everyday cards that fit beside the tray (cardsThatFit), so the row never scrolls.
-      // Tester 18 Dec: the tray's real width (its sockets + Put back, or as drawn when wider), not a fixed guess.
-      const trayW = Math.max(trayBlockWidth(max), trayEl.hidden ? 0 : trayEl.offsetWidth + 6);
-      const fit = cardsThatFit(innerWidth - 24, allChips.length, 4, trayW);
-      if (allChips.length !== trimFor) {
-        trim = 0;
-        trimFor = allChips.length;
+      const key = `${max}|${tray.map((m, i) => `${m}${trayPerfect?.[i] === true ? '*' : ''}`).join(',')}`;
+      if (key !== trayKey) {
+        const body = trayKey.split('|')[1] ?? ''; // D22: the key is 'size|mugs'
+        const before = body === '' ? 0 : body.split(',').length;
+        trayKey = key;
+        trayIcons.replaceChildren();
+        tray.forEach((item, i) => {
+          const img = el('img', 'orders-mug');
+          img.alt = '';
+          img.draggable = false;
+          img.src = materialIconUrl(item);
+          img.dataset.item = item;
+          if (trayPerfect?.[i] === true) img.classList.add('perfect');
+          if (i >= before && !reduced()) img.classList.add('landed');
+          trayIcons.appendChild(img);
+        });
+        for (let i = tray.length; i < max; i++) trayIcons.appendChild(el('span', 'orders-socket'));
       }
-      const cap = learning ? ORDERS_LEARN_CAP : size === 'phone' ? Math.max(1, fit - trim) : (CHIP_CAP[size] ?? 7);
-      const hidden = Math.max(0, allChips.length - cap);
+      root.classList.toggle('ev', !learning);
+      trayEl.hidden = tray.length === 0;
+      trayEl.classList.toggle('empty', tray.length === 0);
+      trayEl.classList.toggle('full', tray.length >= max);
+      putBack.hidden = !control.putBack;
+      trayEl.dataset.count = `${tray.length}/${max}`;
+      // Measure after drawing this frame: empty sockets are hidden on phones.
+      const size = document.documentElement.dataset.size ?? 'desktop';
+      const phone = !learning && size === 'phone';
+      const trayW = phone && tray.length ? trayEl.offsetWidth : 0;
+      const width = innerWidth - 24;
+      const fit = cardsThatFit(width, allChips.length, 4, trayW);
+      const layout = [width, trayW, allChips.length].join('/');
+      if (layout !== trimFor) {
+        trim = 0;
+        trimFor = layout;
+      }
+      const cap = learning ? ORDERS_LEARN_CAP : phone ? Math.max(1, fit - trim) : (CHIP_CAP[size] ?? 7);
+      if (pageSize !== cap || page * cap >= allChips.length) page = 0;
+      pageSize = cap;
+      const { chips, targets } = visibleOrders(allChips, cap, mixedTickets, page);
+      const hidden = allChips.length - chips.length;
       moreEl.hidden = hidden === 0;
+      moreEl.classList.toggle('above', phone && width - trayW < CARD_PITCH + MORE_BADGE_W);
       moreEl.textContent = `+${hidden}`;
-      moreEl.title = `${hidden} more open orders`;
-      const { chips, targets } = visibleOrders(allChips, cap, mixedTickets);
+      moreEl.title = `Show next orders (${hidden} hidden)`;
+      moreEl.setAttribute('aria-label', moreEl.title);
       const ids = new Set(chips.map((c) => c.guestId));
       const still = new Set(allChips.map((c) => c.guestId));
       for (const [id, s] of shown) {
@@ -217,17 +258,21 @@ export function createOrdersStrip(
           const release = (e: PointerEvent): void => {
             if (!pressed || e.pointerId !== finger) return;
             pressed = false;
+            if (heldGuest === c.guestId) heldGuest = null;
             for (const t of ['pointerup', 'pointercancel'] as const) window.removeEventListener(t, release);
             h.onChipRelease?.();
+            if (wasLearning) redraw?.();
           };
           button.addEventListener('pointerdown', (e) => {
             swallow = false;
             if (e.button !== 0 || !h.onChipPress?.(c.guestId)) return;
             pressed = true;
+            heldGuest = c.guestId;
             swallow = true;
             finger = e.pointerId;
             // On the window, not by pointer capture: the strip may be drawn again or step away under the finger while the avatar walks.
             for (const t of ['pointerup', 'pointercancel'] as const) window.addEventListener(t, release);
+            if (wasLearning) redraw?.();
           });
           button.addEventListener('contextmenu', (e) => e.preventDefault());
           button.addEventListener('click', (e) => {
@@ -272,7 +317,7 @@ export function createOrdersStrip(
         // SERVE 17 DEC: the everyday cards wear one short state word each (Pour / Going / Hold / Serve), the next ready one 'Next'.
         // CALM SCREEN 20 DEC: the everyday row has ONE speaking card (the next to serve, else the first) saying what a tap does
         // ('Tap to pour' / 'Tap to serve' / 'Hold to pour'); the other cards wear no word.
-        let verbText = learning && learn ? chipVerb(c, learn.name(c.item), chips, refill) : control.cardSpeaks && c === leadChip(chips, next) ? chipLeadWord(c, refill) : ''; // Serve all speaks for them
+        let verbText = learning && learn ? chipVerb(c, learn.name(c.item), chips, refill, heldGuest === c.guestId) : control.cardSpeaks && c === leadChip(chips, next) ? chipLeadWord(c, refill) : ''; // Serve all speaks for them
         if (learning && c === next) verbText = matching ? MATCHING_NEXT : `Next · ${verbText}`;
         if (following && learn) {
           const who = chips.length === 1 ? `Next guest · ${learn.name(c.item)}` : 'Next guest';
@@ -291,35 +336,6 @@ export function createOrdersStrip(
           s.button.style.setProperty('--needs', String(inputs.length));
         }
       });
-      // ORDERS UI 9 DEC: the tray is a wooden tray with TRAY_MAX sockets: the mugs on it (a tap hands one over), the empty sockets show the
-      // room left; a mug that just landed drops in; a perfect pour wears a gold star (it tips). In the everyday row the tray always shows
-      // while orders do, so nothing jumps when the first mug lands.
-      const key = `${max}|${tray.map((m, i) => `${m}${trayPerfect?.[i] === true ? '*' : ''}`).join(',')}`;
-      if (key !== trayKey) {
-        const body = trayKey.split('|')[1] ?? ''; // D22: the key is 'size|mugs'
-        const before = body === '' ? 0 : body.split(',').length;
-        trayKey = key;
-        trayIcons.replaceChildren();
-        tray.forEach((item, i) => {
-          const img = el('img', 'orders-mug');
-          img.alt = '';
-          img.draggable = false;
-          img.src = materialIconUrl(item);
-          img.dataset.item = item;
-          if (trayPerfect?.[i] === true) img.classList.add('perfect');
-          if (i >= before && !reduced()) img.classList.add('landed');
-          trayIcons.appendChild(img);
-        });
-        for (let i = tray.length; i < max; i++) trayIcons.appendChild(el('span', 'orders-socket'));
-      }
-      root.classList.toggle('ev', !learning);
-      // CALM SCREEN 20 DEC (owner phone shot: a big EMPTY tray box): the tray shows only while a mug or plate is on it (its room is still
-      // kept in the row's width sum above, so the cards do not need to fit again when the first mug lands).
-      trayEl.hidden = tray.length === 0;
-      trayEl.classList.toggle('empty', tray.length === 0);
-      trayEl.classList.toggle('full', tray.length >= max);
-      putBack.hidden = !control.putBack;
-      trayEl.dataset.count = `${tray.length}/${max}`;
       // Tester 18 Dec (412 wide, 4+ orders: the first card cut at x 0): a safety net under the sum above. Still past an edge on a phone =
       // one card fewer from the next sync on (until the number of orders changes). A card that is folding away does not count.
       if (!learning && size === 'phone' && !root.hidden && cap > 1 && !chipsEl.querySelector('.leaving, .arriving')) {
@@ -328,10 +344,13 @@ export function createOrdersStrip(
       }
     },
     hide() {
+      redraw = undefined;
+      page = 0;
       delivery = null;
       nextGuestId = null;
       root.hidden = true;
       setH();
     },
   };
+  return strip;
 }

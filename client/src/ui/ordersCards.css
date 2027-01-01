@@ -8,7 +8,7 @@
    - the tray is a wooden TRAY with TRAY_MAX sockets: mugs drop in, empty sockets show the room left; Put back is a small disc;
    - a served card pops (gold check, coin sparks) and folds away; a guest who left fades grey; new cards grow in. Nothing jumps: cards
      fold their width; Grab all floats above the row while the tray is empty, Serve all is a button IN the tray (30 Dec).
-   Sizes match ordersStripLogic.ts (CARD_PITCH 56 = card 50 + gap 6, TRAY_BLOCK_W 180, MORE_BADGE_W 30). Touch: every card 50 x 64
+   Sizes match ordersStripLogic.ts (CARD_PITCH 56 = card 50 + gap 6, MORE_BADGE_W 50). Touch: every card 50 x 64
    (plus the 6 px gap), mugs 44 x 44, Put back 44 hit. prefers-reduced-motion: no motion at all (ordersStrip.ts also skips the leave and land steps). */
 
 /* The face and the mark exist only in the everyday row; the learn cards stay as they are. */
@@ -30,7 +30,6 @@
   left: 50%;
   right: auto;
   transform: translateX(-50%);
-  bottom: calc(var(--bottom-clear) + 6px);
   max-width: calc(100vw - 2 * var(--edge));
   overflow: visible;
   justify-content: center;
@@ -377,7 +376,7 @@
 #ui .orders-strip.ev .orders-more:not([hidden]) {
   flex: none;
   align-self: flex-end;
-  width: 24px;
+  width: 44px;
   height: 52px;
   margin: 0 6px 4px 0;
   padding: 0;
@@ -391,6 +390,13 @@
   font-weight: 400;
   color: #ead4aa;
   writing-mode: horizontal-tb;
+}
+
+/* A full five-mug tray leaves just one card width on a small phone. */
+#ui .orders-strip.ev .orders-more.above {
+  position: absolute;
+  left: calc(50% - 22px);
+  bottom: 100%;
 }
 
 /* ---- the tray ---- */
@@ -499,7 +505,7 @@
   animation: orders-card-pop 0.3s ease-out both;
 }
 #ui .orders-strip.ev .orders-bulk.grab-all { left: 0; }
-/* The size of one mug place, where Put back stands otherwise: the tray never grows (ordersStripLogic trayBlockWidth). */
+/* The size of one mug place, where Put back stands otherwise: the tray never grows. */
 #ui .orders-strip.ev .orders-bulk.serve-all:not([hidden]) {
   flex: none;
   width: 46px;

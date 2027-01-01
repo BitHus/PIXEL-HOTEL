@@ -123,18 +123,36 @@ describe('orders strip, grab all and the serve route (TF-4)', () => {
 
   const guest = (id: number, over: Partial<Guest>): Guest => ({ id, kind: 'chatty', look: {} as Guest['look'], x: 0, y: 0, facing: 'up', path: [], speed: 72, phase: 'order', groupId: id, seat: null, seated: true, tolerance: 1, waitMs: 0, order: { item: 'root_ale', price: 9, coins: 9 }, patienceMs: 50_000, warned: false, talkInMs: 0, sipInMs: 0, reaction: null, ...over });
 
-  it('grabAll queues one pour per open order of the most urgent item, within the tray and the queue limits', () => {
+  it('grabAll skips an urgent single when two other guests want the same item', () => {
+    const s = withAle();
+    const guests = [
+      guest(-1, { patienceMs: 30_000 }),
+      guest(-2, { patienceMs: 20_000 }),
+      guest(-3, { patienceMs: 10_000, order: { item: 'roasted_turnip', price: 5, coins: 5 } }),
+    ];
+    const round = grabAll({ ...s, tavern: { ...s.tavern, guests } })!;
+    expect(round.item).toBe('root_ale');
+    expect(round.queued).toEqual([-2, -1]);
+    expect(grabAll(round.state)?.queued).toEqual([-3]); // a single still works when no pair remains
+  });
+
+  it('grabAll chooses the most urgent unclaimed pair, within the tray and the queue limits', () => {
     const s0 = withAle();
     const guests = [guest(-1, { patienceMs: 30_000 }), guest(-2, { patienceMs: 20_000 }), guest(-3, { patienceMs: 40_000 }), guest(-4, { patienceMs: 10_000, order: { item: 'roasted_turnip', price: 5, coins: 5 } })];
+    guests.push(guest(-5, { patienceMs: 60_000, order: { item: 'roasted_turnip', price: 5, coins: 5 } }));
     const s: GameState = { ...s0, tavern: { ...s0.tavern, guests } };
     const r = grabAll(s)!;
     expect(r.item).toBe('roasted_turnip'); // the most urgent order
-    expect(r.queued).toEqual([-4]); // only one wants it
+    expect(r.queued).toEqual([-4, -5]);
     const again = grabAll(r.state)!;
     expect(again.item).toBe('root_ale');
-    expect(again.queued).toEqual([-2, -1]); // tray size 3: one slot is taken by the first queue entry
+    expect(again.queued).toEqual([-2]); // tray size 3: two slots are already taken
     expect(again.state.tavern.serveQueue).toHaveLength(3);
     expect(grabAll(again.state)).toBeNull(); // full
+
+    // One turnip already in the queue leaves only one, so the ales now form the next round.
+    const partial = requestServe(s, -5)!;
+    expect(grabAll(partial)?.queued).toEqual([-2, -1]);
   });
 
   it('grabAll pours for the guest without a mug: a mug on the tray already covers the least patient one', () => {

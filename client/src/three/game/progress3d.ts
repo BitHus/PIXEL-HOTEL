@@ -1155,18 +1155,14 @@ export function setupProgress3d(h: Progress3dHooks) {
   });
   const hearthSpot = (): HearthAt | null =>
     h.roomKind() === 'shop' && !h.inRealm?.() && h.runOn() === null ? (h.world?.().hearthAt ?? null) : null;
-  let lighting = false;
   const lightHearth = (at: HearthAt): void => {
     const strike = (): void => {
-      lighting = false;
       if (!hearthCold(v2)) return;
       audio3d.toy('fire');
       v2Event('hearth_lit');
     };
     if (Math.hypot(h.avatar().x - at.x, h.avatar().z - at.z) < HEARTH_REACH || !h.walkTo) return strike();
-    if (lighting) return;
-    lighting = true;
-    window.setTimeout(() => (lighting = false), 4000); // walked off halfway: the next tap goes again
+    // Stopping or replacing the path drops its arrival callback. A fresh tap can always start a new walk.
     h.walkTo(nearHearth(at, 1.3), strike);
   };
   const hearthBox = new THREE.Box3();

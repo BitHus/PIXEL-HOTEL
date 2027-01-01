@@ -441,14 +441,13 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
         const row = listRow(own, n.canDoNow, isCur, aside.includes(n.step.id) && !isCur, asideLine(n.step.id));
         const b = el('button', `g2-step${row.status === 'now' ? ' now' : ''}${row.status === 'ready' ? ' ready' : ''}${isCur ? ' sel' : ''}`);
         b.type = 'button';
+        b.disabled = row.status === 'later';
         b.append(el('span', 'g2-step-t', row.text), el('span', 'g2-step-s', row.status));
-        b.addEventListener('click', () => {
-          h.pick(n.canDoNow ? n.step.id : null);
-          if (n.canDoNow) {
-            open = false; // the picked step's mark is in the world: fold the card out of the way
-            hintOn = false;
-            draw();
-          }
+        if (!b.disabled) b.addEventListener('click', () => {
+          h.pick(n.step.id);
+          open = false; // the picked step's mark is in the world: fold the card out of the way
+          hintOn = false;
+          draw();
         });
         list.appendChild(b);
       }
