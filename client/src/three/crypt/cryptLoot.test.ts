@@ -1,12 +1,38 @@
-import type { RunBag } from '@pixel-hotel/shared';
+import { newRun, step, type RunBag } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
 import { tripCard } from '../core/tripCard3d.ts';
-import { cryptLootLines, cryptTripBag, stairHint } from './cryptLoot.ts';
+import { bossBankedText, cryptLootLines, cryptTripBag, roomClearText, stairHint } from './cryptLoot.ts';
 
 const empty: RunBag = { slots: [], gold: 0, gems: 0 };
 const loot: RunBag = { slots: [{ kind: 'material', id: 'crystal', qty: 1 }], gold: 2, gems: 7 };
 
 describe('crypt loot after the king', () => {
+  it('names the shield only for a clean room', () => {
+    expect(roomClearText(true)).toBe('Untouched! +Shield');
+    expect(roomClearText(undefined)).toBe('Room clear');
+  });
+
+  it('reads the actual kill and banking events from one finishing hit', () => {
+    const r = newRun({ seed: 1, round: 2, xp: 0, gear: [], potions: 0, fight2: true });
+    const king = { ...r.enemies[0]!, kind: 'bone_king' as const, hp: 1, x: r.player.x + 1, y: r.player.y };
+    const result = step({ ...r, enemies: [king] }, [{ t: 'attack', id: king.id }], 0, () => 0);
+    expect(result.bossDefeated).toBe(true);
+    expect(result.events).toContainEqual({ t: 'boss_banked' });
+    expect(bossBankedText('King', result.events)).toContain('Throne piece');
+  });
+
+  it('names the rarest boss find, ignoring earlier and later loot', () => {
+    const kill = { t: 'kill', kind: 'bone_king', enemyId: 1, xp: 20, mimic: false } as const;
+    const heart = { t: 'loot', item: 'kings_heart', qty: 1, rank: 'legendary' } as const;
+    const piece = { t: 'loot', item: 'throne_piece', qty: 2, rank: 'ultra_rare' } as const;
+    const bank = { t: 'boss_banked' } as const;
+    expect(bossBankedText('King', [heart, kill, piece, { t: 'loot', item: 'royal_bone', qty: 1 }, bank, heart]))
+      .toBe('King falls! 2 × Throne piece. Your bag is safe.');
+    expect(bossBankedText('King', [kill, piece, heart, bank])).toContain("King's heart");
+    expect(bossBankedText('King', [kill, piece, { t: 'loot', item: 'crown_shard', qty: 1, rank: 'ultra_rare' }, bank])).toContain('Crown shard');
+    expect(bossBankedText('King', [heart, bank])).toBe('King falls! Your bag is safe.');
+  });
+
   it('never reveals an unseen exit or counts secured loot as carried', () => {
     const last = { bag: empty, banked: loot, floor: 3, maxFloors: 3 };
     expect(stairHint(last, false)).toBe('');
