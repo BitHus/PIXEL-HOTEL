@@ -2,6 +2,7 @@
 // kind), with their moving looks: a shake per hit, the fall away from the axe, a stump till it is back at full size (no mini tree: owner 24 Dec), rubble, an empty
 // bush, and a burst of chips or leaves. Shows what the GameAPI said (WoodsNodeView); no rules here.
 import * as THREE from 'three';
+import { treeFade, type ParkTree } from './treeFade.ts';
 import { WOODS_NODES, WOODS_TREES, woodsRegrowMs, type Point, type WoodsNode, type WoodsNodeView, type WoodsTreeKind } from '@pixel-hotel/shared';
 import { hex, reducedMotion } from '../kit.ts';
 import { type WoodKind, woodGeometry, woodHash } from '../outdoors/woodlandKit.ts';
@@ -61,6 +62,9 @@ export function createWoodsNodes(view: WoodsView): WoodsNodes3d {
   view.group.add(group);
   const snow = view.dress.snow;
   const leaves = woodsMaterial(view.uniforms, { sway: 0.03, ...(snow ? { snow: SNOW_TREES } : {}) });
+  const treeMat = woodsMaterial(view.uniforms, { trees: true, sway: 0.03, ...(snow ? { snow: SNOW_TREES } : {}) });
+  const bounds = new Map<THREE.InstancedMesh, ParkTree[]>();
+  const fades: ReturnType<typeof treeFade>[] = [];
   const solid = woodsMaterial(view.uniforms, { sway: 0, ...(snow ? { snow: SNOW_NODES } : {}) });
   const geos: THREE.BufferGeometry[] = [];
   /** A tree or bush in the town's season (spruces stay green). */
@@ -83,7 +87,7 @@ export function createWoodsNodes(view: WoodsView): WoodsNodes3d {
     if (n.kind === 'tree') {
       const kind = TREES[n.tree!].wood;
       const white = n.tree === 'birch';
-      return [want(n.hollow ? 'hollow-elm' : `tree-${kind}`, i, () => wood(kind, n.hollow), leaves), want(white ? 'stump-birch' : 'stump', i, () => stumpGeometry(white), solid)];
+      return [want(n.hollow ? 'hollow-elm' : `tree-${kind}`, i, () => wood(kind, n.hollow), treeMat), want(white ? 'stump-birch' : 'stump', i, () => stumpGeometry(white), solid)];
     }
     if (n.kind === 'rock') return [want('rock', i, oreRockGeometry, solid), want('rubble', i, rubbleGeometry, solid)];
     if (n.forage === 'berry') return [want('berry', i, () => wood('berry'), leaves), want('bush', i, () => wood('bush'), leaves)];
@@ -97,6 +101,14 @@ export function createWoodsNodes(view: WoodsView): WoodsNodes3d {
     if (snow) g.setAttribute('aUp', new THREE.Float32BufferAttribute(snowUps(g.getAttribute('normal').array, g.getAttribute('color').array, key === 'tree-spruce'), 1));
     geos.push(g);
     const mesh = new THREE.InstancedMesh(g, p.m, p.nodes.length);
+    if (p.m === treeMat) {
+      g.computeBoundingBox();
+      const ranges = p.nodes.map((_, start) => ({ box: new THREE.Box3(), start, end: start + 1 }));
+      bounds.set(mesh, ranges);
+      const fade = treeFade(g, ranges, true);
+      fades.push(fade);
+      view.fades.add(fade);
+    }
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.name = `woods-${key}`;
     // The instances lie all over the wood: the bounding sphere of the first look would be wrong after a change.
@@ -132,6 +144,7 @@ export function createWoodsNodes(view: WoodsView): WoodsNodes3d {
     axis.set(Math.cos(dir), 0, -Math.sin(dir));
     q.setFromAxisAngle(axis, tilt).multiply(turn);
     slot.mesh.setMatrixAt(slot.i, mx.compose(v.set(it.node.x / 32, 0, it.node.y / 32), q, sc.setScalar(Math.max(0.0001, size))));
+    bounds.get(slot.mesh)?.[slot.i]!.box.copy(slot.mesh.geometry.boundingBox!).applyMatrix4(mx);
     slot.mesh.instanceMatrix.needsUpdate = true;
   };
   /** The pale cut on the side you chop from: every hit makes it taller, so you see how far the tree is. It rocks with the trunk. */
@@ -324,9 +337,10 @@ export function createWoodsNodes(view: WoodsView): WoodsNodes3d {
       chips.visible = live;
     },
     dispose() {
+      for (const fade of fades) view.fades.delete(fade);
       group.removeFromParent();
       for (const g of [...geos, chipGeo]) g.dispose();
-      for (const m of [leaves, solid, chipMat]) m.dispose();
+      for (const m of [leaves, treeMat, solid, chipMat]) m.dispose();
       for (const m of [...meshes.values(), cuts, chips]) m.dispose();
     },
   };
