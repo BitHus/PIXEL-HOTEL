@@ -1,3 +1,4 @@
+- Item cards are brown for every thing now, not light paper for common ones: easier on the eyes.
 - The bag now sorts itself by kind from the start; tapping Sort still changes it and that choice is remembered.
 - 1 Jan (local). Cellar: come down the stair and one line says which cask is ready and takes you there; beside a cask you see its drink and how long still; a tap on a young cask asks first, so no ageing is lost by accident; beside the stair a tap walks, only the steps and the lit arrows go up.
 - Panels read better: Workshop pictures are bigger, in colour and on light paper; missing or too-expensive things no longer fade into the dark; unfound Book shapes and Midwinter stall pictures are clearer.
