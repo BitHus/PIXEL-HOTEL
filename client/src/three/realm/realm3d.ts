@@ -534,6 +534,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     faceTo: (x, z) => walker?.faceTo(x, z),
     dug: (g) => {
       h.block('broken', { id: 'dirt', progress: 1 });
+      if (walker) drops.spawn(g, walker.feet);
       gains(g);
       drops.poke();
       h.bagChanged();
@@ -558,6 +559,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         audio3d.find('rare');
         for (const col of ['butter', 'white'] as const) fx?.burst(at.x, at.y + 0.3, at.z, rgb(col), 4);
       }
+      drops.spawn(g, at);
       gains(g);
       drops.poke();
       h.bagChanged();
@@ -1459,6 +1461,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       case 'picked':
         toast(`${fr.name}: +${fr.qty} ${getMaterialType(fr.item as MaterialId).name}.`);
         h.block('broken', { id: 'thatch', progress: 1 });
+        drops.spawn(fr.gains, { x: cell.x + 0.5, y: cell.y + 1, z: cell.z + 0.5 });
         gains(fr.gains);
         h.bagChanged();
         await loadForage();
@@ -1795,6 +1798,10 @@ export function setupRealm3d(h: Realm3dHooks) {
           h.bagChanged();
         }
         break;
+    }
+    // Only direct ledger gains (clothes, overflow, returned blocks). Saved piles pay later.
+    if (active && (res.kind === 'broken' || res.kind === 'harvested' || res.kind === 'giant_harvested' || res.kind === 'felled')) {
+      drops.spawn(res.gains, { x: cell.x + 0.5, y: cell.y + (res.kind === 'broken' ? 0 : 1), z: cell.z + 0.5 });
     }
     // GUIDE V2: the realm punches, places, plants, splices and harvests tick the same steps as the rooms (cell = x, z).
     guideBlockEvents(res.kind === 'giant_harvested' ? 'harvested' : res.kind, 'gains' in res ? res.gains : undefined, { c: cell.x, r: cell.z }, kind === 'punch' ? null : (input.tool ?? null), res.kind === 'broken' ? realmBlockId(was) : null);
@@ -2370,7 +2377,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         toast('Hot! Lava next to you.');
       }
       h.popups.update(cam.toScreen(new THREE.Vector3(feet.x, floatAbove(me.c.headTopY()), feet.z))); // DOLL HEIGHTS
-      h.lake?.pond.update(dt, t);
+      h.lake?.pond.update(dt, t, drops.spawn);
       const mv = Math.hypot(feet.x - lastFeet.x, feet.y - lastFeet.y, feet.z - lastFeet.z);
       walkingNow = mv > 0.002 && mv < 1;
       lastFeet.x = feet.x;

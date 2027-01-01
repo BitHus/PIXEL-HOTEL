@@ -31,6 +31,23 @@ function handRun(patch: Partial<DungeonRun> = {}): DungeonRun {
 
 const totalMaterials = (m: Record<string, number | undefined>): number => Object.values(m).reduce<number>((a, n) => a + (n ?? 0), 0);
 
+it('banks boss rewards immediately and never saves or repeats their visual drops', async () => {
+  const at = blockCenter(3, 3);
+  const boss = enemyAt(1, at.x + 20, at.y, 'bone_king', 1);
+  const { api, storage } = open(stateWith(100, { run: handRun({ round: 2, enemies: [boss] }) }));
+  await api.dungeonResume();
+  const result = (await api.dungeonInput({ t: 'click_enemy', id: 1 }))!;
+  expect(result.run.events.some(e => e.t === 'loot' && e.visualAt?.x === boss.x)).toBe(true);
+  expect(result.run.banked.slots.length).toBeGreaterThan(0);
+  expect(storage.get(saveKey())).not.toContain('visualAt');
+  const again = LocalGameAPI.open(storage, clock, seededRng(9)).api;
+  await again.dungeonResume();
+  const { run } = (await again.dungeonAdvance(500))!;
+  expect(run.banked).toEqual(result.run.banked);
+  expect(run.drops ?? []).toEqual([]);
+  expect(run.events.some(e => e.t === 'loot')).toBe(false);
+});
+
 describe('mine pouches (surprise ladder V3)', () => {
   const mineWith = (dx: number, status: DungeonRun['status'] = 'active'): GameState => {
     const run = newCaveRun({ seed: 4, xp: 0, gear: [], potions: 0, pouches: { first: false } });

@@ -128,7 +128,7 @@ describe('digging a block', () => {
     r = settle(r);
     expect(r.events.some((e) => e.t === 'left_behind' || e.t === 'drop_full')).toBe(false); // filler is just not picked up (no "Bag full")
     expect(r.bag.slots.length).toBe(12);
-    // Leaving: filler that does not fit is just left, never counted as lost.
+    // Leaving sweeps even filler that did not fit. It never displaces the bag contents.
     const outR = step(r, [{ t: 'leave' }], 0, rng);
     expect(outR.lost.slots).toEqual([]);
     // Ore: it stays on the ground ("Bag full" once) and is never lost: leaving takes it along (owner 24 Dec).

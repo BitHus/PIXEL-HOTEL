@@ -8,10 +8,11 @@ function controlHints(file: string): string[] {
 }
 
 describe('Settings hints', () => {
-  it('explains pickup for both modes without implying Rare and better is selected', () => {
-    const hint = controlHints('../core/hud.ts').find(text => text.includes('drops'));
-    expect(hint).toMatch(/walk over/i);
-    expect(hint).not.toMatch(/^Rare and better:/);
+  it('always collects nearby loot even if the device previously preferred rare drops', () => {
+    const source = (file: string) => readFileSync(new URL(file, import.meta.url), 'utf8');
+    expect(source('../core/hud.ts')).not.toContain('Pick up: Rare and better');
+    expect(source('../main.ts')).not.toContain('api.pickupFilter = loadPrefs');
+    expect(source('./tavernHud3d.ts')).not.toContain('togglePickup');
   });
 
   it('explains one-tap carry without exposing URL switches in Controls', () => {

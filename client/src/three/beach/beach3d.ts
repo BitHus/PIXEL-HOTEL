@@ -28,6 +28,7 @@ import { readEffects } from '../core/particles3d.ts';
 import { createDoorWatch, OUT_UP, type DoorHere } from '../game/doorIntent.ts';
 import type { Lake3d } from '../game/lakePlay3d.ts';
 import type { Place3d } from '../game/places3d.ts';
+import { spawnRoomRewards } from '../game/roomDrops3d.ts';
 import { lacksTool, offerTool } from '../game/toolTake3d.ts';
 import { createPublicGuard } from '../hotel/publicGuard.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
@@ -232,7 +233,7 @@ export function setupBeach3d(h: Beach3dHooks) {
   }
 
   /** Asks the rules; on a yes the find goes into the bag and the shore shows it. */
-  async function claim(action: string, line?: string): Promise<boolean> {
+  async function claim(action: string, line?: string, spot?: Point): Promise<boolean> {
     const my = visit;
     const gains = await api.craft(action).catch(() => null);
     if (my !== visit) return false;
@@ -240,7 +241,10 @@ export function setupBeach3d(h: Beach3dHooks) {
       await explainRefusal(action);
       return false;
     }
-    if (gains.length > 0) h.popups?.show(gains);
+    if (gains.length > 0) {
+      if (spot) spawnRoomRewards(gains, { x: spot.x * U, y: spot.y * U });
+      h.popups?.show(gains);
+    }
     h.bagChanged();
     await refresh();
     if (line) toast(line);
@@ -325,7 +329,7 @@ export function setupBeach3d(h: Beach3dHooks) {
     }
     hits = { key: '', n: 0 };
     const e = beachEvent(Date.now());
-    const ok = await claim(key === 'event' ? `beach:event:${e.id}` : key === 'cave' ? 'beach:cave' : `beach:${key}`, key === 'event' ? e.done : DONE[key]);
+    const ok = await claim(key === 'event' ? `beach:event:${e.id}` : key === 'cave' ? 'beach:cave' : `beach:${key}`, key === 'event' ? e.done : DONE[key], spot);
     if (ok && (key.startsWith('secret') || key === 'cave')) {
       me.c.gesture('cheer', 460);
       audio3d.sfx('findRare');

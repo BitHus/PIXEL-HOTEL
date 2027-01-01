@@ -3,10 +3,9 @@
 // health bar (foeBar3d.ts); ground drops (OB-8 run.drops: pop arc from shared popHeight, bob, magnet, then a fly into the avatar) and gem
 // piles. Draws only: positions and states come from the run (shared/ rules).
 import * as THREE from 'three';
-import { CRYPT_EYES_PX, DUNGEON_BLOCK, ENEMY_MISS_RANGE, foeMoveKind, LEAP_AIR_MS, isNewMobKind, isRangedKind, popHeight, windupProgressOf, type DungeonRun, type Enemy, type Rank } from '@pixel-hotel/shared';
+import { CRYPT_EYES_PX, DUNGEON_BLOCK, ENEMY_MISS_RANGE, foeMoveKind, LEAP_AIR_MS, isNewMobKind, isRangedKind, windupProgressOf, type DungeonRun, type Enemy, type Rank } from '@pixel-hotel/shared';
 import { disposeOwn } from '../core/disposeTree.ts';
-import { audio3d } from '../audio/audio3d.ts';
-import { FLY_IN_S, flyCurve, followK, magnetLift } from '../fx/gemLook.ts';
+import { magnetLift } from '../fx/gemLook.ts';
 import { GemField, type GemSpot } from '../fx/gems3d.ts';
 import { createMob, type Mob, type MobPose } from '../mobs/createMob.ts';
 import { cryptSkins } from './cryptSkins.ts';
@@ -14,7 +13,7 @@ import { Beat, BLOCKY_MOBS, livePose, mobKindOf, type DyingMob } from '../mobs/w
 import { bossLookOf } from './bossLook.ts';
 import { canSee } from './cryptLayout.ts';
 import { buildEnemy, buildNameTag } from './cryptModels.ts';
-import { dropModel } from '../fx/dropShapes.ts';
+import { groundDrops } from '../fx/groundDrops3d.ts';
 import { buildFoeBar, notchStep, type FoeBar } from './foeBar3d.ts';
 import { foeAsleep } from './fightCam.ts';
 import { elderLabelText } from './cryptDepthText.ts';
@@ -127,23 +126,17 @@ interface Fallen extends DyingMob {
   reach: number;
 }
 
-interface DropView {
-  root: THREE.Group;
-  x: number;
-  z: number;
-  fly: number;
-  /** DIG + FIGHT FEEL: when it showed (s) and its rank: it hops out of the fallen enemy (fx/lootPop.ts). */
-  born: number;
-  rank: Rank;
-}
-
 /** The height (world units) a crypt drop hops out from: about an enemy's chest. */
 const LOOT_FROM_H = 0.5;
 
 export class CryptMobs3d {
   readonly group = new THREE.Group();
   private readonly mobs = new Map<number, MobView>();
-  private readonly drops = new Map<number, DropView>();
+  readonly drops = groundDrops(this.group, {
+    scale: 1,
+    hold: (_x, _z, rank, t) => ({ until: Math.max(t, this.burst.at) + rareHoldS(rank, reducedMotion()), fromH: LOOT_FROM_H }),
+    onPop: (x, z, rank) => this.onPop?.(x, z, rank),
+  });
   private readonly lights: LootLight[] = [];
   /** GEM STACKS (owner 2 Dec): gem piles and gem drops as instanced denomination gems (fx/gems3d.ts). */
   readonly gemField: GemField;
@@ -180,7 +173,6 @@ export class CryptMobs3d {
   clear(): void {
     this.eyes.count = 0;
     for (const v of this.mobs.values()) this.group.remove(v.root);
-    for (const v of this.drops.values()) disposeOwn(v.root);
     this.gemField.clear();
     this.openRing.clear();
     for (const p of this.poofs) disposeOwn(p.mesh);
@@ -557,7 +549,7 @@ export class CryptMobs3d {
   rareDrops(t: number, reduced: boolean): readonly LootLight[] {
     const out = this.lights;
     out.length = 0;
-    for (const v of this.drops.values()) {
+    for (const v of this.drops.views.values()) {
       if (v.rank === 'common') continue;
       const grown = reduced ? 1 : Math.min(1, Math.max(0, (t - v.born - LOOT_POP_S) / 0.25));
       const up = v.fly < 0 ? grown : grown * Math.max(0, 1 - v.fly);
@@ -567,44 +559,11 @@ export class CryptMobs3d {
   }
 
   private updateRest(dtS: number, t: number, run: DungeonRun, avatar: { x: number; z: number }): void {
-    // Ground drops (OB-8). Gems go to the gem field below; the rest: pop arc, bob, magnet arc, then the eased hop into the avatar.
-    const here = new Set<number>();
+    this.drops.update(dtS, t, { ...avatar, y: 0 }, run.drops, U);
+    const reduced = reducedMotion();
     const spots = this.gemSpots;
     spots.length = 0;
-    const k = followK(dtS);
     const distPx = (x: number, y: number): number => Math.hypot(x - avatar.x * U, y - avatar.z * U);
-    const reduced = reducedMotion();
-    for (const d of run.drops ?? []) {
-      here.add(d.id);
-      let v = this.drops.get(d.id);
-      if (!v) {
-        v = { root: dropModel(d.item, d.rank), x: d.x / U, z: d.y / U, fly: -1, born: Math.max(t, this.burst.at) + rareHoldS(d.rank, reduced), rank: d.rank }; // C7: a rare one hangs a beat before it hops
-        this.drops.set(d.id, v);
-        this.group.add(v.root);
-        this.onPop?.(v.x, v.z, d.rank);
-      }
-      v.x += (d.x / U - v.x) * k;
-      v.z += (d.y / U - v.z) * k;
-      const bob = d.state === 'rest' ? Math.sin(t * 3 + d.id) * 0.04 : 0;
-      const arc = d.state === 'magnet' ? magnetLift(distPx(d.x, d.y)) : 0;
-      const pop = lootPop(t - v.born, v.rank, LOOT_FROM_H, reduced);
-      v.root.position.set(v.x, popHeight(d) / U + pop.lift + bob + arc, v.z);
-      v.root.scale.setScalar(pop.scale);
-      v.root.getObjectByName('chunk')!.rotation.y = t * 2 + d.id;
-    }
-    for (const [id, v] of this.drops) {
-      if (here.has(id)) continue;
-      if (v.fly < 0) v.fly = 0;
-      v.fly += dtS / FLY_IN_S;
-      const c = flyCurve(v.fly);
-      v.root.position.set(v.x + (avatar.x - v.x) * c.p, 0.7 * c.p + c.lift, v.z + (avatar.z - v.z) * c.p);
-      v.root.scale.setScalar(Math.max(0.01, c.scale));
-      if (v.fly >= 1) {
-        audio3d.pickup(v.rank); // the same clink as in the rooms and on the land (24 Dec)
-        disposeOwn(v.root);
-        this.drops.delete(id);
-      }
-    }
     // Gem piles (GEM STACKS: one per denomination gem; the rule's magnet pulls them in, flagged `fly`).
     const piles = new Set<number>();
     for (const g of run.pickups) {

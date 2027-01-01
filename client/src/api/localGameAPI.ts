@@ -34,7 +34,7 @@ import { cheatsAllowed } from './cheatGate.ts';
 import { seasonForceFrom, squareView, type CastleView, type GoodsKind, type StallBuyResult, type StallId, type LanternProblem, type MidwinterView, type MidwinterStallView, type MidwinterStallProblem, type SeasonLook } from '@pixel-hotel/shared';
 import type { EveningGift, EveningGuestView, EveningRefusal, EveningWhich, WishGroupRefusal, WishGroupView } from '@pixel-hotel/shared';
 import type { ActiveEmote, UseResult, DropItemReply, RoomDropsView, RoomKind, NightRefusal, CommissionBoard, CommissionRefusal, WeekCravings, ClawInput, ClawOutcome, ClawRefusal, ClawView, AwaySummary, VisitorsView, SquareView } from '@pixel-hotel/shared';
-import { bankExpiredDrops, roomDropsHere, ROOM_DROPS_ENABLED, realmSeedFrom, retireDigRun, DIG_RUN_RETIRED_NOTICE, SAVE_COALESCE_MS, foldWorld, lensWorld, WORLDS_ENABLED, type LockResult, type NameResult, type SeekResult, type WorldsView } from '@pixel-hotel/shared';
+import { recoverGroundRewards, bankExpiredDrops, roomDropsHere, ROOM_DROPS_ENABLED, realmSeedFrom, retireDigRun, DIG_RUN_RETIRED_NOTICE, SAVE_COALESCE_MS, foldWorld, lensWorld, WORLDS_ENABLED, type LockResult, type NameResult, type SeekResult, type WorldsView } from '@pixel-hotel/shared';
 import { memoryStorage, type SaveStorage } from './saveStorage.ts';
 import {
   ALL_FAILED_NOTICE, DROPPED_NOTICE, FROM_BACKUP_NOTICE, FROM_OLDER_NOTICE, NEWER_SAVE_NOTICE, NOT_BOUGHT_NOTICE, OTHER_TAB_NOTICE, SAVE_TAB_KEY, SAVE_TROUBLE_NOTICE,
@@ -250,7 +250,13 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
    */
   confirmStarted(): void {
     const text = this.pendingBackup;
-    if (text === null || !this.save()) return;
+    if (text === null) return;
+    const recovered = recoverGroundRewards(this.state, this.now());
+    if (recovered !== this.state) {
+      this.landedGains = mergeGains(this.landedGains, gainsSince(this.state, recovered));
+      this.state = recovered;
+    }
+    if (!this.save()) return;
     this.pendingBackup = null;
     if (writeBackup(this.storage, text)) cleanupOldSaves(this.storage);
     else if (!hasNewerSave(this.storage)) this.reportSaveTrouble();

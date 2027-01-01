@@ -8,7 +8,6 @@ import type { Panels } from '../../ui/panels.ts';
 import { pixelIcon } from '../../ui/pixelIcons.ts';
 import { gemLanding } from '../../ui/gemCrystal.ts';
 import { pillGemSpin } from '../../ui/gemSpin.ts';
-import { loadPrefs } from '../../api/prefs.ts';
 import { browserStorage } from '../../api/saveStorage.ts';
 import { prefixedStorage } from './storage3d.ts';
 import { createGameMenu, type GameMenu } from './gameMenu3d.ts';
@@ -38,8 +37,6 @@ export interface HudHooks {
   isNight(): boolean;
   toggleNight(): void;
   togglePixel(): void;
-  /** Flips the pickup filter (Everything / Rare and better, a device pref); returns the new value. */
-  togglePickup(): 'all' | 'rare';
   /** Flips the OPEN sign; resolves to the new state. */
   toggleOpen(): Promise<boolean>;
   /** Hold OPEN to ring the bell or retry a rush when available; resolves false when the ring was refused. */
@@ -250,15 +247,6 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
     h.togglePixel();
     pixelOn = !pixelOn;
   }, 'Big chunky pixels, easier on slow phones');
-  let pickup: 'all' | 'rare' = 'all';
-  try {
-    pickup = loadPrefs(prefixedStorage(browserStorage())).pickup;
-  } catch {
-    /* no storage: the default */
-  }
-  menu.addSetting(() => (pickup === 'rare' ? 'Pick up: Rare and better' : 'Pick up: Everything'), () => {
-    pickup = h.togglePickup();
-  }, 'Choose which drops come to you. Walk over the rest to pick them up.', 'Controls');
   // LF6 (Menu 14 -> 10): no Worlds tile; the corner stack's Worlds disc is the one door.
 
   // Keep the DOM and keyboard order in sync with the stack below Menu.

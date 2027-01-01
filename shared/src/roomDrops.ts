@@ -11,6 +11,7 @@
 // Pure: time is passed in, no rng (the landing spot is a hash of the id).
 
 import { BUILD_CELL, BREAK_MAGNET_PX, DROP_LIFE_MS, DROP_OWN_REACH_PX, DROP_OWNER_DELAY_MS, DROP_THROW_PX, ROOM_DROP_CAP, ROOM_DROPS_ENABLED } from './config.ts';
+import { allWorlds, foldWorld, lensWorld } from './realm/worldState.ts';
 import { scatterArc, stepDrops, type Drop, type DropItem } from './drops.ts';
 import { addSizes, sizesGone } from './fishMarket.ts';
 import type { GameState } from './gameState.ts';
@@ -305,6 +306,21 @@ export function takeDropsAlong(state: GameState, place: number | 'realm', now: n
   }
   if (place === 'realm') return { ...s, realm: { ...s.realm, drops: s.realm.drops.filter((d) => !taken.has(d.id)) } };
   return withDrops(s, place, list.filter((d) => !taken.has(d.id)));
+}
+
+/** A new session starts outside the previous land. Recover only earned stacks, even in
+ * locked worlds that the player may never revisit. A paused run resumes with its own loot. */
+export function recoverGroundRewards(state: GameState, now: number): GameState {
+  let next = takeDropsAlong(state, 'realm', now);
+  for (const room of state.rooms) {
+    if (room.drops?.length) next = takeDropsAlong(next, room.id, now);
+  }
+  for (const world of allWorlds(state.worlds)) {
+    if (!world.realm.drops.some(d => d.by === 'break')) continue;
+    const lens = lensWorld(next, world.id);
+    if (lens) next = foldWorld(takeDropsAlong(lens, 'realm', now)) ?? next;
+  }
+  return next;
 }
 
 /** Pickup filter (device setting): 'all' = the magnet takes everything (default); 'rare' = common drops are not pulled in (walking onto one still takes it). */

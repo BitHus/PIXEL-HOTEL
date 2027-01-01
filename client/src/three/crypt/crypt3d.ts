@@ -21,7 +21,7 @@ import { ActionRing3d } from './actionRing3d.ts';
 import { BellWing3d } from './bellWing3d.ts';
 import { WispTrail3d } from './wispTrail3d.ts';
 import { wispFloorNote } from './wispScore.ts';
-import { bossBankedText, cryptLootLines, cryptTripBag, roomClearText } from './cryptLoot.ts';
+import { bossBankedText, cryptLootLines, cryptTripBag, roomClearText, showPaidLoot } from './cryptLoot.ts';
 import { newCryptWearables, skullTrophyHint } from './cryptRewards.ts';
 import { FogMemory } from '../../dungeon/fog.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
@@ -625,6 +625,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   const GEM_SFX_GAP_MS = 60;
   let gemSfxAt = -Infinity;
   function effects(r: DungeonRun): void {
+    showPaidLoot(mobs.drops.spawn, r.events);
     for (const e of r.events) {
       switch (e.t) {
         case 'hit': {

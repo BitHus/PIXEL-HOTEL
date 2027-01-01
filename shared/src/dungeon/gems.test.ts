@@ -119,12 +119,13 @@ describe('gem pickups', () => {
     expect(s.bag.gems).toBe(total);
   });
 
-  it('a pile the player left behind is gone with the floor', () => {
+  it('the stairs sweep a distant pile exactly once', () => {
     let r: DungeonRun = { ...withPile(), status: 'exit_choice' };
     r = step(r, [{ t: 'choose_exit', choice: 'deeper' }], 0, low);
     expect(r.xpGained).toBe(5); // SK-2: an exit reached
     expect(r.pickups).toEqual([]);
-    expect(r.bag.gems).toBe(0);
+    expect(r.bag.gems).toBe(3);
+    expect(step({ ...r, status: 'exit_choice' }, [{ t: 'choose_exit', choice: 'leave' }], 0, low).banked.gems).toBe(3);
   });
 });
 

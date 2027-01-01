@@ -2,20 +2,20 @@
 // squash when hit, a poof when killed), the ground drops (OB-8 run.drops: a chunk of the item's colour on a rank ring, the pop arc from
 // shared popHeight, flying into the avatar on pickup) and the gem piles. Draws only: positions come from the run (shared/ rules).
 import * as THREE from 'three';
-import { beetleWaits, CAVE_GUARDIAN_EVERY, DUNGEON_BLOCK, ENEMY_MISS_RANGE, popHeight, windupProgressOf, type DungeonRun, type Enemy, type Rank, WORM_HIT_PX } from '@pixel-hotel/shared';
+import { beetleWaits, CAVE_GUARDIAN_EVERY, DUNGEON_BLOCK, ENEMY_MISS_RANGE, windupProgressOf, type DungeonRun, type Enemy, type Rank, WORM_HIT_PX } from '@pixel-hotel/shared';
 import { disposeOwn } from '../core/disposeTree.ts';
-import { dropModel } from '../fx/dropShapes.ts';
+import { groundDrops } from '../fx/groundDrops3d.ts';
 import { createMob, type MiteStone, type Mob } from '../mobs/createMob.ts';
 import { Beat, BLOCKY_MOBS, livePose, MOB_DEATH_S, mobKindOf, type DyingMob } from '../mobs/wire.ts';
 import { createWindTell, knockOffset, type WindTell } from '../crypt/runFeel3d.ts';
 import { OpenRing3d } from '../crypt/openRing3d.ts';
 import { pushOut } from '../crypt/tickTrail.ts';
-import { holdFor, lootPop, pruneHolds, type PopHold } from '../fx/lootPop.ts';
+import { holdFor, pruneHolds, type PopHold } from '../fx/lootPop.ts';
 import { reducedMotion } from '../core/particles3d.ts';
 import type { MobDraw } from '../crypt/cryptMobs3d.ts';
 import { ball, box, hex, mat } from '../kit.ts';
 import { audio3d } from '../audio/audio3d.ts';
-import { FLY_IN_S, flyCurve, followK, magnetLift } from '../fx/gemLook.ts';
+import { magnetLift } from '../fx/gemLook.ts';
 import { mineBandAt, type MineBandId } from './mineBand.ts';
 import { GUARDIAN_SCALE, GUARDIAN_TINTS, guardianId } from './mineGuardian.ts';
 import { loadToad, toadReady } from './toadSkin.ts';
@@ -49,20 +49,6 @@ interface MobView {
   hopAt?: number | undefined;
   /** The blocky mob (BLOCKY_MOBS): it poses the enemy itself, the old squash / flash code is skipped. */
   mob?: Mob;
-}
-
-interface DropView {
-  root: THREE.Group;
-  x: number;
-  z: number;
-  /** Flying into the avatar after pickup: 0..1, or -1 while on the ground. */
-  fly: number;
-  /** DIG + FIGHT FEEL: when it shows (s; hidden before, held until the pickaxe lands), the height it hops out from, its rank. */
-  born: number;
-  fromH: number;
-  rank: Rank;
-  popped: boolean;
-  item: string;
 }
 
 function slimeModel(): { root: THREE.Group; body: THREE.Object3D; wings: THREE.Object3D[]; flashMat: THREE.MeshStandardMaterial } {
@@ -106,7 +92,7 @@ function batModel(): { root: THREE.Group; body: THREE.Object3D; wings: THREE.Obj
   return { root, body, wings, flashMat };
 }
 
-export { dropModel };
+export { dropModel } from '../fx/dropShapes.ts';
 
 /** The beetle's own startled hop (mobs/critters.ts), played by its wind-up: up to the top of the hop and back down in one smooth beat. */
 export function beetleHop(hopAt: number | undefined, t: number): number {
@@ -117,7 +103,15 @@ export function beetleHop(hopAt: number | undefined, t: number): number {
 export class MineMobs3d {
   readonly group = new THREE.Group();
   private readonly mobs = new Map<number, MobView>();
-  private readonly drops = new Map<number, DropView>();
+  readonly drops = groundDrops(this.group, {
+    scale: 1,
+    hold: (x, z, _rank, t) => holdFor(this.holds, x, z, t) ?? { until: t, fromH: 0.35 },
+    onPop: (x, z, rank) => this.onPop?.(x, z, rank),
+    onPickup: (item, rank) => {
+      audio3d.pickup(rank);
+      this.onPickup?.(item);
+    },
+  });
   /** GEM STACKS (owner 2 Dec): gem piles and gem drops as instanced denomination gems (fx/gems3d.ts). */
   readonly gemField: GemField;
   private readonly gemSpots: GemSpot[] = [];
@@ -147,7 +141,6 @@ export class MineMobs3d {
   /** Clears everything (a new floor or the end of the visit). */
   clear(): void {
     for (const v of this.mobs.values()) this.group.remove(v.root);
-    for (const v of this.drops.values()) disposeOwn(v.root);
     this.gemField.clear();
     this.openRing.clear();
     for (const p of this.poofs) disposeOwn(p.mesh);
@@ -342,57 +335,11 @@ export class MineMobs3d {
   }
 
   private updateRest(dtS: number, t: number, run: DungeonRun, avatar: { x: number; z: number }): void {
-    // Ground drops: the pop arc, resting with a bob, the magnet pull (all from the rule's x, y and state); picked = flies into the avatar.
-    // Gems go to the gem field (GEM STACKS); every other drop keeps its chunk model and gets the magnet arc + the eased hop in.
-    const here = new Set<number>();
+    this.drops.update(dtS, t, { ...avatar, y: 0 }, run.drops, U);
+    pruneHolds(this.holds, t);
     const spots = this.gemSpots;
     spots.length = 0;
-    const k = followK(dtS);
     const distPx = (x: number, y: number): number => Math.hypot(x - avatar.x * U, y - avatar.z * U);
-    const reduced = reducedMotion();
-    for (const d of run.drops ?? []) {
-      here.add(d.id);
-      let v = this.drops.get(d.id);
-      if (!v) {
-        // DIG + FIGHT FEEL: a drop of a rock that has not burst yet waits for the strike, then hops out of the rock's top.
-        const hold = holdFor(this.holds, d.x / U, d.y / U, t);
-        v = { root: dropModel(d.item, d.rank), x: d.x / U, z: d.y / U, fly: -1, born: hold ? hold.until : t, fromH: hold ? hold.fromH : 0.35, rank: d.rank, popped: false, item: d.item };
-        this.drops.set(d.id, v);
-        this.group.add(v.root);
-      }
-      v.x += (d.x / U - v.x) * k;
-      v.z += (d.y / U - v.z) * k;
-      const age = t - v.born;
-      v.root.visible = age >= 0;
-      if (age < 0) continue;
-      if (!v.popped) {
-        v.popped = true;
-        this.onPop?.(v.x, v.z, v.rank);
-      }
-      const pop = lootPop(age, v.rank, v.fromH, reduced);
-      const lift = popHeight(d) / U + pop.lift + (d.state === 'magnet' ? magnetLift(distPx(d.x, d.y)) : 0);
-      const bob = d.state === 'rest' ? Math.sin(t * 3 + d.id) * 0.04 : 0;
-      v.root.position.set(v.x, lift + bob, v.z);
-      v.root.scale.setScalar(pop.scale);
-      v.root.getObjectByName('chunk')!.rotation.y = t * 2 + d.id;
-    }
-    pruneHolds(this.holds, t);
-    for (const [id, v] of this.drops) {
-      if (here.has(id)) continue;
-      if (v.fly < 0) {
-        v.fly = 0;
-        this.onPickup?.(v.item);
-      }
-      v.fly += dtS / FLY_IN_S;
-      const c = flyCurve(v.fly);
-      v.root.position.set(v.x + (avatar.x - v.x) * c.p, 0.7 * c.p + c.lift, v.z + (avatar.z - v.z) * c.p);
-      v.root.scale.setScalar(Math.max(0.01, c.scale));
-      if (v.fly >= 1) {
-        audio3d.pickup(v.rank); // the same clink as in the rooms and on the land (24 Dec)
-        disposeOwn(v.root);
-        this.drops.delete(id);
-      }
-    }
     // Gem piles (GEM STACKS: one per denomination gem; the rule's magnet pulls them in, flagged `fly`).
     for (const g of run.pickups) spots.push({ id: `p${g.id}`, value: g.qty, x: g.x / U, z: g.y / U, lift: g.fly ? magnetLift(distPx(g.x, g.y)) : 0 });
     this.gemField.sync(spots, avatar, dtS, t);

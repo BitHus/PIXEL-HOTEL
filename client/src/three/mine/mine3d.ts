@@ -70,7 +70,7 @@ import { createMineDepth3d, MINE_LIGHT_KEEP } from './mineDepth3d.ts';
 import { canProspect, prospectNote } from './prospect.ts';
 import { barLeadNote, forgeHint, nextPickNote } from './forgeHint.ts';
 import { toolSlotOf } from '../../ui/toolCard.ts';
-import { cryptTripBag } from '../crypt/cryptLoot.ts';
+import { cryptTripBag, showPaidLoot } from '../crypt/cryptLoot.ts';
 import { lanternPlan } from './lanternPlan.ts';
 import { gearIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
 import { el } from '../../ui/dom.ts';
@@ -726,6 +726,7 @@ export function setupMine3d(h: Mine3dHooks) {
       if (tallySeen.floor === r.floor && tallySeen.cleared < tally.total && tally.cleared === tally.total) toast('Every vein on this floor cleared! Take the ladder for a bonus.');
       tallySeen = { floor: r.floor, cleared: tally.cleared };
     }
+    showPaidLoot(mobs.drops.spawn, r.events);
     for (const e of r.events) {
       if (e.t === 'dig') {
         // O20: the pickaxe strike (fits the dig cooldown); the knock, sound and chips land on its impact.

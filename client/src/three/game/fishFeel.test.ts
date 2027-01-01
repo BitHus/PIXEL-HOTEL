@@ -1,8 +1,19 @@
 import { FISH_EARLY_LOCK_MS, FISH_NIBBLE_MS, fishRecastReady, fishStep, newFishSession, seededRng } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
 import {
+  catchExtras,
   flightElapsed, LAND_GUARD_MS, pressCounts, BITE_DROP, castRecovery, FIGHT_MARK_MS, fightMark, READY_MS, bobberPose, biteRings, glide, DIVE_RATE, RING_MS, standAside, ASIDE, fishGlint, GLINT_EVERY_MS, NIBBLE_WEIGHT, NIBBLE_WOBBLE_MS, sagStep, waterRing, CATCH_LEAP_MS, fightLeapNow, openingMove, OPENING_MS, LEAP_GAP_MS, LEAP_GLOW, leapArc, lineHum, lineSag, ROD_MAX, ROD_MIN, rodKick, rodLoad, springStep, thrashSplash, type RodSpring,
 } from './fishFeel.ts';
+
+it('keeps the held catch off the ground while showing bycatch, a second fish or the fish behind a star', () => {
+  const fish = { itemId: 'mudfin', count: 1, rank: 'common' } as const;
+  const star = { itemId: 'drowned_star', count: 1, rank: 'legendary' } as const;
+  const pair = { ...fish, count: 2 };
+  expect(catchExtras([fish], fish.itemId)).toEqual([]);
+  expect(catchExtras([pair, star], fish.itemId)).toEqual([fish, star]);
+  expect(catchExtras([pair, star], star.itemId)).toEqual([pair]);
+  expect(pair.count).toBe(2);
+});
 
 const settle = (target: number, ms = 3000): RodSpring => {
   let s: RodSpring = { x: 0, v: 0 };

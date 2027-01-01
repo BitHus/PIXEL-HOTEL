@@ -1,12 +1,23 @@
-import { newRun, step, type RunBag } from '@pixel-hotel/shared';
-import { describe, expect, it } from 'vitest';
+import { DUNGEON_BLOCK, newRun, step, type RunBag } from '@pixel-hotel/shared';
+import { describe, expect, it, vi } from 'vitest';
 import { tripCard } from '../core/tripCard3d.ts';
-import { bossBankedText, cryptLootLines, cryptTripBag, roomClearText, stairHint } from './cryptLoot.ts';
+import { bossBankedText, cryptLootLines, cryptTripBag, roomClearText, stairHint, showPaidLoot } from './cryptLoot.ts';
 
 const empty: RunBag = { slots: [], gold: 0, gems: 0 };
 const loot: RunBag = { slots: [{ kind: 'material', id: 'crystal', qty: 1 }], gold: 2, gems: 7 };
 
 describe('crypt loot after the king', () => {
+  it('scatters paid loot together and skips loot that was already on the ground', () => {
+    const visualAt = { x: 2 * DUNGEON_BLOCK, y: 3 * DUNGEON_BLOCK };
+    const spawn = vi.fn();
+    showPaidLoot(spawn, [
+      { t: 'loot', item: 'bone', qty: 1 },
+      { t: 'loot', item: 'crystal', qty: 2, rank: 'rare', visualAt },
+      { t: 'gem_pickup', id: 1, qty: 6, visualAt },
+      { t: 'gem_pickup', id: 2, qty: 10 },
+    ]);
+    expect(spawn).toHaveBeenCalledExactlyOnceWith([{ itemId: 'crystal', qty: 2, rank: 'rare' }, { itemId: 'gem', qty: 6 }], { x: 2, y: 0, z: 3 });
+  });
   it('names the shield only for a clean room', () => {
     expect(roomClearText(true)).toBe('Untouched! +Shield');
     expect(roomClearText(undefined)).toBe('Room clear');

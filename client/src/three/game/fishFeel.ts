@@ -3,7 +3,17 @@
 //   - the ROD BEND: a spring that follows the line's load (float, nibble twitch, bite yank, the strike whip, the fight's strain)
 //   - the LINE: slack sag while waiting, taut in the bite and the reel, a hum (a small standing wave) when the strain is high
 //   - the LEAPS: a fighting fish jumps clear of the water on a dash; the caught one flies out of the water to the angler
-import { FISH_EARLY_LOCK_MS, FISH_NIBBLE_MS, FISH_TICK_MS, type FishPhase, type Rank } from '@pixel-hotel/shared';
+import { FISH_EARLY_LOCK_MS, FISH_NIBBLE_MS, FISH_TICK_MS, type FishPhase, type GainList, type Rank } from '@pixel-hotel/shared';
+
+/** One item already flew to the hand. A double hook still leaves a second fish to show. */
+export function catchExtras(gains: GainList, held: string): GainList {
+  const extras = gains.slice();
+  const i = extras.findIndex(g => g.itemId === held);
+  const shown = extras[i];
+  if (shown?.count === 1) extras.splice(i, 1);
+  else if (shown) extras[i] = { ...shown, count: shown.count - 1 };
+  return extras;
+}
 
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 

@@ -1,7 +1,22 @@
-import { getMaterialType, isMaterialId, RANKS, type DungeonRun, type RunBag } from '@pixel-hotel/shared';
+import { DUNGEON_BLOCK, getMaterialType, isMaterialId, RANKS, type DungeonRun, type RunBag } from '@pixel-hotel/shared';
 import { moneyText } from '../../ui/moneyWord.ts';
+import type { groundDrops, Reward } from '../fx/groundDrops3d.ts';
 
 type Loot = Pick<DungeonRun, 'bag' | 'banked'>;
+
+/** Draw the direct part of a chest, boss or rock reward once. The rest already has run.drops. */
+export function showPaidLoot(spawn: ReturnType<typeof groundDrops>['spawn'], events: DungeonRun['events']): void {
+  const piles = new Map<string, { x: number; z: number; items: Reward[] }>();
+  for (const e of events) {
+    if ((e.t !== 'loot' && e.t !== 'gem_pickup') || !e.visualAt) continue;
+    const { x, y } = e.visualAt;
+    const key = `${x},${y}`;
+    let pile = piles.get(key);
+    if (!pile) piles.set(key, pile = { x: x / DUNGEON_BLOCK, z: y / DUNGEON_BLOCK, items: [] });
+    pile.items.push(e.t === 'loot' ? { itemId: e.item, qty: e.qty, ...(e.rank ? { rank: e.rank } : {}) } : { itemId: 'gem', qty: e.qty });
+  }
+  for (const { x, z, items } of piles.values()) spawn(items, { x, y: 0, z });
+}
 
 export function roomClearText(clean?: boolean): string {
   return clean ? 'Untouched! +Shield' : 'Room clear';
