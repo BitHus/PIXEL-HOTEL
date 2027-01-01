@@ -6,7 +6,7 @@ import { woodsDress } from './woodsSeason.ts';
 import { createWoodsNodes } from './woodsNodes.ts';
 import { buildParkWorld, woodsView3d } from './woodsScene.ts';
 
-it('fades a choppable tree on the same frame as the player moves and camera turns', () => {
+it.each([4, 1])('fades a choppable tree only on the camera side at distance %s', distance => {
   const world = buildParkWorld(woodsDress(0));
   const view = woodsView3d()!;
   const originalCount = view.fades.size;
@@ -18,7 +18,7 @@ it('fades a choppable tree on the same frame as the player moves and camera turn
     const alpha = tree.geometry.getAttribute('aTreeOpacity');
     const camera = new THREE.OrthographicCamera();
     nodes.update(16);
-    const me = view.uniforms.uMe.value.setFromMatrixPosition(matrix).add(new THREE.Vector3(-4, 0.62, 0));
+    const me = view.uniforms.uMe.value.setFromMatrixPosition(matrix).add(new THREE.Vector3(-distance, 0.62, 0));
     const turn = (x: number) => {
       camera.position.copy(me).add(new THREE.Vector3(x, 2, 0));
       camera.lookAt(me);
