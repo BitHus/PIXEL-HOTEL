@@ -8,7 +8,7 @@ import { BOOK_STAMP_STEPS } from './config.ts';
 import { bookEntries, type BookEntry, type BookTab } from './book.ts';
 import { otherFoes } from './bookFoes.ts';
 import { isCatchId } from './fish.ts';
-import { fishWeightG, formatWeight } from './fishWeight.ts';
+import { allFishRecords, fishWeightG, formatWeight } from './fishWeight.ts';
 import { MATERIAL_TYPES } from './materials.ts';
 import { servedKey } from './seen.ts';
 import type { FishRecord, SeenMap } from './types.ts';
@@ -118,7 +118,7 @@ export function fieldNotes(seen: SeenMap, e: EntryRef & Pick<BookEntry, 'drops'>
  * The best-of lines of a tab: the entry with the highest headline count ("Most killed: Slime (42)"; ties: data order) and on the Fish tab
  * the heaviest catch ("Heaviest: Pike, 45 cm, 1.5 kg" from Player.fishRecords). Empty when nothing counts yet.
  */
-export function bestOfLines(player: { seen: SeenMap; fishRecords?: Record<string, FishRecord> }, tab: BookTab): string[] {
+export function bestOfLines(player: { seen: SeenMap; biggest?: Record<string, number>; fishRecords?: Record<string, FishRecord> }, tab: BookTab): string[] {
   const lines: string[] = [];
   let best: { e: Pick<BookEntry, 'name'>; c: BookCount } | null = null;
   for (const e of bookEntries(tab)) {
@@ -130,10 +130,11 @@ export function bestOfLines(player: { seen: SeenMap; fishRecords?: Record<string
   // A foe without a card of its own can be the most killed one too.
   if (tab === 'enemies') for (const f of otherFoes(player.seen)) if (f.beaten > (best?.c.n ?? 0)) best = { e: f, c: count('killed', f.beaten) };
   if (best) lines.push(`Most ${best.c.verb}: ${best.e.name} (${best.c.n})`);
-  if (tab === 'fish' && player.fishRecords) {
+  if (tab === 'fish') {
+    const records = allFishRecords(player);
     let heavy: { name: string; cm: number; g: number } | null = null;
     for (const e of bookEntries('fish')) {
-      const r = player.fishRecords[e.id];
+      const r = records[e.id];
       if (!r) continue;
       const g = r.g || fishWeightG(e.id, r.cm) || 0;
       if (!heavy || g > heavy.g) heavy = { name: e.name, cm: r.cm, g };

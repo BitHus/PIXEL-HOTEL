@@ -117,8 +117,8 @@ export function migratedNotice(r: Extract<LoadResult, { ok: true }>): string {
     ? ` ${TAVERN_BAR_NOTICE}${r.state.items.some((i) => (i.typeId === 'register' || i.typeId === 'tap_stand') && i.roomId === null) ? ' The bar had no free cell for everything: the rest is in your bag.' : ''}`
     : '';
   const doors = r.doorsChanged > 0 ? ` ${innDoorNotice(r.doorsChanged)}` : '';
-  // CEL-2: an old save (before save 36) got an attached kitchen: stove, barrel and prep tables moved in; keg racks moved into a cellar.
-  const rooms = r.version < 36 ? ` ${KITCHEN_MOVED_NOTICE}${r.state.player.cellarRoomId !== undefined ? ' Your keg racks are in a new cellar.' : ''}` : '';
+  const racks = r.version < 36 && r.state.items.some((i) => i.typeId === 'keg_rack' && i.roomId === r.state.player.cellarRoomId);
+  const rooms = r.version < 36 ? ` ${KITCHEN_MOVED_NOTICE}${racks ? ' Your cellar holds keg racks.' : ''}` : '';
   // SAVE 92 (30 Dec): the bigger rooms, and the cellar that everybody has.
   const refund = r.state.ledger.find((e) => e.note === CELLAR_REFUND_NOTE);
   const { tavern, cellar, given } = r.grew;

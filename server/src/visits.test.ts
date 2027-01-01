@@ -5,7 +5,7 @@ import { request } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { AQUARIUM_ROOM_FISH, createNewPlayer, toSaveText, viewSwim, type GameState } from '@pixel-hotel/shared';
+import { AQUARIUM_ROOM_FISH, createNewPlayer, fishWeightG, toSaveText, viewSwim, type GameState } from '@pixel-hotel/shared';
 import { loadConfig } from './config.ts';
 import { openDb, type Db } from './db.ts';
 import { createApiServer } from './http.ts';
@@ -231,6 +231,21 @@ describe('the room view (pure, leak tests)', () => {
     expect(last.swim).toEqual([]);
     expect(viewSwim(last)).toEqual([]);
   });
+  it('shows visitors the legacy Catch Wall record when the newer record is missing or smaller', () => {
+    const state = hostState();
+    const hotel = state.rooms.find((r) => r.kind === 'hotel')!;
+    state.player.biggest = { mudfin: 18, reed_minnow: 9 };
+    state.player.fishRecords = { reed_minnow: { cm: 7, g: 12, at: 6 } };
+    state.items.push(
+      { uid: 90_013, typeId: 'best_catch_plaque', ownerId: state.player.id, roomId: hotel.id, x: 200, y: 0, facing: 'down', onItemUid: null, shown: { ids: ['mudfin'] } },
+      { uid: 90_014, typeId: 'best_catch_plaque', ownerId: state.player.id, roomId: hotel.id, x: 260, y: 0, facing: 'down', onItemUid: null, shown: { ids: ['reed_minnow'] } },
+    );
+    const view = buildRoomView(state, hotel.id, 1)!;
+    expect(view.items.find(i => i.uid === 90_013)?.rec).toEqual({ cm: 18, g: fishWeightG('mudfin', 18) });
+    expect(view.items.find(i => i.uid === 90_014)?.rec).toEqual({ cm: 9, g: fishWeightG('reed_minnow', 9) });
+    expectNoLeak(view);
+  });
+
   it('SHOWCASES FOR VISITORS: a shelf shows its checked ids, a plaque its ONE record; no other fish record, no bag count', () => {
     const state = hostState();
     const hotel = state.rooms.find((r) => r.kind === 'hotel')!;

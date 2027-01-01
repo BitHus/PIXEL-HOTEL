@@ -15,6 +15,7 @@ import {
   isShowcaseFilled,
   plaqueView,
   returnOrphanShown,
+  roomSwimmers,
   setShown,
   showcaseAppeal,
   showcaseNear,
@@ -141,6 +142,18 @@ describe('C5 curio shelf (items)', () => {
 });
 
 describe('C5 best-catch plaque (fish)', () => {
+  it('lets a pre-47 maximum catch hang on the wall and swim in an empty tank', () => {
+    const { s, plaque } = setup();
+    const old = { ...s, player: { ...s.player, biggest: { stripe_pike: 85 }, fishRecords: undefined } };
+    const record = { id: 'stripe_pike', cm: 85, g: 3990 };
+    expect(biggestRecord(old)).toMatchObject(record);
+    expect(showChoices(old, 'best_catch_plaque')).toMatchObject([{ id: record.id, line: '85 cm, 4 kg' }]);
+    const hung = setShown(old, plaque, 0, record.id, 1)!;
+    expect(plaqueView(hung, item(hung, plaque))).toMatchObject(record);
+    expect(hung.player.fishRecords).toBeUndefined();
+    expect(roomSwimmers(old.player, [{ uid: 1, typeId: 'fish_tank' }]).get(1)).toMatchObject([{ id: record.id, cm: 85 }]);
+  });
+
   it('shows a recorded species, read live, and consumes nothing', () => {
     const { s, plaque } = setup();
     expect(plaqueView(s, item(s, plaque))).toBeNull();

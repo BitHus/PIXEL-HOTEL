@@ -414,3 +414,17 @@ describe('doorTapAt (owner bug 19 Nov: tapping the door picture did nothing)', (
     expect(doorWalkPoint(hotel, off)).toBe(off);
   });
 });
+
+describe('the big cellar stair (planV 4)', () => {
+  it('sends you up from its foot only, never from the floor beside or in front of it', () => {
+    for (const level of [1, 2, 3] as const) {
+      const room = { ...createRoom(1, 'cellar', level, 1), planV: 4 as const };
+      const { spot } = innDoorSpots(room)[0]!;
+      const right = spot.x + spot.w;
+      const y = spot.y + 8;
+      expect(doorTapAt(room, { x: right - 1, y }, 8)?.id).toBe('cellar_to_tavern');
+      expect(doorTapAt(room, { x: right + 1, y }, 8)).toBeNull();
+      expect(doorTapAt(room, { x: right - 40, y: spot.y + spot.h + 1 }, 8)).toBeNull();
+    }
+  });
+});

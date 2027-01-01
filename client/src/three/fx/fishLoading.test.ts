@@ -166,4 +166,36 @@ describe('the places that show fish', () => {
     await soon(50);
     expect(pictured(scene)).toEqual([true, true]); // the fish with its picture, and the brass plate
   });
+  it('replaces a visitor trophy with the same uid and record but another species', async () => {
+    const pen = { measureText: () => ({ width: 1 }), fillText: () => undefined };
+    vi.stubGlobal('document', {
+      createElement: () => ({ getContext: () => pen }),
+      documentElement: { classList: { contains: () => false } },
+      addEventListener: () => undefined,
+    });
+    const { setupShowcase3d } = await import('../room/showcase3d.ts');
+    let id = 'mudfin';
+    const api = {
+      getShowcase: async () => ({ plaque: { id, cm: 12, line: '12 cm' } }),
+    } as unknown as GameAPI;
+    const scene = new THREE.Scene();
+    const room = view('bigcatch_mudfin');
+    const show = setupShowcase3d({ scene, view: room, api, picking: () => false });
+    show.update();
+    await soon(50);
+    const root = scene.getObjectByName('showcase-things')!;
+    const first = root.children[0];
+    expect(first).toBeDefined();
+
+    show.sync();
+    await soon(50);
+    expect(root.children[0]).toBe(first);
+
+    id = 'silver_dace';
+    Object.assign(room.items[0]!, { typeId: 'bigcatch_silver_dace' });
+    show.sync();
+    await soon(50);
+    expect(root.children).toHaveLength(1);
+    expect(root.children[0]).not.toBe(first);
+  });
 });

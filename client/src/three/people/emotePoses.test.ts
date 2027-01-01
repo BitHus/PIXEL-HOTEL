@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ARM_OUT, EMOTE_GESTURES, EMOTE_PERIOD_S, LEG, emoteJoints, kneeFor, type EmoteGesture, type EmoteSpec } from './emotePoses.ts';
-import { poseFor, JOINTS, type JointName } from './pose3d.ts';
+import { EAT_CYCLE_S, poseFor, JOINTS, type JointName } from './pose3d.ts';
 
 const LOOPS: readonly EmoteGesture[] = ['laugh', 'dance1', 'dance2', 'dance3', 'dance4', 'jump'];
 const DT = 1 / 120;
@@ -154,6 +154,17 @@ describe('emote poses', () => {
     for (const t of [0.5, 1, 2]) {
       expect(v(emoteJoints('laugh', t), 'head')[0]).toBeLessThan(-0.2);
       expect(v(emoteJoints('laugh', t), 'chest')[0]).toBeLessThan(-0.08);
+    }
+  });
+});
+
+describe('a bite or sip', () => {
+  it('starts and ends with the hand low and reaches the mouth once, whatever the clock says', () => {
+    for (const t of [0, 0.4, 7.3]) for (const gesture of ['eat', 'drink'] as const) {
+      const arm = (gt: number): number => poseFor({ state: 'sit', gesture, carry: false, phase: 0, t: t + gt, gt, seed: t, walkMix: 0 }).rot.armR.x;
+      expect(arm(0)).toBeCloseTo(-0.45);
+      expect(arm(EAT_CYCLE_S / 4)).toBeCloseTo(-1.4);
+      expect(arm(EAT_CYCLE_S)).toBeCloseTo(-0.45);
     }
   });
 });

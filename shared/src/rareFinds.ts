@@ -1,8 +1,8 @@
 // RF RARE FINDS (docs/PLAN-RARE-FINDS-10DEC.md): the 12 rare finds that had no use (crypt bat / skeleton / mimic / Bone King drops,
 // the mine's rough jewel, gold nugget and diamond, the legendary tree's golden acorn) are each the STAR ingredient of one crafted decor
 // piece (shared/data/furniture/rareFinds.json, recipes.json; Workshop Crafting tab, under its own "Rare finds" header). Decor only: no
-// piece pays coins, gold, tokens, xp or items. This file holds the list and the Workshop dot rule. The line at the first find
-// ('Night pearl: for Nightpearl orrery') is client/src/ui/findUse.ts, the same for every find.
+// piece pays coins, gold, tokens, xp or items. This file holds the list and the Workshop dot rule. What each find
+// makes is said by the Book and the item card, not at the find (owner 31 Dec).
 import { getFurnitureType } from './furniture.ts';
 import type { MaterialId, SeenMap } from './types.ts';
 

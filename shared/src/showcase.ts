@@ -14,8 +14,7 @@ import { AQUARIUM_ROOM_CHOSEN, AQUARIUM_ROOM_FISH, BUILD_CELL, FISH_SIZE_NAMES, 
 import { isBugId } from './bugTypes.ts';
 import { FISH_TYPES } from './fish.ts';
 import { FIRST_FISH, shareFish, sizeShare, tankFish, type TankFish } from './fishShow.ts';
-import { fishWeightG, formatWeight } from './fishWeight.ts';
-import { fishDrawLength } from './fishWeight.ts';
+import { allFishRecords, fishDrawLength, fishWeightG, formatWeight } from './fishWeight.ts';
 import { FURNITURE_TYPES, getFurnitureType } from './furniture.ts';
 import { footprintCenter } from './placing.ts';
 import type { GameState } from './gameState.ts';
@@ -90,7 +89,7 @@ export function setShown(state: GameState, uid: number, slot: number, id: string
   const old = ids[slot] ?? null;
   if (old === id) return null;
   if (kind === 'fish') {
-    if (id !== null && !state.player.fishRecords?.[id]) return null;
+    if (id !== null && !allFishRecords(state.player)[id]) return null;
     ids[slot] = id;
     return withShown(state, uid, ids);
   }
@@ -167,14 +166,11 @@ export function plaqueView(state: Pick<GameState, 'player'>, item: Pick<Furnitur
   const kind = showKindOf(item.typeId);
   if (kind === 'trophy') {
     const id = getFurnitureType(item.typeId).showFish!;
-    // A save from before the records kept only the biggest length.
-    const r = state.player.fishRecords?.[id];
-    const cm = state.player.biggest?.[id] ?? 0;
-    return plaqueOf(id, r && r.cm >= cm ? r : { cm, g: 0 });
+    return plaqueOf(id, allFishRecords(state.player)[id]);
   }
   if (kind !== 'fish') return null;
   const id = shownIds(item)[0];
-  return id ? plaqueOf(id, state.player.fishRecords?.[id]) : null;
+  return id ? plaqueOf(id, allFishRecords(state.player)[id]) : null;
 }
 
 /** The plaque of one species from its record (cm, g); null for an unknown species or no record. */
@@ -191,7 +187,7 @@ export const trophyLength = (id: string, cm: number): number => fishDrawLength(i
 /** The player's longest record (the heavier one on a tie, then by id): what 'Hang my biggest' hangs. Null without a record. */
 export function biggestRecord(state: Pick<GameState, 'player'>): PlaqueView | null {
   let best: PlaqueView | null = null;
-  for (const [id, r] of Object.entries(state.player.fishRecords ?? {})) {
+  for (const [id, r] of Object.entries(allFishRecords(state.player))) {
     const v = plaqueOf(id, r);
     if (v && (!best || v.cm > best.cm || (v.cm === best.cm && (v.g > best.g || (v.g === best.g && v.id < best.id))))) best = v;
   }
@@ -232,7 +228,7 @@ export const tankRoomFull = (items: readonly Pick<FurnitureItem, 'typeId' | 'roo
  * themselves (as before 30 Dec: rarest first, `featured` in front when caught, shared out so that other tanks show other fish). Before the first catch two
  * perch swim. Own choices go before the drawing limit of a room.
  */
-export function roomSwimmers(player: Partial<Pick<Player, 'fishRecords'>>, items: readonly Pick<FurnitureItem, 'uid' | 'typeId' | 'shown'>[], featured?: string): Map<number, TankFish[]> {
+export function roomSwimmers(player: Partial<Pick<Player, 'fishRecords' | 'biggest'>>, items: readonly Pick<FurnitureItem, 'uid' | 'typeId' | 'shown'>[], featured?: string): Map<number, TankFish[]> {
   const tanks = items.filter((i) => isTank(i.typeId)).sort((a, b) => a.uid - b.uid);
   const out = new Map<number, TankFish[]>();
   let drawn = 0;
@@ -245,7 +241,7 @@ export function roomSwimmers(player: Partial<Pick<Player, 'fishRecords'>>, items
   }
   const left = Math.max(0, AQUARIUM_ROOM_FISH - drawn);
   const auto = tanks.filter((t) => !out.has(t.uid)).slice(0, left);
-  const best = tankFish(player.fishRecords, AQUARIUM_ROOM_FISH, featured);
+  const best = tankFish(allFishRecords(player), AQUARIUM_ROOM_FISH, featured);
   const shares = shareFish(best.length > 0 ? best : FIRST_FISH, auto.map((t) => showSlotsOf(t.typeId)), left);
   auto.forEach((t, i) => out.set(t.uid, shares[i]!));
   return out;
@@ -305,8 +301,9 @@ export function showChoices(state: Pick<GameState, 'player'>, typeId: string): S
   }
   if (kind === 'fish') {
     const out: (ShowChoice & { g: number })[] = [];
+    const records = allFishRecords(state.player);
     for (const f of FISH_TYPES) {
-      const v = plaqueView(state, { typeId, shown: { ids: [f.id] } });
+      const v = plaqueOf(f.id, records[f.id]);
       if (v) out.push({ id: f.id, name: v.name, rank: v.rank, line: v.line, g: v.g });
     }
     return out.sort((a, b) => b.g - a.g).map(({ g: _g, ...c }) => c);

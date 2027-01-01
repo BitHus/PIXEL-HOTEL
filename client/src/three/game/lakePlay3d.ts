@@ -27,7 +27,7 @@ import { createLakeClock } from './lakeClock.ts';
 import { tapOnPlane } from './tapPlane.ts';
 import { createReelTrack, type ReelLook } from './fishReel.ts';
 import { anglerPose, lineRed, lineTight, type AnglerPhase } from './fishCue.ts';
-import { findUse, isFirstFind, tellOnce } from '../../ui/findUse.ts';
+import { tellOnce } from '../../ui/firstFind.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { lacksTool, offerTool } from './toolTake3d.ts';
@@ -506,8 +506,7 @@ export function setupLake3d(h: Lake3dHooks) {
   let pondFound: { found: number; total: number } | null = null;
   let bookSeen: SeenMap = {};
 
-  /** `first` = the first of its kind since the page opened: with nothing to cook now the card says what it is for (ui/findUse.ts). */
-  type SupperCard = { id: string; first: boolean; add: (recipe: string, lead?: string) => void };
+  type SupperCard = { id: string; add: (recipe: string, lead?: string) => void };
   function retryAction(round: ThreeCastRound | null) {
     if (!round?.done) return undefined;
     const cast = gen, place = inPond ? pondScene : parkRoom;
@@ -611,11 +610,6 @@ export function setupLake3d(h: Lake3dHooks) {
     }, false);
   };
 
-  const sayUse = async (id: string, add: SupperCard['add']): Promise<void> => {
-    const p = await api.getPlayer();
-    const use = isFirstFind(p.seen[id], Date.now()) ? findUse(id, p) : null;
-    if (use) add(use, use === 'to show' ? 'A catch ' : 'It is ');
-  };
   let realmOn = false;
   async function refreshBait(card?: SupperCard): Promise<void> {
     const cast = gen;
@@ -627,7 +621,6 @@ export function setupLake3d(h: Lake3dHooks) {
       const need = recipe ? null : fishNeed(card.id, inv.materials);
       if (recipe) card.add(recipe);
       else if (need) card.add(need, 'Almost: ');
-      else if (card.first) void sayUse(card.id, card.add);
     }
     refreshBagBait(inv.materials);
     void readBook();
@@ -1076,9 +1069,8 @@ export function setupLake3d(h: Lake3dHooks) {
           else me.c.gesture('holdup');
         },
       });
-      const first = !star && tellOnce(caught.id); // the card says what it is for, no toast after it
-      if (fish && !star) supper = { id: caught.id, first, add };
-      else if (first) void sayUse(caught.id, add);
+      if (!star) tellOnce(caught.id); // the card shows its name and picture, no toast after it
+      if (fish && !star) supper = { id: caught.id, add };
       if (!supper) void readBook();
       // The jetty's row: what was new is known now.
       if (active && !inPond) void api.getLakeside().then((v) => active && setLake(v));

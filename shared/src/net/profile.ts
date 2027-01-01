@@ -10,6 +10,7 @@ import { bigCatchLanded } from '../bigCatch.ts';
 import { bookTotal } from '../book.ts';
 import { getClothing, SLOT_FIELD } from '../clothing.ts';
 import { FISH_TYPES } from '../fish.ts';
+import { allFishRecords } from '../fishWeight.ts';
 import type { GameState } from '../gameState.ts';
 import { rankInfo, renownRankOf, RENOWN_NO_RANK_NAME, RENOWN_RANKS } from '../renown.ts';
 import { bestTitle, titleById } from '../titles.ts';
@@ -81,7 +82,7 @@ export function profileAchievements(state: GameState): ProfileAchievement[] {
   if (book >= 1) out.push({ kind: 'book', percent: book });
   if (Number.isInteger(p.mineDeepest) && p.mineDeepest >= 2) out.push({ kind: 'mine', depth: Math.min(p.mineDeepest, 99) });
   let best: { fish: string; cm: number } | null = null;
-  for (const [fish, r] of Object.entries(p.fishRecords ?? {})) {
+  for (const [fish, r] of Object.entries(allFishRecords(p))) {
     if (FISH_IDS.has(fish) && Number.isFinite(r?.cm) && r.cm > 0 && (!best || r.cm > best.cm)) best = { fish, cm: Math.round(r.cm) };
   }
   if (best) out.push({ kind: 'catch', ...best });

@@ -127,3 +127,11 @@ describe('RB11 the treasure on the card', () => {
     expect(buildPublicProfile('Ann Pub', null, START_LOOK, false)).not.toHaveProperty('treasure');
   });
 });
+
+describe('the best catch on the card', () => {
+  it('counts a length from an old save without a record', () => {
+    const s = richState();
+    const p = buildPublicProfile('Ann Pub', { ...s, player: { ...s.player, biggest: { stripe_pike: 85 } } }, null, true)!;
+    expect(p.achievements).toContainEqual({ kind: 'catch', fish: 'stripe_pike', cm: 85 });
+  });
+});

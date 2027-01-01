@@ -132,7 +132,7 @@ export const TAVERN_INTRO_OLD =
 export const TAVERN_INTRO_NEW = 'Welcome to your tavern! Guests sit and order: tap them to serve. Tap the register for the menu and the tap stand to load drinks; tap the barrel to brew.';
 /** The one-time hint at the first Inn door (step MB-3). */
 /** CEL-2: the notice an old save gets once (save 35 -> 36). */
-export const KITCHEN_MOVED_NOTICE = 'Your tavern has a kitchen now: your stove, barrel and prep tables moved into the room behind the door in the back wall of the tavern.';
+export const KITCHEN_MOVED_NOTICE = 'Your kitchen is part of your tavern now.';
 export const INN_DOOR_HINT = 'Doors lead to the tavern and the garden. Walk onto the doorway to step through.';
 /**
  * The opening notice of an old save (step T1, version below 24): the bar got a register and taps, and the tavern a kitchen.

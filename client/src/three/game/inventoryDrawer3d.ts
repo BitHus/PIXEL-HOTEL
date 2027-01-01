@@ -507,6 +507,17 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     const fit = fitSpan();
     return fit > 0 ? Math.min(full, Math.max(FIT_MIN, Math.round(fit))) : full;
   };
+  // Opening measures the list from before the refresh it asks for: many new items gave a sheet of one row. The first refresh after opening makes it
+  // tall enough; it never shrinks under a finger, and the hotbar's slide is not cut off.
+  let fitDue = false;
+  const refit = (): void => {
+    if (!fitDue || !d.isOpen) return;
+    fitDue = false;
+    const span = lifted();
+    if (d.dragging || span <= parseFloat(sheet.style.getPropertyValue('--inv-span'))) return;
+    sheet.style.setProperty('--inv-span', `${span}px`);
+    h.hotbar.style.transform = `translate(-50%, ${-span}px)`;
+  };
   const d = createDrawer({
     side: 'bottom',
     span: lifted,
@@ -537,6 +548,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
       }
       else {
         draw();
+        fitDue = true;
       }
       h.changed(open);
     },
@@ -577,6 +589,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
       firstGains = false;
       saveMeta();
       draw();
+      refit();
     },
   };
 }

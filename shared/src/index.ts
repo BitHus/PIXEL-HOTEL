@@ -46,7 +46,7 @@ export * from './bar.ts';
 export * from './drawnPieces.ts';
 export * from './guestLook.ts';
 export * from './ranks.ts';
-export { fishBulk, fishDrawLength, fishWeightG, formatWeight } from './fishWeight.ts';
+export { allFishRecords, fishBulk, fishDrawLength, fishWeightG, formatWeight } from './fishWeight.ts';
 export * from './drops.ts';
 export * from './gemStacks.ts';
 export * from './roomDrops.ts';

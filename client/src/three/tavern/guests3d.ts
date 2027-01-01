@@ -1,6 +1,7 @@
 // 3D tavern guests: one Character per game Guest (from the GameAPI's guest list), and the mug or plate in front of a guest who
 // was served. The small order mark above a guest who wants something is the WORLD MARK FAMILY's (tavernMarks.ts + core/worldMarks3d.ts; markSpot here). The view animates the paths it was given; it decides nothing.
 import * as THREE from 'three';
+import { EAT_CYCLE_S } from '../people/pose3d.ts';
 import { footprintRect, kitchenZone, tavernSeats, type FurnitureItem, type Mess, type Room, ODD_WARM_MS, oddKindOf, waitPosture, walkSpacing, type Guest, type OddGag, type SpacingBody, type WaitPosture } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
 import { reducedMotion, U } from '../kit.ts';
@@ -54,9 +55,10 @@ interface GuestView {
   c: Character;
   pathKey: string;
   doing: 'drink' | 'eat' | null;
+  sipUntil?: number;
   /** TAVERN 10 DEC: a short one-off (served cheer, hello and goodbye wave, an answer to the player) over the table beat until `until` (s). */
   moment: { g: Gesture; until: number } | null;
-  /** The gesture the figure plays now (moment, else table beat, else eat / drink). */
+  /** The gesture the figure plays now. */
   shown: Gesture | null;
   /** The seat's facing while seated (the table turn is added to it), null = not seated. */
   seatYaw: number | null;
@@ -240,6 +242,7 @@ export class GuestViews3d {
       }
       v.c.setMood(moodOf(g));
       v.doing = gestureOf(g);
+      if (!v.doing) v.sipUntil = undefined;
       if (!g.seated) v.seatYaw = null;
     }
     this.guests = guests;
@@ -260,8 +263,7 @@ export class GuestViews3d {
     const p = guestPose(g);
     const c = v.c;
     if (p.kind === 'walk') {
-      const last = p.path[p.path.length - 1]!;
-      const key = `${p.path.length}:${last.x}:${last.y}`;
+      const key = p.path.map(q => `${q.x},${q.y}`).join('|');
       // Only a NEW path restarts the walk (the same path read again would pull the guest back to points already passed).
       if (key !== v.pathKey) c.walk([c.pos, ...p.path]);
       v.pathKey = key;
@@ -273,8 +275,13 @@ export class GuestViews3d {
       v.seatYaw = p.yaw;
       if (c.seated && !far) return;
       const y = g.seat ? this.seatY(g.seat.uid) : undefined;
-      if (far) c.walk([c.pos, p.at], () => c.sit(p.at, p.yaw, y));
-      else c.sit(p.at, p.yaw, y);
+      if (far) {
+        // The game can arrive before the figure. Keep its bends and add the seat only once.
+        const path = [c.pos, ...c.route];
+        const last = path[path.length - 1]!;
+        if (last.x !== p.at.x || last.y !== p.at.y) path.push(p.at);
+        c.walk(path, () => c.sit(p.at, p.yaw, y));
+      } else c.sit(p.at, p.yaw, y);
       return;
     }
     if (far && !c.walking) c.walk([c.pos, p.at], () => c.face(p.yaw));
@@ -315,6 +322,7 @@ export class GuestViews3d {
         if (k >= 1) v.bornAt = undefined;
       }
       // RUN 3D-5 #12: never drawn inside the avatar (the guest's game position is unchanged).
+      if (v.c.seated) v.off.x = v.off.y = 0;
       const goal = guestGapOffset(v.c.pos, avatar, v.c.seated);
       v.off.x += (goal.x - v.off.x) * ease;
       v.off.y += (goal.y - v.off.y) * ease;
@@ -347,6 +355,12 @@ export class GuestViews3d {
     v.moment = { g, until: this.now + ms / 1000 };
   }
 
+  /** One hand-to-mouth cycle (pose3d), below the table's toast or conversation. */
+  sip(id: number): void {
+    const v = this.views.get(id);
+    if (v?.doing && !v.moment && this.now >= (v.sipUntil ?? 0)) v.sipUntil = this.now + EAT_CYCLE_S;
+  }
+
   /** TAVERN 10 DEC: a guest was just served: a small cheer before the first sip. */
   served(id: number, drink: boolean, perfect = false): void {
     const v = this.views.get(id);
@@ -358,7 +372,7 @@ export class GuestViews3d {
 
   /**
    * TAVERN 10 DEC TABLE LIFE (tableLife.ts): who plays what now. A moment wins, then the table beat (talk, laugh, toast with the mug in
-   * hand), else eating or drinking; seated guests turn their shoulders toward whom they talk to. A toast rings its clink once.
+   * hand), then a bite or sip; seated guests turn their shoulders toward whom they talk to. A toast rings its clink once.
    */
   private tableBeats(t: number): void {
     const life = tableLife(this.guests, t, this.invited);
@@ -373,7 +387,10 @@ export class GuestViews3d {
       const posture = postureNow(v.g, t - v.patAt, this.patienceRuns);
       const idle = idleGesture(posture, v.gag, v.c.seated, v.satAt === null ? null : t - v.satAt, v.phase);
       // A long wait (the call) wins over table talk; a gag or the finger drum only when nothing else plays.
-      const want: Gesture | null = v.moment?.g ?? (idle === 'call' ? idle : null) ?? beat?.g ?? v.doing ?? idle;
+      const first = v.moment?.g ?? (idle === 'call' ? idle : null) ?? beat?.g ?? null;
+      if (first) v.sipUntil = undefined; // a sip that was cut off is over: never the second half of one
+      const sip = t < (v.sipUntil ?? 0) ? v.doing : null;
+      const want: Gesture | null = first ?? sip ?? idle;
       if (want !== v.shown) {
         v.c.gesture((v.shown = want));
         const up = want === 'toast';

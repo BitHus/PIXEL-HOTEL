@@ -69,6 +69,22 @@ describe('book stamps: cosmetic tiers', () => {
 });
 
 describe('field notes and the best-of line', () => {
+  it('counts pre-47 lengths alongside later catches when choosing the heaviest fish', () => {
+    const old = { seen: {}, biggest: { stripe_pike: 85 } };
+    const line = 'Heaviest: Stripe pike, 85 cm, 4 kg';
+    expect(bestOfLines(old, 'fish')).toContain(line);
+    const fishRecords = { mudfin: { cm: 15, g: 47, at: T }, stripe_pike: { cm: 50, g: 813, at: T } };
+    expect(bestOfLines({ ...old, fishRecords }, 'fish')).toContain(line);
+    expect(fishRecords.stripe_pike.cm).toBe(50);
+  });
+
+  it('keeps the saved weight when the newer record is as long or longer', () => {
+    const fishRecords = { mudfin: { cm: 15, g: 50, at: T } };
+    for (const mudfin of [14, 15]) {
+      expect(bestOfLines({ seen: {}, biggest: { mudfin }, fishRecords }, 'fish')).toContain('Heaviest: Mudfin, 15 cm, 50 g');
+    }
+  });
+
   it('an enemy page: kills, first met, drops found, next stamp', () => {
     let seen: SeenMap = addSeen({}, enemyKey('slime'), 4, T);
     const drop = enemy.drops![0]!;

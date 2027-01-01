@@ -232,6 +232,26 @@ describe('SAVE 93: the update message', () => {
   });
 });
 
+describe('SAVE 36: kitchen and cellar notices', () => {
+  const notice = (version: number, typeId?: string, inBag = false) => {
+    const r = readSave(text(5));
+    if (!r.ok) throw new Error(r.problem);
+    const cellar = r.state.player.cellarRoomId!;
+    const items = typeId ? [{ ...r.state.items[0]!, typeId, roomId: inBag ? null : cellar }] : [];
+    return migratedNotice({ ...r, version, state: { ...r.state, items } });
+  };
+
+  it('describes the open kitchen and mentions only racks placed in the cellar', () => {
+    expect(notice(35)).toContain('Your kitchen is part of your tavern now.');
+    expect(notice(35)).not.toContain('back wall');
+    expect(notice(35)).not.toContain('rack');
+    expect(notice(35, 'keg_rack', true)).not.toContain('rack');
+    expect(notice(35, 'cellar_cask')).not.toContain('rack');
+    expect(notice(35, 'keg_rack')).toContain('keg rack');
+    expect(notice(36, 'keg_rack')).not.toMatch(/kitchen|rack/i);
+  });
+});
+
 describe('SAVE 92: the update message', () => {
   const say = (tavern: boolean, cellar: boolean, given: boolean): string => {
     const r = readSave(text(5));
