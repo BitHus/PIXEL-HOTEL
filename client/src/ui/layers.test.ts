@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Z, overlapArea, placeClear, type Rect } from './layers.ts';
+import { Z, overlapArea, placeClear, toastMustMove, type Rect } from './layers.ts';
 
 const r = (x0: number, y0: number, x1: number, y1: number): Rect => ({ x0, y0, x1, y1 });
 const view = r(0, 0, 412, 915);
@@ -56,5 +56,19 @@ describe('placeClear (NO CLUTTER toast placement)', () => {
     expect(Z.toast).toBeGreaterThan(Z.sheet);
     expect(Z.toast).toBeLessThan(Z.screen);
     expect(Z.card).toBeGreaterThan(Z.hotbar);
+  });
+});
+
+describe('a showing toast looks again', () => {
+  const calm = { onPanel: false, covered: false, shifted: false, offView: false };
+  it('stays put while nothing changed', () => {
+    expect(toastMustMove(calm)).toBe(false);
+    expect(toastMustMove({ ...calm, shifted: true })).toBe(false);
+  });
+  it('moves off a panel, also when it was forced on screen', () => {
+    expect(toastMustMove({ ...calm, onPanel: true })).toBe(true);
+  });
+  it('comes back when the step aside it took now leaves it below the screen (menu closed, Catalog opened)', () => {
+    expect(toastMustMove({ ...calm, shifted: true, offView: true })).toBe(true);
   });
 });

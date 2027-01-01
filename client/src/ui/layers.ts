@@ -92,3 +92,9 @@ export function placeClear(natural: Rect, blockers: readonly Rect[], view: Rect,
   }
   return { dx: best.dx, dy: best.dy, overlap: best.overlap };
 }
+
+/** A toast that already shows looks for a place again: something opened over it (a panel counts even for a forced toast), or an
+ * earlier step aside now leaves it outside the view (the screen it stepped aside for is gone). Pure. */
+export function toastMustMove(t: { onPanel: boolean; covered: boolean; shifted: boolean; offView: boolean }): boolean {
+  return t.onPanel || t.covered || (t.shifted && t.offView);
+}

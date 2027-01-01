@@ -10,7 +10,7 @@ import { gemImg } from './panelShell.ts';
 import { gemCrystalUrl } from './gemCrystal.ts';
 import { moneyWords } from './moneyWord.ts';
 import { pixelIcon, type IconName } from './pixelIcons.ts';
-import { TOAST_HOLD_MS, TOAST_RECHECK_MS, placeClear, type Rect } from './layers.ts';
+import { TOAST_HOLD_MS, TOAST_RECHECK_MS, overlapArea, placeClear, toastMustMove, type Rect } from './layers.ts';
 import { guardOver, heldNow, watchHeld } from './pressGuard.ts';
 import { holdPush, onToastHold, toastsHeld, type HeldToast } from './toastHold.ts';
 import { toastDropped, type ToastSource } from './toastSource.ts';
@@ -211,8 +211,12 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid, opts: Toast
   const place = (): number => {
     const pe = box.style.pointerEvents;
     box.style.pointerEvents = 'none'; // the blockers' hit test must see through the toast
+    // Its own place, measured without the step aside: the step glides (layers.css), so a box read half way gave a wrong place.
+    const from = box.style.translate;
+    box.style.transition = 'none';
+    box.style.translate = '';
     const b = box.getBoundingClientRect();
-    const natural = { x0: b.left - shift.dx, y0: b.top - shift.dy, x1: b.right - shift.dx, y1: b.bottom - shift.dy };
+    const natural = { x0: b.left, y0: b.top, x1: b.right, y1: b.bottom };
     const top = Math.max(0, Number.parseFloat(getComputedStyle(parent).getPropertyValue('--safe-top')) || 0);
     const view = { x0: 4, y0: 4 + top, x1: window.innerWidth - 4, y1: window.innerHeight - 4 };
     let p = placeClear(natural, blockers(), view);
@@ -229,20 +233,23 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid, opts: Toast
     }
     box.style.pointerEvents = pe;
     shift = { dx: p.dx, dy: p.dy };
+    box.style.translate = from;
+    void box.offsetWidth;
+    box.style.transition = '';
     box.style.translate = p.dx || p.dy ? `${p.dx}px ${p.dy}px` : '';
     return p.overlap;
   };
   // Still clear? Something opened under the toast (a menu, a drawer): move, or leave early when there is no room.
   const recheck = (): void => {
     if (box.hidden || box.classList.contains('fading')) return;
-    if (forced) {
-      if (!box.classList.contains('toast-chip') && overPanel()) hide(); // a menu opened over a forced plain line: it leaves
-      return;
-    }
     const b = box.getBoundingClientRect();
     const me = { x0: b.left, y0: b.top, x1: b.right, y1: b.bottom };
-    const covered = blockers().some((r) => Math.min(me.x1, r.x1) - Math.max(me.x0, r.x0) > 0 && Math.min(me.y1, r.y1) - Math.max(me.y0, r.y0) > 0);
-    if (covered && place() > 0) hide();
+    const onPanel = overPanel();
+    const covered = !forced && blockers().some((r) => overlapArea(me, r) > 0);
+    if (!toastMustMove({ onPanel, covered, shifted: shift.dx !== 0 || shift.dy !== 0, offView: b.top < 0 || b.bottom > window.innerHeight })) return;
+    // Its old step aside was measured for another screen: look again from its own place, and never stay on a panel.
+    // (place() says what is still covered; the box itself is still gliding there, so it is not measured again.)
+    if (place() > 0 && (!forced || onPanel)) hide();
   };
   box.addEventListener('pointerdown', (e) => {
     // A tap on the action button is a click on it, not "hide".
@@ -380,9 +387,10 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid, opts: Toast
       if (box.hidden) return;
       if (place() === 0) return reveal();
       // Tester 19 Dec D (360, a bard line over the Menu tiles): never forced over an open menu or panel. Wait for it to close
-      // (up to the toast's own life after the hold), then the line is dropped rather than covering the menu.
-      if (!action && performance.now() >= waitUntil && overPanel()) {
-        if (performance.now() >= waitUntil + life) {
+      // (up to the toast's own life after the hold), then the line is dropped rather than covering the menu. One with a button
+      // (the level gift) waits for the panel to close instead.
+      if (performance.now() >= waitUntil && overPanel()) {
+        if (!action && performance.now() >= waitUntil + life) {
           stopPlacing();
           box.hidden = true;
           return;

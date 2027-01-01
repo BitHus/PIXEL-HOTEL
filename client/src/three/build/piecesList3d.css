@@ -27,7 +27,7 @@
 #ui .pieces-btn {
   position: absolute;
   z-index: 8;
-  top: 112px;
+  top: max(112px, calc(var(--ft-bottom, 0px) + 4px));
   left: calc(8px + env(safe-area-inset-left));
   display: flex;
   align-items: center;
@@ -63,11 +63,11 @@
 #ui .pieces-list {
   position: absolute;
   z-index: 9;
-  top: 162px;
+  top: max(162px, calc(var(--ft-bottom, 0px) + 54px));
   left: calc(8px + env(safe-area-inset-left));
   width: min(300px, calc(100vw - 16px));
   background: var(--ui-bg-solid, #262b44); /* closed panel: no room shining through the rows */
-  max-height: calc(100vh - 162px - 150px);
+  max-height: calc(100vh - max(162px, calc(var(--ft-bottom, 0px) + 54px)) - 150px);
   display: flex;
   flex-direction: column;
   pointer-events: auto;
@@ -190,7 +190,7 @@
 #ui .snapgrid-btn {
   position: absolute;
   z-index: 8;
-  top: 164px;
+  top: max(164px, calc(var(--ft-bottom, 0px) + 56px));
   left: calc(8px + env(safe-area-inset-left));
   display: flex;
   align-items: center;
