@@ -203,6 +203,7 @@ export function createNearCue3d(h: NearCueHooks) {
       if (say && !say.mute) {
         const tool = CUE_TOOL[say.act];
         bubble.set(say.ready ?? say.icon ?? pixelIconUrl(CUE_ICON[say.act]), !say.ready && tool !== undefined && !h.has(tool));
+        bubble.note(say.ready ? '' : say.note);
         on = put(bubble.el, place, say, bubblePx(), say.named ? 30 : BUBBLE_TAIL);
       }
       bubble.show(on);

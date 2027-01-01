@@ -25,6 +25,7 @@ import { placeTitle, type PlaceKey } from '../core/placeBeat.ts';
 import { createPlaceBeat, type PlaceBeat } from '../core/placeBeat3d.ts';
 import { YAW } from '../core/facing.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
+import { doorFloorCounts } from '../room/doors3d.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
 import type { Hotel3d } from '../hotel/hotel3d.ts';
@@ -806,7 +807,8 @@ export function setupPlaces3d(h: Places3dHooks) {
     /** A tap on an Inn door (its picture, its spot or just in front): walk onto the spot, then step through. False = no door there. */
     tapDoor(ray: THREE.Raycaster, ground: Point | null): boolean {
       // The floor in front of a door counts too, so a door works while its wall is cut away.
-      const near = ground ? doorTapAt(view.room, ground, 8) : null;
+      const at = ground ? doorTapAt(view.room, ground, 8) : null;
+      const near = at && doorFloorCounts(view.room, at, ground!) ? at : null;
       const id = view.pickDoor(ray) ?? near?.id ?? null;
       if (!id) return false;
       const spot = near?.id === id && ground ? doorWalkPoint(view.room, ground, 8) : spotOf(id);

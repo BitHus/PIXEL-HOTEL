@@ -8,6 +8,8 @@ export interface CueBubble {
   readonly el: HTMLElement;
   /** Shows this picture (materialIconUrl, furnitureIconUrl, pixelIconUrl, ...); `lacks` = the amber rim of a missing tool. */
   set(icon: string, lacks?: boolean): void;
+  /** A few words on a small tag over the disc ('27 min'); none = no tag. */
+  note(text?: string): void;
   show(on: boolean): void;
 }
 
@@ -22,7 +24,10 @@ export function createCueBubble(parent: HTMLElement): CueBubble {
   el.className = 'nc-bubble';
   const img = document.createElement('img');
   img.alt = '';
-  el.append(img);
+  const tag = document.createElement('span');
+  tag.className = 'nc-note';
+  tag.hidden = true;
+  el.append(img, tag);
   parent.append(el);
   let shown = '';
   // A picture that does not come leaves an empty disc: the hanging shop sign stands in.
@@ -39,6 +44,10 @@ export function createCueBubble(parent: HTMLElement): CueBubble {
       }
       el.classList.toggle('lacks', lacks);
     },
+    note(text = '') {
+      if (tag.textContent !== text) tag.textContent = text;
+      tag.hidden = text === '';
+    },
     show: (on) => void el.classList.toggle('on', on),
   };
 }
@@ -50,4 +59,12 @@ export function setReadyProduct(uid: number, icon: string | null): void {
   if (icon === null) ready.delete(uid);
   else ready.set(uid, icon);
 }
+/** Something is still at work in it: its picture and how long still, in the bubble when you stand beside it. */
+export interface StationWait { icon: string; time: string }
+const waits = new Map<number, StationWait>();
+export function setStationWait(uid: number, wait: StationWait | null): void {
+  if (wait === null) waits.delete(uid);
+  else waits.set(uid, wait);
+}
+export const stationWait = (uid: number): StationWait | null => waits.get(uid) ?? null;
 export const readyProduct = (uid: number): string | null => ready.get(uid) ?? null;

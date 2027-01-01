@@ -11,7 +11,7 @@ import type { IconName } from '../../ui/pixelIcons.ts';
 
 export type CueAct =
   | 'talk' | 'shop' | 'read' | 'task' | 'look' | 'book' | 'play' | 'open' | 'dig' | 'pick' | 'down' | 'light'
-  | 'home' | 'rod' | 'axe' | 'pickaxe' | 'pour' | 'food' | 'cook' | 'brew' | 'sit';
+  | 'home' | 'rod' | 'axe' | 'pickaxe' | 'pour' | 'food' | 'cook' | 'brew' | 'age' | 'sit';
 
 /** A bubble on the screen now (its middle and size, CSS px) and the point of the thing it belongs to. */
 export interface BubbleSpot { x: number; y: number; size: number; aim: { x: number; y: number } }
@@ -30,7 +30,7 @@ export function bubbleAim(spots: readonly BubbleSpot[], at: { x: number; y: numb
 /** The approved picture of each action (nothing new is drawn for this). A seller shows its own wares instead (shopPicture.ts). */
 export const CUE_ICON: Readonly<Record<CueAct, IconName>> = {
   talk: 'chat', shop: 'sign_open', read: 'board', task: 'quest', look: 'look', book: 'book', play: 'star', open: 'act_use', dig: 'shovel', pick: 'sprout',
-  down: 'act_down', home: 'house', light: 'lantern', rod: 'rod', axe: 'axe', pickaxe: 'pickaxe', pour: 'potion', food: 'food', cook: 'pot', brew: 'potion', sit: 'chair',
+  down: 'act_down', home: 'house', light: 'lantern', rod: 'rod', axe: 'axe', pickaxe: 'pickaxe', pour: 'potion', food: 'food', cook: 'pot', brew: 'potion', age: 'potion', sit: 'chair',
 };
 /** The tool an action needs (the bubble always shows it; without it the rim turns amber and the ring stays softer). */
 export const CUE_TOOL: Partial<Record<CueAct, 'rod' | 'axe' | 'pickaxe'>> = { rod: 'rod', axe: 'axe', pickaxe: 'pickaxe' };
@@ -38,7 +38,7 @@ export const CUE_TOOL: Partial<Record<CueAct, 'rod' | 'axe' | 'pickaxe'>> = { ro
 /** The word of each action on the hand button (core/handButton3d.ts). */
 export const CUE_WORD: Readonly<Record<CueAct, string>> = {
   talk: 'Talk', shop: 'Buy', read: 'Read', task: 'Task', look: 'Look', book: 'Book', play: 'Play', open: 'Open', dig: 'Dig', pick: 'Pick',
-  down: 'Down', home: 'Go in', light: 'Light', rod: 'Fish', axe: 'Chop', pickaxe: 'Dig', pour: 'Pour', food: 'Food', cook: 'Cook', brew: 'Brew', sit: 'Sit',
+  down: 'Down', home: 'Go in', light: 'Light', rod: 'Fish', axe: 'Chop', pickaxe: 'Dig', pour: 'Pour', food: 'Food', cook: 'Cook', brew: 'Brew', age: 'Age', sit: 'Sit',
 };
 
 /** A box on the ground (cells): middle, half sizes, height. */
@@ -61,6 +61,8 @@ export interface Cue {
   icon?: string;
   /** Something to take here: the product's picture. Its bubble shows from afar too (a few at most), a tap takes it. */
   ready?: string;
+  /** How long still, on a small tag over its bubble when it is lit ('27 min'). */
+  note?: string;
   /** What a tap may hit, when that is more than the ring (a whole stall). */
   body?: CueBox;
   /** Has something new: a small '!' from afar. */
@@ -197,7 +199,7 @@ export function furnitureAct(kind: InteractKind, seats: boolean): CueAct | null 
   switch (kind) {
     case 'stove': return 'cook';
     case 'barrel': return 'brew';
-    case 'cask': return 'brew';
+    case 'cask': return 'age';
     case 'taps':
     case 'pour': return 'pour';
     case 'stash': return 'food';

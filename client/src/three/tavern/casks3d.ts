@@ -4,13 +4,13 @@
 // Every step is one GameAPI call (fillCask, collectCask). cellarPlace() is the cellar's Place3d: racks first, then seats.
 import * as THREE from 'three';
 import { CASK_REACH_PX, caskSlotsOn, caskTier, getFurnitureType, getMaterialType, isBaseDrinkId, type Cask, type CaskCap, type CaskTier, type DrinkId, type FurnitureItem, type GameAPI, type Point } from '@pixel-hotel/shared';
-import { caskChoice, caskSlotViews, caskWait, tierLabel } from '../../ui/caskText.ts';
+import { caskAsk, caskChoice, caskFullLine, caskSlotViews, caskWait, cellarNews, tierLabel } from '../../ui/caskText.ts';
 import { caskIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
-import { setReadyProduct } from '../core/cueBubble.ts';
+import { setReadyProduct, setStationWait } from '../core/cueBubble.ts';
 import { createStationBag } from '../station/stationBag3d.ts';
 import { fitCasks } from '../station/stationFit.ts';
 import { createLedgerPanel } from '../../ui/ledgerPanel.ts';
-import { cellarLedger, tasteLine } from '../../ui/ledgerText.ts';
+import { cellarLedger, ledgerTime, tasteLine } from '../../ui/ledgerText.ts';
 import type { Particles3d, Preset } from '../core/particles3d.ts';
 import { itemColor } from '../core/itemColor.ts';
 import { starGeometry } from '../fx/starGlint.ts';
@@ -113,7 +113,7 @@ export function setupCasks3d(h: Casks3dHooks): Casks3d {
   const bag = createStationBag(h.ui, {
     id: 'casks',
     title: () => (rack === null ? 'Casks' : typeOf(rack).name),
-    hint: 'Tap a drink to age it. Tap a cask to collect.',
+    hint: 'Tap a drink to age it. Tap a cask to take it out.',
     splitMugs: true,
     empty: 'Empty: tap a drink in your bag',
     where: 'ageing',
@@ -139,8 +139,13 @@ export function setupCasks3d(h: Casks3dHooks): Casks3d {
       if (rack !== null && (await takeOut(rack, slot))) work(rack);
       await after();
     },
+    ask: (slot) => {
+      const v = rack === null ? undefined : views(rack).find((x) => x.slot === slot);
+      const line = v && caskAsk(v, Date.now());
+      return line ? { line, label: 'Take now' } : null;
+    },
     hold: (slot) => rack !== null && taste(rack, slot),
-    need: () => ({ line: views(rack ?? -1).some((v) => !v.cask) ? 'No fresh drink in your bag. Brew one at a barrel and collect it.' : `${views(rack ?? -1).length > 1 ? 'Every cask' : 'This cask'} is full. Tap a slot to take it out.` }),
+    need: () => ({ line: views(rack ?? -1).some((v) => !v.cask) ? 'No fresh drink in your bag. Brew one at a barrel and collect it.' : caskFullLine(views(rack ?? -1)) }),
     extra: () => (h.room.room.kind === 'cellar' ? { label: 'All casks', run: openLedger } : null),
     anchor: () => {
       const top = rack === null ? null : h.room.topOf(rack);
@@ -207,6 +212,9 @@ export function setupCasks3d(h: Casks3dHooks): Casks3d {
       const best = living.find((c) => c.rackUid === rack.uid && c.best);
       const item = best && store.view.casks.find((c) => c.rackUid === rack.uid && c.slot === best.slot);
       setReadyProduct(rack.uid, best && item ? materialIconUrl(best.tier === 'fresh' ? item.drink : `${item.drink}_${best.tier}` as DrinkId) : null);
+      // Beside it: what ripens first and how long still, without opening it.
+      const next = views(rack.uid).filter((v) => v.cask && v.nextInMs > 0).sort((a, b) => a.nextInMs - b.nextInMs)[0];
+      setStationWait(rack.uid, next?.cask ? { icon: caskIconUrl(next.cask.drink, next.tier), time: ledgerTime(next.nextInMs) } : null);
     }
     heads.sync(racks, (uid) => typeOf(uid).id);
   };
@@ -308,6 +316,13 @@ export function setupCasks3d(h: Casks3dHooks): Casks3d {
     return true;
   };
 
+  /** Down the stair you look at the steps, not at your casks: one line says what is ready and takes you there, or what comes first. */
+  const tellNews = (): void => {
+    const news = cellarNews(readLedger().rows);
+    const at = news && h.room.items.find((i) => i.uid === news.rackUid);
+    if (news) toast(news.line, at ? { label: 'Collect', run: () => void tapRack(at) } : undefined);
+  };
+
   const update = (dt: number): void => {
     if (panels.open === 'casks') bag.frame();
     const pt = h.particles;
@@ -368,7 +383,10 @@ export function setupCasks3d(h: Casks3dHooks): Casks3d {
         },
         enter: (room) => {
           fallback.enter?.(room);
-          void store.refresh();
+          const trip = visit;
+          void store.refresh().then(() => {
+            if (trip === visit && h.room.room.kind === 'cellar') tellNews();
+          });
         },
         leave() { visit++; fallback.leave?.(); },
       };
