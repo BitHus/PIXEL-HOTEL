@@ -1,3 +1,4 @@
+- 1 Jan (local). Fishing listens better: a double tap no longer pulls the line up, a tap during cooldown never spends bait later, the left thumb can reel too, 'Hold rod' casts at once, 'Let go!' comes before the line breaks, and your last bait is told.
 - 1 Jan (local). Only houses blocking your doll fade on the square. On portrait phones you get a closer look at the fair stalls and more room around your doll in the castle hall and tavern.
 - 1 Jan (local). Park trees fade when they come between you and the camera.
 - 1 Jan (local). A shorter Midwinter hint leaves the market in view. Rooms opens the hotel list, Full screen matches the menu and Settings explains pickup and one-tap carry.
