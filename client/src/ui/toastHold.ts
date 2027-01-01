@@ -1,7 +1,7 @@
 // ONE MOMENT AT A TIME (F2, 22 Dec): while a catch card is up, other toasts wait; they show one after the other when it closes. The queue
 // is pure (tested); ui/toast.ts asks `toastsHeld()` and drains it. A newer copy of a waiting line replaces the older one.
 
-/** Waiting lines at most: past this the oldest one without a button goes. */
+/** Soft limit: past this only lines without a button may be dropped. */
 export const HOLD_MAX = 4;
 
 export interface HeldToast<T> {
@@ -13,7 +13,7 @@ export interface HeldToast<T> {
 export function holdPush<T>(q: readonly HeldToast<T>[], t: HeldToast<T>): HeldToast<T>[] {
   const next = [...q.filter((x) => x.key !== t.key), t];
   if (next.length <= HOLD_MAX) return next;
-  const drop = Math.max(0, next.findIndex((x) => !x.hasAction));
+  const drop = next.findIndex((x) => !x.hasAction);
   return next.filter((_, i) => i !== drop);
 }
 

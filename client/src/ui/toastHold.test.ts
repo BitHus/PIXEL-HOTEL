@@ -4,6 +4,13 @@ import { HOLD_MAX, holdPush, holdToasts, onToastHold, toastsHeld, type HeldToast
 const t = (key: string, hasAction = false): HeldToast<string> => ({ key, hasAction, item: key });
 
 describe('toast hold', () => {
+  it('keeps every distinct action when a blocked panel fills the queue', () => {
+    const offers = Array.from({ length: HOLD_MAX + 1 }, (_, i) => t(String(i), true));
+    const queue = offers.reduce<HeldToast<string>[]>((q, offer) => holdPush(q, offer), []);
+    expect(queue).toEqual(offers);
+    expect(holdPush(queue, t('Saved'))).toEqual(offers);
+    expect(holdPush(queue, t('0', true))).toEqual([...offers.slice(1), offers[0]]);
+  });
   it('keeps the order, once per line, and drops the oldest plain line past the limit', () => {
     let q: HeldToast<string>[] = [];
     for (const k of ['a', 'b', 'a']) q = holdPush(q, t(k));
