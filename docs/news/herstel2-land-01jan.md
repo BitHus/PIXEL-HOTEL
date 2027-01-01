@@ -1,1 +1,0 @@
-- Your land: fast swipes finish sowing the row, ripe crops show Harvest, and tips explain incompatible seeds and single taps for precious blocks.

@@ -1,3 +1,5 @@
+- Your land: fast swipes finish sowing the row, ripe crops show Harvest, and tips explain incompatible seeds and single taps for precious blocks.
+- 1 Jan (local). South Beach now asks before swaps, explains missed finds and missing bait, zooms in on the float and keeps Nella and Hobb in view as you walk away.
 - 1 Jan (local). Volume sliders show percentages and preserve records, Sound fx previews a click, and the bard and barrel organ follow Music.
 - 1 Jan (local). Enter opens a unique player match, room cards have distinct colours, and upstairs you can see recent listings. The stair barrier is clearer, the shape tip comes before decorating and your room photo updates as you furnish it.
 - 1 Jan (local). Use arrows and Enter on the world map and hotel list. Press O to open or close the tavern, L to ring the bell. Hover over action buttons for more shortcuts.
