@@ -1,1 +1,0 @@
-- 1 Jan. Mining shows the rock and hit bar without crafting suggestions. Find uses stay on the item card, and everyday tips repeat less often.

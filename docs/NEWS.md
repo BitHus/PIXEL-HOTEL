@@ -1,3 +1,5 @@
+- 1 Jan. Mining shows the rock and hit bar without crafting suggestions. Find uses stay on the item card, and everyday tips repeat less often.
+- New icons only where clearly better: rough jewel, the three armours, buckets, potion, net, crystal, coal, cave salt and the crypt shard.
 - Op je eigen land en in blokwerelden wordt gras onder een nieuw blok aarde. Naast gras groeit het in de open lucht langzaam terug, ook als je weg bent.
 - PC (mouse and keyboard): pointing at a thing or a door shows a hand and one word; the big action buttons are a small key label (E, G); V opens the map; the map no longer runs under the hotbar; no grey wall beside you while pouring.
 - Item cards are brown for every thing now, not light paper for common ones: easier on the eyes.
