@@ -1,2 +1,0 @@
-- De tasgreep heeft meer ruimte naast Jump. Je kunt de haard na een onderbroken wandeling meteen opnieuw aantikken. Gidsstappen met ‘later’ wachten op hun beurt.
-- Blader met +N door bestellingen. Een leeg dienblad laat meer kaarten vrij. Grab all kiest gelijke bestellingen en de eerste bestelkaart zegt wanneer je moet blijven vasthouden.

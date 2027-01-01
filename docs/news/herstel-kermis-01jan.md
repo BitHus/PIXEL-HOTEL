@@ -1,1 +1,0 @@
-- 1 Jan (local). Only the paid button spends another bowling ticket. The claw booth shows tries left and disables Play at zero. Weak darts land lower. Enter and Space work on Mug Tower's replay and close buttons.

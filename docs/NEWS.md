@@ -1,3 +1,11 @@
+- 1 Jan (local). Use arrows and Enter on the world map and hotel list. Press O to open or close the tavern, L to ring the bell. Hover over action buttons for more shortcuts.
+- 1 Jan (local). Press U to trace the way back in the mine. B stays with building. The hotel lift takes priority over hotbar numbers, and fishing takes priority over roof rotation and jumping.
+- 1 Jan (local). Only the paid button spends another bowling ticket. The claw booth shows tries left and disables Play at zero. Weak darts land lower. Enter and Space work on Mug Tower's replay and close buttons.
+- De tasgreep heeft meer ruimte naast Jump. Je kunt de haard na een onderbroken wandeling meteen opnieuw aantikken. Gidsstappen met ‘later’ wachten op hun beurt.
+- Blader met +N door bestellingen. Een leeg dienblad laat meer kaarten vrij. Grab all kiest gelijke bestellingen en de eerste bestelkaart zegt wanneer je moet blijven vasthouden.
+- 1 Jan (local). Block sounds and chips land with the swing. Saplings show where they fit, and replanting skips newly occupied spots in the bed.
+- 1 Jan (local). You walk within trading distance of Nella before her counter opens. The bobber follows the tide and the cave chest shows its opening prompt only when the path is clear.
+- 1 Jan (local). With reduced motion, felled park trees turn straight into stumps and the still fishing ring shows the full bonus area.
 - 1 Jan (local). A grab across midnight refreshes the claw prizes without spending a try. Darts clears cancelled throws and leaves the board unmarked after a miss.
 - 1 Jan (local). Friends can see you across the park. Tap the river to change fishing spots on the way to the pond, or tap the mine or crypt mat again to retry entry.
 - 1 Jan (local). Plant cards give you more time to read tips. Fishing goals, furniture counts, bag capacity and hotel door signs have larger lettering on small screens.
