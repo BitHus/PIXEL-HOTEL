@@ -209,6 +209,8 @@ function riverMesh(): THREE.BufferGeometry {
 
 /** What the place (woods3d.ts) reaches of the World it stands in. */
 export interface WoodsView {
+  /** Run after both player position and camera direction are current. */
+  fades: Set<ReturnType<typeof treeFade>>;
   /** The ground in the middle of the picture and how far from it something can still be seen (cells). */
   centre: { x: number; z: number; r: number };
   group: THREE.Group; uniforms: WoodsUniforms; dress: WoodsDress; dark(): number }
@@ -245,7 +247,7 @@ export function buildParkWorld(dress: WoodsDress = woodsDress()): World {
   const s = woodsScatter();
   const tall = new Map<string, TriMesh>();
   const trees = new Map<TriMesh, ParkTree[]>();
-  const fades: ReturnType<typeof treeFade>[] = [];
+  const fades: WoodsView['fades'] = new Set();
   function recordTree(t: TriMesh, from: number): void {
     const box = new THREE.Box3();
     const point = new THREE.Vector3();
@@ -354,7 +356,7 @@ export function buildParkWorld(dress: WoodsDress = woodsDress()): World {
       if (u) while (u.length < t.pos.length / 3) u.push(0);
     }
     const geo = triGeometry(t);
-    if (shadow) fades.push(treeFade(geo, trees.get(t) ?? []));
+    if (shadow) fades.add(treeFade(geo, trees.get(t) ?? []));
     const up = ups.get(t);
     if (shadow && up) geo.setAttribute('aUp', new THREE.Float32BufferAttribute(up, 1));
     const mesh = new THREE.Mesh(geo, m);
@@ -473,7 +475,7 @@ export function buildParkWorld(dress: WoodsDress = woodsDress()): World {
 
   // The hour of the day is the town's (the same clock, so the road from town never jumps to another time).
   const grade = createHourGrade(group, townHour, dress.snow);
-  const me: WoodsView = { centre: { x: WOODS.arrival.x, z: WOODS.arrival.y, r: 99 }, group, uniforms, dress, dark: () => grade.dark };
+  const me: WoodsView = { centre: { x: WOODS.arrival.x, z: WOODS.arrival.y, r: 99 }, group, uniforms, fades, dress, dark: () => grade.dark };
   view = me;
   group.addEventListener('removed', () => {
     grade.restore();

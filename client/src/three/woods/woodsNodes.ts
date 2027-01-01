@@ -105,7 +105,9 @@ export function createWoodsNodes(view: WoodsView): WoodsNodes3d {
       g.computeBoundingBox();
       const ranges = p.nodes.map((_, start) => ({ box: new THREE.Box3(), start, end: start + 1 }));
       bounds.set(mesh, ranges);
-      fades.push(treeFade(g, ranges, true));
+      const fade = treeFade(g, ranges, true);
+      fades.push(fade);
+      view.fades.add(fade);
     }
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.name = `woods-${key}`;
@@ -296,8 +298,6 @@ export function createWoodsNodes(view: WoodsView): WoodsNodes3d {
       draw(it);
     },
     update(dtMs) {
-      const fadeDt = reducedMotion() ? 1 : dtMs / 1000;
-      for (const fade of fades) fade(view.uniforms.uMe.value, view.uniforms.uToCam.value, fadeDt);
       cull();
       since += dtMs;
       const check = since > 1000;
@@ -337,6 +337,7 @@ export function createWoodsNodes(view: WoodsView): WoodsNodes3d {
       chips.visible = live;
     },
     dispose() {
+      for (const fade of fades) view.fades.delete(fade);
       group.removeFromParent();
       for (const g of [...geos, chipGeo]) g.dispose();
       for (const m of [leaves, treeMat, solid, chipMat]) m.dispose();
