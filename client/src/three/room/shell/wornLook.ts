@@ -110,12 +110,9 @@ const LOOKS: Record<RestoreId, (f: THREE.Group) => void> = {
   },
   pile: cloth,
   floor: (f) => {
-    // Two boards are gone from the floor; one lies loose beside the hole, one is laid askew over it.
+    // Keep the gap visible until the floor is mended.
     slab(f, 1.7, 0.006, 0.4, HOLLOW, 0, 0, 0).castShadow = false;
     for (const z of [-0.2, 0.2]) slab(f, 1.7, 0.012, 0.03, BOARD, 0, 0, z).castShadow = false;
-    plank(f, 1.5, 0.035, 0.18, BOARD_LIT, 0.15, 0.012, 0.03, 0.2, 'y');
-    plank(f, 1.2, 0.035, 0.18, BOARD, 0.5, 0.004, 0.72, -0.35, 'y');
-    for (const [x, z] of [[-0.42, 0.13], [0.72, -0.1]] as const) cyl(f, 0.018, 0.018, 0.02, IRON, x, 0.045, z, 6).castShadow = false;
   },
   window: (f) => {
     // Three rough boards nailed over the window (its glass shows between them), one hangs from a single nail.
