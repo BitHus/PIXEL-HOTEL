@@ -1,1 +1,0 @@
-Your own room: build mode ends when you leave the room, a piece that does not fit stays in your hand, one line says how to change a piece, and messages and build buttons keep clear of open panels and the guide line.
