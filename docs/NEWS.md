@@ -1,3 +1,4 @@
+- Panels read better: Workshop pictures are bigger, in colour and on light paper; missing or too-expensive things no longer fade into the dark; unfound Book shapes and Midwinter stall pictures are clearer.
 - 1 Jan (local). Mine and crypt show what you can hit: a ring lies round the rock Dig takes and round the foe, pot or crate Hit takes; mithril without a steel pickaxe, the locked chest, the crystals in the wall and solid crypt things answer a tap; floor crystals and dripstones you could never dig are gone.
 - 1 Jan (local). Crypt fights have weight: your foe flashes and bends the moment you hit, the third blow throws it back with a gold ring, a beaten foe flies off and its gems hop out, you hear a foe draw back for its blow, and you keep facing your foe and bend back when you are hit.
 - Your land: Punch takes a ripe crop in reach before it digs the ground.

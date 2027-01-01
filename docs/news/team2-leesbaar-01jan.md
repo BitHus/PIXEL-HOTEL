@@ -1,1 +1,0 @@
-- Panels read better: Workshop pictures are bigger, in colour and on light paper; missing or too-expensive things no longer fade into the dark; unfound Book shapes and Midwinter stall pictures are clearer.
