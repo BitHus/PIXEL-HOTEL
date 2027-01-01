@@ -1,3 +1,5 @@
+- 31 Dec (local). Grab all now pours for the guest who still has no drink. Big garden gives its 10 or 20 extra crops on your own land too. All your lands share one crop limit, also the flat island; everything that already grows stays. A stove or brew barrel that is gone gives back exactly the crops it used.
+- 1 Jan (local). Townsfolk no longer get a black disc on top of their sun shadow, and a visited trophy wall always hangs the right fish.
 - 31 Dec (local). Pictures in the bag, the hotbar and the station slots fill their slot and are all about equally big, still in whole pixels; on a PC the bag's cells and the hotbar are larger.
 - 31 Dec (local). The food seed pouches are redrawn: every crop has its own dyed pouch with the crop big in front and its seeds at its foot, mushroom spores too.
 - 30 Dec (local). A cellar you bought long ago now has the big stone stair, the pillars and the four arches too. Your casks, mushrooms and furniture are all still there; what stood in the way moved aside.

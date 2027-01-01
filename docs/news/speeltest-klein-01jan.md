@@ -1,1 +1,0 @@
-- 1 Jan (local). Townsfolk no longer get a black disc on top of their sun shadow, and a visited trophy wall always hangs the right fish.
