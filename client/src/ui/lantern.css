@@ -1304,10 +1304,10 @@
 }
 
 /* ---------- WOOD AND BRASS (24 Dec): paper cards, progress bars. Tokens in skin.css, the frame in panelFamily.css. ---------- */
-/* The picked thing (a buy card, an item card, the bag's info line) is a slip of paper on the leather: ink text, a quiet edge. */
+/* The picked thing on a buy card is a slip of paper on the leather. Item cards and the bag's info line stay brown for every rank (owner 1 Jan 2027: easier on the eyes). */
 #ui :is(.confirm-panel .confirm-what, .item-card .ic-head) { border-radius: var(--r-s); background: var(--ui-cell); box-shadow: inset 0 0 0 1px #a8733a, 0 0 0 1px #24110e; }
 /* (A rare, ultra rare or legendary thing keeps the dark plate: its shining name needs it.) */
-#ui :is(.confirm-panel .confirm-what, .item-card .ic-head, .inv3d .inv3d-info:not(:has(.inv3d-hint))):not(:has(:is(.rk-rare, .rk-ultra_rare, .rk-legendary))) {
+#ui .confirm-panel .confirm-what:not(:has(:is(.rk-rare, .rk-ultra_rare, .rk-legendary))) {
   --text: #3e2731;
   --ui-text: #3e2731;
   --ui-cream: #3e2731;
@@ -1343,6 +1343,18 @@
 #ui .panel-frame.ui-panel .catalog-search-input { border-radius: var(--r-s); }
 /* Pictures and prices keep a dark plate on the paper, so the icons and the gem read as everywhere else. */
 #ui :is(.confirm-panel .confirm-what, .item-card .ic-head) :is(.confirm-icon, .slot) { background: #3a2220; }
+/* Separate dark pixel edges from brown leather without recolouring the item. */
+#ui .item-card .ic-head .slot-icon,
+#ui .inv3d-info-icon {
+  filter: drop-shadow(0 1px 0 #eac08b99) drop-shadow(0 -1px 0 #eac08b66);
+}
+/* The favourite button shows just a heart beside equipment. */
+#ui .inv3d.ui-panel .inv3d-info.equip .inv3d-act[aria-label] {
+  display: grid;
+  place-items: center;
+  font-size: var(--fs-lg);
+  color: var(--ui-cream);
+}
 #ui .confirm-panel .confirm-what .catalog-price {
   padding: 4px 10px;
   border-radius: var(--r-full);
