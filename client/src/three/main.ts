@@ -411,6 +411,7 @@ async function start(): Promise<void> {
   if (worldMode === 'one') api.roomBlocks = false; // W4: new blocks and block seeds go on the land, not in rooms (device pref, not the save)
   // THE ROOMS (game/rooms3d.ts): the room switch and its Worlds cards, paint mode, the Room panel, the lakeside.
   const { places, paint, roomPanel, lake, fishmonger } = setupRooms3d({
+    rig,
     inRun: () => mine.active || crypt.active,
     api, ui, panels, toast, popups, scene: stage.scene, view, me, first, build, blocks, roomDrops, tavern, hud, worldMode, rayAt, lightRoom,
     gold: () => gold,
@@ -863,7 +864,6 @@ async function start(): Promise<void> {
     api, stage, rig, view, me, panels, first, input, stats, mine, crypt, realm, places, build, blocks, particles, roomDrops, usables, cat, popups, emotes,
     controls: modes.controls,
     painting: () => paint.active,
-    viewFocus: () => lake.focus(),
     fishShot: () => lake.shot(),
     eye: () => (closeEye = forge?.eye(rig.camera) ?? tavern.eye(rig.camera)),
     eyeGround: () => (forge?.scene?.on ? forge.scene.ground() : tavern.eyeGround()),

@@ -68,9 +68,7 @@ export interface FrameLoop3dHooks {
   emotes: Emotes3d;
   /** Jobs that run every frame in every place, before the draw (the guides: game/progress3d.ts tick). */
   ticks: readonly ((now: number) => void)[];
-  /** FISHING 10 Dec: a point (world x, z) the standing view eases to (the lake: between the angler and the bobber), null = none. */
-  viewFocus?(): { x: number; z: number } | null;
-  /** F1: the close fishing view (line out, catch held up), null = none (or switched off: viewFocus only). */
+  /** Fishing pans separately from walking, so ending a cast never triggers a walking stop. */
   fishShot?(): FishShot | null;
   /** A close look with its own lens (pouring, tavern/pourScene3d.ts), and from which side it looks; null = the room's camera. */
   eye?(): THREE.Camera | null;
@@ -193,8 +191,7 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
     homeAt.feet.z = me.c.root.position.z;
     homeAt.hold = build.busy || h.painting();
     h.input.buildView(dt);
-    // FISHING 10 Dec: standing with a line out, the view eases to frame the angler AND the bobber (no slack: it centres on the pair).
-    const focus = follow ? null : (h.viewFocus?.() ?? places.current.focus?.() ?? null);
+    const focus = follow ? null : (places.current.focus?.() ?? null);
     rig.setShot(follow ? null : (h.fishShot?.() ?? null));
     rig.update(dt, follow ? avatarAt : focus, focus ? 0 : FOLLOW_DEADZONE * Math.min(1, innerWidth / innerHeight), homeAt);
     runTicks(now); // after the camera step; a guide peek nudge lands before the marks below project

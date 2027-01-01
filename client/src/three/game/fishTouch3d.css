@@ -147,3 +147,14 @@
   #ui .fish-bar.fish-reel, #ui .fish-rows, #ui .fish-go .reel-lit { transition: opacity 120ms; }
   #ui .fish-lane-waves { animation: none; }
 }
+
+#ui .fish-float-marker {
+  position: absolute;
+  top: -16px;
+  left: -16px;
+  width: 32px;
+  height: 32px;
+  background: url('../../assets/sprites/icons/cork_float.png') center / contain no-repeat;
+  filter: drop-shadow(0 1px 2px #241b2f);
+  pointer-events: none;
+}
