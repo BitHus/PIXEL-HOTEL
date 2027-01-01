@@ -1,3 +1,5 @@
+- Op je eigen land en in blokwerelden wordt gras onder een nieuw blok aarde. Naast gras groeit het in de open lucht langzaam terug, ook als je weg bent.
+- PC (mouse and keyboard): pointing at a thing or a door shows a hand and one word; the big action buttons are a small key label (E, G); V opens the map; the map no longer runs under the hotbar; no grey wall beside you while pouring.
 - Item cards are brown for every thing now, not light paper for common ones: easier on the eyes.
 - The bag now sorts itself by kind from the start; tapping Sort still changes it and that choice is remembered.
 - 1 Jan (local). Cellar: come down the stair and one line says which cask is ready and takes you there; beside a cask you see its drink and how long still; a tap on a young cask asks first, so no ageing is lost by accident; beside the stair a tap walks, only the steps and the lit arrows go up.
