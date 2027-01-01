@@ -164,7 +164,7 @@ export function cookGardenAction(seeds: number, plants: readonly { seed: string;
 export function cookGardenHint(phase: CookPhase | null, action: CookGarden, atDoor: boolean, onLand: boolean, clock: string | null = null) {
   if (phase !== 'start' || !action) return null;
   if (!onLand) return atDoor ? { line: 'Walk through the garden door for turnips' } : null;
-  if (action === 'harvest') return { line: 'Press Punch on your ripe turnip' };
+  if (action === 'harvest') return { line: 'Press Harvest on your ripe turnip' };
   if (action === 'growing') return { line: clock ? cropGrowingLine(clock) : 'Wait for your turnips to grow' };
   return { line: 'Tap dirt or grass to plant turnip seeds' };
 }

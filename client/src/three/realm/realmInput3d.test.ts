@@ -4,7 +4,8 @@ import { createWildFinds3d, type WildFindsHooks } from './wildFinds3d.ts';
 import { baseCell, breakable, getCell, kindIndex, newGrid, PRECIOUS_HOLD_MS, R_AIR, R_WATER, REALM_MAX, realmPlaceProblem, setCell, type Plant, type RealmCell } from '@pixel-hotel/shared';
 import { AIM_LIFT_PX, AIM_MS, aimPoint, createRealmInput3d, PICK_REST_S, pressTreeOrNear, REPEAT_MS, type RealmInputHooks } from './realmInput3d.ts';
 
-vi.mock('../blocks/ghost3d.ts', () => ({ Ghost3d: class {}, GhostTag: class {} }));
+const showTag = vi.hoisted(() => vi.fn());
+vi.mock('../blocks/ghost3d.ts', () => ({ Ghost3d: class { hide() {} }, GhostTag: class { hide() {} show = showTag; } }));
 afterEach(() => { vi.unstubAllGlobals(); });
 
 it('reserves the 22 px lantern and mushroom zones for misses, even for a tree against the sky', () => {
@@ -48,7 +49,7 @@ it('only a visible mushroom in front of the block takes the tap within 22 px', a
   expect(realmWalk).toHaveBeenCalledOnce();
 });
 
-function controls(planted: { kind: 'planted' } | null = null, pond?: { fishing: boolean; tap?: unknown }, rod = false, sweep = false) {
+function controls(planted: { kind: 'planted' } | null = null, pond?: { fishing: boolean; tap?: unknown }, rod = false, sweep = false, target?: ReturnType<typeof vi.fn>) {
   const label = vi.fn(), toast = vi.fn();
   vi.stubGlobal('addEventListener', vi.fn());
   vi.stubGlobal('innerWidth', 360);
@@ -63,13 +64,13 @@ function controls(planted: { kind: 'planted' } | null = null, pond?: { fishing: 
     body: { x: 4.5, y: 4, z: 4.5 }, facing: { x: 1, z: 0 },
     feet: { x: 4, y: 4, z: 4 }, standFree() {}, setAir() {}, stop() {},
   };
-  const look = { camera, toCamera: () => new Vector3(0, 1, 0), pan: vi.fn(), panEnd: vi.fn() };
+  const look = { camera, toScreen: () => ({ x: 180, y: 200 }), toCamera: () => new Vector3(0, 1, 0), pan: vi.fn(), panEnd: vi.fn() };
   const actions: string[] = [];
   const plants: Record<string, Plant> = {};
   let time = 0;
   const input = createRealmInput3d({
     canvas: new EventTarget(), grid: () => grid, walker: () => walker,
-    realm: () => ({ plants }), fx: () => null, clock: () => time, bonus: () => 0,
+    realm: () => ({ plants }), fx: () => target ? { target } : null, clock: () => time, bonus: () => 0,
     moveMode: () => 'both', harvest: { now: () => 5, pick: async () => { actions.push('pick'); } },
     stick: () => ({ x: 0, y: 0, m: 0 }), camera: look,
     busy: () => false, hopPaused: () => false, moved() {}, stopped() {}, label, toast, rod: () => rod, walkArrive: vi.fn(), ...(pond ? { pond } : {}),
@@ -239,14 +240,16 @@ function wide(canvas = new EventTarget(), { builds = false, tilt = false } = {})
     body: { x: 4.5, y: 4, z: 4.5 }, facing: { x: 1, z: 0 },
     feet: { x: 4, y: 4, z: 4 }, walking: false, standFree() {}, setAir() {}, stop() {},
   };
+  const toast = vi.fn(), busy = vi.fn(() => false);
+  const plants: Record<string, Plant> = {};
   const acts: [string, RealmCell][] = [];
   const reach: [string, RealmCell][] = [];
   let time = 0;
   const input = createRealmInput3d({
-    canvas, grid: () => grid, walker: () => walker,
-    realm: () => ({ plants: {} }), fx: () => null, clock: () => time, bonus: () => 0,
+    canvas, toast, grid: () => grid, walker: () => walker,
+    realm: () => ({ plants }), fx: () => null, clock: () => time, bonus: () => 0,
     moveMode: () => 'both', stick: () => ({ x: 0, y: 0, m: 0 }), camera: { camera, toCamera: () => new Vector3(0, 1, 0) },
-    busy: () => false, hopPaused: () => false, moved() {}, stopped() {}, label() {},
+    busy, hopPaused: () => false, moved() {}, stopped() {}, label() {},
     act: async (kind: string, cell: RealmCell) => { acts.push([kind, cell]); if (builds && kind === 'place') setCell(grid, cell.x, cell.y, cell.z, kindIndex(grid, 'stone')); return null; },
     reachFor: async (kind: 'place' | 'plant', cell: RealmCell) => { reach.push([kind, cell]); walker.walking = true; return { kind: 'walk', path: [] }; },
   } as unknown as RealmInputHooks);
@@ -258,7 +261,7 @@ function wide(canvas = new EventTarget(), { builds = false, tilt = false } = {})
     const p = new Vector3(x, 4, 4.5).project(camera);
     return { x: (p.x + 1) * 180, y: (1 - p.y) * 320 };
   };
-  return { input, acts, reach, tick, walker, px, floorAt };
+  return { input, acts, reach, tick, walker, px, floorAt, toast, plants, busy };
 }
 
 it.each([['stone', 'place'], ['turnip_seed', 'plant']] as const)('LAND HOLD: a %s drag out of reach walks closer, then acts on arrival', async (tool, kind) => {
@@ -293,6 +296,77 @@ it.each([false, true])('AUDIT 27 DEC: a slow drag with a block lays a row on the
     input.move(floorAt(x));
   }
   expect(acts.map((a) => [a[1].x, a[1].y])).toEqual([[5, 4], [6, 4], [7, 4]]);
+});
+
+it('finishes a fast seed row after release, once per free top, even across a busy frame', () => {
+  const { input, acts, tick, floorAt, busy } = wide();
+  input.select('turnip_seed');
+  input.press(floorAt(5.5));
+  busy.mockReturnValue(true);
+  for (const x of [6.5, 7.5, 6.5]) input.move(floorAt(x));
+  input.release(floorAt(6.5), false);
+  tick(150);
+  expect(acts).toHaveLength(1);
+  busy.mockReturnValue(false);
+  tick(10);
+  expect(acts).toHaveLength(2);
+  tick(150);
+  tick(150);
+  expect(acts.map(([kind, c]) => [kind, c.x])).toEqual([['plant', 5], ['plant', 6], ['plant', 7]]);
+});
+
+it('skips newly occupied tops and drops the remaining row on a seed change', () => {
+  const { input, acts, tick, floorAt, plants } = wide();
+  input.select('turnip_seed');
+  input.press(floorAt(5.5));
+  input.move(floorAt(6.5));
+  plants['6,3,4'] = { seed: 'dirt_seed', plantedAt: 1, readyAt: 9 };
+  input.move(floorAt(7.5));
+  tick(150);
+  expect(acts.map(([, c]) => c.x)).toEqual([5, 7]);
+  input.move(floorAt(3.5));
+  input.select('dirt_seed');
+  tick(150);
+  expect(acts).toHaveLength(2);
+});
+
+it('explains precious placement once and never extends a drag or walks to place another', () => {
+  const { input, acts, tick, floorAt, toast, reach } = wide();
+  input.select('hearthstar');
+  input.press(floorAt(5.5));
+  for (const x of [6.5, 7.5, 14.5]) { tick(150); input.move(floorAt(x)); }
+  input.release(floorAt(14.5), false);
+  input.press(floorAt(5.5));
+  input.move(floorAt(6.5));
+  input.release(floorAt(6.5), false);
+  expect(toast).toHaveBeenCalledOnce();
+  expect(toast).toHaveBeenCalledWith(expect.stringMatching(/one at a time.*tap/i));
+  expect(acts).toHaveLength(0);
+  input.press(floorAt(5.5));
+  input.release(floorAt(5.5), true);
+  expect(acts).toHaveLength(1);
+  expect(reach).toHaveLength(0);
+});
+
+it.each([null, 'turnip_seed'])('shows Harvest with %s in hand on a ripe target', tool => {
+  const { input, plants, tick, label } = controls(null, undefined, false, false, vi.fn());
+  input.select(tool);
+  plants['5,3,4'] = { seed: 'turnip_seed', plantedAt: 1, readyAt: 4 };
+  tick(10);
+  expect(label.mock.lastCall?.[0]).toBe('Harvest');
+});
+
+it('replaces the valid target with a warning for incompatible or already mixed plants', () => {
+  const target = vi.fn();
+  const { input, plants, tick } = controls(null, undefined, false, false, target);
+  plants['5,3,4'] = { seed: 'turnip_seed', plantedAt: 1, readyAt: 9 };
+  input.select('hearthstar_seed');
+  tick(10);
+  expect(target).toHaveBeenLastCalledWith(null);
+  expect(showTag).toHaveBeenLastCalledWith('These seeds cannot mix', 180, 200);
+  plants['5,3,4']!.with = 'dirt_seed';
+  tick(10);
+  expect(showTag).toHaveBeenLastCalledWith('Already mixed', 180, 200);
 });
 
 it('LAND HOLD: a released drag never acts on the far cell', () => {

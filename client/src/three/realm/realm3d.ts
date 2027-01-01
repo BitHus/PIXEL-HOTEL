@@ -236,7 +236,7 @@ export const REALM_REFUSALS: Partial<Record<string, string>> = {
   needs_soil: 'This seed needs dirt, grass or rich soil.',
   too_many_plants: 'Your land cannot hold more plants.',
   too_many_seed_trees: 'Your land cannot hold more seed trees.',
-  nothing_happens: 'Nothing happens. Both seeds are safe in your bag.',
+  nothing_happens: 'No mix. Your plant stays and you keep the second seed.',
   already_spliced: 'This plant already holds two seeds.',
   ripe: 'It is ripe: punch it to harvest.',
   protected: 'Keep this spot free - build around it',

@@ -31,6 +31,7 @@ import {
   isPreciousBlock,
   PRECIOUS_HOLD_MS,
   isRipe,
+  recipeFor,
   kindOf,
   realmBlockId,
   isSaplingId,
@@ -89,6 +90,7 @@ import { blockLook } from '../blocks/blockLooks.ts';
 import { Ghost3d, GhostTag, REFUSAL_TAGS } from '../blocks/ghost3d.ts';
 import type { Screen } from '../core/input.ts';
 import { TAP_MOVE_PX } from '../core/mouseFeel.ts';
+import { PRECIOUS_LINE_TOAST } from '../game/preciousAsk3d.ts';
 import type { Lake3d } from '../game/lakePlay3d.ts';
 import { groundDir, isMoveKey, keysDir, type MoveMode, type StickVec, tapWalkOn } from '../core/moveMode.ts';
 import { hex } from '../kit.ts';
@@ -231,6 +233,10 @@ export function createRealmInput3d(h: RealmInputHooks) {
   let tool: string | null = null;
   const match = new StairMatch();
   let hinted = false;
+  let preciousHinted = false;
+  // Only free tops already crossed in reach may finish after release.
+  const seedRow: RealmCell[] = [];
+  let lastSown = -Infinity;
   let roofFacing: number | undefined;
   let previewFacing: number | undefined;
   let held: Held | null = null;
@@ -785,6 +791,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
 
   /** A held press or the Action button repeats at the beat; the finger's target stays its world cell. */
   function repeat(): void {
+    drainSeedRow();
     const now = h.clock();
     if (actionHeld && now - lastAction >= REPEAT_MS / 1000 && !h.busy()) actOnTarget(true);
     if (held?.far) return reachStep(held, now);
@@ -817,8 +824,25 @@ export function createRealmInput3d(h: RealmInputHooks) {
     void h.act('punch', c, null, true);
   }
 
-  /** LAND HOLD: what a held place / plant finger wants at an out-of-reach `hit` (null = nothing to do there; the API decides for real). */
-  function farTarget(hd: Held, hit: Face, g: RealmGrid): FarTarget | null {
+  function drainSeedRow(): void {
+    if (!seedRow.length || h.busy() || h.clock() - lastSown < PLACE_MS / 1000) return;
+    const g = h.grid(), realm = h.realm(), b = body();
+    if (!g || !realm || !b || !tool || !isSeedId(tool) || isSaplingId(tool)) {
+      seedRow.length = 0;
+      return;
+    }
+    while (seedRow.length) {
+      const cell = seedRow.shift()!;
+      // A wide hoe, another crop or a step away can invalidate a queued top.
+      if (realmPlantProblem(realm, g, cell, tool, b, h.bonus(), h.otherCrops?.(), h.cropPlus?.()) !== null) continue;
+      lastSown = h.clock();
+      void h.act('plant', cell, null, true);
+      return;
+    }
+  }
+
+  /** LAND HOLD: what a held place / plant finger wants at `hit`, before checking reach (null = nothing to do there; the API decides for real). */
+  function dragTarget(hd: Held, hit: Face, g: RealmGrid): FarTarget | null {
     if (hd.kind === 'plant') {
       const realm = h.realm();
       const k = realmKey(hit);
@@ -864,7 +888,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
 
   /** TOUCH AIM: a finger that rests with a block shown starts to aim. */
   function aimBeat(): void {
-    if (held?.pending && !held.pending.aim && h.clock() - held.at >= AIM_MS / 1000) held.pending.aim = true;
+    if (touch && held?.pending && !held.pending.aim && h.clock() - held.at >= AIM_MS / 1000) held.pending.aim = true;
   }
 
   /** The aim box or the ghost is on screen: the guide's mark steps away (realm3d.ts). */
@@ -932,7 +956,14 @@ export function createRealmInput3d(h: RealmInputHooks) {
     }
     // A seed on a young plant splices into it (the API's realmPlant): no refusal tag for 'taken' there.
     const sapling = kind === 'seed' && isSaplingId(tool as string);
-    const splice = kind === 'seed' && !sapling && realm.plants[realmKey(target)] !== undefined;
+    const splice = kind === 'seed' && !sapling ? realm.plants[realmKey(target)] : undefined;
+    if (splice && (splice.with || !recipeFor(splice.seed, tool as SeedId))) {
+      fx.target(null);
+      const p = h.camera.toScreen(new THREE.Vector3(target.x + 0.5, target.y + 2, target.z + 0.5));
+      const reason = splice.with ? 'Already mixed' : splice.seed === tool ? 'Same seed. Tap to inspect' : 'These seeds cannot mix';
+      tag.show(reason, p.x, p.y);
+      return target;
+    }
     const problem = sapling ? realmSaplingProblem(realm, g, target, tool as string, now ?? 0, b, h.bonus())
       : splice ? null
       : kind === 'seed' ? realmPlantProblem(realm, g, target, tool as SeedId, b, h.bonus(), h.otherCrops?.(), h.cropPlus?.())
@@ -941,7 +972,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
       fx.target(problem === null || problem === 'reach' ? target : null);
       if (splice && now != null && !held && !actionHeld && !h.busy()) {
         const p = h.camera.toScreen(new THREE.Vector3(target.x + 0.5, target.y + 2, target.z + 0.5));
-        hints.mix(realm.plants[realmKey(target)]!, tool as SeedId, h.foundPairs?.() ?? [], now, p.x, p.y);
+        hints.mix(splice, tool as SeedId, h.foundPairs?.() ?? [], now, p.x, p.y);
       }
       if (!sapling && !splice && h.rowCells && (problem === null || problem === 'reach')) showSweep(h.rowCells(target, b));
     } else {
@@ -988,6 +1019,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     pick: (at: Screen) => pick(at),
     select(id: string | null): void {
       if (tool !== id) {
+        seedRow.length = 0;
         picking = null;
         bed = null;
         match.clear();
@@ -1005,6 +1037,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
       held = null;
     },
     reset(): void {
+      seedRow.length = 0;
       hints.hide();
       markNext([]);
       picking = null;
@@ -1027,10 +1060,12 @@ export function createRealmInput3d(h: RealmInputHooks) {
       on = false;
     },
     stopSteer(): void {
+      seedRow.length = 0;
       held = null;
     },
     /** A press: a block in reach acts at once and owns the press; else it may be a tap-walk on release. Always claimed. */
     press(at: Screen): boolean {
+      seedRow.length = 0;
       on = true;
       held = null;
       press = { at, acted: false };
@@ -1071,12 +1106,16 @@ export function createRealmInput3d(h: RealmInputHooks) {
         lastRepeat = h.clock();
         if (h.sweepHit) held.sweep = startSweep(held.cell, sweepLook(held.cell));
       }
-      if (does === 'place' && touch && toolKind(tool) === 'block') {
+      // Wait for release on mouse too when a drag must never open the precious confirmation.
+      if (does === 'place' && toolKind(tool) === 'block' && (touch || (tool && isPreciousBlock(tool)))) {
         held.pending = { aim: false, face: hit };
         return true;
       }
       if (does === 'place' && g) held.placed.add(realmKey(placeCellOf(placeFace(g, hit))));
-      if (does === 'plant') held.placed.add(realmKey(hit)); // FV5: the row starts on the pressed cell
+      if (does === 'plant') {
+        held.placed.add(realmKey(hit));
+        lastSown = held.at;
+      }
       run(does, hit, false);
       return true;
     },
@@ -1094,6 +1133,12 @@ export function createRealmInput3d(h: RealmInputHooks) {
       }
       if (!held || Math.hypot(at.x - held.anchor.x, at.y - held.anchor.y) < SLIDE_PX) return;
       const g = h.grid();
+      if (held.pending && tool && isPreciousBlock(tool)) {
+        if (!preciousHinted) h.toast(PRECIOUS_LINE_TOAST);
+        preciousHinted = true;
+        held = null;
+        return;
+      }
       if (held.pending) {
         // It slid before it aimed: the first block goes down where the finger started and the drag draws its line from there.
         delete held.pending;
@@ -1114,7 +1159,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
       if (hit && f && g && held.kind !== 'punch' && h.reachFor && !inRealmReach(f, hit, h.bonus())) {
         // LAND HOLD: a placing or planting finger that slides out of reach walks the avatar closer (like the punch sweep).
         held.anchor = at;
-        const t = farTarget(held, hit, g);
+        const t = dragTarget(held, hit, g);
         if (t && held.far?.key !== t.key) {
           held.far = t;
           goFar(held, t);
@@ -1133,16 +1178,11 @@ export function createRealmInput3d(h: RealmInputHooks) {
       // FV5 HOLD TO PLANT a row: a seed finger that slides plants one seed on every new free top it passes (never splices into a
       // plant it slides over, never a sapling: trees want room). The API decides for real; refusals stay quiet.
       if (held.kind === 'plant') {
-        if (h.clock() - held.at < PLACE_MS / 1000 || h.busy() || hit.n[1] !== 1 || !tool || !isSeedId(tool) || isSaplingId(tool)) return;
-        const realm = h.realm();
-        const k = realmKey(hit);
-        if (!realm || held.placed.has(k) || realm.plants[k] || realmPlantProblem(realm, g, hit, tool, body(), h.bonus(), h.otherCrops?.(), h.cropPlus?.()) !== null) return;
-        const placed = held.placed;
-        placed.add(k);
-        held.at = h.clock();
-        void h.act('plant', { x: hit.x, y: hit.y, z: hit.z }, null, true).then((r) => {
-          if (!r) placed.delete(k); // busy: the next slide over it tries again
-        });
+        const top = dragTarget(held, hit, g);
+        if (!top) return;
+        held.placed.add(top.key);
+        seedRow.push(top.cell);
+        drainSeedRow();
         return;
       }
       if (held.kind !== 'place' || h.clock() - held.at < PLACE_MS / 1000 || h.busy()) return;
@@ -1191,6 +1231,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
       actionHeld = down;
       if (down) {
         actionDownAt = h.clock();
+        seedRow.length = 0;
         actOnTarget(false);
       }
     },
@@ -1220,10 +1261,11 @@ export function createRealmInput3d(h: RealmInputHooks) {
       previewFacing = tool && isRoofBlock(tool) ? (t ? facingFor(t) : undefined) ?? match.facing ?? roofFacing ?? 0 : undefined;
       if (handTool(kind)) h.label(h.water?.label() ?? 'Scoop', true);
       else if (rodOut()) h.label('Fish', rodWater() !== null);
-      else if (picking) h.label(t ? 'Pick' : 'Done', t !== null);
+      else if (picking) h.label(t ? 'Harvest' : 'Done', t !== null);
       else {
         const seedPunch = !!t && seedPunchOn(t);
-        h.label(kind === 'fist' || seedPunch ? 'Punch' : kind === 'seed' ? 'Plant' : 'Place', t !== null, previewFacing, seedPunch);
+        const harvest = t && (kind === 'fist' || seedPunch) && ripePlantOn(t);
+        h.label(harvest ? 'Harvest' : kind === 'fist' || seedPunch ? 'Punch' : kind === 'seed' ? 'Plant' : 'Place', t !== null, previewFacing, seedPunch);
       }
       return t;
     },
