@@ -1,1 +1,1 @@
-- 1 Jan (local). Choose which game to continue when an older version saved later, even with all three recovery slots full.
+- 1 Jan (local). Saves: a game that an older page of PocketBarrel saved later on the same device is no longer cleaned up, and a damaged backup no longer takes the place of the copy of your own save.

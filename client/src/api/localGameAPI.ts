@@ -38,7 +38,7 @@ import { bankExpiredDrops, roomDropsHere, ROOM_DROPS_ENABLED, realmSeedFrom, ret
 import { memoryStorage, type SaveStorage } from './saveStorage.ts';
 import {
   ALL_FAILED_NOTICE, DROPPED_NOTICE, FROM_BACKUP_NOTICE, FROM_OLDER_NOTICE, NEWER_SAVE_NOTICE, NOT_BOUGHT_NOTICE, OTHER_TAB_NOTICE, SAVE_TAB_KEY, SAVE_TROUBLE_NOTICE,
-  chooseOffline, cleanupOldSaves, hasNewerSave, keepCopy, migratedNotice, newTabMark, olderSaves, writeBackup,
+  BACKUP_COPY_KEY, cleanupOldSaves, hasNewerSave, keepCopy, markLaterSaves, migratedNotice, newTabMark, olderSaves, writeBackup,
 } from './safeLoad.ts';
 import { CLOUD_LASTSYNC_KEY, forgetCloudSync, noteOpenedVersion } from './cloudSave.ts';
 import { type SaveResult, type TavernTask, type WalkState } from './apiShared.ts';
@@ -169,8 +169,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
 
   /**
    * Opens the saved game (or a new one). `notice` is a message for the player when the save was migrated, damaged or too old.
-   * A later offline save is offered first. Abort a switch if the saves changed or a safe copy failed.
-   * Normal order: the current save (or the newest older one), else the backup, else an older one, else a
+   * Never throws for a bad save. Order: the current save (or the newest older one), else the backup, else an older one, else a
    * new game; whatever could not be used is kept. The backup is not touched here: call confirmStarted() when the game runs.
    */
   static open(
@@ -186,68 +185,41 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     const backup = storage.get(SAVE_BACKUP_KEY);
     const newer = hasNewerSave(storage);
     const main = current ?? older.shift() ?? null;
-    const candidates: { text: string; from: 'main' | 'backup' | 'older' | 'offline' }[] = [];
-    const mainAt = saveSummary(main)?.savedAt;
-    if (!newer && mainAt != null && older.length) {
-      const until = now();
-      const later = older.map(text => ({ text, at: saveSummary(text)?.savedAt ?? 0 }))
-        .filter(o => o.at > mainAt && o.at <= until).sort((a, b) => b.at - a.at);
-      for (const { text } of later) candidates.push({ text, from: 'offline' });
-    }
+    const candidates: { text: string; from: 'main' | 'backup' | 'older' }[] = [];
     if (main !== null) candidates.push({ text: main, from: 'main' });
     if (backup !== null) candidates.push({ text: backup, from: 'backup' });
     for (const text of older) candidates.push({ text, from: 'older' });
     // The current key is the only save text that playing writes over: if it must be kept and cannot be copied, nothing is written.
     let locked = false;
     let failed = false;
-    const declined = new Set<string>();
     const keep = (text: string): void => {
-      if (!keepCopy(storage, text, declined.size === 0) && text === current) locked = true;
+      if (!keepCopy(storage, text, text === current ? undefined : BACKUP_COPY_KEY) && text === current) locked = true;
     };
     const finish = (api: LocalGameAPI, ...notices: (string | null)[]): { api: LocalGameAPI; notice: string | null } => {
       api.writeLocked = locked;
       api.tabMark = tabMark;
+      markLaterSaves(storage, api.openedSavedAt); // before save() stamps the current one anew
       // MINE CAVES slice 3: an OLD dig-mine visit in the save ends safely here, before any Resume screen (bag banked, nothing lost).
       const retired = api.retireOldDigRun();
       api.save();
       return { api, notice: [newer ? NEWER_SAVE_NOTICE : null, ...notices, retired ? DIG_RUN_RETIRED_NOTICE : null].filter((n) => n !== null).join(' ') || null };
     };
     for (const c of candidates) {
-      if (declined.has(c.text)) continue;
       let api: LocalGameAPI;
       let r: ReturnType<typeof readSave>;
       try {
         r = readSave(c.text);
         if (!r.ok) throw new Error(r.problem);
-        if (c.from === 'offline' && (r.dropped || !r.state.playerCreated)) continue;
         api = new LocalGameAPI(storage, now, r.state, rng);
       } catch (e) {
-        if (c.from === 'offline') continue; // still available as a last resort
         console.warn('A save could not be started', e);
         failed = true;
         // Older versioned keys stay where they are and a newer backup is never written over: only the others need a copy.
         if (c.text === current || (c.from === 'backup' && !newer)) keep(c.text);
         continue;
       }
-      if (c.from === 'offline') {
-        const useOffline = chooseOffline(main!, c.text);
-        if (storage.get(SAVE_TAB_KEY) !== tabMark || storage.get(saveKey()) !== current || storage.get(SAVE_BACKUP_KEY) !== backup ||
-            !olderSaves(storage).some(old => old.text === c.text)) {
-          throw new Error(OTHER_TAB_NOTICE);
-        }
-        if (!useOffline) {
-          declined.add(c.text);
-          continue;
-        }
-        if (current !== null && backup !== current && !keepCopy(storage, current, false)) {
-          const message = 'Could not safely copy your current game. Both saves are unchanged.';
-          globalThis.alert?.(message);
-          throw new Error(message);
-        }
-      }
       if (r.dropped > 0) keep(c.text);
-      // On a switch keep an existing backup, or offer the previous game for restore.
-      api.pendingBackup = c.from === 'offline' ? (backup === null ? current : null) : c.text;
+      api.pendingBackup = c.text;
       api.openedSavedAt = saveSummary(c.text)?.savedAt ?? null;
       // Not the save this device synced last (that one is damaged or gone, or an older version of the game played on in its own copy and synced
       // that): the cloud may hold the better game, so nothing goes up unasked. A save below the sync time alone can also be a slow clock.
@@ -258,7 +230,6 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
       const fallback = !failed ? null : c.from === 'older' ? FROM_OLDER_NOTICE : FROM_BACKUP_NOTICE;
       return finish(api, fallback, r.dropped > 0 ? DROPPED_NOTICE : null, r.migrated ? migratedNotice(r) : null);
     }
-    if (declined.size) throw new Error('The current game could not start. No other game was selected.');
     forgetCloudSync(storage);
     const fresh = new LocalGameAPI(storage, now, createNewPlayer(undefined, now()), rng);
     return finish(fresh, failed && !newer ? ALL_FAILED_NOTICE : null);
@@ -282,7 +253,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     const text = this.pendingBackup;
     if (text === null || !this.save()) return;
     this.pendingBackup = null;
-    if (writeBackup(this.storage, text)) cleanupOldSaves(this.storage);
+    if (writeBackup(this.storage, text)) cleanupOldSaves(this.storage, this.openedSavedAt ?? -1);
     else if (!hasNewerSave(this.storage)) this.reportSaveTrouble();
   }
 
