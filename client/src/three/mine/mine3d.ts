@@ -408,7 +408,6 @@ export function setupMine3d(h: Mine3dHooks) {
     const hitMs = me.c.strike(PICKAXE_COOLDOWN_MS, { tool: 'pickaxe', reduced: prefersReducedMotion() });
     faceCell(cell);
     haptic('hit');
-    plan.hidden = true;
     label.show(String(cell), why, 0, 1, performance.now() + 900); // words: longer than a hit bar
     labelCell = cell;
     void waitImpact(hitMs).then(() => {
