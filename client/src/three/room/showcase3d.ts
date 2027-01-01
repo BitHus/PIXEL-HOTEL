@@ -257,7 +257,8 @@ export function setupShowcase3d(h: { scene: THREE.Scene; view: RoomView3d; api: 
           if (id) await fishSoon(id); // it comes in as itself, or as the stand-in when that takes long
           if (run !== gen) return;
           const late = id !== undefined && fishLate(id);
-          const k = `${key}|${v?.plaque?.line ?? ''}|${late}`;
+          // The species too: two records can read the same, and another room's piece can have this uid.
+          const k = `${key}|${id ?? ''}|${v?.plaque?.line ?? ''}|${late}`;
           if (pieces.get(item.uid)?.key === k) return;
           drop(item.uid);
           const g = plaqueThings(v?.plaque ?? null, kind === 'trophy' && getFurnitureType(item.typeId).w > 48 ? TROPHY_BIG_K : 1);

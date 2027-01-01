@@ -9,6 +9,7 @@ import { lookOf } from '../look3d.ts';
 import { OUTFITS } from '../rugged/wardrobe.ts';
 import { dollShade } from './dollShadow.ts';
 import { blockyFigureOf, TOWN_DETAIL_TRIS } from './figure.ts';
+import { mergeDollShadows } from '../../square/dollShadows3d.ts';
 
 const bodyOf = (c: Character): THREE.SkinnedMesh => c.root.children.find((o) => o instanceof THREE.SkinnedMesh) as THREE.SkinnedMesh;
 const shadeOf = (c: Character): THREE.SkinnedMesh => bodyOf(c).userData.shade as THREE.SkinnedMesh;
@@ -31,6 +32,30 @@ describe('the light shadow of a doll', () => {
     disc.visible = false;
     c.update(0, 2);
     expect(disc.visible).toBe(false);
+    c.dispose();
+  });
+
+  it('a shared townsfolk disc is not drawn over a sun shadow, and comes back without the sun', () => {
+    const c = new Character(start, { x: 0, y: 0 }, 100);
+    const sun = new THREE.DirectionalLight();
+    sun.castShadow = true;
+    const scene = new THREE.Scene().add(c.root, sun);
+    const merged = mergeDollShadows(scene, [c.root]);
+    const own = c.root.getObjectByName('contactShadow')!;
+    const size = (): number => {
+      const m = new THREE.Matrix4();
+      merged.mesh!.getMatrixAt(0, m);
+      return m.determinant();
+    };
+    c.update(0, 0);
+    merged.sync();
+    expect(size()).toBe(0);
+    sun.castShadow = false;
+    c.update(0, 1);
+    merged.sync();
+    expect(size()).toBeGreaterThan(0);
+    expect(own.visible).toBe(false); // never drawn twice
+    merged.dispose();
     c.dispose();
   });
 

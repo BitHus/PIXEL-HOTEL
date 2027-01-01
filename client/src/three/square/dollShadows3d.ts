@@ -27,7 +27,10 @@ export function mergeDollShadows(parent: THREE.Object3D, roots: readonly THREE.O
   mesh.frustumCulled = false;
   mesh.castShadow = false;
   mesh.receiveShadow = false;
-  for (const s of shadows) s.visible = false;
+  for (const s of shadows) {
+    s.visible = false;
+    s.userData.merged = true;
+  }
   parent.add(mesh);
   const inv = new THREE.Matrix4();
   const m = new THREE.Matrix4();
@@ -36,8 +39,8 @@ export function mergeDollShadows(parent: THREE.Object3D, roots: readonly THREE.O
     parent.updateWorldMatrix(true, false);
     inv.copy(parent.matrixWorld).invert();
     shadows.forEach((s, i) => {
-      // SQ9: a doll that is out of the hour (its root hidden) leaves no shadow.
-      if (s.parent && !s.parent.visible) {
+      // SQ9: a doll that is out of the hour (its root hidden) leaves no shadow; nor does one the sun already draws (character.ts).
+      if ((s.parent && !s.parent.visible) || s.userData.sunCast) {
         mesh.setMatrixAt(i, ZERO);
         return;
       }

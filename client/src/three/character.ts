@@ -714,8 +714,13 @@ export class Character {
     this.faceUpdate(t);
     this.place();
     if (this.aura && this.heldObj) this.aura.update(t, this.heldObj, full, this.gest?.startsWith('slash') ?? false, prefersReducedMotion());
-    // Non-casting townsfolk may share one instanced shadow mesh. Leave their disc visibility to it.
-    if (this.mesh.castShadow || this.mesh.userData.shade?.castShadow) this.shadow.visible = !sunCasts(this.root);
+    // A doll that casts a sun shadow gets no disc on top of it. A townsfolk's disc may be drawn by one shared mesh
+    // (square/dollShadows3d.ts): that one hides its own, so only tell it.
+    if (this.mesh.castShadow || this.mesh.userData.shade?.castShadow) {
+      const sun = sunCasts(this.root);
+      this.shadow.userData.sunCast = sun;
+      if (!this.shadow.userData.merged) this.shadow.visible = !sun;
+    }
     // Seated or lying: the body is higher over the floor, so the disc shrinks a little; lying stretches it.
     placeShadow(this.shadow, this.root.position.y, this.state === 'idle' ? 0 : Math.min(0.5, this.seatY) * 0.6, this.state === 'lie' ? 1.35 : 1);
     if ((moving || walking) && this.path.length === 0) {
