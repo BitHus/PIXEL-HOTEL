@@ -9,10 +9,17 @@ import { firstSurprisePending, surpriseSeenKey } from '../surpriseGrant.ts';
 import { finishRun } from './bank.ts';
 import { allCachesOpen, openCache, startCacheFloor } from './caches.ts';
 import type { DungeonRun } from './run.ts';
-import { grantRunChest, runChestLine, runEndOf } from './runChest.ts';
+import { bagRunChest, runChestLine, runEndOf } from './runChest.ts';
+import { openFinds } from '../closedFinds.ts';
 import { step } from './step.ts';
 import { testRun } from './testRun.ts';
 
+/** The chest of a run, found and opened out of the bag. */
+const found = (s: GameState, r: DungeonRun, rng: () => number, at: number) => {
+  const g = bagRunChest(s, r, rng, at);
+  const o = openFinds(g.state, [g.find!.id], at);
+  return { find: g.find!, bagged: g.state, state: o.state, opened: o.opened[0]! };
+};
 const noRng = (): number => {
   throw new Error('no rng');
 };
@@ -39,18 +46,18 @@ describe('run chest: how a run ended', () => {
       const quit = step({ ...testRun({}), ...p }, [{ t: 'abandon' }], 0, seededRng(1));
       expect(quit.status).toBe('dead');
       expect(runEndOf(quit)).toBeNull();
-      for (const s of [veteran(), newcomer()]) expect(grantRunChest(s, quit, noRng, 1)).toEqual({ state: s, opened: null });
+      for (const s of [veteran(), newcomer()]) expect(bagRunChest(s, quit, noRng, 1)).toEqual({ state: s, find: null });
     }
-    expect(firstSurprisePending(newcomer().player.seen, 'crypt')).toBe(true);
+    expect(firstSurprisePending(newcomer().player, 'crypt')).toBe(true);
   });
 
   it('a death on floor 1 still gives bronze, also untouched by any count; an Abandon deeper counts as a fall there', () => {
     const fell = run({ status: 'dead', floor: 1, lastHitBy: null, xpGained: 0 });
-    for (let seed = 1; seed <= 30; seed++) expect(grantRunChest(veteran(), fell, seededRng(seed), 9).opened!.tier).toBe('bronze');
+    for (let seed = 1; seed <= 30; seed++) expect(bagRunChest(veteran(), fell, seededRng(seed), 9).find!.tier).toBe('bronze');
     for (const floor of [2, 3]) {
       const quit = step({ ...testRun({}), floor }, [{ t: 'abandon' }], 0, seededRng(1));
       expect(runEndOf(quit)).toEqual({ how: 'fell', floor });
-      expect(grantRunChest(newcomer(), quit, noRng, 9).opened).toMatchObject({ tier: 'bronze', first: true });
+      expect(bagRunChest(newcomer(), quit, noRng, 9).find).toMatchObject({ tier: 'bronze', first: true });
     }
   });
 });
@@ -62,30 +69,32 @@ describe('run chest: paid at home', () => {
     const s = veteran();
     for (const p of ends) {
       for (let seed = 1; seed <= 60; seed++) {
-        const g = grantRunChest(s, run(p), seededRng(seed), 9);
-        expect(g.opened!.loot.length).toBeGreaterThan(0);
-        expect(runChestOdds(g.opened!.end!)[SURPRISE_TIERS.indexOf(g.opened!.tier)]).toBeGreaterThan(0);
+        const g = found(s, run(p), seededRng(seed), 9);
+        expect(g.opened.loot.length).toBeGreaterThan(0);
+        expect(runChestOdds(g.find.end!)[SURPRISE_TIERS.indexOf(g.opened.tier)]).toBeGreaterThan(0);
         expect(g.state.player.wallet).toEqual(s.player.wallet);
-        expect(g.state.ledger.at(-1)).toMatchObject({ reason: 'pickup', note: `surprise run_chest ${g.opened!.tier}` });
+        expect(g.state.ledger.at(-1)).toMatchObject({ reason: 'pickup', note: `surprise run_chest ${g.opened.tier}` });
       }
     }
   });
 
   it('the first ever is bronze with fixed contents, also after the king; then it rolls', () => {
     const s = newcomer();
-    const g = grantRunChest(s, run({ floor: 3, bossDefeated: true, caches }), noRng, 9);
+    const g = found(s, run({ floor: 3, bossDefeated: true, caches }), noRng, 9);
     expect(g.opened).toMatchObject({ tier: 'bronze', first: true });
-    expect(g.opened!.extraFloorRoll).toBeUndefined();
+    expect(g.find.extra).toBeUndefined();
+    expect(g.bagged.player.wardrobe).toEqual(s.player.wardrobe);
+    expect(firstSurprisePending(g.bagged.player, 'crypt')).toBe(false); // reserved while it is still closed
     expect(g.state.player.wardrobe.tallow_lantern).toBe(1);
-    expect(firstSurprisePending(g.state.player.seen, 'crypt')).toBe(false);
-    expect(grantRunChest(g.state, run({ floor: 3, bossDefeated: true }), seededRng(1), 10).opened!.tier).not.toBe('bronze');
+    expect(firstSurprisePending(g.state.player, 'crypt')).toBe(false);
+    expect(bagRunChest(g.bagged, run({ floor: 3, bossDefeated: true }), seededRng(1), 10).find!.tier).not.toBe('bronze');
   });
 
   it('a fall takes the bag, never the chest', () => {
     const dead = run({ status: 'dead', floor: 1 });
     const home = finishRun(veteran(), dead, 5)!;
-    const g = grantRunChest(home, dead, seededRng(3), 5);
-    const floor = g.opened!.loot.filter((l) => l.kind === 'floor');
+    const g = found(home, dead, seededRng(3), 5);
+    const floor = g.opened.loot.filter((l) => l.kind === 'floor');
     for (const l of floor) expect(g.state.player.materials[l.item as 'bone']! - (home.player.materials[l.item as 'bone'] ?? 0)).toBe(l.qty);
   });
 
@@ -93,8 +102,8 @@ describe('run chest: paid at home', () => {
     const count = (c: DungeonRun['caches']): number => {
       let n = 0;
       for (let seed = 1; seed <= 200; seed++) {
-        const g = grantRunChest(veteran(), run({ status: 'dead', floor: 1, ...(c ? { caches: c } : {}) }), seededRng(seed), 9);
-        n += g.opened!.loot.filter((l) => l.kind === 'floor').reduce((a, l) => a + l.qty, 0);
+        const g = found(veteran(), run({ status: 'dead', floor: 1, ...(c ? { caches: c } : {}) }), seededRng(seed), 9);
+        n += g.opened.loot.filter((l) => l.kind === 'floor').reduce((a, l) => a + l.qty, 0);
       }
       return n;
     };

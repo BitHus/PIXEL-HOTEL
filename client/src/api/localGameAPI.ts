@@ -519,6 +519,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async buyRecipe(id: string): Promise<boolean> { return recipesApi.buyRecipe(this, id); }
   async seeRecipeNews(): Promise<void> { recipesApi.seeRecipeNews(this); }
   async getTavernCalendar(): ReturnType<GameAPI['getTavernCalendar']> { return tavernApi.getTavernCalendar(this); }
+  async openFinds(ids: number[]): Promise<GrantedSurprise[]> { return eventsApi.openFinds(this, ids); }
   async openMidwinterChest(): Promise<GrantedSurprise | null> { return eventsApi.openMidwinterChest(this); }
 
   async openTavernGift(id: number): Promise<GrantedSurprise | null> { return tavernApi.openTavernGift(this, id); }

@@ -2,7 +2,7 @@
 // search filter. No DOM. Only stacks with stock are shown, even when pinned to the hotbar.
 // Order: the hotbar first (its key shows on the cell), then the bag's Furniture tab, then its Materials tab, each in slot order (so Sort
 // and Stack still decide it), then the wardrobe and tools. Sections keep the chosen order within each group.
-import { baitFamilyOf, baitOk, countInInventory, getClothing, getFurnitureType, getGear, getMaterialType, getShopBait, SEED_FAMILY_LABEL, seedFamily, isMaterialId, rankOf, type Inventory, type MaterialId, type Rank } from '@pixel-hotel/shared';
+import { findStacks, type ClosedFind, baitFamilyOf, baitOk, countInInventory, getClothing, getFurnitureType, getGear, getMaterialType, getShopBait, SEED_FAMILY_LABEL, seedFamily, isMaterialId, rankOf, SURPRISE_TIER_RANK, type Inventory, type MaterialId, type Rank } from '@pixel-hotel/shared';
 import { BUILD_STYLES } from '../../ui/buildStyles.ts';
 import { WARDROBE_SLOT_LABEL } from '../charMaker/wardrobeModel3d.ts';
 
@@ -22,7 +22,7 @@ export const INV_TAB_LABEL: Readonly<Record<InvTab, string>> = {
 
 export interface InvEntry {
   id: string;
-  kind: 'furniture' | 'material' | 'clothes' | 'tool' | 'potion';
+  kind: 'furniture' | 'material' | 'clothes' | 'tool' | 'potion' | 'find';
   icon?: string;
   description?: string;
   tab: Exclude<InvTab, 'all' | 'bait'>;
@@ -58,8 +58,10 @@ export function inventoryEntries(
   wardrobe: Readonly<Record<string, number>> = {},
   tools: readonly { id: string; name: string; icon: string; title: string }[] = [],
   potions: number = 0,
+  finds: readonly ClosedFind[] = [],
 ): InvEntry[] {
   const out: InvEntry[] = [];
+  for (const s of findStacks(finds)) out.push({ id: s.key, kind: 'find', tab: 'other', name: s.name, rank: SURPRISE_TIER_RANK[s.tier], count: s.ids.length, hotbar: null, bagSlot: null });
   const seen = new Set<string>();
   const add = (id: string, hotbar: number | null, bagSlot: InvEntry['bagSlot']): void => {
     if (seen.has(id)) return;
@@ -145,6 +147,7 @@ export function tabCounts(entries: readonly InvEntry[]): Record<InvTab, number> 
 
 /** Weapons enter the drawer as tools. Only crop and block seeds follow their harvest. */
 export function bagPriority(tab: InvEntry['tab'], id: string): number {
+  if (id.startsWith('find:')) return -1; // SAVE 95: a closed pouch or chest lies on top
   if (tab === 'tools') return 0;
   if (tab === 'food') return 1;
   if (tab === 'blocks') return 3;
@@ -195,6 +198,7 @@ function sectionLabel(e: InvEntry): string {
 }
 
 function materialSection(e: InvEntry): string {
+  if (e.kind === 'find') return 'Pouches & chests';
   if (e.kind === 'potion') return 'Potions';
   if (!isMaterialId(e.id)) return INV_TAB_LABEL[e.tab];
   switch (getMaterialType(e.id).group) {

@@ -43,12 +43,17 @@ describe('mine pouches (surprise ladder V3)', () => {
     await api.dungeonResume();
     const u = (await api.dungeonAdvance(200))!;
     const later = (await api.dungeonAdvance(400))!;
-    const got = [...(u.surprises ?? []), ...(later.surprises ?? [])];
+    const got = [...(u.finds ?? []), ...(later.finds ?? [])];
     expect(got).toHaveLength(1);
-    expect(got[0]).toMatchObject({ source: 'mine_pouch', tier: 'silver', depth: 1, first: false });
-    expect((await api.dungeonAdvance(200))!.surprises).toBeUndefined();
+    expect(got[0]).toMatchObject({ source: 'mine_pouch', tier: 'silver', depth: 1 });
+    expect((await api.dungeonAdvance(200))!.finds).toBeUndefined();
+    expect((await api.getPlayer()).closedFinds).toMatchObject([{ id: got[0]!.id, tier: 'silver' }]);
+    const before = (await api.getPlayer()).materials;
+    expect(before).toEqual(mineWith(0).player.materials); // closed: nothing paid yet
+    const [o] = await api.openFinds([got[0]!.id, got[0]!.id]);
+    expect(await api.openFinds([got[0]!.id])).toEqual([]); // once only
     const mats = (await api.getPlayer()).materials;
-    for (const l of got[0]!.loot.filter((x) => x.kind === 'floor')) expect(mats[l.item as keyof typeof mats]).toBeGreaterThanOrEqual(l.qty);
+    for (const l of o!.loot.filter((x) => x.kind === 'floor')) expect(mats[l.item as keyof typeof mats]).toBeGreaterThanOrEqual(l.qty);
     expect((await api.getPlayer()).wallet.gems).toBe(100);
     const again = LocalGameAPI.open(storage, clock, seededRng(9)).api;
     expect((await again.getRun())!.run.pouches!.ground).toHaveLength(0);
@@ -60,7 +65,7 @@ describe('mine pouches (surprise ladder V3)', () => {
     await api.dungeonResume();
     const u = (await api.dungeonInput({ t: 'leave' }))!;
     expect(u.result?.status).toBe('left');
-    expect(u.surprises?.[0]).toMatchObject({ tier: 'silver', left: true });
+    expect(u.finds?.[0]).toMatchObject({ tier: 'silver', left: true });
   });
 });
 
@@ -92,10 +97,13 @@ describe('run chest (surprise ladder V4)', () => {
     await api.dungeonResume();
     const u = (await api.dungeonInput({ t: 'choose_exit', choice: 'leave' }))!;
     expect(u.result?.status).toBe('left');
-    expect(u.surprises).toHaveLength(1);
-    expect(u.surprises![0]).toMatchObject({ source: 'run_chest', tier: 'bronze', first: true, end: { how: 'left', floor: 1 } });
+    expect(u.finds).toHaveLength(1);
+    expect(u.finds![0]).toMatchObject({ source: 'run_chest', tier: 'bronze', first: true, end: { how: 'left', floor: 1 } });
     expect(await api.dungeonAdvance(200)).toBeNull();
-    const again = await LocalGameAPI.open(storage, clock, seededRng(9)).api.getPlayer();
+    const later = LocalGameAPI.open(storage, clock, seededRng(9)).api; // closed over a reload
+    expect(await later.openFinds([u.finds![0]!.id])).toHaveLength(1);
+    const again = await later.getPlayer();
+    expect(again.closedFinds).toEqual([]);
     expect(again.wardrobe.tallow_lantern).toBe(1);
     expect(again.materials.bone).toBe(2);
   });
@@ -105,7 +113,7 @@ describe('run chest (surprise ladder V4)', () => {
     await api.dungeonResume();
     const u = (await api.dungeonInput({ t: 'abandon' }))!;
     expect(u.result?.status).toBe('dead');
-    expect(u.surprises).toBeUndefined();
+    expect(u.finds).toBeUndefined();
   });
 });
 
@@ -119,7 +127,7 @@ describe('a run whose loot cannot be booked (review 618)', () => {
     const u = (await api.dungeonInput({ t: 'choose_exit', choice: 'leave' }))!;
     expect(u.result).toBeNull();
     expect(u.gains).toEqual([]);
-    expect(u.surprises).toBeUndefined();
+    expect(u.finds).toBeUndefined();
     expect(u.run.status).toBe('exit_choice');
     expect(api.state).toEqual(before);
     api.state = { ...before, run: { ...before.run, bag: { ...bag, gold: 5 } } };
@@ -310,7 +318,8 @@ describe('a run in the game', () => {
     expect(u.gains).toEqual([]); // the finds were shown when they were found
     const check = async (a: LocalGameAPI) => {
       const inv = await a.getInventory();
-      expect(inv.materials.bone).toBe(7 + 2); // + the first run chest's 2 bones (surprise ladder V4)
+      expect(inv.materials.bone).toBe(7); // the run chest lies closed in the bag
+      expect((await a.getPlayer()).closedFinds).toMatchObject([{ source: 'run_chest', first: true }]);
       expect(inv.furniture.filter((i) => i.typeId === 'skull_lamp')).toHaveLength(1);
       expect((await a.getPlayer()).wallet.gems).toBe(83);
       expect(await a.getRun()).toBeNull();
@@ -331,10 +340,13 @@ describe('a run in the game', () => {
     const { api } = open({ ...s, run: { ...run, player: { ...run.player, hp: 1, xp: 6 } } });
     await api.dungeonResume();
     const u = (await api.dungeonAdvance(2000))!;
-    expect(u.result).toMatchObject({ status: 'dead', lastHitBy: 'skeleton', xpGained: 6 + 2 * 2 });
+    expect(u.result).toMatchObject({ status: 'dead', lastHitBy: 'skeleton', xpGained: 6 });
+    expect((await api.getInventory()).materials).toEqual(s.player.materials); // the chest is still closed
+    expect((await api.getPlayer()).xp).toBe(6);
+    const opened = await api.openFinds(u.finds!.map((x) => x.id));
     const inv = await api.getInventory();
     // Only the run chest comes home (surprise ladder V4: always one, also after a fall): the first holds 2 bones and 1 cloth.
-    expect(u.surprises!.flatMap((x) => x.loot.filter((l) => l.kind === 'floor'))).toEqual([{ item: 'bone', qty: 2, kind: 'floor' }, { item: 'cloth', qty: 1, kind: 'floor' }]);
+    expect(opened.flatMap((x) => x.loot.filter((l) => l.kind === 'floor'))).toEqual([{ item: 'bone', qty: 2, kind: 'floor' }, { item: 'cloth', qty: 1, kind: 'floor' }]);
     expect(inv.materials.crystal ?? 0).toBe(s.player.materials.crystal ?? 0);
     expect(totalMaterials(inv.materials)).toBe(totalMaterials(s.player.materials) + 3);
     expect(inv.furniture).toEqual([]);

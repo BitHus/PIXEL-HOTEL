@@ -2,6 +2,8 @@
 
 import type { BugId } from './bugTypes.ts';
 import type { Icon } from './icons.ts';
+import type { SurpriseTier } from './config/surprise.ts';
+import type { SurpriseSourceId } from './surprise.ts';
 
 // ---------- Common ----------
 export type Facing = 'down' | 'right' | 'up' | 'left';
@@ -584,6 +586,23 @@ export type LedgerReason =
   | 'dog'
   | 'debug';
 
+/**
+ * SAVE 95 CLOSED FINDS: one pouch or chest from the mine, the crypt or the water, closed in the bag. What it is (source, tier) and its luck (`roll`)
+ * are fixed the moment it was found, so loading a save again never changes what comes out.
+ */
+export interface ClosedFind {
+  /** Unique in the save (GameState.nextUid), never used again: one find is opened once. */
+  id: number;
+  source: SurpriseSourceId;
+  tier: SurpriseTier;
+  /** The seed of its contents (a whole number, 32 bits). */
+  roll: number;
+  /** The player's first one of its mode: fixed contents. */
+  first?: true;
+  /** One floor roll more (the mine chest; a crypt run with every chest open). */
+  extra?: true;
+}
+
 export interface LedgerEntry {
   id: number;
   at: number;
@@ -599,6 +618,9 @@ export interface LedgerEntry {
   clothing?: Record<string, number>;
   /** Furniture taken out (put on a shop slot). */
   removedUids?: number[];
+  /** SAVE 95: closed pouches and chests put in the bag / opened, by their id. */
+  findsIn?: number[];
+  findsOut?: number[];
   note?: string;
 }
 
@@ -755,6 +777,8 @@ export interface Player {
   /** L20 GIFTS (optional, no SAVE bump; net/gift.ts): server gift ids already put in this bag (exactly once per save) and gifts taken out of the
    *  bag but not yet confirmed by the server (sent again until the server answers, refunded if it refuses). Missing = none. */
   gifts?: PlayerGifts;
+  /** SAVE 95 CLOSED FINDS (closedFinds.ts): the pouches and chests in the bag, not opened yet, oldest first. Missing = none. */
+  closedFinds?: ClosedFind[];
   /** L2e S3 THE BIG CATCH (optional, no SAVE bump; bigCatch.ts): the solo meter of today (not signed in), the event days whose keepsake
    *  was claimed, and how many landings of the Old One this player took part in. Missing = none. */
   bigCatch?: PlayerBigCatch;

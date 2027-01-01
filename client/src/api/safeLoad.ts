@@ -12,6 +12,8 @@ export const SAVE_TROUBLE_NOTICE = 'Your progress could not be saved on this dev
 /** After a purchase that could not be written (LocalGameAPI.commitPaid). */
 export const NOT_BOUGHT_NOTICE = 'Nothing was bought: this device cannot save right now (storage is full or blocked).';
 /** After a smelt, forge or craft that could not be written. */
+/** A closed pouch or chest that could not be opened: it stays closed in the bag. */
+export const NOT_OPENED_NOTICE = 'Nothing was opened: this device cannot save right now (storage is full or blocked).';
 export const NOT_MADE_NOTICE = 'Nothing was made or used up: this device cannot save right now (storage is full or blocked).';
 /** The same halfway a Max craft or smelt: `made` of them are done and saved, only the rest is not. */
 export const notMadeNotice = (made = 0): string => (made > 0 ? `${made} made and saved. The rest was not made or used up: this device cannot save right now (storage is full or blocked).` : NOT_MADE_NOTICE);

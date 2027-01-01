@@ -20,6 +20,7 @@ import {
   seasonLookAt,
   type GameState,
   type GrantedSurprise,
+  openFinds,
   type LanternProblem,
   type MaterialId,
   type MidwinterStallView,
@@ -27,6 +28,7 @@ import {
   type SeasonLook,
   type MidwinterStallProblem,
 } from '@pixel-hotel/shared';
+import { NOT_OPENED_NOTICE } from './safeLoad.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
 import type { LocalServeNote } from './midwinterServe.ts';
 import { realmApi } from './realmApi.ts';
@@ -94,6 +96,13 @@ export const eventsApi = {
     const r = openMidwinterChest(h.state, h.rng, h.now());
     if (!r) return null;
     h.commit(r.state);
+    return structuredClone(r.opened);
+  },
+
+  /** SAVE 95: closed pouches and chests out of the bag, one write for all of them. Not written = nothing opened. */
+  async openFinds(h: LocalGameAPI, ids: number[]): Promise<GrantedSurprise[]> {
+    const r = openFinds(h.state, ids, h.now());
+    if (r.opened.length === 0 || !h.commitPaid(r.state, NOT_OPENED_NOTICE)) return [];
     return structuredClone(r.opened);
   },
 

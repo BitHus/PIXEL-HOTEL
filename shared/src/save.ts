@@ -525,6 +525,10 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   // Same version: + THE RUGGED OUTFITS, no shape change either. 18 clothing ids and six look colours: an older build does not know them. Nothing is taken or
   // put on; what the save already earned comes with the next catch, crypt run or order served (hats.ts).
   84: (state) => state,
+  // 94 -> 95 (POUCHES AND CHESTS IN THE BAG, 1 Jan): a new optional list, Player.closedFinds (missing = none), so nothing in the save changes. Nothing already opened is paid again. A mine visit in the save keeps the
+  // pouches and the vault chest lying on its floor: picking them up (or leaving) puts them closed in the bag. Waiting tavern gifts and the event chest
+  // stay where they stand. An older build cannot show or open the closed ones, so it must not save over this one (OLD CLIENT GUARD).
+  94: (state) => state,
   // 93 -> 94: older clients refund even the inputs Thrifty cook kept. Preserve any recorded
   // kept amounts on cooks and brews. Missing means the whole recipe was spent.
   93: (state) => state,

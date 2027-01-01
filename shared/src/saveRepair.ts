@@ -76,6 +76,14 @@ export function repairState(state: unknown, layers: boolean): { state: unknown; 
   // SAVE 74: a damaged recipe list gives every old recipe back (better one too many than one lost); an id this build does not know stays.
   if (layers && isObj(next.player)) next.player = { ...next.player, recipes: Array.isArray(next.player.recipes) ? next.player.recipes.filter((r) => typeof r === 'string') : [...OLD_RECIPES] };
   if (layers && isObj(next.tavern) && !Array.isArray(next.tavern.renownSteps)) next.tavern = { ...next.tavern, renownSteps: [] };
+  // SAVE 95: the closed pouches and chests. One of a source this build does not know stays (it only cannot be opened here); a damaged luck number
+  // becomes its id, so it still opens. Only an entry that names nothing goes. Ids stay unique and under nextUid.
+  if (layers && isObj(next.player) && next.player.closedFinds !== undefined) {
+    const fixed = repairFinds(next.player.closedFinds, next.nextUid);
+    dropped += fixed.dropped;
+    if (fixed.finds !== next.player.closedFinds) next.player = { ...next.player, closedFinds: fixed.finds };
+    if (fixed.nextUid !== next.nextUid) next.nextUid = fixed.nextUid;
+  }
   // SAVE 75: a missing or damaged list of station batches is an empty one.
   if (layers && isObj(next.tavern) && !Array.isArray(next.tavern.works)) next.tavern = { ...next.tavern, works: [] };
   // REALM S2: only in the current shape (the realm exists from SAVE 52 on).
@@ -121,6 +129,22 @@ export function repairPlacement(items: unknown[], rooms: unknown[], nextUid: unk
     return item;
   });
   return { items: changed ? out : items, nextUid: top };
+}
+
+function repairFinds(list: unknown, nextUid: unknown): { finds: unknown[]; nextUid: unknown; dropped: number } {
+  if (!Array.isArray(list)) return { finds: [], nextUid, dropped: 1 };
+  const good = list.filter((f): f is Obj => isObj(f) && typeof f.source === 'string' && typeof f.tier === 'string');
+  const whole = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0;
+  let top = whole(nextUid) ? nextUid : 1;
+  for (const f of good) if (whole(f.id)) top = Math.max(top, f.id + 1);
+  const used = new Set<number>();
+  const finds = good.map((f) => {
+    const id = whole(f.id) && !used.has(f.id) ? f.id : top++;
+    used.add(id);
+    return id === f.id && whole(f.roll) ? f : { ...f, id, roll: whole(f.roll) ? f.roll : id };
+  });
+  const same = finds.length === list.length && finds.every((f, i) => f === list[i]);
+  return { finds: same ? list : finds, nextUid: top === nextUid ? nextUid : top, dropped: list.length - good.length };
 }
 
 function repairLayers(room: Obj, count: (n: number) => void): Obj {

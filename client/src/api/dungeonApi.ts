@@ -4,8 +4,8 @@
 import {
   gain,
   gainsFromRunEvents,
-  grantRunSurprises,
-  grantRunChest,
+  bagRunFinds,
+  bagRunChest,
   DUNGEON_HINT,
   RECIPES,
   RUN_SAVE_EVERY_MS,
@@ -202,9 +202,9 @@ export const dungeonApi = {
    * something happened, and at least every RUN_SAVE_EVERY_MS of run time.
    */
   applyRun(h: LocalGameAPI, next: DungeonRun): RunUpdate {
-    // SURPRISE LADDER V3: opened pouches are paid first, straight into the bag at home (the commit below keeps them with the run).
-    const before = h.state.player; // before the pouches: a new Book entry of theirs may give the level-up the result shows
-    const pouches = grantRunSurprises(h.state, next, h.rng, h.now());
+    // SAVE 95: picked up pouches and the mine chest go first, closed into the bag at home (the commit below keeps them with the run).
+    const before = h.state.player;
+    const pouches = bagRunFinds(h.state, next, h.rng, h.now());
     if (next.status === 'left' || next.status === 'dead') {
       const banked0 = finishRun({ ...pouches.state, run: null }, next, h.now());
       if (!banked0) {
@@ -215,10 +215,10 @@ export const dungeonApi = {
       }
       // RT2 TODAY'S CRYPT: the day's first clear pays the crypt shards (ledger 'daily_crypt').
       const daily = claimDailyShards(banked0, next, h.now());
-      // SURPRISE LADDER V4: every crypt run ends with its chest, paid home in the same commit as the bank.
-      const chest = grantRunChest(daily.state, next, h.rng, h.now());
+      // SURPRISE LADDER V4: every crypt run ends with its chest, closed in the bag in the same commit as the bank.
+      const chest = bagRunChest(daily.state, next, h.rng, h.now());
       const banked = chest.state;
-      const opened = chest.opened ? [...pouches.opened, chest.opened] : pouches.opened;
+      const finds = chest.find ? [...pouches.finds, chest.find] : pouches.finds;
       h.commit(banked);
       const cleared = runTier(next);
       const result: RunResult = {
@@ -227,7 +227,7 @@ export const dungeonApi = {
         lanternOut: next.events.some((e) => e.t === 'lantern_out'),
         banked: next.banked,
         lost: next.lost,
-        // All the xp this end paid: the run's own plus the new Book entries of what came home (bank, daily shards, run chest).
+        // All the xp this end paid: the run's own plus the new Book entries of what came home (bank, daily shards).
         xpGained: banked.player.xp - before.xp,
         levelBefore: before.level,
         levelAfter: banked.player.level,
@@ -237,7 +237,7 @@ export const dungeonApi = {
         ...(next.place === 'crypt' && next.bossDefeated && cleared > 0 && !cryptTierCleared(before.seen, cleared) ? { tierCleared: cleared } : {}),
       };
       const shardGain = daily.shards > 0 ? [gain(CRYPT_SHARD, daily.shards)] : [];
-      return { run: next, result, gains: [...gainsFromRunEvents(next.events), ...shardGain], ...(opened.length > 0 ? { surprises: opened } : {}) };
+      return { run: next, result, gains: [...gainsFromRunEvents(next.events), ...shardGain], ...(finds.length > 0 ? { finds } : {}) };
     }
     h.state = pouches.state;
     const worth = next.events.some((e) => e.t !== 'windup') || next.status !== h.state.run?.status;
@@ -249,6 +249,6 @@ export const dungeonApi = {
     } else {
       h.state = { ...h.state, run: next };
     }
-    return { run: next, result: null, gains: gainsFromRunEvents(next.events), ...(pouches.opened.length > 0 ? { surprises: pouches.opened } : {}) };
+    return { run: next, result: null, gains: gainsFromRunEvents(next.events), ...(pouches.finds.length > 0 ? { finds: pouches.finds } : {}) };
   },
 };

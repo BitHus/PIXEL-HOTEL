@@ -1,0 +1,1 @@
+- 1 Jan (local). Pouches and chests from the mine, the crypt and the fishing line now go closed into your bag. Open them whenever you like: the card shows every chance first, and you can open one, the next, or all of them at once.
