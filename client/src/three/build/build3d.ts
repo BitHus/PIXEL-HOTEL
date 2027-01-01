@@ -105,6 +105,16 @@ interface Aim {
   wall?: { side: SideWall; mid: number };
 }
 
+/** Said once when you open build mode yourself in your own room with pieces in it: nothing on screen told that a piece can be tapped. */
+export const HOW_TO_CHANGE = 'Tap a piece, or hold to drag it.';
+export function sayHowToChange(room: Room, items: readonly FurnitureItem[], placing: boolean): boolean {
+  return !placing && room.kind === 'hotel' && !isPublicRoomId(room.id) && items.some((i) => i.roomId === room.id);
+}
+/** Build mode ends when the room on screen becomes another one. Pure. */
+export function endsWithRoom(builtIn: number, now: number): boolean {
+  return builtIn !== now;
+}
+
 /** True when a bag piece (roomId null) is missing from `known` or is known there as placed. Pure. */
 export function bagItemsStale(known: readonly FurnitureItem[], bag: readonly FurnitureItem[]): boolean {
   const inBag = new Set<number>();
@@ -117,6 +127,10 @@ export function setupBuild3d(h: Build3dHooks) {
   let all: FurnitureItem[] = [];
   // TESTER 20 DEC B #4: true while the room on screen is a public data room (negative id): nothing there is the player's to edit.
   let publicHere = isPublicRoomId(view.room.id);
+  /** The room the build mode belongs to: it ends when you go into another one (endsWithRoom). */
+  let builtIn = view.room.id;
+  /** The one line that says how to change a piece was said (once per page). */
+  let howSaid = false;
   // FP1 'Snap to grid' (device setting, default off): small decor goes to cell middles and turns by quarters, for people who want order.
   let snapGrid = loadSnapGrid();
   const snapBtn = el('button', 'snapgrid-btn');
@@ -271,6 +285,10 @@ export function setupBuild3d(h: Build3dHooks) {
       pieces.setBuild(on);
       snapBtn.hidden = !on;
       syncAids();
+      if (on && !howSaid && sayHowToChange(view.room, all, placer.active)) {
+        howSaid = true;
+        toast(HOW_TO_CHANGE);
+      }
     },
     escapeTaken: () => publicHere || !!h.away?.() || h.panelOpen() || h.ui.classList.contains('ch3d-on')
       || placer.active || menu.uid !== null || pieces.open,
@@ -495,6 +513,9 @@ export function setupBuild3d(h: Build3dHooks) {
       pieces.close();
       focus = null;
       grid.setRoom(room);
+      // Another room (the door, the Rooms list, a card): building ends, so the first tap there walks again. The same room redrawn keeps it.
+      if (endsWithRoom(builtIn, room.id)) build.set(false);
+      builtIn = room.id;
       // TESTER 20 DEC B #4: the public pieces are not the player's: no Build button there (inline display, so the square's own
       // button.hidden switch in main.ts stays independent).
       publicHere = isPublicRoomId(room.id);
@@ -599,10 +620,11 @@ export function setupBuild3d(h: Build3dHooks) {
           placer.startMove(sel);
           placer.moveTo(p.p, p.wall);
           void placer.place().then((ok) => {
-            if (!ok) {
-              placer.cancel();
-              toast('It does not fit there.');
-            }
+            if (ok) return;
+            placer.cancel();
+            toast('It does not fit there.');
+            // Nothing moved: the piece stays in your hand (tap another spot, or turn it).
+            if (build.on && menu.uid === null) showActions(sel);
           });
         }
       }

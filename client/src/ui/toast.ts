@@ -10,7 +10,7 @@ import { gemImg } from './panelShell.ts';
 import { gemCrystalUrl } from './gemCrystal.ts';
 import { moneyWords } from './moneyWord.ts';
 import { pixelIcon, type IconName } from './pixelIcons.ts';
-import { TOAST_HOLD_MS, TOAST_RECHECK_MS, placeClear, type Rect } from './layers.ts';
+import { TOAST_HOLD_MS, TOAST_RECHECK_MS, overlapArea, placeClear, toastMustMove, type Rect } from './layers.ts';
 import { guardOver, heldNow, watchHeld } from './pressGuard.ts';
 import { holdPush, onToastHold, toastsHeld, type HeldToast } from './toastHold.ts';
 import { toastDropped, type ToastSource } from './toastSource.ts';
@@ -140,6 +140,7 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid, opts: Toast
   let shift = { dx: 0, dy: 0 };
   let holdTimer = 0;
   let recheckTimer = 0;
+  let panelFrame = 0;
   let forced = false;
   // A guarded button (pressGuard.ts): since when it shows (null = none waiting) and its wake-up timer.
   let guardAt: number | null = null;
@@ -159,6 +160,8 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid, opts: Toast
   };
   const placing = opts.place === true && typeof document !== 'undefined' && typeof document.elementFromPoint === 'function';
   const stopPlacing = (): void => {
+    if (panelFrame) window.cancelAnimationFrame(panelFrame);
+    panelFrame = 0;
     window.clearTimeout(holdTimer);
     window.clearInterval(recheckTimer);
     parent.classList.remove('toast-squeeze');
@@ -198,11 +201,11 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid, opts: Toast
   };
   /** Does the toast (where it stands now) cover an open menu, sheet or side panel? Those are never covered, not even when forced. */
   const overPanel = (): boolean => {
-    const b = box.getBoundingClientRect();
     for (const e of parent.querySelectorAll<HTMLElement>(PANELS)) {
       const r = e.getBoundingClientRect();
       if (r.width < 4 || r.height < 4) continue;
       if (e.checkVisibility && !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      const b = box.getBoundingClientRect();
       if (Math.min(b.right, r.right) - Math.max(b.left, r.left) > 0 && Math.min(b.bottom, r.bottom) - Math.max(b.top, r.top) > 0) return true;
     }
     return false;
@@ -211,8 +214,13 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid, opts: Toast
   const place = (): number => {
     const pe = box.style.pointerEvents;
     box.style.pointerEvents = 'none'; // the blockers' hit test must see through the toast
+    // Its own place, measured without the step aside: the step glides (layers.css), so a box read half way gave a wrong place.
+    const instant = box.classList.contains('toast-chip');
+    const from = box.style.translate;
+    box.style.transition = 'none';
+    box.style.translate = '';
     const b = box.getBoundingClientRect();
-    const natural = { x0: b.left - shift.dx, y0: b.top - shift.dy, x1: b.right - shift.dx, y1: b.bottom - shift.dy };
+    const natural = { x0: b.left, y0: b.top, x1: b.right, y1: b.bottom };
     const top = Math.max(0, Number.parseFloat(getComputedStyle(parent).getPropertyValue('--safe-top')) || 0);
     const view = { x0: 4, y0: 4 + top, x1: window.innerWidth - 4, y1: window.innerHeight - 4 };
     let p = placeClear(natural, blockers(), view);
@@ -229,20 +237,28 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid, opts: Toast
     }
     box.style.pointerEvents = pe;
     shift = { dx: p.dx, dy: p.dy };
-    box.style.translate = p.dx || p.dy ? `${p.dx}px ${p.dy}px` : '';
+    const target = p.dx || p.dy ? `${p.dx}px ${p.dy}px` : '';
+    // An action must not glide through a panel, including on the first retry.
+    box.style.translate = instant ? target : from;
+    void box.offsetWidth;
+    box.style.transition = '';
+    box.style.translate = target;
     return p.overlap;
   };
   // Still clear? Something opened under the toast (a menu, a drawer): move, or leave early when there is no room.
-  const recheck = (): void => {
+  const recheck = (retry: () => void): void => {
     if (box.hidden || box.classList.contains('fading')) return;
-    if (forced) {
-      if (!box.classList.contains('toast-chip') && overPanel()) hide(); // a menu opened over a forced plain line: it leaves
-      return;
-    }
     const b = box.getBoundingClientRect();
     const me = { x0: b.left, y0: b.top, x1: b.right, y1: b.bottom };
-    const covered = blockers().some((r) => Math.min(me.x1, r.x1) - Math.max(me.x0, r.x0) > 0 && Math.min(me.y1, r.y1) - Math.max(me.y0, r.y0) > 0);
-    if (covered && place() > 0) hide();
+    const onPanel = overPanel();
+    const covered = !forced && blockers().some((r) => overlapArea(me, r) > 0);
+    if (!toastMustMove({ onPanel, covered, shifted: shift.dx !== 0 || shift.dy !== 0, offView: b.top < 0 || b.bottom > window.innerHeight })) return;
+    // Its old step aside was measured for another screen: look again from its own place, and never stay on a panel.
+    // (place() says what is still covered; the box itself is still gliding there, so it is not measured again.)
+    const overlap = place();
+    if (current?.[1]) {
+      if (overPanel()) retry();
+    } else if (overlap > 0 && (!forced || onPanel)) hide();
   };
   box.addEventListener('pointerdown', (e) => {
     // A tap on the action button is a click on it, not "hide".
@@ -260,7 +276,8 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid, opts: Toast
   // F2 (toastHold.ts): lines that came while a catch card was up; they show one by one once it closed.
   let waiting: HeldToast<Parameters<Toast>>[] = [];
   let drainTimer = 0;
-  const keyOf = (text: ToastText, action?: ToastAction): string => action?.topic ?? toastPlain(text);
+  const keyOf = (text: ToastText, action?: ToastAction): string =>
+    action ? 'action:' + (action.topic ?? toastPlain(text)) : toastPlain(text);
   /** What the box shows now, as it was asked for. */
   let current: Parameters<Toast> | null = null;
   const drain = (): void => {
@@ -289,8 +306,13 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid, opts: Toast
   });
   const show: Toast = (input, action, source) => {
     if (source !== undefined && toastDropped(source, sceneOf(parent))) return;
-    if (toastsHeld()) {
+    // A waiting action owns the lane even while invisible. Only a replacement
+    // for the same offer may take its place before the player gets to read it.
+    const busy = placing && !box.hidden && current?.[1] && !box.classList.contains('fading')
+      && keyOf(current[0], current[1]) !== keyOf(input, action);
+    if (toastsHeld() || busy) {
       waiting = holdPush(waiting, { key: keyOf(input, action), hasAction: action !== undefined, item: [input, action, source] });
+      if (!toastsHeld()) drain();
       return;
     }
     waiting = waiting.filter((w) => w.key !== keyOf(input, action)); // shown now: an older copy never comes back after it
@@ -324,6 +346,7 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid, opts: Toast
       }
       b.addEventListener('click', (e) => {
         if (guardAt !== null || (!pressOk && e.detail !== 0)) return; // detail 0 = the keyboard
+        current = null;
         window.clearTimeout(showTimer);
         window.clearTimeout(hideTimer);
         // Keep the pressed button over the floor for a second touch. A new message
@@ -370,19 +393,43 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid, opts: Toast
     lane();
     const reveal = (): void => {
       box.style.visibility = '';
-      box.style.animation = '';
+      if (!action) box.style.animation = '';
       startGuard();
       showTimer = window.setTimeout(hide, life);
-      recheckTimer = window.setInterval(recheck, TOAST_RECHECK_MS);
+      recheckTimer = window.setInterval(() => recheck(retry), TOAST_RECHECK_MS);
+      if (action) panelFrame = window.requestAnimationFrame(checkPanel);
     };
-    const waitUntil = performance.now() + TOAST_HOLD_MS;
+    // Check before paint: a panel can open between two placement ticks.
+    const checkPanel = (): void => {
+      if (box.hidden) return;
+      if (overPanel()) {
+        if (!current || box.classList.contains('fading')) box.hidden = true;
+        else retry();
+        return;
+      }
+      panelFrame = window.requestAnimationFrame(checkPanel);
+    };
+    let waitUntil = performance.now() + TOAST_HOLD_MS;
+    const retry = (): void => {
+      window.clearTimeout(showTimer);
+      window.clearTimeout(guardTimer);
+      window.clearInterval(recheckTimer);
+      window.cancelAnimationFrame(panelFrame);
+      box.style.visibility = 'hidden';
+      forced = false;
+      waitUntil = performance.now() + TOAST_HOLD_MS;
+      tryPlace();
+    };
     const tryPlace = (): void => {
       if (box.hidden) return;
-      if (place() === 0) return reveal();
+      const overlap = place();
+      const blocked = action && overPanel();
+      if (!blocked && overlap === 0) return reveal();
       // Tester 19 Dec D (360, a bard line over the Menu tiles): never forced over an open menu or panel. Wait for it to close
-      // (up to the toast's own life after the hold), then the line is dropped rather than covering the menu.
-      if (!action && performance.now() >= waitUntil && overPanel()) {
-        if (performance.now() >= waitUntil + life) {
+      // (up to the toast's own life after the hold), then the line is dropped rather than covering the menu. One with a button
+      // (the level gift) waits for the panel to close instead.
+      if (blocked || (performance.now() >= waitUntil && overPanel())) {
+        if (!action && performance.now() >= waitUntil + life) {
           stopPlacing();
           box.hidden = true;
           return;
