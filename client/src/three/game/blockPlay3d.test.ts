@@ -158,6 +158,17 @@ it('HOLD TO BREAK: a held block breaks like the fist and that press never places
   expect(hits).toHaveLength(n);
 });
 
+it('pending hold: cancelling during cooldown drops the delayed break', async () => {
+  const { play, hits, tap, flush } = setup(['dirt']);
+  await tap(32);
+  play.select('stone');
+  expect(play.holdPlace({ x: 1, y: 1 })).toBe(true);
+  await flush(16);
+  play.holdEnd();
+  await flush(1000);
+  expect(hits).toEqual(['block']);
+});
+
 it('leaving a precious room block for empty space cancels the hold even after returning', async () => {
   const { play, hits, flush } = setup(['hearthstar']);
   play.select('stone');

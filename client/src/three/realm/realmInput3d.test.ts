@@ -627,6 +627,33 @@ it('HOLD TO BREAK: a precious block needs clearly longer, and sliding onto one n
   expect(b.acts.every((x) => x[1].x === 5)).toBe(true);
 });
 
+it('pending hold: stopping after a walk cannot break the original block', () => {
+  const stick = { x: 0, y: 0, m: 0 };
+  const { input, acts, px, tick } = wide(undefined, { stick });
+  input.select('stone');
+  const at = { x: px(5), y: 320 };
+  expect(input.press(at)).toBe(true);
+  stick.m = 1;
+  tick(16);
+  stick.m = 0;
+  tick(BREAK_AFTER_MS + REPEAT_MS);
+  input.release(at, false);
+  expect(acts).toEqual([]);
+});
+
+it('pending hold: releasing while walking spends no block', () => {
+  const stick = { x: 0, y: 0, m: 0 };
+  const { input, acts, px, tick } = wide(undefined, { stick });
+  input.select('stone');
+  const at = { x: px(5), y: 320 };
+  expect(input.press(at)).toBe(true);
+  stick.m = 1;
+  tick(16);
+  input.release(at, true);
+  tick(BREAK_AFTER_MS + REPEAT_MS);
+  expect(acts).toEqual([]);
+});
+
 it('HOLD ON AND WALK: after the stick rests the held punch takes what is under the finger, never the old far block', () => {
   const stick = { x: 0, y: 0, m: 0 };
   const { input, acts, px, tick, walker } = wide(undefined, { stick });

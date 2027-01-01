@@ -662,11 +662,10 @@ export function createRealmInput3d(h: RealmInputHooks) {
     const g = h.grid();
     const w = h.walker();
     if (!g || !w) return;
-    const s = h.stick();
-    const k = keysDir(keys);
-    const v = s.m > 0 ? s : { x: k.x, y: k.y, m: Math.hypot(k.x, k.y) };
+    const v = moveInput();
     const was = steering;
     steering = v.m > 0;
+    if (held?.pending && (steering || w.walking)) held = null;
     const jump = jumpPressed;
     jumpPressed = false;
     if (!steering && !jump && (motion === null || motionIdle(motion))) {
@@ -896,10 +895,22 @@ export function createRealmInput3d(h: RealmInputHooks) {
     });
   }
 
+  function moveInput(): StickVec {
+    const s = h.stick();
+    if (s.m > 0) return s;
+    const k = keysDir(keys);
+    return { x: k.x, y: k.y, m: Math.hypot(k.x, k.y) };
+  }
+
+  // Pointer events can arrive before the first movement frame.
+  function cancelMovingPress(): void {
+    if (held?.pending && (steering || h.walker()?.walking || moveInput().m > 0)) held = null;
+  }
+
   /** HOLD TO BREAK: a resting block-in-hand press turns into a fist's held punch on the pressed block; it places nothing any more. */
   function breakBeat(): void {
     const face = held?.pending?.face;
-    if (!held || !face || steering || h.clock() - held.at < BREAK_AFTER_MS / 1000) return;
+    if (!held || !face || h.clock() - held.at < BREAK_AFTER_MS / 1000) return;
     const cell = { x: face.x, y: face.y, z: face.z };
     const look = sweepLook(cell);
     if (look !== 'block' && look !== 'precious') return;
@@ -1144,6 +1155,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
       const look = does === 'place' && toolKind(tool) === 'block' ? sweepLook(hit) : 'none';
       if (does === 'place' && toolKind(tool) === 'block' && (touch || (tool && isPreciousBlock(tool)) || look === 'block' || look === 'ground' || look === 'precious')) {
         held.pending = { face: hit };
+        cancelMovingPress();
         return true;
       }
       if (does === 'place' && g) held.placed.add(realmKey(placeCellOf(placeFace(g, hit))));
@@ -1156,6 +1168,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     },
     /** The finger itself slid: a punch moves on to the block under it, a placing finger draws a line (one block per new cell). */
     move(at: Screen): void {
+      cancelMovingPress();
       if (press && !press.acted && !held) {
         if (!press.look && Math.hypot(at.x - press.at.x, at.y - press.at.y) < TAP_MOVE_PX) return;
         const was = press.look ?? press.at;
@@ -1260,6 +1273,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
       return true;
     },
     release(at: Screen, tap: boolean, cancelled = false): void {
+      cancelMovingPress();
       const p = press;
       const shown = held?.pending;
       held = null;
@@ -1270,7 +1284,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
         return;
       }
       if (p?.look) h.camera.panEnd();
-      if (!p || p.acted || p.look || !tap) return;
+      if (cancelled || !p || p.acted || p.look || !tap) return;
       const hit = pick(at);
       if (wayTapped(hit) || !hit) return;
       const does = doesOn(hit);

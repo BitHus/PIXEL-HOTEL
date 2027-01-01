@@ -387,6 +387,8 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       toast(res.leftMs < 60_000 ? 'Not grown yet: ready in under a minute.' : `Not grown yet: ready in ${Math.max(1, Math.ceil(res.leftMs / 60_000))} min.`);
       return 'stop';
     }
+    // A cancelled hold may still receive a walk or cooldown reply. Neither may restart it.
+    if (o.hold && press !== pressNo && (res.kind === 'walk' || res.kind === 'refused')) return 'stop';
     if (res.kind === 'walk') {
       if (o.line) return 'go';
       const tries = o.tries ?? 0;
@@ -594,6 +596,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
   };
   /** `cancelled` = a second finger or the system ended the press: a hit that still waited is dropped. */
   const letGo = (cancelled: boolean): void => {
+    if (cancelled && holdAt !== null) pressNo++; // invalidate arrival callbacks too
     holdAt = null;
     hold.stop();
     if (owed && !cancelled) queueTap(owed);
@@ -602,7 +605,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       const at = toyWait;
       toyWait = null;
       // A hold that was breaking with a block in the hand is no use of the toy.
-      if (!breaking) void useToy(at.c, at.r);
+      if (!cancelled && !breaking) void useToy(at.c, at.r);
     }
     if (preciousWait) {
       preciousWait = false;
@@ -814,7 +817,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     },
     /** A finger that had no press of ours (core/input.ts hold) lifted: a break hold stops punching. */
     holdEnd(): void {
-      if (breaking && holdAt !== null) letGo(false);
+      if (breaking && holdAt !== null) letGo(true);
     },
     /** The break hold aims again (after walking with the stick or keys). */
     holdSlide(s: Screen): void {
