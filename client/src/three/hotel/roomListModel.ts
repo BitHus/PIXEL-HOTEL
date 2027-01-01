@@ -19,24 +19,18 @@ export interface RoomsView {
 
 export const ROOMS_EMPTY = EMPTY_LINES.rooms;
 
-/** Exact names win. Complete a fragment only when a single visible card matches. */
-export function playerForGo(doors: readonly OpenDoor[], query: string, residents: readonly RoomRow[] = []): string | undefined {
+/** An unlisted room can be visited by name, so partial matches are for cards only. */
+export function playerForGo(doors: readonly OpenDoor[], query: string): string | undefined {
   const q = query.trim().toLowerCase();
   if (!q) return;
-  const exact = doors.find(r => r.name.toLowerCase() === q || (r.name + "'s room").toLowerCase() === q);
-  if (exact) return exact.name;
-  const matches = playerRooms(doors, q, null);
-  if (matches.length === 1 && !roomsView(residents, q).rows.length) return matches[0]?.name;
+  return doors.find(r => r.name.toLowerCase() === q || (r.name + "'s room").toLowerCase() === q)?.name;
 }
 
 /** Keep Go visits by player name when an open door and a resident share a name. */
 export function residentForGo(all: readonly RoomRow[], doors: readonly OpenDoor[], query: string): string | undefined {
   const q = query.trim().toLowerCase();
-  if (!q || playerForGo(doors, q, all)) return;
-  const { rows } = roomsView(all, q);
-  const exact = rows.find(r => r.name.toLowerCase() === q || r.owner.toLowerCase() === q);
-  if (exact) return exact.id;
-  if (rows.length === 1 && !playerRooms(doors, q, null).length) return rows[0]?.id;
+  if (!q || playerForGo(doors, q)) return;
+  return all.find(r => r.name.toLowerCase() === q || r.owner.toLowerCase() === q)?.id;
 }
 
 /** Searches by room or resident (case, spaces ignored at the ends); the order stays the ladder of the data (cheap first). `all` is empty until the town's code is in. */

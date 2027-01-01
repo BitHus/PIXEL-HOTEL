@@ -1,0 +1,2 @@
+- Grand Hotel: pressing Enter keeps the player name you typed, even when only a longer name appears in the list.
+- Fair and claw: music and play cues stop at closing time, the claw says what a try costs (ticket plus try, closing counts), right click no longer grabs, and the big tent says there is no show.

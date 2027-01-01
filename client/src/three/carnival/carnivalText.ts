@@ -37,6 +37,21 @@ export function clawTriesLine(c: Pick<ClawView, 'free' | 'tokens'>): string {
   return `${n} claw ${n === 1 ? 'try' : 'tries'} left.`;
 }
 
+/** The Play button says everything a press costs: the claw takes one of its own tries on top of the ticket. */
+export function playLabel(tickets: number, claw: boolean): string {
+  return `Play (${tickets} ticket${tickets === 1 ? '' : 's'}${claw ? ' + 1 claw try' : ''})`;
+}
+
+/** The fair's music and play cues go on only while the gate is open, also for whoever is still inside after closing time. */
+export const fairLive = (drawnOpen: boolean, gateOpen: boolean): boolean => drawnOpen && gateOpen;
+
+/** What a tap on the big tent brings, in turn. The show does not exist yet: every line says so. */
+export const TENT_LINES = [
+  'No show today: the acrobats are practising.',
+  'No show today. Drums behind the cloth, then a loud sneeze.',
+  'No show today. Somebody whispers: "Left foot. Other left."',
+] as const;
+
 /** The claw keeps its own rule (its free tries of the day, then tavern tokens): why no ticket is taken for it now (null = it can be played). */
 export function clawBlock(c: Pick<ClawView, 'enabled' | 'free' | 'tokens' | 'prizes'>): string | null {
   if (!c.enabled || c.free + c.tokens <= 0) return 'The claw has no tries left for today.';

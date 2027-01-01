@@ -38,7 +38,7 @@ import { rb } from '../models/chunky.ts';
 import { clawSignMat } from '../models/chunky5.ts';
 import { clawHead, PILE_COLORS } from '../models/clawParts.ts';
 import './claw3d.css';
-import { CLAW_HOW, actionLabel, gripLine, gripNeeded, outcomeText, refusalText, specialLine, stageHint, triesLine, type ClawStage } from './clawText.ts';
+import { CLAW_CLOSE_NOTE, CLAW_HOW, isPrimaryPress, actionLabel, gripLine, gripNeeded, outcomeText, refusalText, specialLine, stageHint, triesLine, type ClawStage } from './clawText.ts';
 
 export interface Claw3dHooks {
   api: GameAPI;
@@ -100,11 +100,12 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
   const action = el('button', 'btn primary claw-drop', 'START');
   action.type = 'button';
   const earn = el('div', 'catalog-sub claw-earn', 'Extra tries come from night cards, commissions and renown.');
+  const closeNote = el('div', 'catalog-sub claw-earn', CLAW_CLOSE_NOTE);
   const result = el('div', 'claw-result');
   const prizeList = el('div', 'claw-prizes');
   const special = el('div', 'catalog-sub claw-special');
   const how = el('div', 'catalog-sub claw-how');
-  shell.body.append(tries, view, meter, action, earn, result, prizeList, special, how);
+  shell.body.append(tries, view, meter, action, closeNote, earn, result, prizeList, special, how);
   attachItemTip(prizeList, ui);
 
   let v: ClawView | null = null;
@@ -448,6 +449,7 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
     // It never STARTS a try (only the button does), so a stray touch never spends one.
     c.addEventListener('pointerdown', (e) => {
       e.preventDefault();
+      if (!isPrimaryPress(e)) return;
       if (stage === 'busy') return skip();
       if (stage !== 'idle') press();
     });
@@ -461,7 +463,7 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
     tries.title = 'Extra tries come from night cards, commissions and renown ranks.';
     earn.hidden = v.tokens > 0;
     // At the fair a paid try is over: the next one takes a ticket (carnival/minigameBus.ts).
-    action.textContent = stage === 'idle' && restartOf('claw', false) === 'ticket' ? PAID_AGAIN_LABEL : actionLabel(stage, v);
+    action.textContent = stage === 'idle' && restartOf('claw', false) === 'ticket' ? `${PAID_AGAIN_LABEL} + 1 try` : actionLabel(stage, v);
     action.disabled = stage === 'busy' || (stage === 'idle' && ((v.free <= 0 && v.tokens <= 0) || v.prizes.length === 0));
     action.classList.toggle('live', stage === 'x' || stage === 'z' || stage === 'swing');
     action.dataset.stage = stage;
@@ -729,7 +731,7 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
 
   // Pointerdown: the press time is when the finger lands (a click would add the lift-off delay).
   action.addEventListener('pointerdown', (e) => {
-    if (action.disabled) return;
+    if (action.disabled || !isPrimaryPress(e)) return;
     e.preventDefault();
     press();
   });
