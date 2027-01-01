@@ -15,7 +15,7 @@ import { prepPreview } from './prepPreview.ts';
 import { U } from '../kit.ts';
 import * as THREE from 'three';
 import {
-  ANOTHER_ONE_MS, canPickUp, isPublicRoomId, countInInventory, fitsRoomKind, getFurnitureType, nextCopySpot, nextInventoryUid, sidePoint, WALL_BAND, wallStartSpot,
+  ANOTHER_ONE_MS, canPickUp, isPublicRoomId, countInInventory, fitsRoomKind, getFurnitureType, nextCopySpot, seatStartSpot, nextInventoryUid, sidePoint, WALL_BAND, wallStartSpot,
   type Bonuses, type FurnitureItem, type ItemsResult, type PlacingSession, type Point, type Room, type SideWall,
 } from '@pixel-hotel/shared';
 import { createBuildMode } from '../../ui/buildMode.ts';
@@ -406,6 +406,9 @@ export function setupBuild3d(h: Build3dHooks) {
       return true;
     }
     let at = h.viewCentre();
+    // FIRST MINUTES 1 JAN: a new chair starts by a table where a guest can sit, not in the kitchen you happen to look at.
+    const seat = seatStartSpot(view.room, all, typeId, at);
+    if (seat) return startPlacing(typeId, seat);
     if (type.wall) {
       if (!view.backWallsShow) h.showBackWalls();
       // T13B-1: start where the piece FITS and, when a wall shows, on screen (the old clamp could start it red on a door wall, off screen).

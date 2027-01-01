@@ -319,7 +319,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   const checkSeason = seasonWatch();
   // MIDWINTER FEAST: an order lights the next candle on that table; all three lit = tap them and raise a toast with the guests (a moment, no pay).
   const feast = new FeastCandles3d({
-    scene: h.scene, candles, particles: h.particles, say: (text) => toast(text),
+    scene: h.scene, candles, particles: h.particles, say: (text) => toast(text), quiet: () => h.ui.classList.contains('g2-on'),
     walkTo: (uid, then) => {
       const table = room.items.find((i) => i.uid === uid);
       if (table) walkNear(table, FEAST_REACH_PX, 'table', then);

@@ -40,6 +40,8 @@ export interface FeastHooks {
   candles: TableCandles3d;
   particles?: Particles3d;
   say(text: string): void;
+  /** True while the first-steps guide teaches: the candles count on, without a word (it says its line later). */
+  quiet?(): boolean;
   /** Walk to the table at this point (px), then run `then`. */
   walkTo(uid: number, then: () => void): void;
   /** You raise your mug to the table at `at` (px); its guests answer. */
@@ -115,13 +117,13 @@ export class FeastCandles3d {
     const p = this.h.candles.sideSpot(uid, k);
     if (p && this.shown) this.h.particles?.confetti(p.x, p.y + 0.1, p.z, 5, FLECKS);
     if (!ready) {
-      if (this.shown && !this.hinted) this.h.say(`Candles ${this.count.of(uid)} of ${FEAST_CANDLES}. Serve one more order at this table.`);
+      if (this.shown && !this.hinted && !this.h.quiet?.()) this.h.say(`Candles ${this.count.of(uid)} of ${FEAST_CANDLES}. Serve one more order at this table.`);
       return;
     }
     if (this.hinted) return;
     clearTimeout(this.hintTimer);
     this.hintTimer = setTimeout(() => {
-      if (!this.shown || !this.count.ready(uid)) return;
+      if (!this.shown || !this.count.ready(uid) || this.h.quiet?.()) return;
       this.hinted = true;
       this.h.say('Three candles burn. Tap them to raise a toast.');
     }, HINT_MS);
