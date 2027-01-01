@@ -8,7 +8,7 @@
   min-height: 44px;
   padding: 6px 8px;
   color: #ead4aa;
-  font: 13px/1.3 var(--font);
+  font: var(--fs-sm)/1.35 var(--font);
   background: #1f2338;
   border: 1px solid #3a4466;
   border-radius: 8px;
@@ -26,7 +26,7 @@
   width: 100%;
   margin-top: 4px;
   padding: 5px 8px;
-  font: 12px/1.3 var(--font);
+  font: var(--fs-sm)/1.35 var(--font);
   color: #acf0bc;
   background: #19364a;
   border: 1px solid #47736f;
@@ -41,9 +41,11 @@
   gap: 6px;
   padding: 8px 0;
   color: #feae34;
-  font: 14px/1.2 var(--font);
+  font: var(--fs-md)/1.35 var(--font);
 }
-#ui .bait-progress { font: 12px/1.25 var(--font); color: #fee761; text-wrap: pretty; }
+#ui .bag-fish-goal button { white-space: normal; overflow-wrap: anywhere; }
+#ui .bag-fish-goal img { flex: none; }
+#ui .bait-progress { font: var(--fs-sm)/1.35 var(--font); color: #fee761; text-wrap: pretty; }
 #ui .bait-result { display: block; color: #acf0bc; }
 #ui .bait-warning { display: block; color: #ffbf85; }
 #ui .bait-target {
@@ -59,9 +61,9 @@
   color: #ead4aa;
   text-align: left;
   cursor: pointer;
-  font: 13px/1.2 var(--font);
+  font: var(--fs-sm)/1.35 var(--font);
 }
-#ui .bait-target small, #ui .bait-goal-note { display: block; color: var(--ui-soft); font: 11px/1.4 var(--font); }
+#ui .bait-target small, #ui .bait-goal-note { display: block; color: var(--ui-soft); font: var(--fs-xs)/1.4 var(--font); }
 #ui .bait-target.bait-weekly { background: #19364a; }
 #ui .bait-weekly small:first-child { color: #8fe6d4; }
 #ui .bait-target[aria-pressed=true] { box-shadow: inset 3px 0 #feae34; }

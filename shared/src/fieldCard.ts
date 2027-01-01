@@ -5,7 +5,8 @@
 // - pouchSeeds() / notePouchSeed(): the last seeds you used that you still own (then the rest by count), for the pouch chip.
 // No clock, no rng: `now` is passed in.
 import { knowsRecipe, type RecipeKnower } from './recipeKnown.ts';
-import { SEED_POUCH_SLOTS } from './config.ts';
+import { CARD_MAX_MS, SEED_POUCH_SLOTS } from './config.ts';
+import { readingMs, shortTextMs } from './text.ts';
 import { isBlockId } from './blockTypes.ts';
 import { companionLine } from './farmCompanions.ts';
 import { growthStage, readyInMs, type PlantStage } from './farm.ts';
@@ -71,6 +72,12 @@ export interface FieldCard {
   ripe: boolean;
   /** At most three short lines: splice partner + clue, companion, watered (only while watering is on), or how to harvest. */
   lines: string[];
+}
+
+/** A plain status stays brief. Allow the normal reading pace for any extra guidance below it. */
+export function fieldCardMs(card: Pick<FieldCard, 'title' | 'stageText' | 'timeText' | 'lines'>): number {
+  if (card.lines.length) return readingMs(card.lines.join(' '));
+  return shortTextMs([card.title, card.stageText, card.timeText].join(' '), CARD_MAX_MS);
 }
 
 export interface FieldCardInput {

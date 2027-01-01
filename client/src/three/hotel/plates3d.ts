@@ -1,7 +1,8 @@
 // DOOR PLATES of a landing (GH3, docs/PLAN-GRAND-HOTEL.md 2.3): ONE canvas atlas per landing (7 plates, one draw call), drawn by code: a brass
-// plate, the name on one or two lines, and a plum 'Townsfolk' ribbon with what kind of
-// room it is (never stars: they are residents, not players); your own plate has its stars in words, a gold rim and says 'Your room'. Pixel-crisp (nearest filter). The plate data comes from shared grandHotel.ts plateOf / landingOf.
+// plate, the name, room and a plum 'Townsfolk' ribbon on separate rows
+// (never stars for residents). Your own plate says 'Your room' with its stars in words. Data from grandHotel.ts plateOf / landingOf.
 import * as THREE from 'three';
+import { boardFont } from '../tavern/boardFont.ts';
 import { PALETTE, PALETTE_NAMES, type LandingDoor, type PaletteName, type Plate } from '@pixel-hotel/shared';
 
 /** One plate on the atlas, in canvas px (the plate frame model is 1.2 x 0.42 units: about 3 : 1). */
@@ -28,27 +29,23 @@ function drawPlate(g: CanvasRenderingContext2D, p: Plate, x: number, y: number):
   g.fillRect(x, y, 2, h);
   g.fillRect(x + w - 2, y, 2, h);
   g.fillStyle = pal('ink');
-  g.font = `${p.lines.length > 1 ? 11 : 13}px 'Pixelify Sans', monospace`;
-  g.textBaseline = 'top';
-  const tx = x + 8;
-  p.lines.forEach((line, i) => g.fillText(line, tx, y + (p.lines.length > 1 ? 4 + i * 12 : 8), w - (tx - x) - 4));
-  // The stars of the room in words under the name (owner: no symbols or little pictures on a thing).
-  if (p.stars > 0) {
-    g.fillStyle = pal('crimson');
-    g.font = "9px 'Pixelify Sans', monospace";
-    g.fillText(p.stars === 1 ? '1 star' : `${p.stars} stars`, tx, y + 30, 44);
-  }
-  if (p.room) {
-    g.fillStyle = pal('crimson');
-    g.font = "9px 'Pixelify Sans', monospace";
-    g.fillText(p.room, tx, y + 30, 74);
-  }
+  const family = boardFont();
+  const cx = x + w / 2;
+  const width = w - 10;
+  g.textBaseline = 'middle';
+  g.textAlign = 'center';
+  g.font = `13px ${family}`;
+  const detail = p.stars ? (p.stars === 1 ? '1 star' : `${p.stars} stars`) : p.room;
+  const area = p.townsfolk ? 26 : h - 4;
+  const middle = y + 2 + area / 2;
+  g.fillText(p.lines.join(' '), cx, middle - (detail ? area / 4 : 0), width);
+  g.font = `12px ${family}`;
+  if (detail) g.fillText(detail, cx, middle + area / 4, width);
   if (p.townsfolk) {
     g.fillStyle = pal('plum');
-    g.fillRect(x + w - 34, y + h - 12, 32, 10);
-    g.fillStyle = pal('cream');
-    g.font = "7px 'Pixelify Sans', monospace";
-    g.fillText('Townsfolk', x + w - 33, y + h - 11, 30);
+    g.fillRect(x + 2, y + h - 14, w - 4, 12);
+    g.fillStyle = pal('white');
+    g.fillText('Townsfolk', cx, y + h - 8, width);
   }
 }
 

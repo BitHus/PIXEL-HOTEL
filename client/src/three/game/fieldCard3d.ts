@@ -2,10 +2,10 @@
 // card pops above it: the name (rank colour), the stage, the time left in words, and up to three plain lines from the real rules
 // (shared/src/fieldCard.ts: splice partner + clue ladder, companion row, watered only while watering is on, an errand ask, what the
 // crop is for in the tavern). It replaces the "Not ripe
-// yet: N min" toast. It stays a short while (shared shortTextMs, at most CARD_MAX_MS 4 s), the time line ticks each second, and any press
+// yet: N min" toast. Extra lines get reading time, the time line ticks each second, and any press
 // elsewhere closes it. Never a button, never over a panel (fieldCard3d.css). No rules here.
 import { recipeViewer } from '../../api/recipeViewer.ts';
-import { CARD_MAX_MS, fieldCard, shortTextMs, type FieldErrand, type GameAPI, type Plant } from '@pixel-hotel/shared';
+import { fieldCard, fieldCardMs, type FieldErrand, type GameAPI, type Plant } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import './fieldCard3d.css';
 
@@ -61,13 +61,19 @@ export function createFieldCard3d(ui: HTMLElement, api: GameAPI) {
     const w = card.offsetWidth || 220;
     const h = card.offsetHeight || 90;
     const x = Math.min(Math.max(8, p.x - w / 2), innerWidth - w - 8);
-    const y = Math.min(Math.max(8, p.y - h - 14), innerHeight - h - 8);
+    // A wrapped title can push the card behind the guide. Move below a high plant instead.
+    const guide = ui.querySelector('.g2:not([hidden])')?.getBoundingClientRect();
+    const top = Math.max(64, (guide?.bottom ?? 0) + 8);
+    const bar = ui.querySelector('.hotbar')?.getBoundingClientRect();
+    const bottom = (bar?.height ? bar.top : innerHeight) - 8;
+    const above = p.y - h - 14;
+    const y = Math.min(Math.max(top, above >= top ? above : p.y + 14), bottom - h);
     card.style.left = `${Math.round(x)}px`;
     card.style.top = `${Math.round(y)}px`;
   };
 
-  const draw = (): string => {
-    if (!shown) return '';
+  const draw = (allowReading = false): void => {
+    if (!shown) return;
     const c = fieldCard({ plant: shown.plant, now: shown.now(), found, watering, craved, errand, who: recipeViewer() ?? {} });
     name.textContent = c.title;
     name.style.color = `var(--rank-${c.rank}, var(--ui-accent, #feae34))`;
@@ -78,7 +84,7 @@ export function createFieldCard3d(ui: HTMLElement, api: GameAPI) {
     lines.replaceChildren(...c.lines.map((l) => el('div', 'field-card-line', l)));
     const p = shown.at();
     if (p) place(p);
-    return [c.title, c.stageText, c.timeText, ...c.lines].join(' ');
+    if (allowReading) until = Math.max(until, performance.now() + fieldCardMs(c));
   };
 
   const hide = (): void => {
@@ -98,14 +104,16 @@ export function createFieldCard3d(ui: HTMLElement, api: GameAPI) {
     show(s: FieldCardShow): void {
       shown = s;
       card.hidden = false;
-      const text = draw();
-      until = performance.now() + shortTextMs(text, CARD_MAX_MS); // TEXT TRIM 15 Dec: a card without a decision, at most 4 s
+      until = 0;
+      draw(true);
       if (timer === null)
         timer = setInterval(() => {
           if (!shown || performance.now() > until) return hide();
           draw();
         }, 1000);
-      void learn().then(() => shown === s && draw());
+      void learn().then(() => {
+        if (shown === s) draw(true);
+      });
     },
     hide,
     get shown(): boolean {

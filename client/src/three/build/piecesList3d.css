@@ -145,9 +145,10 @@
 
 #ui .pieces-name {
   flex: 0 1 auto;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
 }
 
 /* The count hugs the name as a small tag; a spacer pushes nothing, rows stay compact. */
@@ -155,7 +156,8 @@
   flex: none;
   margin-right: auto;
   color: var(--ui-accent, #fee761);
-  font-size: 11px;
+  font-size: var(--fs-xs);
+  line-height: 1.35;
 }
 
 #ui .pieces-empty {
