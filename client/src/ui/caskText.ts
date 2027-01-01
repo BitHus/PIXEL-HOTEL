@@ -1,6 +1,6 @@
 // Step K2b: the words and numbers of the Cask panel (pure, tested). The panel itself (caskPanel.ts) only draws them.
 
-import { CASK_SLOTS, caskTier, getDrinkType, nextTierInMs, ripenMinutes, type Bonuses, type Cask, type CaskCap, type CaskTier, type DrinkId } from '@pixel-hotel/shared';
+import { CASK_SLOTS, caskTier, getDrinkType, getMaterialType, nextTierInMs, ripenMinutes, type Bonuses, type Cask, type CaskCap, type CaskTier, type DrinkId, type MaterialId } from '@pixel-hotel/shared';
 import { cookTimeText } from './cookingPanel.ts';
 
 export const CASK_HINT = 'Casks ripen by themselves, also while you are away. Nothing ever spoils.';
@@ -67,6 +67,44 @@ export function caskStatusText(v: CaskSlotView): string {
   const time = v.nextInMs < 3_600_000 ? cookTimeText(v.nextInMs)
     : `${Math.floor(minutes / 60)} h${rest ? ` ${rest} min` : ''}`;
   return `${tierLabel(next)} in ${time}.`;
+}
+
+/** 'Aged in 27 min.': whole minutes, so a button beside it is not drawn anew under the finger every second. */
+function nextWords(v: CaskSlotView): string {
+  return `${tierLabel(v.tier === 'fresh' ? 'aged' : v.tier === 'aged' ? 'vintage' : 'reserve')} ${caskWait(v.nextInMs)}.`;
+}
+
+/** A cask filled less than this ago comes out without a question: a wrong drink is taken back at once. */
+export const CASK_UNDO_MS = 60_000;
+
+/**
+ * TAKING IT EARLY (1 Jan): the ageing of a cask that is not done is gone once it is out, so a tap asks first. Null = take it: it is at its best,
+ * it only just went in, or the place is empty.
+ */
+export function caskAsk(v: CaskSlotView, at: number): string | null {
+  if (!v.cask || v.nextInMs === 0 || at - v.cask.startedAt < CASK_UNDO_MS) return null;
+  return `${tierLabel(v.tier)} now. ${nextWords(v)}`;
+}
+
+/** Nothing fits any more: what comes first, and when. */
+export function caskFullLine(views: readonly CaskSlotView[]): string {
+  const next = views.filter((v) => v.cask && v.nextInMs > 0).sort((a, b) => a.nextInMs - b.nextInMs)[0];
+  const full = views.length > 1 ? 'Every cask is full.' : 'This cask is full.';
+  return next ? `${full} ${views.length > 1 ? `${getMaterialType(next.cask!.drink).name}: ` : ''}${nextWords(next)}` : `${full} Tap it to take it out.`;
+}
+
+/** What you hear of your casks when you come down the stair: what is ready (and where), else what comes first. Null = nothing ripens here. */
+export function cellarNews(rows: readonly { rackUid: number; drink: MaterialId; mugs: number; tier: CaskTier; best: boolean; nextInMs: number; say: string; upstairs?: boolean; packed?: boolean }[]): { line: string; rackUid: number | null } | null {
+  const here = rows.filter((r) => !r.upstairs && !r.packed);
+  const ready = here.filter((r) => r.best);
+  const first = ready[0];
+  if (first) {
+    const name = getMaterialType((first.tier === 'fresh' ? first.drink : `${first.drink}_${first.tier}`) as MaterialId).name;
+    const more = ready.length - 1;
+    return { line: `Ready: ${first.mugs} \u00d7 ${name}${more ? ` and ${more} more cask${more === 1 ? '' : 's'}` : ''}.`, rackUid: first.rackUid };
+  }
+  const next = [...here].sort((a, b) => a.nextInMs - b.nextInMs)[0];
+  return next ? { line: `${getMaterialType(next.drink).name}: ${next.say}.`, rackUid: null } : null;
 }
 
 /** Keep occupied slots after a skill reset. Only current slots can show a Fill action. */

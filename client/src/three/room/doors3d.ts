@@ -4,7 +4,7 @@
 // door before you read anything: your room = blue-green paint, a round lit window and a key; cellar = a cask end with a tap; up from the cellar =
 // a ring of red brick; your land = an ivy arch with a picket gate and flower pots; the town = the big double door (shell/outerDoor.ts).
 import * as THREE from 'three';
-import { innDoorSpots, isPublicRoomId, type InnDoorSpot, type Room } from '@pixel-hotel/shared';
+import { innDoorSpots, isPublicRoomId, type InnDoorSpot, type Point, type Room } from '@pixel-hotel/shared';
 import { box, cyl, mat, U } from '../kit.ts';
 import { archTop, disc, lump } from './shell/shellKit.ts';
 import { board, DOOR_BRICK, DOOR_OAK, DOOR_PAINT, DOOR_STONE, doorArc, hoop, hungKey, plankLeaf, plate, ringPull, stoneJambs, stoneRing, strap, stud } from './shell/doorKit.ts';
@@ -32,6 +32,25 @@ export function pickDoorId(doors: THREE.Group, ray: THREE.Raycaster): string | n
   return null;
 }
 
+/** The top of the big cellar stair in the room's space: foot, landing edge, back wall (shared room.ts stairHides has the same slope). */
+function stairTreads(): THREE.BufferGeometry {
+  const [foot, edge, back] = [[0.05, 6.9], [2.16, 1.6], [2.16, 0]] as const;
+  const quad = (a: readonly [number, number], b: readonly [number, number]): number[] => {
+    const [p, q, r, s] = [[0, ...a], [2.7, ...a], [2.7, ...b], [0, ...b]];
+    return [p, q, r, p, r, s].flat() as number[];
+  };
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([...quad(foot, edge), ...quad(edge, back)], 3));
+}
+
+/**
+ * The floor at the big cellar stair that means "up": only the lit arrows before its foot. The rest of the door's spot is floor you walk on (1 Jan: a tap
+ * beside the foot sent you upstairs). Every other door: its whole spot.
+ */
+export function doorFloorCounts(room: Pick<Room, 'kind' | 'planV'>, d: InnDoorSpot, p: Point): boolean {
+  if (room.kind !== 'cellar' || room.planV !== 4) return true;
+  return p.y >= d.spot.y && Math.hypot((p.x - d.spot.x - d.spot.w / 2) / (1.15 * U), (p.y - d.spot.y) / (0.95 * U)) <= 1;
+}
+
 export function buildDoors(room: Room): THREE.Group {
   const group = new THREE.Group();
   // L5: a door is static, so its dozen parts merge (picking walks up to userData.doorId); the tavern and shared rooms merge lite.
@@ -55,10 +74,8 @@ export function buildDoors(room: Room): THREE.Group {
     g.userData.doorId = d.id;
     if (shellOn() && room.kind === 'cellar' && room.planV === 4) {
       // The big stair is drawn by the vault itself (shell/bigVault.ts): here only where a tap means "up".
-      // It slopes down with the steps: a box caught taps on the floor behind the low foot when the camera is turned.
-      const side = new THREE.Shape([[0, 0], [6, 0], [6, 1.5], [3.7, 1.5], [0, 0.1]].map(([x, y]) => new THREE.Vector2(x, y)));
-      const slope = new THREE.ExtrudeGeometry(side, { depth: 2.7, bevelEnabled: false }).rotateY(Math.PI / 2).translate(-1.5, 0, 0);
-      const hit = new THREE.Mesh(slope, new THREE.MeshBasicMaterial());
+      // Only its treads and the landing, one sheet over them: a solid also caught taps on the bare stone flank, seen from your casks (1 Jan).
+      const hit = new THREE.Mesh(stairTreads().translate(-g.position.x, 0, -g.position.z), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
       hit.material.visible = false;
       g.userData.onFloor = true; // never hidden with a wall
       g.add(hit);

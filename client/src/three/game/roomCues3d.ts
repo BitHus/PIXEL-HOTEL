@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { getFurnitureType, type FurnitureItem, type InteractKind, type TavernView } from '@pixel-hotel/shared';
 import { furnitureIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
-import { readyProduct } from '../core/cueBubble.ts';
+import { readyProduct, stationWait } from '../core/cueBubble.ts';
 import { personCue } from '../core/cueShapes.ts';
 import { furnitureAct, type Cue } from '../core/nearCue.ts';
 import { placedMarkOf } from '../core/worldMarkStore.ts';
@@ -54,10 +54,11 @@ export function createRoomCues(h: RoomCuesHooks): () => Cue[] {
       // Only the work stations light up, and not when they already carry a mark.
       const quiet = ready === null && (carrying || !STATIONS.has(state.kind)
         || placedMarkOf(markThing('item', item.uid)) !== null);
-      const icon = act === 'pour' ? materialIconUrl('root_ale') : act === 'brew' ? furnitureIconUrl('cellar_cask') : undefined;
+      const wait = stationWait(item.uid);
+      const icon = wait ? wait.icon : act === 'pour' ? materialIconUrl('root_ale') : act === 'brew' || act === 'age' ? furnitureIconUrl('cellar_cask') : undefined;
       // On a table or counter: the ring lies on that top.
       const y = item.onItemUid === null || box.min.y < 0.2 ? 0 : box.min.y;
-      out.push({ id: `item:${item.uid}`, x, z, y, hw, hd, top: Math.min(TOP_MAX, box.max.y) - y + 0.05, act, ...(icon ? { icon } : {}), ...(ready ? { ready } : {}), quiet, reach: 1.2 });
+      out.push({ id: `item:${item.uid}`, x, z, y, hw, hd, top: Math.min(TOP_MAX, box.max.y) - y + 0.05, act, ...(icon ? { icon } : {}), ...(ready ? { ready } : {}), ...(wait ? { note: wait.time } : {}), quiet, reach: 1.2 });
     }
     for (const g of tv?.guests ?? []) {
       const pose = guestPose(g);

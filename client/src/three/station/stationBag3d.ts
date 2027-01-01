@@ -71,6 +71,8 @@ export interface StationBagHooks {
   take(slot: number): Promise<unknown>;
   /** A tap on a filled slot that is no taking back (the forge); true = done. */
   press?(slot: number): boolean;
+  /** A tap on a filled slot that should think first: the line with its button (`run` is set here); null = take it. Carrying it to the bag never asks. */
+  ask?(slot: number): { line: string; label: string } | null;
   /** A hold on a filled slot (a sip from a cask). */
   hold?(slot: number): void;
   /** Said when nothing in the bag belongs here, with one step to get something. */
@@ -153,6 +155,10 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
   let picked: number | null = null;
   let drawn = '';
   let flying = 0;
+  /** The slot a tap asked about. */
+  let asked: number | null = null;
+  let shownQuestion: number | null = null;
+  const message = el('span');
   let said = '';
   let saidTimer = 0;
   /** What just went in; a waiting guest's line (`first`) still goes before it. */
@@ -213,21 +219,35 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
   function update(landed = false): void {
     if (flying > 0 && !landed) return; // the picture lands first, then the numbers change
     const slots = h.slots();
+    const question = asked === null ? null : h.ask?.(asked);
+    if (!question) asked = null;
     if (picked !== null && !slots.some((s) => s.slot === picked && s.icon === null)) picked = null;
     const all = bagNow().filter((e) => !root.classList.contains('low') || (h.shows?.(e.id) ?? true));
     entries = h.entries ? inOrder(all) : groupBagEntries(inOrder(all)); // its own list has its own order
     order = entries.map(e => e.id);
     const lit = entries.map(fits);
-    const l = lineText();
+    const l: StationLine = question ?? lineText();
     const extra = h.extra?.() ?? null;
-    const key = JSON.stringify([h.title(), slots, picked, lit, entries.map((e) => [e.id, e.count]), l.line, l.label, extra?.label]);
+    const key = JSON.stringify([h.title(), slots, picked, asked, lit, entries.map((e) => [e.id, e.count]), l.line, l.label, extra?.label]);
     if (key === drawn) return light();
     drawn = key;
     title.textContent = h.title();
     root.setAttribute('aria-label', h.title());
     more.replaceChildren(...(extra ? [textButton(extra.label, () => h.extra?.()?.run())] : []));
-    line.replaceChildren(el('span', '', l.line), ...(l.label && l.run ? [textButton(l.label, () => lineText().run?.(), 'primary sb-need')] : []));
-    if (amount) {
+    if (message.textContent !== l.line) message.textContent = l.line;
+    // Keep the button under the finger across countdown ticks. During a flight the visible question can lag behind asked.
+    if (asked === null || asked !== shownQuestion) {
+      const slot = asked;
+      shownQuestion = slot;
+      line.replaceChildren(message);
+      if (l.label && (question || l.run)) line.append(textButton(l.label, () => {
+        if (slot !== asked) return;
+        if (slot === null) lineText().run?.();
+        else void takeOut(slot, undefined, true);
+      }, 'primary sb-need'));
+    }
+    // The question temporarily replaces the selector. Keep its value for the next bag tap.
+    if (amount && asked === null) {
       const max = entries.reduce((n, e, i) => lit[i] ? Math.max(n, h.fit(e.id, e.count, false, picked).puts[0]?.qty ?? 0) : n, 0);
       if (max > 1) {
         const previous = Number(amount.value);
@@ -239,7 +259,7 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
     }
     slotsEl.replaceChildren(
       ...slots.map((s) => {
-        const b = buildSlot({ cls: `sb-slot${s.done ? ' done' : ''}${s.slot === picked ? ' on' : ''}`, icon: s.icon, count: s.count, alwaysCount: !s.single, label: s.icon ? `${s.single ? '' : `${s.count} `}${s.name}. ${s.note ?? ''}${s.worth ? ` Worth ${s.worth.now} gems each${s.worth.next === null ? '' : `, then ${s.worth.next}`}.` : ''} ${s.act ?? 'Tap to take it back'}` : h.empty });
+        const b = buildSlot({ cls: `sb-slot${s.done ? ' done' : ''}${s.slot === picked || s.slot === asked ? ' on' : ''}`, icon: s.icon, count: s.count, alwaysCount: !s.single, label: s.icon ? `${s.single ? '' : `${s.count} `}${s.name}. ${s.note ?? ''}${s.worth ? ` Worth ${s.worth.now} gems each${s.worth.next === null ? '' : `, then ${s.worth.next}`}.` : ''} ${s.act ?? 'Tap to take it back'}` : h.empty });
         b.dataset.slot = String(s.slot);
         if (!s.icon && !s.out) b.append(el('span', 'sb-plus', '+'));
         if (s.progress !== undefined && s.icon) {
@@ -322,7 +342,7 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
     haptic('tap');
     audio3d.sfx('click');
     said = did = '';
-    picked = null;
+    picked = asked = null;
     const flights = plan.puts.map((p) => {
       const to = slotEl(p.slot)?.getBoundingClientRect();
       return to ? fly(src, from, to, at !== undefined) : Promise.resolve();
@@ -342,16 +362,22 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
     });
   }
 
-  async function takeOut(slot: number, at?: DOMRect): Promise<void> {
+  async function takeOut(slot: number, at?: DOMRect, sure = at !== undefined): Promise<void> {
     const b = slotEl(slot);
     const src = b?.querySelector('img')?.src;
     if (!b || !src) {
+      asked = null;
       picked = picked === slot ? null : slot;
       return update();
     }
     haptic('tap');
     audio3d.sfx('click');
     said = did = '';
+    if (!sure && h.ask?.(slot)) {
+      asked = slot;
+      return update();
+    }
+    asked = null;
     if (h.press?.(slot)) return;
     const g = grid.getBoundingClientRect();
     const flight = fly(src, at ?? b.getBoundingClientRect(), new DOMRect(g.left + 4, g.top + 4, 48, 48));
@@ -577,6 +603,7 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
       letGo(null);
       swipe = null;
       picked = slot;
+      asked = null;
       if (amount) amount.value = '0';
       lead = item;
       order = null;

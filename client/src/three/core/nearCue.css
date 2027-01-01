@@ -54,6 +54,22 @@
   z-index: 1;
   flex: none;
 }
+/* How long still (a cask that ripens). */
+.nc-note {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 3px);
+  translate: -50% 0;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: #181425;
+  color: #fff6e0;
+  font: 700 13px/1.2 var(--font);
+  white-space: nowrap;
+}
+.nc-note[hidden] {
+  display: none;
+}
 /* You need this tool and do not have it: an amber rim (the picture itself names the tool). */
 .nc-bubble.lacks {
   background: #feae34;

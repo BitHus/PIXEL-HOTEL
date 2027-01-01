@@ -1,8 +1,8 @@
 // Review 21 Dec: a floor tap on the cellar stair foot is a floor tap; only the arch itself travels (shared doorTapAt has the same rule).
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { BUILD_CELL, createRoom, type InnDoorSpot, innDoorSpots, type Room } from '@pixel-hotel/shared';
-import { buildDoors, pickDoorId } from './doors3d.ts';
+import { BUILD_CELL, createRoom, type InnDoorSpot, innDoorSpots, innDoorWalkSpot, type Room } from '@pixel-hotel/shared';
+import { buildDoors, doorFloorCounts, pickDoorId } from './doors3d.ts';
 
 const at = (d: InnDoorSpot, fx: number, fz: number): THREE.Vector3 =>
   new THREE.Vector3((d.spot.x + d.spot.w * fx) / BUILD_CELL, 0, (d.spot.y + d.spot.h * fz) / BUILD_CELL);
@@ -65,5 +65,24 @@ describe('picking the big cellar stair', () => {
     }
     expect(pickDoorId(doors, aim(new THREE.Vector3(1.3, 1, 4), 45))).toBe('cellar_to_tavern');
     expect(pickDoorId(doors, aim(new THREE.Vector3(3.2, 0, 6.6), 45))).toBeNull();
+  });
+
+  it('the landing is the way up, the bare stone flank below the steps is not', () => {
+    expect(pickDoorId(doors, aim(new THREE.Vector3(1.3, 2.16, 0.8), 45))).toBe('cellar_to_tavern');
+    for (const z of [2, 3.5, 5]) {
+      const to = new THREE.Vector3(2.7, 0.15, z);
+      const from = to.clone().add(new THREE.Vector3(8, 6, 0));
+      expect(pickDoorId(doors, new THREE.Raycaster(from, to.clone().sub(from).normalize())), `z ${z}`).toBeNull();
+    }
+  });
+
+  it('on the floor only the lit arrows before the foot go up, and the guide ring lies on them', () => {
+    const d = innDoorSpots(room).find((s) => s.id === 'cellar_to_tavern')!;
+    const p = (fx: number, fy: number) => ({ x: d.spot.x + d.spot.w * fx, y: d.spot.y + d.spot.h * fy });
+    expect(doorFloorCounts(room, d, p(0.5, 0.5))).toBe(true);
+    expect(doorFloorCounts(room, d, innDoorWalkSpot(room, 'cellar_to_tavern')!)).toBe(true);
+    for (const [x, y] of [[0.05, 0.5], [0.95, 0.5], [0.15, 0.9], [0.5, 0.99]] as const) expect(doorFloorCounts(room, d, p(x, y)), `${x} ${y}`).toBe(false);
+    const garden = innDoorSpots({ ...createRoom(2, 'shop', 1, 1), planV: 2 })[0]!;
+    expect(doorFloorCounts({ kind: 'shop' }, garden, { x: garden.spot.x, y: garden.spot.y })).toBe(true);
   });
 });
