@@ -308,8 +308,6 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
   });
   /** A tap on the room in play; true = it met a thing (guest, station, door ...), false = open floor. */
   const tapRoom = (at: Screen): boolean => {
-    // Pond and beach share the pending cast. A new tap replaces it, even if the walk finishes before the cooldown.
-    lake.dropNextCast();
     // FREE LOOK: a room tap acts (serve, use, sit, walk): a look around eases back onto the avatar.
     rig.acted();
     const guestId = discAt(at);
@@ -470,7 +468,6 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       const cell = `${Math.floor(p.x / BUILD_CELL)}:${Math.floor(p.y / BUILD_CELL)}`;
       if (cell === holdCell) return;
       holdCell = cell;
-      lake.dropNextCast();
       walkTo(at, false);
     },
     turn: (d) => (h.runOn() ?? rig).turn(d),

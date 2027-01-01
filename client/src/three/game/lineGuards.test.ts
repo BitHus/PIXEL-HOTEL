@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { createNextCast, createOneAtATime, onFreeEscape } from './lineGuards.ts';
+import { createOneAtATime, onFreeEscape } from './lineGuards.ts';
 
 type Key = (e: Event) => void;
 /** A page's window: its capture listeners hear a key before the others (Node's own EventTarget keeps no phases). */
@@ -53,26 +53,4 @@ it('one step at a time; a failed step never blocks the next one', async () => {
   await new Promise((r) => setTimeout(r, 0));
   expect(got).toEqual([2]);
   vi.restoreAllMocks();
-});
-
-it('a cast asked for too soon goes by itself when it may: once, and only the last one', () => {
-  let open = false;
-  const did: string[] = [];
-  const next = createNextCast(() => open);
-  expect(next.now(() => did.push('a'))).toBe(false);
-  expect(next.now(() => did.push('b'))).toBe(false);
-  next.frame();
-  expect(did).toEqual([]);
-  open = true;
-  next.frame();
-  next.frame();
-  expect(did).toEqual(['b']);
-  expect(next.now(() => did.push('c'))).toBe(true); // the asker casts itself
-  next.frame();
-  open = false;
-  next.now(() => did.push('d'));
-  next.drop(); // walked away
-  open = true;
-  next.frame();
-  expect(did).toEqual(['b']);
 });

@@ -398,7 +398,7 @@ export function setupBeach3d(h: Beach3dHooks) {
     if (!pond) return;
     const since = castGen;
     const later = (): void => void (since === castGen && things && !pond.fishing && fish(tapped));
-    if (!pond.ready(later)) return;
+    if (!pond.ready()) return;
     if (await lacksTool(api, 'rod')) return offerTool({ ...takeHooks, goOn: later }, 'rod');
     const aim = castToward(me.pos, tapped, (p) => beachCast(me.pos, p, caveOpen));
     if (!aim) return toast('There is no way to that water.');

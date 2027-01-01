@@ -60,7 +60,7 @@ import { type Carrier3d, createCarrier3d } from '../fx/surpriseCarrier3d.ts';
 import { CHEST_BEHIND, CHEST_DIP, CHEST_REEL_NOTE, CHEST_SHADOW, CHEST_SUNK, chestColor, chestLostText, chestRank, chestReelText } from './fishChestLook.ts';
 import { freeHeldCopies, showHeld, showThrough } from '../core/avatarXray3d.ts';
 import { createFishLeap } from './fishLeap3d.ts';
-import { createNextCast, createOneAtATime, onFreeEscape } from './lineGuards.ts';
+import { createOneAtATime, onFreeEscape } from './lineGuards.ts';
 import { createFishLine } from './fishLine3d.ts';
 import { biteRings, bobberPose, castRecovery, DIVE_RATE, glide, type Glide, RISE_RATE, standAside, fishGlint, NIBBLE_WEIGHT, fightLeapNow, flightElapsed, lineHum, lineSag, openingMove, OPENING_LEAP_MS, pressCounts, rodKick, rodLoad, sagStep, springStep, thrashSplash, type RodSpring } from './fishFeel.ts';
 import { createBiteTray } from './biteTray3d.ts';
@@ -484,7 +484,7 @@ export function setupLake3d(h: Lake3dHooks) {
   let castAge: number | null = null;
   /** Ms since the bobber landed; null = it is still in the air. */
   let landedMs: number | null = null;
-  const nextCast = createNextCast(() => fishRecastReady(earlyAt, performance.now()));
+  const castReady = (): boolean => fishRecastReady(earlyAt, performance.now());
   /** SMOOTH 25 DEC: how deep the bobber is pulled down and how far it is towed (world units), gliding; ms since the bite; and a line that
    *  comes in empty: from where and how long ago. */
   const REST: Glide = { x: 0, v: 0 };
@@ -599,7 +599,6 @@ export function setupLake3d(h: Lake3dHooks) {
     } else if (!landed) putRodAway();
   }
   function stopFishing(): void {
-    nextCast.drop();
     if ((landing || homing) && !session && !casting) {
       leap.clear();
       putRodAway();
@@ -616,7 +615,7 @@ export function setupLake3d(h: Lake3dHooks) {
 
   const tapWater = async (p: Point): Promise<void> => {
     const cast = (): void => void (active && !session && !casting && tapWater(p));
-    if (!nextCast.now(cast)) return;
+    if (!castReady()) return;
     const plan = await api.castAt(p);
     if (!plan && (await lacksTool(api, 'rod'))) return offerTool({ ...takeHooks, goOn: cast }, 'rod'); // TOOLS 21 DEC
     if (!plan) return toast('There is no way to the water there.');
@@ -705,7 +704,6 @@ export function setupLake3d(h: Lake3dHooks) {
   /** The line goes out toward `spot` (world, on the water): the rod in the hand, the bar waits. Returns the cast's generation. */
   function beginCast(spot: THREE.Vector3, stocked: readonly string[] = []): number {
     const my = ++gen;
-    nextCast.drop();
     castStocked = stocked;
     beachCast = false;
     river = false;
@@ -844,7 +842,7 @@ export function setupLake3d(h: Lake3dHooks) {
 
   /** W6: a tap on a pond water column in the realm: walk to the nearest bank cell (never the water), face the water, cast. */
   const tapPond = (o: PondCast): void => {
-    if (!nextCast.now(() => void (realmOn && !session && !casting && tapPond(o)))) return;
+    if (!castReady()) return;
     const spot = o.plan?.spot ?? nearestPondCast(o.grid, o.from, o.water);
     const bob = o.plan?.bobber ?? (spot ? pondBobberCell(o.grid, spot, o.water) : null);
     if (!spot || !bob) return toast('There is no way to the water there.');
@@ -1165,7 +1163,6 @@ export function setupLake3d(h: Lake3dHooks) {
   };
 
   const updateFishing = (dtMs: number, t: number): void => {
-    nextCast.frame();
     if (landedMs !== null) landedMs += dtMs;
     warmUp();
     bar.turn(dtMs);
@@ -1414,8 +1411,6 @@ export function setupLake3d(h: Lake3dHooks) {
     readonly reeling: boolean;
     /** A quick tap that did not come through press(): a tap on the line while one is out. False = no line. */
     tapLine(): boolean;
-    /** Forget a recast waiting for the cooldown, leaving any active line alone. */
-    dropNextCast(): void;
     /** Redirect an approach to the river without interrupting an active line or catch. */
     cancelCastWalk(): boolean;
     waterAt(p: Point | null): boolean;
@@ -1436,8 +1431,8 @@ export function setupLake3d(h: Lake3dHooks) {
       /** A tap on a pond water column (getCell = R_WATER): walk to the bank, cast with the lake rules. */
       tap(o: PondCast): void;
       bait(): FishBait | undefined;
-      /** May a line go out now? False = too soon after an early pull: `go` runs by itself when it may. */
-      ready(go: () => void): boolean;
+      /** A premature tap expires immediately, even if the player stays at the bank. */
+      ready(): boolean;
       /** Realm water already started its own fishing session. No `scene` = the park's own river (woods/parkWood3d.ts). */
       castAt(o: WaterCast): void;
       /** While a pond line is out a press anywhere is the reel press; true = claimed (the realm must not punch or walk). */
@@ -1461,7 +1456,7 @@ export function setupLake3d(h: Lake3dHooks) {
       },
       tap: (o) => tapPond(o),
       bait: bagBait,
-      ready: (go) => nextCast.now(go),
+      ready: castReady,
       castAt: (o) => castAtWater(o),
       press() {
         if (inPond && nowShow().quiet) return true; // F2: still the reeling thumb
@@ -1500,7 +1495,6 @@ export function setupLake3d(h: Lake3dHooks) {
       bar.water(false);
       return true;
     },
-    dropNextCast: nextCast.drop,
     cancelCastWalk() {
       if (!casting || !me.c.walking || session || show.quiet) return false;
       stopFishing();
@@ -1524,7 +1518,6 @@ export function setupLake3d(h: Lake3dHooks) {
       return { x: (p.x + target.x) / 2, z: (p.z + target.z) / 2 };
     },
     walkedAway() {
-      nextCast.drop();
       if (active && !show.quiet) show.close();
       if (active && (session !== null || casting)) stopFishing();
       // S2: up from a park bench by the stick or the keys: step back onto the floor cell first (the stick then steers from there).

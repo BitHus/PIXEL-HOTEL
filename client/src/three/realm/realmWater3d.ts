@@ -161,7 +161,7 @@ export function createRealmWater3d(h: RealmWater3dHooks) {
         if (!target || typeof target === 'string' || target.x !== cell.x || target.y !== cell.y || target.z !== cell.z) return;
       }
     }
-    if (!pond.ready(() => void (h.active() && !pond.fishing && !h.walker()?.walking && fish(cell, retry, post)))) return;
+    if (!pond.ready()) return;
     if (retry && pond.fishing) pond.stop(); // a new cast brings the old line in first (before the API starts the new session)
     busy = true;
     let res;

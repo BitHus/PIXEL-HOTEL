@@ -1,1 +1,1 @@
-- 1 Jan (local). Fishing listens better: a double tap no longer pulls the line up, a tap right after pulling too early still casts, the left thumb can reel too, 'Hold rod' casts at once, 'Let go!' comes before the line breaks, and your last bait is told.
+- 1 Jan (local). Fishing listens better: a double tap no longer pulls the line up, a tap during cooldown never spends bait later, the left thumb can reel too, 'Hold rod' casts at once, 'Let go!' comes before the line breaks, and your last bait is told.
