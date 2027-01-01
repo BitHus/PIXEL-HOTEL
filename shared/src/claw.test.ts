@@ -313,6 +313,15 @@ describe('tries and tokens', () => {
     expect(clawTries(s, '2026-11-30').free).toBe(0);
     expect(ensurePile(s, '2026-12-02').tavern.claw.pile!.day).toBe('2026-12-02');
   });
+  it('refuses yesterday’s aim without spending a try and respects the effective day after clock rollback', () => {
+    const state = ensurePile(fresh(), DAY);
+    const input = { ...MISS, pileDay: clawView(state, DAY).day };
+    const next = '2026-12-02';
+    expect(playClaw(state, input, next, 0)).toEqual({ refused: 'pile_changed' });
+    const refreshed = ensurePile(state, next);
+    expect(clawTries(refreshed, next).free).toBe(CLAW_FREE_PER_DAY);
+    expect(playClaw(refreshed, { ...input, pileDay: next }, DAY, 0)).toMatchObject({ paidWith: 'free' });
+  });
   it('a bad aim is refused and nothing is spent', () => {
     expect(playClaw(fresh(), { xMs: Number.NaN, zMs: 0, dropMs: 0 }, DAY, 0)).toEqual({ refused: 'bad_aim' });
     expect(playClaw(fresh(), { xMs: -5, zMs: 0, dropMs: 0 }, DAY, 0)).toEqual({ refused: 'bad_aim' });

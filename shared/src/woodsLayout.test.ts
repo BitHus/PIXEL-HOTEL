@@ -1,17 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { BUILD_CELL } from './config.ts';
 import { WOODS_CAST_REACH_PX, WOODS_REACH_PX } from './config/woods.ts';
-import { getFurnitureType, roomBlockers } from './furniture.ts';
 import { castSpots, isWaterCell, treeStand, TREE_COUNT } from './lakeLayout.ts';
-import { buildNavGrid, cellAt, findPath, isCellFree } from './nav.ts';
+import { cellAt, findPath, isCellFree } from './nav.ts';
 import { buildWalkGrid } from './navHeights.ts';
-import { liveSpaceDef } from './net/liveSpace.ts';
-import { parkSeats } from './parkSeats.ts';
+import { liveSpaceDef, liveWalk } from './net/liveSpace.ts';
+import { parkSeatPx, parkSeats } from './parkSeats.ts';
 import { createRoom, rectsOverlap } from './room.ts';
 import { onParkGate, parkArrival } from './townPark.ts';
 import { woodsCast, woodsStands, woodsWaterAt } from './woods.ts';
 import {
-  inPondCell, isParkRoom, lineDistTo, pathDist, WOODS_PATHS, PARK_RESTS, parkRoom, pondRoom, pondWirePoint, riverEdge, riverMid, WOODS, WOODS_NODES, woodsArrival, woodsBlocked, woodsBridge, woodsCell,
+  inPondCell, isParkRoom, lineDistTo, pathDist, WOODS_PATHS, PARK_RESTS, parkRoom, pondRoom, parkWirePoint, riverEdge, riverMid, WOODS, WOODS_NODES, woodsArrival, woodsBlocked, woodsBridge, woodsCell,
   woodsExitRect, woodsGateAt, WOODS_WAYS, woodsWayAt, woodsWayRect,
 } from './woodsLayout.ts';
 
@@ -123,15 +122,21 @@ describe('the town park and its wood are one place', () => {
     for (const s of spots) expect(s.x < WOODS.pond.w * BUILD_CELL && s.y < WOODS.pond.h * BUILD_CELL).toBe(true);
   });
 
-  it('online: the server keeps its 18 x 12 park, and your own spot always lands on a free cell of it', () => {
+  it('online: walks reach both doorsteps exactly, with the original pond seats still in place', () => {
     const def = liveSpaceDef('park')!;
-    expect([def.room.w, def.room.h]).toEqual([WOODS.pond.w * BUILD_CELL, WOODS.pond.h * BUILD_CELL]);
-    const inside = px(9, 9);
-    expect(pondWirePoint(inside)).toBe(inside);
-    const small = buildNavGrid(def.room, roomBlockers(def.room, [], getFurnitureType));
-    for (const p of [px(30, 7), px(9, 20), px(40, 42), px(24, 49), px(0, 50), { x: -5, y: 3 }]) {
-      const w = cellAt(small, pondWirePoint(p));
-      expect(isCellFree(small, w.c, w.r), `${p.x},${p.y}`).toBe(true);
+    expect(def.room).toEqual(park);
+    expect(def.arrival).toEqual(from);
+    expect(def.seats).toEqual(parkSeats(WOODS.pond.w, WOODS.pond.h).map(parkSeatPx));
+    for (const way of WOODS_WAYS) {
+      const { c, r } = WOODS.ways[way];
+      const door = px(c, r);
+      expect(liveWalk(def, def.arrival, parkWirePoint(door, def.seats!))?.at(-1)).toEqual(door);
+    }
+    for (const seat of def.seats!) {
+      const p = parkWirePoint(seat, def.seats!);
+      expect(p).toEqual(seat.stand);
+      const w = cellAt(def.grid, p);
+      expect(isCellFree(def.grid, w.c, w.r)).toBe(true);
     }
   });
 });

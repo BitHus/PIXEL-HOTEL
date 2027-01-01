@@ -1,12 +1,12 @@
 // THE TOWN PARK AND ITS WOOD ARE ONE PLACE (owner 24 Dec 2026: "better just make ONE of them together"): the lie of the land. The pond garden
 // (the saved lakeside room, 18 x 12 cells, always at cell 0, 0) with a lawn beside it and the old woodland under it: campfire, gazebo, river with
-// a stone bridge, deep forest. The SAVED room stays 18 x 12 (no save change, the server's live space 'park' is that same room); parkRoom() shows it
+// a stone bridge, deep forest. The SAVED room stays 18 x 12; parkRoom() shows it on both client and server
 // wide. Pure; the things you use are woods.ts, the pond is lakeLayout.ts, the look is client three/woods/. Numbers: shared/data/woods.json.
 import data from '../data/woods.json';
 import { BUILD_CELL } from './config.ts';
 import { WOODS_FORAGE_REGROW_MS, WOODS_ROCK_REGROW_MS, WOODS_TREE_REGROW_MS, type WoodsTreeKind } from './config/woods.ts';
 import { isPierCell, isWaterCell, lakeBlockers } from './lakeLayout.ts';
-import { benchSeats, type ParkSeat } from './parkSeats.ts';
+import { benchSeats, type ParkSeat, type ParkSeatPx } from './parkSeats.ts';
 import type { ForageKind } from './realm/forage.ts';
 import { rectsOverlap, ROOM_SHAPES, type Room, type RoomShape } from './room.ts';
 import type { NeededTool } from './toolNeed.ts';
@@ -248,7 +248,7 @@ export function parkRoom(room: Room): Room {
   return { ...room, shape: PARK_SHAPE, w: WOODS.w * BUILD_CELL, h: WOODS.h * BUILD_CELL };
 }
 export const isParkRoom = (room: Pick<Room, 'shape'>): boolean => room.shape === PARK_SHAPE;
-/** The pond garden alone: the lakeside room as it is saved (the pond's townsfolk and dressing, the server's space). */
+/** The pond garden alone: the lakeside room as it is saved (the pond's townsfolk and dressing). */
 export const pondRoom = (room: Room): Room => ({ ...room, shape: 'lakeside', w: WOODS.pond.w * BUILD_CELL, h: WOODS.pond.h * BUILD_CELL });
 
 let blockMemo: Rect[] | null = null;
@@ -297,15 +297,10 @@ export function woodsWayAt(p: Point): WoodsWay | null {
   }) ?? null;
 }
 
-/** Online: the server's park is the pond garden. Where the others see you: your own spot there, else the nearest edge cell of it. */
-export function pondWirePoint(p: Point): Point {
-  if (p.x >= 0 && p.y >= 0 && p.x < WOODS.pond.w * BUILD_CELL && p.y < WOODS.pond.h * BUILD_CELL) return p;
-  const c0 = Math.max(0, Math.min(WOODS.pond.w - 1, Math.floor(p.x / BUILD_CELL)));
-  const r0 = Math.max(0, Math.min(WOODS.pond.h - 1, Math.floor(p.y / BUILD_CELL)));
-  let best = { c: c0, r: r0, d: Infinity };
-  for (let r = 0; r < WOODS.pond.h; r++) for (let c = 0; c < WOODS.pond.w; c++) {
-    const d = Math.hypot(c - c0, r - r0);
-    if (d < best.d && !woodsBlocked(c, r)) best = { c, r, d };
-  }
-  return px({ x: best.c + 0.5, y: best.r + 0.5 });
+/** On reconnect a bench is off the path. Walk to its stand point, even when halfway onto an outer seat. */
+export function parkWirePoint(p: Point, seats: readonly ParkSeatPx[]): Point {
+  const seat = seats.find((s) => Math.abs(s.x - p.x) < 1 && Math.abs(s.y - p.y) < 1);
+  if (seat) return seat.stand;
+  if (p.x >= 0 && p.y >= 0) return p;
+  return { x: p.x < 0 ? BUILD_CELL / 2 : p.x, y: p.y < 0 ? BUILD_CELL / 2 : p.y };
 }

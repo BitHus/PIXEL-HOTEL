@@ -16,6 +16,8 @@ import {
 
 /** One try: when each press came, in ms since its stage began (stage 2 begins at the stage 1 press, stage 3 at the stage 2 press). */
 export interface ClawInput {
+  /** Day of the visible pile, when playing from the cabinet. */
+  pileDay?: string;
   xMs: number;
   zMs: number;
   dropMs: number;

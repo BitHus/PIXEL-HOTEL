@@ -92,7 +92,7 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
   const landDoor: DoorHere = { key: 'park-land', out: OUT_RIGHT, label: 'To your land', go: () => { going = 'park-land'; h.toLand(); } };
   /** In at the mine or the crypt, or why it is still shut. */
   const goIn = (w: WoodsWay): void => {
-    going = `park-${w}`;
+    watch.retry(wayDoor[w]);
     void api.getPlayer().then((p) => {
       if (!nodes) return;
       const shut = stageLockLine(w) ?? (w === 'mine' ? mineLockText(p.level) : null);
@@ -320,14 +320,21 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
     return out;
   };
   lake.tap = (ray, ground) => {
-    if (!nodes || lake.fishing) return base.tap(ray, ground);
+    if (!nodes) return base.tap(ray, ground);
+    if (lake.fishing) {
+      const wet = tapOnPlane(ray, RIVER_Y);
+      if (!wet || !woodsWaterAt(wet) || !lake.cancelCastWalk()) return base.tap(ray, ground);
+      void fish(wet);
+      return true;
+    }
     castGen++;
     const i = nodes.pick(ray);
     if (i !== null) {
       toast(restingLine(WOODS_NODES[i]!));
       return true;
     }
-    const way = pickWay(ray);
+    const mat = ground && !me.c.walking ? woodsWayAt(ground) : null;
+    const way = pickWay(ray) ?? (mat && mat === woodsWayAt(me.pos) ? mat : null);
     if (way) {
       void walkIn(way);
       return true;
@@ -373,7 +380,7 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
     const door = woodsGateAt(me.pos) === 'land' ? landDoor : way ? wayDoor[way] : null;
     if (going !== door?.key) going = null;
     if (!me.c.walking) heading = null;
-    watch.frame(door && door.key !== going && door.key !== heading ? door : null, me.c.walking, dt, h.playing() && !lake.fishing);
+    watch.frame(door && door.key !== going && door.key !== heading ? door : null, me.c.walking, dt, !door || (h.playing() && !lake.fishing));
   };
   lake.enter = async (room: Room) => {
     if (isParkRoom(room)) {

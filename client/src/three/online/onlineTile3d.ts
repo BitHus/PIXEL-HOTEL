@@ -15,7 +15,7 @@
 // park's townsfolk and bench taps through onlineLinks().parkSeatsHeld.
 import type * as THREE from 'three';
 import {
-  DOORS_POLL_MS, liveRoomKey, liveRoomSpace, liveSpaceDef, pondWirePoint, roomArrival, type AvatarLook, type FurnitureItem, type GameAPI, type LiveSpaceDef, type LiveSpaceId, type LiveWatchSpace, type Point, type Room,
+  DOORS_POLL_MS, liveRoomKey, liveRoomSpace, liveSpaceDef, parkWirePoint, roomArrival, type AvatarLook, type FurnitureItem, type GameAPI, type LiveSpaceDef, type LiveSpaceId, type LiveWatchSpace, type Point, type Room,
 } from '@pixel-hotel/shared';
 import { createCloudApi } from '../../api/cloudApi.ts';
 import { CLOUD_SESSION_KEY, CLOUD_TIMEOUT_MS, sessionToken, timeLimit } from '../../api/cloudSave.ts';
@@ -192,8 +192,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
   let wasWalking = false;
   /** I AM STUCK: the avatar was put elsewhere without a walk (more than one block since the last frame): the server hears of it like a stop. */
   let lastPos = { ...d.me.pos };
-  /** Where the server may put you. The live space 'park' is the pond's 18 x 12 cells: from the lawn or the wood the others see you at its edge. */
-  const myWire = (): Point => ((joined ?? watching) === 'park' ? pondWirePoint(d.me.pos) : d.me.pos);
+  const myWire = (): Point => ((joined ?? watching) === 'park' ? parkWirePoint(d.me.pos, defFor('park')?.seats ?? []) : d.me.pos);
   const apart = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
   const jumped = (): boolean => {
     const was = lastPos;
@@ -456,7 +455,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     const end = path[path.length - 1];
     wake();
     const here = joined ?? (seenNow() ? watching : null);
-    if (here && end && !onFixedSeat(defFor(here), end)) walks.push(here === 'park' ? pondWirePoint(end) : end);
+    if (here && end && !onFixedSeat(defFor(here), end)) walks.push(end);
     follow(path, arrive, ring);
   };
   const sit = d.me.sit.bind(d.me);

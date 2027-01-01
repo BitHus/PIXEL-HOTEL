@@ -45,7 +45,10 @@ export function setupDartsSwipe3d(h: DartsSwipe3dHooks): void {
 
   const draw = (x: number, y: number): void => {
     const s = swipeToDart(x - x0, y - y0);
-    if (!s) return;
+    if (!s) {
+      if (root) root.hidden = true;
+      return;
+    }
     if (!root) {
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
@@ -59,6 +62,7 @@ export function setupDartsSwipe3d(h: DartsSwipe3dHooks): void {
       root.append(svg, bar);
       h.ui.append(root);
     }
+    root.hidden = false;
     line!.setAttribute('x1', String(x0));
     line!.setAttribute('y1', String(y0));
     line!.setAttribute('x2', String(x));
@@ -84,6 +88,8 @@ export function setupDartsSwipe3d(h: DartsSwipe3dHooks): void {
         passing = false;
         return;
       }
+      // A first touch outside the board is already with the camera.
+      if (e.pointerType === 'touch' && !e.isPrimary) return;
       if (id >= 0 || (e.pointerType === 'mouse' && e.button !== 0) || !h.free()) return;
       if (!(e.target instanceof HTMLCanvasElement)) return;
       const at = { x: e.clientX, y: e.clientY };
@@ -111,10 +117,11 @@ export function setupDartsSwipe3d(h: DartsSwipe3dHooks): void {
     if (e.pointerId !== id || !item) return;
     const hit = item;
     const swipe = swipeToDart(e.clientX - x0, e.clientY - y0);
+    const dragged = root !== null;
     clear();
     if (cancelled) return;
     if (swipe) h.throwAimed(hit, swipe);
-    else h.tapFallback(hit);
+    else if (!dragged) h.tapFallback(hit);
   };
   addEventListener('pointerup', (e) => end(e, false), { capture: true });
   addEventListener('pointercancel', (e) => end(e, true), { capture: true });

@@ -1368,6 +1368,8 @@ export function setupLake3d(h: Lake3dHooks) {
     move(s: Screen, ray: THREE.Raycaster, ground: Point | null): void;
     release(): void;
     readonly fishing: boolean;
+    /** Redirect an approach to the river without interrupting an active line or catch. */
+    cancelCastWalk(): boolean;
     waterAt(p: Point | null): boolean;
     /** 3D STICK IN ROOMS: the stick or the keys moved the avatar: a cast or a reel stops (the player walked away). */
     walkedAway(): void;
@@ -1436,6 +1438,11 @@ export function setupLake3d(h: Lake3dHooks) {
     },
     get fishing() {
       return session !== null || casting || (active && show.quiet);
+    },
+    cancelCastWalk() {
+      if (!casting || !me.c.walking || session || show.quiet) return false;
+      stopFishing();
+      return true;
     },
     parkSeatOwners: () => life?.owners() ?? null,
     fishDebug: () => (session && target ? { phase: session.phase, x: bobber.position.x, y: bobber.position.y, z: bobber.position.z, waitMs: session.waitMs, fight: session.fight, tension: session.tension, mood: session.fishMood, catchId: session.catchId, chest: session.chest ?? null, biteMs: session.biteMs, nibbleMs: session.nibbleMs, boxPos: session.boxPos, boxVel: session.boxVel, fishPos: session.fishPos } : null),
