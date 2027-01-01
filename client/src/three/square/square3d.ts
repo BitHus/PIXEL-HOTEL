@@ -48,7 +48,7 @@ import { createSnowPlay3d } from './snow3d.ts';
 import { guardHail } from './joys2.ts';
 import { createSquareSecrets } from './secrets3d.ts';
 import { setSquareFestival, squareFestival } from './squareFestival3d.ts';
-import { squareSeasonChanged, squareVisit } from './squareSeason.ts';
+import { festivalArrival, squareSeasonChanged, squareVisit } from './squareSeason.ts';
 import { roadTavernOf } from '../realm/realmRoadFolk3d.ts';
 import type { RoadTavern } from '../realm/roadFolkPlan.ts';
 import { TW_POLL_MS } from './tavernWalk.ts';
@@ -694,7 +694,7 @@ export function setupSquare3d(h: Square3dHooks) {
     if (v.festival && visit.announce) {
       const run = v.festival.leftover && v.festival.stall ? `${seasonRun(v.festival.stall.event, Date.now())}-stall` : seasonRun(v.festival.season, Date.now());
       if (claimSeason(run)) {
-        toast(v.festival.line);
+        toast(festivalArrival(v.festival));
         seasonShown(run);
       }
     }

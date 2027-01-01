@@ -1,0 +1,1 @@
+- 1 Jan (local). A shorter Midwinter hint leaves the market in view. Rooms opens the hotel list, Full screen matches the menu and Settings explains pickup and one-tap carry.

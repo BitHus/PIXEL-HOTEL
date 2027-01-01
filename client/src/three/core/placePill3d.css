@@ -11,7 +11,7 @@
 #ui .hud3d-pill.hud3d-place {
   container-type: inline-size;
   box-sizing: border-box;
-  width: 144px;
+  width: 108px;
   justify-content: center;
   gap: 4px;
   padding: 0 5px;
@@ -24,7 +24,7 @@
   height: 24px;
 }
 #ui .hud3d-place-label {
-  font-size: clamp(12px, 11cqi, 15px);
+  font-size: clamp(12px, 15cqi, 15px);
 }
 #ui .hud3d-place-label::after {
   content: '';
@@ -34,7 +34,7 @@
   border-top: 6px solid var(--ui-accent, #feae34);
   transform: translateY(3px);
 }
-@container (width < 108px) {
+@container (width < 86px) {
   #ui .hud3d-place-label { display: none; }
 }
 body.in-realm3d #ui .hud3d-place { display: none; }

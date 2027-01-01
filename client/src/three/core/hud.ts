@@ -258,7 +258,7 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   }
   menu.addSetting(() => (pickup === 'rare' ? 'Pick up: Rare and better' : 'Pick up: Everything'), () => {
     pickup = h.togglePickup();
-  }, 'Rare and better: common drops are only taken when you walk onto them', 'Controls');
+  }, 'Choose which drops come to you. Walk over the rest to pick them up.', 'Controls');
   // LF6 (Menu 14 -> 10): no Worlds tile; the corner stack's Worlds disc is the one door.
 
   // Keep the DOM and keyboard order in sync with the stack below Menu.

@@ -1,5 +1,11 @@
 import { canSpendMidwinterTickets, festivalOfVisit, isFestival, squareScene, squareViewItems, withDogCorner, withFestivalStall, type GameAPI, type SquareFestival } from '@pixel-hotel/shared';
 
+/** Keep the arrival hint short. The herald can still give the full festival news. */
+export function festivalArrival(festival: SquareFestival): string {
+  if (festival.season !== 'midwinter' || festival.leftover) return festival.line;
+  return festival.stall ? `${festival.stall.name} by the market.` : festival.name;
+}
+
 /** Entry and a change of season must agree about the booth, including the cells it occupies. */
 export async function squareVisit(api: Pick<GameAPI, 'getSquare' | 'getMidwinterStall' | 'getDog'>, big: boolean) {
   const [base, stall, dogView] = await Promise.all([api.getSquare(), api.getMidwinterStall().catch(() => null), api.getDog()]);

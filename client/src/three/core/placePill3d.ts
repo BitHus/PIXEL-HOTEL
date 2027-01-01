@@ -13,9 +13,9 @@ export function createPlacePill(): HTMLButtonElement {
   const button = el('button', 'hud3d-pill hud3d-place');
   button.type = 'button';
   button.hidden = true;
-  button.title = 'Grand Hotel rooms';
+  button.title = 'Rooms at the Grand Hotel';
   button.setAttribute('aria-label', button.title);
-  button.append(pixelIcon(HUD_ICON.rooms), el('span', 'hud3d-place-label', 'Grand Hotel'));
+  button.append(pixelIcon(HUD_ICON.rooms), el('span', 'hud3d-place-label', 'Rooms'));
   button.addEventListener('click', showHotelRooms);
   return button;
 }

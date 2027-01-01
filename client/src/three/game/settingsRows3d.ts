@@ -143,7 +143,7 @@ export function addSettingsRows3d(h: SettingsRows3dHooks): { quickBreak(): boole
   menu.addSetting(
     () => `One-tap carry: ${autoCarryOn(pageSearch(), loadPrefs(storage).autoCarry) ? 'on' : 'off'}`,
     () => savePrefs(storage, { ...loadPrefs(storage), autoCarry: !loadPrefs(storage).autoCarry }),
-    'Trial: the mug you pour goes straight to the guest you tapped, no second tap (same as ?autocarry=1)',
+    'After you pour, the mug goes straight to the guest you tapped.',
     'Controls',
   );
   // GP3-5 TOOL SWEEPS: the row shows only while a multi-block kill switch is on (owner 3 Dec: both off, one block per swing, no row).

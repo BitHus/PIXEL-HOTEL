@@ -136,6 +136,7 @@
   color: var(--ui-muted);
   opacity: 1;
 }
+#ui .gm3d .gm3d-fullscreen.btn,
 #ui .gm3d .gm3d-backbtn.btn {
   border: 0;
   border-image: none;
