@@ -3,7 +3,7 @@
 // Usage: node e2e/tools/gem-bake.mjs [--live] [port] [turnDeg]   (needs `npx vite --port <port>` in client/; default 5393)
 //   always: art-src/ui-icons/gem-r3/{gem,gems}-{32,48,64,128}.png, gem-small-<denom>-{24,48,128}.png, gem-pink-{32,128}.png
 //   --live: also the game files ui/icons/gem.png + gems.png (64 px), ui/icons/gem-small.png (blue, 48 px) + gem-small-<5|25|100|500>.png,
-//           sprites/icons/gems.png (32 px, currency) and sprites/icons/gem.png (32 px, the pink gem MATERIAL);
+//           sprites/icons/gems.png (32 px, currency). sprites/icons/gem.png (the Rough jewel) is drawn: art-src/ui-icons/iconen1-01jan;
 //           shown smooth by the GEM R2 rule at the end of ui/skin.css (it matches /gem- and /gem.)
 import fs from 'fs';
 import { execFileSync } from 'child_process';
@@ -33,8 +33,7 @@ if (live) {
   fs.copyFileSync(`${DIR}/gems-64.png`, `${UI}/gems.png`);
   for (const d of Object.keys(gem.small)) fs.copyFileSync(`${DIR}/gem-small-${d}-48.png`, d === '1' ? `${UI}/gem-small.png` : `${UI}/gem-small-${d}.png`);
   fs.copyFileSync(`${DIR}/gem-32.png`, 'client/src/assets/sprites/icons/gems.png'); // sprites/icons must stay 32 x 32 (spriteAssets.test)
-  fs.copyFileSync(`${DIR}/gem-pink-32.png`, 'client/src/assets/sprites/icons/gem.png');
-  console.log('live: ui/icons gem, gems, gem-small*, sprites/icons gems + gem (pink material)');
+  console.log('live: ui/icons gem, gems, gem-small*, sprites/icons gems');
 }
 
 // GS2 SHEET docs/art-sheets/gem-gs2-before-after.png: per background (NIGHT, INK, wood, cream) a column of rows: the five denominations

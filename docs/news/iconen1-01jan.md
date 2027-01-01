@@ -1,0 +1,1 @@
+- 1 Jan (local). Your tools, weapons and armour, and the crystal, coal, gold nugget, cave salt, hinge and buckle have freshly drawn bag pictures; the Rough jewel finally looks like a treasure and the crypt shard has its own picture.

@@ -70,7 +70,7 @@ const LISTED: readonly string[] = [
   'stripe_pike', 'sunken_crown', 'sunken_crown_hat', 'sunmelon', 'tabard', 'table', 'tavern_keeper_hat', 'throne_piece', 'top_knot', 'trestle_table',
   'trousers', 'tunic', 'vest', 'wall_clock', 'wall_mirror', 'wayfarer_cloak', 'weapon_rack', 'window_curtains', 'wood', 'wool_cap', 'gems', 'gold',
   // R11b (art-src/ui-icons/r11b-ship.mjs + r11-seeds.mjs): gem, ticket, the 8 dye vials and the seed family (silhouette = category, pip = rank)
-  'gem', 'midwinter_ticket', 'red_dye', 'orange_dye', 'yellow_dye', 'green_dye', 'blue_dye', 'purple_dye', 'white_dye', 'black_dye', 'dirt_seed',
+  'gem', 'crypt_shard', 'midwinter_ticket', 'red_dye', 'orange_dye', 'yellow_dye', 'green_dye', 'blue_dye', 'purple_dye', 'white_dye', 'black_dye', 'dirt_seed',
   'clay_seed', 'thatch_seed', 'glass_seed', 'planks_seed', 'lantern_block_seed', 'stone_seed', 'brick_seed', 'mossy_stone_seed', 'cinder_block_seed', 'sandstone_seed', 'hay_bale_seed', 'wicker_seed',
   'copper_plate_seed', 'rich_soil_seed', 'marble_seed', 'frost_brick_seed', 'rune_stone_seed', 'amber_block_seed', 'lava_glass_seed', 'quartz_seed', 'obsidian_seed', 'plank_stairs_seed', 'oak_stairs_seed', 'song_block_seed',
   'spring_cushion_seed', 'call_bell_seed', 'flaxbloom_seed', 'hopvine_seed', 'honeybloom_seed', 'vine_bench_seed', 'mohawk_seed', 'baggy_seed', 'tunic_seed', 'gilded_chair_seed', 'honey_table_seed', 'ember_lamp_seed',

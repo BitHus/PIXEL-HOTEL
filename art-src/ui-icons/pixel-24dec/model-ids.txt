@@ -53,7 +53,6 @@ barrel_table
 bat_wing
 bat_wing_fan
 beacon_bottle
-bearded_axe
 bed
 bedroll_pack
 bee_skep
@@ -81,7 +80,6 @@ blue_plaster_seed
 blue_porcelain_seed
 blue_roof_tiles_seed
 blue_rug_seed
-boar_spear
 boat_shelf
 bog_oak_parquet_seed
 bog_oak_post_seed
@@ -110,8 +108,6 @@ brick_seed
 brick_slab_seed
 brick_stairs_seed
 broom
-bucket
-bucket_full
 buckler
 bug_jar
 buoy_lamp
@@ -144,7 +140,6 @@ cask_table
 cask_table_seed
 castle_stone_seed
 cattails
-cave_salt
 chair
 chalk_bricks_seed
 chalk_post_seed
@@ -154,7 +149,6 @@ chalk_stairs_seed
 chalk_tiles_seed
 check_overshirt
 cheese_board
-chest_hinge
 chewing_straw
 cinder_block_seed
 cinder_seed
@@ -194,7 +188,6 @@ cloak_seed
 clogs
 cloth
 clover_patch
-coal
 coal_scuttle
 coat_rack
 coat_rack_seed
@@ -209,20 +202,15 @@ coin_gold
 coin_purse
 coin_silver
 cook_cap
-copper_axe
 copper_kettle
-copper_pickaxe
 copper_plate_seed
 copper_reel_rod
-copper_shovel
-copper_sword
 cork_float
 counter
 counter_ext
 crate
 crop_crates
 crown_shard
-crystal
 curio_acorn_garland
 curio_amber_bug
 curio_bird_nest
@@ -285,7 +273,6 @@ fish_basket
 fish_tank
 fisher_hat
 fishing_net
-flanged_mace
 flaxbloom_seed
 flint_seed
 flint_wall_seed
@@ -333,7 +320,6 @@ glowcap_helm
 gold
 gold_crown
 gold_ingot
-gold_nugget
 gold_stack
 golden_acorn
 golden_clover
@@ -350,7 +336,6 @@ granite_slab_seed
 granite_stairs_seed
 granite_tiles_seed
 grave_ring
-gravemoon_axe
 greedy_guts
 greedy_heart
 green_dye
@@ -370,11 +355,9 @@ half_timber_seed
 hand_drum
 hand_lantern
 hanging_lantern
-harbour_cutlass
 hatchet
 hay_bale_seed
 hay_cart
-health_potion
 hearth_stool
 hearth_stool_seed
 hearthstar_seed
@@ -397,14 +380,9 @@ hunters_table
 hunters_table_seed
 hurdy_gurdy
 hurdy_gurdy_seed
-iron_armor
-iron_axe
 iron_brazier
 iron_brazier_seed
 iron_chandelier
-iron_pickaxe
-iron_shovel
-iron_sword
 jelly_settle
 jerkin
 jester_cap
@@ -452,7 +430,6 @@ lattice_seed
 lava_glass_seed
 leaded_window_seed
 leaf_jerkin
-leather_armor
 leather_boots
 ledge_seed
 lichen_seed
@@ -516,10 +493,8 @@ mimic_chest
 mimic_tongue
 minecart_bench
 miner_lamp_cap
-mithril_armor
 mithril_lantern
 mithril_rod
-mithril_sword
 mohawk_seed
 monocle
 moon_mask
@@ -556,7 +531,6 @@ night_candle
 night_pearl
 nightpearl_orrery
 nightstand
-oak_cudgel
 oak_log_seed
 oak_stairs_seed
 obsidian_seed
@@ -716,7 +690,6 @@ ruin_knight
 ruin_urn
 ruin_wall
 rune_stone_seed
-rusty_buckle
 rusty_key
 sailor_cap
 sand_seed
@@ -796,15 +769,8 @@ starcanopy_bed_seed
 starcore_seed
 starseam_lantern
 starstep_boots
-starter_axe
-starter_net
-starter_pickaxe
 starter_rod
-starter_sword
-steel_axe
-steel_pickaxe
 steel_sabatons
-steel_shovel
 step_block
 sticky_core
 stone_brick_post_seed
@@ -843,7 +809,6 @@ tankard_rack
 tap_stand
 tarred_planks_seed
 tavern_keeper_hat
-tavern_sword
 terracotta_post_seed
 terracotta_seed
 terracotta_slab_seed
@@ -852,7 +817,6 @@ thatch_rug
 thatch_seed
 thatch_slab_seed
 thatch_stairs_seed
-thorn_mace
 throne_piece
 tide_clock
 tidestone_seed
@@ -941,7 +905,6 @@ winch
 window_curtains
 wine_rack
 wine_rack_seed
-winged_spear
 wizard_books
 wizard_glass
 wizard_orb
@@ -952,7 +915,6 @@ woad_seed
 wood
 wood_shingles_seed
 wooden_ladle
-woodland_axe
 woodsman_cap
 wool_cap
 world_lock
