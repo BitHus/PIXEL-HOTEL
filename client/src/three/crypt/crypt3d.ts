@@ -21,7 +21,7 @@ import { ActionRing3d } from './actionRing3d.ts';
 import { BellWing3d } from './bellWing3d.ts';
 import { WispTrail3d } from './wispTrail3d.ts';
 import { wispFloorNote } from './wispScore.ts';
-import { cryptLootLines, cryptTripBag } from './cryptLoot.ts';
+import { bossBankedText, cryptLootLines, cryptTripBag, roomClearText } from './cryptLoot.ts';
 import { newCryptWearables, skullTrophyHint } from './cryptRewards.ts';
 import { FogMemory } from '../../dungeon/fog.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
@@ -715,7 +715,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           const at = { x: e.x / U, z: e.y / U };
           fx.pillar(at, '#be4a2f', 0.7); // C2: a warm glow; the pale one was a white wall over the last blow
           // C6 THE ROOM'S GOAL: not one blow landed on you = the ward (its plates circle you from now on).
-          hud.float(e.clean ? 'Untouched!' : 'Room clear', 'clear', () => screenOf(new THREE.Vector3(at.x, 1.6, at.z)));
+          hud.float(roomClearText(e.clean), 'clear', () => screenOf(new THREE.Vector3(at.x, 1.6, at.z)));
           if (e.clean) {
             fx.puff({ x: disp.x / U, z: disp.y / U }, '#2ce8f5', prefersReducedMotion());
             say('Not one blow landed. A ward will take the next one on this floor.');
@@ -897,7 +897,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           say('Bag full: that one stays on the ground.');
           break;
         case 'boss_banked':
-          say(`${bossLookOf(r).name} falls! Your bag is safe.`);
+          say(bossBankedText(bossLookOf(r).name, r.events));
           break;
         case 'gem_pickup': {
           // EC14: a gem stack fires one event per piece: one clink per GEM_SFX_GAP_MS.

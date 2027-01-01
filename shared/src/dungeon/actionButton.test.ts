@@ -52,10 +52,11 @@ describe('actionTarget: the 120 deg facing cone, the keep, the reach', () => {
     expect(actionTarget(gone, right, 100, keep)?.id).toBe(2);
   });
 
-  it('the ring reach ACTION_RING_PX sees farther than the attack reach', () => {
-    const r = testRun({ at: P, enemies: [enemyAt(1, P.x + ACTION_RING_PX - 1, P.y)] });
-    expect(actionTarget(r, right, 0)).toBeNull();
-    expect(actionTarget(r, right, 0, null, ACTION_RING_PX)?.id).toBe(1);
+  it('the ring and attack include the same boundary', () => {
+    for (const d of [ATTACK_AUTO_REACH, ATTACK_AUTO_REACH + 1]) {
+      const r = testRun({ at: P, enemies: [enemyAt(1, P.x + d, P.y)] });
+      expect(actionTarget(r, right, 0, null, ACTION_RING_PX)).toBe(actionTarget(r, right, 0));
+    }
   });
 });
 

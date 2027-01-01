@@ -4,9 +4,9 @@
 // - DODGE (52 px disc with a cooldown ring): a short roll with a moment of safety (dungeonInput 'dodge'). PC: Space (or Shift).
 // 27 DEC: their look, size and place are the shared hand button (core/handButton3d.ts + .css); the hand shows what you hold. Only while that run is on.
 import './fightButtons3d.css';
-import { attackTarget, dodgeReadyProgress, type DungeonRun } from '@pixel-hotel/shared';
+import { dodgeReadyProgress, type DungeonRun } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
-import type { ActionLabel } from './actionAim.ts';
+import { attackReady, type ActionLabel } from './actionAim.ts';
 import { handFace, secondFace } from '../core/handButton3d.ts';
 import { RollKey } from './rollKey.ts';
 import type { IconName } from '../../ui/pixelIcons.ts';
@@ -42,6 +42,7 @@ const MEANING: Readonly<Record<ActionLabel, { word: string; icon?: IconName; tit
   dig: { word: 'Dig', title: 'Dig the block ahead (hold to keep digging) [F]' },
   none: { word: 'Hit', title: 'Nothing in reach [F]' },
   use: { word: 'Use', icon: 'act_use', title: 'Open the chest [F]' },
+  smash: { word: 'Smash', title: 'Break the nearest object [F]' },
   down: { word: 'Down', icon: 'act_down', title: 'Climb down the ladder [F]' },
   exit: { word: 'Exit', icon: 'act_down', title: 'Choose whether to leave with your bag [F]' },
   stairs: { word: 'Stairs', icon: 'act_down', title: 'Choose whether to leave with your bag or go deeper [F]' },
@@ -179,7 +180,7 @@ export function createFightButtons3d(ui: HTMLElement, place: 'crypt' | 'mine', h
       dodge.classList.toggle('cooling', k < 1);
       // C4 (fight2): while a roll has opened an enemy the Attack disc glows gold: the next hit is a finisher.
       // C3 (the crypt): a gold rim while a press would hit something.
-      if (place === 'crypt') attack.classList.toggle('ready', run.status === 'active' && attackTarget(run) !== null);
+      if (place === 'crypt') attack.classList.toggle('ready', attackReady(run));
       attack.classList.toggle('open', (run.player.openUntil ?? 0) > run.timeMs + run.carryMs);
     },
   };

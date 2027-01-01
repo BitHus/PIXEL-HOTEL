@@ -131,7 +131,7 @@ export const ATTACK_AUTO_REACH = 56;
  */
 export const ACTION_CONE_DEG = 120;
 export const ACTION_KEEP_MS = 600;
-export const ACTION_RING_PX = 84;
+export const ACTION_RING_PX = ATTACK_AUTO_REACH;
 export const ACTION_USE_REACH = 40;
 
 export const ENEMY_CHASE_RANGE = 192;

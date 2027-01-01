@@ -254,7 +254,7 @@ export class CryptMobs3d {
 
   update(dtS: number, t: number, run: DungeonRun, lit: ReadonlySet<number>, avatar: { x: number; z: number }, draw: MobDraw = {}): void {
     this.now = t;
-    if (!draw.frozen) this.updateEnemies(dtS, t, run, lit, avatar, draw);
+    this.updateEnemies(dtS, t, run, lit, avatar, draw);
     this.updateRest(dtS, t, run, avatar);
   }
 
@@ -278,7 +278,26 @@ export class CryptMobs3d {
     foeShifts(bodies, avatar, free).forEach((s, i) => this.shifts.set(list[i]!.id, s));
   }
 
+  private updateWarning(v: MobView, e: Enemy, run: DungeonRun, t: number, first: number): boolean {
+    // The special boss attacks have their own shapes. A bell hurts nobody.
+    const ownRing = e.boss?.move === 'slam' || e.boss?.move === 'rain' || e.boss?.move === 'sweep' || e.ringing === true;
+    const strikes = v.root.visible && e.windupMs > 0 && !ownRing;
+    v.tell.update(strikes ? e.windupMs : 0, t, !v.root.visible || ownRing || ((e.staggerMs ?? 0) > 0 && e.kind !== 'bone_king'));
+    v.rim?.update(strikes ? Math.max(0.01, windupProgressOf(run, e)) : e.move?.leftPx !== undefined || e.charge ? 1 : 0, t, reducedMotion(), strikes && e.windupMs > first);
+    return strikes;
+  }
+
   private updateEnemies(dtS: number, t: number, run: DungeonRun, lit: ReadonlySet<number>, avatar: { x: number; z: number }, draw: MobDraw): void {
+    // Of two that strike, the one whose blow falls first has the bright edge.
+    const first = Math.min(...run.enemies.filter((e) => e.hp > 0 && e.windupMs > 0 && this.mobs.get(e.id)?.root.visible).map((e) => e.windupMs));
+    if (draw.frozen) {
+      // Hit-stop holds the poses, but the run clock and incoming blows keep going.
+      for (const e of run.enemies) {
+        const v = this.mobs.get(e.id);
+        if (v && e.hp > 0) this.updateWarning(v, e, run, t, first);
+      }
+      return;
+    }
     const cols = run.map.cols;
     const k = Math.min(1, dtS * 12);
     const alive = new Set<number>();
@@ -286,8 +305,6 @@ export class CryptMobs3d {
     let openMs = 0;
     const openAt = { x: 0, z: 0 };
     this.spread(run, avatar);
-    // Of two that strike, the one whose blow falls first has the bright edge.
-    const first = Math.min(...run.enemies.filter((e) => e.hp > 0 && e.windupMs > 0 && this.mobs.get(e.id)?.root.visible).map((e) => e.windupMs));
     for (const e of run.enemies) {
       if (e.hp <= 0) continue;
       alive.add(e.id);
@@ -385,8 +402,7 @@ export class CryptMobs3d {
       if (v.root.visible) this.shade.spot(v.root.position.x, v.root.position.z, (v.mob?.radius ?? 0.35) * v.root.scale.x, up + (e.kind === 'bat' ? 0.6 : e.kind === 'bite_book' ? 0.3 * (1 - v.sleep) : 0));
       // D11: beyond the light, an awake enemy in sight shows two glinting eyes (darkEyes.ts) that look at the avatar.
       if (eyesShown < EYES_MAX && !asleep && eyesInDark(run, e, v.root.visible, inSight, { x: avatar.x * U, y: avatar.z * U })) this.eyePair(eyesShown++, v, e.id, t, avatar);
-      const ownRing = e.boss?.move === 'slam' || e.boss?.move === 'rain' || e.boss?.move === 'sweep' || e.ringing === true; // boss3d.ts (the sweep: foeTells3d.ts) draws where those land; a bell hurts nobody
-      v.tell.update(v.root.visible && !ownRing ? e.windupMs : 0, t, !v.root.visible || ownRing || ((e.staggerMs ?? 0) > 0 && e.kind !== 'bone_king'));
+      const strikes = this.updateWarning(v, e, run, t, first);
       const reel = Math.max(e.staggerMs ?? 0, e.boss?.staggerMs ?? 0);
       if (e.kind === 'bone_king') {
         openMs = v.root.visible ? reel : 0;
@@ -396,8 +412,6 @@ export class CryptMobs3d {
       if (v.mob) {
         // Blocky mob: the wind-up swell, hurt squash and flashes all come from its pose (mobs/createMob.ts).
         // MOB-19: a dazed Tomb Ram (run dazedMs) wobbles with the three circling stars over its head.
-        const strikes = v.root.visible && e.windupMs > 0 && !ownRing;
-        v.rim?.update(strikes ? Math.max(0.01, windupProgressOf(run, e)) : e.move?.leftPx !== undefined || e.charge ? 1 : 0, t, reducedMotion(), strikes && e.windupMs > first);
         const pose = livePose(t, windupProgressOf(run, e), t - v.hitAt, speed, e.dazedMs ?? Math.max(reel, e.guardMs ?? 0)); // C1 FIGHT 2: reeling from a finisher = the dazed wobble; so is a warden while its lid is knocked aside
         // D2 M2 (shared cryptLife.ts): a sleeping bat hangs wrapped in its wings until it wakes; a headless skeleton shows no head.
         // C5: a pack that has not woken sleeps where it is: eyes shut, bones in a heap, slimes flat (mobs/createMob.ts).
