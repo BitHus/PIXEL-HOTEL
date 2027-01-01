@@ -2165,7 +2165,7 @@
 .shop-card.poor .shop-card-name,
 .shop-card.owned .shop-card-icon,
 .shop-card.owned .shop-card-name {
-  opacity: 0.45;
+  opacity: 0.9; /* READABLE 01 JAN: 0.45 made dark things unreadable; the red price / "owned" already say it */
 }
 
 .shop-card.owned {
@@ -3405,15 +3405,7 @@
   opacity: 0.6;
 }
 
-.workshop-panel .catalog-row.missing .slot-icon {
-  filter: grayscale(0.85) brightness(0.9);
-  opacity: 0.75;
-}
-
-.workshop-panel .catalog-row.missing .catalog-name,
-.workshop-panel .catalog-row.missing .catalog-sub {
-  opacity: 0.7;
-}
+/* READABLE 01 JAN: a missing row keeps its colours and full-strength words; the red chips and the ash Craft button already say it. */
 
 /* A craftable row gets a warm edge so the ready ones stand out in a long list. */
 /* RUN 12: the chip stays cream, so its text is always dark (the light-green --ok of Lantern Dark vanished on cream = blank pills); ready = a green edge instead. */

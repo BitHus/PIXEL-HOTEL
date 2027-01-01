@@ -83,7 +83,7 @@
   min-height: 2.4em;
   margin: 2px 0 6px;
   font-family: var(--font), sans-serif;
-  font-size: 12px;
+  font-size: var(--fs-sm, 13px);
   line-height: 1.25;
   color: var(--text);
 }
@@ -96,7 +96,7 @@
 #ui .wd3d-group-title {
   margin: 8px 0 4px;
   font-family: var(--font), sans-serif;
-  font-size: 12px;
+  font-size: var(--fs-sm, 13px);
   font-weight: normal;
   opacity: 0.8;
 }

@@ -196,3 +196,23 @@
 #ui .cm3d-avatar-panel .cm3d-tab { min-height: 44px; }
 /* PC: a toast sits under the top bar; a tall item card leaves it (and the card's own beam) room. */
 @media (min-width: 681px) { #ui .item-card { max-height: min(calc(100vh - 250px), 640px); } }
+
+/* READABLE 01 JAN (owner: tiny dark furniture pictures): Workshop pictures are bigger and lie on light paper, so dark wood and bone read.
+   The picture keeps its shape (.slot-icon is object-fit: contain). */
+#ui .workshop-panel .catalog-row:not(.smelt-row) > .slot {
+  width: 64px;
+  height: 64px;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px #b98a56, 0 1px 0 rgba(0, 0, 0, 0.4);
+}
+#ui .workshop-panel .catalog-row:not(.smelt-row) > .slot .slot-icon {
+  inset: 2px;
+  width: calc(100% - 4px);
+  height: calc(100% - 4px);
+  opacity: 1;
+  filter: none;
+}
+#ui .panel-frame.ui-panel.workshop-panel .catalog-row.cant,
+#ui .workshop-panel .catalog-row.cant {
+  opacity: 1;
+}

@@ -167,7 +167,7 @@
   background: rgba(32, 18, 17, 0.7);
 }
 .catalog-panel.shop3d .panel-frame.ui-panel .shop-card .catalog-price * { background: none; }
-.catalog-panel.shop3d .panel-frame.ui-panel .shop-card.poor .shop-card-icon { filter: saturate(0.55) brightness(0.8); }
+.catalog-panel.shop3d .panel-frame.ui-panel .shop-card.poor .shop-card-icon { filter: saturate(0.85) brightness(1.15); }
 .catalog-panel.shop3d .panel-frame.ui-panel .shop-card.owned .shop-card-icon { filter: saturate(0.7); }
 .catalog-panel.shop3d .panel-frame.ui-panel .shop-card-own {
   top: 10px;
