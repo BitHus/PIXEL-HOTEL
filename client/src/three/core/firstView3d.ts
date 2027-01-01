@@ -4,10 +4,10 @@
 // for a moment (RUN 3D-1 #11). LF4 / LF14 / LF17: every arrival but the square's fills the free area with the room and what matters
 // (core/arrivalFrame.ts), never the doormat with the outside strip under it. No rules here.
 import * as THREE from 'three';
-import { arrivalDoorMat, doorZoneRect, getFurnitureType, HOTEL_LOBBY_ID, isCarnivalRoomId, isCastleRoomId, isSquareRoomId, isSouthBeachRoomId, isParkRoom, kitchenZone, stationKindOf, type Point, type Room } from '@pixel-hotel/shared';
+import { arrivalDoorMat, doorZoneRect, getFurnitureType, HOTEL_LOBBY_ID, isCarnivalRoomId, isCastleRoomId, isSquareRoomId, isSouthBeachRoomId, isParkRoom, kitchenZone, stationKindOf, WOODS, type Point, type Room } from '@pixel-hotel/shared';
 import { type HearthAt, nearHearth } from '../room/hearthSide.ts';
 import { U } from '../kit.ts';
-import { ARRIVAL_MAX_ZOOM, CARNIVAL_ARRIVAL_YAW, BEACH_ARRIVAL_YAW, frameBeach, sideKeep, arrivalFree, arrivalKeepsZoom, arrivalPoints, frameArrival, frameSquareSelf, frameTavernDoor, SQUARE_DOOR_FEET_MAX, frameWoods, outOfTavern, sideRoadAhead, squareArrivalYaw, squareHomeYaw, squarePhoneFree, squareZoomSpan } from '../outdoors/arrivalView.ts';
+import { ARRIVAL_MAX_ZOOM, CARNIVAL_ARRIVAL_YAW, BEACH_ARRIVAL_YAW, frameBeach, sideKeep, arrivalFree, arrivalKeepsZoom, arrivalPoints, frameArrival, frameSquareSelf, frameTavernDoor, SQUARE_DOOR_FEET_MAX, frameWoods, PARK_ARRIVAL_YAW, outOfTavern, sideRoadAhead, squareArrivalYaw, squareHomeYaw, squarePhoneFree, squareZoomSpan } from '../outdoors/arrivalView.ts';
 import { arrivalShift, arrivalZoom, LOW_THIRD_WEIGHT, type Pt, screenBox } from './arrivalFrame.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
@@ -83,8 +83,13 @@ const CORNER_PAD = 1.8;
  * SMOOTH 23 DEC (owner: too much dark outside above and below at 360x780): on a portrait phone the tavern's first view turns 20 degrees
  * further than the usual 45, so the wide room stands more upright on the tall screen: 0.59 -> 0.64 zoom, the hearth faces you and the
  * floor fills the lower half. Steeper (72) put the avatar at the edge and the bar edge-on. The compass goes back to this view.
+ * 1 JAN (played at 360x780: an empty dark floor, bar and kitchen off screen): since the hall grew, the bar stands straight up the room from the
+ * front door. Seen from behind the door (32 degrees) door, table and bar lie above each other on the tall screen, where 65
+ * degrees fitted not even the door with the bar.
  */
-export const TAVERN_PHONE_YAW = (65 * Math.PI) / 180;
+export const TAVERN_PHONE_YAW = (32 * Math.PI) / 180;
+/** 1 JAN: a wider set (the table, the kitchen) always joins the phone's tavern view while the picture stays at least this near. */
+const TAVERN_WIDE_ZOOM = 0.64;
 /** The tavern's own first-view yaw on this screen, null = the usual one (wide screens, and 'Snap to quarters'). */
 export const tavernYaw = (width: number, height: number, snap: boolean): number | null => (!snap && width <= PHONE_MAX_SIDE_PX && height > width ? TAVERN_PHONE_YAW : null);
 /** The phone zoom floor of a room: the tavern frames its whole work line, every other room keeps VS 3. */
@@ -344,10 +349,10 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
     }
     const wh = wallHOf(view.room.kind);
     const sets = [need];
-    for (const more of [nearestTable(), tavernExtras(), [...piecePoints(WORK_TYPES), ...kitchenPoints()], floorPoints().flatMap((p) => [p, new THREE.Vector3(p.x, wh, p.z)])]) {
+    for (const more of [nearestTable(), tavernExtras(), piecePoints(WORK_TYPES), kitchenPoints(), floorPoints().flatMap((p) => [p, new THREE.Vector3(p.x, wh, p.z)])]) {
       sets.push([...(sets[sets.length - 1] as THREE.Vector3[]), ...more]);
     }
-    const z = tavernZoom(sets.map((pts) => rig.frame(pts, keepIn, cap)), cap, TAVERN_FIT_ZOOM_MIN);
+    const z = tavernZoom(sets.map((pts) => rig.frame(pts, keepIn, cap)), cap, TAVERN_FIT_ZOOM_MIN, isPhoneSize() ? TAVERN_WIDE_ZOOM : Infinity);
     if (Math.abs(z - rig.camera.zoom) > 1e-6) rig.zoomBy(z / rig.camera.zoom);
     ownZoom = rig.zoomGoal;
     const room = screenBox(outline());
@@ -439,8 +444,9 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
       rig.setZoomSpan(square ? squareZoomSpan() : null);
       const portrait = !cameraSnap() && isPhoneSize() && innerHeight > innerWidth;
       const fair = isCarnivalRoomId(room.id);
+      const park = portrait && isParkRoom(room) && Math.hypot(me.pos.x / U - WOODS.arrival.x, me.pos.y / U - WOODS.arrival.y) < 2;
       const beach = isSouthBeachRoomId(room.id);
-      rig.setHomeYaw(square ? squareHomeYaw(portrait) : fair ? CARNIVAL_ARRIVAL_YAW : beach ? BEACH_ARRIVAL_YAW : null);
+      rig.setHomeYaw(square ? squareHomeYaw(portrait) : fair ? CARNIVAL_ARRIVAL_YAW : beach ? BEACH_ARRIVAL_YAW : park ? PARK_ARRIVAL_YAW : null);
       // Also after you turned the view yourself (the guide has everyone do that): a place's yaw is only lent, your own comes back when you leave.
       if (beach) rig.faceYaw(BEACH_ARRIVAL_YAW);
       const yaw = squareArrivalYaw(room, me.pos, portrait);
@@ -448,6 +454,7 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
       if (face) rig.faceYaw(yaw);
       // KERMIS 25 DEC: onto the fair you look down its main path to the big tent.
       else if (fair && !hasChosenYaw()) rig.faceYaw(CARNIVAL_ARRIVAL_YAW);
+      else if (park && !hasChosenYaw()) rig.faceYaw(PARK_ARRIVAL_YAW);
       faceTavern();
       // RUN 3D-1 #11: outdoors the arrival frames the soil beds (farm) or the pond (lakeside) with the avatar. LF4 / LF14 / LF17:
       // indoors (tavern, hotel, cellar) the room's furniture with the avatar, so the room fills the screen, not the outside strip.

@@ -45,20 +45,22 @@ export const leafMask = (col: ArrayLike<number>, from = 0): number[] => {
 export interface WoodsUniforms { uT: { value: number }; uMe: { value: THREE.Vector3 }; uToCam: { value: THREE.Vector3 } }
 
 /** The wood's vertex-colour material: leaves sway with their height. */
-export function woodsMaterial(u: WoodsUniforms, o: { sway?: number; snow?: number; trees?: boolean } = {}): THREE.MeshStandardMaterial {
+export function woodsMaterial(u: WoodsUniforms, o: { sway?: number; snow?: number; trees?: 'solid' | 'depth' | 'ghost' } = {}): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, map: leafTexture(), roughness: 0.88 });
   const sway = o.sway ?? 0.035;
   const snow = o.snow;
-  m.customProgramCacheKey = () => `woods2:${sway}:${snow}:${!!o.trees}`;
+  m.customProgramCacheKey = () => `woods3:${sway}:${snow}:${o.trees ?? ''}`;
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uT = u.uT;
     if (o.trees) {
-      // The same screen-door pattern on every layer keeps a dense crown as faint as its trunk.
-      sh.vertexShader = 'attribute float aTreeOpacity; varying float vTreeOpacity;\n' + sh.vertexShader
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTreeOpacity = aTreeOpacity;');
-      sh.fragmentShader = 'varying float vTreeOpacity;\n' + sh.fragmentShader
-        .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-  if (vTreeOpacity < 1.0 && fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.00584)))) > vTreeOpacity) discard;`);
+      // 1 JAN (the dots round the doll read as a speckled grid): a fading tree leaves the solid mesh as a whole and is drawn smoothly see-through by
+      // its ghosts (treeGhosts): first its depth, then one layer of colour, so a dense crown is as faint as its trunk.
+      sh.vertexShader = 'attribute float aTreeOpacity;\nvarying float vTreeOpacity;\n' + sh.vertexShader
+        .replace('#include <project_vertex>', `#include <project_vertex>
+  vTreeOpacity = aTreeOpacity;
+  if (aTreeOpacity ${o.trees === 'solid' ? '<' : '>='} 0.998) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);`);
+      if (o.trees === 'ghost') sh.fragmentShader = 'varying float vTreeOpacity;\n' + sh.fragmentShader
+        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n  gl_FragColor.a = vTreeOpacity;');
     }
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\nuniform float uT;\nvarying vec3 vWoods;\n${snow === undefined ? '' : 'attribute float aUp;\nvarying float vUp;\n'}`)
@@ -207,6 +209,35 @@ function riverMesh(): THREE.BufferGeometry {
   return g;
 }
 
+/** The two materials a fading tree is drawn with: its depth, then its colour. */
+export function treeGhostMaterials(u: WoodsUniforms, o: { sway: number; snow?: number }): [THREE.Material, THREE.Material] {
+  const [depth, ghost] = [woodsMaterial(u, { ...o, trees: 'depth' }), woodsMaterial(u, { ...o, trees: 'ghost' })];
+  depth.transparent = ghost.transparent = true;
+  depth.colorWrite = ghost.depthWrite = false;
+  return [depth, ghost];
+}
+
+/** Hangs a tree mesh's see-through copies under it (same geometry, same places); treeFade shows them only while one of its trees fades. */
+export function treeGhosts(mesh: THREE.Mesh, mats: readonly THREE.Material[]): THREE.Mesh[] {
+  return mats.map((m, i) => {
+    let g: THREE.Mesh;
+    if (mesh instanceof THREE.InstancedMesh) {
+      const many = new THREE.InstancedMesh(mesh.geometry, m, 0);
+      many.instanceMatrix = mesh.instanceMatrix;
+      many.count = mesh.count;
+      g = many;
+    } else g = new THREE.Mesh(mesh.geometry, m);
+    g.name = `${mesh.name}-fade`;
+    g.visible = false;
+    g.frustumCulled = mesh.frustumCulled;
+    g.receiveShadow = i === 1;
+    g.renderOrder = 5 + i; // after the water and the light pools, so those show through too
+    g.raycast = () => {};
+    mesh.add(g);
+    return g;
+  });
+}
+
 /** What the place (woods3d.ts) reaches of the World it stands in. */
 export interface WoodsView {
   /** Run after both player position and camera direction are current. */
@@ -343,7 +374,9 @@ export function buildParkWorld(dress: WoodsDress = woodsDress()): World {
     if (dress.snow) addFloe(t, p.x, p.y, p.z, p.k);
     else addPad(t, p.x, p.y, p.z, p.k);
   }
-  const leaves = woodsMaterial(uniforms, { trees: true, sway: reducedMotion() ? 0 : 0.03, ...(dress.snow ? { snow: SNOW_TREES } : {}) });
+  const treeLook = { sway: reducedMotion() ? 0 : 0.03, ...(dress.snow ? { snow: SNOW_TREES } : {}) };
+  const leaves = woodsMaterial(uniforms, { trees: 'solid', ...treeLook });
+  const ghosts = treeGhostMaterials(uniforms, treeLook);
   const blades = woodsMaterial(uniforms, { sway: reducedMotion() ? 0 : 0.12 });
   for (const [map, m, shadow] of [[tall, leaves, true], [low, blades, false]] as const) for (const t of map.values()) {
     const seen = t.pos.length / 3;
@@ -356,7 +389,6 @@ export function buildParkWorld(dress: WoodsDress = woodsDress()): World {
       if (u) while (u.length < t.pos.length / 3) u.push(0);
     }
     const geo = triGeometry(t);
-    if (shadow) fades.add(treeFade(geo, trees.get(t) ?? []));
     const up = ups.get(t);
     if (shadow && up) geo.setAttribute('aUp', new THREE.Float32BufferAttribute(up, 1));
     const mesh = new THREE.Mesh(geo, m);
@@ -364,6 +396,7 @@ export function buildParkWorld(dress: WoodsDress = woodsDress()): World {
     if (cast) castWith(mesh, seen, t.pos.length / 3 - seen);
     mesh.receiveShadow = true;
     mesh.name = shadow ? 'woods-trees' : 'woods-grass';
+    if (shadow) fades.add(treeFade(geo, trees.get(t) ?? [], { open: true, ghosts: treeGhosts(mesh, ghosts) }));
     group.add(mesh);
   }
   // Loose flat stones beside the paths (one instanced mesh).

@@ -19,7 +19,7 @@ function frame(room: Room, pos: Point, items: FurnitureItem[] = []) {
     const item = items.find((i) => i.uid === uid)!;
     return freeCentre(item, getFurnitureType(item.typeId));
   } };
-  const first = setupFirstView3d({ rig, view, stage: { onResize() {} }, me: { pos }, focus: null } as Parameters<typeof setupFirstView3d>[0]);
+  const first = setupFirstView3d({ rig, view, stage: { onResize() {} }, me: { pos }, focus: null } as unknown as Parameters<typeof setupFirstView3d>[0]);
   if (room.kind !== 'shop') first.arrived(room);
   const p = rig.toScreen(new Vector3(pos.x / U, 1, pos.y / U));
   expect(p.x).toBeGreaterThanOrEqual(119.99);
@@ -44,4 +44,20 @@ it('keeps the returning tavern player in view with the work line', () => {
   const s = createNewPlayer();
   const room = s.rooms.find((r) => r.id === s.tavern.roomId)!;
   frame(room, { x: 464, y: 688 }, s.items.filter((i) => i.roomId === room.id));
+});
+
+it('1 JAN: in by the front door of a new tavern you see the whole bar, the taps and the table, not an empty floor', () => {
+  const s = createNewPlayer();
+  const room = s.rooms.find((r) => r.id === s.tavern.roomId)!;
+  const items = s.items.filter((i) => i.roomId === room.id);
+  const rig = frame(room, { x: 416, y: 672 }, items);
+  expect(rig.camera.zoom).toBeGreaterThan(0.64);
+  for (const i of items.filter((x) => ['bar', 'tap_stand', 'register', 'table', 'brewing_barrel'].includes(x.typeId))) {
+    const c = freeCentre(i, getFurnitureType(i.typeId))!;
+    const p = rig.toScreen(new Vector3(c.x / U, 0.6, c.y / U));
+    expect(p.x, i.typeId).toBeGreaterThan(8);
+    expect(p.x, i.typeId).toBeLessThan(352);
+    expect(p.y, i.typeId).toBeGreaterThan(104);
+    expect(p.y, i.typeId).toBeLessThan(690);
+  }
 });

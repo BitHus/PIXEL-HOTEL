@@ -116,8 +116,8 @@ describe('the park and its wood', () => {
 
 describe('nothing in the wood is cut open for the view (25 Dec)', () => {
   it('no tree, stone or park piece throws pixels away round the doll', () => {
-    for (const snow of [undefined, SNOW_TREES]) {
-      const m = woodsMaterial({ uT: { value: 0 }, uMe: { value: new THREE.Vector3() }, uToCam: { value: new THREE.Vector3() } }, snow === undefined ? {} : { snow });
+    for (const snow of [undefined, SNOW_TREES]) for (const trees of ['solid', 'depth', 'ghost'] as const) {
+      const m = woodsMaterial({ uT: { value: 0 }, uMe: { value: new THREE.Vector3() }, uToCam: { value: new THREE.Vector3() } }, snow === undefined ? { trees } : { snow, trees });
       const sh = { uniforms: {} as Record<string, unknown>, vertexShader: '#include <common>\n#include <begin_vertex>', fragmentShader: '#include <common>\n#include <color_fragment>\n#include <clipping_planes_fragment>' };
       m.onBeforeCompile(sh as unknown as THREE.WebGLProgramParametersWithUniforms, null as unknown as THREE.WebGLRenderer);
       expect(sh.fragmentShader).not.toContain('discard');

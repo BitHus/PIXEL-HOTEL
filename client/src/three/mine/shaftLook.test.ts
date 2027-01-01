@@ -3,7 +3,8 @@ import { blockAt, caveFloor, newCaveRun, withShaft, type DungeonRun, type MineSh
 import { DRESS_MAX, dressPlan } from './caveDress.ts';
 import { depthTitle } from './mineHudLines.ts';
 import { CAVE_DRESS } from './mineLooks.ts';
-import { shaftLook } from './shaftLook.ts';
+import { MINE_BAND_LOOKS } from './mineBand.ts';
+import { SCAFFOLD_APART, SCAFFOLD_FROM_START, shaftLook } from './shaftLook.ts';
 
 const ALL: MineShaft[] = [{ id: 'spring' }, { id: 'grove' }, { id: 'lode', ore: 'mithril' }, { id: 'rift' }, { id: 'works' }];
 const floor = (seed: number, depth: number, s: MineShaft): DungeonRun => {
@@ -32,6 +33,21 @@ describe('TWO SHAFTS: the look', () => {
       expect(near).toBeLessThanOrEqual(9);
       expect(dressPlan(r, CAVE_DRESS)).toEqual(plan);
     }
+  });
+  it('1 JAN: scaffolds stand apart and off the start, never a row of stalls', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const r = floor(seed, 4, { id: 'works' });
+      const { cols } = r.map;
+      const at = blockAt(r.map.spawn);
+      const spots = dressPlan(r, CAVE_DRESS).filter((p) => p.kind === 'scaffold').map((p) => [p.cell % cols, Math.floor(p.cell / cols)] as const);
+      spots.forEach(([c, z], i) => {
+        expect(Math.abs(c - at.c) + Math.abs(z - at.r)).toBeGreaterThanOrEqual(SCAFFOLD_FROM_START);
+        for (const [c2, z2] of spots.slice(i + 1)) expect(Math.abs(c - c2) + Math.abs(z - z2)).toBeGreaterThanOrEqual(SCAFFOLD_APART);
+      });
+    }
+  });
+  it('1 JAN: no lamp burns on solid rock', () => {
+    for (const b of MINE_BAND_LOOKS) expect(b.prop.kinds).not.toContain('lamp');
   });
   it('the HUD line and the sign name the shaft', () => {
     expect(depthTitle(4, { id: 'spring' })).toBe('Depth 4 \u00b7 Warm Spring');
