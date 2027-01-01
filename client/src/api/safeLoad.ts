@@ -34,8 +34,10 @@ export const newTabMark = (): string => `t${[...crypto.getRandomValues(new Uint8
 const NEWER_LOOK = 20;
 const DAMAGED_SLOTS = ['.damaged', '.damaged2', '.damaged3'] as const;
 
-export function damagedKeys(): string[] {
-  return DAMAGED_SLOTS.map((s) => `${saveKey()}${s}`);
+export function damagedKeys(includeReserve = false): string[] {
+  const keys = DAMAGED_SLOTS.map((s) => `${saveKey()}${s}`);
+  if (includeReserve) keys.push(`${saveKey()}.damaged4`);
+  return keys;
 }
 
 /** Opening an older build also updates its timestamp. Only the player knows which game to continue. */
@@ -47,20 +49,12 @@ export function chooseOffline(main: string, offline: string): boolean {
   return globalThis.confirm?.(`Two local games were found. Opening a game can change its date without any play.\n\nOK — Use the older game's offline save\n${describe(offline)}\n\nCancel — Continue the current game\n${describe(main)}`) === true;
 }
 
-/** Separate from rotating damage slots. Never reuse an occupied key for different data. */
-export function preserveCurrent(storage: SaveStorage, text: string): boolean {
-  const key = `${saveKey()}.beforeOffline.${saveSummary(text)!.savedAt}`;
-  const copy = storage.get(key);
-  if (copy !== null) return copy === text;
-  return storage.set(key, text) && storage.get(key) === text;
-}
-
-/** Keeps a copy of a save text. True when it is safely stored. When all slots are full the last one is reused (the first ones stay). */
-export function keepCopy(storage: SaveStorage, text: string): boolean {
-  const keys = damagedKeys();
+/** Ordinary damage rotates the last slot. An offline switch may use the reserve but never evict a copy. */
+export function keepCopy(storage: SaveStorage, text: string, rotate = true): boolean {
+  const keys = damagedKeys(!rotate);
   if (keys.some((k) => storage.get(k) === text)) return true;
-  const key = keys.find((k) => storage.get(k) === null) ?? keys[keys.length - 1]!;
-  return storage.set(key, text) && storage.get(key) === text;
+  const key = keys.find((k) => storage.get(k) === null) ?? (rotate ? keys.at(-1) : undefined);
+  return key !== undefined && storage.set(key, text) && storage.get(key) === text;
 }
 
 /** The version a save text says it is, or null. */

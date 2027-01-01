@@ -53,7 +53,7 @@ export function archiveKey(epoch: number, savedAt: number | null, n = 1): string
 export function saveKeysAll(): string[] {
   const keys: string[] = [];
   for (let v = SAVE_VERSION + NEWER_LOOK; v >= 1; v--) keys.push(saveKey(v));
-  keys.push(SAVE_BACKUP_KEY, ...damagedKeys());
+  keys.push(SAVE_BACKUP_KEY, ...damagedKeys(true));
   return keys;
 }
 
