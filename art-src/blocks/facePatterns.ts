@@ -989,6 +989,118 @@ function heart(f: Face, kind: string, light: RGB): void {
   });
 }
 
+// ---------- blocks with a face of their own (1 Jan, the weakest twenty: twins told apart, calmer faces) ----------
+
+/** Split slate: thin plates of uneven height lying on each other, some a little further out; from above a few broad flags. */
+function cleft(f: Face, base: RGB, joint: RGB, seed: number): void {
+  if (f.top) { stones(f, [[0.28, 0.3], [0.8, 0.62], [0.3, 0.86]], base, seed, { bevel: 0.03, deep: 0.03, round: 90, facet: 0.006, joint, vary: 0.1 }); return; }
+  const at = [0, 0.15, 0.27, 0.46, 0.58, 0.78, 0.89, 1];
+  f.each((u, v0) => {
+    const v = wrap1(v0 + (noise(u, v0, 4, 3, seed) - 0.5) * 0.045);
+    let r = 0;
+    while (v >= at[r + 1]!) r++;
+    const cut1 = jit(r, seed + 2), cut2 = wrap1(cut1 + 0.42 + jit(r, seed + 4) * 0.2), wu = u + (noise(u, v0, 5, 7, seed + 6) - 0.5) * 0.03;
+    const du = Math.min(Math.abs(near(wu - cut1)), Math.abs(near(wu - cut2)));
+    const id = r * 2 + (wrap1(wu - cut1) < wrap1(cut2 - cut1) ? 0 : 1);
+    const d = Math.min(v - at[r]!, at[r + 1]! - v, du) - 0.009;
+    const face = sm(0, 0.02, d), lay = Math.sin((v * 26 + noise(u, v0, 3, 5, seed + 8) * 2) * 6.283);
+    return { h: d < 0 ? 0 : 0.012 + face * (0.022 + jit(id, seed + 5) * 0.03) + lay * 0.0012, c: mix(joint, tone(base, (jit(id, seed + 7) - 0.5) * 0.26 + lay * 0.025), sm(-0.003, 0.006, d)) };
+  });
+}
+/** Fire under the stone: it shows only in the block's own joints, in stretches, so the stones stay readable. `share` = how much of the joints burns. */
+function emberJoints(f: Face, seed: number, share: number, deep = 0.012): void {
+  const open = f.h.map((h) => (h < deep ? 1 : 0)), near1 = f.blur(open, 4);
+  f.each((u, v, i) => {
+    const hot = sm(1 - share, 1 - share + 0.14, fbm(u, v, 3, 3, seed));
+    if (open[i]) return { c: mix(rgb('#3a1614'), mix(rgb('#ff6a12'), rgb('#ffdc7a'), sm(0.5, 0.95, near1[i]!)), hot), e: hot, g: 0 };
+    const k = hot * sm(0.06, 0.5, near1[i]!);
+    return k > 0.01 ? { c: mix(f.col(i), rgb('#ff5a1a'), 0.5 * k), e: 0.25 * k } : null;
+  });
+}
+/** A vein across the tile that closes on all sides (a, b = whole turns): 1 in its heart .. 0. */
+const veinAt = (u: number, v: number, a: number, b: number, off: number, seed: number, w: number, bend = 0.9): number =>
+  sm(w, w * 0.35, Math.abs(near(u * a + v * b + off + (fbm(u, v, 2, 2, seed) - 0.5) * bend)) / Math.hypot(a, b));
+
+const MADE: Record<string, Draw> = {
+  whetstone: (f, k) => {
+    // honing stones on a stack: long smooth bars, blue grey and pale buff in turn, each worn a little hollow
+    const rows = 4, at = [0.5, 0.15, 0.72, 0.3];
+    f.each((u, v) => {
+      const r = Math.min(rows - 1, Math.floor(v * rows)), x = near(u - at[r]! - 0.5), y = (v * rows - r - 0.5) / rows;
+      const d = boxD(x, y, 0.5 - 0.009, 0.5 / rows - 0.009, 0.022), n = fbm(u, v, 4, 6, k.seed) - 0.5;
+      const scratch = sm(0.86, 0.98, noise(wrap1(u + v * 2), wrap1(v), 30, 2, 9)) * 0.1;
+      const c = r % 2 ? rgb('#d6c8a6') : f.top ? rgb('#8b98b4') : rgb('#74819f');
+      return { h: d < 0 ? 0 : 0.034 * sm(0, 0.028, d) - 0.012 * (1 - (x / 0.5) ** 2) * sm(0, 0.05, d), c: mix(rgb('#3d4358'), tone(c, n * 0.14 + scratch), sm(-0.003, 0.007, d)), g: 0.25 };
+    });
+  },
+  weathered_chalk: (f, k) => {
+    // soft white chalk washed round by the rain, flints sitting in it
+    stones(f, f.top ? [[0.3, 0.28], [0.78, 0.7]] : [[0.26, 0.24], [0.76, 0.3], [0.5, 0.74]], f.top ? rgb('#f4f2ec') : rgb('#ebe7dd'), k.seed + 2, { gap: 0.004, bevel: 0.15, deep: 0.05, round: 34, warp: 0.09, vary: 0.05, facet: 0.006, joint: rgb('#c3b9a8') });
+    f.each((u, v, i) => { const n = fbm(u, v, 6, 9, 31) - 0.5; return { h: f.h[i]! + n * 0.02, c: tone(f.col(i), n * 0.1) }; });
+    for (const [x, y, r] of f.top ? [[0.56, 0.44, 0.045], [0.14, 0.78, 0.034]] as const : [[0.5, 0.45, 0.05], [0.13, 0.57, 0.04], [0.86, 0.6, 0.046], [0.3, 0.94, 0.03]] as const) {
+      // a long chipped splinter, never a round dot (that read as an eye)
+      f.lay(x, y, r * 1.9, r * 0.75, jit(r * 1000, 3) * 0.9 - 0.45, 0.03, (a, b) => { const e = 1 - Math.abs(a) * 0.75 - Math.abs(b) * 0.6 + 0.1 * Math.sin(a * 9); return e > 0.25 ? 0.03 * sm(0.25, 0.6, e) : null; }, (a, b) => tone(rgb('#8a8f9c'), a + b < 0 ? 0.12 : -0.12), { force: true });
+    }
+  },
+  rimed_slate: (f) => { cleft(f, rgb('#5d6f92'), rgb('#232a3e'), 5); },
+  ember_slate: (f) => { cleft(f, f.top ? rgb('#56607a') : rgb('#4a536c'), rgb('#1c1e2b'), 5); emberJoints(f, 12, 0.56); },
+  ember_granite: (f, k, look) => { P.fleck!(f, { ...k, b: rgb(f.top ? '#a0596c' : '#8d4c60'), d: rgb('#4b2436') }, look); emberJoints(f, 7, 0.6); },
+  ember_stone_bricks: (f, k) => { bricks(f, ROWS4, f.top ? rgb('#767d90') : rgb('#666c80'), rgb('#23222d'), k.seed, { gap: 0.016, vary: 0.14 }); emberJoints(f, 4, 0.5); },
+  ember_flint: (f, k) => {
+    // big black glassy nodules, the fire deep between them
+    stones(f, scatter(8, k.seed + (f.top ? 9 : 6), 0.32), rgb(f.top ? '#414861' : '#363c54'), k.seed, { gap: 0.013, bevel: 0.1, deep: 0.085, round: 46, joint: rgb('#201a22'), g: 1, vary: 0.16 });
+    emberJoints(f, 21, 0.72);
+  },
+  carved_brick: (f, k) => {
+    // rubbed brick: a border of bricks round one raised diamond point
+    const B = 0.15, red = rgb(f.top ? '#c84f42' : '#bd453b'), joint = rgb('#e0c8b4');
+    f.each((u, v) => {
+      const e = Math.min(u, v, 1 - u, 1 - v), x = Math.abs(u - 0.5), y = Math.abs(v - 0.5), n = fbm(u, v, 7, 7, k.seed) - 0.5;
+      if (e < B) {
+        const lying = Math.min(v, 1 - v) < Math.min(u, 1 - u), a = (lying ? u : v) * 4, id = Math.floor(a) + (lying ? 0 : 4);
+        const d = Math.min(e, B - e, Math.abs(near(a)) / 4, Math.abs(Math.min(u, 1 - u) - Math.min(v, 1 - v)) * 0.7071) - 0.008;
+        return { h: d < 0 ? 0.006 : 0.008 + 0.03 * sm(0, 0.022, d), c: mix(joint, tone(red, (jit(id, 5) - 0.5) * 0.2 + n * 0.14), sm(-0.003, 0.006, d)) };
+      }
+      const d = 0.31 - x - y; // the diamond, its four slopes each catch their own light
+      if (d < 0) return { h: 0.004, c: tone(rgb('#7c2b2a'), n * 0.14) };
+      return { h: 0.012 + 0.03 * sm(0, 0.02, d) + d * 0.16, c: tone(rgb('#d8644c'), n * 0.12 + (d > 0.02 && Math.min(x, y) < 0.006 ? 0.18 : 0)) };
+    });
+  },
+  glazed_marble: (f) => {
+    // broad polished plates with one vein running on through all of them, a small dark inlay in a gold rim where four meet
+    f.each((u, v) => {
+      const d = Math.min(Math.abs(near(u)), Math.abs(near(v))) - 0.006, q = Math.abs(near(u)) + Math.abs(near(v));
+      if (q < 0.24) return q < 0.165 ? { h: 0.03, c: rgb('#2f5f96'), g: 1 } : { h: 0.036, c: rgb('#e8b244'), g: 1 };
+      const a = veinAt(u, v, 1, 1, 0.3, 21, 0.055), b = veinAt(u, v, 1, 2, 0.72, 33, 0.022), c = veinAt(u, v, 2, -1, 0.1, 8, 0.014);
+      const shine = sm(0.12, 0, Math.abs(near(u - v * 0.999 + 0.3))) * 0.3;
+      return { h: 0.03 * sm(0, 0.018, d), c: mix(rgb('#a9b0c0'), tone(mix(rgb(f.top ? '#f7f8fb' : '#eef0f5'), rgb('#7f8ca8'), clamp(a * 0.6 + b * 0.75 + c * 0.5)), shine), sm(-0.002, 0.005, d)), g: 0.8 };
+    });
+  },
+  gilded_marble: (f) => {
+    // white marble mended with gold: the gold runs in the veins themselves, no net over it
+    f.each((u, v) => {
+      const n = (fbm(u, v, 2, 2, 5) - 0.5) * 0.08, grey = clamp(veinAt(u, v, 1, 1, 0.1, 17, 0.1) * 0.35 + veinAt(u, v, 1, -2, 0.55, 29, 0.035) * 0.6);
+      const gold = Math.max(veinAt(u, v, 1, 1, 0.45, 12, 0.042, 0.5), veinAt(u, v, 2, -1, 0.2, 40, 0.022, 0.5));
+      return gold > 0.3 ? { h: 0.02 + 0.03 * gold, c: tone(rgb('#f2b233'), gold < 0.6 ? -0.25 : 0.06), g: 1 } : { h: 0.02, c: tone(mix(rgb(f.top ? '#f8f9fb' : '#eff1f5'), rgb('#7d8aa6'), grey), n), g: 0.5 };
+    });
+  },
+  purple_planks: (f, k, look) => { P.painted!(f, { ...k, b: tone(k.b, f.top ? 0.1 : 0.05), m: rgb('#9a7a86') }, look); },
+  sunvault: (f, k) => {
+    // pale sun crystal: long rays cut from edge to edge round one bright dome (Honeyknot beside it is amber with a leaf)
+    const n = k.v ? 12 : 16, cy = 0.5;
+    f.each((u, v) => {
+      const x = u - 0.5, y = v - cy, r = Math.hypot(x, y), a = wrap1(Math.atan2(y, x) / 6.283 + 0.5 / n) * n, up = Math.floor(a) % 2 === 0;
+      const line = sm(0.014, 0.003, Math.min(wrap1(a), 1 - wrap1(a)) * r * 6.283 / n), R = k.v ? 0.13 : 0.19;
+      if (r < R) { const t = r / R; return { h: 0.05, c: mix(rgb('#ffffff'), rgb('#fff0a0'), sm(0.1, 0.95, t)), e: 0.85 - 0.3 * t, g: 0 }; }
+      const lit = (-x * 0.5 - y) * 0.5;
+      const c = tone(mix(rgb(up ? '#fff3a6' : '#ffdb3c'), rgb(up ? '#ffe35a' : '#f3bd14'), sm(R, 0.68, r)), clamp(lit, -0.16, 0.2));
+      return { h: 0.04, c: mix(mix(c, rgb('#fffdf0'), line * 0.6), rgb('#fffdf0'), sm(0.014, 0.002, r - R) * 0.9), e: 0.12 + 0.3 * sm(0.4, R, r), g: 0 };
+    });
+  },
+};
+/** These draw their overlay themselves. */
+const OWN_OVERLAY: ReadonlySet<string> = new Set(['weathered_chalk', 'ember_slate', 'ember_granite', 'ember_stone_bricks', 'ember_flint', 'gilded_marble', 'glazed_marble', 'carved_brick']);
+
 // ---------- overlays ----------
 
 function overlay(f: Face, look: BlockLook, k: Ink): void {
@@ -1081,7 +1193,7 @@ export function drawFace(look: BlockLook, id: string, top: boolean, v = 0): { rg
   let seed = 3;
   for (const ch of look.pattern) seed = (seed * 31 + ch.charCodeAt(0)) % 997;
   const k: Ink = { b: top ? col('top', look.top) : col('base', look.base), d: col('detail', look.detail), m: look.mortar ? col('mortar', look.mortar) : null, id, seed, v };
-  const draw = P[look.pattern];
+  const draw = MADE[id] ?? P[look.pattern];
   let o: ReturnType<Draw> = undefined;
   if (draw) o = draw(f, k, look);
   else {
@@ -1095,7 +1207,7 @@ export function drawFace(look: BlockLook, id: string, top: boolean, v = 0): { rg
       else carve(f, id);
     }
   }
-  overlay(f, look, k);
+  if (!OWN_OVERLAY.has(id)) overlay(f, look, k);
   if (look.gem && draw && !['gem', 'cinder', 'lava', 'quartz', 'conch', 'sunburst', 'starfield', 'tide', 'hearth', 'moon', 'glowshroom', 'aurora'].includes(look.pattern)) {
     const g = GEMS[look.gem] ?? GEMS.crystal!;
     cut(f, { deep: rgb(g.deep), mid: rgb(g.mid), light: rgb(g.light), glint: [1, 1, 1] }, 0.08);
