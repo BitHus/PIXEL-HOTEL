@@ -3,6 +3,8 @@ import { createNewPlayer, DEFAULT_NEW_PLAYER } from './newPlayer.ts';
 import { kitchenZone } from './kitchen.ts';
 import { confirmPlacing, planGhost, startNewPlacing } from './placing.ts';
 import { seatStartSpot } from './seatStart.ts';
+import { roomAtLevel } from './room.ts';
+import { WAITING_BENCH_ID } from './config.ts';
 import { canPlace, getFurnitureType } from './furniture.ts';
 import { pourPoint } from './taps.ts';
 import { innDoorSpots } from './innDoors.ts';
@@ -15,6 +17,26 @@ describe('the start spot of a new chair', () => {
   const room = state.rooms.find((r) => r.id === state.tavern.roomId)!;
   const kitchen = kitchenZone(room)!;
   const middle = { x: kitchen.x + kitchen.w / 2, y: kitchen.y + kitchen.h / 2 };
+
+  it.each([room, roomAtLevel(room, 3)])('bounds seat placement time in level $level', (hall) => {
+    const at = { x: hall.w / 2, y: hall.h - 176 };
+    const bench = startNewPlacing(WAITING_BENCH_ID, at, null);
+    const measure = () => {
+      const start = performance.now();
+      const suggestion = seatStartSpot(hall, state.items, WAITING_BENCH_ID, at);
+      const plan = planGhost(hall, state.items, bench);
+      const chair = seatStartSpot(hall, state.items, 'chair', middle);
+      const ms = performance.now() - start;
+      expect(suggestion).toBeNull();
+      expect(plan.ok).toBe(true);
+      expect(chair).not.toBeNull();
+      return ms;
+    };
+    measure();
+    const median = Array.from({ length: 7 }, measure).sort((a, b) => a - b)[3]!;
+    console.log(hall.w, hall.h, median, 'ms');
+    expect(median).toBeLessThan(75);
+  });
 
   it('asked for in the kitchen it starts by a table, where a guest can sit', () => {
     const s = seatStartSpot(room, state.items, 'chair', middle)!;
