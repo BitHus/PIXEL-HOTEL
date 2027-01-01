@@ -1,5 +1,5 @@
-// WONDER KIT (24 Dec): the parametric builder of the giants (kegWyrm.ts, skyCarp.ts, waterClock.ts). Thousands of small parts (bevelled
-// boxes, lathes, tubes, gears, scales, ropes, fins) go into ONE merged mesh with palette colours per vertex. A part that moves goes into a
+// WONDER KIT: the parametric builder of the giants (kegWyrm.ts, waterClock.ts). Thousands of small parts (bevelled
+// boxes, lathes, tubes, gears, scales, fins) go into ONE merged mesh with palette colours per vertex. A part that moves goes into a
 // second mesh with its own spin, sway or flow in the vertex data, so any number of wheels and gears still costs one draw call (wonder3d.ts).
 // `hi` false = the far model: fewer sides, no small parts. No three.js scene here, no rules.
 import * as THREE from 'three';
@@ -189,12 +189,6 @@ export class Parts {
     const l = d.length();
     const g = new THREE.CylinderGeometry(Math.max(0.001, r1), r0, l, seg, 1).translate(0, l / 2, 0);
     this.add(g, paint, o, new THREE.Matrix4().compose(A, new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()), ONE));
-  }
-  /** A thin rope; `sag` lets its middle hang. */
-  rope(a: V3, b: V3, sag: number, r: number, paint: Paint, seg = 6): void {
-    const n = sag > 0 ? this.n(seg, 3) : 1;
-    const q = (k: number): V3 => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k - sag * 4 * k * (1 - k), a[2] + (b[2] - a[2]) * k];
-    for (let i = 0; i < n; i++) this.stick(q(i / n), q((i + 1) / n), r, r, this.n(5, 3), paint);
   }
   ring(R: number, r: number, paint: Paint, o: PartOpts & { seg?: number; arc?: number } = {}): void {
     this.add(new THREE.TorusGeometry(R, r, this.n(6, 4), o.seg ?? this.n(24, 12), o.arc ?? Math.PI * 2), paint, o);

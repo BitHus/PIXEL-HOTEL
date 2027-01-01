@@ -5,7 +5,7 @@ import { decodeRealm, findRealmPath, findSpawn, getCell, newRealm, R_AIR, setRea
 import { buildWonder } from './wonder3d.ts';
 import { GEAR_MOD, GEAR_TRAIN, trainMotion } from './waterClock.ts';
 
-const IDS: WonderId[] = ['keg_wyrm', 'sky_carp', 'water_clock'];
+const IDS: WonderId[] = ['keg_wyrm', 'water_clock'];
 const M = new THREE.MeshBasicMaterial();
 
 describe('wonder models', () => {
@@ -14,7 +14,7 @@ describe('wonder models', () => {
       for (const [hi, max] of [[true, 40_000], [false, 12_000]] as const) {
         const w = buildWonder(id, hi, M, M, null);
         expect(w.tris).toBeLessThan(max);
-        expect(w.calls).toBeLessThanOrEqual(id === 'sky_carp' ? 3 : 2);
+        expect(w.calls).toBeLessThanOrEqual(2);
         w.group.traverse((o) => {
           const g = (o as THREE.Mesh).geometry;
           if (g) for (const a of Object.values(g.attributes)) for (const v of (a as THREE.BufferAttribute).array) if (!Number.isFinite(v)) expect.fail('not a number');
@@ -36,7 +36,17 @@ it('the gears of the water clock touch at their pitch circles and turn at the sp
 
 describe('wonders on the wild worlds', () => {
   const seeds = Array.from({ length: 60 }, (_, i) => i * 7919 + 3);
-  it('stand on three kinds; the arrival, the landmark and the find stay in reach; nothing saved', () => {
+  it('adds no wonder or walk obstacles on the heights', () => {
+    const seed = seeds.find((s) => worldKindOf(s) === 'heights')!;
+    const g = decodeRealm(newRealm(seed, undefined, 4));
+    expect(wonderOf(g)).toBeNull();
+    expect(standingWonder(g)).toBeNull();
+    setRealmTrunks(g, new Set(['1,2,3']));
+    expect(g).toHaveProperty('trunks', new Set(['1,2,3']));
+  });
+
+  it('stand on two kinds; the arrival, the landmark and the find stay in reach; nothing saved', () => {
+    expect(WONDER_OF).toEqual({ island: 'keg_wyrm', valley: 'water_clock' });
     for (const s of seeds) {
       const kind = worldKindOf(s);
       const realm = newRealm(s, undefined, 4);

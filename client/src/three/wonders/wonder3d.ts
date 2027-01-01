@@ -1,6 +1,5 @@
 // WONDERS IN THE WORLD (24 Dec): draws the giant of a wild world (shared gen4/wonders.ts says which, where and whether it still stands).
-// Two draw calls: one still mesh, one moving mesh whose vertex shader does every wheel, gear, wave, drop and puff by itself (the sky carp
-// has a third small one: its moorings stay put while the ship swings). A far model takes over when a block is small on screen, on Low quality
+// Two draw calls: one still mesh and one animated by the vertex shader. A far model takes over when a block is small on screen, on Low quality
 // or far away. The land's own shader (withCut) gives it the cut-away round the avatar, the haze and the Midwinter snow. Draws only.
 import * as THREE from 'three';
 import { type RealmGrid, standingWonder, type Wonder, type WonderId } from '@pixel-hotel/shared';
@@ -8,7 +7,6 @@ import { activeQuality } from '../core/qualityStage3d.ts';
 import { type CutUniforms, plainSeasonUniforms, withCut } from '../realm/realmChunks.ts';
 import type { BoxNeeded } from '../realm/realmCull.ts';
 import { buildKegWyrm } from './kegWyrm.ts';
-import { buildCarpMoorings, buildSkyCarp, CARP_AT, CARP_POST } from './skyCarp.ts';
 import { buildWaterClock } from './waterClock.ts';
 import { Parts } from './wonderKit.ts';
 
@@ -23,7 +21,6 @@ const SNOW_SHARE = 0.45;
 /** How far a full sway goes (blocks), its speed and whether the wave runs along. */
 const SWAY: Readonly<Record<WonderId, { amp: readonly [number, number, number]; speed: number }>> = {
   keg_wyrm: { amp: [0.34, 0.12, -0.26], speed: 0.8 },
-  sky_carp: { amp: [0, 0.05, 0.75], speed: 1.25 },
   water_clock: { amp: [0.16, 0.05, 0.16], speed: 1.1 },
 };
 
@@ -103,8 +100,6 @@ function meshOf(b: Parts['still'], mat: THREE.Material, depth: THREE.Material | 
 export interface WonderModel {
   /** Origin = the landmark's origin. */
   group: THREE.Group;
-  /** The part that swings as a whole (the ship). */
-  swing: THREE.Object3D | null;
   tris: number;
   calls: number;
   parts: number;
@@ -118,43 +113,17 @@ export function buildWonder(id: WonderId, hi: boolean, still: THREE.Material, mo
   const group = new THREE.Group();
   group.name = `wonder:${id}`;
   const meshes: THREE.Mesh[] = [];
-  let parts = 0;
-  const put = (d: Parts, to: THREE.Object3D): void => {
-    parts += d.parts;
-    for (const m of [meshOf(d.still, still, null), meshOf(d.moving, moving, depth)])
-      if (m) {
-        to.add(m);
-        meshes.push(m);
-      }
-  };
-  let swing: THREE.Object3D | null = null;
   const d = new Parts(hi);
-  if (id === 'sky_carp') {
-    buildSkyCarp(d);
-    const moor = new Parts(hi);
-    buildCarpMoorings(moor);
-    const ship = new THREE.Group();
-    ship.position.set(CARP_AT[0], CARP_AT[1], CARP_AT[2]);
-    ship.rotation.y = Math.PI / 4;
-    // the swing turns round the mooring post
-    swing = new THREE.Group();
-    swing.position.set(CARP_POST[0], CARP_POST[1], CARP_POST[2]);
-    const inner = new THREE.Group();
-    inner.position.set(-CARP_POST[0], -CARP_POST[1], -CARP_POST[2]);
-    put(d, inner);
-    swing.add(inner);
-    ship.add(swing);
-    put(moor, ship);
-    group.add(ship);
-  } else {
-    if (id === 'keg_wyrm') buildKegWyrm(d);
-    else buildWaterClock(d);
-    put(d, group);
+  if (id === 'keg_wyrm') buildKegWyrm(d);
+  else buildWaterClock(d);
+  for (const m of [meshOf(d.still, still, null), meshOf(d.moving, moving, depth)]) {
+    if (!m) continue;
+    group.add(m);
+    meshes.push(m);
   }
   return {
     group,
-    swing,
-    parts,
+    parts: d.parts,
     tris: meshes.reduce((n, m) => n + m.geometry.getIndex()!.count / 3, 0),
     calls: meshes.length,
     buildMs: performance.now() - t0,
@@ -194,16 +163,9 @@ export function wonderLook(cut: CutUniforms = plainCut()) {
   };
 }
 
-/** The ship swings a little round its mooring post. */
-export function swingWonder(s: THREE.Object3D | null, t: number): void {
-  s?.rotation.set(0.012 * Math.sin(t * 0.62), 0.02 * Math.sin(t * 0.37), 0.009 * Math.sin(t * 0.8 + 1));
-}
-
-/** Local boxes for the view test. */
 /** The room a wonder takes round its origin (x0, y0, z0, x1, y1, z1), its movement in. */
 export const BOUNDS: Readonly<Record<WonderId, readonly [number, number, number, number, number, number]>> = {
   keg_wyrm: [-7, -1, -4, 9, 18, 7],
-  sky_carp: [-3.5, -1, -3.5, 12, 17, 12],
   water_clock: [-5, -2, -5, 7, 19, 7],
 };
 
@@ -278,9 +240,7 @@ export function createWonder3d(parent: THREE.Object3D, h: { grid(): RealmGrid | 
       if (!seen || !look) return;
       look.snow.value = cut.uSnow.value * SNOW_SHARE;
       look.glow.value = 0.35 + 0.75 * f.dark;
-      const t = f.still ? 0 : f.t;
-      look.move.uWT.value = t;
-      swingWonder(model()!.swing, t);
+      look.move.uWT.value = f.still ? 0 : f.t;
     },
     /** ?stats / e2e. */
     stats() {
