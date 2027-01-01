@@ -66,6 +66,7 @@ function controls(planted: { kind: 'planted' } | null = null, pond?: { fishing: 
   };
   const look = { camera, toScreen: () => ({ x: 180, y: 200 }), toCamera: () => new Vector3(0, 1, 0), pan: vi.fn(), panEnd: vi.fn() };
   const actions: string[] = [];
+  const plantCells: RealmCell[] = [];
   const plants: Record<string, Plant> = {};
   let time = 0;
   const input = createRealmInput3d({
@@ -75,10 +76,10 @@ function controls(planted: { kind: 'planted' } | null = null, pond?: { fishing: 
     stick: () => ({ x: 0, y: 0, m: 0 }), camera: look,
     busy: () => false, hopPaused: () => false, moved() {}, stopped() {}, label, toast, rod: () => rod, walkArrive: vi.fn(), ...(pond ? { pond } : {}),
     ...(sweep ? { sweepHit: async () => { actions.push('punch'); return null; } } : {}),
-    act: async (kind: string) => { actions.push(kind); return kind === 'plant' ? planted : null; },
+    act: async (kind: string, cell: RealmCell) => { if (kind === 'plant') plantCells.push(cell); actions.push(kind); return kind === 'plant' ? planted : null; },
   } as unknown as RealmInputHooks);
   const tick = (ms: number) => { time += ms / 1000; input.frame(ms / 1000); };
-  return { label, input, actions, tick, plants, grid, walker, camera: look };
+  return { label, input, actions, plantCells, tick, plants, grid, walker, camera: look };
 }
 
 it.each(['action', 'press', 'sweep'] as const)('738 waits for a full hold on Hearthstar via %s', method => {
@@ -672,14 +673,14 @@ it('FARM 1 JAN: the fist harvests a ripe crop a few steps off before it digs the
   expect(built.actions).toEqual(['punch']);
 });
 
-it('FARM 1 JAN: Plant sows the next free top instead of the block seed already growing in front', () => {
+it('1373: Plant keeps the young seed in front selected even with free neighbours', () => {
   const target = vi.fn();
   const { input, plants, grid, tick } = controls(null, undefined, false, false, target);
   for (const [x, z] of [[4, 4], [5, 4], [5, 5]] as const) setCell(grid, x, 3, z, kindIndex(grid, 'dirt'));
   plants['5,3,4'] = { seed: 'dirt_seed', plantedAt: 1, readyAt: 9 };
   input.select('dirt_seed');
   tick(16);
-  expect(target.mock.lastCall![0]).not.toMatchObject({ x: 5, z: 4 });
+  expect(showTag).toHaveBeenLastCalledWith('Same seed. Tap to inspect', 180, 200);
   // a different seed still aims at the young plant: that is the splice
   input.select('hearthstar_seed');
   tick(16);
@@ -712,8 +713,8 @@ it.each([1, 2])('1366: a ripe tree on the plate %i steps away cannot hide a reac
   expect(actions).toEqual(['pick']);
 });
 
-it('FARM 1 JAN: a second press of Plant does not stay on the block seed just sown', () => {
-  const { input, plants, grid, actions, tick } = controls();
+it('1373: a second press stays on the sown block instead of choosing an unchecked neighbour', () => {
+  const { input, plants, grid, plantCells, tick } = controls();
   for (const [x, z] of [[4, 4], [5, 4], [5, 5]] as const) setCell(grid, x, 3, z, kindIndex(grid, 'dirt'));
   input.select('dirt_seed');
   input.action(true);
@@ -721,6 +722,5 @@ it('FARM 1 JAN: a second press of Plant does not stay on the block seed just sow
   plants['5,3,4'] = { seed: 'dirt_seed', plantedAt: 1, readyAt: 9 };
   tick(600);
   input.action(true);
-  expect(actions).toEqual(['plant', 'plant']);
-  expect(showTag).not.toHaveBeenLastCalledWith('Same seed. Tap to inspect', 180, 200);
+  expect(plantCells).toMatchObject([{ x: 5, y: 3, z: 4 }, { x: 5, y: 3, z: 4 }]);
 });
